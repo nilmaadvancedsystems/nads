@@ -12554,7 +12554,6 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-pe input{height:32px;}
 /* o painel na lista de empresas do Infinitus (17/12/2026, como o Mister): a barra do % conciliado (azul cheia, laranja no meio,
    vermelha em zero), quantos faltam e a última exportação */
-.lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:72px minmax(0,1fr) 170px 70px 170px 20px !important;}
 .lt-painel-barra{display:flex;align-items:center;gap:8px;}
 .lt-painel-trilho{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;}
 .lt-painel-trilho > span{display:block;height:100%;border-radius:3px;background:var(--warn);}
@@ -12566,7 +12565,8 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-aplicacao{display:flex;align-items:center;gap:8px;}
 .lt-aplicacao input{width:90px;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;}
 .lt-aplicacao .hint{margin:0;font-size:var(--fs-12);}
-.lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:64px minmax(0,1fr) 160px 60px 150px 110px 20px !important;}
+/* 18/12/2026, o fechamento do mês: a 4ª coluna deixou de ser o número "Faltam" e virou o texto curto "O que falta" */
+.lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:64px minmax(0,1fr) 160px minmax(110px,180px) 150px 110px 20px !important;}
 .lt-folga{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);color:var(--ink-muted);}
 .lt-folga input{width:52px;height:30px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;text-align:right;}
 /* o painel em janela estreita (17/12/2026, o teste numa janela de ~800 px): os títulos "EMPRESA" e "CONCILIADO" ficavam um por
@@ -12575,13 +12575,14 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-entrada-cabeca > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lt-entrada-topo .hint{white-space:nowrap;}
 @media (max-width:960px){
-  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 130px 52px 150px 20px !important;gap:12px;}
+  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 130px 130px 150px 20px !important;gap:12px;}
   .lt-entrada-cabeca > :nth-child(6),.lt-entrada-item > :nth-child(6){display:none;}
 }
 @media (max-width:720px){
-  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 120px 52px 20px !important;}
+  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 88px minmax(0,110px) 20px !important;gap:8px;}
   .lt-entrada-cabeca > :nth-child(5),.lt-entrada-item > :nth-child(5){display:none;}
   .lt-entrada-topo{flex-wrap:wrap;gap:10px;}
+  .lt-entrada-topo .steps{max-width:100%;overflow-x:auto;}
 }
 /* o item do menu Ações com a explicação embaixo do nome (17/12/2026): a frase não cabe na nota da direita do menu */
 .lt-menu-rotulo{display:block;}

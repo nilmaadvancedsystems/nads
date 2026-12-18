@@ -142,7 +142,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   }
 
   // a sugestão pelo razão só para as que ficaram sem conta (a conta é calculada antes)
-  type Escolha = { conta: string | null; nome: string; origem: OrigemDaConta | null; regra?: string; historico: string; codHistorico: string };
+  type Escolha = { conta: string | null; nome: string; origem: OrigemDaConta | null; regra?: string; lembrada?: string; historico: string; codHistorico: string };
   // sem o bloco do pagador (a própria empresa) no texto das regras, e a regra da própria empresa abaixo das outras (292-S2,
   // 17/12/2026); com comprovante, as regras olham também o nome e o CPF/CNPJ dele
   const textos = dados.extrato.map((l, i) => {
@@ -174,14 +174,15 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     // com o CPF/CNPJ no comprovante, a chave é a dele: cair no histórico do banco ("PIX EMITIDO OUTRA IF", o mesmo para
     // qualquer fornecedor) dava a conta de outro (17/12/2026); sem o documento, o histórico do banco continua valendo
     const k0 = comp && !comp.documento ? chaveLembrada(l.historico, l.valor, p.cnpjDaEmpresa) : null;
-    const lembrada = (k ? config.lembradas[k] : undefined) || (k0 ? config.lembradas[k0] : undefined);
-    if (lembrada) return { conta: lembrada.conta, nome: '', origem: 'lembrada', historico, codHistorico };
+    // a chave que achou fica na linha (18/12/2026): é por ela que se contam as vezes para a conta aprendida virar regra
+    const chaveL = k && config.lembradas[k] ? k : k0 && config.lembradas[k0] ? k0 : null;
+    if (chaveL) return { conta: config.lembradas[chaveL].conta, nome: '', origem: 'lembrada', lembrada: chaveL, historico, codHistorico };
     return { conta: null, nome: '', origem: null, historico, codHistorico };
   });
 
   // a conta do razão do mês vale para a linha que já está nele (o que o Alterdata já tem lançado)
   for (const [i, doRazao] of noRazao) {
-    if (doRazao?.conta && doRazao.conta !== p.contaDoBanco) escolhas[i] = { ...escolhas[i], conta: doRazao.conta, nome: doRazao.historico, origem: 'lancada', regra: undefined };
+    if (doRazao?.conta && doRazao.conta !== p.contaDoBanco) escolhas[i] = { ...escolhas[i], conta: doRazao.conta, nome: doRazao.historico, origem: 'lancada', regra: undefined, lembrada: undefined };
   }
   const semConta = escolhas.map((e, i) => (e.conta === null && !(decisoes[chaves[i]]?.conta === '') && !noRazao.has(i) ? i : -1)).filter(i => i >= 0);
   if (semConta.length && dados.modelos.length) {
@@ -214,7 +215,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
       chave: chaves[i], data: l.data, valor: l.valor, historicoDoBanco: l.historico,
       historico: e.historico, codHistorico: e.codHistorico, documento: d?.documento || '', contaDoBanco: p.contaDoBanco,
       conta: e.conta, nomeDaConta: (e.conta && porCodigo.get(e.conta)?.nome) || e.nome || '',
-      origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), situacao, ...(problema ? { problema } : {}), ...(partidas ? { partidas } : {}),
+      origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), ...(e.lembrada && e.origem === 'lembrada' ? { lembrada: e.lembrada } : {}), situacao, ...(problema ? { problema } : {}), ...(partidas ? { partidas } : {}),
       ...(noRazao.has(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!), ...(d?.ignorar ? { tiradaNoRazao: true as const } : {}) } : {}),
       ...(comp ? {
         comprovante: { id: comp.id, nome: comp.nome, ...(comp.driveId ? { driveId: comp.driveId } : {}), favorecido: comp.favorecido, documento: comp.documento, tipo: comp.tipo },

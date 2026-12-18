@@ -59,7 +59,7 @@ const nomeDa = (r: RegraDoLancatudo) => '"' + (r.descricao || r.expressao).trim(
 const SENTIDO = { entrada: 'na entrada', saida: 'na saída', ambos: 'nos dois sentidos' } as const;
 
 /** As regras valem para a mesma linha: o sentido e a conta bancária se cruzam. */
-const cruzam = (a: RegraDoLancatudo, b: RegraDoLancatudo) =>
+export const cruzam = (a: RegraDoLancatudo, b: RegraDoLancatudo) =>
   (a.sentido === 'ambos' || b.sentido === 'ambos' || a.sentido === b.sentido) && (!a.banco || !b.banco || a.banco === b.banco);
 
 /** A expressão como o motor lê, para comparar ("Tarifa" = "TARIFA"; o * separa as partes). */
@@ -67,7 +67,7 @@ const chaveDaExpressao = (r: RegraDoLancatudo) =>
   ehDocumento(r) ? r.expressao.replace(/\D/g, '') : expressaoLimpa(r.expressao).split('*').map(p => normalizarTexto(p)).filter(Boolean).join('*');
 
 /** O que a regra põe no lançamento além da conta (o histórico e o código dele): duas regras só são a mesma coisa com tudo igual. */
-const lancamentoDa = (r: RegraDoLancatudo) =>
+export const lancamentoDa = (r: RegraDoLancatudo) =>
   r.conta + '|' + normalizarTexto(r.historico || '') + '|' + (r.historico?.trim() ? (r.comHistoricoDoExtrato ? 1 : 0) : '') + '|' + (r.codHistorico || '');
 
 /**
@@ -118,7 +118,7 @@ function numeroQueNaoSeRepete(r: RegraDoLancatudo): string | null {
  * A regra `a` já faz o que `b` faz: a mesma conta e o mesmo histórico, vale nas linhas de `b` (o sentido e o banco) e a
  * expressão de `a` está dentro da de `b` ("PAGTO NFE" cobre "PAGTO NFE 1234"; o nome "JOAO SILVA" cobre "JOAO DA SILVA").
  */
-function cobre(a: RegraDoLancatudo, b: RegraDoLancatudo): boolean {
+export function cobre(a: RegraDoLancatudo, b: RegraDoLancatudo): boolean {
   if (a.id === b.id || lancamentoDa(a) !== lancamentoDa(b)) return false;
   if (!(a.sentido === 'ambos' || a.sentido === b.sentido) || (a.banco && a.banco !== b.banco)) return false;
   if (ehDocumento(a) || ehDocumento(b)) return ehDocumento(a) && ehDocumento(b) && chaveDaExpressao(a) === chaveDaExpressao(b);
@@ -144,7 +144,7 @@ function cobre(a: RegraDoLancatudo, b: RegraDoLancatudo): boolean {
  * Sem a regra, a linha que ela descreve (o próprio texto dela, no sentido dela) sai igual: outra de mesma conta e mesmo histórico
  * vence. Sem isso, apagar "REDECARD ... PAGAMENTO" (coberta por "PAGAMENTO") podia deixar outra regra, de outra conta, ganhar.
  */
-function semElaDaIgual(b: RegraDoLancatudo, todas: readonly RegraDoLancatudo[], propria: EmpresaDasRegras): boolean {
+export function semElaDaIgual(b: RegraDoLancatudo, todas: readonly RegraDoLancatudo[], propria: EmpresaDasRegras): boolean {
   const historico = expressaoLimpa(b.expressao).replace(/\*/g, ' ');
   const valores = b.sentido === 'entrada' ? [1] : b.sentido === 'saida' ? [-1] : [1, -1];
   const outras = todas.filter(x => x.id !== b.id);
@@ -180,6 +180,28 @@ function curtaDemais(r: RegraDoLancatudo): boolean {
 /** As palavras do nome sem o fim de razão social, para achar a regra com quase o mesmo nome ("LJ SISTEMAS LTDA" × "LJ SISTEMAS REF"). */
 const FIM_DE_RAZAO = new Set(['ltda', 'ltd', 'me', 'epp', 'sa', 'eireli', 'cia', 's', 'a']);
 
+/** Os textos de cada linha do mês que as regras olham: o do banco sem o pagador e, com comprovante, o com o nome dele. */
+export function textosDoMes(d: DadosDaConferencia) {
+  return (d.linhas || []).map(l => {
+    const base = semOPagador(l.historico, d.cnpjDaEmpresa, d.razaoDaEmpresa);
+    return { valor: l.valor, base, comComp: l.comprovante ? textoParaAsRegras(base, l.comprovante) : null };
+  });
+}
+
+/**
+ * A regra que vence cada linha do mês, como o Registro escolhe: com comprovante, o texto com o nome dele (sem a da aplicação);
+ * senão, o do banco (18/12/2026: a limpeza das regras confere que nenhuma linha muda). Sem o banco aberto, vazio.
+ */
+export function vencedorasDoMes(regras: readonly RegraDoLancatudo[], d: DadosDaConferencia): (RegraDoLancatudo | null)[] {
+  if (!d.banco || !d.linhas?.length) return [];
+  const propria: EmpresaDasRegras = { cnpj: d.cnpjDaEmpresa, razaoSocial: d.razaoDaEmpresa };
+  const textos = textosDoMes(d);
+  const vezes = contarLinhasDasRegras(regras, textos.map(t => ({ valor: t.valor, textos: t.comComp ? [t.base, t.comComp] : [t.base] })), d.banco);
+  const semAplicacao = regras.filter(x => !ehDaAplicacaoAutomatica(x));
+  return textos.map(t => (t.comComp ? regraDaLinha(semAplicacao, { historico: t.comComp, valor: t.valor }, d.banco!, propria, vezes) : null)
+    || regraDaLinha(regras, { historico: t.base, valor: t.valor }, d.banco!, propria, vezes));
+}
+
 /** A conferência das regras de uma empresa (as avisadas e por quê). Não muda nada. */
 export function conferirRegras(config: Pick<ConfigDoLancatudo, 'regras' | 'lembradas'>, d: DadosDaConferencia = {}): AvisoDaRegra[] {
   const avisos: AvisoDaRegra[] = [];
@@ -205,18 +227,13 @@ export function conferirRegras(config: Pick<ConfigDoLancatudo, 'regras' | 'lembr
 
   // a regra que nunca vence nas linhas do mês: casa, mas outra (de outra conta) ganha sempre
   if (d.linhas?.length && d.banco) {
-    const textos = d.linhas.map(l => {
-      const base = semOPagador(l.historico, d.cnpjDaEmpresa, d.razaoDaEmpresa);
-      return { valor: l.valor, base, comComp: l.comprovante ? textoParaAsRegras(base, l.comprovante) : null };
-    });
-    const vezes = contarLinhasDasRegras(config.regras, textos.map(t => ({ valor: t.valor, textos: t.comComp ? [t.base, t.comComp] : [t.base] })), d.banco);
-    const semAplicacao = config.regras.filter(x => !ehDaAplicacaoAutomatica(x));
+    const textos = textosDoMes(d);
+    const vencedoras = vencedorasDoMes(config.regras, d);
     const venceu = new Set<string>();
     const perdeuPara = new Map<string, { casou: number; para: Map<string, RegraDoLancatudo> }>();
-    for (const t of textos) {
-      // a mesma escolha do Registro: com comprovante, o texto com o nome dele (sem a da aplicação); senão, o do banco
-      const v = (t.comComp ? regraDaLinha(semAplicacao, { historico: t.comComp, valor: t.valor }, d.banco, propria, vezes) : null)
-        || regraDaLinha(config.regras, { historico: t.base, valor: t.valor }, d.banco, propria, vezes);
+    for (const [i, t] of textos.entries()) {
+      // a mesma escolha do Registro (vencedorasDoMes)
+      const v = vencedoras[i];
       if (!v) continue;
       venceu.add(v.id);
       for (const r of regras) {

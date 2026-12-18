@@ -45,7 +45,9 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
         <SoltarArquivos aceitar={c.aceitar} multiplo onArquivos={c.doComputador} desabilitada={semLer} className={'lt-comp-soltar' + (lista.length ? ' lt-comp-soltar-fino' : '')}
           titulo="Solte os comprovantes aqui" dica={dicaSemMes || 'PDF ou imagem. O nads lê a data, o valor e quem recebeu ou pagou, e acha a linha do extrato.'}>
           <div className="lt-comp-botoes">
-            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}{repetidos.size ? ' · ' + repetidos.size + (repetidos.size === 1 ? ' repetido' : ' repetidos') : ''}{deOutraConta.size ? ' · ' + deOutraConta.size + ' de outra conta' : ''}</span>}
+            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}
+              {/* 18/12/2026: os que casam num lugar só de outro mês ou banco vão todos de uma vez, com uma confirmação; os de vários lugares (escolher) ficam fora da conta */}
+              {vm.lugar.quantosParaLevar > 0 && <> ({vm.lugar.quantosParaLevar} com lugar certo em outro mês ou banco · <button type="button" className="link-btn" disabled={!vm.pronto} onClick={vm.lugar.levarTodos}>levar {vm.lugar.quantosParaLevar === 1 ? 'o 1' : 'os ' + vm.lugar.quantosParaLevar}</button>)</>}{repetidos.size ? ' · ' + repetidos.size + (repetidos.size === 1 ? ' repetido' : ' repetidos') : ''}{deOutraConta.size ? ' · ' + deOutraConta.size + ' de outra conta' : ''}</span>}
             {/* um Importar só (16/12/2026: "ao invés de do computador e puxar do Drive, coloca um balão de importar") */}
             <MenuSuspenso rotulo={<><Icone nome="upload" />Importar</>} className="btn btn-primary" direita titulo="Importar comprovantes"
               itens={[
@@ -67,6 +69,13 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
             </span>
             {c.resumo.erros.length > 0 && <ul>{c.resumo.erros.map((e, i) => <li key={i}><b>{e.nome}</b>: {e.erro}</li>)}</ul>}
             <button type="button" className="lt-comp-resumo-x" onClick={c.fecharResumo} aria-label="Fechar o aviso"><Icone nome="x" /></button>
+          </div>
+        )}
+
+        {vm.lugar.levado && (
+          <div className="lt-comp-resumo">
+            <span><Icone nome="checkCircle" />{vm.lugar.levado} · <button type="button" className="link-btn" onClick={vm.lugar.desfazerLevar}>Desfazer</button></span>
+            <button type="button" className="lt-comp-resumo-x" onClick={vm.lugar.fecharLevado} aria-label="Fechar o aviso"><Icone nome="x" /></button>
           </div>
         )}
 
@@ -132,12 +141,22 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                           const principal = repetidos.has(x.id) ? porId.get(repetidos.get(x.id)!) : undefined;
                           if (principal) return <span className="lt-regra-procura" title="O mesmo pagamento (valor, data e quem) em outro comprovante">repetido de {ondeEsta(principal)}</span>;
                           if (l) return null;
+                          // 18/12/2026: onde ele casaria em outro mês ou banco (o botão primeiro, por causa do corte do texto)
+                          const o = vm.lugar.outroLugar(x.id);
+                          const dica = o && (
+                            <span className="lt-regra-procura" title={o.por === 'linha' ? o.linha.historico : undefined}>
+                              {o.por === 'linha' ? <><button type="button" className="link-btn" disabled={!vm.pronto} onClick={() => vm.lugar.levarUm(x.id)}>levar</button> </>
+                                : o.por === 'varios' ? <><button type="button" className="link-btn" disabled={!vm.pronto} onClick={() => void vm.lugar.escolherLugar(x.id)}>escolher</button> </> : null}
+                              {vm.lugar.dicaDoOutroLugar(o)}
+                            </span>
+                          );
                           const outra = deOutraConta.get(x.id);
-                          if (outra) return <span className="lt-regra-procura" title="A conta impressa no comprovante não é a deste extrato: abra a outra conta no Infinitus, ou ligue à mão no seletor">é de outra conta do banco ({outra})</span>;
+                          if (outra) return <><span className="lt-regra-procura" title="A conta impressa no comprovante não é a deste extrato: abra a outra conta no Infinitus, ou ligue à mão no seletor">é de outra conta do banco ({outra})</span>{dica}</>;
                           // o principal sem linha: a linha está com o repetido; o seletor acima liga este a ela
                           const r = linhaDoRepetido.get(x.id);
                           return <>
                             <span className="lt-regra-procura lt-comp-sem">sem linha</span>
+                            {dica}
                             {r && <span className="lt-regra-procura">a linha {vm.dataBR(r.linha.data).slice(0, 5)} · {r.linha.historicoDoBanco.slice(0, 28)} ficou com o repetido ({ondeEsta(r.repetido)}), que tem menos dados: escolha-a no seletor</span>}
                           </>;
                         })()}
@@ -165,6 +184,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                 <dt>{vendo.recebido ? 'Quem pagou' : 'Quem recebeu'}</dt><dd>{vendo.favorecido || '—'}</dd>
                 <dt>CPF/CNPJ</dt><dd className="num">{vendo.documento ? vm.mascaraDocumento(vendo.documento) : '—'}</dd>
                 <dt>Linha do extrato</dt><dd>{(() => { const l = vm.linhaDoComprovante(vendo.id); return l ? vm.dataBR(l.data).slice(0, 5) + ' · ' + l.historicoDoBanco : 'nenhuma'; })()}</dd>
+                {vendo.veioDe && <><dt>Veio de</dt><dd>{vm.lugar.deOnde(vendo)} · <button type="button" className="link-btn" disabled={!vm.pronto} onClick={() => { const id = vendo.id; setVendo(null); void vm.lugar.devolver(id); }}>devolver</button></dd></>}
                 {repetidos.has(vendo.id) && <><dt>Repetido de</dt><dd>{(() => { const p = porId.get(repetidos.get(vendo.id)!); return p ? ondeEsta(p) : '—'; })()}</dd></>}
               </dl>
             </div>
@@ -192,7 +212,7 @@ function EscolhaDoDrive({ vm, c }: { vm: Vm; c: Comp }) {
   const [todos, setTodos] = useState(false);
   const visiveis = d.arquivos.filter(a => todos || a.doBanco);
   // 17/12/2026: o importar grava no mês e no banco abertos; o de outro banco da empresa fica para quando ele estiver aberto
-  const novos = visiveis.filter(a => !a.ja && !a.deOutroBanco);
+  const novos = visiveis.filter(a => !a.ja && !a.deOutroBanco && !a.levadoPara);
   const motivo = c.motivoDoDrive(d);
   const [marcados, setMarcados] = useState<Set<string> | null>(null);
   // de começo, marcados os que ainda não estão aqui
@@ -230,10 +250,11 @@ function EscolhaDoDrive({ vm, c }: { vm: Vm; c: Comp }) {
               <ul className="lt-drive-lista">
                 {visiveis.map(a => (
                   <li key={a.id}>
-                    <label className={a.ja || a.deOutroBanco ? 'ja' : undefined} title={a.deOutroBanco ? 'É do ' + a.deOutroBanco + ': abra o ' + a.deOutroBanco + ' no Infinitus para importar este' : undefined}>
-                      <input type="checkbox" disabled={a.ja || !!a.deOutroBanco} checked={a.ja || (!a.deOutroBanco && marc.has(a.id))} onChange={() => alternar(a.id)} />
+                    <label className={a.ja || a.deOutroBanco || a.levadoPara ? 'ja' : undefined} title={a.deOutroBanco ? 'É do ' + a.deOutroBanco + ': abra o ' + a.deOutroBanco + ' no Infinitus para importar este' : undefined}>
+                      <input type="checkbox" disabled={a.ja || !!a.deOutroBanco || !!a.levadoPara} checked={a.ja || (!a.deOutroBanco && !a.levadoPara && marc.has(a.id))} onChange={() => alternar(a.id)} />
                       <LogoDrive cor /><span className="lt-corta">{a.nome}</span>
                       {a.ja ? <span className="lt-status lt-status-conciliada">já está aqui</span>
+                        : a.levadoPara ? <span className="lt-status">levado para {a.levadoPara}</span>
                         : a.deOutroBanco ? <span className="lt-status">é do {a.deOutroBanco}</span>
                         : !a.doBanco && <span className="lt-status">outro banco?</span>}
                     </label>

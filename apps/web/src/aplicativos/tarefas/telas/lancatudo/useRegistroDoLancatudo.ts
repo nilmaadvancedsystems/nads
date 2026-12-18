@@ -11,9 +11,11 @@ import { useOperador } from '../../casca/operador';
 import { repoDoExtrator, useExtratorDaEmpresa } from '../../dados/extrator';
 import { repoDoCadastro } from '../../dados/fonte';
 import { useCadastro, useRepoLancatudo } from '../../dados/repo';
-import { divisaoDaSelecao, linhaCasaComABusca, numerosDoResumo, perguntaParaEsquecer, perguntaParaExcluirRegra, perguntaParaTirarComprovante, sugeridasDaSelecao, textoDaUltimaExportacao, textoDoIgnorar } from './registroDaTela';
-import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDaPonta, textoDoQueFaltaNoCadastro } from './saidaDoLancatudo';
+import { divisaoDaSelecao, linhaCasaComABusca, perguntaParaEsquecer, perguntaParaExcluirRegra, perguntaParaTirarComprovante, sugeridasDaSelecao, textoDaUltimaExportacao, textoDoIgnorar } from './registroDaTela';
+import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDaPonta, textoDoQueFaltaNoCadastro, textoDoSaldoCerto, textoDoSaldoEntreMeses } from './saidaDoLancatudo';
 import type { EmpresaDoLancatudo } from './useLancatudo';
+import { useOutroLugarDoComprovante } from './useOutroLugarDoComprovante';
+import { gravacaoDoResumo } from './fechamentoDaTela';
 
 export type FiltroDasLinhas = 'todas' | 'revisar' | 'conciliadas' | 'fora';
 
@@ -27,8 +29,8 @@ export const ROTULO_ORIGEM: Record<lt.OrigemDaConta, string> = {
 export const ROTULO_SENTIDO: Record<lt.SentidoDaRegra, string> = { entrada: 'Entrou no banco', saida: 'Saiu do banco', ambos: 'Entrou ou saiu' };
 export const ROTULO_TIPO: Record<lt.TipoDaRegra, string> = { historico: 'Texto do histórico', favorecido: 'Favorecido (nome ou CPF/CNPJ)' };
 
-/** A regra no formulário (id null = nova). */
-export interface RegraNoFormulario extends lt.DadosDaRegra { id: string | null }
+/** A regra no formulário (id null = nova; daOferta = a chave da conta aprendida que a ofereceu, 18/12/2026). */
+export interface RegraNoFormulario extends lt.DadosDaRegra { id: string | null; daOferta?: string }
 
 const regraVazia = (): RegraNoFormulario => ({ id: null, tipo: 'historico', expressao: '', sentido: 'saida', conta: '', comHistoricoDoExtrato: true, historico: '', codHistorico: '', descricao: '', banco: '' });
 
@@ -63,7 +65,7 @@ const mesmaExpressao = (a: string, b: string) => a.trim().replace(/\s+/g, ' ').t
  * as contas serem as mesmas dos Lançamentos do SCI
  */
 export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia: string, bancoEscolhido: string | null, razaoDoServidor: readonly tarefas.LancamentoDoRobo[] | null = null,
-  planoDeFora: readonly empresas.cadastro.ContaDoPlano[] | null = null, planoSciDeFora: sci.PlanoSci | null = null) {
+  planoDeFora: readonly empresas.cadastro.ContaDoPlano[] | null = null, planoSciDeFora: sci.PlanoSci | null = null, razaoResolvido = true) {
   const { operador } = useOperador();
   const quem = operador?.nome || '';
   const { aviso, modal } = useRetorno();
@@ -122,6 +124,11 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // 279-S4 (17/12/2026): o extrato que cobre só parte do mês, com comprovantes fora da faixa (só avisa, não bloqueia)
   const faixa = useMemo(() => lt.faixaDoExtratoNoMes(dados.extrato, comprovantes, competencia), [dados.extrato, comprovantes, competencia]);
   const avisoDaFaixa = textoDaFaixa(rotuloDoMes(competencia), faixa);
+  // 18/12/2026: o saldo ligado entre os meses, com os arquivos que a tela já tem (nenhuma leitura a mais); só avisa, na página
+  // Extrato bancário, e não entra na situação nem na exportação. O mês que é só a ponta já tem o aviso dele
+  const saldoEntreMeses = useMemo(() => lt.saldoEntreMeses(e, banco.id, primeiro, competencia), [e, banco.id, primeiro, competencia]);
+  const saldoAberto = !dados.ponta && lt.saldoEntreMesesAberto(saldoEntreMeses, mesNoBanco.mes, banco.id);
+  const saldoCerto = saldoEntreMeses && !saldoAberto && !dados.ponta ? lt.saldoCertoDoMes(mesNoBanco.mes, banco.id) : null;
   const totais = useMemo(() => lt.totaisDoRegistro(linhas), [linhas]);
 
   // NB-02 (17/12/2026): as parcelas pagas no mês, nos dois anteriores (a janela das notas) e no seguinte, em todas as contas. Os
@@ -136,6 +143,9 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
       },
     };
   }, [mesNoBanco.mes, repo, nome, competencia, versaoDoRepo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 18/12/2026: o comprovante sem linha que casa em outro mês ou banco da empresa (sem leitura a mais) e o levar/devolver
+  const lugar = useOutroLugarDoComprovante({ repo, nome, competencia, codigo: empresa.codigo, e, cadastro: cad.carregada ? cad.cadastro : null, banco,
+    mes: mesNoBanco.mes, comprovantes: comprovantes || [], linhas, pronto: extratorChegou && cad.carregada && cfg.carregada && mesNoBanco.carregado, quem, versaoDoRepo });
 
   // ---- filtro, busca e seleção
   // como no LCDPR: Todos, Só REVISAR (sem conta ou sugerida) e Fora (no razão ou tirada da exportação)
@@ -163,37 +173,63 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
 
   // ---- gravar
   const pronto = extratorChegou && cad.carregada && cfg.carregada && mesNoBanco.carregado;
-  // o resumo do mês desta conta para o painel da lista de empresas (17/12/2026): grava só quando os números mudam
+  // o resumo do mês das contas para o painel da lista de empresas (17/12/2026): grava só quando os números mudam
   // PD-7 (17/12/2026): no minimum o resumo não é lido nem gravado (o painel é o do Infinitus, com o plano do Cadastro; com o plano
   // do SCI os números saíam outros e as duas telas regravavam uma por cima da outra)
-  const resumosDoMes = empresa.codigo != null && !noSci ? repo.resumos(competencia) : null;
+  // 18/12/2026: a empresa do SCI aberta na tela normal (sem o plano do minimum) também não grava; o resumo seria o do plano do
+  // Alterdata e a lista deixaria de mostrá-la como "no SCI" (decisão do dono)
+  const semResumo = noSci || !!cad.cadastro.noSci;
+  const resumosDoMes = empresa.codigo != null && !semResumo ? repo.resumos(competencia) : null;
   const guardadosDaEmpresa = empresa.codigo != null ? resumosDoMes?.porEmpresa.get(empresa.codigo) : undefined;
-  const resumoGuardado = guardadosDaEmpresa?.[banco.id];
-  // PD-5 (17/12/2026): a Simples Conferência não é exportação (o mês que nunca foi ao Alterdata aparecia como exportado no painel)
-  const exportacaoDoResumo = mesNoBanco.mes.exportacoes.filter(x => x.banco === banco.id && x.destino !== 'conferencia').sort((a, b) => b.em.localeCompare(a.em))[0];
   // PD-4 (17/12/2026): os bancos que valem no mês; o resumo de um banco que saiu (o genérico, a conta trocada) é apagado
   const idsDosBancos = bancos.map(b => b.id).join('|');
+  // 18/12/2026, o fechamento do mês: o resumo de TODOS os bancos da empresa (o que falta em cada um), com o que a tela já leu
+  // (nenhuma leitura a mais); o banco aberto reaproveita as linhas montadas. O PD-5 (a Simples Conferência não é exportação)
+  // está no core (resumoDoBancoNoMes). 18/12/2026: os outros bancos ficam guardados enquanto o que eles usam não muda (a cada
+  // clique no banco aberto só muda a decisão dele; refazer o registro de todos os outros travava a tela da empresa grande)
+  const resumosDosOutros = useRef(new Map<string, { usa: readonly unknown[]; resumo: lt.ResumoDoFechamento }>());
+  const resumosDosBancos = useMemo((): Record<string, lt.ResumoDoFechamento> | null => {
+    if (empresa.codigo == null || semResumo) return null;
+    const r: Record<string, lt.ResumoDoFechamento> = {};
+    const guardados = resumosDosOutros.current;
+    for (const b of bancos) {
+      const comp = mesNoBanco.mes.comprovantes?.[b.id] || [];
+      const base = { comprovantes: comp, contaDoExtrato: b.conta, mes: mesNoBanco.mes, banco: b.id, nome: b.nome, em: '' };
+      if (b.id === banco.id) {
+        r[b.id] = lt.resumoDoBancoNoMes({ ...base, linhas, totais, faixa, ponta: !!dados.ponta, contaDoBanco, problemaDoBanco });
+        continue;
+      }
+      const conta = lt.contaDoBancoNaConfig(cfg.config, b.id, cad.cadastro.bancos?.find(x => x.id === b.id)?.contaContabil);
+      const decisoesDoBanco = mesNoBanco.mes.decisoes[b.id];
+      const usa = [b.nome, b.conta, conta, decisoesDoBanco, comp, mesNoBanco.mes.exportacoes, cfg.config, e, primeiro, competencia, razaoDoServidor, plano, cnpjDaEmpresa, razaoDaEmpresa];
+      const antes = guardados.get(b.id);
+      if (antes && antes.usa.length === usa.length && antes.usa.every((v, i) => v === usa[i])) { r[b.id] = antes.resumo; continue; }
+      const doExtrator = lt.dadosDoBanco(e, b.id, primeiro, competencia);
+      // a ponta do mês vem do Extrator, como no `dados` do banco aberto
+      const d = razaoDoServidor && conta
+        ? { ...lt.comRazaoDoServidor(doExtrator, lt.razaoDaContaDoServidor(razaoDoServidor, conta, competencia)), ...(doExtrator.ponta ? { ponta: doExtrator.ponta } : {}) }
+        : doExtrator;
+      const ls = lt.montarRegistro({ dados: d, banco: b.id, contaDoBanco: conta, config: cfg.config, decisoes: decisoesDoBanco || {}, plano, comprovantes: comp, contaDoExtrato: b.conta, cnpjDaEmpresa, razaoDaEmpresa });
+      r[b.id] = lt.resumoDoBancoNoMes({ ...base, linhas: ls, totais: lt.totaisDoRegistro(ls), faixa: lt.faixaDoExtratoNoMes(d.extrato, comp, competencia), ponta: !!d.ponta,
+        contaDoBanco: conta, problemaDoBanco: conta ? lt.problemaDaConta(conta, plano) : null });
+      guardados.set(b.id, { usa, resumo: r[b.id] });
+    }
+    return r;
+  }, [empresa.codigo, semResumo, bancos, banco.id, mesNoBanco.mes, linhas, totais, faixa, dados.ponta, contaDoBanco, problemaDoBanco, cfg.config, cad.cadastro.bancos, e, primeiro, competencia, razaoDoServidor, plano, cnpjDaEmpresa, razaoDaEmpresa]);
   // PD-1 (17/12/2026): a assinatura da última gravação desta tela; duas telas com totais diferentes (outro plano, o razão do
   // servidor só numa delas) regravavam uma por cima da outra sem parar. Cada tela grava no máximo uma vez por assinatura
   const ultimaGravacao = useRef('');
   useEffect(() => {
-    if (!pronto || empresa.codigo == null || !resumosDoMes?.carregado) return;
-    // TELA-5 (18/12/2026): as sugeridas entram nas que faltam (a exportação trava por elas), na comparação e na assinatura também
-    const { pendentes, prontas } = numerosDoResumo(totais);
-    const exportadoEm = exportacaoDoResumo?.em || '', exportadoPor = exportacaoDoResumo?.por || '';
+    if (empresa.codigo == null || !resumosDoMes?.carregado || !resumosDosBancos) return;
     const valem = idsDosBancos.split('|');
-    const sobra = Object.keys(guardadosDaEmpresa || {}).some(id => !valem.includes(id));
-    const g = resumoGuardado;
-    const igual = !!g && g.linhas === totais.linhas && g.pendentes === pendentes && g.prontas === prontas && (g.exportadoEm || '') === exportadoEm;
-    if (!sobra && (igual || (!g && !totais.linhas))) return;
-    const assinatura = [competencia, empresa.codigo, banco.id, totais.linhas, pendentes, prontas, exportadoEm, sobra ? idsDosBancos : ''].join('|');
-    if (ultimaGravacao.current === assinatura) return;
-    ultimaGravacao.current = assinatura;
-    // os campos da exportação vão sempre (PD-5): '' apaga a data que a Simples Conferência deixou no resumo (o merge não apaga o omitido)
-    repo.salvarResumo(competencia, empresa.codigo, banco.id, {
-      linhas: totais.linhas, pendentes, prontas, em: new Date().toISOString(), exportadoEm, exportadoPor,
-    }, valem).catch(() => { ultimaGravacao.current = ''; });
-  }, [pronto, empresa.codigo, competencia, banco.id, totais, resumoGuardado, guardadosDaEmpresa, resumosDoMes?.carregado, exportacaoDoResumo, idsDosBancos, repo]);
+    // 18/12/2026: espera o razão do servidor (razaoResolvido) para não gravar sem ele e logo depois com ele
+    const g = gravacaoDoResumo({ pronto, resolvido: razaoResolvido, competencia, codigo: empresa.codigo, guardados: guardadosDaEmpresa, novos: resumosDosBancos, valem, ultima: ultimaGravacao.current });
+    if (!g) return;
+    ultimaGravacao.current = g.assinatura;
+    const em = new Date().toISOString();
+    repo.salvarResumos(competencia, empresa.codigo, Object.fromEntries(Object.entries(g.porBanco).map(([id, r]) => [id, { ...r, em }])), valem)
+      .catch(() => { ultimaGravacao.current = ''; });
+  }, [pronto, razaoResolvido, empresa.codigo, competencia, resumosDosBancos, guardadosDaEmpresa, resumosDoMes?.carregado, idsDosBancos, repo]);
   const falhou = (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para salvar', texto: (err as Error).message });
   const salvarMes = (m: lt.MesDoLancatudo) => { repo.salvarMes(nome, m).catch(falhou); };
   // o mês e as regras de AGORA, lidos do repositório na hora de gravar (17/12/2026): quem grava depois de um tempo (o plano
@@ -337,11 +373,58 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   }
   function salvarRegra() {
     if (!regra || problemaDaRegra || !pronto) return;
-    const { id, ...dadosDaRegra } = regra;
+    const { id, daOferta, ...dadosDaRegra } = regra;
     const c = id ? lt.editarRegra(configAgora(), id, dadosDaRegra, quem, agora()) : lt.criarRegra(configAgora(), dadosDaRegra, agora(), quem);
     salvarConfig(c);
     setRegra(null);
+    // a regra que veio da oferta da conta aprendida tem o Desfazer (18/12/2026): a nova é a última da lista
+    if (!id && daOferta) setDesfazivel({ tipo: 'regra', id: c.regras[c.regras.length - 1].id, rotulo: dadosDaRegra.expressao.trim() });
     aviso({ tom: 'ok', titulo: id ? 'Regra alterada' : 'Regra criada', texto: casamDaRegra ? casamDaRegra + (casamDaRegra === 1 ? ' linha deste mês' : ' linhas deste mês') + ' com ela' : undefined });
+  }
+  // ---- virar regra com um clique (18/12/2026): a conta aprendida que já se repetiu oferece a regra; só a janela da regra grava
+  const ofertas = useMemo(() => lt.ofertasDeRegra(cfg.config, linhas, { banco: banco.id, cnpjDaEmpresa, razaoDaEmpresa }), [cfg.config, linhas, banco.id, cnpjDaEmpresa, razaoDaEmpresa]);
+  const ofertaPorChave = useMemo(() => new Map(ofertas.map(o => [o.chave, o])), [ofertas]);
+  // o Desfazer serve à regra criada pela oferta e ao "Não oferecer de novo" (18/12/2026: a dispensa gravava sem volta pela tela)
+  const [desfazivel, setDesfazivel] = useState<{ tipo: 'regra'; id: string; rotulo: string } | { tipo: 'dispensa'; chave: string; rotulo: string } | null>(null);
+  const esquecerDesfazer = useCallback(() => setDesfazivel(null), []);
+  /** abre a janela da regra preenchida pela oferta (não grava nada: o "Criar regra" é a confirmação) */
+  function oferecerRegra(chave: string) {
+    const o = ofertaPorChave.get(chave);
+    if (o) setRegra({ ...regraVazia(), ...o.dados, banco: banco.id, daOferta: chave });
+  }
+  /**
+   * O Desfazer: a regra criada pela oferta sai (a conta aprendida continua, e as linhas voltam a sair por ela); a dispensa volta a
+   * oferecer (só tira a marca daquele favorecido, sem regravar o resto da config de antes).
+   */
+  function desfazerRegra() {
+    if (!desfazivel || !pronto) return;
+    const c = configAgora();
+    if (desfazivel.tipo === 'regra') {
+      if (c.regras.some(r => r.id === desfazivel.id)) salvarConfig(lt.excluirRegras(c, [desfazivel.id]));
+      aviso({ tom: 'ok', titulo: 'Regra desfeita', texto: 'As linhas voltam a sair pela conta aprendida.' });
+    } else {
+      const n = lt.voltarAOferecer(c, desfazivel.chave);
+      if (n !== c) salvarConfig(n);
+    }
+    setDesfazivel(null);
+  }
+  /** o "Não oferecer de novo": vale para o favorecido em todos os bancos (o dono, 18/12/2026); a dica com o Desfazer fica nas Regras */
+  function naoOferecer(chave: string) {
+    if (!pronto) return;
+    const c = configAgora();
+    const n = lt.dispensarOferta(c, chave);
+    if (n !== c) {
+      salvarConfig(n);
+      setDesfazivel({ tipo: 'dispensa', chave, rotulo: c.lembradas[chave]?.exemplo || chave.slice(2) });
+    }
+    setRegra(null);
+  }
+  /** a dispensada volta a oferecer pela aba Contas aprendidas (18/12/2026): antes, só trocando a conta ou esquecendo */
+  function oferecerDeNovo(chave: string) {
+    if (!pronto) return;
+    const c = configAgora();
+    const n = lt.voltarAOferecer(c, chave);
+    if (n !== c) salvarConfig(n);
   }
   /** pergunta antes de apagar (TELA-7, 18/12/2026: um clique errado apagava na hora, sem volta); true = pode */
   const confirmarApagar = (titulo: string, texto: string, rotulo: string) => modal<boolean>({
@@ -352,9 +435,11 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     if (!pronto) return;
     const r = configAgora().regras.find(x => x.id === id);
     if (!r) return;
-    if (!(await confirmarApagar('Excluir a regra?', perguntaParaExcluirRegra(r, linhasDaRegra[id] || 0), 'Excluir'))) return;
-    salvarConfig(lt.excluirRegras(configAgora(), [id]));
-    setRegra(x => (x?.id === id ? null : x));
+    if (!(await confirmarApagar('Excluir a regra?', perguntaParaExcluirRegra(r, linhasDaRegra[id] || 0) + ' ' + DA_PARA_DESFAZER, 'Excluir'))) return;
+    // a lixeira entra no mesmo Desfazer da limpeza (o dono, 18/12/2026)
+    const feito = await gravarLimpeza(c => lt.apagarComLimpeza(c, [id], 'manual', 'apagou "' + (r.descricao || r.expressao).trim() + '"', agora(), quem),
+      'Outra pessoa já tinha tirado esta regra.');
+    if (feito) setRegra(x => (x?.id === id ? null : x));
   }
   async function esquecer(chave: string) {
     if (!pronto) return;
@@ -363,8 +448,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     if (!(await confirmarApagar('Esquecer a conta?', perguntaParaEsquecer(l.exemplo, l.conta), 'Esquecer'))) return;
     salvarConfig(lt.esquecerLembrada(configAgora(), chave));
   }
-  const lembradas = useMemo(() => Object.entries(cfg.config.lembradas).map(([chave, l]) => ({ chave, ...l, nome: nomeDaConta(l.conta), sentido: chave.startsWith('e:') ? 'Entrou' : 'Saiu' }))
-    .sort((a, b) => b.em.localeCompare(a.em)), [cfg.config.lembradas, plano]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lembradas = useMemo(() => Object.entries(cfg.config.lembradas).map(([chave, l]) => ({ chave, ...l, nome: nomeDaConta(l.conta), sentido: chave.startsWith('e:') ? 'Entrou' : 'Saiu', oferta: ofertaPorChave.get(chave) ?? null }))
+    .sort((a, b) => b.em.localeCompare(a.em)), [cfg.config.lembradas, plano, ofertaPorChave]); // eslint-disable-line react-hooks/exhaustive-deps
   // as regras do banco aberto (e as que valem para todos), as da conta bancária primeiro
   const regrasDoBanco = useMemo(() => cfg.config.regras.filter(r => !r.banco || r.banco === banco.id).sort((a, b) => Number(!a.banco) - Number(!b.banco)), [cfg.config.regras, banco.id]);
   // o código contábil de cada conta bancária da empresa (17/12/2026): a conferência das regras e o aviso do Cadastro
@@ -382,6 +467,105 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     plano, contasDosBancos, banco: banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa,
     linhas: linhas.map(l => ({ historico: l.historicoDoBanco, valor: l.valor, comprovante: l.comprovante })),
   }), [regrasDoBanco, cfg.config.lembradas, plano, contasDosBancos, banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa, linhas]);
+
+  // ---- limpar as regras pela conferência (18/12/2026): só pelo clique, com confirmação; o Desfazer vale 30 dias, a última primeiro
+  const dadosDaLimpeza = useMemo((): lt.DadosDaLimpeza => ({
+    plano, contasDosBancos, banco: banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa, bancos: bancos.map(b => b.id),
+    linhas: linhas.map(l => ({ historico: l.historicoDoBanco, valor: l.valor, comprovante: l.comprovante })),
+  }), [plano, contasDosBancos, banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa, bancos, linhas]);
+  /** com as linhas do mês das outras contas bancárias (do Extrator já carregado; só quando a limpeza é calculada) */
+  const comOutrosBancos = useCallback((): lt.DadosDaLimpeza => ({
+    ...dadosDaLimpeza,
+    linhasDosOutros: Object.fromEntries(bancos.filter(b => b.id !== banco.id)
+      .map(b => [b.id, lt.dadosDoBanco(e, b.id, primeiro, competencia).extrato.map(l => ({ historico: l.historico, valor: l.valor }))])),
+  }), [dadosDaLimpeza, bancos, banco.id, e, primeiro, competencia]);
+  /** a conferência com a config de agora (na confirmação: outra pessoa pode ter mexido nas regras) */
+  const avisosAgora = (c: lt.ConfigDoLancatudo) => lt.conferirRegras({ regras: c.regras.filter(r => !r.banco || r.banco === banco.id), lembradas: c.lembradas }, dadosDaLimpeza);
+  /** o que dá para apagar em lote: as repetidas seguras e as de número que não pegaram linha do mês (a tela passa os avisos) */
+  const limpaveis = useCallback((avisos: readonly lt.AvisoDaRegra[]) => {
+    const d = comOutrosBancos();
+    return { repetidas: lt.repetidasSeguras(cfg.config, avisos, d), semLinha: lt.semLinhaNoMes(cfg.config, avisos, d) };
+  }, [cfg.config, comOutrosBancos]);
+  /**
+   * Grava a limpeza: lê as guardadas (1 leitura), faz a mudança na config de agora, grava as guardadas e depois a config.
+   * null = nada mudou ou não gravou (o aviso já foi dado; `nada` é o texto quando a mudança não sai).
+   */
+  async function gravarLimpeza<R extends { config: lt.ConfigDoLancatudo; lote: lt.LimpezaDasRegras }>(fazer: (c: lt.ConfigDoLancatudo) => R | null,
+    nada = 'As regras mudaram enquanto isso: confira a conferência de novo.'): Promise<R | null> {
+    try {
+      const anteriores = await repo.limpezas(nome);
+      const r = fazer(configAgora());
+      if (!r) { aviso({ tom: 'info', titulo: 'Nada mudou', texto: nada }); return null; }
+      const lotes = lt.limpezasParaGravar(anteriores, r.lote, agora(), lt.documentoDasLimpezas);
+      if (!lotes) { aviso({ tom: 'erro', titulo: 'Não deu para guardar', texto: 'As regras guardadas para desfazer passaram do tamanho; apague menos de uma vez.' }); return null; }
+      await repo.salvarLimpezas(nome, lotes);
+      await repo.salvarConfig(nome, r.config);
+      return r;
+    } catch (err) { falhou(err); return null; }
+  }
+  const DA_PARA_DESFAZER = 'Dá para desfazer em até ' + lt.DIAS_PARA_DESFAZER + ' dias.';
+  /** apaga em lote as repetidas seguras ou as de número sem linha no mês (refeitas com a config de agora) */
+  async function apagarEmLote(tipo: 'repetidas' | 'nao-se-repete', quantas: number) {
+    if (!pronto || !quantas) return;
+    const repetidas = tipo === 'repetidas';
+    const titulo = 'Apagar ' + (quantas === 1 ? 'a regra' : 'as ' + quantas + ' regras') + (repetidas ? (quantas === 1 ? ' repetida?' : ' repetidas?') : ' com número que não se repete?');
+    const texto = (repetidas ? 'Outra regra já faz o mesmo lançamento (mesma conta e mesmo histórico). Nenhuma linha deste mês muda.'
+      : 'Elas exigem um número que não volta nos outros meses e não pegaram nenhuma linha deste mês.') + ' ' + DA_PARA_DESFAZER;
+    if (!(await confirmarApagar(titulo, texto, 'Apagar'))) return;
+    const d = comOutrosBancos();
+    const feito = await gravarLimpeza(c => {
+      const avisos = avisosAgora(c);
+      const ids = repetidas ? lt.repetidasSeguras(c, avisos, d) : lt.semLinhaNoMes(c, avisos, d);
+      const n = ids.length;
+      return lt.apagarComLimpeza(c, ids, tipo, 'apagou ' + n + (repetidas ? (n === 1 ? ' repetida' : ' repetidas') : (n === 1 ? ' regra com número' : ' regras com número')), agora(), quem);
+    });
+    if (feito) aviso({ tom: 'ok', titulo: feito.lote.apagadas.length === 1 ? '1 regra apagada' : feito.lote.apagadas.length + ' regras apagadas', texto: 'Para voltar: Desfazer, nas Regras.' });
+  }
+  /** a mesma expressão em contas diferentes: a pessoa escolhe a conta certa no próprio modal */
+  async function juntar(a: lt.AvisoDaRegra) {
+    if (!pronto) return;
+    const c0 = configAgora();
+    const doAviso = c0.regras.filter(r => a.regras.includes(r.id));
+    // só as contas em que juntar muda algo (18/12/2026: a da regra do banco contra uma geral não muda nada, porque a do banco
+    // já vence nesta conta bancária, e dava um "mudaram enquanto isso" falso); conta sem leitura do banco
+    const todas = [...new Set(doAviso.map(r => r.conta))];
+    if (todas.length < 2) return;
+    const contas = todas.filter(c => lt.juntarRegras(c0, a.regras, c, agora(), quem));
+    if (!contas.length) { aviso({ tom: 'info', titulo: 'Nada a juntar', texto: 'A regra desta conta bancária já vence a geral aqui; a geral vale nos outros bancos.' }); return; }
+    const temGeral = doAviso.some(r => !r.banco) && doAviso.some(r => r.banco);
+    const conta = await modal<string>({
+      icone: 'alert', titulo: 'Juntar "' + doAviso[0].expressao.trim() + '"',
+      texto: 'Escolha a conta certa. As outras regras saem (ou passam para essa conta, quando valem num sentido ou tipo que ela não pega).'
+        + (temGeral ? ' Escolhida a de uma conta bancária, a regra geral continua valendo nas outras contas bancárias.' : '') + ' ' + DA_PARA_DESFAZER,
+      botoes: [
+        ...contas.map(c => ({ rotulo: (c + ' ' + nomeDaConta(c)).trim().slice(0, 40), valor: c, variante: 'btn-primary' as const })),
+        { rotulo: 'Cancelar', valor: '', variante: 'btn-outline' as const },
+      ],
+    });
+    if (!conta) return;
+    const feito = await gravarLimpeza(c => lt.juntarRegras(c, a.regras, conta, agora(), quem));
+    if (!feito) return;
+    const trocam = feito.mexidas.reduce((n, id) => n + (linhasDaRegra[id] || 0), 0);
+    aviso({ tom: 'ok', titulo: 'Juntou na ' + conta, texto: (trocam ? (trocam === 1 ? '1 linha deste mês trocou' : trocam + ' linhas deste mês trocaram') + ' de conta. ' : '') + 'Para voltar: Desfazer, nas Regras.' });
+  }
+  /** desfaz a última limpeza (lê as guardadas: 1 leitura) */
+  async function desfazerLimpeza() {
+    if (!pronto) return;
+    try {
+      const achado = lt.loteParaDesfazer(await repo.limpezas(nome), agora());
+      if (!achado) { aviso({ tom: 'info', titulo: 'Nada para desfazer', texto: 'A última limpeza passou de ' + lt.DIAS_PARA_DESFAZER + ' dias.' }); return; }
+      const { lote, resto } = achado;
+      const ok = await modal<boolean>({
+        icone: 'alert', titulo: 'Desfazer?', texto: 'Desfazer: ' + lote.texto + ', em ' + dataBR(lote.em.slice(0, 10)).slice(0, 5) + (lote.por ? ' por ' + lote.por : '') + '. As regras voltam como estavam.',
+        botoes: [{ rotulo: 'Desfazer', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      });
+      if (!ok) return;
+      const d = lt.desfazerLimpeza(configAgora(), lote, resto[0] ? lt.resumoDoLote(resto[0]) : null);
+      await repo.salvarLimpezas(nome, resto);
+      await repo.salvarConfig(nome, d.config);
+      aviso({ tom: 'ok', titulo: d.voltaram === 1 ? '1 regra de volta' : d.voltaram + ' regras de volta', texto: d.ficaram ? d.ficaram + (d.ficaram === 1 ? ' não voltou: foi mexida ou recriada depois.' : ' não voltaram: foram mexidas ou recriadas depois.') : undefined });
+    } catch (err) { falhou(err); }
+  }
   // o que falta no Cadastro (17/12/2026): as outras contas bancárias sem código (a aberta tem o aviso dela), o CNPJ e o plano (o
   // do Cadastro; no minimum o plano é o do SCI)
   const bancosSemCodigo = bancos.filter(b => b.id !== banco.id && !contasDosBancos[b.id]).map(b => b.nome + (b.conta ? ' ' + b.conta : ''));
@@ -603,10 +787,14 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   useEffect(() => {
     setSelecionadas(new Set()); setFiltro('todas'); setBusca(''); setRegra(null); setEscolhendo(null); setAberta(null);
   }, [banco.id]);
+  // o Desfazer da regra da oferta é da conta bancária e da empresa abertas (18/12/2026)
+  useEffect(() => { setDesfazivel(null); }, [banco.id, nome]);
 
   return {
     empresa, competencia, pronto, quem,
     comprovantes: comprovantes || [], guardarComprovantes,
+    /** o comprovante de outro mês ou banco (18/12/2026): onde casaria, levar, devolver e o Desfazer */
+    lugar,
     // TELA-7 (18/12/2026): pergunta antes (o comprovante ligado perde o casamento e a ligação feita à mão)
     tirarComprovante: async (id: string) => {
       if (!pronto) return;
@@ -642,6 +830,18 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     ponta: dados.ponta || '', avisoDaPonta: dados.ponta ? textoDaPonta(rotuloDoMes(competencia), dados.ponta) : '',
     /** o CNPJ da empresa aberta (só os números; '' = sem no Cadastro) */
     cnpjDaEmpresa, planoSci, avisoDaFaixa,
+    /**
+     * o saldo entre os meses (18/12/2026): a dica ('' = nada), os dois arquivos (para o title), o mês de antes para o botão ('' =
+     * o elo é dentro do mês), a linha do "Está certo" já marcado e o marcar/desfazer (uma gravação no mês)
+     */
+    avisoDoSaldo: saldoAberto ? textoDoSaldoEntreMeses(competencia, saldoEntreMeses) : '',
+    arquivosDoSaldo: saldoEntreMeses ? saldoEntreMeses.arquivoAnterior + ' → ' + saldoEntreMeses.arquivoDoMes : '',
+    mesDoSaldoAnterior: saldoEntreMeses && saldoEntreMeses.mesAnterior !== competencia ? saldoEntreMeses.mesAnterior : '',
+    saldoCerto: saldoCerto ? textoDoSaldoCerto(saldoCerto) : '',
+    marcarSaldoCerto: (certo: boolean) => {
+      if (!pronto || !saldoEntreMeses) return;
+      salvarMes(lt.marcarSaldoCerto(mesAgora(), banco.id, certo ? saldoEntreMeses : null, agora(), quem));
+    },
     // no minimum o código é o do SCI, nunca o do Cadastro (PC-2)
     bancos, banco, contaDoBanco, contaDoBancoNoCadastro: !noSci && !!contaDoCadastro, gravarContaDoBanco, abrirPlanoDoBanco, semPlano: cad.carregada && !plano, contasDoPlano, nomeDaConta,
     semExtrato: extratorChegou && !dados.extrato.length, razaoDoMes: dados.razaoDoMes.length > 0, mesesComExtrato, rotuloDoMes: rotuloDoMes(competencia),
@@ -660,9 +860,13 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     folgaDaNota: cfg.config.folgaDaNota ?? 5,
     mudarFolgaDaNota: (pct: number) => { if (pronto && Number.isFinite(pct) && pct >= 0 && pct <= 50) salvarConfig({ ...configAgora(), folgaDaNota: pct }); },
     regras: regrasDoBanco, linhasDaRegra, conferirRegras, faltaNoCadastro,
+    /** limpar as regras pela conferência (18/12/2026): o que dá para apagar, as ações e a última limpeza (a dica do Desfazer) */
+    limpaveis, apagarEmLote, juntar, desfazerLimpeza, ultimaLimpeza: cfg.config.ultimaLimpeza ?? null,
     /** o nome do banco no plano sem o "C/ MOVIMENTO" (18/11/2026: "tira o C/ movimento"); sem plano, o do cadastro */
     nomeDoBanco: nomeCurtoDoBanco(nomeDaConta(contaDoBanco), banco.nome), regra, setRegra, problemaDaRegra, casamDaRegra, exemplosDaRegra, novaRegra, editarRegra, salvarRegra, excluirRegra,
     lembradas, esquecer,
+    /** virar regra com um clique (18/12/2026): as ofertas, abrir a janela, não oferecer de novo e o Desfazer da regra criada */
+    ofertas, oferecerRegra, naoOferecer, oferecerDeNovo, desfazivel, desfazerRegra, esquecerDesfazer,
     /**
      * as linhas conciliadas (com o mês inteiro conciliado) que ainda não foram ao SCI (17/12/2026): o Extratudo as manda para os
      * Lançamentos do SCI

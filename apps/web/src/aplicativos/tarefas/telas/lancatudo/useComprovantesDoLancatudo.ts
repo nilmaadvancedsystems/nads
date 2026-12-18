@@ -55,18 +55,14 @@ export function porQueNaoLeu(texto: string): string {
  * e a tela só dizia "36 sem linha no extrato"). Só avisa: o casamento aceita até 3 dias de distância, então os do começo e do
  * fim da folga ficam de fora do aviso. Agrupa por arquivo, com as datas.
  */
-export const FOLGA_DO_MES_EM_DIAS = 3;
+// 18/12/2026: a folga passou para o core (lt.dentroDaFolga), que o comprovante de outro mês ou banco também usa
+export const FOLGA_DO_MES_EM_DIAS = lt.FOLGA_DO_MES_EM_DIAS;
 export function foraDoMes(cs: readonly Pick<lt.ComprovanteDoLancatudo, 'nome' | 'data'>[], competencia: string): { nome: string; quantos: number; de: string; ate: string }[] {
   const [a, m] = competencia.split('-').map(Number);
   if (!a || !m) return [];
-  const dia = 86_400_000;
-  const inicio = Date.UTC(a, m - 1, 1) - FOLGA_DO_MES_EM_DIAS * dia;
-  const fim = Date.UTC(a, m, 1) + (FOLGA_DO_MES_EM_DIAS - 1) * dia; // último dia do mês + folga
   const porArquivo = new Map<string, { nome: string; quantos: number; de: string; ate: string }>();
   for (const c of cs) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data)) continue; // sem data lida: nada a dizer
-    const t = Date.parse(c.data + 'T00:00:00Z');
-    if (t >= inicio && t <= fim) continue;
+    if (lt.dentroDaFolga(c.data, competencia)) continue; // sem data lida: nada a dizer
     const g = porArquivo.get(c.nome);
     if (g) { g.quantos++; if (c.data < g.de) g.de = c.data; if (c.data > g.ate) g.ate = c.data; } else porArquivo.set(c.nome, { nome: c.nome, quantos: 1, de: c.data, ate: c.data });
   }
@@ -74,7 +70,7 @@ export function foraDoMes(cs: readonly Pick<lt.ComprovanteDoLancatudo, 'nome' | 
 }
 const dataBR = (d: string) => d.split('-').reverse().join('/');
 const avisoDeForaDoMes = (g: { quantos: number; de: string; ate: string }, competencia: string) =>
-  (g.quantos === 1 ? '1 comprovante é' : g.quantos + ' comprovantes são') + ' de fora de ' + rotuloDoMes(competencia).toLowerCase() + ' (' + (g.de === g.ate ? dataBR(g.de) : dataBR(g.de) + ' a ' + dataBR(g.ate)) + '): foram gravados, mas não casam com o extrato deste mês.';
+  (g.quantos === 1 ? '1 comprovante é' : g.quantos + ' comprovantes são') + ' de fora de ' + rotuloDoMes(competencia).toLowerCase() + ' (' + (g.de === g.ate ? dataBR(g.de) : dataBR(g.de) + ' a ' + dataBR(g.ate)) + '): foram gravados aqui; na lista, o levar os põe no mês certo quando o extrato de lá já chegou.';
 
 export interface ResumoDaLeitura { lidos: number; jaEstavam: number; erros: { nome: string; erro: string }[] }
 
@@ -119,7 +115,7 @@ export interface ArquivosNoDrive {
   banco: string;
   procurando: boolean; erro: string;
   /** deOutroBanco: o nome do outro banco da empresa de que o arquivo é (pela pasta ou pelo nome); não entra neste */
-  arquivos: { id: string; nome: string; doBanco: boolean; ja: boolean; deOutroBanco?: string }[];
+  arquivos: { id: string; nome: string; doBanco: boolean; ja: boolean; deOutroBanco?: string; levadoPara?: string }[];
 }
 
 /** 17/12/2026: sem o mês carregado, o guardar não grava (e a leitura parecia "já estavam"); não deixa nem começar */
@@ -149,10 +145,14 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     const antes = r.lidos || r.jaEstavam ? ' (os lidos antes ficaram gravados)' : '';
     if (agora.competencia !== alvo.competencia || agora.banco.id !== alvo.banco) { r.erros.push({ nome, erro: 'O mês ou o banco da tela mudou durante a leitura: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
     if (!agora.pronto) { r.erros.push({ nome, erro: 'O mês ainda não tinha carregado: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
-    const entraram = agora.guardarComprovantes(novos);
-    for (const g of foraDoMes(novos, alvo.competencia)) r.erros.push({ nome: g.nome, erro: avisoDeForaDoMes(g, alvo.competencia) });
+    // 18/12/2026: o que já foi levado daqui para outro mês ou banco não entra de novo
+    const levados = novos.map(c => ({ c, para: agora.lugar.levadoDaqui(c) })).filter(x => x.para);
+    for (const x of levados) r.erros.push({ nome: x.c.nome, erro: 'já foi levado para ' + x.para });
+    const ficam = levados.length ? novos.filter(c => !levados.some(x => x.c === c)) : novos;
+    const entraram = ficam.length ? agora.guardarComprovantes(ficam) : 0;
+    for (const g of foraDoMes(ficam, alvo.competencia)) r.erros.push({ nome: g.nome, erro: avisoDeForaDoMes(g, alvo.competencia) });
     r.lidos += entraram;
-    r.jaEstavam += novos.length - entraram;
+    r.jaEstavam += ficam.length - entraram; // 18/12/2026: o levado já está nos erros, não conta de novo
     return true;
   }
   const naoPronto = () => setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Comprovantes', erro: ESPERE_O_MES }] });
@@ -232,7 +232,9 @@ export function useComprovantesDoLancatudo(vm: Vm) {
       const outro = (b: string | null) => (b ? vm.bancos.find(o => o.id !== banco && cr.bancoDaLinha(o.nome, o.id) === b)?.nome : undefined);
       const arquivos = doMes.map(c => {
         const deOutroBanco = doBanco.has(c.id) ? undefined : outro(c.banco);
-        return { id: c.id, nome: c.nome, doBanco: doBanco.has(c.id), ja: ja.has(c.id), ...(deOutroBanco ? { deOutroBanco } : {}) };
+        // 18/12/2026: o levado daqui para outro mês ou banco não volta pela importação
+        const levadoPara = ja.has(c.id) ? '' : vm.lugar.arquivoLevado(c.id);
+        return { id: c.id, nome: c.nome, doBanco: doBanco.has(c.id), ja: ja.has(c.id), ...(deOutroBanco ? { deOutroBanco } : {}), ...(levadoPara ? { levadoPara } : {}) };
       }).sort(porNomeNatural); // 17/12/2026: (2) antes de (10)
       if (n === procura.current) setNoDrive({ competencia, banco, procurando: false, erro: '', arquivos });
     } catch (e) { if (n === procura.current) setNoDrive({ competencia, banco, arquivos: [], procurando: false, erro: mensagem(e) }); }
@@ -251,7 +253,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     const d = noDrive;
     const motivo = d ? motivoDoDrive(d) : 'A lista do Drive fechou.';
     if (!d || motivo) { setNoDrive(null); setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Drive', erro: motivo }] }); return; }
-    const deOutro = new Set(d.arquivos.filter(a => a.deOutroBanco).map(a => a.id));
+    const deOutro = new Set(d.arquivos.filter(a => a.deOutroBanco || a.levadoPara).map(a => a.id));
     const escolhidos = pedidos.filter(a => !deOutro.has(a.id));
     const alvo = { competencia: d.competencia, banco: d.banco };
     setNoDrive(null);

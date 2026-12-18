@@ -3,7 +3,7 @@
 //   extrator/{slug}/lancatudo/config  → { regras, lembradas }
 //   extrator/{slug}/lancatudo/{aaaa-mm} → { competencia, decisoes, exportacoes }
 import type { ComprovanteDoLancatudo } from './comprovantes';
-import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo, NotaAssociada, PartidaDaLinha, RegraDoLancatudo, SentidoDaRegra, TipoDaPartida, TipoDaRegra } from '../tipos';
+import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, LevadoDoMes, LimpezaDasRegras, MesDoLancatudo, NotaAssociada, ResumoDaLimpeza, TipoDaLimpeza, PartidaDaLinha, SaldoCertoDoMes, RegraDoLancatudo, SentidoDaRegra, TipoDaPartida, TipoDaRegra } from '../tipos';
 import { configVazia, mesVazio } from './mudancas';
 import { TIPOS_DE_PARTIDA } from './partidas';
 
@@ -23,7 +23,38 @@ function regraDoDocumento(x: unknown): RegraDoLancatudo | null {
     ...(txt(x.banco) ? { banco: txt(x.banco) } : {}),
     ...(txt(x.historico) ? { historico: txt(x.historico) } : {}),
     ...(txt(x.codHistorico) ? { codHistorico: txt(x.codHistorico) } : {}),
+    // 18/12/2026: a alteração volta do banco (sumia ao recarregar; o Desfazer do juntar compara a regra de hoje com a gravada)
+    ...(txt(x.alteradaEm) ? { alteradaEm: txt(x.alteradaEm), alteradaPor: txt(x.alteradaPor) } : {}),
   };
+}
+
+/** O resumo da última limpeza das regras (18/12/2026); sem o id e o quando, não vale. */
+function resumoDaLimpezaDoDocumento(x: unknown): ResumoDaLimpeza | null {
+  if (!ehObj(x) || !txt(x.id) || !txt(x.em)) return null;
+  return { id: txt(x.id), em: txt(x.em), por: txt(x.por), texto: txt(x.texto), quantas: typeof x.quantas === 'number' && Number.isFinite(x.quantas) ? x.quantas : 0 };
+}
+
+const TIPOS_DE_LIMPEZA: readonly TipoDaLimpeza[] = ['repetidas', 'juntar', 'nao-se-repete', 'manual'];
+const regrasDoDocumento = (x: unknown) => (Array.isArray(x) ? x.map(regraDoDocumento).filter((r): r is RegraDoLancatudo => !!r) : []);
+
+/** As limpezas guardadas (extrator/{slug}/lancatudo/limpezas, 18/12/2026), a mais nova primeiro; o lote sem regra nenhuma sai. */
+export function limpezasDoDocumento(d: unknown): LimpezaDasRegras[] {
+  if (!ehObj(d) || !Array.isArray(d.lotes)) return [];
+  const lotes: LimpezaDasRegras[] = [];
+  for (const x of d.lotes) {
+    if (!ehObj(x) || !txt(x.id) || !txt(x.em)) continue;
+    const apagadas = regrasDoDocumento(x.apagadas);
+    const alteradas = (Array.isArray(x.alteradas) ? x.alteradas : []).filter(ehObj)
+      .map(a => ({ antes: regraDoDocumento(a.antes), depois: regraDoDocumento(a.depois) }))
+      .filter((a): a is { antes: RegraDoLancatudo; depois: RegraDoLancatudo } => !!a.antes && !!a.depois && a.antes.id === a.depois.id);
+    if (!apagadas.length && !alteradas.length) continue;
+    lotes.push({
+      id: txt(x.id), em: txt(x.em), por: txt(x.por), texto: txt(x.texto),
+      tipo: TIPOS_DE_LIMPEZA.includes(x.tipo as TipoDaLimpeza) ? (x.tipo as TipoDaLimpeza) : 'manual',
+      apagadas, ...(alteradas.length ? { alteradas } : {}),
+    });
+  }
+  return lotes;
 }
 
 export function configDoDocumento(d: unknown): ConfigDoLancatudo {
@@ -32,7 +63,8 @@ export function configDoDocumento(d: unknown): ConfigDoLancatudo {
   const lembradas: Record<string, ContaLembrada> = {};
   if (ehObj(d.lembradas)) {
     for (const [k, v] of Object.entries(d.lembradas)) {
-      if (ehObj(v) && txt(v.conta)) lembradas[k] = { conta: txt(v.conta), exemplo: txt(v.exemplo), em: txt(v.em), por: txt(v.por) };
+      // 18/12/2026: o "Não oferecer de novo" volta do banco (sem ele, a oferta da regra reaparecia no próximo snapshot)
+      if (ehObj(v) && txt(v.conta)) lembradas[k] = { conta: txt(v.conta), exemplo: txt(v.exemplo), em: txt(v.em), por: txt(v.por), ...(v.semRegra === true ? { semRegra: true } : {}) };
     }
   }
   const contasDosBancos: Record<string, string> = {};
@@ -44,6 +76,8 @@ export function configDoDocumento(d: unknown): ConfigDoLancatudo {
   if (Object.keys(contasDosBancos).length) c.contasDosBancos = contasDosBancos;
   if (Object.keys(contasDosBancosSci).length) c.contasDosBancosSci = contasDosBancosSci;
   if (typeof d.folgaDaNota === 'number' && d.folgaDaNota >= 0 && d.folgaDaNota <= 50) c.folgaDaNota = d.folgaDaNota;
+  const ultima = resumoDaLimpezaDoDocumento(d.ultimaLimpeza);
+  if (ultima) c.ultimaLimpeza = ultima;
   return c;
 }
 
@@ -105,6 +139,24 @@ export function mesDoDocumento(d: unknown, competencia: string): MesDoLancatudo 
   const m: MesDoLancatudo = { competencia, decisoes, exportacoes };
   if (Object.keys(comprovantes).length) m.comprovantes = comprovantes;
   if (Object.keys(notas).length) m.notas = notas;
+  // 18/12/2026: o "Está certo" do saldo entre os meses, por conta bancária
+  if (ehObj(d.saldosCertos)) {
+    const certos: Record<string, SaldoCertoDoMes> = {};
+    for (const [banco, v] of Object.entries(d.saldosCertos)) {
+      if (ehObj(v) && typeof v.diferenca === 'number' && Number.isFinite(v.diferenca)) certos[banco] = { diferenca: v.diferenca, comeco: txt(v.comeco), em: txt(v.em), por: txt(v.por) };
+    }
+    if (Object.keys(certos).length) m.saldosCertos = certos;
+  }
+  // 18/12/2026: os comprovantes levados daqui para outro mês ou banco
+  if (ehObj(d.levados)) {
+    const levados: Record<string, LevadoDoMes[]> = {};
+    for (const [banco, lista] of Object.entries(d.levados)) {
+      if (!Array.isArray(lista)) continue;
+      const doBanco = lista.map(levadoDoDocumento).filter((x): x is LevadoDoMes => !!x);
+      if (doBanco.length) levados[banco] = doBanco;
+    }
+    if (Object.keys(levados).length) m.levados = levados;
+  }
   return m;
 }
 
@@ -144,14 +196,26 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
   // 18/12/2026: a conta de origem e a de destino; sem elas a tela nunca recusava o comprovante de outra conta
   if (txt(v.conta)) c.conta = txt(v.conta);
   if (txt(v.contaDestino)) c.contaDestino = txt(v.contaDestino);
+  // 18/12/2026: de onde a pessoa o levou (sem isto o "devolver" sumia ao recarregar)
+  const veio = v.veioDe;
+  if (ehObj(veio) && /^\d{4}-\d{2}$/.test(txt(veio.competencia)) && txt(veio.banco)) c.veioDe = { competencia: txt(veio.competencia), banco: txt(veio.banco), em: txt(veio.em), por: txt(veio.por) };
   return c;
+}
+
+/** O comprovante levado para outro mês ou banco (18/12/2026): o comprovante inteiro mais para onde foi. */
+function levadoDoDocumento(v: unknown): LevadoDoMes | null {
+  const c = comprovanteDoDocumento(v);
+  if (!c || !ehObj(v) || !ehObj(v.para) || !/^\d{4}-\d{2}$/.test(txt(v.para.competencia)) || !txt(v.para.banco)) return null;
+  return { ...c, para: { competencia: txt(v.para.competencia), banco: txt(v.para.banco) }, jaEstava: v.jaEstava === true, levadoEm: txt(v.levadoEm), levadoPor: txt(v.levadoPor) };
 }
 
 /** Só JSON (sem undefined). */
 const json = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {}, ...(c.contasDosBancosSci && Object.keys(c.contasDosBancosSci).length ? { contasDosBancosSci: c.contasDosBancosSci } : {}), ...(c.folgaDaNota !== undefined ? { folgaDaNota: c.folgaDaNota } : {}) });
-export const documentoDoMes = (m: MesDoLancatudo) => json({ competencia: m.competencia, decisoes: m.decisoes, exportacoes: m.exportacoes, comprovantes: m.comprovantes || {}, notas: m.notas || {} });
+export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {}, ...(c.contasDosBancosSci && Object.keys(c.contasDosBancosSci).length ? { contasDosBancosSci: c.contasDosBancosSci } : {}), ...(c.folgaDaNota !== undefined ? { folgaDaNota: c.folgaDaNota } : {}), ...(c.ultimaLimpeza ? { ultimaLimpeza: c.ultimaLimpeza } : {}) });
+/** O documento das limpezas das regras (18/12/2026): { lotes }, o mais novo primeiro. */
+export const documentoDasLimpezas = (lotes: readonly LimpezaDasRegras[]) => json({ lotes });
+export const documentoDoMes = (m: MesDoLancatudo) => json({ competencia: m.competencia, decisoes: m.decisoes, exportacoes: m.exportacoes, comprovantes: m.comprovantes || {}, notas: m.notas || {}, saldosCertos: m.saldosCertos || {}, levados: m.levados || {} });
 
 /**
  * O id da chave da linha no documento: o Firestore não aceita "." nem "/" no nome de um campo de mapa sem escapar, e a

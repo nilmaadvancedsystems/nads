@@ -2,10 +2,11 @@
 // regra foi mudada), debaixo da empresa no Extrator:
 //   extrator/{slug(nome)}/lancatudo/config     → { regras, lembradas } (vale em todo mês)
 //   extrator/{slug(nome)}/lancatudo/{aaaa-mm}  → { competencia, decisoes, exportacoes }
+//   extrator/{slug(nome)}/lancatudo/limpezas   → { lotes } (as regras apagadas pela limpeza, para o Desfazer; 18/12/2026)
 // Carrega só a empresa e o mês abertos (dois documentos ouvidos); grava o documento inteiro, com quem e quando. A tela já
 // mostra a mudança na hora (o estado local vai antes da resposta do banco). No modo desenvolvedor, a gravação é fingida.
 import { escutasDoBanco, formatos, lancatudo } from '@nads/core';
-import { deleteField, doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
+import { deleteField, doc, getDoc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDaConferencia } from './extrator.firestore';
 import type { ConfigNoBanco, MesNoBanco, RepoLancatudo, ResumoDoBanco, ResumosNoBanco } from './lancatudo';
@@ -57,8 +58,13 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
       const doCod: Record<string, ResumoDoBanco> = {};
       for (const [banco, v] of Object.entries(bancos as Record<string, Partial<ResumoDoBanco>>)) {
         if (!v || typeof v !== 'object' || typeof v.linhas !== 'number') continue;
+        // 18/12/2026: os campos do fechamento só quando existem (o ausente é "não se sabe" na lista, não 0 nem false)
+        const n = (k: 'semLinha' | 'aExportar') => (typeof v[k] === 'number' ? { [k]: Number(v[k]) } : {});
+        const b = (k: 'semExtrato' | 'ponta' | 'parcial' | 'semCodigo') => (typeof v[k] === 'boolean' ? { [k]: !!v[k] } : {});
         doCod[banco] = { linhas: v.linhas, pendentes: Number(v.pendentes) || 0, prontas: Number(v.prontas) || 0, em: String(v.em || ''),
-          ...(v.exportadoEm ? { exportadoEm: String(v.exportadoEm), exportadoPor: String(v.exportadoPor || '') } : {}) };
+          ...(v.exportadoEm ? { exportadoEm: String(v.exportadoEm), exportadoPor: String(v.exportadoPor || '') } : {}),
+          ...(typeof v.nome === 'string' && v.nome ? { nome: v.nome } : {}),
+          ...b('semExtrato'), ...b('ponta'), ...b('parcial'), ...b('semCodigo'), ...n('semLinha'), ...n('aExportar') };
       }
       r.set(n, doCod);
     }
@@ -103,6 +109,16 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
         throw new Error(erroDe(e as Error), { cause: e });
       }
     },
+    // 18/12/2026: sem escuta (1 leitura só ao limpar ou desfazer); o documento é gravado antes do config, em separado e não
+    // num lote: o lote é fingido no modo desenvolvedor e o setDoc deste caminho não, e as duas gravações ficariam desencontradas
+    async limpezas(empresa) {
+      try { return lancatudo.limpezasDoDocumento((await getDoc(ref(empresa, 'limpezas'))).data()); } catch (e) { throw new Error('Não deu para ler o banco: ' + (e as Error).message, { cause: e }); }
+    },
+    async salvarLimpezas(empresa, lotes) {
+      try {
+        await setDoc(ref(empresa, 'limpezas'), { ...lancatudo.documentoDasLimpezas(lotes), atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) });
+      } catch (e) { throw new Error(erroDe(e as Error), { cause: e }); }
+    },
     mes(empresa, competencia) {
       const k = empresa + '|' + competencia;
       const chave = 'mes|' + k;
@@ -123,6 +139,11 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
       });
       abrir(chave, parar, () => { meses.delete(k); mesesFirmes.delete(k); });
       return m;
+    },
+    // 18/12/2026: só o que já chegou, sem abrir escuta (as dicas do comprovante de outro mês não leem nada)
+    mesSeAberto(empresa, competencia) {
+      const m = meses.get(empresa + '|' + competencia);
+      return m?.carregado ? m : null;
     },
     async salvarMes(empresa, m) {
       const k = empresa + '|' + m.competencia;
@@ -156,13 +177,13 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
       abrir(chave, parar, () => { resumos.delete(competencia); });
       return r;
     },
-    async salvarResumo(competencia, codigo, banco, r, valem) {
+    async salvarResumos(competencia, codigo, porBanco, valem) {
       // os bancos da empresa que não valem mais no mês saem do resumo (17/12/2026, PD-4: o do banco genérico ou o de uma
-      // conta trocada ficava para sempre e o painel somava em dobro). Sem a lista, só junta.
+      // conta trocada ficava para sempre e o painel somava em dobro). Sem a lista, só junta. Todos os bancos numa gravação (18/12/2026)
       const guardados = Object.keys(resumos.get(competencia)?.porEmpresa.get(codigo) ?? {});
-      const velhos = valem ? guardados.filter(id => id !== banco && !valem.includes(id)) : [];
+      const velhos = valem ? guardados.filter(id => !(id in porBanco) && !valem.includes(id)) : [];
       await setDoc(refDoResumo(competencia), { [String(codigo)]: {
-        [banco]: JSON.parse(JSON.stringify(r)),
+        ...JSON.parse(JSON.stringify(porBanco)),
         ...Object.fromEntries(velhos.map(id => [id, deleteField()])),
       } }, { merge: true });
     },

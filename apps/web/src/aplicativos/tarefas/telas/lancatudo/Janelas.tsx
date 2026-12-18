@@ -383,6 +383,8 @@ export function JanelaDaRegra({ vm }: { vm: Vm }) {
       pe={(
         <>
           {r.id && <button type="button" className="btn btn-ghost lt-perigo" onClick={() => void vm.excluirRegra(r.id as string)}><Icone nome="lixeira" />Excluir</button>}
+          {/* a regra oferecida pela conta aprendida (18/12/2026): dá para dispensar a oferta, em todos os bancos */}
+          {!r.id && r.daOferta && <button type="button" className="btn btn-ghost" onClick={() => vm.naoOferecer(r.daOferta as string)} title="A oferta deste favorecido não aparece mais (volta se a conta dele mudar)">Não oferecer de novo</button>}
           <span className={'registro-dica' + (vm.problemaDaRegra ? ' registro-dica-erro' : '')}>{vm.problemaDaRegra && <><Icone nome="alert" />{vm.problemaDaRegra}</>}</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>

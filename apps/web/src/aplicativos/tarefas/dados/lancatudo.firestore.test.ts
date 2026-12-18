@@ -111,7 +111,7 @@ describe('repositório do Infinitus no banco', () => {
     repo.resumos('2026-08');
     escutaDe('/2026-08').chegou(foto({ 7: { banco: { linhas: 50, pendentes: 5, prontas: 45, em: 'x' } } }));
     const r = { linhas: 50, pendentes: 5, prontas: 45, em: 'y' };
-    const p = repo.salvarResumo('2026-08', 7, 'sicoob-1', r, ['sicoob-1']);
+    const p = repo.salvarResumos('2026-08', 7, { 'sicoob-1': r }, ['sicoob-1']);
     gravacoes[0].resolver();
     await p;
     expect(gravacoes[0].dados).toEqual({ 7: { 'sicoob-1': r, banco: APAGAR } });
@@ -123,10 +123,36 @@ describe('repositório do Infinitus no banco', () => {
     repo.resumos('2026-08');
     escutaDe('/2026-08').chegou(foto({ 7: { banco: { linhas: 50, pendentes: 5, prontas: 45, em: 'x' } } }));
     const r = { linhas: 1, pendentes: 0, prontas: 1, em: 'y' };
-    const p = repo.salvarResumo('2026-08', 7, 'sicoob-1', r);
+    const p = repo.salvarResumos('2026-08', 7, { 'sicoob-1': r });
     gravacoes[0].resolver();
     await p;
     expect(gravacoes[0].dados).toEqual({ 7: { 'sicoob-1': r } });
+  });
+
+  it('fechamento (18/12/2026): vários bancos numa gravação só, e o PD-4 continua', async () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.resumos('2026-08');
+    escutaDe('/2026-08').chegou(foto({ 7: { banco: { linhas: 50, pendentes: 5, prontas: 45, em: 'x' } } }));
+    const a = { linhas: 3, pendentes: 1, prontas: 2, em: 'y', semExtrato: false, semLinha: 2, aExportar: 1 };
+    const b = { linhas: 0, pendentes: 0, prontas: 0, em: 'y', semExtrato: true, semLinha: 0, aExportar: 0 };
+    const p = repo.salvarResumos('2026-08', 7, { b1: a, b2: b }, ['b1', 'b2']);
+    expect(gravacoes).toHaveLength(1);
+    gravacoes[0].resolver();
+    await p;
+    expect(gravacoes[0].dados).toEqual({ 7: { b1: a, b2: b, banco: APAGAR } });
+  });
+
+  it('fechamento (18/12/2026): os campos novos sobrevivem à leitura e o ausente continua ausente', () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.resumos('2026-08');
+    escutaDe('/2026-08').chegou(foto({ 7: {
+      b1: { linhas: 3, pendentes: 1, prontas: 2, em: 'x', nome: 'Banco Um', semExtrato: false, ponta: true, parcial: false, semCodigo: false, semLinha: 0, aExportar: 2 },
+      b2: { linhas: 4, pendentes: 0, prontas: 4, em: 'x' },
+    } }));
+    const doc7 = repo.resumos('2026-08').porEmpresa.get(7)!;
+    expect(doc7.b1).toEqual({ linhas: 3, pendentes: 1, prontas: 2, em: 'x', nome: 'Banco Um', semExtrato: false, ponta: true, parcial: false, semCodigo: false, semLinha: 0, aExportar: 2 });
+    expect(doc7.b2).toEqual({ linhas: 4, pendentes: 0, prontas: 4, em: 'x' });
+    expect('semExtrato' in doc7.b2).toBe(false);
   });
 });
 
@@ -135,8 +161,8 @@ describe('repositório de exemplo do Infinitus', () => {
     const { criarLancatudoMemoria } = await import('./lancatudo');
     const repo = criarLancatudoMemoria();
     const r = { linhas: 1, pendentes: 0, prontas: 1, em: 'x' };
-    await repo.salvarResumo('2026-08', 7, 'banco', r);
-    await repo.salvarResumo('2026-08', 7, 'sicoob-1', r, ['sicoob-1']);
+    await repo.salvarResumos('2026-08', 7, { banco: r });
+    await repo.salvarResumos('2026-08', 7, { 'sicoob-1': r }, ['sicoob-1']);
     expect(Object.keys(repo.resumos('2026-08').porEmpresa.get(7)!)).toEqual(['sicoob-1']);
   });
 });

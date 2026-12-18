@@ -17,13 +17,15 @@ const LIGADO = ligadoAoBanco();
 
 export function useRazaoDoServidor(codigo: number | null, empresa: string, competencia: string, ligado = LIGADO) {
   const [pedidos, setPedidos] = useState<PedidoDoRazao[]>([]);
+  // a 1ª escuta dos pedidos já chegou (18/12/2026: o resumo do fechamento espera o razão para gravar uma vez só); por código
+  const [ouvido, setOuvido] = useState<number | null>(null);
   const [erro, setErro] = useState('');
   const [pedindo, setPedindo] = useState(false);
   const [lido, setLido] = useState<{ id: string; lancamentos: t.LancamentoDoRobo[] } | null>(null);
 
   useEffect(() => {
     if (!ligado || !codigo) return;
-    return ouvirPedidosDoRazao(codigo, setPedidos, e => setErro(mensagem(e)));
+    return ouvirPedidosDoRazao(codigo, l => { setPedidos(l); setOuvido(codigo); }, e => { setErro(mensagem(e)); setOuvido(codigo); });
   }, [ligado, codigo]);
 
   const doMes = pedidos.filter(p => p.competencia === competencia && p.status !== 'cancelado');
@@ -61,6 +63,8 @@ export function useRazaoDoServidor(codigo: number | null, empresa: string, compe
     texto, comErro: !!(erro || falhou) && !andando,
     /** o razão do mês que o robô trouxe (null = ainda não tem) */
     lancamentos,
+    /** já se sabe se há razão do servidor (sem robô; ou os pedidos chegaram e o pronto, se há, foi lido ou deu erro) */
+    resolvido: !ligado || !codigo || (ouvido === codigo && (!pronto || lancamentos !== null || !!erro)),
     atualizar: () => { void atualizar(); },
   };
 }

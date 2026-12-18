@@ -65,6 +65,11 @@ export function chaveDoFavorecido(historico: string, cnpjDaEmpresa?: string): st
   return 'nome:' + nome.join(' ');
 }
 
+/** As palavras do nome de uma chave 'nome:' sem as genéricas (boleto, título...): o que vira a regra do favorecido (18/12/2026). */
+export function palavrasDoNome(nome: string): string[] {
+  return nome.split(' ').filter(p => p && !GENERICAS.has(p));
+}
+
 /** A chave com o sentido (o mesmo favorecido pode ser cliente na entrada e fornecedor na saída). */
 export function chaveLembrada(historico: string, valor: number, cnpjDaEmpresa?: string): string | null {
   const k = chaveDoFavorecido(historico, cnpjDaEmpresa);

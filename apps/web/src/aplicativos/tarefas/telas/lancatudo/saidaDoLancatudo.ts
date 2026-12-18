@@ -1,6 +1,6 @@
 // As contas da saída do Infinitus (17/12/2026), fora do hook para dar para testar: o motivo de nada sair, o recorte das linhas
 // que ainda não foram para o sistema e o participante (CPF/CNPJ) de cada lançamento da planilha do SCI.
-import { lancatudo as lt } from '@nads/core';
+import { extrator, lancatudo as lt } from '@nads/core';
 
 const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 /**
@@ -32,6 +32,35 @@ export interface EntradaDoMotivo {
 /** O aviso da ponta do mês (o mesmo da faixa e da trava). */
 export const textoDaPonta = (rotuloDoMes: string, ponta: string) =>
   'O extrato de ' + rotuloDoMes.toLowerCase() + ' é só o fim do PDF de outro mês (até ' + diaMes(ponta) + '): importe o extrato do mês no Extrator.';
+
+const NOMES_DOS_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** 'aaaa-mm' → 'novembro' */
+export const nomeDoMes = (c: string) => NOMES_DOS_MESES[Number(c.slice(5, 7)) - 1] || c;
+/** o mês 'aaaa-mm' logo antes */
+const mesDeAntes = (c: string) => { const a = Number(c.slice(0, 4)), m = Number(c.slice(5, 7)); return m > 1 ? a + '-' + String(m - 1).padStart(2, '0') : a - 1 + '-12'; };
+const reaisComSinal = (c: number) => 'R$ ' + extrator.valorBR(c);
+
+/**
+ * A dica do saldo entre os meses (18/12/2026): o extrato que começa no mês não continua o saldo do de antes, na mesma conta. Só
+ * avisa (não trava). '' = nada a dizer.
+ */
+export function textoDoSaldoEntreMeses(competencia: string, s: lt.SaldoEntreMeses | null): string {
+  if (!s) return '';
+  const dif = 'diferença de R$ ' + extrator.valorBR(Math.abs(s.diferenca));
+  if (s.mesAnterior === competencia) {
+    return 'O extrato que começa em ' + diaMes(s.comeco) + ' não continua o saldo do anterior (até ' + diaMes(s.diaAnterior) + '): ' + dif + '. Pode faltar linha, ou um dos extratos ser de outra conta.';
+  }
+  const mes = nomeDoMes(competencia);
+  const antes = nomeDoMes(s.mesAnterior) + (s.mesAnterior.slice(0, 4) !== competencia.slice(0, 4) ? ' de ' + s.mesAnterior.slice(0, 4) : '');
+  const deQuem = s.mesAnterior === mesDeAntes(competencia) ? 'o saldo final de ' + antes : 'o saldo final do último extrato antes (' + antes + ')';
+  return 'O saldo inicial de ' + mes + ' (' + reaisComSinal(s.inicial) + ') não bate com ' + deQuem + ' (' + reaisComSinal(s.finalAnterior) + '): ' + dif
+    + '. Pode faltar extrato ou linha de ' + antes + ', ou um dos extratos ser de outra conta.';
+}
+
+/** A linha que fica no lugar da dica depois do "Está certo" (18/12/2026), com o Desfazer ao lado. */
+export function textoDoSaldoCerto(c: lt.SaldoCertoDoMes): string {
+  return 'Diferença de R$ ' + extrator.valorBR(Math.abs(c.diferenca)) + ' no saldo entre os extratos marcada como certa' + (c.por ? ' por ' + c.por : '') + (c.em ? ' em ' + diaMesDeBrasilia(c.em) : '') + '.';
+}
 
 /**
  * O que falta no Cadastro da empresa, dito no topo antes de a pessoa descobrir na exportação (17/12/2026: a 506 só via na hora de

@@ -8,9 +8,10 @@
 import { lancatudo as lt, empresas as empresasCore, type empresas, type sci } from '@nads/core';
 import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
 import { rotuloDoConfirmarSugeridas } from './registroDaTela';
+import { passaNoFiltro, type FiltroDoFechamento } from './fechamentoDaTela';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
@@ -58,7 +59,11 @@ export function Lancatudo({ pagina, minimum }: { pagina: string; minimum?: Ligac
   // para a empresa aberta: trocar de mês ou de conta bancária mantém; outra empresa começa no Registro
   const [secaoDe, setSecaoDe] = useState<{ codigo: number; secao: SecaoDoExtratudo } | null>(null);
   // sem empresa: a lista das empresas para escolher (16/12/2026: "coloca como uma lista de empresas")
-  if (!entrada.empresa) return <ListaDeEmpresas entrada={entrada} />;
+  // 18/12/2026, o fechamento do mês: o clique no que falta abre a empresa já na seção (e no banco) onde se resolve
+  if (!entrada.empresa) return <ListaDeEmpresas entrada={entrada} abrir={(e, falta) => {
+    if (e.codigo != null) setSecaoDe({ codigo: e.codigo, secao: falta?.secao || 'registro' });
+    entrada.escolher(e, falta?.banco);
+  }} />;
   const codigo = entrada.empresa.codigo;
   // o link antigo das Regras abre nelas
   const secao: SecaoDoExtratudo = secaoDe?.codigo === codigo ? secaoDe.secao : pagina === 'regras' ? 'regras' : 'registro';
@@ -67,13 +72,19 @@ export function Lancatudo({ pagina, minimum }: { pagina: string; minimum?: Ligac
 }
 
 /** A entrada do Infinitus: a lista das empresas, com a busca pelo código ou pelo nome; um clique abre a empresa. */
-function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
+function ListaDeEmpresas({ entrada, abrir }: { entrada: Entrada; abrir: (e: Entrada['lista'][number], falta?: lt.FaltaNoFechamento) => void }) {
   const q = entrada.busca.trim();
-  // o painel do mês (17/12/2026, como o Mister): o % conciliado, quantos faltam, a última exportação e quem cuida; cada um vê as
+  // o painel do mês (17/12/2026, como o Mister): o % conciliado, o que falta, a última exportação e quem cuida; cada um vê as
   // empresas dele (a regra do Cadastro)
   const painel = usePainelDoInfinitus(entrada.competencia);
+  // 18/12/2026, o fechamento do mês: o filtro pelo que falta, junto com a busca
+  const [filtro, setFiltro] = useState<FiltroDoFechamento>('todas');
   const daPessoa = entrada.lista.filter(e => painel.pode(e));
-  const mostradas = q ? empresasCore.buscarEmpresas(daPessoa, q) : daPessoa;
+  const buscadas = q ? empresasCore.buscarEmpresas(daPessoa, q) : daPessoa;
+  const n = painel.contagem(buscadas);
+  const mostradas = filtro === 'todas' ? buscadas : buscadas.filter(e => passaNoFiltro(filtro, painel.resumoDe(e.codigo, e.nome).situacao));
+  // a "no SCI" abre como antes; as outras, no lugar da primeira falta (o clique e o Enter da busca, 18/12/2026)
+  const abrirNaFalta = (e: Entrada['lista'][number], r = painel.resumoDe(e.codigo, e.nome)) => abrir(e, r.situacao === 'no-sci' ? undefined : r.faltas[0]);
   return (
     <section className="lt lt-no-minimum lt-entrada">
       <div className="lt-entrada-topo">
@@ -81,32 +92,36 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
         <label className="busca-curta lt-entrada-busca">
           <Icone nome="search" />
           <input type="text" autoFocus value={entrada.busca} onChange={e => entrada.setBusca(e.target.value)} placeholder="Empresa: código ou nome" aria-label="Buscar a empresa"
-            onKeyDown={e => { if (e.key === 'Enter' && mostradas[0]) entrada.escolher(mostradas[0]); if (e.key === 'Escape') entrada.setBusca(''); }} />
+            onKeyDown={e => { if (e.key === 'Enter' && mostradas[0]) abrirNaFalta(mostradas[0]); if (e.key === 'Escape') entrada.setBusca(''); }} />
         </label>
         <SeletorMes valor={entrada.competencia} onMudar={entrada.setCompetencia} rotulo="Competência" />
+        <Segmentado valor={filtro} onMudar={setFiltro} opcoes={[
+          { valor: 'todas', rotulo: 'Todas' }, { valor: 'falta', rotulo: 'Falta · ' + n.falta },
+          { valor: 'exportar', rotulo: 'Exportar · ' + n.exportar }, { valor: 'prontas', rotulo: 'Prontas · ' + n.prontas },
+        ]} />
         <span className="hint">{mostradas.length} {mostradas.length === 1 ? 'empresa' : 'empresas'}{painel.soAsMinhas ? ' · as suas' : ''}</span>
       </div>
       <div className="card lt-entrada-lista">
-        <div className="lt-entrada-cabeca" aria-hidden="true"><span>Código</span><span>Empresa</span><span>Conciliado</span><span className="num">Faltam</span><span>Última exportação</span><span>Quem cuida</span><span /></div>
+        <div className="lt-entrada-cabeca" aria-hidden="true"><span>Código</span><span>Empresa</span><span>Conciliado</span><span>O que falta</span><span>Última exportação</span><span>Quem cuida</span><span /></div>
         {mostradas.slice(0, 300).map(e => {
-          const r = painel.resumoDe(e.codigo);
+          const r = painel.resumoDe(e.codigo, e.nome);
           return (
-            <button type="button" key={e.codigo} className="lt-entrada-item" onClick={() => entrada.escolher(e)}>
+            <button type="button" key={e.codigo} className="lt-entrada-item" onClick={() => abrirNaFalta(e, r)}>
               <b className="num">{e.codigo}</b>
               <span className="lt-corta">{e.nome}</span>
-              {r ? (
+              {r.situacao !== 'nao-aberta' && r.situacao !== 'no-sci' ? (
                 <span className={'lt-painel-barra ' + (r.pct >= 100 ? 'cheia' : r.pct === 0 ? 'zero' : 'meio')} title={r.linhas + ' lançamentos · ' + r.pct + '% conciliado'}>
                   <span className="lt-painel-trilho"><span style={{ width: r.pct + '%' }} /></span><b className="num">{r.pct}%</b>
                 </span>
               ) : <span className="hint lt-painel-nada">—</span>}
-              <span className={'num' + (r?.pendentes ? ' lt-painel-faltam' : ' hint')}>{r ? r.pendentes || '—' : ''}</span>
-              <span className="hint num lt-corta">{r?.exportadoEm ? new Date(r.exportadoEm).toLocaleDateString('pt-BR') + (r.exportadoPor ? ' · ' + r.exportadoPor : '') : ''}</span>
+              <span className={'lt-corta ' + (r.faltas.length ? 'lt-painel-faltam' : 'hint')} title={r.titulo}>{r.texto}</span>
+              <span className="hint num lt-corta">{r.exportadoEm ? new Date(r.exportadoEm).toLocaleDateString('pt-BR') + (r.exportadoPor ? ' · ' + r.exportadoPor : '') : ''}</span>
               <span className="hint lt-corta">{painel.quemCuida(e)}</span>
               <Icone nome="chevronRight" />
             </button>
           );
         })}
-        {!mostradas.length && <Vazio compacto icone="search" titulo="Nenhuma empresa com essa busca" />}
+        {!mostradas.length && <Vazio compacto icone="search" titulo={filtro !== 'todas' && buscadas.length ? 'Nenhuma empresa neste filtro' : 'Nenhuma empresa com essa busca'} />}
       </div>
     </section>
   );
@@ -116,7 +131,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
   // o razão do mês que o robô do Alterdata do servidor já trouxe (19/11/2026); o botão Atualizar saiu da barra em 17/12/2026
   // (pedido do dono), mas o razão do último pedido pronto continua entrando no Registro
   const servidor = useRazaoDoServidor(empresa.codigo, empresa.nome, entrada.competencia);
-  const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null, minimum?.planoSci ?? null);
+  const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null, minimum?.planoSci ?? null, servidor.resolvido);
   const { aviso } = useRetorno();
   // os dados de teste só no modo desenvolvedor (17/12/2026)
   const [dev] = useModoDesenvolvedor();
@@ -193,7 +208,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
           {/* o carregando do Infinitus é o infinito (16/12/2026: "todas as telas de loading desse módulo vão carregar no símbolo do infinito") */}
           {!vm.pronto && <CarregandoInfinito />}
           {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} soSci={!!minimum} />}
-          {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
+          {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} irParaOMes={entrada.setCompetencia} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
           {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
             {dev && <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
               onClick={() => { const n = comprovantesDeTeste(vm); aviso({ tom: n ? 'ok' : 'info', titulo: n ? n + ' comprovantes de teste' : 'Nada novo', texto: n ? 'Cada um casa com uma linha do extrato: o favorecido e o CNPJ aparecem no Registro.' : 'Os comprovantes de teste já estão no mês.' }); }}>
@@ -536,16 +551,29 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
   const { conferirRegras } = vm;
   const avisos = useMemo(() => conferirRegras(), [conferirRegras]);
   const contagem = useMemo(() => lt.contagemDosAvisos(avisos), [avisos]);
+  // o que dá para apagar em lote (18/12/2026): só com os avisos abertos (a conta pesa nas empresas com centenas de regras)
+  const { limpaveis } = vm;
+  const limpa = useMemo(() => (aberta ? limpaveis(avisos) : null), [aberta, limpaveis, avisos]);
+  const seguras = useMemo(() => new Set(limpa?.repetidas), [limpa]);
   const falta = vm.faltaNoCadastro.texto;
-  if (!avisos.length && !falta) return null;
+  const ultima = vm.ultimaLimpeza && Date.now() - Date.parse(vm.ultimaLimpeza.em) < lt.DIAS_PARA_DESFAZER * 86_400_000 ? vm.ultimaLimpeza : null;
+  if (!avisos.length && !falta && !ultima) return null;
   const porId = new Map(vm.regras.map(r => [r.id, r]));
   const rotulo = new Map(lt.TIPOS_DO_AVISO_DA_REGRA.map(t => [t.tipo, t.rotulo]));
   return (
     <>
       {falta && <p className="hint">{falta}</p>}
+      {ultima && (
+        <p className="registro-dica"><Icone nome="check" /><span>{'Última limpeza das regras: ' + ultima.texto + ', ' + vm.dataBR(ultima.em.slice(0, 10)).slice(0, 5) + (ultima.por ? ' por ' + ultima.por : '') + '.'}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void vm.desfazerLimpeza()}>Desfazer</button></p>
+      )}
       {!!avisos.length && <div className="lt-regras-banco">
         <span>Conferência das regras: {contagem.map(c => c.quantos + ' ' + c.rotulo).join(' · ')}</span>
         <span className="tarefas-barra-espaco" />
+        {!!limpa?.repetidas.length && <button type="button" className="btn btn-sm btn-outline" title="Outra regra já faz o mesmo lançamento e nenhuma linha deste mês muda"
+          onClick={() => void vm.apagarEmLote('repetidas', limpa.repetidas.length)}>Apagar {limpa.repetidas.length === 1 ? 'a repetida' : 'as ' + limpa.repetidas.length + ' repetidas'}</button>}
+        {!!limpa?.semLinha.length && <button type="button" className="btn btn-sm btn-outline" title="As de número que não se repete e não pegaram nenhuma linha deste mês"
+          onClick={() => void vm.apagarEmLote('nao-se-repete', limpa.semLinha.length)}>Apagar {limpa.semLinha.length === 1 ? 'a com número sem linha' : 'as ' + limpa.semLinha.length + ' com número sem linha'}</button>}
         <button type="button" className="btn btn-sm btn-outline" onClick={() => setAberta(!aberta)}>{aberta ? 'Esconder' : 'Ver os avisos'}</button>
       </div>}
       {aberta && (
@@ -555,7 +583,8 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
             <thead><tr><th>Aviso</th><th>Regras</th></tr></thead>
             <tbody>
               {avisos.slice(0, 300).map((a, i) => (
-                <tr key={a.tipo + i} onClick={() => vm.editarRegra(a.regras[0])} title="Alterar a regra">
+                <tr key={a.tipo + i} onClick={() => vm.editarRegra(a.regras[0])}
+                  title={a.tipo === 'repetida' && !seguras.has(a.regras[0]) ? 'Não dá para garantir que nenhum lançamento muda: confira e apague pela regra' : 'Alterar a regra'}>
                   <td>
                     <span className="lt-regra-procura">{rotulo.get(a.tipo)}</span>
                     <p className="lt-cad-hist">{a.texto}</p>
@@ -569,6 +598,7 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
                         </button>
                       ) : null;
                     })}
+                    {a.tipo === 'mesma-expressao' && <button type="button" className="btn btn-sm btn-outline" onClick={() => void vm.juntar(a)}>Juntar</button>}
                   </td>
                 </tr>
               ))}
@@ -591,8 +621,14 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
   const [busca, setBusca] = useState('');
   const q = busca.trim().toLowerCase();
   const regras = vm.regras.filter(r => !q || (r.descricao || '').toLowerCase().includes(q) || r.expressao.toLowerCase().includes(q) || r.conta.includes(q) || vm.nomeDaConta(r.conta).toLowerCase().includes(q));
-  const lembradas = vm.lembradas.filter(l => !q || l.exemplo.toLowerCase().includes(q) || l.conta.includes(q) || l.nome.toLowerCase().includes(q));
+  // as que podem virar regra primeiro (18/12/2026), só na hora de mostrar
+  const lembradas = vm.lembradas.filter(l => !q || l.exemplo.toLowerCase().includes(q) || l.conta.includes(q) || l.nome.toLowerCase().includes(q))
+    .sort((a, b) => Number(!a.oferta) - Number(!b.oferta));
   const banco = (id?: string) => vm.bancos.find(b => b.id === id);
+  // o Desfazer da regra da oferta some ao fechar as Regras (18/12/2026): depois, ela sai pela lixeira de sempre
+  const { esquecerDesfazer } = vm;
+  useEffect(() => esquecerDesfazer, [esquecerDesfazer]);
+  const nOfertas = vm.ofertas.length;
   return (
     <div className="lt-regras">
       <div className="lt-regras-banco">
@@ -610,7 +646,15 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
             onBlur={e => vm.mudarFolgaDaNota(Number(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') vm.mudarFolgaDaNota(Number((e.target as HTMLInputElement).value)); }} />%
         </label>
       </div>
+      {vm.desfazivel && (
+        <p className="registro-dica"><Icone nome="check" /><span>{vm.desfazivel.tipo === 'regra' ? 'Regra "' + vm.desfazivel.rotulo + '" criada.' : '"' + vm.desfazivel.rotulo + '" não oferece mais regra.'}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={vm.desfazerRegra}>Desfazer</button></p>
+      )}
       {aba === 'regras' && <ConferenciaDasRegras vm={vm} />}
+      {aba === 'regras' && nOfertas > 0 && (
+        <p className="registro-dica"><Icone nome="lampada" /><span>{nOfertas === 1 ? '1 conta aprendida já se repetiu e pode virar regra.' : nOfertas + ' contas aprendidas já se repetiram e podem virar regra.'}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAba('aprendidas')}>Ver</button></p>
+      )}
       <div className="lt-regras-topo">
         <Segmentado valor={aba} onMudar={setAba} opcoes={[
           { valor: 'regras', rotulo: 'Regras · ' + vm.regras.length },
@@ -682,10 +726,15 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
                     <td>
                       <span className="lt-regra-nome">{l.exemplo}</span>
                       <span className="lt-regra-procura">{l.chave.includes(':doc:') ? 'reconhecido pelo CPF/CNPJ' : 'reconhecido pelo nome'} <b>{l.chave.slice(2).replace(/^doc:/, '').replace(/^nome:/, '')}</b></span>
+                      {/* a dispensada aparece e volta daqui (18/12/2026) */}
+                      {l.semRegra && <span className="lt-regra-procura">não oferece regra · <button type="button" className="btn btn-sm btn-ghost" onClick={() => vm.oferecerDeNovo(l.chave)}>Oferecer de novo</button></span>}
                     </td>
                     <td><span className={'lt-etiqueta lt-etiqueta-' + dc}><b className="lt-etiqueta-cod">{l.conta}</b><span className="lt-etiqueta-nome">{l.nome || 'fora do plano'}</span></span></td>
                     <td className="lt-regra-todas">{l.por || '—'}</td>
-                    <td className="lt-regra-acoes"><BotaoIcone pequeno icone="x" titulo="Esquecer: nos outros meses, o favorecido volta a ficar sem conta" onClick={() => void vm.esquecer(l.chave)} /></td>
+                    <td className="lt-regra-acoes">
+                      {l.oferta && <BotaoIcone pequeno icone="plus" titulo={'Virar regra: foi para a conta ' + l.conta + ' em ' + l.oferta.vezes + ' lançamentos'} onClick={() => vm.oferecerRegra(l.chave)} />}
+                      <BotaoIcone pequeno icone="x" titulo="Esquecer: nos outros meses, o favorecido volta a ficar sem conta" onClick={() => void vm.esquecer(l.chave)} />
+                    </td>
                   </tr>
                 );
               })}

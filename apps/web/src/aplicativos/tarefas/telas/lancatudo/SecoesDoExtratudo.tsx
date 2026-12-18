@@ -10,6 +10,7 @@ import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { liquido, useNotasDoMes } from './useNotasDoMes';
 import { lerNotaDoXml, notasImportadas } from './notasDoXml';
 import { valorCasaComABusca } from './registroDaTela';
+import { nomeDoMes } from './saidaDoLancatudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 import { EscFecha } from '../../../../comum/EscFecha';
 
@@ -159,7 +160,8 @@ function ContaDaAplicacao({ vm }: { vm: Vm }) {
  * que saiu) e os lançamentos numa lista simples — o dia, o histórico do banco, o logo e o valor com + ou −, em verde ou vermelho —,
  * com Todos/Entradas/Saídas e o Mostrar mais. A importação e a conferência com o razão ficam atrás do Importar e conferir.
  */
-export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: ReactNode; /** a linha que veio marcada (dos comprovantes) */ marcada?: string | null }) {
+export function ExtratoLimpo({ vm, importar, marcada, irParaOMes }: { vm: Vm; importar: ReactNode; /** a linha que veio marcada (dos comprovantes) */ marcada?: string | null;
+  /** abre outro mês (o botão da dica do saldo entre os meses, 18/12/2026) */ irParaOMes?: (competencia: string) => void }) {
   const [filtro, setFiltro] = useState<'todos' | 'entradas' | 'saidas'>('todos');
   // com a linha marcada, a lista mostra até ela e rola até lá
   const [quantos, setQuantos] = useState(() => (marcada ? Math.max(12, vm.linhas.findIndex(l => l.chave === marcada) + 6) : 12));
@@ -185,6 +187,22 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
             <span className="lt-ext-num"><small>Entrou</small><b className="num lt-entrada">R$ {vm.valor(t.entradas)}</b></span>
             <span className="lt-ext-num"><small>Saiu</small><b className="num lt-saida">R$ {vm.valor(t.saidas)}</b></span>
           </div>
+          {/* 18/12/2026: o saldo entre os meses só avisa, aqui na conta; o Está certo cala a mesma diferença (uma gravação no mês) e tem o Desfazer */}
+          {vm.pronto && vm.avisoDoSaldo && (
+            <p className="registro-dica" title={vm.arquivosDoSaldo}>
+              <Icone nome="alert" /><span>{vm.avisoDoSaldo}</span>
+              {irParaOMes && vm.mesDoSaldoAnterior && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => irParaOMes(vm.mesDoSaldoAnterior)}>Abrir {nomeDoMes(vm.mesDoSaldoAnterior)}</button>
+              )}
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => vm.marcarSaldoCerto(true)} title="A diferença está certa neste mês: a dica some até a diferença mudar">Está certo</button>
+            </p>
+          )}
+          {vm.pronto && vm.saldoCerto && (
+            <p className="registro-dica">
+              <Icone nome="check" /><span>{vm.saldoCerto}</span>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => vm.marcarSaldoCerto(false)}>Desfazer</button>
+            </p>
+          )}
         </div>
         <div className="lt-ext-topo">
           <h3>Lançamentos do mês</h3>

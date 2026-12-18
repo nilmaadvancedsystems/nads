@@ -73,7 +73,9 @@ export function escolherConta(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: st
     mes = comDecisao(mes, banco, l.chave, d => ({ ...d, conta, em, por }));
     // com o comprovante, o CPF/CNPJ dele vira a chave (18/11/2026)
     const k = chaveLembrada(l.textoParaAprender || l.historicoDoBanco, l.valor, cnpjDaEmpresa);
-    if (k && conta) lembradas[k] = { conta, exemplo: historicoLimpo(l.textoParaAprender || l.historicoDoBanco).slice(0, 120), em, por };
+    // o "Não oferecer de novo" fica com a mesma conta (o OK e o confirmar regravam a lembrada); trocar a conta o tira (18/12/2026)
+    const ant = k ? lembradas[k] : undefined;
+    if (k && conta) lembradas[k] = { conta, exemplo: historicoLimpo(l.textoParaAprender || l.historicoDoBanco).slice(0, 120), em, por, ...(ant?.conta === conta && ant.semRegra ? { semRegra: true } : {}) };
   }
   return { mes, config: { ...c, lembradas } };
 }
@@ -161,6 +163,25 @@ export function esquecerLembrada(c: ConfigDoLancatudo, chave: string): ConfigDoL
   return { ...c, lembradas };
 }
 
+/**
+ * O "Não oferecer de novo" da conta aprendida (18/12/2026): a oferta de virar regra não volta para este favorecido, em nenhum
+ * banco. Sem a chave, ou já dispensada, devolve a mesma config (nada a gravar).
+ */
+export function dispensarOferta(c: ConfigDoLancatudo, chave: string): ConfigDoLancatudo {
+  const l = c.lembradas[chave];
+  if (!l || l.semRegra) return c;
+  return { ...c, lembradas: { ...c.lembradas, [chave]: { ...l, semRegra: true } } };
+}
+
+/** O Desfazer do "Não oferecer de novo" (18/12/2026): a oferta volta. Sem a chave, ou não dispensada, devolve a mesma config. */
+export function voltarAOferecer(c: ConfigDoLancatudo, chave: string): ConfigDoLancatudo {
+  const l = c.lembradas[chave];
+  if (!l?.semRegra) return c;
+  const resto = { ...l };
+  delete resto.semRegra;
+  return { ...c, lembradas: { ...c.lembradas, [chave]: resto } };
+}
+
 /** Guarda a exportação (as mais novas primeiro; até 200 no mês), com as chaves das linhas que saíram (sem repetir). */
 export function registrarExportacao(m: MesDoLancatudo, e: ExportacaoFeita): MesDoLancatudo {
   const x: ExportacaoFeita = { ...e };
@@ -217,21 +238,25 @@ export function comprovantesDoMes(m: MesDoLancatudo, banco: string): Comprovante
 }
 
 /**
+ * O mesmo comprovante? O mesmo arquivo do Drive e a mesma página (o PDF com vários comprovantes, um por página, 16/12/2026);
+ * dois arquivos do Drive diferentes nunca são o mesmo, ainda que o nome, o valor e o dia batam (17/12/2026); o nome com valor e
+ * data só vale quando falta o driveId (o mesmo arquivo enviado duas vezes do computador). 18/12/2026: exportado (o levar para
+ * outro mês ou banco usa o mesmo critério).
+ */
+export function mesmoComprovante(a: Pick<ComprovanteDoLancatudo, 'pagina' | 'parte' | 'driveId' | 'nome' | 'valor' | 'data'>, b: Pick<ComprovanteDoLancatudo, 'pagina' | 'parte' | 'driveId' | 'nome' | 'valor' | 'data'>): boolean {
+  if (a.pagina !== b.pagina || a.parte !== b.parte) return false; // 17/12/2026: a parte, senão o 2º comprovante da mesma página sumia
+  if (a.driveId && b.driveId) return a.driveId === b.driveId;
+  return a.nome === b.nome && a.valor === b.valor && a.data === b.data;
+}
+
+/**
  * Guarda os comprovantes lidos (18/11/2026): o mesmo arquivo do Drive, ou o mesmo nome com o mesmo valor e data, não entra
  * duas vezes. Devolve quantos entraram.
  */
 export function adicionarComprovantes(m: MesDoLancatudo, banco: string, novos: readonly ComprovanteDoLancatudo[]): { mes: MesDoLancatudo; entraram: number } {
   const atuais = comprovantesDoMes(m, banco);
-  // o mesmo arquivo do Drive e a mesma página (o PDF com vários comprovantes, um por página, 16/12/2026)
-  // dois arquivos do Drive diferentes nunca são o mesmo, ainda que o nome, o valor e o dia batam (17/12/2026);
-  // o nome com valor e data só vale quando falta o driveId (o mesmo arquivo enviado duas vezes do computador)
-  const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => {
-    if (a.pagina !== b.pagina || a.parte !== b.parte) return false; // 17/12/2026: a parte, senão o 2º comprovante da mesma página sumia
-    if (a.driveId && b.driveId) return a.driveId === b.driveId;
-    return a.nome === b.nome && a.valor === b.valor && a.data === b.data;
-  };
   const lista = [...atuais];
-  for (const c of novos) if (!lista.some(x => igual(x, c))) lista.push(c);
+  for (const c of novos) if (!lista.some(x => mesmoComprovante(x, c))) lista.push(c);
   return { mes: { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: lista } }, entraram: lista.length - atuais.length };
 }
 

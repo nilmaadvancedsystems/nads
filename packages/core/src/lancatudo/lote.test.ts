@@ -87,6 +87,34 @@ describe('casarComprovantes: o lote', () => {
       'VALOR TOTAL: 1.234,56', 'EVENTO: SALARIO ORD EMPREGADOR'].join('\n'))!;
     expect(lido.tipo).toBe('transferencia');
   });
+
+  // 18/12/2026 (a folha que "só fechava no OFX"): no laboratório o PDF era de OUTRA conta do mesmo banco, sem a linha da folha;
+  // o casamento não depende do formato. Fica o histórico como o PDF do BB guarda (Ag. origem/Lote/código na frente, caixa mista)
+  it('o histórico do PDF do BB (códigos na frente, caixa mista) casa o lote como o do OFX', () => {
+    const doPdf = { ...folha, historico: '0000 13105 250 Folha de Pagamento 100.201' };
+    const cs = [comp('a', '2026-10-02', 200000), comp('b', '2026-10-02', 150000), comp('c', '2026-10-02', 250000)];
+    expect(ids(casarComprovantes([folha], cs).lotes.get('folha'))).toEqual(['a', 'b', 'c']);
+    expect(ids(casarComprovantes([doPdf], cs).lotes.get('folha'))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('o comprovante de salário sem a conta de origem (só a do funcionário) não é "de outra conta" e entra no lote', () => {
+    const cs = [comp('a', '2026-10-02', 200000, { contaDestino: '11111' }), comp('b', '2026-10-02', 400000, { contaDestino: '22222' })];
+    expect(ids(casarComprovantes([folha], cs, '98765-4').lotes.get('folha'))).toEqual(['a', 'b']);
+  });
+
+  // 18/12/2026 (revisão): o risco é o leitor tomar a AGENCIA/CONTA do funcionário (depois do FAVORECIDO) como a conta de
+  // origem; o texto passa pelo lerComprovante, no formato do BB (inventado)
+  it('o leitor não toma a conta do funcionário como a de origem, e o comprovante lido entra no lote', () => {
+    const salario = (nome: string, conta: string, valor: string) => lerComprovante(['COMPROVANTE DE PAGAMENTO ELETRONICO',
+      'PAGADOR: EMPRESA EXEMPLO LTDA', 'FAVORECIDO: ' + nome, 'AGENCIA: 1234-5', 'CONTA: ' + conta, 'DATA DE PAGAMENTO: 02/10/2026',
+      'VALOR TOTAL: ' + valor, 'EVENTO: SALARIO ORD EMPREGADOR'].join('\n'))!;
+    const a = salario('FULANO EXEMPLO', '11.111-1', '2.000,00'), b = salario('BELTRANO EXEMPLO', '22.222-2', '4.000,00');
+    expect(a.conta).toBeUndefined();
+    expect(a.contaDestino).toBe('11111');
+    expect(b.contaDestino).toBe('22222');
+    const cs = [comp('a', '2026-10-02', 0, a), comp('b', '2026-10-02', 0, b)];
+    expect(ids(casarComprovantes([folha], cs, '98765-4').lotes.get('folha'))).toEqual(['a', 'b']);
+  });
 });
 
 describe('o lote no Registro', () => {

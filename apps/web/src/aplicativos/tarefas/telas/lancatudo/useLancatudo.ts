@@ -39,7 +39,8 @@ export function useLancatudo(soAs?: ReadonlySet<number> | null) {
     for (const [k, v] of Object.entries(novos)) { if (v) n.set(k, v); else n.delete(k); }
     return n;
   }, { replace: substituir });
-  const escolher = (e: { codigo: number | string | null }) => { if (e.codigo == null) return; setBusca(''); setAtivo(0); mudar({ e: String(e.codigo), b: null }); };
+  // banco: abre já na conta bancária do que falta (18/12/2026, o fechamento do mês)
+  const escolher = (e: { codigo: number | string | null }, banco?: string) => { if (e.codigo == null) return; setBusca(''); setAtivo(0); mudar({ e: String(e.codigo), b: banco || null }); };
 
   return {
     empresa, competencia, banco,

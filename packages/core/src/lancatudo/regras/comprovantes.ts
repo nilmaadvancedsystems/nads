@@ -57,6 +57,11 @@ export interface ComprovanteDoLancatudo {
    * automático não o põe mais nelas, nem um para um nem em lote. Ligar à mão de novo numa delas tira a recusa.
    */
   recusadas?: string[];
+  /**
+   * o mês e a conta bancária de onde a pessoa o levou (18/12/2026, comprovante de outro mês ou banco): o registro mudou de
+   * lugar, o arquivo continua onde estava no Drive; o "devolver" usa isto
+   */
+  veioDe?: { competencia: string; banco: string; em: string; por: string };
   /** ISO e quem pôs */
   em: string;
   por: string;
@@ -982,6 +987,14 @@ function custoDoSentido(c: ComprovanteDoLancatudo, valor: number, contaDoExtrato
 }
 /** mais que a janela inteira de datas mais o nome: o lado certo ganha de qualquer data */
 const LADO_ERRADO = 10000;
+
+/**
+ * O comprovante poderia casar com a linha (18/12/2026, comprovante de outro mês ou banco)? O mesmo valor, o sentido que o
+ * casamento aceita e até 3 dias (sem data, passa). As recusadas ficam de fora: são chaves de linhas do lugar de onde ele veio.
+ */
+export function podeCasarCom(c: ComprovanteDoLancatudo, l: Pick<LinhaParaCasar, 'data' | 'valor'>, contaDoExtrato = ''): boolean {
+  return c.valor > 0 && Math.abs(l.valor) === c.valor && custoDoSentido(c, l.valor, contaDoExtrato) !== Infinity && (!c.data || dias(c.data, l.data) <= 3);
+}
 
 /** o que não diz quem é no nome */
 const NOME_VAZIO = new Set(['ltda', 'eireli', 'epp', 'me', 'sa', 'de', 'da', 'do', 'das', 'dos', 'e', 'cia']);

@@ -43,7 +43,11 @@ export interface RegraDoLancatudo {
 }
 
 /** A conta que o nads aprendeu para um favorecido (quando a pessoa escolheu a conta numa linha). */
-export interface ContaLembrada { conta: string; /** o texto de onde saiu a chave, para mostrar */ exemplo: string; em: string; por: string }
+export interface ContaLembrada {
+  conta: string; /** o texto de onde saiu a chave, para mostrar */ exemplo: string; em: string; por: string;
+  /** a pessoa pediu para não oferecer a regra deste favorecido (18/12/2026, o "Não oferecer de novo"); cai ao trocar a conta */
+  semRegra?: boolean;
+}
 
 /** O que é da empresa e vale em todo mês: as regras e o que foi aprendido. */
 export interface ConfigDoLancatudo {
@@ -65,7 +69,32 @@ export interface ConfigDoLancatudo {
    * sem, 5%
    */
   folgaDaNota?: number;
+  /**
+   * o resumo da última limpeza das regras (18/12/2026), para a dica com o Desfazer; as regras guardadas ficam no documento
+   * à parte (limpezas), lido só ao desfazer: o config, ouvido por toda tela aberta, não cresce
+   */
+  ultimaLimpeza?: ResumoDaLimpeza;
 }
+
+/** Por que as regras saíram (18/12/2026): as repetidas, o juntar, as de número que não se repete ou a lixeira de uma regra. */
+export type TipoDaLimpeza = 'repetidas' | 'juntar' | 'nao-se-repete' | 'manual';
+
+/** Uma limpeza das regras (18/12/2026): as regras inteiras, como estavam, para o Desfazer (até 30 dias, a última primeiro). */
+export interface LimpezaDasRegras {
+  id: string;
+  /** ISO */
+  em: string;
+  por: string;
+  tipo: TipoDaLimpeza;
+  /** a frase do que foi feito ("apagou 12 repetidas") */
+  texto: string;
+  apagadas: RegraDoLancatudo[];
+  /** as que trocaram de conta no juntar: antes e depois */
+  alteradas?: { antes: RegraDoLancatudo; depois: RegraDoLancatudo }[];
+}
+
+/** O resumo da limpeza que fica no config (sem as regras). */
+export interface ResumoDaLimpeza { id: string; em: string; por: string; texto: string; quantas: number }
 
 /**
  * As partidas além do principal (16/12/2026, o "Associar conta contábil" do Mister Contador): um pagamento com juros, multa,
@@ -120,6 +149,31 @@ export interface MesDoLancatudo {
   comprovantes?: Record<string, ComprovanteDoLancatudo[]>;
   /** as notas fiscais associadas às linhas do extrato (17/12/2026): por conta bancária e pela chave da linha */
   notas?: Record<string, Record<string, NotaAssociada>>;
+  /** o saldo entre os meses que a pessoa disse estar certo (18/12/2026, o "Está certo"), por conta bancária */
+  saldosCertos?: Record<string, SaldoCertoDoMes>;
+  /**
+   * os comprovantes que a pessoa levou daqui para outro mês ou banco (18/12/2026), por conta bancária de onde saíram: inteiros,
+   * para o devolver recriar, e para a importação do Drive não trazer de novo
+   */
+  levados?: Record<string, LevadoDoMes[]>;
+}
+
+/** Um lugar de conferência: o mês ('aaaa-mm') e a conta bancária (o id do banco na empresa). 18/12/2026. */
+export interface Lugar { competencia: string; banco: string }
+
+/**
+ * O comprovante levado para outro mês ou banco (18/12/2026), guardado inteiro no lugar de onde saiu. jaEstava: lá já havia o
+ * mesmo arquivo, então nada foi posto lá (o devolver só o recria aqui).
+ */
+export type LevadoDoMes = ComprovanteDoLancatudo & { para: Lugar; jaEstava: boolean; levadoEm: string; levadoPor: string };
+
+/** A diferença do saldo entre os extratos que a pessoa marcou como certa (18/12/2026): só ela cala o aviso. */
+export interface SaldoCertoDoMes {
+  /** centavos: a diferença que estava na tela */
+  diferenca: number;
+  /** 'aaaa-mm-dd': o primeiro dia do extrato que não continuava */
+  comeco: string;
+  em: string; por: string;
 }
 
 /**
@@ -188,6 +242,8 @@ export interface LinhaDoRegistro {
   tiradaNoRazao?: true;
   /** a regra que deu a conta */
   regra?: string;
+  /** a chave da conta aprendida que deu a conta (só na origem 'lembrada'): conta as vezes para virar regra (18/12/2026) */
+  lembrada?: string;
   situacao: SituacaoDaLinha;
   /** o que está errado na conta (não existe no plano, é sintética) ou nas partidas */
   problema?: string;
