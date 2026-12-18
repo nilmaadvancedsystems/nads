@@ -40,6 +40,12 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     }
     expect(r.tributosSeparados[0].valor).toBe(e.atividades[0].tributos.ISS);
     expect(r.tributosSeparados.find(t => t.tributo === 'ICMS')?.valor).toBe(0);
+    // a CBS (PIS + COFINS) e o IBS (ICMS + ISS) com a alíquota sobre a receita do mês (18/12/2026)
+    const valorDe = (t: string) => r.tributosSeparados.find(x => x.tributo === t)!.valor;
+    expect(r.ibsCbs.cbs.valor).toBeCloseTo(valorDe('PIS') + valorDe('COFINS'), 2);
+    expect(r.ibsCbs.ibs.valor).toBeCloseTo(valorDe('ICMS') + valorDe('ISS'), 2);
+    expect(r.ibsCbs.cbs.aliquota).toBeCloseTo((r.ibsCbs.cbs.valor / 50000) * 100, 3);
+    expect(r.ibsCbs.ibs.aliquota).toBeCloseTo((r.ibsCbs.ibs.valor / 50000) * 100, 3);
     expect(r.das).toEqual({ valor: 4784.08, vencimento: '20/10/2026', numero: '07202600000000001' });
   });
 

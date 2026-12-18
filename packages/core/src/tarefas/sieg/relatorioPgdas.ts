@@ -80,6 +80,13 @@ export interface RelatorioPgdas {
   aliquotas: LinhaDeAliquota[];
   /** ISS, ICMS, PIS e COFINS do mês, cada um à parte (antes eram a "parcela equivalente" ao IBS e à CBS na tabela) */
   tributosSeparados: TributoSeparado[];
+  /**
+   * A CBS e o IBS com a alíquota (18/12/2026, o Fiscal: "onde aparece o IBS e CBS com as alíquotas?"): a parte do DAS do mês
+   * que equivale a cada um, como no "Simulador Simples - IBS e CBS" do escritório — CBS = PIS + COFINS, IBS = ICMS + ISS —, em
+   * reais e em % da receita do mês (a alíquota a informar na nota). A planilha aplica ainda o fator da transição de cada ano
+   * (2027 a 2033); até 2026 vale o equivalente inteiro.
+   */
+  ibsCbs: { cbs: { valor: number; aliquota: number }; ibs: { valor: number; aliquota: number } };
   das: { valor: number; vencimento: string; numero: string } | null;
   rodape: string[];
 }
@@ -156,6 +163,13 @@ export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): Relator
       aliquotaEfetiva: pct(a.tributos.total, a.receita),
       destaque: regra.destaque,
     })),
+    ibsCbs: (() => {
+      const receita = e.atividades.reduce((t, a) => t + a.receita, 0);
+      const soma = (ts: readonly ('PIS' | 'COFINS' | 'ICMS' | 'ISS')[]) => centavos(e.atividades.reduce((t, a) => t + ts.reduce((s, x) => s + a.tributos[x], 0), 0));
+      const cbs = soma(['PIS', 'COFINS']);
+      const ibs = soma(['ICMS', 'ISS']);
+      return { cbs: { valor: cbs, aliquota: pct(cbs, receita) }, ibs: { valor: ibs, aliquota: pct(ibs, receita) } };
+    })(),
     tributosSeparados: TRIBUTOS_SEPARADOS.map(tributo => {
       const valor = centavos(e.atividades.reduce((t, a) => t + a.tributos[tributo], 0));
       return { tributo, valor, percentualDaReceita: pct(valor, e.atividades.reduce((t, a) => t + a.receita, 0)) };

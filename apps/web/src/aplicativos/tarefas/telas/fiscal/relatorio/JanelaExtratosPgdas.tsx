@@ -67,7 +67,7 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
             <span className="tarefas-barra-espaco" />
             <button type="button" className="btn btn-ghost" onClick={vm.limpar}>Limpar a lista</button>
             <BotaoAcao carregando={vm.enviando} textoCarregando="Enviando…" disabled={!vm.paraEnviar} onClick={() => void vm.enviar()}>
-              <Icone nome="envelope" width={16} height={16} />Enviar (teste){vm.paraEnviar ? ' · ' + vm.paraEnviar : ''}
+              <Icone nome="envelope" width={16} height={16} />Enviar aos clientes{vm.paraEnviar ? ' · ' + vm.paraEnviar : ''}
             </BotaoAcao>
           </div>
           {comPdf > vm.paraEnviar && (

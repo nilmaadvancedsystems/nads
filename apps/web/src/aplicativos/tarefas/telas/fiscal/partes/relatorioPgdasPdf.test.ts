@@ -25,6 +25,7 @@ const base: Relatorio = {
     { tributo: 'PIS', valor: 151.45, percentualDaReceita: 0.3029 },
     { tributo: 'COFINS', valor: 697.92, percentualDaReceita: 1.3958 },
   ],
+  ibsCbs: { cbs: { valor: 849.37, aliquota: 1.6987 }, ibs: { valor: 1330.33, aliquota: 2.6607 } },
   das: { valor: 4784.08, vencimento: '20/10/2026', numero: '07202600000000001' },
   rodape: [
     'Fontes: Extrato do PGDAS-D, apuração nº 11222333202609001; DAS nº 07202600000000001.',

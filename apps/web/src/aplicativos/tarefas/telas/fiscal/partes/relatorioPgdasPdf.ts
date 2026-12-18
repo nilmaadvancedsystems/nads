@@ -59,7 +59,7 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
    * Percorre o desenho inteiro. seco = só mede (nada é desenhado) e devolve até onde a tabela chegou; o ensaio decide se
    * o gráfico dos meses cabe antes do desenho de verdade.
    */
-  function percorrer(seco: boolean, comGrafico: boolean, compacto: boolean): number {
+  function percorrer(seco: boolean, comGrafico: boolean, compacto: boolean, tributosNumaLinha = compacto): number {
     // y em pontos a partir do ALTO da folha
     const yPdf = (y: number) => A4.altura - y;
     const texto = (s: string, x: number, y: number, tam: number, f: PDFFont = fonte, cor: RGB = grafite) => { if (!seco) pagina.drawText(s, { x, y: yPdf(y), size: tam, font: f, color: cor }); };
@@ -231,22 +231,58 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     y += compacto ? 10 : 16;
 
     // ---------- ISS, ICMS, PIS e COFINS, cada um à parte (18/12/2026: "separe o ISS e ICMS e PIS e COFINS") ----------
-    texto('ISS, ICMS, PIS e COFINS no DAS de ' + r.periodo, MARGEM, y + 8, 9, negrito, grafite);
+    texto('ISS, ICMS, PIS e COFINS no DAS de ' + r.periodo + ', e o IBS e a CBS', MARGEM, y + 8, 9, negrito, grafite);
     textoADireita('valor no mês e o quanto pesa sobre a receita do mês', MARGEM + L, y + 8, 7.5, fonte, cinza);
     y += 16;
-    const nT = r.tributosSeparados.length;
-    const gapT = 10;
-    const wT = (L - (nT - 1) * gapT) / Math.max(1, nT);
-    const hT = compacto ? 40 : 46;
-    r.tributosSeparados.forEach((t, i) => {
-      const x = MARGEM + i * (wT + gapT);
-      moldura(x, y, wT, hT, branco, linha);
-      caixa(x, y, 3.5, hT, vermelho);
-      texto(t.tributo, x + 12, y + 13, 7.5, negrito, cinza);
-      texto(dinheiro(t.valor), x + 12, y + (compacto ? 27 : 30), compacto ? 11.5 : 13, negrito, grafite);
-      texto(porcento(t.percentualDaReceita) + ' da receita', x + 12, y + (compacto ? 36 : 41), 7.2, fonte, cinza);
-    });
-    y += hT;
+    const gapT = tributosNumaLinha ? 6 : 10;
+    const ibsCbs = [
+      { nome: 'CBS', de: 'PIS + COFINS', v: r.ibsCbs.cbs },
+      { nome: 'IBS', de: 'ICMS + ISS', v: r.ibsCbs.ibs },
+    ];
+    if (tributosNumaLinha) {
+      // sem espaço (muitas atividades, ou para o gráfico caber): os quatro tributos e a CBS e o IBS numa linha só, de seis quadros
+      const quadros = [
+        ...r.tributosSeparados.map(t => ({ rotulo: t.tributo, valor: dinheiro(t.valor), nota: porcento(t.percentualDaReceita) + ' da receita', escuro: false })),
+        ...ibsCbs.map(b => ({ rotulo: b.nome + ' (' + b.de + ')', valor: porcento(b.v.aliquota), nota: dinheiro(b.v.valor), escuro: true })),
+      ];
+      const w6 = (L - (quadros.length - 1) * gapT) / quadros.length;
+      const h6 = 36;
+      quadros.forEach((q, i) => {
+        const x = MARGEM + i * (w6 + gapT);
+        if (q.escuro) caixa(x, y, w6, h6, grafite); else moldura(x, y, w6, h6, branco, linha);
+        caixa(x, y, 3, h6, vermelho);
+        texto(q.rotulo, x + 9, y + 11, 6.2, negrito, q.escuro ? cinzaClaro : cinza);
+        texto(q.valor, x + 9, y + 24, 9.5, negrito, q.escuro ? branco : grafite);
+        texto(q.nota, x + 9, y + 32, 6.2, fonte, q.escuro ? cinzaClaro : cinza);
+      });
+      y += h6;
+    } else {
+      const nT = r.tributosSeparados.length;
+      const wT = (L - (nT - 1) * gapT) / Math.max(1, nT);
+      const hT = 46;
+      r.tributosSeparados.forEach((t, i) => {
+        const x = MARGEM + i * (wT + gapT);
+        moldura(x, y, wT, hT, branco, linha);
+        caixa(x, y, 3.5, hT, vermelho);
+        texto(t.tributo, x + 12, y + 13, 7.5, negrito, cinza);
+        texto(dinheiro(t.valor), x + 12, y + 30, 13, negrito, grafite);
+        texto(porcento(t.percentualDaReceita) + ' da receita', x + 12, y + 41, 7.2, fonte, cinza);
+      });
+      y += hT + 10;
+
+      // ---------- a CBS e o IBS com a alíquota (18/12/2026, o Fiscal: "onde aparece o IBS e CBS com as alíquotas?") ----------
+      const hIbs = 42;
+      const wIbs = (L - gapT) / 2;
+      ibsCbs.forEach((b, i) => {
+        const x = MARGEM + i * (wIbs + gapT);
+        caixa(x, y, wIbs, hIbs, grafite);
+        caixa(x, y, 3.5, hIbs, vermelho);
+        texto(b.nome + ' · alíquota equivalente no DAS', x + 14, y + 14, 7.5, negrito, cinzaClaro);
+        texto('= ' + b.de + ': ' + dinheiro(b.v.valor), x + 14, y + hIbs - 9, 7.5, fonte, cinzaClaro);
+        textoADireita(porcento(b.v.aliquota), x + wIbs - 14, y + hIbs / 2 + 7, 20, negrito, branco);
+      });
+      y += hIbs;
+    }
 
     // ---------- rodapé: fontes e base legal ----------
     traco(MARGEM, yRodape, MARGEM + L, yRodape, 0.6, linha);
@@ -256,10 +292,15 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     return y;
   }
 
-  // do mais bonito ao mais apertado: com o gráfico; sem o gráfico; sem o gráfico e com as linhas compactas
-  const niveis = [{ grafico: r.meses.length > 0, compacto: false }, { grafico: false, compacto: false }, { grafico: false, compacto: true }];
-  const nivel = niveis.find(n => percorrer(true, n.grafico, n.compacto) + 10 <= yRodape);
+  // do mais bonito ao mais apertado: com o gráfico; com o gráfico e os tributos numa linha; sem o gráfico; sem o gráfico e compacto
+  // (18/12/2026) antes de tirar o gráfico, os tributos e a CBS e o IBS vão numa linha só
+  const comGrafico = r.meses.length > 0;
+  const niveis = [
+    { grafico: comGrafico, compacto: false, numaLinha: false }, { grafico: comGrafico, compacto: false, numaLinha: true },
+    { grafico: false, compacto: false, numaLinha: false }, { grafico: false, compacto: true, numaLinha: true },
+  ];
+  const nivel = niveis.find(n => percorrer(true, n.grafico, n.compacto, n.numaLinha) + 10 <= yRodape);
   if (!nivel) throw new Error('O relatório não coube em uma página (há atividades demais para o espaço).');
-  percorrer(false, nivel.grafico, nivel.compacto);
+  percorrer(false, nivel.grafico, nivel.compacto, nivel.numaLinha);
   return doc.save();
 }
