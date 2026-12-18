@@ -17,7 +17,8 @@ const dp = require('./envios-do-dp');
 const painel = require('./painel');
 
 const COLECAO = 'lotesPgdas';
-const LIBERADO_PARA_CLIENTES = false;
+// liberado em 18/12/2026 pelo dono ("libera o extrato do PGDAS envio para clientes para enviar mesmo fora de teste")
+const LIBERADO_PARA_CLIENTES = true;
 const INTERNOS = ['nilmacontabilidade@gmail.com'];
 const MAX_ITENS = 60;
 const MAX_PDF = 900000;

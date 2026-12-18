@@ -17,10 +17,13 @@ export interface RegraIbsCbs {
   baseLegal: string[];
 }
 
-/** A regra de 2026 como proposta, NÃO validada: o Fiscal confere o destaque e o artigo antes de liberar o envio. */
+/**
+ * A regra de 2026. Validada pelo dono em 18/12/2026 ("libera o extrato do PGDAS envio para clientes para enviar mesmo fora de
+ * teste"; escolheu "validar como está"): o destaque e o art. 348 vão ao cliente como estão aqui.
+ */
 export const REGRA_IBS_CBS_2026: RegraIbsCbs = {
   ano: 2026,
-  validada: false,
+  validada: true,
   destaque: 'CBS 0,9% e IBS 0,1% (teste)',
   baseLegal: [
     'Emenda Constitucional nº 132/2023 (Reforma Tributária).',
@@ -38,10 +41,16 @@ export interface LinhaDeAliquota {
   /** % do DAS sobre a receita da atividade (o total de tributos do extrato ÷ a receita) */
   aliquotaEfetiva: number;
   destaque: string;
-  /** PIS + COFINS ÷ receita, em % (a parte do DAS que corresponde à CBS) */
-  cbsEquivalente: number;
-  /** ICMS + ISS ÷ receita, em % (a parte do DAS que corresponde ao IBS) */
-  ibsEquivalente: number;
+}
+
+/** Os tributos que o relatório mostra numa parte só deles (18/12/2026: "separe o ISS e ICMS e PIS e COFINS"). */
+export const TRIBUTOS_SEPARADOS = ['ISS', 'ICMS', 'PIS', 'COFINS'] as const;
+export interface TributoSeparado {
+  tributo: (typeof TRIBUTOS_SEPARADOS)[number];
+  /** o valor dele no DAS do mês (a soma das atividades), em reais */
+  valor: number;
+  /** valor ÷ a receita do mês (de todas as atividades), em % */
+  percentualDaReceita: number;
 }
 
 export interface RelatorioPgdas {
@@ -69,6 +78,8 @@ export interface RelatorioPgdas {
   /** a soma de `meses` (não é o RBT12: este entra o mês do PA e sai o 12º mês anterior) */
   totalDosMeses: number;
   aliquotas: LinhaDeAliquota[];
+  /** ISS, ICMS, PIS e COFINS do mês, cada um à parte (antes eram a "parcela equivalente" ao IBS e à CBS na tabela) */
+  tributosSeparados: TributoSeparado[];
   das: { valor: number; vencimento: string; numero: string } | null;
   rodape: string[];
 }
@@ -144,9 +155,11 @@ export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): Relator
       receita: a.receita,
       aliquotaEfetiva: pct(a.tributos.total, a.receita),
       destaque: regra.destaque,
-      cbsEquivalente: pct(a.tributos.PIS + a.tributos.COFINS, a.receita),
-      ibsEquivalente: pct(a.tributos.ICMS + a.tributos.ISS, a.receita),
     })),
+    tributosSeparados: TRIBUTOS_SEPARADOS.map(tributo => {
+      const valor = centavos(e.atividades.reduce((t, a) => t + a.tributos[tributo], 0));
+      return { tributo, valor, percentualDaReceita: pct(valor, e.atividades.reduce((t, a) => t + a.receita, 0)) };
+    }),
     das: e.das ? { valor: e.das.total, vencimento: e.das.vencimento, numero: e.das.numero } : null,
     rodape: [
       'Fontes: Extrato do PGDAS-D, apuração nº ' + e.apuracao + (e.das ? '; DAS nº ' + e.das.numero : '') + '.',

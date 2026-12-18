@@ -194,14 +194,13 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
 
     // ---------- as alíquotas de cada atividade (sem título: a tabela fala por si) ----------
     const colunas = [
-      { titulo: 'Atividade (Anexo)', w: 148, alinha: 'e' as const },
-      { titulo: 'Receita no mês', w: 66, alinha: 'd' as const },
-      { titulo: 'Alíquota efetiva total no DAS', w: 64, alinha: 'd' as const },
-      { titulo: 'Destaque de IBS/CBS na NF', w: 86, alinha: 'c' as const },
-      { titulo: 'Parcela equivalente à CBS no DAS (PIS + COFINS)', w: 80, alinha: 'd' as const },
-      { titulo: 'Parcela equivalente ao IBS no DAS (ICMS/ISS)', w: 0, alinha: 'd' as const },
+      { titulo: 'Atividade (Anexo)', w: 0, alinha: 'e' as const },
+      { titulo: 'Receita no mês', w: 86, alinha: 'd' as const },
+      { titulo: 'Alíquota efetiva total no DAS', w: 86, alinha: 'd' as const },
+      { titulo: 'Destaque de IBS/CBS na NF', w: 120, alinha: 'c' as const },
     ];
-    colunas[5].w = L - colunas.slice(0, 5).reduce((s, c) => s + c.w, 0);
+    // (18/12/2026) as parcelas equivalentes à CBS e ao IBS saíram da tabela: o ISS, o ICMS, o PIS e a COFINS têm a parte deles
+    colunas[0].w = L - colunas.slice(1).reduce((s, c) => s + c.w, 0);
     const xCol: number[] = [];
     colunas.reduce((x, c) => { xCol.push(x); return x + c.w; }, MARGEM);
     const titulos = colunas.map(c => quebrarTexto(c.titulo, negrito, 6.8, c.w - 10));
@@ -226,11 +225,28 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
       caixa(xCol[2] + 8, meio - 9, colunas[2].w - 12, 14, vermelhoClaro);
       textoADireita(porcento(a.aliquotaEfetiva), xCol[2] + colunas[2].w - 6, meio, 9.5, negrito, vermelho);
       dest.forEach((l, k) => textoCentro(l, xCol[3] + colunas[3].w / 2, meio - ((dest.length - 1) * 11) / 2 + k * 11, 7.5, fonte, grafite));
-      textoADireita(porcento(a.cbsEquivalente), xCol[4] + colunas[4].w - 6, meio, 8.5, fonte, grafite);
-      textoADireita(porcento(a.ibsEquivalente), xCol[5] + colunas[5].w - 6, meio, 8.5, fonte, grafite);
       y += h;
     });
     traco(MARGEM, y, MARGEM + L, y, 0.6, linha);
+    y += compacto ? 10 : 16;
+
+    // ---------- ISS, ICMS, PIS e COFINS, cada um à parte (18/12/2026: "separe o ISS e ICMS e PIS e COFINS") ----------
+    texto('ISS, ICMS, PIS e COFINS no DAS de ' + r.periodo, MARGEM, y + 8, 9, negrito, grafite);
+    textoADireita('valor no mês e o quanto pesa sobre a receita do mês', MARGEM + L, y + 8, 7.5, fonte, cinza);
+    y += 16;
+    const nT = r.tributosSeparados.length;
+    const gapT = 10;
+    const wT = (L - (nT - 1) * gapT) / Math.max(1, nT);
+    const hT = compacto ? 40 : 46;
+    r.tributosSeparados.forEach((t, i) => {
+      const x = MARGEM + i * (wT + gapT);
+      moldura(x, y, wT, hT, branco, linha);
+      caixa(x, y, 3.5, hT, vermelho);
+      texto(t.tributo, x + 12, y + 13, 7.5, negrito, cinza);
+      texto(dinheiro(t.valor), x + 12, y + (compacto ? 27 : 30), compacto ? 11.5 : 13, negrito, grafite);
+      texto(porcento(t.percentualDaReceita) + ' da receita', x + 12, y + (compacto ? 36 : 41), 7.2, fonte, cinza);
+    });
+    y += hT;
 
     // ---------- rodapé: fontes e base legal ----------
     traco(MARGEM, yRodape, MARGEM + L, yRodape, 0.6, linha);

@@ -1361,7 +1361,7 @@ const esperarDataDoImpresso = (async () => {
 {
   const P = require('./lote-pgdas');
   const cli = ['financeiro@cliente.com.br'];
-  igual('PGDAS-D: a trava está ligada (só o escritório)', P.LIBERADO_PARA_CLIENTES, false);
+  igual('PGDAS-D: liberado para os clientes (18/12/2026)', P.LIBERADO_PARA_CLIENTES, true);
   igual('PGDAS-D: sem liberar, vai ao escritório mesmo com e-mail do cliente', P.destinoDoEnvio({ liberado: false, rascunho: false, doCliente: cli }), { para: P.INTERNOS, teste: true, motivo: 'o envio do relatório aos clientes ainda não foi liberado (modo teste)' });
   igual('PGDAS-D: liberado e validado, vai ao cliente', P.destinoDoEnvio({ liberado: true, rascunho: false, doCliente: cli }), { para: cli, teste: false, motivo: '' });
   igual('PGDAS-D: liberado mas em rascunho, nunca vai ao cliente', P.destinoDoEnvio({ liberado: true, rascunho: true, doCliente: cli }).para, P.INTERNOS);

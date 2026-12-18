@@ -1,7 +1,7 @@
 // Fiscal › Relatório › Extratos do PGDAS-D (15/12/2026): a janela que lê os extratos do Simples, confere os números e desenha o
 // relatório de uma página para o cliente (useExtratosPgdas). Abre, baixa e envia o PDF: o envio entrega os PDFs ao robô, que
-// em modo teste manda SÓ ao e-mail do escritório (16/12/2026). Enquanto a regra do IBS/CBS não for validada pelo Fiscal,
-// todo relatório sai marcado RASCUNHO e nunca vai ao cliente.
+// manda ao e-mail do cliente (liberado em 18/12/2026; de 16/12 até então, só ao escritório). Com a regra do IBS/CBS não
+// validada, o relatório sai marcado RASCUNHO e nunca vai ao cliente.
 import { formatos } from '@nads/core';
 import { BotaoAcao, BotaoIcone, CampoArquivos, Icone } from '@nads/ui';
 import { useState } from 'react';
@@ -37,7 +37,7 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
             ? <p className="hint">Lendo {vm.lendo.feitos} de {vm.lendo.total}…</p>
             : <CampoArquivos id="fiscal-extratos-pgdas" aceitar=".pdf" rotulo="Arraste os extratos do PGDAS-D (PDF) para cá ou escolha" onEscolher={fs => void vm.subir(fs)} />}
         </div>
-        <p className="hint dp-lote-texto">O sistema lê cada extrato aqui na tela, confere se os totais fecham e monta o relatório de uma página. O extrato com número que não fecha não gera relatório. O envio está em modo teste: o robô manda só para o e-mail do escritório.</p>
+        <p className="hint dp-lote-texto">O sistema lê cada extrato aqui na tela, confere se os totais fecham e monta o relatório de uma página. O extrato com número que não fecha não gera relatório. O envio vai para o e-mail de cada cliente no Cadastro.</p>
       </div>
       {vm.lote && (
         <div className="card">

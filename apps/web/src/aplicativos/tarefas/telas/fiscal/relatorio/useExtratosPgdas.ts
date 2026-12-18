@@ -2,8 +2,8 @@
 // bonito visualmente e dispare para o cliente"). Sobe os extratos (PDF), lê no navegador (pdf.js + tarefas.sieg.lerExtratoPgdas),
 // confere (conferirExtrato), acha o cliente pelo CNPJ no Cadastro e desenha o PDF de uma página (relatorioPgdasPdf). Nada
 // é gravado antes do envio: o PDF fica na memória até a pessoa abrir, baixar ou pedir o envio. O envio grava o lote com os PDFs
-// prontos (lotesPgdas) e o robô manda o e-mail (robo/lote-pgdas.js): em modo teste, SÓ para o escritório. Enquanto a regra do
-// IBS/CBS não for validada pelo Fiscal, o PDF sai RASCUNHO e nunca vai ao cliente.
+// prontos (lotesPgdas) e o robô manda o e-mail (robo/lote-pgdas.js): desde 18/12/2026, ao cliente (antes, modo teste: só o
+// escritório). Com a regra do IBS/CBS não validada, o PDF sai RASCUNHO e nunca vai ao cliente.
 import { formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
@@ -143,15 +143,15 @@ export function useExtratosPgdas() {
     lote,
     enviando: enviando || andando,
     emailDoTeste: EMAIL_DO_TESTE,
-    modoTeste: true,
-    /** pede o envio ao robô, depois de confirmar (em modo teste, o e-mail vai só para o escritório) */
+    // liberado para os clientes em 18/12/2026 (robo/lote-pgdas.js, LIBERADO_PARA_CLIENTES)
+    modoTeste: false,
+    /** pede o envio ao robô, depois de confirmar: vai ao e-mail do cliente no Cadastro (sem e-mail, ao escritório) */
     async enviar() {
       if (!paraEnviar.length || enviando || andando) return;
       const ok = await modal({
         icone: 'envelope', titulo: 'Enviar ' + paraEnviar.length + (paraEnviar.length === 1 ? ' relatório?' : ' relatórios?'),
-        texto: 'MODO TESTE: o robô manda cada relatório SÓ para ' + EMAIL_DO_TESTE + ' (com [TESTE] no assunto). Nenhum cliente recebe nada e nada é gravado no Drive dos clientes. ' +
-          'Quando o Fiscal validar a regra do IBS/CBS e o escritório liberar, o envio aos clientes passa a valer.',
-        botoes: [{ rotulo: 'Enviar para o escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+        texto: 'O robô manda cada relatório para o e-mail do cliente no Cadastro e grava o PDF no Drive dele. O cliente sem e-mail no Cadastro não recebe: o relatório vai para ' + EMAIL_DO_TESTE + '.',
+        botoes: [{ rotulo: 'Enviar aos clientes', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
       });
       if (!ok) return;
       setEnviando(true);

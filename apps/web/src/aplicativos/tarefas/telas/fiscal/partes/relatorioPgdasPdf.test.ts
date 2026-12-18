@@ -16,8 +16,14 @@ const base: Relatorio = {
   meses,
   totalDosMeses: 540000,
   aliquotas: [
-    { atividade: 'Serviços (Anexo III)', receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)', cbsEquivalente: 1.6987, ibsEquivalente: 3.3258 },
-    { atividade: 'Serviços (Anexo III) · ISS retido', receita: 10000, aliquotaEfetiva: 6.9075, destaque: 'CBS 0,9% e IBS 0,1% (teste)', cbsEquivalente: 1.6987, ibsEquivalente: 0 },
+    { atividade: 'Serviços (Anexo III)', receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)' },
+    { atividade: 'Serviços (Anexo III) · ISS retido', receita: 10000, aliquotaEfetiva: 6.9075, destaque: 'CBS 0,9% e IBS 0,1% (teste)' },
+  ],
+  tributosSeparados: [
+    { tributo: 'ISS', valor: 1330.33, percentualDaReceita: 2.6607 },
+    { tributo: 'ICMS', valor: 0, percentualDaReceita: 0 },
+    { tributo: 'PIS', valor: 151.45, percentualDaReceita: 0.3029 },
+    { tributo: 'COFINS', valor: 697.92, percentualDaReceita: 1.3958 },
   ],
   das: { valor: 4784.08, vencimento: '20/10/2026', numero: '07202600000000001' },
   rodape: [
