@@ -264,6 +264,50 @@ def so_numeros(s):
     return int(n) if n else 0
 
 
+def arquivo_certo(arq):
+    try:
+        return os.path.normcase((arq.window_text() or '').strip()) == os.path.normcase(PLANILHA)
+    except Exception:
+        return False
+
+
+def por_o_arquivo(imp, arq):
+    """O caminho da planilha no campo Arquivo (18/12/2026, a 429: três importações seguidas pararam com o campo em "C:\\" ou vazio,
+    o digitar perdeu as teclas). Três jeitos, conferindo depois de cada um: digitar, colar (Ctrl+V) e o texto direto na caixa
+    (WM_SETTEXT). O campo é procurado de novo a cada vez (o Contábil pode ter refeito os campos depois do lote)."""
+    for jeito in ('digitar', 'colar', 'direto'):
+        try:
+            edits = sorted(filhos(imp, 'TcxButtonEdit'), key=lambda c: c.rectangle().top)
+            if len(edits) >= 2:
+                arq = edits[1]
+        except Exception:
+            pass
+        clique('caminho da planilha (' + jeito + ')')
+        try:
+            if jeito == 'digitar':
+                digitar(arq, PLANILHA)
+            elif jeito == 'colar':
+                colar(arq, PLANILHA)
+            else:
+                import win32gui
+                import win32con
+                alvo = arq.handle
+                dentro = []
+                win32gui.EnumChildWindows(alvo, lambda c, _: dentro.append(c), None)
+                for hw in [alvo] + dentro:
+                    win32gui.SendMessage(hw, win32con.WM_SETTEXT, 0, PLANILHA)
+                arq.type_keys('{END}', pause=0.02)
+        except Exception as e:
+            print('DIAG: o arquivo pelo jeito ' + jeito + ' deu erro: ' + str(e)[:120], flush=True)
+        time.sleep(.5)
+        if arquivo_certo(arq):
+            if jeito != 'digitar':
+                print('DIAG: o arquivo entrou pelo jeito ' + jeito, flush=True)
+            return arq
+        print('DIAG: o arquivo não entrou pelo jeito ' + jeito + ' (ficou "' + (arq.window_text() or '') + '")', flush=True)
+    return arq
+
+
 
 def com_tela(motivo, nome):
     """O erro de janela que não abriu leva a tela junto (tamanho, janelas à mostra, foto): alterdata_tela.py (09/11/2026)."""
@@ -576,9 +620,7 @@ try:
 
     # ── o arquivo
     passo('planilha')
-    clique('caminho da planilha')
-    digitar(arq, PLANILHA)
-    time.sleep(.3)
+    arq = por_o_arquivo(imp, arq)
 
     # ── o layout (a lista com pesquisa; a 1ª linha depois de pesquisar é o nome exato). Vitor, 02/12/2026: com o "LAYOUT
     # MISTER" escolhido na tela (o Alterdata lembra o último), o robô tinha de abrir a lista e travava ali, com um erro sem
@@ -603,7 +645,10 @@ try:
                 pass
         falhar(motivo)
 
-    # ── tudo conferido antes do Concluir
+    # ── tudo conferido antes do Concluir; o arquivo que se perdeu depois do layout volta uma vez
+    if not arquivo_certo(arq):
+        print('DIAG: depois do layout o arquivo ficou "' + (arq.window_text() or '') + '": ponho de novo', flush=True)
+        arq = por_o_arquivo(imp, arq)
     confere = {
         'empresa': so_numeros(emp.window_text()) == int(CODIGO),
         'lote': lote_ok,
