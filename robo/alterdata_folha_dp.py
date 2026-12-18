@@ -639,8 +639,35 @@ def empresa(h):
         falhar('não achei o Visualizar (a página é ' + (pagina(h) or '?') + ')')
     passo('Visualizar')
     clicar_janela(vis, 'Visualizar')
-    prev = esperar(lambda: janela(VISUALIZACAO), 240, 1)
+    import win32process
+    pid = win32process.GetWindowThreadProcessId(h)[1]
+
+    def do_dp():
+        r = []
+        def cb(w, _):
+            try:
+                if win32gui.IsWindowVisible(w) and win32process.GetWindowThreadProcessId(w)[1] == pid:
+                    r.append(w)
+            except Exception:
+                pass
+            return True
+        win32gui.EnumWindows(cb, None)
+        return r
+    antes = set(do_dp())
+
+    def a_visualizacao():
+        p = janela(VISUALIZACAO)
+        if p:
+            return p
+        # 18/12/2026, a Folha Geral do pró-labore: a visualização pode vir noutra classe; qualquer janela nova do DP com cara de
+        # visualização (Preview/Visualiza no nome da classe ou no título) serve
+        for w in do_dp():
+            if w not in antes and any(k in (classe(w) + ' ' + texto(w)).lower() for k in ('preview', 'visualiz')):
+                return w
+        return None
+    prev = esperar(a_visualizacao, 240, 1)
     if not prev:
+        diag('as janelas do DP: ' + ' | '.join(classe(w) + '"' + texto(w)[:40] + '"' for w in do_dp())[:1500])
         aviso = avisos_do_dp(h)
         falhar('a visualização da folha não abriu' + (' (o DP avisou: ' + aviso + ')' if aviso else ''))
     time.sleep(3)
