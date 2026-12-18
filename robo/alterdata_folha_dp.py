@@ -540,6 +540,15 @@ def selecionar(h):
     keyboard.send_keys('{TAB}', pause=0.05)
     time.sleep(.8)
     diag('o período na tela: ' + ' | '.join(datas_na_tela()))
+    # 18/12/2026, a 429 no pró-labore: na Folha Geral, sair do início com o TAB põe o fim no último dia do mesmo mês (31/01), por
+    # cima do fim já digitado. Então o fim entra de novo depois do TAB, e sem outro TAB (o Avançar sai do campo)
+    for _ in range(2):
+        if ok() or len(eds) < 2:
+            break
+        passo('o fim voltou para ' + ' | '.join(datas_na_tela()) + '; digitando o fim de novo')
+        digitar(eds[1], FIM, 'fim do período')
+        time.sleep(.6)
+        diag('o período na tela: ' + ' | '.join(datas_na_tela()))
     if not ok():
         falhar('o período não ficou de ' + INICIO + ' a ' + FIM + ' (na tela: ' + ' | '.join(datas_na_tela()) + ')')
     passo('o período na tela: ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
