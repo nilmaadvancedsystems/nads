@@ -2347,7 +2347,7 @@ const fotoDe = (a) => ({
 	...a.jid ? { jid: texto(a.jid) } : {},
 	...Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}
 });
-const fotoVelha = (a, agora) => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 6048e5);
+const fotoVelha = (a, agora) => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < (texto(obj(a)?.foto) ? 6048e5 : 36e5));
 const espera = (uids) => ({
 	esperaDe: uids,
 	espera: uids.length > 0
@@ -2638,7 +2638,11 @@ const AVALIACAO_VALE_MS = 1728e5;
 function perguntaDaAvaliacao(empresa, sal = "") {
 	const nome = nomeDaEmpresa(empresa);
 	const sem = "nota|" + empresa + sal;
-	return umaDas(sem + "|meio-nota", [
+	return umaDas(sem + "|meio-nota", !nome ? [
+		"Olá! O escritório concluiu o atendimento que você pediu.",
+		"Oi! Terminamos o atendimento que você pediu.",
+		"Olá! Finalizamos o seu atendimento."
+	] : [
 		"Olá! O escritório concluiu o atendimento que você pediu para *" + nome + "*.",
 		"Oi! Terminamos o atendimento que você pediu para *" + nome + "*.",
 		"Olá! O seu pedido para *" + nome + "* foi concluído pela equipe.",

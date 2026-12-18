@@ -7,7 +7,7 @@ import {
   ehFreioDoChip, aindaEspera, ESPERA_NO_FREIO_MS, mensagemDoDp, mesesPorExtenso, legendaDoArquivoDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
-  pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
+  pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, fotoVelha, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
 import { pausaDoLote, tempoDigitando, escolhaPor, assinaturaDaMensagem } from './whatsappVariar';
@@ -599,6 +599,8 @@ describe('o chamado pelo WhatsApp (28/11/2026)', () => {
 describe('a pesquisa de satisfação (28/11/2026)', () => {
   it('a pergunta traz a empresa', () => {
     expect(perguntaDaAvaliacao('PADARIA BOA LTDA')).toMatch(/1 a 5/);
+    // sem o nome da empresa, nada de "**" (18/12/2026)
+    for (const sal of ['', 'a', 'b', 'c', 'd', 'e']) expect(perguntaDaAvaliacao('  ', sal)).not.toContain('*');
   });
   it('lê a nota pelo número, por "nota 4", por "4 estrelas" e pelas estrelas', () => {
     expect(notaDaAvaliacao('5')).toEqual({ nota: 5, comentario: '' });
@@ -1022,5 +1024,16 @@ describe('a cara da mensagem (30/11/2026)', () => {
     const d = { cliente: 'Padaria Boa', competencia: '2026-10', quantos: 2 };
     const caras = new Set(Array.from({ length: 10 }, (_, i) => assinaturaDaMensagem(mensagemDoDp({ ...d, sal: '#' + i }, true), ['Padaria Boa'])));
     expect(caras.size).toBeGreaterThan(5);
+  });
+});
+
+describe('fotoVelha (18/12/2026)', () => {
+  const agora = Date.parse('2026-12-18T21:00:00Z');
+  it('com foto, uma semana; sem foto, 1 hora; nunca olhou, já', () => {
+    expect(fotoVelha({ foto: 'data:x', fotoEm: '2026-12-18T19:06:00Z' }, agora)).toBe(false);
+    expect(fotoVelha({ foto: 'data:x', fotoEm: '2026-12-10T19:06:00Z' }, agora)).toBe(true);
+    expect(fotoVelha({ foto: '', fotoEm: '2026-12-18T19:06:00Z' }, agora)).toBe(true);
+    expect(fotoVelha({ foto: '', fotoEm: '2026-12-18T20:30:00Z' }, agora)).toBe(false);
+    expect(fotoVelha({}, agora)).toBe(true);
   });
 });

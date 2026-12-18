@@ -1694,8 +1694,11 @@ export function idDaConversa(numero: string): string {
 
 /** A foto do perfil do cliente (08/12/2026: "quero a foto da pessoa") e quando o robô olhou; ela fica na conversa. */
 const fotoDe = (a: Solto) => ({ ...(a.fotoEm ? { foto: texto(a.foto), fotoEm: texto(a.fotoEm) } : {}), ...(a.jid ? { jid: texto(a.jid) } : {}), ...(Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}) });
-/** Está na hora de olhar a foto (nunca olhou, ou faz uma semana)? */
-export const fotoVelha = (a: unknown, agora: number): boolean => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 7 * 864e5);
+/**
+ * Está na hora de olhar a foto (nunca olhou, ou faz uma semana)? Sem foto, olha de novo depois de 1 h (18/12/2026: a troca de
+ * número apagou as fotos e a semana de espera as deixava sem foto até o dia 25).
+ */
+export const fotoVelha = (a: unknown, agora: number): boolean => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < (texto(obj(a)?.foto) ? 7 * 864e5 : 3600000));
 
 /** Quem deve responder, e a marca que a busca de "todos que esperam" usa. */
 export const espera = (uids: string[]): { esperaDe: string[]; espera: boolean } => ({ esperaDe: uids, espera: uids.length > 0 });
@@ -1894,7 +1897,12 @@ export const AVALIACAO_VALE_MS = 48 * 3600000;
 export function perguntaDaAvaliacao(empresa: string, sal = ''): string {
   const nome = nomeDaEmpresa(empresa);
   const sem = 'nota|' + empresa + sal;
-  return umaDas(sem + '|meio-nota', [
+  // sem o nome da empresa (18/12/2026: saía "Finalizamos o atendimento de **."), a frase sem ele
+  return umaDas(sem + '|meio-nota', !nome ? [
+      'Olá! O escritório concluiu o atendimento que você pediu.',
+      'Oi! Terminamos o atendimento que você pediu.',
+      'Olá! Finalizamos o seu atendimento.',
+    ] : [
       'Olá! O escritório concluiu o atendimento que você pediu para *' + nome + '*.',
       'Oi! Terminamos o atendimento que você pediu para *' + nome + '*.',
       'Olá! O seu pedido para *' + nome + '* foi concluído pela equipe.',

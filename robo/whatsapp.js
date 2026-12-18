@@ -831,6 +831,8 @@ function pedirFoto(ref, c) {
       // boa: a próxima mensagem tenta de novo (18/12/2026)
       const cod = e && (typeof e.data === 'number' ? e.data : (e.output && e.output.statusCode));
       if (!(cod === 401 || cod === 404 || /item-not-found|not-authorized/i.test(String((e && e.message) || '')))) return;
+      // escondida para este número (401: a pessoa mostra a foto só aos contatos dela) não apaga a que já estava (18/12/2026)
+      if ((cod === 401 || /not-authorized/i.test(String((e && e.message) || ''))) && c.foto) foto = String(c.foto);
     }
     // a conversa pode ter sido excluída enquanto isso: o update não cria de novo
     await ref.update({ foto, fotoEm: agoraIso() });
