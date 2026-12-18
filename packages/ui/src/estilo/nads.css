@@ -12697,3 +12697,31 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   .abas-no-topo .aba-grupo{margin:0;background:none;}
   .abas-no-topo .aba-aberta.active{flex-shrink:1;min-width:0;}
 }
+
+/* A janela da tarefa no celular (Vitor, 17/12/2026, no iPhone 16 Pro: "Melhora essa UI pra celular, pô ... tá muito ruim mesmo") */
+@media (max-width:640px){
+  /* a janela ocupa a tela toda: sem a margem e a borda dos lados */
+  .modal-overlay:has(> .modal.tdl-janela-nova){padding:0;align-items:stretch;}
+  .modal.tdl-janela-nova{max-width:none;width:100%;height:100dvh;max-height:100dvh;border-radius:0;box-shadow:none;}
+  .tdl-janela-nova > .registro-topo{padding:calc(8px + env(safe-area-inset-top)) 8px 0 14px;}
+  .tdl-janela-nova > .registro-corpo{padding:12px 14px 8px;}
+  /* o rodapé numa linha só: o X do topo já fecha, então o Cancelar sai quando há outro botão depois dele */
+  .tdl-janela-nova .registro-pe{flex-wrap:wrap;gap:8px;margin-top:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco{display:none;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco + .btn-outline:not(:last-child){display:none;}
+  .tdl-janela-nova .registro-pe > .btn{min-height:42px;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco ~ .btn{flex:1 1 auto;}
+  /* o cliente em duas linhas não fica numa pílula */
+  .tdl-janela-nova .tdl-clientes > span{display:block;border-radius:10px;padding:4px 10px;}
+  /* o cartão da conta: menos borda, e os comentários com a largura toda do cartão */
+  .tdl-checklist li.tdl-check-conta{gap:10px;padding:8px 10px 8px 8px;margin-bottom:6px;}
+  .tdl-checklist li.tdl-check-conta .tdl-obs-lista:not(.vazia){margin:6px 0 0 -26px;gap:8px;}
+  /* o comentário: a foto e o texto na linha toda; embaixo a hora, o lápis, a lixeira, e o Ver mais e o balão à direita
+     (a regra antiga não pegava: a ".tdl-obs .tdl-cc-obs{flex:1}" de depois zerava a largura e o texto saía uma letra por linha) */
+  .tdl-checklist .tdl-obs{flex-wrap:wrap;align-items:flex-start;column-gap:8px;row-gap:0;}
+  .tdl-checklist .tdl-obs > .tdl-obs-quem{padding-top:2px;}
+  .tdl-checklist .tdl-obs > p.tdl-cc-obs,.tdl-checklist .tdl-obs > textarea.tdl-cc-obs{flex:1 1 calc(100% - 28px);}
+  .tdl-checklist .tdl-obs > .tdl-obs-quando{margin-left:28px;line-height:24px;}
+  .tdl-checklist .tdl-obs > .tdl-obs-botoes{margin-left:auto;}
+  .tdl-checklist .tdl-obs > p.tdl-cc-obs + .tdl-obs-botoes{margin-left:auto;}
+}
