@@ -72,6 +72,7 @@ export function ModuloWhatsapp() {
             <BotaoDoZap icone="novaConversa" rotulo="Nova conversa" classe="verde" onClick={vm.novaConversa} />
           </>}
         </header>
+        {!vm.escolhendo && vm.avisoDoRobo && <p className="zap-dica" role="status">{vm.avisoDoRobo}</p>}
         <label className="zap-busca"><IconeDoZap nome="lupa" />
           <input ref={busca} type="text" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} placeholder={vm.escolhendo ? 'Pesquisar nome ou código' : 'Pesquisar conversa'} aria-label={vm.escolhendo ? 'Pesquisar nome ou código' : 'Pesquisar conversa'} />
           {vm.busca && <BotaoDoZap icone="fechar" rotulo="Limpar" onClick={() => vm.setBusca('')} />}

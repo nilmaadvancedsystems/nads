@@ -5,7 +5,7 @@
 // do core (robos/whatsappParaAPessoa.ts). Fixar e arquivar são de cada um, neste navegador.
 import { robos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
@@ -148,15 +148,21 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const [erro, setErro] = useState('');
   /** os pedidos de atendimento deixados para depois (conversa|protocolo → até quando, em ms) */
   const [adiados, setAdiados] = useGuardado<Record<string, number>>('zap-pedidos-adiados', {});
+  // o que a pessoa já escreveu em cada conversa e não mandou (18/12/2026), só na memória; some ao enviar. As refs deixam o
+  // ouvinte do Aceitar, que não se refaz a cada desenho, e o catch do envio verem a conversa e o texto de agora
+  const rascunhos = useRef(new Map<string, string>());
+  const idRef = useRef(''), textoRef = useRef(''), editandoRef = useRef('');
+  idRef.current = idAberta; textoRef.current = texto; editandoRef.current = editando;
   // o Aceitar do cartão, com o módulo aberto: a conversa abre nele (o cartão fica no balão, que tem outro estado)
   useEffect(() => {
     if (!ligada) return;
-    const abrirPeloPedido = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) setIdAberta(id); };
+    // 18/12/2026: abrir outra conversa guarda o rascunho desta e traz o da outra (nunca o texto de uma na de outra)
+    const abrirPeloPedido = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) trocarPara(id); };
     window.addEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
     return () => window.removeEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
-  }, [ligada]);
+  }, [ligada]); // eslint-disable-line react-hooks/exhaustive-deps -- trocarPara só usa refs e setters
   // trocou a pessoa (o "Imitar…" do modo teste): as conversas da outra saem da tela na hora
-  useEffect(() => () => { setEsperando([]); setRecentes(null); setIdAberta(''); setNova(null); }, [nome]);
+  useEffect(() => () => { setEsperando([]); setRecentes(null); setIdAberta(''); setNova(null); rascunhos.current.clear(); }, [nome]);
   useEffect(() => (nome ? repo.ouvirMinhas(so, setEsperando) : undefined), [repo, nome, so]);
   useEffect(() => (ligada && nome ? repo.ouvirRecentes(so, quantas, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, so, quantas]);
 
@@ -172,6 +178,18 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const vendo = ligada && aberta && !visto(aberta) ? marca(aberta) : '';
   useEffect(() => { if (vendo) setVistos(v => [...v, vendo].slice(-500)); }, [vendo, setVistos]);
   const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setVisor(''); setErro(''); };
+  /** vai para outra conversa: o texto de agora fica guardado nela, o campo é limpo e volta o rascunho da outra */
+  function trocarPara(id: string) {
+    const de = idRef.current;
+    if (id !== de) {
+      const t = textoRef.current;
+      if (de && t.trim() && !editandoRef.current) rascunhos.current.set(de, t); else if (de) rascunhos.current.delete(de);
+      limpar();
+      const volta = rascunhos.current.get(id);
+      if (volta) { rascunhos.current.delete(id); setTexto(volta); }
+    }
+    setIdAberta(id);
+  }
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
   // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp; a de outra pessoa, não
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
@@ -190,6 +208,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   }
   async function mandar(c: robos.ConversaNaTela, t: string, lista: readonly File[], citar: string) {
     setSaindo({ conversa: c.id, texto: [...lista.map(f => '📎 ' + f.name), t.trim()].filter(Boolean).join('\n') });
+    rascunhos.current.delete(c.id);
     limpar();
     let feitos = 0;
     try {
@@ -200,10 +219,16 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         feitos++;
       }
     } catch (e) {
-      // o que não foi volta para o campo, para tentar de novo (se a pessoa não começou outra)
-      if (!feitos) { setTexto(x => x || t); setCitada(x => x || citar); }
-      setAnexos(a => (a.length ? a : lista.slice(feitos)));
-      setErro('Não foi: ' + mensagemDe(e));
+      // o que não foi volta para o campo, para tentar de novo (se a pessoa não começou outra); 18/12/2026: só se a conversa de
+      // origem ainda é a aberta, senão o texto e o arquivo de um cliente apareciam no campo de outro
+      if (idRef.current === c.id) {
+        if (!feitos) { setTexto(x => x || t); setCitada(x => x || citar); }
+        setAnexos(a => (a.length ? a : lista.slice(feitos)));
+        setErro('Não foi: ' + mensagemDe(e));
+      } else {
+        if (!feitos && t.trim() && !rascunhos.current.has(c.id)) rascunhos.current.set(c.id, t);
+        setErro('Não foi para ' + c.empresa + ': ' + mensagemDe(e));
+      }
     } finally { setSaindo(null); }
   }
   /** a enquete, o evento ou o contato; false = falta alguma coisa (o motivo aparece) */
@@ -249,9 +274,9 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   async function excluir(id = idAberta) {
     const c = todas.find(x => x.id === id);
     if (!c || !await confirmar('Excluir esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Excluir')) return;
-    try { await repo.excluirConversa(c.id); fecharSe(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
+    try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
   }
-  const fecharSe = (id: string) => { if (id === idAberta) { limpar(); setIdAberta(''); } };
+  const fecharSe = (id: string) => { if (id === idAberta) trocarPara(''); };
   async function apagar(mensagem: string) {
     if (!aberta || !await confirmar('Apagar para todos?', 'A mensagem some também do celular de quem recebeu.', 'Apagar')) return;
     await repo.agir(aberta.id, { acao: 'apagar', mensagem }, nome).catch(naoConsegui('apagar'));
@@ -270,9 +295,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   }
   function conversarCom(d: { numero: string; empresa: string; codigo: string; nome?: string }) {
     const c = robos.conversaNova(d);
-    if (c.id !== idAberta) limpar();
     setNova(c);
-    setIdAberta(c.id);
+    trocarPara(c.id);
   }
   async function salvarContato() {
     if (!contato || contato.gravando) return;
@@ -308,10 +332,15 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
     && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
+  // o link da foto vale 25 min (18/12/2026): vencido, a tela o trata como não buscado, e a conversa e o visor pedem outro
+  const arq = (id: string): ArquivoBuscado | undefined => {
+    const a = arquivos[id];
+    return !a?.url || Date.now() - a.em < LINK_VALE_MS ? a : { em: a.em };
+  };
   /** o arquivo de antes do Baixar: o robô pede ao celular quando a pessoa clica */
   const antigo = (m: robos.MensagemDaConversa) => {
     const a = robos.arquivoAntigo(m);
-    return a && { ...a, detalhe: (/\.([a-z0-9]+)$/i.exec(a.nome)?.[1] || '').toUpperCase(), ...(arquivos[a.id] || {}) };
+    return a && { ...a, detalhe: (/\.([a-z0-9]+)$/i.exec(a.nome)?.[1] || '').toUpperCase(), ...(arq(a.id) || {}) };
   };
   const qc = buscaNaConversa.trim().toLowerCase();
   const daCitada = aberta?.mensagens.find(m => m.wid === (citada || editando));
@@ -320,7 +349,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     disponivel,
     quantos: disponivel ? porVer.length : 0,
     carregando: recentes === null && !esperando.length,
-    filtro, setFiltro, quantasNaoLidas: todas.filter(naoVista).length, quantosAtendimentos: todas.filter(meuAtendimento).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
+    filtro, setFiltro, quantasNaoLidas: todas.filter(c => (!arquivadas.includes(c.id) || meEsperam.has(c.id)) && naoVista(c)).length, quantosAtendimentos: todas.filter(meuAtendimento).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** pode haver conversa mais antiga no banco */
     temMais: !!recentes && quantas < 1000 && deTodos && recentes.length >= quantas, verMais: () => setQuantas(q => q + POR_VEZ),
@@ -333,7 +362,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       const ids = selConversas || [];
       const junto = (x: readonly string[]) => [...new Set([...x, ...ids])];
       if (acao === 'lidas') { ver(todas.filter(c => ids.includes(c.id))); setMarcadas(x => x.filter(y => !ids.includes(y))); }
-      else if (acao === 'arquivar') { setArquivadas(junto); if (ids.includes(idAberta)) { limpar(); setIdAberta(''); } }
+      else if (acao === 'arquivar') { setArquivadas(junto); if (ids.includes(idAberta)) trocarPara(''); }
       else if (acao === 'fixar') setFixadas(junto);
       else if (acao === 'favoritar') setFavoritas(junto);
       else setSilenciadas(junto);
@@ -382,8 +411,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     ultimaDoCliente: () => (aberta ? [...aberta.mensagens].reverse().find(x => x.de === 'cliente' && x.wid && !x.apagada)?.wid || '' : ''),
     nome, prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
     fecharAviso: () => setFechados(v => [...v, ...porVer.map(marca)].slice(-200)),
-    abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); if (marcadas.includes(id)) setMarcadas(x => x.filter(y => y !== id)); },
-    voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
+    abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); trocarPara(id); if (marcadas.includes(id)) setMarcadas(x => x.filter(y => y !== id)); },
+    voltar: () => { if (aberta) ver([aberta]); trocarPara(''); },
     aberta: aberta && {
       ...naLista(aberta), nova: !aberta.mensagens.length, registrada: !!aberta.codigo,
       /** o protocolo aberto (10/12/2026): o número, o setor, quem cuida e desde quando */
@@ -400,7 +429,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].join(', ') : aberta.nome !== aberta.empresa && aberta.nome].filter(Boolean).join(' · '),
       /** as que têm o texto da pesquisa, da mais nova para a mais velha */
       achadas: qc ? aberta.mensagens.filter(m => m.texto.toLowerCase().includes(qc)).map(m => ({ id: m.em + '|' + (m.wid || ''), dia: dia(m.em), texto: m.texto, minha: m.de !== 'cliente', tique: m.tique || '' })).reverse() : [],
-      midias: aberta.mensagens.flatMap(m => (m.midia ? [{ id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, dia: dia(m.em), ...(arquivos[m.midia.id] || {}) }] : [])).reverse(),
+      midias: aberta.mensagens.flatMap(m => (m.midia ? [{ id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, dia: dia(m.em), ...(arq(m.midia.id) || {}) }] : [])).reverse(),
       links: [...new Set(aberta.mensagens.flatMap(m => m.texto.match(/https?:\/\/\S+/g) || []))].reverse(),
       estrelas: aberta.mensagens.filter(m => m.wid && estrelas.includes(aberta.id + '|' + m.wid)).map(m => ({ id: m.em + '|' + m.wid, texto: m.texto, dia: dia(m.em) })).reverse(),
       empresas: aberta.codigo ? [{ codigo: aberta.codigo, nome: aberta.razao || aberta.empresa }, ...aberta.outras] : [],
@@ -410,7 +439,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         texto: m.midia || robos.arquivoAntigo(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
         fixada: !!m.fixadaAte && Date.parse(m.fixadaAte) > Date.now(), especial: m.especial || null, encaminhada: !!m.encaminhada, link: m.link || null, entregueEm: quando(m.entregueEm), lidaEm: quando(m.lidaEm),
         podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
-        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, miniatura: m.midia.miniatura || '', segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
+        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, miniatura: m.midia.miniatura || '', segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arq(m.midia.id) || {}) } : antigo(m)) as ArquivoNaTela | null,
         dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '', diaInteiro: dia(m.em),
       })),
       saindo: saindo?.conversa === aberta.id ? saindo.texto : '',
@@ -429,13 +458,13 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     /** os Dados da mensagem, no painel da direita */
     daMensagem, verDados: (ancora: string) => { setContato(null); setDaMensagem(ancora); setPainel('mensagem'); },
     /** abre a conversa e vai à mensagem (a foto, em tela cheia) */
-    irPara: (id: string, ancora: string, foto: boolean) => { if (id !== idAberta) limpar(); setIdAberta(id); if (foto) setVisor(ancora); else setDestaque(ancora); },
+    irPara: (id: string, ancora: string, foto: boolean) => { trocarPara(id); if (foto) setVisor(ancora); else setDestaque(ancora); },
     /** a mensagem para a conversa rolar até ela e piscar (a View faz e limpa) */
     destaque, limparDestaque,
     /** a Mídia de todas as conversas carregadas (calculada só quando a tela abre) */
     midiaGeral: () => todas.flatMap(c => c.mensagens.flatMap(m => {
       const base = { conversa: c.id, empresa: c.empresa, ancora: m.em + '|' + (m.wid || ''), em: m.em, dia: dia(m.em), texto: m.texto };
-      const a = m.midia ? { ...m.midia, ...(arquivos[m.midia.id] || {}) } : null;
+      const a = m.midia ? { ...m.midia, ...(arq(m.midia.id) || {}) } : null;
       const links = [...new Set([m.link?.url, ...(m.texto.match(/https?:\/\/\S+/g) || [])].filter((x): x is string => !!x))];
       return [
         ...(a && !m.apagada ? [{ ...base, miniatura: a.miniatura || '', chave: c.id + a.id, aba: a.tipo === 'document' || a.tipo === 'audio' ? 'documentos' as const : 'midias' as const, nome: a.nome, tipo: a.tipo, url: a.url || '' }] : []),

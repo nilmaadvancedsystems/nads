@@ -67,6 +67,11 @@ let comQr = false;
 let qrs = 0;
 let encerrando = false;
 let tentativas = 0;
+// (18/12/2026) as tentativas só zeram depois de a conexão ficar aberta um tempo: a que abre e cai logo não volta aos 5 s
+let abertaEm = 0;
+const ABERTA_POR_MS = 3 * 60000;
+// (18/12/2026) cada conectar tem o seu número: o que terminou de esperar depois de um mais novo não cria socket
+let geracao = 0;
 let religar = null;
 let renovar = null;
 let enviados = [];
@@ -86,6 +91,13 @@ const simulacoes = new Map();
 const agoraIso = () => new Date().toISOString();
 const dormir = ms => new Promise(ok => setTimeout(ok, ms));
 let esperar = dormir;   // o teste troca por um que não espera
+/** A mensagem é das últimas 24 h? (o messageTimestamp vem em segundos, às vezes como Long) */
+const horaDe = m => {
+  const t = m && m.messageTimestamp;
+  const s = Number(t && typeof t.toNumber === 'function' ? t.toNumber() : t);
+  return Number.isFinite(s) ? s * 1000 : NaN;
+};
+const recente = m => horaDe(m) > Date.now() - 24 * 3600000;
 
 /** Os números de teste: os do código e os a mais das chaves (no banco: o repositório não leva número de cliente). */
 function numerosDeTeste() {
@@ -259,6 +271,7 @@ function pararSocket() {
 }
 
 async function conectar(pedirQr) {
+  const minha = ++geracao;
   pararSocket();
   comQr = !!pedirQr;
   qrs = 0;
@@ -267,6 +280,9 @@ async function conectar(pedirQr) {
   const { state, saveCreds } = await baileys.useMultiFileAuthState(PASTA_DA_SESSAO);
   let version;
   try { version = (await baileys.fetchLatestBaileysVersion()).version; } catch (e) { /* usa a que veio com a biblioteca */ }
+  // (18/12/2026) outro conectar (o QR pedido pelo admin) começou enquanto este esperava: ele vale, este para aqui
+  if (minha !== geracao) return;
+  pararSocket();
   gravarEstado({ situacao: 'conectando', motivo: '' });
   const s = makeWASocket(Object.assign({
     auth: state,
@@ -283,7 +299,8 @@ async function conectar(pedirQr) {
     generateHighQualityLinkPreview: false,
   }, version ? { version } : {}));
   sock = s;
-  s.ev.on('creds.update', saveCreds);
+  // só o socket de agora grava a sessão (18/12/2026): um que sobrou não mistura as credenciais velhas na pasta
+  s.ev.on('creds.update', (...a) => { if (sock === s) saveCreds(...a); });
   s.ev.on('messages.update', lista => {
     if (sock !== s) return;
     for (const u of lista || []) { try { marcarEntrega(u.key, u.update); } catch (e) { /* um tique a menos */ } }
@@ -295,11 +312,25 @@ async function conectar(pedirQr) {
     trazerHistorico(h).catch(err => st.log('whatsapp: não trouxe as conversas antigas:', err.message));
   });
   s.ev.on('messages.upsert', ev => {
-    if (sock !== s || !ev || ev.type !== 'notify') return;
-    for (const m of ev.messages || []) aplicarEvento(m).catch(err => st.log('whatsapp: não apliquei a reação ou a edição:', err.message));
-    for (const m of ev.messages || []) guardarDoGrupo(m).catch(err => st.log('whatsapp: não guardei a mensagem do grupo:', err.message));
-    for (const m of ev.messages || []) if (m && m.key && m.key.fromMe) guardarDoCelular(m).catch(err => st.log('whatsapp: não guardei o que saiu pelo celular:', err.message));
-    for (const m of ev.messages || []) receber(m).catch(err => st.log('whatsapp: não tratei a mensagem que chegou:', err.message));
+    if (sock !== s || !ev || !['notify', 'append'].includes(ev.type)) return;
+    // o que chegou com o robô fora vem como 'append' (18/12/2026): só o das últimas 24 h; a repetida o jaTratada tira. O fromMe
+    // de antes desta conexão abrir saiu pelo celular com o robô fora (só guarda); o de depois é o eco do próprio robô (fora)
+    const tudo = ev.type === 'notify' ? ev.messages || [] : (ev.messages || []).filter(m => m && m.key && recente(m));
+    const doCelular = ev.type === 'notify' ? [] : tudo.filter(m => m.key.fromMe && (!abertaEm || horaDe(m) < abertaEm - 10000));
+    const lista = ev.type === 'notify' ? tudo : tudo.filter(m => !m.key.fromMe);
+    for (const m of lista) aplicarEvento(m).catch(err => st.log('whatsapp: não apliquei a reação ou a edição:', err.message));
+    for (const m of lista) guardarDoGrupo(m).catch(err => st.log('whatsapp: não guardei a mensagem do grupo:', err.message));
+    for (const m of lista) if (m && m.key && m.key.fromMe) guardarDoCelular(m).catch(err => st.log('whatsapp: não guardei o que saiu pelo celular:', err.message));
+    for (const m of doCelular) guardarDoCelular(m).catch(err => st.log('whatsapp: não guardei o que saiu pelo celular:', err.message));
+    for (const m of lista) {
+      // a pessoa já respondeu pelo celular (fromMe do mesmo chat, depois dela): a do cliente só entra na conversa, sem autoatendimento
+      if (ev.type !== 'notify' && doCelular.some(c => c.key.remoteJid === m.key.remoteJid && horaDe(c) > horaDe(m))) {
+        const r = W.lerMensagemRecebida(m);
+        if (r && st && chaves.conversas && !jaTratada(r.id)) guardarNaConversa(r, Date.now(), m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
+        continue;
+      }
+      receber(m).catch(err => st.log('whatsapp: não tratei a mensagem que chegou:', err.message));
+    }
   });
   s.ev.on('connection.update', u => {
     if (sock !== s) return;
@@ -321,7 +352,7 @@ async function conectar(pedirQr) {
       gravarEstado({ situacao: 'aguardando-qr', qr: u.qr, motivo: '' });
     }
     if (u.connection === 'open') {
-      tentativas = 0;
+      abertaEm = Date.now();
       comQr = false;
       const id = String((s.user && s.user.id) || '');
       gravarEstado({ situacao: 'conectado', numero: id.split(':')[0].split('@')[0], nome: (s.user && (s.user.name || s.user.verifiedName)) || '', desde: agoraIso(), motivo: '' });
@@ -335,6 +366,18 @@ async function conectar(pedirQr) {
       const codigo = u.lastDisconnect && u.lastDisconnect.error && u.lastDisconnect.error.output && u.lastDisconnect.error.output.statusCode;
       clearInterval(renovar); renovar = null;
       sock = null;
+      if (abertaEm && Date.now() - abertaEm >= ABERTA_POR_MS) tentativas = 0;
+      abertaEm = 0;
+      // outra máquina abriu esta sessão (440) ou o número foi barrado (403), 18/12/2026: religar sozinho só faz as duas se
+      // derrubarem sem fim. Para e avisa o admin; no 440 a sessão fica no disco (vale de novo quando a outra sair)
+      if (codigo === baileys.DisconnectReason.connectionReplaced || codigo === baileys.DisconnectReason.forbidden) {
+        const motivo = codigo === baileys.DisconnectReason.forbidden
+          ? 'o WhatsApp barrou este número (403): veja o chip no celular antes de pedir o QR code de novo'
+          : 'outra máquina abriu esta mesma sessão do WhatsApp (440): desligue a outra e reinicie o robô, ou peça o QR code de novo';
+        gravarEstado({ situacao: 'desconectado', motivo });
+        st.log('whatsapp: parei de religar -', motivo);
+        return;
+      }
       if (codigo === baileys.DisconnectReason.loggedOut) {
         apagarSessao();
         gravarEstado({ situacao: 'desconectado', motivo: 'o celular desconectou o robô (ou o número foi bloqueado): peça o QR code de novo' });
@@ -441,6 +484,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (espera || longa) await esperar(Math.max(espera, longa));
   if (!sock || estado.situacao !== 'conectado') throw new Error('o WhatsApp desconectou antes de mandar');
   const achado = quem && quem.jid ? { jid: quem.jid } : await acharNoWhatsapp(numero);
+  if (achado === undefined) throw new Error('não consegui consultar o WhatsApp de ' + R.numeroFormatado(numero) + ' agora: tente de novo');
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
@@ -527,7 +571,13 @@ async function atenderPedido(p, ref, anexo) {
   const daConversa = p.origem === 'conversa' ? (await st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-')).get()).data() || null : null;
   const grupo = daConversa && W.ehGrupo(String(daConversa.numero)) ? String(daConversa.numero) : '';
   // a equipe responde quem já conversa com o número, ou um contato registrado, mesmo fora do cadastro
-  const conhecido = p.origem === 'conversa' && (!!contatoDe(R.numeroDoWhatsApp(p.para)) || !!(((await st.db.collection('solicitacoesEmail').doc(W.idDaConversa(R.numeroDoWhatsApp(p.para))).get()).data() || {}).mensagens || []).length);
+  // (18/12/2026) a resposta da tarefa e a pergunta da nota também: vão a quem escreveu e abriu a tarefa (não têm clienteId)
+  const doPedido = R.numeroDoWhatsApp(p.para);
+  const idDoNumero = W.idDaConversa(doPedido);
+  const aQuemEscreveu = p.origem === 'tarefa' || p.origem === 'avaliacao';
+  // a conversa já lida acima é a do número: não lê de novo (18/12/2026)
+  const jaConversa = async () => !!(((String(p.conversa) === idDoNumero ? daConversa : (await st.db.collection('solicitacoesEmail').doc(idDoNumero).get()).data()) || {}).mensagens || []).length;
+  const conhecido = (p.origem === 'conversa' || (aQuemEscreveu && chaves.liberado)) &&(!!contatoDe(doPedido) || (aQuemEscreveu && !!atendimentos[doPedido]) || await jaConversa());
   const motivo = grupo ? (chaves.liberado ? '' : 'o WhatsApp do robô ainda não foi liberado para clientes') : R.motivoParaNaoMandar(p, cliente, { liberado: chaves.liberado, teste: numerosDeTeste(), conhecido });
   if (motivo) throw new Error(motivo);
   // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
@@ -637,10 +687,16 @@ async function acharNoWhatsapp(numero) {
   if (g && g.s === sock && Date.now() - g.em < 10 * 60000) return g.a;
   if (!sock || estado.situacao !== 'conectado') return undefined;
   let a = null;
+  let semResposta = false;
   for (const n of R.variantesDoNumero(numero)) {
-    const [x] = await sock.onWhatsApp(R.jidDe(n));
+    // a Baileys 7 devolve undefined quando a consulta volta vazia (18/12/2026): segue com a outra variante
+    const lista = await sock.onWhatsApp(R.jidDe(n));
+    if (!lista) { semResposta = true; continue; }
+    const x = lista[0];
     if (x && x.exists) { a = x; break; }
   }
+  // nenhuma variante respondeu: não dá para saber (não guarda, e não é "não tem WhatsApp")
+  if (!a && semResposta) return undefined;
   ACHADOS.set(k, { a, em: Date.now(), s: sock });
   return a;
 }
@@ -770,7 +826,12 @@ function pedirFoto(ref, c) {
       const url = await sock.profilePictureUrl(W.ehGrupo(c.numero) ? c.numero : R.jidDe(c.numero), 'preview', 10000);
       const bytes = url ? await baixarFoto(url) : null;
       if (bytes && bytes.length && bytes.length < 40000) foto = 'data:image/jpeg;base64,' + bytes.toString('base64');
-    } catch (e) { /* sem foto, ou escondida */ }
+    } catch (e) {
+      // sem foto ou escondida (404/401, que a Baileys põe em e.data) grava a inicial; a falha passageira (tempo, HTTP, socket que caiu) não mexe na foto
+      // boa: a próxima mensagem tenta de novo (18/12/2026)
+      const cod = e && (typeof e.data === 'number' ? e.data : (e.output && e.output.statusCode));
+      if (!(cod === 401 || cod === 404 || /item-not-found|not-authorized/i.test(String((e && e.message) || '')))) return;
+    }
     // a conversa pode ter sido excluída enquanto isso: o update não cria de novo
     await ref.update({ foto, fotoEm: agoraIso() });
   }).catch(() => {}).then(() => { fotosNaFila.delete(ref.path); });
@@ -812,6 +873,8 @@ async function atenderArquivo(p) {
  */
 const donosPedidos = new Map();
 let esperaDoCelular = 1000;
+/** até quando o histórico que chega entra sem o corte de DIAS_DO_HISTORICO (um Baixar antigo esperando o celular) */
+let semCorteAte = 0;
 async function midiaAntiga(c, p) {
   const alvo = (c.mensagens || []).find(x => { const a = W.arquivoAntigo(x); return a && a.id === p.mensagem; });
   if (!alvo) throw new Error('não achei o arquivo na conversa');
@@ -824,6 +887,8 @@ async function midiaAntiga(c, p) {
   const jids = grupo ? [String(c.numero)] : [...new Set([c.jid, lid, pelo].filter(Boolean).map(String))].slice(0, 2);
   const depois = (c.mensagens || []).filter(x => x.wid && x.em > alvo.em).sort((a, b) => a.em.localeCompare(b.em))[0];
   for (const jid of jids) {
+    // enquanto espera o celular, o trazerHistorico não corta pela data (18/12/2026): o arquivo pedido é antigo
+    semCorteAte = Math.max(semCorteAte, Date.now() + 10 * esperaDoCelular + 30000);
     const key = depois ? Object.assign(chaveDaMensagem(c, depois), { remoteJid: jid }) : { id: '3EB0' + require('crypto').randomBytes(9).toString('hex').toUpperCase(), remoteJid: jid, fromMe: false };
     await sock.fetchMessageHistory(50, key, Date.parse(depois ? depois.em : alvo.em) + (depois ? 0 : 60000));
     for (let i = 0; i < 10; i++) {
@@ -1007,7 +1072,9 @@ async function trazerHistorico(h) {
   }
   for (const c of h.chats || []) if (c && W.ehGrupo(String(c.id)) && c.name) nomes.set(W.idDaConversa(String(c.id)), String(c.name));
   const porConversa = new Map();
-  const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86400000).toISOString();
+  // com um Baixar antigo esperando (midiaAntiga), sem corte só na leva sob demanda (syncType ON_DEMAND): senão a mensagem que o celular mandou seria jogada fora
+  const sobDemanda = baileys && baileys.proto && baileys.proto.HistorySync ? baileys.proto.HistorySync.HistorySyncType.ON_DEMAND : 6;
+  const desde = Date.now() < semCorteAte && h.syncType === sobDemanda ? '' : new Date(Date.now() - DIAS_DO_HISTORICO * 86400000).toISOString();
   for (const m of h.messages || []) {
     const jid = String((m && m.key && m.key.remoteJid) || '');
     const g = W.mensagemDoGrupo(await comTelefone(m, donos));
@@ -1432,9 +1499,17 @@ async function aceitarSemAvisar(id, uid, nome) {
 }
 
 /** Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. */
-async function encerrarOAtendimento(id, c, a, agora, por, motivo) {
-  const novo = W.atendimentoEncerrado(a, agora, por, motivo);
-  await mudarConversa(id, () => Object.assign({ atendimento: novo }, W.espera([])));
+async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale) {
+  // `aindaVale` (18/12/2026, o encerramento sozinho): decide de novo com a conversa de agora, dentro da fila; se o cliente
+  // respondeu ou alguém mexeu no protocolo nesse meio-tempo, não encerra nem manda nada (false)
+  let encerrou = false;
+  await mudarConversa(id, x => {
+    const atual = aindaVale ? aindaVale(x) : a;
+    if (!atual) return null;
+    encerrou = true;
+    return Object.assign({ atendimento: W.atendimentoEncerrado(atual, agora, por, motivo) }, W.espera([]));
+  });
+  if (aindaVale && !encerrou) return false;
   // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
   const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && atendimentos[n].pessoa && W.mesmoNumero(n, c.numero));
   for (const n of daPessoa) delete atendimentos[n].pessoa;
@@ -1461,8 +1536,12 @@ async function rodarEncerramentos(agora) {
     const c = d.data() || {};
     const a = W.lerAtendimento(c.atendimento);
     if (!W.deveEncerrarSozinho(a, Array.isArray(c.mensagens) ? c.mensagens : [], agora)) continue;
-    await encerrarOAtendimento(d.id, c, a, new Date(agora), 'robô', 'sem-resposta').catch(err => st.log('whatsapp: não encerrei o protocolo', a.protocolo, '-', err.message));
-    n++;
+    const aindaVale = x => {
+      const a2 = W.lerAtendimento(x.atendimento);
+      return a2 && a2.protocolo === a.protocolo && W.deveEncerrarSozinho(a2, Array.isArray(x.mensagens) ? x.mensagens : [], agora) ? a2 : null;
+    };
+    const feito = await encerrarOAtendimento(d.id, c, a, new Date(agora), 'robô', 'sem-resposta', aindaVale).catch(err => st.log('whatsapp: não encerrei o protocolo', a.protocolo, '-', err.message));
+    if (feito !== false) n++;
   }
   return n;
 }
@@ -1673,6 +1752,25 @@ async function extrasDaEmpresa(e) {
 }
 
 /**
+ * Os documentos e as informações da empresa para o Claude, guardados 60 s na memória (18/12/2026; curto para não esconder o documento que a equipe acabou de mandar): o cliente que manda 5
+ * mensagens seguidas não faz o robô reler NFS-e, guias e boletos 5 vezes. A chave é a empresa (e os meses pedidos); o erro
+ * não fica guardado. Com teto, sai a mais antiga.
+ */
+const documentosGuardados = new Map();
+const GUARDAR_DOCUMENTOS_MS = 60000;
+const MAX_DOCUMENTOS_GUARDADOS = 100;
+async function guardadoPor1Min(partes, ler) {
+  const k = partes.map(String).join('|');
+  const g = documentosGuardados.get(k);
+  if (g && Date.now() - g.em < GUARDAR_DOCUMENTOS_MS) return g.valor;
+  const valor = await ler();
+  documentosGuardados.delete(k);
+  documentosGuardados.set(k, { em: Date.now(), valor });
+  while (documentosGuardados.size > MAX_DOCUMENTOS_GUARDADOS) documentosGuardados.delete(documentosGuardados.keys().next().value);
+  return valor;
+}
+
+/**
  * O Claude escreve (chave ia, 27/11/2026: "quero que o claude realmente escreva"): junta os documentos da empresa (o já
  * enviado e a pasta do Drive), manda ao Claude com as últimas falas, confere a resposta (só códigos da lista) e manda o
  * texto e os arquivos. false = o Claude não respondeu direito: quem chamou segue com o menu.
@@ -1682,11 +1780,11 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const achados = {};
   const grupos = [];
   for (const [tipo, acao] of [['guia', 'guias'], ['boleto', 'boleto'], ['dp', 'dp']]) {
-    const a = await registrosDe(acao, empresa, citados).catch(err => { st.log('whatsapp: não li os documentos (' + acao + ') de', empresa.codigo, '-', err.message); return null; });
+    const a = await guardadoPor1Min([acao, empresa.codigo, citados.join(',')], () => registrosDe(acao, empresa, citados)).catch(err => { st.log('whatsapp: não li os documentos (' + acao + ') de', empresa.codigo, '-', err.message); return null; });
     if (a) { achados[tipo] = a; grupos.push({ tipo, registros: a.registros }); }
   }
   // as certidões (da Área do Cliente), as NFS-e do escritório e as informações (certidões, o que falta, honorários)
-  const extras = await extrasDaEmpresa(empresa).catch(err => { st.log('whatsapp: não li as informações de', empresa.codigo, '-', err.message); return null; });
+  const extras = await guardadoPor1Min(['extras', empresa.codigo, empresa.clienteId || ''], () => extrasDaEmpresa(empresa)).catch(err => { st.log('whatsapp: não li as informações de', empresa.codigo, '-', err.message); return null; });
   if (extras) for (const [tipo, a] of Object.entries(extras.achados)) { achados[tipo] = a; grupos.push({ tipo, registros: a.registros }); }
   const documentos = W.documentosParaOClaude(grupos, citados);
   // o valor e o vencimento de cada guia, lidos no PDF (27/11/2026: "que dia vence"): as mais recentes, ao mesmo tempo
@@ -1716,10 +1814,13 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));
   await enviar(r.numero, { text: texto }, true);
   let mandou = 0;
-  for (const d of resp.documentos) {
-    const a = achados[d.tipo];
-    if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
-  }
+  // o arquivo que não saiu não derruba o aviso da equipe nem o protocolo, já prometidos ao cliente (18/12/2026)
+  try {
+    for (const d of resp.documentos) {
+      const a = achados[d.tipo];
+      if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
+    }
+  } catch (err) { st.log('whatsapp: não mandei o arquivo para', empresa.nome, '-', err.message); }
   if (chamaAEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
@@ -2032,6 +2133,7 @@ async function atenderComando(p) {
     if (estado.situacao === 'conectado') return { status: 'concluido', concluidoEm: agoraIso(), resumo: 'já estava conectado' };
     pararSocket();
     apagarSessao();          // começa do zero: o QR é de uma sessão nova
+    tentativas = 0;
     await conectar(true);
     st.log('whatsapp: QR code pedido por', quem);
     return { status: 'concluido', concluidoEm: agoraIso(), resumo: 'QR code no ar' };
@@ -2040,6 +2142,7 @@ async function atenderComando(p) {
     // sai do celular primeiro (o chip deixa de mostrar o "nads" nos aparelhos conectados), sem os avisos de queda
     const s = sock;
     sock = null;
+    geracao++;   // um conectar que ainda espera não cria socket depois do desconectar (18/12/2026)
     clearTimeout(religar); religar = null;
     clearInterval(renovar); renovar = null;
     if (s) {
@@ -2071,6 +2174,8 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   filaDaConversa = Promise.resolve();
   if (claudeFalso) perguntarAoClaude = claudeFalso;
   raizDoMapa = { em: 0, dados: null };
+  documentosGuardados.clear();
+  semCorteAte = 0;
   if (leitorFalso) lerAGuia = leitorFalso;
   st = { db, log: log || (() => {}), roboRef: { set: async () => {} }, painel: null };
   ARQUIVO_DOS_AUDIOS = path.join(pasta, 'whatsapp-audios.json');
@@ -2193,19 +2298,19 @@ async function abrirChamado(e, c) {
 async function rodarAvaliacoes(agora) {
   if (!st || !chaves.avaliacao) return 0;
   const db = st.db;
-  const snap = await db.collection('nadsTarefasDelegadas').where('whatsapp.avaliacao', '==', 'pendente').limit(20).get();
+  // só as concluídas e as canceladas (18/12/2026): a aberta não é lida a cada 30 min à toa, nem ocupa as 20 vagas
+  const snap = await tarefasPendentes(db, 'whatsapp.avaliacao');
   let perguntou = 0;
-  for (const d of snap.docs) {
+  for (const d of snap) {
     const t = d.data() || {};
     const numero = String((t.whatsapp || {}).numero || '');
-    // a cancelada, a sem número e a esquecida há mais de 30 dias saem da lista
+    // a cancelada, a sem número e a esquecida há mais de 30 dias (concluída ou não) saem da lista
     const velha = t.criadaEm && agora - Date.parse(t.criadaEm) > 30 * 864e5;
-    if (t.status === 'cancelada' || !numero || (velha && t.status !== 'concluida')) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
-    if (t.status !== 'concluida') continue;
+    if (t.status === 'cancelada' || !numero || velha) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
     // a resposta da equipe vai antes da pergunta da nota (rodarRespostasDasTarefas, a cada 3 min)
     if ((t.whatsapp || {}).resposta === 'pendente') continue;
     const empresa = String(((t.clientes || [])[0] || {}).nome || '');
-    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: (atende, sal) => W.perguntaDaAvaliacao(empresa, sal), extra: { origem: 'avaliacao', tarefa: d.id } })
+    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: (atende, sal) => W.perguntaDaAvaliacao(empresa, sal), extra: { origem: 'avaliacao', tarefa: d.id, esperarNoFreio: true } })
       .catch(err => { st.log('whatsapp: a pergunta da nota não foi para a fila:', err.message); return null; });
     if (!w) continue;
     if (!w.pedido) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
@@ -2220,6 +2325,13 @@ async function rodarAvaliacoes(agora) {
   return perguntou;
 }
 
+/** As tarefas com `campo` 'pendente' já concluídas ou canceladas (até 20 de cada): duas igualdades, sem índice composto. */
+async function tarefasPendentes(db, campo) {
+  const docs = [];
+  for (const status of ['concluida', 'cancelada']) docs.push(...(await db.collection('nadsTarefasDelegadas').where(campo, '==', 'pendente').where('status', '==', status).limit(20).get()).docs);
+  return docs;
+}
+
 /**
  * A resposta da tarefa volta ao cliente (30/11/2026): as tarefas do WhatsApp com whatsapp.resposta 'pendente' (até 20). A
  * concluída com a resposta escrita ao concluir (o parecer com W.PREFIXO_DA_RESPOSTA_AO_CLIENTE, desde respostaDesde) vai ao
@@ -2228,21 +2340,21 @@ async function rodarAvaliacoes(agora) {
 async function rodarRespostasDasTarefas(agora) {
   if (!st || !chaves.equipe) return 0;
   const db = st.db;
-  const snap = await db.collection('nadsTarefasDelegadas').where('whatsapp.resposta', '==', 'pendente').limit(20).get();
+  // só as concluídas e as canceladas (18/12/2026): a aberta não é lida a cada 3 min à toa, nem ocupa as 20 vagas
+  const snap = await tarefasPendentes(db, 'whatsapp.resposta');
   let mandou = 0;
-  for (const d of snap.docs) {
+  for (const d of snap) {
     const t = d.data() || {};
     const w = t.whatsapp || {};
     const numero = String(w.numero || '');
     const velha = t.criadaEm && agora - Date.parse(t.criadaEm) > 30 * 864e5;
-    if (t.status === 'cancelada' || !numero || (velha && t.status !== 'concluida')) { await d.ref.update({ 'whatsapp.resposta': 'nao' }); continue; }
-    if (t.status !== 'concluida') continue;
+    if (t.status === 'cancelada' || !numero || velha) { await d.ref.update({ 'whatsapp.resposta': 'nao' }); continue; }
     const resp = W.respostaAoClienteDaTarefa(t.pareceres, String(w.respostaDesde || ''));
     if (!resp) { await d.ref.update({ 'whatsapp.resposta': 'sem-resposta' }); continue; }
     const empresa = String(((t.clientes || [])[0] || {}).nome || '');
     const pedido = await pedirPeloWhatsapp(db, 'equipe', {
       telefone: numero, cliente: empresa, mensagem: () => W.textoDaRespostaDaTarefa(resp.texto, resp.por),
-      extra: { origem: 'tarefa', tarefa: d.id }, criadoPor: resp.por || 'Equipe',
+      extra: { origem: 'tarefa', tarefa: d.id, esperarNoFreio: true }, criadoPor: resp.por || 'Equipe',
     }).catch(err => { st.log('whatsapp: a resposta da tarefa não foi para a fila:', err.message); return null; });
     if (!pedido) continue;
     await d.ref.update({ 'whatsapp.resposta': pedido.pedido ? 'enviada' : 'nao', 'whatsapp.respostaEm': new Date(agora).toISOString() });

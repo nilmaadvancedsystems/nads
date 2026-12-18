@@ -28,6 +28,18 @@ describe('o onde parou das etapas', () => {
     expect(result.current[0]).toBe(2);
   });
 
+  it('as escolhas do WhatsApp (zap-*) renovam ao ler: perto de vencer não somem; as outras chaves seguem vencendo (18/12/2026)', () => {
+    const atras = (dias: number) => Date.now() - dias * 864e5;
+    localStorage.setItem('nads-onde-parou-v1|zap-pix', JSON.stringify({ em: atras(55), v: { chave: 'x' } }));
+    localStorage.setItem('nads-onde-parou-v1|outra|55', JSON.stringify({ em: atras(55), v: 1 }));
+    const pix = renderHook(() => useGuardado<{ chave: string } | null>('zap-pix', null));
+    expect(pix.result.current[0]).toEqual({ chave: 'x' });
+    expect(JSON.parse(localStorage.getItem('nads-onde-parou-v1|zap-pix') || '{}').em).toBeGreaterThan(atras(1));
+    const outra = renderHook(() => useGuardado('outra|55', 0));
+    expect(outra.result.current[0]).toBe(1);
+    expect(JSON.parse(localStorage.getItem('nads-onde-parou-v1|outra|55') || '{}').em).toBeLessThan(atras(50));
+  });
+
   it('sem chave não guarda; esquecer tira', () => {
     const a = renderHook(() => useGuardado<string | null>(null, 'a'));
     act(() => a.result.current[1]('b'));

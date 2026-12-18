@@ -208,6 +208,33 @@ function textoDoEncerrado(protocolo, motivo) {
 }
 
 //#endregion
+//#region packages/core/src/usuarios/regras/papeis.ts
+const NIVEIS = [
+	{
+		id: "dono",
+		rotulo: "Dono"
+	},
+	{
+		id: "diretor",
+		rotulo: "Diretor"
+	},
+	{
+		id: "senior",
+		rotulo: "Sênior"
+	},
+	{
+		id: "pleno",
+		rotulo: "Pleno"
+	},
+	{
+		id: "junior",
+		rotulo: "Júnior"
+	}
+];
+const NIVEIS_ESCOLHIVEIS = NIVEIS.filter((n) => n.id !== "dono");
+const nivelDeDiretor = (nivel) => nivel === "dono" || nivel === "diretor";
+
+//#endregion
 //#region packages/core/src/robos/whatsappParaAPessoa.ts
 function setorQueResponde(origem) {
 	if (origem === "envio-dp" || origem === "lote-dp") return "dp";
@@ -254,7 +281,7 @@ const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ?
 const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
 const respondeTodos = (nome) => !!chave$1(nome) && QUEM_RESPONDE_TODOS.some((n) => chave$1(n) === chave$1(nome));
 const QUEM_USA_O_WHATSAPP = ["Gustavo.S"];
-const usaOWhatsapp = (nome) => !!chave$1(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$1(n) === chave$1(nome));
+const usaOWhatsapp = (nome, nivel) => nivelDeDiretor(nivel) || !!chave$1(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$1(n) === chave$1(nome));
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -2252,7 +2279,7 @@ const NOMES_DOS_MESES = [
 ];
 const MAX_MESES_CITADOS = 3;
 function mesesCitados(recebido, agora) {
-	const t = normal(recebido.replace(/(\d{1,2})\/(\d{2,4})/g, " $1barra$2 "));
+	const t = normal(recebido.replace(/(?<![\d/])(\d{1,2})\/(\d{2,4})(?![\d/])/g, " $1barra$2 "));
 	const hoje = /* @__PURE__ */ new Date(agora - 108e5);
 	const anoAtual = hoje.getUTCFullYear();
 	const mesAtual = hoje.getUTCMonth() + 1;
@@ -2267,7 +2294,8 @@ function mesesCitados(recebido, agora) {
 	const pos = [];
 	for (const m of t.matchAll(/\b(\d{1,2})barra(\d{2,4})\b/g)) {
 		const mes = Number(m[1]);
-		if (mes >= 1 && mes <= 12) pos.push([m.index ?? 0, ano(m[2], mes) + "-" + String(mes).padStart(2, "0")]);
+		const a = ano(m[2], mes);
+		if (mes >= 1 && mes <= 12 && a >= anoAtual - 5 && a <= anoAtual + 1) pos.push([m.index ?? 0, a + "-" + String(mes).padStart(2, "0")]);
 	}
 	for (const [re, mes] of NOMES_DOS_MESES) for (const m of t.matchAll(new RegExp(re.source + String.raw`(?:\s+(?:de\s+)?(20\d{2}))?`, "g"))) pos.push([m.index ?? 0, ano(m[m.length - 1], mes) + "-" + String(mes).padStart(2, "0")]);
 	for (const [, c] of pos.sort((a, b) => a[0] - b[0])) if (!achados.includes(c)) achados.push(c);
@@ -2626,6 +2654,8 @@ function perguntaDaAvaliacao(empresa, sal = "") {
 		"Pode avaliar de 1 a 5? Responda com o número (e um comentário, se quiser)."
 	]);
 }
+const COMECO_DE_PEDIDO = /^(?:de|do|da|dos|das|via|vias)(?:\s|$)/;
+const DOCUMENTO_DE_PEDIDO = /\b(?:holerites?|boletos?|guias?|das|notas? fiscais|notas? fiscal|nfs?|nfse|certidao|certidoes|recibos?|folhas?|contratos?|extratos?|documentos?|vias?|copias?|parcelas?|comprovantes?|impostos?)\b/;
 function notaDaAvaliacao(recebido) {
 	const t = recebido.trim();
 	const estrelas = (t.match(/⭐/g) || []).length;
@@ -2633,11 +2663,17 @@ function notaDaAvaliacao(recebido) {
 		nota: estrelas,
 		comentario: t.replace(/⭐/g, "").trim().slice(0, 500)
 	};
-	const m = /^(?:nota\s*)?([1-5])(?:\s*(?:estrelas?|\/\s*5))?\b[\s,.!-]*(.*)$/is.exec(t);
-	return m ? {
-		nota: Number(m[1]),
-		comentario: m[2].trim().slice(0, 500)
-	} : null;
+	const m = /^(nota\s*)?([1-5])(?![ªº°\d]|\/(?!\s*5))(\s*(?:estrelas?|\/\s*5))?\b([\s,.!-]*)(.*)$/is.exec(t);
+	if (!m) return null;
+	const resto = m[5].trim();
+	if (!!!(m[1] || m[3] || !resto || /[,.!-]/.test(m[4]))) {
+		const n = normal(resto);
+		if (COMECO_DE_PEDIDO.test(n) || DOCUMENTO_DE_PEDIDO.test(n)) return null;
+	}
+	return {
+		nota: Number(m[2]),
+		comentario: resto.slice(0, 500)
+	};
 }
 function obrigadoPelaNota(nota) {
 	return nota >= 4 ? "Muito obrigado pela nota " + nota + "! 😊" : "Obrigado pela nota " + nota + ". Vamos melhorar: a equipe vai ver o seu comentário.";
@@ -2983,12 +3019,28 @@ function contarAudio(c, dia, numero) {
 	};
 }
 const TEXTO_DE_ATE_LOGO = "Combinado! 😊 Se precisar de mais alguma coisa, é só chamar.";
-const PALAVRAS_DE_OK = new Set("ok okay oks okk okok ta bom certo certinho beleza blz show valeu vlw obrigado obrigada obg obgd brigado brigada muito muitissimo grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tudo tranquilo tchau ate mais logo joia top sim e de nada entao abraco abracos beijo beijos legal massa demais ah aa hum uhum isso pode deixar maravilha excelente amem deus abencoe".split(" "));
+const PALAVRAS_DE_OK = new Set("ok okay oks okk okok ta bom certo certinho beleza blz show valeu vlw obrigado obrigada obg obgd brigado brigada muito muitissimo tudo entao e pode deixar sim isso grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tranquilo tchau ate mais logo joia top de nada abraco abracos beijo beijos legal massa demais ah aa hum uhum maravilha excelente amem deus abencoe".split(" "));
+const AFIRMATIVAS_SOZINHAS = /* @__PURE__ */ new Set([
+	"sim",
+	"pode",
+	"pode sim",
+	"sim pode",
+	"isso",
+	"isso mesmo",
+	"quero",
+	"quero sim",
+	"e",
+	"tudo",
+	"claro",
+	"por favor",
+	"sim por favor"
+]);
 function ehOkOuObrigado(recebido) {
 	const bruto = String(recebido || "").trim();
 	if (!bruto) return false;
 	if (/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\s|\u200d|\ufe0f)+$/u.test(bruto)) return true;
 	const palavras = normal(bruto).split(" ").filter(Boolean);
+	if (AFIRMATIVAS_SOZINHAS.has(palavras.join(" "))) return false;
 	return palavras.length > 0 && palavras.length <= 6 && palavras.every((p) => PALAVRAS_DE_OK.has(p));
 }
 function passoDoOk(guardada, recebido, agora) {
@@ -3090,7 +3142,7 @@ function wavMono16(amostras, taxa) {
 }
 const ESPERA_NO_FREIO_MS = 9e5;
 function ehFreioDoChip(mensagem) {
-	return /mensagens de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ""));
+	return /(mensagens|respostas) de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ""));
 }
 function aindaEspera(p, agora) {
 	const t = Date.parse(String(p.esperarAte || ""));
@@ -7197,6 +7249,17 @@ const LINHAS = [
 		0,
 		"00001100",
 		"E-mail",
+		""
+	],
+	[
+		615,
+		"VPS SERVICOS LTDA",
+		"Simples",
+		"",
+		"Folha",
+		0,
+		"11111111",
+		"Office boy",
 		""
 	]
 ];

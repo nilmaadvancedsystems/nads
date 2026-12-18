@@ -82,7 +82,11 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       quantos++;
       if (!parar) {
         parar = onSnapshot(doc(db, 'robo', 'estado'), s => { w = r.lerWhatsappDoRobo((s.data() || {}).whatsapp, new Date()); mudou(); },
-          () => { w = { ...r.WHATSAPP_DESLIGADO, motivo: 'sem acesso à situação do robô' }; mudou(); });
+          () => {
+            // 18/12/2026: o Firestore encerra a escuta depois do erro; sem zerar, o próximo acompanhar() não assinava de novo
+            parar = null;
+            w = { ...r.WHATSAPP_DESLIGADO, motivo: 'sem acesso à situação do robô' }; mudou();
+          });
       }
       return () => {
         quantos--;

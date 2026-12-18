@@ -524,6 +524,10 @@ describe('o mês que o cliente cita', () => {
     expect(mesesCitados('a folha de março de 2025 e a de abril', NOV)).toEqual(['2025-03', '2026-04']);
     expect(mesesCitados('guia 05/2026 e 6/26', NOV)).toEqual(['2026-05', '2026-06']);
     expect(mesesCitados('me manda o das', NOV)).toEqual([]);
+    // datas completas ou dia/mês não viram mês/ano (18/12/2026)
+    expect(mesesCitados('me manda o DAS, vence 05/12/2026', NOV)).toEqual([]);
+    expect(mesesCitados('dia 10/12', NOV)).toEqual([]);
+    expect(mesesCitados('vence 05/12/2026, guia 05/2026', NOV)).toEqual(['2026-05']);
     expect(mesesCitados('outubro, setembro, agosto e julho', NOV)).toEqual(['2026-10', '2026-09', '2026-08']);
   });
   it('não confunde palavras do dia a dia ("mais", "set" no meio)', () => {
@@ -604,10 +608,21 @@ describe('a pesquisa de satisfação (28/11/2026)', () => {
     expect(notaDaAvaliacao('⭐⭐⭐⭐ ótimo')).toEqual({ nota: 4, comentario: 'ótimo' });
   });
   it('o que não é nota fica null', () => {
+    expect(notaDaAvaliacao('4, obrigado')).toEqual({ nota: 4, comentario: 'obrigado' });
+    expect(notaDaAvaliacao('5/5 adorei')).toEqual({ nota: 5, comentario: 'adorei' });
+    expect(notaDaAvaliacao('3 holerites de novembro')).toBeNull();
+    expect(notaDaAvaliacao('2ª via do boleto')).toBeNull();
+    expect(notaDaAvaliacao('2 guias do DAS')).toBeNull();
+    expect(notaDaAvaliacao('2 vias do contrato')).toBeNull();
+    expect(notaDaAvaliacao('1 guia')).toBeNull();
     expect(notaDaAvaliacao('6')).toBeNull();
     expect(notaDaAvaliacao('0')).toBeNull();
     expect(notaDaAvaliacao('me manda o DAS')).toBeNull();
     expect(notaDaAvaliacao('10 de dezembro')).toBeNull();
+  });
+  it('dígito + texto de opinião ou agradecimento vale como nota (18/12/2026)', () => {
+    for (const [t, n] of [['5 obrigado', 5], ['5 Obrigada!', 5], ['5 👍', 5], ['5 foi ótimo', 5], ['4 bem rápido', 4], ['1 horrível', 1], ['3 mais ou menos', 3], ['2 poderia melhorar', 2], ['5 sempre ótimo', 5], ['4/5', 4], ['⭐⭐⭐', 3]] as const)
+      expect(notaDaAvaliacao(t)?.nota).toBe(n);
   });
   it('o obrigado muda com a nota', () => {
     expect(obrigadoPelaNota(5)).toMatch(/Muito obrigado/);
@@ -851,7 +866,8 @@ describe('a chave da tarefa (30/11/2026)', () => {
 describe('o atendimento se encerra sozinho (30/11/2026)', () => {
   it('reconhece o ok, o obrigado e o emoji; não confunde pedido', () => {
     for (const t of ['Tá', 'ok', 'Ok, obrigado!', 'valeu', 'Muito obrigada', 'blz', '👍', '🙏🏻', 'tá bom, obrigado', 'certo', 'Entendi, obrigado']) expect(ehOkOuObrigado(t)).toBe(true);
-    for (const t of ['me manda o DAS', 'ok mas e o boleto?', 'obrigado, e o INSS?', '1', '', 'Mas qual o problema com o número 2']) expect(ehOkOuObrigado(t)).toBe(false);
+    for (const t of ['tudo certo', 'tudo certo, obrigado', 'então tá', 'então valeu', 'e obrigado', 'pode deixar!', 'sim, obrigado']) expect(ehOkOuObrigado(t)).toBe(true);
+    for (const t of ['sim', 'pode', 'isso', 'isso mesmo', 'e', 'tudo', 'pode sim', 'sim pode', 'quero', 'quero sim', 'claro', 'por favor', 'sim por favor', 'Sim!', 'me manda o DAS', 'ok mas e o boleto?', 'obrigado, e o INSS?', '1', '', 'Mas qual o problema com o número 2']) expect(ehOkOuObrigado(t)).toBe(false);
   });
   it('logo depois do atendimento: encerra uma vez; os ok seguintes não recebem nada', () => {
     const aberta = { ...CONVERSA_NOVA, etapa: 'menu' as const, empresa: PADARIA, menuEm: AGORA };
@@ -929,6 +945,8 @@ describe('a espera no limite do chip (30/11/2026)', () => {
   it('reconhece o freio e a espera', () => {
     expect(ehFreioDoChip('limite de 30 mensagens de WhatsApp por hora atingido; tente mais tarde')).toBe(true);
     expect(ehFreioDoChip('limite de 150 mensagens de WhatsApp por dia atingido; tente amanhã')).toBe(true);
+    expect(ehFreioDoChip('limite de 100 respostas de WhatsApp por hora atingido; tente mais tarde')).toBe(true);
+    expect(ehFreioDoChip('limite de 500 respostas de WhatsApp por dia atingido; tente amanhã')).toBe(true);
     expect(ehFreioDoChip('o WhatsApp do robô não está conectado')).toBe(false);
     const agora = Date.parse('2026-11-30T12:00:00Z');
     expect(aindaEspera({ esperarAte: new Date(agora + ESPERA_NO_FREIO_MS).toISOString() }, agora)).toBe(true);

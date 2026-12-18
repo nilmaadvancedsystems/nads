@@ -44,6 +44,9 @@ function ler<T>(chave: string): T | undefined {
     }
     if (!g) return undefined;
     if (Date.now() - g.em > DURA_DIAS * 864e5) { localStorage.removeItem(PREFIXO + chave); cache.set(chave, null); return undefined; }
+    // 18/12/2026: as escolhas do WhatsApp (chave Pix, listas, fixadas, arquivadas, favoritas, preferências) só são regravadas
+    // quando a pessoa muda; quem só usa ficava sem elas 60 dias depois. Ler renova, a menos de 7 dias de vencer (só estas chaves)
+    if (chave.startsWith('zap-') && Date.now() - g.em > (DURA_DIAS - 7) * 864e5) gravar(chave, g.v, Date.now(), true);
     return relido(g.v as T);
   } catch { return undefined; }
 }

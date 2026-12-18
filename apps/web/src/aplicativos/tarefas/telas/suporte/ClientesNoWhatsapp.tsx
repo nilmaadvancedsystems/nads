@@ -370,15 +370,21 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const pedidas = useRef(new Set<string>());
   const carregar = c.mensagens.flatMap(m => (m.arquivo && (m.arquivo.tipo === 'image' || m.arquivo.tipo === 'sticker') && !m.arquivo.url && !m.arquivo.buscando && !m.arquivo.erro && !m.arquivo.id.startsWith('antiga|') ? [m.arquivo] : [])).slice(-6);
   const chaveDasFotos = carregar.map(a => a.id).join(',');
-  useEffect(() => { for (const a of carregar) if (!pedidas.current.has(a.id)) { pedidas.current.add(a.id); vm.ver(a); } }, [chaveDasFotos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // 18/12/2026: quem já foi buscado (ou deu erro) sai de "pedidas"; se o link vencer, volta a ser buscado
+    for (const id of [...pedidas.current]) if (!carregar.some(a => a.id === id)) pedidas.current.delete(id);
+    for (const a of carregar) if (!pedidas.current.has(a.id)) { pedidas.current.add(a.id); vm.ver(a); }
+  }, [chaveDasFotos]); // eslint-disable-line react-hooks/exhaustive-deps
   // veio da Mídia de todas as conversas: rola até a mensagem e pisca
   const { destaque, limparDestaque } = vm;
   useEffect(() => { if (!destaque) return; const t = setTimeout(() => { irAte(destaque); limparDestaque(); }, 350); return () => clearTimeout(t); }, [destaque, limparDestaque]);
   // longe do fim, o botãozinho que desce, como no WhatsApp
   const [longe, setLonge] = useState(false);
   const descer = () => papel.current?.scrollTo({ top: papel.current.scrollHeight, behavior: 'smooth' });
-  const ultima = useRef('');
-  useEffect(() => { const p = papel.current; p?.scrollTo({ top: p.scrollHeight, behavior: ultima.current === c.id ? 'smooth' : 'instant' }); ultima.current = p ? c.id : ''; }, [comPrevia, vm.encaminhando, c.id, c.mensagens.length, c.saindo, vm.iaEscrevendo]);
+  const ultima = useRef(''), longeRef = useRef(false);
+  longeRef.current = longe;
+  // 18/12/2026: mensagem nova só puxa para o fim quem já estava perto do fim (ou na troca de conversa e no que a própria pessoa manda)
+  useEffect(() => { const p = papel.current; if (p && (ultima.current !== c.id || !longeRef.current || c.saindo)) p.scrollTo({ top: p.scrollHeight, behavior: ultima.current === c.id ? 'smooth' : 'instant' }); ultima.current = p ? c.id : ''; }, [comPrevia, vm.encaminhando, c.id, c.mensagens.length, c.saindo, vm.iaEscrevendo]);
   if (vm.encaminhando) {
     return (<><header className="zap-topo"><BotaoDoZap icone="voltar" rotulo="Voltar" onClick={() => vm.encaminhar('')} /><span className="zap-painel-titulo">Encaminhar para</span></header>
       <ListaDeConversas vm={vm} escolher={vm.encaminharPara} /></>);

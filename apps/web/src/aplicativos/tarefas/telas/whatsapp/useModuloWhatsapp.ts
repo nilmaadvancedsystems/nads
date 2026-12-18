@@ -3,14 +3,33 @@
 // sem número. O número é o telefone do Entregas, o único que o robô aceita.
 import { robos } from '@nads/core';
 import { useEffect, useState } from 'react';
-import { conversasDoWhatsapp } from '../../../robos/dados/repo';
+import { conversasDoWhatsapp, useWhatsappDoRobo } from '../../../robos/dados/repo';
 import { useContatosDoEntregas, useRepo } from '../../dados/repo';
 import { useClientesNoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 
 export type FiltroDeClientes = 'com' | 'sem';
 
+/**
+ * O aviso do chip do escritório (18/12/2026: o robô ficou 4 dias desconectado e ninguém viu): '' quando está conectado e o robô
+ * dá notícia; senão uma frase simples. Sem leitura do robô ainda (atualizadoEm vazio) ou sem acesso à situação, não diz nada.
+ */
+export function avisoDoChip(w: robos.WhatsappDoRobo, agora: number): string {
+  const quando = Date.parse(w.atualizadoEm);
+  // a idade é medida com a hora de agora (18/12/2026): se o robô morrer com a aba aberta, não chega snapshot novo para avisar
+  const semNoticia = w.situacao === 'conectado' && agora - quando >= robos.WHATSAPP_SEM_NOTICIA_MS;
+  if (!Number.isFinite(quando) || (w.pronto && !semNoticia)) return '';
+  const dia = new Date(quando).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  return w.situacao === 'conectado'
+    ? 'O robô do WhatsApp não dá notícia desde ' + dia + ': as mensagens novas podem não estar chegando aqui.'
+    : 'O WhatsApp do escritório está desconectado desde ' + dia + ': as mensagens novas não chegam aqui.';
+}
+
 export function useModuloWhatsapp() {
   const zap = useClientesNoWhatsapp(true);
+  // a mesma escuta da situação do robô que a Central usa (uma só por aba)
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60000); return () => clearInterval(t); }, []);
+  const avisoDoRobo = avisoDoChip(useWhatsappDoRobo().situacao, agora);
   const empresas = useRepo().listarEmpresas();
   const contatos = useContatosDoEntregas();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -26,7 +45,7 @@ export function useModuloWhatsapp() {
   const com = [...registrados.map(c => ({ codigo: c.empresas[0]?.codigo || '', nome: c.nome, numero: c.numero, contato: c.empresas.map(e => e.nome).join(', ') || 'Contato', razao: c.empresas[0]?.nome || '' })), ...clientes.filter(c => c.numero)], sem = clientes.filter(c => !c.numero);
   const q = busca.trim().toLowerCase();
   return {
-    zap, configurando, setConfigurando, escolhendo, busca, setBusca, filtro, setFiltro,
+    zap, avisoDoRobo, configurando, setConfigurando, escolhendo, busca, setBusca, filtro, setFiltro,
     com: com.length, sem: sem.length,
     clientes: (filtro === 'com' ? com : sem).filter(c => !q || (c.codigo + ' ' + c.nome).toLowerCase().includes(q)).map(c => ({ ...c, formatado: robos.numeroFormatado(c.numero) })),
     novaConversa: () => { setBusca(''); setFiltro('com'); setConfigurando(false); setEscolhendo(true); },

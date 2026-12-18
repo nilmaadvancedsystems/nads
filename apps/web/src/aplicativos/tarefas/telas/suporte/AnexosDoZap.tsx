@@ -206,12 +206,14 @@ function Camera({ vm, fechar }: { vm: VmDosClientes; fechar: () => void }) {
     })().catch(() => { if (!saiu) setErro('O navegador não liberou a câmera.'); });
     return () => { saiu = true; desligar(); };
   }, []);
+  const tirando = useRef(false);
   const tirar = () => {
     const v = video.current, c = document.createElement('canvas');
-    if (!v?.videoWidth) return;
+    if (!v?.videoWidth || tirando.current) return; // 18/12/2026: clique duplo não anexa a foto duas vezes
+    tirando.current = true;
     c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d')?.drawImage(v, 0, 0);
-    c.toBlob(b => { if (b) vm.anexar([new File([b], 'foto.jpg', { type: 'image/jpeg' })]); fechar(); }, 'image/jpeg', 0.85);
+    c.toBlob(b => { if (b) vm.anexar([new File([b], 'foto.jpg', { type: 'image/jpeg' })]); tirando.current = false; fechar(); }, 'image/jpeg', 0.85);
   };
   return (
     <Caixa titulo="Tirar foto" fechar={fechar}>

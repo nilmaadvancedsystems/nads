@@ -1617,7 +1617,8 @@ const MAX_MESES_CITADOS = 3;
  * novembro, "janeiro" é janeiro deste ano; "dezembro", o do ano passado). "05/2026" e "5/26" também valem.
  */
 export function mesesCitados(recebido: string, agora: number): string[] {
-  const t = normal(recebido.replace(/(\d{1,2})\/(\d{2,4})/g, ' $1barra$2 '));
+  // 18/12/2026: "05/12/2026" e "dia 10/12" são datas, não mês/ano: o par não pode ter outro "/número" antes ou depois
+  const t = normal(recebido.replace(/(?<![\d/])(\d{1,2})\/(\d{2,4})(?![\d/])/g, ' $1barra$2 '));
   const hoje = new Date(agora - 3 * 3600000);
   const anoAtual = hoje.getUTCFullYear();
   const mesAtual = hoje.getUTCMonth() + 1;
@@ -1629,7 +1630,9 @@ export function mesesCitados(recebido: string, agora: number): string[] {
   const pos: [number, string][] = [];
   for (const m of t.matchAll(/\b(\d{1,2})barra(\d{2,4})\b/g)) {
     const mes = Number(m[1]);
-    if (mes >= 1 && mes <= 12) pos.push([m.index ?? 0, ano(m[2], mes) + '-' + String(mes).padStart(2, '0')]);
+    const a = ano(m[2], mes);
+    // só um ano plausível (de 5 anos atrás até o que vem): "10/12" é dia e mês, não outubro de 2012
+    if (mes >= 1 && mes <= 12 && a >= anoAtual - 5 && a <= anoAtual + 1) pos.push([m.index ?? 0, a + '-' + String(mes).padStart(2, '0')]);
   }
   for (const [re, mes] of NOMES_DOS_MESES) {
     for (const m of t.matchAll(new RegExp(re.source + String.raw`(?:\s+(?:de\s+)?(20\d{2}))?`, 'g'))) pos.push([m.index ?? 0, ano(m[m.length - 1], mes) + '-' + String(mes).padStart(2, '0')]);
@@ -1908,13 +1911,27 @@ export function perguntaDaAvaliacao(empresa: string, sal = ''): string {
     ]);
 }
 
+// 18/12/2026: "dígito + texto" vale como nota, exceto quando o texto tem cara de pedido (começa por de/do/da/via,
+// ou fala de documento: holerite, boleto, guia, via...).
+const COMECO_DE_PEDIDO = /^(?:de|do|da|dos|das|via|vias)(?:\s|$)/;
+const DOCUMENTO_DE_PEDIDO = /\b(?:holerites?|boletos?|guias?|das|notas? fiscais|notas? fiscal|nfs?|nfse|certidao|certidoes|recibos?|folhas?|contratos?|extratos?|documentos?|vias?|copias?|parcelas?|comprovantes?|impostos?)\b/;
+
 /** A nota da resposta (1 a 5) e o comentário; null = não é uma nota. */
 export function notaDaAvaliacao(recebido: string): { nota: number; comentario: string } | null {
   const t = recebido.trim();
   const estrelas = (t.match(/⭐/g) || []).length;
   if (estrelas >= 1 && estrelas <= 5) return { nota: estrelas, comentario: t.replace(/⭐/g, '').trim().slice(0, 500) };
-  const m = /^(?:nota\s*)?([1-5])(?:\s*(?:estrelas?|\/\s*5))?\b[\s,.!-]*(.*)$/is.exec(t);
-  return m ? { nota: Number(m[1]), comentario: m[2].trim().slice(0, 500) } : null;
+  const m = /^(nota\s*)?([1-5])(?![ªº°\d]|\/(?!\s*5))(\s*(?:estrelas?|\/\s*5))?\b([\s,.!-]*)(.*)$/is.exec(t);
+  if (!m) return null;
+  // 18/12/2026: com "nota", "estrelas" ou "/5", ou pontuação depois do número, ou sem comentário, é nota; "5 obrigado" também,
+  // a menos que o texto pareça pedido ("3 holerites de novembro", "2ª via do boleto").
+  const resto = m[5].trim();
+  const clara = !!(m[1] || m[3] || !resto || /[,.!-]/.test(m[4]));
+  if (!clara) {
+    const n = normal(resto);
+    if (COMECO_DE_PEDIDO.test(n) || DOCUMENTO_DE_PEDIDO.test(n)) return null;
+  }
+  return { nota: Number(m[2]), comentario: resto.slice(0, 500) };
 }
 
 export function obrigadoPelaNota(nota: number): string {
@@ -2257,9 +2274,14 @@ export function contarAudio(c: ContagemDeAudios | null, dia: string, numero: str
 
 export const TEXTO_DE_ATE_LOGO = 'Combinado! 😊 Se precisar de mais alguma coisa, é só chamar.';
 
+// 18/12/2026: "sim", "pode", "isso", "e", "tudo" valem em "tudo certo", "então tá", "pode deixar"; sozinhos (AFIRMATIVAS_SOZINHAS)
+// respondem a uma pergunta do robô ("quer a guia de abril?" - "sim") e não encerram o atendimento.
 const PALAVRAS_DE_OK = new Set(('ok okay oks okk okok ta bom certo certinho beleza blz show valeu vlw obrigado obrigada obg obgd brigado brigada muito muitissimo ' +
-  'grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tudo tranquilo tchau ate mais logo joia top sim e de nada entao ' +
-  'abraco abracos beijo beijos legal massa demais ah aa hum uhum isso pode deixar maravilha excelente amem deus abencoe').split(' '));
+  'tudo entao e pode deixar sim isso ' +
+  'grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tranquilo tchau ate mais logo joia top de nada ' +
+  'abraco abracos beijo beijos legal massa demais ah aa hum uhum maravilha excelente amem deus abencoe').split(' '));
+
+const AFIRMATIVAS_SOZINHAS = new Set(['sim', 'pode', 'pode sim', 'sim pode', 'isso', 'isso mesmo', 'quero', 'quero sim', 'e', 'tudo', 'claro', 'por favor', 'sim por favor']);
 
 /** "tá", "ok obrigado", "valeu!", "👍🙏": só concordar, agradecer ou se despedir (até 6 palavras). */
 export function ehOkOuObrigado(recebido: string): boolean {
@@ -2267,6 +2289,7 @@ export function ehOkOuObrigado(recebido: string): boolean {
   if (!bruto) return false;
   if (/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\s|\u200d|\ufe0f)+$/u.test(bruto)) return true;
   const palavras = normal(bruto).split(' ').filter(Boolean);
+  if (AFIRMATIVAS_SOZINHAS.has(palavras.join(' '))) return false;
   return palavras.length > 0 && palavras.length <= 6 && palavras.every(p => PALAVRAS_DE_OK.has(p));
 }
 
@@ -2357,9 +2380,9 @@ export function wavMono16(amostras: Float32Array, taxa: number): Uint8Array {
 
 export const ESPERA_NO_FREIO_MS = 15 * 60000;
 
-/** O erro é o limite do chip (por hora ou por dia)? */
+/** O erro é o limite do chip (por hora ou por dia)? 18/12/2026: vale também o freio das respostas ("respostas de WhatsApp..."). */
 export function ehFreioDoChip(mensagem: string): boolean {
-  return /mensagens de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ''));
+  return /(mensagens|respostas) de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ''));
 }
 
 /** O pedido da fila ainda espera (esperarAte no futuro)? */
