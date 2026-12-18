@@ -78,7 +78,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 
 ## Contábil: backup de lote (Lançamentos › Exportar lançamentos)
 
-Ensinada pelo Vitor em 17/12/2026 ("COMO FAZER BACKUP DE LOTES NO ALTERDATA", gravação em Gravações do robô › pc-vitor-ensino-como-fazer-backup-de-lotes-no-alterdata-20261217-081558). Ainda **não é um pedido do robô**: falta o Vitor dizer a pasta de destino.
+Ensinada pelo Vitor em 17/12/2026 ("COMO FAZER BACKUP DE LOTES NO ALTERDATA", gravação em Gravações do robô › pc-vitor-ensino-como-fazer-backup-de-lotes-no-alterdata-20261217-081558). O robô faz pelo pedido `backupLote` (`robo/alterdata_backup_lote.py`).
 
 1. Ribbon › aba **Lançamentos** › botão **Exportar lançamentos** (janela "Exportação de Movimento").
 2. **Empresa**: digita o código (429) e dois Enter.
