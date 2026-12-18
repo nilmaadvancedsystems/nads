@@ -468,28 +468,40 @@ def selecionar(h):
         passo('Voltar (a Impressão estava em ' + pg + ')')
         clicar_janela(vt, 'Voltar')
         time.sleep(1)
-    fp = esperar(lambda: _botao_exato(h, 'Folha de Pagamento', '&Folha de Pagamento'), 15)
-    if not fp:
-        diag('a página: ' + pagina(h))
-        diag('as janelas dentro: ' + _janelas_dentro(h))
-        falhar('não achei a "Folha de Pagamento" na Impressão de Processos')
-    passo('Folha de Pagamento')
-    clicar_janela(fp, 'Folha de Pagamento')
-    fo = esperar(lambda: pagina(h) == 'TipoListagem' and _botao_exato(h, 'Folha', '&Folha'), 15)
-    if not fo:
-        diag('a página depois da Folha de Pagamento: ' + pagina(h))
-        diag('as janelas dentro: ' + _janelas_dentro(h))
-        falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
     if GERAL:
-        fg = esperar(lambda: next((c for c in filhos(h) if classe(c) == 'TcxButton' and 'geral' in norm(texto(c)) and win32gui.IsWindowVisible(c)), None), 15)
+        # 18/12/2026, o "COMO PUXAR RECIBO PRO-LABORE" que o Vitor gravou: a "Folha Geral" fica na primeira página (TipoImpressao), ao
+        # lado da Folha de Pagamento; na página seguinte (TipoListagemFolhaGeral), nos Processos, desmarca "Todos" e marca só a
+        # "Folha de Sócios"; depois o botão "Listagem" leva ao período
+        fg = esperar(lambda: _botao_exato(h, 'Folha Geral', '&Folha Geral'), 15)
         if not fg:
+            diag('a página: ' + pagina(h))
             diag('as janelas dentro: ' + _janelas_dentro(h))
-            falhar('não achei a "Folha Geral" (página ' + (pagina(h) or '?') + ')')
+            falhar('não achei a "Folha Geral" na Impressão de Processos')
         passo('Folha Geral')
         clicar_janela(fg, 'Folha Geral')
-        time.sleep(1)
-        so_socios(h)
+        if not esperar(lambda: _botao_exato(h, 'Listagem', '&Listagem'), 15):
+            diag('a página depois da Folha Geral: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('cliquei na Folha Geral e o botão "Listagem" não apareceu; a página é ' + (pagina(h) or '?'))
+        time.sleep(.5)
+        so_socios(h, processos=True)
+        if not SOCIOS['marcado']:
+            falhar('não consegui deixar só a "Folha de Sócios" marcada nos Processos da Folha Geral')
+        passo('Listagem')
+        clicar_janela(_botao_exato(h, 'Listagem', '&Listagem'), 'Listagem')
     else:
+        fp = esperar(lambda: _botao_exato(h, 'Folha de Pagamento', '&Folha de Pagamento'), 15)
+        if not fp:
+            diag('a página: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('não achei a "Folha de Pagamento" na Impressão de Processos')
+        passo('Folha de Pagamento')
+        clicar_janela(fp, 'Folha de Pagamento')
+        fo = esperar(lambda: pagina(h) == 'TipoListagem' and _botao_exato(h, 'Folha', '&Folha'), 15)
+        if not fo:
+            diag('a página depois da Folha de Pagamento: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
         passo('Folha')
         clicar_janela(fo, 'Folha')
     eds = esperar(lambda: _campos_do_periodo(h), 15)
@@ -539,23 +551,37 @@ def selecionar(h):
         so_socios(h)
 
 
-def so_socios(h):
-    """Na Folha Geral, só a opção de sócios marcada (as outras caixas de quem entra na folha, desmarcadas)."""
-    cxs = [e for e in itens(h) if tipo(e) in ('CheckBox', 'RadioButton') and nome(e)]
+def so_socios(h, processos=False):
+    """Na Folha Geral, só a opção de sócios marcada (as outras caixas de quem entra na folha, desmarcadas). Nos Processos
+    (processos=True, a página TipoListagemFolhaGeral), como o Vitor: desmarca "Todos" e todo outro processo, marca a "Folha de Sócios"."""
+    def ler():
+        cxs = [e for e in itens(h) if tipo(e) in ('CheckBox', 'RadioButton') and nome(e)]
+        return cxs, [e for e in cxs if 's' + 'ocio' in norm(nome(e))]
+    cxs, soc = ler()
     diag('as opções na página ' + (pagina(h) or '?') + ': ' + ' | '.join(tipo(e)[0] + ':' + nome(e)[:40] + '=' + str(marcado(e)) for e in cxs)[:1500])
-    soc = [e for e in cxs if 's' + 'ocio' in norm(nome(e))]
     if not soc:
         return
+    if processos:
+        for e in cxs:
+            if norm(nome(e)).strip() == 'todos' and marcado(e):
+                clicar_item(e, 'desmarcar Todos', h)
+                time.sleep(.6)
+        cxs, soc = ler()
     for e in cxs:
         quero = e in soc
         if e not in soc and tipo(e) == 'RadioButton':
             continue
-        if e not in soc and not any(k in norm(nome(e)) for k in ('funcion', 'autonom', 'empregad', 'estagi', 'contribuint', 'diretor', 'aprendiz', 'socio')):
+        chaves = ('liquido', 'salario', 'adiantamento', 'ferias', 'rescis', 'autonom', 'complementar', 'resilic', 'todos') if processos \
+            else ('funcion', 'autonom', 'empregad', 'estagi', 'contribuint', 'diretor', 'aprendiz', 'socio')
+        if e not in soc and not any(k in norm(nome(e)) for k in chaves):
             continue
         if marcado(e) is not quero:
             clicar_item(e, ('marcar ' if quero else 'desmarcar ') + nome(e), h)
             time.sleep(.4)
-    SOCIOS['marcado'] = all(marcado(e) for e in soc)
+    cxs, soc = ler()
+    if processos:
+        diag('os processos depois: ' + ' | '.join(nome(e)[:30] + '=' + str(marcado(e)) for e in cxs)[:1500])
+    SOCIOS['marcado'] = bool(soc) and all(marcado(e) for e in soc)
     passo('só sócios: ' + ', '.join(nome(e) for e in soc))
 
 
