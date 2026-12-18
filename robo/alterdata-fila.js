@@ -845,11 +845,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const somaDe = xs => xs.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0);
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
-      // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 40 linhas, cada uma
+      // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 80 linhas (eram 40 até 18/12/2026, menos pedidos), cada uma
       // com a data, o valor e o lado da conta consultada; os créditos e os débitos têm de fechar exatos
       // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): cada linha vem com o status
       // do razão, e só "Não conciliado" ou "Pendente" passa
-      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= (conciliadas ? 1 : 2) && L.itens.length <= 40
+      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= (conciliadas ? 1 : 2) && L.itens.length <= 80
         && (L.conciliadas === undefined || conciliadas)
         && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa', 'status'].includes(k)) && abertaParaF7(x)
           && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)

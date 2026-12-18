@@ -1085,7 +1085,7 @@ def pesquisar(h, texto):
     keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
     keyboard.send_keys(texto.replace('{', '').replace('}', '').replace('+', ' ').replace('^', ' ').replace('%', ' ').replace('~', ' '), pause=0.03, with_spaces=True)
     keyboard.send_keys('{ENTER}', pause=0.05)
-    time.sleep(1.5)
+    time.sleep(.8)   # 18/12/2026: era 1,5 s; o esperar_contabil_livre logo abaixo segura a grade grande
     # a grade filtra devagar com muitos lançamentos (09/12/2026): espera o Contábil terminar antes de abrir as linhas
     esperar_contabil_livre('filtrar a pesquisa', 90)
     for m in mensagens():
@@ -1734,19 +1734,21 @@ def f7_na_linha(h, n, rotulo):
     x, y = linha_da_grade(h, 1)
     clique('linha 1 da grade (selecionar)')
     mouse.click(coords=(x, y))
-    time.sleep(.6)
+    time.sleep(.35)
     if n > 1:
-        keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.15)
-        time.sleep(.6)
+        keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.1)
+        time.sleep(.35)
     para_frente(h)
     passo('F7 em ' + rotulo)
     clique('F7')
     keyboard.send_keys('{F7}')
     respondidas = 0
+    # 18/12/2026, o Vitor: "tá muito devagar, corta caminho": em vez de 4 s parado depois de cada F7, sai 1,5 s depois da última
+    # pergunta respondida (a 2ª pergunta, quando vem, aparece logo) ou com 2,5 s sem nenhuma
     limite = time.time() + 15
     quieto = time.time()
-    while time.time() < limite and time.time() - quieto < 4:
-        time.sleep(.6)
+    while time.time() < limite and time.time() - quieto < (1.5 if respondidas else 2.5):
+        time.sleep(.3)
         for m in mensagens():
             quieto = time.time()
             t = texto_da_mensagem(m)
@@ -1758,7 +1760,8 @@ def f7_na_linha(h, n, rotulo):
                 falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
             respondidas += 1
-            time.sleep(.8)
+            time.sleep(.4)
+            quieto = time.time()
     return respondidas
 
 
@@ -1769,17 +1772,18 @@ def conciliar_linhas(h):
     não se lê) e F7, Sim em cada pergunta. Nada de duplo clique nem de abrir o lançamento. O nads conferiu antes que os créditos e
     os débitos da lista fecham exatos."""
     feitos, falhas = 0, []
+    # 18/12/2026 (o Vitor: "corta caminho"): a pesquisa zera uma vez no começo; entre uma linha e outra o pesquisar já troca o
+    # texto da caixa (e a troca grava o F7 da linha anterior, como o zerar fazia), sem a ida e volta da grade sem filtro
+    esperar_contabil_livre('recarregar a consulta', 60)
+    limpar_pesquisa(h)
     for it in LANC.get('itens') or []:
         vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
         n = int(it.get('linha') or 1)
         # a pesquisa da linha: o valor ou, com o valor repetido no período, o pedaço do histórico que só ela tem (o nome)
         busca = it.get('pesquisa') or com_milhar(vl)
         rotulo = data + ' ' + lado + ' ' + vl + (' ("' + busca + '")' if it.get('pesquisa') else '') + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
-        esperar_contabil_livre('recarregar a consulta', 60)
-        limpar_pesquisa(h)
         pesquisar(h, busca)
-        esperar_contabil_livre('filtrar a pesquisa', 30)
-        time.sleep(1)
+        time.sleep(.3)
         avisos = [texto_da_mensagem(m) for m in mensagens()]
         if avisos:
             for m in mensagens():
@@ -1788,7 +1792,7 @@ def conciliar_linhas(h):
             continue
         f7_na_linha(h, n, rotulo)
         feitos += 1
-        time.sleep(.8)
+        time.sleep(.2)
     # 10/12/2026, a 49, a 21309: as 7 primeiras ficaram "Conciliação manual" e a última (o pagamento de 19/06) não. Nas outras, o F7
     # se gravou quando a pesquisa foi zerada para a próxima; na última, o Atualizar veio com a linha ainda na pesquisa e o F7 se
     # perdeu. Agora zera a pesquisa e espera o Contábil antes do Atualizar, como entre uma linha e outra
