@@ -22,9 +22,11 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     expect(r.faturamento).toMatchObject({ rbt12: 540000, media: 45000, mesesNaMedia: 12, faixa: 3, percentualDoLimite: 11.25, sublimite: 3600000 });
     expect(r.faturamento.faixaTexto).toBe('3ª faixa: de R$ 360.000,01 a R$ 720.000,00');
     expect(r.meses).toHaveLength(12);
-    expect(r.meses[0]).toEqual({ rotulo: '09/2025', valor: 45000 });
-    expect(r.meses[11]).toEqual({ rotulo: '08/2026', valor: 45000 });
-    expect(r.meses.reduce((s, m) => s + m.valor, 0)).toBe(r.faturamento.rbt12);
+    // o mês do PA (09/2026, RPA de 50 mil) e os 11 antes dele (18/12/2026)
+    expect(r.meses[0]).toEqual({ rotulo: '10/2025', valor: 45000 });
+    expect(r.meses[10]).toEqual({ rotulo: '08/2026', valor: 45000 });
+    expect(r.meses[11]).toEqual({ rotulo: '09/2026', valor: 50000 });
+    expect(r.totalDosMeses).toBe(11 * 45000 + 50000);
     expect(r.aliquotas[0]).toMatchObject({ receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)' });
     // CBS = PIS + COFINS (558,33 + 121,16 de 40.000); IBS = ICMS + ISS (0 + 1.330,33)
     expect(r.aliquotas[0].cbsEquivalente).toBeCloseTo(1.6987, 3);
@@ -39,7 +41,9 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     expect(r.atividades).toEqual(['Venda de produtos industrializados (Anexo II)']);
     expect(r.faturamento.rbt12).toBe(500000);
     expect(r.meses.find(m => m.rotulo === '06/2026')?.valor).toBe(50000);
-    expect(r.meses.reduce((s, m) => s + m.valor, 0)).toBe(500000);
+    expect(r.meses).toHaveLength(12);
+    expect(r.meses[11].rotulo).toBe(r.periodo);
+    expect(r.totalDosMeses).toBe(r.meses.reduce((s, m) => s + m.valor, 0));
     expect(r.aliquotas[0]).toMatchObject({ aliquotaEfetiva: 7.1125 });
   });
 
