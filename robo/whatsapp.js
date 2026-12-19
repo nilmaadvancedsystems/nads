@@ -445,7 +445,7 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     log('whatsapp: chaves ' + (ligadas.length ? ligadas.join(', ') : 'todas desligadas'));
     if (antes !== JSON.stringify([chaves.liberado, chaves.numerosDeTeste])) gravarEstado(estado);
   }, err => log('whatsapp: não li as chaves (ficam como estavam):', err.message));
-  pararContatos = db.collection('solicitacoesEmail').where('tipo', '==', W.TIPO_DO_CONTATO).onSnapshot(s => { contatos = new Map(s.docs.map(d => [d.id, W.lerContato(d.data())])); },
+  pararContatos = db.collection('solicitacoesEmail').where('tipo', '==', W.TIPO_DO_CONTATO).onSnapshot(s => trocarContatos(new Map(s.docs.map(d => [d.id, W.lerContato(d.data())]))),
     err => log('whatsapp: não li os contatos:', err.message));
   if (temSessao()) conectar(false).catch(falhou);
   else gravarEstado({ situacao: 'desconectado', motivo: 'ainda não conectado: peça o QR code na Central dos robôs' });
@@ -799,6 +799,27 @@ function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
 let contatos = new Map();
 let pararContatos = null;
 const contatoDe = numero => contatos.get(W.idDoContato(String(numero || ''))) || null;
+let contatosLidos = false;
+/**
+ * Os contatos novos do snapshot (18/12/2026): o contato registrado agora, ou que mudou de empresa(s), esquece a empresa
+ * lembrada do número (a de uma conversa antiga). A primeira leitura (o robô ligando) não esquece nada.
+ */
+function trocarContatos(novos) {
+  if (contatosLidos) {
+    const codigos = c => JSON.stringify(((c && c.empresas) || []).map(e => e.codigo).sort());
+    let mudou = false;
+    for (const [id, c] of novos) {
+      if (codigos(contatos.get(id)) === codigos(c)) continue;
+      for (const n of Object.keys(atendimentos)) {
+        const a = atendimentos[n];
+        if (a && a.empresa && W.mesmoNumero(n, c.numero)) { atendimentos[n] = Object.assign({}, a, { empresa: null, etapa: '', aguardando: false, invalidas: 0 }); mudou = true; }
+      }
+    }
+    if (mudou) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  }
+  contatos = novos;
+  contatosLidos = true;
+}
 
 // a equipe (para achar quem responde), guardada 10 min
 let equipeLida = { em: 0, lista: [] };
@@ -1288,24 +1309,27 @@ async function guardarResposta(r, agora) {
   st.log('whatsapp: resposta de', R.numeroFormatado(r.numero), 'guardada no pedido');
 }
 
-/** As empresas do número no cadastro do Entregas (o arquivo local do vigia); os números de teste são a empresa de teste. */
+/**
+ * As empresas do número no cadastro do Entregas (o arquivo local do vigia); os números de teste são a empresa de teste.
+ * 18/12/2026: o contato registrado com empresa(s) manda, em todos os caminhos (atendimento, arquivo, áudio, avisos, conversa):
+ * o telefone que ficou no cadastro de outra empresa (um teste antigo) não entra. A empresa do contato que não está entre os
+ * clientes ativos não vale para o robô (sem nenhuma ativa, o número fica sem empresa, como quem não tem cadastro).
+ */
 async function empresasDoNumero(numero, teste) {
   const snap = await require('./clientes-cache').clientesAtivos(st.db);
+  const contato = teste ? null : contatoDe(numero);
+  const doContato = ((contato && contato.empresas) || []).map(x => x.codigo);
   const lista = [];
   snap.forEach(d => {
     const c = d.data() || {};
     const codigo = String(c.codigoOrigem || '').trim();
     if (!codigo) return;
-    const casa = teste ? !!chaves.empresaDeTeste && codigo === chaves.empresaDeTeste : W.mesmoNumero(W.numeroDoWhatsapp(c.telefone), numero);
-    if (casa) lista.push({ codigo, nome: String(c.nome || '').trim() || 'Cliente ' + codigo, clienteId: d.id });
+    const casa = teste ? !!chaves.empresaDeTeste && codigo === chaves.empresaDeTeste
+      : doContato.length ? doContato.includes(codigo) : W.mesmoNumero(W.numeroDoWhatsapp(c.telefone), numero);
+    if (casa && !lista.some(e => e.codigo === codigo)) lista.push({ codigo, nome: String(c.nome || '').trim() || 'Cliente ' + codigo, clienteId: d.id });
   });
-  // o contato registrado com a empresa vale como o telefone do cadastro, e a empresa dele vem na frente
-  const contato = teste ? null : contatoDe(numero);
-  for (const x of ((contato && contato.empresas) || []).slice().reverse()) {
-    const ja = lista.findIndex(e => e.codigo === x.codigo);
-    if (ja >= 0) lista.unshift(lista.splice(ja, 1)[0]);
-    else snap.forEach(d => { const c = d.data() || {}; if (String(c.codigoOrigem || '').trim() === x.codigo) lista.unshift({ codigo: x.codigo, nome: String(c.nome || '').trim() || x.nome, clienteId: d.id }); });
-  }
+  // na ordem do contato
+  if (doContato.length) lista.sort((a, b) => doContato.indexOf(a.codigo) - doContato.indexOf(b.codigo));
   return lista.slice(0, 9);
 }
 
@@ -1314,18 +1338,24 @@ async function empresasDoNumero(numero, teste) {
  * a pergunta em whatsappInterpretacoes/{id} (modo 'escrever'), espera até ESPERA_DO_CLAUDE_MS e apaga. Devolve a saída do
  * Claude (texto) ou null (o PC desligado, o Claude sem limite, sem resposta). O teste troca por um de mentira.
  */
+const PC_PEGA_MS = 10000;
 let perguntarAoClaude = async pergunta => {
   const ref = await st.db.collection('whatsappInterpretacoes').add({ status: 'pendente', modo: 'escrever', pergunta, criadoEm: agoraIso() });
   try {
     return await new Promise(ok => {
       let parar = () => {};
       const fim = setTimeout(() => { parar(); ok(null); }, W.ESPERA_DO_CLAUDE_MS);
+      // o PC do escritório pega a pergunta em instantes (status 'interpretando'): sem isso em PC_PEGA_MS, está desligado e o
+      // cliente não espera os 40 s (18/12/2026: o "torra torra?" pareceu sem resposta)
+      let pegou = false;
+      const ninguem = setTimeout(() => { if (!pegou) { clearTimeout(fim); parar(); ok(null); } }, PC_PEGA_MS);
       parar = ref.onSnapshot(s => {
         const d = s.data() || {};
+        if (d.status && d.status !== 'pendente') { pegou = true; clearTimeout(ninguem); }
         if (d.status !== 'feito' && d.status !== 'erro') return;
         clearTimeout(fim); parar();
         ok(d.status === 'feito' && typeof d.saida === 'string' ? d.saida : null);
-      }, () => { clearTimeout(fim); ok(null); });
+      }, () => { clearTimeout(fim); clearTimeout(ninguem); ok(null); });
     });
   } finally {
     await ref.delete().catch(() => {});
@@ -1897,10 +1927,12 @@ async function atender(r, agora) {
     }
   }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
+  let claudeCalou = false;
   if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
     if (daConversa && await escreverComOClaude(r, daConversa, guardada, agora)) return;
+    claudeCalou = !!daConversa;
   }
-  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe });
+  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe, claudeCalou });
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
     { de: 'robo', texto: passo.responder || (passo.acao ? '(mandou: ' + passo.acao.tipo + ')' : '') });
   gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
@@ -2166,6 +2198,7 @@ async function atenderComando(p) {
  */
 function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste }) {
   contatos = new Map((contatosDoTeste || []).map(c => [W.idDoContato(c.numero), c]));
+  contatosLidos = false;
   tiquesDasConversas.clear();
   if (fotoFalsa) baixarFoto = fotoFalsa;
   if (guardarFalso) guardarPorMeiaHora = guardarFalso;
@@ -2368,11 +2401,15 @@ async function rodarRespostasDasTarefas(agora) {
 
 /** A resposta à pergunta da nota: grava na tarefa (e em Respostas), agradece. false = não era a nota (segue o atendimento). */
 async function receberANota(r, agora) {
-  const conversa = atendimentos[r.numero];
-  const espera = conversa && conversa.aguardandoNota;
+  // a pergunta foi ao número da tarefa ou da conversa (com o 9, com o 55), e o WhatsApp entrega o número noutra forma
+  // (18/12/2026): vale o mesmo número; a espera passa para r.numero (e é usada agora)
+  const chave = atendimentos[r.numero] && atendimentos[r.numero].aguardandoNota ? r.numero
+    : Object.keys(atendimentos).find(n => atendimentos[n] && atendimentos[n].aguardandoNota && W.mesmoNumero(n, r.numero));
+  const espera = chave && atendimentos[chave].aguardandoNota;
   if (!espera) return false;
   // uma chance só: a próxima mensagem, dentro do prazo
-  atendimentos[r.numero] = Object.assign({}, conversa, { aguardandoNota: null });
+  if (chave !== r.numero) atendimentos[chave] = Object.assign({}, atendimentos[chave], { aguardandoNota: null });
+  atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { aguardandoNota: null });
   guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
   if (agora - espera.em > W.AVALIACAO_VALE_MS) return false;
   const n = W.notaDaAvaliacao(r.texto);
@@ -2419,4 +2456,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };
+module.exports = { trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

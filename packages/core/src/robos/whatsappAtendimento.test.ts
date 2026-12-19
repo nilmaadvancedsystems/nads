@@ -178,6 +178,19 @@ describe('o autoatendimento', () => {
     // "menu" sempre abre
     expect(passoDoAtendimento({ ...CONVERSA_NOVA }, 'MENU', [PADARIA], AGORA, AGORA - 60000).responder).toContain('Escolha uma opção');
   });
+  it('depois de uma opção, o texto solto: quieto sem o Claude; o "não entendi" quando o Claude não respondeu (18/12/2026)', () => {
+    const p1 = passoDoAtendimento(null, 'menu', [PADARIA], AGORA, AGORA - 60000);
+    const p2 = passoDoAtendimento(p1.conversa, '1', [PADARIA], AGORA + 30000, AGORA - 60000);
+    // sem o Claude: segue quieto, como antes ("vou conferir" depois do documento não puxa o menu)
+    expect(passoDoAtendimento(p2.conversa, 'vou conferir e te falo', [PADARIA], AGORA + 60000, AGORA - 60000).responder).toBe('');
+    // o texto foi ao Claude e ele não respondeu (o PC desligado): o "não entendi" com o menu, sem contar para chamar a equipe
+    const solto = passoDoAtendimento(p2.conversa, 'torra torra?', [PADARIA], AGORA + 60000, AGORA - 60000, { comClaude: true, claudeCalou: true });
+    expect(solto.responder.startsWith(TEXTO_NAO_ENTENDI)).toBe(true);
+    expect(solto.responder).toContain('Padaria Boa');
+    expect(solto.conversa.invalidas).toBe(0);
+    // o "obrigado" continua sem resposta, mesmo com o Claude calado
+    expect(passoDoAtendimento(p2.conversa, 'obrigado', [PADARIA], AGORA + 60000, AGORA - 60000, { claudeCalou: true }).responder).toBe('');
+  });
   it('não entendeu: pede de novo sem culpar e, na 2ª vez, chama a equipe', () => {
     const p1 = passoDoAtendimento(null, 'oi', [PADARIA], AGORA);
     const p2 = passoDoAtendimento(p1.conversa, 'quero a guia do das', [PADARIA], AGORA + 10000);

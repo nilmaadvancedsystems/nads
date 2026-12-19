@@ -1583,8 +1583,8 @@ function passoDoAtendimento(guardada, recebido, empresas, agora, ultimoEnvioEm =
 		}
 	};
 	const vale = agora - c.menuEm < MENU_VALE_MS;
-	const naoEntendeu = () => {
-		const invalidas = (c.invalidas || 0) + 1;
+	const naoEntendeu = (conta = true) => {
+		const invalidas = (c.invalidas || 0) + (conta ? 1 : 0);
 		if (invalidas >= 2 && empresa) return {
 			responder: comEquipe ? "" : TEXTO_NAO_ENTENDI_SEM_AVISO,
 			acao: {
@@ -1673,6 +1673,7 @@ function passoDoAtendimento(guardada, recebido, empresas, agora, ultimoEnvioEm =
 	}
 	if (n) return abrirMenu();
 	if (c.aguardando && vale && c.etapa !== "") return naoEntendeu();
+	if (o.claudeCalou && c.etapa !== "" && vale && !ehOkOuObrigado(recebido)) return naoEntendeu(false);
 	if (agora - ultimoEnvioEm < 864e5 || agora - c.menuEm < 216e5) return nada();
 	return abrirMenu();
 }

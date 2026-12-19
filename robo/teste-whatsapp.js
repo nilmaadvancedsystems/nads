@@ -823,6 +823,137 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('com duas empresas no número, o robô pergunta qual, e a conversa leva o nome da pessoa', [/Padaria Boa[^]*Mercado Bom/.test(outro.sock.mandadas[outro.sock.mandadas.length - 1].text), duas.empresa, duas.outras.map(e => e.codigo)], [true, 'João', ['456']]);
   }
 
+  // ---------- 6j0d2. o caso de 18/12/2026: o contato registrado manda, e o cliente nunca fica sem resposta ----------
+  // um celular (fictício) testado em 27/11 ficou no telefone do cadastro de A; hoje a equipe o registrou como contato de B,
+  // escreveu para ele pelo nads, e ele mandou "menu" (saiu o menu de A), um texto solto (nada) e a nota (o "Combinado!" e o menu)
+  {
+    const N = '553888776655';            // como o WhatsApp entrega (sem o 9)
+    const N9 = '5538988776655';          // como está no cadastro e no contato (com o 9)
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true, respostas: true, avaliacao: true });
+    db._docs.set('clientes/cA', { ativo: true, codigoOrigem: '700', nome: 'Torra Torra LTDA', telefone: '(38) 98877-6655' });
+    db._docs.set('clientes/cB', { ativo: true, codigoOrigem: '800', nome: 'Dornas Havana', telefone: '(38) 3221-1111' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const ultimas = desde => sock.mandadas.slice(desde).map(m => m.text || m.caption || '');
+    // 27/11: o teste antigo deixou a empresa A lembrada no número
+    const deVerdade = Date.now;
+    Date.now = () => deVerdade() - 21 * 864e5;
+    try {
+      await Z.receber(texto(N, 'menu'));
+      await Z.receber(texto(N, '1'));
+    } finally { Date.now = deVerdade; }
+    verdade('27/11: o número só tinha A (o menu de A)', /Torra Torra/.test(ultimas(0)[0]));
+    // hoje: o contato registrado com B, com o robô já ligado (a primeira leitura, sem o contato, já tinha passado)
+    Z.trocarContatos([]);
+    const lembrada = () => { const a = JSON.parse(fs.readFileSync(path.join(pasta, 'whatsapp-atendimento.json'), 'utf8')); return Object.keys(a).filter(n => W.mesmoNumero(n, N)).map(n => a[n].empresa); };
+    verdade('antes do registro: A lembrada no número', lembrada().some(e => e && e.codigo === '700'));
+    Z.trocarContatos([{ numero: N9, nome: 'Fulano', empresas: [{ codigo: '800', nome: 'Dornas Havana' }] }]);
+    verdade('o contato registrado esquece a lembrada (A)', lembrada().every(e => !e));
+    // a equipe escreve pelo nads duas vezes (uma pelo número do cadastro, com o 9)
+    const id = W.idDaConversa(N);
+    const conv = () => W.lerConversa(id, db._docs.get('solicitacoesEmail/' + id));
+    const p1 = W.pedidoDaEquipe(conv(), 'Oi! Tudo bem?', { nome: 'Vitor', email: '', uid: 'u1' });
+    await Z.atenderPedido(p1, await db.collection('solicitacoesEmail').add(p1), null);
+    const p2 = Object.assign({}, W.pedidoDaEquipe(conv(), 'Pode mandar o menu?', { nome: 'Vitor', email: '', uid: 'u1' }), { para: N9 });
+    await Z.atenderPedido(p2, await db.collection('solicitacoesEmail').add(p2), null);
+    await new Promise(ok => setTimeout(ok, 20));
+    let antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'menu'));
+    const menu = ultimas(antes);
+    igual('"menu": sai um menu só', menu.length, 1);
+    verdade('"menu": o menu é da empresa do contato registrado (B), não da lembrada (A)', /Dornas Havana/.test(menu[0]) && !/Torra Torra/.test(menu[0]));
+    // o texto solto, com o Claude do PC desligado: o robô não fica mudo
+    antes = sock.mandadas.length;
+    perguntasAoClaude = [];
+    await Z.receber(texto(N, 'torra torra?'));
+    const solto = ultimas(antes);
+    igual('texto solto depois do menu: foi ao Claude', perguntasAoClaude.length, 1);
+    verdade('o Claude não respondeu: o robô responde com o "não entendi" e o menu de B', solto.length === 1 && solto[0].startsWith(W.TEXTO_NAO_ENTENDI) && /Dornas Havana/.test(solto[0]));
+    // a pesquisa de satisfação da tarefa de B, com o número da tarefa com o 9 (o do cadastro)
+    const tarefa = 'nadsTarefasDelegadas/t-dornas';
+    db._docs.set(tarefa, { numero: 90, titulo: 'Dornas', status: 'concluida', clientes: [{ nome: 'Dornas Havana' }], criadaEm: new Date().toISOString(), whatsapp: { numero: N9, avaliacao: 'pendente', resposta: 'sem-resposta' } });
+    igual('a tarefa concluída: a pergunta vai para a fila', await Z.rodarAvaliacoes(Date.now()), 1);
+    const [cam, pa] = pendentes(db).find(([, x]) => x.origem === 'avaliacao') || [];
+    await Z.atenderPedido(pa, db.doc(cam), null);
+    antes = sock.mandadas.length;
+    await Z.receber(texto(N, '5'));
+    igual('o "5" (o número em outra forma) é a nota, e só o obrigado vai', ultimas(antes), [W.obrigadoPelaNota(5)]);
+    igual('a nota fica na tarefa', [db._docs.get(tarefa).whatsapp.avaliacao, db._docs.get(tarefa).whatsapp.nota], ['respondida', 5]);
+    // a pessoa que responde pelo nads continua com o silêncio do robô (4 h), e o "menu" volta ao robô
+    const p3 = W.pedidoDaEquipe(conv(), 'Já vi aqui, te respondo já', { nome: 'Vitor', email: '', uid: 'u1' });
+    await Z.atenderPedido(p3, await db.collection('solicitacoesEmail').add(p3), null);
+    antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'obrigado, e a guia?'));
+    igual('com a pessoa da equipe na conversa: o robô fica quieto', ultimas(antes), []);
+    await Z.receber(texto(N, 'menu'));
+    verdade('e o "menu" volta ao robô', ultimas(antes).length === 1 && /Dornas Havana/.test(ultimas(antes)[0]));
+    // o contato muda de empresa: a lembrada é esquecida
+    Z.trocarContatos([{ numero: N9, nome: 'Fulano', empresas: [{ codigo: '800', nome: 'Dornas Havana' }, { codigo: '700', nome: 'Torra Torra LTDA' }] }]);
+    antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'oi'));
+    verdade('contato com duas empresas (a lembrada esquecida): o robô pergunta qual', ultimas(antes).length === 1 && /Dornas Havana[^]*Torra Torra/.test(ultimas(antes)[0]));
+  }
+  {
+    // a empresa do contato fora dos clientes ativos (inativa): não vale para o robô, e o telefone velho (A) também não
+    const N = '553888776655';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db._docs.set('clientes/cA', { ativo: true, codigoOrigem: '700', nome: 'Torra Torra LTDA', telefone: '(38) 98877-6655' });
+    const ultimas = desde => sock.mandadas.slice(desde).map(m => m.text || '');
+    Z.trocarContatos([]);
+    await Z.receber(texto(N, 'oi'));   // o teste antigo: o menu de A, que fica lembrada
+    Z.trocarContatos([{ numero: N, nome: 'Fulano', empresas: [{ codigo: '801', nome: 'Dornas Havana Filial' }] }]);
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'menu'));
+    igual('contato só com a empresa inativa: sem autoatendimento (como sem cadastro), nunca o menu de A', ultimas(antes), []);
+  }
+  {
+    // o mesmo número nos outros caminhos (18/12/2026): o arquivo e o aviso do dia vão para a empresa do contato (B), não para A
+    const N = '553888776655';
+    const { db } = cenario({ autoatendimento: true, conversas: true, liberado: true, arquivos: true });
+    db._docs.set('clientes/cA', { ativo: true, codigoOrigem: '700', nome: 'Torra Torra LTDA', telefone: '(38) 98877-6655' });
+    db._docs.set('clientes/cB', { ativo: true, codigoOrigem: '800', nome: 'Dornas Havana', telefone: '(38) 3221-1111' });
+    Z.trocarContatos([{ numero: N, nome: 'Fulano', empresas: [{ codigo: '800', nome: 'Dornas Havana' }] }]);
+    const id = W.idDaConversa(N);
+    await Z.receber(texto(N, 'oi'));
+    await new Promise(ok => setTimeout(ok, 20));
+    const conversa = db._docs.get('solicitacoesEmail/' + id) || {};
+    igual('a conversa fica com B, sem A nas outras', [conversa.codigo, (conversa.outras || []).length], ['800', 0]);
+    await Z.receber(chega(N, { documentMessage: { fileName: 'nota.pdf', mimetype: 'application/pdf' } }, { id: 'ARQ-N' }));
+    const envio = [...db._docs.entries()].find(([k, v]) => k.startsWith('enviosSecretario/') && !k.includes('/partes/'));
+    verdade('o arquivo vai para a pasta de B', !!envio && /Dornas Havana/.test(JSON.stringify(envio[1])) && !/Torra Torra/.test(JSON.stringify(envio[1])));
+  }
+  {
+    // depois de uma resposta do Claude (o menu não espera o número), o texto solto com o Claude calado não fica sem resposta
+    const N = '553888776655';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true });
+    db._docs.set('clientes/cB', { ativo: true, codigoOrigem: '800', nome: 'Dornas Havana', telefone: '(38) 98877-6655' });
+    const ultimas = desde => sock.mandadas.slice(desde).map(m => m.text || '');
+    await Z.receber(texto(N, 'menu'));
+    saidaDoClaude = () => '{"resposta": "A guia de novembro ainda não saiu.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(N, 'e a guia de novembro?'));
+    let antes = sock.mandadas.length;
+    saidaDoClaude = () => null;
+    await Z.receber(texto(N, 'torra torra?'));
+    verdade('o Claude respondeu antes e agora calou: o "não entendi" com o menu', ultimas(antes).length === 1 && ultimas(antes)[0].startsWith(W.TEXTO_NAO_ENTENDI));
+  }
+  {
+    // quem escolheu uma opção e depois recebeu um envio está respondendo ao envio: o robô continua quieto (sem o Claude)
+    const N = '553888776655';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db._docs.set('clientes/cB', { ativo: true, codigoOrigem: '800', nome: 'Dornas Havana', telefone: '(38) 98877-6655' });
+    await Z.receber(texto(N, 'menu'));
+    await Z.receber(texto(N, '1'));
+    let antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'e a de outubro?'));
+    // (sem o Claude) depois da opção o texto solto segue quieto, como antes: o "não entendi" só quando o Claude não responde
+    verdade('depois da opção, sem o Claude, o texto solto segue quieto', sock.mandadas.slice(antes).length === 0);
+    await Z.receber(texto(N, '1'));
+    const p = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(N), db._docs.get('solicitacoesEmail/' + W.idDaConversa(N))), 'Segue o aviso', { nome: 'Vitor', email: '', uid: '' });
+    await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
+    antes = sock.mandadas.length;
+    await Z.receber(texto(N, 'recebi o aviso de novo'));
+    igual('texto solto depois de um envio: o robô fica quieto', sock.mandadas.slice(antes).map(m => m.text), []);
+  }
+
   // ---------- 6j0e. citar, reagir, apagar, editar, encaminhar, lidas e grupos (08/12/2026) ----------
   {
     const { db, sock } = cenario({ conversas: true, liberado: true });

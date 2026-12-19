@@ -834,7 +834,7 @@ export interface PassoDoAtendimento {
  */
 export function passoDoAtendimento(
   guardada: ConversaDoAtendimento | null, recebido: string, empresas: EmpresaDoAtendimento[], agora: number, ultimoEnvioEm = 0,
-  o: { comClaude?: boolean; comEquipe?: boolean } = {},
+  o: { comClaude?: boolean; comEquipe?: boolean; claudeCalou?: boolean } = {},
 ): PassoDoAtendimento {
   const comEquipe = o.comEquipe !== false;
   const textoDoMenu = (e: EmpresaDoAtendimento, a: number) => menuDaEmpresa(e, a, !!o.comClaude);
@@ -858,8 +858,8 @@ export function passoDoAtendimento(
    * A resposta que o robô não entendeu enquanto esperava o número (boas práticas de menu, 27/11/2026): na 1ª, pede de novo
    * sem culpar o cliente e mostra as opções; na 2ª, avisa a equipe (o mesmo do 4) para o cliente não ficar preso.
    */
-  const naoEntendeu = (): PassoDoAtendimento => {
-    const invalidas = (c.invalidas || 0) + 1;
+  const naoEntendeu = (conta = true): PassoDoAtendimento => {
+    const invalidas = (c.invalidas || 0) + (conta ? 1 : 0);
     if (invalidas >= MAX_NAO_ENTENDI && empresa) {
       return { responder: comEquipe ? '' : TEXTO_NAO_ENTENDI_SEM_AVISO, acao: { tipo: 'escritorio', empresa, naoEntendi: true }, conversa: { ...c, empresa, aguardando: false, invalidas: 0, menuEm: agora } };
     }
@@ -892,6 +892,9 @@ export function passoDoAtendimento(
   if (n) return abrirMenu();
   // o robô acabou de mandar o menu e esperava o número: o texto solto é uma resposta que ele não entendeu
   if (c.aguardando && vale && c.etapa !== '') return naoEntendeu();
+  // 18/12/2026: o texto foi ao Claude do escritório e ele não respondeu (o PC desligado): o cliente não fica sem nada, vai o
+  // "não entendi" com o menu (não conta para chamar a equipe). Fora disso, o texto solto depois de um envio segue quieto
+  if (o.claudeCalou && c.etapa !== '' && vale && !ehOkOuObrigado(recebido)) return naoEntendeu(false);
   // texto solto: é resposta a uma mensagem do robô, ou o menu acabou de ir? então não repete o menu
   if (agora - ultimoEnvioEm < RESPONDENDO_MS || agora - c.menuEm < MENU_DE_NOVO_MS) return nada();
   return abrirMenu();
