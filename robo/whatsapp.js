@@ -560,16 +560,19 @@ async function enviar(numero, conteudo, responder, quem) {
   // o freio: o que o escritório manda sozinho, 30 por hora e 150 por dia; a resposta a quem escreveu, 100 e 500 (27/11/2026)
   const freio = responder ? W.motivoDoFreioDaResposta(respostasEnviadas, Date.now()) : R.motivoDoFreio(enviados, Date.now());
   if (freio) throw new Error(freio);
-  const espera = (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
+  // a enquete colada no texto que acabou de sair (21/12/2026, o dono: "demora muito para enviar a 2ª mensagem") vai logo em
+  // seguida, sem o intervalo sorteado nem o "digitando…": para o cliente, é a mesma resposta
+  const colada = !!(quem && quem.colada);
+  const espera = colada ? 0 : (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
   // a pausa longa no meio do lote (30/11/2026, o anti-ban: "coloque pausas"): uns 8 a 12 envios seguidos, de 3 a 8 min
-  const longa = responder ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
+  const longa = responder || colada ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
   if (espera || longa) await esperar(Math.max(espera, longa));
   if (!sock || estado.situacao !== 'conectado') throw new Error('o WhatsApp desconectou antes de mandar');
   const achado = quem && quem.jid ? { jid: quem.jid } : await acharNoWhatsapp(numero);
   if (achado === undefined) throw new Error('não consegui consultar o WhatsApp de ' + R.numeroFormatado(numero) + ' agora: tente de novo');
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
-  await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
+  if (!colada) await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
   // toda mensagem com o nome "Corujinha (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
@@ -834,7 +837,7 @@ async function mandarEnquete(numero, enquete) {
   if (simulacao.getStore() || !comEnquete(numero)) return;
   try {
     const segredo = require('crypto').randomBytes(32);
-    const id = await enviar(numero, W.conteudoDaEnquete(enquete, segredo), true, { especial: W.especialDaEnquete(enquete) });
+    const id = await enviar(numero, W.conteudoDaEnquete(enquete, segredo), true, { especial: W.especialDaEnquete(enquete), colada: true });
     if (!id) return;
     const guardadas = enquetesGuardadas();
     guardadas[id] = { numero: String(numero), tipo: enquete.tipo, opcoes: enquete.opcoes, segredo: segredo.toString('base64'), em: Date.now() };
@@ -856,7 +859,7 @@ async function responderComEnquete(numero, texto) {
  */
 async function votoRecebido(m) {
   const v = W.lerVotoRecebido(m);
-  if (!v) return null;
+  if (!v) { if (temVoto(m)) st.log('whatsapp: chegou um voto de enquete sem o que decifrar (de', String((m.key && m.key.remoteJid) || '').replace(/\d(?=\d{4})/g, '•') + ')'); return null; }
   const e = W.enqueteDoVoto(enquetesGuardadas(), v.enquete, v.numero, Date.now(), W.mesmoNumero);
   if (!e) { st.log('whatsapp: voto numa enquete velha ou que não é do robô (não faz nada)'); return null; }
   if (!baileys) baileys = await import('baileys');
@@ -876,7 +879,7 @@ async function votoRecebido(m) {
   }
   if (!escolhidas) { st.log('whatsapp: não decifrei o voto da enquete'); return null; }
   const op = W.opcaoVotada(e.opcoes, escolhidas, hashDoRotulo);
-  if (!op) return null;
+  if (!op) { st.log('whatsapp: voto decifrado, mas sem opção marcada (o cliente tirou o voto?)'); return null; }
   // 21/12/2026 ("a pessoa só deve poder votar em um"): vale só o primeiro toque em cada enquete. O WhatsApp deixa trocar o
   // voto, então a troca não faz nada além de lembrar que para outra coisa é só mandar menu
   const guardadas = enquetesGuardadas(), g = guardadas[v.enquete];
@@ -888,6 +891,18 @@ async function votoRecebido(m) {
   return { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo, enquete: e.tipo };
 }
 
+// 21/12/2026 (o dono votou no "1" e nada aconteceu, sem nada no registro): o voto e a mensagem que o WhatsApp não decifrou
+// deixam rastro no registro, para saber onde o voto se perde (sem o número inteiro)
+const temVoto = m => { const c = m && m.message; return !!(c && (c.pollUpdateMessage || (c.ephemeralMessage && c.ephemeralMessage.message && c.ephemeralMessage.message.pollUpdateMessage))); };
+function contarOQueNaoLi(m) {
+  if (!m || !m.key || m.key.fromMe || !st) return;
+  const jid = String(m.key.remoteJid || '');
+  if (/@(g\.us|broadcast|newsletter)$/.test(jid)) return;
+  const de = jid.replace(/\d(?=\d{4})/g, '•');
+  if (!m.message && m.messageStubType) st.log('whatsapp: mensagem de', de, 'que o WhatsApp não decifrou (tipo', m.messageStubType + (m.messageStubParameters ? ', ' + String(m.messageStubParameters[0] || '').slice(0, 60) : '') + ')');
+  else if (temVoto(m)) st.log('whatsapp: voto de', de, 'que não virou escolha (veja a linha de cima)');
+}
+
 /** O número de teste só vale com a trava fechada (09/12/2026): liberado, ele é um número como outro qualquer. */
 const deTeste = numero => !chaves.liberado && numerosDeTeste().some(t => W.mesmoNumero(t, numero));
 
@@ -895,7 +910,8 @@ async function receber(m) {
   if (!st) return;
   // o voto na enquete do robô (21/12/2026) segue como se o cliente tivesse digitado a opção
   const r = W.lerMensagemRecebida(m) || await votoRecebido(m).catch(err => { st.log('whatsapp: não li o voto:', err.message); return null; });
-  if (!r || jaTratada(r.id)) return;
+  if (!r) { contarOQueNaoLi(m); return; }
+  if (jaTratada(r.id)) return;
   const agora = Date.now();
   if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   // o número do próprio escritório é a equipe, não cliente (09/12/2026, "resolve todos os bugs nesse estilo"): fica só na

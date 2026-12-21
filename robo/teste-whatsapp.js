@@ -988,9 +988,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const encPayload = B.aesEncryptGCM(claro, chave, encIv, Buffer.from(pollMsgId + '\u0000' + voterJid));
       return chega(CELULAR_DO_TESTE, { pollUpdateMessage: { pollCreationMessageKey: { remoteJid: voterJid, fromMe: true, id: pollMsgId }, vote: { encPayload, encIv }, senderTimestampMs: Date.now() } }, { id: 'VOTO' + (++nVoto) });
     };
+    sock.presencas.length = 0;
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await pausa();
     const [menu] = enquetes();
+    // 21/12/2026 ("demora muito para enviar a 2ª mensagem"): a enquete sai colada no texto, sem outro intervalo nem "digitando"
+    igual('a enquete vai logo depois do texto (um "digitando" só, o do texto)', sock.presencas.filter(x => x.startsWith('composing')).length, 1);
     verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Toque numa opção* na enquete abaixo 👇') && !sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
     igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name.endsWith('O que você precisa?') && menu.poll.name.includes('atendimento de'), menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
       [true, ['1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos dos funcionários (folha, holerites, férias)', '4️⃣ Falar sobre notas fiscais (impostos, guias, certidões)', '5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)', '6️⃣ Falar sobre funcionários (admissão, férias, rescisão)', '0️⃣ Encerrar'], 1, 2]);
