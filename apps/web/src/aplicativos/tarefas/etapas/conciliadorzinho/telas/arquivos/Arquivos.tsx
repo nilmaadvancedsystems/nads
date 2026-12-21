@@ -65,7 +65,8 @@ function Previa({ vm }: { vm: VM }) {
  * Os Arquivos no padrão dos bancos (Vitor, 21/12/2026: "quero no pique do banco tb... faz isso pra ficar clean"; só no fluxo
  * novo, o das bandeiras no Cadastro): sem os quadros de números nem a caixa verde; cada bandeira numa linha como o banco no
  * Relatório Bancário (a logo, o nome, quantos lançamentos e, à direita, as taxas pequenas e o bruto grande), os arquivos
- * embaixo e, quando o robô importa, um mês por linha. As vendas sem cartão no mesmo jeito.
+ * embaixo e, quando o robô importa, um mês por linha. As vendas sem cartão no mesmo jeito, com o cifrão. Sem a prévia do
+ * arquivo ("tira isso") e os botões do robô só com as marcas ("deixa so os icones").
  */
 function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
   const n = vm.numeros;
@@ -107,7 +108,7 @@ function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
         })}
         <div className="imp-bloco">
           <div className="imp-linha">
-            <span className="imp-ico"><Icone nome="fileText" /></span>
+            <span className="imp-ico"><Icone nome="cifrao" /></span>
             <div className="imp-txt">
               <span><b>Vendas sem cartão</b></span>
               <span className="hint">{vm.saidas.length ? 'As notas que não bateram com o cartão, para o caixa' : 'Nenhuma: todas as notas bateram com o cartão'}</span>
@@ -123,7 +124,6 @@ function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
           ))}
         </div>
       </div>
-      <Previa vm={vm} />
       {vm.nota && <p className="hint" style={{ marginTop: 16 }}>{vm.nota}</p>}
     </section>
   );

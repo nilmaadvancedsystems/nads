@@ -83,6 +83,8 @@ const ICONS = {
   imagem: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   impressora: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   // a cédula: o Caixa da tarefa (Vitor, 14/10/2026: "troca o ícone do caixa", era a maleta das empresas)
+  // o cifrão sozinho (Vitor, 21/12/2026: "coloca um cifao", as vendas sem cartão nos Arquivos do Vendas no cartão)
+  cifrao: '<path d="M12 2.5v19"/><path d="M16.5 6H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7"/>',
   dinheiro: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01"/><path d="M18 12h.01"/>',
   // a pilha de moedas com o cifrão (Vitor, 19/11/2026: o ícone do app Ihul!), no traço dos outros ícones
   // o comprovante (19/11/2026: os comprovantes de pagamento e das comissões no Ihul!): o recibo com o picote embaixo e o visto

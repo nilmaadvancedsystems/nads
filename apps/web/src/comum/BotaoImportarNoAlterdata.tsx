@@ -55,7 +55,7 @@ export interface PropsImportarNoAlterdata {
    * title e no leitor de tela, e o motivo quando está desligado. O menu que ele abre é o mesmo. Sem ele, como sempre.
    */
   soIcone?: boolean;
-  /** as marcas do Alterdata e do SCI nos botões, no lugar das setas (Vitor, 21/12/2026: "coloca o icone do alterdata, e do sci"; os Arquivos do Vendas no cartão, fluxo novo) */
+  /** só as marcas do Alterdata e do SCI, sem texto (o nome fica na dica) (Vitor, 21/12/2026: "coloca o icone do alterdata, e do sci" e "deixa so os icones"; os Arquivos do Vendas no cartão, fluxo novo) */
   marcas?: boolean;
   /**
    * opcional (18/12/2026, TELA-2): onde o pedido com aoConcluir fica guardado até o robô terminar (no Infinitus, a empresa, o mês
@@ -155,8 +155,8 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     if (!p.baixar) {
       if (!paraOSci.ligado) return null;
       return (
-        <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
-          {p.marcas ? <MarcaDoSci /> : <Icone nome="download" width={16} height={16} />}Baixar para o SCI
+        <button type="button" className={p.marcas ? 'icon-btn' : 'btn btn-secondary'} disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : p.marcas ? 'Baixar para o SCI' : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
+          {p.marcas ? <><MarcaDoSci /><span className="sr-only">Baixar para o SCI</span></> : <><Icone nome="download" width={16} height={16} />Baixar para o SCI</>}
         </button>
       );
     }
@@ -218,13 +218,13 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
 
   return (
     <span className="importar-alterdata">
-      <button type="button" className="btn btn-secondary" disabled={desligado} title={titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
+      <button type="button" className={p.marcas ? 'icon-btn' : 'btn btn-secondary'} disabled={desligado} title={p.marcas ? (desligado ? titulo : (estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata')) : titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
         {mandando || andando ? <span className="btn-spinner" /> : p.marcas ? <MarcaAlterdata tamanho={16} /> : <Icone nome="upload" width={16} height={16} />}
-        {estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}
+        <span className={p.marcas ? 'sr-only' : undefined}>{estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}</span>
       </button>
       {paraOSci.ligado && (
-        <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
-          {p.marcas ? <MarcaDoSci /> : <Icone nome="download" width={16} height={16} />}Baixar para o SCI
+        <button type="button" className={p.marcas ? 'icon-btn' : 'btn btn-secondary'} disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : p.marcas ? 'Baixar para o SCI' : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
+          {p.marcas ? <><MarcaDoSci /><span className="sr-only">Baixar para o SCI</span></> : <><Icone nome="download" width={16} height={16} />Baixar para o SCI</>}
         </button>
       )}
       {conexao.erro ? <span className="badge badge-warn" role="status">{conexao.erro}</span> : estado && <SituacaoDaImportacao e={estado} />}
