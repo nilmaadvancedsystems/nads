@@ -20,7 +20,9 @@ const EVENTO = 'nads-modo-desenvolvedor';
 // gera o relatório no Contábil e salva o arquivo; a importação que vem depois continua fingida (só na tela)
 // o Lançatudo (18/11/2026: "deixa apenas para dev, vou testar com uma empresa de verdade"): a tela só existe no modo
 // desenvolvedor; as regras, as contas aprendidas e as escolhas de cada mês ficam guardadas de verdade (só ela usa esse lugar)
-const LIVRES = [/^aberturasDrive(\/|$)/, /^pedidosMapaDrive(\/|$)/, /^nadsSessoes(\/|$)/, /^extrator\/[^/]+\/lancatudo(\/|$)/];
+// o Bater ponto (21/12/2026, o dono: "tem que ter como bater no modo dev"): a batida é a hora de verdade da própria pessoa, não um
+// dado de teste; só a batida (pontoNads/{uid}/batidas), o resto do Ponto continua fingido
+const LIVRES = [/^aberturasDrive(\/|$)/, /^pedidosMapaDrive(\/|$)/, /^nadsSessoes(\/|$)/, /^extrator\/[^/]+\/lancatudo(\/|$)/, /^pontoNads\/[^/]+\/batidas(\/|$)/];
 
 // o Baixar da conversa do WhatsApp (08/12/2026): o robô só busca o arquivo, e nada vai ao cliente; o resto do WhatsApp continua parado
 const pedidoLivre = (a: readonly unknown[]) => caminhoDe(a[0]) === 'solicitacoesEmail' && (a[1] as { tipo?: unknown } | undefined)?.tipo === 'whatsapp-arquivo';
