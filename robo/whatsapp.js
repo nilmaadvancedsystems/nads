@@ -2217,9 +2217,11 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   let mandou = 0;
   // o arquivo que não saiu não derruba o aviso da equipe nem o protocolo, já prometidos ao cliente (18/12/2026)
   try {
-    for (const d of resp.documentos) {
+    // dois arquivos com o mesmo nome para o cliente (os DAEs do mês) ganham (2), (3) (21/12/2026)
+    const nomes = W.nomesSemRepetir(resp.documentos.map(d => W.nomeParaOCliente(d, empresa.nome)));
+    for (const [i, d] of resp.documentos.entries()) {
       const a = achados[d.tipo];
-      if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
+      if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: nomes[i] }], a.baixar, '');
     }
   } catch (err) { st.log('whatsapp: não mandei o arquivo para', empresa.nome, '-', err.message); }
   if (chamaAEquipe) {
@@ -2295,6 +2297,13 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
       const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: '(passou para ' + (alvo.nome || W.NOME_DO_SETOR[alvo.setor]) + ')' });
       gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: daConversa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico }));
       await fazer({ tipo: 'escritorio', empresa: daConversa, pessoas: alvo.uids, nome: alvo.nome, ...(alvo.setor ? { setor: alvo.setor } : {}) }, r);
+      return;
+    }
+    // "quero falar com um humano", "o responsável", "me liga" (21/12/2026): abre o atendimento direto, sem a IA pedir o assunto
+    if (W.pedeUmaPessoa(r.texto)) {
+      const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: '(passou para a equipe)' });
+      gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: daConversa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico }));
+      await fazer({ tipo: 'escritorio', empresa: daConversa, motivo: 'pediu para falar com uma pessoa: "' + String(r.texto).slice(0, 160) + '"' }, r);
       return;
     }
   }
@@ -2431,10 +2440,17 @@ async function fazer(acao, r) {
   if (acao.tipo === 'escritorio') { await falarComOSetor(acao, r); return; }
   const achado = await registrosDe(acao.tipo, e).catch(err => { st.log('whatsapp: não achei os documentos (' + acao.tipo + ') de', e.codigo, '-', err.message); return null; });
   const registro = achado ? W.envioMaisRecente(achado.registros) : null;
-  const legenda = W.textoDosDocumentos(acao.tipo, e, registro);
-  if (!registro) { await enviar(r.numero, { text: legenda }, true); return; }
+  // o boleto de honorários que não achou vai direto ao DP (o Savio), sem o "responda 6", que no menu é funcionários (21/12/2026)
+  const direto = !registro && acao.tipo === 'boleto' && !!chaves.equipe;
+  const legenda = W.textoDosDocumentos(acao.tipo, e, registro, direto);
+  if (!registro) {
+    await enviar(r.numero, { text: legenda }, true);
+    if (direto) await falarComOSetor({ tipo: 'escritorio', empresa: e, setor: W.setorDoDocumento('boleto'), motivo: 'o boleto de honorários não foi achado pelo robô' }, r);
+    return;
+  }
   const tipo = { guias: 'guia', boleto: 'boleto', dp: 'dp' }[acao.tipo];
-  const arquivos = registro.arquivos.map(a => Object.assign({}, a, { nomeNoWhatsapp: W.nomeParaOCliente({ tipo, nome: a.nome, competencia: registro.competencia }, e.nome) }));
+  const nomes = W.nomesSemRepetir(registro.arquivos.map(a => W.nomeParaOCliente({ tipo, nome: a.nome, competencia: registro.competencia }, e.nome)));
+  const arquivos = registro.arquivos.map((a, i) => Object.assign({}, a, { nomeNoWhatsapp: nomes[i] }));
   const mandou = await mandarArquivos(r.numero, arquivos, achado.baixar, legenda);
   // o documento que não saiu chama o setor que cuida dele (19/12/2026), em vez de mandar o cliente para outro número; sem a
   // chave equipe, o aviso de antes

@@ -1032,9 +1032,24 @@ export function opcaoDoSetorDoDocumento(acao: Exclude<AcaoDoAtendimento, 'escrit
 /** O setor que cuida do documento (o mesmo do "responda N"): também o do protocolo quando o arquivo não sai. */
 export const setorDoDocumento = (acao: Exclude<AcaoDoAtendimento, 'escritorio'>): SetorQueResponde => SETOR_DO_DOCUMENTO[acao];
 
+/** Os nomes que o cliente vê, sem repetir (21/12/2026: três DAEs do mês chegavam com o mesmo nome): o 2º ganha " (2)" antes do .pdf. */
+export function nomesSemRepetir(nomes: readonly string[]): string[] {
+  const vezes = new Map<string, number>();
+  return nomes.map(n => {
+    const k = n.toLowerCase();
+    const v = (vezes.get(k) || 0) + 1;
+    vezes.set(k, v);
+    if (v === 1) return n;
+    const ponto = n.lastIndexOf('.');
+    return ponto > 0 ? n.slice(0, ponto) + ' (' + v + ')' + n.slice(ponto) : n + ' (' + v + ')';
+  });
+}
+
 /** O texto que vai antes dos arquivos ("Segue as guias de outubro de 2026 (2 arquivos).") ou o "não achei". */
-export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null): string {
+export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null, passaParaAEquipe = false): string {
   const [um, varios] = NOMES_DA_ACAO[acao];
+  // 21/12/2026: o boleto que não achou vai direto à equipe (o protocolo vem logo depois): sem o "responda N"
+  if (!achado && passaParaAEquipe) return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Já passei para a nossa equipe.';
   if (!achado) {
     return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, responda *' + opcaoDoSetorDoDocumento(acao) + '* para falar com a nossa equipe.\n\n' + TEXTO_DE_MAIS_ALGUMA;
   }
@@ -1358,7 +1373,51 @@ export const JEITO_DE_ESCREVER = [
 ].join('\n');
 
 /** A linha da chave iaCuida (21/12/2026): vai na pergunta (a nuvem monta), não nas instruções do PC. */
-export const A_IA_CUIDA = 'VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em "equipe" ou "chamado") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só "em que posso ajudar?" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.';
+/**
+ * "quero falar com um humano", "o responsável", "me liga" (21/12/2026, os agentes do simulador: a IA pedia o assunto e
+ * dispensava o cliente): abre o atendimento direto. Só na mensagem curta: na longa, com outros pedidos, a IA resolve o resto.
+ */
+const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b/;
+export function pedeUmaPessoa(recebido: string): boolean {
+  const t = normal(recebido);
+  return !!t && t.split(' ').length <= 12 && PEDE_HUMANO.test(t);
+}
+
+/**
+ * O jeito de escrever, curto, para a pergunta (21/12/2026): o inteiro (JEITO_DE_ESCREVER, 5 mil letras) vai nas instruções do PC;
+ * na pergunta, com as regras novas, ele estourava o limite de 8 mil do PC antigo e saía sempre.
+ */
+export const JEITO_NA_PERGUNTA = [
+  'JEITO DE ESCREVER (como a equipe do escritório no WhatsApp):',
+  '- Curto, direto e educado: uma ou duas frases. A primeira já resolve; não repita o pedido do cliente.',
+  '- Cumprimente só no começo da conversa, pela hora de "Agora". Trate por "você".',
+  '- Não finja ser uma pessoa da equipe; se perguntarem, é o atendimento automático do escritório.',
+  '- Sem títulos, negrito, "Prezado" ou "Atenciosamente". No máximo um emoji. Nada de "blz", "vc", "kkk".',
+  '- Lista só para vários documentos ou pendências: "- DAS – vence <vencimento>, <valor>". Diga "mês", não "competência".',
+  '- Notícia ruim: o fato e o próximo passo, com calma. Nunca escolha CFOP, CSOSN, NCM ou alíquota: isso é com o Fiscal.',
+  '- Não prometa prazo que não esteja nos dados. Nunca peça senha, código do gov.br ou dados de banco.',
+  '- Exemplos: "me manda o das de outubro" → "Segue o DAS de outubro. Vence dia <vencimento>, no valor de <valor>."; "obrigado" → "Disponha! 🤝🏻"; "manda as guias" → "De qual mês?".',
+].join('\n');
+
+/** "21/12/2026", no horário de Brasília */
+const diaDeHoje = (agora: number): string => new Date(agora - 3 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/');
+
+/**
+ * O que os agentes do simulador acharam na IA (21/12/2026): vai sempre na pergunta (a nuvem monta; as instruções do PC só mudam
+ * quando ele se atualiza). Curto, para caber no LIMITE_DA_PERGUNTA.
+ */
+export const REGRAS_DA_CONVERSA = [
+  'REGRAS DA CONVERSA:',
+  '- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em "equipe". Nenhum pedido fica sem resposta.',
+  '- Em "equipe", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua ("qual guia?") não vai para a equipe.',
+  '- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.',
+  '- Resposta curta do cliente ("sim", "essa", "a outra", "pode ser", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.',
+  '- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.',
+  '- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em "equipe" e diga que alguém do escritório vai falar com ele; nunca o dispense.',
+  '- Não corrija o cumprimento do cliente ("bom dia" à tarde) e não cumprimente de novo no meio da conversa.',
+].join('\n');
+
+export const A_IA_CUIDA ='VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em "equipe" ou "chamado") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só "em que posso ajudar?" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.';
 
 /** As instruções do Claude que escreve (o jeito de escrever antes da linha do formato: o JSON continua sendo a última regra). */
 export const INSTRUCOES_DO_ESCRITOR = [
@@ -1414,7 +1473,9 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
     const falas = o.falas ? d.historico.slice(-o.falas).map(f => (f.de === 'cliente' ? 'Cliente: ' : 'Atendimento: ') + limpar(f.texto)).join('\n') : '';
     return [
       'Empresa: ' + nomeDaEmpresa(d.empresa).slice(0, 120),
-      'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
+      // 21/12/2026: com o dia (a IA listava o DARF vencido sem dizer que venceu)
+      'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + diaDeHoje(d.agora) + ' (' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]) + ')',
+      'Horário do escritório: ' + horarioPorExtenso() + '.',
       '',
       'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
       docs,
@@ -1429,8 +1490,10 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       '',
       REGRA_DO_SABER,
       '',
+      REGRAS_DA_CONVERSA,
+      '',
       // o jeito de escrever também vai nas instruções do PC: aqui é o primeiro a sair quando falta espaço
-      ...(o.jeito ? [JEITO_DE_ESCREVER, ''] : []),
+      ...(o.jeito ? [JEITO_NA_PERGUNTA, ''] : []),
       ...(d.daEquipe ? [A_EQUIPE_PEDIU, ''] : []),
       ...(d.cuidaDeTudo ? [A_IA_CUIDA, ''] : []),
       'NOVA MENSAGEM DO CLIENTE (entre as marcas):',
@@ -2526,6 +2589,7 @@ export function contarAudio(c: ContagemDeAudios | null, dia: string, numero: str
 // começa de novo (o menu com a saudação). Nunca vai ao Claude (não gasta e não enche a conversa).
 
 export const TEXTO_DE_ATE_LOGO = 'Combinado! 😊 Se precisar de mais alguma coisa, é só chamar.';
+export const TEXTO_DE_TCHAU = 'Até mais! 👋 Se precisar de alguma coisa, é só chamar.';
 
 // 18/12/2026: "sim", "pode", "isso", "e", "tudo" valem em "tudo certo", "então tá", "pode deixar"; sozinhos (AFIRMATIVAS_SOZINHAS)
 // respondem a uma pergunta do robô ("quer a guia de abril?" - "sim") e não encerram o atendimento.
@@ -2553,8 +2617,14 @@ export function ehOkOuObrigado(recebido: string): boolean {
 export function passoDoOk(guardada: ConversaDoAtendimento | null, recebido: string, agora: number): { responder: string; conversa: ConversaDoAtendimento } | null {
   if (!guardada || !ehOkOuObrigado(recebido)) return null;
   const c = { ...CONVERSA_NOVA, ...guardada };
+  // 21/12/2026 (os agentes do simulador): com o protocolo aberto, o "ok" é para quem cuida dele; nada de "Combinado!" como se
+  // tivesse acabado
+  if (c.protocolo && agora - Number(c.protocolo.em || 0) < VALIDADE_DO_PROTOCOLO_LOCAL_MS) return { responder: '', conversa: c };
+  // a IA (com a chave iaCuida) falou por último e há pouco: o "obrigado" pode responder a uma pergunta dela; vai a ela
+  if (Number(c.iaEm || 0) > c.menuEm && agora - Number(c.iaEm) < MENU_VALE_MS) return null;
   const recente = agora - c.menuEm < MENU_VALE_MS;
-  if (c.etapa !== '' && recente && !c.aguardando) return { responder: TEXTO_DE_ATE_LOGO, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
+  // "tchau" se despede (o "Combinado!" ficava estranho)
+  if (c.etapa !== '' && recente && !c.aguardando) return { responder: /\b(tchau|ate mais|ate logo)\b/.test(normal(recebido)) ? TEXTO_DE_TCHAU : TEXTO_DE_ATE_LOGO, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
   if (agora - c.menuEm < MENU_DE_NOVO_MS) return { responder: '', conversa: c };
   return null;
 }

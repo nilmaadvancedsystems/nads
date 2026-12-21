@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversaParaOClaude, INSTRUCOES_DO_ESCRITOR, JEITO_DE_ESCREVER } from './whatsappAtendimento';
+import { conversaParaOClaude, INSTRUCOES_DO_ESCRITOR, JEITO_NA_PERGUNTA } from './whatsappAtendimento';
 import * as S from './whatsappSaber';
 
 describe('a base de conhecimento da IA (21/12/2026)', () => {
@@ -61,7 +61,7 @@ describe('a base de conhecimento da IA (21/12/2026)', () => {
     expect(sem).toContain('(nada aprovado sobre este assunto)');
     expect(sem).toContain('NÃO explique "em geral"');
     // o jeito de escrever (21/12/2026): na pergunta (vale já) e nas instruções do PC, antes do formato
-    expect(sem).toContain(JEITO_DE_ESCREVER);
+    expect(sem).toContain(JEITO_NA_PERGUNTA);
     expect(INSTRUCOES_DO_ESCRITOR.split('\n').pop()).toMatch(/^Responda SÓ com uma linha de JSON/);
     expect(INSTRUCOES_DO_ESCRITOR).toContain('Nunca peça senha, código do gov.br ou dados de banco por aqui.');
     expect(S.podeAprovarOSaber({ admin: true })).toBe(true);

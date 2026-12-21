@@ -2444,8 +2444,20 @@ function opcaoDoSetorDoDocumento(acao) {
 	return OPCOES.findIndex((o) => o.acao === "escritorio" && o.setor === SETOR_DO_DOCUMENTO[acao]) + 1;
 }
 const setorDoDocumento = (acao) => SETOR_DO_DOCUMENTO[acao];
-function textoDosDocumentos(acao, empresa, achado) {
+function nomesSemRepetir(nomes) {
+	const vezes = /* @__PURE__ */ new Map();
+	return nomes.map((n) => {
+		const k = n.toLowerCase();
+		const v = (vezes.get(k) || 0) + 1;
+		vezes.set(k, v);
+		if (v === 1) return n;
+		const ponto = n.lastIndexOf(".");
+		return ponto > 0 ? n.slice(0, ponto) + " (" + v + ")" + n.slice(ponto) : n + " (" + v + ")";
+	});
+}
+function textoDosDocumentos(acao, empresa, achado, passaParaAEquipe = false) {
 	const [um, varios] = NOMES_DA_ACAO[acao];
+	if (!achado && passaParaAEquipe) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Já passei para a nossa equipe.";
 	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, responda *" + opcaoDoSetorDoDocumento(acao) + "* para falar com a nossa equipe.\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
 	const mes = mesPorExtenso(achado.competencia);
 	const qtos = achado.arquivos.length;
@@ -2671,6 +2683,33 @@ const JEITO_DE_ESCREVER = [
 	"- errado: \"Oii, aqui é a Ana! Vou verificar e já já te retorno, blz? Me passa a senha do gov pra eu olhar kkk\"",
 	"- errado: \"Prezados, segue a guia. Lembrando que se for fiscalizado a multa pode chegar a 250%! Usa o CFOP 5102 com CSOSN 102 🚨📌 Atenciosamente\""
 ].join("\n");
+const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b/;
+function pedeUmaPessoa(recebido) {
+	const t = normal(recebido);
+	return !!t && t.split(" ").length <= 12 && PEDE_HUMANO.test(t);
+}
+const JEITO_NA_PERGUNTA = [
+	"JEITO DE ESCREVER (como a equipe do escritório no WhatsApp):",
+	"- Curto, direto e educado: uma ou duas frases. A primeira já resolve; não repita o pedido do cliente.",
+	"- Cumprimente só no começo da conversa, pela hora de \"Agora\". Trate por \"você\".",
+	"- Não finja ser uma pessoa da equipe; se perguntarem, é o atendimento automático do escritório.",
+	"- Sem títulos, negrito, \"Prezado\" ou \"Atenciosamente\". No máximo um emoji. Nada de \"blz\", \"vc\", \"kkk\".",
+	"- Lista só para vários documentos ou pendências: \"- DAS – vence <vencimento>, <valor>\". Diga \"mês\", não \"competência\".",
+	"- Notícia ruim: o fato e o próximo passo, com calma. Nunca escolha CFOP, CSOSN, NCM ou alíquota: isso é com o Fiscal.",
+	"- Não prometa prazo que não esteja nos dados. Nunca peça senha, código do gov.br ou dados de banco.",
+	"- Exemplos: \"me manda o das de outubro\" → \"Segue o DAS de outubro. Vence dia <vencimento>, no valor de <valor>.\"; \"obrigado\" → \"Disponha! 🤝🏻\"; \"manda as guias\" → \"De qual mês?\"."
+].join("\n");
+const diaDeHoje = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10).split("-").reverse().join("/");
+const REGRAS_DA_CONVERSA = [
+	"REGRAS DA CONVERSA:",
+	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta.",
+	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\") não vai para a equipe.",
+	"- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.",
+	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
+	"- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.",
+	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e diga que alguém do escritório vai falar com ele; nunca o dispense.",
+	"- Não corrija o cumprimento do cliente (\"bom dia\" à tarde) e não cumprimente de novo no meio da conversa."
+].join("\n");
 const A_IA_CUIDA = "VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em \"equipe\" ou \"chamado\") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só \"em que posso ajudar?\" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.";
 const INSTRUCOES_DO_ESCRITOR = [
 	"Você é a \"" + NOME_DO_ATENDIMENTO + "\", o atendimento automático pelo WhatsApp de um escritório de contabilidade.",
@@ -2703,7 +2742,8 @@ function conversaParaOClaude(d) {
 		const falas = o.falas ? d.historico.slice(-o.falas).map((f) => (f.de === "cliente" ? "Cliente: " : "Atendimento: ") + limpar(f.texto)).join("\n") : "";
 		return [
 			"Empresa: " + nomeDaEmpresa(d.empresa).slice(0, 120),
-			"Agora: " + saudacaoDoAtendimento(d.agora).toLowerCase() + ", " + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
+			"Agora: " + saudacaoDoAtendimento(d.agora).toLowerCase() + ", " + diaDeHoje(d.agora) + " (" + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]) + ")",
+			"Horário do escritório: " + horarioPorExtenso() + ".",
 			"",
 			"LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):",
 			docs,
@@ -2722,7 +2762,9 @@ function conversaParaOClaude(d) {
 			"",
 			REGRA_DO_SABER,
 			"",
-			...o.jeito ? [JEITO_DE_ESCREVER, ""] : [],
+			REGRAS_DA_CONVERSA,
+			"",
+			...o.jeito ? [JEITO_NA_PERGUNTA, ""] : [],
 			...d.daEquipe ? [A_EQUIPE_PEDIU, ""] : [],
 			...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
 			"NOVA MENSAGEM DO CLIENTE (entre as marcas):",
@@ -3902,6 +3944,7 @@ function contarAudio(c, dia, numero) {
 	};
 }
 const TEXTO_DE_ATE_LOGO = "Combinado! 😊 Se precisar de mais alguma coisa, é só chamar.";
+const TEXTO_DE_TCHAU = "Até mais! 👋 Se precisar de alguma coisa, é só chamar.";
 const PALAVRAS_DE_OK = new Set("ok okay oks okk okok ta bom certo certinho beleza blz show valeu vlw obrigado obrigada obg obgd brigado brigada muito muitissimo tudo entao e pode deixar sim isso grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tranquilo tchau ate mais logo joia top de nada abraco abracos beijo beijos legal massa demais ah aa hum uhum maravilha excelente amem deus abencoe".split(" "));
 const AFIRMATIVAS_SOZINHAS = /* @__PURE__ */ new Set([
 	"sim",
@@ -3932,9 +3975,14 @@ function passoDoOk(guardada, recebido, agora) {
 		...CONVERSA_NOVA,
 		...guardada
 	};
+	if (c.protocolo && agora - Number(c.protocolo.em || 0) < 2592e5) return {
+		responder: "",
+		conversa: c
+	};
+	if (Number(c.iaEm || 0) > c.menuEm && agora - Number(c.iaEm) < 18e5) return null;
 	const recente = agora - c.menuEm < MENU_VALE_MS;
 	if (c.etapa !== "" && recente && !c.aguardando) return {
-		responder: TEXTO_DE_ATE_LOGO,
+		responder: /\b(tchau|ate mais|ate logo)\b/.test(normal(recebido)) ? TEXTO_DE_TCHAU : TEXTO_DE_ATE_LOGO,
 		conversa: {
 			...c,
 			etapa: "",
@@ -9264,6 +9312,7 @@ exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
 exports.INSTRUCOES_DO_CLAUDE = INSTRUCOES_DO_CLAUDE;
 exports.INSTRUCOES_DO_ESCRITOR = INSTRUCOES_DO_ESCRITOR;
 exports.JEITO_DE_ESCREVER = JEITO_DE_ESCREVER;
+exports.JEITO_NA_PERGUNTA = JEITO_NA_PERGUNTA;
 exports.LIMITE_DA_PERGUNTA = LIMITE_DA_PERGUNTA;
 exports.LIMITE_DE_AUDIOS_POR_DIA = LIMITE_DE_AUDIOS_POR_DIA;
 exports.LIMITE_DE_AUDIOS_POR_NUMERO = LIMITE_DE_AUDIOS_POR_NUMERO;
@@ -9310,6 +9359,7 @@ exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.QUEM_USA_O_WHATSAPP = QUEM_USA_O_WHATSAPP;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
+exports.REGRAS_DA_CONVERSA = REGRAS_DA_CONVERSA;
 exports.REGRA_DO_SABER = REGRA_DO_SABER;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
@@ -9326,6 +9376,7 @@ exports.TEXTO_AUDIO_FALHOU = TEXTO_AUDIO_FALHOU;
 exports.TEXTO_DE_ATE_LOGO = TEXTO_DE_ATE_LOGO;
 exports.TEXTO_DE_ENCERRAR = TEXTO_DE_ENCERRAR;
 exports.TEXTO_DE_MAIS_ALGUMA = TEXTO_DE_MAIS_ALGUMA;
+exports.TEXTO_DE_TCHAU = TEXTO_DE_TCHAU;
 exports.TEXTO_DO_ESCRITORIO = TEXTO_DO_ESCRITORIO;
 exports.TEXTO_DO_ESCRITORIO_SEM_AVISO = TEXTO_DO_ESCRITORIO_SEM_AVISO;
 exports.TEXTO_FORA_DO_CADASTRO = TEXTO_FORA_DO_CADASTRO;
@@ -9463,6 +9514,7 @@ exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
 exports.nomeDoAtendimento = nomeDoAtendimento;
 exports.nomeParaOCliente = nomeParaOCliente;
+exports.nomesSemRepetir = nomesSemRepetir;
 exports.notaDaAvaliacao = notaDaAvaliacao;
 exports.notaDoPedido = notaDoPedido;
 exports.numeroDaSimulacao = numeroDaSimulacao;
@@ -9480,6 +9532,7 @@ exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
 exports.passoDoOk = passoDoOk;
 exports.pausaDoLote = pausaDoLote;
+exports.pedeUmaPessoa = pedeUmaPessoa;
 exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;

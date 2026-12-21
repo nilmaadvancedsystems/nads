@@ -2160,6 +2160,21 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('o protocolo guarda o que o cliente quer (a lista da IA)', a && a.pedido, ['Valor do boleto de honorários diferente do combinado']);
   }
 
+  // o boleto de honorários que não achou vai direto ao DP (21/12/2026, os agentes do simulador: o "responda 6" é funcionários)
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, equipe: true, empresaDeTeste: '123' });
+    comTransacao(db);
+    db._docs.set('usuarios/u9', { nome: 'Savio', departamento: 'dp', roles: ['staff', 'dp'] });
+    for (const k of [...db._docs.keys()]) if (k.startsWith('financeiroBoletos/')) db._docs.delete(k);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '2'));
+    await pausaB();
+    const depois = sock.mandadas.slice(antes).map(m => m.text || '');
+    const a = W.lerAtendimento((db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {}).atendimento);
+    igual('boleto não achado: sem o "responda 6", e o protocolo abre no DP com o Savio', [depois.some(t => /responda *6*/.test(t)), depois.some(t => /Já passei para a nossa equipe/.test(t)), a && a.setor, a && a.responsaveis], [false, true, 'dp', ['u9']]);
+  }
+
   // simulação: nada de verdade é gravado quando a IA chama a equipe
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, chamados: true, tarefaDaEquipe: true });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as W from './whatsappAtendimento';
 import {
   CHAVES_DESLIGADAS, chavesParaGravar, envioMaisRecente, lerChaves, lerMensagemRecebida, mensagemDasGuias, mensagemDoBoleto, mensagemDoMandei,
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos, textoSoltoDoProtocolo, VALIDADE_DO_PROTOCOLO_LOCAL_MS,
@@ -1105,5 +1106,34 @@ describe('fotoVelha (18/12/2026)', () => {
     expect(fotoVelha({ foto: '', fotoEm: '2026-12-18T19:06:00Z' }, agora)).toBe(true);
     expect(fotoVelha({ foto: '', fotoEm: '2026-12-18T20:30:00Z' }, agora)).toBe(false);
     expect(fotoVelha({}, agora)).toBe(true);
+  });
+});
+
+describe('o que os agentes do simulador acharam (21/12/2026)', () => {
+  it('pedir um humano, o responsável ou uma ligação, em mensagem curta', () => {
+    expect(['quero falar com um humano', 'quero falar com o responsável agora', 'me liga por favor', 'tem atendente?'].map(t => W.pedeUmaPessoa(t))).toEqual([true, true, true, true]);
+    expect(W.pedeUmaPessoa('me manda o DAS de novembro')).toBe(false);
+    expect(W.pedeUmaPessoa('preciso do DAS, do FGTS, do boleto, da folha, da relação de funcionários e se não der me passa pro responsável')).toBe(false);
+  });
+  it('arquivos com o mesmo nome ganham (2), (3)', () => {
+    expect(W.nomesSemRepetir(['DAE.pdf', 'DAS.pdf', 'DAE.pdf', 'dae.pdf'])).toEqual(['DAE.pdf', 'DAS.pdf', 'DAE (2).pdf', 'dae (3).pdf']);
+  });
+  it('o "ok" com o protocolo aberto fica quieto; o "tchau" se despede', () => {
+    const agora = Date.parse('2026-12-21T15:00:00Z');
+    const base = { ...W.CONVERSA_NOVA, etapa: 'menu' as const, menuEm: agora - 60000 };
+    expect(W.passoDoOk({ ...base, protocolo: { numero: '2026-000001', em: agora - 60000 } }, 'ok', agora)?.responder).toBe('');
+    expect(W.passoDoOk(base, 'tchau', agora)?.responder).toBe(W.TEXTO_DE_TCHAU);
+    expect(W.passoDoOk(base, 'valeu', agora)?.responder).toBe(W.TEXTO_DE_ATE_LOGO);
+  });
+  it('o boleto que não achou, passado direto à equipe, não manda responder um número', () => {
+    const t = W.textoDosDocumentos('boleto', { codigo: '1', nome: 'Padaria Boa', clienteId: 'c1' }, null, true);
+    expect(t).toContain('Já passei para a nossa equipe');
+    expect(t).not.toMatch(/responda \*\d\*/);
+  });
+  it('a pergunta leva o dia de hoje, o horário e as regras da conversa', () => {
+    const p = W.conversaParaOClaude({ empresa: 'X', agora: Date.parse('2026-12-21T15:00:00Z'), documentos: [], historico: [], recebido: 'oi' });
+    expect(p).toContain('21/12/2026');
+    expect(p).toContain('Horário do escritório: seg. a qui.');
+    expect(p).toContain(W.REGRAS_DA_CONVERSA);
   });
 });
