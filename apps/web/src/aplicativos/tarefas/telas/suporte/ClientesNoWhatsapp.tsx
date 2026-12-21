@@ -117,7 +117,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
 function ArquivoDaMensagem({ a, vm, ancora, m }: { a: Arquivo; vm: VmDosClientes; ancora: string; m?: Mensagem }) {
   return (
     <span className="zap-arquivo">
-      {(a.url || a.miniatura) && (a.tipo === 'image' || a.tipo === 'sticker' || (a.tipo === 'video' && !a.url)) ? <button type="button" className={'zap-abrir-foto' + (a.url ? '' : ' miniatura') + (a.tipo === 'video' ? ' video' : '')} title="Ver em tela cheia" onClick={() => vm.abrirVisor(ancora)}><img src={a.url && a.tipo !== 'video' ? a.url : a.miniatura} alt={a.nome} />{a.tipo === 'video' && <IconeDoZap nome="tocar" cheio />}</button>
+      {(a.url || a.miniatura) && (a.tipo === 'image' || a.tipo === 'sticker' || (a.tipo === 'video' && !a.url)) ? <button type="button" className={'zap-abrir-foto' + (a.url ? '' : ' miniatura') + (a.tipo === 'video' ? ' video' : '') + (a.tipo === 'sticker' ? ' figurinha' : '')} title="Ver em tela cheia" onClick={() => vm.abrirVisor(ancora)}><img src={a.url && a.tipo !== 'video' ? a.url : a.miniatura} alt={a.nome} />{a.tipo === 'video' && <IconeDoZap nome="tocar" cheio />}</button>
         : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} minha={m?.minha} autor={m?.autor} />
           : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
             <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (a.tipo === 'image' || a.tipo === 'video' || a.tipo === 'sticker' ? vm.abrirVisor(ancora) : vm.baixar(a))}>
