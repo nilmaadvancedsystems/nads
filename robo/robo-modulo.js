@@ -62,5 +62,24 @@ process.on('unhandledRejection', err => log('erro não tratado (segui rodando):'
 const db = qual === 'eco' ? null : require('./firestore-client').getDb('entregas-2e5e2');
 // o freio de consumo do banco (07/11/2026, consumo.js): aqui o processo é um módulo só, então ele é a tarefa (pausável)
 if (db) require('./consumo').instalar(db, { log, tarefa: qual });
-try { MODULOS[qual](db, log); log('ligado num processo próprio (' + process.pid + ')'); }
-catch (err) { log(qual + ' não ligou:', err.message); require('./painel').modulo(qual, require('./satelites').NOMES[qual] || qual, false, err.message); }
+// a pausa guardada ANTES de ligar (21/12/2026: o Alterdata pausado entrava no Contábil a cada reinício, porque a pausa da
+// Central chegava depois da primeira conferência). Os módulos daqui são do NILMA-SERVER (a máquina 'servidor' da Central).
+// Sem conseguir ler (3 tentativas), liga como antes: a Central manda a pausa quando ler.
+async function pausaGuardada() {
+  if (!db) return;
+  const pausa = require('./pausa-local');
+  for (let i = 1; i <= 3; i++) {
+    try {
+      const lido = db.collection('robosMaquinas').doc('servidor').get();
+      const s = await Promise.race([lido, new Promise((_, nao) => setTimeout(() => nao(new Error('passou de 15 s')), 15000))]);
+      if (pausa.pausadoNasGuardadas(s.exists ? (s.data() || {}).pausados : null, qual)) { pausa.definir(qual, true); log('começa pausado (a pausa guardada na Central dos robôs)'); }
+      return;
+    } catch (err) {
+      if (i === 3) log('não consegui ler a pausa guardada (ligo e espero a Central):', err.message);
+    }
+  }
+}
+pausaGuardada().finally(() => {
+  try { MODULOS[qual](db, log); log('ligado num processo próprio (' + process.pid + ')'); }
+  catch (err) { log(qual + ' não ligou:', err.message); require('./painel').modulo(qual, require('./satelites').NOMES[qual] || qual, false, err.message); }
+});

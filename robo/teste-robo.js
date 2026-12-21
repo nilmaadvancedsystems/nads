@@ -1255,6 +1255,9 @@ igual('faxina: pedido do Alterdata terminado há 31 dias perde as partes; o de 1
   [fx.oQueApagar('pedidosAlterdata', { status: 'pronto', fimEm: haDias(31) }, AGORA_FX).apagar, fx.oQueApagar('pedidosAlterdata', { status: 'pronto', fimEm: haDias(10) }, AGORA_FX), fx.oQueApagar('pedidosAlterdata', { status: 'pendente', criadoEm: haDias(60) }, AGORA_FX)],
   [['partes'], null, null]);
 igual('faxina: pedido do Alterdata cancelado vale a data do cancelamento', [fx.oQueApagar('pedidosAlterdata', { status: 'cancelado', criadoEm: haDias(90), canceladoEm: haDias(5) }, AGORA_FX), fx.oQueApagar('pedidosAlterdata', { status: 'cancelado', canceladoEm: haDias(40) }, AGORA_FX).apagar], [null, ['partes']]);
+const pl = require('./pausa-local');
+igual('pausa guardada: o robô pausado começa pausado; o outro e o mapa vazio, não', [pl.pausadoNasGuardadas({ alterdata: { por: 'Gustavo.S', em: haDias(13) } }, 'alterdata', AGORA_FX), pl.pausadoNasGuardadas({ pgdas: { por: 'x' } }, 'alterdata', AGORA_FX), pl.pausadoNasGuardadas(null, 'alterdata', AGORA_FX)], [true, false, false]);
+igual('pausa guardada: com a hora de voltar já passada não vale; ainda por vir, vale', [pl.pausadoNasGuardadas({ alterdata: { ate: haDias(1) } }, 'alterdata', AGORA_FX), pl.pausadoNasGuardadas({ alterdata: { ate: new Date(AGORA_FX + 36e5).toISOString() } }, 'alterdata', AGORA_FX)], [false, true]);
 igual('faxina: data do Firestore (Timestamp) também vale', fx.quando({ toMillis: () => 5 }), 5);
 igual('faxina: o modo pelo ambiente', [fx.modoDaFaxina(''), fx.modoDaFaxina('simular'), fx.modoDaFaxina('desligada')], ['apagar', 'simular', 'desligada']);
 // a limpeza única (limpar-banco.js): os argumentos e o dia do arquivador remontado

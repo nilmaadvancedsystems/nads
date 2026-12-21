@@ -23,4 +23,18 @@ function definir(robo, pausar) {
 /** Quem põe a fila para andar quando o robô é retomado. */
 function quandoRetomar(robo, f) { if (typeof f === 'function') aoRetomar.set(String(robo), f); }
 
-module.exports = { estaPausado, definir, quandoRetomar };
+/**
+ * Começa pausado? (21/12/2026, o dono: "o robo fica logando infinito" no Contábil do servidor.) O módulo conferia o Contábil
+ * logo ao ligar e a pausa da Central só chegava depois, quando ela terminava de ler as pausas guardadas: em cada reinício
+ * (cada atualização do robô) o Alterdata pausado se achava solto, via o Contábil fechado e entrava. Aqui o módulo olha
+ * sozinho o mapa robosMaquinas/{maquina}.pausados ({ robo: { por, em, ate } }) antes de ligar; a pausa com a hora de
+ * voltar já passada não vale (a Central a tira).
+ */
+function pausadoNasGuardadas(pausados, robo, agora = Date.now()) {
+  const p = pausados && typeof pausados === 'object' ? pausados[String(robo)] : null;
+  if (!p) return false;
+  const ate = Date.parse(String(p.ate || ''));
+  return !(Number.isFinite(ate) && ate <= agora);
+}
+
+module.exports = { estaPausado, definir, quandoRetomar, pausadoNasGuardadas };
