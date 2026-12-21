@@ -1,14 +1,14 @@
 /* As Anotações (21/12/2026): uma janela por cima de qualquer tela ("deixa no estilo popup"), saindo do botão do topo, com
-   a lista das páginas e a página aberta lado a lado. O jeito é o do Notion ("faz bem notion", referência notion-ui.vercel.app):
+   a lista das páginas e a página aberta lado a lado. A janela fica no meio da tela (o dono: "pq fica de lado"). O jeito é o do Notion ("faz bem notion", referência notion-ui.vercel.app):
    sem bordas nem pílulas, o secundário em cinza, título grande, linhas juntas, caixinha quadrada, seleção neutra.
    As cores são as variáveis do nads (claro e escuro). */
 
 /* ---------------------------------- a janela ---------------------------------- */
 .anot-janela-veu{position:fixed;inset:0;z-index:64;background:rgba(0,0,0,.35);}
-.anot-janela{position:fixed;top:60px;right:16px;z-index:65;display:flex;flex-direction:column;width:min(1100px,calc(100vw - 32px));height:min(760px,calc(100dvh - 76px));
+.anot-janela{position:fixed;inset:0;margin:auto;z-index:65;display:flex;flex-direction:column;width:min(1100px,calc(100vw - 48px));height:min(820px,calc(100dvh - 48px));
   overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-floating);
-  transform-origin:calc(100% - 140px) 0;animation:anot-abre .18s cubic-bezier(.2,.8,.2,1);}
-@keyframes anot-abre{from{opacity:0;transform:scale(.96) translateY(-6px);}to{opacity:1;transform:none;}}
+  animation:anot-abre .18s cubic-bezier(.2,.8,.2,1);}
+@keyframes anot-abre{from{opacity:0;transform:scale(.97);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){.anot-janela{animation:none;}}
 html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-janela-topo{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 14px;border-bottom:1px solid var(--border);}
