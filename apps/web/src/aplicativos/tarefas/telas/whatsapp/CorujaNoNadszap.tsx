@@ -4,7 +4,7 @@
 // "coloca uma coruja azul… várias corujinhas de cores diferentes representando os clientes": a do cliente troca de cor a cada
 // rodada, azul, verde, roxa e laranja; a da equipe fica no vermelho do nads).
 // Em loop, sem texto: a da esquerda (o cliente) digita e manda um "?"; o balão voa até a da direita (a equipe), que leva um susto
-// com o "1", digita e devolve um ✓; a do cliente pula feliz e solta coraçõezinhos.
+// com o "1", digita e devolve um ✓; a do cliente pula feliz e responde com um 👍 num balãozinho.
 import { Coruja } from '../inicio/partes/CorujaDoAviso';
 
 const VERMELHO = '#B0262D';
@@ -72,11 +72,12 @@ export function CorujaNoNadszap() {
           <path d="M192 72 l4 6 l-9 -4 Z" fill={VERMELHO} />
           <path d="M178 65 l4 4 l8 -8" stroke="#fff" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </g>
-        {/* os coraçõezinhos do cliente feliz */}
-        <g className="cjz-coracoes" fill="#E84852" transform="translate(4 -28)">
-          <path className="cjz-cor cjz-cor-1" d="M60 30 c-3 -5 -10 -2 -8 3 c1 3 8 8 8 8 c0 0 7 -5 8 -8 c2 -5 -5 -8 -8 -3 Z" />
-          <path className="cjz-cor cjz-cor-2" d="M88 22 c-2 -4 -8 -1.5 -6.5 2.5 c1 2.5 6.5 6.5 6.5 6.5 c0 0 5.5 -4 6.5 -6.5 c1.5 -4 -4.5 -6.5 -6.5 -2.5 Z" />
-          <path className="cjz-cor cjz-cor-3" d="M36 20 c-2 -3.5 -7 -1.5 -5.5 2 c.8 2 5.5 5.5 5.5 5.5 c0 0 4.7 -3.5 5.5 -5.5 c1.5 -3.5 -3.5 -5.5 -5.5 -2 Z" />
+        {/* o cliente feliz responde com um 👍 num balãozinho (21/12/2026, Vitor: "ao invés de um coraçãozinho, um balãozinho com o emoji de joia") */}
+        <g className="cjz-cor cjz-joia">
+          <rect x="60" y="2" width="30" height="24" rx="9" fill="#fff" stroke="#D9D4CC" strokeWidth="1.5" />
+          <path d="M66 24.5 l-5 8 l11 -6.5 Z" fill="#fff" stroke="#D9D4CC" strokeWidth="1.5" strokeLinejoin="round" />
+          <rect x="62" y="20" width="12" height="5" fill="#fff" />
+          <text x="75" y="20" textAnchor="middle" fontSize="15">👍</text>
         </g>
       </svg>
     </div>
