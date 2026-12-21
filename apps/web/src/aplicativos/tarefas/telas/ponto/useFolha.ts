@@ -25,14 +25,19 @@ export function useFolha() {
   const [comFuturos, setComFuturos] = useState(false);
   const [aberto, setAberto] = useState({ pessoa: '', data: '' });
   const [diaEscolhido, setDiaEscolhido] = useState('');
-  const mesNaUrl = params.get('mes') || '', mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesNaUrl) ? mesNaUrl : (cadastro.importadoAte || hojeIso()).slice(0, 7);
+  // o mês que abre: o do endereço; sem ele, o da última importação do relógio, ou o de hoje quando alguém já bateu o ponto pelo
+  // nads neste mês e o relógio ainda não chegou nele (21/12/2026: a Folha abria em julho e a batida de hoje "não foi")
+  const mesNaUrl = params.get('mes') || '', urlValida = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesNaUrl);
+  const mesDoRelogio = (cadastro.importadoAte || hojeIso()).slice(0, 7), mesDeHoje = hojeIso().slice(0, 7);
+  const nadsDeHoje = vm.carregado && !urlValida && mesDoRelogio < mesDeHoje ? repo.doNads(mesDeHoje, cadastro.funcionarios) : null;
+  const mes = urlValida ? mesNaUrl : nadsDeHoje?.valor.length ? mesDeHoje : mesDoRelogio;
   const de = params.get('de') || '', ate = params.get('ate') || '';
   const livre = DATA.test(de) && DATA.test(ate) && de <= ate && p.diasEntre(de, ate) <= 92;
   const periodo: p.PeriodoDoPonto = livre ? { inicio: de, fim: ate } : { inicio: mes + '-01', fim: p.ultimoDiaDoMes(mes) };
   const lidos = new Map(vm.carregado ? p.mesesDoPeriodo(periodo).map(m => [m, repo.mes(m)] as const) : []);
   // as batidas de quem bate pelo nads (17/12/2026, meio período) entram como se viessem do relógio
   const doNads = vm.carregado ? p.mesesDoPeriodo(periodo).map(m => repo.doNads(m, cadastro.funcionarios)) : [];
-  const carregado = vm.carregado && [...lidos.values(), ...doNads].every(m => m.carregado);
+  const carregado = vm.carregado && (!nadsDeHoje || nadsDeHoje.carregado) && [...lidos.values(), ...doNads].every(m => m.carregado);
   useCarregando(!carregado);
   const juntos = p.juntarBatidasDoNads(Object.fromEntries([...lidos].map(([m, l]) => [m, l.valor])), cadastro, doNads.flatMap(l => l.valor));
   const doMes = (m: string) => juntos[m];
