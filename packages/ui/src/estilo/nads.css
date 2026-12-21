@@ -1134,6 +1134,14 @@ table.vc-tabela .vc-mut{color:var(--ink-muted);max-width:180px;overflow:hidden;t
 .bandeira-nome{font-size:var(--fs-14);font-weight:600;}
 .bandeira-marca{position:absolute;top:8px;right:8px;display:none;color:var(--accent);}
 .bandeira-marca svg{width:16px;height:16px;}
+/* as bandeiras no Cadastro da empresa (21/12/2026: "deixa com as logos das bandeiras"): os mesmos cartões, menores */
+.bandeira-grid.compacta{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:440px;}
+.bandeira-grid.compacta .bandeira-opcao{width:62px;min-width:0;}
+.bandeira-grid.compacta .bandeira-opcao{padding:10px 6px 8px;gap:4px;}
+.bandeira-grid.compacta .bandeira-logo{height:24px;}
+.bandeira-grid.compacta .bandeira-logo svg,.bandeira-grid.compacta .bandeira-logo img{height:16px;max-width:52px;}
+.bandeira-grid.compacta .bandeira-nome{font-size:11px;}
+.bandeira-grid.compacta .bandeira-marca{top:4px;right:4px;}
 .bandeira-opcao.on .bandeira-marca{display:block;}
 .arquivo-lista{display:flex;flex-direction:column;gap:6px;margin-top:12px;}
 .arquivo-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);}
@@ -9810,6 +9818,9 @@ td.sci-mp-tirar{text-align:center;padding-left:4px;padding-right:8px;}
 .cad-particularidades-parte[open] > .cad-particularidades-grupo .cad-particularidades-seta{transform:rotate(90deg);}
 .cad-particularidades-parte[open] > .cad-particularidades-grupo{border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;}
 .cad-particularidades-corpo{padding:4px 14px 8px;}
+/* sem o dropdown (a novidade 'particularidades-abertas'; 21/12/2026): o título fixo em cima, sem a seta nem o hover */
+.cad-particularidades-parte.aberta > .cad-particularidades-grupo{margin:0;cursor:default;border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;}
+.cad-particularidades-parte.aberta > .cad-particularidades-grupo:hover{background:none;}
 /* o SCI em primeiro, com a logo dele no título */
 .cad-sci-titulo{display:inline-flex;align-items:center;gap:8px;}
 /* o SCI sem a linha divisória do título, com o espaço antes dos dropdowns */

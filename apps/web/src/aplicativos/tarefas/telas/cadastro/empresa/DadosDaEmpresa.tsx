@@ -8,7 +8,7 @@
 //     Fiscal (29/10/2026: segmento, monofásico, ICMS-ST, antecipação, DIFAL, retenções, benefício, parcelamento…).
 // Cada opção numa linha solta (ConfigLinha): o nome, a descrição curta e o controle à direita.
 import { empresas } from '@nads/core';
-import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LOGOS_BANDEIRAS, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNovidade } from '../../../../../comum/novidades';
@@ -389,14 +389,20 @@ export function ParametrosContabeis({ rota }: { rota: string }) {
             no cadastro da empresa"): só com a maquininha ligada, como o relatório da liquidação */}
         {comBandeiras && vm.vendeNoCartao === true && (
           <ConfigLinha titulo="Bandeiras">
-            <span style={{ display: 'inline-flex', gap: 16, flexWrap: 'wrap' }}>
-              {empresas.cadastro.BANDEIRAS_DO_CARTAO.map(b => (
-                <label key={b.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={vm.bandeirasDoCartao.includes(b.id)} onChange={e => vm.marcarBandeiraDoCartao(b.id, e.target.checked)} />
-                  {b.nome}
-                </label>
-              ))}
-            </span>
+            {/* as logos, como na etapa (21/12/2026: "deixa com as logos das bandeiras") */}
+            <div className="bandeira-grid compacta">
+              {empresas.cadastro.BANDEIRAS_DO_CARTAO.map(b => {
+                const marcada = vm.bandeirasDoCartao.includes(b.id);
+                return (
+                  <label key={b.id} className={'bandeira-opcao' + (marcada ? ' on' : '')}>
+                    <input type="checkbox" className="sr-only" checked={marcada} onChange={e => vm.marcarBandeiraDoCartao(b.id, e.target.checked)} />
+                    <span className="bandeira-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGOS_BANDEIRAS[b.id] }} />
+                    <span className="bandeira-nome">{b.nome}</span>
+                    <span className="bandeira-marca"><Icone nome="check" /></span>
+                  </label>
+                );
+              })}
+            </div>
           </ConfigLinha>
         )}
         {/* o Creditor (Vitor, 08/10/2026): a empresa recebe liquidação de cobrança do banco (CRÉD.LIQ.COBRANÇA) */}

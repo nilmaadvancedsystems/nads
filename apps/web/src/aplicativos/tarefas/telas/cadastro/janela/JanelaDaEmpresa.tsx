@@ -13,13 +13,24 @@ import { ParcelamentosDaEmpresa } from '../fiscal/ParcelamentosDaEmpresa';
 import { HistoricoCadastro } from '../historico/HistoricoCadastro';
 import { ObrigacoesDaEmpresa } from '../obrigacoes/ObrigacoesDaEmpresa';
 import { PlanoDeContas } from '../plano/PlanoDeContas';
+import { useNovidade } from '../../../../../comum/novidades';
 import { useJanelaDaEmpresa } from './useJanelaDaEmpresa';
 import { SenhasNoCadastro } from '../../senhas/SenhasNoCadastro';
 import { CodigoDoSimplesNoCadastro } from '../../senhas/CodigoDoSimplesNoCadastro';
 import { LinkDoClienteNaEmpresa } from '../../area-cliente/LinkDoClienteNaEmpresa';
 
-/** Uma parte das Particularidades (o Contábil, o Fiscal) que abre e fecha no clique do título; começa fechada. */
+/**
+ * Uma parte das Particularidades (o Contábil, o Fiscal) que abre e fecha no clique do título; começa fechada. Com a novidade
+ * 'particularidades-abertas' (21/12/2026: "deixa sem o dropdown, nao gostei"), sempre aberta, com o título em cima.
+ */
 function DropdownDasParticularidades({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const aberta = useNovidade('particularidades-abertas');
+  if (aberta) return (
+    <section className="cad-particularidades-parte aberta">
+      <h3 className="cad-particularidades-grupo">{titulo}</h3>
+      <div className="cad-particularidades-corpo">{children}</div>
+    </section>
+  );
   return (
     <details className="cad-particularidades-parte">
       <summary className="cad-particularidades-grupo"><Icone nome="chevronRight" className="cad-particularidades-seta" />{titulo}</summary>
