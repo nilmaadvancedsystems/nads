@@ -8,7 +8,9 @@ import { useState } from 'react';
 import { lerExtratoForaDaTela } from '../../casca/leitorForaDaTela';
 import workerPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { useNovidade } from '../../../../../../comum/novidades';
+import { comExtratosDeTeste, extratoDeTeste } from '../../casca/dadosDeTeste';
 import { transacoesDa, useSessao, type ArquivoExtrato } from '../../casca/sessao';
+import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export interface FalhaArquivo { nome: string; motivo: string }
 
@@ -67,6 +69,14 @@ export function useExtrato(b: cz.IdBandeira) {
     if (lidos.length) andamento.terminar(lidos.length === 1 ? 'Extrato lido' : lidos.length + ' extratos lidos', lidos.reduce((t, a) => t + a.transacoes.length, 0).toLocaleString('pt-BR') + ' lançamentos');
     else andamento.desistir();
   }
+
+  // o ⚡ do modo desenvolvedor (21/12/2026): o extrato desta bandeira, o de todas, ou tudo até os Totais
+  const tudo = useTudoDeTeste('totais');
+  useTesteDaTela([
+    { id: 'extrato', rotulo: 'Extrato de teste da ' + rotulo, fazer: () => mudarDados(d => ({ arquivos: [extratoDeTeste(b, s.meses)], conta: d.conta || '11301' })) },
+    ...(s.estado.bandeiras.length > 1 ? [{ id: 'todos', rotulo: 'Extratos de teste em todas as bandeiras', fazer: () => s.mudar(e => comExtratosDeTeste(e, s.meses)) }] : []),
+    tudo,
+  ]);
 
   async function continuar() {
     const conta = dados.conta.trim();

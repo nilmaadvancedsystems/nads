@@ -8,7 +8,7 @@ import { razaoSocialDoDocumento } from './razaoSocial';
 import { receitaDoDocumento } from './receitaNoCadastro';
 import { BANCOS_CONHECIDOS, bancosDaEmpresa, idDaConta, rotuloDaConta, type BancoDaEmpresa } from '../bancos';
 import {
-  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ResponsavelAte, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
+  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type BandeiraDoCartao, BANDEIRAS_DO_CARTAO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ResponsavelAte, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
   type AjusteDaEtapa, type AjustesDasEtapas, type RegimeDesde, type SetorDoAjuste,
   type DadosManuaisDaEmpresa, type InativacaoDaEmpresa, type LembreteDaEmpresa, type PlanoDoSci, type ParametrosDoFiscal, type SegmentoFiscal, MAX_TEXTO_DO_FISCAL, PARAMETROS_FISCAIS, SEGMENTOS_FISCAIS,
 } from './tipos';
@@ -313,6 +313,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...(typeof doc.credLiquidacao === 'boolean' ? { credLiquidacao: doc.credLiquidacao } : {}),
     ...(inativacaoDoDocumento(doc.inativa) ? { inativa: inativacaoDoDocumento(doc.inativa) as InativacaoDaEmpresa } : {}),
     ...relatoriosDoDocumento(doc.relatoriosDeLiquidacao),
+    ...bandeirasDoDocumento(doc.bandeirasDoCartao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
       ...(typeof doc.sciDesde === 'string' && COMPETENCIA.test(doc.sciDesde) ? { sciDesde: doc.sciDesde } : {}) } : {}),
@@ -349,6 +350,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(typeof c.credLiquidacao === 'boolean' ? { credLiquidacao: c.credLiquidacao } : {}),
     ...(c.inativa ? { inativa: c.inativa } : {}),
     ...(c.relatoriosDeLiquidacao ? { relatoriosDeLiquidacao: c.relatoriosDeLiquidacao } : {}),
+    ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
     ...(c.manual && Object.keys(c.manual).length ? { manual: { ...c.manual } } : {}),
@@ -1165,6 +1167,21 @@ export function definirRelatorioDeLiquidacao(c: CadastroDaEmpresa, banco: BancoD
   const novos = BANCOS_DO_RELATORIO.map(b => b.id).filter(id => (id === banco ? marcado : atual.includes(id)));
   const nome = BANCOS_DO_RELATORIO.find(b => b.id === banco)?.nome || banco;
   return registrar({ ...c, relatoriosDeLiquidacao: novos }, por, agora, 'Relatório de liquidação (Creditor)', nome + (marcado ? ': sim' : ': não'));
+}
+
+/** As bandeiras da maquininha, do documento (só as conhecidas, na ordem da grade, sem repetir). */
+function bandeirasDoDocumento(v: unknown): Pick<CadastroDaEmpresa, 'bandeirasDoCartao'> {
+  if (!Array.isArray(v)) return {};
+  return { bandeirasDoCartao: BANDEIRAS_DO_CARTAO.map(b => b.id).filter(id => v.includes(id)) };
+}
+
+/** Marca ou desmarca uma bandeira da maquininha (a etapa Vendas no cartão). Registra no histórico. */
+export function definirBandeiraDoCartao(c: CadastroDaEmpresa, bandeira: BandeiraDoCartao, marcada: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const atual = c.bandeirasDoCartao || [];
+  if (atual.includes(bandeira) === marcada) return c;
+  const novas = BANDEIRAS_DO_CARTAO.map(b => b.id).filter(id => (id === bandeira ? marcada : atual.includes(id)));
+  const nome = BANDEIRAS_DO_CARTAO.find(b => b.id === bandeira)?.nome || bandeira;
+  return registrar({ ...c, bandeirasDoCartao: novas }, por, agora, 'Bandeiras da maquininha', nome + (marcada ? ': sim' : ': não'));
 }
 
 /** A escolha do lembrete gravada no banco, conferida; a torta fica de fora (= como o escritório). */

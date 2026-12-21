@@ -8,9 +8,10 @@ export type IdEtapa = 'bandeiras' | `extrato-${cz.IdBandeira}` | 'notas' | 'cont
 
 export interface Etapa { id: IdEtapa; rotulo: string; titulo: string; icone: NomeIcone; grupo: number; bandeira?: cz.IdBandeira }
 
-export function etapas(bandeiras: cz.IdBandeira[]): Etapa[] {
+/** comEscolha = false: as bandeiras vêm do Cadastro da empresa (a novidade 'bandeiras-no-cadastro'), sem a tela de escolher. */
+export function etapas(bandeiras: cz.IdBandeira[], comEscolha = true): Etapa[] {
   return [
-    { id: 'bandeiras', rotulo: 'Bandeiras', titulo: 'Bandeiras', icone: 'cartao', grupo: 1 },
+    ...(comEscolha ? [{ id: 'bandeiras' as IdEtapa, rotulo: 'Bandeiras', titulo: 'Bandeiras', icone: 'cartao' as NomeIcone, grupo: 1 }] : []),
     ...bandeiras.map(b => ({ id: ('extrato-' + b) as IdEtapa, rotulo: cz.bandeira(b).rotulo, titulo: 'Extrato da ' + cz.bandeira(b).rotulo, icone: 'fileText' as NomeIcone, grupo: 2, bandeira: b })),
     { id: 'notas', rotulo: 'Notas fiscais', titulo: 'Notas fiscais', icone: 'fileText', grupo: 3 },
     { id: 'contas', rotulo: 'Contas contábeis', titulo: 'Contas contábeis', icone: 'hash', grupo: 3 },

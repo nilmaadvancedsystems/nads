@@ -272,6 +272,13 @@ export function useDadosDaEmpresa(rota: string) {
       const novo = empresas.cadastro.definirRelatorioDeLiquidacao(c.cadastro, banco, marcado, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },
+    /** as bandeiras da maquininha (Vitor, 21/12/2026): a etapa Vendas no cartão pede o extrato de cada uma */
+    bandeirasDoCartao: c.cadastro.bandeirasDoCartao || [],
+    marcarBandeiraDoCartao(bandeira: empresas.cadastro.BandeiraDoCartao, marcada: boolean) {
+      if (c.carregando) return;
+      const novo = empresas.cadastro.definirBandeiraDoCartao(c.cadastro, bandeira, marcada, c.por, new Date());
+      if (novo !== c.cadastro) c.salvar(novo);
+    },
     /** o escritório emite nota de honorário para a empresa (Vitor, 07/10/2026): decide o que a etapa Honorários pede */
     emiteNotaHonorario: c.cadastro.emiteNotaHonorario ?? null,
     definirNotaDeHonorario(sim: boolean) {

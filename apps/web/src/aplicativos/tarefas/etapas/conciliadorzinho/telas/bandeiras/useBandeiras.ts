@@ -4,6 +4,7 @@ import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useAbrirEtapa, useSessao } from '../../casca/sessao';
+import { useTesteDaTela } from '../../casca/useTesteDaTela';
 
 export function useBandeiras() {
   const s = useSessao();
@@ -25,6 +26,9 @@ export function useBandeiras() {
     toast('Bandeiras selecionadas: ' + codigos.map(c => cz.bandeira(c).rotulo).join(', '));
     abrir(('extrato-' + codigos[0]) as `extrato-${cz.IdBandeira}`, codigos);
   }
+
+  // o ⚡ do modo desenvolvedor (21/12/2026): marca a Cielo e a Getnet
+  useTesteDaTela([{ id: 'bandeiras', rotulo: 'Bandeiras de teste (Cielo e Getnet)', fazer: () => setMarcadas(['cielo', 'getnet']) }]);
 
   return {
     opcoes: cz.BANDEIRAS.map(b => ({ ...b, marcada: marcadas.includes(b.id) })),

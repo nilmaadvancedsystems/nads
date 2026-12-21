@@ -4,9 +4,12 @@
 // runTotalsValidation (~L1717: se não bater, refaz uma vez; se ainda não bater, pede os arquivos de novo).
 import { conciliadorzinho as cz } from '@nads/core';
 import { conciliarTudo, useSessao } from '../../casca/sessao';
+import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export function useTotais() {
   const s = useSessao();
+  // o ⚡ do modo desenvolvedor (21/12/2026): refaz tudo com os dados de teste
+  useTesteDaTela([useTudoDeTeste('totais')]);
   let r = s.estado.resultado;
   // refaz do zero uma vez, como o original, antes de desistir
   if (r && !r.conferencia.ok) r = conciliarTudo(s.estado);

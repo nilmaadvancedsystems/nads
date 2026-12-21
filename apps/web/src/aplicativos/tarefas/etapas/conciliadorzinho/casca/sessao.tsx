@@ -68,6 +68,8 @@ export function conciliarTudo(e: Estado): ResultadoConciliacao {
 
 interface Sessao {
   empresa: { nome: string; codigo: number | null };
+  /** as bandeiras vêm do Cadastro da empresa (a novidade 'bandeiras-no-cadastro'): sem a tela de escolher */
+  doCadastro: boolean;
   /** os meses ('aaaa-mm') do período da Tarefa: o que o botão Vitor das vendas puxa */
   meses: readonly string[];
   rota: string;
@@ -102,11 +104,16 @@ export function useSessao(): Sessao {
 }
 
 // dentro da etapa Vendas no cartão da Tarefa (Vitor, 06/11/2026): a etapa aberta fica aqui, sem endereço próprio
-export function SessaoProvider({ empresa, rota, meses = [], children }: { empresa: { nome: string; codigo: number | null }; rota: string; meses?: readonly string[]; children: ReactNode }) {
-  const [etapa, setEtapa] = useState<IdEtapa>('bandeiras');
+// bandeiras = as do Cadastro da empresa (a novidade 'bandeiras-no-cadastro'; Vitor, 21/12/2026): a sessão já começa com elas, no
+// extrato da primeira, sem a tela Bandeiras; sem (undefined), como antes, a pessoa escolhe na primeira tela
+export function SessaoProvider({ empresa, rota, meses = [], bandeiras, children }: { empresa: { nome: string; codigo: number | null }; rota: string; meses?: readonly string[]; bandeiras?: readonly cz.IdBandeira[]; children: ReactNode }) {
+  const doCadastro = !!bandeiras;
+  const inicial = useMemo<Estado>(() => (bandeiras ? comBandeiras(INICIAL, bandeiras) : INICIAL), [bandeiras]);
+  const primeira = useCallback((e: Estado): IdEtapa => etapas(e.bandeiras, !doCadastro)[0].id, [doCadastro]);
+  const [etapa, setEtapa] = useState<IdEtapa>(() => primeira(inicial));
   const { toast } = useRetorno();
-  const [estado, setEstado] = useState<Estado>(INICIAL);
-  const lista = useMemo(() => etapas(estado.bandeiras), [estado.bandeiras]);
+  const [estado, setEstado] = useState<Estado>(inicial);
+  const lista = useMemo(() => etapas(estado.bandeiras, !doCadastro), [estado.bandeiras, doCadastro]);
   const indice = useCallback((id: IdEtapa) => lista.findIndex(x => x.id === id), [lista]);
 
   const abrir = useCallback((id: IdEtapa, lst: Etapa[] = lista) => {
@@ -140,21 +147,29 @@ export function SessaoProvider({ empresa, rota, meses = [], children }: { empres
   useEffect(() => { aquecerLeitor(); return fecharLeitor; }, []);
 
   const s: Sessao = {
-    empresa, meses, rota, etapa, lista, estado, acompanhar,
+    empresa, doCadastro, meses, rota, etapa, lista, estado, acompanhar,
     mudar: f => setEstado(f),
     irPara, podeAbrir, definirEtapa: setEtapa,
     proxima: () => { const i = indice(etapa); if (i >= 0 && i < lista.length - 1) abrir(lista[i + 1].id); },
     anterior: () => { const i = indice(etapa); if (i > 0) abrir(lista[i - 1].id); },
-    recomecar: () => { setEstado(INICIAL); setEtapa('bandeiras'); },
+    recomecar: () => { setEstado(inicial); setEtapa(primeira(inicial)); },
   };
   return <Ctx.Provider value={s}>{children}<AndamentoDaLeitura a={andamento} fechar={fecharAndamento} /></Ctx.Provider>;
+}
+
+/** O estado com estas bandeiras, na ordem da grade (extratos e contas começam do zero; a conciliação feita sai). */
+export function comBandeiras(e: Estado, bandeiras: readonly cz.IdBandeira[]): Estado {
+  const codigos = cz.BANDEIRAS.map(b => b.id).filter(id => bandeiras.includes(id));
+  const dados: Partial<Record<cz.IdBandeira, DadosBandeira>> = {};
+  for (const c of codigos) dados[c] = { arquivos: [], conta: '' };
+  return { ...e, bandeiras: codigos, dados, resultado: null, alcancada: 0 };
 }
 
 /** Abre uma etapa de uma lista nova (depois de trocar as bandeiras, a lista muda na mesma hora). */
 export function useAbrirEtapa() {
   const s = useSessao();
   return (id: IdEtapa, bandeiras: cz.IdBandeira[]) => {
-    const i = etapas(bandeiras).findIndex(x => x.id === id);
+    const i = etapas(bandeiras, !s.doCadastro).findIndex(x => x.id === id);
     s.mudar(e => ({ ...e, alcancada: Math.max(e.alcancada, i) }));
     s.definirEtapa(id);
   };

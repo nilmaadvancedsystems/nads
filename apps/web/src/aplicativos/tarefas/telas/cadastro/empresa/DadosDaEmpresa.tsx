@@ -11,6 +11,7 @@ import { empresas } from '@nads/core';
 import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useNovidade } from '../../../../../comum/novidades';
 import { copiarTexto } from '../../dp/copiarTexto';
 import { JanelaDaReceita } from './JanelaDaReceita';
 import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
@@ -358,6 +359,7 @@ export function AreaDoClienteDaEmpresa({ rota }: { rota: string }) {
 /** Contábil › Parâmetros: o que liga as etapas do Contábil. */
 export function ParametrosContabeis({ rota }: { rota: string }) {
   const vm = useDadosDaEmpresa(rota);
+  const comBandeiras = useNovidade('bandeiras-no-cadastro');
   useCarregando(vm.carregando);
   if (vm.carregando) return null;
   // ligado = Sim; desligado = Não (ou ainda não informado)
@@ -383,6 +385,20 @@ export function ParametrosContabeis({ rota }: { rota: string }) {
         <ConfigLinha titulo="Possui maquininha">
           {chave('vendeNoCartao', 'Possui maquininha')}
         </ConfigLinha>
+        {/* as bandeiras da maquininha (a novidade 'bandeiras-no-cadastro'; Vitor, 21/12/2026: "bandeiras, eu acho que deveria estar
+            no cadastro da empresa"): só com a maquininha ligada, como o relatório da liquidação */}
+        {comBandeiras && vm.vendeNoCartao === true && (
+          <ConfigLinha titulo="Bandeiras">
+            <span style={{ display: 'inline-flex', gap: 16, flexWrap: 'wrap' }}>
+              {empresas.cadastro.BANDEIRAS_DO_CARTAO.map(b => (
+                <label key={b.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={vm.bandeirasDoCartao.includes(b.id)} onChange={e => vm.marcarBandeiraDoCartao(b.id, e.target.checked)} />
+                  {b.nome}
+                </label>
+              ))}
+            </span>
+          </ConfigLinha>
+        )}
         {/* o Creditor (Vitor, 08/10/2026): a empresa recebe liquidação de cobrança do banco (CRÉD.LIQ.COBRANÇA) */}
         <ConfigLinha titulo="Liquidação de cobrança (Creditor)">
           {chave('credLiquidacao', 'Liquidação de cobrança')}

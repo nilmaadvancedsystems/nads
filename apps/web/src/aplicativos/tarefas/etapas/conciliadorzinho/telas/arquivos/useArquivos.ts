@@ -7,6 +7,7 @@ import { conciliadorzinho as cz } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { roboDePcDoUsuario } from '../../../../dados/notasDoFiscal.firestore';
 import { useSessao } from '../../casca/sessao';
+import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export interface ArquivoPronto { nome: string; bytes?: Uint8Array; texto?: string; tipo: string }
 
@@ -18,6 +19,8 @@ const CSV = 'text/csv';
 
 export function useArquivos() {
   const s = useSessao();
+  // o ⚡ do modo desenvolvedor (21/12/2026): refaz tudo com os dados de teste
+  useTesteDaTela([useTudoDeTeste('arquivos')]);
   const r = s.estado.resultado;
   const c = s.estado.contas;
   const contas: cz.Contas = { vendas: c.vendas, taxas: c.taxas, caixaPadrao: !!c.caixaPadrao, caixa: c.caixa };

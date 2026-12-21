@@ -18,6 +18,11 @@ export function useCascaConciliador() {
     if (ok) { s.recomecar(); toast('Processo cancelado.'); }
   }
 
+  // sem bandeira no Cadastro (a novidade 'bandeiras-no-cadastro'): só o aviso, sem as abas
+  if (s.doCadastro && !s.estado.bandeiras.length) {
+    return { titulo: 'Bandeiras da maquininha', etapaDeTotal: '', abas: [], onAba: () => {}, temArquivos: false, cancelar };
+  }
+
   return {
     titulo: atual ? atual.titulo : '',
     etapaDeTotal: 'Etapa ' + n + ' de ' + s.lista.length,

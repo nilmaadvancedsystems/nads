@@ -223,6 +223,10 @@ export const NOVIDADES = {
    *  do holerite sem comprovante, e o Salários no Caixa, que lança os já pagos ("vc mesmo cria o lançamento replicando os salários
    *  pagos com o caixa"): só no dev */
   'holerite-com-baixa': { desde: '17/12/2026', aprovada: false },
+  /** as bandeiras da maquininha no Cadastro da empresa (Parâmetros › Receitas, com o Possui maquininha), e a etapa Vendas no cartão
+   *  sem a tela Bandeiras, com a conta de cada bandeira puxada do balancete (Vitor, 21/12/2026: "bandeiras, eu acho que deveria estar
+   *  no cadastro da empresa, pode tirar daqui"; "Conta contabil da bandeira, ja tem no balancete, ja puxa isso de uma vez"): só no dev */
+  'bandeiras-no-cadastro': { desde: '21/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

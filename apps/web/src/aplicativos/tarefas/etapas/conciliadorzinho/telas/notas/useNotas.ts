@@ -5,7 +5,9 @@ import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { lerVendasForaDaTela } from '../../casca/leitorForaDaTela';
-import { todasTransacoes, useSessao, type Acompanhamento, type ArquivoVendas } from '../../casca/sessao';
+import { comExtratosDeTeste, notasDeTeste } from '../../casca/dadosDeTeste';
+import { todasTransacoes, useSessao, type Acompanhamento, type ArquivoVendas, type Estado } from '../../casca/sessao';
+import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export interface AvisoNotas { titulo: string; texto: string; outroArquivo?: boolean }
 
@@ -66,6 +68,21 @@ export function useNotas() {
     });
     if (ok) seguirCom(arq, mesesCartao, comuns);
   }
+
+  // o ⚡ do modo desenvolvedor (21/12/2026): as notas do cartão de teste (sem extrato ainda, o extrato de teste vem junto)
+  const notas = (comSobras: boolean) => () => {
+    setAviso(null); largar();
+    s.mudar(e => {
+      const base: Estado = todasTransacoes(e).length ? e : comExtratosDeTeste(e, s.meses);
+      return { ...base, vendas: notasDeTeste(base, comSobras), mesesPermitidos: null, excluidos: [] };
+    });
+  };
+  const tudo = useTudoDeTeste('totais');
+  useTesteDaTela([
+    { id: 'notas', rotulo: 'Notas de teste (todas batendo com o cartão)', fazer: notas(false) },
+    { id: 'sobras', rotulo: 'Notas de teste com vendas do cartão sem nota', fazer: notas(true) },
+    tudo,
+  ]);
 
   return {
     aceitar: cz.EXTENSOES_VENDAS.join(','),
