@@ -105,6 +105,11 @@ export interface AtendimentoComProtocolo {
    * quem já recebeu como dono); some depois, e fica nos passos
    */
   passagem?: { nota: string; por: string; em: string; devolvido?: boolean };
+  /**
+   * o que o cliente quer, um item por assunto (21/12/2026, o dono: "quero que quando a pessoa vai assumir ele dê um resumo do que
+   * o cliente quer"): a lista que a IA passou para a equipe, ou o motivo do robô; quem vai aceitar vê antes de assumir
+   */
+  pedido?: string[];
   encerradoEm?: string;
   encerradoPor?: string;
   motivo?: MotivoDoEncerramento;
@@ -193,6 +198,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     responsaveis: uids(a.responsaveis), passos,
     ...(texto(aceito.uid) ? { aceitoPor: { uid: texto(aceito.uid), nome: texto(aceito.nome), em: texto(aceito.em) } } : {}),
     ...(texto(passagem.nota) ? { passagem: { nota: texto(passagem.nota).slice(0, MAX_NOTA_DE_PASSAGEM), por: texto(passagem.por), em: texto(passagem.em), ...(passagem.devolvido === true ? { devolvido: true } : {}) } } : {}),
+    ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
     ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
     ...(a.resultado === 'nao-concluido' ? {
@@ -205,6 +211,24 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
 }
 
 const comPasso = (a: AtendimentoComProtocolo, p: PassoDoProtocolo): PassoDoProtocolo[] => [...a.passos, p].slice(-MAX_PASSOS);
+
+/** o resumo do pedido: até 8 itens de até 200 letras, sem repetir */
+export const MAX_ITENS_DO_PEDIDO = 8;
+function itensDoPedido(v: unknown): string[] {
+  const vistos = new Set<string>();
+  return (Array.isArray(v) ? v : []).map(x => texto(x).replace(/\s+/g, ' ').slice(0, 200)).filter(x => {
+    const k = x.toLowerCase();
+    if (!x || vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  }).slice(-MAX_ITENS_DO_PEDIDO);
+}
+
+/** O atendimento com mais itens no resumo do pedido (o cliente pediu mais coisas com o protocolo aberto: somam). */
+export function comPedido(a: AtendimentoComProtocolo, itens: readonly string[]): AtendimentoComProtocolo {
+  const pedido = itensDoPedido([...(a.pedido || []), ...itens]);
+  return pedido.length ? { ...a, pedido } : a;
+}
 
 /** O atendimento novo. */
 export function atendimentoAberto(protocolo: string, setor: SetorQueResponde, responsaveis: readonly string[], agora: Date, por = 'robô'): AtendimentoComProtocolo {

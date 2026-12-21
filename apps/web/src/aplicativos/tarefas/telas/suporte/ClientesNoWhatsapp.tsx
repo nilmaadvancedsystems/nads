@@ -5,7 +5,7 @@ import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
-import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem, podeIa } from './AtendimentoDoZap';
+import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem, PedidoDoCliente, podeIa } from './AtendimentoDoZap';
 import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
@@ -514,6 +514,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       </header>
       <FaixaDoProtocolo c={c} vm={vm} abrir={setJanela} />
       <NotaDePassagem c={c} vm={vm} />
+      <PedidoDoCliente c={c} />
       {fixadas.length > 0 && (
         <div className="zap-fixada">
           <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span><ComEmojis texto={fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto} /></span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>

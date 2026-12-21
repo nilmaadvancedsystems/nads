@@ -178,6 +178,7 @@ function lerAtendimento(v) {
 			em: texto$2(passagem.em),
 			...passagem.devolvido === true ? { devolvido: true } : {}
 		} } : {},
+		...itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {},
 		...texto$2(a.encerradoEm) ? { encerradoEm: texto$2(a.encerradoEm) } : {},
 		...texto$2(a.encerradoPor) ? { encerradoPor: texto$2(a.encerradoPor) } : {},
 		...a.motivo === "equipe" || a.motivo === "sem-resposta" ? { motivo: a.motivo } : {},
@@ -192,6 +193,23 @@ function lerAtendimento(v) {
 	};
 }
 const comPasso = (a, p) => [...a.passos, p].slice(-30);
+const MAX_ITENS_DO_PEDIDO = 8;
+function itensDoPedido(v) {
+	const vistos = /* @__PURE__ */ new Set();
+	return (Array.isArray(v) ? v : []).map((x) => texto$2(x).replace(/\s+/g, " ").slice(0, 200)).filter((x) => {
+		const k = x.toLowerCase();
+		if (!x || vistos.has(k)) return false;
+		vistos.add(k);
+		return true;
+	}).slice(-8);
+}
+function comPedido(a, itens) {
+	const pedido = itensDoPedido([...a.pedido || [], ...itens]);
+	return pedido.length ? {
+		...a,
+		pedido
+	} : a;
+}
 function atendimentoAberto(protocolo, setor, responsaveis, agora, por = "robô") {
 	const em = agora.toISOString();
 	return {
@@ -9254,6 +9272,7 @@ exports.MAX_ARQUIVO_RECEBIDO = MAX_ARQUIVO_RECEBIDO;
 exports.MAX_ATENDIMENTOS_ANTIGOS = MAX_ATENDIMENTOS_ANTIGOS;
 exports.MAX_EXPLICACAO_AO_CLIENTE = MAX_EXPLICACAO_AO_CLIENTE;
 exports.MAX_HISTORICO = MAX_HISTORICO;
+exports.MAX_ITENS_DO_PEDIDO = MAX_ITENS_DO_PEDIDO;
 exports.MAX_ITENS_DO_SABER = MAX_ITENS_DO_SABER;
 exports.MAX_ITENS_PARA_A_EQUIPE = MAX_ITENS_PARA_A_EQUIPE;
 exports.MAX_LETRAS_DA_LEGISLACAO = MAX_LETRAS_DA_LEGISLACAO;
@@ -9351,6 +9370,7 @@ exports.comCabecalho = comCabecalho;
 exports.comEvento = comEvento;
 exports.comHistorico = comHistorico;
 exports.comNomeDaPessoa = comNomeDaPessoa;
+exports.comPedido = comPedido;
 exports.comQuemDoPedido = comQuemDoPedido;
 exports.comQuemQuerFalar = comQuemQuerFalar;
 exports.contagemDeHoje = contagemDeHoje;

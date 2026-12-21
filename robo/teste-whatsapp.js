@@ -2156,6 +2156,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await pausaB();
     const a = W.lerAtendimento((db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {}).atendimento);
     igual('BUG-J honorários (a IA disse "dp"): o protocolo vai ao DP, não ao Contábil por causa da palavra "extrato"', a && a.setor, 'dp');
+    // 21/12/2026 ("quando a pessoa vai assumir, um resumo do que o cliente quer"): a lista da IA fica no protocolo
+    igual('o protocolo guarda o que o cliente quer (a lista da IA)', a && a.pedido, ['Valor do boleto de honorários diferente do combinado']);
   }
 
   // simulação: nada de verdade é gravado quando a IA chama a equipe
