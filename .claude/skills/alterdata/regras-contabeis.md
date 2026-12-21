@@ -192,3 +192,12 @@ Todos os serviços tomados levam o lançamento automático **527**, menos os da 
 - **Não preencher a conta no cadastro do lançamento automático**: o lado em branco é conta variável (nas coisas a prazo entra a do cliente ou fornecedor); com a conta no cadastro, fica só aquela.
 - Avisar quando o Caixa deixar o fornecedor devedor (a baixa sem o crédito da compra) ou quando o lançamento ficar ao contrário de um recebimento.
 - **Lote aberto não deixa alterar:** com o lote aberto e sem liberar, o lançamento fica "em uso" e o duplo clique na consulta só dá "Informação". Liberar o lote (nunca Fechar) antes de alterar pela consulta, ou alterar dentro do próprio lote (duplo clique no lançamento) e liberar.
+
+## Cliente credor: recebimento no Caixa que já está no banco (Vitor, 21/12/2026)
+
+"Tem vez que já tá conciliado com o banco, mas às vezes o Alterdata ou o usuário cria um lançamento no Caixa, por não ter identificado no banco, mas às vezes tá lá."
+
+- Cliente credor: compare os recebimentos **D Caixa (10101) / C cliente** com os **D banco / C cliente** da mesma venda.
+- O do banco fica. O do Caixa repetido sai, sem perguntar.
+- Apague com um `excluirVarios` por cliente, filtrando pelo CNPJ no período todo. Antes, puxe o Caixa com o mesmo filtro e confira que ele pega só os repetidos.
+- Na 429, em 12/2026: NIVALMAG, VITORIALUZ, ESEC e RAPEEDO. A venda de 50,00 da RAPEEDO foi recebida no Itaú e duas vezes no Caixa; os dois do Caixa saíram.
