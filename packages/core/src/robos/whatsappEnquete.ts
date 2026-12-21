@@ -68,6 +68,8 @@ export function opcaoVotada(opcoes: readonly OpcaoDaEnquete[], escolhidas: reado
 
 /** O que aparece na conversa do nads no lugar do número. */
 export const textoDoVoto = (rotulo: string): string => '📊 Votou: ' + rotulo;
+/** o que o cliente recebe logo depois de tocar numa opção do menu (21/12/2026) */
+export const textoDaEscolha = (rotulo: string): string => '✅ Você escolheu: *' + rotulo + '*';
 
 /** As enquetes guardadas sem as vencidas. */
 export function enquetesQueValem(guardadas: Record<string, EnqueteGuardada>, agora: number): Record<string, EnqueteGuardada> {

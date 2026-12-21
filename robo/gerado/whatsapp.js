@@ -3810,6 +3810,7 @@ function opcaoVotada(opcoes, escolhidas, hash) {
 	return ultima ? opcoes.find((o) => hash(o.rotulo) === ultima) ?? null : null;
 }
 const textoDoVoto = (rotulo) => "📊 Votou: " + rotulo;
+const textoDaEscolha = (rotulo) => "✅ Você escolheu: *" + rotulo + "*";
 function enquetesQueValem(guardadas, agora) {
 	return Object.fromEntries(Object.entries(guardadas || {}).filter(([, e]) => e && agora - Number(e.em) < 2592e5));
 }
@@ -8888,6 +8889,7 @@ exports.talvezEmoji = talvezEmoji;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;
 exports.tempoDigitando = tempoDigitando;
 exports.textoDaCobrancaDeDocumentos = textoDaCobrancaDeDocumentos;
+exports.textoDaEscolha = textoDaEscolha;
 exports.textoDaResposta = textoDaResposta;
 exports.textoDaRespostaDaTarefa = textoDaRespostaDaTarefa;
 exports.textoDasEmpresas = textoDasEmpresas;

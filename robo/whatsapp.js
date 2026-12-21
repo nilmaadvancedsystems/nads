@@ -850,7 +850,7 @@ async function votoRecebido(m) {
   }
   if (!escolhidas) { st.log('whatsapp: não decifrei o voto da enquete'); return null; }
   const op = W.opcaoVotada(e.opcoes, escolhidas, hashDoRotulo);
-  return op ? { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo } : null;
+  return op ? { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo, enquete: e.tipo } : null;
 }
 
 /** O número de teste só vale com a trava fechada (09/12/2026): liberado, ele é um número como outro qualquer. */
@@ -867,6 +867,9 @@ async function receber(m) {
   // conversa. Nada de guardar arquivo, esperar resposta, avisar no celular, transcrever, autoatendimento, avaliação ou aviso
   // do dia. Com a trava fechada os pedidos de teste vão a ele, e aí a resposta dele vale como a do cliente (o teste da trava).
   if (ehOEscritorio(r.numero)) { if (chaves.respostas && !chaves.liberado) await guardarResposta(r, agora); return; }
+  // 21/12/2026 ("depois que ele selecionar quero uma mensagem"): o toque na enquete do menu é confirmado na hora, antes da
+  // resposta do pedido (a da nota já tem o agradecimento)
+  if (r.voto && r.enquete === 'menu') await emOrdem(() => enviar(r.numero, { text: W.textoDaEscolha(r.voto) }, true)).catch(err => st.log('whatsapp: não confirmei a escolha:', err.message));
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
   contar({ tipo: 'mensagem', numero: r.numero });
