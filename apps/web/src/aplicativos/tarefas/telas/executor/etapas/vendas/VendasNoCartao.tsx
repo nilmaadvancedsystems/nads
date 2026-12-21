@@ -40,6 +40,11 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
           <LugarDasAcoes />
         </div>
       </header>
+      {/* o Salvar em cima, à esquerda (21/12/2026: "coloca ele do lado superior esquerdo... para seguir o padrao da UI") */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 16px' }}>
+        <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
+        {vm.falta && <span className="hint">{vm.falta}</span>}
+      </div>
       <p className="hint" style={{ margin: '0 0 16px' }}>Marque as bandeiras da maquininha desta empresa e a conta contábil de cada uma. Fica gravado no Cadastro da empresa para as próximas competências.</p>
       <div className="cfg-linhas">
         <div className="cfg-linha">
@@ -77,10 +82,6 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
             </div>
           );
         })}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 20 }}>
-        <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
-        {vm.falta && <span className="hint">{vm.falta}</span>}
       </div>
     </section>
   );
