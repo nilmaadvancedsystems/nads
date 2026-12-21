@@ -58,6 +58,12 @@ export interface PropsImportarNoAlterdata {
   /** só as marcas do Alterdata e do SCI, sem texto (o nome fica na dica) (Vitor, 21/12/2026: "coloca o icone do alterdata, e do sci" e "deixa so os icones"; os Arquivos do Vendas no cartão, fluxo novo) */
   marcas?: boolean;
   /**
+   * com as marcas (Vitor, 21/12/2026: "se for o botao vitor deixa vitor na frente, ficaria 3 botoes pra mim no caso, pq as vezes a
+   * pessoa nao tem o robo e tem que importar no layout alterdata"): o Excel da planilha no layout do Alterdata entre o robô e o
+   * SCI. Quem tem o robô vê [Alterdata Vitor] [Excel] [SCI]; quem não tem, [Excel] [SCI].
+   */
+  baixarExcel?: () => void;
+  /**
    * opcional (18/12/2026, TELA-2): onde o pedido com aoConcluir fica guardado até o robô terminar (no Infinitus, a empresa, o mês
    * e o banco). O nome do lote muda com as datas das linhas; sem isto, vale o lugar do lote.
    */
@@ -152,6 +158,18 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   // desligado (18/11/2026: "remove importar direto do alterdata e deixa so baixar a planilha por enquanto"): some das telas; onde o
   // botão juntava as duas saídas, fica só o Baixar a planilha (as outras telas já têm o Baixar ao lado)
   if (IMPORTAR_DESLIGADO) {
+    if (p.marcas && p.baixarExcel) {
+      return (
+        <span className="importar-alterdata">
+          <BotaoDoExcel baixar={p.baixarExcel} disabled={p.disabled} motivo={p.motivo} />
+          {paraOSci.ligado && (
+            <button type="button" className="icon-btn" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'Baixar para o SCI'} onClick={paraOSci.baixar}>
+              <MarcaDoSci /><span className="sr-only">Baixar para o SCI</span>
+            </button>
+          )}
+        </span>
+      );
+    }
     if (!p.baixar) {
       if (!paraOSci.ligado) return null;
       return (
@@ -218,10 +236,11 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
 
   return (
     <span className="importar-alterdata">
-      <button type="button" className={p.marcas ? 'icon-btn' : 'btn btn-secondary'} disabled={desligado} title={p.marcas ? (desligado ? titulo : (estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata')) : titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
+      <button type="button" className="btn btn-secondary" disabled={desligado} title={p.marcas ? (desligado ? titulo : (estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata')) : titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
         {mandando || andando ? <span className="btn-spinner" /> : p.marcas ? <MarcaAlterdata tamanho={16} /> : <Icone nome="upload" width={16} height={16} />}
-        <span className={p.marcas ? 'sr-only' : undefined}>{estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}</span>
+        {p.marcas ? (roboDePcDoUsuario()?.rotulo || 'Robô') : estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}
       </button>
+      {p.marcas && p.baixarExcel && <BotaoDoExcel baixar={p.baixarExcel} disabled={p.disabled} motivo={p.motivo} />}
       {paraOSci.ligado && (
         <button type="button" className={p.marcas ? 'icon-btn' : 'btn btn-secondary'} disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : p.marcas ? 'Baixar para o SCI' : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
           {p.marcas ? <><MarcaDoSci /><span className="sr-only">Baixar para o SCI</span></> : <><Icone nome="download" width={16} height={16} />Baixar para o SCI</>}
@@ -261,4 +280,13 @@ function SituacaoDaImportacao({ e }: { e: ImportacaoNoAlterdata }) {
 /** A logo do SCI (a do SCI Report) no tamanho do ícone do botão. */
 function MarcaDoSci() {
   return <span aria-hidden="true" style={{ width: 16, height: 16, display: 'inline-flex' }}><LogoSciReport /></span>;
+}
+
+/** O Excel da planilha no layout do Alterdata, só o ícone (o nome na dica). */
+function BotaoDoExcel({ baixar, disabled, motivo }: { baixar: () => void; disabled?: boolean; motivo?: string }) {
+  return (
+    <button type="button" className="icon-btn" disabled={disabled} title={disabled ? motivo : BAIXAR_PARA_O_ALTERDATA} onClick={baixar}>
+      <LogoExcel /><span className="sr-only">{BAIXAR_PARA_O_ALTERDATA}</span>
+    </button>
+  );
 }

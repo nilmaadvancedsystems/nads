@@ -100,7 +100,7 @@ function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
                 <div key={i.chave} className="imp-linha" style={{ borderTop: '1px solid var(--border)' }}>
                   <div className="imp-txt"><span><b>{i.mes}</b></span><span className="hint">{i.vendas.toLocaleString('pt-BR')} vendas · Bruto {cz.brl(i.bruto)} · Taxas {cz.brl(i.taxas)}</span></div>
                   <span className="imp-topo-meio" />
-                  <BotaoImportarNoAlterdata {...i.importar} marcas />
+                  <BotaoImportarNoAlterdata {...i.importar} marcas baixarExcel={() => baixar(i.excel())} />
                 </div>
               ))}
             </div>

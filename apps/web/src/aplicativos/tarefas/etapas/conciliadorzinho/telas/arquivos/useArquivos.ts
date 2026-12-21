@@ -64,10 +64,13 @@ export function useArquivos() {
       csv: (): ArquivoPronto => ({ nome: b.nomeBase + '.csv', texto: cz.textoCsv(b.linhas), tipo: CSV }),
     })),
     // o botão Vitor (11/12/2026, a 66): o robô do PC importa, um mês por vez, com as vendas que já estão no caixa do Alterdata
-    importacoes: roboDePcDoUsuario() && s.empresa.codigo ? bandeiras.flatMap(b => cz.linhasComAsVendasNoCaixa(b.res, (s.estado.dados[b.id]?.conta || '').trim(), contas).map(x => ({
+    // no fluxo novo vai para todos (Vitor, 21/12/2026: "as vezes a pessoa nao tem o robo e tem que importar no layout alterdata"):
+    // quem não tem o robô baixa a planilha do mês no layout do Alterdata
+    importacoes: (roboDePcDoUsuario() && s.empresa.codigo) || s.doCadastro ? bandeiras.flatMap(b => cz.linhasComAsVendasNoCaixa(b.res, (s.estado.dados[b.id]?.conta || '').trim(), contas).map(x => ({
       chave: b.id + x.mes, bandeira: b.id, mes: mesPorExtenso(x.mes), titulo: b.rotulo + ' · ' + x.mes.slice(5) + '/' + x.mes.slice(0, 4),
       vendas: x.linhas.filter(l => l.tipo === 'Bruto').length,
       bruto: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Bruto' ? l.valor : 0), 0)), taxas: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Taxa' ? l.valor : 0), 0)),
+      excel: (): ArquivoPronto => ({ nome: b.nomeBase + '-' + x.mes + '.xls', bytes: cz.planilhaXls(x.linhas, 'Conciliacao'), tipo: XLS }),
       importar: { codigo: s.empresa.codigo, empresa: s.empresa.nome, lote: 'MOVIMENTO ' + x.mes.slice(0, 4), origem: 'cartao-' + b.id + '-' + x.mes, planilha: () => ({ bytes: cz.planilhaXls(x.linhas, 'Conciliacao'), linhas: x.linhas.length }) },
     }))) : [],
     saidas: saidas.map(sd => ({
