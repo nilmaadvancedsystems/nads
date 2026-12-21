@@ -875,6 +875,142 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor', uid: 'u1', wid: depois.mensagens.slice(-1)[0].wid, chip: depois.mensagens.slice(-1)[0].chip });   // o chip (21/12/2026): conferido no 6j0b2
   }
 
+  // ---------- 6i9. o pedido de outra pessoa nas 4 h de quem respondeu (21/12/2026, o caso real das 08:45) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    db._docs.set('usuarios/u2', { nome: 'Nilma', nivel: 'diretor', roles: ['admin', 'staff'] });
+    db._docs.set('usuarios/u5', { nome: 'Ana', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+    const celular = [];
+    Z.prepararAvisosParaOTeste({ enviarPara: async (uids, titulo, corpo) => { celular.push({ uids, titulo, corpo }); return 1; } });
+    const id = W.idDaConversa(CELULAR_DO_TESTE), doc = () => db._docs.get('solicitacoesEmail/' + id) || {};
+    const at = () => W.lerAtendimento(doc().atendimento);
+    const pausa = () => new Promise(ok => setTimeout(ok, 30));
+    // 08:02: a Nilma escreve "oi" pelo nads; a conversa fica com ela por 4 h
+    const oi = W.pedidoDaEquipe(W.conversaNova({ numero: CELULAR_DO_TESTE, empresa: 'Padaria Boa', codigo: '123' }), 'oi', { nome: 'Nilma', email: '', uid: 'u2' });
+    await Z.atenderPedido(oi, await db.collection('solicitacoesEmail').add(oi), null);
+    await pausa();
+    let antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'bom dia, tudo bem?'));
+    await pausa();
+    igual('nas 4 h da Nilma, o texto comum: o robô fica quieto e espera a Nilma', [sock.mandadas.length - antes, doc().esperaDe], [0, ['u2']]);
+    // 08:45: "Quero falar com vitor" tira o robô do silêncio
+    antes = sock.mandadas.length;
+    celular.length = 0;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'Quero falar com vitor'));
+    await pausa();
+    igual('o pedido do Vitor: o robô responde uma frase, com o cabeçalho, sem o menu', sock.mandadas.slice(antes).map(m => [m.text, m.comNome]), [['Certo! Já avisei *Vitor*, que te responde por aqui.', true]]);
+    igual('abre o atendimento já com o Vitor, e a conversa espera por ele', [at() && at().status, at() && at().setor, at() && at().responsaveis, doc().esperaDe], ['aberto', 'contabil', ['u1'], ['u1']]);
+    verdade('o Vitor é avisado no celular, com o pedido', celular.some(c => c.uids[0] === 'u1' && /O cliente pediu para falar com Vitor/.test(c.corpo)));
+    antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'é sobre o balancete'));
+    await pausa();
+    igual('a janela passou para o Vitor: o texto seguinte fica quieto', sock.mandadas.length - antes, 0);
+    // pediu de novo quem já está com ele: só a frase, sem transferir
+    const passos = at().passos.length;
+    antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero falar com o Vitor'));
+    await pausa();
+    igual('o pedido do mesmo: só confirma', [sock.mandadas.slice(antes).map(m => m.text), at().passos.length, at().responsaveis], [['Certo! Já avisei *Vitor*, que te responde por aqui.'], passos, ['u1']]);
+    // só cita o nome: continua quieto
+    antes = sock.mandadas.length;
+    for (const t of ['obrigado vitor', 'o vitor já me mandou']) await Z.receber(texto(CELULAR_DO_TESTE, t));
+    await pausa();
+    igual('a frase que só cita o nome: o robô continua quieto', [sock.mandadas.length - antes, at().responsaveis], [0, ['u1']]);
+    // o setor: o protocolo aberto passa para o Fiscal, com a nota de passagem
+    antes = sock.mandadas.length;
+    celular.length = 0;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero o fiscal'));
+    await pausa();
+    igual('o pedido do setor: a frase do setor', sock.mandadas.slice(antes).map(m => m.text), ['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.']);
+    igual('transferido para o Fiscal, com a nota de passagem e quem estava', [at().setor, at().responsaveis, at().passagem && at().passagem.nota, at().passos.slice(-1)[0].por, at().passos.slice(-1)[0].porUid, doc().esperaDe],
+      ['fiscal', ['u5'], 'O cliente pediu para falar com o Fiscal', 'cliente', 'u1', ['u5']]);
+    verdade('a Ana é avisada no celular', celular.some(c => c.uids[0] === 'u5' && /O cliente pediu para falar com o Fiscal/.test(c.corpo)));
+    // a pessoa, com o protocolo aberto: a Nilma vira a dona
+    await Z.receber(texto(CELULAR_DO_TESTE, 'pode chamar a Nilma?'));
+    await pausa();
+    igual('a pessoa com o protocolo aberto: transferido, ela já é a dona', [at().responsaveis, at().aceitoPor && at().aceitoPor.uid, at().passagem.nota], [['u2'], 'u2', 'O cliente pediu para falar com Nilma']);
+  }
+
+  // ---------- 6i10. o menu e a nota como enquete (21/12/2026, a chave enquetes; o voto cifrado como o WhatsApp manda) ----------
+  {
+    const B = await import('baileys');
+    const crypto = require('crypto');
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123', enquetes: true, avaliacao: true, boletos: true });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    // o chip pelo número e pelo LID (números fictícios): o voto vem cifrado com o LID, o robô tenta os dois
+    sock.user = { id: '5538900000000:7@s.whatsapp.net', lid: '99887766@lid' };
+    const id = W.idDaConversa(CELULAR_DO_TESTE), doc = () => db._docs.get('solicitacoesEmail/' + id) || {};
+    const pausa = () => new Promise(ok => setTimeout(ok, 30));
+    const enquetes = () => sock.mandadas.map((m, i) => Object.assign({ wid: 'MSG' + (i + 1) }, m)).filter(m => m.poll);
+    let nVoto = 0;
+    // o voto como o celular do cliente manda: o hash da opção, cifrado com o segredo da enquete
+    const votar = (enquete, rotulos) => {
+      const voterJid = CELULAR_DO_TESTE + '@s.whatsapp.net', pollMsgId = enquete.wid, pollCreatorJid = '99887766@lid';
+      const sign = Buffer.concat([Buffer.from(pollMsgId), Buffer.from(pollCreatorJid), Buffer.from(voterJid), Buffer.from('Poll Vote'), new Uint8Array([1])]);
+      const chave = B.hmacSign(sign, B.hmacSign(enquete.poll.messageSecret, new Uint8Array(32), 'sha256'), 'sha256');
+      const encIv = crypto.randomBytes(12);
+      const claro = B.proto.Message.PollVoteMessage.encode({ selectedOptions: rotulos.map(r => crypto.createHash('sha256').update(Buffer.from(r)).digest()) }).finish();
+      const encPayload = B.aesEncryptGCM(claro, chave, encIv, Buffer.from(pollMsgId + '\u0000' + voterJid));
+      return chega(CELULAR_DO_TESTE, { pollUpdateMessage: { pollCreationMessageKey: { remoteJid: voterJid, fromMe: true, id: pollMsgId }, vote: { encPayload, encIv }, senderTimestampMs: Date.now() } }, { id: 'VOTO' + (++nVoto) });
+    };
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await pausa();
+    const [menu] = enquetes();
+    verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Escolha uma opção* na enquete abaixo ou responda com o número:') && sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
+    igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name, menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
+      ['Escolha uma opção', ['Guias do mês', 'Boleto de honorários', 'Documentos do DP', 'Falar com o Fiscal', 'Falar com o Contábil', 'Falar com o DP', 'Encerrar'], 1, 2]);
+    igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: 'Escolha uma opção', opcoes: menu.poll.values, varias: false });
+    // o voto: vale como o 2 digitado (o boleto)
+    let antes = sock.mandadas.length;
+    await Z.receber(votar(menu, ['Boleto de honorários']));
+    await pausa();
+    verdade('o voto no Boleto manda o boleto, como o 2 digitado', sock.mandadas.slice(antes).some(m => m.mimetype === 'application/pdf'));
+    igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: Boleto de honorários');
+    // o voto trocado: vale o último
+    antes = sock.mandadas.length;
+    await Z.receber(votar(menu, ['Falar com o Contábil']));
+    await pausa();
+    igual('o voto trocado vale: o Contábil abre o protocolo', [sock.mandadas.length > antes, W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor], [true, 'contabil']);
+    // o cliente tira o voto: nada
+    antes = sock.mandadas.length;
+    await Z.receber(votar(menu, []));
+    await pausa();
+    igual('tirou o voto: nada', sock.mandadas.length, antes);
+    // um menu novo: o voto no velho não faz nada
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await pausa();
+    igual('o menu de novo manda outra enquete', enquetes().length, 2);
+    antes = sock.mandadas.length;
+    const conversaAntes = doc().mensagens.length;
+    await Z.receber(votar(menu, ['Guias do mês']));
+    await pausa();
+    igual('voto na enquete velha: nada sai e nada entra na conversa', [sock.mandadas.length, doc().mensagens.length], [antes, conversaAntes]);
+    // o mesmo voto chegando de novo (a Baileys entrega outra vez) não conta duas vezes
+    const novo = votar(enquetes()[1], ['Guias do mês']);
+    await Z.receber(novo);
+    await pausa();
+    antes = sock.mandadas.length;
+    await Z.receber(novo);
+    await pausa();
+    igual('o mesmo voto de novo: nada', sock.mandadas.length, antes);
+    // a nota do encerramento com a enquete; o voto vale como a nota digitada
+    await Z.atenderAcao({ acao: 'aceitar', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    await Z.atenderAcao({ acao: 'encerrar', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    await pausa();
+    const nota = enquetes().slice(-1)[0];
+    igual('a pergunta da nota vem com a enquete de 5 a 1', nota && [nota.poll.name, nota.poll.values], ['Que nota você dá para o atendimento?', ['5 - Ótimo', '4 - Bom', '3 - Regular', '2 - Ruim', '1 - Péssimo']]);
+    await Z.receber(votar(nota, ['4 - Bom']));
+    await pausa();
+    igual('o voto 4 é a nota 4', [String(sock.mandadas.slice(-1)[0].text), W.lerAtendimento(doc().atendimento).nota], [W.obrigadoPelaNota(4), 4]);
+    // a chave desligada: o menu de sempre, sem enquete
+    const outro = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    igual('a chave desligada: o texto de sempre, sem enquete', [outro.sock.mandadas.length, outro.sock.mandadas[0].text.includes('responda só com o número'), outro.sock.mandadas.some(m => m.poll)], [1, true, false]);
+  }
+
   // ---------- 6j0. a conversa nova e o número com e sem o 9 (08/12/2026) ----------
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });

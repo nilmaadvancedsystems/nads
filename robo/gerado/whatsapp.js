@@ -80,14 +80,14 @@ function proximoProtocolo(contador, agora) {
 		}
 	};
 }
-const chave$2 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const chave$3 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 const doSetor$2 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 const QUEM_CUIDA_DO_DP = "savio";
 function quemRecebeOAtendimento(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const doDp = setor === "dp" ? ativos.find((p) => doSetor$2(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$2(n) === QUEM_CUIDA_DO_DP)) : void 0;
+	const doDp = setor === "dp" ? ativos.find((p) => doSetor$2(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$3(n) === QUEM_CUIDA_DO_DP)) : void 0;
 	if (doDp) return [doDp.uid];
-	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$2(p, setor)) : void 0;
+	const r = chave$3(responsavel) ? ativos.find((p) => chave$3(p.nome) === chave$3(responsavel) && doSetor$2(p, setor)) : void 0;
 	if (r) return [r.uid];
 	const todos = ativos.filter((p) => doSetor$2(p, setor)).map((p) => p.uid);
 	if (todos.length) return todos;
@@ -404,11 +404,11 @@ function setorQueResponde(origem) {
 	if (origem === "envio-dp" || origem === "lote-dp") return "dp";
 	return origem === "lote-fiscal" || origem === "avisoGuias" ? "fiscal" : "contabil";
 }
-const chave$1 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const chave$2 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 function quemResponde(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const r = chave$1(responsavel) ? ativos.find((p) => chave$1(p.nome) === chave$1(responsavel) && doSetor$1(p, setor)) : void 0;
+	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$1(p, setor)) : void 0;
 	if (r) return [r.uid];
 	const dp = setor === "dp" ? ativos.filter((p) => p.departamento === "dp") : [];
 	if (dp.length) return dp.map((p) => p.uid);
@@ -417,7 +417,7 @@ function quemResponde(equipe, setor, responsavel) {
 }
 const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && p.departamento === "contabil").map((p) => p.uid);
 const FICA_COM_A_PESSOA_MS = 144e5;
-const pediuOMenu = (recebido) => chave$1(recebido) === "menu";
+const pediuOMenu = (recebido) => chave$2(recebido) === "menu";
 const PELO_CELULAR = "celular";
 function falandoComAPessoa(guardada, recebido, agora) {
 	const p = guardada?.pessoa;
@@ -444,9 +444,9 @@ function paraAIa(mensagens) {
 const A_EQUIPE_PEDIU = "A EQUIPE LEU ESTA PERGUNTA E PEDIU QUE VOCÊ RESPONDA: nesta resposta você pode dar orientação geral de contabilidade, fiscal e departamento pessoal (ex.: os documentos para registrar um funcionário), em até 12 linhas curtas. Não invente valores, alíquotas, datas nem prazos. Respondida a dúvida, deixe \"equipe\": [] e \"chamado\": null.";
 const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ? [] : atual.map(String);
 const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
-const respondeTodos = (nome) => !!chave$1(nome) && QUEM_RESPONDE_TODOS.some((n) => chave$1(n) === chave$1(nome));
+const respondeTodos = (nome) => !!chave$2(nome) && QUEM_RESPONDE_TODOS.some((n) => chave$2(n) === chave$2(nome));
 const QUEM_USA_O_WHATSAPP = ["Gustavo.S"];
-const usaOWhatsapp = (nome, nivel) => nivelDeDiretor(nivel) || !!chave$1(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$1(n) === chave$1(nome));
+const usaOWhatsapp = (nome, nivel) => nivelDeDiretor(nivel) || !!chave$2(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$2(n) === chave$2(nome));
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -793,6 +793,7 @@ const CHAVES_DESLIGADAS = {
 	cobranca: false,
 	documentosDp: false,
 	resumoDoDia: false,
+	enquetes: false,
 	liberado: false,
 	empresaDeTeste: "",
 	numerosDeTeste: [],
@@ -896,6 +897,11 @@ const CHAVES_DO_WHATSAPP = [
 		explica: "Quando a tarefa do WhatsApp é concluída, o robô pergunta ao cliente a nota de 1 a 5; a nota fica na tarefa e em Respostas."
 	},
 	{
+		chave: "enquetes",
+		rotulo: "Menu em enquete",
+		explica: "Mandar o menu e as perguntas como enquete (o cliente toca na opção); em teste"
+	},
+	{
 		chave: "resumoDoDia",
 		rotulo: "Resumo do dia",
 		explica: "Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia."
@@ -931,6 +937,7 @@ function lerChaves(bruto) {
 		cobranca: d.cobranca === true,
 		documentosDp: d.documentosDp === true,
 		resumoDoDia: d.resumoDoDia === true,
+		enquetes: d.enquetes === true,
 		liberado: d.liberado === true,
 		empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : "",
 		numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
@@ -963,6 +970,7 @@ function chavesParaGravar(c, quem, agoraIso) {
 		cobranca: c.cobranca,
 		documentosDp: c.documentosDp,
 		resumoDoDia: c.resumoDoDia,
+		enquetes: c.enquetes,
 		liberado: c.liberado,
 		empresaDeTeste: empresa,
 		numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste),
@@ -1446,6 +1454,35 @@ function lerMensagemRecebida(m) {
 		tipo: "outro",
 		texto: textoDoResto(c),
 		arquivo: ""
+	};
+}
+function lerVotoRecebido(m) {
+	const msg = obj(m);
+	const key = obj(msg?.key);
+	if (!msg || !key || key.fromMe === true) return null;
+	const remoto = texto(key.remoteJid);
+	if (!remoto || remoto.endsWith("@g.us") || remoto.endsWith("@broadcast") || remoto.endsWith("@newsletter")) return null;
+	const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
+	const p = obj(conteudoDaMensagem(msg)?.pollUpdateMessage);
+	const voto = obj(p?.vote);
+	const enquete = texto(obj(p?.pollCreationMessageKey)?.id);
+	if (!numero || !p || !voto || !enquete || !voto.encPayload || !voto.encIv) return null;
+	const segundos = Number(typeof msg.messageTimestamp === "object" && msg.messageTimestamp ? msg.messageTimestamp.low : msg.messageTimestamp);
+	const votantes = [...new Set([
+		key.participantAlt,
+		key.remoteJidAlt,
+		key.participant,
+		key.senderPn,
+		remoto
+	].map(texto).filter(Boolean))];
+	return {
+		id: texto(key.id),
+		numero,
+		em: Number.isFinite(segundos) && segundos > 0 ? (/* @__PURE__ */ new Date(segundos * 1e3)).toISOString() : "",
+		enquete,
+		encPayload: voto.encPayload,
+		encIv: voto.encIv,
+		votantes
 	};
 }
 const RESPOSTA_VALE_MS = 6048e5;
@@ -2950,7 +2987,8 @@ const GRUPOS_DAS_CHAVES = [
 			"equipe",
 			"tarefaDaEquipe",
 			"audio",
-			"avaliacao"
+			"avaliacao",
+			"enquetes"
 		]
 	},
 	{
@@ -2989,7 +3027,8 @@ const PAI_DA_CHAVE = {
 	avaliacao: "autoatendimento",
 	equipe: "autoatendimento",
 	tarefaDaEquipe: "equipe",
-	chamados: "ia"
+	chamados: "ia",
+	enquetes: "autoatendimento"
 };
 function chaveAparece(chave, c) {
 	const pai = PAI_DA_CHAVE[chave];
@@ -3019,6 +3058,7 @@ const CURTO_DA_CHAVE = {
 	avisoCertificado: "Avisa o certificado a 15, 5 e 1 dia",
 	avisoBoleto: "Manda a 2ª via do boleto vencido",
 	resumoDoDia: "Resumo às 18h no WhatsApp do escritório",
+	enquetes: "O menu e a nota como enquete (em teste)",
 	liberado: "Desligada, só os números de teste recebem"
 };
 const TIPO_DA_SIMULACAO = "whatsapp-simulacao";
@@ -3558,13 +3598,13 @@ function filaDoSetor(equipe, setor) {
 
 //#endregion
 //#region packages/core/src/robos/whatsappComQuem.ts
-const chave = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const palavrasDe = (v) => chave(v).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
-const conjunto = (t) => new Set(t.split(" "));
-const PEDE = conjunto("falar fala falo conversar tratar atendido atendida atendimento contato chama chamar chame passa passar passe transfere transferir transfira encaminha encaminhar encaminhe cade kd");
-const NO_MEIO = conjunto("o a os as com c do da de no na pro pra para ao seu sr sra senhor senhora dona dr dra alguem pessoal equipe setor time departamento menina moca moco rapaz por favor pf direto diretamente mim me ai la novamente mesmo urgente");
-const DE_SOBRA = conjunto("oi ola opa ei e a o bom boa dia tarde noite por favor pf quero queria gostaria preciso de com esta ta ai tudo bem seu sr sra dona tem");
-const SETOR_DA_PALAVRA = {
+const chave$1 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const palavrasDe$1 = (v) => chave$1(v).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+const conjunto$1 = (t) => new Set(t.split(" "));
+const PEDE$1 = conjunto$1("falar fala falo conversar tratar atendido atendida atendimento contato chama chamar chame passa passar passe transfere transferir transfira encaminha encaminhar encaminhe cade kd");
+const NO_MEIO$1 = conjunto$1("o a os as com c do da de no na pro pra para ao seu sr sra senhor senhora dona dr dra alguem pessoal equipe setor time departamento menina moca moco rapaz por favor pf direto diretamente mim me ai la novamente mesmo urgente");
+const DE_SOBRA = conjunto$1("oi ola opa ei e a o bom boa dia tarde noite por favor pf quero queria gostaria preciso de com esta ta ai tudo bem seu sr sra dona tem");
+const SETOR_DA_PALAVRA$1 = {
 	fiscal: "fiscal",
 	contabil: "contabil",
 	contabilidade: "contabil",
@@ -3573,30 +3613,30 @@ const SETOR_DA_PALAVRA = {
 	dp: "dp",
 	rh: "dp"
 };
-const MAX_PALAVRAS = 30;
+const MAX_PALAVRAS$1 = 30;
 const ASSUNTOS = [
 	["dp", /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
 	["fiscal", /\b(notas? fisca(l|is)|nfs? ?e|simples nacional|darfs?|dae|icms|iss|pis|cofins|certid(ao|oes)|cnds?|parcelamentos?)\b/],
 	["contabil", /\b(balancos?|balancetes?|dre|extratos?|imposto de renda|irpf|contrato social|alteracao contratual|lancamentos? contabe?i?s?|livro caixa|decore)\b/]
 ];
 function setorDoAssunto(t) {
-	const limpo = chave(t).replace(/[^a-z0-9]+/g, " ");
+	const limpo = chave$1(t).replace(/[^a-z0-9]+/g, " ");
 	const achou = ASSUNTOS.filter(([s, r]) => r.test(limpo) || s === "fiscal" && /\bDAS\b/.test(t)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
 const setorDe = (p) => ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : void 0) ?? null;
 const atende = (p) => p.ativo !== false && !!p.nome && (!!setorDe(p) || Array.isArray(p.roles) && (p.roles.includes("staff") || p.roles.includes("admin")) || p.nivel === "diretor" || p.nivel === "dono");
 function deNome(equipe, nome, seguinte = "") {
-	const iguais = equipe.filter((p) => atende(p) && palavrasDe(p.nome)[0] === nome);
-	const peloSobrenome = seguinte ? iguais.filter((p) => palavrasDe(p.nome).slice(1).some((s) => seguinte.startsWith(s) || s.startsWith(seguinte))) : [];
+	const iguais = equipe.filter((p) => atende(p) && palavrasDe$1(p.nome)[0] === nome);
+	const peloSobrenome = seguinte ? iguais.filter((p) => palavrasDe$1(p.nome).slice(1).some((s) => seguinte.startsWith(s) || s.startsWith(seguinte))) : [];
 	return peloSobrenome.length ? peloSobrenome : iguais;
 }
 function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
-	const ps = palavrasDe(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
-	if (!ps.length || ps.length > MAX_PALAVRAS) return null;
+	const ps = palavrasDe$1(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
+	if (!ps.length || ps.length > MAX_PALAVRAS$1) return null;
 	const pessoas = (lista) => {
 		if (!lista.length) return null;
-		const daEmpresa = lista.length > 1 ? lista.filter((p) => responsaveis.some((r) => palavrasDe(r).join(" ") === palavrasDe(p.nome).join(" "))) : [];
+		const daEmpresa = lista.length > 1 ? lista.filter((p) => responsaveis.some((r) => palavrasDe$1(r).join(" ") === palavrasDe$1(p.nome).join(" "))) : [];
 		const quem = daEmpresa.length ? daEmpresa : lista;
 		return {
 			uids: quem.map((p) => p.uid),
@@ -3605,13 +3645,13 @@ function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
 		};
 	};
 	for (let i = 0; i < ps.length; i++) {
-		if (!PEDE.has(ps[i])) continue;
+		if (!PEDE$1.has(ps[i])) continue;
 		let j = i + 1;
-		while (j < ps.length && NO_MEIO.has(ps[j])) j++;
+		while (j < ps.length && NO_MEIO$1.has(ps[j])) j++;
 		if (j >= ps.length) continue;
 		const pessoa = pessoas(deNome(equipe, ps[j], ps[j + 1]));
 		if (pessoa) return pessoa;
-		const setor = SETOR_DA_PALAVRA[ps[j]];
+		const setor = SETOR_DA_PALAVRA$1[ps[j]];
 		if (setor) return {
 			uids: [],
 			setor,
@@ -3619,7 +3659,164 @@ function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
 		};
 	}
 	const resto = ps.filter((p) => !DE_SOBRA.has(p));
-	return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter((p) => resto.length === 1 || palavrasDe(p.nome).slice(1).some((s) => resto[1].startsWith(s)))) : null;
+	return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter((p) => resto.length === 1 || palavrasDe$1(p.nome).slice(1).some((s) => resto[1].startsWith(s)))) : null;
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappPedidoDePessoa.ts
+const chave = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const palavrasDe = (v) => chave(v).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+const conjunto = (t) => new Set(t.split(" "));
+const PEDE = conjunto("falar fala conversar tratar passa passe transfere transfira encaminha encaminhe chama chame avisa avise pede peca cade kd");
+const PEDE_NO_INFINITIVO = conjunto("passar transferir encaminhar chamar avisar");
+const PODE = conjunto("pode podia poderia consegue conseguiria como");
+const QUER = conjunto("quero queria gostaria preciso precisava");
+const DESFAZ = conjunto("nao nem vou vamos irei vai ja depois");
+const NO_MEIO = conjunto("o a os as com c do da de no na pro pra para ao seu sr sra senhor senhora dona dr dra alguem pessoal equipe setor time departamento por favor pf direto diretamente me mim ai la novamente mesmo urgente");
+const ARTIGO = conjunto("o a do da de");
+const RETORNO = conjunto("ligar liga ligue ligasse retornar retorna retorne retornasse chamar responder atender falar conversar");
+const COMIGO = conjunto("me mim comigo");
+const SETOR_DA_PALAVRA = {
+	fiscal: "fiscal",
+	contabil: "contabil",
+	contabilidade: "contabil",
+	contador: "contabil",
+	contadora: "contabil",
+	dp: "dp",
+	rh: "dp",
+	folha: "dp"
+};
+const SETOR_DEPOIS_DO_QUERO = conjunto("fiscal contabil dp");
+const MAX_PALAVRAS = 30;
+const setorDaPessoa = (p) => !p ? null : ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : void 0) ?? null;
+const primeiroNome = (nome) => String(nome ?? "").trim().split(/[\s.]+/)[0];
+function daEquipe(equipe, palavra) {
+	const iguais = equipe.filter((p) => p.ativo !== false && p.nome && palavrasDe(primeiroNome(p.nome))[0] === palavra);
+	return iguais.length === 1 ? {
+		uid: iguais[0].uid,
+		nome: primeiroNome(iguais[0].nome)
+	} : null;
+}
+function pedidoDePessoaOuSetor(texto, equipe) {
+	const ps = palavrasDe(String(texto ?? "").replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
+	if (!ps.length || ps.length > MAX_PALAVRAS) return null;
+	const desfeito = (i) => ps.slice(Math.max(0, i - 2), i).some((p) => DESFAZ.has(p));
+	const alvo = (j, setores) => {
+		if (j >= ps.length) return null;
+		const setor = SETOR_DA_PALAVRA[ps[j]];
+		if (setor) return !setores || setores.has(ps[j]) ? { setor } : null;
+		return daEquipe(equipe, ps[j]);
+	};
+	for (let i = 0; i < ps.length; i++) {
+		const p = ps[i];
+		if ((PEDE.has(p) || PEDE_NO_INFINITIVO.has(p) && i > 0 && PODE.has(ps[i - 1])) && !desfeito(i)) {
+			let j = i + 1;
+			while (j < ps.length && NO_MEIO.has(ps[j])) j++;
+			const achou = alvo(j);
+			if (achou) return achou;
+		}
+		if (QUER.has(p) && !desfeito(i)) {
+			let j = i + 1;
+			while (j < ps.length && ARTIGO.has(ps[j])) j++;
+			const achou = alvo(j, SETOR_DEPOIS_DO_QUERO);
+			if (achou) return achou;
+		}
+	}
+	for (let j = 0; j < ps.length; j++) {
+		const achou = alvo(j);
+		if (!achou) continue;
+		const depois = ps.slice(j + 1, j + 5);
+		if (depois.some((p) => COMIGO.has(p)) && depois.some((p) => RETORNO.has(p)) && !depois.some((p) => DESFAZ.has(p))) return achou;
+	}
+	return null;
+}
+const notaDoPedido = (p) => "O cliente pediu para falar com " + ("uid" in p ? p.nome : "o " + NOME_DO_SETOR[p.setor]);
+const textoDoPedidoAvisado = (p) => "uid" in p ? "Certo! Já avisei *" + p.nome + "*, que te responde por aqui." : "Certo! Já avisei o *" + NOME_DO_SETOR[p.setor] + "*, alguém de lá te responde por aqui.";
+function comQuemDoPedido(p, equipe) {
+	if (!p) return null;
+	if ("setor" in p) return {
+		uids: [],
+		setor: p.setor,
+		nome: ""
+	};
+	return {
+		uids: [p.uid],
+		setor: setorDaPessoa(equipe.find((x) => x.uid === p.uid)),
+		nome: p.nome
+	};
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappEnquete.ts
+const ENQUETE_VALE_MS = 2592e5;
+const TROCAS = [
+	["*Escolha uma opção* e responda só com o número:", "*Escolha uma opção* na enquete abaixo ou responda com o número:"],
+	["Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:", "Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo ou responda com o número:"],
+	["Responda só com o número.", "Toque na enquete abaixo ou responda com o número."]
+];
+const LINHA_DA_OPCAO = /^(?:(\d)️?⃣|(\d{2,}) –) (.+)$/u;
+function enqueteDoTexto(texto) {
+	const troca = TROCAS.filter(([de]) => texto.includes(de));
+	if (!troca.length) return null;
+	const opcoes = [];
+	for (const linha of texto.split("\n")) {
+		const m = LINHA_DA_OPCAO.exec(linha.trim());
+		if (!m) continue;
+		const rotulo = m[3].replace(/\s*_\(.*\)_\s*$/, "").replace(/[*_~]/g, "").trim().slice(0, 100);
+		if (rotulo) opcoes.push({
+			rotulo,
+			digita: m[1] ?? m[2]
+		});
+	}
+	if (opcoes.length < 2 || opcoes.length > 12 || new Set(opcoes.map((o) => o.rotulo)).size !== opcoes.length) return null;
+	const empresa = texto.includes("mais de uma empresa");
+	return {
+		texto: troca.reduce((t, [de, para]) => t.split(de).join(para), texto),
+		enquete: {
+			tipo: "menu",
+			pergunta: empresa ? "Qual empresa?" : "Escolha uma opção",
+			opcoes
+		}
+	};
+}
+const ENQUETE_DA_NOTA = {
+	tipo: "nota",
+	pergunta: "Que nota você dá para o atendimento?",
+	opcoes: [
+		["5", "Ótimo"],
+		["4", "Bom"],
+		["3", "Regular"],
+		["2", "Ruim"],
+		["1", "Péssimo"]
+	].map(([n, r]) => ({
+		rotulo: n + " - " + r,
+		digita: n
+	}))
+};
+const especialDaEnquete = (e) => ({
+	tipo: "enquete",
+	pergunta: e.pergunta,
+	opcoes: e.opcoes.map((o) => o.rotulo),
+	varias: false
+});
+const conteudoDaEnquete = (e, segredo) => ({ poll: {
+	name: e.pergunta,
+	values: e.opcoes.map((o) => o.rotulo),
+	selectableCount: 1,
+	messageSecret: segredo
+} });
+function opcaoVotada(opcoes, escolhidas, hash) {
+	const ultima = escolhidas[escolhidas.length - 1];
+	return ultima ? opcoes.find((o) => hash(o.rotulo) === ultima) ?? null : null;
+}
+const textoDoVoto = (rotulo) => "📊 Votou: " + rotulo;
+function enquetesQueValem(guardadas, agora) {
+	return Object.fromEntries(Object.entries(guardadas || {}).filter(([, e]) => e && agora - Number(e.em) < 2592e5));
+}
+function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
+	const e = guardadas[id];
+	if (!e || agora - e.em >= 2592e5 || !mesmo(e.numero, numero)) return null;
+	return Object.values(guardadas).some((o) => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero)) ? null : e;
 }
 
 //#endregion
@@ -8435,6 +8632,8 @@ exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.DIAS_UTEIS_PARA_ENCERRAR = DIAS_UTEIS_PARA_ENCERRAR;
 exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
+exports.ENQUETE_DA_NOTA = ENQUETE_DA_NOTA;
+exports.ENQUETE_VALE_MS = ENQUETE_VALE_MS;
 exports.ESCRITORIO_NA_ASSINATURA = ESCRITORIO_NA_ASSINATURA;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
@@ -8541,11 +8740,13 @@ exports.comCabecalho = comCabecalho;
 exports.comEvento = comEvento;
 exports.comHistorico = comHistorico;
 exports.comNomeDaPessoa = comNomeDaPessoa;
+exports.comQuemDoPedido = comQuemDoPedido;
 exports.comQuemQuerFalar = comQuemQuerFalar;
 exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
 exports.contarNoDia = contarNoDia;
 exports.contatoParaGravar = contatoParaGravar;
+exports.conteudoDaEnquete = conteudoDaEnquete;
 exports.conteudoDoEspecial = conteudoDoEspecial;
 exports.conversaComMensagem = conversaComMensagem;
 exports.conversaDaPessoa = conversaDaPessoa;
@@ -8565,9 +8766,13 @@ exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehSetor = ehSetor;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.encerraSozinhoEm = encerraSozinhoEm;
+exports.enqueteDoTexto = enqueteDoTexto;
+exports.enqueteDoVoto = enqueteDoVoto;
+exports.enquetesQueValem = enquetesQueValem;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
 exports.escolhaPor = escolhaPor;
+exports.especialDaEnquete = especialDaEnquete;
 exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
 exports.esperaDepoisDe = esperaDepoisDe;
@@ -8595,6 +8800,7 @@ exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
+exports.lerVotoRecebido = lerVotoRecebido;
 exports.linhaComChaves = linhaComChaves;
 exports.linhaDoProtocolo = linhaDoProtocolo;
 exports.marcaComoLida = marcaComoLida;
@@ -8624,12 +8830,14 @@ exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
 exports.nomeDoAtendimento = nomeDoAtendimento;
 exports.nomeParaOCliente = nomeParaOCliente;
 exports.notaDaAvaliacao = notaDaAvaliacao;
+exports.notaDoPedido = notaDoPedido;
 exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
+exports.opcaoVotada = opcaoVotada;
 exports.paraAIa = paraAIa;
 exports.paraOndeDevolve = paraOndeDevolve;
 exports.passagemLida = passagemLida;
@@ -8640,6 +8848,7 @@ exports.pausaDoLote = pausaDoLote;
 exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;
+exports.pedidoDePessoaOuSetor = pedidoDePessoaOuSetor;
 exports.pedidoDeSimulacao = pedidoDeSimulacao;
 exports.pedidoNaTela = pedidoNaTela;
 exports.pedidoParaCliente = pedidoParaCliente;
@@ -8672,6 +8881,7 @@ exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
+exports.setorDaPessoa = setorDaPessoa;
 exports.setorDoAssunto = setorDoAssunto;
 exports.setorQueResponde = setorQueResponde;
 exports.talvezEmoji = talvezEmoji;
@@ -8688,8 +8898,10 @@ exports.textoDoEncerrado = textoDoEncerrado;
 exports.textoDoEscritorio = textoDoEscritorio;
 exports.textoDoEspecial = textoDoEspecial;
 exports.textoDoMenu = textoDoMenu;
+exports.textoDoPedidoAvisado = textoDoPedidoAvisado;
 exports.textoDoProtocoloAberto = textoDoProtocoloAberto;
 exports.textoDoResumo = textoDoResumo;
+exports.textoDoVoto = textoDoVoto;
 exports.textoDosDocumentos = textoDosDocumentos;
 exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;

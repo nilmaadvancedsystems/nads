@@ -102,9 +102,13 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3, voz: true } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026. Pode pagar pelo app: https://www.gov.br/receitafederal', link: { url: 'https://www.gov.br/receitafederal', titulo: 'Receita Federal', descricao: 'Serviços e informações da Receita Federal do Brasil' } },
       { de: 'cliente' as const, texto: 'mandou uma foto: a guia que chegou', midia: { id: 'foto', jid: '', minha: false, tipo: 'image' as const, nome: 'foto.jpg', mime: 'image/svg+xml', tamanho: 900, caminho: 'x', chave: 'x', hash: '' } },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
+      // 21/12/2026: o menu em enquete (a chave enquetes) e o voto do cliente
+      { de: 'robo' as const, texto: ['Bom dia! 👋 Você está no atendimento de *Padaria Boa*.', '', '*Escolha uma opção* na enquete abaixo ou responda com o número:', '', '1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos do DP', '4️⃣ Falar com o Fiscal', '5️⃣ Falar com o Contábil', '6️⃣ Falar com o DP', '', '0️⃣ Encerrar'].join('\n') },
+      { de: 'robo' as const, texto: '📊 Escolha uma opção', especial: { tipo: 'enquete' as const, pergunta: 'Escolha uma opção', opcoes: ['Guias do mês', 'Boleto de honorários', 'Documentos do DP', 'Falar com o Fiscal', 'Falar com o Contábil', 'Falar com o DP', 'Encerrar'], varias: false } },
+      { de: 'cliente' as const, texto: '📊 Votou: Guias do mês' },
       // 21/12/2026: um áudio de voz da equipe, para ver o lado do enviado
       { de: 'equipe' as const, texto: '', por: 'Nilma', tique: 'lida' as const, midia: { id: 'som', jid: '', minha: true, tipo: 'audio' as const, nome: 'audio.ogg', mime: 'audio/ogg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3, voz: true } },
-    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (6 - i) * 60000).toISOString() }, PADARIA), null)),
+    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (9 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
   // a conversa de exemplo com um protocolo aberto no Fiscal (10/12/2026), depois de um com o DP (que só o Sávio vê); e outra, do Felipe
   const uidDe = (nome: string) => usuarios.EQUIPE_EXEMPLO.find(u => u.nome === nome)?.uid || '';

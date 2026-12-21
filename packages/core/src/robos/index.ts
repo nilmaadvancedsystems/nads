@@ -11,6 +11,8 @@ export * from './whatsappProtocolo';
 export * from './whatsappPrazoDoAceite';
 export * from './whatsappVisao';
 export * from './whatsappComQuem';
+export * from './whatsappPedidoDePessoa';
+export * from './whatsappEnquete';
 export * from './whatsappVariar';
 export * from './whatsappEspera';
 export * from './whatsappChip';

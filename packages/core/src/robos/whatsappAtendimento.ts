@@ -85,6 +85,8 @@ export interface ChavesDoWhatsapp {
   documentosDp: boolean;
   /** o resumo do dia, às 18h, no WhatsApp do escritório (28/11/2026) */
   resumoDoDia: boolean;
+  /** o menu e a nota como enquete (21/12/2026, em teste) */
+  enquetes: boolean;
   /** a trava aberta: sai para os clientes (fechada, só para os números de teste) */
   liberado: boolean;
   /** o código da empresa que os números de teste "são" no autoatendimento ('' = nenhuma) */
@@ -98,10 +100,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'liberado';
+export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -132,6 +134,8 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'cobranca', rotulo: 'Cobrar documentos', explica: 'Em Central dos robôs › Ajustes › Conversas, a equipe escolhe o cliente e o mês e clica em Cobrar: o robô vê o que falta (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo. Nunca sai sozinho. Fica registrado como cobrança do mês.' },
   { chave: 'tarefaDaEquipe', rotulo: 'Criar tarefa no Início', explica: 'O pedido passado à equipe vira tarefa no Início do responsável do Contábil da empresa, com o aviso no celular, e a resposta escrita ao concluir volta ao cliente. Desligada, o pedido fica só em Respostas (e em Conversas).' },
   { chave: 'avaliacao', rotulo: 'Pesquisa de satisfação', explica: 'Quando a tarefa do WhatsApp é concluída, o robô pergunta ao cliente a nota de 1 a 5; a nota fica na tarefa e em Respostas.' },
+  // 21/12/2026 (o dono: "vamos tentar"): botão de verdade não existe pelo QR code; a enquete aparece e o cliente só toca
+  { chave: 'enquetes', rotulo: 'Menu em enquete', explica: 'Mandar o menu e as perguntas como enquete (o cliente toca na opção); em teste' },
   { chave: 'resumoDoDia', rotulo: 'Resumo do dia', explica: 'Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia.' },
   { chave: 'liberado', rotulo: 'Liberar para clientes', explica: 'Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE).' },
 ];
@@ -145,7 +149,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const empresa = texto(d.empresaDeTeste).trim();
   return {
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
-    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, liberado: d.liberado === true,
+    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, enquetes: d.enquetes === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
     numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
     atualizadoEm: texto(d.atualizadoEm), atualizadoPor: texto(d.atualizadoPor),
@@ -159,7 +163,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, liberado: c.liberado,
+    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, enquetes: c.enquetes, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
 }
@@ -565,6 +569,30 @@ export function lerMensagemRecebida(m: unknown): MensagemRecebida | null {
   if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage || c.editedMessage || c.albumMessage
     || c.pinInChatMessage || c.keepInChatMessage || c.encReactionMessage || c.encEventResponseMessage || c.messageHistoryNotice) return null;
   return { ...base, tipo: 'outro', texto: textoDoResto(c), arquivo: '' };
+}
+
+/**
+ * O voto numa enquete (21/12/2026): o pollUpdateMessage que chega cifrado. Devolve o id da enquete votada, o voto cifrado e os
+ * jids de quem votou (o robô tenta cada um ao decifrar: com o LID o WhatsApp pode cifrar com um ou outro). null = não é voto.
+ */
+export interface VotoRecebido { id: string; numero: string; em: string; enquete: string; encPayload: Uint8Array; encIv: Uint8Array; votantes: string[] }
+export function lerVotoRecebido(m: unknown): VotoRecebido | null {
+  const msg = obj(m);
+  const key = obj(msg?.key);
+  if (!msg || !key || key.fromMe === true) return null;
+  const remoto = texto(key.remoteJid);
+  if (!remoto || remoto.endsWith('@g.us') || remoto.endsWith('@broadcast') || remoto.endsWith('@newsletter')) return null;
+  const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
+  const p = obj(conteudoDaMensagem(msg)?.pollUpdateMessage);
+  const voto = obj(p?.vote);
+  const enquete = texto(obj(p?.pollCreationMessageKey)?.id);
+  if (!numero || !p || !voto || !enquete || !voto.encPayload || !voto.encIv) return null;
+  const segundos = Number(typeof msg.messageTimestamp === 'object' && msg.messageTimestamp ? (msg.messageTimestamp as { low?: number }).low : msg.messageTimestamp);
+  const votantes = [...new Set([key.participantAlt, key.remoteJidAlt, key.participant, key.senderPn, remoto].map(texto).filter(Boolean))];
+  return {
+    id: texto(key.id), numero, em: Number.isFinite(segundos) && segundos > 0 ? new Date(segundos * 1000).toISOString() : '', enquete,
+    encPayload: voto.encPayload as Uint8Array, encIv: voto.encIv as Uint8Array, votantes,
+  };
 }
 
 /** Quanto tempo depois do envio a resposta ainda conta como resposta àquele pedido. */
@@ -2069,7 +2097,7 @@ export function textoDoResumo(c: ContagemDoDia): string {
 export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
-  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao'] },
+  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes'] },
   { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'documentosDp', 'mandei', 'cobranca'] },
   { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
@@ -2080,7 +2108,7 @@ export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string
  * ligada, recuada embaixo dela. O robô já não usa a dependente sem a de cima (o Claude e o áudio só no autoatendimento; o
  * chamado só pelo Claude; a nota só nas tarefas que o autoatendimento abre).
  */
-export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia' };
+export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia', enquetes: 'autoatendimento' };
 
 /** Se a chave aparece na tela: todas as de cima ligadas. */
 export function chaveAparece(chave: ChaveDoWhatsapp, c: Pick<ChavesDoWhatsapp, ChaveDoWhatsapp>): boolean {
@@ -2101,7 +2129,7 @@ export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Os PDFs do DP para quem tem Entrega = WhatsApp', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
-  resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', liberado: 'Desligada, só os números de teste recebem',
+  resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', enquetes: 'O menu e a nota como enquete (em teste)', liberado: 'Desligada, só os números de teste recebem',
 };
 
 // ---------- o simulador (30/11/2026, o dono: "tem como eu testar o robo sem precisar de outro numero de whatsapp?") ----------
