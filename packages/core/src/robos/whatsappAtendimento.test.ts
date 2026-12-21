@@ -816,6 +816,12 @@ describe('avisar a equipe (30/11/2026)', () => {
     // um número só (10/12/2026): nada de mandar o cliente para o celular do Fiscal
     expect(a).not.toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
     expect(avisoDaEquipeAoCliente([])).toContain('Passei o seu pedido para a equipe do escritório.');
+    // 21/12/2026: os detalhes do bilhete são da equipe; o cliente lê só o pedido
+    const b = avisoDaEquipeAoCliente(['Boleto de honorários: o cliente diz que o valor veio errado; nada foi enviado', 'Boleto de honorários: outro detalhe', 'Boleto de janeiro de 2027: não está na lista']);
+    expect(b).toContain('\n• Boleto de honorários\n• Boleto de janeiro de 2027\n');
+    expect(b).not.toMatch(/cliente|enviado|lista/);
+    expect(avisoDaEquipeAoCliente(['O cliente quer falar com o responsável'])).toContain('Passei o seu pedido');
+    expect(avisoDaEquipeAoCliente(['Reunião às 14:30'])).toContain('• Reunião às 14:30');
   });
   it('a tarefa tem a lista no título e nos detalhes', () => {
     const t = tarefaDoWhatsapp({ empresa: PADARIA, motivo: 'o Claude chamou a equipe: e o INSS?', historico: [], numero: '5538999991234', itens: ['INSS de novembro que veio alto', 'certidões'] },

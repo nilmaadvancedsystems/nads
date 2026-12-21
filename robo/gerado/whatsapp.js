@@ -2801,7 +2801,7 @@ const REGRAS_DA_CONVERSA = [
 	"REGRAS DA CONVERSA:",
 	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta.",
 	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\") não vai para a equipe.",
-	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o quê, de qual mês, o que você já mandou ou respondeu e o que falta (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
+	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
 	"- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.",
 	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
 	"- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.",
@@ -3878,8 +3878,12 @@ function lerResultadoDaSimulacao(bruto) {
 		avisos: (Array.isArray(d.avisos) ? d.avisos : []).filter((a) => typeof a === "string" && !!a.trim()).slice(0, 6)
 	};
 }
+function itemParaOCliente(item) {
+	const pedido = item.split(/:\s/)[0].trim();
+	return /\b(cliente|equipe)\b/i.test(pedido) ? "" : pedido;
+}
 function avisoDaEquipeAoCliente(itens, agora) {
-	const lista = itens.slice(0, 5);
+	const lista = [...new Set(itens.slice(0, 5).map(itemParaOCliente).filter(Boolean))];
 	const fora = agora === void 0 ? "" : foraDoHorario(agora);
 	return [
 		lista.length ? "📌 *Passei para a equipe do escritório:*" : "📌 *Passei o seu pedido para a equipe do escritório.*",
@@ -9571,6 +9575,7 @@ exports.idDaTarefaDoProtocolo = idDaTarefaDoProtocolo;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
 exports.idDoContato = idDoContato;
 exports.informacoesDaEmpresa = informacoesDaEmpresa;
+exports.itemParaOCliente = itemParaOCliente;
 exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.legislacaoDoDp = legislacaoDoDp;
 exports.lerAtendimento = lerAtendimento;

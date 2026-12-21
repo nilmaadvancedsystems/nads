@@ -1420,7 +1420,7 @@ export const REGRAS_DA_CONVERSA = [
   'REGRAS DA CONVERSA:',
   '- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em "equipe". Nenhum pedido fica sem resposta.',
   '- Em "equipe", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua ("qual guia?") não vai para a equipe.',
-  '- Cada item de "equipe" é um bilhete para quem vai assumir: o quê, de qual mês, o que você já mandou ou respondeu e o que falta ("Boleto de honorários de dezembro: não está na lista; mandei o de novembro"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.',
+  '- Cada item de "equipe" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) ("Boleto de honorários de dezembro: não está na lista; mandei o de novembro"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.',
   '- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.',
   '- Resposta curta do cliente ("sim", "essa", "a outra", "pode ser", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.',
   '- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.',
@@ -2407,9 +2407,18 @@ export function lerResultadoDaSimulacao(bruto: unknown): ResultadoDaSimulacao {
 // detalhes, o segundo pedido do dia entra na mesma tarefa (e a reabre, se já tinha sido concluída) e o responsável
 // recebe o aviso no celular.
 
+/**
+ * O item do bilhete como o cliente lê (21/12/2026): só o pedido, antes dos dois-pontos; os detalhes ("o cliente diz que…", "nada
+ * foi enviado") são da equipe. O que ainda fala do cliente em terceira pessoa não vai ('').
+ */
+export function itemParaOCliente(item: string): string {
+  const pedido = item.split(/:\s/)[0].trim();
+  return /\b(cliente|equipe)\b/i.test(pedido) ? '' : pedido;
+}
+
 /** O aviso ao cliente quando o pedido vai para a equipe (vai junto da resposta do Claude). */
 export function avisoDaEquipeAoCliente(itens: string[], agora?: number): string {
-  const lista = itens.slice(0, MAX_ITENS_PARA_A_EQUIPE);
+  const lista = [...new Set(itens.slice(0, MAX_ITENS_PARA_A_EQUIPE).map(itemParaOCliente).filter(Boolean))];
   const fora = agora === undefined ? '' : foraDoHorario(agora);
   return [
     lista.length ? '📌 *Passei para a equipe do escritório:*' : '📌 *Passei o seu pedido para a equipe do escritório.*',
