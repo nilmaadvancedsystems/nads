@@ -71,7 +71,8 @@ async function atender(db, ref, { log, rodar } = {}) {
   if (!pegou) return null;
   try {
     const modo = pegou.modo === 'escrever' ? 'escrever' : 'classificar';
-    const saida = await perguntar(String(pegou.pergunta || '').slice(0, 8000), rodar, modo);
+    // 21/12/2026: eram 8000, e a mensagem nova do cliente (no fim) sumia; a nuvem já manda abaixo de LIMITE_DA_PERGUNTA
+    const saida = await perguntar(String(pegou.pergunta || '').slice(0, 20000), rodar, modo);
     if (modo === 'escrever') {
       // a nuvem confere a resposta (respostaDoEscritor): aqui só devolve o que o Claude escreveu
       await ref.update({ status: 'feito', saida: String(saida || '').slice(0, 4000), feitoEm: new Date().toISOString() });

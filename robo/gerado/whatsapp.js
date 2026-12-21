@@ -2672,40 +2672,87 @@ const INSTRUCOES_DO_ESCRITOR = [
 	"Responda SÓ com uma linha de JSON, sem mais nada: {\"resposta\": \"texto para o cliente\", \"documentos\": [\"D1\"], \"equipe\": [], \"setor\": \"\", \"chamado\": null}"
 ].join("\n");
 const DE_QUEM_E_O_ASSUNTO = "No JSON da resposta, ponha também \"setor\". Quando houver algo em \"equipe\" ou em \"chamado\", diga de quem é o assunto: \"fiscal\" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), \"dp\" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore, e também os honorários do escritório e o boleto de honorários, que são com o Savio do DP) ou \"contabil\" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, \"\".";
+const LIMITE_DA_PERGUNTA = 7800;
 function conversaParaOClaude(d) {
 	const limpar = (s) => s.replace(/\d{8,}/g, "[número]").slice(0, MAX_LETRAS_DA_FALA);
-	const docs = d.documentos.length ? d.documentos.map((x) => x.codigo + " | " + rotuloDoDocumento(x) + " | " + (mesPorExtenso(x.competencia) || x.competencia) + " | " + x.nome + (x.valor ? " | valor " + x.valor : "") + (x.vencimento ? " | vence " + x.vencimento : "")).join("\n") : "(nenhum documento disponível)";
-	const falas = d.historico.slice(-8).map((f) => (f.de === "cliente" ? "Cliente: " : "Atendimento: ") + limpar(f.texto)).join("\n");
-	return [
-		"Empresa: " + nomeDaEmpresa(d.empresa).slice(0, 120),
-		"Agora: " + saudacaoDoAtendimento(d.agora).toLowerCase() + ", " + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
-		"",
-		"LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):",
-		docs,
-		"",
-		...d.informacoes && d.informacoes.length ? [
-			"INFORMAÇÕES DA EMPRESA:",
-			...d.informacoes.slice(0, 20),
-			""
-		] : [],
-		...saberNaPergunta(d.saber || []),
-		"",
-		"CONVERSA ATÉ AGORA:",
-		falas || "(começo da conversa)",
-		"",
-		DE_QUEM_E_O_ASSUNTO,
-		"",
-		REGRA_DO_SABER,
-		"",
-		JEITO_DE_ESCREVER,
-		"",
-		...d.daEquipe ? [A_EQUIPE_PEDIU, ""] : [],
-		...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
-		"NOVA MENSAGEM DO CLIENTE (entre as marcas):",
-		"<<<",
-		limpar(d.recebido),
-		">>>"
-	].join("\n");
+	const montar = (o) => {
+		const docs = d.documentos.length ? d.documentos.slice(0, o.docs).map((x) => x.codigo + " | " + rotuloDoDocumento(x) + " | " + (mesPorExtenso(x.competencia) || x.competencia) + " | " + x.nome + (x.valor ? " | valor " + x.valor : "") + (x.vencimento ? " | vence " + x.vencimento : "")).join("\n") : "(nenhum documento disponível)";
+		const falas = o.falas ? d.historico.slice(-o.falas).map((f) => (f.de === "cliente" ? "Cliente: " : "Atendimento: ") + limpar(f.texto)).join("\n") : "";
+		return [
+			"Empresa: " + nomeDaEmpresa(d.empresa).slice(0, 120),
+			"Agora: " + saudacaoDoAtendimento(d.agora).toLowerCase() + ", " + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
+			"",
+			"LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):",
+			docs,
+			"",
+			...d.informacoes && d.informacoes.length && o.infos ? [
+				"INFORMAÇÕES DA EMPRESA:",
+				...d.informacoes.slice(0, o.infos),
+				""
+			] : [],
+			...saberNaPergunta(d.saber || []),
+			"",
+			"CONVERSA ATÉ AGORA:",
+			falas || "(começo da conversa)",
+			"",
+			DE_QUEM_E_O_ASSUNTO,
+			"",
+			REGRA_DO_SABER,
+			"",
+			...o.jeito ? [JEITO_DE_ESCREVER, ""] : [],
+			...d.daEquipe ? [A_EQUIPE_PEDIU, ""] : [],
+			...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
+			"NOVA MENSAGEM DO CLIENTE (entre as marcas):",
+			"<<<",
+			limpar(d.recebido),
+			">>>"
+		].join("\n");
+	};
+	const tentativas = [
+		{
+			jeito: true,
+			falas: 8,
+			docs: 99,
+			infos: 20
+		},
+		{
+			jeito: false,
+			falas: 8,
+			docs: 99,
+			infos: 20
+		},
+		{
+			jeito: false,
+			falas: 4,
+			docs: 99,
+			infos: 20
+		},
+		{
+			jeito: false,
+			falas: 4,
+			docs: 20,
+			infos: 8
+		},
+		{
+			jeito: false,
+			falas: 2,
+			docs: 10,
+			infos: 4
+		},
+		{
+			jeito: false,
+			falas: 0,
+			docs: 6,
+			infos: 0
+		}
+	];
+	for (const o of tentativas) {
+		const p = montar(o);
+		if (p.length <= 7800) return p;
+	}
+	const p = montar(tentativas[tentativas.length - 1]);
+	const fim = p.slice(p.lastIndexOf("NOVA MENSAGEM DO CLIENTE"));
+	return p.slice(0, LIMITE_DA_PERGUNTA - fim.length - 30) + "\n(...)\n\n" + fim;
 }
 const TIPOS_DE_CHAMADO = [
 	"admissao",
@@ -9194,6 +9241,7 @@ exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
 exports.INSTRUCOES_DO_CLAUDE = INSTRUCOES_DO_CLAUDE;
 exports.INSTRUCOES_DO_ESCRITOR = INSTRUCOES_DO_ESCRITOR;
 exports.JEITO_DE_ESCREVER = JEITO_DE_ESCREVER;
+exports.LIMITE_DA_PERGUNTA = LIMITE_DA_PERGUNTA;
 exports.LIMITE_DE_AUDIOS_POR_DIA = LIMITE_DE_AUDIOS_POR_DIA;
 exports.LIMITE_DE_AUDIOS_POR_NUMERO = LIMITE_DE_AUDIOS_POR_NUMERO;
 exports.MAX_ARQUIVOS_DO_ATENDIMENTO = MAX_ARQUIVOS_DO_ATENDIMENTO;

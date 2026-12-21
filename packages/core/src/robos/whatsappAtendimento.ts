@@ -1384,39 +1384,59 @@ const DE_QUEM_E_O_ASSUNTO = 'No JSON da resposta, ponha também "setor". Quando 
  * (21/12/2026): os trechos aprovados da base e da Legislação do DP parecidos com a pergunta; com eles (ou sem nada), a regra
  * dura de só explicar com isso, aqui na pergunta, que a nuvem monta.
  */
+/**
+ * O tamanho máximo da pergunta (21/12/2026): o PC do escritório lia só os primeiros 8000 caracteres (whatsapp-claude.js), e a
+ * mensagem nova do cliente, que vem no fim, sumia quando a conversa crescia: a IA respondia a mensagem anterior (o dono: "ela tá
+ * bem bestinha"). A pergunta sai sempre abaixo disso, e a mensagem nova nunca é cortada.
+ */
+export const LIMITE_DA_PERGUNTA = 7800;
+
 export function conversaParaOClaude(d: { empresa: string; agora: number; documentos: DocumentoParaOClaude[]; historico: FalaDaConversa[]; recebido: string; informacoes?: string[]; daEquipe?: boolean; saber?: readonly TrechoDoSaber[]; cuidaDeTudo?: boolean }): string {
   const limpar = (s: string) => s.replace(/\d{8,}/g, '[número]').slice(0, MAX_LETRAS_DA_FALA);
-  const docs = d.documentos.length
-    ? d.documentos.map(x => x.codigo + ' | ' + rotuloDoDocumento(x) + ' | ' + (mesPorExtenso(x.competencia) || x.competencia) + ' | ' + x.nome +
-      (x.valor ? ' | valor ' + x.valor : '') + (x.vencimento ? ' | vence ' + x.vencimento : '')).join('\n')
-    : '(nenhum documento disponível)';
-  const falas = d.historico.slice(-MAX_HISTORICO).map(f => (f.de === 'cliente' ? 'Cliente: ' : 'Atendimento: ') + limpar(f.texto)).join('\n');
-  return [
-    'Empresa: ' + nomeDaEmpresa(d.empresa).slice(0, 120),
-    'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
-    '',
-    'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
-    docs,
-    '',
-    ...(d.informacoes && d.informacoes.length ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, 20), ''] : []),
-    ...saberNaPergunta(d.saber || []),
-    '',
-    'CONVERSA ATÉ AGORA:',
-    falas || '(começo da conversa)',
-    '',
-    DE_QUEM_E_O_ASSUNTO,
-    '',
-    REGRA_DO_SABER,
-    '',
-    JEITO_DE_ESCREVER,
-    '',
-    ...(d.daEquipe ? [A_EQUIPE_PEDIU, ''] : []),
-    ...(d.cuidaDeTudo ? [A_IA_CUIDA, ''] : []),
-    'NOVA MENSAGEM DO CLIENTE (entre as marcas):',
-    '<<<',
-    limpar(d.recebido),
-    '>>>',
-  ].join('\n');
+  const montar = (o: { jeito: boolean; falas: number; docs: number; infos: number }) => {
+    const docs = d.documentos.length
+      ? d.documentos.slice(0, o.docs).map(x => x.codigo + ' | ' + rotuloDoDocumento(x) + ' | ' + (mesPorExtenso(x.competencia) || x.competencia) + ' | ' + x.nome +
+        (x.valor ? ' | valor ' + x.valor : '') + (x.vencimento ? ' | vence ' + x.vencimento : '')).join('\n')
+      : '(nenhum documento disponível)';
+    const falas = o.falas ? d.historico.slice(-o.falas).map(f => (f.de === 'cliente' ? 'Cliente: ' : 'Atendimento: ') + limpar(f.texto)).join('\n') : '';
+    return [
+      'Empresa: ' + nomeDaEmpresa(d.empresa).slice(0, 120),
+      'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]),
+      '',
+      'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
+      docs,
+      '',
+      ...(d.informacoes && d.informacoes.length && o.infos ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, o.infos), ''] : []),
+      ...saberNaPergunta(d.saber || []),
+      '',
+      'CONVERSA ATÉ AGORA:',
+      falas || '(começo da conversa)',
+      '',
+      DE_QUEM_E_O_ASSUNTO,
+      '',
+      REGRA_DO_SABER,
+      '',
+      // o jeito de escrever também vai nas instruções do PC: aqui é o primeiro a sair quando falta espaço
+      ...(o.jeito ? [JEITO_DE_ESCREVER, ''] : []),
+      ...(d.daEquipe ? [A_EQUIPE_PEDIU, ''] : []),
+      ...(d.cuidaDeTudo ? [A_IA_CUIDA, ''] : []),
+      'NOVA MENSAGEM DO CLIENTE (entre as marcas):',
+      '<<<',
+      limpar(d.recebido),
+      '>>>',
+    ].join('\n');
+  };
+  // o que sai primeiro quando passa do limite: o jeito de escrever, as falas mais antigas, as informações, os documentos
+  const tentativas = [
+    { jeito: true, falas: MAX_HISTORICO, docs: 99, infos: 20 }, { jeito: false, falas: MAX_HISTORICO, docs: 99, infos: 20 },
+    { jeito: false, falas: 4, docs: 99, infos: 20 }, { jeito: false, falas: 4, docs: 20, infos: 8 }, { jeito: false, falas: 2, docs: 10, infos: 4 },
+    { jeito: false, falas: 0, docs: 6, infos: 0 },
+  ];
+  for (const o of tentativas) { const p = montar(o); if (p.length <= LIMITE_DA_PERGUNTA) return p; }
+  // ainda grande (o saber do escritório comprido): corta o meio, nunca a mensagem nova do fim
+  const p = montar(tentativas[tentativas.length - 1]);
+  const fim = p.slice(p.lastIndexOf('NOVA MENSAGEM DO CLIENTE'));
+  return p.slice(0, LIMITE_DA_PERGUNTA - fim.length - 30) + '\n(...)\n\n' + fim;
 }
 
 export type TipoDeChamado = 'admissao' | 'ferias' | 'demissao' | 'duvida' | 'documento' | 'outro';

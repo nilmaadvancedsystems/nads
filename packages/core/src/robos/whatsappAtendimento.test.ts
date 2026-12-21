@@ -3,7 +3,7 @@ import {
   CHAVES_DESLIGADAS, chavesParaGravar, envioMaisRecente, lerChaves, lerMensagemRecebida, mensagemDasGuias, mensagemDoBoleto, mensagemDoMandei,
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos, textoSoltoDoProtocolo, VALIDADE_DO_PROTOCOLO_LOCAL_MS,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
-  comHistorico, espera, CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, vaiAIaQueCuida, A_IA_CUIDA, TEXTO_NAO_ENTENDI, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  comHistorico, espera, CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, vaiAIaQueCuida, A_IA_CUIDA, LIMITE_DA_PERGUNTA, TEXTO_NAO_ENTENDI, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
   ehFreioDoChip, aindaEspera, ESPERA_NO_FREIO_MS, mensagemDoDp, mesesPorExtenso, legendaDoArquivoDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, podeAvisarQuedaDoChip, avisoDaQuedaDoChip, avisoDoChipQueVoltou, avisoDaNotaBaixa, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
@@ -355,6 +355,16 @@ describe('o Claude do escritório entendendo o cliente', () => {
     expect(vaiAoClaude('menu')).toBe(false);
     expect(vaiAoClaude('Bom dia')).toBe(false);
     expect(vaiAoClaude('👍')).toBe(false);
+  });
+  it('a pergunta nunca passa do limite do PC, e a mensagem nova nunca é cortada (21/12/2026)', () => {
+    const longa = 'x'.repeat(390);
+    const historico = Array.from({ length: 8 }, (_, i) => ({ de: i % 2 ? 'robo' as const : 'cliente' as const, texto: longa }));
+    const documentos = Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, codigo: 'D' + (i + 1), tipo: 'guia' as const, nome: 'DAS Novembro 2026 - Uma Empresa Com Nome Comprido LTDA ' + i + '.pdf', competencia: '2026-11' }));
+    const p = conversaParaOClaude({ empresa: 'X', agora: Date.now(), documentos, historico, recebido: 'preciso do balancete de novembro', informacoes: Array(20).fill(longa), cuidaDeTudo: true });
+    expect(p.length).toBeLessThanOrEqual(LIMITE_DA_PERGUNTA);
+    expect(p.endsWith('<<<\npreciso do balancete de novembro\n>>>')).toBe(true);
+    // a curta continua inteira, com o jeito de escrever
+    expect(conversaParaOClaude({ empresa: 'X', agora: Date.now(), documentos: [], historico: [], recebido: 'oi' })).toContain('JEITO DE ESCREVER');
   });
   it('com a IA cuidando (iaCuida), o cumprimento também vai a ela; o menu e o número não', () => {
     expect(['Bom dia', 'oi', 'preciso de um balancete', 'menu', 'Menu', '2', '👍'].map(vaiAIaQueCuida)).toEqual([true, true, true, false, false, false, false]);
