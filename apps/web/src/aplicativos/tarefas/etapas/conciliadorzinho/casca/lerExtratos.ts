@@ -38,3 +38,9 @@ export async function lerExtratos(arquivos: File[], comPdf: boolean, andamento: 
 
 /** 'AAAA-MM' da transação (chaveData = 'dd/mm/aaaa'). */
 export const mesDaTransacao = (t: cz.Transacao) => t.chaveData.slice(6, 10) + '-' + t.chaveData.slice(3, 5);
+
+const ROTULO_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** 'AAAA-MM' → 'jan/26' */
+export const rotuloDoMes = (m: string) => ROTULO_MES[Number(m.slice(5, 7)) - 1] + '/' + m.slice(2, 4);
+/** O mês 'AAAA-MM' de uma chave 'dd/mm/aaaa'. */
+export const mesDaChave = (chaveData: string) => chaveData.slice(6, 10) + '-' + chaveData.slice(3, 5);

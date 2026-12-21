@@ -242,6 +242,12 @@ export interface CadastroDaEmpresa {
    */
   contasDasBandeiras?: Partial<Record<BandeiraDoCartao, string>>;
   /**
+   * A conta contábil de vendas de cada segmento da empresa (o Segmento do Fiscal: comércio, indústria, serviço; Vitor, 21/12/2026:
+   * "Coloca tbm algo de cadastro, se a empresa tiver (comercio, industria ou prestacao de servicos). Peca para colocar as vendas em
+   * cada um deles"): a etapa Vendas no cartão pede na primeira vez e grava aqui.
+   */
+  contasDeVendas?: Partial<Record<SegmentoFiscal, string>>;
+  /**
    * O escritório emite nota de honorário para a empresa? (Vitor, 07/10/2026.) Sim: a provisão chega pela nota (Fiscal) e a
    * etapa Honorários só confere o razão. Não: a pessoa importa o Extrato por cobrança e baixa os lançamentos para o
    * Alterdata. Sem = ainda não informado.

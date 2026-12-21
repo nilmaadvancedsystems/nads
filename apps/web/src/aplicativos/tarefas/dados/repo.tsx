@@ -567,11 +567,15 @@ export function useMaquininhaDoCartao(nome: string | null, codigo: number | null
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   if (!nome || !repo.carregada(nome)) return null;
   const c = repo.cadastro(nome, codigo);
-  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {} };
+  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {}, fiscal: c.fiscal, contasDeVendas: c.contasDeVendas || {} };
 }
 export interface MaquininhaDoCartao {
   bandeiras: readonly empresas.cadastro.BandeiraDoCartao[];
   contas: Partial<Record<empresas.cadastro.BandeiraDoCartao, string>>;
+  /** os parâmetros do Fiscal mudados no Cadastro (o Segmento vale junto com a planilha do Fiscal) */
+  fiscal?: empresas.cadastro.ParametrosDoFiscal;
+  /** a conta de vendas de cada segmento */
+  contasDeVendas: Partial<Record<empresas.cadastro.SegmentoFiscal, string>>;
 }
 
 /** O Cadastro diz que a empresa recebe liquidação de cobrança no caixa (o Creditor)? (true, false ou null) */

@@ -315,6 +315,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...relatoriosDoDocumento(doc.relatoriosDeLiquidacao),
     ...bandeirasDoDocumento(doc.bandeirasDoCartao),
     ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
+    ...contasDeVendasDoDocumento(doc.contasDeVendas),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
       ...(typeof doc.sciDesde === 'string' && COMPETENCIA.test(doc.sciDesde) ? { sciDesde: doc.sciDesde } : {}) } : {}),
@@ -353,6 +354,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.relatoriosDeLiquidacao ? { relatoriosDeLiquidacao: c.relatoriosDeLiquidacao } : {}),
     ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
     ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
+    ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
     ...(c.manual && Object.keys(c.manual).length ? { manual: { ...c.manual } } : {}),
@@ -1218,6 +1220,25 @@ export function definirMaquininha(c: CadastroDaEmpresa, bandeiras: readonly Band
     ? novas.map(b => (BANDEIRAS_DO_CARTAO.find(x => x.id === b)?.nome || b) + (novasContas[b] ? ' (' + novasContas[b] + ')' : '')).join(', ')
     : 'nenhuma';
   return registrar({ ...c, bandeirasDoCartao: novas, contasDasBandeiras: novasContas }, por, agora, 'Bandeiras da maquininha', detalhe);
+}
+
+/** A conta de vendas de cada segmento, do documento (só os segmentos conhecidos, só código de conta). */
+function contasDeVendasDoDocumento(v: unknown): Pick<CadastroDaEmpresa, 'contasDeVendas'> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  const contas: Partial<Record<SegmentoFiscal, string>> = {};
+  for (const sg of SEGMENTOS_FISCAIS) { const c = contaDaBandeiraLimpa(o[sg.id]); if (c) contas[sg.id] = c; }
+  return { contasDeVendas: contas };
+}
+
+/** Troca a conta de vendas de um segmento (a etapa Vendas no cartão e o Cadastro). Registra no histórico. */
+export function definirContaDeVendas(c: CadastroDaEmpresa, segmento: SegmentoFiscal, conta: string, por: string, agora: Date): CadastroDaEmpresa {
+  const nova = contaDaBandeiraLimpa(conta);
+  const contas = { ...(c.contasDeVendas || {}) };
+  if ((contas[segmento] || '') === nova) return c;
+  if (nova) contas[segmento] = nova; else delete contas[segmento];
+  const nome = SEGMENTOS_FISCAIS.find(s => s.id === segmento)?.rotulo || segmento;
+  return registrar({ ...c, contasDeVendas: contas }, por, agora, 'Conta de vendas', nome + ': ' + (nova || 'sem conta'));
 }
 
 /** Troca a conta contábil de uma bandeira (o Cadastro da empresa). Registra no histórico. */

@@ -7,15 +7,12 @@ import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useNovidade } from '../../../../../../comum/novidades';
 import { useDrive } from '../../../creditor/dados/repo';
-import { aceitarExtrato, lerExtratos, mesDaTransacao, type FalhaArquivo } from '../../casca/lerExtratos';
+import { aceitarExtrato, lerExtratos, mesDaTransacao, rotuloDoMes, type FalhaArquivo } from '../../casca/lerExtratos';
+import type { SituacaoDoMes } from './GradeDeMeses';
 import { comExtratosDeTeste } from '../../casca/dadosDeTeste';
 import { useSessao, type ArquivoExtrato } from '../../casca/sessao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
-const ROTULO_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const rotuloDoMes = (m: string) => ROTULO_MES[Number(m.slice(5, 7)) - 1] + '/' + m.slice(2, 4);
-
-export type SituacaoDoMes = 'vazio' | 'lendo' | 'feito' | 'drive' | 'subindo';
 
 export function useExtratosDasBandeiras() {
   const s = useSessao();

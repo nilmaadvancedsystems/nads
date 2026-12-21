@@ -13,9 +13,18 @@ import { useContasDoBalancete } from '../../../../etapas/conferencia/importadosN
 
 export type Maquininha = MaquininhaDoCartao;
 type Bandeira = empresas.cadastro.BandeiraDoCartao;
+type Segmento = empresas.cadastro.SegmentoFiscal;
 
-/** Tem tudo para a etapa: ao menos uma bandeira, e a conta de cada uma. */
-export const maquininhaCompleta = (m: Maquininha) => m.bandeiras.length > 0 && m.bandeiras.every(b => !!m.contas[b]?.trim());
+/** Os segmentos que valem (o do Cadastro ou o da planilha do Fiscal). */
+export const segmentosDa = (m: Maquininha, codigo: number | null): Segmento[] =>
+  empresas.parametrosFiscaisQueValem(codigo, m.fiscal).valores.segmentos || [];
+
+/** Tem tudo para a etapa: ao menos uma bandeira com a conta, e a conta de vendas de cada segmento (ao menos um). */
+export const maquininhaCompleta = (m: Maquininha, codigo: number | null) => {
+  const sg = segmentosDa(m, codigo);
+  return m.bandeiras.length > 0 && m.bandeiras.every(b => !!m.contas[b]?.trim())
+    && sg.length > 0 && sg.every(x => !!m.contasDeVendas[x]?.trim());
+};
 
 export function useMaquininhaDaEtapa(nome: string, codigo: number | null): Maquininha | null | undefined {
   const doCadastro = useNovidade('bandeiras-no-cadastro');
@@ -42,6 +51,9 @@ function useNomesDasContas(nome: string, codigo: number | null): Map<string, str
 export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maquininha) {
   const [bandeiras, setBandeiras] = useState<Bandeira[]>(() => [...atual.bandeiras]);
   const [contas, setContas] = useState<Partial<Record<Bandeira, string>>>(() => ({ ...atual.contas }));
+  const segmentosDeAntes = segmentosDa(atual, codigo);
+  const [segmentos, setSegmentos] = useState<Segmento[]>(() => [...segmentosDeAntes]);
+  const [contasDeVendas, setContasDeVendas] = useState<Partial<Record<Segmento, string>>>(() => ({ ...atual.contasDeVendas }));
   const [salvando, setSalvando] = useState(false);
   const nomes = useNomesDasContas(nome, codigo);
   const gravar = useGravarCadastro();
@@ -49,14 +61,24 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
   const { toast } = useRetorno();
   const marcadas = empresas.cadastro.BANDEIRAS_DO_CARTAO.filter(b => bandeiras.includes(b.id));
   const faltaConta = marcadas.filter(b => !empresas.cadastro.contaDaBandeiraLimpa(contas[b.id] || ''));
+  const segmentosMarcados = empresas.cadastro.SEGMENTOS_FISCAIS.filter(x => segmentos.includes(x.id));
+  const faltaVendas = segmentosMarcados.filter(x => !empresas.cadastro.contaDaBandeiraLimpa(contasDeVendas[x.id] || ''));
   const salvar = useCallback(async () => {
     setSalvando(true);
     try {
-      await gravar(nome, codigo, c => empresas.cadastro.definirMaquininha(c, bandeiras, contas, por, new Date()));
-      toast('Bandeiras e contas gravadas no Cadastro da empresa.');
+      const mudouSegmento = segmentos.length !== segmentosDeAntes.length || segmentos.some(x => !segmentosDeAntes.includes(x));
+      await gravar(nome, codigo, c => {
+        const agora = new Date();
+        let novo = empresas.cadastro.definirMaquininha(c, bandeiras, contas, por, agora);
+        if (mudouSegmento) novo = empresas.cadastro.definirParametrosFiscais(novo, { segmentos: empresas.cadastro.SEGMENTOS_FISCAIS.map(x => x.id).filter(x => segmentos.includes(x)) }, por, agora);
+        for (const x of segmentos) novo = empresas.cadastro.definirContaDeVendas(novo, x, contasDeVendas[x] || '', por, agora);
+        return novo;
+      });
+      toast('Bandeiras, segmentos e contas gravados no Cadastro da empresa.');
     } catch { toast('Não deu para gravar no Cadastro. Tente de novo.'); }
     setSalvando(false);
-  }, [gravar, nome, codigo, bandeiras, contas, por, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gravar, nome, codigo, bandeiras, contas, segmentos, contasDeVendas, por, toast]);
   return {
     todas: empresas.cadastro.BANDEIRAS_DO_CARTAO,
     marcada: (b: Bandeira) => bandeiras.includes(b),
@@ -67,7 +89,15 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
     /** o nome da conta digitada no plano da empresa (só confere; nada é escolhido sozinho) */
     nomeDaConta: (b: Bandeira) => { const c = (contas[b] || '').trim(); return c ? nomes.get(c) ?? null : null; },
     temPlano: nomes.size > 0,
-    pode: marcadas.length > 0 && !faltaConta.length && !salvando,
+    /** os segmentos (o Segmento do Fiscal) e a conta de vendas de cada um */
+    segmentos: empresas.cadastro.SEGMENTOS_FISCAIS,
+    segmentoMarcado: (x: Segmento) => segmentos.includes(x),
+    marcarSegmento(x: Segmento) { setSegmentos(l => (l.includes(x) ? l.filter(y => y !== x) : [...l, x])); },
+    segmentosMarcados,
+    contaDeVendas: (x: Segmento) => contasDeVendas[x] || '',
+    setContaDeVendas(x: Segmento, v: string) { setContasDeVendas(l => ({ ...l, [x]: v.replace(/[^0-9.-]/g, '') })); },
+    nomeDaContaDeVendas: (x: Segmento) => { const c = (contasDeVendas[x] || '').trim(); return c ? nomes.get(c) ?? null : null; },
+    pode: marcadas.length > 0 && !faltaConta.length && segmentosMarcados.length > 0 && !faltaVendas.length && !salvando,
     salvando,
     salvar,
   };

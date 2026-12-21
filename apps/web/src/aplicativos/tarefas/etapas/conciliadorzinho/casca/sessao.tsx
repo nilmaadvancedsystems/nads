@@ -19,6 +19,10 @@ export interface ArquivoExtrato {
 }
 export interface DadosBandeira { arquivos: ArquivoExtrato[]; conta: string }
 export interface ArquivoVendas { nome: string; tamanho: number; vendas: cz.Venda[]; meses: cz.MesContagem[] }
+/** Um segmento da empresa (o do Fiscal: Comércio, Indústria, Serviço) com a conta de vendas do Cadastro (21/12/2026). */
+export interface SegmentoDeVendas { id: string; rotulo: string; conta: string }
+/** Uma planilha de vendas de um segmento, na grade dos meses (sem o mês = a do robô, que cobre o período todo). */
+export interface PlanilhaDoSegmento { id: number; segmento: string; mes?: string; nome: string; tamanho: number; vendas: cz.Venda[] }
 export interface ContasTela { vendas: string; taxas: string; caixaPadrao: boolean | null; caixa: string }
 export interface ResultadoConciliacao {
   ordem: cz.IdBandeira[];
@@ -30,6 +34,9 @@ export interface Estado {
   bandeiras: cz.IdBandeira[];
   dados: Partial<Record<cz.IdBandeira, DadosBandeira>>;
   vendas: ArquivoVendas | null;
+  /** os segmentos do Cadastro (vazio = a tela de antes, uma planilha só) e as planilhas de cada um, mês a mês */
+  segmentos: SegmentoDeVendas[];
+  planilhas: PlanilhaDoSegmento[];
   /** null = todos os meses do cartão; lista = só estes (os em comum com as vendas) */
   mesesPermitidos: cz.Mes[] | null;
   /** meses do cartão que ficaram de fora porque as vendas não cobrem */
@@ -41,7 +48,7 @@ export interface Estado {
 }
 
 const INICIAL: Estado = {
-  bandeiras: [], dados: {}, vendas: null, mesesPermitidos: null, excluidos: [],
+  bandeiras: [], dados: {}, vendas: null, segmentos: [], planilhas: [], mesesPermitidos: null, excluidos: [],
   contas: { vendas: '', taxas: '', caixaPadrao: null, caixa: '' }, resultado: null, alcancada: 0,
 };
 

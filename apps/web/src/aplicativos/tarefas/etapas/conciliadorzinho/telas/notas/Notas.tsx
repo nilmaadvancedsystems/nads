@@ -2,10 +2,18 @@
 import { Alerta, CampoArquivo, Icone } from '@nads/ui';
 import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/MarcaAlterdata';
 import { BarraDoRobo } from '../../../extrator/telas/tarefa/BotaoVitorDoRazao';
+import { useSessao } from '../../casca/sessao';
 import { useNotas } from './useNotas';
 import { useVendasPeloRobo } from './useVendasPeloRobo';
+import { VendasPorSegmento } from './VendasPorSegmento';
 
+/** Com os segmentos do Cadastro (21/12/2026), a grade dos meses por segmento; sem, a planilha única de antes. */
 export function Notas() {
+  const s = useSessao();
+  return s.estado.segmentos.length ? <VendasPorSegmento /> : <PlanilhaUnica />;
+}
+
+function PlanilhaUnica() {
   const vm = useNotas();
   const escolhido = vm.arquivoNome ? new File([], vm.arquivoNome) : null;
   const vitor = useVendasPeloRobo(f => vm.escolher(f));
