@@ -38,7 +38,7 @@ export function Arquivos() {
         <button className="btn btn-outline" type="button" onClick={vm.novoProcesso}><Icone nome="repeat" />Novo processo</button>
       </AcoesDoTopo>
 
-      <div className="stat-grid">
+      <div className="stat-grid quatro">
         <Stat rotulo="Lançamentos aprovados" valor={n.aprovadas} />
         <Stat rotulo="Com nota encontrada" valor={n.casadas} cor="saida" />
         <Stat rotulo="Sem nota (p/ caixa)" valor={n.semNota} cor="entrada" />
