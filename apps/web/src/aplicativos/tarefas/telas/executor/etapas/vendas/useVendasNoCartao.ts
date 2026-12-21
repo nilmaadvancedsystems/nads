@@ -68,7 +68,6 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
     nomeDaConta: (b: Bandeira) => { const c = (contas[b] || '').trim(); return c ? nomes.get(c) ?? null : null; },
     temPlano: nomes.size > 0,
     pode: marcadas.length > 0 && !faltaConta.length && !salvando,
-    falta: !marcadas.length ? 'Marque as bandeiras da maquininha.' : faltaConta.length ? 'Falta a conta da ' + faltaConta.map(b => b.nome).join(', ') + '.' : '',
     salvando,
     salvar,
   };

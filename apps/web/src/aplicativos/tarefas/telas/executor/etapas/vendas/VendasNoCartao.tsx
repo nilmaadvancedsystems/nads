@@ -38,13 +38,10 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
         <div><h2 className="page-title">Bandeiras da maquininha</h2></div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <LugarDasAcoes />
+          {/* o Salvar em cima, à direita, como as outras telas (21/12/2026: "superior direito... tira esse negocio de falta conta") */}
+          <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
         </div>
       </header>
-      {/* o Salvar em cima, à esquerda (21/12/2026: "coloca ele do lado superior esquerdo... para seguir o padrao da UI") */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 16px' }}>
-        <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
-        {vm.falta && <span className="hint">{vm.falta}</span>}
-      </div>
       <p className="hint" style={{ margin: '0 0 16px' }}>Marque as bandeiras da maquininha desta empresa e a conta contábil de cada uma. Fica gravado no Cadastro da empresa para as próximas competências.</p>
       <div className="cfg-linhas">
         <div className="cfg-linha">
