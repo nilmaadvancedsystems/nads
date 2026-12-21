@@ -220,3 +220,11 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 
 /* o botão do topo: só o lápis, do jeito do sino ao lado (icon-btn); aceso com o mini popup ou a janela aberta */
 .icon-btn.anot-botao-topo[aria-expanded="true"]{background:var(--btn-hover);color:var(--ink);}
+
+/* o menu do botão direito numa página da lista: onde o mouse clicou */
+.popover.anot-menu-contexto{position:fixed;width:230px;z-index:80;}
+.anot-menu-contexto-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.anot-menu-contexto .popover-item svg{width:16px;height:16px;color:var(--ink-muted);}
+.anot-menu-contexto .anot-perigo,.anot-menu-contexto .anot-perigo svg{color:var(--danger,#e5484d);}
+.anot-menu-contexto-pe{padding:6px 8px 2px;font-size:var(--fs-11);color:var(--ink-muted);border-top:1px solid var(--border);margin-top:4px;}
+.anot-pagina.com-menu{background:var(--btn-hover);color:var(--ink);}

@@ -43,6 +43,8 @@ export function ModuloAnotacoes() {
 }
 
 function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
+  // o botão direito numa página (21/12/2026, o dono: "botao direito especial"): o menu da página no lugar do do navegador
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   return (
     <aside className="anot-lista">
       <div className="anot-lista-topo">
@@ -57,7 +59,8 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
         <ul className="anot-paginas">
           {vm.paginas.map(p => (
             <li key={p.id}>
-              <button type="button" className={'anot-pagina' + (p.id === vm.aberta?.id ? ' on' : '')} onClick={() => vm.abrir(p.id)}>
+              <button type="button" className={'anot-pagina' + (p.id === vm.aberta?.id ? ' on' : '') + (menu?.id === p.id ? ' com-menu' : '')} onClick={() => vm.abrir(p.id)}
+                onContextMenu={e => { e.preventDefault(); setMenu({ id: p.id, x: e.clientX, y: e.clientY }); }}>
                 <Icone nome={p.icone || 'fileText'} width={16} height={16} className="anot-pagina-icone" />
                 <span className={'anot-pagina-nome' + (p.titulo.trim() ? '' : ' sem')}>{vm.nome(p)}</span>
                 <span className="anot-pagina-quando">{quando(p.atualizadoEm)}</span>
@@ -66,7 +69,57 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
           ))}
         </ul>
       ) : <p className="anot-lista-nada">{vm.busca ? 'Nada encontrado.' : 'Nenhuma página.'}</p>}
+      {menu && <MenuDaPaginaNaLista vm={vm} {...menu} fechar={() => setMenu(null)} />}
     </aside>
+  );
+}
+
+/** o menu do botão direito numa página da lista, onde o mouse clicou (sem passar da janela) */
+function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id: string; x: number; y: number; fechar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lugar, setLugar] = useState({ left: x, top: y });
+  const [copiado, setCopiado] = useState(false);
+  const p = vm.paginas.find(q => q.id === id);
+  // cabe na tela: se passar da borda, abre para o outro lado
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    setLugar({ left: x + r.width > window.innerWidth - 8 ? Math.max(8, x - r.width) : x, top: y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y });
+  }, [x, y]);
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) fechar(); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    document.addEventListener('mousedown', fora);
+    window.addEventListener('keydown', esc, true);
+    window.addEventListener('blur', fechar);
+    return () => { document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc, true); window.removeEventListener('blur', fechar); };
+  }, [fechar]);
+  if (!p) return null;
+  const fazer = (f: () => void) => () => { fechar(); f(); };
+  return (
+    <div ref={ref} className="popover anot-menu anot-menu-contexto" style={lugar} role="menu" aria-label={'Página ' + vm.nome(p)}
+      onContextMenu={e => e.preventDefault()}>
+      <div className="popover-label anot-menu-contexto-nome">{vm.nome(p)}</div>
+      <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => vm.abrir(id))}>
+        <Icone nome="fileText" /><span className="popover-texto">Abrir</span>
+      </button>
+      <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => vm.renomear(id))}>
+        <Icone nome="lapis" /><span className="popover-texto">Renomear</span>
+      </button>
+      <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => void vm.duplicarPagina(id))}>
+        <Icone nome="copiar" /><span className="popover-texto">Duplicar</span>
+      </button>
+      <button type="button" role="menuitem" className="popover-item"
+        onClick={() => { void vm.copiarTexto(id).then(ok => { if (ok) { setCopiado(true); setTimeout(fechar, 700); } else fechar(); }); }}>
+        <Icone nome={copiado ? 'check' : 'list'} /><span className="popover-texto">{copiado ? 'Copiado' : 'Copiar o texto'}</span>
+      </button>
+      <hr className="popover-sep" />
+      <button type="button" role="menuitem" className="popover-item anot-perigo"
+        onClick={fazer(() => { if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(id); })}>
+        <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
+      </button>
+      <div className="anot-menu-contexto-pe">Mexida {quando(p.atualizadoEm)}</div>
+    </div>
   );
 }
 

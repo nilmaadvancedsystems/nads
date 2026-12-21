@@ -144,17 +144,52 @@ export function useModuloAnotacoes() {
   // a página nova do mini popup vai para o banco logo
   useEffect(() => { if (inicial) { janelaDasAnotacoes.esquecerNova(); setSalvamento('salvando'); void gravar(); } }, [inicial, gravar]);
 
-  const apagarPagina = useCallback(async () => {
-    const p = atual.current;
-    if (!p) return;
-    if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
-    pendente.current = null;
-    apagadas.current.add(p.id);
-    const proxima = lista.find(x => x.id !== p.id) || null;
-    mostrar(proxima);
-    irParaPagina(proxima?.id || null);
-    try { await repo.apagar(p.id); setSalvamento('salvo'); } catch (e) { setSalvamento('erro'); setErroAoSalvar(e instanceof Error ? e.message : String(e)); }
+  /** apaga a página aberta, ou outra pelo id (o Apagar do botão direito na lista) */
+  const apagarPagina = useCallback(async (id?: string) => {
+    const aberta = atual.current;
+    const alvo = id || aberta?.id;
+    if (!alvo) return;
+    apagadas.current.add(alvo);
+    if (aberta && aberta.id === alvo) {
+      if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
+      pendente.current = null;
+      const proxima = lista.find(x => x.id !== alvo && !apagadas.current.has(x.id)) || null;
+      mostrar(proxima);
+      irParaPagina(proxima?.id || null);
+    }
+    try { await repo.apagar(alvo); setSalvamento('salvo'); } catch (e) { setSalvamento('erro'); setErroAoSalvar(e instanceof Error ? e.message : String(e)); }
   }, [lista, repo, mostrar, irParaPagina]);
+
+  /** a página como está agora (a aberta pode ter mudança ainda não gravada) */
+  const paginaPorId = useCallback((id: string) => (atual.current?.id === id ? atual.current : lista.find(p => p.id === id) || null), [lista]);
+
+  /** o Duplicar do botão direito: grava a cópia e abre nela */
+  const duplicarPagina = useCallback(async (id: string) => {
+    const p = paginaPorId(id);
+    if (!p) return;
+    void gravar();
+    const copia = an.duplicarPagina(p);
+    setFoco(null);
+    mostrar(copia);
+    irParaPagina(copia.id);
+    setSalvamento('salvando');
+    try { await repo.salvar(copia); setSalvamento('salvo'); } catch (e) { setSalvamento('erro'); setErroAoSalvar(e instanceof Error ? e.message : String(e)); }
+  }, [paginaPorId, gravar, mostrar, irParaPagina, repo]);
+
+  /** o Renomear do botão direito: abre a página com o cursor no fim do título */
+  const renomear = useCallback((id: string) => {
+    const p = paginaPorId(id);
+    if (!p) return;
+    if (atual.current?.id !== id) abrir(id);
+    focar({ id: 'titulo', posicao: p.titulo.length });
+  }, [paginaPorId, abrir, focar]);
+
+  /** o Copiar o texto do botão direito: a página em texto, para colar no WhatsApp ou no e-mail */
+  const copiarTexto = useCallback(async (id: string) => {
+    const p = paginaPorId(id);
+    if (!p) return false;
+    try { await navigator.clipboard.writeText(an.textoDaPagina(p)); return true; } catch { return false; }
+  }, [paginaPorId]);
 
   // a lista com a página aberta como está na tela (o banco ainda não respondeu)
   const naLista = useMemo(() => {
@@ -179,7 +214,7 @@ export function useModuloAnotacoes() {
     total: lista.length + (rascunho && !lista.some(p => p.id === rascunho.id) ? 1 : 0),
     aberta: rascunho,
     foco,
-    abrir, novaPagina, apagarPagina,
+    abrir, novaPagina, apagarPagina, duplicarPagina, renomear, copiarTexto,
     nome: an.nomeDaPagina,
     tarefas: an.contarTarefas(blocos),
     numero: (i: number) => an.numeroDoItem(blocos, i),

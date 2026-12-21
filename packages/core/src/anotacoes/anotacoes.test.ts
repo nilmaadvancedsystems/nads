@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocosVisiveis, moverPara, numeroDoItem as numero, paraOBanco as banco, lerPagina as ler, pintar, recuar, atalhoDigitado, barraAntesDoCursor, blocoAbaixo, duplicarBloco, escolherNaBarra, filtrarItens, moverBloco, backspaceNoComeco, buscarPaginas, contarTarefas, enter, lerPagina, nomeDaPagina, novoBloco, numeroDoItem, ordenarPaginas, paraOBanco, type Bloco, type PaginaDeRascunho } from '.';
+import { blocosVisiveis, moverPara, numeroDoItem as numero, paraOBanco as banco, lerPagina as ler, pintar, recuar, atalhoDigitado, barraAntesDoCursor, blocoAbaixo, duplicarBloco, escolherNaBarra, filtrarItens, moverBloco, backspaceNoComeco, buscarPaginas, contarTarefas, duplicarPagina, textoDaPagina, enter, lerPagina, nomeDaPagina, novoBloco, numeroDoItem, ordenarPaginas, paraOBanco, type Bloco, type PaginaDeRascunho } from '.';
 
 const b = (id: string, tipo: Bloco['tipo'], texto: string, feito?: boolean): Bloco => (tipo === 'tarefa' ? { id, tipo, texto, feito: !!feito } : { id, tipo, texto });
 const pag = (id: string, titulo: string, blocos: Bloco[], atualizadoEm = '2026-12-21T10:00:00Z'): PaginaDeRascunho => ({ id, titulo, blocos, criadoEm: '2026-12-20T10:00:00Z', atualizadoEm });
@@ -202,5 +202,17 @@ describe('Anotações: recuo, abre e fecha, arrastar, cor, ícone', () => {
     expect(pintar(s.blocos[0], null).cor).toBeUndefined();
     // o emoji de antes (ou um nome que não é da lista) vira sem ícone
     expect(ler('p', { icone: '📌', blocos: [] }).icone).toBeUndefined();
+  });
+  it('duplicar e copiar o texto da página (o botão direito da lista)', () => {
+    const p = { id: 'p', titulo: 'Fechamento', criadoEm: 'c', atualizadoEm: 'a', blocos: [
+      n('a', 'titulo2'), n('b', 'tarefa'), { ...n('c', 'tarefa'), feito: true }, n('d', 'numerada', 1), n('e', 'numerada', 1), n('f', 'divisor'),
+    ] };
+    const d = duplicarPagina(p, 'agora');
+    expect(d.id).not.toBe('p');
+    expect(d.titulo).toBe('Fechamento (cópia)');
+    expect(d.blocos.map(b => b.texto)).toEqual(p.blocos.map(b => b.texto));
+    expect(d.blocos.some(b => p.blocos.some(x => x.id === b.id))).toBe(false);
+    expect(duplicarPagina({ ...p, titulo: '' }).titulo).toBe('');
+    expect(textoDaPagina(p)).toBe(['# Fechamento', '', '### a', '- [ ] b', '- [x] c', '  1. d', '  2. e', '---', ''].join(String.fromCharCode(10)));
   });
 });

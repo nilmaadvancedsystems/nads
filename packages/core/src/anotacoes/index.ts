@@ -263,6 +263,39 @@ export function contarTarefas(blocos: Bloco[]): { feitas: number; total: number 
   return { feitas: t.filter(b => b.feito).length, total: t.length };
 }
 
+/** a cópia da página (o Duplicar do botão direito): ids novos, " (cópia)" no título, datas de agora */
+export function duplicarPagina(p: PaginaDeRascunho, agora = new Date().toISOString()): PaginaDeRascunho {
+  const titulo = p.titulo.trim() ? (p.titulo.trim() + ' (cópia)').slice(0, MAX_TITULO) : '';
+  return { ...p, id: novoId(), titulo, blocos: p.blocos.map(b => ({ ...b, id: novoId() })), criadoEm: agora, atualizadoEm: agora };
+}
+
+/** a página em texto simples, no jeito do Markdown (o "Copiar o texto" do botão direito): título, recuo de 2 espaços por nível */
+export function textoDaPagina(p: Pick<PaginaDeRascunho, 'titulo' | 'blocos'>): string {
+  const linhas: string[] = [];
+  if (p.titulo.trim()) linhas.push('# ' + p.titulo.trim(), '');
+  p.blocos.forEach((b, i) => {
+    const recuo = '  '.repeat(nivelDe(b));
+    const t = b.texto;
+    switch (b.tipo) {
+      case 'titulo1': linhas.push('', '## ' + t); break;
+      case 'titulo2': linhas.push('', '### ' + t); break;
+      case 'titulo3': linhas.push('', '#### ' + t); break;
+      case 'lista': linhas.push(recuo + '- ' + t); break;
+      case 'numerada': linhas.push(recuo + numeroDoItem(p.blocos, i) + '. ' + t); break;
+      case 'tarefa': linhas.push(recuo + (b.feito ? '- [x] ' : '- [ ] ') + t); break;
+      case 'citacao': linhas.push(recuo + '> ' + t); break;
+      case 'destaque': linhas.push(recuo + '💡 ' + t); break;
+      case 'codigo': linhas.push('```', t, '```'); break;
+      case 'divisor': linhas.push('---'); break;
+      default: linhas.push(recuo + t);
+    }
+  });
+  const nl = String.fromCharCode(10);
+  let r = linhas.join(nl);
+  while (r.includes(nl + nl + nl)) r = r.split(nl + nl + nl).join(nl + nl);
+  return r.trim() + nl;
+}
+
 function substituir<T>(lista: T[], i: number, novos: T[]): T[] {
   return [...lista.slice(0, i), ...novos, ...lista.slice(i + 1)];
 }
