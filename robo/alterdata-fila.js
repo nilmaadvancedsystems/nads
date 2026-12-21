@@ -116,6 +116,28 @@ function loteDoAno(buf) {
   return 'MOVIMENTO ' + ano;
 }
 
+/**
+ * As linhas de um F7 linha a linha que o razão ainda mostra sem conciliar (21/12/2026). Cada item { data, valor, lado } casa com as
+ * linhas do razão (lerRazao: valor positivo = crédito) da mesma data, valor e lado; por chave, ficam abertos tantos itens quantas
+ * linhas do razão continuam "Não conciliado"/"Pendente" (no máximo os itens da chave).
+ */
+function linhasAbertasDoF7(itens, linhas, cr) {
+  const chave = (data, lado, cent) => data + '|' + lado + '|' + cent;
+  const abertasNoRazao = {};
+  for (const l of linhas) {
+    const st = cr.norm(l.status);
+    if (st && !/nao concil|pendente/.test(st)) continue;
+    const k = chave(cr.dataTexto(l.data), l.valor > 0 ? 'C' : 'D', Math.abs(cr.centavos(l.valor)));
+    abertasNoRazao[k] = (abertasNoRazao[k] || 0) + 1;
+  }
+  const fora = [];
+  for (const it of itens) {
+    const k = chave(it.data, it.lado, Number(String(it.valor).replace(/\./g, '').replace(',', '')));
+    if (abertasNoRazao[k] > 0) { abertasNoRazao[k]--; fora.push(it); }
+  }
+  return fora;
+}
+
 /** Quantos lançamentos o razão exportado tem (as linhas com Valor); -1 se não deu para ler. */
 function linhasDoRazao(arquivo) {
   try {
@@ -964,6 +986,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
     let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento }, passo, clique, id);
+    // o F7 linha a linha conferido no razão (21/12/2026, a RENATA da 429: o robô disse "F7 em 39 de 39" e "3 de 3", e uma linha ficou
+    // aberta nas duas vezes; o Vitor: "Corrige o F7"): a grade não se lê, então exporta o razão, olha a Status conciliação de cada
+    // linha pedida, dá F7 de novo só nas que ficaram abertas (uma vez) e só então diz quantas conciliaram
+    if (r.ok && !r.cancelado && lancamento && lancamento.acao === 'conciliar' && lancamento.itens) {
+      r = { ...r, ...(await conferirF7({ id, rel, codigo, conta, inicio, fim, pasta, nomeBase, lancamento, passo, clique })) };
+    }
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
@@ -1197,6 +1225,44 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   }
 
   /** A foto da tela que o roteiro tirou ao parar (o caminho vem no fim do erro): sobe junto com o pedido, em arquivos.foto. */
+  /**
+   * Confere o F7 linha a linha pelo razão exportado (21/12/2026): devolve { conciliados, falhas } com o que o razão mostra; uma
+   * linha pedida que continua "Não conciliado" leva o F7 de novo (uma vez); se ainda ficar aberta, o pedido vira erro com as linhas.
+   * Sem razão para conferir, fica o que o roteiro disse, com o aviso.
+   */
+  async function conferirF7(o) {
+    const cr = require('./conferir-rescisao');
+    const itens = o.lancamento.itens;
+    let vez = 0;
+    const lerRazao = async () => {
+      vez++;
+      const destino = path.join(o.pasta, o.nomeBase + ' conferir F7 ' + vez + '.xls');
+      o.passo('confiro o F7 no razão exportado');
+      const e = await comPrazo('razaoConta', { relatorio: o.rel, codigo: o.codigo, conta: o.conta, inicio: o.inicio, fim: o.fim, destino }, o.passo, o.clique, o.id);
+      const arq = [e && e.arquivo, destino].find(x => x && fs.existsSync(x));
+      if (!e || !e.ok || !arq) return null;
+      try { return cr.lerRazao(cr.linhasDoArquivo(fs.readFileSync(arq))); } catch (_) { return null; }
+    };
+    const abertas = linhas => linhasAbertasDoF7(itens, linhas, cr);
+    let linhas = await lerRazao();
+    if (!linhas) return { falhas: ['não consegui exportar o razão para conferir o F7: confira a Status conciliação'] };
+    let faltam = abertas(linhas);
+    if (faltam.length) {
+      o.passo('o razão mostra ' + faltam.length + ' linha(s) sem o F7: dou F7 de novo só nelas');
+      log('Alterdata: F7 de novo em', faltam.length, 'linha(s)', o.codigo, o.conta, o.id);
+      const r2 = await comPrazo('razaoConta', { relatorio: o.rel, codigo: o.codigo, conta: o.conta, inicio: o.inicio, fim: o.fim, destino: path.join(o.pasta, o.nomeBase + ' F7 de novo.xls'), soConsultar: true, lancamento: { acao: 'conciliar', itens: faltam } }, o.passo, o.clique, o.id);
+      if (r2 && r2.cancelado) return { cancelado: true, ok: false, erro: 'cancelado' };
+      linhas = await lerRazao();
+      if (!linhas) return { falhas: ['dei F7 de novo em ' + faltam.length + ' linha(s), mas não consegui exportar o razão para conferir'] };
+      faltam = abertas(linhas);
+    }
+    const conciliados = itens.length - faltam.length;
+    o.passo('F7 conferido no razão: ' + conciliados + ' de ' + itens.length + ' em Conciliação manual');
+    if (!faltam.length) return { conciliados, falhas: [] };
+    const lista = faltam.map(x => x.data + ' ' + x.lado + ' ' + x.valor);
+    return { ok: false, conciliados, falhas: lista, erro: 'F7 conferido no razão: ' + conciliados + ' de ' + itens.length + '; continuam sem conciliar: ' + lista.join(' | ').slice(0, 400) };
+  }
+
   async function fotoDoErro(id, erro) {
     const m = String(erro || '').match(/foto ([A-Za-z]:\\[^)]+?\.png)/);
     if (!m || !fs.existsSync(m[1])) return {};
@@ -1748,4 +1814,4 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   };
 }
 
-module.exports = { criarFilaAlterdata, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };
+module.exports = { criarFilaAlterdata, linhasAbertasDoF7, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };
