@@ -8,7 +8,7 @@ export interface OpcaoDaEnquete { rotulo: string; digita: string }
 export type TipoDaEnquete = 'menu' | 'nota';
 export interface EnqueteDoRobo { tipo: TipoDaEnquete; pergunta: string; opcoes: OpcaoDaEnquete[] }
 /** o que o robô guarda de cada enquete mandada (no arquivo local, por ENQUETE_VALE_MS): o segredo decifra o voto */
-export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; /** o rótulo do primeiro voto (21/12/2026: vale só ele) */ votada?: string }
+export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; }
 
 /** depois disso o voto não vale mais (e a enquete sai do arquivo) */
 export const ENQUETE_VALE_MS = 3 * 86400000;
@@ -96,5 +96,3 @@ export function enqueteDoVoto(guardadas: Record<string, EnqueteGuardada>, id: st
   return maisNova ? null : e;
 }
 
-/** o cliente trocou o voto numa enquete em que já tinha escolhido (21/12/2026: vale só o primeiro toque) */
-export const textoDoVotoRepetido = (rotulo: string): string => 'Você já escolheu *' + rotulo + '* nessa enquete. Para escolher outra coisa, é só mandar *menu*.';

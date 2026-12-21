@@ -1004,15 +1004,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await pausa();
     verdade('o voto no Boleto manda o boleto, como o 2 digitado', sock.mandadas.slice(antes).some(m => m.mimetype === 'application/pdf'));
     igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: 2️⃣ Boleto de honorários');
-    // o voto trocado (21/12/2026: vale só o primeiro toque): só o lembrete de mandar menu, sem abrir nada
+    // o voto trocado (21/12/2026: "eu troquei pelo 1 e não foi"): vale como escolha nova, sem o aviso "já escolheu"
     antes = sock.mandadas.length;
     await Z.receber(votar(menu, ['5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)']));
     await pausa();
-    igual('o voto trocado não vale: só o lembrete', [sock.mandadas.slice(antes).map(m => m.text && m.text.includes('Você já escolheu *2️⃣ Boleto de honorários*')), W.lerAtendimento(doc().atendimento)], [[true], null]);
-    // o Contábil pelo número digitado abre o protocolo (o resto do teste conta com ele)
-    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
-    await pausa();
-    igual('o 5 digitado abre o protocolo do Contábil', W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor, 'contabil');
+    verdade('o voto trocado vale como escolha nova (nada de "já escolheu")', !sock.mandadas.slice(antes).some(m => m.text && m.text.includes('já escolheu')));
+    igual('o voto no 5 abre o protocolo do Contábil', W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor, 'contabil');
     // o cliente tira o voto: nada
     antes = sock.mandadas.length;
     await Z.receber(votar(menu, []));

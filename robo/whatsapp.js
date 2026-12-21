@@ -880,14 +880,8 @@ async function votoRecebido(m) {
   if (!escolhidas) { st.log('whatsapp: não decifrei o voto da enquete'); return null; }
   const op = W.opcaoVotada(e.opcoes, escolhidas, hashDoRotulo);
   if (!op) { st.log('whatsapp: voto decifrado, mas sem opção marcada (o cliente tirou o voto?)'); return null; }
-  // 21/12/2026 ("a pessoa só deve poder votar em um"): vale só o primeiro toque em cada enquete. O WhatsApp deixa trocar o
-  // voto, então a troca não faz nada além de lembrar que para outra coisa é só mandar menu
-  const guardadas = enquetesGuardadas(), g = guardadas[v.enquete];
-  if (g && g.votada) {
-    if (g.votada !== op.rotulo) await emOrdem(() => enviar(v.numero, { text: W.textoDoVotoRepetido(g.votada) }, true)).catch(err => st.log('whatsapp: não avisei do voto trocado:', err.message));
-    return null;
-  }
-  if (g) { g.votada = op.rotulo; guardarJson(ARQUIVO_DAS_ENQUETES, guardadas, 'as enquetes'); }
+  // 21/12/2026: o voto trocado vale como uma escolha nova (o dono: "eu troquei pelo 1 e não foi", e o aviso "já escolheu"
+  // incomodou). A enquete é de escolha única: o WhatsApp só deixa uma marcada de cada vez
   return { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo, enquete: e.tipo };
 }
 
@@ -900,7 +894,6 @@ function contarOQueNaoLi(m) {
   if (/@(g\.us|broadcast|newsletter)$/.test(jid)) return;
   const de = jid.replace(/\d(?=\d{4})/g, '•');
   if (!m.message && m.messageStubType) st.log('whatsapp: mensagem de', de, 'que o WhatsApp não decifrou (tipo', m.messageStubType + (m.messageStubParameters ? ', ' + String(m.messageStubParameters[0] || '').slice(0, 60) : '') + ')');
-  else if (temVoto(m)) st.log('whatsapp: voto de', de, 'que não virou escolha (veja a linha de cima)');
 }
 
 /** O número de teste só vale com a trava fechada (09/12/2026): liberado, ele é um número como outro qualquer. */

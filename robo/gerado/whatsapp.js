@@ -4344,7 +4344,6 @@ function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
 	if (!e || agora - e.em >= 2592e5 || !mesmo(e.numero, numero)) return null;
 	return Object.values(guardadas).some((o) => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero)) ? null : e;
 }
-const textoDoVotoRepetido = (rotulo) => "Você já escolheu *" + rotulo + "* nessa enquete. Para escolher outra coisa, é só mandar *menu*.";
 
 //#endregion
 //#region packages/core/src/robos/whatsappVisao.ts
@@ -9452,7 +9451,6 @@ exports.textoDoPedidoAvisado = textoDoPedidoAvisado;
 exports.textoDoProtocoloAberto = textoDoProtocoloAberto;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDoVoto = textoDoVoto;
-exports.textoDoVotoRepetido = textoDoVotoRepetido;
 exports.textoDosDocumentos = textoDosDocumentos;
 exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
