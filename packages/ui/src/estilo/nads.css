@@ -12878,3 +12878,8 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .zap .zap-audio-barras{inset:4px 0 4px 6px;}
 .zap .zap-audio-bolinha{width:12px;height:12px;margin-top:-6px;left:clamp(0px,calc(var(--progresso,0%) - 6px),calc(100% - 12px));}
 .zap .zap-audio-tempo{height:12px;line-height:12px;margin-top:-4px;}
+/* 21/12/2026 ("as bordas"): a bolha do áudio justa como a do WhatsApp (menos espaço embaixo) e o anel do microfone da cor da bolha */
+.zap .zap-bolha.com-audio{padding:4px 8px 4px 6px;}
+.zap .zap-bolha.com-audio .zap-hora{bottom:4px;right:8px;}
+.zap .zap-bolha .zap-audio-foto svg{background:var(--zap-dele);}
+.zap .zap-bolha.minha .zap-audio-foto svg{background:var(--zap-minha);}
