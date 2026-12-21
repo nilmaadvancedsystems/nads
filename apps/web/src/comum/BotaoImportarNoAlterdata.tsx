@@ -3,8 +3,9 @@
 // barra da página Alterdata da empresa) e o que o Alterdata respondeu. O último pedido de cada lugar fica lembrado neste
 // navegador (a pessoa volta e vê se importou).
 import type { sci } from '@nads/core';
-import { Icone, LogoExcel, MenuSuspenso, useRetorno } from '@nads/ui';
+import { Icone, LogoExcel, LogoSciReport, MenuSuspenso, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
+import { MarcaAlterdata } from '../aplicativos/tarefas/etapas/conferencia/telas/importacao/partes/MarcaAlterdata';
 import { roboDePcDoUsuario } from '../aplicativos/tarefas/dados/notasDoFiscal.firestore';
 import { marcarPedidoFeito, useConexaoDoRobo } from '../aplicativos/tarefas/dados/useConexaoDoRobo';
 import { acompanharImportacao, importarDesligado, MOTIVO_DESLIGADO, pedirImportacao, type ImportacaoNoAlterdata } from './importarNoAlterdata';
@@ -54,6 +55,8 @@ export interface PropsImportarNoAlterdata {
    * title e no leitor de tela, e o motivo quando está desligado. O menu que ele abre é o mesmo. Sem ele, como sempre.
    */
   soIcone?: boolean;
+  /** as marcas do Alterdata e do SCI nos botões, no lugar das setas (Vitor, 21/12/2026: "coloca o icone do alterdata, e do sci"; os Arquivos do Vendas no cartão, fluxo novo) */
+  marcas?: boolean;
   /**
    * opcional (18/12/2026, TELA-2): onde o pedido com aoConcluir fica guardado até o robô terminar (no Infinitus, a empresa, o mês
    * e o banco). O nome do lote muda com as datas das linhas; sem isto, vale o lugar do lote.
@@ -153,7 +156,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
       if (!paraOSci.ligado) return null;
       return (
         <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
-          <Icone nome="download" width={16} height={16} />Baixar para o SCI
+          {p.marcas ? <MarcaDoSci /> : <Icone nome="download" width={16} height={16} />}Baixar para o SCI
         </button>
       );
     }
@@ -216,12 +219,12 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   return (
     <span className="importar-alterdata">
       <button type="button" className="btn btn-secondary" disabled={desligado} title={titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
-        {mandando || andando ? <span className="btn-spinner" /> : <Icone nome="upload" width={16} height={16} />}
+        {mandando || andando ? <span className="btn-spinner" /> : p.marcas ? <MarcaAlterdata tamanho={16} /> : <Icone nome="upload" width={16} height={16} />}
         {estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}
       </button>
       {paraOSci.ligado && (
         <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
-          <Icone nome="download" width={16} height={16} />Baixar para o SCI
+          {p.marcas ? <MarcaDoSci /> : <Icone nome="download" width={16} height={16} />}Baixar para o SCI
         </button>
       )}
       {conexao.erro ? <span className="badge badge-warn" role="status">{conexao.erro}</span> : estado && <SituacaoDaImportacao e={estado} />}
@@ -253,4 +256,9 @@ function SituacaoDaImportacao({ e }: { e: ImportacaoNoAlterdata }) {
   }
   if (e.status === 'cancelado') return <span className="hint">Cancelado</span>;
   return <span className="badge badge-warn" role="status" title={e.erro}>Não importou: {e.erro.replace(/^o Alterdata não importou:\s*/i, '').slice(0, 160)}</span>;
+}
+
+/** A logo do SCI (a do SCI Report) no tamanho do ícone do botão. */
+function MarcaDoSci() {
+  return <span aria-hidden="true" style={{ width: 16, height: 16, display: 'inline-flex' }}><LogoSciReport /></span>;
 }

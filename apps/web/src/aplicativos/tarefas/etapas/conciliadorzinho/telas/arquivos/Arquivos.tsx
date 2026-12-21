@@ -1,6 +1,6 @@
 // Etapa Arquivos: "Tudo certo" (conciliadorZINHO.html #step-4 ~L660).
 import { conciliadorzinho as cz } from '@nads/core';
-import { baixarArquivo, baixarBytes, Icone, LOGOS_BANDEIRAS, Segmentado, Stat } from '@nads/ui';
+import { baixarArquivo, baixarBytes, Icone, LogoExcel, LOGOS_BANDEIRAS, Segmentado, Stat } from '@nads/ui';
 import { BotaoImportarNoAlterdata } from '../../../../../../comum/BotaoImportarNoAlterdata';
 import { AcoesDoTopo } from '../../../../../../comum/topo';
 import { useArquivos, type ArquivoPronto } from './useArquivos';
@@ -92,14 +92,14 @@ function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
                 </div>
               </div>
               <div className="btn-row" style={{ padding: '0 12px 12px', justifyContent: 'flex-start' }}>
-                <button className="btn btn-outline" type="button" onClick={() => baixar(b.xls())}><Icone nome="download" />Arquivo conciliado (Excel)</button>
+                <button className="btn btn-outline" type="button" onClick={() => baixar(b.xls())}><LogoExcel />Arquivo conciliado (Excel)</button>
                 <button className="btn btn-outline" type="button" onClick={() => baixar(b.csv())}><Icone nome="download" />CSV</button>
               </div>
               {meses.map(i => (
                 <div key={i.chave} className="imp-linha" style={{ borderTop: '1px solid var(--border)' }}>
                   <div className="imp-txt"><span><b>{i.mes}</b></span><span className="hint">{i.vendas.toLocaleString('pt-BR')} vendas · Bruto {cz.brl(i.bruto)} · Taxas {cz.brl(i.taxas)}</span></div>
                   <span className="imp-topo-meio" />
-                  <BotaoImportarNoAlterdata {...i.importar} />
+                  <BotaoImportarNoAlterdata {...i.importar} marcas />
                 </div>
               ))}
             </div>
@@ -117,7 +117,7 @@ function ArquivosNoPadraoDosBancos({ vm }: { vm: VM }) {
             <div key={sd.chave} className="imp-linha" style={{ borderTop: '1px solid var(--border)' }}>
               <div className="imp-txt"><span><b>{sd.rotulo}</b></span><span className="hint">{sd.resumo}</span></div>
               <span className="imp-topo-meio" />
-              <button className="btn btn-outline" type="button" onClick={() => baixar(sd.xls())}><Icone nome="download" />Excel</button>
+              <button className="btn btn-outline" type="button" onClick={() => baixar(sd.xls())}><LogoExcel />Excel</button>
               <button className="btn btn-outline" type="button" onClick={() => baixar(sd.csv())}><Icone nome="download" />CSV</button>
             </div>
           ))}
