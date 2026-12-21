@@ -7255,9 +7255,11 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
    enviado = a foto à esquerda, nas duas linhas. O tocar sem fundo,
    a bolinha azul (a cor do tique lido) que anda na onda, as barras tocadas na mesma cor; o tempo embaixo, na linha da hora.
    A foto tem o microfone no canto; enquanto toca, a velocidade fica no lugar dela. O range transparente por cima da onda. */
-.zap-audio{display:grid;grid-template-columns:28px 1fr 52px;grid-template-rows:52px 15px;grid-template-areas:"tocar onda lado" ". tempo .";column-gap:10px;align-items:center;width:300px;max-width:100%;padding:4px 4px 0;
+.zap-audio{display:grid;grid-template-columns:28px 1fr 52px;grid-template-rows:38px 16px;grid-template-areas:"tocar onda lado" ". tempo lado";column-gap:10px;align-items:center;width:300px;max-width:100%;padding:4px 4px 0;
   --zap-audio-azul:light-dark(#007bfc,#53bdeb);}
-.zap-audio.minha{grid-template-columns:52px 28px 1fr;grid-template-rows:38px 15px;grid-template-areas:"lado tocar onda" "lado . tempo";}
+/* 21/12/2026 (o print do WhatsApp do dono): a foto no meio da bolha toda, o microfone no canto de baixo à direita sobre um
+   círculo da cor da bolha, barras finas e claras (as baixas viram pontinhos) e sem o nome em cima, a foto já diz quem mandou */
+.zap-audio.minha{grid-template-columns:52px 28px 1fr;grid-template-areas:"lado tocar onda" "lado . tempo";}
 .zap-audio-tocar{grid-area:tocar;width:28px;height:34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:light-dark(#5b6367,#fafafa);cursor:pointer;}
 .zap-audio-tocar:disabled{opacity:.6;cursor:default;}
 .zap-audio-tocar svg{width:26px;height:26px;stroke-width:1;}
@@ -7265,19 +7267,19 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 /* 21/12/2026 ("tô falando da barrinha de som"): as barras começam onde a bolinha está parada (nada de barra antes dela) e vão até o
    fim; a bolinha anda por cima delas, de ponta a ponta */
 .zap-audio-barras{position:absolute;inset:5px 0 5px 7px;display:flex;align-items:center;justify-content:space-between;}
-.zap-audio-barras i{width:3px;min-height:3px;border-radius:1.5px;background:light-dark(#b4bab7,#6b7174);}
+.zap-audio-barras i{width:2px;min-height:2px;border-radius:1px;background:light-dark(rgba(0,0,0,.28),rgba(255,255,255,.42));}
 .zap-audio-barras i.tocada{background:var(--zap-audio-azul);}
 .zap-audio-bolinha{position:absolute;top:50%;left:clamp(0px,calc(var(--progresso,0%) - 6.5px),calc(100% - 13px));width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--zap-audio-azul);pointer-events:none;}
 .zap-audio-onda input[type="range"]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;}
 .zap-audio-onda:has(input:focus-visible){outline:2px solid var(--zap-audio-azul);outline-offset:2px;border-radius:2px;}
 .zap-audio-tempo{grid-area:tempo;height:15px;font-size:11px;line-height:15px;color:light-dark(#5b6367,#b4bab7);}
-.zap-audio-lado{grid-area:lado;justify-self:center;}
+.zap-audio-lado{grid-area:lado;justify-self:center;align-self:center;}
 /* 21/12/2026 ("o controle de velocidade tá desalinhado"): a velocidade fica na linha do tocar e da onda, no meio deles */
 .zap-audio-lado.zap-audio-veloz{grid-row:1;align-self:center;}
 .zap-audio-foto,.zap-audio-fone{position:relative;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:light-dark(#dfe5e7,#3b3d3d);color:light-dark(#ffffff,#8f9292);}
 .zap-audio-foto img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
 .zap-audio-foto b{font-size:20px;font-weight:500;}
-.zap-audio-foto svg{position:absolute;left:-5px;bottom:-1px;width:20px;height:20px;stroke-width:2.4;color:var(--zap-audio-azul);}
+.zap-audio-foto svg{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--zap-dele);stroke-width:2.4;color:var(--zap-audio-azul);}
 .zap-audio-fone svg{width:26px;height:26px;}
 .zap-audio-veloz{height:22px;min-width:36px;padding:0 7px;border:0;border-radius:11px;background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.14));color:var(--zap-tinta);font-size:12px;font-weight:600;cursor:pointer;}
 .zap-bolha.com-audio .zap-arquivo{margin-bottom:0;}
@@ -12854,3 +12856,6 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .suporte-botao-mesa.zap-bolinha.virou-janela{--gota:var(--surface);--gota-linha:var(--border);color:var(--accent);}
 html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{--gota:var(--bg);}
 .zap .zap-cita{border-left-color:var(--accent);}
+
+.zap-audio.minha .zap-audio-foto svg{background:var(--zap-minha);}
+.zap-bolha.com-audio:not(:has(.zap-legenda-audio)) > .zap-quem{display:none;}
