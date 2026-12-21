@@ -22,6 +22,7 @@ import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
 import { CentralDeNotificacoes } from '../telas/inicio/CentralDeNotificacoes';
 import { BaterPonto } from '../telas/ponto/BaterPonto';
+import { abrirSuporte, useEstadoDoSuporte } from '../telas/suporte/estadoDoSuporte';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -32,11 +33,16 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
   // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
   // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
   const popup = useNovidade('notificacoes-no-perfil');
+  // o Suporte, que era o botão do canto (21/12/2026: "coloca o botao de suporte como opcao no popup de perfil e deixa apenas o
+  // whatsapp la em baixo"), com os pedidos em aberto ao lado
+  const doSuporte = useEstadoDoSuporte();
+  const suporte = { rotulo: 'Suporte', icone: 'mensagem' as const, numero: doSuporte.pedidos, onClick: abrirSuporte };
   if (popup) return (<>
     <CentralDeNotificacoes />
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
       { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
+      suporte,
       ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
       'separador',
       { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
@@ -47,6 +53,7 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
       itens={[
         { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
         { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
+        { rotulo: suporte.numero ? 'Suporte (' + suporte.numero + ')' : 'Suporte', icone: suporte.icone, onClick: abrirSuporte },
         // só ver tudo, sem alterar nada (Vitor, 06/10/2026); só para quem tem o papel Desenvolvedor (06/11/2026)
         ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
         'separador',

@@ -48,6 +48,9 @@ describe('preencherMarcadores', () => {
   });
   it('sem o dado o marcador some sem deixar espaço duplo', () => {
     expect(preencherMarcadores('Oi {nome}, tudo bem?', { nome: '', empresa: '' })).toBe('Oi, tudo bem?');
+    // 21/12/2026: sem nome de pessoa, o {nome} leva a empresa
+    expect(preencherMarcadores('Bom dia {nome} tudo bem?', { nome: '', empresa: 'Padaria Boa' })).toBe('Bom dia Padaria Boa tudo bem?');
+    expect(preencherMarcadores('Bom dia {nome} tudo bem?', { nome: 'Maria da Silva', empresa: 'Padaria Boa' })).toBe('Bom dia Maria tudo bem?');
     expect(preencherMarcadores('Oi {nome} tudo bem?', { nome: '  ', empresa: '' })).toBe('Oi tudo bem?');
     expect(preencherMarcadores('Oi, {nome}! Segue o DAS.', { nome: '', empresa: '' })).toBe('Oi! Segue o DAS.');
     expect(preencherMarcadores('Oi, {nome}! Segue o DAS.', { nome: 'Andriele Ferreira', empresa: '' })).toBe('Oi, Andriele! Segue o DAS.');

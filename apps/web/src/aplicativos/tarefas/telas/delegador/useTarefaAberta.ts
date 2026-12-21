@@ -3,10 +3,11 @@
 // anexos), Parecer (os comentários) e Histórico (a linha do tempo das mudanças). Salvar grava e volta para a lista;
 // Cancelar volta sem gravar (pergunta se mudou algo); Excluir só para quem criou (ou o admin). Na tarefa que já existe os
 // anexos sobem e saem na hora; na nova, ficam esperando o Salvar.
-import { empresas as emp, entregas, tarefas, usuarios } from '@nads/core';
+import { empresas as emp, entregas, robos, tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import type { PreviaAberta } from './partes/PreviaDoAnexo';
 import { useEffect, useMemo, useState } from 'react';
+import { abrirWhatsapp, numerosDaTarefaDoZap } from '../../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../../comum/novidades';
 import { useConcluirComPergunta } from './useConcluirComPergunta';
 import { ehDiretor, caminhoDoExecutor } from '../../casca/navegacao';
@@ -15,6 +16,7 @@ import { useAcesso, useEntregasDeDocumentos, useRepo, useTarefasDelegadas } from
 import { bytesDoAnexo, encolherAnexo } from '../../dados/encolherAnexo';
 import { tamanhoDoArquivo, type ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useEmpresasPermitidas } from '../empresas/andamento';
+import { useChaveDoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 import { useAgoraDoExpediente } from './useAgoraDoExpediente';
 import { ALVO_RASCUNHO, apagarRascunho, guardarRascunho, rascunhoGuardado } from './rascunhosDaTarefa';
 
@@ -75,6 +77,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const repo = useTarefasDelegadas();
   const acesso = useAcesso();
   const { operador } = useOperador();
+  const zap = useChaveDoWhatsapp();
   const admin = !!operador?.admin;
   const { toast, modal } = useRetorno();
   const concluirComPergunta = useConcluirComPergunta();
@@ -212,6 +215,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid && !incluido;
   const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa)) && !recebeSoMarca;
   // a etapa delegada a esta pessoa (Vitor, 10/11/2026): abre só ela, com o resto da empresa bloqueado
+  // a tarefa que o robô abriu a pedido do cliente pelo WhatsApp (19/12/2026): o número vem na descrição, "(38) 99999-8888";
+  // com o novo pedido de outra pessoa da empresa, um botão para cada número, o do pedido mais novo primeiro
+  const numerosDoZap = tarefa && tarefa.id.startsWith('whatsapp-') && tarefa.criadaPor.uid === 'robo' ? numerosDaTarefaDoZap(tarefa.descricao) : [];
+  const empresaDoZap = tarefa?.clientes[0];
   const caminhoDaEtapa = tarefa?.etapaDelegada && tarefa.responsavel.uid === uid && tarefa.status !== 'cancelada' ? caminhoDoExecutor(tarefa.etapaDelegada.rota, tarefa.etapaDelegada.periodo) + '?delegada=' + tarefa.id : null;
 
   // a equipe ativa no "Delegar para" (quem já é o responsável fica, mesmo desativado)
@@ -277,6 +284,12 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
   return {
     caminhoDaEtapa,
+    /** abrir a conversa do cliente no WhatsApp do nads, uma por número de quem pediu ([] = sem o botão). Fecha a tarefa antes (perguntando se mudou), senão a
+     *  janela do WhatsApp abre escondida atrás dela (19/12/2026) */
+    conversasNoZap: zap.ve && zap.ligado ? numerosDoZap.map(numero => ({
+      numero, formatado: robos.numeroFormatado(numero),
+      abrir: () => { void largar(() => { voltar(); abrirWhatsapp(numero, { empresa: empresaDoZap?.nome || '', codigo: empresaDoZap?.codigo == null ? '' : String(empresaDoZap.codigo) }); }); },
+    })) : [],
     carregando: !ehNova && !carregadas,
     /** a tarefa saiu da lista da pessoa (apagada, ou delegada para outra pessoa por quem criou) */
     sumiu: !ehNova && carregadas && !tarefa,

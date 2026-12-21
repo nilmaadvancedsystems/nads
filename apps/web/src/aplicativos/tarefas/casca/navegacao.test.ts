@@ -154,15 +154,9 @@ describe('o Ponto dentro do DP (08/12/2026: "coloca o ponto dentro do dp")', () 
   });
 });
 
-describe('o WhatsApp dos clientes (10/12/2026: "libera o whatsapp pro modo normal mais so pra Gustavo.S")', () => {
-  it('fora do modo desenvolvedor, só o Gustavo.S vê o módulo; nem o admin, nem outro Gustavo', () => {
-    const ve = (nome: string, admin = false) => aplicacoesDe({ ...op('pleno', admin), nome }).some(a => a.id === 'whatsapp');
-    expect(ve('Gustavo.S')).toBe(true);
-    expect([ve('Gustavo'), ve('Felipe'), ve('Nilma', true)]).toEqual([false, false, false]);
-  });
-  it('quem é Diretor (e o Dono) também vê, pelo nível da conta (18/12/2026: "libera o whatsapp pra quem e diretor")', () => {
-    const ve = (nivel: Parameters<typeof op>[0], admin = false) => aplicacoesDe({ ...op(nivel, admin), nome: 'Fulano' }).some(a => a.id === 'whatsapp');
-    expect([ve('diretor'), ve('dono')]).toEqual([true, true]);
-    expect([ve('senior'), ve('pleno', true)]).toEqual([false, false]);
+describe('o WhatsApp dos clientes saiu do menu (19/12/2026: "saia de um módulo e vire um popup")', () => {
+  it('ninguém tem mais o módulo WhatsApp: nem o Gustavo.S, nem o Diretor, nem o Dono, nem o admin (é a janela do canto)', () => {
+    const tem = (o: Operador) => aplicacoesDe(o).some(a => (a.id as string) === 'whatsapp');
+    expect([tem({ ...op('pleno'), nome: 'Gustavo.S' }), tem(op('diretor')), tem(op('dono')), tem(op('pleno', true)), tem(op('senior'))]).toEqual([false, false, false, false, false]);
   });
 });

@@ -26,6 +26,8 @@ function FormularioDaTarefa({ vm }: { vm: Vm }) {
         {/* o pedido de documentos (12/11/2026): quem recebe anexa no painel Anexos e confirma que anexou tudo */}
         {vm.pedeDocumentos && <p className="hint tdl-campo-largo">{vm.souQuemFaz ? 'Anexe os documentos no painel Anexos. Quando terminar, confirme em "Anexei tudo, concluir".' : 'Documentos delegados: quem receber anexa os arquivos aqui e confirma, e a tarefa fica concluída.'}</p>}
         {vm.caminhoDaEtapa && <div className="tdl-campo-largo"><Link className="btn btn-primary" to={vm.caminhoDaEtapa}><Icone nome="play" />Abrir a etapa</Link></div>}
+        {/* 19/12/2026: com o novo pedido de outra pessoa da empresa, um botão por número (o do pedido mais novo primeiro) */}
+        {vm.conversasNoZap.length > 0 && <div className="tdl-campo-largo" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{vm.conversasNoZap.map(c => <button key={c.numero} type="button" className="btn btn-outline" title={'Conversar com ' + c.formatado} onClick={c.abrir}><Icone nome="mensagem" />{vm.conversasNoZap.length > 1 ? 'WhatsApp ' + c.formatado : 'Conversar no WhatsApp'}</button>)}</div>}
         {vm.ehNova && !vm.delegar && (
           <label className="tdl-ja-fazendo tdl-campo-largo">
             <input type="checkbox" checked={vm.jaFazendo} onChange={e => vm.setJaFazendo(e.target.checked)} />Já estava fazendo

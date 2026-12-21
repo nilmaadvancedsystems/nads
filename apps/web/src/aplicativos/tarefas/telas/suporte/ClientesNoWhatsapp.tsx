@@ -2,7 +2,7 @@
 // desenho do WhatsApp Web: a lista, a conversa com o menu da setinha em cada mensagem, os três pontinhos, e o painel da direita
 // com os dados do contato e a pesquisa. Enter envia e Shift+Enter pula a linha; o arquivo também entra colado.
 import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
 import { FaixaDoProtocolo, JanelaDoAtendimento } from './AtendimentoDoZap';
@@ -10,8 +10,9 @@ import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
-import { aplicarResposta, filtrarRespostas, porBarra, termoAtivo } from './respostasRapidas';
-import { classesDoZap, REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
+import { formatoDoZap, type PedacoDoZap } from './formatoDoZap';
+import { aplicarResposta, filtrarRespostas, MAX_DO_CAMPO, porBarra, termoAtivo } from './respostasRapidas';
+import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
 type Mensagem = Aberta['mensagens'][number];
@@ -69,20 +70,22 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
   const mensagens = useMemo(() => (semMensagens ? [] : buscar.current(buscaAtrasada)), [semMensagens, buscaAtrasada, vm.chaveDaBusca]);
   if (vm.carregando) return <Esqueleto linhas={4} />;
   const q = busca.trim().toLowerCase();
-  const lista = q ? vm.lista.filter(c => c.procura.includes(q)) : vm.lista;
+  // o Encaminhar (19/12/2026) escolhe entre todas, não só as do filtro da lista
+  const base = escolher ? vm.paraEncaminhar : vm.lista;
+  const lista = q ? base.filter(c => c.procura.includes(q)) : base;
   const doMenu = menu && vm.lista.find(c => c.id === menu.id);
   return (
     <div className="zap-lista" ref={caixa}>
       {vm.erro && !vm.aberta && <p className="zap-erro" role="alert">{vm.erro}</p>}
       {!q && !escolher && vm.filtro === 'todas' && vm.quantasArquivadas > 0 && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('arquivadas')}><IconeDoZap nome="arquivar" /><span>Arquivadas</span><small>{vm.quantasArquivadas}</small></button>}
-      {vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
-      {!lista.length && !mensagens.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
+      {!escolher && vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
+      {!lista.length && !mensagens.length && <p className="zap-vazio">{q || (!escolher && vm.filtro !== 'todas') ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
       {lista.map(c => (
         <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} aria-pressed={!escolher && vm.selConversas ? vm.selConversas.includes(c.id) : undefined} onClick={() => (escolher || (vm.selConversas ? vm.marcarConversa : vm.abrir))(c.id)} onContextMenu={e => { if (!escolher && !vm.selConversas) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
           {!escolher && vm.selConversas && <span className="zap-marca zap-item-marca">{vm.selConversas.includes(c.id) && <IconeDoZap nome="tique" />}</span>}
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span className="zap-item-nome">{c.empresa}</span>
-          <span className="zap-item-hora">{c.quando}</span>
+          <span className="zap-item-hora">{c.esperaHa || c.quando}</span>
           <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span>{c.texto}</span></span>
           <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
         </button>
@@ -121,9 +124,20 @@ function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; a
   );
 }
 
-/** o texto com os links clicáveis e o *negrito* do WhatsApp */
+/** os pedaços formatados na tela */
+function Pedacos({ p }: { p: PedacoDoZap[] }) {
+  return <>{p.map((x, i) => (typeof x === 'string' ? x
+    : x.tipo === 'link' ? <a key={i} href={x.url} target="_blank" rel="noopener noreferrer">{x.url}</a>
+    : x.tipo === 'mono' ? <code key={i}>{x.texto}</code>
+    : x.tipo === 'negrito' ? <b key={i}><Pedacos p={x.filhos} /></b>
+    : x.tipo === 'italico' ? <i key={i}><Pedacos p={x.filhos} /></i>
+    : <s key={i}><Pedacos p={x.filhos} /></s>))}</>;
+}
+
+/** o texto com os links clicáveis e a formatação do WhatsApp (19/12/2026: _itálico_, *negrito*, ~riscado~ e ```mono```) */
 function TextoComLinks({ texto }: { texto: string }) {
-  return <>{texto.split(/(https?:\/\/[^\s]+)/).map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a> : p.split(/\*([^*\n]+)\*/).map((n, k) => (k % 2 ? <b key={k}>{n}</b> : n))))}</>;
+  const pedacos = useMemo(() => formatoDoZap(texto), [texto]);
+  return <Pedacos p={pedacos} />;
 }
 
 type Fazer = (f: () => void) => () => void;
@@ -154,7 +168,7 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
   const escolhendo = !!vm.selecao && !!m.wid && !m.apagada;
   const escolhida = escolhendo && !!vm.selecao?.includes(m.wid);
   return (
-    <div className={'zap-linha' + (m.primeira ? ' primeira' : '') + (escolhida ? ' escolhida' : '') + (chegou ? ' chegou' : '')} data-zap={m.ancora}>
+    <div className={'zap-linha' + (m.primeira ? ' primeira' : '') + (escolhida ? ' escolhida' : '') + (chegou ? ' chegou' : '')} data-zap={m.ancora} data-dia={m.diaInteiro}>
       {m.dia && <span className="zap-dia">{m.dia}</span>}
       {escolhendo && <button type="button" className="zap-escolher" aria-pressed={escolhida} aria-label={'Selecionar: ' + (m.texto || m.arquivo?.nome)} onClick={() => vm.marcar(m.wid)}><span>{escolhida && <IconeDoZap nome="tique" />}</span></button>}
       <div className={'zap-bolha' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '')} onContextMenu={e => { if (comMenu) { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
@@ -237,10 +251,13 @@ function DadosDoContato({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
           <b className="zap-dados-nome">{c.empresa}</b>
           <span className="zap-dados-numero">{c.numero}</span>
           <div className="zap-dados-botoes">
+            {!c.grupo && <span><BotaoDoZap icone="copiar" rotulo="Copiar o número" onClick={() => vm.copiar(c.numero)} />Copiar</span>}
             {!c.grupo && <span><BotaoDoZap icone="novoContato" rotulo={c.registrada ? 'Editar' : 'Registrar'} onClick={vm.abrirContato} />{c.registrada ? 'Editar' : 'Registrar'}</span>}
             <span><BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />Pesquisar</span>
           </div>
-          {c.empresas.length > 0 && <><hr />{c.empresas.map(e => <div key={e.codigo} className="zap-opcao"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></div>)}</>}
+          {c.empresas.length > 0 && <><hr />{c.empresas.map(e => e.cadastro
+            ? <a key={e.codigo} className="zap-opcao" href={e.cadastro} target="_blank" rel="noopener noreferrer"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></a>
+            : <div key={e.codigo} className="zap-opcao"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></div>)}</>}
           <hr />
           <button type="button" className="zap-opcao" onClick={() => setParte('midia')}><IconeDoZap nome="midia" /><span>Mídia, links e docs</span><small>{c.midias.length + c.links.length}</small></button>
           <button type="button" className="zap-opcao" onClick={() => setParte('estrelas')}><IconeDoZap nome="estrela" /><span>Mensagens favoritas</span><small>{c.estrelas.length || ''}</small></button>
@@ -335,12 +352,16 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   const abrirRespostas = () => {
     porNoCampo(porBarra(vm.texto, campo.current?.selectionStart ?? vm.texto.length));
   };
-  useEffect(() => { campo.current?.focus(); }, [foco]);
-  // os atalhos da caixa de escrever, como no WhatsApp: Ctrl+Alt+E os emojis, Alt+A o clipe
+  // 19/12/2026: com a foto em tela cheia o campo não pega o foco (o Enter mandaria o rascunho sem a pessoa ver); pega ao fechá-la
+  const comFoto = !!vm.visor;
+  useEffect(() => { if (!comFoto) campo.current?.focus(); }, [foco, comFoto]);
+  // os atalhos da caixa de escrever, como no WhatsApp: Ctrl+Alt+E os emojis, Alt+A o clipe, Esc fecha os emojis
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.getModifierState('AltGraph')) return;
       if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyE') { e.preventDefault(); setEmojis(x => !x); }
+      // 19/12/2026: o Esc fecha os emojis (o atalho da conversa e a janela sabem que eles estavam abertos)
+      else if (e.key === 'Escape') setEmojis(false);
       else if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyA') { e.preventDefault(); campo.current?.closest('.zap')?.querySelector<HTMLButtonElement>('.zap-pe .zap-menu > button')?.click(); }
     };
     document.addEventListener('keydown', tecla);
@@ -349,18 +370,19 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   if (vm.selecao) {
     return (
       <div className="zap-envio"><BotaoDoZap icone="fechar" rotulo="Cancelar" onClick={vm.largarSelecao} /><span className="zap-gravando">{vm.selecao.length} {vm.selecao.length === 1 ? 'selecionada' : 'selecionadas'}</span>
-        {vm.selecao.length > 0 && <><BotaoDoZap icone="copiar" rotulo="Copiar" onClick={vm.copiarSelecao} /><BotaoDoZap icone="encaminhar" rotulo="Encaminhar" onClick={vm.encaminharSelecao} /></>}</div>
+        {vm.selecao.length > 0 && <><BotaoDoZap icone="copiar" rotulo="Copiar" onClick={vm.copiarSelecao} /><BotaoDoZap icone="estrela" rotulo="Favoritar" onClick={vm.estrelarSelecao} /><BotaoDoZap icone="encaminhar" rotulo="Encaminhar" onClick={vm.encaminharSelecao} /></>}</div>
     );
   }
   if (som.gravando) {
     return (
-      <div className="zap-envio"><BotaoDoZap icone="lixeira" rotulo="Cancelar o áudio" onClick={som.cancelar} /><span className="zap-gravando perigo" role="status">Gravando {som.tempo}</span>
+      <div className="zap-envio"><BotaoDoZap icone="lixeira" rotulo="Cancelar o áudio" onClick={som.cancelar} /><span className="zap-gravando perigo" role="status">Gravando {som.tempo}{/* 19/12/2026: perto dos 5 MB (uns 5 minutos) */}{parseInt(som.tempo, 10) >= 4 ? ' · termine logo: passa de 5 MB perto dos 5 min' : ''}</span>
         <BotaoDoZap icone="enviar" rotulo="Enviar o áudio" classe="verde" onClick={som.mandar} /></div>
     );
   }
   return (
     <>
-      {emojis && <Emojis por={e => { vm.setTexto(vm.texto + e); campo.current?.focus(); }} />}
+      {/* 19/12/2026: o emoji entra onde está o cursor (antes ia sempre para o fim) */}
+      {emojis && <Emojis por={e => { const c = campo.current, i = c?.selectionStart ?? vm.texto.length, f = c?.selectionEnd ?? i; porNoCampo({ texto: vm.texto.slice(0, i) + e + vm.texto.slice(f), cursor: i + e.length }); }} />}
       {listaAberta && (
         <div ref={listaRef} className="zap-rapidas" role="listbox" aria-label="Respostas rápidas">
           {!opcoes.length && <p className="zap-dica">Nenhuma resposta rápida: cadastre em Configurações.</p>}
@@ -373,7 +395,7 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
       <form className="zap-envio" onSubmit={e => { e.preventDefault(); setEmojis(false); vm.enviar(); }}>
         <BotaoAnexar vm={vm} criar={criar} rapidas={abrirRespostas} />
         <BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} />
-        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={3000} value={vm.texto} onChange={e => { vm.setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={e => setCursor(e.currentTarget.selectionStart)}
+        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={MAX_DO_CAMPO} value={vm.texto} onChange={e => { vm.setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={e => setCursor(e.currentTarget.selectionStart)}
           onPaste={e => { const f = Array.from(e.clipboardData.files); if (f.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
           onKeyDown={e => {
             if (listaAberta && opcoes.length && !e.nativeEvent.isComposing) {
@@ -383,6 +405,8 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
             }
             if (listaAberta && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFechadaEm(chaveDoTermo); return; }
             if (e.key === 'ArrowUp' && e.ctrlKey && !vm.texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
+        {/* 19/12/2026: o contador só aparece perto do limite de 3000 letras (o campo corta o que passa) */}
+        {vm.texto.length > 2500 && <small>{vm.texto.length}/{MAX_DO_CAMPO}</small>}
         {vm.podeEnviar ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
           : som.pode && !vm.aberta?.saindo && <BotaoDoZap icone="microfone" rotulo="Gravar áudio" onClick={som.comecar} />}
       </form>
@@ -423,7 +447,9 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const fixadas = c.mensagens.filter(m => m.fixada && m.wid);
   // as últimas fotos da conversa aberta carregam sozinhas, como no WhatsApp (6, uma vez cada)
   const pedidas = useRef(new Set<string>());
-  const carregar = c.mensagens.flatMap(m => (m.arquivo && (m.arquivo.tipo === 'image' || m.arquivo.tipo === 'sticker') && !m.arquivo.url && !m.arquivo.buscando && !m.arquivo.erro && !m.arquivo.id.startsWith('antiga|') ? [m.arquivo] : [])).slice(-6);
+  // 19/12/2026: as 6 últimas fotos da conversa (buscadas ou não); antes o corte vinha depois do filtro e a busca descia em cascata
+  const carregar = c.mensagens.flatMap(m => (m.arquivo && (m.arquivo.tipo === 'image' || m.arquivo.tipo === 'sticker') && !m.arquivo.id.startsWith('antiga|') ? [m.arquivo] : [])).slice(-6)
+    .filter(a => !a.url && !a.buscando && !a.erro);
   const chaveDasFotos = carregar.map(a => a.id).join(',');
   useEffect(() => {
     // 18/12/2026: quem já foi buscado (ou deu erro) sai de "pedidas"; se o link vencer, volta a ser buscado
@@ -436,6 +462,20 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   // longe do fim, o botãozinho que desce, como no WhatsApp
   const [longe, setLonge] = useState(false);
   const descer = () => papel.current?.scrollTo({ top: papel.current.scrollHeight, behavior: 'smooth' });
+  // 19/12/2026: o dia fica fixo no topo ao rolar; a faixa das não lidas guarda a conta de quando a conversa abriu
+  const [fixo, setFixo] = useState({ id: '', dia: '' });
+  // o id da primeira não lida fica fixo desde o primeiro desenho com mensagens (as que chegam depois não mexem na faixa)
+  const clientes = c.mensagens.filter(m => !m.minha);
+  const daFaixa = (n: number) => (n > 0 && n <= clientes.length ? clientes[clientes.length - n].id : '');
+  const [aoAbrir, setAoAbrir] = useState({ id: c.id, n: c.naoLidasAoChegar, primeira: daFaixa(c.naoLidasAoChegar), visto: c.mensagens.length > 0 });
+  if (aoAbrir.id !== c.id) setAoAbrir({ id: c.id, n: c.naoLidasAoChegar, primeira: daFaixa(c.naoLidasAoChegar), visto: c.mensagens.length > 0 });
+  else if (!aoAbrir.visto && c.mensagens.length) setAoAbrir({ ...aoAbrir, primeira: daFaixa(aoAbrir.n), visto: true });
+  const primeiraNaoLida = aoAbrir.id === c.id ? aoAbrir.primeira : '';
+  const rolou = (p: HTMLDivElement) => {
+    setLonge(p.scrollHeight - p.scrollTop - p.clientHeight > 160);
+    const acima = Array.from(p.querySelectorAll<HTMLElement>('.zap-linha[data-dia]')).filter(l => l.offsetTop <= p.scrollTop + 8).pop();
+    setFixo({ id: c.id, dia: p.scrollTop > 40 && acima?.dataset.dia || '' });
+  };
   const ultima = useRef(''), longeRef = useRef(false);
   longeRef.current = longe;
   // 18/12/2026: mensagem nova só puxa para o fim quem já estava perto do fim (ou na troca de conversa e no que a própria pessoa manda)
@@ -469,12 +509,13 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         </div>
       )}
       <div className="zap-papel-caixa" onContextMenu={e => { if (!(e.target as Element).closest('.zap-menu')) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); vm.anexar(Array.from(e.dataTransfer.files)); }}>
-        <div key={c.id} className="zap-papel" ref={papel} aria-live="polite" onScroll={e => setLonge(e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight > 160)}>
+        <div key={c.id} className="zap-papel" ref={papel} aria-live="polite" onScroll={e => rolou(e.currentTarget)}>
           {c.nova && !c.saindo && <span className="zap-dia">Escreva a primeira mensagem. Ela sai pelo número do escritório.</span>}
-          {c.mensagens.map(m => <Bolha key={m.id} m={m} vm={vm} />)}
+          {c.mensagens.map(m => m.id === primeiraNaoLida ? <Fragment key={m.id}><span className="zap-dia">{aoAbrir.n === 1 ? '1 mensagem não lida' : aoAbrir.n + ' mensagens não lidas'}</span><Bolha m={m} vm={vm} /></Fragment> : <Bolha key={m.id} m={m} vm={vm} />)}
           {vm.iaEscrevendo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha"><b className="zap-quem">IA</b><span className="zap-escrevendo"><i /><i /><i /><span className="sr-only">escrevendo…</span></span></div></div>}
           {c.saindo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora"><IconeDoZap nome="relogio" /></span></div></div>}
         </div>
+        {fixo.id === c.id && fixo.dia && <span className="zap-dia zap-dia-fixo">{fixo.dia}</span>}
         {longe && <BotaoDoZap icone="seta" rotulo="Ir para o fim" classe="zap-descer" onClick={descer} />}
       </div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
@@ -485,9 +526,4 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       {janela && <JanelaDoAtendimento qual={janela} vm={vm} c={c} fechar={() => setJanela('')} />}
     </>
   );
-}
-
-/** a aba do balão: uma coisa de cada vez */
-export function AbaDoWhatsapp({ vm }: { vm: VmDosClientes }) {
-  return <div className={'zap' + classesDoZap(vm.prefs)}>{vm.contato || (vm.aberta && vm.painel) ? <PainelDoZap vm={vm} /> : vm.aberta ? <ConversaDoZap vm={vm} c={vm.aberta} /> : <ListaDeConversas vm={vm} />}</div>;
 }

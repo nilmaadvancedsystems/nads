@@ -1,23 +1,47 @@
 // O módulo WhatsApp (08/12/2026), no desenho do WhatsApp Web: a lista à esquerda (a busca, os filtros e a nova conversa), a
 // conversa no meio e, quando aberto, o painel da direita (os dados do contato e a pesquisa). No celular, uma coluna de cada vez.
+// Desde 19/12/2026 mora na janela do canto (JanelaDoWhatsapp), por cima de qualquer tela; o estado vem de lá.
+import { robos } from '@nads/core';
 import { LogoWhatsApp } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from '../suporte/BasicosDoZap';
 import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
 import { IconeDoZap } from '../suporte/IconeDoZap';
-import { classesDoZap } from '../suporte/useClientesNoWhatsapp';
-import { ConfiguracoesDoZap } from './ConfiguracoesDoZap';
+import { classesDoZap, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
+import { ConfiguracoesDoZap, type ParteDaConfig } from './ConfiguracoesDoZap';
 import { FavoritasDoZap } from './FavoritasDoZap';
 import { ListaDoZap } from './ListaDoZap';
 import { MidiaDoZap } from './MidiaDoZap';
+import { JANELA_VISIVEL } from './useJanelaDoWhatsapp';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
 
-const FILTROS = [{ valor: 'todas', rotulo: 'Tudo' }, { valor: 'nao-lidas', rotulo: 'Não lidas' }, { valor: 'atendimentos', rotulo: 'Atendimentos' }, { valor: 'favoritas', rotulo: 'Favoritas' }, { valor: 'grupos', rotulo: 'Grupos' }] as const;
+const FILTROS = [{ valor: 'todas', rotulo: 'Tudo' }, { valor: 'nao-lidas', rotulo: 'Não lidas' }, { valor: 'atendimentos', rotulo: 'Atendimentos' }, { valor: 'sem-resposta', rotulo: 'Sem resposta' }, { valor: 'favoritas', rotulo: 'Favoritas' }, { valor: 'grupos', rotulo: 'Grupos' }] as const;
 
 type Vm = ReturnType<typeof useModuloWhatsapp>;
+/** o "(3) " das não lidas na frente do título da aba (19/12/2026) */
+const PREFIXO_DO_TITULO = /^\(\d+\) /;
+
+/** 19/12/2026: as teclas Esc que chegaram com algo por cima (menu, caixa, foto, emojis), marcadas na captura: quem fecha no Esc
+ * redesenha no meio da tecla e já não está na tela quando o atalho olha */
+const ESC_DE_QUEM_ESTAVA_POR_CIMA = new WeakSet<Event>();
+// 19/12/2026: também os menus e seletores do nads fora da janela (o Esc deles não fecha a conversa) e o áudio sendo gravado (o
+// Esc não o perde: cancela-se na lixeira)
+const POR_CIMA_DA_CONVERSA = '.zap-visor, .zap-menu.aberto, .zap-veu, .zap-ponteiro, .zap-emojis, .popover:not(.cat-parado), [aria-haspopup][aria-expanded="true"], .zap-janela .zap-gravando.perigo';
+
+/** 19/12/2026: o formulário das Configurações (resposta rápida, Pix) já com algo digitado: o Esc não o joga fora */
+function formularioPreenchido(): boolean {
+  const f = document.querySelector('.zap-janela .zap-config form');
+  return !!f && [...f.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="checkbox"],[type="radio"],[type="hidden"],[type="file"]), textarea')].some(c => c.value.trim() !== '');
+}
+
 /** os atalhos do WhatsApp Web (a lista está nas Configurações); o AltGr do teclado brasileiro não conta */
-function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void): (() => void) | undefined {
-  if (e.getModifierState('AltGraph')) return undefined;
+function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void, voltarNaConfig: () => void): (() => void) | undefined {
+  if (e.getModifierState('AltGraph') || e.defaultPrevented) return undefined;
+  // 19/12/2026: a janela flutua sobre as telas: com um modal da página aberto, nada; fora o Esc, só com o foco nela (ou em
+  // lugar nenhum), não nos campos das outras telas
+  if ([...document.querySelectorAll(JANELA_VISIVEL)].some(el => !el.closest('.zap-janela'))) return undefined;
+  const alvo = e.target instanceof Element ? e.target : null;
+  if (e.key !== 'Escape' && alvo && alvo !== document.body && !alvo.closest('.zap-janela')) return undefined;
   const { zap } = vm, id = zap.aberta?.id;
   const ir = (passo: number) => () => { const i = zap.lista.findIndex(c => c.id === id), c = zap.lista[i < 0 ? 0 : i + passo]; if (c) zap.abrir(c.id); };
   const doCliente = (f: (wid: string) => void) => () => { const w = zap.ultimaDoCliente(); if (w) f(w); };
@@ -28,13 +52,24 @@ function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void): (() => void) | un
   }
   if (e.ctrlKey && e.shiftKey && e.code === 'KeyF' && id) return () => zap.setPainel('pesquisa');
   if (e.altKey && !e.ctrlKey && !e.shiftKey && id) return ({ KeyI: () => zap.setPainel('dados'), KeyR: doCliente(zap.citar), Digit8: doCliente(zap.estrelar) } as Record<string, () => void>)[e.code];
-  // Esc fecha o que estiver aberto por cima; sem nada, fecha a conversa
-  if (e.key === 'Escape' && id && !zap.visor && !document.querySelector('.zap-menu.aberto, .zap-veu, .zap-ponteiro')) return () => (zap.painel || zap.contato ? zap.setPainel('') : zap.voltar());
+  if (e.key !== 'Escape' || ESC_DE_QUEM_ESTAVA_POR_CIMA.has(e)) return undefined;
+  // 19/12/2026: nas Configurações (sem conversa, ou com o foco nelas) o Esc volta um passo e a janela não fecha; com o formulário
+  // preenchido, nada (sai pelo Cancelar). Na Nova conversa, volta à lista.
+  if (vm.configurando && (!id || alvo?.closest('.zap-config'))) return formularioPreenchido() ? () => undefined : voltarNaConfig;
+  if (vm.escolhendo && !id) return vm.voltar;
+  // Esc fecha o que estiver aberto por cima; sem nada, fecha a conversa. 19/12/2026: antes, desfaz um passo da conversa, como no
+  // WhatsApp Web: a prévia dos arquivos, o painel, a seleção, a citação ou a edição (fechar a conversa perdia tudo)
+  if (!id || zap.visor) return undefined;
+  if (zap.anexos.length) return zap.largarAnexos;
+  if (zap.painel || zap.contato) return () => zap.setPainel('');
+  if (zap.selecao) return zap.largarSelecao;
+  if (zap.sobre) return zap.largar;
+  return zap.voltar;
   return undefined;
 }
 
-export function ModuloWhatsapp() {
-  const vm = useModuloWhatsapp();
+export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca }: { zap: VmDosClientes; busca: string; setBusca: (b: string) => void }) {
+  const vm = useModuloWhatsapp(conversas, buscaDaJanela, setBusca);
   const { zap } = vm;
   const busca = useRef<HTMLInputElement>(null);
   const [midia, setMidia] = useState(false);
@@ -46,19 +81,46 @@ export function ModuloWhatsapp() {
   const fecharLista = useCallback(() => setLista(null), []);
   const [menuDaLista, setMenuDaLista] = useState<(Ponto & { id: string }) | null>(null);
   const fecharMenuDaLista = useCallback(() => setMenuDaLista(null), []);
+  // a parte aberta das Configurações ('' = o índice; 19/12/2026: aqui, para o Esc voltar um passo)
+  const [parteDaConfig, setParteDaConfig] = useState<ParteDaConfig | ''>('');
+  const fecharConfig = () => { vm.setConfigurando(false); setParteDaConfig(''); };
+  const voltarNaConfig = () => (parteDaConfig ? setParteDaConfig('') : fecharConfig());
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { const f = atalho(e, vm, () => busca.current?.focus()); if (f) { e.preventDefault(); f(); } };
+    const antes = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelector(POR_CIMA_DA_CONVERSA)) ESC_DE_QUEM_ESTAVA_POR_CIMA.add(e); };
+    window.addEventListener('keydown', antes, true);
+    return () => window.removeEventListener('keydown', antes, true);
+  }, []);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { const f = atalho(e, vm, () => busca.current?.focus(), voltarNaConfig); if (f) { e.preventDefault(); f(); } };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
   });
+  // 19/12/2026: as não lidas no título da aba, "(3) título"; ao sair, volta o de antes
+  const naoLidas = zap.quantasNaoLidas;
+  useEffect(() => {
+    const prefixo = naoLidas > 0 ? '(' + naoLidas + ') ' : '';
+    // o título é sempre o de base com a contagem de agora: quem muda o título (o piscarAba da mesa, ao parar) é corrigido na
+    // hora, e o "(N)" velho não fica preso; durante a piscada ("🔔 ...") não mexe
+    const acertar = () => {
+      const t = document.title;
+      if (t.startsWith('🔔 ')) return;
+      const certo = prefixo + t.replace(PREFIXO_DO_TITULO, '');
+      if (t !== certo) document.title = certo;
+    };
+    acertar();
+    const titulo = document.querySelector('title');
+    const olho = titulo ? new MutationObserver(acertar) : null;
+    if (titulo) olho?.observe(titulo, { childList: true, characterData: true, subtree: true });
+    return () => { olho?.disconnect(); document.title = document.title.replace(PREFIXO_DO_TITULO, ''); };
+  }, [naoLidas]);
   const comPainel = !!zap.contato || (!!zap.aberta && !!zap.painel);
   return (
     <section className={'zap zap-modulo' + classesDoZap(zap.prefs) + (zap.aberta ? ' com-conversa' : '') + (comPainel ? ' com-painel' : '')} aria-label="WhatsApp">
       <div className="zap-lado">
-        {vm.configurando ? <ConfiguracoesDoZap vm={zap} fechar={() => vm.setConfigurando(false)} /> : <>
+        {vm.configurando ? <ConfiguracoesDoZap vm={zap} fechar={fecharConfig} parte={parteDaConfig} setParte={setParteDaConfig} /> : <>
         <header className="zap-lado-topo">
           {vm.escolhendo && <BotaoDoZap icone="voltar" rotulo="Voltar às conversas" onClick={vm.voltar} />}
-          <h2 className={vm.escolhendo ? 'menor' : ''}>{vm.escolhendo ? 'Nova conversa' : 'WhatsApp'}</h2>
+          <h2 className={vm.escolhendo ? 'menor' : ''}>{vm.escolhendo ? 'Nova conversa' : 'Conversas'}</h2>
           {!vm.escolhendo && <>
             <BotaoDoZap icone="midia" rotulo="Mídia de todas as conversas" onClick={() => setMidia(true)} />
             <BotaoDoZap icone="engrenagem" rotulo="Configurações" onClick={() => vm.setConfigurando(true)} />
@@ -91,7 +153,11 @@ export function ModuloWhatsapp() {
             </div>
           ) : (
             <div className="zap-filtro">
-              {FILTROS.map(f => <button key={f.valor} type="button" className="zap-chip" aria-pressed={zap.filtro === f.valor} onClick={() => zap.setFiltro(f.valor)}>{f.rotulo}{f.valor === 'nao-lidas' && zap.quantasNaoLidas > 0 && ' ' + zap.quantasNaoLidas}{f.valor === 'atendimentos' && zap.quantosAtendimentos > 0 && ' ' + zap.quantosAtendimentos}</button>)}
+              {FILTROS.map(f => <button key={f.valor} type="button" className="zap-chip" aria-pressed={zap.filtro === f.valor} onClick={() => zap.setFiltro(f.valor)}>{f.rotulo}{f.valor === 'nao-lidas' && zap.quantasNaoLidas > 0 && ' ' + zap.quantasNaoLidas}{f.valor === 'atendimentos' && zap.quantosAtendimentos > 0 && ' ' + zap.quantosAtendimentos}{f.valor === 'sem-resposta' && zap.quantosSemResposta > 0 && ' ' + zap.quantosSemResposta}</button>)}
+              {zap.deTodos && <>
+                {robos.SETORES_DO_ATENDIMENTO.map(st => <button key={st} type="button" className="zap-chip" aria-pressed={zap.filtro === 'setor:' + st} onClick={() => zap.setFiltro(`setor:${st}`)}>{robos.NOME_DO_SETOR[st]}{zap.quantosDoSetor(st) > 0 && ' ' + zap.quantosDoSetor(st)}</button>)}
+                <button type="button" className="zap-chip" aria-pressed={zap.filtro === 'sem-aceite'} onClick={() => zap.setFiltro('sem-aceite')}>Sem aceite{zap.quantosSemAceite > 0 && ' ' + zap.quantosSemAceite}</button>
+              </>}
               {zap.listas.map(l => <button key={l.id} type="button" className="zap-chip" aria-pressed={zap.filtro === 'lista:' + l.id} onClick={() => zap.setFiltro(`lista:${l.id}`)} onContextMenu={e => { e.preventDefault(); setMenuDaLista({ x: e.clientX, y: e.clientY, id: l.id }); }}>{l.nome}</button>)}
               <button type="button" className="zap-chip zap-chip-mais" title="Nova lista" aria-label="Nova lista" onClick={() => setLista('')}><IconeDoZap nome="mais" /></button>
             </div>

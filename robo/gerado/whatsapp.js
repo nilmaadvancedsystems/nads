@@ -373,6 +373,15 @@ const ASSINATURAS_LEMBRADAS = 600;
 const TENTATIVAS_SEM_REPETIR = 60;
 
 //#endregion
+//#region packages/core/src/robos/whatsappChip.ts
+const soDigitos = (v) => typeof v === "string" ? v.replace(/\D/g, "") : "";
+function chipsCom(antes, chip) {
+	const lista = (Array.isArray(antes) ? antes : []).map(soDigitos).filter(Boolean);
+	const novo = soDigitos(chip);
+	return [...new Set(novo ? [...lista, novo] : lista)];
+}
+
+//#endregion
 //#region packages/core/src/formatos/index.ts
 const DUAS_CASAS = new Intl.NumberFormat("pt-BR", {
 	minimumFractionDigits: 2,
@@ -1722,9 +1731,17 @@ const NOMES_DA_ACAO = {
 	boleto: ["o boleto de honorários", "os boletos de honorários"],
 	dp: ["o documento do DP", "os documentos do DP"]
 };
+const SETOR_DO_DOCUMENTO = {
+	guias: "fiscal",
+	boleto: "contabil",
+	dp: "dp"
+};
+function opcaoDoSetorDoDocumento(acao) {
+	return OPCOES.findIndex((o) => o.acao === "escritorio" && o.setor === SETOR_DO_DOCUMENTO[acao]) + 1;
+}
 function textoDosDocumentos(acao, empresa, achado) {
 	const [um, varios] = NOMES_DA_ACAO[acao];
-	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, digite *menu* e escolha falar com a equipe.\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
+	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, responda *" + opcaoDoSetorDoDocumento(acao) + "* para falar com o " + NOME_DO_SETOR[SETOR_DO_DOCUMENTO[acao]] + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
 	const mes = mesPorExtenso(achado.competencia);
 	const qtos = achado.arquivos.length;
 	return (qtos === 1 ? "Segue " + um : "Seguem " + varios) + " de " + nomeDaEmpresa(empresa.nome) + (mes ? " (" + mes + ")" : "") + (qtos > 1 ? ", " + qtos + " arquivos" : "") + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
@@ -1800,6 +1817,14 @@ const MAX_LETRAS_PARA_O_CLAUDE = 500;
 function vaiAoClaude(recebido) {
 	const t = normal(recebido);
 	return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
+}
+const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 2592e5;
+function textoSoltoDoProtocolo(guardada, recebido, agora) {
+	const p = guardada?.protocolo;
+	if (!guardada || !p || agora - Number(p.em || 0) >= 2592e5 || !recebido.trim() || ehOkOuObrigado(recebido)) return false;
+	const t = normal(recebido);
+	if (PEDE_MENU.test(t)) return false;
+	return !(guardada.menuEm > Number(p.abertoEm || p.em || 0) && agora - guardada.menuEm < 18e5 && /^\d{1,2}$/.test(t));
 }
 const PARA_O_CLAUDE = {
 	guias: "pedir a guia para pagar: DAS, DARF, GPS, FGTS, ICMS, ISS",
@@ -2331,7 +2356,8 @@ const EXTRAS = [
 	"link",
 	"entregueEm",
 	"lidaEm",
-	"fixadaAte"
+	"fixadaAte",
+	"chip"
 ];
 const extrasDe = (m) => Object.fromEntries(EXTRAS.map((k) => [k, m[k]]).filter(([, v]) => !!v));
 const ehGrupo = (numero) => numero.endsWith("@g.us");
@@ -2495,9 +2521,12 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 		...fotoDe(a),
 		naoLidas: Number(a.naoLidas) || 0,
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
-		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}
+		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
+		...chipsDaConversa(antigas.reduce((l, m) => chipsCom(l, m.chip), lerChips(a.chips)))
 	};
 }
+const lerChips = (v) => chipsCom(v);
+const chipsDaConversa = (chips) => chips.length ? { chips } : {};
 function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 	const a = obj(atual) || {};
 	const antigas = Array.isArray(a.mensagens) ? a.mensagens.map(obj).filter((x) => !!x) : [];
@@ -2526,7 +2555,8 @@ function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 		...fotoDe(a),
 		naoLidas: m.de === "cliente" ? (Number(a.naoLidas) || 0) + 1 : m.de === "equipe" ? 0 : Number(a.naoLidas) || 0,
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
-		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}
+		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
+		...chipsDaConversa(chipsCom(a.chips, m.chip))
 	};
 }
 function lerConversa(id, bruto) {
@@ -2559,7 +2589,8 @@ function lerConversa(id, bruto) {
 		pessoas: pessoasDaConversa(d.pessoas),
 		foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : "",
 		atendimento: lerAtendimento(d.atendimento),
-		atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x) => !!x).slice(0, 20)
+		atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x) => !!x).slice(0, 20),
+		chips: lerChips(d.chips)
 	};
 }
 function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
@@ -2928,6 +2959,31 @@ function avisoNoCelularDaEquipe(empresa, d, novoPedido) {
 	return {
 		titulo: ("WhatsApp: " + nomeDaEmpresa(empresa) + (novoPedido ? " pediu de novo" : "")).slice(0, 80),
 		corpo: (itens.length ? itens.join(" · ") : d.motivo).slice(0, 180)
+	};
+}
+const ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = 216e5;
+function podeAvisarQuedaDoChip(ultimoAvisoEm, agora) {
+	return !(Number(ultimoAvisoEm) > 0) || agora - Number(ultimoAvisoEm) >= 216e5;
+}
+function avisoDaQuedaDoChip(motivo) {
+	const m = String(motivo || "").trim();
+	return {
+		titulo: "WhatsApp do robô caiu",
+		corpo: ((m ? m + ". " : "") + "Veja a Central dos robôs.").slice(0, 180)
+	};
+}
+function avisoDoChipQueVoltou() {
+	return {
+		titulo: "WhatsApp do robô voltou",
+		corpo: "O chip reconectou."
+	};
+}
+function avisoDaNotaBaixa(empresa, setor, nota, comentario) {
+	const nome = NOME_DO_SETOR[setor] || "";
+	const c = String(comentario || "").replace(/\s+/g, " ").trim().slice(0, 120);
+	return {
+		titulo: ("WhatsApp: nota " + nota + " de " + nomeDaEmpresa(empresa || "um cliente")).slice(0, 80),
+		corpo: ((nome ? nome + (c ? ": " : "") : "") + c).slice(0, 180) || "Sem comentário."
 	};
 }
 const PREFIXO_DA_RESPOSTA_AO_CLIENTE = "Resposta ao cliente pelo WhatsApp: ";
@@ -8163,6 +8219,7 @@ exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
+exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
@@ -8233,6 +8290,7 @@ exports.TIPO_DA_IA = TIPO_DA_IA;
 exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
 exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
+exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.aindaEspera = aindaEspera;
@@ -8244,6 +8302,9 @@ exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
+exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
+exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
+exports.avisoDoChipQueVoltou = avisoDoChipQueVoltou;
 exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
@@ -8339,6 +8400,7 @@ exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
+exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
 exports.paraAIa = paraAIa;
 exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
@@ -8357,6 +8419,7 @@ exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
+exports.podeAvisarQuedaDoChip = podeAvisarQuedaDoChip;
 exports.previaDoLink = previaDoLink;
 exports.protocoloDaPessoa = protocoloDaPessoa;
 exports.protocoloFormatado = protocoloFormatado;
@@ -8398,6 +8461,7 @@ exports.textoDoResumo = textoDoResumo;
 exports.textoDosDocumentos = textoDosDocumentos;
 exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
+exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.umaDas = umaDas;

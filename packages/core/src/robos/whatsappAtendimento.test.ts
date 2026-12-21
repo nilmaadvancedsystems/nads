@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHAVES_DESLIGADAS, chavesParaGravar, envioMaisRecente, lerChaves, lerMensagemRecebida, mensagemDasGuias, mensagemDoBoleto, mensagemDoMandei,
-  numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
+  numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos, textoSoltoDoProtocolo, VALIDADE_DO_PROTOCOLO_LOCAL_MS,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   comHistorico, espera, CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
   ehFreioDoChip, aindaEspera, ESPERA_NO_FREIO_MS, mensagemDoDp, mesesPorExtenso, legendaDoArquivoDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
-  TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
+  TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, podeAvisarQuedaDoChip, avisoDaQuedaDoChip, avisoDoChipQueVoltou, avisoDaNotaBaixa, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, fotoVelha, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
@@ -191,6 +191,34 @@ describe('o autoatendimento', () => {
     // o "obrigado" continua sem resposta, mesmo com o Claude calado
     expect(passoDoAtendimento(p2.conversa, 'obrigado', [PADARIA], AGORA + 60000, AGORA - 60000, { claudeCalou: true }).responder).toBe('');
   });
+  it('com o protocolo aberto, o texto solto fica com quem cuida dele: sem "não entendi" (19/12/2026)', () => {
+    const p1 = passoDoAtendimento(null, 'menu', [PADARIA], AGORA, AGORA - 60000);
+    const p2 = passoDoAtendimento(p1.conversa, '5', [PADARIA], AGORA + 30000, AGORA - 60000);
+    const aberto = { ...p2.conversa, protocolo: { numero: '2026-000001', em: AGORA } };
+    const solto = passoDoAtendimento(aberto, 'é sobre a nota 123', [PADARIA], AGORA + 60000, AGORA - 60000, { comClaude: true, claudeCalou: true });
+    // o passo em si não conhece o protocolo: quem corta antes é o textoSoltoDoProtocolo (um caminho só)
+    expect(solto.responder).toContain('Escolha');
+    expect(textoSoltoDoProtocolo(aberto, 'é sobre a nota 123', AGORA + 60000)).toBe(true);
+    // menu e agradecimento seguem o caminho de sempre; sem protocolo, nada muda
+    // 19/12/2026: a resposta só com número fica com quem cuida (era o menu ou a opção 3, os documentos do DP)
+    for (const so of ['3', '1', '1.500,00', '12345678000190', '??']) expect(textoSoltoDoProtocolo(aberto, so, AGORA + 864e5)).toBe(true);
+    // o número escolhe a opção só se o cliente pediu o menu depois do protocolo, e dentro da validade do menu
+    const comMenu = { ...aberto, menuEm: AGORA + 120000 };
+    expect(textoSoltoDoProtocolo(comMenu, '1', AGORA + 180000)).toBe(false);
+    expect(textoSoltoDoProtocolo(comMenu, '1', AGORA + 120000 + MENU_VALE_MS)).toBe(true);
+    expect(textoSoltoDoProtocolo(comMenu, 'é sobre a nota 123', AGORA + 180000)).toBe(true);
+    // 19/12/2026: o receber renova o `em` a cada mensagem; o menu pedido com "oi" depois da abertura continua valendo
+    const renovado = { ...aberto, protocolo: { numero: '2026-000001', em: AGORA + 180000, abertoEm: AGORA }, menuEm: AGORA + 120000 };
+    expect(textoSoltoDoProtocolo(renovado, '1', AGORA + 180000)).toBe(false);
+    // o menu de antes da abertura não vale: o número fica com quem cuida
+    expect(textoSoltoDoProtocolo({ ...renovado, menuEm: AGORA - 1000 }, '1', AGORA + 180000)).toBe(true);
+    expect(textoSoltoDoProtocolo(aberto, '', AGORA + 60000)).toBe(false);
+    expect(textoSoltoDoProtocolo(aberto, 'menu', AGORA + 60000)).toBe(false);
+    expect(textoSoltoDoProtocolo(aberto, 'obrigado', AGORA + 60000)).toBe(false);
+    expect(textoSoltoDoProtocolo(p2.conversa, 'é sobre a nota 123', AGORA + 60000)).toBe(false);
+    // passados 3 dias, o protocolo guardado deixa de valer
+    expect(textoSoltoDoProtocolo(aberto, 'é sobre a nota 123', AGORA + VALIDADE_DO_PROTOCOLO_LOCAL_MS + 1)).toBe(false);
+  });
   it('não entendeu: pede de novo sem culpar e, na 2ª vez, chama a equipe', () => {
     const p1 = passoDoAtendimento(null, 'oi', [PADARIA], AGORA);
     const p2 = passoDoAtendimento(p1.conversa, 'quero a guia do das', [PADARIA], AGORA + 10000);
@@ -254,6 +282,10 @@ describe('os documentos do autoatendimento', () => {
       .toBe('Seguem as guias de Padaria Boa (outubro de 2026), 2 arquivos.\n\n' + TEXTO_DE_MAIS_ALGUMA);
     expect(textoDosDocumentos('boleto', PADARIA, { competencia: '2026-11', enviadoEm: '', arquivos: [{ nome: 'a', id: '1' }] })).toBe('Segue o boleto de honorários de Padaria Boa (novembro de 2026).\n\n' + TEXTO_DE_MAIS_ALGUMA);
     expect(textoDosDocumentos('dp', PADARIA, null)).toMatch(/^Não achamos os documentos do DP de Padaria Boa/);
+    // 19/12/2026: o número da opção do setor que cuida do documento
+    expect(textoDosDocumentos('guias', PADARIA, null)).toContain('responda *4* para falar com o Fiscal');
+    expect(textoDosDocumentos('boleto', PADARIA, null)).toContain('responda *5* para falar com o Contábil');
+    expect(textoDosDocumentos('dp', PADARIA, null)).toContain('responda *6* para falar com o DP');
   });
 });
 
@@ -773,6 +805,16 @@ describe('avisar a equipe (30/11/2026)', () => {
     expect(descricaoComAcrescimo('antes', a.texto)).toBe('antes\n\n' + a.texto);
     const longa = descricaoComAcrescimo('x'.repeat(5000), a.texto);
     expect([longa.length, longa.endsWith(a.texto), longa.startsWith('…')]).toEqual([4000, true, true]);
+  });
+  it('os avisos internos aos admins: chip caído (a cada 6 h), voltou e nota baixa (19/12/2026)', () => {
+    const h = 3600000;
+    expect([podeAvisarQuedaDoChip(0, 1000), podeAvisarQuedaDoChip(1000, 1000 + 5 * h), podeAvisarQuedaDoChip(1000, 1000 + 6 * h)]).toEqual([true, false, true]);
+    expect(avisoDaQuedaDoChip('a conexão foi perdida')).toEqual({ titulo: 'WhatsApp do robô caiu', corpo: 'a conexão foi perdida. Veja a Central dos robôs.' });
+    expect(avisoDaQuedaDoChip('').corpo).toBe('Veja a Central dos robôs.');
+    expect(avisoDoChipQueVoltou().titulo).toBe('WhatsApp do robô voltou');
+    expect(avisoDaNotaBaixa('PADARIA BOA LTDA', 'fiscal', 1, '  demorou   demais ')).toEqual({ titulo: 'WhatsApp: nota 1 de Padaria Boa LTDA', corpo: 'Fiscal: demorou demais' });
+    expect(avisoDaNotaBaixa('PADARIA BOA LTDA', 'fiscal', 2, '').corpo).toBe('Fiscal');
+    expect(avisoDaNotaBaixa('', '', 2, 'x'.repeat(300)).corpo).toHaveLength(120);
   });
   it('o aviso no celular é curto', () => {
     expect(avisoNoCelularDaEquipe('PADARIA BOA LTDA', { motivo: 'm', itens: ['a', 'b'] }, false)).toEqual({ titulo: 'WhatsApp: Padaria Boa LTDA', corpo: 'a · b' });

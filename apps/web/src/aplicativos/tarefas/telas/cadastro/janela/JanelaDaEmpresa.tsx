@@ -18,6 +18,7 @@ import { useJanelaDaEmpresa } from './useJanelaDaEmpresa';
 import { SenhasNoCadastro } from '../../senhas/SenhasNoCadastro';
 import { CodigoDoSimplesNoCadastro } from '../../senhas/CodigoDoSimplesNoCadastro';
 import { LinkDoClienteNaEmpresa } from '../../area-cliente/LinkDoClienteNaEmpresa';
+import { ABRIR_A_CONVERSA } from '../../../../../comum/abrirWhatsapp';
 
 /**
  * Uma parte das Particularidades (o Contábil, o Fiscal) que abre e fecha no clique do título; começa fechada. Com a novidade
@@ -109,6 +110,13 @@ export function JanelaDaEmpresa({ rota, aba, local, soLeitura }: {
   // revisão da UI, 16/10/2026: Esc, foco preso e o foco de volta pela peça useJanela (antes, um Esc à mão por janela)
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, fechar);
+  // 19/12/2026: abrir o WhatsApp daqui (o Conversar do Contato) fecha esta janela, como no Entregas e na Tarefa: aberta por baixo
+  // dele, ela prendia o Tab e levava o foco dos campos do WhatsApp para os do Cadastro, escondidos atrás. A de uma aba escondida fica.
+  useEffect(() => {
+    const sair = () => { const el = janela.current; if (el && !el.closest('[data-aba-escondida],[data-janela-escondida]')) fechar(); };
+    window.addEventListener(ABRIR_A_CONVERSA, sair);
+    return () => window.removeEventListener(ABRIR_A_CONVERSA, sair);
+  }, [fechar]);
 
   // a aba ativa: o fundo e a barrinha deslizam até ela; o conteúdo da aba chega do jeito do app
   const abasInd = useIndicador<HTMLElement>('.cad-janela-aba.ativa', [vm.aba], 'fundo');

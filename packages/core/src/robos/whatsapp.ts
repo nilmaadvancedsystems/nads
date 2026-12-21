@@ -10,6 +10,8 @@ export interface WhatsappDoRobo {
   qr: string;
   /** o número conectado, só dígitos (55 + DDD + número) */
   numero: string;
+  /** o último chip conectado, mesmo desconectado (21/12/2026, whatsappChip.ts); '' = nunca conectou */
+  chip: string;
   nome: string;
   /** desde quando está conectado (ISO) */
   desde: string;
@@ -32,7 +34,7 @@ const SITUACOES: SituacaoDoWhatsapp[] = ['desligado', 'desconectado', 'aguardand
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
 
 export const WHATSAPP_DESLIGADO: WhatsappDoRobo = {
-  situacao: 'desligado', qr: '', numero: '', nome: '', desde: '', motivo: 'o robô da nuvem ainda não ligou o WhatsApp', liberado: false, teste: [], atualizadoEm: '', pronto: false,
+  situacao: 'desligado', qr: '', numero: '', chip: '', nome: '', desde: '', motivo: 'o robô da nuvem ainda não ligou o WhatsApp', liberado: false, teste: [], atualizadoEm: '', pronto: false,
 };
 
 /** robo/estado.whatsapp como veio do banco (qualquer coisa) → o que a tela usa. */
@@ -44,7 +46,7 @@ export function lerWhatsappDoRobo(bruto: unknown, agora: Date): WhatsappDoRobo {
   const quando = Date.parse(atualizadoEm);
   const recente = Number.isFinite(quando) && agora.getTime() - quando < WHATSAPP_SEM_NOTICIA_MS;
   return {
-    situacao, qr: situacao === 'aguardando-qr' ? texto(d.qr) : '', numero: texto(d.numero).replace(/\D/g, ''), nome: texto(d.nome), desde: texto(d.desde),
+    situacao, qr: situacao === 'aguardando-qr' ? texto(d.qr) : '', numero: texto(d.numero).replace(/\D/g, ''), chip: (texto(d.chip) || texto(d.numero)).replace(/\D/g, ''), nome: texto(d.nome), desde: texto(d.desde),
     motivo: texto(d.motivo), liberado: d.liberado === true, teste: Array.isArray(d.teste) ? d.teste.map(String) : [], atualizadoEm,
     pronto: situacao === 'conectado' && recente,
   };

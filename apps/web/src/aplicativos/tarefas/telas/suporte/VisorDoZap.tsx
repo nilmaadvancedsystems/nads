@@ -11,8 +11,11 @@ type Aberta = NonNullable<VmDosClientes['aberta']>;
 
 export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const lista = c.mensagens.filter(m => m.arquivo && ['image', 'video', 'sticker'].includes(m.arquivo.tipo));
-  const i = Math.max(0, lista.findIndex(m => m.ancora === vm.visor));
+  // 19/12/2026: a foto que saiu da conversa (apagada pelo cliente) fecha o visor, em vez de cair na primeira da conversa
+  const i = lista.findIndex(m => m.ancora === vm.visor);
   const m = lista[i], a = m?.arquivo;
+  const sumiu = !m || !a;
+  useEffect(() => { if (sumiu) vm.fecharVisor(); }, [sumiu]); // eslint-disable-line react-hooks/exhaustive-deps
   const [perto, setPerto] = useState(false);
   const [reagindo, setReagindo] = useState(false);
   const ir = (k: number) => { const x = lista[k]; if (x) { setPerto(false); setReagindo(false); vm.abrirVisor(x.ancora); } };
@@ -20,13 +23,26 @@ export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const buscar = a && !a.url && !a.buscando && !a.erro ? a : null;
   useEffect(() => { if (buscar) vm.ver(buscar); }, [buscar?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (sumiu) return;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') vm.fecharVisor();
-      else if (e.key === 'ArrowLeft') ir(i - 1);
+      if (e.key === 'ArrowLeft') ir(i - 1);
       else if (e.key === 'ArrowRight') ir(i + 1);
     };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
+  });
+  // 19/12/2026 ("quando eu apertar esc com tela cheia de foto retorna pra parte normal do whatsapp"): o Esc só fecha a foto
+  // (ou as reações abertas nela); é pego na captura e parado ali, sem chegar à conversa, à janela nem à tela de trás
+  useEffect(() => {
+    if (sumiu) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (reagindo) setReagindo(false); else vm.fecharVisor();
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
   });
   if (!m || !a) return null;
   const fazer = (f: () => void) => () => { vm.fecharVisor(); f(); };
@@ -51,7 +67,12 @@ export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         {i > 0 && <BotaoDoZap icone="voltar" rotulo="Anterior" classe="zap-visor-seta antes" onClick={() => ir(i - 1)} />}
         <div key={m.ancora} className={'zap-visor-foto' + (perto ? ' perto' : '')}>
           {a.url ? (a.tipo === 'video' ? <video src={a.url} controls autoPlay /> : <img src={a.url} alt={a.nome} onClick={() => setPerto(x => !x)} />)
-            : a.miniatura ? <img className="zap-visor-borrada" src={a.miniatura} alt={a.nome} /> : <span className="zap-visor-espera" role="status">{a.erro || 'Buscando…'}</span>}
+            : <>
+              {a.miniatura && <img className="zap-visor-borrada" src={a.miniatura} alt={a.nome} />}
+              {/* 19/12/2026: o erro (ou o Buscando…) aparece também com a miniatura; antes ela ficava borrada sem aviso */}
+              <span className="zap-visor-espera" role="status">{a.erro || 'Buscando…'}
+                {a.erro && <> <button type="button" className="zap-cancelar" onClick={() => vm.abrirVisor(m.ancora)}>Tentar de novo</button></>}</span>
+            </>}
         </div>
         {i < lista.length - 1 && <BotaoDoZap icone="avancar" rotulo="Próxima" classe="zap-visor-seta depois" onClick={() => ir(i + 1)} />}
       </div>

@@ -10,9 +10,10 @@
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero, paraBase64 } from './whatsapp';
 import type { EspecialDaConversa } from './whatsappEspecial';
-import { ehSetor, lerAtendimento, MAX_ATENDIMENTOS_ANTIGOS, type AtendimentoComProtocolo } from './whatsappProtocolo';
+import { ehSetor, lerAtendimento, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo } from './whatsappProtocolo';
 import { A_EQUIPE_PEDIU, comNomeDaPessoa, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
+import { chipsCom } from './whatsappChip';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
 // ---------- o número ----------
@@ -612,6 +613,9 @@ export interface ConversaDoAtendimento {
   historico?: { de: 'cliente' | 'robo'; texto: string }[];
   /** quem da equipe respondeu pelo nads por último, e quando (08/12/2026, whatsappParaAPessoa.ts) */
   pessoa?: { uid: string; em: number };
+  /** o protocolo aberto do cliente (19/12/2026): o texto solto é de quem cuida dele, o robô não responde nem chama o Claude */
+  // em: renovado a cada mensagem do cliente (os 3 dias); abertoEm: fixo, de quando o robô guardou (o menu pedido depois dele)
+  protocolo?: { numero: string; em: number; abertoEm?: number };
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };
@@ -894,6 +898,7 @@ export function passoDoAtendimento(
   if (c.aguardando && vale && c.etapa !== '') return naoEntendeu();
   // 18/12/2026: o texto foi ao Claude do escritório e ele não respondeu (o PC desligado): o cliente não fica sem nada, vai o
   // "não entendi" com o menu (não conta para chamar a equipe). Fora disso, o texto solto depois de um envio segue quieto
+  // (com o protocolo aberto o robô nem chega aqui: textoSoltoDoProtocolo corta antes, 19/12/2026)
   if (o.claudeCalou && c.etapa !== '' && vale && !ehOkOuObrigado(recebido)) return naoEntendeu(false);
   // texto solto: é resposta a uma mensagem do robô, ou o menu acabou de ir? então não repete o menu
   if (agora - ultimoEnvioEm < RESPONDENDO_MS || agora - c.menuEm < MENU_DE_NOVO_MS) return nada();
@@ -962,11 +967,19 @@ const NOMES_DA_ACAO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, [string, s
   guias: ['a guia', 'as guias'], boleto: ['o boleto de honorários', 'os boletos de honorários'], dp: ['o documento do DP', 'os documentos do DP'],
 };
 
+/** O setor que cuida de cada documento (19/12/2026): quem o cliente chama quando o documento não sai. */
+const SETOR_DO_DOCUMENTO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, SetorQueResponde> = { guias: 'fiscal', boleto: 'contabil', dp: 'dp' };
+
+/** O número da opção "Falar com o ..." do setor que cuida do documento (a posição na lista do menu). */
+export function opcaoDoSetorDoDocumento(acao: Exclude<AcaoDoAtendimento, 'escritorio'>): number {
+  return OPCOES.findIndex(o => o.acao === 'escritorio' && o.setor === SETOR_DO_DOCUMENTO[acao]) + 1;
+}
+
 /** O texto que vai antes dos arquivos ("Segue as guias de outubro de 2026 (2 arquivos).") ou o "não achei". */
 export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null): string {
   const [um, varios] = NOMES_DA_ACAO[acao];
   if (!achado) {
-    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, digite *menu* e escolha falar com a equipe.\n\n' + TEXTO_DE_MAIS_ALGUMA;
+    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, responda *' + opcaoDoSetorDoDocumento(acao) + '* para falar com o ' + NOME_DO_SETOR[SETOR_DO_DOCUMENTO[acao]] + '.\n\n' + TEXTO_DE_MAIS_ALGUMA;
   }
   const mes = mesPorExtenso(achado.competencia);
   const qtos = achado.arquivos.length;
@@ -1088,6 +1101,21 @@ const MAX_LETRAS_PARA_O_CLAUDE = 500;
 export function vaiAoClaude(recebido: string): boolean {
   const t = normal(recebido);
   return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
+}
+
+/** O protocolo guardado na conversa vale 3 dias (19/12/2026): se alguém o encerrou por fora, o robô volta a atender. */
+export const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 3 * 864e5;
+
+/** Com o protocolo aberto (19/12/2026), o texto solto do cliente é de quem cuida dele: o robô não responde nem pergunta ao Claude.
+ * Também a resposta só com número ("3", "1.500,00", "??"): o número só é opção do menu se o cliente pediu o menu depois do protocolo. */
+export function textoSoltoDoProtocolo(guardada: ConversaDoAtendimento | null, recebido: string, agora: number): boolean {
+  const p = guardada?.protocolo;
+  if (!guardada || !p || agora - Number(p.em || 0) >= VALIDADE_DO_PROTOCOLO_LOCAL_MS || !recebido.trim() || ehOkOuObrigado(recebido)) return false;
+  const t = normal(recebido);
+  if (PEDE_MENU.test(t)) return false;
+  // 19/12/2026: compara com a abertura, não com o `em` (o receber renova o `em` antes de chegar aqui, e o menu nunca era "depois")
+  const menuDepois = guardada.menuEm > Number(p.abertoEm || p.em || 0) && agora - guardada.menuEm < MENU_VALE_MS;
+  return !(menuDepois && /^\d{1,2}$/.test(t));
 }
 
 /** o que cada opção quer dizer, para o Claude escolher (os setores: um número só para o escritório, 10/12/2026) */
@@ -1679,10 +1707,11 @@ export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
 export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; /** o uid de quem da equipe escreveu pelo nads (desde 10/12/2026: whatsappVisao.ts) */ uid?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
   /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean;
-  /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** fixada no alto da conversa até */ fixadaAte?: string; /** no grupo, quem escreveu (o jid) */ participante?: string }
+  /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** fixada no alto da conversa até */ fixadaAte?: string; /** no grupo, quem escreveu (o jid) */ participante?: string;
+  /** o número do chip por onde ela veio ou saiu (21/12/2026, whatsappChip.ts); sem ele, gravada antes */ chip?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['uid', 'midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte'] as const;
+const EXTRAS = ['uid', 'midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte', 'chip'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
@@ -1778,8 +1807,15 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas), ...fotoDe(a), naoLidas: Number(a.naoLidas) || 0,
     // o protocolo fica (10/12/2026: sumia quando o chip reconectava e trazia o histórico)
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
+    // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
+    ...chipsDaConversa(antigas.reduce<string[]>((l, m) => chipsCom(l, m.chip), lerChips(a.chips))),
   };
 }
+
+/** os chips da conversa como estão no banco (21/12/2026) */
+const lerChips = (v: unknown): string[] => chipsCom(v);
+/** o campo chips só vai ao banco com algum chip */
+const chipsDaConversa = (chips: string[]): { chips?: string[] } => (chips.length ? { chips } : {});
 
 /** O documento da conversa com mais uma mensagem (as últimas MAX_MENSAGENS_DA_CONVERSA ficam). */
 export function conversaComMensagem(
@@ -1797,6 +1833,8 @@ export function conversaComMensagem(
     naoLidas: m.de === 'cliente' ? (Number(a.naoLidas) || 0) + 1 : m.de === 'equipe' ? 0 : Number(a.naoLidas) || 0,
     // o protocolo (10/12/2026) fica como estava: só o robô mexe nele
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
+    // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
+    ...chipsDaConversa(chipsCom(a.chips, m.chip)),
   };
 }
 
@@ -1815,6 +1853,8 @@ export interface ConversaNaTela {
   foto: string;
   /** o atendimento com protocolo (10/12/2026): o atual (aberto ou o último encerrado) e os de antes, do mais novo ao mais velho */
   atendimento: AtendimentoComProtocolo | null; atendimentos: AtendimentoComProtocolo[];
+  /** os números dos chips que tocaram a conversa (21/12/2026, whatsappChip.ts); vazio = gravada antes da marca */
+  chips: string[];
 }
 
 /** O documento da conversa → o que a tela mostra. */
@@ -1831,6 +1871,7 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
     esperaDe: pessoasDaConversa(d.esperaDe), pessoas: pessoasDaConversa(d.pessoas), foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : '',
     atendimento: lerAtendimento(d.atendimento),
     atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x): x is AtendimentoComProtocolo => !!x).slice(0, MAX_ATENDIMENTOS_ANTIGOS),
+    chips: lerChips(d.chips),
   };
 }
 
@@ -2175,6 +2216,37 @@ export function avisoNoCelularDaEquipe(empresa: string, d: { motivo: string; ite
   return {
     titulo: ('WhatsApp: ' + nomeDaEmpresa(empresa) + (novoPedido ? ' pediu de novo' : '')).slice(0, 80),
     corpo: (itens.length ? itens.join(' · ') : d.motivo).slice(0, 180),
+  };
+}
+
+// ---------- os avisos internos aos admins: o chip que cai e a nota baixa (19/12/2026) ----------
+// Só push interno (nada vai ao cliente pelo chip). A queda avisa no máximo 1 vez a cada 6 h; o 'voltou' só vem depois de uma queda avisada.
+
+export const ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = 6 * 3600000;
+
+/** Pode avisar a queda do chip agora? (a última avisada, em ms; 0 = nunca) */
+export function podeAvisarQuedaDoChip(ultimoAvisoEm: number, agora: number): boolean {
+  return !(Number(ultimoAvisoEm) > 0) || agora - Number(ultimoAvisoEm) >= ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
+}
+
+/** O push da queda do chip (o motivo vem da situação gravada). */
+export function avisoDaQuedaDoChip(motivo: string): { titulo: string; corpo: string } {
+  const m = String(motivo || '').trim();
+  return { titulo: 'WhatsApp do robô caiu', corpo: ((m ? m + '. ' : '') + 'Veja a Central dos robôs.').slice(0, 180) };
+}
+
+/** O push de quando o chip volta a conectar. */
+export function avisoDoChipQueVoltou(): { titulo: string; corpo: string } {
+  return { titulo: 'WhatsApp do robô voltou', corpo: 'O chip reconectou.' };
+}
+
+/** O push da nota 1 ou 2 (empresa, setor do protocolo, nota e os 120 primeiros caracteres do comentário). */
+export function avisoDaNotaBaixa(empresa: string, setor: string, nota: number, comentario: string): { titulo: string; corpo: string } {
+  const nome = (NOME_DO_SETOR as Record<string, string>)[setor] || '';
+  const c = String(comentario || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return {
+    titulo: ('WhatsApp: nota ' + nota + ' de ' + nomeDaEmpresa(empresa || 'um cliente')).slice(0, 80),
+    corpo: ((nome ? nome + (c ? ': ' : '') : '') + c).slice(0, 180) || 'Sem comentário.',
   };
 }
 

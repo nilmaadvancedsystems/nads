@@ -9,7 +9,8 @@ import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
 import { limparAtalho, MAX_ATALHO, MAX_RESPOSTAS, MAX_TEXTO_DA_RESPOSTA } from '../suporte/respostasRapidas';
 import { BALOES, classesDoZap, PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
-type Parte = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'atalhos' | 'ajuda';
+export type ParteDaConfig = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'atalhos' | 'ajuda';
+type Parte = ParteDaConfig;
 const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; detalhe: string }[] = [
   { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Balão, papel de parede, letra' },
   { parte: 'conversas', icone: 'conversa', nome: 'Conversas', detalhe: 'Tecla Enter' },
@@ -116,8 +117,8 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
   );
 }
 
-export function ConfiguracoesDoZap({ vm, fechar }: { vm: VmDosClientes; fechar: () => void }) {
-  const [parte, setParte] = useState<Parte | ''>('');
+/** a parte aberta vem do módulo (19/12/2026: o Esc de lá volta um passo) */
+export function ConfiguracoesDoZap({ vm, fechar, parte, setParte }: { vm: VmDosClientes; fechar: () => void; parte: Parte | ''; setParte: (p: Parte | '') => void }) {
   const atual = PARTES.find(p => p.parte === parte);
   return (
     <div className="zap-config">

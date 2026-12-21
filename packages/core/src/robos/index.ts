@@ -11,3 +11,5 @@ export * from './whatsappProtocolo';
 export * from './whatsappVisao';
 export * from './whatsappComQuem';
 export * from './whatsappVariar';
+export * from './whatsappEspera';
+export * from './whatsappChip';

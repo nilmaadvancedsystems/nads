@@ -1,14 +1,16 @@
 // ViewModel de Cadastro › Empresa: as regras da empresa que os aplicativos seguem. Hoje, "presta serviços?"
 // (Vitor, 30/09/2026: a regra fica no Cadastro): decide a aba Prestados na Importação e os serviços prestados
 // na Conferência. Grava na hora, com o registro no histórico.
-import { empresas, sci, tarefas } from '@nads/core';
+import { empresas, robos, sci, tarefas } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
+import { abrirWhatsapp } from '../../../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../../../comum/novidades';
 import { useOperador } from '../../../casca/operador';
 import { ativarEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
 import { abrirBytes } from '../../carteira/comum';
+import { useChaveDoWhatsapp } from '../../suporte/useClientesNoWhatsapp';
 import { useAcesso, useDadosDaEmpresaNoEntregas, useRegimesDoEntregas } from '../../../dados/repo';
 import { competenciaDeHoje, rotuloCompetencia, useCadastroAberto } from '../useCadastroAberto';
 import { somarMeses } from '../obrigacoes/useObrigacoesDaEmpresa';
@@ -17,6 +19,7 @@ import { useConsultaNaReceita } from './useConsultaNaReceita';
 export function useDadosDaEmpresa(rota: string) {
   const c = useCadastroAberto(rota);
   const operador = useOperador().operador;
+  const zap = useChaveDoWhatsapp();
   const comSci = useNovidade('sci-no-cadastro');
   // o regime com "a partir de" (plano do Acessórias, ficha E10; novidade em teste, junto com as Obrigações)
   const regimeComData = useNovidade('obrigacoes-por-empresa');
@@ -326,6 +329,8 @@ export function useDadosDaEmpresa(rota: string) {
     /** o e-mail e o WhatsApp da empresa (Vitor, 07/10/2026): para onde o Mandei manda as perguntas de Clientes e Fornecedores */
     email: c.cadastro.contato?.email || '',
     whatsapp: c.cadastro.contato?.whatsapp || '',
+    /** abrir a conversa no WhatsApp do nads (19/12/2026); null = sem o botão (não usa o WhatsApp ou sem número no cadastro) */
+    abrirNoZap: zap.ve && zap.ligado && robos.numeroDoWhatsapp(c.cadastro.contato?.whatsapp) ? () => abrirWhatsapp(c.cadastro.contato?.whatsapp || '') : null,
     /** grava ao sair do campo; inválido não grava e devolve o aviso (null = gravou ou não mudou) */
     definirContato(campo: 'email' | 'whatsapp', valor: string): string | null {
       if (c.carregando) return null;

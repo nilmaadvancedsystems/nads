@@ -4,7 +4,7 @@
 // o executor das etapas é /tarefas/executar/<empresa>/<competência>.
 // O Cadastro é a lista de empresas (/tarefas/cadastro/empresas); a empresa abre numa janela por cima da lista,
 // com as abas dela: /tarefas/cadastro/empresas/<empresa>/<aba>.
-import { carteira, lcdpr, robos, tarefas as t, usuarios, type uso } from '@nads/core';
+import { carteira, lcdpr, tarefas as t, usuarios, type uso } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { PAGINAS_NO_MENU } from '../../admin/casca/navegacao';
 import type { Operador } from './operador';
@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor' | 'whatsapp';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -338,11 +338,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'caixa', rotulo: 'E-mails', icone: 'envelope', titulo: 'E-mails do robô' },
     { id: 'historico', rotulo: 'Histórico', icone: 'clock', titulo: 'Execuções do robô' },
   ] },
-  // o WhatsApp dos clientes (08/12/2026: "monta um modulo de whatsapp"), para todo o escritório: cada um vê as conversas em que
-  // já esteve; o admin e quem responde todos, todas
-  { id: 'whatsapp', nome: 'WhatsApp', icone: 'mensagem', grupo: 'Comunicação', marca: 'whatsapp', pronta: true, paginas: [
-    { id: 'conversas', rotulo: 'Conversas', icone: 'mensagem', titulo: 'WhatsApp' },
-  ] },
+  // o WhatsApp dos clientes saiu do menu (19/12/2026: "saia de um módulo e vire um popup"): é a janela do botão do canto
+  // (telas/whatsapp/JanelaDoWhatsapp); o endereço antigo, /tarefas/whatsapp, abre a janela e volta ao Início (AplicacaoAberta)
 ];
 
 /**
@@ -431,8 +428,6 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'administrativo' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('administrativo'))) &&
     // a Tela de Insights: só Diretor e admin (o dono, 18/11/2026: "esses paineis so vao ser vistos por diretor e admin")
     (a.id !== 'insights' || (ehDiretor(op) && novidadeLigada('insights'))) &&
-    // o WhatsApp dos clientes: só no modo desenvolvedor (08/12/2026); fora dele, só o Gustavo.S (10/12/2026) e quem é Diretor (18/12/2026)
-    (a.id !== 'whatsapp' || novidadeLigada('whatsapp') || robos.usaOWhatsapp(op.nome, op.nivel)) &&
     // o Arquivo físico: todo o escritório, no modo desenvolvedor até ser aprovado (19/11/2026)
     (a.id !== 'arquivo-fisico' || novidadeLigada('arquivo-fisico')) &&
     // a Carteira só no modo desenvolvedor (Vitor, 18/11/2026: "remove o carteira, e apenas no desenvolvedor!!"): some da gaveta e o

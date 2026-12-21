@@ -14,8 +14,8 @@ const hora = (iso: string) => {
 const QUEM: Record<r.QuemFala, string> = { cliente: 'Cliente', robo: 'Robô', equipe: 'Equipe' };
 
 export function useConversas(por: string) {
-  const { repo } = useWhatsappDoRobo();
-  const [lista, setLista] = useState<r.ConversaNaTela[] | null>(null);
+  const { repo, situacao } = useWhatsappDoRobo();
+  const [todas, setLista] = useState<r.ConversaNaTela[] | null>(null);
   const [erro, setErro] = useState('');
   const [abertaId, setAbertaId] = useState('');
   const [texto, setTexto] = useState('');
@@ -25,6 +25,8 @@ export function useConversas(por: string) {
   // cada um só vê as suas (10/12/2026); todas, só quem responde todos
   useEffect(() => repo.ouvirRecentes(r.respondeTodos(por) ? null : por, 40, l => { setLista(l); setErro(''); }, setErro), [repo, por]);
 
+  // só as do chip conectado (21/12/2026, core whatsappChip.ts): as do outro número continuam no banco, sem aparecer
+  const lista = todas && r.soDoChip(todas, situacao.chip || r.chipDasConversas(todas));
   const aberta = (lista || []).find(c => c.id === abertaId) || null;
 
   async function responder() {

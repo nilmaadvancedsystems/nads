@@ -26,7 +26,8 @@ export function ListaDoZap({ vm, id, fechar }: { vm: VmDosClientes; /** '' = lis
           <label htmlFor={idNome} className="zap-campo"><span><small>Nome da lista</small><input id={idNome} type="text" autoFocus maxLength={30} placeholder="Ex.: Clientes do DP" value={nome} onChange={e => setNome(e.target.value)} /></span></label>
           <small className="zap-config-titulo">{escolhidas.length ? escolhidas.length + (escolhidas.length === 1 ? ' conversa' : ' conversas') : 'Escolha as conversas'}</small>
           <label className="zap-busca"><IconeDoZap nome="lupa" /><input type="text" placeholder="Pesquisar" aria-label="Pesquisar conversa" value={busca} onChange={e => setBusca(e.target.value)} /></label>
-          {vm.lista.filter(c => !q || c.procura.includes(q)).slice(0, 80).map(c => (
+          {/* 19/12/2026: todas as conversas (com as arquivadas), não só as do filtro da lista */}
+          {vm.paraEncaminhar.filter(c => !q || c.procura.includes(q)).slice(0, 80).map(c => (
             <button key={c.id} type="button" className="zap-item" aria-pressed={escolhidas.includes(c.id)} onClick={() => marcar(c.id)}>
               <FotoDoCliente foto={c.foto} grupo={c.grupo} /><span className="zap-item-nome">{c.empresa}</span>
               <span className="zap-item-hora"><span className="zap-marca">{escolhidas.includes(c.id) && <IconeDoZap nome="tique" />}</span></span>

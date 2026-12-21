@@ -5,7 +5,7 @@ import { robos } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { conversasDoWhatsapp, useWhatsappDoRobo } from '../../../robos/dados/repo';
 import { useContatosDoEntregas, useRepo } from '../../dados/repo';
-import { useClientesNoWhatsapp } from '../suporte/useClientesNoWhatsapp';
+import type { VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
 export type FiltroDeClientes = 'com' | 'sem';
 
@@ -24,8 +24,11 @@ export function avisoDoChip(w: robos.WhatsappDoRobo, agora: number): string {
     : 'O WhatsApp do escritório está desconectado desde ' + dia + ': as mensagens novas não chegam aqui.';
 }
 
-export function useModuloWhatsapp() {
-  const zap = useClientesNoWhatsapp(true);
+/**
+ * 19/12/2026 (o módulo virou a janela do canto): as conversas (zap) e a busca vêm da janela, montada uma vez na casca, para a
+ * conversa aberta, o rascunho e a busca continuarem ao reabrir; aqui fica o que só vale com a janela à vista.
+ */
+export function useModuloWhatsapp(zap: VmDosClientes, busca: string, setBusca: (b: string) => void) {
   // a mesma escuta da situação do robô que a Central usa (uma só por aba)
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60000); return () => clearInterval(t); }, []);
@@ -34,7 +37,6 @@ export function useModuloWhatsapp() {
   const contatos = useContatosDoEntregas();
   const [escolhendo, setEscolhendo] = useState(false);
   const [configurando, setConfigurando] = useState(false);
-  const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroDeClientes>('com');
   // os contatos registrados no nads entram na lista dos com número
   const [registrados, setRegistrados] = useState<robos.ContatoDoWhatsapp[]>([]);

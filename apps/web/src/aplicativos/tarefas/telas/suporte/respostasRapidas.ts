@@ -78,7 +78,9 @@ export function nomeDoContato(nome: string, empresa: string, numero: string): st
 
 /** Troca {nome} e {empresa}; sem o dado, o marcador some junto do espaço de antes (e da vírgula solta logo depois, se ficou no começo da linha); o resto do texto não é mexido. */
 export function preencherMarcadores(texto: string, ctx: ContextoDaResposta): string {
-  const valores: Record<string, string> = { nome: primeiroNome(ctx.nome), empresa: ctx.empresa.trim() };
+  // 21/12/2026 ("o colchete de nome não funciona"): sem nome de pessoa no contato, o {nome} leva o nome da empresa, como o título
+  // da conversa, em vez de sumir
+  const valores: Record<string, string> = { nome: primeiroNome(ctx.nome) || ctx.empresa.trim(), empresa: ctx.empresa.trim() };
   // sem o dado: no começo da linha o marcador leva a vírgula depois; no meio leva o espaço de antes
   const valor = (q: string) => valores[q.toLowerCase()];
   // no meio, a vírgula de antes vai junto (18/12/2026: "Oi, {nome}!" sem o nome virava "Oi,!")

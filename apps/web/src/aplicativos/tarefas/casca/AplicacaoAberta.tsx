@@ -1,7 +1,9 @@
 // Rota de uma aplicação da Tarefas: /tarefas/:app/:pagina. Monta a casca e escolhe a tela; as
 // aplicações que ainda não foram feitas mostram "Em desenvolvimento". O Cadastro tem rota própria (CadastroAberto).
 import { InfinitoAnimado } from '@nads/ui';
+import { useEffect } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
+import { abrirWhatsapp } from '../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../comum/novidades';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
 import { TopoProvider } from '../../../comum/topo';
@@ -28,7 +30,6 @@ const Inicio = pedaco(() => import('../telas/inicio/Inicio'), 'Inicio');
 const Administrativo = pedaco(() => import('../telas/administrativo/Administrativo'), 'Administrativo');
 const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
-const ModuloWhatsapp = pedaco(() => import('../telas/whatsapp/ModuloWhatsapp'), 'ModuloWhatsapp');
 const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
 const ErrosDoBalancete = pedaco(() => import('../telas/contabil/alterdata/ErrosDoBalancete'), 'ErrosDoBalancete');
 const ModuloDefis = pedaco(() => import('../telas/defis/ModuloDefis'), 'ModuloDefis');
@@ -122,7 +123,6 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     // a DEFIS (07/12/2026): a planilha preenchida pelo backup
     case 'defis': return <ModuloDefis />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
-    case 'whatsapp': return <ModuloWhatsapp />;
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
     case 'shadersci': return <ShadersCi />;
@@ -132,6 +132,12 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'desenvolvedor': return <OutrosSites />;
     default: return <EmDesenvolvimento nome={aplicacao(app)?.nome || app} />;
   }
+}
+
+/** o endereço do módulo WhatsApp de antes (19/12/2026, virou a janela do canto): abre a janela e vai para o Início */
+function WhatsappDeAntes() {
+  useEffect(() => { abrirWhatsapp(); }, []);
+  return <Navigate to={BASE + '/inicio'} replace />;
 }
 
 /** os endereços da Área do Cliente antes de 26/11/2026 e para onde levam agora */
@@ -161,6 +167,7 @@ export function AplicacaoAberta() {
   // o módulo Ponto virou a aba Ponto do DP (08/12/2026)
   if (app === 'ponto') return <Navigate to={caminhoDaPagina('dp', 'ponto-' + (pagina || 'folha'))} replace />;
   if (app === 'mandei') return <Navigate to={caminhoDaPagina('area-cliente', 'hoje')} replace />;
+  if (app === 'whatsapp') return <WhatsappDeAntes />;
   // as Comissões da equipe e o Enviar holerites saíram da Carteira para o Financeiro (12/11/2026): os links antigos levam para lá
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;
   const a = aplicacoesDe(op).find(x => x.id === app);
@@ -172,7 +179,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive' || a.id === 'whatsapp'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
         <NaEspera espera={a.id === 'lancatudo' ? <div className="lt-carregando" role="status"><InfinitoAnimado /><span>Carregando…</span></div> : undefined}><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

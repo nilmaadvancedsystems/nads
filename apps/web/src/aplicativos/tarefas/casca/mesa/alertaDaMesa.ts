@@ -124,7 +124,8 @@ export function piscarAba(texto: string, dono = 'mesa'): void {
   const link = iconeDaAba();
   const alerta = iconeDeAlerta();
   let ligado = false;
-  pisca = { relogio: 0, titulo: document.title, icone: link?.href || null, texto };
+  // sem o "(3) " das não lidas do WhatsApp (19/12/2026): ao parar, não volta uma contagem velha
+  pisca = { relogio: 0, titulo: document.title.replace(/^\(\d+\) /, ''), icone: link?.href || null, texto };
   const estado = pisca;
   estado.relogio = window.setInterval(() => {
     ligado = !ligado;

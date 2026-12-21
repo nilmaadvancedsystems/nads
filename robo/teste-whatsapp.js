@@ -672,6 +672,44 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
     igual('chave audio desligada: o áudio não é ouvido', sock.mandadas.length, 0);
   }
+  // ---------- 6i2. o que o robô não entende marca a equipe, sem mandar nada (19/12/2026) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, audio: true, conversas: true, empresaDeTeste: '123' });
+    const espera = () => [...db._docs.values()].filter(d => d.tipo === 'whatsapp-conversa').map(d => d.esperaDe);
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 600 } }));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('áudio longo demais: a equipe é marcada e o cliente não recebe nada', [espera(), sock.mandadas.length], [[['u1']], 0]);
+  }
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    await Z.receber(chega(CELULAR_DO_TESTE, { locationMessage: { degreesLatitude: -16.7, degreesLongitude: -43.8 } }));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('localização: a equipe é marcada e o cliente não recebe nada', [[...db._docs.values()].filter(d => d.tipo === 'whatsapp-conversa').map(d => d.esperaDe), sock.mandadas.length], [[['u1']], 0]);
+  }
+  {
+    const { sock } = cenario({ autoatendimento: true, arquivos: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = p => (p.includes('me manda a guia') ? '{"resposta": "Já te mando a guia.", "documentos": [], "equipe": false}' : null);
+    await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'segue o comprovante, me manda a guia' } }));
+    igual('a pergunta na legenda do arquivo vai ao atendimento: só a resposta, sem a confirmação do arquivo', sock.mandadas.map(m => m.text), ['Já te mando a guia.']);
+  }
+  {
+    // 19/12/2026: com o Claude calado (o PC desligado), a confirmação do arquivo ainda sai
+    const { sock } = cenario({ autoatendimento: true, arquivos: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => null;
+    await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'segue o comprovante, me manda a guia' } }));
+    verdade('legenda com o Claude calado: o cliente recebe só a confirmação do arquivo (sem o menu)', sock.mandadas.length === 1 && /Recebemos o arquivo/.test(sock.mandadas[0].text || ''));
+  }
+  {
+    // 19/12/2026: "obrigado" na legenda, com o menu aberto, não manda o "Combinado!"; só a confirmação do arquivo
+    const { sock } = cenario({ autoatendimento: true, arquivos: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => null;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '1'));   // pediu a guia: o "obrigado" de texto agora encerraria com o "Combinado!"
+    const antes = sock.mandadas.length;
+    await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'obrigado' } }));
+    const novas = sock.mandadas.slice(antes).map(m => m.text || '');
+    verdade('legenda "obrigado": só a confirmação do arquivo, sem o "Combinado!"', novas.length === 1 && /Recebemos o arquivo/.test(novas[0]) && !novas.some(t => /Combinado/.test(t)));
+  }
 
   // ---------- 6j. as conversas (chave conversas): guardadas por número e a resposta da equipe pela fila ----------
   {
@@ -707,7 +745,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const depoisDoMenu = sock.mandadas.length;
     await Z.receber(texto(CELULAR_DO_TESTE, '3'));
     verdade('e o que vem depois do "menu" também é com o robô', sock.mandadas.length > depoisDoMenu);
-    igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor', uid: 'u1', wid: depois.mensagens.slice(-1)[0].wid });
+    igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor', uid: 'u1', wid: depois.mensagens.slice(-1)[0].wid, chip: depois.mensagens.slice(-1)[0].chip });   // o chip (21/12/2026): conferido no 6j0b2
   }
 
   // ---------- 6j0. a conversa nova e o número com e sem o 9 (08/12/2026) ----------
@@ -762,6 +800,35 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto('553899991234', 'e o prazo?'));
     await new Promise(ok => setTimeout(ok, 20));
     igual('o robô não se mete, e quem cuida da empresa é avisado', [sock.mandadas.length, c().esperaDe, c().espera], [0, ['u1'], true]);
+  }
+
+  // ---------- 6j0b2. a marca do chip (21/12/2026, "as conversas do outro whatsapp não apareçam aqui") ----------
+  {
+    const { db } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    const R = require('./whatsapp-regras');
+    // chips de mentira (111 e 222), nunca um número de verdade
+    Z.gravarEstado({ situacao: 'conectado', numero: '111', motivo: '' });
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const c = () => db._docs.get('solicitacoesEmail/' + id);
+    // uma conversa gravada antes da marca (do outro número): fica no banco, e a conversa passa a ter o chip de agora também
+    db._docs.set('solicitacoesEmail/' + id, W.conversaComMensagem(null, CLIENTE_FONE, { de: 'cliente', texto: 'de 11/12', em: '2026-12-11T13:00:00.000Z', chip: '222' }));
+    await Z.receber(texto('553899991234', 'bom dia'));
+    await new Promise(ok => setTimeout(ok, 20));
+    const recebida = c().mensagens.find(m => m.texto === 'bom dia');
+    igual('a mensagem recebida leva o chip conectado, e a conversa junta os chips', [recebida && recebida.chip, c().chips, c().mensagens[0].chip], ['111', ['222', '111'], '222']);
+    const robo = c().mensagens.filter(m => m.de === 'robo');
+    verdade('a resposta do robô também leva o chip', robo.length > 0 && robo.every(m => m.chip === '111'));
+    const p = W.pedidoDaEquipe(W.lerConversa(id, c()), 'Já vejo.', { nome: 'Vitor', email: '', uid: 'u1' });
+    await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a resposta da equipe leva o chip', c().mensagens.slice(-1)[0].chip, '111');
+    // desconectado, o chip continua sabido: o histórico que chegar e o estado que vai ao banco levam o último
+    Z.gravarEstado({ situacao: 'desconectado', motivo: 'caiu' });
+    const antiga = Object.assign(chega('5511900002222', { conversation: 'do celular' }), { messageTimestamp: Math.floor(Date.now() / 1000) - 600 });
+    await Z.trazerHistorico({ messages: [antiga] });
+    const h = db._docs.get('solicitacoesEmail/' + W.idDaConversa('5511900002222'));
+    igual('o histórico entra com o chip, na mensagem e na conversa', h && [h.mensagens.map(m => m.chip), h.chips], [['111'], ['111']]);
+    igual('o estado ao banco guarda o último chip mesmo desconectado', [R.estadoParaOBanco({ situacao: 'desconectado', chip: '111' }, Date.now()).chip, R.estadoParaOBanco({ situacao: 'conectado', numero: '111' }, Date.now()).chip, 'chip' in R.estadoParaOBanco({ situacao: 'desconectado' }, Date.now())], ['111', '111', false]);
   }
 
   // ---------- 6j0c. a foto do cliente e o Baixar (08/12/2026) ----------
@@ -954,6 +1021,47 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('texto solto depois de um envio: o robô fica quieto', sock.mandadas.slice(antes).map(m => m.text), []);
   }
 
+  {
+    // 19/12/2026: com o protocolo aberto, o texto solto do cliente é de quem cuida dele (nada de "não entendi" nem de Claude);
+    // e o documento que não sai chama o setor certo, em vez de mandar o cliente para outro número
+    const N = '553888776655';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('clientes/cB', { ativo: true, codigoOrigem: '800', nome: 'Dornas Havana', telefone: '(38) 98877-6655' });
+    const ultimas = desde => sock.mandadas.slice(desde).map(m => m.text || '');
+    const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {};
+    await Z.receber(texto(N, 'menu'));
+    await Z.receber(texto(N, '5'));
+    verdade('o 5 abre o protocolo', !!doc().atendimento && doc().atendimento.status === 'aberto');
+    let antes = sock.mandadas.length;
+    perguntasAoClaude = [];
+    await Z.receber(texto(N, 'é sobre a nota 123'));
+    igual('protocolo aberto: o texto solto não vai ao Claude nem recebe "não entendi"', [perguntasAoClaude.length, ultimas(antes)], [0, []]);
+    // 19/12/2026: o cliente que continua falando renova o protocolo: 2 dias depois e mais 2, ainda é de quem cuida dele
+    const agoraDeVerdade = Date.now;
+    try {
+      Date.now = () => agoraDeVerdade() + 2 * 864e5;
+      await Z.receber(texto(N, 'alguma novidade da nota?'));
+      Date.now = () => agoraDeVerdade() + 4 * 864e5;
+      await Z.receber(texto(N, 'e aí, conseguiram ver?'));
+    } finally { Date.now = agoraDeVerdade; }
+    igual('protocolo aberto há 4 dias, com o cliente falando: ainda sem Claude nem "não entendi"', [perguntasAoClaude.length, ultimas(antes)], [0, []]);
+    await Z.receber(texto(N, 'menu'));
+    verdade('"menu" volta a mostrar o menu', /Escolha uma opção/.test(ultimas(antes)[0] || ''));
+    // o documento que não sai chama o setor, e o texto diz o número da opção
+    antes = sock.mandadas.length;
+    const baixar = driveFalso.files.get;
+    driveFalso.files.get = async () => { throw new Error('sem rede'); };
+    db._docs.set('solicitacoesEmail/g1', { tipo: 'envioFiscal', codigo: '800', status: 'enviado', competencia: '2026-11', enviadoEm: '2026-12-05T12:00:00.000Z', guiasDrive: [{ nome: 'DAS 11-2026.pdf', id: 'drv9' }] });
+    await Z.receber(texto(N, '1'));
+    driveFalso.files.get = baixar;
+    const saiu = ultimas(antes).join(' | ');
+    verdade('a guia que não saiu: o aviso à equipe diz o que faltou', [...db._docs.values()].some(d => /a guia não saiu pelo robô/.test(JSON.stringify(d))));
+    verdade('a guia que não saiu: não manda o cliente para outro número', !/Fale com o escritório pelo WhatsApp/.test(saiu) && /atendimento/.test(saiu));
+    const semDp = W.textoDosDocumentos('dp', { codigo: '800', nome: 'Dornas Havana' }, null);
+    verdade('"não achamos" diz o número da opção do DP', /responda \*6\* para falar com o DP/.test(semDp) && !/digitar menu/.test(semDp));
+  }
+
   // ---------- 6j0e. citar, reagir, apagar, editar, encaminhar, lidas e grupos (08/12/2026) ----------
   {
     const { db, sock } = cenario({ conversas: true, liberado: true });
@@ -1035,6 +1143,48 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       responde ? [['RG, CPF e carteira de trabalho.'], [], false] : [[], ['u1'], true]);
     if (responde) verdade('a pergunta vai com a liberação da equipe', JSON.stringify(perguntasAoClaude).includes('A EQUIPE LEU ESTA PERGUNTA'));
   }
+  {
+    // 19/12/2026: com o protocolo aberto, "Passar para a IA" devolve a conversa ao robô: a resposta seguinte do cliente vai ao Claude
+    const N = '553888776633';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, liberado: true });
+    db._docs.set('clientes/cD', { ativo: true, codigoOrigem: '802', nome: 'Serralheria Teste', telefone: '(38) 98877-6633' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(N);
+    await Z.receber(texto(N, 'menu'));
+    await Z.receber(texto(N, '5'));
+    verdade('o 5 abre o protocolo (antes de passar para a IA)', !!(db._docs.get('solicitacoesEmail/' + id) || {}).atendimento);
+    await Z.receber(texto(N, 'preciso de uma guia'));
+    saidaDoClaude = () => '{"resposta": "De qual mês você precisa?", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' });
+    perguntasAoClaude = [];
+    const antes = sock.mandadas.length;
+    saidaDoClaude = () => '{"resposta": "Certo, vou ver a de novembro.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(N, 'de novembro, por favor'));
+    igual('passou para a IA com o protocolo aberto: a resposta do cliente vai ao Claude', [perguntasAoClaude.length > 0, sock.mandadas.slice(antes).map(m => m.text)], [true, ['Certo, vou ver a de novembro.']]);
+  }
+  {
+    // 19/12/2026: com o protocolo aberto, o "oi" mostra o menu, e o número seguinte é a opção (o receber renova o `em` do protocolo)
+    const N = '553888776644';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('clientes/cC', { ativo: true, codigoOrigem: '801', nome: 'Oficina Teste', telefone: '(38) 98877-6644' });
+    await Z.receber(texto(N, 'menu'));
+    await Z.receber(texto(N, '5'));
+    verdade('o 5 abre o protocolo (oi e o número)', !!(db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {}).atendimento);
+    const agoraDeVerdade = Date.now;
+    let depoisDoOi = 0, antes = 0;
+    try {
+      Date.now = () => agoraDeVerdade() + 2 * 3600000;
+      antes = sock.mandadas.length;
+      await Z.receber(texto(N, 'oi'));
+      depoisDoOi = sock.mandadas.length;
+      verdade('protocolo aberto: o "oi" mostra o menu', /Escolha uma opção/.test(sock.mandadas.slice(antes).map(m => m.text || '').join(' ')));
+      Date.now = () => agoraDeVerdade() + 2 * 3600000 + 60000;
+      await Z.receber(texto(N, '1'));
+    } finally { Date.now = agoraDeVerdade; }
+    verdade('protocolo aberto, menu pedido depois: o "1" é a opção (o robô responde)', sock.mandadas.length > depoisDoOi);
+  }
 
   // ---------- 6j2. o cliente responde ao documento do DP: quem recebe é o DP (08/12/2026) ----------
   for (const autoatendimento of [true, false]) {
@@ -1048,6 +1198,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto(CELULAR_DO_TESTE, 'obrigado'));
     await new Promise(ok => setTimeout(ok, 20));
     igual('o obrigado não espera ninguém (autoatendimento ' + autoatendimento + ')', espera(), []);
+    // 19/12/2026: a figurinha (o joinha) também não
+    await Z.receber(chega(CELULAR_DO_TESTE, { stickerMessage: {} }));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a figurinha não espera ninguém (autoatendimento ' + autoatendimento + ')', espera(), []);
     await Z.receber(texto(CELULAR_DO_TESTE, 'faltou o holerite do João'));
     await new Promise(ok => setTimeout(ok, 20));
     igual('a resposta ao documento do DP espera o DP, e o robô fica quieto (autoatendimento ' + autoatendimento + ')', [espera(), sock.mandadas.length - antes], [['u9'], 0]);
@@ -1109,6 +1263,67 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'cancelada' }));
     igual('tarefa cancelada: não pergunta', await Z.rodarAvaliacoes(Date.now()), 0);
     igual('e sai da lista', db._docs.get(id).whatsapp.avaliacao, 'nao');
+  }
+
+  // ---------- 6l2. os avisos internos aos admins (19/12/2026): nota baixa, chip que cai e o resumo só com o chip conectado ----------
+  {
+    const { db } = cenario({ autoatendimento: true, avaliacao: true, empresaDeTeste: '123' });
+    const celular = [];
+    Z.prepararAvisosParaOTeste({ enviarPara: async (uids, titulo, corpo) => { celular.push({ uids, titulo, corpo }); return 1; } });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = 'nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now());
+    db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'concluida' }));
+    await Z.rodarRespostasDasTarefas(Date.now());
+    await Z.rodarAvaliacoes(Date.now());
+    const [caminho, p] = pendentes(db).find(([, x]) => x.origem === 'avaliacao') || [];
+    await Z.atenderPedido(p, db.doc(caminho), null);
+    await Z.receber(texto(CELULAR_DO_TESTE, '2 demorou muito'));
+    await new Promise(r => setTimeout(r, 0));
+    igual('nota 2: push só aos admins, com a empresa e o comentário', celular.filter(c => /nota 2/.test(c.titulo)).map(c => [c.uids.join(','), c.titulo, c.corpo]), [['u2', 'WhatsApp: nota 2 de Padaria Boa', 'demorou muito']]);
+  }
+  {
+    const { db } = cenario({ autoatendimento: true, resumoDoDia: true, empresaDeTeste: '123' });
+    const celular = [];
+    Z.prepararAvisosParaOTeste({ enviarPara: async (uids, titulo, corpo, tag) => { celular.push({ uids, titulo, corpo, tag }); return 1; } });
+    const espera = () => new Promise(r => setTimeout(r, 120));   // a espera da queda no teste é de 30 ms
+    // queda curta (a religação normal): reconectou antes da espera, nenhum push
+    Z.gravarEstado({ situacao: 'conectando', motivo: 'a conexão caiu (428); tentando de novo' });
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+    await espera();
+    igual('queda curta: sem push de "caiu" nem de "voltou"', celular.length, 0);
+    // a queda pedida pelo botão de desconectar não avisa
+    Z.gravarEstado({ situacao: 'desconectado', numero: '553800000000', motivo: 'desconectado por Nilma' }, true);
+    await espera();
+    igual('desconectar pelo admin: sem push', celular.length, 0);
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+    Z.gravarEstado({ situacao: 'desconectado', numero: '553800000000', motivo: 'a conexão foi perdida' });
+    igual('o chip caiu agora: ainda não avisa', celular.length, 0);
+    await espera();
+    igual('o chip continua fora: push aos admins, com tag própria', celular.map(c => [c.uids.join(','), c.titulo, c.tag]), [['u2', 'WhatsApp do robô caiu', 'whatsapp-chip']]);
+    Z.gravarEstado({ situacao: 'conectando', motivo: '' });
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+    await espera();
+    igual('reconectou: um "voltou"', celular.map(c => c.titulo), ['WhatsApp do robô caiu', 'WhatsApp do robô voltou']);
+    Z.gravarEstado({ situacao: 'desconectado', numero: '553800000000', motivo: 'de novo' });
+    await espera();
+    igual('caiu de novo dentro de 6 h: não repete', celular.length, 2);
+    const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    igual('chip caído: o resumo não é marcado como enviado', [await Z.rodarResumo(Date.parse(hoje + 'T22:00:00Z')), pendentes(db).length], [false, 0]);
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+    igual('conectado: o resumo vai para a fila', await Z.rodarResumo(Date.parse(hoje + 'T22:00:00Z')), true);
+  }
+  {
+    // 19/12/2026: o robô religado (VM reiniciada) com a sessão vencida nunca chega a conectado: avisa do mesmo jeito
+    cenario({ autoatendimento: true, empresaDeTeste: '123' });
+    const celular = [];
+    Z.prepararAvisosParaOTeste({ enviarPara: async (uids, titulo, corpo, tag) => { celular.push({ uids, titulo, corpo, tag }); return 1; } });
+    Z.gravarEstado({ situacao: 'desligado', motivo: '' }, true);
+    Z.gravarEstado({ situacao: 'conectando', motivo: '' });
+    Z.gravarEstado({ situacao: 'desconectado', motivo: 'a conexão foi perdida: peça o QR code de novo na Central dos robôs' });
+    await new Promise(r => setTimeout(r, 120));
+    igual('ligou e não conectou: push aos admins', celular.map(c => c.titulo), ['WhatsApp do robô caiu']);
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
   }
 
   // ---------- 6m. o resumo do dia (chave resumoDoDia, 28/11/2026) ----------

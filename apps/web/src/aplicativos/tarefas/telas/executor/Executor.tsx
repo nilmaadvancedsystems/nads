@@ -48,6 +48,7 @@ import { publicarOndeEsta } from '../suporte/contextoDoSuporte';
 import { useNomeDaAba } from '../../casca/abasAbertas';
 import { JanelaDaCobranca } from '../../casca/JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from '../../casca/JanelaDoEmailPrincipal';
+import { abrirSuporte } from '../suporte/estadoDoSuporte';
 
 // as etapas cuja ferramenta (o Extrator) já tem a linha do período: a Importação, com o seletor que troca, e o Cheque especial
 const COM_A_LINHA_DO_PERIODO = new Set(['cheque-especial']);
@@ -339,6 +340,8 @@ export function Executor() {
           { rotulo: 'Voltar às empresas', icone: 'home', onClick: vm.sair },
           'separador',
           { rotulo: 'Minha conta', icone: 'usuario', onClick: () => casca.abrirPessoal('conta') },
+          // o Suporte saiu do canto para o menu da foto (21/12/2026)
+          { rotulo: 'Suporte', icone: 'mensagem', onClick: abrirSuporte },
           ...(casca.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: casca.dev, onClick: () => casca.setDev(!casca.dev) }] : []),
           'separador',
           { rotulo: casca.perfil.sair, icone: 'logOut', onClick: casca.trocarPessoa },

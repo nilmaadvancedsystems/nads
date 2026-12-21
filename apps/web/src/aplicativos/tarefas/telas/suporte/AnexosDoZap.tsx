@@ -5,6 +5,7 @@ import { Interruptor } from '@nads/ui';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BotaoDoZap, EMOJIS, FotoDoCliente, ItemDoMenu, MenuDoZap } from './BasicosDoZap';
 import { IconeDoZap } from './IconeDoZap';
+import { MAX_DO_CAMPO } from './respostasRapidas';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
 
 export type CriarNoZap = '' | 'camera' | 'contato' | 'enquete' | 'pix' | 'evento';
@@ -75,7 +76,7 @@ export function PreviaDosAnexos({ vm }: { vm: VmDosClientes }) {
       <div className="zap-previa-meio" key={arquivo.name + i}><Previa arquivo={arquivo} /></div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
       {emojis && <Emojis por={e => vm.setTexto(vm.texto + e)} />}
-      <div className="zap-legenda"><input type="text" autoFocus maxLength={3000} placeholder="Adicione uma legenda" aria-label="Adicione uma legenda" value={vm.texto} onChange={e => vm.setTexto(e.target.value)} /><BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} /></div>
+      <div className="zap-legenda"><input type="text" autoFocus maxLength={MAX_DO_CAMPO} placeholder="Adicione uma legenda" aria-label="Adicione uma legenda" value={vm.texto} onChange={e => vm.setTexto(e.target.value)} />{vm.texto.length > 2500 && <small>{vm.texto.length}/{MAX_DO_CAMPO}</small>}<BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} /></div>
       <footer className="zap-previa-pe">
         <div className="zap-previa-lista">
           {vm.anexos.map((f, k) => (

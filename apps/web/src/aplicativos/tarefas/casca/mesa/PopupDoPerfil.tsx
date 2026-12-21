@@ -11,7 +11,8 @@ import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
 import { useNotificacoesPendentes } from './useNotificacoesPendentes';
 
-export interface ItemDoPerfil { rotulo: string; icone: NomeIcone; marcado?: boolean; onClick: () => void }
+/** numero: ao lado do rótulo (os pedidos do Suporte em aberto, 21/12/2026) */
+export interface ItemDoPerfil { rotulo: string; icone: NomeIcone; marcado?: boolean; numero?: number; onClick: () => void }
 
 export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: string | null; itens: (ItemDoPerfil | 'separador')[] }) {
   const aberto = usePopupDoPerfilAberto();
@@ -77,7 +78,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
           <nav className="perfil-popup-menu" aria-label="Conta">
             {itens.map((i, k) => i === 'separador' ? <hr key={k} /> : (
               <button key={i.rotulo} type="button" className="perfil-popup-menu-item" aria-pressed={i.marcado} onClick={() => { fechar(); i.onClick(); }}>
-                <Icone nome={i.icone} />{i.rotulo}{i.marcado && <Icone nome="check" className="perfil-popup-marcado" />}
+                <Icone nome={i.icone} />{i.rotulo}{!!i.numero && <span className="perfil-popup-item-numero">{i.numero}</span>}{i.marcado && <Icone nome="check" className="perfil-popup-marcado" />}
               </button>
             ))}
           </nav>

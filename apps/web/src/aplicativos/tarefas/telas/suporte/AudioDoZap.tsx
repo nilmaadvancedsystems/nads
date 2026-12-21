@@ -1,6 +1,7 @@
 // O áudio da conversa, como no WhatsApp (08/12/2026): tocar, a bolinha azul que anda, o tempo e a velocidade. O arquivo só é
-// buscado quando a pessoa manda tocar.
-import { useRef, useState } from 'react';
+// buscado quando a pessoa manda tocar. 21/12/2026 ("esse modelo de áudio tá feio"): sem o círculo colorido grande; o tocar
+// redondo e verde, a barra fina que enche de verde e, embaixo, o tempo e um ícone pequeno (microfone ou fone).
+import { useRef, useState, type CSSProperties } from 'react';
 import { IconeDoZap } from './IconeDoZap';
 import type { ArquivoNaTela, VmDosClientes } from './useClientesNoWhatsapp';
 
@@ -18,14 +19,15 @@ export function AudioDoZap({ a, vm }: { a: ArquivoNaTela; vm: VmDosClientes }) {
   };
   const trocar = () => { const v = veloz === 1 ? 1.5 : veloz === 1.5 ? 2 : 1; setVeloz(v); if (som.current) som.current.playbackRate = v; };
   return (
-    <span className="zap-audio">
-      <button type="button" className="zap-botao" disabled={a.buscando} title={tocando ? 'Pausar' : 'Tocar'} aria-label={tocando ? 'Pausar' : 'Tocar o áudio'} onClick={tocar}><IconeDoZap nome={a.buscando ? 'relogio' : tocando ? 'pausar' : 'tocar'} cheio={!a.buscando} /></button>
+    <span className="zap-audio" style={{ '--progresso': (Math.min(agora, total || 1) / (total || 1)) * 100 + '%' } as CSSProperties}>
+      <button type="button" className="zap-audio-tocar" disabled={a.buscando} title={tocando ? 'Pausar' : 'Tocar'} aria-label={tocando ? 'Pausar' : 'Tocar o áudio'} onClick={tocar}><IconeDoZap nome={a.buscando ? 'relogio' : tocando ? 'pausar' : 'tocar'} cheio={!a.buscando} /></button>
       <span className="zap-audio-meio">
         <input type="range" min={0} max={total || 1} step="any" value={Math.min(agora, total || 1)} aria-label="Posição do áudio" onChange={e => { const v = Number(e.target.value); setAgora(v); if (som.current && a.url) som.current.currentTime = v; }} />
-        <small>{tempo(tocando || agora ? agora : total)}</small>
+        <small className="zap-audio-info">
+          <IconeDoZap nome={a.voz ? 'microfone' : 'fone'} />{tempo(tocando || agora ? agora : total)}
+          {(tocando || veloz !== 1) && <button type="button" className="zap-audio-veloz" title="Velocidade" aria-label={'Velocidade ' + veloz} onClick={trocar}>{String(veloz).replace('.', ',')}×</button>}
+        </small>
       </span>
-      {tocando || veloz !== 1 ? <button type="button" className="zap-audio-veloz" title="Velocidade" aria-label={'Velocidade ' + veloz} onClick={trocar}>{String(veloz).replace('.', ',')}×</button>
-        : <span className={'zap-audio-selo' + (a.voz ? ' voz' : '')}><IconeDoZap nome={a.voz ? 'microfone' : 'fone'} /></span>}
       <audio ref={som} src={a.url} preload="auto"
         onCanPlay={e => { if (quer.current) { quer.current = false; e.currentTarget.play().catch(() => { /* a pessoa clica de novo */ }); } }}
         onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d)) setTotal(d); }}

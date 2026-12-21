@@ -7045,6 +7045,8 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-linha{position:relative;flex:none;display:flex;flex-direction:column;}
 .zap-linha.primeira{margin-top:10px;}
 .zap-dia{align-self:center;margin:8px 0 12px;padding:5px 12px;border-radius:7.5px;background:var(--zap-caixa);color:var(--zap-fraca);font-size:12.5px;font-weight:500;box-shadow:0 1px .5px rgba(11,20,26,.13);}
+/* 19/12/2026: o dia que fica no topo da conversa ao rolar */
+.zap-dia-fixo{position:absolute;top:0;left:0;right:0;z-index:2;width:max-content;margin:8px auto 0;pointer-events:none;}
 .zap-bolha{position:relative;align-self:flex-start;max-width:78%;min-width:72px;padding:6px 9px 8px;border-radius:7.5px;background:var(--zap-dele);box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:14.2px;line-height:19px;white-space:pre-wrap;overflow-wrap:anywhere;}
 .zap-bolha.minha{align-self:flex-end;background:var(--zap-minha);}
 .zap-linha.primeira .zap-bolha{border-top-left-radius:0;}
@@ -7206,6 +7208,8 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-previa-sem b{font-size:20px;font-weight:400;}
 .zap-legenda{flex:none;align-self:center;width:min(590px,calc(100% - 24px));display:flex;align-items:center;margin:8px 0 14px;padding:0 4px 0 16px;border-radius:8px;background:light-dark(#f2f0ed,#242626);}
 .zap-legenda input{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;box-shadow:none;color:var(--zap-tinta);font:inherit;font-size:15px;}
+/* 19/12/2026: o contador de letras perto do limite (copia o tamanho e a cor do .zap-campo small) */
+.zap-envio>small,.zap-legenda>small{align-self:center;font-size:13px;color:var(--zap-fraca);}
 .zap-previa>.zap-emojis{align-self:center;width:min(590px,calc(100% - 24px));}
 .zap-previa-pe{flex:none;display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--zap-linha);}
 .zap-previa-lista{flex:1;min-width:0;display:flex;justify-content:safe center;gap:8px;overflow-x:auto;padding:2px;}
@@ -7243,14 +7247,21 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-menu.zap-ponteiro{position:fixed;left:0;top:0;width:0;height:0;z-index:20;}
 .zap-encaminhada{display:flex;align-items:center;gap:4px;margin-bottom:2px;font-size:12.5px;font-style:italic;color:var(--zap-fraca);}
 .zap-encaminhada svg{width:15px;height:15px;}
-.zap-audio{display:flex;align-items:center;gap:8px;width:330px;max-width:100%;padding:4px 4px 0;}
-.zap-audio-meio{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;}
-.zap-audio-meio small{position:absolute;left:0;top:100%;font-size:11px;color:var(--zap-fraca);}
-.zap-audio input[type="range"]{width:100%;height:20px;margin:0;padding:0;border:0;background:none;accent-color:light-dark(#007bfc,#5a9fc9);cursor:pointer;}
-.zap-audio-selo,.zap-audio-veloz{width:50px;height:50px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#f5bd52;color:#fff;}
-.zap-audio-selo.voz{background:#21a884;}
-.zap-audio-veloz{width:46px;height:26px;margin:0 2px;border:0;background:rgba(0,0,0,.35);color:#fff;font-weight:600;cursor:pointer;}
-.zap .zap-audio-veloz{font-size:13px;}
+/* 21/12/2026 ("esse modelo de áudio tá feio"): o tocar redondo e verde, a barra fina que enche de verde (--progresso) e, embaixo,
+   o tempo com um ícone pequeno; a velocidade aparece ao tocar, do lado do tempo */
+.zap-audio{display:flex;align-items:center;gap:12px;width:300px;max-width:100%;padding:6px 4px 2px;}
+.zap-audio-tocar{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--zap-verde);color:#fff;cursor:pointer;}
+.zap-audio-tocar:disabled{opacity:.6;cursor:default;}
+.zap-audio-tocar svg{width:20px;height:20px;}
+.zap-audio-meio{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;}
+.zap-audio input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:14px;margin:0;padding:0;border:0;cursor:pointer;
+  background:linear-gradient(var(--zap-verde),var(--zap-verde)) 0 50%/var(--progresso,0%) 4px no-repeat,linear-gradient(var(--zap-linha),var(--zap-linha)) 0 50%/100% 4px no-repeat;border-radius:2px;}
+.zap-audio input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border:0;border-radius:50%;background:var(--zap-verde);}
+.zap-audio input[type="range"]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--zap-verde);}
+.zap-audio input[type="range"]::-moz-range-track{background:transparent;}
+.zap-audio-info{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--zap-fraca);}
+.zap-audio-info svg{width:13px;height:13px;}
+.zap-audio-veloz{margin-left:auto;height:18px;padding:0 6px;border:0;border-radius:9px;background:var(--zap-toque);color:var(--zap-tinta);font-size:11px;font-weight:600;cursor:pointer;}
 .zap-criar>footer{flex:none;display:flex;justify-content:flex-end;align-items:center;gap:22px;padding:8px 28px 26px;}
 .zap-criar .zap-salvar{align-self:auto;margin:0;}
 .zap-cancelar{border:0;background:none;color:var(--zap-verde);font-weight:500;cursor:pointer;}
@@ -12748,3 +12759,56 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   .tdl-checklist .tdl-obs > .tdl-obs-botoes{margin-left:auto;}
   .tdl-checklist .tdl-obs > p.tdl-cc-obs + .tdl-obs-botoes{margin-left:auto;}
 }
+
+/* a janela do WhatsApp (19/12/2026: o módulo virou popup): por cima de qualquer tela, apoiada acima dos botões do canto (o do
+   WhatsApp é o redondo do suporte-botao-mesa); no celular, a tela toda */
+.zap.zap-janela{position:fixed;right:16px;bottom:74px;z-index:65;flex:none;width:min(1600px,calc(100vw - 32px));height:min(720px,calc(100dvh - 90px));margin:0;overflow:hidden;border:1px solid var(--zap-linha);border-radius:12px;box-shadow:var(--shadow-floating);}
+.zap-janela-topo{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 8px 0 20px;border-bottom:1px solid var(--zap-linha);}
+.zap-janela-topo>svg{width:20px;height:20px;flex:none;}
+.zap-janela-titulo{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--zap-tinta);font-size:16px;font-weight:500;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+button.zap-janela-titulo{align-self:stretch;cursor:pointer;}
+.zap-janela .zap-modulo{flex:1;min-height:0;height:auto;border:0;border-radius:0;}
+/* dentro da janela o campo de escrever vai até a borda (os botões do canto ficam abaixo dela) */
+.zap-janela .zap-modulo:not(.com-painel) .zap-pe{margin-right:0;}
+.zap-janela .zap-modulo:not(.com-painel) .zap-previa-pe{padding-right:20px;}
+@media (max-width:760px){.zap.zap-janela{inset:0;width:auto;height:auto;border:0;border-radius:0;}}
+/* 19/12/2026: o menu ☰ (gaveta, modal) fica por cima da janela, como das outras telas; o andamento do SIEG passa para baixo da
+   janela aberta (cobria o Enviar e o microfone) e volta à vista com ela minimizada ou fechada */
+html:has(.drawer-overlay) .zap.zap-janela{z-index:59;}
+html:has(.zap-janela:not(.minimizada)) .sieg-flutuante{z-index:64;}
+/* 19/12/2026: o balão e o aviso do suporte ficam no mesmo canto da janela: abertos, ficam por cima dela (antes sumiam por baixo) */
+.suporte-balao,.card.suporte-aviso{z-index:66;}
+/* 21/12/2026: o suporte saiu do canto (fica no menu da foto); no canto, só a bolinha do WhatsApp, no lugar onde era o suporte.
+   A janela sai da bolinha, como se ela crescesse ("faça o pop up sair da bolinha do whatsapp como se tivesse só expandindo algo
+   tipo a própria logo"), e volta para ela ao fechar: a origem é o centro da bolinha (24px da borda direita e 24px abaixo da janela).
+   Aberta, a bolinha vira parte da janela ("o popup fica tipo uma extensão da janela", "a bolinha do popup fica uma gota pro popup",
+   e o desenho do dono): uma aba presa embaixo dela, sem espaço, com a mesma cor e a mesma borda, de baixo arredondado, e uma
+   curva que sai da borda de baixo da janela e desce pelo lado da aba */
+.suporte-botao-mesa.zap-bolinha{right:16px;}
+@media (min-width:761px){html:has(.zap-bolinha.virou-janela) .zap.zap-janela{bottom:64px;border-bottom-right-radius:0;}}
+.suporte-botao-mesa.zap-bolinha.virou-janela{--gota:light-dark(#ffffff,#161717);--gota-linha:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1));
+  z-index:66;height:49px;border-top:0;border-radius:0 0 12px 12px;background:var(--gota);border-color:var(--gota-linha);box-shadow:none;color:light-dark(#1b8755,#21c063);}
+/* a aba tem a cor do pé da janela: a da conversa aberta ou a do "Escolha uma conversa"; de baixo, o mesmo arredondado da janela
+   (21/12/2026: "por estar redondo tá estranho") */
+html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{--gota:light-dark(#f7f5f3,#1d1f1f);}
+.suporte-botao-mesa.zap-bolinha.virou-janela:hover{background:var(--gota);color:var(--accent);}
+.suporte-botao-mesa.zap-bolinha.virou-janela::before{content:'';position:absolute;top:0;left:-17px;width:17px;height:16px;pointer-events:none;
+  background:radial-gradient(circle at 0 100%,#0000 15px,var(--gota-linha) 15px,var(--gota-linha) 16px,var(--gota) 16.5px);}
+@media (max-width:760px){.suporte-botao-mesa.zap-bolinha.virou-janela{visibility:hidden;}}
+/* em qualquer nível de animação (pedido do dono, como a faixa dos avisos) */
+.zap.zap-janela{--zap-centro:calc(100% - 24px) calc(100% + 24px);animation:zap-sai-da-bolinha .3s cubic-bezier(.2,.8,.2,1) !important;}
+/* no celular a janela é a tela toda: a bolinha fica a 40px dos cantos */
+@media (max-width:760px){.zap.zap-janela{--zap-centro:calc(100% - 40px) calc(100% - 40px);}}
+.zap.zap-janela.fechando{animation:zap-volta-para-a-bolinha .18s cubic-bezier(.5,0,.9,.6) forwards !important;pointer-events:none;}
+/* a janela se estica a partir da aba (o canto de baixo, da largura da aba) até o tamanho todo, e volta para ela ao fechar
+   (21/12/2026: o círculo "ficou estranho" com a aba); no celular, a partir da bolinha */
+@keyframes zap-sai-da-bolinha{from{clip-path:inset(calc(100% - 2px) 0 0 calc(100% - 48px) round 0 0 12px 12px);}to{clip-path:inset(0 round 12px 12px 0 12px);}}
+@keyframes zap-volta-para-a-bolinha{from{clip-path:inset(0 round 12px 12px 0 12px);}to{clip-path:inset(calc(100% - 2px) 0 0 calc(100% - 48px) round 0 0 12px 12px);}}
+@media (max-width:760px){@keyframes zap-sai-da-bolinha{from{clip-path:circle(24px at var(--zap-centro));}to{clip-path:circle(150% at var(--zap-centro));}}
+  @keyframes zap-volta-para-a-bolinha{from{clip-path:circle(150% at var(--zap-centro));}to{clip-path:circle(24px at var(--zap-centro));}}}
+@media (prefers-reduced-motion:reduce){.zap.zap-janela,.zap.zap-janela.fechando{animation:none !important;}}
+/* o X do balão do suporte, que antes era o próprio botão do canto */
+.suporte-balao .suporte-fechar{position:absolute;top:6px;right:6px;z-index:1;}
+.suporte-balao .suporte-topo{padding-right:44px;}
+/* o número ao lado do Suporte no menu da foto: os pedidos em aberto */
+.perfil-popup-item-numero{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);font-size:var(--fs-11);font-weight:700;line-height:1;}

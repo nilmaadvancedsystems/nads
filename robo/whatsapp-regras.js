@@ -141,7 +141,11 @@ const SITUACOES = ['desligado', 'desconectado', 'aguardando-qr', 'conectando', '
  */
 function estadoParaOBanco(e, agora, { liberado = LIBERADO_PARA_CLIENTES, teste = NUMEROS_DE_TESTE } = {}) {
   const situacao = SITUACOES.includes(e && e.situacao) ? e.situacao : 'desligado';
+  // o último chip conectado (21/12/2026): fica mesmo desconectado, para a tela saber de qual número são as conversas;
+  // sem ele (o robô reiniciou e ainda não conectou), o campo não vai e o merge guarda o que estava
+  const chip = texto((e && e.chip) || (situacao === 'conectado' ? e.numero : '')).replace(/\D/g, '').slice(0, 15);
   return {
+    ...(chip ? { chip } : {}),
     situacao,
     qr: situacao === 'aguardando-qr' ? texto(e.qr).slice(0, 2000) : '',
     numero: situacao === 'conectado' ? texto(e.numero).replace(/\D/g, '').slice(0, 15) : '',

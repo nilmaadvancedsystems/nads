@@ -6,7 +6,9 @@
 import { entregas, tarefas as t } from '@nads/core';
 import { baixarArquivo, baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useState } from 'react';
+import { abrirWhatsapp } from '../../../../comum/abrirWhatsapp';
 import { useOperador } from '../../casca/operador';
+import { useChaveDoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 import { useEntregasDeDocumentos } from '../../dados/repo';
 import { useJanelasDasEntregas } from './contextoDasJanelas';
 import { abrirAbaDoPapel, escreverNaAba, extratoDoMes, protocoloDoMes } from './papeisParaImprimir';
@@ -22,6 +24,7 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
   const retorno = useRetorno();
   const janelas = useJanelasDasEntregas();
   const { operador } = useOperador();
+  const zap = useChaveDoWhatsapp();
   const quem = repo.quem();
   const clientes = repo.clientes();
   const cliente = clientes.lista.find(c => c.id === clienteId) || null;
@@ -180,7 +183,8 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     papeis: entregas.papeisComPrazo(cliente).map(p => ({ ...p, sub: [entregas.dataBr(p.papel.vence), p.papel.observacao].filter(Boolean).join(' · ') })),
     ocorrencias: entregas.ocorrenciasDoCliente(cliente),
     // ---- as ações ----
-    whatsapp(tel?: string) { window.open(entregas.linkDoWhatsApp('Olá! Aqui é da Nilma Contabilidade.', tel || cliente.telefone), '_blank'); },
+    // quem usa o WhatsApp do nads (19/12/2026) fala na janela do canto (fecha esta antes: o modal ficava por cima dela); os outros seguem pelo wa.me
+    whatsapp(tel?: string) { if (zap.ve && zap.ligado && !consulta) { janelas.fechar(); abrirWhatsapp(tel || cliente.telefone); return; } window.open(entregas.linkDoWhatsApp('Olá! Aqui é da Nilma Contabilidade.', tel || cliente.telefone), '_blank'); },
     corrigirLocal: () => janelas.abrir({ tipo: 'corrigirLocal', clienteId: cliente.id, voltar: { tipo: 'cliente', clienteId: cliente.id, consulta, aba: 'acoes' } }),
     aglutinar: () => janelas.abrir({ tipo: 'aglutinar', clienteId: cliente.id, voltar: { tipo: 'cliente', clienteId: cliente.id, consulta, aba: 'acoes' } }),
     async copiarDados() {

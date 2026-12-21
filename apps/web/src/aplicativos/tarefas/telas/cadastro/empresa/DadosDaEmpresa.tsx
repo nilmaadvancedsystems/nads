@@ -318,6 +318,7 @@ export function ContatoDaEmpresa({ rota }: { rota: string }) {
             <input key={'whatsapp|' + vm.whatsapp} type="tel" inputMode="numeric" aria-label="WhatsApp da empresa" defaultValue={vm.whatsapp} placeholder="(38) 99999-8888"
               onBlur={e => setErroDoContato(vm.definirContato('whatsapp', e.target.value))} onKeyDown={enter} />
           </label>
+          {vm.abrirNoZap && <button type="button" className="btn btn-outline" title="Abrir a conversa no WhatsApp do nads" onClick={vm.abrirNoZap}><Icone nome="mensagem" />Conversar</button>}
         </ConfigLinha>
         <ConfigLinha titulo="Outros e-mails"
           aviso={erroDoContato && erroDoContato.startsWith('Algum') ? erroDoContato : undefined}>
