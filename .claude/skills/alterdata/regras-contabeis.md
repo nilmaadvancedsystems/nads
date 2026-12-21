@@ -201,3 +201,12 @@ Todos os serviços tomados levam o lançamento automático **527**, menos os da 
 - O do banco fica. O do Caixa repetido sai, sem perguntar.
 - Apague com um `excluirVarios` por cliente, filtrando pelo CNPJ no período todo. Antes, puxe o Caixa com o mesmo filtro e confira que ele pega só os repetidos.
 - Na 429, em 12/2026: NIVALMAG, VITORIALUZ, ESEC e RAPEEDO. A venda de 50,00 da RAPEEDO foi recebida no Itaú e duas vezes no Caixa; os dois do Caixa saíram.
+
+## Cliente credor = pagamento a mais (Vitor, 21/12/2026)
+
+Antes de mexer num cliente credor:
+- **Recebimento em dobro:** veja a seção acima.
+- **Nota à vista contra o Caixa:** a venda pode ter entrado D Caixa (10101) / C Vendas em vez de D cliente. Troque só a devedora para a conta do cliente. Com o fornecedor é igual: a nota contra o Caixa em vez do fornecedor.
+- **Saldo anterior:** sempre olhe. O recebimento de 2026 pode pagar uma venda de 2025; acerte só o que é de 2026.
+
+Dá como certo quando o cliente **zera** ou fica **devedor**.
