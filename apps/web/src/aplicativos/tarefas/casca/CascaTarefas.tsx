@@ -22,6 +22,7 @@ import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
 import { CentralDeNotificacoes } from '../telas/inicio/CentralDeNotificacoes';
 import { BaterPonto } from '../telas/ponto/BaterPonto';
+import { BotaoDasAnotacoes } from '../telas/anotacoes/BotaoDasAnotacoes';
 import { abrirSuporte, useEstadoDoSuporte } from '../telas/suporte/estadoDoSuporte';
 
 /**
@@ -123,8 +124,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined} aoLadoDoN={cartaoDoMinimum}
       marca={app === 'lancatudo' ? <InfinitoAnimado /> : app === 'shadersci' ? <MinimumAnimado comLuminaria /> : undefined}
-      // o Bater ponto (17/12/2026) só aparece para quem bate o ponto pelo nads (meio período)
-      topoDireita={<><BaterPonto /><AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} /></>}
+      // o Bater ponto (17/12/2026) só aparece para quem bate o ponto pelo nads (meio período); à direita dele, as Anotações (21/12/2026)
+      topoDireita={<><BaterPonto /><BotaoDasAnotacoes aberto={app === 'anotacoes'} /><AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} /></>}
       // o pé da gaveta: Feedbacks, Ferramentas e Configurações (PeDaGaveta.tsx; o mesmo dentro da Tarefa)
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>
       {feedbacks && <JanelaDosFeedbacks fechar={() => setFeedbacks(false)} />}

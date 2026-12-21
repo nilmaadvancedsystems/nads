@@ -42,3 +42,5 @@ export * as ponto from './ponto';
 export * as defis from './defis';
 // as compras das empresas Forestry: a planilha do Aegro com as notas do backup do Alterdata (08/12/2026)
 export * as forestry from './forestry';
+// as Anotações (21/12/2026): o rascunho de cada pessoa, em blocos como no Notion
+export * as anotacoes from './anotacoes';

@@ -37,6 +37,8 @@ import { criarBoletosMemoria, type RepoBoletos } from './boletos';
 import { criarHonorariosFirestore } from './honorarios.firestore';
 import { criarContasPagarMemoria, type RepoContasPagar } from './contasPagar';
 import { criarCarteiraMemoria, type RepoCarteira } from './carteira';
+import { criarAnotacoesMemoria, type RepoAnotacoes } from './anotacoes';
+import { criarAnotacoesFirestore } from './anotacoes.firestore';
 import { criarCarteiraFirestore } from './carteira.firestore';
 import { criarInsumosMemoria, type RepoInsumos } from './insumos';
 import { criarInsumosFirestore } from './insumos.firestore';
@@ -414,6 +416,13 @@ export function repoPessoal(): RepoPessoal {
     pessoal = noBanco ? criarPessoalFirestore(() => { const q = quemPede(); return q ? { uid: q.uid, email: q.email } : null; }) : criarPessoalMemoria();
   }
   return pessoal;
+}
+
+let anotacoesRepo: RepoAnotacoes | null = null;
+/** As Anotações (21/12/2026, o rascunho estilo Notion): as páginas da pessoa, em usuarios/{uid}/rascunhos; nos exemplos, na memória. */
+export function repoDasAnotacoes(): RepoAnotacoes {
+  if (!anotacoesRepo) anotacoesRepo = noBanco ? criarAnotacoesFirestore(() => { const q = quemPede(); return q ? { uid: q.uid } : null; }) : criarAnotacoesMemoria();
+  return anotacoesRepo;
 }
 
 let cofreRepo: RepoCofre | null = null;

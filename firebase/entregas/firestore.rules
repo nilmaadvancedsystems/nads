@@ -187,6 +187,18 @@ service cloud.firestore {
       match /notas/{nota} {
         allow read, write: if membro() && request.auth.uid == uid;
       }
+      // As Anotações do nads (21/12/2026, o rascunho estilo Notion): as páginas de blocos de cada pessoa; só a dona (nem o
+      // admin). Os blocos são uma lista de {id, tipo, texto, feito?} (core anotacoes.paraOBanco), até 2000 por página
+      match /rascunhos/{pagina} {
+        allow read, delete: if membro() && request.auth.uid == uid;
+        function grava1(d) { return membro() && request.auth.uid == uid
+          && d.keys().hasOnly(['titulo', 'blocos', 'criadoEm', 'atualizadoEm'])
+          && d.titulo is string && d.titulo.size() <= 200
+          && d.blocos is list && d.blocos.size() <= 2000
+          && d.criadoEm is string && d.criadoEm.size() <= 40
+          && d.atualizadoEm is string && d.atualizadoEm.size() <= 40; }
+        allow create, update: if grava1(request.resource.data);
+      }
       // As finanças pessoais da Carteira do nads (12/11/2026): como as Anotações, só a dona vê (nem o admin)
       match /carteiraLancamentos/{lancamento} {
         allow read, delete: if membro() && request.auth.uid == uid;

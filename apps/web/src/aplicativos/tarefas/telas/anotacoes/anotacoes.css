@@ -1,0 +1,54 @@
+/* As Anotações (21/12/2026): a lista das páginas e a página aberta, em blocos. As cores e os cartões são os do nads. */
+.anot-grade{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start;}
+.anot-lista{padding:10px;position:sticky;top:12px;max-height:calc(100vh - 140px);display:flex;flex-direction:column;gap:8px;}
+.anot-lista-topo{display:flex;align-items:center;gap:6px;}
+.anot-busca{flex:1;min-width:0;}
+.anot-paginas{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:2px;}
+.anot-pagina{display:flex;align-items:baseline;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:none;color:var(--ink);text-align:left;font:inherit;font-size:var(--fs-13);cursor:pointer;}
+.anot-pagina:hover{background:var(--btn-hover);}
+.anot-pagina.on{background:var(--accent-soft);color:var(--accent-ink);}
+.anot-pagina-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.anot-pagina-nome.sem{color:var(--ink-muted);}
+.anot-pagina-quando{flex:none;font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums;}
+.anot-lista-nada{margin:8px;color:var(--ink-muted);font-size:var(--fs-13);}
+
+.anot-folha{padding:12px 16px 16px;min-height:calc(100vh - 200px);display:flex;flex-direction:column;}
+.anot-folha-vazia{justify-content:center;}
+.anot-folha-topo{display:flex;align-items:center;gap:8px;min-height:32px;}
+.anot-salvo{font-size:var(--fs-12);color:var(--ink-muted);}
+.anot-salvo.erro{color:var(--bad);}
+.anot-papel{flex:1;display:flex;flex-direction:column;width:100%;max-width:760px;margin:8px auto 0;padding-left:28px;}
+.anot-fim{flex:1;min-height:80px;cursor:text;}
+
+.anot-papel textarea{display:block;width:100%;resize:none;overflow:hidden;border:0;outline:none;background:none;color:var(--ink);font:inherit;padding:3px 2px;line-height:1.5;}
+.anot-papel textarea:focus,.anot-papel textarea:focus-visible{outline:none !important;border:0 !important;box-shadow:none !important;background:none;}
+.anot-papel textarea::placeholder{color:var(--ink-muted);opacity:.6;}
+.anot-titulo{font-size:var(--fs-20) !important;font-weight:700;margin:0 0 10px;}
+
+.anot-bloco{position:relative;display:flex;align-items:flex-start;gap:6px;font-size:var(--fs-15);}
+/* a alça ⋮⋮ do tipo, só ao passar o mouse ou com o foco na linha */
+.anot-bloco > .menu-suspenso,.anot-bloco > div:first-child{position:absolute;left:-28px;top:2px;}
+.anot-alca{display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink-muted);cursor:pointer;opacity:0;}
+.anot-bloco:hover .anot-alca,.anot-bloco:focus-within .anot-alca,.anot-alca[aria-expanded="true"]{opacity:1;}
+.anot-alca:hover{background:var(--btn-hover);}
+.anot-campo{flex:1;min-width:0;}
+.anot-marca{flex:none;width:18px;padding-top:3px;text-align:center;color:var(--ink-muted);line-height:1.5;}
+.anot-num{width:auto;min-width:18px;font-variant-numeric:tabular-nums;}
+.anot-check{flex:none;margin:7px 2px 0;width:15px;height:15px;accent-color:var(--accent);cursor:pointer;}
+.anot-b-tarefa.feito .anot-campo{color:var(--ink-muted);text-decoration:line-through;}
+.anot-b-titulo1 .anot-campo{font-size:var(--fs-20);font-weight:700;margin-top:12px;}
+.anot-b-titulo2 .anot-campo{font-size:var(--fs-18);font-weight:600;margin-top:10px;}
+.anot-b-titulo3 .anot-campo{font-size:var(--fs-16);font-weight:600;margin-top:6px;}
+.anot-papel .anot-b-citacao textarea.anot-campo{box-shadow:inset 3px 0 0 var(--border-strong) !important;padding-left:12px;}
+.anot-hr{flex:1;border:0;border-top:1px solid var(--border);margin:12px 0;}
+
+.anot-dica{margin:12px auto 0;max-width:760px;width:100%;padding-left:28px;font-size:var(--fs-12);color:var(--ink-muted);}
+.anot-dica kbd{font:inherit;font-family:ui-monospace,monospace;padding:0 4px;border:1px solid var(--border);border-radius:4px;}
+
+@media (max-width:760px){
+  .anot-grade{grid-template-columns:1fr;}
+  .anot-lista{position:static;max-height:220px;}
+  .anot-papel,.anot-dica{padding-left:0;}
+  .anot-bloco > .menu-suspenso,.anot-bloco > div:first-child{position:static;}
+  .anot-alca{opacity:1;}
+}
