@@ -19,11 +19,15 @@ type Segmento = empresas.cadastro.SegmentoFiscal;
 export const segmentosDa = (m: Maquininha, codigo: number | null): Segmento[] =>
   empresas.parametrosFiscaisQueValem(codigo, m.fiscal).valores.segmentos || [];
 
-/** Tem tudo para a etapa: ao menos uma bandeira com a conta, e a conta de vendas de cada segmento (ao menos um). */
+/**
+ * Tem tudo para a etapa: ao menos uma bandeira com a conta, a conta de vendas de cada segmento (ao menos um), a de taxas e a do
+ * caixa (Vitor, 21/12/2026: "nessa tela inicial vc ja pede tudo que precisa... o usuario so sai importando e fazendo o fluxo").
+ */
 export const maquininhaCompleta = (m: Maquininha, codigo: number | null) => {
   const sg = segmentosDa(m, codigo);
   return m.bandeiras.length > 0 && m.bandeiras.every(b => !!m.contas[b]?.trim())
-    && sg.length > 0 && sg.every(x => !!m.contasDeVendas[x]?.trim());
+    && sg.length > 0 && sg.every(x => !!m.contasDeVendas[x]?.trim())
+    && !!m.taxas.trim() && !!m.caixa.trim();
 };
 
 export function useMaquininhaDaEtapa(nome: string, codigo: number | null): Maquininha | null | undefined {
@@ -54,6 +58,9 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
   const segmentosDeAntes = segmentosDa(atual, codigo);
   const [segmentos, setSegmentos] = useState<Segmento[]>(() => [...segmentosDeAntes]);
   const [contasDeVendas, setContasDeVendas] = useState<Partial<Record<Segmento, string>>>(() => ({ ...atual.contasDeVendas }));
+  const [taxas, setTaxas] = useState(atual.taxas);
+  // o caixa já vem 10101 (o padrão do Conciliadorzinho, "O caixa é 10101?"); a pessoa troca se for outro
+  const [caixa, setCaixa] = useState(atual.caixa || '10101');
   const [salvando, setSalvando] = useState(false);
   const nomes = useNomesDasContas(nome, codigo);
   const gravar = useGravarCadastro();
@@ -72,13 +79,13 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
         let novo = empresas.cadastro.definirMaquininha(c, bandeiras, contas, por, agora);
         if (mudouSegmento) novo = empresas.cadastro.definirParametrosFiscais(novo, { segmentos: empresas.cadastro.SEGMENTOS_FISCAIS.map(x => x.id).filter(x => segmentos.includes(x)) }, por, agora);
         for (const x of segmentos) novo = empresas.cadastro.definirContaDeVendas(novo, x, contasDeVendas[x] || '', por, agora);
-        return novo;
+        return empresas.cadastro.definirContasDoCartao(novo, { taxas, caixa }, por, agora);
       });
-      toast('Bandeiras, segmentos e contas gravados no Cadastro da empresa.');
+      toast('Tudo da maquininha gravado no Cadastro da empresa.');
     } catch { toast('Não deu para gravar no Cadastro. Tente de novo.'); }
     setSalvando(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gravar, nome, codigo, bandeiras, contas, segmentos, contasDeVendas, por, toast]);
+  }, [gravar, nome, codigo, bandeiras, contas, segmentos, contasDeVendas, taxas, caixa, por, toast]);
   return {
     todas: empresas.cadastro.BANDEIRAS_DO_CARTAO,
     marcada: (b: Bandeira) => bandeiras.includes(b),
@@ -97,7 +104,12 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
     contaDeVendas: (x: Segmento) => contasDeVendas[x] || '',
     setContaDeVendas(x: Segmento, v: string) { setContasDeVendas(l => ({ ...l, [x]: v.replace(/[^0-9.-]/g, '') })); },
     nomeDaContaDeVendas: (x: Segmento) => { const c = (contasDeVendas[x] || '').trim(); return c ? nomes.get(c) ?? null : null; },
-    pode: marcadas.length > 0 && !faltaConta.length && segmentosMarcados.length > 0 && !faltaVendas.length && !salvando,
+    /** a conta de taxas da maquininha e a do caixa */
+    taxas, setTaxas: (v: string) => setTaxas(v.replace(/[^0-9.-]/g, '')),
+    caixa, setCaixa: (v: string) => setCaixa(v.replace(/[^0-9.-]/g, '')),
+    nomeDe: (conta: string) => { const c = conta.trim(); return c ? nomes.get(c) ?? null : null; },
+    pode: marcadas.length > 0 && !faltaConta.length && segmentosMarcados.length > 0 && !faltaVendas.length
+      && !!empresas.cadastro.contaDaBandeiraLimpa(taxas) && !!empresas.cadastro.contaDaBandeiraLimpa(caixa) && !salvando,
     salvando,
     salvar,
   };

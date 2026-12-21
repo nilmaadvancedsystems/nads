@@ -20,7 +20,30 @@ import { Totais } from '../../../../etapas/conciliadorzinho/telas/totais/Totais'
 import { useAbasDaEtapa, useEtapaAberta, useRequisitosDaEtapa } from '../contexto';
 
 /** As contas de teste das bandeiras de teste (o ⚡ da primeira vez; nada vai para o banco). */
-const MAQUININHA_DE_TESTE: Maquininha = { bandeiras: BANDEIRAS_DE_TESTE, contas: { cielo: '90657', getnet: '90658' }, fiscal: { segmentos: ['comercio'] }, contasDeVendas: { comercio: '40101' } };
+const MAQUININHA_DE_TESTE: Maquininha = {
+  bandeiras: BANDEIRAS_DE_TESTE, contas: { cielo: '90657', getnet: '90658' }, fiscal: { segmentos: ['comercio'] }, contasDeVendas: { comercio: '40101' },
+  taxas: '32032', caixa: '10101',
+};
+
+/** Uma linha de conta da primeira vez: o título, o nome da conta no plano (ou o aviso de que não está) e a caixa do código. */
+function LinhaDeConta({ titulo, valor, nome, temPlano, exemplo, onMudar }: {
+  titulo: string; valor: string; nome: string | null; temPlano: boolean; exemplo: string; onMudar: (v: string) => void;
+}) {
+  return (
+    <div className="cfg-linha">
+      <div className="cfg-linha-texto">
+        <span className="cfg-linha-titulo">{titulo}</span>
+        {!!valor.trim() && (nome
+          ? <span className="cfg-linha-desc">{nome}</span>
+          : temPlano && <span className="cfg-linha-aviso">Essa conta não está no balancete da empresa.</span>)}
+      </div>
+      <div className="cfg-linha-controle">
+        <input type="text" inputMode="numeric" autoComplete="off" placeholder={'ex: ' + exemplo} aria-label={titulo}
+          value={valor} onChange={x => onMudar(x.target.value)} style={{ width: 140 }} />
+      </div>
+    </div>
+  );
+}
 
 /**
  * A primeira vez da etapa (Vitor, 21/12/2026: "Na hora, primeira vez, ao inves de ir em cadastro, pede ja o usuario para registrar
@@ -37,7 +60,7 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
     <section>
       {/* o Salvar na mesma linha do título (21/12/2026: "deixa alinhado com o outro texto") */}
       <header className="topbar" style={{ alignItems: 'baseline' }}>
-        <div><h2 className="page-title">Bandeiras da maquininha</h2></div>
+        <div><h2 className="page-title">Cadastro da maquininha</h2></div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
           <LugarDasAcoes />
           {/* o Salvar em cima, à direita, como as outras telas (21/12/2026: "superior direito... tira esse negocio de falta conta") */}
@@ -62,29 +85,15 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
             </div>
           </div>
         </div>
-        {vm.marcadas.map(b => {
-          const nome = vm.nomeDaConta(b.id);
-          const digitada = !!vm.conta(b.id).trim();
-          return (
-            <div className="cfg-linha" key={b.id}>
-              <div className="cfg-linha-texto">
-                <span className="cfg-linha-titulo">Conta contábil da {b.nome}</span>
-                {digitada && (nome
-                  ? <span className="cfg-linha-desc">{nome}</span>
-                  : vm.temPlano && <span className="cfg-linha-aviso">Essa conta não está no balancete da empresa.</span>)}
-              </div>
-              <div className="cfg-linha-controle">
-                <input type="text" inputMode="numeric" autoComplete="off" placeholder="ex: 90657" aria-label={'Conta contábil da ' + b.nome}
-                  value={vm.conta(b.id)} onChange={x => vm.setConta(b.id, x.target.value)} style={{ width: 140 }} />
-              </div>
-            </div>
-          );
-        })}
+        {vm.marcadas.map(b => (
+          <LinhaDeConta key={b.id} titulo={'Conta contábil da ' + b.nome} valor={vm.conta(b.id)} nome={vm.nomeDaConta(b.id)} temPlano={vm.temPlano}
+            exemplo="90657" onMudar={v => vm.setConta(b.id, v)} />
+        ))}
         {/* o segmento da empresa (o do Fiscal) e a conta de vendas de cada um (21/12/2026: "Peca para colocar as vendas em cada um deles") */}
         <div className="cfg-linha">
           <div className="cfg-linha-texto"><span className="cfg-linha-titulo">Segmento</span></div>
           <div className="cfg-linha-controle">
-            <span className="usuarios-papeis">
+            <span className="cfg-chips">
               {vm.segmentos.map(x => {
                 const on = vm.segmentoMarcado(x.id);
                 return <button key={x.id} type="button" className={'chip-f' + (on ? ' on' : '')} aria-pressed={on} onClick={() => vm.marcarSegmento(x.id)}>{x.rotulo}</button>;
@@ -92,24 +101,13 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
             </span>
           </div>
         </div>
-        {vm.segmentosMarcados.map(x => {
-          const nome = vm.nomeDaContaDeVendas(x.id);
-          const digitada = !!vm.contaDeVendas(x.id).trim();
-          return (
-            <div className="cfg-linha" key={x.id}>
-              <div className="cfg-linha-texto">
-                <span className="cfg-linha-titulo">Conta de vendas · {x.rotulo}</span>
-                {digitada && (nome
-                  ? <span className="cfg-linha-desc">{nome}</span>
-                  : vm.temPlano && <span className="cfg-linha-aviso">Essa conta não está no balancete da empresa.</span>)}
-              </div>
-              <div className="cfg-linha-controle">
-                <input type="text" inputMode="numeric" autoComplete="off" placeholder="ex: 40101" aria-label={'Conta de vendas de ' + x.rotulo}
-                  value={vm.contaDeVendas(x.id)} onChange={ev => vm.setContaDeVendas(x.id, ev.target.value)} style={{ width: 140 }} />
-              </div>
-            </div>
-          );
-        })}
+        {vm.segmentosMarcados.map(x => (
+          <LinhaDeConta key={x.id} titulo={'Conta de vendas · ' + x.rotulo} valor={vm.contaDeVendas(x.id)} nome={vm.nomeDaContaDeVendas(x.id)}
+            temPlano={vm.temPlano} exemplo="40101" onMudar={v => vm.setContaDeVendas(x.id, v)} />
+        ))}
+        {/* as contas que a etapa Contas contábeis pedia, agora aqui (Vitor, 21/12/2026: "pede tudo nessa primeira, pra ja ficar gravado") */}
+        <LinhaDeConta titulo="Conta de taxas da maquininha" valor={vm.taxas} nome={vm.nomeDe(vm.taxas)} temPlano={vm.temPlano} exemplo="32032" onMudar={vm.setTaxas} />
+        <LinhaDeConta titulo="Conta do caixa" valor={vm.caixa} nome={vm.nomeDe(vm.caixa)} temPlano={vm.temPlano} exemplo="10101" onMudar={vm.setCaixa} />
       </div>
     </section>
   );
@@ -122,6 +120,8 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
 function useDoCadastro(m: Maquininha | null | undefined, codigo: number | null) {
   const s = useSessao();
   const contas = m?.contas;
+  const taxas = m?.taxas || '';
+  const caixa = m?.caixa || '';
   const segmentos = m ? segmentosDa(m, codigo).map(id => ({
     id, rotulo: empresas.cadastro.SEGMENTOS_FISCAIS.find(x => x.id === id)?.rotulo || id, conta: m.contasDeVendas[id] || '',
   })).filter(x => x.conta) : [];
@@ -130,17 +130,26 @@ function useDoCadastro(m: Maquininha | null | undefined, codigo: number | null) 
     if (!contas) return;
     const faltam = s.estado.bandeiras.filter(b => !s.estado.dados[b]?.conta.trim() && contas[b as keyof typeof contas]);
     const mudaSeg = chaveSeg !== s.estado.segmentos.map(x => x.id + ':' + x.conta).join(',');
-    if (!faltam.length && !mudaSeg) return;
+    const ct = s.estado.contas;
+    const mudaContas = !!(taxas && !ct.taxas.trim()) || !!(caixa && ct.caixaPadrao === null);
+    if (!faltam.length && !mudaSeg && !mudaContas) return;
     s.mudar(e => {
       const dados = { ...e.dados };
       for (const b of faltam) { const d = dados[b] || { arquivos: [], conta: '' }; if (!d.conta.trim()) dados[b] = { ...d, conta: contas[b as keyof typeof contas] || '' }; }
       return {
         ...e, dados,
-        ...(mudaSeg ? { segmentos, contas: { ...e.contas, vendas: e.contas.vendas.trim() || segmentos[0]?.conta || '' } } : {}),
+        ...(mudaSeg ? { segmentos } : {}),
+        // as contas da conciliação vêm do Cadastro (21/12/2026: sem a etapa Contas contábeis)
+        contas: {
+          ...e.contas,
+          vendas: e.contas.vendas.trim() || segmentos[0]?.conta || '',
+          taxas: e.contas.taxas.trim() || taxas,
+          ...(e.contas.caixaPadrao === null && caixa ? { caixaPadrao: caixa === '10101', caixa } : {}),
+        },
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contas, chaveSeg, s.estado.bandeiras.join(',')]);
+  }, [contas, chaveSeg, taxas, caixa, s.estado.bandeiras.join(',')]);
 }
 
 function Tela({ maquininha, codigo }: { maquininha?: Maquininha | null; codigo: number | null }) {

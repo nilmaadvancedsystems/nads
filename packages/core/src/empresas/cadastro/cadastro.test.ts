@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   avisoDaConta, bancosDoCadastroNa, buscarNoPlano, cadastroDoDocumento, cadastroVazio, compararPlanos, confirmarPontoDePartida,
-  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirBandeiraDoCartao, definirContaDaBandeira, definirContaDeVendas, definirMaquininha, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaChequeEspecial, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
+  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirBandeiraDoCartao, definirContaDaBandeira, definirContaDeVendas, definirContasDoCartao, definirMaquininha, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaChequeEspecial, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
   bancosDoEntregasDoDocumento, bancosDoEntregasPorCodigo, contatosDoEntregasPorCodigo, contasDoEntregas, juntarComEntregas, sugestoesDoEntregas,
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
@@ -464,7 +464,11 @@ describe('os cartões da empresa (07/10/2026)', () => {
     const v = definirContaDeVendas(c, 'comercio', '40101', 'Vitor', AGORA);
     expect(v.contasDeVendas).toEqual({ comercio: '40101' });
     expect(v.historico[0]).toMatchObject({ acao: 'Conta de vendas', detalhe: 'Comércio: 40101' });
-    expect(cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(v), contasDeVendas: { comercio: '40101', x: '1' } }).contasDeVendas).toEqual({ comercio: '40101' });
+    expect(cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(v), contasDeVendas: { comercio: '40101', x: '1' } }).contasDeVendas).toEqual({ comercio: '40101' });    const t = definirContasDoCartao(c, { taxas: '32032', caixa: '10101' }, 'Vitor', AGORA);
+    expect(t.contasDoCartao).toEqual({ taxas: '32032', caixa: '10101' });
+    expect(t.historico[0]).toMatchObject({ acao: 'Contas do cartão', detalhe: 'Taxas: 32032 · Caixa: 10101' });
+    expect(definirContasDoCartao(t, { taxas: '32032', caixa: '10101' }, 'Vitor', AGORA)).toBe(t);
+    expect(cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(t), contasDoCartao: { taxas: '32032', caixa: 'x' } }).contasDoCartao).toEqual({ taxas: '32032' });
   });
   it('a conta do cartão fica nas contas padrão, e o Creditor gravando as dele não a apaga', () => {
     const c = definirContaPadrao(vazio(), 'cartao', '21105', null, 'Vitor', AGORA);

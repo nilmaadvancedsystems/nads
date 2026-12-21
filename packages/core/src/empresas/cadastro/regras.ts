@@ -8,7 +8,7 @@ import { razaoSocialDoDocumento } from './razaoSocial';
 import { receitaDoDocumento } from './receitaNoCadastro';
 import { BANCOS_CONHECIDOS, bancosDaEmpresa, idDaConta, rotuloDaConta, type BancoDaEmpresa } from '../bancos';
 import {
-  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type BandeiraDoCartao, BANDEIRAS_DO_CARTAO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ResponsavelAte, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
+  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type BandeiraDoCartao, BANDEIRAS_DO_CARTAO, type ContasDoCartao, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ResponsavelAte, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
   type AjusteDaEtapa, type AjustesDasEtapas, type RegimeDesde, type SetorDoAjuste,
   type DadosManuaisDaEmpresa, type InativacaoDaEmpresa, type LembreteDaEmpresa, type PlanoDoSci, type ParametrosDoFiscal, type SegmentoFiscal, MAX_TEXTO_DO_FISCAL, PARAMETROS_FISCAIS, SEGMENTOS_FISCAIS,
 } from './tipos';
@@ -316,6 +316,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...bandeirasDoDocumento(doc.bandeirasDoCartao),
     ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
+    ...contasDoCartaoDoDocumento(doc.contasDoCartao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
       ...(typeof doc.sciDesde === 'string' && COMPETENCIA.test(doc.sciDesde) ? { sciDesde: doc.sciDesde } : {}) } : {}),
@@ -355,6 +356,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
     ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
+    ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
     ...(c.manual && Object.keys(c.manual).length ? { manual: { ...c.manual } } : {}),
@@ -1200,7 +1202,7 @@ function contasDasBandeirasDoDocumento(v: unknown): Pick<CadastroDaEmpresa, 'con
 /** O código da conta como a pessoa digitou, sem espaço; vazio se não parece conta (só dígitos, ponto, traço; até 30). */
 export function contaDaBandeiraLimpa(v: unknown): string {
   const c = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
-  return /^[0-9][0-9.\-]{0,29}$/.test(c) ? c : '';
+  return /^[0-9][0-9.-]{0,29}$/.test(c) ? c : '';
 }
 
 /**
@@ -1239,6 +1241,26 @@ export function definirContaDeVendas(c: CadastroDaEmpresa, segmento: SegmentoFis
   if (nova) contas[segmento] = nova; else delete contas[segmento];
   const nome = SEGMENTOS_FISCAIS.find(s => s.id === segmento)?.rotulo || segmento;
   return registrar({ ...c, contasDeVendas: contas }, por, agora, 'Conta de vendas', nome + ': ' + (nova || 'sem conta'));
+}
+
+/** A conta de taxas e a do caixa do cartão, do documento (só código de conta). */
+function contasDoCartaoDoDocumento(v: unknown): Pick<CadastroDaEmpresa, 'contasDoCartao'> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  const taxas = contaDaBandeiraLimpa(o.taxas);
+  const caixa = contaDaBandeiraLimpa(o.caixa);
+  return { contasDoCartao: { ...(taxas ? { taxas } : {}), ...(caixa ? { caixa } : {}) } };
+}
+
+/** Troca a conta de taxas e a do caixa do cartão (a etapa Vendas no cartão, na primeira vez). Registra no histórico o que mudou. */
+export function definirContasDoCartao(c: CadastroDaEmpresa, contas: ContasDoCartao, por: string, agora: Date): CadastroDaEmpresa {
+  const taxas = contaDaBandeiraLimpa(contas.taxas);
+  const caixa = contaDaBandeiraLimpa(contas.caixa);
+  const antes = c.contasDoCartao || {};
+  if ((antes.taxas || '') === taxas && (antes.caixa || '') === caixa) return c;
+  const novas: ContasDoCartao = { ...(taxas ? { taxas } : {}), ...(caixa ? { caixa } : {}) };
+  return registrar({ ...c, contasDoCartao: novas }, por, agora, 'Contas do cartão',
+    'Taxas: ' + (taxas || 'sem conta') + ' · Caixa: ' + (caixa || 'sem conta'));
 }
 
 /** Troca a conta contábil de uma bandeira (o Cadastro da empresa). Registra no histórico. */

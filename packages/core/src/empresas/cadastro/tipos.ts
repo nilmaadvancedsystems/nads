@@ -248,6 +248,12 @@ export interface CadastroDaEmpresa {
    */
   contasDeVendas?: Partial<Record<SegmentoFiscal, string>>;
   /**
+   * A conta de taxas da maquininha e a conta do caixa das vendas no cartão (Vitor, 21/12/2026: "nessa tela inicial vc ja pede tudo
+   * que precisa pra fazer as tarefas e dessa maneira o usuario so sai importando e fazendo o fluxo"): a etapa Vendas no cartão pede
+   * na primeira vez, junto com as bandeiras, e grava aqui; sem a etapa Contas contábeis.
+   */
+  contasDoCartao?: ContasDoCartao;
+  /**
    * O escritório emite nota de honorário para a empresa? (Vitor, 07/10/2026.) Sim: a provisão chega pela nota (Fiscal) e a
    * etapa Honorários só confere o razão. Não: a pessoa importa o Extrato por cobrança e baixa os lançamentos para o
    * Alterdata. Sem = ainda não informado.
@@ -429,6 +435,9 @@ export interface TransferenciaDeResponsavel {
 
 /** Os bancos do relatório de liquidação do Creditor (o Sicoob: Títulos por Período; o Bradesco: Carteira de Cobrança). */
 export type BancoDoRelatorio = 'sicoob' | 'bradesco';
+/** As contas do cartão que não são de bandeira nem de segmento (só código de conta). */
+export interface ContasDoCartao { taxas?: string; caixa?: string }
+
 /** As bandeiras da maquininha (os mesmos ids do Conciliadorzinho, na ordem da grade dele). */
 export type BandeiraDoCartao = 'cielo' | 'rede' | 'getnet' | 'stone' | 'pagbank';
 export const BANDEIRAS_DO_CARTAO: readonly { id: BandeiraDoCartao; nome: string }[] = [

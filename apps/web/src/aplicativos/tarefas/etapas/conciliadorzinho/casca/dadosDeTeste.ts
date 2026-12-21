@@ -3,6 +3,7 @@
 // banco). Os números saem de uma semente fixa: o mesmo teste dá sempre o mesmo resultado.
 import { conciliadorzinho as cz } from '@nads/core';
 import { conciliarTudo, type ArquivoExtrato, type ArquivoVendas, type ContasTela, type Estado } from './sessao';
+import { contasCompletas } from './useConcluirConciliacao';
 
 let proximoId = 900000;
 
@@ -79,6 +80,6 @@ export function comExtratosDeTeste(e: Estado, meses: readonly string[]): Estado 
 export function tudoDeTeste(e: Estado, meses: readonly string[]): Estado {
   const comExtratos = comExtratosDeTeste(e, meses);
   const vendas = notasDeTeste(comExtratos, true);
-  const pronto: Estado = { ...comExtratos, vendas, mesesPermitidos: null, excluidos: [], contas: CONTAS_DE_TESTE };
+  const pronto: Estado = { ...comExtratos, vendas, mesesPermitidos: null, excluidos: [], contas: contasCompletas(e.contas) ? e.contas : CONTAS_DE_TESTE };
   return { ...pronto, resultado: conciliarTudo(pronto) };
 }

@@ -1,7 +1,7 @@
 // As Notas fiscais com os segmentos do Cadastro: um bloco por segmento (Comércio, Indústria, Serviço) com a grade dos meses, como
 // os extratos. Só o retorno na tela (a planilha de vendas não vai para o Drive). O botão Vitor puxa o razão da conta de vendas do
 // segmento (a do Cadastro) do período todo.
-import { Alerta, Icone } from '@nads/ui';
+import { Alerta, BotaoAcao, Icone } from '@nads/ui';
 import { AcoesDoTopo } from '../../../../../../comum/topo';
 import { roboDePcDoUsuario } from '../../../../dados/notasDoFiscal.firestore';
 import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/MarcaAlterdata';
@@ -33,7 +33,9 @@ export function VendasPorSegmento() {
   return (
     <section>
       <AcoesDoTopo>
-        <button className="btn btn-primary" type="button" disabled={!vm.podeContinuar} onClick={vm.continuar}>Continuar</button>
+        {vm.concluiAqui
+          ? <BotaoAcao className="btn btn-success" carregando={vm.conciliando} textoCarregando="Conciliando…" disabled={!vm.podeContinuar} onClick={vm.continuar}>Concluir conciliação</BotaoAcao>
+          : <button className="btn btn-primary" type="button" disabled={!vm.podeContinuar} onClick={vm.continuar}>Continuar</button>}
       </AcoesDoTopo>
 
       {vm.falhas.length > 0 && (

@@ -9,6 +9,7 @@ import { comExtratosDeTeste, notasDeTeste } from '../../casca/dadosDeTeste';
 import { lerVendasForaDaTela } from '../../casca/leitorForaDaTela';
 import { mesDaChave, rotuloDoMes, type FalhaArquivo } from '../../casca/lerExtratos';
 import { todasTransacoes, useSessao, type Estado, type PlanilhaDoSegmento } from '../../casca/sessao';
+import { useConcluirConciliacao } from '../../casca/useConcluirConciliacao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 import type { CelulaDoMes, SituacaoDoMes } from '../extratos/GradeDeMeses';
 
@@ -33,6 +34,8 @@ export function comPlanilhas(e: Estado, planilhas: PlanilhaDoSegmento[]): Estado
 
 export function useVendasPorSegmento() {
   const s = useSessao();
+  const conclusao = useConcluirConciliacao();
+  const concluiAqui = !s.lista.some(x => x.id === 'contas');
   const [lendo, setLendo] = useState<string | null>(null);
   const [falhas, setFalhas] = useState<FalhaArquivo[]>([]);
   const meses = [...s.meses].sort();
@@ -113,7 +116,10 @@ export function useVendasPorSegmento() {
     subir: (seg: string, mes: string | null, fs: File[]) => { void subir(seg, mes, fs); },
     excluir,
     falhas, fecharFalhas: () => setFalhas([]),
-    podeContinuar: !lendo && !!s.estado.vendas,
-    continuar: s.proxima,
+    // sem a etapa Contas contábeis (as contas vêm do Cadastro), o Continuar já concilia e abre os Totais
+    concluiAqui,
+    conciliando: conclusao.conciliando,
+    podeContinuar: !lendo && !!s.estado.vendas && (!concluiAqui || conclusao.pode),
+    continuar: concluiAqui ? conclusao.concluir : s.proxima,
   };
 }

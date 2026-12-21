@@ -1561,6 +1561,8 @@ tr.linha-atual > td{background:var(--hover-bg);}
 .imp-logo svg{width:22px;height:22px;color:var(--ink-muted);}
 /* a logo da bandeira na linha (os Extratos das maquininhas, 21/12/2026): larga, como a do banco */
 .imp-logo.bandeira-logo-linha{width:64px;}
+/* os chips do Segmento na primeira vez do Vendas no cartão (não some na janela estreita, como os papéis da tela de usuários) */
+.cfg-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}
 .imp-logo.bandeira-logo-linha{overflow:hidden;}
 .imp-logo.bandeira-logo-linha :is(svg,img){width:auto;height:18px;max-width:60px;color:inherit;object-fit:contain;}
 .imp-grupos{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}

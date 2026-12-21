@@ -567,7 +567,7 @@ export function useMaquininhaDoCartao(nome: string | null, codigo: number | null
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   if (!nome || !repo.carregada(nome)) return null;
   const c = repo.cadastro(nome, codigo);
-  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {}, fiscal: c.fiscal, contasDeVendas: c.contasDeVendas || {} };
+  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {}, fiscal: c.fiscal, contasDeVendas: c.contasDeVendas || {}, taxas: c.contasDoCartao?.taxas || '', caixa: c.contasDoCartao?.caixa || '' };
 }
 export interface MaquininhaDoCartao {
   bandeiras: readonly empresas.cadastro.BandeiraDoCartao[];
@@ -576,6 +576,9 @@ export interface MaquininhaDoCartao {
   fiscal?: empresas.cadastro.ParametrosDoFiscal;
   /** a conta de vendas de cada segmento */
   contasDeVendas: Partial<Record<empresas.cadastro.SegmentoFiscal, string>>;
+  /** a conta de taxas da maquininha e a do caixa (21/12/2026: tudo na primeira tela) */
+  taxas: string;
+  caixa: string;
 }
 
 /** O Cadastro diz que a empresa recebe liquidação de cobrança no caixa (o Creditor)? (true, false ou null) */
