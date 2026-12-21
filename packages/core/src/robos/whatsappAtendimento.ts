@@ -1305,8 +1305,16 @@ const rotuloDoDocumento = (x: DocumentoParaOClaude) => {
  * Os documentos que o Claude pode escolher: por tipo, do mês mais novo para o mais velho, sem repetir, com o código. Os
  * meses que o cliente citou (`citados`, 27/11/2026: "me manda os documentos janeiro") vêm primeiro, para caberem na lista.
  */
+/**
+ * O nome do arquivo sem o número comprido (o código da guia, "0126120978368562-8") e sem a extensão: a mesma guia guardada duas
+ * vezes no Drive, com e sem o número (21/12/2026, o FGTS de novembro saiu duas vezes: "repetiu"), dá o mesmo nome.
+ */
+export const nomeSemCodigo = (nome: string): string => normal(String(nome || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\d[\d./-]{7,}\d/g, ' '));
+
 export function documentosParaOClaude(grupos: { tipo: TipoDoDocumento; registros: RegistroDeEnvio[] }[], citados: string[] = []): DocumentoParaOClaude[] {
   const vistos = new Set<string>();
+  // o mesmo documento com outro nome (com e sem o código da guia) no mesmo mês: vai um só, o mais novo
+  const nomes = new Set<string>();
   const lista: Omit<DocumentoParaOClaude, 'codigo'>[] = [];
   const pedido = (c: string) => (citados.includes(c) ? 1 : 0);
   for (const g of grupos) {
@@ -1315,8 +1323,10 @@ export function documentosParaOClaude(grupos: { tipo: TipoDoDocumento; registros
     let n = 0;
     for (const r of ordenados) {
       for (const a of r.arquivos) {
-        if (n >= MAX_POR_TIPO || vistos.has(a.id)) continue;
+        const mesmo = g.tipo + '|' + r.competencia + '|' + nomeSemCodigo(a.nome);
+        if (n >= MAX_POR_TIPO || vistos.has(a.id) || nomes.has(mesmo)) continue;
         vistos.add(a.id);
+        nomes.add(mesmo);
         lista.push({ tipo: g.tipo, competencia: r.competencia, nome: a.nome, id: a.id });
         n++;
       }

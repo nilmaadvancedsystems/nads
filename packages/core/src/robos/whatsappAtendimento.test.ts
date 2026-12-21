@@ -601,6 +601,15 @@ describe('o mês que o cliente cita', () => {
     ] }], ['2026-01']);
     expect(docs[0].nome).toBe('HOLERITE JANEIRO.pdf');
   });
+  it('a mesma guia guardada duas vezes, com e sem o código, vai uma vez só (21/12/2026, "repetiu")', () => {
+    const docs = documentosParaOClaude([{ tipo: 'dp', registros: [
+      { competencia: '2026-11', enviadoEm: '2026-12-10', arquivos: [{ nome: 'FGTS 11-2026 0126120978368562-8.pdf', id: 'a' }] },
+      { competencia: '2026-11', enviadoEm: '2026-12-09', arquivos: [{ nome: 'FGTS 11-2026.pdf', id: 'b' }, { nome: 'FGTS 11-2026 rescisório.pdf', id: 'c' }] },
+      { competencia: '2026-10', enviadoEm: '2026-11-10', arquivos: [{ nome: 'FGTS 10-2026.pdf', id: 'd' }] },
+    ] }]);
+    expect(docs.map(d => d.id)).toEqual(['a', 'c', 'd']);
+    expect(W.nomeSemCodigo('FGTS 11-2026 0126120978368562-8 - Novembro.pdf')).toBe(W.nomeSemCodigo('FGTS 11-2026 - Novembro.PDF'));
+  });
 });
 
 describe('o áudio do cliente', () => {

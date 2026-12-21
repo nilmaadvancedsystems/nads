@@ -2073,7 +2073,7 @@ async function pedidoNaJanela(r, pessoa, agora) {
 }
 
 /** Manda os arquivos (cada um baixado na hora); a legenda vai no primeiro. Devolve quantos foram. */
-async function mandarArquivos(numero, arquivos, baixar, legenda) {
+async function mandarArquivos(numero, arquivos, baixar, legenda, jaMandados) {
   if (simulacao.getStore()) {
     naSimulacao(...(legenda ? [{ tipo: 'texto', texto: legenda }] : []), ...arquivos.map(a => ({ tipo: 'arquivo', texto: String(a.nomeNoWhatsapp || a.nome || 'arquivo').slice(0, 150) })));
     return arquivos.length;
@@ -2083,6 +2083,12 @@ async function mandarArquivos(numero, arquivos, baixar, legenda) {
     let arq;
     try { arq = await baixar(a); } catch (err) { st.log('whatsapp: não baixei', a.nome || a.id, '-', err.message); continue; }
     if (!arq || !arq.buffer || !arq.buffer.length || arq.buffer.length > MAX_ARQUIVO_BYTES) continue;
+    // o mesmo arquivo (os mesmos bytes) não sai duas vezes na mesma resposta (21/12/2026, o FGTS de novembro guardado duas vezes)
+    if (jaMandados) {
+      const marca = require('crypto').createHash('sha1').update(arq.buffer).digest('hex');
+      if (jaMandados.has(marca)) { st.log('whatsapp: arquivo repetido, não mandei de novo:', a.nome || a.id); continue; }
+      jaMandados.add(marca);
+    }
     // o nome que o cliente entende ("DAS Outubro 2026 - Empresa.pdf"); o do Drive não muda
     await enviar(numero, { document: arq.buffer, mimetype: arq.mime, fileName: (a.nomeNoWhatsapp || a.nome || arq.nome).slice(0, 150), ...(mandou || !legenda ? {} : { caption: legenda }) }, true);
     mandou++;
@@ -2245,9 +2251,10 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   try {
     // dois arquivos com o mesmo nome para o cliente (os DAEs do mês) ganham (2), (3) (21/12/2026)
     const nomes = W.nomesSemRepetir(resp.documentos.map(d => W.nomeParaOCliente(d, empresa.nome)));
+    const jaMandados = new Set();
     for (const [i, d] of resp.documentos.entries()) {
       const a = achados[d.tipo];
-      if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: nomes[i] }], a.baixar, '');
+      if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: nomes[i] }], a.baixar, '', jaMandados);
     }
   } catch (err) { st.log('whatsapp: não mandei o arquivo para', empresa.nome, '-', err.message); }
   if (chamaAEquipe) {

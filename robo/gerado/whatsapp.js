@@ -2701,16 +2701,20 @@ const rotuloDoDocumento = (x) => {
 	const especie = x.tipo === "guia" ? especieDaGuia(x.nome) : "";
 	return especie ? "Guia " + especie : ROTULO_DO_TIPO[x.tipo];
 };
+const nomeSemCodigo = (nome) => normal(String(nome || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/\d[\d./-]{7,}\d/g, " "));
 function documentosParaOClaude(grupos, citados = []) {
 	const vistos = /* @__PURE__ */ new Set();
+	const nomes = /* @__PURE__ */ new Set();
 	const lista = [];
 	const pedido = (c) => citados.includes(c) ? 1 : 0;
 	for (const g of grupos) {
 		const ordenados = g.registros.filter((r) => /^\d{4}-\d{2}$/.test(r.competencia)).sort((a, b) => pedido(b.competencia) - pedido(a.competencia) || b.competencia.localeCompare(a.competencia) || b.enviadoEm.localeCompare(a.enviadoEm));
 		let n = 0;
 		for (const r of ordenados) for (const a of r.arquivos) {
-			if (n >= MAX_POR_TIPO || vistos.has(a.id)) continue;
+			const mesmo = g.tipo + "|" + r.competencia + "|" + nomeSemCodigo(a.nome);
+			if (n >= MAX_POR_TIPO || vistos.has(a.id) || nomes.has(mesmo)) continue;
 			vistos.add(a.id);
+			nomes.add(mesmo);
 			lista.push({
 				tipo: g.tipo,
 				competencia: r.competencia,
@@ -9598,6 +9602,7 @@ exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
 exports.nomeDoAtendimento = nomeDoAtendimento;
 exports.nomeParaOCliente = nomeParaOCliente;
+exports.nomeSemCodigo = nomeSemCodigo;
 exports.nomesSemRepetir = nomesSemRepetir;
 exports.notaDaAvaliacao = notaDaAvaliacao;
 exports.notaDoPedido = notaDoPedido;
