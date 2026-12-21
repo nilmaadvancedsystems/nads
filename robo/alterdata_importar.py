@@ -41,7 +41,8 @@ LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^S
 _PEDIDO = LOTE.strip().upper()
 # o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO; 309 "CRED LIQUIDAÇÃO 2026", 292 "CRED LIQUIDACAO 2026"): só o já
 # existente, como o MOVIMENTO (fora do LOTES_QUE_CRIA: o robô pesquisa e usa, nunca cria)
-LOTES_EXISTENTES = re.compile(r'^MOVIMENTO \d{4}$|^CRED LIQUIDA[ÇC][ÃA]O \d{4}$')
+# o lote do banco do mês (21/12/2026, Vitor: "ITAU MM/2026"): relançar o recebimento no lote em que o banco está; só o já existente
+LOTES_EXISTENTES = re.compile(r'^MOVIMENTO \d{4}$|^CRED LIQUIDA[ÇC][ÃA]O \d{4}$|^(ITAU|SANTANDER) \d{2}/\d{4}$')
 # o lote da integração Online do Fiscal (18/12/2026, o Vitor: as notas da FITO fora da integração "nos lotes Online"):
 # "Int. Online Fiscal - Emp: 00292 - Entradas - 10/2026", só o já existente; vai com o nome como veio (a pesquisa e a conferência
 # do nome ignoram maiúsculas e acentos)

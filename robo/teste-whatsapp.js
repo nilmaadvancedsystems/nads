@@ -1957,6 +1957,222 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o 31º da hora é recusado', /por hora/.test(erro));
   }
 
+  // =====================================================================================================================
+  // ---------- CAÇA AOS BUGS (21/12/2026): cada teste abaixo descreve o comportamento CERTO; se falha, é bug ----------
+  // =====================================================================================================================
+  const pausaB = () => new Promise(ok => setTimeout(ok, 30));
+  const comTransacao = db => { db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) }); };
+
+  // 21/12/2026, achado pelos agentes (A): com a chave iaCuida o cliente nunca vê o menu, mas o número que ele digita depois da resposta da IA vira opção do menu
+  {
+    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => '{"resposta": "Claro! Quantos funcionários você vai admitir?", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero admitir funcionarios este mes'));
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '2'));
+    const depois = sock.mandadas.slice(antes);
+    igual('BUG-A iaCuida: o "2" que responde à pergunta da IA não pode mandar o boleto de honorários (opção 2 de um menu que o cliente não viu)',
+      depois.some(m => m.mimetype === 'application/pdf'), false);
+    igual('BUG-A iaCuida: o "2" que responde à pergunta da IA vai à IA', perguntasAoClaude.length, 2);
+  }
+
+  // 21/12/2026, achado pelos agentes (B): a mensagem nova do cliente é cortada em 400 letras na pergunta à IA (o fim, onde costuma estar a pergunta, some)
+  {
+    cenario({ autoatendimento: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => '{"resposta": "ok", "documentos": [], "equipe": [], "chamado": null}';
+    const longa = 'Bom dia, tudo bem? ' + 'Estou explicando o contexto da empresa com bastante detalhe. '.repeat(7) + 'PERGUNTA FINAL: qual o vencimento do DAS de novembro?';
+    await Z.receber(texto(CELULAR_DO_TESTE, longa));
+    verdade('BUG-B a mensagem nova (' + longa.length + ' letras) chega inteira à IA, com a pergunta do fim', (perguntasAoClaude[0] || '').includes('PERGUNTA FINAL: qual o vencimento do DAS'));
+  }
+  {
+    // o mesmo no "Passar para a IA": as mensagens seguidas do cliente vão juntas, e a última (a pergunta) é a que some
+    const { db } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    const PADARIA = { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' };
+    let c = null;
+    const falas = ['Boa tarde! ' + 'Contratamos uma pessoa nova na padaria e ela começa semana que vem. '.repeat(3), 'Ela já trabalhou em outra empresa e tem carteira assinada desde 2019, tudo certinho. '.repeat(2), 'ULTIMA: quais documentos preciso mandar para registrar?'];
+    falas.forEach((t, i) => { c = W.conversaComMensagem(c, CELULAR_DO_TESTE, { de: 'cliente', texto: t, em: '2026-12-21T12:0' + i + ':00.000Z' }, PADARIA); });
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(c, { esperaDe: ['u1'] }));
+    saidaDoClaude = () => '{"resposta": "RG e CPF.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
+    verdade('BUG-B "Passar para a IA": a última mensagem do cliente (a pergunta) chega à IA', String(perguntasAoClaude.slice(-1)[0] || '').includes('ULTIMA: quais documentos'));
+  }
+
+  // 21/12/2026, achado pelos agentes (C): o boleto de honorários que não saiu (o arquivo falhou) abre o protocolo no Contábil; desde hoje o boleto é do DP (Savio)
+  {
+    const { db } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    comTransacao(db);
+    db._docs.set('usuarios/u9', { nome: 'Savio', departamento: 'dp', roles: ['staff', 'dp'] });
+    db._docs.delete('financeiroBoletos/b1/partes/0');   // o PDF do boleto não está inteiro: o envio falha
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '2'));
+    await pausaB();
+    const a = W.lerAtendimento((db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {}).atendimento);
+    igual('BUG-C o boleto que não saiu abre o protocolo no DP (com o Savio), como o "responda 6" do não achado', a && [a.setor, a.responsaveis], ['dp', ['u9']]);
+  }
+
+  // 21/12/2026, achado pelos agentes (D): o voto trocado na enquete do menu depois que a escolha anterior abriu o protocolo: o robô confirma "Você escolheu" e não faz nada
+  // 21/12/2026, achado pelos agentes (E): o voto na enquete do menu depois dos 30 min do menu: confirma "Você escolheu Boleto" e manda o menu de novo, sem o boleto
+  {
+    const B = await import('baileys');
+    const crypto = require('crypto');
+    const prepara = () => {
+      const x = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123', enquetes: true, boletos: true });
+      comTransacao(x.db);
+      x.db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+      x.sock.user = { id: '5538900000000:7@s.whatsapp.net', lid: '99887766@lid' };
+      return x;
+    };
+    let nVoto = 0;
+    const votar = (enquete, rotulos) => {
+      const voterJid = CELULAR_DO_TESTE + '@s.whatsapp.net', pollMsgId = enquete.wid, pollCreatorJid = '99887766@lid';
+      const sign = Buffer.concat([Buffer.from(pollMsgId), Buffer.from(pollCreatorJid), Buffer.from(voterJid), Buffer.from('Poll Vote'), new Uint8Array([1])]);
+      const chave = B.hmacSign(sign, B.hmacSign(enquete.poll.messageSecret, new Uint8Array(32), 'sha256'), 'sha256');
+      const encIv = crypto.randomBytes(12);
+      const claro = B.proto.Message.PollVoteMessage.encode({ selectedOptions: rotulos.map(r => crypto.createHash('sha256').update(Buffer.from(r)).digest()) }).finish();
+      const encPayload = B.aesEncryptGCM(claro, chave, encIv, Buffer.from(pollMsgId + '\u0000' + voterJid));
+      return chega(CELULAR_DO_TESTE, { pollUpdateMessage: { pollCreationMessageKey: { remoteJid: voterJid, fromMe: true, id: pollMsgId }, vote: { encPayload, encIv }, senderTimestampMs: Date.now() } }, { id: 'VOTOB' + (++nVoto) });
+    };
+    const enquetesDe = sock => sock.mandadas.map((m, i) => Object.assign({ wid: 'MSG' + (i + 1) }, m)).filter(m => m.poll);
+    {
+      const { sock } = prepara();
+      await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+      await pausaB();
+      const [menu] = enquetesDe(sock);
+      await Z.receber(votar(menu, ['5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)']));
+      await pausaB();
+      const antes = sock.mandadas.length;
+      await Z.receber(votar(menu, ['2️⃣ Boleto de honorários']));
+      await pausaB();
+      const depois = sock.mandadas.slice(antes);
+      const confirmou = depois.some(m => /Você escolheu: \*2️⃣ Boleto/.test(m.text || ''));
+      if (process.env.DEPURAR) console.log('  [D] depois:', JSON.stringify(depois.map(m => (m.text || m.fileName || '').slice(0, 90))));
+      verdade('BUG-D voto trocado para o Boleto com o protocolo aberto: se confirma "Você escolheu: Boleto", manda o boleto',
+        !confirmou || depois.some(m => m.mimetype === 'application/pdf'));
+    }
+    {
+      const { sock } = prepara();
+      await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+      await pausaB();
+      const [menu] = enquetesDe(sock);
+      const deVerdade = Date.now;
+      let depois = [];
+      try {
+        Date.now = () => deVerdade() + 31 * 60000;   // o cliente volta à enquete (vale 3 dias) 31 min depois
+        const antes = sock.mandadas.length;
+        await Z.receber(votar(menu, ['2️⃣ Boleto de honorários']));
+        await pausaB();
+        depois = sock.mandadas.slice(antes);
+      } finally { Date.now = deVerdade; }
+      const confirmou = depois.some(m => /Você escolheu: \*2️⃣ Boleto/.test(m.text || ''));
+      if (process.env.DEPURAR) console.log('  [E] depois:', JSON.stringify(depois.map(m => (m.text || m.fileName || (m.poll ? 'ENQUETE' : '')).slice(0, 90))));
+      verdade('BUG-E voto na enquete (válida por 3 dias) 31 min depois do menu: se confirma "Você escolheu: Boleto", manda o boleto (não o menu de novo)',
+        !confirmou || depois.some(m => m.mimetype === 'application/pdf'));
+    }
+  }
+
+  // 21/12/2026, achado pelos agentes (F): iaCuida com o protocolo aberto: o "bom dia" vai à IA ("em que posso ajudar?") e o pedido seguinte fica sem resposta
+  {
+    const N = '553888776655';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, iaCuida: true, liberado: true });
+    comTransacao(db);
+    db._docs.set('clientes/cF', { ativo: true, codigoOrigem: '803', nome: 'Vidraçaria Teste', telefone: '(38) 98877-6655' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    await Z.receber(texto(N, 'menu'));
+    await Z.receber(texto(N, '5'));
+    verdade('(preparo) o 5 abre o protocolo', !!(db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {}).atendimento);
+    saidaDoClaude = p => (/<<<\nbom dia\n>>>/i.test(p) ? '{"resposta": "Bom dia! Em que posso ajudar?", "documentos": [], "equipe": [], "chamado": null}' : '{"resposta": "Segue o que você pediu.", "documentos": [], "equipe": [], "chamado": null}');
+    const deVerdade = Date.now;
+    let aIaCumprimentou = false, respondeuOPedido = false;
+    try {
+      Date.now = () => deVerdade() + 2 * 3600000;
+      let antes = sock.mandadas.length;
+      await Z.receber(texto(N, 'bom dia'));
+      aIaCumprimentou = sock.mandadas.slice(antes).some(m => /Em que posso ajudar/.test(m.text || ''));
+      Date.now = () => deVerdade() + 2 * 3600000 + 60000;
+      antes = sock.mandadas.length;
+      await Z.receber(texto(N, 'me manda o extrato de novembro'));
+      respondeuOPedido = sock.mandadas.length > antes;
+    } finally { Date.now = deVerdade; }
+    verdade('BUG-F iaCuida + protocolo aberto: se a IA respondeu o "bom dia" ("em que posso ajudar?"), ela responde o pedido seguinte', !aIaCumprimentou || respondeuOPedido);
+  }
+
+  // 21/12/2026, achado pelos agentes (G): "Passar para a IA" duas vezes (clique duplo, dois pedidos na fila): a mesma pergunta é respondida duas vezes ao cliente
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: 'qual o prazo da DEFIS?', em: '2026-12-21T12:00:00.000Z' }, { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' }), { esperaDe: ['u1'] }));
+    saidaDoClaude = () => '{"resposta": "Vou confirmar isso para você.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
+    await pausaB();
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
+    await pausaB();
+    igual('BUG-G a mesma pergunta passada duas vezes para a IA: o cliente recebe uma resposta só', sock.mandadas.filter(m => /Vou confirmar/.test(m.text || '')).length, 1);
+  }
+
+  // 21/12/2026, achado pelos agentes (H): iaCuida, número com duas empresas: o pedido escrito antes de escolher a empresa se perde (vem o menu, a IA nunca vê o pedido)
+  {
+    const N2 = '553888776677';
+    const { db, sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, liberado: true });
+    db._docs.set('clientes/cX', { ativo: true, codigoOrigem: '811', nome: 'Loja Um', telefone: '(38) 98877-6677' });
+    db._docs.set('clientes/cY', { ativo: true, codigoOrigem: '812', nome: 'Loja Dois', telefone: '(38) 98877-6677' });
+    saidaDoClaude = () => '{"resposta": "Segue o DAS de outubro.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(N2, 'me manda o DAS de outubro'));
+    const perguntouEmpresa = /mais de uma empresa/.test((sock.mandadas[0] || {}).text || '');
+    await Z.receber(texto(N2, '1'));
+    verdade('(preparo) com duas empresas, o robô pergunta qual', perguntouEmpresa);
+    if (process.env.DEPURAR) console.log('  [H] mandadas:', JSON.stringify(sock.mandadas.map(m => (m.text || '').slice(0, 90))));
+    verdade('BUG-H iaCuida: escolhida a empresa, o pedido de antes ("me manda o DAS de outubro") vai à IA', perguntasAoClaude.some(p => p.includes('me manda o DAS de outubro')));
+  }
+
+  // 21/12/2026, achado pelos agentes (I): iaCuida com o Claude do PC calado, de 30 min a 6 h depois da última resposta da IA: o cliente fica sem nada (a chave promete o menu)
+  {
+    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => '{"resposta": "Bom dia! Em que posso ajudar?", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'bom dia'));
+    saidaDoClaude = () => null;   // o PC do escritório desligou
+    const deVerdade = Date.now;
+    let depois = [];
+    try {
+      Date.now = () => deVerdade() + 45 * 60000;
+      const antes = sock.mandadas.length;
+      await Z.receber(texto(CELULAR_DO_TESTE, 'preciso da guia do DAS'));
+      depois = sock.mandadas.slice(antes);
+    } finally { Date.now = deVerdade; }
+    if (process.env.DEPURAR) console.log('  [I] depois:', JSON.stringify(depois.map(m => m.text)));
+    verdade('BUG-I iaCuida, Claude calado 45 min depois: "Com o Claude do PC desligado, volta o menu de sempre"', depois.some(m => /Escolha uma opção|não entendi/.test(m.text || '')));
+  }
+
+
+  // 21/12/2026, achado pelos agentes (J): a IA diz que o assunto é do DP (honorários, com o Savio), mas uma palavra solta do texto ("extrato") manda o protocolo ao Contábil
+  {
+    const { db } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
+    comTransacao(db);
+    db._docs.set('usuarios/u9', { nome: 'Savio', departamento: 'dp', roles: ['staff', 'dp'] });
+    saidaDoClaude = () => '{"resposta": "Vou confirmar isso para você.", "documentos": [], "equipe": ["Valor do boleto de honorários diferente do combinado"], "setor": "dp", "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'o valor do boleto de honorarios esta diferente do que aparece no meu extrato'));
+    await pausaB();
+    const a = W.lerAtendimento((db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {}).atendimento);
+    igual('BUG-J honorários (a IA disse "dp"): o protocolo vai ao DP, não ao Contábil por causa da palavra "extrato"', a && a.setor, 'dp');
+  }
+
+  // simulação: nada de verdade é gravado quando a IA chama a equipe
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, chamados: true, tarefaDaEquipe: true });
+    comTransacao(db);
+    db._docs.set('usuarios/u2', { nome: 'Nilma', nivel: 'diretor', roles: ['admin', 'staff'] });
+    const antes = new Set(db._docs.keys());
+    saidaDoClaude = () => '{"resposta": "Vou confirmar.", "documentos": [], "equipe": ["ver a folha"], "setor": "dp", "chamado": null}';
+    const ref = db.doc('solicitacoesEmail/simB');
+    await Z.atenderSimulacao({ sessao: 'sB', codigo: '123', criadoPorUid: 'u2', texto: 'a folha de novembro veio errada' }, ref).catch(e => console.log('   (simulação: ' + e.message + ')'));
+    await pausaB();
+    const novos = [...db._docs.keys()].filter(k => !antes.has(k) && !k.startsWith('whatsappInterpretacoes/'));
+    igual('simulação com a IA chamando a equipe: nada gravado no banco e nada mandado', [novos, sock.mandadas.length], [[], 0]);
+  }
+
+
   fs.rmSync(pasta, { recursive: true, force: true });
   console.log(falhas ? falhas + ' de ' + total + ' testes do WhatsApp FALHARAM' : 'todos os ' + total + ' testes do WhatsApp passaram');
   process.exit(falhas ? 1 : 0);

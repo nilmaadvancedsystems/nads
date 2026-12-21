@@ -2367,6 +2367,7 @@ function passoDoAtendimento(guardada, recebido, empresas, agora, ultimoEnvioEm =
 	}
 	if (n) return abrirMenu();
 	if (c.aguardando && vale && c.etapa !== "") return naoEntendeu();
+	if (o.claudeCalou && o.iaCuida && !ehOkOuObrigado(recebido)) return abrirMenu();
 	if (o.claudeCalou && c.etapa !== "" && vale && !ehOkOuObrigado(recebido)) return naoEntendeu(false);
 	if (agora - ultimoEnvioEm < 864e5 || agora - c.menuEm < 216e5) return nada();
 	return abrirMenu();
@@ -2424,6 +2425,7 @@ const SETOR_DO_DOCUMENTO = {
 function opcaoDoSetorDoDocumento(acao) {
 	return OPCOES.findIndex((o) => o.acao === "escritorio" && o.setor === SETOR_DO_DOCUMENTO[acao]) + 1;
 }
+const setorDoDocumento = (acao) => SETOR_DO_DOCUMENTO[acao];
 function textoDosDocumentos(acao, empresa, achado) {
 	const [um, varios] = NOMES_DA_ACAO[acao];
 	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, responda *" + opcaoDoSetorDoDocumento(acao) + "* para falar com a nossa equipe.\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
@@ -2504,16 +2506,18 @@ function vaiAoClaude(recebido) {
 	return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
 }
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
-function vaiAIaQueCuida(recebido) {
+function vaiAIaQueCuida(recebido, c) {
 	const t = normal(recebido);
-	return !!t && !/^\d{1,2}$/.test(t) && !PEDE_AS_OPCOES.test(t) && /[a-z]{2,}/.test(t);
+	if (!t || PEDE_AS_OPCOES.test(t)) return false;
+	if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
+	return /[a-z0-9]/.test(t);
 }
 const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 2592e5;
-function textoSoltoDoProtocolo(guardada, recebido, agora) {
+function textoSoltoDoProtocolo(guardada, recebido, agora, iaCuida = false) {
 	const p = guardada?.protocolo;
 	if (!guardada || !p || agora - Number(p.em || 0) >= 2592e5 || !recebido.trim() || ehOkOuObrigado(recebido)) return false;
 	const t = normal(recebido);
-	if (PEDE_MENU.test(t)) return false;
+	if ((iaCuida ? PEDE_AS_OPCOES : PEDE_MENU).test(t)) return false;
 	return !(guardada.menuEm > Number(p.abertoEm || p.em || 0) && agora - guardada.menuEm < 18e5 && /^\d{1,2}$/.test(t));
 }
 const PARA_O_CLAUDE = {
@@ -2565,6 +2569,7 @@ const MAX_HISTORICO = 8;
 const MAX_POR_TIPO = 12;
 const MAX_DOCUMENTOS_POR_RESPOSTA = 5;
 const MAX_LETRAS_DA_FALA = 400;
+const MAX_LETRAS_DA_NOVA = 2500;
 const MAX_LETRAS_DA_RESPOSTA_DO_CLAUDE = 1200;
 const ROTULO_DO_TIPO = {
 	guia: "Guia (Fiscal)",
@@ -2704,7 +2709,7 @@ function conversaParaOClaude(d) {
 			...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
 			"NOVA MENSAGEM DO CLIENTE (entre as marcas):",
 			"<<<",
-			limpar(d.recebido),
+			d.recebido.replace(/\d{8,}/g, "[número]").slice(0, MAX_LETRAS_DA_NOVA),
 			">>>"
 		].join("\n");
 	};
@@ -9252,6 +9257,7 @@ exports.MAX_HISTORICO = MAX_HISTORICO;
 exports.MAX_ITENS_DO_SABER = MAX_ITENS_DO_SABER;
 exports.MAX_ITENS_PARA_A_EQUIPE = MAX_ITENS_PARA_A_EQUIPE;
 exports.MAX_LETRAS_DA_LEGISLACAO = MAX_LETRAS_DA_LEGISLACAO;
+exports.MAX_LETRAS_DA_NOVA = MAX_LETRAS_DA_NOVA;
 exports.MAX_LETRAS_DO_SABER = MAX_LETRAS_DO_SABER;
 exports.MAX_MENSAGENS_DA_CONVERSA = MAX_MENSAGENS_DA_CONVERSA;
 exports.MAX_MOTIVO_DA_EQUIPE = MAX_MOTIVO_DA_EQUIPE;
@@ -9498,6 +9504,7 @@ exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
 exports.setorDaPessoa = setorDaPessoa;
 exports.setorDoAssunto = setorDoAssunto;
+exports.setorDoDocumento = setorDoDocumento;
 exports.setorQueResponde = setorQueResponde;
 exports.talvezEmoji = talvezEmoji;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;

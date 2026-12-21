@@ -663,6 +663,8 @@ export interface ConversaDoAtendimento {
   /** o protocolo aberto do cliente (19/12/2026): o texto solto é de quem cuida dele, o robô não responde nem chama o Claude */
   // em: renovado a cada mensagem do cliente (os 3 dias); abertoEm: fixo, de quando o robô guardou (o menu pedido depois dele)
   protocolo?: { numero: string; em: number; abertoEm?: number };
+  /** quando a IA respondeu por último (21/12/2026): com a chave iaCuida, o número que vem depois dela é resposta a ela, não opção do menu */
+  iaEm?: number;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };
@@ -888,7 +890,7 @@ export interface PassoDoAtendimento {
  */
 export function passoDoAtendimento(
   guardada: ConversaDoAtendimento | null, recebido: string, empresas: EmpresaDoAtendimento[], agora: number, ultimoEnvioEm = 0,
-  o: { comClaude?: boolean; comEquipe?: boolean; claudeCalou?: boolean } = {},
+  o: { comClaude?: boolean; comEquipe?: boolean; claudeCalou?: boolean; iaCuida?: boolean } = {},
 ): PassoDoAtendimento {
   const comEquipe = o.comEquipe !== false;
   const textoDoMenu = (e: EmpresaDoAtendimento, a: number) => menuDaEmpresa(e, a, !!o.comClaude);
@@ -949,6 +951,8 @@ export function passoDoAtendimento(
   // 18/12/2026: o texto foi ao Claude do escritório e ele não respondeu (o PC desligado): o cliente não fica sem nada, vai o
   // "não entendi" com o menu (não conta para chamar a equipe). Fora disso, o texto solto depois de um envio segue quieto
   // (com o protocolo aberto o robô nem chega aqui: textoSoltoDoProtocolo corta antes, 19/12/2026)
+  // 21/12/2026: com a IA cuidando, o Claude calado volta ao menu a qualquer hora (a chave promete "volta o menu de sempre")
+  if (o.claudeCalou && o.iaCuida && !ehOkOuObrigado(recebido)) return abrirMenu();
   if (o.claudeCalou && c.etapa !== '' && vale && !ehOkOuObrigado(recebido)) return naoEntendeu(false);
   // texto solto: é resposta a uma mensagem do robô, ou o menu acabou de ir? então não repete o menu
   if (agora - ultimoEnvioEm < RESPONDENDO_MS || agora - c.menuEm < MENU_DE_NOVO_MS) return nada();
@@ -1025,6 +1029,8 @@ const SETOR_DO_DOCUMENTO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, Setor
 export function opcaoDoSetorDoDocumento(acao: Exclude<AcaoDoAtendimento, 'escritorio'>): number {
   return OPCOES.findIndex(o => o.acao === 'escritorio' && o.setor === SETOR_DO_DOCUMENTO[acao]) + 1;
 }
+/** O setor que cuida do documento (o mesmo do "responda N"): também o do protocolo quando o arquivo não sai. */
+export const setorDoDocumento = (acao: Exclude<AcaoDoAtendimento, 'escritorio'>): SetorQueResponde => SETOR_DO_DOCUMENTO[acao];
 
 /** O texto que vai antes dos arquivos ("Segue as guias de outubro de 2026 (2 arquivos).") ou o "não achei". */
 export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null): string {
@@ -1157,9 +1163,12 @@ export function vaiAoClaude(recebido: string): boolean {
 /** Com a IA cuidando do atendimento (a chave iaCuida, 21/12/2026): o cumprimento também vai a ela; só o "menu" (e as palavras
  * que pedem as opções) e o número sozinho, que é a resposta ao menu, ficam com o menu. */
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
-export function vaiAIaQueCuida(recebido: string): boolean {
+export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento, 'menuEm' | 'iaEm'> | null): boolean {
   const t = normal(recebido);
-  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_AS_OPCOES.test(t) && /[a-z]{2,}/.test(t);
+  if (!t || PEDE_AS_OPCOES.test(t)) return false;
+  // 21/12/2026: o número sozinho é resposta à IA se ela falou depois do menu ("Quantos funcionários?" → "2" não é o boleto)
+  if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
+  return /[a-z0-9]/.test(t);
 }
 
 /** O protocolo guardado na conversa vale 3 dias (19/12/2026): se alguém o encerrou por fora, o robô volta a atender. */
@@ -1167,11 +1176,13 @@ export const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 3 * 864e5;
 
 /** Com o protocolo aberto (19/12/2026), o texto solto do cliente é de quem cuida dele: o robô não responde nem pergunta ao Claude.
  * Também a resposta só com número ("3", "1.500,00", "??"): o número só é opção do menu se o cliente pediu o menu depois do protocolo. */
-export function textoSoltoDoProtocolo(guardada: ConversaDoAtendimento | null, recebido: string, agora: number): boolean {
+export function textoSoltoDoProtocolo(guardada: ConversaDoAtendimento | null, recebido: string, agora: number, iaCuida = false): boolean {
   const p = guardada?.protocolo;
   if (!guardada || !p || agora - Number(p.em || 0) >= VALIDADE_DO_PROTOCOLO_LOCAL_MS || !recebido.trim() || ehOkOuObrigado(recebido)) return false;
   const t = normal(recebido);
-  if (PEDE_MENU.test(t)) return false;
+  // 21/12/2026: com a IA cuidando, o "bom dia" no protocolo aberto também é de quem cuida dele (a IA respondia o cumprimento e
+  // calava no pedido seguinte); só o "menu" volta ao robô
+  if ((iaCuida ? PEDE_AS_OPCOES : PEDE_MENU).test(t)) return false;
   // 19/12/2026: compara com a abertura, não com o `em` (o receber renova o `em` antes de chegar aqui, e o menu nunca era "depois")
   const menuDepois = guardada.menuEm > Number(p.abertoEm || p.em || 0) && agora - guardada.menuEm < MENU_VALE_MS;
   return !(menuDepois && /^\d{1,2}$/.test(t));
@@ -1253,6 +1264,8 @@ export const MAX_HISTORICO = 8;
 const MAX_POR_TIPO = 12;
 const MAX_DOCUMENTOS_POR_RESPOSTA = 5;
 const MAX_LETRAS_DA_FALA = 400;
+/** a mensagem nova do cliente na pergunta à IA (21/12/2026; as falas antigas ficam em MAX_LETRAS_DA_FALA) */
+export const MAX_LETRAS_DA_NOVA = 2500;
 const MAX_LETRAS_DA_RESPOSTA_DO_CLAUDE = 1200;
 
 const ROTULO_DO_TIPO: Record<TipoDoDocumento, string> = { guia: 'Guia (Fiscal)', boleto: 'Boleto de honorários', dp: 'Documento do DP', certidao: 'Certidão', nfse: 'Nota fiscal (NFS-e) do escritório' };
@@ -1422,7 +1435,8 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       ...(d.cuidaDeTudo ? [A_IA_CUIDA, ''] : []),
       'NOVA MENSAGEM DO CLIENTE (entre as marcas):',
       '<<<',
-      limpar(d.recebido),
+      // a mensagem nova vai inteira até MAX_LETRAS_DA_NOVA (21/12/2026: cortada em 400, a pergunta do fim sumia)
+      d.recebido.replace(/\d{8,}/g, '[número]').slice(0, MAX_LETRAS_DA_NOVA),
       '>>>',
     ].join('\n');
   };
