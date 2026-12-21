@@ -1136,13 +1136,13 @@ table.vc-tabela .vc-mut{color:var(--ink-muted);max-width:180px;overflow:hidden;t
 .bandeira-marca svg{width:16px;height:16px;}
 /* as bandeiras no Cadastro da empresa (21/12/2026: "deixa com as logos", "sem as boxes, mais clean"): só as logos; a marcada
    colorida, as outras apagadas */
-.bandeira-grid.compacta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px;}
+.bandeira-grid.compacta{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:16px;}
 .bandeira-grid.compacta .bandeira-opcao:focus-within{outline:none;}
 .bandeira-grid.compacta .bandeira-opcao:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
 .bandeira-grid.compacta .bandeira-opcao{padding:4px 2px;border:0;background:none;box-shadow:none;border-radius:4px;}
 .bandeira-grid.compacta .bandeira-opcao:hover{background:none;}
-.bandeira-grid.compacta .bandeira-logo{height:24px;transition:opacity .12s,filter .12s;}
-.bandeira-grid.compacta .bandeira-logo svg,.bandeira-grid.compacta .bandeira-logo img{height:18px;max-width:64px;}
+.bandeira-grid.compacta .bandeira-logo{height:18px;transition:opacity .12s,filter .12s;}
+.bandeira-grid.compacta .bandeira-logo svg,.bandeira-grid.compacta .bandeira-logo img{height:14px;width:auto;max-width:52px;}
 .bandeira-grid.compacta .bandeira-opcao:not(.on) .bandeira-logo{opacity:.3;filter:grayscale(1);}
 .bandeira-grid.compacta .bandeira-opcao:not(.on):hover .bandeira-logo{opacity:.6;}
 .bandeira-grid.compacta .bandeira-nome,.bandeira-grid.compacta .bandeira-marca{display:none;}
