@@ -255,7 +255,7 @@ describe('o jeito do menu', () => {
     const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z')).responder;
     expect(m.startsWith('*NADS (Autoatendimento Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
     expect(m).toContain('*Escolha uma opção* e responda só com o número:');
-    expect(m).toContain('3️⃣ Documentos do DP _(folha, recibos, férias)_\n4️⃣ Falar com o Fiscal _(notas, impostos, certidões)_\n5️⃣ Falar com o Contábil _(balanço, extratos, contabilidade)_\n6️⃣ Falar com o DP _(admissão, férias, rescisão)_\n\n0️⃣ Encerrar');
+    expect(m).toContain('3️⃣ Documentos dos funcionários _(folha, holerites, férias)_\n4️⃣ Falar sobre notas fiscais _(impostos, guias, certidões)_\n5️⃣ Falar sobre balancete _(balanço, extratos, contabilidade)_\n6️⃣ Falar sobre funcionários _(admissão, férias, rescisão)_\n\n0️⃣ Encerrar');
     expect(m).toContain('digite *menu*');
     expect(m).not.toContain('Se preferir, escreva');
   });

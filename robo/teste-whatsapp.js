@@ -114,7 +114,7 @@ let perguntasAoClaude = [];
 let transcricaoFalha = false;
 let saidaDoClaude = () => null;
 const claudeFalso = async pergunta => { perguntasAoClaude.push(pergunta); return saidaDoClaude(pergunta); };
-function cenario(chaves) {
+function cenario(chaves, extras) {
   // passar para a equipe (30/11/2026) vem ligada nos testes; os da chave desligada dizem equipe: false
   chaves = Object.assign({ equipe: true, tarefaDaEquipe: true }, chaves);
   esperas = [];
@@ -141,7 +141,7 @@ function cenario(chaves) {
   Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: chaves, pasta, esperarFalso: async ms => { esperas.push(ms); }, claudeFalso,
     midiaFalsa: async m => Buffer.from('%PDF-do-cliente-' + (m.key && m.key.id)),
     transcreverFalso: async () => { if (transcricaoFalha) throw new Error('429 RESOURCE_EXHAUSTED'); return '  "me manda o das"  '; },
-    leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; } });
+    leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; }, ...(extras || {}) });
   return { db, sock };
 }
 // o mês do nome do arquivo ('2026-12' → 'Dezembro 2026'): os testes usam o mês de hoje, não um mês fixo (01/12/2026)
@@ -216,7 +216,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     let erro = '';
     const [p1, p2] = [1, 2].map(n => W.protocoloFormatado(Number(W.proximoProtocolo(null, new Date()).protocolo.slice(0, 4)), n));
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
-    verdade('o menu tem os três setores', /4️⃣ Falar com o Fiscal[\s\S]*5️⃣ Falar com o Contábil[\s\S]*6️⃣ Falar com o DP/.test(ultimo()));
+    verdade('o menu tem os três setores', /4️⃣ Falar sobre notas fiscais[\s\S]*5️⃣ Falar sobre balancete[\s\S]*6️⃣ Falar sobre funcionários/.test(ultimo()));
     await Z.receber(texto(CELULAR_DO_TESTE, '5'));
     igual('o 5 abre o protocolo com o Contábil, para o responsável da empresa', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe], [p1, 'contabil', ['u1'], ['u1']]);
     verdade('o cliente recebe o número e quem responde', ultimo().includes('Abrimos o atendimento *nº ' + p1 + '* com o *Contábil*. Vitor vai te responder'));
@@ -350,11 +350,40 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.atenderAcao({ acao: 'encerrar', resultado: 'nao-concluido', motivo: 'falta a senha do portal', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
     igual('encerrado sem concluir, com o motivo só na conversa da equipe', [doc().atendimento.status, doc().atendimento.resultado, doc().atendimento.motivoDaEquipe], ['encerrado', 'nao-concluido', 'falta a senha do portal']);
     igual('o cliente recebe só a mensagem honesta, sem a pergunta da nota', [sock.mandadas.length - antes, ultimo()], [1, W.textoDoEncerrado(p1, 'equipe', 'nao-concluido')]);
-    verdade('e o motivo não vai ao cliente', !ultimo().includes('senha'));
-    igual('a tarefa conclui dizendo que foi sem concluir', tarefa().historico.slice(-1)[0].texto, 'Encerrou o atendimento ' + p1 + ' no WhatsApp sem concluir');
+    verdade('e o motivo livre (a tela de antes, só a equipe via) não vai ao cliente', !ultimo().includes('senha'));
+    igual('a tarefa conclui dizendo que foi sem concluir, com o motivo (só a equipe vê a tarefa)', tarefa().historico.slice(-1)[0].texto, 'Encerrou o atendimento ' + p1 + ' no WhatsApp sem concluir: falta a senha do portal');
     const depois = sock.mandadas.length;
     await Z.receber(texto(CELULAR_DO_TESTE, '5'));
     verdade('o "5" depois não vira nota (não houve pergunta): é o menu de novo', sock.mandadas.length > depois && ultimo() !== W.obrigadoPelaNota(5));
+  }
+
+  // ---------- 2c4. o motivo do sem concluir vai ao cliente (21/12/2026, "quero opções de recusar do porquê o atendimento não foi concluído e que seja enviado para o cliente") ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, avaliacao: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE), doc = () => db._docs.get('solicitacoesEmail/' + id) || {};
+    const ultimo = () => String(sock.mandadas[sock.mandadas.length - 1].text || '');
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    const p1 = doc().atendimento.protocolo;
+    const tarefa = () => db._docs.get('nadsTarefasDelegadas/' + W.idDaTarefaDoProtocolo(p1)) || {};
+    const antes = sock.mandadas.length;
+    await Z.atenderAcao({ acao: 'encerrar', resultado: 'nao-concluido', porQue: 'documento', explicacao: '  Falta o extrato de novembro do Sicoob  ', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    igual('encerrado sem concluir, com o motivo escolhido e a explicação', [doc().atendimento.resultado, doc().atendimento.porQue, doc().atendimento.explicacao, doc().atendimento.motivoDaEquipe], ['nao-concluido', 'documento', 'Falta o extrato de novembro do Sicoob', undefined]);
+    igual('o cliente recebe o porquê e a explicação, numa mensagem só, sem a pergunta da nota', [sock.mandadas.length - antes, ultimo()],
+      [1, 'Encerramos o atendimento *nº ' + p1 + '* sem concluir: *faltou documento ou informação sua*. Falta o extrato de novembro do Sicoob. Quando tiver, é só mandar *menu* para abrir um novo.']);
+    verdade('e nada de enquete da nota', !sock.mandadas.slice(antes).some(m => m.poll));
+    igual('a tarefa conclui com o motivo', tarefa().historico.slice(-1)[0].texto, 'Encerrou o atendimento ' + p1 + ' no WhatsApp sem concluir: Faltou documento do cliente · Falta o extrato de novembro do Sicoob');
+    const depois = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    verdade('o "5" depois não vira nota: é o menu de novo', sock.mandadas.length > depois && ultimo() !== W.obrigadoPelaNota(5));
+    // "Outro": a explicação é o porquê
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    const p2 = doc().atendimento.protocolo;
+    await Z.atenderAcao({ acao: 'encerrar', resultado: 'nao-concluido', porQue: 'outro', explicacao: 'A Junta Comercial está em greve', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    igual('"Outro": o cliente lê a explicação como o porquê', [p2 !== p1, ultimo()], [true, 'Encerramos o atendimento *nº ' + p2 + '* sem concluir. A Junta Comercial está em greve. Se precisar, é só mandar *menu* para abrir um novo.']);
   }
 
   // ---------- 2c5. a transferência do desenho aprovado (21/12/2026): dona, mesmo setor, Ciente, Devolver e o prazo de aceite ----------
@@ -437,7 +466,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto(CELULAR_DO_TESTE, '5'));
     igual('um número solto não é opção do menu', sock.mandadas.length - antes, 0);
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
-    verdade('pediu o menu: o menu vem', sock.mandadas.length - antes === 1 && /Falar com o Contábil/.test(String(sock.mandadas[sock.mandadas.length - 1].text)));
+    verdade('pediu o menu: o menu vem', sock.mandadas.length - antes === 1 && /Falar sobre balancete/.test(String(sock.mandadas[sock.mandadas.length - 1].text)));
     await Z.receber(texto(CELULAR_DO_TESTE, '5'));
     igual('e falar com o setor não abre protocolo novo', [doc().atendimento.protocolo, doc().atendimento.status], [p1, 'encerrado']);
     verdade('o cliente recebe o aviso de antes, sem número', !/atendimento \*nº/.test(String(sock.mandadas[sock.mandadas.length - 1].text)));
@@ -644,6 +673,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('modo escrever: o PC devolve o texto do Claude para a nuvem conferir', [modoVisto, db._docs.get('whatsappInterpretacoes/p3').status, db._docs.get('whatsappInterpretacoes/p3').saida], ['escrever', 'feito', '{"resposta": "Oi!", "documentos": [], "equipe": false}']);
     const escrever = C.argumentos('escrever');
     verdade('o Claude que escreve também roda sem ferramenta, com as instruções de escrever', escrever[escrever.indexOf('--tools') + 1] === '' && escrever[escrever.indexOf('--system-prompt') + 1] === W.INSTRUCOES_DO_ESCRITOR);
+    // o jeito de escrever (21/12/2026): nas instruções do PC, antes do formato (o JSON continua por último)
+    const prompt = escrever[escrever.indexOf('--system-prompt') + 1];
+    verdade('o jeito do escritório entra antes do formato, e o JSON segue por último', prompt.includes('JEITO DE ESCREVER') && prompt.indexOf('JEITO DE ESCREVER') < prompt.lastIndexOf('Responda SÓ com uma linha de JSON') && prompt.split('\n').pop().startsWith('Responda SÓ com uma linha de JSON'));
   }
 
   // ---------- 6f2. as informações e os documentos novos para o Claude (certidões, pendências, honorários) ----------
@@ -961,7 +993,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const [menu] = enquetes();
     verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Toque numa opção* na enquete abaixo 👇') && !sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
     igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name.endsWith('O que você precisa?') && menu.poll.name.includes('atendimento de'), menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
-      [true, ['1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos do DP (folha, recibos, férias)', '4️⃣ Falar com o Fiscal (notas, impostos, certidões)', '5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)', '6️⃣ Falar com o DP (admissão, férias, rescisão)', '0️⃣ Encerrar'], 1, 2]);
+      [true, ['1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos dos funcionários (folha, holerites, férias)', '4️⃣ Falar sobre notas fiscais (impostos, guias, certidões)', '5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)', '6️⃣ Falar sobre funcionários (admissão, férias, rescisão)', '0️⃣ Encerrar'], 1, 2]);
     igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: menu.poll.name, opcoes: menu.poll.values, varias: false });
     // o voto: vale como o 2 digitado (o boleto)
     let antes = sock.mandadas.length;
@@ -971,7 +1003,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: 2️⃣ Boleto de honorários');
     // o voto trocado (21/12/2026: vale só o primeiro toque): só o lembrete de mandar menu, sem abrir nada
     antes = sock.mandadas.length;
-    await Z.receber(votar(menu, ['5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)']));
+    await Z.receber(votar(menu, ['5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)']));
     await pausa();
     igual('o voto trocado não vale: só o lembrete', [sock.mandadas.slice(antes).map(m => m.text && m.text.includes('Você já escolheu *2️⃣ Boleto de honorários*')), W.lerAtendimento(doc().atendimento)], [[true], null]);
     // o Contábil pelo número digitado abre o protocolo (o resto do teste conta com ele)
@@ -1409,6 +1441,37 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a IA ' + (responde ? 'responde o cliente e tira a espera' : 'não respondeu: a espera continua'), [sock.mandadas.map(m => m.text), db._docs.get('solicitacoesEmail/' + id).esperaDe, /não respondeu/.test(erro)],
       responde ? [['RG, CPF e carteira de trabalho.'], [], false] : [[], ['u1'], true]);
     if (responde) verdade('a pergunta vai com a liberação da equipe', JSON.stringify(perguntasAoClaude).includes('A EQUIPE LEU ESTA PERGUNTA'));
+  }
+  // ---------- a base de conhecimento (21/12/2026): o caso real da carta de balanço ----------
+  for (const pergunta of ['o que preciso para lancar a carta de balanco 2026?', 'qual o prazo do alvará dos bombeiros?']) {
+    const { db } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: pergunta, em: '2026-12-21T12:00:00.000Z' }, { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' }), { esperaDe: ['u1'] }));
+    saidaDoClaude = () => '{"resposta": "Vou confirmar isso para você.", "documentos": [], "equipe": ["' + pergunta + '"], "setor": "fiscal", "chamado": null}';
+    let erro = '';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(e => { erro = e.message; });
+    await new Promise(ok => setTimeout(ok, 20));
+    if (erro) console.log('   (a IA: ' + erro + ')');
+    const p = String(perguntasAoClaude[perguntasAoClaude.length - 1] || '');
+    verdade('a pergunta ao Claude leva a regra dura (' + pergunta + ')', p.includes(W.REGRA_DO_SABER) && p.includes('A EQUIPE LEU ESTA PERGUNTA') && !p.includes('orientação geral'));
+    if (pergunta.includes('carta')) verdade('e o item aprovado da carta de balanço, com o conteúdo certo', p.includes('[Fiscal] Quando perguntam: carta de balanço') && p.includes('até 10/01 do ano seguinte') && p.includes('declaração de inventário'));
+    else verdade('sem item aprovado sobre o assunto, a pergunta diz isso (e a regra manda confirmar e passar à equipe)', p.includes('(nada aprovado sobre este assunto)') && !p.includes('Quando perguntam: alvará'));
+  }
+  {
+    // o rascunho não vai; aprovado na tela, vai; a Legislação do DP entra nas perguntas de DP
+    const alvara = W.SABER_INICIAL.find(i => i.id === 'alvara');
+    const { db } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' }, { saberDoTeste: { itens: [Object.assign({}, alvara, { aprovado: true })] } });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    const PADARIA = { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' };
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: 'preciso do alvará dos bombeiros', em: '2026-12-21T12:00:00.000Z' }, PADARIA), { esperaDe: ['u1'] }));
+    saidaDoClaude = () => '{"resposta": "Certo.", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
+    verdade('o item aprovado na tela vai na pergunta', String(perguntasAoClaude[perguntasAoClaude.length - 1]).includes('Quando perguntam: alvará'));
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: 'quantos dias de férias o funcionário tem direito?', em: '2026-12-21T12:05:00.000Z' }, PADARIA), { esperaDe: ['u1'] }));
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
+    verdade('a Legislação do DP entra na pergunta de férias', String(perguntasAoClaude[perguntasAoClaude.length - 1]).includes('• Legislação do DP — '));
   }
   {
     // 19/12/2026: com o protocolo aberto, "Passar para a IA" devolve a conversa ao robô: a resposta seguinte do cliente vai ao Claude

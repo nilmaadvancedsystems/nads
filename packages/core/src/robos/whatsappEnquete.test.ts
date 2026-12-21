@@ -16,8 +16,8 @@ describe('o menu e a nota como enquete (21/12/2026)', () => {
     expect(e?.enquete.pergunta).toContain('atendimento de Padaria Boa LTDA.');
     expect(e?.enquete.pergunta.endsWith('O que você precisa?')).toBe(true);
     expect(e?.enquete.opcoes).toEqual([
-      { rotulo: '1️⃣ Guias do mês', digita: '1' }, { rotulo: '2️⃣ Boleto de honorários', digita: '2' }, { rotulo: '3️⃣ Documentos do DP (folha, recibos, férias)', digita: '3' },
-      { rotulo: '4️⃣ Falar com o Fiscal (notas, impostos, certidões)', digita: '4' }, { rotulo: '5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)', digita: '5' }, { rotulo: '6️⃣ Falar com o DP (admissão, férias, rescisão)', digita: '6' }, { rotulo: '0️⃣ Encerrar', digita: '0' },
+      { rotulo: '1️⃣ Guias do mês', digita: '1' }, { rotulo: '2️⃣ Boleto de honorários', digita: '2' }, { rotulo: '3️⃣ Documentos dos funcionários (folha, holerites, férias)', digita: '3' },
+      { rotulo: '4️⃣ Falar sobre notas fiscais (impostos, guias, certidões)', digita: '4' }, { rotulo: '5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)', digita: '5' }, { rotulo: '6️⃣ Falar sobre funcionários (admissão, férias, rescisão)', digita: '6' }, { rotulo: '0️⃣ Encerrar', digita: '0' },
     ]);
     // o "não entendi" com o menu embaixo
     const n = enqueteDoTexto(TEXTO_NAO_ENTENDI + '\n\n' + textoDoMenu(EMPRESA, 0));

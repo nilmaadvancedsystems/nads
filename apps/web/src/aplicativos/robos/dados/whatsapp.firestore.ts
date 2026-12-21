@@ -5,6 +5,8 @@
 //                          confere que é admin) e 'whatsapp' (a mensagem de teste para o número do escritório)
 //   config/whatsapp        as chaves (27/11/2026): a regra geral de config deixa a equipe ler e só o admin gravar; lidas uma
 //                          vez quando a aba abre (o robô é quem escuta)
+//   config/whatsappSaber   a base de conhecimento da IA (21/12/2026): um documento só, lido quando a tela abre; só o admin
+//                          grava (a regra geral de config); o robô da nuvem é quem escuta
 //   solicitacoesEmail      as conversas (28/11/2026): um documento por número (whatsapp-conversa-<número>, com ultimaEm),
 //                          ao vivo só enquanto a aba Conversas está aberta, até 40; a resposta da equipe é um pedido
 //                          tipo 'whatsapp' (origem 'conversa'), como o teste
@@ -101,6 +103,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     },
     async gravarChaves(c, por) {
       await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()));
+    },
+    async saber() {
+      const s = await getDoc(doc(db, 'config', r.DOC_DO_SABER));
+      return r.lerSaber(s.exists() ? s.data() : null);
+    },
+    async gravarSaber(itens, por) {
+      await setDoc(doc(db, 'config', r.DOC_DO_SABER), r.saberParaGravar(itens, por || 'nads', new Date().toISOString()));
     },
     ouvirConversas(aoMudar, aoErrar, quantas = MAX_CONVERSAS) {
       const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(quantas));

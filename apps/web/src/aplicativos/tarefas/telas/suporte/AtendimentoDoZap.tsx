@@ -16,6 +16,8 @@ import { IconeDoZap } from './IconeDoZap';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
+/** quem já pode passar para a IA pelo menu ⋮: a conversa de um contato registrado (não grupo, não nova) */
+export const podeIa = (c: Pick<Aberta, 'grupo' | 'nova' | 'registrada'>): boolean => !c.grupo && !c.nova && !!c.registrada;
 export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver';
 
 /** A faixa embaixo do topo da conversa: "Contábil · Felipe", o protocolo e, se o pedido é desta pessoa, o Aceitar. */
@@ -28,6 +30,8 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
       <span className="zap-protocolo-selo">{a.nome}</span>
       <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}</b><small>{situacao} · desde {a.desde}</small></span>
       {a.paraMim && <button type="button" className="zap-protocolo-aceitar" onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
+      {/* 21/12/2026, o dono: "coloca o botão de passar pra IA mais facilmente aqui" (o mesmo do menu ⋮, para o contato registrado) */}
+      {podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
       {a.devolverPara && <BotaoDoZap icone="voltar" rotulo={'Devolver para ' + a.devolverPara} onClick={() => abrir('devolver')} />}
       <BotaoDoZap icone="encaminhar" rotulo="Transferir atendimento" onClick={() => abrir('transferir')} />
       <BotaoDoZap icone="tique" rotulo="Encerrar atendimento" onClick={() => abrir('encerrar')} />
@@ -100,22 +104,40 @@ function Devolver({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () 
   );
 }
 
-/** Encerrar: concluído ou "não deu para concluir" (21/12/2026), com o motivo só para a equipe. */
+/**
+ * Encerrar: concluído ou "não deu para concluir" (21/12/2026). Sem concluir, o motivo é obrigatório e vai ao cliente com a
+ * explicação (o dono: "quero opções de recusar do porquê o atendimento não foi concluído e que seja enviado para o cliente").
+ */
 function Encerrar({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   const [concluido, setConcluido] = useState(true);
-  const [motivo, setMotivo] = useState('');
+  const [porQue, setPorQue] = useState<robos.PorQueSemConcluir | ''>('');
+  const [explicacao, setExplicacao] = useState('');
+  const outro = porQue === 'outro';
   return (
-    <Caixa titulo="Encerrar atendimento" fechar={fechar} botao={concluido ? 'Encerrar' : 'Encerrar sem concluir'} pronto enviar={() => { vm.encerrarAtendimento(concluido ? undefined : { motivo }); fechar(); }}>
+    <Caixa titulo="Encerrar atendimento" fechar={fechar} botao={concluido ? 'Encerrar' : 'Encerrar sem concluir'} pronto={concluido || robos.semConcluirPronto(porQue, explicacao)}
+      enviar={() => { if (!concluido && !porQue) return; vm.encerrarAtendimento(concluido || !porQue ? undefined : { porQue, explicacao }); fechar(); }}>
       <p className="zap-pix-dica">O atendimento <b>nº {c.atendimento?.protocolo}</b> ({c.atendimento?.nome}) será encerrado.</p>
-      <div className="zap-transferir-setores" role="radiogroup" aria-label="Como terminou">
+      <div className="zap-transferir-setores dois" role="radiogroup" aria-label="Como terminou">
         <button type="button" role="radio" aria-checked={concluido} onClick={() => setConcluido(true)}>Concluído</button>
         <button type="button" role="radio" aria-checked={!concluido} onClick={() => setConcluido(false)}>Não deu para concluir</button>
       </div>
       {concluido
         ? <p className="zap-pix-dica">O cliente recebe a mensagem de encerramento e, se a pesquisa estiver ligada, a pergunta da nota.</p>
         : <>
-            <label htmlFor="zap-motivo-encerrar" className="zap-caixinha"><small>Motivo (opcional, só a equipe vê)</small><input id="zap-motivo-encerrar" type="text" autoFocus autoComplete="off" maxLength={robos.MAX_MOTIVO_DA_EQUIPE} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
-            <p className="zap-pix-dica">O cliente recebe que não conseguimos concluir por aqui, sem a pergunta da nota.</p>
+            <div className="zap-transferir-pessoas motivos" role="radiogroup" aria-label="Por que não deu para concluir">
+              {robos.MOTIVOS_SEM_CONCLUIR.map(m => (
+                <button key={m.valor} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={porQue === m.valor} onClick={() => setPorQue(m.valor)}>
+                  <span className="zap-transferir-nome">{m.rotulo}</span><span className="zap-transferir-marca" aria-hidden />
+                </button>
+              ))}
+            </div>
+            <label htmlFor="zap-explicacao-encerrar" className="zap-caixinha">
+              <small>Explicação para o cliente{outro ? '' : ' (opcional)'}</small>
+              <textarea id="zap-explicacao-encerrar" rows={2} style={{ minHeight: 64 }} autoComplete="off" maxLength={robos.MAX_EXPLICACAO_AO_CLIENTE} value={explicacao} onChange={e => setExplicacao(e.target.value)} />
+            </label>
+            <p className="zap-pix-dica">{porQue
+              ? <>O cliente recebe, sem a pergunta da nota: “{robos.textoDoEncerrado(c.atendimento?.protocolo || '', 'equipe', 'nao-concluido', { porQue, explicacao: explicacao || (outro ? '…' : '') }).replace(/\*/g, '')}”</>
+              : 'Escolha o motivo: ele vai ao cliente junto com a explicação, sem a pergunta da nota.'}</p>
           </>}
     </Caixa>
   );

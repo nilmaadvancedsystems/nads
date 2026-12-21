@@ -4,12 +4,14 @@ import { robos } from '@nads/core';
 import { Interruptor } from '@nads/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { FormDoPix } from '../suporte/AnexosDoZap';
+import { tocarAviso } from '../suporte/gravador';
+import { BaseDaIa } from './BaseDaIa';
 import { BotaoDoZap, FotoDoCliente } from '../suporte/BasicosDoZap';
 import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
 import { limparAtalho, MAX_ATALHO, MAX_RESPOSTAS, MAX_TEXTO_DA_RESPOSTA } from '../suporte/respostasRapidas';
 import { BALOES, classesDoZap, PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
-export type ParteDaConfig = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'atalhos' | 'ajuda';
+export type ParteDaConfig = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'saber' | 'atalhos' | 'ajuda';
 type Parte = ParteDaConfig;
 const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; detalhe: string }[] = [
   { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Balão, papel de parede, letra' },
@@ -17,6 +19,8 @@ const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; de
   { parte: 'notificacoes', icone: 'sino', nome: 'Notificações', detalhe: 'Avisos de mensagem, som' },
   { parte: 'pagamentos', icone: 'pix', nome: 'Pagamentos', detalhe: 'Sua chave Pix' },
   { parte: 'rapidas', icone: 'conversa', nome: 'Respostas rápidas', detalhe: 'Textos prontos, com /' },
+  // 21/12/2026: o que a IA pode explicar ao cliente (só o aprovado)
+  { parte: 'saber', icone: 'ia', nome: 'Base de conhecimento da IA', detalhe: 'O que a IA pode responder' },
   { parte: 'atalhos', icone: 'teclado', nome: 'Atalhos do teclado', detalhe: 'Ações rápidas' },
   { parte: 'ajuda', icone: 'ajuda', nome: 'Ajuda', detalhe: 'Como funciona no nads' },
 ];
@@ -95,7 +99,9 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
       <div className="zap-cartao">
         <Chave nome="Avisos de mensagem" detalhe="No canto da tela, quando um cliente espera você" ligado={prefs.avisos} mudar={() => mudarPrefs({ avisos: !prefs.avisos })} />
         {prefs.avisos && <><Chave nome="Mostrar o texto" detalhe="Desligado, aparece só o nome do cliente" ligado={prefs.previa} mudar={() => mudarPrefs({ previa: !prefs.previa })} />
-          <Chave nome="Som" ligado={prefs.som} mudar={() => mudarPrefs({ som: !prefs.som })} /></>}
+          <Chave nome="Som" ligado={prefs.som} mudar={() => mudarPrefs({ som: !prefs.som })} />
+          {/* 21/12/2026: ouvir o toque da mensagem nova (o "plin plin" parecido com o do WhatsApp) */}
+          {prefs.som && <button type="button" className="zap-opcao" onClick={tocarAviso}><span>Ouvir o som</span><IconeDoZap nome="tocar" /></button>}</>}
       </div>
     );
   }
@@ -106,6 +112,7 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
     ) : <FormDoPix vm={vm} />;
   }
   if (parte === 'rapidas') return <RespostasRapidas vm={vm} />;
+  if (parte === 'saber') return <BaseDaIa />;
   if (parte === 'atalhos') return <div className="zap-cartao">{ATALHOS.map(([nome, teclas]) => <div key={nome} className="zap-opcao"><span>{nome}</span><span className="zap-teclas">{teclas.split(' ').map(t => <kbd key={t}>{t}</kbd>)}</span></div>)}</div>;
   return (
     <div className="zap-cartao zap-ajuda">

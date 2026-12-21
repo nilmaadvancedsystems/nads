@@ -8,14 +8,29 @@ export function salvarLink(url: string, nome: string): void {
   a.click();
 }
 
-/** o toque curto da mensagem nova; o navegador só deixa depois do primeiro clique na página */
+/**
+ * O toque da mensagem nova; o navegador só deixa depois do primeiro clique na página. 21/12/2026 ("quero o som da notificação
+ * como no WhatsApp"): dois "plins" curtos e redondos, subindo, como o do WhatsApp (feito aqui, não o arquivo de som deles).
+ */
 export function tocarAviso(): void {
-  const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
-  o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1175, t + 0.11);
-  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-  o.connect(g).connect(c.destination);
-  o.onended = () => { void c.close(); };
-  o.start(t); o.stop(t + 0.36);
+  const c = new AudioContext(), t = c.currentTime;
+  const filtro = c.createBiquadFilter();
+  filtro.type = 'lowpass'; filtro.frequency.value = 3200;
+  filtro.connect(c.destination);
+  const plin = (freq: number, em: number, volume: number) => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq * 0.94, t + em);
+    o.frequency.exponentialRampToValueAtTime(freq, t + em + 0.025);
+    g.gain.setValueAtTime(0.0001, t + em);
+    g.gain.exponentialRampToValueAtTime(volume, t + em + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + em + 0.16);
+    o.connect(g).connect(filtro);
+    o.start(t + em); o.stop(t + em + 0.18);
+    return o;
+  };
+  plin(1046.5, 0, 0.16);
+  plin(1568, 0.085, 0.13).onended = () => { void c.close(); };
 }
 
 /** a conversa exportada, num arquivo de texto */

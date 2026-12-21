@@ -82,6 +82,22 @@ let ultimoEnvio = 0;
 let rastreio = {};
 let chaves = Object.assign({}, W.CHAVES_DESLIGADAS);
 let pararChaves = null;
+// a base de conhecimento da IA (21/12/2026): config/whatsappSaber escutado (um documento: uma leitura por mudança; sem ele, o
+// rascunho do core, onde só a carta de balanço vem aprovada) e a Legislação do DP (legislacaoDp, ~30 documentos), lida ao
+// ligar e depois 1 vez por dia: ~30 leituras/dia, menos que ouvir (o onSnapshot relê tudo a cada reconexão)
+let saber = W.lerSaber(null);
+let legislacao = W.legislacaoDoDp([]);
+let pararSaber = null;
+let relogioDaLegislacao = null;
+const LEGISLACAO_VALE_MS = 24 * 3600000;
+async function lerALegislacao() {
+  if (!st || !st.db) return;
+  try {
+    const s = await st.db.collection('legislacaoDp').get();
+    legislacao = W.legislacaoDoDp(s.docs.map(d => Object.assign({}, d.data(), { id: d.id })));
+    st.log('whatsapp: legislação do DP lida (' + legislacao.length + ' assuntos, ' + s.size + ' do banco)');
+  } catch (err) { st.log('whatsapp: não li a legislação do DP (fica a de antes):', err.message); }
+}
 let conversas = {};
 let atendimentos = {};
 /**
@@ -501,6 +517,14 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     log('whatsapp: chaves ' + (ligadas.length ? ligadas.join(', ') : 'todas desligadas'));
     if (antes !== JSON.stringify([chaves.liberado, chaves.numerosDeTeste])) gravarEstado(estado);
   }, err => log('whatsapp: não li as chaves (ficam como estavam):', err.message));
+  if (pararSaber) { try { pararSaber(); } catch (e) { /* segue */ } }
+  pararSaber = db.collection('config').doc(W.DOC_DO_SABER).onSnapshot(s => {
+    saber = W.lerSaber(s.exists ? s.data() : null);
+    log('whatsapp: base de conhecimento com ' + saber.filter(i => i.aprovado).length + ' item(ns) aprovado(s)');
+  }, err => log('whatsapp: não li a base de conhecimento (fica a de antes):', err.message));
+  lerALegislacao();
+  clearInterval(relogioDaLegislacao);
+  relogioDaLegislacao = setInterval(() => { lerALegislacao(); }, LEGISLACAO_VALE_MS);
   pararContatos = db.collection('solicitacoesEmail').where('tipo', '==', W.TIPO_DO_CONTATO).onSnapshot(s => trocarContatos(new Map(s.docs.map(d => [d.id, W.lerContato(d.data())]))),
     err => log('whatsapp: não li os contatos:', err.message));
   if (temSessao()) conectar(false).catch(falhou);
@@ -511,6 +535,8 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
 function pararWhatsapp() {
   if (pararContatos) { try { pararContatos(); } catch (e) { /* segue */ } pararContatos = null; }
   if (pararChaves) { try { pararChaves(); } catch (e) { /* segue */ } pararChaves = null; }
+  if (pararSaber) { try { pararSaber(); } catch (e) { /* segue */ } pararSaber = null; }
+  clearInterval(relogioDaLegislacao); relogioDaLegislacao = null;
   clearInterval(relogioDosAvisos); relogioDosAvisos = null;
   clearInterval(relogioDasRespostas); relogioDasRespostas = null;
   pararSocket();
@@ -1697,7 +1723,13 @@ async function mudarOAtendimento(p, c) {
     return;
   }
   // sem concluir (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar")
-  const fim = p.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', motivoDaEquipe: String(p.motivo || '').trim().slice(0, W.MAX_MOTIVO_DA_EQUIPE) } : undefined;
+  // 21/12/2026 ("quero opções de recusar do porquê o atendimento não foi concluído e que seja enviado para o cliente"): o motivo
+  // escolhido e a explicação vão ao cliente; o `motivo` livre (a tela velha) continua só para a equipe
+  const fim = p.resultado === 'nao-concluido'
+    ? W.MOTIVOS_SEM_CONCLUIR.some(m => m.valor === p.porQue)
+      ? { resultado: 'nao-concluido', porQue: p.porQue, explicacao: String(p.explicacao || '').trim().slice(0, W.MAX_EXPLICACAO_AO_CLIENTE) }
+      : { resultado: 'nao-concluido', motivoDaEquipe: String(p.motivo || '').trim().slice(0, W.MAX_MOTIVO_DA_EQUIPE) }
+    : undefined;
   await encerrarOAtendimento(id, c, a, agora, por, 'equipe', undefined, fim);
 }
 
@@ -1752,7 +1784,7 @@ async function mudarOFrequente(p, c) {
  * A tarefa do Início acompanha o protocolo (10/12/2026, "ta chamando sempre a mesma pessoa"): passa para quem cuida agora
  * (`uid`) ou conclui com o encerramento (`encerradoPor`). Sem a tarefa, ou com erro, nada: o atendimento não depende dela.
  */
-async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '', semConcluir = false }) {
+async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '', semConcluir = false, porQue = '' }) {
   if (!chaves.tarefaDaEquipe) return;
   try {
     const ref = st.db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoProtocolo(protocolo));
@@ -1763,7 +1795,7 @@ async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor =
     if (encerradoPor) {
       if (t.status === 'concluida' || t.status === 'cancelada') return;
       // a resposta já foi pela conversa, e a nota é a do protocolo: a tarefa concluída não manda mais nada ao cliente
-      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp' + (semConcluir ? ' sem concluir' : '')) });
+      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp' + (semConcluir ? ' sem concluir' + (porQue ? ': ' + porQue : '') : '')) });
       return;
     }
     const u = (await equipeDoNads()).find(x => x.uid === uid);
@@ -1791,7 +1823,7 @@ async function aceitarSemAvisar(id, uid, nome) {
 
 /**
  * Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. `fim` (21/12/2026):
- * { resultado: 'nao-concluido', motivoDaEquipe } encerra sem concluir: outra mensagem ao cliente e sem a nota. `calado`: nada ao
+ * { resultado: 'nao-concluido', porQue, explicacao } encerra sem concluir: a mensagem com o motivo ao cliente e sem a nota. `calado`: nada ao
  * cliente (o atendimento frequente ligado com o protocolo aberto).
  */
 async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim, calado) {
@@ -1810,11 +1842,11 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim
   for (const n of daPessoa) { delete atendimentos[n].pessoa; delete atendimentos[n].protocolo; }
   if (daPessoa.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
   const semConcluir = !!fim && fim.resultado === 'nao-concluido';
-  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô', semConcluir });
+  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô', semConcluir, porQue: semConcluir ? W.porQueParaAEquipe(fim) : '' });
   st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + (semConcluir ? ', sem concluir' : '') + ')');
   const pode = estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
   if (!pode || calado) return;
-  await emOrdem(() => enviar(c.numero, { text: W.textoDoEncerrado(a.protocolo, motivo, semConcluir ? 'nao-concluido' : 'concluido') }, true));
+  await emOrdem(() => enviar(c.numero, { text: W.textoDoEncerrado(a.protocolo, motivo, semConcluir ? 'nao-concluido' : 'concluido', semConcluir ? fim : undefined) }, true));
   if (motivo === 'equipe' && chaves.avaliacao && !semConcluir) {
     const empresa = String(c.empresa || '');
     await emOrdem(() => enviar(c.numero, { text: W.perguntaDaAvaliacao(empresa) }, true));
@@ -2147,7 +2179,9 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
     }));
   }
   const historico = (guardada && guardada.historico) || [];
-  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe })).catch(() => null);
+  // o que o escritório aprovou sobre o assunto (21/12/2026): só isso a IA pode explicar
+  const trechos = W.saberParecido(r.texto, saber, legislacao);
+  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
   // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
@@ -2529,7 +2563,10 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste }) {
+function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste, saberDoTeste, legislacaoDoTeste }) {
+  // a base de conhecimento (21/12/2026): sem nada, o rascunho do core (só a carta de balanço aprovada) e a legislação do core
+  saber = W.lerSaber(saberDoTeste || null);
+  legislacao = W.legislacaoDoDp(legislacaoDoTeste || []);
   contatos = new Map((contatosDoTeste || []).map(c => [W.idDoContato(c.numero), c]));
   contatosLidos = false;
   tiquesDasConversas.clear();

@@ -24,7 +24,7 @@ export { aplicarTabelasCompactas, definirLateralOculta, definirTabelasCompactas,
 export { assinarGavetaComRecursos, definirGavetaComRecursos, gavetaComRecursos } from './gaveta';
 export { iniciarContinuidade, atualizarSemPerder, estamosAtualizando } from './continuidade';
 export { origemConfiavel, origemDoPai, useAbasParaAEtapa, useAlturaNaEtapa, useFerramentaNaEtapa, type AbaDaEtapa } from './etapa';
-export { fundoSuaveDoBanco, LogoBanco, LogoDrive, LogoEcontador, LogoExcel, LogoFgts, LogoGmail, LogoGovernoMinas, LogoInss, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped, LogoSci, LogoSciReport, LogoSimplesNacional, LogoWhatsApp, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma } from './logos';
+export { fundoSuaveDoBanco, LogoBanco, LogoDrive, LogoEcontador, LogoExcel, LogoFgts, LogoGmail, LogoGovernoMinas, LogoInss, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped, LogoSci, LogoSciReport, LogoSimplesNacional, LogoWhatsApp, LogoNadszap, IconeNadsVermelho, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma } from './logos';
 export { AberturaN } from './abertura';
 export { RoscaComLegenda, BarrasEmColuna, AnelDeContagem, CartaoComAnel, MapaDeCalor, Variacao, type FatiaDaRosca, type ColunaDasBarras, type TomDoPainel } from './paineis';
 export { destacarNaTela } from './destaque';

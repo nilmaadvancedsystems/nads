@@ -38,6 +38,8 @@ const ASSUNTOS: readonly [SetorQueResponde, RegExp][] = [
 /** O setor do assunto que o cliente escreveu (null = não dá para saber, ou fala de mais de um). */
 export function setorDoAssunto(t: string): SetorQueResponde | null {
   const limpo = chave(t).replace(/[^a-z0-9]+/g, ' ');
+  // a carta de balanço é do Fiscal, não do Contábil (21/12/2026, o dono: "carta de balanço é com o Fiscal")
+  if (/\bcartas? (de )?balancos?\b/.test(limpo)) return 'fiscal';
   const achou = ASSUNTOS.filter(([s, r]) => r.test(limpo) || (s === 'fiscal' && /\bDAS\b/.test(t))).map(([s]) => s);
   return achou.length === 1 ? achou[0] : null;
 }

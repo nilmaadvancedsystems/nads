@@ -76,7 +76,8 @@ export function paraAIa(mensagens: readonly FalaGuardada[]): { pergunta: string;
 }
 
 /** A linha que libera a orientação geral, só quando alguém da equipe passou a pergunta (vai antes da mensagem do cliente). */
-export const A_EQUIPE_PEDIU = 'A EQUIPE LEU ESTA PERGUNTA E PEDIU QUE VOCÊ RESPONDA: nesta resposta você pode dar orientação geral de contabilidade, fiscal e departamento pessoal (ex.: os documentos para registrar um funcionário), em até 12 linhas curtas. Não invente valores, alíquotas, datas nem prazos. Respondida a dúvida, deixe "equipe": [] e "chamado": null.';
+// 21/12/2026: sem a "orientação geral" (a IA inventou a carta de balanço): só com o SABER DO ESCRITÓRIO, como na REGRA DO ESCRITÓRIO
+export const A_EQUIPE_PEDIU = 'A EQUIPE LEU ESTA PERGUNTA E PEDIU QUE VOCÊ RESPONDA: responda a dúvida com o SABER DO ESCRITÓRIO e as informações da empresa, em poucas frases curtas, sem listas (o JEITO DE ESCREVER vale aqui também); a REGRA DO ESCRITÓRIO continua valendo (sem o saber sobre o assunto, diga que vai confirmar e ponha o assunto em "equipe"). Não invente valores, alíquotas, datas nem prazos. Respondida a dúvida, deixe "equipe": [] e "chamado": null.';
 
 
 /** Quem a conversa espera depois de mais uma mensagem: a resposta da equipe tira a espera. */

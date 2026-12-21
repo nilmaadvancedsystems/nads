@@ -4,7 +4,7 @@
 // com a cor e as iniciais da marca (simplificado — trocar pelo logo de verdade quando tiver o arquivo).
 /// <reference types="vite/client" />
 import { useId } from 'react';
-import { Icone } from './icones';
+import { CAMINHO_N, Icone } from './icones';
 
 /**
  * Os logos originais (as imagens que o Vitor mandou, 29/09/2026), na pasta logos-bancos/: nome do arquivo = a
@@ -395,4 +395,53 @@ const COR_DA_MARCA: Record<string, string> = {
 export function fundoSuaveDoBanco(marca: string): string | undefined {
   const cor = COR_DA_MARCA[marca];
   return cor ? 'color-mix(in srgb, ' + cor + ' ' + (marca === 'banco-do-brasil' ? 30 : 16) + '%, var(--surface))' : undefined;
+}
+
+/**
+ * O Nadszap (21/12/2026, o desenho que o dono mandou, nos temas claro e escuro): o balão vermelho de cantos redondos, com a
+ * pontinha embaixo à direita, e o N do nads em branco (a segunda perna clareando do rosa para o branco). No escuro o vermelho
+ * é mais vivo; no claro, mais fechado.
+ */
+export function LogoNadszap() {
+  const id = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="160 120 880 970" aria-hidden="true">
+      <defs>
+        <linearGradient id={id + 'b'} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: 'light-dark(#B4545C, #C9646B)' }} />
+          <stop offset=".45" style={{ stopColor: 'light-dark(#D7353D, #E84852)' }} />
+          <stop offset="1" style={{ stopColor: 'light-dark(#A3232C, #C42F38)' }} />
+        </linearGradient>
+        <linearGradient id={id + 'n'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F2C9CC" /><stop offset="1" stopColor="#FFFFFF" /></linearGradient>
+      </defs>
+      <path fill={'url(#' + id + 'b)'} d="M420 140H780A240 240 0 0 1 1020 380V660A240 240 0 0 1 780 900C820 975 880 1035 955 1070C830 1050 700 990 600 900H420A240 240 0 0 1 180 660V380A240 240 0 0 1 420 140Z" />
+      <svg x="421" y="228" width="358" height="585" viewBox="0 0 720 1176">
+        <path fill="#FFFFFF" d={CAMINHO_N} />
+        <path fill={'url(#' + id + 'n)'} transform="rotate(180 360 588)" d={CAMINHO_N} />
+      </svg>
+    </svg>
+  );
+}
+
+/**
+ * O N do nads em ícone de aplicativo (21/12/2026, o desenho que o dono mandou: "troca o N por esse vermelho e branco"): o
+ * quadrado vermelho de cantos redondos, em degradê na diagonal, e o N branco (a segunda perna clareando do rosa para o branco).
+ */
+export function IconeNadsVermelho() {
+  const id = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id={id + 'f'} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#97222A" /><stop offset=".5" stopColor="#D8323A" /><stop offset="1" stopColor="#9C222A" />
+        </linearGradient>
+        <linearGradient id={id + 'n'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F2C9CC" /><stop offset="1" stopColor="#FFFFFF" /></linearGradient>
+      </defs>
+      <rect width="100" height="100" rx="22" fill={'url(#' + id + 'f)'} />
+      <svg x="31" y="19" width="38" height="62" viewBox="0 0 720 1176">
+        <path fill="#FFFFFF" d={CAMINHO_N} />
+        <path fill={'url(#' + id + 'n)'} transform="rotate(180 360 588)" d={CAMINHO_N} />
+      </svg>
+    </svg>
+  );
 }

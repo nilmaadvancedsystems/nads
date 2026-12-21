@@ -146,6 +146,41 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(P.avisosDoProtocolo([ok], () => '')).toEqual([]);
   });
 
+  it('os motivos do sem concluir (21/12/2026): o cliente recebe o porquê e a explicação; a equipe lê o motivo; o antigo continua', () => {
+    const agora = new Date('2026-12-21T14:00:00Z');
+    const a = P.atendimentoAberto('2026-000123', 'fiscal', ['u2'], agora);
+    const txt = (porQue: P.PorQueSemConcluir, explicacao = '') => P.textoDoEncerrado('2026-000123', 'equipe', 'nao-concluido', { porQue, explicacao });
+    expect(P.MOTIVOS_SEM_CONCLUIR.map(m => m.valor)).toEqual(['documento', 'orgao-publico', 'fora-do-escritorio', 'cliente-sumiu', 'cliente-desistiu', 'outro']);
+    expect(txt('documento', 'Falta o extrato de novembro do Sicoob')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *faltou documento ou informação sua*. Falta o extrato de novembro do Sicoob. Quando tiver, é só mandar *menu* para abrir um novo.');
+    expect(txt('documento')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *faltou documento ou informação sua*. Quando tiver, é só mandar *menu* para abrir um novo.');
+    expect(txt('orgao-publico')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *o pedido depende de um órgão público (Receita, Prefeitura, Junta ou SEFAZ)*. Se precisar retomar depois, é só mandar *menu* para abrir um novo.');
+    expect(txt('fora-do-escritorio')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *esse não é um serviço que o escritório faz*. Para outro assunto, é só mandar *menu*.');
+    expect(txt('cliente-sumiu')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *não tivemos a sua resposta*. Se ainda precisar, é só mandar *menu* para abrir um novo.');
+    expect(txt('cliente-desistiu', 'Como combinado por telefone!')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir: *você pediu para cancelar*. Como combinado por telefone! Se mudar de ideia, é só mandar *menu* para abrir um novo.');
+    expect(txt('outro', 'A Junta está em greve')).toBe('Encerramos o atendimento *nº 2026-000123* sem concluir. A Junta está em greve. Se precisar, é só mandar *menu* para abrir um novo.');
+    // "Outro" sem a explicação não sai (a tela não deixa); se chegar assim, a frase geral
+    expect(txt('outro')).toBe(P.textoDoEncerrado('2026-000123', 'equipe', 'nao-concluido'));
+    expect([P.semConcluirPronto('', ''), P.semConcluirPronto('documento', ''), P.semConcluirPronto('outro', '  '), P.semConcluirPronto('outro', 'x')]).toEqual([false, true, false, true]);
+    // grava, relê e a equipe vê o motivo e a explicação
+    const fim = P.atendimentoEncerrado(a, agora, 'Ana Souza', 'equipe', { resultado: 'nao-concluido', porQue: 'documento', explicacao: '  Falta o extrato  ' });
+    expect([fim.resultado, fim.porQue, fim.explicacao, fim.motivoDaEquipe]).toEqual(['nao-concluido', 'documento', 'Falta o extrato', undefined]);
+    expect(P.lerAtendimento(JSON.parse(JSON.stringify(fim)))).toEqual(fim);
+    expect(P.avisosDoProtocolo([fim], () => '').map(x => x.texto)).toEqual(['11:00 · ✕ Ana encerrou o atendimento nº 2026-000123 sem concluir: Faltou documento do cliente · Falta o extrato']);
+    const outro = P.atendimentoEncerrado(a, agora, 'Ana', 'equipe', { resultado: 'nao-concluido', porQue: 'outro', explicacao: 'A Junta está em greve' });
+    expect(P.porQueParaAEquipe(outro)).toBe('A Junta está em greve');
+    expect(P.porQueParaAEquipe(P.atendimentoEncerrado(a, agora, 'Ana', 'equipe', { resultado: 'nao-concluido', porQue: 'cliente-sumiu' }))).toBe('Cliente não respondeu');
+    // a explicação até 300 letras; o motivo que não existe não é gravado
+    const longo = P.atendimentoEncerrado(a, agora, 'Ana', 'equipe', { resultado: 'nao-concluido', porQue: 'xyz' as P.PorQueSemConcluir, explicacao: 'a'.repeat(400) });
+    expect([longo.porQue, longo.explicacao?.length]).toEqual([undefined, P.MAX_EXPLICACAO_AO_CLIENTE]);
+    expect(P.lerAtendimento({ ...JSON.parse(JSON.stringify(fim)), porQue: 'inventado' })?.porQue).toBeUndefined();
+    // o antigo (só o texto livre) continua lido e mostrado; o concluído não tem porquê
+    const antigo = P.lerAtendimento({ protocolo: '2026-000099', setor: 'fiscal', status: 'encerrado', abertoEm: agora.toISOString(), responsaveis: [], passos: [], resultado: 'nao-concluido', motivoDaEquipe: 'falta a senha do portal' });
+    expect([antigo?.porQue, antigo && P.porQueParaAEquipe(antigo)]).toEqual([undefined, 'falta a senha do portal']);
+    expect(P.porQueParaAEquipe(P.atendimentoEncerrado(a, agora, 'Ana', 'equipe'))).toBe('');
+    // encerrar de novo limpa o porquê de antes
+    expect(P.atendimentoEncerrado(fim, agora, 'Ana', 'equipe').porQue).toBeUndefined();
+  });
+
   it('os 3 dias úteis (21/12/2026): seg–sex no horário de Brasília, o fim de semana conta da segunda', () => {
     const br = (iso: string) => Date.parse(iso + '-03:00');
     const em = (iso: string) => new Date(P.encerraSozinhoEm(br(iso))).toISOString();

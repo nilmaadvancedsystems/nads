@@ -46,6 +46,26 @@ export type MotivoDoEncerramento = 'equipe' | 'sem-resposta';
  */
 export type ResultadoDoEncerramento = 'concluido' | 'nao-concluido';
 
+/**
+ * Por que não deu para concluir (21/12/2026, o dono: "quero opções de recusar do porquê o atendimento não foi concluído e que
+ * seja enviado para o cliente"): a escolha é obrigatória e o cliente recebe a frase do motivo (`cliente`, em negrito) e a
+ * explicação, se houver; em 'outro' a explicação é obrigatória e é ela o motivo. `rotulo`: o que a equipe lê.
+ */
+export type PorQueSemConcluir = 'documento' | 'orgao-publico' | 'fora-do-escritorio' | 'cliente-sumiu' | 'cliente-desistiu' | 'outro';
+export const MOTIVOS_SEM_CONCLUIR: readonly { valor: PorQueSemConcluir; rotulo: string; cliente: string; fim: string }[] = [
+  { valor: 'documento', rotulo: 'Faltou documento do cliente', cliente: 'faltou documento ou informação sua', fim: 'Quando tiver, é só mandar *menu* para abrir um novo.' },
+  { valor: 'orgao-publico', rotulo: 'Depende de órgão público', cliente: 'o pedido depende de um órgão público (Receita, Prefeitura, Junta ou SEFAZ)', fim: 'Se precisar retomar depois, é só mandar *menu* para abrir um novo.' },
+  { valor: 'fora-do-escritorio', rotulo: 'Não é serviço do escritório', cliente: 'esse não é um serviço que o escritório faz', fim: 'Para outro assunto, é só mandar *menu*.' },
+  { valor: 'cliente-sumiu', rotulo: 'Cliente não respondeu', cliente: 'não tivemos a sua resposta', fim: 'Se ainda precisar, é só mandar *menu* para abrir um novo.' },
+  { valor: 'cliente-desistiu', rotulo: 'Cliente desistiu', cliente: 'você pediu para cancelar', fim: 'Se mudar de ideia, é só mandar *menu* para abrir um novo.' },
+  { valor: 'outro', rotulo: 'Outro motivo', cliente: '', fim: 'Se precisar, é só mandar *menu* para abrir um novo.' },
+];
+/** a explicação para o cliente (o que vai junto do motivo) */
+export const MAX_EXPLICACAO_AO_CLIENTE = 300;
+const ehPorQue = (v: unknown): v is PorQueSemConcluir => MOTIVOS_SEM_CONCLUIR.some(m => m.valor === v);
+/** O "Encerrar sem concluir" pode ir? Um motivo escolhido e, em "Outro", a explicação. */
+export const semConcluirPronto = (porQue: PorQueSemConcluir | '', explicacao: string): boolean => !!porQue && (porQue !== 'outro' || !!explicacao.trim());
+
 export interface PassoDoProtocolo {
   em: string;
   /**
@@ -88,8 +108,13 @@ export interface AtendimentoComProtocolo {
   encerradoEm?: string;
   encerradoPor?: string;
   motivo?: MotivoDoEncerramento;
-  /** encerrado sem concluir (21/12/2026) e o porquê, que fica só para a equipe */
+  /**
+   * encerrado sem concluir (21/12/2026): o motivo escolhido e a explicação, que o cliente também recebe. `motivoDaEquipe`: o
+   * texto livre dos primeiros (só a equipe via); só se lê, não se grava mais
+   */
   resultado?: 'nao-concluido';
+  porQue?: PorQueSemConcluir;
+  explicacao?: string;
   motivoDaEquipe?: string;
   passos: PassoDoProtocolo[];
   /** a pesquisa de satisfação do encerramento (1 a 5) e o comentário */
@@ -170,7 +195,11 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     ...(texto(passagem.nota) ? { passagem: { nota: texto(passagem.nota).slice(0, MAX_NOTA_DE_PASSAGEM), por: texto(passagem.por), em: texto(passagem.em), ...(passagem.devolvido === true ? { devolvido: true } : {}) } } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
     ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
-    ...(a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido' as const, ...(texto(a.motivoDaEquipe) ? { motivoDaEquipe: texto(a.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE) } : {}) } : {}),
+    ...(a.resultado === 'nao-concluido' ? {
+      resultado: 'nao-concluido' as const, ...(ehPorQue(a.porQue) ? { porQue: a.porQue } : {}),
+      ...(texto(a.explicacao) ? { explicacao: texto(a.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE) } : {}),
+      ...(texto(a.motivoDaEquipe) ? { motivoDaEquipe: texto(a.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE) } : {}),
+    } : {}),
     ...(Number(a.nota) >= 1 && Number(a.nota) <= 5 ? { nota: Math.trunc(Number(a.nota)) } : {}), ...(texto(a.comentario) ? { comentario: texto(a.comentario).slice(0, 300) } : {}),
   };
 }
@@ -274,17 +303,34 @@ export function nomeDoAtendimento(a: AtendimentoComProtocolo, nomeDe: (uid: stri
   return NOME_DO_SETOR[a.setor] + (nomeCurto(quem) ? ' · ' + nomeCurto(quem) : '');
 }
 
-/** o motivo do "não deu para concluir", curto */
+/** o motivo livre dos primeiros "não deu para concluir" (antes de 21/12/2026, os motivos prontos), curto */
 export const MAX_MOTIVO_DA_EQUIPE = 200;
 
-/** Encerrado pela equipe, ou sozinho depois de 3 dias úteis sem resposta do cliente; `fim`: sem concluir (21/12/2026), com o motivo. */
-export function atendimentoEncerrado(a: AtendimentoComProtocolo, agora: Date, por: string, motivo: MotivoDoEncerramento, fim?: { resultado: ResultadoDoEncerramento; motivoDaEquipe?: string }): AtendimentoComProtocolo {
+/** Como a equipe lê o porquê (21/12/2026): "Faltou documento… · a explicação"; "Outro", só a explicação; os antigos, o texto livre. */
+export function porQueParaAEquipe(a: Pick<AtendimentoComProtocolo, 'resultado' | 'porQue' | 'explicacao' | 'motivoDaEquipe'>): string {
+  if (a.resultado !== 'nao-concluido') return '';
+  const m = MOTIVOS_SEM_CONCLUIR.find(x => x.valor === a.porQue);
+  if (!m) return a.motivoDaEquipe || a.explicacao || '';
+  if (m.valor === 'outro') return a.explicacao || m.rotulo;
+  return m.rotulo + (a.explicacao ? ' · ' + a.explicacao : '');
+}
+
+/**
+ * Encerrado pela equipe, ou sozinho depois de 3 dias úteis sem resposta do cliente; `fim`: sem concluir (21/12/2026), com o
+ * motivo escolhido e a explicação ao cliente (`motivoDaEquipe`: o texto livre de antes, de quem ainda manda o pedido velho).
+ */
+export function atendimentoEncerrado(a: AtendimentoComProtocolo, agora: Date, por: string, motivo: MotivoDoEncerramento, fim?: { resultado: ResultadoDoEncerramento; porQue?: PorQueSemConcluir; explicacao?: string; motivoDaEquipe?: string }): AtendimentoComProtocolo {
   const em = agora.toISOString();
   const resto = { ...a };
   delete resto.resultado;
+  delete resto.porQue;
+  delete resto.explicacao;
   delete resto.motivoDaEquipe;
-  const porQue = texto(fim?.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE);
-  const semConcluir = fim?.resultado === 'nao-concluido' ? { resultado: 'nao-concluido' as const, ...(porQue ? { motivoDaEquipe: porQue } : {}) } : {};
+  const explicacao = texto(fim?.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE);
+  const livre = texto(fim?.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE);
+  const semConcluir = fim?.resultado === 'nao-concluido'
+    ? { resultado: 'nao-concluido' as const, ...(ehPorQue(fim.porQue) ? { porQue: fim.porQue } : {}), ...(explicacao ? { explicacao } : {}), ...(livre ? { motivoDaEquipe: livre } : {}) }
+    : {};
   return { ...resto, ...semConcluir, status: 'encerrado', encerradoEm: em, encerradoPor: por, motivo, passos: comPasso(a, { em, tipo: 'encerrado', setor: a.setor, por }) };
 }
 
@@ -364,7 +410,8 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
   return atendimentos.flatMap(a => a.passos.flatMap((p, i) => {
     const antes = a.passos[i - 1];
     if (p.tipo === 'encerrado' && a.resultado === 'nao-concluido' && i === a.passos.length - 1) {
-      return [comHora(p, '✕ ' + autor(p.por) + ' encerrou o atendimento nº ' + a.protocolo + ' sem concluir' + (a.motivoDaEquipe ? ': ' + a.motivoDaEquipe : ''))];
+      const porQue = porQueParaAEquipe(a);
+      return [comHora(p, '✕ ' + autor(p.por) + ' encerrou o atendimento nº ' + a.protocolo + ' sem concluir' + (porQue ? ': ' + porQue : ''))];
     }
     if (p.tipo === 'cobrado') {
       return [comHora(p, '⏰ Ninguém do ' + NOME_DO_SETOR[p.setor] + ' aceitou o nº ' + a.protocolo + ' em 30 min: ' + (nomes(p.para) ? 'avisamos ' + nomes(p.para) : 'avisamos os admins'))];
@@ -380,8 +427,21 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
 export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
   '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';
 
-/** O encerramento (a pesquisa de satisfação vai logo depois, quando ligada; sem concluir, não vai). */
-export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento, resultado: ResultadoDoEncerramento = 'concluido'): string {
+/** "a explicação" → "a explicação." (com o ponto final, se faltar) */
+const comPonto = (t: string) => (/[.!?…)]$/.test(t) ? t : t + '.');
+
+/**
+ * O encerramento (a pesquisa de satisfação vai logo depois, quando ligada; sem concluir, não vai). Sem concluir com o motivo
+ * escolhido (21/12/2026): o porquê em negrito e a explicação; "Outro": a explicação é o porquê. Sem motivo (os de antes), a frase geral.
+ */
+export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento, resultado: ResultadoDoEncerramento = 'concluido', semConcluir?: { porQue?: PorQueSemConcluir; explicacao?: string }): string {
+  const m = MOTIVOS_SEM_CONCLUIR.find(x => x.valor === semConcluir?.porQue);
+  const explicacao = texto(semConcluir?.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE);
+  if (resultado === 'nao-concluido' && motivo === 'equipe' && m && (m.cliente || explicacao)) {
+    const inicio = 'Encerramos o atendimento *nº ' + protocolo + '* sem concluir';
+    const porQue = m.cliente ? inicio + ': *' + m.cliente + '*.' + (explicacao ? ' ' + comPonto(explicacao) : '') : inicio + '. ' + comPonto(explicacao);
+    return porQue + ' ' + m.fim;
+  }
   if (resultado === 'nao-concluido' && motivo === 'equipe') {
     return 'Encerramos o atendimento *nº ' + protocolo + '* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.';
   }

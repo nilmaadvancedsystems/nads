@@ -32,6 +32,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappPedidoDePessoa.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappEnquete.ts') + ';',
+  // a base de conhecimento da IA e a Legislação do DP (21/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappSaber.ts') + ';',
   // o que cada pessoa vê na conversa (10/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)

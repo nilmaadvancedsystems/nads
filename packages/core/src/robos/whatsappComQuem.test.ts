@@ -50,7 +50,7 @@ describe('"queria falar com o Gustavo" (10/12/2026)', () => {
 
   it('o assunto que não deixa dúvida nem depende do Claude ("folha e com savio")', () => {
     for (const t of ['a folha de dezembro veio errada', 'quero o holerite do João', 'preciso marcar férias', 'guia do FGTS', 'vou demitir um funcionário', 'como faço a admissão?']) expect([t, setorDoAssunto(t)]).toEqual([t, 'dp']);
-    for (const t of ['cancelar uma nota fiscal', 'o DAS veio alto', 'preciso da certidão', 'emitir NF-e', 'parcelamento do ICMS']) expect([t, setorDoAssunto(t)]).toEqual([t, 'fiscal']);
+    for (const t of ['o que preciso para lancar a carta de balanco 2026?', 'cadê a carta de balanço', 'cancelar uma nota fiscal', 'o DAS veio alto', 'preciso da certidão', 'emitir NF-e', 'parcelamento do ICMS']) expect([t, setorDoAssunto(t)]).toEqual([t, 'fiscal']);
     for (const t of ['cadê o balanço?', 'mandei o extrato', 'meu imposto de renda', 'mudar o contrato social']) expect([t, setorDoAssunto(t)]).toEqual([t, 'contabil']);
     // não dá para saber, ou fala de dois
     for (const t of ['preciso de ajuda', 'cadê a lista das empresas', 'a folha não bate com o extrato', 'pode me ligar?', '']) expect([t, setorDoAssunto(t)]).toEqual([t, null]);

@@ -492,10 +492,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       if (!c?.atendimento) return;
       setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + 15 * 60000]]));
     },
-    /** `semConcluir` (21/12/2026): o "não deu para concluir", com o motivo só para a equipe; sem ele, concluído */
+    /** `semConcluir` (21/12/2026): o "não deu para concluir", com o motivo escolhido e a explicação, que o cliente recebe; sem ele, concluído */
     /** o Devolver (21/12/2026): volta para quem transferiu, com o motivo */
     devolverAtendimento: (motivo: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'devolver', motivo: motivo.trim() }, nome).then(() => toast('Devolvendo o atendimento…')).catch(naoConsegui('devolver')); },
-    encerrarAtendimento: (semConcluir?: { motivo: string }) => { if (aberta) void repo.agir(aberta.id, semConcluir ? { acao: 'encerrar', resultado: 'nao-concluido', ...(semConcluir.motivo.trim() ? { motivo: semConcluir.motivo.trim() } : {}) } : { acao: 'encerrar' }, nome).then(() => toast(semConcluir ? 'Encerrando sem concluir…' : 'Encerrando o atendimento…')).catch(naoConsegui('encerrar')); },
+    encerrarAtendimento: (semConcluir?: { porQue: robos.PorQueSemConcluir; explicacao: string }) => { if (aberta) void repo.agir(aberta.id, semConcluir ? { acao: 'encerrar', resultado: 'nao-concluido', porQue: semConcluir.porQue, ...(semConcluir.explicacao.trim() ? { explicacao: semConcluir.explicacao.trim().slice(0, robos.MAX_EXPLICACAO_AO_CLIENTE) } : {}) } : { acao: 'encerrar' }, nome).then(() => toast(semConcluir ? 'Encerrando sem concluir…' : 'Encerrando o atendimento…')).catch(naoConsegui('encerrar')); },
     /** liga (com o setor e, se quiser, a pessoa) ou desliga o atendimento frequente (21/12/2026) */
     mudarFrequente: (ligar: boolean, setor?: robos.SetorQueResponde, pessoa = '') => { if (aberta) void repo.agir(aberta.id, ligar && setor ? { acao: 'frequente', ligar: true, setor, ...(pessoa ? { pessoa } : {}) } : { acao: 'frequente', ligar: false }, nome).then(() => toast(ligar ? 'Atendimento frequente ligado.' : 'Atendimento frequente desligado.')).catch(naoConsegui(ligar ? 'ligar o atendimento frequente' : 'desligar o atendimento frequente')); },
     fixarMensagem: (wid: string, fixa: boolean) => { if (aberta) void repo.agir(aberta.id, { acao: fixa ? 'fixar' : 'desafixar', mensagem: wid }, nome).catch(naoConsegui(fixa ? 'fixar' : 'desafixar')); },
@@ -529,7 +529,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       /** o atendimento frequente (21/12/2026): o setor e quem cuida; null = desligado */
       frequente: aberta.frequente ? { setor: aberta.frequente.setor, nomeDoSetor: robos.NOME_DO_SETOR[aberta.frequente.setor], pessoa: aberta.frequente.pessoa ? nomeDe(aberta.frequente.pessoa) : '' } : null,
       /** os protocolos encerrados, do mais novo ao mais velho (o atual encerrado vem primeiro) */
-      encerrados: [...(aberta.atendimento?.status === 'encerrado' ? [aberta.atendimento] : []), ...aberta.atendimentos].map(a => ({ protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], dia: dia(a.encerradoEm || a.abertoEm), nota: a.nota || 0, semResposta: a.motivo === 'sem-resposta', naoConcluido: a.resultado === 'nao-concluido', motivoDaEquipe: a.motivoDaEquipe || '' })),
+      encerrados: [...(aberta.atendimento?.status === 'encerrado' ? [aberta.atendimento] : []), ...aberta.atendimentos].map(a => ({ protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], dia: dia(a.encerradoEm || a.abertoEm), nota: a.nota || 0, semResposta: a.motivo === 'sem-resposta', naoConcluido: a.resultado === 'nao-concluido', motivoDaEquipe: robos.porQueParaAEquipe(a) })),
       // (18/12/2026) no título vai o contato; aqui o número e a empresa (ou as empresas do número), no formato normal
       detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].map(nomeNormal).join(', ') : contatoDaConversa(aberta) && empresaDaConversa(aberta)].filter(Boolean).join(' · '),
       /** as que têm o texto da pesquisa, da mais nova para a mais velha */

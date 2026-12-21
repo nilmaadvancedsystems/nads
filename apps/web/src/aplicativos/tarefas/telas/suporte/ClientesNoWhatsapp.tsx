@@ -5,7 +5,7 @@ import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
-import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem } from './AtendimentoDoZap';
+import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem, podeIa } from './AtendimentoDoZap';
 import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
@@ -498,6 +498,8 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span><b><ComEmojis texto={c.empresa} /></b><small>{c.detalhe}</small></span>
         </button>
+        {/* sem protocolo aberto, o Passar para a IA fica aqui; com ele, na faixa do protocolo (21/12/2026) */}
+        {!c.atendimento && podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
         <BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />
         <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
           <ItensDaConversa vm={vm} c={c} fazer={fazer} />

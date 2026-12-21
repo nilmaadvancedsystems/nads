@@ -25,6 +25,10 @@ export interface RepoWhatsapp {
   chaves(): Promise<r.ChavesDoWhatsapp>;
   /** grava as chaves (só o admin, pela regra do banco) */
   gravarChaves(c: r.ChavesDoWhatsapp, por: string): Promise<void>;
+  /** a base de conhecimento da IA (21/12/2026, config/whatsappSaber; sem o documento, o rascunho do core): lida quando a tela abre */
+  saber(): Promise<r.ItemDoSaber[]>;
+  /** grava a base inteira (só o admin, pela regra de config) */
+  gravarSaber(itens: readonly r.ItemDoSaber[], por: string): Promise<void>;
   /** as respostas dos últimos 7 dias, da mais nova para a mais velha (uma leitura, quando a pessoa pede) */
   respostas(): Promise<r.RespostaRecebida[]>;
   /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
@@ -86,6 +90,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   };
   const esperar = (ms: number) => new Promise(ok => setTimeout(ok, ms));
   let chaves: r.ChavesDoWhatsapp = { ...r.CHAVES_DESLIGADAS };
+  let saber: r.ItemDoSaber[] = r.lerSaber(null);
   const agora = Date.now();
   const respostas = [
     r.lerRespostaRecebida('ex1', { tipo: 'whatsapp', origem: 'boleto', clienteNome: 'Padaria Boa (exemplo)', teste: true, respondidoEm: new Date(agora - 3600000).toISOString(),
@@ -103,8 +108,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       { de: 'cliente' as const, texto: 'mandou uma foto: a guia que chegou', midia: { id: 'foto', jid: '', minha: false, tipo: 'image' as const, nome: 'foto.jpg', mime: 'image/svg+xml', tamanho: 900, caminho: 'x', chave: 'x', hash: '' } },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
       // 21/12/2026: o menu em enquete (a chave enquetes) e o voto do cliente
-      { de: 'robo' as const, texto: ['Bom dia! 👋 Você está no atendimento de *Padaria Boa*.', '', '*Escolha uma opção* na enquete abaixo ou responda com o número:', '', '1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos do DP', '4️⃣ Falar com o Fiscal', '5️⃣ Falar com o Contábil', '6️⃣ Falar com o DP', '', '0️⃣ Encerrar'].join('\n') },
-      { de: 'robo' as const, texto: '📊 Escolha uma opção', especial: { tipo: 'enquete' as const, pergunta: 'Escolha uma opção', opcoes: ['Guias do mês', 'Boleto de honorários', 'Documentos do DP', 'Falar com o Fiscal', 'Falar com o Contábil', 'Falar com o DP', 'Encerrar'], varias: false } },
+      { de: 'robo' as const, texto: ['Bom dia! 👋 Você está no atendimento de *Padaria Boa*.', '', '*Escolha uma opção* na enquete abaixo ou responda com o número:', '', '1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos dos funcionários', '4️⃣ Falar sobre notas fiscais', '5️⃣ Falar sobre balancete', '6️⃣ Falar sobre funcionários', '', '0️⃣ Encerrar'].join('\n') },
+      { de: 'robo' as const, texto: '📊 Escolha uma opção', especial: { tipo: 'enquete' as const, pergunta: 'Escolha uma opção', opcoes: ['Guias do mês', 'Boleto de honorários', 'Documentos dos funcionários', 'Falar sobre notas fiscais', 'Falar sobre balancete', 'Falar sobre funcionários', 'Encerrar'], varias: false } },
       { de: 'cliente' as const, texto: '📊 Votou: Guias do mês' },
       // 21/12/2026: um áudio de voz da equipe, para ver o lado do enviado
       { de: 'equipe' as const, texto: '', por: 'Nilma', tique: 'lida' as const, midia: { id: 'som', jid: '', minha: true, tipo: 'audio' as const, nome: 'audio.ogg', mime: 'audio/ogg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3, voz: true } },
@@ -151,6 +156,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       mudar({ liberado: chaves.liberado });
     },
     async respostas() { await esperar(400); return respostas; },
+    async saber() { await esperar(300); return saber.map(i => ({ ...i })); },
+    async gravarSaber(itens, por) { await esperar(400); saber = r.lerSaber(r.saberParaGravar(itens, por, new Date().toISOString())); },
     ouvirConversas(aoMudar) {
       aoMudar(conversas);
       const f = () => aoMudar(conversas);
@@ -175,7 +182,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
           if (a.acao === 'aceitar') return { ...c, atendimento: at.aceitoPor?.uid === uidDe(por) ? r.passagemLida(at) : r.atendimentoAceito(at, { uid: uidDe(por), nome: por }, new Date()) };
           if (a.acao === 'devolver') return { ...c, atendimento: r.atendimentoDevolvido(at, a.motivo, por, uidDe(por), new Date()) || at };
           return a.acao === 'encerrar'
-            ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe', a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', motivoDaEquipe: a.motivo } : undefined) }
+            ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe', a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', porQue: a.porQue, explicacao: a.explicacao, motivoDaEquipe: a.motivo } : undefined) }
             : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você', { nota: a.nota, porUid: uidDe(por), ...(a.pessoa ? { dono: { uid: a.pessoa, nome: '' } } : {}) }) };
         }
         const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };

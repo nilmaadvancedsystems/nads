@@ -7425,12 +7425,27 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-transferir-setores button{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--zap-fraca);font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .15s,color .15s;}
 .zap-transferir-setores button:hover{color:var(--zap-tinta);}
 .zap-transferir-setores button[aria-checked="true"]{background:var(--zap-fundo);color:var(--zap-tinta);box-shadow:0 1px 3px rgba(0,0,0,.25);}
+.zap-transferir-setores.dois{grid-template-columns:repeat(2,minmax(0,1fr));}
+.zap-transferir-setores.quatro{grid-template-columns:repeat(4,minmax(0,1fr));}
+/* a base de conhecimento da IA (21/12/2026), nas Configurações do WhatsApp */
+.zap-saber{align-items:flex-start;gap:6px;}
+.zap-saber>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;}
+.zap-saber>span>small:not(.zap-saber-marca){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.zap-saber-marca{font-size:12px !important;}
+.zap-saber-aprovar{flex:none;height:32px;margin-top:4px;padding:0 12px;border:1px solid var(--zap-fraca);border-radius:8px;background:none;color:var(--zap-tinta);font:inherit;font-size:13px;font-weight:500;cursor:pointer;}
+.zap-saber-aprovar:hover{background:var(--zap-toque);}
+.zap-saber-aprovar.feito{border-color:transparent;background:color-mix(in srgb,var(--zap-verde) 16%,transparent);color:var(--zap-verde);}
+.zap-saber .zap-botao{margin-top:2px;}
+.zap-transferir-setores.dois button{white-space:nowrap;}
 .zap-transferir-setores small{padding:0 6px;border-radius:999px;background:var(--zap-toque);color:var(--zap-fraca);font-size:11px;font-weight:500;line-height:16px;}
 .zap-transferir-pessoas{flex:none;display:flex;flex-direction:column;gap:2px;max-height:min(320px,45vh);overflow:auto;margin:0 -8px;padding:0 8px;scrollbar-width:thin;}
 .zap-transferir-pessoas>*{flex:none;}
 .zap-transferir-titulo{margin:10px 4px 4px;color:var(--zap-fraca);font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;}
 .zap-transferir-pessoa{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 10px;border:1px solid transparent;border-radius:12px;background:none;color:var(--zap-tinta);font:inherit;font-size:15px;text-align:left;cursor:pointer;transition:background-color .15s,border-color .15s;}
 .zap-transferir-pessoa:hover{background:var(--zap-toque);}
+/* os motivos do "não deu para concluir" (21/12/2026): mais baixos, a lista toda à vista */
+.zap-transferir-pessoas.motivos{max-height:none;margin-bottom:20px;}
+.zap-transferir-pessoas.motivos .zap-transferir-pessoa{min-height:40px;padding:6px 10px;font-size:14px;}
 .zap-transferir-pessoa[aria-checked="true"]{border-color:color-mix(in srgb,var(--zap-verde) 55%,transparent);background:color-mix(in srgb,var(--zap-verde) 12%,transparent);}
 .zap-transferir-avatar{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:light-dark(#dfe5e7,#3b4245);color:light-dark(#3b4245,#dfe5e7);font-size:13px;font-weight:600;}
 .zap-transferir-avatar.equipe{background:color-mix(in srgb,var(--zap-verde) 22%,transparent);color:var(--zap-verde);}
@@ -12906,3 +12921,113 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .zap .zap-bolha.com-audio{padding-top:7px;padding-bottom:7px;}
 .zap .zap-bolha.com-audio .zap-hora{bottom:5px;}
 .zap .zap-bolha.com-audio .zap-hora{bottom:4px;}
+/* 21/12/2026 ("esse scroll tá paia"): os motivos em duas colunas de cartões baixos, para a janela caber sem rolar; o motivo
+   escolhido fica marcado pela borda, sem a bolinha */
+.zap-transferir-pessoas.motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px;padding:0;overflow:visible;}
+.zap-transferir-pessoas.motivos .zap-transferir-pessoa{min-height:0;height:100%;padding:9px 12px;border-color:var(--zap-linha);border-radius:10px;font-size:13.5px;line-height:1.3;}
+.zap-transferir-pessoas.motivos .zap-transferir-marca{display:none;}
+@media (max-width:520px){.zap-transferir-pessoas.motivos{grid-template-columns:1fr;}}
+/* 21/12/2026: rótulos curtos dos motivos, cartões de uma linha, e o aviso de baixo menor; a barra de rolar só aparece se precisar */
+.zap-transferir-pessoas.motivos .zap-transferir-pessoa{padding:8px 12px;}
+.zap-criar:has(.motivos) .zap-pix-dica{font-size:12.5px;margin:0;}
+.zap-criar:has(.motivos) .zap-criar-corpo{scrollbar-width:none;}
+.zap-criar:has(.motivos) .zap-criar-corpo::-webkit-scrollbar{display:none;}
+/* 21/12/2026 (os filtros cortados na borda, print do dono): os filtros quebram em mais linhas em vez de sumir pela direita */
+.zap .zap-filtro{flex-wrap:wrap;overflow-x:visible;row-gap:6px;}
+.zap .zap-filtro .zap-chip{height:30px;padding:0 11px;font-size:13.5px;}
+/* o N da logo do nads no lugar do logo do WhatsApp, no alto da janela (Nadszap, 21/12/2026) */
+.zap-janela-marca{flex:none;display:inline-flex;height:22px;}
+.zap-janela-marca svg{height:100%;width:auto;}
+/* a bolinha do canto com o N do nads (21/12/2026: "coloca o N aqui") */
+.suporte-botao-mesa.zap-bolinha .zap-bolinha-marca{display:inline-flex;height:26px;}
+.suporte-botao-mesa.zap-bolinha .zap-bolinha-marca svg{height:100%;width:auto;}
+/* o véu atrás da janela do Nadszap aberta (21/12/2026): o nads do fundo não recebe clique nem rola; a janela, a bolinha e o
+   balão do suporte ficam por cima */
+.zap-janela-veu{position:fixed;inset:0;z-index:64;background:rgba(0,0,0,.35);}
+/* 21/12/2026 ("tira as bordas"): fechada, a bolinha é só o logo do Nadszap, maior, sem o quadrado em volta; aberta, continua a
+   aba presa à janela */
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela){width:52px;height:52px;border:0;background:none;box-shadow:none;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela):hover{background:none;transform:scale(1.06);}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{width:48px;height:48px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));}
+/* 21/12/2026 ("tá muito pequeno essa logo"): a bolinha fechada maior */
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela){width:66px;height:66px;right:12px;bottom:10px;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{width:62px;height:62px;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) .suporte-botao-qtd{top:2px;right:2px;}
+/* 21/12/2026 ("era pra aumentar aqui"): o logo do Nadszap no alto da janela maior, e o nome um pouco maior junto */
+.zap-janela-topo{height:56px;}
+.zap-janela-topo>svg{width:34px;height:34px;}
+.zap-janela-titulo{font-size:18px;font-weight:600;}
+/* 21/12/2026 ("aqui ficou grande demais"): a bolinha fechada no meio-termo */
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela){width:48px;height:48px;right:16px;bottom:16px;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{width:44px;height:44px;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) .suporte-botao-qtd{top:-4px;right:-4px;}
+/* 21/12/2026 ("um tamanho fechado e outro aberto"): o logo do mesmo tamanho na aba da janela aberta */
+.suporte-botao-mesa.zap-bolinha.virou-janela svg{width:44px;height:44px;filter:none;}
+/* 21/12/2026 (o desenho do dono): "Nads" na cor do texto e "zap" no vermelho do logo, em letra bem forte */
+.zap-janela-titulo.zap-nadszap{font-weight:800;letter-spacing:.2px;}
+.zap-nadszap>span{color:light-dark(#C42F38,#E84852);}
+/* 21/12/2026 ("quando abre, trava o fundo e a tela mexe"): ao travar a rolagem, o lugar da barra de rolar fica reservado,
+   para a página de trás não pular de lado */
+/* a rolagem dentro da janela não passa para a página de trás quando chega ao fim */
+.zap-janela *{overscroll-behavior:contain;}
+/* 21/12/2026 ("volta a box em volta"): a bolinha fechada volta a ter o quadrado em volta, como o resto dos botões do canto,
+   e o logo cabe dentro dele; aberta (a aba), o mesmo tamanho de logo */
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela){width:48px;height:48px;right:16px;bottom:16px;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:var(--shadow-floating);}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela):hover{background:color-mix(in srgb,var(--accent) 10%,var(--surface));transform:none;}
+.suporte-botao-mesa.zap-bolinha svg,.suporte-botao-mesa.zap-bolinha.virou-janela svg,.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{width:32px;height:32px;filter:none;}
+/* o N na bolinha, aberta ou fechada, do mesmo tamanho */
+.suporte-botao-mesa.zap-bolinha .zap-bolinha-marca,.suporte-botao-mesa.zap-bolinha .zap-bolinha-marca svg{width:auto;height:26px;filter:none;}
+/* 21/12/2026: na bolinha, o ícone vermelho com o N branco é a própria caixa: sem a borda e o fundo do botão; 44 px aberta ou fechada */
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela){background:none;border:0;box-shadow:none;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela):hover{background:none;}
+.suporte-botao-mesa.zap-bolinha svg,.suporte-botao-mesa.zap-bolinha.virou-janela svg,.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{width:44px;height:44px;}
+.suporte-botao-mesa.zap-bolinha:not(.virou-janela) svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.3));}
+/* 21/12/2026: as duas corujinhas conversando pelo Nadszap, sem o fundo; um ciclo de 7 s:
+   0-8% o cliente digita · 8-30% o "?" voa · 30-40% susto e o "1" na equipe · 40-56% a equipe digita · 56-78% o ✓ volta · 78-98% o cliente pula feliz */
+.zap-inicio .cjz{margin:0 0 2px;padding:0;background:none;}
+.zap-inicio .cjz{align-self:stretch;display:flex;justify-content:center;}
+.zap-inicio .cjz svg{display:block;width:420px;max-width:100%;height:auto;overflow:visible;}
+.cjz .cjz-corpo{transform-box:fill-box;transform-origin:50% 100%;}
+.cjz .cjz-pula-e{animation:cjz-pula-e 7s ease-in-out infinite !important;}
+.cjz .cjz-pula-d{animation:cjz-pula-d 7s ease-in-out infinite !important;}
+.cjz .cjz-feliz{opacity:0;}
+.cjz .cjz-feliz-e{animation:cjz-feliz-e 7s step-end infinite !important;}
+.cjz .cjz-olhar-e{animation:cjz-olhar-e 7s step-end infinite !important;}
+.cjz .cjz-feliz-d{animation:cjz-feliz-d 7s step-end infinite !important;}
+.cjz .cjz-olhar-d{animation:cjz-olhar-d 7s step-end infinite !important;}
+.cjz .cjz-dedo-e{animation:cjz-tecla-e 7s linear infinite !important;}
+.cjz .cjz-dedo-d{animation:cjz-tecla-d 7s linear infinite !important;}
+.cjz .cjz-voo{opacity:0;transform-box:fill-box;transform-origin:50% 100%;}
+.cjz .cjz-voo-ida{animation:cjz-ida 7s ease-in-out infinite !important;}
+.cjz .cjz-voo-volta{animation:cjz-volta 7s ease-in-out infinite !important;}
+.cjz .cjz-novo{opacity:0;transform-box:fill-box;transform-origin:center;animation:cjz-novo 7s ease-out infinite !important;}
+.cjz .cjz-susto{opacity:0;animation:cjz-susto 7s ease-out infinite !important;}
+.cjz .cjz-digitando{opacity:0;animation:cjz-digita 7s linear infinite !important;}
+.cjz .cjz-digitando circle{animation:cjz-ponto .6s ease-in-out infinite !important;}
+.cjz .cjz-digitando circle:nth-of-type(2){animation-delay:.1s !important;}
+.cjz .cjz-digitando circle:nth-of-type(3){animation-delay:.2s !important;}
+.cjz .cjz-cor{opacity:0;transform-box:fill-box;transform-origin:center;animation:cjz-cor 7s ease-out infinite !important;}
+.cjz .cjz-cor-2{animation-delay:.25s !important;}
+.cjz .cjz-cor-3{animation-delay:.45s !important;}
+@keyframes cjz-pula-e{0%,78%{transform:none;}82%{transform:translateY(-16px) rotate(-6deg);}86%{transform:none;}90%{transform:translateY(-10px) rotate(5deg);}94%,100%{transform:none;}}
+@keyframes cjz-pula-d{0%,30%{transform:none;}33%{transform:translateY(-14px) scale(1.06,.94);}37%{transform:translateY(0) scale(.96,1.04);}40%,56%{transform:none;}60%{transform:rotate(-5deg);}64%{transform:rotate(4deg);}68%,100%{transform:none;}}
+@keyframes cjz-feliz-e{0%{opacity:0;}78%{opacity:1;}98%{opacity:0;}}
+@keyframes cjz-olhar-e{0%{opacity:1;}78%{opacity:0;}98%{opacity:1;}}
+@keyframes cjz-feliz-d{0%{opacity:0;}57%{opacity:1;}76%{opacity:0;}}
+@keyframes cjz-olhar-d{0%{opacity:1;}57%{opacity:0;}76%{opacity:1;}}
+@keyframes cjz-tecla-e{0%,2%,4%,6%,8%{transform:none;}1%,3%,5%,7%{transform:translateY(-6px);}9%,100%{transform:none;}}
+@keyframes cjz-tecla-d{0%,40%{transform:none;}42%,46%,50%,54%{transform:translateY(-6px);}44%,48%,52%,56%,100%{transform:none;}}
+@keyframes cjz-ida{0%,6%{opacity:0;transform:scale(.2);}10%{opacity:1;transform:scale(1.1);}12%{transform:none;}21%{transform:translate(34px,-34px) rotate(8deg);}30%{opacity:1;transform:translate(68px,0) scale(.9);}33%,100%{opacity:0;transform:translate(68px,8px) scale(.3);}}
+@keyframes cjz-volta{0%,55%{opacity:0;transform:scale(.2);}58%{opacity:1;transform:scale(1.1);}60%{transform:none;}69%{transform:translate(-34px,-34px) rotate(-8deg);}78%{opacity:1;transform:translate(-68px,0) scale(.9);}81%,100%{opacity:0;transform:translate(-68px,8px) scale(.3);}}
+@keyframes cjz-novo{0%,30%{opacity:0;transform:scale(0);}33%{opacity:1;transform:scale(1.5);}36%,50%{opacity:1;transform:scale(1);}54%,100%{opacity:0;transform:scale(0);}}
+@keyframes cjz-susto{0%,30%{opacity:0;transform:translateY(6px);}33%,38%{opacity:1;transform:none;}42%,100%{opacity:0;transform:none;}}
+@keyframes cjz-digita{0%,40%{opacity:0;}42%,55%{opacity:1;}57%,100%{opacity:0;}}
+@keyframes cjz-ponto{0%,100%{transform:translateY(0);}50%{transform:translateY(-2px);}}
+@keyframes cjz-cor{0%,80%{opacity:0;transform:translateY(8px) scale(.4);}84%{opacity:1;transform:scale(1.15);}94%{opacity:1;transform:translateY(-12px);}100%{opacity:0;transform:translateY(-18px);}}
+/* a coruja do cliente troca de cor a cada rodada (4 × 7 s): azul, verde, roxa, laranja; o celular fica no vermelho do Nadszap */
+.cjz .cjz-cliente :not(.cjz-cel *)[fill="#B0262D"]{animation:cjz-cliente-corpo 28s step-end infinite !important;}
+.cjz .cjz-cliente :not(.cjz-cel *)[fill="#7E1B20"]{animation:cjz-cliente-asa 28s step-end infinite !important;stroke:#1C1E2B;}
+.cjz .cjz-cliente .cj-coruja > path:not([stroke]),.cjz .cjz-cliente .cj-coruja > ellipse:not([opacity]),.cjz .cjz-cliente .cj-coruja > circle{stroke:#1C1E2B;}
+@keyframes cjz-cliente-corpo{0%{fill:#2F6FD6;}25%{fill:#2E9E5B;}50%{fill:#7B4FC9;}75%{fill:#E5862B;}}
+@keyframes cjz-cliente-asa{0%{fill:#1D4C9E;}25%{fill:#1D6E3D;}50%{fill:#563496;}75%{fill:#A85A14;}}
+@media (prefers-reduced-motion:reduce){.cjz *{animation:none !important;}.cjz .cjz-cliente :not(.cjz-cel *)[fill="#B0262D"]{fill:#2F6FD6;}.cjz .cjz-cliente :not(.cjz-cel *)[fill="#7E1B20"]{fill:#1D4C9E;}.cjz .cjz-voo-ida{opacity:1;}}

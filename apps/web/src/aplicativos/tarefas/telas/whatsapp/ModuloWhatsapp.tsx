@@ -2,7 +2,6 @@
 // conversa no meio e, quando aberto, o painel da direita (os dados do contato e a pesquisa). No celular, uma coluna de cada vez.
 // Desde 19/12/2026 mora na janela do canto (JanelaDoWhatsapp), por cima de qualquer tela; o estado vem de lá.
 import { robos } from '@nads/core';
-import { LogoWhatsApp } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from '../suporte/BasicosDoZap';
 import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
@@ -14,6 +13,7 @@ import { ListaDoZap } from './ListaDoZap';
 import { MidiaDoZap } from './MidiaDoZap';
 import { JANELA_VISIVEL } from './useJanelaDoWhatsapp';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
+import { CorujaNoNadszap } from './CorujaNoNadszap';
 
 const FILTROS = [{ valor: 'todas', rotulo: 'Tudo' }, { valor: 'nao-lidas', rotulo: 'Não lidas' }, { valor: 'atendimentos', rotulo: 'Atendimentos' }, { valor: 'sem-resposta', rotulo: 'Sem resposta' }, { valor: 'favoritas', rotulo: 'Favoritas' }, { valor: 'grupos', rotulo: 'Grupos' }] as const;
 
@@ -186,7 +186,7 @@ export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca 
       </div>
       <div className="zap-direita">
         {zap.aberta ? <ConversaDoZap vm={zap} c={zap.aberta} /> : (
-          <div className="zap-inicio"><LogoWhatsApp /><b>WhatsApp dos clientes</b><span>Escolha uma conversa ou comece uma nova.</span></div>
+          <div className="zap-inicio"><CorujaNoNadszap /><b>Cliente mandou Nadszap?</b><span>Responda por aqui.</span></div>
         )}
       </div>
       {midia && <MidiaDoZap vm={zap} fechar={fecharMidia} />}

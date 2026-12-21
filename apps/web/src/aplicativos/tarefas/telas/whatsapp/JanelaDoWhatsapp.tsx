@@ -2,7 +2,7 @@
 // WhatsApp no canto, ao lado do balão do suporte, abre por cima de qualquer tela a mesma tela do módulo de antes (a lista e a
 // conversa lado a lado). Minimizada, vira a barra do lado dos botões e a pessoa segue trabalhando. O cartão dos pedidos de
 // atendimento e o aviso de mensagem nova, que moravam no balão, ficam aqui.
-import { LogoWhatsApp } from '@nads/ui';
+import { IconeNadsVermelho, LogoNadszap } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
 import { BotaoDoZap } from '../suporte/BasicosDoZap';
@@ -48,23 +48,40 @@ export function JanelaDoWhatsapp() {
     window.addEventListener('keydown', tecla);
     return () => { window.removeEventListener('keydown', antes, true); window.removeEventListener('keydown', tecla); };
   }, [aberta, fechar]);
+  // com a janela aberta, a roda do mouse e o dedo não rolam o nads atrás (21/12/2026: travar com overflow tirava a barra de
+  // rolar e a página pulava de lado); dentro da janela e do que abre por cima dela (foto, menus), rola normal
+  useEffect(() => {
+    if (!aberta) return;
+    const segurar = (e: Event) => {
+      const alvo = e.target instanceof Element ? e.target : null;
+      if (!alvo || !alvo.closest('.zap-janela, .zap-visor, .zap-menu, .zap-ponteiro, .suporte-balao, .modal-overlay')) e.preventDefault();
+    };
+    window.addEventListener('wheel', segurar, { passive: false });
+    window.addEventListener('touchmove', segurar, { passive: false });
+    return () => { window.removeEventListener('wheel', segurar); window.removeEventListener('touchmove', segurar); };
+  }, [aberta]);
   if (!zap.disponivel) return null;
   return (
     <>
       <button type="button" className={'btn suporte-botao-mesa zap-bolinha' + (aberta ? ' virou-janela' : '')} aria-expanded={aberta}
         title={aberta ? 'Fechar o WhatsApp' : zap.quantos ? 'Tem cliente esperando resposta no WhatsApp' : 'WhatsApp dos clientes'} aria-label={aberta ? 'Fechar o WhatsApp' : 'Abrir o WhatsApp'}
         onClick={aberta && !fechando ? fechar : abrir}>
-        <LogoWhatsApp />
+        {/* 21/12/2026 ("volta a versão original com o N", depois "troca o N por esse vermelho e branco"): na bolinha, o N branco no quadrado vermelho; o balão do Nadszap fica no alto da janela */}
+        <IconeNadsVermelho />
         {!aberta && zap.quantos > 0 && <span className="suporte-botao-qtd responder" aria-hidden="true">{zap.quantos}</span>}
       </button>
       <PedidosDeAtendimento vm={zap} aceitar={j.aceitar} />
       {/* com a janela à vista, a mensagem nova já aparece na lista: sem o aviso */}
       {!aberta && !zap.pedidos.length && <AvisoDoCliente vm={zap} abrir={j.abrirConversa} />}
+      {/* 21/12/2026 ("a pessoa não pode mexer na tela do fundo enquanto mexe no popup"): com a janela aberta, um véu cobre o
+          nads atrás; clicar nele não faz nada, e a tela do fundo não rola */}
+      {aberta && <div className="zap-janela-veu" aria-hidden="true" />}
       {estado !== 'fechada' && (
-        <section className={'zap zap-janela' + (fechando ? ' fechando' : '')} role="dialog" aria-label="WhatsApp">
+        <section className={'zap zap-janela' + (fechando ? ' fechando' : '')} role="dialog" aria-label="Nadszap">
           <header className="zap-janela-topo">
-            <LogoWhatsApp />
-            <b className="zap-janela-titulo">WhatsApp</b>
+            {/* 21/12/2026: "coloca o nome de Nadszap"; o logo é o balão do WhatsApp com o N do nads (LogoNadszap) */}
+            <LogoNadszap />
+            <b className="zap-janela-titulo zap-nadszap">Nads<span>zap</span></b>
             <BotaoDoZap icone="fechar" rotulo="Fechar" onClick={fechar} />
           </header>
           {aberta && <ModuloWhatsapp zap={zap} busca={j.busca} setBusca={j.setBusca} />}

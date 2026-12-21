@@ -16,3 +16,4 @@ export * from './whatsappEnquete';
 export * from './whatsappVariar';
 export * from './whatsappEspera';
 export * from './whatsappChip';
+export * from './whatsappSaber';
