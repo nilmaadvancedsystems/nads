@@ -1727,7 +1727,88 @@ def conciliar(h):
     fim(ok=True, consultado=True, conciliado=True)
 
 
-def f7_na_linha(h, n, rotulo):
+def tecla_na_linha(h, n, rotulo, tecla='F7'):
+    """f7_na_linha com outra tecla: F6 = Não conciliado (21/12/2026, o refazer F7 da 429)."""
+    return f7_na_linha(h, n, rotulo, tecla)
+
+
+def desmarcar_todas(h):
+    """Tira a marca da caixinha do cabeçalho (depois do F7 em todas): o F6 de uma linha não pode pegar as marcadas."""
+    its = itens(h)
+    _, y0, _, _ = win32gui.GetWindowRect(h)
+    k = escala(h)
+    caixas = sorted([e for e in its if tipo(e) == 'CheckBox' and not nome(e) and caixa(e)[1] - y0 > 250 * k], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if not caixas:
+        return
+    for _ in range(3):
+        try:
+            if caixas[0].get_toggle_state() == 0:
+                return
+        except Exception:
+            return
+        clicar(caixas[0], 'desmarcar todas')
+        time.sleep(.6)
+    falhar('não consegui desmarcar a caixinha de todas as linhas; parei antes do F6')
+
+
+def refazer_f7(h):
+    """Refazer o F7 da conta (21/12/2026, a 429, o Vitor: "F7 estao pessimos, refaz todos"; "F7 tem que zerar em todos esses"): marca
+    todas as linhas do período, F7 com Sim, Atualizar; desmarca; e F6 (Não conciliado) linha a linha só nas abertas que o nads mandou
+    (as notas ainda não recebidas). O nads conferiu no razão que o que fica com F7 soma exatamente zero."""
+    time.sleep(1.5)
+    marcar_todas(h)
+    para_frente(h)
+    passo('F7 em todas as linhas')
+    clique('F7')
+    keyboard.send_keys('{F7}')
+    limite = time.time() + 40
+    quieto = time.time()
+    while time.time() < limite and time.time() - quieto < 5:
+        time.sleep(.6)
+        for m in mensagens():
+            quieto = time.time()
+            t = texto_da_mensagem(m)
+            b = botao_win32(m, 'Sim') or botao_win32(m, 'OK')
+            diag('depois do F7 em todas, o Contábil: ' + t)
+            if not b:
+                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            time.sleep(.8)
+    esperar_contabil_livre('gravar o F7 em todas', 120)
+    atualizar_consulta(h)
+    time.sleep(1.5)
+    desmarcar_todas(h)
+    feitos, falhas = 0, []
+    for it in LANC.get('abertas') or []:
+        vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
+        n = int(it.get('linha') or 1)
+        busca = it.get('pesquisa') or com_milhar(vl)
+        rotulo = data + ' ' + lado + ' ' + vl + (' ("' + busca + '")' if it.get('pesquisa') else '') + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
+        esperar_contabil_livre('recarregar a consulta', 60)
+        limpar_pesquisa(h)
+        pesquisar(h, busca)
+        esperar_contabil_livre('filtrar a pesquisa', 30)
+        time.sleep(1)
+        avisos = [texto_da_mensagem(m) for m in mensagens()]
+        if avisos:
+            for m in mensagens():
+                responder_nao(m)
+            falhas.append(rotulo + ': o Contábil avisou na pesquisa (' + ' / '.join(avisos)[:120] + ')')
+            continue
+        tecla_na_linha(h, n, 'F6 em ' + rotulo, 'F6')
+        feitos += 1
+        time.sleep(.8)
+    esperar_contabil_livre('gravar o último F6', 60)
+    limpar_pesquisa(h)
+    esperar_contabil_livre('zerar a pesquisa', 30)
+    time.sleep(1)
+    atualizar_consulta(h)
+    time.sleep(1)
+    passo('F7 em todas e F6 em ' + str(feitos) + ' de ' + str(len(LANC.get('abertas') or [])) + (' (não foram: ' + '; '.join(falhas) + ')' if falhas else ''))
+    fim(ok=True, consultado=True, conciliado=True, abertas=feitos, falhas=falhas)
+
+
+def f7_na_linha(h, n, rotulo, tecla='F7'):
     """Seleciona a linha n da consulta e aperta F7; Sim (ou OK) em cada pergunta. Devolve as perguntas respondidas. A linha n: um
     clique na 1ª e a seta para baixo n-1 vezes (09/12/2026, a 49, a 21309: o clique na 2ª linha caiu na 1ª, e o F7 foi duas vezes
     no mesmo 202,56)."""
@@ -1739,9 +1820,9 @@ def f7_na_linha(h, n, rotulo):
         keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.1)
         time.sleep(.35)
     para_frente(h)
-    passo('F7 em ' + rotulo)
-    clique('F7')
-    keyboard.send_keys('{F7}')
+    passo((tecla + ' em ' + rotulo) if tecla != 'F7' else ('F7 em ' + rotulo))
+    clique(tecla)
+    keyboard.send_keys('{' + tecla + '}')
     respondidas = 0
     # 18/12/2026, o Vitor: "tá muito devagar, corta caminho": em vez de 4 s parado depois de cada F7, sai 1,5 s depois da última
     # pergunta respondida (a 2ª pergunta, quando vem, aparece logo) ou com 2,5 s sem nenhuma
@@ -1754,10 +1835,10 @@ def f7_na_linha(h, n, rotulo):
             t = texto_da_mensagem(m)
             sim = botao_win32(m, 'Sim')
             ok = botao_win32(m, 'OK')
-            diag('depois do F7 em ' + rotulo + ', o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
+            diag('depois do ' + tecla + ' em ' + rotulo + ', o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
             b = sim or ok
             if not b:
-                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+                falhar('depois do ' + tecla + ' apareceu "' + t + '" sem Sim nem OK; não respondi')
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
             respondidas += 1
             time.sleep(.4)
@@ -3557,6 +3638,8 @@ try:
         editar_valor(form)
     if LANC.get('acao') == 'dividirPartida':
         dividir_partida(form)
+    if LANC.get('acao') == 'refazerF7':
+        refazer_f7(form)
     if LANC.get('acao') == 'conciliar' and LANC.get('itens'):
         conciliar_linhas(form)
     if LANC.get('acao') == 'conciliar':
