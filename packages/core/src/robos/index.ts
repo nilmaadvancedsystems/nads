@@ -8,6 +8,7 @@ export * from './whatsappAtendimento';
 export * from './whatsappParaAPessoa';
 export * from './whatsappEspecial';
 export * from './whatsappProtocolo';
+export * from './whatsappPrazoDoAceite';
 export * from './whatsappVisao';
 export * from './whatsappComQuem';
 export * from './whatsappVariar';

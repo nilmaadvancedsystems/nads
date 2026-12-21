@@ -49,9 +49,13 @@ export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number
 
 /** A mensagem escrita pela pessoa sai com o nome dela (08/12/2026: "coloca o nome da pessoa"), não com o do autoatendimento. */
 // Com o atendimento aberto, o setor vem junto (10/12/2026: "fique sempre com o nome la 'contabil Felipe'"): "Felipe · Contábil".
+// 21/12/2026 ("o nome não tá ficando tão legal, acho que é por conta do contraste no nome da contabilidade, deveria ter o setor
+// aqui também"): o nome e o setor em negrito e, embaixo, o escritório em itálico, mais leve. O setor vem do atendimento aberto
+// ou, sem ele, do setor de quem escreveu.
+export const ESCRITORIO_NA_ASSINATURA = 'Nilma Contabilidade';
 export function comNomeDaPessoa(t: string, por: string, setor = ''): string {
   const nome = por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, '') || 'Equipe';
-  return '*' + nome + (setor ? ' · ' + setor : '') + ' · Nilma Contabilidade*\n\n' + t.trim();
+  return '*' + nome + (setor ? ' · ' + setor : '') + '*\n_' + ESCRITORIO_NA_ASSINATURA + '_\n\n' + t.trim();
 }
 
 // ---------- passar para a IA (08/12/2026: "coisas que o robo poderia responder, ter a opcao de encaminhar pra IA") ----------

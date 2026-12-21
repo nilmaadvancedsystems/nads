@@ -5,12 +5,14 @@ import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
-import { FaixaDoProtocolo, JanelaDoAtendimento } from './AtendimentoDoZap';
+import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem } from './AtendimentoDoZap';
 import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
 import { formatoDoZap, type PedacoDoZap } from './formatoDoZap';
+import { ComEmojis } from './EmojiDoZap';
+import { soEmojis } from './emojiFluent';
 import { aplicarResposta, filtrarRespostas, MAX_DO_CAMPO, porBarra, termoAtivo } from './respostasRapidas';
 import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
@@ -33,7 +35,7 @@ export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: s
     <div className="card suporte-aviso" role="status">
       <button type="button" className="suporte-aviso-abrir" onClick={() => abrir(a.id)}>
         <span className="suporte-aviso-quem"><LogoWhatsApp />{a.empresa}</span>
-        <span className="suporte-aviso-texto">{a.texto}</span>
+        <span className="suporte-aviso-texto"><ComEmojis texto={a.texto} /></span>
       </button>
       <BotaoFechar onClick={vm.fecharAviso} />
     </div>
@@ -84,10 +86,10 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
         <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} aria-pressed={!escolher && vm.selConversas ? vm.selConversas.includes(c.id) : undefined} onClick={() => (escolher || (vm.selConversas ? vm.marcarConversa : vm.abrir))(c.id)} onContextMenu={e => { if (!escolher && !vm.selConversas) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
           {!escolher && vm.selConversas && <span className="zap-marca zap-item-marca">{vm.selConversas.includes(c.id) && <IconeDoZap nome="tique" />}</span>}
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
-          <span className="zap-item-nome">{c.empresa}</span>
+          <span className="zap-item-nome"><ComEmojis texto={c.empresa} /></span>
           <span className="zap-item-hora">{c.esperaHa || c.quando}</span>
-          <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span>{c.texto}</span></span>
-          <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
+          <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span><ComEmojis texto={c.texto} /></span></span>
+          <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.frequente && <i className="zap-item-setor" title="Atendimento frequente, sem protocolo">Frequente</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
         </button>
       ))}
       {mensagens.length > 0 && <small className="zap-config-titulo">Mensagens</small>}
@@ -109,11 +111,11 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
 }
 
 /** o arquivo da mensagem, mandado ou recebido: o cartão do documento; a foto, o áudio e o vídeo abrem ali mesmo */
-function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; ancora: string }) {
+function ArquivoDaMensagem({ a, vm, ancora, m }: { a: Arquivo; vm: VmDosClientes; ancora: string; m?: Mensagem }) {
   return (
     <span className="zap-arquivo">
       {(a.url || a.miniatura) && (a.tipo === 'image' || a.tipo === 'sticker' || (a.tipo === 'video' && !a.url)) ? <button type="button" className={'zap-abrir-foto' + (a.url ? '' : ' miniatura') + (a.tipo === 'video' ? ' video' : '')} title="Ver em tela cheia" onClick={() => vm.abrirVisor(ancora)}><img src={a.url && a.tipo !== 'video' ? a.url : a.miniatura} alt={a.nome} />{a.tipo === 'video' && <IconeDoZap nome="tocar" cheio />}</button>
-        : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
+        : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} minha={m?.minha} autor={m?.autor} />
           : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
             <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (a.tipo === 'image' || a.tipo === 'video' || a.tipo === 'sticker' ? vm.abrirVisor(ancora) : vm.baixar(a))}>
               {a.miniatura && a.tipo === 'document' && <img className="zap-documento-capa" src={a.miniatura} alt="" />}{ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Baixando…' : a.detalhe}</small></span>{a.buscando ? <i className="zap-baixando" role="status" aria-label="Baixando" /> : <IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />}
@@ -126,7 +128,7 @@ function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; a
 
 /** os pedaços formatados na tela */
 function Pedacos({ p }: { p: PedacoDoZap[] }) {
-  return <>{p.map((x, i) => (typeof x === 'string' ? x
+  return <>{p.map((x, i) => (typeof x === 'string' ? <ComEmojis key={i} texto={x} />
     : x.tipo === 'link' ? <a key={i} href={x.url} target="_blank" rel="noopener noreferrer">{x.url}</a>
     : x.tipo === 'mono' ? <code key={i}>{x.texto}</code>
     : x.tipo === 'negrito' ? <b key={i}><Pedacos p={x.filhos} /></b>
@@ -137,7 +139,9 @@ function Pedacos({ p }: { p: PedacoDoZap[] }) {
 /** o texto com os links clicáveis e a formatação do WhatsApp (19/12/2026: _itálico_, *negrito*, ~riscado~ e ```mono```) */
 function TextoComLinks({ texto }: { texto: string }) {
   const pedacos = useMemo(() => formatoDoZap(texto), [texto]);
-  return <Pedacos p={pedacos} />;
+  // 21/12/2026: só 1 a 3 emojis na mensagem saem maiores, como no WhatsApp
+  const n = useMemo(() => soEmojis(texto), [texto]);
+  return n > 0 && n <= 3 ? <span className="zap-so-emoji"><Pedacos p={pedacos} /></span> : <Pedacos p={pedacos} />;
 }
 
 type Fazer = (f: () => void) => () => void;
@@ -145,7 +149,7 @@ type Fazer = (f: () => void) => () => void;
 function ItensDaMensagem({ m, vm, fazer }: { m: Mensagem; vm: VmDosClientes; fazer: Fazer }) {
   return (
     <>
-      <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+      <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}><ComEmojis texto={e} /></button>)}</span>
       {m.minha && <ItemDoMenu icone="info" onClick={fazer(() => vm.verDados(m.ancora))}>Dados da mensagem</ItemDoMenu>}
       <ItemDoMenu icone="responder" onClick={fazer(() => vm.citar(m.wid))}>Responder</ItemDoMenu>
       {m.texto && <ItemDoMenu icone="copiar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</ItemDoMenu>}
@@ -170,8 +174,9 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
   return (
     <div className={'zap-linha' + (m.primeira ? ' primeira' : '') + (escolhida ? ' escolhida' : '') + (chegou ? ' chegou' : '')} data-zap={m.ancora} data-dia={m.diaInteiro}>
       {m.dia && <span className="zap-dia">{m.dia}</span>}
+      {m.avisos.map(t => <span key={t} className="zap-dia" role="note">{t}</span>)}
       {escolhendo && <button type="button" className="zap-escolher" aria-pressed={escolhida} aria-label={'Selecionar: ' + (m.texto || m.arquivo?.nome)} onClick={() => vm.marcar(m.wid)}><span>{escolhida && <IconeDoZap nome="tique" />}</span></button>}
-      <div className={'zap-bolha' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '')} onContextMenu={e => { if (comMenu) { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
+      <div className={'zap-bolha' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '') + (m.arquivo?.tipo === 'audio' && !m.texto && !m.especial ? ' com-audio' : '')} onContextMenu={e => { if (comMenu) { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
         {comMenu && (
           <MenuDoZap classe="zap-seta" rotulo="Opções da mensagem" icone="seta" direita={m.minha}>{fazer => (<>
             <ItensDaMensagem m={m} vm={vm} fazer={fazer} />
@@ -179,20 +184,20 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
         )}
         {comMenu && (
           <MenuDoZap lugar="zap-rapido" classe="zap-botao" rotulo="Reagir" icone="sorriso" direita={!m.minha}>{fazer => (
-            <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+            <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}><ComEmojis texto={e} /></button>)}</span>
           )}</MenuDoZap>
         )}
         {m.quem && <b className="zap-quem">{m.quem}</b>}
         {m.encaminhada && <span className="zap-encaminhada"><IconeDoZap nome="encaminhar" />Encaminhada</span>}
-        {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}{m.cita.texto}</span>}
-        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} />}{m.link && <a className="zap-link" href={m.link.url} target="_blank" rel="noopener noreferrer">{m.link.foto && <img src={m.link.foto} alt="" />}<span><b>{m.link.titulo}</b>{m.link.descricao && <small>{m.link.descricao}</small>}<small className="zap-link-site">{(/^https?:\/\/([^/]+)/.exec(m.link.url)?.[1] || '').replace(/^www\./, '')}</small></span></a>}
+        {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}<ComEmojis texto={m.cita.texto} /></span>}
+        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} m={m} />}{m.link && <a className="zap-link" href={m.link.url} target="_blank" rel="noopener noreferrer">{m.link.foto && <img src={m.link.foto} alt="" />}<span><b>{m.link.titulo}</b>{m.link.descricao && <small>{m.link.descricao}</small>}<small className="zap-link-site">{(/^https?:\/\/([^/]+)/.exec(m.link.url)?.[1] || '').replace(/^www\./, '')}</small></span></a>}
         {m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
         <span className="zap-hora" title={m.minha ? (m.tique === 'lida' ? 'Lida' : m.tique === 'entregue' ? 'Entregue' : 'Enviada') : undefined}>
           {m.estrela && <IconeDoZap nome="estrela" cheio />}{m.editada && 'Editada '}{m.hora}{m.minha && !m.apagada && <Tiques tique={m.tique} />}
         </span>
       </div>
       {menu && comMenu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaMensagem m={m} vm={vm} fazer={fazer} />}</MenuNoPonteiro>}
-      {m.reacoes && <span key={m.reacoes} className={'zap-reacoes' + (m.minha ? ' minha' : '')}>{m.reacoes}</span>}
+      {m.reacoes && <span key={m.reacoes} className={'zap-reacoes' + (m.minha ? ' minha' : '')}><ComEmojis texto={m.reacoes} /></span>}
     </div>
   );
 }
@@ -491,7 +496,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         <BotaoDoZap icone="voltar" rotulo="Voltar às conversas" classe="zap-so-estreito" onClick={vm.voltar} />
         <button type="button" className="zap-topo-contato" title={c.grupo ? 'Dados do grupo' : 'Dados do contato'} onClick={() => vm.setPainel('dados')}>
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
-          <span><b>{c.empresa}</b><small>{c.detalhe}</small></span>
+          <span><b><ComEmojis texto={c.empresa} /></b><small>{c.detalhe}</small></span>
         </button>
         <BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />
         <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
@@ -499,12 +504,14 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
           {c.atendimento && <><hr />
             <ItemDoMenu icone="encaminhar" onClick={fazer(() => setJanela('transferir'))}>Transferir atendimento</ItemDoMenu>
             <ItemDoMenu icone="tique" onClick={fazer(() => setJanela('encerrar'))}>Encerrar atendimento</ItemDoMenu></>}
+          {!c.grupo && !c.nova && <><hr /><ItemDoMenu icone="relogio" onClick={fazer(() => setJanela('frequente'))}>{c.frequente ? 'Atendimento frequente: desligar' : 'Atendimento frequente (sem protocolo)'}</ItemDoMenu></>}
         </>)}</MenuDoZap>
       </header>
       <FaixaDoProtocolo c={c} vm={vm} abrir={setJanela} />
+      <NotaDePassagem c={c} vm={vm} />
       {fixadas.length > 0 && (
         <div className="zap-fixada">
-          <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span>{fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto}</span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>
+          <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span><ComEmojis texto={fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto} /></span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>
           <BotaoDoZap icone="fechar" rotulo="Desafixar" onClick={() => vm.fixarMensagem(fixadas[fixadas.length - 1].wid, false)} />
         </div>
       )}
@@ -512,6 +519,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         <div key={c.id} className="zap-papel" ref={papel} aria-live="polite" onScroll={e => rolou(e.currentTarget)}>
           {c.nova && !c.saindo && <span className="zap-dia">Escreva a primeira mensagem. Ela sai pelo número do escritório.</span>}
           {c.mensagens.map(m => m.id === primeiraNaoLida ? <Fragment key={m.id}><span className="zap-dia">{aoAbrir.n === 1 ? '1 mensagem não lida' : aoAbrir.n + ' mensagens não lidas'}</span><Bolha m={m} vm={vm} /></Fragment> : <Bolha key={m.id} m={m} vm={vm} />)}
+          {c.avisosNoFim.map(t => <span key={t} className="zap-dia" role="note">{t}</span>)}
           {vm.iaEscrevendo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha"><b className="zap-quem">IA</b><span className="zap-escrevendo"><i /><i /><i /><span className="sr-only">escrevendo…</span></span></div></div>}
           {c.saindo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora"><IconeDoZap nome="relogio" /></span></div></div>}
         </div>

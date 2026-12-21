@@ -18,7 +18,7 @@ const POR_CIMA = '.zap-visor, .zap-janela .zap-menu.aberto, .zap-janela .zap-veu
 const TECLAS_DE_QUEM_ESTAVA_POR_CIMA = new WeakSet<Event>();
 /** 21/12/2026 ("faça o pop up sair da bolinha do whatsapp como se tivesse só expandindo"): o tempo de a janela voltar para a bolinha
  * ao fechar (o mesmo da animação .zap-janela.fechando no nads.css) */
-const VOLTAR_PARA_A_BOLINHA_MS = 180;
+const VOLTAR_PARA_A_BOLINHA_MS = 150;
 
 export function JanelaDoWhatsapp() {
   const j = useJanelaDoWhatsapp();

@@ -4,6 +4,7 @@ import { robos } from '@nads/core';
 import { Interruptor } from '@nads/ui';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BotaoDoZap, EMOJIS, FotoDoCliente, ItemDoMenu, MenuDoZap } from './BasicosDoZap';
+import { ComEmojis } from './EmojiDoZap';
 import { IconeDoZap } from './IconeDoZap';
 import { MAX_DO_CAMPO } from './respostasRapidas';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
@@ -95,7 +96,7 @@ export function PreviaDosAnexos({ vm }: { vm: VmDosClientes }) {
 }
 
 export function Emojis({ por }: { por: (emoji: string) => void }) {
-  return <div className="zap-emojis">{EMOJIS.map(e => <button key={e} type="button" aria-label={'Emoji ' + e} onClick={() => por(e)}>{e}</button>)}</div>;
+  return <div className="zap-emojis">{EMOJIS.map(e => <button key={e} type="button" aria-label={'Emoji ' + e} onClick={() => por(e)}><ComEmojis texto={e} /></button>)}</div>;
 }
 
 /** a caixa por cima da conversa, com o X e o botão redondo de enviar */

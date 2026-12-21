@@ -10,7 +10,7 @@ export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 export interface ArquivoDaConversa { nome: string; bytes: Uint8Array }
 
 /** a mensagem que a resposta cita, ou a que ela encaminha */
-export interface MaisDaResposta { citar?: string; encaminhar?: { conversa: string; mensagem: string }; /** a enquete, o evento ou o contato do menu do clipe */ especial?: r.EspecialDaConversa }
+export interface MaisDaResposta { /** o setor de quem escreve, para a assinatura (21/12/2026) */ setor?: string; citar?: string; encaminhar?: { conversa: string; mensagem: string }; /** a enquete, o evento ou o contato do menu do clipe */ especial?: r.EspecialDaConversa }
 
 export interface RepoWhatsapp {
   readonly exemplos: boolean;
@@ -99,10 +99,12 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   const simuladas = new Map<string, r.ConversaDoAtendimento>();
   let conversas: r.ConversaNaTela[] = [
     r.lerConversa('whatsapp-conversa-553899990000', [
-      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3 } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026. Pode pagar pelo app: https://www.gov.br/receitafederal', link: { url: 'https://www.gov.br/receitafederal', titulo: 'Receita Federal', descricao: 'Serviços e informações da Receita Federal do Brasil' } },
+      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3, voz: true } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026. Pode pagar pelo app: https://www.gov.br/receitafederal', link: { url: 'https://www.gov.br/receitafederal', titulo: 'Receita Federal', descricao: 'Serviços e informações da Receita Federal do Brasil' } },
       { de: 'cliente' as const, texto: 'mandou uma foto: a guia que chegou', midia: { id: 'foto', jid: '', minha: false, tipo: 'image' as const, nome: 'foto.jpg', mime: 'image/svg+xml', tamanho: 900, caminho: 'x', chave: 'x', hash: '' } },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
-    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (5 - i) * 60000).toISOString() }, PADARIA), null)),
+      // 21/12/2026: um áudio de voz da equipe, para ver o lado do enviado
+      { de: 'equipe' as const, texto: '', por: 'Nilma', tique: 'lida' as const, midia: { id: 'som', jid: '', minha: true, tipo: 'audio' as const, nome: 'audio.ogg', mime: 'audio/ogg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3, voz: true } },
+    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (6 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
   // a conversa de exemplo com um protocolo aberto no Fiscal (10/12/2026), depois de um com o DP (que só o Sávio vê); e outra, do Felipe
   const uidDe = (nome: string) => usuarios.EQUIPE_EXEMPLO.find(u => u.nome === nome)?.uid || '';
@@ -159,14 +161,18 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       conversas = conversas.map(c => {
         if (c.id !== id) return c;
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
+        // o atendimento frequente de exemplo (21/12/2026): a marca; ligado, o protocolo aberto se encerra calado
+        if (a.acao === 'frequente') return { ...c, frequente: a.ligar && a.setor ? { setor: a.setor, ...(a.pessoa ? { pessoa: a.pessoa } : {}), por: 'Você', em: new Date().toISOString() } : null, ...(a.ligar && c.atendimento?.status === 'aberto' ? { atendimento: r.atendimentoEncerrado(c.atendimento, new Date(), 'Você', 'equipe') } : {}) };
         // o protocolo de exemplo (10/12/2026): transferir e encerrar como o robô faria
-        if (a.acao === 'transferir' || a.acao === 'encerrar' || a.acao === 'aceitar') {
+        if (a.acao === 'transferir' || a.acao === 'encerrar' || a.acao === 'aceitar' || a.acao === 'devolver') {
           const at = c.atendimento;
           if (!at || at.status !== 'aberto') return c;
-          if (a.acao === 'aceitar') return { ...c, atendimento: r.atendimentoAceito(at, { uid: uidDe(por), nome: por }, new Date()) };
+          // 21/12/2026: o Ciente da nota de passagem (quem já é o dono) e o Devolver
+          if (a.acao === 'aceitar') return { ...c, atendimento: at.aceitoPor?.uid === uidDe(por) ? r.passagemLida(at) : r.atendimentoAceito(at, { uid: uidDe(por), nome: por }, new Date()) };
+          if (a.acao === 'devolver') return { ...c, atendimento: r.atendimentoDevolvido(at, a.motivo, por, uidDe(por), new Date()) || at };
           return a.acao === 'encerrar'
-            ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe') }
-            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você') };
+            ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe', a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', motivoDaEquipe: a.motivo } : undefined) }
+            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você', { nota: a.nota, porUid: uidDe(por), ...(a.pessoa ? { dono: { uid: a.pessoa, nome: '' } } : {}) }) };
         }
         const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };
@@ -190,7 +196,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     async dispensar(id) { tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async responder(c, texto, por, arquivo, mais) {
       const citada = c.mensagens.find(m => m.wid && m.wid === mais?.citar);
-      const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' }, arquivo?.nome);
+      const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo', setor: mais?.setor }, arquivo?.nome);
       const dito = arquivo ? '📎 ' + arquivo.nome + (texto.trim() ? '\n' + texto.trim() : '') : String(p.texto);
       await esperar(700);
       conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por, wid: 'ex' + Date.now(), ...(mais?.especial ? { especial: mais.especial } : {}), ...(citada ? { cita: { texto: citada.texto, quem: '' } } : {}) }, null)) : x));

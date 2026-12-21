@@ -3,7 +3,7 @@
 // cliente escolhe o setor (Fiscal, Contábil ou DP), o robô abre um protocolo (2026-000123, um contador por ano), avisa o
 // responsável da empresa no setor (sem ele, o setor inteiro) e manda o número ao cliente. No nads a equipe transfere para
 // outro setor ou pessoa (o protocolo continua o mesmo, o cliente é avisado) e encerra (o cliente recebe o encerramento e a
-// pesquisa de satisfação). Se o cliente fica 3 dias sem responder à equipe, o atendimento se encerra sozinho.
+// pesquisa de satisfação). Se o cliente fica 3 dias úteis sem responder à equipe, o atendimento se encerra sozinho.
 // Só a lógica: robo/whatsapp.js grava (o contador numa transação, o atendimento no documento da conversa).
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 
@@ -11,8 +11,27 @@ export const SETORES_DO_ATENDIMENTO: readonly SetorQueResponde[] = ['fiscal', 'c
 export const NOME_DO_SETOR: Record<SetorQueResponde, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
 export const ehSetor = (v: unknown): v is SetorQueResponde => v === 'fiscal' || v === 'contabil' || v === 'dp';
 
-/** sem resposta do cliente por tanto tempo depois da última mensagem da equipe, o atendimento se encerra sozinho */
-export const ENCERRA_SEM_RESPOSTA_MS = 3 * 86400000;
+/**
+ * Sem resposta do cliente por 3 dias úteis (seg–sex, no horário de Brasília; feriados ainda não: o robô não tem a lista) depois
+ * da última mensagem da equipe, o atendimento se encerra sozinho (21/12/2026; antes eram 3 dias corridos).
+ */
+export const DIAS_UTEIS_PARA_ENCERRAR = 3;
+/** o máximo corrido dos 3 dias úteis (sexta → quarta): para quem precisa de uma folga que valha em qualquer dia da semana */
+export const ENCERRA_SEM_RESPOSTA_MS = 5 * 86400000;
+const DIA_MS = 86400000;
+const BRASILIA_MS = 3 * 3600000;
+
+/**
+ * Quando o atendimento pode se encerrar sozinho: a hora da mensagem + 3 dias úteis, no relógio de Brasília. Mensagem no sábado
+ * ou domingo conta a partir da segunda 0h (sábado → fim da quarta); na sexta 15h → quarta 15h.
+ */
+export function encerraSozinhoEm(desde: number): number {
+  let t = desde - BRASILIA_MS;
+  const fds = (x: number) => { const d = new Date(x).getUTCDay(); return d === 0 || d === 6; };
+  if (fds(t)) { t = Math.floor(t / DIA_MS) * DIA_MS; while (fds(t)) t += DIA_MS; }
+  for (let n = 0; n < DIAS_UTEIS_PARA_ENCERRAR;) { t += DIA_MS; if (!fds(t)) n++; }
+  return t + BRASILIA_MS;
+}
 /** os passos (aberto, encaminhado, encerrado) guardados por atendimento, e os atendimentos antigos guardados por conversa */
 const MAX_PASSOS = 30;
 export const MAX_ATENDIMENTOS_ANTIGOS = 20;
@@ -21,16 +40,33 @@ export const MAX_ATENDIMENTOS_ANTIGOS = 20;
 export const CONTADOR_DO_PROTOCOLO = 'whatsappProtocolo';
 
 export type MotivoDoEncerramento = 'equipe' | 'sem-resposta';
+/**
+ * Como terminou (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar"): sem o
+ * campo, concluído (os de antes também); 'nao-concluido' leva o motivo só para a equipe e não pergunta a nota.
+ */
+export type ResultadoDoEncerramento = 'concluido' | 'nao-concluido';
 
 export interface PassoDoProtocolo {
   em: string;
-  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado';
+  /**
+   * 21/12/2026: 'devolvido' (o Devolver, ou o prazo de aceite vencido) e 'cobrado' (30 min de expediente sem ninguém aceitar:
+   * o responsável do setor foi avisado)
+   */
+  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado' | 'devolvido' | 'cobrado';
   setor: SetorQueResponde;
   /** quem fez (o nome; 'robô' quando foi o autoatendimento) */
   por: string;
   /** os uids de quem passou a cuidar */
   para?: string[];
+  /** na transferência (21/12/2026): a nota de passagem (ou o motivo da devolução), o uid de quem passou e se foi para a fila do setor */
+  nota?: string;
+  porUid?: string;
+  fila?: boolean;
 }
+
+const TIPOS_DO_PASSO: readonly PassoDoProtocolo['tipo'][] = ['aberto', 'encaminhado', 'aceito', 'encerrado', 'devolvido', 'cobrado'];
+/** a nota de passagem: o que o cliente quer, o que já foi feito e o que foi prometido (só a equipe vê) */
+export const MAX_NOTA_DE_PASSAGEM = 500;
 
 export interface AtendimentoComProtocolo {
   protocolo: string;
@@ -44,9 +80,17 @@ export interface AtendimentoComProtocolo {
    * realmente ter o feedback"). Sem ele, o pedido continua na tela de quem recebeu; a transferência tira (quem recebe aceita de novo)
    */
   aceitoPor?: { uid: string; nome: string; em: string };
+  /**
+   * a nota de passagem presa no alto da conversa para quem recebeu (21/12/2026), até ser aceita (a fila) ou lida (o Ciente de
+   * quem já recebeu como dono); some depois, e fica nos passos
+   */
+  passagem?: { nota: string; por: string; em: string; devolvido?: boolean };
   encerradoEm?: string;
   encerradoPor?: string;
   motivo?: MotivoDoEncerramento;
+  /** encerrado sem concluir (21/12/2026) e o porquê, que fica só para a equipe */
+  resultado?: 'nao-concluido';
+  motivoDaEquipe?: string;
   passos: PassoDoProtocolo[];
   /** a pesquisa de satisfação do encerramento (1 a 5) e o comentário */
   nota?: number;
@@ -92,20 +136,41 @@ export function quemRecebeOAtendimento(equipe: readonly PessoaDaEquipe[], setor:
   return diretor ? [diretor.uid] : [];
 }
 
+/**
+ * O atendimento frequente (21/12/2026, o dono: "tem alguns clientes que conversamos muito frequentemente e vai ser ruim manter
+ * isso com um monte de protocolos"): a marca no documento da conversa (frequente). Com ela o robô não abre protocolo, não
+ * pergunta a nota e não encerra sozinho; a conversa fica com a equipe (o setor e, se tiver, a pessoa) e o menu só vem se o
+ * cliente pedir "menu".
+ */
+export interface MarcaDeFrequente { setor: SetorQueResponde; pessoa?: string; por: string; em: string }
+
+/** A marca guardada (null = desligada, ou estragada). */
+export function lerFrequente(v: unknown): MarcaDeFrequente | null {
+  const f = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;
+  if (!f || !ehSetor(f.setor)) return null;
+  return { setor: f.setor, ...(texto(f.pessoa) ? { pessoa: texto(f.pessoa) } : {}), por: texto(f.por).slice(0, 80), em: texto(f.em) };
+}
+
 /** O atendimento guardado na conversa (null = nenhum, ou estragado). */
 export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
   const a = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;
   if (!a || !/^\d{4}-\d{6}$/.test(texto(a.protocolo)) || !ehSetor(a.setor)) return null;
   const passos = (Array.isArray(a.passos) ? a.passos : []).map(p => (p && typeof p === 'object' ? p as Record<string, unknown> : null))
-    .filter((p): p is Record<string, unknown> => !!p && ehSetor(p.setor) && (p.tipo === 'aberto' || p.tipo === 'encaminhado' || p.tipo === 'aceito' || p.tipo === 'encerrado'))
-    .map(p => ({ em: texto(p.em), tipo: p.tipo as PassoDoProtocolo['tipo'], setor: p.setor as SetorQueResponde, por: texto(p.por), ...(uids(p.para).length ? { para: uids(p.para) } : {}) }));
+    .filter((p): p is Record<string, unknown> => !!p && ehSetor(p.setor) && TIPOS_DO_PASSO.includes(p.tipo as PassoDoProtocolo['tipo']))
+    .map(p => ({
+      em: texto(p.em), tipo: p.tipo as PassoDoProtocolo['tipo'], setor: p.setor as SetorQueResponde, por: texto(p.por), ...(uids(p.para).length ? { para: uids(p.para) } : {}),
+      ...(texto(p.nota) ? { nota: texto(p.nota).slice(0, MAX_NOTA_DE_PASSAGEM) } : {}), ...(texto(p.porUid) ? { porUid: texto(p.porUid) } : {}), ...(p.fila === true ? { fila: true } : {}),
+    }));
   const aceito = (a.aceitoPor && typeof a.aceitoPor === 'object' ? a.aceitoPor : {}) as Record<string, unknown>;
+  const passagem = (a.passagem && typeof a.passagem === 'object' ? a.passagem : {}) as Record<string, unknown>;
   return {
     protocolo: texto(a.protocolo), setor: a.setor, status: a.status === 'encerrado' ? 'encerrado' : 'aberto', abertoEm: texto(a.abertoEm),
     responsaveis: uids(a.responsaveis), passos,
     ...(texto(aceito.uid) ? { aceitoPor: { uid: texto(aceito.uid), nome: texto(aceito.nome), em: texto(aceito.em) } } : {}),
+    ...(texto(passagem.nota) ? { passagem: { nota: texto(passagem.nota).slice(0, MAX_NOTA_DE_PASSAGEM), por: texto(passagem.por), em: texto(passagem.em), ...(passagem.devolvido === true ? { devolvido: true } : {}) } } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
     ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
+    ...(a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido' as const, ...(texto(a.motivoDaEquipe) ? { motivoDaEquipe: texto(a.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE) } : {}) } : {}),
     ...(Number(a.nota) >= 1 && Number(a.nota) <= 5 ? { nota: Math.trunc(Number(a.nota)) } : {}), ...(texto(a.comentario) ? { comentario: texto(a.comentario).slice(0, 300) } : {}),
   };
 }
@@ -119,18 +184,78 @@ export function atendimentoAberto(protocolo: string, setor: SetorQueResponde, re
 }
 
 /** Passado para outro setor (ou outra pessoa do mesmo): o protocolo continua o mesmo. */
-export function atendimentoEncaminhado(a: AtendimentoComProtocolo, setor: SetorQueResponde, responsaveis: readonly string[], agora: Date, por: string): AtendimentoComProtocolo {
+export function atendimentoEncaminhado(
+  a: AtendimentoComProtocolo, setor: SetorQueResponde, responsaveis: readonly string[], agora: Date, por: string,
+  /**
+   * a transferência pela equipe (21/12/2026): a nota de passagem, o uid de quem passou e o dono (a pessoa escolhida já é a dona;
+   * sem ela, a fila do setor: o primeiro Aceitar vira o dono)
+   */
+  extra: { nota?: string; porUid?: string; dono?: { uid: string; nome: string }; tipo?: 'encaminhado' | 'devolvido' } = {},
+): AtendimentoComProtocolo {
   const para = uids(responsaveis);
-  // quem recebe precisa aceitar de novo
+  const em = agora.toISOString();
+  // quem recebe precisa aceitar de novo (menos o dono escolhido)
   const resto = { ...a };
   delete resto.aceitoPor;
-  return { ...resto, setor, status: 'aberto', responsaveis: para, passos: comPasso(a, { em: agora.toISOString(), tipo: 'encaminhado', setor, por, para }) };
+  delete resto.passagem;
+  const nota = texto(extra.nota).slice(0, MAX_NOTA_DE_PASSAGEM);
+  const dono = extra.dono && para.includes(extra.dono.uid) ? { aceitoPor: { uid: extra.dono.uid, nome: extra.dono.nome, em } } : {};
+  const passo: PassoDoProtocolo = {
+    em, tipo: extra.tipo || 'encaminhado', setor, por, para,
+    ...(nota ? { nota } : {}), ...(texto(extra.porUid) ? { porUid: texto(extra.porUid) } : {}), ...(nota && !extra.dono ? { fila: true } : {}),
+  };
+  return {
+    ...resto, ...dono, setor, status: 'aberto', responsaveis: para, passos: comPasso(a, passo),
+    ...(nota ? { passagem: { nota, por, em, ...(extra.tipo === 'devolvido' ? { devolvido: true } : {}) } } : {}),
+  };
+}
+
+/** A última transferência feita pela equipe (com a nota), e o passo de antes dela: de onde veio. */
+export function ultimaTransferencia(a: AtendimentoComProtocolo | null | undefined): { passo: PassoDoProtocolo; antes: PassoDoProtocolo } | null {
+  if (!a) return null;
+  for (let i = a.passos.length - 1; i > 0; i--) {
+    const p = a.passos[i];
+    if (p.tipo === 'devolvido') return null;   // já devolvido: nada a devolver de novo
+    if (p.tipo === 'encaminhado' && p.nota) return { passo: p, antes: a.passos[i - 1] };
+  }
+  return null;
+}
+
+/**
+ * Para onde o Devolver leva (21/12/2026): o setor de antes da transferência e quem transferiu (o dono de novo); sem o uid de
+ * quem passou, quem cuidava antes. null = não há transferência para desfazer.
+ */
+export function paraOndeDevolve(a: AtendimentoComProtocolo | null | undefined): { setor: SetorQueResponde; uids: string[]; dono: { uid: string; nome: string } | null } | null {
+  const t = a && a.status === 'aberto' ? ultimaTransferencia(a) : null;
+  if (!t) return null;
+  const uid = t.passo.porUid || '';
+  return uid ? { setor: t.antes.setor, uids: [uid], dono: { uid, nome: t.passo.por } } : { setor: t.antes.setor, uids: t.antes.para || [], dono: null };
+}
+
+/** Devolvido a quem transferiu, com o motivo (só a equipe vê). null = não há o que devolver. */
+export function atendimentoDevolvido(a: AtendimentoComProtocolo, motivo: string, por: string, porUid: string, agora: Date): AtendimentoComProtocolo | null {
+  const volta = paraOndeDevolve(a);
+  if (!volta || !volta.uids.length) return null;
+  return atendimentoEncaminhado(a, volta.setor, volta.uids, agora, por, { nota: motivo || 'devolvido', porUid, ...(volta.dono ? { dono: volta.dono } : {}), tipo: 'devolvido' });
+}
+
+/** A nota lida por quem já é o dono (o Ciente): sai do alto da conversa e fica nos passos. */
+export function passagemLida(a: AtendimentoComProtocolo): AtendimentoComProtocolo {
+  const resto = { ...a };
+  delete resto.passagem;
+  return resto;
+}
+
+/** 30 min de expediente sem ninguém do setor aceitar: o responsável do setor foi avisado (o passo marca, para não repetir). */
+export function atendimentoCobrado(a: AtendimentoComProtocolo, agora: Date, avisados: readonly string[]): AtendimentoComProtocolo {
+  return { ...a, passos: comPasso(a, { em: agora.toISOString(), tipo: 'cobrado', setor: a.setor, por: 'robô', para: uids(avisados) }) };
 }
 
 /** Aceito na tela (ou respondido direto pela conversa): a pessoa passa a ser a única que cuida. */
 export function atendimentoAceito(a: AtendimentoComProtocolo, pessoa: { uid: string; nome: string }, agora: Date): AtendimentoComProtocolo {
   const em = agora.toISOString();
-  return { ...a, responsaveis: [pessoa.uid], aceitoPor: { uid: pessoa.uid, nome: pessoa.nome, em }, passos: comPasso(a, { em, tipo: 'aceito', setor: a.setor, por: pessoa.nome, para: [pessoa.uid] }) };
+  // aceito, a nota de passagem sai do alto (21/12/2026)
+  return { ...passagemLida(a), responsaveis: [pessoa.uid], aceitoPor: { uid: pessoa.uid, nome: pessoa.nome, em }, passos: comPasso(a, { em, tipo: 'aceito', setor: a.setor, por: pessoa.nome, para: [pessoa.uid] }) };
 }
 
 /** O pedido ainda na tela desta pessoa: o atendimento aberto, com ela entre quem recebe, e ninguém aceitou. */
@@ -149,15 +274,23 @@ export function nomeDoAtendimento(a: AtendimentoComProtocolo, nomeDe: (uid: stri
   return NOME_DO_SETOR[a.setor] + (nomeCurto(quem) ? ' · ' + nomeCurto(quem) : '');
 }
 
-/** Encerrado pela equipe, ou sozinho depois de 3 dias sem resposta do cliente. */
-export function atendimentoEncerrado(a: AtendimentoComProtocolo, agora: Date, por: string, motivo: MotivoDoEncerramento): AtendimentoComProtocolo {
+/** o motivo do "não deu para concluir", curto */
+export const MAX_MOTIVO_DA_EQUIPE = 200;
+
+/** Encerrado pela equipe, ou sozinho depois de 3 dias úteis sem resposta do cliente; `fim`: sem concluir (21/12/2026), com o motivo. */
+export function atendimentoEncerrado(a: AtendimentoComProtocolo, agora: Date, por: string, motivo: MotivoDoEncerramento, fim?: { resultado: ResultadoDoEncerramento; motivoDaEquipe?: string }): AtendimentoComProtocolo {
   const em = agora.toISOString();
-  return { ...a, status: 'encerrado', encerradoEm: em, encerradoPor: por, motivo, passos: comPasso(a, { em, tipo: 'encerrado', setor: a.setor, por }) };
+  const resto = { ...a };
+  delete resto.resultado;
+  delete resto.motivoDaEquipe;
+  const porQue = texto(fim?.motivoDaEquipe).slice(0, MAX_MOTIVO_DA_EQUIPE);
+  const semConcluir = fim?.resultado === 'nao-concluido' ? { resultado: 'nao-concluido' as const, ...(porQue ? { motivoDaEquipe: porQue } : {}) } : {};
+  return { ...resto, ...semConcluir, status: 'encerrado', encerradoEm: em, encerradoPor: por, motivo, passos: comPasso(a, { em, tipo: 'encerrado', setor: a.setor, por }) };
 }
 
 /**
- * O atendimento aberto que já pode se encerrar sozinho: a equipe respondeu, o cliente não disse mais nada e faz mais de 3
- * dias. As mensagens do robô não contam (10/12/2026: o "Abrimos o atendimento" valia como resposta, e o pedido que a equipe
+ * O atendimento aberto que já pode se encerrar sozinho: a equipe respondeu, o cliente não disse mais nada e passaram 3
+ * dias úteis (encerraSozinhoEm). As mensagens do robô não contam (10/12/2026: o "Abrimos o atendimento" valia como resposta, e o pedido que a equipe
  * esqueceu fechava dizendo que o cliente não respondeu). Se a última é do cliente, ele espera a equipe: não fecha.
  */
 export function deveEncerrarSozinho(a: AtendimentoComProtocolo | null, mensagens: readonly { de: string; em: string }[], agora: number): boolean {
@@ -166,7 +299,7 @@ export function deveEncerrarSozinho(a: AtendimentoComProtocolo | null, mensagens
   const ultima = depois[depois.length - 1];
   if (!ultima || ultima.de !== 'equipe') return false;
   const em = Date.parse(ultima.em);
-  return Number.isFinite(em) && agora - em >= ENCERRA_SEM_RESPOSTA_MS;
+  return Number.isFinite(em) && agora >= encerraSozinhoEm(em);
 }
 
 /** "a Ana" / "a Ana e o Bruno" → aqui só os primeiros nomes, juntos ("Ana", "Ana e Bruno", "Ana, Bruno e Carla"). */
@@ -195,19 +328,64 @@ export function linhaDoProtocolo(protocolo: string, setor: SetorQueResponde, nom
   return '📌 Atendimento *nº ' + protocolo + '* com o *' + NOME_DO_SETOR[setor] + '*.' + (quem ? ' ' + quem + (quem.includes(' e ') ? ' vão' : ' vai') + ' te responder por aqui.' : '');
 }
 
-/** O cliente avisado da transferência: o protocolo é o mesmo. */
-export function textoDoEncaminhado(protocolo: string, setor: SetorQueResponde, nomes: readonly string[]): string {
+/**
+ * O cliente avisado da transferência, só quando muda de setor (21/12/2026, o dono: "quando o atendimento for transferido quero
+ * uma mensagem de aviso"; entre pessoas do mesmo setor, nada). O protocolo é o mesmo. `nomes`: quem o cliente pediu pelo nome
+ * (o "queria falar com a Ana"); vazio = o setor.
+ */
+export function textoDoEncaminhado(protocolo: string, setor: SetorQueResponde, nomes: readonly string[] = []): string {
   const quem = juntarNomes(nomes);
-  return 'O seu atendimento *nº ' + protocolo + '* foi encaminhado para o *' + NOME_DO_SETOR[setor] + '*' + (quem ? ', com ' + quem : '') + '. A resposta continua vindo por aqui.';
+  return 'Seu atendimento *nº ' + protocolo + '* passou para ' + (quem ? '*' + quem + '*, do ' : 'o ') + '*' + NOME_DO_SETOR[setor] + '*. Já está tudo registrado, você não precisa repetir nada.';
+}
+
+/** A transferência muda alguma coisa? Outro setor, ou outras pessoas cuidando (21/12/2026: sem mudança, nada é feito). */
+export function transferenciaMuda(a: AtendimentoComProtocolo, setor: SetorQueResponde, responsaveis: readonly string[]): boolean {
+  const para = uids(responsaveis);
+  return a.setor !== setor || para.length !== a.responsaveis.length || para.some(u => !a.responsaveis.includes(u));
+}
+
+/** "14:05" no relógio de Brasília */
+const horaDeBrasilia = (iso: string): string => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t - 3 * 3600000).toISOString().slice(11, 16) : '';
+};
+
+/**
+ * As linhas de aviso do protocolo, para a equipe no meio da conversa (21/12/2026), pelos passos já guardados no atendimento
+ * (nada a mais no banco): o caminho ("Fiscal · Nilma → Contábil · Felipe") com a hora, quem passou e a nota de passagem; a
+ * devolução com o motivo; o prazo de aceite vencido; e o encerramento sem concluir com o motivo. Só a equipe vê. Do mais velho
+ * ao mais novo.
+ */
+export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo[], nomeDe: (uid: string) => string): { em: string; texto: string }[] {
+  const nomes = (para: readonly string[] | undefined) => (para && para.length && para.length <= 2 ? juntarNomes(para.map(nomeDe)) : '');
+  const lado = (setor: SetorQueResponde, para: readonly string[] | undefined) => NOME_DO_SETOR[setor] + (nomes(para) ? ' · ' + nomes(para) : '');
+  const autor = (por: string) => (por === 'cliente' ? 'O cliente' : por === 'robô' || !por ? 'O robô' : nomeCurto(por) || por);
+  const comHora = (p: PassoDoProtocolo, t: string) => ({ em: p.em, texto: (horaDeBrasilia(p.em) ? horaDeBrasilia(p.em) + ' · ' : '') + t });
+  return atendimentos.flatMap(a => a.passos.flatMap((p, i) => {
+    const antes = a.passos[i - 1];
+    if (p.tipo === 'encerrado' && a.resultado === 'nao-concluido' && i === a.passos.length - 1) {
+      return [comHora(p, '✕ ' + autor(p.por) + ' encerrou o atendimento nº ' + a.protocolo + ' sem concluir' + (a.motivoDaEquipe ? ': ' + a.motivoDaEquipe : ''))];
+    }
+    if (p.tipo === 'cobrado') {
+      return [comHora(p, '⏰ Ninguém do ' + NOME_DO_SETOR[p.setor] + ' aceitou o nº ' + a.protocolo + ' em 30 min: ' + (nomes(p.para) ? 'avisamos ' + nomes(p.para) : 'avisamos os admins'))];
+    }
+    if ((p.tipo !== 'encaminhado' && p.tipo !== 'devolvido') || !antes) return [];
+    const para = p.fila ? NOME_DO_SETOR[p.setor] + ' (fila do setor)' : lado(p.setor, p.para);
+    const caminho = autor(p.por) + (p.tipo === 'devolvido' ? ' devolveu' : ' passou') + ' o atendimento nº ' + a.protocolo + ': ' + lado(antes.setor, antes.para) + ' → ' + para;
+    return [comHora(p, (p.tipo === 'devolvido' ? '↩ ' : '↪ ') + caminho + (p.nota ? (p.tipo === 'devolvido' ? ' · Motivo: ' : ' · Nota: ') + p.nota : ''))];
+  })).sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0));
 }
 
 /** O cliente avisado de que a pessoa aceitou o atendimento. */
 export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
   '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';
 
-/** O encerramento (a pesquisa de satisfação vai logo depois, quando ligada). */
-export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento): string {
+/** O encerramento (a pesquisa de satisfação vai logo depois, quando ligada; sem concluir, não vai). */
+export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento, resultado: ResultadoDoEncerramento = 'concluido'): string {
+  if (resultado === 'nao-concluido' && motivo === 'equipe') {
+    return 'Encerramos o atendimento *nº ' + protocolo + '* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.';
+  }
   return motivo === 'sem-resposta'
-    ? 'Encerramos o atendimento *nº ' + protocolo + '* porque ficou 3 dias sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂'
+    ? 'Encerramos o atendimento *nº ' + protocolo + '* porque ficou 3 dias úteis sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂'
     : 'O atendimento *nº ' + protocolo + '* foi encerrado. Obrigado pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂';
 }

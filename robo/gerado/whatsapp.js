@@ -34,9 +34,37 @@ const NOME_DO_SETOR = {
 	dp: "DP"
 };
 const ehSetor = (v) => v === "fiscal" || v === "contabil" || v === "dp";
-const ENCERRA_SEM_RESPOSTA_MS = 2592e5;
+const DIAS_UTEIS_PARA_ENCERRAR = 3;
+const ENCERRA_SEM_RESPOSTA_MS = 432e6;
+const DIA_MS$1 = 864e5;
+const BRASILIA_MS$1 = 108e5;
+function encerraSozinhoEm(desde) {
+	let t = desde - BRASILIA_MS$1;
+	const fds = (x) => {
+		const d = new Date(x).getUTCDay();
+		return d === 0 || d === 6;
+	};
+	if (fds(t)) {
+		t = Math.floor(t / DIA_MS$1) * DIA_MS$1;
+		while (fds(t)) t += DIA_MS$1;
+	}
+	for (let n = 0; n < 3;) {
+		t += DIA_MS$1;
+		if (!fds(t)) n++;
+	}
+	return t + BRASILIA_MS$1;
+}
 const MAX_ATENDIMENTOS_ANTIGOS = 20;
 const CONTADOR_DO_PROTOCOLO = "whatsappProtocolo";
+const TIPOS_DO_PASSO = [
+	"aberto",
+	"encaminhado",
+	"aceito",
+	"encerrado",
+	"devolvido",
+	"cobrado"
+];
+const MAX_NOTA_DE_PASSAGEM = 500;
 const texto$1 = (v) => typeof v === "string" ? v.trim() : "";
 const uids = (v) => [...new Set((Array.isArray(v) ? v : []).map(texto$1).filter(Boolean))];
 const protocoloFormatado = (ano, n) => ano + "-" + String(Math.max(0, Math.trunc(n))).padStart(6, "0");
@@ -53,30 +81,44 @@ function proximoProtocolo(contador, agora) {
 	};
 }
 const chave$2 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const doSetor$2 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 const QUEM_CUIDA_DO_DP = "savio";
 function quemRecebeOAtendimento(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const doDp = setor === "dp" ? ativos.find((p) => doSetor$1(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$2(n) === QUEM_CUIDA_DO_DP)) : void 0;
+	const doDp = setor === "dp" ? ativos.find((p) => doSetor$2(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$2(n) === QUEM_CUIDA_DO_DP)) : void 0;
 	if (doDp) return [doDp.uid];
-	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$1(p, setor)) : void 0;
+	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$2(p, setor)) : void 0;
 	if (r) return [r.uid];
-	const todos = ativos.filter((p) => doSetor$1(p, setor)).map((p) => p.uid);
+	const todos = ativos.filter((p) => doSetor$2(p, setor)).map((p) => p.uid);
 	if (todos.length) return todos;
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
 }
+function lerFrequente(v) {
+	const f = v && typeof v === "object" ? v : null;
+	if (!f || !ehSetor(f.setor)) return null;
+	return {
+		setor: f.setor,
+		...texto$1(f.pessoa) ? { pessoa: texto$1(f.pessoa) } : {},
+		por: texto$1(f.por).slice(0, 80),
+		em: texto$1(f.em)
+	};
+}
 function lerAtendimento(v) {
 	const a = v && typeof v === "object" ? v : null;
 	if (!a || !/^\d{4}-\d{6}$/.test(texto$1(a.protocolo)) || !ehSetor(a.setor)) return null;
-	const passos = (Array.isArray(a.passos) ? a.passos : []).map((p) => p && typeof p === "object" ? p : null).filter((p) => !!p && ehSetor(p.setor) && (p.tipo === "aberto" || p.tipo === "encaminhado" || p.tipo === "aceito" || p.tipo === "encerrado")).map((p) => ({
+	const passos = (Array.isArray(a.passos) ? a.passos : []).map((p) => p && typeof p === "object" ? p : null).filter((p) => !!p && ehSetor(p.setor) && TIPOS_DO_PASSO.includes(p.tipo)).map((p) => ({
 		em: texto$1(p.em),
 		tipo: p.tipo,
 		setor: p.setor,
 		por: texto$1(p.por),
-		...uids(p.para).length ? { para: uids(p.para) } : {}
+		...uids(p.para).length ? { para: uids(p.para) } : {},
+		...texto$1(p.nota) ? { nota: texto$1(p.nota).slice(0, 500) } : {},
+		...texto$1(p.porUid) ? { porUid: texto$1(p.porUid) } : {},
+		...p.fila === true ? { fila: true } : {}
 	}));
 	const aceito = a.aceitoPor && typeof a.aceitoPor === "object" ? a.aceitoPor : {};
+	const passagem = a.passagem && typeof a.passagem === "object" ? a.passagem : {};
 	return {
 		protocolo: texto$1(a.protocolo),
 		setor: a.setor,
@@ -89,9 +131,19 @@ function lerAtendimento(v) {
 			nome: texto$1(aceito.nome),
 			em: texto$1(aceito.em)
 		} } : {},
+		...texto$1(passagem.nota) ? { passagem: {
+			nota: texto$1(passagem.nota).slice(0, 500),
+			por: texto$1(passagem.por),
+			em: texto$1(passagem.em),
+			...passagem.devolvido === true ? { devolvido: true } : {}
+		} } : {},
 		...texto$1(a.encerradoEm) ? { encerradoEm: texto$1(a.encerradoEm) } : {},
 		...texto$1(a.encerradoPor) ? { encerradoPor: texto$1(a.encerradoPor) } : {},
 		...a.motivo === "equipe" || a.motivo === "sem-resposta" ? { motivo: a.motivo } : {},
+		...a.resultado === "nao-concluido" ? {
+			resultado: "nao-concluido",
+			...texto$1(a.motivoDaEquipe) ? { motivoDaEquipe: texto$1(a.motivoDaEquipe).slice(0, 200) } : {}
+		} : {},
 		...Number(a.nota) >= 1 && Number(a.nota) <= 5 ? { nota: Math.trunc(Number(a.nota)) } : {},
 		...texto$1(a.comentario) ? { comentario: texto$1(a.comentario).slice(0, 300) } : {}
 	};
@@ -114,28 +166,103 @@ function atendimentoAberto(protocolo, setor, responsaveis, agora, por = "robô")
 		}]
 	};
 }
-function atendimentoEncaminhado(a, setor, responsaveis, agora, por) {
+function atendimentoEncaminhado(a, setor, responsaveis, agora, por, extra = {}) {
 	const para = uids(responsaveis);
+	const em = agora.toISOString();
 	const resto = { ...a };
 	delete resto.aceitoPor;
+	delete resto.passagem;
+	const nota = texto$1(extra.nota).slice(0, 500);
+	const dono = extra.dono && para.includes(extra.dono.uid) ? { aceitoPor: {
+		uid: extra.dono.uid,
+		nome: extra.dono.nome,
+		em
+	} } : {};
+	const passo = {
+		em,
+		tipo: extra.tipo || "encaminhado",
+		setor,
+		por,
+		para,
+		...nota ? { nota } : {},
+		...texto$1(extra.porUid) ? { porUid: texto$1(extra.porUid) } : {},
+		...nota && !extra.dono ? { fila: true } : {}
+	};
 	return {
 		...resto,
+		...dono,
 		setor,
 		status: "aberto",
 		responsaveis: para,
+		passos: comPasso(a, passo),
+		...nota ? { passagem: {
+			nota,
+			por,
+			em,
+			...extra.tipo === "devolvido" ? { devolvido: true } : {}
+		} } : {}
+	};
+}
+function ultimaTransferencia(a) {
+	if (!a) return null;
+	for (let i = a.passos.length - 1; i > 0; i--) {
+		const p = a.passos[i];
+		if (p.tipo === "devolvido") return null;
+		if (p.tipo === "encaminhado" && p.nota) return {
+			passo: p,
+			antes: a.passos[i - 1]
+		};
+	}
+	return null;
+}
+function paraOndeDevolve(a) {
+	const t = a && a.status === "aberto" ? ultimaTransferencia(a) : null;
+	if (!t) return null;
+	const uid = t.passo.porUid || "";
+	return uid ? {
+		setor: t.antes.setor,
+		uids: [uid],
+		dono: {
+			uid,
+			nome: t.passo.por
+		}
+	} : {
+		setor: t.antes.setor,
+		uids: t.antes.para || [],
+		dono: null
+	};
+}
+function atendimentoDevolvido(a, motivo, por, porUid, agora) {
+	const volta = paraOndeDevolve(a);
+	if (!volta || !volta.uids.length) return null;
+	return atendimentoEncaminhado(a, volta.setor, volta.uids, agora, por, {
+		nota: motivo || "devolvido",
+		porUid,
+		...volta.dono ? { dono: volta.dono } : {},
+		tipo: "devolvido"
+	});
+}
+function passagemLida(a) {
+	const resto = { ...a };
+	delete resto.passagem;
+	return resto;
+}
+function atendimentoCobrado(a, agora, avisados) {
+	return {
+		...a,
 		passos: comPasso(a, {
 			em: agora.toISOString(),
-			tipo: "encaminhado",
-			setor,
-			por,
-			para
+			tipo: "cobrado",
+			setor: a.setor,
+			por: "robô",
+			para: uids(avisados)
 		})
 	};
 }
 function atendimentoAceito(a, pessoa, agora) {
 	const em = agora.toISOString();
 	return {
-		...a,
+		...passagemLida(a),
 		responsaveis: [pessoa.uid],
 		aceitoPor: {
 			uid: pessoa.uid,
@@ -157,10 +284,20 @@ function nomeDoAtendimento(a, nomeDe) {
 	const quem = a.aceitoPor ? a.aceitoPor.nome || nomeDe(a.aceitoPor.uid) : a.responsaveis.length === 1 ? nomeDe(a.responsaveis[0]) : "";
 	return NOME_DO_SETOR[a.setor] + (nomeCurto(quem) ? " · " + nomeCurto(quem) : "");
 }
-function atendimentoEncerrado(a, agora, por, motivo) {
+const MAX_MOTIVO_DA_EQUIPE = 200;
+function atendimentoEncerrado(a, agora, por, motivo, fim) {
 	const em = agora.toISOString();
+	const resto = { ...a };
+	delete resto.resultado;
+	delete resto.motivoDaEquipe;
+	const porQue = texto$1(fim?.motivoDaEquipe).slice(0, 200);
+	const semConcluir = fim?.resultado === "nao-concluido" ? {
+		resultado: "nao-concluido",
+		...porQue ? { motivoDaEquipe: porQue } : {}
+	} : {};
 	return {
-		...a,
+		...resto,
+		...semConcluir,
 		status: "encerrado",
 		encerradoEm: em,
 		encerradoPor: por,
@@ -179,7 +316,7 @@ function deveEncerrarSozinho(a, mensagens, agora) {
 	const ultima = depois[depois.length - 1];
 	if (!ultima || ultima.de !== "equipe") return false;
 	const em = Date.parse(ultima.em);
-	return Number.isFinite(em) && agora - em >= 2592e5;
+	return Number.isFinite(em) && agora >= encerraSozinhoEm(em);
 }
 function juntarNomes(nomes) {
 	const ns = [...new Set(nomes.map((n) => String(n || "").trim().split(/[\s.]+/)[0]).filter(Boolean))].slice(0, 3);
@@ -198,13 +335,40 @@ function linhaDoProtocolo(protocolo, setor, nomes = []) {
 	const quem = juntarNomes(nomes);
 	return "📌 Atendimento *nº " + protocolo + "* com o *" + NOME_DO_SETOR[setor] + "*." + (quem ? " " + quem + (quem.includes(" e ") ? " vão" : " vai") + " te responder por aqui." : "");
 }
-function textoDoEncaminhado(protocolo, setor, nomes) {
+function textoDoEncaminhado(protocolo, setor, nomes = []) {
 	const quem = juntarNomes(nomes);
-	return "O seu atendimento *nº " + protocolo + "* foi encaminhado para o *" + NOME_DO_SETOR[setor] + "*" + (quem ? ", com " + quem : "") + ". A resposta continua vindo por aqui.";
+	return "Seu atendimento *nº " + protocolo + "* passou para " + (quem ? "*" + quem + "*, do " : "o ") + "*" + NOME_DO_SETOR[setor] + "*. Já está tudo registrado, você não precisa repetir nada.";
+}
+function transferenciaMuda(a, setor, responsaveis) {
+	const para = uids(responsaveis);
+	return a.setor !== setor || para.length !== a.responsaveis.length || para.some((u) => !a.responsaveis.includes(u));
+}
+const horaDeBrasilia = (iso) => {
+	const t = Date.parse(iso);
+	return Number.isFinite(t) ? (/* @__PURE__ */ new Date(t - 108e5)).toISOString().slice(11, 16) : "";
+};
+function avisosDoProtocolo(atendimentos, nomeDe) {
+	const nomes = (para) => para && para.length && para.length <= 2 ? juntarNomes(para.map(nomeDe)) : "";
+	const lado = (setor, para) => NOME_DO_SETOR[setor] + (nomes(para) ? " · " + nomes(para) : "");
+	const autor = (por) => por === "cliente" ? "O cliente" : por === "robô" || !por ? "O robô" : nomeCurto(por) || por;
+	const comHora = (p, t) => ({
+		em: p.em,
+		texto: (horaDeBrasilia(p.em) ? horaDeBrasilia(p.em) + " · " : "") + t
+	});
+	return atendimentos.flatMap((a) => a.passos.flatMap((p, i) => {
+		const antes = a.passos[i - 1];
+		if (p.tipo === "encerrado" && a.resultado === "nao-concluido" && i === a.passos.length - 1) return [comHora(p, "✕ " + autor(p.por) + " encerrou o atendimento nº " + a.protocolo + " sem concluir" + (a.motivoDaEquipe ? ": " + a.motivoDaEquipe : ""))];
+		if (p.tipo === "cobrado") return [comHora(p, "⏰ Ninguém do " + NOME_DO_SETOR[p.setor] + " aceitou o nº " + a.protocolo + " em 30 min: " + (nomes(p.para) ? "avisamos " + nomes(p.para) : "avisamos os admins"))];
+		if (p.tipo !== "encaminhado" && p.tipo !== "devolvido" || !antes) return [];
+		const para = p.fila ? NOME_DO_SETOR[p.setor] + " (fila do setor)" : lado(p.setor, p.para);
+		const caminho = autor(p.por) + (p.tipo === "devolvido" ? " devolveu" : " passou") + " o atendimento nº " + a.protocolo + ": " + lado(antes.setor, antes.para) + " → " + para;
+		return [comHora(p, (p.tipo === "devolvido" ? "↩ " : "↪ ") + caminho + (p.nota ? (p.tipo === "devolvido" ? " · Motivo: " : " · Nota: ") + p.nota : ""))];
+	})).sort((x, y) => x.em < y.em ? -1 : x.em > y.em ? 1 : 0);
 }
 const textoDoAceito = (protocolo, setor, nome) => "✅ *" + (nomeCurto(nome) || "A equipe") + "*, do *" + NOME_DO_SETOR[setor] + "*, já está com o seu atendimento *nº " + protocolo + "*. Pode falar por aqui.";
-function textoDoEncerrado(protocolo, motivo) {
-	return motivo === "sem-resposta" ? "Encerramos o atendimento *nº " + protocolo + "* porque ficou 3 dias sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂" : "O atendimento *nº " + protocolo + "* foi encerrado. Obrigado pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂";
+function textoDoEncerrado(protocolo, motivo, resultado = "concluido") {
+	if (resultado === "nao-concluido" && motivo === "equipe") return "Encerramos o atendimento *nº " + protocolo + "* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.";
+	return motivo === "sem-resposta" ? "Encerramos o atendimento *nº " + protocolo + "* porque ficou 3 dias úteis sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂" : "O atendimento *nº " + protocolo + "* foi encerrado. Obrigado pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂";
 }
 
 //#endregion
@@ -241,10 +405,10 @@ function setorQueResponde(origem) {
 	return origem === "lote-fiscal" || origem === "avisoGuias" ? "fiscal" : "contabil";
 }
 const chave$1 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 function quemResponde(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const r = chave$1(responsavel) ? ativos.find((p) => chave$1(p.nome) === chave$1(responsavel) && doSetor(p, setor)) : void 0;
+	const r = chave$1(responsavel) ? ativos.find((p) => chave$1(p.nome) === chave$1(responsavel) && doSetor$1(p, setor)) : void 0;
 	if (r) return [r.uid];
 	const dp = setor === "dp" ? ativos.filter((p) => p.departamento === "dp") : [];
 	if (dp.length) return dp.map((p) => p.uid);
@@ -259,8 +423,9 @@ function falandoComAPessoa(guardada, recebido, agora) {
 	const p = guardada?.pessoa;
 	return p && p.uid && agora - p.em < 144e5 && !pediuOMenu(recebido) ? p.uid : "";
 }
+const ESCRITORIO_NA_ASSINATURA = "Nilma Contabilidade";
 function comNomeDaPessoa(t, por, setor = "") {
-	return "*" + (por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, "") || "Equipe") + (setor ? " · " + setor : "") + " · Nilma Contabilidade*\n\n" + t.trim();
+	return "*" + (por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, "") || "Equipe") + (setor ? " · " + setor : "") + "*\n_Nilma Contabilidade_\n\n" + t.trim();
 }
 const TIPO_DA_IA = "whatsapp-ia";
 function paraAIa(mensagens) {
@@ -1141,6 +1306,10 @@ function conteudoDaMensagem(msg) {
 	}
 	return c;
 }
+function ondaDe(v) {
+	const onda = (v instanceof Uint8Array ? Array.from(v) : Array.isArray(v) ? v : []).slice(0, 64).map((n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0))));
+	return onda.some((n) => n > 0) ? { onda } : {};
+}
 const EXTENSAO_DA_MIDIA = {
 	document: ["arquivo", ""],
 	image: ["foto", ".jpg"],
@@ -1178,7 +1347,8 @@ function midiaDaMensagem(m) {
 			hash: base64(d.fileEncSha256),
 			...tipo === "audio" ? {
 				segundos: Number(d.seconds) || 0,
-				voz: d.ptt === true
+				voz: d.ptt === true,
+				...ondaDe(d.waveform)
 			} : {},
 			...miniaturaDe(base64(d.jpegThumbnail))
 		};
@@ -2389,7 +2559,7 @@ function lerMensagemMandada(m) {
 		}
 	}) : null;
 }
-const NOME_NA_FRENTE = new RegExp("^\\*([^*\\n]+)" + comNomeDaPessoa("", "x").slice(2).split("*")[0] + "\\*\\s*");
+const NOME_NA_FRENTE = new RegExp("^\\*([^*\\n]+?)(?: · " + ESCRITORIO_NA_ASSINATURA + "\\*|\\*\\n_" + ESCRITORIO_NA_ASSINATURA + "_)\\s*");
 function mensagemDoHistorico(m) {
 	const mandada = lerMensagemMandada(m);
 	const r = mandada || lerMensagemRecebida(m);
@@ -2522,6 +2692,7 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 		naoLidas: Number(a.naoLidas) || 0,
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
 		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
+		...lerFrequente(a.frequente) ? { frequente: a.frequente } : {},
 		...chipsDaConversa(antigas.reduce((l, m) => chipsCom(l, m.chip), lerChips(a.chips)))
 	};
 }
@@ -2556,6 +2727,7 @@ function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 		naoLidas: m.de === "cliente" ? (Number(a.naoLidas) || 0) + 1 : m.de === "equipe" ? 0 : Number(a.naoLidas) || 0,
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
 		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
+		...lerFrequente(a.frequente) ? { frequente: a.frequente } : {},
 		...chipsDaConversa(chipsCom(a.chips, m.chip))
 	};
 }
@@ -2590,7 +2762,8 @@ function lerConversa(id, bruto) {
 		foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : "",
 		atendimento: lerAtendimento(d.atendimento),
 		atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x) => !!x).slice(0, 20),
-		chips: lerChips(d.chips)
+		chips: lerChips(d.chips),
+		frequente: lerFrequente(d.frequente)
 	};
 }
 function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
@@ -2612,7 +2785,8 @@ function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
 		...c.mensagens.length ? {} : { nova: true },
 		criadoPor: por.nome,
 		criadoPorEmail: por.email,
-		criadoPorUid: por.uid
+		criadoPorUid: por.uid,
+		...por.setor && ehSetor(por.setor) ? { criadoPorSetor: por.setor } : {}
 	};
 }
 const TIPO_DO_CONTATO = "whatsapp-contato";
@@ -3338,6 +3512,48 @@ function conteudoDoEspecial(e) {
 			vcard
 		}]
 	} };
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappPrazoDoAceite.ts
+const PRAZO_DO_ACEITE_MS = 18e5;
+const DIA_MS = 864e5;
+const BRASILIA_MS = 108e5;
+const minutos = (h) => {
+	const [hora, min] = h.split("h");
+	return Number(hora) * 60 + Number(min || 0);
+};
+function msDeExpediente(desde, ate) {
+	if (!Number.isFinite(desde) || !Number.isFinite(ate) || ate <= desde) return 0;
+	let total = 0;
+	for (let dia = Math.floor((desde - BRASILIA_MS) / DIA_MS) * DIA_MS; dia < ate - BRASILIA_MS; dia += DIA_MS) {
+		const h = HORARIO_DA_EQUIPE[new Date(dia).getUTCDay()];
+		if (!h) continue;
+		const inicio = dia + minutos(h.inicio) * 6e4 + BRASILIA_MS, fim = dia + minutos(h.fim) * 6e4 + BRASILIA_MS;
+		total += Math.max(0, Math.min(fim, ate) - Math.max(inicio, desde));
+	}
+	return total;
+}
+function prazoDoAceite(a, agora) {
+	if (!a || a.status !== "aberto" || a.aceitoPor) return null;
+	const n = a.passos.length;
+	const ultimo = a.passos[n - 1];
+	if (!ultimo) return null;
+	if (ultimo.tipo === "encaminhado" && ultimo.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= 18e5 ? "cobrar" : null;
+	const antes = a.passos[n - 2];
+	if (ultimo.tipo === "cobrado" && antes && antes.tipo === "encaminhado" && antes.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= 18e5 ? "devolver" : null;
+	return null;
+}
+const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+function chefesDoSetor(equipe, setor) {
+	return equipe.filter((p) => p.ativo !== false && p.nome && doSetor(p, setor) && (p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
+}
+function filaDoSetor(equipe, setor) {
+	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
+	const todos = ativos.filter((p) => doSetor(p, setor)).map((p) => p.uid);
+	if (todos.length) return todos;
+	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
+	return diretor ? [diretor.uid] : [];
 }
 
 //#endregion
@@ -8216,8 +8432,10 @@ exports.CONVERSA_NOVA = CONVERSA_NOVA;
 exports.CURTO_DA_CHAVE = CURTO_DA_CHAVE;
 exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
+exports.DIAS_UTEIS_PARA_ENCERRAR = DIAS_UTEIS_PARA_ENCERRAR;
 exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
+exports.ESCRITORIO_NA_ASSINATURA = ESCRITORIO_NA_ASSINATURA;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
@@ -8238,7 +8456,9 @@ exports.MAX_ATENDIMENTOS_ANTIGOS = MAX_ATENDIMENTOS_ANTIGOS;
 exports.MAX_HISTORICO = MAX_HISTORICO;
 exports.MAX_ITENS_PARA_A_EQUIPE = MAX_ITENS_PARA_A_EQUIPE;
 exports.MAX_MENSAGENS_DA_CONVERSA = MAX_MENSAGENS_DA_CONVERSA;
+exports.MAX_MOTIVO_DA_EQUIPE = MAX_MOTIVO_DA_EQUIPE;
 exports.MAX_NAO_ENTENDI = MAX_NAO_ENTENDI;
+exports.MAX_NOTA_DE_PASSAGEM = MAX_NOTA_DE_PASSAGEM;
 exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
 exports.MAX_OPCOES_DA_ENQUETE = MAX_OPCOES_DA_ENQUETE;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
@@ -8258,6 +8478,7 @@ exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
+exports.PRAZO_DO_ACEITE_MS = PRAZO_DO_ACEITE_MS;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.QUEM_USA_O_WHATSAPP = QUEM_USA_O_WHATSAPP;
@@ -8298,6 +8519,8 @@ exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
 exports.atendimentoAberto = atendimentoAberto;
 exports.atendimentoAceito = atendimentoAceito;
+exports.atendimentoCobrado = atendimentoCobrado;
+exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
@@ -8308,9 +8531,11 @@ exports.avisoDoChipQueVoltou = avisoDoChipQueVoltou;
 exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
+exports.avisosDoProtocolo = avisosDoProtocolo;
 exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
+exports.chefesDoSetor = chefesDoSetor;
 exports.citacaoDa = citacaoDa;
 exports.comCabecalho = comCabecalho;
 exports.comEvento = comEvento;
@@ -8339,6 +8564,7 @@ exports.ehGrupo = ehGrupo;
 exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehSetor = ehSetor;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
+exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
 exports.escolhaPor = escolhaPor;
@@ -8348,6 +8574,7 @@ exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
 exports.eventoDaMensagem = eventoDaMensagem;
 exports.falandoComAPessoa = falandoComAPessoa;
+exports.filaDoSetor = filaDoSetor;
 exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
@@ -8363,6 +8590,7 @@ exports.lerChaves = lerChaves;
 exports.lerContato = lerContato;
 exports.lerConversa = lerConversa;
 exports.lerEspecial = lerEspecial;
+exports.lerFrequente = lerFrequente;
 exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
@@ -8387,6 +8615,7 @@ exports.modeloIndisponivel = modeloIndisponivel;
 exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
 exports.motivoParaNaoTranscrever = motivoParaNaoTranscrever;
+exports.msDeExpediente = msDeExpediente;
 exports.mudancasDasChaves = mudancasDasChaves;
 exports.nivelDaChave = nivelDaChave;
 exports.nomeCurto = nomeCurto;
@@ -8402,6 +8631,8 @@ exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
 exports.paraAIa = paraAIa;
+exports.paraOndeDevolve = paraOndeDevolve;
+exports.passagemLida = passagemLida;
 exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
 exports.passoDoOk = passoDoOk;
@@ -8420,6 +8651,7 @@ exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
 exports.podeAvisarQuedaDoChip = podeAvisarQuedaDoChip;
+exports.prazoDoAceite = prazoDoAceite;
 exports.previaDoLink = previaDoLink;
 exports.protocoloDaPessoa = protocoloDaPessoa;
 exports.protocoloFormatado = protocoloFormatado;
@@ -8464,6 +8696,8 @@ exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
+exports.transferenciaMuda = transferenciaMuda;
+exports.ultimaTransferencia = ultimaTransferencia;
 exports.umaDas = umaDas;
 exports.usaOWhatsapp = usaOWhatsapp;
 exports.vaiAoClaude = vaiAoClaude;

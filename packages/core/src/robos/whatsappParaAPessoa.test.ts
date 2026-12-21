@@ -34,7 +34,7 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
     expect(['Gustavo.S', 'gustavo.s', 'Ana.S', '', null].map(respondeTodos)).toEqual([true, true, false, false, false]);
   });
   it('a mensagem da pessoa sai com o primeiro nome dela', () => {
-    expect([comNomeDaPessoa(' opa ', 'Gustavo.S'), comNomeDaPessoa('oi', 'Ana Souza'), comNomeDaPessoa('oi', '')]).toEqual(['*Gustavo · Nilma Contabilidade*\n\nopa', '*Ana · Nilma Contabilidade*\n\noi', '*Equipe · Nilma Contabilidade*\n\noi']);
+    expect([comNomeDaPessoa(' opa ', 'Gustavo.S'), comNomeDaPessoa('oi', 'Ana Souza'), comNomeDaPessoa('oi', '')]).toEqual(['*Gustavo*\n_Nilma Contabilidade_\n\nopa', '*Ana*\n_Nilma Contabilidade_\n\noi', '*Equipe*\n_Nilma Contabilidade_\n\noi']);
   });
   it('a IA recebe as últimas mensagens seguidas do cliente, mesmo com a equipe falando depois', () => {
     const m = (de: string, texto: string) => ({ de, texto });

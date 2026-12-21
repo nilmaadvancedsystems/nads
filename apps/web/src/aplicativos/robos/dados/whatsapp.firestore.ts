@@ -158,7 +158,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     async responder(c, texto, por, arquivo, mais) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
-      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid }, arquivo?.nome);
+      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid, setor: mais?.setor }, arquivo?.nome);
       // o arquivo em pedaços, como o PDF do Pedir extratos: o pedido nasce "subindo" e só vira pendente com ele inteiro
       const pedacos = arquivo ? r.pedacosDoAnexo(arquivo.bytes) : [];
       if (arquivo && !pedacos.length) throw new Error('O arquivo está vazio.');

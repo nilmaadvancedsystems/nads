@@ -16,7 +16,7 @@ import { IconeDoZap } from './IconeDoZap';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
-export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar';
+export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver';
 
 /** A faixa embaixo do topo da conversa: "Contábil · Felipe", o protocolo e, se o pedido é desta pessoa, o Aceitar. */
 export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosClientes; abrir: (j: JanelaDoAtendimento) => void }) {
@@ -28,8 +28,21 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
       <span className="zap-protocolo-selo">{a.nome}</span>
       <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}</b><small>{situacao} · desde {a.desde}</small></span>
       {a.paraMim && <button type="button" className="zap-protocolo-aceitar" onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
+      {a.devolverPara && <BotaoDoZap icone="voltar" rotulo={'Devolver para ' + a.devolverPara} onClick={() => abrir('devolver')} />}
       <BotaoDoZap icone="encaminhar" rotulo="Transferir atendimento" onClick={() => abrir('transferir')} />
       <BotaoDoZap icone="tique" rotulo="Encerrar atendimento" onClick={() => abrir('encerrar')} />
+    </div>
+  );
+}
+
+/** A nota de passagem presa no alto da conversa (21/12/2026), para quem recebeu: até o Aceitar, ou o Ciente de quem já é o dono. */
+export function NotaDePassagem({ c, vm }: { c: Aberta; vm: VmDosClientes }) {
+  const p = c.atendimento?.passagem;
+  if (!p) return null;
+  return (
+    <div className="zap-fixada" role="note">
+      <span className="zap-fixada-ir" title={p.nota}><IconeDoZap nome="fixar" /><span><b>{p.devolvido ? 'Devolvido por ' : 'Nota de '}{p.por}:</b> {p.nota}</span></span>
+      {c.atendimento?.souDono && <button type="button" className="zap-protocolo-aceitar" onClick={vm.cienteDaNota}><IconeDoZap nome="tique" />Ciente</button>}
     </div>
   );
 }
@@ -69,15 +82,84 @@ export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceit
 }
 
 export function JanelaDoAtendimento({ qual, vm, c, fechar }: { qual: JanelaDoAtendimento; vm: VmDosClientes; c: Aberta; fechar: () => void }) {
+  if (qual === 'frequente') return <Frequente vm={vm} c={c} fechar={fechar} />;
   if (!c.atendimento) return null;
-  if (qual === 'encerrar') {
+  if (qual === 'encerrar') return <Encerrar vm={vm} c={c} fechar={fechar} />;
+  if (qual === 'devolver') return <Devolver vm={vm} c={c} fechar={fechar} />;
+  return qual === 'transferir' ? <Transferir vm={vm} c={c} fechar={fechar} /> : null;
+}
+
+/** O Devolver (21/12/2026): volta para quem transferiu, com o motivo (só a equipe vê); nada vai ao cliente. */
+function Devolver({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
+  const [motivo, setMotivo] = useState('');
+  return (
+    <Caixa titulo="Devolver atendimento" fechar={fechar} botao={'Devolver para ' + (c.atendimento?.devolverPara || '')} pronto={!!motivo.trim()} enviar={() => { vm.devolverAtendimento(motivo); fechar(); }}>
+      <p className="zap-pix-dica">O atendimento <b>nº {c.atendimento?.protocolo}</b> volta para <b>{c.atendimento?.devolverPara}</b>, que é avisado. Nada vai ao cliente.</p>
+      <label htmlFor="zap-motivo-devolver" className="zap-caixinha"><small>Motivo (só a equipe vê)</small><input id="zap-motivo-devolver" type="text" autoFocus autoComplete="off" maxLength={robos.MAX_NOTA_DE_PASSAGEM} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+    </Caixa>
+  );
+}
+
+/** Encerrar: concluído ou "não deu para concluir" (21/12/2026), com o motivo só para a equipe. */
+function Encerrar({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
+  const [concluido, setConcluido] = useState(true);
+  const [motivo, setMotivo] = useState('');
+  return (
+    <Caixa titulo="Encerrar atendimento" fechar={fechar} botao={concluido ? 'Encerrar' : 'Encerrar sem concluir'} pronto enviar={() => { vm.encerrarAtendimento(concluido ? undefined : { motivo }); fechar(); }}>
+      <p className="zap-pix-dica">O atendimento <b>nº {c.atendimento?.protocolo}</b> ({c.atendimento?.nome}) será encerrado.</p>
+      <div className="zap-transferir-setores" role="radiogroup" aria-label="Como terminou">
+        <button type="button" role="radio" aria-checked={concluido} onClick={() => setConcluido(true)}>Concluído</button>
+        <button type="button" role="radio" aria-checked={!concluido} onClick={() => setConcluido(false)}>Não deu para concluir</button>
+      </div>
+      {concluido
+        ? <p className="zap-pix-dica">O cliente recebe a mensagem de encerramento e, se a pesquisa estiver ligada, a pergunta da nota.</p>
+        : <>
+            <label htmlFor="zap-motivo-encerrar" className="zap-caixinha"><small>Motivo (opcional, só a equipe vê)</small><input id="zap-motivo-encerrar" type="text" autoFocus autoComplete="off" maxLength={robos.MAX_MOTIVO_DA_EQUIPE} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+            <p className="zap-pix-dica">O cliente recebe que não conseguimos concluir por aqui, sem a pergunta da nota.</p>
+          </>}
+    </Caixa>
+  );
+}
+
+/**
+ * O atendimento frequente (21/12/2026, o dono: "tem alguns clientes que conversamos muito frequentemente e vai ser ruim manter
+ * isso com um monte de protocolos"): ligado, o robô não abre protocolo e a conversa fica com o setor (ou a pessoa) escolhido.
+ */
+function Frequente({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
+  const [setor, setSetor] = useState<robos.SetorQueResponde>(c.atendimento?.setor || 'contabil');
+  const [pessoa, setPessoa] = useState('');
+  const doSetor = vm.equipe.filter(p => p.setor === setor).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (c.frequente) {
     return (
-      <Caixa titulo="Encerrar atendimento" fechar={fechar} botao="Encerrar" pronto enviar={() => { vm.encerrarAtendimento(); fechar(); }}>
-        <p className="zap-pix-dica">O atendimento <b>nº {c.atendimento.protocolo}</b> ({c.atendimento.nome}) será encerrado. O cliente recebe a mensagem de encerramento e, se a pesquisa estiver ligada, a pergunta da nota.</p>
+      <Caixa titulo="Atendimento frequente" fechar={fechar} botao="Desligar" pronto enviar={() => { vm.mudarFrequente(false); fechar(); }}>
+        <p className="zap-pix-dica">Ligado: as mensagens vão direto para {c.frequente.pessoa ? <b>{c.frequente.pessoa}</b> : <>o <b>{c.frequente.nomeDoSetor}</b></>}, sem protocolo. Desligado, o robô volta a atender e a abrir protocolos.</p>
       </Caixa>
     );
   }
-  return qual === 'transferir' ? <Transferir vm={vm} c={c} fechar={fechar} /> : null;
+  return (
+    <Caixa titulo="Atendimento frequente (sem protocolo)" fechar={fechar} botao="Ligar" pronto enviar={() => { vm.mudarFrequente(true, setor, pessoa); fechar(); }}>
+      <p className="zap-transferir-dica">Para o cliente com quem a equipe fala sempre: o robô não abre protocolo, não pergunta a nota e não encerra sozinho. As mensagens avisam a equipe como uma conversa comum, e o menu só vem se o cliente pedir.{c.atendimento && <> O atendimento <b>nº {c.atendimento.protocolo}</b> aberto se encerra, sem mensagem ao cliente.</>}</p>
+      <div className="zap-transferir-setores" role="radiogroup" aria-label="Setor">
+        {robos.SETORES_DO_ATENDIMENTO.map(s => (
+          <button key={s} type="button" role="radio" aria-checked={setor === s} onClick={() => { setSetor(s); setPessoa(''); }}>{robos.NOME_DO_SETOR[s]}</button>
+        ))}
+      </div>
+      <div className="zap-transferir-pessoas" role="radiogroup" aria-label="Quem cuida">
+        <button type="button" role="radio" className="zap-transferir-pessoa" aria-checked={!pessoa} onClick={() => setPessoa('')}>
+          <span className="zap-transferir-avatar equipe" aria-hidden="true"><IconeDoZap nome="grupo" cheio /></span>
+          <span className="zap-transferir-nome">Quem cuida da empresa<small>O responsável do {robos.NOME_DO_SETOR[setor]} no cadastro, ou o setor todo</small></span>
+          <i className="zap-transferir-marca" aria-hidden="true" />
+        </button>
+        {doSetor.map(p => (
+          <button key={p.uid} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={pessoa === p.uid} onClick={() => setPessoa(p.uid)}>
+            <span className="zap-transferir-avatar" aria-hidden="true">{iniciais(p.nome)}</span>
+            <span className="zap-transferir-nome">{p.nome}</span>
+            <i className="zap-transferir-marca" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </Caixa>
+  );
 }
 
 const iniciais = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
@@ -85,13 +167,15 @@ const iniciais = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(p =>
 function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   const atual = c.atendimento?.setor || 'contabil';
   const [setor, setSetor] = useState<robos.SetorQueResponde>(robos.SETORES_DO_ATENDIMENTO.find(s => s !== atual) || 'contabil');
-  // '' = quem cuida da empresa no setor (o responsável do cadastro; sem ele, o setor inteiro)
+  // '' = a fila do setor (21/12/2026: todos avisados; o primeiro que aceitar fica com ele)
   const [pessoa, setPessoa] = useState('');
+  // a nota de passagem (21/12/2026): obrigatória, curta, só a equipe vê
+  const [nota, setNota] = useState('');
   const doSetor = vm.equipe.filter(p => p.setor === setor).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const escolhido = pessoa ? doSetor.find(p => p.uid === pessoa)?.nome || '' : '';
   return (
-    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={escolhido ? 'Transferir para ' + robos.nomeCurto(escolhido) : 'Transferir'} pronto={setor !== atual || !!pessoa} enviar={() => { vm.transferirAtendimento(setor, pessoa); fechar(); }}>
-      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo, o cliente é avisado e quem recebe precisa aceitar.</p>
+    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={escolhido ? 'Transferir para ' + robos.nomeCurto(escolhido) : 'Transferir'} pronto={(setor !== atual || !!pessoa) && !!nota.trim()} enviar={() => { vm.transferirAtendimento(setor, pessoa, nota); fechar(); }}>
+      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo; o cliente só é avisado se mudar de setor.</p>
       <div className="zap-transferir-setores" role="radiogroup" aria-label="Setor">
         {robos.SETORES_DO_ATENDIMENTO.map(s => (
           <button key={s} type="button" role="radio" aria-checked={setor === s} onClick={() => { setSetor(s); setPessoa(''); }}>
@@ -102,10 +186,10 @@ function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: (
       <div className="zap-transferir-pessoas" role="radiogroup" aria-label="Para quem">
         <button type="button" role="radio" className="zap-transferir-pessoa" aria-checked={!pessoa} onClick={() => setPessoa('')}>
           <span className="zap-transferir-avatar equipe" aria-hidden="true"><IconeDoZap nome="grupo" cheio /></span>
-          <span className="zap-transferir-nome">Quem cuida da empresa<small>O responsável do {robos.NOME_DO_SETOR[setor]} no cadastro, ou o setor todo</small></span>
+          <span className="zap-transferir-nome">A fila do {robos.NOME_DO_SETOR[setor]}<small>Todos do setor são avisados; o primeiro que aceitar fica com ele</small></span>
           <i className="zap-transferir-marca" aria-hidden="true" />
         </button>
-        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]}</p>}
+        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]} (já fica com ela)</p>}
         {doSetor.map(p => (
           <button key={p.uid} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={pessoa === p.uid} onClick={() => setPessoa(p.uid)}>
             <span className="zap-transferir-avatar" aria-hidden="true">{iniciais(p.nome)}</span>
@@ -115,6 +199,7 @@ function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: (
         ))}
         {!doSetor.length && <p className="zap-transferir-titulo">Ninguém do {robos.NOME_DO_SETOR[setor]} na equipe: vai para um Diretor.</p>}
       </div>
+      <label htmlFor="zap-nota-passagem" className="zap-caixinha"><small>Nota de passagem (só a equipe vê)</small><textarea id="zap-nota-passagem" rows={3} maxLength={robos.MAX_NOTA_DE_PASSAGEM} placeholder="O que o cliente quer, o que já foi feito, o que foi prometido" value={nota} onChange={e => setNota(e.target.value)} /></label>
     </Caixa>
   );
 }

@@ -84,6 +84,16 @@ let chaves = Object.assign({}, W.CHAVES_DESLIGADAS);
 let pararChaves = null;
 let conversas = {};
 let atendimentos = {};
+/**
+ * O atendimento frequente de cada conversa (21/12/2026): id da conversa → a marca. Vem da leitura que a conversa já faz ao
+ * guardar cada mensagem (nada lido a mais) e da ação que liga ou desliga.
+ */
+const frequentes = new Map();
+function lembrarFrequente(id, doc) {
+  const f = doc ? W.lerFrequente(doc.frequente) : null;
+  if (f) frequentes.set(id, f); else frequentes.delete(id);
+}
+const frequenteDe = numero => frequentes.get(W.idDaConversa(String(numero))) || null;
 let corrente = Promise.resolve();
 // o simulador da Central (30/11/2026): enquanto atende uma simulação, o que seria mandado vai para `saidas` (nada sai pelo
 // WhatsApp, nada é gravado) e a conversa fica em `simulacoes` (na memória, pela sessão), nunca em `atendimentos`
@@ -475,7 +485,7 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     rodarAvisos(Date.now()).catch(err => log('whatsapp: os avisos do dia falharam:', err.message));
     rodarAvaliacoes(Date.now()).catch(err => log('whatsapp: a pesquisa de satisfação falhou:', err.message));
     rodarResumo(Date.now()).catch(err => log('whatsapp: o resumo do dia falhou:', err.message));
-    // o protocolo sem resposta do cliente há 3 dias se encerra sozinho (10/12/2026)
+    // o protocolo sem resposta do cliente há 3 dias úteis se encerra sozinho (10/12/2026; úteis desde 21/12/2026)
     rodarEncerramentos(Date.now()).catch(err => log('whatsapp: o encerramento dos protocolos falhou:', err.message));
   }, 30 * 60000);
   // a resposta das tarefas concluídas volta ao cliente (30/11/2026): mais perto do concluir que os avisos
@@ -642,7 +652,8 @@ async function atenderPedido(p, ref, anexo) {
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
   // com o atendimento aberto, a assinatura leva o setor ("Felipe · Contábil", 10/12/2026)
-  const setor = p.origem === 'conversa' ? setorAberto(daConversa) : '';
+  // sem atendimento aberto, o setor de quem escreveu (21/12/2026: "deveria ter o setor aqui também")
+  const setor = p.origem === 'conversa' ? setorAberto(daConversa) || W.NOME_DO_SETOR[String(p.criadoPorSetor || '')] || '' : '';
   let idDaMensagem;
   try {
     idDaMensagem = await emOrdem(() => enviar(numero, especial ? W.conteudoDoEspecial(especial) : arquivo && arquivo.mime === 'video/mp4' ? { video: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
@@ -807,6 +818,14 @@ async function receber(m) {
     for (const k of ['pessoa', 'protocolo']) if (atendimentos[outro][k]) { atendimentos[r.numero][k] = atendimentos[outro][k]; delete atendimentos[outro][k]; }
   }
   if (W.pediuOMenu(r.texto)) { delete atendimentos[r.numero].pessoa; delete atendimentos[r.numero].protocolo; }   // daqui em diante é com o robô de novo
+  // o atendimento frequente (21/12/2026): sem protocolo e sem autoatendimento, a conversa fica com a equipe (avisada como
+  // sempre); o menu só vem se o cliente pedir "menu" (e a escolha dele, nos 30 min do menu, segue com o robô)
+  const noMenu = agora - Number(atendimentos[r.numero].menuEm || 0) < W.MENU_VALE_MS;
+  if (chaves.conversas && frequenteDe(r.numero) && !noMenu && !(r.tipo === 'texto' && W.pediuOMenu(r.texto))) {
+    await esperarResposta(r, '');
+    if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora, true));
+    return;
+  }
   // 19/12/2026: o cliente ainda fala no protocolo aberto; os 3 dias contam da última mensagem dele, não da abertura
   const prot = atendimentos[r.numero].protocolo;
   if (prot && agora - Number(prot.em || 0) < W.VALIDADE_DO_PROTOCOLO_LOCAL_MS) atendimentos[r.numero].protocolo = Object.assign({}, prot, { em: agora });
@@ -842,6 +861,7 @@ function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
     const grupo = W.ehGrupo(String(numero));
     const doNumero = grupo ? [] : await empresasDaConversa(numero);
     const atual = (await ref.get()).data() || null;
+    if (!grupo) lembrarFrequente(W.idDaConversa(numero), atual);
     const contato = contatoDe(numero);
     // a conversa que tinha ficado com a empresa de teste volta a ser do número de verdade
     if (atual && atual.codigo && atual.codigo === chaves.empresaDeTeste && numerosDeTeste().some(t => W.mesmoNumero(t, numero)) && !doNumero.some(e => e.codigo === atual.codigo)) Object.assign(atual, { empresa: '', codigo: '', clienteId: '', outras: [] });
@@ -1080,7 +1100,8 @@ async function atenderAcao(p) {
     await mudarConversa(String(p.conversa), () => ({ naoLidas: 0 }));
     return feito;
   }
-  if (p.acao === 'transferir' || p.acao === 'encerrar' || p.acao === 'aceitar') { await mudarOAtendimento(p, c); return feito; }
+  if (p.acao === 'transferir' || p.acao === 'encerrar' || p.acao === 'aceitar' || p.acao === 'devolver') { await mudarOAtendimento(p, c); return feito; }
+  if (p.acao === 'frequente') { await mudarOFrequente(p, c); return feito; }
   const m = (c.mensagens || []).find(x => x.wid && x.wid === p.mensagem);
   if (!m || m.apagada) throw new Error('não achei a mensagem');
   const key = chaveDaMensagem(c, m);
@@ -1216,12 +1237,15 @@ function esperarResposta(r, motivo, opcoes = {}) {
     const caminho = W.pedidoRespondido(conversas, r.numero, Date.now());
     const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
     let uids = [opcoes.pessoa || (ultimo.origem === 'conversa' ? String(ultimo.criadoPorUid || '') : '')].filter(Boolean);
+    // o atendimento frequente (21/12/2026): a pessoa da marca; sem ela, o setor da marca
+    const freq = W.lerFrequente(c.frequente);
+    if (freq && freq.pessoa && !opcoes.pessoa) uids = [freq.pessoa];
     // com o protocolo aberto (10/12/2026), quem cuida dele
     const aberto = W.lerAtendimento(c.atendimento);
     if (!uids.length && aberto && aberto.status === 'aberto' && aberto.responsaveis.length) uids = aberto.responsaveis.slice();
     if (!uids.length && !c.codigo && !opcoes.codigo && W.setorQueResponde(ultimo.origem) === 'contabil') { uids = W.quemCuidaDosSemCadastro(await equipeDoNads()); opcoes.semAviso = true; }
     if (!uids.length) {
-      const setor = W.setorQueResponde(ultimo.origem);
+      const setor = freq ? freq.setor : W.setorQueResponde(ultimo.origem);
       uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
     }
     if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
@@ -1476,6 +1500,8 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   const ref = st.db.collection('solicitacoesEmail').doc(id);
   const doc = (await ref.get()).data();
   if (!doc) return null;
+  // o atendimento frequente não abre protocolo (21/12/2026): fica o aviso de antes, sem número
+  if (W.lerFrequente(doc.frequente)) return null;
   const atual = W.lerAtendimento(doc.atendimento);
   // sem saber o setor, o atendimento aberto fica onde está (10/12/2026: ia sempre para o Contábil)
   const s = W.ehSetor(setor) ? setor : atual && atual.status === 'aberto' ? atual.setor : await setorDeduzido(r.numero).catch(() => 'contabil');
@@ -1527,7 +1553,11 @@ async function mudarOAtendimento(p, c) {
     const uid = String(p.criadoPorUid || '');
     if (!uid) throw new Error('não sei quem aceitou');
     if (a.aceitoPor) {
-      if (a.aceitoPor.uid === uid) return;
+      // o Ciente (21/12/2026): quem já recebeu como dono leu a nota de passagem; ela sai do alto, nada ao cliente
+      if (a.aceitoPor.uid === uid) {
+        if (a.passagem) await mudarConversa(id, x => { const a2 = W.lerAtendimento(x.atendimento); return a2 && a2.protocolo === a.protocolo ? { atendimento: W.passagemLida(a2) } : null; });
+        return;
+      }
       throw new Error((a.aceitoPor.nome || 'outra pessoa') + ' já aceitou este atendimento');
     }
     await mudarConversa(id, x => Object.assign({ atendimento: W.atendimentoAceito(a, { uid, nome: por }, agora), pessoas: W.pessoasDaConversa(x.pessoas, [uid]) }, W.espera([uid])));
@@ -1538,30 +1568,109 @@ async function mudarOAtendimento(p, c) {
     return;
   }
   if (p.acao === 'transferir') {
+    // a transferência (21/12/2026, o desenho aprovado pelo dono): setor, pessoa (opcional) e a nota de passagem (obrigatória, só
+    // a equipe vê). Com a pessoa, ela já é a dona; sem ela, a fila do setor (todos avisados; o primeiro Aceitar vira o dono)
     if (!W.ehSetor(p.setor)) throw new Error('setor inválido');
+    const nota = String(p.nota || '').trim().slice(0, W.MAX_NOTA_DE_PASSAGEM);
+    if (!nota) throw new Error('escreva a nota de passagem');
+    const equipe = await equipeDoNads();
     let uids;
+    let dono = null;
     if (p.pessoa) {
-      const u = (await equipeDoNads()).find(x => x.uid === String(p.pessoa) && x.ativo !== false);
+      const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
       if (!u) throw new Error('não achei essa pessoa na equipe');
       uids = [u.uid];
-    } else uids = await quemRecebe(c.codigo, p.setor);
-    const novo = W.atendimentoEncaminhado(a, p.setor, uids, agora, por);
+      dono = { uid: u.uid, nome: String(u.nome || '') };
+    } else uids = W.filaDoSetor(equipe, p.setor);
+    if (!uids.length) throw new Error('ninguém na equipe para receber');
+    // o mesmo setor e as mesmas pessoas não é transferência (nada gravado, nada ao cliente)
+    if (!W.transferenciaMuda(a, p.setor, uids)) { st.log('whatsapp: protocolo ' + a.protocolo + ' já está com quem foi escolhido'); return; }
+    const novo = W.atendimentoEncaminhado(a, p.setor, uids, agora, por, Object.assign({ nota, porUid: String(p.criadoPorUid || '') }, dono ? { dono } : {}));
     await mudarConversa(id, x => Object.assign({ atendimento: novo, pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)));
     await tarefaDoProtocolo(a.protocolo, { uid: uids[0], por });
-    const nomes = await nomesDe(uids);
-    await emOrdem(() => enviar(c.numero, { text: W.textoDoEncaminhado(a.protocolo, p.setor, nomes) }, true));
-    for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' passado por ' + por }, false);
-    st.log('whatsapp: protocolo ' + a.protocolo + ' passado para o ' + W.NOME_DO_SETOR[p.setor] + ' por ' + por);
+    // o cliente só é avisado quando muda de setor (o mesmo protocolo); entre pessoas do mesmo setor, nada. Com o freio e a trava
+    // como o aceite e o encerramento, nunca em grupo; sem conseguir mandar, a transferência já valeu (a equipe vê pelo passo)
+    const pode = p.setor !== a.setor && !W.ehGrupo(String(c.numero)) && estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
+    if (pode) {
+      await emOrdem(() => enviar(c.numero, { text: W.textoDoEncaminhado(a.protocolo, p.setor) }, true))
+        .catch(err => st.log('whatsapp: não avisei o cliente da transferência do protocolo', a.protocolo, '-', err.message));
+    }
+    for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' passado por ' + por + ': ' + nota }, false);
+    st.log('whatsapp: protocolo ' + a.protocolo + ' passado para o ' + W.NOME_DO_SETOR[p.setor] + (dono ? ' (' + dono.nome + ')' : ' (fila)') + ' por ' + por);
     return;
   }
-  await encerrarOAtendimento(id, c, a, agora, por, 'equipe');
+  if (p.acao === 'devolver') {
+    // o Devolver (21/12/2026): quem recebeu, ou alguém do setor de destino, devolve a quem transferiu, com o motivo
+    const motivo = String(p.motivo || '').trim().slice(0, W.MAX_NOTA_DE_PASSAGEM);
+    if (!motivo) throw new Error('escreva o motivo da devolução');
+    const uid = String(p.criadoPorUid || '');
+    if (!a.responsaveis.includes(uid) && !W.filaDoSetor(await equipeDoNads(), a.setor).includes(uid)) throw new Error('só quem recebeu, ou alguém do ' + W.NOME_DO_SETOR[a.setor] + ', devolve');
+    const novo = W.atendimentoDevolvido(a, motivo, por, uid, agora);
+    if (!novo) throw new Error('este atendimento não tem transferência para devolver');
+    await mudarConversa(id, x => Object.assign({ atendimento: novo, pessoas: W.pessoasDaConversa(x.pessoas, novo.responsaveis) }, W.espera(novo.responsaveis)));
+    await tarefaDoProtocolo(a.protocolo, { uid: novo.responsaveis[0], por });
+    // nada ao cliente: volta ao setor de antes da transferência (o dono, 21/12/2026)
+    for (const u of novo.responsaveis) avisarNoCelular(u, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' devolvido por ' + por + ': ' + motivo }, false);
+    st.log('whatsapp: protocolo ' + a.protocolo + ' devolvido por ' + por);
+    return;
+  }
+  // sem concluir (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar")
+  const fim = p.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', motivoDaEquipe: String(p.motivo || '').trim().slice(0, W.MAX_MOTIVO_DA_EQUIPE) } : undefined;
+  await encerrarOAtendimento(id, c, a, agora, por, 'equipe', undefined, fim);
+}
+
+/**
+ * O prazo de aceite (21/12/2026): 30 min de expediente sem ninguém da fila aceitar, o responsável do setor (sem ele, os admins)
+ * é avisado; mais 30 min, o atendimento volta para quem transferiu (nada ao cliente). Decide de novo com a conversa de agora.
+ */
+async function cuidarDoPrazo(id, c, a, prazo, agora) {
+  const setor = W.NOME_DO_SETOR[a.setor];
+  const vale = x => { const a2 = W.lerAtendimento(x.atendimento); return a2 && a2.protocolo === a.protocolo && W.prazoDoAceite(a2, agora) === prazo ? a2 : null; };
+  if (prazo === 'cobrar') {
+    const chefes = W.chefesDoSetor(await equipeDoNads(), a.setor);
+    let mudou = false;
+    await mudarConversa(id, x => { const a2 = vale(x); mudou = !!a2; return a2 ? { atendimento: W.atendimentoCobrado(a2, new Date(agora), chefes) } : null; });
+    if (!mudou) return;
+    const motivo = 'Protocolo ' + a.protocolo + ': ninguém do ' + setor + ' aceitou em 30 min';
+    if (chefes.length) for (const u of chefes) avisarNoCelular(u, { nome: c.empresa }, { motivo }, false);
+    else await avisarOsAdmins({ titulo: 'WhatsApp: atendimento sem aceite', corpo: String(c.empresa || '') + ' · ' + motivo }, 'whatsapp-aceite');
+    st.log('whatsapp: ' + motivo + ' (' + (chefes.length ? chefes.length + ' responsável(is)' : 'os admins') + ' avisado(s))');
+    return;
+  }
+  const motivo = 'ninguém do ' + setor + ' aceitou em 1 h de expediente';
+  let novo = null;
+  await mudarConversa(id, x => { const a2 = vale(x); novo = a2 ? W.atendimentoDevolvido(a2, motivo, 'robô', '', new Date(agora)) : null; return novo ? Object.assign({ atendimento: novo, pessoas: W.pessoasDaConversa(x.pessoas, novo.responsaveis) }, W.espera(novo.responsaveis)) : null; });
+  if (!novo) return;
+  await tarefaDoProtocolo(a.protocolo, { uid: novo.responsaveis[0], por: 'Robô' });
+  for (const u of novo.responsaveis) avisarNoCelular(u, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' voltou para você: ' + motivo }, false);
+  st.log('whatsapp: protocolo ' + a.protocolo + ' voltou para quem transferiu (' + motivo + ')');
+}
+
+/**
+ * Liga ou desliga o atendimento frequente (21/12/2026). Ligado com um protocolo aberto, ele se encerra sem mensagem ao cliente.
+ */
+async function mudarOFrequente(p, c) {
+  const id = String(p.conversa);
+  if (W.ehGrupo(String(c.numero))) throw new Error('grupo não tem atendimento');
+  const por = String(p.criadoPor || 'Equipe').slice(0, 80);
+  let marca = null;
+  if (p.ligar) {
+    marca = W.lerFrequente({ setor: p.setor, pessoa: p.pessoa, por, em: agoraIso() });
+    if (!marca) throw new Error('setor inválido');
+    if (marca.pessoa && !(await equipeDoNads()).some(x => x.uid === marca.pessoa && x.ativo !== false)) throw new Error('não achei essa pessoa na equipe');
+  }
+  await mudarConversa(id, () => ({ frequente: marca }));
+  lembrarFrequente(id, { frequente: marca });
+  const a = W.lerAtendimento(c.atendimento);
+  if (marca && a && a.status === 'aberto') await encerrarOAtendimento(id, c, a, new Date(), por, 'equipe', undefined, undefined, true);
+  st.log('whatsapp: atendimento frequente ' + (marca ? 'ligado (' + W.NOME_DO_SETOR[marca.setor] + ')' : 'desligado') + ' em ' + (c.empresa || id) + ' por ' + por);
 }
 
 /**
  * A tarefa do Início acompanha o protocolo (10/12/2026, "ta chamando sempre a mesma pessoa"): passa para quem cuida agora
  * (`uid`) ou conclui com o encerramento (`encerradoPor`). Sem a tarefa, ou com erro, nada: o atendimento não depende dela.
  */
-async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '' }) {
+async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '', semConcluir = false }) {
   if (!chaves.tarefaDaEquipe) return;
   try {
     const ref = st.db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoProtocolo(protocolo));
@@ -1572,7 +1681,7 @@ async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor =
     if (encerradoPor) {
       if (t.status === 'concluida' || t.status === 'cancelada') return;
       // a resposta já foi pela conversa, e a nota é a do protocolo: a tarefa concluída não manda mais nada ao cliente
-      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp') });
+      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp' + (semConcluir ? ' sem concluir' : '')) });
       return;
     }
     const u = (await equipeDoNads()).find(x => x.uid === uid);
@@ -1598,8 +1707,12 @@ async function aceitarSemAvisar(id, uid, nome) {
   if (agora) await tarefaDoProtocolo(agora.protocolo, { uid, por: nome });
 }
 
-/** Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. */
-async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale) {
+/**
+ * Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. `fim` (21/12/2026):
+ * { resultado: 'nao-concluido', motivoDaEquipe } encerra sem concluir: outra mensagem ao cliente e sem a nota. `calado`: nada ao
+ * cliente (o atendimento frequente ligado com o protocolo aberto).
+ */
+async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim, calado) {
   // `aindaVale` (18/12/2026, o encerramento sozinho): decide de novo com a conversa de agora, dentro da fila; se o cliente
   // respondeu ou alguém mexeu no protocolo nesse meio-tempo, não encerra nem manda nada (false)
   let encerrou = false;
@@ -1607,19 +1720,20 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale) {
     const atual = aindaVale ? aindaVale(x) : a;
     if (!atual) return null;
     encerrou = true;
-    return Object.assign({ atendimento: W.atendimentoEncerrado(atual, agora, por, motivo) }, W.espera([]));
+    return Object.assign({ atendimento: W.atendimentoEncerrado(atual, agora, por, motivo, fim) }, W.espera([]));
   });
   if (aindaVale && !encerrou) return false;
   // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
   const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && (atendimentos[n].pessoa || atendimentos[n].protocolo) && W.mesmoNumero(n, c.numero));
   for (const n of daPessoa) { delete atendimentos[n].pessoa; delete atendimentos[n].protocolo; }
   if (daPessoa.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
-  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô' });
-  st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + ')');
+  const semConcluir = !!fim && fim.resultado === 'nao-concluido';
+  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô', semConcluir });
+  st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + (semConcluir ? ', sem concluir' : '') + ')');
   const pode = estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
-  if (!pode) return;
-  await emOrdem(() => enviar(c.numero, { text: W.textoDoEncerrado(a.protocolo, motivo) }, true));
-  if (motivo === 'equipe' && chaves.avaliacao) {
+  if (!pode || calado) return;
+  await emOrdem(() => enviar(c.numero, { text: W.textoDoEncerrado(a.protocolo, motivo, semConcluir ? 'nao-concluido' : 'concluido') }, true));
+  if (motivo === 'equipe' && chaves.avaliacao && !semConcluir) {
     const empresa = String(c.empresa || '');
     await emOrdem(() => enviar(c.numero, { text: W.perguntaDaAvaliacao(empresa) }, true));
     atendimentos[c.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { aguardandoNota: { conversa: id, protocolo: a.protocolo, empresa, em: agora.getTime() } });
@@ -1627,7 +1741,7 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale) {
   }
 }
 
-/** Os protocolos abertos sem resposta do cliente há 3 dias se encerram sozinhos (no relógio dos avisos, a cada 30 min). */
+/** Os protocolos abertos sem resposta do cliente há 3 dias úteis (21/12/2026) se encerram sozinhos (no relógio dos avisos, a cada 30 min). */
 async function rodarEncerramentos(agora) {
   if (!st || !chaves.conversas || !chaves.equipe || estado.situacao !== 'conectado') return 0;
   const snap = await st.db.collection('solicitacoesEmail').where('atendimento.status', '==', 'aberto').limit(50).get();
@@ -1635,6 +1749,9 @@ async function rodarEncerramentos(agora) {
   for (const d of snap.docs) {
     const c = d.data() || {};
     const a = W.lerAtendimento(c.atendimento);
+    // o prazo de aceite da transferência para a fila (21/12/2026), na mesma consulta
+    const prazo = W.prazoDoAceite(a, agora);
+    if (prazo) { await cuidarDoPrazo(d.id, c, a, prazo, agora).catch(err => st.log('whatsapp: não cuidei do prazo do protocolo', a.protocolo, '-', err.message)); continue; }
     if (!W.deveEncerrarSozinho(a, Array.isArray(c.mensagens) ? c.mensagens : [], agora)) continue;
     const aindaVale = x => {
       const a2 = W.lerAtendimento(x.atendimento);
@@ -1722,7 +1839,7 @@ async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
   delete campos.id;
   // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
   // a resposta da tarefa (30/11/2026): fica pendente até a tarefa ser concluída (com ou sem a resposta ao cliente)
-  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao && !p ? { avaliacao: 'pendente' } : {});   // com o protocolo, a nota é pedida no encerramento dele
+  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao && !p && !frequenteDe(r.numero) ? { avaliacao: 'pendente' } : {});   // com o protocolo, a nota é pedida no encerramento dele
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
   if (!p) avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);

@@ -7128,6 +7128,10 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-gravando{flex:1;align-self:center;padding-left:8px;font-weight:500;}
 .zap-gravando.perigo,.zap-perigo{color:light-dark(#b3261e,#ffb4ab);}
 .zap-emojis{display:flex;flex-wrap:wrap;max-height:170px;overflow:auto;padding:10px 12px 0;}
+/* 21/12/2026: o emoji Fluent 3D do tamanho da letra; 1 a 3 sozinhos na mensagem saem maiores, como no WhatsApp */
+.zap-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vertical-align:-.25em;object-fit:contain;}
+.zap-so-emoji{display:block;font-size:2.2em;line-height:1.3;}
+.zap-so-emoji .zap-emoji{margin:0 .03em;}
 /* as respostas rápidas (18/12/2026): a lista em cima do campo, com a mesma altura e o mesmo respiro dos emojis; os itens são os do menu */
 .zap-rapidas{display:flex;flex-direction:column;max-height:170px;overflow:auto;padding:10px 12px 0;scrollbar-width:thin;}
 .zap-rapidas .zap-menu-item{flex:none;}
@@ -7247,21 +7251,37 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-menu.zap-ponteiro{position:fixed;left:0;top:0;width:0;height:0;z-index:20;}
 .zap-encaminhada{display:flex;align-items:center;gap:4px;margin-bottom:2px;font-size:12.5px;font-style:italic;color:var(--zap-fraca);}
 .zap-encaminhada svg{width:15px;height:15px;}
-/* 21/12/2026 ("esse modelo de áudio tá feio"): o tocar redondo e verde, a barra fina que enche de verde (--progresso) e, embaixo,
-   o tempo com um ícone pequeno; a velocidade aparece ao tocar, do lado do tempo */
-.zap-audio{display:flex;align-items:center;gap:12px;width:300px;max-width:100%;padding:6px 4px 2px;}
-.zap-audio-tocar{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--zap-verde);color:#fff;cursor:pointer;}
+/* 21/12/2026 (os prints do WhatsApp): recebido = tocar, onda e a foto à direita (a hora embaixo dela);
+   enviado = a foto à esquerda, nas duas linhas. O tocar sem fundo,
+   a bolinha azul (a cor do tique lido) que anda na onda, as barras tocadas na mesma cor; o tempo embaixo, na linha da hora.
+   A foto tem o microfone no canto; enquanto toca, a velocidade fica no lugar dela. O range transparente por cima da onda. */
+.zap-audio{display:grid;grid-template-columns:28px 1fr 52px;grid-template-rows:52px 15px;grid-template-areas:"tocar onda lado" ". tempo .";column-gap:10px;align-items:center;width:300px;max-width:100%;padding:4px 4px 0;
+  --zap-audio-azul:light-dark(#007bfc,#53bdeb);}
+.zap-audio.minha{grid-template-columns:52px 28px 1fr;grid-template-rows:38px 15px;grid-template-areas:"lado tocar onda" "lado . tempo";}
+.zap-audio-tocar{grid-area:tocar;width:28px;height:34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:light-dark(#5b6367,#fafafa);cursor:pointer;}
 .zap-audio-tocar:disabled{opacity:.6;cursor:default;}
-.zap-audio-tocar svg{width:20px;height:20px;}
-.zap-audio-meio{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;}
-.zap-audio input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:14px;margin:0;padding:0;border:0;cursor:pointer;
-  background:linear-gradient(var(--zap-verde),var(--zap-verde)) 0 50%/var(--progresso,0%) 4px no-repeat,linear-gradient(var(--zap-linha),var(--zap-linha)) 0 50%/100% 4px no-repeat;border-radius:2px;}
-.zap-audio input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border:0;border-radius:50%;background:var(--zap-verde);}
-.zap-audio input[type="range"]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--zap-verde);}
-.zap-audio input[type="range"]::-moz-range-track{background:transparent;}
-.zap-audio-info{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--zap-fraca);}
-.zap-audio-info svg{width:13px;height:13px;}
-.zap-audio-veloz{margin-left:auto;height:18px;padding:0 6px;border:0;border-radius:9px;background:var(--zap-toque);color:var(--zap-tinta);font-size:11px;font-weight:600;cursor:pointer;}
+.zap-audio-tocar svg{width:26px;height:26px;stroke-width:1;}
+.zap-audio-onda{grid-area:onda;position:relative;height:32px;}
+/* 21/12/2026 ("tô falando da barrinha de som"): as barras começam onde a bolinha está parada (nada de barra antes dela) e vão até o
+   fim; a bolinha anda por cima delas, de ponta a ponta */
+.zap-audio-barras{position:absolute;inset:5px 0 5px 7px;display:flex;align-items:center;justify-content:space-between;}
+.zap-audio-barras i{width:3px;min-height:3px;border-radius:1.5px;background:light-dark(#b4bab7,#6b7174);}
+.zap-audio-barras i.tocada{background:var(--zap-audio-azul);}
+.zap-audio-bolinha{position:absolute;top:50%;left:clamp(0px,calc(var(--progresso,0%) - 6.5px),calc(100% - 13px));width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--zap-audio-azul);pointer-events:none;}
+.zap-audio-onda input[type="range"]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;}
+.zap-audio-onda:has(input:focus-visible){outline:2px solid var(--zap-audio-azul);outline-offset:2px;border-radius:2px;}
+.zap-audio-tempo{grid-area:tempo;height:15px;font-size:11px;line-height:15px;color:light-dark(#5b6367,#b4bab7);}
+.zap-audio-lado{grid-area:lado;justify-self:center;}
+/* 21/12/2026 ("o controle de velocidade tá desalinhado"): a velocidade fica na linha do tocar e da onda, no meio deles */
+.zap-audio-lado.zap-audio-veloz{grid-row:1;align-self:center;}
+.zap-audio-foto,.zap-audio-fone{position:relative;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:light-dark(#dfe5e7,#3b3d3d);color:light-dark(#ffffff,#8f9292);}
+.zap-audio-foto img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
+.zap-audio-foto b{font-size:20px;font-weight:500;}
+.zap-audio-foto svg{position:absolute;left:-5px;bottom:-1px;width:20px;height:20px;stroke-width:2.4;color:var(--zap-audio-azul);}
+.zap-audio-fone svg{width:26px;height:26px;}
+.zap-audio-veloz{height:22px;min-width:36px;padding:0 7px;border:0;border-radius:11px;background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.14));color:var(--zap-tinta);font-size:12px;font-weight:600;cursor:pointer;}
+.zap-bolha.com-audio .zap-arquivo{margin-bottom:0;}
+.zap-bolha.com-audio .zap-hora{position:absolute;right:9px;bottom:8px;margin:0;float:none;}
 .zap-criar>footer{flex:none;display:flex;justify-content:flex-end;align-items:center;gap:22px;padding:8px 28px 26px;}
 .zap-criar .zap-salvar{align-self:auto;margin:0;}
 .zap-cancelar{border:0;background:none;color:var(--zap-verde);font-weight:500;cursor:pointer;}
@@ -12796,19 +12816,41 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
   background:radial-gradient(circle at 0 100%,#0000 15px,var(--gota-linha) 15px,var(--gota-linha) 16px,var(--gota) 16.5px);}
 @media (max-width:760px){.suporte-botao-mesa.zap-bolinha.virou-janela{visibility:hidden;}}
 /* em qualquer nível de animação (pedido do dono, como a faixa dos avisos) */
-.zap.zap-janela{--zap-centro:calc(100% - 24px) calc(100% + 24px);animation:zap-sai-da-bolinha .3s cubic-bezier(.2,.8,.2,1) !important;}
-/* no celular a janela é a tela toda: a bolinha fica a 40px dos cantos */
-@media (max-width:760px){.zap.zap-janela{--zap-centro:calc(100% - 40px) calc(100% - 40px);}}
-.zap.zap-janela.fechando{animation:zap-volta-para-a-bolinha .18s cubic-bezier(.5,0,.9,.6) forwards !important;pointer-events:none;}
-/* a janela se estica a partir da aba (o canto de baixo, da largura da aba) até o tamanho todo, e volta para ela ao fechar
-   (21/12/2026: o círculo "ficou estranho" com a aba); no celular, a partir da bolinha */
-@keyframes zap-sai-da-bolinha{from{clip-path:inset(calc(100% - 2px) 0 0 calc(100% - 48px) round 0 0 12px 12px);}to{clip-path:inset(0 round 12px 12px 0 12px);}}
-@keyframes zap-volta-para-a-bolinha{from{clip-path:inset(0 round 12px 12px 0 12px);}to{clip-path:inset(calc(100% - 2px) 0 0 calc(100% - 48px) round 0 0 12px 12px);}}
-@media (max-width:760px){@keyframes zap-sai-da-bolinha{from{clip-path:circle(24px at var(--zap-centro));}to{clip-path:circle(150% at var(--zap-centro));}}
-  @keyframes zap-volta-para-a-bolinha{from{clip-path:circle(150% at var(--zap-centro));}to{clip-path:circle(24px at var(--zap-centro));}}}
+.zap.zap-janela{transform-origin:calc(100% - 24px) 100%;animation:zap-sai-da-bolinha .2s cubic-bezier(.2,.8,.2,1) !important;}
+.zap.zap-janela.fechando{animation:zap-volta-para-a-bolinha .15s ease-in forwards !important;pointer-events:none;}
+/* a janela aparece crescendo um pouco a partir do canto da aba, e volta para ela ao fechar (21/12/2026: o recorte que se
+   esticava "ficou estranho"): curto e discreto, como um menu que abre */
+@keyframes zap-sai-da-bolinha{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:none;}}
+@keyframes zap-volta-para-a-bolinha{from{opacity:1;transform:none;}to{opacity:0;transform:scale(.94);}}
 @media (prefers-reduced-motion:reduce){.zap.zap-janela,.zap.zap-janela.fechando{animation:none !important;}}
 /* o X do balão do suporte, que antes era o próprio botão do canto */
 .suporte-balao .suporte-fechar{position:absolute;top:6px;right:6px;z-index:1;}
 .suporte-balao .suporte-topo{padding-right:44px;}
 /* o número ao lado do Suporte no menu da foto: os pedidos em aberto */
 .perfil-popup-item-numero{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);font-size:var(--fs-11);font-weight:700;line-height:1;}
+
+/* 21/12/2026 ("deixa esse WhatsApp no tema do nads"): a janela usa as cores e a letra do nads, no claro e no escuro, em vez da
+   paleta do WhatsApp. Os papéis e balões escolhidos nas Configurações continuam valendo; o padrão (papel padrão, balão verde)
+   passa a ser o do nads. O azul do "lida" fica (é o sinal que todo mundo conhece). */
+.zap{--zap-fundo:var(--surface);--zap-caixa:var(--surface);--zap-dele:var(--surface);--zap-barra:var(--input-bg);
+  --zap-tinta:var(--ink);--zap-fraca:var(--ink-muted);--zap-verde:var(--accent);--zap-toque:var(--hover-bg);--zap-linha:var(--border);
+  font-family:var(--font-body);}
+.zap.papel-padrao{--zap-conversa:var(--bg);}
+/* opaco: o accent-soft do nads é transparente e os desenhos do papel apareciam através do balão */
+.zap.balao-verde{--zap-minha:color-mix(in srgb,var(--accent) 18%,var(--surface));}
+.zap .zap-audio{--zap-audio-azul:var(--accent);}
+.zap .zap-quem{color:var(--accent-ink);}
+.zap .zap-botao.verde,.zap .zap-novo-contato .zap-foto,.zap .zap-salvar{background:var(--accent);color:var(--on-accent);}
+.zap .zap-chip[aria-pressed="true"]{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-ink);}
+.zap .zap-escolher[aria-pressed="true"]>span{border-color:var(--accent);background:var(--accent);}
+.zap .zap-linha.escolhida{background:color-mix(in srgb,var(--accent) 14%,transparent);}
+.zap .zap-caixinha textarea:focus{border-color:var(--accent) !important;}
+.zap .zap-campo>span:has(input:focus){border-bottom-color:var(--accent);box-shadow:0 1px 0 var(--accent);}
+.zap .zap-mini.atual{border-color:var(--accent);}
+.zap .zap-item:hover:not(:disabled),.zap .zap-item[aria-current]{background:var(--hover-bg);}
+.zap .zap-inicio{background:var(--bg);}
+.zap .zap-pe{box-shadow:none;border:1px solid var(--border);}
+/* a aba do canto junto da janela, com a cor do pé dela */
+.suporte-botao-mesa.zap-bolinha.virou-janela{--gota:var(--surface);--gota-linha:var(--border);color:var(--accent);}
+html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{--gota:var(--bg);}
+.zap .zap-cita{border-left-color:var(--accent);}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conversaComMensagem, lerConversa } from './whatsappAtendimento';
 import { comNomeDaPessoa } from './whatsappParaAPessoa';
 import * as P from './whatsappProtocolo';
+import * as A from './whatsappPrazoDoAceite';
 import {
   atendimentoAberto, atendimentoEncaminhado, atendimentoEncerrado, deveEncerrarSozinho, ENCERRA_SEM_RESPOSTA_MS, lerAtendimento, protocoloFormatado,
   proximoProtocolo, quemRecebeOAtendimento, textoDoEncaminhado, textoDoEncerrado, textoDoProtocoloAberto,
@@ -47,12 +48,12 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(lerAtendimento({ protocolo: '2026-000001', setor: 'rh' })).toBeNull();
   });
 
-  it('encerra sozinho só quando a última mensagem é da equipe e faz 3 dias', () => {
+  it('encerra sozinho só quando a última mensagem é da equipe e passaram 3 dias úteis', () => {
     const a = atendimentoAberto('2026-000008', 'dp', ['savio'], AGORA);
     const depois = (ms: number) => new Date(AGORA.getTime() + ms).toISOString();
     const daEquipe = [{ de: 'cliente', em: depois(1000) }, { de: 'equipe', em: depois(2000) }];
     expect(deveEncerrarSozinho(a, daEquipe, AGORA.getTime() + 2000 + ENCERRA_SEM_RESPOSTA_MS)).toBe(true);
-    expect(deveEncerrarSozinho(a, daEquipe, AGORA.getTime() + ENCERRA_SEM_RESPOSTA_MS - 1)).toBe(false);
+    expect(deveEncerrarSozinho(a, daEquipe, AGORA.getTime() + 2 * 86400000)).toBe(false);
     // o robô falou depois: não muda nada. E só o robô falou: ninguém da equipe respondeu, não fecha
     expect(deveEncerrarSozinho(a, [...daEquipe, { de: 'robo', em: depois(3000) }], AGORA.getTime() + 2000 + ENCERRA_SEM_RESPOSTA_MS)).toBe(true);
     expect(deveEncerrarSozinho(a, [{ de: 'cliente', em: depois(0) }, { de: 'robo', em: depois(1000) }], AGORA.getTime() + 30 * 86400000)).toBe(false);
@@ -71,8 +72,10 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(textoDoProtocoloAberto({ protocolo: '2026-000009', setor: 'contabil', nomes: [], fora: 'Estamos fora do horário.', naoEntendi: true }))
       .toMatch(/^Desculpe, não consegui entender\. .*A equipe vai te responder por aqui\. Estamos fora do horário\./);
     expect(textoDoProtocoloAberto({ protocolo: '2026-000009', setor: 'dp', nomes: ['Savio', 'Ana'], fora: '', jaAberto: true })).toContain('continua aberto: avisamos de novo Savio e Ana');
-    expect(textoDoEncaminhado('2026-000009', 'contabil', ['Caio'])).toBe('O seu atendimento *nº 2026-000009* foi encaminhado para o *Contábil*, com Caio. A resposta continua vindo por aqui.');
-    expect(textoDoEncerrado('2026-000009', 'sem-resposta')).toContain('3 dias sem resposta');
+    // 21/12/2026: o aviso da transferência de setor (e o "queria falar com o Caio", com o nome)
+    expect(textoDoEncaminhado('2026-000009', 'contabil')).toBe('Seu atendimento *nº 2026-000009* passou para o *Contábil*. Já está tudo registrado, você não precisa repetir nada.');
+    expect(textoDoEncaminhado('2026-000009', 'contabil', ['Caio Lima'])).toBe('Seu atendimento *nº 2026-000009* passou para *Caio*, do *Contábil*. Já está tudo registrado, você não precisa repetir nada.');
+    expect(textoDoEncerrado('2026-000009', 'sem-resposta')).toContain('3 dias úteis sem resposta');
   });
 
   it('a conversa guarda o atendimento quando chega mensagem, e a tela lê', () => {
@@ -106,7 +109,127 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
   });
 
   it('a assinatura da resposta leva o setor do atendimento aberto', () => {
-    expect(comNomeDaPessoa('oi', 'Felipe Souza', 'Contábil')).toBe('*Felipe · Contábil · Nilma Contabilidade*\n\noi');
-    expect(comNomeDaPessoa('oi', 'Felipe Souza')).toBe('*Felipe · Nilma Contabilidade*\n\noi');
+    expect(comNomeDaPessoa('oi', 'Felipe Souza', 'Contábil')).toBe('*Felipe · Contábil*\n_Nilma Contabilidade_\n\noi');
+    expect(comNomeDaPessoa('oi', 'Felipe Souza')).toBe('*Felipe*\n_Nilma Contabilidade_\n\noi');
+  });
+
+  it('a transferência (21/12/2026): só avisa quando muda, e a equipe vê de onde para onde', () => {
+    const agora = new Date('2026-12-21T13:00:00Z');
+    const nomeDe = (u: string) => ({ u1: 'Felipe Souza', u2: 'Ana', u3: 'Bruno' } as Record<string, string>)[u] || '';
+    const aberto = P.atendimentoAberto('2026-000123', 'fiscal', ['u2'], agora);
+    expect(P.transferenciaMuda(aberto, 'fiscal', ['u2'])).toBe(false);
+    expect(P.transferenciaMuda(aberto, 'fiscal', ['u3'])).toBe(true);
+    expect(P.transferenciaMuda(aberto, 'contabil', ['u2'])).toBe(true);
+    expect(P.transferenciaMuda(aberto, 'fiscal', ['u2', 'u3'])).toBe(true);
+    const aceito = P.atendimentoAceito(aberto, { uid: 'u2', nome: 'Ana' }, new Date(agora.getTime() + 1000));
+    const passado = P.atendimentoEncaminhado(aceito, 'contabil', ['u1'], new Date(agora.getTime() + 2000), 'Ana Souza');
+    const deNovo = P.atendimentoEncaminhado(passado, 'dp', ['u1', 'u2', 'u3'], new Date(agora.getTime() + 3000), 'cliente');
+    // 13:00Z = 10:00 em Brasília
+    expect(P.avisosDoProtocolo([deNovo], nomeDe).map(a => a.texto)).toEqual([
+      '10:00 · ↪ Ana passou o atendimento nº 2026-000123: Fiscal · Ana → Contábil · Felipe',
+      '10:00 · ↪ O cliente passou o atendimento nº 2026-000123: Contábil · Felipe → DP',
+    ]);
+    expect(P.avisosDoProtocolo([aberto, aceito], nomeDe)).toEqual([]);
+  });
+
+  it('encerrar sem concluir (21/12/2026): grava o resultado e o motivo, o cliente lê outra mensagem e a equipe vê a linha', () => {
+    const agora = new Date('2026-12-21T14:00:00Z');
+    const a = P.atendimentoAberto('2026-000124', 'fiscal', ['u2'], agora);
+    const fim = P.atendimentoEncerrado(a, agora, 'Ana Souza', 'equipe', { resultado: 'nao-concluido', motivoDaEquipe: '  falta a senha do portal  ' });
+    expect([fim.status, fim.resultado, fim.motivoDaEquipe]).toEqual(['encerrado', 'nao-concluido', 'falta a senha do portal']);
+    expect(P.lerAtendimento(JSON.parse(JSON.stringify(fim)))).toEqual(fim);
+    const ok = P.atendimentoEncerrado(a, agora, 'Ana', 'equipe');
+    expect([ok.resultado, P.lerAtendimento(JSON.parse(JSON.stringify(ok)))?.resultado]).toEqual([undefined, undefined]);
+    expect(P.textoDoEncerrado('2026-000124', 'equipe', 'nao-concluido')).toBe('Encerramos o atendimento *nº 2026-000124* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.');
+    expect(P.textoDoEncerrado('2026-000124', 'equipe')).toContain('foi encerrado. Obrigado pelo contato!');
+    expect(P.avisosDoProtocolo([fim], () => '').map(x => x.texto)).toEqual(['11:00 · ✕ Ana encerrou o atendimento nº 2026-000124 sem concluir: falta a senha do portal']);
+    expect(P.avisosDoProtocolo([ok], () => '')).toEqual([]);
+  });
+
+  it('os 3 dias úteis (21/12/2026): seg–sex no horário de Brasília, o fim de semana conta da segunda', () => {
+    const br = (iso: string) => Date.parse(iso + '-03:00');
+    const em = (iso: string) => new Date(P.encerraSozinhoEm(br(iso))).toISOString();
+    expect(P.DIAS_UTEIS_PARA_ENCERRAR).toBe(3);
+    // sexta 18/12 15h → quarta 23/12 15h; segunda 21/12 9h → quinta 24/12 9h
+    expect(em('2026-12-18T15:00:00')).toBe(new Date(br('2026-12-23T15:00:00')).toISOString());
+    expect(em('2026-12-21T09:00:00')).toBe(new Date(br('2026-12-24T09:00:00')).toISOString());
+    // sábado e domingo: da segunda 0h, até o fim da quarta
+    expect(em('2026-12-19T10:00:00')).toBe(new Date(br('2026-12-24T00:00:00')).toISOString());
+    expect(em('2026-12-20T23:30:00')).toBe(new Date(br('2026-12-24T00:00:00')).toISOString());
+    // sexta 22h em Brasília já é sábado em UTC: vale o dia de Brasília
+    expect(em('2026-12-18T22:00:00')).toBe(new Date(br('2026-12-23T22:00:00')).toISOString());
+    // nunca passa do máximo corrido
+    for (let h = 0; h < 24 * 7; h++) expect(P.encerraSozinhoEm(br('2026-12-14T00:00:00') + h * 3600000) - (br('2026-12-14T00:00:00') + h * 3600000)).toBeLessThanOrEqual(P.ENCERRA_SEM_RESPOSTA_MS);
+    // deveEncerrarSozinho usa os úteis: equipe na sexta 15h, cliente calado; terça não, quarta 15h sim
+    const a = P.atendimentoAberto('2026-000200', 'fiscal', ['u1'], new Date(br('2026-12-18T09:00:00')));
+    const ms = [{ de: 'cliente', em: new Date(br('2026-12-18T10:00:00')).toISOString() }, { de: 'equipe', em: new Date(br('2026-12-18T15:00:00')).toISOString() }];
+    expect(P.deveEncerrarSozinho(a, ms, br('2026-12-22T23:00:00'))).toBe(false);
+    expect(P.deveEncerrarSozinho(a, ms, br('2026-12-23T15:00:00'))).toBe(true);
+  });
+
+  it('o atendimento frequente (21/12/2026): a marca se lê, fica ao gravar mensagem e chega à tela', () => {
+    expect(P.lerFrequente({ setor: 'contabil', pessoa: 'u3', por: 'Vitor', em: '2026-12-21T12:00:00.000Z' })).toEqual({ setor: 'contabil', pessoa: 'u3', por: 'Vitor', em: '2026-12-21T12:00:00.000Z' });
+    expect(P.lerFrequente({ setor: 'rh' })).toBeNull();
+    expect(P.lerFrequente(null)).toBeNull();
+    const marca = { setor: 'fiscal', por: 'Ana', em: '2026-12-21T12:00:00.000Z' };
+    const doc = conversaComMensagem({ numero: '5538999991234', frequente: marca }, '5538999991234', { de: 'cliente', texto: 'oi', em: '2026-12-21T13:00:00.000Z' });
+    expect(doc.frequente).toEqual(marca);
+    expect(lerConversa('whatsapp-conversa-553899991234', doc).frequente).toEqual(marca);
+    expect(lerConversa('x', conversaComMensagem({ frequente: null }, '5538999991234', { de: 'cliente', texto: 'oi', em: '2026-12-21T13:00:00.000Z' })).frequente).toBeNull();
+  });
+
+  it('a transferência com a nota (21/12/2026): a fila, a dona, o Ciente, o Devolver e o caminho na conversa', () => {
+    const t = (min: number) => new Date(Date.parse('2026-12-21T13:00:00Z') + min * 60000);
+    const nomeDe = (u: string) => ({ u1: 'Nilma', u2: 'Felipe Souza', u3: 'Bruno' } as Record<string, string>)[u] || '';
+    const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000123', 'fiscal', ['u1'], t(0)), { uid: 'u1', nome: 'Nilma' }, t(1));
+    // para a fila do Contábil: sem dono, a nota presa no alto
+    const fila = P.atendimentoEncaminhado(aceito, 'contabil', ['u2', 'u3'], t(5), 'Nilma', { nota: '  Quer o balancete; prometi para sexta.  ', porUid: 'u1' });
+    expect([fila.aceitoPor, fila.passagem?.nota, fila.passos.slice(-1)[0].fila, fila.passos.slice(-1)[0].porUid]).toEqual([undefined, 'Quer o balancete; prometi para sexta.', true, 'u1']);
+    expect(P.lerAtendimento(JSON.parse(JSON.stringify(fila)))).toEqual(fila);
+    // o primeiro Aceitar vira o dono e a nota sai do alto
+    const pego = P.atendimentoAceito(fila, { uid: 'u3', nome: 'Bruno' }, t(10));
+    expect([pego.aceitoPor?.uid, pego.passagem]).toEqual(['u3', undefined]);
+    // com a pessoa: já é a dona; o Ciente tira a nota
+    const dona = P.atendimentoEncaminhado(aceito, 'contabil', ['u2'], t(5), 'Nilma', { nota: 'Falta o DRE.', porUid: 'u1', dono: { uid: 'u2', nome: 'Felipe Souza' } });
+    expect([dona.aceitoPor?.uid, dona.passos.slice(-1)[0].fila, P.passagemLida(dona).passagem]).toEqual(['u2', undefined, undefined]);
+    // o Devolver: volta ao setor de antes, com quem transferiu como dono; não devolve duas vezes
+    expect(P.paraOndeDevolve(dona)).toEqual({ setor: 'fiscal', uids: ['u1'], dono: { uid: 'u1', nome: 'Nilma' } });
+    const volta = P.atendimentoDevolvido(dona, 'É com o Fiscal.', 'Felipe Souza', 'u2', t(20));
+    expect([volta?.setor, volta?.responsaveis, volta?.aceitoPor?.uid, volta?.passagem?.nota, volta?.passagem?.devolvido]).toEqual(['fiscal', ['u1'], 'u1', 'É com o Fiscal.', true]);
+    expect(volta && P.atendimentoDevolvido(volta, 'de novo', 'Nilma', 'u1', t(30))).toBeNull();
+    expect(P.atendimentoDevolvido(aceito, 'sem transferência', 'Nilma', 'u1', t(30))).toBeNull();
+    // o caminho na conversa, com a hora de Brasília, quem passou e a nota
+    expect(P.avisosDoProtocolo([volta!], nomeDe).map(a => a.texto)).toEqual([
+      '10:05 · ↪ Nilma passou o atendimento nº 2026-000123: Fiscal · Nilma → Contábil · Felipe · Nota: Falta o DRE.',
+      '10:20 · ↩ Felipe devolveu o atendimento nº 2026-000123: Contábil · Felipe → Fiscal · Nilma · Motivo: É com o Fiscal.',
+    ]);
+    expect(P.avisosDoProtocolo([fila], nomeDe).slice(-1)[0].texto).toBe('10:05 · ↪ Nilma passou o atendimento nº 2026-000123: Fiscal · Nilma → Contábil (fila do setor) · Nota: Quer o balancete; prometi para sexta.');
+    const cobrado = P.atendimentoCobrado(fila, t(40), ['u9']);
+    expect(P.avisosDoProtocolo([cobrado], u => (u === 'u9' ? 'Carla' : nomeDe(u))).slice(-1)[0].texto).toBe('10:40 · ⏰ Ninguém do Contábil aceitou o nº 2026-000123 em 30 min: avisamos Carla');
+  });
+
+  it('o prazo de aceite (21/12/2026): 30 min de expediente avisa o responsável, mais 30 volta; fora do horário o relógio para', () => {
+    const br = (iso: string) => Date.parse(iso + '-03:00');
+    // segunda 21/12: 7h30 às 18h; sexta 25/12: 7h30 às 17h30
+    expect(A.msDeExpediente(br('2026-12-21T07:00:00'), br('2026-12-21T08:00:00'))).toBe(30 * 60000);
+    expect(A.msDeExpediente(br('2026-12-21T17:50:00'), br('2026-12-22T07:50:00'))).toBe(30 * 60000);
+    expect(A.msDeExpediente(br('2026-12-25T17:20:00'), br('2026-12-28T07:50:00'))).toBe(30 * 60000);
+    expect(A.msDeExpediente(br('2026-12-26T09:00:00'), br('2026-12-27T18:00:00'))).toBe(0);
+    const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000123', 'fiscal', ['u1'], new Date(br('2026-12-21T09:00:00'))), { uid: 'u1', nome: 'Nilma' }, new Date(br('2026-12-21T09:01:00')));
+    // passado às 17h50: às 18h10 ainda não (só 10 min de expediente); no dia seguinte às 7h50, sim
+    const fila = P.atendimentoEncaminhado(aceito, 'contabil', ['u2', 'u3'], new Date(br('2026-12-21T17:50:00')), 'Nilma', { nota: 'x', porUid: 'u1' });
+    expect(A.prazoDoAceite(fila, br('2026-12-21T18:10:00'))).toBeNull();
+    expect(A.prazoDoAceite(fila, br('2026-12-22T07:50:00'))).toBe('cobrar');
+    const cobrado = P.atendimentoCobrado(fila, new Date(br('2026-12-22T07:50:00')), []);
+    expect(A.prazoDoAceite(cobrado, br('2026-12-22T08:10:00'))).toBeNull();
+    expect(A.prazoDoAceite(cobrado, br('2026-12-22T08:20:00'))).toBe('devolver');
+    // aceito, com dono, ou sem nota (o cliente pediu): sem prazo
+    expect(A.prazoDoAceite(P.atendimentoAceito(fila, { uid: 'u2', nome: 'F' }, new Date(br('2026-12-21T18:00:00'))), br('2026-12-23T12:00:00'))).toBeNull();
+    expect(A.prazoDoAceite(P.atendimentoEncaminhado(aceito, 'contabil', ['u2'], new Date(br('2026-12-21T10:00:00')), 'Nilma', { nota: 'x', dono: { uid: 'u2', nome: 'F' } }), br('2026-12-23T12:00:00'))).toBeNull();
+    expect(A.prazoDoAceite(P.atendimentoEncaminhado(aceito, 'contabil', ['u2'], new Date(br('2026-12-21T10:00:00')), 'cliente'), br('2026-12-23T12:00:00'))).toBeNull();
+    // quem é avisado e quem é a fila
+    const equipe = [{ uid: 'a', nome: 'Ana', departamento: 'fiscal' }, { uid: 'c', nome: 'Carla', departamento: 'contabil', nivel: 'diretor' }, { uid: 'f', nome: 'Felipe', departamento: 'contabil' }, { uid: 'n', nome: 'Nilma', nivel: 'dono' }];
+    expect([A.chefesDoSetor(equipe, 'contabil'), A.chefesDoSetor(equipe, 'fiscal')]).toEqual([['c'], []]);
+    expect([A.filaDoSetor(equipe, 'contabil'), A.filaDoSetor(equipe, 'dp')]).toEqual([['c', 'f'], ['c']]);
   });
 });

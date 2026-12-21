@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BotaoDoZap, FotoDoCliente } from './BasicosDoZap';
+import { ComEmojis } from './EmojiDoZap';
 import { IconeDoZap } from './IconeDoZap';
 import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
@@ -56,7 +57,7 @@ export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
             <BotaoDoZap icone="responder" rotulo="Responder" onClick={fazer(() => vm.citar(m.wid))} />
             <BotaoDoZap icone="estrela" rotulo={m.estrela ? 'Desfavoritar' : 'Favoritar'} classe={m.estrela ? 'ligado' : ''} onClick={() => vm.estrelar(m.wid)} />
             <span className="zap-visor-reagir"><BotaoDoZap icone="sorriso" rotulo="Reagir" onClick={() => setReagindo(x => !x)} />
-              {reagindo && <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={() => { setReagindo(false); vm.reagir(m.wid, e); }}>{e}</button>)}</span>}</span>
+              {reagindo && <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={() => { setReagindo(false); vm.reagir(m.wid, e); }}><ComEmojis texto={e} /></button>)}</span>}</span>
             <BotaoDoZap icone="encaminhar" rotulo="Encaminhar" onClick={fazer(() => vm.encaminhar(m.wid))} />
           </>}
           <BotaoDoZap icone="baixar" rotulo="Baixar" onClick={() => vm.baixar(a)} />

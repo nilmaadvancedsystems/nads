@@ -10,8 +10,8 @@
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero, paraBase64 } from './whatsapp';
 import type { EspecialDaConversa } from './whatsappEspecial';
-import { ehSetor, lerAtendimento, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo } from './whatsappProtocolo';
-import { A_EQUIPE_PEDIU, comNomeDaPessoa, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
+import { ehSetor, lerAtendimento, lerFrequente, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente } from './whatsappProtocolo';
+import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
@@ -460,7 +460,12 @@ export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<Even
 export const TIPO_DA_ACAO = 'whatsapp-acao';
 export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'fixar' | 'desafixar'; mensagem: string } | { acao: 'lidas' }
   /** o protocolo (10/12/2026): passar para outro setor (ou para uma pessoa dele) e encerrar */
-  | { acao: 'transferir'; setor: SetorQueResponde; pessoa?: string } | { acao: 'encerrar' }
+  /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); o Devolver volta a quem transferiu, com o motivo */
+  | { acao: 'transferir'; setor: SetorQueResponde; pessoa?: string; nota: string } | { acao: 'devolver'; motivo: string }
+  /** 21/12/2026: 'nao-concluido' = encerrar sem concluir, com o motivo só para a equipe */
+  | { acao: 'encerrar'; resultado?: 'nao-concluido'; motivo?: string }
+  /** 21/12/2026: liga (com o setor e, se quiser, a pessoa) ou desliga o atendimento frequente, sem protocolo */
+  | { acao: 'frequente'; ligar: boolean; setor?: SetorQueResponde; pessoa?: string }
   /** o pedido na tela aceito (10/12/2026): a pessoa assume e o cliente é avisado */
   | { acao: 'aceitar' };
 /** a mensagem fixada no alto da conversa fica 7 dias, como o padrão do WhatsApp */
@@ -482,7 +487,13 @@ function conteudoDaMensagem(msg: Solto): Solto | null {
  * O arquivo de uma mensagem (08/12/2026: "coloca botao de baixar item que enviar e baixar item que eu receber"): o que o robô
  * precisa para buscá-lo no WhatsApp quando a pessoa clicar em Baixar. O arquivo em si não fica guardado.
  */
-export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string; /** a miniatura (data URL) */ miniatura?: string; /** o áudio: a duração, e se foi gravado na hora */ segundos?: number; voz?: boolean }
+export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string; /** a miniatura (data URL) */ miniatura?: string; /** o áudio: a duração, e se foi gravado na hora */ segundos?: number; voz?: boolean; /** a onda do áudio de voz (até 64 valores de 0 a 100), como o WhatsApp manda (21/12/2026) */ onda?: number[] }
+/** a onda que vem no audioMessage.waveform (bytes, ou a lista já lida); vazia = sem onda */
+function ondaDe(v: unknown): { onda?: number[] } {
+  const lista = v instanceof Uint8Array ? Array.from(v) : Array.isArray(v) ? v : [];
+  const onda = lista.slice(0, 64).map(n => Math.max(0, Math.min(100, Math.round(Number(n) || 0))));
+  return onda.some(n => n > 0) ? { onda } : {};
+}
 const EXTENSAO_DA_MIDIA: Record<MidiaDaMensagem['tipo'], [string, string]> = { document: ['arquivo', ''], image: ['foto', '.jpg'], audio: ['audio', '.ogg'], video: ['video', '.mp4'], sticker: ['figurinha', '.webp'] };
 
 export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
@@ -496,7 +507,7 @@ export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
     if (!caminho || !chave || !id) return undefined;
     const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
     const tamanho = Number(typeof d.fileLength === 'object' && d.fileLength ? (d.fileLength as { low?: number }).low : d.fileLength) || 0;
-    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256), ...(tipo === 'audio' ? { segundos: Number(d.seconds) || 0, voz: d.ptt === true } : {}), ...miniaturaDe(base64(d.jpegThumbnail)) };
+    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256), ...(tipo === 'audio' ? { segundos: Number(d.seconds) || 0, voz: d.ptt === true, ...ondaDe(d.waveform) } : {}), ...miniaturaDe(base64(d.jpegThumbnail)) };
   }
   return undefined;
 }
@@ -1743,7 +1754,9 @@ export function lerMensagemMandada(m: unknown): MensagemRecebida | null {
   return msg && key?.fromMe === true ? lerMensagemRecebida({ ...msg, key: { ...key, fromMe: false } }) : null;
 }
 
-const NOME_NA_FRENTE = new RegExp('^\\*([^*\\n]+)' + comNomeDaPessoa('', 'x').slice(2).split('*')[0] + '\\*\\s*');
+// o nome de quem mandou pelo nads, no começo da mensagem: o de antes ("*Felipe · Contábil · Nilma Contabilidade*") e o de
+// 21/12/2026 ("*Felipe · Contábil*\n_Nilma Contabilidade_")
+const NOME_NA_FRENTE = new RegExp('^\\*([^*\\n]+?)(?: · ' + ESCRITORIO_NA_ASSINATURA + '\\*|\\*\\n_' + ESCRITORIO_NA_ASSINATURA + '_)\\s*');
 
 /** Uma mensagem do histórico do celular → a da conversa, com o número (null = grupo, sem conteúdo ou sem data). */
 export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: MensagemDaConversa } | null {
@@ -1807,6 +1820,8 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas), ...fotoDe(a), naoLidas: Number(a.naoLidas) || 0,
     // o protocolo fica (10/12/2026: sumia quando o chip reconectava e trazia o histórico)
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
+    // o atendimento frequente (21/12/2026) também fica como estava
+    ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
     ...chipsDaConversa(antigas.reduce<string[]>((l, m) => chipsCom(l, m.chip), lerChips(a.chips))),
   };
@@ -1833,6 +1848,8 @@ export function conversaComMensagem(
     naoLidas: m.de === 'cliente' ? (Number(a.naoLidas) || 0) + 1 : m.de === 'equipe' ? 0 : Number(a.naoLidas) || 0,
     // o protocolo (10/12/2026) fica como estava: só o robô mexe nele
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
+    // o atendimento frequente (21/12/2026) também fica como estava
+    ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
     ...chipsDaConversa(chipsCom(a.chips, m.chip)),
   };
@@ -1855,6 +1872,8 @@ export interface ConversaNaTela {
   atendimento: AtendimentoComProtocolo | null; atendimentos: AtendimentoComProtocolo[];
   /** os números dos chips que tocaram a conversa (21/12/2026, whatsappChip.ts); vazio = gravada antes da marca */
   chips: string[];
+  /** o atendimento frequente, sem protocolo (21/12/2026); sem a marca, null ou ausente */
+  frequente?: MarcaDeFrequente | null;
 }
 
 /** O documento da conversa → o que a tela mostra. */
@@ -1872,6 +1891,7 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
     atendimento: lerAtendimento(d.atendimento),
     atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x): x is AtendimentoComProtocolo => !!x).slice(0, MAX_ATENDIMENTOS_ANTIGOS),
     chips: lerChips(d.chips),
+    frequente: lerFrequente(d.frequente),
   };
 }
 
@@ -1879,7 +1899,8 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
  * A resposta da equipe pela tela: o pedido para a fila do robô (o robô põe o nome NADS na frente). Erro = o motivo. Com o
  * arquivo (08/12/2026), a mensagem é a legenda; sem ela, vai o nome do arquivo.
  */
-export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }, arquivo = ''): Record<string, unknown> {
+// setor (21/12/2026): o de quem escreve (fiscal, contabil, dp), para a assinatura quando não há atendimento aberto
+export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string; setor?: string }, arquivo = ''): Record<string, unknown> {
   if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, vídeo, áudio, Word ou Excel.');
   const t = mensagem.trim() || arquivo;
   if (!t) throw new Error('Escreva a mensagem.');
@@ -1888,6 +1909,7 @@ export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome:
   return {
     tipo: 'whatsapp', status: 'pendente', origem: 'conversa', para: c.numero, texto: t, clienteNome: c.empresa,
     ...(c.clienteId ? { clienteId: c.clienteId } : {}), codigo: c.codigo, conversa: c.id, ...(c.mensagens.length ? {} : { nova: true }), criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid,
+    ...(por.setor && ehSetor(por.setor) ? { criadoPorSetor: por.setor } : {}),
   };
 }
 
