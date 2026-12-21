@@ -12,10 +12,10 @@ describe('o menu e a nota como enquete (21/12/2026)', () => {
     expect(e?.texto).toContain('*Escolha uma opção* na enquete abaixo ou responda com o número:');
     expect(e?.texto).toContain('1️⃣ Guias do mês');
     expect(e?.texto).not.toContain('responda só com o número');
-    expect(e?.enquete.pergunta).toBe('Escolha uma opção');
+    expect(e?.enquete.pergunta).toBe('O que você precisa? Toque numa opção');
     expect(e?.enquete.opcoes).toEqual([
-      { rotulo: 'Guias do mês', digita: '1' }, { rotulo: 'Boleto de honorários', digita: '2' }, { rotulo: 'Documentos do DP', digita: '3' },
-      { rotulo: 'Falar com o Fiscal', digita: '4' }, { rotulo: 'Falar com o Contábil', digita: '5' }, { rotulo: 'Falar com o DP', digita: '6' }, { rotulo: 'Encerrar', digita: '0' },
+      { rotulo: 'Guias do mês', digita: '1' }, { rotulo: 'Boleto de honorários', digita: '2' }, { rotulo: 'Documentos do DP (folha, recibos, férias)', digita: '3' },
+      { rotulo: 'Falar com o Fiscal (notas, impostos, certidões)', digita: '4' }, { rotulo: 'Falar com o Contábil (balanço, extratos, contabilidade)', digita: '5' }, { rotulo: 'Falar com o DP (admissão, férias, rescisão)', digita: '6' }, { rotulo: 'Encerrar', digita: '0' },
     ]);
     // o "não entendi" com o menu embaixo
     const n = enqueteDoTexto(TEXTO_NAO_ENTENDI + '\n\n' + textoDoMenu(EMPRESA, 0));

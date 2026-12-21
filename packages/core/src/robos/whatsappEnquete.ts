@@ -33,14 +33,15 @@ export function enqueteDoTexto(texto: string): { texto: string; enquete: Enquete
   for (const linha of texto.split('\n')) {
     const m = LINHA_DA_OPCAO.exec(linha.trim());
     if (!m) continue;
-    const rotulo = m[3].replace(/\s*_\(.*\)_\s*$/, '').replace(/[*_~]/g, '').trim().slice(0, 100);
+    // 21/12/2026 ("precisa ter uma explicação melhor, como na mensagem de cima"): a explicação entre parênteses vai junto
+    const rotulo = m[3].replace(/[*_~]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
     if (rotulo) opcoes.push({ rotulo, digita: m[1] ?? m[2] });
   }
   if (opcoes.length < 2 || opcoes.length > MAX_OPCOES_DA_ENQUETE || new Set(opcoes.map(o => o.rotulo)).size !== opcoes.length) return null;
   const empresa = texto.includes('mais de uma empresa');
   return {
     texto: troca.reduce((t, [de, para]) => t.split(de).join(para), texto),
-    enquete: { tipo: 'menu', pergunta: empresa ? 'Qual empresa?' : 'Escolha uma opção', opcoes },
+    enquete: { tipo: 'menu', pergunta: empresa ? 'Qual empresa?' : 'O que você precisa? Toque numa opção', opcoes },
   };
 }
 

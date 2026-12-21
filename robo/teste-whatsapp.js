@@ -961,8 +961,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const [menu] = enquetes();
     verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Escolha uma opção* na enquete abaixo ou responda com o número:') && sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
     igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name, menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
-      ['Escolha uma opção', ['Guias do mês', 'Boleto de honorários', 'Documentos do DP', 'Falar com o Fiscal', 'Falar com o Contábil', 'Falar com o DP', 'Encerrar'], 1, 2]);
-    igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: 'Escolha uma opção', opcoes: menu.poll.values, varias: false });
+      ['O que você precisa? Toque numa opção', ['Guias do mês', 'Boleto de honorários', 'Documentos do DP (folha, recibos, férias)', 'Falar com o Fiscal (notas, impostos, certidões)', 'Falar com o Contábil (balanço, extratos, contabilidade)', 'Falar com o DP (admissão, férias, rescisão)', 'Encerrar'], 1, 2]);
+    igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: 'O que você precisa? Toque numa opção', opcoes: menu.poll.values, varias: false });
     // o voto: vale como o 2 digitado (o boleto)
     let antes = sock.mandadas.length;
     await Z.receber(votar(menu, ['Boleto de honorários']));
@@ -971,7 +971,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: Boleto de honorários');
     // o voto trocado: vale o último
     antes = sock.mandadas.length;
-    await Z.receber(votar(menu, ['Falar com o Contábil']));
+    await Z.receber(votar(menu, ['Falar com o Contábil (balanço, extratos, contabilidade)']));
     await pausa();
     igual('o voto trocado vale: o Contábil abre o protocolo', [sock.mandadas.length > antes, W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor], [true, 'contabil']);
     // o cliente tira o voto: nada

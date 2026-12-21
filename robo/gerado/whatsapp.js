@@ -3762,7 +3762,7 @@ function enqueteDoTexto(texto) {
 	for (const linha of texto.split("\n")) {
 		const m = LINHA_DA_OPCAO.exec(linha.trim());
 		if (!m) continue;
-		const rotulo = m[3].replace(/\s*_\(.*\)_\s*$/, "").replace(/[*_~]/g, "").trim().slice(0, 100);
+		const rotulo = m[3].replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
 		if (rotulo) opcoes.push({
 			rotulo,
 			digita: m[1] ?? m[2]
@@ -3774,7 +3774,7 @@ function enqueteDoTexto(texto) {
 		texto: troca.reduce((t, [de, para]) => t.split(de).join(para), texto),
 		enquete: {
 			tipo: "menu",
-			pergunta: empresa ? "Qual empresa?" : "Escolha uma opção",
+			pergunta: empresa ? "Qual empresa?" : "O que você precisa? Toque numa opção",
 			opcoes
 		}
 	};
