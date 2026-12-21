@@ -2410,7 +2410,7 @@ const NOMES_DA_ACAO = {
 };
 const SETOR_DO_DOCUMENTO = {
 	guias: "fiscal",
-	boleto: "contabil",
+	boleto: "dp",
 	dp: "dp"
 };
 function opcaoDoSetorDoDocumento(acao) {
@@ -2418,7 +2418,7 @@ function opcaoDoSetorDoDocumento(acao) {
 }
 function textoDosDocumentos(acao, empresa, achado) {
 	const [um, varios] = NOMES_DA_ACAO[acao];
-	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, responda *" + opcaoDoSetorDoDocumento(acao) + "* para falar com o " + NOME_DO_SETOR[SETOR_DO_DOCUMENTO[acao]] + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
+	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, responda *" + opcaoDoSetorDoDocumento(acao) + "* para falar com a nossa equipe.\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
 	const mes = mesPorExtenso(achado.competencia);
 	const qtos = achado.arquivos.length;
 	return (qtos === 1 ? "Segue " + um : "Seguem " + varios) + " de " + nomeDaEmpresa(empresa.nome) + (mes ? " (" + mes + ")" : "") + (qtos > 1 ? ", " + qtos + " arquivos" : "") + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";

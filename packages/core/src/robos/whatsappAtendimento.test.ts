@@ -283,9 +283,9 @@ describe('os documentos do autoatendimento', () => {
     expect(textoDosDocumentos('boleto', PADARIA, { competencia: '2026-11', enviadoEm: '', arquivos: [{ nome: 'a', id: '1' }] })).toBe('Segue o boleto de honorários de Padaria Boa (novembro de 2026).\n\n' + TEXTO_DE_MAIS_ALGUMA);
     expect(textoDosDocumentos('dp', PADARIA, null)).toMatch(/^Não achamos os documentos do DP de Padaria Boa/);
     // 19/12/2026: o número da opção do setor que cuida do documento
-    expect(textoDosDocumentos('guias', PADARIA, null)).toContain('responda *4* para falar com o Fiscal');
-    expect(textoDosDocumentos('boleto', PADARIA, null)).toContain('responda *5* para falar com o Contábil');
-    expect(textoDosDocumentos('dp', PADARIA, null)).toContain('responda *6* para falar com o DP');
+    expect(textoDosDocumentos('guias', PADARIA, null)).toContain('responda *4* para falar com a nossa equipe');
+    expect(textoDosDocumentos('boleto', PADARIA, null)).toContain('responda *6* para falar com a nossa equipe');
+    expect(textoDosDocumentos('dp', PADARIA, null)).toContain('responda *6* para falar com a nossa equipe');
   });
 });
 

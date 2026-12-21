@@ -1013,8 +1013,9 @@ const NOMES_DA_ACAO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, [string, s
   guias: ['a guia', 'as guias'], boleto: ['o boleto de honorários', 'os boletos de honorários'], dp: ['o documento do DP', 'os documentos do DP'],
 };
 
-/** O setor que cuida de cada documento (19/12/2026): quem o cliente chama quando o documento não sai. */
-const SETOR_DO_DOCUMENTO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, SetorQueResponde> = { guias: 'fiscal', boleto: 'contabil', dp: 'dp' };
+/** O setor que cuida de cada documento (19/12/2026): quem o cliente chama quando o documento não sai. 21/12/2026 ("boleto de
+ * honorário é com Savio"): o boleto vai para o DP, onde o atendimento cai com o Savio (quemRecebeOAtendimento) */
+const SETOR_DO_DOCUMENTO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, SetorQueResponde> = { guias: 'fiscal', boleto: 'dp', dp: 'dp' };
 
 /** O número da opção "Falar com o ..." do setor que cuida do documento (a posição na lista do menu). */
 export function opcaoDoSetorDoDocumento(acao: Exclude<AcaoDoAtendimento, 'escritorio'>): number {
@@ -1025,7 +1026,7 @@ export function opcaoDoSetorDoDocumento(acao: Exclude<AcaoDoAtendimento, 'escrit
 export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null): string {
   const [um, varios] = NOMES_DA_ACAO[acao];
   if (!achado) {
-    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, responda *' + opcaoDoSetorDoDocumento(acao) + '* para falar com o ' + NOME_DO_SETOR[SETOR_DO_DOCUMENTO[acao]] + '.\n\n' + TEXTO_DE_MAIS_ALGUMA;
+    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, responda *' + opcaoDoSetorDoDocumento(acao) + '* para falar com a nossa equipe.\n\n' + TEXTO_DE_MAIS_ALGUMA;
   }
   const mes = mesPorExtenso(achado.competencia);
   const qtos = achado.arquivos.length;

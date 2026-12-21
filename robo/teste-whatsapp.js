@@ -1358,7 +1358,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('a guia que não saiu: o aviso à equipe diz o que faltou', [...db._docs.values()].some(d => /a guia não saiu pelo robô/.test(JSON.stringify(d))));
     verdade('a guia que não saiu: não manda o cliente para outro número', !/Fale com o escritório pelo WhatsApp/.test(saiu) && /atendimento/.test(saiu));
     const semDp = W.textoDosDocumentos('dp', { codigo: '800', nome: 'Dornas Havana' }, null);
-    verdade('"não achamos" diz o número da opção do DP', /responda \*6\* para falar com o DP/.test(semDp) && !/digitar menu/.test(semDp));
+    verdade('"não achamos" diz o número da opção do DP', /responda \*6\* para falar com a nossa equipe/.test(semDp) && !/digitar menu/.test(semDp));
+    verdade("21/12/2026: o boleto que não achou vai para o DP (o Savio)", /responda \*6\* para falar com a nossa equipe/.test(W.textoDosDocumentos("boleto", { codigo: "800", nome: "Dornas Havana" }, null)));
   }
 
   // ---------- 6j0e. citar, reagir, apagar, editar, encaminhar, lidas e grupos (08/12/2026) ----------
