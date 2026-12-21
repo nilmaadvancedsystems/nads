@@ -1,12 +1,12 @@
 // ViewModel das Anotações (21/12/2026, o rascunho estilo Notion): a lista de páginas da pessoa, a página aberta e o que se
 // faz nos blocos (digitar, Enter, Backspace, marcar a tarefa, trocar o tipo). A página aberta fica num rascunho local e vai
-// para o banco sozinha, 600 ms depois da última tecla (e na hora ao trocar de página ou sair da tela).
+// para o banco sozinha, 600 ms depois da última tecla (e na hora ao trocar de página ou fechar a janela).
 // Toda mudança parte da página mais recente (a ref `atual`), não da última renderização: quem digita rápido e já aperta
 // Enter não perde letra. Os blocos são achados pelo id.
 import { anotacoes as an } from '@nads/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { useAnotacoes } from '../../dados/repo';
+import { janelaDasAnotacoes } from './estadoDaJanela';
 
 export const ESPERA_PARA_SALVAR = 600;
 
@@ -23,8 +23,6 @@ export function useModuloAnotacoes() {
   // a página apagada sai da lista na hora, sem esperar o banco responder
   const apagadas = useRef(new Set<string>());
   const lista = useMemo(() => doBanco.filter(p => !apagadas.current.has(p.id)), [doBanco]);
-  const [params, setParams] = useSearchParams();
-  const pedida = params.get('p') || '';
   const [busca, setBusca] = useState('');
   const [rascunho, setRascunhoNaTela] = useState<an.PaginaDeRascunho | null>(null);
   const atual = useRef<an.PaginaDeRascunho | null>(null);
@@ -56,9 +54,8 @@ export function useModuloAnotacoes() {
   // saindo da tela, o que falta vai para o banco
   useEffect(() => () => { void gravar(); }, [gravar]);
 
-  // a página aberta: a do endereço (?p=) ao entrar; sem ela (ou se sumiu), a mexida por último. Depois, quem manda é este
-  // estado; o endereço só acompanha (ler o ?p= a cada render reabria a página de antes logo depois do Nova página)
-  const [idAberta, setIdAberta] = useState(pedida);
+  // a página aberta: a da última vez que a janela esteve aberta; sem ela (ou se sumiu), a mexida por último
+  const [idAberta, setIdAberta] = useState(janelaDasAnotacoes.ultima);
   useEffect(() => {
     if (!carregadas) return;
     if (idAberta && atual.current?.id === idAberta) return;
@@ -68,10 +65,7 @@ export function useModuloAnotacoes() {
     if (primeira !== idAberta) setIdAberta(primeira);
     else if (!primeira && atual.current) mostrar(null);
   }, [carregadas, idAberta, lista, gravar, mostrar]);
-  useEffect(() => {
-    if ((params.get('p') || '') === idAberta) return;
-    setParams(ps => { const n = new URLSearchParams(ps); if (idAberta) n.set('p', idAberta); else n.delete('p'); return n; }, { replace: true });
-  }, [idAberta, params, setParams]);
+  useEffect(() => { janelaDasAnotacoes.guardarUltima(idAberta); }, [idAberta]);
 
   const irParaPagina = useCallback((id: string | null) => setIdAberta(id || ''), []);
 

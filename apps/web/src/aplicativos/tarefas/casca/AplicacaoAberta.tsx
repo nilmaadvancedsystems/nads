@@ -32,7 +32,6 @@ const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
 const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
 const ErrosDoBalancete = pedaco(() => import('../telas/contabil/alterdata/ErrosDoBalancete'), 'ErrosDoBalancete');
-const ModuloAnotacoes = pedaco(() => import('../telas/anotacoes/ModuloAnotacoes'), 'ModuloAnotacoes');
 const ModuloDefis = pedaco(() => import('../telas/defis/ModuloDefis'), 'ModuloDefis');
 const ModuloAlterdata = pedaco(() => import('../telas/contabil/alterdata/ModuloAlterdata'), 'ModuloAlterdata');
 const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersCi');
@@ -123,8 +122,6 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'alterdata': return pagina === 'erros' ? <ErrosDoBalancete /> : <ModuloAlterdata />;
     // a DEFIS (07/12/2026): a planilha preenchida pelo backup
     case 'defis': return <ModuloDefis />;
-    // as Anotações (21/12/2026): o rascunho estilo Notion de cada pessoa
-    case 'anotacoes': return <ModuloAnotacoes />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
@@ -182,7 +179,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci' || a.id === 'anotacoes'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
         <NaEspera espera={a.id === 'lancatudo' ? <div className="lt-carregando" role="status"><InfinitoAnimado /><span>Carregando…</span></div> : undefined}><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

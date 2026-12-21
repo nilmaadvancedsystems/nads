@@ -6,7 +6,7 @@ import { imitacaoAtual, useImitacao } from './imitacao';
 import { modoDesenvolvedor, useModoDesenvolvedor } from './modoDesenvolvedor';
 
 export const NOVIDADES = {
-  /** as Anotações (21/12/2026: "uma anotação no estilo notion, para anotar coisas na pegada scratchpad"): o módulo e o botão ao
+  /** as Anotações (21/12/2026: "uma anotação no estilo notion, para anotar coisas na pegada scratchpad"): a janela (popup) e o botão ao
    *  lado do ponto; cada pessoa vê só as suas páginas */
   anotacoes: { desde: '21/12/2026', aprovada: false },
   /** o WhatsApp dos clientes (08/12/2026: "muda pra dev isso o mais rapido possivel"): o módulo, a aba do balão e o aviso; ficou

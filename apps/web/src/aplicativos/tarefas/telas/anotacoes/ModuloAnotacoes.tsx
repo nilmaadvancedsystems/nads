@@ -1,7 +1,8 @@
 // As Anotações (21/12/2026: "iremos precisar de uma anotação no estilo notion, para anotar coisas na pegada scratchpad"):
 // à esquerda as páginas da pessoa, à direita a página aberta, em blocos. Os atalhos do Notion valem no começo da linha
 // (# título, - lista, 1. numerada, [] tarefa, > citação, --- divisor); o menu ⋮ de cada bloco troca o tipo.
-// Desenha o que o useModuloAnotacoes devolve; cada um vê só as suas páginas.
+// Desenha o que o useModuloAnotacoes devolve; cada um vê só as suas páginas. Mora dentro da janela (JanelaDasAnotacoes:
+// "deixa no estilo popup", 21/12/2026), montado só com ela aberta.
 import { anotacoes as an } from '@nads/core';
 import { Alerta, BotaoIcone, Esqueleto, Icone, MenuSuspenso, Vazio, type ItemMenu } from '@nads/ui';
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
@@ -20,14 +21,13 @@ const quando = (iso: string) => {
 export function ModuloAnotacoes() {
   const vm = useModuloAnotacoes();
   return (
-    <section className="dp-painel anot">
-      {vm.exemplos && <Alerta naLinha titulo="Dados de exemplo" texto="Nada aqui vai para o banco." />}
+    <div className="anot">
       {vm.erro && <Alerta naLinha titulo="Não deu para ler as anotações" texto={vm.erro} />}
-      {!vm.carregadas ? <Esqueleto linhas={6} /> : (
+      {!vm.carregadas ? <div className="anot-carregando"><Esqueleto linhas={6} /></div> : (
         <div className="anot-grade">
           <ListaDePaginas vm={vm} />
           {vm.aberta ? <Pagina vm={vm} key={vm.aberta.id} /> : (
-            <section className="card anot-folha anot-folha-vazia">
+            <section className="anot-folha anot-folha-vazia">
               <Vazio icone="lapis" titulo="Nenhuma anotação ainda" texto="Cada página é só sua: ninguém mais vê.">
                 <button type="button" className="btn btn-primary" onClick={vm.novaPagina}><Icone nome="plus" width={16} height={16} />Nova página</button>
               </Vazio>
@@ -35,13 +35,13 @@ export function ModuloAnotacoes() {
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
 function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
   return (
-    <aside className="card anot-lista">
+    <aside className="anot-lista">
       <div className="anot-lista-topo">
         <label className="busca-curta anot-busca">
           <Icone nome="search" />
@@ -87,11 +87,12 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
     { rotulo: 'Apagar página', icone: 'lixeira', perigo: true, onClick: () => { if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(); } },
   ];
   return (
-    <section className="card anot-folha">
+    <section className="anot-folha">
       <div className="anot-folha-topo">
         <span className={'anot-salvo' + (vm.salvamento === 'erro' ? ' erro' : '')} title={vm.erroAoSalvar || undefined}>
           {vm.salvamento === 'salvando' ? 'Salvando…' : vm.salvamento === 'erro' ? 'Não salvou' : 'Salvo'}
         </span>
+        {vm.exemplos && <span className="badge badge-warn" title="Nada aqui vai para o banco">Dados de exemplo</span>}
         {vm.tarefas.total > 0 && <span className="badge badge-neutral">{vm.tarefas.feitas} de {vm.tarefas.total} feitas</span>}
         <span className="tarefas-barra-espaco" />
         <MenuSuspenso rotulo="" icone="mais" titulo="Mais" className="btn btn-ghost btn-sm" semSeta direita itens={menuDaPagina} />

@@ -1,6 +1,23 @@
-/* As Anotações (21/12/2026): a lista das páginas e a página aberta, em blocos. As cores e os cartões são os do nads. */
-.anot-grade{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start;}
-.anot-lista{padding:10px;position:sticky;top:12px;max-height:calc(100vh - 140px);display:flex;flex-direction:column;gap:8px;}
+/* As Anotações (21/12/2026): uma janela por cima de qualquer tela ("deixa no estilo popup"), saindo do botão do topo, com
+   a lista das páginas e a página aberta lado a lado. As cores, a sombra e o véu são os da janela do WhatsApp. */
+.anot-janela-veu{position:fixed;inset:0;z-index:64;background:rgba(0,0,0,.35);}
+.anot-janela{position:fixed;top:60px;right:16px;z-index:65;display:flex;flex-direction:column;width:min(1100px,calc(100vw - 32px));height:min(760px,calc(100dvh - 76px));
+  overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-floating);
+  transform-origin:calc(100% - 140px) 0;animation:anot-abre .18s cubic-bezier(.2,.8,.2,1);}
+@keyframes anot-abre{from{opacity:0;transform:scale(.96) translateY(-6px);}to{opacity:1;transform:none;}}
+@media (prefers-reduced-motion:reduce){.anot-janela{animation:none;}}
+html:has(.drawer-overlay) .anot-janela{z-index:59;}
+.anot-janela-topo{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);}
+.anot-janela-topo>svg{flex:none;color:var(--ink-muted);}
+.anot-janela-titulo{font-size:var(--fs-16);font-weight:600;}
+.anot-janela-sub{flex:1;min-width:0;font-size:var(--fs-12);color:var(--ink-muted);}
+.anot-janela *{overscroll-behavior:contain;}
+
+.anot{flex:1;min-height:0;display:flex;flex-direction:column;}
+.anot > .alert{margin:8px 12px 0;}
+.anot-carregando{padding:16px;}
+.anot-grade{flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr);}
+.anot-lista{min-height:0;padding:10px;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--border);background:var(--surface-2);}
 .anot-lista-topo{display:flex;align-items:center;gap:6px;}
 .anot-busca{flex:1;min-width:0;}
 .anot-paginas{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:2px;}
@@ -12,9 +29,9 @@
 .anot-pagina-quando{flex:none;font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums;}
 .anot-lista-nada{margin:8px;color:var(--ink-muted);font-size:var(--fs-13);}
 
-.anot-folha{padding:12px 16px 16px;min-height:calc(100vh - 200px);display:flex;flex-direction:column;}
+.anot-folha{min-height:0;overflow:auto;padding:10px 16px 16px;display:flex;flex-direction:column;}
 .anot-folha-vazia{justify-content:center;}
-.anot-folha-topo{display:flex;align-items:center;gap:8px;min-height:32px;}
+.anot-folha-topo{position:sticky;top:-10px;z-index:1;display:flex;align-items:center;gap:8px;min-height:32px;margin:-10px -16px 0;padding:10px 16px 4px;background:var(--surface);}
 .anot-salvo{font-size:var(--fs-12);color:var(--ink-muted);}
 .anot-salvo.erro{color:var(--bad);}
 .anot-papel{flex:1;display:flex;flex-direction:column;width:100%;max-width:760px;margin:8px auto 0;padding-left:28px;}
@@ -46,8 +63,9 @@
 .anot-dica kbd{font:inherit;font-family:ui-monospace,monospace;padding:0 4px;border:1px solid var(--border);border-radius:4px;}
 
 @media (max-width:760px){
-  .anot-grade{grid-template-columns:1fr;}
-  .anot-lista{position:static;max-height:220px;}
+  .anot-janela{inset:0;width:auto;height:auto;border:0;border-radius:0;}
+  .anot-grade{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);}
+  .anot-lista{max-height:180px;border-right:0;border-bottom:1px solid var(--border);}
   .anot-papel,.anot-dica{padding-left:0;}
   .anot-bloco > .menu-suspenso,.anot-bloco > div:first-child{position:static;}
   .anot-alca{opacity:1;}

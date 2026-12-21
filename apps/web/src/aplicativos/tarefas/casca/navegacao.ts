@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor' | 'anotacoes';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -331,11 +331,6 @@ export const APLICACOES: readonly Aplicacao[] = [
   { id: 'desenvolvedor', nome: 'Desenvolvedor', icone: 'monitor', grupo: 'Escritório', pronta: true, paginas: [
     { id: 'sites', rotulo: 'Outros sites', icone: 'monitor', titulo: 'Outros sites no modo desenvolvedor' },
   ] },
-  // as Anotações (21/12/2026: "iremos precisar de uma anotação no estilo notion, para anotar coisas na pegada scratchpad"):
-  // as páginas de rascunho de cada pessoa, em blocos; cada um vê só as suas. Uma tela só; também pelo botão ao lado do ponto
-  { id: 'anotacoes', nome: 'Anotações', icone: 'lapis', grupo: 'Escritório', pronta: true, paginas: [
-    { id: 'rascunho', rotulo: 'Anotações', icone: 'lapis', titulo: 'Anotações' },
-  ] },
   { id: 'drive', nome: 'Drive', icone: 'pasta', grupo: 'Comunicação', marca: 'drive', pronta: true, paginas: [
     { id: 'pastas', rotulo: 'Pastas', icone: 'pasta', titulo: 'Pasta do ano' },
   ] },
@@ -440,8 +435,6 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // final do carteira apenas para os diretores, quero testar, APENAS PARA DIRETORES NA VERSAO FINAL"); desde 23/11/2026, para todos
     // ("publica o ihul pra todo mundo")
     (a.id !== 'carteira' || ihulParaTodos(op)) &&
-    // as Anotações: todo o escritório, no modo desenvolvedor até o dono aprovar (21/12/2026)
-    (a.id !== 'anotacoes' || novidadeLigada('anotacoes')) &&
     // o Desenvolvedor: só para quem é desenvolvedor, com o modo ligado (ligar e desligar recarrega a página)
     (a.id !== 'desenvolvedor' || (op.desenvolvedor && modoDesenvolvedor())))
     // as páginas só do admin (as do Admin, nas Configurações) ficam de fora para os outros
