@@ -34,9 +34,10 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
   useTesteDaTela([{ id: 'bandeiras', rotulo: 'Bandeiras e contas de teste (Cielo e Getnet)', fazer: () => onTeste(MAQUININHA_DE_TESTE) }]);
   return (
     <section>
-      <header className="topbar">
+      {/* o Salvar na mesma linha do título (21/12/2026: "deixa alinhado com o outro texto") */}
+      <header className="topbar" style={{ alignItems: 'baseline' }}>
         <div><h2 className="page-title">Bandeiras da maquininha</h2></div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
           <LugarDasAcoes />
           {/* o Salvar em cima, à direita, como as outras telas (21/12/2026: "superior direito... tira esse negocio de falta conta") */}
           <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
