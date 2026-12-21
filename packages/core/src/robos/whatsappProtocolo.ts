@@ -450,11 +450,18 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
 /** um protocolo da conversa no painel "Protocolos e notas" */
 export interface ProtocoloNoHistorico {
   protocolo: string;
+  setor: SetorQueResponde;
   /** "Contábil · Felipe" */
   nome: string;
   aberto: boolean;
   abertoEm: string;
+  /** o primeiro Aceitar ('' = ninguém aceitou) */
+  aceitoEm: string;
   encerradoEm: string;
+  /** 'concluido', 'nao-concluido' ou 'sem-resposta'; '' = aberto */
+  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta';
+  /** o motivo do sem concluir, como a equipe lê ('' nos outros) */
+  porQue: string;
   /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
   situacao: string;
   pedido: string[];
@@ -483,10 +490,76 @@ export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProt
       // a nota ainda presa no alto que não chegou aos passos (os primeiros, antes do passo levar a nota)
       if (a.passagem && !notas.some(n => n.texto === a.passagem?.nota)) notas.push({ em: a.passagem.em, por: autor(a.passagem.por), texto: a.passagem.nota, devolvido: !!a.passagem.devolvido });
       return {
-        protocolo: a.protocolo, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm, encerradoEm: a.encerradoEm || '',
+        protocolo: a.protocolo, setor: a.setor, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm,
+        aceitoEm: a.passos.find(p => p.tipo === 'aceito')?.em || a.aceitoPor?.em || '', encerradoEm: a.encerradoEm || '',
+        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : 'concluido', porQue,
         situacao, pedido: a.pedido || [], notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
       };
     });
+}
+
+/** o resumo de um grupo de protocolos (o todo ou um setor) */
+export interface NumerosDosAtendimentos {
+  total: number;
+  abertos: number;
+  /** abertos que ninguém aceitou ainda */
+  semAceite: number;
+  concluidos: number;
+  semConcluir: number;
+  semResposta: number;
+  /** quantos o cliente avaliou e a média (0 = nenhuma) */
+  avaliados: number;
+  media: number;
+  /** a mediana do tempo até o primeiro Aceitar e até encerrar, em minutos (0 = sem dado) */
+  minutosAteAceitar: number;
+  minutosAteEncerrar: number;
+  /** quantos passaram por nota de passagem (transferidos ou devolvidos) */
+  passados: number;
+}
+
+const mediana = (v: number[]) => { if (!v.length) return 0; const o = [...v].sort((a, b) => a - b), m = Math.floor(o.length / 2); return Math.round(o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2); };
+const minutos = (de: string, ate: string) => { const t = (Date.parse(ate) - Date.parse(de)) / 60000; return Number.isFinite(t) && t >= 0 ? t : null; };
+
+/** Os números de um grupo de protocolos: quantos, como terminaram, a nota dos clientes e os tempos (a mediana). */
+export function numerosDosAtendimentos(lista: readonly ProtocoloNoHistorico[]): NumerosDosAtendimentos {
+  const notas = lista.filter(p => p.avaliacao > 0).map(p => p.avaliacao);
+  const so = (v: (number | null)[]) => v.filter((x): x is number => x !== null);
+  return {
+    total: lista.length,
+    abertos: lista.filter(p => p.aberto).length,
+    semAceite: lista.filter(p => p.aberto && !p.aceitoEm).length,
+    concluidos: lista.filter(p => p.fim === 'concluido').length,
+    semConcluir: lista.filter(p => p.fim === 'nao-concluido').length,
+    semResposta: lista.filter(p => p.fim === 'sem-resposta').length,
+    avaliados: notas.length,
+    media: notas.length ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10 : 0,
+    minutosAteAceitar: mediana(so(lista.filter(p => p.aceitoEm).map(p => minutos(p.abertoEm, p.aceitoEm)))),
+    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta').map(p => minutos(p.abertoEm, p.encerradoEm)))),
+    passados: lista.filter(p => p.notas.length > 0).length,
+  };
+}
+
+/**
+ * Como os atendimentos estão indo (21/12/2026, o dono: "queria ter um feedback geral de como tá indo"): os números do todo e de
+ * cada setor, os motivos do sem concluir (o mais comum primeiro) e os comentários dos clientes (o mais novo primeiro). Só os
+ * protocolos abertos desde `desde` (ISO).
+ */
+export function resumoDosAtendimentos(lista: readonly ProtocoloNoHistorico[], desde: string): {
+  geral: NumerosDosAtendimentos;
+  porSetor: (NumerosDosAtendimentos & { setor: SetorQueResponde })[];
+  motivos: { motivo: string; vezes: number }[];
+  comentarios: ProtocoloNoHistorico[];
+} {
+  const doPeriodo = lista.filter(p => p.abertoEm >= desde);
+  const setores = [...new Set(doPeriodo.map(p => p.setor))];
+  const motivos = new Map<string, number>();
+  for (const p of doPeriodo) if (p.fim === 'nao-concluido') { const m = p.porQue.split(' · ')[0] || 'Sem motivo'; motivos.set(m, (motivos.get(m) || 0) + 1); }
+  return {
+    geral: numerosDosAtendimentos(doPeriodo),
+    porSetor: setores.map(setor => ({ setor, ...numerosDosAtendimentos(doPeriodo.filter(p => p.setor === setor)) })).sort((a, b) => b.total - a.total || a.setor.localeCompare(b.setor)),
+    motivos: [...motivos].map(([motivo, vezes]) => ({ motivo, vezes })).sort((a, b) => b.vezes - a.vezes),
+    comentarios: doPeriodo.filter(p => p.avaliacao > 0 || p.comentario).sort((a, b) => (b.encerradoEm || b.abertoEm).localeCompare(a.encerradoEm || a.abertoEm)),
+  };
 }
 
 /** O cliente avisado de que a pessoa aceitou o atendimento. */

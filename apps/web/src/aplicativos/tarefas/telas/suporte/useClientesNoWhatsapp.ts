@@ -193,6 +193,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const meEsperam = new Set(esperando.map(c => c.id));
   const todas = [...esperando, ...(recentes || []).filter(c => !meEsperam.has(c.id))];
   const aberta = todas.find(c => c.id === idAberta) || (nova?.id === idAberta ? nova : null);
+  /** os protocolos de uma conversa, com a mensagem de quando cada um abriu (o clique leva até ela) */
+  const protocolosDa = (c: robos.ConversaNaTela) => robos.historicoDosProtocolos([...(c.atendimento ? [c.atendimento] : []), ...c.atendimentos], nomeDe).map(p => {
+    const antes = c.mensagens.filter(m => m.em <= p.abertoEm);
+    const m = antes[antes.length - 1] || c.mensagens.find(x => x.em > p.abertoEm);
+    return { ...p, desde: dia(p.abertoEm) + ' ' + hora(p.abertoEm), ate: p.encerradoEm ? dia(p.encerradoEm) : '', ancora: m ? m.em + '|' + (m.wid || '') : '', notas: p.notas.map(n => ({ ...n, dia: dia(n.em) + ' ' + hora(n.em) })) };
+  });
   const marca = (c: robos.ConversaNaTela) => c.id + '|' + (ultimaDoCliente(c)?.em || '');
   const visto = (c: robos.ConversaNaTela) => vistos.includes(marca(c));
   const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
@@ -540,11 +546,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
        * os protocolos e as notas de passagem num lugar só (21/12/2026, o dono: "não tem onde ficar salvo as notas nem os
        * protocolos de fácil acesso"): o aberto primeiro; `ancora`, a mensagem de quando abriu (o clique leva até ela)
        */
-      protocolos: robos.historicoDosProtocolos([...(aberta.atendimento ? [aberta.atendimento] : []), ...aberta.atendimentos], nomeDe).map(p => {
-        const antes = aberta.mensagens.filter(m => m.em <= p.abertoEm);
-        const m = antes[antes.length - 1] || aberta.mensagens.find(x => x.em > p.abertoEm);
-        return { ...p, desde: dia(p.abertoEm) + ' ' + hora(p.abertoEm), ate: p.encerradoEm ? dia(p.encerradoEm) : '', ancora: m ? m.em + '|' + (m.wid || '') : '', notas: p.notas.map(n => ({ ...n, dia: dia(n.em) + ' ' + hora(n.em) })) };
-      }),
+      protocolos: protocolosDa(aberta),
       // (18/12/2026) no título vai o contato; aqui o número e a empresa (ou as empresas do número), no formato normal
       detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].map(nomeNormal).join(', ') : contatoDaConversa(aberta) && empresaDaConversa(aberta)].filter(Boolean).join(' · '),
       /** as que têm o texto da pesquisa, da mais nova para a mais velha */

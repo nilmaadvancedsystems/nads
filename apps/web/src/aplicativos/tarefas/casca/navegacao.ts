@@ -321,6 +321,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'documentos', rotulo: 'Documentos', icone: 'fileText', titulo: 'Documentos dos clientes' },
     // os comunicados aos clientes (22/11/2026, ficha comunicados): a equipe vê; o admin e os diretores publicam
     { id: 'comunicados', rotulo: 'Comunicados', icone: 'sino', titulo: 'Comunicados aos clientes' },
+    // como o atendimento pelo WhatsApp está indo (21/12/2026, "queria ter um feedback geral de como tá indo, coloca aqui não?")
+    { id: 'atendimentos', rotulo: 'Atendimentos', icone: 'mensagem', titulo: 'Atendimentos pelo WhatsApp' },
     // quem tem acesso (o link, as senhas e a logo): só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
     { id: 'clientes', rotulo: 'Clientes', icone: 'equipe', titulo: 'Clientes com acesso', soAdmin: true },
   ] },

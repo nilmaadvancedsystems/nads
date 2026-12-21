@@ -287,4 +287,21 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     // o mesmo número duas vezes (o atual também guardado nos antigos) aparece uma vez só
     expect(P.historicoDosProtocolos([velho, velho], nomeDe)).toHaveLength(1);
   });
+  it('como está indo (21/12/2026): os números do período, por setor, os motivos do sem concluir e os comentários', () => {
+    const t0 = new Date('2026-12-20T13:00:00Z');
+    const min = (n: number) => new Date(t0.getTime() + n * 60000);
+    const pessoa = { uid: 'u2', nome: 'Ana' };
+    const a1 = { ...P.atendimentoEncerrado(P.atendimentoAceito(P.atendimentoAberto('2026-000001', 'fiscal', ['u2'], t0), pessoa, min(10)), min(70), 'Ana', 'equipe'), nota: 5, comentario: 'ótimo' };
+    const a2 = { ...P.atendimentoEncerrado(P.atendimentoAceito(P.atendimentoAberto('2026-000002', 'fiscal', ['u2'], t0), pessoa, min(30)), min(130), 'Ana', 'equipe'), nota: 3 };
+    const a3 = P.atendimentoEncerrado(P.atendimentoAberto('2026-000003', 'dp', ['u2'], t0), min(20), 'Ana', 'equipe', { resultado: 'nao-concluido', porQue: 'documento', explicacao: 'falta o extrato' });
+    const a4 = P.atendimentoAberto('2026-000004', 'dp', ['u2'], min(5));
+    const velho = P.atendimentoAberto('2026-000005', 'dp', ['u2'], new Date('2026-11-01T12:00:00Z'));
+    const h = P.historicoDosProtocolos([a1, a2, a3, a4, velho], () => 'Ana');
+    const r = P.resumoDosAtendimentos(h, '2026-12-01T00:00:00Z');
+    expect(r.geral).toMatchObject({ total: 4, abertos: 1, semAceite: 1, concluidos: 2, semConcluir: 1, avaliados: 2, media: 4, minutosAteAceitar: 20, minutosAteEncerrar: 70 });
+    expect(r.porSetor.map(s => [s.setor, s.total, s.media])).toEqual([['dp', 2, 0], ['fiscal', 2, 4]]);
+    expect(r.motivos).toEqual([{ motivo: 'Faltou documento do cliente', vezes: 1 }]);
+    expect(r.comentarios.map(c => c.protocolo)).toEqual(['2026-000002', '2026-000001']);
+    expect(P.numerosDosAtendimentos([]).media).toBe(0);
+  });
 });

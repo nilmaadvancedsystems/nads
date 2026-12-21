@@ -66,6 +66,7 @@ const HojeDaArea = pedaco(() => import('../telas/area-cliente/hoje/Hoje'), 'Hoje
 const SolicitacoesDaArea = pedaco(() => import('../telas/area-cliente/solicitacoes/Solicitacoes'), 'Solicitacoes');
 const DocumentosDaArea = pedaco(() => import('../telas/area-cliente/documentos/Documentos'), 'Documentos');
 const ComunicadosAosClientes = pedaco(() => import('../telas/area-cliente/comunicados/Comunicados'), 'Comunicados');
+const AtendimentosDaArea = pedaco(() => import('../telas/area-cliente/atendimentos/Atendimentos'), 'Atendimentos');
 const ClientesDaArea = pedaco(() => import('../telas/area-cliente/clientes/Clientes'), 'Clientes');
 import { LoginLiberadoNoFinanceiro } from '../telas/acesso/LoginLiberadoNoFinanceiro';
 const ConfiguracoesDoFinanceiro = pedaco(() => import('../telas/financeiro/ConfiguracoesDoFinanceiro'), 'ConfiguracoesDoFinanceiro');
@@ -102,7 +103,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
     case 'cadastro': return pagina === 'usuarios' ? <UsuariosDoNads /> : pagina === 'robos' ? <CentralDosRobos /> : pagina === 'releitura' ? <ReleituraDosExtratos /> : <TelaDoAdmin pagina={pagina as IdPaginaAdmin} />;
     // a Área do Cliente refeita (26/11/2026): Hoje, Solicitações, Documentos, Comunicados e Clientes; o Mandei saiu (26/11/2026)
-    case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'clientes' ? <ClientesDaArea /> : <HojeDaArea />;
+    case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'atendimentos' ? <AtendimentosDaArea /> : pagina === 'clientes' ? <ClientesDaArea /> : <HojeDaArea />;
     case 'financeiro': return <LoginLiberadoNoFinanceiro>{pagina === 'painel' ? <PainelFinanceiro /> : pagina === 'devedores' ? <Devedores /> : pagina === 'resultado' ? <PainelFinanceiro comResultado /> : pagina === 'extrato' || pagina === 'conciliacao' ? <ImportarExtrato /> : pagina === 'configuracoes' ? <ConfiguracoesDoFinanceiro /> : pagina === 'caixa' ? <Caixa /> : pagina === 'honorarios' ? <Honorarios /> : pagina === 'pagar' ? <ContasAPagar /> : pagina === 'comissoes-equipe' ? <ComissoesDaEquipe /> : pagina === 'holerites-equipe' ? <EnviarHolerites /> : pagina === 'insumos-equipe' ? <Insumos /> : pagina === 'equipe' ? <EquipeDoFinanceiro /> : pagina === 'boletos' ? <Boletos /> : pagina === 'plano' ? <PlanoDeContas /> : <NotasFiscais />}</LoginLiberadoNoFinanceiro>;
     // a entrega de documentos aos clientes, trazida do Entregas (16/10/2026)
     case 'entregas': return pagina === 'painel' ? <PainelDeEntregas /> : pagina === 'nova' ? <NovaEntrega /> : <RotaDeEntregas />;

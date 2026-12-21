@@ -310,17 +310,17 @@ function ProtocolosDaConversa({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   return (
     <div className="zap-painel">
       <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={() => vm.setPainel('')} /><span className="zap-painel-titulo">Protocolos e notas</span></header>
-      <div className="zap-painel-corpo zap-protocolos">
+      <div className="zap-painel-corpo zap-hist">
         {!c.protocolos.length && <p className="zap-vazio">Nenhum protocolo com {c.empresa} ainda.</p>}
         {c.protocolos.map(p => (
-          <section key={p.protocolo} className={'zap-protocolo' + (p.aberto ? ' aberto' : '')}>
-            <button type="button" className="zap-protocolo-topo" disabled={!p.ancora} title="Ir para a conversa de quando abriu" onClick={() => irAte(p.ancora)}>
+          <section key={p.protocolo} className={'zap-hist-item' + (p.aberto ? ' aberto' : '')}>
+            <button type="button" className="zap-hist-topo" disabled={!p.ancora} title="Ir para a conversa de quando abriu" onClick={() => irAte(p.ancora)}>
               <b>nº {p.protocolo}</b><small>{p.nome} · {p.desde}{p.ate && ' → ' + p.ate}</small>
-              <span className="zap-protocolo-situacao">{p.situacao}{p.avaliacao > 0 && ' · ' + '★'.repeat(p.avaliacao)}</span>
+              <span className="zap-hist-situacao">{p.situacao}{p.avaliacao > 0 && ' · ' + '★'.repeat(p.avaliacao)}</span>
             </button>
-            {p.pedido.length > 0 && <ul className="zap-protocolo-pedido">{p.pedido.map(i => <li key={i}>{i}</li>)}</ul>}
-            {p.notas.map(n => <p key={n.em + n.texto} className="zap-protocolo-nota"><small>{n.devolvido ? 'Devolvido por ' : 'Nota de '}{n.por} · {n.dia}</small>{n.texto}</p>)}
-            {p.comentario && <p className="zap-protocolo-nota"><small>Comentário do cliente</small>{p.comentario}</p>}
+            {p.pedido.length > 0 && <ul className="zap-hist-pedido">{p.pedido.map(i => <li key={i}>{i}</li>)}</ul>}
+            {p.notas.map(n => <p key={n.em + n.texto} className="zap-hist-nota"><small>{n.devolvido ? 'Devolvido por ' : 'Nota de '}{n.por} · {n.dia}</small>{n.texto}</p>)}
+            {p.comentario && <p className="zap-hist-nota"><small>Comentário do cliente</small>{p.comentario}</p>}
           </section>
         ))}
       </div>
