@@ -41,6 +41,20 @@ describe('saúde do banco (o site do admin)', () => {
     expect(linhas.map(l => [l.id, l.pct, l.tom])).toEqual([['firestore', null, 'neutro'], ['hosp-conferencia-nilma', 20, 'ok']]);
   });
 
+  it('o Firestore acima da parte grátis e a hospedagem sem limite (painel de 21/12/2026)', () => {
+    const r = lerResumoDaSaudeDoBanco({
+      em: ha(60), dia: '2026-12-21', colecoes: [],
+      armazenamento: { bytes: 5 * 1024 ** 3 },
+      hospedagem: [{ projeto: 'entregas-2e5e2', bytes: 29 * 1024 ** 3, limite: 2 ** 63, enviadoNoMes: 7.6 * 1024 ** 3, limiteDeEnvio: 2 ** 63, sites: [] }],
+    })!;
+    const [fs, hosp, envio] = cotaDoArmazenamento(r);
+    expect([fs.pct, fs.tom, fs.limite, fs.texto]).toEqual([null, 'ok', null, '5 GB (1 GB grátis, 4 GB pagos)']);
+    expect([hosp.pct, hosp.limite, hosp.texto]).toEqual([null, null, '29 GB']);
+    expect([envio.pct, envio.texto]).toEqual([null, '7,6 GB']);
+    const dentro = cotaDoArmazenamento(lerResumoDaSaudeDoBanco({ em: ha(60), dia: '2026-12-21', colecoes: [], armazenamento: { bytes: 800 * 1024 ** 2 } }));
+    expect([dentro[0].pct, dentro[0].tom, dentro[0].texto]).toEqual([78.1, 'aviso', '800 MB de 1 GB grátis (78,1%)']);
+  });
+
   it('bytes por extenso', () => {
     expect(formatarBytes(null)).toBe('—');
     expect(formatarBytes(512)).toBe('512 B');

@@ -129,22 +129,33 @@ export function cotaDeHoje(uso: UsoDeHoje | null): LinhaDaCota[] {
   });
 }
 
-/** O armazenamento do Firestore e a hospedagem de cada projeto contra o limite (só o que o robô mediu). */
+/** O Google devolve 2^63 bytes (8.388.608 TB) como limite quando não há limite (plano pago): daqui para cima, é "sem limite". */
+const SEM_LIMITE_A_PARTIR = 2 ** 60;
+const limiteDeVerdade = (n: number | null) => (n !== null && n < SEM_LIMITE_A_PARTIR ? n : null);
+
+/** O armazenamento do Firestore e a hospedagem de cada projeto contra o limite (só o que o robô mediu).
+ *  O 1 GB do Firestore é a parte grátis, não um teto (21/12/2026: o painel mostrava "5 GB de 1 GB (499,9%)" em laranja):
+ *  até 1 GB, a barra conta contra a parte grátis; passando, a linha diz quanto é pago, sem barra e sem alarme. */
 export function cotaDoArmazenamento(r: ResumoDaSaudeDoBanco | null): LinhaDaCota[] {
   if (!r) return [];
   const linhas: LinhaDaCota[] = [];
   const b = r.armazenamento.bytes;
-  const pf = pctDe(b, ARMAZENAMENTO_GRATIS_BYTES);
-  linhas.push({ id: 'firestore', rotulo: 'Banco (Firestore)', usado: b, limite: ARMAZENAMENTO_GRATIS_BYTES, pct: pf, tom: tomDaCota(pf),
-    texto: b === null ? 'sem medição' : formatarBytes(b) + ' de ' + formatarBytes(ARMAZENAMENTO_GRATIS_BYTES) + ' (' + (pf ?? 0).toLocaleString('pt-BR') + '%)' });
+  const passou = b !== null && b > ARMAZENAMENTO_GRATIS_BYTES;
+  const pf = passou ? null : pctDe(b, ARMAZENAMENTO_GRATIS_BYTES);
+  linhas.push({ id: 'firestore', rotulo: 'Banco (Firestore)', usado: b, limite: passou ? null : ARMAZENAMENTO_GRATIS_BYTES, pct: pf, tom: passou ? 'ok' : tomDaCota(pf),
+    texto: b === null ? 'sem medição'
+      : passou ? formatarBytes(b) + ' (' + formatarBytes(ARMAZENAMENTO_GRATIS_BYTES) + ' grátis, ' + formatarBytes(b - ARMAZENAMENTO_GRATIS_BYTES) + ' pagos)'
+      : formatarBytes(b) + ' de ' + formatarBytes(ARMAZENAMENTO_GRATIS_BYTES) + ' grátis (' + (pf ?? 0).toLocaleString('pt-BR') + '%)' });
   for (const h of r.hospedagem) {
-    const p = pctDe(h.bytes, h.limite);
-    linhas.push({ id: 'hosp-' + h.projeto, rotulo: 'Hospedagem (' + h.projeto + ')', usado: h.bytes, limite: h.limite, pct: p, tom: tomDaCota(p),
-      texto: h.bytes === null ? 'sem medição' : formatarBytes(h.bytes) + (h.limite ? ' de ' + formatarBytes(h.limite) + ' (' + (p ?? 0).toLocaleString('pt-BR') + '%)' : '') });
+    const lim = limiteDeVerdade(h.limite);
+    const p = pctDe(h.bytes, lim);
+    linhas.push({ id: 'hosp-' + h.projeto, rotulo: 'Hospedagem (' + h.projeto + ')', usado: h.bytes, limite: lim, pct: p, tom: tomDaCota(p),
+      texto: h.bytes === null ? 'sem medição' : formatarBytes(h.bytes) + (lim ? ' de ' + formatarBytes(lim) + ' (' + (p ?? 0).toLocaleString('pt-BR') + '%)' : '') });
     if (h.enviadoNoMes !== null) {
-      const pe = pctDe(h.enviadoNoMes, h.limiteDeEnvio);
-      linhas.push({ id: 'envio-' + h.projeto, rotulo: 'Tráfego do mês (' + h.projeto + ')', usado: h.enviadoNoMes, limite: h.limiteDeEnvio, pct: pe, tom: tomDaCota(pe),
-        texto: formatarBytes(h.enviadoNoMes) + (h.limiteDeEnvio ? ' de ' + formatarBytes(h.limiteDeEnvio) + ' (' + (pe ?? 0).toLocaleString('pt-BR') + '%)' : '') });
+      const limEnvio = limiteDeVerdade(h.limiteDeEnvio);
+      const pe = pctDe(h.enviadoNoMes, limEnvio);
+      linhas.push({ id: 'envio-' + h.projeto, rotulo: 'Tráfego do mês (' + h.projeto + ')', usado: h.enviadoNoMes, limite: limEnvio, pct: pe, tom: tomDaCota(pe),
+        texto: formatarBytes(h.enviadoNoMes) + (limEnvio ? ' de ' + formatarBytes(limEnvio) + ' (' + (pe ?? 0).toLocaleString('pt-BR') + '%)' : '') });
     }
   }
   return linhas;
