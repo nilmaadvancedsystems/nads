@@ -43,7 +43,6 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
           <button className="btn btn-primary" type="button" disabled={!vm.pode} onClick={() => { void vm.salvar(); }}>{vm.salvando ? 'Salvando…' : 'Salvar no cadastro'}</button>
         </div>
       </header>
-      <p className="hint" style={{ margin: '0 0 16px' }}>Marque as bandeiras da maquininha desta empresa e a conta contábil de cada uma. Fica gravado no Cadastro da empresa para as próximas competências.</p>
       <div className="cfg-linhas">
         <div className="cfg-linha">
           <div className="cfg-linha-texto"><span className="cfg-linha-titulo">Bandeiras</span></div>
