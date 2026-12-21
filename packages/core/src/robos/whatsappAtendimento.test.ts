@@ -367,7 +367,7 @@ describe('o Claude do escritório entendendo o cliente', () => {
     expect(conversaParaOClaude({ empresa: 'X', agora: Date.now(), documentos: [], historico: [], recebido: 'oi' })).toContain('JEITO DE ESCREVER');
   });
   it('com a IA cuidando (iaCuida), o cumprimento também vai a ela; o menu e o número não', () => {
-    expect(['Bom dia', 'oi', 'preciso de um balancete', 'menu', 'Menu', '2', '👍'].map(vaiAIaQueCuida)).toEqual([true, true, true, false, false, false, false]);
+    expect(['Bom dia', 'oi', 'preciso de um balancete', 'menu', 'Menu', '2', '👍'].map(t => vaiAIaQueCuida(t))).toEqual([true, true, true, false, false, false, false]);
     expect(conversaParaOClaude({ empresa: 'X', agora: Date.now(), documentos: [], historico: [], recebido: 'oi', cuidaDeTudo: true })).toContain(A_IA_CUIDA);
     expect(conversaParaOClaude({ empresa: 'X', agora: Date.now(), documentos: [], historico: [], recebido: 'oi' })).not.toContain(A_IA_CUIDA);
   });

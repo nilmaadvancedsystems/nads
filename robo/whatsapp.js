@@ -916,6 +916,9 @@ async function receber(m) {
   if (r.voto && r.enquete === 'menu') await emOrdem(() => enviar(r.numero, { text: W.textoDaEscolha(r.voto) }, true)).catch(err => st.log('whatsapp: não confirmei a escolha:', err.message));
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
+  // o voto na enquete do menu é a escolha de quem está vendo o menu (21/12/2026): vale mesmo depois dos 30 min do menu ou com o
+  // protocolo aberto (o "Você escolheu" já saiu: o pedido tem de ir junto)
+  if (r.voto && r.enquete === 'menu') Object.assign(atendimentos[r.numero], { etapa: atendimentos[r.numero].etapa || 'menu', menuEm: agora, aguardando: true });
   contar({ tipo: 'mensagem', numero: r.numero });
   if (chaves.respostas) await guardarResposta(r, agora).catch(err => st.log('whatsapp: não guardei a resposta:', err.message));
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
@@ -2205,7 +2208,9 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens, agora) : W.semEquipeAoCliente()) : resp.resposta;
   const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
-  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));
+  // com a IA cuidando (21/12/2026), a resposta dela não reabre o menu: o número que vem depois é resposta a ela (iaEm)
+  const cuida = !!chaves.iaCuida && !daEquipe;
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: cuida ? Number((guardada && guardada.menuEm) || 0) : agora, iaEm: agora, aguardando: false, invalidas: 0, historico: h }));
   await enviar(r.numero, { text: texto }, true);
   let mandou = 0;
   // o arquivo que não saiu não derruba o aviso da equipe nem o protocolo, já prometidos ao cliente (18/12/2026)
@@ -2219,7 +2224,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
     const p = chaves.equipe && !simulacao.getStore()
-      ? await abrirAtendimento(empresa, r, { setor: W.setorDoAssunto(r.texto + ' ' + itens.join(' ')) || resp.setor, motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      ? await abrirAtendimento(empresa, r, { setor: resp.setor || W.setorDoAssunto(r.texto + ' ' + itens.join(' ')), motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
       : null;
     if (p) { guardarProtocolo(r.numero, p.atendimento.protocolo); await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true); }
     await avisarAEquipe(empresa, r, oque, itens, p);
@@ -2292,21 +2297,34 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
     }
   }
   // com o protocolo aberto (19/12/2026), o texto solto é de quem cuida dele: nem o "não entendi" nem o Claude; quem cuida responde pelo nads
-  if (W.textoSoltoDoProtocolo(guardada, r.texto, agora)) { await esperarResposta(r, ''); return; }
+  if (W.textoSoltoDoProtocolo(guardada, r.texto, agora, !!chaves.iaCuida)) { await esperarResposta(r, ''); return; }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   let claudeCalou = false;
   // com a chave iaCuida (21/12/2026), até o "oi" vai à IA; só o "menu" e o número sozinho ficam com o menu
-  const paraAIa = chaves.iaCuida ? W.vaiAIaQueCuida(r.texto) : W.vaiAoClaude(r.texto);
+  const paraAIa = chaves.iaCuida ? W.vaiAIaQueCuida(r.texto, guardada) : W.vaiAoClaude(r.texto);
   if (chaves.ia && paraAIa && empresas.length) {
     if (daConversa && await escreverComOClaude(r, daConversa, guardada, agora)) return true;   // o Claude respondeu
     claudeCalou = !!daConversa;
   }
   // a legenda do arquivo (19/12/2026): sem a resposta do Claude, nem menu nem "não entendi"; só a confirmação do arquivo, e a equipe vê
   if (opcoes.soClaude) { if (empresas.length) await esperarResposta(r, ''); return false; }
-  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe, claudeCalou });
+  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe, claudeCalou, iaCuida: !!chaves.iaCuida });
+  // com a IA cuidando e o número em mais de uma empresa (21/12/2026): o pedido escrito antes de escolher a empresa fica guardado
+  // e, escolhida a empresa, vai à IA no lugar do menu
+  const cuidando = chaves.iaCuida && chaves.ia;
+  const guardado = cuidando && guardada && guardada.etapa === 'empresa' && guardada.pendente;
+  if (guardado && passo.conversa.etapa === 'menu' && passo.conversa.empresa && !passo.acao) {
+    const conv = Object.assign({}, passo.conversa, { empresas: [], aguardando: false, historico: (guardada && guardada.historico) || [] });
+    delete conv.pendente;
+    gravarAtendimento(r.numero, conv);
+    if (await escreverComOClaude(Object.assign({}, r, { texto: guardado }), passo.conversa.empresa, conv, agora)) return true;
+  }
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
     { de: 'robo', texto: passo.responder || (passo.acao ? '(mandou: ' + passo.acao.tipo + ')' : '') });
-  gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
+  const pendente = cuidando && paraAIa && !daConversa && passo.conversa.etapa === 'empresa' ? { pendente: r.texto } : {};
+  const nova = Object.assign({}, passo.conversa, { empresas: [], historico: h }, pendente);
+  if (nova.etapa !== 'empresa') delete nova.pendente;   // o pedido guardado só vale até a escolha da empresa
+  gravarAtendimento(r.numero, nova);
   if (passo.responder) await responderComEnquete(r.numero, passo.responder);   // o menu com a enquete (21/12/2026)
   if (passo.acao) await fazer(passo.acao, r);
   // o texto solto de quem responde a um envio: o robô fica quieto, e a pessoa responde pelo nads
@@ -2421,7 +2439,7 @@ async function fazer(acao, r) {
   if (!mandou) {
     // o aviso diz o que faltou, e não só que pediu para falar (19/12/2026)
     const motivo = { guias: 'a guia', boleto: 'o boleto', dp: 'o documento do DP' }[acao.tipo] + ' não saiu pelo robô';
-    if (chaves.equipe) await falarComOSetor({ tipo: 'escritorio', empresa: e, setor: { guias: 'fiscal', boleto: 'contabil', dp: 'dp' }[acao.tipo], motivo }, r);
+    if (chaves.equipe) await falarComOSetor({ tipo: 'escritorio', empresa: e, setor: W.setorDoDocumento(acao.tipo), motivo }, r);
     else await enviar(r.numero, { text: 'Não conseguimos pegar os arquivos agora. Fale com o escritório pelo WhatsApp ' + W.numeroFormatado(W.NUMERO_DO_ESCRITORIO) + '.' }, true);
   }
   st.log('whatsapp: autoatendimento ' + (simulacao.getStore() ? 'simulou' : 'mandou'), mandou, 'arquivo(s) (' + acao.tipo + ') para', e.nome);
