@@ -12892,3 +12892,15 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .zap .zap-audio,.zap .zap-audio.minha{padding:0 6px 0 0;}
 .zap .zap-bolha.com-audio .zap-hora{bottom:6px;right:10px;}
 .zap .zap-bolha.com-audio .zap-audio{margin-left:2px;}
+/* 21/12/2026 ("a borda de baixo"): embaixo do tempo só o respiro de cima, como no WhatsApp */
+.zap .zap-bolha.com-audio{padding-bottom:2px;}
+.zap .zap-bolha.com-audio .zap-hora{bottom:3px;}
+/* 21/12/2026 ("a borda de baixo"): a bolha do áudio com o mesmo respiro em cima e embaixo da foto; o tempo fica embaixo da onda,
+   sem ocupar uma linha a mais */
+.zap .zap-audio{position:relative;grid-template-rows:44px;grid-template-areas:"tocar onda lado";}
+.zap .zap-audio.minha{grid-template-areas:"lado tocar onda";}
+.zap .zap-audio-tempo{position:absolute;top:35px;left:32px;margin:0;}
+.zap .zap-audio.minha .zap-audio-tempo{left:84px;}
+.zap .zap-bolha.com-audio{padding-top:7px;padding-bottom:7px;}
+.zap .zap-bolha.com-audio .zap-hora{bottom:5px;}
+.zap .zap-bolha.com-audio .zap-hora{bottom:4px;}
