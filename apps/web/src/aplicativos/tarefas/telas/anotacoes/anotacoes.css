@@ -1,5 +1,9 @@
 /* As Anotações (21/12/2026): uma janela por cima de qualquer tela ("deixa no estilo popup"), saindo do botão do topo, com
-   a lista das páginas e a página aberta lado a lado. As cores, a sombra e o véu são os da janela do WhatsApp. */
+   a lista das páginas e a página aberta lado a lado. O jeito é o do Notion ("faz bem notion", referência notion-ui.vercel.app):
+   sem bordas nem pílulas, o secundário em cinza, título grande, linhas juntas, caixinha quadrada, seleção neutra.
+   As cores são as variáveis do nads (claro e escuro). */
+
+/* ---------------------------------- a janela ---------------------------------- */
 .anot-janela-veu{position:fixed;inset:0;z-index:64;background:rgba(0,0,0,.35);}
 .anot-janela{position:fixed;top:60px;right:16px;z-index:65;display:flex;flex-direction:column;width:min(1100px,calc(100vw - 32px));height:min(760px,calc(100dvh - 76px));
   overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-floating);
@@ -7,66 +11,113 @@
 @keyframes anot-abre{from{opacity:0;transform:scale(.96) translateY(-6px);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){.anot-janela{animation:none;}}
 html:has(.drawer-overlay) .anot-janela{z-index:59;}
-.anot-janela-topo{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);}
+.anot-janela-topo{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 14px;border-bottom:1px solid var(--border);}
 .anot-janela-topo>svg{flex:none;color:var(--ink-muted);}
-.anot-janela-titulo{font-size:var(--fs-16);font-weight:600;}
+.anot-janela-titulo{font-size:var(--fs-14);font-weight:600;}
 .anot-janela-sub{flex:1;min-width:0;font-size:var(--fs-12);color:var(--ink-muted);}
 .anot-janela *{overscroll-behavior:contain;}
 
 .anot{flex:1;min-height:0;display:flex;flex-direction:column;}
 .anot > .alert{margin:8px 12px 0;}
 .anot-carregando{padding:16px;}
-.anot-grade{flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr);}
-.anot-lista{min-height:0;padding:10px;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--border);background:var(--surface-2);}
-.anot-lista-topo{display:flex;align-items:center;gap:6px;}
-.anot-busca{flex:1;min-width:0;}
-.anot-paginas{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:2px;}
-.anot-pagina{display:flex;align-items:baseline;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:none;color:var(--ink);text-align:left;font:inherit;font-size:var(--fs-13);cursor:pointer;}
+.anot-grade{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);}
+
+/* ---------------------------------- a lista das páginas (a barra lateral do Notion) ---------------------------------- */
+.anot-lista{min-height:0;padding:8px 6px;display:flex;flex-direction:column;gap:4px;background:var(--surface-2);}
+.anot-lista-topo{display:flex;align-items:center;gap:4px;padding:0 2px 4px;}
+.anot-busca{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;background:var(--btn-hover);color:var(--ink-muted);}
+.anot-busca input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:var(--fs-13);padding:0;}
+.anot-busca input::placeholder{color:var(--ink-muted);}
+.anot-nova{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
+.anot-nova:hover{background:var(--btn-hover);color:var(--ink);}
+.anot-paginas{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:1px;}
+.anot-pagina{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink-muted);text-align:left;font:inherit;font-size:var(--fs-13);cursor:pointer;}
 .anot-pagina:hover{background:var(--btn-hover);}
-.anot-pagina.on{background:var(--accent-soft);color:var(--accent-ink);}
+.anot-pagina.on{background:var(--btn-hover);color:var(--ink);font-weight:500;}
+.anot-pagina-icone{flex:none;opacity:.7;}
 .anot-pagina-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.anot-pagina-nome.sem{color:var(--ink-muted);}
-.anot-pagina-quando{flex:none;font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums;}
+.anot-pagina-nome.sem{opacity:.7;}
+.anot-pagina-quando{flex:none;font-size:var(--fs-11);color:var(--ink-muted);opacity:.8;font-variant-numeric:tabular-nums;}
 .anot-lista-nada{margin:8px;color:var(--ink-muted);font-size:var(--fs-13);}
 
-.anot-folha{min-height:0;overflow:auto;padding:10px 16px 16px;display:flex;flex-direction:column;}
+/* ---------------------------------- a página ---------------------------------- */
+.anot-folha{min-height:0;overflow:auto;padding:0 16px 16px;display:flex;flex-direction:column;}
 .anot-folha-vazia{justify-content:center;}
-.anot-folha-topo{position:sticky;top:-10px;z-index:1;display:flex;align-items:center;gap:8px;min-height:32px;margin:-10px -16px 0;padding:10px 16px 4px;background:var(--surface);}
-.anot-salvo{font-size:var(--fs-12);color:var(--ink-muted);}
-.anot-salvo.erro{color:var(--bad);}
-.anot-papel{flex:1;display:flex;flex-direction:column;width:100%;max-width:760px;margin:8px auto 0;padding-left:28px;}
-.anot-fim{flex:1;min-height:80px;cursor:text;}
+.anot-folha-topo{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;height:40px;margin:0 -16px;padding:0 10px 0 16px;background:var(--surface);}
+.anot-topo-texto{font-size:var(--fs-12);color:var(--ink-muted);}
+.anot-topo-texto .erro{color:var(--bad);}
+.anot-papel{flex:1;display:flex;flex-direction:column;width:100%;max-width:720px;margin:28px auto 0;padding-left:52px;}
+.anot-fim{flex:1;min-height:120px;cursor:text;}
 
 .anot-papel textarea{display:block;width:100%;resize:none;overflow:hidden;border:0;outline:none;background:none;color:var(--ink);font:inherit;padding:3px 2px;line-height:1.5;}
 .anot-papel textarea:focus,.anot-papel textarea:focus-visible{outline:none !important;border:0 !important;box-shadow:none !important;background:none;}
-.anot-papel textarea::placeholder{color:var(--ink-muted);opacity:.6;}
-.anot-titulo{font-size:var(--fs-20) !important;font-weight:700;margin:0 0 10px;}
+.anot-papel textarea::placeholder{color:var(--ink-muted);opacity:.55;}
+/* o texto de ajuda do bloco de texto vazio só aparece com o cursor nele (o "Digite / para comandos" do Notion) */
+.anot-papel .anot-b-texto .anot-campo:not(:focus)::placeholder{color:transparent;}
+.anot-papel textarea.anot-titulo{font-size:32px;font-weight:700;line-height:1.2;letter-spacing:-.01em;padding:3px 2px;margin:0 0 14px;}
 
-.anot-bloco{position:relative;display:flex;align-items:flex-start;gap:6px;font-size:var(--fs-15);}
-/* a alça ⋮⋮ do tipo, só ao passar o mouse ou com o foco na linha */
-.anot-bloco > .menu-suspenso,.anot-bloco > div:first-child{position:absolute;left:-28px;top:2px;}
-.anot-alca{display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink-muted);cursor:pointer;opacity:0;}
-.anot-bloco:hover .anot-alca,.anot-bloco:focus-within .anot-alca,.anot-alca[aria-expanded="true"]{opacity:1;}
-.anot-alca:hover{background:var(--btn-hover);}
+/* os blocos: a marca (bolinha, número, caixinha) na altura da primeira linha do texto */
+.anot-bloco{position:relative;display:flex;align-items:flex-start;font-size:var(--fs-16);margin:1px 0;}
 .anot-campo{flex:1;min-width:0;}
-.anot-marca{flex:none;width:18px;padding-top:3px;text-align:center;color:var(--ink-muted);line-height:1.5;}
-.anot-num{width:auto;min-width:18px;font-variant-numeric:tabular-nums;}
-.anot-check{flex:none;margin:7px 2px 0;width:15px;height:15px;accent-color:var(--accent);cursor:pointer;}
-.anot-b-tarefa.feito .anot-campo{color:var(--ink-muted);text-decoration:line-through;}
-.anot-b-titulo1 .anot-campo{font-size:var(--fs-20);font-weight:700;margin-top:12px;}
-.anot-b-titulo2 .anot-campo{font-size:var(--fs-18);font-weight:600;margin-top:10px;}
-.anot-b-titulo3 .anot-campo{font-size:var(--fs-16);font-weight:600;margin-top:6px;}
-.anot-papel .anot-b-citacao textarea.anot-campo{box-shadow:inset 3px 0 0 var(--border-strong) !important;padding-left:12px;}
-.anot-hr{flex:1;border:0;border-top:1px solid var(--border);margin:12px 0;}
+.anot-marca{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:calc(1.5em + 6px);color:var(--ink);line-height:1;}
+.anot-bolinha{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;}
+.anot-num{width:auto;min-width:24px;justify-content:flex-start;padding-left:2px;padding-right:2px;font-variant-numeric:tabular-nums;}
+.anot-b-titulo1{margin-top:20px;}
+.anot-b-titulo2{margin-top:14px;}
+.anot-b-titulo3{margin-top:10px;}
+.anot-b-titulo1 .anot-campo{font-size:26px;font-weight:600;line-height:1.3;}
+.anot-b-titulo2 .anot-campo{font-size:var(--fs-20);font-weight:600;line-height:1.3;}
+.anot-b-titulo3 .anot-campo{font-size:var(--fs-18);font-weight:600;line-height:1.3;}
+.anot-papel .anot-b-citacao textarea.anot-campo{box-shadow:inset 3px 0 0 var(--ink) !important;padding-left:16px;}
+.anot-b-citacao{margin:4px 0;}
+.anot-hr{flex:1;border:0;border-top:1px solid var(--border);margin:12px 2px;}
 
-.anot-dica{margin:12px auto 0;max-width:760px;width:100%;padding-left:28px;font-size:var(--fs-12);color:var(--ink-muted);}
-.anot-dica kbd{font:inherit;font-family:ui-monospace,monospace;padding:0 4px;border:1px solid var(--border);border-radius:4px;}
+/* a caixinha da tarefa, quadrada como a do Notion (por cima do enfeite de Natal das outras telas) */
+.anot-papel input[type="checkbox"].anot-check,:root.natal .anot-papel input[type="checkbox"].anot-check{appearance:none;-webkit-appearance:none;margin:0;width:16px;height:16px;flex:none;
+  border:1.5px solid var(--ink-muted);border-radius:3px;background:none;box-shadow:none;cursor:pointer;position:relative;}
+.anot-papel input[type="checkbox"].anot-check:hover,:root.natal .anot-papel input[type="checkbox"].anot-check:hover{background:var(--btn-hover);box-shadow:none;}
+.anot-papel input[type="checkbox"].anot-check:checked,:root.natal .anot-papel input[type="checkbox"].anot-check:checked{border-color:var(--accent);
+  background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;}
+.anot-papel input[type="checkbox"].anot-check::after,.anot-papel input[type="checkbox"].anot-check::before{display:none !important;}
+.anot-b-tarefa.feito .anot-campo{color:var(--ink-muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb, var(--ink-muted) 60%, transparent);}
 
+/* as alças do bloco: o + (bloco abaixo) e o ⋮⋮ (o menu), só ao passar o mouse ou com o cursor no bloco */
+.anot-alcas{position:absolute;left:-50px;top:3px;display:flex;gap:2px;}
+.anot-alca{display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink-muted);cursor:pointer;opacity:0;transition:opacity .12s;}
+.anot-bloco:hover .anot-alca,.anot-bloco.com-menu .anot-alca{opacity:1;}
+.anot-alca:hover,.anot-alca[aria-expanded="true"]{background:var(--btn-hover);color:var(--ink);}
+.anot-b-titulo1 .anot-alcas{top:7px;}
+.anot-b-titulo2 .anot-alcas{top:4px;}
+.anot-b-titulo3 .anot-alcas{top:3px;}
+.anot-b-divisor .anot-alcas{top:0;}
+
+/* ---------------------------------- os menus do bloco (a caixa e os itens são os .popover do nads) ---------------------------------- */
+.anot-menu{top:calc(100% + 4px);left:0;width:280px;max-height:min(420px,60vh);overflow:auto;padding:6px;}
+.anot-menu-barra{left:52px;top:calc(100% + 2px);}
+.anot-menu.acima{top:auto;bottom:calc(100% + 4px);}
+.anot-menu .popover-label{font-size:var(--fs-11);font-weight:500;padding:6px 8px 4px;}
+.anot-menu .popover-item{min-height:0;padding:4px 8px;gap:10px;font-size:var(--fs-14);}
+.anot-menu .popover-item.marcado{background:var(--hover-bg);}
+.anot-menu .popover-texto{flex:1;min-width:0;}
+.anot-atalho{flex:none;font-size:var(--fs-12);color:var(--ink-muted);}
+.anot-menu svg.anot-atual{width:14px;height:14px;color:var(--ink);}
+.anot-quadro{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+  color:var(--ink);font-size:var(--fs-14);font-weight:600;line-height:1;}
+.anot-menu:not(.anot-menu-barra) .anot-quadro{width:22px;height:22px;border-radius:4px;font-size:var(--fs-11);}
+.anot-quadro-texto{font-size:var(--fs-16);font-weight:500;}
+.anot-quadro-lista,.anot-quadro-tarefa,.anot-quadro-citacao{font-size:var(--fs-16);font-weight:400;}
+.anot-menu:not(.anot-menu-barra) .anot-quadro-lista,.anot-menu:not(.anot-menu-barra) .anot-quadro-tarefa,.anot-menu:not(.anot-menu-barra) .anot-quadro-citacao,.anot-menu:not(.anot-menu-barra) .anot-quadro-texto{font-size:var(--fs-13);}
+.anot-item-nome{display:block;}
+.anot-item-desc{display:block;font-size:var(--fs-12);color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.anot-menu-barra{width:320px;}
+.anot-quadro-divisor{font-weight:400;color:var(--ink-muted);}
+
+/* ---------------------------------- celular ---------------------------------- */
 @media (max-width:760px){
   .anot-janela{inset:0;width:auto;height:auto;border:0;border-radius:0;}
   .anot-grade{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);}
-  .anot-lista{max-height:180px;border-right:0;border-bottom:1px solid var(--border);}
-  .anot-papel,.anot-dica{padding-left:0;}
-  .anot-bloco > .menu-suspenso,.anot-bloco > div:first-child{position:static;}
-  .anot-alca{opacity:1;}
+  .anot-lista{max-height:180px;border-bottom:1px solid var(--border);}
+  .anot-papel{padding-left:0;margin-top:12px;}
+  .anot-alcas{display:none;}
+  .anot-menu-barra{left:0;}
 }

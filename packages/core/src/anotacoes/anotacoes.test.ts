@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atalhoDigitado, backspaceNoComeco, buscarPaginas, contarTarefas, enter, lerPagina, nomeDaPagina, novoBloco, numeroDoItem, ordenarPaginas, paraOBanco, type Bloco, type PaginaDeRascunho } from '.';
+import { atalhoDigitado, barraAntesDoCursor, blocoAbaixo, duplicarBloco, escolherNaBarra, filtrarItens, moverBloco, backspaceNoComeco, buscarPaginas, contarTarefas, enter, lerPagina, nomeDaPagina, novoBloco, numeroDoItem, ordenarPaginas, paraOBanco, type Bloco, type PaginaDeRascunho } from '.';
 
 const b = (id: string, tipo: Bloco['tipo'], texto: string, feito?: boolean): Bloco => (tipo === 'tarefa' ? { id, tipo, texto, feito: !!feito } : { id, tipo, texto });
 const pag = (id: string, titulo: string, blocos: Bloco[], atualizadoEm = '2026-12-21T10:00:00Z'): PaginaDeRascunho => ({ id, titulo, blocos, criadoEm: '2026-12-20T10:00:00Z', atualizadoEm });
@@ -98,5 +98,44 @@ describe('Anotações: banco', () => {
     expect(Object.keys(s).sort()).toEqual(['atualizadoEm', 'blocos', 'criadoEm', 'titulo']);
     expect(s.blocos[0]).not.toHaveProperty('feito');
     expect(s.blocos[1].texto).toBe('');
+  });
+});
+
+describe('Anotações: o menu dos blocos e o "/"', () => {
+  it('a busca do "/" acha pelo nome, pelos apelidos e sem acento', () => {
+    expect(filtrarItens('').length).toBe(9);
+    expect(filtrarItens('tit').map(i => i.tipo)).toEqual(['titulo1', 'titulo2', 'titulo3']);
+    expect(filtrarItens('h2').map(i => i.tipo)).toEqual(['titulo2']);
+    expect(filtrarItens('todo').map(i => i.tipo)).toEqual(['tarefa']);
+    expect(filtrarItens('citação').map(i => i.tipo)).toEqual(['citacao']);
+    expect(filtrarItens('numer').map(i => i.tipo)).toEqual(['numerada']);
+    expect(filtrarItens('xyz')).toEqual([]);
+  });
+  it('o "/" abre no começo ou depois de espaço; o espaço depois fecha', () => {
+    expect(barraAntesDoCursor('/', 1)).toEqual({ inicio: 0, termo: '' });
+    expect(barraAntesDoCursor('ligar /tar', 10)).toEqual({ inicio: 6, termo: 'tar' });
+    expect(barraAntesDoCursor('a/b', 3)).toBeNull();
+    expect(barraAntesDoCursor('/tar ', 5)).toBeNull();
+    expect(barraAntesDoCursor('25/12', 5)).toBeNull();
+  });
+  it('escolher no "/": bloco vazio vira o tipo; com texto, o tipo vem num bloco abaixo', () => {
+    const r = escolherNaBarra([b('a', 'texto', '/tar')], 0, { inicio: 0, termo: 'tar' }, 'tarefa');
+    expect(r.blocos).toEqual([{ id: 'a', tipo: 'tarefa', texto: '', feito: false }]);
+    expect(r.foco).toBe('a');
+    const s = escolherNaBarra([b('a', 'texto', 'ligar /h1')], 0, { inicio: 6, termo: 'h1' }, 'titulo1');
+    expect(s.blocos.map(x => [x.tipo, x.texto])).toEqual([['texto', 'ligar'], ['titulo1', '']]);
+    expect(s.foco).toBe(s.blocos[1].id);
+    const d = escolherNaBarra([b('a', 'texto', '/div')], 0, { inicio: 0, termo: 'div' }, 'divisor');
+    expect(d.blocos.map(x => x.tipo)).toEqual(['divisor', 'texto']);
+  });
+  it('duplicar, mover e o bloco abaixo', () => {
+    const l = [b('a', 'tarefa', 'x', true), b('b', 'texto', 'y')];
+    const dup = duplicarBloco(l, 0);
+    expect(dup.blocos.map(x => x.texto)).toEqual(['x', 'x', 'y']);
+    expect(dup.blocos[1]).toMatchObject({ tipo: 'tarefa', feito: true });
+    expect(dup.blocos[1].id).not.toBe('a');
+    expect(moverBloco(l, 0, 1)?.map(x => x.id)).toEqual(['b', 'a']);
+    expect(moverBloco(l, 0, -1)).toBeNull();
+    expect(blocoAbaixo(l, 0).blocos.map(x => x.tipo)).toEqual(['tarefa', 'texto', 'texto']);
   });
 });

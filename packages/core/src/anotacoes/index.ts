@@ -158,6 +158,97 @@ function substituir<T>(lista: T[], i: number, novos: T[]): T[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// o menu dos blocos (21/12/2026, "pesquisa o notion e melhora isso"): como o "Transformar em" e o "/" do Notion — cada tipo
+// com um quadradinho que mostra o jeito dele, o nome, o atalho de digitação e os nomes pelos quais a busca do "/" o acha
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface ItemDoMenu {
+  tipo: TipoDeBloco;
+  rotulo: string;
+  /** o que vai no quadradinho (T, H1, •, 1., ☐, ❝, —) */
+  marca: string;
+  /** o atalho de digitação, para lembrar */
+  atalho: string;
+  /** outros nomes que a busca do "/" aceita (sem acento) */
+  nomes: string[];
+  /** a linha curta embaixo do nome, no menu do "/" */
+  descricao: string;
+}
+
+export const ITENS_DO_MENU: readonly ItemDoMenu[] = [
+  { tipo: 'texto', rotulo: 'Texto', marca: 'T', atalho: '', nomes: ['texto', 'paragrafo', 'text', 'normal'], descricao: 'Comece a escrever, sem formatação.' },
+  { tipo: 'titulo1', rotulo: 'Título 1', marca: 'H1', atalho: '#', nomes: ['titulo', 'titulo 1', 'h1', 'heading', 'cabecalho'], descricao: 'Título grande de seção.' },
+  { tipo: 'titulo2', rotulo: 'Título 2', marca: 'H2', atalho: '##', nomes: ['titulo', 'titulo 2', 'h2', 'subtitulo', 'heading'], descricao: 'Título médio de seção.' },
+  { tipo: 'titulo3', rotulo: 'Título 3', marca: 'H3', atalho: '###', nomes: ['titulo', 'titulo 3', 'h3', 'heading'], descricao: 'Título pequeno de seção.' },
+  { tipo: 'lista', rotulo: 'Lista', marca: '•', atalho: '-', nomes: ['lista', 'marcador', 'bullet', 'topicos', 'pontos'], descricao: 'Uma lista simples, com marcadores.' },
+  { tipo: 'numerada', rotulo: 'Lista numerada', marca: '1.', atalho: '1.', nomes: ['numerada', 'lista numerada', 'numero', 'numbered', 'ordem'], descricao: 'Uma lista com números.' },
+  { tipo: 'tarefa', rotulo: 'Tarefa', marca: '☐', atalho: '[]', nomes: ['tarefa', 'checkbox', 'caixinha', 'todo', 'fazer', 'check'], descricao: 'Acompanhe o que falta com a caixinha.' },
+  { tipo: 'citacao', rotulo: 'Citação', marca: '❝', atalho: '>', nomes: ['citacao', 'quote', 'destaque', 'aspas'], descricao: 'Destaque um trecho.' },
+  { tipo: 'divisor', rotulo: 'Divisor', marca: '—', atalho: '---', nomes: ['divisor', 'linha', 'separador', 'divider', 'hr'], descricao: 'Separe as partes da página.' },
+];
+
+/** os itens que a busca do "/" acha: pelo começo do nome ou de um dos outros nomes, sem acento; vazio = todos */
+export function filtrarItens(termo: string): ItemDoMenu[] {
+  const t = simples(termo.trim());
+  if (!t) return ITENS_DO_MENU.slice();
+  return ITENS_DO_MENU.filter(i => [i.rotulo, ...i.nomes].some(n => simples(n).startsWith(t) || simples(n).split(' ').some(p => p.startsWith(t))));
+}
+
+/**
+ * O "/" digitado antes do cursor (no começo do bloco ou depois de um espaço), com o que veio depois dele: é a busca do menu.
+ * null quando não há "/" aberto (um espaço depois dele fecha, como no Notion).
+ */
+export function barraAntesDoCursor(texto: string, cursor: number): { inicio: number; termo: string } | null {
+  const antes = texto.slice(0, cursor);
+  const m = /(^|\s)\/([^\s/]{0,20})$/.exec(antes);
+  if (!m) return null;
+  return { inicio: antes.length - m[2].length - 1, termo: m[2] };
+}
+
+/**
+ * Escolher um tipo no menu do "/": sai o "/busca" do texto. Bloco que fica vazio vira o tipo escolhido; com texto, o novo tipo
+ * entra num bloco logo abaixo (como no Notion). Devolve os blocos e onde fica o cursor.
+ */
+export function escolherNaBarra(blocos: Bloco[], i: number, barra: { inicio: number; termo: string }, tipo: TipoDeBloco): { blocos: Bloco[]; foco: string; posicao: number } {
+  const b = blocos[i];
+  if (!b) return { blocos, foco: '', posicao: 0 };
+  const fim = barra.inicio + 1 + barra.termo.length;
+  const sobra = b.texto.slice(0, barra.inicio) + b.texto.slice(fim);
+  if (!sobra.trim()) {
+    const t = trocarTipo({ ...b, texto: '' }, tipo);
+    if (tipo !== 'divisor') return { blocos: substituir(blocos, i, [t]), foco: b.id, posicao: 0 };
+    const n = novoBloco();
+    return { blocos: substituir(blocos, i, [t, n]), foco: n.id, posicao: 0 };
+  }
+  const n = novoBloco(tipo);
+  const depois = tipo === 'divisor' ? [n, novoBloco()] : [n];
+  return { blocos: substituir(blocos, i, [{ ...b, texto: sobra.trimEnd() }, ...depois]), foco: depois[depois.length - 1].id, posicao: 0 };
+}
+
+/** o bloco copiado logo abaixo dele (o Duplicar do Notion), com id novo */
+export function duplicarBloco(blocos: Bloco[], i: number): { blocos: Bloco[]; foco: string } {
+  const b = blocos[i];
+  if (!b) return { blocos, foco: '' };
+  const c = { ...b, id: novoId() };
+  return { blocos: substituir(blocos, i, [b, c]), foco: c.id };
+}
+
+/** o bloco uma posição acima (-1) ou abaixo (1); null quando já está na ponta */
+export function moverBloco(blocos: Bloco[], i: number, direcao: 1 | -1): Bloco[] | null {
+  const j = i + direcao;
+  if (!blocos[i] || j < 0 || j >= blocos.length) return null;
+  const l = blocos.slice();
+  [l[i], l[j]] = [l[j], l[i]];
+  return l;
+}
+
+/** um bloco novo de texto logo abaixo (o "+" do lado do bloco) */
+export function blocoAbaixo(blocos: Bloco[], i: number): { blocos: Bloco[]; foco: string } {
+  const n = novoBloco();
+  return { blocos: [...blocos.slice(0, i + 1), n, ...blocos.slice(i + 1)], foco: n.id };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // banco
 // ---------------------------------------------------------------------------------------------------------------------
 

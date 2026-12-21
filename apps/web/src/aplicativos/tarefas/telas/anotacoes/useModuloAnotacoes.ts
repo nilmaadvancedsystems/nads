@@ -17,6 +17,9 @@ export type Salvamento = 'salvo' | 'salvando' | 'erro';
 
 type Lugar = { id: string; posicao: number };
 
+/** o menu do "/" aberto num bloco (como no Notion): onde está o "/", o que veio depois dele e o item marcado (setas) */
+export interface BarraAberta { id: string; inicio: number; termo: string; marcado: number }
+
 export function useModuloAnotacoes() {
   const repo = useAnotacoes();
   const { carregadas, lista: doBanco, erro } = repo.paginas();
@@ -32,6 +35,7 @@ export function useModuloAnotacoes() {
   const pendente = useRef<an.PaginaDeRascunho | null>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nFoco = useRef(0);
+  const [barra, setBarra] = useState<BarraAberta | null>(null);
 
   const mostrar = useCallback((p: an.PaginaDeRascunho | null) => { atual.current = p; setRascunhoNaTela(p); }, []);
   const focar = useCallback((l: Lugar) => setFoco({ ...l, n: ++nFoco.current }), []);
@@ -131,6 +135,14 @@ export function useModuloAnotacoes() {
   }, [lista, rascunho, busca]);
 
   const blocos = rascunho?.blocos || [];
+  const itensDaBarra = barra ? an.filtrarItens(barra.termo) : [];
+  /** escolher um tipo no menu do "/" */
+  const escolherNaBarra = (tipo: an.TipoDeBloco) => {
+    const b = barra;
+    setBarra(null);
+    if (!b) return;
+    noBloco(b.id, (bs, i) => { const r = an.escolherNaBarra(bs, i, b, tipo); return { blocos: r.blocos, foco: { id: r.foco, posicao: r.posicao } }; });
+  };
   return {
     exemplos: repo.exemplos,
     carregadas, erro, erroAoSalvar, salvamento,
@@ -148,6 +160,9 @@ export function useModuloAnotacoes() {
     descerDoTitulo: () => { const b = atual.current?.blocos[0]; if (b) focar({ id: b.id, posicao: 0 }); },
     /** cursor: onde o cursor está no campo depois da tecla (para ele não pular quando a marca do atalho sai) */
     digitar: (id: string, texto: string, cursor = texto.length) => {
+      // o "/" antes do cursor abre (ou filtra) o menu dos blocos; sem ele, o menu fecha
+      const achada = an.barraAntesDoCursor(texto, cursor);
+      setBarra(achada ? { id, ...achada, marcado: 0 } : null);
       noBloco(id, (bs, i) => {
         const atalho = an.atalhoDigitado(bs[i], texto);
         const novos = bs.slice();
@@ -167,6 +182,40 @@ export function useModuloAnotacoes() {
     backspace: (id: string) => noBloco(id, (bs, i) => {
       const r = an.backspaceNoComeco(bs, i);
       return r && { blocos: r.blocos, foco: { id: r.foco, posicao: r.posicao } };
+    }),
+    /** o menu do "/": os itens que a busca acha, o marcado, e as teclas (setas, Enter, Tab, Esc) */
+    barra: barra && { ...barra, itens: itensDaBarra, marcado: Math.min(barra.marcado, Math.max(0, itensDaBarra.length - 1)) },
+    /** a tecla no campo com o menu do "/" aberto; true quando o menu usou a tecla */
+    teclaNaBarra: (id: string, tecla: string) => {
+      if (!barra || barra.id !== id) return false;
+      if (tecla === 'Escape') { setBarra(null); return true; }
+      if (!itensDaBarra.length) return false;
+      if (tecla === 'ArrowDown' || tecla === 'ArrowUp') {
+        const n = itensDaBarra.length;
+        setBarra({ ...barra, marcado: (Math.min(barra.marcado, n - 1) + (tecla === 'ArrowDown' ? 1 : n - 1)) % n });
+        return true;
+      }
+      if (tecla === 'Enter' || tecla === 'Tab') { escolherNaBarra(itensDaBarra[Math.min(barra.marcado, itensDaBarra.length - 1)].tipo); return true; }
+      return false;
+    },
+    marcarNaBarra: (i: number) => { if (barra) setBarra({ ...barra, marcado: i }); },
+    escolherNaBarra,
+    fecharBarra: () => setBarra(null),
+    /** o "+" do lado do bloco: um texto novo logo abaixo, já com o menu do "/" aberto */
+    novoAbaixo: (id: string) => {
+      noBloco(id, (bs, i) => {
+        const r = an.blocoAbaixo(bs, i);
+        const n = r.blocos[i + 1];
+        n.texto = '/';
+        setBarra({ id: n.id, inicio: 0, termo: '', marcado: 0 });
+        return { blocos: r.blocos, foco: { id: n.id, posicao: 1 } };
+      });
+    },
+    duplicar: (id: string) => { noBloco(id, (bs, i) => { const r = an.duplicarBloco(bs, i); return { blocos: r.blocos, foco: { id: r.foco, posicao: bs[i].texto.length } }; }); },
+    /** Ctrl+Shift+↑/↓ (como no Notion) e o Mover do menu; false quando já está na ponta */
+    mover: (id: string, direcao: 1 | -1, posicao?: number) => noBloco(id, (bs, i) => {
+      const l = an.moverBloco(bs, i, direcao);
+      return l && { blocos: l, foco: { id, posicao: posicao ?? bs[i].texto.length } };
     }),
     marcar: (id: string) => { noBloco(id, (bs, i) => ({ blocos: bs.map((b, j) => (j === i ? { ...b, feito: !b.feito } : b)) })); },
     trocarTipo: (id: string, tipo: an.TipoDeBloco) => {
