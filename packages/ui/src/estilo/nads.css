@@ -12883,3 +12883,8 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .zap .zap-bolha.com-audio .zap-hora{bottom:4px;right:8px;}
 .zap .zap-bolha .zap-audio-foto svg{background:var(--zap-dele);}
 .zap .zap-bolha.minha .zap-audio-foto svg{background:var(--zap-minha);}
+/* 21/12/2026 ("as bordas"): a foto e as barras não encostam na beira da bolha */
+.zap .zap-bolha.com-audio{padding:7px 10px 6px 9px;}
+.zap .zap-audio,.zap .zap-audio.minha{padding:0 6px 0 0;}
+.zap .zap-bolha.com-audio .zap-hora{bottom:6px;right:10px;}
+.zap .zap-bolha.com-audio .zap-audio{margin-left:2px;}
