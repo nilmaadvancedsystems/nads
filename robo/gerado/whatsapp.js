@@ -441,6 +441,89 @@ function avisosDoProtocolo(atendimentos, nomeDe) {
 		return [comHora(p, (p.tipo === "devolvido" ? "↩ " : "↪ ") + caminho + (p.nota ? (p.tipo === "devolvido" ? " · Motivo: " : " · Nota: ") + p.nota : ""))];
 	})).sort((x, y) => x.em < y.em ? -1 : x.em > y.em ? 1 : 0);
 }
+function historicoDosProtocolos(atendimentos, nomeDe) {
+	const vistos = /* @__PURE__ */ new Set();
+	const autor = (por) => por === "robô" || !por ? "Corujinha" : nomeCurto(por) || por;
+	return [...atendimentos].sort((x, y) => (x.status === "aberto" ? -1 : 0) - (y.status === "aberto" ? -1 : 0) || (x.abertoEm < y.abertoEm ? 1 : x.abertoEm > y.abertoEm ? -1 : 0)).filter((a) => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo)).map((a) => {
+		const porQue = porQueParaAEquipe(a);
+		const situacao = a.status === "aberto" ? "Em aberto" : a.resultado === "nao-concluido" ? "Sem concluir" + (porQue ? ": " + porQue : "") : a.motivo === "sem-resposta" ? "Encerrado sem resposta do cliente" : "Concluído";
+		const notas = a.passos.filter((p) => !!p.nota && (p.tipo === "encaminhado" || p.tipo === "devolvido")).map((p) => ({
+			em: p.em,
+			por: autor(p.por),
+			texto: p.nota || "",
+			devolvido: p.tipo === "devolvido"
+		}));
+		if (a.passagem && !notas.some((n) => n.texto === a.passagem?.nota)) notas.push({
+			em: a.passagem.em,
+			por: autor(a.passagem.por),
+			texto: a.passagem.nota,
+			devolvido: !!a.passagem.devolvido
+		});
+		return {
+			protocolo: a.protocolo,
+			setor: a.setor,
+			nome: nomeDoAtendimento(a, nomeDe),
+			aberto: a.status === "aberto",
+			abertoEm: a.abertoEm,
+			aceitoEm: a.passos.find((p) => p.tipo === "aceito")?.em || a.aceitoPor?.em || "",
+			encerradoEm: a.encerradoEm || "",
+			fim: a.status === "aberto" ? "" : a.resultado === "nao-concluido" ? "nao-concluido" : a.motivo === "sem-resposta" ? "sem-resposta" : "concluido",
+			porQue,
+			situacao,
+			pedido: a.pedido || [],
+			notas: notas.sort((x, y) => x.em < y.em ? -1 : x.em > y.em ? 1 : 0),
+			avaliacao: a.nota || 0,
+			comentario: a.comentario || ""
+		};
+	});
+}
+const mediana = (v) => {
+	if (!v.length) return 0;
+	const o = [...v].sort((a, b) => a - b), m = Math.floor(o.length / 2);
+	return Math.round(o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2);
+};
+const minutos$1 = (de, ate) => {
+	const t = (Date.parse(ate) - Date.parse(de)) / 6e4;
+	return Number.isFinite(t) && t >= 0 ? t : null;
+};
+function numerosDosAtendimentos(lista) {
+	const notas = lista.filter((p) => p.avaliacao > 0).map((p) => p.avaliacao);
+	const so = (v) => v.filter((x) => x !== null);
+	return {
+		total: lista.length,
+		abertos: lista.filter((p) => p.aberto).length,
+		semAceite: lista.filter((p) => p.aberto && !p.aceitoEm).length,
+		concluidos: lista.filter((p) => p.fim === "concluido").length,
+		semConcluir: lista.filter((p) => p.fim === "nao-concluido").length,
+		semResposta: lista.filter((p) => p.fim === "sem-resposta").length,
+		avaliados: notas.length,
+		media: notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : 0,
+		minutosAteAceitar: mediana(so(lista.filter((p) => p.aceitoEm).map((p) => minutos$1(p.abertoEm, p.aceitoEm)))),
+		minutosAteEncerrar: mediana(so(lista.filter((p) => p.encerradoEm && p.fim !== "sem-resposta").map((p) => minutos$1(p.abertoEm, p.encerradoEm)))),
+		passados: lista.filter((p) => p.notas.length > 0).length
+	};
+}
+function resumoDosAtendimentos(lista, desde) {
+	const doPeriodo = lista.filter((p) => p.abertoEm >= desde);
+	const setores = [...new Set(doPeriodo.map((p) => p.setor))];
+	const motivos = /* @__PURE__ */ new Map();
+	for (const p of doPeriodo) if (p.fim === "nao-concluido") {
+		const m = p.porQue.split(" · ")[0] || "Sem motivo";
+		motivos.set(m, (motivos.get(m) || 0) + 1);
+	}
+	return {
+		geral: numerosDosAtendimentos(doPeriodo),
+		porSetor: setores.map((setor) => ({
+			setor,
+			...numerosDosAtendimentos(doPeriodo.filter((p) => p.setor === setor))
+		})).sort((a, b) => b.total - a.total || a.setor.localeCompare(b.setor)),
+		motivos: [...motivos].map(([motivo, vezes]) => ({
+			motivo,
+			vezes
+		})).sort((a, b) => b.vezes - a.vezes),
+		comentarios: doPeriodo.filter((p) => p.avaliacao > 0 || p.comentario).sort((a, b) => (b.encerradoEm || b.abertoEm).localeCompare(a.encerradoEm || a.abertoEm))
+	};
+}
 const textoDoAceito = (protocolo, setor, nome) => "✅ *" + (nomeCurto(nome) || "A equipe") + "*, do *" + NOME_DO_SETOR[setor] + "*, já está com o seu atendimento *nº " + protocolo + "*. Pode falar por aqui.";
 const comPonto = (t) => /[.!?…)]$/.test(t) ? t : t + ".";
 function textoDoEncerrado(protocolo, motivo, resultado = "concluido", semConcluir) {
@@ -9466,6 +9549,7 @@ exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
+exports.historicoDosProtocolos = historicoDosProtocolos;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoProtocolo = idDaTarefaDoProtocolo;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
@@ -9520,6 +9604,7 @@ exports.notaDoPedido = notaDoPedido;
 exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
+exports.numerosDosAtendimentos = numerosDosAtendimentos;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
@@ -9566,6 +9651,7 @@ exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
 exports.respostaDoEscritor = respostaDoEscritor;
 exports.respostaParaGravar = respostaParaGravar;
 exports.respostasDoPedido = respostasDoPedido;
+exports.resumoDosAtendimentos = resumoDosAtendimentos;
 exports.rodapeDasMensagens = rodapeDasMensagens;
 exports.saberNaPergunta = saberNaPergunta;
 exports.saberParaGravar = saberParaGravar;
