@@ -394,7 +394,7 @@ export function ParametrosContabeis({ rota }: { rota: string }) {
               {empresas.cadastro.BANDEIRAS_DO_CARTAO.map(b => {
                 const marcada = vm.bandeirasDoCartao.includes(b.id);
                 return (
-                  <label key={b.id} className={'bandeira-opcao' + (marcada ? ' on' : '')}>
+                  <label key={b.id} className={'bandeira-opcao' + (marcada ? ' on' : '')} title={b.nome + (marcada ? ': marcada' : '')}>
                     <input type="checkbox" className="sr-only" checked={marcada} onChange={e => vm.marcarBandeiraDoCartao(b.id, e.target.checked)} />
                     <span className="bandeira-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGOS_BANDEIRAS[b.id] }} />
                     <span className="bandeira-nome">{b.nome}</span>
