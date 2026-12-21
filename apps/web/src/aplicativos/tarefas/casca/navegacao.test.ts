@@ -16,23 +16,24 @@ describe('a razão social (13/11/2026: "só diretor")', () => {
   });
 });
 
-describe('o Cadastro por nível (Vitor, 19/10/2026: o sênior vê e mexe no cadastro das empresas)', () => {
-  it('mexem o admin, o diretor e o sênior; o pleno e o júnior não', () => {
+describe('o Cadastro por nível (Vitor, 19/10/2026: o sênior vê e mexe no cadastro das empresas; 21/12/2026: o pleno também)', () => {
+  it('mexem o admin, o diretor, o sênior e o pleno; o júnior não', () => {
     expect(podeMexerNoCadastro(op('senior'))).toBe(true);
     expect(podeMexerNoCadastro(op('diretor'))).toBe(true);
     expect(podeMexerNoCadastro(op(null, true))).toBe(true);
-    expect(podeMexerNoCadastro(op('pleno'))).toBe(false);
+    expect(podeMexerNoCadastro(op('pleno'))).toBe(true);
     expect(podeMexerNoCadastro(op('junior'))).toBe(false);
     expect(podeMexerNoCadastro(null)).toBe(false);
   });
 
-  it('as Configurações: só Empresas para o sênior (os Usuários são do diretor e do admin; 09/11/2026); as do Admin só para o admin', () => {
+  it('as Configurações: só Empresas para o sênior e o pleno (os Usuários são do diretor e do admin; 09/11/2026); as do Admin só para o admin', () => {
     expect(cadastroDe(op('senior'))?.paginas.map(p => p.id)).toEqual(['empresas']);
+    expect(cadastroDe(op('pleno'))?.paginas.map(p => p.id)).toEqual(['empresas']);
     expect(cadastroDe(op('diretor'))?.paginas.map(p => p.id)).toEqual(['empresas', 'usuarios']);
     const doAdmin = cadastroDe(op('senior', true));
     expect(doAdmin?.nome).toBe('Configurações');
     expect(doAdmin?.paginas.map(p => p.id)).toEqual(['empresas', 'usuarios', 'arquivador', 'banco', 'cota', 'feedbacks', 'registro', 'sci']); // o Registro de alterações (22/11/2026, ficha E20); a Integração SCI (24/11/2026); sem a Visão geral, os robôs, o Uso, o Sistema e a Releitura (25/11/2026)
-    expect(cadastroDe(op('pleno'))).toBeUndefined();
+    expect(cadastroDe(op('junior'))).toBeUndefined();
   });
 
   it('o Financeiro: o Diretor sempre; os outros só com o papel; o admin sem o nível não entra (09/11/2026)', () => {

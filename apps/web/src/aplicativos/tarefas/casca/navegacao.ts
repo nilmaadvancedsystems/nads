@@ -346,11 +346,12 @@ export const APLICACOES: readonly Aplicacao[] = [
 ];
 
 /**
- * Quem vê e mexe no cadastro das empresas: o admin, o diretor (Vitor, 05/10/2026) e o sênior (Vitor, 19/10/2026: "quero
- * que coloque uma opção onde os sênior possam ver e mexer no cadastro das empresas"). Excluir a empresa (só o admin, pelas
- * regras do banco) e o Link do cliente (useAcoesDoLink: o admin e o diretor) continuam de fora para o sênior.
+ * Quem vê e mexe no cadastro das empresas: o admin, o diretor (Vitor, 05/10/2026), o sênior (Vitor, 19/10/2026: "quero
+ * que coloque uma opção onde os sênior possam ver e mexer no cadastro das empresas") e o pleno (Vitor, 21/12/2026: "libera
+ * o cadastro de empresa para plenos"). Excluir a empresa (só o admin, pelas regras do banco), o Link do cliente
+ * (useAcoesDoLink: o admin e o diretor) e trocar os responsáveis (só o diretor) continuam de fora para o sênior e o pleno.
  */
-export const podeMexerNoCadastro = (op: Operador | null) => !!op && (op.admin || usuarios.nivelDeDiretor(op.nivel) || op.nivel === 'senior');
+export const podeMexerNoCadastro = (op: Operador | null) => !!op && (op.admin || usuarios.nivelDeDiretor(op.nivel) || op.nivel === 'senior' || op.nivel === 'pleno');
 
 /** Só o nível Diretor: o admin sem esse nível não conta para o Financeiro (30/10/2026: "remova o acesso de admin ao financeiro"). */
 export const temNivelDiretor = (op: Operador | null) => usuarios.nivelDeDiretor(op?.nivel);
