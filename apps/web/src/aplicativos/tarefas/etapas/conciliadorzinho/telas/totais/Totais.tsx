@@ -28,7 +28,7 @@ export function Totais() {
       <AcoesDoTopo>
         <button className="btn btn-outline" type="button" onClick={() => imprimir(vm.tituloPdf)}><Icone nome="impressora" />Baixar PDF</button>
         {/* o seguir no topo, como nas outras etapas (21/12/2026; antes era o "Baixar arquivos" no fim da página) */}
-        <button className="btn btn-primary" type="button" onClick={vm.baixarArquivos}>Continuar para arquivos</button>
+        {vm.doCadastro && <button className="btn btn-primary" type="button" onClick={vm.baixarArquivos}>Continuar para arquivos</button>}
       </AcoesDoTopo>
       {vm.meses.map(m => (
         <div key={m.rotulo} className="card">
@@ -46,6 +46,12 @@ export function Totais() {
           </div>
         </div>
       ))}
+      {/* o fluxo de antes: o Baixar arquivos no fim (sem o Voltar; Vitor, 05/10/2026: tudo é navegável pela barra de cima) */}
+      {!vm.doCadastro && (
+        <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn btn-success" type="button" onClick={vm.baixarArquivos}>Baixar arquivos</button>
+        </div>
+      )}
     </section>
   );
 }

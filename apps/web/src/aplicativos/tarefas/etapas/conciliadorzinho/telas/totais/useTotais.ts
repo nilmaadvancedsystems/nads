@@ -28,6 +28,8 @@ export function useTotais() {
     voltar: s.anterior,
     baixarArquivos: s.proxima,
     recomecar: s.recomecar,
+    /** o fluxo novo (só no modo dev): o seguir no topo, como nas outras etapas */
+    doCadastro: s.doCadastro,
   };
 }
 

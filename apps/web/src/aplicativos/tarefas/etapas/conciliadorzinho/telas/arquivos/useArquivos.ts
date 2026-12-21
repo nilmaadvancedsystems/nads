@@ -65,7 +65,7 @@ export function useArquivos() {
     })),
     // o botão Vitor (11/12/2026, a 66): o robô do PC importa, um mês por vez, com as vendas que já estão no caixa do Alterdata
     importacoes: roboDePcDoUsuario() && s.empresa.codigo ? bandeiras.flatMap(b => cz.linhasComAsVendasNoCaixa(b.res, (s.estado.dados[b.id]?.conta || '').trim(), contas).map(x => ({
-      chave: b.id + x.mes, titulo: b.rotulo + ' · ' + x.mes.slice(5) + '/' + x.mes.slice(0, 4),
+      chave: b.id + x.mes, bandeira: b.id, mes: mesPorExtenso(x.mes), titulo: b.rotulo + ' · ' + x.mes.slice(5) + '/' + x.mes.slice(0, 4),
       vendas: x.linhas.filter(l => l.tipo === 'Bruto').length,
       bruto: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Bruto' ? l.valor : 0), 0)), taxas: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Taxa' ? l.valor : 0), 0)),
       importar: { codigo: s.empresa.codigo, empresa: s.empresa.nome, lote: 'MOVIMENTO ' + x.mes.slice(0, 4), origem: 'cartao-' + b.id + '-' + x.mes, planilha: () => ({ bytes: cz.planilhaXls(x.linhas, 'Conciliacao'), linhas: x.linhas.length }) },
@@ -85,5 +85,13 @@ export function useArquivos() {
     } : null,
     nota,
     novoProcesso: s.recomecar,
+    /** o fluxo novo (as bandeiras no Cadastro, só no modo dev): os Arquivos no padrão dos bancos */
+    doCadastro: s.doCadastro,
   };
+}
+
+/** 'AAAA-MM' → 'Setembro/2026' (como as vendas sem cartão). */
+function mesPorExtenso(m: string): string {
+  const nome = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleString('pt-BR', { month: 'long' });
+  return nome.charAt(0).toUpperCase() + nome.slice(1) + '/' + m.slice(0, 4);
 }
