@@ -642,6 +642,21 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o Claude calado (o PC desligado): segue o menu de sempre', sock.mandadas[0] && sock.mandadas[0].text.includes('Escolha uma opção'));
   }
   {
+    // a IA cuida do atendimento (21/12/2026, a chave iaCuida): o "bom dia" vai a ela, com a linha de cuidar de tudo; o "menu" não
+    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => '{"resposta": "Bom dia! Tudo bem? Em que posso ajudar?", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'Bom dia'));
+    igual('com a IA cuidando, o "bom dia" vai a ela (sem menu)', [perguntasAoClaude.length, /VOCÊ CUIDA DESTE ATENDIMENTO/.test(perguntasAoClaude[0] || ''), sock.mandadas.map(m => /Bom dia! Tudo bem/.test(m.text || ''))], [1, true, [true]]);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    verdade('o "menu" ainda mostra as opções', perguntasAoClaude.length === 1 && /Escolha uma opção|Toque numa opção/.test(sock.mandadas.slice(-1)[0].text || ''));
+  }
+  {
+    const { sock } = cenario({ autoatendimento: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = () => '{"resposta": "x", "documentos": [], "equipe": [], "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'Bom dia'));
+    verdade('sem a chave iaCuida, o "bom dia" mostra o menu', perguntasAoClaude.length === 0 && /Escolha uma opção/.test(sock.mandadas[0].text || ''));
+  }
+  {
     // o menu (sem o Claude) também acha na pasta do Drive: o mês mais novo ganha
     const { db, sock } = cenario({ autoatendimento: true, empresaDeTeste: '123' });
     const nov = W.mesesParaProcurar(Date.now())[0];

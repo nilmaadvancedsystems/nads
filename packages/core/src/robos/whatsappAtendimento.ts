@@ -88,6 +88,9 @@ export interface ChavesDoWhatsapp {
   resumoDoDia: boolean;
   /** o menu e a nota como enquete (21/12/2026, em teste) */
   enquetes: boolean;
+  /** a IA cuida do atendimento inteiro (21/12/2026, o dono: "quero uma opção para a IA gerir completamente o chat e só me
+   * chamar em caso de necessidade"): até o "oi" vai a ela, sem o menu; a equipe só entra quando ela chama */
+  iaCuida: boolean;
   /** a trava aberta: sai para os clientes (fechada, só para os números de teste) */
   liberado: boolean;
   /** o código da empresa que os números de teste "são" no autoatendimento ('' = nenhuma) */
@@ -101,10 +104,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'liberado';
+export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'iaCuida' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, iaCuida: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -123,6 +126,7 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'respostas', rotulo: 'Registrar respostas', explica: 'O que o cliente responde em até 7 dias fica gravado no pedido e aparece em Respostas.' },
   { chave: 'autoatendimento', rotulo: 'Autoatendimento', explica: 'O cliente que escreve recebe o menu e pede as guias, o boleto ou os documentos do DP.' },
   { chave: 'ia', rotulo: 'Entender com o Claude do escritório', explica: 'O que o cliente escreve com as próprias palavras vai ao Claude do PC do escritório (sem API), que escreve a resposta e escolhe os arquivos certos da lista da empresa (os enviados e os da pasta do Drive). Saem do nads só o nome da empresa, os nomes dos arquivos e a conversa.' },
+  { chave: 'iaCuida', rotulo: 'A IA cuida do atendimento', explica: 'A IA atende a conversa inteira: até o "oi" e o "bom dia" vão a ela, que cumprimenta, responde e manda os documentos, sem mostrar o menu (o cliente ainda pode digitar menu). A equipe só é chamada quando ela não consegue resolver, e aí abre o protocolo com quem cuida do assunto. Com o Claude do PC desligado, volta o menu de sempre.' },
   { chave: 'arquivos', rotulo: 'Guardar os arquivos do cliente', explica: 'O PDF, a foto ou a planilha que o cliente manda vai para o Claudio Secretario do mês (o arquivador põe na pasta certa; o extrato com o nome no padrão vai direto para a pasta do banco); a resposta a um Mandei entra no ticket.' },
   { chave: 'avisoGuias', rotulo: 'Lembrete de guia vencendo', explica: 'Dois dias antes do vencimento, o robô lembra a guia do mês (lida no PDF), só a quem já conversou com ele.' },
   { chave: 'avisoCertificado', rotulo: 'Aviso de certificado digital', explica: 'A 15, 5 e 1 dia do vencimento do certificado do Cofre, o robô avisa a empresa (só a quem já conversou com ele).' },
@@ -150,7 +154,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const empresa = texto(d.empresaDeTeste).trim();
   return {
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
-    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, enquetes: d.enquetes === true, liberado: d.liberado === true,
+    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, enquetes: d.enquetes === true, iaCuida: d.iaCuida === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
     numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
     atualizadoEm: texto(d.atualizadoEm), atualizadoPor: texto(d.atualizadoPor),
@@ -164,7 +168,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, enquetes: c.enquetes, liberado: c.liberado,
+    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, enquetes: c.enquetes, iaCuida: c.iaCuida, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
 }
@@ -1150,6 +1154,14 @@ export function vaiAoClaude(recebido: string): boolean {
   return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
 }
 
+/** Com a IA cuidando do atendimento (a chave iaCuida, 21/12/2026): o cumprimento também vai a ela; só o "menu" (e as palavras
+ * que pedem as opções) e o número sozinho, que é a resposta ao menu, ficam com o menu. */
+const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
+export function vaiAIaQueCuida(recebido: string): boolean {
+  const t = normal(recebido);
+  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_AS_OPCOES.test(t) && /[a-z]{2,}/.test(t);
+}
+
 /** O protocolo guardado na conversa vale 3 dias (19/12/2026): se alguém o encerrou por fora, o robô volta a atender. */
 export const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 3 * 864e5;
 
@@ -1332,6 +1344,9 @@ export const JEITO_DE_ESCREVER = [
   '- errado: "Prezados, segue a guia. Lembrando que se for fiscalizado a multa pode chegar a 250%! Usa o CFOP 5102 com CSOSN 102 🚨📌 Atenciosamente"',
 ].join('\n');
 
+/** A linha da chave iaCuida (21/12/2026): vai na pergunta (a nuvem monta), não nas instruções do PC. */
+export const A_IA_CUIDA = 'VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em "equipe" ou "chamado") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só "em que posso ajudar?" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.';
+
 /** As instruções do Claude que escreve (o jeito de escrever antes da linha do formato: o JSON continua sendo a última regra). */
 export const INSTRUCOES_DO_ESCRITOR = [
   'Você é a "' + NOME_DO_ATENDIMENTO + '", o atendimento automático pelo WhatsApp de um escritório de contabilidade.',
@@ -1362,14 +1377,14 @@ export const INSTRUCOES_DO_ESCRITOR = [
  * De quem é o assunto que vai para a equipe (10/12/2026, o dono: "ta chamando sempre a mesma pessoa"). Vai junto da pergunta,
  * que a nuvem monta, e não nas instruções: essas ficam no PC do escritório, que pode estar com o código de antes.
  */
-const DE_QUEM_E_O_ASSUNTO = 'No JSON da resposta, ponha também "setor". Quando houver algo em "equipe" ou em "chamado", diga de quem é o assunto: "fiscal" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), "dp" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore) ou "contabil" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, honorários do escritório, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, "".';
+const DE_QUEM_E_O_ASSUNTO = 'No JSON da resposta, ponha também "setor". Quando houver algo em "equipe" ou em "chamado", diga de quem é o assunto: "fiscal" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), "dp" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore, e também os honorários do escritório e o boleto de honorários, que são com o Savio do DP) ou "contabil" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, "".';
 
 /**
  * O que vai ao Claude: a empresa, a hora, os documentos (sem id) e a conversa (os números longos viram [número]). `saber`
  * (21/12/2026): os trechos aprovados da base e da Legislação do DP parecidos com a pergunta; com eles (ou sem nada), a regra
  * dura de só explicar com isso, aqui na pergunta, que a nuvem monta.
  */
-export function conversaParaOClaude(d: { empresa: string; agora: number; documentos: DocumentoParaOClaude[]; historico: FalaDaConversa[]; recebido: string; informacoes?: string[]; daEquipe?: boolean; saber?: readonly TrechoDoSaber[] }): string {
+export function conversaParaOClaude(d: { empresa: string; agora: number; documentos: DocumentoParaOClaude[]; historico: FalaDaConversa[]; recebido: string; informacoes?: string[]; daEquipe?: boolean; saber?: readonly TrechoDoSaber[]; cuidaDeTudo?: boolean }): string {
   const limpar = (s: string) => s.replace(/\d{8,}/g, '[número]').slice(0, MAX_LETRAS_DA_FALA);
   const docs = d.documentos.length
     ? d.documentos.map(x => x.codigo + ' | ' + rotuloDoDocumento(x) + ' | ' + (mesPorExtenso(x.competencia) || x.competencia) + ' | ' + x.nome +
@@ -1396,6 +1411,7 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
     JEITO_DE_ESCREVER,
     '',
     ...(d.daEquipe ? [A_EQUIPE_PEDIU, ''] : []),
+    ...(d.cuidaDeTudo ? [A_IA_CUIDA, ''] : []),
     'NOVA MENSAGEM DO CLIENTE (entre as marcas):',
     '<<<',
     limpar(d.recebido),
@@ -2167,7 +2183,7 @@ export function textoDoResumo(c: ContagemDoDia): string {
 export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
-  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes'] },
+  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'iaCuida', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes'] },
   { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'documentosDp', 'mandei', 'cobranca'] },
   { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
@@ -2178,7 +2194,7 @@ export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string
  * ligada, recuada embaixo dela. O robô já não usa a dependente sem a de cima (o Claude e o áudio só no autoatendimento; o
  * chamado só pelo Claude; a nota só nas tarefas que o autoatendimento abre).
  */
-export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia', enquetes: 'autoatendimento' };
+export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia', iaCuida: 'ia', enquetes: 'autoatendimento' };
 
 /** Se a chave aparece na tela: todas as de cima ligadas. */
 export function chaveAparece(chave: ChaveDoWhatsapp, c: Pick<ChavesDoWhatsapp, ChaveDoWhatsapp>): boolean {
@@ -2199,7 +2215,7 @@ export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Os PDFs do DP para quem tem Entrega = WhatsApp', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
-  resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', enquetes: 'O menu e a nota como enquete (em teste)', liberado: 'Desligada, só os números de teste recebem',
+  resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', enquetes: 'O menu e a nota como enquete (em teste)', iaCuida: 'A IA atende tudo e só chama a equipe se precisar', liberado: 'Desligada, só os números de teste recebem',
 };
 
 // ---------- o simulador (30/11/2026, o dono: "tem como eu testar o robo sem precisar de outro numero de whatsapp?") ----------

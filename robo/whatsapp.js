@@ -2190,7 +2190,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const historico = (guardada && guardada.historico) || [];
   // o que o escritório aprovou sobre o assunto (21/12/2026): só isso a IA pode explicar
   const trechos = W.saberParecido(r.texto, saber, legislacao);
-  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos })).catch(() => null);
+  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos, cuidaDeTudo: !!chaves.iaCuida && !daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
   // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
@@ -2295,7 +2295,9 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   if (W.textoSoltoDoProtocolo(guardada, r.texto, agora)) { await esperarResposta(r, ''); return; }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   let claudeCalou = false;
-  if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
+  // com a chave iaCuida (21/12/2026), até o "oi" vai à IA; só o "menu" e o número sozinho ficam com o menu
+  const paraAIa = chaves.iaCuida ? W.vaiAIaQueCuida(r.texto) : W.vaiAoClaude(r.texto);
+  if (chaves.ia && paraAIa && empresas.length) {
     if (daConversa && await escreverComOClaude(r, daConversa, guardada, agora)) return true;   // o Claude respondeu
     claudeCalou = !!daConversa;
   }

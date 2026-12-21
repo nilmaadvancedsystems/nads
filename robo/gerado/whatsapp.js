@@ -1263,6 +1263,7 @@ const CHAVES_DESLIGADAS = {
 	documentosDp: false,
 	resumoDoDia: false,
 	enquetes: false,
+	iaCuida: false,
 	liberado: false,
 	empresaDeTeste: "",
 	numerosDeTeste: [],
@@ -1304,6 +1305,11 @@ const CHAVES_DO_WHATSAPP = [
 		chave: "ia",
 		rotulo: "Entender com o Claude do escritório",
 		explica: "O que o cliente escreve com as próprias palavras vai ao Claude do PC do escritório (sem API), que escreve a resposta e escolhe os arquivos certos da lista da empresa (os enviados e os da pasta do Drive). Saem do nads só o nome da empresa, os nomes dos arquivos e a conversa."
+	},
+	{
+		chave: "iaCuida",
+		rotulo: "A IA cuida do atendimento",
+		explica: "A IA atende a conversa inteira: até o \"oi\" e o \"bom dia\" vão a ela, que cumprimenta, responde e manda os documentos, sem mostrar o menu (o cliente ainda pode digitar menu). A equipe só é chamada quando ela não consegue resolver, e aí abre o protocolo com quem cuida do assunto. Com o Claude do PC desligado, volta o menu de sempre."
 	},
 	{
 		chave: "arquivos",
@@ -1407,6 +1413,7 @@ function lerChaves(bruto) {
 		documentosDp: d.documentosDp === true,
 		resumoDoDia: d.resumoDoDia === true,
 		enquetes: d.enquetes === true,
+		iaCuida: d.iaCuida === true,
 		liberado: d.liberado === true,
 		empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : "",
 		numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
@@ -1440,6 +1447,7 @@ function chavesParaGravar(c, quem, agoraIso) {
 		documentosDp: c.documentosDp,
 		resumoDoDia: c.resumoDoDia,
 		enquetes: c.enquetes,
+		iaCuida: c.iaCuida,
 		liberado: c.liberado,
 		empresaDeTeste: empresa,
 		numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste),
@@ -2495,6 +2503,11 @@ function vaiAoClaude(recebido) {
 	const t = normal(recebido);
 	return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
 }
+const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
+function vaiAIaQueCuida(recebido) {
+	const t = normal(recebido);
+	return !!t && !/^\d{1,2}$/.test(t) && !PEDE_AS_OPCOES.test(t) && /[a-z]{2,}/.test(t);
+}
 const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 2592e5;
 function textoSoltoDoProtocolo(guardada, recebido, agora) {
 	const p = guardada?.protocolo;
@@ -2635,6 +2648,7 @@ const JEITO_DE_ESCREVER = [
 	"- errado: \"Oii, aqui é a Ana! Vou verificar e já já te retorno, blz? Me passa a senha do gov pra eu olhar kkk\"",
 	"- errado: \"Prezados, segue a guia. Lembrando que se for fiscalizado a multa pode chegar a 250%! Usa o CFOP 5102 com CSOSN 102 🚨📌 Atenciosamente\""
 ].join("\n");
+const A_IA_CUIDA = "VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em \"equipe\" ou \"chamado\") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só \"em que posso ajudar?\" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.";
 const INSTRUCOES_DO_ESCRITOR = [
 	"Você é a \"" + NOME_DO_ATENDIMENTO + "\", o atendimento automático pelo WhatsApp de um escritório de contabilidade.",
 	"Responda ao cliente em português do Brasil, com cordialidade e em poucas linhas (no máximo 4), sem exagerar nos emojis.",
@@ -2657,7 +2671,7 @@ const INSTRUCOES_DO_ESCRITOR = [
 	JEITO_DE_ESCREVER,
 	"Responda SÓ com uma linha de JSON, sem mais nada: {\"resposta\": \"texto para o cliente\", \"documentos\": [\"D1\"], \"equipe\": [], \"setor\": \"\", \"chamado\": null}"
 ].join("\n");
-const DE_QUEM_E_O_ASSUNTO = "No JSON da resposta, ponha também \"setor\". Quando houver algo em \"equipe\" ou em \"chamado\", diga de quem é o assunto: \"fiscal\" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), \"dp\" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore) ou \"contabil\" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, honorários do escritório, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, \"\".";
+const DE_QUEM_E_O_ASSUNTO = "No JSON da resposta, ponha também \"setor\". Quando houver algo em \"equipe\" ou em \"chamado\", diga de quem é o assunto: \"fiscal\" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), \"dp\" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore, e também os honorários do escritório e o boleto de honorários, que são com o Savio do DP) ou \"contabil\" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, \"\".";
 function conversaParaOClaude(d) {
 	const limpar = (s) => s.replace(/\d{8,}/g, "[número]").slice(0, MAX_LETRAS_DA_FALA);
 	const docs = d.documentos.length ? d.documentos.map((x) => x.codigo + " | " + rotuloDoDocumento(x) + " | " + (mesPorExtenso(x.competencia) || x.competencia) + " | " + x.nome + (x.valor ? " | valor " + x.valor : "") + (x.vencimento ? " | vence " + x.vencimento : "")).join("\n") : "(nenhum documento disponível)";
@@ -2686,6 +2700,7 @@ function conversaParaOClaude(d) {
 		JEITO_DE_ESCREVER,
 		"",
 		...d.daEquipe ? [A_EQUIPE_PEDIU, ""] : [],
+		...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
 		"NOVA MENSAGEM DO CLIENTE (entre as marcas):",
 		"<<<",
 		limpar(d.recebido),
@@ -3503,6 +3518,7 @@ const GRUPOS_DAS_CHAVES = [
 			"arquivos",
 			"autoatendimento",
 			"ia",
+			"iaCuida",
 			"chamados",
 			"equipe",
 			"tarefaDaEquipe",
@@ -3548,6 +3564,7 @@ const PAI_DA_CHAVE = {
 	equipe: "autoatendimento",
 	tarefaDaEquipe: "equipe",
 	chamados: "ia",
+	iaCuida: "ia",
 	enquetes: "autoatendimento"
 };
 function chaveAparece(chave, c) {
@@ -3579,6 +3596,7 @@ const CURTO_DA_CHAVE = {
 	avisoBoleto: "Manda a 2ª via do boleto vencido",
 	resumoDoDia: "Resumo às 18h no WhatsApp do escritório",
 	enquetes: "O menu e a nota como enquete (em teste)",
+	iaCuida: "A IA atende tudo e só chama a equipe se precisar",
 	liberado: "Desligada, só os números de teste recebem"
 };
 const TIPO_DA_SIMULACAO = "whatsapp-simulacao";
@@ -9146,6 +9164,7 @@ exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
 exports.AVALIACAO_VALE_MS = AVALIACAO_VALE_MS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.A_EQUIPE_PEDIU = A_EQUIPE_PEDIU;
+exports.A_IA_CUIDA = A_IA_CUIDA;
 exports.CHAVES_DESLIGADAS = CHAVES_DESLIGADAS;
 exports.CHAVES_DO_WHATSAPP = CHAVES_DO_WHATSAPP;
 exports.CONFIRMACAO_DE_NOVO_MS = CONFIRMACAO_DE_NOVO_MS;
@@ -9461,6 +9480,7 @@ exports.transferenciaMuda = transferenciaMuda;
 exports.ultimaTransferencia = ultimaTransferencia;
 exports.umaDas = umaDas;
 exports.usaOWhatsapp = usaOWhatsapp;
+exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
 exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
