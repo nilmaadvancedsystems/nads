@@ -705,8 +705,8 @@ def preencher(h):
             return valor(e)
     digitos = lambda t: ''.join(ch for ch in str(t or '') if ch.isdigit())
     emp_lida = ''
-    for vez in range(3):
-        if vez:
+    for tentativa in range(3):
+        if tentativa:
             proc.trazer_para_frente(JANELA['h'] or h)
             diag('a empresa não ficou ' + CODIGO + ' (ficou "' + emp_lida + '"): de novo')
         clicar(alvo, 'campo Empresa: ' + str(int(CODIGO)))
@@ -847,14 +847,14 @@ def preencher(h):
     lidos = []
     for c, d in zip(datas, (INICIO, FIM)):
         lido = ''
-        for vez in range(3):
-            if vez:
+        for tentativa in range(3):
+            if tentativa:
                 proc.trazer_para_frente(JANELA['h'] or h)
-                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo, jeito ' + str(vez + 1))
+                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo, jeito ' + str(tentativa + 1))
             clicar(interna(c), 'período ' + d)
-            if vez == 0:
+            if tentativa == 0:
                 keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.05)
-            elif vez == 1:
+            elif tentativa == 1:
                 keyboard.send_keys('{HOME}+{END}{DEL}', pause=0.05)
                 keyboard.send_keys(d + '{TAB}', pause=0.12)
             else:
