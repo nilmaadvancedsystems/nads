@@ -2,6 +2,8 @@
 
 O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
 
+- **Depois de corrigir, F7 sempre** (Vitor, 21/12/2026: "tem como dar f7? nesses que estao credores? vc ta esquecendo..."). Conta que zerou leva F7 zerando no período de 2026, depois de conferir no razão que as linhas não conciliadas somam zero. Conta que continua credora leva F7 só nos grupos que zeram (venda e recebimento que batem); o resto fica aberto. Nunca dar F7 em linha já conciliada.
+
 ## Lançamento novo é sempre por planilha importada
 
 O Vitor, em 09/12/2026: "ao invés de fazer o lançamento no lote MOVIMENTO 2026, gera uma planilha e importa lá, às vezes o lote fica ocupado e você clica ok". Todo lançamento novo (provisão, multa e juros, PIS/COFINS separado, etc.) vai numa planilha no padrão de importação do Alterdata, pelo pedido `importar`, e nunca pelo `inserir` na tela de Lançamentos. Alterar e excluir lançamento que já existe continuam pelos botões (editarDebito, editarValor, excluir), depois da importação.
