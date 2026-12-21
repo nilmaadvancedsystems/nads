@@ -777,9 +777,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
     // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
-    // o lote do banco do mês (21/12/2026, Vitor: "ITAU MM/2026"): só o já existente, o roteiro nunca cria
+    // o lote do banco do mês (21/12/2026, Vitor: "ITAU MM/2026", "BANCO SANTANDER MM/2026"): só o já existente, o roteiro nunca cria
     // o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO): lote que já existe no Alterdata; o robô só pesquisa e usa, nunca cria
-    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$|^(ITAU|SANTANDER) \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$|^(ITAU|SANTANDER|BANCO SANTANDER) \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
     const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
