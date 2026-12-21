@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArquivoImportado, EmpresaExtrator } from '../tipos';
-import { adicionarBanco, arquivosDoBanco, bancosDaEmpresaNa, bancosNaCompetencia } from './bancos';
+import { adicionarBanco, arquivosDoBanco, bancosDaEmpresaNa, bancosNaCompetencia, copiasNaLinhaGenerica, tirarCopiasDaLinhaGenerica } from './bancos';
 import { bancoOkNoPeriodo } from './situacaoDoBanco';
 
 const agora = new Date('2026-09-29T12:00:00Z');
@@ -81,5 +81,31 @@ describe('banco Ok no período (extrato e razão batem)', () => {
     const e = emp([arq('e7', 'banco', '2026-07-10'), arq('r7', 'sistema', '2026-07-10')]);
     expect(bancoOkNoPeriodo(e, 'sicoob', 'sicoob', MESES, ['2026-08'])).toBe(true);
     expect(bancoOkNoPeriodo(emp(), 'sicoob', 'sicoob', MESES, MESES)).toBe(false);
+  });
+});
+
+describe('o extrato de outro banco que ficou na linha genérica', () => {
+  // a 55 (21/12/2026): o "10-2026.pdf" do BB entrou na linha "Banco" (sem banco no Cadastro) e, com o Sicoob em primeiro,
+  // aparecia como o extrato do Sicoob de 10/2026; o mesmo PDF já estava no BB
+  const BB = 'banco-do-brasil-27057-249165', SICOOB_55 = 'sicoob-31445-122700';
+  const ls = [{ data: '2026-10-01', valor: 1023899, historico: '0976 99015 870 Transferência recebida' }, { data: '2026-10-01', valor: -103600, historico: '2705 99021 470 Transferência enviada' }, { data: '2026-10-30', valor: 101096, historico: '0000 00000 798 BB Rende Fácil' }];
+  const a = (id: string, banco: string | undefined, lancamentos = ls): ArquivoImportado =>
+    ({ id, lado: 'banco', nome: '10-2026.pdf', importadoEm: agora.toISOString(), modo: 'primeira', lancamentos, ...(banco ? { banco } : {}) });
+  it('a cópia sai do primeiro banco (Sicoob) e o BB continua com o dele', () => {
+    const e = emp([a('generico', 'banco'), a('bb', BB), a('sicoob-09', SICOOB_55, [{ data: '2026-09-01', valor: 5000, historico: 'PIX' }])]);
+    expect(arquivosDoBanco(e, SICOOB_55, SICOOB_55, 'banco', '2026-10').map(x => x.id)).toEqual(['generico']);
+    expect(copiasNaLinhaGenerica(e, SICOOB_55).map(x => x.id)).toEqual(['generico']);
+    const r = tirarCopiasDaLinhaGenerica(e, SICOOB_55, agora);
+    expect(r.tirados).toBe(1);
+    expect(arquivosDoBanco(r.empresa, SICOOB_55, SICOOB_55, 'banco', '2026-10')).toEqual([]);
+    expect(arquivosDoBanco(r.empresa, BB, SICOOB_55, 'banco', '2026-10').map(x => x.id)).toEqual(['bb']);
+    expect(r.empresa.auditoria[0]).toMatchObject({ acao: 'Tirou extrato de outro banco' });
+  });
+  it('o sem banco que não tem igual em outro banco continua do primeiro; e o igual a outro do próprio primeiro não sai por aqui', () => {
+    const outro = [{ data: '2026-10-02', valor: 777, historico: 'PIX' }];
+    expect(copiasNaLinhaGenerica(emp([a('antigo', undefined, outro), a('bb', BB)]), SICOOB_55)).toEqual([]);
+    expect(copiasNaLinhaGenerica(emp([a('antigo', undefined), a('sicoob', SICOOB_55)]), SICOOB_55)).toEqual([]);
+    expect(copiasNaLinhaGenerica(emp([a('antigo', undefined), a('bb', BB, ls.slice(0, 2))]), SICOOB_55)).toEqual([]);
+    expect(tirarCopiasDaLinhaGenerica(emp([a('bb', BB)]), SICOOB_55, agora).tirados).toBe(0);
   });
 });

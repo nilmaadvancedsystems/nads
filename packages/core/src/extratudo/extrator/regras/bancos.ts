@@ -13,6 +13,30 @@ export function bancoDoArquivo(a: ArquivoImportado, primeiro: string): string {
 }
 
 /**
+ * Os extratos sem banco (ou da linha genérica "Banco") que são cópia de um extrato de outro banco da empresa: os mesmos
+ * lançamentos, na mesma data e no mesmo valor (Vitor, 21/12/2026, na 55: o PDF do BB de 10/2026 entrou na linha "Banco"
+ * antes de o Cadastro ter os bancos; com o Sicoob em primeiro, o 10/2026 do Sicoob mostrava os 55 lançamentos do BB, e o
+ * mesmo PDF já estava no BB). O que é só do primeiro banco (sem igual em outro) continua dele.
+ */
+export function copiasNaLinhaGenerica(e: EmpresaExtrator, primeiro: string): ArquivoImportado[] {
+  const chave = (a: ArquivoImportado) => a.lancamentos.map(l => l.data + '|' + l.valor).sort().join(',');
+  const deOutroBanco = new Set(e.arquivos.filter(a => a.lado === 'banco' && a.lancamentos.length && bancoDoArquivo(a, primeiro) !== primeiro).map(chave));
+  return e.arquivos.filter(a => a.lado === 'banco' && (!a.banco || a.banco === 'banco') && a.lancamentos.length > 0 && deOutroBanco.has(chave(a)));
+}
+
+/** Tira as cópias da linha genérica (copiasNaLinhaGenerica), com o registro na auditoria. */
+export function tirarCopiasDaLinhaGenerica(e: EmpresaExtrator, primeiro: string, agora: Date): { empresa: EmpresaExtrator; tirados: number } {
+  const copias = copiasNaLinhaGenerica(e, primeiro);
+  if (!copias.length) return { empresa: e, tirados: 0 };
+  const ids = new Set(copias.map(a => a.id));
+  const reg: RegistroAuditoria = {
+    ts: agora.toISOString(), acao: 'Tirou extrato de outro banco', tom: 'ok',
+    detalhe: copias.map(a => a.nome + ' (' + a.lancamentos.length + ' lançamento(s))').join(', ') + ': estava sem banco e é o mesmo extrato de outro banco da empresa',
+  };
+  return { empresa: { ...e, arquivos: e.arquivos.filter(a => !ids.has(a.id)), auditoria: [reg, ...e.auditoria] }, tirados: copias.length };
+}
+
+/**
  * As linhas de banco da competência e o primeiro banco (o dos arquivos sem banco). Com os bancos cadastrados,
  * vêm do Cadastro (e os adicionados na tela do Extrator, de antes, ficam de fora: o cadastro já os trouxe);
  * sem cadastro, como antes.

@@ -152,10 +152,17 @@ export function useImportacao() {
   const [podeLimpar] = useState(() => criarTravaDeRepeticao());
   useEffect(() => {
     const bancoDe = (a: x.ArquivoImportado) => x.bancoDoArquivo(a, primeiro);
-    const r = x.tirarSobreposicaoDosExtratos(s.empresa, bancoDe, new Date());
+    // e o extrato de outro banco que ficou na linha genérica "Banco" (antes de o Cadastro ter os bancos) e caía no primeiro:
+    // a cópia sai, que o outro banco já tem o mesmo (Vitor, 21/12/2026, na 55: o BB de 10/2026 aparecia no Sicoob)
+    const limpar = (e: x.EmpresaExtrator) => {
+      const c = x.tirarCopiasDaLinhaGenerica(e, primeiro, new Date());
+      const r = x.tirarSobreposicaoDosExtratos(c.empresa, bancoDe, new Date());
+      return { empresa: r.empresa, tirados: c.tirados + r.tirados };
+    };
+    const r = limpar(s.empresa);
     if (!r.tirados) return;
     const chave = s.empresa.nome + '|' + r.tirados + '|' + s.empresa.arquivos.filter(a => a.lado === 'banco').map(a => a.id + ':' + a.lancamentos.length).join(',');
-    if (podeLimpar(chave)) aplicar(e => x.tirarSobreposicaoDosExtratos(e, bancoDe, new Date()).empresa);
+    if (podeLimpar(chave)) aplicar(e => limpar(e).empresa);
   }, [s.empresa, primeiro, aplicar, podeLimpar]);
   const [andamento, setAndamento] = useState<Andamento | null>(null);
   // a página do OCR do arquivo que está lendo (o escaneado demora: a pessoa vê que está andando)

@@ -20,7 +20,7 @@ export { EXTENSOES_EXTRATO, EXTENSOES_SISTEMA, EXTENSOES_IMAGEM, MAIOR_ARQUIVO_P
 export { definirWorkerDoPdf, definirOcr, ehPdf, itensDoPdf, type Ocr } from './arquivos/pdf';
 export type { RepoExtrator } from './repo';
 export { arquivoDeTeste } from './regras/teste';
-export { bancoDoArquivo, bancosNaCompetencia, bancosDaEmpresaNa, arquivosDoBanco, soAPontaDoMes, indiceDosArquivos, adicionarBanco } from './regras/bancos';
+export { bancoDoArquivo, copiasNaLinhaGenerica, tirarCopiasDaLinhaGenerica, bancosNaCompetencia, bancosDaEmpresaNa, arquivosDoBanco, soAPontaDoMes, indiceDosArquivos, adicionarBanco } from './regras/bancos';
 export {
   bancoOkNoPeriodo, situacaoDoBancoNoPeriodo, conferenciaDoBanco, diasNegativos, chequeEspecialNoRazao, pontaFechadaPeloSaldo, pontaSemOExtratoDoMes,
   type SituacaoDoBanco, type DiaNegativo, type ConferenciaDoBanco, type ChequeNoRazao,
