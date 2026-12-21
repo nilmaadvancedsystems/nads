@@ -7072,7 +7072,9 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-reacoes{align-self:flex-start;z-index:1;margin:-5px 0 4px 8px;padding:2px 7px;border:1px solid var(--zap-conversa);border-radius:999px;background:var(--zap-dele);font-size:13px;}
 .zap-reacoes.minha{align-self:flex-end;margin:-5px 8px 4px 0;}
 .zap-arquivo{display:flex;flex-direction:column;gap:6px;margin:0 -4px 5px;}
-.zap-arquivo :is(img,video){max-width:min(330px,100%);max-height:330px;border-radius:6px;object-fit:contain;}
+.zap-arquivo :is(img,video){max-width:min(280px,100%);max-height:280px;border-radius:6px;object-fit:contain;}
+/* 21/12/2026 ("fica muito grande"): o vídeo e o GIF menores, como no WhatsApp; a tela cheia continua no clique */
+.zap-arquivo video{max-width:min(240px,100%);max-height:240px;}
 .zap-arquivo audio{width:min(280px,100%);height:40px;}
 .zap-documento{width:100%;min-width:min(260px,72vw);display:flex;align-items:center;gap:12px;padding:13px 12px;border:0;border-radius:6px;background:light-dark(rgba(0,0,0,.05),rgba(0,0,0,.2));color:inherit;text-align:left;cursor:pointer;}
 .zap-documento>span{flex:1;min-width:0;display:flex;flex-direction:column;}
@@ -7352,7 +7354,7 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-pix-form>footer{display:flex;justify-content:flex-end;align-items:center;gap:22px;padding-top:14px;}
 .zap-pix-form .zap-salvar{align-self:auto;margin:0;}
 .zap-abrir-foto{position:relative;display:block;padding:0;border:0;background:none;cursor:zoom-in;}
-.zap-abrir-foto.miniatura img{width:min(330px,100%);min-height:160px;filter:blur(3px);transform:scale(1.02);}
+.zap-abrir-foto.miniatura img{width:min(280px,100%);min-height:160px;filter:blur(3px);transform:scale(1.02);}
 .zap-abrir-foto{overflow:hidden;border-radius:6px;}
 .zap-abrir-foto.video>svg{position:absolute;left:50%;top:50%;translate:-50% -50%;width:54px;height:54px;padding:12px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;}
 .zap-documento{flex-wrap:wrap;}
