@@ -11,7 +11,7 @@
 //     erros com o que fazer, os alertas de agora e o último lado a lado.
 //   robo/arquivadorNovo/dias/{AAAA-MM-DD}-{n}   o histórico do dia em partes de até ~700 KB (a busca da aba Arquivados);
 //                                          só a parte que mudou é regravada, junto com o documento principal; as de mais
-//                                          de DIAS_NO_BANCO dias (90; 01/11/2026) o robô apaga do banco e as de mais de
+//                                          de DIAS_NO_BANCO dias (30 desde 21/12/2026; eram 90) o robô apaga do banco e as de mais de
 //                                          DIAS_GUARDADOS (24 meses), do PC.
 //                                          Os "já estavam arquivados" vão só até MAX_JA_ARQUIVADOS_NO_BANCO por dia
 //                                          (01/11/2026); os outros ficam só no arquivo do dia no PC (a contagem tem todos).
@@ -65,8 +65,9 @@ const DIAS_GUARDADOS = 730;   // 24 meses (23/10/2026: era 31)
 const MAX_JA_ARQUIVADOS_NO_BANCO = 300;
 // 01/11/2026: no banco, o histórico de cada arquivo fica DIAS_NO_BANCO dias (ARQUIVADOR_DIAS_NO_BANCO troca); o arquivo do
 // dia no PC continua DIAS_GUARDADOS (24 meses) e o resumo de cada mês (meses/{AAAA-MM}, as contagens) não é apagado. Com
-// 24 meses no banco, um dia comum (de 3 a 13 MB de partes) passaria de 1 GB em menos de um ano.
-const DIAS_NO_BANCO = Math.max(7, Number(process.env.ARQUIVADOR_DIAS_NO_BANCO) || 90);
+// 24 meses no banco, um dia comum (de 3 a 13 MB de partes) passaria de 1 GB em menos de um ano. 21/12/2026: 90 → 30 dias
+// (os 90 dias davam ~530 MB, o 2º maior uso do banco; decisão do dono).
+const DIAS_NO_BANCO = Math.max(7, Number(process.env.ARQUIVADOR_DIAS_NO_BANCO) || 30);
 const MAX_APAGADOS_POR_VEZ = 2000;
 
 // ---------------------------------------------------------------------------------------------------------------------

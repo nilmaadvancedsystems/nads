@@ -8,19 +8,23 @@
 //                                   o pedido terminar (pronto, erro, captcha, cancelado). O PDF da guia (arquivo/pdf) NÃO
 //                                   sai: a Área do Cliente mostra a guia por ele;
 //   feedbacks/{id}/partes           o arquivo do bug, quando o feedback está 'feito' há mais de DIAS.feedbacks dias (pela
-//                                   data de criação; o status não guarda quando mudou).
+//                                   data de criação; o status não guarda quando mudou);
+//   pedidosAlterdata/{id}/partes    o balancete e o razão (e a planilha) de cada pedido ao robô do Alterdata, em Base64,
+//                                   DIAS.alterdata dias depois de o pedido terminar (pronto, erro, cancelado). 21/12/2026:
+//                                   ~430 MB, nunca apagados; quem quiser o arquivo de novo pede de novo ao robô.
 //
 // O documento de cima ganha partesApagadasEm (o robô não procura de novo). FAXINA_BANCO=simular só escreve no log o que
 // apagaria; FAXINA_BANCO=desligada não roda. Regra do módulo: NUNCA derrubar o robô (todo erro vira uma linha no log).
 'use strict';
 
-const DIAS = { extratos: 7, fgtsTelas: 14, feedbacks: 30 };
+const DIAS = { extratos: 7, fgtsTelas: 14, feedbacks: 30, alterdata: 30 };
 const UM_DIA_MS = 864e5;
 const CONFERE_A_CADA_MS = 36e5;
 const VALIDADE_MS = 23 * 36e5;
 const PRIMEIRA_ESPERA_MS = 15 * 60 * 1000;   // depois da saúde do banco (5 min), para não somar as leituras
 const MAX_PAIS_POR_VEZ = 200;
 const FIM_DO_FGTS = ['pronto', 'erro', 'captcha', 'cancelado'];
+const FIM_DO_ALTERDATA = ['pronto', 'erro', 'cancelado'];
 const DOC_DO_ESTADO = ['robo', 'faxinaBanco'];
 
 // ---------- funções puras (teste-robo.js) ----------
@@ -57,6 +61,12 @@ function oQueApagar(colecao, dados, agora) {
     if (!velho('criadoEm', DIAS.feedbacks)) return null;
     return { apagar: ['partes'], motivo: 'feedback feito, de mais de ' + DIAS.feedbacks + ' dias' };
   }
+  if (colecao === 'pedidosAlterdata') {
+    if (!FIM_DO_ALTERDATA.includes(d.status)) return null;
+    const campo = d.fimEm ? 'fimEm' : d.canceladoEm ? 'canceladoEm' : 'criadoEm';
+    if (!velho(campo, DIAS.alterdata)) return null;
+    return { apagar: ['partes'], motivo: 'pedido do Alterdata ' + d.status + ' há mais de ' + DIAS.alterdata + ' dias' };
+  }
   return null;
 }
 
@@ -81,6 +91,7 @@ async function faxinar(db, log, opcoes) {
     ['extratosRecebidos', db.collection('extratosRecebidos').where('status', 'in', ['importado', 'ignorado'])],
     ['pedidosFgts', db.collection('pedidosFgts').where('status', 'in', FIM_DO_FGTS)],
     ['feedbacks', db.collection('feedbacks').where('status', '==', 'feito')],
+    ['pedidosAlterdata', db.collection('pedidosAlterdata').where('status', 'in', FIM_DO_ALTERDATA)],
   ];
   for (const [colecao, consulta] of consultas) {
     try {
@@ -137,4 +148,4 @@ function iniciarFaxinaDoBanco(db, log) {
   log('faxina do banco ligada' + (modo === 'simular' ? ' em SIMULAÇÃO' : '') + ' (os pedaços de arquivo já usados, uma vez por dia)');
 }
 
-module.exports = { iniciarFaxinaDoBanco, faxinar, oQueApagar, modoDaFaxina, quando, DIAS, FIM_DO_FGTS };
+module.exports = { iniciarFaxinaDoBanco, faxinar, oQueApagar, modoDaFaxina, quando, DIAS, FIM_DO_FGTS, FIM_DO_ALTERDATA };

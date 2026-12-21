@@ -217,6 +217,8 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
       const id = p.mesmoQue || p.id;
       const s = await getDocs(collection(db, 'pedidosAlterdata', id, 'partes'));
       const pedacos = s.docs.filter(x => x.id.startsWith(relatorio + '-')).sort((x, y) => x.id.localeCompare(y.id)).map(x => texto(x.data().dados));
+      // a faxina do robô tira os arquivos do banco 30 dias depois de o pedido terminar (21/12/2026)
+      if (!pedacos.length) throw new Error('este arquivo saiu do banco (pedidos com mais de 30 dias): peça o mês de novo');
       if (pedacos.length !== a.partes) throw new Error('faltam pedaços do arquivo (' + pedacos.length + ' de ' + a.partes + ')');
       return { bytes: base64ParaBytes(pedacos.join('')), nome: a.nome };
     },

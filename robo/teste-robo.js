@@ -1251,6 +1251,10 @@ igual('faxina: FGTS ainda trabalhando fica', fx.oQueApagar('pedidosFgts', { stat
 igual('faxina: FGTS terminado há 3 dias fica', fx.oQueApagar('pedidosFgts', { status: 'erro', fimEm: haDias(3) }, AGORA_FX), null);
 igual('faxina: feedback feito de 31 dias perde o arquivo; o resolvendo fica', [fx.oQueApagar('feedbacks', { status: 'feito', criadoEm: haDias(31) }, AGORA_FX).apagar, fx.oQueApagar('feedbacks', { status: 'resolvendo', criadoEm: haDias(90) }, AGORA_FX)], [['partes'], null]);
 igual('faxina: o que já foi faxinado não volta; coleção fora da lista, nada', [fx.oQueApagar('extratosRecebidos', { status: 'importado', importadoEm: haDias(30), partesApagadasEm: haDias(20) }, AGORA_FX), fx.oQueApagar('entregas', { status: 'confirmada', criadoEm: haDias(90) }, AGORA_FX)], [null, null]);
+igual('faxina: pedido do Alterdata terminado há 31 dias perde as partes; o de 10 dias e o pendente ficam',
+  [fx.oQueApagar('pedidosAlterdata', { status: 'pronto', fimEm: haDias(31) }, AGORA_FX).apagar, fx.oQueApagar('pedidosAlterdata', { status: 'pronto', fimEm: haDias(10) }, AGORA_FX), fx.oQueApagar('pedidosAlterdata', { status: 'pendente', criadoEm: haDias(60) }, AGORA_FX)],
+  [['partes'], null, null]);
+igual('faxina: pedido do Alterdata cancelado vale a data do cancelamento', [fx.oQueApagar('pedidosAlterdata', { status: 'cancelado', criadoEm: haDias(90), canceladoEm: haDias(5) }, AGORA_FX), fx.oQueApagar('pedidosAlterdata', { status: 'cancelado', canceladoEm: haDias(40) }, AGORA_FX).apagar], [null, ['partes']]);
 igual('faxina: data do Firestore (Timestamp) também vale', fx.quando({ toMillis: () => 5 }), 5);
 igual('faxina: o modo pelo ambiente', [fx.modoDaFaxina(''), fx.modoDaFaxina('simular'), fx.modoDaFaxina('desligada')], ['apagar', 'simular', 'desligada']);
 // a limpeza única (limpar-banco.js): os argumentos e o dia do arquivador remontado
@@ -1316,7 +1320,7 @@ const esperarFaxina = (async () => {
   const r = await fx.faxinar(db, () => {}, { modo: 'apagar', agora: AGORA_FX });
   igual('faxina: apaga só os pedaços usados (nunca o PDF da guia) e marca o documento de cima', [r.pedacos, apagados, marcados.map(m => m[0])], [3, ['extratosRecebidos/a/partes/0', 'extratosRecebidos/a/partes/1', 'pedidosFgts/f/telas/0'], ['extratosRecebidos/a', 'pedidosFgts/f']]);
   const comErro = await fx.faxinar({ collection: () => ({ where: () => ({ get: async () => { throw new Error('sem rede'); } }) }) }, () => {}, { agora: AGORA_FX });
-  igual('faxina: o erro vira uma linha, não derruba', comErro.erros.length, 3);
+  igual('faxina: o erro vira uma linha, não derruba', comErro.erros.length, 4);
 })();
 
 // os testes que leem PDF são assíncronos: o resultado espera por eles
