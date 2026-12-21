@@ -110,6 +110,8 @@ export interface AtendimentoComProtocolo {
    * o cliente quer"): a lista que a IA passou para a equipe, ou o motivo do robô; quem vai aceitar vê antes de assumir
    */
   pedido?: string[];
+  /** as palavras do cliente que abriram o atendimento (21/12/2026, o dono: "mais específico"), curtas; o número do menu não conta */
+  disse?: string;
   encerradoEm?: string;
   encerradoPor?: string;
   motivo?: MotivoDoEncerramento;
@@ -199,6 +201,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     ...(texto(aceito.uid) ? { aceitoPor: { uid: texto(aceito.uid), nome: texto(aceito.nome), em: texto(aceito.em) } } : {}),
     ...(texto(passagem.nota) ? { passagem: { nota: texto(passagem.nota).slice(0, MAX_NOTA_DE_PASSAGEM), por: texto(passagem.por), em: texto(passagem.em), ...(passagem.devolvido === true ? { devolvido: true } : {}) } } : {}),
     ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),
+    ...(palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
     ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
     ...(a.resultado === 'nao-concluido' ? {
@@ -225,9 +228,18 @@ function itensDoPedido(v: unknown): string[] {
 }
 
 /** O atendimento com mais itens no resumo do pedido (o cliente pediu mais coisas com o protocolo aberto: somam). */
-export function comPedido(a: AtendimentoComProtocolo, itens: readonly string[]): AtendimentoComProtocolo {
+export function comPedido(a: AtendimentoComProtocolo, itens: readonly string[], disse = ''): AtendimentoComProtocolo {
   const pedido = itensDoPedido([...(a.pedido || []), ...itens]);
-  return pedido.length ? { ...a, pedido } : a;
+  const palavras = a.disse || palavrasDoCliente(disse);
+  return { ...a, ...(pedido.length ? { pedido } : {}), ...(palavras ? { disse: palavras } : {}) };
+}
+
+/** as palavras do cliente guardadas no protocolo; o número do menu, o "menu", o "oi" e o "ok" ficam de fora */
+export const MAX_PALAVRAS_DO_CLIENTE = 300;
+function palavrasDoCliente(v: unknown): string {
+  const t = texto(v).replace(/[ ]+/g, ' ');
+  const letras = t.replace(/[^a-zA-Z]/g, '');
+  return letras.length < 3 || /^(menu|inicio|opcoes|voltar)$/i.test(letras) ? '' : t.slice(0, MAX_PALAVRAS_DO_CLIENTE);
 }
 
 /** O atendimento novo. */
@@ -465,6 +477,8 @@ export interface ProtocoloNoHistorico {
   /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
   situacao: string;
   pedido: string[];
+  /** as palavras do cliente que abriram o atendimento ('' = não guardadas) */
+  disse: string;
   /** as notas de passagem e os motivos de devolução, do mais velho ao mais novo */
   notas: { em: string; por: string; texto: string; devolvido: boolean }[];
   /** a pesquisa de satisfação (0 = sem nota) */
@@ -493,7 +507,7 @@ export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProt
         protocolo: a.protocolo, setor: a.setor, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm,
         aceitoEm: a.passos.find(p => p.tipo === 'aceito')?.em || a.aceitoPor?.em || '', encerradoEm: a.encerradoEm || '',
         fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : 'concluido', porQue,
-        situacao, pedido: a.pedido || [], notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
+        situacao, pedido: a.pedido || [], disse: a.disse || '', notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
       };
     });
 }

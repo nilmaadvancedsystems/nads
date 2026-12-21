@@ -2158,6 +2158,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('BUG-J honorários (a IA disse "dp"): o protocolo vai ao DP, não ao Contábil por causa da palavra "extrato"', a && a.setor, 'dp');
     // 21/12/2026 ("quando a pessoa vai assumir, um resumo do que o cliente quer"): a lista da IA fica no protocolo
     igual('o protocolo guarda o que o cliente quer (a lista da IA)', a && a.pedido, ['Valor do boleto de honorários diferente do combinado']);
+    igual('e as palavras do cliente ("mais específico")', a && a.disse, 'o valor do boleto de honorarios esta diferente do que aparece no meu extrato');
   }
 
   // 21/12/2026 ("repetiu"): o "oi" e o "tudo bem?" seguidos, o segundo chegando enquanto a IA escreve: uma resposta só, com os dois

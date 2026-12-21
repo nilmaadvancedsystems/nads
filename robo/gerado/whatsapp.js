@@ -179,6 +179,7 @@ function lerAtendimento(v) {
 			...passagem.devolvido === true ? { devolvido: true } : {}
 		} } : {},
 		...itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {},
+		...palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {},
 		...texto$2(a.encerradoEm) ? { encerradoEm: texto$2(a.encerradoEm) } : {},
 		...texto$2(a.encerradoPor) ? { encerradoPor: texto$2(a.encerradoPor) } : {},
 		...a.motivo === "equipe" || a.motivo === "sem-resposta" ? { motivo: a.motivo } : {},
@@ -203,12 +204,20 @@ function itensDoPedido(v) {
 		return true;
 	}).slice(-8);
 }
-function comPedido(a, itens) {
+function comPedido(a, itens, disse = "") {
 	const pedido = itensDoPedido([...a.pedido || [], ...itens]);
-	return pedido.length ? {
+	const palavras = a.disse || palavrasDoCliente(disse);
+	return {
 		...a,
-		pedido
-	} : a;
+		...pedido.length ? { pedido } : {},
+		...palavras ? { disse: palavras } : {}
+	};
+}
+const MAX_PALAVRAS_DO_CLIENTE = 300;
+function palavrasDoCliente(v) {
+	const t = texto$2(v).replace(/[ ]+/g, " ");
+	const letras = t.replace(/[^a-zA-Z]/g, "");
+	return letras.length < 3 || /^(menu|inicio|opcoes|voltar)$/i.test(letras) ? "" : t.slice(0, 300);
 }
 function atendimentoAberto(protocolo, setor, responsaveis, agora, por = "robô") {
 	const em = agora.toISOString();
@@ -471,6 +480,7 @@ function historicoDosProtocolos(atendimentos, nomeDe) {
 			porQue,
 			situacao,
 			pedido: a.pedido || [],
+			disse: a.disse || "",
 			notas: notas.sort((x, y) => x.em < y.em ? -1 : x.em > y.em ? 1 : 0),
 			avaliacao: a.nota || 0,
 			comentario: a.comentario || ""
@@ -2791,6 +2801,7 @@ const REGRAS_DA_CONVERSA = [
 	"REGRAS DA CONVERSA:",
 	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta.",
 	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\") não vai para a equipe.",
+	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o quê, de qual mês, o que você já mandou ou respondeu e o que falta (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
 	"- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.",
 	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
 	"- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.",
@@ -9420,6 +9431,7 @@ exports.MAX_NAO_ENTENDI = MAX_NAO_ENTENDI;
 exports.MAX_NOTA_DE_PASSAGEM = MAX_NOTA_DE_PASSAGEM;
 exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
 exports.MAX_OPCOES_DA_ENQUETE = MAX_OPCOES_DA_ENQUETE;
+exports.MAX_PALAVRAS_DO_CLIENTE = MAX_PALAVRAS_DO_CLIENTE;
 exports.MAX_PERGUNTA_DO_SABER = MAX_PERGUNTA_DO_SABER;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
 exports.MAX_RESPOSTA_DO_SABER = MAX_RESPOSTA_DO_SABER;

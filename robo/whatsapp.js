@@ -1637,7 +1637,7 @@ async function setorDeduzido(numero) {
  * mesmo número; `pessoas`: os uids de quem o cliente pediu pelo nome), grava na conversa quem cuida e avisa no celular. Devolve { atendimento, texto, setor, uids } (o texto ao
  * cliente: quem chama manda) ou null sem a conversa guardada (a chave conversas desligada): aí fica o aviso de antes.
  */
-async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', pessoas = [], pedido = [] } = {}) {
+async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', pessoas = [], pedido = [], disse = '' } = {}) {
   if (!chaves.conversas) return null;
   const id = W.idDaConversa(r.numero);
   const ref = st.db.collection('solicitacoesEmail').doc(id);
@@ -1669,7 +1669,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
     texto = W.textoDoProtocoloAberto({ protocolo: atendimento.protocolo, setor: s, nomes: await nomesDe(uids), fora, naoEntendi });
   }
   // o resumo do que o cliente quer, para quem vai assumir (21/12/2026): soma ao que já havia no protocolo aberto
-  atendimento = W.comPedido(atendimento, pedido);
+  atendimento = W.comPedido(atendimento, pedido, disse);
   const uids = atendimento.responsaveis;
   await mudarConversa(id, c => {
     // o encerrado vai para os antigos quando um novo abre
@@ -2015,7 +2015,7 @@ async function falarComOSetor(acao, r) {
     await avisarAEquipe(e, r, oque);
     return;
   }
-  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [], pedido: acao.motivo ? [acao.motivo] : [] })
+  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [], pedido: acao.motivo ? [acao.motivo] : [], disse: r.voto ? '' : r.texto })
     .catch(err => { st.log('whatsapp: não abri o protocolo de', e.nome, '-', err.message); return null; });
   await enviar(r.numero, { text: p ? p.texto : acao.naoEntendi ? W.textoNaoEntendiEquipe(agora) : W.textoDoEscritorio(agora) }, true);
   if (p) guardarProtocolo(r.numero, p.atendimento.protocolo);
@@ -2261,7 +2261,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
     const p = chaves.equipe && !simulacao.getStore()
-      ? await abrirAtendimento(empresa, r, { setor: resp.setor || W.setorDoAssunto(r.texto + ' ' + itens.join(' ')), motivo: itens.join('; ') || oque, pedido: itens.length ? itens : [r.texto] }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      ? await abrirAtendimento(empresa, r, { setor: resp.setor || W.setorDoAssunto(r.texto + ' ' + itens.join(' ')), motivo: itens.join('; ') || oque, pedido: itens.length ? itens : [r.texto], disse: r.texto }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
       : null;
     if (p) { guardarProtocolo(r.numero, p.atendimento.protocolo); await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true); }
     await avisarAEquipe(empresa, r, oque, itens, p);

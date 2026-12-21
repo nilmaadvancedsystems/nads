@@ -40,11 +40,13 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
 }
 
 /** O que o cliente quer, um item por linha (21/12/2026): no aviso do pedido e no alto da conversa até alguém assumir. */
-function ResumoDoPedido({ itens }: { itens: readonly string[] }) {
+function ResumoDoPedido({ itens, disse }: { itens: readonly string[]; disse: string }) {
   return (
     <div className="zap-resumo-pedido">
       <b>O que o cliente quer</b>
       <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>
+      {/* 21/12/2026 ("mais específico"): as palavras dele, quando a lista não diz o mesmo */}
+      {disse && !itens.some(i => i.toLowerCase().includes(disse.toLowerCase())) && <p className="zap-resumo-disse">O cliente escreveu: “{disse}”</p>}
     </div>
   );
 }
@@ -53,7 +55,7 @@ function ResumoDoPedido({ itens }: { itens: readonly string[] }) {
 export function PedidoDoCliente({ c }: { c: Aberta }) {
   const a = c.atendimento;
   if (!a || a.aceitoPor || !a.pedido.length) return null;
-  return <div className="zap-fixada zap-fixada-pedido" role="note"><ResumoDoPedido itens={a.pedido} /></div>;
+  return <div className="zap-fixada zap-fixada-pedido" role="note"><ResumoDoPedido itens={a.pedido} disse={a.disse} /></div>;
 }
 
 /** A nota de passagem presa no alto da conversa (21/12/2026), para quem recebeu: até o Aceitar, ou o Ciente de quem já é o dono. */
@@ -96,7 +98,7 @@ export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceit
         <span className="pedido-atendimento-quem"><b>{p.empresa}</b><small>Protocolo {p.protocolo}</small></span>
       </div>
       {/* 21/12/2026 ("quando a pessoa vai assumir, um resumo do que o cliente quer"): a lista do pedido; sem ela, a última mensagem */}
-      {p.pedido.length ? <ResumoDoPedido itens={p.pedido} /> : p.texto && <p className="pedido-atendimento-texto">{p.texto}</p>}
+      {p.pedido.length ? <ResumoDoPedido itens={p.pedido} disse={p.disse} /> : p.texto && <p className="pedido-atendimento-texto">{p.texto}</p>}
       <div className="pedido-atendimento-acoes">
         <button type="button" className="btn btn-outline" onClick={() => vm.adiarAtendimento(p.id)}>Agora não</button>
         <button type="button" className="btn btn-primary" onClick={() => aceitar(p.id)}><Icone nome="check" />Aceitar</button>

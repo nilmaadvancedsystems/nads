@@ -304,4 +304,15 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(r.comentarios.map(c => c.protocolo)).toEqual(['2026-000002', '2026-000001']);
     expect(P.numerosDosAtendimentos([]).media).toBe(0);
   });
+
+  it('as palavras do cliente ficam no protocolo (21/12/2026, "mais específico"); o número do menu e o "menu" não', () => {
+    const a = P.atendimentoAberto('2026-000020', 'dp', ['u2'], new Date('2026-12-21T13:00:00Z'));
+    const com = P.comPedido(a, ['Boleto de honorários de dezembro'], 'me manda o boleto  de dezembro');
+    expect(com.disse).toBe('me manda o boleto de dezembro');
+    expect(P.lerAtendimento(JSON.parse(JSON.stringify(com)))).toEqual(com);
+    // o segundo pedido no mesmo protocolo soma na lista; as palavras são as de quando abriu
+    expect(P.comPedido(com, ['DAS'], 'e o das?')).toMatchObject({ disse: 'me manda o boleto de dezembro', pedido: ['Boleto de honorários de dezembro', 'DAS'] });
+    for (const t of ['2', 'menu', 'ok', '']) expect(P.comPedido(a, ['x'], t).disse).toBeUndefined();
+    expect(P.historicoDosProtocolos([com], () => '')[0].disse).toBe('me manda o boleto de dezembro');
+  });
 });

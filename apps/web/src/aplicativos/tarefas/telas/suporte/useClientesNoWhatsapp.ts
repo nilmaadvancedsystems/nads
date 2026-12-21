@@ -487,7 +487,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     /** os pedidos de atendimento na tela desta pessoa (o cartão com Aceitar), do mais novo ao mais velho */
     pedidos: pedidos.map(c => {
       const a = c.atendimento as robos.AtendimentoComProtocolo;
-      return { id: c.id, chave: c.id + '|' + a.protocolo, protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], empresa: nomeNaLista(c), foto: c.foto, inicial: inicial(tituloDaConversa(c)), texto: ultimaDoCliente(c)?.texto || c.ultimaTexto, pedido: a.pedido || [], quando: hora(a.passos[a.passos.length - 1]?.em || a.abertoEm) };
+      return { id: c.id, chave: c.id + '|' + a.protocolo, protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], empresa: nomeNaLista(c), foto: c.foto, inicial: inicial(tituloDaConversa(c)), texto: ultimaDoCliente(c)?.texto || c.ultimaTexto, pedido: a.pedido || [], disse: a.disse || '', quando: hora(a.passos[a.passos.length - 1]?.em || a.abertoEm) };
     }).sort((x, y) => y.protocolo.localeCompare(x.protocolo)),
     aceitarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id);
@@ -534,6 +534,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         aceitoPor: aberta.atendimento.aceitoPor?.nome || '', paraMim: paraMim(aberta),
         /** 21/12/2026: o que o cliente quer (a lista da IA ou o motivo do robô), para quem vai assumir */
         pedido: aberta.atendimento.pedido || [],
+        /** as palavras do cliente que abriram (21/12/2026, "mais específico") */
+        disse: aberta.atendimento.disse || '',
         /** 21/12/2026: a nota de passagem presa no alto, para quem recebeu (até aceitar, ou o Ciente de quem já é o dono) */
         passagem: aberta.atendimento.passagem && (deTodos || aberta.atendimento.responsaveis.includes(meuUid)) ? { nota: aberta.atendimento.passagem.nota, por: robos.nomeCurto(aberta.atendimento.passagem.por) || 'Corujinha', devolvido: !!aberta.atendimento.passagem.devolvido } : null,
         souDono: !!meuUid && aberta.atendimento.aceitoPor?.uid === meuUid,
