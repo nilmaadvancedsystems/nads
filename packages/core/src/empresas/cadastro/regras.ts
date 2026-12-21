@@ -314,6 +314,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...(inativacaoDoDocumento(doc.inativa) ? { inativa: inativacaoDoDocumento(doc.inativa) as InativacaoDaEmpresa } : {}),
     ...relatoriosDoDocumento(doc.relatoriosDeLiquidacao),
     ...bandeirasDoDocumento(doc.bandeirasDoCartao),
+    ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
       ...(typeof doc.sciDesde === 'string' && COMPETENCIA.test(doc.sciDesde) ? { sciDesde: doc.sciDesde } : {}) } : {}),
@@ -351,6 +352,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.inativa ? { inativa: c.inativa } : {}),
     ...(c.relatoriosDeLiquidacao ? { relatoriosDeLiquidacao: c.relatoriosDeLiquidacao } : {}),
     ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
+    ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
     ...(c.manual && Object.keys(c.manual).length ? { manual: { ...c.manual } } : {}),
@@ -1182,6 +1184,50 @@ export function definirBandeiraDoCartao(c: CadastroDaEmpresa, bandeira: Bandeira
   const novas = BANDEIRAS_DO_CARTAO.map(b => b.id).filter(id => (id === bandeira ? marcada : atual.includes(id)));
   const nome = BANDEIRAS_DO_CARTAO.find(b => b.id === bandeira)?.nome || bandeira;
   return registrar({ ...c, bandeirasDoCartao: novas }, por, agora, 'Bandeiras da maquininha', nome + (marcada ? ': sim' : ': não'));
+}
+
+/** A conta contábil de cada bandeira, do documento (só as bandeiras conhecidas, só código de conta). */
+function contasDasBandeirasDoDocumento(v: unknown): Pick<CadastroDaEmpresa, 'contasDasBandeiras'> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  const contas: Partial<Record<BandeiraDoCartao, string>> = {};
+  for (const b of BANDEIRAS_DO_CARTAO) { const c = contaDaBandeiraLimpa(o[b.id]); if (c) contas[b.id] = c; }
+  return { contasDasBandeiras: contas };
+}
+
+/** O código da conta como a pessoa digitou, sem espaço; vazio se não parece conta (só dígitos, ponto, traço; até 30). */
+export function contaDaBandeiraLimpa(v: unknown): string {
+  const c = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
+  return /^[0-9][0-9.\-]{0,29}$/.test(c) ? c : '';
+}
+
+/**
+ * As bandeiras da maquininha e a conta de cada uma, de uma vez (a etapa Vendas no cartão, na primeira vez; Vitor, 21/12/2026).
+ * Só as bandeiras marcadas ficam com conta. Registra no histórico o que mudou.
+ */
+export function definirMaquininha(c: CadastroDaEmpresa, bandeiras: readonly BandeiraDoCartao[], contas: Partial<Record<BandeiraDoCartao, string>>, por: string, agora: Date): CadastroDaEmpresa {
+  const novas = BANDEIRAS_DO_CARTAO.map(b => b.id).filter(id => bandeiras.includes(id));
+  const novasContas: Partial<Record<BandeiraDoCartao, string>> = {};
+  for (const b of novas) { const conta = contaDaBandeiraLimpa(contas[b]); if (conta) novasContas[b] = conta; }
+  const antes = c.bandeirasDoCartao || [];
+  const contasAntes = c.contasDasBandeiras || {};
+  const igual = antes.length === novas.length && antes.every((b, i) => b === novas[i])
+    && BANDEIRAS_DO_CARTAO.every(b => (contasAntes[b.id] || '') === (novasContas[b.id] || ''));
+  if (igual) return c;
+  const detalhe = novas.length
+    ? novas.map(b => (BANDEIRAS_DO_CARTAO.find(x => x.id === b)?.nome || b) + (novasContas[b] ? ' (' + novasContas[b] + ')' : '')).join(', ')
+    : 'nenhuma';
+  return registrar({ ...c, bandeirasDoCartao: novas, contasDasBandeiras: novasContas }, por, agora, 'Bandeiras da maquininha', detalhe);
+}
+
+/** Troca a conta contábil de uma bandeira (o Cadastro da empresa). Registra no histórico. */
+export function definirContaDaBandeira(c: CadastroDaEmpresa, bandeira: BandeiraDoCartao, conta: string, por: string, agora: Date): CadastroDaEmpresa {
+  const nova = contaDaBandeiraLimpa(conta);
+  const contas = { ...(c.contasDasBandeiras || {}) };
+  if ((contas[bandeira] || '') === nova) return c;
+  if (nova) contas[bandeira] = nova; else delete contas[bandeira];
+  const nome = BANDEIRAS_DO_CARTAO.find(b => b.id === bandeira)?.nome || bandeira;
+  return registrar({ ...c, contasDasBandeiras: contas }, por, agora, 'Conta da bandeira', nome + ': ' + (nova || 'sem conta'));
 }
 
 /** A escolha do lembrete gravada no banco, conferida; a torta fica de fora (= como o escritório). */

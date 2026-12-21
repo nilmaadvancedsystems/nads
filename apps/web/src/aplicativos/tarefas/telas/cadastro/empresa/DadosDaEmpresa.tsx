@@ -9,7 +9,7 @@
 // Cada opção numa linha solta (ConfigLinha): o nome, a descrição curta e o controle à direita.
 import { empresas } from '@nads/core';
 import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LOGOS_BANDEIRAS, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNovidade } from '../../../../../comum/novidades';
 import { copiarTexto } from '../../dp/copiarTexto';
@@ -357,6 +357,18 @@ export function AreaDoClienteDaEmpresa({ rota }: { rota: string }) {
 }
 
 /** Contábil › Parâmetros: o que liga as etapas do Contábil. */
+/** A conta de uma bandeira: digita e grava ao sair do campo (ou Enter). */
+function ContaDaBandeira({ valor, rotulo, onSalvar }: { valor: string; rotulo: string; onSalvar: (v: string) => void }) {
+  const [texto, setTexto] = useState(valor);
+  useEffect(() => { setTexto(valor); }, [valor]);
+  const gravar = () => { if (texto.trim() !== valor) onSalvar(texto.trim()); };
+  return (
+    <input type="text" inputMode="numeric" autoComplete="off" placeholder="ex: 90657" aria-label={rotulo} style={{ width: 140 }}
+      value={texto} onChange={e => setTexto(e.target.value.replace(/[^0-9.-]/g, ''))} onBlur={gravar}
+      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+  );
+}
+
 export function ParametrosContabeis({ rota }: { rota: string }) {
   const vm = useDadosDaEmpresa(rota);
   const comBandeiras = useNovidade('bandeiras-no-cadastro');
@@ -405,6 +417,12 @@ export function ParametrosContabeis({ rota }: { rota: string }) {
             </div>
           </ConfigLinha>
         )}
+        {/* a conta de cada bandeira marcada (21/12/2026): a etapa Vendas no cartão pede na primeira vez e grava aqui */}
+        {comBandeiras && vm.vendeNoCartao === true && empresas.cadastro.BANDEIRAS_DO_CARTAO.filter(b => vm.bandeirasDoCartao.includes(b.id)).map(b => (
+          <ConfigLinha key={b.id} titulo={'Conta contábil da ' + b.nome}>
+            <ContaDaBandeira valor={vm.contasDasBandeiras[b.id] || ''} rotulo={'Conta contábil da ' + b.nome} onSalvar={v => vm.definirContaDaBandeira(b.id, v)} />
+          </ConfigLinha>
+        ))}
         {/* o Creditor (Vitor, 08/10/2026): a empresa recebe liquidação de cobrança do banco (CRÉD.LIQ.COBRANÇA) */}
         <ConfigLinha titulo="Liquidação de cobrança (Creditor)">
           {chave('credLiquidacao', 'Liquidação de cobrança')}

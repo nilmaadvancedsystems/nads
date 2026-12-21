@@ -279,6 +279,13 @@ export function useDadosDaEmpresa(rota: string) {
       const novo = empresas.cadastro.definirBandeiraDoCartao(c.cadastro, bandeira, marcada, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },
+    /** a conta contábil de cada bandeira (21/12/2026): a etapa Vendas no cartão usa esta, sem adivinhar pelo balancete */
+    contasDasBandeiras: c.cadastro.contasDasBandeiras || {},
+    definirContaDaBandeira(bandeira: empresas.cadastro.BandeiraDoCartao, conta: string) {
+      if (c.carregando) return;
+      const novo = empresas.cadastro.definirContaDaBandeira(c.cadastro, bandeira, conta, c.por, new Date());
+      if (novo !== c.cadastro) c.salvar(novo);
+    },
     /** o escritório emite nota de honorário para a empresa (Vitor, 07/10/2026): decide o que a etapa Honorários pede */
     emiteNotaHonorario: c.cadastro.emiteNotaHonorario ?? null,
     definirNotaDeHonorario(sim: boolean) {

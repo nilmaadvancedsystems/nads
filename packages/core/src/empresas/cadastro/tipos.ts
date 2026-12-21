@@ -237,6 +237,11 @@ export interface CadastroDaEmpresa {
    */
   bandeirasDoCartao?: BandeiraDoCartao[];
   /**
+   * A conta contábil de cada bandeira (Vitor, 21/12/2026: "pede ja o usuario para registrar as bandeiras e colocar a conta
+   * contabil... ao inves de tentar adivinhar no balancete"): a etapa Vendas no cartão pede na primeira vez e grava aqui.
+   */
+  contasDasBandeiras?: Partial<Record<BandeiraDoCartao, string>>;
+  /**
    * O escritório emite nota de honorário para a empresa? (Vitor, 07/10/2026.) Sim: a provisão chega pela nota (Fiscal) e a
    * etapa Honorários só confere o razão. Não: a pessoa importa o Extrato por cobrança e baixa os lançamentos para o
    * Alterdata. Sem = ainda não informado.

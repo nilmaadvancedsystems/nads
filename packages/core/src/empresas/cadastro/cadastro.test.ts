@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   avisoDaConta, bancosDoCadastroNa, buscarNoPlano, cadastroDoDocumento, cadastroVazio, compararPlanos, confirmarPontoDePartida,
-  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirBandeiraDoCartao, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaChequeEspecial, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
+  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirBandeiraDoCartao, definirContaDaBandeira, definirMaquininha, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaChequeEspecial, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
   bancosDoEntregasDoDocumento, bancosDoEntregasPorCodigo, contatosDoEntregasPorCodigo, contasDoEntregas, juntarComEntregas, sugestoesDoEntregas,
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
@@ -448,6 +448,19 @@ describe('os cartões da empresa (07/10/2026)', () => {
     expect(definirBandeiraDoCartao(c, 'cielo', true, 'Vitor', AGORA)).toBe(c);
     expect(cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(c), bandeirasDoCartao: ['getnet', 'x', 'cielo'] }).bandeirasDoCartao).toEqual(['cielo', 'getnet']);
     expect(definirBandeiraDoCartao(c, 'cielo', false, 'Vitor', AGORA).bandeirasDoCartao).toEqual(['getnet']);
+  });
+
+  it('a maquininha de uma vez, com a conta de cada bandeira (21/12/2026): só as marcadas ficam com conta; vai e volta do documento', () => {
+    const c = definirMaquininha(vazio(), ['getnet', 'cielo'], { cielo: ' 90657 ', getnet: '90658', stone: '90659' }, 'Vitor', AGORA);
+    expect(c.bandeirasDoCartao).toEqual(['cielo', 'getnet']);
+    expect(c.contasDasBandeiras).toEqual({ cielo: '90657', getnet: '90658' });
+    expect(c.historico[0]).toMatchObject({ acao: 'Bandeiras da maquininha', detalhe: 'Cielo (90657), Getnet (90658)' });
+    expect(definirMaquininha(c, ['cielo', 'getnet'], { cielo: '90657', getnet: '90658' }, 'Vitor', AGORA)).toBe(c);
+    const doc = cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(c), contasDasBandeiras: { ...c.contasDasBandeiras, x: '1', rede: 'abc' } });
+    expect(doc.contasDasBandeiras).toEqual({ cielo: '90657', getnet: '90658' });
+    const d = definirContaDaBandeira(c, 'getnet', '', 'Vitor', AGORA);
+    expect(d.contasDasBandeiras).toEqual({ cielo: '90657' });
+    expect(d.historico[0]).toMatchObject({ acao: 'Conta da bandeira', detalhe: 'Getnet: sem conta' });
   });
   it('a conta do cartão fica nas contas padrão, e o Creditor gravando as dele não a apaga', () => {
     const c = definirContaPadrao(vazio(), 'cartao', '21105', null, 'Vitor', AGORA);

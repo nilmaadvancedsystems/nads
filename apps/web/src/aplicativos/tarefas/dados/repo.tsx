@@ -561,12 +561,17 @@ export function useVendeNoCartao(nome: string | null, codigo: number | null): bo
   return repo.cadastro(nome, codigo).vendeNoCartao ?? null;
 }
 
-/** As bandeiras da maquininha no Cadastro (a etapa Vendas no cartão; Vitor, 21/12/2026): null = ainda carregando. */
-export function useBandeirasDoCartao(nome: string | null, codigo: number | null): readonly empresas.cadastro.BandeiraDoCartao[] | null {
+/** As bandeiras da maquininha e a conta contábil de cada uma no Cadastro (a etapa Vendas no cartão; 21/12/2026): null = carregando. */
+export function useMaquininhaDoCartao(nome: string | null, codigo: number | null): MaquininhaDoCartao | null {
   const repo = repoDoCadastro();
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   if (!nome || !repo.carregada(nome)) return null;
-  return repo.cadastro(nome, codigo).bandeirasDoCartao || [];
+  const c = repo.cadastro(nome, codigo);
+  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {} };
+}
+export interface MaquininhaDoCartao {
+  bandeiras: readonly empresas.cadastro.BandeiraDoCartao[];
+  contas: Partial<Record<empresas.cadastro.BandeiraDoCartao, string>>;
 }
 
 /** O Cadastro diz que a empresa recebe liquidação de cobrança no caixa (o Creditor)? (true, false ou null) */
