@@ -58,7 +58,7 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
           {vm.paginas.map(p => (
             <li key={p.id}>
               <button type="button" className={'anot-pagina' + (p.id === vm.aberta?.id ? ' on' : '')} onClick={() => vm.abrir(p.id)}>
-                {p.icone ? <span className="anot-pagina-emoji" aria-hidden>{p.icone}</span> : <Icone nome="fileText" width={16} height={16} className="anot-pagina-icone" />}
+                <Icone nome={p.icone || 'fileText'} width={16} height={16} className="anot-pagina-icone" />
                 <span className={'anot-pagina-nome' + (p.titulo.trim() ? '' : ' sem')}>{vm.nome(p)}</span>
                 <span className="anot-pagina-quando">{quando(p.atualizadoEm)}</span>
               </button>
@@ -125,7 +125,7 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
         {/* o ícone da página (como no Notion): grande em cima do título; sem ele, o "Adicionar ícone" aparece ao passar o mouse */}
         <div className="anot-cabeca">
           {p.icone
-            ? <button type="button" className="anot-icone-grande" onClick={() => setIcones(v => !v)} title="Trocar o ícone">{p.icone}</button>
+            ? <button type="button" className="anot-icone-grande" onClick={() => setIcones(v => !v)} title="Trocar o ícone" aria-label="Trocar o ícone"><Icone nome={p.icone} width={44} height={44} strokeWidth={1.5} /></button>
             : <button type="button" className="anot-por-icone" onClick={() => setIcones(v => !v)}><Icone nome="imagem" width={14} height={14} />Adicionar ícone</button>}
           {icones && <EscolherIcone atual={p.icone || ''} escolher={ic => { vm.mudarIcone(ic); setIcones(false); }} fechar={() => setIcones(false)} />}
         </div>
@@ -149,8 +149,8 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   );
 }
 
-/** o seletor do ícone da página: os emojis sugeridos e o Remover */
-function EscolherIcone({ atual, escolher, fechar }: { atual: string; escolher: (i: string) => void; fechar: () => void }) {
+/** o seletor do ícone da página: os ícones de traço do nads e o Remover */
+function EscolherIcone({ atual, escolher, fechar }: { atual: string; escolher: (i: an.IconeDaPagina | '') => void; fechar: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fora = (e: MouseEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) fechar(); };
@@ -167,7 +167,7 @@ function EscolherIcone({ atual, escolher, fechar }: { atual: string; escolher: (
       </div>
       <div className="anot-icones-grade">
         {an.ICONES_DA_PAGINA.map(ic => (
-          <button key={ic} type="button" className={'anot-icone-op' + (ic === atual ? ' on' : '')} onClick={() => escolher(ic)} aria-label={ic}>{ic}</button>
+          <button key={ic} type="button" className={'anot-icone-op' + (ic === atual ? ' on' : '')} onClick={() => escolher(ic)} aria-label={ic}><Icone nome={ic} width={18} height={18} /></button>
         ))}
       </div>
     </div>
@@ -311,7 +311,7 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
         <button key={it.tipo} type="button" role="menuitemradio" aria-checked={it.tipo === b.tipo} className="popover-item" onClick={fazer(() => vm.trocarTipo(b.id, it.tipo))}>
           <Quadradinho item={it} />
           <span className="popover-texto">{it.rotulo}</span>
-          {it.tipo === b.tipo ? <Icone nome="check" className="anot-atual" /> : it.atalho && <span className="anot-atalho">{it.atalho}</span>}
+          {it.tipo === b.tipo && <Icone nome="check" className="anot-atual" />}
         </button>
       ))}
       <hr className="popover-sep" />

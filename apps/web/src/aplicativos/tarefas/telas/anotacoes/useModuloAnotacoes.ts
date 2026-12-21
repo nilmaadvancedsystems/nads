@@ -185,7 +185,7 @@ export function useModuloAnotacoes() {
     numero: (i: number) => an.numeroDoItem(blocos, i),
     mudarTitulo: (titulo: string) => { mudar(p => ({ pagina: { ...p, titulo } }), true); },
     /** o ícone da página ('' tira) */
-    mudarIcone: (icone: string) => { mudar(p => { const n = { ...p }; if (icone) n.icone = icone; else delete n.icone; return { pagina: n }; }); },
+    mudarIcone: (icone: an.IconeDaPagina | '') => { mudar(p => { const n = { ...p }; if (icone) n.icone = icone; else delete n.icone; return { pagina: n }; }); },
     /** Ctrl+Z: volta um passo; false quando não há o que desfazer */
     desfazer: () => {
       const p = atual.current;

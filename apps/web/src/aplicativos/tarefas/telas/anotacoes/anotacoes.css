@@ -15,7 +15,8 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-janela-topo>svg{flex:none;color:var(--ink-muted);}
 .anot-janela-titulo{font-size:var(--fs-14);font-weight:600;}
 .anot-janela-sub{flex:1;min-width:0;font-size:var(--fs-12);color:var(--ink-muted);}
-.anot-janela *{overscroll-behavior:contain;}
+/* só nas áreas que rolam: no campo de texto (que também "rola") o contain prendia a roda do mouse e a página não descia */
+.anot-folha,.anot-paginas,.anot-menu{overscroll-behavior:contain;}
 
 .anot{flex:1;min-height:0;display:flex;flex-direction:column;}
 .anot > .alert{margin:8px 12px 0;}
@@ -28,6 +29,9 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-busca{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;background:var(--btn-hover);color:var(--ink-muted);}
 .anot-busca input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:var(--fs-13);padding:0;}
 .anot-busca input::placeholder{color:var(--ink-muted);}
+/* sem a borda verde de foco dos campos do nads: a busca é a faixa cinza, como no Notion */
+.anot-busca input,.anot-busca input:focus,.anot-busca input:focus-visible{border:0 !important;outline:none !important;box-shadow:none !important;background:none !important;height:auto;}
+.anot-busca:focus-within{box-shadow:inset 0 0 0 1px var(--border);}
 .anot-nova{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
 .anot-nova:hover{background:var(--btn-hover);color:var(--ink);}
 .anot-paginas{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:1px;}
@@ -92,7 +96,9 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-b-divisor .anot-alcas{top:0;}
 
 /* ---------------------------------- os menus do bloco (a caixa e os itens são os .popover do nads) ---------------------------------- */
-.anot-menu{top:calc(100% + 4px);left:0;width:280px;max-height:min(420px,60vh);overflow:auto;padding:6px;}
+.anot-menu{top:calc(100% + 4px);left:0;width:280px;max-height:min(420px,60vh);overflow:hidden auto;padding:6px;}
+/* fundo sólido nos menus da janela: o vidro do popover deixava o texto de trás aparecer */
+.anot-janela .popover,.popover.anot-mini{background:var(--surface);border:1px solid var(--border);border-radius:10px;}
 .anot-menu-barra{left:52px;top:calc(100% + 2px);}
 .anot-menu.acima{top:auto;bottom:calc(100% + 4px);}
 .anot-menu .popover-label{font-size:var(--fs-11);font-weight:500;padding:6px 8px 4px;}
@@ -103,7 +109,10 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-menu svg.anot-atual{width:14px;height:14px;color:var(--ink);}
 .anot-quadro{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
   color:var(--ink);font-size:var(--fs-14);font-weight:600;line-height:1;}
-.anot-menu:not(.anot-menu-barra) .anot-quadro{width:22px;height:22px;border-radius:4px;font-size:var(--fs-11);}
+/* no menu do bloco ("Transformar em"), como no Notion: a marca solta, em cinza, sem a caixinha em volta */
+.anot-menu:not(.anot-menu-barra) .anot-quadro{width:20px;height:20px;border:0;background:none;color:var(--ink-muted);font-size:var(--fs-12);}
+.anot-menu:not(.anot-menu-barra) .popover-item[aria-checked="true"]{color:var(--ink);font-weight:500;}
+.anot-menu:not(.anot-menu-barra) .popover-item[aria-checked="true"] .anot-quadro{color:var(--ink);}
 .anot-quadro-texto{font-size:var(--fs-16);font-weight:500;}
 .anot-quadro-lista,.anot-quadro-tarefa,.anot-quadro-citacao{font-size:var(--fs-16);font-weight:400;}
 .anot-menu:not(.anot-menu-barra) .anot-quadro-lista,.anot-menu:not(.anot-menu-barra) .anot-quadro-tarefa,.anot-menu:not(.anot-menu-barra) .anot-quadro-citacao,.anot-menu:not(.anot-menu-barra) .anot-quadro-texto{font-size:var(--fs-13);}
@@ -135,21 +144,23 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 
 /* ---------------------------------- as ideias do Notion (21/12/2026: "continua com todas as ideias do notion") ---------------------------------- */
 .anot-campo-caixa{flex:1;min-width:0;position:relative;}
-.anot-pagina-emoji{flex:none;width:16px;text-align:center;font-size:14px;line-height:1;}
 
 /* o ícone da página, grande em cima do título; sem ele, o "Adicionar ícone" só ao passar o mouse */
 .anot-cabeca{position:relative;min-height:24px;margin-bottom:4px;}
-.anot-icone-grande{display:block;padding:4px;margin:0 0 4px -4px;border:0;border-radius:8px;background:none;font-size:56px;line-height:1.1;cursor:pointer;}
+.anot-icone-grande{display:flex;align-items:center;justify-content:center;width:64px;height:64px;padding:0;margin:0 0 4px -6px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;}
 .anot-icone-grande:hover{background:var(--btn-hover);}
 .anot-por-icone{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;margin-left:-6px;border:0;border-radius:6px;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);cursor:pointer;opacity:0;transition:opacity .12s;}
 .anot-papel:hover .anot-por-icone,.anot-por-icone:focus-visible{opacity:1;}
 .anot-por-icone:hover{background:var(--btn-hover);color:var(--ink);}
-.anot-icones{top:calc(100% + 4px);left:0;width:340px;padding:8px;}
+.anot-janela .anot-por-icone:focus,.anot-janela .anot-icone-grande:focus,.anot-janela .anot-icone-op:focus{outline:none !important;box-shadow:none !important;}
+.anot-janela .anot-por-icone:focus-visible,.anot-janela .anot-icone-grande:focus-visible,.anot-janela .anot-icone-op:focus-visible{background:var(--btn-hover);}
+.anot-icones{top:calc(100% + 4px);left:0;width:348px;padding:8px;overflow:hidden;}
 .anot-icones-topo{display:flex;align-items:center;justify-content:space-between;}
 .anot-icones-remover{border:0;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-12);cursor:pointer;padding:4px 6px;border-radius:4px;}
 .anot-icones-remover:hover{background:var(--btn-hover);color:var(--ink);}
-.anot-icones-grade{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;}
-.anot-icone-op{display:flex;align-items:center;justify-content:center;height:32px;border:0;border-radius:6px;background:none;font-size:20px;cursor:pointer;}
+.anot-icones-grade{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;}
+.anot-icone-op{min-width:0;padding:0;display:flex;align-items:center;justify-content:center;height:34px;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
+.anot-icone-op:hover,.anot-icone-op.on{color:var(--ink);}
 .anot-icone-op:hover,.anot-icone-op.on{background:var(--btn-hover);}
 
 /* o bloco que abre e fecha: a setinha gira; aberto e vazio, o convite para escrever dentro */
@@ -201,8 +212,8 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-bloco[class*="anot-cor-"]:not([class*="anot-cor-fundo"]) .anot-campo,.anot-bloco[class*="anot-cor-"]:not([class*="anot-cor-fundo"]) .anot-marca{color:var(--anot-tinta);}
 .anot-bloco[class*="anot-cor-fundo"]{background:var(--anot-fundo);border-radius:4px;}
 /* os quadradinhos do menu da cor */
-.anot-cores{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:2px 6px 4px;}
-.anot-cor-op{display:flex;align-items:center;justify-content:center;height:24px;border:1px solid var(--border);border-radius:4px;background:var(--anot-fundo,none);color:var(--anot-tinta,var(--ink));font:inherit;font-size:var(--fs-12);font-weight:600;cursor:pointer;}
-.anot-cor-op:hover{outline:2px solid var(--btn-hover);}
-.anot-cor-op.on{outline:2px solid var(--ink-muted);}
+.anot-cores{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;padding:2px 6px 4px;}
+.anot-cor-op{min-width:0;padding:0;display:flex;align-items:center;justify-content:center;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--anot-fundo,none);color:var(--anot-tinta,var(--ink));font:inherit;font-size:var(--fs-12);font-weight:600;cursor:pointer;}
+.anot-cor-op:hover{border-color:var(--ink-muted);}
+.anot-cor-op.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);}
 .anot-menu{width:300px;}

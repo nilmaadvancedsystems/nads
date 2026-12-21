@@ -189,16 +189,18 @@ describe('Anotações: recuo, abre e fecha, arrastar, cor, ícone', () => {
     expect(moverPara(l, 'a', 'b', false)).toBeNull();
   });
   it('cor, ícone e os campos novos vão e voltam do banco', () => {
-    const p = { id: 'p', icone: '📌', titulo: 'T', criadoEm: 'c', atualizadoEm: 'a',
+    const p = { id: 'p', icone: 'alfinete' as const, titulo: 'T', criadoEm: 'c', atualizadoEm: 'a',
       blocos: [pintar(n('a', 'texto', 2), 'fundo-azul'), n('t', 'alternar', 0, { aberto: false })] };
     const s = banco(p);
-    expect(s.icone).toBe('📌');
+    expect(s.icone).toBe('alfinete');
     expect(s.blocos[0]).toEqual({ id: 'a', tipo: 'texto', texto: 'a', nivel: 2, cor: 'fundo-azul' });
     expect(s.blocos[1]).toMatchObject({ aberto: false });
     const volta = ler('p', s as unknown as Record<string, unknown>);
-    expect(volta.icone).toBe('📌');
+    expect(volta.icone).toBe('alfinete');
     expect(volta.blocos).toEqual(s.blocos);
     expect(ler('p', { blocos: [{ id: 'x', tipo: 'texto', texto: '', cor: 'neon', nivel: 99 }] }).blocos[0]).toEqual({ id: 'x', tipo: 'texto', texto: '', nivel: 6 });
     expect(pintar(s.blocos[0], null).cor).toBeUndefined();
+    // o emoji de antes (ou um nome que não é da lista) vira sem ícone
+    expect(ler('p', { icone: '📌', blocos: [] }).icone).toBeUndefined();
   });
 });

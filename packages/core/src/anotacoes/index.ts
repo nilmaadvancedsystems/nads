@@ -41,20 +41,24 @@ export interface Bloco {
 
 export interface PaginaDeRascunho {
   id: string;
-  /** o emoji da página (como o ícone do Notion); '' sem ícone */
-  icone?: string;
+  /** o ícone da página (como o do Notion), um de ICONES_DA_PAGINA; sem ícone, não existe */
+  icone?: IconeDaPagina;
   titulo: string;
   blocos: Bloco[];
   criadoEm: string;
   atualizadoEm: string;
 }
 
-/** os ícones que o seletor da página oferece */
-export const ICONES_DA_PAGINA: readonly string[] = [
-  '📝', '📌', '✅', '📋', '📅', '⏰', '💡', '⭐', '🔥', '🚩', '📎', '📁',
-  '📊', '💰', '🧾', '🏦', '📈', '📉', '🧮', '💼', '🏢', '👥', '📞', '✉️',
-  '🎯', '🧠', '🔍', '⚠️', '❗', '❓', '🔒', '🛠️', '🎄', '🎉', '☕', '🌱',
-];
+/** os ícones que o seletor da página oferece: os nomes dos ícones de traço do nads (21/12/2026, o dono: "pega icone nao emoji") */
+export const ICONES_DA_PAGINA = [
+  'fileText', 'checklist', 'calendar', 'clock', 'lampada', 'alfinete', 'alert', 'ajuda', 'alvo',
+  'pasta', 'arquivo', 'briefcase', 'predio', 'landmark', 'cifrao', 'dinheiro', 'recibo', 'comprovante',
+  'barChart', 'relatorio', 'equipe', 'usuario', 'telefone', 'envelope', 'mensagem', 'link', 'lock',
+  'wrench', 'trofeu', 'sino', 'zap', 'escudo', 'mapaPin', 'caminhao', 'folhas', 'list',
+] as const;
+export type IconeDaPagina = (typeof ICONES_DA_PAGINA)[number];
+/** o ícone guardado vale só se for um da lista (um nome velho ou estranho vira "sem ícone") */
+export const iconeValido = (v: unknown): IconeDaPagina | '' => ((ICONES_DA_PAGINA as readonly string[]).includes(v as string) ? (v as IconeDaPagina) : '');
 
 /** o teto de blocos por página (o documento do banco tem 1 MB; a regra confere o mesmo número) */
 export const MAX_BLOCOS = 2000;
@@ -421,7 +425,7 @@ export function lerPagina(id: string, v: Record<string, unknown>): PaginaDeRascu
     criadoEm: texto(v.criadoEm, 40),
     atualizadoEm: texto(v.atualizadoEm, 40) || texto(v.criadoEm, 40),
   };
-  const icone = texto(v.icone, 16);
+  const icone = iconeValido(v.icone);
   if (icone) p.icone = icone;
   return p;
 }
@@ -441,6 +445,6 @@ export function paraOBanco(p: PaginaDeRascunho): { titulo: string; icone?: strin
     criadoEm: p.criadoEm,
     atualizadoEm: p.atualizadoEm,
   };
-  if (p.icone) r.icone = p.icone.slice(0, 16);
+  if (iconeValido(p.icone)) r.icone = p.icone;
   return r;
 }

@@ -28,7 +28,7 @@ export function criarAnotacoesMemoria(): RepoAnotacoes {
   const b = an.novoBloco;
   const feita = (texto: string): an.Bloco => ({ ...b('tarefa', texto), feito: true });
   let lista: an.PaginaDeRascunho[] = [
-    { id: 'r1', icone: '📅', titulo: 'Fechamento de dezembro', criadoEm: haHoras(30), atualizadoEm: haHoras(1), blocos: [
+    { id: 'r1', icone: 'calendar', titulo: 'Fechamento de dezembro', criadoEm: haHoras(30), atualizadoEm: haHoras(1), blocos: [
       b('texto', 'O que falta antes do recesso.'),
       b('titulo2', 'Fiscal'),
       feita('PGDAS-D das empresas do Simples'),
