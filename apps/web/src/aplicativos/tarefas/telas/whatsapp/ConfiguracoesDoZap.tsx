@@ -138,7 +138,7 @@ export function ConfiguracoesDoZap({ vm, fechar, parte, setParte }: { vm: VmDosC
       <div key={parte} className="zap-painel-corpo zap-lista-nova">
         {parte ? <Conteudo parte={parte} vm={vm} /> : (
           <>
-            <div className="zap-cartao zap-config-eu"><FotoDoCliente foto="" /><span><b>{vm.nome}</b><small>O cliente vê este nome nas suas mensagens</small></span></div>
+            <div className="zap-cartao zap-config-eu"><FotoDoCliente foto={vm.minhaFoto} /><span><b>{vm.nome}</b><small>O cliente vê este nome nas suas mensagens</small></span></div>
             {[PARTES.slice(0, 4), PARTES.slice(4)].map((g, i) => (
               <div key={i} className="zap-cartao">{g.map(p => <button key={p.parte} type="button" className="zap-opcao zap-config-item" onClick={() => setParte(p.parte)}><span className="zap-config-icone"><IconeDoZap nome={p.icone} /></span><span>{p.nome}<small>{p.detalhe}</small></span><IconeDoZap nome="avancar" /></button>)}</div>
             ))}

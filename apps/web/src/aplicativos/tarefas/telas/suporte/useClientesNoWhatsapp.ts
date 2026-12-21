@@ -107,7 +107,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const operador = useOperador().operador;
   const { modal, toast } = useRetorno();
   // a equipe, para o protocolo (10/12/2026): quem cuida dele e para quem transferir
-  const equipe = useAcesso().equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, foto: u.fotoPerfil || '', setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
+  const acesso = useAcesso();
+  const equipe = acesso.equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, foto: u.fotoPerfil || '', setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
   // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026, e quem é Diretor, 18/12/2026): para os outros, nada é lido
   const emTeste = useNovidade('whatsapp');
   const desligadoNoBalao = useRepoPessoal().preferencia(PREFERENCIA_ZAP_NO_BALAO) === 'nao';
@@ -505,7 +506,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     editarUltima: () => { const m = aberta && [...aberta.mensagens].reverse().find(x => x.de === 'equipe' && x.wid && !x.midia && !robos.arquivoAntigo(x) && !x.apagada && !x.especial && Date.now() - Date.parse(x.em) < robos.EDITAR_ATE_MS); if (m?.wid) { setCitada(''); setAnexos([]); setEditando(m.wid); setTexto(m.texto); } },
     /** a última mensagem do cliente (Alt+R responde; Alt+8 favorita; Ctrl+Alt+D encaminha) */
     ultimaDoCliente: () => (aberta ? [...aberta.mensagens].reverse().find(x => x.de === 'cliente' && x.wid && !x.apagada)?.wid || '' : ''),
-    nome, prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
+    nome,
+    /** 21/12/2026 ("foto de perfil da pessoa"): a foto do perfil de quem está usando (a do canto do nads), nas Configurações */
+    minhaFoto: acesso.minhaFoto() || '',
+    prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
     fecharAviso: () => setFechados(v => [...v, ...porVer.map(marca)].slice(-200)),
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); trocarPara(id); },
     voltar: () => { if (aberta) ver([aberta]); trocarPara(''); },
