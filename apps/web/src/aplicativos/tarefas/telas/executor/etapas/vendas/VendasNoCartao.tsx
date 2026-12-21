@@ -22,7 +22,7 @@ import { useAbasDaEtapa, useEtapaAberta, useRequisitosDaEtapa } from '../context
 /** As contas de teste das bandeiras de teste (o ⚡ da primeira vez; nada vai para o banco). */
 const MAQUININHA_DE_TESTE: Maquininha = {
   bandeiras: BANDEIRAS_DE_TESTE, contas: { cielo: '90657', getnet: '90658' }, fiscal: { segmentos: ['comercio'] }, contasDeVendas: { comercio: '40101' },
-  taxas: '32032', caixa: '10101',
+  taxas: '32032', caixa: '10101', prestaServico: false,
 };
 
 /** Uma linha de conta da primeira vez: o título, o nome da conta no plano (ou o aviso de que não está) e a caixa do código. */
@@ -90,17 +90,19 @@ function PrimeiraVez({ atual, onTeste }: { atual: Maquininha; onTeste: (m: Maqui
             exemplo="90657" onMudar={v => vm.setConta(b.id, v)} />
         ))}
         {/* o segmento da empresa (o do Fiscal) e a conta de vendas de cada um (21/12/2026: "Peca para colocar as vendas em cada um deles") */}
-        <div className="cfg-linha">
-          <div className="cfg-linha-texto"><span className="cfg-linha-titulo">Segmento</span></div>
-          <div className="cfg-linha-controle">
-            <span className="cfg-chips">
-              {vm.segmentos.map(x => {
-                const on = vm.segmentoMarcado(x.id);
-                return <button key={x.id} type="button" className={'chip-f' + (on ? ' on' : '')} aria-pressed={on} onClick={() => vm.marcarSegmento(x.id)}>{x.rotulo}</button>;
-              })}
-            </span>
+        {vm.mostrarSegmento && (
+          <div className="cfg-linha">
+            <div className="cfg-linha-texto"><span className="cfg-linha-titulo">Segmento</span></div>
+            <div className="cfg-linha-controle">
+              <span className="cfg-chips">
+                {vm.segmentos.map(x => {
+                  const on = vm.segmentoMarcado(x.id);
+                  return <button key={x.id} type="button" className={'chip-f' + (on ? ' on' : '')} aria-pressed={on} onClick={() => vm.marcarSegmento(x.id)}>{x.rotulo}</button>;
+                })}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
         {vm.segmentosMarcados.map(x => (
           <LinhaDeConta key={x.id} titulo={'Conta de vendas · ' + x.rotulo} valor={vm.contaDeVendas(x.id)} nome={vm.nomeDaContaDeVendas(x.id)}
             temPlano={vm.temPlano} exemplo="40101" onMudar={v => vm.setContaDeVendas(x.id, v)} />

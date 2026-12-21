@@ -567,7 +567,7 @@ export function useMaquininhaDoCartao(nome: string | null, codigo: number | null
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   if (!nome || !repo.carregada(nome)) return null;
   const c = repo.cadastro(nome, codigo);
-  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {}, fiscal: c.fiscal, contasDeVendas: c.contasDeVendas || {}, taxas: c.contasDoCartao?.taxas || '', caixa: c.contasDoCartao?.caixa || '' };
+  return { bandeiras: c.bandeirasDoCartao || [], contas: c.contasDasBandeiras || {}, fiscal: c.fiscal, contasDeVendas: c.contasDeVendas || {}, taxas: c.contasDoCartao?.taxas || '', caixa: c.contasDoCartao?.caixa || '', prestaServico: c.prestaServico ?? null };
 }
 export interface MaquininhaDoCartao {
   bandeiras: readonly empresas.cadastro.BandeiraDoCartao[];
@@ -579,6 +579,8 @@ export interface MaquininhaDoCartao {
   /** a conta de taxas da maquininha e a do caixa (21/12/2026: tudo na primeira tela) */
   taxas: string;
   caixa: string;
+  /** a empresa presta serviços? (o do Cadastro; false tira o segmento Serviço) */
+  prestaServico: boolean | null;
 }
 
 /** O Cadastro diz que a empresa recebe liquidação de cobrança no caixa (o Creditor)? (true, false ou null) */

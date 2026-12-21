@@ -15,9 +15,13 @@ export type Maquininha = MaquininhaDoCartao;
 type Bandeira = empresas.cadastro.BandeiraDoCartao;
 type Segmento = empresas.cadastro.SegmentoFiscal;
 
-/** Os segmentos que valem (o do Cadastro ou o da planilha do Fiscal). */
+/** Os segmentos que valem (o do Cadastro ou o da planilha do Fiscal); sem o Serviço quando o Cadastro diz que a empresa não presta
+ * serviço (Vitor, 21/12/2026: "ela marcando que nao presta servico la em cima pode remover direto"). */
 export const segmentosDa = (m: Maquininha, codigo: number | null): Segmento[] =>
-  empresas.parametrosFiscaisQueValem(codigo, m.fiscal).valores.segmentos || [];
+  (empresas.parametrosFiscaisQueValem(codigo, m.fiscal).valores.segmentos || []).filter(x => !(x === 'servico' && m.prestaServico === false));
+
+/** Os segmentos que a pessoa pode marcar (sem o Serviço quando a empresa não presta serviço). */
+const segmentosPossiveis = (m: Maquininha) => empresas.cadastro.SEGMENTOS_FISCAIS.filter(x => !(x.id === 'servico' && m.prestaServico === false));
 
 /**
  * Tem tudo para a etapa: ao menos uma bandeira com a conta, a conta de vendas de cada segmento (ao menos um), a de taxas e a do
@@ -97,7 +101,10 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
     nomeDaConta: (b: Bandeira) => { const c = (contas[b] || '').trim(); return c ? nomes.get(c) ?? null : null; },
     temPlano: nomes.size > 0,
     /** os segmentos (o Segmento do Fiscal) e a conta de vendas de cada um */
-    segmentos: empresas.cadastro.SEGMENTOS_FISCAIS,
+    segmentos: segmentosPossiveis(atual),
+    // a linha Segmento só quando o Cadastro não diz um só (Vitor, 21/12/2026: "isso so se na empresa tiver mais de um no cadastro"):
+    // com um, ele vale direto; sem nenhum, a pessoa escolhe; com mais de um, escolhe entre os do Cadastro
+    mostrarSegmento: segmentosDeAntes.length !== 1,
     segmentoMarcado: (x: Segmento) => segmentos.includes(x),
     marcarSegmento(x: Segmento) { setSegmentos(l => (l.includes(x) ? l.filter(y => y !== x) : [...l, x])); },
     segmentosMarcados,
