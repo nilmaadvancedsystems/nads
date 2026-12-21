@@ -10,7 +10,13 @@ import { AndamentoDaLeitura, type Andamento } from './AndamentoDaLeitura';
 import { aquecerLeitor, fecharLeitor } from './leitorForaDaTela';
 import { etapas, type Etapa, type IdEtapa } from './navegacao';
 
-export interface ArquivoExtrato { id: number; nome: string; tamanho: number; transacoes: cz.Transacao[] }
+export interface ArquivoExtrato {
+  id: number; nome: string; tamanho: number; transacoes: cz.Transacao[];
+  /** o mês em que subiu (a grade dos meses; 21/12/2026) */
+  mes?: string;
+  /** a cópia no Drive (a grade dos meses): subindo, guardada ou não foi */
+  drive?: 'subindo' | 'pronto' | 'erro';
+}
 export interface DadosBandeira { arquivos: ArquivoExtrato[]; conta: string }
 export interface ArquivoVendas { nome: string; tamanho: number; vendas: cz.Venda[]; meses: cz.MesContagem[] }
 export interface ContasTela { vendas: string; taxas: string; caixaPadrao: boolean | null; caixa: string }

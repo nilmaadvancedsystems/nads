@@ -14,6 +14,7 @@ import { Arquivos } from '../../../../etapas/conciliadorzinho/telas/arquivos/Arq
 import { Bandeiras } from '../../../../etapas/conciliadorzinho/telas/bandeiras/Bandeiras';
 import { Contas } from '../../../../etapas/conciliadorzinho/telas/contas/Contas';
 import { Extrato } from '../../../../etapas/conciliadorzinho/telas/extrato/Extrato';
+import { ExtratosDasBandeiras } from '../../../../etapas/conciliadorzinho/telas/extratos/ExtratosDasBandeiras';
 import { Notas } from '../../../../etapas/conciliadorzinho/telas/notas/Notas';
 import { Totais } from '../../../../etapas/conciliadorzinho/telas/totais/Totais';
 import { useAbasDaEtapa, useEtapaAberta, useRequisitosDaEtapa } from '../contexto';
@@ -108,6 +109,7 @@ function Tela({ contas }: { contas?: Maquininha['contas'] }) {
   if (atual.bandeira) return <Extrato key={atual.bandeira} bandeira={atual.bandeira} />;
   switch (atual.id) {
     case 'bandeiras': return <Bandeiras />;
+    case 'extratos': return <ExtratosDasBandeiras />;
     case 'notas': return <Notas />;
     case 'contas': return <Contas />;
     case 'totais': return <Totais />;

@@ -4,7 +4,7 @@
 import { conciliadorzinho as cz } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 
-export type IdEtapa = 'bandeiras' | `extrato-${cz.IdBandeira}` | 'notas' | 'contas' | 'totais' | 'arquivos';
+export type IdEtapa = 'bandeiras' | `extrato-${cz.IdBandeira}` | 'extratos' | 'notas' | 'contas' | 'totais' | 'arquivos';
 
 export interface Etapa { id: IdEtapa; rotulo: string; titulo: string; icone: NomeIcone; grupo: number; bandeira?: cz.IdBandeira }
 
@@ -12,7 +12,11 @@ export interface Etapa { id: IdEtapa; rotulo: string; titulo: string; icone: Nom
 export function etapas(bandeiras: cz.IdBandeira[], comEscolha = true): Etapa[] {
   return [
     ...(comEscolha ? [{ id: 'bandeiras' as IdEtapa, rotulo: 'Bandeiras', titulo: 'Bandeiras', icone: 'cartao' as NomeIcone, grupo: 1 }] : []),
-    ...bandeiras.map(b => ({ id: ('extrato-' + b) as IdEtapa, rotulo: cz.bandeira(b).rotulo, titulo: 'Extrato da ' + cz.bandeira(b).rotulo, icone: 'fileText' as NomeIcone, grupo: 2, bandeira: b })),
+    // com as bandeiras do Cadastro, os extratos de todas numa página, mês a mês, como os bancos na Importação (Vitor, 21/12/2026:
+    // "deixa formato banco, que aparece mes a mes e que arquiva no drive... varias bandeiras na mesma pagina")
+    ...(comEscolha
+      ? bandeiras.map(b => ({ id: ('extrato-' + b) as IdEtapa, rotulo: cz.bandeira(b).rotulo, titulo: 'Extrato da ' + cz.bandeira(b).rotulo, icone: 'fileText' as NomeIcone, grupo: 2, bandeira: b }))
+      : [{ id: 'extratos' as IdEtapa, rotulo: 'Extratos', titulo: 'Extratos das maquininhas', icone: 'fileText' as NomeIcone, grupo: 2 }]),
     { id: 'notas', rotulo: 'Notas fiscais', titulo: 'Notas fiscais', icone: 'fileText', grupo: 3 },
     { id: 'contas', rotulo: 'Contas contábeis', titulo: 'Contas contábeis', icone: 'hash', grupo: 3 },
     { id: 'totais', rotulo: 'Totais', titulo: 'Conferência dos totais', icone: 'scale', grupo: 4 },
