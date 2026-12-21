@@ -122,7 +122,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   const ontem = agora - 26 * 3600000, doDp = { uid: uidDe('Sávio'), nome: 'Sávio' };
   conversas = conversas.map(c => ({
     ...c, atendimento: r.comPedido(r.atendimentoAberto('2026-000123', 'fiscal', doSetor('fiscal'), new Date(agora - 600000)), ['DAS de novembro (valor e vencimento)', 'Por que o imposto deste mês veio mais alto que o anterior']),
-    atendimentos: [r.atendimentoEncerrado(r.atendimentoAceito(r.atendimentoAberto('2026-000122', 'dp', [doDp.uid], new Date(ontem)), doDp, new Date(ontem)), new Date(ontem + 600000), 'Sávio', 'equipe')],
+    // 21/12/2026: um encerrado com nota de passagem e a nota do cliente, para o painel Protocolos e notas
+    atendimentos: [{ ...r.atendimentoEncerrado(r.atendimentoAceito(r.atendimentoEncaminhado(r.comPedido(r.atendimentoAberto('2026-000122', 'fiscal', doSetor('fiscal'), new Date(ontem)), ['2ª via da guia do FGTS de novembro']), 'dp', [doDp.uid], new Date(ontem + 120000), 'Ana', { nota: 'Quer a 2ª via do FGTS de novembro; prometi até amanhã cedo' }), doDp, new Date(ontem + 180000)), new Date(ontem + 600000), 'Sávio', 'equipe'), nota: 5, comentario: 'Muito rápido, obrigado!' }],
     mensagens: [{ de: 'cliente' as const, texto: 'Preciso do recibo de férias do funcionário.', em: new Date(ontem).toISOString(), wid: 'dp1' }, { de: 'equipe' as const, texto: 'Segue o recibo de férias.', em: new Date(ontem + 60000).toISOString(), wid: 'dp2', por: 'Sávio', uid: doDp.uid }, ...c.mensagens],
   }));
   const felipe = { uid: uidDe('Felipe'), nome: 'Felipe' };

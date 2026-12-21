@@ -32,7 +32,7 @@ export interface ListaDeConversas { id: string; nome: string; conversas: string[
 /** as cores do balão das minhas mensagens (a cor fica no CSS, .balao-<id>) */
 export const BALOES = [{ id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'cinza', nome: 'cinza' }, { id: 'roxo', nome: 'roxo' }, { id: 'rosa', nome: 'rosa' }, { id: 'laranja', nome: 'laranja' }] as const;
 /** o painel da direita, como no WhatsApp Web */
-export type PainelDaConversa = '' | 'dados' | 'pesquisa' | 'mensagem';
+export type PainelDaConversa = '' | 'dados' | 'pesquisa' | 'mensagem' | 'protocolos';
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const valida = (iso: string) => Number.isFinite(Date.parse(iso));
@@ -536,8 +536,15 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       } : null,
       /** o atendimento frequente (21/12/2026): o setor e quem cuida; null = desligado */
       frequente: aberta.frequente ? { setor: aberta.frequente.setor, nomeDoSetor: robos.NOME_DO_SETOR[aberta.frequente.setor], pessoa: aberta.frequente.pessoa ? nomeDe(aberta.frequente.pessoa) : '' } : null,
-      /** os protocolos encerrados, do mais novo ao mais velho (o atual encerrado vem primeiro) */
-      encerrados: [...(aberta.atendimento?.status === 'encerrado' ? [aberta.atendimento] : []), ...aberta.atendimentos].map(a => ({ protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], dia: dia(a.encerradoEm || a.abertoEm), nota: a.nota || 0, semResposta: a.motivo === 'sem-resposta', naoConcluido: a.resultado === 'nao-concluido', motivoDaEquipe: robos.porQueParaAEquipe(a) })),
+      /**
+       * os protocolos e as notas de passagem num lugar só (21/12/2026, o dono: "não tem onde ficar salvo as notas nem os
+       * protocolos de fácil acesso"): o aberto primeiro; `ancora`, a mensagem de quando abriu (o clique leva até ela)
+       */
+      protocolos: robos.historicoDosProtocolos([...(aberta.atendimento ? [aberta.atendimento] : []), ...aberta.atendimentos], nomeDe).map(p => {
+        const antes = aberta.mensagens.filter(m => m.em <= p.abertoEm);
+        const m = antes[antes.length - 1] || aberta.mensagens.find(x => x.em > p.abertoEm);
+        return { ...p, desde: dia(p.abertoEm) + ' ' + hora(p.abertoEm), ate: p.encerradoEm ? dia(p.encerradoEm) : '', ancora: m ? m.em + '|' + (m.wid || '') : '', notas: p.notas.map(n => ({ ...n, dia: dia(n.em) + ' ' + hora(n.em) })) };
+      }),
       // (18/12/2026) no título vai o contato; aqui o número e a empresa (ou as empresas do número), no formato normal
       detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].map(nomeNormal).join(', ') : contatoDaConversa(aberta) && empresaDaConversa(aberta)].filter(Boolean).join(' · '),
       /** as que têm o texto da pesquisa, da mais nova para a mais velha */

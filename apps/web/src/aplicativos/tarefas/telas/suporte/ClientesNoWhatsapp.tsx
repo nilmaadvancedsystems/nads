@@ -268,6 +268,7 @@ function DadosDoContato({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
             : <div key={e.codigo} className="zap-opcao"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></div>)}</>}
           <hr />
           <button type="button" className="zap-opcao" onClick={() => setParte('midia')}><IconeDoZap nome="midia" /><span>Mídia, links e docs</span><small>{c.midias.length + c.links.length}</small></button>
+          {!c.grupo && <button type="button" className="zap-opcao" onClick={() => vm.setPainel('protocolos')}><IconeDoZap nome="documento" /><span>Protocolos e notas</span><small>{c.protocolos.length || ''}</small></button>}
           <button type="button" className="zap-opcao" onClick={() => setParte('estrelas')}><IconeDoZap nome="estrela" /><span>Mensagens favoritas</span><small>{c.estrelas.length || ''}</small></button>
           <div className="zap-opcao"><IconeDoZap nome="sino" /><span>Silenciar notificações</span><Interruptor ligado={c.silenciada} onMudar={() => vm.silenciar()} rotulo="Silenciar notificações" /></div>
           <hr />
@@ -301,6 +302,32 @@ function PesquisaNaConversa({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   );
 }
 
+/**
+ * Os protocolos da conversa e as notas de passagem (21/12/2026, o dono: "não tem onde ficar salvo as notas nem os protocolos de
+ * fácil acesso"): o aberto primeiro, depois os encerrados; o clique no número leva à mensagem de quando abriu.
+ */
+function ProtocolosDaConversa({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  return (
+    <div className="zap-painel">
+      <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={() => vm.setPainel('')} /><span className="zap-painel-titulo">Protocolos e notas</span></header>
+      <div className="zap-painel-corpo zap-protocolos">
+        {!c.protocolos.length && <p className="zap-vazio">Nenhum protocolo com {c.empresa} ainda.</p>}
+        {c.protocolos.map(p => (
+          <section key={p.protocolo} className={'zap-protocolo' + (p.aberto ? ' aberto' : '')}>
+            <button type="button" className="zap-protocolo-topo" disabled={!p.ancora} title="Ir para a conversa de quando abriu" onClick={() => irAte(p.ancora)}>
+              <b>nº {p.protocolo}</b><small>{p.nome} · {p.desde}{p.ate && ' → ' + p.ate}</small>
+              <span className="zap-protocolo-situacao">{p.situacao}{p.avaliacao > 0 && ' · ' + '★'.repeat(p.avaliacao)}</span>
+            </button>
+            {p.pedido.length > 0 && <ul className="zap-protocolo-pedido">{p.pedido.map(i => <li key={i}>{i}</li>)}</ul>}
+            {p.notas.map(n => <p key={n.em + n.texto} className="zap-protocolo-nota"><small>{n.devolvido ? 'Devolvido por ' : 'Nota de '}{n.por} · {n.dia}</small>{n.texto}</p>)}
+            {p.comentario && <p className="zap-protocolo-nota"><small>Comentário do cliente</small>{p.comentario}</p>}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** os Dados da mensagem: quando chegou ao cliente e quando ele leu */
 function DadosDaMensagem({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const m = c.mensagens.find(x => x.ancora === vm.daMensagem);
@@ -323,6 +350,7 @@ export function PainelDoZap({ vm }: { vm: VmDosClientes }) {
   if (vm.contato) return <FormDoContato vm={vm} />;
   if (!vm.aberta || !vm.painel) return null;
   if (vm.painel === 'mensagem') return <DadosDaMensagem vm={vm} c={vm.aberta} />;
+  if (vm.painel === 'protocolos') return <ProtocolosDaConversa vm={vm} c={vm.aberta} />;
   return vm.painel === 'pesquisa' ? <PesquisaNaConversa vm={vm} c={vm.aberta} /> : <DadosDoContato key={vm.aberta.id} vm={vm} c={vm.aberta} />;
 }
 
@@ -428,6 +456,7 @@ function ItensDaConversa({ vm, c, fazer }: { vm: VmDosClientes; c: Aberta; fazer
     <>
       <ItemDoMenu icone="info" onClick={fazer(() => vm.setPainel('dados'))}>{c.grupo ? 'Dados do grupo' : 'Dados do contato'}</ItemDoMenu>
       <ItemDoMenu icone="lupa" onClick={fazer(() => vm.setPainel('pesquisa'))}>Pesquisar</ItemDoMenu>
+      {!c.grupo && <ItemDoMenu icone="documento" onClick={fazer(() => vm.setPainel('protocolos'))}>Protocolos e notas</ItemDoMenu>}
       <ItemDoMenu icone="selecionar" onClick={fazer(vm.selecionar)}>Selecionar mensagens</ItemDoMenu>
       <ItemDoMenu icone={c.silenciada ? 'sino' : 'mudo'} onClick={fazer(vm.silenciar)}>{c.silenciada ? 'Ativar notificações' : 'Silenciar notificações'}</ItemDoMenu>
       <ItemDoMenu icone="fixar" onClick={fazer(vm.fixar)}>{c.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>

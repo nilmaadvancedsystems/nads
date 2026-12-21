@@ -7173,6 +7173,17 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-achados{flex:1;min-height:0;overflow:auto;padding:0 10px 12px;scrollbar-width:thin;}
 .zap-achado{width:100%;display:flex;flex-direction:column;gap:4px;padding:12px;border:0;border-radius:12px;background:none;color:var(--zap-fraca);text-align:left;overflow-wrap:anywhere;cursor:pointer;}
 .zap-achado:hover{background:var(--zap-toque);}
+/* Protocolos e notas (21/12/2026): um cartão por protocolo, o aberto com a borda verde */
+.zap-protocolos{display:flex;flex-direction:column;gap:10px;padding:12px;}
+.zap-protocolo{border:1px solid var(--zap-linha,rgba(0,0,0,.1));border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
+.zap-protocolo.aberto{border-color:var(--zap-verde);}
+.zap-protocolo-topo{display:flex;flex-direction:column;gap:2px;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;}
+.zap-protocolo-topo:disabled{cursor:default;}
+.zap-protocolo-topo:not(:disabled):hover b{text-decoration:underline;}
+.zap-protocolo-topo small,.zap-protocolo-nota small{color:var(--zap-fraca);font-size:12.5px;}
+.zap-protocolo-situacao{font-size:13px;}
+.zap-protocolo-pedido{margin:0;padding-left:18px;font-size:13.5px;}
+.zap-protocolo-nota{margin:0;padding:6px 8px;border-radius:8px;background:var(--zap-toque);font-size:13.5px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;white-space:pre-wrap;}
 .zap-achado small{font-size:12.5px;}
 .zap-achado svg{margin-right:4px;vertical-align:-1px;}
 .zap-achado b{color:var(--zap-verde);}

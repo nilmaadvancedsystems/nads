@@ -447,6 +447,48 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
   })).sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0));
 }
 
+/** um protocolo da conversa no painel "Protocolos e notas" */
+export interface ProtocoloNoHistorico {
+  protocolo: string;
+  /** "Contábil · Felipe" */
+  nome: string;
+  aberto: boolean;
+  abertoEm: string;
+  encerradoEm: string;
+  /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
+  situacao: string;
+  pedido: string[];
+  /** as notas de passagem e os motivos de devolução, do mais velho ao mais novo */
+  notas: { em: string; por: string; texto: string; devolvido: boolean }[];
+  /** a pesquisa de satisfação (0 = sem nota) */
+  avaliacao: number;
+  comentario: string;
+}
+
+/**
+ * Os protocolos da conversa num lugar só (21/12/2026, o dono: "não tem onde ficar salvo as notas nem os protocolos de fácil
+ * acesso"): o aberto primeiro, depois os encerrados do mais novo ao mais velho, cada um com o pedido, as notas de passagem (que
+ * ficam nos passos depois do Aceitar ou do Ciente) e a nota do cliente. Só com o que já vem na conversa: nada a mais no banco.
+ */
+export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProtocolo[], nomeDe: (uid: string) => string): ProtocoloNoHistorico[] {
+  const vistos = new Set<string>();
+  const autor = (por: string) => (por === 'robô' || !por ? 'Corujinha' : nomeCurto(por) || por);
+  return [...atendimentos]
+    .sort((x, y) => (x.status === 'aberto' ? -1 : 0) - (y.status === 'aberto' ? -1 : 0) || (x.abertoEm < y.abertoEm ? 1 : x.abertoEm > y.abertoEm ? -1 : 0))
+    .filter(a => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo))
+    .map(a => {
+      const porQue = porQueParaAEquipe(a);
+      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : 'Concluído';
+      const notas = a.passos.filter(p => !!p.nota && (p.tipo === 'encaminhado' || p.tipo === 'devolvido')).map(p => ({ em: p.em, por: autor(p.por), texto: p.nota || '', devolvido: p.tipo === 'devolvido' }));
+      // a nota ainda presa no alto que não chegou aos passos (os primeiros, antes do passo levar a nota)
+      if (a.passagem && !notas.some(n => n.texto === a.passagem?.nota)) notas.push({ em: a.passagem.em, por: autor(a.passagem.por), texto: a.passagem.nota, devolvido: !!a.passagem.devolvido });
+      return {
+        protocolo: a.protocolo, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm, encerradoEm: a.encerradoEm || '',
+        situacao, pedido: a.pedido || [], notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
+      };
+    });
+}
+
 /** O cliente avisado de que a pessoa aceitou o atendimento. */
 export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
   '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';

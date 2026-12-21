@@ -267,4 +267,24 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect([A.chefesDoSetor(equipe, 'contabil'), A.chefesDoSetor(equipe, 'fiscal')]).toEqual([['c'], []]);
     expect([A.filaDoSetor(equipe, 'contabil'), A.filaDoSetor(equipe, 'dp')]).toEqual([['c', 'f'], ['c']]);
   });
+  it('os protocolos e as notas num lugar só (21/12/2026): o aberto primeiro, as notas de passagem ficam depois do Aceitar', () => {
+    const t0 = new Date('2026-12-20T13:00:00Z');
+    const nomeDe = (u: string) => ({ u1: 'Felipe Souza', u2: 'Ana' } as Record<string, string>)[u] || '';
+    const velho = P.atendimentoEncerrado({ ...P.atendimentoAberto('2026-000010', 'fiscal', ['u2'], t0), pedido: ['Guia do DAS'] }, new Date(t0.getTime() + 60000), 'Ana', 'equipe');
+    const semConcluir = P.atendimentoEncerrado(P.atendimentoAberto('2026-000011', 'dp', ['u2'], new Date(t0.getTime() + 120000)), new Date(t0.getTime() + 180000), 'Ana', 'equipe', { resultado: 'nao-concluido', porQue: 'documento' });
+    const aberto = P.atendimentoAberto('2026-000012', 'fiscal', ['u2'], new Date(t0.getTime() + 240000));
+    const passado = P.atendimentoEncaminhado(aberto, 'contabil', ['u1'], new Date(t0.getTime() + 300000), 'Ana Souza', { nota: 'Quer o balanço até sexta' });
+    const aceito = P.atendimentoAceito(passado, { uid: 'u1', nome: 'Felipe Souza' }, new Date(t0.getTime() + 360000));
+    expect(aceito.passagem).toBeUndefined();
+    const h = P.historicoDosProtocolos([{ ...velho, nota: 5, comentario: 'rápido' }, semConcluir, aceito], nomeDe);
+    expect(h.map(x => [x.protocolo, x.situacao, x.nome])).toEqual([
+      ['2026-000012', 'Em aberto', 'Contábil · Felipe'],
+      ['2026-000011', 'Sem concluir: Faltou documento do cliente', 'DP · Ana'],
+      ['2026-000010', 'Concluído', 'Fiscal · Ana'],
+    ]);
+    expect(h[0].notas).toEqual([{ em: '2026-12-20T13:05:00.000Z', por: 'Ana', texto: 'Quer o balanço até sexta', devolvido: false }]);
+    expect([h[2].pedido, h[2].avaliacao, h[2].comentario]).toEqual([['Guia do DAS'], 5, 'rápido']);
+    // o mesmo número duas vezes (o atual também guardado nos antigos) aparece uma vez só
+    expect(P.historicoDosProtocolos([velho, velho], nomeDe)).toHaveLength(1);
+  });
 });
