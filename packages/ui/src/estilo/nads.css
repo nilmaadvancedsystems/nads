@@ -7333,6 +7333,7 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-letras{flex:none;display:flex;gap:4px;padding:4px;border-radius:999px;background:light-dark(#f6f5f4,#202222);}
 .zap-letras button{flex:1;height:40px;border:0;border-radius:999px;background:none;color:inherit;cursor:pointer;}
 .zap .zap-letras .letra-pequena{font-size:13px;}.zap .zap-letras .letra-media{font-size:15px;}.zap .zap-letras .letra-grande{font-size:18px;}
+.zap-cartao .zap-toques{margin:6px 12px 10px;}
 .zap-letras button[aria-pressed="true"]{background:#21c063;color:#0a0a0a;}
 .papel-verde{--zap-conversa:light-dark(#dcefe0,#10241b);}
 .papel-azul{--zap-conversa:light-dark(#dbe9f5,#111f2e);}

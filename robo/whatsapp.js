@@ -570,7 +570,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
-  // toda mensagem com o nome "NADS (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
+  // toda mensagem com o nome "Corujinha (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)

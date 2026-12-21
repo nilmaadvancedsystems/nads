@@ -12,7 +12,8 @@ export function salvarLink(url: string, nome: string): void {
  * O toque da mensagem nova; o navegador só deixa depois do primeiro clique na página. 21/12/2026 ("quero o som da notificação
  * como no WhatsApp"): dois "plins" curtos e redondos, subindo, como o do WhatsApp (feito aqui, não o arquivo de som deles).
  */
-export function tocarAviso(): void {
+export function tocarAviso(tipo: 'zap' | 'coruja' = 'zap'): void {
+  if (tipo === 'coruja') { tocarCoruja(); return; }
   const c = new AudioContext(), t = c.currentTime;
   const filtro = c.createBiquadFilter();
   filtro.type = 'lowpass'; filtro.frequency.value = 3200;
@@ -31,6 +32,36 @@ export function tocarAviso(): void {
   };
   plin(1046.5, 0, 0.16);
   plin(1568, 0.085, 0.13).onended = () => { void c.close(); };
+}
+
+/**
+ * 21/12/2026 ("coloca o barulho de uma coruja como opção"): o "hu-huuu" da coruja, grave e redondo; o primeiro curto e o
+ * segundo comprido, caindo um pouco no fim, com um tremido leve (feito aqui, sem arquivo de som)
+ */
+function tocarCoruja(): void {
+  const c = new AudioContext(), t = c.currentTime;
+  const filtro = c.createBiquadFilter();
+  filtro.type = 'lowpass'; filtro.frequency.value = 1100;
+  filtro.connect(c.destination);
+  const hu = (em: number, dura: number, de: number, ate: number, volume: number) => {
+    const o = c.createOscillator(), g = c.createGain(), tremido = c.createOscillator(), forca = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(de, t + em);
+    o.frequency.linearRampToValueAtTime(de * 1.04, t + em + dura * 0.3);
+    o.frequency.exponentialRampToValueAtTime(ate, t + em + dura);
+    tremido.frequency.value = 7; forca.gain.value = 5;
+    tremido.connect(forca).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t + em);
+    g.gain.exponentialRampToValueAtTime(volume, t + em + 0.06);
+    g.gain.setValueAtTime(volume, t + em + dura * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + em + dura);
+    o.connect(g).connect(filtro);
+    o.start(t + em); tremido.start(t + em);
+    o.stop(t + em + dura + 0.02); tremido.stop(t + em + dura + 0.02);
+    return o;
+  };
+  hu(0, 0.22, 420, 400, 0.22);
+  hu(0.32, 0.6, 430, 360, 0.24).onended = () => { void c.close(); };
 }
 
 /** a conversa exportada, num arquivo de texto */

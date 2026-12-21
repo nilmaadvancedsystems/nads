@@ -9,7 +9,7 @@ import { BaseDaIa } from './BaseDaIa';
 import { BotaoDoZap, FotoDoCliente } from '../suporte/BasicosDoZap';
 import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
 import { limparAtalho, MAX_ATALHO, MAX_RESPOSTAS, MAX_TEXTO_DA_RESPOSTA } from '../suporte/respostasRapidas';
-import { BALOES, classesDoZap, PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
+import { BALOES, classesDoZap, PAPEIS, type TipoDeToque, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
 export type ParteDaConfig = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'saber' | 'atalhos' | 'ajuda';
 type Parte = ParteDaConfig;
@@ -25,6 +25,7 @@ const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; de
   { parte: 'ajuda', icone: 'ajuda', nome: 'Ajuda', detalhe: 'Como funciona no nads' },
 ];
 const LETRAS = [{ valor: 'pequena', rotulo: 'Pequena' }, { valor: 'media', rotulo: 'Média' }, { valor: 'grande', rotulo: 'Grande' }] as const;
+const TOQUES: { valor: TipoDeToque; rotulo: string }[] = [{ valor: 'zap', rotulo: 'WhatsApp' }, { valor: 'coruja', rotulo: 'Coruja' }];
 const ATALHOS: readonly (readonly [string, string])[] = [
   ['Nova conversa', 'Ctrl Alt N'], ['Pesquisar conversa', 'Ctrl Alt /'], ['Pesquisar na conversa', 'Ctrl Shift F'], ['Próxima conversa', 'Ctrl Alt Shift ]'], ['Conversa anterior', 'Ctrl Alt Shift ['],
   ['Fechar conversa', 'Esc'], ['Marcar como não lida', 'Ctrl Alt Shift U'], ['Silenciar', 'Ctrl Alt Shift M'], ['Arquivar conversa', 'Ctrl Alt Shift E'], ['Fixar conversa', 'Ctrl Alt Shift P'],
@@ -100,8 +101,12 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
         <Chave nome="Avisos de mensagem" detalhe="No canto da tela, quando um cliente espera você" ligado={prefs.avisos} mudar={() => mudarPrefs({ avisos: !prefs.avisos })} />
         {prefs.avisos && <><Chave nome="Mostrar o texto" detalhe="Desligado, aparece só o nome do cliente" ligado={prefs.previa} mudar={() => mudarPrefs({ previa: !prefs.previa })} />
           <Chave nome="Som" ligado={prefs.som} mudar={() => mudarPrefs({ som: !prefs.som })} />
-          {/* 21/12/2026: ouvir o toque da mensagem nova (o "plin plin" parecido com o do WhatsApp) */}
-          {prefs.som && <button type="button" className="zap-opcao" onClick={tocarAviso}><span>Ouvir o som</span><IconeDoZap nome="tocar" /></button>}</>}
+          {/* 21/12/2026: ouvir o toque da mensagem nova (o "plin plin" parecido com o do WhatsApp); "coloca o barulho de uma
+              coruja como opção": escolher entre os dois, e escolher já toca */}
+          {prefs.som && <>
+            <div className="zap-letras zap-toques">{TOQUES.map(o => <button key={o.valor} type="button" aria-pressed={prefs.toque === o.valor} onClick={() => { mudarPrefs({ toque: o.valor }); tocarAviso(o.valor); }}>{o.rotulo}</button>)}</div>
+            <button type="button" className="zap-opcao" onClick={() => tocarAviso(prefs.toque)}><span>Ouvir o som</span><IconeDoZap nome="tocar" /></button>
+          </>}</>}
       </div>
     );
   }

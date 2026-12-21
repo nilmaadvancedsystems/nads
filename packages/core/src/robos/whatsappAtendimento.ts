@@ -676,9 +676,11 @@ export const RESPONDENDO_MS = 24 * 3600000;
 // O jeito do autoatendimento (27/11/2026, o dono: "deixe o robo mais elaborado, ... troque o nome para 'autoatendimento
 // nilma contabilidade'"): o título em negrito, a saudação pela hora, o nome da empresa sem tudo em maiúsculas, os números
 // em emoji, o 0 para encerrar e a pergunta "precisa de mais alguma coisa?" depois de cada atendimento.
-// 27/11/2026, o dono: "NADS (Autoatendimento Nilma Contabilidade) o nome que tem que ter em toda mensagem".
-export const NOME_DO_ATENDIMENTO = 'NADS (Autoatendimento Nilma Contabilidade)';
+// 27/11/2026, o dono: "NADS (Autoatendimento Nilma Contabilidade) o nome que tem que ter em toda mensagem"; 21/12/2026: "nads por
+// corujinha" (a corujinha do Nadszap).
+export const NOME_DO_ATENDIMENTO = 'Corujinha (Autoatendimento Nilma Contabilidade)';
 const TITULO = '*' + NOME_DO_ATENDIMENTO + '*';
+const TITULO_ANTIGO = '*NADS (Autoatendimento Nilma Contabilidade)*';
 
 /**
  * Toda mensagem que o robô manda começa com o nome, em negrito (o robô aplica no envio: o texto, a legenda do arquivo, os
@@ -1331,7 +1333,7 @@ export const JEITO_DE_ESCREVER = [
 
 /** As instruções do Claude que escreve (o jeito de escrever antes da linha do formato: o JSON continua sendo a última regra). */
 export const INSTRUCOES_DO_ESCRITOR = [
-  'Você é o "' + NOME_DO_ATENDIMENTO + '", o atendimento automático pelo WhatsApp de um escritório de contabilidade.',
+  'Você é a "' + NOME_DO_ATENDIMENTO + '", o atendimento automático pelo WhatsApp de um escritório de contabilidade.',
   'Responda ao cliente em português do Brasil, com cordialidade e em poucas linhas (no máximo 4), sem exagerar nos emojis.',
   'Você só pode mandar documentos da LISTA DE DOCUMENTOS, pelo código (D1, D2...). Escolha exatamente o que o cliente pediu:',
   'DAS, DAE, DARF, DAM, FGTS, holerite, folha e boleto são coisas diferentes, e o mês tem de ser o pedido (sem mês, o mais recente).',
@@ -1862,7 +1864,9 @@ export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: Men
   const status = Number(obj(m)?.status) || 0;
   const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(foiEncaminhada(m) ? { encaminhada: true } : {}), ...(previaDoLink(m) ? { link: previaDoLink(m) } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
   if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, ...base } };
-  if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, ...base } };
+  // 21/12/2026: o nome mudou de NADS para Corujinha; as mensagens de antes, com o nome antigo, também saem sem ele
+  const titulo = [TITULO, TITULO_ANTIGO].find(x => t.startsWith(x));
+  if (titulo) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(titulo.length).trim() || t, ...base } };
   const nome = NOME_NA_FRENTE.exec(t);
   return { numero: r.numero, mensagem: { de: 'equipe', texto: nome ? t.slice(nome[0].length) : t, ...base, por: nome ? nome[1].trim() : 'Celular' } };
 }

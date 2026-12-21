@@ -70,7 +70,7 @@ function bancoFalso(inicial) {
 }
 
 // ---------- o socket e o Drive de mentira ----------
-const CABECALHO = '*NADS (Autoatendimento Nilma Contabilidade)*\n\n';
+const CABECALHO = '*Corujinha (Autoatendimento Nilma Contabilidade)*\n\n';
 function socketFalso(semWhatsapp) {
   const mandadas = [];
   return {
@@ -746,7 +746,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       ['pendente', 'Extrato Sicoob 10-2026.pdf', '123', 'Padaria Boa', 'whatsapp', 1]);
     igual('com as partes do arquivo', envio && String(db._docs.get(envio[0] + '/partes/0').dados), '%PDF-do-cliente-ARQ1');
     verdade('o cliente recebe a confirmação', sock.mandadas[0] && sock.mandadas[0].text.startsWith('Recebemos o arquivo *Extrato Sicoob 10-2026.pdf*'));
-    verdade('toda mensagem com texto começa com o nome NADS (Autoatendimento Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
+    verdade('toda mensagem com texto começa com o nome Corujinha (Autoatendimento Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
     await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'nota' } }, { id: 'ARQ2' }));
     igual('a 2ª em seguida não recebe outra confirmação', sock.mandadas.length, 1);
     await Z.receber(chega(CLIENTE_FONE, { documentMessage: { fileName: 'x.pdf', mimetype: 'application/pdf' } }, { id: 'ARQ3' }));

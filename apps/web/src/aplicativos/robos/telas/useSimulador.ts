@@ -13,7 +13,7 @@ const novaSessao = () => (Math.random().toString(36).slice(2, 10) + Date.now().t
 
 type DeQuem = 'cliente' | 'robo' | 'nota';
 interface MensagemSimulada { chave: string; de: DeQuem; tipo: r.TipoDaSaida | 'cliente'; texto: string }
-const QUEM: Record<DeQuem, string> = { cliente: 'Cliente', robo: 'Robô', nota: 'O que aconteceria' };
+const QUEM: Record<DeQuem, string> = { cliente: 'Cliente', robo: 'Corujinha', nota: 'O que aconteceria' };
 
 /** Um pedaço do texto com o jeito do WhatsApp: negrito (*assim*), itálico (_assim_) ou os dois, um dentro do outro. */
 export interface PedacoDoWhatsapp { texto: string; negrito: boolean; italico: boolean }

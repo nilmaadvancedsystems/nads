@@ -60,7 +60,10 @@ export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceit
   const ligado = useNovidade('atendimento-do-whatsapp');
   const primeiro = sozinho && ligado ? vm.pedidos[0]?.chave || '' : '';
   const toque = vm.prefs.som ? primeiro : '';
-  useEffect(() => { if (toque) tocarAviso(); }, [toque]);
+  const tipo = vm.prefs.toque;
+  // o tipo do toque não entra na lista: trocar o som nas configurações não toca de novo o pedido que está na tela
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (toque) tocarAviso(tipo); }, [toque]);
   if (!ligado || !sozinho || !vm.disponivel || !vm.pedidos.length) return null;
   const mais = vm.pedidos.length - 1;
   const p = vm.pedidos[0];
