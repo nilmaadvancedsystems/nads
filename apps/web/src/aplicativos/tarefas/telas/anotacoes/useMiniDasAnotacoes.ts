@@ -26,7 +26,7 @@ export function useMiniDasAnotacoes(fechar: () => void) {
   return {
     carregadas, erro, busca,
     setBusca: (t: string) => { setBusca(t); setMarcada(0); },
-    notas: notas.map(p => ({ id: p.id, nome: an.nomeDaPagina(p), semTitulo: !p.titulo.trim(), atualizadoEm: p.atualizadoEm, tarefas: an.contarTarefas(p.blocos) })),
+    notas: notas.map(p => ({ id: p.id, icone: p.icone || '', nome: an.nomeDaPagina(p), semTitulo: !p.titulo.trim(), atualizadoEm: p.atualizadoEm, tarefas: an.contarTarefas(p.blocos) })),
     mais: Math.max(0, achadas.length - RECENTES),
     marcada: Math.min(marcada, total - 1),
     marcar: setMarcada,

@@ -39,7 +39,15 @@ export function useModuloAnotacoes() {
   const nFoco = useRef(0);
   const [barra, setBarra] = useState<BarraAberta | null>(null);
 
-  const mostrar = useCallback((p: an.PaginaDeRascunho | null) => { atual.current = p; setRascunhoNaTela(p); }, []);
+  // o Ctrl+Z e o Ctrl+Shift+Z (como no Notion): as versões de antes e as desfeitas da página aberta; o digitar seguido vira um
+  // passo só (até 1 s entre as teclas); trocar de página começa outro histórico
+  const passado = useRef<an.PaginaDeRascunho[]>([]);
+  const futuro = useRef<an.PaginaDeRascunho[]>([]);
+  const ultimoPasso = useRef(0);
+  const mostrar = useCallback((p: an.PaginaDeRascunho | null) => {
+    if (atual.current?.id !== p?.id) { passado.current = []; futuro.current = []; ultimoPasso.current = 0; }
+    atual.current = p; setRascunhoNaTela(p);
+  }, []);
   const focar = useCallback((l: Lugar) => setFoco({ ...l, n: ++nFoco.current }), []);
 
   const gravar = useCallback(async () => {
@@ -83,11 +91,15 @@ export function useModuloAnotacoes() {
   }, [gravar, lista, mostrar, irParaPagina]);
 
   /** a mudança na página aberta: na tela já, no banco daqui a pouco; f devolve a página nova e, se for o caso, onde fica o cursor */
-  const mudar = useCallback((f: (p: an.PaginaDeRascunho) => { pagina: an.PaginaDeRascunho; foco?: Lugar } | null) => {
+  const mudar = useCallback((f: (p: an.PaginaDeRascunho) => { pagina: an.PaginaDeRascunho; foco?: Lugar } | null, juntar = false) => {
     const p = atual.current;
     if (!p) return false;
     const r = f(p);
     if (!r) return false;
+    const agora = Date.now();
+    if (!juntar || agora - ultimoPasso.current > 1000) { passado.current = [...passado.current.slice(-99), p]; }
+    ultimoPasso.current = juntar ? agora : 0;
+    futuro.current = [];
     const nova = { ...r.pagina, atualizadoEm: new Date().toISOString() };
     pendente.current = nova;
     mostrar(nova);
@@ -99,13 +111,24 @@ export function useModuloAnotacoes() {
   }, [gravar, mostrar, focar]);
 
   /** muda os blocos da página aberta, achando o bloco pelo id */
-  const noBloco = useCallback((id: string, f: (blocos: an.Bloco[], i: number) => { blocos: an.Bloco[]; foco?: Lugar } | null) =>
+  const noBloco = useCallback((id: string, f: (blocos: an.Bloco[], i: number) => { blocos: an.Bloco[]; foco?: Lugar } | null, juntar = false) =>
     mudar(p => {
       const i = p.blocos.findIndex(b => b.id === id);
       if (i < 0) return null;
       const r = f(p.blocos, i);
       return r && { pagina: { ...p, blocos: r.blocos.length ? r.blocos : [an.novoBloco()] }, foco: r.foco };
-    }), [mudar]);
+    }, juntar), [mudar]);
+
+  /** volta a página para uma versão do histórico (desfazer e refazer) e grava daqui a pouco */
+  const restaurar = (p: an.PaginaDeRascunho) => {
+    const nova = { ...p, atualizadoEm: new Date().toISOString() };
+    pendente.current = nova;
+    mostrar(nova);
+    setSalvamento('salvando');
+    if (relogio.current) clearTimeout(relogio.current);
+    relogio.current = setTimeout(() => { void gravar(); }, ESPERA_PARA_SALVAR);
+    return true;
+  };
 
   const novaPagina = useCallback(() => {
     void gravar();
@@ -160,7 +183,44 @@ export function useModuloAnotacoes() {
     nome: an.nomeDaPagina,
     tarefas: an.contarTarefas(blocos),
     numero: (i: number) => an.numeroDoItem(blocos, i),
-    mudarTitulo: (titulo: string) => { mudar(p => ({ pagina: { ...p, titulo } })); },
+    mudarTitulo: (titulo: string) => { mudar(p => ({ pagina: { ...p, titulo } }), true); },
+    /** o ícone da página ('' tira) */
+    mudarIcone: (icone: string) => { mudar(p => { const n = { ...p }; if (icone) n.icone = icone; else delete n.icone; return { pagina: n }; }); },
+    /** Ctrl+Z: volta um passo; false quando não há o que desfazer */
+    desfazer: () => {
+      const p = atual.current;
+      const antes = passado.current[passado.current.length - 1];
+      if (!p || !antes) return false;
+      passado.current = passado.current.slice(0, -1);
+      futuro.current = [...futuro.current, p];
+      return restaurar(antes);
+    },
+    /** Ctrl+Shift+Z ou Ctrl+Y: refaz o desfeito */
+    refazer: () => {
+      const p = atual.current;
+      const depois = futuro.current[futuro.current.length - 1];
+      if (!p || !depois) return false;
+      futuro.current = futuro.current.slice(0, -1);
+      passado.current = [...passado.current, p];
+      return restaurar(depois);
+    },
+    /** os índices dos blocos à vista (os de dentro de um "abre e fecha" fechado somem) */
+    visiveis: an.blocosVisiveis(blocos),
+    temFilhos: (i: number) => an.temFilhos(blocos, i),
+    /** Tab e Shift+Tab */
+    recuar: (id: string, direcao: 1 | -1, posicao: number) => noBloco(id, (bs, i) => { const l = an.recuar(bs, i, direcao); return l && { blocos: l, foco: { id, posicao } }; }),
+    /** o "abre e fecha" vazio: um texto novo dentro dele, com o cursor */
+    novoDentro: (id: string) => {
+      noBloco(id, (bs, i) => {
+        const n = an.novoBloco('texto', '', Math.min(an.MAX_NIVEL, an.nivelDe(bs[i]) + 1));
+        return { blocos: [...bs.slice(0, i + 1), n, ...bs.slice(i + 1)].map((b, j) => (j === i ? { ...b, aberto: true } : b)), foco: { id: n.id, posicao: 0 } };
+      });
+    },
+    /** abre ou fecha o bloco "abre e fecha" */
+    alternarAberto: (id: string) => { noBloco(id, (bs, i) => ({ blocos: bs.map((b, j) => (j === i ? { ...b, aberto: b.aberto === false } : b)) })); },
+    pintar: (id: string, cor: an.CorDoBloco | null) => { noBloco(id, (bs, i) => ({ blocos: bs.map((b, j) => (j === i ? an.pintar(b, cor) : b)) })); },
+    /** o arrastar pela alça ⋮⋮: o bloco vai para antes ou depois do alvo */
+    soltar: (de: string, alvo: string, depois: boolean) => { mudar(p => { const l = an.moverPara(p.blocos, de, alvo, depois); return l && { pagina: { ...p, blocos: l } }; }); },
     /** Enter no título: o cursor desce para o primeiro bloco */
     descerDoTitulo: () => { const b = atual.current?.blocos[0]; if (b) focar({ id: b.id, posicao: 0 }); },
     /** cursor: onde o cursor está no campo depois da tecla (para ele não pular quando a marca do atalho sai) */
@@ -170,6 +230,7 @@ export function useModuloAnotacoes() {
       setBarra(achada ? { id, ...achada, marcado: 0 } : null);
       noBloco(id, (bs, i) => {
         const atalho = an.atalhoDigitado(bs[i], texto);
+        if (!atalho) { const novos = bs.slice(); novos[i] = { ...bs[i], texto }; return { blocos: novos }; }
         const novos = bs.slice();
         novos[i] = atalho || { ...bs[i], texto };
         // o divisor digitado ganha um texto embaixo, para continuar escrevendo
@@ -178,7 +239,7 @@ export function useModuloAnotacoes() {
           return { blocos: novos, foco: { id: novos[i + 1].id, posicao: 0 } };
         }
         return { blocos: novos, foco: atalho ? { id, posicao: Math.max(0, cursor - (texto.length - atalho.texto.length)) } : undefined };
-      });
+      }, true);
     },
     enter: (id: string, posicao: number) => {
       noBloco(id, (bs, i) => { const r = an.enter(bs, i, posicao); return { blocos: r.blocos, foco: { id: r.foco, posicao: r.posicao } }; });

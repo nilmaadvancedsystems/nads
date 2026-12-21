@@ -61,7 +61,7 @@ function MiniPopup({ fechar }: { fechar: () => void }) {
         : vm.notas.map((n, k) => (
           <button key={n.id} type="button" role="menuitem" className={'popover-item' + (vm.marcada === k + 1 ? ' marcado' : '')}
             onMouseEnter={() => vm.marcar(k + 1)} onClick={() => vm.escolher(k + 1)}>
-            <Icone nome="fileText" />
+            {n.icone ? <span className="anot-pagina-emoji" aria-hidden>{n.icone}</span> : <Icone nome="fileText" />}
             <span className={'popover-texto anot-mini-nome' + (n.semTitulo ? ' sem' : '')}>{n.nome}</span>
             {n.tarefas.total > 0 && <span className="anot-atalho">{n.tarefas.feitas}/{n.tarefas.total}</span>}
             <span className="anot-atalho">{quando(n.atualizadoEm)}</span>

@@ -28,7 +28,7 @@ export function criarAnotacoesMemoria(): RepoAnotacoes {
   const b = an.novoBloco;
   const feita = (texto: string): an.Bloco => ({ ...b('tarefa', texto), feito: true });
   let lista: an.PaginaDeRascunho[] = [
-    { id: 'r1', titulo: 'Fechamento de dezembro', criadoEm: haHoras(30), atualizadoEm: haHoras(1), blocos: [
+    { id: 'r1', icone: '📅', titulo: 'Fechamento de dezembro', criadoEm: haHoras(30), atualizadoEm: haHoras(1), blocos: [
       b('texto', 'O que falta antes do recesso.'),
       b('titulo2', 'Fiscal'),
       feita('PGDAS-D das empresas do Simples'),
@@ -37,6 +37,11 @@ export function criarAnotacoesMemoria(): RepoAnotacoes {
       b('titulo2', 'Contábil'),
       b('lista', 'Extrato do Sicoob de novembro (FITO)'),
       b('lista', 'Balancete da 40 para o banco'),
+      { ...b('lista', 'Pedir o extrato de dezembro junto'), nivel: 1 },
+      { ...b('alternar', 'Contatos do banco da 40'), aberto: false },
+      { ...b('texto', 'Gerente: Marcos, ramal 214'), nivel: 1 },
+      { ...b('texto', 'Pede o balancete assinado e o DRE'), nivel: 1 },
+      { ...b('destaque', 'O sistema da Receita fica fora do ar no dia 31 à noite.'), cor: 'fundo-amarelo' },
       b('divisor'),
       b('citacao', 'Recesso de 24/12 a 01/01; plantão no dia 29.'),
     ] },

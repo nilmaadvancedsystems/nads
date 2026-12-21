@@ -132,3 +132,77 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-mini .popover-label{font-size:var(--fs-11);font-weight:500;padding:8px 8px 2px;}
 .anot-mini-nada{padding:6px 8px 8px;font-size:var(--fs-13);color:var(--ink-muted);}
 .anot-mini-nada.erro{color:var(--bad);}
+
+/* ---------------------------------- as ideias do Notion (21/12/2026: "continua com todas as ideias do notion") ---------------------------------- */
+.anot-campo-caixa{flex:1;min-width:0;position:relative;}
+.anot-pagina-emoji{flex:none;width:16px;text-align:center;font-size:14px;line-height:1;}
+
+/* o ícone da página, grande em cima do título; sem ele, o "Adicionar ícone" só ao passar o mouse */
+.anot-cabeca{position:relative;min-height:24px;margin-bottom:4px;}
+.anot-icone-grande{display:block;padding:4px;margin:0 0 4px -4px;border:0;border-radius:8px;background:none;font-size:56px;line-height:1.1;cursor:pointer;}
+.anot-icone-grande:hover{background:var(--btn-hover);}
+.anot-por-icone{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;margin-left:-6px;border:0;border-radius:6px;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);cursor:pointer;opacity:0;transition:opacity .12s;}
+.anot-papel:hover .anot-por-icone,.anot-por-icone:focus-visible{opacity:1;}
+.anot-por-icone:hover{background:var(--btn-hover);color:var(--ink);}
+.anot-icones{top:calc(100% + 4px);left:0;width:340px;padding:8px;}
+.anot-icones-topo{display:flex;align-items:center;justify-content:space-between;}
+.anot-icones-remover{border:0;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-12);cursor:pointer;padding:4px 6px;border-radius:4px;}
+.anot-icones-remover:hover{background:var(--btn-hover);color:var(--ink);}
+.anot-icones-grade{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;}
+.anot-icone-op{display:flex;align-items:center;justify-content:center;height:32px;border:0;border-radius:6px;background:none;font-size:20px;cursor:pointer;}
+.anot-icone-op:hover,.anot-icone-op.on{background:var(--btn-hover);}
+
+/* o bloco que abre e fecha: a setinha gira; aberto e vazio, o convite para escrever dentro */
+.anot-seta{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink);cursor:pointer;transition:transform .12s;}
+.anot-seta:hover{background:var(--btn-hover);}
+.anot-seta.aberta{transform:rotate(90deg);}
+.anot-alternar-vazio{display:block;margin:0 0 2px;padding:3px 2px;border:0;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-14);cursor:pointer;text-align:left;}
+.anot-alternar-vazio:hover{color:var(--ink);}
+
+/* o destaque (o "callout" do Notion): o ícone e o fundo */
+.anot-b-destaque{padding:10px 12px 10px 10px;border-radius:6px;background:light-dark(#F1F1EF,#2a2a2a);margin:6px 0;}
+.anot-marca-destaque{font-size:18px;width:28px;}
+.anot-b-destaque .anot-alcas{top:13px;}
+
+/* o código: fonte de código, fundo e o rótulo em cima */
+.anot-b-codigo{margin:6px 0;}
+.anot-b-codigo .anot-campo-caixa{padding:28px 14px 12px;border-radius:6px;background:light-dark(#F7F6F3,#202020);}
+.anot-papel .anot-b-codigo textarea.anot-campo{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--fs-13);line-height:1.6;white-space:pre;overflow-x:auto;tab-size:2;}
+.anot-codigo-rotulo{position:absolute;top:8px;left:14px;font-size:var(--fs-11);color:var(--ink-muted);}
+.anot-b-codigo .anot-alcas{top:8px;}
+
+/* o arrastar: o bloco que vai fica apagado; a linha azul mostra onde ele cai */
+.anot-alca-arrastar{cursor:grab;}
+.anot-alca-arrastar:active{cursor:grabbing;}
+.anot-bloco.arrastado{opacity:.4;}
+.anot-bloco.linha-antes::before,.anot-bloco.linha-depois::after{content:'';position:absolute;left:0;right:0;height:3px;border-radius:2px;background:#2383E2;opacity:.6;pointer-events:none;}
+.anot-bloco.linha-antes::before{top:-2px;}
+.anot-bloco.linha-depois::after{bottom:-2px;}
+
+/* as cores do Notion: do texto e do fundo, no claro e no escuro */
+.anot-cor-cinza{--anot-tinta:light-dark(#787774,#9B9B9B);}
+.anot-cor-marrom{--anot-tinta:light-dark(#9F6B53,#BA856F);}
+.anot-cor-laranja{--anot-tinta:light-dark(#D9730D,#C77D48);}
+.anot-cor-amarelo{--anot-tinta:light-dark(#CB912F,#CA9849);}
+.anot-cor-verde{--anot-tinta:light-dark(#448361,#529E72);}
+.anot-cor-azul{--anot-tinta:light-dark(#337EA9,#5E87C9);}
+.anot-cor-roxo{--anot-tinta:light-dark(#9065B0,#9D68D3);}
+.anot-cor-rosa{--anot-tinta:light-dark(#C14C8A,#D15796);}
+.anot-cor-vermelho{--anot-tinta:light-dark(#D44C47,#DF5452);}
+.anot-cor-fundo-cinza{--anot-fundo:light-dark(#F1F1EF,#2F2F2F);}
+.anot-cor-fundo-marrom{--anot-fundo:light-dark(#F4EEEE,#4A3228);}
+.anot-cor-fundo-laranja{--anot-fundo:light-dark(#FBECDD,#5C3B23);}
+.anot-cor-fundo-amarelo{--anot-fundo:light-dark(#FBF3DB,#564328);}
+.anot-cor-fundo-verde{--anot-fundo:light-dark(#EDF3EC,#243D30);}
+.anot-cor-fundo-azul{--anot-fundo:light-dark(#E7F3F8,#143A4E);}
+.anot-cor-fundo-roxo{--anot-fundo:light-dark(#F6F3F9,#3C2D49);}
+.anot-cor-fundo-rosa{--anot-fundo:light-dark(#FAF1F5,#4E2C3C);}
+.anot-cor-fundo-vermelho{--anot-fundo:light-dark(#FDEBEC,#522E2A);}
+.anot-bloco[class*="anot-cor-"]:not([class*="anot-cor-fundo"]) .anot-campo,.anot-bloco[class*="anot-cor-"]:not([class*="anot-cor-fundo"]) .anot-marca{color:var(--anot-tinta);}
+.anot-bloco[class*="anot-cor-fundo"]{background:var(--anot-fundo);border-radius:4px;}
+/* os quadradinhos do menu da cor */
+.anot-cores{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:2px 6px 4px;}
+.anot-cor-op{display:flex;align-items:center;justify-content:center;height:24px;border:1px solid var(--border);border-radius:4px;background:var(--anot-fundo,none);color:var(--anot-tinta,var(--ink));font:inherit;font-size:var(--fs-12);font-weight:600;cursor:pointer;}
+.anot-cor-op:hover{outline:2px solid var(--btn-hover);}
+.anot-cor-op.on{outline:2px solid var(--ink-muted);}
+.anot-menu{width:300px;}

@@ -1,6 +1,7 @@
 // As Anotações (21/12/2026: "iremos precisar de uma anotação no estilo notion, para anotar coisas na pegada scratchpad"):
 // à esquerda as páginas da pessoa, à direita a página aberta, em blocos. Os atalhos do Notion valem no começo da linha
-// (# título, - lista, 1. numerada, [] tarefa, > citação, --- divisor), e o "/" abre o menu dos blocos, como no Notion
+// (# título, - lista, 1. numerada, [] tarefa, > abre e fecha, " citação, ``` código, --- divisor), e o "/" abre o menu dos
+// blocos, como no Notion
 // (21/12/2026: "pesquisa o notion e melhora isso"). Ao lado de cada bloco, o "+" (bloco abaixo) e a alça ⋮⋮ (transformar,
 // duplicar, mover, apagar).
 // Desenha o que o useModuloAnotacoes devolve; cada um vê só as suas páginas. Mora dentro da janela (JanelaDasAnotacoes:
@@ -57,7 +58,7 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
           {vm.paginas.map(p => (
             <li key={p.id}>
               <button type="button" className={'anot-pagina' + (p.id === vm.aberta?.id ? ' on' : '')} onClick={() => vm.abrir(p.id)}>
-                <Icone nome="fileText" width={16} height={16} className="anot-pagina-icone" />
+                {p.icone ? <span className="anot-pagina-emoji" aria-hidden>{p.icone}</span> : <Icone nome="fileText" width={16} height={16} className="anot-pagina-icone" />}
                 <span className={'anot-pagina-nome' + (p.titulo.trim() ? '' : ' sem')}>{vm.nome(p)}</span>
                 <span className="anot-pagina-quando">{quando(p.atualizadoEm)}</span>
               </button>
@@ -73,6 +74,9 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const p = vm.aberta!;
   const titulo = useRef<HTMLTextAreaElement>(null);
   const folha = useRef<HTMLDivElement>(null);
+  const [icones, setIcones] = useState(false);
+  // o arrastar pela alça ⋮⋮: qual bloco vai e onde a linha azul aparece
+  const [arrasto, setArrasto] = useState<{ de: string; alvo: string; depois: boolean } | null>(null);
   useAltura(titulo, p.titulo);
 
   // o cursor vai onde o ViewModel pediu (depois do Enter, do Backspace, das setas)
@@ -86,9 +90,20 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
     el.setSelectionRange(pos, pos);
   }, [vm.foco]);
 
+  // Ctrl+Z desfaz e Ctrl+Shift+Z (ou Ctrl+Y) refaz, em qualquer lugar da página
+  const desfazer = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { if (vm.desfazer()) e.preventDefault(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { if (vm.refazer()) e.preventDefault(); }
+  };
+
   const menuDaPagina: ItemMenu[] = [
+    { rotulo: p.icone ? 'Trocar o ícone' : 'Adicionar ícone', icone: 'imagem', onClick: () => setIcones(true) },
+    'separador',
     { rotulo: 'Apagar página', icone: 'lixeira', perigo: true, onClick: () => { if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(); } },
   ];
+  const arrastando = arrasto?.de || '';
   return (
     <section className="anot-folha">
       <div className="anot-folha-topo">
@@ -104,46 +119,119 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
         <MenuSuspenso rotulo="" icone="mais" titulo="Mais" className="btn btn-ghost btn-sm" semSeta direita itens={menuDaPagina} />
       </div>
       {vm.erroAoSalvar && <Alerta naLinha titulo="Não deu para salvar" texto={vm.erroAoSalvar} />}
-      <div className="anot-papel" ref={folha}>
+      <div className="anot-papel" ref={folha} onKeyDown={desfazer}
+        onDragOver={e => { if (arrastando) e.preventDefault(); }}
+        onDrop={e => { e.preventDefault(); if (arrasto && arrasto.alvo) vm.soltar(arrasto.de, arrasto.alvo, arrasto.depois); setArrasto(null); }}>
+        {/* o ícone da página (como no Notion): grande em cima do título; sem ele, o "Adicionar ícone" aparece ao passar o mouse */}
+        <div className="anot-cabeca">
+          {p.icone
+            ? <button type="button" className="anot-icone-grande" onClick={() => setIcones(v => !v)} title="Trocar o ícone">{p.icone}</button>
+            : <button type="button" className="anot-por-icone" onClick={() => setIcones(v => !v)}><Icone nome="imagem" width={14} height={14} />Adicionar ícone</button>}
+          {icones && <EscolherIcone atual={p.icone || ''} escolher={ic => { vm.mudarIcone(ic); setIcones(false); }} fechar={() => setIcones(false)} />}
+        </div>
         <textarea ref={titulo} className="anot-titulo" rows={1} value={p.titulo} placeholder="Sem título" aria-label="Título da página"
           onChange={e => vm.mudarTitulo(e.target.value.replace(/\n/g, ''))}
           onKeyDown={e => {
             if (e.key === 'Enter' || (e.key === 'ArrowDown' && caretNaUltimaLinha(e.currentTarget))) { e.preventDefault(); vm.descerDoTitulo(); }
           }} />
-        {p.blocos.map((b, i) => <LinhaDoBloco key={b.id} vm={vm} b={b} i={i} />)}
+        {vm.visiveis.map(i => {
+          const b = p.blocos[i];
+          return <LinhaDoBloco key={b.id} vm={vm} b={b} i={i}
+            linha={arrasto && arrasto.alvo === b.id && arrasto.de !== b.id ? (arrasto.depois ? 'depois' : 'antes') : null}
+            arrastado={arrastando === b.id}
+            comecarArrasto={() => setArrasto({ de: b.id, alvo: '', depois: false })}
+            acabarArrasto={() => setArrasto(null)}
+            passarPorCima={depois => setArrasto(a => (a && (a.alvo !== b.id || a.depois !== depois) ? { ...a, alvo: b.id, depois } : a))} />;
+        })}
         <div className="anot-fim" onClick={vm.escreverNoFim} aria-hidden />
       </div>
     </section>
   );
 }
 
-function LinhaDoBloco({ vm, b, i }: { vm: VmDasAnotacoes; b: an.Bloco; i: number }) {
+/** o seletor do ícone da página: os emojis sugeridos e o Remover */
+function EscolherIcone({ atual, escolher, fechar }: { atual: string; escolher: (i: string) => void; fechar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) fechar(); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    document.addEventListener('mousedown', fora);
+    window.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc, true); };
+  }, [fechar]);
+  return (
+    <div ref={ref} className="popover anot-icones" role="dialog" aria-label="Ícone da página">
+      <div className="anot-icones-topo">
+        <span className="popover-label">Ícone</span>
+        {atual && <button type="button" className="anot-icones-remover" onClick={() => escolher('')}>Remover</button>}
+      </div>
+      <div className="anot-icones-grade">
+        {an.ICONES_DA_PAGINA.map(ic => (
+          <button key={ic} type="button" className={'anot-icone-op' + (ic === atual ? ' on' : '')} onClick={() => escolher(ic)} aria-label={ic}>{ic}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrasto, passarPorCima }: {
+  vm: VmDasAnotacoes; b: an.Bloco; i: number;
+  /** a linha azul de onde o bloco arrastado vai cair */
+  linha: 'antes' | 'depois' | null; arrastado: boolean;
+  comecarArrasto: () => void; acabarArrasto: () => void; passarPorCima: (depois: boolean) => void;
+}) {
   const campo = useRef<HTMLTextAreaElement>(null);
+  const linhaRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   useAltura(campo, b.texto);
   const barra = vm.barra?.id === b.id ? vm.barra : null;
+  const codigo = b.tipo === 'codigo';
   const teclas = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const el = e.currentTarget;
     // com o menu do "/" aberto, as setas, o Enter, o Tab e o Esc são dele
     if (vm.teclaNaBarra(b.id, e.key)) { e.preventDefault(); e.stopPropagation(); return; }
     const ctrl = e.ctrlKey || e.metaKey;
-    // os atalhos do Notion: Ctrl+Enter marca a tarefa; Ctrl+Shift+↑/↓ move o bloco; Ctrl+D duplica
+    // os atalhos do Notion: Ctrl+Enter marca a tarefa (e abre e fecha o "abre e fecha"); Ctrl+Shift+↑/↓ move o bloco; Ctrl+D duplica
     if (ctrl && e.key === 'Enter' && b.tipo === 'tarefa') { e.preventDefault(); vm.marcar(b.id); return; }
+    if (ctrl && e.key === 'Enter' && b.tipo === 'alternar') { e.preventDefault(); vm.alternarAberto(b.id); return; }
     if (ctrl && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); vm.mover(b.id, e.key === 'ArrowUp' ? -1 : 1, el.selectionStart); return; }
     if (ctrl && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); vm.duplicar(b.id); return; }
+    // no código, o Tab põe dois espaços e o Enter quebra a linha (sair: seta para baixo no fim, ou Ctrl+Enter)
+    if (codigo && e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      const ini = el.selectionStart;
+      vm.digitar(b.id, el.value.slice(0, ini) + '  ' + el.value.slice(el.selectionEnd), ini + 2);
+      requestAnimationFrame(() => { el.setSelectionRange(ini + 2, ini + 2); });
+      return;
+    }
+    if (codigo && e.key === 'Enter' && !ctrl) return;
+    // Tab e Shift+Tab: o recuo, como no Notion
+    if (e.key === 'Tab') { e.preventDefault(); vm.recuar(b.id, e.shiftKey ? -1 : 1, el.selectionStart); return; }
     const noComeco = el.selectionStart === 0 && el.selectionEnd === 0;
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); vm.enter(b.id, el.selectionStart); return; }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); vm.enter(b.id, codigo ? el.value.length : el.selectionStart); return; }
     if (e.key === 'Backspace' && noComeco) { if (vm.backspace(b.id)) e.preventDefault(); return; }
     if (e.key === 'ArrowUp' && caretNaPrimeiraLinha(el)) { if (vm.irPara(b.id, -1, el.selectionStart)) e.preventDefault(); return; }
     if (e.key === 'ArrowDown' && caretNaUltimaLinha(el)) { if (vm.irPara(b.id, 1, el.selectionStart)) e.preventDefault(); }
   };
+  const nivel = an.nivelDe(b);
+  const aberto = b.aberto !== false;
   return (
-    <div className={'anot-bloco anot-b-' + b.tipo + (b.feito ? ' feito' : '') + (menu ? ' com-menu' : '')}>
+    <div ref={linhaRef} className={'anot-bloco anot-b-' + b.tipo + (b.feito ? ' feito' : '') + (menu ? ' com-menu' : '') + (b.cor ? ' anot-cor-' + b.cor : '')
+      + (arrastado ? ' arrastado' : '') + (linha ? ' linha-' + linha : '')}
+      style={nivel ? { marginLeft: nivel * 26 } : undefined}
+      onDragOver={e => { const r = linhaRef.current?.getBoundingClientRect(); if (r) passarPorCima(e.clientY > r.top + r.height / 2); }}>
       <div className="anot-alcas">
         <button type="button" className="anot-alca" title="Bloco abaixo (digite / para escolher)" aria-label="Bloco abaixo" onClick={() => vm.novoAbaixo(b.id)}>
           <Icone nome="plus" width={16} height={16} />
         </button>
-        <button type="button" className="anot-alca" title="Transformar, duplicar, mover ou apagar" aria-label="Opções do bloco" aria-haspopup="menu" aria-expanded={menu}
+        <button type="button" className="anot-alca anot-alca-arrastar" title="Arraste para mover · clique para o menu" aria-label="Opções do bloco" aria-haspopup="menu" aria-expanded={menu}
+          draggable onDragStart={e => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', b.texto);
+            if (linhaRef.current) e.dataTransfer.setDragImage(linhaRef.current, 20, 14);
+            setMenu(false);
+            comecarArrasto();
+          }} onDragEnd={acabarArrasto}
           onClick={() => setMenu(m => !m)}>
           <Icone nome="arrastar" width={16} height={16} />
         </button>
@@ -153,10 +241,25 @@ function LinhaDoBloco({ vm, b, i }: { vm: VmDasAnotacoes; b: an.Bloco; i: number
         {b.tipo === 'lista' && <span className="anot-marca" aria-hidden><i className="anot-bolinha" /></span>}
         {b.tipo === 'numerada' && <span className="anot-marca anot-num" aria-hidden>{vm.numero(i)}.</span>}
         {b.tipo === 'tarefa' && <span className="anot-marca anot-marca-check"><input type="checkbox" className="anot-check" checked={!!b.feito} onChange={() => vm.marcar(b.id)} aria-label="Feito" title="Feito (Ctrl+Enter)" /></span>}
-        <textarea ref={campo} data-bloco={b.id} rows={1} value={b.texto} className="anot-campo"
-          placeholder={b.tipo === 'texto' ? 'Escreva, ou digite / para escolher o bloco' : an.ROTULO_DO_TIPO[b.tipo]}
-          onChange={e => vm.digitar(b.id, e.target.value, e.target.selectionStart)} onKeyDown={teclas}
-          onBlur={() => { if (barra) vm.fecharBarra(); }} />
+        {b.tipo === 'alternar' && (
+          <span className="anot-marca">
+            <button type="button" className={'anot-seta' + (aberto ? ' aberta' : '')} onClick={() => vm.alternarAberto(b.id)} aria-expanded={aberto} aria-label={aberto ? 'Fechar' : 'Abrir'} title={(aberto ? 'Fechar' : 'Abrir') + ' (Ctrl+Enter)'}>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden><path d="M4 2.5 8 6l-4 3.5z" fill="currentColor" /></svg>
+            </button>
+          </span>
+        )}
+        {b.tipo === 'destaque' && <span className="anot-marca anot-marca-destaque" aria-hidden>💡</span>}
+        <div className="anot-campo-caixa">
+          {codigo && <span className="anot-codigo-rotulo">Código</span>}
+          <textarea ref={campo} data-bloco={b.id} rows={1} value={b.texto} className="anot-campo" spellCheck={!codigo}
+            placeholder={b.tipo === 'texto' ? 'Escreva, ou digite / para escolher o bloco' : an.ROTULO_DO_TIPO[b.tipo]}
+            onChange={e => vm.digitar(b.id, e.target.value, e.target.selectionStart)} onKeyDown={teclas}
+            onBlur={() => { if (barra) vm.fecharBarra(); }} />
+          {/* o "abre e fecha" aberto e vazio: como o "Vazio. Clique para escrever dentro" do Notion */}
+          {b.tipo === 'alternar' && aberto && !vm.temFilhos(i) && (
+            <button type="button" className="anot-alternar-vazio" onClick={() => vm.novoDentro(b.id)}>Vazio. Clique para escrever dentro.</button>
+          )}
+        </div>
       </>)}
       {barra && <MenuDaBarra vm={vm} barra={barra} />}
     </div>
@@ -211,6 +314,21 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
           {it.tipo === b.tipo ? <Icone nome="check" className="anot-atual" /> : it.atalho && <span className="anot-atalho">{it.atalho}</span>}
         </button>
       ))}
+      <hr className="popover-sep" />
+      {/* a cor, como no Notion: a do texto e a do fundo */}
+      <div className="popover-label">Cor</div>
+      <div className="anot-cores">
+        <button type="button" className={'anot-cor-op' + (!b.cor ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, null))} title="Padrão" aria-label="Cor padrão">A</button>
+        {an.CORES.map(c => (
+          <button key={c} type="button" className={'anot-cor-op anot-cor-' + c + (b.cor === c ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, c))} title={an.ROTULO_DA_COR[c]} aria-label={'Texto ' + an.ROTULO_DA_COR[c]}>A</button>
+        ))}
+      </div>
+      <div className="anot-cores">
+        <button type="button" className={'anot-cor-op anot-cor-fundo' + (!b.cor ? '' : '')} onClick={fazer(() => vm.pintar(b.id, null))} title="Sem fundo" aria-label="Sem fundo">A</button>
+        {an.CORES.map(c => (
+          <button key={c} type="button" className={'anot-cor-op anot-cor-fundo-' + c + (b.cor === 'fundo-' + c ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, ('fundo-' + c) as an.CorDoBloco))} title={'Fundo ' + an.ROTULO_DA_COR[c].toLowerCase()} aria-label={'Fundo ' + an.ROTULO_DA_COR[c]}>A</button>
+        ))}
+      </div>
       <hr className="popover-sep" />
       <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => vm.duplicar(b.id))}>
         <Icone nome="copiar" /><span className="popover-texto">Duplicar</span><span className="anot-atalho">Ctrl+D</span>

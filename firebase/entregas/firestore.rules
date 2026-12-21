@@ -192,8 +192,9 @@ service cloud.firestore {
       match /rascunhos/{pagina} {
         allow read, delete: if membro() && request.auth.uid == uid;
         function grava1(d) { return membro() && request.auth.uid == uid
-          && d.keys().hasOnly(['titulo', 'blocos', 'criadoEm', 'atualizadoEm'])
+          && d.keys().hasOnly(['titulo', 'icone', 'blocos', 'criadoEm', 'atualizadoEm'])
           && d.titulo is string && d.titulo.size() <= 200
+          && (!('icone' in d) || (d.icone is string && d.icone.size() <= 16))
           && d.blocos is list && d.blocos.size() <= 2000
           && d.criadoEm is string && d.criadoEm.size() <= 40
           && d.atualizadoEm is string && d.atualizadoEm.size() <= 40; }
