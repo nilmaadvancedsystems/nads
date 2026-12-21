@@ -1215,6 +1215,13 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    */
   async function olhar(id, p) {
     const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    // programa 'reiniciar' (21/12/2026, Vitor: "reinicia o robo"): o robô sai com calma e o iniciar.cmd o liga de novo
+    if (p.programa === 'reiniciar') {
+      await banco.atualizar(id, { status: 'pronto', resultado: 'reiniciando o robô do PC', andamento: fim('pronto'), fimEm: agora() });
+      log('Alterdata: reiniciar o robô (pedido)', id);
+      try { require('./ocupado').pedirParada('pedido para reiniciar'); } catch (_) { /* segue */ }
+      return;
+    }
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
     log('Alterdata: olhar a tela', id);
     const pasta = pastaVazia(pastaDoPedido(id));
