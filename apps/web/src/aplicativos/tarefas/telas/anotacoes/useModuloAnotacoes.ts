@@ -27,12 +27,14 @@ export function useModuloAnotacoes() {
   const apagadas = useRef(new Set<string>());
   const lista = useMemo(() => doBanco.filter(p => !apagadas.current.has(p.id)), [doBanco]);
   const [busca, setBusca] = useState('');
-  const [rascunho, setRascunhoNaTela] = useState<an.PaginaDeRascunho | null>(null);
-  const atual = useRef<an.PaginaDeRascunho | null>(null);
-  const [foco, setFoco] = useState<PedidoDeFoco | null>(null);
+  // o "Nova nota" do mini popup: a janela já começa na página nova, com o cursor no título
+  const [inicial] = useState(() => janelaDasAnotacoes.paginaNova());
+  const [rascunho, setRascunhoNaTela] = useState<an.PaginaDeRascunho | null>(inicial);
+  const atual = useRef<an.PaginaDeRascunho | null>(inicial);
+  const [foco, setFoco] = useState<PedidoDeFoco | null>(inicial ? { id: 'titulo', posicao: 0, n: 0 } : null);
   const [salvamento, setSalvamento] = useState<Salvamento>('salvo');
   const [erroAoSalvar, setErroAoSalvar] = useState('');
-  const pendente = useRef<an.PaginaDeRascunho | null>(null);
+  const pendente = useRef<an.PaginaDeRascunho | null>(inicial);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nFoco = useRef(0);
   const [barra, setBarra] = useState<BarraAberta | null>(null);
@@ -59,7 +61,7 @@ export function useModuloAnotacoes() {
   useEffect(() => () => { void gravar(); }, [gravar]);
 
   // a página aberta: a da última vez que a janela esteve aberta; sem ela (ou se sumiu), a mexida por último
-  const [idAberta, setIdAberta] = useState(janelaDasAnotacoes.ultima);
+  const [idAberta, setIdAberta] = useState(() => inicial?.id || janelaDasAnotacoes.ultima());
   useEffect(() => {
     if (!carregadas) return;
     if (idAberta && atual.current?.id === idAberta) return;
@@ -115,6 +117,9 @@ export function useModuloAnotacoes() {
     irParaPagina(p.id);
     focar({ id: 'titulo', posicao: 0 });
   }, [gravar, mostrar, irParaPagina, focar]);
+
+  // a página nova do mini popup vai para o banco logo
+  useEffect(() => { if (inicial) { janelaDasAnotacoes.esquecerNova(); setSalvamento('salvando'); void gravar(); } }, [inicial, gravar]);
 
   const apagarPagina = useCallback(async () => {
     const p = atual.current;

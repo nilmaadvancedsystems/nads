@@ -121,3 +121,14 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
   .anot-alcas{display:none;}
   .anot-menu-barra{left:0;}
 }
+
+/* ---------------------------------- o mini popup do botão (21/12/2026: "abre um minipop up pra voce cria uma nova nota ou seleciona uma") ---------------------------------- */
+.anot-mini{top:calc(100% + 6px);right:0;width:320px;padding:6px;z-index:70;}
+.anot-mini-busca{margin:2px 2px 6px;height:30px;}
+.anot-mini .popover-item{min-height:0;padding:6px 8px;gap:10px;font-size:var(--fs-14);}
+.anot-mini .popover-item.marcado{background:var(--hover-bg);}
+.anot-mini .popover-texto{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.anot-mini-nome.sem{color:var(--ink-muted);}
+.anot-mini .popover-label{font-size:var(--fs-11);font-weight:500;padding:8px 8px 2px;}
+.anot-mini-nada{padding:6px 8px 8px;font-size:var(--fs-13);color:var(--ink-muted);}
+.anot-mini-nada.erro{color:var(--bad);}
