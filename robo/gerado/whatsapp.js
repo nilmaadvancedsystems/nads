@@ -3750,9 +3750,9 @@ function comQuemDoPedido(p, equipe) {
 //#region packages/core/src/robos/whatsappEnquete.ts
 const ENQUETE_VALE_MS = 2592e5;
 const TROCAS = [
-	["*Escolha uma opção* e responda só com o número:", "*Escolha uma opção* na enquete abaixo ou responda com o número:"],
-	["Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:", "Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo ou responda com o número:"],
-	["Responda só com o número.", "Toque na enquete abaixo ou responda com o número."]
+	["*Escolha uma opção* e responda só com o número:", "*Toque numa opção* na enquete abaixo 👇"],
+	["Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:", "Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo 👇"],
+	["Responda só com o número.", "Toque na enquete abaixo 👇"]
 ];
 const LINHA_DA_OPCAO = /^(?:(\d)️?⃣|(\d{2,}) –) (.+)$/u;
 function enqueteDoTexto(texto) {
@@ -3762,7 +3762,7 @@ function enqueteDoTexto(texto) {
 	for (const linha of texto.split("\n")) {
 		const m = LINHA_DA_OPCAO.exec(linha.trim());
 		if (!m) continue;
-		const rotulo = m[3].replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+		const rotulo = ((m[1] ? m[1] + "️⃣ " : "") + m[3]).replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
 		if (rotulo) opcoes.push({
 			rotulo,
 			digita: m[1] ?? m[2]
@@ -3770,11 +3770,15 @@ function enqueteDoTexto(texto) {
 	}
 	if (opcoes.length < 2 || opcoes.length > 12 || new Set(opcoes.map((o) => o.rotulo)).size !== opcoes.length) return null;
 	const empresa = texto.includes("mais de uma empresa");
+	const linhas = troca.reduce((t, [de, para]) => t.split(de).join(para), texto).split("\n").filter((l) => !LINHA_DA_OPCAO.test(l.trim()));
+	const i = empresa ? -1 : linhas.findIndex((l) => l.includes("Você está no atendimento de"));
+	const cumprimento = i < 0 ? "" : linhas[i].replace(/[*_~]/g, "").trim();
+	if (i >= 0) linhas.splice(i, 1);
 	return {
-		texto: troca.reduce((t, [de, para]) => t.split(de).join(para), texto),
+		texto: linhas.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
 		enquete: {
 			tipo: "menu",
-			pergunta: empresa ? "Qual empresa?" : "O que você precisa? Toque numa opção",
+			pergunta: empresa ? "Qual empresa?" : ((cumprimento ? cumprimento + "\n\n" : "") + "O que você precisa?").slice(0, 255),
 			opcoes
 		}
 	};
@@ -3819,6 +3823,7 @@ function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
 	if (!e || agora - e.em >= 2592e5 || !mesmo(e.numero, numero)) return null;
 	return Object.values(guardadas).some((o) => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero)) ? null : e;
 }
+const textoDoVotoRepetido = (rotulo) => "Você já escolheu *" + rotulo + "* nessa enquete. Para escolher outra coisa, é só mandar *menu*.";
 
 //#endregion
 //#region packages/core/src/robos/whatsappVisao.ts
@@ -8904,6 +8909,7 @@ exports.textoDoPedidoAvisado = textoDoPedidoAvisado;
 exports.textoDoProtocoloAberto = textoDoProtocoloAberto;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDoVoto = textoDoVoto;
+exports.textoDoVotoRepetido = textoDoVotoRepetido;
 exports.textoDosDocumentos = textoDosDocumentos;
 exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;

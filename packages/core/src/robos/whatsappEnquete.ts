@@ -8,16 +8,18 @@ export interface OpcaoDaEnquete { rotulo: string; digita: string }
 export type TipoDaEnquete = 'menu' | 'nota';
 export interface EnqueteDoRobo { tipo: TipoDaEnquete; pergunta: string; opcoes: OpcaoDaEnquete[] }
 /** o que o robô guarda de cada enquete mandada (no arquivo local, por ENQUETE_VALE_MS): o segredo decifra o voto */
-export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number }
+export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; /** o rótulo do primeiro voto (21/12/2026: vale só ele) */ votada?: string }
 
 /** depois disso o voto não vale mais (e a enquete sai do arquivo) */
 export const ENQUETE_VALE_MS = 3 * 86400000;
 
 // o que o texto dizia ("responda só com o número") e o que diz com a enquete embaixo
 const TROCAS: readonly [string, string][] = [
-  ['*Escolha uma opção* e responda só com o número:', '*Escolha uma opção* na enquete abaixo ou responda com o número:'],
-  ['Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:', 'Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo ou responda com o número:'],
-  ['Responda só com o número.', 'Toque na enquete abaixo ou responda com o número.'],
+  // 21/12/2026 ("mesma coisa"): com a enquete, a lista numerada sai do texto (a enquete já mostra as opções com a explicação);
+  // o número digitado continua valendo
+  ['*Escolha uma opção* e responda só com o número:', '*Toque numa opção* na enquete abaixo 👇'],
+  ['Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:', 'Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo 👇'],
+  ['Responda só com o número.', 'Toque na enquete abaixo 👇'],
 ];
 /** "1️⃣ Guias do mês _(detalhe)_", "0️⃣ Encerrar", "10 – Empresa" */
 const LINHA_DA_OPCAO = /^(?:(\d)️?⃣|(\d{2,}) –) (.+)$/u;
@@ -33,15 +35,21 @@ export function enqueteDoTexto(texto: string): { texto: string; enquete: Enquete
   for (const linha of texto.split('\n')) {
     const m = LINHA_DA_OPCAO.exec(linha.trim());
     if (!m) continue;
-    // 21/12/2026 ("precisa ter uma explicação melhor, como na mensagem de cima"): a explicação entre parênteses vai junto
-    const rotulo = m[3].replace(/[*_~]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    // 21/12/2026 ("a enquete mais bonita e mais completa, como a mensagem antiga de menu"): a opção com o número em emoji e a
+    // explicação entre parênteses, como na lista
+    const rotulo = ((m[1] ? m[1] + '️⃣ ' : '') + m[3]).replace(/[*_~]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
     if (rotulo) opcoes.push({ rotulo, digita: m[1] ?? m[2] });
   }
   if (opcoes.length < 2 || opcoes.length > MAX_OPCOES_DA_ENQUETE || new Set(opcoes.map(o => o.rotulo)).size !== opcoes.length) return null;
   const empresa = texto.includes('mais de uma empresa');
+  const linhas = troca.reduce((t, [de, para]) => t.split(de).join(para), texto).split('\n').filter(l => !LINHA_DA_OPCAO.test(l.trim()));
+  // o cumprimento com a empresa ("Bom dia! 👋 Você está no atendimento de *X*.") sobe para o título da enquete
+  const i = empresa ? -1 : linhas.findIndex(l => l.includes('Você está no atendimento de'));
+  const cumprimento = i < 0 ? '' : linhas[i].replace(/[*_~]/g, '').trim();
+  if (i >= 0) linhas.splice(i, 1);
   return {
-    texto: troca.reduce((t, [de, para]) => t.split(de).join(para), texto),
-    enquete: { tipo: 'menu', pergunta: empresa ? 'Qual empresa?' : 'O que você precisa? Toque numa opção', opcoes },
+    texto: linhas.join('\n').replace(/\n{3,}/g, '\n\n').trim(),
+    enquete: { tipo: 'menu', pergunta: empresa ? 'Qual empresa?' : ((cumprimento ? cumprimento + '\n\n' : '') + 'O que você precisa?').slice(0, 255), opcoes },
   };
 }
 
@@ -87,3 +95,6 @@ export function enqueteDoVoto(guardadas: Record<string, EnqueteGuardada>, id: st
   const maisNova = Object.values(guardadas).some(o => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero));
   return maisNova ? null : e;
 }
+
+/** o cliente trocou o voto numa enquete em que já tinha escolhido (21/12/2026: vale só o primeiro toque) */
+export const textoDoVotoRepetido = (rotulo: string): string => 'Você já escolheu *' + rotulo + '* nessa enquete. Para escolher outra coisa, é só mandar *menu*.';

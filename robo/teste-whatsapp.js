@@ -959,21 +959,25 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await pausa();
     const [menu] = enquetes();
-    verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Escolha uma opção* na enquete abaixo ou responda com o número:') && sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
-    igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name, menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
-      ['O que você precisa? Toque numa opção', ['Guias do mês', 'Boleto de honorários', 'Documentos do DP (folha, recibos, férias)', 'Falar com o Fiscal (notas, impostos, certidões)', 'Falar com o Contábil (balanço, extratos, contabilidade)', 'Falar com o DP (admissão, férias, rescisão)', 'Encerrar'], 1, 2]);
-    igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: 'O que você precisa? Toque numa opção', opcoes: menu.poll.values, varias: false });
+    verdade('o texto do menu diz da enquete, e os números continuam', sock.mandadas[0].text.includes('*Toque numa opção* na enquete abaixo 👇') && !sock.mandadas[0].text.includes('1️⃣ Guias do mês'));
+    igual('logo depois, a enquete de escolha única com os rótulos do menu', menu && [menu.poll.name.endsWith('O que você precisa?') && menu.poll.name.includes('atendimento de'), menu.poll.values, menu.poll.selectableCount, sock.mandadas.length],
+      [true, ['1️⃣ Guias do mês', '2️⃣ Boleto de honorários', '3️⃣ Documentos do DP (folha, recibos, férias)', '4️⃣ Falar com o Fiscal (notas, impostos, certidões)', '5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)', '6️⃣ Falar com o DP (admissão, férias, rescisão)', '0️⃣ Encerrar'], 1, 2]);
+    igual('na conversa do nads, a enquete do robô aparece como enquete', doc().mensagens.slice(-1)[0].especial, { tipo: 'enquete', pergunta: menu.poll.name, opcoes: menu.poll.values, varias: false });
     // o voto: vale como o 2 digitado (o boleto)
     let antes = sock.mandadas.length;
-    await Z.receber(votar(menu, ['Boleto de honorários']));
+    await Z.receber(votar(menu, ['2️⃣ Boleto de honorários']));
     await pausa();
     verdade('o voto no Boleto manda o boleto, como o 2 digitado', sock.mandadas.slice(antes).some(m => m.mimetype === 'application/pdf'));
-    igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: Boleto de honorários');
-    // o voto trocado: vale o último
+    igual('a conversa mostra o voto', doc().mensagens.filter(x => x.de === 'cliente').slice(-1)[0].texto, '📊 Votou: 2️⃣ Boleto de honorários');
+    // o voto trocado (21/12/2026: vale só o primeiro toque): só o lembrete de mandar menu, sem abrir nada
     antes = sock.mandadas.length;
-    await Z.receber(votar(menu, ['Falar com o Contábil (balanço, extratos, contabilidade)']));
+    await Z.receber(votar(menu, ['5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)']));
     await pausa();
-    igual('o voto trocado vale: o Contábil abre o protocolo', [sock.mandadas.length > antes, W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor], [true, 'contabil']);
+    igual('o voto trocado não vale: só o lembrete', [sock.mandadas.slice(antes).map(m => m.text && m.text.includes('Você já escolheu *2️⃣ Boleto de honorários*')), W.lerAtendimento(doc().atendimento)], [[true], null]);
+    // o Contábil pelo número digitado abre o protocolo (o resto do teste conta com ele)
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    await pausa();
+    igual('o 5 digitado abre o protocolo do Contábil', W.lerAtendimento(doc().atendimento) && W.lerAtendimento(doc().atendimento).setor, 'contabil');
     // o cliente tira o voto: nada
     antes = sock.mandadas.length;
     await Z.receber(votar(menu, []));
@@ -985,11 +989,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('o menu de novo manda outra enquete', enquetes().length, 2);
     antes = sock.mandadas.length;
     const conversaAntes = doc().mensagens.length;
-    await Z.receber(votar(menu, ['Guias do mês']));
+    await Z.receber(votar(menu, ['1️⃣ Guias do mês']));
     await pausa();
     igual('voto na enquete velha: nada sai e nada entra na conversa', [sock.mandadas.length, doc().mensagens.length], [antes, conversaAntes]);
     // o mesmo voto chegando de novo (a Baileys entrega outra vez) não conta duas vezes
-    const novo = votar(enquetes()[1], ['Guias do mês']);
+    const novo = votar(enquetes()[1], ['1️⃣ Guias do mês']);
     await Z.receber(novo);
     await pausa();
     antes = sock.mandadas.length;

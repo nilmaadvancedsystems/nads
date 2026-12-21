@@ -9,25 +9,28 @@ const hash = (r: string) => 'h:' + r;
 describe('o menu e a nota como enquete (21/12/2026)', () => {
   it('o menu: a frase troca e as opções vão na enquete, com os mesmos rótulos', () => {
     const e = enqueteDoTexto(textoDoMenu(EMPRESA, Date.UTC(2026, 11, 21, 13)));
-    expect(e?.texto).toContain('*Escolha uma opção* na enquete abaixo ou responda com o número:');
-    expect(e?.texto).toContain('1️⃣ Guias do mês');
+    expect(e?.texto).toContain('*Toque numa opção* na enquete abaixo 👇');
+    expect(e?.texto).not.toContain('1️⃣ Guias do mês');
+    expect(e?.texto).not.toContain('atendimento de');
     expect(e?.texto).not.toContain('responda só com o número');
-    expect(e?.enquete.pergunta).toBe('O que você precisa? Toque numa opção');
+    expect(e?.enquete.pergunta).toContain('atendimento de Padaria Boa LTDA.');
+    expect(e?.enquete.pergunta.endsWith('O que você precisa?')).toBe(true);
     expect(e?.enquete.opcoes).toEqual([
-      { rotulo: 'Guias do mês', digita: '1' }, { rotulo: 'Boleto de honorários', digita: '2' }, { rotulo: 'Documentos do DP (folha, recibos, férias)', digita: '3' },
-      { rotulo: 'Falar com o Fiscal (notas, impostos, certidões)', digita: '4' }, { rotulo: 'Falar com o Contábil (balanço, extratos, contabilidade)', digita: '5' }, { rotulo: 'Falar com o DP (admissão, férias, rescisão)', digita: '6' }, { rotulo: 'Encerrar', digita: '0' },
+      { rotulo: '1️⃣ Guias do mês', digita: '1' }, { rotulo: '2️⃣ Boleto de honorários', digita: '2' }, { rotulo: '3️⃣ Documentos do DP (folha, recibos, férias)', digita: '3' },
+      { rotulo: '4️⃣ Falar com o Fiscal (notas, impostos, certidões)', digita: '4' }, { rotulo: '5️⃣ Falar com o Contábil (balanço, extratos, contabilidade)', digita: '5' }, { rotulo: '6️⃣ Falar com o DP (admissão, férias, rescisão)', digita: '6' }, { rotulo: '0️⃣ Encerrar', digita: '0' },
     ]);
     // o "não entendi" com o menu embaixo
     const n = enqueteDoTexto(TEXTO_NAO_ENTENDI + '\n\n' + textoDoMenu(EMPRESA, 0));
-    expect(n?.texto.startsWith('Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo ou responda com o número:')).toBe(true);
+    expect(n?.texto.startsWith('Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo 👇')).toBe(true);
     expect(n?.enquete.opcoes).toHaveLength(7);
   });
 
   it('a pergunta da empresa; repetida ou com mais de 12, sem enquete; texto que não pede número, sem enquete', () => {
     const duas = enqueteDoTexto(textoDasEmpresas([EMPRESA, { codigo: '456', nome: 'Mercado Bom', clienteId: 'c2' }], 0));
-    expect([duas?.enquete.pergunta, duas?.enquete.opcoes]).toEqual(['Qual empresa?', [{ rotulo: 'Padaria Boa LTDA', digita: '1' }, { rotulo: 'Mercado Bom', digita: '2' }]]);
-    expect(duas?.texto).toContain('Toque na enquete abaixo ou responda com o número.');
-    expect(enqueteDoTexto(textoDasEmpresas([EMPRESA, { ...EMPRESA, codigo: '9' }], 0))).toBeNull();
+    expect([duas?.enquete.pergunta, duas?.enquete.opcoes]).toEqual(['Qual empresa?', [{ rotulo: '1️⃣ Padaria Boa LTDA', digita: '1' }, { rotulo: '2️⃣ Mercado Bom', digita: '2' }]]);
+    expect(duas?.texto).toContain('Toque na enquete abaixo 👇');
+    // 21/12/2026: com o número em emoji, duas empresas de mesmo nome se distinguem (1️⃣ e 2️⃣)
+    expect(enqueteDoTexto(textoDasEmpresas([EMPRESA, { ...EMPRESA, codigo: '9' }], 0))?.enquete.opcoes).toHaveLength(2);
     const muitas = Array.from({ length: 13 }, (_, i) => ({ codigo: String(i), nome: 'Empresa ' + i, clienteId: '' }));
     expect(enqueteDoTexto(textoDasEmpresas(muitas, 0))).toBeNull();
     expect(enqueteDoTexto(textoDasEmpresas(muitas.slice(0, 11), 0))?.enquete.opcoes.slice(-1)).toEqual([{ rotulo: 'Empresa 10', digita: '11' }]);

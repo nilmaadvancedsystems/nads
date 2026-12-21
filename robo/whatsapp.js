@@ -850,7 +850,16 @@ async function votoRecebido(m) {
   }
   if (!escolhidas) { st.log('whatsapp: não decifrei o voto da enquete'); return null; }
   const op = W.opcaoVotada(e.opcoes, escolhidas, hashDoRotulo);
-  return op ? { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo, enquete: e.tipo } : null;
+  if (!op) return null;
+  // 21/12/2026 ("a pessoa só deve poder votar em um"): vale só o primeiro toque em cada enquete. O WhatsApp deixa trocar o
+  // voto, então a troca não faz nada além de lembrar que para outra coisa é só mandar menu
+  const guardadas = enquetesGuardadas(), g = guardadas[v.enquete];
+  if (g && g.votada) {
+    if (g.votada !== op.rotulo) await emOrdem(() => enviar(v.numero, { text: W.textoDoVotoRepetido(g.votada) }, true)).catch(err => st.log('whatsapp: não avisei do voto trocado:', err.message));
+    return null;
+  }
+  if (g) { g.votada = op.rotulo; guardarJson(ARQUIVO_DAS_ENQUETES, guardadas, 'as enquetes'); }
+  return { id: v.id, numero: v.numero, em: v.em, tipo: 'texto', texto: op.digita, arquivo: '', voto: op.rotulo, enquete: e.tipo };
 }
 
 /** O número de teste só vale com a trava fechada (09/12/2026): liberado, ele é um número como outro qualquer. */
