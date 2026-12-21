@@ -217,3 +217,6 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .anot-cor-op:hover{border-color:var(--ink-muted);}
 .anot-cor-op.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);}
 .anot-menu{width:300px;}
+
+/* o botão do topo: só o lápis, do jeito do sino ao lado (icon-btn); aceso com o mini popup ou a janela aberta */
+.icon-btn.anot-botao-topo[aria-expanded="true"]{background:var(--btn-hover);color:var(--ink);}

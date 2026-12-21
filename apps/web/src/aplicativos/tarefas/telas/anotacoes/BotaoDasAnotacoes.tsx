@@ -32,9 +32,10 @@ export function BotaoDasAnotacoes() {
   if (!ligada) return null;
   return (
     <div className="popover-wrap anot-mini-caixa" ref={caixa}>
-      <button type="button" className="btn btn-outline btn-sm anot-botao-topo" aria-haspopup="menu" aria-expanded={mini || janela}
-        onClick={() => { if (janela) janelaDasAnotacoes.fechar(); else setMini(m => !m); }} title={janela ? 'Fechar as anotações' : 'As suas anotações (só você vê)'}>
-        <Icone nome="lapis" width={16} height={16} />Anotações
+      {/* só o lápis, como o sino ao lado (o dono: "coloca so um lapis") */}
+      <button type="button" className="icon-btn anot-botao-topo" aria-haspopup="menu" aria-expanded={mini || janela} aria-label="Anotações"
+        onClick={() => { if (janela) janelaDasAnotacoes.fechar(); else setMini(m => !m); }} title={janela ? 'Fechar as anotações' : 'Anotações (só você vê)'}>
+        <Icone nome="lapis" width={18} height={18} />
       </button>
       {mini && <MiniPopup fechar={() => setMini(false)} />}
     </div>
