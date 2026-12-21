@@ -9823,8 +9823,9 @@ td.sci-mp-tirar{text-align:center;padding-left:4px;padding-right:8px;}
 .cad-particularidades-parte[open] > .cad-particularidades-grupo{border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;}
 .cad-particularidades-corpo{padding:4px 14px 8px;}
 /* sem o dropdown (a novidade 'particularidades-abertas'; 21/12/2026): o título fixo em cima, sem a seta nem o hover */
-.cad-particularidades-parte.aberta > .cad-particularidades-grupo{margin:0;cursor:default;border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;}
-.cad-particularidades-parte.aberta > .cad-particularidades-grupo:hover{background:none;}
+/* 21/12/2026: "nao gostei de boxes, deixa igual ao geral": sem caixa, o Contábil e o Fiscal como título, igual às outras abas */
+.cad-particularidades-aberta{margin-top:32px;}
+.cad-particularidades-aberta-titulo{margin:0 0 16px;font-size:var(--fs-18, 18px);font-weight:650;}
 /* o SCI em primeiro, com a logo dele no título */
 .cad-sci-titulo{display:inline-flex;align-items:center;gap:8px;}
 /* o SCI sem a linha divisória do título, com o espaço antes dos dropdowns */

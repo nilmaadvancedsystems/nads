@@ -26,9 +26,9 @@ import { LinkDoClienteNaEmpresa } from '../../area-cliente/LinkDoClienteNaEmpres
 function DropdownDasParticularidades({ titulo, children }: { titulo: string; children: ReactNode }) {
   const aberta = useNovidade('particularidades-abertas');
   if (aberta) return (
-    <section className="cad-particularidades-parte aberta">
-      <h3 className="cad-particularidades-grupo">{titulo}</h3>
-      <div className="cad-particularidades-corpo">{children}</div>
+    <section className="cad-particularidades-aberta">
+      <h3 className="cad-particularidades-aberta-titulo">{titulo}</h3>
+      {children}
     </section>
   );
   return (
