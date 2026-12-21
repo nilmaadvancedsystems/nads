@@ -2160,6 +2160,20 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('o protocolo guarda o que o cliente quer (a lista da IA)', a && a.pedido, ['Valor do boleto de honorários diferente do combinado']);
   }
 
+  // 21/12/2026 ("repetiu"): o "oi" e o "tudo bem?" seguidos, o segundo chegando enquanto a IA escreve: uma resposta só, com os dois
+  {
+    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+    let segunda = null;
+    saidaDoClaude = async () => {
+      if (!segunda) { segunda = Z.receber(texto(CELULAR_DO_TESTE, 'tudo bem?')); await new Promise(ok => setTimeout(ok, 30)); }
+      return '{"resposta": "Oi! Tudo bem, e você? Em que posso ajudar?", "documentos": [], "equipe": [], "chamado": null}';
+    };
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await segunda;
+    const ditas = sock.mandadas.map(m => m.text || '').filter(Boolean);
+    igual('oi e tudo bem? seguidos: a IA responde uma vez, com os dois', [ditas.length, perguntasAoClaude.length, (perguntasAoClaude[1] || '').includes('oi\ntudo bem?')], [1, 2, true]);
+  }
+
   // o boleto de honorários que não achou vai direto ao DP (21/12/2026, os agentes do simulador: o "responda 6" é funcionários)
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, equipe: true, empresaDeTeste: '123' });

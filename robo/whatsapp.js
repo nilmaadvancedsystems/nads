@@ -962,8 +962,31 @@ async function receber(m) {
   if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) confirmacao = await emOrdem(() => guardarArquivo(m, r, agora, !!pessoa || !!legenda));
   // se o Claude não respondeu (calado, ou o protocolo aberto), o cliente ainda recebe a confirmação do arquivo
   if (legenda && !(await emOrdem(() => atender(Object.assign({}, r, { tipo: 'texto' }), agora, { soClaude: true }))) && confirmacao) await emOrdem(() => enviar(r.numero, { text: confirmacao }, true));
-  if (chaves.autoatendimento && r.tipo === 'texto' && !pessoa) await emOrdem(() => atender(r, agora));
+  if (chaves.autoatendimento && r.tipo === 'texto' && !pessoa) await atenderJuntando(r, agora);
 }
+
+/**
+ * As mensagens que o cliente manda em seguida ("oi" e "tudo bem?") viram uma só (21/12/2026, o dono no print: "repetiu";
+ * a IA respondeu as duas, quase igual): o texto espera uns segundos; o que chegar nesse tempo vai junto, e o que chegar
+ * enquanto a IA escreve faz a resposta dela ser jogada fora e refeita com tudo. O número do menu, o "menu" e o voto na
+ * enquete não esperam nem se juntam.
+ */
+const juntando = new Map();
+const JUNTAR_MS = 4000;
+const vaiSozinho = (r) => !!r.voto || W.pediuOMenu(r.texto) || /^\s*\d{1,2}\s*$/.test(String(r.texto || ''));
+async function atenderJuntando(r, agora) {
+  if (vaiSozinho(r)) return emOrdem(() => atender(r, agora));
+  const lista = juntando.get(r.numero);
+  if (lista) { lista.push(r.texto); return undefined; }
+  juntando.set(r.numero, [r.texto]);
+  await esperar(JUNTAR_MS);
+  return emOrdem(() => {
+    const textos = juntando.get(r.numero) || [r.texto];
+    juntando.delete(r.numero);
+    return atender(Object.assign({}, r, { texto: textos.join('\n') }), agora);
+  });
+}
+
 
 // a conversa de cada número (28/11/2026): uma gravação de cada vez (lê, junta a mensagem e grava)
 let filaDaConversa = Promise.resolve();
@@ -2198,6 +2221,9 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos, cuidaDeTudo: !!chaves.iaCuida && !daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
+  // o cliente escreveu de novo enquanto a IA pensava (21/12/2026, "repetiu"): esta resposta não sai; a próxima responde tudo junto
+  const depois = !daEquipe && !simulacao.getStore() && juntando.get(r.numero);
+  if (depois) { depois.unshift(r.texto); st.log('whatsapp: o cliente escreveu de novo; a IA responde tudo junto'); return true; }
   // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
   // chave ou sem a Área, vai para a equipe (o registro e a tarefa), uma vez só
   let chamado = '';
