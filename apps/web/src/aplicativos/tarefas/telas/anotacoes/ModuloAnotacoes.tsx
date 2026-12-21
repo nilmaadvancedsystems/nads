@@ -45,8 +45,13 @@ export function ModuloAnotacoes() {
 function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
   // o botão direito numa página (21/12/2026, o dono: "botao direito especial"): o menu da página no lugar do do navegador
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [vazio, setVazio] = useState<{ x: number; y: number } | null>(null);
   return (
-    <aside className="anot-lista">
+    <aside className="anot-lista" onContextMenu={e => {
+      if ((e.target as HTMLElement).closest('.anot-pagina, input, .popover')) return;
+      const pt = pontoDoClique(e);
+      if (pt) { e.preventDefault(); setVazio(pt); }
+    }}>
       <div className="anot-lista-topo">
         <label className="anot-busca">
           <Icone nome="search" width={14} height={14} />
@@ -60,7 +65,7 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
           {vm.paginas.map(p => (
             <li key={p.id}>
               <button type="button" className={'anot-pagina' + (p.id === vm.aberta?.id ? ' on' : '') + (menu?.id === p.id ? ' com-menu' : '')} onClick={() => vm.abrir(p.id)}
-                onContextMenu={e => { e.preventDefault(); setMenu({ id: p.id, x: e.clientX, y: e.clientY }); }}>
+                onContextMenu={e => { const pt = pontoDoClique(e); if (pt) { e.preventDefault(); setMenu({ id: p.id, ...pt }); } }}>
                 <Icone nome={p.icone || 'fileText'} width={16} height={16} className="anot-pagina-icone" />
                 <span className={'anot-pagina-nome' + (p.titulo.trim() ? '' : ' sem')}>{vm.nome(p)}</span>
                 <span className="anot-pagina-quando">{quando(p.atualizadoEm)}</span>
@@ -70,35 +75,19 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
         </ul>
       ) : <p className="anot-lista-nada">{vm.busca ? 'Nada encontrado.' : 'Nenhuma página.'}</p>}
       {menu && <MenuDaPaginaNaLista vm={vm} {...menu} fechar={() => setMenu(null)} />}
+      {vazio && <MenuDoVazioDaLista vm={vm} {...vazio} fechar={() => setVazio(null)} />}
     </aside>
   );
 }
 
-/** o menu do botão direito numa página da lista, onde o mouse clicou (sem passar da janela) */
+/** o menu do botão direito numa página da lista */
 function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id: string; x: number; y: number; fechar: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [lugar, setLugar] = useState({ left: x, top: y });
   const [copiado, setCopiado] = useState(false);
   const p = vm.paginas.find(q => q.id === id);
-  // cabe na tela: se passar da borda, abre para o outro lado
-  useLayoutEffect(() => {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
-    setLugar({ left: x + r.width > window.innerWidth - 8 ? Math.max(8, x - r.width) : x, top: y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y });
-  }, [x, y]);
-  useEffect(() => {
-    const fora = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) fechar(); };
-    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
-    document.addEventListener('mousedown', fora);
-    window.addEventListener('keydown', esc, true);
-    window.addEventListener('blur', fechar);
-    return () => { document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc, true); window.removeEventListener('blur', fechar); };
-  }, [fechar]);
   if (!p) return null;
   const fazer = (f: () => void) => () => { fechar(); f(); };
   return (
-    <div ref={ref} className="popover anot-menu anot-menu-contexto" style={lugar} role="menu" aria-label={'Página ' + vm.nome(p)}
-      onContextMenu={e => e.preventDefault()}>
+    <MenuNoMouse x={x} y={y} fechar={fechar} rotulo={'Página ' + vm.nome(p)} className="anot-menu-contexto">
       <div className="popover-label anot-menu-contexto-nome">{vm.nome(p)}</div>
       <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => vm.abrir(id))}>
         <Icone nome="fileText" /><span className="popover-texto">Abrir</span>
@@ -119,15 +108,72 @@ function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id:
         <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
       </button>
       <div className="anot-menu-contexto-pe">Mexida {quando(p.atualizadoEm)}</div>
+    </MenuNoMouse>
+  );
+}
+
+/** o menu do botão direito no vazio da lista: só a página nova */
+function MenuDoVazioDaLista({ vm, x, y, fechar }: { vm: VmDasAnotacoes; x: number; y: number; fechar: () => void }) {
+  return (
+    <MenuNoMouse x={x} y={y} fechar={fechar} rotulo="Anotações" className="anot-menu-contexto">
+      <button type="button" role="menuitem" className="popover-item" onClick={() => { fechar(); vm.novaPagina(); }}>
+        <Icone nome="plus" /><span className="popover-texto">Nova página</span>
+      </button>
+    </MenuNoMouse>
+  );
+}
+
+/**
+ * A casca dos menus do botão direito (21/12/2026, o dono: "quero botao direito em todo a notacao"): aparece onde o mouse
+ * clicou, sem passar da tela; fecha ao clicar fora, no Esc, ao rolar e ao sair da janela do navegador. O Shift + botão direito
+ * continua abrindo o menu do navegador.
+ */
+function MenuNoMouse({ x, y, fechar, rotulo, className, children }: { x: number; y: number; fechar: () => void; rotulo: string; className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lugar, setLugar] = useState<{ left: number; top: number; maxHeight?: number }>({ left: x, top: y });
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const alto = window.innerHeight - 16;
+    const h = Math.min(r.height, alto);
+    setLugar({
+      left: x + r.width > window.innerWidth - 8 ? Math.max(8, x - r.width) : x,
+      top: y + h > window.innerHeight - 8 ? Math.max(8, Math.min(y - h, window.innerHeight - 8 - h)) : y,
+      maxHeight: r.height > alto ? alto : undefined,
+    });
+  }, [x, y]);
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) fechar(); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    const rolou = (e: Event) => { if (!ref.current?.contains(e.target as Node)) fechar(); };
+    document.addEventListener('mousedown', fora);
+    window.addEventListener('keydown', esc, true);
+    window.addEventListener('blur', fechar);
+    window.addEventListener('scroll', rolou, true);
+    return () => {
+      document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc, true);
+      window.removeEventListener('blur', fechar); window.removeEventListener('scroll', rolou, true);
+    };
+  }, [fechar]);
+  return (
+    <div ref={ref} className={'popover anot-menu anot-menu-mouse' + (className ? ' ' + className : '')} style={lugar} role="menu" aria-label={rotulo}
+      onContextMenu={e => e.preventDefault()} onMouseDown={e => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); }}>
+      {children}
     </div>
   );
 }
+
+/** o clique com o botão direito: o ponto do mouse, ou null se for o do navegador (Shift) */
+const pontoDoClique = (e: React.MouseEvent) => (e.shiftKey ? null : { x: e.clientX, y: e.clientY });
 
 function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const p = vm.aberta!;
   const titulo = useRef<HTMLTextAreaElement>(null);
   const folha = useRef<HTMLDivElement>(null);
   const [icones, setIcones] = useState(false);
+  // o botão direito no vazio da página (fora dos blocos): as ações da página
+  const [noMouse, setNoMouse] = useState<{ x: number; y: number } | null>(null);
+  const [copiado, setCopiado] = useState(false);
   // o arrastar pela alça ⋮⋮: qual bloco vai e onde a linha azul aparece
   const [arrasto, setArrasto] = useState<{ de: string; alvo: string; depois: boolean } | null>(null);
   useAltura(titulo, p.titulo);
@@ -158,7 +204,33 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   ];
   const arrastando = arrasto?.de || '';
   return (
-    <section className="anot-folha">
+    <section className="anot-folha" onContextMenu={e => {
+      if ((e.target as HTMLElement).closest('.anot-bloco, .popover, textarea, input')) return;
+      const pt = pontoDoClique(e);
+      if (pt) { e.preventDefault(); setCopiado(false); setNoMouse(pt); }
+    }}>
+      {noMouse && (
+        <MenuNoMouse x={noMouse.x} y={noMouse.y} fechar={() => setNoMouse(null)} rotulo="Opções da página" className="anot-menu-contexto">
+          <button type="button" role="menuitem" className="popover-item" onClick={() => { setNoMouse(null); vm.escreverNoFim(); }}>
+            <Icone nome="plus" /><span className="popover-texto">Novo bloco no fim</span>
+          </button>
+          <button type="button" role="menuitem" className="popover-item" onClick={() => { setNoMouse(null); setIcones(true); }}>
+            <Icone nome="imagem" /><span className="popover-texto">{p.icone ? 'Trocar o ícone' : 'Adicionar ícone'}</span>
+          </button>
+          <button type="button" role="menuitem" className="popover-item"
+            onClick={() => { void vm.copiarTexto(p.id).then(ok => { if (ok) { setCopiado(true); setTimeout(() => setNoMouse(null), 700); } else setNoMouse(null); }); }}>
+            <Icone nome={copiado ? 'check' : 'list'} /><span className="popover-texto">{copiado ? 'Copiado' : 'Copiar o texto da página'}</span>
+          </button>
+          <button type="button" role="menuitem" className="popover-item" onClick={() => { setNoMouse(null); void vm.duplicarPagina(p.id); }}>
+            <Icone nome="copiar" /><span className="popover-texto">Duplicar a página</span>
+          </button>
+          <hr className="popover-sep" />
+          <button type="button" role="menuitem" className="popover-item anot-perigo"
+            onClick={() => { setNoMouse(null); if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(); }}>
+            <Icone nome="lixeira" /><span className="popover-texto">Apagar a página</span>
+          </button>
+        </MenuNoMouse>
+      )}
       <div className="anot-folha-topo">
         {/* como o topo da página do Notion: só texto cinza, sem caixinhas */}
         <span className="anot-topo-texto">
@@ -236,6 +308,8 @@ function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrast
   const campo = useRef<HTMLTextAreaElement>(null);
   const linhaRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
+  // o botão direito no bloco: o menu do bloco onde o mouse clicou, com a seleção do texto guardada (para Recortar e Copiar)
+  const [noMouse, setNoMouse] = useState<{ x: number; y: number; ini: number; fim: number } | null>(null);
   useAltura(campo, b.texto);
   const barra = vm.barra?.id === b.id ? vm.barra : null;
   const codigo = b.tipo === 'codigo';
@@ -272,7 +346,17 @@ function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrast
     <div ref={linhaRef} className={'anot-bloco anot-b-' + b.tipo + (b.feito ? ' feito' : '') + (menu ? ' com-menu' : '') + (b.cor ? ' anot-cor-' + b.cor : '')
       + (arrastado ? ' arrastado' : '') + (linha ? ' linha-' + linha : '')}
       style={nivel ? { marginLeft: nivel * 26 } : undefined}
-      onDragOver={e => { const r = linhaRef.current?.getBoundingClientRect(); if (r) passarPorCima(e.clientY > r.top + r.height / 2); }}>
+      onDragOver={e => { const r = linhaRef.current?.getBoundingClientRect(); if (r) passarPorCima(e.clientY > r.top + r.height / 2); }}
+      onContextMenu={e => {
+        if ((e.target as HTMLElement).closest('.popover')) return;
+        const pt = pontoDoClique(e);
+        if (!pt) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const el = campo.current;
+        setMenu(false);
+        setNoMouse({ ...pt, ini: el?.selectionStart ?? 0, fim: el?.selectionEnd ?? 0 });
+      }}>
       <div className="anot-alcas">
         <button type="button" className="anot-alca" title="Bloco abaixo (digite / para escolher)" aria-label="Bloco abaixo" onClick={() => vm.novoAbaixo(b.id)}>
           <Icone nome="plus" width={16} height={16} />
@@ -315,8 +399,50 @@ function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrast
         </div>
       </>)}
       {barra && <MenuDaBarra vm={vm} barra={barra} />}
+      {noMouse && (
+        <MenuNoMouse x={noMouse.x} y={noMouse.y} fechar={() => setNoMouse(null)} rotulo="Opções do bloco">
+          {b.tipo !== 'divisor' && <EdicaoDoTexto vm={vm} b={b} campo={campo} ini={noMouse.ini} fim={noMouse.fim} fechar={() => setNoMouse(null)} />}
+          <ItensDoBloco vm={vm} b={b} fechar={() => setNoMouse(null)} compacto />
+        </MenuNoMouse>
+      )}
     </div>
   );
+}
+
+/** Recortar, Copiar, Colar e Selecionar tudo do texto do bloco (o que o menu do navegador fazia) */
+function EdicaoDoTexto({ vm, b, campo, ini, fim, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; campo: React.RefObject<HTMLTextAreaElement | null>; ini: number; fim: number; fechar: () => void }) {
+  const marcado = b.texto.slice(ini, fim);
+  const voltarAoCampo = (pos: number) => requestAnimationFrame(() => { const el = campo.current; if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+  const copiar = async (recortar: boolean) => {
+    fechar();
+    try { await navigator.clipboard.writeText(marcado || b.texto); } catch { return; }
+    if (recortar) {
+      if (marcado) { vm.digitar(b.id, b.texto.slice(0, ini) + b.texto.slice(fim), ini); voltarAoCampo(ini); } else { vm.digitar(b.id, '', 0); voltarAoCampo(0); }
+    }
+  };
+  const colar = async () => {
+    fechar();
+    const t = await navigator.clipboard.readText().catch(() => '');
+    if (!t) return;
+    const novo = b.texto.slice(0, ini) + t + b.texto.slice(fim);
+    vm.digitar(b.id, novo, ini + t.length);
+    voltarAoCampo(ini + t.length);
+  };
+  return (<>
+    <button type="button" role="menuitem" className="popover-item" onClick={() => void copiar(true)}>
+      <Icone nome="tesoura" /><span className="popover-texto">{marcado ? 'Recortar' : 'Recortar o bloco'}</span><span className="anot-atalho">Ctrl+X</span>
+    </button>
+    <button type="button" role="menuitem" className="popover-item" onClick={() => void copiar(false)}>
+      <Icone nome="copiar" /><span className="popover-texto">{marcado ? 'Copiar' : 'Copiar o bloco'}</span><span className="anot-atalho">Ctrl+C</span>
+    </button>
+    <button type="button" role="menuitem" className="popover-item" onClick={() => void colar()}>
+      <Icone nome="comprovante" /><span className="popover-texto">Colar</span><span className="anot-atalho">Ctrl+V</span>
+    </button>
+    <button type="button" role="menuitem" className="popover-item" onClick={() => { fechar(); requestAnimationFrame(() => { campo.current?.focus(); campo.current?.select(); }); }}>
+      <Icone nome="checklist" /><span className="popover-texto">Selecionar tudo</span><span className="anot-atalho">Ctrl+A</span>
+    </button>
+    <hr className="popover-sep" />
+  </>);
 }
 
 /** o quadradinho que mostra o jeito do bloco (como o do Notion) */
@@ -356,10 +482,28 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
     window.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc, true); };
   }, [fechar]);
-  const fazer = (f: () => void) => () => { fechar(); f(); };
   return (
     <div ref={ref} className={'popover anot-menu' + (acima ? ' acima' : '')} style={altura ? { maxHeight: altura } : undefined} role="menu" aria-label="Opções do bloco">
-      <div className="popover-label">Transformar em</div>
+      <ItensDoBloco vm={vm} b={b} fechar={fechar} />
+    </div>
+  );
+}
+
+/** Transformar em, a Cor, Duplicar, Mover e Apagar: o miolo do menu do bloco */
+function ItensDoBloco({ vm, b, fechar, compacto }: { vm: VmDasAnotacoes; b: an.Bloco; fechar: () => void; compacto?: boolean }) {
+  const fazer = (f: () => void) => () => { fechar(); f(); };
+  // no botão direito o menu é curto (como no Notion): "Transformar em" e "Cor" abrem por dentro, um de cada vez
+  const [parte, setParte] = useState<'tipo' | 'cor' | null>(null);
+  const ver = (q: 'tipo' | 'cor') => !compacto || parte === q;
+  const tipoAtual = an.ITENS_DO_MENU.find(it => it.tipo === b.tipo);
+  return (<>
+      {compacto && (
+        <button type="button" role="menuitem" aria-expanded={parte === 'tipo'} className={'popover-item anot-abre-parte' + (parte === 'tipo' ? ' aberta' : '')} onClick={() => setParte(x => (x === 'tipo' ? null : 'tipo'))}>
+          <Icone nome="trocar" /><span className="popover-texto">Transformar em</span><span className="anot-atalho">{tipoAtual?.rotulo}</span><Icone nome="chevronRight" className="anot-seta-parte" />
+        </button>
+      )}
+      {ver('tipo') && (<>
+      {!compacto && <div className="popover-label">Transformar em</div>}
       {an.ITENS_DO_MENU.map(it => (
         <button key={it.tipo} type="button" role="menuitemradio" aria-checked={it.tipo === b.tipo} className="popover-item" onClick={fazer(() => vm.trocarTipo(b.id, it.tipo))}>
           <Quadradinho item={it} />
@@ -367,9 +511,16 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
           {it.tipo === b.tipo && <Icone nome="check" className="anot-atual" />}
         </button>
       ))}
-      <hr className="popover-sep" />
+      {!compacto && <hr className="popover-sep" />}
+      </>)}
+      {compacto && (
+        <button type="button" role="menuitem" aria-expanded={parte === 'cor'} className={'popover-item anot-abre-parte' + (parte === 'cor' ? ' aberta' : '')} onClick={() => setParte(x => (x === 'cor' ? null : 'cor'))}>
+          <span className={'anot-cor-amostra' + (b.cor ? ' anot-cor-' + b.cor : '')} aria-hidden>A</span><span className="popover-texto">Cor</span><Icone nome="chevronRight" className="anot-seta-parte" />
+        </button>
+      )}
+      {ver('cor') && (<>
       {/* a cor, como no Notion: a do texto e a do fundo */}
-      <div className="popover-label">Cor</div>
+      {!compacto && <div className="popover-label">Cor</div>}
       <div className="anot-cores">
         <button type="button" className={'anot-cor-op' + (!b.cor ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, null))} title="Padrão" aria-label="Cor padrão">A</button>
         {an.CORES.map(c => (
@@ -382,6 +533,7 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
           <button key={c} type="button" className={'anot-cor-op anot-cor-fundo-' + c + (b.cor === 'fundo-' + c ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, ('fundo-' + c) as an.CorDoBloco))} title={'Fundo ' + an.ROTULO_DA_COR[c].toLowerCase()} aria-label={'Fundo ' + an.ROTULO_DA_COR[c]}>A</button>
         ))}
       </div>
+      </>)}
       <hr className="popover-sep" />
       <button type="button" role="menuitem" className="popover-item" onClick={fazer(() => vm.duplicar(b.id))}>
         <Icone nome="copiar" /><span className="popover-texto">Duplicar</span><span className="anot-atalho">Ctrl+D</span>
@@ -396,8 +548,7 @@ function MenuDoBloco({ vm, b, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; fecha
       <button type="button" role="menuitem" className="popover-item perigo" onClick={fazer(() => vm.apagarBloco(b.id))}>
         <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
       </button>
-    </div>
-  );
+  </>);
 }
 
 /** o menu abre para cima quando não cabe embaixo, dentro da página que rola */

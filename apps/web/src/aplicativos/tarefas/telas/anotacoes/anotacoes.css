@@ -222,9 +222,18 @@ html:has(.drawer-overlay) .anot-janela{z-index:59;}
 .icon-btn.anot-botao-topo[aria-expanded="true"]{background:var(--btn-hover);color:var(--ink);}
 
 /* o menu do botão direito numa página da lista: onde o mouse clicou */
-.popover.anot-menu-contexto{position:fixed;width:230px;z-index:80;}
+.popover.anot-menu-mouse{position:fixed;z-index:80;}
+.popover.anot-menu-contexto{width:230px;}
 .anot-menu-contexto-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .anot-menu-contexto .popover-item svg{width:16px;height:16px;color:var(--ink-muted);}
 .anot-menu-contexto .anot-perigo,.anot-menu-contexto .anot-perigo svg{color:var(--danger,#e5484d);}
 .anot-menu-contexto-pe{padding:6px 8px 2px;font-size:var(--fs-11);color:var(--ink-muted);border-top:1px solid var(--border);margin-top:4px;}
 .anot-pagina.com-menu{background:var(--btn-hover);color:var(--ink);}
+.anot-menu-mouse .popover-item svg{width:16px;height:16px;color:var(--ink-muted);flex:none;}
+/* o botão direito no bloco: "Transformar em" e "Cor" abrem por dentro */
+.anot-menu-mouse{width:260px;}
+.anot-abre-parte .anot-seta-parte{width:14px !important;height:14px !important;transition:transform .12s;}
+.anot-abre-parte.aberta .anot-seta-parte{transform:rotate(90deg);}
+.anot-abre-parte.aberta{background:var(--hover-bg);}
+.anot-cor-amostra{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;font-size:var(--fs-12);font-weight:600;
+  color:var(--anot-tinta,var(--ink));background:var(--anot-fundo,none);border:1px solid var(--border);}
