@@ -6,30 +6,31 @@
 // pesquisa de satisfação). Se o cliente fica 3 dias úteis sem responder à equipe, o atendimento se encerra sozinho.
 // Só a lógica: robo/whatsapp.js grava (o contador numa transação, o atendimento no documento da conversa).
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
+import { expedienteDoDia } from './whatsappExpediente';
 
 export const SETORES_DO_ATENDIMENTO: readonly SetorQueResponde[] = ['fiscal', 'contabil', 'dp'];
 export const NOME_DO_SETOR: Record<SetorQueResponde, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
 export const ehSetor = (v: unknown): v is SetorQueResponde => v === 'fiscal' || v === 'contabil' || v === 'dp';
 
 /**
- * Sem resposta do cliente por 3 dias úteis (seg–sex, no horário de Brasília; feriados ainda não: o robô não tem a lista) depois
+ * Sem resposta do cliente por 3 dias úteis (seg–sex sem os feriados, desde 22/12/2026, no horário de Brasília) depois
  * da última mensagem da equipe, o atendimento se encerra sozinho (21/12/2026; antes eram 3 dias corridos).
  */
 export const DIAS_UTEIS_PARA_ENCERRAR = 3;
-/** o máximo corrido dos 3 dias úteis (sexta → quarta): para quem precisa de uma folga que valha em qualquer dia da semana */
-export const ENCERRA_SEM_RESPOSTA_MS = 5 * 86400000;
+/** o máximo corrido dos 3 dias úteis (sexta → quarta, mais os feriados no caminho): para quem precisa de uma folga que valha em qualquer dia da semana */
+export const ENCERRA_SEM_RESPOSTA_MS = 7 * 86400000;
 const DIA_MS = 86400000;
 const BRASILIA_MS = 3 * 3600000;
 
 /**
- * Quando o atendimento pode se encerrar sozinho: a hora da mensagem + 3 dias úteis, no relógio de Brasília. Mensagem no sábado
- * ou domingo conta a partir da segunda 0h (sábado → fim da quarta); na sexta 15h → quarta 15h.
+ * Quando o atendimento pode se encerrar sozinho: a hora da mensagem + 3 dias úteis, no relógio de Brasília. Mensagem no sábado,
+ * no domingo ou no feriado conta a partir do próximo dia útil 0h (sábado → fim da quarta); na sexta 15h → quarta 15h.
  */
 export function encerraSozinhoEm(desde: number): number {
   let t = desde - BRASILIA_MS;
-  const fds = (x: number) => { const d = new Date(x).getUTCDay(); return d === 0 || d === 6; };
-  if (fds(t)) { t = Math.floor(t / DIA_MS) * DIA_MS; while (fds(t)) t += DIA_MS; }
-  for (let n = 0; n < DIAS_UTEIS_PARA_ENCERRAR;) { t += DIA_MS; if (!fds(t)) n++; }
+  const parado = (x: number) => !expedienteDoDia(x);
+  if (parado(t)) { t = Math.floor(t / DIA_MS) * DIA_MS; while (parado(t)) t += DIA_MS; }
+  for (let n = 0; n < DIAS_UTEIS_PARA_ENCERRAR;) { t += DIA_MS; if (!parado(t)) n++; }
   return t + BRASILIA_MS;
 }
 /** os passos (aberto, encaminhado, encerrado) guardados por atendimento, e os atendimentos antigos guardados por conversa */

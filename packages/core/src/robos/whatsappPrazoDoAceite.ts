@@ -2,23 +2,21 @@
 // de expediente (fora do horário da equipe o relógio para), o responsável do setor é avisado; sem aceite em mais 30 min, o
 // atendimento volta para quem transferiu. Só a lógica: robo/whatsapp.js confere no laço dos encerramentos (a mesma consulta).
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
-import { HORARIO_DA_EQUIPE } from './whatsappAtendimento';
+import { expedienteDoDia, minutosDe } from './whatsappExpediente';
 import type { AtendimentoComProtocolo } from './whatsappProtocolo';
 
 export const PRAZO_DO_ACEITE_MS = 30 * 60000;
 const DIA_MS = 86400000;
 const BRASILIA_MS = 3 * 3600000;
-/** "7h30" → 450 */
-const minutos = (h: string): number => { const [hora, min] = h.split('h'); return Number(hora) * 60 + Number(min || 0); };
 
-/** Quanto do intervalo cai dentro do horário da equipe (HORARIO_DA_EQUIPE, no relógio de Brasília). */
+/** Quanto do intervalo cai dentro do horário da equipe (whatsappExpediente.ts: sem os feriados, no relógio de Brasília). */
 export function msDeExpediente(desde: number, ate: number): number {
   if (!Number.isFinite(desde) || !Number.isFinite(ate) || ate <= desde) return 0;
   let total = 0;
   for (let dia = Math.floor((desde - BRASILIA_MS) / DIA_MS) * DIA_MS; dia < ate - BRASILIA_MS; dia += DIA_MS) {
-    const h = HORARIO_DA_EQUIPE[new Date(dia).getUTCDay()];
+    const h = expedienteDoDia(dia);
     if (!h) continue;
-    const inicio = dia + minutos(h.inicio) * 60000 + BRASILIA_MS, fim = dia + minutos(h.fim) * 60000 + BRASILIA_MS;
+    const inicio = dia + minutosDe(h.inicio) * 60000 + BRASILIA_MS, fim = dia + minutosDe(h.fim) * 60000 + BRASILIA_MS;
     total += Math.max(0, Math.min(fim, ate) - Math.max(inicio, desde));
   }
   return total;

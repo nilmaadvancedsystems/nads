@@ -22,6 +22,261 @@ function paraBase64(bytes) {
 }
 
 //#endregion
+//#region packages/core/src/tarefas/regras/etiquetasDaFolha.ts
+const FOLHA_A4 = {
+	largura: 210,
+	altura: 297,
+	margem: 10,
+	colunas: 2,
+	espaco: 4,
+	alturaDaEtiqueta: 66
+};
+const LINHAS_POR_PAGINA = Math.floor((FOLHA_A4.altura - 2 * FOLHA_A4.margem + FOLHA_A4.espaco) / (FOLHA_A4.alturaDaEtiqueta + FOLHA_A4.espaco));
+const ETIQUETAS_POR_PAGINA = LINHAS_POR_PAGINA * FOLHA_A4.colunas;
+const dois = (n) => String(n).padStart(2, "0");
+function pascoa(ano) {
+	const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+	const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+	const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+	const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = (h + l - 7 * m + 114) % 31 + 1;
+	return new Date(ano, mes - 1, dia);
+}
+function feriadoNacional(d) {
+	const md = dois(d.getMonth() + 1) + "-" + dois(d.getDate());
+	if ([
+		"01-01",
+		"04-21",
+		"05-01",
+		"09-07",
+		"10-12",
+		"11-02",
+		"11-15",
+		"11-20",
+		"12-25"
+	].includes(md)) return true;
+	const sexta = pascoa(d.getFullYear());
+	sexta.setDate(sexta.getDate() - 2);
+	return sexta.getMonth() === d.getMonth() && sexta.getDate() === d.getDate();
+}
+
+//#endregion
+//#region packages/core/src/tarefas/regras/feriados.ts
+const FERIADOS = [
+	{
+		data: "2026-01-01",
+		nome: "Ano Novo",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-01-20",
+		nome: "São Sebastião",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-02-16",
+		nome: "Carnaval",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-02-17",
+		nome: "Carnaval",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-02-18",
+		nome: "Quarta-feira de Cinzas",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-04-02",
+		nome: "Quinta-feira Santa",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-04-03",
+		nome: "Paixão de Cristo",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-04-20",
+		nome: "Ponto facultativo",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-04-21",
+		nome: "Tiradentes",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-05-01",
+		nome: "Dia do Trabalho",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-05-18",
+		nome: "Nossa Senhora de Fátima (do dia 13)",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-06-04",
+		nome: "Corpus Christi",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-06-05",
+		nome: "Ponto facultativo",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-06-24",
+		nome: "São João Batista",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-09-07",
+		nome: "Independência do Brasil",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-10-12",
+		nome: "Nossa Senhora Aparecida",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-10-30",
+		nome: "Dia do Servidor Público",
+		tipo: "facultativo"
+	},
+	{
+		data: "2026-11-02",
+		nome: "Finados",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-11-15",
+		nome: "Proclamação da República",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-11-20",
+		nome: "Consciência Negra",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-12-12",
+		nome: "Emancipação de Taiobeiras",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-12-24",
+		nome: "Véspera de Natal",
+		tipo: "meio-expediente",
+		ate: "13:00"
+	},
+	{
+		data: "2026-12-25",
+		nome: "Natal",
+		tipo: "feriado"
+	},
+	{
+		data: "2026-12-31",
+		nome: "Véspera de Ano Novo",
+		tipo: "meio-expediente",
+		ate: "13:00"
+	},
+	{
+		data: "2027-01-01",
+		nome: "Ano Novo",
+		tipo: "feriado"
+	}
+];
+const porData = new Map(FERIADOS.map((f) => [f.data, f]));
+const feriadoDoDia = (data) => porData.get(data) ?? null;
+
+//#endregion
+//#region packages/core/src/tarefas/regras/diasUteis.ts
+const FERIADOS_DE_MG = [];
+function dataDe(iso) {
+	const [a, m, d] = iso.split("-").map(Number);
+	return new Date(a, m - 1, d);
+}
+function ehFeriado(iso, esfera) {
+	if (feriadoNacional(dataDe(iso))) return true;
+	if (esfera === "estadual") return FERIADOS_DE_MG.includes(iso);
+	if (esfera === "municipal") return feriadoDoDia(iso)?.tipo === "feriado";
+	return false;
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappExpediente.ts
+const HORARIO_DA_EQUIPE = {
+	1: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	2: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	3: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	4: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	5: {
+		inicio: "7h30",
+		fim: "17h30"
+	}
+};
+const DIA_MS$2 = 864e5;
+const minutosDe = (h) => {
+	const [hora, min] = h.split("h");
+	return Number(hora) * 60 + Number(min || 0);
+};
+const horaCurta = (h) => h.replace(":", "h").replace(/h00$/, "h");
+const isoDoDia = (dia) => new Date(dia).toISOString().slice(0, 10);
+const meioExpediente = (iso) => {
+	const f = feriadoDoDia(iso);
+	return f && f.tipo === "meio-expediente" ? {
+		nome: f.nome,
+		ate: horaCurta(f.ate || "13:00")
+	} : null;
+};
+function expedienteDoDia(dia) {
+	const h = HORARIO_DA_EQUIPE[new Date(dia).getUTCDay()];
+	const iso = isoDoDia(dia);
+	if (!h || ehFeriado(iso, "municipal")) return null;
+	const meio = meioExpediente(iso);
+	return meio ? {
+		inicio: h.inicio,
+		fim: meio.ate
+	} : h;
+}
+function diaEspecial(dia) {
+	const iso = isoDoDia(dia);
+	const nome = feriadoDoDia(iso)?.nome;
+	if (ehFeriado(iso, "municipal")) return "Hoje é feriado" + (nome ? " (" + nome + ")" : "");
+	const meio = HORARIO_DA_EQUIPE[new Date(dia).getUTCDay()] ? meioExpediente(iso) : null;
+	return meio ? "Hoje o expediente é só até as " + meio.ate + " (" + meio.nome + ")" : "";
+}
+function feriadosPertoPorExtenso(dia) {
+	const itens = [];
+	for (let k = 0; k <= 7; k++) {
+		const d = dia + k * DIA_MS$2;
+		if (!HORARIO_DA_EQUIPE[new Date(d).getUTCDay()]) continue;
+		const iso = isoDoDia(d);
+		const data = iso.slice(8) + "/" + iso.slice(5, 7);
+		const meio = meioExpediente(iso);
+		if (!expedienteDoDia(d)) itens.push(data + " é feriado, sem expediente");
+		else if (meio) itens.push(data + " só até as " + meio.ate);
+	}
+	return itens.length ? " Nos próximos dias: " + itens.join("; ") + "." : "";
+}
+
+//#endregion
 //#region packages/core/src/robos/whatsappProtocolo.ts
 const SETORES_DO_ATENDIMENTO = [
 	"fiscal",
@@ -35,22 +290,19 @@ const NOME_DO_SETOR = {
 };
 const ehSetor = (v) => v === "fiscal" || v === "contabil" || v === "dp";
 const DIAS_UTEIS_PARA_ENCERRAR = 3;
-const ENCERRA_SEM_RESPOSTA_MS = 432e6;
+const ENCERRA_SEM_RESPOSTA_MS = 6048e5;
 const DIA_MS$1 = 864e5;
 const BRASILIA_MS$1 = 108e5;
 function encerraSozinhoEm(desde) {
 	let t = desde - BRASILIA_MS$1;
-	const fds = (x) => {
-		const d = new Date(x).getUTCDay();
-		return d === 0 || d === 6;
-	};
-	if (fds(t)) {
+	const parado = (x) => !expedienteDoDia(x);
+	if (parado(t)) {
 		t = Math.floor(t / DIA_MS$1) * DIA_MS$1;
-		while (fds(t)) t += DIA_MS$1;
+		while (parado(t)) t += DIA_MS$1;
 	}
 	for (let n = 0; n < 3;) {
 		t += DIA_MS$1;
-		if (!fds(t)) n++;
+		if (!parado(t)) n++;
 	}
 	return t + BRASILIA_MS$1;
 }
@@ -497,7 +749,7 @@ const mediana = (v) => {
 	const o = [...v].sort((a, b) => a - b), m = Math.floor(o.length / 2);
 	return Math.round(o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2);
 };
-const minutos$1 = (de, ate) => {
+const minutos = (de, ate) => {
 	const t = (Date.parse(ate) - Date.parse(de)) / 6e4;
 	return Number.isFinite(t) && t >= 0 ? t : null;
 };
@@ -513,8 +765,8 @@ function numerosDosAtendimentos(lista) {
 		semResposta: lista.filter((p) => p.fim === "sem-resposta").length,
 		avaliados: notas.length,
 		media: notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : 0,
-		minutosAteAceitar: mediana(so(lista.filter((p) => p.aceitoEm).map((p) => minutos$1(p.abertoEm, p.aceitoEm)))),
-		minutosAteEncerrar: mediana(so(lista.filter((p) => p.encerradoEm && p.fim !== "sem-resposta").map((p) => minutos$1(p.abertoEm, p.encerradoEm)))),
+		minutosAteAceitar: mediana(so(lista.filter((p) => p.aceitoEm).map((p) => minutos(p.abertoEm, p.aceitoEm)))),
+		minutosAteEncerrar: mediana(so(lista.filter((p) => p.encerradoEm && p.fim !== "sem-resposta").map((p) => minutos(p.abertoEm, p.encerradoEm)))),
 		passados: lista.filter((p) => p.notas.length > 0).length
 	};
 }
@@ -1143,139 +1395,6 @@ const DIA_EM_BRASILIA = new Intl.DateTimeFormat("pt-BR", {
 	month: "2-digit",
 	day: "2-digit"
 });
-
-//#endregion
-//#region packages/core/src/tarefas/regras/feriados.ts
-const FERIADOS = [
-	{
-		data: "2026-01-01",
-		nome: "Ano Novo",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-01-20",
-		nome: "São Sebastião",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-02-16",
-		nome: "Carnaval",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-02-17",
-		nome: "Carnaval",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-02-18",
-		nome: "Quarta-feira de Cinzas",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-04-02",
-		nome: "Quinta-feira Santa",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-04-03",
-		nome: "Paixão de Cristo",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-04-20",
-		nome: "Ponto facultativo",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-04-21",
-		nome: "Tiradentes",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-05-01",
-		nome: "Dia do Trabalho",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-05-18",
-		nome: "Nossa Senhora de Fátima (do dia 13)",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-06-04",
-		nome: "Corpus Christi",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-06-05",
-		nome: "Ponto facultativo",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-06-24",
-		nome: "São João Batista",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-09-07",
-		nome: "Independência do Brasil",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-10-12",
-		nome: "Nossa Senhora Aparecida",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-10-30",
-		nome: "Dia do Servidor Público",
-		tipo: "facultativo"
-	},
-	{
-		data: "2026-11-02",
-		nome: "Finados",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-11-15",
-		nome: "Proclamação da República",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-11-20",
-		nome: "Consciência Negra",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-12-12",
-		nome: "Emancipação de Taiobeiras",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-12-24",
-		nome: "Véspera de Natal",
-		tipo: "meio-expediente",
-		ate: "13:00"
-	},
-	{
-		data: "2026-12-25",
-		nome: "Natal",
-		tipo: "feriado"
-	},
-	{
-		data: "2026-12-31",
-		nome: "Véspera de Ano Novo",
-		tipo: "meio-expediente",
-		ate: "13:00"
-	},
-	{
-		data: "2027-01-01",
-		nome: "Ano Novo",
-		tipo: "feriado"
-	}
-];
-const porData = new Map(FERIADOS.map((f) => [f.data, f]));
 
 //#endregion
 //#region packages/core/src/tarefas/regras/delegadas.ts
@@ -2254,28 +2373,6 @@ const TEXTO_FORA_DO_CADASTRO = [
 	"",
 	"Olá! Não achamos este número no cadastro de nenhuma empresa. Fale com a equipe pelo WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
 ].join("\n");
-const HORARIO_DA_EQUIPE = {
-	1: {
-		inicio: "7h30",
-		fim: "18h"
-	},
-	2: {
-		inicio: "7h30",
-		fim: "18h"
-	},
-	3: {
-		inicio: "7h30",
-		fim: "18h"
-	},
-	4: {
-		inicio: "7h30",
-		fim: "18h"
-	},
-	5: {
-		inicio: "7h30",
-		fim: "17h30"
-	}
-};
 const DIAS_DA_SEMANA = [
 	"domingo",
 	"segunda-feira",
@@ -2285,21 +2382,17 @@ const DIAS_DA_SEMANA = [
 	"sexta-feira",
 	"sábado"
 ];
-const minutosDe = (h) => {
-	const [hora, min] = h.split("h");
-	return Number(hora) * 60 + Number(min || 0);
-};
 function quandoAEquipeVolta(agora) {
 	const d = /* @__PURE__ */ new Date(agora - 108e5);
 	const dia = d.getUTCDay();
 	const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-	const hoje = HORARIO_DA_EQUIPE[dia];
+	const hoje = expedienteDoDia(d.getTime());
 	if (hoje && min >= minutosDe(hoje.inicio) && min < minutosDe(hoje.fim)) return null;
 	const as = (h) => ", a partir das " + h.inicio;
 	if (hoje && min < minutosDe(hoje.inicio)) return "hoje" + as(hoje);
-	for (let k = 1; k <= 7; k++) {
+	for (let k = 1; k <= 14; k++) {
 		const outro = (dia + k) % 7;
-		const h = HORARIO_DA_EQUIPE[outro];
+		const h = expedienteDoDia(d.getTime() + k * 864e5);
 		if (h) return (k === 1 ? "amanhã" : "na " + DIAS_DA_SEMANA[outro]) + as(h);
 	}
 	return null;
@@ -2310,7 +2403,7 @@ function horarioPorExtenso() {
 }
 function foraDoHorario(agora) {
 	const volta = quandoAEquipeVolta(agora);
-	return volta ? "Estamos fora do horário (" + horarioPorExtenso() + "): a resposta vem por aqui mesmo " + volta + "." : "";
+	return volta ? (diaEspecial(agora - 108e5) || "Estamos fora do horário (" + horarioPorExtenso() + ")") + ": a resposta vem por aqui mesmo " + volta + "." : "";
 }
 function textoDoEscritorio(agora) {
 	const fora = foraDoHorario(agora);
@@ -2758,7 +2851,7 @@ const JEITO_DE_ESCREVER = [
 	"- Palavra simples: \"mês\", não \"competência\"; o nome do documento, não \"documento solicitado\". Se o cliente perguntar o que é uma sigla (CND, DAS), explique em poucas palavras.",
 	"- Pedido vago: UMA pergunta curta e certeira (\"De qual mês?\", \"Da matriz ou da filial?\").",
 	"- Notícia ruim (débito, guia vencida, certidão que não sai): o fato e o próximo passo, com calma, sem drama e sem pedir desculpas demais. Nunca cite percentual de multa, \"malha fina\" ou \"fiscalização\" para assustar.",
-	"- Guia vencida: diga que precisa atualizar (pagar a vencida deixa juros pendentes) e pergunte só \"Para qual data?\". Atualizar é com o Fiscal.",
+	"- Guia vencida: diga que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\" (pagar a vencida deixa juros pendentes). Recalcular é com o Fiscal.",
 	"- Termo técnico (CFOP, CSOSN, XML, chave, inutilizar) só se o cliente usou primeiro. Nunca escolha CFOP, CSOSN, NCM, código de serviço, alíquota, nem diga se dá para cancelar uma nota: isso vai para o Fiscal.",
 	"- Boleto ou guia que não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir.",
 	"- Assunto de outro setor: diga com qual setor é, sem rodeio.",
@@ -2772,7 +2865,7 @@ const JEITO_DE_ESCREVER = [
 	"- pediu uma guia que não está na lista → \"Não encontrei aqui a guia do FGTS de setembro.\"",
 	"- \"manda as guias\" → \"De qual mês?\"",
 	"- \"manda as guias de setembro\" → \"Seguem as guias de setembro:\n- DAS – vence <vencimento>, <valor>\n- DAE ICMS – vence <vencimento>, <valor>\"",
-	"- \"esqueci de pagar o DAS, pago esse mesmo?\" → \"Essa guia venceu e precisa ser atualizada, senão os juros ficam pendentes depois. Para qual data?\"",
+	"- \"esqueci de pagar o DAS, pago esse mesmo?\" → \"Essa guia já venceu, e pagar ela mesma deixa juros pendentes. Quer que a gente recalcule? Se sim, para qual data?\"",
 	"- \"por que o DAS veio maior esse mês?\" → \"O DAS de <mês> ficou em <valor>. A alíquota do Simples muda conforme o faturamento dos últimos 12 meses, por isso varia de um mês para outro.\"",
 	"- \"consigo a CND federal hoje?\" (a lista mostra débito) → \"Hoje ela não sai negativa: consta em aberto o DAS de <mês>, de <valor>. Depois do pagamento, leva alguns dias para baixar.\"",
 	"- \"chegou no meu e-mail um boleto de imposto vencendo amanhã, é de vocês?\" → \"Não encontrei essa guia aqui. O DAS de <mês> que enviamos vence dia <vencimento>. Não pague o outro antes de o Fiscal conferir.\"",
@@ -2809,7 +2902,7 @@ const REGRAS_DA_CONVERSA = [
 	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
 	"- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.",
 	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
-	"- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.",
+	"- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\". Só depois do \"sim\" com a data ela vai em \"equipe\" (a guia, o mês e a data); \"sim\" sem data: pergunte a data; \"não\": tudo bem, sem insistir. Vence hoje: diga que vence hoje.",
 	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e diga que alguém do escritório vai falar com ele; nunca o dispense.",
 	"- Não corrija o cumprimento do cliente (\"bom dia\" à tarde) e não cumprimente de novo no meio da conversa."
 ].join("\n");
@@ -2846,7 +2939,7 @@ function conversaParaOClaude(d) {
 		return [
 			"Empresa: " + nomeDaEmpresa(d.empresa).slice(0, 120),
 			"Agora: " + saudacaoDoAtendimento(d.agora).toLowerCase() + ", " + diaDeHoje(d.agora) + " (" + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]) + ")",
-			"Horário do escritório: " + horarioPorExtenso() + ".",
+			"Horário do escritório: " + horarioPorExtenso() + "." + feriadosPertoPorExtenso(d.agora - 108e5),
 			"",
 			"LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):",
 			docs,
@@ -4322,17 +4415,13 @@ function conteudoDoEspecial(e) {
 const PRAZO_DO_ACEITE_MS = 18e5;
 const DIA_MS = 864e5;
 const BRASILIA_MS = 108e5;
-const minutos = (h) => {
-	const [hora, min] = h.split("h");
-	return Number(hora) * 60 + Number(min || 0);
-};
 function msDeExpediente(desde, ate) {
 	if (!Number.isFinite(desde) || !Number.isFinite(ate) || ate <= desde) return 0;
 	let total = 0;
 	for (let dia = Math.floor((desde - BRASILIA_MS) / DIA_MS) * DIA_MS; dia < ate - BRASILIA_MS; dia += DIA_MS) {
-		const h = HORARIO_DA_EQUIPE[new Date(dia).getUTCDay()];
+		const h = expedienteDoDia(dia);
 		if (!h) continue;
-		const inicio = dia + minutos(h.inicio) * 6e4 + BRASILIA_MS, fim = dia + minutos(h.fim) * 6e4 + BRASILIA_MS;
+		const inicio = dia + minutosDe(h.inicio) * 6e4 + BRASILIA_MS, fim = dia + minutosDe(h.fim) * 6e4 + BRASILIA_MS;
 		total += Math.max(0, Math.min(fim, ate) - Math.max(inicio, desde));
 	}
 	return total;
@@ -9289,19 +9378,6 @@ const REGIME_POR_CODIGO = new Map(EMPRESAS.filter((e) => e.codigo != null).map((
 const SO_DO_DP_CODIGOS = new Set(SO_DO_DP.map((e) => e.codigo));
 
 //#endregion
-//#region packages/core/src/tarefas/regras/etiquetasDaFolha.ts
-const FOLHA_A4 = {
-	largura: 210,
-	altura: 297,
-	margem: 10,
-	colunas: 2,
-	espaco: 4,
-	alturaDaEtiqueta: 66
-};
-const LINHAS_POR_PAGINA = Math.floor((FOLHA_A4.altura - 2 * FOLHA_A4.margem + FOLHA_A4.espaco) / (FOLHA_A4.alturaDaEtiqueta + FOLHA_A4.espaco));
-const ETIQUETAS_POR_PAGINA = LINHAS_POR_PAGINA * FOLHA_A4.colunas;
-
-//#endregion
 //#region packages/core/src/tarefas/regras/prazos.ts
 const MULTA = "multa a confirmar com o setor";
 const ANTES = 3;
@@ -9413,7 +9489,6 @@ exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
-exports.HORARIO_DA_EQUIPE = HORARIO_DA_EQUIPE;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
 exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
 exports.INSTRUCOES_DO_CLAUDE = INSTRUCOES_DO_CLAUDE;

@@ -9,6 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero, paraBase64 } from './whatsapp';
+import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
 import { ehSetor, lerAtendimento, lerFrequente, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente, type PorQueSemConcluir } from './whatsappProtocolo';
 import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
@@ -789,29 +790,22 @@ export const TEXTO_FORA_DO_CADASTRO = [
 ].join('\n');
 
 // ---------- fora do horário (30/11/2026, o dono escolheu o "7") ----------
-// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; feriado não
-// conta), diz quando a resposta vem. Desde 11/12/2026, o dono: das 7h30 às 18h, e "sexta 17:30".
-/** o horário de cada dia de trabalho (1 = segunda ... 5 = sexta); sem o dia, não há expediente */
-export const HORARIO_DA_EQUIPE: Readonly<Record<number, { inicio: string; fim: string }>> = {
-  1: { inicio: '7h30', fim: '18h' }, 2: { inicio: '7h30', fim: '18h' }, 3: { inicio: '7h30', fim: '18h' }, 4: { inicio: '7h30', fim: '18h' },
-  5: { inicio: '7h30', fim: '17h30' },
-};
+// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; o feriado e o meio
+// expediente contam desde 22/12/2026), diz quando a resposta vem. O horário fica em whatsappExpediente.ts.
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-/** "7h30" → 450 */
-const minutosDe = (h: string): number => { const [hora, min] = h.split('h'); return Number(hora) * 60 + Number(min || 0); };
 
 /** null = no horário; fora dele, quando a equipe volta ("amanhã, a partir das 7h30", "na segunda-feira, a partir das 7h30"). */
 export function quandoAEquipeVolta(agora: number): string | null {
   const d = new Date(agora - 3 * 3600000);
   const dia = d.getUTCDay();
   const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  const hoje = HORARIO_DA_EQUIPE[dia];
+  const hoje = expedienteDoDia(d.getTime());
   if (hoje && min >= minutosDe(hoje.inicio) && min < minutosDe(hoje.fim)) return null;
   const as = (h: { inicio: string }) => ', a partir das ' + h.inicio;
   if (hoje && min < minutosDe(hoje.inicio)) return 'hoje' + as(hoje);
-  for (let k = 1; k <= 7; k++) {
+  for (let k = 1; k <= 14; k++) {
     const outro = (dia + k) % 7;
-    const h = HORARIO_DA_EQUIPE[outro];
+    const h = expedienteDoDia(d.getTime() + k * 86400000);
     if (h) return (k === 1 ? 'amanhã' : 'na ' + DIAS_DA_SEMANA[outro]) + as(h);
   }
   return null;
@@ -826,7 +820,8 @@ function horarioPorExtenso(): string {
 /** A frase do fora do horário ('' dentro dele): a do protocolo aberto também (10/12/2026). */
 export function foraDoHorario(agora: number): string {
   const volta = quandoAEquipeVolta(agora);
-  return volta ? 'Estamos fora do horário (' + horarioPorExtenso() + '): a resposta vem por aqui mesmo ' + volta + '.' : '';
+  // no feriado e no meio expediente, o motivo no lugar do horário de sempre (22/12/2026)
+  return volta ? (diaEspecial(agora - 3 * 3600000) || 'Estamos fora do horário (' + horarioPorExtenso() + ')') + ': a resposta vem por aqui mesmo ' + volta + '.' : '';
 }
 
 /** O "falar com a equipe" (o 4 do menu), com o fora do horário quando for o caso. */
@@ -1354,7 +1349,7 @@ export const JEITO_DE_ESCREVER = [
   '- Palavra simples: "mês", não "competência"; o nome do documento, não "documento solicitado". Se o cliente perguntar o que é uma sigla (CND, DAS), explique em poucas palavras.',
   '- Pedido vago: UMA pergunta curta e certeira ("De qual mês?", "Da matriz ou da filial?").',
   '- Notícia ruim (débito, guia vencida, certidão que não sai): o fato e o próximo passo, com calma, sem drama e sem pedir desculpas demais. Nunca cite percentual de multa, "malha fina" ou "fiscalização" para assustar.',
-  '- Guia vencida: diga que precisa atualizar (pagar a vencida deixa juros pendentes) e pergunte só "Para qual data?". Atualizar é com o Fiscal.',
+  '- Guia vencida: diga que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?" (pagar a vencida deixa juros pendentes). Recalcular é com o Fiscal.',
   '- Termo técnico (CFOP, CSOSN, XML, chave, inutilizar) só se o cliente usou primeiro. Nunca escolha CFOP, CSOSN, NCM, código de serviço, alíquota, nem diga se dá para cancelar uma nota: isso vai para o Fiscal.',
   '- Boleto ou guia que não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir.',
   '- Assunto de outro setor: diga com qual setor é, sem rodeio.',
@@ -1368,7 +1363,7 @@ export const JEITO_DE_ESCREVER = [
   '- pediu uma guia que não está na lista → "Não encontrei aqui a guia do FGTS de setembro."',
   '- "manda as guias" → "De qual mês?"',
   '- "manda as guias de setembro" → "Seguem as guias de setembro:\n- DAS – vence <vencimento>, <valor>\n- DAE ICMS – vence <vencimento>, <valor>"',
-  '- "esqueci de pagar o DAS, pago esse mesmo?" → "Essa guia venceu e precisa ser atualizada, senão os juros ficam pendentes depois. Para qual data?"',
+  '- "esqueci de pagar o DAS, pago esse mesmo?" → "Essa guia já venceu, e pagar ela mesma deixa juros pendentes. Quer que a gente recalcule? Se sim, para qual data?"',
   '- "por que o DAS veio maior esse mês?" → "O DAS de <mês> ficou em <valor>. A alíquota do Simples muda conforme o faturamento dos últimos 12 meses, por isso varia de um mês para outro."',
   '- "consigo a CND federal hoje?" (a lista mostra débito) → "Hoje ela não sai negativa: consta em aberto o DAS de <mês>, de <valor>. Depois do pagamento, leva alguns dias para baixar."',
   '- "chegou no meu e-mail um boleto de imposto vencendo amanhã, é de vocês?" → "Não encontrei essa guia aqui. O DAS de <mês> que enviamos vence dia <vencimento>. Não pague o outro antes de o Fiscal conferir."',
@@ -1423,7 +1418,7 @@ export const REGRAS_DA_CONVERSA = [
   '- Cada item de "equipe" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) ("Boleto de honorários de dezembro: não está na lista; mandei o de novembro"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.',
   '- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.',
   '- Resposta curta do cliente ("sim", "essa", "a outra", "pode ser", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.',
-  '- Guia que venceu antes de hoje: diga que venceu e que precisa ser atualizada (pergunte para qual data). Vence hoje: diga que vence hoje.',
+  '- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?". Só depois do "sim" com a data ela vai em "equipe" (a guia, o mês e a data); "sim" sem data: pergunte a data; "não": tudo bem, sem insistir. Vence hoje: diga que vence hoje.',
   '- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em "equipe" e diga que alguém do escritório vai falar com ele; nunca o dispense.',
   '- Não corrija o cumprimento do cliente ("bom dia" à tarde) e não cumprimente de novo no meio da conversa.',
 ].join('\n');
@@ -1486,7 +1481,7 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       'Empresa: ' + nomeDaEmpresa(d.empresa).slice(0, 120),
       // 21/12/2026: com o dia (a IA listava o DARF vencido sem dizer que venceu)
       'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + diaDeHoje(d.agora) + ' (' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]) + ')',
-      'Horário do escritório: ' + horarioPorExtenso() + '.',
+      'Horário do escritório: ' + horarioPorExtenso() + '.' + feriadosPertoPorExtenso(d.agora - 3 * 3600000),
       '',
       'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
       docs,
