@@ -68,7 +68,7 @@ describe('a Área do Cliente para toda a equipe, o Fiscal também (26/11/2026, o
   it('as seis seções (Atendimentos desde 12/2026); o Mandei saiu da gaveta (26/11/2026: "remove o madei")', () => {
     expect(paginas({ ...op('pleno'), admin: true })).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos', 'clientes']);
     // os Clientes com acesso, só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
-    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados']);
+    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos']);
     expect(paginas({ ...op('diretor'), departamento: 'fiscal' })).not.toContain('clientes');
     expect(aplicacoesDe(op('pleno')).some(a => a.id === 'mandei')).toBe(false);
   });

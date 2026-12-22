@@ -13081,4 +13081,5 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 .gh-linha-de-baixo .gh-header-caminho{flex:0 1 auto;min-width:0;padding:4px 0 4px 12px;}
 .gh-linha-de-baixo nav.menu{flex:1 1 0;min-width:40%;padding:0 12px;}
 /* os avisos vêm embaixo do cabeçalho: sobra o lugar do pisca-pisca que pende dele */
-.no-desktop.natal .acima-do-cabecalho > :not(.alertas-topo){padding-top:16px;}
+.no-desktop.natal .acima-do-cabecalho .alert{padding-top:22px;}
+.no-desktop.natal .acima-do-cabecalho .alert-x{top:calc(50% + 7px);}
