@@ -1,0 +1,181 @@
+// O aviso do Nadszap fora da página (22/12/2026: "nao ta caindo notificacao quando ta com o nads minimizado ... nem reproduzindo
+// som"): a notificação do Windows, com o nads minimizado ou atrás de outra janela, e o toque, com a janela do Nadszap aberta ou não.
+// Um lugar só para os dois (antes o toque morava nos cartões do canto, que não existem com a janela aberta). Com o nads em mais de
+// uma aba, só uma avisa: a primeira que marca no navegador; a aba escondida espera um pouco, para a que está à vista marcar antes.
+import { useEffect, useRef, useState } from 'react';
+import { tocarAviso } from './gravador';
+
+/** o que pode virar aviso: a mensagem do cliente que espera esta pessoa, ou o pedido de atendimento */
+export interface EventoDoZap { /** muda a cada mensagem */ chave: string; conversa: string; titulo: string; texto: string; foto: string; /** a letra de quem não tem foto */ inicial: string; /** quando, em ms */ em: number; /** o pedido de atendimento: o botão é Aceitar */ pedido?: boolean }
+/** o que os botões da notificação fazem */
+export interface AcoesDoAviso { abrir: (id: string) => void; aceitar: (id: string) => void; /** manda ao cliente; o motivo se não foi ('' = foi) */ responder: (id: string, texto: string) => Promise<string> }
+
+/** só o que acabou de chegar: abrir o nads com conversas antigas esperando não toca nem notifica */
+export const RECENTE_MS = 10 * 60 * 1000;
+const ESPERA_ESCONDIDA_MS = 500;
+/** mensagens em seguida: um toque só */
+const ENTRE_TOQUES_MS = 3000;
+const CHAVE = 'nads-zap-avisados';
+const MAX_AVISADOS = 200;
+
+/** Os que ainda não foram avisados e acabaram de chegar. */
+export const novosParaAvisar = (eventos: readonly EventoDoZap[], avisados: readonly string[], agora: number): EventoDoZap[] =>
+  eventos.filter(e => agora - e.em < RECENTE_MS && !avisados.includes(e.chave));
+
+/** Uma notificação por conversa: a do pedido de atendimento ganha da mensagem, e a mensagem de quem espera o aceite também traz o Aceitar. */
+export function umPorConversa(novos: readonly EventoDoZap[], todos: readonly EventoDoZap[]): EventoDoZap[] {
+  const pedindo = new Set(todos.filter(e => e.pedido).map(e => e.conversa)), saem = new Map<string, EventoDoZap>();
+  for (const e of novos) if (e.pedido || !saem.get(e.conversa)?.pedido) saem.set(e.conversa, pedindo.has(e.conversa) ? { ...e, pedido: true } : e);
+  return [...saem.values()];
+}
+
+let naMemoria: string[] = [];
+function lerAvisados(): string[] {
+  try { const l: unknown = JSON.parse(localStorage.getItem(CHAVE) || '[]'); return Array.isArray(l) ? l.map(String) : []; } catch { return naMemoria; }
+}
+/** Marca e devolve só os que esta aba pegou primeiro. */
+export function pegarParaAvisar(eventos: readonly EventoDoZap[], agora: number): EventoDoZap[] {
+  const avisados = lerAvisados(), novos = novosParaAvisar(eventos, [...avisados, ...naMemoria], agora);
+  if (!novos.length) return novos;
+  naMemoria = [...new Set([...avisados, ...naMemoria, ...novos.map(e => e.chave)])].slice(-MAX_AVISADOS);
+  try { localStorage.setItem(CHAVE, JSON.stringify(naMemoria)); } catch { /* vale nesta aba */ }
+  return novos;
+}
+
+const olhandoAgora = () => document.visibilityState === 'visible' && document.hasFocus();
+/** A pessoa está com o nads na frente? (minimizado, em outra aba ou atrás de outro programa = não) */
+export function useOlhandoONads(): boolean {
+  const [olhando, setOlhando] = useState(olhandoAgora);
+  useEffect(() => {
+    const ver = () => setOlhando(olhandoAgora());
+    ver();
+    window.addEventListener('focus', ver);
+    window.addEventListener('blur', ver);
+    document.addEventListener('visibilitychange', ver);
+    return () => { window.removeEventListener('focus', ver); window.removeEventListener('blur', ver); document.removeEventListener('visibilitychange', ver); };
+  }, []);
+  return olhando;
+}
+
+export type PermissaoDoAviso = NotificationPermission | 'sem-suporte';
+export const permissaoDoAviso = (): PermissaoDoAviso => (typeof Notification === 'undefined' ? 'sem-suporte' : Notification.permission);
+/** Pede a permissão (só no clique, que é quando o navegador deixa perguntar). */
+export async function pedirPermissaoDoAviso(): Promise<PermissaoDoAviso> {
+  try { if (permissaoDoAviso() === 'default') await Notification.requestPermission(); } catch { /* fica como estava */ }
+  return permissaoDoAviso();
+}
+
+// ---------- a notificação do Windows ----------
+// Com o ajudante (nadszap-avisos.js), ela tem botões e o campo de resposta; sem ele, sai a simples, em que só o clique abre a conversa.
+
+const TAG = 'nads-zap-';
+const estaAba = Math.random().toString(36).slice(2);
+let ajudante: Promise<ServiceWorkerRegistration | null> | null = null;
+function pegarAjudante(): Promise<ServiceWorkerRegistration | null> {
+  ajudante ??= (async () => {
+    try { await navigator.serviceWorker.register('/nadszap-avisos.js'); return await navigator.serviceWorker.ready; } catch { return null; }
+  })();
+  return ajudante;
+}
+
+const LADO = 128;
+const icones = new Map<string, string>();
+/** A foto redonda, como no WhatsApp; sem foto, a letra na cor do nads. */
+async function iconeRedondo(foto: string, inicial: string): Promise<string> {
+  const chave = foto || inicial, ja = icones.get(chave);
+  if (ja) return ja;
+  try {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    if (!x) return foto;
+    c.width = c.height = LADO;
+    x.beginPath(); x.arc(LADO / 2, LADO / 2, LADO / 2, 0, Math.PI * 2); x.clip();
+    if (foto) {
+      const i = new Image();
+      i.src = foto;
+      await i.decode();
+      const m = Math.min(i.naturalWidth, i.naturalHeight);
+      x.drawImage(i, (i.naturalWidth - m) / 2, (i.naturalHeight - m) / 2, m, m, 0, 0, LADO, LADO);
+    } else {
+      x.fillStyle = '#B0262D'; x.fillRect(0, 0, LADO, LADO);
+      x.fillStyle = '#fff'; x.font = '600 64px "Segoe UI", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(inicial || 'N', LADO / 2, LADO / 2 + 4);
+    }
+    const url = c.toDataURL('image/png');
+    icones.set(chave, url);
+    return url;
+  } catch { return foto; }
+}
+
+/** os botões: no pedido, Aceitar; na mensagem, o campo para responder ali mesmo */
+const botoesDe = (e: Pick<EventoDoZap, 'pedido'>) => (e.pedido ? [{ action: 'aceitar', title: 'Aceitar' }, { action: 'abrir', title: 'Abrir' }]
+  : [{ action: 'responder', type: 'text', title: 'Responder', placeholder: 'Escreva a resposta' }, { action: 'abrir', title: 'Abrir' }]);
+
+const simples = new Map<string, Notification>();
+/** A notificação do Windows: uma por conversa (a mensagem nova troca a anterior). */
+export async function notificarNoComputador(e: Pick<EventoDoZap, 'conversa' | 'titulo' | 'texto' | 'foto' | 'inicial' | 'pedido'>, calada: boolean, aoClicar: () => void, botoes = true): Promise<void> {
+  if (permissaoDoAviso() !== 'granted') return;
+  const icone = await iconeRedondo(e.foto, e.inicial);
+  const base = { body: e.texto, tag: TAG + e.conversa, silent: calada, ...(icone ? { icon: icone } : {}) };
+  const sw = botoes ? await pegarAjudante() : null;
+  try {
+    if (sw) {
+      // actions e renotify (a que troca a anterior aparece de novo) faltam no tipo do TypeScript
+      await sw.showNotification(e.titulo, { ...base, renotify: true, actions: botoesDe(e), data: { tipo: 'nadszap', aba: estaAba, conversa: e.conversa } } as NotificationOptions);
+      return;
+    }
+  } catch { /* o ajudante falhou: vai a simples */ }
+  try {
+    simples.get(e.conversa)?.close();
+    const n = new Notification(e.titulo, base);
+    n.onclick = () => { window.focus(); aoClicar(); n.close(); };
+    simples.set(e.conversa, n);
+  } catch { /* o navegador não deixou: ficam o toque e o número na aba */ }
+}
+function fecharAsDaTela() {
+  for (const n of simples.values()) n.close();
+  simples.clear();
+  void ajudante?.then(async sw => { for (const n of (await sw?.getNotifications()) || []) if (n.tag.startsWith(TAG)) n.close(); }).catch(() => { /* ficam no canto do Windows */ });
+}
+
+let ultimoToque = 0;
+/** Liga os avisos: `lendo` = a conversa que está aberta na frente da pessoa (essa não avisa). */
+export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder }: { eventos: readonly EventoDoZap[]; lendo: string; olhando: boolean; som: boolean; toque: 'zap' | 'coruja' } & AcoesDoAviso): void {
+  const agora = useRef({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder });
+  agora.current = { eventos, lendo, olhando, som, toque, abrir, aceitar, responder };
+  const chaves = eventos.map(e => e.chave).join('\n');
+  useEffect(() => {
+    if (!chaves) return;
+    const avisar = () => {
+      const a = agora.current;
+      const novos = pegarParaAvisar(a.eventos, Date.now()).filter(e => e.conversa !== a.lendo);
+      if (!novos.length) return;
+      // sem um clique na página desde que ela abriu, o navegador não toca: aí o som fica com o Windows
+      const podeTocar = a.som && navigator.userActivation?.hasBeenActive !== false;
+      if (!a.olhando) for (const e of umPorConversa(novos, a.eventos)) void notificarNoComputador(e, !a.som || podeTocar, () => agora.current.abrir(e.conversa));
+      if (podeTocar && Date.now() - ultimoToque > ENTRE_TOQUES_MS) { ultimoToque = Date.now(); try { tocarAviso(a.toque); } catch { /* sem som neste navegador */ } }
+    };
+    if (agora.current.olhando) { avisar(); return; }
+    const t = setTimeout(avisar, ESPERA_ESCONDIDA_MS);
+    return () => clearTimeout(t);
+  }, [chaves]);
+  // o clique, o Aceitar e a resposta escrita na notificação chegam pelo ajudante; só a aba que mostrou o aviso atende
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const ouvir = (m: MessageEvent<{ tipo?: string; aba?: string; conversa?: string; acao?: string; texto?: string } | undefined>) => {
+      const d = m.data;
+      if (d?.tipo !== 'nadszap' || d.aba !== estaAba || !d.conversa) return;
+      m.ports[0]?.postMessage('ok');
+      const id = d.conversa, texto = d.texto || '';
+      if (d.acao === 'aceitar') agora.current.aceitar(id);
+      else if (d.acao !== 'responder') agora.current.abrir(id);
+      else void agora.current.responder(id, texto).then(motivo => {
+        if (motivo) void notificarNoComputador({ conversa: id, titulo: 'Não enviei a resposta', texto: motivo + '\nVocê escreveu: ' + texto, foto: '', inicial: '!' }, false, () => agora.current.abrir(id));
+      });
+    };
+    sw.addEventListener('message', ouvir);
+    return () => sw.removeEventListener('message', ouvir);
+  }, []);
+  // voltou para o nads: as notificações que ficaram no canto do Windows saem
+  useEffect(() => { if (olhando) fecharAsDaTela(); }, [olhando]);
+}

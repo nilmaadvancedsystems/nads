@@ -25,7 +25,7 @@ import win32process
 import win32ui
 
 # no máximo tantas fotos na pasta (cada uma tem ~100 KB); passou, não tira mais (nada é apagado sozinho)
-MAX_FOTOS = 300
+MAX_FOTOS = 1500   # 22/12/2026: a pasta do PC do Vitor chegou às 300 e o erro vinha sem foto
 
 
 def tamanho_da_tela():

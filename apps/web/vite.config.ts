@@ -95,6 +95,18 @@ function arquivosDoOcr(): Plugin {
   };
 }
 
+// O ajudante das notificações do Nadszap (22/12/2026; telas/suporte/nadszap-avisos.js): um arquivo na raiz do site da equipe
+const AVISOS_DO_ZAP = path.resolve(__dirname, 'src/aplicativos/tarefas/telas/suporte/nadszap-avisos.js');
+function avisosDoNadszap(): Plugin {
+  return {
+    name: 'nads-avisos-do-zap',
+    configureServer(server) {
+      server.middlewares.use('/nadszap-avisos.js', (_req, res) => { res.setHeader('Content-Type', 'text/javascript'); fs.createReadStream(AVISOS_DO_ZAP).pipe(res); });
+    },
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'nadszap-avisos.js', source: fs.readFileSync(AVISOS_DO_ZAP) }); },
+  };
+}
+
 // O site da Área do Cliente (VITE_APLICATIVO=cliente, 17/10/2026) é aberto por quem não é da equipe: o main.tsx recebe
 // src/rotasDoCliente.tsx no lugar do src/rotas.tsx, que importa todos os aplicativos. Assim nenhuma tela, rota ou dado
 // interno entra no pacote desse site (o rotas.tsx de sempre continua igual para os outros). O OCR também fica de fora.
@@ -146,7 +158,7 @@ const BIBLIOTECAS = [
 export default defineConfig({
   // o banco do Entregas com cache local, sem dado velho na tela: todo onSnapshot passa pelo filtro (ver o arquivo)
   resolve: { alias: [{ find: /^firebase\/firestore$/, replacement: path.resolve(__dirname, 'src/aplicativos/tarefas/dados/ouvirSemDadoVelho.firestore.ts') }] },
-  plugins: [react(), versaoDoSite(), tituloDoSite(), ...(APP_DO_SITE ? [appInstalavel(APP_DO_SITE)] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr()])],
+  plugins: [react(), versaoDoSite(), tituloDoSite(), ...(APP_DO_SITE ? [appInstalavel(APP_DO_SITE)] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr(), avisosDoNadszap()])],
   build: { rolldownOptions: { treeshake: SEM_EFEITO_NO_CORE, output: { codeSplitting: { groups: BIBLIOTECAS } } } },
   base: '/',
   // o nads no localhost (01/12/2026, Vitor, na 66: "Failed to fetch" ao trazer o extrato do Drive): o armazenamento do Entregas só

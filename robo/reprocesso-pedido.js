@@ -16,6 +16,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   // { id: 'todos-2026-12-22', filtro: '*' },
   // (22/12/2026, autorizadas pelo dono) só as causas corrigidas, SEM o último recurso: o produtor rural, o zip "NOVEMBRO-2028" da BRAZILIAN e as certidões
   { id: 'produtor-rural-2026-12-22', filtro: 'PRODUTOR RURAL' }, { id: 'zip-ano-errado-2026-12-22', filtro: 'NOVEMBRO-2028' }, { id: 'certidoes-2026-12-22', filtro: 'CND - ' },
+  // (22/12/2026, autorizada pelo dono) os "CRED LIQUIDACAO MMAAAA.pdf" da FITO (Sicoob, Títulos por Período), de 30/11 e 17/12: fora dos 3 dias do automático
+  { id: 'cred-liquidacao-2026-12-22', filtro: 'CRED LIQUIDACAO' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {

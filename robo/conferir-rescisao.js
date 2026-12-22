@@ -91,11 +91,11 @@ function lerTrct(linhas) {
 function lerRazao(linhas) {
   const cab = (linhas[0] || []).map(norm);
   const col = nome => cab.indexOf(nome);
-  const c = { data: col('data'), contra: col('contrapartida'), desc: col('descricao'), valor: col('valor'), hist: col('descricao historico'), status: col('status conciliacao') };
+  const c = { data: col('data'), contra: col('contrapartida'), desc: col('descricao'), valor: col('valor'), hist: col('descricao historico'), status: col('status conciliacao'), saldo: col('saldo') };
   if (c.valor < 0 || c.data < 0) throw new Error('o razão não tem as colunas Data e Valor');
   return linhas.slice(1).filter(r => r && r.length && dinheiro(r[c.valor]) != null).map(r => ({
     data: data(r[c.data]), contrapartida: String(r[c.contra] == null ? '' : r[c.contra]).trim(), descricao: String(r[c.desc] || '').trim(),
-    valor: dinheiro(r[c.valor]), historico: String(r[c.hist] || '').trim(), status: String(r[c.status] || '').trim(),
+    valor: dinheiro(r[c.valor]), historico: String(r[c.hist] || '').trim(), status: String(r[c.status] || '').trim(), ...(c.saldo >= 0 && dinheiro(r[c.saldo]) != null ? { saldo: dinheiro(r[c.saldo]) } : {}),
   }));
 }
 

@@ -8,10 +8,9 @@ import { Icone, LogoWhatsApp } from '@nads/ui';
 import { robos } from '@nads/core';
 import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Caixa } from './AnexosDoZap';
 import { BotaoDoZap } from './BasicosDoZap';
-import { tocarAviso } from './gravador';
 import { IconeDoZap } from './IconeDoZap';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
 
@@ -77,12 +76,6 @@ export function NotaDePassagem({ c, vm }: { c: Aberta; vm: VmDosClientes }) {
 export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceitar: (id: string) => void }) {
   const sozinho = usePopupSozinho();
   const ligado = useNovidade('atendimento-do-whatsapp');
-  const primeiro = sozinho && ligado ? vm.pedidos[0]?.chave || '' : '';
-  const toque = vm.prefs.som ? primeiro : '';
-  const tipo = vm.prefs.toque;
-  // o tipo do toque não entra na lista: trocar o som nas configurações não toca de novo o pedido que está na tela
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (toque) tocarAviso(tipo); }, [toque]);
   if (!ligado || !sozinho || !vm.disponivel || !vm.pedidos.length) return null;
   const mais = vm.pedidos.length - 1;
   const p = vm.pedidos[0];
