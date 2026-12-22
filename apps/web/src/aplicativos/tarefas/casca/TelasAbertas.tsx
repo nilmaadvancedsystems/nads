@@ -3,7 +3,7 @@
 // teclado, os relógios) e voltam no clique. O que o robô trouxe enquanto a Importação estava escondida entra quando a pessoa
 // volta, uma vez só (useNotasDoRobo e os outros já sabem o que importaram).
 // A faixa das abas é da Casca (@nads/ui), que a recebe pelo AbasDaCasca; com uma aba só, ela não aparece.
-import { AbasDaCasca, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
+import { AbasDaCasca, atalhoDasAbas, noDesktop, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
 import { useNovidade } from '../../../comum/novidades';
@@ -109,6 +109,22 @@ function Telas({ quem }: { quem: string }) {
       },
     };
   }, [abas, ativa, recolhidos, op, navegar, noCabecalho, quem]);
+
+  // no aplicativo do Windows, as teclas do navegador valem nas abas daqui (com uma janela aberta, não)
+  const faixaAgora = useRef(faixa);
+  useEffect(() => { faixaAgora.current = faixa; }, [faixa]);
+  useEffect(() => {
+    if (!noDesktop()) return;
+    const teclou = (e: KeyboardEvent) => {
+      const f = faixaAgora.current;
+      const a = atalhoDasAbas(e, f.abas.map(x => x.id), f.abas.find(x => x.ativa)?.id ?? -1);
+      if (!a || document.querySelector('.modal-overlay:not([data-janela-escondida])')) return;
+      e.preventDefault();
+      if (a.acao === 'abrir') f.abrir(a.id); else f.fechar(a.id);
+    };
+    window.addEventListener('keydown', teclou);
+    return () => window.removeEventListener('keydown', teclou);
+  }, []);
 
   return (
     <AbasCtx.Provider value={ctx}>

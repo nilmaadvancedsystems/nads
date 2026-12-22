@@ -13063,3 +13063,23 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 @keyframes cjz-cliente-corpo{0%{fill:#2F6FD6;}25%{fill:#2E9E5B;}50%{fill:#7B4FC9;}75%{fill:#E5862B;}}
 @keyframes cjz-cliente-asa{0%{fill:#1D4C9E;}25%{fill:#1D6E3D;}50%{fill:#563496;}75%{fill:#A85A14;}}
 @media (prefers-reduced-motion:reduce){.cjz *{animation:none !important;}.cjz .cjz-cliente :not(.cjz-cel *)[fill="#B0262D"]{fill:#2F6FD6;}.cjz .cjz-cliente :not(.cjz-cel *)[fill="#7E1B20"]{fill:#1D4C9E;}.cjz .cjz-voo-ida{opacity:1;}}
+
+/* o nads no aplicativo do Windows (22/12/2026, desktop.ts): a linha de cima do cabeçalho é a barra da janela. Arrasta por onde não
+   há botão; à direita fica o lugar dos botões do Windows (a largura vem do aplicativo, que conhece o zoom) */
+.no-desktop .gh-header-top{padding-right:calc(var(--botoes-da-janela,146px) + 8px);-webkit-app-region:drag;}
+.no-desktop .gh-header .gh-header-top{min-height:48px;padding-top:6px;padding-bottom:6px;padding-left:12px;gap:8px;color:var(--ink);}
+.no-desktop .gh-header-top :is(button,a,input,select,label,[role=button],.aba-aberta,.popover){-webkit-app-region:no-drag;}
+.no-desktop :is(.modal-overlay,.drawer,.drawer-overlay,.popover,.ctx-menu,.toast){-webkit-app-region:no-drag;}
+.gh-historico{display:flex;flex:none;}
+.gh-historico button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
+.gh-historico button:hover:not(:disabled){background:var(--hover-bg);color:var(--ink);}
+.gh-historico button:disabled{opacity:.35;cursor:default;}
+.gh-historico svg{width:16px;height:16px;}
+.com-menu-no-topo nav.menu{flex:0 1 auto;min-width:0;padding:0 4px;align-self:stretch;margin:-6px 0;}
+.com-menu-no-topo .gh-header-top > .gh-header-spacer{flex:1 0 8px;}
+.gh-linha-de-baixo{display:flex;align-items:center;min-width:0;}
+.gh-linha-de-baixo .gh-header-caminho{flex:0 1 auto;min-width:0;padding:4px 0 4px 12px;}
+.gh-linha-de-baixo nav.menu{flex:1 1 0;min-width:40%;padding:0 12px;}
+/* os avisos vêm embaixo do cabeçalho: sobra o lugar do pisca-pisca que pende dele */
+.no-desktop.natal .acima-do-cabecalho .alert{padding-top:22px;}
+.no-desktop.natal .acima-do-cabecalho .alert-x{top:calc(50% + 7px);}

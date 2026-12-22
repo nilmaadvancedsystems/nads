@@ -1,7 +1,7 @@
 {
   "name": "nadszap-windows",
   "productName": "NADS",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "O nads no Windows: janela própria, perto do relógio, com a notificação do WhatsApp desenhada por nós",
   "author": "Nilma",
