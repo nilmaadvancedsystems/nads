@@ -43,7 +43,10 @@ let ARQUIVO_DO_RASTREIO = path.join(__dirname, 'whatsapp-rastreio.json');
 /** a quem o robô mandou: número → { caminho do pedido, em, n (respostas já guardadas) } */
 let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 /** a conversa do autoatendimento: número → ConversaDoAtendimento */
-const ROBOS_DE_PC = require('../packages/core/src/robos/robosDePc.json');   // a conta que reinicia o próprio teste
+// o dono do celular de teste (22/12/2026): só ele reinicia, e o que chega desse número é sempre dele ("chegar pra mim toda vez")
+const DONO_DO_TESTE = require('../packages/core/src/robos/robosDePc.json').find(r => r.maquina === W.MAQUINA_DO_TESTE).uid;
+const ehODoTeste = numero => W.mesmoNumero(String(numero || ''), W.NUMERO_QUE_REINICIA);
+const quemCuida = async (numero, uids) => (ehODoTeste(numero) && (await equipeDoNads()).some(p => p.uid === DONO_DO_TESTE && p.ativo !== false) ? [DONO_DO_TESTE] : uids);
 let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
 /** o último pedido de zerar já feito (22/12/2026): com o robô reiniciado, o mesmo pedido não zera de novo */
 let ARQUIVO_DO_ZERADO = path.join(__dirname, 'whatsapp-zerado.json');
@@ -1332,7 +1335,7 @@ async function atenderAcao(p) {
   if (p.acao === 'zerar') {   // 22/12/2026: o Reiniciar do teste do Vitor; nunca a conversa de um cliente, e só ele
     if (!st) throw naoLigado();
     if (String(p.conversa) !== W.idDaConversa(W.NUMERO_QUE_REINICIA)) throw new Error('só a conversa do número de teste reinicia');
-    if (!ROBOS_DE_PC.some(r => r.uid === String(p.criadoPorUid || ''))) throw new Error('só o dono do teste reinicia');
+    if (String(p.criadoPorUid || '') !== DONO_DO_TESTE) throw new Error('só o dono do teste reinicia');
     await esquecerONumero(W.NUMERO_QUE_REINICIA, true);
     return { status: 'concluido', concluidoEm: agoraIso() };
   }
@@ -1500,6 +1503,7 @@ function esperarResposta(r, motivo, opcoes = {}) {
       const setor = freq ? freq.setor : W.setorQueResponde(ultimo.origem);
       uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
     }
+    uids = await quemCuida(r.numero, uids);
     if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
     await ref.update({ ...W.espera(uids), pessoas: W.pessoasDaConversa(c.pessoas, uids) });
     if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
@@ -1765,6 +1769,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   const s = W.ehSetor(setor) ? setor : atual && atual.status === 'aberto' ? atual.setor : await setorDeduzido(r.numero).catch(() => 'contabil');
   const agora = new Date();
   const fora = W.foraDoHorario(agora.getTime());
+  pessoas = await quemCuida(r.numero, pessoas);
   const quem = async () => (pessoas.length ? pessoas.slice() : quemRecebe(e.codigo, s));
   // quem cuida já é quem o cliente pediu?
   const comQuemPediu = a => !pessoas.length || (a.responsaveis.length > 0 && a.responsaveis.every(u => pessoas.includes(u)));
@@ -2229,7 +2234,7 @@ async function pedidoNaJanela(r, pessoa, agora) {
   const pedida = pedido.uid ? equipe.find(p => p.uid === pedido.uid) : null;
   const aberto = W.lerAtendimento(doc.atendimento);
   const s = pedido.setor || W.setorDaPessoa(pedida) || (aberto && aberto.status === 'aberto' ? aberto.setor : undefined);
-  const uids = pedido.uid ? [pedido.uid] : await quemRecebe(e.codigo, s);
+  const uids = await quemCuida(r.numero, pedido.uid ? [pedido.uid] : await quemRecebe(e.codigo, s));
   if (!uids.length) return '';
   if (aberto && aberto.status === 'aberto') {
     // a transferência da tela, feita pelo cliente: quem foi pedido já é o dono; o setor, a fila (quem cuida da empresa nele)
@@ -2531,20 +2536,21 @@ async function atenderComAIa(p) {
  * Grupo, contato registrado pela equipe e conversa desligada: nada, como antes.
  */
 async function atenderSemCadastro(r, guardada, agora) {
-  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta
-  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || contatoDe(r.numero)) return;
+  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta (menos o celular de teste, registrado com o nome do dono)
+  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || (contatoDe(r.numero) && !ehODoTeste(r.numero))) return;
   const equipe = await equipeDoNads();
   const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe);
   if (!passo) return;
   const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
-  const uids = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
+  const doAssunto = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
+  const uids = passo.alvo ? await quemCuida(r.numero, doAssunto) : [];
   if (uids.length) {
     const id = W.idDaConversa(r.numero);
     let nome = '';
     await mudarConversa(id, x => { nome = String(x.nome || x.empresa || ''); return Object.assign({ pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)); });
     for (const uid of uids) avisarNoCelular(uid, { nome: nome || R.numeroFormatado(r.numero) }, { motivo: 'Número sem cadastro: "' + String(r.texto).slice(0, 160) + '"' }, false);
     // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
-    if (uids.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
+    if (doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   }
   gravarAtendimento(r.numero, conversa);
   await enviar(r.numero, { text: passo.responder }, true);

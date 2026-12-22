@@ -347,7 +347,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
   }
   // o Reiniciar do teste do Vitor (22/12/2026): um clique apaga a conversa do celular dele e o próximo "oi" é o primeiro; sem
-  // perguntar, como ele pediu. Fica na pesquisa, não na conversa: quando ela passa a outro setor, some da lista dele
+  // perguntar, como ele pediu. Fica no contato dele, que chega sempre para ele (robo/whatsapp.js, quemCuida)
   const [reiniciando, setReiniciando] = useState(false);
   async function reiniciarTeste() {
     if (reiniciando) return;
@@ -717,8 +717,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     passarParaAIa: () => { void passarParaAIa(); }, iaEscrevendo: !!aberta && comAIa === aberta.id, iaOcupada: !!comAIa,
     /** só o admin apaga a conversa */
     podeExcluir: !!operador?.admin, excluir: (id = idAberta) => { void excluir(id); },
-    /** só para o dono do robô do PC (o Vitor) */
-    reiniciarTeste: roboDePcDoUsuario() ? () => { void reiniciarTeste(); } : undefined, reiniciando,
+    /** só na conversa do celular de teste, e só para o dono dele (o Vitor) */
+    reiniciarTeste: aberta && robos.mesmoNumero(aberta.numero, robos.NUMERO_QUE_REINICIA) && roboDePcDoUsuario()?.maquina === robos.MAQUINA_DO_TESTE ? () => { void reiniciarTeste(); } : undefined, reiniciando,
     /** tira a espera sem responder */
     dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(naoConsegui('tirar')); },
     // o contato

@@ -473,6 +473,8 @@ export const TIPO_DA_ACAO = 'whatsapp-acao';
  * conversado"): o Reiniciar só apaga a conversa deste número, e o robô só o faz para a conta do dono (robosDePc.json).
  */
 export const NUMERO_QUE_REINICIA = '553899197340';
+/** O dono desse celular (a máquina no robosDePc.json): só ele reinicia, e tudo o que chega do número vai para ele, seja qual for o assunto. */
+export const MAQUINA_DO_TESTE = 'pc-vitor';
 export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'fixar' | 'desafixar'; mensagem: string } | { acao: 'lidas' }
   /** o protocolo (10/12/2026): passar para outro setor (ou para uma pessoa dele) e encerrar */
   /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); o Devolver volta a quem transferiu, com o motivo */

@@ -1324,14 +1324,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('zerado, o "oi" recebe a pergunta de novo, e as mensagens de antes continuam na conversa', [antes, sock.mandadas[sock.mandadas.length - 1].text, c().mensagens.length > 3], [1, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, true]);
       // o Reiniciar da conversa (só o número de teste do Vitor): some tudo; a de cliente é recusada
       let recusou = '';
-      const dono = require('../packages/core/src/robos/robosDePc.json')[0].uid;
+      const pcs = require('../packages/core/src/robos/robosDePc.json'), dono = pcs.find(x => x.maquina === 'pc-vitor').uid;
       await Z.atenderAcao({ acao: 'zerar', conversa: id, criadoPorUid: dono }).catch(e => { recusou = e.message; });
       igual('reiniciar: a conversa de um cliente não se apaga', [recusou, !!c()], ['só a conversa do número de teste reinicia', true]);
       const idV = W.idDaConversa(W.NUMERO_QUE_REINICIA), v = () => db._docs.get('solicitacoesEmail/' + idV);
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'é sobre uma guia'));
       await pronto();
       const tinha = v().mensagens.length;
-      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: 'u5' }).catch(e => { recusou = e.message; });
+      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: pcs.find(x => x.uid !== dono).uid }).catch(e => { recusou = e.message; });
       igual('reiniciar: outra pessoa da equipe não apaga', [recusou, !!v()], ['só o dono do teste reinicia', true]);
       // a conversa foi para o Fiscal: o dono reinicia mesmo sem ela na lista dele
       await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: dono });
@@ -1339,6 +1339,23 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'oi'));
       await pronto();
       igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => m.texto), ['oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+    }
+    {
+      // o celular de teste do Vitor (22/12/2026, "coloca o usuário Vitor Dias para chegar pra mim toda vez"): registrado como contato
+      // sem empresa, a Sona responde mesmo assim, e qualquer assunto chega só a ele
+      const dono = require('../packages/core/src/robos/robosDePc.json').find(x => x.maquina === 'pc-vitor').uid;
+      const N = W.NUMERO_QUE_REINICIA, v = d => d._docs.get('solicitacoesEmail/' + W.idDaConversa(N));
+      for (const [assunto, resposta] of [['é sobre uma guia', 'Certo! Já avisei a equipe, que te responde por aqui.'], ['não sei explicar direito', 'Certo! Já avisei a equipe, que te responde por aqui.']]) {
+        const outro = monta();
+        outro.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
+        Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: N, nome: 'Vitor Dias', empresas: [] }] });
+        await Z.receber(texto(N, 'Ola'));
+        await pronto();
+        igual('o celular de teste registrado: a Sona pergunta o assunto, e a conversa já é do dono', [outro.sock.mandadas.map(m => m.text), v(outro.db).esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO], [dono]]);
+        await Z.receber(texto(N, assunto));
+        await pronto();
+        igual('e "' + assunto + '" também chega só ao dono', [outro.sock.mandadas[1].text, v(outro.db).esperaDe], [resposta, [dono]]);
+      }
     }
   }
 

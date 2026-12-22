@@ -259,6 +259,7 @@ function DadosDoContato({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
             {!c.grupo && <span><BotaoDoZap icone="copiar" rotulo="Copiar o número" onClick={() => vm.copiar(c.numero)} />Copiar</span>}
             {!c.grupo && <span><BotaoDoZap icone="novoContato" rotulo={c.registrada ? 'Editar' : 'Registrar'} onClick={vm.abrirContato} />{c.registrada ? 'Editar' : 'Registrar'}</span>}
             <span><BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />Pesquisar</span>
+            {vm.reiniciarTeste && <span><BotaoDoZap icone="reiniciar" rotulo="Reiniciar o teste (apaga esta conversa)" onClick={vm.reiniciarTeste} />{vm.reiniciando ? 'Reiniciando…' : 'Reiniciar'}</span>}
           </div>
           {c.empresas.length > 0 && <><hr />{c.empresas.map(e => e.cadastro
             ? <a key={e.codigo} className="zap-opcao" href={e.cadastro} target="_blank" rel="noopener noreferrer"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></a>
@@ -530,6 +531,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         </button>
         {/* sem protocolo aberto, o Passar para a IA fica aqui; com ele, na faixa do protocolo (21/12/2026) */}
         {!c.atendimento && podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
+        {vm.reiniciarTeste && <BotaoDoZap icone="reiniciar" rotulo={vm.reiniciando ? 'Reiniciando…' : 'Reiniciar o teste (apaga esta conversa)'} onClick={vm.reiniciarTeste} />}
         <BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />
         <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
           <ItensDaConversa vm={vm} c={c} fazer={fazer} />
