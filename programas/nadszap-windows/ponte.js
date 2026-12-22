@@ -1,5 +1,5 @@
 // A ponte entre o nads e o aplicativo: o site só ganha estas funções (window.nadszapApp), nada do computador.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 let agir = null;
 ipcRenderer.on('acao', async (_e, id, pedido) => {
   let motivo = 'O nads ainda está abrindo. Tente de novo.';
@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld('nadszapApp', {
   pendentes: ids => ipcRenderer.send('pendentes', ids),
   fecharTodas: () => ipcRenderer.send('fechar-todas'),
   aoAgir: f => { agir = f; },
+  /** o cabeçalho do nads é a barra da janela (null = deixou de ser): a altura dele e a cor do texto; 138 = os três botões do Windows */
+  topo: t => {
+    const zoom = webFrame.getZoomFactor();
+    document.documentElement.style.setProperty('--botoes-da-janela', Math.ceil(138 / zoom) + 'px');
+    ipcRenderer.send('topo', t && { altura: Math.round(Number(t.altura) * zoom), texto: String(t.texto) });
+  },
 });
 
 // a cor do nads agora (claro ou escuro), para a barra de cima acompanhar

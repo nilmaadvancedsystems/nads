@@ -4,6 +4,8 @@ const [voltar, avancar] = document.querySelectorAll('nav button');
 window.barra.aoMudar(e => {
   document.documentElement.style.setProperty('--fundo', e.fundo);
   document.documentElement.style.setProperty('--texto', e.texto);
+  // com o cabeçalho do nads no lugar, esta barra não pode continuar arrastando a janela por baixo dele
+  document.querySelector('header').hidden = e.escondida;
   voltar.disabled = !e.voltar; avancar.disabled = !e.avancar;
   document.getElementById('recado').textContent = e.semInternet ? 'Não consegui abrir o NADS. Confira a internet: tento de novo sozinho.' : 'Abrindo o NADS';
   document.getElementById('tentar').hidden = !e.semInternet;

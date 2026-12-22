@@ -1,7 +1,7 @@
 // O NADS no Windows (22/12/2026, o dono: "gostei, da pra melhorar mais? pode ate ser um app externo"): o nads publicado numa
 // janela própria, que fica perto do relógio, e a notificação desenhada por nós (cartoes.html), que não some sozinha e responde ali
 // mesmo. Nada de banco aqui: quem lê, avisa e manda é o próprio site, pela ponte (ponte.js; no site, suporte/avisoDoComputador.ts).
-const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, session, shell, Tray, WebContentsView } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, session, shell, Tray, WebContentsView } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { claroOuEscuro, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, lugarNaTela } = require('./fila');
@@ -14,10 +14,15 @@ const ICONE = path.join(__dirname, 'icone.png');
 // a pasta continua a de quando se chamava Nadszap: trocar o nome não pode tirar a pessoa do login
 app.setPath('userData', TESTE ? process.env.NADSZAP_PERFIL : path.join(app.getPath('appData'), 'Nadszap'));
 app.setAppUserModelId('br.com.nilma.nadszap');
+// escondido, o nads para de desenhar (a neve gastava 84% de um núcleo com a janela fechada), mas os relógios dele não podem cair
+// para um por minuto: é por eles que o aviso sai na hora
+app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 
 /** janela = a moldura com a nossa barra (barra.html); nads = o site, embaixo dela */
 let nads = null, semInternet = false, fundo = '#111114', esperandoN = 0;
 const BARRA = 36;
+/** o cabeçalho do nads no lugar da nossa barra (o site novo pede pela ponte); null = a nossa */
+let topo = null, relogioDoTopo = 0;
 let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now(), caladoAte = 0;
 const fila = new Fila(() => desenhar());
 
@@ -36,12 +41,22 @@ function guardarLugar() {
   clearTimeout(relogioDoLugar);
   relogioDoLugar = setTimeout(() => { if (!janela || janela.isDestroyed() || janela.isMinimized()) return; try { fs.writeFileSync(ONDE(), JSON.stringify({ ...janela.getNormalBounds(), maximizada: janela.isMaximized() })); } catch { /* na próxima */ } }, 500);
 }
-function arrumarNads() { const { width, height } = janela.getContentBounds(); nads.setBounds({ x: 0, y: BARRA, width, height: Math.max(0, height - BARRA) }); }
+function arrumarNads() { const { width, height } = janela.getContentBounds(); const y = topo && !semInternet ? 0 : BARRA; nads.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); }
 function mudarBarra() {
   const texto = claroOuEscuro(fundo) === 'claro' ? '#1b1b1d' : '#f3f3f4', h = nads.webContents.navigationHistory;
-  janela.setTitleBarOverlay({ color: fundo, symbolColor: texto, height: BARRA });
-  janela.webContents.send('estado', { fundo, texto, semInternet, voltar: h.canGoBack(), avancar: h.canGoForward() });
+  if (topo && !semInternet) janela.setTitleBarOverlay({ color: '#00000000', symbolColor: topo.claro ? '#f3f3f4' : '#1b1b1d', height: topo.altura });
+  else janela.setTitleBarOverlay({ color: fundo, symbolColor: texto, height: BARRA });
+  janela.webContents.send('estado', { fundo, texto, semInternet, escondida: !!topo && !semInternet, voltar: h.canGoBack(), avancar: h.canGoForward() });
 }
+function mudarTopo(t) { clearTimeout(relogioDoTopo); topo = t; arrumarNads(); mudarBarra(); }
+/**
+ * Qualquer enfeite se mexendo faz a placa de vídeo redesenhar a janela inteira a cada quadro (120 por segundo), e com o vidro
+ * embaçado do cabeçalho por cima, mais de um núcleo do processador com a janela parada. Aqui o cabeçalho é liso e os enfeites
+ * do Natal ficam parados; a neve caindo e o trenó, que só existem se mexendo, saem.
+ */
+const LEVE = '.gh-header::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--header-bg)!important;}'
+  + '.natal-neve,.natal-treno{display:none!important;}'
+  + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.gh-header,.main,.drawer) :has(> [class*="natal-"])::before,:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
 const NAVEGAR = {
   voltar: w => w.navigationHistory.goBack(), avancar: w => w.navigationHistory.goForward(),
   recarregar: w => { if (semInternet || !nosso(w.getURL())) void w.loadURL(INICIO).catch(() => {}); else w.reload(); },
@@ -55,7 +70,7 @@ function criarJanela(aparecer) {
     webPreferences: { preload: path.join(__dirname, 'barra-ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   janela.removeMenu();
-  nads = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', spellcheck: true } });
+  nads = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', spellcheck: true } });
   nads.setVisible(false);
   janela.contentView.addChildView(nads);
   arrumarNads();
@@ -98,11 +113,17 @@ function criarJanela(aparecer) {
   // sem internet na partida: diz isso no lugar do nads e tenta de novo
   w.on('did-fail-load', (_e, codigo, _d, _u, principal) => {
     if (!principal || codigo === -3) return;
-    semInternet = true; nads.setVisible(false); mudarBarra();
+    semInternet = true; nads.setVisible(false); arrumarNads(); mudarBarra();
     setTimeout(() => { if (semInternet) void w.loadURL(INICIO).catch(() => {}); }, 15000);
   });
-  w.on('did-navigate', (_e, _u, codigo) => { if (codigo > 0 && codigo < 400) { semInternet = false; nads.setVisible(true); if (janela.isFocused()) w.focus(); } mudarBarra(); });
+  w.on('did-navigate', (_e, _u, codigo) => { if (codigo > 0 && codigo < 400) { semInternet = false; nads.setVisible(true); if (janela.isFocused()) w.focus(); }
+    // a página nova diz de novo se usa a barra; se não disser (a tela de entrar, por exemplo), volta a nossa
+    clearTimeout(relogioDoTopo); relogioDoTopo = setTimeout(() => mudarTopo(null), 6000);
+    arrumarNads(); mudarBarra();
+  });
   w.on('did-navigate-in-page', mudarBarra);
+  // o que pesa sai (o dono, 22/12/2026: "ta travando mto"): ver LEVE
+  w.on('dom-ready', () => { void w.insertCSS(LEVE, { cssOrigin: 'user' }).catch(() => {}); });
   w.on('render-process-gone', () => setTimeout(() => w.reload(), 3000));
   // a página nova não conhece os avisos da anterior: ela manda os dela
   w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); } });
@@ -148,6 +169,11 @@ const dosCartoes = e => cartoes && e.sender === cartoes.webContents;
 ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && Date.now() >= caladoAte) janela.flashFrame(true); });
 ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) { fila.soEstas(ids.map(String)); contar(ids.length); } });
 ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); } });
+ipcMain.on('topo', (e, t) => {
+  if (!doSite(e)) return;
+  const tom = t && claroOuEscuro(String(t.texto));
+  mudarTopo(tom && t.altura >= 28 && t.altura <= 160 ? { altura: t.altura, claro: tom === 'claro' } : null);
+});
 ipcMain.on('barra', (e, acao) => { if (daBarra(e) && Object.hasOwn(NAVEGAR, acao)) NAVEGAR[acao](nads.webContents); });
 ipcMain.on('selo', (e, url) => { if (daBarra(e) && (url === '' || /^data:image\/png;base64,/.test(url))) janela.setOverlayIcon(url ? nativeImage.createFromDataURL(url) : null, url ? esperandoN + ' esperando' : ''); });
 ipcMain.on('fechar-todas', e => { if (doSite(e)) fila.limpar(); });
@@ -185,11 +211,33 @@ ipcMain.handle('agir', async (e, p) => {
   return pedirAoSite({ acao: p.acao, conversa });
 });
 
+// ---------- o que se baixa ----------
+/** Vai direto para Downloads, com o andamento no ícone da barra de tarefas e um aviso no fim que abre a pasta. */
+function baixou(_e, item) {
+  const pasta = app.getPath('downloads'), { name, ext } = path.parse(path.basename(item.getFilename()) || 'arquivo');
+  let onde = path.join(pasta, name + ext);
+  for (let n = 1; fs.existsSync(onde) || baixando.has(onde); n++) onde = path.join(pasta, name + ' (' + n + ')' + ext);
+  baixando.add(onde);
+  item.setSavePath(onde);
+  item.on('updated', () => { const t = item.getTotalBytes(); janela.setProgressBar(t ? item.getReceivedBytes() / t : 2); });
+  item.once('done', (_x, estado) => {
+    baixando.delete(onde);
+    if (!baixando.size) janela.setProgressBar(-1);
+    if (estado === 'cancelled') return;
+    const deu = estado === 'completed', aviso = new Notification({ title: deu ? path.basename(onde) : 'Não consegui baixar ' + path.basename(onde), body: deu ? 'Baixado. Clique para ver na pasta.' : 'Tente de novo pelo nads.', icon: ICONE, silent: true });
+    if (deu) aviso.on('click', () => shell.showItemInFolder(onde));
+    vivos.add(aviso); aviso.on('close', () => vivos.delete(aviso));
+    aviso.show();
+  });
+}
+const baixando = new Set(), vivos = new Set();
+
 // ---------- o ícone perto do relógio ----------
 const comOWindows = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
 function menuDaBandeja() {
   bandeja.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir o NADS', click: abrirJanela },
+    { label: 'Recarregar', click: () => { NAVEGAR.recarregar(nads.webContents); abrirJanela(); } },
     { type: 'separator' },
     { label: 'Não avisar por 1 hora', type: 'checkbox', checked: Date.now() < caladoAte, click: () => { caladoAte = Date.now() < caladoAte ? 0 : Date.now() + 3600000; desenhar(); menuDaBandeja(); } },
     ...(app.isPackaged ? [{ label: 'Abrir junto com o Windows', type: 'checkbox', checked: comOWindows(), click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }); menuDaBandeja(); } }] : []),
@@ -226,6 +274,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, p, ok, d) => ok(PODE.has(p) && nosso(d.requestingUrl)));
     session.defaultSession.setPermissionCheckHandler((_w, p, origem) => PODE.has(p) && nosso(origem));
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
+    session.defaultSession.on('will-download', baixou);
     criarCartoes();
     criarJanela(!process.argv.includes('--escondido'));
     criarBandeja();

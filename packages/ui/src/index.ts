@@ -13,6 +13,7 @@ export { FelizNadstal, NeveDeNatal, PiscaPisca, PiscaPiscaColorido, rajadaDeNeve
 export { forcarNeveDaGaveta } from './natalGaveta';
 export { brincarNoTitulo } from './natalTitulo';
 export { SeletorLeve } from './seletorLeve';
+export { atalhoDasAbas, noDesktop } from './desktop';
 export { AbasDaCasca, emAbaEscondida, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca } from './abasDaCasca';
 export { Casca, abrirBytesNaAba, baixarArquivo, baixarBytes, type SecaoCasca, type PaginaCasca } from './casca';
 export { EscolherEmpresa, type EmpresaNaLista, type PropsEscolherEmpresa } from './escolherEmpresa';
