@@ -92,10 +92,11 @@ export function useCofre() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado, temPrivada, id]);
 
-  /** mostra o código até a pessoa dizer que guardou; o Imprimir abre a folha para imprimir e volta para cá */
+  /** mostra o código até a pessoa dizer que guardou (obrigatória: sem ×, Esc nem clique fora, que respondiam Imprimir); o
+   *  Imprimir abre a folha para imprimir e volta para cá */
   async function mostrarCodigo(codigo: string, titulo: string) {
     for (;;) {
-      const r = await modal<'imprimir' | 'guardei'>({ icone: 'lock', titulo, texto: codigo + ' — guarde fora do sistema (impresso). É a única forma de abrir o cofre se todos perderem o acesso.',
+      const r = await modal<'imprimir' | 'guardei'>({ obrigatoria: true, icone: 'lock', titulo, texto: codigo + ' — guarde fora do sistema (impresso). É a única forma de abrir o cofre se todos perderem o acesso.',
         botoes: [{ rotulo: 'Imprimir', valor: 'imprimir', variante: 'btn-outline' }, { rotulo: 'Guardei o código', valor: 'guardei', variante: 'btn-primary' }] });
       if (r !== 'imprimir') return;
       if (!imprimirCodigoDoCofre(codigo, titulo)) toast('O navegador bloqueou a janela de impressão: libere as janelas deste site.');
