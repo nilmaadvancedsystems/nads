@@ -153,6 +153,24 @@ function itemDoXml(det) {
   return it;
 }
 
+/**
+ * A nota de multa e juros (22/12/2026: "quero que o sieg (robo) identifique e separe elas"): na reforma tributária, a multa e os
+ * juros do atraso vêm numa NF-e própria (NT 2025.002): a nota de débito (finNFe 6) com tpNFDebito 04 ou a de crédito (finNFe 5)
+ * com tpNFCredito 01. Devolve 'debito', 'credito' ou ''. Os outros tipos de débito e crédito (pagamento antecipado, perda em
+ * estoque…) não são multa, e o 04 do crédito é outra coisa (redução de valores): por isso os dois campos juntos.
+ */
+function multaJurosDaNota(ide) {
+  const fin = tag(ide, 'finNFe');
+  if (fin === '6' && Number(tag(ide, 'tpNFDebito')) === 4) return 'debito';
+  if (fin === '5' && Number(tag(ide, 'tpNFCredito')) === 1) return 'credito';
+  return '';
+}
+/** As chaves das notas de origem: a do item (DFeReferenciado/chaveAcesso) e a do cabeçalho (NFref/refNFe), sem repetir. */
+function notasDeOrigem(xml) {
+  const chaves = [...blocos(xml, 'DFeReferenciado').map(b => tag(b, 'chaveAcesso')), ...blocos(tag(xml, 'ide'), 'NFref').map(b => tag(b, 'refNFe'))];
+  return [...new Set(chaves.filter(c => /^\d{44}$/.test(c)))];
+}
+
 /** O resumo de uma nota (o que vai para o banco), { cancela } para o cancelamento, ou null (outro evento, XML desconhecido). */
 function resumoDaNota(xml) {
   const t = tipoDoXml(xml);
@@ -177,6 +195,14 @@ function resumoDaNota(xml) {
     if (ieDest) r.ieDest = ieDest;
     const produto = [...new Set(blocos(xml, 'det').map(d => tag(tag(d, 'prod'), 'xProd')).filter(Boolean))].join(' | ').slice(0, 80).trim();
     if (produto) r.produto = produto;
+    // a multa e os juros (resumo 7), só quando é: o tipo, as notas de origem e o valor (sem o vNF, o total com IBS/CBS ou os itens)
+    const multaJuros = multaJurosDaNota(ide);
+    if (multaJuros) {
+      r.multaJuros = multaJuros;
+      const origem = notasDeOrigem(xml);
+      if (origem.length) r.origem = origem;
+      if (!r.valor) r.valor = num(tag(xml, 'vNFTot')) || num(r.itens.reduce((s, i) => s + i.valor, 0));
+    }
     return r;
   }
   if (t === 'cte') {
@@ -245,7 +271,8 @@ function zipDe(arquivos) {
 }
 
 /** A versão do resumo (2 = os itens com o ICMS, o ICMS-ST, o IPI e o CST do PIS; 13/10/2026; 3 = o frete e o desconto da NF-e; 22/10/2026; 4 = a base, a alíquota e as despesas do item; 22/10/2026;
- * 5 = as NF-e que o CT-e transporta e o ICMS do CT-e; 23/10/2026; 6 = a NF-e de entrada, a IE do destinatário e os produtos, para o LCDPR; 11/11/2026). */
-const VERSAO_DO_RESUMO = 6;
+ * 5 = as NF-e que o CT-e transporta e o ICMS do CT-e; 23/10/2026; 6 = a NF-e de entrada, a IE do destinatário e os produtos, para o LCDPR; 11/11/2026;
+ * 7 = a nota de multa e juros e as notas de origem dela; 22/12/2026). */
+const VERSAO_DO_RESUMO = 7;
 
-module.exports = { ehCancelamento, chaveCancelada, idParaCancelamento, marcarCanceladas, tomadorDoCte, cteDoCliente, cteQueEntram, VERSAO_DO_RESUMO, tipoDoXml, tipoDeNota, nomeDoArquivo, resumoDaNota, zipDe, crc32 };
+module.exports = { multaJurosDaNota, ehCancelamento, chaveCancelada, idParaCancelamento, marcarCanceladas, tomadorDoCte, cteDoCliente, cteQueEntram, VERSAO_DO_RESUMO, tipoDoXml, tipoDeNota, nomeDoArquivo, resumoDaNota, zipDe, crc32 };

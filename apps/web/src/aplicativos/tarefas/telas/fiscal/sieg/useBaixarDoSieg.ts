@@ -38,6 +38,7 @@ export function useBaixarDoSieg() {
   const [soCanceladas, setSoCanceladas] = useState(false);
   const [vendo, setVendo] = useState('');
   const porPeriodo = useNovidade('sieg-por-periodo');
+  const comMulta = useNovidade('sieg-multa-juros');
   const [modoEscolhido, setModo] = useState<ModoDaConsulta>('competencia');
   const modo: ModoDaConsulta = porPeriodo ? modoEscolhido : 'competencia';
   // o período começa no mês da competência: do dia 1 ao último
@@ -58,7 +59,7 @@ export function useBaixarDoSieg() {
   const doSieg = modo === 'competencia' ? doMes[0] || null : null;
   const juntos = useJuntar(modo === 'periodo' && !!empresa && meses.length > 0 ? doMes.map(x => x.dados) : null, iniIso, fimIso, empresa ? String(empresa.codigo) : '');
   const dados = modo === 'periodo' ? juntos : doSieg?.dados || null;
-  const painel = useMemo(() => (dados ? t.sieg.painelDoSieg(dados) : null), [dados]);
+  const painel = useMemo(() => (dados ? t.sieg.painelDoSieg(dados, comMulta) : null), [dados, comMulta]);
 
   const resumo = painel && aba !== 'sequencia' && aba !== 'ibscbs' ? painel.abas[aba] : null;
   const servico = aba === 'prestados' || aba === 'tomados';
@@ -83,6 +84,8 @@ export function useBaixarDoSieg() {
     rotuloCompetencia: modo === 'periodo' ? (problema ? 'o período' : inicio + ' a ' + fim) : t.rotuloCompetencia(competencia),
     // por período (novidade 'sieg-por-periodo'; sem ela, só a competência)
     porPeriodo, modo, setModo,
+    /** a aba e a coluna Multa e juros (novidade 'sieg-multa-juros') */
+    comMulta,
     inicio, setInicio, fim, setFim,
     /** o que falta nas datas ('' = vale) */
     problema,

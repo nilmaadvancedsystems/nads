@@ -233,6 +233,9 @@ export const NOVIDADES = {
   /** as Particularidades do Cadastro da empresa sem o dropdown: o Contábil e o Fiscal sempre abertos, com o título em cima (Vitor,
    *  21/12/2026: "deixa sem o dropdown, nao gostei"): só no dev */
   'particularidades-abertas': { desde: '21/12/2026', aprovada: false },
+  /** as notas de multa e juros do SIEG numa aba própria e a coluna Multa e juros nas saídas e nas entradas (22/12/2026: "quero que o
+   *  sieg (robo) identifique e separe elas e coloque uma coluna nova"): só no dev */
+  'sieg-multa-juros': { desde: '22/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

@@ -3,16 +3,18 @@
 // entradas, serviços prestados, serviços tomados e CT-e, cada lista com os totais (quantidade, valor, ICMS, ICMS-ST, IPI,
 // retenções) e o resumo por CFOP, por CST e por NBS. As canceladas aparecem na lista e não entram nas somas.
 import type { ItemDoXml, NotaDoSieg, NotasSieg } from './index';
+import { ehMultaJuros, multaPorNota } from './multaJuros';
 
 const centavos = (v: number) => Math.round((Number(v) || 0) * 100);
 const reais = (c: number) => c / 100;
 /** dd/mm/aaaa → aaaammdd (para ordenar) */
 const ordemDaData = (d: string) => d.split('/').reverse().join('');
 
-export type AbaDoSieg = 'saidas' | 'entradas' | 'prestados' | 'tomados' | 'ctes';
+export type AbaDoSieg = 'saidas' | 'entradas' | 'prestados' | 'tomados' | 'ctes' | 'multaJuros';
 export const ABAS_DO_SIEG: readonly { id: AbaDoSieg; rotulo: string }[] = [
   { id: 'saidas', rotulo: 'Saídas' }, { id: 'entradas', rotulo: 'Entradas' },
   { id: 'prestados', rotulo: 'Serviços prestados' }, { id: 'tomados', rotulo: 'Serviços tomados' }, { id: 'ctes', rotulo: 'CT-e' },
+  { id: 'multaJuros', rotulo: 'Multa e juros' },
 ];
 
 /** Uma nota na lista de uma aba: a outra parte (o destinatário nas saídas, o emitente nas entradas) e os impostos dela. */
@@ -27,6 +29,10 @@ export interface LinhaDaNotaSieg {
   nbs: string; descricao: string;
   cfops: string[];
   cancelada: boolean;
+  /** a multa e os juros que esta nota teve, pelas notas de multa que apontam para ela (0 = nenhuma) */
+  multa: number;
+  /** a nota é de multa e juros: a de débito ou a de crédito ('' = não é), as chaves de origem, e se foi a empresa que emitiu */
+  multaJuros: 'debito' | 'credito' | ''; origem: string[]; emitida: boolean;
 }
 
 /** Uma linha do resumo por CFOP, CST ou NBS. */
@@ -78,10 +84,12 @@ function agrupar(pecas: PecaDoGrupo[]): GrupoDoSieg[] {
     .sort((a, b) => b.valor - a.valor || a.codigo.localeCompare(b.codigo));
 }
 
-function resumir(aba: AbaDoSieg, origem: { n: NotaDoSieg; id: string }[], lado: 'emitidas' | 'recebidas'): ResumoDaAba {
+function resumir(aba: AbaDoSieg, origem: { n: NotaDoSieg; id: string }[], lado: 'emitidas' | 'recebidas' | 'cada', multas: ReadonlyMap<string, number>): ResumoDaAba {
   const linhas: LinhaDaNotaSieg[] = origem.map(({ n, id }) => {
     const itens = n.itens || [];
-    const outra = lado === 'emitidas' ? n.destinatario : n.emitente;
+    // 'cada': as emitidas e as recebidas na mesma aba, cada uma com a outra parte dela
+    const emitida = id[0] === 'e';
+    const outra = lado === 'emitidas' || (lado === 'cada' && emitida) ? n.destinatario : n.emitente;
     return {
       id, chave: n.chave, tipo: n.tipo, numero: n.numero, serie: n.serie, data: n.data,
       nome: outra.nome, doc: outra.doc, valor: Number(n.valor) || 0,
@@ -90,6 +98,7 @@ function resumir(aba: AbaDoSieg, origem: { n: NotaDoSieg; id: string }[], lado: 
       nbs: n.nbs || '', descricao: n.descricao || '',
       cfops: n.tipo === 'CT-e' ? (n.cfop ? [n.cfop] : []) : [...new Set(itens.map(i => i.cfop).filter(Boolean))].sort(),
       cancelada: !!n.cancelada,
+      multa: (n.chave && multas.get(n.chave)) || 0, multaJuros: n.multaJuros || ('' as const), origem: n.origem || [], emitida,
     };
   }).sort((a, b) => ordemDaData(b.data).localeCompare(ordemDaData(a.data)) || b.numero.localeCompare(a.numero, 'pt-BR', { numeric: true }));
   const valem = origem.filter(o => !o.n.cancelada);
@@ -124,18 +133,22 @@ function resumir(aba: AbaDoSieg, origem: { n: NotaDoSieg; id: string }[], lado: 
 /**
  * Tudo que o resumo dos XMLs do mês diz da empresa: saídas (NF-e e NFC-e emitidas), entradas (NF-e e NFC-e recebidas),
  * serviços prestados (NFS-e emitidas), serviços tomados (NFS-e recebidas) e CT-e (os recebidos e os emitidos).
+ * As notas de multa e juros saem das saídas e das entradas para a aba delas (22/12/2026); separarMulta false deixa onde estavam.
  */
-export function painelDoSieg(x: NotasSieg): PainelDoSieg {
+export function painelDoSieg(x: NotasSieg, separarMulta = true): PainelDoSieg {
   const emitidas = x.emitidas.map((n, i) => ({ n, id: 'e' + i }));
   const recebidas = x.recebidas.map((n, i) => ({ n, id: 'r' + i }));
-  const mercadoria = (n: NotaDoSieg) => n.tipo === 'NF-e' || n.tipo === 'NFC-e';
+  const multa = (n: NotaDoSieg) => separarMulta && ehMultaJuros(n);
+  const mercadoria = (n: NotaDoSieg) => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !multa(n);
+  const multas = multaPorNota(x);
   const abas: Record<AbaDoSieg, ResumoDaAba> = {
-    saidas: resumir('saidas', emitidas.filter(o => mercadoria(o.n)), 'emitidas'),
-    entradas: resumir('entradas', recebidas.filter(o => mercadoria(o.n)), 'recebidas'),
-    prestados: resumir('prestados', emitidas.filter(o => o.n.tipo === 'NFS-e'), 'emitidas'),
-    tomados: resumir('tomados', recebidas.filter(o => o.n.tipo === 'NFS-e'), 'recebidas'),
+    saidas: resumir('saidas', emitidas.filter(o => mercadoria(o.n)), 'emitidas', multas),
+    entradas: resumir('entradas', recebidas.filter(o => mercadoria(o.n)), 'recebidas', multas),
+    prestados: resumir('prestados', emitidas.filter(o => o.n.tipo === 'NFS-e'), 'emitidas', multas),
+    tomados: resumir('tomados', recebidas.filter(o => o.n.tipo === 'NFS-e'), 'recebidas', multas),
     // o CT-e recebido mostra a transportadora (o emitente)
-    ctes: resumir('ctes', [...recebidas, ...emitidas].filter(o => o.n.tipo === 'CT-e'), 'recebidas'),
+    ctes: resumir('ctes', [...recebidas, ...emitidas].filter(o => o.n.tipo === 'CT-e'), 'recebidas', multas),
+    multaJuros: resumir('multaJuros', [...recebidas, ...emitidas].filter(o => multa(o.n)), 'cada', multas),
   };
   return { abas, total: Object.values(abas).reduce((s, a) => s + a.quantidade, 0) };
 }
@@ -150,7 +163,7 @@ export function notaDaLinha(x: NotasSieg, id: string): NotaDoSieg | null {
 export function linhaCombina(l: LinhaDaNotaSieg, busca: string): boolean {
   const q = busca.trim().toLowerCase();
   if (!q) return true;
-  if ([l.numero, l.data, l.nome, l.doc, l.nbs, l.descricao, l.cfops.join(' ')].join(' ').toLowerCase().includes(q)) return true;
+  if ([l.numero, l.data, l.nome, l.doc, l.nbs, l.descricao, l.cfops.join(' '), l.origem.join(' ')].join(' ').toLowerCase().includes(q)) return true;
   const digitos = q.replace(/\D/g, '');
   return !!digitos && l.valor.toFixed(2).replace('.', '').includes(digitos);
 }

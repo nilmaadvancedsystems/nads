@@ -48,6 +48,8 @@ export interface NotaDoSieg {
   cancelada?: boolean;
   /** NF-e, desde o resumo 6 (11/11/2026, o LCDPR), só quando têm: a nota de entrada (tpNF 0), a IE do destinatário e os produtos (até 80 letras) */
   entrada?: boolean; ieDest?: string; produto?: string;
+  /** NF-e, desde o resumo 7 (22/12/2026), só quando é de multa e juros: a nota de débito ou a de crédito, e as chaves das notas de origem */
+  multaJuros?: 'debito' | 'credito'; origem?: string[];
   itens?: ItemDoXml[];
   cfop?: string;
   /** NFS-e */
@@ -236,4 +238,5 @@ export { relatorioDoRateio, planilhaDoRateio, htmlDoRateio, textoDaCelula, type 
 export { linhasDaAntecipacao, calcularAntecipacao, contaDaAntecipacao, totaisDaAntecipacao, linhasQueCobram, resumoDaAntecipacao, filtrarAntecipacao, htmlDaAntecipacao, cfopDeEntrada, rotuloDaSituacao, mesDaLinha, arred, SITUACOES_DA_ANTECIPACAO, ALIQUOTA_INTERNA_ES, type SituacaoDaAntecipacao, type LinhaDaAntecipacao, type LinhaCalculada, type MarcaDaAntecipacao, type AliquotaCorrigida, type TotaisDaAntecipacao, type ResumoDaAntecipacao, type EmpresaDoRelatorio } from './antecipacao';
 export { danfeDoXml, chaveEmGrupos, docFormatado, type Danfe, type ItemDaDanfe, type PessoaDaDanfe } from './danfe';
 export { dataIsoDoSieg, mesesDoPeriodo, notasDoPeriodo, problemaDoPeriodo, MESES_NO_PERIODO } from './periodo';
+export { ehMultaJuros, multaPorNota, origemPelaChave } from './multaJuros';
 export { painelDoSieg, notaDaLinha, linhaCombina, ABAS_DO_SIEG, type AbaDoSieg, type PainelDoSieg, type ResumoDaAba, type LinhaDaNotaSieg, type GrupoDoSieg } from './painel';

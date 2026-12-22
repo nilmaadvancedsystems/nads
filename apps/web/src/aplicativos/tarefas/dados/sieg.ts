@@ -115,10 +115,14 @@ function xmlsDeExemplo(competencia: string): Pick<t.sieg.NotasSieg, 'emitidas' |
         itens: [{ ncm: '21069090', cfop: '5102', cst: '000', cest: '', valor: 800, icms: 144, cstPis: '01' }] },
       { tipo: 'NFS-e', chave: '', numero: 'T77', serie: '', data: dia(12), emitente: eu, destinatario: cli, valor: 3000, nbs: '1.1506.10.00',
         descricao: 'Consultoria em gestão (TESTE)', retencoes: [{ imposto: 'ISS', valor: 150 }, { imposto: 'IRRF', valor: 45 }] },
+      // as notas de multa e juros (22/12/2026): uma da T901 e uma de uma venda de outro mês
+      { tipo: 'NF-e', chave: 'TM1', numero: 'T903', serie: '1', data: dia(20), emitente: eu, destinatario: cli, valor: 37.5, multaJuros: 'debito', origem: ['T1'] },
+      { tipo: 'NF-e', chave: 'TM2', numero: 'T904', serie: '1', data: dia(22), emitente: eu, destinatario: cli, valor: 112.8, multaJuros: 'debito', origem: ['31260811222333000181550010000008711000000010'] },
     ],
     recebidas: [
       { tipo: 'NF-e', chave: 'T3', numero: 'T501', serie: '1', data: dia(5), emitente: forn, destinatario: eu, valor: 2200,
         itens: [{ ncm: '39232990', cfop: '6102', cst: '090', cest: '', valor: 2200, icms: 264 }] },
+      { tipo: 'NF-e', chave: 'TM3', numero: 'T540', serie: '1', data: dia(25), emitente: forn, destinatario: eu, valor: 48.4, multaJuros: 'debito', origem: ['T3'] },
       // uma compra com frete (o Rateio de frete; 22/10/2026): os números da planilha do Fiscal, 600 tributado e 400 com ST, frete de 500
       { tipo: 'NF-e', chave: 'T4', numero: 'T502', serie: '1', data: dia(8), emitente: forn, destinatario: eu, valor: 1536, frete: 500, desconto: 0,
         itens: [{ ncm: '39241000', cfop: '2102', cst: '000', cest: '', valor: 600, icms: 72 }, { ncm: '39241000', cfop: '2403', cst: '010', cest: '', valor: 200, st: 20, ipi: 10 },
