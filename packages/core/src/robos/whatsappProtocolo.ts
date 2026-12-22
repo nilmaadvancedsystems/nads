@@ -234,6 +234,17 @@ export function comPedido(a: AtendimentoComProtocolo, itens: readonly string[], 
   return { ...a, ...(pedido.length ? { pedido } : {}), ...(palavras ? { disse: palavras } : {}) };
 }
 
+/**
+ * O que o cliente escreveu para abrir o atendimento: o guardado no protocolo ou, nos de antes de 21/12/2026, as mensagens dele na
+ * conversa na meia hora antes de abrir (as 3 últimas com palavras; o número do menu, o "oi" e o voto não contam).
+ */
+export function oQueOClienteDisse(a: AtendimentoComProtocolo, mensagens: readonly { de: string; em: string; texto: string; apagada?: boolean }[]): string {
+  if (a.disse) return a.disse;
+  const abriu = Date.parse(a.abertoEm);
+  return mensagens.filter(m => m.de === 'cliente' && !m.apagada && Date.parse(m.em) <= abriu && Date.parse(m.em) > abriu - 30 * 60000 && !/^(📊|📎|🎤)/u.test(m.texto))
+    .map(m => palavrasDoCliente(m.texto)).filter(Boolean).slice(-3).join('\n').slice(0, MAX_PALAVRAS_DO_CLIENTE);
+}
+
 /** as palavras do cliente guardadas no protocolo; o número do menu, o "menu", o "oi" e o "ok" ficam de fora */
 export const MAX_PALAVRAS_DO_CLIENTE = 300;
 function palavrasDoCliente(v: unknown): string {

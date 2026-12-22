@@ -314,5 +314,11 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(P.comPedido(com, ['DAS'], 'e o das?')).toMatchObject({ disse: 'me manda o boleto de dezembro', pedido: ['Boleto de honorários de dezembro', 'DAS'] });
     for (const t of ['2', 'menu', 'ok', '']) expect(P.comPedido(a, ['x'], t).disse).toBeUndefined();
     expect(P.historicoDosProtocolos([com], () => '')[0].disse).toBe('me manda o boleto de dezembro');
+    // o protocolo de antes, sem as palavras guardadas: vêm das mensagens da meia hora antes de abrir
+    const m = (min: number, texto: string, de = 'cliente') => ({ de, texto, em: new Date(Date.parse('2026-12-21T13:00:00Z') + min * 60000).toISOString() });
+    const conversa = [m(-60, 'assunto antigo'), m(-5, 'oi'), m(-4, 'quero o boleto'), m(-3, 'Segue o de novembro', 'robo'), m(-2, 'nao, o de dezembro'), m(-1, '📊 Votou: Boletos'), m(0, '2'), m(5, 'obrigado')];
+    expect(P.oQueOClienteDisse(a, conversa)).toBe('quero o boleto\nnao, o de dezembro');
+    expect(P.oQueOClienteDisse(com, conversa)).toBe('me manda o boleto de dezembro');
+    expect(P.oQueOClienteDisse(a, [])).toBe('');
   });
 });

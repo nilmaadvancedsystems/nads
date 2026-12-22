@@ -213,6 +213,11 @@ function comPedido(a, itens, disse = "") {
 		...palavras ? { disse: palavras } : {}
 	};
 }
+function oQueOClienteDisse(a, mensagens) {
+	if (a.disse) return a.disse;
+	const abriu = Date.parse(a.abertoEm);
+	return mensagens.filter((m) => m.de === "cliente" && !m.apagada && Date.parse(m.em) <= abriu && Date.parse(m.em) > abriu - 18e5 && !/^(📊|📎|🎤)/u.test(m.texto)).map((m) => palavrasDoCliente(m.texto)).filter(Boolean).slice(-3).join("\n").slice(0, 300);
+}
 const MAX_PALAVRAS_DO_CLIENTE = 300;
 function palavrasDoCliente(v) {
 	const t = texto$2(v).replace(/[ ]+/g, " ");
@@ -9627,6 +9632,7 @@ exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.numerosDosAtendimentos = numerosDosAtendimentos;
+exports.oQueOClienteDisse = oQueOClienteDisse;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
