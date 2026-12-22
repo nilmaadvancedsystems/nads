@@ -1,6 +1,6 @@
 // As contas da fila, sem abrir janela: node testar.js
 const assert = require('assert');
-const { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, LEMBRAR_MS } = require('./fila');
+const { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, Calado, LEMBRAR_MS, CALADO_MS } = require('./fila');
 let agora = 1000, mudou = 0;
 const f = new Fila(() => mudou++, () => agora);
 const a = (conversa, em, mais) => lerAviso({ conversa, nome: 'Cliente ' + conversa, em, ...mais });
@@ -23,4 +23,13 @@ assert.ok(externoSeguro('https://wa.me')); assert.ok(!externoSeguro('file:///C:/
 assert.deepEqual(['rgb(17, 17, 20)', '#ffffff', 'url(x)'].map(claroOuEscuro), ['escuro', 'claro', '']);
 const tela = [{ x: 0, y: 0, width: 1920, height: 1040 }], l = { x: 100, y: 50, width: 900, height: 700 };
 assert.deepEqual(lugarNaTela(l, tela), { ...l, maximizada: false }); assert.deepEqual(lugarNaTela({ ...l, x: 2500 }, tela), {}, 'monitor que saiu'); assert.deepEqual(lugarNaTela(null, tela), {});
+assert.equal(textoDaFalha('sem internet'), 'Não enviei: sem internet');
+assert.equal(textoDaFalha('Está na fila: o robô ainda não mandou.'), 'Está na fila: o robô ainda não mandou.', 'na fila a mensagem pode sair');
+assert.equal(textoDaFalha('O nads não respondeu. Confira na conversa.'), 'O nads não respondeu. Confira na conversa.');
+assert.equal(textoDaFalha('fora do ar', 'A IA não respondeu: '), 'A IA não respondeu: fora do ar');
+assert.equal(textoDaFalha('Está na fila: o robô ainda não respondeu.', 'A IA não respondeu: '), 'Está na fila: o robô ainda não respondeu.');
+let hora = 500; const c = new Calado(() => hora);
+assert.ok(!c.ligado()); assert.ok(!c.acabou()); c.alternar(); assert.ok(c.ligado()); assert.ok(!c.acabou());
+hora += CALADO_MS; assert.ok(!c.ligado()); assert.ok(c.acabou(), 'a hora acabou: redesenha'); assert.ok(!c.acabou(), 'uma vez só');
+c.alternar(); c.alternar(); assert.ok(!c.ligado()); assert.ok(!c.acabou(), 'desligado à mão já redesenhou');
 console.log('todos os testes do aplicativo passaram');

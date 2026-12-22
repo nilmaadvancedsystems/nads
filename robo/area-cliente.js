@@ -911,8 +911,8 @@ function iniciarAreaDoCliente(db, log) {
     } catch (e) { log('Pendências: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
 
     // os pedidos do Mandei esperando o cliente (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e
-    // pedidos-do-mandei; frase do dono: "No sino"). Enquanto a trava do Mandei estiver fechada (robo/mandei.js), só os
-    // tickets de teste do escritório. Todos os setores, o DP também (o dono, 17/11/2026: "Mostrar também").
+    // pedidos-do-mandei; frase do dono: "No sino"). Entra todo ticket das empresas do link que está aguardando o cliente,
+    // inclusive o que não foi enviado (a trava do Mandei, robo/mandei.js, segura só o envio). Todos os setores, o DP também (o dono, 17/11/2026: "Mostrar também").
     try {
       const lista = doCore().ticketsDaArea([...ticketsAbertos.values()], link.codigos.map(Number), hoje);
       const ref = espelhoDe(token).collection('resumo').doc('tickets');
@@ -1654,6 +1654,8 @@ function iniciarAreaDoCliente(db, log) {
       } catch (e) { log('Área do Cliente: a pendência do mês não baixou -', e.message); }
       await contar('envios', token);
       await doc.ref.delete();
+      // o "Falta enviar" do sino some já, sem esperar a volta de 30 min
+      fila.add(token); agendar();
       log('Área do Cliente: arquivo recebido -', empresa.codigo + ' ' + empresa.nome, '->', path.relative(DRIVE, final));
       if (guiaDoEnvio) painel.atividade('area-cliente', 'Comprovante de guia recebido — ' + empresa.codigo + ' ' + empresa.nome, doCore().rotuloDoComprovante(guiaDoEnvio) + ' → ' + path.relative(DRIVE, final));
       else painel.atividade('area-cliente', 'Arquivou o que o cliente mandou — ' + empresa.codigo + ' ' + empresa.nome, v.envio.nome + ' → ' + path.relative(DRIVE, final));

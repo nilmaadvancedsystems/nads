@@ -33,6 +33,24 @@ export interface ReinfNaNotificacao {
   atrasada: boolean;
   /** as cobranças que esta notificação mostra (a execução do DP e os ids): lida a notificação, ficam vistas */
   cobrancas?: { ex: t.Execucao; ids: string[] }[];
+  /** o grupo das cobradas: cada cobrança dele. O lido e o avisado são por cobrança, então o grupo que só encolheu não é novo */
+  membros?: { id: string; cobrancas?: ReinfNaNotificacao['cobrancas'] }[];
+}
+
+/** as cobranças da notificação (a sozinha é ela mesma) */
+export const membrosDaReinf = (i: ReinfNaNotificacao) => i.membros ?? [{ id: i.id, cobrancas: i.cobrancas }];
+
+/**
+ * Os ids que o grupo tinha até 22/12/2026 ("a mais nova|quantas"): o guardado neste navegador com eles ainda vale. O número é o
+ * de quando foi visto, igual ou maior que o de agora (o grupo só encolhe sem mudar a mais nova).
+ */
+export const idsAntigosDaReinf = (i: ReinfNaNotificacao): string[] =>
+  i.tipo === 'cobrada' ? Array.from({ length: 60 }, (_, k) => membrosDaReinf(i)[0].id + '|' + (membrosDaReinf(i).length + k)) : [];
+
+/** As que ainda não viraram aviso: a que tem alguma cobrança não avisada (o resto, pelo próprio id). */
+export function reinfNaoAvisadas(itens: readonly ReinfNaNotificacao[], ja: readonly string[]): ReinfNaNotificacao[] {
+  const vistas = new Set(ja);
+  return itens.filter(i => membrosDaReinf(i).some(m => !vistas.has(m.id)) && !idsAntigosDaReinf(i).some(x => vistas.has(x)));
 }
 
 const comp = (d: Date, k: number) => { const x = new Date(d.getFullYear(), d.getMonth() + k, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
@@ -112,9 +130,10 @@ export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
 
 /**
  * A cobrança de várias empresas de uma vez (o "Cobrar REINF" da tabela) vira uma notificação só: as da mesma pessoa, do mesmo
- * mês e do mesmo dia juntam ("Sávio cobrou a REINF de 42 empresas"); a transmissão também. O id muda quando entra empresa nova.
+ * mês e do mesmo dia juntam ("Sávio cobrou a REINF de 42 empresas"); a transmissão também. Na cobrada, os membros dizem se entrou
+ * alguma nova.
  */
-function juntar(itens: ReinfNaNotificacao[]): ReinfNaNotificacao[] {
+export function juntar(itens: ReinfNaNotificacao[]): ReinfNaNotificacao[] {
   const grupos = new Map<string, ReinfNaNotificacao[]>();
   const fora: ReinfNaNotificacao[] = [];
   for (const i of itens) {
@@ -133,7 +152,7 @@ function juntar(itens: ReinfNaNotificacao[]): ReinfNaNotificacao[] {
     const competencia = k.split('|')[2];
     const linha1 = um.tipo === 'cobrada' ? quem + ' cobrou a REINF de ' + g.length + ' empresas' : quem + ' transmitiu a REINF de ' + g.length + ' empresas que você cobrou';
     fora.push({
-      ...um, id: um.id + '|' + g.length, empresas, cobrancas: g.flatMap(i => i.cobrancas || []), atrasada: g.some(i => i.atrasada), linha1, curto: linha1,
+      ...um, id: um.id + '|' + g.length, empresas, cobrancas: g.flatMap(i => i.cobrancas || []), ...(um.tipo === 'cobrada' ? { membros: g.map(i => ({ id: i.id, cobrancas: i.cobrancas })) } : {}), atrasada: g.some(i => i.atrasada), linha1, curto: linha1,
       linha2: (um.tipo === 'cobrada' ? um.linha2.split(' · ')[0] + ' · ' : t.rotuloCompetencia(competencia) + ' · ') + listaCurta,
       texto: linha1 + ' (' + t.rotuloCompetencia(competencia) + '): ' + empresas.join('; ') + '.' + (um.tipo === 'cobrada' ? ' ' + um.linha2.split(' · ')[0] + '. Transmita e marque em Fiscal › REINF.' : ''),
     });
@@ -146,7 +165,7 @@ function avisadas(uid: string): string[] {
   try { const v: unknown = JSON.parse(localStorage.getItem(CHAVE + uid) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
 }
 function guardar(uid: string, ids: string[]) {
-  try { localStorage.setItem(CHAVE + uid, JSON.stringify(ids.slice(-200))); } catch { /* avisa de novo na próxima */ }
+  try { localStorage.setItem(CHAVE + uid, JSON.stringify(ids.slice(-1000))); } catch { /* avisa de novo na próxima */ }
 }
 function notificar(titulo: string, texto: string) {
   try {
@@ -165,7 +184,7 @@ function useVistoDaReinf(itens: readonly ReinfNaNotificacao[], eu: { uid: string
   const repo = useRepo();
   const lidas = useLidasDaCaixa(eu?.uid || '');
   const gravadas = useRef(new Set<string>());
-  const faltam = eu ? itens.filter(i => i.tipo === 'cobrada' && lidas.has('q' + i.id)).flatMap(i => i.cobrancas || [])
+  const faltam = eu ? itens.filter(i => i.tipo === 'cobrada').flatMap(membrosDaReinf).filter(m => lidas.has('q' + m.id)).flatMap(m => m.cobrancas || [])
     .filter(c => c.ids.some(id => !gravadas.current.has((c.ex.empresa + '|' + c.ex.competencia) + '|' + id))) : [];
   const marca = faltam.map(c => (c.ex.empresa + '|' + c.ex.competencia) + ':' + c.ids.join('.')).join(',');
   useEffect(() => {
@@ -193,14 +212,16 @@ export function useAvisoDaReinf(): void {
   useEffect(() => {
     if (!uid || !itens.length) return;
     const ja = avisadas(uid);
-    const novos = itens.filter(i => !ja.includes(i.id));
+    const novos = reinfNaoAvisadas(itens, ja);
+    // cada cobrança fica guardada, também a do grupo já avisado com o id de antes: transmitida a mais nova, o resto não reavisa
+    const faltaGuardar = itens.flatMap(membrosDaReinf).map(m => m.id).filter(id => !ja.includes(id));
+    if (faltaGuardar.length) guardar(uid, [...ja, ...faltaGuardar]);
     if (!novos.length) return;
     const um = novos[0];
     const titulo = novos.length > 1 ? novos.length + ' avisos da REINF' : um.tipo === 'cobrada' ? 'Cobrança da REINF' : um.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF';
     const texto = novos.length > 1 ? novos.map(i => i.linha1).slice(0, 3).join(' · ') + '. Veja nas Notificações.' : um.linha1 + ' · ' + um.linha2;
     aviso({ tom: um.tipo === 'transmitida' && novos.length === 1 ? 'ok' : 'info', icone: 'sino', titulo, texto });
     notificar(titulo, texto);
-    guardar(uid, [...ja, ...novos.map(i => i.id)]);
   // os ids dizem tudo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marca]);

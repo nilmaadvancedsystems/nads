@@ -4,7 +4,7 @@
 // o dia da reunião e o link. O admin e o diretor publicam (Novo comunicado), fixam e apagam; todos leem. Em cima da lista,
 // as reuniões (pedidas pelo Sênior ou marcadas pelo Diretor), com o detalhe e as ações à direita (ReunioesDoInicio). O aviso
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
-import { entregas } from '@nads/core';
+import { entregas, tarefas } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, MenuSuspenso, Segmentado, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,8 +17,9 @@ import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
 import { CorujaDoAviso } from './CorujaDoAviso';
 import { OQueCriar } from './OQueCriar';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
-import { guardarCaixa, textoDaCaixa, useTextoDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
-import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
+import { CHAVES_NOVAS_EM, chavesEmUso, guardarCaixa, linhaLida, reuniaoAntiga, textoDaCaixa, useTextoDaCaixa, type EstadoDaCaixa, type LinhaDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
+import { fecharCentralDeNotificacoes } from '../../../casca/mesa/estadoDoPopup';
+import { idsAntigosDaReinf, useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
 import { abrirLembreteDaFoto, useFaltaFoto } from '../../../casca/faltaFoto';
 
@@ -277,10 +278,10 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
 }
 
 type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'lembretes' | 'documentos' | 'certificados';
-interface LinhaDaLista { chave: string; id: string; cobranca?: string;
-  /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+interface LinhaDaLista extends LinhaDaCaixa { id: string; cobranca?: string;
+  /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
-  pessoa?: { uid: string; nome: string } | null; em?: string;
+  pessoa?: { uid: string; nome: string } | null;
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
   empresas?: string[];
   /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
@@ -304,7 +305,9 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   /** só conta as não lidas da caixa de entrada, sem desenhar nada (o número do sino; 16/12/2026) */ contar?: (n: number) => void;
   /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
   const navegar = useNavigate();
-  const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
+  // a central é uma janela por cima de tudo: sem fechar, a tela aberta ficava atrás dela
+  const irPara = (caminho: string) => { fecharCentralDeNotificacoes(); navegar(caminho); };
+  const irAosCertificados = () => irPara(caminhoDaPagina('senhas', 'certificados'));
   const [filtro, setFiltro] = useState<FiltroDaLista>('todos');
   // o "Só pendentes" saiu (Vitor, 18/11/2026: "remove esse so pendentes")
   const soPendentes = false;
@@ -328,14 +331,16 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2, checklist: x.checklist })),
     // a REINF sai como aviso do sistema (Vitor, 14/12/2026: "deixa isso automatico e 'sistema' as notificacoes do dp, pode deixar a foto
     // de perfil da pessoa que cobrou"): o lembrete com a logo, a cobrança com a foto de quem cobrou
-    ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.linha1, completo: x.texto,
+    ...reinf.map(x => ({ chave: 'q' + x.id, partes: x.membros?.map(m => 'q' + m.id), antigas: idsAntigosDaReinf(x).map(id => 'q' + id), id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.linha1, completo: x.texto,
       rotulo: x.tipo === 'cobrada' ? 'Cobrança da REINF' : x.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF', quem: x.tipo === 'lembrete' ? 'Sistema' : x.pessoa?.nome || '', quando: quandoDa(x.em), pendente: x.tipo !== 'transmitida',
       selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.tipo === 'cobrada' && x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : null,
-      abrir: () => navegar(x.caminho), sistema: x.tipo === 'transmitida' ? 'info' as const : x.atrasada ? 'perigo' as const : 'alerta' as const, botao: 'Abrir a REINF',
+      abrir: () => irPara(x.caminho), sistema: x.tipo === 'transmitida' ? 'info' as const : x.atrasada ? 'perigo' as const : 'alerta' as const, botao: 'Abrir a REINF',
       // o lembrete com o N do nads; a cobrança e a transmitida com a foto da pessoa (pelo uid)
       geral: x.tipo === 'lembrete', pessoa: x.tipo === 'lembrete' ? null : x.pessoa, em: x.em, empresas: x.empresas,
       trecho: x.linha2, linha2: x.linha2 })),
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
+      // a que já respondi não volta como nova; e o que voltou antes de o sino mostrar as cobranças entra como lido
+      vista: x.icone === 'sino' ? !x.aberta : x.em < CHAVES_NOVAS_EM,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
     // os certificados (só no dev; 10/12/2026): um mês, 15 dias, a contagem de 7 dias para baixo e o vencido; abrir leva aos certificados
@@ -345,17 +350,19 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       ...(claras ? { trecho: x.linha2, linha2: x.linha2 } : {}) })),
     // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
     // os documentos (só no dev; 10/12/2026): pediram, mandaram e responderam o meu pedido; ficam até a tarefa andar
-    ...vm.documentos.map(x => ({ chave: 'd' + x.id, id: x.id, tipo: 'documentos' as const, icone: x.icone as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Documentos', quem: '', quando: x.quando, pendente: true,
+    ...vm.documentos.map(x => ({ chave: 'd' + x.id, antigas: ['d' + x.idAntigo], id: x.id, tipo: 'documentos' as const, icone: x.icone as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Documentos', quem: '', quando: x.quando, pendente: true,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
     ...vm.lembretes.map(x => ({ chave: 'l' + x.id, id: x.id, tipo: 'lembretes' as const, icone: 'sino' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Lembrete', quem: '', quando: x.quando, pendente: true,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.claro ? '' : 'Lembrete', acao: 'do prazo em', objeto: x.titulo, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
-    ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
-      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
-      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes, linha2: claras ? x.quandoTexto : undefined })),
+    // a reunião volta como não lida quando é remarcada, cancelada…; a hora é a da mudança, não o dia dela (22/12/2026)
+    ...vm.reunioesNaLista.map(x => { const m = x.ultimaMudanca;
+      const pessoa = [x.criadaPor, ...x.participantes, ...vm.reunioesVm.equipe].find(p => p.nome === m.por) || null; return { chave: 'r' + x.id + '|' + m.em, antigas: ['r' + x.id], vista: reuniaoAntiga(m.em, x.quando, tarefas.delegadas.hojeIso()), minha: x.mudeiEu, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: m.por, quando: x.quandoTexto,
+      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa, em: m.em,
+      autor: m.por, acao: tarefas.reunioes.acaoDaMudanca(m.texto), objeto: x.titulo, envolvidos: x.participantes, trecho: x.quandoTexto, linha2: claras ? x.quandoTexto : undefined }; }),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
-    ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'alfinete' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
+    ...vm.comunicados.map(x => ({ chave: 'a' + x.id, minha: !!x.porUid && x.porUid === vm.eu, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'alfinete' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
       pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid && x.por ? { uid: x.porUid, nome: x.por } : null, em: x.em,
       autor: claras ? (x.porUid && x.porUid === vm.eu ? 'Você' : x.por || 'Direção') : x.por, acao: claras ? acaoDoComunicado(x) : 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
       linha2: claras ? [x.precisaReceber ? 'Confirme que leu' : '', (x.titulo ? x.texto : '').replace(/\s+/g, ' ').trim() || x.destino].filter(Boolean).join(' · ') : undefined,
@@ -489,13 +496,13 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
   const [respondendo, setRespondendo] = useState<string | null>(null);
   // arquivada há mais de 30 dias some (Vitor, 10/12/2026: "notificacoes arquivadas somem depois de 30 dias")
-  const naAba = visiveis.filter(l => !caixa.sumiu(l.chave)).filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
-  const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
+  const naAba = visiveis.filter(l => !caixa.sumiu(l)).filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l));
+  const naoLidas = linhas.filter(l => !caixa.arquivada(l) && !caixa.lida(l)).length;
   // o aviso ao arquivar (Vitor, 10/12/2026: "coloca esse aviso quando a pessoa quiser arquivar"); "Não avisar de novo" guarda
   const { modal } = useRetorno();
-  const arquivar = async (todas: string[]) => {
+  const arquivar = async (todas: LinhaDaLista[]) => {
     // a da foto que falta não se arquiva: só sai quando a foto entra (16/12/2026)
-    const cs = todas.filter(c => c !== 'foto');
+    const cs = todas.filter(l => l.chave !== 'foto');
     if (!cs.length) return;
     if (!caixa.semAvisoDeArquivar) {
       const r = await modal<'sim' | 'sempre' | 'nao'>({ icone: 'caixaEntrada', titulo: cs.length > 1 ? 'Arquivar ' + cs.length + ' notificações?' : 'Arquivar a notificação?',
@@ -508,22 +515,24 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   };
   useEffect(() => { contar?.(naoLidas); }, [contar, naoLidas]);
   if (contar) return null;
+  // a linha aberta continua aberta (com o que se escreve nela) quando a reunião muda de passo e a chave muda junto
+  const fixa = (l: LinhaDaLista) => (l.tipo === 'reunioes' && !l.comunicado ? 'r' + l.id : l.chave);
   const clicar = (l: LinhaDaLista) => {
-    caixa.ler([l.chave]);
+    caixa.ler([l]);
     if (l.abrir) { l.abrir(); return; }
-    if (aberta === l.chave) { setAberta(null); return; }
+    if (aberta === fixa(l)) { setAberta(null); return; }
     vm.escolherComunicado(l.id);
-    setAberta(l.chave);
+    setAberta(fixa(l));
   };
   if (hojeNoPerfil) {
-    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave))
+    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l) && !caixa.sumiu(l))
       .sort((a, b) => new Date(b.em!).getTime() - new Date(a.em!).getTime());
     return (
       <section className="perfil-popup-secao perfil-popup-hoje">
         <h4><Icone nome="sino" width={14} height={14} />{hojeEnxuto ? 'Hoje' : 'Notificações de hoje'}</h4>
         {deHoje.length > 0 && <div className="perfil-popup-hoje-lista">{deHoje.map(l => (
           <button key={l.chave} type="button" className={'perfil-popup-item' + (caixa.lida(l) ? '' : ' nao-lida')} title={l.completo || l.titulo}
-            onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
+            onClick={() => { caixa.ler([l]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
             {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <Icone nome={l.icone} />}
             <span className="perfil-popup-item-texto">
               <b>{l.autor ? l.autor.split(' ')[0] + ' ' + l.acao + (l.objeto ? ' ' + l.objeto : '') + (l.depois ? ' ' + l.depois : '') : l.titulo}</b>
@@ -555,20 +564,20 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
           </div>
           {aba !== 'arquivadas' && naAba.length > 0 && (
             <div className="inbox-acoes">
-              <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba.map(l => l.chave))}><Icone nome="check" />Marcar tudo como lido</button>
-              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => void arquivar(naAba.map(l => l.chave))}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
+              <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba)}><Icone nome="check" />Marcar tudo como lido</button>
+              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => void arquivar(naAba)}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
             </div>
           )}
           {aba === 'arquivadas' && <p className="hint inbox-aviso"><Icone nome="clock" width={14} height={14} />As notificações arquivadas somem depois de 30 dias.</p>}
           <div className={'inbox-lista' + (cinza ? ' cinza' : '')}>
             {naAba.length ? naAba.map(l => {
-              const aqui = aberta === l.chave;
+              const aqui = aberta === fixa(l);
               const lida = caixa.lida(l);
-              const arquivada = caixa.arquivada(l.chave);
+              const arquivada = caixa.arquivada(l);
               // na atualização da tarefa, só a empresa (Vitor, 11/12/2026: "ja coloca o nome e numero da empresa, nao precisa atualizacao tarefa")
               const onde = l.feitos && l.empresas?.length ? l.empresas.join(', ') : [l.sistema ? 'Aviso do sistema' : '', l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
               return (
-                <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '') + (l.feitos ? ' atualizacao' : '')}>
+                <article key={fixa(l)} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '') + (l.feitos ? ' atualizacao' : '')}>
                   <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
                   <FotosDaLinha l={l} comFoto={vm.comFoto} eu={vm.eu} />
                   <div className="inbox-corpo">
@@ -602,7 +611,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                         {(l.feitos.length > 3 || l.feitos.some(t => t.length > 120)) && (
                           <li className="inbox-feitos-mais">
                             <button type="button" className="btn-link" aria-expanded={inteiras.includes(l.chave)}
-                              onClick={() => { caixa.ler([l.chave]); setInteiras(x => (x.includes(l.chave) ? x.filter(c => c !== l.chave) : [...x, l.chave])); }}>
+                              onClick={() => { caixa.ler([l]); setInteiras(x => (x.includes(l.chave) ? x.filter(c => c !== l.chave) : [...x, l.chave])); }}>
                               {inteiras.includes(l.chave) ? 'Ver menos' : l.feitos.length > 3 ? 'e mais ' + (l.feitos.length - 3) : 'Ver tudo'}
                             </button>
                           </li>
@@ -612,7 +621,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                     {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
                     {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
-                        {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l.chave]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
+                        {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
                           : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.sistema ? l.botao || 'Anexar o novo' : 'Responder'}</button>
                           : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome="clipe" />Abrir</button>}
                         {/* o selo "Responder" repetia o botão */}
@@ -635,9 +644,9 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                   <span className="inbox-hora" title={l.quando}>{horaCurta(l)}</span>
                   <div className="inbox-mexer">
                     <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
-                      onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
+                      onClick={() => (lida ? caixa.desler(l) : caixa.ler([l]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
                     {l.chave !== 'foto' && <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar (some depois de 30 dias)'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
-                      onClick={() => (arquivada ? caixa.arquivar([l.chave], false) : void arquivar([l.chave]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>}
+                      onClick={() => (arquivada ? caixa.arquivar([l], false) : void arquivar([l]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>}
                   </div>
                 </article>
               );
@@ -647,9 +656,9 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       )}
       {!naCentral && <section className="card notif-lista">
         {visiveis.length ? visiveis.map(l => {
-          const aqui = aberta === l.chave;
+          const aqui = aberta === fixa(l);
           return (
-            <Fragment key={l.chave}>
+            <Fragment key={fixa(l)}>
               <button type="button" className={'notif-linha' + (l.feitos ? ' atualizacao' : '') + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
                 {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
                 <span className="notif-titulo" title={l.completo}><b>{l.titulo}</b><span className="hint">{l.feitos ? l.feitos.join(' · ') : l.rotulo}</span></span>
@@ -728,17 +737,16 @@ function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; ini
  * ainda pede algo) vem como não lido: o histórico antigo não entra todo de uma vez.
  */
 function useCaixaDeEntrada(uid: string) {
-  type Estado = { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean };
   // lido direto do guardado: o número do sino e a janela (e a outra aba) veem a mesma caixa; antes cada um tinha a sua cópia, e a
   // lida ao montar, sem o uid ainda, era a de ninguém
   const texto = useTextoDaCaixa(uid);
   const [desdeDoComeco] = useState(() => new Date(Date.now() - 3 * 864e5).toISOString());
   const [montadoEm] = useState(() => new Date().toISOString());
-  const ler = (t: string | null): Estado => {
+  const ler = (t: string | null): EstadoDaCaixa => {
     try {
       const v = JSON.parse(t || 'null');
       if (v && Array.isArray(v.lidas)) {
-        const e: Estado = { naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: desdeDoComeco, ...v };
+        const e: EstadoDaCaixa = { naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: desdeDoComeco, ...v };
         // as arquivadas sem data (de antes do prazo) contam de agora
         for (const c of e.arquivadas) e.arquivadasEm[c] ??= montadoEm;
         return e;
@@ -747,20 +755,22 @@ function useCaixaDeEntrada(uid: string) {
     return { lidas: [], naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: desdeDoComeco };
   };
   const estado = ler(texto);
-  const mudar = (f: (e: Estado) => Estado) => guardarCaixa(uid, JSON.stringify(f(ler(textoDaCaixa(uid)))));
+  const mudar = (f: (e: EstadoDaCaixa) => EstadoDaCaixa) => guardarCaixa(uid, JSON.stringify(f(ler(textoDaCaixa(uid)))));
   const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));
   const TRINTA_DIAS = 30 * 864e5;
+  const das = (ls: readonly LinhaDaLista[], e: EstadoDaCaixa) => ls.flatMap(l => chavesEmUso(l, e));
+  const arquivada = (l: LinhaDaLista) => chavesEmUso(l, estado).every(c => estado.arquivadas.includes(c));
   return {
-    // a foto que falta fica não lida até a foto entrar
-    lida: (l: LinhaDaLista) => l.chave !== 'foto' && !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
-    arquivada: (c: string) => estado.arquivadas.includes(c),
+    lida: (l: LinhaDaLista) => linhaLida(l, estado),
+    arquivada,
     /** arquivada há mais de 30 dias: não aparece em lugar nenhum */
-    sumiu: (c: string) => estado.arquivadas.includes(c) && Date.now() - new Date(estado.arquivadasEm[c] || Date.now()).getTime() > TRINTA_DIAS,
+    sumiu: (l: LinhaDaLista) => arquivada(l) && chavesEmUso(l, estado).every(c => Date.now() - new Date(estado.arquivadasEm[c] || Date.now()).getTime() > TRINTA_DIAS),
     semAvisoDeArquivar: !!estado.semAviso,
     naoAvisarDeArquivar: () => mudar(e => ({ ...e, semAviso: true })),
-    ler: (cs: string[]) => mudar(e => ({ ...e, lidas: [...new Set([...e.lidas, ...cs])].slice(-2000), naoLidas: sem(e.naoLidas, cs) })),
-    desler: (c: string) => mudar(e => ({ ...e, lidas: sem(e.lidas, [c]), naoLidas: [...new Set([...e.naoLidas, c])] })),
-    arquivar: (cs: string[], sim: boolean) => mudar(e => {
+    ler: (ls: readonly LinhaDaLista[]) => mudar(e => { const cs = das(ls, e); return { ...e, lidas: [...new Set([...e.lidas, ...cs])].slice(-2000), naoLidas: sem(e.naoLidas, cs) }; }),
+    desler: (l: LinhaDaLista) => mudar(e => { const cs = das([l], e); return { ...e, lidas: sem(e.lidas, cs), naoLidas: [...new Set([...e.naoLidas, ...cs])] }; }),
+    arquivar: (ls: readonly LinhaDaLista[], sim: boolean) => mudar(e => {
+      const cs = das(ls, e);
       const em = { ...e.arquivadasEm };
       const agora = new Date().toISOString();
       for (const c of cs) { if (sim) em[c] ??= agora; else delete em[c]; }

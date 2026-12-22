@@ -35,7 +35,8 @@ export function useReunioesDoInicio() {
   const papel = r.papelPeloNivel(nivel);
   const aprova = papel === 'aprova';
   const repo = useReunioes();
-  const uid = useTarefasDelegadas().eu()?.uid || '';
+  const eu = useTarefasDelegadas().eu();
+  const uid = eu?.uid || '';
   const acesso = useAcesso();
   const agora = agoraLocal();
   const ativos = acesso.equipe().lista.filter(u => u.ativo);
@@ -55,6 +56,8 @@ export function useReunioesDoInicio() {
       faltaComentar: r.faltaComentar(x).map(p => p.nome), souResponsavel: r.responsavel(x, uid),
       /** a minha resposta (true vai, false não vai, null ainda não respondi) e quem não respondeu */
       minhaPresenca: x.presencas.find(p => p.uid === uid)?.vai ?? null, semResposta: r.semResposta(x).map(p => p.nome),
+      /** quando foi marcada ou mudada pela última vez, e se foi a própria pessoa (as Notificações, 22/12/2026) */
+      ultimaMudanca: r.ultimaMudanca(x), mudeiEu: !!eu && r.mudancaDaPessoa(x, eu),
       /** no dia, ainda não iniciada: o card fica vermelho e pisca (24/11/2026) */
       pisca: r.piscaNoDia(x, agora),
       /** remarcada nas últimas 24 h: o card do dia novo aparece mesmo além das 4 primeiras */

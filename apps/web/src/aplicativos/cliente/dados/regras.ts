@@ -75,6 +75,10 @@ export interface Notificacao {
   codigo?: string;
   /** o que falta mandar: a janela de envio abre neste tipo */
   enviar?: ac.TipoDeEnvio;
+  /** o recusado: o prefixo que o nome do reenvio leva de novo (a aplicação, a guia do comprovante) */
+  prefixo?: string;
+  /** "O escritório respondeu": a solicitação que o aviso abre */
+  chamado?: string;
   /** a entrega que o cliente confirma que recebeu (plano do Acessórias, 18/11/2026, ficha confirmar-entrega) */
   confirmarEntrega?: string;
   /** o comunicado do escritório (22/11/2026, ficha comunicados): abre o texto inteiro */
@@ -93,7 +97,7 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
   const novos = e.documentos.filter(d => d.novo);
   if (novos.length) lista.push({ id: 'docs-' + novos.map(d => d.id).join('.'), titulo: novos.length === 1 ? 'Documento novo' : novos.length + ' documentos novos', texto: novos.map(d => d.nome).slice(0, 2).join(', ') + (novos.length > 2 ? ' e mais ' + (novos.length - 2) : ''), ir: 'documentos' });
   for (const c of e.chamados) {
-    if (c.situacao === 'respondido') lista.push({ id: 'c-' + c.id + '-' + c.mensagens.length, titulo: 'O escritório respondeu', texto: c.titulo, ir: 'chamados' });
+    if (c.situacao === 'respondido') lista.push({ id: 'c-' + c.id + '-' + c.mensagens.length, titulo: 'O escritório respondeu', texto: c.titulo, ir: 'chamados', chamado: c.id });
   }
   // o que o escritório espera do cliente (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino"): o documento do mês que falta (abre o
   // envio no tipo certo) e o pedido do Mandei (abre o formulário). Mandou ou respondeu, o aviso some sozinho.
@@ -114,7 +118,8 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
     if (!r.recusa) continue;
     const quando = Date.parse(r.recusa.em || r.recebidoEm);
     if (Number.isFinite(quando) && hoje.getTime() - quando > 30 * 864e5) continue;
-    lista.push({ id: 'rec-' + r.id, titulo: 'Documento recusado', texto: r.nome + ': ' + r.recusa.motivo, ir: 'documentos', enviar: r.tipo });
+    const prefixo = acValor.prefixoDoReenvio(r.tipo, r.nome);
+    lista.push({ id: 'rec-' + r.id, titulo: 'Documento recusado', texto: r.nome + ': ' + r.recusa.motivo, ir: 'documentos', enviar: r.tipo, ...(prefixo ? { prefixo } : {}) });
   }
   // a entrega que espera o cliente confirmar (plano do Acessórias, 18/11/2026, ficha confirmar-entrega)
   for (const en of e.entregas ?? []) lista.push({ id: 'ent-' + en.id, titulo: 'Entrega para confirmar', texto: en.titulo + ': toque para confirmar que recebeu', ir: 'documentos', confirmarEntrega: en.id });

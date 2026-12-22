@@ -2,8 +2,8 @@
 // cobrar atualizacoes, o usuario cobrado vai ter o botao, 'Responder cobranca'").
 import { describe, expect, it } from 'vitest';
 import {
-  adiamentoDaCobranca, andamentoDaCobranca, cobrancaAberta, cobrancaAdiadaAte, cobrancasRecebidas, comCobranca, deveMostrarCobranca, deveResponderCobranca, dicaDaCobranca,
-  historicoDaCobranca, historicoDoAdiamento, lerTarefa, notaDoAdiamento, problemaDoAdiamento, retornosDasCobrancas, textoDoPassoDaCobranca, historicoDaRespostaDaCobranca, notaDaCobranca, notaDaResposta,
+  adiamentoDaCobranca, andamentoDaCobranca, cobrancaAberta, cobrancaAdiadaAte, cobrancasNoSino, cobrancasRecebidas, comCobranca, deveMostrarCobranca, deveResponderCobranca, dicaDaCobranca,
+  historicoDaCobranca, historicoDoAdiamento, lerTarefa, notaDoAdiamento, problemaDoAdiamento, retornosDasCobrancas, retornosNoSino, passoDosDocumentos, textoDoPassoDaCobranca, historicoDaRespostaDaCobranca, notaDaCobranca, notaDaResposta,
   podeCobrar, problemaDaCobranca, problemaDaResposta, TEXTO_DA_COBRANCA, ultimaResposta, type TarefaDelegada,
 } from './delegadas';
 
@@ -140,5 +140,25 @@ describe('mais tempo para responder à cobrança', () => {
     const t = responder(adiar(cobrar(tarefa()), 5, 'Já volto', '2026-11-13T11:05:00.000Z'), 'Pronto.', '2026-11-13T11:08:00.000Z');
     expect(retornosDasCobrancas([t], 'v').map(x => x.nota.tipo)).toEqual(['resposta', 'adiamento']);
     expect(retornosDasCobrancas([t], 'c')).toEqual([]);
+  });
+});
+
+describe('o sino (22/12/2026)', () => {
+  it('só as cobranças e respostas dos últimos 7 dias; a da tarefa encerrada não espera resposta', () => {
+    const t = cobrar(tarefa());
+    expect(cobrancasNoSino([t], 'c', '2026-11-14T00:00:00.000Z').map(c => c.aberta)).toEqual([true]);
+    expect(cobrancasNoSino([{ ...t, status: 'concluida' }], 'c', '2026-11-14T00:00:00.000Z').map(c => c.aberta)).toEqual([false]);
+    expect(cobrancasNoSino([t], 'c', '2026-11-25T00:00:00.000Z')).toEqual([]);
+    const feita = responder(t, 'Pronto');
+    expect(retornosNoSino([feita], 'v', '2026-11-14T00:00:00.000Z')).toHaveLength(1);
+    expect(retornosNoSino([feita], 'v', '2026-11-25T00:00:00.000Z')).toEqual([]);
+  });
+  it('o passo dos documentos: o reenvio tem a hora dele', () => {
+    const h = (em: string, texto: string) => ({ por: 'Clara', em, texto });
+    const historico = [h('1', 'Enviou os documentos para conferir'), h('2', 'Contestou os documentos'), h('3', 'Enviou os documentos para conferir'), h('4', 'Mudou a descrição')];
+    const t = tarefa({ tipo: 'documentos', historico });
+    expect(passoDosDocumentos({ ...t, entrega: 'enviada' })).toEqual({ estado: 'enviada', em: '3' });
+    expect(passoDosDocumentos({ ...t, entrega: 'contestada' })).toEqual({ estado: 'contestada', em: '2' });
+    expect(passoDosDocumentos(t)).toEqual({ estado: 'pedido', em: t.criadaEm });
   });
 });

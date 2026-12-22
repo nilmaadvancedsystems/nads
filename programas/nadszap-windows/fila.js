@@ -1,10 +1,22 @@
 // As contas do aplicativo, sem o Electron (testar.js): o que pode abrir, a leitura do aviso que veio do site e a fila dos cartões.
-const LARGURA = 416, NA_TELA = 3, LEMBRAR_MS = 10 * 60 * 1000;
+const LARGURA = 416, NA_TELA = 3, LEMBRAR_MS = 10 * 60 * 1000, CALADO_MS = 60 * 60 * 1000;
 
 function enderecoNosso(url, site) {
   try { return new URL(url).origin === new URL(site).origin; } catch { return false; }
 }
 const externoSeguro = url => { try { return ['https:', 'http:', 'mailto:', 'tel:'].includes(new URL(url).protocol); } catch { return false; } };
+
+/** O cartão respondeu e o nads devolveu um motivo: se a mensagem ainda pode sair (na fila, sem resposta), não dizer que não foi. */
+const textoDaFalha = (motivo, prefixo = 'Não enviei: ') => (/na fila|não respondeu/i.test(motivo) ? motivo : prefixo + motivo);
+
+/** "Não avisar por 1 hora": ligado até a hora acabar. */
+class Calado {
+  constructor(agora = Date.now) { this.agora = agora; this.ate = 0; }
+  ligado() { return this.agora() < this.ate; }
+  alternar() { this.ate = this.ligado() ? 0 : this.agora() + CALADO_MS; }
+  /** true uma vez só, quando a hora acabou sozinha: é a vez de redesenhar os cartões que ficaram guardados */
+  acabou() { if (!this.ate || this.ligado()) return false; this.ate = 0; return true; }
+}
 
 const t = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const lista = (v, q, n) => (Array.isArray(v) ? v.map(x => t(x, n)).filter(Boolean).slice(0, q) : []);
@@ -53,4 +65,4 @@ function lugarNaTela(l, telas) {
   const cabe = telas.some(t => l.x + l.width > t.x + 100 && l.x < t.x + t.width - 100 && l.y >= t.y - 10 && l.y < t.y + t.height - 60);
   return cabe ? { x: l.x, y: l.y, width: l.width, height: l.height, maximizada: l.maximizada === true } : {};
 }
-module.exports = { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, LEMBRAR_MS };
+module.exports = { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, Calado, LARGURA, LEMBRAR_MS, CALADO_MS };

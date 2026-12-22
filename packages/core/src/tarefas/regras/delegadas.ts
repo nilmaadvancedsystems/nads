@@ -692,6 +692,10 @@ export function problemaDosDocumentos(o: { modo: ModoDosDocumentos | null; clien
   return '';
 }
 
+/** as linhas do histórico do envio e da contestação (passoDosDocumentos lê a hora por elas) */
+const ENVIOU_OS_DOCUMENTOS = 'Enviou os documentos para conferir';
+const CONTESTOU_OS_DOCUMENTOS = 'Contestou os documentos';
+
 /** Os botões dos documentos, de quem está com a tarefa agora. */
 export type AcaoDosDocumentos = 'confirmarRecebimento' | 'enviarDocumentos' | 'repassar' | 'contestar' | 'confirmarTudo';
 
@@ -723,6 +727,18 @@ export function situacaoDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' 
     return 'Contestado' + (motivo ? ' ("' + motivo + '")' : '') + ': ' + t.responsavel.nome + ' precisa mandar o que faltou.';
   }
   return 'Esperando ' + t.responsavel.nome + ' anexar e enviar os documentos.';
+}
+
+/**
+ * Em que passo os documentos estão e desde quando (22/12/2026): o reenvio e a contestação são notificações novas. A hora é a da
+ * última nota do histórico daquele passo; a da última mudança da tarefa mudaria com qualquer edição.
+ */
+export function passoDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'entrega' | 'historico' | 'criadaEm'>): { estado: 'envio' | 'pedido' | 'enviada' | 'contestada'; em: string } {
+  if (!requerDocumentos(t)) return { estado: 'envio', em: t.criadaEm };
+  const ultima = (texto: string) => [...t.historico].reverse().find(h => h.texto === texto)?.em || t.criadaEm;
+  if (t.entrega === 'enviada') return { estado: 'enviada', em: ultima(ENVIOU_OS_DOCUMENTOS) };
+  if (t.entrega === 'contestada') return { estado: 'contestada', em: ultima(CONTESTOU_OS_DOCUMENTOS) };
+  return { estado: 'pedido', em: t.criadaEm };
 }
 
 /** De quanto em quanto tempo o sistema pede para confirmar o recebimento (Vitor: "de 10 em 10 min"). */
@@ -836,8 +852,8 @@ export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: stri
   }
   if (r.responsavel && r.responsavel.uid !== antes.responsavel.uid) linhas.push('Delegou de ' + antes.responsavel.nome + ' para ' + r.responsavel.nome);
   if (r.entrega !== undefined && r.entrega !== (antes.entrega ?? '')) {
-    if (r.entrega === 'enviada') linhas.push('Enviou os documentos para conferir');
-    if (r.entrega === 'contestada') linhas.push('Contestou os documentos');
+    if (r.entrega === 'enviada') linhas.push(ENVIOU_OS_DOCUMENTOS);
+    if (r.entrega === 'contestada') linhas.push(CONTESTOU_OS_DOCUMENTOS);
   }
   if (r.status !== antes.status && r.status === 'concluida' && enviaDocumentos(antes)) linhas.push('Confirmou o recebimento');
   if (r.status !== antes.status && r.status === 'concluida' && requerDocumentos(antes) && antes.entrega === 'enviada') linhas.push('Conferiu: veio tudo');
@@ -966,6 +982,22 @@ export function cobrancasRecebidas(lista: readonly TarefaDelegada[], uid: string
     const aberta = cobrancaAberta(t);
     return t.pareceres.filter(p => p.tipo === 'cobranca').map(nota => ({ tarefa: t, nota, aberta: nota === aberta }));
   }).sort((a, b) => b.nota.em.localeCompare(a.nota.em));
+}
+
+/** por quantos dias a cobrança e o que voltou dela ficam no sino (o histórico antigo não entra todo de uma vez; 22/12/2026) */
+export const DIAS_DA_COBRANCA = 7;
+const desdeDaCobranca = (agora: string) => new Date(Date.parse(agora) - DIAS_DA_COBRANCA * 864e5).toISOString();
+
+/** As cobranças recebidas dos últimos dias, para o sino; a da tarefa já encerrada não espera mais a resposta. */
+export function cobrancasNoSino(lista: readonly TarefaDelegada[], uid: string, agora: string): CobrancaRecebida[] {
+  const desde = desdeDaCobranca(agora);
+  return cobrancasRecebidas(lista, uid).filter(c => c.nota.em >= desde).map(c => ({ ...c, aberta: c.aberta && emAberto(c.tarefa) }));
+}
+
+/** O que voltou das cobranças da pessoa nos últimos dias (a resposta e o pedido de mais tempo), para o sino. */
+export function retornosNoSino(lista: readonly TarefaDelegada[], uid: string, agora: string): { tarefa: TarefaDelegada; nota: Nota }[] {
+  const desde = desdeDaCobranca(agora);
+  return retornosDasCobrancas(lista, uid).filter(c => c.nota.em >= desde);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

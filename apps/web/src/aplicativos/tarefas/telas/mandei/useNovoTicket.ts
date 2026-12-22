@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOperador } from '../../casca/operador';
 import { criarTicket } from '../../dados/mandei';
 import { useContatoDoEntregas, useTodosOsCadastros } from '../../dados/repo';
+import { avisoDoTicketCriado } from './avisos';
 
 /**
  * A busca da empresa (11/11/2026: "pesquisa ruim"): pelo código (o que começa com o número digitado vem primeiro) ou pelo
@@ -103,7 +104,7 @@ export function useNovoTicket(aoCriar: (id: string) => void) {
       setMandando(true);
       try {
         const t = await criarTicket(m.dadosDoAvulso(completo));
-        aviso({ tom: 'ok', titulo: 'Ticket ' + m.rotuloDoNumero(t.numero) + ' enviado', texto: [t.para.email, t.para.whatsapp && 'WhatsApp ' + t.para.whatsapp].filter(Boolean).join(' e ') });
+        aviso(avisoDoTicketCriado(t));
         aoCriar(t.id);
       } catch (e) {
         aviso({ tom: 'erro', titulo: 'O ticket não foi enviado', texto: e instanceof Error ? e.message : String(e) });

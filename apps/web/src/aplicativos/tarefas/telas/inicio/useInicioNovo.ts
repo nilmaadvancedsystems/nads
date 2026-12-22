@@ -205,10 +205,12 @@ export function useInicioNovo() {
   // as cobranças que a pessoa recebeu, nas Notificações, e quem cobrou no Cobrada (a novidade 'cobranca-notificada'; 16/11/2026:
   // "faça aparecer em notificações que houve uma cobrança"); a busca vale para elas e qualquer pílula as esconde
   const cobrancaNotificada = useNovidade('cobranca-notificada');
-  const recebidas = cobrancaNotificada ? d.cobrancasRecebidas(todas, uid) : [];
+  // no sino para todos desde 22/12/2026 (a 'cobranca-no-sino'), só as dos últimos 7 dias; a janela grande segue em teste
+  const cobrancaNoSino = useNovidade('cobranca-no-sino');
+  const recebidas = cobrancaNoSino ? d.cobrancasNoSino(todas, uid, agoraIso.toISOString()) : [];
   // e, para quem cobrou, o que voltou: o mais tempo pedido (com a justificativa) e a resposta (16/11/2026: "para quem cobrou
   // aparece que o usuario pediu + 5 +10 minutos")
-  const retornos = cobrancaNotificada ? d.retornosDasCobrancas(todas, uid) : [];
+  const retornos = cobrancaNoSino ? d.retornosNoSino(todas, uid, agoraIso.toISOString()) : [];
   // e o ok de quem cobrou na resposta (a novidade 'ok-na-resposta'; 24/11/2026: "que ela fique informada disso")
   const oks = useNovidade('ok-na-resposta') ? d.oksRecebidos(todas, uid) : [];
   const primeiro = (nome: string) => (nome || '').trim().split(/\s+/)[0] || 'Alguém';
@@ -315,20 +317,23 @@ export function useInicioNovo() {
   // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
   // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
   const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
-  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; linha2: string; curto: string; em: string }[] => {
-    const ultima = t.atualizadaEm || t.criadaEm;
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; linha2: string; curto: string; em: string; estado: string }[] => {
+    // o passo e a hora dele: o reenvio e a contestação são notificações novas (22/12/2026)
+    const { estado, em } = d.passoDosDocumentos(t);
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && estado === 'contestada')
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'contestou os documentos de', linha2: 'Falta mandar', curto: primeiro(t.criadaPor.nome) + ' contestou os documentos', em, estado }];
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
-      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você enviar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você enviar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em, estado }];
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
-      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'enviou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' enviou documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'enviou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' enviou documentos', em, estado }];
     if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
-      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
+      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em, estado }];
     return [];
   }))
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.t.titulo + ' ' + x.t.descricao + ' ' + x.quem.nome).toLowerCase().includes(q))))
     .sort((a, b) => b.em.localeCompare(a.em))
     .map(x => ({
-      id: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
+      id: x.t.id + '|docs|' + x.estado + '|' + x.em, idAntigo: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
       autor: x.quem.nome, acao: x.acao, objeto: x.t.titulo, trecho: x.t.descricao,
       linha2: claras ? [x.linha2, ondeEQuando(x.t) || x.t.descricao.split('\n')[0]].filter(Boolean).join(' · ') : undefined,
       quando: dataHora(x.em), em: x.em, pessoa: comFoto(x.quem),

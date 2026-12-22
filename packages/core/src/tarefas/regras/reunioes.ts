@@ -7,7 +7,7 @@
 // Só as regras: quem guarda é o repositório (dados/reunioes).
 import { nivelDeDiretor } from '../../usuarios/regras/papeis';
 import type { Nivel } from '../../usuarios/tipos';
-import type { Anexo, Nota, Pessoa } from './delegadas';
+import { hojeIso, type Anexo, type Nota, type Pessoa } from './delegadas';
 import { limparAviso, linkValido, MAIOR_AVISO, MAIOR_TITULO_DO_COMUNICADO } from './inicio';
 
 /** O que fica guardado; Em andamento não é guardado: é a aprovada (ou remarcada) que quem criou iniciou (iniciadaEm). */
@@ -244,6 +244,54 @@ export function cancelar(r: Reuniao, por: string, em: string): Reuniao {
 /** Quando foi finalizada (a nota do histórico; sem ela, ''): o card "Finalizada" fica 24 h no Painel. */
 export function finalizadaEm(r: Pick<Reuniao, 'historico'>): string {
   return [...r.historico].reverse().find(n => n.texto.startsWith('Finalizou'))?.em || '';
+}
+
+// as notas que marcam ou mudam a reunião; as da presença, dos comentários, dos anexos e do iniciar ficam de fora
+const MARCOU_OU_MUDOU = /^(Marcou|Pediu|Abriu para revisar|Aprovou|Recusou|Remarcou|Cancelou|Finalizou|Encerrou)/;
+
+/** A última vez que a reunião foi marcada ou mudada, e por quem (as Notificações, 22/12/2026); sem histórico, a criação. */
+export function ultimaMudanca(r: Pick<Reuniao, 'historico' | 'criadaPor' | 'em'>): Nota {
+  return [...r.historico].reverse().find(n => MARCOU_OU_MUDOU.test(n.texto)) || { por: r.criadaPor.nome, em: r.em, texto: 'Marcou a reunião' };
+}
+
+const ACAO_DA_MUDANCA: readonly (readonly [string, string])[] = [
+  ['Marcou', 'marcou'], ['Pediu', 'pediu'], ['Abriu para revisar', 'abriu para revisar'], ['Aprovou', 'aprovou'], ['Recusou', 'recusou'], ['Remarcou', 'remarcou'],
+  ['Cancelou', 'cancelou'], ['Finalizou e encerrou', 'finalizou e encerrou'], ['Finalizou', 'finalizou'], ['Encerrou', 'encerrou'],
+];
+/** O que a pessoa fez, para as Notificações ("remarcou a reunião"); a nota que não se conhece é só "atualizou". */
+export const acaoDaMudanca = (texto: string): string => (ACAO_DA_MUDANCA.find(([comeco]) => texto.startsWith(comeco))?.[1] || 'atualizou') + ' a reunião';
+
+/** Foi a própria pessoa? (o histórico só guarda o nome: vale o de agora e o que a reunião tem no login dela) */
+export function mudancaDaPessoa(r: Pick<Reuniao, 'historico' | 'criadaPor' | 'participantes' | 'em'>, eu: Pessoa): boolean {
+  const nomes = [eu.nome, ...[r.criadaPor, ...r.participantes].filter(p => p.uid === eu.uid).map(p => p.nome)];
+  return !!eu.uid && nomes.includes(ultimaMudanca(r).por);
+}
+
+/** A reunião é da pessoa? Quem marcou, quem foi convidado e, na marcada para o escritório todo (sem convidados), todos. */
+export const incluiNaReuniao = (r: Pick<Reuniao, 'origem' | 'criadaPor' | 'participantes'>, uid: string): boolean =>
+  !!uid && (r.criadaPor.uid === uid || r.participantes.some(p => p.uid === uid) || (r.origem === 'direta' && !r.participantes.length));
+
+export interface AvisoDaReuniao { reuniao: Reuniao; nota: Nota; tipo: 'nova' | 'remarcada' | 'cancelada' | 'recusada' | 'pedida' }
+/** por quantos dias a mudança ainda vira aviso (quem ficou fora não recebe o histórico) */
+export const DIAS_DO_AVISO_DA_REUNIAO = 7;
+
+/**
+ * As mudanças que viram aviso na tela e no computador (22/12/2026): a reunião nova (marcada ou aprovada), a remarcada e a
+ * cancelada, para quem ela inclui, a recusada para quem pediu, e a pedida para
+ * quem aprova (aprova: o Diretor e o Dono); nunca para quem mudou, nem a de um dia que já passou.
+ */
+export function avisosDasReunioes(lista: readonly Reuniao[], eu: Pessoa, agora: Date, aprova = false): AvisoDaReuniao[] {
+  const desde = new Date(agora.getTime() - DIAS_DO_AVISO_DA_REUNIAO * 864e5).toISOString();
+  const hoje = hojeIso(agora);
+  return lista.flatMap((r): AvisoDaReuniao[] => {
+    const nota = ultimaMudanca(r);
+    if (nota.em < desde || r.quando.slice(0, 10) < hoje || !eu.uid || mudancaDaPessoa(r, eu)) return [];
+    if (r.status === 'em-analise') return aprova && r.criadaPor.uid !== eu.uid ? [{ reuniao: r, nota, tipo: 'pedida' }] : [];
+    if (!incluiNaReuniao(r, eu.uid)) return [];
+    if (r.status === 'aprovada') return [{ reuniao: r, nota, tipo: 'nova' }];
+    if (r.status === 'remarcada' || r.status === 'cancelada') return [{ reuniao: r, nota, tipo: r.status }];
+    return r.status === 'recusada' && r.criadaPor.uid === eu.uid ? [{ reuniao: r, nota, tipo: 'recusada' }] : [];
+  }).sort((a, b) => b.nota.em.localeCompare(a.nota.em));
 }
 
 /** Só a reunião que já terminou (finalizada, concluída, encerrada) ou foi cancelada fica fixada. */

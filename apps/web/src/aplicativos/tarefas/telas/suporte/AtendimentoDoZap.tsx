@@ -69,6 +69,9 @@ export function NotaDePassagem({ c, vm }: { c: Aberta; vm: VmDosClientes }) {
   );
 }
 
+/** O cartão dos pedidos está na tela? `ligado`: a novidade do atendimento ligada e os pop-ups sozinhos permitidos. */
+export const cartaoDePedidosAparece = (ligado: boolean, vm: { disponivel: boolean; pedidos: readonly unknown[] }): boolean => ligado && vm.disponivel && vm.pedidos.length > 0;
+
 /**
  * Os pedidos de atendimento desta pessoa, em qualquer tela: o cliente, o setor, o protocolo e a última mensagem, com Aceitar
  * (a pessoa assume, o cliente é avisado e a conversa abre) e Agora não (volta em 15 min, até alguém aceitar).
@@ -76,7 +79,7 @@ export function NotaDePassagem({ c, vm }: { c: Aberta; vm: VmDosClientes }) {
 export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceitar: (id: string) => void }) {
   const sozinho = usePopupSozinho();
   const ligado = useNovidade('atendimento-do-whatsapp');
-  if (!ligado || !sozinho || !vm.disponivel || !vm.pedidos.length) return null;
+  if (!cartaoDePedidosAparece(ligado && sozinho, vm)) return null;
   const mais = vm.pedidos.length - 1;
   const p = vm.pedidos[0];
   return (

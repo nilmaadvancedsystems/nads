@@ -64,6 +64,41 @@ function banco(docs) {
   try { await M.atenderMandei(pedido(), deps(db3, async () => { throw new Error('caixa sem autorização'); })); } catch (e) { erro = e.message; }
   igual('o Gmail falhou: o erro sobe e fica no ticket', [erro, db3.docs['tickets/t1'].links[1].erroDoEmail], ['caixa sem autorização', 'caixa sem autorização']);
 
+  // ---------- 3. o ticket sem e-mail, só com WhatsApp ----------
+  const soZap = () => banco({ 'tickets/t1': ticket({ para: { email: '', whatsapp: '37999990000' } }), 'ticketsLinks/BBBBBBBBBBBBBBBBBBBBBBBB': {} });
+  const aberta = { liberado: true, internos: [] };
+  const zaps = [];
+  const comZap = (db, resposta, extra) => Object.assign(deps(db), { pedirWhatsapp: async (_, origem, d) => { zaps.push([origem, d.telefone]); return resposta; } }, extra || {});
+  const rodar = async (db, d) => { try { return [await M.atenderMandei(pedido({ para: '' }), d), '']; } catch (e) { return [null, e.message]; } };
+  const antes = mandados.length;
+
+  const db4 = soZap();
+  const [, e4] = await rodar(db4, comZap(db4, { pedido: 'w1', para: '5537999990000', teste: false }));
+  igual('só WhatsApp com a trava fechada: nada sai', [/ainda não foi liberado/.test(e4), zaps.length, mandados.length - antes, db4.docs['tickets/t1'].links[1].erroDoEmail === e4], [true, 0, 0, true]);
+
+  const db5 = soZap();
+  const [r5] = await rodar(db5, comZap(db5, { pedido: 'w1', para: '5537999990000', teste: false }, { trava: aberta }));
+  igual('só WhatsApp liberado: entra na fila, sem e-mail', [r5 && r5.status, r5 && r5.para, zaps, mandados.length - antes], ['enviado', '5537999990000', [['mandei', '37999990000']], 0]);
+  igual('só WhatsApp liberado: marca o link', db5.docs['tickets/t1'].links[1], { codigo: 'BBBBBBBBBBBBBBBBBBBBBBBB', numero: 2, enviadoEm: '2026-11-11T19:00:00.000Z', emailId: 'p1', erroDoEmail: null });
+
+  for (const [nome, resposta] of [['desligado', null], ['sem número', { semEnvio: 'sem o WhatsApp no cadastro' }], ['em teste', { pedido: 'w2', para: 'x', teste: true }]]) {
+    const db6 = soZap();
+    const [, e6] = await rodar(db6, comZap(db6, resposta, { trava: aberta }));
+    const l = db6.docs['tickets/t1'].links[1];
+    igual('só WhatsApp ' + nome + ': erro no link, sem enviadoEm', [!!e6, l.erroDoEmail === e6, l.enviadoEm], [true, true, undefined]);
+  }
+
+  // ---------- 4. e-mail interno e WhatsApp no ticket (o número é do cliente) ----------
+  const comOsDois = () => banco({ 'tickets/t1': ticket({ para: { email: 'nilmacontabilidade@gmail.com', whatsapp: '37999990000' } }), 'ticketsLinks/BBBBBBBBBBBBBBBBBBBBBBBB': {} });
+  const fila = { pedido: 'w3', para: '5537999990000', teste: false };
+  zaps.length = 0;
+  const db7 = comOsDois();
+  const r7 = await M.atenderMandei(pedido(), comZap(db7, fila));
+  igual('trava fechada: o e-mail sai, 0 WhatsApp', [r7.status, zaps.length, r7.whatsapp], ['enviado', 0, undefined]);
+  const db8 = comOsDois();
+  const r8 = await M.atenderMandei(pedido(), comZap(db8, fila, { trava: aberta }));
+  igual('liberado: o e-mail e o WhatsApp', [r8.status, zaps, r8.whatsapp], ['enviado', [['mandei', '37999990000']], fila]);
+
   console.log((falhas ? falhas + ' de ' : 'todos os ') + total + ' testes do Mandei' + (falhas ? ' falharam' : ' passaram'));
   process.exit(falhas ? 1 : 0);
 })();

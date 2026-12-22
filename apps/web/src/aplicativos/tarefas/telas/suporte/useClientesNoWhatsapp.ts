@@ -113,6 +113,9 @@ export function useChaveDoWhatsapp() {
 }
 
 /** `noBalao`: obedece ao liga e desliga da Minha página (a janela do canto passa true, 19/12/2026). */
+/** o fim das frases do que ficou na fila (o robô não respondeu no prazo): ainda não aconteceu */
+const NA_FILA_SEM_RESPOSTA = ' está na fila: o robô não respondeu.';
+
 export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const repo = conversasDoWhatsapp();
   const empresas = useRepo().listarEmpresas();
@@ -463,7 +466,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     },
     olhando, lendo: ligada && olhando ? idAberta : '',
     /** o "Deixar com a IA" do cartão do aplicativo (22/12/2026) */
-    deixarComAIa: async (id: string): Promise<string> => { try { await repo.passarParaAIa(id, nome); return ''; } catch (e) { return mensagemDe(e); } },
+    deixarComAIa: async (id: string): Promise<string> => { try { return await repo.passarParaAIa(id, nome) === 'na-fila' ? 'Está na fila: o robô ainda não respondeu.' : ''; } catch (e) { return mensagemDe(e); } },
     /** a resposta escrita na notificação do Windows (22/12/2026), pelo mesmo caminho do campo; devolve o motivo se não foi */
     responderPeloAviso: async (id: string, t: string): Promise<string> => {
       const c = todas.find(x => x.id === id);
@@ -547,12 +550,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       const c = todas.find(x => x.id === id);
       if (aceitandoRef.current.has(id)) return;
       aceitandoRef.current.add(id); setAceitando([...aceitandoRef.current]);
-      void repo.agir(id, { acao: 'aceitar' }, nome).then(() => toast('Atendimento ' + (c?.atendimento?.protocolo || '') + ' aceito: o cliente foi avisado.'), naoConsegui('aceitar'))
+      void repo.agir(id, { acao: 'aceitar' }, nome).then(r => toast(r === 'na-fila' ? 'O aceite do atendimento ' + (c?.atendimento?.protocolo || '') + NA_FILA_SEM_RESPOSTA : 'Atendimento ' + (c?.atendimento?.protocolo || '') + ' aceito: o cliente foi avisado.'), naoConsegui('aceitar'))
         .finally(() => { aceitandoRef.current.delete(id); setAceitando([...aceitandoRef.current]); });
     },
     aceitando: (id: string) => aceitando.includes(id),
     /** o Ciente da nota de passagem (21/12/2026): quem já é o dono leu; nada vai ao cliente */
-    cienteDaNota: () => { if (aberta) void repo.agir(aberta.id, { acao: 'aceitar' }, nome).then(() => toast('Nota de passagem lida.'), naoConsegui('marcar a nota como lida')); },
+    cienteDaNota: () => { if (aberta) void repo.agir(aberta.id, { acao: 'aceitar' }, nome).then(r => toast(r === 'na-fila' ? 'A leitura da nota' + NA_FILA_SEM_RESPOSTA : 'Nota de passagem lida.'), naoConsegui('marcar a nota como lida')); },
     /** o Agora não: o cartão some por 15 min e volta, até alguém aceitar */
     adiarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id), agora = Date.now();
@@ -564,7 +567,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     devolverAtendimento: (motivo: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'devolver', motivo: motivo.trim() }, nome).then(() => toast('Devolvendo o atendimento…')).catch(naoConsegui('devolver')); },
     encerrarAtendimento: (semConcluir?: { porQue: robos.PorQueSemConcluir; explicacao: string }) => { if (aberta) void repo.agir(aberta.id, semConcluir ? { acao: 'encerrar', resultado: 'nao-concluido', porQue: semConcluir.porQue, ...(semConcluir.explicacao.trim() ? { explicacao: semConcluir.explicacao.trim().slice(0, robos.MAX_EXPLICACAO_AO_CLIENTE) } : {}) } : { acao: 'encerrar' }, nome).then(() => toast(semConcluir ? 'Encerrando sem concluir…' : 'Encerrando o atendimento…')).catch(naoConsegui('encerrar')); },
     /** liga (com o setor e, se quiser, a pessoa) ou desliga o atendimento frequente (21/12/2026) */
-    mudarFrequente: (ligar: boolean, setor?: robos.SetorQueResponde, pessoa = '') => { if (aberta) void repo.agir(aberta.id, ligar && setor ? { acao: 'frequente', ligar: true, setor, ...(pessoa ? { pessoa } : {}) } : { acao: 'frequente', ligar: false }, nome).then(() => toast(ligar ? 'Atendimento frequente ligado.' : 'Atendimento frequente desligado.')).catch(naoConsegui(ligar ? 'ligar o atendimento frequente' : 'desligar o atendimento frequente')); },
+    mudarFrequente: (ligar: boolean, setor?: robos.SetorQueResponde, pessoa = '') => { if (aberta) void repo.agir(aberta.id, ligar && setor ? { acao: 'frequente', ligar: true, setor, ...(pessoa ? { pessoa } : {}) } : { acao: 'frequente', ligar: false }, nome).then(r => toast(r === 'na-fila' ? 'A mudança no atendimento frequente' + NA_FILA_SEM_RESPOSTA : ligar ? 'Atendimento frequente ligado.' : 'Atendimento frequente desligado.')).catch(naoConsegui(ligar ? 'ligar o atendimento frequente' : 'desligar o atendimento frequente')); },
     fixarMensagem: (wid: string, fixa: boolean) => { if (aberta) void repo.agir(aberta.id, { acao: fixa ? 'fixar' : 'desafixar', mensagem: wid }, nome).catch(naoConsegui(fixa ? 'fixar' : 'desafixar')); },
     /** a minha última mensagem que ainda dá para editar (Ctrl+↑; 19/12/2026: não a de arquivo antigo, como o menu) */
     editarUltima: () => { const m = aberta && [...aberta.mensagens].reverse().find(x => x.de === 'equipe' && x.wid && !x.midia && !robos.arquivoAntigo(x) && !x.apagada && !x.especial && Date.now() - Date.parse(x.em) < robos.EDITAR_ATE_MS); if (m?.wid) { setCitada(''); setAnexos([]); setEditando(m.wid); setTexto(m.texto); } },

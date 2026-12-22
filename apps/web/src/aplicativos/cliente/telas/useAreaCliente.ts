@@ -235,7 +235,8 @@ export function useAreaCliente() {
     secoes: area.secoes, temFicha: !!area.ficha,
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
-    marcarLidas: () => guardar(new Set([...lidas, ...avisos.filter(n => !pedeAcao(n.id)).map(n => n.id)])),
+    // os documentos novos também ficam vistos um a um, para não voltarem ao destaque quando um deles é baixado
+    marcarLidas: () => guardar(new Set([...lidas, ...avisos.filter(n => !pedeAcao(n.id)).map(n => n.id), ...docsNovos.map(d => 'dv-' + d.id)])),
     /** um aviso lido (o cliente abriu a solicitação respondida) */
     /** abre o que o aviso pede: o formulário do Mandei, ou a aba (o envio do tipo certo a tela abre) (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino") */
     /** "Confirmar que recebi" a entrega (plano do Acessórias, 18/11/2026, ficha confirmar-entrega): pergunta antes e manda o pedido ao robô */
@@ -256,8 +257,10 @@ export function useAreaCliente() {
     },
     /** o comunicado do escritório inteiro (22/11/2026, ficha comunicados) */
     abrirComunicado: (c: { titulo: string; texto: string }) => void modal({ titulo: c.titulo, texto: c.texto, botoes: [{ rotulo: 'Entendi', valor: null, variante: 'btn-primary' }] }),
-    abrirAviso: (n: { ir: string; codigo?: string; id: string }) => {
+    abrirAviso: (n: { ir: string; codigo?: string; chamado?: string; id: string }) => {
       if (n.ir === 'mandei' && n.codigo) { setMenuAberto(false); navegar('/mandei/' + encodeURIComponent(n.codigo)); return; }
+      // a resposta do escritório: abre aquela solicitação (a tela é recriada, mesmo já estando nela) e o aviso fica lido
+      if (n.chamado) { if (!lidas.has(n.id)) guardar(new Set([...lidas, n.id])); irPara('chamados', { chamado: n.chamado }); return; }
       if (n.ir !== 'mandei') irPara(n.ir as IdAba);
     },
     marcarLida: (id: string) => { if (!lidas.has(id)) guardar(new Set([...lidas, id])); },

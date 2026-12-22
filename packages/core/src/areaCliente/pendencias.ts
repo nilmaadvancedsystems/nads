@@ -3,6 +3,7 @@
 // (17/11/2026: "remove isso"), então os pedidos do escritório aparecem como avisos do sino, que levam ao envio certo.
 // Duas fontes: a matriz mensal de documentos do escritório (documentosMensal, a mesma das Pendências e da régua de
 // cobrança) e os tickets do Mandei. Só a lógica (sem tela e sem banco).
+import { guiaDoComprovante, prefixoDoComprovante } from './comprovanteDaGuia';
 import type { TipoDeEnvio } from './envios';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -35,7 +36,16 @@ export function pendenciasDoMes(faltando: readonly string[], competencia: string
 
 /** O prefixo do nome do arquivo mandado pelo aviso da aplicação (o envio não tem o tipo "aplicação": a regra do banco só
  *  aceita extrato, nota, comprovante e outro; o nome leva "Aplicação - …" e o robô baixa a pendência certa). */
-export const PREFIXO_DA_APLICACAO = 'Aplicação';
+export const PREFIXO_DA_APLICACAO = 'Aplicação - ';
+
+/** O prefixo que o reenvio de um documento recusado precisa levar de novo, pelo nome do recusado: o da aplicação ou o da
+ *  guia do comprovante (sem ele, a aplicação contava como extrato e o comprovante perdia a guia); '' nos outros. */
+export function prefixoDoReenvio(tipo: string, nome: string): string {
+  // o enviado antes do prefixo com " - " saiu colado ("Aplicaçãoextrato.pdf"): o reenvio dele também é da aplicação
+  if (documentoDoEnvio(tipo, nome) === 'aplicacao' || (tipo === 'extrato' && nome.startsWith('Aplicação'))) return PREFIXO_DA_APLICACAO;
+  const guia = tipo === 'comprovante' ? guiaDoComprovante(nome) : null;
+  return guia ? prefixoDoComprovante(guia) : '';
+}
 
 /**
  * Qual documento do mês o envio da Área do Cliente baixa (22/11/2026, Documentos do cliente: antes só o extrato baixava,

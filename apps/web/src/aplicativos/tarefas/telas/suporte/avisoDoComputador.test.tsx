@@ -133,3 +133,12 @@ it('dá tempo de a IA responder: só avisa se ela não resolveu', async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
   expect(criadas.map(x => x.titulo)).toEqual(['Cliente c', 'Cliente b']);
 });
+
+it('"Não avisar por 1 hora" no aplicativo: sem toque, e o cartão vai para ele guardar', async () => {
+  const ponte = { mostrar: vi.fn(), pendentes: vi.fn(), fecharTodas: vi.fn(), aoAgir: vi.fn(), calado: () => true };
+  vi.stubGlobal('nadszapApp', ponte);
+  render(<Tela eventos={[evento('a')]} />);
+  await esperar();
+  expect(ponte.mostrar).toHaveBeenCalledTimes(1);
+  expect(tocarAviso).not.toHaveBeenCalled();
+});

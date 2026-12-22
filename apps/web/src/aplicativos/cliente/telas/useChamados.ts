@@ -8,7 +8,7 @@
 // Vindo da Visão geral: a solicitação pedida já abre, ou a nova já com o assunto e o título ("Pedir guia nova").
 import { areaCliente as ac } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { baixarArquivo } from '../dados/baixar';
@@ -37,7 +37,7 @@ export function useChamados(casca: DaCasca) {
   // os pedidos do DP (23/11/2026: "cada solicitacao tenha uma tela diferente"): o mesmo formulário e o mesmo envio do RH
   const dp = useDp(casca);
   // o pedido que veio com a aba (só na abertura dela)
-  const { state } = useLocation();
+  const { state, key: navegacao } = useLocation();
   const [pedido] = useState(() => (state ?? {}) as PedidoDaTela);
 
   // o arquivo anexado numa resposta do escritório: o documento "Do escritório" com o mesmo nome (o robô põe na hora do envio)
@@ -86,6 +86,13 @@ export function useChamados(casca: DaCasca) {
   const [comentario, setComentario] = useState('');
   const [avaliando, setAvaliando] = useState(false);
   const [reavaliar, setReavaliar] = useState(false);
+  // já nesta tela (o sino, a busca geral): abre a solicitação pedida sem recriar a tela, o rascunho da nova continua
+  useEffect(() => {
+    const chamado = (state as PedidoDaTela | null)?.chamado;
+    if (!chamado) return;
+    setEscolhida(chamado); setModo('ver'); setPainelNoCelular(true);
+    setNota(0); setComentario(''); setReavaliar(false);
+  }, [navegacao]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // as respondidas primeiro (esperam o cliente ler); depois as abertas; as concluídas por último
   const peso = (s: ac.SituacaoDoChamado) => (s === 'respondido' ? 0 : s === 'concluido' ? 2 : 1);

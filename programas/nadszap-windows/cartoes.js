@@ -26,7 +26,7 @@ function cartao(c) {
     e.classList.add('mandando');
     const motivo = await window.app.agir({ acao, conversa: c.conversa, texto }).catch(() => 'Não deu certo. Tente de novo.');
     e.classList.remove('mandando');
-    if (motivo) { erro.textContent = 'Não enviei: ' + motivo; erro.hidden = false; medir(); }
+    if (motivo) { erro.textContent = motivo; erro.hidden = false; medir(); }
   };
   const botao = (texto, acao, classe, extra) => { const b = cria('button', classe, texto); b.type = 'button'; if (extra) b.title = extra; b.onclick = () => void agir(acao, extra); return b; };
   const deIcone = (nome, rotulo, acao) => { const b = botao('', acao, 'so-icone'); b.append(icone(nome)); b.title = rotulo; b.setAttribute('aria-label', rotulo); return b; };

@@ -6,7 +6,7 @@
 import { tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useSyncExternalStore } from 'react';
-import { useAvisos } from '../dados/repo';
+import { useAvisos, useTarefasDelegadas } from '../dados/repo';
 import { useOperador } from './operador';
 
 const CHAVE_LIDOS = 'nads-mural-lidos:';
@@ -44,11 +44,17 @@ function notificar(titulo: string, texto: string) {
 /** Os avisos do mural para a pessoa: os não lidos (a gaveta) e o aviso dos novos, com o app aberto. */
 export function useMuralNovo() {
   const repo = useAvisos();
-  const eu = useOperador().operador?.nome || '';
+  const operador = useOperador().operador;
+  const eu = operador?.nome || '';
+  const uid = useTarefasDelegadas().eu()?.uid || '';
   const { aviso } = useRetorno();
   useSyncExternalStore(assinar, () => versao, () => versao);
   const { carregados, avisos } = repo.lista();
-  const deOutros = eu ? avisos.filter(a => a.por.trim().toLowerCase() !== eu.trim().toLowerCase()) : [];
+  // só os que valem hoje e são para a pessoa, como na central (22/12/2026: o aviso de um setor saía para todos), sem a exceção de
+  // quem vê todos: ver na lista não é ser avisado. O próprio, pelo login (publicado como Direção, o nome não é o dela)
+  const hoje = t.delegadas.hojeIso();
+  const meu = (a: t.AvisoDoEscritorio) => (a.porUid && uid ? a.porUid === uid : a.por.trim().toLowerCase() === eu.trim().toLowerCase());
+  const deOutros = eu ? avisos.filter(a => !meu(a) && t.avisoValeEm(a, hoje) && t.avisoParaMim(a, { uid, departamento: operador?.departamento })) : [];
   const lidos = eu ? ler(CHAVE_LIDOS + eu) : [];
   const naoLidos = carregados && eu ? deOutros.filter(a => !(lidos || []).includes(a.id)) : [];
 

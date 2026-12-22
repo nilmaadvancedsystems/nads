@@ -15,7 +15,14 @@ export const ehApp = () => Capacitor.isNativePlatform();
 
 export interface AvisoQueChegou { titulo: string; texto: string }
 
-export type PermissaoDosAvisos = 'sim' | 'nao' | 'perguntar' | 'fora-do-app';
+export type PermissaoDosAvisos = 'sim' | 'nao' | 'perguntar' | 'fora-do-app' | 'falhou';
+
+const CHAVE_DO_CODIGO = 'nads-app-entregas|codigo-dos-avisos';
+
+/** O último código que este celular registrou (para o sair da conta tirar da lista); '' se nenhum. */
+export function codigoDesteAparelho(): string {
+  try { return localStorage.getItem(CHAVE_DO_CODIGO) || ''; } catch { return ''; }
+}
 
 export interface LigacaoDosAvisos {
   /** a pessoa negou os avisos no Android (o app mostra como ligar nas configurações) */
@@ -28,7 +35,7 @@ export interface LigacaoDosAvisos {
  * aparelho e entrega o código dele (que vai para usuarios/{uid}.fcmTokens). O aviso que chega com o app aberto não aparece
  * na barra do Android: vai para aoChegar (a tela mostra). O toque no aviso só abre o app (a rota já está ao vivo).
  */
-export async function ligarAvisos(aoCodigo: (token: string) => void, aoChegar: (a: AvisoQueChegou) => void): Promise<LigacaoDosAvisos> {
+export async function ligarAvisos(aoCodigo: (token: string) => void, aoChegar: (a: AvisoQueChegou) => void, aoFalhar: () => void): Promise<LigacaoDosAvisos> {
   if (!ehApp()) return { permissao: 'fora-do-app', desligar: () => undefined };
   const ouvintes: PluginListenerHandle[] = [];
   const desligar = () => { ouvintes.splice(0).forEach(o => void o.remove()); };
@@ -39,7 +46,12 @@ export async function ligarAvisos(aoCodigo: (token: string) => void, aoChegar: (
   if (estado === 'prompt' || estado === 'prompt-with-rationale') estado = (await PushNotifications.requestPermissions()).receive;
   if (estado !== 'granted') return { permissao: estado === 'denied' ? 'nao' : 'perguntar', desligar };
   ouvintes.push(
-    await PushNotifications.addListener('registration', t => aoCodigo(t.value)),
+    await PushNotifications.addListener('registration', t => {
+      try { localStorage.setItem(CHAVE_DO_CODIGO, t.value); } catch { /* sem armazenamento: o sair não tira da lista */ }
+      aoCodigo(t.value);
+    }),
+    // o registro pode falhar depois do register() (sem internet, sem os serviços do Google): não dizer "Ligados"
+    await PushNotifications.addListener('registrationError', () => aoFalhar()),
     // o robô manda o texto no aviso e também nos dados (titulo, corpo: o mesmo envio serve ao navegador)
     await PushNotifications.addListener('pushNotificationReceived', n => {
       const d = (n.data || {}) as Record<string, unknown>;

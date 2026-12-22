@@ -6,7 +6,11 @@ ipcRenderer.on('acao', async (_e, id, pedido) => {
   try { if (agir) motivo = await agir(pedido); } catch { motivo = 'Não deu certo. Abra a conversa e tente por lá.'; }
   ipcRenderer.send('resultado', id, motivo || '');
 });
+// "Não avisar por 1 hora" (o menu do ícone): o site não toca nesse período
+let caladoAte = 0;
+ipcRenderer.on('calado', (_e, ate) => { caladoAte = Number(ate) || 0; });
 contextBridge.exposeInMainWorld('nadszapApp', {
+  calado: () => Date.now() < caladoAte,
   mostrar: aviso => ipcRenderer.send('mostrar', aviso),
   pendentes: ids => ipcRenderer.send('pendentes', ids),
   fecharTodas: () => ipcRenderer.send('fechar-todas'),

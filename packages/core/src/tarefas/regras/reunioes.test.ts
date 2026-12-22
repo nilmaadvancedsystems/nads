@@ -166,3 +166,51 @@ describe('a presença na reunião', () => {
     expect(() => r.confirmarPresenca(x, DIRETOR, true, EM)).toThrow(/convidado/);
   });
 });
+
+describe('os avisos das reuniões (22/12/2026)', () => {
+  const HOJE = new Date('2026-11-13T15:00:00.000Z');
+  const tipos = (x: r.Reuniao, eu: { uid: string; nome: string }, agora = HOJE) => r.avisosDasReunioes([x], eu, agora).map(a => a.tipo);
+  const marcada = r.nova(pedido(), { id: '1', por: DIRETOR, em: EM, direta: true });
+
+  it('a marcada avisa quem vai, não quem marcou nem quem não foi convidado; sem convidados, é de todos', () => {
+    expect(tipos(marcada, CLARA)).toEqual(['nova']);
+    expect(tipos(marcada, DIRETOR)).toEqual([]);
+    expect(tipos(marcada, SENIOR)).toEqual([]);
+    expect(tipos({ ...marcada, participantes: [] }, SENIOR)).toEqual(['nova']);
+  });
+
+  it('a pedida só avisa quando decidida: aprovada, quem vai e quem pediu; recusada, só quem pediu', () => {
+    const x = r.nova(pedido(), { id: '2', por: SENIOR, em: EM, direta: false });
+    expect(tipos(x, CLARA)).toEqual([]);
+    const sim = r.decidir(x, true, '', DIRETOR.nome, EM), nao = r.decidir(x, false, 'Sem sala', DIRETOR.nome, EM);
+    expect([tipos(sim, CLARA), tipos(sim, SENIOR), tipos(nao, CLARA), tipos(nao, SENIOR)]).toEqual([['nova'], ['nova'], [], ['recusada']]);
+  });
+
+  it('a pedida avisa só quem aprova, e não quem pediu; em revisão, não avisa de novo (22/12/2026)', () => {
+    const x = r.nova(pedido(), { id: '3', por: SENIOR, em: EM, direta: false });
+    const aprovando = (y: r.Reuniao, eu: { uid: string; nome: string }) => r.avisosDasReunioes([y], eu, HOJE, true).map(a => a.tipo);
+    expect([aprovando(x, DIRETOR), tipos(x, DIRETOR), aprovando(x, SENIOR)]).toEqual([['pedida'], [], []]);
+    expect(aprovando(r.revisar(x, '2026-11-14', DIRETOR.nome, EM), { uid: 'd2', nome: 'Outro' })).toEqual([]);
+    expect(r.avisosDasReunioes([marcada], CLARA, HOJE, true).map(a => a.tipo)).toEqual(['nova']);
+  });
+
+  it('diz o que foi feito; a nota desconhecida não vira "marcou"', () => {
+    const direta = r.finalizar(r.iniciar(marcada, DIRETOR.nome, EM), DIRETOR.nome, EM);
+    expect(r.acaoDaMudanca(r.ultimaMudanca(marcada).texto)).toBe('marcou a reunião');
+    expect(r.acaoDaMudanca(r.ultimaMudanca(direta).texto)).toBe('finalizou e encerrou a reunião');
+    expect(['Finalizou a reunião e pediu os comentários', 'Encerrou a reunião', 'Abriu para revisar, com resposta até 01/01/2027', 'Outra coisa'].map(r.acaoDaMudanca))
+      .toEqual(['finalizou a reunião', 'encerrou a reunião', 'abriu para revisar a reunião', 'atualizou a reunião']);
+    // iniciar, comentar, anexar e fixar não são notificação nova: a hora da mudança (a chave do sino) fica
+    expect(r.ultimaMudanca(r.iniciar(marcada, DIRETOR.nome, '2026-11-14T09:00:00.000Z')).em).toBe(EM);
+  });
+
+  it('remarcada e cancelada avisam de novo; a presença não muda a hora; a antiga e a do dia que passou, não avisam', () => {
+    const depois = '2026-11-13T14:00:00.000Z';
+    const outra = r.remarcar(marcada, '2026-11-20T09:00', DIRETOR.nome, depois);
+    expect(tipos(outra, CLARA)).toEqual(['remarcada']);
+    expect(tipos(r.cancelar(outra, DIRETOR.nome, depois), CLARA)).toEqual(['cancelada']);
+    expect(r.ultimaMudanca(r.confirmarPresenca(outra, CLARA, true, '2026-11-13T14:30:00.000Z')).em).toBe(depois);
+    expect(tipos(outra, CLARA, new Date('2026-11-21T15:00:00.000Z'))).toEqual([]);
+    expect(tipos({ ...outra, quando: '2026-12-30T09:00' }, CLARA, new Date('2026-11-25T15:00:00.000Z'))).toEqual([]);
+  });
+});

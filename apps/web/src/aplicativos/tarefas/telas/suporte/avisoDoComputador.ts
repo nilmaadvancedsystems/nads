@@ -113,7 +113,7 @@ const botoesDe = (e: Pick<EventoDoZap, 'pedido'>) => (e.pedido ? [{ action: 'ace
 
 // O aplicativo do Windows (programas/nadszap-windows, 22/12/2026): o nads aberto nele ganha esta ponte, e o aviso é o cartão do
 // aplicativo, que não some sozinho e responde ali mesmo. No navegador ela não existe e sai a notificação do Windows.
-interface PonteDoAplicativo { mostrar: (aviso: object) => void; pendentes: (conversas: string[]) => void; fecharTodas: () => void; aoAgir: (f: (p: { acao: string; conversa: string; texto?: string }) => Promise<string>) => void }
+interface PonteDoAplicativo { mostrar: (aviso: object) => void; pendentes: (conversas: string[]) => void; fecharTodas: () => void; aoAgir: (f: (p: { acao: string; conversa: string; texto?: string }) => Promise<string>) => void; /** "Não avisar por 1 hora" ligado (falta no aplicativo antigo) */ calado?: () => boolean }
 export const aplicativoDoWindows = (): PonteDoAplicativo | null => (window as { nadszapApp?: PonteDoAplicativo }).nadszapApp || null;
 
 const simples = new Map<string, Notification>();
@@ -162,7 +162,8 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
       const novos = pegarParaAvisar(a.eventos.filter(e => (e.aguardaAte || 0) <= Date.now()), Date.now()).filter(e => e.conversa !== a.lendo);
       if (!novos.length) return;
       // sem um clique na página desde que ela abriu, o navegador não toca: aí o som fica com o Windows
-      const podeTocar = a.som && (!!aplicativoDoWindows() || navigator.userActivation?.hasBeenActive !== false);
+      // "Não avisar por 1 hora" no aplicativo: sem toque; o cartão vai assim mesmo, e o aplicativo o mostra quando a hora acabar
+      const podeTocar = a.som && !aplicativoDoWindows()?.calado?.() && (!!aplicativoDoWindows() || navigator.userActivation?.hasBeenActive !== false);
       if (!a.olhando) for (const e of umPorConversa(novos, a.eventos)) void notificarNoComputador(e, !a.som || podeTocar, () => agora.current.abrir(e.conversa));
       if (podeTocar && Date.now() - ultimoToque > ENTRE_TOQUES_MS) { ultimoToque = Date.now(); try { tocarAviso(a.toque); } catch { /* sem som neste navegador */ } }
     };
@@ -203,7 +204,7 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
       if (d.acao === 'aceitar') agora.current.aceitar(id);
       else if (d.acao !== 'responder') agora.current.abrir(id);
       else void agora.current.responder(id, texto).then(motivo => {
-        if (motivo) void notificarNoComputador({ conversa: id, titulo: 'Não enviei a resposta', texto: motivo + '\nVocê escreveu: ' + texto, foto: '', inicial: '!' }, false, () => agora.current.abrir(id));
+        if (motivo) void notificarNoComputador({ conversa: id, titulo: /na fila/i.test(motivo) ? 'A resposta está na fila' : 'Não enviei a resposta', texto: motivo + '\nVocê escreveu: ' + texto, foto: '', inicial: '!' }, false, () => agora.current.abrir(id));
       });
     };
     sw.addEventListener('message', ouvir);

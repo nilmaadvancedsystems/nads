@@ -16,6 +16,7 @@ import { BotaoDoBalancete, PainelDoBalancete, useItensDoBalancete } from './part
 import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
+import { fecharCentralDeNotificacoes, fecharTarefaDaNotificacao } from '../../casca/mesa/estadoDoPopup';
 import { lembrarAgora } from './useLembreteDoRecebimento';
 import { ClientesDaTarefa, EscolherPessoa, FicaComVoce, FotoDaPessoa } from './TarefaAberta';
 import { PreviaDoAnexo } from './partes/PreviaDoAnexo';
@@ -1073,7 +1074,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
                   <textarea id="docs-faltou" rows={2} value={vm.parecer} maxLength={vm.maiorParecer} placeholder="Escreva o que faltou e clique em Contestar" onChange={e => vm.setParecer(e.target.value)} />
                 </div>
               )}
-              {vm.caminhoDaEtapa && <Link className="btn btn-primary" to={vm.caminhoDaEtapa}><Icone nome="play" />Abrir a etapa</Link>}
+              {vm.caminhoDaEtapa && <Link className="btn btn-primary" to={vm.caminhoDaEtapa} onClick={() => { fecharTarefaDaNotificacao(); fecharCentralDeNotificacoes(); }}><Icone nome="play" />Abrir a etapa</Link>}
               {titulo}
               <Descricao vm={vm} />
               <Anexos vm={vm} />

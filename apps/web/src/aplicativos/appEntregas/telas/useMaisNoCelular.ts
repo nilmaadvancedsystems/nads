@@ -5,15 +5,18 @@ import { useNavigate } from 'react-router';
 import { useOperador } from '../../tarefas/casca/operador';
 import { useSessao } from '../../tarefas/dados/sessao';
 import { useJanelasDasEntregas } from '../../tarefas/telas/entregas/contextoDasJanelas';
+import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { VERSAO_SISTEMA } from '../../../versao';
 import { useEstadoDosAvisos } from '../casca/useAvisosDoApp';
-import { ehApp } from '../dados/aparelho';
+import { codigoDesteAparelho, ehApp } from '../dados/aparelho';
+import { tirarCodigoDoAparelho } from '../dados/avisosDoAparelho.firestore';
 
 const TEXTO_DOS_AVISOS = {
   sim: 'Ligados: parada nova na rota e tarefa nova chegam neste celular.',
   nao: 'Desligados. Ligue em Configurações › Apps › Entregas Nilma › Notificações.',
   perguntar: 'Ainda não liberados. Abra o app de novo e toque em Permitir.',
   'fora-do-app': 'Só no app do celular.',
+  falhou: 'Não ligaram: o registro deste celular falhou. Confira a internet e abra o app de novo.',
 } as const;
 
 export function useMaisNoCelular() {
@@ -36,6 +39,7 @@ export function useMaisNoCelular() {
     abrirMeta: !!operador?.admin || !!u?.papeis.includes('admin') ? () => janelas.abrir({ tipo: 'meta' }) : null,
     // os honorários do mês: como no entregas.html, só o admin e o office boy
     abrirHonorarios: !!operador?.admin || !!u?.papeis.some(p => p === 'admin' || p === 'office_boy') ? () => navegar('/app/honorarios') : null,
-    sair: () => escolher(null),
+    // o código deste celular sai da conta antes do logout (nos exemplos e no modo desenvolvedor, nada foi guardado)
+    sair: () => { void tirarCodigoDoAparelho(ehApp() && ligadoAoBanco() ? codigoDesteAparelho() : '').then(() => escolher(null)); },
   };
 }

@@ -12,6 +12,7 @@ import { useOperador } from '../../casca/operador';
 import { arquivoParaBaixar, criarTicketDeTeste, gerarSegundoLink, gravarTicket, mandeiNoExemplo, pedirDeNovoAoCliente, resolverTicket, ROTULO_DA_SIMULACAO, simular, urlDoLink, useTicketsDoMandei, type SimulacaoDoMandei } from '../../dados/mandei';
 import { useGuardado } from '../../../../comum/guardado';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
+import { avisoDoPedidoDeNovo, destinatario } from './avisos';
 
 export type FiltroDoMandei = 'abertos' | 'respondidos' | 'resolvidos' | 'todos';
 const FILTROS: Record<FiltroDoMandei, (s: m.SituacaoDoTicket) => boolean> = {
@@ -74,7 +75,7 @@ export function useMandei(pagina: 'meus' | 'central') {
       const l = m.linkAtual(t);
       return {
         id: t.id, numero: m.rotuloDoNumero(t.numero), empresa: (t.empresa.codigo != null ? t.empresa.codigo + ' · ' : '') + t.empresa.nome,
-        para: t.para.email, por: t.criadoPor.nome, assunto: t.assunto,
+        para: destinatario(t), por: t.criadoPor.nome, assunto: t.assunto,
         enviado: dataHora(l.enviadoEm), aberto: dataHora(t.links.map(x => x.abertoEm).filter(Boolean).sort().pop()),
         respondido: dataHora(t.respondidoEm), arquivos: t.arquivos.filter(a => a.status !== 'erro').length,
         situacao: s, rotulo: m.ROTULO_DA_SITUACAO[s], vence: s === 'resolvido' || s === 'respondido' ? '' : data(l.validoAte),
@@ -89,9 +90,9 @@ export function useMandei(pagina: 'meus' | 'central') {
   // o cliente já mandou o formulário alguma vez (o rascunho sozinho não vai para a revisão)
   const enviou = !!t && (!!t.respondidoEm || !!t.historico?.some(e => e.tipo === 'respondido'));
   const detalhe = t && s ? {
-    id: t.id, numero: m.rotuloDoNumero(t.numero), empresa: t.empresa.nome, para: t.para.email + (t.para.nome ? ' (' + t.para.nome + ')' : ''),
+    id: t.id, numero: m.rotuloDoNumero(t.numero), empresa: t.empresa.nome, para: destinatario(t) + (t.para.nome ? ' (' + t.para.nome + ')' : ''),
     por: t.criadoPor.nome, criado: dataHora(t.criadoEm), origem: t.origem.titulo, situacao: s, rotulo: m.ROTULO_DA_SITUACAO[s],
-    links: t.links.map(l => ({ numero: l.refazer ? 'Link da volta' : l.numero + 'º link', enviado: dataHora(l.enviadoEm) || 'não enviado', aberto: dataHora(l.abertoEm) || '—', vence: data(l.validoAte), url: urlDoLink(l.codigo) })),
+    links: t.links.map(l => ({ numero: l.refazer ? 'Link da volta' : l.numero + 'º link', enviado: dataHora(l.enviadoEm) || 'não enviado', erro: l.enviadoEm ? '' : l.erroDoEmail || '', aberto: dataHora(l.abertoEm) || '—', vence: data(l.validoAte), url: urlDoLink(l.codigo) })),
     itens: t.itens.map(it => ({
       id: it.id, titulo: it.titulo, valor: it.valor || '', detalhe: it.detalhe || '',
       // a resposta de cada linha (Vitor, 08/10/2026: o cliente responde por linha); o item sem linhas, inteiro
@@ -113,6 +114,8 @@ export function useMandei(pagina: 'meus' | 'central') {
     arquivosSoltos: t.arquivos.filter(a => !a.itemId || !t.itens.some(it => it.id === m.itemDaChave(a.itemId as string))),
     podeResolver: s === 'respondido' || s === 'ligar' || s === 'aguardando' || s === 'aguardando-2',
     url: urlDoLink(m.linkAtual(t).codigo),
+    /** por que o link atual não saiu, por e-mail ou WhatsApp ('' = saiu ou ainda está na fila) */
+    erroDoEmail: m.linkAtual(t).enviadoEm ? '' : m.linkAtual(t).erroDoEmail || '',
     revisar: s === 'resolvido' ? [] : m.chavesParaRevisar(t),
     /** o pedido de novo pronto para mandar (todas as marcadas com motivo) */
     pedidos: Object.keys(pedidos).length, faltaMotivo: Object.values(pedidos).some(x => !x.trim()),
@@ -161,7 +164,7 @@ export function useMandei(pagina: 'meus' | 'central') {
       void pedirDeNovoAoCliente(t, lista, op.nome).then(n => {
         if (n === t) return;
         setPedidos({});
-        aviso({ tom: 'ok', titulo: m.rotuloDoNumero(t.numero) + ': pedido enviado', texto: (lista.length === 1 ? '1 resposta volta' : lista.length + ' respostas voltam') + ' ao cliente, num link novo que vale até ' + data(m.linkAtual(n).validoAte) });
+        aviso(avisoDoPedidoDeNovo(n, lista.length, data(m.linkAtual(n).validoAte)));
       }, falhou('Não deu para pedir de novo')).finally(() => { mandandoRef.current = false; setMandandoPedidos(false); });
     },
     mandandoPedidos,

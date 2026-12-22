@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { NaEspera, pedaco, preCarregar } from '../../../../comum/pedaco';
-import { PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
+import { cartaoDePedidosAparece, PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
 import { pedirPermissaoDoAviso, useAvisoDoComputador } from '../suporte/avisoDoComputador';
 import { BotaoDoZap } from '../suporte/BasicosDoZap';
 import { AvisoDoCliente } from '../suporte/ClientesNoWhatsapp';
@@ -84,7 +84,8 @@ export function JanelaDoWhatsapp() {
       </button>
       <PedidosDeAtendimento vm={zap} aceitar={j.aceitar} />
       {/* com a janela à vista, a mensagem nova já aparece na lista: sem o aviso */}
-      {!aberta && !zap.pedidos.length && <AvisoDoCliente vm={zap} abrir={j.abrirConversa} />}
+      {/* só o cartão que está na tela cobre o aviso: desligado, a mensagem de quem espera o aceite ficaria sem aviso nenhum */}
+      {!aberta && !cartaoDePedidosAparece(comPedidos, zap) && <AvisoDoCliente vm={zap} abrir={j.abrirConversa} />}
       {/* 21/12/2026 ("a pessoa não pode mexer na tela do fundo enquanto mexe no popup"): com a janela aberta, um véu cobre o
           nads atrás; clicar nele não faz nada, e a tela do fundo não rola */}
       {aberta && <div className="zap-janela-veu" aria-hidden="true" />}

@@ -71,6 +71,12 @@ describe('o aviso que pede ação só fica lido ao concluir', () => {
     expect(avisoLido('ent-1', new Set(['ent-1']), [])).toBe(true);
     expect(avisoLido('g-1', lidas, [])).toBe(true);
   });
+  it('o aviso dos documentos novos fica lido quando todos já foram vistos, mesmo com o id mudado', () => {
+    const vistos = new Set(['docs-a.b.c', 'dv-a', 'dv-b', 'dv-c']);
+    expect(avisoLido('docs-b.c', vistos, [])).toBe(true);
+    expect(avisoLido('docs-b.d', vistos, [])).toBe(false);
+    expect(avisoLido('docs-a.b.c', vistos, [])).toBe(true);
+  });
   it('o recusado fica lido quando o documento é mandado de novo', () => {
     expect(avisoLido('rec-e1', new Set(['rec-e1']), [recusado])).toBe(false);
     expect(avisoLido('rec-e1', new Set(), [recusado, recibo('e0', '2026-11-30T10:00:00Z')])).toBe(false);

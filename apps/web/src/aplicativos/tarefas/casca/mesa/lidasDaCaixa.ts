@@ -23,6 +23,50 @@ export function lidasDoTexto(texto: string | null): ReadonlySet<string> {
   } catch { return new Set(); }
 }
 
+/** O que a caixa guarda neste navegador, por pessoa. */
+export interface EstadoDaCaixa { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean }
+
+/** O que a caixa precisa saber da linha para dizer se está lida. */
+export interface LinhaDaCaixa {
+  chave: string;
+  em?: string;
+  /** ainda espera a pessoa: não fica lida só por ser antiga */
+  pendente: boolean;
+  /** a própria pessoa fez (publicou o aviso, marcou a reunião): o sino não sobe para ela */
+  minha?: boolean;
+  /** já nasce lida, mesmo que espere algo (a cobrança respondida, a reunião antiga) */
+  vista?: boolean;
+  /** o grupo: a chave de cada item dele; lido quando todos estão lidos */
+  partes?: string[];
+  /** as chaves de antes de 22/12/2026: a lida ou arquivada com elas continua assim, enquanto nada mudou desde então */
+  antigas?: string[];
+}
+
+/** Quando as chaves da reunião, dos documentos e do grupo da REINF mudaram; o que aconteceu depois é sempre pela chave nova. */
+export const CHAVES_NOVAS_EM = '2026-12-22T17:00:00.000Z';
+
+/** As chaves com que a linha é lida e guardada: as novas ou, se só a antiga está guardada, ela. */
+export function chavesEmUso(l: LinhaDaCaixa, e: EstadoDaCaixa): string[] {
+  const novas = l.partes?.length ? l.partes : [l.chave];
+  if (!l.antigas?.length || !l.em || l.em >= CHAVES_NOVAS_EM) return novas;
+  const guardada = (c: string) => e.lidas.includes(c) || e.naoLidas.includes(c) || e.arquivadas.includes(c);
+  if (novas.some(guardada)) return novas;
+  const antiga = l.antigas.find(guardada);
+  return antiga ? [antiga] : novas;
+}
+
+/** A reunião de um dia que já passou e que não mudou desde as chaves novas: não volta como não lida (hoje: 'aaaa-mm-dd' local). */
+export const reuniaoAntiga = (mudouEm: string, quando: string, hoje: string): boolean => mudouEm < CHAVES_NOVAS_EM && !!quando && quando.slice(0, 10) < hoje;
+
+export function linhaLida(l: LinhaDaCaixa, e: EstadoDaCaixa): boolean {
+  // a foto que falta fica não lida até a foto entrar
+  if (l.chave === 'foto') return false;
+  const cs = chavesEmUso(l, e);
+  if (cs.some(c => e.naoLidas.includes(c))) return false;
+  if (cs.every(c => e.lidas.includes(c))) return true;
+  return !!l.vista || !l.pendente && (!!l.minha || (!!l.em && l.em < e.desde));
+}
+
 /** O guardado da caixa desta pessoa, sempre em dia: o número do sino e a janela leem o mesmo (16/12/2026). */
 export function useTextoDaCaixa(uid: string): string | null {
   return useSyncExternalStore(assinar, () => textoDaCaixa(uid), () => null);

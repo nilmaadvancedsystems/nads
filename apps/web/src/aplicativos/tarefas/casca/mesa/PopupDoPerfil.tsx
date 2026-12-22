@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
 import { ContadorDaCaixa } from '../../telas/inicio/ContadorDaCaixa';
-import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
+import { pararDePiscar, pedirPermissao, piscarAba, tocar } from './alertaDaMesa';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
 import { useNotificacoesPendentes } from './useNotificacoesPendentes';
 
@@ -57,7 +57,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
     <div ref={caixa} className={'perfil-popup-lugar' + (maior ? ' maior' : '')}>
       {daCaixa && <ContadorDaCaixa contar={setNaCaixa} />}
       <button type="button" className={'icon-btn perfil-sino' + (daCaixa ? ' da-caixa' : '')} title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + (daCaixa ? ' não lida' + (noSino > 1 ? 's' : '') : ' esperando você') : 'Notificações'}
-        aria-label={'Notificações' + (noSino ? ', ' + noSino + (daCaixa ? ' não lida' + (noSino > 1 ? 's' : '') : ' esperando você') : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
+        aria-label={'Notificações' + (noSino ? ', ' + noSino + (daCaixa ? ' não lida' + (noSino > 1 ? 's' : '') : ' esperando você') : '')} onClick={() => { pedirPermissao(); abrirCentralDeNotificacoes(); }}>
         <Icone nome="sino" />
         {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>

@@ -24,7 +24,7 @@ export function useAvisoDosMeusFeedbacks() {
     if (!novos.length) return;
     for (const f of novos) {
       aviso(f.status === 'testando'
-        ? { tom: 'info', titulo: 'Seu pedido está pronto para testar', texto: 'Teste e confirme no suporte, no balão do canto da tela.' }
+        ? { tom: 'info', titulo: 'Seu pedido está pronto para testar', texto: 'Teste e confirme no Suporte, no menu da sua foto.' }
         : { tom: 'info', titulo: 'Seu feedback está sendo resolvido', texto: '"' + (f.texto.length > 90 ? f.texto.slice(0, 90) + '…' : f.texto) + '"' });
     }
     try { localStorage.setItem(CHAVE, JSON.stringify([...ja, ...novos.map(chaveDe)].slice(-200))); } catch { /* avisa de novo na próxima */ }

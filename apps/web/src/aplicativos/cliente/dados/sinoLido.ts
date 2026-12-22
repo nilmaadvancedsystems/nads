@@ -49,7 +49,8 @@ export const pedeAcao = (id: string): boolean => /^(ent|p|rec|t)-/.test(id);
 /**
  * O aviso está lido? O que falta mandar e o pedido do escritório somem sozinhos quando atendidos, então nunca (nem com o
  * que ficou guardado antes). A entrega é guardada só quando confirmada. O recusado continua no sino por 30 dias: fica lido
- * quando chegou outro envio do mesmo tipo depois da recusa.
+ * quando chegou outro envio do mesmo tipo depois da recusa. O dos documentos novos ('docs-<id>.<id>…', que muda quando um
+ * deles é baixado) está lido se cada documento dele já foi visto ('dv-<id>').
  */
 export function avisoLido(id: string, lidas: ReadonlySet<string>, envios: readonly Pick<ac.ReciboDeEnvio, 'id' | 'tipo' | 'recebidoEm' | 'recusa'>[]): boolean {
   if (id.startsWith('rec-')) {
@@ -59,6 +60,7 @@ export function avisoLido(id: string, lidas: ReadonlySet<string>, envios: readon
     return envios.some(e => e.tipo === recusado.tipo && !e.recusa && Date.parse(e.recebidoEm) > quando);
   }
   if (id.startsWith('p-') || id.startsWith('t-')) return false;
+  if (id.startsWith('docs-') && id.slice(5).split('.').every(d => lidas.has('dv-' + d))) return true;
   return lidas.has(id);
 }
 

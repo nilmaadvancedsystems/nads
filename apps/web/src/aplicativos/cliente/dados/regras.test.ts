@@ -383,12 +383,29 @@ describe('legendaDoCalendario (só as cores que aparecem no mês)', () => {
   });
 });
 
+describe('o que o aviso do sino carrega para abrir o lugar certo', () => {
+  it('"O escritório respondeu" leva a solicitação', () => {
+    const n = notificacoes({ guias: [], documentos: [], certificado: null,
+      chamados: [{ id: 'ch7', titulo: 'Guia nova', situacao: 'respondido', mensagens: [] } as unknown as ac.ChamadoDoCliente] }, hoje, g => g.tipo);
+    expect(n[0].chamado).toBe('ch7');
+  });
+  it('o recusado leva o prefixo para o reenvio (a aplicação e a guia do comprovante)', () => {
+    const recusa = { motivo: 'ilegível', em: hoje.toISOString() };
+    const n = notificacoes({ guias: [], documentos: [], chamados: [], certificado: null, envios: [
+      { id: 'a', nome: 'Aplicação - x.pdf', tipo: 'extrato', tamanho: 1, recebidoEm: hoje.toISOString(), recusa },
+      { id: 'b', nome: 'Comprovante FGTS 10-2026 - x.pdf', tipo: 'comprovante', tamanho: 1, recebidoEm: hoje.toISOString(), recusa },
+      { id: 'c', nome: 'sicoob.pdf', tipo: 'extrato', tamanho: 1, recebidoEm: hoje.toISOString(), recusa },
+    ] }, hoje, g => g.tipo);
+    expect(n.map(x => x.prefixo)).toEqual(['Aplicação - ', 'Comprovante FGTS 10-2026 - ', undefined]);
+  });
+});
+
 // o que o escritório espera do cliente, no sino (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei)
 describe('os pedidos do escritório no sino', () => {
   it('a aplicação abre o extrato com o prefixo "Aplicação" (22/11/2026)', () => {
     const n = notificacoes({ guias: [], documentos: [], chamados: [], certificado: null,
       avisos: [{ id: 'aplicacao-2026-10', titulo: 'Extrato da aplicação de outubro', texto: '', ir: 'documentos', tipo: 'extrato' }] }, hoje, g => g.tipo);
-    expect(n[0].pendencia).toEqual({ tipo: 'extrato', prefixo: 'Aplicação', competencia: '2026-10', mes: 'outubro' });
+    expect(n[0].pendencia).toEqual({ tipo: 'extrato', prefixo: 'Aplicação - ', competencia: '2026-10', mes: 'outubro' });
   });
   it('o documento que falta abre o envio no tipo; o pedido do Mandei abre o formulário', () => {
     const n = notificacoes({ guias: [], documentos: [], chamados: [], certificado: null,

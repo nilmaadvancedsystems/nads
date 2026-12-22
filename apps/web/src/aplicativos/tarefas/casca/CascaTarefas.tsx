@@ -17,6 +17,7 @@ import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
 import { useCorreioDeTarefas } from './useCorreioDeTarefas';
 import { AvisoDaReinf } from './AvisoDaReinf';
+import { AvisosDaEquipe } from './AvisosDaEquipe';
 import { useMuralNovo } from './useMuralNovo';
 import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
@@ -141,6 +142,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       <LembreteDaFoto />
       {/* a REINF cobrada pelo DP, a transmitida que a pessoa cobrou e o lembrete do prazo (14/12/2026; só no dev) */}
       <AvisoDaReinf />
+      {/* a cobrança da tarefa, o que volta dela, os documentos e as reuniões: o aviso na tela e no computador (22/12/2026) */}
+      <AvisosDaEquipe />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
       <FelizNadstalDaVez />
     </Casca>

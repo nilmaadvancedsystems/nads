@@ -32,6 +32,9 @@ const MAX_CONVERSAS = 40;
 /** as conversas de uma pessoa (a busca não traz em ordem: o limite é folgado) */
 const MAX_DA_PESSOA = 300;
 const ESPERA_MS = 60000;
+/** o ouvinte das conversas que esperam caiu: volta a ouvir depois disto (dobra até um minuto) */
+const RELIGAR_MS = 5000;
+const RELIGAR_NO_MAXIMO_MS = 60000;
 // o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
 const ESPERA_DA_SIMULACAO_MS = 90000;
 
@@ -119,9 +122,26 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     ouvirMinhas(so, aoMudar) {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
-      // só as que esperam esta pessoa (quem responde todos: as que esperam alguém)
-      return onSnapshot(query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', quemVe()), limit(MAX_CONVERSAS)),
-        snap => aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: quemVe(), nome: so })), () => aoMudar([]));
+      // só as que esperam esta pessoa (quem responde todos: as que esperam alguém); a busca não tem ordem, então o limite é
+      // folgado (ordenar pediria um índice novo)
+      const q = query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', quemVe()), limit(MAX_DA_PESSOA));
+      // o Firestore encerra a escuta no erro: fica a última lista (vazia, o aviso de cliente esperando sumia) e volta a ouvir
+      let parar = () => {};
+      let relogio: ReturnType<typeof setTimeout> | undefined;
+      let fim = false, espera = RELIGAR_MS;
+      const ouvir = () => {
+        if (fim) return;
+        parar = onSnapshot(q, snap => {
+          espera = RELIGAR_MS;
+          aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: quemVe(), nome: so }));
+        }, () => {
+          if (fim) return;
+          relogio = setTimeout(ouvir, espera);
+          espera = Math.min(espera * 2, RELIGAR_NO_MAXIMO_MS);
+        });
+      };
+      ouvir();
+      return () => { fim = true; clearTimeout(relogio); parar(); };
     },
     ouvirRecentes(so, quantas, aoMudar, aoErrar) {
       if (so === null) return this.ouvirConversas(aoMudar, aoErrar, quantas);
@@ -144,7 +164,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       if (!url.startsWith('https://')) throw new Error('o robô não devolveu o arquivo');
       return url;
     },
-    async agir(conversa, acao, por) { await pedir({ tipo: r.TIPO_DA_ACAO, conversa, ...acao }, por); },
+    agir: (conversa, acao, por) => pedir({ tipo: r.TIPO_DA_ACAO, conversa, ...acao }, por),
     async salvarContato(c, conversa, por) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');

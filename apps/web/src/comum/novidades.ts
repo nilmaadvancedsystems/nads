@@ -27,6 +27,9 @@ export const NOVIDADES = {
    *  com alguma simbologia que foi cobrada"); e a janela grande da cobrança, que só sai respondendo ou pedindo mais 5 ou 10 minutos
    *  com justificativa, e o andamento para quem cobrou (16/11/2026: "faça uma bela popup") */
   'cobranca-notificada': { desde: '16/11/2026', aprovada: false },
+  /** a cobrança e o que volta dela no sino, na tela e no computador, sem a janela grande (a 'cobranca-notificada' continua em
+   *  teste; 22/12/2026: "quero que tudo que tenha notificacao caia e funcione") */
+  'cobranca-no-sino': { desde: '22/12/2026', aprovada: true },
   /** o Enviar vários meses da Importação importa ao soltar os extratos, sem o botão Enviar (16/11/2026: "Ja importe com todos marcados") */
   'importar-ao-soltar': { desde: '16/11/2026', aprovada: false },
   /** o extrato arrastado até a célula do mês da Importação entra naquele mês (16/11/2026: "Da a opção de arrastar, até o campo do mes, o extrato tbm") */

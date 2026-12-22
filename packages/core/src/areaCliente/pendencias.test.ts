@@ -1,6 +1,7 @@
 // O que falta o cliente mandar (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei).
 import { describe, expect, it } from 'vitest';
-import { competenciaDoEnvio, documentoDoEnvio, envioDaPendencia, pendenciasDoMes } from './pendencias';
+import { guiaDoComprovante, nomeComPrefixo } from './comprovanteDaGuia';
+import { competenciaDoEnvio, documentoDoEnvio, envioDaPendencia, pendenciasDoMes, prefixoDoReenvio } from './pendencias';
 
 describe('o que falta mandar', () => {
   it('os títulos do NADS, o tipo do envio e os ids estáveis', () => {
@@ -33,8 +34,25 @@ describe('qual documento o envio baixa e o que o aviso abre (22/11/2026)', () =>
     expect(documentoDoEnvio('outro', 'x.pdf')).toBeNull();
   });
   it('o aviso da aplicação abre o extrato com o prefixo; os outros, sem', () => {
-    expect(envioDaPendencia('aplicacao-2026-10')).toEqual({ documento: 'aplicacao', tipo: 'extrato', prefixo: 'Aplicação', competencia: '2026-10' });
+    expect(envioDaPendencia('aplicacao-2026-10')).toEqual({ documento: 'aplicacao', tipo: 'extrato', prefixo: 'Aplicação - ', competencia: '2026-10' });
     expect(envioDaPendencia('comprovante-2026-10')).toEqual({ documento: 'comprovante', tipo: 'comprovante', competencia: '2026-10' });
     expect(envioDaPendencia('ticket-9')).toBeNull();
+  });
+  it('o nome que sai com o prefixo do aviso é reconhecido como aplicação (não baixa o extrato)', () => {
+    const p = envioDaPendencia('aplicacao-2026-10')!;
+    const nome = nomeComPrefixo(p.prefixo!, 'extrato.pdf');
+    expect(nome).toBe('Aplicação - extrato.pdf');
+    expect(documentoDoEnvio(p.tipo, nome)).toBe('aplicacao');
+  });
+  it('o reenvio do recusado leva o prefixo de novo: a aplicação e a guia do comprovante', () => {
+    const aplicacao = nomeComPrefixo(prefixoDoReenvio('extrato', 'Aplicação - a.pdf'), 'novo.pdf');
+    expect(documentoDoEnvio('extrato', aplicacao)).toBe('aplicacao');
+    const comprovante = nomeComPrefixo(prefixoDoReenvio('comprovante', 'Comprovante DARF INSS 10-2026 - a.pdf'), 'novo.pdf');
+    expect(guiaDoComprovante(comprovante)).toEqual({ tipo: 'DARF', tributo: 'INSS', competencia: '2026-10' });
+    expect(prefixoDoReenvio('extrato', 'Aplicaçãoextrato.pdf')).toBe('Aplicação - ');
+    expect(prefixoDoReenvio('extrato', 'Aplicações.pdf')).toBe('');
+    expect(prefixoDoReenvio('extrato', 'sicoob.pdf')).toBe('');
+    expect(prefixoDoReenvio('comprovante', 'pix.pdf')).toBe('');
+    expect(prefixoDoReenvio('nota', 'Aplicação - a.pdf')).toBe('');
   });
 });

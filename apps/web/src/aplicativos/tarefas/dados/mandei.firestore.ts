@@ -4,7 +4,7 @@
 //   - ticketsLinks/{codigo}: o formulário de cada link (o DocDoLink do core, com o validoAte como data do banco: a regra
 //     compara com a hora do servidor). A equipe cria e fecha; o cliente marca que abriu e manda as respostas e os arquivos;
 //   - solicitacoesEmail: o pedido do e-mail com o link (tipo 'mandei'); o robô (robo/mandei.js) manda pela caixa do setor
-//     de quem pediu e marca no ticket quando enviou (ou o erro);
+//     de quem pediu e marca no ticket quando enviou (ou o erro); ticket sem e-mail e com WhatsApp: o pedido vai sem `para`;
 //   - enviosSecretario (só leitura, com o ticket): o andamento dos arquivos que o cliente anexou (o robô grava no Drive).
 // A tela vê o ticket já com o que o cliente fez (mandei.ticketComOsLinks). Sem fetch: só o Firestore.
 import { mandei as m, type entregas } from '@nads/core';
@@ -95,7 +95,8 @@ export function criarMandeiFirestore(codigoNovo: () => string, quem: () => entre
    */
   function pedidoDoEmail(t: m.Ticket, link: m.LinkDoTicket): { id: string; pedir: () => Promise<void> } {
     const para = t.para.email.trim().toLowerCase();
-    if (!para) return { id: '', pedir: async () => undefined };
+    // sem e-mail, o link vai só pelo WhatsApp (o robô lê o número do ticket); sem os dois, não há o que pedir
+    if (!para && !t.para.whatsapp?.trim()) return { id: '', pedir: async () => undefined };
     const ref = doc(collection(db, 'solicitacoesEmail'));
     const q = quem();
     const { assunto, corpo } = m.emailDoLink(t, link, FORMULARIO + link.codigo);

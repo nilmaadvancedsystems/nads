@@ -222,7 +222,7 @@ function Area() {
                       {vm.haParaMarcar && <button type="button" className="btn btn-ghost" onClick={vm.marcarLidas}>Marcar como lidas</button>}
                     </div>
                     {vm.avisos.length ? vm.avisos.map(n => (
-                      <button key={n.id} type="button" className={'cli-aviso-item' + (vm.lida(n.id) ? ' lida' : '')} onClick={() => { fecharMenu(); if (n.confirmarEntrega) { void vm.confirmarEntrega(n.confirmarEntrega, n.texto.split(':')[0]); } else if (n.comunicado) { vm.marcarLida(n.id); vm.abrirComunicado(n.comunicado); } else if (n.pendencia) { const p = n.pendencia; void abrirPendencia(p, n.texto).then(sem => { if (sem) void vm.marcarSemMovimento(p.competencia, p.mes); }); } else if (n.enviar) abrirEnvioDoTipo(n.enviar); else vm.abrirAviso(n); }}>
+                      <button key={n.id} type="button" className={'cli-aviso-item' + (vm.lida(n.id) ? ' lida' : '')} onClick={() => { fecharMenu(); if (n.confirmarEntrega) { void vm.confirmarEntrega(n.confirmarEntrega, n.texto.split(':')[0]); } else if (n.comunicado) { vm.marcarLida(n.id); vm.abrirComunicado(n.comunicado); } else if (n.pendencia) { const p = n.pendencia; void abrirPendencia(p, n.texto).then(sem => { if (sem) void vm.marcarSemMovimento(p.competencia, p.mes); }); } else if (n.enviar) abrirEnvioDoTipo(n.enviar, n.prefixo); else vm.abrirAviso(n); }}>
                         <span className={'cli-notif-ico t-' + n.tom} aria-hidden="true"><Icone nome={n.icone} width={16} height={16} /></span>
                         <span className="cli-notif-txt"><b>{n.titulo}</b><span>{n.texto}</span></span>
                         <Icone nome="chevronRight" width={16} height={16} className="cli-notif-seta" />
@@ -279,7 +279,9 @@ function Area() {
               {vm.aba === 'documentos' && <Documentos key={chaveDaTela} {...daCasca} />}
               {vm.aba === 'guias' && <Guias key={chaveDaTela} {...daCasca} />}
               {vm.aba === 'dp' && <DepartamentoPessoal key={chaveDaTela} {...daCasca} />}
-              {vm.aba === 'chamados' && <Chamados key={chaveDaTela} {...daCasca} />}
+              {/* não é recriada a cada navegação (o rascunho de uma nova solicitação se perderia): só ao trocar de empresa; a
+                  solicitação pedida abre dentro dela (useChamados) */}
+              {vm.aba === 'chamados' && <Chamados key={vm.token} {...daCasca} />}
               {vm.aba === 'faturamento' && <Faturamento {...daCasca} />}
               {vm.aba === 'empresa' && <Empresa {...daCasca} />}
               {vm.aba === 'contato' && <Contato {...daCasca} contato={c} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}

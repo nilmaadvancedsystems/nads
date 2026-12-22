@@ -17,11 +17,11 @@ export function useJanelaDeEnvio(props: DaCasca): () => void {
 }
 
 /** A mesma janela, já no tipo do documento que falta (o aviso "Falta mandar" do sino) (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino"). */
-export function useJanelaDeEnvioDoTipo(props: DaCasca): (tipo: ac.TipoDeEnvio) => void {
+export function useJanelaDeEnvioDoTipo(props: DaCasca): (tipo: ac.TipoDeEnvio, prefixo?: string) => void {
   const { modal } = useRetorno();
-  return tipo => void modal({
+  return (tipo, prefixo) => void modal({
     titulo: 'Enviar documento', texto: 'O escritório está esperando este documento.',
-    corpo: <div className="cli-app cli-janela cli-janela-envio"><Enviar {...props} inicial={{ tipo }} /></div>,
+    corpo: <div className="cli-app cli-janela cli-janela-envio"><Enviar {...props} inicial={{ tipo, ...(prefixo ? { prefixo } : {}) }} /></div>,
     botoes: [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }],
   });
 }

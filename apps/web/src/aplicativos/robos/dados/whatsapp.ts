@@ -48,7 +48,7 @@ export interface RepoWhatsapp {
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
   responder(c: r.ConversaNaTela, texto: string, por: string, arquivo?: ArquivoDaConversa, mais?: MaisDaResposta): Promise<'feito' | 'na-fila'>;
   /** reagir, apagar, editar e marcar como lida */
-  agir(conversa: string, acao: r.AcaoNaConversa, por: string): Promise<void>;
+  agir(conversa: string, acao: r.AcaoNaConversa, por: string): Promise<'feito' | 'na-fila'>;
   /** registra o contato; conversa = a que já existe com esse número ('' = nenhuma) */
   salvarContato(c: r.ContatoDoWhatsapp, conversa: string, por: string): Promise<void>;
   /** os contatos registrados no nads */
@@ -190,6 +190,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };
       });
       for (const g of ouvintesDasConversas) g();
+      return 'feito';
     },
     async salvarContato(c, id) {
       r.contatoParaGravar(c, { nome: 'exemplo', uid: 'exemplo' }, '');

@@ -120,6 +120,7 @@ function Detalhe({ vm }: { vm: VM }) {
         <p className="hint" style={{ margin: 0 }}>
           Para {d.para} · enviado por {d.por} em {d.criado} · {d.origem} · <span className={SELO[d.situacao]}>{d.rotulo}</span>
         </p>
+        {d.erroDoEmail && <Alerta titulo="O link não saiu" texto={d.erroDoEmail} />}
         {d.situacao === 'ligar' && <Alerta titulo="Ligue para o cliente" texto="O 2º link venceu sem nenhum arquivo." />}
         <div className="table-wrap">
           <table className="table-compact">
@@ -165,7 +166,7 @@ function Detalhe({ vm }: { vm: VM }) {
         <div className="table-wrap">
           <table className="table-compact">
             <thead><tr><th>Link</th><th>Enviado</th><th>Aberto pelo cliente</th><th>Vale até</th></tr></thead>
-            <tbody>{d.links.map((l, i) => <tr key={i}><td>{l.numero}</td><td>{l.enviado}</td><td>{l.aberto}</td><td>{l.vence}</td></tr>)}</tbody>
+            <tbody>{d.links.map((l, i) => <tr key={i}><td>{l.numero}</td><td className="wrap">{l.enviado}{l.erro && <span className="hint" style={{ display: 'block' }}>{l.erro}</span>}</td><td>{l.aberto}</td><td>{l.vence}</td></tr>)}</tbody>
           </table>
         </div>
         <div className="mandei-rodape">

@@ -4,7 +4,7 @@
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, session, shell, Tray, WebContentsView } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { claroOuEscuro, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, lugarNaTela } = require('./fila');
+const { claroOuEscuro, Fila, Calado, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
 const SITE = TESTE || 'https://nads.nilmacontabilidade.com';
@@ -23,7 +23,8 @@ let nads = null, semInternet = false, fundo = '#111114', esperandoN = 0;
 const BARRA = 36;
 /** o cabeçalho do nads no lugar da nossa barra (o site novo pede pela ponte); null = a nossa */
 let topo = null, relogioDoTopo = 0;
-let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now(), caladoAte = 0;
+let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now();
+const calado = new Calado();
 const fila = new Fila(() => desenhar());
 
 function abrirJanela() {
@@ -123,7 +124,7 @@ function criarJanela(aparecer) {
   });
   w.on('did-navigate-in-page', mudarBarra);
   // o que pesa sai (o dono, 22/12/2026: "ta travando mto"): ver LEVE
-  w.on('dom-ready', () => { void w.insertCSS(LEVE, { cssOrigin: 'user' }).catch(() => {}); });
+  w.on('dom-ready', () => { void w.insertCSS(LEVE, { cssOrigin: 'user' }).catch(() => {}); avisarOSite(); });
   w.on('render-process-gone', () => setTimeout(() => w.reload(), 3000));
   // a página nova não conhece os avisos da anterior: ela manda os dela
   w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); } });
@@ -151,7 +152,7 @@ function criarCartoes() {
 }
 function desenhar() {
   if (!cartoes || cartoes.isDestroyed()) return;
-  const vistos = Date.now() < caladoAte ? [] : fila.visiveis();
+  const vistos = calado.ligado() ? [] : fila.visiveis();
   cartoes.webContents.send('desenhar', { cartoes: vistos, mais: Math.max(0, fila.quantos() - vistos.length) });
   if (!vistos.length) cartoes.hide();
 }
@@ -166,7 +167,7 @@ function arrumar(altura) {
 const doSite = e => nads && e.sender === nads.webContents && e.senderFrame === nads.webContents.mainFrame && nosso(e.senderFrame.url);
 const daBarra = e => janela && e.sender === janela.webContents;
 const dosCartoes = e => cartoes && e.sender === cartoes.webContents;
-ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && Date.now() >= caladoAte) janela.flashFrame(true); });
+ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && !calado.ligado()) janela.flashFrame(true); });
 ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) { fila.soEstas(ids.map(String)); contar(ids.length); } });
 ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); } });
 ipcMain.on('topo', (e, t) => {
@@ -180,7 +181,7 @@ ipcMain.on('fechar-todas', e => { if (doSite(e)) fila.limpar(); });
 const esperando = new Map();
 let pedidoN = 0;
 ipcMain.on('resultado', (e, id, motivo) => { if (doSite(e)) { esperando.get(id)?.(String(motivo || '')); esperando.delete(id); } });
-/** pede ao site; sem resposta em 30 s, avisa que não sabe se foi */
+/** pede ao site; sem resposta no limite, avisa que não sabe se foi */
 const pedirAoSite = (pedido, limite = 30000) => new Promise(ok => {
   const id = ++pedidoN, relogio = setTimeout(() => { esperando.delete(id); ok('O nads não respondeu. Confira na conversa antes de mandar de novo.'); }, limite);
   esperando.set(id, m => { clearTimeout(relogio); ok(m); });
@@ -194,15 +195,16 @@ ipcMain.handle('agir', async (e, p) => {
   if (p.acao === 'lembrar') { fila.lembrar(conversa); return ''; }
   if (p.acao === 'responder') {
     if (!texto) return '';
-    const motivo = await pedirAoSite({ acao: 'responder', conversa, texto });
+    // o site espera o robô por 60 s antes de dizer "está na fila": aqui um pouco mais, para a resposta dele chegar
+    const motivo = await pedirAoSite({ acao: 'responder', conversa, texto }, 70000);
     if (!motivo) fila.tirar(conversa);
-    return motivo;
+    return motivo && textoDaFalha(motivo);
   }
   if (p.acao === 'ia') {
     // a IA leva uns segundos: o cartão sai já e só volta se ela não conseguir
     const era = fila.itens.get(conversa);
     fila.tirar(conversa);
-    void pedirAoSite({ acao: 'ia', conversa }, 240000).then(motivo => { if (motivo) fila.devolver(era, 'A IA não respondeu: ' + motivo); });
+    void pedirAoSite({ acao: 'ia', conversa }, 240000).then(motivo => { if (motivo) fila.devolver(era, textoDaFalha(motivo, 'A IA não respondeu: ')); });
     return '';
   }
   if (p.acao !== 'abrir' && p.acao !== 'aceitar') return '';
@@ -234,12 +236,16 @@ const baixando = new Set(), vivos = new Set();
 
 // ---------- o ícone perto do relógio ----------
 const comOWindows = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
+/** diz ao site se é para ficar calado (o toque é dele); vale também para a página que acabou de carregar */
+const avisarOSite = () => { if (nads && !nads.webContents.isDestroyed()) nads.webContents.send('calado', calado.ate); };
+/** ligou, desligou ou a hora acabou: os cartões (guardados enquanto calado), o menu e o site */
+function mudouOCalado() { desenhar(); menuDaBandeja(); avisarOSite(); }
 function menuDaBandeja() {
   bandeja.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir o NADS', click: abrirJanela },
     { label: 'Recarregar', click: () => { NAVEGAR.recarregar(nads.webContents); abrirJanela(); } },
     { type: 'separator' },
-    { label: 'Não avisar por 1 hora', type: 'checkbox', checked: Date.now() < caladoAte, click: () => { caladoAte = Date.now() < caladoAte ? 0 : Date.now() + 3600000; desenhar(); menuDaBandeja(); } },
+    { label: 'Não avisar por 1 hora', type: 'checkbox', checked: calado.ligado(), click: () => { calado.alternar(); mudouOCalado(); } },
     ...(app.isPackaged ? [{ label: 'Abrir junto com o Windows', type: 'checkbox', checked: comOWindows(), click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }); menuDaBandeja(); } }] : []),
     { type: 'separator' },
     { label: 'Sair', click: () => { saindo = true; app.quit(); } },
@@ -279,7 +285,7 @@ else {
     criarJanela(!process.argv.includes('--escondido'));
     criarBandeja();
     screen.on('display-metrics-changed', desenhar);
-    setInterval(() => fila.acordar(), 15000);
+    setInterval(() => { fila.acordar(); if (calado.acabou()) mudouOCalado(); }, 15000);
     if (!TESTE) { void conferirVersao(); setInterval(() => void conferirVersao(), 1800000); }
   });
 }

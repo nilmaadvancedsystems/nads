@@ -47,7 +47,7 @@ export function NovoTicket({ aoFechar, aoCriar }: { aoFechar: () => void; aoCria
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="nt-email">E-mail</label>
             <input id="nt-email" type="email" value={vm.email} placeholder="O do Cadastro da empresa" onChange={e => vm.setEmail(e.target.value)} />
-            {vm.whatsapp && <span className="hint">E o WhatsApp {vm.whatsapp}</span>}
+            {vm.whatsapp && <span className="hint">{vm.email.trim() ? 'E o WhatsApp ' + vm.whatsapp : 'Sem e-mail, o link vai só pelo WhatsApp ' + vm.whatsapp}</span>}
           </div>
         </div>
         <div className="field" style={{ margin: 0 }}>
