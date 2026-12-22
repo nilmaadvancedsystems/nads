@@ -67,7 +67,7 @@ export function useFeedbacks() {
     fecharAberto: () => setAberto(''),
     /** a imagem aberta em tamanho grande */
     aberta, setAberta,
-    marcar: (id: string, status: SituacaoDoFeedback) => void repo.marcar(id, status),
+    marcar: (id: string, status: SituacaoDoFeedback) => { repo.marcar(id, status).catch((e: unknown) => toast('Não consegui marcar: ' + (e instanceof Error ? e.message : String(e)))); },
     /** a quem dá para delegar (a função de desenvolvedor), com a foto */
     desenvolvedores: desenvolvedores.map(p => ({ ...p, foto: String(docs[p.uid]?.fotoPerfil || '') || null, iniciais: usuarios.iniciais(p.nome) })),
     /** passa a solicitação a quem tem a função de desenvolvedor: grava quem, quem passou e quando */

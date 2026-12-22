@@ -18,9 +18,11 @@ export function useConversas(por: string) {
   const [todas, setLista] = useState<r.ConversaNaTela[] | null>(null);
   const [erro, setErro] = useState('');
   const [abertaId, setAbertaId] = useState('');
-  const [texto, setTexto] = useState('');
+  // o rascunho é de cada conversa (e o aviso também): o que foi digitado para um cliente não vai para o outro
+  const [textos, setTextos] = useState<Record<string, string>>({});
+  const texto = textos[abertaId] || '';
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useState<{ id: string; ok: boolean; texto: string } | null>(null);
 
   // cada um só vê as suas (10/12/2026); todas, só quem responde todos
   useEffect(() => repo.ouvirRecentes(r.respondeTodos(por) ? null : por, 40, l => { setLista(l); setErro(''); }, setErro), [repo, por]);
@@ -31,14 +33,15 @@ export function useConversas(por: string) {
 
   async function responder() {
     if (!aberta || enviando) return;
+    const id = aberta.id;
     setEnviando(true);
     setAviso(null);
     try {
       const r2 = await repo.responder(aberta, texto, por);
-      setTexto('');
-      setAviso({ ok: true, texto: r2 === 'feito' ? 'Mandou pelo WhatsApp do robô.' : 'Na fila do robô: ele ainda não pegou (o robô da nuvem está ligado?).' });
+      setTextos(t => ({ ...t, [id]: '' }));
+      setAviso({ id, ok: true, texto: r2 === 'feito' ? 'Mandou pelo WhatsApp do robô.' : 'Na fila do robô: ele ainda não pegou (o robô da nuvem está ligado?).' });
     } catch (e) {
-      setAviso({ ok: false, texto: mensagemDe(e) });
+      setAviso({ id, ok: false, texto: mensagemDe(e) });
     } finally {
       setEnviando(false);
     }
@@ -59,9 +62,9 @@ export function useConversas(por: string) {
       empresa: aberta.empresa, numero: aberta.numeroFormatado,
       mensagens: aberta.mensagens.map((m, i) => ({ chave: i + '|' + m.em, de: m.de, quem: m.de === 'equipe' && m.por ? m.por : QUEM[m.de], texto: m.texto, quando: hora(m.em) })),
     } : null,
-    texto, escrever: (v: string) => setTexto(v.slice(0, 3000)),
+    texto, escrever: (v: string) => setTextos(t => ({ ...t, [abertaId]: v.slice(0, 3000) })),
     pode: !!aberta && !!texto.trim() && !enviando,
-    enviando, aviso,
+    enviando, aviso: aviso && aviso.id === abertaId ? aviso : null,
     responder: () => { void responder(); },
   };
 }

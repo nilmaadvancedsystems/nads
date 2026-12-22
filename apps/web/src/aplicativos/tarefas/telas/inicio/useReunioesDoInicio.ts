@@ -45,7 +45,7 @@ export function useReunioesDoInicio() {
   const { carregadas, reunioes } = repo.lista();
   const visiveis = r.ordenar(reunioes.filter(x => r.ve(x, uid, aprova)), agora);
   const erro = (titulo: string) => (e: unknown) => aviso({ tom: 'erro', titulo, texto: e instanceof Error ? e.message : String(e) });
-  const fazer = (titulo: string, f: () => Promise<void>, ok?: string) => f().then(() => { if (ok) toast(ok); }).catch(erro(titulo));
+  const fazer = (titulo: string, f: () => Promise<void>, ok?: string): Promise<boolean> => f().then(() => { if (ok) toast(ok); return true; }).catch((e: unknown) => { erro(titulo)(e); return false; });
   const item = (x: tarefas.reunioes.Reuniao) => {
     const status = r.statusDaReuniao(x, agora);
     return {

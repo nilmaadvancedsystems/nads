@@ -10,7 +10,7 @@ import { useDrive } from '../../../creditor/dados/repo';
 import { aceitarExtrato, lerExtratos, mesDaTransacao, rotuloDoMes, type FalhaArquivo } from '../../casca/lerExtratos';
 import type { SituacaoDoMes } from './GradeDeMeses';
 import { comExtratosDeTeste } from '../../casca/dadosDeTeste';
-import { useSessao, type ArquivoExtrato } from '../../casca/sessao';
+import { semConciliacao, useSessao, type ArquivoExtrato } from '../../casca/sessao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 
@@ -57,13 +57,26 @@ export function useExtratosDasBandeiras() {
     setLendo(b + '|' + mes);
     const rotulo = cz.bandeira(b).rotulo;
     const andamento = s.acompanhar('Lendo o extrato da ' + rotulo + ' de ' + rotuloDoMes(mes), arquivos[0].name, 5);
-    const { lidos, erros } = await lerExtratos(arquivos, comPdf, andamento, mes);
+    const { lidos: inteiros, erros } = await lerExtratos(arquivos, comPdf, andamento, mes);
+    // no mês, só os lançamentos dele (como nas planilhas de vendas): o extrato do período inteiro, solto em dois meses, não conta em dobro
+    const lidos: ArquivoExtrato[] = [];
+    for (const a of inteiros) {
+      const transacoes = a.transacoes.filter(t => mesDaTransacao(t) === mes);
+      if (transacoes.length) lidos.push({ ...a, transacoes });
+      else erros.push({ nome: a.nome, motivo: 'nenhum lançamento de ' + rotuloDoMes(mes) + ' nesse extrato.' });
+    }
     setLendo(null);
     setFalhas(erros);
     if (!lidos.length) { andamento.desistir(); return; }
     s.mudar(e => {
       const d = e.dados[b] || { arquivos: [], conta: '' };
-      return { ...e, resultado: null, dados: { ...e.dados, [b]: { ...d, arquivos: [...d.arquivos, ...lidos] } } };
+      // troca o que o mês já tinha; do arquivo sem mês (o de teste, de vários meses), saem só os lançamentos deste
+      const ficam = d.arquivos.flatMap(a => {
+        if (a.mes) return a.mes === mes ? [] : [a];
+        const transacoes = a.transacoes.filter(t => mesDaTransacao(t) !== mes);
+        return transacoes.length ? [{ ...a, transacoes }] : [];
+      });
+      return semConciliacao({ ...e, dados: { ...e.dados, [b]: { ...d, arquivos: [...ficam, ...lidos] } } }, s.doCadastro);
     });
     andamento.terminar(lidos.length === 1 ? 'Extrato lido' : lidos.length + ' extratos lidos', lidos.reduce((t, a) => t + a.transacoes.length, 0).toLocaleString('pt-BR') + ' lançamentos');
     const porNome = new Map(arquivos.map(f => [f.name, f]));
@@ -75,14 +88,14 @@ export function useExtratosDasBandeiras() {
     const ids = new Set(arquivosDo(b, mes).map(a => a.id));
     s.mudar(e => {
       const d = e.dados[b];
-      return d ? { ...e, resultado: null, dados: { ...e.dados, [b]: { ...d, arquivos: d.arquivos.filter(a => !ids.has(a.id)) } } } : e;
+      return d ? semConciliacao({ ...e, dados: { ...e.dados, [b]: { ...d, arquivos: d.arquivos.filter(a => !ids.has(a.id)) } } }, s.doCadastro) : e;
     });
   }
 
   // o ⚡ do modo desenvolvedor: os extratos de teste de todas as bandeiras, ou tudo até os Totais
   const tudo = useTudoDeTeste('totais');
   useTesteDaTela([
-    { id: 'todos', rotulo: 'Extratos de teste em todas as bandeiras', fazer: () => s.mudar(e => comExtratosDeTeste(e, s.meses)) },
+    { id: 'todos', rotulo: 'Extratos de teste em todas as bandeiras', fazer: () => s.mudar(e => semConciliacao(comExtratosDeTeste(e, s.meses), s.doCadastro)) },
     tudo,
   ]);
 

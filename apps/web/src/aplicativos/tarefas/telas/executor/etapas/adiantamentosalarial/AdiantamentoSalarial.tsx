@@ -63,7 +63,7 @@ export function AdiantamentoSalarial() {
                 </button>
               ) : (
                 <>
-                  {!vm.contaAdiantamento && (
+                  {vm.pedirContaAdiantamento && (
                     <input type="text" inputMode="numeric" placeholder="Conta do adiantamento" aria-label="Conta do adiantamento (débito)" title="O código da conta do Adiantamento salarial (débito)"
                       value={vm.contaAdiantamento} onChange={e => vm.digitarContaAdiantamento(e.target.value)} style={{ width: 180 }} />
                   )}

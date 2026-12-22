@@ -79,19 +79,19 @@ export function SiegDaEtapa({ tipo, codigo, competencia }: { tipo: 'contagem' | 
             <p className="fraco sieg-quando">Contadas no SIEG em {vm.contagem.quando}.</p>
             {/* contar de novo, na hora (07/10/2026: "tem como ter um botão para puxar na hora?") */}
             <div className="sieg-acoes">
-              <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar de novo</BotaoAcao>
+              <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar de novo</BotaoAcao>
               {/* o formato do .zip (11/11/2026): XML, PDF ou os dois */}
               <Segmentado valor={vm.formato} onMudar={vm.escolherFormato} opcoes={vm.formatos} />
-              <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
+              <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
             </div>
           </div>
         ) : (
           <div className="sieg-acoes">
             <p className="fraco" style={{ margin: 0, flex: 1 }}>O SIEG ainda não contou as notas deste mês (a contagem roda de madrugada).</p>
-            <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar agora</BotaoAcao>
+            <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar agora</BotaoAcao>
             {/* o formato do .zip (11/11/2026): XML, PDF ou os dois */}
               <Segmentado valor={vm.formato} onMudar={vm.escolherFormato} opcoes={vm.formatos} />
-              <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
+              <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
           </div>
         )}
         {vm.erroDaContagem && <p className="fraco sieg-aviso"><Icone nome="alert" />A contagem não deu certo: {vm.erroDaContagem}</p>}
@@ -170,7 +170,7 @@ export function SiegDaEtapa({ tipo, codigo, competencia }: { tipo: 'contagem' | 
           ) : vm.saidasCarregadas ? <p className="fraco">As saídas deste mês ainda não foram baixadas do SIEG.</p> : <Esqueleto linhas={2} />}
           {vm.pedido?.status === 'erro' && <p className="sieg-aviso"><Icone nome="alert" />O robô não conseguiu: {vm.pedido.erro}</p>}
           <div className="sieg-acoes">
-            <button type="button" className="btn btn-outline" disabled={vm.pedindo || !!vm.desligado} onClick={() => void vm.baixar()}>
+            <button type="button" className="btn btn-outline" disabled={vm.pedindo || !!vm.desligado} title={vm.desligado || undefined} onClick={() => void vm.baixar()}>
               {vm.pedindo ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="download" />}
               {vm.pedindo ? (vm.pedido?.andamento || 'Baixando do SIEG…') : vm.saidas ? 'Atualizar do SIEG' : 'Baixar as saídas do SIEG'}
             </button>

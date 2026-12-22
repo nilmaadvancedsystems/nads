@@ -6,7 +6,7 @@
 // (o pedido vai num link novo, num e-mail só); a nota interna (o cliente não vê) e o histórico do ticket.
 import { mandei as m } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useOperador } from '../../casca/operador';
 import { arquivoParaBaixar, criarTicketDeTeste, gerarSegundoLink, gravarTicket, mandeiNoExemplo, pedirDeNovoAoCliente, resolverTicket, ROTULO_DA_SIMULACAO, simular, urlDoLink, useTicketsDoMandei, type SimulacaoDoMandei } from '../../dados/mandei';
@@ -53,6 +53,10 @@ export function useMandei(pagina: 'meus' | 'central') {
   const [pedidos, setPedidos] = useState<Record<string, string>>({});
   const [nota, setNota] = useState('');
   const [novo, setNovo] = useState(false);
+  // enquanto grava, o botão trava (o segundo clique mandaria outro link ou guardaria a nota de novo)
+  const [mandandoPedidos, setMandandoPedidos] = useState(false);
+  const mandandoRef = useRef(false);
+  const [guardandoNota, setGuardandoNota] = useState(false);
   const setAberto = (f: string | null | ((a: string | null) => string | null)) => { setAbertoDaVez(f); setPedidos({}); setNota(''); };
 
   // o 1º link vencido sem arquivo: o 2º sai sozinho (pela tela de quem mandou o ticket)
@@ -144,27 +148,31 @@ export function useMandei(pagina: 'meus' | 'central') {
     // a revisão de cada resposta (11/11/2026)
     aceitar: (chaves: string[]) => {
       if (!t || !op || !chaves.length) return;
-      void gravarTicket(m.aceitar(t, chaves, op.nome, new Date())).catch(falhou('Não deu para aceitar'));
-      toast(chaves.length === 1 ? 'Resposta aceita' : chaves.length + ' respostas aceitas');
+      void gravarTicket(m.aceitar(t, chaves, op.nome, new Date())).then(() => toast(chaves.length === 1 ? 'Resposta aceita' : chaves.length + ' respostas aceitas'), falhou('Não deu para aceitar'));
     },
     /** marca (ou desmarca) a resposta para pedir de novo; o motivo se escreve embaixo dela */
     marcarPedido: (chave: string) => setPedidos(p => { const n = { ...p }; if (chave in n) delete n[chave]; else n[chave] = ''; return n; }),
     escreverMotivo: (chave: string, motivo: string) => setPedidos(p => ({ ...p, [chave]: motivo })),
     mandarPedidos: () => {
-      if (!t || !op) return;
+      if (!t || !op || mandandoRef.current) return;
       const lista = Object.entries(pedidos).map(([chave, motivo]) => ({ chave, motivo }));
       if (!lista.length || lista.some(x => !x.motivo.trim())) { aviso({ tom: 'erro', titulo: 'Falta o motivo', texto: 'Escreva o motivo de cada resposta pedida de novo: é o que o cliente lê.' }); return; }
+      mandandoRef.current = true; setMandandoPedidos(true);
       void pedirDeNovoAoCliente(t, lista, op.nome).then(n => {
         if (n === t) return;
         setPedidos({});
         aviso({ tom: 'ok', titulo: m.rotuloDoNumero(t.numero) + ': pedido mandado', texto: (lista.length === 1 ? '1 resposta volta' : lista.length + ' respostas voltam') + ' ao cliente, num link novo que vale até ' + data(m.linkAtual(n).validoAte) });
-      }, falhou('Não deu para pedir de novo'));
+      }, falhou('Não deu para pedir de novo')).finally(() => { mandandoRef.current = false; setMandandoPedidos(false); });
     },
+    mandandoPedidos,
     nota, setNota,
+    guardandoNota,
     guardarNota: () => {
-      if (!t || !op || !nota.trim()) return;
-      void gravarTicket(m.comNota(t, nota, op.nome, new Date())).catch(falhou('Não deu para guardar a nota'));
-      setNota('');
+      if (guardandoNota || !t || !op || !nota.trim()) return;
+      const escrita = nota;
+      setGuardandoNota(true);
+      // o campo só limpa depois de gravar (e se a pessoa não escreveu outra coisa nele)
+      void gravarTicket(m.comNota(t, escrita, op.nome, new Date())).then(() => setNota(n => (n === escrita ? '' : n)), falhou('Não deu para guardar a nota')).finally(() => setGuardandoNota(false));
     },
     // o ticket avulso, a partir de um modelo (11/11/2026)
     novo, abrirNovo: () => { setNovo(true); setAberto(null); }, fecharNovo: () => setNovo(false),

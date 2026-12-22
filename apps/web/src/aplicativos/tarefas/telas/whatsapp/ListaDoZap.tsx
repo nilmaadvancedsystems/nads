@@ -12,7 +12,8 @@ export function ListaDoZap({ vm, id, fechar }: { vm: VmDosClientes; /** '' = lis
   const [busca, setBusca] = useState('');
   const idNome = useId();
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); };
+    // com a confirmação do apagar aberta, o Esc é dela
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-overlay')) fechar(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [fechar]);
@@ -36,7 +37,7 @@ export function ListaDoZap({ vm, id, fechar }: { vm: VmDosClientes; /** '' = lis
           ))}
         </div>
         <footer>
-          {atual && <button type="button" className="zap-cancelar zap-perigo" onClick={() => { vm.apagarLista(id); fechar(); }}>Apagar lista</button>}
+          {atual && <button type="button" className="zap-cancelar zap-perigo" onClick={() => { void vm.apagarLista(id).then(ok => { if (ok) fechar(); }); }}>Apagar lista</button>}
           <button type="submit" className="zap-salvar" disabled={!nome.trim()}>Salvar</button>
         </footer>
       </form>

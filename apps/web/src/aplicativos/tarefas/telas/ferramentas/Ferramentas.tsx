@@ -55,15 +55,15 @@ function Andamento({ vm }: { vm: Vm }) {
 }
 
 /** O arquivo escolhido, no alto da área principal: o ícone, o nome, as páginas e o tamanho, e o Trocar. */
-function ArquivoEscolhido({ nome, detalhe, id, aceitar, onTrocar }: { nome: string; detalhe: string; id: string; aceitar: string; onTrocar: (fs: File[]) => void }) {
+function ArquivoEscolhido({ nome, detalhe, id, aceitar, onTrocar, desabilitado }: { nome: string; detalhe: string; id: string; aceitar: string; onTrocar: (fs: File[]) => void; desabilitado?: boolean }) {
   return (
     <>
       <div className="ferramentas-arquivo">
         <IconeDeArquivo formato={formatoPeloNome(nome)} tamanho={28} />
         <div><b title={nome}>{nome}</b><span className="hint">{detalhe}</span></div>
       </div>
-      <label className="btn btn-outline" htmlFor={id}><Icone nome="upload" />Trocar arquivo</label>
-      <CampoArquivo id={id} aceitar={aceitar} semCaixa onEscolher={f => f && onTrocar([f])} />
+      <label className="btn btn-outline" htmlFor={id} aria-disabled={desabilitado || undefined} style={desabilitado ? { opacity: .55, cursor: 'not-allowed' } : undefined}><Icone nome="upload" />Trocar arquivo</label>
+      <CampoArquivo id={id} aceitar={aceitar} semCaixa desabilitado={desabilitado} onEscolher={f => f && onTrocar([f])} />
     </>
   );
 }
@@ -80,7 +80,7 @@ function ComPdf({ vm }: { vm: Vm }) {
         desabilitada={vm.ocupado} onArquivos={fs => void vm.escolherPdf(fs)} />
     );
   }
-  const cabeca = <ArquivoEscolhido nome={p.arquivo.name} detalhe={plural(p.total, 'página', 'páginas') + ' · ' + vm.tamanhoDoPdf} id="ferramentas-pdf" aceitar=".pdf" onTrocar={fs => void vm.escolherPdf(fs)} />;
+  const cabeca = <ArquivoEscolhido nome={p.arquivo.name} detalhe={plural(p.total, 'página', 'páginas') + ' · ' + vm.tamanhoDoPdf} id="ferramentas-pdf" aceitar=".pdf" desabilitado={vm.ocupado} onTrocar={fs => void vm.escolherPdf(fs)} />;
   const corpo = {
     separar: { principal: <PaginasDoSeparar vm={vm} />, lado: <LadoDoSeparar vm={vm} /> },
     paginas: { principal: <PaginasDoGirar vm={vm} />, lado: <LadoDoGirar vm={vm} /> },
@@ -499,7 +499,7 @@ function Planilha({ vm }: { vm: Vm }) {
   return (
     <SoltarArquivos aceitar={aceitar} onArquivos={vm.escolherPlanilha}>
       <Corpo lado={lado}
-        cabeca={<ArquivoEscolhido nome={vm.planilha.name} detalhe={ferramentas.arquivos.tamanhoLegivel(vm.planilha.size)} id="ferramentas-planilha" aceitar={aceitar} onTrocar={vm.escolherPlanilha} />}
+        cabeca={<ArquivoEscolhido nome={vm.planilha.name} detalhe={ferramentas.arquivos.tamanhoLegivel(vm.planilha.size)} id="ferramentas-planilha" aceitar={aceitar} desabilitado={vm.ocupado} onTrocar={vm.escolherPlanilha} />}
         principal={<Vazio icone="grade" titulo="Pronta para converter" texto="Escolha o formato ao lado e clique em Converter e baixar. Para trocar, solte outra planilha aqui." />} />
     </SoltarArquivos>
   );

@@ -83,7 +83,7 @@ const PASSOS: Base[] = [
   { id: 'folha', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="folha"]', alvo: '.cli-reg-folha', titulo: 'Os documentos da folha', icone: 'arquivo',
     texto: 'A folha, os recibos, as férias e as guias do mês, por tipo.',
     marcas: [{ alvo: '.cli-reg-folha .cli-baixar-tudo', texto: 'O mês inteiro num .zip' }, { alvo: '.cli-reg-folha .chip-f', texto: 'Troque o mês' }] },
-  { id: 'fat-mes', capitulo: 'Administrativo', aba: 'faturamento', alvo: '.cli-numeros-fat', titulo: 'O que você vendeu', icone: 'barChart',
+  { id: 'fat-mes', capitulo: 'Administrativo', aba: 'faturamento', alvo: '.cli-fat-numeros', titulo: 'O que você vendeu', icone: 'barChart',
     texto: 'O faturamento do mês pelas notas emitidas, comparado com o mês anterior. Embaixo, a venda dia a dia.' },
   { id: 'fat-topo', capitulo: 'Administrativo', aba: 'faturamento', alvo: '.cli-titulo-fat .cli-acoes', titulo: 'Outro mês ou a planilha', icone: 'calendar',
     texto: 'Troque o mês do painel ou baixe tudo numa planilha do Excel.' },

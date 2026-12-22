@@ -114,7 +114,13 @@ export function useEnviarVariosMeses(periodo: string[], jaTem: (conta: string, m
     if (!novos.length) return;
     setE(v => (v ? { ...v, lendo: v.lendo + novos.length } : v));
     for (const f of novos) {
-      const a = await ler(conta, f, deTeste);
+      let a: ArquivoDoEnvio;
+      try {
+        a = await ler(conta, f, deTeste);
+      } catch {
+        // o navegador não abriu o arquivo (movido, sem permissão, só na nuvem): os outros seguem
+        a = { chave: f.name + '|' + f.size + '|' + f.lastModified, arquivo: f, meses: [], doArquivo: [], escolherMes: false, marcado: false, bloqueado: true, avisos: [{ texto: 'Não consegui abrir o arquivo. Tente de novo.', tom: 'erro' }] };
+      }
       setE(v => (v && v.conta.id === conta.id ? { ...v, lendo: v.lendo - 1, arquivos: [...v.arquivos, a].sort((p, q) => (p.meses[0] || '9').localeCompare(q.meses[0] || '9')) } : v));
       if (naHora && a.marcado && !a.bloqueado && a.meses.length) entrar(conta.id, a);
     }

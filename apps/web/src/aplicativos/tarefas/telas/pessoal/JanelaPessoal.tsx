@@ -356,7 +356,7 @@ function ChaveDoWhatsapp() {
   const { ve, ligado, mudar } = useChaveDoWhatsapp();
   if (!ve) return null;
   return (
-    <ConfigLinha titulo="WhatsApp no balão" descricao="A aba WhatsApp do balão, o aviso de mensagem no canto e o número no botão. O módulo WhatsApp do menu continua.">
+    <ConfigLinha titulo="WhatsApp no balão" descricao="O botão do WhatsApp no canto da tela, com a janela das conversas, o aviso de mensagem e o número no botão. Desligado, o botão some.">
       <Interruptor ligado={ligado} onMudar={mudar} rotulo="WhatsApp no balão" />
     </ConfigLinha>
   );

@@ -182,7 +182,7 @@ function BuscaDoCliente({ vm }: { vm: Vm }) {
             </button></li>
           ))}
           {vm.oferecerNovo && (
-            <li><button type="button" role="option" aria-selected={vm.ativo === vm.achados.length} onClick={() => void vm.adicionarCliente()}>
+            <li><button type="button" role="option" aria-selected={vm.ativo === vm.achados.length} disabled={vm.adicionando} onClick={() => void vm.adicionarCliente()}>
               <span className="appx-feita-icone neutro"><Icone nome="plus" /></span>
               <span className="appx-linha-texto"><b>Adicionar novo cliente</b><small>"{vm.busca.trim()}"</small></span>
             </button></li>

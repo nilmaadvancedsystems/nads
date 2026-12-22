@@ -47,7 +47,7 @@ export function useImportarExtrato() {
   const importacoes = repo.importacoes();
   const plano = repo.plano();
   const cadastro = useCadastro(ESCRITORIO.nome, ESCRITORIO.codigo);
-  const { toast } = useRetorno();
+  const { toast, modal } = useRetorno();
   const navegar = useNavigate();
   const operador = useOperador().operador?.nome || '';
   // as contas bancárias da Nilma no Cadastro (as abertas)
@@ -169,10 +169,16 @@ export function useImportarExtrato() {
     })(),
     abrir: setAberta,
     fecharJanela: () => setAberta(null),
-    /** o primeiro clique pede a confirmação; o segundo desfaz */
+    /** pergunta antes; desfazendo = a que está saindo agora */
     desfazendo,
     async desfazer(id: string) {
-      if (desfazendo !== id) { setDesfazendo(id); return; }
+      if (desfazendo) return;
+      const i = importacoes.lista.find(x => x.id === id);
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Desfazer a importação?',
+        texto: (i ? i.banco + ' · ' + i.arquivo + '. ' : '') + 'Os lançamentos desta importação saem do Painel. Para voltar, importe o arquivo de novo.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desfazer', valor: true, variante: 'btn-danger' }] });
+      if (!ok) return;
+      setDesfazendo(id);
       try { await repo.desfazerImportacao(id); toast('Importação desfeita.'); setAberta(null); }
       catch (e) { toast('Não desfiz: ' + (e instanceof Error ? e.message : String(e))); }
       finally { setDesfazendo(null); }

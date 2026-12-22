@@ -23,9 +23,9 @@ export function EntrarComSenha({ token, nome }: { token: string; nome: string })
         </label>
         {vm.erro && <p className="cli-erro" role="alert">{vm.erro}</p>}
         {vm.aviso && <p className="cli-entrar-aviso" role="status"><Icone nome="envelope" width={16} height={16} />{vm.aviso}</p>}
-        <button type="submit" className="btn btn-primary" disabled={vm.ocupado}>{vm.ocupado ? 'Entrando…' : 'Entrar'}</button>
+        <button type="submit" className="btn btn-primary" disabled={vm.ocupado}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
       </form>
-      <button type="button" className="cli-link-mini" disabled={vm.ocupado} onClick={vm.criarSenha}>Primeiro acesso ou esqueceu? Criar ou trocar a senha</button>
+      <button type="button" className="cli-link-mini" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Mandando o e-mail…' : 'Primeiro acesso ou esqueceu? Criar ou trocar a senha'}</button>
       <p className="cli-entrar-dica">A senha é sua: o escritório não vê nem escolhe. Se ainda não tem acesso, peça ao escritório para incluir o seu e-mail.</p>
     </div>
   );

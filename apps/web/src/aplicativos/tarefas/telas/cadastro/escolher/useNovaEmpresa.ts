@@ -109,6 +109,7 @@ export function useNovaEmpresa(fechar: () => void) {
   const [feita, setFeita] = useState('');
 
   async function cadastrar() {
+    if (salvando) return;
     const n = nome.trim().toUpperCase();
     const cod = codigo.trim() ? Number(codigo.trim()) : null;
     const lista = [...empresas.EMPRESAS_COM_DP, ...empresasNovas()];

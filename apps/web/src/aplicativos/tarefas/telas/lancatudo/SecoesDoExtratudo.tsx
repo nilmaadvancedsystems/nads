@@ -146,10 +146,12 @@ export function ContasBancarias({ vm, trocarBanco, irPara }: { vm: Vm; trocarBan
 function ContaDaAplicacao({ vm }: { vm: Vm }) {
   const [valor, setValor] = useState(vm.contaDaAplicacao);
   useEffect(() => { setValor(vm.contaDaAplicacao); }, [vm.contaDaAplicacao]);
+  // cancelou a retirada: o campo volta para a conta
+  const sair = async () => { if (!(await vm.definirAplicacao(valor))) setValor(vm.contaDaAplicacao); };
   return (
     <span className="lt-aplicacao">
       <input type="text" inputMode="numeric" className="num" placeholder="código" value={valor} aria-label="Conta da aplicação automática"
-        onChange={e => setValor(e.target.value.replace(/\D/g, ''))} onBlur={() => vm.definirAplicacao(valor)} onKeyDown={e => { if (e.key === 'Enter') vm.definirAplicacao(valor); }} />
+        onChange={e => setValor(e.target.value.replace(/\D/g, ''))} onBlur={() => { void sair(); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       <span className="hint">{vm.contaDaAplicacao ? vm.nomeDaConta(vm.contaDaAplicacao) || 'fora do plano' : 'aplicações e resgates vão sozinhos para esta conta'}</span>
     </span>
   );

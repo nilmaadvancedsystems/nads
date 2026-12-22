@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { comExtratosDeTeste, notasDeTeste } from '../../casca/dadosDeTeste';
 import { lerVendasForaDaTela } from '../../casca/leitorForaDaTela';
 import { mesDaChave, rotuloDoMes, type FalhaArquivo } from '../../casca/lerExtratos';
-import { todasTransacoes, useSessao, type Estado, type PlanilhaDoSegmento } from '../../casca/sessao';
+import { semConciliacao, todasTransacoes, useSessao, type Estado, type PlanilhaDoSegmento } from '../../casca/sessao';
 import { useConcluirConciliacao } from '../../casca/useConcluirConciliacao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 import type { CelulaDoMes, SituacaoDoMes } from '../extratos/GradeDeMeses';
@@ -18,18 +18,11 @@ let proximoId = 1;
 /** As vendas de todas as planilhas viram as notas da conciliação (e os meses que ficam, contra o cartão). */
 export function comPlanilhas(e: Estado, planilhas: PlanilhaDoSegmento[]): Estado {
   const vendas = planilhas.flatMap(p => p.vendas);
-  if (!vendas.length) return { ...e, planilhas, vendas: null, mesesPermitidos: null, excluidos: [], resultado: null };
-  const meses = cz.contarMeses(vendas);
-  const mesesCartao = cz.contarMeses(todasTransacoes(e));
-  const { extras, comuns } = cz.compararMeses(mesesCartao, meses);
-  const chaves = new Set(meses.map(cz.chaveMes));
-  const permitidos = extras.length && comuns.length ? comuns : null;
-  return {
-    ...e, planilhas, resultado: null,
-    vendas: { nome: planilhas.map(p => p.nome).join(', '), tamanho: planilhas.reduce((t, p) => t + p.tamanho, 0), vendas, meses },
-    mesesPermitidos: permitidos,
-    excluidos: permitidos ? mesesCartao.filter(m => !chaves.has(cz.chaveMes(m))) : [],
-  };
+  // os segmentos só existem com o Cadastro (por isso o true)
+  return semConciliacao({
+    ...e, planilhas,
+    vendas: vendas.length ? { nome: planilhas.map(p => p.nome).join(', '), tamanho: planilhas.reduce((t, p) => t + p.tamanho, 0), vendas, meses: cz.contarMeses(vendas) } : null,
+  }, true);
 }
 
 export function useVendasPorSegmento() {

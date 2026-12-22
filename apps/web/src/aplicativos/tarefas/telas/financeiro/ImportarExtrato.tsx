@@ -55,8 +55,8 @@ function JanelaDoExtrato({ vm }: { vm: Vm }) {
           {a.linhas.length ? <TabelaDoExtrato linhas={a.linhas} /> : <p className="fraco">Nenhum lançamento novo nesta importação.</p>}
         </div>
         <div className="modal-actions">
-          <button type="button" className={'btn ' + (vm.desfazendo === a.id ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.desfazer(a.id)}>
-            {vm.desfazendo === a.id ? 'Confirmar: desfazer a importação' : 'Desfazer a importação'}
+          <button type="button" className="btn btn-outline" disabled={!!vm.desfazendo} onClick={() => void vm.desfazer(a.id)}>
+            {vm.desfazendo === a.id ? 'Desfazendo…' : 'Desfazer a importação'}
           </button>
           <button type="button" className="btn btn-primary" onClick={vm.fecharJanela}>Fechar</button>
         </div>

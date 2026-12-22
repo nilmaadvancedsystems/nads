@@ -71,6 +71,11 @@ export function useLoteDeBoletos() {
   const marcadasSoltas = todas.filter(l => marcadas.has(l.boleto.id) && apagavel(l));
   const marcaveis = linhas.filter(apagavel);
   const podeDisparar = temNivelDiretor(operador);
+  // as marcas continuam quando o filtro ou a busca mudam: a confirmação diz quantos boletos estão fora da tela
+  const avisoDosEscondidos = (vao: readonly LinhaDoLote[]) => {
+    const n = vao.filter(l => !linhas.includes(l)).length;
+    return n ? ` ${n} ${n === 1 ? 'deles não está' : 'deles não estão'} na tela agora, por causa do filtro ou da busca.` : '';
+  };
 
   /** os clientes do escritório com o CNPJ/CPF (o do Cadastro do nads, senão o do Entregas), para achar o dono do boleto */
   async function clientesDoEscritorio(): Promise<financeiro.ClienteParaOBoleto[]> {
@@ -259,7 +264,7 @@ export function useLoteDeBoletos() {
       const n = vao.length;
       const ok = await modal<boolean>({
         icone: 'lixeira', titulo: `Excluir ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
-        texto: `Os boletos e os PDFs saem do lote de ${financeiro.competenciaBr(competencia)}; para mandar, suba os PDFs de novo.`,
+        texto: `Os boletos e os PDFs saem do lote de ${financeiro.competenciaBr(competencia)}; para mandar, suba os PDFs de novo.` + avisoDosEscondidos(vao),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;
@@ -291,7 +296,7 @@ export function useLoteDeBoletos() {
       const soma = vao.reduce((t, l) => t + Math.round((l.boleto.valor ?? 0) * 100), 0) / 100;
       const n = vao.length;
       const via = await perguntarVia(`Disparar ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
-        `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele.` + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Disparar');
+        `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele.` + avisoDosEscondidos(vao) + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Disparar');
       if (!via) return;
       setDisparando(true);
       try { await repo.disparar(vao.map(l => l.boleto), via); setMarcadas(new Set()); }

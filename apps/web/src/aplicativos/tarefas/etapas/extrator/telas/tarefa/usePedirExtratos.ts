@@ -98,7 +98,8 @@ export function usePedirExtratos(vm: VmDoPedido, codigo: number | null, empresa:
     try { const p = await drive.pastaDoCliente(codigo); setPasta(p ? { raiz: p.raiz, itens: p.itens } : null); } catch { setPasta(null); }
   }
 
-  const precisaEntrar = () => !acesso.entrou && !drive.exemplos;
+  // o acesso de agora, não o do desenho
+  const precisaEntrar = () => !drive.acesso().entrou && !drive.exemplos;
   const chave = (doc: string, comp: string) => doc + '|' + comp;
   // os meses que dá para pedir: o da tela primeiro, depois os anteriores
   const meses = [vm.competencia, ...vm.competencias.map(c => c.valor).filter(c => c !== vm.competencia)];

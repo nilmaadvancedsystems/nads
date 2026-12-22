@@ -8,7 +8,7 @@
 // Vindo da Visão geral: a solicitação pedida já abre, ou a nova já com o assunto e o título ("Pedir guia nova").
 import { areaCliente as ac } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { baixarArquivo } from '../dados/baixar';
@@ -70,6 +70,8 @@ export function useChamados(casca: DaCasca) {
     return t === 'admissao' ? dp.novaAdmissao() : t === 'ferias' ? dp.novasFerias() : t === 'demissao' ? dp.novaDemissao() : null;
   });
   const [anexo, setAnexo] = useState<File | null>(null);
+  /** o anexo que já chegou ao escritório: se abrir o pedido falhar, a nova tentativa não manda o arquivo de novo */
+  const anexoEnviado = useRef<File | null>(null);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [anexando, setAnexando] = useState('');
@@ -137,7 +139,7 @@ export function useChamados(casca: DaCasca) {
   };
   const atual = todas.find(c => c.id === atualId);
 
-  const limpar = () => { setTipo(''); setTitulo(''); setTexto(''); setDocumento(''); setPrazo(''); setDadosDp(null); setPrioridade('Normal'); setAnexo(null); };
+  const limpar = () => { setTipo(''); setTitulo(''); setTexto(''); setDocumento(''); setPrazo(''); setDadosDp(null); setPrioridade('Normal'); setAnexo(null); anexoEnviado.current = null; };
   /** o formulário novo do assunto: o pedido do DP começa com o padrão dele (o mesmo do RH) */
   const escolherTipo = (v: ac.TipoDeChamado | '') => {
     setTipo(v); setErro('');
@@ -164,7 +166,7 @@ export function useChamados(casca: DaCasca) {
     if (problema) return;
     setEnviando(true);
     try {
-      if (anexo) await repoAreaCliente.enviar(token, 'outro', [comMime(anexo)]);
+      if (anexo && anexoEnviado.current !== anexo) { await repoAreaCliente.enviar(token, 'outro', [comMime(anexo)]); anexoEnviado.current = anexo; }
       const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, anexo?.name ?? '') : textoDoChamado(titulo, texto, prioridade, anexo?.name ?? '');
       const id = await repoAreaCliente.abrirChamado(token, { tipo, texto: corpo });
       if (id) {

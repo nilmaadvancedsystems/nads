@@ -12,7 +12,7 @@
 // participante escolhido (o servIrParaForm do original, ~L4539); o pedido se apaga em seguida.
 import { conferencia as c, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBeforeUnload } from 'react-router';
 import { useSessao, type AbaCadastro } from '../../casca/sessao';
 
@@ -190,11 +190,21 @@ export function useConfiguracoes() {
     s.setAbaCadastro(t);
   }
 
+  // fora do desenho de cada tecla do "Vincular conta": só quando a empresa ou a aba mudam
+  const faltamConta = useMemo(() => ({ entradas: c.naturezasSemConta(e, 'Entrada').length, saidas: c.naturezasSemConta(e, 'Saída').length }), [e]);
+  const base = useMemo(() => {
+    if (serv || !e.contas.length || (!e.entradas.length && !e.saidas.length)) return null;
+    const t: c.TipoCfop = aba === 'entradas' ? 'Entrada' : 'Saída';
+    const grupos = c.todosGruposNatureza(e);
+    const ks = c.ordenarPorCfop(grupos).filter(k => grupos[k].tipo === t);
+    return { grupos, ks, somas: new Map(ks.map(k => [k, c.somaValores(grupos[k].itens)])), sugestoes: new Map(ks.map(k => [k, c.sugestaoDaNatureza(grupos[k].cfops, t, e.contas)])) };
+  }, [e, aba, serv]);
+
   const abas = ORDEM_ABAS.map(t => {
     const oculta = semP && t === 'prestados';
     const trava = !oculta && !tem[t];
     // o pontinho vermelho: natureza sem conta nesta aba (Vitor, 08/10/2026)
-    const faltam = t === 'entradas' ? c.naturezasSemConta(e, 'Entrada').length : t === 'saidas' ? c.naturezasSemConta(e, 'Saída').length : 0;
+    const faltam = t === 'entradas' ? faltamConta.entradas : t === 'saidas' ? faltamConta.saidas : 0;
     const ponto = !oculta && !trava && faltam ? (faltam === 1 ? '1 natureza sem conta' : faltam + ' naturezas sem conta') : undefined;
     return { valor: t, rotulo: ROTULO_ABA[t], oculta, travada: trava ? 'Importe ' + IMPORTE[t] + ' primeiro' : (false as const), ponto };
   });
@@ -278,8 +288,8 @@ export function useConfiguracoes() {
       if (!temNotas) faltando.push('as notas de entradas e/ou saídas');
       return { titulo: t === 'Entrada' ? 'Naturezas de entrada' : 'Naturezas de saída', falta: 'Falta importar ' + faltando.join(' e ') + ' antes de vincular as naturezas às contas.', cartaoVista: null, itens: [], vazio: '' };
     }
-    const grupos = c.todosGruposNatureza(e);
-    const ks = c.ordenarPorCfop(grupos).filter(k => grupos[k].tipo === t);
+    if (!base) return null;
+    const { grupos, ks } = base;
     const ativo = !!e.vendaVista.ativo;
     let primeiraFalta = true;
     const itens: ItemNatureza[] = ks.map(k => {
@@ -303,10 +313,10 @@ export function useConfiguracoes() {
       }
       // a sugestão some só quando já não tem o que sugerir: sem conta ligada, ou com alguma das sugeridas (a à vista ou a a
       // prazo) ainda por ligar (Vitor, 05/11/2026: o "+" de cada conta)
-      const bruta = !nao ? c.sugestaoDaNatureza(gr.cfops, t, e.contas) : null;
+      const bruta = !nao ? base.sugestoes.get(k) ?? null : null;
       const faltamLigar = bruta?.contas?.filter(x => !ligadas.includes(x.codigo)) || [];
       const sugestao = !bruta ? null : bruta.tipo === 'conta' ? (faltamLigar.length ? { ...bruta, contas: faltamLigar } : null) : ligadas.length ? null : bruta;
-      return { k, titulo: c.tituloDoGrupo(gr), nao, sugestao, vinculo: vinculo(k), podeNaoContabil: !ligadas.length, semConta: !ligadas.length && !nao && Math.abs(c.somaValores(gr.itens)) >= 0.005, vista: linhaVista, total: formatos.reais(c.somaValores(gr.itens)),
+      return { k, titulo: c.tituloDoGrupo(gr), nao, sugestao, vinculo: vinculo(k), podeNaoContabil: !ligadas.length, semConta: !ligadas.length && !nao && Math.abs(base.somas.get(k) ?? 0) >= 0.005, vista: linhaVista, total: formatos.reais(base.somas.get(k) ?? 0),
         notas: notasDe === k
           ? [...gr.itens].sort((a, b) => pelaData(a.data).localeCompare(pelaData(b.data)) || a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
             .map(n => ({ data: n.data, numero: n.numero, nome: n.nome, cfop: n.cfop, lanc: n.lanc, valor: formatos.reais(n.valor) }))

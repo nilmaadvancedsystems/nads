@@ -174,7 +174,7 @@ function BuscaDoCliente({ vm }: { vm: Vm }) {
           ))}
           {vm.oferecerNovo && (
             <li>
-              <button type="button" role="option" aria-selected={vm.ativo === vm.achados.length} className={'popover-item' + (vm.ativo === vm.achados.length ? ' nf-ativo' : '')} onClick={() => void vm.adicionarCliente()}>
+              <button type="button" role="option" aria-selected={vm.ativo === vm.achados.length} className={'popover-item' + (vm.ativo === vm.achados.length ? ' nf-ativo' : '')} disabled={vm.adicionando} onClick={() => void vm.adicionarCliente()}>
                 <Icone nome="plus" /><span className="popover-texto">Adicionar novo cliente "{vm.busca.trim()}"</span>
               </button>
             </li>

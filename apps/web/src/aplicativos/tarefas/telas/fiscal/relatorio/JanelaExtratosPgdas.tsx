@@ -26,6 +26,8 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
   const vm = useExtratosPgdas();
   const [topico, setTopico] = useState<'extratos'>('extratos');
   const comPdf = vm.lista.filter(x => x.pdf).length;
+  // sem o cliente no Cadastro (os que já foram enviados não contam)
+  const deFora = vm.lista.filter(x => x.pdf && !vm.enviados.has(x.id)).length - vm.paraEnviar;
   return (
     <JanelaLateral rotulo="Extratos do PGDAS-D" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
       topicos={[{ id: 'extratos', rotulo: 'Extratos', icone: 'relatorio', contador: vm.lista.length }]}
@@ -70,9 +72,9 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
               <Icone nome="envelope" width={16} height={16} />Enviar aos clientes{vm.paraEnviar ? ' · ' + vm.paraEnviar : ''}
             </BotaoAcao>
           </div>
-          {comPdf > vm.paraEnviar && (
+          {deFora > 0 && (
             <p className="hint dp-lote-texto">
-              {comPdf - vm.paraEnviar === 1 ? '1 relatório fica' : comPdf - vm.paraEnviar + ' relatórios ficam'} de fora do envio: o cliente não foi achado no Cadastro pelo CNPJ. Confira o CNPJ no Cadastro da empresa.
+              {deFora === 1 ? '1 relatório fica' : deFora + ' relatórios ficam'} de fora do envio: o cliente não foi achado no Cadastro pelo CNPJ. Confira o CNPJ no Cadastro da empresa.
             </p>
           )}
           <div className="table-wrap">
@@ -89,7 +91,7 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
                       {x.codigo > 0 && !x.email && <span className="fraco">sem e-mail no cadastro</span>}
                       <Conferencia x={x} />
                     </td>
-                    <td>{x.periodo || '—'}{x.rascunho && x.pdf ? <span className="badge badge-warn" title="A regra do IBS/CBS de 2026 ainda não foi validada pelo Fiscal">Rascunho</span> : null}</td>
+                    <td>{x.periodo || '—'}{x.rascunho && x.pdf ? <span className="badge badge-warn" title="A regra do IBS/CBS de 2026 ainda não foi validada pelo Fiscal">Rascunho</span> : null}{vm.enviados.has(x.id) && <span className="badge badge-ok">Enviado</span>}</td>
                     <td className="num">{x.pdf || !x.erro ? formatos.reais(x.rbt12) : ''}</td>
                     <td className="num">{x.das != null ? formatos.reais(x.das) + (x.vencimento ? ' · ' + x.vencimento : '') : ''}</td>
                     <td className="dp-tabela-acao">

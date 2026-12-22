@@ -4,7 +4,7 @@
 // tirar e somar. A regra (o texto do mês, o que impede de mandar) está no @nads/core (mandei.avulsoDoModelo).
 import { formatos, mandei as m } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOperador } from '../../casca/operador';
 import { criarTicket } from '../../dados/mandei';
 import { useContatoDoEntregas, useTodosOsCadastros } from '../../dados/repo';
@@ -55,8 +55,22 @@ export function useNovoTicket(aoCriar: (id: string) => void) {
   useEffect(() => {
     setPara({ email: empresa?.contato?.email || doEntregas?.email || '', whatsapp: empresa?.contato?.whatsapp || doEntregas?.whatsapp || '' });
   }, [empresa?.nome, empresa?.contato?.email, empresa?.contato?.whatsapp, doEntregas?.email, doEntregas?.whatsapp]);
-  // trocou o modelo ou o mês: o assunto, a mensagem e os itens do modelo (o mês no texto)
-  useEffect(() => { setAvulso(a => ({ ...m.avulsoDoModelo(modelo, { ...a, competencia }) })); }, [modelo, competencia]);
+  // trocou o modelo: o assunto, a mensagem e os itens recomeçam do modelo novo. Trocou só o mês: o que a pessoa digitou
+  // fica; o texto igual ao do modelo passa a ser o do mês novo, e no texto editado o mês antigo (MM/AAAA) vira o novo
+  const aplicado = useRef({ modelo, competencia });
+  useEffect(() => {
+    const antes = aplicado.current;
+    if (antes.modelo === modelo && (antes.competencia === competencia || !competencia)) return;
+    aplicado.current = { modelo, competencia };
+    setAvulso(a => {
+      const novo = m.avulsoDoModelo(modelo, { ...a, competencia });
+      if (antes.modelo !== modelo) return novo;
+      const velho = m.avulsoDoModelo(modelo, { ...a, competencia: antes.competencia });
+      const br = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
+      const comOMes = (texto: string, doVelho: string, doNovo: string) => (texto === doVelho ? doNovo : antes.competencia ? texto.split(br(antes.competencia)).join(br(competencia)) : texto);
+      return { ...a, modelo, competencia, assunto: comOMes(a.assunto, velho.assunto, novo.assunto), mensagem: comOMes(a.mensagem, velho.mensagem, novo.mensagem) };
+    });
+  }, [modelo, competencia]);
 
   const completo: m.TicketAvulso = { ...avulso, ...base(), assunto: avulso.assunto, mensagem: avulso.mensagem, itens: avulso.itens };
   const erro = m.erroDoAvulso(completo);

@@ -250,7 +250,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   }
 
   async function buscar(linha: Linha) {
-    if (!acesso.entrou) {
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou) {
       // aberto dentro do Entregas: o login é o de lá (sem pedir senha aqui)
       if (drive.loginDeFora) { vm.avisarErro('Entre no Entregas', 'O Drive usa o mesmo login do Entregas.'); return; }
       setPendente(linha); setLogin(l => ({ ...l, aberto: true, erro: '' })); return;
@@ -273,7 +274,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
    * janela de escolha com os arquivos do mês na pasta da empresa; o escolhido entra no extrato daquele mês.
    */
   async function selecionar(linha: Linha, mes: string) {
-    if (!acesso.entrou) {
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou) {
       if (drive.loginDeFora) { vm.avisarErro('Entre no Entregas', 'O Drive usa o mesmo login do Entregas.'); return; }
       depois.current = () => { void selecionar(linha, mes); };
       setLogin(l => ({ ...l, aberto: true, erro: '' }));
@@ -295,7 +297,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   /** No período: procura no Drive o extrato de cada mês que falta daquele banco e importa os que achar. */
   async function buscarNoPeriodo(linha: Linha, meses: string[]) {
     if (!meses.length) return;
-    if (!acesso.entrou) {
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou) {
       if (drive.loginDeFora) { vm.avisarErro('Entre no Entregas', 'O Drive usa o mesmo login do Entregas.'); return; }
       depois.current = () => { void buscarNoPeriodo(linha, meses); };
       setLogin(l => ({ ...l, aberto: true, erro: '' }));
@@ -382,7 +385,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     if (!drive.enviarAoDrive || !fs.length) return;
     // sem o Drive conectado, pede o login e manda depois (Vitor, 19/10/2026: na 289, o 06 e o 07 do Sicoob entraram e nunca
     // foram para o Drive, sem aviso; o olhinho não tinha o PDF para abrir)
-    if (!acesso.entrou) {
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou) {
       if (drive.loginDeFora || drive.exemplos) return;
       depois.current = () => { void subirAoDrive(linha, fs, cliente, meses, soOsMeses); };
       setLogin(l => ({ ...l, aberto: true, erro: '' }));

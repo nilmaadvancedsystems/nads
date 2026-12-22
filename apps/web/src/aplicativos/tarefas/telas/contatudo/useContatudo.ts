@@ -36,6 +36,9 @@ export function mesesEntre(de: string, ate: string): string[] {
   return out;
 }
 
+/** O mês 'aaaa-mm' 11 meses depois: o último que cabe nos 12 do período. */
+const ultimoMes = (de: string) => { const [a, m] = de.split('-').map(Number); const d = new Date(a, m - 1 + 11, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+
 const normal = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function useContatudo() {
@@ -49,22 +52,23 @@ export function useContatudo() {
   const lista = useMemo(() => empresas.EMPRESAS.filter((e): e is typeof e & { codigo: number } => e.codigo != null).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), []);
   const achadas = useMemo(() => {
     const b = normal(busca.trim());
-    if (!b) return lista.slice(0, 60);
-    return lista.filter(e => normal(e.nome).includes(b) || String(e.codigo) === b).slice(0, 60);
+    if (!b) return lista;
+    return lista.filter(e => normal(e.nome).includes(b) || String(e.codigo) === b);
   }, [busca, lista]);
   const empresa = codigo == null ? null : lista.find(e => e.codigo === codigo) || null;
 
-  const ateValido = ate < de ? de : ate;
+  const ateMaximo = ultimoMes(de);
+  const ateValido = ate < de ? de : ate > ateMaximo ? ateMaximo : ate;
   const meses = mesesEntre(de, ateValido);
   const etapa: EtapaAberta | null = empresa ? {
     nome: empresa.nome, codigo: empresa.codigo, competencia: meses[meses.length - 1] || de, meses, dev: false, prestaServico: null, mesesDaTarefa: meses.length > 1,
   } : null;
 
   return {
-    lista: achadas, busca, setBusca, empresa,
+    lista: achadas.slice(0, 60), temMais: achadas.length > 60, busca, setBusca, empresa,
     entrar: (c: number) => { setCodigo(c); setAbas(null); },
     sair: () => { setCodigo(null); setAbas(null); },
-    de, ate: ateValido, setDe: (v: string) => { if (v) { setDe(v); setAbas(null); } }, setAte: (v: string) => { if (v) { setAte(v); setAbas(null); } },
+    de, ate: ateValido, ateMaximo, setDe: (v: string) => { if (v) { setDe(v); setAbas(null); } }, setAte: (v: string) => { if (v) { setAte(v); setAbas(null); } },
     ferramenta, abrir: (id: tarefas.TelaDaEtapa) => { setFerramenta(id); setAbas(null); },
     etapa, chave: (empresa?.codigo ?? '') + '|' + ferramenta + '|' + meses.join(','),
     abas, setAbas,

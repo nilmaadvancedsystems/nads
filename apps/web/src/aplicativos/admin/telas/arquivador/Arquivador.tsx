@@ -258,7 +258,7 @@ function ResolverUmAUm({ vm, escolha }: { vm: Vm; escolha: ReactNode }) {
         <>
           <b>{marcados.length === 1 ? '1 marcado' : marcados.length + ' marcados'}</b>
           <span className="arq-lote-espaco" />
-          <button type="button" className="btn btn-primary" onClick={() => { vm.abrir(null); r.abrirFormulario(marcados); }}><Icone nome="pasta" width={16} height={16} />Arquivar em…</button>
+          <button type="button" className="btn btn-primary" onClick={() => { vm.abrir(marcados.length === 1 ? marcados[0] : null); r.abrirFormulario(marcados); }}><Icone nome="pasta" width={16} height={16} />Arquivar em…</button>
           <button type="button" className="btn btn-outline" onClick={() => void r.descartar(marcados)}><Icone nome="lixeira" width={16} height={16} />Descartar</button>
           <button type="button" className="btn btn-ghost" onClick={r.desmarcar}>Desmarcar</button>
         </>
@@ -343,7 +343,7 @@ function Arquivados({ vm }: { vm: Vm }) {
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-outline" onClick={() => baixar(vm.csvDoPeriodo())} disabled={!vm.linhas.length}><Icone nome="download" width={16} height={16} />Exportar CSV</button>
       </div>
-      {h && !h.carregado ? <Esqueleto linhas={6} /> : h?.erro ? <Alerta naLinha titulo="Não deu para ler o histórico" texto={h.erro} /> : (
+      {h && !h.carregado && !vm.linhas.length ? <Esqueleto linhas={6} /> : h?.erro ? <Alerta naLinha titulo="Não deu para ler o histórico" texto={h.erro} /> : (
         <ListaComDetalhe rotulo="Arquivados" linhas={vm.linhas} aberto={vm.aberto?.id ?? ''} onAbrir={id => vm.abrir(id)} onFechar={() => vm.abrir(null)}
           detalhe={vm.aberto ? (
             <>
@@ -357,7 +357,8 @@ function Arquivados({ vm }: { vm: Vm }) {
           pe={(
             <div className="arq-pe">
               <p className="hint num">{vm.linhas.length.toLocaleString('pt-BR')} de {vm.totalDaLista.toLocaleString('pt-BR')} decididos {pd.diasLidos === 1 ? 'no dia' : 'nos ' + pd.diasLidos + ' dias'} mais novos{vm.maisQueOMaximo ? ' (mostra os 300 mais novos: use a busca)' : ''}</p>
-              {pd.faltamDias > 0 && <button type="button" className="btn btn-outline" onClick={pd.carregarMais}>Mais {Math.min(7, pd.faltamDias)} {Math.min(7, pd.faltamDias) === 1 ? 'dia' : 'dias'} ({pd.faltamDias.toLocaleString('pt-BR')} no período)</button>}
+              {pd.faltamDias > 0 && <button type="button" className="btn btn-outline" onClick={pd.carregarMais} disabled={!!h && !h.carregado}>{h && !h.carregado ? 'Carregando…' : <>Mais {Math.min(7, pd.faltamDias)} {Math.min(7, pd.faltamDias) === 1 ? 'dia' : 'dias'} ({pd.faltamDias.toLocaleString('pt-BR')} no período)</>}</button>}
+              {h && !h.carregado && pd.faltamDias <= 0 && <p className="hint" role="status">Carregando…</p>}
             </div>
           )} />
       )}

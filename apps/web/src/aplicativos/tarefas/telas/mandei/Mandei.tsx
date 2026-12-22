@@ -149,7 +149,7 @@ function Detalhe({ vm }: { vm: VM }) {
             {d.revisar.length > 1 && <button type="button" className="btn" onClick={() => vm.aceitar(d.revisar)}><Icone nome="check" />Aceitar as {d.revisar.length} a revisar</button>}
             {d.pedidos > 0 && (
               <>
-                <button type="button" className="btn btn-primary" disabled={d.faltaMotivo} onClick={vm.mandarPedidos}>
+                <button type="button" className="btn btn-primary" disabled={d.faltaMotivo || vm.mandandoPedidos} onClick={vm.mandarPedidos}>
                   <Icone nome="envelope" />Pedir de novo ao cliente ({d.pedidos})
                 </button>
                 <span className="hint">{d.faltaMotivo ? 'Escreva o motivo de cada uma: é o que o cliente lê.' : 'Vai num link novo, que vale 3 dias úteis.'}</span>
@@ -176,7 +176,7 @@ function Detalhe({ vm }: { vm: VM }) {
               <textarea rows={2} value={vm.nota} placeholder="Ex.: liguei, vai mandar amanhã (o cliente não vê)" aria-label="Nota interna" onChange={e => vm.setNota(e.target.value)} />
             </div>
             <div className="btn-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
-              <button type="button" className="btn" disabled={!vm.nota.trim()} onClick={vm.guardarNota}>Guardar nota</button>
+              <button type="button" className="btn" disabled={!vm.nota.trim() || vm.guardandoNota} onClick={vm.guardarNota}>Guardar nota</button>
             </div>
             {d.notas.map(n => <p key={n.id} className="hint" style={{ margin: '8px 0 0' }}><b>{n.por}</b> · {n.em}<br />{n.texto}</p>)}
           </div>

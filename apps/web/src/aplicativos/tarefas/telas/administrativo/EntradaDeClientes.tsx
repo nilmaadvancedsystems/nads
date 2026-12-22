@@ -19,6 +19,13 @@ const DA_NOTA = { ideal: 'badge-ok', bom: 'badge-info', atencao: 'badge-warn' } 
 const numero = (v: string) => { const n = Number(v.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : 0; };
 const noCampo = (n: number) => (n ? String(n).replace('.', ',') : '');
 
+/** um número que aceita vírgula: o texto digitado fica enquanto vale o mesmo número; mudou por fora, mostra o de fora */
+function CampoNumero({ valor, mudar, rotulo, travado, vazio }: { valor: number; mudar: (n: number) => void; rotulo: string; travado?: boolean; vazio?: string }) {
+  const [texto, setTexto] = useState(noCampo(valor));
+  return <input type="text" inputMode="decimal" value={numero(texto) === valor ? texto : noCampo(valor)} disabled={travado} placeholder={vazio} aria-label={rotulo}
+    onChange={ev => { setTexto(ev.target.value); mudar(numero(ev.target.value)); }} />;
+}
+
 function Cartao({ titulo, children, acao }: { titulo: string; children: ReactNode; acao?: ReactNode }) {
   return <section className="card adm-cartao"><div className="card-head"><h3>{titulo}</h3>{acao}</div>{children}</section>;
 }
@@ -35,7 +42,7 @@ function Ficha({ vm, x }: { vm: Vm; x: Aberta }) {
   const texto = (campo: 'contato' | 'telefone' | 'email' | 'razaoSocial' | 'cnpj' | 'cidade' | 'contabilidadeAtual', rotulo: string, ph = '') =>
     <input type="text" value={f[campo]} placeholder={ph} aria-label={rotulo} onChange={ev => vm.mudarFicha({ [campo]: ev.target.value })} />;
   const conta = (campo: 'faturamento' | 'funcionarios' | 'notasPorMes' | 'bancos', rotulo: string) =>
-    <input type="text" inputMode="decimal" value={noCampo(f[campo])} placeholder="0" aria-label={rotulo} onChange={ev => vm.mudarFicha({ [campo]: numero(ev.target.value) })} />;
+    <CampoNumero valor={f[campo]} vazio="0" rotulo={rotulo} mudar={n => vm.mudarFicha({ [campo]: n })} />;
   return (
     <>
       <Cartao titulo="Quem procurou o escritório">
@@ -74,7 +81,7 @@ function Ficha({ vm, x }: { vm: Vm; x: Aberta }) {
                   <tr key={i}>
                     <td><input type="text" value={s.nome} placeholder="O nome do sócio" aria-label={'Nome do sócio ' + (i + 1)} onChange={ev => vm.mudarSocio(i, { nome: ev.target.value })} /></td>
                     <td><input type="text" value={s.cpf} placeholder="000.000.000-00" aria-label={'CPF do sócio ' + (i + 1)} onChange={ev => vm.mudarSocio(i, { cpf: ev.target.value })} /></td>
-                    <td className="num"><input type="text" inputMode="decimal" value={noCampo(s.participacao)} aria-label={'Participação do sócio ' + (i + 1)} onChange={ev => vm.mudarSocio(i, { participacao: numero(ev.target.value) })} /></td>
+                    <td className="num"><CampoNumero valor={s.participacao} rotulo={'Participação do sócio ' + (i + 1)} mudar={n => vm.mudarSocio(i, { participacao: n })} /></td>
                     <td><input type="checkbox" checked={s.administrador} aria-label={'Sócio ' + (i + 1) + ' é administrador'} onChange={ev => vm.mudarSocio(i, { administrador: ev.target.checked })} /></td>
                     <td><BotaoIcone pequeno icone="x" titulo="Tirar este sócio" onClick={() => vm.tirarSocio(i)} /></td>
                   </tr>
@@ -128,7 +135,7 @@ function Orcamento({ vm, x }: { vm: Vm; x: Aberta }) {
               {o.itens.map((i, n) => (
                 <tr key={n}>
                   <td><input type="text" value={i.descricao} disabled={travado} aria-label={'Serviço ' + (n + 1)} onChange={ev => vm.mudarItem(n, { descricao: ev.target.value })} /></td>
-                  <td className="num"><input type="text" inputMode="decimal" value={noCampo(i.valor)} disabled={travado} aria-label={'Valor do serviço ' + (n + 1)} onChange={ev => vm.mudarItem(n, { valor: numero(ev.target.value) })} /></td>
+                  <td className="num"><CampoNumero valor={i.valor} travado={travado} rotulo={'Valor do serviço ' + (n + 1)} mudar={valor => vm.mudarItem(n, { valor })} /></td>
                   <td>{!travado && <BotaoIcone pequeno icone="x" titulo="Tirar este serviço" onClick={() => vm.tirarItem(n)} />}</td>
                 </tr>
               ))}
@@ -138,7 +145,7 @@ function Orcamento({ vm, x }: { vm: Vm; x: Aberta }) {
         </div>
         {!travado && <button type="button" className="btn btn-ghost adm-mais" onClick={vm.novoItem}><Icone nome="plus" />Serviço</button>}
         <div className="registro-props">
-          <Propriedade icone="dinheiro" rotulo="Taxa de entrada"><input type="text" inputMode="decimal" value={noCampo(o.implantacao)} disabled={travado} placeholder="0" aria-label="Taxa de entrada (uma vez)" onChange={ev => vm.mudarOrcamento({ implantacao: numero(ev.target.value) })} /></Propriedade>
+          <Propriedade icone="dinheiro" rotulo="Taxa de entrada"><CampoNumero valor={o.implantacao} travado={travado} vazio="0" rotulo="Taxa de entrada (uma vez)" mudar={implantacao => vm.mudarOrcamento({ implantacao })} /></Propriedade>
           <Propriedade icone="calendar" rotulo="Vale por (dias)"><input type="text" inputMode="numeric" value={noCampo(o.validadeDias)} disabled={travado} aria-label="Validade do orçamento em dias" onChange={ev => vm.mudarOrcamento({ validadeDias: Math.round(numero(ev.target.value)) })} /></Propriedade>
         </div>
         <div className="field">

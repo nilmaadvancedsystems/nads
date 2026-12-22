@@ -53,17 +53,13 @@ export function useDp({ token, area, hoje }: DaCasca) {
     return () => { vivo = false; };
   }, [token]);
   const recibosDe = (nome: string) => recibos.filter(r => ac.reciboDaPessoa(r, nome)).map(r => ({ id: r.id, nome: r.nome, quando: mesBr(r.competencia) }));
-  const [abrindoRecibo, setAbrindoRecibo] = useState('');
   /** abre o recibo numa aba nova (aberta já no clique, senão o navegador bloqueia; o PDF chega depois) */
   async function abrirRecibo(id: string) {
     const aba = window.open('', '_blank');
-    setAbrindoRecibo(id);
-    try {
-      const pdf = await repoSciReport.pdfDoRecibo(token, id);
-      if (!pdf) { aba?.close(); toast('Não deu para abrir o recibo agora. Tente de novo em alguns minutos.'); return; }
-      const url = URL.createObjectURL(pdf.arquivo);
-      if (aba) aba.location.href = url; else baixarArquivo(pdf.nome, pdf.arquivo);
-    } finally { setAbrindoRecibo(''); }
+    const pdf = await repoSciReport.pdfDoRecibo(token, id);
+    if (!pdf) { aba?.close(); toast('Não deu para abrir o recibo agora. Tente de novo em alguns minutos.'); return; }
+    const url = URL.createObjectURL(pdf.arquivo);
+    if (aba) aba.location.href = url; else baixarArquivo(pdf.nome, pdf.arquivo);
   }
   // as abas do Registro (13/11/2026: "quero trabalhar no DP"): a equipe, as férias, a folha e o calendário
   const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha' | 'calendario'>('equipe');
@@ -80,9 +76,11 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const [baixando, setBaixando] = useState('');
 
   /** confere e manda o pedido como solicitação; devolve o erro em português, ou '' quando foi */
-  async function pedir(pedido: Pedido, dados: DadosDoPedido): Promise<string> {
+  async function pedir(pedido: Pedido, dados: DadosDoPedido, avisarEnvio = false): Promise<string> {
     const problema = pedido === 'admissao' ? erroDaAdmissao(dados as PedidoDeAdmissao) : pedido === 'ferias' ? erroDasFerias(dados as PedidoDeFerias) : erroDaDemissao(dados as PedidoDeDemissao);
     if (problema) return problema;
+    // a janela já fechou: sem este aviso, nada aparece enquanto o pedido vai
+    if (avisarEnvio) toast('Enviando o pedido…');
     const texto = pedido === 'admissao' ? textoDaAdmissao(dados as PedidoDeAdmissao) : pedido === 'ferias' ? textoDasFerias(dados as PedidoDeFerias) : textoDaDemissao(dados as PedidoDeDemissao);
     const foto = pedido === 'admissao' ? (dados as PedidoDeAdmissao).foto : undefined;
     try {
@@ -241,7 +239,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
         valor: c.naFolha ? (c.entrada ? tempoDeEmpresa(c.entrada, hoje).replace(/^há /, '') : '—') : c.cpf || '—',
       },
     })),
-    abrirRecibo: (id: string) => void abrirRecibo(id), abrindoRecibo,
+    // devolve a Promise: a janela da ficha guarda o próprio "Abrindo…" (o corpo do modal não acompanha o vm)
+    abrirRecibo,
     funcionarios: visiveis.map(f => ({
       recibos: recibosDe(f.nome),
       id: f.id, nome: nomeDaPessoa(f.nome), iniciais: iniciais(nomeDaPessoa(f.nome)), cpf: f.cpf, matricula: f.matricula, desde: mesBr(f.desde), remuneracao: formatos.reais(f.remuneracao),
@@ -273,6 +272,9 @@ export function useDp({ token, area, hoje }: DaCasca) {
     saidas: funcionarios.filter(f => !f.ativo).length,
     mostrarSaidas, verAtivos: () => setMostrarSaidas(false), verSaidas: () => setMostrarSaidas(true),
     vista, verDoc: (id: string) => vista.ver(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
+    // os da ficha, que devolvem a Promise (a janela guarda o próprio andamento)
+    verDocDaFicha: (id: string) => vista.verEsperando(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
+    baixarDaFicha: baixar,
     // o mesmo padrão da Central (13/11/2026): as setas andam pelos documentos do mês; a folha do mês num .zip
     setas: vista.setas(docsDoMes.map(d => d.id), id => repoAreaCliente.baixarDocumentoDp(token, id)),
     docsDoMesN: docsDoMes.length, juntando: zip.juntando, separados: zip.separados,

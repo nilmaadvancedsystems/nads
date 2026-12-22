@@ -83,6 +83,7 @@ export function useJanelaDaParada(inicial: Entrega, assinaturaInicial?: { assina
   async function confirmar() {
     // só o Diretor faz entrega (06/11/2026)
     if (salvando || !ehDiretor(operador)) return;
+    if (edicao) { avisar('Salve ou cancele a edição dos documentos antes de confirmar.', 'erro'); return; }
     const c: entregas.Confirmacao = { falha, semAssinatura: !falha && semAssinatura, comPix, recebedor, motivoFalha, motivoSemAssinatura, assinatura: falha || semAssinatura ? null : assinatura, foto, geo };
     const faltas = entregas.faltasNaConfirmacao(c, e.itens);
     setErros(faltas);

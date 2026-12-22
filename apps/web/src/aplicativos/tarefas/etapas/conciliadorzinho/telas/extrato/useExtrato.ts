@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { aceitarExtrato, lerExtratos, type FalhaArquivo } from '../../casca/lerExtratos';
 import { useNovidade } from '../../../../../../comum/novidades';
 import { comExtratosDeTeste, extratoDeTeste } from '../../casca/dadosDeTeste';
-import { transacoesDa, useSessao } from '../../casca/sessao';
+import { semConciliacao, transacoesDa, useSessao } from '../../casca/sessao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export type { FalhaArquivo };
@@ -36,12 +36,18 @@ export function useExtrato(b: cz.IdBandeira) {
   const mudarDados = (f: (d: typeof dados) => typeof dados) =>
     s.mudar(e => ({ ...e, dados: { ...e.dados, [b]: f(e.dados[b] || { arquivos: [], conta: '' }) } }));
 
+  /** Mudou um arquivo (não só a conta): a conciliação feita não vale mais. */
+  const mudarArquivos = (f: (d: typeof dados) => typeof dados) => {
+    mudarDados(f);
+    s.mudar(e => semConciliacao(e, s.doCadastro));
+  };
+
   async function adicionar(arquivos: File[]) {
     setFalhas([]);
     setLendo(true);
     const andamento = s.acompanhar(arquivos.length === 1 ? 'Lendo o extrato' : 'Lendo os extratos', arquivos[0]?.name || '', 5);
     const { lidos, erros } = await lerExtratos(arquivos, comPdf, andamento);
-    if (lidos.length) mudarDados(d => ({ ...d, arquivos: [...d.arquivos, ...lidos] }));
+    if (lidos.length) mudarArquivos(d => ({ ...d, arquivos: [...d.arquivos, ...lidos] }));
     setFalhas(erros);
     setLendo(false);
     if (lidos.length) andamento.terminar(lidos.length === 1 ? 'Extrato lido' : lidos.length + ' extratos lidos', lidos.reduce((t, a) => t + a.transacoes.length, 0).toLocaleString('pt-BR') + ' lançamentos');
@@ -51,8 +57,8 @@ export function useExtrato(b: cz.IdBandeira) {
   // o ⚡ do modo desenvolvedor (21/12/2026): o extrato desta bandeira, o de todas, ou tudo até os Totais
   const tudo = useTudoDeTeste('totais');
   useTesteDaTela([
-    { id: 'extrato', rotulo: 'Extrato de teste da ' + rotulo, fazer: () => mudarDados(d => ({ arquivos: [extratoDeTeste(b, s.meses)], conta: d.conta || '11301' })) },
-    ...(s.estado.bandeiras.length > 1 ? [{ id: 'todos', rotulo: 'Extratos de teste em todas as bandeiras', fazer: () => s.mudar(e => comExtratosDeTeste(e, s.meses)) }] : []),
+    { id: 'extrato', rotulo: 'Extrato de teste da ' + rotulo, fazer: () => mudarArquivos(d => ({ arquivos: [extratoDeTeste(b, s.meses)], conta: d.conta || '11301' })) },
+    ...(s.estado.bandeiras.length > 1 ? [{ id: 'todos', rotulo: 'Extratos de teste em todas as bandeiras', fazer: () => s.mudar(e => semConciliacao(comExtratosDeTeste(e, s.meses), s.doCadastro)) }] : []),
     tudo,
   ]);
 
@@ -74,7 +80,7 @@ export function useExtrato(b: cz.IdBandeira) {
     comPdf,
     arquivos: dados.arquivos.map(a => ({ id: a.id, nome: a.nome, info: tamanho(a.tamanho) + ' · ' + a.transacoes.length + ' lançamentos' })),
     adicionar,
-    remover: (id: number) => mudarDados(d => ({ ...d, arquivos: d.arquivos.filter(a => a.id !== id) })),
+    remover: (id: number) => mudarArquivos(d => ({ ...d, arquivos: d.arquivos.filter(a => a.id !== id) })),
     falhas, fecharFalhas: () => setFalhas([]),
     meses: meses.map(m => ({ rotulo: cz.rotuloMes(m), qtd: m.qtd })),
     conta: dados.conta,

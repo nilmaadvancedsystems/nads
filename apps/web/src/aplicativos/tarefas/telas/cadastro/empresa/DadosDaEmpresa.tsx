@@ -66,7 +66,7 @@ function DadoDaRazaoSocial({ vm }: { vm: ReturnType<typeof useDadosDaEmpresa> })
       <Dado rotulo="Razão social" largo>
         <span className="cad-dado-edita">
           <input type="text" className="input" aria-label="Razão social nova" value={texto} maxLength={empresas.cadastro.MAX_RAZAO_SOCIAL} autoFocus
-            onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') setEditando(false); }} />
+            onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') { e.preventDefault(); setEditando(false); } }} />
           <button type="button" className="btn btn-primary btn-sm" onClick={salvar}>Salvar</button>
           <button type="button" className="btn btn-sm" onClick={() => setEditando(false)}>Cancelar</button>
         </span>
@@ -103,7 +103,7 @@ function Identificacao({ vm, daReceita, acaoDaReceita }: { vm: ReturnType<typeof
   const campo = (k: keyof typeof t, rotulo: string, dica: string, largo?: boolean, max?: number) => (
     <Dado rotulo={rotulo} largo={largo}>
       <input type="text" className="input" aria-label={rotulo} value={t[k]} placeholder={dica} maxLength={max}
-        onChange={e => setT(x => ({ ...x, [k]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') setEditando(false); }} />
+        onChange={e => setT(x => ({ ...x, [k]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') { e.preventDefault(); setEditando(false); } }} />
     </Dado>
   );
   const max = empresas.cadastro.MAX_DADO_MANUAL;
@@ -163,6 +163,7 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
   const vm = useDadosDaEmpresa(rota);
   // a linha nova (vazia) do Adicionar sócio, até ganhar um nome ou um CPF
   const [novo, setNovo] = useState(false);
+  const { modal } = useRetorno();
   useCarregando(vm.carregando);
   if (vm.carregando) return null;
   const nr = vm.naReceita;
@@ -174,7 +175,16 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
     else { lista.push({ nome: '', cpf: '', [campo]: v }); if (v.trim()) setNovo(false); }
     vm.definirSocios(lista);
   };
-  const tirar = (i: number) => { if (i >= vm.socios.length) setNovo(false); else vm.definirSocios(vm.socios.filter((_, j) => j !== i)); };
+  // o sócio gravado só sai depois de confirmar; a linha nova (vazia) sai direto
+  const tirar = async (i: number) => {
+    if (i >= vm.socios.length) { setNovo(false); return; }
+    const so = vm.socios[i];
+    const ok = await modal<boolean>({
+      icone: 'alert', titulo: 'Tirar o sócio?', texto: (so.nome || 'CPF ' + so.cpf) + ' sai dos sócios desta empresa.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-danger' }],
+    });
+    if (ok) vm.definirSocios(vm.socios.filter((_, j) => j !== i));
+  };
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
   const ativa = !nr.situacao || nr.situacao === 'ATIVA';
   const simples = nr.mei?.optante ? 'MEI' + (nr.mei.desde ? ' desde ' + dataBr(nr.mei.desde) : '')
@@ -264,7 +274,7 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
       {vm.consulta.aberta && createPortal(<JanelaDaReceita consulta={vm.consulta} />, document.body)}
 
       {/* os sócios, com o nome e o CPF (Vitor, 06/10/2026): o relatório da etapa Bancos mostra a transferência para eles */}
-      <ConfigSecao titulo="Sócios" acao={(
+      <ConfigSecao titulo={<span data-resumo="socios">Sócios</span>} acao={(
         <>
           {vm.sociosDaReceita.length > 0 && (
             <button type="button" className="btn btn-ghost" onClick={() => vm.importarSociosDaReceita(vm.sociosDaReceita)} title={vm.sociosDaReceita.join(', ')}>
@@ -275,12 +285,12 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
         </>
       )}>
         {!linhas.length ? <ConfigLinha titulo="Nenhum sócio" /> : linhas.map((so, i) => (
-          <div key={i + '|' + so.nome + '|' + so.cpf} className="cfg-linha cfg-socio">
-            <input type="text" aria-label="Nome do sócio" defaultValue={so.nome} placeholder="Nome completo" autoFocus={i >= vm.socios.length}
+          <div key={i} className="cfg-linha cfg-socio">
+            <input key={'nome|' + so.nome} type="text" aria-label="Nome do sócio" defaultValue={so.nome} placeholder="Nome completo" autoFocus={i >= vm.socios.length}
               onBlur={e => { if (e.target.value.trim() !== so.nome) mudar(i, 'nome', e.target.value); }} onKeyDown={enter} />
-            <input type="text" aria-label="CPF do sócio" inputMode="numeric" defaultValue={so.cpf} placeholder="CPF"
+            <input key={'cpf|' + so.cpf} type="text" aria-label="CPF do sócio" inputMode="numeric" defaultValue={so.cpf} placeholder="CPF"
               onBlur={e => { if (e.target.value.replace(/\D/g, '') !== so.cpf) mudar(i, 'cpf', e.target.value); }} onKeyDown={enter} />
-            <BotaoIcone icone="x" pequeno titulo="Tirar o sócio" onClick={() => tirar(i)} />
+            <BotaoIcone icone="x" pequeno titulo="Tirar o sócio" onClick={() => void tirar(i)} />
           </div>
         ))}
       </ConfigSecao>
@@ -294,8 +304,8 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
  */
 export function ContatoDaEmpresa({ rota }: { rota: string }) {
   const vm = useDadosDaEmpresa(rota);
-  // o e-mail ou o WhatsApp inválido não grava: o aviso fica ao lado, até a próxima tentativa
-  const [erroDoContato, setErroDoContato] = useState<string | null>(null);
+  // o e-mail ou o WhatsApp inválido não grava: o aviso é de cada campo e fica ao lado dele, até a próxima tentativa nele
+  const [erros, setErros] = useState<{ email: string | null; whatsapp: string | null; outros: string | null }>({ email: null, whatsapp: null, outros: null });
   useCarregando(vm.carregando);
   if (vm.carregando) return null;
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
@@ -304,28 +314,28 @@ export function ContatoDaEmpresa({ rota }: { rota: string }) {
       {/* o contato da empresa (Vitor, 07/10/2026): o Mandei manda as perguntas de Clientes e Fornecedores para os dois */}
       <ConfigSecao titulo="E-mail e WhatsApp">
         <ConfigLinha titulo="E-mail"
-          aviso={erroDoContato && erroDoContato.startsWith('E-mail') ? erroDoContato : undefined}>
+          aviso={erros.email || undefined}>
           <label className="busca-curta" title="O e-mail da empresa">
             <Icone nome="envelope" />
             <input key={'email|' + vm.email} type="email" aria-label="E-mail da empresa" defaultValue={vm.email} placeholder="financeiro@empresa.com.br"
-              onBlur={e => setErroDoContato(vm.definirContato('email', e.target.value))} onKeyDown={enter} />
+              onBlur={e => { const erro = vm.definirContato('email', e.target.value); setErros(x => ({ ...x, email: erro })); }} onKeyDown={enter} />
           </label>
         </ConfigLinha>
         <ConfigLinha titulo="WhatsApp"
-          aviso={erroDoContato && erroDoContato.startsWith('WhatsApp') ? erroDoContato : undefined}>
+          aviso={erros.whatsapp || undefined}>
           <label className="busca-curta" title="O WhatsApp da empresa, com o DDD">
             <Icone nome="mensagem" />
             <input key={'whatsapp|' + vm.whatsapp} type="tel" inputMode="numeric" aria-label="WhatsApp da empresa" defaultValue={vm.whatsapp} placeholder="(38) 99999-8888"
-              onBlur={e => setErroDoContato(vm.definirContato('whatsapp', e.target.value))} onKeyDown={enter} />
+              onBlur={e => { const erro = vm.definirContato('whatsapp', e.target.value); setErros(x => ({ ...x, whatsapp: erro })); }} onKeyDown={enter} />
           </label>
           {vm.abrirNoZap && <button type="button" className="btn btn-outline" title="Abrir a conversa no WhatsApp do nads" onClick={vm.abrirNoZap}><Icone nome="mensagem" />Conversar</button>}
         </ConfigLinha>
         <ConfigLinha titulo="Outros e-mails"
-          aviso={erroDoContato && erroDoContato.startsWith('Algum') ? erroDoContato : undefined}>
+          aviso={erros.outros || undefined}>
           <label className="busca-curta" title="Mais gmails da empresa: o DP Envios manda para eles também">
             <Icone nome="envelope" />
             <input key={'outros|' + vm.outrosEmails.join(',')} type="text" aria-label="Outros e-mails da empresa" defaultValue={vm.outrosEmails.join(', ')} placeholder="outro@empresa.com.br, mais@empresa.com.br"
-              onBlur={e => setErroDoContato(vm.definirOutrosEmails(e.target.value))} onKeyDown={enter} />
+              onBlur={e => { const erro = vm.definirOutrosEmails(e.target.value); setErros(x => ({ ...x, outros: erro })); }} onKeyDown={enter} />
           </label>
         </ConfigLinha>
       </ConfigSecao>
@@ -528,7 +538,7 @@ function ParametrosDaPlanilhaDoFiscal({ vm }: { vm: ReturnType<typeof useDadosDa
     : vm.origemDoFiscal[campo] === 'cadastro' ? 'Mudado aqui.' : 'Ainda não informado.';
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
   return (
-    <ConfigSecao titulo="Parâmetros do Fiscal" acao={mudado ? <button type="button" className="btn btn-ghost" onClick={vm.voltarFiscalAPlanilha}>Voltar à planilha</button> : undefined}>
+    <ConfigSecao titulo="Parâmetros do Fiscal" acao={mudado ? <button type="button" className="btn btn-ghost" onClick={() => void vm.voltarFiscalAPlanilha()}>Voltar à planilha</button> : undefined}>
       <ConfigLinha titulo="Segmento" descricao={deOnde('segmentos')}>
         <span className="usuarios-papeis">
           {vm.segmentosFiscais.map(s => {

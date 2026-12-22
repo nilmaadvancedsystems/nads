@@ -79,6 +79,21 @@ export function conciliarTudo(e: Estado): ResultadoConciliacao {
   return { ordem, conciliacao, conferencia: cz.conferirTotais(conciliacao, ordem, transacoes, vendas, e.mesesPermitidos) };
 }
 
+/**
+ * Depois de mudar um ARQUIVO (extrato ou planilha de vendas): a conciliação feita não vale mais, os Totais e os Arquivos voltam a
+ * travar até concluir de novo, e os meses em comum entre o cartão e as vendas são contados outra vez.
+ */
+export function semConciliacao(e: Estado, doCadastro: boolean): Estado {
+  const ultima = etapas(e.bandeiras, !doCadastro).findIndex(x => x.id === 'totais') - 1;
+  const mesesCartao = e.vendas ? cz.contarMeses(todasTransacoes(e)) : [];
+  const { extras, comuns, excluidos } = cz.compararMeses(mesesCartao, e.vendas?.meses || []);
+  const soOsComuns = extras.length > 0 && comuns.length > 0;
+  return {
+    ...e, resultado: null, alcancada: Math.min(e.alcancada, ultima),
+    mesesPermitidos: soOsComuns ? comuns : null, excluidos: soOsComuns ? excluidos : [],
+  };
+}
+
 interface Sessao {
   empresa: { nome: string; codigo: number | null };
   /** as bandeiras vêm do Cadastro da empresa (a novidade 'bandeiras-no-cadastro'): sem a tela de escolher */
@@ -123,7 +138,7 @@ export function SessaoProvider({ empresa, rota, meses = [], bandeiras, children 
   const doCadastro = !!bandeiras;
   const inicial = useMemo<Estado>(() => (bandeiras ? comBandeiras(INICIAL, bandeiras) : INICIAL), [bandeiras]);
   const primeira = useCallback((e: Estado): IdEtapa => etapas(e.bandeiras, !doCadastro)[0].id, [doCadastro]);
-  const [etapa, setEtapa] = useState<IdEtapa>(() => primeira(inicial));
+  const [aberta, setEtapa] = useState<IdEtapa>(() => primeira(inicial));
   const { toast } = useRetorno();
   const [estado, setEstado] = useState<Estado>(inicial);
   const lista = useMemo(() => etapas(estado.bandeiras, !doCadastro), [estado.bandeiras, doCadastro]);
@@ -137,6 +152,9 @@ export function SessaoProvider({ empresa, rota, meses = [], bandeiras, children 
   }, [lista]);
 
   const podeAbrir = useCallback((id: IdEtapa) => { const i = indice(id); return i >= 0 && i <= estado.alcancada; }, [indice, estado.alcancada]);
+
+  // a etapa aberta voltou a travar (um extrato terminou de ler com os Totais abertos): vale a última liberada
+  const etapa = podeAbrir(aberta) ? aberta : lista[Math.min(estado.alcancada, lista.length - 1)].id;
 
   const irPara = useCallback((id: IdEtapa) => {
     if (id === etapa) return;
@@ -165,7 +183,16 @@ export function SessaoProvider({ empresa, rota, meses = [], bandeiras, children 
     irPara, podeAbrir, definirEtapa: setEtapa,
     proxima: () => { const i = indice(etapa); if (i >= 0 && i < lista.length - 1) abrir(lista[i + 1].id); },
     anterior: () => { const i = indice(etapa); if (i > 0) abrir(lista[i - 1].id); },
-    recomecar: () => { setEstado(inicial); setEtapa(primeira(inicial)); },
+    recomecar: () => {
+      // com o Cadastro, os segmentos e as contas (que vieram de lá) ficam; os arquivos e a conciliação saem
+      setEstado(e => {
+        if (!doCadastro) return inicial;
+        const dados: Estado['dados'] = {};
+        for (const b of inicial.bandeiras) dados[b] = { arquivos: [], conta: e.dados[b]?.conta || '' };
+        return { ...inicial, dados, segmentos: e.segmentos, contas: e.contas };
+      });
+      setEtapa(primeira(inicial));
+    },
   };
   return <Ctx.Provider value={s}>{children}<AndamentoDaLeitura a={andamento} fechar={fecharAndamento} /></Ctx.Provider>;
 }

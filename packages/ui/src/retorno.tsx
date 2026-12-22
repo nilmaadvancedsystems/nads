@@ -53,6 +53,16 @@ export function ordemDosBotoes<T extends { variante?: string }>(botoes: readonly
   return [...botoes.filter(b => !desiste(b)), ...botoes.filter(desiste)];
 }
 
+/** o botão de desistir: com um botão só, é ele; com vários, o contornado (nem o principal nem o de apagar) */
+const botaoDeDesistir = <T,>(botoes: readonly BotaoModal<T>[]) => (botoes.length === 1 ? botoes[0] : botoes.find(b => (b.variante || 'btn-outline') === 'btn-outline'));
+/** o Cancelar (ou Voltar), que não aparece: o × no canto faz o papel dele */
+const botaoCancelar = <T,>(botoes: readonly BotaoModal<T>[]) => botoes.find(b => /^(Cancelar|Voltar)$/.test(b.rotulo));
+
+/** O botão que o × representa: o valor dele é a resposta de quem desiste. Sem ele (ou obrigatória), só saindo por um botão. */
+export function saidaDaJanela<T>(o: Pick<OpcoesModal<T>, 'botoes' | 'obrigatoria'>): BotaoModal<T> | undefined {
+  return o.obrigatoria ? undefined : botaoCancelar(o.botoes) || botaoDeDesistir(o.botoes);
+}
+
 /**
  * Um aviso (Vitor, 02/10/2026: "são apenas avisos, onde o usuário não precisa ter uma ação"): a barrinha no topo da tela
  * (o desenho dos avisos, AV-04) com o ícone, o título em negrito, o texto ao lado e o ×. O de "deu certo" some em 3,7 s;
@@ -152,9 +162,27 @@ export function RetornoProvider({ children }: { children: ReactNode }) {
     reg.style.height = (leque ? Math.max(0, acima - 8) : els[0]?.offsetHeight || 0) + 'px';
   }, [toasts, leque]);
 
+  // toda pergunta termina (22/12/2026): a janela que chega com outra na tela toma o lugar dela, e a de antes responde o que
+  // a pessoa já clicou (a janela ainda saindo) ou, sem clique, como desistiu (o ×). A que não dá para dispensar fica, e a
+  // nova espera na fila até ela fechar.
+  const atual = useRef<ModalAberto | null>(null);
+  const escolha = useRef<{ valor: unknown } | null>(null);
+  const fila = useRef<ModalAberto[]>([]);
+  const mostrar = useCallback((a: ModalAberto | null) => { atual.current = a; escolha.current = null; setAberto(a); }, []);
   const modal = useCallback(<T,>(o: OpcoesModal<T>) => new Promise<T>(res => {
-    setAberto({ id: ++proximaJanela, o: o as OpcoesModal<unknown>, resolver: v => res(v as T) });
-  }), []);
+    const nova: ModalAberto = { id: ++proximaJanela, o: o as OpcoesModal<unknown>, resolver: v => res(v as T) };
+    const antes = atual.current;
+    const resposta = antes && (escolha.current || saidaDaJanela(antes.o));
+    if (antes && !resposta) { fila.current.push(nova); return; }
+    mostrar(nova);
+    if (antes && resposta) antes.resolver(resposta.valor);
+  }), [mostrar]);
+  const escolher = useCallback((a: ModalAberto, valor: unknown) => { if (atual.current === a) escolha.current = { valor }; }, []);
+  const fechar = useCallback((a: ModalAberto, v: unknown) => {
+    if (atual.current !== a) return;   // já deu lugar a outra (e já respondeu)
+    mostrar(fila.current.shift() || null);
+    a.resolver(v);
+  }, [mostrar]);
 
   const [avisoAtual, setAviso] = useState<(OpcoesAviso & { id: number }) | null>(null);
   const aviso = useCallback((o: OpcoesAviso) => setAviso({ ...o, id: ++seq.current }), []);
@@ -178,7 +206,7 @@ export function RetornoProvider({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      {aberto && <Modal key={aberto.id} aberto={aberto} fechar={v => { setAberto(a => (a === aberto ? null : a)); aberto.resolver(v); }} />}
+      {aberto && <Modal key={aberto.id} aberto={aberto} escolher={escolher} fechar={fechar} />}
       <div ref={regiao} className="toast-region" aria-live="polite"
         onMouseEnter={() => { setLeque(true); pausar(true); }} onMouseLeave={() => { setLeque(false); pausar(document.hidden); }}>
         {toasts.map(t => <div key={t.id} className="toast" data-toast={t.id}>{t.texto}</div>)}
@@ -187,7 +215,12 @@ export function RetornoProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function Modal({ aberto, fechar }: { aberto: ModalAberto; fechar: (v: unknown) => void }) {
+function Modal({ aberto, escolher, fechar }: {
+  aberto: ModalAberto;
+  /** a resposta no próprio clique, antes da saída animada: outra janela que chegue nesse meio-tempo não a troca */
+  escolher: (a: ModalAberto, v: unknown) => void;
+  fechar: (a: ModalAberto, v: unknown) => void;
+}) {
   const { o } = aberto;
   const primeiro = useRef<HTMLButtonElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
@@ -196,21 +229,23 @@ function Modal({ aberto, fechar }: { aberto: ModalAberto; fechar: (v: unknown) =
   const fecharAnimado = useCallback((v: unknown) => {
     if (saindo.current) return;
     saindo.current = true;
+    escolher(aberto, v);
     const el = raiz.current;
-    if (!el) { fechar(v); return; }
+    if (!el) { fechar(aberto, v); return; }
     const janela = el.querySelector<HTMLElement>('.modal');
     // volta para o botão que a abriu (se ele ainda estiver na tela); senão, sai do jeito do app
     const volta = janela ? voltarParaOrigem(janela, origemDe(el)) : null;
-    void (volta ? Promise.all([apagarFundo(el), volta]) : Promise.all([sairComo('fundo', el), janela ? sairComo('janela', janela) : null])).then(() => fechar(v));
-  }, [fechar]);
+    void (volta ? Promise.all([apagarFundo(el), volta]) : Promise.all([sairComo('fundo', el), janela ? sairComo('janela', janela) : null])).then(() => fechar(aberto, v));
+  }, [aberto, escolher, fechar]);
   // clicar fora fecha (e a janela volta para o botão) quando dá para saber o que isso quer dizer: com um botão só, é ele;
   // com vários, é o de desistir (o contornado, nem o principal nem o de apagar). Janela obrigatória não fecha por fora.
-  const desistir = o.botoes.length === 1 ? o.botoes[0] : o.botoes.find(b => (b.variante || 'btn-outline') === 'btn-outline');
+  const desistir = botaoDeDesistir(o.botoes);
   // sem o botão Cancelar (Vitor, 02/10/2026): o × no canto de cima faz o papel dele; a janela obrigatória não tem ×
-  const cancelar = o.botoes.find(b => /^(Cancelar|Voltar)$/.test(b.rotulo));
+  const cancelar = botaoCancelar(o.botoes);
   const botoes = cancelar ? o.botoes.filter(b => b !== cancelar) : o.botoes;
-  const comX = !o.obrigatoria && (!!cancelar || !!desistir);
-  const valorDoX = cancelar ? cancelar.valor : desistir?.valor;
+  const saida = saidaDaJanela(o);
+  const comX = !!saida;
+  const valorDoX = saida?.valor;
   const xRef = useRef<HTMLButtonElement>(null);
   const foraFecha = !o.obrigatoria && !!desistir;
   const valorDeFora = desistir?.valor;
@@ -233,7 +268,7 @@ function Modal({ aberto, fechar }: { aberto: ModalAberto; fechar: (v: unknown) =
         {o.corpo}
         <div className="modal-actions">
           {ordemDosBotoes(botoes).map((b, i) => (
-            <button key={b.rotulo} ref={i === 0 ? primeiro : undefined} type="button" className={'btn ' + (b.variante || 'btn-outline') + (b.classe ? ' ' + b.classe : '')} onClick={() => { b.aoClicar?.(); fecharAnimado(b.valor); }}>{b.rotulo}</button>
+            <button key={b.rotulo} ref={i === 0 ? primeiro : undefined} type="button" className={'btn ' + (b.variante || 'btn-outline') + (b.classe ? ' ' + b.classe : '')} onClick={() => { if (!saindo.current) escolher(aberto, b.valor); b.aoClicar?.(); fecharAnimado(b.valor); }}>{b.rotulo}</button>
           ))}
         </div>
         {o.fecharEm && <div className="modal-ok-barra" />}

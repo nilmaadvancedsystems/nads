@@ -95,6 +95,7 @@ export function useJanelaDoInsumo(insumo: carteira.Insumo | null, fechar: () => 
     achadas: buscar(empresas, busca).map(e => ({ nome: e.nome, codigo: e.codigo })),
     escolherCliente: (c: { nome: string; codigo: number | null }) => { setCliente(c); setBusca(''); },
     async salvar() {
+      if (salvando) return;
       const doCliente = avulso ? { nome: nomeAvulso.trim().toUpperCase(), codigo: null } : { nome: cliente?.nome ?? '', codigo: cliente?.codigo ?? null };
       const x: carteira.InsumoParaSalvar = { data: isoDaData(data), tipo, quantidade: carteira.quantidadeDigitada(quantidade), cliente: doCliente.nome, codigo: doCliente.codigo };
       const problemas = carteira.conferirInsumo(x, tipos);
@@ -131,15 +132,18 @@ export function useJanelaDosInsumos(fechar: () => void) {
   const comoTipos = (): carteira.TipoConfigurado[] => atual.map(t => ({ id: t.id, nome: t.nome, preco: t.preco.trim() ? valorDigitado(t.preco) : 0 }));
   return {
     carregada: salvos.carregada, erro: salvos.erro, lista: atual, novo, setNovo, erros, salvando,
-    mudar: (id: string, campo: 'nome' | 'preco', v: string) => setLista(atual.map(t => (t.id === id ? { ...t, [campo]: v } : t))),
-    tirar: (id: string) => setLista(atual.filter(t => t.id !== id)),
+    // antes de carregar não se mexe: a lista padrão ficaria presa no lugar da gravada
+    mudar: (id: string, campo: 'nome' | 'preco', v: string) => { if (salvos.carregada) setLista(atual.map(t => (t.id === id ? { ...t, [campo]: v } : t))); },
+    tirar: (id: string) => { if (salvos.carregada) setLista(atual.filter(t => t.id !== id)); },
     acrescentar() {
+      if (!salvos.carregada) return;
       const nome = novo.trim();
       if (!nome) return;
       setLista([...atual, { id: carteira.idDoInsumo(nome, atual.map(t => t.id)), nome, preco: '' }]);
       setNovo('');
     },
     async salvar() {
+      if (salvando) return;
       const x = comoTipos();
       const problemas = carteira.conferirTipos(x);
       setErros(problemas);

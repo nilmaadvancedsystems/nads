@@ -12,7 +12,7 @@
 // detalhes"); os documentos da folha só com o nome e o Baixar (o Ver no "⋯"). As janelas não mudaram.
 import { CampoData, CampoEscolha, Icone, MenuSuspenso, useRetorno } from '@nads/ui';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Avatar } from '../partes/Avatar';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { ACEITA_FOTO, fotoQuadrada, urlDaFoto } from '../partes/foto';
@@ -134,8 +134,24 @@ function CalendarioDasFerias({ pedido, hoje, aoMarcar }: { pedido: PedidoDeFeria
  *  (13/11/2026: "melhore visualmente esses dois, principalmente a parte de programar férias"): as férias escolhem a pessoa
  *  por cartões (com o selo das férias de cada um), os dias em botões e mostram a conta (o pagamento, de quando a quando e a
  *  volta); a admissão tem a foto no alto, os campos em dois blocos e o prazo do eSocial pela data. */
+/** o que está em andamento dentro da janela da ficha: o corpo do modal é o do momento em que abriu e não acompanha o vm, por
+ *  isso o estado mora aqui. O segundo clique no mesmo item não faz nada; fechar a janela não interrompe o que já começou. */
+function useAndamento() {
+  const emCurso = useRef(new Set<string>());
+  const [ids, setIds] = useState<string[]>([]);
+  // a ação começa no próprio clique (o recibo abre a aba na hora, senão o navegador bloqueia)
+  const fazer = async (id: string, acao: () => Promise<void>) => {
+    if (emCurso.current.has(id)) return;
+    emCurso.current.add(id);
+    setIds([...emCurso.current]);
+    try { await acao(); } finally { emCurso.current.delete(id); setIds([...emCurso.current]); }
+  };
+  return { emAndamento: (id: string) => ids.includes(id), fazer };
+}
+
 /** (27/11/2026: "faz puxar o recibo de pró-labore pelo sci report") os recibos da pessoa (pró-labore, salário, férias, 13º) */
-function RecibosDaPessoa({ recibos, abrindo, onAbrir }: { recibos: { id: string; nome: string; quando: string }[]; abrindo: string; onAbrir: (id: string) => void }) {
+function RecibosDaPessoa({ recibos, onAbrir }: { recibos: { id: string; nome: string; quando: string }[]; onAbrir: (id: string) => Promise<void> }) {
+  const { emAndamento, fazer } = useAndamento();
   if (!recibos.length) return null;
   return (
     <div className="cli-ficha-docs">
@@ -144,8 +160,8 @@ function RecibosDaPessoa({ recibos, abrindo, onAbrir }: { recibos: { id: string;
         {recibos.slice(0, 12).map(r => (
           <li key={r.id} className="cli-recibo">
             <span className="cli-recibo-nome"><b>{r.nome}</b><span className="hint">{r.quando}</span></span>
-            <button type="button" className="btn btn-outline btn-sm" disabled={abrindo === r.id} onClick={() => onAbrir(r.id)}>
-              <Icone nome="olho" width={15} height={15} />{abrindo === r.id ? 'Abrindo…' : 'Ver'}
+            <button type="button" className="btn btn-outline btn-sm" disabled={emAndamento(r.id)} onClick={() => void fazer(r.id, () => onAbrir(r.id))}>
+              <Icone nome="olho" width={15} height={15} />{emAndamento(r.id) ? 'Abrindo…' : 'Ver'}
             </button>
           </li>
         ))}
@@ -189,9 +205,10 @@ const rotulos = (l: readonly (readonly [string, number])[]) => l.map(([r]) => r)
 const UFS = [...sci.integracao.UFS];
 
 
-export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMudar, cargos = [] }: { pedido: Pedido; inicial: DadosDoPedido; erro: string; nomes: string[]; equipe: PessoaDasFerias[]; hoje: Date; aoMudar: (d: DadosDoPedido) => void; cargos?: string[] }) {
+export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMudar, cargos = [], passoInicial = 0, aoMudarPasso }: { pedido: Pedido; inicial: DadosDoPedido; erro: string; nomes: string[]; equipe: PessoaDasFerias[]; hoje: Date; aoMudar: (d: DadosDoPedido) => void; cargos?: string[]; passoInicial?: number; aoMudarPasso?: (i: number) => void }) {
   const [d, setD] = useState(inicial);
-  const [passo, setPasso] = useState(0);
+  const [passo, setPasso] = useState(passoInicial);
+  const irAoPasso = (i: number) => { setPasso(i); aoMudarPasso?.(i); };
   // pelo valor de antes (duas mudanças seguidas não se atropelam)
   const mudar = (m: Partial<PedidoDeAdmissao & PedidoDeFerias & PedidoDeDemissao>) => setD(antes => { const novo = { ...antes, ...m } as DadosDoPedido; aoMudar(novo); return novo; });
   const a = d as PedidoDeAdmissao, f = d as PedidoDeFerias, x = d as PedidoDeDemissao;
@@ -210,7 +227,7 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
       {pedido === 'admissao' && (
         <>
           <TopoDaAdmissao nome={a.nome} foto={a.foto} aoMudar={foto => mudar({ foto })} />
-          <BarraDosPassos passo={passo} prontos={PASSOS_DA_ADMISSAO.map((_, i) => passoPronto(a, i))} aoIr={setPasso} />
+          <BarraDosPassos passo={passo} prontos={PASSOS_DA_ADMISSAO.map((_, i) => passoPronto(a, i))} aoIr={irAoPasso} />
           {passo === 0 && <>
           <div className="field cli-pa-dois"><label htmlFor="cli-nome">Nome completo</label><input id="cli-nome" type="text" value={a.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Como está no documento" /></div>
           <div className="field"><label htmlFor="cli-cpf">CPF</label><input id="cli-cpf" type="text" inputMode="numeric" value={a.cpf} onChange={e => mudar({ cpf: e.target.value })} placeholder="000.000.000-00" /></div>
@@ -279,10 +296,10 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
           </>}
           {/* Voltar e Continuar; no último passo, o lembrete do Enviar */}
           <div className="cli-pa-navegar cli-largo">
-            {passo > 0 ? <button type="button" className="btn btn-outline" onClick={() => setPasso(passo - 1)}><Icone nome="chevronLeft" width={16} height={16} />Voltar</button> : <span />}
+            {passo > 0 ? <button type="button" className="btn btn-outline" onClick={() => irAoPasso(passo - 1)}><Icone nome="chevronLeft" width={16} height={16} />Voltar</button> : <span />}
             <span className="hint">Passo {passo + 1} de {PASSOS_DA_ADMISSAO.length}</span>
             {passo < PASSOS_DA_ADMISSAO.length - 1
-              ? <button type="button" className="btn btn-primary" onClick={() => setPasso(passo + 1)}>Continuar<Icone nome="chevronRight" width={16} height={16} /></button>
+              ? <button type="button" className="btn btn-primary" onClick={() => irAoPasso(passo + 1)}>Continuar<Icone nome="chevronRight" width={16} height={16} /></button>
               : <span className="hint cli-pa-fim">{PASSOS_DA_ADMISSAO.every((_, i) => passoPronto(a, i)) ? 'Tudo pronto: é só enviar.' : 'Falta preencher os passos sem ✓.'}</span>}
           </div>
         </>
@@ -396,14 +413,18 @@ type Doc = VM['funcionarios'][number]['docs'][number];
 
 /** Uma linha de documento: o ícone pelo tipo, o nome, de quem e o mês, e o Ver e o Baixar (o grande demais, pedir ao escritório). */
 function LinhaDoDocumento({ d, vm }: { d: Doc; vm: VM }) {
+  // só na ficha (janela): o andamento é da linha, não do vm
+  const { emAndamento, fazer } = useAndamento();
+  const abrindo = emAndamento('ver'), baixando = emAndamento('baixar');
+  const ver = () => void fazer('ver', () => vm.verDocDaFicha(d.id));
   return (
     <li className="cli-reg-doc">
       <IconeDoArquivo formato={d.formato} tamanho={30} />
       {/* clicar no nome abre a visualização (13/11/2026: o mesmo padrão da Central) */}
       {d.podeBaixar ? (
-        <button type="button" className="cli-reg-doc-txt cli-biblioteca-abrir" disabled={vm.vista.abrindo === d.id} onClick={() => vm.verDoc(d.id)} title={'Ver ' + d.nome}>
+        <button type="button" className="cli-reg-doc-txt cli-biblioteca-abrir" disabled={abrindo} onClick={ver} title={'Ver ' + d.nome}>
           <b>{d.nome}</b>
-          <span className="hint">{[d.dono, d.detalhe].filter(Boolean).join(' · ')}</span>
+          <span className="hint">{abrindo ? 'Abrindo…' : baixando ? 'Baixando…' : [d.dono, d.detalhe].filter(Boolean).join(' · ')}</span>
         </button>
       ) : (
         <span className="cli-reg-doc-txt">
@@ -413,8 +434,8 @@ function LinhaDoDocumento({ d, vm }: { d: Doc; vm: VM }) {
       )}
       {d.podeBaixar ? (
         <span className="cli-reg-doc-acoes">
-          <button type="button" className="icon-btn" title="Ver" aria-label={'Ver ' + d.nome} disabled={vm.vista.abrindo === d.id} onClick={() => vm.verDoc(d.id)}><Icone nome="olho" width={16} height={16} /></button>
-          <button type="button" className="icon-btn" title="Baixar" aria-label={'Baixar ' + d.nome} disabled={vm.baixando === d.id} onClick={() => vm.baixar(d.id)}><Icone nome="download" width={16} height={16} /></button>
+          <button type="button" className="icon-btn" title="Ver" aria-label={'Ver ' + d.nome} disabled={abrindo} onClick={ver}><Icone nome="olho" width={16} height={16} /></button>
+          <button type="button" className="icon-btn" title="Baixar" aria-label={'Baixar ' + d.nome} disabled={baixando} onClick={() => void fazer('baixar', () => vm.baixarDaFicha(d.id))}><Icone nome="download" width={16} height={16} /></button>
         </span>
       ) : <span className="hint">Grande demais: peça ao escritório</span>}
     </li>
@@ -484,7 +505,7 @@ export function DepartamentoPessoal(props: DaCasca) {
             <div><dt>{f.admissao ? 'Admissão' : 'No registro desde'}</dt><dd>{f.admissao || f.desde || '—'}</dd></div>
             <div><dt>CPF</dt><dd>{f.cpf || '—'}</dd></div>
           </dl>
-          <RecibosDaPessoa recibos={f.recibos} abrindo={vm.abrindoRecibo} onAbrir={vm.abrirRecibo} />
+          <RecibosDaPessoa recibos={f.recibos} onAbrir={vm.abrirRecibo} />
           <div className="cli-ficha-docs">
             <p className="cli-ficha-sub">Documentos{f.docs.length ? ' · ' + f.docs.length : ''}</p>
             {f.docs.length
@@ -525,7 +546,7 @@ export function DepartamentoPessoal(props: DaCasca) {
             <div><dt>CPF</dt><dd>{c.cpf}</dd></div>
           </dl>
           <p className="hint cli-ficha-sem">{c.explica}</p>
-          <RecibosDaPessoa recibos={c.recibos} abrindo={vm.abrindoRecibo} onAbrir={vm.abrirRecibo} />
+          <RecibosDaPessoa recibos={c.recibos} onAbrir={vm.abrirRecibo} />
           {c.podeCompletar
             ? <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Falta completar o cadastro. Preencha tudo e libere: o departamento pessoal só importa para a folha.</p>
             : <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Para mudar um dado ou mandar um documento, abra uma solicitação.</p>}
@@ -539,16 +560,21 @@ export function DepartamentoPessoal(props: DaCasca) {
     if (escolha === 'completar') await abrirPedido('admissao', vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada }));
   };
 
-  const abrirPedido = async (pedido: Pedido, dados: DadosDoPedido, erro = ''): Promise<void> => {
+  const abrirPedido = async (pedido: Pedido, dados: DadosDoPedido, erro = '', passoInicial = 0): Promise<void> => {
     let atual = dados;
+    let passo = passoInicial;
     const enviar = await modal<boolean>({
       titulo: pedido === 'admissao' && (dados as PedidoDeAdmissao).idNoRhNet ? 'Completar o cadastro e liberar' : TITULO[pedido],
-      corpo: <FormDoPedido pedido={pedido} inicial={dados} erro={erro} nomes={vm.nomes} equipe={vm.equipeDasFerias} hoje={vm.hoje} cargos={vm.cargos} aoMudar={d => { atual = d; }} />,
+      corpo: <FormDoPedido pedido={pedido} inicial={dados} erro={erro} nomes={vm.nomes} equipe={vm.equipeDasFerias} hoje={vm.hoje} cargos={vm.cargos} aoMudar={d => { atual = d; }} passoInicial={passoInicial} aoMudarPasso={i => { passo = i; }} />,
       botoes: [{ rotulo: pedido === 'admissao' ? ((dados as PedidoDeAdmissao).idNoRhNet ? 'Liberar admissão completa' : 'Liberar admissão preliminar') : 'Enviar ao escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!enviar) return;
-    const problema = await vm.pedir(pedido, atual);
-    if (problema) await abrirPedido(pedido, atual, problema);
+    const problema = await vm.pedir(pedido, atual, true);
+    // abre de novo no primeiro passo sem ✓; com todos prontos, no passo em que estava
+    if (problema) {
+      const falta = pedido === 'admissao' ? PASSOS_DA_ADMISSAO.findIndex((_, i) => !passoPronto(atual as PedidoDeAdmissao, i)) : -1;
+      await abrirPedido(pedido, atual, problema, falta >= 0 ? falta : passo);
+    }
   };
 
   return (

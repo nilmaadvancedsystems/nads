@@ -163,11 +163,12 @@ export function useAntecipacaoIcms() {
     trocar: () => escolher({ codigo: null }),
     fecharLista: () => setBusca(''),
     // o período
-    periodo, setPeriodo: (v: string) => mudarParams(n => n.set('periodo', v)), periodos: s.PERIODOS_DO_FATURAMENTO,
+    // mudar o período limpa o filtro de mês da tabela (o mês filtrado pode não estar no novo período)
+    periodo, setPeriodo: (v: string) => { setMes(''); mudarParams(n => n.set('periodo', v)); }, periodos: s.PERIODOS_DO_FATURAMENTO,
     /** o mês (Mês e 12 meses), até o mês de hoje */
-    competencia: mesEscolhido, setCompetencia: (v: string) => mudarParams(n => n.set('mes', v)), ultimoMes: hoje,
+    competencia: mesEscolhido, setCompetencia: (v: string) => { setMes(''); mudarParams(n => n.set('mes', v)); }, ultimoMes: hoje,
     /** o ano (Ano): os 3 últimos */
-    ano: String(anoEscolhido), setAno: (v: string) => mudarParams(n => n.set('ano', v)),
+    ano: String(anoEscolhido), setAno: (v: string) => { setMes(''); mudarParams(n => n.set('ano', v)); },
     anos: [anoDeHoje - 2, anoDeHoje - 1, anoDeHoje].map(a => ({ valor: String(a), rotulo: String(a) })),
     carregando: !!empresa && (meses.some(m => !m.carregadas) || !c.carregada),
     dadosDaEmpresa, carregandoEmpresa: !dados.carregado,

@@ -374,11 +374,11 @@ function AbaWhatsapp({ central }: { central: Central }) {
                   <div className="cr-wa-testes">
                     <label className="cr-campo">
                       <span>Empresa de teste</span>
-                      <input className="cr-busca" inputMode="numeric" aria-label="Código da empresa de teste" placeholder="código do cliente" value={w.chaves.empresaDeTeste} onChange={e => w.chaves.escreverEmpresa(e.target.value)} />
+                      <span className="cr-busca"><input inputMode="numeric" aria-label="Código da empresa de teste" placeholder="código do cliente" value={w.chaves.empresaDeTeste} onChange={e => w.chaves.escreverEmpresa(e.target.value)} /></span>
                     </label>
                     <label className="cr-campo">
                       <span>Números de teste a mais</span>
-                      <input className="cr-busca" aria-label="Números de teste a mais" placeholder="(38) 90000-0000, separados por vírgula" value={w.chaves.numerosDeTeste} onChange={e => w.chaves.escreverNumeros(e.target.value)} />
+                      <span className="cr-busca"><input aria-label="Números de teste a mais" placeholder="(38) 90000-0000, separados por vírgula" value={w.chaves.numerosDeTeste} onChange={e => w.chaves.escreverNumeros(e.target.value)} /></span>
                     </label>
                     <p className="cr-fraco cr-pequeno">Os números de teste usam o robô como se fossem a empresa de teste. Até {w.chaves.maxNumeros} números, só no banco.</p>
                   </div>

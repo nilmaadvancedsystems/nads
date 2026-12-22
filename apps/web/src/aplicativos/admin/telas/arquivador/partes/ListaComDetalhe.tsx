@@ -67,7 +67,7 @@ export function ListaComDetalhe({ linhas, aberto, onAbrir, onFechar, detalhe, va
   const comDetalhe = !!detalhe;
   useEffect(() => {
     if (!comDetalhe) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onFechar(); };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [comDetalhe, onFechar]);

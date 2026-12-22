@@ -56,7 +56,8 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
   async function mandar(b: BancoDosComprovantes, fs: File[], mes: string) {
     if (!fs.length) return;
     if (!drive.enviarAoDrive) { avisarErro('Não enviei para o Drive', 'O envio ao Drive só funciona com o login do Entregas.'); return; }
-    if (!acesso.entrou && !drive.exemplos) { pedirLogin(() => { void mandar(b, fs, mes); }); return; }
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou && !drive.exemplos) { pedirLogin(() => { void mandar(b, fs, mes); }); return; }
     try {
       for (const f of fs) {
         // o nome no molde do extrato: o robô grava direto na pasta COMPROVANTES do banco no mês (27/10/2026)

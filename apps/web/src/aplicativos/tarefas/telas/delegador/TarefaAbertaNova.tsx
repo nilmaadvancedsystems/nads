@@ -875,7 +875,7 @@ function AcoesDosDocumentos({ vm }: { vm: Vm }) {
             </div>
           )} />
       ) : (
-        <button key={a.id} type="button" className={'btn ' + (a.id === 'contestar' ? 'btn-outline' : 'btn-primary')} onClick={() => { void vm.documentos.fazer(a.id); }}>
+        <button key={a.id} type="button" className={'btn ' + (a.id === 'contestar' ? 'btn-outline' : 'btn-primary')} disabled={vm.agindo} onClick={() => { void vm.documentos.fazer(a.id); }}>
           <Icone nome={a.id === 'contestar' ? 'alert' : 'check'} />{a.rotulo}
         </button>
       )))}
@@ -954,9 +954,9 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
       )}
       {deDocumentos ? <AcoesDosDocumentos vm={vm} /> : vm.acoes.map(a => SO_ICONE.has(a.id) ? (
         // o Iniciar (e o Retomar, o mesmo play) só com o ícone; o nome fica na dica
-        <button key={a.id} type="button" className="btn btn-outline btn-so-icone" title={a.rotulo} aria-label={a.rotulo} onClick={() => { void vm.fazerAcao(a.status); }}><Icone nome={ICONE[a.id]} /></button>
+        <button key={a.id} type="button" className="btn btn-outline btn-so-icone" title={a.rotulo} aria-label={a.rotulo} disabled={vm.agindo} onClick={() => { void vm.fazerAcao(a.status); }}><Icone nome={ICONE[a.id]} /></button>
       ) : (
-        <button key={a.id} type="button" className="btn btn-outline" onClick={() => { void vm.fazerAcao(a.status); }}><Icone nome={ICONE[a.id]} />{a.rotulo}</button>
+        <button key={a.id} type="button" className="btn btn-outline" disabled={vm.agindo} onClick={() => { void vm.fazerAcao(a.status); }}><Icone nome={ICONE[a.id]} />{a.rotulo}</button>
       ))}
       {cobrarLigado && vm.cobranca?.podeCobrar && (
         // o botão com o nome, no lugar do sininho (Vitor, 13/11/2026: "O sininho troque pelo botao 'cobrar atualizacao'")
@@ -966,7 +966,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
       )}
       {/* o rascunho aberto de novo: o lixo tira ele da lista (a tarefa ainda não existe) */}
       {vm.deRascunho && (
-        <button type="button" className="btn btn-so-icone btn-lixeira" title="Excluir o rascunho" aria-label="Excluir o rascunho" onClick={vm.excluirRascunho}>
+        <button type="button" className="btn btn-so-icone btn-lixeira" title="Excluir o rascunho" aria-label="Excluir o rascunho" onClick={() => { void vm.excluirRascunho(); }}>
           <Icone nome="lixeira" />
         </button>
       )}

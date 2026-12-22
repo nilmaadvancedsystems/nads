@@ -6,7 +6,7 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { lerVendasForaDaTela } from '../../casca/leitorForaDaTela';
 import { comExtratosDeTeste, notasDeTeste } from '../../casca/dadosDeTeste';
-import { todasTransacoes, useSessao, type Acompanhamento, type ArquivoVendas, type Estado } from '../../casca/sessao';
+import { semConciliacao, todasTransacoes, useSessao, type Acompanhamento, type ArquivoVendas, type Estado } from '../../casca/sessao';
 import { useTesteDaTela, useTudoDeTeste } from '../../casca/useTesteDaTela';
 
 export interface AvisoNotas { titulo: string; texto: string; outroArquivo?: boolean }
@@ -22,12 +22,8 @@ export function useNotas() {
   const largar = () => { leitura.current?.desistir(); leitura.current = null; };
   useEffect(() => largar, []);
 
-  function seguirCom(arq: ArquivoVendas, mesesCartao: cz.Mes[], permitidos: cz.Mes[] | null) {
-    const chaves = new Set(arq.meses.map(cz.chaveMes));
-    s.mudar(e => ({
-      ...e, vendas: arq, mesesPermitidos: permitidos,
-      excluidos: permitidos ? mesesCartao.filter(m => !chaves.has(cz.chaveMes(m))) : [],
-    }));
+  function seguirCom(arq: ArquivoVendas) {
+    s.mudar(e => semConciliacao({ ...e, vendas: arq }, s.doCadastro));
     toast('Planilha de vendas confirmada.');
     s.proxima();
   }
@@ -36,7 +32,7 @@ export function useNotas() {
     setAviso(null);
     largar();
     setLendo(false);
-    if (!f) { s.mudar(e => ({ ...e, vendas: null, mesesPermitidos: null, excluidos: [] })); return; }
+    if (!f) { s.mudar(e => semConciliacao({ ...e, vendas: null }, s.doCadastro)); return; }
     if (!cz.extensaoValida(f.name, cz.EXTENSOES_VENDAS)) { setAviso({ titulo: 'Formato inválido', texto: 'Envie um arquivo no formato .xls ou .xlsx.' }); return; }
     const esta = leitura.current = s.acompanhar('Lendo a planilha de vendas', f.name, 45);
     setLendo(true);
@@ -53,7 +49,7 @@ export function useNotas() {
     const arq: ArquivoVendas = { nome: f.name, tamanho: f.size, vendas: r.vendas, meses: r.meses };
     const mesesCartao = cz.contarMeses(todasTransacoes(s.estado));
     const { extras, comuns } = cz.compararMeses(mesesCartao, r.meses);
-    if (!extras.length) { seguirCom(arq, mesesCartao, null); return; }
+    if (!extras.length) { seguirCom(arq); return; }
     if (!comuns.length) {
       setAviso({
         titulo: 'Nenhum mês em comum', outroArquivo: true,
@@ -66,7 +62,7 @@ export function useNotas() {
       html: 'A planilha de vendas contém lançamentos de <b>' + extras.map(cz.rotuloMes).join(', ') + '</b>, que não constam no extrato do cartão enviado — a conciliação será feita apenas até onde o cartão foi enviado. Se prosseguir, o arquivo final terá <b>apenas os meses em comum</b>: <b>' + comuns.map(cz.rotuloMes).join(', ') + '</b>.',
       botoes: [{ rotulo: 'Escolher outro arquivo', valor: false, variante: 'btn-outline' }, { rotulo: 'Prosseguir mesmo assim', valor: true, variante: 'btn-primary' }],
     });
-    if (ok) seguirCom(arq, mesesCartao, comuns);
+    if (ok) seguirCom(arq);
   }
 
   // o ⚡ do modo desenvolvedor (21/12/2026): as notas do cartão de teste (sem extrato ainda, o extrato de teste vem junto)
@@ -74,7 +70,7 @@ export function useNotas() {
     setAviso(null); largar();
     s.mudar(e => {
       const base: Estado = todasTransacoes(e).length ? e : comExtratosDeTeste(e, s.meses);
-      return { ...base, vendas: notasDeTeste(base, comSobras), mesesPermitidos: null, excluidos: [] };
+      return semConciliacao({ ...base, vendas: notasDeTeste(base, comSobras) }, s.doCadastro);
     });
   };
   const tudo = useTudoDeTeste('totais');

@@ -10,6 +10,8 @@ type Programa = 'dp' | 'contabil' | 'fiscal';
 const NOMES: Record<Programa, string> = { dp: 'DP', contabil: 'Contábil', fiscal: 'Fiscal' };
 interface Pedido { id: string; programa: string; status: string; erro: string; resultado: string; janelas: string[]; passos: string[]; criadoEm: string }
 const txt = (v: unknown) => (typeof v === 'string' ? v : '');
+// o robô não expira o pedido; depois disto a tela desiste de esperar (pode haver outro na fila do PC, por isso 10 min)
+const PRAZO_MS = 10 * 60 * 1000;
 
 export function ProgramasDoPc() {
   const conta = contaDoEntregas();
@@ -25,9 +27,16 @@ export function ProgramasDoPc() {
           janelas: Array.isArray(d.janelas) ? d.janelas.map(txt) : [], passos: Array.isArray(d.passos) ? d.passos.map((p: { nome?: unknown }) => txt(p && p.nome)) : [] };
       }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 1)), e => setFalha(e.message));
   }, [conta?.uid]);
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
   if (!conta) return null;
   const ultimo = pedidos[0] || null;
-  const andando = !!ultimo && ['pendentePc', 'trabalhando'].includes(ultimo.status);
+  const aberto = !!ultimo && ['pendentePc', 'trabalhando'].includes(ultimo.status);
+  const semResposta = aberto && agora - Date.parse(ultimo!.criadoEm) > PRAZO_MS;
+  const andando = aberto && !semResposta;
 
   async function pedir(programa: Programa) {
     if (!conta) return;
@@ -53,7 +62,7 @@ export function ProgramasDoPc() {
       {falha && <p className="cr-erro-linha" role="alert">{falha}</p>}
       {ultimo && (
         <div>
-          <p><b>{NOMES[ultimo.programa as Programa] || ultimo.programa}</b>: {andando ? 'com o robô…' : ultimo.status === 'erro' ? ultimo.erro : ultimo.resultado || ultimo.status}</p>
+          <p><b>{NOMES[ultimo.programa as Programa] || ultimo.programa}</b>: {andando ? 'com o robô…' : semResposta ? 'o robô do PC não respondeu. Veja se o PC está ligado e peça de novo.' : ultimo.status === 'erro' ? ultimo.erro : ultimo.resultado || ultimo.status}</p>
           {ultimo.passos.length > 0 && <ul className="cr-fraco">{ultimo.passos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
           {ultimo.janelas.length > 0 && (<><p className="cr-fraco">As janelas do programa, como estavam:</p><ul className="cr-fraco">{ultimo.janelas.map((x, i) => <li key={i}>{x}</li>)}</ul></>)}
         </div>

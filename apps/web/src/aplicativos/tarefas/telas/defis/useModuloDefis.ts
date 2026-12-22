@@ -2,13 +2,14 @@
 // formato nads e vai poder baixar em excel"): a empresa (a busca da barra) e o ano; os balancetes
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
 // Só o aluguel e o parcelamento se digitam aqui, e ficam gravados (useJanelaDoDigitado.ts).
-import { defis, entregas, tarefas } from '@nads/core';
+import { defis, entregas, formatos, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { tipoDoArquivo } from '../../dados/alterdata';
 import { useAlterdata, useRegimesDoEntregas, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
+import { letraDaColuna } from '../drive/VisualizadorDePlanilha';
 import { valorDigitado } from '../financeiro/formatosDaNota';
 
 /** o que a pessoa precisa saber antes de usar os números, numa linha só */
@@ -21,7 +22,10 @@ export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, 
 
 const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 
-interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string; doAlterdata: Record<defis.ColunaDigitada, number[]> }
+type Celulas = defis.DigitadoDaDefis['celulas'];
+
+/** `celulas`: o que estava digitado quando a planilha foi montada */
+interface Aberta { chave: string; codigo: number | null; ano: number; celulas: Celulas; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string; doAlterdata: Record<defis.ColunaDigitada, number[]> }
 
 /** O que a pessoa digitou numa célula, como a planilha guarda; null = apagou (volta o valor calculado). */
 export function valorDaCelula(celula: string, texto: string): number | string | null {
@@ -32,6 +36,25 @@ export function valorDaCelula(celula: string, texto: string): number | string | 
   // "50" ou "50%" é 50%; "0,5" também vale como 50%
   if (tipo === 'percentual') { const n = valorDigitado(t); return n > 1 ? Math.round(n * 1e4) / 1e6 : n; }
   return (t.startsWith('-') || t.startsWith('(') ? -1 : 1) * valorDigitado(t);
+}
+
+const textoDaCelula = (celula: string, valor: number | string | undefined) =>
+  valor == null ? '' : typeof valor === 'string' ? valor : defis.tipoDaCelula(celula) === 'percentual' ? formatos.brl(valor * 100) + '%' : formatos.brl(valor);
+
+/** A planilha anterior com o que foi digitado depois dela, para a célula não voltar ao valor antigo enquanto remonta. */
+export function comODigitadoDepois(abas: entregas.AbaDaPlanilha[], antes: Celulas, agora: Celulas): entregas.AbaDaPlanilha[] {
+  const mudou = new Set([...Object.keys(antes), ...Object.keys(agora)].filter(c => antes[c] !== agora[c]));
+  if (!mudou.size) return abas;
+  return abas.map(a => ({
+    ...a,
+    linhas: a.linhas.map(l => ({
+      ...l,
+      celulas: l.celulas.map(c => {
+        const celula = a.nome + '!' + letraDaColuna(c.coluna) + l.numero;
+        return mudou.has(celula) ? { ...c, texto: textoDaCelula(celula, agora[celula]) } : c;
+      }),
+    })),
+  }));
 }
 
 const SEM_VALORES: Aberta['doAlterdata'] = { aluguel: [], parcelamento: [] };
@@ -66,6 +89,7 @@ export function useModuloDefis() {
   useEffect(() => {
     if (!chave) return;
     let valendo = true;
+    const desta = { chave, codigo: base.codigo, ano, celulas: digitado?.dados.celulas ?? {} };
     (async () => {
       const contabil = defis.apurarDefis(ano, dados);
       const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
@@ -74,14 +98,18 @@ export function useModuloDefis() {
       const apuracao = digitado ? defis.comODigitado(comDas, digitado.dados) : comDas;
       const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, celulas: digitado?.dados.celulas, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
-      if (valendo) setAberta({ chave, bytes, abas, erro: '', doAlterdata: { aluguel: comDas.meses.map(m => m.aluguel), parcelamento: comDas.meses.map(m => m.parcelamento) } });
-    })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e), doAlterdata: SEM_VALORES }); });
+      if (valendo) setAberta({ ...desta, bytes, abas, erro: '', doAlterdata: { aluguel: comDas.meses.map(m => m.aluguel), parcelamento: comDas.meses.map(m => m.parcelamento) } });
+    })().catch(e => { if (valendo) setAberta({ ...desta, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e), doAlterdata: SEM_VALORES }); });
     return () => { valendo = false; };
     // a chave resume o ano, o nome e os dados; eles mudam de objeto a cada desenho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
 
   const pronta = aberta && aberta.chave === chave ? aberta : null;
+  // enquanto remonta (cada célula digitada muda a chave), segue na tela a última desta empresa e deste ano: sem isso a
+  // planilha sumia e a rolagem voltava ao começo. Sem dados (chave vazia já carregada), não fica planilha velha.
+  const mostrada = pronta ?? (aberta && aberta.codigo === base.codigo && aberta.ano === ano && (chave || carregando) ? aberta : null);
+  const abas = !mostrada ? [] : mostrada === pronta || !digitado?.carregado ? mostrada.abas : comODigitadoDepois(mostrada.abas, mostrada.celulas, digitado.dados.celulas);
 
   return {
     ...base,
@@ -90,8 +118,8 @@ export function useModuloDefis() {
     ano,
     anos: [esteAno, esteAno - 1].map(String),
     setAno: (a: string) => setAno(Number(a)),
-    abas: pronta?.abas ?? [],
-    aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
+    abas,
+    aba: abas.find(a => a.nome === aba) ?? abas[0] ?? null,
     setAba,
     nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia), !!totais?.dados, dp?.dados?.empregados),
     nomeDaEmpresa: nome,
@@ -108,13 +136,15 @@ export function useModuloDefis() {
       catch (e) { aviso({ titulo: 'Não gravou', texto: e instanceof Error ? e.message : String(e), tom: 'erro' }); }
     },
     /** o que o Alterdata tem de aluguel e parcelamento, por mês: aparece apagado na janela de digitar */
-    doAlterdata: pronta?.doAlterdata ?? SEM_VALORES,
+    doAlterdata: mostrada?.doAlterdata ?? SEM_VALORES,
     digitando,
     abrirDigitar: () => setDigitando(true),
     fecharDigitar: () => setDigitando(false),
     cheia,
     alternarCheia: () => setCheia(x => !x),
     sairDaCheia: () => setCheia(false),
+    /** só a planilha já remontada: o Excel não sai sem a última digitação */
+    podeBaixar: !!pronta?.bytes,
     baixar() {
       if (!pronta?.bytes) return;
       const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';

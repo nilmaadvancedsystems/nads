@@ -72,7 +72,9 @@ function LinhaDoArquivo({ vm, a, mexe }: { vm: VmLoteDoDp; a: ArquivoDoLote; mex
 
 export function JanelaDoLote({ fechar }: { fechar: () => void }) {
   const vm = useLoteDoDp();
-  const [topico, setTopico] = useState<'lote' | 'salvos' | 'novo'>(vm.lotes.length ? 'lote' : 'novo');
+  // até a pessoa escolher, o tópico acompanha os lotes que carregam
+  const [topicoEscolhido, setTopico] = useState<'lote' | 'salvos' | 'novo' | null>(null);
+  const topico = topicoEscolhido ?? (vm.carregando || vm.lotes.length ? 'lote' : 'novo');
   const lote = vm.atual;
   const s = !lote ? null : vm.parado ? { classe: 'badge badge-parada', rotulo: vm.parado.fase === 'envio' ? 'Envio parou' : vm.parado.fase === 'disparo' ? 'Disparo parado' : 'Parado' }
     : STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status };
@@ -93,7 +95,7 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
           <div className="dp-lote-subir">
             {vm.subindo
               ? <p className="hint">Subindo {vm.subindo.feitos} de {vm.subindo.total}…</p>
-              : <CampoArquivos id="dp-lote-arquivos" aceitar=".pdf" rotulo="Escolher os arquivos (PDF)" onEscolher={fs => { void vm.subir(fs).then(() => setTopico('lote')); }} />}
+              : <CampoArquivos id="dp-lote-arquivos" aceitar=".pdf" rotulo="Escolher os arquivos (PDF)" onEscolher={fs => { setTopico('novo'); void vm.subir(fs).then(() => setTopico('lote')); }} />}
           </div>
         </div>
       ) : topico === 'salvos' ? (vm.carregando ? <Esqueleto linhas={3} /> : (

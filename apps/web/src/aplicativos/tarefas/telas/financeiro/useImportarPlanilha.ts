@@ -170,7 +170,7 @@ export function useImportarPlanilha() {
     const sim = await modal<boolean>({
       icone: 'alert',
       titulo: 'Emitir ' + marcadas.length + (marcadas.length === 1 ? ' nota' : ' notas') + ' em ' + (producao ? 'PRODUÇÃO' : 'HOMOLOGAÇÃO') + '?',
-      texto: (producao ? 'Elas passam a valer: vão para a prefeitura com valor fiscal.' : 'Ambiente de homologação: as notas não têm valor fiscal.') + ' Total de ' + total + '.',
+      texto: (producao ? 'Elas passam a valer: vão para a ' + (config.provedor === 'nacional' ? 'Sefin Nacional' : 'prefeitura') + ' com valor fiscal.' : 'Ambiente de homologação: as notas não têm valor fiscal.') + ' Total de ' + total + '.',
       botoes: [{ rotulo: 'Emitir', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!sim) return;

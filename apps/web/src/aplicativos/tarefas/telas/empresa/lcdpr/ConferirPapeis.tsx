@@ -4,7 +4,7 @@
 // (o mesmo formulário do "Bipar notas"), ou o "Lançar à mão" do que só está no papel. O banco e o dia escritos à mão vêm
 // do Claude do PC do escritório (10/12/2026) e já preenchem o formulário.
 import { lcdpr } from '@nads/core';
-import { BotaoFechar, CampoArquivos, Icone, useJanela } from '@nads/ui';
+import { BotaoFechar, CampoArquivos, Icone, useJanela, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { BancoEDia } from './BancoEDia';
 import { NotaParaPagar } from './BiparNotas';
@@ -208,7 +208,20 @@ function Acao({ vm }: { vm: VmDosPapeis }) {
 export function ConferirPapeis({ fechar }: { fechar: () => void }) {
   const vm = useConferirPapeis();
   const janela = useRef<HTMLDivElement>(null);
-  useJanela(janela, vm.manual ? () => undefined : fechar);
+  const { modal } = useRetorno();
+  // fechar joga fora a leitura do PDF (minutos): com página lida ainda por marcar, ou lendo, pergunta antes
+  const pedirParaFechar = async () => {
+    const perde = !!vm.lendo || vm.naEspera > 0 || vm.lendoNoClaude > 0 || (vm.temPaginas && vm.grupos.some(g => g.situacao !== 'marcada'));
+    if (perde) {
+      const ok = await modal<boolean>({
+        icone: 'alert', titulo: 'Fechar o Conferir papéis?', texto: 'As páginas já lidas se perdem: para continuar depois, será preciso ler o PDF de novo. Os pagamentos já marcados ficam gravados.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Fechar', valor: true, variante: 'btn-primary' }],
+      });
+      if (!ok) return;
+    }
+    fechar();
+  };
+  useJanela(janela, vm.manual ? () => undefined : () => void pedirParaFechar());
   const d = vm.escolhido;
   return (
     <div className="modal-overlay">
@@ -217,7 +230,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
         <header className="registro-topo">
           <span className="registro-caminho"><Icone nome="fileSearch" />LCDPR<Icone nome="chevronRight" /><b>Conferir papéis</b></span>
           {vm.temPaginas && <span className="hint lcdpr-papeis-resumo">{vm.resumo.paginas} páginas · {vm.resumo.documentos} documentos · faltam {vm.resumo.faltam} para marcar</span>}
-          <BotaoFechar onClick={fechar} />
+          <BotaoFechar onClick={() => void pedirParaFechar()} />
         </header>
         {vm.erro && <p className="registro-dica registro-dica-erro lcdpr-papeis-aviso" role="alert"><Icone nome="alert" />{vm.erro}</p>}
         {!vm.temPaginas ? (

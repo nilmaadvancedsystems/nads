@@ -198,6 +198,13 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     },
     async ativar() {
       const vai = !cliente.ativo;
+      if (!vai) {
+        const sim = await retorno.modal({
+          icone: 'alert', titulo: 'Desativar ' + entregas.rotuloDoCliente(cliente) + '?', texto: 'Sai das listas e da rota. O histórico fica guardado e dá para reativar depois.',
+          botoes: [{ rotulo: 'Desativar', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
+        });
+        if (!sim) return;
+      }
       try { await repo.ativarCliente(cliente, vai); avisar(vai ? 'Cliente reativado.' : 'Cliente desativado.'); janelas.fechar(); } catch (err) { avisar(textoDoErro(err, 'Não foi possível atualizar.'), 'erro'); }
     },
     async levarDados() {

@@ -219,7 +219,8 @@ export function Insights({ pagina = 'painel' }: { pagina?: string }) {
         {vm.atualizado && <span className="hint"><span className="ins-ao-vivo" aria-hidden="true" />Atualizado {vm.atualizado}</span>}
       </div>
       {vm.carregando ? <Esqueleto linhas={6} /> : vm.semNumeros || !vm.tela ? (
-        <p className="hint" style={{ marginTop: 16 }}>Ainda não há números. Ligue a Tela de Insights em Robôs › Ajustes; o robô do PC monta os primeiros em até 15 minutos.</p>
+        // com erro, o alerta "Sem os números" já explica: não manda ligar a tela
+        vm.erro ? null : <p className="hint" style={{ marginTop: 16 }}>Ainda não há números. Ligue a Tela de Insights em Robôs › Ajustes; o robô do PC monta os primeiros em até 15 minutos.</p>
       ) : pagina === 'equipe' ? (
         <div className="ins-sozinho"><Equipe tela={vm.tela} vm={vm} /></div>
       ) : Sozinho ? (

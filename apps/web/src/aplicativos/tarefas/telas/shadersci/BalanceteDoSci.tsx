@@ -375,7 +375,7 @@ function RazaoDaConta({ conta, lancamentos, nomeDa }: { conta: sci.ContaDoBalanc
   const contraDa = (l: sci.LancamentoDaConsulta, debito: boolean) => (debito ? l.credito : l.debito) || l.contrapartida || '';
   let saldo = conta.anterior;
   let mes = '';
-  return (
+  return (<>
     <table className="table-compact bal-razao">
       <thead><tr><th>Data</th><th>Histórico</th><th>Contrapartida</th><th className="num">Débito</th><th className="num">Crédito</th><th className="num">Saldo</th></tr></thead>
       <tbody>
@@ -403,5 +403,6 @@ function RazaoDaConta({ conta, lancamentos, nomeDa }: { conta: sci.ContaDoBalanc
         })}
       </tbody>
     </table>
-  );
+    {ordenados.length > 500 && <p className="hint">Mostrando os 500 primeiros de {ordenados.length.toLocaleString('pt-BR')}: o saldo vai só até o último mostrado.</p>}
+  </>);
 }

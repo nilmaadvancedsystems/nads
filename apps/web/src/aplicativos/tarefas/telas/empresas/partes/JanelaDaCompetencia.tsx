@@ -161,6 +161,8 @@ export function JanelaDaCompetencia({ competencias, competencia, onSeguir }: {
   // as setas andam pela grade (3 colunas), só pelos meses que dá
   const teclas = (e: React.KeyboardEvent) => {
     const passos: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 };
+    // nas setas de ano, o Enter é o clique do próprio botão
+    if (e.key === 'Enter' && (e.target as HTMLElement).closest('.comp-ano')) return;
     if (e.key === 'Enter') { e.preventDefault(); seguir(c); return; }
     const p = passos[e.key];
     if (!p) return;

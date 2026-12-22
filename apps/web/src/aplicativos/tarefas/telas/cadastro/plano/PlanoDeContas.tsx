@@ -25,7 +25,7 @@ export function PlanoDeContas({ rota }: { rota: string }) {
             <label className="busca-curta">
               <Icone nome="search" />
               <input type="text" placeholder="Código, classificação ou nome" aria-label="Buscar conta" value={vm.busca}
-                onChange={e => vm.setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') vm.setBusca(''); }} />
+                onChange={e => vm.setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && vm.busca) { e.preventDefault(); vm.setBusca(''); } }} />
             </label>
             {vm.grupos.length > 1 && (
               <MenuSuspenso rotulo={vm.grupo || 'Grupo'} titulo="Grupo" direita className={'btn btn-outline' + (vm.grupo ? ' ativo' : '')}

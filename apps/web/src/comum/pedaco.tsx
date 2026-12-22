@@ -21,6 +21,26 @@ export function pedaco<M extends Record<K, ComponentType<any>>, K extends keyof 
   return lazy(() => carregandoAte(carregar()).then(m => ({ default: m ? m[nome] : (Recarregando as unknown as M[K]) })));
 }
 
+/**
+ * Baixa pedaços em segundo plano, um de cada vez e com o navegador desocupado, um pouco depois de a tela abrir: o pedaço que só
+ * fosse pedido no clique, depois de uma publicação, recarregaria a página no meio do trabalho. Se não der, a tela pede de novo
+ * quando abrir. Devolve o cancelar (para o useEffect).
+ */
+export function preCarregar(pedacos: readonly (() => Promise<unknown>)[], esperaMs = 4000): () => void {
+  let parou = false;
+  const desocupado = () => new Promise<void>(seguir => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => seguir(), { timeout: 3000 }); else setTimeout(seguir, 50);
+  });
+  const relogio = setTimeout(async () => {
+    for (const carregar of pedacos) {
+      await desocupado();
+      if (parou || !navigator.onLine) return;
+      try { await carregar(); } catch { return; }
+    }
+  }, esperaMs);
+  return () => { parou = true; clearTimeout(relogio); };
+}
+
 /** A página está recarregando (o pedaço que chegou vazio; o ErroDaTela que recarrega sozinho): só a bolinha, no meio. */
 export function Recarregando() {
   return (

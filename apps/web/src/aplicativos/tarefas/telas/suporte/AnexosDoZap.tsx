@@ -7,6 +7,7 @@ import { BotaoDoZap, EMOJIS, FotoDoCliente, ItemDoMenu, MenuDoZap } from './Basi
 import { ComEmojis } from './EmojiDoZap';
 import { IconeDoZap } from './IconeDoZap';
 import { MAX_DO_CAMPO } from './respostasRapidas';
+import { useTextoDoCampo } from './textoDoCampo';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
 
 export type CriarNoZap = '' | 'camera' | 'contato' | 'enquete' | 'pix' | 'evento';
@@ -66,6 +67,7 @@ function Previa({ arquivo, pequena }: { arquivo: File; pequena?: boolean }) {
 
 /** a tela antes de enviar: o arquivo grande, a legenda e os escolhidos embaixo */
 export function PreviaDosAnexos({ vm }: { vm: VmDosClientes }) {
+  const texto = useTextoDoCampo(vm.campo);
   const [qual, setQual] = useState(0);
   const [emojis, setEmojis] = useState(false);
   const mais = useRef<HTMLInputElement>(null);
@@ -76,8 +78,8 @@ export function PreviaDosAnexos({ vm }: { vm: VmDosClientes }) {
       <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Cancelar o envio" onClick={vm.largarAnexos} /><span className="zap-previa-nome">{arquivo.name}</span><span className="zap-previa-vao" /></header>
       <div className="zap-previa-meio" key={arquivo.name + i}><Previa arquivo={arquivo} /></div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
-      {emojis && <Emojis por={e => vm.setTexto(vm.texto + e)} />}
-      <div className="zap-legenda"><input type="text" autoFocus maxLength={MAX_DO_CAMPO} placeholder="Adicione uma legenda" aria-label="Adicione uma legenda" value={vm.texto} onChange={e => vm.setTexto(e.target.value)} />{vm.texto.length > 2500 && <small>{vm.texto.length}/{MAX_DO_CAMPO}</small>}<BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} /></div>
+      {emojis && <Emojis por={e => vm.setTexto(texto + e)} />}
+      <div className="zap-legenda"><input type="text" autoFocus maxLength={MAX_DO_CAMPO} placeholder="Adicione uma legenda" aria-label="Adicione uma legenda" value={texto} onChange={e => vm.setTexto(e.target.value)} />{texto.length > 2500 && <small>{texto.length}/{MAX_DO_CAMPO}</small>}<BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} /></div>
       <footer className="zap-previa-pe">
         <div className="zap-previa-lista">
           {vm.anexos.map((f, k) => (
@@ -89,7 +91,7 @@ export function PreviaDosAnexos({ vm }: { vm: VmDosClientes }) {
           <button type="button" className="zap-mini zap-mini-mais" title="Adicionar arquivo" aria-label="Adicionar arquivo" onClick={() => mais.current?.click()}><IconeDoZap nome="mais" /></button>
           <input ref={mais} type="file" multiple hidden aria-label="Adicionar arquivos" accept={vm.aceita} onChange={e => { vm.anexar(Array.from(e.target.files || [])); e.target.value = ''; }} />
         </div>
-        <button type="submit" className="zap-botao verde zap-mandar" title="Enviar" aria-label="Enviar" disabled={!vm.podeEnviar}><IconeDoZap nome="enviar" cheio /></button>
+        <button type="submit" className="zap-botao verde zap-mandar" title="Enviar" aria-label="Enviar" disabled={!vm.podeEnviar(texto)}><IconeDoZap nome="enviar" cheio /></button>
       </footer>
     </form>
   );

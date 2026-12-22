@@ -43,7 +43,7 @@ import { ContabilNaImportacao } from '../../../../../../comum/ContabilNaImportac
 import { BlocoDoRobo } from './BlocoDoRobo';
 import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/MarcaAlterdata';
 import { NavegadorDoDrive } from './NavegadorDoDrive';
-import { ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from './BotaoVitorDoRazao';
+import { BarraDoRobo, ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from './BotaoVitorDoRazao';
 import { useRazaoDoRobo } from './useRazaoDoRobo';
 import { useListaAosPoucos } from '../../../../../../comum/useListaAosPoucos';
 import { ROBO_NAS_ETAPAS, roboNasEtapas, useContabilDaEmpresa } from '../../../../../../comum/contabilDaEmpresa';
@@ -510,6 +510,8 @@ function ImportarTodos({ titulo, aceitar, travado, onArquivos, restantes, onRemo
   robo?: RoboDoImportar }) {
   const id = useId();
   const arquivo = useRef<HTMLInputElement>(null);
+  // com o robô rodando: o andamento e o Cancelar, como no MenuDeImportar
+  if (robo?.andando) return <BarraDoRobo robo={robo} titulo={titulo} />;
   // algum mês já tem (Vitor, 02/10/2026): o ícone abre as opções — importar os restantes ou remover todos
   if (restantes && onRemover && !travado) {
     return (
@@ -521,7 +523,7 @@ function ImportarTodos({ titulo, aceitar, travado, onArquivos, restantes, onRemo
                 <Icone nome="upload" /><span className="popover-texto">Importar os restantes do computador</span>
               </button>
               {robo && (
-                <button type="button" className="popover-item" role="menuitem" disabled={robo.andando} title={robo.titulo} onClick={() => { fechar(); robo.pedir(); }}>
+                <button type="button" className="popover-item" role="menuitem" disabled={!!semExtrato} title={semExtrato || robo.titulo} onClick={() => { fechar(); robo.pedir(); }}>
                   <MarcaAlterdata /><span className="popover-texto">{robo.rotulo}</span>
                 </button>
               )}
@@ -1102,7 +1104,7 @@ export function TarefaExtratos() {
                         <>
                           {d.subindoAoDrive(b.id, vm.competencia) ? <SubindoAoDrive /> : (
                             <BotaoLado lado={b.extrato} titulo="Extrato" aceitar={cxExtrato.aceitar} travado={travado}
-                              onArquivos={() => undefined} onExcluir={() => { esquecerPuxado(chaveDoExtrato(s.codigo, b.id), vm.competencia); void vm.excluirDoBanco(b.id, 'banco'); }} />
+                              onArquivos={() => undefined} onExcluir={() => { const mesDaTela = vm.competencia; void vm.excluirDoBanco(b.id, 'banco').then(ok => { if (ok) esquecerPuxado(chaveDoExtrato(s.codigo, b.id), mesDaTela); }); }} />
                           )}
                           {puxadosDe(chaveDoExtrato(s.codigo, b.id), vm.competencia).length > 0 && (
                             <BotaoVer titulo={'Ver o que foi puxado do e-mail: ' + puxadosDe(chaveDoExtrato(s.codigo, b.id), vm.competencia).map(p => p.nome).join(', ')}
@@ -1162,7 +1164,7 @@ export function TarefaExtratos() {
                   else void vm.importarArquivos(b.id, lado, fs);
                 }}
                 onVerImportado={(lado, mes, semMov) => { void verImportado(b, lado, mes, semMov); }}
-                onExcluir={(lado, mes) => { if (lado === 'banco') esquecerPuxado(chaveDoExtrato(s.codigo, b.id), mes); void vm.excluirDoBanco(b.id, lado, mes); }}
+                onExcluir={(lado, mes) => { void vm.excluirDoBanco(b.id, lado, mes).then(ok => { if (ok && lado === 'banco') esquecerPuxado(chaveDoExtrato(s.codigo, b.id), mes); }); }}
                 onDrive={mes => d.buscarNoPeriodo(b, [mes])}
                 onSelecionar={mes => d.selecionar(b, mes)}
                 onEmail={em.existe ? mes => em.abrir(b, mes) : undefined}

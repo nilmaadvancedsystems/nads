@@ -16,7 +16,7 @@ import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
 import { useCorreioDeTarefas } from './useCorreioDeTarefas';
-import { useAvisoDaReinf } from './reinfNasNotificacoes';
+import { AvisoDaReinf } from './AvisoDaReinf';
 import { useMuralNovo } from './useMuralNovo';
 import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
@@ -108,8 +108,6 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const [feedbacks, setFeedbacks] = useState(false);
   // o aviso da tarefa nova (28/10/2026); a Central virou o módulo Minhas tarefas (30/10/2026), sem o correio no pé do menu
   useCorreioDeTarefas();
-  // a REINF cobrada pelo DP, a transmitida que a pessoa cobrou e o lembrete do prazo (14/12/2026; só no dev)
-  useAvisoDaReinf();
   // os avisos novos do mural: o número no Início da gaveta e o aviso quando chega (06/11/2026)
   const mural = useMuralNovo();
   useAvisoDeBloqueio();
@@ -141,6 +139,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       {/* no lugar da janela do e-mail pessoal (o e-mail passa a ser obrigatório no cadastro), o lembrete da foto de perfil
           para quem ainda não tem (Vitor, 10/12/2026; só no modo desenvolvedor) */}
       <LembreteDaFoto />
+      {/* a REINF cobrada pelo DP, a transmitida que a pessoa cobrou e o lembrete do prazo (14/12/2026; só no dev) */}
+      <AvisoDaReinf />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
       <FelizNadstalDaVez />
     </Casca>

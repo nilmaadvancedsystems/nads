@@ -147,7 +147,7 @@ export function MinhasEmpresas() {
       </div>
 
       {/* a tabela aparece na hora; as linhas entram quando o banco responde (a barra do topo termina) */}
-      {!vm.carregando && vm.total === 0 ? <Vazio icone="briefcase" titulo={vm.filtrandoPorResponsavel && !vm.busca && !vm.situacao ? 'Nenhuma empresa no seu nome' : 'Nenhuma empresa nesta situação'}
+      {!vm.carregando && vm.total === 0 ? <Vazio icone="briefcase" titulo={vm.busca ? 'Nenhuma empresa com isso' : vm.filtrandoPorResponsavel && !vm.situacao ? 'Nenhuma empresa no seu nome' : 'Nenhuma empresa nesta situação'}
         texto={vm.filtrandoPorResponsavel && !vm.busca && !vm.situacao ? 'Aqui aparecem só as empresas em que você é o responsável no seu setor. Quem distribui as empresas é o Cadastro › Empresas por responsável.' : undefined}>
         {/* a saída do vazio (revisão da UI, 18/10/2026) */}
         {(vm.busca || vm.situacao) && <button type="button" className="btn btn-outline" onClick={vm.limparFiltros}>Limpar a busca e a situação</button>}

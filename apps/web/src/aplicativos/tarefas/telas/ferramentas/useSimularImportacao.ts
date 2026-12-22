@@ -80,13 +80,20 @@ export function useSimularImportacao() {
     setPlanoArquivo(f);
     setResultado(null);
     if (!f) return setPlano(null);
-    const lido = empresas.cadastro.lerPlanoDeContas(empresas.cadastro.lerPlanilhaDoPlano(await f.arrayBuffer(), f.name));
-    if (lido.erro) {
+    try {
+      const lido = empresas.cadastro.lerPlanoDeContas(empresas.cadastro.lerPlanilhaDoPlano(await f.arrayBuffer(), f.name));
+      if (lido.erro) {
+        setPlanoArquivo(null);
+        setPlano(null);
+        return aviso({ tom: 'erro', titulo: 'Não entendi esse plano de contas', texto: lido.erro });
+      }
+      setPlano(lido.contas.map(c => ({ codigo: c.codigo, classificacao: c.classificacao, nome: c.nome, analitica: !c.sintetica })));
+    } catch (e) {
+      // arquivo corrompido: a leitura da planilha lança erro
       setPlanoArquivo(null);
       setPlano(null);
-      return aviso({ tom: 'erro', titulo: 'Não entendi esse plano de contas', texto: lido.erro });
+      aviso({ tom: 'erro', titulo: 'Não entendi esse plano de contas', texto: e instanceof Error ? e.message : undefined });
     }
-    setPlano(lido.contas.map(c => ({ codigo: c.codigo, classificacao: c.classificacao, nome: c.nome, analitica: !c.sintetica })));
   }
 
   function simularAlterdata(bytes: Uint8Array): ResultadoDaSimulacao {
@@ -138,7 +145,11 @@ export function useSimularImportacao() {
 
   return {
     sistema, setSistema, planilha, setPlanilha, planoArquivo, plano, escolherPlano: (f: File | null) => void escolherPlano(f),
-    trava, setTrava, cnpj, setCnpj, dataInicial, setDataInicial, dataFinal, setDataFinal,
+    // mudou um valor da simulação: o resultado de antes não vale mais
+    trava, setTrava: (v: string) => { setTrava(v); setResultado(null); },
+    cnpj, setCnpj: (v: string) => { setCnpj(v); setResultado(null); },
+    dataInicial, setDataInicial: (v: string) => { setDataInicial(v); setResultado(null); },
+    dataFinal, setDataFinal: (v: string) => { setDataFinal(v); setResultado(null); },
     ocupado, simular: () => void simular(), resultado, baixarNaoImportados,
   };
 }

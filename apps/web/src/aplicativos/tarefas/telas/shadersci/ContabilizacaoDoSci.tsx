@@ -118,6 +118,7 @@ function Importacao({ imp }: { imp: ImportacaoDaContabilizacao }) {
                   ))}
                 </tbody>
               </table>
+              {c.lancamentos.length > 500 && <p className="hint">Mostrando os 500 primeiros de {c.lancamentos.length.toLocaleString('pt-BR')}.</p>}
             </div>
           ) : undefined}
         </Linha>
@@ -147,7 +148,7 @@ function Importacao({ imp }: { imp: ImportacaoDaContabilizacao }) {
         {/* o extrato */}
         <Linha icone={<Icone nome="landmark" />} nome="Extrato" conta={p.banco ? p.banco.nome + (p.banco.conta ? ' · c/c ' + p.banco.conta : '') : undefined} feito={!!ex}
           resumo={ex ? <><span>{ex.linhas.length} linhas{ex.saldoFinal != null ? ' · saldo final ' + comSinal(ex.saldoFinal) : ''}{ex.ultimaData ? ' em ' + dataTexto(ex.ultimaData) : ''}</span><span>{ex.arquivo}</span></> : <span>{p.lendo || 'Ainda não veio'}</span>}
-          acoes={ex ? <button type="button" className="btn btn-outline btn-sm" onClick={imp.trocarExtrato}>Trocar</button> : (
+          acoes={ex ? <button type="button" className="btn btn-outline btn-sm" onClick={() => { void imp.trocarExtrato(); }}>Trocar</button> : (
             <>
               {p.bancos.length > 1 && (
                 <select className="input" style={{ width: 'auto' }} value={p.banco?.id || ''} onChange={e => p.setBanco(e.target.value)} aria-label="O banco">

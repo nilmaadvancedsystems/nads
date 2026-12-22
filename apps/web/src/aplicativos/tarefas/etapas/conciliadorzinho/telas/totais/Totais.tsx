@@ -1,6 +1,6 @@
 // Etapa Totais (conciliadorZINHO.html #step-totals ~L640). "Baixar PDF" imprime esta tela.
 import { conciliadorzinho as cz } from '@nads/core';
-import { Alerta, Icone } from '@nads/ui';
+import { Alerta, Icone, Vazio } from '@nads/ui';
 import { AcoesDoTopo } from '../../../../../../comum/topo';
 import { useTotais } from './useTotais';
 
@@ -13,6 +13,9 @@ function imprimir(titulo: string) {
 
 export function Totais() {
   const vm = useTotais();
+  if (vm.semResultado) {
+    return <section><Vazio icone="scale" titulo="Conclua a conciliação de novo" texto="Os arquivos mudaram depois da última conciliação." /></section>;
+  }
   if (!vm.ok) {
     return (
       <section>

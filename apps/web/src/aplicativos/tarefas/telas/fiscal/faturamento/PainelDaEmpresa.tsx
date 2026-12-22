@@ -25,7 +25,7 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
           <p className="fsf-cabeca-fichas">
             <span className="badge badge-neutral">{cliente.regime || 'Sem regime'}</span>
             <span className="badge badge-neutral">{rotuloDoPeriodo}</span>
-            <span className="hint">{vm.pelaReceita ? 'Faturamento: Receita (PGDAS-D), ' + vm.receita?.consultado + ' · as notas: SIEG' : 'NF-e e NFC-e emitidas no SIEG, sem as canceladas' + (vm.receita ? ' · Receita (PGDAS-D), ' + vm.receita.consultado : '')}</span>
+            <span className="hint">{vm.pelaReceita ? 'Faturamento: Receita (PGDAS-D), ' + vm.receita?.consultado + ' · as notas: SIEG' : 'NF-e, NFC-e e NFS-e emitidas no SIEG, sem as canceladas' + (vm.receita ? ' · Receita (PGDAS-D), ' + vm.receita.consultado : '')}</span>
           </p>
         </div>
       </div>
@@ -108,12 +108,12 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
       <section className="card fsf-cartao fat-notas">
         <div className="card-head">
           <h3>{vm.mes ? 'As notas de ' + vm.mes.rotulo : 'As notas do mês'}</h3>
-          {vm.resumo && <span className="hint">{vm.resumo.quantidade} {vm.resumo.quantidade === 1 ? 'nota' : 'notas'}{vm.resumo.canceladas ? ', ' + vm.resumo.canceladas + ' canceladas fora da conta' : ''}</span>}
+          {vm.resumo && <span className="hint">{vm.resumo.quantidade} {vm.resumo.quantidade === 1 ? 'nota' : 'notas'}{vm.resumo.canceladas ? ', ' + vm.resumo.canceladas + (vm.resumo.canceladas === 1 ? ' cancelada' : ' canceladas') + ' fora da conta' : ''}</span>}
         </div>
         <div className="fsf-corpo">
           {!vm.mes ? <p className="fraco">Nenhum mês com faturamento no período.</p>
             : vm.carregandoNotas ? <p className="fraco">Lendo as notas…</p>
-            : !vm.resumo ? <p className="fraco">As notas deste mês ainda não foram baixadas. Em Fiscal › Painel, use o Baixar XMLs do cliente para ver as notas aqui.</p>
+            : !vm.resumo ? <p className="fraco">As notas deste mês ainda não foram baixadas. Em Fiscal › SIEG, abra a empresa e use o Baixar XMLs do SIEG para ver as notas aqui.</p>
             : (
               <>
                 <div className="fat-notas-barra">

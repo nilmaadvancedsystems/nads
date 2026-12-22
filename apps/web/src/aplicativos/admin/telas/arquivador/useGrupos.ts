@@ -43,12 +43,15 @@ export function useGrupos(grupos: readonly Grupo[]) {
   // a prévia dos exemplos: pede ao robô quando o formulário fica pronto
   const chave = pronto ? [g!.id, cliente!.codigo, tipoDoc, competencia].join('|') : '';
   useEffect(() => {
-    if (!chave || !g) { setPreviaId(''); return; }
+    // a prévia da escolha anterior sai na hora, e a resposta atrasada dela não volta
+    setPreviaId('');
+    if (!chave || !g) return;
+    let vivo = true;
     const t = setTimeout(() => {
       d.pedir({ tipo: 'grupoPrevia', rel: g.pasta, hash: g.id, codigo: cliente!.codigo, tipoDoc, ...(competencia ? { competencia } : {}) })
-        .then(setPreviaId, err => toast('Não consegui pedir a prévia do grupo: ' + (err instanceof Error ? err.message : String(err))));
+        .then(id => { if (vivo) setPreviaId(id); }, err => toast('Não consegui pedir a prévia do grupo: ' + (err instanceof Error ? err.message : String(err))));
     }, ESPERA_DA_PREVIA_MS);
-    return () => clearTimeout(t);
+    return () => { vivo = false; clearTimeout(t); };
     // a chave junta o que muda a prévia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);

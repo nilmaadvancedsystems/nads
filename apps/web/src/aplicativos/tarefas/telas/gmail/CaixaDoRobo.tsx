@@ -120,7 +120,7 @@ function Linha({ vm, x, aberto }: { vm: VmCaixa; x: e.EmailDaCaixa; aberto: bool
           <span className="mx-hora">{vm.quandoFoi(x.em)}</span>
           {/* as ações rápidas do Gmail: aparecem no lugar da hora ao passar o mouse */}
           <span className="mx-acoes-rapidas" onClick={ev => ev.stopPropagation()} onKeyDown={ev => ev.stopPropagation()}>
-            {podeSalvar && <BotaoIcone icone="pasta" titulo="Salvar os anexos no Drive" pequeno onClick={() => void vm.salvarNoDrive(x)} />}
+            {podeSalvar && <BotaoIcone icone="pasta" titulo="Salvar os anexos no Drive" pequeno disabled={vm.pedindo(x)} onClick={() => void vm.salvarNoDrive(x)} />}
             <a className="icon-btn icon-btn-sm" href={vm.linkDoGmail(x.mensagemId)} target="_blank" rel="noopener noreferrer" title="Abrir no Gmail" aria-label="Abrir no Gmail"><Icone nome="link" /></a>
           </span>
         </span>
@@ -149,7 +149,7 @@ function Leitura({ vm, x }: { vm: VmCaixa; x: e.EmailDaCaixa }) {
         <span className="mx-barra-sep" aria-hidden="true" />
         {!semDono && (salvo
           ? <span className="mx-drive grande" title={salvo.pasta}><Icone nome="check" />Salvo no Drive</span>
-          : anexos.length > 0 && <button type="button" className="btn btn-primary btn-sm" onClick={() => void vm.salvarNoDrive(x)}><Icone nome="pasta" />Salvar no Drive</button>)}
+          : anexos.length > 0 && <button type="button" className="btn btn-primary btn-sm" disabled={vm.pedindo(x)} onClick={() => void vm.salvarNoDrive(x)}><Icone nome="pasta" />Salvar no Drive</button>)}
         <span className="tarefas-barra-espaco" />
         <a className="btn btn-ghost btn-sm" href={vm.linkDoGmail(x.mensagemId)} target="_blank" rel="noopener noreferrer"><Icone nome="link" />Abrir no Gmail</a>
       </div>
@@ -181,7 +181,7 @@ function Leitura({ vm, x }: { vm: VmCaixa; x: e.EmailDaCaixa }) {
         </div>
 
         {naCaixaSemCliente ? (
-          <EscolherCliente vm={vm} titulo={'De qual cliente é ' + x.remetente + '?'} aoEscolher={id => void vm.ligar(x, id).then(vm.fechar)} />
+          <EscolherCliente vm={vm} titulo={'De qual cliente é ' + x.remetente + '?'} aoEscolher={id => void vm.ligar(x, id).then(ok => { if (ok) vm.fechar(); })} />
         ) : semDono ? (
           <EscolherCliente vm={vm} titulo={x.candidatos?.length ? 'De qual cliente? O robô ficou em dúvida entre ' + x.candidatos.length + (x.candidatos.length === 1 ? ' cliente.' : ' clientes.') : 'De qual cliente?'}
             candidatos={x.candidatos || []} aoEscolher={id => void vm.salvarNoDrive(x, id)} />
@@ -227,10 +227,10 @@ function Leitura({ vm, x }: { vm: VmCaixa; x: e.EmailDaCaixa }) {
 
         {/* responder como no Gmail: os botões no fim do e-mail; o campo abre ao clicar */}
         {respondendo ? (
-          <form className="mx-responder" onSubmit={ev => { ev.preventDefault(); void p.responder().then(() => setRespondendo(false)); }}>
+          <form className="mx-responder" onSubmit={ev => { ev.preventDefault(); void p.responder().then(ok => { if (ok) setRespondendo(false); }); }}>
             <p className="mx-responder-para"><Icone nome="seta" />{p.todos ? 'Responder a todos' : 'Para ' + x.remetente}</p>
             <textarea rows={5} placeholder="Escreva a resposta… (Ctrl+Enter envia)" value={p.texto} onChange={ev => p.setTexto(ev.target.value)} autoFocus
-              onKeyDown={ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); void p.responder().then(() => setRespondendo(false)); } }} aria-label="Resposta" />
+              onKeyDown={ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); void p.responder().then(ok => { if (ok) setRespondendo(false); }); } }} aria-label="Resposta" />
             <div className="mx-responder-pe">
               <button type="submit" className="btn btn-primary" disabled={!p.texto.trim() || p.enviando}><Icone nome="aviao" />{p.enviando ? 'Enviando…' : 'Enviar'}</button>
               <label className="mx-todos"><input type="checkbox" checked={p.todos} onChange={ev => p.setTodos(ev.target.checked)} />Responder a todos</label>
@@ -253,7 +253,7 @@ function Leitura({ vm, x }: { vm: VmCaixa; x: e.EmailDaCaixa }) {
             {/* marcou a empresa errada (Vitor, 06/10/2026): tira o remetente dela e o e-mail volta para Sem cliente */}
             {!semDono && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void vm.desligar(x).then(ok => { if (ok) vm.fechar(); })}
               title={'Não é de ' + x.clienteNome + ': tirar e escolher de novo'}>Não é deste cliente</button>}
-            {vm.aba !== 'spam' && vm.admin && <button type="button" className="btn btn-ghost btn-sm mx-spam" onClick={() => void vm.ignorar(x).then(vm.fechar)}>É spam</button>}
+            {vm.aba !== 'spam' && vm.admin && <button type="button" className="btn btn-ghost btn-sm mx-spam" onClick={() => void vm.ignorar(x).then(ok => { if (ok) vm.fechar(); })}>É spam</button>}
           </footer>
         )}
       </div>

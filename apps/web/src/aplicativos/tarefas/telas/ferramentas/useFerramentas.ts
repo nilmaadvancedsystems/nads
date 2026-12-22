@@ -298,6 +298,7 @@ export function useFerramentas() {
   // ─── comprimir ───
   function comprimir() {
     if (!pdf) return;
+    const esta = vez.current; // se trocarem o PDF no meio, o resultado do antigo não entra
     const n = arq.NIVEIS_DE_COMPRESSAO[nivel];
     void fazer(async () => {
       setComprimido(null);
@@ -305,7 +306,7 @@ export function useFerramentas() {
       const paginasJpg = await paginasEmJpg(pdf.bytes, n.escala, n.qualidade, (f, t) => setAndamento(passo(f, t)));
       setAndamento('Montando o PDF…');
       const bytes = await regras.pdfDeImagens(paginasJpg);
-      setComprimido({ bytes, antes: pdf.arquivo.size, depois: bytes.length });
+      if (vez.current === esta) setComprimido({ bytes, antes: pdf.arquivo.size, depois: bytes.length });
     }, 'Não consegui comprimir o PDF.');
   }
   function baixarComprimido() {
@@ -353,17 +354,22 @@ export function useFerramentas() {
   // ─── PDF → texto ───
   function gerarTexto() {
     if (!pdf) return;
+    const esta = vez.current;
     void fazer(async () => {
-      setTexto(await textoDoPdf(pdf.bytes));
+      const lido = await textoDoPdf(pdf.bytes);
+      if (vez.current !== esta) return;
+      setTexto(lido);
       setTextoDoOcr(false);
     }, 'Não consegui ler o texto do PDF.');
   }
   function lerComOcr() {
     if (!pdf) return;
+    const esta = vez.current;
     void fazer(async () => {
       setAndamento('Preparando o OCR (na primeira vez demora um pouco)…');
       const passo = andando('Páginas lidas');
       const lido = await textoPorOcr(pdf.bytes, (f, t) => setAndamento(passo(f, t)));
+      if (vez.current !== esta) return;
       setTexto(lido);
       setTextoDoOcr(true);
     }, 'Não consegui ler o PDF com o OCR.');

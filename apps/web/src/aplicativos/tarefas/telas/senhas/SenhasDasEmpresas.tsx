@@ -54,7 +54,7 @@ export function SenhasDasEmpresas() {
                 <td onClick={ev => { ev.stopPropagation(); vm.abrir(l.nome, l.codigo); setTopico('certificado'); }}>
                   {l.situacao === 'sem' ? <span className="pill-vazio">sem certificado</span>
                     : <span className={'badge ' + (l.situacao === 'vencido' ? 'badge-bad' : l.situacao === 'vence' ? 'badge-warn' : 'badge-ok')}>
-                      {l.situacao === 'vencido' ? 'Vencido' : l.situacao === 'vence' ? 'Vence em ' + l.dias + ' dias' : 'Até ' + l.validade.split('-').reverse().join('/')}
+                      {l.situacao === 'vencido' ? 'Vencido' : l.situacao === 'vence' ? (l.dias === 0 ? 'Vence hoje' : 'Vence em ' + l.dias + (l.dias === 1 ? ' dia' : ' dias')) : 'Até ' + l.validade.split('-').reverse().join('/')}
                     </span>}
                 </td>
                 <td className="fraco cofre-atualizado">{l.atualizadoEm ? new Date(l.atualizadoEm).toLocaleDateString('pt-BR') + (l.atualizadoPor ? ' · ' + l.atualizadoPor.split(' ')[0] : '') : ''}</td>
@@ -62,8 +62,9 @@ export function SenhasDasEmpresas() {
             ))}
           </tbody>
         </table>
+        {!vm.linhas.length && <p className="fraco cert-painel-vazio">{vm.busca.trim() ? 'Nenhuma empresa achada nesta lista.' : 'Nenhuma empresa aqui.'}</p>}
       </div>
-      {importando && <ImportarCertificados cofre={vm.cofre} fechar={() => setImportando(false)} />}
+      {importando &&<ImportarCertificados cofre={vm.cofre} fechar={() => setImportando(false)} />}
       {importandoSimples && <ImportarCodigosDoSimples cofre={vm.cofre} fechar={() => setImportandoSimples(false)} />}
       {vm.aberta && (
         <JanelaLateral rotulo={vm.aberta.nome} topicos={TOPICOS.filter(t => t.id !== 'simples' || temCodigoDoSimples(regimeQueVale(vm.aberta!.codigo)))} topico={topico} mudar={setTopico} fechar={vm.fechar} classe="cofre-janela" resumo={(

@@ -1,11 +1,11 @@
 // O ViewModel da faixa dos certificados digitais (19/10/2026): lê o resumo que o robô grava todo dia (robo/certificados),
 // monta o título e o texto e guarda o "Fechar até amanhã" neste navegador.
-import { cofre } from '@nads/core';
+import { cofre, tarefas } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { certificadosParaOAviso, ouvirAvisoDeCertificadosLigado } from '../dados/fonte';
 
 const CHAVE = 'nads-aviso-certificados';
-const hoje = () => new Date().toISOString().slice(0, 10);
+const hoje = () => tarefas.delegadas.hojeIso();
 const fechadoHoje = () => { try { return localStorage.getItem(CHAVE) === hoje(); } catch { return false; } };
 const plural = (n: number, um: string, varios: string) => n + (n === 1 ? um : varios);
 

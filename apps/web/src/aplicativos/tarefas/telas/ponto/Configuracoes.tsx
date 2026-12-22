@@ -109,9 +109,13 @@ function JanelaDoFeriado({ vm, inicial, fechar }: { vm: VmDasConfiguracoes; inic
     if (!dia || !nome.trim()) { setErro('Preencha o dia e o nome.'); return; }
     if (await vm.salvarFeriado(inicial.data, { data: dia, nome: nome.trim() })) fechar();
   };
+  const apagar = async () => {
+    if (!await vm.confirmar('Apagar o feriado?', p.dataBr(inicial.data) + ' ' + inicial.nome + ' deixa de contar como feriado na folha.', 'Apagar')) return;
+    if (await vm.salvarFeriado(inicial.data, null)) fechar();
+  };
   return (
     <JanelaDoPonto icone="calendar" area="Feriados" titulo={inicial.nome || 'Novo'} fechar={fechar} erro={erro} salvando={vm.ocupado} salvar={() => void salvar()}
-      pe={inicial.data && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void vm.salvarFeriado(inicial.data, null).then(ok => { if (ok) fechar(); })}>Apagar</button>}>
+      pe={inicial.data && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void apagar()}>Apagar</button>}>
       <Campo rotulo="Dia"><CampoDataComCalendario valor={data} onMudar={setData} rotulo="Dia" /></Campo>
       <Campo rotulo="Nome"><Texto valor={nome} onMudar={setNome} rotulo="Nome" /></Campo>
     </JanelaDoPonto>

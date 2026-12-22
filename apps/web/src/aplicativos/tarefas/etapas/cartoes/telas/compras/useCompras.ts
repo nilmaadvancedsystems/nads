@@ -34,7 +34,7 @@ function usePlano(nome: string): empresas.cadastro.PlanoDeContas | null {
 }
 
 export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
-  const { aviso } = useRetorno();
+  const { aviso, modal } = useRetorno();
   const params = useParametrosDaEtapa();
   // o período da Tarefa (os meses, ou a competência); fora da Tarefa, sem período (qualquer fatura vale)
   const daTarefa = (params.get('meses') || '').split(',').filter(m => /^\d{4}-\d{2}$/.test(m));
@@ -77,6 +77,11 @@ export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
   // a conta do banco escolhida aqui quando o banco não tem conta contábil no Cadastro (só nesta tela)
   // (guardada por empresa: Vitor, 11/11/2026, "queria exportar em forma de lançamento contábil" — o arquivo travava aqui)
   const [bancoEscolhido, setBancoEscolhido] = useGuardado<Record<string, string>>('cartoes-banco|' + empresa.nome, {});
+
+  async function remover(id: string) {
+    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir a fatura?', texto: 'Ela sai desta tela. Dá para importar o PDF de novo depois.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
+    if (ok) setLidas(l => l.filter(f => f.id !== id));
+  }
 
   async function importar(fs: File[]) {
     if (!fs.length) return;
@@ -218,7 +223,7 @@ export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
     naTarefa,
     periodo: meses.length ? tarefas.rotuloDoPeriodo(meses) : '',
     lendo, importar: (fs: File[]) => { void importar(fs); },
-    remover: (id: string) => setLidas(l => l.filter(f => f.id !== id)),
+    remover: (id: string) => { void remover(id); },
     faturas: soPagamento ? faturas.map(f => ({ ...f, compras: [] as { id: number; data: string; descricao: string; valor: string; situacao: string; dica: string }[] })) : comRazao,
     /** só o pagamento quebrado (o modo desenvolvedor, 18/11/2026): sem o razão completo, sem o caixa e sem as notas */
     soPagamento,

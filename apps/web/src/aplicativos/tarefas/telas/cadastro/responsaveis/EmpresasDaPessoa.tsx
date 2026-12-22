@@ -52,7 +52,7 @@ export function EmpresasDaPessoa({ pessoa, vm: vmDeFora }: { pessoa: string; vm?
                   <span className="emp-pessoa-acoes">
                     {souEu && <button type="button" className="btn btn-primary" onClick={() => vm.responder(l.nome, l.codigo, dep, true)}>Aceitar</button>}
                     {souEu && <button type="button" className="btn" onClick={() => vm.responder(l.nome, l.codigo, dep, false)}>Recusar</button>}
-                    {(vm.igual(t.pedidoPor, vm.eu) || vm.admin) && <button type="button" className="btn btn-ghost" onClick={() => vm.cancelar(l.nome, l.codigo, dep)}>Cancelar</button>}
+                    {(vm.igual(t.pedidoPor, vm.eu) || vm.admin) && <button type="button" className="btn btn-ghost" onClick={() => vm.cancelar(l.nome, l.codigo, dep)}>Cancelar o pedido</button>}
                   </span>
                 )}
               </li>

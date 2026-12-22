@@ -5,7 +5,7 @@
 // decide fica nas etapas seguintes.
 import { sci } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { balanceteGuardado, gravarBalancete, type BalanceteGuardado } from './BalanceteDoSci';
 import { consultaDaContabilizacao, gravarConsultaDaContabilizacao, type ConsultaGuardada } from './RazaoDoSci';
 import { extratoDaEmpresa, useExtratoParaSci } from './useExtratoParaSci';
@@ -18,7 +18,7 @@ const qtd = (n: number, um: string, varios: string) => (n === 1 ? '1 ' + um : n 
 export function useImportacaoDaContabilizacao(vm: VmShadersCi) {
   const codigo = vm.empresa?.codigo ?? null;
   const empresa = vm.empresa?.nome || '';
-  const { aviso } = useRetorno();
+  const { aviso, modal } = useRetorno();
 
   // ---- os lançamentos do SCI (a consulta): tudo de início, depois só os novos; o mês ou o ano troca só aquele período
   const [consulta, setConsulta] = useState<ConsultaGuardada | null>(() => consultaDaContabilizacao(codigo));
@@ -50,18 +50,26 @@ export function useImportacaoDaContabilizacao(vm: VmShadersCi) {
 
   // ---- o extrato: o mesmo do Extrato → SCI (o Drive, os recebidos, o e-mail e o computador)
   const extrato = useExtratoParaSci(vm);
+  async function trocarExtrato() {
+    const sim = await modal<boolean>({
+      icone: 'alert', titulo: 'Trocar o extrato?', texto: 'O extrato atual sai, com o que foi escolhido nas linhas dele (é o mesmo do Extrato → SCI). Depois, escolha o novo.',
+      botoes: [{ rotulo: 'Trocar', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+    });
+    if (sim) extrato.limpar();
+  }
 
   const periodoDaConsulta = (() => {
     const ds = (consulta?.lancamentos || []).map(l => l.data).filter(Boolean).sort();
     return ds.length ? dataTexto(ds[0]) + ' a ' + dataTexto(ds[ds.length - 1]) : '';
   })();
-  // o extrato lido (relido do guardado a cada desenho: o Extrato → SCI grava lá)
-  const ex = extrato.extrato ? extratoDaEmpresa(codigo) : null;
+  // o extrato lido (relido do guardado só quando o extrato muda: o Extrato → SCI grava lá)
+  const chaveDoExtrato = extrato.extrato ? extrato.extrato.arquivo + '|' + extrato.extrato.importadoEm : '';
+  const ex = useMemo(() => (chaveDoExtrato ? extratoDaEmpresa(codigo) : null), [codigo, chaveDoExtrato]);
   return {
     consulta, importarConsulta, roboDosLancamentos, periodoDaConsulta,
     balancete, importarBalancete, roboDoBalancete,
     /** o extrato: entra pelo mesmo leitor do Extrato → SCI */
-    importarExtrato: (f: File | undefined) => extrato.importar(f), puxarExtrato: extrato.puxar, lendoExtrato: extrato.lendo, trocarExtrato: () => extrato.limpar(),
+    importarExtrato: (f: File | undefined) => extrato.importar(f), puxarExtrato: extrato.puxar, lendoExtrato: extrato.lendo, trocarExtrato,
     /** o extrato lido: as linhas, o saldo anterior (se veio) e o final */
     resumoDoExtrato: ex,
     /** a etapa está feita: os três arquivos chegaram */

@@ -34,7 +34,7 @@ const podeMarcar = (situacao: SituacaoFgts, cnpj: string) => !!cnpj && !['fila',
 export function useFgtsDoDp() {
   const repo = useFgts();
   const gmail = useGmailDoEntregas();
-  const { toast } = useRetorno();
+  const { toast, modal } = useRetorno();
   const { lista: competencias, padrao } = competenciasDoDp(12);
   const [competencia, setCompetencia] = useState(padrao);
   const [filtro, setFiltro] = useState<FiltroFgts>('todos');
@@ -126,6 +126,10 @@ export function useFgtsDoDp() {
     /** pede a guia de todos os que ainda não têm (nem estão na fila) */
     async emitirTodas() {
       if (pedindo || !faltam.length) return;
+      const ok = await modal({ icone: 'fileDown', titulo: 'Emitir ' + faltam.length + (faltam.length === 1 ? ' guia?' : ' guias?'),
+        texto: 'O robô emite o FGTS de ' + t.rotuloCompetencia(competencia) + ' de cada cliente que falta' + (responsavel ? ' de ' + responsavel : '') + '.',
+        botoes: [{ rotulo: 'Emitir', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }] });
+      if (!ok) return;
       setPedindo(true);
       try {
         for (const l of faltam) await pedir(l, 'emitir');

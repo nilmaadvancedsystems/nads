@@ -70,7 +70,7 @@ export function ContasGov() {
               </tbody>
             </table>
           </div>
-        ) : aberto ? <div className="card gh-blank"><Icone nome="lock" /><h4>Nenhuma conta gov.br no cofre</h4></div> : null
+        ) : aberto ? <div className="card gh-blank"><Icone nome="lock" /><h4>{vm.busca.trim() && vm.total > 0 ? 'Nenhuma pessoa com essa busca' : 'Nenhuma conta gov.br no cofre'}</h4></div> : null
       )}
 
       {vm.nova && (
@@ -112,7 +112,7 @@ export function ContasGov() {
               <Linha rotulo="Observação">
                 <input type="text" className="pessoal-select cofre-obs" value={vm.conta.obs || ''} onChange={e => vm.setConta({ ...vm.conta!, obs: e.target.value })} aria-label="Observação" />
               </Linha>
-              <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={vm.cofre.ocupado} onClick={() => void vm.salvarConta()}>Salvar</button></div>
+              <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={vm.cofre.ocupado || vm.salvandoConta} onClick={() => void vm.salvarConta()}>Salvar</button></div>
               <div className="cofre-acoes"><a className="btn btn-outline" href="https://sso.acesso.gov.br/login" target="_blank" rel="noreferrer"><Icone nome="link" />Abrir o gov.br</a></div>
             </Cartao>
           )}

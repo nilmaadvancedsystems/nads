@@ -29,7 +29,7 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
     <div className={'zap-protocolo' + (a.paraMim ? ' pedindo' : '')} role="status">
       <span className="zap-protocolo-selo">{a.nome}</span>
       <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}</b><small>{situacao} · desde {a.desde}</small></span>
-      {a.paraMim && <button type="button" className="zap-protocolo-aceitar" onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
+      {a.paraMim && <button type="button" className="zap-protocolo-aceitar" disabled={vm.aceitando(c.id)} onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
       {/* 21/12/2026, o dono: "coloca o botão de passar pra IA mais facilmente aqui" (o mesmo do menu ⋮, para o contato registrado) */}
       {podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
       {a.devolverPara && <BotaoDoZap icone="voltar" rotulo={'Devolver para ' + a.devolverPara} onClick={() => abrir('devolver')} />}
@@ -101,7 +101,7 @@ export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceit
       {p.pedido.length ? <ResumoDoPedido itens={p.pedido} disse={p.disse} /> : p.texto && <p className="pedido-atendimento-texto">{p.texto}</p>}
       <div className="pedido-atendimento-acoes">
         <button type="button" className="btn btn-outline" onClick={() => vm.adiarAtendimento(p.id)}>Agora não</button>
-        <button type="button" className="btn btn-primary" onClick={() => aceitar(p.id)}><Icone nome="check" />Aceitar</button>
+        <button type="button" className="btn btn-primary" disabled={vm.aceitando(p.id)} onClick={() => aceitar(p.id)}><Icone nome="check" />Aceitar</button>
       </div>
       {mais > 0 && <p className="pedido-atendimento-mais">e mais {mais} {mais > 1 ? 'pedidos' : 'pedido'} esperando</p>}
     </section>

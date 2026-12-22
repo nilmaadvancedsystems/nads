@@ -17,6 +17,8 @@ export function useTotais() {
   const todosMeses = r ? r.ordem.flatMap(id => r.conciliacao.porBandeira[id]?.meses || []) : [];
 
   return {
+    /** um arquivo mudou depois da conciliação: falta concluir de novo */
+    semResultado: !r,
     ok: !!r && r.conferencia.ok,
     problemas: r ? r.conferencia.problemas : [],
     meses: meses.map(m => ({

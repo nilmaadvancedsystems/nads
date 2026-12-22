@@ -7,7 +7,7 @@
 // Desenha o que o useModuloAnotacoes devolve; cada um vê só as suas páginas. Mora dentro da janela (JanelaDasAnotacoes:
 // "deixa no estilo popup", 21/12/2026), montado só com ela aberta.
 import { anotacoes as an } from '@nads/core';
-import { Alerta, Esqueleto, Icone, MenuSuspenso, Vazio, type ItemMenu } from '@nads/ui';
+import { Alerta, Esqueleto, Icone, MenuSuspenso, useRetorno, Vazio, type ItemMenu } from '@nads/ui';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useModuloAnotacoes, type VmDasAnotacoes } from './useModuloAnotacoes';
 import './anotacoes.css';
@@ -20,6 +20,14 @@ const quando = (iso: string) => {
     ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 };
+
+/** O Apagar de uma página, com a confirmação do nads. */
+function useApagarPagina(vm: VmDasAnotacoes) {
+  const { modal } = useRetorno();
+  return async (id: string, nome: string) => {
+    if (await modal<boolean>({ icone: 'lixeira', titulo: 'Apagar "' + nome + '"?', texto: 'Não dá para desfazer.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] })) await vm.apagarPagina(id);
+  };
+}
 
 export function ModuloAnotacoes() {
   const vm = useModuloAnotacoes();
@@ -83,6 +91,7 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
 /** o menu do botão direito numa página da lista */
 function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id: string; x: number; y: number; fechar: () => void }) {
   const [copiado, setCopiado] = useState(false);
+  const apagar = useApagarPagina(vm);
   const p = vm.paginas.find(q => q.id === id);
   if (!p) return null;
   const fazer = (f: () => void) => () => { fechar(); f(); };
@@ -104,7 +113,7 @@ function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id:
       </button>
       <hr className="popover-sep" />
       <button type="button" role="menuitem" className="popover-item anot-perigo"
-        onClick={fazer(() => { if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(id); })}>
+        onClick={fazer(() => void apagar(id, vm.nome(p)))}>
         <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
       </button>
       <div className="anot-menu-contexto-pe">Mexida {quando(p.atualizadoEm)}</div>
@@ -168,6 +177,7 @@ const pontoDoClique = (e: React.MouseEvent) => (e.shiftKey ? null : { x: e.clien
 
 function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const p = vm.aberta!;
+  const apagar = useApagarPagina(vm);
   const titulo = useRef<HTMLTextAreaElement>(null);
   const folha = useRef<HTMLDivElement>(null);
   const [icones, setIcones] = useState(false);
@@ -200,7 +210,7 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const menuDaPagina: ItemMenu[] = [
     { rotulo: p.icone ? 'Trocar o ícone' : 'Adicionar ícone', icone: 'imagem', onClick: () => setIcones(true) },
     'separador',
-    { rotulo: 'Apagar página', icone: 'lixeira', perigo: true, onClick: () => { if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(); } },
+    { rotulo: 'Apagar página', icone: 'lixeira', perigo: true, onClick: () => void apagar(p.id, vm.nome(p)) },
   ];
   const arrastando = arrasto?.de || '';
   return (
@@ -226,7 +236,7 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
           </button>
           <hr className="popover-sep" />
           <button type="button" role="menuitem" className="popover-item anot-perigo"
-            onClick={() => { setNoMouse(null); if (window.confirm('Apagar "' + vm.nome(p) + '"? Não dá para desfazer.')) void vm.apagarPagina(); }}>
+            onClick={() => { setNoMouse(null); void apagar(p.id, vm.nome(p)); }}>
             <Icone nome="lixeira" /><span className="popover-texto">Apagar a página</span>
           </button>
         </MenuNoMouse>
@@ -528,7 +538,7 @@ function ItensDoBloco({ vm, b, fechar, compacto }: { vm: VmDasAnotacoes; b: an.B
         ))}
       </div>
       <div className="anot-cores">
-        <button type="button" className={'anot-cor-op anot-cor-fundo' + (!b.cor ? '' : '')} onClick={fazer(() => vm.pintar(b.id, null))} title="Sem fundo" aria-label="Sem fundo">A</button>
+        <button type="button" className={'anot-cor-op anot-cor-fundo' + (!b.cor ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, null))} title="Sem fundo" aria-label="Sem fundo">A</button>
         {an.CORES.map(c => (
           <button key={c} type="button" className={'anot-cor-op anot-cor-fundo-' + c + (b.cor === 'fundo-' + c ? ' on' : '')} onClick={fazer(() => vm.pintar(b.id, ('fundo-' + c) as an.CorDoBloco))} title={'Fundo ' + an.ROTULO_DA_COR[c].toLowerCase()} aria-label={'Fundo ' + an.ROTULO_DA_COR[c]}>A</button>
         ))}

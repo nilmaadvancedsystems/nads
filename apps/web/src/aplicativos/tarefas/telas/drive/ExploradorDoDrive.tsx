@@ -279,8 +279,9 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     if (Math.abs(dx) > 1) d.animate([{ translate: dx + 'px 0' }, { translate: '0 0' }], { duration: 440, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
     if (vm.mostrarArvore && painel.current) animar(painel.current, { opacity: [0, 1], translateX: [-56, 0], duration: 440, ease: GAVETA, onComplete: a => { cleanInlineStyles(a); } });
   }, [vm.mostrarArvore]);
-  // cada download sai quando o robô termina o dele (as pastas, um .zip cada; os arquivos, juntos)
-  const baixarMarcados = () => { void atual.current.baixarMarcados(baixar).then(() => atual.current.limparSelecao()); };
+  // cada download sai quando o robô termina o dele (as pastas, um .zip cada; os arquivos, juntos). A seleção limpa já no
+  // clique: não pede duas vezes nem apaga a que a pessoa fizer enquanto o robô prepara
+  const baixarMarcados = () => { const v = atual.current; void v.baixarMarcados(baixar); v.limparSelecao(); };
   const baixarPasta = () => { atual.current.linkDaPasta().then(baixar, () => {}); };
   const copiar = (texto: string, oque: string) => {
     navigator.clipboard.writeText(texto).then(() => toast(oque + ' copiado.'), () => toast('Não consegui copiar (o navegador não deixou).'));

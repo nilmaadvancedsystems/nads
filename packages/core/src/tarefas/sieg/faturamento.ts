@@ -196,7 +196,7 @@ export function htmlDoFaturamento(p: { titulo: string; linhas: readonly LinhaDoF
   td.total{font-weight:700}
 </style></head><body>
 <h1>${esc(p.titulo)}</h1>
-<p>Fonte: ${esc(FONTE_RECEITA)} (a receita declarada) quando o robô do e-CAC já trouxe o extrato do Simples; nos outros meses e regimes, ${esc(FONTE_SIEG)} (sem as canceladas; a NFS-e não entra). Célula vazia: o mês não tem dado no nads.</p>
+<p>Fonte: ${esc(FONTE_RECEITA)} (a receita declarada) quando o robô do e-CAC já trouxe o extrato do Simples; nos outros meses e regimes, ${esc(FONTE_SIEG)} (sem as canceladas). Célula vazia: o mês não tem dado no nads.</p>
 <table><thead><tr><th class="t">Cód.</th><th class="t">Cliente</th><th class="t">Regime</th>${cs.map(c => `<th>${esc(mesCurto(c))}</th>`).join('')}<th>Total</th><th>Var. %</th></tr></thead>
 <tbody>${p.linhas.map(l => `<tr><td class="t">${l.codigo}</td><td class="t">${esc(l.nome)}</td><td class="t">${esc(l.regime)}</td>${cs.map(c => `<td>${brl(l.meses[c]?.valor ?? null)}</td>`).join('')}<td class="total">${brl(l.total)}</td><td>${l.variacao == null ? '' : String(l.variacao).replace('.', ',')}</td></tr>`).join('')}</tbody></table>
 </body></html>`;

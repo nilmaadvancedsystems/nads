@@ -37,7 +37,8 @@ const SITUACOES: { valor: FiltroDoEnvio; rotulo: string }[] = [
 export function EnviosDoDp() {
   const vm = useEnviosDoDp();
   // o aviso do campo de e-mail da janela ("E-mail inválido.")
-  const [erroDoEmail, setErroDoEmail] = useState('');
+  // o erro fica com o código do cliente: não aparece na janela de outro
+  const [erroDoEmail, setErroDoEmail] = useState<{ codigo: number; texto: string } | null>(null);
   const [loteAberto, setLoteAberto] = useState(false);
   useCarregando(vm.carregando);
   const tabela = useEntradaAnimada<HTMLDivElement>('tbody > tr', [vm.carregando, vm.competencia, vm.filtro], 'lista');
@@ -203,7 +204,7 @@ export function EnviosDoDp() {
       )}
 
       {aberto && (
-        <JanelaLateral rotulo={aberto.nome} topico={vm.aba} mudar={vm.setAba} fechar={vm.fechar} classe="fgts-janela"
+        <JanelaLateral rotulo={aberto.nome} topico={vm.aba} mudar={vm.setAba} fechar={() => { setErroDoEmail(null); vm.fechar(); }} classe="fgts-janela"
           topicos={[
             { id: 'arquivos', rotulo: 'Arquivos do mês', icone: 'clipe', contador: aberto.arquivos.length },
             { id: 'enviados', rotulo: 'Enviados', icone: 'aviao', contador: vm.historico?.length ?? 0 },
@@ -251,10 +252,10 @@ export function EnviosDoDp() {
             </div>
           ) : vm.aba === 'email' ? (
             <ConfigSecao titulo="E-mail do cliente">
-              <ConfigLinha titulo="E-mail do cadastro" aviso={erroDoEmail || undefined}>
+              <ConfigLinha titulo="E-mail do cadastro" aviso={(erroDoEmail?.codigo === aberto.codigo && erroDoEmail.texto) || undefined}>
                 <input key={'email|' + aberto.codigo + '|' + aberto.emailDoCadastro} type="email" className="nf-entrada largo" aria-label={'E-mail de ' + aberto.nome}
                   defaultValue={aberto.emailDoCadastro} placeholder="nome@empresa.com.br" autoFocus
-                  onBlur={e => setErroDoEmail(vm.definirEmail(aberto.codigo, e.target.value))}
+                  onBlur={e => setErroDoEmail({ codigo: aberto.codigo, texto: vm.definirEmail(aberto.codigo, e.target.value) })}
                   onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
               </ConfigLinha>
               {aberto.emailsDoEntregas.length > 0 && (

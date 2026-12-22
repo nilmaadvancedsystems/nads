@@ -2,6 +2,7 @@
 // o robô do SIEG grava (siegNotas) do mês e dos dois anteriores (o pagamento cai depois da emissão), mais as que a pessoa subiu em
 // XML. Sem as duplicatas no resumo, cada nota é uma parcela no valor inteiro. As fictícias só no modo de exemplo.
 import type { tarefas } from '@nads/core';
+import { useRetorno } from '@nads/ui';
 import { useSyncExternalStore } from 'react';
 import { useSieg } from '../../dados/repo';
 import { notasImportadas } from './notasDoXml';
@@ -155,6 +156,7 @@ export function seloDaParcela(outras: readonly PagamentoDaParcela[], aqui: { com
 }
 
 export function useNotasDoMes(vm: Vm) {
+  const { aviso } = useRetorno();
   const sieg = useSieg();
   useSyncExternalStore(notasImportadas.assinar, notasImportadas.versao);
   const codigo = String(vm.empresa.codigo);
@@ -178,6 +180,9 @@ export function useNotasDoMes(vm: Vm) {
     semResumo,
     pedindo,
     /** pede ao robô do SIEG os XMLs dos meses que faltam */
-    pedirAoSieg: () => { for (const mes of semResumo) void sieg.pedirXmls(codigo, mes).catch(() => undefined); },
+    pedirAoSieg: () => {
+      void Promise.all(semResumo.map(mes => sieg.pedirXmls(codigo, mes)))
+        .catch((e: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para pedir ao SIEG', texto: e instanceof Error ? e.message : String(e) }));
+    },
   };
 }

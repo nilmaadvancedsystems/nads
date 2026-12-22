@@ -202,7 +202,17 @@ function JanelaDaPessoa({ vm, id }: { vm: Vm; id: string }) {
   const p = e.pessoas.find(x => x.id === id);
   const [adm, setAdm] = useState(p?.admissao ? dataBr(p.admissao) : '');
   const [desl, setDesl] = useState(p?.desligamento ? dataBr(p.desligamento) : '');
+  const { modal } = useRetorno();
   if (!p) return null;
+  // a pessoa nova, ainda sem nome, sai sem perguntar
+  async function excluir() {
+    if (p!.nome.trim()) {
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir ' + p!.nome.trim() + '?', texto: 'A pessoa e os ajustes dela saem da escala. Não dá para desfazer.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
+      if (!ok) return;
+    }
+    vm.excluirPessoa(id);
+  }
   const mudar = (d: Partial<Pessoa>) => vm.mudarPessoa(id, d);
   const fechar = () => vm.abrirPessoa(null);
   const horarios = e.horarios.map(h => ({ valor: h.id, rotulo: h.nome || 'Sem nome' }));
@@ -211,7 +221,7 @@ function JanelaDaPessoa({ vm, id }: { vm: Vm; id: string }) {
   const semMargem = { padding: 0 };
   return (
     <Janela titulo={p.nome.trim() || 'Nova pessoa'} fechar={fechar} acoes={<>
-      <button type="button" className="btn btn-outline" onClick={() => vm.excluirPessoa(id)}><Icone nome="lixeira" width={16} height={16} />Excluir</button>
+      <button type="button" className="btn btn-outline" onClick={() => { void excluir(); }}><Icone nome="lixeira" width={16} height={16} />Excluir</button>
       <button type="button" className="btn btn-primary" onClick={fechar}>Pronto</button></>}>
       <div className="form-grid" style={{ marginTop: 0 }}>
         <div className="field"><label htmlFor="eq-nome">Nome</label><input id="eq-nome" type="text" maxLength={60} value={p.nome} onChange={ev => mudar({ nome: ev.target.value })} /></div>

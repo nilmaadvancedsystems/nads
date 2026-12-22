@@ -8,7 +8,7 @@
 // Só peças do catálogo por fora (EmpresaDaBarra, Alerta, Dica, Vazio, Esqueleto, Icone); o desenho é o desta tela.
 import { Alerta, Dica, Esqueleto, Icone, LogoExcel, LogoSimplesNacional, useCarregando, Vazio } from '@nads/ui';
 import type { tarefas } from '@nads/core';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
 import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { useProjecaoDoFatorR, type CampoDoMes, type VmProjecaoDoFatorR } from './useProjecaoDoFatorR';
@@ -200,8 +200,11 @@ function Valor({ vm, competencia, campo, valor, sobre }: { vm: VmProjecaoDoFator
   const [rascunho, setRascunho] = useState<string | null>(null);
   const dica = (sobre ? sobre + ' ' : '') + vm.dicaDoValor(valor, campo);
   const noCampo = valor ? num(valor.valor) : '';
+  // o Esc desfaz: o blur que vem em seguida ainda enxerga o rascunho antigo
+  const cancelado = useRef(false);
   const gravar = () => {
-    if (rascunho !== null && rascunho.trim() !== noCampo) vm.mudar(competencia, campo, rascunho);
+    if (!cancelado.current && rascunho !== null && rascunho.trim() !== noCampo) vm.mudar(competencia, campo, rascunho);
+    cancelado.current = false;
     setRascunho(null);
   };
   return (
@@ -212,7 +215,7 @@ function Valor({ vm, competencia, campo, valor, sobre }: { vm: VmProjecaoDoFator
         aria-label={(campo === 'receita' ? 'Receita de ' : 'Folha de ') + vm.mesAno(competencia)}
         value={rascunho ?? noCampo} placeholder="—"
         onChange={e => setRascunho(e.target.value)} onBlur={gravar}
-        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { setRascunho(null); e.currentTarget.blur(); } }} />
+        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { cancelado.current = true; e.currentTarget.blur(); } }} />
       {valor?.fonte === 'pdf' && <i>PDF</i>}
     </span>
   );

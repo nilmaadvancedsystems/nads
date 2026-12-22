@@ -290,7 +290,7 @@ export function TarefaAberta({ alvo, voltar, criada, saida }: {
                   </BotaoAcao>
                 )}
                 {vm.acoes.map(a => (
-                  <button key={a.id} type="button" className="btn btn-outline" onClick={() => { void vm.fazerAcao(a.status); }}>
+                  <button key={a.id} type="button" className="btn btn-outline" disabled={vm.agindo} onClick={() => { void vm.fazerAcao(a.status); }}>
                     <Icone nome={ICONE[a.id]} width={16} height={16} />{a.rotulo}
                   </button>
                 ))}

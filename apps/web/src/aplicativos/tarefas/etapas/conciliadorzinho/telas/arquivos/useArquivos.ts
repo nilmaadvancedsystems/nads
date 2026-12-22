@@ -4,6 +4,7 @@
 // (~L1918-1946), renderBrandDownloads (~L1947), buildSaidaOutputs (~L2077), renderSaidaDownloads (~L2149).
 // O download é direto (as reservas .xls.txt/.html/.txt do original eram só para o visualizador do claude.ai).
 import { conciliadorzinho as cz } from '@nads/core';
+import { useRetorno } from '@nads/ui';
 import { useMemo, useState } from 'react';
 import { roboDePcDoUsuario } from '../../../../dados/notasDoFiscal.firestore';
 import { useSessao } from '../../casca/sessao';
@@ -19,6 +20,7 @@ const CSV = 'text/csv';
 
 export function useArquivos() {
   const s = useSessao();
+  const { modal } = useRetorno();
   // o ⚡ do modo desenvolvedor (21/12/2026): refaz tudo com os dados de teste
   useTesteDaTela([useTudoDeTeste('arquivos')]);
   const r = s.estado.resultado;
@@ -44,6 +46,12 @@ export function useArquivos() {
   const centavos = (n: number) => Math.round(n * 100) / 100;
 
   const nota = s.estado.excluidos.length ? 'Os lançamentos de ' + s.estado.excluidos.map(cz.rotuloMes).join(', ') + ' ficaram de fora porque a planilha de vendas enviada não cobre esse período.' : '';
+
+  // descarta os arquivos e a conciliação: pergunta antes, como o Cancelar do topo
+  async function novoProcesso() {
+    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Começar um novo processo?', texto: 'Os arquivos enviados e a conciliação feita serão descartados.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Novo processo', valor: true, variante: 'btn-primary' }] });
+    if (ok) s.recomecar();
+  }
 
   return {
     numeros: {
@@ -87,7 +95,7 @@ export function useArquivos() {
       corte: previa.linhas.length > LINHAS_DA_PREVIA ? 'Mostrando ' + LINHAS_DA_PREVIA + ' de ' + previa.linhas.length.toLocaleString('pt-BR') + ' linhas. O arquivo baixado vem completo.' : '',
     } : null,
     nota,
-    novoProcesso: s.recomecar,
+    novoProcesso: () => { void novoProcesso(); },
     /** o fluxo novo (as bandeiras no Cadastro, só no modo dev): os Arquivos no padrão dos bancos */
     doCadastro: s.doCadastro,
   };

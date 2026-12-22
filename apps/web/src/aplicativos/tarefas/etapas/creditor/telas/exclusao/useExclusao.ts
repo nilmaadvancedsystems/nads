@@ -67,6 +67,9 @@ export function useExclusao() {
       const lido = await x.lerArquivo(f.name, new Uint8Array(await f.arrayBuffer()), 'sistema');
       if (lido.erro || !lido.lancamentos.length) { aviso({ tom: 'erro', titulo: 'Nada para importar', texto: f.name + ': ' + (lido.erro || 'nenhum lançamento') }); return; }
       aplicarRazao(lido);
+    } catch (e) {
+      // o navegador não abriu o arquivo (movido, sem permissão) ou a aplicação falhou
+      aviso({ tom: 'erro', titulo: 'Não deu para ler o razão', texto: f.name + (e instanceof Error && e.message ? ': ' + e.message : '') });
     } finally { setLendo(false); }
   }
 

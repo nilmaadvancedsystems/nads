@@ -9,7 +9,7 @@ import { VC_LIMITE_LINHAS } from '../useVerificarConta';
 const { reais, nomeNorm } = formatos;
 
 function AvisoTruncado({ total }: { total: number }) {
-  return total > VC_LIMITE_LINHAS ? <p className="hint">Mostrando {VC_LIMITE_LINHAS} de {total}. Baixe o resultado (CSV) pra ver tudo.</p> : null;
+  return total > VC_LIMITE_LINHAS ? <p className="hint">Mostrando {VC_LIMITE_LINHAS} de {total}. Use o Baixar resultado para ver tudo.</p> : null;
 }
 
 function Exportado({ v }: { v?: string }) {

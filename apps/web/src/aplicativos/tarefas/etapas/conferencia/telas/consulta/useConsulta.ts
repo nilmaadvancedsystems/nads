@@ -5,7 +5,7 @@
 // Baixar CSV (~L1980, ~L3294-3303).
 import { conferencia as c, formatos } from '@nads/core';
 import { useEstadoPorChave } from '@nads/ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSessao } from '../../casca/sessao';
 
 const TRAVA: Record<c.GrupoConsulta, string> = {
@@ -46,9 +46,10 @@ export function useConsulta() {
     aplicar({ ...f, de: rascunho.de.length === 10 ? rascunho.de : '', ate: rascunho.ate.length === 10 ? rascunho.ate : '', q: rascunho.q });
   }
 
-  const todas = c.listaConsulta(e, aba);
-  const lista = todas.length ? c.filtrarConsulta(todas, f) : [];
-  const total = lista.reduce((soma, n) => soma + n.valor, 0);
+  // só refaz quando o dado ou o filtro aplicado muda (não a cada tecla)
+  const todas = useMemo(() => c.listaConsulta(e, aba), [e, aba]);
+  const lista = useMemo(() => (todas.length ? c.filtrarConsulta(todas, f) : []), [todas, f]);
+  const total = useMemo(() => lista.reduce((soma, n) => soma + n.valor, 0), [lista]);
 
   function csv(): { texto: string; nome: string } {
     const l = c.filtrarConsultaSemOrdem(c.listaConsulta(e, aba), f);

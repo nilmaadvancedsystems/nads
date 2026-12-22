@@ -53,6 +53,9 @@ export function useVerificarConta() {
   // o estado mais novo, para depois do await da leitura do arquivo
   const vRef = useRef(v);
   useEffect(() => { vRef.current = v; });
+  // a volta sozinha ao Relatório: quem sai da tela antes não é puxado de volta
+  const voltaSozinha = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(voltaSozinha.current), []);
 
   // ---------- relatório da conta: lido assim que o arquivo é escolhido ----------
   async function escolherRelatorio(codigo: string, f: File | null) {
@@ -135,7 +138,8 @@ export function useVerificarConta() {
         // "Tudo certo!" no topo (Vitor, 08/10/2026: só o verde "Nenhuma pendência nessa conta" do resultado). O "Ok" é sempre o sistema que grava (linha 114
         // acima) — não existe botão que o usuário use pra dar Ok na mão.
         if (limpo) {
-          setTimeout(() => s.irPara('movimento/relatorio'), 3500);
+          clearTimeout(voltaSozinha.current);
+          voltaSozinha.current = setTimeout(() => s.irPara('movimento/relatorio'), 3500);
         }
       } finally {
         setComparando(false);

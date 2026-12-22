@@ -8,16 +8,13 @@ import { useNovidade } from '../../../comum/novidades';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
 import { TopoProvider } from '../../../comum/topo';
 import { ABAS_DO_PAINEL, type AbaDoPainel } from '../telas/dp/abasDoPainel';
-import { NovaEntrega } from '../telas/entregas/NovaEntrega';
-import { PainelDeEntregas } from '../telas/entregas/PainelDeEntregas';
-import { RotaDeEntregas } from '../telas/entregas/RotaDeEntregas';
 import { CascaTarefas } from './CascaTarefas';
 import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import type { IdPaginaAdmin } from '../../admin/casca/navegacao';
 
 // cada tela é um pedaço à parte (revisão da UI, 18/10/2026: o pacote inicial tinha 4 MB): baixa quando a pessoa abre a
-// página, com o Esqueleto no lugar enquanto chega (comum/pedaco.tsx). As da Entregas ainda vêm no pacote inicial.
+// página, com o Esqueleto no lugar enquanto chega (comum/pedaco.tsx).
 const UsuariosDoNads = pedaco(() => import('../telas/cadastro/usuarios/UsuariosDoNads'), 'UsuariosDoNads');
 const TelaDoAdmin = pedaco(() => import('../telas/configuracoes/TelaDoAdmin'), 'TelaDoAdmin');
 const ReleituraDosExtratos = pedaco(() => import('../telas/configuracoes/releitura/ReleituraDosExtratos'), 'ReleituraDosExtratos');
@@ -90,6 +87,9 @@ const ComissoesDaEquipe = pedaco(() => import('../telas/carteira/ComissoesDaEqui
 const EnviarHolerites = pedaco(() => import('../telas/carteira/EnviarHolerites'), 'EnviarHolerites');
 const Insumos = pedaco(() => import('../telas/carteira/Insumos'), 'Insumos');
 const EquipeDoFinanceiro = pedaco(() => import('../telas/financeiro/EquipeDoFinanceiro'), 'EquipeDoFinanceiro');
+const NovaEntrega = pedaco(() => import('../telas/entregas/NovaEntrega'), 'NovaEntrega');
+const PainelDeEntregas = pedaco(() => import('../telas/entregas/PainelDeEntregas'), 'PainelDeEntregas');
+const RotaDeEntregas = pedaco(() => import('../telas/entregas/RotaDeEntregas'), 'RotaDeEntregas');
 
 function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
   switch (app) {
