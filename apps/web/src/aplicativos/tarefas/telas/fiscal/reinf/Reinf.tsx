@@ -3,7 +3,7 @@
 // um .card com o andamento no topo e uma linha por empresa — código, cliente, até quando foi transmitida, a última
 // transmissão (quando e quem), as retificadas, as ações (Transmitir ou Desfazer, e Retificar) e a situação.
 import { tarefas as t } from '@nads/core';
-import { BotaoIcone, Icone, MenuSuspenso } from '@nads/ui';
+import { BotaoIcone, Esqueleto, Icone, MenuSuspenso, useCarregando } from '@nads/ui';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { useState } from 'react';
 import { useReinf } from './useReinf';
@@ -12,7 +12,7 @@ import { useReinf } from './useReinf';
  * O Transmitir com as caixinhas das séries (Vitor, 12/11/2026: "coloca um check, para a pessoa marcar um ou mais de um"): marca
  * as que foram e confirma; o menu flutua porque a célula da tabela corta o que passa dela.
  */
-function MenuTransmitir({ titulo, onTransmitir }: { titulo: string; onTransmitir: (s: t.SerieReinf[]) => void }) {
+function MenuTransmitir({ titulo, desabilitado, onTransmitir }: { titulo: string; desabilitado: boolean; onTransmitir: (s: t.SerieReinf[]) => void }) {
   const [marcadas, setMarcadas] = useState<t.SerieReinf[]>([]);
   const alternar = (id: t.SerieReinf) => setMarcadas(m => (m.includes(id) ? m.filter(x => x !== id) : [...m, id]));
   return (
@@ -27,7 +27,7 @@ function MenuTransmitir({ titulo, onTransmitir }: { titulo: string; onTransmitir
           ))}
           <div className="popover-sep" />
           <div style={{ padding: '4px 8px 6px' }}>
-            <button type="button" className="btn btn-sm btn-primary" style={{ width: '100%' }} disabled={!marcadas.length}
+            <button type="button" className="btn btn-sm btn-primary" style={{ width: '100%' }} disabled={!marcadas.length || desabilitado}
               onClick={() => { onTransmitir(marcadas); setMarcadas([]); fechar(); }}>
               <Icone nome="check" />Transmitir{marcadas.length ? ' ' + t.rotuloDasSeries(t.SERIES_REINF.map(s => s.id).filter(id => marcadas.includes(id))) : ''}
             </button>
@@ -41,6 +41,7 @@ const STATUS = [{ valor: 'pendentes', rotulo: 'Pendentes' }, { valor: 'transmiti
 
 export function Reinf() {
   const vm = useReinf();
+  useCarregando(vm.carregando);
   const r = vm.resumo;
   const feito = r.total ? Math.round((r.transmitidas / r.total) * 100) : 0;
   return (
@@ -59,7 +60,9 @@ export function Reinf() {
             onKeyDown={e => { if (e.key === 'Escape') vm.setBusca(''); }} />
         </label>
       </div>
+      {vm.carregando ? <Esqueleto linhas={8} /> : (
       <section className="card fr-cartao" aria-label="REINF">
+        {vm.falhou ? <p className="hint dp-vazio">Não deu para ler o andamento da REINF: confira a internet (ou a permissão do banco) e recarregue.</p> : <>
         <div className="fr-cartao-topo">
           <span className="fr-andamento" title={r.pendentes ? r.pendentes + (r.pendentes === 1 ? ' falta' : ' faltam') + ' de ' + r.total : 'tudo feito'}>
             <span className="fr-andamento-barra" aria-hidden="true"><i style={{ width: feito + '%' }} /></span>
@@ -103,8 +106,9 @@ export function Reinf() {
                           marcadas, não mexa"); a que falta abre as séries, como o CheckList REINF do Alterdata (chamado KADMFS). O menu
                           flutua: a célula corta o que passa dela */}
                       {l.transmitida
-                        ? <button type="button" className="btn btn-sm btn-outline" onClick={() => vm.desfazer(l.codigo)} title="Desfazer a transmissão desta competência">Desfazer</button>
-                        : <MenuTransmitir titulo={'O que foi transmitido em ' + vm.rotuloCompetencia} onTransmitir={series => vm.transmitirSeries(l.codigo, series)} />}                      <button type="button" className={'btn btn-sm btn-ghost' + (l.retificadaNaCompetencia ? ' fxr-retificada' : '')} onClick={() => vm.retificar(l.codigo)}
+                        ? <button type="button" className="btn btn-sm btn-outline" disabled={l.gravando} onClick={() => void vm.desfazer(l.codigo)} title="Desfazer a transmissão desta competência">Desfazer</button>
+                        : <MenuTransmitir titulo={'O que foi transmitido em ' + vm.rotuloCompetencia} desabilitado={l.gravando} onTransmitir={series => void vm.transmitirSeries(l.codigo, series)} />}
+                      <button type="button" className={'btn btn-sm btn-ghost' + (l.retificadaNaCompetencia ? ' fxr-retificada' : '')} disabled={l.gravando} onClick={() => void vm.retificar(l.codigo)}
                         aria-pressed={l.retificadaNaCompetencia}
                         title={l.retificadaNaCompetencia ? 'Tirar a retificação desta competência' : 'Retificou esta competência'}>
                         {l.retificadaNaCompetencia ? 'Retificada' : 'Retificar'}
@@ -117,7 +121,9 @@ export function Reinf() {
             </table>
           </div>
         )}
+        </>}
       </section>
+      )}
     </section>
   );
 }

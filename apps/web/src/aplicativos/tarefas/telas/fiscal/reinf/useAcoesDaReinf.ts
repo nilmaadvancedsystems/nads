@@ -1,25 +1,15 @@
-// As ações da REINF (Fiscal › REINF; Vitor, 05/10/2026), numa peça só para as duas telas que transmitem: a REINF e o
-// Relatório geral (28/10/2026: "coloca uma coluna de reinf, e duplica as funções do app reinf"). O estado de cada empresa
-// começa pelo Notion do Heverton e fica guardado neste navegador (por enquanto, sem o banco).
+// As ações da REINF (Fiscal › REINF; Vitor, 05/10/2026), numa peça só para as telas que transmitem. O estado de cada empresa
+// começa pelo Notion do Heverton e, desde 22/12/2026 (o dono: "Passar para o banco"), fica no banco: toda a equipe vê o mesmo
+// andamento (dados/reinf.ts). Antes ficava no navegador de cada pessoa; o que havia nele vai para o banco uma vez (useLevarDoNavegador).
 // Transmitir também marca a REINF do mês no DP (a aba REINF do Painel do DP) e avisa no celular o responsável do DP
 // daquele cliente (Vitor, 07/10/2026); Desfazer tira a marca, seja quem for que pôs (29/10/2026: a do Toriba ficava).
 import { tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useOperador, type Operador } from '../../../casca/operador';
-import { useExecucoes, useRepo } from '../../../dados/repo';
+import { useExecucoes, useReinfDoFiscal, useRepo } from '../../../dados/repo';
 import { useClientesDoDp } from '../../dp/useClientesDoDp';
-
-const CHAVE = 'nads-reinf';
-
-/** O estado da REINF de cada empresa: o do Notion com o que foi mudado neste navegador (também o protocolo da REINF lê). */
-export function estadosDaReinf(): Record<number, t.EstadoReinf> {
-  const base = Object.fromEntries(t.estadosIniciaisReinf().map(e => [e.codigo, e]));
-  try {
-    const v = JSON.parse(localStorage.getItem(CHAVE) || '{}') as Record<number, t.EstadoReinf>;
-    return { ...base, ...v };
-  } catch { return base; }
-}
+import { useLevarDoNavegador } from './useLevarDoNavegador';
 
 export const quandoDaReinf = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 export const mmaaaa = (c: string) => c.slice(5) + '/' + c.slice(0, 4);
@@ -29,9 +19,11 @@ const nomeDaPessoa = (s: string) => s.toLowerCase().replace(/(^|[\s.])(\p{L})/gu
 /** O estado de cada empresa da REINF na competência e as ações (Transmitir, Desfazer, Retificar). */
 export function useAcoesDaReinf(competencia: string) {
   const repo = useRepo();
+  const reinf = useReinfDoFiscal();
+  const { estados, carregada, falhou } = reinf.andamento();
   const op = useOperador().operador as Operador;
   const { aviso } = useRetorno();
-  const [estados, setEstados] = useState(estadosDaReinf);
+  useLevarDoNavegador();
   // a REINF do DP do mesmo mês (a aba REINF do Painel do DP lê a etapa dp-reinf da execução do DP)
   const dp = useExecucoes(competencia, 'dp');
   const doDp = useClientesDoDp(competencia);
@@ -54,45 +46,45 @@ export function useAcoesDaReinf(competencia: string) {
     repo.gravar(r.execucao, r.evento);
     return resp;
   }
-  function mudar(codigo: number, f: (e: t.EstadoReinf) => t.EstadoReinf) {
-    setEstados(v => {
-      const novo = { ...v, [codigo]: f(v[codigo] || { codigo, retificadas: [] }) };
-      try { localStorage.setItem(CHAVE, JSON.stringify(novo)); } catch { /* sem armazenamento: só nesta tela */ }
-      return novo;
-    });
+  // a trava da gravação em dobro: a empresa que está gravando não aceita outro clique (a ref vale já; o estado apaga os botões)
+  const emCurso = useRef(new Set<number>());
+  const [gravando, setGravando] = useState<ReadonlySet<number>>(new Set());
+  /** grava no banco; null = não gravou (já estava gravando, ou deu erro e o aviso já saiu). O DP só é marcado depois */
+  async function mudar(codigo: number, f: (e: t.EstadoReinf) => t.EstadoReinf) {
+    if (emCurso.current.has(codigo)) return null;
+    emCurso.current.add(codigo);
+    setGravando(new Set(emCurso.current));
+    try { return await reinf.mudar(codigo, f); } catch {
+      aviso({ tom: 'erro', titulo: 'A REINF não foi salva', texto: codigo + ' · ' + mmaaaa(competencia) + ': confira a internet (ou a permissão do banco) e tente de novo.' });
+      return null;
+    } finally {
+      emCurso.current.delete(codigo);
+      setGravando(new Set(emCurso.current));
+    }
+  }
+  function transmitida(codigo: number, series = '') {
+    const resp = marcarNoDp(codigo, false);
+    if (resp === null) return;
+    aviso({ tom: 'ok', titulo: 'REINF transmitida' + (series ? ' · ' + series : ''), texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
   }
   return {
-    estados,
-    /** a empresa tem a REINF no Fiscal (está na lista do Notion) */
-    temReinf: (codigo: number) => !!estados[codigo],
-    transmitir: (codigo: number) => {
-      mudar(codigo, e => t.transmitirReinf(e, competencia, op.nome, new Date()));
-      const resp = marcarNoDp(codigo, false);
-      if (resp === null) return;
-      aviso({ tom: 'ok', titulo: 'REINF transmitida',texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
-    },
-    /** transmite com as séries marcadas nas caixinhas (uma ou mais); marca no DP como o Transmitir */
-    transmitirSeries: (codigo: number, series: readonly t.SerieReinf[]) => {
+    estados, carregando: !carregada, falhou,
+    /** as empresas com a gravação em curso */
+    gravando,
+    /** transmite com as séries marcadas nas caixinhas (uma ou mais) e marca no DP */
+    async transmitirSeries(codigo: number, series: readonly t.SerieReinf[]) {
       if (!series.length) return;
-      mudar(codigo, x => t.transmitirSeriesReinf(x, competencia, series, op.nome, new Date()));
-      const resp = marcarNoDp(codigo, false);
-      if (resp === null) return;
-      aviso({ tom: 'ok', titulo: 'REINF transmitida · ' + t.rotuloDasSeries(t.SERIES_REINF.map(s => s.id).filter(id => series.includes(id))), texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
+      // se um colega transmitiu a mesma competência neste meio-tempo, as séries dele ficam
+      const r = await mudar(codigo, e => t.transmitirSeriesReinf(e, competencia,
+        t.situacaoReinf(e, competencia) === 'transmitida' ? [...t.seriesDaReinf(e, competencia), ...series] : series, op.nome, new Date()));
+      if (r) transmitida(codigo, t.rotuloDasSeries(t.SERIES_REINF.map(s => s.id).filter(id => series.includes(id))));
     },
-    /** marca ou tira uma série (2000, 4000, MIT): a primeira transmite e marca no DP; tirar a última desfaz */
-    alternarSerie: (codigo: number, serie: t.SerieReinf) => {
-      const e = estados[codigo] || { codigo, retificadas: [] };
-      const depois = t.alternarSerieReinf(e, competencia, serie, op.nome, new Date());
-      const era = t.situacaoReinf(e, competencia), fica = t.situacaoReinf(depois, competencia);
-      mudar(codigo, x => t.alternarSerieReinf(x, competencia, serie, op.nome, new Date()));
-      const rotulo = t.SERIES_REINF.find(s => s.id === serie)?.rotulo || serie;
-      if (era === 'pendente' && fica === 'transmitida') {
-        const resp = marcarNoDp(codigo, false);
-        if (resp === null) return;
-        aviso({ tom: 'ok', titulo: 'REINF transmitida · ' + rotulo,texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
-      } else if (era === 'transmitida' && fica === 'pendente') marcarNoDp(codigo, true);
+    async desfazer(codigo: number) { if (await mudar(codigo, e => t.desfazerReinf(e, competencia))) marcarNoDp(codigo, true); },
+    /** liga ou desliga a retificada conforme a tela mostrava: se um colega já fez o mesmo, nada muda */
+    async retificar(codigo: number) {
+      const tem = (e: t.EstadoReinf | undefined) => !!e?.retificadas.includes(competencia);
+      const quer = !tem(estados[codigo]);
+      await mudar(codigo, e => (tem(e) === quer ? e : t.alternarRetificada(e, competencia, op.nome, new Date())));
     },
-    desfazer: (codigo: number) => { mudar(codigo, e => t.desfazerReinf(e, competencia)); marcarNoDp(codigo, true); },
-    retificar: (codigo: number) => mudar(codigo, e => t.alternarRetificada(e, competencia, op.nome, new Date())),
   };
 }

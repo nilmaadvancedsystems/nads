@@ -84,6 +84,7 @@ export const LUGARES_DE_REGISTRO: readonly LugarDeRegistro[] = [
   L('lcdprEmpresas', 'atualizadoPor', 'nome', 'LCDPR'),
   L('controleTributos', 'atualizadoPor', 'nome', 'Controle de tributos'),
   L('controleTributosFolha', 'atualizadoPor', 'nome', 'Controle de tributos'),
+  L('reinfFiscal', 'atualizadoPor', 'nome', 'REINF'),
   L('legislacaoDp', 'atualizadoPor', 'nome', 'Legislação do DP'),
   L('legislacaoDp', 'excluidaPor', 'nome', 'Legislação do DP'),
   L('cofre', 'atualizadoPor', 'nome', 'Cofre de senhas'),

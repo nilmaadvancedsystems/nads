@@ -58,6 +58,8 @@ import { criarFeedbackMemoria, type RepoFeedback } from './feedback';
 import { criarCategoriasDpMemoria, type RepoCategoriasDp } from './categoriasDp';
 import { criarControleTributosMemoria, type RepoControleTributos } from './controleTributos';
 import { criarControleTributosFirestore } from './controleTributos.firestore';
+import { criarReinfMemoria, type RepoReinf } from './reinf';
+import { criarReinfFirestore } from './reinf.firestore';
 import { criarControleContabilMemoria, type RepoControleContabil } from './controleContabil';
 import { criarControleContabilFirestore } from './controleContabil.firestore';
 import { criarForestryMemoria, type RepoForestry } from './forestry';
@@ -332,7 +334,7 @@ export function ccmeiDaEmpresa(nome: string): Promise<CcmeiNoBanco | null> {
 export function bytesDoCcmei(nome: string): Promise<Uint8Array> {
   if (noBanco) return bytesDoCcmeiNoBanco(nome);
   const x = ccmeisDeExemplo.get(formatos.slug(nome));
-  return x ? Promise.resolve(x.bytes) : Promise.reject(new Error('O CCMEI não está guardado.'));
+  return x ? Promise.resolve(x.bytes) : Promise.reject(new Error('O CCMEI não está salvo.'));
 }
 
 /** Os bancos que o Entregas já sabe de cada cliente, por código do ERP (lido uma vez por sessão; falha = vazio). */
@@ -822,6 +824,14 @@ let controleTributos: RepoControleTributos | null = null;
 export function repoDoControleTributos(): RepoControleTributos {
   if (!controleTributos) controleTributos = noBanco ? criarControleTributosFirestore(() => quemPede()?.nome || '') : criarControleTributosMemoria();
   return controleTributos;
+}
+
+let reinfDoFiscal: RepoReinf | null = null;
+
+/** O andamento da REINF (22/12/2026): no banco, reinfFiscal/andamento; nos exemplos, na memória, a partir do Notion do Heverton. */
+export function repoDaReinf(): RepoReinf {
+  if (!reinfDoFiscal) reinfDoFiscal = noBanco ? criarReinfFirestore(() => quemPede()?.nome || '') : criarReinfMemoria();
+  return reinfDoFiscal;
 }
 
 let forestryCompras: RepoForestry | null = null;

@@ -10,8 +10,6 @@ import { useRepo } from '../../../dados/repo';
 import { usePorPagina } from '../relatorio/usePorPagina';
 import { mmaaaa, quandoDaReinf, useAcoesDaReinf } from './useAcoesDaReinf';
 
-export { estadosDaReinf } from './useAcoesDaReinf';
-
 export function useReinf() {
   const repo = useRepo();
   const [params, setParams] = useSearchParams();
@@ -36,7 +34,7 @@ export function useReinf() {
     .map(l => {
       const sit = t.situacaoReinf(l.estado, competencia);
       return {
-        codigo: l.codigo, nome: l.nome, transmitida: sit === 'transmitida',
+        codigo: l.codigo, nome: l.nome, transmitida: sit === 'transmitida', gravando: acoes.gravando.has(l.codigo),
         ate: l.estado.transmitidoAte ? mmaaaa(l.estado.transmitidoAte) : '—',
         ultima: l.estado.ultima ? quandoDaReinf(l.estado.ultima.em) + ' · ' + l.estado.ultima.por : '',
         retificadas: l.estado.retificadas.map(mmaaaa),
@@ -52,6 +50,7 @@ export function useReinf() {
   const daPagina = porPagina ? linhas.slice(atual * porPagina, (atual + 1) * porPagina) : linhas;
 
   return {
+    carregando: acoes.carregando, falhou: acoes.falhou,
     competencia, rotuloCompetencia: t.rotuloCompetencia(competencia),
     competencias: competencias.map(c => ({ valor: c, rotulo: t.rotuloCompetencia(c) })),
     setCompetencia: (c: string) => setParams({ competencia: c }),
@@ -63,6 +62,6 @@ export function useReinf() {
     setPorPagina: (n: number) => { escolherPorPagina(n); setPagina(0); },
     pagina: { atual, paginas,
       anterior: () => setPagina(Math.max(0, atual - 1)), proxima: () => setPagina(Math.min(paginas - 1, atual + 1)) },
-    transmitir: acoes.transmitir, desfazer: acoes.desfazer, retificar: acoes.retificar, alternarSerie: acoes.alternarSerie, transmitirSeries: acoes.transmitirSeries,
+    desfazer: acoes.desfazer, retificar: acoes.retificar, transmitirSeries: acoes.transmitirSeries,
   };
 }

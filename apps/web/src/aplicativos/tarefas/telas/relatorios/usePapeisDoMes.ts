@@ -16,12 +16,11 @@ import { logoNilmaParaImprimir, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { competenciasDaTela } from '../../casca/navegacao';
 import type { DocumentoMensal } from '../../dados/entregasDeDocumentos';
-import { useArquivoFisico, useEntregasDeDocumentos, useExecucoesDoPeriodo, useGmailDoEntregas } from '../../dados/repo';
+import { useArquivoFisico, useEntregasDeDocumentos, useExecucoesDoPeriodo, useGmailDoEntregas, useReinfDoFiscal } from '../../dados/repo';
 import { useOperador } from '../../casca/operador';
 import { imprimirHtml } from '../dp/imprimirHtml';
 import { qrDoEnvelope } from '../arquivo-fisico/imprimirEtiquetas';
 import { useClientesDoDp } from '../dp/useClientesDoDp';
-import { estadosDaReinf } from '../fiscal/reinf/useReinf';
 import type { LinhaEmpresa } from '../cadastro/escolher/useListaDoCadastro';
 
 export type PapelDoMes = 'etiquetas' | 'protocolo' | 'extratos' | 'reinf';
@@ -64,6 +63,9 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
   const reinfNoDp = useMemo(() => new Set(doDp.clientes.filter(c => c.reinfAutorizada).map(c => c.codigo)), [doDp.clientes]);
   // a REINF do Fiscal: todas as empresas do Fiscal, menos as filiais (05/11/2026)
   const reinfNoFiscal = useMemo(() => new Set(t.empresasDaReinf(linhas).map(e => e.codigo)), [linhas]);
+  // o andamento da REINF do Fiscal, o mesmo da tela Fiscal › REINF (só no protocolo dela)
+  const repoReinf = useReinfDoFiscal();
+  const andamentoReinf = aberto === 'reinf' && preencher ? repoReinf.andamento() : null;
   const execucoesDoDp = useExecucoesDoPeriodo(aberto === 'reinf' && preencher ? t.competenciasDoAno(ano) : [], 'dp');
 
   // os extratos: os documentos do mês da Pendências do ano todo (uma consulta, com a janela aberta)
@@ -109,7 +111,7 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
 
   // a REINF do ano de cada empresa: o "transmitido até" do Fiscal e quem fez a etapa dp-reinf de cada mês
   function reinfDoAno(): t.ReinfDoAno[] {
-    const estados = estadosDaReinf();
+    const estados = (!andamentoReinf?.falhou && andamentoReinf?.estados) || {};
     const doDpPorCodigo = new Map<number, Record<string, 'dp' | 'fiscal'>>();
     for (const m of execucoesDoDp.porMes) for (const ex of m.execucoes) {
       const e = t.estadoDa(ex, 'dp-reinf');
@@ -139,7 +141,7 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
     ano, setAno: (v: string) => setAno(Number(v)),
     anos: [anoDeTrabalho - 1, anoDeTrabalho].map(a => ({ valor: String(a), rotulo: String(a) })),
     /** ainda lendo o que preenche o protocolo do ano */
-    lendoDoAno: aberto === 'extratos' ? querDocumentos && documentos?.ano !== ano : aberto === 'reinf' && preencher && !execucoesDoDp.carregada,
+    lendoDoAno: aberto === 'extratos' ? querDocumentos && documentos?.ano !== ano : aberto === 'reinf' && preencher && (!execucoesDoDp.carregada || !andamentoReinf?.carregada),
     extratosNoAno: docsDoAno.filter(d => d.extrato).length,
     reinfNoAno,
     /** as empresas da janela, com a marca e o texto da caixa */
@@ -161,7 +163,7 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
         // o responsável imprimiu: cada envelope fica esperando quem arquive (o que já está numa caixa não volta para a fila)
         const novos = af.novosImpressos(escolhidas.filter(l => l.codigo != null).map(l => ({ ref: { codigo: l.codigo as number, departamento, competencia }, nome: l.nome })),
           arquivo.caixas().lista, quem, new Date().toISOString());
-        if (novos.length) void arquivo.registrarImpressos(novos).then(p => { if (p) toast('As etiquetas saíram, mas a fila do arquivo não foi gravada: ' + p); });
+        if (novos.length) void arquivo.registrarImpressos(novos).then(p => { if (p) toast('As etiquetas saíram, mas a fila do arquivo não foi salva: ' + p); });
         toast(escolhidas.length + (escolhidas.length === 1 ? ' etiqueta pronta' : ' etiquetas prontas') + ': escolha a impressora');
       } else if (aberto === 'extratos') {
         const linhasDoAno = t.linhasDoProtocoloDeExtratos({ ano, ate, preencher, documentos: docsDoAno, semExtrato,
@@ -171,7 +173,7 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
       } else if (aberto === 'reinf') {
         const linhasDoAno = t.linhasDoProtocoloDaReinf({ ano, ate, preencher, empresas: reinfDoAno() });
         imprimirHtml(t.htmlDoProtocoloDaReinf({ ano, linhas: linhasDoAno, logo: logoNilmaParaImprimir('colorida') }));
-        toast('Protocolo da REINF pronto: escolha a impressora');
+        toast(andamentoReinf?.falhou ? 'Não deu para ler a REINF do Fiscal no banco: o protocolo saiu sem o que foi transmitido por lá' : 'Protocolo da REINF pronto: escolha a impressora');
       } else {
         const linhasDoProtocolo = t.linhasDoProtocolo(grupo, escolhidas.map(l => ({ codigo: l.codigo as number, nome: l.nome })), guias, preencher);
         imprimirHtml(t.htmlDoProtocolo({ competencia, grupo, linhas: linhasDoProtocolo, logo: logoNilmaParaImprimir('colorida') }));

@@ -632,6 +632,16 @@ service cloud.firestore {
         && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
         && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
     }
+    // o andamento da REINF do Fiscal (22/12/2026, antes no navegador de cada pessoa): um documento só, com o mapa das empresas.
+    // Toda a equipe do nads lê (o Protocolo da REINF, em Relatórios, também usa); o Fiscal e o admin gravam (sem apagar)
+    match /reinfFiscal/{id} {
+      allow read: if membroNoNads();
+      allow create, update: if gravaControleTributos() && id == 'andamento'
+        && request.resource.data.keys().hasOnly(['empresas', 'atualizadoEm', 'atualizadoPor'])
+        && request.resource.data.empresas is map && request.resource.data.empresas.size() <= 3000
+        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
+        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
+    }
     // o Controle contábil (23/11/2026): uma linha por empresa e ano; lê a equipe do nads; grava e tira o Contábil e o admin
     function gravaControleContabil() {
       return membroNoNads() && (ehAdmin() || doSetor('contabil'));
