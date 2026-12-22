@@ -185,3 +185,28 @@ describe('o medidor conta a lista inteira depois de 30 min sem escuta', () => {
     expect(ouvidaHaPouco('cadastro', agora, { clientes: agora })).toBe(false);
   });
 });
+
+describe('a tela que só mostra (onSnapshotNaHora)', () => {
+  const montarNaHora = () => {
+    const chegaram: unknown[] = [];
+    const f = criarFiltroDeFotos<F & { size?: number }>(s => chegaram.push(s), { esperaMs: 10, agendar: () => 1, cancelar: () => undefined, online: () => true, naHora: true });
+    return { f, chegaram };
+  };
+  it('entrega o guardado na hora e depois só o que o servidor mudou', () => {
+    const { f, chegaram } = montarNaHora();
+    f.chegou({ ...consulta(true, 3), size: 3 });
+    expect(chegaram).toHaveLength(1);
+    f.chegou({ ...consulta(false, 0), size: 3 });
+    expect(chegaram).toHaveLength(1);
+    f.chegou({ ...consulta(false, 1), size: 3 });
+    expect(chegaram).toHaveLength(2);
+  });
+  it('sem nada guardado, espera o servidor em vez de dizer que está vazio', () => {
+    const { f, chegaram } = montarNaHora();
+    f.chegou({ ...consulta(true, 0), size: 0 });
+    f.chegou({ ...documento(true, ''), exists: () => false });
+    expect(chegaram).toHaveLength(0);
+    f.chegou({ ...consulta(false, 0), size: 0 });
+    expect(chegaram).toHaveLength(1);
+  });
+});

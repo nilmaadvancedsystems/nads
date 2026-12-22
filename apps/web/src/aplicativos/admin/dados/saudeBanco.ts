@@ -8,6 +8,8 @@ export interface DocsDaSaudeDoBanco {
   /** a leitura foi negada (quem não é admin) */
   semPermissao: boolean;
   resumo: entregas.ResumoDaSaudeDoBanco | null;
+  /** é o guardado neste computador: o servidor ainda não confirmou (22/12/2026) */
+  doGuardado?: boolean;
 }
 
 export interface RepoSaudeDoBanco {

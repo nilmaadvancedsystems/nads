@@ -15,9 +15,11 @@ export function useRegistro() {
   const [busca, setBusca] = useState('');
   const [vez, setVez] = useState(0);
   useEffect(() => {
-    let vivo = true;
+    let vivo = true, chegou = false;
     setCarregando(true);
-    repoDoRegistro().ultimas().then(l => { if (vivo) { setLinhas(l); setErro(''); } }).catch(e => { if (vivo) setErro(e instanceof Error ? e.message : 'Não deu para ler.'); }).finally(() => { if (vivo) setCarregando(false); });
+    // o guardado na hora, só ao abrir; se o do servidor chegar antes, ele não volta para trás
+    if (!vez) void repoDoRegistro().guardadas?.().then(l => { if (vivo && !chegou && l.length) { setLinhas(l); setCarregando(false); } });
+    repoDoRegistro().ultimas().then(l => { chegou = true; if (vivo) { setLinhas(l); setErro(''); } }).catch(e => { if (vivo) setErro(e instanceof Error ? e.message : 'Não deu para ler.'); }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [vez]);
   const filtradas = useMemo(() => {

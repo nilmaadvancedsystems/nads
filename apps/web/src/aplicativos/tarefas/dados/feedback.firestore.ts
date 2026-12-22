@@ -6,6 +6,7 @@
 import { Bytes, collection, doc, getDocs, increment, limit, onSnapshot, orderBy, query, where, setDoc as setDocBruto, updateDoc as updateDocBruto, writeBatch as writeBatchBruto } from 'firebase/firestore';
 import { entregas, suporte } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
+import { onSnapshotNaHora } from './ouvirSemDadoVelho.firestore';
 import { ehPrioridade, type Feedback, type MeuFeedback, type RepoFeedback, type SituacaoDoFeedback } from './feedback';
 import { guardar, guardarLote, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
@@ -85,7 +86,7 @@ export function criarFeedbackFirestore(quem: () => Quem): RepoFeedback {
     todos() {
       if (!todos) {
         todos = { carregados: false, lista: [] };
-        onSnapshot(query(collection(db, 'feedbacks'), orderBy('criadoEm', 'desc'), limit(200)), s => {
+        onSnapshotNaHora(query(collection(db, 'feedbacks'), orderBy('criadoEm', 'desc'), limit(200)), s => {
           todos = {
             carregados: true,
             lista: s.docs.map(d => {

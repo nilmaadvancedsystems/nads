@@ -4,6 +4,7 @@
 import { entregas as e } from '@nads/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { bancoDoEntregas } from '../../tarefas/dados/entregas.firestore';
+import { soOGuardado } from '../../tarefas/dados/ouvirSemDadoVelho.firestore';
 import type { DocsDaSaudeDoBanco, RepoSaudeDoBanco } from './saudeBanco';
 
 const A_CADA_MS = 15 * 60 * 1000;
@@ -18,6 +19,10 @@ export function criarSaudeDoBancoFirestore(): RepoSaudeDoBanco {
   const mudou = (d: DocsDaSaudeDoBanco) => { docs = d; ver++; for (const f of ouvintes) f(); };
 
   async function ler() {
+    // o guardado neste computador aparece na hora, enquanto o servidor responde (22/12/2026)
+    if (!docs.carregado) void soOGuardado(doc(db, 'robo', 'saudeBanco')).then(s => {
+      if (s && !docs.carregado) mudou({ carregado: true, semPermissao: false, resumo: e.lerResumoDaSaudeDoBanco(s.data()), doGuardado: true });
+    });
     try {
       const s = await getDoc(doc(db, 'robo', 'saudeBanco'));
       mudou({ carregado: true, semPermissao: false, resumo: e.lerResumoDaSaudeDoBanco(s.exists() ? s.data() : null) });

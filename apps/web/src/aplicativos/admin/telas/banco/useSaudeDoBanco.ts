@@ -30,7 +30,7 @@ export function useSaudeDoBanco() {
   const erros = (saude?.erros || []).filter(x => Number.isFinite(Date.parse(x.em)) && agora - Date.parse(x.em) < 7 * 864e5).sort((a, b) => b.em.localeCompare(a.em));
 
   return {
-    carregando: !saude || !banco.carregado || !painel.carregado,
+    carregando: !saude || !banco.carregado || !!banco.doGuardado || !painel.carregado,
     // cada quadro aparece quando chega o que ELE usa (22/12/2026, "os loadings tao muito lentos"): as filas só precisam do
     // painel e as coleções só do resumo; o placar e os sinais juntam tudo e esperam, para não acusar problema que não há
     carregandoFilas: !painel.carregado,

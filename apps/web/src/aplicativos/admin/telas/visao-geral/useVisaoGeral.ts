@@ -34,7 +34,7 @@ export function useVisaoGeral() {
   return {
     carregando: !painel.carregado,
     carregandoFeedbacks: !feedbacks.carregados,
-    carregandoBanco: !saude || !banco.carregado,
+    carregandoBanco: !saude || !banco.carregado || !!banco.doGuardado,
     exemplos: painel.exemplos,
     agora,
     robos,
