@@ -9,6 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero, paraBase64 } from './whatsapp';
+import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
 import { ehSetor, lerAtendimento, lerFrequente, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente, type PorQueSemConcluir } from './whatsappProtocolo';
 import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
@@ -789,29 +790,22 @@ export const TEXTO_FORA_DO_CADASTRO = [
 ].join('\n');
 
 // ---------- fora do horário (30/11/2026, o dono escolheu o "7") ----------
-// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; feriado não
-// conta), diz quando a resposta vem. Desde 11/12/2026, o dono: das 7h30 às 18h, e "sexta 17:30".
-/** o horário de cada dia de trabalho (1 = segunda ... 5 = sexta); sem o dia, não há expediente */
-export const HORARIO_DA_EQUIPE: Readonly<Record<number, { inicio: string; fim: string }>> = {
-  1: { inicio: '7h30', fim: '18h' }, 2: { inicio: '7h30', fim: '18h' }, 3: { inicio: '7h30', fim: '18h' }, 4: { inicio: '7h30', fim: '18h' },
-  5: { inicio: '7h30', fim: '17h30' },
-};
+// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; o feriado e o meio
+// expediente contam desde 22/12/2026), diz quando a resposta vem. O horário fica em whatsappExpediente.ts.
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-/** "7h30" → 450 */
-const minutosDe = (h: string): number => { const [hora, min] = h.split('h'); return Number(hora) * 60 + Number(min || 0); };
 
 /** null = no horário; fora dele, quando a equipe volta ("amanhã, a partir das 7h30", "na segunda-feira, a partir das 7h30"). */
 export function quandoAEquipeVolta(agora: number): string | null {
   const d = new Date(agora - 3 * 3600000);
   const dia = d.getUTCDay();
   const min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  const hoje = HORARIO_DA_EQUIPE[dia];
+  const hoje = expedienteDoDia(d.getTime());
   if (hoje && min >= minutosDe(hoje.inicio) && min < minutosDe(hoje.fim)) return null;
   const as = (h: { inicio: string }) => ', a partir das ' + h.inicio;
   if (hoje && min < minutosDe(hoje.inicio)) return 'hoje' + as(hoje);
-  for (let k = 1; k <= 7; k++) {
+  for (let k = 1; k <= 14; k++) {
     const outro = (dia + k) % 7;
-    const h = HORARIO_DA_EQUIPE[outro];
+    const h = expedienteDoDia(d.getTime() + k * 86400000);
     if (h) return (k === 1 ? 'amanhã' : 'na ' + DIAS_DA_SEMANA[outro]) + as(h);
   }
   return null;
@@ -826,7 +820,8 @@ function horarioPorExtenso(): string {
 /** A frase do fora do horário ('' dentro dele): a do protocolo aberto também (10/12/2026). */
 export function foraDoHorario(agora: number): string {
   const volta = quandoAEquipeVolta(agora);
-  return volta ? 'Estamos fora do horário (' + horarioPorExtenso() + '): a resposta vem por aqui mesmo ' + volta + '.' : '';
+  // no feriado e no meio expediente, o motivo no lugar do horário de sempre (22/12/2026)
+  return volta ? (diaEspecial(agora - 3 * 3600000) || 'Estamos fora do horário (' + horarioPorExtenso() + ')') + ': a resposta vem por aqui mesmo ' + volta + '.' : '';
 }
 
 /** O "falar com a equipe" (o 4 do menu), com o fora do horário quando for o caso. */
@@ -1486,7 +1481,7 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       'Empresa: ' + nomeDaEmpresa(d.empresa).slice(0, 120),
       // 21/12/2026: com o dia (a IA listava o DARF vencido sem dizer que venceu)
       'Agora: ' + saudacaoDoAtendimento(d.agora).toLowerCase() + ', ' + diaDeHoje(d.agora) + ' (' + mesPorExtenso(mesesParaProcurar(d.agora, 1)[0]) + ')',
-      'Horário do escritório: ' + horarioPorExtenso() + '.',
+      'Horário do escritório: ' + horarioPorExtenso() + '.' + feriadosPertoPorExtenso(d.agora - 3 * 3600000),
       '',
       'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
       docs,
