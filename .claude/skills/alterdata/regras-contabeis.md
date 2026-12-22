@@ -224,3 +224,10 @@ O Vitor: "cupom sempre fica caixa!". A venda por cupom não sai do Caixa (10101)
 
 ## F7 de conta grande em partes (22/12/2026)
 Conta com mais de 1.500 linhas (a PREFEITURA da 429): o `refazerF7` vai em pedidos por período, cada um com até 1.500 linhas e a `referencia` "parte N" (a soma do pedaço em centavos, com sinal). As partes juntas têm de somar zero, e o razão exportado no fim confirma.
+
+## As 5 decisões da 309 (Vitor, 22/12/2026: "Aplicar as 5")
+- **Simples Nacional não tem ICMS a Recuperar (309: 12501):** o crédito volta para a conta de compras de cada nota, e a conta zera.
+- **Devolução que deixa o cliente credor:** vai contra o Caixa (10101), como as outras devoluções dele.
+- **Transferência a fornecedor lançada no Caixa que não bate com nota:** vai para o Adiantamento a fornecedor (309: 12402) e baixa nota a nota.
+- **Sócio:** o que ele recebe é Lucros a distribuir (conferir com o REINF antes de lançar); o que ele põe na empresa é empréstimo de sócio.
+- **Empréstimo a funcionário:** Adiantamento a funcionários (309: 12001), que baixa com o desconto na folha.

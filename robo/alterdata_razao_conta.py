@@ -427,6 +427,22 @@ def limpar():
                 break
 
 
+def atualizar_depois_de_gravar(h):
+    """O Atualizar logo depois do Gravar. O lançamento já está gravado (22/12/2026, a 309: um aviso na frente do Atualizar deu erro numa
+    troca que tinha gravado): se o botão não ficar livre, só anota. A próxima consulta atualiza antes de começar."""
+    try:
+        a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+        livre = a and (not JANELA['h'] or proc.garantir_ponto(JANELA['h'], *meio(a)))
+    except Exception:
+        a = livre = None
+    if not livre:
+        diag('gravei, mas não cliquei no Atualizar: ' + ('outra janela na frente dele' if a else 'não achei o botão'))
+        return False
+    clicar(a, 'Atualizar')
+    time.sleep(1.5)
+    return True
+
+
 def atualizar_consulta(h):
     """O Atualizar (o botão de baixo) da Consulta de Movimentos."""
     try:
@@ -995,11 +1011,8 @@ def alterar_contrapartida(h):
             falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t)
     if dialogo():
         falhar('a Alteração em bloco continua aberta depois do Gravar' + (' (' + str(r) + ')' if r else ''))
-    a = next((e for e in itens(h) if norm(nome(e)) == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        passo('atualizando a consulta')
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    passo('atualizando a consulta')
+    atualizar_depois_de_gravar(h)
     return nome_conta
 
 
@@ -1670,10 +1683,7 @@ def inserir_lancamento(h):
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
     esperar_gravar(f)
-    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    atualizar_depois_de_gravar(h)
     passo('gravado no ' + titulo[:60])
     fim(ok=True, consultado=True, inserido=True, nomeConta=nome_cred, lote=titulo[:80])
 
@@ -3365,10 +3375,7 @@ def editar_lancamento(h, ja_aberto=None):
     if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
         contar_tela(f, 'o lançamento depois do Gravar')
         falhar('o lançamento continua aberto depois do Gravar')
-    a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    atualizar_depois_de_gravar(h)
     passo('gravado: crédito ' + cred_novo + ' (' + nome_conta + ')')
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_conta)
 

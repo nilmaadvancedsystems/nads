@@ -247,6 +247,61 @@ def garantir_ponto(h, x, y):
         return True
     tirar_outros_da_frente(h)
     trazer_para_frente(h)
+    return ponto_e_do(h, x, y) or tirar_aviso_da_frente(h, x, y)
+
+
+# O aviso de outro programa por cima de tudo (22/12/2026, a 309): o "Atualização de Aplicativo" do Brother iPrint&Scan, no canto de
+# baixo à direita, tapou o Atualizar da Consulta de Movimentos e o pedido parou, com a troca já gravada. Trazer o Contábil para a
+# frente não adianta: o aviso é "sempre visível". Ele vai para trás, sem clicar nele e sem fechar (o aviso é do Vitor). Só a janela
+# pequena, sempre visível e de outro programa; a do Alterdata, a barra do robô e as do Windows, nunca: a do Windows some sozinha.
+AVISO_ESPERA_S = 12
+
+
+def janela_do_ponto(x, y):
+    import win32gui
+    try:
+        return _raiz(win32gui.WindowFromPoint((int(x), int(y)))) or None
+    except Exception:
+        return None
+
+
+def aviso_pequeno(w):
+    """A janela é um aviso: sempre visível, pequena (até um sexto da tela) e não é do Alterdata nem a barra do robô (o Python)."""
+    import win32gui
+    try:
+        if not w or not win32gui.GetWindowLong(w, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST:
+            return False
+        l, t, r, b = win32gui.GetWindowRect(w)
+        tela = win32api.GetSystemMetrics(0) * win32api.GetSystemMetrics(1)
+        exe = exe_da_janela(w)
+        return (r - l) * (b - t) * 6 <= tela and '\\alterdata\\' not in exe and 'python' not in exe.rsplit('\\', 1)[-1]
+    except Exception:
+        return False
+
+
+def tirar_aviso_da_frente(h, x, y, log=None):
+    """Tira do ponto o aviso de outro programa (vai para trás) ou espera o do Windows sumir. Devolve se o ponto ficou livre."""
+    import time
+    import win32gui
+    dizer = log or (lambda t: print('TELA: ' + t, flush=True))
+    limite, ditas = time.time() + AVISO_ESPERA_S, set()
+    while time.time() < limite:
+        if ponto_e_do(h, x, y):
+            return True
+        w = janela_do_ponto(x, y)
+        if not aviso_pequeno(w):
+            return False
+        exe = exe_da_janela(w)
+        do_windows = not exe or '\\windows\\' in exe
+        if w not in ditas:
+            ditas.add(w)
+            dizer('o aviso de ' + (exe.rsplit('\\', 1)[-1] or 'outro programa') + ' estava na frente: ' + ('esperando sumir' if do_windows else 'foi para trás, sem fechar'))
+        if not do_windows:
+            try:
+                win32gui.SetWindowPos(w, win32con.HWND_BOTTOM, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
+            except Exception:
+                pass
+        time.sleep(.4)
     return ponto_e_do(h, x, y)
 
 
