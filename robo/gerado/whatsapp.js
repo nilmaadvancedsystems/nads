@@ -7321,17 +7321,6 @@ const LINHAS = [
 		"SEM VARIAVEIS"
 	],
 	[
-		449,
-		"GRANMIX COMERCIO DE ALIMENTOS LTDA - MATRIZ",
-		"Simples",
-		"FABIANA",
-		"Folha",
-		0,
-		"11111111",
-		"WhatsApp",
-		"SEM VARIAVEIS"
-	],
-	[
 		450,
 		"ACO FORTE METAIS LTDA",
 		"Simples",
@@ -8034,17 +8023,6 @@ const LINHAS = [
 		"11111111",
 		"Office boy",
 		"CARLOS LUCAS"
-	],
-	[
-		558,
-		"RENALD C FILHO & CIA LTDA",
-		"Simples",
-		"ADIVANIA",
-		"Sem Movimento",
-		0,
-		"00001100",
-		"E-mail",
-		""
 	],
 	[
 		559,

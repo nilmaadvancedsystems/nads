@@ -163,7 +163,6 @@ const LINHAS: readonly Linha[] = [
   [444,"GALPAO VEICULOS E LOCADORA LTDA","Presumido","HEVERTON","Folha",1,"11111111","Office boy","SEM VARIAVEIS"],
   [446,"SPIROU CONSULTORIA E INVESTIMENTOS LTDA","Presumido","NILMA","Pró-Labore",0,"11111110","eContador","GRUPO FORESTRY DILMA"],
   [448,"GRANMIX COMERCIO DE ALIMENTOS LTDA - FILIAL 02","Simples","FABIANA","Folha",0,"11111111","WhatsApp","SEM VARIAVEIS"],
-  [449,"GRANMIX COMERCIO DE ALIMENTOS LTDA - MATRIZ","Simples","FABIANA","Folha",0,"11111111","WhatsApp","SEM VARIAVEIS"],
   [450,"ACO FORTE METAIS LTDA","Simples","FABIANA","Folha",0,"11111111","Office boy",""],
   [452,"OURO VERDE MINERACAO LTDA - FILIAL 04","Presumido","NILMA","Sem Movimento",0,"00001100","eContador","GRUPO FORESTRY VITOR MORONI"],
   [453,"BRAZILIAN FORESTRY EMPREENDIMENTOS FLORESTAIS LTDA - FILIAL 04","Real","NILMA","Sem Movimento",0,"00001100","eContador","GRUPO FORESTRY DILMA"],
@@ -228,7 +227,6 @@ const LINHAS: readonly Linha[] = [
   [552,"CONSTRULAR MATERIAIS DE PINTURA E CONSTRUCAO LTDA","Simples","HEVERTON","Folha",0,"11111111","Office boy","SEM VARIAVEIS"],
   [553,"GLM ODONTOLOGIA LTDA","Simples","FABIANA","Folha",0,"11111111","WhatsApp","DENTISTAS"],
   [555,"CARLOS LUCAS MENDES - FAZ UNIÃO","Física","","Folha",0,"11111111","Office boy","CARLOS LUCAS"],
-  [558,"RENALD C FILHO & CIA LTDA","Simples","ADIVANIA","Sem Movimento",0,"00001100","E-mail",""],
   [559,"POSTO DE COMBUSTIVEIS JM JOAO MANOEL II LTDA","Presumido","NILMA","Sem Movimento",0,"00001100","E-mail","POSTOS"],
   [560,"CAMARA DE DIRIGENTES LOJISTAS DE TAIOBEIRAS","Isentas","NILMA","Sem Movimento",0,"00001110","Office boy",""],
   [561,"SOMA NEGOCIOS E INTERMEDIACOES FINANCEIRAS LTDA","Simples","ADIVANIA","Pró-Labore",0,"11111111","Office boy",""],
@@ -313,11 +311,22 @@ export function clienteDoDpDaEmpresaNova(e: EmpresaDoEscritorio & { codigo: numb
   };
 }
 
+/**
+ * As empresas que não são do DP (22/12/2026, a lista impressa marcada com asterisco: "pra remover da folha do dp"): na
+ * maioria MEI sem movimento, que entravam sozinhas pelo Cadastro. Continuam no Cadastro e nas outras rotinas. Para uma
+ * voltar ao DP, tire o código dela daqui (a 449 e a 558 saíram também das LINHAS).
+ */
+export const FORA_DO_DP: ReadonlySet<number> = new Set([
+  27, 76, 246, 266, 296, 316, 317, 318, 321, 323, 324, 325, 327, 328, 329, 330, 334, 335, 336, 337, 338, 339, 344, 346,
+  350, 351, 364, 370, 373, 376, 378, 379, 382, 383, 384, 387, 390, 397, 400, 401, 402, 403, 404, 406, 420, 426, 435, 436,
+  437, 442, 449, 471, 478, 520, 523, 558, 612,
+]);
+
 let cacheNovas: { de: readonly EmpresaDoEscritorio[]; lista: readonly ClienteDoDp[]; todos: readonly ClienteDoDp[]; por: Map<number, ClienteDoDp> } | null = null;
 function novas() {
   const de = novasDoCadastro();
   if (!cacheNovas || cacheNovas.de !== de) {
-    const lista = de.filter((e): e is EmpresaDoEscritorio & { codigo: number } => e.codigo != null && !POR_CODIGO.has(e.codigo)).map(clienteDoDpDaEmpresaNova);
+    const lista = de.filter((e): e is EmpresaDoEscritorio & { codigo: number } => e.codigo != null && !POR_CODIGO.has(e.codigo) && !FORA_DO_DP.has(e.codigo)).map(clienteDoDpDaEmpresaNova);
     cacheNovas = { de, lista, todos: lista.length ? [...CLIENTES_DO_DP, ...lista] : CLIENTES_DO_DP, por: new Map(lista.map(c => [c.codigo, c])) };
   }
   return cacheNovas;
@@ -328,7 +337,7 @@ export function clientesDoDp(): readonly ClienteDoDp[] {
   return novas().todos;
 }
 
-/** O cliente do DP pelo código do ERP (null = não está na planilha do DP nem foi criada pelo Cadastro). */
+/** O cliente do DP pelo código do ERP (null = não está na planilha do DP nem foi criada pelo Cadastro, ou está em FORA_DO_DP). */
 export function clienteDoDp(codigo: number | null | undefined): ClienteDoDp | null {
   return codigo == null ? null : POR_CODIGO.get(codigo) || novas().por.get(codigo) || null;
 }
