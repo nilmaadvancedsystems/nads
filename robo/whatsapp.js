@@ -618,6 +618,37 @@ async function digitando(jid, texto, responder) {
   } catch (e) { /* segue: é só a aparência */ }
 }
 
+/**
+ * O "digitando…" enquanto a Sona prepara a resposta (22/12/2026, o dono: "coloca um tipo simulador de digitação pra pessoa ter
+ * o feedback"). O de cima só aparece nos últimos segundos, com a resposta já pronta; a IA leva de 10 a 40 s, e nesse tempo o
+ * cliente não via nada. Aqui o robô fica "online", manda o "digitando…" e repete a cada 8 s (o WhatsApp apaga sozinho depois de
+ * uns 10 s) até `fazer` terminar; no fim, "parou" e "offline" de novo (online direto, o celular do chip para de notificar).
+ * Na simulação, sem socket ou sem saber o endereço de quem escreveu, só faz. Nunca derruba a resposta.
+ */
+const DIGITANDO_DE_NOVO_MS = 8000;
+const enderecoDeQuemEscreveu = new Map();
+const MAX_ENDERECOS = 500;
+function lembrarEndereco(numero, jid) {
+  if (!jid) return;
+  enderecoDeQuemEscreveu.delete(numero);
+  enderecoDeQuemEscreveu.set(numero, jid);
+  while (enderecoDeQuemEscreveu.size > MAX_ENDERECOS) enderecoDeQuemEscreveu.delete(enderecoDeQuemEscreveu.keys().next().value);
+}
+async function comDigitando(numero, fazer) {
+  const jid = enderecoDeQuemEscreveu.get(numero);
+  if (simulacao.getStore() || !jid || !sock || typeof sock.sendPresenceUpdate !== 'function') return fazer();
+  const avisa = (tipo, para) => { try { return Promise.resolve(sock && sock.sendPresenceUpdate(tipo, para)).catch(() => {}); } catch (e) { return Promise.resolve(); } };
+  await avisa('available');
+  await avisa('composing', jid);
+  const repete = setInterval(() => { void avisa('composing', jid); }, DIGITANDO_DE_NOVO_MS);
+  if (repete.unref) repete.unref();
+  try { return await fazer(); } finally {
+    clearInterval(repete);
+    await avisa('paused', jid);
+    await avisa('unavailable');
+  }
+}
+
 /** O boleto do lote de Boletos que vai junto (27/11/2026): só o já disparado e do mesmo cliente do pedido. */
 async function anexoDoBoleto(p) {
   const ref = st.db.collection('financeiroBoletos').doc(String(p.boleto));
@@ -918,6 +949,7 @@ async function receber(m) {
   if (!r) { contarOQueNaoLi(m); return; }
   if (jaTratada(r.id)) return;
   esquecerONome(r.numero);
+  lembrarEndereco(r.numero, m && m.key && m.key.remoteJid);
   const agora = Date.now();
   if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   // o número do próprio escritório é a equipe, não cliente (09/12/2026, "resolve todos os bugs nesse estilo"): fica só na
@@ -1122,7 +1154,8 @@ async function atenderArquivo(p) {
   const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
   const m = String(p.mensagem).startsWith('antiga|') ? await midiaAntiga(c, p) : (c.mensagens || []).map(x => x.midia).find(x => x && x.id === p.mensagem);
   if (!m) throw new Error('não achei o arquivo na conversa');
-  const buffer = await arquivoDaMensagem(m);
+  const daMensagem = (c.mensagens || []).find(x => x.midia && x.midia.id === m.id);
+  const buffer = await arquivoDaMensagem(m, { conversa: String(p.conversa), participante: (daMensagem && daMensagem.participante) || '' });
   return { status: 'concluido', concluidoEm: agoraIso(), url: await guardarPorMeiaHora(m.nome, m.mime, buffer) };
 }
 
@@ -1185,14 +1218,47 @@ async function conversaDeQuemPede(p, id, mensagem) {
 const jidDaConversa = c => (W.ehGrupo(String(c.numero)) ? String(c.numero) : c.jid || R.jidDe(c.numero));
 const chaveDaMensagem = (c, m) => Object.assign({ id: m.wid, remoteJid: jidDaConversa(c), fromMe: m.de !== 'cliente' }, m.participante ? { participant: m.participante } : {});
 
-/** O arquivo de uma mensagem, buscado no WhatsApp. */
-async function arquivoDaMensagem(m) {
+/**
+ * O arquivo de uma mensagem, buscado no WhatsApp.
+ * 22/12/2026 ("ele não guardou os arquivos"): o WhatsApp apaga o arquivo do servidor dele depois de umas semanas (em 200 pedidos,
+ * 23 falharam, todos de arquivos com mais de 3 semanas). Quem ainda tem é o celular do escritório: o robô pede a ele para subir
+ * de novo (updateMediaMessage) e baixa do endereço novo. A Baileys faria isso sozinha, mas ela só pede quando o erro traz o
+ * `status`, e o erro dela mesma traz o código em `output.statusCode`: nunca pedia. O endereço novo fica na conversa (`onde`),
+ * para o próximo Baixar não depender do celular. Ele não respondeu em PRAZO_DO_REENVIO_MS: por SEM_REENVIO_MS o robô nem pede
+ * (a tela baixa várias fotos de uma vez, e a fila do nads é uma de cada vez).
+ */
+const PRAZO_DO_REENVIO_MS = 25000;
+const SEM_REENVIO_MS = 2 * 60000;
+let semReenvioAte = 0;
+const codigoDoErro = err => Number((err && err.output && err.output.statusCode) || (err && err.status) || (err && err.response && err.response.status) || 0);
+const SUMIU_DO_SERVIDOR = [403, 404, 410];
+async function arquivoDaMensagem(m, onde) {
   if (m.tamanho > MAX_BAIXAR_BYTES) throw new Error('o arquivo passa de 25 MB: use o celular');
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
+  const msg = { key: Object.assign({ id: m.id, remoteJid: m.jid, fromMe: !!m.minha }, onde && onde.participante ? { participant: onde.participante } : {}), message: { [m.tipo + 'Message']: {
+    url: 'https://mmg.whatsapp.net' + m.caminho, directPath: m.caminho, mediaKey: Buffer.from(m.chave, 'base64'), mimetype: m.mime, ...(m.hash ? { fileEncSha256: Buffer.from(m.hash, 'base64') } : {}) } } };
+  let erro;
+  try { return await baixarMidia(msg); } catch (err) { erro = err; }
+  const codigo = codigoDoErro(erro);
+  st.log('whatsapp: não baixei um arquivo da conversa (' + (codigo || String(erro && erro.message).replace(/https?:\/\/\S+/g, '(endereço)').slice(0, 120)) + ')');
+  if (!SUMIU_DO_SERVIDOR.includes(codigo)) throw new Error('não consegui baixar esse arquivo agora: tente de novo daqui a pouco');
+  const sumiu = 'o WhatsApp não guarda mais esse arquivo, e o celular do escritório não mandou de novo: veja no celular';
+  if (typeof sock.updateMediaMessage !== 'function' || Date.now() < semReenvioAte) throw new Error(sumiu);
+  let prazo;
   try {
-    return await baixarMidia({ key: { id: m.id, remoteJid: m.jid, fromMe: !!m.minha }, message: { [m.tipo + 'Message']: {
-      url: 'https://mmg.whatsapp.net' + m.caminho, directPath: m.caminho, mediaKey: Buffer.from(m.chave, 'base64'), mimetype: m.mime, ...(m.hash ? { fileEncSha256: Buffer.from(m.hash, 'base64') } : {}) } } });
-  } catch (err) { st.log('whatsapp: não baixei um arquivo da conversa:', err.message); throw new Error('o WhatsApp não tem mais esse arquivo: veja no celular'); }
+    const nova = await Promise.race([sock.updateMediaMessage(msg), new Promise((_, nao) => { prazo = setTimeout(() => nao(new Error('sem resposta do celular')), PRAZO_DO_REENVIO_MS); })]);
+    const buffer = await baixarMidia(nova || msg);
+    const caminho = String((((nova || msg).message || {})[m.tipo + 'Message'] || {}).directPath || '');
+    if (onde && onde.conversa && caminho && caminho !== m.caminho) {
+      await mudarConversa(onde.conversa, x => ({ mensagens: (x.mensagens || []).map(y => (y.midia && y.midia.id === m.id ? Object.assign({}, y, { midia: Object.assign({}, y.midia, { caminho }) }) : y)) }));
+    }
+    st.log('whatsapp: o celular do escritório mandou de novo um arquivo antigo');
+    return buffer;
+  } catch (err) {
+    if (/sem resposta do celular/.test(String(err && err.message))) semReenvioAte = Date.now() + SEM_REENVIO_MS;
+    st.log('whatsapp: o celular não mandou de novo o arquivo (' + (codigoDoErro(err) || String(err && err.message).slice(0, 80)) + ')');
+    throw new Error(sumiu);
+  } finally { clearTimeout(prazo); }
 }
 
 async function mensagemParaEncaminhar(p) {
@@ -2254,7 +2320,10 @@ async function guardadoPor1Min(partes, ler) {
  * enviado e a pasta do Drive), manda ao Claude com as últimas falas, confere a resposta (só códigos da lista) e manda o
  * texto e os arquivos. false = o Claude não respondeu direito: quem chamou segue com o menu.
  */
-async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
+function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
+  return comDigitando(r.numero, () => escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe));
+}
+async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
   const citados = W.mesesCitados(r.texto, agora);
   const achados = {};
   const grupos = [];
@@ -2769,6 +2838,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   esperaDoCelular = 1;
   ESPERA_DA_QUEDA_MS = 30; clearTimeout(esperaDaQueda); esperaDaQueda = null;
   if (midiaFalsa) baixarMidia = midiaFalsa;
+  semReenvioAte = 0;
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();
   if (claudeFalso) perguntarAoClaude = claudeFalso;

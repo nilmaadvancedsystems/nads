@@ -77,7 +77,7 @@ function socketFalso(semWhatsapp) {
     mandadas,
     onWhatsApp: async jid => [{ exists: !(semWhatsapp || []).includes(jid.split('@')[0]), jid }],
     presencas: [],
-    sendPresenceUpdate: async function (tipo, jid) { this.presencas.push(tipo + '@' + jid.split('@')[0]); },
+    sendPresenceUpdate: async function (tipo, jid) { this.presencas.push(tipo + '@' + String(jid || '').split('@')[0]); },
     // guarda o texto e a legenda sem o nome "NADS (...)" da frente (os testes comparam o conteúdo); semNome anota se ele veio
     sendMessage: async (jid, conteudo) => {
       const m = { para: jid.split('@')[0], ...conteudo };
@@ -1174,6 +1174,35 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('quem não está na conversa não baixa', /outra pessoa/.test(erro));
   }
 
+  // ---------- 6j0c1. o arquivo antigo, que o WhatsApp já apagou do servidor (22/12/2026, "ele não guardou os arquivos") ----------
+  {
+    const { db, sock } = cenario({ conversas: true, liberado: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const sumiu = () => Object.assign(new Error('Failed to fetch stream from https://mmg.whatsapp.net/v/x?segredo=1'), { output: { statusCode: 410 } });
+    let pedidos = 0, responde = true;
+    // o servidor só tem o arquivo no endereço novo, que o celular manda
+    const midia = async m => { const d = m.message.documentMessage; if (d.directPath !== '/v/novo') throw sumiu(); return Buffer.from('%PDF-de-novo'); };
+    sock.updateMediaMessage = m => { pedidos++; if (!responde) return new Promise(() => {}); m.message.documentMessage.directPath = '/v/novo'; return Promise.resolve(m); };
+    const linhas = [];
+    Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: { conversas: true, liberado: true }, pasta, midiaFalsa: midia, log: (...x) => linhas.push(x.join(' ')), guardarFalso: async (nome, mime, b) => 'link:' + b.toString() });
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const c = () => db._docs.get('solicitacoesEmail/' + id);
+    const doc = chega('553899991234', { documentMessage: { fileName: 'extrato.pdf', mimetype: 'application/pdf', directPath: '/v/x', mediaKey: Buffer.from('chave'), fileLength: 10 } });
+    await Z.receber(doc);
+    await new Promise(ok => setTimeout(ok, 40));
+    const r = await Z.atenderArquivo({ conversa: id, mensagem: doc.key.id, criadoPorUid: 'u1' });
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('o arquivo que sumiu do servidor: o robô pede ao celular, baixa do endereço novo e guarda o endereço na conversa', [r.url, pedidos, c().mensagens[0].midia.caminho], ['link:%PDF-de-novo', 1, '/v/novo']);
+    verdade('o registro não leva o endereço do arquivo, só o código', !linhas.some(l => /segredo|mmg\.whatsapp/.test(l)) && linhas.some(l => /\(410\)/.test(l)));
+    await Z.atenderArquivo({ conversa: id, mensagem: doc.key.id, criadoPorUid: 'u1' });
+    igual('da segunda vez baixa direto, sem pedir ao celular', pedidos, 1);
+    // falha de rede não é arquivo apagado: não pede ao celular e diz para tentar de novo
+    Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: { conversas: true, liberado: true }, pasta, midiaFalsa: async () => { throw new Error('socket hang up'); }, guardarFalso: async () => 'x' });
+    let erro = '';
+    await Z.atenderArquivo({ conversa: id, mensagem: doc.key.id, criadoPorUid: 'u1' }).catch(e => { erro = e.message; });
+    igual('falha de rede: tente de novo, sem pedir ao celular', [/tente de novo/.test(erro), pedidos], [true, 1]);
+  }
+
   // ---------- 6j0d. quem não está no cadastro, o contato registrado e os tiques (08/12/2026) ----------
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
@@ -2098,6 +2127,24 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     esperas = [];
     for (let i = 0; i < 14; i++) await Z.atenderPedido(p, db.doc('solicitacoesEmail/d' + (i + 2)), null);
     verdade('no meio do lote, uma pausa longa (3 a 8 min)', esperas.some(ms => ms >= 3 * 60000 && ms <= 8 * 60000));
+  }
+
+  // ---------- 6t1. o "digitando…" enquanto a IA prepara a resposta (22/12/2026) ----------
+  {
+    const { sock } = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true });
+    let naHoraDaIa = null;
+    saidaDoClaude = () => { naHoraDaIa = sock.presencas.slice(); return '{"resposta": "O DAS de novembro vence dia 20.", "documentos": [], "equipe": [], "chamado": null}'; };
+    await Z.receber(texto('553899991234', 'que dia vence o DAS?'));
+    await new Promise(ok => setTimeout(ok, 30));
+    const N = '553899991234';
+    igual('enquanto a IA pensa, o cliente já vê o "digitando…" (o robô fica online para ele aparecer)', naHoraDaIa, ['available@', 'composing@' + N]);
+    igual('a resposta sai e o robô volta a ficar offline', [sock.mandadas.length, sock.presencas.slice(-2)], [1, ['paused@' + N, 'unavailable@']]);
+    // a IA calada: o "digitando…" também para
+    const outro = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true });
+    saidaDoClaude = () => null;
+    await Z.receber(texto('553899991234', 'que dia vence o DAS?'));
+    await new Promise(ok => setTimeout(ok, 30));
+    verdade('sem resposta da IA, o "digitando…" não fica preso', outro.sock.presencas.includes('unavailable@') && outro.sock.presencas.lastIndexOf('unavailable@') > outro.sock.presencas.lastIndexOf('available@'));
   }
 
   // ---------- 6u. num lote, nunca a mesma cara (30/11/2026) ----------
