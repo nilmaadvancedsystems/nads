@@ -251,8 +251,13 @@ export function useDadosDaEmpresa(rota: string) {
       const atual = fiscal.valores.segmentos || [];
       definirFiscal('segmentos', atual.includes(s) ? atual.filter(x => x !== s) : [...atual, s]);
     },
-    voltarFiscalAPlanilha() {
+    async voltarFiscalAPlanilha() {
       if (c.carregando) return;
+      const ok = await modal<boolean>({
+        icone: 'alert', titulo: 'Voltar à planilha?', texto: 'Tudo o que foi mudado aqui nos parâmetros do Fiscal sai, e volta a valer o que está na planilha.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Voltar à planilha', valor: true, variante: 'btn-primary' }],
+      });
+      if (!ok) return;
       const novo = empresas.cadastro.voltarFiscalAPlanilha(c.cadastro, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },

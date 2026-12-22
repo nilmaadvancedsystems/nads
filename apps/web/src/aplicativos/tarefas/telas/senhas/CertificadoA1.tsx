@@ -41,7 +41,7 @@ export function CertificadoA1({ vm, ocupado, baixar }: { vm: Vm; ocupado: boolea
               <span className="fraco">Validade</span>
               <b className="num">{vm.cert.validade || '—'}</b>
               {sit.situacao === 'vencido' && <span className="badge badge-bad">Vencido</span>}
-              {sit.situacao === 'vence' && <span className="badge badge-warn">Vence em {sit.dias} dias</span>}
+              {sit.situacao === 'vence' && <span className="badge badge-warn">{sit.dias === 0 ? 'Vence hoje' : 'Vence em ' + sit.dias + (sit.dias === 1 ? ' dia' : ' dias')}</span>}
               {sit.situacao === 'ok' && <span className="badge badge-ok">Em dia</span>}
             </div>
             {vm.leitura.lendo && <span className="cert-cartao-brilho" aria-hidden="true" />}

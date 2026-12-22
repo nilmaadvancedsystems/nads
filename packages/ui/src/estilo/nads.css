@@ -320,10 +320,13 @@ a.btn,a.btn:hover{text-decoration:none;}
 .btn-ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--accent);}
 .btn-ghost:hover:not(:disabled){background:var(--hover-bg);}
 .btn-success{background:var(--btn-primary);color:#FFFFFF;border-color:var(--btn-primary-border);}
+.btn-success svg{color:inherit;}
+.btn-success:hover:not(:disabled){background:var(--btn-primary-hover);}
 /* o botão de excluir é todo vermelho, em todo o programa (25/11/2026: "Deixa os botoes de excluir vermelho, deixa isso como padrao no
    programa"): o vermelho de apagar (--destructive), não o laranja dos avisos (--danger) */
 .btn-danger{background:var(--destructive);border-color:var(--destructive);color:#FFFFFF;}
 .btn-danger:hover:not(:disabled){filter:brightness(1.08);background:var(--destructive);border-color:var(--destructive);color:#FFFFFF;}
+.btn-danger svg{color:inherit;}
 .btn-spinner{display:inline-block;width:16px;height:16px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;}
 /* pequeno: só dentro de linhas e caixas (tabela, cartão, janelinha); ação da página usa o padrão */
 .btn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap;}
@@ -575,6 +578,7 @@ html:has(.modal-overlay:not([data-janela-escondida],[data-aba-escondida] *)){ove
 /* o botão de arquivo dentro de um campo de formulário (01/12/2026, o "Tirar foto / anexar" do Entregas: o ícone colado no
    texto): a regra .field label o virava bloco, sem o espaço; o rótulo do arquivo continua do jeito dele */
 .field label.file-picker{display:flex;font-size:var(--fs-14);font-weight:400;margin-bottom:0;}
+label.icon-btn.is-locked,label.file-picker[aria-disabled="true"]{opacity:.55;pointer-events:none;}
 .file-clear{display:none;flex:none;width:20px;height:20px;border:none;border-radius:6px;background:none;color:var(--ink-muted);
   cursor:pointer;align-items:center;justify-content:center;font-size:var(--fs-14);line-height:1;padding:0;}
 .file-clear:hover{background:var(--destructive-soft);color:var(--destructive);}
@@ -582,6 +586,7 @@ html:has(.modal-overlay:not([data-janela-escondida],[data-aba-escondida] *)){ove
 /* o × também pelo teclado, e na lista de arquivos ele fica sempre à vista (revisão da UI, 16/10/2026: no Conciliadorzinho
    ele nunca aparecia e o arquivo não saía da lista) */
 .file-picker.has-file:focus-within .file-clear,.arquivo-item .file-clear{display:flex;}
+.file-picker:has(+ input[type="file"]:focus-visible),.icon-btn:has(+ input[type="file"]:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
 .btn-import-done{background:var(--btn-bg);color:var(--success);border-color:var(--btn-border);}
 .btn-import-done .btn-import-idle::before{content:'✓ ';}
 .btn-import-done .btn-import-hover{display:none;align-items:center;gap:6px;}
@@ -1049,8 +1054,8 @@ table.cons-tabela .cons-nome{color:var(--ink);max-width:320px;overflow:hidden;te
 .vc-secao h4{font-size:var(--fs-14);font-weight:600;margin:0 0 2px;}
 .vc-secao .sub{margin-bottom:10px;}
 .btn.vc-conferido-on{background:var(--danger);border-color:var(--danger);color:#FFFFFF;}
-.btn.vc-conferido-on:hover{filter:brightness(1.08);}
-.btn.vc-conferido-on svg{width:16px;height:16px;}
+.btn.vc-conferido-on:hover:not(:disabled){background:var(--danger);border-color:var(--danger);filter:brightness(1.08);}
+.btn.vc-conferido-on svg{width:16px;height:16px;color:inherit;}
 
 /* verificar por conta: resumo com a conta em destaque */
 .vc-resumo{border:1px solid var(--border);border-radius:6px;background:var(--surface);overflow:hidden;}
@@ -3771,6 +3776,8 @@ button.dp-marca:disabled{cursor:default;opacity:.6;}
 .cert-legenda-item.ativo{background:var(--hover-bg);font-weight:600;}
 .cert-legenda-item:focus-visible{outline:2px solid var(--accent);}
 .cert-legenda-item b{margin-left:auto;font-size:var(--fs-16);}
+.cert-legenda-item.fixa,.cert-rosca-fatia.fixa{cursor:default;}
+.cert-legenda-item.fixa:hover{background:none;}
 .cert-legenda-cor{width:12px;height:12px;border-radius:3px;background:currentColor;flex:none;}
 .cert-barras{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;padding-top:8px;min-height:210px;}
 .cert-barra{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;border-radius:6px;padding:4px 0;}
@@ -5577,8 +5584,8 @@ html[data-visual] .modal.lcdpr-papeis::before{-webkit-backdrop-filter:none;backd
 .fin-cedula-sub{text-align:right;font-size:var(--fs-13);font-variant-numeric:tabular-nums;}
 /* a árvore do plano de contas */
 .fin-arvore{list-style:none;margin:0;padding:0;}
-.fin-conta{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--border);background:transparent;padding-top:9px;padding-bottom:9px;padding-right:12px;text-align:left;font:inherit;font-size:var(--fs-14);color:var(--ink);cursor:pointer;}
-.fin-conta:hover{background:var(--hover-bg);}
+button.fin-conta{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--border);background:transparent;padding-top:9px;padding-bottom:9px;padding-right:12px;text-align:left;font:inherit;font-size:var(--fs-14);color:var(--ink);cursor:pointer;}
+button.fin-conta:hover{background:var(--hover-bg);}
 .fin-conta-codigo{flex:none;min-width:56px;color:var(--ink-muted);}
 .fin-conta-grupo{font-weight:600;}
 .fin-conta-inativa{opacity:.55;}
@@ -9326,8 +9333,8 @@ section.card.cmc-lista > h3.cart-titulo{margin:0;padding:12px 16px;border-bottom
 @media (max-width:520px){.cmc-anexos-caixas{grid-template-columns:1fr;}}
 /* o Apagar das janelas da Carteira (19/11/2026: "Icone de lixeira com botao todo em vermelho") */
 .btn.btn-apagar-cheio{width:36px;padding:0;justify-content:center;background:var(--destructive);border-color:var(--destructive);color:#FFFFFF;}
-.btn.btn-apagar-cheio:hover:not(:disabled){filter:brightness(1.1);}
-.btn.btn-apagar-cheio svg{width:17px;height:17px;}
+.btn.btn-apagar-cheio:hover:not(:disabled){background:var(--destructive);border-color:var(--destructive);color:#FFFFFF;filter:brightness(1.1);}
+.btn.btn-apagar-cheio svg{width:17px;height:17px;color:#FFFFFF;}
 /* o Excel no cabeçalho da tabela dos lançamentos (19/11/2026): o quadradinho verde do X */
 .cmc-tabela .cmc-excel{color:#1D6F42;}
 .cmc-tabela .cmc-excel svg{width:18px;height:18px;}

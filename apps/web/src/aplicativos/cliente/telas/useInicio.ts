@@ -26,7 +26,7 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
   /** "Já paguei" (26/11/2026): confirma e tira a guia do "A pagar" neste aparelho */
   const jaPaguei = async (id: string, nome: string, valor: string) => {
     if (!marcarGuiaPaga) return;
-    const sim = await modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + valor + ' sai da lista de guias a pagar neste aparelho. Se quiser, mande o comprovante pelo Enviar documentos.',
+    const sim = await modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + valor + ' sai da lista de guias a pagar neste aparelho. Se quiser, mande o comprovante pelo botão "Enviar documento".',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] });
     if (sim) { marcarGuiaPaga(id); toast(nome + ' saiu das guias a pagar.'); }
   };

@@ -6,7 +6,7 @@
 // o admin vê as três. Ler, salvar e responder vão pela caixa escolhida.
 import { entregas as e } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOperador } from '../../casca/operador';
 import { useGmailDoEntregas } from '../../dados/repo';
 
@@ -85,9 +85,12 @@ export function useCaixaDoRobo() {
   const parecidos = useMemo(() => new WeakMap<e.EmailDaCaixa, ReturnType<typeof e.clienteParecido>>(), [clientes]);
   const todos = [...estado.caixa, ...estado.naoReconhecidos, ...estado.spam, ...estado.enviados];
 
-  async function tentar(oque: string, f: () => Promise<void>, ok: string) {
-    try { await f(); toast(ok); } catch (err) { toast('Não consegui ' + oque + ': ' + (err as Error).message + '.'); }
+  async function tentar(oque: string, f: () => Promise<void>, ok: string): Promise<boolean> {
+    try { await f(); toast(ok); return true; } catch (err) { toast('Não consegui ' + oque + ': ' + (err as Error).message + '.'); return false; }
   }
+  // o "Salvar no Drive" a caminho da fila: o segundo clique poria o mesmo pedido de novo
+  const pedindoRef = useRef(new Set<string>());
+  const [pedindo, setPedindo] = useState<readonly string[]>([]);
 
   return {
     // as caixas (abas de cima)
@@ -136,8 +139,14 @@ export function useCaixaDoRobo() {
     quandoFoi,
     verificar: () => tentar('pedir a leitura', () => repo.verificar(3), estado.online ? 'Pedido na fila: o robô vai ler os e-mails dos últimos 3 dias.' : 'Pedido na fila: o robô está fora do ar e lê quando voltar.'),
     cancelar: () => tentar('parar', () => repo.cancelar(), 'Pedido para parar na fila do robô.'),
-    salvarNoDrive: (x: e.EmailDaCaixa, clienteId?: string | null) =>
-      tentar('pedir', () => repo.salvarNoDrive(x.mensagemId, clienteId ?? x.clienteId), 'O robô vai salvar os anexos no Drive.'),
+    async salvarNoDrive(x: e.EmailDaCaixa, clienteId?: string | null) {
+      const id = x.mensagemId;
+      if (pedindoRef.current.has(id)) return;
+      pedindoRef.current.add(id); setPedindo([...pedindoRef.current]);
+      try { await tentar('pedir', () => repo.salvarNoDrive(id, clienteId ?? x.clienteId), 'O robô vai salvar os anexos no Drive.'); }
+      finally { pedindoRef.current.delete(id); setPedindo([...pedindoRef.current]); }
+    },
+    pedindo: (x: e.EmailDaCaixa) => pedindo.includes(x.mensagemId),
     /** "Não é deste cliente": tira o remetente do cliente e o e-mail volta para "sem cliente" */
     async desligar(x: e.EmailDaCaixa) {
       if (!x.clienteId) return false;
@@ -145,16 +154,18 @@ export function useCaixaDoRobo() {
         texto: x.remetente + ' sai do cadastro de ' + (x.clienteNome || 'cliente') + ' e este e-mail volta para Sem cliente (o que o robô marcou no mês por causa dele é desfeito). Depois, escolha o cliente certo lá.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar do cliente', valor: true, variante: 'btn-primary' }] });
       if (!ok) return false;
-      await tentar('tirar do cliente', () => repo.desligarRemetente(x.mensagemId, x.clienteId as string, x.remetente),
+      return tentar('tirar do cliente', () => repo.desligarRemetente(x.mensagemId, x.clienteId as string, x.remetente),
         x.remetente + ' não é mais de ' + (x.clienteNome || 'cliente') + '. O e-mail volta para Sem cliente em instantes.');
-      return true;
     },
     ligar: (x: e.EmailDaCaixa, clienteId: string) => {
       const c = clientes.find(k => k.id === clienteId);
       return tentar('ligar o remetente', () => repo.ligarRemetente(clienteId, x.remetente), x.remetente + ' agora é de ' + (c?.nome || 'cliente') + '.');
     },
-    ignorar: (x: e.EmailDaCaixa) => {
-      if (!admin) { toast('Só um administrador marca remetente como spam.'); return Promise.resolve(); }
+    async ignorar(x: e.EmailDaCaixa) {
+      if (!admin) { toast('Só um administrador marca remetente como spam.'); return false; }
+      const ok = await modal({ icone: 'alert', titulo: 'Marcar como spam?', texto: 'Os e-mails de ' + x.remetente + ' passam a ir para a pasta Spam.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'É spam', valor: true, variante: 'btn-danger' }] });
+      if (!ok) return false;
       return tentar('marcar como spam', () => repo.ignorar(x.remetente), x.remetente + ' marcado como spam.');
     },
     abrir: setAberto,
@@ -187,16 +198,19 @@ export function usePainelDoEmail(email: e.EmailDaCaixa) {
 
   return {
     lido, respostas, texto, setTexto, todos, setTodos, enviando,
-    async responder() {
-      if (!texto.trim() || enviando) return;
+    /** true = a resposta entrou na fila (só aí o formulário fecha) */
+    async responder(): Promise<boolean> {
+      if (!texto.trim() || enviando) return false;
       setEnviando(true);
       try {
         await repo.responder({ mensagemId: email.mensagemId, corpo: texto.trim(), todos, para: email.remetente, assunto: email.assunto, clienteId: email.clienteId });
         setTexto('');
         setTodos(false);
         toast('Resposta na fila do robô.');
+        return true;
       } catch (err) {
         toast('Não consegui pôr a resposta na fila: ' + (err as Error).message + '.');
+        return false;
       } finally { setEnviando(false); }
     },
   };

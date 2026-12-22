@@ -54,7 +54,7 @@ export function FeriasDoDp({ codigo, empresa, meses }: { codigo: number | null; 
     <div className="card" style={{ marginTop: 12 }}>
       <div className="card-head"><h3>Férias (DP)</h3></div>
       <div className="btn-row" style={{ marginTop: 0, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-start', gap: 8 }}>
-        <select className="input input-sm" style={{ width: 'auto' }} value={de} onChange={e => setDe(e.target.value)} aria-label="Início">
+        <select className="input input-sm" style={{ width: 'auto' }} value={de} onChange={e => { const v = e.target.value; setDe(v); if (ate < v) setAte(v); }} aria-label="Início">
           {meses.map(m => <option key={m} value={m}>{mesBR(m)}</option>)}
         </select>
         <span className="hint">a</span>

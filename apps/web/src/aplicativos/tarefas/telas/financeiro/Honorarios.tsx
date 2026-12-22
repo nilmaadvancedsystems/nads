@@ -89,11 +89,13 @@ export function Honorarios() {
                     {(() => { const selo = vm.seloDaNota(l); return selo && <span className={'badge badge-' + (selo.tom === 'info' ? 'neutral' : selo.tom) + ' fin-selo'}>{selo.rotulo}</span>; })()}
                     {!l.recebimento && vm.cobradoEm(l) && <span className="fraco fin-cobrado">Cobrado em {dataBr(vm.cobradoEm(l)).slice(0, 5)}</span>}
                   </td>
-                  <td className="fin-direita fin-acoes">
-                    <button type="button" className="btn btn-outline" onClick={() => vm.emitirNota(l)} title="Abre a Nova nota já preenchida com o cliente, o valor e a competência"><Icone nome="recibo" />Emitir NFS-e</button>
-                    {l.recebimento
-                      ? <button type="button" className="btn btn-outline" onClick={() => void vm.desfazer(l)}><Icone nome="repeat" />Desfazer</button>
-                      : <button type="button" className="btn btn-primary" disabled={l.contrato.valor <= 0} title={l.contrato.valor <= 0 ? 'Defina o valor do honorário primeiro' : 'Marcar como recebido'} onClick={() => vm.receber(l.contrato.id)}><Icone nome="check" />Receber</button>}
+                  <td className="fin-direita">
+                    <span className="fin-acoes-da-linha">
+                      <button type="button" className="btn btn-outline" onClick={() => vm.emitirNota(l)} title="Abre a Nova nota já preenchida com o cliente, o valor e a competência"><Icone nome="recibo" />Emitir NFS-e</button>
+                      {l.recebimento
+                        ? <button type="button" className="btn btn-outline" onClick={() => void vm.desfazer(l)}><Icone nome="repeat" />Desfazer</button>
+                        : <button type="button" className="btn btn-primary" disabled={l.contrato.valor <= 0} title={l.contrato.valor <= 0 ? 'Defina o valor do honorário primeiro' : 'Marcar como recebido'} onClick={() => vm.receber(l.contrato.id)}><Icone nome="check" />Receber</button>}
+                    </span>
                   </td>
                 </tr>
               ))}

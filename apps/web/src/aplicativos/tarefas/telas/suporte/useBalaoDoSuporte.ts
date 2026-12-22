@@ -96,6 +96,9 @@ export function useBalaoDoSuporte() {
     } catch { /* sem localStorage: fica só na tela */ }
   }, [comecou, escolhas, resolvido, empresaDoChat, botoes]);
   const [erro, setErro] = useState('');
+  // o "Funcionou" / "Ainda com problema": qual ticket está indo e o erro dele (aparece nele mesmo)
+  const [respondendo, setRespondendo] = useState('');
+  const [erroDoTeste, setErroDoTeste] = useState<{ id: string; texto: string } | null>(null);
 
   const rotuloDaTela = onde ? onde.aba || onde.etapa : '';
   const empresaAgora = onde?.empresa || '';
@@ -240,7 +243,12 @@ export function useBalaoDoSuporte() {
     fecharConversa: () => { if (conversaAberta) marcarVista(conversaAberta); setConversaAberta(''); },
     abrirOutro: () => { recomecar(); lerBotoes(true); setAbrindoOutro(true); },
     voltarAosTickets: () => { recomecar(); setAbrindoOutro(false); },
-    responderTeste: (id: string, funcionou: boolean) => { setErro(''); repo.responderTeste(id, funcionou).catch((e: Error) => setErro('Não consegui registrar: ' + e.message)); },
+    responderTeste: (id: string, funcionou: boolean) => {
+      if (respondendo) return;
+      setRespondendo(id); setErroDoTeste(null);
+      repo.responderTeste(id, funcionou).catch((e: Error) => setErroDoTeste({ id, texto: 'Não consegui registrar: ' + e.message })).finally(() => setRespondendo(''));
+    },
+    respondendo, erroDoTeste,
     // sem o "Nova conversa" (Vitor, 21/10/2026): a conversa que terminou (resolveu ou foi enviada) recomeça ao abrir de novo
     aberto, abrir: () => { if (resolvido) { recomecar(); setAbrindoOutro(false); } lerBotoes(resolvido); setAberto(true); }, fechar: () => setAberto(false),
     /** o título: a empresa e a tela de onde a pessoa está */

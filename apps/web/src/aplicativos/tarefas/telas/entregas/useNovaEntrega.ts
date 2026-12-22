@@ -85,6 +85,7 @@ export function useNovaEntrega() {
   const guiasJaPuxadas = useRef<Record<string, boolean>>({});
   const [erros, setErros] = useState<{ cliente?: string; competencia?: string; itens?: string }>({});
   const [salvando, setSalvando] = useState(false);
+  const [adicionando, setAdicionando] = useState(false);
   const fechadaConfirmada = useRef(0);
   const campoCliente = useRef<HTMLInputElement | null>(null);
 
@@ -307,8 +308,9 @@ export function useNovaEntrega() {
     } catch (e) {
       // sem acesso ao mapa do Drive (quem não é admin nem contábil): fica como estava, sem aviso
       guiasJaPuxadas.current[chave] = false;
-      setGuiasStatus('');
-      if (!/permission/i.test(String((e as Error)?.message))) console.warn('guias da pasta:', e);
+      const semAcesso = /permission/i.test(String((e as Error)?.message));
+      setGuiasStatus(semAcesso ? '' : 'Não consegui procurar as guias agora. Tente de novo ou adicione à mão.');
+      if (!semAcesso) console.warn('guias da pasta:', e);
     } finally {
       setPuxandoGuias(false);
     }
@@ -396,7 +398,9 @@ export function useNovaEntrega() {
   }
 
   async function adicionarCliente() {
+    if (adicionando) return;
     const nome = busca.trim();
+    setAdicionando(true);
     try {
       const id = await repo.adicionarCliente(nome);
       setEscolhido(entregas.clienteDaRotaDoDocumento(id, { nome, ativo: true }));
@@ -406,7 +410,7 @@ export function useNovaEntrega() {
     } catch (e) {
       const c = String((e as { code?: string })?.code || '');
       avisar(c === 'permission-denied' ? 'Sem permissão — confira as regras do Firestore.' : 'Não foi possível adicionar o cliente.', 'erro');
-    }
+    } finally { setAdicionando(false); }
   }
 
   // ---- o PIX do honorário ----
@@ -443,6 +447,7 @@ export function useNovaEntrega() {
     },
     escolher,
     adicionarCliente,
+    adicionando,
     competencia, setCompetencia: mudarCompetencia,
     vencimento: vencimentoTexto,
     setVencimento(v: string) { setVencimentoTexto(v); const iso = dataIso(v); setVencimentoIso(iso); if (iso !== ultimoAuto.current) ultimoAuto.current = null; },

@@ -21,7 +21,7 @@ export const PARTES_DO_SCI: { chave: ChaveDoSci; titulo: string; texto: string; 
 
 export function useIntegracaoSci() {
   const repo = useConfigSci();
-  const { toast } = useRetorno();
+  const { toast, modal } = useRetorno();
   const { carregada, config } = repo.atual();
   // o rascunho só existe depois da primeira mudança; até lá, a tela mostra o que está gravado
   const [rascunho, setRascunho] = useState<Config | null>(null);
@@ -49,6 +49,13 @@ export function useIntegracaoSci() {
       toast(tirar ? 'Token tirado. Se houver um no robô, ele volta a valer.' : 'Token gravado. O robô testa em até 1 minuto.');
     } catch { toast('Não deu para gravar o token. Confira a internet e se você é administrador.'); }
     finally { setGravandoToken(false); }
+  }
+  async function tirarToken(codigo: number) {
+    const ok = await modal<boolean>({
+      icone: 'alert', titulo: 'Tirar o token da empresa ' + codigo + '?', texto: 'Para usar de novo, será preciso colar o token. Se houver um no robô, ele volta a valer.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-danger' }],
+    });
+    if (ok) await gravarToken(codigo, true);
   }
   // (26/11/2026: "como que eu adiciono mais de uma empresa?" / "melhora isso, nao da para entender nada") o "+ Adicionar
   // empresa" do cartão RH NET: o código e o token num passo só; põe a empresa na lista gravada e grava o token
@@ -131,7 +138,7 @@ export function useIntegracaoSci() {
     editarToken: (codigo: number) => { setEditando(codigo); setAdicionando(false); setTokenTexto(''); },
     cancelarToken: () => { setEditando(0); setTokenTexto(''); },
     gravarToken: (codigo: number) => void gravarToken(codigo),
-    tirarToken: (codigo: number) => void gravarToken(codigo, true),
+    tirarToken: (codigo: number) => void tirarToken(codigo),
     atualizado: config.atualizadoEm ? new Date(config.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + (config.atualizadoPor ? ' por ' + config.atualizadoPor : '') : '',
   };
 }

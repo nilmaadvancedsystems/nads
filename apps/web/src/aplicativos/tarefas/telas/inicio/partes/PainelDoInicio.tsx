@@ -120,6 +120,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   // no dev, o aviso do quadro abre só os detalhes numa janela de vidro (Vitor, 10/12/2026: "nesse botao de abrir so vai ter os
   // detalhes em uma popup de vidro")
   const [vendo, setVendo] = useState<string | null>(null);
+  // a cobrança que está gravando: o sino trava para um duplo clique não cobrar duas vezes
+  const [cobrando, setCobrando] = useState<string | null>(null);
   const avisoVisto = vendo ? vm.avisosNoQuadro.find(a => a.id === vendo) : undefined;
   useEffect(() => {
     if (!vendo) return;
@@ -314,7 +316,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                 <button type="button" className="ini-abrir" onClick={() => vm.abrir(t.id)}>{t.cliente ? <span className="ini-empresa">{t.cliente}</span> : t.titulo}</button>
                 {t.cliente && <><br /><span className="hint">{t.titulo}</span></>}
               </span>
-              {cobrarLigado && t.cobranca === 'cobrar' && <BotaoIcone pequeno className="ini-sino-cobrar" icone="sino" titulo={'Cobrar uma atualização de ' + t.responsavel.nome} onClick={() => { void t.cobrar(); }} />}
+              {cobrarLigado && t.cobranca === 'cobrar' && <BotaoIcone pequeno className="ini-sino-cobrar" icone="sino" titulo={'Cobrar uma atualização de ' + t.responsavel.nome} disabled={cobrando === t.id} onClick={() => { setCobrando(t.id); void t.cobrar().finally(() => setCobrando(null)); }} />}
               {cobrarLigado && t.cobranca === 'esperando' && <span className="ini-sino" title="Você cobrou uma atualização: esperando a resposta"><Icone nome="sino" /></span>}
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -390,7 +392,7 @@ function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, fixado, noDia, 
   return (
     // noDia: a reunião de hoje que quem criou ainda não iniciou fica vermelha e pisca (24/11/2026)
     <div className={'ini-quadro-item' + (aviso ? ' aviso' : '') + (fixado ? ' fixado' : '') + (pendente ? ' pendente' : '') + (noDia ? ' no-dia' : '') + (mudou ? ' mudou ' + mudou : '')} role="button" tabIndex={0}
-      onClick={abrir} onKeyDown={e => { if (e.key === 'Enter') abrir(); }}>
+      onClick={abrir} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) abrir(); }}>
       <span className="ini-quadro-conteudo">
         {marca}
         <span className="ini-quadro-texto"><b>{titulo}</b><span className="hint">{detalhe}</span></span>

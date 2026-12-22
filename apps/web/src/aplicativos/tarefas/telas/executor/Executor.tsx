@@ -41,7 +41,7 @@ import { useRazaoDaEtapa } from './useRazaoDaEtapa';
 import type { ItemDeTeste } from '../../../../comum/BotaoDeTeste';
 import { EtapaProvider, type AbasDaEtapa, type RequisitosDaEtapa } from './etapas/contexto';
 import { PonteDaEtapaProvider, useDestaqueDaEtapa } from './etapas/ponte';
-import { TelaDaEtapa } from './etapas/TelaDaEtapa';
+import { preCarregarEtapas, TelaDaEtapa } from './etapas/TelaDaEtapa';
 import { PeriodoDaTarefa } from './partes/PeriodoDaTarefa';
 import { SeletorDoPeriodo } from './partes/SeletorDoPeriodo';
 import { publicarOndeEsta } from '../suporte/contextoDoSuporte';
@@ -70,6 +70,9 @@ export function Executor() {
   const [feedbacks, setFeedbacks] = useState(false);
   // o modo desenvolvedor: o aviso quando uma gravação é barrada
   useAvisoDeBloqueio();
+  // as telas das outras etapas, baixadas em segundo plano (só quando a etapa aberta tem tela própria)
+  const temTela = !!vm.tela;
+  useEffect(() => (temTela ? preCarregarEtapas() : undefined), [temTela]);
   // uma guia só por pessoa, departamento e empresa: a nova pergunta e a anterior volta para a tela inicial (Vitor, 05/10/2026)
   const operador = useOperador().operador;
   const { dep } = useDepartamentoDaTela();

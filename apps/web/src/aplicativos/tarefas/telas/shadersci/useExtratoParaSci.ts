@@ -101,7 +101,7 @@ function extratoDeExemplo(): ExtratoGuardado {
 }
 
 export function useExtratoParaSci(min: VmShadersCi) {
-  const { aviso, toast } = useRetorno();
+  const { aviso, toast, modal } = useRetorno();
   const { operador } = useOperador();
   const empresa = min.empresa;
   const codigo = empresa?.codigo ?? null;
@@ -313,7 +313,15 @@ export function useExtratoParaSci(min: VmShadersCi) {
       const iguais = linhas.filter(x => x.chave !== chave && lt.expressaoCasa(nova, x.historicoDoBanco) && (x.valor > 0) === (l.valor > 0)).length;
       toast('Regra criada: "' + nova.expressao + '" → ' + nova.conta + (iguais ? ' (vale para mais ' + (iguais === 1 ? '1 linha' : iguais + ' linhas') + ')' : ''));
     },
-    excluirRegra: (id: string) => guardar(g => ({ ...g, regras: g.regras.filter(r => r.id !== id) })),
+    excluirRegra: async (id: string) => {
+      const r = guardado.regras.find(x => x.id === id);
+      if (!r) return;
+      const sim = await modal<boolean>({
+        icone: 'alert', titulo: 'Excluir a regra?', texto: 'A regra "' + r.expressao + '" → ' + r.conta + ' deixa de valer neste extrato e nos próximos.',
+        botoes: [{ rotulo: 'Excluir', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      });
+      if (sim) guardar(g => ({ ...g, regras: g.regras.filter(x => x.id !== id) }));
+    },
 
     // ---- as paletas
     paleta, abrirPaleta: setPaleta, fecharPaleta: () => setPaleta(null),

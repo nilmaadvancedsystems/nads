@@ -42,6 +42,8 @@ export function useVisualizar() {
   return {
     aberto, abrindo, setas,
     ver: (id: string, pegar: () => Promise<{ nome: string; arquivo: Blob } | { erro: string } | null>) => { void ver(id, pegar); },
+    /** o mesmo ver, mas quem chama sabe quando terminou (a ficha do funcionário, que guarda o próprio "Abrindo…") */
+    verEsperando: ver,
     baixar: () => { if (aberto) baixarArquivo(aberto.nome, aberto.arquivo); },
     fechar: () => setAberto(null),
   };

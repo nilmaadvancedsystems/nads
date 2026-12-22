@@ -32,7 +32,7 @@ function FalaDoSuporte({ passo }: { passo: suporte.PassoDoSuporte }) {
 type Ticket = ReturnType<typeof useBalaoDoSuporte>['tickets'][number];
 
 /** O ticket no chat (09/11/2026): o que a pessoa pediu, a barra de andamento, a resposta pronta e, em Testando, a confirmação. */
-function TicketNoChat({ t, responder, abrirConversa }: { t: Ticket; responder: (funcionou: boolean) => void; abrirConversa: () => void }) {
+function TicketNoChat({ t, travado, erro, responder, abrirConversa }: { t: Ticket; travado: boolean; erro: string; responder: (funcionou: boolean) => void; abrirConversa: () => void }) {
   return (
     <div className="suporte-troca">
       <div className="suporte-msg suporte-eu suporte-pedido">{t.resumo}</div>
@@ -44,10 +44,11 @@ function TicketNoChat({ t, responder, abrirConversa }: { t: Ticket; responder: (
         <p>{t.fala}</p>
         {t.testando && (
           <div className="suporte-capsulas">
-            <button type="button" className="badge badge-ok" onClick={() => responder(true)}><Icone nome="check" />Funcionou</button>
-            <button type="button" className="badge badge-neutral" onClick={() => responder(false)}>Ainda com problema</button>
+            <button type="button" className="badge badge-ok" disabled={travado} onClick={() => responder(true)}><Icone nome="check" />Funcionou</button>
+            <button type="button" className="badge badge-neutral" disabled={travado} onClick={() => responder(false)}>Ainda com problema</button>
           </div>
         )}
+        {t.testando && erro && <p className="hint ext-neg" role="alert">{erro}</p>}
         {/* a conversa com o suporte (16/11/2026): a última mensagem; abrir leva à janela grande */}
         {t.conversa && (
           <div className={'suporte-conversa' + (t.conversa.esperando ? ' esperando' : '')}>
@@ -164,7 +165,7 @@ export function BalaoDoSuporte() {
           <div className="suporte-msg">
             {vm.nomeDaPessoa ? 'Oi, ' + vm.nomeDaPessoa + '!' : 'Oi!'} {vm.tickets.length ? 'Aqui ficam os seus pedidos até serem resolvidos.' : 'Me diga o que aconteceu que eu te guio.'}
           </div>
-          {vm.tickets.map(t => <TicketNoChat key={t.id} t={t} responder={funcionou => vm.responderTeste(t.id, funcionou)} abrirConversa={() => vm.abrirConversa(t.id)} />)}
+          {vm.tickets.map(t => <TicketNoChat key={t.id} t={t} travado={!!vm.respondendo} erro={vm.erroDoTeste?.id === t.id ? vm.erroDoTeste.texto : ''} responder={funcionou => vm.responderTeste(t.id, funcionou)} abrirConversa={() => vm.abrirConversa(t.id)} />)}
           {vm.erro && !vm.conversando && <p className="hint ext-neg">{vm.erro}</p>}
           {!vm.conversando && (
             <div className="suporte-capsulas">

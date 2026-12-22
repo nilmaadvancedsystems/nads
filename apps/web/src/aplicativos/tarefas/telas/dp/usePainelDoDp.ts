@@ -75,6 +75,9 @@ const contar = (xs: readonly string[]) => {
 };
 // o nome da planilha (em maiúsculas) como se escreve: FABIANA → Fabiana; GUSTAVO.P → Gustavo.P
 const nomeDe = t.nomeDoResponsavelDoDp;
+// o formatador é um só: a lista é refeita a cada tecla da busca, e o toLocaleString monta um novo a cada obrigação feita
+const DIA_E_HORA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const diaEHora = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : DIA_E_HORA.format(d); };
 
 export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   const repo = useRepo();
@@ -153,7 +156,7 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
       { id: 'envio', etapa: 'dp-envio', estado: estadoDe('dp-envio', temAlguma) },
     ].sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id)).map(o => {
       const est = t.estadoDa(ex, o.etapa);
-      return { ...o, quem: est && o.estado === 'feita' ? est.por + ' em ' + new Date(est.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '' };
+      return { ...o, quem: est && o.estado === 'feita' ? est.por + ' em ' + diaEHora(est.em) : '' };
     });
     // a situação pelo que a tabela mostra: todas as obrigações que o cliente tem (e o Entregue) feitas = concluída
     const tem = obrigacoes.filter(o => o.estado !== 'nao-tem');

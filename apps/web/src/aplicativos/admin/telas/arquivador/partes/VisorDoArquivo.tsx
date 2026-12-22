@@ -15,9 +15,15 @@ export interface DadosDoVisor {
 
 export function VisorDoArquivo({ v, onFechar }: { v: DadosDoVisor; onFechar: () => void }) {
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    // na captura: roda antes do Esc da lista atrás, que não pode fechar o detalhe junto
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      onFechar();
+    };
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
   }, [onFechar]);
   return (
     <div className="arq-visor" role="dialog" aria-modal="true" aria-label={'Arquivo ' + v.nome}>

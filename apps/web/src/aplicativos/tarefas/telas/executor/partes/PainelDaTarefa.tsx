@@ -8,7 +8,7 @@
 // CFOP ou por NCM/CST/CEST) abre as notas dela na janela do catálogo (Vitor, 07/10/2026: "quando eu clique, abra os
 // detalhes da nota").
 import { conferencia as c, formatos, tarefas as t } from '@nads/core';
-import { Alerta, BotaoAcao, BotaoFechar, Icone, Stat, useJanela } from '@nads/ui';
+import { Alerta, BotaoAcao, BotaoFechar, Icone, Stat, useJanela, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ROTULO_DO_RELATORIO, type VmPainelDoFiscal } from '../usePainelDoFiscal';
@@ -226,9 +226,18 @@ const pctBr = (v: number) => v.toLocaleString('pt-BR') + '%';
 
 /** Um valor em reais que a pessoa informa: grava ao sair do campo (ou no Enter). */
 function CampoEmReais({ rotulo, valor, salvar, semRotulo }: { rotulo: string; valor: number | null; salvar?: (v: number) => void; semRotulo?: boolean }) {
+  const { aviso } = useRetorno();
   const campo = (
     <input key={rotulo + '|' + valor} type="text" inputMode="decimal" placeholder="0,00" defaultValue={emReais(valor)} disabled={!salvar} aria-label={rotulo}
-      onBlur={e => { const v = lerReais(e.target.value); if (e.target.value.trim() && Number.isFinite(v) && v >= 0 && v !== valor) salvar?.(v); }}
+      onBlur={e => {
+        const entrada = e.target;
+        const texto = entrada.value.trim();
+        const v = lerReais(texto);
+        const vale = !!texto && Number.isFinite(v) && v >= 0;
+        if (vale && v !== valor) { salvar?.(v); return; }
+        if (texto && !vale) aviso({ tom: 'erro', titulo: rotulo, texto: 'Valor inválido: o campo voltou ao que estava. Digite, por exemplo, 1.234,56.' });
+        entrada.value = emReais(valor);
+      }}
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
   );
   if (semRotulo) return campo;
@@ -431,6 +440,8 @@ function PgdasPrevia({ vm, valores, informar }: { vm: VmPainelDoFiscal; valores?
   const anexoMerc: t.sieg.Anexo = valores?.anexoMercadorias === 2 ? 'II' : 'I';
   const anexoServ: t.sieg.Anexo = valores?.anexoServicos === 4 ? 'IV' : valores?.anexoServicos === 5 ? 'V' : 'III';
   const [texto, setTexto] = useState(rbt12 != null ? rbt12.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  // o valor gravado chega ou muda depois de aberto (outra pessoa informou): o campo acompanha
+  useEffect(() => { setTexto(rbt12 != null ? rbt12.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''); }, [rbt12]);
   const lido = lerReais(texto);
   const valido = texto.trim() !== '' && Number.isFinite(lido) && lido >= 0;
   const s = vm.segregacao;
@@ -567,6 +578,7 @@ function TabelaDeServicos({ linhas }: { linhas: readonly t.painel.ServicoNaVerif
 /** O DP informa o total da folha do mês (o Fiscal vê ao lado do faturamento). */
 function FolhaTotal({ valor, informar }: { valor: number | null; informar?: (v: number) => void }) {
   const [texto, setTexto] = useState(valor != null ? valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  useEffect(() => { setTexto(valor != null ? valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''); }, [valor]);
   const lido = lerReais(texto);
   const valido = texto.trim() !== '' && Number.isFinite(lido) && lido >= 0;
   return (

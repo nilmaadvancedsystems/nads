@@ -271,7 +271,10 @@ export function Faturamento(props: DaCasca) {
         )}
       </div>
       {!vm.tem ? (
-        <section className="card"><Vazio icone="barChart" titulo="O faturamento ainda não chegou" texto="Ele aparece aqui quando o escritório puxa as notas emitidas do mês." /></section>
+        <>
+          <section className="card"><Vazio icone="barChart" titulo="O faturamento ainda não chegou" texto="Ele aparece aqui quando o escritório puxa as notas emitidas do mês." /></section>
+          {(props.area.emitidas.length > 0 || (props.area.pessoal?.historico ?? []).length > 0) && <ImpostosDoAno {...props} />}
+        </>
       ) : !p ? (
         <section className="card"><Vazio icone="calendar" titulo="Sem dados deste mês" texto="Escolha um mês dos últimos dois anos." /></section>
       ) : (

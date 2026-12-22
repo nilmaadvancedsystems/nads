@@ -4,7 +4,7 @@
 // resumo e a tabela que ordena no título. Clientes: Saídas e Prestados; Fornecedores: Entradas e Tomados.
 import type { conferencia as c } from '@nads/core';
 import { Icone, Segmentado } from '@nads/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAbasDaEtapa } from '../contexto';
 import { useConsultaDeNotas, type TipoConsultado } from './useConsultaDeNotas';
 
@@ -20,6 +20,7 @@ export function useAbasDaConsulta(rotuloDaTela: string): boolean {
 
 export function ConsultaDeNotas({ tipos }: { tipos: readonly [TipoConsultado, TipoConsultado] }) {
   const vm = useConsultaDeNotas(tipos);
+  const campo = useRef<HTMLInputElement>(null);
   return (
     <section>
       <header className="topbar"><div><h2 className="page-title">Consulta de notas</h2></div></header>
@@ -36,11 +37,11 @@ export function ConsultaDeNotas({ tipos }: { tipos: readonly [TipoConsultado, Ti
         <div className="gh-box">
           <div className="gh-box-head cons-head">
             <div className="gh-search cons-busca">
-              <input type="text" value={vm.busca} autoComplete="off" aria-label="Buscar nota"
+              <input ref={campo} type="text" value={vm.busca} autoComplete="off" aria-label="Buscar nota"
                 placeholder={vm.servico ? 'Procurar por participante, nota ou lançamento' : 'Procurar por participante, nota, CFOP ou lançamento'}
                 onChange={ev => vm.buscar(ev.target.value)} />
               {vm.busca && <button type="button" className="gh-search-clear" title="Limpar busca" aria-label="Limpar busca" onClick={() => vm.buscar('')}>&times;</button>}
-              <button type="button" className="gh-search-btn" title="Pesquisar" aria-label="Pesquisar"><Icone nome="search" /></button>
+              <button type="button" className="gh-search-btn" title="Pesquisar" aria-label="Pesquisar" onClick={() => campo.current?.focus()}><Icone nome="search" /></button>
             </div>
           </div>
           <p className="cons-resumo">

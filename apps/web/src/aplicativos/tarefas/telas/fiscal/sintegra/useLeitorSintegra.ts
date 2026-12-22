@@ -104,11 +104,14 @@ export function useLeitorSintegra(daEtapa?: { codigo: string; competencia: strin
     },
     tirarRelatorio: (id: string) => setRelatorios(r => r.filter((_, i) => String(i) !== id)),
     async ler(f: File | null) {
-      if (!f) { setTexto(''); setArquivo(null); return; }
+      if (!f) { setTexto(''); setArquivo(null); setRelatorios([]); return; }
       try {
         // o SINTEGRA sai em ISO-8859-1/Windows-1252 (o nome da empresa com acento)
         const buf = await f.arrayBuffer();
-        setTexto(new TextDecoder('windows-1252').decode(buf));
+        const novo = new TextDecoder('windows-1252').decode(buf);
+        // os relatórios do Alterdata são da empresa: com outro CNPJ saem (o mesmo arquivo corrigido os mantém)
+        if (t.sintegra.lerSintegra(novo)?.cabecalho?.cnpj !== cab?.cnpj) setRelatorios([]);
+        setTexto(novo);
         setArquivo(f);
         setAba('resumo');
       } catch (e) {

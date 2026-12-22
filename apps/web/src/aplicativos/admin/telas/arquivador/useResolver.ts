@@ -56,14 +56,17 @@ export function useResolver(pendentes: readonly Item[]) {
   // a prévia: pede ao robô quando o formulário fica pronto (com uma folga para a pessoa terminar de escolher)
   const chaveDaPrevia = formularioPronto ? [alvo[0], cliente!.codigo, tipoDoc, competencia].join('|') : '';
   useEffect(() => {
-    if (!chaveDaPrevia) { setPreviaId(''); return; }
+    // a prévia da escolha anterior sai na hora, e a resposta atrasada dela não volta
+    setPreviaId('');
+    if (!chaveDaPrevia) return;
     const x = porId.get(alvo[0]);
     if (!x) return;
+    let vivo = true;
     const t = setTimeout(() => {
       d.pedir({ tipo: 'previa', rel: entregas.caminhoDoArquivo(x), hash: x.hash, nome: x.nome, codigo: cliente!.codigo, tipoDoc, ...(competencia ? { competencia } : {}) })
-        .then(setPreviaId, err => toast('Não consegui pedir a prévia: ' + (err instanceof Error ? err.message : String(err))));
+        .then(id => { if (vivo) setPreviaId(id); }, err => toast('Não consegui pedir a prévia: ' + (err instanceof Error ? err.message : String(err))));
     }, ESPERA_DA_PREVIA_MS);
-    return () => clearTimeout(t);
+    return () => { vivo = false; clearTimeout(t); };
     // a chave junta o que muda a prévia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveDaPrevia]);

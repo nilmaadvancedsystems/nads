@@ -29,6 +29,7 @@ export function useJanelaDoLancamento(id: string | undefined, valorInicial: numb
     data, setData, tipo, setTipo, descricao, setDescricao, valor, setValor, conta, setConta, observacoes, setObservacoes,
     erros, salvando,
     async salvar() {
+      if (salvando) return;
       const r = { id, data: isoDaData(data), descricao, valor: valorDigitado(valor), tipo, observacoes, conta: conta || undefined };
       const problemas = financeiro.conferirLancamento(r);
       setErros(problemas);

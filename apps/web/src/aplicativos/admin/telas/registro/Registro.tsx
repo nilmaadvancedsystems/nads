@@ -29,7 +29,7 @@ export function Registro() {
                 <tr key={l.id}>
                   <td className="fraco" style={{ whiteSpace: 'nowrap' }}>{l.data} {l.hora}</td>
                   <td>{l.por}</td>
-                  <td><span className={'badge ' + (l.sensivel ? 'badge-warning' : 'badge-neutral')}>{l.rotulo}</span></td>
+                  <td><span className={'badge ' + (l.sensivel ? 'badge-warn' : 'badge-neutral')}>{l.rotulo}</span></td>
                   <td className="wrap">{l.detalhe || '—'}</td>
                 </tr>
               ))}

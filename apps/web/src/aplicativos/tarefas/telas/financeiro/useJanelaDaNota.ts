@@ -73,7 +73,7 @@ export function useJanelaDaNota(id: string) {
     setEnviando(true);
     try {
       await repo.cancelar(nota.id, cMotivo, justificativa.trim(), por);
-      toast('Cancelamento pedido: o robô cancela na prefeitura.');
+      toast('Cancelamento pedido: o robô cancela em instantes.');
       setCancelando(false);
       setJustificativa('');
     } catch (err) {
@@ -125,9 +125,9 @@ export function useJanelaDaNota(id: string) {
     paraEmail, setParaEmail: (v: string) => { setParaEmail(v); setAvisoEmail(''); }, avisoEmail, pedindoEmail, enviarPorEmail,
     rotulo: nota ? nfse.rotuloDoStatus(nota.status) : null,
     andando: nota ? nfse.andando(nota.status) : false,
-    /** corrigir: só a recusada; baixar o XML: só a autorizada; cancelar: a autorizada (e a que a prefeitura recusou cancelar, para tentar de novo) */
+    /** corrigir: só a recusada; baixar o XML: a autorizada e a que ainda não foi cancelada; cancelar: a autorizada (e a que a prefeitura recusou cancelar, para tentar de novo) */
     podeCorrigir: nota?.status === 'erro',
-    podeBaixar: nota?.status === 'autorizada',
+    podeBaixar: nota?.status === 'autorizada' || nota?.status === 'cancelamento-pedido' || nota?.status === 'erro-cancelamento',
     podeCancelar: nota?.status === 'autorizada' || nota?.status === 'erro-cancelamento',
     motivos: nfse.MOTIVOS_DE_CANCELAMENTO,
     copiarChave, baixarXml, baixando, baixarDanfse, baixandoDanfse,

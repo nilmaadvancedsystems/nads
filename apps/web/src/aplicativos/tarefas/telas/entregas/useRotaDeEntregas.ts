@@ -50,7 +50,7 @@ export function useRotaDeEntregas() {
   const pessoas = useMemo(() => entregas.pessoasDasEntregas(naRota.lista), [naRota.lista]);
   const pessoaValida = pessoas.includes(pessoa) ? pessoa : '';
   const q = busca.trim();
-  const filtradas = ordenadas.filter(e => (!q || entregas.clienteCombina({ nome: e.clienteNome, codigoOrigem: '', documento: (e.clienteId && porId.get(e.clienteId)?.documento) || '' }, q))
+  const filtradas = ordenadas.filter(e => (!q || entregas.clienteCombina({ nome: e.clienteNome, codigoOrigem: (e.clienteId && porId.get(e.clienteId)?.codigoOrigem) || '', documento: (e.clienteId && porId.get(e.clienteId)?.documento) || '' }, q))
     && (!pessoaValida || entregas.quemEntregou(e) === pessoaValida)
     && (!zonas.length || zonas.includes(e.zona)));
   // enquanto arrasta, a tela segue a ordem do dedo; ao soltar, grava e volta a seguir o banco

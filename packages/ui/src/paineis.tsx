@@ -13,9 +13,9 @@ const R = 15.915;
 
 export interface FatiaDaRosca { id: string; rotulo: string; valor: number; tom: TomDoPainel }
 
-/** A rosca das situações com a legenda ao lado; clicar na fatia ou na legenda escolhe (o pai filtra a lista). */
+/** A rosca das situações com a legenda ao lado; clicar na fatia ou na legenda escolhe (o pai filtra a lista). Sem onEscolher, só mostra. */
 export function RoscaComLegenda({ fatias, total, subtitulo, ativa, onEscolher }: {
-  fatias: readonly FatiaDaRosca[]; total: number; subtitulo: string; ativa: string | null; onEscolher: (id: string) => void;
+  fatias: readonly FatiaDaRosca[]; total: number; subtitulo: string; ativa: string | null; onEscolher?: (id: string) => void;
 }) {
   const soma = fatias.reduce((s, f) => s + f.valor, 0) || 1;
   let antes = 0;
@@ -26,8 +26,8 @@ export function RoscaComLegenda({ fatias, total, subtitulo, ativa, onEscolher }:
         {fatias.map(f => {
           const pct = (f.valor / soma) * 100;
           const fatia = pct > 0 && (
-            <circle key={f.id} cx="21" cy="21" r={R} className={'cert-rosca-fatia cert-cor-' + COR[f.tom] + (ativa === f.id ? ' ativa' : '')}
-              strokeDasharray={pct + ' ' + (100 - pct)} strokeDashoffset={25 - antes} onClick={() => onEscolher(f.id)} />
+            <circle key={f.id} cx="21" cy="21" r={R} className={'cert-rosca-fatia cert-cor-' + COR[f.tom] + (ativa === f.id ? ' ativa' : '') + (onEscolher ? '' : ' fixa')}
+              strokeDasharray={pct + ' ' + (100 - pct)} strokeDashoffset={25 - antes} onClick={onEscolher && (() => onEscolher(f.id))} />
           );
           antes += pct;
           return fatia;
@@ -38,11 +38,19 @@ export function RoscaComLegenda({ fatias, total, subtitulo, ativa, onEscolher }:
       <ul className="cert-legenda">
         {fatias.map(f => (
           <li key={f.id}>
-            <button type="button" className={'cert-legenda-item' + (ativa === f.id ? ' ativo' : '')} onClick={() => onEscolher(f.id)}>
-              <span className={'cert-legenda-cor cert-cor-' + COR[f.tom]} aria-hidden="true" />
-              <span>{f.rotulo}</span>
-              <b className="num">{f.valor.toLocaleString('pt-BR')}</b>
-            </button>
+            {onEscolher ? (
+              <button type="button" className={'cert-legenda-item' + (ativa === f.id ? ' ativo' : '')} onClick={() => onEscolher(f.id)}>
+                <span className={'cert-legenda-cor cert-cor-' + COR[f.tom]} aria-hidden="true" />
+                <span>{f.rotulo}</span>
+                <b className="num">{f.valor.toLocaleString('pt-BR')}</b>
+              </button>
+            ) : (
+              <span className="cert-legenda-item fixa">
+                <span className={'cert-legenda-cor cert-cor-' + COR[f.tom]} aria-hidden="true" />
+                <span>{f.rotulo}</span>
+                <b className="num">{f.valor.toLocaleString('pt-BR')}</b>
+              </span>
+            )}
           </li>
         ))}
       </ul>

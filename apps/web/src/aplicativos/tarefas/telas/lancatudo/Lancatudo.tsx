@@ -121,6 +121,7 @@ function ListaDeEmpresas({ entrada, abrir }: { entrada: Entrada; abrir: (e: Entr
             </button>
           );
         })}
+        {mostradas.length > 300 && <p className="hint">Mostrando as 300 primeiras de {mostradas.length}. Busque pelo código ou pelo nome para ver as demais.</p>}
         {!mostradas.length && <Vazio compacto icone="search" titulo={filtro !== 'todas' && buscadas.length ? 'Nenhuma empresa neste filtro' : 'Nenhuma empresa com essa busca'} />}
       </div>
     </section>

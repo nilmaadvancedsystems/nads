@@ -35,6 +35,7 @@ export function Contatudo() {
               </li>
             ))}
             {!vm.lista.length && <li className="hint">Nenhuma empresa com esse nome ou código.</li>}
+            {vm.temMais && <li className="hint">Digite o nome ou o código para ver as demais.</li>}
           </ul>
         </section>
       </main>
@@ -51,7 +52,7 @@ export function Contatudo() {
         </div>
         <div className="contatudo-periodo">
           <label className="field"><span>De</span><input className="input" type="month" value={vm.de} onChange={e => vm.setDe(e.target.value)} /></label>
-          <label className="field"><span>Até</span><input className="input" type="month" value={vm.ate} min={vm.de} onChange={e => vm.setAte(e.target.value)} /></label>
+          <label className="field"><span>Até</span><input className="input" type="month" value={vm.ate} min={vm.de} max={vm.ateMaximo} title="No máximo 12 meses a partir do De" onChange={e => vm.setAte(e.target.value)} /></label>
         </div>
       </header>
       <nav className="menu imp-abas" aria-label="Ferramentas">

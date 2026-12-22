@@ -167,6 +167,7 @@ export function Central() {
                   <button type="button" className="cr-botao perigo-leve" disabled={acoes.enviando || !central.geral.paraParar.length} onClick={() => acoes.pedirEmTodas(r.acaoPorId('parar-tudo')!, central.geral.paraParar)}>Parar tudo</button>
                   {central.geral.pausados.length > 0 && <button type="button" className="cr-botao" disabled={acoes.enviando} onClick={() => acoes.pedirEmTodas(r.acaoPorId('retomar-tudo')!, central.geral.paraRetomar)}>Retomar tudo</button>}
                 </div>}
+                {acoes.erro && !acoes.pendente && !roboAberto && <p className="cr-erro-linha" role="alert" style={{ marginTop: 8 }}>{acoes.erro}</p>}
               </section>
 
               <section className="cr-bloco">

@@ -94,7 +94,7 @@ export function useCalculadoraDoSimples() {
   const rbt12DaRotina = typeof daRotina.rbt12 === 'number' ? daRotina.rbt12 : null;
   const doNads: Record<CampoDoSimples, { valor: number; fonte: FonteDoNumero; detalhe: string }> = {
     rbt12: rbt12DaRotina != null ? { valor: rbt12DaRotina, fonte: 'Rotina do Fiscal', detalhe: 'O RBT12 que o Fiscal informou na rotina de ' + t.rotuloCompetencia(competencia) + ' (etapa do PGDAS).' }
-      : comSaidas.length ? { valor: centavos(comSaidas.reduce((a, b) => a + b, 0)), fonte: 'SIEG', detalhe: 'A soma das NF-e e NFC-e emitidas de ' + s.mesCurto(meses[0]) + ' a ' + s.mesCurto(meses[11]) + ' no SIEG (' + comSaidas.length + ' de 12 meses com dado). A NFS-e não entra.' }
+      : comSaidas.length ? { valor: centavos(comSaidas.reduce((a, b) => a + b, 0)), fonte: 'SIEG', detalhe: 'A soma das NF-e, NFC-e e NFS-e emitidas de ' + s.mesCurto(meses[0]) + ' a ' + s.mesCurto(meses[11]) + ' no SIEG (' + comSaidas.length + ' de 12 meses com dado).' }
         : { ...sem, detalhe: 'O nads não tem as saídas desses 12 meses. Digite o RBT12 do PGDAS.' },
     normal: deXml(doXml?.seg?.normal, nfe + 'sem ST e sem monofásico.'),
     st: deXml(doXml?.seg?.st, nfe + 'com ICMS por substituição (pelo CST/CSOSN ou pelo CFOP).'),

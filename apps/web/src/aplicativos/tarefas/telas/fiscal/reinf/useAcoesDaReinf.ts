@@ -35,11 +35,12 @@ export function useAcoesDaReinf(competencia: string) {
   // a REINF do DP do mesmo mês (a aba REINF do Painel do DP lê a etapa dp-reinf da execução do DP)
   const dp = useExecucoes(competencia, 'dp');
   const doDp = useClientesDoDp(competencia);
-  function marcarNoDp(codigo: number, desfazer: boolean): string {
+  /** devolve quem é avisado no DP ('' = ninguém); null = não deu, e o aviso de erro já saiu */
+  function marcarNoDp(codigo: number, desfazer: boolean): string | null {
     const c = doDp.clientes.find(x => x.codigo === codigo);
     if (!c || !dp.carregada) {
-      aviso({ tom: 'erro', titulo: 'A REINF não foi marcada no DP', texto: codigo + (c ? ': o DP de ' + mmaaaa(competencia) + ' ainda não carregou; tente de novo.' : ': a empresa não está no DP.') });
-      return '';
+      aviso({ tom: 'erro', titulo: desfazer ? 'A REINF não foi desmarcada no DP' : 'REINF transmitida, mas não marcada no DP', texto: codigo + (c ? ': o DP de ' + mmaaaa(competencia) + ' ainda não carregou; tente de novo.' : ': a empresa não está no DP.') });
+      return null;
     }
     const ex = dp.execucoes.find(e => e.empresa === c.nomeNaTela) || t.execucaoNova(c.nomeNaTela, codigo, competencia, 'dp');
     if (desfazer) {
@@ -67,13 +68,15 @@ export function useAcoesDaReinf(competencia: string) {
     transmitir: (codigo: number) => {
       mudar(codigo, e => t.transmitirReinf(e, competencia, op.nome, new Date()));
       const resp = marcarNoDp(codigo, false);
-      aviso({ tom: 'ok', titulo: 'REINF transmitida', texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
+      if (resp === null) return;
+      aviso({ tom: 'ok', titulo: 'REINF transmitida',texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
     },
     /** transmite com as séries marcadas nas caixinhas (uma ou mais); marca no DP como o Transmitir */
     transmitirSeries: (codigo: number, series: readonly t.SerieReinf[]) => {
       if (!series.length) return;
       mudar(codigo, x => t.transmitirSeriesReinf(x, competencia, series, op.nome, new Date()));
       const resp = marcarNoDp(codigo, false);
+      if (resp === null) return;
       aviso({ tom: 'ok', titulo: 'REINF transmitida · ' + t.rotuloDasSeries(t.SERIES_REINF.map(s => s.id).filter(id => series.includes(id))), texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
     },
     /** marca ou tira uma série (2000, 4000, MIT): a primeira transmite e marca no DP; tirar a última desfaz */
@@ -85,7 +88,8 @@ export function useAcoesDaReinf(competencia: string) {
       const rotulo = t.SERIES_REINF.find(s => s.id === serie)?.rotulo || serie;
       if (era === 'pendente' && fica === 'transmitida') {
         const resp = marcarNoDp(codigo, false);
-        aviso({ tom: 'ok', titulo: 'REINF transmitida · ' + rotulo, texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
+        if (resp === null) return;
+        aviso({ tom: 'ok', titulo: 'REINF transmitida · ' + rotulo,texto: codigo + ' · ' + mmaaaa(competencia) + (resp ? ' · no DP, ' + resp + ' é avisado' : '') });
       } else if (era === 'transmitida' && fica === 'pendente') marcarNoDp(codigo, true);
     },
     desfazer: (codigo: number) => { mudar(codigo, e => t.desfazerReinf(e, competencia)); marcarNoDp(codigo, true); },

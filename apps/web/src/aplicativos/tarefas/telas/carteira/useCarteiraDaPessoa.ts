@@ -246,7 +246,7 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
     /** a comissão que vai sair (valor do serviço × %) */
     valor: travada ? comissao!.valor : vs > 0 && percentual > 0 ? carteira.valorDaComissao(vs, percentual) : 0,
     async salvar() {
-      if (travada) return;
+      if (travada || salvando) return;
       const c: carteira.ComissaoParaSalvar = {
         competencia, data: isoDaData(data), cliente: cliente.trim(), clienteCodigo: avulso ? null : clienteCodigo, porte: avulso ? porte : null,
         servico, valorServico: vs, percentual, ...(oculta ? { oculta: true } : {}), ...(qtd > 1 ? { quantidade: qtd } : {}),
@@ -513,22 +513,25 @@ export function useEnviarVariosHolerites(competenciaPadrao: string, fechar: () =
     prontos: itens.filter(x => !x.situacao || x.situacao !== 'enviado').filter(x => !!x.uid).length,
     semPessoa: itens.filter(x => x.situacao !== 'enviado' && !x.uid).length,
     async enviarTodos() {
+      if (enviando) return;
       setEnviando(true);
       let ok = 0;
+      let faltou = false;
       for (const x of itens) {
-        if (x.situacao === 'enviado' || !x.uid) continue;
+        if (x.situacao === 'enviado') continue;
+        if (!x.uid) { faltou = true; continue; }
         const p = equipe.find(u => u.uid === x.uid);
-        if (!p) continue;
+        if (!p) { faltou = true; continue; }
         try {
           await repo.enviarDocumento({ uid: p.uid, nome: p.nome, tipo: 'holerite', competencia: x.competencia, valor: x.lido.liquido }, x.arquivo);
           lembrarCpf(x.lido.cpf, p.uid);
           mudar(x.id, { situacao: 'enviado' });
           ok++;
-        } catch (e) { mudar(x.id, { situacao: mensagem(e, 'Não consegui enviar.') }); }
+        } catch (e) { faltou = true; mudar(x.id, { situacao: mensagem(e, 'Não consegui enviar.') }); }
       }
       setEnviando(false);
       if (ok) toast(ok === 1 ? '1 holerite enviado.' : ok + ' holerites enviados.');
-      if (ok && itens.every(x => x.situacao === 'enviado' || (!!x.uid && !x.situacao))) fechar();
+      if (ok && !faltou) fechar();
     },
   };
 }

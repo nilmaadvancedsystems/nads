@@ -48,7 +48,7 @@ export function ComissoesDaEquipe() {
                     <Fragment key={p.uid}>
                       <tr className="linha-abre" tabIndex={0} title={aberta === p.uid ? 'Fechar' : 'Ver as comissões'} onClick={() => vm.alternar(p.uid)} onKeyDown={e => { if (e.key === 'Enter') vm.alternar(p.uid); }}>
                         <td><Icone nome={aberta === p.uid ? 'caretDown' : 'chevronRight'} width={14} height={14} /> <b>{p.nome}</b>
-                          {dela.some(c => vm.avisos(c).length > 0) && <span className="badge badge-danger" title="Alguma comissão não bate com a tabela: abra para ver"><Icone nome="alert" width={12} height={12} />Conferir</span>}
+                          {dela.some(c => vm.avisos(c).length > 0) && <span className="badge badge-bad" title="Alguma comissão não bate com a tabela: abra para ver"><Icone nome="alert" width={12} height={12} />Conferir</span>}
                         </td>
                         <td className="num">{p.quantas}</td>
                         <td className="num"><b>{p.aRevisar + p.aPagar ? formatos.reais(p.aRevisar + p.aPagar) : '—'}</b></td>

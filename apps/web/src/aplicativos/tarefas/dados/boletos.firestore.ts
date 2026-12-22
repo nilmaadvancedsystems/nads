@@ -3,9 +3,9 @@
 //     partes, criadoEm, criadoPor, criadoPorUid, atualizadoEm?, atualizadoPor?, envio?: { status, para, em, por, porUid, erro? } };
 //     a tela cria, revisa (cliente, destinatários, fora), exclui o que não saiu e pede o disparo (envio.status = 'fila'); o robô manda e grava o resto;
 //   - financeiroBoletos/{id}/partes/{n}: { dados: Bytes }, o PDF em pedaços (como o lotesDp).
-import { addDoc as addDocBruto, Bytes, collection, deleteDoc as deleteDocBruto, doc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { addDoc as addDocBruto, Bytes, collection, deleteDoc as deleteDocBruto, doc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where, writeBatch as writeBatchBruto } from 'firebase/firestore';
 import { entregas as e, financeiro } from '@nads/core';
-import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
+import { guardar, guardarLote, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import type { ListaAoVivo } from './agentes';
 import type { RepoBoletos, WhatsappDosBoletos } from './boletos';
 import { bancoDoEntregas } from './entregas.firestore';
@@ -15,6 +15,9 @@ const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
+const writeBatch = ((...a: Parameters<typeof writeBatchBruto>) => guardarLote(writeBatchBruto(...a))) as typeof writeBatchBruto;
+/** quantos boletos vão para a fila em cada gravação do disparo */
+const POR_LOTE = 50;
 const texto = (v: unknown) => (v == null ? '' : String(v));
 const textos = (v: unknown) => (Array.isArray(v) ? v.map(texto).filter(Boolean) : []);
 const STATUS: financeiro.StatusDoEnvio[] = ['fila', 'enviando', 'enviado', 'erro'];
@@ -99,7 +102,20 @@ export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: fin
     async disparar(lista, via) {
       const q = quemE();
       const em = new Date().toISOString();
-      for (const b of lista) await updateDoc(doc(db, 'financeiroBoletos', b.id), { envio: { status: 'fila', para: b.destinatarios, em, por: q.nome, porUid: q.uid, via } });
+      // em lotes: um updateDoc por boleto demorava e, passando de 60 em 1 min, o disjuntor de gravação parava o disparo no meio.
+      // O lote é tudo ou nada, e a regra recusa o que já está na fila ou saindo: esses ficam de fora, pelo estado de agora
+      const vao = lista.filter(b => {
+        const agora = porCompetencia.get(b.competencia)?.lista.find(x => x.id === b.id) ?? b;
+        return agora.envio?.status !== 'fila' && agora.envio?.status !== 'enviando';
+      });
+      for (let i = 0; i < vao.length; i += POR_LOTE) {
+        const lote = writeBatch(db);
+        for (const b of vao.slice(i, i + POR_LOTE)) lote.update(doc(db, 'financeiroBoletos', b.id), { envio: { status: 'fila', para: b.destinatarios, em, por: q.nome, porUid: q.uid, via } });
+        try { await lote.commit(); } catch (err) {
+          if (!i) throw err;
+          throw new Error(`${i} de ${vao.length} já foram para a fila; os outros, não. ` + (err instanceof Error ? err.message : String(err)), { cause: err });
+        }
+      }
     },
     whatsappLigado() {
       if (!ouvindoWhatsapp) {

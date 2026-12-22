@@ -14,6 +14,7 @@ import { formatoDoZap, type PedacoDoZap } from './formatoDoZap';
 import { ComEmojis } from './EmojiDoZap';
 import { soEmojis } from './emojiFluent';
 import { aplicarResposta, filtrarRespostas, MAX_DO_CAMPO, porBarra, termoAtivo } from './respostasRapidas';
+import { useTextoDoCampo } from './textoDoCampo';
 import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
@@ -356,13 +357,14 @@ export function PainelDoZap({ vm }: { vm: VmDosClientes }) {
 
 function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => void }) {
   const campo = useRef<HTMLTextAreaElement>(null);
+  const texto = useTextoDoCampo(vm.campo);
   const [emojis, setEmojis] = useState(false);
   const som = useGravador(vm.mandarDireto, vm.setErro);
   const foco = (vm.aberta?.id || '') + (vm.sobre?.titulo || '');
   // as respostas rápidas (18/12/2026): o "/termo" no cursor abre a lista em cima do campo; o cursor volta depois da troca
   const [cursor, setCursor] = useState(0), [escolhida, setEscolhida] = useState(0), [fechadaEm, setFechadaEm] = useState('');
   const cursorDepois = useRef<number | null>(null);
-  const ativo = termoAtivo(vm.texto, cursor);
+  const ativo = termoAtivo(texto, cursor);
   const chaveDoTermo = ativo ? ativo.inicio + '|' + ativo.termo : '';
   const opcoes = ativo ? filtrarRespostas(vm.rapidas, ativo.termo) : [];
   // sem nenhuma cadastrada a lista avisa; cadastradas mas sem casar, não atrapalha: o Enter envia como sempre
@@ -375,18 +377,18 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   useEffect(() => { setFechadaEm(''); }, [vm.aberta?.id]);
   useEffect(() => { listaRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [marcada, listaAberta]);
   // o texto mudou: se foi a troca de uma resposta, o cursor vai para o fim dela; se veio de fora (emoji, rascunho, editar), o cursor é lido do campo
-  useLayoutEffect(() => { const c = cursorDepois.current; cursorDepois.current = null; if (!campo.current) return; if (c !== null) campo.current.setSelectionRange(c, c); setCursor(c ?? campo.current.selectionStart); }, [vm.texto]);
+  useLayoutEffect(() => { const c = cursorDepois.current; cursorDepois.current = null; if (!campo.current) return; if (c !== null) campo.current.setSelectionRange(c, c); setCursor(c ?? campo.current.selectionStart); }, [texto]);
   const porNoCampo = (novo: { texto: string; cursor: number }) => {
-    if (novo.texto === vm.texto) { campo.current?.setSelectionRange(novo.cursor, novo.cursor); setCursor(novo.cursor); } else { cursorDepois.current = novo.cursor; vm.setTexto(novo.texto); }
+    if (novo.texto === texto) { campo.current?.setSelectionRange(novo.cursor, novo.cursor); setCursor(novo.cursor); } else { cursorDepois.current = novo.cursor; vm.setTexto(novo.texto); }
     campo.current?.focus();
   };
   const usarResposta = (i: number) => {
     const r = opcoes[i];
     if (!r || !ativo) return;
-    porNoCampo(aplicarResposta(vm.texto, ativo, r, vm.contextoDaResposta));
+    porNoCampo(aplicarResposta(texto,ativo, r, vm.contextoDaResposta));
   };
   const abrirRespostas = () => {
-    porNoCampo(porBarra(vm.texto, campo.current?.selectionStart ?? vm.texto.length));
+    porNoCampo(porBarra(texto, campo.current?.selectionStart ?? texto.length));
   };
   // 19/12/2026: com a foto em tela cheia o campo não pega o foco (o Enter mandaria o rascunho sem a pessoa ver); pega ao fechá-la
   const comFoto = !!vm.visor;
@@ -418,7 +420,7 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   return (
     <>
       {/* 19/12/2026: o emoji entra onde está o cursor (antes ia sempre para o fim) */}
-      {emojis && <Emojis por={e => { const c = campo.current, i = c?.selectionStart ?? vm.texto.length, f = c?.selectionEnd ?? i; porNoCampo({ texto: vm.texto.slice(0, i) + e + vm.texto.slice(f), cursor: i + e.length }); }} />}
+      {emojis && <Emojis por={e => { const c = campo.current, i = c?.selectionStart ?? texto.length, f = c?.selectionEnd ?? i; porNoCampo({ texto: texto.slice(0, i) + e + texto.slice(f), cursor: i + e.length }); }} />}
       {listaAberta && (
         <div ref={listaRef} className="zap-rapidas" role="listbox" aria-label="Respostas rápidas">
           {!opcoes.length && <p className="zap-dica">Nenhuma resposta rápida: cadastre em Configurações.</p>}
@@ -431,7 +433,7 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
       <form className="zap-envio" onSubmit={e => { e.preventDefault(); setEmojis(false); vm.enviar(); }}>
         <BotaoAnexar vm={vm} criar={criar} rapidas={abrirRespostas} />
         <BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} />
-        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={MAX_DO_CAMPO} value={vm.texto} onChange={e => { vm.setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={e => setCursor(e.currentTarget.selectionStart)}
+        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={MAX_DO_CAMPO} value={texto} onChange={e => { vm.setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={e => setCursor(e.currentTarget.selectionStart)}
           onPaste={e => { const f = Array.from(e.clipboardData.files); if (f.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
           onKeyDown={e => {
             if (listaAberta && opcoes.length && !e.nativeEvent.isComposing) {
@@ -440,10 +442,10 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
               if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); usarResposta(marcada); return; }
             }
             if (listaAberta && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFechadaEm(chaveDoTermo); return; }
-            if (e.key === 'ArrowUp' && e.ctrlKey && !vm.texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
+            if (e.key === 'ArrowUp' && e.ctrlKey && !texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
         {/* 19/12/2026: o contador só aparece perto do limite de 3000 letras (o campo corta o que passa) */}
-        {vm.texto.length > 2500 && <small>{vm.texto.length}/{MAX_DO_CAMPO}</small>}
-        {vm.podeEnviar ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
+        {texto.length > 2500 && <small>{texto.length}/{MAX_DO_CAMPO}</small>}
+        {vm.podeEnviar(texto) ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
           : som.pode && !vm.aberta?.saindo && <BotaoDoZap icone="microfone" rotulo="Gravar áudio" onClick={som.comecar} />}
       </form>
     </>

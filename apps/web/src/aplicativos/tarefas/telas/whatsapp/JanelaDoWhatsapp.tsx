@@ -4,11 +4,15 @@
 // atendimento e o aviso de mensagem nova, que moravam no balão, ficam aqui.
 import { IconeNadsVermelho, LogoNadszap } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { NaEspera, pedaco, preCarregar } from '../../../../comum/pedaco';
 import { PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
 import { BotaoDoZap } from '../suporte/BasicosDoZap';
 import { AvisoDoCliente } from '../suporte/ClientesNoWhatsapp';
-import { ModuloWhatsapp } from './ModuloWhatsapp';
 import { JANELA_VISIVEL, useJanelaDoWhatsapp } from './useJanelaDoWhatsapp';
+
+// o miolo num pedaço à parte: quem não usa o WhatsApp não baixa; para quem usa, vem em segundo plano pouco depois de abrir o nads
+const carregarModulo = () => import('./ModuloWhatsapp');
+const ModuloWhatsapp = pedaco(carregarModulo, 'ModuloWhatsapp');
 
 /** o que está aberto por cima dentro da janela (menu, véu, diálogo): aí o Esc é dele, não da janela; a janela da página só se
  * estiver à vista (19/12/2026: a deixada numa aba escondida travava o Esc). 19/12/2026: também os menus e seletores do nads, fora
@@ -24,6 +28,8 @@ export function JanelaDoWhatsapp() {
   const j = useJanelaDoWhatsapp();
   const { zap, estado } = j;
   const aberta = estado === 'aberta';
+  const { disponivel } = zap;
+  useEffect(() => (disponivel ? preCarregar([carregarModulo]) : undefined), [disponivel]);
   // fechar encolhe a janela de volta para a bolinha antes de sumir (sem animação, quem pediu menos movimento fecha na hora)
   const [fechando, setFechando] = useState(false);
   const relogio = useRef(0);
@@ -84,7 +90,7 @@ export function JanelaDoWhatsapp() {
             <b className="zap-janela-titulo zap-nadszap">Nads<span>zap</span></b>
             <BotaoDoZap icone="fechar" rotulo="Fechar" onClick={fechar} />
           </header>
-          {aberta && <ModuloWhatsapp zap={zap} busca={j.busca} setBusca={j.setBusca} />}
+          {aberta && <NaEspera><ModuloWhatsapp zap={zap} busca={j.busca} setBusca={j.setBusca} /></NaEspera>}
         </section>
       )}
     </>

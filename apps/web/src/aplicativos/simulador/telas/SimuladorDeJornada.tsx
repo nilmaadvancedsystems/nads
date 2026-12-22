@@ -132,12 +132,19 @@ const ETAPAS = [
 
 /** Etapa 1: quem é o funcionário (ou o cargo), o salário (só para o custo) e se há acordo ou convenção. */
 function EtapaFuncionario({ vm }: { vm: Vm }) {
+  const { modal } = useRetorno();
+  async function excluir() {
+    const f = vm.funcionario;
+    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir ' + (f.nome.trim() || 'este funcionário') + '?', texto: 'Saem o nome, o salário e os horários dele. Não dá para desfazer.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
+    if (ok) vm.excluir(f.id);
+  }
   const itens: ItemMenu[] = [
     ...vm.funcionarios.map(x => ({ rotulo: x.nome, marcado: x.id === vm.funcionario.id, onClick: () => vm.escolher(x.id) })),
     'separador',
     { rotulo: 'Novo funcionário', icone: 'plus', onClick: vm.novo },
     { rotulo: 'Duplicar a escala deste', icone: 'copiar', onClick: vm.duplicar },
-    ...(vm.funcionarios.length > 1 ? [{ rotulo: 'Excluir este funcionário', icone: 'lixeira' as NomeIcone, perigo: true, onClick: () => vm.excluir(vm.funcionario.id) }] : []),
+    ...(vm.funcionarios.length > 1 ? [{ rotulo: 'Excluir este funcionário', icone: 'lixeira' as NomeIcone, perigo: true, onClick: () => { void excluir(); } }] : []),
   ];
   return (
     <section className="card sim-funcionario" style={{ margin: 0 }}>
@@ -191,6 +198,12 @@ function EtapaRegra({ vm, estreita }: { vm: Vm; estreita: boolean }) {
 /** Etapa 3: os horários da semana ou o calendário do mês. */
 function EtapaHorarios({ vm, estreita }: { vm: Vm; estreita: boolean }) {
   const s = vm.semana;
+  const { modal } = useRetorno();
+  async function limpar() {
+    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Limpar os horários?', texto: 'Saem os horários e os tipos dos dias da semana deste funcionário, e o acordo fica desligado. Não dá para desfazer.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Limpar', valor: true, variante: 'btn-danger' }] });
+    if (ok) vm.limpar();
+  }
   return (
     <>
       <div className="tarefas-barra-topo">
@@ -210,7 +223,7 @@ function EtapaHorarios({ vm, estreita }: { vm: Vm; estreita: boolean }) {
             {/* sem a explicação ao lado do nome (02/12/2026: "ta pequeno dms ta flicando as letras"): ela aparece embaixo dos horários */}
             <span className="sim-exemplos"><MenuSuspenso rotulo="Exemplos" icone="lampada" direita largura={280} dica="Carregar uma escala pronta"
               itens={vm.exemplos.map(e => ({ rotulo: e.nome, marcado: vm.exemplo?.id === e.id, onClick: () => vm.carregarExemplo(e.id) }))} /></span>
-            <button type="button" className="btn btn-outline" onClick={vm.limpar} title="Apaga os horários deste funcionário"><Icone nome="lixeira" width={16} height={16} />Limpar</button>
+            <button type="button" className="btn btn-outline" onClick={() => { void limpar(); }} title="Apaga os horários deste funcionário"><Icone nome="lixeira" width={16} height={16} />Limpar</button>
           </>
         ) : vm.mudadosNoMes > 0 && (
           <button type="button" className="btn btn-outline" onClick={vm.voltarMes} title="Desfaz o que foi mudado nos dias deste mês">

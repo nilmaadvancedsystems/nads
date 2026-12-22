@@ -110,6 +110,9 @@ const linhas = (l: string[]) => l.join('<br>');
 
 interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir' | 'f7' | 'lote'; resumo: string; em: string }
 
+/** o texto guardado do pedido de lançar: é por ele que a sugestão reconhece o que o robô já lançou */
+export const resumoDoLancamento = (l: LancamentoNovo) => l.data + ' · D ' + l.debito + ' / C ' + l.credito + ' · R$ ' + l.valor + ' · ' + l.historico;
+
 export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; empresa: string; nomeDaConta: (codigo: string) => string }) {
   const { modal } = useRetorno();
   const doPc = roboDePcDoUsuario();
@@ -167,7 +170,7 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       const falta = problemaDoLancamento(l);
       if (falta) { setFalha('Confira ' + falta + '.'); return false; }
       if (!disponivel || !o.codigo || ocupado) return false;
-      const resumo = l.data + ' · D ' + l.debito + ' / C ' + l.credito + ' · R$ ' + l.valor + ' · ' + l.historico;
+      const resumo = resumoDoLancamento(l);
       const ok = await modal<boolean>({
         icone: 'robo', titulo: 'Lançar no Alterdata?',
         html: linhas(['<b>Data</b> ' + esc(l.data), '<b>Débito</b> ' + esc(conta(l.debito)), '<b>Crédito</b> ' + esc(conta(l.credito)), '<b>Valor</b> R$ ' + esc(l.valor),

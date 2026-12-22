@@ -123,6 +123,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const [linksPendentes, setLinksPendentes] = useState<string[]>([]);
   const [parecer, setParecer] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvar' | 'excluir' | 'anexar' | 'parecer' | 'cobranca' | 'zip'>('');
+  // Iniciar, Pausar, Concluir e os botões de documentos travam enquanto gravam; separado do `ocupado`, que o contestar usa no meio
+  const [agindo, setAgindo] = useState(false);
   // a resposta à cobrança, escrita na janela (13/11/2026)
   const [resposta, setResposta] = useState('');
   const [erro, setErro] = useState('');
@@ -433,7 +435,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         } catch (e) { setErro('Não repassei: ' + (e instanceof Error ? e.message : String(e))); }
       },
       async fazer(id: tarefas.delegadas.AcaoDosDocumentos) {
-        if (!tarefa) return;
+        if (!tarefa || agindo) return;
+        setAgindo(true);
         try {
           if (id === 'confirmarRecebimento') { await repo.salvar(tarefa.id, { status: 'concluida' }); toast('Recebimento confirmado.'); voltar(); }
           if (id === 'enviarDocumentos') { await repo.salvar(tarefa.id, { entrega: 'enviada' }); toast('Enviado para ' + tarefa.criadaPor.nome + ' conferir.'); }
@@ -446,18 +449,20 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
             toast('Contestado: volta para ' + tarefa.responsavel.nome + '.');
           }
           setErro('');
-        } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); }
+        } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
       },
     },
     async fazerAcao(status: tarefas.delegadas.Status) {
-      if (!tarefa) return;
+      if (!tarefa || agindo) return;
+      setAgindo(true);
       try {
         // concluir pergunta "Mais algo que eu deva saber?" (18/11/2026)
         if (status === 'concluida') { if (!(await concluirComPergunta(tarefa, () => repo.salvar(tarefa.id, { status })))) return; }
         else await repo.salvar(tarefa.id, { status });
         if (status === 'concluida' && !mudou) voltar();
-      } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); }
+      } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
     },
+    agindo,
     equipe,
     delegar,
     /** a Tarefa em conjunto (08/12/2026): quem criou e quem faz vêm marcados e presos; os outros, quem criou marca e desmarca */
@@ -583,7 +588,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     },
     async anexar(fs: File[]) {
       if (!fs.length) return;
-      const arquivos = await lerArquivos(fs);
+      let arquivos: ArquivoParaAnexar[];
+      setOcupado('anexar');
+      try { arquivos = await lerArquivos(fs); } catch (e) { toast('Não consegui ler o arquivo: ' + (e instanceof Error ? e.message : String(e))); return; } finally { setOcupado(''); }
       const problema = d.problemaDosAnexos(arquivos.map(a => ({ nome: a.nome, tamanho: tamanhoDoArquivo(a) })), ehNova ? pendentes.map(a => ({ tamanho: tamanhoDoArquivo(a) })) : tarefa?.anexos || []);
       if (problema) { toast(problema); return; }
       if (ehNova) { setPendentes(p => [...p, ...arquivos]); return; }
@@ -708,8 +715,12 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       toast('Rascunho salvo: fica no Início, em Rascunhos.' + (pendentes.length ? ' Os anexos não ficam no rascunho.' : ''));
       voltar();
     },
-    excluirRascunho() {
-      if (rascunhoId) apagarRascunho(uid, rascunhoId);
+    async excluirRascunho() {
+      if (!rascunhoId) return;
+      const ok = await modal({ icone: 'alert', titulo: 'Excluir o rascunho?', texto: 'O que está escrito nele se perde. Não tem como desfazer.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
+      if (!ok) return;
+      apagarRascunho(uid, rascunhoId);
       toast('Rascunho excluído.');
       voltar();
     },

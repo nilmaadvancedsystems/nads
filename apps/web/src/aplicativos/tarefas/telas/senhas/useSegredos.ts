@@ -81,7 +81,22 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
     return () => { vale = false; clearTimeout(t); };
   }, [cert.arquivo, cert.senha]);
   const certSituacao = c.situacaoDoCertificado(dataIso(cert.validade) || segredos.certificado?.validade, new Date());
+  const [gravando, setGravando] = useState(false);
+  /** grava a mudança no cofre; se falhar, avisa (o cofre.mudar lança o erro para quem importa em lote parar) */
+  async function gravar(parte: Parte, mudanca: (atuais: c.SegredosDaEmpresa) => c.SegredosDaEmpresa) {
+    if (gravando) return;
+    setGravando(true);
+    try {
+      const novo = await cofre.mudar(empresa, codigoDaEmpresa, mudanca);
+      if (novo) seguir(novo, [parte]);
+    } catch (e) {
+      toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setGravando(false);
+    }
+  }
   return {
+    ocupado: cofre.ocupado || gravando,
     aberto,
     carregado,
     gov, setGov,
@@ -105,20 +120,17 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
       const codigo = simples.codigo.replace(/\s/g, '');
       const cpf = simples.cpf.replace(/\D/g, '');
       const parte = codigo ? { codigo, ...(cpf ? { cpf } : {}), ...(simples.obs.trim() ? { obs: simples.obs.trim() } : {}) } : undefined;
-      const novo = await cofre.mudar(empresa, codigoDaEmpresa, atuais => ({ ...atuais, simples: parte }));
-      if (novo) seguir(novo, ['simples']);
+      await gravar('simples', atuais => ({ ...atuais, simples: parte }));
     },
     async salvarGov() {
       const parte = gov.login || gov.senha ? { login: gov.login.trim(), senha: gov.senha, ...(gov.obs.trim() ? { obs: gov.obs.trim() } : {}) } : undefined;
-      const novo = await cofre.mudar(empresa, codigo, atuais => ({ ...atuais, gov: parte }));
-      if (novo) seguir(novo, ['gov']);
+      await gravar('gov', atuais => ({ ...atuais, gov: parte }));
     },
     async salvarCert() {
       if (!cert.arquivo && segredos.certificado?.arquivo && !podeExcluirCert) { toast('Só o Diretor exclui o certificado.'); return; }
       const validade = dataIso(cert.validade);
       const parte = cert.arquivo ? { nomeArquivo: cert.nomeArquivo, arquivo: cert.arquivo, senha: cert.senha, validade, ...(cert.titular ? { titular: cert.titular } : {}), ...(cert.obs.trim() ? { obs: cert.obs.trim() } : {}) } : undefined;
-      const novo = await cofre.mudar(empresa, codigo, atuais => ({ ...atuais, certificado: parte }));
-      if (novo) seguir(novo, ['cert']);
+      await gravar('cert', atuais => ({ ...atuais, certificado: parte }));
     },
     /** exclui o certificado do cofre, com a confirmação (Vitor, 07/10/2026); a senha gov.br fica */
     podeExcluirCert,
@@ -129,8 +141,7 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
       // depois da janela: relido na hora de gravar (o que chegou com ela aberta fica)
-      const novo = await cofre.mudar(empresa, codigo, atuais => ({ ...atuais, certificado: undefined }));
-      if (novo) seguir(novo, ['cert']);
+      await gravar('cert', atuais => ({ ...atuais, certificado: undefined }));
     },
     /** o .pfx de volta, para baixar */
     arquivoParaBaixar(): { nome: string; dados: Uint8Array<ArrayBuffer> } | null {

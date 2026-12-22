@@ -89,7 +89,11 @@ export function useJanelaDaEntrega(e: Entrega, nome: string, clienteId: string |
           else await navigator.share({ text: texto });
         } else if (navigator.share) await navigator.share({ text: texto });
         else window.open(url, '_blank');
-      } catch { window.open(url, '_blank'); }
+      } catch (err) {
+        // AbortError: a pessoa fechou o compartilhamento
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        window.open(url, '_blank');
+      }
     },
     async excluir() {
       const sim = await retorno.modal({

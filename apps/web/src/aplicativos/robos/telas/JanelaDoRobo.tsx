@@ -242,6 +242,7 @@ function Configuracoes({ central, s, maquina, acoes }: { central: Central; s: r.
   const pausar = r.acaoPorId(s.pausa ? 'retomar' : 'pausar')!;
   return (
     <div>
+      {acoes.erro && !acoes.pendente && <p className="cr-erro-linha" role="alert" style={{ marginBottom: 16 }}>{acoes.erro}</p>}
       {s.robo.pausavel && (
         <section className="cr-secao">
           <div className="cr-acao">

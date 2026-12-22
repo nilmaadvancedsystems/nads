@@ -6,8 +6,8 @@
 // escritório). Com a regra do IBS/CBS não validada, o PDF sai RASCUNHO e nunca vai ao cliente.
 import { formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
-import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas, type ResumoDoRelatorio } from '../../../dados/envioPgdas';
+import { useEffect, useRef, useState } from 'react';
+import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas, type ResultadoDoEnvio, type ResumoDoRelatorio } from '../../../dados/envioPgdas';
 import { dadosDaEmpresaNoEntregas } from '../../../dados/fonte';
 import { useEnvioPgdas, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { desenharRelatorioPgdas } from '../partes/relatorioPgdasPdf';
@@ -47,6 +47,14 @@ export function nomeDoRelatorio(e: Pick<ExtratoLido, 'periodo' | 'empresa'>): st
   return 'Resumo do Simples ' + e.periodo.replace('/', '-') + ' - ' + limpo + '.pdf';
 }
 
+/** a chave do resultado no lote (a do robô): <código>_<AAAA-MM> */
+export const chaveDoEnvio = (e: Pick<ExtratoLido, 'codigo' | 'periodo'>) => e.codigo + '_' + periodoIso(e.periodo);
+
+/** os extratos do lote que já chegaram ao cliente; o que deu erro ou foi só ao escritório (teste) ainda pode ir */
+export function idsQueForamAoCliente(resultados: readonly Pick<ResultadoDoEnvio, 'chave' | 'status' | 'teste'>[], idsDoLote: ReadonlyMap<string, readonly string[]>): string[] {
+  return resultados.filter(r => r.status === 'enviado' && !r.teste).flatMap(r => idsDoLote.get(r.chave) ?? []);
+}
+
 export function useExtratosPgdas() {
   const tarefas = useRepo();
   const cadastros = useTodosOsCadastros();
@@ -56,11 +64,19 @@ export function useExtratosPgdas() {
   const [lendo, setLendo] = useState<{ feitos: number; total: number } | null>(null);
   // o envio: o lote que o robô está disparando, ao vivo
   const [loteId, setLoteId] = useState('');
-  const [lote, setLote] = useState<LotePgdas | null>(null);
+  // undefined = o pedido foi feito e o primeiro retrato do lote ainda não chegou; null = sem lote (ou não deu para ler)
+  const [lote, setLote] = useState<LotePgdas | null | undefined>(null);
+  // os extratos da lista que foram em cada chave do lote, e os que já chegaram ao cliente: não vão outra vez num lote novo
+  const idsDoLote = useRef<ReadonlyMap<string, readonly string[]>>(new Map());
+  const [enviados, setEnviados] = useState<ReadonlySet<string>>(new Set());
   const [enviando, setEnviando] = useState(false);
   useEffect(() => {
     if (!loteId) return undefined;
-    return envio.acompanhar(loteId, setLote);
+    return envio.acompanhar(loteId, l => {
+      setLote(l);
+      const foram = l ? idsQueForamAoCliente(l.resultados, idsDoLote.current) : [];
+      if (foram.length) setEnviados(antes => (foram.every(id => antes.has(id)) ? antes : new Set([...antes, ...foram])));
+    });
   }, [loteId, envio]);
 
   // o CNPJ de cada cliente: o do cadastro do Entregas (todos os clientes têm; 16/12/2026, a DORNAS não era achada só pelo
@@ -131,16 +147,18 @@ export function useExtratosPgdas() {
     const c = clienteDoCnpj(x.cnpj);
     return { ...x, codigo: c?.codigo ?? 0, clienteNome: c?.nome ?? '', email: c?.email ?? '' };
   });
-  /** os que podem ir: com o PDF pronto e o cliente achado pelo CNPJ (o robô precisa do código) */
-  const paraEnviar = comCliente.filter(x => x.pdf && x.codigo > 0);
-  const andando = !!lote && ['enviando', 'disparar', 'disparando'].includes(lote.status);
+  /** os que podem ir: com o PDF pronto, o cliente achado pelo CNPJ (o robô precisa do código) e que ainda não foram */
+  const paraEnviar = comCliente.filter(x => x.pdf && x.codigo > 0 && !enviados.has(x.id));
+  const andando = lote === undefined || (!!lote && ['enviando', 'disparar', 'disparando'].includes(lote.status));
 
   return {
     lista: comCliente,
     lendo,
     paraEnviar: paraEnviar.length,
+    /** os extratos (pelo id) que já chegaram ao cliente */
+    enviados,
     /** o lote em andamento ou terminado (null = nenhum) */
-    lote,
+    lote: lote ?? null,
     enviando: enviando || andando,
     emailDoTeste: EMAIL_DO_TESTE,
     // liberado para os clientes em 18/12/2026 (robo/lote-pgdas.js, LIBERADO_PARA_CLIENTES)
@@ -157,7 +175,12 @@ export function useExtratosPgdas() {
       setEnviando(true);
       try {
         const itens: ItemParaEnviar[] = paraEnviar.map(x => ({ codigo: x.codigo, empresa: x.clienteNome || x.empresa, cnpj: x.cnpj, periodo: periodoIso(x.periodo), nome: nomeDoRelatorio(x), rascunho: x.rascunho, pdf: x.pdf as Uint8Array, resumo: x.resumo as ResumoDoRelatorio }));
-        setLoteId(await envio.enviar(itens, () => undefined));
+        const ids = new Map<string, string[]>();
+        for (const x of paraEnviar) ids.set(chaveDoEnvio(x), [...(ids.get(chaveDoEnvio(x)) ?? []), x.id]);
+        const id = await envio.enviar(itens, () => undefined);
+        idsDoLote.current = ids;
+        setLote(undefined);
+        setLoteId(id);
         toast('Pedido enviado ao robô.');
       } catch (e) { toast('Não consegui enviar: ' + (e instanceof Error ? e.message : String(e))); } finally { setEnviando(false); }
     },

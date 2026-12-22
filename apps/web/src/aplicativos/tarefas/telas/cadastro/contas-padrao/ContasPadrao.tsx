@@ -18,7 +18,7 @@ function Campo({ vm, c, lista }: { vm: Vm; c: CampoPadrao; lista: string }) {
       <span className="cad-campo-rotulo">{c.rotulo}{vm.paraQue[c.id] && <Dica texto={vm.paraQue[c.id]} />}</span>
       <input type="text" inputMode="numeric" list={c.doPlano ? lista : undefined} value={texto} placeholder="automático"
         onChange={e => setTexto(e.target.value)} onBlur={gravar}
-        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); gravar(); } if (e.key === 'Escape') setTexto(c.valor); }} />
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); gravar(); } if (e.key === 'Escape' && texto !== c.valor) { e.preventDefault(); setTexto(c.valor); } }} />
       <span className={'hint cad-dica' + (c.aviso ? ' cad-dica-aviso' : '')}>
         {c.aviso || (c.valor ? (c.nome || '') : 'Vazio: ' + c.seVazio + '.')}
       </span>

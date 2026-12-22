@@ -19,6 +19,7 @@ export function useContasGov() {
   // a conta nova, digitada à mão (07/10/2026: "coloca um botão de adicionar senha gov")
   const [nova, setNova] = useState<{ nome: string; cpf: string; senha: string; obs: string } | null>(null);
   const [guardandoNova, setGuardandoNova] = useState(false);
+  const [salvandoConta, setSalvandoConta] = useState(false);
   const q = busca.trim().toLowerCase();
   const contas = cofre.contasGov.filter(x => !q || x.nome.toLowerCase().includes(q)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const daAberta = aberta ? cofre.contasGov.find(x => x.id === aberta) || null : null;
@@ -60,7 +61,14 @@ export function useContasGov() {
     conta, setConta,
     abrir: (id: string) => { if (cofre.bloqueio) { toast(cofre.bloqueio); return; } setAberta(id); },
     fechar: () => setAberta(null),
-    async salvarConta() { if (aberta && conta) await cofre.salvarConta(aberta, conta); },
+    salvandoConta,
+    async salvarConta() {
+      if (!aberta || !conta || salvandoConta) return;
+      setSalvandoConta(true);
+      try { await cofre.salvarConta(aberta, conta); }
+      catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
+      finally { setSalvandoConta(false); }
+    },
     nova, setNova,
     guardandoNova,
     adicionar: () => setNova({ nome: '', cpf: '', senha: '', obs: '' }),

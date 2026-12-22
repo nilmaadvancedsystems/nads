@@ -47,11 +47,11 @@ function Janela({ titulo, fechar, children, pe }: { titulo: string; fechar: () =
 export function JanelaDeRemarcar({ id, titulo, quando, podeCancelar, vm, fechar }: { id: string; titulo: string; quando: string; podeCancelar: boolean; vm: Vm; fechar: () => void }) {
   const [nova, setNova] = useState({ data: '', hora: '' });
   const [cancelando, setCancelando] = useState(false);
+  const separado = useNovidade('notificacoes-no-perfil');
   const novaData = dataDoCampo(nova.data, nova.hora);
   // cancelar pergunta se quer anexar um arquivo (24/11/2026): a mesma janela do Finalizar
   const x = vm.lista.find(y => y.id === id);
   if (cancelando && x) return <JanelaDeEncerrar x={x} modo="cancelar" vm={vm} fechar={fechar} />;
-  const separado = useNovidade('notificacoes-no-perfil');
   return (
     <Janela titulo="Não vai dar?" fechar={fechar}
       pe={<>
@@ -86,9 +86,15 @@ export function JanelaDeEncerrar({ x, modo, vm, fechar }: { x: Item; modo: 'fina
   const cancelar = modo === 'cancelar';
   async function confirmar() {
     setIndo(true);
-    for (const qual of ['problema', 'solucao'] as const) { const f = arquivos[qual]; if (f) await vm.anexar(x.id, qual, f); }
-    await (cancelar ? vm.cancelar(x.id) : vm.finalizar(x.id));
-    fechar();
+    for (const qual of ['problema', 'solucao'] as const) {
+      const f = arquivos[qual];
+      if (!f) continue;
+      if (!await vm.anexar(x.id, qual, f)) { setIndo(false); return; }
+      // o que já subiu sai do estado, para não mandar de novo ao repetir
+      setArquivos(a => ({ ...a, [qual]: undefined }));
+    }
+    const foi = await (cancelar ? vm.cancelar(x.id) : vm.finalizar(x.id));
+    if (foi) fechar(); else setIndo(false);
   }
   const escolher = (qual: 'problema' | 'solucao', rotulo: string) => {
     const novo = arquivos[qual];
@@ -193,14 +199,15 @@ function NovaReuniao({ vm, fechar }: { vm: Vm; fechar: () => void }) {
   // pedir a confirmação de presença (Vitor, 18/11/2026: "uma opcao de marcar, de confirmar presenca"; "coloca no modo desenvolvedor,
   // essa funcao de fazer disparar no calendario, para eu testar"; publicada para todos)
   const [pedirPresenca, setPedirPresenca] = useState(false);
+  const [indo, setIndo] = useState(false);
   const pedido = { titulo, pauta, link: tipo === 'live' ? link : '', quando: dataDoCampo(data, hora), participantes, tipo, duracao, pedirPresenca };
   const problema = vm.problemaDoPedido(pedido);
-  const enviar = async () => { if (!problema && await vm.pedir(pedido)) fechar(); };
+  const enviar = async () => { if (problema || indo) return; setIndo(true); if (await vm.pedir(pedido)) fechar(); else setIndo(false); };
   const alternar = (p: Pessoa) => setParticipantes(x => (x.some(y => y.uid === p.uid) ? x.filter(y => y.uid !== p.uid) : [...x, p]));
   return (
     <Janela titulo={direta ? 'Marcar reunião' : 'Solicitar reunião'} fechar={fechar}
       pe={<><span className="tarefas-barra-espaco" /><button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-        <button type="button" className="btn btn-primary" disabled={!!problema} title={problema || undefined} onClick={() => void enviar()}><Icone nome={direta ? 'check' : 'envelope'} />{direta ? 'Marcar' : 'Solicitar'}</button></>}>
+        <button type="button" className="btn btn-primary" disabled={!!problema || indo} title={problema || undefined} onClick={() => void enviar()}><Icone nome={direta ? 'check' : 'envelope'} />{direta ? 'Marcar' : 'Solicitar'}</button></>}>
       <p className="registro-dica"><Icone nome="lampada" />{direta ? 'Marcada por você, a reunião já aparece para todos.' : 'Solicite a reunião com seus colegas preenchendo os dados abaixo.'}</p>
       <input className="tdl-janela-titulo" type="text" value={titulo} autoFocus maxLength={tarefas.MAIOR_TITULO_DO_COMUNICADO} placeholder="O assunto da reunião" aria-label="O assunto da reunião" onChange={e => setTitulo(e.target.value)} />
       <div className="registro-props">
@@ -435,6 +442,9 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
   const [nova, setNova] = useState({ data: '', hora: '' });
   const [comentario, setComentario] = useState('');
   const [recusando, setRecusando] = useState(false);
+  const [comentando, setComentando] = useState(false);
+  // o texto só sai do campo depois de gravado
+  const comentar = async () => { setComentando(true); const foi = await vm.comentar(x.id, comentario); setComentando(false); if (foi) setComentario(''); };
   const pode = (a: tarefas.reunioes.AcaoDaReuniao) => x.acoes.includes(a);
   const presenca = (p: Pessoa) => { const r = x.presencas.find(y => y.uid === p.uid); return r ? (r.vai ? ' · vai' : ' · não vai') : ' · sem resposta'; };
   return (
@@ -535,8 +545,8 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
         )}
         {pode('comentar') && (
           <div className="ini-reuniao-linha">
-            <textarea rows={2} value={comentario} maxLength={tarefas.reunioes.MAIOR_COMENTARIO} placeholder="O que achou da reunião (ou algum comentário a mais)" aria-label="O seu comentário" onChange={e => setComentario(e.target.value)} />
-            <button type="button" className="btn btn-primary" disabled={!comentario.trim()} onClick={() => { void vm.comentar(x.id, comentario); setComentario(''); }}><Icone nome="mensagem" />Comentar</button>
+            <textarea rows={2} value={comentario} maxLength={tarefas.reunioes.MAIOR_COMENTARIO} placeholder="O que achou da reunião (ou algum comentário a mais)" aria-label="O seu comentário" disabled={comentando} onChange={e => setComentario(e.target.value)} />
+            <button type="button" className="btn btn-primary" disabled={!comentario.trim() || comentando} onClick={() => void comentar()}><Icone nome="mensagem" />Comentar</button>
           </div>
         )}
         {pode('encerrar') && (
@@ -557,10 +567,12 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
 function ConfirmarRecusa({ x, vm, fechar }: { x: Item; vm: Vm; fechar: () => void }) {
   const [justificativa, setJustificativa] = useState('');
   const problema = vm.problemaDaRecusa(justificativa);
+  const [indo, setIndo] = useState(false);
+  const recusar = async () => { setIndo(true); if (await vm.decidir(x.id, false, justificativa)) fechar(); else setIndo(false); };
   return (
     <Janela titulo="Recusar a reunião" fechar={fechar}
       pe={<><span className="tarefas-barra-espaco" /><button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-        <button type="button" className="btn btn-danger" disabled={!!problema} title={problema || undefined} onClick={() => { void vm.decidir(x.id, false, justificativa); fechar(); }}><Icone nome="x" />Recusar a reunião</button></>}>
+        <button type="button" className="btn btn-danger" disabled={!!problema || indo} title={problema || undefined} onClick={() => void recusar()}><Icone nome="x" />Recusar a reunião</button></>}>
       <p className="registro-dica"><Icone nome="lampada" />Recusar "{x.titulo}", pedida por {x.criadaPor.nome}? A justificativa aparece para quem pediu.</p>
       <div className="field">
         <label htmlFor="ini-recusa">Justificativa</label>

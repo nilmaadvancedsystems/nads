@@ -32,7 +32,8 @@ export function useMaisNoCelular() {
     avisosLigados: avisos.permissao === 'sim',
     noApp: ehApp(),
     versao: VERSAO_SISTEMA,
-    abrirMeta: () => janelas.abrir({ tipo: 'meta' }),
+    // a meta: só o admin define (a regra do banco, config/metas, e o botão do Painel do site)
+    abrirMeta: !!operador?.admin || !!u?.papeis.includes('admin') ? () => janelas.abrir({ tipo: 'meta' }) : null,
     // os honorários do mês: como no entregas.html, só o admin e o office boy
     abrirHonorarios: !!operador?.admin || !!u?.papeis.some(p => p === 'admin' || p === 'office_boy') ? () => navegar('/app/honorarios') : null,
     sair: () => escolher(null),

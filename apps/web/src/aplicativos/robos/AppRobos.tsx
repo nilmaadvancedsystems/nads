@@ -26,7 +26,7 @@ function SoComAcesso({ children, soDesenvolvedor }: { children: ReactNode; soDes
   // dentro do nads, só quem entrou com o papel Desenvolvedor (09/12/2026); os outros voltam para a Tarefas
   if (soDesenvolvedor && !eu?.desenvolvedor) return <Navigate to="/tarefas" replace />;
   if (!permissao) return null;
-  if (!r.temAcesso(permissao)) return <SoParaAdmin nome={operador.nome} rotuloSair={comLogin ? 'Sair da conta' : 'Trocar de pessoa'} sair={() => escolher(null)} />;
+  if (!r.temAcesso(permissao)) return <SoParaAdmin titulo="Sem acesso à Central dos robôs" texto="Só entra quem é administrador ou recebeu um papel na Central. Se precisar, peça ao administrador para liberar em Ajustes, Quem pode." nome={operador.nome}rotuloSair={comLogin ? 'Sair da conta' : 'Trocar de pessoa'} sair={() => escolher(null)} />;
   return <PermissaoContext.Provider value={permissao}>{children}</PermissaoContext.Provider>;
 }
 

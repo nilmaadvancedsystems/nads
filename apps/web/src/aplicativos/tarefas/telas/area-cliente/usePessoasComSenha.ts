@@ -62,7 +62,7 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
     podeMexer,
     carregando: !todas.carregada,
     erroDaLista: todas.erro ? (/permission|insufficient/i.test(todas.erro) ? 'O banco ainda não deixa ver as pessoas (falta publicar a regra nova).' : 'Não consegui ler as pessoas.') : '',
-    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'danger' : 'neutral', erro: p.erro })),
+    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'bad' : 'neutral', erro: p.erro })),
     nome, mudarNome: setNome, email, mudarEmail: setEmail, erro, gravando,
     adicionar: () => void adicionar(),
     tirar: (id: string, quem: string) => void tirar(id, quem),

@@ -84,8 +84,8 @@ function ResumoDoCadastro({ vm }: { vm: ReturnType<typeof useJanelaDaEmpresa> })
       <b>Cadastro {r.completos}/{r.itens.length}</b>
       <span className="fraco">Falta:</span>
       {faltam.map(i => (
-        <button key={i.id} type="button" className="cad-resumo-falta" onClick={() => { if (i.aba !== vm.aba) vm.irPara(i.aba); }}
-          title={i.aba !== vm.aba ? 'Abrir ' + i.rotulo : i.texto}>{i.rotulo}</button>
+        <button key={i.id} type="button" className="cad-resumo-falta" onClick={e => { if (i.aba !== vm.aba) vm.irPara(i.aba); else e.currentTarget.closest('.cad-janela')?.querySelector('[data-resumo="' + i.id + '"]')?.scrollIntoView({ block: 'center' }); }}
+          title={i.aba !== vm.aba ? 'Abrir ' + i.rotulo : 'Ir para ' + i.rotulo}>{i.rotulo}</button>
       ))}
     </div>
   );

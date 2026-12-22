@@ -32,6 +32,7 @@ export function useReleituraDosExtratos() {
   const [erro, setErro] = useState('');
   const [terminou, setTerminou] = useState(false);
   const cancelado = useRef(false);
+  const [parando, setParando] = useState(false);
 
   async function relerUma(nome: string, passo: (texto: string) => void): Promise<LinhaDaReleitura> {
     const repo = repoDoExtrator();
@@ -69,6 +70,7 @@ export function useReleituraDosExtratos() {
   async function relerTodas() {
     if (rodando) return;
     cancelado.current = false;
+    setParando(false);
     setRodando(true); setTerminou(false); setErro(''); setLinhas([]);
     try {
       const nomes = (await empresasComExtrato()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -89,6 +91,7 @@ export function useReleituraDosExtratos() {
     }
     setAndamento(null);
     setRodando(false);
+    setParando(false);
     setTerminou(true);
   }
 
@@ -108,6 +111,7 @@ export function useReleituraDosExtratos() {
       erros: soma(l => l.erros.length),
     },
     relerTodas: () => { void relerTodas(); },
-    parar: () => { cancelado.current = true; },
+    parando,
+    parar: () => { cancelado.current = true; setParando(true); },
   };
 }

@@ -20,7 +20,7 @@ import { gravacaoDoResumo } from './fechamentoDaTela';
 export type FiltroDasLinhas = 'todas' | 'revisar' | 'conciliadas' | 'fora';
 
 export const ROTULO_SITUACAO: Record<lt.SituacaoDaLinha, string> = {
-  conciliada: 'Conciliada', sugerida: 'Sugerida', pendente: 'Sem conta', ignorada: 'Fora', 'no-razao': 'No razão',
+  conciliada: 'Conciliada', sugerida: 'Sugerida', pendente: 'Pendente', ignorada: 'Fora', 'no-razao': 'No razão',
 };
 export const ROTULO_ORIGEM: Record<lt.OrigemDaConta, string> = {
   pessoa: 'Escolhida na linha', regra: 'Pela regra', lembrada: 'Aprendida do favorecido', razao: 'Sugerida pelo razão (confirme)',
@@ -251,11 +251,14 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const APLICACAO = 'Aplicação automática';
   const regrasDaAplicacao = cfg.config.regras.filter(r => r.banco === banco.id && (r.descricao || '').startsWith(APLICACAO));
   const contaDaAplicacao = regrasDaAplicacao[0]?.conta || '';
-  function definirAplicacao(digitada: string) {
+  /** false só quando a pessoa cancela a retirada das regras */
+  async function definirAplicacao(digitada: string): Promise<boolean> {
     const conta = digitada.replace(/\D/g, '');
-    if (conta === contaDaAplicacao) return;
+    if (conta === contaDaAplicacao) return true;
     const p = conta ? problemaDaContraPartida(conta) : null;
-    if (p) { aviso({ tom: 'erro', titulo: 'Conta não aceita', texto: p }); return; }
+    if (p) { aviso({ tom: 'erro', titulo: 'Conta não aceita', texto: p }); return true; }
+    if (!conta && regrasDaAplicacao.length && !(await confirmarApagar('Tirar a aplicação automática?',
+      'As duas regras (aplicação e resgate) de ' + banco.nome + ' saem, e essas linhas deixam de ir sozinhas para a conta ' + contaDaAplicacao + '.', 'Tirar'))) return false;
     let c = lt.excluirRegras(configAgora(), regrasDaAplicacao.map(r => r.id));
     if (conta) {
       const base = { tipo: 'historico' as const, banco: banco.id, conta, comHistoricoDoExtrato: false, codHistorico: '' };
@@ -264,6 +267,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     }
     salvarConfig(c);
     aviso({ tom: 'ok', titulo: conta ? 'Aplicação automática' : 'Aplicação tirada', texto: conta ? 'Aplicações e resgates de ' + banco.nome + ' vão para a conta ' + conta + '.' : 'As duas regras da aplicação saíram.' });
+    return true;
   }
   const agora = () => new Date();
 
@@ -791,7 +795,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   useEffect(() => { setDesfazivel(null); }, [banco.id, nome]);
 
   return {
-    empresa, competencia, pronto, quem,
+    empresa, competencia, pronto, quem, /** dentro do minimum: a saída é para o SCI */ noSci,
     comprovantes: comprovantes || [], guardarComprovantes,
     /** o comprovante de outro mês ou banco (18/12/2026): onde casaria, levar, devolver e o Desfazer */
     lugar,

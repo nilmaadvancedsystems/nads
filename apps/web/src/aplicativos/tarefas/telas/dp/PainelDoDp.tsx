@@ -139,7 +139,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
             <section className="card cert-dash-bloco">
               <div className="card-head"><h3>Situação do mês</h3></div>
               <RoscaComLegenda fatias={ORDEM_DASH.map(s => ({ id: s, rotulo: ROTULO_DASH[s], valor: vm.dash.contagem[s], tom: TOM_DASH[s] }))}
-                total={vm.numeros[0].valor} subtitulo="clientes" ativa={null} onEscolher={() => undefined} />
+                total={vm.numeros[0].valor} subtitulo="clientes" ativa={null} />
               {/* na mesma caixa (Vitor, 28/10/2026: "aprimore, mas sem criar outra box"): o quanto do mês já foi, só de quem tem movimento */}
               {(() => {
                 const k = vm.dash.contagem;

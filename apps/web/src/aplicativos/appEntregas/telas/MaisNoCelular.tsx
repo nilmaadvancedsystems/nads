@@ -26,11 +26,11 @@ export function MaisNoCelular() {
           <span className="appx-linha-texto"><b>Honorários</b><small>quem já recebeu o honorário do mês e quem falta</small></span>
           <Icone nome="chevronRight" />
         </button></li>}
-        <li><button type="button" onClick={vm.abrirMeta}>
+        {vm.abrirMeta && <li><button type="button" onClick={vm.abrirMeta}>
           <span className="appx-feita-icone neutro"><Icone nome="alvo" /></span>
-          <span className="appx-linha-texto"><b>Meta do mês</b><small>quantas entregas a equipe fez e quanto falta</small></span>
+          <span className="appx-linha-texto"><b>Meta do mês</b><small>quantas entregas cada pessoa deve fazer no mês</small></span>
           <Icone nome="chevronRight" />
-        </button></li>
+        </button></li>}
       </ul>
 
       <ul className="appx-cartao appx-lista-cartao">

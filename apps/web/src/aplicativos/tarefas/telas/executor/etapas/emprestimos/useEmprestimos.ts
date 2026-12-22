@@ -189,7 +189,15 @@ export function useEmprestimos() {
     importar: (fs: File[]) => { void importar(fs); },
     /** o Diário dos empréstimos: preenche a Importação (as contas do tipo), e o efeito acima põe na lista */
     usarDiario: () => { contabil.usarDiarioDoTipo('emprestimo', 'Empréstimos e financiamentos'); },
-    tirar: (id: number) => setRazoes(l => l.filter(x => x.id !== id)),
+    tirar: (id: number) => {
+      const x = razoes.find(z => z.id === id);
+      // o que veio da Importação sai de lá também, senão volta ao reabrir a etapa
+      if (x) for (const y of daImportacao.filter(y => y.arquivo === x.arquivo && y.razao.lancamentos.length === x.r.lancamentos.length && y.razao.saldoFinal === x.r.saldoFinal)) {
+        contabil.tirarRazao(y.conta);
+        vistos.current.delete(y.conta + '|' + y.arquivo);
+      }
+      setRazoes(l => l.filter(z => z.id !== id));
+    },
     escolherBanco: (id: number, banco: string) => {
       const x = razoes.find(z => z.id === id);
       // gravado no Cadastro: só o administrador troca

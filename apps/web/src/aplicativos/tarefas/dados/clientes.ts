@@ -41,16 +41,20 @@ function carregar(nome: string, mes: string, lado: cl.LadoDaConta = 'clientes'):
   return c;
 }
 
-function salvar(nome: string, mes: string, d: cl.DocClientes, lado: cl.LadoDaConta = 'clientes') {
+/** o documento novo, ou como sai do atual (para quem grava depois de esperar e não pode apagar o que foi marcado no meio) */
+type DocNovo = cl.DocClientes | ((atual: cl.DocClientes) => cl.DocClientes);
+
+function salvar(nome: string, mes: string, d: DocNovo, lado: cl.LadoDaConta = 'clientes') {
   const k = chave(nome, mes, lado);
   const c = carregar(nome, mes, lado);
   if (!c.chegou) return; // antes de chegar do banco, nunca grava
-  c.doc = d;
+  const novo = typeof d === 'function' ? d(c.doc) : d;
+  c.doc = novo;
   avisar();
   if (noBancoDo(lado, nome)) {
-    gravarMarcasNoBanco(formatos.slug(nome), mes, d).catch((e: Error) => aviso('Não deu para salvar os clientes na nuvem: ' + e.message));
+    gravarMarcasNoBanco(formatos.slug(nome), mes, novo).catch((e: Error) => aviso('Não deu para salvar os clientes na nuvem: ' + e.message));
   } else {
-    try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ ...lerLocal(), [k]: d })); } catch { /* só nesta tela */ }
+    try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ ...lerLocal(), [k]: novo })); } catch { /* só nesta tela */ }
   }
 }
 
@@ -62,7 +66,7 @@ export function useMarcasDoMes(nome: string, mes: string, onAviso?: (m: string) 
   useEffect(() => { if (onAviso) aviso = onAviso; }, [onAviso]);
   useSyncExternalStore(assinar, versao, versao);
   const c = mes ? carregar(nome, mes, lado) : { doc: { contas: {} }, chegou: true };
-  const gravar = useCallback((d: cl.DocClientes) => { if (mes) salvar(nome, mes, d, lado); }, [nome, mes, lado]);
+  const gravar = useCallback((d: DocNovo) => { if (mes) salvar(nome, mes, d, lado); }, [nome, mes, lado]);
   return { doc: c.doc, carregado: c.chegou, salvar: gravar };
 }
 

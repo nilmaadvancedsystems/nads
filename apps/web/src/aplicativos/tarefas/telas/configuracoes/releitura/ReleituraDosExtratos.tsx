@@ -31,7 +31,7 @@ function Conteudo() {
         {vm.semDrive && <Alerta titulo="Sem acesso ao Drive" texto="Entre com o login do Entregas (o mesmo do Buscar no Drive dos extratos) e volte aqui." />}
         <p>
           {vm.rodando
-            ? <button type="button" className="btn btn-outline" onClick={vm.parar}>Parar depois desta empresa</button>
+            ? <button type="button" className="btn btn-outline" disabled={vm.parando} onClick={vm.parar}>{vm.parando ? 'Parando…' : 'Parar depois desta empresa'}</button>
             : <button type="button" className="btn btn-primary" disabled={vm.semDrive} onClick={vm.relerTodas}>Reler todas as empresas</button>}
         </p>
         {vm.andamento && <p className="hint">Empresa {vm.andamento.feitas + 1} de {vm.andamento.total}: {vm.andamento.empresa} — {vm.andamento.passo}</p>}

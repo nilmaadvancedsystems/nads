@@ -15,7 +15,7 @@
 //
 // O lote do dia: uma vez por dia, depois das 8h, as empresas ativas sem a certidão ou com ela vencendo em até 10 dias (até
 // 15 por dia), só depois da primeira certidão que deu certo e não se o lote de ontem só deu erro. config/certidoes:
-// automatico false desliga; porDia muda o tamanho (até 60).
+// automatico false desliga; porDia muda o tamanho (até 60); reemitirCdt true refaz as estaduais de antes de 22/12/2026.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -96,6 +96,16 @@ function motivoParaNaoPedir({ algumaPronta, ontem }) {
   return '';
 }
 
+/**
+ * A reemissão das estaduais que eram só a tela (22/12/2026): com config/certidoes.reemitirCdt = true, a estadual sem a marca
+ * `baixada` conta como se não existisse, e entra no lote do dia no ritmo de sempre. Só depois da primeira baixada pelo botão
+ * (peça uma pela Central), e acaba sozinha: a nova sai com a marca. Desligada, devolve os resumos como estão.
+ */
+function resumosParaReemitir(resumos, ligado) {
+  if (ligado !== true || ![...resumos.values()].some(r => r.estadual && r.estadual.baixada)) return resumos;
+  return new Map([...resumos].map(([k, r]) => [k, r.estadual && !r.estadual.baixada ? Object.assign({}, r, { estadual: undefined }) : r]));
+}
+
 const quem = p => String(p.codigo) + ' ' + String(p.empresa || '').slice(0, 40);
 
 /** quanto tempo o robô espera alguém digitar o captcha (27/11/2026) */
@@ -165,6 +175,8 @@ async function atenderPedidos(o) {
         }
         throw Object.assign(new Error(r.erro), { final: !!r.final });
       }
+      // a tela da CDT traz a validade e o CNPJ, e passava por certidão (22/12/2026)
+      if (eTelaDaCdt(r.texto)) throw new Error('veio a tela "CDT emitida" no lugar da certidão');
       const c = org.ler(P)(r.texto);
       if (!c) throw new Error('a página aberta não é a certidão · tela: ' + String(r.texto || '').replace(/\s+/g, ' ').slice(0, 400));
       if (c.cnpj && c.cnpj.slice(0, 8) !== String(p.cnpj).slice(0, 8)) throw Object.assign(new Error('a certidão é de outro CNPJ (' + c.cnpj + ')'), { final: true });
@@ -174,6 +186,7 @@ async function atenderPedidos(o) {
       try { arquivo = await o.gravarPdf(p, P.nomeDoPdfDaCertidao(Object.assign({ orgao: p.orgao }, c)), bytes); }
       catch (err) { o.log('Certidões: o PDF de', quem(p), 'não foi para o Drive -', err.message); }
       const resumo = { numero: c.numero, emitidaEm: c.emitidaEm, vence: c.vence, chave: c.chave, negativa: c.negativa, consultadoEm: new Date(agora()).toISOString() };
+      if (p.orgao === 'estadual') resumo.baixada = true;   // o PDF do botão, e não a tela (ver resumosParaReemitir)
       await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.chave]: resumo, [org.semCadastro]: '', [p.orgao + 'Impedimento']: '' });
       await it.ref.update({ status: 'pronto', fimEm: new Date(agora()).toISOString(), erro: '', resultado: Object.assign({ arquivo }, resumo) });
       painel.atividade(ROBO, org.nome + ' de ' + quem(p) + (c.negativa ? '' : ' (POSITIVA)'), 'vence em ' + (c.vence || '?').split('-').reverse().join('/'));
@@ -498,6 +511,86 @@ async function relerRegrasDoChrome(browser) {
 let regraDoCertificado = 'ainda não conferida';
 const SEFMG_PADRAO = 'https://[*.]fazenda.mg.gov.br';
 
+// 22/12/2026: a CDT emitida é uma TELA com o botão "BAIXAR CERTIDÃO"; de 27/11 a 05/12 o robô salvou essa tela (page.pdf) como se
+// fosse a certidão, em 110 empresas. Agora clica no botão e pega o PDF; sem o PDF é erro, a tela nunca é salva.
+const eTelaDaCdt = t => /CDT\s+EMITIDA/i.test(String(t || '')) && /BAIXAR\s+CERTID/i.test(String(t || ''));
+const ePdf = b => !!b && b.length > 5 && Buffer.from(b.slice(0, 5)).toString('latin1') === '%PDF-';
+/** Na página: guarda em window.__nadsPdf (base64) o PDF que ela montar (blob) ou mandar abrir/baixar (link, janela nova). */
+async function vigiarOPdf(page) {
+  await page.evaluate(() => {
+    if (window.__nadsVigia) return;
+    window.__nadsVigia = true; window.__nadsPdf = window.__nadsPdf || ''; window.__nadsAbriu = [];
+    const guardar = blob => {
+      const l = new FileReader();
+      l.onload = () => { const s = String(l.result), b = s.slice(s.indexOf(',') + 1); if (b.startsWith('JVBERi0')) window.__nadsPdf = b; };
+      l.readAsDataURL(blob);
+    };
+    const buscar = u => { fetch(u, { credentials: 'include' }).then(r => r.blob()).then(guardar).catch(() => { if (/^https?:/i.test(u)) window.__nadsAbriu.push(u); }); };
+    const criar = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = o => { if (o instanceof Blob) guardar(o); return criar(o); };
+    window.open = u => { if (u) buscar(new URL(String(u), location.href).href); return null; };
+    const eArquivo = a => a.href && (a.hasAttribute('download') || /^(blob|data):/i.test(a.href) || /\.pdf(\?|$)/i.test(a.href) || a.target === '_blank');
+    const clicar = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (eArquivo(this)) buscar(this.href); else clicar.call(this); };
+    document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a'); if (a && eArquivo(a)) { e.preventDefault(); buscar(a.href); } }, true);
+  }).catch(() => {});
+}
+/** O PDF que o Chrome baixou sozinho depois de `desde`: só o que é a CDT deste CNPJ (a pasta é a do robô do FGTS). Tira de lá. */
+async function cdtNaPasta(pasta, desde, cnpj) {
+  let nomes = [];
+  try { nomes = fs.readdirSync(pasta); } catch (_) { return null; }
+  for (const n of nomes) {
+    if (!/\.pdf$/i.test(n)) continue;
+    const arq = path.join(pasta, n);
+    try {
+      if (fs.statSync(arq).mtimeMs < desde) continue;
+      const b = fs.readFileSync(arq), P = core();
+      const c = ePdf(b) && P.certidaoEstadualDoTexto(P.textoDoPdf(await P.itensDoPdf(new Uint8Array(b))));
+      if (!c || c.cnpj !== String(cnpj)) continue;
+      fs.unlinkSync(arq);
+      return b;
+    } catch (_) { /* ainda baixando, ou de outro robô */ }
+  }
+  return null;
+}
+/**
+ * Espera a certidão depois do "emitir": na tela "CDT emitida", clica em "BAIXAR CERTIDÃO" (uma vez) e devolve o PDF, ou null.
+ * o.pelaRede() = o PDF que veio como resposta; o.pelaPasta() = o que o Chrome baixou sozinho; o.aCada() = lê os avisos.
+ */
+async function esperarOPdfDaCdt(page, o) {
+  const dormir = o.dormir || dormirPadrao;
+  let clicou = false;
+  for (let i = 0; i < (o.voltas || 60); i++) {
+    await dormir(o.passoMs || 1000);
+    if (o.aCada) await o.aCada();
+    const daRede = o.pelaRede && o.pelaRede();
+    if (ePdf(daRede)) return { pdf: daRede, clicou };
+    const b64 = await page.evaluate(() => window.__nadsPdf || '').catch(() => '');
+    if (b64) return { pdf: Buffer.from(b64, 'base64'), clicou };
+    const daPasta = clicou && o.pelaPasta ? await o.pelaPasta() : null;
+    if (ePdf(daPasta)) return { pdf: daPasta, clicou };
+    // o endereço de outro site, que a página não deixou ler: abre na própria aba
+    const url = await page.evaluate(() => (window.__nadsAbriu || []).shift() || '').catch(() => '');
+    if (url) {
+      const r = await page.goto(url, { waitUntil: 'networkidle0', timeout: 60000 }).catch(() => null);
+      const corpo = r && /pdf/i.test(r.headers()['content-type'] || '') ? await r.buffer().catch(() => null) : null;
+      if (ePdf(corpo)) return { pdf: Buffer.from(corpo), clicou };
+      continue;
+    }
+    if (!clicou && eTelaDaCdt(await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => ''))) {
+      await vigiarOPdf(page);
+      clicou = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit], span, div')]
+          .filter(x => x.getBoundingClientRect().width > 0 && /^\s*BAIXAR\s+CERTID.O\s*$/i.test(x.innerText || x.value || ''));
+        if (!b.length) return false;
+        (b[0].closest('button, a, [role=button]') || b[b.length - 1]).click();
+        return true;
+      }).catch(() => false);
+    }
+  }
+  return { pdf: null, clicou };
+}
+
 function criarPortalEstadualMG(log) {
   let browser = null;
   return {
@@ -558,7 +651,7 @@ function criarPortalEstadualMG(log) {
         await page.click('[data-nads-cnpj="1"]', { clickCount: 3 }).catch(() => {});
         await page.keyboard.press('Backspace');
         await page.keyboard.type(cnpj, { delay: 60 });
-        await page.evaluate(() => { window.__nadsAbriu = []; window.open = u => { window.__nadsAbriu.push(String(u)); return null; }; });
+        await vigiarOPdf(page);
         const clicou = await page.evaluate(() => {
           const b = [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => x.getBoundingClientRect().width > 0 && /emitir|gerar|consultar|pesquisar|solicitar/i.test((x.innerText || x.value || '').trim()));
           if (!b) return false;
@@ -566,27 +659,23 @@ function criarPortalEstadualMG(log) {
           return true;
         }).catch(() => false);
         if (!clicou) return { erro: 'não achei o botão de emitir na CDT · tela: ' + await tela() };
-        for (let i = 0; i < 60 && !pdf; i++) {
-          await dormirPadrao(1000);
-          await lerAvisosDaTela();
-          const url = await page.evaluate(() => (window.__nadsAbriu || [])[0] || '').catch(() => '');
-          if (url) { const r = await page.goto(url, { waitUntil: 'networkidle0', timeout: 60000 }).catch(() => null); if (r && /pdf/i.test(r.headers()['content-type'] || '')) pdf = Buffer.from(await r.buffer()); break; }
-        }
-        // o texto da certidão: do PDF (pelo pdf.js do robô) ou da página
-        let texto = '';
-        if (pdf) { const P = core(); try { texto = P.textoDoPdf(await P.itensDoPdf(new Uint8Array(pdf))); } catch (_) { texto = ''; } }
+        const inicio = Date.now();
+        const e = await esperarOPdfDaCdt(page, { aCada: lerAvisosDaTela, pelaRede: () => pdf, pelaPasta: () => cdtNaPasta(require('./fgts-chrome').BAIXADOS, inicio, cnpj) });
+        pdf = e.pdf;
         if (!pdf) {
-          texto = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
-          // o menu da CDT ("Selecione uma das opções abaixo para emitir") também diz "Certidão": não é a certidão
-          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) {
-            const controles = await page.evaluate(() => [...document.querySelectorAll('button, input, a[role=button]')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.tagName === 'INPUT' ? 'campo:' + (x.placeholder || x.name || x.type) + '=' + (x.value ? x.value.length + ' car.' : 'vazio') : 'botão:' + (x.innerText || x.value || x.getAttribute('aria-label') || '').trim().slice(0, 30) + (x.disabled ? '(desligado)' : ''))).slice(0, 14).join(' ; ')).catch(() => '');
-            const r = respostaDaCdt(avisos, await tela());
-            // os controles na frente: o motivo é cortado em 300 letras no pedido
-            if (!r.final) r.erro = 'a CDT não saiu · controles: ' + controles.slice(0, 220);
-            return r;
-          }
-          pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true }).catch(() => Buffer.alloc(0)));
+          const naTela = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
+          if (e.clicou || eTelaDaCdt(naTela)) return { erro: 'a CDT foi emitida, mas o PDF não baixou pelo botão "BAIXAR CERTIDÃO" · tela: ' + await tela() };
+          const controles = await page.evaluate(() => [...document.querySelectorAll('button, input, a[role=button]')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.tagName === 'INPUT' ? 'campo:' + (x.placeholder || x.name || x.type) + '=' + (x.value ? x.value.length + ' car.' : 'vazio') : 'botão:' + (x.innerText || x.value || x.getAttribute('aria-label') || '').trim().slice(0, 30) + (x.disabled ? '(desligado)' : ''))).slice(0, 14).join(' ; ')).catch(() => '');
+          const r = respostaDaCdt(avisos, await tela());
+          // os controles na frente: o motivo é cortado em 300 letras no pedido
+          if (!r.final) r.erro = 'a CDT não saiu · controles: ' + controles.slice(0, 220);
+          return r;
         }
+        // o texto da certidão: sempre do PDF (pelo pdf.js do robô)
+        const P = core();
+        let texto = '';
+        try { texto = P.textoDoPdf(await P.itensDoPdf(new Uint8Array(pdf))); } catch (_) { texto = ''; }
+        if (!texto.trim()) return { erro: 'o PDF da CDT veio sem texto para conferir' };
         return { texto, pdf };
       } finally {
         await page.close().catch(() => {});
@@ -724,7 +813,7 @@ function iniciarCertidoes(db, log) {
         const naFila = new Set(fila.filter(it => it.dados.orgao === orgao).map(it => Number(it.dados.codigo)));
         // a trabalhista precisa de alguém digitando o captcha: no máximo 5 por dia, e só em horário de expediente (8h às 17h)
         if (orgao === 'trabalhista' && (hora < 8 || hora >= 17)) continue;
-        plano.push(...P.certidoesParaPedir({ empresas, resumos, naFila, hoje: dia, limite: orgao === 'trabalhista' ? Math.min(limite, 5) : limite, orgao }));
+        plano.push(...P.certidoesParaPedir({ empresas, resumos: orgao === 'estadual' ? resumosParaReemitir(resumos, cfg.reemitirCdt) : resumos, naFila, hoje: dia, limite: orgao === 'trabalhista' ? Math.min(limite, 5) : limite, orgao }));
       }
       const em = new Date().toISOString();
       for (const p of plano) await db.collection(COLECAO).add(Object.assign(p, { lote: dia, criadoEm: em, criadoPor: 'Robô (lote do dia)', criadoPorUid: 'robo' }));
@@ -745,4 +834,4 @@ function iniciarCertidoes(db, log) {
   log('Certidões: ligado (a municipal de Taiobeiras)');
 }
 
-module.exports = { uidDoResponsavelFiscal, cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
+module.exports = { eTelaDaCdt, vigiarOPdf, esperarOPdfDaCdt, cdtNaPasta, resumosParaReemitir, uidDoResponsavelFiscal, cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };

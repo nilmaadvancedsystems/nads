@@ -150,8 +150,6 @@ export function useShadersCi() {
   }, [carregada, semEmpresaNoEndereco, doSci, mudarNoEndereco]);
   const [guardado, setGuardado] = useState<Guardado>(() => lerGuardado(chave));
   const [daChave, setDaChave] = useState(chave);
-  // trocou de empresa: o que é dela
-  if (daChave !== chave) { setDaChave(chave); setGuardado(lerGuardado(chave)); }
   const [anterior, setAnterior] = useState<Lancamento[] | null>(null);
   const [form, setForm] = useState<Formulario>(FORMULARIO_VAZIO);
   const [editando, setEditando] = useState<string | null>(null);
@@ -171,6 +169,12 @@ export function useShadersCi() {
   const [pesquisaDaPartida, setPesquisaDaPartida] = useState<string | null>(null);
   // a janela do lançamento múltiplo
   const [multiplo, setMultiplo] = useState<MultiploDoFormulario | null>(null);
+  // trocou de empresa: o que é dela (o Desfazer, a marcação, o formulário, a busca e os filtros não passam para a outra)
+  if (daChave !== chave) {
+    setDaChave(chave); setGuardado(lerGuardado(chave)); setAnterior(null); setMarcados(new Set());
+    setForm(FORMULARIO_VAZIO); setEditando(null); setJanela(false); setMultiplo(null); setPesquisa(null); setPesquisaDaPartida(null);
+    setBusca(''); setOrdem(null); setFiltrosDasColunas({}); setMesDaData(null); setFaixaDoValor({ acima: '', abaixo: '' });
+  }
 
   // o plano do Cadastro (24/11/2026: "referenciar para nao ficar selecionando"): com ele, a empresa já abre nele e não se
   // escolhe; sem, vale o escolhido aqui
@@ -260,6 +264,12 @@ export function useShadersCi() {
     }
     return lista.flat();
   }, [filtradas, filtrosDasColunas, ordem, mesDaData, faixaDoValor]);
+  // os marcados que valem para as ações: o escondido pela busca ou pelo filtro fica de fora (a marca volta com ele); a partida
+  // marcada vai junto quando o múltiplo dela tem alguma à vista, para ele não ficar desequilibrado
+  const marcadosNaTela = useMemo<ReadonlySet<string>>(() => {
+    const aVista = new Set(visiveis.map(l => l.multiplo || l.id));
+    return new Set(linhas.filter(l => marcados.has(l.id) && aVista.has(l.multiplo || l.id)).map(l => l.id));
+  }, [linhas, visiveis, marcados]);
   // os meses que têm lançamento, do mais novo ao mais antigo
   const mesesDasDatas = useMemo(() => [...new Set(linhas.map(l => l.data.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().reverse(), [linhas]);
   const resumo = useMemo(() => sci.resumoDosLancamentos(guardado.lancamentos, plano), [guardado.lancamentos, plano]);
@@ -320,7 +330,7 @@ export function useShadersCi() {
     });
   };
 
-  const ids = (alvo?: readonly string[]) => (alvo && alvo.length ? alvo : [...marcados]);
+  const ids = (alvo?: readonly string[]) => (alvo && alvo.length ? alvo : [...marcadosNaTela]);
   const doAlvo = (alvo?: readonly string[]) => { const s = new Set(ids(alvo)); return guardado.lancamentos.filter(l => s.has(l.id)); };
 
   async function copiar(alvo?: readonly string[]) {
@@ -598,8 +608,9 @@ export function useShadersCi() {
     linhas: visiveis.map(l => ({ ...l, dataTexto: sci.dataParaTexto(l.data), valorTexto: l.valor ? sci.valorParaTexto(l.valor) : '' })),
     total: linhas.length,
     resumo: { ...resumo, totalTexto: sci.valorParaTexto(resumo.total), totalProntoTexto: sci.valorParaTexto(resumo.totalPronto) },
-    marcados,
-    marcado: (id: string) => marcados.has(id),
+    /** só os que as ações pegam (sem os escondidos pelo filtro), para a contagem do menu bater */
+    marcados: marcadosNaTela,
+    marcado:(id: string) => marcados.has(id),
     marcar: (id: string, junto: boolean) => setMarcados(m => {
       if (!junto) return m.size === 1 && m.has(id) ? new Set() : new Set([id]);
       const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n;
@@ -646,7 +657,7 @@ export function useShadersCi() {
       const s = new Set(ids(alvo));
       if (!s.size) return;
       mudarLista(ls => ls.filter(l => !s.has(l.id)));
-      setMarcados(new Set());
+      setMarcados(m => new Set([...m].filter(id => !s.has(id))));
       if (editando && s.has(editando)) { setEditando(null); setForm(FORMULARIO_VAZIO); }
       toast((s.size === 1 ? '1 lançamento excluído' : s.size + ' lançamentos excluídos') + '. Ctrl+Z desfaz.');
     },
@@ -656,7 +667,7 @@ export function useShadersCi() {
      * do que foi digitado, ou '' quando aplicou. O Ctrl+Z desfaz.
      */
     alterarEmLote(t: { data: string; debito: string; credito: string; valor: string; historico: string }): string {
-      const marcadosAgora = new Set(marcados);
+      const marcadosAgora = new Set(marcadosNaTela);
       if (!marcadosAgora.size) return 'Marque os lançamentos.';
       const m: sci.MudancaEmLote = {};
       if (t.data.trim()) { m.data = sci.dataDoTexto(t.data, ano); if (!m.data) return 'A data ' + t.data.trim() + ' não é válida.'; }

@@ -32,6 +32,7 @@ export function useJanelaDoFornecedor(id: string | undefined, fechar: () => void
     formatarDocumento: () => setDocumento(documentoFormatado(documento)),
     erros, salvando,
     async salvar() {
+      if (salvando) return;
       const f = { id, razaoSocial, nomeFantasia, documento, contaPadrao: contaPadrao || (mexeuNaConta ? undefined : existente?.contaPadrao), ativo };
       const problemas = financeiro.conferirFornecedor(f);
       setErros(problemas);

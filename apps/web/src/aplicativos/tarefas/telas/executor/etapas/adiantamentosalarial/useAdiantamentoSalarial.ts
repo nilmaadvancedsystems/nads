@@ -98,6 +98,8 @@ export function useAdiantamentoSalarial() {
       };
     }) : null,
     contaAdiantamento, contaBanco, contasDePagamento,
+    /** o campo da conta aparece sem conta achada ou enquanto vale a digitada (dá para corrigir) */
+    pedirContaAdiantamento: !contaAdiantamento || !!contas.adiantamento,
     nomeDoBanco: (contasDePagamento.find(c => c.codigo === contaBanco) || deConta.plano.find(c => c.codigo === contaBanco))?.nome || '',
     escolherBanco: (codigo: string) => setContas(c => ({ ...c, banco: codigo })),
     /** o que o "Importar no Alterdata" manda: a mesma planilha do Baixar (as mesmas linhas) */

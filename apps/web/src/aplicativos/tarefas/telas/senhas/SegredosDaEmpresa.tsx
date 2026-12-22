@@ -50,7 +50,7 @@ export function SegredosDaEmpresa({ vm: cofre, empresa, codigo, parte }: { vm: V
           <Linha rotulo="Observação">
             <input type="text" className="pessoal-select cofre-obs" value={vm.gov.obs} onChange={e => vm.setGov({ ...vm.gov, obs: e.target.value })} aria-label="Observação gov.br" />
           </Linha>
-          {vm.mudouGov && <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={cofre.ocupado} onClick={() => void vm.salvarGov()}>Salvar</button></div>}
+          {vm.mudouGov && <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.salvarGov()}>Salvar</button></div>}
           <div className="cofre-acoes"><a className="btn btn-outline" href="https://sso.acesso.gov.br/login" target="_blank" rel="noreferrer"><Icone nome="link" />Abrir o gov.br</a></div>
         </Cartao>
       )}
@@ -68,11 +68,11 @@ export function SegredosDaEmpresa({ vm: cofre, empresa, codigo, parte }: { vm: V
           <Linha rotulo="Observação">
             <input type="text" className="pessoal-select cofre-obs" value={vm.simples.obs} onChange={e => vm.setSimples({ ...vm.simples, obs: e.target.value })} aria-label="Observação do Simples Nacional" />
           </Linha>
-          {vm.mudouSimples && <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={cofre.ocupado} onClick={() => void vm.salvarSimples()}>Salvar</button></div>}
+          {vm.mudouSimples && <div className="cofre-salvar"><button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.salvarSimples()}>Salvar</button></div>}
           <div className="cofre-acoes"><a className="btn btn-outline" href="https://www8.receita.fazenda.gov.br/SimplesNacional/controleAcesso/Autentica.aspx?id=6" target="_blank" rel="noreferrer"><Icone nome="link" width={16} height={16} />Abrir o portal do Simples</a></div>
         </Cartao>
       )}
-      {(parte === 'certificado' || parte === 'tudo') && <CertificadoA1 vm={vm} ocupado={cofre.ocupado} baixar={baixar} />}
+      {(parte === 'certificado' || parte === 'tudo') && <CertificadoA1 vm={vm} ocupado={vm.ocupado}baixar={baixar} />}
     </>
   );
 }

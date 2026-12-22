@@ -18,7 +18,7 @@ export const PERIODOS_DO_PAINEL: { valor: PeriodoDoPainel; rotulo: string }[] = 
   { valor: 'este-mes', rotulo: 'Este mês' }, { valor: 'mes-passado', rotulo: 'Mês passado' }, { valor: 'este-ano', rotulo: 'Este ano' },
 ];
 /** as notas que contam como emitidas (autorizadas e não canceladas) */
-const emitida = (n: nfse.NotaFiscal) => n.status === 'autorizada';
+const emitida = (n: nfse.NotaFiscal) => n.status === 'autorizada' || n.status === 'cancelamento-pedido' || n.status === 'erro-cancelamento';
 
 export function usePainelFinanceiro() {
   const caixa = useCaixa();
@@ -97,6 +97,6 @@ export function usePainelFinanceiro() {
     },
     /** a página das contas a pagar; com vencidas, já filtrada nelas */
     irParaAsContas: (vencidas: boolean) => navegar(caminhoDaPagina('financeiro', 'pagar') + (vencidas ? '?situacao=vencida' : '')),
-    ir: (pagina: 'caixa' | 'honorarios' | 'notas' | 'extrato') => navegar(caminhoDaPagina('financeiro', pagina)),
+    ir: (pagina: 'caixa' | 'notas' | 'extrato') => navegar(caminhoDaPagina('financeiro', pagina)),
   };
 }

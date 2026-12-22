@@ -58,7 +58,7 @@ export function ModuloDefis() {
       <span className="tarefas-barra-espaco" />
       <button type="button" className="btn btn-outline" onClick={vm.abrirDigitar}><Icone nome="lapis" width={14} height={14} />Aluguel e parcelamento</button>
       <BotaoIcone icone={cheia ? 'minimizar' : 'maximizar'} titulo={cheia ? 'Sair da tela cheia (Esc)' : 'Ver a planilha em tela cheia'} onClick={vm.alternarCheia} />
-      <BotaoAcao onClick={vm.baixar}><Icone nome="download" width={14} height={14} />Baixar em Excel</BotaoAcao>
+      <BotaoAcao disabled={!vm.podeBaixar} onClick={vm.baixar}><Icone nome="download" width={14} height={14} />Baixar em Excel</BotaoAcao>
     </>
   );
   return (

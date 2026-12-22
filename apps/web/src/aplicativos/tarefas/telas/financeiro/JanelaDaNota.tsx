@@ -86,7 +86,7 @@ export function JanelaDaNota({ id, fechar, corrigir }: { id: string; fechar: () 
 
           {n.erros.length > 0 && (
             <div className="nf-erros">
-              <span className="nf-dado-nome">A prefeitura respondeu</span>
+              <span className="nf-dado-nome">O emissor respondeu</span>
               <ul className="registro-erros">{n.erros.map((e, i) => <li key={e.codigo + i}><Icone nome="alert" /><span><b>{e.codigo}</b> {e.descricao}</span></li>)}</ul>
             </div>
           )}

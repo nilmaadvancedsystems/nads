@@ -282,7 +282,7 @@ function Regras({ vm }: { vm: VmExtratoParaSci }) {
               <span className="sci-ext-regra-exp">{r.tipo === 'favorecido' ? 'Favorecido ' : ''}“{r.expressao}”</span>
               <span className="hint">{r.sentido === 'entrada' ? 'entrou' : r.sentido === 'saida' ? 'saiu' : 'entrou ou saiu'}</span>
               <span>→ <b>{r.conta}</b> {r.nomeDaConta}{r.codHistorico && <span className="hint"> · histórico {r.codHistorico}</span>}</span>
-              <button type="button" className="icon-btn" onClick={() => vm.excluirRegra(r.id)} title="Excluir a regra" aria-label="Excluir a regra"><Icone nome="lixeira" /></button>
+              <button type="button" className="icon-btn" onClick={() => { void vm.excluirRegra(r.id); }} title="Excluir a regra" aria-label="Excluir a regra"><Icone nome="lixeira" /></button>
             </li>
           ))}
         </ul>

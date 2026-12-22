@@ -18,7 +18,7 @@ import type { FgtsDaEtapa as VmFgts } from '../useFgtsDaEtapa';
 import { MenuDeConta } from '../../../etapas/creditor/partes/MenuDeConta';
 import { tarefas as t } from '@nads/core';
 import { DarF7NosZerados } from './DarF7NosZerados';
-import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
+import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, resumoDoLancamento, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
 
 const BAIXA: Record<Inss['meses'][number]['baixa'], string> = { ok: '✓', falta: 'Falta', 'nao-pago': 'Não pago', depois: 'Depois', fora: '—', 'sem-guia': '—', 'em-aberto': 'Em aberto' };
 
@@ -466,7 +466,10 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                       <table className="table-compact">
                         <thead><tr><th>Mês</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th><th><span className="sr-only">Lançar</span></th></tr></thead>
                         <tbody>
-                          {inss.sugestoes.map(s => (
+                          {inss.sugestoes.map(s => {
+                            // o robô já lançou e o razão ainda não foi puxado de novo: avisa, sem travar
+                            const jaLancado = inss.correcoes.itens.some(i => i.tipo === 'lancar' && i.situacao === 'feito' && i.resumo === resumoDoLancamento(s.paraLancar));
+                            return (
                             <tr key={s.id}>
                               <td>{s.mes}</td>
                               {/* só o Débito (Vitor, 07/10/2026: sem Tipo e sem Crédito — o crédito é o INSS a recolher, a conta de cima):
@@ -479,15 +482,19 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                               <td className="wrap">{s.historico}</td>
                               <td>
                                 {inss.correcoes.disponivel && (
-                                  <button type="button" className="btn btn-outline btn-sm" disabled={inss.correcoes.ocupado || !!problemaDoLancamento(s.paraLancar)}
-                                    title={inss.correcoes.ocupado ? 'Espere o pedido que está no robô' : problemaDoLancamento(s.paraLancar) ? 'Falta ' + problemaDoLancamento(s.paraLancar) : 'Mostra o lançamento e pede o ok'}
-                                    onClick={() => { void inss.correcoes.lancar(s.paraLancar); }}>
-                                    Lançar
-                                  </button>
+                                  <>
+                                    {jaLancado && <span className="hint" title="O robô já lançou: puxe o razão de novo para a sugestão sair" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', marginRight: 6 }}><Icone nome="check" width={14} height={14} />Lançado</span>}
+                                    <button type="button" className="btn btn-outline btn-sm" disabled={inss.correcoes.ocupado || !!problemaDoLancamento(s.paraLancar)}
+                                      title={inss.correcoes.ocupado ? 'Espere o pedido que está no robô' : problemaDoLancamento(s.paraLancar) ? 'Falta ' + problemaDoLancamento(s.paraLancar) : jaLancado ? 'O robô já lançou: puxe o razão de novo antes de lançar outra vez' : 'Mostra o lançamento e pede o ok'}
+                                      onClick={() => { void inss.correcoes.lancar(s.paraLancar); }}>
+                                      {jaLancado ? 'Lançar de novo' : 'Lançar'}
+                                    </button>
+                                  </>
                                 )}
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                           <tr className="imp-mov-anterior"><td colSpan={2}>Total</td><td className="num">{inss.totalSugerido}</td><td /><td /></tr>
                         </tbody>
                       </table>

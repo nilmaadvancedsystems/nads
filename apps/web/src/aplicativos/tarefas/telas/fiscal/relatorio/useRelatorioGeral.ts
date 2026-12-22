@@ -208,11 +208,12 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
       if (v) valores[coluna] = v; else delete valores[coluna];
       void gravar({ ...l, valores });
     },
-    mudarData(codigo: number, br: string) {
+    mudarData(codigo: number, br: string): boolean {
       const l = linhaDe(codigo);
       const iso = br.trim() ? dataIso(br) : '';
-      if (br.trim() && !iso) { toast('A data fica dd/mm/aaaa'); return; }
+      if (br.trim() && !iso) { toast('A data fica dd/mm/aaaa'); return false; }
       if (iso !== l.data) void gravar({ ...l, data: iso });
+      return true;
     },
     /** a conferência anda em volta: em branco → OK → não se aplica → em branco */
     virarMarca(codigo: number, marca: string) {

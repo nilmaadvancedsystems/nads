@@ -10,28 +10,30 @@ export function useEntrarComSenha(token: string) {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  const [ocupado, setOcupado] = useState(false);
+  const [fazendo, setFazendo] = useState<'' | 'entrando' | 'mandando'>('');
+  const ocupado = fazendo !== '';
 
   async function entrar() {
     if (ocupado) return;
     if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
-    setOcupado(true); setErro(''); setAviso('');
+    setFazendo('entrando'); setErro(''); setAviso('');
     // deu certo: a tela troca sozinha (o banco abre a área para este login)
-    try { await repoAreaCliente.entrar(token, email, senha); } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.'); } finally { setOcupado(false); }
+    try { await repoAreaCliente.entrar(token, email, senha); } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.'); } finally { setFazendo(''); }
   }
 
   async function criarSenha() {
     if (ocupado) return;
     if (!email.trim()) { setErro('Digite o seu e-mail primeiro.'); return; }
-    setOcupado(true); setErro(''); setAviso('');
+    setFazendo('mandando'); setErro(''); setAviso('');
     try {
       await repoAreaCliente.criarSenha(token, email);
       setAviso('Se este e-mail tiver acesso, chega em instantes um e-mail para você criar a senha. Confira também o spam.');
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.'); } finally { setOcupado(false); }
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.'); } finally { setFazendo(''); }
   }
 
   return {
     email, mudarEmail: setEmail, senha, mudarSenha: setSenha, erro, aviso, ocupado,
+    entrando: fazendo === 'entrando', mandando: fazendo === 'mandando',
     entrar: () => void entrar(),
     criarSenha: () => void criarSenha(),
   };

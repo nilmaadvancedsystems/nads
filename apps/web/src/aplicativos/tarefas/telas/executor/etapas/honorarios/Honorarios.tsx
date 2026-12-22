@@ -129,7 +129,7 @@ function ExtratoPorCobranca({ vm }: { vm: Vm }) {
             {vm.nomeAPagar && <span className="hint">{vm.nomeAPagar}</span>}
             <span className="tarefas-barra-espaco" />
             {vm.faltaBanco > 0 && <span className="hint">Falta a conta do banco de {vm.faltaBanco} {vm.faltaBanco === 1 ? 'pagamento' : 'pagamentos'}</span>}
-            {vm.baixado && <span className="badge badge-ok" title="A planilha foi baixada: o Próximo libera">Baixado</span>}
+            {vm.baixado && <span className="badge badge-ok" title="A planilha foi baixada">Baixado</span>}
             <BotaoImportarNoAlterdata {...vm.importacao} disabled={!vm.podeBaixar} motivo="Escolha a conta de despesa, a de honorários a pagar e a do banco de cada pagamento" />
             <button type="button" className="btn btn-primary" disabled={!vm.podeBaixar} onClick={vm.baixar}
               title={vm.podeBaixar ? 'Baixar o .xls de importação do Alterdata: a provisão de cada cobrança na emissão e o pagamento das pagas' : 'Escolha a conta de despesa, a de honorários a pagar e a do banco de cada pagamento'}>

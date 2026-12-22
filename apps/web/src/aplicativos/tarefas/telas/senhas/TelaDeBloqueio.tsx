@@ -23,6 +23,7 @@ export function TelaDeBloqueio({ vm }: { vm: VmCofre }) {
         <h2>{titulo}</h2>
         <p className="cofre-bloqueio-texto">{texto}</p>
         {vm.dev && <p className="cofre-dev">{vm.avisoDev}</p>}
+        {vm.estado === 'erro' && <button type="button" className="btn btn-outline" onClick={() => location.reload()}><Icone nome="repeat" />Tentar de novo</button>}
         {vm.estado === 'novo' && <BotaoAcao carregando={vm.ocupado} textoCarregando="Criando…" disabled={vm.dev} onClick={() => void vm.criar()}><Icone nome="lock" />Criar o cofre</BotaoAcao>}
         {(vm.estado === 'sem-chave' || vm.estado === 'aguardando') && vm.comAcesso.length > 0 && (
           <div className="cofre-bloqueio-quem">

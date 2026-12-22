@@ -296,7 +296,8 @@ export function useImportacao() {
         seguir = !!(await modal<boolean>({
           icone: 'alert', titulo: deOutra.length === 1 ? 'Este extrato é de outra conta' : 'Estes extratos são de outra conta',
           html: quais.map(escapar).join('<br>') + '<br><br>A conta do ' + escapar(daConta.nome) + ' desta empresa é <b>' + escapar(daConta.conta || '') + '</b>. Confira se o arquivo não é de outro cliente.',
-          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }],
+          // o Cancelar não aparece: é a resposta do ×, do Esc e do clique fora (sem ele, fechar importava)
+          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false }],
         }));
       }
       if (!seguir) {
@@ -346,7 +347,8 @@ export function useImportacao() {
           icone: 'alert', titulo: 'Este extrato é de outro período',
           html: (bons.length === 1 ? 'O arquivo é' : 'Os arquivos são') + ' de <b>' + faixa(mesesLidos) + '</b>, e a Tarefa está em <b>' + faixa([...daTarefa].sort()) + '</b>.<br><br>'
             + 'Confira se pegou o ano certo: o nome do arquivo pode não bater com o que está dentro dele.',
-          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }],
+          // o Cancelar não aparece: é a resposta do ×, do Esc e do clique fora (sem ele, fechar importava)
+          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false }],
         });
         if (!seguir) { setLendo(null); setMensagem({ tom: 'info', titulo: 'Nada foi importado', textos: [{ texto: 'O extrato era de ' + faixa(mesesLidos) + ', fora do período da Tarefa.' }] }); return false; }
         setAndamento(a => a && { ...a, etapa: 'gravando' });

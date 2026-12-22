@@ -49,7 +49,7 @@ export function EspelhoDaNota({ nota, fechar }: { nota: t.sieg.NotaDoSieg; fecha
             <Stat grande={false} rotulo="Total da nota" valor={'R$ ' + brl(e.totais.total)} />
           </div>
 
-          {e.semItens ? <p className="fraco">Os itens desta nota não vieram no resumo do SIEG (baixe os XMLs do mês de novo no Painel do Fiscal).</p> : (
+          {e.semItens ? <p className="fraco">Os itens desta nota não vieram no resumo do SIEG (baixe os XMLs do mês de novo em Fiscal › SIEG).</p> : (
             <div className="table-wrap espelho-itens">
               <table className="table-compact">
                 <thead><tr><th>#</th><th>NCM</th><th>CFOP</th><th>CST</th><th className="num">Valor</th><th className="num">ICMS</th><th className="num">ICMS-ST</th><th className="num">IPI</th></tr></thead>

@@ -112,7 +112,6 @@ export function PainelFinanceiro({ comResultado }: { comResultado?: boolean }) {
               <p className="fin-painel-linha">{h.pagos} de {h.total} clientes pagaram · <b>{reais(h.emAberto)}</b> em aberto</p>
             </>
           )}
-          <div className="btn-row"><button type="button" className="btn btn-outline" onClick={() => vm.ir('honorarios')}>Ver os honorários</button></div>
         </div>
         <div className="card">
           <h3>Banco</h3>

@@ -63,12 +63,12 @@ export function LegislacaoDoDp() {
 /** A janela do assunto: o título e quem cadastrou no alto, com o lápis (ou o ✓ e o ✕ enquanto edita); o texto embaixo, na tela toda. */
 function JanelaDaLegislacao({ vm, nova }: { vm: Vm; nova: boolean }) {
   const janela = useRef<HTMLDivElement>(null);
-  useJanela(janela, vm.fechar);
+  useJanela(janela, () => { void vm.fechar(); });
   const l = vm.item;
   const r = vm.rascunho;
   const titulo = nova || !l ? 'Nova legislação' : l.assunto;
   return (
-    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) vm.fechar(); }}>
+    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) void vm.fechar(); }}>
       <div ref={janela} className="pessoal-janela usuario-janela" role="dialog" aria-modal="true" aria-label={titulo}>
         <section className="pessoal-conteudo">
           <header className="pessoal-topo">
@@ -90,7 +90,7 @@ function JanelaDaLegislacao({ vm, nova }: { vm: Vm; nova: boolean }) {
               <>
                 {vm.podeEditar && <BotaoIcone icone="lapis" titulo="Editar" onClick={vm.editar} />}
                 {vm.podeEditar && <BotaoIcone icone="lixeira" titulo="Excluir" disabled={vm.salvando} onClick={() => void vm.excluir()} />}
-                <BotaoFechar onClick={vm.fechar} />
+                <BotaoFechar onClick={() => { void vm.fechar(); }} />
               </>
             )}
           </header>

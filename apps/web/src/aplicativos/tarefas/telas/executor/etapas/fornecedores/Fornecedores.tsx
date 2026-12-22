@@ -233,7 +233,7 @@ function ListaDeFornecedores({ vm, delegacao }: { vm: VM; delegacao: VmDelegacao
                       {r => r ? <MenuDeImportar titulo={'o razão da conta ' + l.codigo} aceitar=".xls,.xlsx,.ods" travado={!vm.carregado} onArquivos={fs => { if (fs[0]) abrir(l.codigo); vm.importarRazao(l.codigo, fs[0]); }} robo={r} /> : (
                         <button type="button" className="icon-btn icon-btn-sm imp-btn" disabled={!vm.carregado}
                           onClick={() => { conta.current = l.codigo; arquivo.current?.click(); }}
-                          title={'Importar o razão da conta ' + l.codigo + ' (as notas em aberto vão para a relação do cliente)'} aria-label={'Importar o razão de ' + l.nome}>
+                          title={'Importar o razão da conta ' + l.codigo + ' (as notas em aberto vão para a relação do fornecedor)'} aria-label={'Importar o razão de ' + l.nome}>
                           <Icone nome="upload" />
                         </button>
                       )}

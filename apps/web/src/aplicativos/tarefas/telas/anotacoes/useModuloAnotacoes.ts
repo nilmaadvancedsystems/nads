@@ -4,6 +4,7 @@
 // Toda mudança parte da página mais recente (a ref `atual`), não da última renderização: quem digita rápido e já aperta
 // Enter não perde letra. Os blocos são achados pelo id.
 import { anotacoes as an } from '@nads/core';
+import { useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAnotacoes } from '../../dados/repo';
 import { janelaDasAnotacoes } from './estadoDaJanela';
@@ -25,7 +26,11 @@ export function useModuloAnotacoes() {
   const { carregadas, lista: doBanco, erro } = repo.paginas();
   // a página apagada sai da lista na hora, sem esperar o banco responder
   const apagadas = useRef(new Set<string>());
-  const lista = useMemo(() => doBanco.filter(p => !apagadas.current.has(p.id)), [doBanco]);
+  // voltas: a página que não deu para apagar volta para a lista (a ref sozinha não refaz a conta)
+  const [voltas, setVoltas] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lista = useMemo(() => doBanco.filter(p => !apagadas.current.has(p.id)), [doBanco, voltas]);
+  const { toast } = useRetorno();
   const [busca, setBusca] = useState('');
   // o "Nova nota" do mini popup: a janela já começa na página nova, com o cursor no título
   const [inicial] = useState(() => janelaDasAnotacoes.paginaNova());
@@ -34,7 +39,10 @@ export function useModuloAnotacoes() {
   const [foco, setFoco] = useState<PedidoDeFoco | null>(inicial ? { id: 'titulo', posicao: 0, n: 0 } : null);
   const [salvamento, setSalvamento] = useState<Salvamento>('salvo');
   const [erroAoSalvar, setErroAoSalvar] = useState('');
-  const pendente = useRef<an.PaginaDeRascunho | null>(inicial);
+  // o que ainda não está no banco, por página (22/12/2026): só sai daqui quando a gravação dá certo; o que o banco recusou é
+  // tentado de novo na próxima mudança, ao trocar de página ou ao fechar a janela. `indo`: as versões a caminho do banco
+  const fila = useRef(new Map<string, an.PaginaDeRascunho>(inicial ? [[inicial.id, inicial]] : []));
+  const indo = useRef(new Set<an.PaginaDeRascunho>());
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nFoco = useRef(0);
   const [barra, setBarra] = useState<BarraAberta | null>(null);
@@ -52,18 +60,26 @@ export function useModuloAnotacoes() {
 
   const gravar = useCallback(async () => {
     if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
-    const p = pendente.current;
-    if (!p) return;
-    pendente.current = null;
-    try {
-      await repo.salvar(p);
-      if (!pendente.current) setSalvamento('salvo');
-      setErroAoSalvar('');
-    } catch (e) {
-      setSalvamento('erro');
-      setErroAoSalvar(e instanceof Error ? e.message : String(e));
-    }
+    const lote = [...fila.current.values()].filter(p => !indo.current.has(p));
+    if (!lote.length) return;
+    let falha = '';
+    await Promise.all(lote.map(async p => {
+      indo.current.add(p);
+      try {
+        await repo.salvar(p);
+        if (fila.current.get(p.id) === p) fila.current.delete(p.id);
+      } catch (e) {
+        // a página apagada, ou a que já tem versão mais nova na fila, não conta como erro
+        if (fila.current.get(p.id) === p) falha = e instanceof Error ? e.message : String(e);
+      } finally { indo.current.delete(p); }
+    }));
+    if (falha) { setSalvamento('erro'); setErroAoSalvar(falha); return; }
+    setErroAoSalvar('');
+    if (!fila.current.size) setSalvamento('salvo');
   }, [repo]);
+
+  /** a página como a pessoa a deixou: a que ainda não foi gravada vale mais que a do banco */
+  const paginaGuardada = useCallback((id: string) => fila.current.get(id) || lista.find(p => p.id === id) || null, [lista]);
 
   // saindo da tela, o que falta vai para o banco
   useEffect(() => () => { void gravar(); }, [gravar]);
@@ -73,12 +89,12 @@ export function useModuloAnotacoes() {
   useEffect(() => {
     if (!carregadas) return;
     if (idAberta && atual.current?.id === idAberta) return;
-    const p = idAberta ? lista.find(x => x.id === idAberta) : undefined;
+    const p = idAberta ? paginaGuardada(idAberta) : null;
     if (p) { void gravar(); mostrar(p); return; }
     const primeira = lista[0]?.id || '';
     if (primeira !== idAberta) setIdAberta(primeira);
     else if (!primeira && atual.current) mostrar(null);
-  }, [carregadas, idAberta, lista, gravar, mostrar]);
+  }, [carregadas, idAberta, lista, paginaGuardada, gravar, mostrar]);
   useEffect(() => { janelaDasAnotacoes.guardarUltima(idAberta); }, [idAberta]);
 
   const irParaPagina = useCallback((id: string | null) => setIdAberta(id || ''), []);
@@ -86,9 +102,9 @@ export function useModuloAnotacoes() {
   const abrir = useCallback((id: string) => {
     void gravar();
     setFoco(null);
-    mostrar(lista.find(p => p.id === id) || null);
+    mostrar(paginaGuardada(id));
     irParaPagina(id);
-  }, [gravar, lista, mostrar, irParaPagina]);
+  }, [gravar, paginaGuardada, mostrar, irParaPagina]);
 
   /** a mudança na página aberta: na tela já, no banco daqui a pouco; f devolve a página nova e, se for o caso, onde fica o cursor */
   const mudar = useCallback((f: (p: an.PaginaDeRascunho) => { pagina: an.PaginaDeRascunho; foco?: Lugar } | null, juntar = false) => {
@@ -101,7 +117,7 @@ export function useModuloAnotacoes() {
     ultimoPasso.current = juntar ? agora : 0;
     futuro.current = [];
     const nova = { ...r.pagina, atualizadoEm: new Date().toISOString() };
-    pendente.current = nova;
+    fila.current.set(nova.id, nova);
     mostrar(nova);
     setSalvamento('salvando');
     if (relogio.current) clearTimeout(relogio.current);
@@ -122,7 +138,7 @@ export function useModuloAnotacoes() {
   /** volta a página para uma versão do histórico (desfazer e refazer) e grava daqui a pouco */
   const restaurar = (p: an.PaginaDeRascunho) => {
     const nova = { ...p, atualizadoEm: new Date().toISOString() };
-    pendente.current = nova;
+    fila.current.set(nova.id, nova);
     mostrar(nova);
     setSalvamento('salvando');
     if (relogio.current) clearTimeout(relogio.current);
@@ -131,9 +147,8 @@ export function useModuloAnotacoes() {
   };
 
   const novaPagina = useCallback(() => {
-    void gravar();
     const p = an.novaPagina();
-    pendente.current = p;
+    fila.current.set(p.id, p);
     mostrar(p);
     setSalvamento('salvando');
     void gravar();
@@ -150,31 +165,38 @@ export function useModuloAnotacoes() {
     const alvo = id || aberta?.id;
     if (!alvo) return;
     apagadas.current.add(alvo);
+    const pendente = fila.current.get(alvo);
+    fila.current.delete(alvo);
     if (aberta && aberta.id === alvo) {
       if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
-      pendente.current = null;
       const proxima = lista.find(x => x.id !== alvo && !apagadas.current.has(x.id)) || null;
-      mostrar(proxima);
+      mostrar(proxima && paginaGuardada(proxima.id));
       irParaPagina(proxima?.id || null);
     }
-    try { await repo.apagar(alvo); setSalvamento('salvo'); } catch (e) { setSalvamento('erro'); setErroAoSalvar(e instanceof Error ? e.message : String(e)); }
-  }, [lista, repo, mostrar, irParaPagina]);
+    try { await repo.apagar(alvo); if (!fila.current.size) setSalvamento('salvo'); } catch (e) {
+      // não apagou: a página volta para a lista, com o que ainda não tinha ido para o banco
+      apagadas.current.delete(alvo);
+      if (pendente) fila.current.set(alvo, pendente);
+      setVoltas(v => v + 1);
+      toast('Não deu para apagar a página: ' + (e instanceof Error ? e.message : String(e)));
+    }
+  }, [lista, paginaGuardada, repo, mostrar, irParaPagina, toast]);
 
   /** a página como está agora (a aberta pode ter mudança ainda não gravada) */
-  const paginaPorId = useCallback((id: string) => (atual.current?.id === id ? atual.current : lista.find(p => p.id === id) || null), [lista]);
+  const paginaPorId = useCallback((id: string) => (atual.current?.id === id ? atual.current : paginaGuardada(id)), [paginaGuardada]);
 
   /** o Duplicar do botão direito: grava a cópia e abre nela */
   const duplicarPagina = useCallback(async (id: string) => {
     const p = paginaPorId(id);
     if (!p) return;
-    void gravar();
     const copia = an.duplicarPagina(p);
+    fila.current.set(copia.id, copia);
     setFoco(null);
     mostrar(copia);
     irParaPagina(copia.id);
     setSalvamento('salvando');
-    try { await repo.salvar(copia); setSalvamento('salvo'); } catch (e) { setSalvamento('erro'); setErroAoSalvar(e instanceof Error ? e.message : String(e)); }
-  }, [paginaPorId, gravar, mostrar, irParaPagina, repo]);
+    await gravar();
+  }, [paginaPorId, gravar, mostrar, irParaPagina]);
 
   /** o Renomear do botão direito: abre a página com o cursor no fim do título */
   const renomear = useCallback((id: string) => {
@@ -191,11 +213,14 @@ export function useModuloAnotacoes() {
     try { await navigator.clipboard.writeText(an.textoDaPagina(p)); return true; } catch { return false; }
   }, [paginaPorId]);
 
-  // a lista com a página aberta como está na tela (o banco ainda não respondeu)
-  const naLista = useMemo(() => {
-    const comRascunho = rascunho ? [rascunho, ...lista.filter(p => p.id !== rascunho.id)] : lista;
-    return an.buscarPaginas(an.ordenarPaginas(comRascunho), busca);
-  }, [lista, rascunho, busca]);
+  // a lista com a página aberta como está na tela (o banco ainda não respondeu) e as que o banco recusou, para voltar a elas
+  const todas = useMemo(() => {
+    const porId = new Map(lista.map(p => [p.id, p]));
+    for (const p of fila.current.values()) porId.set(p.id, p);
+    if (rascunho) porId.set(rascunho.id, rascunho);
+    return [...porId.values()];
+  }, [lista, rascunho]);
+  const naLista = useMemo(() => an.buscarPaginas(an.ordenarPaginas(todas), busca), [todas, busca]);
 
   const blocos = rascunho?.blocos || [];
   const itensDaBarra = barra ? an.filtrarItens(barra.termo) : [];
@@ -211,7 +236,7 @@ export function useModuloAnotacoes() {
     carregadas, erro, erroAoSalvar, salvamento,
     busca, setBusca,
     paginas: naLista,
-    total: lista.length + (rascunho && !lista.some(p => p.id === rascunho.id) ? 1 : 0),
+    total: todas.length,
     aberta: rascunho,
     foco,
     abrir, novaPagina, apagarPagina, duplicarPagina, renomear, copiarTexto,

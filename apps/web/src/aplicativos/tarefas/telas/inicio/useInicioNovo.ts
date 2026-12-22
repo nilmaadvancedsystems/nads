@@ -475,14 +475,14 @@ export function useInicioNovo() {
         /** o sino (13/11/2026): cobrar uma atualização, ou a cobrança esperando a resposta */
         cobranca: d.podeCobrar(t, uid) ? 'cobrar' as const : d.cobrancaAberta(t) ? 'esperando' as const : null,
         cobrar: () => repo.cobrar(t.id, '').then(() => toast('Cobrança enviada para ' + t.responsavel.nome + '.'))
-          .catch((e: unknown) => toast('Não cobrei: ' + (e instanceof Error ? e.message : String(e)))),
+          .catch((e: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para cobrar', texto: e instanceof Error ? e.message : String(e) })),
         /** o Pausar / Retomar de quem delegou, ao lado da pílula (Vitor, 03/12/2026): grava o status como o botão de quem faz */
         pausa: (() => {
           const a = d.pausaDeQuemDelegou(t, uid, relogio);
           return a && {
             id: a.id, rotulo: a.rotulo,
             fazer: () => repo.salvar(t.id, { status: a.status }).then(() => toast(a.id === 'pausar' ? 'Tarefa pausada.' : 'Tarefa retomada.'))
-              .catch((e: unknown) => toast('Não gravei: ' + (e instanceof Error ? e.message : String(e)))),
+              .catch((e: unknown) => aviso({ tom: 'erro', titulo: a.id === 'pausar' ? 'Não deu para pausar' : 'Não deu para retomar', texto: e instanceof Error ? e.message : String(e) })),
           };
         })(),
       };
@@ -549,7 +549,7 @@ export function useInicioNovo() {
       const problema = d.problemaDaResposta(t, uid, texto);
       if (problema) { toast(problema); return false; }
       try { await repo.responderCobranca(t.id, texto); toast('Resposta enviada para ' + t.criadaPor.nome + '.'); return true; }
-      catch (e) { toast('Não respondi: ' + (e instanceof Error ? e.message : String(e))); return false; }
+      catch (e) { aviso({ tom: 'erro', titulo: 'Não deu para responder', texto: e instanceof Error ? e.message : String(e) }); return false; }
     },
     /** os certificados vencendo e vencidos das empresas que a pessoa cuida (só no dev) */
     certificados,
@@ -570,7 +570,7 @@ export function useInicioNovo() {
       // o PDF no Drive (10/12/2026) pode ter sido removido (30 dias) ou ainda estar a caminho: o motivo vem no erro
       let problema = '';
       const bytes = await avisos.baixar(id).catch((e: unknown) => { problema = e instanceof Error ? e.message : ''; return null; });
-      if (!a || !bytes) { toast(problema || 'O PDF não foi encontrado.'); return; }
+      if (!a || !bytes) { aviso({ tom: 'erro', titulo: 'Não deu para baixar o PDF', texto: problema || 'O PDF não foi encontrado.' }); return; }
       baixarBytes(bytes, a.nome, 'application/pdf');
     },
     marcarRecebido: (id: string) => avisos.marcarRecebido(id, { uid, nome: meuNome }).then(() => toast('Marcado como recebido.'))
@@ -679,8 +679,13 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
       setPublicando(true);
       try {
         const id = await repo.publicar(texto, nomeNoAviso, extras, uid || undefined, norma && pdf ? pdf : undefined);
-        if (devAviso && fixarNoInicio && id) await repo.fixar(id, true);
-        toast('Publicado nas Notificações.'); fechar();
+        // já publicado: a falha ao fixar tem o seu aviso, para ninguém publicar de novo
+        let naoFixou = '';
+        if (devAviso && fixarNoInicio && id) {
+          try { await repo.fixar(id, true); } catch (e) { naoFixou = e instanceof Error ? e.message : String(e); }
+        }
+        if (naoFixou) aviso({ tom: 'erro', titulo: 'Publicado, mas não foi fixado', texto: naoFixou }); else toast('Publicado nas Notificações.');
+        fechar();
       }
       catch (e) { aviso({ tom: 'erro', titulo: 'Não foi publicado', texto: e instanceof Error ? e.message : String(e) }); }
       finally { setPublicando(false); }

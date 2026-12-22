@@ -2,7 +2,7 @@
 // Caixas, Encontrar, Retirados e Descarte — e a caixa numa janela por cima (também pelo QR da etiqueta: ?caixa=…).
 // Desenha o que o useArquivoFisico devolve; a impressão das etiquetas fica em imprimirEtiquetas.ts.
 import type { arquivoFisico as af } from '@nads/core';
-import { Alerta, BotaoFechar, BotaoIcone, CampoDataComCalendario, CampoEscolha, Esqueleto, Icone, MenuSuspenso, Vazio, useJanela, type ItemMenu } from '@nads/ui';
+import { Alerta, BotaoFechar, BotaoIcone, CampoDataComCalendario, CampoEscolha, Esqueleto, Icone, MenuSuspenso, Vazio, useJanela, useRetorno, type ItemMenu } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { MenuDeFiltro } from '../dp/MenuDeFiltro';
 import { imprimirEtiquetasDasCaixas, imprimirEtiquetasDasFileiras, imprimirEtiquetasDosEnvelopes, imprimirPlacasDasPrateleiras } from './imprimirEtiquetas';
@@ -37,9 +37,14 @@ const Situacao = ({ vm, c }: { vm: VmDoArquivo; c: af.Caixa }) => { const s = vm
 // ---------------------------------------------------------------------------------------------------------------------
 function Caixas({ vm }: { vm: VmDoArquivo }) {
   const f = vm.filtro;
+  const { modal } = useRetorno();
   const imprimir = async () => {
     const lista = vm.achados.map(a => a.caixa);
-    if (lista.length > 30 && !window.confirm('Imprimir as etiquetas de ' + lista.length + ' caixas?')) return;
+    if (lista.length > 30) {
+      const sim = await modal<boolean>({ icone: 'impressora', titulo: 'Imprimir as etiquetas de ' + lista.length + ' caixas?',
+        botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Imprimir', valor: true, variante: 'btn-primary' }] });
+      if (!sim) return;
+    }
     await imprimirEtiquetasDasCaixas(lista);
   };
   return (
@@ -259,15 +264,21 @@ function Retirados({ vm }: { vm: VmDoArquivo }) {
 // Devolução (19/11/2026: "as caixas ficam no escritório 2 anos"; depois "volta para o cliente", contando do fim do ano da
 // caixa): as que já podem voltar, e o registro da entrega com quem recebeu
 // ---------------------------------------------------------------------------------------------------------------------
-function Devolucao({ vm }: { vm: VmDoArquivo }) {
+/** O formulário da entrega; fora do Devolucao para não ser recriado (e perder o cursor) a cada tecla. */
+function FormDaEntrega({ vm, c }: { vm: VmDoArquivo; c: af.Caixa }) {
   const d = vm.devolvendo;
-  const FormDaEntrega = ({ c }: { c: af.Caixa }) => (d && d.caixa === c.id ? (
+  if (!d || d.caixa !== c.id) return null;
+  return (
     <form className="af-retirada af-entrega" onSubmit={e => { e.preventDefault(); void vm.confirmarDevolucao(); }}>
       <input type="text" value={d.para} onChange={e => vm.mudarDevolucao(e.target.value)} placeholder="Quem recebeu no cliente" aria-label="Quem recebeu no cliente" maxLength={80} autoFocus />
       <button type="submit" className="btn btn-primary btn-sm" disabled={!d.para.trim() || vm.ocupado}>Entregue</button>
       <button type="button" className="btn btn-outline btn-sm" onClick={vm.cancelarDevolucao}>Cancelar</button>
     </form>
-  ) : null);
+  );
+}
+
+function Devolucao({ vm }: { vm: VmDoArquivo }) {
+  const d = vm.devolvendo;
   return (
     <>
       <section className="card af-prazos">
@@ -289,7 +300,7 @@ function Devolucao({ vm }: { vm: VmDoArquivo }) {
                   <span className="af-cartao-l3">Pode voltar desde {vm.liberadaEm(c)} · {c.local || 'Sem local'}</span>
                 </button>
                 {!(d && d.caixa === c.id) && <button type="button" className="btn btn-outline btn-sm" disabled={vm.ocupado || vm.situacao(c) !== 'no-lugar'} title={vm.situacao(c) !== 'no-lugar' ? 'Há coisa retirada desta caixa' : undefined} onClick={() => vm.comecarDevolucao(c)}>Entregar ao cliente</button>}
-                <FormDaEntrega c={c} />
+                <FormDaEntrega vm={vm} c={c} />
               </li>
             ))}
           </ul>
@@ -502,8 +513,9 @@ function ObservacaoDoEnvelope({ vm, e, travado }: { vm: VmDoArquivo; e: af.Envel
   if (travado) return e.observacao ? <span className="af-env-obs">{e.observacao}</span> : null;
   if (texto == null) return <button type="button" className="af-env-obs link-btn" onClick={() => setTexto(e.observacao)} title="Escrever uma observação">{e.observacao || <span className="fraco">+ observação</span>}</button>;
   const salvar = () => { const t = texto.trim(); setTexto(null); if (t !== e.observacao) void vm.mudarObservacao(e.id, t); };
+  // o preventDefault no Esc: a janela da caixa (useJanela) ignora o Esc já tratado e não fecha junto
   return <input className="af-env-obs-campo" type="text" value={texto} autoFocus maxLength={120} aria-label="Observação do envelope" onChange={ev => setTexto(ev.target.value)} onBlur={salvar}
-    onKeyDown={ev => { if (ev.key === 'Enter') salvar(); if (ev.key === 'Escape') setTexto(null); }} />;
+    onKeyDown={ev => { if (ev.key === 'Enter') salvar(); if (ev.key === 'Escape') { ev.preventDefault(); setTexto(null); } }} />;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

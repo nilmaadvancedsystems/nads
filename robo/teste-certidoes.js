@@ -220,6 +220,19 @@ function contexto(pedidos, emitir) {
   verdade('CDT: o aviso de pendência é a pendência de verdade', (r => r.final && /SEF-MG/.test(r.impedimento))(R.respostaDaCdt(['Contribuinte possui pendências. Não é possível emitir a certidão.'], 'menu')));
   verdade('CDT: a janela do CNPJ e o nome do portal não são pendência (01/12/2026)', (r => !r.final && !r.impedimento)(R.respostaDaCdt(['Emissão de CDT para empresa Para prosseguir com a emissão da CDT, informe o CNPJ desejado. CNPJ CANCELAR', 'Secretaria de Fazenda CDT Certidão de Débitos Tributários'], 'menu')));
   verdade('CDT: "usuário sem permissão" não é pendência da empresa (02/12/2026)', (r => r.final && !r.impedimento && /não tem permissão/.test(r.erro))(R.respostaDaCdt(['Erro na emissão da CDT Não foi possível emitir a CDT para o CNPJ informado. Usuário sem permissão CONFIRMAR'], 'menu')));
+  {
+    // 22/12/2026: a tela "CDT emitida" passava por certidão (tem a validade e o CNPJ); a certidão do PDF leva a marca `baixada`
+    const TELA = 'CNPJ 99.888.777/0001-00 Data de validade 26/02/2027 Secretaria de Estado de Fazenda de Minas Gerais CDT emitida Situação: NEGATIVA Data de emissão 28/11/2026 BAIXAR CERTIDÃO';
+    const CDT = 'SECRETARIA DE ESTADO DE FAZENDA DE MINAS GERAIS Certidão de Débitos Tributários Negativa Data de emissão 28/11/2026 Data de validade 26/02/2027 CNPJ 99.888.777/0001-00';
+    const roda = async texto => { const it = pedido('t', base({ orgao: 'estadual' })); const ctx = contexto([it], async () => ({ texto, pdf: PDF })); await R.atenderPedidos(ctx.o); return [it.ref.estado.status, ctx.pdfs.length, !!((ctx.resumos.get(9001) || {}).estadual || {}).baixada]; };
+    igual('CDT: a tela não é salva nem vai para o resumo', await roda(TELA), ['pendente', 0, false]);
+    igual('CDT: a certidão do PDF é salva, com a marca', await roda(CDT), ['pronto', 1, true]);
+    const velho = { estadual: { emitidaEm: '2026-11-28', vence: '2027-02-26' }, municipal: { emitidaEm: '2026-11-28', vence: '2027-02-26' } }, novo = { estadual: { emitidaEm: '2026-12-22', vence: '2027-03-22', baixada: true } };
+    const so = new Map([[1, velho]]), com = new Map([[1, velho], [2, novo]]);
+    const pede = m => require('./gerado/danfse').certidoesParaPedir({ empresas: [{ codigo: 1, nome: 'A', cnpj: '11222333000181' }, { codigo: 2, nome: 'B', cnpj: '11444777000161' }].filter(e => m.has(e.codigo)), resumos: m, naFila: new Set(), hoje: '2026-12-23', limite: 15, orgao: 'estadual' }).map(x => x.codigo);
+    igual('reemitir: desligada, ninguém; ligada sem nenhuma baixada, ninguém; ligada, só a que era a tela', [pede(R.resumosParaReemitir(com, undefined)), pede(R.resumosParaReemitir(so, true)), pede(R.resumosParaReemitir(com, true))], [[], [], [1]]);
+    igual('reemitir: não mexe na municipal nem no resumo original', [R.resumosParaReemitir(com, true).get(1).municipal.vence, velho.estadual.vence], ['2027-02-26', '2027-02-26']);
+  }
   verdade('CDT: sem aviso, erro comum (tenta de novo)', (r => !r.final && /sem aviso/.test(r.erro))(R.respostaDaCdt([], 'menu')));
 
   {

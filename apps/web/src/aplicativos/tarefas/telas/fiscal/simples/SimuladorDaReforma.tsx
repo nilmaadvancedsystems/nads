@@ -3,13 +3,13 @@
 // dele, que vira CBS) e das compras do SIEG; a pessoa ajusta quanto a empresa vende para contribuintes, as compras e as
 // alíquotas. A conta é do core (reforma.simularDentroOuFora); aqui só se desenha. Só as peças do catálogo: Alerta,
 // Tabela padrão, Valor editável e selo suave.
-import { reforma, tarefas as t } from '@nads/core';
+import { formatos, reforma, tarefas as t } from '@nads/core';
 import { Alerta } from '@nads/ui';
 import { useMemo, useState } from 'react';
 import { ValorEditavel } from '../../financeiro/partes/ValorEditavel';
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const numero = (texto: string) => { const n = Number(String(texto).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const numero = (texto: string) => (texto.trim() ? formatos.numeroDigitado(texto.replace('%', '')) : 0);
 
 export function SimuladorDaReforma({ calculo, comprasDoSieg }: { calculo: t.sieg.CalculoDoSimples; comprasDoSieg: number | null }) {
   const pisCofins = calculo.porTributo.filter(x => x.tributo === 'PIS' || x.tributo === 'COFINS').reduce((s, x) => s + x.valor, 0);

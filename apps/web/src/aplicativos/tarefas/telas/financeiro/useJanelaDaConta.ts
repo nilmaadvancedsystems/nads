@@ -27,6 +27,7 @@ export function useJanelaDaConta(id: string | undefined, paiInicial: string | un
     codigo, setCodigo, descricao, setDescricao, tipo, setTipo, pai, setPai, ativo, setAtivo, movimentavel, setMovimentavel,
     erros, salvando,
     async salvar() {
+      if (salvando) return;
       const problemas = financeiro.conferirConta({ codigo, descricao });
       if (todas.some(c => c.id !== id && c.codigo === codigo.trim())) problemas.push('Já existe uma conta com essa classificação.');
       setErros(problemas);

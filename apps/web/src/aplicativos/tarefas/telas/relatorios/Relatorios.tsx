@@ -40,6 +40,8 @@ export function Relatorios({ pagina }: { pagina: string }) {
   const jaVeio = vm.doAno
     ? (vm.lendoDoAno ? '(lendo…)' : reinf ? '(' + vm.reinfNoAno + ' feitas no DP no ano)' : '(' + vm.extratosNoAno + ' no ano)')
     : vm.carregandoEntregas ? '(lendo…)' : '(' + vm.guiasNoMes + ' no mês)';
+  // imprimir antes de a leitura chegar sairia sem o preenchimento
+  const lendo = !etiquetas && vm.preencher && (vm.doAno ? vm.lendoDoAno : vm.carregandoEntregas);
   return (
     <section className="card relatorio-papel">
       <header className="relatorio-topo">
@@ -107,7 +109,7 @@ export function Relatorios({ pagina }: { pagina: string }) {
           <span className="papeis-total fraco">{etiquetas
             ? vm.quantas + (vm.quantas === 1 ? ' etiqueta' : ' etiquetas') + ' · uma por folha A4 deitada'
             : vm.quantas + (vm.quantas === 1 ? ' empresa' : ' empresas') + (papel === 'extratos' ? ' · A4 em pé' : ' · A4 deitado')}</span>
-          <button type="submit" className="btn btn-primary" disabled={!vm.quantas}><Icone nome="printer" />Imprimir</button>
+          <button type="submit" className="btn btn-primary" disabled={!vm.quantas || lendo} title={lendo ? 'Lendo o que já veio para preencher' : undefined}><Icone nome="printer" />Imprimir</button>
         </div>
       </form>
     </section>

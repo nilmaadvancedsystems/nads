@@ -226,9 +226,8 @@ export function useFornecedores() {
   const q = busca.trim().toLowerCase();
   const reais = formatos.reais;
 
-  const linhasNaTela = useMemo(() => linhas
-    .filter(l => filtro === 'todos' || l.situacao === filtro)
-    .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q))
+  // as sugestões de baixa ficam fora do filtro: digitar na busca não as refaz
+  const linhasProntas = useMemo(() => linhas
     .map(l => ({
       ...l, valor: reais(l.saldo),
       // o resumo do razão importado, embaixo do nome
@@ -254,7 +253,10 @@ export function useFornecedores() {
       } : null,
       // o que vai para o fornecedor (o que foi adicionado no "+" de cada linha da relação; nada = não vai)
       perguntar: l.razao ? cl.itensEscolhidos(l.razao, l.perguntar).map(cl.rotuloDoItem).join(' · ') : '',
-    })), [linhas, livres, filtro, q, reais]);
+    })), [linhas, livres, reais]);
+  const linhasNaTela = useMemo(() => linhasProntas
+    .filter(l => filtro === 'todos' || l.situacao === filtro)
+    .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q)), [linhasProntas, filtro, q]);
 
   return {
     mes: rotuloMes,

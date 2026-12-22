@@ -2,18 +2,21 @@
 // 'notificacoes-no-perfil', só no modo dev): a mesma lista das Notificações do Início (os filtros, os comunicados, as reuniões,
 // as cobranças e as dúvidas), aberta pelo sino ao lado da foto em qualquer tela. Monta os ViewModels do Início só enquanto aberta.
 import { Icone, Interruptor, MenuSuspenso, useJanela } from '@nads/ui';
-import { useRef, useSyncExternalStore } from 'react';
+import { Suspense, useRef, useSyncExternalStore } from 'react';
 import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } from '../../casca/mesa/alertaDaMesa';
 import { createPortal } from 'react-dom';
 import { alternarReinfDeTeste, apagarReinfDeTeste, useReinfDeTesteLigados } from '../../casca/reinfDeTeste';
 import { itensDoCertificadoDeTeste, simularCertificado, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
 import { abrirTarefaDaNotificacao, fecharCentralDeNotificacoes, fecharTarefaDaNotificacao, useCentralDeNotificacoesAberta, useTarefaDaNotificacao } from '../../casca/mesa/estadoDoPopup';
-import { TarefaAbertaNova } from '../delegador/TarefaAbertaNova';
+import { pedaco } from '../../../../comum/pedaco';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
 import { useOperador } from '../../casca/operador';
 import { useNovidade } from '../../../../comum/novidades';
+
+// a tarefa aberta é um pedaço à parte: o sino está em toda tela, e ela só baixa quando alguém clica numa notificação
+const TarefaAbertaNova = pedaco(() => import('../delegador/TarefaAbertaNova'), 'TarefaAbertaNova');
 
 export function CentralDeNotificacoes() {
   const aberta = useCentralDeNotificacoesAberta();
@@ -23,7 +26,8 @@ export function CentralDeNotificacoes() {
   return (
     <>
       {aberta && <JanelaDaCentral />}
-      {tarefa && createPortal(<TarefaAbertaNova key={tarefa} alvo={tarefa} voltar={fecharTarefaDaNotificacao} criada={fecharTarefaDaNotificacao} saida={saida} />, document.body)}
+      {/* o Suspense próprio: sem ele, a espera do pedaço subiria para a tela de trás */}
+      {tarefa && createPortal(<Suspense fallback={null}><TarefaAbertaNova key={tarefa} alvo={tarefa} voltar={fecharTarefaDaNotificacao} criada={fecharTarefaDaNotificacao} saida={saida} /></Suspense>, document.body)}
     </>
   );
 }

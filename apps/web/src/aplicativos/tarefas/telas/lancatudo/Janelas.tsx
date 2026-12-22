@@ -19,7 +19,7 @@ type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Linha = NonNullable<Vm['linhaAberta']>;
 
 export const SELO_DA_SITUACAO: Record<Linha['situacao'], string> = {
-  conciliada: 'badge badge-suave badge-ok', sugerida: 'badge badge-suave badge-warn', pendente: 'badge badge-suave badge-bad',
+  conciliada: 'badge badge-suave badge-ok', sugerida: 'badge badge-suave badge-warn', pendente: 'badge badge-suave badge-warn',
   ignorada: 'badge badge-suave badge-neutral', 'no-razao': 'badge badge-suave badge-neutral',
 };
 
@@ -294,7 +294,7 @@ export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; ver
 
           <aside className="lt-cad-lado">
             <section className="lt-cad-cartao">
-              <span className="lcdpr-rotulo">Vai para o Alterdata assim</span>
+              <span className="lcdpr-rotulo">Vai para {vm.noSci ? 'o SCI' : 'o Alterdata'} assim</span>
               <b className={'lt-cad-valor-grande num ' + (j.entrada ? 'lt-entrada' : 'lt-saida')}>R$ {j.valor}</b>
               <span className="hint">{j.data}</span>
               <div className="lt-cad-partidas">

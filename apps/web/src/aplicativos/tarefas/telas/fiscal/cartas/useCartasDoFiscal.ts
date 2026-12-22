@@ -263,14 +263,15 @@ export function useTelaDasCartas() {
     } catch (e) { toast('Não consegui pedir: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
   }
 
-  async function gravarConfig(c: cf.ConfigDoChecklist) {
+  /** true = gravou; false = não deu (o aviso já saiu) */
+  async function gravarConfig(c: cf.ConfigDoChecklist): Promise<boolean> {
     // a lista de fora vai inteira: antes de ler a do banco, gravar apagaria a dos outros (02/12/2026)
-    if (!config.carregado) { toast('Espere a lista do Recebe carregar.'); return; }
+    if (!config.carregado) { toast('Espere a lista do Recebe carregar.'); return false; }
     setPedindo('config');
     // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
     // pausado, dentro do cartão, já mostram; o erro avisa sempre
-    try { await repo.gravarConfig(c); }
-    catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
+    try { await repo.gravarConfig(c); return true; }
+    catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); return false; } finally { setPedindo(''); }
   }
 
   return {
@@ -317,7 +318,7 @@ export function useTelaDasCartas() {
         botoes: [{ rotulo: 'Desligar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
       });
       if (!ok) return;
-      await gravarConfig({ ligado: config.ligado, fora: [...config.fora, ...codigos] });
+      if (!(await gravarConfig({ ligado: config.ligado, fora: [...config.fora, ...codigos] }))) return;
       toast(codigos.length + (codigos.length === 1 ? ' cliente sem e-mail desligado.' : ' clientes sem e-mail desligados.'));
     },
     // a chave no título da coluna Recebe (30/11/2026: "coloca um botao de desmarcar rapido na checklist"): ligada se todos
@@ -327,9 +328,18 @@ export function useTelaDasCartas() {
       if (pedindo === 'config' || !linhasDoChecklist.length) return;
       const daTela = linhasDoChecklist.map(l => String(l.codigo));
       const desligar = linhasDoChecklist.every(l => !l.fora);
+      // desligar a tela toda num clique pede confirmação; ligar não
+      if (desligar) {
+        const ok = await modal({
+          icone: 'envelope', titulo: 'Desligar o checklist de ' + daTela.length + (daTela.length === 1 ? ' cliente?' : ' clientes?'),
+          texto: 'O "Recebe" fica desligado para todos os clientes da tela (com a busca e os filtros). Depois dá para ligar de novo.',
+          botoes: [{ rotulo: 'Desligar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+        });
+        if (!ok) return;
+      }
       const naTela = new Set(daTela);
       const fora = desligar ? [...config.fora, ...daTela] : config.fora.filter(x => !naTela.has(x));
-      await gravarConfig({ ligado: config.ligado, fora });
+      if (!(await gravarConfig({ ligado: config.ligado, fora }))) return;
       toast((desligar ? 'Desligados: ' : 'Ligados: ') + daTela.length + (daTela.length === 1 ? ' cliente.' : ' clientes.'));
     },
     alternarFora: async (codigo: number, tirar: boolean) => {

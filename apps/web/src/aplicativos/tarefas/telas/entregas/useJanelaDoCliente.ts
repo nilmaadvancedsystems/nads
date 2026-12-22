@@ -74,8 +74,8 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     iniciais: entregas.iniciaisDoCliente(cliente.nome),
     subtitulo: entregas.subtituloDoCliente(cliente),
     selos: [
-      ...(cliente.ativo ? [] : [{ texto: 'Inativo', tom: 'danger' }]),
-      ...(r?.situacao ? [{ texto: 'Receita: ' + r.situacao, tom: r.situacao === 'ATIVA' ? 'ok' : 'danger' }] : []),
+      ...(cliente.ativo ? [] : [{ texto: 'Inativo', tom: 'bad' }]),
+      ...(r?.situacao ? [{ texto: 'Receita: ' + r.situacao, tom: r.situacao === 'ATIVA' ? 'ok' : 'bad' }] : []),
       ...(regime ? [{ texto: regime, tom: 'neutral' }] : []),
       ...(cliente.zona && entregas.rotuloDaZona(cliente.zona) ? [{ texto: entregas.rotuloDaZona(cliente.zona), tom: 'neutral', pin: true }] : []),
       ...(grupo.length ? [{ texto: 'Entrega junto com ' + grupo.length, tom: 'warn', dica: grupo.join(', ') }] : []),
@@ -198,6 +198,13 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     },
     async ativar() {
       const vai = !cliente.ativo;
+      if (!vai) {
+        const sim = await retorno.modal({
+          icone: 'alert', titulo: 'Desativar ' + entregas.rotuloDoCliente(cliente) + '?', texto: 'Sai das listas e da rota. O histórico fica guardado e dá para reativar depois.',
+          botoes: [{ rotulo: 'Desativar', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
+        });
+        if (!sim) return;
+      }
       try { await repo.ativarCliente(cliente, vai); avisar(vai ? 'Cliente reativado.' : 'Cliente desativado.'); janelas.fechar(); } catch (err) { avisar(textoDoErro(err, 'Não foi possível atualizar.'), 'erro'); }
     },
     async levarDados() {

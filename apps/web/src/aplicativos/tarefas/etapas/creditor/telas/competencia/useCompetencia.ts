@@ -248,7 +248,8 @@ export function useCompetencia() {
    * para o Drive. Sem nada, o mês fica para importar à mão. O "Buscar no e-mail" do mês é este, só no e-mail e só nele.
    */
   async function importarAutomatico(lista: readonly string[] = faltam, fontes = { drive: true, email: true }) {
-    if (!acesso.entrou) { depoisDoLogin.current = () => { void importarAutomatico(lista, fontes); }; setErroLogin(''); setLoginPara('email'); return; }
+    // o acesso de agora, não o do desenho
+    if (!drive.acesso().entrou) { depoisDoLogin.current = () => { void importarAutomatico(lista, fontes); }; setErroLogin(''); setLoginPara('email'); return; }
     fixar();
     parar.current = false;
     const codigo = s.empresa.codigo;
@@ -314,7 +315,7 @@ export function useCompetencia() {
     }
     setBusca(PARADO);
     if (achados.length) aviso({ tom: 'ok', titulo: 'Importado automaticamente', texto: achados.join(', ') });
-    if (vazios.length) aviso({ tom: 'erro', titulo: 'Não achei o relatório', texto: vazios.join(', ') + ': ' + (fontes.drive ? 'nem no Drive nem no e-mail' : 'nada no e-mail') + ', no formato do Creditor.' + (fontes.drive ? ' Importe à mão.' : ' Escolha em "Selecionar no e-mail".') });
+    if (vazios.length) aviso({ tom: 'erro', titulo: 'Não achei o relatório', texto: vazios.join(', ') + ': ' + (fontes.drive ? 'nem no Drive nem no e-mail' : 'nada no e-mail') + ', no formato do Creditor.' + ' Importe à mão.' });
   }
 
   // o relatório de cada mês importado no mapa do Drive (sem pedir ao robô para reler)

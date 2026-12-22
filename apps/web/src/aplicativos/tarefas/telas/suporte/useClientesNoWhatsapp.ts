@@ -18,6 +18,7 @@ import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
 import { contatoDaConversa, empresaDaConversa, nomeNaLista, nomeNormal, tituloDaConversa } from './nomeNaTela';
 import { guardarResposta, lerRespostas, nomeDoContato, type RespostaRapida } from './respostasRapidas';
+import { criarTextoDoCampo } from './textoDoCampo';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ARQUIVOS = 10;
@@ -129,7 +130,9 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const [idAberta, setIdAberta] = useState('');
   // a conversa que ainda não existe (o "Nova conversa" do módulo): some quando a de verdade chega do banco
   const [nova, setNova] = useState<robos.ConversaNaTela | null>(null);
-  const [texto, setTexto] = useState('');
+  // o texto do campo fica fora do estado daqui (22/12/2026): digitar não refaz a lista nem as mensagens
+  const [campo] = useState(criarTextoDoCampo);
+  const setTexto = campo.por;
   const [anexos, setAnexos] = useState<readonly File[]>([]);
   const [citada, setCitada] = useState('');
   const [editando, setEditando] = useState('');
@@ -163,6 +166,9 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const [selecao, setSelecao] = useState<readonly string[] | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
   const [comAIa, setComAIa] = useState('');
+  // os atendimentos com o Aceitar a caminho: o botão trava até o robô responder
+  const aceitandoRef = useRef(new Set<string>());
+  const [aceitando, setAceitando] = useState<readonly string[]>([]);
   const [arquivos, setArquivos] = useState<Readonly<Record<string, ArquivoBuscado>>>({});
   /** a conversa aberta que já estava vista antes de abrir (19/12/2026): sem a faixa "N mensagens não lidas" de novo */
   const [jaVista, setJaVista] = useState('');
@@ -174,8 +180,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const rascunhos = useRef(new Map<string, string>());
   // o Baixar clicado enquanto o arquivo ainda vem (19/12/2026): salva quando chegar
   const baixarAoChegar = useRef(new Set<string>());
-  const idRef = useRef(''), textoRef = useRef(''), editandoRef = useRef('');
-  idRef.current = idAberta; textoRef.current = texto; editandoRef.current = editando;
+  const idRef = useRef(''), editandoRef = useRef('');
+  idRef.current = idAberta; editandoRef.current = editando;
   // o Aceitar do cartão e o abrirWhatsapp: desde 19/12/2026 quem ouve o ABRIR_A_CONVERSA é a janela do WhatsApp (um só estado,
   // montado na casca), que chama o abrir daqui; 18/12/2026: abrir outra conversa guarda o rascunho desta e traz o da outra
   // trocou a pessoa (o "Imitar…" do modo teste): as conversas da outra saem da tela na hora
@@ -212,7 +218,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   function trocarPara(id: string) {
     const de = idRef.current;
     if (id !== de) {
-      const t = textoRef.current;
+      const t = campo.ler();
+      idRef.current = id; // o campo já troca de texto aqui: outra troca antes do próximo desenho não guarda o rascunho na conversa errada
       if (de && t.trim() && !editandoRef.current) rascunhos.current.set(de, t); else if (de) rascunhos.current.delete(de);
       limpar();
       const volta = rascunhos.current.get(id);
@@ -282,6 +289,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     return true;
   }
   async function enviar() {
+    const texto = campo.ler();
     if (!aberta || saindo || (!texto.trim() && !anexos.length)) return;
     if (!editando) { await mandar(aberta, texto, anexos, citada); return; }
     const alvo = editando, t = texto;
@@ -314,8 +322,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   });
   async function excluir(id = idAberta) {
     const c = todas.find(x => x.id === id);
-    if (!c || !await confirmar('Excluir esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Excluir')) return;
-    try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
+    if (!c || !await confirmar('Apagar esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Apagar')) return;
+    try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa apagada.'); } catch (e) { naoConsegui('apagar')(e); }
   }
   const fecharSe = (id: string) => { if (id === idAberta) trocarPara(''); };
   async function apagar(mensagem: string) {
@@ -456,7 +464,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       setRapidas(feito.lista);
       return '';
     },
-    apagarRapida: (indice: number) => setRapidas(rapidas.filter((_, i) => i !== indice)),
+    // pelo atalho, e não pelo índice: a lista pode mudar com a pergunta aberta
+    apagarRapida: (indice: number) => {
+      const r = rapidas[indice];
+      if (!r) return;
+      void confirmar('Apagar a resposta /' + r.atalho + '?', 'Ela sai das suas respostas rápidas.', 'Apagar').then(ok => { if (ok) setRapidas(x => lerRespostas(x).filter(y => y.atalho !== r.atalho)); });
+    },
     /** para o {nome} e o {empresa}: o contato da conversa aberta (sem nome de pessoa, o nome fica vazio) e a empresa dele */
     contextoDaResposta: { nome: aberta && !aberta.grupo ? nomeDoContato(aberta.nome, aberta.razao || aberta.empresa, aberta.numeroFormatado) : '', empresa: aberta ? nomeNormal(aberta.razao || aberta.empresa) : '' }, // 19/12/2026: como a tela, não o nome cru do cadastro
     /**
@@ -477,7 +490,13 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       setListas(x => [...x.filter(y => y.id !== id), { id, nome: nomeDela, conversas: [...l.conversas] }]);
       return true;
     },
-    apagarLista: (id: string) => { setListas(x => x.filter(y => y.id !== id)); if (filtro === 'lista:' + id) setFiltro('todas'); },
+    apagarLista: async (id: string): Promise<boolean> => {
+      const l = listas.find(x => x.id === id);
+      if (!l || !await confirmar('Apagar a lista ' + l.nome + '?', 'As conversas dela continuam no WhatsApp.', 'Apagar')) return false;
+      setListas(x => x.filter(y => y.id !== id));
+      setFiltro(f => (f === 'lista:' + id ? 'todas' : f));
+      return true;
+    },
     naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
     /** fixar no alto da conversa (para os dois lados) */
     /** quem pode receber a transferência: a equipe ativa, com o setor */
@@ -491,8 +510,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     }).sort((x, y) => y.protocolo.localeCompare(x.protocolo)),
     aceitarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id);
-      void repo.agir(id, { acao: 'aceitar' }, nome).then(() => toast('Atendimento ' + (c?.atendimento?.protocolo || '') + ' aceito: o cliente foi avisado.'), naoConsegui('aceitar'));
+      if (aceitandoRef.current.has(id)) return;
+      aceitandoRef.current.add(id); setAceitando([...aceitandoRef.current]);
+      void repo.agir(id, { acao: 'aceitar' }, nome).then(() => toast('Atendimento ' + (c?.atendimento?.protocolo || '') + ' aceito: o cliente foi avisado.'), naoConsegui('aceitar'))
+        .finally(() => { aceitandoRef.current.delete(id); setAceitando([...aceitandoRef.current]); });
     },
+    aceitando: (id: string) => aceitando.includes(id),
     /** o Ciente da nota de passagem (21/12/2026): quem já é o dono leu; nada vai ao cliente */
     cienteDaNota: () => { if (aberta) void repo.agir(aberta.id, { acao: 'aceitar' }, nome).then(() => toast('Nota de passagem lida.'), naoConsegui('marcar a nota como lida')); },
     /** o Agora não: o cartão some por 15 min e volta, até alguém aceitar */
@@ -646,8 +669,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     novoContato: () => setContato({ numero: '', nome: '', empresas: [], fixo: false, busca: '', gravando: false, erro: '' }),
     mudarContato: (m: Partial<Pick<ContatoEmEdicao, 'numero' | 'nome' | 'empresas' | 'busca'>>) => setContato(c => c && { ...c, ...m, erro: '' }),
     salvarContato: () => { void salvarContato(); }, fecharContato: () => setContato(null),
-    // o campo de escrever
-    texto, setTexto, anexos, anexar, largarAnexos: () => { setAnexos([]); setErro(''); },
+    // o campo de escrever: o texto sai do `campo` (useTextoDoCampo), só em quem o mostra
+    campo, setTexto, anexos, anexar, largarAnexos: () => { setAnexos([]); setErro(''); },
     mandarEspecial,
     /** a chave Pix guardada; false = não confere (o motivo aparece) */
     pix, guardarPix: (d: robos.PixDaConversa): boolean => { try { setPix(robos.lerEspecial(d) as robos.PixDaConversa); return true; } catch (x) { toast(mensagemDe(x)); return false; } },
@@ -663,7 +686,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       void mandar(aberta, '', [f], citada);
     },
     aceita: robos.ARQUIVOS_DA_CONVERSA,
-    erro, setErro, podeEnviar: !saindo && (!!texto.trim() || !!anexos.length),
+    erro, setErro, podeEnviar: (texto: string) => !saindo && (!!texto.trim() || !!anexos.length),
     enviar: () => { void enviar(); },
   };
 }

@@ -61,13 +61,27 @@ export function useLegislacaoDoDp() {
 
   const item = aberta == null ? null : todas.find(l => l.id === aberta) || null;
   const valido = !!rascunho && rascunho.assunto.trim().length > 0 && rascunho.texto.trim().length > 0;
+  const mudou = !!rascunho && (rascunho.id
+    ? !item || rascunho.assunto !== item.assunto || rascunho.texto !== item.texto || rascunho.observacoes !== item.observacoes
+    : !!(rascunho.assunto.trim() || rascunho.texto.trim() || rascunho.observacoes.trim()));
 
   return {
     busca, setBusca, itens, total: todas.length, item, podeEditar,
     /** editando: o lápis foi clicado (ou é uma nova) */
     editando: !!rascunho,
     abrir(id: string) { setAberta(id); setRascunho(null); },
-    fechar() { setAberta(null); setRascunho(null); },
+    /** o fundo, o Esc e o ✕ da janela: com texto não salvo, pergunta antes */
+    async fechar() {
+      if (salvando) return;
+      if (mudou) {
+        const ok = await modal<boolean>({
+          icone: 'alert', titulo: 'Descartar as mudanças?', texto: 'O que você escreveu nesta legislação não foi salvo.',
+          botoes: [{ rotulo: 'Continuar editando', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar', valor: true, variante: 'btn-primary' }],
+        });
+        if (!ok) return;
+      }
+      setAberta(null); setRascunho(null);
+    },
     /** o botão "Nova legislação": a janela já editando */
     nova() { setAberta('nova'); setRascunho({ id: null, assunto: '', texto: '', observacoes: '' }); },
     /** o lápis: os campos no lugar do texto */

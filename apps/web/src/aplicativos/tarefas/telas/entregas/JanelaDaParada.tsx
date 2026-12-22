@@ -162,7 +162,10 @@ function EdicaoDaParada({ vm }: { vm: Vm }) {
             </li>
           ))}</ul></div>
       )}
-      <BotaoAcao className="btn btn-outline" carregando={vm.salvandoEdicao} textoCarregando="Salvando…" onClick={() => void vm.salvarEdicao()}><Icone nome="check" />Salvar alterações</BotaoAcao>
+      <div className="ent-docs-acoes">
+        <BotaoAcao className="btn btn-outline" carregando={vm.salvandoEdicao} textoCarregando="Salvando…" onClick={() => void vm.salvarEdicao()}><Icone nome="check" />Salvar alterações</BotaoAcao>
+        <button type="button" className="btn btn-ghost" disabled={vm.salvandoEdicao} onClick={vm.cancelarEdicao}>Cancelar</button>
+      </div>
     </div>
   );
 }
