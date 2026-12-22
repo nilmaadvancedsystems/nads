@@ -2,7 +2,7 @@
 // Estoque e o Imobilizado negativos, os fornecedores positivos); o do dia anterior veio no de sempre. O mesmo jeito num plano
 // inventado (os números da 49 não vão para o repositório): a de cima não é mais a soma das de baixo com o sinal que veio.
 import { describe, expect, it } from 'vitest';
-import { lerBalanceteDinamico } from '../extratudo/clientes';
+import { credoresNoPeriodo, lerBalanceteDinamico } from '../extratudo/clientes';
 import { sinalPorConta } from './sinalDoDinamico';
 
 const CAB = ['Código', 'Classificação', 'Descrição', 'Saldo Anterior', '01/2026', '02/2026', '03/2026'];
@@ -93,5 +93,66 @@ describe('muitos clientes na mesma classificação, com os dois sinais entre ele
     expect(saldos('5024')).toEqual([123, 223]);
     expect(saldos('6000')).toEqual([465, 0]);
     expect(saldos('30')[0]).toBeLessThan(0);
+  });
+});
+
+// a 55 (22/12/2026): 20 clientes devedores com saldo, a planilha com o devedor negativo e 7 deles positivos, com valor em
+// todos os meses; passava do limite de contas e os 7 apareciam credores (aqui, clientes e valores inventados)
+const CAB_CLIENTES = ['Código', 'Classificação', 'Descrição', 'Saldo Anterior', '01/2026', '02/2026'];
+/** O dinâmico com o devedor negativo; cada cliente: o saldo certo (devedor +) e o sinal com que a planilha traz. */
+function comClientes(clientes: { certo: number[]; contrario: boolean }[], diferencaNoFornecedor = 0) {
+  const total = [0, 1, 2].map(c => clientes.reduce((t, k) => t + k.certo[c], 0));
+  return lerBalanceteDinamico([
+    CAB_CLIENTES,
+    ['1', '1', 'ATIVO', ...total.map(x => -x)],
+    ['90000', '1.1', 'CLIENTES', ...total.map(x => -x)],
+    ...clientes.map((k, i) => [String(5001 + i), '1.1.' + String(i + 1).padStart(3, '0'), 'CLIENTE ' + (i + 1), ...k.certo.map(x => (k.contrario ? x : -x))]),
+    ['30', '2', 'PASSIVO', ...total],
+    ['31', '2.1', 'FORNECEDORES', ...total],
+    ['311', '2.1.001', 'FORNECEDOR A', total[0], total[1], total[2] + diferencaNoFornecedor],
+  ]);
+}
+const osClientes = (d: ReturnType<typeof lerBalanceteDinamico>) => d.linhas.filter(l => l.codigo.startsWith('50')).map(saldos);
+const vinte = Array.from({ length: 20 }, (_, i) => ({ certo: [1000 + i * 37.11, 1200 + i * i * 13.07, 900 + i * 71.93], contrario: i >= 13 }));
+
+describe('muitos clientes, uns com o sinal contrário em todos os meses (a 55, 22/12/2026)', () => {
+  it('todos devedores: nenhum credor', () => {
+    const d = comClientes(vinte);
+    expect(osClientes(d)).toEqual(vinte.map(k => k.certo.map(x => expect.closeTo(x, 1))));
+    expect(credoresNoPeriodo(d, '2026-02')).toEqual([]);
+  });
+
+  it('o credor de verdade continua aparecendo, venha com que sinal vier', () => {
+    for (const contrario of [false, true]) {
+      const comCredor = vinte.map((k, i) => (i === 4 ? { certo: [0, -310.45, -95.2], contrario } : k));
+      expect(credoresNoPeriodo(comClientes(comCredor), '2026-02').map(k => k.codigo)).toEqual(['5005']);
+    }
+  });
+
+  it('centenas de clientes devedores com os dois sinais', () => {
+    const muitos = Array.from({ length: 400 }, (_, i) => ({ certo: [10 + i, 20 + i * 1.5, 30 + i * 2], contrario: i % 3 === 0 }));
+    expect(credoresNoPeriodo(comClientes(muitos), '2026-02')).toEqual([]);
+  });
+});
+
+describe('um grupo que não fecha não troca o sinal dos outros (22/12/2026)', () => {
+  it('a diferença num fornecedor: os clientes devedores continuam devedores e o fornecedor, credor', () => {
+    const d = comClientes([{ certo: [100, 197, 210], contrario: true }, { certo: [50, 303, 800], contrario: true }], 7);
+    expect(credoresNoPeriodo(d, '2026-02')).toEqual([]);
+    expect(credoresNoPeriodo(d, '2026-02', 'fornecedores')).toEqual([]);
+  });
+
+  it('o grupo dos clientes que não fecha: ficam como vieram e o credor aparece', () => {
+    const rows = [
+      CAB_CLIENTES,
+      ['1', '1', 'ATIVO', 0, -900, -900],
+      ['90000', '1.1', 'CLIENTES', 0, -900, -900],
+      ['5001', '1.1.001', 'CLIENTE A', 0, -700, -700],
+      ['5002', '1.1.002', 'CLIENTE B', 0, -400, -400],
+      ['5003', '1.1.003', 'CLIENTE C', 0, 170, 170],
+      ['30', '2', 'PASSIVO', 0, 900, 900],
+      ['31', '2.1', 'CAPITAL', 0, 900, 900],
+    ];
+    expect(credoresNoPeriodo(lerBalanceteDinamico(rows), '2026-02').map(k => k.codigo)).toEqual(['5003']);
   });
 });
