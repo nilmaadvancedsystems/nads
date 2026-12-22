@@ -417,6 +417,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     void rodarVaga(vaga);
   }
 
+  /** O primeiro que espera é um razaoConta da mesma empresa? (a Consulta de Movimentos pode ficar aberta para ele) */
+  async function proximoNaMesmaConsulta(codigo) {
+    const id = fila[0];
+    if (!id) return false;
+    try {
+      const q = await banco.ler(id);
+      return !!q && q.tipo === 'razaoConta' && Number(q.codigo) === codigo && ['pendente', 'pendentePc'].includes(q.status);
+    } catch (_) { return false; }
+  }
+
   /** O próximo: o primeiro da fila; com um em andamento (sem a tela), o primeiro que cabe junto dele. */
   async function escolher() {
     if (!vagas.size) return fila.shift() || null;
@@ -1022,7 +1032,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento }, passo, clique, id);
+    // a Consulta fica aberta entre razões seguidos da mesma empresa (22/12/2026, o Vitor: "ele tá indo e voltando demais"; em dois dias
+    // o robô fechou e reabriu a Consulta 92 vezes, 14 s cada): se o próximo da fila é outro razaoConta desta empresa, o roteiro não
+    // fecha a tela no fim (o "manter" do conferir rescisões) e o seguinte continua dali, trocando só o que mudou
+    const manter = razaoConta && !soConsultar && await proximoNaMesmaConsulta(codigo);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento, ...(manter ? { manter: true } : {}) }, passo, clique, id);
     // o F7 linha a linha conferido no razão (21/12/2026, a RENATA da 429: o robô disse "F7 em 39 de 39" e "3 de 3", e uma linha ficou
     // aberta nas duas vezes; o Vitor: "Corrige o F7"): a grade não se lê, então exporta o razão, olha a Status conciliação de cada
     // linha pedida, dá F7 de novo só nas que ficaram abertas (uma vez) e só então diz quantas conciliaram
