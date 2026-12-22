@@ -56,4 +56,8 @@ assert.equal(cc.f7Certo([c(10), c(-10)]).certo, true);
 assert.equal(cc.f7Certo([c(10), c(-9.99)]).certo, false);
 assert.deepEqual(cc.abertasDoF7([rec('02/02/2026', 10, '1'), nota('03/02/2026', 10, 1), nota('04/02/2026', 5, 2)]).map(l => l.valor), [-5]);
 assert.equal(cc.abertasDoF7([rec('02/02/2026', 10, '1')]), null);
+// a pesquisa pelo valor acha também o saldo: a linha certa é a segunda
+const lp = [{ ...rec('15/06/2026', 70.29, '12522'), saldo: -188.5 }, { ...nota('19/08/2026', 188.5, 1), saldo: -1416.52 }];
+assert.equal(cc.linhaNaPesquisa(lp, lp[1]), 2);
+assert.equal(cc.linhaNaPesquisa(lp, lp[0]), 1);
 console.log('cliente-credor: ok');

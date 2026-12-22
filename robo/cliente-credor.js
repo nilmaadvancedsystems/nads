@@ -201,4 +201,14 @@ function abertasDoF7(linhas) {
   return k ? k.map(i => notas[i].linha) : null;
 }
 
-module.exports = { decidir, saldoPorDia, notaDaLinha, notasQueSomam, baixarNotaANota, pesquisaQuePegaSo, f7Certo, abertasDoF7 };
+/**
+ * A posição da linha quando a pesquisa da Consulta de Movimentos é o valor dela (1 = a primeira). A pesquisa procura também na coluna
+ * Saldo (22/12/2026, a 429, o MOYSES: "188,50" trouxe antes a baixa de 70,29, que deixou o saldo em 188,50, e o F6 foi na linha errada).
+ */
+function linhaNaPesquisa(linhas, linha) {
+  const br = v => Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const alvo = br(linha.valor);
+  return linhas.filter(l => br(l.valor).includes(alvo) || (l.saldo !== undefined && br(l.saldo).includes(alvo))).indexOf(linha) + 1;
+}
+
+module.exports = { linhaNaPesquisa, decidir, saldoPorDia, notaDaLinha, notasQueSomam, baixarNotaANota, pesquisaQuePegaSo, f7Certo, abertasDoF7 };
