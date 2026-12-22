@@ -873,6 +873,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
         && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data)) ? L.conciliadas : null;
     const somaDe = xs => xs.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0);
+    // o F7 de conta grande em partes (22/12/2026, a 429, a PREFEITURA 90508 com 3.700 linhas): cada pedido leva um pedaço do ano e diz
+    // na "referencia" quanto o pedaço soma, em centavos ("parte -12345"). Quem pede garante que as partes juntas somam zero e confere
+    // no razão no fim. Sem a referencia, a soma do pedido continua tendo de ser zero
+    const parteF7 = L.acao === 'conciliar' && typeof L.referencia === 'string' && /^parte -?[1-9][0-9]{0,11}$/.test(L.referencia) ? Number(L.referencia.slice(6)) : 0;
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
       // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 80 linhas (eram 40 até 18/12/2026, menos pedidos), cada uma
@@ -893,7 +897,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       // F6 (Não conciliado) só nas que ficam abertas. "todas" são as linhas do razão no período, com qualquer status; "abertas" são as
       // que ficam sem F7, cada uma como no F7 linha a linha. O que fica com F7 (todas menos abertas) tem de somar exatamente zero
       // (pelos campos que a regra do banco já aceita: acao 'conciliar' com historico 'refazerF7', "conciliadas" = todas, "itens" = abertas)
-      : L.acao === 'conciliar' && L.historico === 'refazerF7' && !p.pesquisa && Array.isArray(L.conciliadas) && L.conciliadas.length >= 2 && L.conciliadas.length <= 400
+      : L.acao === 'conciliar' && L.historico === 'refazerF7' && !p.pesquisa && Array.isArray(L.conciliadas) && L.conciliadas.length >= 2 && L.conciliadas.length <= 1500
         && L.conciliadas.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && ['D', 'C'].includes(x.lado)
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
@@ -903,7 +907,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           && Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
-        && somaDe(L.conciliadas) - somaDe(L.itens) === 0
+        && somaDe(L.conciliadas) - somaDe(L.itens) === parteF7
         ? { acao: 'refazerF7', abertas: L.itens.map(x => ({ data: x.data, valor: x.valor, lado: x.lado, linha: x.linha, ...(x.pesquisa ? { pesquisa: x.pesquisa } : {}) })) }
       // o F7 com a pesquisa (marca todas as linhas da consulta): os itens são todas as linhas que a consulta mostra, sem a "linha",
       // cada uma com o status do razão; uma já conciliada recusa o pedido inteiro, e a soma tem de fechar
@@ -911,7 +915,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && abertaParaF7(x) && ['D', 'C'].includes(x.lado)
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
-        && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
+        && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === parteF7
         ? { acao: 'conciliar' }
       : ['explorar', 'explorarInserir', 'explorarLote'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && (contaOk(L.creditoAntes) || L.creditoAntes === '') && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
