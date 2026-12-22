@@ -167,7 +167,11 @@ async function olharAtualizacao() {
   if (await git(['fetch', '-q', 'origin', 'desenvolvimento']) === null) return;
   const mudou = await git(['diff', '--name-only', 'HEAD', 'origin/desenvolvimento', '--', 'robo', 'packages/core/src/robos']);
   if (!mudou) return;
-  log('chegou código novo do robô (' + mudou.split('\n').slice(0, 6).join(', ') + '): saio com calma para o iniciar.cmd atualizar');
+  // só o que é deste robô (22/12/2026): a mudança na Sona ou em outro robô fica para a próxima vez que ele ligar
+  const { usados, mudouParaMim } = require('./mudou-para-mim');
+  const meus = mudouParaMim(mudou.split('\n').map(f => f.trim()).filter(Boolean), usados('robo/alterdata-no-pc.js'));
+  if (!meus.length) return;
+  log('chegou código novo do robô (' + meus.slice(0, 6).join(', ') + '): saio com calma para o iniciar.cmd atualizar');
   void ocupado.pedirParada('atualização do GitHub');
 }
 // a cada 15 s (03/12/2026, Vitor: "fazer em tempo real ... tira esse delay"; antes, a cada minuto): o git fetch é barato
