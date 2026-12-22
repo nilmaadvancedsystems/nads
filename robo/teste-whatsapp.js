@@ -1282,9 +1282,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         [['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.'], 'fiscal', ['u2'], ['u2']]);
     }
     for (const [caso, frase, resposta, quem] of [
-      ['pelo nome', 'Queria falar com o Felipe', 'Certo! Já avisei a equipe, que te responde por aqui.', ['u3']],
-      ['pelo nome de quem vê', 'Queria falar com o Savio', 'Certo! Já avisei *Savio*, que te responde por aqui.', ['u4']],
-      ['pelo assunto', 'é sobre uma guia', 'Certo! Já avisei a equipe, que te responde por aqui.', ['u2']],
+      ['pelo nome', 'Queria falar com o Felipe', 'Já avisei a equipe, que te responde por aqui.', ['u3']],
+      ['pelo nome de quem vê', 'Queria falar com o Savio', 'Já avisei *Savio*, que te responde por aqui.', ['u4']],
+      ['pelo assunto', 'é sobre uma guia', 'Já avisei a equipe, que te responde por aqui.', ['u2']],
       ['sem assunto', 'oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, ['u2', 'u3', 'u4', 'u6']],
     ]) {
       const { db, sock } = monta();
