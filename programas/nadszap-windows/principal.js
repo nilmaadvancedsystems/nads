@@ -13,7 +13,8 @@ const nosso = url => enderecoNosso(url, SITE);
 const ICONE = path.join(__dirname, 'icone.png');
 // a pasta continua a de quando se chamava Nadszap: trocar o nome não pode tirar a pessoa do login
 app.setPath('userData', TESTE ? process.env.NADSZAP_PERFIL : path.join(app.getPath('appData'), 'Nadszap'));
-app.setAppUserModelId('br.com.nilma.nadszap');
+// o de teste com outra identidade: com a mesma, o Windows punha o ícone do Electron no programa instalado
+app.setAppUserModelId(TESTE ? 'br.com.nilma.nadszap.teste' : 'br.com.nilma.nadszap');
 // escondido, o nads para de desenhar (a neve gastava 84% de um núcleo com a janela fechada), mas os relógios dele não podem cair
 // para um por minuto: é por eles que o aviso sai na hora
 app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');

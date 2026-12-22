@@ -13,7 +13,7 @@ import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { copiarTexto } from '../dp/copiarTexto';
-import { useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
+import { eComEsta, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
 import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
@@ -221,7 +221,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const marca = (c: robos.ConversaNaTela) => c.id + '|' + (ultimaDoCliente(c)?.em || '');
   const visto = (c: robos.ConversaNaTela) => vistos.includes(marca(c));
   const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
-  const novo = porVer.find(c => !fechados.includes(marca(c)));
+  const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
+  // as que avisam: as desta pessoa, e só depois que a IA teve a vez dela (22/12/2026)
+  const avisam = porVer.filter(c => eComEsta(c.atendimento, meuUid));
+  const novo = avisam.find(c => !fechados.includes(marca(c)) && robos.esperaAIaAte(c) <= Date.now());
   const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...new Set([...v, ...lista.map(marca)])].slice(-500));
   // com a conversa na tela, a mensagem que chega já foi vista; 22/12/2026: só com a pessoa olhando (com o nads minimizado, a
   // mensagem virava vista sem ninguém ver, e o cliente recebia os tiques azuis)
@@ -251,7 +254,6 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   }
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
   // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp; a de outra pessoa, não
-  const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
   const paraLer = ligada && olhando && aberta?.naoLidas && robos.marcaComoLida(aberta, meuUid) ? aberta.id : '';
   const quantasNovas = aberta?.naoLidas || 0;
   useEffect(() => { if (paraLer) repo.agir(paraLer, { acao: 'lidas' }, nome).catch(() => { /* a conta das não lidas fica */ }); }, [repo, paraLer, quantasNovas, nome]);
@@ -453,7 +455,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: nomeNaLista(novo), texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
     /** o que toca e vira notificação do Windows (22/12/2026; avisoDoComputador.ts): as mensagens que esperam a pessoa e os pedidos */
     eventos: {
-      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa), partes: { ...partesDoAviso(c, prefs.previa), rapidas: rapidas.length ? rapidas.slice(0, 2).map(r => preencherMarcadores(r.texto, { nome: contatoDaConversa(c), empresa: empresaDaConversa(c) })) : DE_UM_CLIQUE }, foto: c.foto, inicial: inicial(tituloDaConversa(c)), em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0, aguardaAte: robos.esperaAIaAte(c) })) : [],
+      mensagens: disponivel && prefs.avisos ? avisam.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa), partes: { ...partesDoAviso(c, prefs.previa), rapidas: rapidas.length ? rapidas.slice(0, 2).map(r => preencherMarcadores(r.texto, { nome: contatoDaConversa(c), empresa: empresaDaConversa(c) })) : DE_UM_CLIQUE }, foto: c.foto, inicial: inicial(tituloDaConversa(c)), em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0, aguardaAte: robos.esperaAIaAte(c) })) : [],
       // o "Agora não" volta em 15 min: conta como novo de quando voltou
       pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
         const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap } from './avisoDoComputador';
+import { eComEsta, novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap } from './avisoDoComputador';
 import { tocarAviso } from './gravador';
 import { robos } from '@nads/core';
 import { textoDoAviso } from './useClientesNoWhatsapp';
@@ -132,4 +132,26 @@ it('dá tempo de a IA responder: só avisa se ela não resolveu', async () => {
   rerender(<Tela eventos={[b]} />);
   await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
   expect(criadas.map(x => x.titulo)).toEqual(['Cliente c', 'Cliente b']);
+});
+
+it('com atendimento aberto, só avisa quem cuida dele', () => {
+  const a = (mais = {}) => ({ status: 'aberto', responsaveis: ['vitor'], aceitoPor: null, ...mais });
+  expect(eComEsta(null, 'gustavo')).toBe(true);
+  expect(eComEsta(a(), 'gustavo')).toBe(false);
+  expect(eComEsta(a(), 'vitor')).toBe(true);
+  expect(eComEsta(a({ responsaveis: ['vitor', 'ana'], aceitoPor: { uid: 'ana' } }), 'vitor')).toBe(false);
+  expect(eComEsta(a({ responsaveis: [] }), 'gustavo')).toBe(true);
+  expect(eComEsta(a({ status: 'concluido' }), 'gustavo')).toBe(true);
+});
+
+it('no aplicativo, a conversa que a IA está respondendo não conta nem deixa cartão; sem resposta dela, volta', async () => {
+  const ponte = { mostrar: vi.fn(), pendentes: vi.fn(), fecharTodas: vi.fn(), aoAgir: vi.fn() };
+  vi.stubGlobal('nadszapApp', ponte);
+  render(<Tela eventos={[{ ...evento('a'), aguardaAte: Date.now() + 40000 }]} />);
+  await esperar();
+  expect(ponte.pendentes).toHaveBeenLastCalledWith([]);
+  expect(ponte.mostrar).not.toHaveBeenCalled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
+  expect(ponte.mostrar).toHaveBeenCalledTimes(1);
+  expect(ponte.pendentes).toHaveBeenLastCalledWith(['a']);
 });

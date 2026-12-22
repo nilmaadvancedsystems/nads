@@ -13083,3 +13083,5 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 /* os avisos vêm embaixo do cabeçalho: sobra o lugar do pisca-pisca que pende dele */
 .no-desktop.natal .acima-do-cabecalho .alert{padding-top:22px;}
 .no-desktop.natal .acima-do-cabecalho .alert-x{top:calc(50% + 7px);}
+/* a barra de rolagem da página começa embaixo do cabeçalho, e não ao lado do fechar da janela */
+html.no-desktop::-webkit-scrollbar-track{margin-top:var(--hdr-h,54px);}
