@@ -10,7 +10,9 @@ const { spawn } = require('child_process');
 
 // (26/11/2026, decisão do dono) as levas únicas: o reprocesso automático olha só as pastas-dia dos últimos 3 dias, e o produtor rural (NFA-e, GTA, GCA, ITR e o DAE da
 // GTA, regras novas) está nas pastas-dia de 09/11 e de outros dias. Cada leva roda UMA vez (o id fica em reprocesso-auto.json) na próxima mudança de regras e não volta.
-const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' }];
+const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' },
+  // (22/12/2026) as causas dos NÃO IDENTIFICADOS corrigidas neste dia: o boleto com o comprovante do produtor rural, o zip "NOVEMBRO-2028" da BRAZILIAN e as certidões
+  { id: 'produtor-rural-2026-12-22', filtro: 'PRODUTOR RURAL' }, { id: 'zip-ano-errado-2026-12-22', filtro: 'NOVEMBRO-2028' }, { id: 'certidoes-2026-12-22', filtro: 'CND - ' }];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
   const dias = [0, 1, 2].map(n => { const d = new Date(agoraMs - n * 864e5); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-NOVO'; });

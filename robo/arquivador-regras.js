@@ -1225,6 +1225,10 @@ const REGRAS_PDF = [
   // a raiz do ano é a do registro (o carimbo), senão a data do nome do arquivo, senão a pasta de origem
   { tipo: 'DOC CONSTITUTIVO', setor: 'FOLHA_SOCIETARIO', re: /^[\s\S]{0,600}(CONTRATO SOCIAL|ALTERACAO CONTRATUAL|ATO CONSTITUTIVO|ESTATUTO SOCIAL|ATA DA? (ASSEMBLEIA|REUNIAO))|JUNTA COMERCIAL[\s\S]{0,300}CERTIFICO (O )?(REGISTRO|ARQUIVAMENTO)\b/, fonte: '04b (Documentos Constitutivos)',
     campos: u => { const m = /CERTIFICO (?:O )?(?:REGISTRO|ARQUIVAMENTO)[^\n]{0,40}?\bEM:?\s*\d{2}\/\d{2}\/(20\d{2})/.exec(u); return { ano: m ? +m[1] : null }; } },
+  // (22/12/2026, os NÃO IDENTIFICADOS) a TELA "CDT emitida" do site da Fazenda de Minas, que o robô das certidões salvou no lugar da certidão (110 de 27/11 a 05/12):
+  // não é a certidão, e o que fica direto em CERTIDÕES\ESTADUAL aparece para o cliente na Área; vai para a subpasta TELAS DA CDT, com o nome original
+  { tipo: 'CERTIDAO', setor: 'FOLHA_SOCIETARIO', re: /^(?=[\s\S]*\bCDT EMITIDA\b)(?=[\s\S]*\bBAIXAR CERTIDAO\b)(?=[\s\S]*DATA DE VALIDADE)/, fonte: 'a tela da CDT de Minas (22/12/2026)',
+    campos: u => ({ orgao: 'ESTADUAL', data: dataDaCertidao(u), telaDaCdt: true }) },
   // a certidão de falência e concordata do TJ (Vitor, 27/10/2026): CERTIDÕES\JUDICIAL
   // (01/11/2026) e a "CERTIDÃO DE QUITAÇÃO PLENA" da Prefeitura de Belo Horizonte (a CND municipal de lá)
   { tipo: 'CERTIDAO', setor: 'FOLHA_SOCIETARIO', re: /^[\s\S]{0,800}(CERTIDAO (NEGATIVA|POSITIVA|CONJUNTA|DE REGULARIDADE|DE DEBITOS|DE QUITACAO PLENA)|CERTIFICADO\s+DE\s+REGULARIDADE\s+DO\s+FGTS|CERTIDAO CIVEL DE FALENCIA|FALENCIA E CONCORDATA)/, fonte: '04b (Certidões)',
@@ -1313,6 +1317,12 @@ function camposDoFuncionario(u) {
  * de Taiobeiras só por extenso no fim ("Prefeitura Municipal de Taiobeiras, Segunda-feira, 2 de Março de 2026") e o CRF do
  * FGTS só a validade ("Validade:22/09/2022 a 21/10/2022": o certificado é emitido no 1º dia dela).
  */
+/** O órgão e o vencimento no nome da certidão ("CND - MUNICIPAL - Venc. 28.02.2027.pdf") → { orgao, data: 'dd-mm-aaaa' } ou null. */
+function vencimentoNoNomeDaCnd(nome) {
+  const m = /^(?:\d+\s*-?\s*)?CND\s*-\s*(MUNICIPAL|ESTADUAL|FEDERAL|UNIAO|TRABALHISTA|FGTS)\s*-\s*VENC(?:IMENTO|\.)?\s*(\d{2})[.\-\/](\d{2})[.\-\/](20\d{2})$/.exec(norm(String(nome || '').replace(/\.pdf$/i, '')).trim());
+  if (!m || +m[2] < 1 || +m[2] > 31 || +m[3] < 1 || +m[3] > 12) return null;
+  return { orgao: m[1] === 'UNIAO' ? 'FEDERAL' : m[1], data: m[2] + '-' + m[3] + '-' + m[4] };
+}
 function dataDaCertidao(u) {
   // (01/11/2026) e o "Emissão em: 04/07/2023" da certidão de quitação de Belo Horizonte
   const d = dataBr(linhaApos(u, /EMITIDA (AS|EM)|DATA DA EMISSAO|DATA DE EMISSAO|EMISSAO:|EMISSAO EM:?|EXPEDICAO:|EXPEDIDA EM|EMITIDA/, 160));
@@ -1799,7 +1809,7 @@ function pagamentoDoMovimento(entrada, ctx, d) {
   else if (pz) { cli = pz.codigo; como = pz.como; }
   if (cli == null) return null;
   const dm = /^(\d{2})-(\d{2})-(20\d{2})\s/.exec(n);
-  const doZip = mesDoNomeDaPasta(rel);
+  const doZip = mesDoNomeDaPasta(rel) || mesNumericoDaPasta(rel);
   const hoje = ctx.hoje || new Date();
   let comp = dm && +dm[2] >= 1 && +dm[2] <= 12 ? { mes: +dm[2], ano: +dm[3] } : null;
   if (comp && comp.ano * 12 + comp.mes > hoje.getFullYear() * 12 + hoje.getMonth() + 1) comp = null;
@@ -3972,11 +3982,16 @@ function clienteDoPagamento(rel, bruto, cad, ev, porHash, pagador) {
  * "NOTAS E COMPROVANTES PAGTOS 3M OUT-2026.zip"; 05/11/2026): cada palavra (fora as de pasta, de mês e de banco) que é a PRIMEIRA palavra da razão ou do fantasia de
  * clientes; vale só se todas as palavras de todas as pastas apontam para UM cliente só (duas empresas citadas, nada decide).
  */
+/**
+ * (22/12/2026, os NÃO IDENTIFICADOS) o ano que ainda não chegou no nome do zip/pasta é erro de digitação de quem mandou: 194 arquivos da BRAZILIAN FORESTRY pararam em
+ * ANO_FORA_DA_FAIXA porque o zip se chama "…NOVEMBRO-2028…", com "NOTAS BFRF 11-2026.zip" dentro. Ele não vale como mês: decide a outra pasta que o traz, ou nenhuma.
+ */
+const anoJaChegou = a => a <= new Date().getFullYear();
 /** O mês escrito no nome do zip/pasta de origem ("MOVIMENTO_BRAZILIAN_COFFEE_OUT-2026…zip", "…OUTUBRO-2026…"): { mes, ano } se todas as pastas que o trazem dizem o mesmo; senão null. */
 function mesDoNomeDaPasta(rel) {
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   const achados = new Set();
-  for (const p of partesDoCaminho(rel).slice(0, -1)) for (const m of norm(p).matchAll(/(?:^|[^A-Z])(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*[\s_.\-\/]*(20\d{2})(?![0-9])/g)) achados.add(m[2] + '-' + (MESES.indexOf(m[1]) + 1));
+  for (const p of partesDoCaminho(rel).slice(0, -1)) for (const m of norm(p).matchAll(/(?:^|[^A-Z])(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*[\s_.\-\/]*(20\d{2})(?![0-9])/g)) if (anoJaChegou(+m[2])) achados.add(m[2] + '-' + (MESES.indexOf(m[1]) + 1));
   if (achados.size !== 1) return null;
   const [a, mm] = [...achados][0].split('-');
   return { mes: +mm, ano: +a };
@@ -3984,7 +3999,7 @@ function mesDoNomeDaPasta(rel) {
 /** (25/11/2026) O mês em número no nome do zip/pasta de origem ("Exemplo 10.2026.zip", "10-2026"): { mes, ano } se todas as pastas que o trazem dizem o mesmo; senão null. */
 function mesNumericoDaPasta(rel) {
   const a = new Set();
-  for (const p of partesDoCaminho(rel).slice(0, -1)) for (const m of norm(p).matchAll(/(?:^|[^0-9])(0[1-9]|1[0-2])[.\-_](20\d{2})(?![0-9])/g)) a.add(m[2] + '-' + m[1]);
+  for (const p of partesDoCaminho(rel).slice(0, -1)) for (const m of norm(p).matchAll(/(?:^|[^0-9])(0[1-9]|1[0-2])[.\-_](20\d{2})(?![0-9])/g)) if (anoJaChegou(+m[2])) a.add(m[2] + '-' + m[1]);
   if (a.size !== 1) return null;
   const [y, mm] = [...a][0].split('-');
   return anoOk(+y) ? { mes: +mm, ano: +y } : null;
@@ -4813,6 +4828,33 @@ function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
   if (!ano || !anoOk(ano)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: cli, evidencias: ev.concat('o ano do documento não foi lido') });
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.92, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome, evidencias: ev.concat(tipo + ': SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 26/11/2026)') });
 }
+/**
+ * (22/12/2026, os NÃO IDENTIFICADOS do produtor rural) o boleto digitalizado junto do comprovante do BB ("Boleto-Comp NF 43.754.pdf"): o boleto escaneado raramente deixa ler o
+ * beneficiário, mas o comprovante de pagamento de títulos o imprime. PAGAMENTOS DE FORNECEDORES\ANO\MÊS\<BENEFICIÁRIO>, nome original, como todo comprovante de fornecedor. O cliente:
+ * o CPF/CNPJ do pagador no documento (e a fazenda escrita). Falta o cliente, o beneficiário ou o mês: null, e segue pelas regras de antes.
+ */
+function boletoComComprovante(entrada, u, bruto, ctx, ev, porHash) {
+  if (!/^BOLETO\s*-?\s*COMP\b/.test(norm(entrada.nome))) return null;
+  const i = u.search(/COMPROVANTE DE PAGAMENTO DE TITULOS?/);
+  if (i < 0) return null;
+  const comprovante = u.slice(i);
+  const pg = porHash ? { cliente: porHash } : produtorDoDocumento(bruto, ctx.cadastro);
+  if (!pg || pg.cliente == null) return null;
+  const benef = beneficiarioDoComprovante(comprovante);
+  const cli = ctx.cadastro.porCod.get(pg.cliente) || {};
+  if (!benef || norm(cli.razao || '').startsWith(norm(benef).slice(0, 20))) return null;
+  // o comprovante do BB traz os rótulos juntos e as datas depois, na mesma ordem: o vencimento e o pagamento. A data longe do mês da pasta é leitura errada: vale a pasta
+  const rel = entrada.rel || '';
+  const pasta = (r => (r && r.mes ? r : null))(anoDaPasta(rel) || competenciaDaPasta(rel));
+  const juntas = /DATA DE VENCIMENTO\s*DATA DO PAGAMENTO[^0-9]{0,120}(?:[\d.]+\s+)?\d{2}\/\d{2}\/20\d{2}\s+(\d{2}\/\d{2}\/20\d{2})/.exec(comprovante);
+  const data = juntas ? dataBr(juntas[1]) : dataDoPagamento(comprovante);
+  let comp = data ? { mes: +data.slice(3, 5), ano: +data.slice(6) } : null;
+  if (pasta && (!comp || Math.abs(comp.ano * 12 + comp.mes - pasta.ano * 12 - pasta.mes) > 1)) comp = { mes: pasta.mes, ano: pasta.ano };
+  if (!comp) return null;
+  ev.push('boleto com o comprovante de pagamento: o fornecedor ' + benef + ' pelo beneficiário do comprovante, o cliente ' + pg.cliente + ' pelo CPF/CNPJ do documento, o mês ' + mesAno(comp) + (data && comp.mes === +data.slice(3, 5) ? ' do pagamento' : ' da pasta de origem') + ' (22/12/2026)');
+  return { acao: 'ARQUIVAR', tipo: 'FATURA FORNECEDOR', setor: 'CONTABIL', fonte: '04 (Pagamentos de Fornecedores)', cliente: pg.cliente, comoCliente: porHash ? 'hash' : 'doc', clienteNoConteudo: true, confianca: 0.93, competencia: comp,
+    caminho: ['CONTÁBIL', 'PAGAMENTOS DE FORNECEDORES', String(comp.ano), dois(comp.mes), benef], nomeFinal: entrada.nome, evidencias: ev };
+}
 function decidirPdf(entrada, ctx, ev, porHash) {
   const paginas = Array.isArray(entrada.texto) ? entrada.texto : [String(entrada.texto || '')];
   const bruto = paginas.slice(0, 3).join('\n');
@@ -4825,6 +4867,7 @@ function decidirPdf(entrada, ctx, ev, porHash) {
   { const gm = guiaDeMultaDeTransito(entrada, u, bruto, ctx, ev, porHash); if (gm) return gm; }
   { const cr = crlvDigital(entrada, u, bruto, ctx, ev, porHash); if (cr) return cr; }
   { const dr = documentoRural(entrada, u, bruto, ctx, ev, porHash); if (dr) return dr; }
+  { const bc = boletoComComprovante(entrada, u, bruto, ctx, ev, porHash); if (bc) return bc; }
   // 27/10/2026 (Vitor): o pagamento de fornecedor vale pelo nome e pela pasta de origem, mesmo sem texto (escaneado)
   // o pró-labore (Vitor, 27/10/2026): DEPARTAMENTO PESSOAL\MM\PRÓ-LABORE\, nome original — antes do pagamento de fornecedor
   // (26/11/2026, decisão do dono) o comprovante do banco do pagamento do pró-labore ("05-10 TRANSF. BB PARA CEF VITOR - PRÓ-LABORE.pdf", o "Comprovante Pix" do SISBB) é comprovante
@@ -5139,9 +5182,17 @@ function decidirPdf(entrada, ctx, ev, porHash) {
     case 'INSCRICAO ESTADUAL': case 'OPCAO PELO REGIME': case 'INSCRICAO MUNICIPAL':
       return Object.assign(base, { acao: 'ARQUIVAR', confianca: c.conf, caminho: ['SOCIETÁRIO', 'INSCRIÇÕES'], nomeFinal: nomeOrig }, campos.ano ? { competencia: { ano: campos.ano } } : {});
     case 'CERTIDAO':
+      // (22/12/2026) a certidão sem a data legível (a de Taiobeiras: "VALIDADE: 90 dias") com o vencimento no nome ("CND - MUNICIPAL - Venc. 28.02.2027"): "VENC dd-mm-aaaa",
+      // como na decisão 9 do Vitor (09/11/2026); o órgão do nome tem de ser o do conteúdo. A raiz do ano: o do mês em que o arquivo chegou (a pasta), nunca o do vencimento
+      if (campos.orgao && !campos.data) {
+        const v = vencimentoNoNomeDaCnd(entrada.nome), chegou = competenciaDaPasta(entrada.rel || '') || anoDaPasta(entrada.rel || '');
+        if (v && v.orgao === campos.orgao && chegou && chegou.ano) {
+          return Object.assign(base, { acao: 'ARQUIVAR', confianca: c.conf, competencia: chegou.mes ? { mes: chegou.mes, ano: chegou.ano } : { ano: chegou.ano }, caminho: ['SOCIETÁRIO', 'CERTIDÕES', campos.orgao], nomeFinal: 'VENC ' + v.data + '.pdf', evidencias: ev.concat('a data da emissão não foi lida: o vencimento pelo nome do arquivo (' + v.data + ')') });
+        }
+      }
       if (!campos.orgao || !campos.data) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: !campos.orgao ? 'EMITENTE_INDETERMINADO' : 'COMPETENCIA_AUSENTE', confianca: 0.5 });
       // a raiz do ano (23/10/2026): o ano da data da certidão
-      return Object.assign(base, { acao: 'ARQUIVAR', confianca: c.conf, competencia: /^\d{2}-\d{2}-\d{4}$/.test(campos.data) ? { mes: +campos.data.slice(3, 5), ano: +campos.data.slice(6) } : null, caminho: ['SOCIETÁRIO', 'CERTIDÕES', campos.orgao], nomeFinal: campos.data + '.pdf' });
+      return Object.assign(base, { acao: 'ARQUIVAR', confianca: c.conf, competencia: /^\d{2}-\d{2}-\d{4}$/.test(campos.data) ? { mes: +campos.data.slice(3, 5), ano: +campos.data.slice(6) } : null, caminho: ['SOCIETÁRIO', 'CERTIDÕES', campos.orgao].concat(campos.telaDaCdt ? ['TELAS DA CDT'] : []), nomeFinal: campos.telaDaCdt ? nomeOrig : campos.data + '.pdf' });
     case 'RELATORIO ALTERDATA': {
       const cli = ctx.cadastro.porCod.get(c.cliente) || {};
       if (!campos.competencia) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, evidencias: ev.concat('o período do relatório não foi lido') });

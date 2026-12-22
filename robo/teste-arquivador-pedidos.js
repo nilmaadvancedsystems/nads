@@ -197,8 +197,9 @@ igual('planilha: as regras com o hash confirmado dão o destino (OUTROS DOCUMENT
     const f1 = RP.filtrosDoReprocessoAuto(new Date(2026, 10, 26, 13, 0).getTime(), []);
     const f2 = RP.filtrosDoReprocessoAuto(new Date(2026, 10, 26, 13, 0).getTime(), f1.levas);
     const ok = (nome, obtido, esperado) => { total++; if (JSON.stringify(obtido) !== JSON.stringify(esperado)) { falhas++; console.log('FALHOU:', nome, '\n  obtido:  ', JSON.stringify(obtido), '\n  esperado:', JSON.stringify(esperado)); } };
-    ok('reprocesso automático: os 3 últimos dias e a leva única do produtor rural', f1.filtros, ['20261126-NOVO', '20261125-NOVO', '20261124-NOVO', 'PRODUTOR RURAL']);
-    ok('... o id da leva vai para a marca', f1.levas, ['produtor-rural-2026-11-26']);
+    ok('reprocesso automático: os 3 últimos dias e as levas únicas (a do produtor rural de 26/11 e as de 22/12)', f1.filtros, ['20261126-NOVO', '20261125-NOVO', '20261124-NOVO', 'PRODUTOR RURAL', 'PRODUTOR RURAL', 'NOVEMBRO-2028', 'CND - ']);
+    ok('... no servidor, onde a de 26/11 já rodou: só as de 22/12', RP.filtrosDoReprocessoAuto(new Date(2026, 11, 22, 13, 0).getTime(), ['produtor-rural-2026-11-26']).filtros.slice(3), ['PRODUTOR RURAL', 'NOVEMBRO-2028', 'CND - ']);
+    ok('... o id da leva vai para a marca', f1.levas, ['produtor-rural-2026-11-26', 'produtor-rural-2026-12-22', 'zip-ano-errado-2026-12-22', 'certidoes-2026-12-22']);
     ok('... a leva que já rodou não volta: só os 3 dias', [f2.filtros, f2.levas], [['20261126-NOVO', '20261125-NOVO', '20261124-NOVO'], []]);
   }
   console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
