@@ -3196,6 +3196,12 @@ def excluir_todos(h):
             if cd:
                 if simular:
                     motivo = 'simulei, nada excluído: a Exclusão em bloco pede digitar CONFIRMO (' + texto_da_mensagem(cd)[:200] + ')'
+                    # a foto antes de cancelar (22/12/2026): o "Total selecionado" do rodapé prova que só as linhas filtradas estão marcadas
+                    try:
+                        import alterdata_tela
+                        motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
+                    except Exception:
+                        pass
                     digitar_confirmo(cd, True)
                     fim(ok=False, erro=motivo)
                 digitar_confirmo(cd, False)

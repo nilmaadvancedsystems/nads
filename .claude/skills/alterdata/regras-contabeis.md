@@ -37,6 +37,8 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 
 "F7 tem que zerar em todos esses, primeiramente, antes de toda e qualquer conferencia"; "F7 tando zerado eu confiro". Em cliente e fornecedor, o que está com F7 no período soma exatamente zero; fica sem F7 só o que está em aberto (as notas não recebidas, o que fecha o saldo). Se o F7 da conta está misturado, refaz a conta inteira (rotinas.md, "Refazer o F7 da conta") antes de mostrar a ele. Na 429, em 21/12, nenhum dos 7 clientes zerava (LUCAS 10.786,67, MARIA CACILDA 17.258,24, MOYSES 7.830,04 conciliados sem zerar).
 
+**A conferência do F7, no fim de tudo (Vitor, 22/12/2026):** na Consulta de Movimentos da conta, filtrar a coluna Status conciliação em "Conciliação manual". No canto inferior central da grade aparece a soma: 0,00 = F7 certo; outro valor = F7 errado, refazer. No razão exportado é a mesma conta: a soma das linhas "Conciliação manual" do período.
+
 ### F7 nos zerados ao fechar a conta (Vitor, 09/12/2026)
 
 "Ao fazer o lançamento e finalizar a conta, voltar dando F7 nos zerados." Vale para as contas de imposto e de obrigação a pagar: ICMS a Recolher, PIS, COFINS, INSS, FGTS, Honorários a pagar, Lucros a distribuir e afins.
