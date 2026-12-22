@@ -44,6 +44,8 @@ let ARQUIVO_DO_RASTREIO = path.join(__dirname, 'whatsapp-rastreio.json');
 let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 /** a conversa do autoatendimento: número → ConversaDoAtendimento */
 let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
+/** o último pedido de zerar já feito (22/12/2026): com o robô reiniciado, o mesmo pedido não zera de novo */
+let ARQUIVO_DO_ZERADO = path.join(__dirname, 'whatsapp-zerado.json');
 /** os avisos já mandados (chave → quando) e o último dia em que rodaram */
 let ARQUIVO_DOS_AVISOS = path.join(__dirname, 'whatsapp-avisos.json');
 // o resumo do dia (28/11/2026): a contagem de hoje e o dia em que já foi mandado (sem ler o banco)
@@ -524,6 +526,7 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     const ligadas = W.CHAVES_DO_WHATSAPP.filter(c => chaves[c.chave]).map(c => c.rotulo);
     log('whatsapp: chaves ' + (ligadas.length ? ligadas.join(', ') : 'todas desligadas'));
     if (antes !== JSON.stringify([chaves.liberado, chaves.numerosDeTeste])) gravarEstado(estado);
+    zerarONumero(s.exists ? s.data().zerar : null).catch(err => log('whatsapp: não zerei o número:', err.message));
   }, err => log('whatsapp: não li as chaves (ficam como estavam):', err.message));
   if (pararSaber) { try { pararSaber(); } catch (e) { /* segue */ } }
   pararSaber = db.collection('config').doc(W.DOC_DO_SABER).onSnapshot(s => {
@@ -1032,7 +1035,7 @@ const juntando = new Map();
 const JUNTAR_MS = 4000;
 const vaiSozinho = (r) => !!r.voto || W.pediuOMenu(r.texto) || /^\s*\d{1,2}\s*$/.test(String(r.texto || ''));
 /** Alguém da equipe escreveu a este número depois de `desde`. */
-const assumiram = (numero, desde) => { const p = !simulacao.getStore() && atendimentos[numero] && atendimentos[numero].pessoa; return !!p && p.em > desde; };
+const assumiram = (numero, desde) => { const p = !simulacao.getStore() && atendimentos[numero] && atendimentos[numero].pessoa; return !!p && p.em >= desde; };
 async function atenderJuntando(r, agora) {
   if (vaiSozinho(r)) return emOrdem(() => atender(r, agora));
   const lista = juntando.get(r.numero);
@@ -2030,6 +2033,28 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim
   }
 }
 
+/**
+ * Zera a conversa de um número (22/12/2026, o Vitor testando do celular dele: "tenta ficar zerando ele quando eu pedir, como se eu
+ * fosse um cliente"): config/whatsapp › zerar { numero, em }, que só o admin grava. O robô esquece onde o atendimento parou, com
+ * quem estava e o que a IA lembrava; o protocolo aberto se encerra calado. As mensagens da conversa ficam no nads.
+ */
+async function zerarONumero(pedido) {
+  const numero = String((pedido && pedido.numero) || '').replace(/\D/g, ''), em = String((pedido && pedido.em) || '');
+  if (numero.length < 12 || !em || String(lerJson(ARQUIVO_DO_ZERADO).em || '') >= em) return false;
+  guardarJson(ARQUIVO_DO_ZERADO, { em }, 'o pedido de zerar');
+  return emOrdem(async () => {
+    const id = W.idDaConversa(numero);
+    const c = (await st.db.collection('solicitacoesEmail').doc(id).get()).data();
+    const a = c ? W.lerAtendimento(c.atendimento) : null;
+    if (a && a.status === 'aberto') await encerrarOAtendimento(id, c, a, new Date(), 'Teste', 'equipe', null, null, true);
+    else if (c) await mudarConversa(id, () => W.espera([]));
+    for (const n of Object.keys(atendimentos)) if (W.mesmoNumero(n, numero)) delete atendimentos[n];
+    guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+    st.log('whatsapp: número de teste zerado (final ' + numero.slice(-4) + ')');
+    return true;
+  });
+}
+
 /** Os protocolos abertos sem resposta do cliente há 3 dias úteis (21/12/2026) se encerram sozinhos (no relógio dos avisos, a cada 30 min). */
 async function rodarEncerramentos(agora) {
   if (!st || !chaves.conversas || !chaves.equipe || estado.situacao !== 'conectado') return 0;
@@ -2482,8 +2507,8 @@ async function atenderComAIa(p) {
 }
 
 /**
- * O número sem cadastro (22/12/2026, core whatsappSemCadastro.ts): pergunta uma vez com quem a pessoa trata e passa a conversa
- * para quem ela disser; sem nome conhecido, fica com quem já cuida dos sem cadastro (o esperarResposta do receber já marcou).
+ * O número sem cadastro (22/12/2026, core whatsappSemCadastro.ts): pergunta uma vez o assunto e passa a conversa para o setor
+ * dele (ou para a pessoa que ela pedir); sem assunto conhecido, fica com quem já cuida dos sem cadastro (o esperarResposta do receber já marcou).
  * Grupo, contato registrado pela equipe e conversa desligada: nada, como antes.
  */
 async function atenderSemCadastro(r, guardada, agora) {
@@ -2504,7 +2529,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   }
   gravarAtendimento(r.numero, conversa);
   await enviar(r.numero, { text: passo.responder }, true);
-  st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei com quem trata' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
+  st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei o assunto' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
@@ -2516,7 +2541,7 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   if (!sim && !chaves.liberado && !teste) return;
   const empresas = sim ? sim.empresas : await empresasDoNumero(r.numero, teste);
   const guardada = W.semOutraEmpresa(lerAtendimento(r.numero), empresas.map(e => e.codigo));
-  // sem cadastro (22/12/2026): nada de documento, menu ou IA; só a pergunta "com quem você trata esse assunto?"
+  // sem cadastro (22/12/2026): nada de documento, menu ou IA; só a pergunta "qual assunto você gostaria de tratar?"
   if (!sim && !empresas.length) { await atenderSemCadastro(r, guardada, agora); return; }
   // o "tá", "ok", "obrigado" (30/11/2026): encerra o atendimento uma vez, sem o Claude; os seguintes, nada
   const ok = empresas.length ? W.passoDoOk(guardada, r.texto, agora) : null;
@@ -2882,6 +2907,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   ARQUIVO_DO_RASTREIO = path.join(pasta, 'whatsapp-rastreio.json');
   ARQUIVO_DAS_CONVERSAS = path.join(pasta, 'whatsapp-conversas.json');
   ARQUIVO_DO_ATENDIMENTO = path.join(pasta, 'whatsapp-atendimento.json');
+  ARQUIVO_DO_ZERADO = path.join(pasta, 'whatsapp-zerado.json');
   ARQUIVO_DAS_VISTAS = path.join(pasta, 'whatsapp-vistas.json');
   vistas = null;
   ARQUIVO_DAS_ENQUETES = path.join(pasta, 'whatsapp-enquetes.json');
@@ -3127,4 +3153,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };
+module.exports = { zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

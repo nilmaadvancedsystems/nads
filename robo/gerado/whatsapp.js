@@ -4741,15 +4741,46 @@ function comQuemDoPedido(p, equipe) {
 //#endregion
 //#region packages/core/src/robos/whatsappSemCadastro.ts
 const PERGUNTA_VALE_MS = 864e5;
-const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Olá! Este número ainda não está no nosso cadastro.\n\nCom quem do escritório você trata esse assunto? Pode dizer o nome da pessoa ou o setor (Fiscal, Contábil ou DP).";
 const FALOU_COM_A_EQUIPE_MS = 6048e5;
-const avisei = (alvo) => !alvo ? "Certo! Avisei a equipe, que te responde por aqui." : alvo.nome ? "Certo! Já avisei *" + alvo.nome + "*, que te responde por aqui." : "Certo! Já avisei o *" + NOME_DO_SETOR[alvo.setor] + "*, alguém de lá te responde por aqui.";
+const REPETIR_DEPOIS_DE_MS = 12e4;
+const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Olá! Qual assunto você gostaria de tratar?";
+const DO_DIA_A_DIA = [
+	["dp", /\b(contratar|carteira assinada|registrar (um |uma )?(pessoa|menin[oa]|moc[oa])|horas? extras?)\b/],
+	["fiscal", /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar)\b/],
+	["contabil", /\b((abrir|abertura|fechar|baixar|baixa|encerrar|encerramento)( de| da| do| a| o| uma| um| minha| meu| na| no)* (empresas?|cnpjs?|firmas?)|socios?|alvaras?|licitac(ao|oes)|(declaracao|relacao) de faturamento|informe de rendimentos|contabilidade)\b/]
+];
+function setorDeQuemNaoTemCadastro(texto) {
+	const certo = setorDoAssunto(texto);
+	if (certo) return certo;
+	const limpo = String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\bdas\b/g, (_, i, t) => /(^|\b(o|do|meu|guia|boleto|pagar|via) )$/.test(t.slice(0, i)) ? "das" : "");
+	const achou = DO_DIA_A_DIA.filter(([, r]) => r.test(limpo)).map(([s]) => s);
+	return achou.length === 1 ? achou[0] : null;
+}
+const avisei = (alvo) => alvo?.nome ? "Certo! Já avisei *" + alvo.nome + "*, que te responde por aqui." : "Certo! Já avisei a equipe, que te responde por aqui.";
 function passoSemCadastro(guardada, texto, agora, equipe) {
 	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
+	const perguntar = {
+		responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
+		alvo: null,
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "perguntou"
+		}
+	};
+	if (pediuOMenu(texto)) return perguntar;
 	if (vale && guardada?.semCadastro === "passou") return null;
 	const esperando = vale && guardada?.semCadastro === "perguntou";
-	const alvo = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
-	if (!alvo && esperando && (ehOkOuObrigado(texto) || ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
+	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
+	const comAEquipe = !esperando && !!guardada?.pessoa && agora - guardada.pessoa.em < 6048e5;
+	const setor = pedido || comAEquipe ? null : setorDeQuemNaoTemCadastro(texto);
+	const alvo = pedido || (setor ? {
+		uids: [],
+		setor,
+		nome: ""
+	} : null);
+	if (!alvo && (comAEquipe || ehOkOuObrigado(texto))) return null;
+	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
+	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
 	if (alvo || esperando) return {
 		responder: avisei(alvo),
 		alvo,
@@ -4758,15 +4789,7 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 			semCadastro: "passou"
 		}
 	};
-	if (ehOkOuObrigado(texto) || guardada?.pessoa && agora - guardada.pessoa.em < 6048e5) return null;
-	return {
-		responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
-		alvo: null,
-		guardar: {
-			avisoEm: agora,
-			semCadastro: "perguntou"
-		}
-	};
+	return perguntar;
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
 
@@ -9965,6 +9988,7 @@ exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
 exports.semOutraEmpresa = semOutraEmpresa;
 exports.setorDaPessoa = setorDaPessoa;
+exports.setorDeQuemNaoTemCadastro = setorDeQuemNaoTemCadastro;
 exports.setorDoAssunto = setorDoAssunto;
 exports.setorDoDocumento = setorDoDocumento;
 exports.setorQueResponde = setorQueResponde;
