@@ -25,15 +25,15 @@ const textoDasCanceladas = (n: number, valor: number) => (n ? quantas(n, 'cancel
 const ouTraco = (n: number) => (n ? brl(n) : <span className="fraco">—</span>);
 const peloTeclado = (fazer: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fazer(); } };
 
-const ROTULO_DA_ABA = { saidas: 'Saídas', entradas: 'Entradas', prestados: 'Serviços prestados', tomados: 'Serviços tomados', ctes: 'CT-e' } as const;
-const ABAS_DE_NOTAS = ['saidas', 'entradas', 'prestados', 'tomados', 'ctes'] as const;
+const ROTULO_DA_ABA = { saidas: 'Saídas', entradas: 'Entradas', prestados: 'Serviços prestados', tomados: 'Serviços tomados', ctes: 'CT-e', multaJuros: 'Multa e juros' } as const;
+const ABAS_DE_NOTAS = ['saidas', 'entradas', 'prestados', 'tomados', 'ctes', 'multaJuros'] as const;
 
 export function BaixarDoSieg() {
   const vm = useBaixarDoSieg();
   useCarregando(vm.carregando);
   const codigo = vm.empresa ? String(vm.empresa.codigo) : '';
   const opcoes: { valor: AbaDaTela; rotulo: string }[] = [
-    ...ABAS_DE_NOTAS.map(a => ({ valor: a, rotulo: ROTULO_DA_ABA[a] + (vm.painel ? ' (' + vm.painel.abas[a].quantidade + ')' : '') })),
+    ...ABAS_DE_NOTAS.filter(a => a !== 'multaJuros' || vm.comMulta).map(a => ({ valor: a, rotulo: ROTULO_DA_ABA[a] + (vm.painel ? ' (' + vm.painel.abas[a].quantidade + ')' : '') })),
     // a sequência e o IBS/CBS são do mês: por período, ficam de fora
     ...(vm.modo === 'periodo' ? [] : [
       { valor: 'sequencia' as const, rotulo: 'Sequência das saídas' },
@@ -160,8 +160,9 @@ function DaAba({ vm }: { vm: VmBaixarDoSieg }) {
   const mercadoria = !vm.servico && vm.aba !== 'ctes';
   const rotuloDoCodigo = vm.resumoPor === 'nbs' ? 'NBS' : vm.resumoPor === 'cst' ? 'CST' : 'CFOP';
   if (!r.linhas.length) {
-    return <div className="card fc-cartao"><Vazio icone="recibo" titulo={'Nenhuma nota em ' + vm.rotuloCompetencia} texto="Nesta aba o SIEG não trouxe nada no mês." /></div>;
+    return <div className="card fc-cartao"><Vazio icone="recibo" titulo={'Nenhuma nota em ' + vm.rotuloCompetencia} texto={vm.aba === 'multaJuros' ? 'Nenhuma nota de débito ou de crédito de multa e juros nos XMLs baixados.' : 'Nesta aba o SIEG não trouxe nada no mês.'} /></div>;
   }
+  if (vm.aba === 'multaJuros') return <NotasDeMulta vm={vm} />;
   return (
     <>
       <section className="card fc-cartao">
@@ -210,12 +211,60 @@ function DaAba({ vm }: { vm: VmBaixarDoSieg }) {
   );
 }
 
+/** as notas de multa e juros, das duas pontas: quem emitiu, a nota de origem e o valor; clicar abre o espelho (22/12/2026) */
+function NotasDeMulta({ vm }: { vm: VmBaixarDoSieg }) {
+  const r = vm.resumo!;
+  const total = (emitida: boolean) => r.linhas.filter(l => !l.cancelada && l.emitida === emitida).reduce((s, l) => s + l.valor, 0);
+  return (
+    <section className="card fc-cartao">
+      <header className="fc-cartao-topo">
+        <h3 className="fc-cartao-titulo">Notas de multa e juros</h3>
+        <span className="fc-contagem">Emitidas {reais(total(true))} · recebidas {reais(total(false))} · {textoDasCanceladas(r.canceladas, r.valorCanceladas)}</span>
+        <span className="fc-acoes">
+          <label className="busca-curta fc-busca">
+            <Icone nome="search" width={16} height={16} />
+            <input type="text" placeholder="Número, nome ou valor" aria-label="Buscar a nota" value={vm.buscaDaNota} onChange={e => vm.setBuscaDaNota(e.target.value)} />
+          </label>
+        </span>
+      </header>
+      <div className="table-wrap fc-tabela">
+        <table className="table-compact fc-clicavel">
+          <thead>
+            <tr><th>Número</th><th>Data</th><th>Lado</th><th>Cliente ou fornecedor</th><th>Tipo</th><th>Nota de origem</th><th className="num">Multa e juros</th><th aria-label="Ver a nota" /></tr>
+          </thead>
+          <tbody>
+            {vm.notas.map(n => {
+              const abrir = () => vm.verNota(n.id);
+              return (
+                <tr key={n.id} className={n.cancelada ? 'fraco' : undefined} tabIndex={0} onClick={abrir} onKeyDown={peloTeclado(abrir)} title="Ver a nota">
+                  <td><b>{n.numero}{n.serie ? '/' + n.serie : ''}</b>{n.cancelada && <> <span className="badge badge-bad">Cancelada</span></>}</td>
+                  <td>{n.data}</td>
+                  <td>{n.emitida ? 'Emitida' : 'Recebida'}</td>
+                  <td className="wrap">{n.nome || '—'}{n.doc && <span className="fraco num"> · {documentoFormatado(n.doc)}</span>}</td>
+                  <td>{n.multaJuros === 'credito' ? 'Nota de crédito' : 'Nota de débito'}</td>
+                  <td title={n.origem.join('\n')}>{n.origem.map(t.sieg.origemPelaChave).join(', ') || <span className="fraco">não informada</span>}</td>
+                  <td className="num"><b>{brl(n.valor)}</b></td>
+                  <td className="fc-acao"><BotaoIcone icone="olho" pequeno titulo="Ver a nota" onClick={ev => { ev.stopPropagation(); vm.verNota(n.id); }} onKeyDown={ev => ev.stopPropagation()} /></td>
+                </tr>
+              );
+            })}
+            {!vm.notas.length && <tr><td colSpan={8} className="hint">Nenhuma nota com essa busca.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {vm.notasFora > 0 && <p className="fc-pe">Mais {vm.notasFora} {vm.notasFora === 1 ? 'nota' : 'notas'}: use a busca.</p>}
+    </section>
+  );
+}
+
 /** a tabela das notas da aba, com a busca; clicar abre o espelho (a NFS-e, o espelho do serviço; 11/11/2026) */
 function Notas({ vm }: { vm: VmBaixarDoSieg }) {
   const r = vm.resumo!;
   const mercadoria = !vm.servico && vm.aba !== 'ctes';
   const parte = vm.aba === 'saidas' || vm.aba === 'prestados' ? 'Cliente' : vm.aba === 'ctes' ? 'Transportadora' : 'Fornecedor';
-  const colunas = 6 + (mercadoria ? 3 : 0);
+  // a multa e os juros que cada nota teve, pela nota de débito ou de crédito que aponta para ela (22/12/2026)
+  const comMulta = mercadoria && vm.comMulta;
+  const colunas = 6 + (mercadoria ? 3 : 0) + (comMulta ? 1 : 0);
   return (
     <section className="card fc-cartao">
       <header className="fc-cartao-topo">
@@ -242,6 +291,7 @@ function Notas({ vm }: { vm: VmBaixarDoSieg }) {
               <th className="num">Valor</th>
               {vm.servico ? <th className="num">Retenções</th> : <th className="num">ICMS</th>}
               {mercadoria && <th className="num">ICMS-ST</th>}{mercadoria && <th className="num">IPI</th>}
+              {comMulta && <th className="num">Multa e juros</th>}
               <th aria-label="Ver a nota" />
             </tr>
           </thead>
@@ -260,6 +310,7 @@ function Notas({ vm }: { vm: VmBaixarDoSieg }) {
                     ? <td className="num" title={n.retencoes.map(x => x.imposto + ' ' + brl(x.valor)).join(' · ')}>{retido ? brl(retido) : <span className="fraco">—</span>}{n.retencoes.length > 0 && <span className="fraco"> · {n.retencoes.map(x => x.imposto).join(', ')}</span>}</td>
                     : <td className="num">{ouTraco(n.icms)}</td>}
                   {mercadoria && <td className="num">{ouTraco(n.st)}</td>}{mercadoria && <td className="num">{ouTraco(n.ipi)}</td>}
+                  {comMulta && <td className="num">{ouTraco(n.multa)}</td>}
                   <td className="fc-acao"><BotaoIcone icone="olho" pequeno titulo="Ver a nota" onClick={ev => { ev.stopPropagation(); vm.verNota(n.id); }} onKeyDown={ev => ev.stopPropagation()} /></td>
                 </tr>
               );

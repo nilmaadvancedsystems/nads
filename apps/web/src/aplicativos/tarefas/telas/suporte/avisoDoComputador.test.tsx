@@ -123,3 +123,13 @@ it('no aplicativo do Windows: o cartão no lugar da notificação; responde pela
   rerender(<Tela eventos={[]} />);
   expect(ponte.pendentes).toHaveBeenLastCalledWith([]);
 });
+
+it('dá tempo de a IA responder: só avisa se ela não resolveu', async () => {
+  const daIa = (c: string) => ({ ...evento(c), aguardaAte: Date.now() + 40000 }), a = daIa('a'), b = daIa('b');
+  const { rerender } = render(<Tela eventos={[a, b, evento('c')]} />);
+  await esperar();
+  expect(criadas.map(x => x.titulo)).toEqual(['Cliente c']);
+  rerender(<Tela eventos={[b]} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
+  expect(criadas.map(x => x.titulo)).toEqual(['Cliente c', 'Cliente b']);
+});

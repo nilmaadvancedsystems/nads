@@ -9,6 +9,7 @@
 //   3. o SINTEGRA e o balancete: não ficam no banco por mês (fica de fora).
 // Sem dado, a célula fica vazia: nada é inventado.
 import type { NotasSieg, SaidasSieg } from './index';
+import { ehMultaJuros } from './multaJuros';
 import { faturamentoSoPeloPgdas, FONTE_RECEITA, FONTE_RECEITA_CURTA, type PgdasDaEmpresa } from '../pgdas/resumo';
 
 export type PeriodoDoFaturamento = 'mes' | 'ano' | '12m';
@@ -132,7 +133,7 @@ export const notaDeVenda = (x: Pick<NotasSieg['emitidas'][number], 'tipo'>): boo
 export const CFOP_DO_SERVICO = 'Serviços (NFS-e)';
 
 export function resumoDasEmitidas(n: NotasSieg): ResumoDasEmitidas {
-  const vendas = n.emitidas.filter(notaDeVenda);
+  const vendas = n.emitidas.filter(x => notaDeVenda(x) && !ehMultaJuros(x));
   const validas = vendas.filter(x => !x.cancelada);
   const clientes = new Map<string, { nome: string; doc: string; valor: number; notas: number }>();
   const cfops = new Map<string, number>();

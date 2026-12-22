@@ -1,0 +1,15 @@
+:root { --fundo: #111114; --texto: #f3f3f4; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--fundo); color: var(--texto); user-select: none; }
+header { height: 36px; width: env(titlebar-area-width, 100%); display: flex; align-items: center; gap: 8px; padding-left: 12px; -webkit-app-region: drag; }
+strong { font-weight: 600; }
+nav { display: flex; gap: 2px; margin-left: 10px; -webkit-app-region: no-drag; }
+nav button { width: 30px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: inherit; }
+nav button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+nav button:disabled { opacity: .35; background: transparent; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main { height: calc(100% - 36px); display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 14px; }
+main p { margin: 0; }
+#tentar { font: inherit; padding: 7px 14px; border: 0; border-radius: 8px; background: #b0262d; color: #fff; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

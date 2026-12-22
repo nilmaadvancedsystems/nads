@@ -91,7 +91,7 @@ export function linhasDaAntecipacao(meses: readonly (NotasSieg | null | undefine
   for (const x of meses) {
     if (!x) continue;
     for (const n of x.recebidas) {
-      if (n.tipo !== 'NF-e' || n.cancelada) continue;
+      if (n.tipo !== 'NF-e' || n.cancelada || n.multaJuros) continue;
       const qual = n.chave || n.emitente.doc + '|' + n.numero + '|' + n.serie;
       if (vistas.has(qual)) continue;
       vistas.add(qual);

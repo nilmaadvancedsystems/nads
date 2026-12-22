@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from 'react';
 import { tocarAviso } from './gravador';
 
 /** o que pode virar aviso: a mensagem do cliente que espera esta pessoa, ou o pedido de atendimento */
-export interface EventoDoZap { /** muda a cada mensagem */ chave: string; conversa: string; titulo: string; texto: string; foto: string; /** a letra de quem não tem foto */ inicial: string; /** quando, em ms */ em: number; /** o pedido de atendimento: o botão é Aceitar */ pedido?: boolean; /** o mesmo texto, separado, para o cartão do aplicativo do Windows */ partes?: PartesDoAviso }
-export interface PartesDoAviso { nome: string; linha: string; itens: string[]; /** respostas de um clique */ rapidas?: string[] }
+export interface EventoDoZap { /** muda a cada mensagem */ chave: string; conversa: string; titulo: string; texto: string; foto: string; /** a letra de quem não tem foto */ inicial: string; /** quando, em ms */ em: number; /** o pedido de atendimento: o botão é Aceitar */ pedido?: boolean; /** o mesmo texto, separado, para o cartão do aplicativo do Windows */ partes?: PartesDoAviso; /** até quando dar tempo de a IA responder, em ms (a que ela resolver sai da lista e não avisa) */ aguardaAte?: number }
+export interface PartesDoAviso { nome: string; linha: string; itens: string[]; /** respostas de um clique */ rapidas?: string[]; /** dá para deixar com a IA */ podeIa?: boolean }
 /** o que os botões da notificação fazem */
-export interface AcoesDoAviso { abrir: (id: string) => void; aceitar: (id: string) => void; /** manda ao cliente; o motivo se não foi ('' = foi) */ responder: (id: string, texto: string) => Promise<string> }
+export interface AcoesDoAviso { abrir: (id: string) => void; aceitar: (id: string) => void; /** manda ao cliente; o motivo se não foi ('' = foi) */ responder: (id: string, texto: string) => Promise<string>; /** a IA responde no lugar da pessoa; o motivo se não deu */ paraAIa?: (id: string) => Promise<string> }
 
 /** só o que acabou de chegar: abrir o nads com conversas antigas esperando não toca nem notifica */
 export const RECENTE_MS = 10 * 60 * 1000;
@@ -151,29 +151,35 @@ function fecharAsDaTela() {
 
 let ultimoToque = 0;
 /** Liga os avisos: `lendo` = a conversa que está aberta na frente da pessoa (essa não avisa). */
-export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder }: { eventos: readonly EventoDoZap[]; lendo: string; olhando: boolean; som: boolean; toque: 'zap' | 'coruja' } & AcoesDoAviso): void {
-  const agora = useRef({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder });
-  agora.current = { eventos, lendo, olhando, som, toque, abrir, aceitar, responder };
+export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder, paraAIa }: { eventos: readonly EventoDoZap[]; lendo: string; olhando: boolean; som: boolean; toque: 'zap' | 'coruja' } & AcoesDoAviso): void {
+  const agora = useRef({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder, paraAIa });
+  agora.current = { eventos, lendo, olhando, som, toque, abrir, aceitar, responder, paraAIa };
   const chaves = eventos.map(e => e.chave).join('\n');
   useEffect(() => {
     if (!chaves) return;
     const avisar = () => {
       const a = agora.current;
-      const novos = pegarParaAvisar(a.eventos, Date.now()).filter(e => e.conversa !== a.lendo);
+      const novos = pegarParaAvisar(a.eventos.filter(e => (e.aguardaAte || 0) <= Date.now()), Date.now()).filter(e => e.conversa !== a.lendo);
       if (!novos.length) return;
       // sem um clique na página desde que ela abriu, o navegador não toca: aí o som fica com o Windows
       const podeTocar = a.som && (!!aplicativoDoWindows() || navigator.userActivation?.hasBeenActive !== false);
       if (!a.olhando) for (const e of umPorConversa(novos, a.eventos)) void notificarNoComputador(e, !a.som || podeTocar, () => agora.current.abrir(e.conversa));
       if (podeTocar && Date.now() - ultimoToque > ENTRE_TOQUES_MS) { ultimoToque = Date.now(); try { tocarAviso(a.toque); } catch { /* sem som neste navegador */ } }
     };
-    if (agora.current.olhando) { avisar(); return; }
-    const t = setTimeout(avisar, ESPERA_ESCONDIDA_MS);
+    let t = 0;
+    const rodar = () => {
+      avisar();
+      const falta = Math.min(...agora.current.eventos.map(e => (e.aguardaAte || 0) - Date.now()).filter(x => x > 0));
+      if (Number.isFinite(falta)) t = window.setTimeout(rodar, falta + 50);
+    };
+    if (agora.current.olhando) rodar(); else t = window.setTimeout(rodar, ESPERA_ESCONDIDA_MS);
     return () => clearTimeout(t);
   }, [chaves]);
   // o aplicativo: o que a pessoa fez no cartão, e quais conversas ainda esperam (a respondida ou lida em outro lugar sai da tela)
   useEffect(() => {
     aplicativoDoWindows()?.aoAgir(async ({ acao, conversa, texto }) => {
       if (acao === 'responder') return agora.current.responder(conversa, texto || '');
+      if (acao === 'ia') return agora.current.paraAIa?.(conversa) ?? 'Abra a conversa para passar para a IA.';
       if (acao === 'aceitar') agora.current.aceitar(conversa); else agora.current.abrir(conversa);
       return '';
     });

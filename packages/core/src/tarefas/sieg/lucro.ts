@@ -18,7 +18,8 @@ import type { ItemDoXml, NotaDoSieg, NotasSieg } from './index';
 // 15,0149… no ponto flutuante e o IRPJ saía 15,01
 const centavos = (v: number) => (Math.sign(v) * Math.round(Number((Math.abs(v) * 100).toPrecision(15)))) / 100;
 const vivas = (l: readonly NotaDoSieg[]) => l.filter(n => !n.cancelada);
-const mercadoria = (n: NotaDoSieg) => n.tipo === 'NF-e' || n.tipo === 'NFC-e';
+// a nota de multa e juros não é venda nem compra (22/12/2026)
+const mercadoria = (n: NotaDoSieg) => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !n.multaJuros;
 
 /** CFOP de venda (receita; e, numa nota recebida, a compra): saída 5/6/7, grupos 1xx e 4xx. */
 export const ehVenda = (cfop: string) => /^[567](1(0[1-9]|1\d|2[0-5])|40[1-5])$/.test(String(cfop || ''));

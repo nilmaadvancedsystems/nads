@@ -290,7 +290,8 @@ function lerXml(xml) {
   if (/<(?:\w+:)?tpEvento>110111</.test(xml)) return { cancela: tag(xml, 'chNFe') };
   const id = /Id="NFe(\d{44})"/.exec(xml);
   if (!id) return null;
-  return { chave: id[1], modelo: tag(xml, 'mod'), serie: tag(xml, 'serie'), numero: Number(tag(xml, 'nNF')) || 0, valor: Number(tag(xml, 'vNF')) || 0 };
+  const multaJuros = sx.multaJurosDaNota(xml);
+  return { chave: id[1], modelo: tag(xml, 'mod'), serie: tag(xml, 'serie'), numero: Number(tag(xml, 'nNF')) || 0, valor: Number(tag(xml, 'vNF')) || 0, ...(multaJuros ? { multaJuros } : {}) };
 }
 
 function periodo(competencia) {
@@ -563,7 +564,7 @@ function seriesDasNotas(notas) {
     const s = series.get(k) || { modelo: n.modelo, serie: n.serie, numeros: [], canceladas: [], valor: 0 };
     s.numeros.push(n.numero);
     if (n.cancelada) s.canceladas.push(n.numero);
-    else s.valor += n.valor;
+    else if (!n.multaJuros) s.valor += n.valor;   // a nota de multa e juros está na sequência, mas não é venda (22/12/2026)
     series.set(k, s);
   }
   return [...series.values()].map(s => ({ ...s, numeros: s.numeros.sort((a, b) => a - b), canceladas: s.canceladas.sort((a, b) => a - b), valor: Math.round(s.valor * 100) / 100 }));
@@ -586,7 +587,7 @@ function saidasParaGravar(base, emitidas) {
   return Object.assign({}, base, { series: seriesDasNotas(saidasDoResumo(emitidas)) }, servicos ? { servicos } : {});
 }
 const saidasDoResumo = emitidas => emitidas.filter(n => n.tipo === 'NF-e' || n.tipo === 'NFC-e')
-  .map(n => ({ chave: n.chave, modelo: n.tipo === 'NFC-e' ? '65' : '55', serie: String(n.serie || ''), numero: Number(n.numero) || 0, valor: Number(n.valor) || 0, cancelada: !!n.cancelada }));
+  .map(n => ({ chave: n.chave, modelo: n.tipo === 'NFC-e' ? '65' : '55', serie: String(n.serie || ''), numero: Number(n.numero) || 0, valor: Number(n.valor) || 0, cancelada: !!n.cancelada, ...(n.multaJuros ? { multaJuros: n.multaJuros } : {}) }));
 
 const competenciaDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 

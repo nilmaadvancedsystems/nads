@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENTES_DO_DP, EMPRESAS_COM_DP, SO_DO_DP, clienteDoDp, clientesDoDp, usarEmpresasNovasNoDp } from '../../empresas/dp';
+import { CLIENTES_DO_DP, EMPRESAS_COM_DP, FORA_DO_DP, SO_DO_DP, clienteDoDp, clientesDoDp, usarEmpresasNovasNoDp } from '../../empresas/dp';
 import { EMPRESAS } from '../../empresas/lista';
 import { empresasDaRotina, etapaNoMes, execucaoNova } from '../regras/execucao';
 import { ROTINA_DP } from './dp';
@@ -11,10 +11,12 @@ describe('rotina do DP (o Checklist Folha)', () => {
     expect(ROTINA_DP.etapas.map(e => e.obrigacaoDp)).toEqual(['recibos', 'folha', 's1200', 's1210', 's1299', 'dctfweb', 'darf', 'fgts', 'econsignado', 'reinf', 'envio']);
     for (const e of ROTINA_DP.etapas) expect(e.checklist?.length).toBeGreaterThan(0);
   });
-  it('a planilha: 234 clientes, cada um com as obrigações do movimento', () => {
+  it('a planilha: 232 clientes, cada um com as obrigações do movimento', () => {
     // 233 com a 614 (CASA VEREDAS BAR LTDA, Sem Movimento; 11/11/2026)
-    expect(CLIENTES_DO_DP).toHaveLength(234);
+    expect(CLIENTES_DO_DP).toHaveLength(232);
     // 234 com a 615 (VPS SERVICOS LTDA, criada pelo Cadastro; 17/12/2026)
+    // 232 sem a 449 (GRANMIX - MATRIZ) e a 558 (RENALD C FILHO & CIA), marcadas para sair do DP (22/12/2026)
+    expect(CLIENTES_DO_DP.some(c => FORA_DO_DP.has(c.codigo))).toBe(false);
     expect(CLIENTES_DO_DP.find(c => c.codigo === 615)).toMatchObject({ nome: 'VPS SERVICOS LTDA', movimento: 'Folha' });
     expect(CLIENTES_DO_DP.find(c => c.codigo === 614)).toMatchObject({ nome: 'CASA VEREDAS BAR LTDA', movimento: 'Sem Movimento', obrigacoes: ['s1299', 'dctfweb'] });
     const semMov = CLIENTES_DO_DP.filter(c => c.movimento === 'Sem Movimento');
@@ -140,5 +142,21 @@ describe('a transferência de responsável (com o aceite do emitente e do destin
       usarEmpresasNovasNoDp(() => []);
     }
     expect(clienteDoDp(9616)).toBeNull();
+  });
+
+  it('as marcadas para sair do DP não voltam pelo Cadastro (22/12/2026)', () => {
+    expect(FORA_DO_DP.size).toBe(57);
+    const novas = [...FORA_DO_DP, 9616].map(codigo => ({ codigo, nome: 'EMPRESA ' + codigo, regime: 'MEI' }));
+    usarEmpresasNovasNoDp(() => novas);
+    try {
+      expect(clientesDoDp()).toHaveLength(CLIENTES_DO_DP.length + 1);
+      expect(clienteDoDp(334)).toBeNull();
+      expect(clienteDoDp(523)).toBeNull();
+      expect(empresasDaRotina('dp', novas).map(e => e.codigo)).toEqual([9616]);
+      // nas outras rotinas continuam
+      expect(empresasDaRotina('fiscal', novas)).toHaveLength(58);
+    } finally {
+      usarEmpresasNovasNoDp(() => []);
+    }
   });
 });

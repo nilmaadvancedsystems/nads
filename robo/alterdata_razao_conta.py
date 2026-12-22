@@ -1778,7 +1778,7 @@ def refazer_f7(h):
             respondeu = True
             time.sleep(.5)
             quieto = time.time()
-    esperar_contabil_livre('gravar o F7 em todas', 120)
+    esperar_contabil_livre('gravar o F7 em todas', 420)   # 22/12/2026: conta grande, até 1.500 linhas de uma vez
     atualizar_consulta(h)
     time.sleep(1.5)
     desmarcar_todas(h)

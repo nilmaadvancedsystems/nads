@@ -14,7 +14,7 @@ function lerAviso(b) {
   return {
     conversa: t(b.conversa, 200), nome: t(b.nome, 120), linha: t(b.linha, 200), itens: lista(b.itens, 3, 300), rapidas: lista(b.rapidas, 3, 1000),
     foto: typeof b.foto === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(b.foto) && b.foto.length < 400000 ? b.foto : '',
-    inicial: t(b.inicial, 2), pedido: b.pedido === true, erro: b.erro === true, em: Number.isFinite(b.em) ? b.em : Date.now(),
+    inicial: t(b.inicial, 2), pedido: b.pedido === true, podeIa: b.podeIa === true, aviso: '', erro: b.erro === true, em: Number.isFinite(b.em) ? b.em : Date.now(),
   };
 }
 
@@ -27,6 +27,8 @@ class Fila {
     this.aoMudar();
   }
   tem(id) { return this.itens.has(id); }
+  /** a IA não conseguiu: o cartão volta com o motivo (a menos que já tenha chegado coisa nova) */
+  devolver(a, aviso) { if (a && !this.itens.has(a.conversa)) { this.itens.set(a.conversa, { ...a, volta: 0, aviso }); this.aoMudar(); } }
   tirar(id) { if (this.itens.delete(id)) this.aoMudar(); }
   lembrar(id) { const x = this.itens.get(id); if (x) { x.volta = this.agora() + LEMBRAR_MS; this.aoMudar(); } }
   /** o site disse quais ainda esperam: a respondida ou lida em outro lugar sai */
@@ -39,4 +41,16 @@ class Fila {
   /** as 3 que esperam há mais tempo, a mais antiga embaixo (junto do relógio) */
   visiveis() { return this.acordados().sort((a, b) => a.desde - b.desde).slice(0, NA_TELA).reverse(); }
 }
-module.exports = { Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, LEMBRAR_MS };
+/** a cor "rgb(17, 17, 20)" do site é clara ou escura? '' = não é uma cor que serve */
+function claroOuEscuro(c) {
+  const h = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(c), r = /^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/.exec(c);
+  const n = h ? h.slice(1).map(x => parseInt(x, 16)) : r ? r.slice(1).map(Number) : null;
+  return !n ? '' : n[0] * 0.299 + n[1] * 0.587 + n[2] * 0.114 > 140 ? 'claro' : 'escuro';
+}
+/** O lugar guardado da janela, se ainda cabe em alguma tela (o monitor pode ter saído); {} = o de sempre. */
+function lugarNaTela(l, telas) {
+  if (!l || ![l.x, l.y, l.width, l.height].every(Number.isInteger) || l.width < 480 || l.height < 560) return {};
+  const cabe = telas.some(t => l.x + l.width > t.x + 100 && l.x < t.x + t.width - 100 && l.y >= t.y - 10 && l.y < t.y + t.height - 60);
+  return cabe ? { x: l.x, y: l.y, width: l.width, height: l.height, maximizada: l.maximizada === true } : {};
+}
+module.exports = { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, LEMBRAR_MS };

@@ -66,7 +66,7 @@ export function segregacaoDasSaidas(x: NotasSieg | null): Segregacao {
   if (!x) return r;
   const grupos = new Map<string, { valor: number; ncms: Set<string> }>();
   for (const n of x.emitidas) {
-    if (n.cancelada || !(n.tipo === 'NF-e' || n.tipo === 'NFC-e')) continue;
+    if (n.cancelada || n.multaJuros || !(n.tipo === 'NF-e' || n.tipo === 'NFC-e')) continue;
     for (const it of n.itens || []) {
       if (!ehVenda(it.cfop)) continue;
       const v = Number(it.valor) || 0;

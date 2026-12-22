@@ -75,7 +75,7 @@ const diasDoMes = (competencia: string) => new Date(Number(competencia.slice(0, 
 export function notasDoMes(n: NotasSieg | null | undefined): NotasDoMes | null {
   if (!n || !/^\d{4}-\d{2}$/.test(n.competencia)) return null;
   const emitidas = Array.isArray(n.emitidas) ? n.emitidas : [];
-  const vendas = emitidas.filter(x => (x.tipo === 'NF-e' || x.tipo === 'NFC-e') && !x.cancelada && !x.entrada);
+  const vendas = emitidas.filter(x => (x.tipo === 'NF-e' || x.tipo === 'NFC-e') && !x.cancelada && !x.entrada && !x.multaJuros);
   const servicos = emitidas.filter(x => x.tipo === 'NFS-e' && !x.cancelada);
   if (!vendas.length && !servicos.length) return null;
 

@@ -218,3 +218,9 @@ Antes de mexer num cliente credor:
 - **Saldo anterior:** sempre olhe. O recebimento de 2026 pode pagar uma venda de 2025; acerte só o que é de 2026.
 
 Dá como certo quando o cliente **zera** ou fica **devedor**.
+
+## Cupom fica no Caixa (22/12/2026)
+O Vitor: "cupom sempre fica caixa!". A venda por cupom não sai do Caixa (10101) para o cliente. A nota 5929, que só junta cupons, não se lança nem se passa para o cliente. A 5656 com o CNPJ do cliente é nota dele, a prazo.
+
+## F7 de conta grande em partes (22/12/2026)
+Conta com mais de 1.500 linhas (a PREFEITURA da 429): o `refazerF7` vai em pedidos por período, cada um com até 1.500 linhas e a `referencia` "parte N" (a soma do pedaço em centavos, com sinal). As partes juntas têm de somar zero, e o razão exportado no fim confirma.
