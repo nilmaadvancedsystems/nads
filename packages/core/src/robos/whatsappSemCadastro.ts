@@ -15,6 +15,7 @@ import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar 
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
 import { ehOkOuObrigado, ehSoCumprimento, saudacaoDoAtendimento } from './whatsappAtendimento';
 import type { EnqueteDoRobo } from './whatsappEnquete';
+import { casoDelicado } from './whatsappTransbordo';
 
 /** por quanto tempo a pergunta (ou a passagem) vale: nesse tempo o robô não pergunta de novo */
 export const PERGUNTA_VALE_MS = 24 * 3600000;
@@ -98,6 +99,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const setor = pedido || comAEquipe ? null : setorDeQuemNaoTemCadastro(texto);
   const alvo: ComQuemQuerFalar | null = pedido || (setor ? { uids: [], setor, nome: '' } : null);
   if (!alvo && (comAEquipe || ehOkOuObrigado(texto))) return null;
+  // a ameaça (Procon, Reclame Aqui, justiça): reconhece o transtorno e passa a uma pessoa, sem enquete
+  if (casoDelicado(texto)) return { ...avisei(alvo, 'Sinto muito pelo transtorno.'), alvo, guardar: { avisoEm: agora, semCadastro: 'passou' } };
   // o "oi" e o emoji depois da pergunta não são a resposta dela: continua valendo (o "oi" de minutos depois a repete)
   if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
   if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;

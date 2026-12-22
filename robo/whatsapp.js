@@ -2432,6 +2432,9 @@ async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
     st.log('whatsapp: a IA quis chamar a equipe num cumprimento; não chamei');
     Object.assign(resp, { equipe: false, paraAEquipe: [], chamado: null, resposta: W.semFalarDaEquipe(resp.resposta).replace(W.SEM_FRASE, 'Oi! Em que posso ajudar?') });
   }
+  // a ameaça clara (22/12/2026: Procon, Reclame Aqui, justiça, contestar pagamento) vai sempre a uma pessoa, mesmo que a IA não chame
+  const delicado = !daEquipe && W.casoDelicado(r.texto);
+  if (delicado && !resp.equipe) { resp.equipe = true; st.log('whatsapp: ' + delicado + '; passo para a equipe'); }
   // o cliente escreveu de novo enquanto a IA pensava (21/12/2026, "repetiu"): esta resposta não sai; a próxima responde tudo junto
   const depois = !daEquipe && !simulacao.getStore() && juntando.get(r.numero);
   if (depois) { depois.unshift(r.texto); st.log('whatsapp: o cliente escreveu de novo; a IA responde tudo junto'); return true; }
@@ -2472,9 +2475,11 @@ async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
   } catch (err) { st.log('whatsapp: não mandei o arquivo para', empresa.nome, '-', err.message); }
   if (chamaAEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
+    // o resumo para quem assume (a urgência, o relato, o que já foi visto, a primeira frase): só no protocolo, nunca ao cliente
+    const resumo = W.linhasDoTransbordo(delicado ? W.lerTransbordo(resp.transbordo, r.texto) : resp.transbordo);
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
     const p = chaves.equipe && !simulacao.getStore()
-      ? await abrirAtendimento(empresa, r, { setor: resp.setor || W.setorDoAssunto(r.texto + ' ' + itens.join(' ')), motivo: itens.join('; ') || oque, pedido: itens.length ? itens : [r.texto], disse: r.texto }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      ? await abrirAtendimento(empresa, r, { setor: resp.setor || W.setorDoAssunto(r.texto + ' ' + itens.join(' ')), motivo: itens.join('; ') || oque, pedido: resumo.concat(itens.length ? itens : [r.texto]).slice(0, W.MAX_ITENS_DO_PEDIDO), disse: r.texto }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
       : null;
     if (p) { guardarProtocolo(r.numero, p.atendimento.protocolo); await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true); }
     await avisarAEquipe(empresa, r, oque, itens, p);

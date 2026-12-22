@@ -16,6 +16,7 @@ import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConv
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
 import { REGRA_DO_SABER, saberNaPergunta, type TrechoDoSaber } from './whatsappSaber';
+import { lerTransbordo, REGRAS_DO_TRANSBORDO, type Transbordo } from './whatsappTransbordo';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
 // ---------- o número ----------
@@ -1543,6 +1544,8 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       '',
       REGRAS_DA_CONVERSA,
       '',
+      REGRAS_DO_TRANSBORDO,
+      '',
       // o jeito de escrever também vai nas instruções do PC: aqui é o primeiro a sair quando falta espaço
       ...(o.jeito ? [JEITO_NA_PERGUNTA, ''] : []),
       ...(d.daEquipe ? [A_EQUIPE_PEDIU, ''] : []),
@@ -1579,6 +1582,8 @@ export interface RespostaDoEscritor {
   chamado: ChamadoDoWhatsapp | null;
   /** de quem é o assunto que vai para a equipe (10/12/2026); sem ele, o Claude não soube */
   setor?: SetorQueResponde;
+  /** o resumo para quem vai assumir (22/12/2026): só a equipe lê */
+  transbordo?: Transbordo;
 }
 export const MAX_ITENS_PARA_A_EQUIPE = 5;
 
@@ -1608,7 +1613,8 @@ export function respostaDoEscritor(saida: unknown, documentos: DocumentoParaOCla
   // o setor do assunto; férias, admissão e demissão são sempre do DP
   const dito = texto(j.setor).trim().toLowerCase();
   const setor: SetorQueResponde | null = ehSetor(dito) ? dito : chamado && ['admissao', 'ferias', 'demissao'].includes(chamado.tipo) ? 'dp' : null;
-  return { resposta, documentos: [...new Set(escolhidos)].slice(0, MAX_DOCUMENTOS_POR_RESPOSTA), equipe: eq === true || paraAEquipe.length > 0, paraAEquipe, chamado, ...(setor ? { setor } : {}) };
+  const transbordo = lerTransbordo(j.transbordo);
+  return { resposta, documentos: [...new Set(escolhidos)].slice(0, MAX_DOCUMENTOS_POR_RESPOSTA), equipe: eq === true || paraAEquipe.length > 0, paraAEquipe, chamado, ...(setor ? { setor } : {}), ...(transbordo ? { transbordo } : {}) };
 }
 
 /** A conversa guardada com mais uma fala (só as últimas MAX_HISTORICO, cada uma curta). */

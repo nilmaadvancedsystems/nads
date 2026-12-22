@@ -2548,6 +2548,25 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('BUG-G a mesma pergunta passada duas vezes para a IA: o cliente recebe uma resposta só', sock.mandadas.filter(m => /Vou confirmar/.test(m.text || '')).length, 1);
   }
 
+  // 22/12/2026, o "atendente-humano": quem assume vê a urgência e a primeira frase, e o cliente não; a ameaça passa a uma pessoa mesmo que a IA não chame
+  for (const [caso, fala, saida, noPedido] of [
+    ['a IA escreveu o resumo', 'o DAS veio errado de novo', { equipe: ['DAS de novembro errado'], transbordo: { urgencia: 'alta', motivo: 'erro que se repete', resumo: 'DAS errado pela segunda vez', verificado: 'mandei o DAS de novembro', primeiraFrase: 'Oi, já estou com o seu DAS aqui.' } },
+      ['Urgência ALTA: erro que se repete', 'Relato: DAS errado pela segunda vez', 'Já verificado: mandei o DAS de novembro', 'Sugestão para começar: "Oi, já estou com o seu DAS aqui."', 'DAS de novembro errado']],
+    ['a ameaça que a IA não passou', 'vou no Procon contra vocês', { equipe: [] }, ['Urgência ALTA: o cliente falou em Procon', 'vou no Procon contra vocês']],
+  ]) {
+    const N = '553888776688';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, iaCuida: true, liberado: true, equipe: true });
+    comTransacao(db);
+    db._docs.set('clientes/cIA', { ativo: true, codigoOrigem: '821', nome: 'Loja da Nota', telefone: '(38) 98877-6688' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    saidaDoClaude = () => JSON.stringify(Object.assign({ resposta: 'Sinto muito por isso.', documentos: [], chamado: null }, saida));
+    await Z.receber(texto(N, fala));
+    await pausaB();
+    const a = (db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {}).atendimento || {};
+    igual('o resumo para quem assume, ' + caso, a.pedido, noPedido);
+    verdade('e o cliente não lê a urgência nem a sugestão, ' + caso, sock.mandadas.length > 0 && !sock.mandadas.some(m => /urg[eê]ncia|Sugest[aã]o para|Relato:|Procon/i.test(m.text || '')));
+  }
+
   // 22/12/2026, o print do dono: a IA respondeu e chamou a equipe; no cartão, "Deixar com a IA" fez o cliente receber outra resposta
   for (const quando of ['depois da resposta', 'com a IA escrevendo']) {
     const N = '553888776688';

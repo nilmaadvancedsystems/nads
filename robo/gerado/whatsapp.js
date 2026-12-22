@@ -1250,10 +1250,10 @@ const saberParaGravar = (itens, por, agora) => ({
 });
 const podeAprovarOSaber = (u) => !!u && (!!u.admin || u.nivel === "diretor" || u.nivel === "dono");
 const COMUNS = new Set("que para com por uma uns umas the dos das nos nas num numa pelo pela pelos pelas ele ela eles elas meu minha meus minhas seu sua seus suas voce voces gostaria queria quero preciso precisa precisamos pode podem posso como onde quando qual quais quanto quanta quantos quantas quem dias sobre isso esse essa este esta aqui ali mais menos muito tem ter tenho temos fazer faco faz feito sera seria ser estou esta estamos vou vai vamos ainda tambem entao porque pois bom boa dia tarde noite ola obrigado obrigada favor empresa escritorio contabilidade sim nao algum alguma tudo todo toda todos todas mesmo agora hoje ontem amanha mes ano".split(" "));
-const semAcento = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const semAcento$1 = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const raiz = (p) => p.length > 5 ? p.slice(0, 5) : p;
 function palavrasDoSaber(t) {
-	return [...new Set(semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3 && !/^\d+$/.test(p) && !COMUNS.has(p)).map(raiz))];
+	return [...new Set(semAcento$1(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3 && !/^\d+$/.test(p) && !COMUNS.has(p)).map(raiz))];
 }
 function legislacaoDoDp(doBanco) {
 	const porId = /* @__PURE__ */ new Map();
@@ -1432,6 +1432,52 @@ const SABER_INICIAL = [
 	R("dp-atestado", "dp", "atestado médico do funcionário, funcionário afastado, mandar atestado", "Mande ao DP a foto ou o PDF do atestado (legível, com a data, os dias e o médico) assim que receber. Afastamento longo tem procedimento próprio: o DP orienta."),
 	R("dp-guias-da-folha", "dp", "guia do FGTS, FGTS Digital, INSS da folha, DCTFWeb, guias da folha", "As guias da folha (FGTS e INSS) saem pelo DP depois de fechar a folha e chegam por aqui. Para ver, digite *menu* e escolha Guias do mês.")
 ];
+
+//#endregion
+//#region packages/core/src/robos/whatsappTransbordo.ts
+const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const CASOS = [
+	["falou em Procon", /\bprocon\b/],
+	["falou em Reclame Aqui", /\breclame ?aqui\b/],
+	["falou em ação judicial", /\b(vou|vamos|irei|quero|posso) ((te|lhe|os|voces) processar|acionar (a justica|(o |meu |um )*advogado))\b|\b(processar|processo contra) (voces|o escritorio|a contabilidade)\b|\b(entrar|entro|vou) (na|com( uma)? acao na) justica\b|\b(entrar|entro) com( uma)? (acao|processo)\b/],
+	["falou em contestar o pagamento", /\bcharge ?back\b|\bcontestar (o |a |esse |essa )?(pagamento|cobranca|compra)\b/]
+];
+const casoDelicado = (texto) => {
+	const t = semAcento(texto);
+	return CASOS.find(([, r]) => r.test(t))?.[0] ?? "";
+};
+const linha = (v, max) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
+function lerTransbordo(v, doCliente = "") {
+	const o = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+	const delicado = casoDelicado(doCliente);
+	const dita = semAcento(o.urgencia);
+	const t = {
+		urgencia: delicado ? "alta" : dita === "alta" || dita === "baixa" ? dita : "media",
+		motivo: linha(o.motivo, 120) || (delicado ? "o cliente " + delicado : ""),
+		resumo: linha(o.resumo, 180),
+		verificado: linha(o.verificado, 170),
+		primeiraFrase: linha(o.primeiraFrase, 160)
+	};
+	return t.motivo || t.resumo || t.verificado || t.primeiraFrase ? t : null;
+}
+const NOME_DA_URGENCIA = {
+	baixa: "baixa",
+	media: "média",
+	alta: "ALTA"
+};
+const linhasDoTransbordo = (t) => !t ? [] : [
+	"Urgência " + NOME_DA_URGENCIA[t.urgencia] + (t.motivo ? ": " + t.motivo : ""),
+	...t.resumo ? ["Relato: " + t.resumo] : [],
+	...t.verificado ? ["Já verificado: " + t.verificado] : [],
+	...t.primeiraFrase ? ["Sugestão para começar: \"" + t.primeiraFrase.replace(/^["“]+|["”]+$/g, "") + "\""] : []
+];
+const REGRAS_DO_TRANSBORDO = [
+	"ATENDIMENTO HUMANO:",
+	"- Cliente com um problema, atraso, cobrança errada ou irritado: a primeira frase reconhece o transtorno do caso dele (\"Sinto muito por isso, sei que o prazo está em cima.\"), e só depois você pede um dado ou explica. Uma vez só, sem exagero. Pedido comum não precisa disso.",
+	"- Nunca negue um direito do cliente, nem invente prazo, regra ou política do escritório.",
+	"- Vai sempre em \"equipe\", sem discutir nem prometer nada: ameaça de Procon, Reclame Aqui, ação judicial ou contestação de pagamento; desconto, devolução, isenção ou negociação de valor; erro grave ou que se repete; dado sensível.",
+	"- Quando houver algo em \"equipe\" ou em \"chamado\", ponha também no JSON \"transbordo\": {\"urgencia\": \"baixa\" | \"media\" | \"alta\", \"motivo\": \"por que passou\", \"resumo\": \"o relato em até 2 linhas\", \"verificado\": \"o que você já conferiu ou mandou\", \"primeiraFrase\": \"como a pessoa da equipe pode começar\"}. Só a equipe lê. Use só o que está na conversa e nos dados; sem nada verificado, \"\". A primeira frase não promete prazo nem solução."
+].join("\n");
 
 //#endregion
 //#region packages/core/src/formatos/index.ts
@@ -3030,6 +3076,8 @@ function conversaParaOClaude(d) {
 			"",
 			REGRAS_DA_CONVERSA,
 			"",
+			REGRAS_DO_TRANSBORDO,
+			"",
 			...o.jeito ? [JEITO_NA_PERGUNTA, ""] : [],
 			...d.daEquipe ? [A_EQUIPE_PEDIU, ""] : [],
 			...d.cuidaDeTudo ? [A_IA_CUIDA, ""] : [],
@@ -3125,13 +3173,15 @@ function respostaDoEscritor(saida, documentos) {
 		"ferias",
 		"demissao"
 	].includes(chamado.tipo) ? "dp" : null;
+	const transbordo = lerTransbordo(j.transbordo);
 	return {
 		resposta,
 		documentos: [...new Set(escolhidos)].slice(0, MAX_DOCUMENTOS_POR_RESPOSTA),
 		equipe: eq === true || paraAEquipe.length > 0,
 		paraAEquipe,
 		chamado,
-		...setor ? { setor } : {}
+		...setor ? { setor } : {},
+		...transbordo ? { transbordo } : {}
 	};
 }
 function semOutraEmpresa(guardada, codigos) {
@@ -4842,6 +4892,14 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 		nome: ""
 	} : null);
 	if (!alvo && (comAEquipe || ehOkOuObrigado(texto))) return null;
+	if (casoDelicado(texto)) return {
+		...avisei(alvo, "Sinto muito pelo transtorno."),
+		alvo,
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "passou"
+		}
+	};
 	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
 	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
 	if (alvo || esperando) return {
@@ -9817,6 +9875,7 @@ exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.QUEM_USA_O_WHATSAPP = QUEM_USA_O_WHATSAPP;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
 exports.REGRAS_DA_CONVERSA = REGRAS_DA_CONVERSA;
+exports.REGRAS_DO_TRANSBORDO = REGRAS_DO_TRANSBORDO;
 exports.REGRA_DO_SABER = REGRA_DO_SABER;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
@@ -9873,6 +9932,7 @@ exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
 exports.avisosDoProtocolo = avisosDoProtocolo;
+exports.casoDelicado = casoDelicado;
 exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
@@ -9954,9 +10014,11 @@ exports.lerRedirecionada = lerRedirecionada;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.lerSaber = lerSaber;
+exports.lerTransbordo = lerTransbordo;
 exports.lerVotoRecebido = lerVotoRecebido;
 exports.linhaComChaves = linhaComChaves;
 exports.linhaDoProtocolo = linhaDoProtocolo;
+exports.linhasDoTransbordo = linhasDoTransbordo;
 exports.marcaComoLida = marcaComoLida;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
