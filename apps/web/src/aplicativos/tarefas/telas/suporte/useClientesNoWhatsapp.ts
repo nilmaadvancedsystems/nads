@@ -13,12 +13,12 @@ import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { copiarTexto } from '../dp/copiarTexto';
-import { useOlhandoONads, type EventoDoZap } from './avisoDoComputador';
+import { useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
 import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
 import { contatoDaConversa, empresaDaConversa, nomeNaLista, nomeNormal, tituloDaConversa } from './nomeNaTela';
-import { guardarResposta, lerRespostas, nomeDoContato, type RespostaRapida } from './respostasRapidas';
+import { guardarResposta, lerRespostas, nomeDoContato, preencherMarcadores, type RespostaRapida } from './respostasRapidas';
 import { criarTextoDoCampo } from './textoDoCampo';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -48,15 +48,18 @@ function dia(iso: string): string {
 }
 /** o que o cliente escreveu por último (depois dele o robô pode ter falado) */
 const ultimaDoCliente = (c: robos.ConversaNaTela) => [...c.mensagens].reverse().find(m => m.de === 'cliente');
-/** O texto da notificação: a empresa (e o setor) e as últimas mensagens que o cliente mandou em seguida, ou o que ele pediu. */
-export function textoDoAviso(c: robos.ConversaNaTela, previa: boolean, pedido?: readonly string[]): string {
+/** As partes da notificação: a empresa (e o setor) e as últimas mensagens que o cliente mandou em seguida, ou o que ele pediu. */
+export function partesDoAviso(c: robos.ConversaNaTela, previa: boolean, pedido?: readonly string[]): PartesDoAviso {
   const seguidas: string[] = [];
   for (const m of [...c.mensagens].reverse()) { if (m.de !== 'cliente') break; if (m.texto && !m.apagada) seguidas.unshift(m.texto.replace(/\s+/g, ' ').trim().slice(0, 140)); }
   const empresa = empresaDaConversa(c), setor = c.atendimento?.status === 'aberto' ? robos.NOME_DO_SETOR[c.atendimento.setor] : '';
   const linha = [empresa !== tituloDaConversa(c) && empresa, setor, !pedido && seguidas.length > 1 && seguidas.length + ' mensagens'].filter(Boolean).join(' · ');
-  const oque = !previa ? ['Mensagem nova'] : pedido?.length ? pedido.slice(0, 3).map(p => '• ' + p) : seguidas.length ? seguidas.slice(-3) : [ultimaDoCliente(c)?.texto || c.ultimaTexto];
-  return [linha, ...oque].filter(Boolean).join('\n');
+  const itens = !previa ? ['Mensagem nova'] : pedido?.length ? pedido.slice(0, 3).map(p => '• ' + p) : seguidas.length ? seguidas.slice(-3) : [ultimaDoCliente(c)?.texto || c.ultimaTexto];
+  return { nome: tituloDaConversa(c), linha, itens: itens.filter(Boolean) };
 }
+export const textoDoAviso = (...a: Parameters<typeof partesDoAviso>): string => { const p = partesDoAviso(...a); return [p.linha, ...p.itens].filter(Boolean).join('\n'); };
+/** as de um clique no cartão do aplicativo, para quem não guardou respostas rápidas */
+const DE_UM_CLIQUE = ['Já vejo para você', 'Um momento, por favor'];
 const inicial = (nome: string) => (/[\p{L}\p{N}]/u.exec(nome)?.[0] || '?').toUpperCase();
 const com = (lista: readonly string[], id: string) => (lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id]);
 
@@ -450,12 +453,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: nomeNaLista(novo), texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
     /** o que toca e vira notificação do Windows (22/12/2026; avisoDoComputador.ts): as mensagens que esperam a pessoa e os pedidos */
     eventos: {
-      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0 })) : [],
+      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa), partes: { ...partesDoAviso(c, prefs.previa), rapidas: rapidas.length ? rapidas.slice(0, 2).map(r => preencherMarcadores(r.texto, { nome: contatoDaConversa(c), empresa: empresaDaConversa(c) })) : DE_UM_CLIQUE }, foto: c.foto, inicial: inicial(tituloDaConversa(c)), em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0 })) : [],
       // o "Agora não" volta em 15 min: conta como novo de quando voltou
       pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
         const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;
         const em = Math.max(adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
-        return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, pedido: true, titulo: 'Novo atendimento: ' + tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa, a.pedido), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em };
+        return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, pedido: true, titulo: 'Novo atendimento: ' + tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa, a.pedido), partes: partesDoAviso(c, prefs.previa, a.pedido), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em };
       }) : [],
     },
     olhando, lendo: ligada && olhando ? idAberta : '',

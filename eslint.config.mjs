@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/dist-sites/**', '**/dist-tipos/**', '**/node_modules/**', '.claude/**', 'docs/**', '**/__legado__/**', 'robo/**', 'funcoes/gerado/**', 'apps/app-entregas/www/**', 'apps/app-entregas/android/**', 'apps/app-cliente/www/**', 'apps/app-cliente/android/**'] },
+  { ignores: ['**/dist/**', '**/dist-sites/**', '**/dist-tipos/**', '**/node_modules/**', '.claude/**', 'docs/**', '**/__legado__/**', 'robo/**', 'funcoes/gerado/**', 'apps/app-entregas/www/**', 'apps/app-entregas/android/**', 'apps/app-cliente/www/**', 'apps/app-cliente/android/**', 'programas/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
