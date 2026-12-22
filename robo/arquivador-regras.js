@@ -3726,6 +3726,8 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
   if (candidatos.length > 1) {
     const mz = MATRIZ_NO_AMBIGUO.has(regra.tipo) ? matrizDaRaiz(candidatos, cad, entrada.rel) : null;
     if (mz != null) { ev.push('os CNPJs do documento são da matriz e das filiais (' + candidatos.join(', ') + ', a mesma raiz): a matriz ' + mz + ' (Vitor, 30/10/2026)'); return { cliente: mz, conf: 0.9, como: 'doc' }; }
+    // (22/12/2026, decisão do dono) o mesmo produtor com um código por fazenda, na pasta dele: a fazenda escrita, senão o código do CPF
+    { const p = candidatoDaPastaDoProdutor(candidatos, entrada.rel, bruto, cad, true); if (p != null) { ev.push('o mesmo CPF em ' + candidatos.length + ' códigos (' + candidatos.join(', ') + '), na pasta do produtor: o ' + p + ' (decisão do dono, 22/12/2026)'); return { cliente: p, conf: 0.9, como: 'doc' }; } }
     return { motivo: 'CLIENTE_AMBIGUO', candidatos };
   }
   if (docNome) { const c = unico(clientesDoDoc(docNome, cad)); if (c) { ev.push('CNPJ/CPF no nome da guia'); return { cliente: c, conf: 0.95, como: 'doc' }; } }
@@ -3763,6 +3765,7 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
   if (nomes.length > 1) {
     const mz = MATRIZ_NO_AMBIGUO.has(regra.tipo) ? matrizDaRaiz(nomes, cad, entrada.rel) : null;
     if (mz != null) { ev.push('a razão escrita é a da matriz e das filiais (' + nomes.join(', ') + ', a mesma raiz de CNPJ): a matriz ' + mz + ' (Vitor, 30/10/2026)'); return { cliente: mz, conf: 0.88, como: 'nome' }; }
+    { const p = candidatoDaPastaDoProdutor(nomes, entrada.rel, bruto, cad, false); if (p != null) { ev.push('o nome escrito é de ' + nomes.length + ' códigos (' + nomes.join(', ') + '), na pasta do produtor: o ' + p + ' (decisão do dono, 22/12/2026)'); return { cliente: p, conf: 0.88, como: 'nome' }; } }
     return { motivo: 'CLIENTE_AMBIGUO', candidatos: nomes };
   }
   // 23/10/2026 (a migração): a pasta com o código E o nome do cadastro ("0010 - DORNAS HAVANA LTDA - ME") é pista forte
@@ -4828,6 +4831,62 @@ function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
   if (!ano || !anoOk(ano)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: cli, evidencias: ev.concat('o ano do documento não foi lido') });
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.92, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome, evidencias: ev.concat(tipo + ': SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 26/11/2026)') });
 }
+/** O produtor pelo nome da pasta dele ("…\PRODUTOR RURAL\<NOME>\…"), igual ao nome do cadastro antes do " - ": → { cliente } | { ambiguos } | null. */
+function produtorDaPasta(rel, texto, cad) {
+  const partes = partesDoCaminho(rel).slice(0, -1);
+  const i = partes.findIndex(p => norm(p).trim() === 'PRODUTOR RURAL');
+  if (i < 0 || !partes[i + 1]) return null;
+  const alvo = textoDeNome(partes[i + 1]).trim();
+  if (alvo.split(' ').length < 2) return null;
+  let cand = [...cad.porCod.values()].filter(c => c.regime !== 'DOMESTICA' && !/DOMESTICA/.test(norm(c.razao || '')) && [c.razao].concat(c.outrosNomes || []).filter(Boolean).some(n => textoDeNome(String(n).replace(/\s+-\s+.*$/, '')).trim() === alvo));
+  const ativos = cand.filter(c => c.ativo !== false); if (ativos.length) cand = ativos;
+  if (cand.length > 1) {
+    // a fazenda escrita nas pastas ou no documento; sem ela, o código cadastrado com o CPF (decisão do dono, 22/12/2026)
+    const onde = textoDeNome(partes.slice(i + 2).join(' ') + ' ' + texto);
+    const pela = cand.filter(c => { const f = textoDeNome(norm(String(c.razao || '').replace(/^.*\s-\s/, '')).replace(/^(FAZENDA|FAZ\.?|SITIO|CHACARA)\s+/, '')).trim(); return f.length >= 4 && f !== alvo && !/^FAZENDA$/.test(f) && onde.includes(' ' + f + ' '); });
+    const comCpf = cand.filter(c => String(c.doc || '').length === 11);
+    if (pela.length === 1) cand = pela;
+    else if (comCpf.length === 1) cand = comCpf;
+  }
+  return !cand.length ? null : cand.length === 1 ? { cliente: cand[0].codigo } : { ambiguos: cand.map(c => c.codigo) };
+}
+/**
+ * Entre os candidatos do documento, o da pasta do produtor (produtorDaPasta). Pelo CPF/CNPJ, só quando todos são o mesmo CPF: o CPF do produtor e o CNPJ da empresa dele no mesmo
+ * documento são duas partes, e continuam para uma pessoa. Pelo nome, só quando todos os candidatos têm o nome do produtor.
+ */
+function candidatoDaPastaDoProdutor(candidatos, rel, texto, cad, peloDoc) {
+  const p = produtorDaPasta(rel || '', texto, cad);
+  if (!p || p.cliente == null || !candidatos.includes(p.cliente)) return null;
+  const meu = cad.porCod.get(p.cliente), nome = textoDeNome(String(meu.razao || '').replace(/\s+-\s+.*$/, '')).trim();
+  const mesmo = c => peloDoc ? !!c.doc && !!meu.doc && String(c.doc).slice(0, 9) === String(meu.doc).slice(0, 9) : (textoDeNome(c.razao || '').trim() + ' ').startsWith(nome + ' ');
+  return candidatos.every(x => mesmo(cad.porCod.get(x) || {})) ? p.cliente : null;
+}
+/**
+ * (22/12/2026, decisões do dono) os papéis do produtor rural que não tinham tipo: o protocolo do requerimento de NFA (SIARE), o requerimento de GTA (IMA) e a ficha sanitária (IMA) em
+ * SOCIETÁRIO\RURAL\<PROTOCOLO NFA|GTA|FICHA SANITÁRIA>\ANO, nome original. O protocolo não traz o produtor: vale a pasta com o nome dele. No requerimento, o produtor é o de ORIGEM (quem
+ * assina é o escritório; o destinatário pode ser outro cliente). O produtor com vários códigos e sem a fazenda escrita: o código do CPF; sem ele, NÃO IDENTIFICADOS.
+ */
+function papelRural(entrada, u, bruto, ctx, ev, porHash) {
+  const topo = u.slice(0, 1200);
+  const tipo = /CONFIRMACAO DE REQUERIMENTO DE NFA/.test(topo) ? 'PROTOCOLO NFA' : /REQUERIMENTO PARA EMISSAO DE GUIA DE TRANSITO ANIMAL/.test(topo) ? 'GTA' : /FICHA SANITARIA ANIMAL/.test(topo) ? 'FICHA SANITÁRIA' : null;
+  if (!tipo) return null;
+  const cad = ctx.cadastro, rel = entrada.rel || entrada.nome || '';
+  const base = { tipo: tipo === 'GTA' ? 'GTA' : tipo, setor: 'FOLHA_SOCIETARIO', decisaoDoDono: true, fonte: 'papel do produtor rural (decisão do dono, 22/12/2026)' };
+  let texto = bruto;
+  if (tipo === 'GTA') { const m = /PRODUTOR\s+DE\s+ORIGEM([\s\S]*?)DESTINAT[ÁA]RIO/i.exec(bruto); texto = m ? m[1] : ''; }
+  // a ficha do IMA escreve o CPF sem pontuação ("CGC/CPF:\n36857858691"): entra como "Número Identificação", que produtorDoDocumento já lê
+  if (tipo === 'FICHA SANITÁRIA') { const soltos = [...bruto.matchAll(/(?<!\d)(\d{11})(?!\d)/g)].map(m => m[1]).filter(cpfValido); texto += soltos.map(d => '\nNUMERO IDENTIFICACAO ' + d).join(''); }
+  let p = porHash ? { cliente: porHash } : tipo === 'PROTOCOLO NFA' ? null : produtorDoDocumento(texto, cad);
+  let como = porHash ? 'hash' : 'doc';
+  if (!p) { p = produtorDaPasta(rel, tipo === 'PROTOCOLO NFA' ? '' : texto, cad); como = 'pastaConferida'; }
+  if (!p) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, evidencias: ev.concat('o produtor não é cliente do cadastro (nem o CPF do documento nem o nome da pasta batem com um)') });
+  if (p.ambiguos) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', confianca: 0.4, candidatos: p.ambiguos, evidencias: ev.concat('o produtor tem ' + p.ambiguos.length + ' códigos (' + p.ambiguos.join(', ') + '), o papel não diz a fazenda e nenhum deles é o único com o CPF') });
+  const data = [...(tipo === 'PROTOCOLO NFA' ? topo : tipo === 'GTA' ? u.slice(Math.max(0, u.search(/\bLOCAL:/))) : topo).matchAll(/(?<!\d)\d{2}\/\d{2}\/(20\d{2})(?!\d)/g)].map(m => +m[1]).find(a => anoOk(a) && anoJaChegou(a));
+  const ano = data || (anoDaPasta(rel) || {}).ano;
+  if (!ano) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: p.cliente, evidencias: ev.concat('o ano do papel não foi lido') });
+  return Object.assign(base, { acao: 'ARQUIVAR', cliente: p.cliente, comoCliente: como, confianca: como === 'doc' ? 0.92 : 0.9, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome,
+    evidencias: ev.concat('papel do produtor rural: o cliente ' + p.cliente + (como === 'doc' ? ' pelo CPF/CNPJ do documento' : ' pelo nome da pasta do produtor') + '; SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 22/12/2026)') });
+}
 /**
  * (22/12/2026, os NÃO IDENTIFICADOS do produtor rural) o boleto digitalizado junto do comprovante do BB ("Boleto-Comp NF 43.754.pdf"): o boleto escaneado raramente deixa ler o
  * beneficiário, mas o comprovante de pagamento de títulos o imprime. PAGAMENTOS DE FORNECEDORES\ANO\MÊS\<BENEFICIÁRIO>, nome original, como todo comprovante de fornecedor. O cliente:
@@ -4867,6 +4926,7 @@ function decidirPdf(entrada, ctx, ev, porHash) {
   { const gm = guiaDeMultaDeTransito(entrada, u, bruto, ctx, ev, porHash); if (gm) return gm; }
   { const cr = crlvDigital(entrada, u, bruto, ctx, ev, porHash); if (cr) return cr; }
   { const dr = documentoRural(entrada, u, bruto, ctx, ev, porHash); if (dr) return dr; }
+  { const pr = papelRural(entrada, u, bruto, ctx, ev, porHash); if (pr) return pr; }
   { const bc = boletoComComprovante(entrada, u, bruto, ctx, ev, porHash); if (bc) return bc; }
   // 27/10/2026 (Vitor): o pagamento de fornecedor vale pelo nome e pela pasta de origem, mesmo sem texto (escaneado)
   // o pró-labore (Vitor, 27/10/2026): DEPARTAMENTO PESSOAL\MM\PRÓ-LABORE\, nome original — antes do pagamento de fornecedor
