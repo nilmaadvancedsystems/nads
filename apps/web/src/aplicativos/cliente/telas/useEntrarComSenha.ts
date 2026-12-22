@@ -28,7 +28,7 @@ export function useEntrarComSenha(token: string) {
     try {
       await repoAreaCliente.criarSenha(token, email);
       setAviso('Se este e-mail tiver acesso, chega em instantes um e-mail para você criar a senha. Confira também o spam.');
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.'); } finally { setFazendo(''); }
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para enviar agora.'); } finally { setFazendo(''); }
   }
 
   return {

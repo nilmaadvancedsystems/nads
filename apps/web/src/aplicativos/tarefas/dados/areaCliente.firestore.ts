@@ -201,11 +201,11 @@ export function criarAreaClienteFirestore(quem: () => string): RepoAreaCliente {
       if (erro) throw new Error(erro);
       const dados = { titulo: c.titulo.trim(), texto: c.texto.trim(), alvo: c.alvo, publicarEm: c.publicarEm, ate: c.ate, por: (quem() || 'Escritório').slice(0, 120), atualizadoEm: new Date().toISOString() };
       try { await setDoc(id ? doc(db, 'areaClienteComunicados', id) : doc(collection(db, 'areaClienteComunicados')), dados); }
-      catch (e) { throw new Error(/permission/i.test(String((e as { code?: string }).code ?? e)) ? 'Só o admin e os diretores publicam comunicados.' : 'Não deu para gravar agora. Tente de novo.', { cause: e }); }
+      catch (e) { throw new Error(/permission/i.test(String((e as { code?: string }).code ?? e)) ? 'Só o admin e os diretores publicam comunicados.' : 'Não deu para salvar agora. Tente de novo.', { cause: e }); }
     },
     async apagarComunicado(id) {
       try { await deleteDoc(doc(db, 'areaClienteComunicados', id)); }
-      catch (e) { throw new Error('Não deu para apagar agora. Tente de novo.', { cause: e }); }
+      catch (e) { throw new Error('Não deu para excluir agora. Tente de novo.', { cause: e }); }
     },
     // a recusa do documento (22/11/2026, Documentos do cliente; o dono: "Faz e publica a regra"): um recebido, uma recusa
     // (a regra só deixa a equipe criar; o robô marca tratada)

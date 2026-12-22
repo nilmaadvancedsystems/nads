@@ -97,11 +97,11 @@ export function JanelaDaNota({ id, fechar, corrigir }: { id: string; fechar: () 
                 <span className="registro-prop-nome"><Icone nome="envelope" />Para</span>
                 <div className="registro-prop-valor">
                   <input type="email" className="nf-entrada largo" value={vm.paraEmail} onChange={e => vm.setParaEmail(e.target.value)} autoFocus
-                    onKeyDown={e => { if (e.key === 'Enter') void vm.enviarPorEmail(); }} placeholder="email@cliente.com.br" aria-label="E-mail para mandar a nota" />
+                    onKeyDown={e => { if (e.key === 'Enter') void vm.enviarPorEmail(); }} placeholder="email@cliente.com.br" aria-label="E-mail para enviar a nota" />
                 </div>
               </div>
               <span className={'registro-dica' + (vm.avisoEmail ? ' registro-dica-erro' : '')}>
-                {vm.avisoEmail || 'O robô manda a DANFSe (PDF) e o XML' + (n.ambiente === 'homologacao' ? ', avisando que a nota é sem valor fiscal.' : '.')}
+                {vm.avisoEmail || 'O robô envia a DANFSe (PDF) e o XML' + (n.ambiente === 'homologacao' ? ', avisando que a nota é sem valor fiscal.' : '.')}
               </span>
             </div>
           )}

@@ -27,7 +27,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
     ...(!vencida && codigo && guia.temPdf ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, onClick: () => onCopiar(codigo) }] : []),
     // (17/11/2026, ficha comprovante-da-guia) um item no "⋯", não um botão novo na linha (R10)
     ...(onJaPaguei ? [{ rotulo: 'Já paguei: tirar da lista', icone: 'check' as const, onClick: () => onJaPaguei(guia) }] : []),
-    ...(onComprovante ? [{ rotulo: 'Já paguei: mandar o comprovante', icone: 'upload' as const, onClick: () => onComprovante(guia) }] : []),
+    ...(onComprovante ? [{ rotulo: 'Já paguei: enviar o comprovante', icone: 'upload' as const, onClick: () => onComprovante(guia) }] : []),
   ];
   // (16/11/2026, revisão de consistência: "muita informação") sem o PDF, o botão principal vira Copiar código, como nas
   // Próximas guias da Visão geral (antes ficava um Baixar apagado e o código só no "⋯")

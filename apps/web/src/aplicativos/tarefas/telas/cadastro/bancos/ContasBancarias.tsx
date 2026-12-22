@@ -41,7 +41,7 @@ export function ContasBancarias({ rota }: { rota: string }) {
       {vm.semCadastro && (
         <Alerta naLinha className="cad-aviso" titulo="Esta empresa ainda não tem os bancos cadastrados"
           texto={vm.linhas.length
-            ? 'A lista abaixo junta o que o Extrator usa hoje e o que o robô já sabe do cliente (ele aprende pelo Drive e pelos extratos). Confira e confirme; incluir ou editar uma conta também já grava a lista.'
+            ? 'A lista abaixo junta o que o Extrator usa hoje e o que o robô já sabe do cliente (ele aprende pelo Drive e pelos extratos). Confira e confirme; incluir ou editar uma conta também já salva a lista.'
             : 'O Extrator mostra uma linha "Banco" só. Inclua as contas da empresa.'}>
           {!!vm.linhas.length && <button type="button" className="btn btn-outline" onClick={vm.confirmarLista}>Confirmar esta lista</button>}
         </Alerta>

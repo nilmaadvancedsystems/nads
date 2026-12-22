@@ -55,7 +55,7 @@ export function useConsultaNaReceita(e: EntradaDaConsulta) {
   ), [retrato, e.cadastro, e.nomeDaLista, e.doEntregas, e.regimeQueVale]);
 
   const bloqueioDe = (l: empresas.cadastro.DiferencaDaReceita): string | undefined =>
-    !podeGravar ? 'Só o sênior, o diretor e o admin gravam no cadastro.'
+    !podeGravar ? 'Só o sênior, o diretor e o admin salvam no cadastro.'
       : l.campo === 'razaoSocial' && !podeRazao ? 'Só o diretor troca a razão social.' : undefined;
 
   const linhas: LinhaDaConsulta[] = diferencas.map(l => {
@@ -97,7 +97,7 @@ export function useConsultaNaReceita(e: EntradaDaConsulta) {
     // se recusar, o aviso do banco já aparece e as marcas ficam, para tentar de novo
     const ok = r.cadastro === e.cadastro || await e.salvar(r.cadastro);
     setGravando(false);
-    if (!ok) { setAviso('Não gravou: o banco recusou. Nada mudou no cadastro.'); return; }
+    if (!ok) { setAviso('Não salvou: o banco recusou. Nada mudou no cadastro.'); return; }
     setAviso(r.erros.length ? r.erros.join(' ') : null);
     setEscolhidos(new Set());
     setGravado(true);

@@ -21,7 +21,7 @@ function mensagem(e: unknown): string {
   const codigo = (e as { code?: string } | null)?.code ?? '';
   if (codigo === 'permission-denied') return 'Este link não aceita mais respostas. Se precisar, fale com o escritório.';
   if (codigo === 'unavailable') return 'Sem conexão agora. Confira a internet e tente de novo.';
-  return 'Não deu para gravar agora. Tente de novo em instantes.';
+  return 'Não deu para salvar agora. Tente de novo em instantes.';
 }
 const comMensagem = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { throw new Error(mensagem(e), { cause: e }); } };
 

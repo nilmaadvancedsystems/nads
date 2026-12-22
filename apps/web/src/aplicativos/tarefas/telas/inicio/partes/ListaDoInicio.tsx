@@ -43,7 +43,7 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
     </>
   );
   const planilha = !vm.abaVazia && (
-    <MenuSuspenso rotulo={<LogoExcel />} semSeta className="icon-btn" titulo="Exportar a lista" dica="Exportar a lista" direita
+    <MenuSuspenso rotulo={<LogoExcel />} semSeta className="icon-btn" titulo="Baixar a lista" dica="Baixar a lista" direita
       itens={[
         { rotulo: 'Planilha do Excel (.xlsx)', icone: 'relatorio', desabilitado: !vm.podeExportar, onClick: () => vm.exportar('xlsx') },
         { rotulo: 'Texto separado (.csv)', icone: 'relatorio', desabilitado: !vm.podeExportar, onClick: () => vm.exportar('csv') },

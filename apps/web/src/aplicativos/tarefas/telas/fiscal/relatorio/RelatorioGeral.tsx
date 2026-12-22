@@ -87,7 +87,7 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
         {f.algum && <button type="button" className="btn btn-ghost dp-limpar" onClick={f.limpar}><Icone nome="x" />Limpar filtros</button>}
         <span className="tarefas-barra-espaco" />
         {vm.podeGravar && (
-          <button type="button" className="btn btn-outline" onClick={() => setGuiasAbertas(true)} title="Subir as guias do mês: o robô lê, manda por Gmail ou põe na rota do Entregas (impresso) e preenche a tabela">
+          <button type="button" className="btn btn-outline" onClick={() => setGuiasAbertas(true)} title="Subir as guias do mês: o robô lê, envia por Gmail ou põe na rota do Entregas (impresso) e preenche a tabela">
             <Icone nome="envelope" width={16} height={16} />Enviar guias
           </button>
         )}
@@ -101,7 +101,7 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
           <input type="text" value={f.busca} onChange={e => f.setBusca(e.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente (nome ou código)"
             onKeyDown={e => { if (e.key === 'Escape') f.setBusca(''); }} />
         </label>
-        <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel" disabled={vm.carregando || !vm.linhas.length}
+        <button type="button" className="icon-btn" title="Baixar a tabela em Excel" aria-label="Baixar a tabela em Excel" disabled={vm.carregando || !vm.linhas.length}
           onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
           <LogoExcel />
         </button>

@@ -67,7 +67,7 @@ export function useLancamentosLcdpr() {
   /** a nota aberta (a DANFE; 11/11/2026: "tem que ter como ver a nota (danfe) por aqui") e o mês dela */
   const [vendo, setVendo] = useState<{ nota: tarefas.sieg.NotaDoSieg; competencia: string } | null>(null);
 
-  const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg });
+  const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não salvou o mês do LCDPR', texto: msg });
   // os rascunhos (começados à mão e ainda não gravados), fora dos meses
   const rascunhosNoBanco: { carregados: boolean; itens: RascunhoSalvo[] } = s.empresa != null ? repoLcdpr.rascunhos(s.empresa) : { carregados: true, itens: [] };
   const lancs = s.lancamentos;

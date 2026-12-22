@@ -120,7 +120,7 @@ export function useControleDoContabil() {
     if (!podeGravar) return;
     const id = t.idDaLinhaContabil(l.ano, l.codigo);
     gravadas.current.set(id, l);
-    try { await repo.salvar(l); } catch { gravadas.current.delete(id); toast('Não deu para guardar: confira a internet e tente de novo'); }
+    try { await repo.salvar(l); } catch { gravadas.current.delete(id); toast('Não deu para salvar: confira a internet e tente de novo'); }
   }
   const mudar = (codigo: number, f: (l: t.LinhaDoControleContabil) => t.LinhaDoControleContabil) => {
     const antes = linhaAgora(codigo) || t.linhaContabilEmBranco(ano, codigo);
@@ -131,7 +131,7 @@ export function useControleDoContabil() {
     for (const l of ls) gravadas.current.set(t.idDaLinhaContabil(l.ano, l.codigo), l);
     try { await repo.salvarVarias(ls); return true; } catch {
       for (const l of ls) gravadas.current.delete(t.idDaLinhaContabil(l.ano, l.codigo));
-      toast('Não deu para guardar: confira a internet e tente de novo');
+      toast('Não deu para salvar: confira a internet e tente de novo');
       return false;
     }
   }

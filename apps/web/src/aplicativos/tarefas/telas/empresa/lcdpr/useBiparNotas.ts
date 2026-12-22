@@ -121,7 +121,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
       // o banco do combustível não passa para a próxima nota
       setAnterior(x => ({ data: p.data, conta: lcdpr.ehCombustivel(l) ? x?.conta || '' : p.conta }));
       if (!l.emissao) setPilha(x => x && { ...x, quantas: x.quantas + 1 });
-      setStatus('Gravado. Pode pôr a próxima nota.');
+      setStatus('Salvo. Pode pôr a próxima nota.');
       setBusca(null);
       return '';
     } catch (e) { return e instanceof Error ? e.message : String(e); } finally { setEmGravacao(null); }

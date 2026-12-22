@@ -38,7 +38,7 @@ export function RateioDeFrete() {
         )}
         <span className="tarefas-barra-espaco" />
         {/* o rateio que está na tela, pelo CT-e ou digitado (25/11/2026) */}
-        <button type="button" className="btn btn-outline" disabled={!vm.temRelatorio} onClick={vm.exportar}><Icone nome="download" width={16} height={16} />Exportar planilha</button>
+        <button type="button" className="btn btn-outline" disabled={!vm.temRelatorio} onClick={vm.exportar}><Icone nome="download" width={16} height={16} />Baixar planilha</button>
         <button type="button" className="btn btn-outline" disabled={!vm.temRelatorio} onClick={vm.imprimir}><Icone nome="printer" width={16} height={16} />Imprimir</button>
         {doCte &&<button type="button" className="btn btn-ghost" onClick={vm.digitar}><Icone nome="lapis" width={16} height={16} />Sem XML? Digite os valores</button>}
       </div>

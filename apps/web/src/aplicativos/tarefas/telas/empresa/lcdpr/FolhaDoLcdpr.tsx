@@ -63,7 +63,7 @@ export function RodapeDaFolha({ vm }: { vm: VmDaFolha }) {
       <footer className="registro-pe lcdpr-folha-pe">
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-outline" disabled={vm.gravando} onClick={vm.voltar}>Voltar</button>
-        <BotaoAcao type="submit" form={FORMULARIO_DA_FOLHA} className="btn btn-primary" disabled={!vm.pronto} carregando={vm.gravando} textoCarregando="Gravando…">Gravar</BotaoAcao>
+        <BotaoAcao type="submit" form={FORMULARIO_DA_FOLHA} className="btn btn-primary" disabled={!vm.pronto} carregando={vm.gravando} textoCarregando="Salvando…">Salvar</BotaoAcao>
       </footer>
     );
   }

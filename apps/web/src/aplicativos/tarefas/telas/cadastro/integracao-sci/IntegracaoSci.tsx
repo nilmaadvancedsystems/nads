@@ -18,9 +18,9 @@ export function IntegracaoSci() {
           <h3>O que o nads faz com o SCI</h3>
         </div>
         <p className="hint">
-          Tudo fica desligado até alguém ligar aqui e gravar. O token de cada empresa do RH NET se cola abaixo e fica embaralhado (só o
+          Tudo fica desligado até alguém ligar aqui e salvar. O token de cada empresa do RH NET se cola abaixo e fica embaralhado (só o
           robô da nuvem lê); o de Parceiro e o da contabilidade ficam no robô e nos segredos da função da Área do Cliente.
-          {vm.atualizado && <> Gravado em {vm.atualizado}.</>}
+          {vm.atualizado && <> Salvo em {vm.atualizado}.</>}
         </p>
         {vm.partes.map(p => (
           <div key={p.chave} className="cad-chave">
@@ -39,7 +39,7 @@ export function IntegracaoSci() {
           <div className="cad-secao-topo">
             <span className="cad-faixa-icone" aria-hidden="true"><Icone nome="usuario" /></span>
             <h3>RH NET
-              <Dica texto="O RH NET usa o token de cada empresa (o Token de Cliente gerado no SCI WEB por um usuário dela). Cole aqui: o nads embaralha antes de gravar e só o robô da nuvem consegue ler. O Testar só lê: busca os cadastros da empresa e quantas admissões há." />
+              <Dica texto="O RH NET usa o token de cada empresa (o Token de Cliente gerado no SCI WEB por um usuário dela). Cole aqui: o nads embaralha antes de salvar e só o robô da nuvem consegue ler. O Testar só lê: busca os cadastros da empresa e quantas admissões há." />
             </h3>
           </div>
           {vm.rhNet.length ? vm.rhNet.map(e => (
@@ -59,7 +59,7 @@ export function IntegracaoSci() {
                 <div className="sci-token">
                   <input className="input" type="password" autoComplete="off" spellCheck={false} value={vm.tokenTexto} onChange={ev => vm.mudarToken(ev.target.value)}
                     onKeyDown={ev => { if (ev.key === 'Enter') vm.gravarToken(e.codigo); }} placeholder="Token de Cliente da empresa (SCI WEB)" aria-label={'Token de Cliente da empresa ' + e.codigo} autoFocus />
-                  <button type="button" className="btn btn-primary" disabled={vm.gravandoToken} onClick={() => vm.gravarToken(e.codigo)}>{vm.gravandoToken ? 'Gravando…' : 'Gravar token'}</button>
+                  <button type="button" className="btn btn-primary" disabled={vm.gravandoToken} onClick={() => vm.gravarToken(e.codigo)}>{vm.gravandoToken ? 'Salvando…' : 'Salvar token'}</button>
                   {e.temToken && <button type="button" className="btn" disabled={vm.gravandoToken} onClick={() => vm.tirarToken(e.codigo)}>Tirar</button>}
                   <button type="button" className="btn" onClick={vm.cancelarToken}>Cancelar</button>
                 </div>
@@ -107,7 +107,7 @@ export function IntegracaoSci() {
         <div className="cad-secao-topo">
           <span className="cad-faixa-icone" aria-hidden="true"><Icone nome="olho" /></span>
           <h3>Guias do SCI Report escondidas da Área
-            <Dica texto="Os números das publicações (publicadosId) que a Área do Cliente não mostra nem deixa abrir: uma guia de teste ou publicada por engano. A API da SCI não apaga publicação; para tirar do SCI Report, só pela tela do SCI." />
+            <Dica texto="Os números das publicações (publicadosId) que a Área do Cliente não mostra nem deixa abrir: uma guia de teste ou publicada por engano. A API da SCI não exclui publicação; para tirar do SCI Report, só pela tela do SCI." />
           </h3>
         </div>
         <label className="cad-campo">
@@ -137,7 +137,7 @@ export function IntegracaoSci() {
       <div className="sci-acoes">
         {vm.mudado && <button type="button" className="btn" onClick={vm.descartar} disabled={vm.gravando}>Descartar</button>}
         <button type="button" className="btn btn-primary" onClick={() => void vm.gravar()} disabled={!vm.mudado || vm.gravando}>
-          {vm.gravando ? 'Gravando…' : 'Gravar'}
+          {vm.gravando ? 'Salvando…' : 'Salvar'}
         </button>
       </div>
 

@@ -37,7 +37,7 @@ export function ContasGov() {
             <span className="hint">{vm.previa.contas.filter(x => !x.existe).length} novas · {vm.previa.contas.filter(x => x.existe).length} atualizam{vm.previa.ignoradas ? ' · ' + vm.previa.ignoradas + ' sem CPF ou senha' : ''}</span>
             <span className="tarefas-barra-espaco" />
             <button type="button" className="btn btn-outline" onClick={vm.cancelarPrevia}>Cancelar</button>
-            <BotaoAcao carregando={vm.importando} textoCarregando="Guardando…" onClick={() => void vm.importar()}>Importar {vm.previa.contas.length}</BotaoAcao>
+            <BotaoAcao carregando={vm.importando} textoCarregando="Salvando…" onClick={() => void vm.importar()}>Importar {vm.previa.contas.length}</BotaoAcao>
           </div>
           <div className="table-wrap">
             <table>
@@ -90,7 +90,7 @@ export function ContasGov() {
             </Linha>
             <div className="cofre-salvar">
               {vm.faltaNaNova && <span className="fraco">{vm.faltaNaNova}</span>}
-              <BotaoAcao carregando={vm.guardandoNova} textoCarregando="Guardando…" disabled={!!vm.faltaNaNova || vm.cofre.ocupado} onClick={() => void vm.guardarNova()}>Guardar</BotaoAcao>
+              <BotaoAcao carregando={vm.guardandoNova} textoCarregando="Salvando…" disabled={!!vm.faltaNaNova || vm.cofre.ocupado} onClick={() => void vm.guardarNova()}>Salvar</BotaoAcao>
             </div>
           </Cartao>
         </JanelaLateral>

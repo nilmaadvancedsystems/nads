@@ -82,7 +82,7 @@ export function useGrupos(grupos: readonly Grupo[]) {
   async function descartar(x: Grupo) {
     if (andamento(x.id)) return;
     const ok = await modal<boolean>({ icone: 'alert', titulo: 'Descartar ' + x.n.toLocaleString('pt-BR') + (x.n === 1 ? ' arquivo' : ' arquivos') + '?',
-      texto: 'Todo o grupo "' + x.motivoTexto + '" de ' + x.pasta + ' vai para a quarentena do arquivador (nunca é apagado direto) e sai de NÃO IDENTIFICADOS, com uma linha no manifesto para cada arquivo dizendo que foi você.',
+      texto: 'Todo o grupo "' + x.motivoTexto + '" de ' + x.pasta + ' vai para a quarentena do arquivador (nunca é excluído direto) e sai de NÃO IDENTIFICADOS, com uma linha no manifesto para cada arquivo dizendo que foi você.',
       botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar ' + x.n.toLocaleString('pt-BR'), valor: true, variante: 'btn-danger' }] });
     if (!ok) return;
     try {
@@ -157,7 +157,7 @@ export function useGrupos(grupos: readonly Grupo[]) {
           const pid = await d.pedir({ tipo: 'grupo', rel: g.pasta, hash: g.id, codigo: cliente!.codigo, tipoDoc, ...(competencia ? { competencia } : {}), lembrar });
           setFeitos(f => ({ ...f, [g.id]: pid }));
           fechar();
-        } catch (err) { toast('Não consegui mandar o grupo: ' + (err instanceof Error ? err.message : String(err))); }
+        } catch (err) { toast('Não consegui enviar o grupo: ' + (err instanceof Error ? err.message : String(err))); }
         finally { setEnviando(false); }
       },
       fechar,

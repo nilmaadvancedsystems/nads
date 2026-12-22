@@ -165,7 +165,7 @@ export function useResolver(pendentes: readonly Item[]) {
     async descartar(ids: string[]) {
       const nomes = ids.map(id => porId.get(id)?.nome).filter(Boolean);
       const ok = await modal<boolean>({ icone: 'alert', titulo: ids.length === 1 ? 'Descartar ' + nomes[0] + '?' : 'Descartar ' + ids.length + ' arquivos?',
-        texto: 'Vai para a quarentena do arquivador (nunca é apagado direto) e sai de NÃO IDENTIFICADOS, com uma linha no manifesto dizendo que foi você.',
+        texto: 'Vai para a quarentena do arquivador (nunca é excluído direto) e sai de NÃO IDENTIFICADOS, com uma linha no manifesto dizendo que foi você.',
         botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar', valor: true, variante: 'btn-danger' }] });
       if (ok) await pedirVarios('descartar', ids, {});
     },

@@ -46,7 +46,7 @@ export function EnviarHolerites() {
         <DadosDeTesteDaCarteira />
       </div>
       {vm.erro && <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{vm.erro}</p>}
-      <p className="registro-dica"><Icone nome="dinheiro" />O pagamento em si (o salário, a comissão) também pode ir para a Carteira pelas Contas a pagar: na conta, escolha o funcionário.</p>
+      <p className="registro-dica"><Icone nome="dinheiro" />O pagamento em si (o salário, a comissão) também pode ir para o Ihul! pelas Contas a pagar: na conta, escolha o funcionário.</p>
       <section className="card dp-lista">
         <div className="table-wrap">
           <table className="dp-tabela">

@@ -10,7 +10,7 @@ export function OutrosSites() {
   const vm = useOutrosSites();
   return (
     <div className="outros-sites">
-      <Alerta naLinha titulo="Só para ver" texto={'A Área do Cliente lê o banco de verdade, mas no modo desenvolvedor nada é gravado nem enviado: nenhuma '
+      <Alerta naLinha titulo="Só para ver" texto={'A Área do Cliente lê o banco de verdade, mas no modo desenvolvedor nada é salvo nem enviado: nenhuma '
         + 'solicitação, envio de arquivo ou pedido de DANFE do cliente.'} />
 
       <section className="card outros-sites-cartao">

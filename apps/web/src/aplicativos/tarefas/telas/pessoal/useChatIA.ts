@@ -44,16 +44,16 @@ export function useChatIA() {
         setConversa(id);
         return true;
       } catch (err) {
-        toast('Não consegui mandar a pergunta (' + (err instanceof Error ? err.message : String(err)) + ').');
+        toast('Não consegui enviar a pergunta (' + (err instanceof Error ? err.message : String(err)) + ').');
         return false;
       } finally { setEnviando(false); }
     },
     // a confirmação antes de apagar (revisão da UI, 18/10/2026: "confirmação antes de ações destrutivas")
     apagar: async (id: string) => {
-      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Apagar esta conversa?', texto: 'As mensagens dela somem. Não dá para desfazer.',
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] });
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir esta conversa?', texto: 'As mensagens dela somem. Não dá para desfazer.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
-      void repo.apagar(id).then(() => { if (id === conversa) setConversa(null); }, () => toast('Não consegui apagar a conversa.'));
+      void repo.apagar(id).then(() => { if (id === conversa) setConversa(null); }, () => toast('Não consegui excluir a conversa.'));
     },
   };
 }

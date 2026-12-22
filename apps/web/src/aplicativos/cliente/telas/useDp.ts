@@ -85,10 +85,10 @@ export function useDp({ token, area, hoje }: DaCasca) {
     const foto = pedido === 'admissao' ? (dados as PedidoDeAdmissao).foto : undefined;
     try {
       const id = await repoAreaCliente.abrirChamado(token, { tipo: pedido, texto, ...(foto ? { foto } : {}) });
-      if (!id) return 'Não deu para mandar o pedido. Tente de novo.';
+      if (!id) return 'Não deu para enviar o pedido. Tente de novo.';
     } catch (e) {
       // o banco recusou (link revogado) ou caiu a internet: a frase vem pronta do repositório
-      return e instanceof Error ? e.message : 'Não deu para mandar o pedido. Tente de novo.';
+      return e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.';
     }
     toast('Pedido enviado ao escritório. Acompanhe em Solicitações.');
     return '';

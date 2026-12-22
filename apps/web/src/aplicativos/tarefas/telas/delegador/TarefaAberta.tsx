@@ -108,8 +108,8 @@ function ParecerDaTarefa({ vm }: { vm: Vm }) {
           <textarea id={id} rows={3} value={vm.parecer} maxLength={vm.maiorParecer} placeholder="O que foi feito, o que falta, o que achou"
             onChange={e => vm.setParecer(e.target.value)} />
           <div className="tdl-parecer-pe">
-            <BotaoAcao className="btn btn-primary" carregando={vm.escrevendo} textoCarregando="Gravando" disabled={!vm.parecer.trim()} onClick={() => { void vm.escreverParecer(); }}>
-              <Icone nome="mensagem" width={16} height={16} />Gravar parecer
+            <BotaoAcao className="btn btn-primary" carregando={vm.escrevendo} textoCarregando="Salvando" disabled={!vm.parecer.trim()} onClick={() => { void vm.escreverParecer(); }}>
+              <Icone nome="mensagem" width={16} height={16} />Salvar parecer
             </BotaoAcao>
           </div>
         </div>

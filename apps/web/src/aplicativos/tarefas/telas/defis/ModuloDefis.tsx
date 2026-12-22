@@ -74,7 +74,7 @@ export function ModuloDefis() {
       ) : vm.erro ? (
         <div className="card fc-cartao"><Vazio icone="fileSearch" titulo="Não deu para montar a planilha" texto={vm.erro} /></div>
       ) : !vm.aba ? (
-        !vm.carregando && <div className="card fc-cartao"><Vazio icone="fileSearch" titulo={'Sem balancete de ' + vm.ano} texto="O robô ainda não gravou o balancete do Alterdata desta empresa neste ano." /></div>
+        !vm.carregando && <div className="card fc-cartao"><Vazio icone="fileSearch" titulo={'Sem balancete de ' + vm.ano} texto="O robô ainda não salvou o balancete do Alterdata desta empresa neste ano." /></div>
       ) : (
         <div className={'defis-papel' + (cheia ? ' cheia' : '')}>
           {cheia && <div className="tarefas-barra-topo defis-barra">{controles}</div>}

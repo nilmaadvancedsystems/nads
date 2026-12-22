@@ -10,7 +10,7 @@ export function AgendarEnvio({ agendar, desabilitado }: { agendar: (data: string
   const [hora, setHora] = useState('08:00');
   if (!aberto) {
     return (
-      <button type="button" className="btn btn-outline" disabled={desabilitado} title="Escolher o dia e a hora em que o robô manda" onClick={() => setAberto(true)}>
+      <button type="button" className="btn btn-outline" disabled={desabilitado} title="Escolher o dia e a hora em que o robô envia" onClick={() => setAberto(true)}>
         <Icone nome="clock" />Agendar
       </button>
     );

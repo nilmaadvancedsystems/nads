@@ -46,7 +46,7 @@ export function useExtratosDasBandeiras() {
         mudarArquivo(b, id, a => ({ ...a, drive: 'pronto' }));
       } catch (e) {
         mudarArquivo(b, id, a => ({ ...a, drive: 'erro' }));
-        toast('Não mandei para o Drive: ' + f.name + (e instanceof Error ? ' (' + e.message + ')' : ''));
+        toast('Não enviei para o Drive: ' + f.name + (e instanceof Error ? ' (' + e.message + ')' : ''));
       }
     }
   }

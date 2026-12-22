@@ -246,7 +246,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     // 19/12/2026: o Enviar da edição só edita o texto; o arquivo anexado nela ia embora sem aviso
     if (editando) { setErro('Termine a edição antes de anexar.'); return; }
     const ruim = novos.find(f => !robos.tipoDoArquivoDaConversa(f.name)), grande = novos.find(f => f.size > MAX_BYTES);
-    if (ruim) { setErro(ruim.name + ': esse tipo não vai. Mande PDF, foto, vídeo, áudio, Word ou Excel.'); return; }
+    if (ruim) { setErro(ruim.name + ': esse tipo não vai. Envie PDF, foto, vídeo, áudio, Word ou Excel.'); return; }
     if (grande) { setErro(grande.name + ' passa de 5 MB.'); return; }
     if (anexos.length + novos.length > MAX_ARQUIVOS) { setErro('No máximo ' + MAX_ARQUIVOS + ' arquivos de cada vez.'); return; }
     setErro('');
@@ -261,7 +261,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       for (const f of lista.length ? lista : [null]) {
         // o texto vai de legenda do primeiro arquivo
         const r = await repo.responder(c, feitos ? '' : t, nome, f ? { nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : undefined, { ...(citar && !feitos ? { citar } : {}), setor: meuSetor });
-        if (r === 'na-fila') setErro('Está na fila: o robô ainda não mandou.');
+        if (r === 'na-fila') setErro('Está na fila: o robô ainda não enviou.');
         feitos++;
       }
     } catch (e) {
@@ -285,7 +285,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     const t = robos.textoDoEspecial(e);
     setErro('');
     setSaindo({ conversa: aberta.id, texto: t });
-    repo.responder(aberta, t, nome, undefined, { especial: e, setor: meuSetor }).then(r => { if (r === 'na-fila') setErro('Está na fila: o robô ainda não mandou.'); }, x => setErro('Não foi: ' + mensagemDe(x))).finally(() => setSaindo(null));
+    repo.responder(aberta, t, nome, undefined, { especial: e, setor: meuSetor }).then(r => { if (r === 'na-fila') setErro('Está na fila: o robô ainda não enviou.'); }, x => setErro('Não foi: ' + mensagemDe(x))).finally(() => setSaindo(null));
     return true;
   }
   async function enviar() {
@@ -322,13 +322,13 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   });
   async function excluir(id = idAberta) {
     const c = todas.find(x => x.id === id);
-    if (!c || !await confirmar('Apagar esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Apagar')) return;
-    try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa apagada.'); } catch (e) { naoConsegui('apagar')(e); }
+    if (!c || !await confirmar('Excluir esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Excluir')) return;
+    try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
   }
   const fecharSe = (id: string) => { if (id === idAberta) trocarPara(''); };
   async function apagar(mensagem: string) {
-    if (!aberta || !await confirmar('Apagar para todos?', 'A mensagem some também do celular de quem recebeu.', 'Apagar')) return;
-    await repo.agir(aberta.id, { acao: 'apagar', mensagem }, nome).catch(naoConsegui('apagar'));
+    if (!aberta || !await confirmar('Excluir para todos?', 'A mensagem some também do celular de quem recebeu.', 'Excluir')) return;
+    await repo.agir(aberta.id, { acao: 'apagar', mensagem }, nome).catch(naoConsegui('excluir'));
   }
   async function passarParaAIa() {
     if (!aberta || comAIa) return;
@@ -468,7 +468,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     apagarRapida: (indice: number) => {
       const r = rapidas[indice];
       if (!r) return;
-      void confirmar('Apagar a resposta /' + r.atalho + '?', 'Ela sai das suas respostas rápidas.', 'Apagar').then(ok => { if (ok) setRapidas(x => lerRespostas(x).filter(y => y.atalho !== r.atalho)); });
+      void confirmar('Excluir a resposta /' + r.atalho + '?', 'Ela sai das suas respostas rápidas.', 'Excluir').then(ok => { if (ok) setRapidas(x => lerRespostas(x).filter(y => y.atalho !== r.atalho)); });
     },
     /** para o {nome} e o {empresa}: o contato da conversa aberta (sem nome de pessoa, o nome fica vazio) e a empresa dele */
     contextoDaResposta: { nome: aberta && !aberta.grupo ? nomeDoContato(aberta.nome, aberta.razao || aberta.empresa, aberta.numeroFormatado) : '', empresa: aberta ? nomeNormal(aberta.razao || aberta.empresa) : '' }, // 19/12/2026: como a tela, não o nome cru do cadastro
@@ -492,7 +492,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     },
     apagarLista: async (id: string): Promise<boolean> => {
       const l = listas.find(x => x.id === id);
-      if (!l || !await confirmar('Apagar a lista ' + l.nome + '?', 'As conversas dela continuam no WhatsApp.', 'Apagar')) return false;
+      if (!l || !await confirmar('Excluir a lista ' + l.nome + '?', 'As conversas dela continuam no WhatsApp.', 'Excluir')) return false;
       setListas(x => x.filter(y => y.id !== id));
       setFiltro(f => (f === 'lista:' + id ? 'todas' : f));
       return true;

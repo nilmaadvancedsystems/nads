@@ -63,9 +63,9 @@ function BlocoDoBanco({ b, vm }: { b: Banco; vm: Vm }) {
           </div>
           {/* não achou sozinho: pede (07/12/2026) */}
           {b.noCadastro && (!b.contaBanco || !b.contaCheque) && (
-            <p className="hint">{'Não achei a conta ' + (b.contaBanco ? 'do cheque especial' : b.contaCheque ? 'do banco' : 'do banco e a do cheque especial') + ' no razão nem no plano da empresa. Informe o código: fica gravado para as próximas vezes.'}</p>
+            <p className="hint">{'Não achei a conta ' + (b.contaBanco ? 'do cheque especial' : b.contaCheque ? 'do banco' : 'do banco e a do cheque especial') + ' no razão nem no plano da empresa. Informe o código: fica salvo para as próximas vezes.'}</p>
           )}
-          {!b.noCadastro && <p className="hint">Cadastre esta conta em Cadastro › Contas bancárias para gravar as contas contábeis.</p>}
+          {!b.noCadastro && <p className="hint">Cadastre esta conta em Cadastro › Contas bancárias para salvar as contas contábeis.</p>}
           {b.semRazao.length > 0 && <p className="hint">{'Sem o razão de ' + b.semRazao.join(', ') + ' na Importação: os dias negativos ' + (b.semRazao.length === 1 ? 'deste mês' : 'destes meses') + ' saem todos do extrato. Confira se o cheque especial já não foi lançado.'}</p>}
           {b.pendencias > 0 && <p className="hint">{b.pendencias === 1 ? 'Há 1 pendência' : 'Há ' + b.pendencias + ' pendências'} entre o extrato e o razão deste banco na Importação: o cheque especial sai igual, mas confira lá.</p>}
         </div>

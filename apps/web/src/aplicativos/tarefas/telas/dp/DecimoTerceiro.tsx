@@ -20,7 +20,7 @@ export function DecimoNaLista({ desligar, ...fora }: DeFora & { desligar: () => 
         {vm.faltam > 0 ? <span className="hint">{vm.faltam} {vm.faltam === 1 ? 'falta' : 'faltam'} · {feitas} de {vm.total} feitos</span> : <span className="hint">tudo feito</span>}
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-outline" onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
-          <Icone nome="download" />Exportar Excel
+          <Icone nome="download" />Baixar Excel
         </button>
         <span className="hint">13º salário</span>
         <Interruptor ligado onMudar={desligar} rotulo="Voltar para as obrigações do mês" />

@@ -238,7 +238,7 @@ export function useLoteDeBoletos() {
       try { await repo.alterar(id, { contratoId, achadoPor: 'mao', destinatarios: await repo.emailsDoContrato(contrato) }); } catch (e) { falhou(e, 'Não consegui trocar o cliente.'); }
     },
     async definirDestinatarios(id: string, texto: string) {
-      try { await repo.alterar(id, { destinatarios: financeiro.separarEmails(texto) }); } catch (e) { falhou(e, 'Não consegui gravar o e-mail.'); }
+      try { await repo.alterar(id, { destinatarios: financeiro.separarEmails(texto) }); } catch (e) { falhou(e, 'Não consegui salvar o e-mail.'); }
     },
     async tirar(id: string, fora: boolean) {
       setMarcadas(m => { const n = new Set(m); n.delete(id); return n; });
@@ -249,7 +249,7 @@ export function useLoteDeBoletos() {
     async excluir(l: LinhaDoLote) {
       const ok = await modal<boolean>({
         icone: 'lixeira', titulo: 'Excluir este boleto?',
-        texto: `${l.boleto.arquivo}${l.contrato ? ' · ' + l.contrato.nome : ''}. O boleto e o PDF saem do lote${l.conferencia.situacao === 'enviado' ? ', e o envio já feito sai da lista (o e-mail que saiu continua com o cliente)' : ''}; para mandar, suba o PDF de novo.`,
+        texto: `${l.boleto.arquivo}${l.contrato ? ' · ' + l.contrato.nome : ''}. O boleto e o PDF saem do lote${l.conferencia.situacao === 'enviado' ? ', e o envio já feito sai da lista (o e-mail que saiu continua com o cliente)' : ''}; para enviar, suba o PDF de novo.`,
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return false;
@@ -264,7 +264,7 @@ export function useLoteDeBoletos() {
       const n = vao.length;
       const ok = await modal<boolean>({
         icone: 'lixeira', titulo: `Excluir ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
-        texto: `Os boletos e os PDFs saem do lote de ${financeiro.competenciaBr(competencia)}; para mandar, suba os PDFs de novo.` + avisoDosEscondidos(vao),
+        texto: `Os boletos e os PDFs saem do lote de ${financeiro.competenciaBr(competencia)}; para enviar, suba os PDFs de novo.` + avisoDosEscondidos(vao),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;

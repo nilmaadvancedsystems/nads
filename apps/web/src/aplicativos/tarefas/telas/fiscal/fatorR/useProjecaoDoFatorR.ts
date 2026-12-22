@@ -29,7 +29,7 @@ export type CampoDoMes = t.fatorR.CampoDoFatorR;
 export function motivoDoFaturamento(e: unknown): string {
   const codigo = String((e as { code?: string })?.code || '');
   const msg = String((e as Error)?.message || e || '');
-  if (codigo === 'permission-denied' || /insufficient permissions|permission/i.test(msg)) return 'o banco não deixa a equipe gravar no PGDAS-D (falta liberar na regra do banco: pgdas)';
+  if (codigo === 'permission-denied' || /insufficient permissions|permission/i.test(msg)) return 'o banco não deixa a equipe salvar no PGDAS-D (falta liberar na regra do banco: pgdas)';
   if (/modo desenvolvedor/i.test(msg)) return 'modo desenvolvedor ligado, nada foi enviado';
   if (/outro CNPJ/i.test(msg)) return msg;
   if (codigo === 'unavailable' || /offline|network/i.test(msg)) return 'sem conexão com o banco agora';
@@ -80,7 +80,7 @@ export function useProjecaoDoFatorR() {
     setGravando(n => n + 1);
     setErro('');
     try { await fr.salvar(docs); if (ok) toast(ok); }
-    catch (e) { setErro('Não deu para gravar: ' + ((e as Error)?.message || 'tente de novo')); }
+    catch (e) { setErro('Não deu para salvar: ' + ((e as Error)?.message || 'tente de novo')); }
     finally { setGravando(n => n - 1); }
   };
 

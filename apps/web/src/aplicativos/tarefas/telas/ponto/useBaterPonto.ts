@@ -21,7 +21,7 @@ export function useBaterPonto() {
     const agora = p.horaCerta(p.horaDeBrasilia(new Date()).minuto);
     const ok = await modal<boolean>({
       icone: 'clock', titulo: 'Bater a ' + qual + '?',
-      texto: 'Fica a hora do servidor (agora, ' + agora + ') e não dá para apagar depois.' + (horas.length ? ' Hoje: ' + horas.join(', ') + '.' : ''),
+      texto: 'Fica a hora do servidor (agora, ' + agora + ') e não dá para excluir depois.' + (horas.length ? ' Hoje: ' + horas.join(', ') + '.' : ''),
       botoes: [{ rotulo: 'Bater a ' + qual, valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false }],
     });
     if (!ok) return;

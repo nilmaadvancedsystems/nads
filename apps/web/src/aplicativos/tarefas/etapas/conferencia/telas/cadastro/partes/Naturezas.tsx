@@ -35,7 +35,7 @@ export function Naturezas({ n, entradas, vm }: { n: Naturezas; entradas: boolean
                   <Interruptor ligado={n.cartaoVista.ativo} onMudar={vm.alternarVista} rotulo="Separar vendas à vista e a prazo" />
                 </div>
                 {n.cartaoVista.semDoc && (
-                  <p className="hint" style={{ margin: '8px 0 0', color: 'var(--danger)' }}>As saídas guardadas não têm a coluna CPF/CNPJ. Reimporte as saídas (Importar apenas novas) pro sistema reconhecer as vendas no CPF.</p>
+                  <p className="hint" style={{ margin: '8px 0 0', color: 'var(--danger)' }}>As saídas salvas não têm a coluna CPF/CNPJ. Reimporte as saídas (Importar apenas novas) pro sistema reconhecer as vendas no CPF.</p>
                 )}
               </div>
             )}

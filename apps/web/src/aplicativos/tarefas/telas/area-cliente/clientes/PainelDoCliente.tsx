@@ -33,7 +33,7 @@ export function PainelDoCliente({ codigo, nome, onFechar }: { codigo: number; no
           logo={l.logo} gravandoLogo={l.gravandoLogo} aoEnviarLogo={l.enviarLogo} aoTirarLogo={l.tirarLogo} />
         <PessoasComSenha vm={vm.pessoas} />
         {vm.verComoCliente && (
-          <button type="button" className="btn btn-outline" onClick={vm.verComoCliente} title="Abre a área desta empresa como o cliente vê (modo desenvolvedor: nada é gravado)">
+          <button type="button" className="btn btn-outline" onClick={vm.verComoCliente} title="Abre a área desta empresa como o cliente vê (modo desenvolvedor: nada é salvo)">
             <Icone nome="olho" width={16} height={16} />Ver como o cliente
           </button>
         )}
@@ -70,7 +70,7 @@ export function PainelDoCliente({ codigo, nome, onFechar }: { codigo: number; no
                 </tbody>
               </table>
             </div>
-          ) : <Vazio icone="pasta" titulo="Nenhum documento" texto="Nenhum arquivo na pasta DO ESCRITÓRIO. Mande pela seção Documentos › Enviar ao cliente." />}
+          ) : <Vazio icone="pasta" titulo="Nenhum documento" texto="Nenhum arquivo na pasta DO ESCRITÓRIO. Envie pela seção Documentos › Enviar ao cliente." />}
       </>}
     </JanelaGrande>
   );

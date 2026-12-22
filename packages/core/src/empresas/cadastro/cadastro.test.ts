@@ -719,7 +719,7 @@ describe('o lembrete de vencimento da empresa', () => {
   it('mandar, não mandar e como o escritório; vai e volta do documento, com o histórico', () => {
     const c = definirLembreteDeVencimento(vazio(), { modo: 'sim', diasAntes: 1 }, 'Vitor', AGORA);
     expect(c.lembreteVencimento).toEqual({ modo: 'sim', diasAntes: 1 });
-    expect(c.historico[0]).toMatchObject({ acao: 'Lembrete de vencimento', detalhe: 'Mandar, 1 dia(s) antes' });
+    expect(c.historico[0]).toMatchObject({ acao: 'Lembrete de vencimento', detalhe: 'Enviar, 1 dia(s) antes' });
     expect(cadastroDoDocumento('FITO', 292, documentoDoCadastro(c)).lembreteVencimento).toEqual({ modo: 'sim', diasAntes: 1 });
     expect(definirLembreteDeVencimento(c, { modo: 'sim', diasAntes: 1 }, 'Vitor', AGORA)).toBe(c);
     const nao = definirLembreteDeVencimento(c, { modo: 'nao' }, 'Vitor', AGORA);

@@ -237,7 +237,7 @@ const idDaParte = (versao: string, lista: Lista, n: number) => versao + '-' + li
 
 /** Os pedaços que o documento pede, só os da versão dele (os de outra versão nem são lidos). */
 export function idsDasPartes({ versao, partes }: CabecaDoBalancete): string[] {
-  if (!versao || !(partes.contas > 0) || !(partes.lancamentos >= 0)) throw new Error('o balancete guardado está sem a versão ou os pedaços');
+  if (!versao || !(partes.contas > 0) || !(partes.lancamentos >= 0)) throw new Error('o balancete salvo está sem a versão ou os pedaços');
   return (['contas', 'lancamentos'] as const).flatMap(l => Array.from({ length: partes[l] }, (_, n) => idDaParte(versao, l, n)));
 }
 
@@ -245,10 +245,10 @@ export function idsDasPartes({ versao, partes }: CabecaDoBalancete): string[] {
 export function balanceteDosPedacos(cabeca: CabecaDoBalancete, pedacos: ReadonlyMap<string, string>): DadosDoBalancete {
   const ids = idsDasPartes(cabeca);
   const faltam = ids.filter(id => !pedacos.get(id)).length;
-  if (faltam) throw new Error('faltam pedaços do balancete (' + faltam + ' de ' + ids.length + '); o robô pode estar gravando');
+  if (faltam) throw new Error('faltam pedaços do balancete (' + faltam + ' de ' + ids.length + '); o robô pode estar salvando');
   const juntar = (lista: Lista) => ids.filter(id => id.startsWith(cabeca.versao + '-' + lista + '-')).flatMap(id => {
     const v: unknown = JSON.parse(pedacos.get(id)!);
-    if (!Array.isArray(v)) throw new Error('o balancete guardado tem um pedaço que não é lista');
+    if (!Array.isArray(v)) throw new Error('o balancete salvo tem um pedaço que não é lista');
     return v;
   });
   const { formato, codigo, empresa, competencia, geradoEm, origem, alertaDados } = cabeca;

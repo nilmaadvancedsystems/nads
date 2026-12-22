@@ -42,10 +42,10 @@ export function useJanelaDoDigitado(codigo: number, ano: number, doAlterdata: Re
       try {
         const coluna = (c: defis.ColunaDigitada) => Object.fromEntries(campos[c].map((v, i) => [defis.mesDaDefis(i), valorDigitado(v)]));
         await alterdata.guardarDigitado(codigo, ano, defis.lerDigitado({ ...guardado.dados, aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento') }));
-        toast('Aluguel e parcelamento gravados');
+        toast('Aluguel e parcelamento salvos');
         fechar();
       } catch (e) {
-        setErro('Não gravou: ' + (e instanceof Error ? e.message : String(e)));
+        setErro('Não salvou: ' + (e instanceof Error ? e.message : String(e)));
         setSalvando(false);
       }
     },

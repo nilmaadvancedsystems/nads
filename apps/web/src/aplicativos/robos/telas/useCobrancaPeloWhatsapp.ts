@@ -47,7 +47,7 @@ export function useCobrancaPeloWhatsapp(por: string, agora: number) {
     pode: !!codigo && /^\d{4}-\d{2}$/.test(competencia) && !enviando,
     pedir: () => setConfirmando(true),
     confirmando, enviando, aviso,
-    pergunta: 'Mandar pelo WhatsApp a cobrança de ' + mesPorExtenso(competencia) + ' para ' + nome + '? O robô vê o que falta e manda a lista; o cliente pode responder com os arquivos ali mesmo.',
+    pergunta: 'Enviar pelo WhatsApp a cobrança de ' + mesPorExtenso(competencia) + ' para ' + nome + '? O robô vê o que falta e envia a lista; o cliente pode responder com os arquivos ali mesmo.',
     confirmar: () => { void cobrar(); },
     cancelar: () => setConfirmando(false),
   };

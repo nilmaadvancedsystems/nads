@@ -103,15 +103,15 @@ export function useJanelaDoInsumo(insumo: carteira.Insumo | null, fechar: () => 
       if (problemas.length) return;
       setSalvando(true);
       try { await repo.salvarInsumo(x, insumo?.id); toast(insumo ? 'Registro alterado.' : 'Insumo registrado.'); fechar(); }
-      catch (e) { setErros([mensagem(e, 'Não consegui gravar.')]); }
+      catch (e) { setErros([mensagem(e, 'Não consegui salvar.')]); }
       finally { setSalvando(false); }
     },
     async apagar() {
       if (!insumo) return;
-      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Apagar o registro?', texto: insumo.quantidade + ' · ' + carteira.rotuloDoInsumo(insumo, tipos) + ' · ' + insumo.cliente,
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] });
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir o registro?', texto: insumo.quantidade + ' · ' + carteira.rotuloDoInsumo(insumo, tipos) + ' · ' + insumo.cliente,
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
-      try { await repo.apagarInsumo(insumo.id); toast('Registro apagado.'); fechar(); } catch (e) { toast(mensagem(e, 'Não consegui apagar.')); }
+      try { await repo.apagarInsumo(insumo.id); toast('Registro excluído.'); fechar(); } catch (e) { toast(mensagem(e, 'Não consegui excluir.')); }
     },
   };
 }
@@ -149,8 +149,8 @@ export function useJanelaDosInsumos(fechar: () => void) {
       setErros(problemas);
       if (problemas.length) return;
       setSalvando(true);
-      try { await repo.salvarTipos(x); toast('Insumos e preços gravados.'); fechar(); }
-      catch (e) { setErros([mensagem(e, 'Não consegui gravar.')]); }
+      try { await repo.salvarTipos(x); toast('Insumos e preços salvos.'); fechar(); }
+      catch (e) { setErros([mensagem(e, 'Não consegui salvar.')]); }
       finally { setSalvando(false); }
     },
   };

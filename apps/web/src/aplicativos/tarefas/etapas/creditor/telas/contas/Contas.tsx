@@ -35,7 +35,7 @@ export function Contas() {
                         ))}
                         <MenuDeConta valor={l.conta} contas={vm.contasClientes} onEscolher={l.escolher} />
                         {/* a guardada antes (aprendida): dá para trocar */}
-                        {l.aprendida && <span className="badge badge-neutral" title="A conta guardada da última vez (dá para trocar)">Aprendida</span>}
+                        {l.aprendida && <span className="badge badge-neutral" title="A conta salva da última vez (dá para trocar)">Aprendida</span>}
                       </span>
                     )}
                   </td>

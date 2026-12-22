@@ -20,7 +20,7 @@ export const FERRAMENTAS: { valor: Ferramenta; rotulo: string; grupo: GrupoDaFer
   { valor: 'separar', rotulo: 'Separar', grupo: 'Organizar', icone: 'tesoura', descricao: 'Divida um PDF em vários arquivos: clique na página que começa cada arquivo novo.' },
   { valor: 'juntar', rotulo: 'Juntar', grupo: 'Organizar', icone: 'folhas', descricao: 'Junte PDFs e imagens num arquivo só, na ordem que você arrastar.' },
   { valor: 'paginas', rotulo: 'Girar e tirar', grupo: 'Organizar', icone: 'girar', descricao: 'Gire ou tire páginas pelas miniaturas e baixe o PDF arrumado.' },
-  { valor: 'comprimir', rotulo: 'Comprimir', grupo: 'Otimizar', icone: 'minimizar', descricao: 'Diminua o tamanho do PDF para mandar por e-mail ou subir em portal.' },
+  { valor: 'comprimir', rotulo: 'Comprimir', grupo: 'Otimizar', icone: 'minimizar', descricao: 'Diminua o tamanho do PDF para enviar por e-mail ou subir em portal.' },
   { valor: 'numerar', rotulo: 'Numerar', grupo: 'Otimizar', icone: 'hash', descricao: 'Coloque o número das páginas no rodapé, como "Página 1 de 10".' },
   { valor: 'imagens', rotulo: 'PDF → imagem', grupo: 'Converter', icone: 'imagem', descricao: 'Baixe as páginas do PDF como imagem: uma por uma ou todas num .zip.' },
   { valor: 'texto', rotulo: 'PDF → texto', grupo: 'Converter', icone: 'fileText', descricao: 'Copie o texto do PDF. Se ele for digitalizado (foto), o OCR lê a imagem.' },

@@ -129,7 +129,7 @@ export function useImportarCertificados(cofre: VmCofre) {
           n++;
           setFila(f => f.filter(y => y.id !== x.id));
         }
-        toast(n + (n === 1 ? ' certificado guardado' : ' certificados guardados') + ' no cofre.');
+        toast(n + (n === 1 ? ' certificado salvo' : ' certificados salvos') + ' no cofre.');
       } catch (err) { toast('Parou no meio: ' + (err instanceof Error ? err.message : String(err))); } finally { setGuardando(false); }
     },
   };

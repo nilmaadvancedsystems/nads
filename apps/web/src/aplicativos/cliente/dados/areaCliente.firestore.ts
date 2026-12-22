@@ -92,7 +92,7 @@ const LINK_RUIM = 'Este link não vale mais. Peça um novo ao escritório.';
 function mensagemDoErro(e: unknown): string {
   if (e instanceof Error && e.message === MENSAGEM_BLOQUEADO) return MENSAGEM_BLOQUEADO;
   const codigo = (e as { code?: string } | null)?.code ?? '';
-  return codigo === 'permission-denied' ? LINK_RUIM : 'Não deu para mandar agora. Confira a internet e tente de novo.';
+  return codigo === 'permission-denied' ? LINK_RUIM : 'Não deu para enviar agora. Confira a internet e tente de novo.';
 }
 /** o link não existe, foi revogado ou trocado: as regras recusam a leitura */
 const linkRecusado = (e: FirestoreError) => e.code === 'permission-denied' || e.code === 'not-found';

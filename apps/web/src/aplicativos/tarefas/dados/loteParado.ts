@@ -56,7 +56,7 @@ export function fraseDoLoteParado(fase: FaseParada, chegaram: number, total: num
   }
   if (fase === 'fila') return (de === 'guias' ? 'As guias' : 'Os arquivos') + ' chegaram, mas o robô ainda não pegou o lote. Ele lê sozinho quando voltar; se não quiser esperar, avise o suporte.';
   if (fase === 'leitura') return 'A leitura parou: o robô começou e não deu mais notícia. Exclua o lote e suba ' + n.as + ' ' + n.so + ' de novo, ou avise o suporte.';
-  return 'O disparo está demorando demais. Confira ' + n.onde + ' quem já recebeu e avise o suporte antes de mandar de novo.';
+  return 'O disparo está demorando demais. Confira ' + n.onde + ' quem já recebeu e avise o suporte antes de enviar de novo.';
 }
 
 // os lotes que esta página ainda está mandando: os PDFs só existem na memória dela, então fechar ou recarregar no meio perde

@@ -43,7 +43,7 @@ export function useJanelaDoFornecedor(id: string | undefined, fechar: () => void
         toast(id ? 'Fornecedor alterado.' : 'Fornecedor cadastrado.');
         fechar();
       } catch (e) {
-        setErros([e instanceof Error ? e.message : 'Não consegui gravar.']);
+        setErros([e instanceof Error ? e.message : 'Não consegui salvar.']);
       } finally {
         setSalvando(false);
       }

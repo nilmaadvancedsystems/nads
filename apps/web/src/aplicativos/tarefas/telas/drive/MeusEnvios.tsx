@@ -15,7 +15,7 @@ export function MeusEnvios({ vm, abrirDestino }: { vm: VmEnvio; abrirDestino: (c
         <h3 id="meusTitulo"><Icone nome="upload" />Meus envios ao Claudio Secretário</h3>
         <div className="envio-corpo">
           <p className="envio-dica">Os últimos 30 dias.</p>
-          {!vm.meusCarregados ? <Esqueleto linhas={3} /> : !vm.meus.length ? <p className="fraco">Você ainda não mandou nenhum arquivo.</p> : (
+          {!vm.meusCarregados ? <Esqueleto linhas={3} /> : !vm.meus.length ? <p className="fraco">Você ainda não enviou nenhum arquivo.</p> : (
             <ul className="meus-lista">
               {vm.meus.map(x => (
                 <li key={x.id} className={'meus-' + x.situacao.tom}>

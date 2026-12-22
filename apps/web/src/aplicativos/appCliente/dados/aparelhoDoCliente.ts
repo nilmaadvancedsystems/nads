@@ -38,7 +38,7 @@ export async function abrirArquivoNoAparelho(nome: string, arquivo: Blob): Promi
       return;
     } catch { /* sem leitor de PDF: vai pelo Compartilhar */ }
   }
-  await Share.share({ title: nome, files: [gravado.uri], dialogTitle: 'Abrir ou mandar ' + nome });
+  await Share.share({ title: nome, files: [gravado.uri], dialogTitle: 'Abrir ou enviar ' + nome });
 }
 
 /**

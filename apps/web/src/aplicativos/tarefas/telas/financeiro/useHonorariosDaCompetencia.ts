@@ -59,7 +59,7 @@ export function useHonorariosDaCompetencia() {
     async definirValor(id: string, texto: string) {
       const v = valorDigitado(texto);
       if (!financeiro.valorDeHonorarioValido(v)) return;
-      try { await repo.definirValor(id, v, operador); } catch (e) { falhou(e, 'Não consegui gravar o valor.'); }
+      try { await repo.definirValor(id, v, operador); } catch (e) { falhou(e, 'Não consegui salvar o valor.'); }
     },
     /** Desfazer: pergunta, apaga o recebimento e, se ele criou um lançamento no Caixa, pergunta se apaga esse também */
     async desfazer(l: financeiro.LinhaDeHonorario) {
@@ -77,12 +77,12 @@ export function useHonorariosDaCompetencia() {
       } catch (e) { falhou(e, 'Não consegui desfazer.'); return; }
       if (r.lancamentoId && caixa.lancamentos().lista.some(x => x.id === r.lancamentoId)) {
         const tambem = await modal<boolean>({
-          icone: 'alert', titulo: 'Apagar o lançamento do Caixa também?',
-          texto: 'Esse recebimento em dinheiro entrou no Caixa. Apagar o lançamento também muda os saldos do Caixa.',
-          botoes: [{ rotulo: 'Manter no Caixa', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar do Caixa', valor: true, variante: 'btn-danger' }],
+          icone: 'alert', titulo: 'Excluir o lançamento do Caixa também?',
+          texto: 'Esse recebimento em dinheiro entrou no Caixa. Excluir o lançamento também muda os saldos do Caixa.',
+          botoes: [{ rotulo: 'Manter no Caixa', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir do Caixa', valor: true, variante: 'btn-danger' }],
         });
         if (tambem) {
-          try { await caixa.excluirLancamento(r.lancamentoId); toast('Lançamento apagado do Caixa.'); } catch (e) { falhou(e, 'Não consegui apagar do Caixa.'); }
+          try { await caixa.excluirLancamento(r.lancamentoId); toast('Lançamento excluído do Caixa.'); } catch (e) { falhou(e, 'Não consegui excluir do Caixa.'); }
         }
       }
     },

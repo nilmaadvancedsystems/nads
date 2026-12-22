@@ -144,9 +144,9 @@ export function useTelaDasCartas() {
     if (!lista.length || pedindo) return;
     if (problema) { toast('Não dá: ' + problema + '.'); return; }
     const ok = await modal({
-      icone: 'envelope', titulo: 'Mandar a carta de balanço para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
+      icone: 'envelope', titulo: 'Enviar a carta de balanço para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
       texto: 'Cada cliente recebe, no e-mail do cadastro, a Carta de balanço de ' + ano + ' e a Declaração de inventário, assinadas com o certificado do escritório, com o prazo até ' + cf.dataBr(prazo) + '.',
-      botoes: [{ rotulo: 'Mandar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      botoes: [{ rotulo: 'Enviar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;
     setPedindo('enviar');
@@ -250,10 +250,10 @@ export function useTelaDasCartas() {
     const lista = paraMandarAgora;
     if (!lista.length || pedindo) return;
     const ok = await modal({
-      icone: 'envelope', titulo: 'Mandar o checklist de ' + cf.mesPorExtenso(competencia) + ' agora para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
+      icone: 'envelope', titulo: 'Enviar o checklist de ' + cf.mesPorExtenso(competencia) + ' agora para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
       texto: 'Cada cliente da tela com o Recebe ligado recebe agora, no e-mail do Cadastro (em todos, quando tem mais de um), o checklist com o PDF anexo e o prazo até ' +
         cf.dataBr(cf.prazoDoChecklist(competencia)) + '. Quem já recebeu neste mês não recebe de novo.',
-      botoes: [{ rotulo: 'Mandar agora', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      botoes: [{ rotulo: 'Enviar agora', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;
     setPedindo('checklist');
@@ -271,7 +271,7 @@ export function useTelaDasCartas() {
     // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
     // pausado, dentro do cartão, já mostram; o erro avisa sempre
     try { await repo.gravarConfig(c); return true; }
-    catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); return false; } finally { setPedindo(''); }
+    catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); return false; } finally { setPedindo(''); }
   }
 
   return {
@@ -355,17 +355,17 @@ export function useTelaDasCartas() {
 /** O selo de um cliente na coluna do checklist do mês. null: sem selo (o cliente tirado ou sem e-mail, que as outras colunas já mostram). */
 export function seloDoChecklist(s: cf.SituacaoDoCliente | undefined, o: { fora: boolean; comEmail: boolean; ligado: boolean; dia: string }): SeloDoChecklist | null {
   if (s?.situacao === 'enviada') return { tom: 'ok', rotulo: 'Enviado', quando: hora(s.em), dica: s.para.length ? 'Para ' + s.para.join(', ') : '' };
-  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Enviando', quando: hora(s.em), dica: 'O robô está mandando' };
+  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Enviando', quando: hora(s.em), dica: 'O robô está enviando' };
   if (s?.situacao === 'erro') return { tom: 'erro', rotulo: 'Não deu', quando: hora(s.em), dica: s.erro };
   if (o.fora || !o.comEmail) return null;
   if (!o.ligado) return { tom: 'pausado', rotulo: 'Pausado', quando: '', dica: 'O envio automático está desligado' };
-  return { tom: 'aguarda', rotulo: 'Aguardando', quando: o.dia === 'hoje' ? 'sai hoje, 8h' : 'sai ' + o.dia + ', 8h', dica: 'O robô manda no último dia útil do mês, a partir das 8h' };
+  return { tom: 'aguarda', rotulo: 'Aguardando', quando: o.dia === 'hoje' ? 'sai hoje, 8h' : 'sai ' + o.dia + ', 8h', dica: 'O robô envia no último dia útil do mês, a partir das 8h' };
 }
 
 /** O selo de um cliente na coluna da Carta de balanço: enviada (com a hora), na fila, não deu ou ainda não enviada. */
 export function seloDaCarta(s: cf.SituacaoDoCliente | undefined, comEmail: boolean): SeloDoChecklist {
   if (s?.situacao === 'enviada') return { tom: 'ok', rotulo: 'Enviada', quando: hora(s.em), dica: s.para.length ? 'Para ' + s.para.join(', ') : '' };
-  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Na fila', quando: hora(s.em), dica: 'O robô vai mandar' };
+  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Na fila', quando: hora(s.em), dica: 'O robô vai enviar' };
   if (s?.situacao === 'erro') return { tom: 'erro', rotulo: 'Não deu', quando: hora(s.em), dica: s.erro };
   return { tom: 'neutro', rotulo: 'Não enviada', quando: '', dica: comEmail ? 'Marque e clique em Enviar marcados' : 'Falta o e-mail no Cadastro' };
 }

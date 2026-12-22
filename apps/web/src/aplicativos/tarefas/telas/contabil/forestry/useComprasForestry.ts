@@ -48,7 +48,7 @@ export function useComprasForestry() {
 
   async function decidir(ms: Record<string, MudancaDaNota>): Promise<boolean> {
     if (!Object.keys(ms).length) return true;
-    try { await repo.decidir(competencia, ms); return true; } catch (e) { aviso({ tom: 'erro', titulo: 'Não gravou', texto: (e as Error).message }); return false; }
+    try { await repo.decidir(competencia, ms); return true; } catch (e) { aviso({ tom: 'erro', titulo: 'Não salvou', texto: (e as Error).message }); return false; }
   }
   const todasCom = (cs: readonly f.CompraForestry[], m: (c: f.CompraForestry) => MudancaDaNota) => Object.fromEntries(cs.map(c => [c.id, m(c)]));
   // conferir guarda as contas da hora: a sugestão de amanhã não troca o que ele conferiu hoje
@@ -78,8 +78,8 @@ export function useComprasForestry() {
         const p = f.lerPlanilhaDoAegro(await a.arrayBuffer());
         if (!p.linhas.length) throw new Error('Nenhuma compra nesta planilha.');
         if (p.competencia !== competencia && !await modal<boolean>({
-          icone: 'alert', titulo: 'A planilha é de ' + rotuloDoMes(p.competencia), texto: 'O mês aberto é ' + rotuloDoMes(competencia) + '. Guardar a planilha neste mês mesmo assim?',
-          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Guardar em ' + rotuloDoMes(competencia), valor: true, variante: 'btn-primary' }],
+          icone: 'alert', titulo: 'A planilha é de ' + rotuloDoMes(p.competencia), texto: 'O mês aberto é ' + rotuloDoMes(competencia) + '. Salvar a planilha neste mês mesmo assim?',
+          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Salvar em ' + rotuloDoMes(competencia), valor: true, variante: 'btn-primary' }],
         })) return;
         await repo.guardarPlanilha(competencia, a.name, p.linhas);
         toast('Planilha lida: ' + p.linhas.length + ' linhas de compra');

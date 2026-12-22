@@ -85,7 +85,7 @@ export function criarRhNetMemoria(): RepoRhNet {
       mudou();
     },
     async pedirExclusao(codigo, id) {
-      lista = [novo(codigo, 'excluirAdmissao', { resumo: 'Apagou a admissão ' + id + ' do RH NET' }), ...lista];
+      lista = [novo(codigo, 'excluirAdmissao', { resumo: 'Excluiu a admissão ' + id + ' do RH NET' }), ...lista];
       mudou();
     },
     async pedirLiberacao(codigo, ids, situacao) {

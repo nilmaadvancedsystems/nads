@@ -37,7 +37,7 @@ Clicando numa empresa em Minhas empresas, abre o resumo dela: os números, as et
 ### Como acho um arquivo de um cliente?
 Em Drive, abra a pasta do cliente (ou digite o nome na busca: a tecla T vai direto para ela). Dentro da pasta, a árvore da esquerda mostra as subpastas. Dois cliques abrem o arquivo; o botão direito mostra as opções (baixar, copiar o caminho, propriedades…).
 
-### Como mando um arquivo para ser arquivado?
+### Como envio um arquivo para ser arquivado?
 Use "Enviar para o Claudio Secretário" (o + no painel do Drive, ou o botão direito numa pasta). O arquivo vai para a pasta do Claudio Secretário e entra na próxima rodada de arquivamento; em Meus envios (e na sua Caixa de entrada) você vê onde ele foi parar.
 
 ### O mapa do Drive está velho. E agora?
@@ -52,7 +52,7 @@ Os e-mails de clientes que o robô leu: os que têm anexo, já ligados ao client
 Abra o e-mail e escolha de qual cliente ele é: o robô aprende o remetente e os próximos já chegam ligados. Se for propaganda, marque como spam. A sua Caixa de entrada avisa quando há e-mails sem cliente.
 
 ### Como peço documentos a um cliente (cobrança)?
-Na etapa de Importação, use Pedir extratos (ou Pedir documentos): monte a lista do que falta, confira o e-mail como o cliente vai ver e envie. O robô manda pela caixa do escritório e as respostas voltam para a caixa do setor. As cobranças que você pediu aparecem na sua Caixa de entrada, com "Enviado" ou o erro.
+Na etapa de Importação, use Pedir extratos (ou Pedir documentos): monte a lista do que falta, confira o e-mail como o cliente vai ver e envie. O robô envia pela caixa do escritório e as respostas voltam para a caixa do setor. As cobranças que você pediu aparecem na sua Caixa de entrada, com "Enviado" ou o erro.
 
 ## Cadastro
 
@@ -68,10 +68,10 @@ Um administrador, em Cadastro › Usuários. Lá também ficam os computadores l
 ## Minha página e conta
 
 ### O que aparece na Caixa de entrada?
-O que é seu e pede atenção: as etapas que você parou (com Retomar), os e-mails sem cliente da caixa do seu setor, as cobranças que você pediu, os arquivos que mandou ao Claudio Secretário e, para o admin, os pedidos de liberação de computador. Cada item pode ser arquivado (some da caixa e fica em Arquivados).
+O que é seu e pede atenção: as etapas que você parou (com Retomar), os e-mails sem cliente da caixa do seu setor, as cobranças que você pediu, os arquivos que enviou ao Claudio Secretário e, para o admin, os pedidos de liberação de computador. Cada item pode ser arquivado (some da caixa e fica em Arquivados).
 
 ### Como uso as Anotações?
-Na Minha página › Anotações: escreva e clique em Anotar (ou Ctrl+Enter). Dá para pôr um lembrete com data e hora, marcar como feita, clicar no texto para editar e apagar. São as mesmas anotações do Entregas: o que você anota num aparece no outro, e só você vê.
+Na Minha página › Anotações: escreva e clique em Anotar (ou Ctrl+Enter). Dá para pôr um lembrete com data e hora, marcar como feita, clicar no texto para editar e excluir. São as mesmas anotações do Entregas: o que você anota num aparece no outro, e só você vê.
 
 ### Como troco a foto de perfil?
 Na Minha página › Minha conta: Escolher foto (uma imagem do computador) ou um dos ícones. A foto aparece no seu avatar e também no Entregas.

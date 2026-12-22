@@ -40,7 +40,7 @@ export function ConfiguracoesDoFinanceiro() {
       {plano && <JanelaDoPlanoDeContas fechar={() => setPlano(false)} />}
       {dev && (
         <ConfigSecao titulo="Contabilidade">
-          <ConfigLinha titulo="Plano de contas" descricao="As contas do caixa, das contas a pagar e do painel: incluir, mudar e exportar.">
+          <ConfigLinha titulo="Plano de contas" descricao="As contas do caixa, das contas a pagar e do painel: incluir, mudar e baixar.">
             <button type="button" className="btn btn-outline" onClick={() => setPlano(true)}><Icone nome="settings" />Configurar</button>
           </ConfigLinha>
         </ConfigSecao>
@@ -112,8 +112,8 @@ export function ConfiguracoesDoFinanceiro() {
       </ConfigSecao>
 
       <ConfigSecao titulo="E-mail ao cliente">
-        <ConfigLinha titulo="Mandar a nota ao cliente">
-          <Interruptor ligado={c.email.automatico} onMudar={vm.alternarEmailAutomatico} rotulo="Mandar a nota ao cliente por e-mail" />
+        <ConfigLinha titulo="Enviar a nota ao cliente">
+          <Interruptor ligado={c.email.automatico} onMudar={vm.alternarEmailAutomatico} rotulo="Enviar a nota ao cliente por e-mail" />
         </ConfigLinha>
         <ConfigLinha titulo="Assunto" descricao="Pode usar {numero}, {cliente}, {valor} e {competencia}. Vazio volta ao padrão." aviso={vm.avisos['email-assunto']}>
           {campo('email-assunto', c.email.assunto, 'Assunto do e-mail', vm.definirAssuntoDoEmail, { largo: true })}

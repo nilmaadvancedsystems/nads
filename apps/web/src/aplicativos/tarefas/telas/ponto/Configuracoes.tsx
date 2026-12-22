@@ -81,7 +81,7 @@ function Editor<T extends p.ItemDoPonto>({ vm, lista, icone, area, inicial, fech
   const tentar = async (acao: Promise<string>) => { const r = await acao; if (r === 'ok') fechar(); else setErro(r); };
   return (
     <JanelaDoPonto icone={icone} area={area} titulo={inicial.nome || 'Novo'} fechar={fechar} larga={larga} erro={erro} salvando={vm.ocupado} salvar={() => void tentar(vm.salvarItem(lista, x))}
-      pe={existe && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void tentar(vm.apagarItem(lista, inicial))}>Apagar</button>}>
+      pe={existe && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void tentar(vm.apagarItem(lista, inicial))}>Excluir</button>}>
       <Campo rotulo="Nome"><Texto valor={x.nome} onMudar={nome => setX(a => ({ ...a, nome }))} rotulo="Nome" /></Campo>
       {campos?.(x, mudar)}
     </JanelaDoPonto>
@@ -110,12 +110,12 @@ function JanelaDoFeriado({ vm, inicial, fechar }: { vm: VmDasConfiguracoes; inic
     if (await vm.salvarFeriado(inicial.data, { data: dia, nome: nome.trim() })) fechar();
   };
   const apagar = async () => {
-    if (!await vm.confirmar('Apagar o feriado?', p.dataBr(inicial.data) + ' ' + inicial.nome + ' deixa de contar como feriado na folha.', 'Apagar')) return;
+    if (!await vm.confirmar('Excluir o feriado?', p.dataBr(inicial.data) + ' ' + inicial.nome + ' deixa de contar como feriado na folha.', 'Excluir')) return;
     if (await vm.salvarFeriado(inicial.data, null)) fechar();
   };
   return (
     <JanelaDoPonto icone="calendar" area="Feriados" titulo={inicial.nome || 'Novo'} fechar={fechar} erro={erro} salvando={vm.ocupado} salvar={() => void salvar()}
-      pe={inicial.data && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void apagar()}>Apagar</button>}>
+      pe={inicial.data && <button type="button" className="btn btn-ghost" disabled={vm.ocupado} onClick={() => void apagar()}>Excluir</button>}>
       <Campo rotulo="Dia"><CampoDataComCalendario valor={data} onMudar={setData} rotulo="Dia" /></Campo>
       <Campo rotulo="Nome"><Texto valor={nome} onMudar={setNome} rotulo="Nome" /></Campo>
     </JanelaDoPonto>

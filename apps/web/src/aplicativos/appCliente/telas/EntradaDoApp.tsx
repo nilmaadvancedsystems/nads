@@ -23,11 +23,11 @@ export function EntradaDoApp() {
           <button type="button" className="appc-botao" onClick={() => void vm.colarDoCelular()}><Icone nome="copiar" />Colar o link copiado</button>
           <label htmlFor="appc-link">Ou cole aqui</label>
           <textarea ref={campo} id="appc-link" rows={3} value={vm.link} onChange={e => vm.setLink(e.target.value)} onPaste={e => vm.colou(e.clipboardData.getData('text'))}
-            placeholder="O link que o escritório mandou no WhatsApp" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+            placeholder="O link que o escritório enviou no WhatsApp" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           {vm.erro && <p className="appc-erro" role="alert"><Icone nome="alert" />{vm.erro}</p>}
           <button type="submit" className="appc-botao claro">Entrar</button>
           {vm.podeLerQr && <button type="button" className="appc-botao claro" onClick={vm.abrirQr}><Icone nome="qrCode" />Ler o QR do link</button>}
-          <p className="appc-dica">Dica: no WhatsApp, é só tocar no link que o escritório mandou — o app abre sozinho na sua empresa.</p>
+          <p className="appc-dica">Dica: no WhatsApp, é só tocar no link que o escritório enviou — o app abre sozinho na sua empresa.</p>
         </form>
       )}
 
@@ -82,7 +82,7 @@ function LeitorDeQr({ leu, falhou, fechar }: { leu: (texto: string) => void; fal
   return (
     <div className="appc-caixa appc-leitor">
       <div className="appc-video"><video ref={video} playsInline muted /><span className="appc-mira" aria-hidden="true" /></div>
-      <p className="appc-dica">Aponte para o QR do link que o escritório mandou.</p>
+      <p className="appc-dica">Aponte para o QR do link que o escritório enviou.</p>
       <button type="button" className="appc-botao claro" onClick={fechar}>Colar o link em vez disso</button>
     </div>
   );

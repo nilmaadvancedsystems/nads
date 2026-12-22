@@ -68,7 +68,7 @@ export function listaDeCaixas() {
 }
 
 /** A caixa vazia pode ser apagada; a com envelope, não (tira os envelopes antes). */
-export const problemaParaExcluir = (c: af.Caixa | null) => (!c ? 'A caixa não existe mais.' : c.envelopes.length ? 'A caixa tem envelopes: tire os envelopes antes de apagar.' : af.retiradaAberta(c.retiradas) ? 'A caixa está retirada.' : '');
+export const problemaParaExcluir = (c: af.Caixa | null) => (!c ? 'A caixa não existe mais.' : c.envelopes.length ? 'A caixa tem envelopes: tire os envelopes antes de excluir.' : af.retiradaAberta(c.retiradas) ? 'A caixa está retirada.' : '');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // os exemplos

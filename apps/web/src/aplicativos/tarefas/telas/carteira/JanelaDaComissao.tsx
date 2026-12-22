@@ -108,9 +108,9 @@ export function JanelaDaComissao({ comissao, fechar, doFinanceiro = false }: { c
             </div>
           )}
           {/* a escondida (16/11/2026): só "Registrada", sem o valor; para mudar, apaga e registra de novo */}
-          {travada && comissao!.oculta && comissao!.situacao === 'lancada' && <p className="registro-dica"><Icone nome="lock" />Registrada. Para mudar, apague e registre de novo.</p>}
+          {travada && comissao!.oculta && comissao!.situacao === 'lancada' && <p className="registro-dica"><Icone nome="lock" />Registrada. Para mudar, exclua e registre de novo.</p>}
           {travada && !(comissao!.oculta && comissao!.situacao === 'lancada') && <p className="registro-dica"><Icone nome="lock" />{comissao!.situacao === 'recusada' ? 'Recusada pelo Financeiro' + (comissao!.motivo ? ': ' + comissao!.motivo : '.') : comissao!.situacao === 'lancada' ? 'O mês virou: a comissão está travada. Só o Financeiro muda.' : 'Já ' + carteira.rotuloDaSituacao(comissao!.situacao).toLowerCase() + ' pelo Financeiro: não muda mais.'}</p>}
-          {doFinanceiro && <p className="registro-dica"><Icone nome="lampada" />Registrada pelo Financeiro, a comissão aparece na Carteira da pessoa, a pagar.</p>}
+          {doFinanceiro && <p className="registro-dica"><Icone nome="lampada" />Registrada pelo Financeiro, a comissão aparece no Ihul! da pessoa, a pagar.</p>}
           <div className="registro-props">
             {doFinanceiro && (
               <Propriedade icone="usuario" rotulo="Pessoa">
@@ -189,10 +189,10 @@ export function JanelaDaComissao({ comissao, fechar, doFinanceiro = false }: { c
           {erros.length > 0 && <ul className="registro-erros">{erros.map(e => <li key={e}><Icone nome="alert" />{e}</li>)}</ul>}
         </div>
         <footer className="registro-pe">
-          {vm.podeApagar && <button type="button" className="btn btn-apagar-cheio" onClick={() => void vm.apagar()} title="Apagar" aria-label="Apagar"><Icone nome="lixeira" /></button>}
+          {vm.podeApagar && <button type="button" className="btn btn-apagar-cheio" onClick={() => void vm.apagar()} title="Excluir" aria-label="Excluir"><Icone nome="lixeira" /></button>}
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>{travada ? 'Fechar' : 'Cancelar'}</button>
-          {!travada && <button type="button" className="btn btn-primary" disabled={salvando} onClick={() => void vm.salvar()} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{comissao ? 'Gravar' : 'Registrar'}</button>}
+          {!travada && <button type="button" className="btn btn-primary" disabled={salvando} onClick={() => void vm.salvar()} title="Salvar (Ctrl+Enter)"><Icone nome="check" />{comissao ? 'Salvar' : 'Registrar'}</button>}
         </footer>
       </div>
     </div>

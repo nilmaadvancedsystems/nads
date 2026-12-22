@@ -31,14 +31,14 @@ export function usePastaDeSaida(chave: string) {
     pasta.escolher().then(p => {
       if (!p) return;
       avisarTodos(chave, p.name);
-      aviso({ tom: 'ok', titulo: 'Pasta escolhida: ' + p.name, texto: 'Os arquivos exportados daqui vão direto para ela, sem perguntar onde salvar.' });
+      aviso({ tom: 'ok', titulo: 'Pasta escolhida: ' + p.name, texto: 'Os arquivos baixados daqui vão direto para ela, sem perguntar onde salvar.' });
     }, (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para escolher a pasta', texto: (err as Error).message }));
   }, [chave, pasta, aviso]);
 
   const esquecer = useCallback(() => {
     pasta.esquecer().then(() => {
       avisarTodos(chave, null);
-      aviso({ tom: 'info', titulo: 'Volta a perguntar onde salvar', texto: 'Os arquivos exportados saem pelo download do navegador.' });
+      aviso({ tom: 'info', titulo: 'Volta a perguntar onde salvar', texto: 'Os arquivos baixados saem pelo download do navegador.' });
     }, (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para esquecer a pasta', texto: (err as Error).message }));
   }, [chave, pasta, aviso]);
 

@@ -120,7 +120,7 @@ export function SaudeDoBanco() {
             <div className="card">
               <div className="card-head">
                 <h3>Documentos órfãos
-                  <Dica texto="Subcoleções que ficaram sem o documento de cima (as partes de um arquivo cujo pedido já saiu, o espelho da Área do Cliente de um link apagado). Ocupam espaço e ninguém lê. O robô confere uma vez por dia." />
+                  <Dica texto="Subcoleções que ficaram sem o documento de cima (as partes de um arquivo cujo pedido já saiu, o espelho da Área do Cliente de um link excluído). Ocupam espaço e ninguém lê. O robô confere uma vez por dia." />
                 </h3>
               </div>
               {!vm.orfaos.length ? <Vazio compacto icone="search" texto="O resumo do dia não trouxe a conferência dos órfãos." /> : (

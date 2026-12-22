@@ -248,7 +248,7 @@ export function criarSiegMemoria(): RepoSieg {
       }, ms);
       pedidos.set('xmlsCliente|' + k, { id, status: 'pendente', andamento: '', erro: '', em });
       mudou();
-      passo(500, 'baixando', 30, 'Lendo os XMLs que o cliente mandou');
+      passo(500, 'baixando', 30, 'Lendo os XMLs que o cliente enviou');
       passo(1200, 'nads', 82, 'Lendo as notas no nads');
       passo(1800, 'drive', 92, 'Salvando no Drive', Math.ceil(xmls.length / 2));
       setTimeout(() => {

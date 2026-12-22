@@ -974,7 +974,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
       <button type="button" className="btn btn-outline" onClick={vm.cancelar}>Cancelar</button>
       {/* o Salvar rascunho (Vitor, 04/12/2026: "deixa um botão de salvar, que vira rascunho"): guarda sem criar nem avisar ninguém */}
       {vm.podeRascunho && (
-        <button type="button" className="btn btn-outline" title="Guardar sem criar a tarefa; ela fica no Início, em Rascunhos" onClick={vm.salvarRascunho}>
+        <button type="button" className="btn btn-outline" title="Salvar sem criar a tarefa; ela fica no Início, em Rascunhos" onClick={vm.salvarRascunho}>
           <Icone nome="arquivo" />Salvar rascunho
         </button>
       )}

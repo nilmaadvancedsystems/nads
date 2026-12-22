@@ -39,7 +39,7 @@ function FaixaDoModoDev({ voltar = CAMINHO_DO_MODULO_DEV, dev = true }: { voltar
         <Icone nome="chevronLeft" width={14} height={14} />Voltar ao nads
       </button>
       {dev
-        ? <span className="faixa-modo-dev-txt"><b>Modo desenvolvedor</b><small>Lê o banco; nada é gravado nem enviado.</small></span>
+        ? <span className="faixa-modo-dev-txt"><b>Modo desenvolvedor</b><small>Lê o banco; nada é salvo nem enviado.</small></span>
         : <span className="faixa-modo-dev-txt"><b>Central dos robôs</b><small>Só para desenvolvedores. Os comandos valem de verdade.</small></span>}
     </div>
   );

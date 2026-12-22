@@ -61,7 +61,7 @@ export function useJanelaDoEmailPrincipal() {
         await espera(900);
         simularEmailPrincipal(null);
         setFeito(novo);
-        toast('Simulação: nada foi gravado.');
+        toast('Simulação: nada foi salvo.');
         return;
       }
       if (!u || !sessao) throw new Error('Sem login.');

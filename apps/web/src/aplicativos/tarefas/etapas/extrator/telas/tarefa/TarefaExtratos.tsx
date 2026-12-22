@@ -140,7 +140,7 @@ const OPCOES_DE_TESTE: OpcaoDeTeste[] = [
   { id: 'dinamico-erros', rotulo: 'Balancete dinâmico de teste (com pendências)' },
   // o arquivo para arrastar até a célula do mês (a novidade arrastar-no-mes; 16/11/2026)
   { id: 'ofx-para-arrastar', rotulo: 'Baixar um extrato OFX de teste (para arrastar até o mês)' },
-  { id: 'apagar', rotulo: 'Apagar os dados de teste' },
+  { id: 'apagar', rotulo: 'Excluir os dados de teste' },
 ];
 
 function PendenciasDoBanco({ itens, onGerar, importar }: { itens: x.CorrecaoDoRazao[]; onGerar?: () => void; importar?: ReactNode }) {
@@ -318,7 +318,7 @@ function resumo(b: Vm['bancos'][number]): string[] {
 function SubindoAoDrive() {
   return (
     // do tamanho dos outros botões da grade, com a rodinha pequena no canto (Vitor, 19/10/2026: "tá meio desproporcional")
-    <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô gravar, vira o ícone do Drive com o olhinho)" aria-label="Arquivando no Drive">
+    <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô salvar, vira o ícone do Drive com o olhinho)" aria-label="Arquivando no Drive">
       <LogoDrive /><span className="btn-spinner" />
     </span>
   );
@@ -492,8 +492,8 @@ function FaltaExtratoDoMes({ rotulo, aceitar, travado, naTarefa, direita, onArqu
 function RemoverTodos({ titulo, travado, onRemover }: { titulo: string; travado: boolean; onRemover: () => void }) {
   return (
     <button type="button" className="btn btn-outline imp-todos" disabled={travado} onClick={onRemover}
-      title={'Todos os meses importados. Remover ' + titulo + ' de todos os meses'}>
-      <Icone nome="x" />Remover todos
+      title={'Todos os meses importados. Excluir ' + titulo + ' de todos os meses'}>
+      <Icone nome="x" />Excluir todos
     </button>
   );
 }
@@ -516,7 +516,7 @@ function ImportarTodos({ titulo, aceitar, travado, onArquivos, restantes, onRemo
   if (restantes && onRemover && !travado) {
     return (
       <>
-        <MenuSuspenso rotulo="" icone="upload" className="gh-topo-btn gh-topo-menu" direita dica={'Importar ' + titulo + ' dos meses que faltam, ou remover todos'}
+        <MenuSuspenso rotulo="" icone="upload" className="gh-topo-btn gh-topo-menu" direita dica={'Importar ' + titulo + ' dos meses que faltam, ou excluir todos'}
           conteudo={fechar => (
             <>
               <button type="button" className="popover-item" role="menuitem" disabled={!!semExtrato} title={semExtrato} onClick={() => { fechar(); arquivo.current?.click(); }}>
@@ -529,7 +529,7 @@ function ImportarTodos({ titulo, aceitar, travado, onArquivos, restantes, onRemo
               )}
               <hr className="popover-sep" />
               <button type="button" className="popover-item perigo" role="menuitem" onClick={() => { fechar(); onRemover(); }}>
-                <Icone nome="x" /><span className="popover-texto">Remover todos</span>
+                <Icone nome="x" /><span className="popover-texto">Excluir todos</span>
               </button>
             </>
           )} />
@@ -585,7 +585,7 @@ function ImportarExtratoTodos({ aceitar, travado, restantes, onArquivos, onDrive
               <>
                 <hr className="popover-sep" />
                 <button type="button" className="popover-item perigo" role="menuitem" disabled={travado} onClick={() => { fechar(); onRemover(); }}>
-                  <Icone nome="x" /><span className="popover-texto">Remover todos</span>
+                  <Icone nome="x" /><span className="popover-texto">Excluir todos</span>
                 </button>
               </>
             )}
@@ -907,7 +907,7 @@ export function TarefaExtratos() {
               { rotulo: 'Razão com o cheque especial', icone: 'checkCircle', onClick: () => { void vm.implantarDadosDeTeste(vm.bancos[0].id, 'cheque'); } },
               { rotulo: 'Razão com erros (para ver as pendências)', icone: 'alert', onClick: () => { void vm.implantarDadosDeTeste(vm.bancos[0].id, 'erros'); } },
               'separador',
-              { rotulo: 'Apagar os dados de teste', icone: 'x', onClick: vm.apagarDadosDeTeste },
+              { rotulo: 'Excluir os dados de teste', icone: 'x', onClick: vm.apagarDadosDeTeste },
             ]} />
         )}
         {/* Pedir extratos só na Importação (Vitor, 02/10/2026) e só enquanto falta banco (Vitor, 08/10/2026: "se tiver tudo certo, pode
@@ -1231,10 +1231,10 @@ export function TarefaExtratos() {
             {importado.semMovimento ? (
               // o olhinho do "s/ mov." sem o arquivo à mão (Vitor, 21/10/2026)
               <p className="hint">Mês marcado sem movimento: nenhum lançamento.
-                {importado.semPdf ? ' O PDF do extrato deste mês não está no Drive.' : ' O arquivo do razão não fica guardado.'}</p>
+                {importado.semPdf ? ' O PDF do extrato deste mês não está no Drive.' : ' O arquivo do razão não fica salvo.'}</p>
             ) : (
               <p className="hint">{importado.linhas.length} lançamento{importado.linhas.length === 1 ? '' : 's'} importado{importado.linhas.length === 1 ? '' : 's'} no mês.
-                {importado.semPdf ? ' O PDF não está no Drive (o extrato entrou antes de subir para lá): importe o PDF de novo neste mês e ele vai para o Drive.' : ' O arquivo do razão não fica guardado.'}</p>
+                {importado.semPdf ? ' O PDF não está no Drive (o extrato entrou antes de subir para lá): importe o PDF de novo neste mês e ele vai para o Drive.' : ' O arquivo do razão não fica salvo.'}</p>
             )}
             {importado.linhas.length > 0 && <div className="table-wrap scroll-list">
               <table className="table-compact">
@@ -1267,7 +1267,7 @@ export function TarefaExtratos() {
         <div className="modal-overlay" role="presentation" onClick={d.login.fechar}>
           <div className="modal drive-login" role="dialog" aria-modal="true" aria-labelledby="tituloDrive" onClick={e => e.stopPropagation()}>
             <h3 id="tituloDrive">Entrar no Entregas</h3>
-            <p className="drive-login-texto">Com a conta Google do escritório. Fica guardado neste computador: é só uma vez.</p>
+            <p className="drive-login-texto">Com a conta Google do escritório. Fica salvo neste computador: é só uma vez.</p>
             <div className="drive-login-google">
               <BotaoGoogle entrando={d.login.entrando} onClick={d.login.entrar} />
             </div>
@@ -1316,7 +1316,7 @@ function CartaoDoAndamento({ a }: { a: Andamento }) {
   const doOcr = a.ocr && a.ocr.total ? a.ocr.feitas / a.ocr.total : 0;
   const pct = a.etapa === 'gravando' ? 100 : Math.max(4, Math.round(((prontos + doOcr) / Math.max(1, total)) * 100));
   const lendo = a.arquivos.find(x => x.situacao === 'lendo');
-  const agora = a.etapa === 'gravando' ? 'Guardando os lançamentos…'
+  const agora = a.etapa === 'gravando' ? 'Salvando os lançamentos…'
     : a.ocr ? 'O arquivo é escaneado: lendo pelo OCR, página ' + Math.min(a.ocr.feitas + 1, a.ocr.total) + ' de ' + a.ocr.total + ' (demora um pouco)'
     : lendo ? 'Lendo ' + (total > 1 ? 'o arquivo ' + (a.arquivos.indexOf(lendo) + 1) + ' de ' + total : 'o arquivo') + '…' : 'Preparando…';
   return (

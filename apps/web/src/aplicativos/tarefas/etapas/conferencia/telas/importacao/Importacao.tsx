@@ -22,8 +22,8 @@ export function Importacao({ tipo, naEtapa, meses, codigo }: { tipo: c.PaginaImp
     <section>
       <AcoesDoTopo>
         {tipo === 'balancete' && !naTarefa && (
-          <span className="toggle-row" title="Ligado: o balancete desta empresa é apagado sempre que alguém sai dela, pra próxima conferência começar com um balancete atualizado.">
-            Apagar ao sair<Interruptor ligado={vm.autoLimpar} onMudar={vm.alternarAutoLimpar} rotulo="Apagar o balancete ao sair" />
+          <span className="toggle-row" title="Ligado: o balancete desta empresa é excluído sempre que alguém sai dela, pra próxima conferência começar com um balancete atualizado.">
+            Excluir ao sair<Interruptor ligado={vm.autoLimpar} onMudar={vm.alternarAutoLimpar} rotulo="Excluir o balancete ao sair" />
           </span>
         )}
         {vm.ja && <button className="btn btn-primary" type="button" onClick={vm.alternarReimportar}>{vm.reimportando ? 'Cancelar reimportação' : 'Reimportar'}</button>}

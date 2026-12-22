@@ -56,7 +56,7 @@ function MesesDosComprovantes({ vm, b, competencia, onVer }: { vm: VmComprovante
             {b.meses.map((m, n) => (
               <td key={m.mes} className={m.mes === competencia ? 'atual' : undefined}>
                 {m.enviando && (
-                  <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô gravar, vira o ícone do Drive com o olhinho)" aria-label="Arquivando no Drive">
+                  <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô salvar, vira o ícone do Drive com o olhinho)" aria-label="Arquivando no Drive">
                     <LogoDrive /><span className="btn-spinner" />
                   </span>
                 )}

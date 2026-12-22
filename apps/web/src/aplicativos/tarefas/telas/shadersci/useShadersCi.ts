@@ -376,7 +376,7 @@ export function useShadersCi() {
         const sim = await modal<boolean>({
           icone: 'alert', titulo: 'Trocar de empresa?',
           texto: (n === 1 ? 'O lançamento desta empresa será perdido.' : 'Os ' + n + ' lançamentos desta empresa serão perdidos.') + ' Baixe a Planilha do SCI antes, se precisar deles.',
-          botoes: [{ rotulo: 'Trocar e apagar', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
+          botoes: [{ rotulo: 'Trocar e excluir', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
         });
         if (!sim) return;
         guardar(g => ({ ...g, lancamentos: [], rascunho: null }));

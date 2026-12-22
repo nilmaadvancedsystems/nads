@@ -124,7 +124,7 @@ export function JanelaDaCompra({ compra, vm: lista }: { compra: f.CompraForestry
           <span className="tarefas-barra-espaco" />
           {vm.pesquisa ? <button type="button" className="btn btn-outline" onClick={vm.fecharPesquisa}>Voltar</button> : <>
             <button type="button" className="btn btn-outline" onClick={lista.fechar}>{vm.fixa ? 'Fechar' : 'Cancelar'}</button>
-            {!vm.fixa && <button type="button" className="btn btn-primary" disabled={!!vm.faltam.length} onClick={vm.gravar} title="Gravar e marcar como conferida (Ctrl+Enter)"><Icone nome="check" />Conferir</button>}
+            {!vm.fixa && <button type="button" className="btn btn-primary" disabled={!!vm.faltam.length} onClick={vm.gravar} title="Salvar e marcar como conferida (Ctrl+Enter)"><Icone nome="check" />Conferir</button>}
           </>}
         </footer>
       </div>

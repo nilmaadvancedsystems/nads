@@ -210,7 +210,7 @@ export function useDocumentos() {
           await repo.recusar(aberto.id, motivo);
           setRecusados(x => ({ ...x, [aberto.id]: motivo.trim() }));
           setRecusando(false);
-          toast('Recusado. O cliente vê o motivo e o "Falta mandar" volta para ele.');
+          toast('Recusado. O cliente vê o motivo e o "Falta enviar" volta para ele.');
         } catch (err) { setErroDaRecusa(mensagemDoErro(err, 'Não deu para recusar agora.')); }
         finally { setGravando(false); }
       },

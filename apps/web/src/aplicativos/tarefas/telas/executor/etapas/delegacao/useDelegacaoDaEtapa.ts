@@ -113,7 +113,7 @@ export function useDelegacao(etapa: t.delegadas.EtapaQueDelega, contas: readonly
     feita: (codigo: string) => !!recebida && feitaEm(recebida, codigo),
     alternar: (c: t.delegadas.ContaDelegada) => {
       if (!recebida) return;
-      repo.marcarContaFeita(recebida.id, { codigo: c.codigo, nome: c.nome }, !feitaEm(recebida, c.codigo)).catch((e: unknown) => toast('Não gravei: ' + (e instanceof Error ? e.message : String(e))));
+      repo.marcarContaFeita(recebida.id, { codigo: c.codigo, nome: c.nome }, !feitaEm(recebida, c.codigo)).catch((e: unknown) => toast('Não salvei: ' + (e instanceof Error ? e.message : String(e))));
     },
     /** para quem pediu: a conta que a pessoa já fez fica ofuscada */
     ofuscada: (codigo: string) => { const x = enviadaDe(codigo); return !!x && feitaEm(x, codigo); },

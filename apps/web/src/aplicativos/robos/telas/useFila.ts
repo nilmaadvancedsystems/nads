@@ -19,7 +19,7 @@ export function useFila(robo: string, comClientes: boolean) {
         if (!v) return;
         setEnviando(id); setErroDoCaptcha('');
         try { await responder(robo, id, v); setRespostas(r => ({ ...r, [id]: '' })); }
-        catch (err) { setErroDoCaptcha('Não deu para mandar a resposta: ' + (err instanceof Error ? err.message : String(err))); }
+        catch (err) { setErroDoCaptcha('Não deu para enviar a resposta: ' + (err instanceof Error ? err.message : String(err))); }
         finally { setEnviando(''); }
       },
     },

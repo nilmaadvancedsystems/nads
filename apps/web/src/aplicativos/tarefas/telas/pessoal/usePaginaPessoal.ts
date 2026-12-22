@@ -192,7 +192,7 @@ export function usePaginaPessoal() {
       nova: (texto: string, lembreteEm: string | null) => { void pessoal.novaNota(texto.trim(), lembreteEm).catch(avisarErro('salvar')); },
       editar: (id: string, texto: string) => { void pessoal.editarNota(id, texto.trim()).catch(avisarErro('salvar')); },
       marcar: (id: string, feito: boolean) => { void pessoal.marcarNota(id, feito).catch(avisarErro('marcar')); },
-      apagar: (id: string) => { void pessoal.apagarNota(id).catch(avisarErro('apagar')); },
+      apagar: (id: string) => { void pessoal.apagarNota(id).catch(avisarErro('excluir')); },
     },
     // Minha conta
     conta: {

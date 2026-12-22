@@ -17,7 +17,7 @@ const TITULOS: Record<PapelDoMes, string> = {
 const DESCRICOES: Record<PapelDoMes, string> = {
   etiquetas: 'A etiqueta do envelope de cada empresa no mês, com o QR do Arquivo físico. Uma por folha A4 deitada.',
   protocolo: 'A folha de entrega das guias do mês, por grupo de regime, para o cliente assinar o recebimento.',
-  extratos: 'O ano inteiro, mês a mês: os extratos que cada empresa com banco já mandou.',
+  extratos: 'O ano inteiro, mês a mês: os extratos que cada empresa com banco já enviou.',
   reinf: 'O ano inteiro, mês a mês: a REINF de cada empresa, transmitida pelo Fiscal ou feita pelo DP.',
 };
 const ICONES: Record<PapelDoMes, 'fileText' | 'list' | 'landmark' | 'fileUp'> = { etiquetas: 'fileText', protocolo: 'list', extratos: 'landmark', reinf: 'fileUp' };

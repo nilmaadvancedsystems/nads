@@ -22,7 +22,7 @@ export function PlanoDeContas() {
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         <button type="button" className="btn btn-outline" disabled={!vm.linhas.length}
           onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
-          <Icone nome="download" width={16} height={16} />Exportar Excel
+          <Icone nome="download" width={16} height={16} />Baixar Excel
         </button>
         <button type="button" className="btn btn-primary" onClick={() => vm.abrir({})}><Icone nome="plus" />Nova conta</button>
       </div>

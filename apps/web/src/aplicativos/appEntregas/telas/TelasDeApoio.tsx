@@ -93,7 +93,7 @@ export function LinkDoClienteNoCelular({ clienteId }: { clienteId: string }) {
   const [trocar, setTrocar] = useState(false);
   return (
     <TelaCheia titulo="Link do cliente" sub={vm.rotulo} voltar={vm.fechar}
-      pe={vm.tem ? <button type="button" className="appx-botao-grande appx-whats" onClick={() => { vibrar('leve'); vm.whatsapp(); }}><span className="appx-logo-whats"><LogoWhatsApp /></span>Mandar no WhatsApp</button>
+      pe={vm.tem ? <button type="button" className="appx-botao-grande appx-whats" onClick={() => { vibrar('leve'); vm.whatsapp(); }}><span className="appx-logo-whats"><LogoWhatsApp /></span>Enviar no WhatsApp</button>
         : vm.admin ? <BotaoAcao className="appx-botao-grande" carregando={vm.criando} textoCarregando="Criando…" onClick={() => void vm.criar(false)}><Icone nome="link" />Criar o link</BotaoAcao> : undefined}>
       {vm.avisoDoGrupo && <p className="appx-dica"><Icone nome="ajuda" />{vm.avisoDoGrupo}</p>}
       {vm.tem ? (

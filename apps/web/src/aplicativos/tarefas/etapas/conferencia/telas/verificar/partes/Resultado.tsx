@@ -47,7 +47,7 @@ export function Resultado({ vm, r }: { vm: Vm; r: Res }) {
           <>
           <BotaoImportarNoAlterdata {...vm.importacaoFaltando} disabled={fechado} motivo="A conta está Ok: voltando para o Relatório" />
           <button className="btn btn-outline" id="vcBtLancamentos" type="button" disabled={fechado} title="As notas faltando no padrão de importação do Alterdata, com a conta e o histórico dos lançamentos que já estão no relatório"
-            onClick={() => { const a = vm.lancamentosFaltando(); if (a) baixarBytes(a.bytes, a.nome, c.TIPO_XLS); }}><Icone nome="download" />Exportar lançamentos</button>
+            onClick={() => { const a = vm.lancamentosFaltando(); if (a) baixarBytes(a.bytes, a.nome, c.TIPO_XLS); }}><Icone nome="download" />Baixar lançamentos</button>
           </>
         )}
         {/* a planilha completa (Vitor, 22/10/2026): o resumo e uma aba para cada pendência, no lugar do CSV */}

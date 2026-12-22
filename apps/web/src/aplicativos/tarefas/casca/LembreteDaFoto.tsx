@@ -36,7 +36,7 @@ export function LembreteDaFoto() {
   const salvar = async () => {
     if (!previa) return;
     // no teste do ⚡ Dados de teste, nada vai para o banco
-    if (exemplo) { toast('Exemplo: a foto não foi gravada.'); fecharExemplo(); return; }
+    if (exemplo) { toast('Exemplo: a foto não foi salva.'); fecharExemplo(); return; }
     setSalvando(true);
     try { await acesso.salvarMinhaFoto(previa); toast('Foto de perfil salva.'); setPrevia(null); }
     catch (e) { toast('Não consegui salvar a foto (' + (e instanceof Error ? e.message : String(e)) + ').'); }

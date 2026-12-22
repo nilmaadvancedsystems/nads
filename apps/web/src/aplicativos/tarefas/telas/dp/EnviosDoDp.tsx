@@ -188,7 +188,7 @@ export function EnviosDoDp() {
           <div className="dp-lista-topo">
             <h3 className="dp-titulo">Fora da lista</h3>
             <span className="badge badge-neutral">{vm.tirados.length}</span>
-            <span className="hint">o robô não manda para estes clientes em {mes}</span>
+            <span className="hint">o robô não envia para estes clientes em {mes}</span>
           </div>
           <ul className="dp-lote-lista">
             {vm.tirados.map(l => (

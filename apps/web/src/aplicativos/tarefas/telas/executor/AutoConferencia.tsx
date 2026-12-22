@@ -24,7 +24,7 @@ export function AutoConferenciaDoBalancete({ c }: { c: AutoConferencia }) {
         <Alerta naLinha titulo="Auto-conferência pelo balancete do Alterdata"
           texto={c.erro
             ? 'Não consegui conferir pelo balancete agora: ' + c.erro
-            : 'O balancete do Alterdata desta competência ainda não foi gravado (o robô noturno grava às 03:30). Confira manualmente.'} />
+            : 'O balancete do Alterdata desta competência ainda não foi salvo (o robô noturno salva às 03:30). Confira manualmente.'} />
       </div>
     );
   }

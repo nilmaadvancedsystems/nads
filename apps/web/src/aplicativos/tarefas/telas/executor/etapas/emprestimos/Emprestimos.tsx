@@ -26,7 +26,7 @@ function Emprestimo({ e, vm }: { e: VmEmprestimos['emprestimos'][number]; vm: Vm
           <div className="imp-grupo">
             <span className="imp-rotulo">Banco</span>
             {e.travado ? (
-              <span className="imp-periodo-info" title="Gravado no Cadastro da empresa: só um administrador troca o banco deste empréstimo"><Icone nome="lock" />Gravado</span>
+              <span className="imp-periodo-info" title="Salvo no Cadastro da empresa: só um administrador troca o banco deste empréstimo"><Icone nome="lock" />Salvo</span>
             ) : <MenuSuspenso rotulo={e.banco ? 'Trocar' : 'Escolher'} direita largura={320} className={e.banco ? 'btn btn-outline' : 'btn btn-primary'}
               dica="O banco deste empréstimo (os bancos do Cadastro)"
               itens={vm.bancos.length ? vm.bancos.map(b => ({ rotulo: b.rotulo, icone: 'landmark' as const, marcado: e.banco?.id === b.id, onClick: () => vm.escolherBanco(e.id, b.id) }))

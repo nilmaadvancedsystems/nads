@@ -24,7 +24,7 @@ export function Consulta() {
           <div className="gh-box">
             <div className="gh-blank">
               <Icone nome="search" />
-              <h4>{vm.serv ? 'Nenhuma nota de serviço guardada' : 'Nenhuma nota fiscal guardada'}</h4>
+              <h4>{vm.serv ? 'Nenhuma nota de serviço salva' : 'Nenhuma nota fiscal salva'}</h4>
               <p>Importe {vm.serv ? 'Tomados ou Prestados' : 'Entradas ou Saídas'} em Importação.</p>
             </div>
           </div>

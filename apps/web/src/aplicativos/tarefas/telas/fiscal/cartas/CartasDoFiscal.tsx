@@ -64,11 +64,11 @@ function numeros(vm: Vm): Numero[] {
   const andando = [n.naFila ? n.naFila + ' enviando' : '', n.naoDeu ? n.naoDeu + ' não deu' : ''].filter(Boolean).join(' · ');
   return [
     { rotulo: 'Sai em', valor: vm.diaCurto, tom: vm.config.ligado ? 'marca' : 'aviso', icone: 'calendar',
-      dica: !vm.config.ligado ? 'pausado' : vm.saiHoje ? 'hoje, a partir das 8h' : 'último dia útil, 8h', titulo: 'O robô manda sozinho em ' + vm.diaDoChecklist + ', a partir das 8h' },
-    { rotulo: 'Prazo do cliente', valor: vm.prazoCurto, tom: 'info', icone: 'clock', dica: '2º dia útil do mês seguinte', titulo: 'O cliente manda as informações até ' + vm.prazoDoChecklist },
+      dica: !vm.config.ligado ? 'pausado' : vm.saiHoje ? 'hoje, a partir das 8h' : 'último dia útil, 8h', titulo: 'O robô envia sozinho em ' + vm.diaDoChecklist + ', a partir das 8h' },
+    { rotulo: 'Prazo do cliente', valor: vm.prazoCurto, tom: 'info', icone: 'clock', dica: '2º dia útil do mês seguinte', titulo: 'O cliente envia as informações até ' + vm.prazoDoChecklist },
     { rotulo: 'Recebem', valor: n.recebem, tom: 'ok', icone: 'envelope', dica: n.tirados ? n.tirados + (n.tirados === 1 ? ' tirado da lista' : ' tirados da lista') : 'com e-mail no Cadastro' },
     { rotulo: 'Sem e-mail', valor: n.semEmail, tom: n.semEmail ? 'laranja' : 'ok', icone: 'alert', dica: n.semEmail ? 'falta o e-mail no Cadastro' : 'todos têm e-mail' },
-    { rotulo: 'Já receberam', valor: n.enviados, tom: n.naoDeu ? 'laranja' : 'roxo', icone: 'checkCircle', dica: andando || (n.enviados ? 'neste mês' : 'o robô ainda não mandou') },
+    { rotulo: 'Já receberam', valor: n.enviados, tom: n.naoDeu ? 'laranja' : 'roxo', icone: 'checkCircle', dica: andando || (n.enviados ? 'neste mês' : 'o robô ainda não enviou') },
   ];
 }
 
@@ -137,8 +137,8 @@ export function CartasDoFiscal() {
               </span>
               <span className="tarefas-barra-espaco" />
               <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'teste'} textoCarregando="Pedindo…" disabled={!!vm.problema || !vm.linhas.length}
-                onClick={() => void vm.mandarTeste()} title="Manda a carta do 1º marcado só para o e-mail do escritório">
-                <Icone nome="envelope" />Mandar teste ao escritório
+                onClick={() => void vm.mandarTeste()} title="Envia a carta do 1º marcado só para o e-mail do escritório">
+                <Icone nome="envelope" />Enviar teste ao escritório
               </BotaoAcao>
               {/* as cartas dos marcados num PDF só, para entregar em mãos (02/12/2026) */}
               <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'imprimir'} textoCarregando="Montando…" disabled={!vm.quantosParaImprimir || !!vm.problema}
@@ -152,7 +152,7 @@ export function CartasDoFiscal() {
 
             <div className="cartas-resumo">
               {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : <Numeros lista={numerosDaCarta(vm)} />}
-              {vm.problema && <Alerta naLinha titulo="Não dá para mandar ainda" texto={'O ' + vm.problema + '.'} />}
+              {vm.problema && <Alerta naLinha titulo="Não dá para enviar ainda" texto={'O ' + vm.problema + '.'} />}
             </div>
 
             {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhas.length ? <Vazio compacto titulo="Nenhum cliente com esses filtros" /> : (
@@ -205,8 +205,8 @@ export function CartasDoFiscal() {
               )}
               {/* o checklist na hora (02/12/2026): os da tela com o Recebe ligado que ainda não receberam neste mês */}
               <button type="button" className="btn btn-primary" disabled={!vm.paraMandarAgora || !!vm.pedindo}
-                title="Mandar agora o checklist do mês para os clientes da tela com o Recebe ligado" onClick={() => void vm.mandarAgora()}>
-                <Icone nome="aviao" />Mandar agora{vm.paraMandarAgora ? ' · ' + vm.paraMandarAgora : ''}
+                title="Enviar agora o checklist do mês para os clientes da tela com o Recebe ligado" onClick={() => void vm.mandarAgora()}>
+                <Icone nome="aviao" />Enviar agora{vm.paraMandarAgora ? ' · ' + vm.paraMandarAgora : ''}
               </button>
             </div>
 
@@ -214,7 +214,7 @@ export function CartasDoFiscal() {
             <div className="cartas-resumo">
               {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : <Numeros lista={numeros(vm)} />}
               {!vm.config.ligado && (
-                <Alerta naLinha titulo="O checklist está pausado" texto={'Com o envio automático desligado, o robô não manda o checklist de ' + vm.mes + '. Ligue a chave acima para voltar.'} />
+                <Alerta naLinha titulo="O checklist está pausado" texto={'Com o envio automático desligado, o robô não envia o checklist de ' + vm.mes + '. Ligue a chave acima para voltar.'} />
               )}
             </div>
 
@@ -240,7 +240,7 @@ export function CartasDoFiscal() {
                           <SeloNaLinha selo={l.selo} />
                         </td>
                         <td className="cartas-recebe">
-                          <Interruptor semTexto ligado={!l.fora} rotulo={'Mandar o checklist para ' + l.nome} onMudar={() => void vm.alternarFora(l.codigo, !l.fora)} />
+                          <Interruptor semTexto ligado={!l.fora} rotulo={'Enviar o checklist para ' + l.nome} onMudar={() => void vm.alternarFora(l.codigo, !l.fora)} />
                         </td>
                       </tr>
                     ))}

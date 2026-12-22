@@ -99,7 +99,7 @@ export function useJanelaDaNota(id: string) {
     setPedindoEmail(true);
     try {
       await repo.enviarPorEmail(nota.id, para, por);
-      toast('Pedido: o robô manda a nota para ' + para + '.');
+      toast('Pedido: o robô envia a nota para ' + para + '.');
       setMandandoEmail(false);
     } catch (err) {
       setAvisoEmail('Não consegui pedir: ' + (err instanceof Error ? err.message : String(err)));

@@ -220,7 +220,7 @@ export function useFornecedores() {
   // 08/10/2026: "a partir do momento que a pessoa upa e quer questionar, bloqueie o avançar")
   const envio = useEnvioDoMes();
   const temQuestao = envio.questoes.length > 0;
-  const faltam = [...faltamDosArquivos, ...(envio.faltaMandar ? ['Mandar ao cliente o que vai ser questionado (' + envio.faltaMandar + (envio.faltaMandar === 1 ? ' conta)' : ' contas)')] : [])];
+  const faltam = [...faltamDosArquivos, ...(envio.faltaMandar ? ['Enviar ao cliente o que vai ser questionado (' + envio.faltaMandar + (envio.faltaMandar === 1 ? ' conta)' : ' contas)')] : [])];
   useRequisitosDaEtapa({ pronto: !faltam.length, faltam });
   const rotuloMes = mes ? tarefas.rotuloNumericoCompetencia(mes) : '';
   const q = busca.trim().toLowerCase();

@@ -208,7 +208,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
               )}
               {busca}
               {/* a tabela atual em Excel (Vitor, 07/10/2026) */}
-              <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel"
+              <button type="button" className="icon-btn" title="Baixar a tabela em Excel" aria-label="Baixar a tabela em Excel"
                 onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
                 <LogoExcel />
               </button>

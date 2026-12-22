@@ -71,7 +71,7 @@ function JanelaDoFuncionario({ vm, inicial, novo, fechar }: { vm: VmDoPonto; ini
     <JanelaLateral<Topico> rotulo={novo ? 'Novo funcionário' : f.nome} fechar={fechar} topico={topico} mudar={setTopico}
       resumo={<div className="ponto-menu"><Pessoa nome={f.nome || 'Novo funcionário'} sub={'Nº ' + f.id} /></div>}
       topicos={[{ id: 'dados', rotulo: 'Dados', icone: 'usuario' }, { id: 'jornada', rotulo: 'Jornada', icone: 'clock' }, { id: 'periodos', rotulo: 'Férias e afastamentos', icone: 'calendar' }, { id: 'anotacoes', rotulo: 'Anotações', icone: 'lapis' }]}
-      pe={<>{erro && <span className="ponto-menos">{erro}</span>}<span className="tarefas-barra-espaco" /><button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button><button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void salvar()}>Gravar</button></>}>
+      pe={<>{erro && <span className="ponto-menos">{erro}</span>}<span className="tarefas-barra-espaco" /><button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button><button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void salvar()}>Salvar</button></>}>
       <div className="ponto">
         {topico === 'dados' && <div className="ponto-grade">
           <Campo rotulo="Nome" inteiro><Texto valor={f.nome} onMudar={nome => mudar({ nome })} rotulo="Nome" /></Campo>

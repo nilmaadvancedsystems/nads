@@ -103,10 +103,10 @@ export function useNovoTicket(aoCriar: (id: string) => void) {
       setMandando(true);
       try {
         const t = await criarTicket(m.dadosDoAvulso(completo));
-        aviso({ tom: 'ok', titulo: 'Ticket ' + m.rotuloDoNumero(t.numero) + ' mandado', texto: [t.para.email, t.para.whatsapp && 'WhatsApp ' + t.para.whatsapp].filter(Boolean).join(' e ') });
+        aviso({ tom: 'ok', titulo: 'Ticket ' + m.rotuloDoNumero(t.numero) + ' enviado', texto: [t.para.email, t.para.whatsapp && 'WhatsApp ' + t.para.whatsapp].filter(Boolean).join(' e ') });
         aoCriar(t.id);
       } catch (e) {
-        aviso({ tom: 'erro', titulo: 'O ticket não foi mandado', texto: e instanceof Error ? e.message : String(e) });
+        aviso({ tom: 'erro', titulo: 'O ticket não foi enviado', texto: e instanceof Error ? e.message : String(e) });
       } finally { setMandando(false); }
     },
   };

@@ -73,7 +73,7 @@ export function criarArquivoFisicoFirestore(quem: () => string): RepoArquivoFisi
         const r = await runTransaction(db, async t => {
           const s = await t.get(ref);
           const atual = s.exists() ? af.lerCaixa(id, s.data()) : null;
-          if (!atual) return { caixa: null, problema: 'A caixa não existe mais (alguém apagou?): atualize a lista.' };
+          if (!atual) return { caixa: null, problema: 'A caixa não existe mais (alguém excluiu?): atualize a lista.' };
           const feito = mudanca(atual);
           if (!feito.problema) t.set(ref, af.paraOBanco(feito.caixa));
           return feito;

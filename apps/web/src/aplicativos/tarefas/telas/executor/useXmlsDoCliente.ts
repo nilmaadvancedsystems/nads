@@ -69,7 +69,7 @@ export function useXmlsDoCliente(codigo: string, competencia: string) {
       if (!lidos?.xmls.length || enviando || !codigo) return;
       setEnviando(true);
       try { await repo.enviarXmlsDoCliente(codigo, competencia, lidos.xmls); setEnviado(true); }
-      catch (err) { toast('Não consegui mandar os XMLs: ' + (err instanceof Error ? err.message : String(err))); }
+      catch (err) { toast('Não consegui enviar os XMLs: ' + (err instanceof Error ? err.message : String(err))); }
       finally { setEnviando(false); }
     },
     /** o andamento do robô (as peças da janela do SIEG, aqui dentro da janela de importar) */

@@ -10,7 +10,7 @@ export type NotasFiscaisDeTeste = 'completo' | 'mercadorias';
 export const OPCOES_FISCAIS_DE_TESTE: readonly { id: NotasFiscaisDeTeste | 'apagar-fiscal'; rotulo: string }[] = [
   { id: 'completo', rotulo: 'Notas do mês (Entradas, Saídas, Tomados e Prestados)' },
   { id: 'mercadorias', rotulo: 'Só Entradas e Saídas (faltando os serviços)' },
-  { id: 'apagar-fiscal', rotulo: 'Apagar as notas de teste' },
+  { id: 'apagar-fiscal', rotulo: 'Excluir as notas de teste' },
 ];
 
 const MARCA = ' (TESTE)';

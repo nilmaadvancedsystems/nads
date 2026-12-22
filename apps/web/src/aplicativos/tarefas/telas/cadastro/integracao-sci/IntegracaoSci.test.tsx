@@ -15,7 +15,7 @@ describe('Configurações › Integração SCI', () => {
     expect(chaves).toHaveLength(6);
     expect(chaves.every(c => c.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(screen.getByText('Nenhuma empresa: nada vai ao SCI.')).toBeTruthy();
-    const gravar = screen.getByRole('button', { name: 'Gravar' }) as HTMLButtonElement;
+    const gravar = screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement;
     expect(gravar.disabled).toBe(true);
 
     // ler de volta sem publicar não liga
@@ -28,9 +28,9 @@ describe('Configurações › Integração SCI', () => {
     fireEvent.change(screen.getByLabelText('Código do relatório: DAS (Simples Nacional)'), { target: { value: '1a' } });
     expect(screen.getByText('2 empresas')).toBeTruthy();
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Gravar' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); });
     // depois de gravar, a tela mostra o que ficou gravado (sem rascunho): o Gravar apaga e os valores ficam
-    expect((screen.getByRole('button', { name: 'Gravar' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('switch', { name: 'Publicar no SCI Report pelo Enviar guias' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('switch', { name: 'Ler de volta se o cliente viu e pagou' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('switch', { name: 'Guias do SCI Report na Área do Cliente' }).getAttribute('aria-checked')).toBe('false');
@@ -44,7 +44,7 @@ describe('Configurações › Integração SCI', () => {
     expect(screen.queryByText(/^583( · |$)/)).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'RH NET (folha)' }));
     fireEvent.change(screen.getByLabelText('Códigos das empresas com o SCI ligado'), { target: { value: '583' } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Gravar' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); });
     expect(screen.getByText(/^583( · |$)/)).toBeTruthy();
     expect(screen.getByText('Ainda não testada')).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Testar' })); });
@@ -56,10 +56,10 @@ describe('Configurações › Integração SCI', () => {
     const campo = screen.getByLabelText('Token de Cliente da empresa 583') as HTMLInputElement;
     expect(campo.type).toBe('password');
     fireEvent.change(campo, { target: { value: 'curto' } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Gravar token' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar token' })); });
     expect(screen.getByLabelText('Token de Cliente da empresa 583')).toBeTruthy();
     fireEvent.change(campo, { target: { value: 'tokenDeMentira0123456789abcdefghijklmnopqrstu' } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Gravar token' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar token' })); });
     expect(screen.queryByLabelText('Token de Cliente da empresa 583')).toBeNull();
     expect(screen.getByText(/^Funcionando/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Trocar token' })).toBeTruthy();

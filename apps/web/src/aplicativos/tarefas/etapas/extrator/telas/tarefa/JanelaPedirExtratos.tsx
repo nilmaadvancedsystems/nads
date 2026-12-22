@@ -124,12 +124,12 @@ export function JanelaPedirExtratos({ p }: { p: P }) {
                 <label className={'pedir-opcao' + (p.whatsapp.ok ? '' : ' is-locked')}>
                   <input type="checkbox" checked={p.whatsapp.ligado} disabled={!p.whatsapp.ok} onChange={e => p.whatsapp.ligar(e.target.checked)} />
                   <span className="pedir-app"><LogoWhatsApp /></span>
-                  Mandar também pelo WhatsApp{p.whatsapp.telefone ? ' · ' + p.whatsapp.telefone : ''}
+                  Enviar também pelo WhatsApp{p.whatsapp.telefone ? ' · ' + p.whatsapp.telefone : ''}
                 </label>
                 {!p.whatsapp.ok && p.contato.dados && <span className="hint">Sem telefone de WhatsApp no cadastro do Entregas.</span>}
                 {p.whatsapp.ok && (
                   <span className="hint">
-                    {p.whatsapp.peloRobo ? 'O robô manda pelo WhatsApp, com a solicitação em PDF anexada. ' : 'Abre o WhatsApp com a mensagem pronta; você aperta Enviar.'}
+                    {p.whatsapp.peloRobo ? 'O robô envia pelo WhatsApp, com a solicitação em PDF anexada. ' : 'Abre o WhatsApp com a mensagem pronta; você aperta Enviar.'}
                     {p.whatsapp.peloRobo && <button type="button" className="btn btn-ghost" onClick={p.whatsapp.verPdf}>Ver o PDF</button>}
                   </span>
                 )}

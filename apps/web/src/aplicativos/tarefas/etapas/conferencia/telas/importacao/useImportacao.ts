@@ -155,9 +155,9 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     if (qtdAntes) {
       const escolha = await modal<c.ModoImportacao | null>({
         icone: 'upload', titulo: 'Como importar as ' + NOME_TIPO[t] + '?',
-        html: 'Já existem <b>' + qtdAntes + ' nota(s)</b> de ' + NOME_TIPO[t] + ' guardada(s); o arquivo tem <b>' + novas.length + '</b>.<br><br>' +
-          '<b>Importar apenas novas</b> — mantém o que já está guardado e só acrescenta as notas que ainda não existem (e corrige lançamento/nome das que mudaram).<br><br>' +
-          '<b>Sobrepor o movimento</b> — apaga as ' + qtdAntes + ' nota(s) guardada(s) e fica só com as do arquivo.',
+        html: 'Já existem <b>' + qtdAntes + ' nota(s)</b> de ' + NOME_TIPO[t] + ' salva(s); o arquivo tem <b>' + novas.length + '</b>.<br><br>' +
+          '<b>Importar apenas novas</b> — mantém o que já está salvo e só acrescenta as notas que ainda não existem (e corrige lançamento/nome das que mudaram).<br><br>' +
+          '<b>Sobrepor o movimento</b> — exclui as ' + qtdAntes + ' nota(s) salva(s) e fica só com as do arquivo.',
         botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Sobrepor o movimento', valor: 'sobrepor', variante: 'btn-danger' }, { rotulo: 'Importar apenas novas', valor: 'novas', variante: 'btn-primary' }],
       });
       if (!escolha) { terminar(); toast('Importação cancelada — nada foi alterado.'); return; }
@@ -166,8 +166,8 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     const m = c.mesclarNotas(e[t], novas, modo);
     s.aplicar(x => c.importarNotas(x, t, m.notas, m.adicionadas, modo, new Date()));
     const textos: Mensagem['textos'] = [{
-      texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam guardadas foram substituídas'
-        : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento/nome corrigido' : '')) + '. Total guardado: ' + m.notas.length + '.',
+      texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam salvas foram substituídas'
+        : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento/nome corrigido' : '')) + '. Total salvo: ' + m.notas.length + '.',
     }];
     if (sep.foraDoTipo.length) {
       const cfops = sep.foraDoTipo.map(n => n.cfop).filter((x, i, l) => l.indexOf(x) === i).join(', ');
@@ -175,7 +175,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     }
     if (per.fora.length) textos.push({ texto: per.fora.length + ' nota(s) de fora do período (' + rotuloDoPeriodo(mesesDaEtapa) + ') ficaram de fora.', tom: 'aviso' });
     avisarMesesSemNota(textos, m.notas);
-    setMensagem({ tom: 'ok', titulo: modo === 'sobrepor' ? m.adicionadas + ' nota(s) importada(s) — movimento sobreposto' : m.adicionadas + ' nota(s) nova(s) guardada(s)', textos });
+    setMensagem({ tom: 'ok', titulo: modo === 'sobrepor' ? m.adicionadas + ' nota(s) importada(s) — movimento sobreposto' : m.adicionadas + ' nota(s) nova(s) salva(s)', textos });
     setReimportando(false); limparArquivo(); terminar();
   }
 
@@ -206,9 +206,9 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
       const nomeTipo = cfgS.rotulo.toLowerCase();
       const escolha = await modal<c.ModoImportacao | null>({
         icone: 'upload', titulo: 'Como importar os ' + nomeTipo + '?',
-        html: 'Já existem <b>' + qtdAntes + ' nota(s)</b> de ' + nomeTipo + ' guardada(s); o arquivo tem <b>' + lido.notas.length + '</b>.<br><br>' +
-          '<b>Importar apenas novas</b> — mantém o que já está guardado e só acrescenta as notas que ainda não existem (e corrige o lançamento das que mudaram).<br><br>' +
-          '<b>Sobrepor o movimento</b> — apaga as ' + qtdAntes + ' nota(s) guardada(s) e fica só com as do arquivo.',
+        html: 'Já existem <b>' + qtdAntes + ' nota(s)</b> de ' + nomeTipo + ' salva(s); o arquivo tem <b>' + lido.notas.length + '</b>.<br><br>' +
+          '<b>Importar apenas novas</b> — mantém o que já está salvo e só acrescenta as notas que ainda não existem (e corrige o lançamento das que mudaram).<br><br>' +
+          '<b>Sobrepor o movimento</b> — exclui as ' + qtdAntes + ' nota(s) salva(s) e fica só com as do arquivo.',
         botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Sobrepor o movimento', valor: 'sobrepor', variante: 'btn-danger' }, { rotulo: 'Importar apenas novas', valor: 'novas', variante: 'btn-primary' }],
       });
       if (!escolha) { terminar(); toast('Importação cancelada — nada foi alterado.'); return; }
@@ -217,14 +217,14 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     const m = c.mesclarServicos(existentes, lido.notas, modo);
     s.aplicar(x => c.importarServicos(x, t, m.notas, m.adicionadas, modo, new Date()));
     const textos: Mensagem['textos'] = [{
-      texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam guardadas foram substituídas'
-        : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento corrigido' : '')) + '. Total guardado: ' + m.notas.length + '.',
+      texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam salvas foram substituídas'
+        : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento corrigido' : '')) + '. Total salvo: ' + m.notas.length + '.',
     }];
     if (lido.canceladas) textos.push({ texto: lido.canceladas + ' nota(s) cancelada(s) ficaram de fora.' });
     if (m.repetidas) textos.push({ texto: m.repetidas + ' nota(s) repetida(s) com outro número (a mesma nota, do mesmo fornecedor, dia e valor) ficaram uma só.', tom: 'aviso' });
     if (perS.fora.length) textos.push({ texto: perS.fora.length + ' nota(s) de fora do período (' + rotuloDoPeriodo(mesesDaEtapa) + ') ficaram de fora.', tom: 'aviso' });
     avisarMesesSemNota(textos, m.notas);
-    setMensagem({ tom: 'ok', titulo: modo === 'sobrepor' ? m.adicionadas + ' nota(s) importada(s) — movimento sobreposto' : m.adicionadas + ' nota(s) nova(s) guardada(s)', textos });
+    setMensagem({ tom: 'ok', titulo: modo === 'sobrepor' ? m.adicionadas + ' nota(s) importada(s) — movimento sobreposto' : m.adicionadas + ' nota(s) nova(s) salva(s)', textos });
     setReimportando(false); limparArquivo(); terminar();
   }
 
@@ -243,7 +243,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     if (tipo === 'entradas' || tipo === 'saidas') {
       const nome = NOME_TIPO[tipo];
       if (!e[tipo].length) { toast('Não há notas de ' + nome + ' para excluir.'); return; }
-      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir as notas de ' + nome + '?', html: 'Todas as <b>' + e[tipo].length + ' notas de ' + nome + '</b> guardadas desta empresa serão excluídas. O plano de contas continua.',
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir as notas de ' + nome + '?', html: 'Todas as <b>' + e[tipo].length + ' notas de ' + nome + '</b> salvas desta empresa serão excluídas. O plano de contas continua.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
       s.aplicar(x => c.apagarNotas(x, tipo, new Date()));
@@ -253,7 +253,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
     const cfgS = c.SV[tipo];
     const lista = e[cfgS.campo];
     if (!lista.length) { toast('Não há notas de ' + cfgS.rotulo.toLowerCase() + ' para excluir.'); return; }
-    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir as notas de ' + cfgS.rotulo.toLowerCase() + '?', html: 'Todas as <b>' + lista.length + ' notas</b> de ' + cfgS.rotulo.toLowerCase() + ' guardadas desta empresa serão excluídas. O cadastro de contas continua.',
+    const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir as notas de ' + cfgS.rotulo.toLowerCase() + '?', html: 'Todas as <b>' + lista.length + ' notas</b> de ' + cfgS.rotulo.toLowerCase() + ' salvas desta empresa serão excluídas. O cadastro de contas continua.',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
     if (!ok) return;
     s.aplicar(x => c.apagarServicos(x, tipo, new Date()));
@@ -288,7 +288,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
   const autoLimpar = e.autoLimparBalancete !== false;
   function definirAutoLimpar(ligado: boolean) {
     s.aplicar(x => c.definirAutoLimpar(x, ligado));
-    toast(ligado ? 'Ligado: o balancete desta empresa será apagado ao sair.' : 'Desligado: o balancete desta empresa não será mais apagado ao sair.');
+    toast(ligado ? 'Ligado: o balancete desta empresa será excluído ao sair.' : 'Desligado: o balancete desta empresa não será mais excluído ao sair.');
   }
 
   // ---------- o que foi importado ----------

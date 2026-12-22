@@ -82,7 +82,7 @@ export function ImportarCertificados({ cofre, fechar }: { cofre: VmCofre; fechar
           <span className="hint">{vm.fila.length ? vm.prontos + ' de ' + vm.fila.length + ' prontos' : ''}</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Fechar</button>
-          <BotaoAcao carregando={vm.guardando} textoCarregando="Guardando…" disabled={!vm.prontos} onClick={() => void vm.guardar()}><Icone nome="check" />Guardar {vm.prontos || ''}</BotaoAcao>
+          <BotaoAcao carregando={vm.guardando} textoCarregando="Salvando…" disabled={!vm.prontos} onClick={() => void vm.guardar()}><Icone nome="check" />Salvar {vm.prontos || ''}</BotaoAcao>
         </footer>
       </div>
     </div>

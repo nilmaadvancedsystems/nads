@@ -28,7 +28,7 @@ export async function pedirImportacaoNoSci(o: { codigo: number; empresa: string;
   let bin = '';
   for (let i = 0; i < o.planilha.length; i += 8192) bin += String.fromCharCode(...o.planilha.subarray(i, i + 8192));
   const planilha = btoa(bin);
-  if (planilha.length > 900000) throw new Error('A planilha é grande demais para mandar ao robô: divida em duas.');
+  if (planilha.length > 900000) throw new Error('A planilha é grande demais para enviar ao robô: divida em duas.');
   const id = 'sci-' + o.codigo + '-' + o.ano + '-' + o.lote;
   const ref = doc(banco(), 'pedidosAlterdata', id);
   await runTransaction(banco(), async t => {

@@ -33,7 +33,7 @@ export function useJanelaDeEnvioDoTipo(props: DaCasca): (tipo: ac.TipoDeEnvio) =
 export function useJanelaDoComprovante(props: DaCasca): (g: ac.GuiaDoCliente) => void {
   const { modal } = useRetorno();
   return g => void modal({
-    titulo: 'Mandar o comprovante', texto: 'Anexe o comprovante de pagamento (PDF ou foto). O nome da guia vai junto.',
+    titulo: 'Enviar o comprovante', texto: 'Anexe o comprovante de pagamento (PDF ou foto). O nome da guia vai junto.',
     corpo: <div className="cli-app cli-janela cli-janela-envio"><Enviar {...props} inicial={{ tipo: 'comprovante', prefixo: ac.prefixoDoComprovante(g) }} /></div>,
     botoes: [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }],
   });
@@ -48,7 +48,7 @@ export function useJanelaDaPendencia(props: DaCasca): (p: { tipo: ac.TipoDeEnvio
   const { modal } = useRetorno();
   return async (p, titulo) => {
     const r = await modal({
-      titulo, texto: 'Mande o arquivo por aqui. Se não houve movimento em ' + p.mes + ', é só avisar.',
+      titulo, texto: 'Envie o arquivo por aqui. Se não houve movimento em ' + p.mes + ', é só avisar.',
       corpo: <div className="cli-app cli-janela cli-janela-envio"><Enviar {...props} inicial={{ tipo: p.tipo, ...(p.prefixo ? { prefixo: p.prefixo } : {}) }} /></div>,
       botoes: [{ rotulo: 'Não tive movimento em ' + p.mes, valor: 'sem', variante: 'btn-outline' }, { rotulo: 'Voltar', valor: null, variante: 'btn-outline' }],
     });

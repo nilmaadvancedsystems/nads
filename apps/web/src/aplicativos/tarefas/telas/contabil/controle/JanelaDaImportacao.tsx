@@ -43,7 +43,7 @@ export function JanelaDaImportacao({ vm }: { vm: VmControleDoContabil }) {
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={vm.fecharPrevia} disabled={vm.importando}>Voltar</button>
           <button type="button" className="btn btn-primary" onClick={() => void vm.confirmarImportacao()} disabled={vm.importando}>
-            {vm.importando ? 'Gravando…' : pl.gravar.length ? 'Gravar ' + pl.gravar.length + (pl.gravar.length === 1 ? ' empresa' : ' empresas') : 'Fechar'}
+            {vm.importando ? 'Salvando…' : pl.gravar.length ? 'Salvar ' + pl.gravar.length + (pl.gravar.length === 1 ? ' empresa' : ' empresas') : 'Fechar'}
           </button>
         </div>
       </div>

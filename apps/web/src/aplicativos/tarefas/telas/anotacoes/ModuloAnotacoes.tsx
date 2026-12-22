@@ -26,7 +26,7 @@ const quando = (iso: string) => {
 function useApagarPagina(vm: VmDasAnotacoes) {
   const { modal } = useRetorno();
   return async (id: string, nome: string) => {
-    if (await modal<boolean>({ icone: 'lixeira', titulo: 'Apagar "' + nome + '"?', texto: 'Não dá para desfazer.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] })) await vm.apagarPagina(id);
+    if (await modal<boolean>({ icone: 'lixeira', titulo: 'Excluir "' + nome + '"?', texto: 'Não dá para desfazer.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] })) await vm.apagarPagina(id);
   };
 }
 
@@ -126,7 +126,7 @@ function MenuDaPaginaNaLista({ vm, id, x, y, fechar }: { vm: VmDasAnotacoes; id:
       <hr className="popover-sep" />
       <button type="button" role="menuitem" className="popover-item anot-perigo"
         onClick={fazer(() => void apagar(id, vm.nome(p)))}>
-        <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
+        <Icone nome="lixeira" /><span className="popover-texto">Excluir</span>
       </button>
       <div className="anot-menu-contexto-pe">Mexida {quando(p.atualizadoEm)}</div>
     </MenuNoMouse>
@@ -222,7 +222,7 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const menuDaPagina: ItemMenu[] = [
     { rotulo: p.icone ? 'Trocar o ícone' : 'Adicionar ícone', icone: 'imagem', onClick: () => setIcones(true) },
     'separador',
-    { rotulo: 'Apagar página', icone: 'lixeira', perigo: true, onClick: () => void apagar(p.id, vm.nome(p)) },
+    { rotulo: 'Excluir página', icone: 'lixeira', perigo: true, onClick: () => void apagar(p.id, vm.nome(p)) },
   ];
   const arrastando = arrasto?.de || '';
   return (
@@ -258,7 +258,7 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
           <hr className="popover-sep" />
           <button type="button" role="menuitem" className="popover-item anot-perigo"
             onClick={() => { setNoMouse(null); void apagar(p.id, vm.nome(p)); }}>
-            <Icone nome="lixeira" /><span className="popover-texto">Apagar a página</span>
+            <Icone nome="lixeira" /><span className="popover-texto">Excluir a página</span>
           </button>
         </MenuNoMouse>
       )}
@@ -586,7 +586,7 @@ function ItensDoBloco({ vm, b, fechar, compacto }: { vm: VmDasAnotacoes; b: an.B
       </button>
       <hr className="popover-sep" />
       <button type="button" role="menuitem" className="popover-item perigo" onClick={fazer(() => vm.apagarBloco(b.id))}>
-        <Icone nome="lixeira" /><span className="popover-texto">Apagar</span>
+        <Icone nome="lixeira" /><span className="popover-texto">Excluir</span>
       </button>
   </>);
 }

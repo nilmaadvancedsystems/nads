@@ -39,7 +39,7 @@ export function criarUsoMemoria(): RepoUso {
   // o sorteio é sempre o mesmo (a tela não muda a cada recarga)
   let semente = 7;
   const sorte = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
-  const CONTROLES = ['Exportar Excel', 'Imprimir', 'Filtros', 'Buscar', 'Competência', 'Abrir', 'Salvar', 'Fechar'];
+  const CONTROLES = ['Baixar Excel', 'Imprimir', 'Filtros', 'Buscar', 'Competência', 'Abrir', 'Salvar', 'Fechar'];
   const DEPARTAMENTOS = ['fiscal', 'contabil', 'dp'];
   const PESSOAS = ['Heverton', 'Gustavo.S', 'Savio', 'Vitor', 'Clara'];
   let semeado = false;

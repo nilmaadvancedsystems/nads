@@ -53,7 +53,7 @@ export function usePlanosDoSci() {
         toast('Plano ' + previa.id + (previa.existe ? ' atualizado' : ' adicionado') + ': ' + previa.linhas.length + ' contas.');
         setPrevia(null);
       } catch (e) {
-        toast('Não deu para gravar o plano' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
+        toast('Não deu para salvar o plano' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
       } finally { setGravando(false); }
     },
   };

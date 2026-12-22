@@ -170,7 +170,7 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
     async bytesDaGuia(lote, arquivo) {
       // os pedaços na ordem (o id é o número); a regra deixa só o Fiscal e o admin lerem
       const s = await getDocs(collection(db, 'lotesFiscal', lote, 'arquivos', arquivo, 'partes'));
-      if (!s.docs.length) throw new Error('a guia não está mais no lote (o robô apaga depois do envio)');
+      if (!s.docs.length) throw new Error('a guia não está mais no lote (o robô exclui depois do envio)');
       const pedacos = s.docs.sort((a, b) => Number(a.id) - Number(b.id)).map(x => (x.data().dados as Bytes).toUint8Array());
       const tudo = new Uint8Array(pedacos.reduce((n, p) => n + p.length, 0));
       let i = 0;

@@ -23,7 +23,7 @@ export function Honorarios() {
       {vm.emiteNota === null && (
         <AvisoAcimaDoCabecalho>
           <div className="alerta-linha">
-            <Alerta titulo="Emite nota de honorário?" texto="O escritório emite nota de honorário para esta empresa? Fica guardado no Cadastro.">
+            <Alerta titulo="Emite nota de honorário?" texto="O escritório emite nota de honorário para esta empresa? Fica salvo no Cadastro.">
               <div className="btn-row">
                 <button type="button" className="btn" onClick={() => vm.definirEmiteNota(true)}>Sim</button>
                 <button type="button" className="btn" onClick={() => vm.definirEmiteNota(false)}>Não</button>

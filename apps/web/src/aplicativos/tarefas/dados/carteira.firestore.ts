@@ -39,7 +39,7 @@ const texto = (v: unknown) => (v == null ? '' : String(v));
 const numero = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : Number(v) || 0);
 const centavos = (n: number) => Math.round(n * 100) / 100;
 const SITUACOES: readonly carteira.SituacaoDaComissao[] = ['lancada', 'aprovada', 'paga', 'recusada'];
-const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'Sem permissão no banco (as regras da Carteira já foram publicadas?).' : err.message);
+const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'Sem permissão no banco (as regras do Ihul! já foram publicadas?).' : err.message);
 
 function comissaoDoBanco(id: string, d: Record<string, unknown>): carteira.Comissao {
   return {

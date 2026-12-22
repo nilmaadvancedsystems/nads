@@ -85,8 +85,8 @@ function JanelaDoComunicado({ vm }: { vm: VmDosComunicados }) {
       rodape={so
         ? <button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>
         : <>
-            {vm.editando && <button type="button" className="btn btn-danger area-esquerda" onClick={() => void vm.apagar()} disabled={vm.gravando}><Icone nome="lixeira" width={16} height={16} />Apagar</button>}
-            <button type="button" className="btn btn-primary" onClick={() => void vm.salvar()} disabled={vm.gravando}>{vm.gravando ? 'Gravando…' : vm.editando ? 'Salvar' : 'Publicar'}</button>
+            {vm.editando && <button type="button" className="btn btn-danger area-esquerda" onClick={() => void vm.apagar()} disabled={vm.gravando}><Icone nome="lixeira" width={16} height={16} />Excluir</button>}
+            <button type="button" className="btn btn-primary" onClick={() => void vm.salvar()} disabled={vm.gravando}>{vm.gravando ? 'Salvando…' : vm.editando ? 'Salvar' : 'Publicar'}</button>
             <button type="button" className="btn btn-outline" onClick={vm.fechar} disabled={vm.gravando}>Cancelar</button>
           </>}>
       <div className="area-duas">

@@ -21,7 +21,7 @@ function TopicoConta({ vm }: { vm: VmJanelaDaContaAPagar }) {
     <>
       <Cartao titulo="Conta">
         {travada && <p className="hint cp-dica">A conta está paga: para mudar os dados, desfaça o pagamento primeiro.</p>}
-        <Linha rotulo="ID">{vm.existente ? <span className="num">{vm.existente.numero}</span> : <span className="fraco">Sai ao gravar</span>}</Linha>
+        <Linha rotulo="ID">{vm.existente ? <span className="num">{vm.existente.numero}</span> : <span className="fraco">Sai ao salvar</span>}</Linha>
         <Linha rotulo="Status" dica={vm.parcela || undefined}><SeloDaSituacao s={vm.situacao} /></Linha>
         <Linha rotulo="Fornecedor">
           <select className="pessoal-select cp-campo" value={vm.fornecedorId} disabled={travada} onChange={e => vm.escolherFornecedor(e.target.value)} aria-label="Fornecedor">
@@ -44,7 +44,7 @@ function TopicoConta({ vm }: { vm: VmJanelaDaContaAPagar }) {
         <Linha rotulo="Conta contábil">
           <EscolherConta valor={vm.conta} contas={vm.contas} onEscolher={vm.setConta} titulo="Conta contábil" travada={travada} className="btn btn-outline" caixa="cp-campo" />
         </Linha>
-        <Linha rotulo="Funcionário" dica="A conta aparece na Carteira da pessoa (o valor, se já foi paga e o comprovante)">
+        <Linha rotulo="Funcionário" dica="A conta aparece no Ihul! da pessoa (o valor, se já foi paga e o comprovante)">
           <select className="pessoal-select cp-campo" value={vm.funcionarioUid} disabled={travada} onChange={e => vm.setFuncionarioUid(e.target.value)} aria-label="Funcionário">
             <option value="">Nenhum</option>
             {vm.pessoas.map(u => <option key={u.uid} value={u.uid}>{u.nome}</option>)}
@@ -68,7 +68,7 @@ function TopicoConta({ vm }: { vm: VmJanelaDaContaAPagar }) {
               : <CampoArquivos id="cp-boleto" aceitar={ACEITA_NO_ANEXO} rotulo="Escolher o boleto" onEscolher={fs => void vm.escolherBoleto(fs[0])} />}
           </Linha>
         )}
-        {vm.boleto && <p className="hint cp-dica"><Icone nome="clipe" />{vm.boleto.nome} · sobe ao gravar <button type="button" className="link-btn" onClick={() => void vm.escolherBoleto(null)}>Tirar</button></p>}
+        {vm.boleto && <p className="hint cp-dica"><Icone nome="clipe" />{vm.boleto.nome} · sobe ao salvar <button type="button" className="link-btn" onClick={() => void vm.escolherBoleto(null)}>Tirar</button></p>}
         {vm.leitura && <p className="hint cp-dica"><Icone nome="codigoBarras" />{vm.leitura}</p>}
       </Cartao>
       {vm.novo && (
@@ -89,7 +89,7 @@ function TopicoConta({ vm }: { vm: VmJanelaDaContaAPagar }) {
 
 function TopicoPagamento({ vm }: { vm: VmJanelaDaContaAPagar }) {
   const p = vm.existente?.pagamento;
-  if (!vm.existente) return <Cartao titulo="Pagamento"><Linha rotulo="Grave a conta primeiro" /></Cartao>;
+  if (!vm.existente) return <Cartao titulo="Pagamento"><Linha rotulo="Salve a conta primeiro" /></Cartao>;
   if (p) {
     return (
       <Cartao titulo="Pagamento">
@@ -141,7 +141,7 @@ function TopicoPagamento({ vm }: { vm: VmJanelaDaContaAPagar }) {
 }
 
 function TopicoAnexos({ vm }: { vm: VmJanelaDaContaAPagar }) {
-  if (!vm.existente) return <Cartao titulo="Anexos"><Linha rotulo="Grave a conta primeiro" /></Cartao>;
+  if (!vm.existente) return <Cartao titulo="Anexos"><Linha rotulo="Salve a conta primeiro" /></Cartao>;
   return (
     <Cartao titulo="Anexos">
       {!vm.anexos.length && <Linha rotulo="Nenhum anexo" />}
@@ -205,7 +205,7 @@ export function JanelaDaContaAPagar({ id, topico, fechar }: { id?: string; topic
           {c && <BotaoAcao className="btn btn-outline btn-danger" carregando={vm.fazendo === 'excluir'} textoCarregando="Excluindo…" onClick={() => void vm.excluir()}><Icone nome="lixeira" />Excluir</BotaoAcao>}
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <BotaoAcao carregando={vm.fazendo === 'salvar'} textoCarregando="Gravando…" onClick={() => void vm.salvar()}><Icone nome="check" />Gravar</BotaoAcao>
+          <BotaoAcao carregando={vm.fazendo === 'salvar'} textoCarregando="Salvando…" onClick={() => void vm.salvar()}><Icone nome="check" />Salvar</BotaoAcao>
         </>
       )}>
       {vm.topico === 'conta' && <TopicoConta vm={vm} />}

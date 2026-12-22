@@ -424,7 +424,7 @@ export function useConferirPapeis() {
       const m = repo.mes(empresa, mes);
       if (!m.carregado) return 'Ainda carregando ' + formatos.rot(mes) + '. Tente de novo em um instante.';
       const novo = lcdpr.lancamentoDoRascunho(rasc, r.config, { id: lcdpr.proximoIdDoMes(m.mes.lancamentos, mes) });
-      repo.salvarMes({ ...m.mes, lancamentos: [...m.mes.lancamentos, novo], baixadaEm: '', baixadaPor: '' }, msg => setErro('Não gravou o lançamento da conta: ' + msg));
+      repo.salvarMes({ ...m.mes, lancamentos: [...m.mes.lancamentos, novo], baixadaEm: '', baixadaPor: '' }, msg => setErro('Não salvou o lançamento da conta: ' + msg));
       return '';
     },
     fecharManual: () => setManual(null),
@@ -454,7 +454,7 @@ export function useConferirPapeis() {
       if (faltando.length) return 'Carregando ' + faltando.map(formatos.rot).join(' e ') + '. Toque de novo em um instante.';
       const r = lcdpr.dividirEmParcelas(lidos.map(m => m.mes), l.id, parcelas);
       if ('erro' in r) return r.erro;
-      for (const m of r.meses) repo.salvarMes(m, msg => setErro('Não gravou as parcelas: ' + msg));
+      for (const m of r.meses) repo.salvarMes(m, msg => setErro('Não salvou as parcelas: ' + msg));
       // a conta lembrada do fornecedor é só uma ajuda para a próxima nota
       lembrarContasDe(r.parcelas, regras.atual().config.contaCredoraPadrao).catch(() => undefined);
       bipar.pular();

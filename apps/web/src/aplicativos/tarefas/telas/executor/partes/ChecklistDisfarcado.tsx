@@ -105,7 +105,7 @@ export function ChecklistDisfarcado({ titulo, itens, definicao, alternar, empres
                 )}
                 {/* os XMLs que o cliente mandou (08/10/2026), junto do Importar do Alterdata */}
                 {importar.length > 0 && (vez || i.marcado) && (
-                  <button type="button" className="btn btn-outline" onClick={() => vm.importar(importar, 'xmls')} title="Importar os XMLs que o cliente mandou (.xml ou .zip): vão para o nads e para o Drive">
+                  <button type="button" className="btn btn-outline" onClick={() => vm.importar(importar, 'xmls')} title="Importar os XMLs que o cliente enviou (.xml ou .zip): vão para o nads e para o Drive">
                     <Icone nome="arquivo" />XMLs do cliente
                   </button>
                 )}

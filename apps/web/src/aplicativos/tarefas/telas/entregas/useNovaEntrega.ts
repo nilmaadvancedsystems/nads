@@ -393,7 +393,7 @@ export function useNovaEntrega() {
     await retorno.modal({
       icone: 'link', titulo: 'Avisar o cliente?',
       texto: entregas.rotuloDoCliente(c) + ' — a guia já está na página dele. A mensagem leva o link e pede pra ele tocar em "Confirmar que recebi".',
-      botoes: [{ rotulo: 'Mandar no WhatsApp', valor: true, variante: 'btn-primary', aoClicar: () => { window.open(entregas.linkDoWhatsApp(texto, tel), '_blank'); } }, { rotulo: 'Agora não', valor: false }],
+      botoes: [{ rotulo: 'Enviar no WhatsApp', valor: true, variante: 'btn-primary', aoClicar: () => { window.open(entregas.linkDoWhatsApp(texto, tel), '_blank'); } }, { rotulo: 'Agora não', valor: false }],
     });
   }
 

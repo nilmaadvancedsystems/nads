@@ -36,7 +36,7 @@ export function useEnviar({ token, area }: DaCasca, inicial?: InicialDoEnvio) {
       toast(bons.length === 1 ? 'Recebemos o arquivo.' : 'Recebemos os ' + bons.length + ' arquivos.');
     } catch (e) {
       // o banco recusou ou caiu a internet: a frase vem pronta do repositório
-      setErros(atuais => [...atuais, e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.']);
+      setErros(atuais => [...atuais, e instanceof Error ? e.message : 'Não deu para enviar agora. Tente de novo.']);
     } finally { setEnviando(false); }
   }
 

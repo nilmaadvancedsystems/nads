@@ -53,7 +53,7 @@ export function AuditoriaDeItens() {
       <div className="tarefas-barra-topo fxr-topo">
         <CampoArquivo id="auditoria-planilha" arquivo={vm.arquivo} aceitar=".xlsx,.xls,.ods,.csv" onEscolher={f => void vm.escolher(f)} />
         <span className="tarefas-barra-espaco" />
-        <button type="button" className="btn btn-outline" disabled={!vm.total} onClick={vm.baixar} title="A mesma tabela num .xlsx, com as cores"><Icone nome="download" width={16} height={16} />Exportar Excel</button>
+        <button type="button" className="btn btn-outline" disabled={!vm.total} onClick={vm.baixar} title="A mesma tabela num .xlsx, com as cores"><Icone nome="download" width={16} height={16} />Baixar Excel</button>
       </div>
 
       {vm.erro ? (
@@ -123,7 +123,7 @@ export function AuditoriaDeItens() {
                   </table>
                 </div>
               )}
-              {vm.fora > 0 && <p className="hint">Mais {vm.fora} itens: use a busca ou os números. No Excel exportado vão todos.</p>}
+              {vm.fora > 0 && <p className="hint">Mais {vm.fora} itens: use a busca ou os números. No Excel baixado vão todos.</p>}
             </section>
           </>
         )}

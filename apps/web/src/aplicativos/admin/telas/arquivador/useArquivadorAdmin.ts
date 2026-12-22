@@ -340,7 +340,7 @@ export function useArquivadorAdmin() {
     chegandoAberto: chegandoAberto ? {
       nome: chegandoAberto.nome, formato: formatoPeloNome(chegandoAberto.nome), selo: SITUACAO[chegandoAberto.situacao],
       dados: [
-        { rotulo: 'Situação', valor: chegandoAberto.situacao === 'lendo' ? 'O robô está lendo agora' : chegandoAberto.situacao === 'chegando' ? 'Ainda chegando: o robô espera o arquivo ficar ' + Math.round((cfg?.estavelMs ?? 45000) / 1000) + ' s sem mudar' : chegandoAberto.situacao === 'original' ? 'É um evento (cancelamento, CC-e, MDF-e…) de uma nota que ainda não foi arquivada: o robô espera a nota chegar (até 48 h), depois procura no SIEG pela chave e, sem ela, manda para Não identificados' : 'Pronto, esperando a vez na fila' },
+        { rotulo: 'Situação', valor: chegandoAberto.situacao === 'lendo' ? 'O robô está lendo agora' : chegandoAberto.situacao === 'chegando' ? 'Ainda chegando: o robô espera o arquivo ficar ' + Math.round((cfg?.estavelMs ?? 45000) / 1000) + ' s sem mudar' : chegandoAberto.situacao === 'original' ? 'É um evento (cancelamento, CC-e, MDF-e…) de uma nota que ainda não foi arquivada: o robô espera a nota chegar (até 48 h), depois procura no SIEG pela chave e, sem ela, envia para Não identificados' : 'Pronto, esperando a vez na fila' },
         { rotulo: 'Na pasta desde', valor: quando(chegandoAberto.desde, agora) },
         { rotulo: 'Tamanho', valor: tamanho(chegandoAberto.tam) },
         { rotulo: 'Caminho', valor: 'Claudio Secretario\\' + chegandoAberto.rel },

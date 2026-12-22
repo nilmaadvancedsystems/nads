@@ -76,7 +76,7 @@ export function FgtsDaEtapa({ vm }: { vm: Fgts }) {
                     <BotaoImportarNoAlterdata {...vm.importacao} disabled={!vm.podeExportar} motivo="Informe a conta do FGTS a recolher e a contrapartida de cada lançamento" />
                     <button type="button" className="btn btn-primary" disabled={!vm.podeExportar} onClick={vm.baixarXls}
                       title={vm.podeExportar ? 'Baixar o .xls de importação do Alterdata com todos os lançamentos do período' : 'Informe a conta do FGTS a recolher e a contrapartida de cada lançamento'}>
-                      <Icone nome="download" />Importar no meu Sistema
+                      <Icone nome="download" />Baixar o .xls
                     </button>
                   </>
                 )}

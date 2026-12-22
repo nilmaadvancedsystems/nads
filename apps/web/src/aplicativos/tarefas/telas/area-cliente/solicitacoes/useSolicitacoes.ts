@@ -146,11 +146,11 @@ export function useSolicitacoes() {
     /** (27/11/2026: "Pode pôr") apaga a admissão no RH NET, depois de confirmar */
     async apagarNoRhNet(c: ChamadoNaEquipe) {
       if (!c.rhnet?.id || !c.codigos[0]) return;
-      const sim = await modal<boolean>({ titulo: 'Apagar a admissão no RH NET?', corpo: 'A admissão sai do RH NET de vez (não dá para desfazer). A solicitação continua aqui no nads.',
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar no RH NET', valor: true, variante: 'btn-danger' }] });
+      const sim = await modal<boolean>({ titulo: 'Excluir a admissão no RH NET?', corpo: 'A admissão sai do RH NET de vez (não dá para desfazer). A solicitação continua aqui no nads.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir no RH NET', valor: true, variante: 'btn-danger' }] });
       if (!sim) return;
-      try { await rh.pedirExclusao(c.codigos[0], c.rhnet.id, c.id); toast('Pedido para apagar na fila do robô.'); }
-      catch (e) { toast('Não deu para apagar: ' + mensagemDoErro(e)); }
+      try { await rh.pedirExclusao(c.codigos[0], c.rhnet.id, c.id); toast('Pedido para excluir na fila do robô.'); }
+      catch (e) { toast('Não deu para excluir: ' + mensagemDoErro(e)); }
     },
     async liberarNaFolha(c: ChamadoNaEquipe) {
       if (!c.rhnet?.id || !c.codigos[0]) return;

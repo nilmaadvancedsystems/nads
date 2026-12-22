@@ -49,7 +49,7 @@ export function useJanelaReceber(contratoId: string, competencia: string, fechar
         fechar();
       } catch (e) {
         if (lancamentoId) await caixa.excluirLancamento(lancamentoId).catch(() => undefined);
-        setErros([e instanceof Error ? e.message : 'Não consegui gravar.']);
+        setErros([e instanceof Error ? e.message : 'Não consegui salvar.']);
       } finally {
         setSalvando(false);
       }

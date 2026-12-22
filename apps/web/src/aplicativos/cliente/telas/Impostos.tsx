@@ -19,7 +19,7 @@ export function ImpostosDoAno(props: DaCasca) {
         <span className="cli-imp-espaco" />
         {vm.temDado && <button type="button" className="btn cli-botao-excel" onClick={vm.baixar}><LogoExcel />Baixar impostos do ano</button>}
       </div>
-      {!vm.temDado ? <section className="card"><Vazio icone="recibo" titulo={'Nada de ' + vm.ano + ' ainda'} texto="Quando o escritório mandar as guias, a folha e as notas do ano, o quadro aparece aqui." /></section> : (
+      {!vm.temDado ? <section className="card"><Vazio icone="recibo" titulo={'Nada de ' + vm.ano + ' ainda'} texto="Quando o escritório enviar as guias, a folha e as notas do ano, o quadro aparece aqui." /></section> : (
         <>
           <div className="cli-numeros cli-numeros-fat cli-imp-numeros">
             <div className="cli-numero cli-numero-principal"><span className="cli-sobre">Impostos das guias no ano</span><span className="cli-numero-valor menor">{vm.numeros.impostos}</span><span className="hint"><b>{vm.numeros.porcento}</b> do faturamento</span></div>

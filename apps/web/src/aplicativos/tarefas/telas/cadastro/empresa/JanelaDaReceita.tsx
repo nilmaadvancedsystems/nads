@@ -32,7 +32,7 @@ export function JanelaDaReceita({ consulta: vm }: { consulta: Consulta }) {
 
         {vm.graves > 0 && <p className="receita-alerta"><Icone nome="alert" />Atenção: {vm.graves === 1 ? 'um dado pede' : vm.graves + ' dados pedem'} conferência (situação, Simples ou regime).</p>}
         {vm.aviso && <p className="receita-alerta"><Icone nome="alert" />{vm.aviso}</p>}
-        {vm.gravado && !vm.aviso && <p className="receita-ok"><Icone nome="checkCircle" />Gravado no cadastro.</p>}
+        {vm.gravado && !vm.aviso && <p className="receita-ok"><Icone nome="checkCircle" />Salvo no cadastro.</p>}
 
         <div className="receita-corpo">
           <table className="receita-tabela">
@@ -54,7 +54,7 @@ export function JanelaDaReceita({ consulta: vm }: { consulta: Consulta }) {
               {vm.linhas.map(l => (
                 <tr key={l.campo} className={'receita-linha receita-' + l.estado + (l.grave && l.estado !== 'igual' ? ' receita-grave' : '')}>
                   <td className="receita-marcar">
-                    {l.escolhivel && <input type="checkbox" aria-label={'Gravar ' + l.rotulo} checked={l.marcada} onChange={ev => vm.marcar(l.campo, ev.target.checked)} />}
+                    {l.escolhivel && <input type="checkbox" aria-label={'Salvar ' + l.rotulo} checked={l.marcada} onChange={ev => vm.marcar(l.campo, ev.target.checked)} />}
                   </td>
                   <td>
                     <b>{l.rotulo}</b>
@@ -71,14 +71,14 @@ export function JanelaDaReceita({ consulta: vm }: { consulta: Consulta }) {
 
         <footer className="modal-actions">
           <span className="hint receita-pe">
-            {!vm.podeGravar ? 'Só o sênior, o diretor e o admin gravam no cadastro.'
-              : vm.paraEscolher ? 'Só o que estiver marcado vai para o cadastro.' : 'Tudo igual: grave só a conferência.'}
+            {!vm.podeGravar ? 'Só o sênior, o diretor e o admin salvam no cadastro.'
+              : vm.paraEscolher ? 'Só o que estiver marcado vai para o cadastro.' : 'Tudo igual: salve só a conferência.'}
           </span>
           <button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>
           {vm.podeGravar && (
             <button type="button" className="btn btn-primary" disabled={vm.gravando || (vm.paraEscolher > 0 && vm.marcadas === 0)} onClick={() => { void vm.gravar(); }}>
               <Icone nome="check" />
-              {vm.gravando ? 'Gravando…' : vm.paraEscolher ? 'Gravar ' + (vm.marcadas === 1 ? '1 dado' : vm.marcadas + ' dados') : 'Marcar como conferido'}
+              {vm.gravando ? 'Salvando…' : vm.paraEscolher ? 'Salvar ' + (vm.marcadas === 1 ? '1 dado' : vm.marcadas + ' dados') : 'Marcar como conferido'}
             </button>
           )}
         </footer>

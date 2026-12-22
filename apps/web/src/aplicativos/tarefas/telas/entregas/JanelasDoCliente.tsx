@@ -105,7 +105,7 @@ export function JanelaLinkDoCliente({ clienteId }: { clienteId: string }) {
           {vm.grupo && <p className="hint">{vm.grupo}</p>}
           {vm.visto && <p className="hint">{vm.visto}</p>}
           <div className="ent-acoes-linha">
-            <button type="button" className="btn btn-primary" onClick={vm.whatsapp}><span className="ent-logo"><LogoWhatsApp /></span>Mandar no WhatsApp</button>
+            <button type="button" className="btn btn-primary" onClick={vm.whatsapp}><span className="ent-logo"><LogoWhatsApp /></span>Enviar no WhatsApp</button>
             <button type="button" className="btn btn-outline" onClick={() => void vm.copiar()}><Icone nome="copiar" />Copiar link</button>
             <button type="button" className="btn btn-outline" onClick={vm.verComoOCliente}><Icone nome="olho" />Ver como o cliente vê</button>
           </div>

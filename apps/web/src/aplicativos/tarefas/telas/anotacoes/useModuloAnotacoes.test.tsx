@@ -56,7 +56,7 @@ it('a página que não deu para apagar volta para a lista, com o aviso', async (
   const { result } = renderHook(() => useModuloAnotacoes());
   await act(async () => { await result.current.apagarPagina('b'); });
   expect(result.current.paginas.map(p => p.id)).toContain('b');
-  expect(toast).toHaveBeenCalledWith('Não deu para apagar a página: sem permissão');
+  expect(toast).toHaveBeenCalledWith('Não deu para excluir a página: sem permissão');
 });
 
 it('a página apagada no meio da gravação não volta', async () => {

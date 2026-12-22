@@ -66,7 +66,7 @@ export function ShadersCi() {
             itens={vm.empresa ? [
               { rotulo: 'Lançamentos de exemplo (' + vm.plano + ')', icone: 'zap', onClick: vm.teste.preencher },
               'separador',
-              { rotulo: 'Apagar os lançamentos', icone: 'x', desabilitado: !vm.total, onClick: vm.teste.apagar },
+              { rotulo: 'Excluir os lançamentos', icone: 'x', desabilitado: !vm.total, onClick: vm.teste.apagar },
             ] : [
               { rotulo: 'Marcar 4 empresas no SCI', icone: 'zap', onClick: vm.teste.marcarSci },
               'separador',

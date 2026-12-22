@@ -32,7 +32,7 @@ export function JanelaDoDocumento({ para, competencia, fechar }: { para: { uid: 
               <input type="text" inputMode="decimal" value={valor} onChange={e => setValor(e.target.value)} placeholder="Opcional" aria-label={para.tipo === 'holerite' ? 'Valor líquido do holerite' : 'Valor pago'} />
             </Propriedade>
           </div>
-          {para.tipo === 'holerite' && <p className="registro-dica"><Icone nome="recibo" />O líquido do holerite aparece como o Salário do mês na Carteira da pessoa.</p>}
+          {para.tipo === 'holerite' && <p className="registro-dica"><Icone nome="recibo" />O líquido do holerite aparece como o Salário do mês no Ihul! da pessoa.</p>}
           {erro && <ul className="registro-erros"><li><Icone nome="alert" />{erro}</li></ul>}
         </div>
         <footer className="registro-pe">

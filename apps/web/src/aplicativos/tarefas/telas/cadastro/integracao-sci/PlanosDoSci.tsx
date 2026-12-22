@@ -34,7 +34,7 @@ export function PlanosDoSci() {
             onChange={e => { const a = e.target.files?.[0]; e.target.value = ''; if (a) void vm.ler(a); }} />
         </span>
       </div>
-      <p className="hint">No SCI, exporte o plano pela consulta do plano de contas (Impressão de campos da consulta, .xls) e mande aqui. O plano novo entra na lista; o que já existe é atualizado.</p>
+      <p className="hint">No SCI, exporte o plano pela consulta do plano de contas (Impressão de campos da consulta, .xls) e envie aqui. O plano novo entra na lista; o que já existe é atualizado.</p>
       {vm.planos.map(x => (
         <div key={x.id} className="cad-chave">
           <div className="cad-chave-texto"><b>Plano {x.id}</b><span className="hint">{x.contas} contas · {x.origem}</span></div>
@@ -55,7 +55,7 @@ export function PlanosDoSci() {
           <div className="sci-planos-botoes">
             <button type="button" className="btn btn-ghost" onClick={vm.cancelar} disabled={vm.gravando}>Cancelar</button>
             <button type="button" className="btn btn-primary" onClick={() => { void vm.gravar(); }} disabled={vm.gravando}>
-              {vm.gravando ? 'Gravando…' : p.existe ? 'Atualizar o plano' : 'Adicionar o plano'}
+              {vm.gravando ? 'Salvando…' : p.existe ? 'Atualizar o plano' : 'Adicionar o plano'}
             </button>
           </div>
         </div>

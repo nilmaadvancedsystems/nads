@@ -318,9 +318,9 @@ export function useInicioNovo() {
   const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; linha2: string; curto: string; em: string }[] => {
     const ultima = t.atualizadaEm || t.criadaEm;
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
-      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você mandar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você enviar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
-      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'enviou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' enviou documentos', em: t.criadaEm }];
     if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
       return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
     return [];

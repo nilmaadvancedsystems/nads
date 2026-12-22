@@ -199,8 +199,8 @@ export function JanelaDoLancamento({ id, fechar, inicial, rascunhoDe }: { id: nu
               <span className="tarefas-barra-espaco" />
               {vm.faltam.length > 0 ? (
                 <p className={'lcdpr-resumo-falta' + (vm.problemas.length ? ' erro' : '')}><Icone nome="alert" />Falta {vm.faltam.join(', ')}.</p>
-              ) : <p className="lcdpr-resumo-ok"><Icone nome="checkCircle" />Pronto para gravar.</p>}
-              <span className="lcdpr-resumo-dica">F2 pesquisa · Ctrl+Enter grava · {vm.origemDasContas}{vm.ncm ? ' · NCM ' + vm.ncm : ''}</span>
+              ) : <p className="lcdpr-resumo-ok"><Icone nome="checkCircle" />Pronto para salvar.</p>}
+              <span className="lcdpr-resumo-dica">F2 pesquisa · Ctrl+Enter salva · {vm.origemDasContas}{vm.ncm ? ' · NCM ' + vm.ncm : ''}</span>
             </aside>
           </div>
         )}
@@ -210,7 +210,7 @@ export function JanelaDoLancamento({ id, fechar, inicial, rascunhoDe }: { id: nu
           <span className="tarefas-barra-espaco" />
           {vm.pesquisa ? <button type="button" className="btn btn-outline" onClick={vm.fecharPesquisa}>Cancelar</button> : <>
             <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-            <button type="button" className="btn btn-primary" onClick={vm.salvar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />Gravar</button>
+            <button type="button" className="btn btn-primary" onClick={vm.salvar} title="Salvar (Ctrl+Enter)"><Icone nome="check" />Salvar</button>
           </>}
         </footer>
       </div>

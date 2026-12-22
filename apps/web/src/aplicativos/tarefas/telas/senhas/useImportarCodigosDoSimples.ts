@@ -142,8 +142,8 @@ export function useImportarCodigosDoSimples(cofre: VmCofre) {
           n++;
           setFila(f => f.map(y => (y.id === x.id ? { ...y, situacao: 'igual', antes: '' } : y)));
         }
-        toast(n + (n === 1 ? ' código guardado' : ' códigos guardados') + ' no cofre.');
-      } catch (err) { toast('Parou no meio (' + n + ' guardados): ' + (err instanceof Error ? err.message : String(err))); } finally { setGuardando(false); }
+        toast(n + (n === 1 ? ' código salvo' : ' códigos salvos') + ' no cofre.');
+      } catch (err) { toast('Parou no meio (' + n + ' salvos): ' + (err instanceof Error ? err.message : String(err))); } finally { setGuardando(false); }
     },
   };
 }

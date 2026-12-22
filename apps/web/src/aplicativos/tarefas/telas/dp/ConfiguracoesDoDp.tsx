@@ -48,7 +48,7 @@ export function ConfiguracoesDoDp() {
       <Cartao titulo="Envio dos documentos">
         <Linha rotulo="Envio pelo WhatsApp" dica="Os clientes com Entrega = WhatsApp recebem os PDFs do DP pelo WhatsApp do cadastro, no lugar do e-mail. Vale para Envios e para o Lote; os outros seguem por e-mail. No Lote dá para mudar na hora.">
           {vm.whatsapp.podeMudar
-            ? <Interruptor ligado={vm.whatsapp.ligado} onMudar={vm.whatsapp.alternar} rotulo="Mandar os documentos do DP pelo WhatsApp a quem tem Entrega = WhatsApp" />
+            ? <Interruptor ligado={vm.whatsapp.ligado} onMudar={vm.whatsapp.alternar} rotulo="Enviar os documentos do DP pelo WhatsApp a quem tem Entrega = WhatsApp" />
             : <span className={'badge ' + (vm.whatsapp.ligado ? 'badge-ok' : 'badge-neutral')} title="Só o administrador muda">{vm.whatsapp.ligado ? 'Ligado' : 'Desligado'}</span>}
         </Linha>
       </Cartao>
@@ -59,7 +59,7 @@ export function ConfiguracoesDoDp() {
             <span className="badge badge-neutral">{vm.linhas.length}</span>
             <span className="tarefas-barra-espaco" />
             {/* a lista em Excel (10/11/2026: "exportar tudo para excel"), como no Início do DP */}
-            <button type="button" className="icon-btn" title="Exportar a lista para o Excel (todos os parâmetros)" aria-label="Exportar a lista para o Excel"
+            <button type="button" className="icon-btn" title="Baixar a lista em Excel (todos os parâmetros)" aria-label="Baixar a lista em Excel"
               onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
               <LogoExcel />
             </button>
@@ -85,7 +85,7 @@ export function ConfiguracoesDoDp() {
                           <input type="text" inputMode="numeric" className="pessoal-select num" value={vm.naLinha(l.codigo).texto} placeholder="Digite o CNPJ ou CPF"
                             aria-label={'CNPJ ou CPF de ' + l.nomeNaTela} aria-invalid={!!vm.naLinha(l.codigo).erro || undefined} title={vm.naLinha(l.codigo).erro || 'Sem CNPJ/CPF no Cadastro e no Entregas: digite e tecle Enter'}
                             onChange={e => vm.mudarNaLinha(l.codigo, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') vm.gravarNaLinha(l.codigo); }} />
-                          {vm.naLinha(l.codigo).texto && <BotaoIcone icone="check" pequeno titulo="Gravar o CNPJ/CPF" onClick={() => vm.gravarNaLinha(l.codigo)} />}
+                          {vm.naLinha(l.codigo).texto && <BotaoIcone icone="check" pequeno titulo="Salvar o CNPJ/CPF" onClick={() => vm.gravarNaLinha(l.codigo)} />}
                         </span>
                       )}
                       {!l.documento && vm.naLinha(l.codigo).erro && <span className="feedback-erro dp-documento-erro">{vm.naLinha(l.codigo).erro}</span>}
@@ -127,7 +127,7 @@ export function ConfiguracoesDoDp() {
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <input type="text" inputMode="numeric" className="pessoal-select num" value={vm.documentoNovo.texto} placeholder="CNPJ ou CPF" aria-label="CNPJ ou CPF"
                         onChange={e => vm.mudarDocumentoNovo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') vm.gravarDocumento(); }} />
-                      <BotaoIcone icone="check" titulo="Gravar o CNPJ/CPF" onClick={vm.gravarDocumento} />
+                      <BotaoIcone icone="check" titulo="Salvar o CNPJ/CPF" onClick={vm.gravarDocumento} />
                     </span>
                   </Linha>
                   {vm.documentoNovo.erro && <span className="feedback-erro">{vm.documentoNovo.erro}</span>}

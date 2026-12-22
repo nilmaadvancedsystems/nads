@@ -74,7 +74,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
           <div className="fgts-resumo-topo">
             <div className="fgts-resumo-titulo">
               <h3>Rascunhos</h3>
-              <span className="hint">lançamentos começados à mão: ficam salvos enquanto você escreve e só entram no mês quando gravados</span>
+              <span className="hint">lançamentos começados à mão: ficam salvos enquanto você escreve e só entram no mês quando você clica em Salvar</span>
             </div>
           </div>
           <div className="table-wrap">
@@ -103,7 +103,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
         <div className="gh-blank">
           <Icone nome="fileUp" />
           <h4>Nenhum lançamento ainda</h4>
-          <p>Puxe as notas do mês do SIEG, faça um lançamento à mão ou importe o Relatório de Detalhamento de Produtos e o de CT-e (.xlsx). Os lançamentos ficam guardados no mês.</p>
+          <p>Puxe as notas do mês do SIEG, faça um lançamento à mão ou importe o Relatório de Detalhamento de Produtos e o de CT-e (.xlsx). Os lançamentos ficam salvos no mês.</p>
           <p className="cad-botoes">
             <CampoArquivos id="lcdpr-relatorios" aceitar={ACEITA} desabilitado={!vm.carregada || !!vm.lendo || !!vm.erro} onEscolher={fs => void vm.importar(fs)}
               rotulo={vm.lendo || (vm.carregada ? 'Escolher os relatórios do SIEG' : 'Carregando as regras…')} />
@@ -119,7 +119,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
               </div>
               <span className="fgts-robo-linha">
                 <span className={'bolinha-sit ' + (vm.revisar ? 'parada' : 'concluida')} aria-hidden="true" />
-                {vm.revisar ? <>Faltam <b>{vm.revisar}</b> para revisar antes de exportar</> : 'Tudo classificado: pode baixar a planilha'}
+                {vm.revisar ? <>Faltam <b>{vm.revisar}</b> para revisar antes de baixar</> : 'Tudo classificado: pode baixar a planilha'}
               </span>
               <button type="button" className={'btn ' + (vm.pronto ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.baixar()}>
                 <Icone nome="download" />Baixar planilha .xls

@@ -63,7 +63,7 @@ export function useCorrecaoGeral(codigo: number, competencia: string) {
       await alterdata.guardarCorrecao(codigo, competencia, nova);
       setDecisao({ chave, valor: nova, podeGuardar: true });
       return true;
-    } catch { toast('Não consegui guardar. Tente de novo.'); return false; } finally { setGuardando(false); }
+    } catch { toast('Não consegui salvar. Tente de novo.'); return false; } finally { setGuardando(false); }
   };
   const assinado = () => ({ por: alterdata.quem(), em: new Date().toISOString() });
 

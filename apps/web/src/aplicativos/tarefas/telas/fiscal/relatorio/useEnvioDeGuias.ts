@@ -360,7 +360,7 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
     async mudarVia(codigo: number, via: ViaDaGuia) {
       if (!atual) return;
       try { await repo.definirVias(atual.id, { ...atual.vias, [String(codigo)]: via }); }
-      catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); }
+      catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
     },
     /** o lote aberto recebe mais guias: lido e ainda não disparado (05/11/2026) */
     podeAdicionar,
@@ -416,7 +416,7 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
         ...(coluna != null ? { coluna } : {}),
       };
       try { await repo.escolher(atual.id, arquivo.id, escolha); }
-      catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); }
+      catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
     },
     async tirar(arquivo: GuiaDoLote, fora: boolean) {
       if (!atual) return;
@@ -445,7 +445,7 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
         texto: quando + (porEmail ? porEmail + (porEmail === 1 ? ' cliente recebe' : ' clientes recebem') + ' as guias no e-mail do cadastro. ' : '') +
           (impressos ? impressos + (impressos === 1 ? ' cliente vai' : ' clientes vão') + ' para a rota do Entregas, com as guias anexadas para imprimir. ' : '') +
           (noEcontador ? noEcontador + (noEcontador === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = eContador (as guias no Drive, para postar no eContador). ' : '') +
-          (noSci ? noSci + (noSci === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = SCI Report (as guias no Drive, para mandar pelo SCI Report). ' : '') +
+          (noSci ? noSci + (noSci === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = SCI Report (as guias no Drive, para enviar pelo SCI Report). ' : '') +
           (noZap ? noZap + (noZap === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = WhatsApp (a mensagem vai pelo "Abrir no WhatsApp" de cada um). ' : '') +
           'O robô grava cada guia na pasta do cliente no Drive e preenche o Relatório do regime de cada empresa (' +
           [...new Set(pendentes.map(g => t.grupoDoControle(g.grupo).rotulo))].join(' e ') + '): o valor de cada coluna e o Entregue (e-mail, com a data, impresso, eContador, SCI Report ou WhatsApp), só onde está em branco.' +

@@ -27,7 +27,7 @@ function Conteudo() {
             <Dica texto="Depois de uma correção no leitor de extratos, ela só chegava na empresa que alguém abria. Aqui, os extratos do Drive de todas as empresas são lidos de novo com o leitor de agora. A leitura nova não entra se perderia um mês ou se deixaria de fechar com o saldo do banco." />
           </h3>
         </div>
-        <p className="hint">Uma empresa por vez: baixa os PDFs do Drive, lê de novo e grava. Pode levar alguns minutos; deixe esta aba aberta até terminar.</p>
+        <p className="hint">Uma empresa por vez: baixa os PDFs do Drive, lê de novo e salva. Pode levar alguns minutos; deixe esta aba aberta até terminar.</p>
         {vm.semDrive && <Alerta titulo="Sem acesso ao Drive" texto="Entre com o login do Entregas (o mesmo do Buscar no Drive dos extratos) e volte aqui." />}
         <p>
           {vm.rodando

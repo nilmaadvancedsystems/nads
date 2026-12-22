@@ -7,7 +7,7 @@ export async function logoParaGravar(arquivo: File): Promise<{ logo: string } | 
   const antes = ac.erroDoArquivoDeLogo(arquivo.type, arquivo.size);
   if (antes) return { erro: antes };
   let bmp: ImageBitmap;
-  try { bmp = await createImageBitmap(arquivo); } catch { return { erro: 'Não consegui abrir esta imagem. Mande em PNG ou JPG.' }; }
+  try { bmp = await createImageBitmap(arquivo); } catch { return { erro: 'Não consegui abrir esta imagem. Envie em PNG ou JPG.' }; }
   try {
     const escala = Math.min(1, ac.LADO_DA_LOGO / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');

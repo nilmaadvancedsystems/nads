@@ -244,7 +244,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     const problema = d.problemaDoParecer(parecer, tarefa);
     if (problema) { toast(problema); return false; }
     setOcupado('parecer');
-    try { await repo.comentar(tarefa.id, parecer); setParecer(''); return true; } catch (e) { toast('Não gravei o parecer: ' + (e instanceof Error ? e.message : String(e))); return false; } finally { setOcupado(''); }
+    try { await repo.comentar(tarefa.id, parecer); setParecer(''); return true; } catch (e) { toast('Não salvei o parecer: ' + (e instanceof Error ? e.message : String(e))); return false; } finally { setOcupado(''); }
   }
 
   /** o sino (13/11/2026): quem delegou cobra uma atualização; quem faz responde */
@@ -272,9 +272,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   /** pergunta antes de largar o que mudou (e o parecer escrito); sem mudança, segue direto */
   async function largar(depois: () => void) {
     if (parecerEscrito && !mudou) {
-      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Gravar o parecer?', texto: 'O parecer que você escreveu ainda não foi gravado.',
+      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Salvar o parecer?', texto: 'O parecer que você escreveu ainda não foi salvo.',
         botoes: [{ rotulo: 'Continuar editando', valor: '', variante: 'btn-outline' }, { rotulo: 'Descartar', valor: 'descartar', variante: 'btn-outline' },
-          { rotulo: 'Gravar parecer', valor: 'gravar', variante: 'btn-primary' }] });
+          { rotulo: 'Salvar parecer', valor: 'gravar', variante: 'btn-primary' }] });
       if (!r || (r === 'gravar' && !(await gravarParecer()))) return;
     } else if ((mudou || parecerEscrito) && podeMudar) {
       const ok = await modal({ icone: 'alert', titulo: 'Descartar as mudanças?', texto: parecerEscrito ? 'O que você mudou nesta tarefa e o parecer não foram salvos.' : 'O que você mudou nesta tarefa não foi salvo.',
@@ -339,7 +339,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (descricao.length > d.MAIOR_DESCRICAO) { setErro('A observação não cabe na tarefa: encurte um pouco.'); return; }
       setR(x => ({ ...x, descricao }));
       try { await repo.salvar(tarefa.id, { descricao }); }
-      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não gravei a observação: ' + (e instanceof Error ? e.message : String(e))); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não salvei a observação: ' + (e instanceof Error ? e.message : String(e))); }
     },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
     maiorTitulo: d.MAIOR_TITULO,
@@ -449,7 +449,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
             toast('Contestado: volta para ' + tarefa.responsavel.nome + '.');
           }
           setErro('');
-        } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
+        } catch (e) { setErro('Não salvei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
       },
     },
     async fazerAcao(status: tarefas.delegadas.Status) {
@@ -460,7 +460,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         if (status === 'concluida') { if (!(await concluirComPergunta(tarefa, () => repo.salvar(tarefa.id, { status })))) return; }
         else await repo.salvar(tarefa.id, { status });
         if (status === 'concluida' && !mudou) voltar();
-      } catch (e) { setErro('Não gravei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
+      } catch (e) { setErro('Não salvei: ' + (e instanceof Error ? e.message : String(e))); } finally { setAgindo(false); }
     },
     agindo,
     equipe,
@@ -729,7 +729,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
         const problema = d.problemaDosDocumentos({ modo: modoDocs, clientes: r.clientes.length, pessoas: pessoasDocs.length, anexos: pendentes.length, links: linksPendentes.length, prazo: prazo || '' });
         if (problema) { setErro(problema); return; }
-        if (deTeste) { toast('Teste: nada foi gravado no banco.'); voltar(); return; }
+        if (deTeste) { toast('Teste: nada foi salvo no banco.'); voltar(); return; }
         const para = pessoasDocs.map(u => equipe.find(p => p.uid === u)).filter((p): p is (typeof equipe)[number] => !!p);
         const feitos: string[] = [];
         setOcupado('salvar');
@@ -790,7 +790,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
           }
           // sem mudança, só volta (nada a gravar nem a pôr no histórico)
           if (mudou) { await repo.salvar(tarefa.id, mudancas); toast(parecerEscrito ? 'Tarefa e parecer salvos.' : 'Tarefa salva.'); }
-          else if (parecerEscrito) toast('Parecer gravado.');
+          else if (parecerEscrito) toast('Parecer salvo.');
           voltar();
         }
       } catch (e) { setErro('Não salvei: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }

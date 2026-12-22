@@ -43,7 +43,7 @@ export function JanelaDosInsumos({ fechar }: { fechar: () => void }) {
         <footer className="registro-pe">
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={vm.salvando || !vm.carregada || !!vm.erro} onClick={() => void vm.salvar()}><Icone nome="check" />Gravar</button>
+          <button type="button" className="btn btn-primary" disabled={vm.salvando || !vm.carregada || !!vm.erro} onClick={() => void vm.salvar()}><Icone nome="check" />Salvar</button>
         </footer>
       </div>
     </div>

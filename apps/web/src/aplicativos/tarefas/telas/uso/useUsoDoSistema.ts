@@ -64,7 +64,7 @@ export function useUsoDoSistema() {
     coletando: ligado.ligado,
     async alternarColeta() {
       try { await repo.ligar(!ligado.ligado); toast(ligado.ligado ? 'A coleta do uso foi desligada.' : 'A coleta do uso foi ligada: grava a cada 5 minutos.'); }
-      catch (e) { toast('Não gravou: ' + (e instanceof Error ? e.message : String(e))); }
+      catch (e) { toast('Não salvou: ' + (e instanceof Error ? e.message : String(e))); }
     },
     /** a estimativa de gravações no banco por dia, para 10 pessoas (cada uma grava no máximo a cada 5 minutos) */
     estimativa: uso.gravacoesPorDia(10),

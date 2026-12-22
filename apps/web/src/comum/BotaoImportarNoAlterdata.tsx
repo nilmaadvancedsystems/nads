@@ -151,7 +151,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
       setEstado(null);
       setId(novo);
     } catch (e) {
-      aviso({ tom: 'erro', titulo: 'Não mandei ao robô', texto: (e as Error).message });
+      aviso({ tom: 'erro', titulo: 'Não enviei ao robô', texto: (e as Error).message });
     } finally { setMandando(false); }
   }
 

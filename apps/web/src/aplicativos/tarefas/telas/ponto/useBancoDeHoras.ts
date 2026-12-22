@@ -26,8 +26,8 @@ export function useBancoDeHoras() {
       emAberto.map(l => ({ ...l, liquidado: true, anotacao: [l.anotacao, 'Acertado em ' + p.dataBr(data) + (nota ? ': ' + nota : '')].filter(Boolean).join(' · ') })), [], sobre('zerou o saldo de ' + p.duracao(saldo))), 'Saldo zerado.'),
     async apagar(l: p.LancamentoDoBanco) {
       const daFolha = l.origem === 'extra' || l.origem === 'desconto';
-      if (!await vm.confirmar('Apagar o lançamento?', p.duracao(l.minutos) + ' de ' + p.dataBr(l.data) + (daFolha ? ' volta para a folha de ponto.' : ' sai do banco de horas.'), 'Apagar')) return;
-      await fazer(() => repo.salvarBanco([], [l.id], sobre('apagou ' + p.duracao(l.minutos) + ' de ' + p.dataBr(l.data))), 'Lançamento apagado.');
+      if (!await vm.confirmar('Excluir o lançamento?', p.duracao(l.minutos) + ' de ' + p.dataBr(l.data) + (daFolha ? ' volta para a folha de ponto.' : ' sai do banco de horas.'), 'Excluir')) return;
+      await fazer(() => repo.salvarBanco([], [l.id], sobre('excluiu ' + p.duracao(l.minutos) + ' de ' + p.dataBr(l.data))), 'Lançamento excluído.');
     },
   };
 }

@@ -64,7 +64,7 @@ function Recebidos({ vm }: { vm: Vm }) {
       </Barra>
       {vm.carregando ? <Esqueleto linhas={6} /> : !vm.linhas.length ? (
         <Vazio icone="caixaEntrada" titulo={vm.total ? 'Nada neste filtro' : 'Nenhum arquivo recebido ainda'}
-          texto={vm.total ? 'Troque o filtro ou a busca.' : 'Quando o cliente mandar um extrato, nota ou comprovante pela Área do Cliente, ele aparece aqui.'} />
+          texto={vm.total ? 'Troque o filtro ou a busca.' : 'Quando o cliente enviar um extrato, nota ou comprovante pela Área do Cliente, ele aparece aqui.'} />
       ) : (
         <GruposPorEmpresa grupos={vm.gruposRecebidos} titulo={['Arquivo', 'Tipo', 'Tamanho', 'Recebido']} linha={({ r, recusa, quando, quandoCompleto, tamanho, tipo: t }) => (
           <tr key={r.id} className="linha-abre" tabIndex={0} onClick={() => vm.abrir(r)} onKeyDown={e => { if (e.key === 'Enter') vm.abrir(r); }}>
@@ -87,7 +87,7 @@ function Enviados({ vm }: { vm: Vm }) {
     <>
       <Barra vm={vm} />
       {!vm.enviados.length ? (
-        <Vazio icone="upload" titulo="Você ainda não mandou nada ao cliente por aqui"
+        <Vazio icone="upload" titulo="Você ainda não enviou nada ao cliente por aqui"
           texto="O arquivo vai para a pasta ÁREA DO CLIENTE › DO ESCRITÓRIO da empresa e o cliente vê em Documentos › Do escritório, em até 30 minutos." />
       ) : (
         <GruposPorEmpresa grupos={vm.gruposEnviados} titulo={['Arquivo', 'Área', 'Situação', 'Quando']} linha={x => (
@@ -189,7 +189,7 @@ function JanelaDaRecusa({ vm }: { vm: Vm }) {
         <button type="button" className="btn btn-danger" onClick={() => void vm.recusa.confirmar()} disabled={vm.recusa.gravando}>{vm.recusa.gravando ? 'Recusando…' : 'Recusar'}</button>
         <button type="button" className="btn btn-outline" onClick={vm.recusa.fechar} disabled={vm.recusa.gravando}>Cancelar</button>
       </>}>
-      <p className="hint">O cliente vê o motivo na Área do Cliente, e o aviso “Falta mandar” volta para ele.</p>
+      <p className="hint">O cliente vê o motivo na Área do Cliente, e o aviso “Falta enviar” volta para ele.</p>
       <div className="chip-row">
         {vm.recusa.prontos.map(m => <button key={m} type="button" className={'chip-f' + (vm.recusa.motivo === m ? ' on' : '')} onClick={() => vm.recusa.setMotivo(m)}>{m}</button>)}
       </div>

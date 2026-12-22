@@ -143,7 +143,7 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
       <div className="banco-lista-topo">
         <h3>Lançamentos</h3>
         {itens.length > 0 && (
-          <button type="button" className="icon-btn cmc-excel" title="Exportar em Excel" aria-label="Exportar os lançamentos do mês em Excel"
+          <button type="button" className="icon-btn cmc-excel" title="Baixar em Excel" aria-label="Baixar os lançamentos do mês em Excel"
             onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, xlsx); }}>
             <LogoExcel />
           </button>

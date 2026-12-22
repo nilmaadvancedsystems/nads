@@ -96,7 +96,7 @@ export function ControleDoContabil() {
               <input type="text" value={f.busca} onChange={e => f.setBusca(e.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente (nome, código ou observação)"
                 onKeyDown={e => { if (e.key === 'Escape') f.setBusca(''); }} />
             </label>
-            <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel" disabled={!vm.linhas.length}
+            <button type="button" className="icon-btn" title="Baixar a tabela em Excel" aria-label="Baixar a tabela em Excel" disabled={!vm.linhas.length}
               onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
               <LogoExcel />
             </button>

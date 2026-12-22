@@ -43,9 +43,9 @@ export function Honorarios() {
         <span className="tarefas-barra-espaco" />
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         {/* o Exportar e o Reajustar num "Mais", como no Caixa: a barra não quebra (22/10/2026) */}
-        <MenuSuspenso rotulo="Mais" titulo="Exportar a planilha e reajustar os honorários" direita largura={240}
+        <MenuSuspenso rotulo="Mais" titulo="Baixar a planilha e reajustar os honorários" direita largura={240}
           itens={[
-            { rotulo: 'Exportar planilha', icone: 'download', desabilitado: !vm.valida, onClick: vm.exportar },
+            { rotulo: 'Baixar planilha', icone: 'download', desabilitado: !vm.valida, onClick: vm.exportar },
             { rotulo: 'Reajustar os honorários', icone: 'repeat', onClick: () => setReajustando(true) },
           ]} />
         <button type="button" className="btn btn-outline" onClick={() => vm.setGerenciando(true)}><Icone nome="briefcase" />Gerenciar clientes</button>

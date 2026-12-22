@@ -216,11 +216,11 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     },
     async apagarDados() {
       const sim = await retorno.modal({
-        icone: 'alert', titulo: 'Apagar os dados pessoais deste cliente?', texto: 'Telefone, e-mail, endereço e contatos saem do cadastro e o link do cliente para de funcionar. Não dá para desfazer.',
-        botoes: [{ rotulo: 'Apagar dados', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
+        icone: 'alert', titulo: 'Excluir os dados pessoais deste cliente?', texto: 'Telefone, e-mail, endereço e contatos saem do cadastro e o link do cliente para de funcionar. Não dá para desfazer.',
+        botoes: [{ rotulo: 'Excluir dados', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false }],
       });
       if (!sim) return;
-      try { await repo.apagarDadosPessoais(cliente); avisar('Dados pessoais apagados e link derrubado.'); janelas.fechar(); } catch (err) { avisar(textoDoErro(err, 'Não foi possível apagar.'), 'erro'); }
+      try { await repo.apagarDadosPessoais(cliente); avisar('Dados pessoais excluídos e link derrubado.'); janelas.fechar(); } catch (err) { avisar(textoDoErro(err, 'Não foi possível excluir.'), 'erro'); }
     },
     porId,
   };

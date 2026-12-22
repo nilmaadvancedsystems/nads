@@ -163,7 +163,7 @@ export function extratoDoMes(cliente: Pick<Cliente, 'nome' | 'documento' | 'codi
     + '<div style="text-align:right"><b>' + h(cliente.nome) + '</b><div class="m">' + h([cliente.documento, cliente.codigoOrigem ? 'cód. ' + cliente.codigoOrigem : ''].filter(Boolean).join(' · ')) + '</div>'
     + '<div class="m">Competência ' + h(entregas.rotuloDaCompetencia(comp)) + '</div></div></header>'
     + '<h2>O que entregamos a você</h2>' + (linhas ? '<table><thead><tr><th>Documentos</th><th>Situação</th><th>Quem recebeu</th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<p class="m">Nenhuma entrega registrada neste mês.</p>')
-    + '<div class="linha" style="margin-top:18px"><div class="bloco"><h2>O que você nos mandou</h2>'
+    + '<div class="linha" style="margin-top:18px"><div class="bloco"><h2>O que você nos enviou</h2>'
     + (recebidos.length ? '<ul>' + recebidos.map(t => '<li>' + h(t[1]) + '</li>').join('') + '</ul>' : '<p class="m">Nada registrado neste mês.</p>') + '</div>'
     + '<div class="bloco"><h2>O que ainda falta</h2>' + (faltando.length ? '<ul>' + faltando.map(t => '<li class="falta">' + h(t[1]) + '</li>').join('') + '</ul>' : '<p class="m">Nada — está tudo em dia.</p>') + '</div></div>'
     + '<footer>' + doMes.length + ' entrega(s), ' + entregues.length + ' confirmada(s)' + (total ? ' · total das guias ' + h(dinheiro(total)) : '') + (cobrancas ? ' · ' + cobrancas + ' cobrança(s) de documento neste mês' : '')

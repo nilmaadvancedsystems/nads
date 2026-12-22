@@ -23,7 +23,7 @@ function CartaoDownload({ titulo, resumo, rotuloXls, xls, csv, valores }: {
       {valores && <p className="hint" style={{ margin: '0 0 12px' }}>Bruto: <strong className="num">{cz.brl(valores.bruto)}</strong> · Taxas: <strong className="num">{cz.brl(valores.taxas)}</strong></p>}
       <div className="import-box-row">
         <button className="btn btn-primary" type="button" onClick={() => baixar(xls())}><Icone nome="download" />{rotuloXls}</button>
-        <button className="btn btn-outline" type="button" onClick={() => baixar(csv())}><Icone nome="download" />Exportar como CSV</button>
+        <button className="btn btn-outline" type="button" onClick={() => baixar(csv())}><Icone nome="download" />Baixar como CSV</button>
       </div>
     </div>
   );

@@ -131,7 +131,7 @@ export function useGuias(props: DaCasca) {
     vazio: aba === 'pagas' ? 'Nenhuma guia paga em ' + nomeDoMes + '.'
       : pagas.length ? 'As guias de ' + nomeDoMes + ' que já foram pagas estão na aba Pagas.'
         : mes < chaveDoMes(hoje) ? 'Nenhuma guia em ' + nomeDoMes + '.'
-          : 'Quando o escritório mandar uma guia de ' + nomeDoMes + ', ela aparece aqui.',
+          : 'Quando o escritório enviar uma guia de ' + nomeDoMes + ', ela aparece aqui.',
     calendario: { titulo: 'Agenda de ' + nomeDoMes, semanas, legenda: legendaDoCalendario(p.linha.marcas), mostra: p.linha.marcas.length > 0 },
     diaEscolhido: escolhido,
     /** escolhe o dia (o clique no calendário): destaca o que vence nele e abre a aba certa; no mesmo dia, solta */
@@ -144,7 +144,7 @@ export function useGuias(props: DaCasca) {
     /** "Já paguei: tirar da lista" (26/11/2026): confirma e a guia sai do "A pagar" neste aparelho */
     jaPaguei: marcarGuiaPaga ? (g: ac.GuiaDoCliente) => {
       const nome = ac.rotuloDaGuia(g);
-      void modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + formatos.reais(g.valor) + ' sai da lista de guias a pagar neste aparelho. Se quiser, mande o comprovante pelo "Já paguei: mandar o comprovante".',
+      void modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + formatos.reais(g.valor) + ' sai da lista de guias a pagar neste aparelho. Se quiser, envie o comprovante pelo "Já paguei: enviar o comprovante".',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] })
         .then(sim => { if (sim) { marcarGuiaPaga(g.id); toast(nome + ' saiu das guias a pagar.'); } });
     } : undefined,

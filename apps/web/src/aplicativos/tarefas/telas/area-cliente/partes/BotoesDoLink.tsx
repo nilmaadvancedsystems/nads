@@ -30,7 +30,7 @@ export function BotoesDoLink(p: BotoesDoLinkProps) {
         <span className="pedir-app"><LogoWhatsApp /></span>WhatsApp
       </button>
       <button type="button" className="btn btn-outline" disabled={p.ocupado} onClick={p.aoTrocar} title="Gerar outro link e desligar o antigo"><Icone nome="repeat" width={16} height={16} />Trocar</button>
-      <button type="button" className="btn btn-danger" disabled={p.ocupado} onClick={p.aoRevogar} title="Apagar o link: o cliente deixa de ver a área"><Icone nome="x" width={16} height={16} />Revogar</button>
+      <button type="button" className="btn btn-danger" disabled={p.ocupado} onClick={p.aoRevogar} title="Excluir o link: o cliente deixa de ver a área"><Icone nome="x" width={16} height={16} />Revogar</button>
     </span>
   );
 }

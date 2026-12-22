@@ -106,7 +106,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
           {doMenu.nova ? <ItemDoMenu icone="tique" onClick={fazer(() => vm.abrir(menu.id))}>Abrir e marcar como lida</ItemDoMenu> : <ItemDoMenu icone="naoLida" onClick={fazer(() => vm.marcarNaoLida(menu.id))}>Marcar como não lida</ItemDoMenu>}
           <ItemDoMenu icone="coracao" onClick={fazer(() => vm.favoritar(menu.id))}>{doMenu.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</ItemDoMenu>
           {vm.listas.map(l => <ItemDoMenu key={l.id} icone="enquete" onClick={fazer(() => vm.naLista(l.id, menu.id))}>{(l.conversas.includes(menu.id) ? 'Tirar de ' : 'Adicionar a ') + l.nome}</ItemDoMenu>)}
-          {vm.podeExcluir && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.excluir(menu.id))}>Apagar conversa</ItemDoMenu></>}
+          {vm.podeExcluir && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.excluir(menu.id))}>Excluir conversa</ItemDoMenu></>}
         </>)}</MenuNoPonteiro>
       )}
       {vm.temMais && !q && !escolher && <button type="button" className="zap-mais" onClick={vm.verMais}>Ver conversas mais antigas</button>}
@@ -162,7 +162,7 @@ function ItensDaMensagem({ m, vm, fazer }: { m: Mensagem; vm: VmDosClientes; faz
       <ItemDoMenu icone="fixar" onClick={fazer(() => vm.fixarMensagem(m.wid, !m.fixada))}>{m.fixada ? 'Desafixar' : 'Fixar'}</ItemDoMenu>
       <ItemDoMenu icone="estrela" onClick={fazer(() => vm.estrelar(m.wid))}>{m.estrela ? 'Desfavoritar' : 'Favoritar'}</ItemDoMenu>
       {m.podeEditar && <ItemDoMenu icone="lapis" onClick={fazer(() => vm.editar(m.wid, m.texto))}>Editar</ItemDoMenu>}
-      {m.minha && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.apagar(m.wid))}>Apagar</ItemDoMenu></>}
+      {m.minha && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.apagar(m.wid))}>Excluir</ItemDoMenu></>}
     </>
   );
 }
@@ -227,7 +227,7 @@ export function FormDoContato({ vm }: { vm: VmDosClientes }) {
         <label htmlFor={id + 'e'} className="zap-campo"><IconeDoZap nome="empresa" /><span><small>{c.empresas.length ? 'Adicionar outra empresa' : 'Empresa (se for cliente)'}</small>
           <input id={id + 'e'} type="text" autoComplete="off" placeholder="Nome ou código" value={c.busca} onChange={e => vm.mudarContato({ busca: e.target.value })} /></span></label>
         {c.achadas.map(e => <button key={e.codigo} type="button" className="zap-achada" onClick={() => vm.mudarContato({ empresas: [...c.empresas, e], busca: '' })}><span>{e.nome}</span><small>{e.codigo}</small></button>)}
-        {c.empresas.length > 0 && <p className="zap-dica">{c.empresas.length > 1 ? 'O autoatendimento pergunta de qual empresa é e pode mandar os documentos dela para este número.' : 'O autoatendimento pode mandar os documentos desta empresa para este número.'}</p>}
+        {c.empresas.length > 0 && <p className="zap-dica">{c.empresas.length > 1 ? 'O autoatendimento pergunta de qual empresa é e pode enviar os documentos dela para este número.' : 'O autoatendimento pode enviar os documentos desta empresa para este número.'}</p>}
         {c.erro && <p className="zap-arquivo-erro" role="alert">{c.erro}</p>}
         <button type="submit" className="zap-salvar" disabled={c.gravando}>{c.gravando ? 'Salvando…' : 'Salvar contato'}</button>
       </div>
@@ -274,8 +274,8 @@ function DadosDoContato({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
           <div className="zap-opcao"><IconeDoZap nome="sino" /><span>Silenciar notificações</span><Interruptor ligado={c.silenciada} onMudar={() => vm.silenciar()} rotulo="Silenciar notificações" /></div>
           <hr />
           <button type="button" className="zap-opcao" onClick={() => vm.favoritar()}><IconeDoZap nome="coracao" cheio={c.favorita} /><span>{c.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</span></button>
-          <button type="button" className="zap-opcao" onClick={vm.exportar}><IconeDoZap nome="baixar" /><span>Exportar conversa</span></button>
-          {vm.podeExcluir && <button type="button" className="zap-opcao zap-perigo" onClick={() => vm.excluir()}><IconeDoZap nome="lixeira" /><span>Apagar conversa</span></button>}
+          <button type="button" className="zap-opcao" onClick={vm.exportar}><IconeDoZap nome="baixar" /><span>Baixar conversa</span></button>
+          {vm.podeExcluir && <button type="button" className="zap-opcao zap-perigo" onClick={() => vm.excluir()}><IconeDoZap nome="lixeira" /><span>Excluir conversa</span></button>}
         </div>
       )}
     </div>
@@ -464,12 +464,12 @@ function ItensDaConversa({ vm, c, fazer }: { vm: VmDosClientes; c: Aberta; fazer
       <ItemDoMenu icone="fixar" onClick={fazer(vm.fixar)}>{c.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>
       <ItemDoMenu icone="arquivar" onClick={fazer(vm.arquivar)}>{c.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
       <ItemDoMenu icone="coracao" onClick={fazer(vm.favoritar)}>{c.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</ItemDoMenu>
-      <ItemDoMenu icone="baixar" onClick={fazer(vm.exportar)}>Exportar conversa</ItemDoMenu>
+      <ItemDoMenu icone="baixar" onClick={fazer(vm.exportar)}>Baixar conversa</ItemDoMenu>
       <ItemDoMenu icone="sair" onClick={fazer(vm.voltar)}>Fechar conversa</ItemDoMenu>
       {!c.grupo && !c.nova && <><hr />
         {c.registrada ? <ItemDoMenu icone="ia" onClick={fazer(vm.passarParaAIa)}>Passar para a IA</ItemDoMenu> : <ItemDoMenu icone="novoContato" onClick={fazer(vm.abrirContato)}>Registrar contato</ItemDoMenu>}
         {c.espera && <ItemDoMenu icone="tique" onClick={fazer(vm.dispensar)}>Não precisa responder</ItemDoMenu>}</>}
-      {vm.podeExcluir && !c.nova && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(vm.excluir)}>Apagar conversa</ItemDoMenu></>}
+      {vm.podeExcluir && !c.nova && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(vm.excluir)}>Excluir conversa</ItemDoMenu></>}
     </>
   );
 }

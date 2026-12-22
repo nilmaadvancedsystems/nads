@@ -87,7 +87,7 @@ export function HoleritesEPagamentos({ m: mesDeFora, soGrafico = false }: { m?: 
 
       <section className="card cart-cartao">
         <h3 className="cart-titulo">Pagamentos do escritório</h3>
-        {contas.carregada && !pags.length ? <Vazio compacto icone="dinheiro" titulo="Nenhum pagamento lançado para você" texto="O Financeiro liga as contas a pagar (salário, comissão…) à sua Carteira." /> : (
+        {contas.carregada && !pags.length ? <Vazio compacto icone="dinheiro" titulo="Nenhum pagamento lançado para você" texto="O Financeiro liga as contas a pagar (salário, comissão…) ao seu Ihul!" /> : (
           <div className="table-wrap">
             <table className="dp-tabela">
               <thead><tr><th>Vencimento</th><th>Pagamento</th><th className="num">Valor</th><th>Situação</th><th>Comprovante</th></tr></thead>

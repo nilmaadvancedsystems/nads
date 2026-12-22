@@ -95,7 +95,7 @@ export function DadosDeTesteDaCarteira() {
         // a comissão escondida (16/11/2026): você registra sem ver o valor; o "robô" daqui calcula num instante, com uma % de mentira
         { rotulo: 'Tudo, com a comissão escondida (você não vê o valor)', icone: 'lock', marcado: t.oculta, onClick: () => t.ligar(t.oculta ? false : 'oculta') },
         'separador',
-        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.comissoes, onClick: () => t.ligar(false) },
+        { rotulo: 'Excluir os dados de teste', icone: 'x', desabilitado: !t.comissoes, onClick: () => t.ligar(false) },
       ]} />
   );
 }

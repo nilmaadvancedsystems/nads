@@ -64,7 +64,7 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   }
   const erroAoMarcar = (e: unknown) => {
     const err = e as Error;
-    return new Error(/offline|unavailable|network/i.test(err.message) ? 'Sem internet: não foi gravado. Tente de novo.' : erroDe(err), { cause: e });
+    return new Error(/offline|unavailable|network/i.test(err.message) ? 'Sem internet: não foi salvo. Tente de novo.' : erroDe(err), { cause: e });
   };
   return {
     exemplos: false,

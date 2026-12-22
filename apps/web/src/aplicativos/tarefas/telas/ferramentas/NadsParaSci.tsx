@@ -71,7 +71,7 @@ function Balancete({ vm }: { vm: Vm }) {
           )}
           {vm.conferencia.length > 0 && (
             <>
-              <h4>O que o nads mandou × o movimento no SCI</h4>
+              <h4>O que o nads enviou × o movimento no SCI</h4>
               <div className="table-wrap table-compact">
                 <table>
                   <thead><tr><th>Conta</th><th>Nome</th><th className="num">nads D</th><th className="num">nads C</th><th className="num">SCI D</th><th className="num">SCI C</th><th>Situação</th></tr></thead>

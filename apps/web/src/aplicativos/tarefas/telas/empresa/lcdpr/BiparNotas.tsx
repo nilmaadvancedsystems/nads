@@ -13,7 +13,7 @@ function MontarPilha({ vm }: { vm: VmDeBipar }) {
   const p = usePilha(vm);
   return (
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); p.comecar(); }}>
-      <p className="hint">Separe as notas pagas no mesmo dia e pelo mesmo banco. Depois de começar, cada nota lida grava sozinha.</p>
+      <p className="hint">Separe as notas pagas no mesmo dia e pelo mesmo banco. Depois de começar, cada nota lida é salva sozinha.</p>
       <BancoEDia contas={vm.contas} p={p} />
       <div className="lcdpr-bipar-acoes">
         <button type="button" className="btn btn-outline" onClick={vm.desistirDaPilha}>Voltar</button>
@@ -45,7 +45,7 @@ export function NotaParaPagar({ vm, nota, diaSugerido, aMao, children }: { vm: V
       {p.erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{p.erro}</p>}
       <div className="lcdpr-bipar-acoes">
         <button type="button" className="btn btn-outline" disabled={p.gravando} onClick={vm.pular}>Pular</button>
-        <BotaoAcao type="submit" className="btn btn-primary" disabled={!p.pronto} carregando={p.gravando} textoCarregando="Gravando…">Gravar e próxima</BotaoAcao>
+        <BotaoAcao type="submit" className="btn btn-primary" disabled={!p.pronto} carregando={p.gravando} textoCarregando="Salvando…">Salvar e próxima</BotaoAcao>
       </div>
     </form>
   );
@@ -108,7 +108,7 @@ export function BiparNotas({ fechar }: { fechar: () => void }) {
                 <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{vm.naoAchou}</p>
                 <button type="button" className="btn btn-outline" onClick={vm.lerOutra}>Ler outra nota</button>
               </>
-            ) : (vm.procurando || vm.gravandoSozinha || vm.status) && <p className="hint" role="status">{vm.procurando ? 'Procurando a nota…' : vm.gravandoSozinha ? 'Gravando…' : vm.status}</p>}
+            ) : (vm.procurando || vm.gravandoSozinha || vm.status) && <p className="hint" role="status">{vm.procurando ? 'Procurando a nota…' : vm.gravandoSozinha ? 'Salvando…' : vm.status}</p>}
             {vm.escolher.length > 0 && <Lista titulo="Mais de uma nota com esse número. Qual é?" itens={vm.escolher} abrir={vm.abrir} />}
             <form className="lcdpr-bipar-numero" onSubmit={e => { e.preventDefault(); vm.procurarDigitado(); }}>
               <input type="text" inputMode="numeric" autoComplete="off" autoFocus={!vm.temCamera} aria-label="Número da nota" placeholder={vm.temCamera ? 'Ou digite o número da nota' : 'Número da nota ou leitor USB'}

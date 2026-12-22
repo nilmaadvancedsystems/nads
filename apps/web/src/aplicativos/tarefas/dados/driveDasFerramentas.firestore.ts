@@ -348,7 +348,7 @@ export function criarDriveFirestore(): cr.RepoDrive {
     /** O arquivo para o Claudio Secretario (enviosSecretario, em pedaços), como a Tarefas › Drive faz. */
     async enviarAoDrive(arquivo, destino) {
       const u = auth.currentUser;
-      if (!u) throw new Error('Entre com a conta do Entregas para mandar ao Drive.');
+      if (!u) throw new Error('Entre com a conta do Entregas para enviar ao Drive.');
       const problema = entregas.problemaDoArquivo({ nome: arquivo.nome, tamanho: arquivo.bytes.length });
       if (problema) throw new Error(arquivo.nome + ': ' + problema);
       const partes = entregas.partesDoArquivo(arquivo.bytes);
@@ -437,7 +437,7 @@ export function criarDriveFirestore(): cr.RepoDrive {
         const fim = setTimeout(() => { parar(); ok('na-fila'); }, 2 * ESPERA_DO_EMAIL_MS);
         const parar = onSnapshot(ref, d => {
           const s = d.data() || {};
-          if (s.status === 'processando') passo?.('o robô está mandando o WhatsApp');
+          if (s.status === 'processando') passo?.('o robô está enviando o WhatsApp');
           if (s.status === 'enviado') { clearTimeout(fim); parar(); ok('enviado'); }
           if (s.status === 'erro') { clearTimeout(fim); parar(); falha(new Error(String(s.erro || 'erro'))); }
         }, e => { clearTimeout(fim); falha(e); });

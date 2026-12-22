@@ -231,7 +231,7 @@ export function useLoteDoDp() {
       // a via é do cliente no mês: mudou só o tipo, ela fica
       if (arquivo.via && escolha.cliente === x.codigo && escolha.competencia === x.competencia) escolha.via = arquivo.via;
       try { await repo.escolher(atual.id, arquivo.id, escolha); }
-      catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); }
+      catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
     },
     async desfazerEscolha(arquivo: ArquivoDoLote) {
       if (!atual) return;

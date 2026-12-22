@@ -43,7 +43,7 @@ export function useConversaDoFeedback(id: string, lado: suporte.LadoDaConversa, 
     /** o banco não deixou ler (a conversa não está vazia: não deu para ver) */
     erroAoLer: lidas.erro || '',
     /** da mais velha para a mais nova; minha = do lado de quem está vendo (fica à direita) */
-    mensagens: lidas.lista.map(m => ({ id: m.id, minha: m.de === lado, nome: m.nome || (m.de === 'admin' ? 'Suporte' : 'Quem mandou'), texto: m.texto, quando: hora(m.em) })),
+    mensagens: lidas.lista.map(m => ({ id: m.id, minha: m.de === lado, nome: m.nome || (m.de === 'admin' ? 'Suporte' : 'Quem enviou'), texto: m.texto, quando: hora(m.em) })),
     texto, setTexto: (t: string) => { setTexto(t); if (erro) setErro(''); },
     enviando, erro,
     /** dá para escrever agora (resolvido, a conversa fica só para ler; quem mandou espera o admin começar) */

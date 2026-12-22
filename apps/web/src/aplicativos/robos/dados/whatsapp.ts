@@ -219,7 +219,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     async cobrar(d, por) {
       r.pedidoDeCobranca(d, { nome: por, email: '', uid: 'exemplo' });
       await esperar(800);
-      return 'cobrou Comprovante, Aplicação (exemplo: nada foi mandado)';
+      return 'cobrou Comprovante, Aplicação (exemplo: nada foi enviado)';
     },
     async simular(d, por) {
       r.pedidoDeSimulacao({ ...d, comAudio: !!d.audio }, { nome: por, email: '', uid: 'exemplo' });

@@ -119,7 +119,7 @@ export function useCadastrosLcdpr(listas: readonly lcdpr.ListaDoLcdpr[]) {
     },
 
     /** o aviso do Desfazer das remoções (somam enquanto ele está aberto) */
-    removidos: removidos.length ? (removidos.length === 1 ? 'Removido.' : removidos.length + ' itens removidos.') : '',
+    removidos: removidos.length ? (removidos.length === 1 ? 'Excluído.' : removidos.length + ' itens excluídos.') : '',
     async desfazerRemocoes() {
       let c = r.atual();
       // da mais nova para a mais antiga: cada posição foi medida depois das anteriores

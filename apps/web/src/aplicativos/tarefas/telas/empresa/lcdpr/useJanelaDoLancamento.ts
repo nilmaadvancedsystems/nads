@@ -38,7 +38,7 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
   const r = useRegrasDoLcdpr();
   const s = useSessaoDoLcdpr();
   const { modal, toast, aviso } = useRetorno();
-  const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg });
+  const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não salvou o mês do LCDPR', texto: msg });
   const existente = id === 'novo' ? null : s.lancamentos.find(x => x.id === id) || null;
   const [rascunho, setRascunho] = useState<lcdpr.RascunhoDoLancamento>(() => (existente ? lcdpr.rascunhoDoLancamento(existente) : { ...lcdpr.rascunhoNovo(r.config), ...inicial }));
   const [pesquisa, setPesquisa] = useState<{ campo: CampoDaPesquisa; termo: string } | null>(null);
@@ -86,7 +86,7 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
     if (branco && !jaSalvou.current) return;
     jaSalvou.current = true;
     const p = branco ? repoLcdpr.excluirRascunho(empresaDoRascunho, idDoRascunho) : repoLcdpr.salvarRascunho(empresaDoRascunho, idDoRascunho, x);
-    p.catch((e: Error) => falhou('Não guardou o rascunho: ' + e.message));
+    p.catch((e: Error) => falhou('Não salvou o rascunho: ' + e.message));
   };
   useEffect(() => {
     if (id !== 'novo') return;

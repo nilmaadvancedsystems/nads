@@ -299,7 +299,7 @@ export function criarArquivadorNovoMemoria(): RepoArquivadorNovo {
         if (n.tipo === 'abrir') {
           const ehTexto = /\.(xml|txt|ofx|csv)$/i.test(nome);
           const bytes = ehTexto ? new TextEncoder().encode('<?xml version="1.0"?>\n<!-- exemplo: o conteúdo de ' + nome + ' -->\n<nfeProc><NFe/></nfeProc>\n')
-            : pdfDeExemplo(['Exemplo: ' + nome, 'Este e o arquivo que esta em', 'NAO IDENTIFICADOS (dados de exemplo).', 'No banco, o robo do PC manda o arquivo de verdade.']);
+            : pdfDeExemplo(['Exemplo: ' + nome, 'Este e o arquivo que esta em', 'NAO IDENTIFICADOS (dados de exemplo).', 'No banco, o robo do PC envia o arquivo de verdade.']);
           conteudos.set(id, bytes);
           responder(id, { ...base, status: 'pronto', arquivo: { nome, mime: ehTexto ? 'text/xml' : 'application/pdf', tamanho: bytes.length, partes: 1 } });
           return;

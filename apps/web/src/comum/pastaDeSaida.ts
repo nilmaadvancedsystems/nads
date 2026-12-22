@@ -107,7 +107,7 @@ export function criarPastaDeSaida(o: { chave: string; baixar: BaixarBytes; escol
   }
 
   async function escolher() {
-    if (!escolherNoNavegador) throw new Error('Este navegador não grava direto numa pasta: use o Chrome ou o Edge no computador.');
+    if (!escolherNoNavegador) throw new Error('Este navegador não salva direto numa pasta: use o Chrome ou o Edge no computador.');
     let p: PastaDoComputador;
     try { p = await escolherNoNavegador({ id: 'nads-' + o.chave, mode: 'readwrite' }); } catch (err) {
       if (cancelou(err)) return null;
@@ -133,7 +133,7 @@ export function criarPastaDeSaida(o: { chave: string; baixar: BaixarBytes; escol
       let permissao = await p.queryPermission(PERMISSAO);
       // o clique de exportar é o gesto da pessoa: o navegador pode perguntar aqui
       if (permissao === 'prompt') permissao = await p.requestPermission(PERMISSAO);
-      if (permissao !== 'granted') return baixar('O navegador não deu permissão para gravar na pasta ' + p.name + ': o arquivo foi baixado.');
+      if (permissao !== 'granted') return baixar('O navegador não deu permissão para salvar na pasta ' + p.name + ': o arquivo foi baixado.');
       const arquivo = await p.getFileHandle(nome, { create: true });
       const gravador = await arquivo.createWritable();
       try {
@@ -145,7 +145,7 @@ export function criarPastaDeSaida(o: { chave: string; baixar: BaixarBytes; escol
       }
       return { onde: 'pasta', caminho: p.name + '/' + nome };
     } catch (err) {
-      return baixar('Não deu para gravar na pasta ' + p.name + ' (' + mensagem(err) + '): o arquivo foi baixado.');
+      return baixar('Não deu para salvar na pasta ' + p.name + ' (' + mensagem(err) + '): o arquivo foi baixado.');
     }
   }
 

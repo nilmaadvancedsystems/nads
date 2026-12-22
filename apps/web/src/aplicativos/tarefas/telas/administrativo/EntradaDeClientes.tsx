@@ -49,7 +49,7 @@ function Ficha({ vm, x }: { vm: Vm; x: Aberta }) {
         <div className="registro-props">
           <Propriedade icone="usuario" rotulo="Nome">{texto('contato', 'Nome de quem procurou', 'Quem veio conversar')}</Propriedade>
           <Propriedade icone="telefone" rotulo="Telefone">{texto('telefone', 'Telefone', '(38) 9 0000-0000')}</Propriedade>
-          <Propriedade icone="envelope" rotulo="E-mail">{texto('email', 'E-mail', 'para mandar o orçamento')}</Propriedade>
+          <Propriedade icone="envelope" rotulo="E-mail">{texto('email', 'E-mail', 'para enviar o orçamento')}</Propriedade>
           <Propriedade icone="lampada" rotulo="O que procura"><Escolha valor={f.motivo} opcoes={e.MOTIVOS} mudar={v => vm.mudarFicha({ motivo: v })} titulo="O que o cliente procura" /></Propriedade>
         </div>
       </Cartao>
@@ -157,12 +157,12 @@ function Orcamento({ vm, x }: { vm: Vm; x: Aberta }) {
         {vm.problemaDoOrcamento && <span className="hint"><Icone nome="alert" width={14} height={14} /> {vm.problemaDoOrcamento}</span>}
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-outline" disabled={!!vm.problemaDoOrcamento} onClick={() => void vm.baixarPdf()}><Icone nome="fileDown" />Baixar o PDF</button>
-        {x.etapa === 'orcamento' && <button type="button" className="btn btn-outline" disabled={!!vm.problemaDoOrcamento} onClick={vm.marcarEnviado} title="Já mandei por outro caminho (WhatsApp, em mãos)"><Icone nome="check" />Já mandei</button>}
+        {x.etapa === 'orcamento' && <button type="button" className="btn btn-outline" disabled={!!vm.problemaDoOrcamento} onClick={vm.marcarEnviado} title="Já enviei por outro caminho (WhatsApp, em mãos)"><Icone nome="check" />Já enviei</button>}
         {!travado && <button type="button" className="btn btn-primary" disabled={!!vm.problemaDoOrcamento || !x.ficha.email.trim()} title={x.ficha.email.trim() ? 'Baixa o PDF e abre o e-mail pronto' : 'Ponha o e-mail do cliente na ficha'} onClick={() => void vm.enviarPorEmail()}><Icone nome="envelope" />Enviar por e-mail</button>}
       </div>
       {x.etapa === 'aguardando' && (
         <Cartao titulo="A resposta do cliente">
-          <p className="hint">Mandado em {x.enviadoEm ? new Date(x.enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}.</p>
+          <p className="hint">Enviado em {x.enviadoEm ? new Date(x.enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}.</p>
           <div className="adm-resposta">
             <input type="text" value={obs} placeholder="Observação (opcional): o que o cliente disse" aria-label="Observação da resposta" onChange={ev => setObs(ev.target.value)} />
             <button type="button" className="btn btn-outline" onClick={() => vm.resposta(false, obs)}><Icone nome="x" />Não fechou</button>

@@ -331,7 +331,7 @@ export function Executor() {
               ...(opcoesDeTeste.length ? opcoesDeTeste : [{ rotulo: 'Nada para importar nesta tela', icone: 'zap' as NomeIcone, desabilitado: true, onClick: () => {} }]),
               'separador' as const,
               // recomeçar a rotina do zero (Vitor, 06/10/2026: "uma função de apagar início no raio")
-              { rotulo: 'Apagar início (recomeçar a rotina)', icone: 'repeat' as NomeIcone, perigo: true, onClick: () => { void vm.apagarInicio(); } },
+              { rotulo: 'Excluir início (recomeçar a rotina)', icone: 'repeat' as NomeIcone, perigo: true, onClick: () => { void vm.apagarInicio(); } },
             ]} />
         )}
       </nav>

@@ -30,7 +30,7 @@ export function useLoteParado(
     parado: lote && fase ? { fase, texto: fraseDoLoteParado(fase, chegaram, lote.total, de), chegaram: fase === 'envio' ? chegaram : 0 } : null,
     /** o lote ainda está subindo: por esta página (não feche) ou por outra; '' fora do envio */
     envio: !lote || lote.status !== 'enviando' || fase ? '' : enviandoAqui
-      ? 'Mandando ' + nome + ' deste computador. Não feche nem recarregue a página' + (semMudancaMs >= 60 * 1000 ? ': a conexão com o banco está demorando, e ' + nome + ' ainda estão só aqui.' : ' até terminar.')
+      ? 'Enviando ' + nome + ' deste computador. Não feche nem recarregue a página' + (semMudancaMs >= 60 * 1000 ? ': a conexão com o banco está demorando, e ' + nome + ' ainda estão só aqui.' : ' até terminar.')
       : (de === 'guias' ? 'As guias ainda estão subindo' : 'Os arquivos ainda estão subindo') + ' (por outra aba ou computador). O robô só começa quando ' + (de === 'guias' ? 'todas' : 'todos') + ' chegarem.',
     /** só a leitura que deu erro; depois de um disparo, reler poderia mandar de novo a quem já recebeu */
     podeLerDeNovo: !!lote && lote.status === 'erro' && !lote.disparadoPor && chegaram > 0,

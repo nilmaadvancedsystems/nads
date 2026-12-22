@@ -148,7 +148,7 @@ function Entregas({ vm }: { vm: Vm }) {
             <b>{g.rotulo}</b>
             {g.competencia !== 'sem competência' && <>
               <button type="button" className="btn btn-ghost" title="Documento do mês pra imprimir ou salvar em PDF" onClick={() => void vm.protocolo(g.competencia)}><Icone nome="printer" />Protocolo</button>
-              <button type="button" className="btn btn-ghost" title="O que entregamos e o que o cliente mandou no mês" onClick={() => void vm.extrato(g.competencia)}><Icone nome="checklist" />Extrato</button>
+              <button type="button" className="btn btn-ghost" title="O que entregamos e o que o cliente enviou no mês" onClick={() => void vm.extrato(g.competencia)}><Icone nome="checklist" />Extrato</button>
             </>}
             <span className="tarefas-barra-espaco" /><span className="fraco num">{g.resumo}</span>
           </div>
@@ -243,10 +243,10 @@ function Acoes({ vm }: { vm: Vm }) {
       <ConfigLinha titulo="Corrigir localização">{acao('Corrigir', vm.corrigirLocal)}</ConfigLinha>
       <ConfigLinha titulo="Aglutinar com outra empresa">{acao('Aglutinar', vm.aglutinar)}</ConfigLinha>
       <ConfigLinha titulo="Copiar dados">{acao('Copiar', () => void vm.copiarDados())}</ConfigLinha>
-      {vm.total > 0 && <ConfigLinha titulo="Exportar histórico">{acao('Exportar', vm.exportarHistorico)}</ConfigLinha>}
+      {vm.total > 0 && <ConfigLinha titulo="Baixar histórico">{acao('Baixar', vm.exportarHistorico)}</ConfigLinha>}
       {vm.admin && <ConfigLinha titulo={vm.cliente.ativo ? 'Desativar cliente' : 'Reativar cliente'} descricao={vm.cliente.ativo ? 'Sai das listas e da rota. O histórico fica guardado.' : undefined}>{acao(vm.cliente.ativo ? 'Desativar' : 'Reativar', () => void vm.ativar())}</ConfigLinha>}
       {vm.admin && <ConfigLinha titulo="Levar os dados (LGPD)">{acao('Baixar', () => void vm.levarDados())}</ConfigLinha>}
-      {vm.admin && <ConfigLinha titulo="Apagar dados pessoais" descricao="Tira telefone, e-mail, endereço e contatos, e desliga o link do cliente.">{acao('Apagar', () => void vm.apagarDados(), true)}</ConfigLinha>}
+      {vm.admin && <ConfigLinha titulo="Excluir dados pessoais" descricao="Tira telefone, e-mail, endereço e contatos, e desliga o link do cliente.">{acao('Excluir', () => void vm.apagarDados(), true)}</ConfigLinha>}
     </ConfigSecao>
   );
 }

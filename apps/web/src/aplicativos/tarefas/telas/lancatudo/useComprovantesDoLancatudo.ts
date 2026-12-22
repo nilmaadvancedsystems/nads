@@ -70,7 +70,7 @@ export function foraDoMes(cs: readonly Pick<lt.ComprovanteDoLancatudo, 'nome' | 
 }
 const dataBR = (d: string) => d.split('-').reverse().join('/');
 const avisoDeForaDoMes = (g: { quantos: number; de: string; ate: string }, competencia: string) =>
-  (g.quantos === 1 ? '1 comprovante é' : g.quantos + ' comprovantes são') + ' de fora de ' + rotuloDoMes(competencia).toLowerCase() + ' (' + (g.de === g.ate ? dataBR(g.de) : dataBR(g.de) + ' a ' + dataBR(g.ate)) + '): foram gravados aqui; na lista, o levar os põe no mês certo quando o extrato de lá já chegou.';
+  (g.quantos === 1 ? '1 comprovante é' : g.quantos + ' comprovantes são') + ' de fora de ' + rotuloDoMes(competencia).toLowerCase() + ' (' + (g.de === g.ate ? dataBR(g.de) : dataBR(g.de) + ' a ' + dataBR(g.ate)) + '): foram salvos aqui; na lista, o levar os põe no mês certo quando o extrato de lá já chegou.';
 
 export interface ResumoDaLeitura { lidos: number; jaEstavam: number; erros: { nome: string; erro: string }[] }
 
@@ -142,9 +142,9 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     if (!novos.length) return true;
     const agora = atual.current;
     const nome = novos.length === 1 ? '1 comprovante lido' : novos.length + ' comprovantes lidos';
-    const antes = r.lidos || r.jaEstavam ? ' (os lidos antes ficaram gravados)' : '';
-    if (agora.competencia !== alvo.competencia || agora.banco.id !== alvo.banco) { r.erros.push({ nome, erro: 'O mês ou o banco da tela mudou durante a leitura: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
-    if (!agora.pronto) { r.erros.push({ nome, erro: 'O mês ainda não tinha carregado: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
+    const antes = r.lidos || r.jaEstavam ? ' (os lidos antes ficaram salvos)' : '';
+    if (agora.competencia !== alvo.competencia || agora.banco.id !== alvo.banco) { r.erros.push({ nome, erro: 'O mês ou o banco da tela mudou durante a leitura: estes não foram salvos' + antes + '. Importe de novo.' }); return false; }
+    if (!agora.pronto) { r.erros.push({ nome, erro: 'O mês ainda não tinha carregado: estes não foram salvos' + antes + '. Importe de novo.' }); return false; }
     // 18/12/2026: o que já foi levado daqui para outro mês ou banco não entra de novo
     const levados = novos.map(c => ({ c, para: agora.lugar.levadoDaqui(c) })).filter(x => x.para);
     for (const x of levados) r.erros.push({ nome: x.c.nome, erro: 'já foi levado para ' + x.para });

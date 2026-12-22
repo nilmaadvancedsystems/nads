@@ -70,7 +70,7 @@ export function Mandei({ pagina }: { pagina: 'meus' | 'central' }) {
         <table className="table-compact">
           <thead>
             <tr>
-              <th>Ticket</th><th>Empresa</th><th>Para</th>{pagina === 'central' && <th>Quem mandou</th>}
+              <th>Ticket</th><th>Empresa</th><th>Para</th>{pagina === 'central' && <th>Quem enviou</th>}
               <th>Enviado</th><th>Aberto</th><th>Respondido</th><th className="num">Arquivos</th><th>Vence</th><th>Situação</th>
             </tr>
           </thead>
@@ -118,7 +118,7 @@ function Detalhe({ vm }: { vm: VM }) {
       </div>
       <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <p className="hint" style={{ margin: 0 }}>
-          Para {d.para} · mandado por {d.por} em {d.criado} · {d.origem} · <span className={SELO[d.situacao]}>{d.rotulo}</span>
+          Para {d.para} · enviado por {d.por} em {d.criado} · {d.origem} · <span className={SELO[d.situacao]}>{d.rotulo}</span>
         </p>
         {d.situacao === 'ligar' && <Alerta titulo="Ligue para o cliente" texto="O 2º link venceu sem nenhum arquivo." />}
         <div className="table-wrap">
@@ -173,10 +173,10 @@ function Detalhe({ vm }: { vm: VM }) {
           <div>
             <h4 style={{ margin: '0 0 8px' }}>Notas internas</h4>
             <div className="field" style={{ margin: 0 }}>
-              <textarea rows={2} value={vm.nota} placeholder="Ex.: liguei, vai mandar amanhã (o cliente não vê)" aria-label="Nota interna" onChange={e => vm.setNota(e.target.value)} />
+              <textarea rows={2} value={vm.nota} placeholder="Ex.: liguei, vai enviar amanhã (o cliente não vê)" aria-label="Nota interna" onChange={e => vm.setNota(e.target.value)} />
             </div>
             <div className="btn-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
-              <button type="button" className="btn" disabled={!vm.nota.trim() || vm.guardandoNota} onClick={vm.guardarNota}>Guardar nota</button>
+              <button type="button" className="btn" disabled={!vm.nota.trim() || vm.guardandoNota} onClick={vm.guardarNota}>Salvar nota</button>
             </div>
             {d.notas.map(n => <p key={n.id} className="hint" style={{ margin: '8px 0 0' }}><b>{n.por}</b> · {n.em}<br />{n.texto}</p>)}
           </div>

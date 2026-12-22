@@ -50,10 +50,10 @@ export function JanelaDoDigitado({ codigo, ano, empresa, doAlterdata, fechar }: 
           </div>
         </div>
         <footer className="registro-pe">
-          {vm.por && <span className="hint">Última gravação: {vm.por}</span>}
+          {vm.por && <span className="hint">Último salvamento: {vm.por}</span>}
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={!vm.podeGravar} onClick={() => void vm.gravar()}><Icone nome="check" />Gravar</button>
+          <button type="button" className="btn btn-primary" disabled={!vm.podeGravar} onClick={() => void vm.gravar()}><Icone nome="check" />Salvar</button>
         </footer>
       </div>
     </div>

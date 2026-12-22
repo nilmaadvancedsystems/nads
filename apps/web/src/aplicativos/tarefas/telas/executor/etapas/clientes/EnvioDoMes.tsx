@@ -9,8 +9,8 @@ export function BotaoDoEnvio({ envio }: { envio: EnvioDoMesVM }) {
   const para = [envio.contato.email, envio.contato.whatsapp && 'o WhatsApp ' + envio.contato.whatsapp].filter(Boolean).join(' e ');
   return (
     <button type="button" className="btn btn-primary" disabled={envio.faltaNoCadastro.length > 0 || envio.jaMandado || envio.mandando} onClick={() => void envio.mandar()}
-      title={envio.faltaNoCadastro.length ? 'Falta no Cadastro da empresa: ' + envio.faltaNoCadastro.join(' e ') : 'Mandar para ' + para}>
-      <Icone nome={envio.jaMandado ? 'check' : 'caixaEntrada'} />{envio.jaMandado ? 'Mandado pelo Mandei' : 'Mandar pelo Mandei'}
+      title={envio.faltaNoCadastro.length ? 'Falta no Cadastro da empresa: ' + envio.faltaNoCadastro.join(' e ') : 'Enviar para ' + para}>
+      <Icone nome={envio.jaMandado ? 'check' : 'caixaEntrada'} />{envio.jaMandado ? 'Enviado pelo Mandei' : 'Enviar pelo Mandei'}
     </button>
   );
 }
@@ -20,7 +20,7 @@ export function EnvioDoMes({ envio }: { envio: EnvioDoMesVM }) {
   return (
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        Clientes e Fornecedores vão juntos, num ticket só. {envio.faltaMandar > 0 && envio.questoes.some(q => q.jaFoi) ? 'O que já foi mandado não vai de novo.' : ''}
+        Clientes e Fornecedores vão juntos, num ticket só. {envio.faltaMandar > 0 && envio.questoes.some(q => q.jaFoi) ? 'O que já foi enviado não vai de novo.' : ''}
       </p>
       <div className="table-wrap">
         <table className="table-compact">
@@ -30,7 +30,7 @@ export function EnvioDoMes({ envio }: { envio: EnvioDoMesVM }) {
               <tr key={q.id}>
                 <td>{q.lado}</td><td>{q.codigo}</td><td className="wrap">{q.nome}</td><td className="num">{q.valor}</td>
                 <td className="wrap">{q.notas || '—'}</td><td className="wrap">{q.perguntar || '—'}</td>
-                <td><span className={'badge ' + (q.jaFoi ? 'badge-ok' : 'badge-warn')}>{q.jaFoi ? 'Mandado' : 'Falta mandar'}</span></td>
+                <td><span className={'badge ' + (q.jaFoi ? 'badge-ok' : 'badge-warn')}>{q.jaFoi ? 'Enviado' : 'Falta enviar'}</span></td>
               </tr>
             ))}
           </tbody>
@@ -38,8 +38,8 @@ export function EnvioDoMes({ envio }: { envio: EnvioDoMesVM }) {
       </div>
       {/* sem o e-mail ou o WhatsApp no Cadastro, o Mandar fica travado */}
       {envio.faltaNoCadastro.length > 0
-        ? <p className="hint" style={{ marginTop: 12 }}>Para mandar pelo Mandei, cadastre {envio.faltaNoCadastro.join(' e ')} da empresa em Cadastro › Empresa.</p>
-        : <p className="hint" style={{ marginTop: 12 }}>O Mandei manda para {[envio.contato.email, envio.contato.whatsapp && 'o WhatsApp ' + envio.contato.whatsapp].filter(Boolean).join(' e ')}. A resposta chega em Área do Cliente › Meus tickets.</p>}
+        ? <p className="hint" style={{ marginTop: 12 }}>Para enviar pelo Mandei, cadastre {envio.faltaNoCadastro.join(' e ')} da empresa em Cadastro › Empresa.</p>
+        : <p className="hint" style={{ marginTop: 12 }}>O Mandei envia para {[envio.contato.email, envio.contato.whatsapp && 'o WhatsApp ' + envio.contato.whatsapp].filter(Boolean).join(' e ')}. A resposta chega em Área do Cliente › Meus tickets.</p>}
     </>
   );
 }

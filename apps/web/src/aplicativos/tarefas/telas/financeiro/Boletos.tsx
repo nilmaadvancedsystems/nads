@@ -70,7 +70,7 @@ export function Boletos() {
         </label>
         <span className="tarefas-barra-espaco" />
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
-        {vm.lendo && <span className="fraco">{vm.lendo.gravando ? 'Gravando' : 'Lendo'} {vm.lendo.feitos} de {vm.lendo.total}…</span>}
+        {vm.lendo && <span className="fraco">{vm.lendo.gravando ? 'Salvando' : 'Lendo'} {vm.lendo.feitos} de {vm.lendo.total}…</span>}
         {/* os que subiram sem cliente: lê o PDF de novo e acha pelo CNPJ, pelo código no nome do arquivo ou pelo sacado (10/11/2026) */}
         {vm.quantosSemCliente > 0 && (
           <BotaoAcao className="btn btn-outline" carregando={!!vm.achando} textoCarregando={vm.achando ? `Achando ${vm.achando.feitos} de ${vm.achando.total}…` : 'Achando…'}
@@ -124,7 +124,7 @@ export function Boletos() {
       {!vm.carregando && !vm.temLinhas ? (
         <div className="card">
           <Vazio icone="recibo" titulo={'Nenhum boleto de ' + financeiro.competenciaBr(vm.competencia)}>
-            <CampoArquivos id="boletos-subir" aceitar=".pdf" rotulo={vm.lendo ? `${vm.lendo.gravando ? 'Gravando' : 'Lendo'} ${vm.lendo.feitos} de ${vm.lendo.total}…` : 'Escolher os boletos (PDF)'} desabilitado={!!vm.lendo} onEscolher={fs => void vm.subir(fs)} />
+            <CampoArquivos id="boletos-subir" aceitar=".pdf" rotulo={vm.lendo ? `${vm.lendo.gravando ? 'Salvando' : 'Lendo'} ${vm.lendo.feitos} de ${vm.lendo.total}…` : 'Escolher os boletos (PDF)'} desabilitado={!!vm.lendo} onEscolher={fs => void vm.subir(fs)} />
           </Vazio>
         </div>
       ) : !vm.carregando && !vm.linhas.length ? (
@@ -136,7 +136,7 @@ export function Boletos() {
           <table className="dp-tabela fgts-tabela">
             <thead>
               <tr>
-                <th className="fgts-marca"><input type="checkbox" checked={vm.todasMarcadas} onChange={e => vm.marcarTodas(e.target.checked)} aria-label="Marcar todos da tela" title="Marcar todos da tela (menos os que o robô está mandando)" /></th>
+                <th className="fgts-marca"><input type="checkbox" checked={vm.todasMarcadas} onChange={e => vm.marcarTodas(e.target.checked)} aria-label="Marcar todos da tela" title="Marcar todos da tela (menos os que o robô está enviando)" /></th>
                 <th>Cód.</th><th>Cliente</th><th className="fin-direita">Valor</th><th>Vencimento</th><th>Para</th><th>Situação</th><th />
               </tr>
             </thead>

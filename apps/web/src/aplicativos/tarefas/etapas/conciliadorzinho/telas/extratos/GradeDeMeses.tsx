@@ -13,7 +13,7 @@ function Celula({ situacao, titulo, dica, aceitar, formatos, onArquivos, onExclu
 }) {
   const id = useId();
   if (situacao === 'lendo') return <span className="icon-btn icon-btn-sm imp-btn" title={'Lendo ' + titulo}><span className="btn-spinner" /></span>;
-  if (situacao === 'subindo') return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Mandando para o Drive: ' + dica}><span className="btn-spinner" /></span>;
+  if (situacao === 'subindo') return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Enviando para o Drive: ' + dica}><span className="btn-spinner" /></span>;
   if (situacao === 'feito' || situacao === 'drive') {
     return (
       <button type="button" className={'icon-btn icon-btn-sm imp-btn imp-feito' + (situacao === 'drive' ? ' imp-feito-drive' : '')} onClick={onExcluir}

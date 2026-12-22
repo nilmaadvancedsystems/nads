@@ -45,7 +45,7 @@ export function CriarSenha() {
               </label>
               <p className="cli-entrar-dica">Pelo menos 8 caracteres, com letras e números.</p>
               {vm.erro && <p className="cli-erro" role="alert">{vm.erro}</p>}
-              <button type="submit" className="btn btn-primary" disabled={vm.gravando}>{vm.gravando ? 'Gravando…' : 'Gravar a senha e entrar'}</button>
+              <button type="submit" className="btn btn-primary" disabled={vm.gravando}>{vm.gravando ? 'Salvando…' : 'Salvar a senha e entrar'}</button>
             </form>
           </>
         )}

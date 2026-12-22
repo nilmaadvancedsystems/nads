@@ -37,7 +37,7 @@ export function ListaDoZap({ vm, id, fechar }: { vm: VmDosClientes; /** '' = lis
           ))}
         </div>
         <footer>
-          {atual && <button type="button" className="zap-cancelar zap-perigo" onClick={() => { void vm.apagarLista(id).then(ok => { if (ok) fechar(); }); }}>Apagar lista</button>}
+          {atual && <button type="button" className="zap-cancelar zap-perigo" onClick={() => { void vm.apagarLista(id).then(ok => { if (ok) fechar(); }); }}>Excluir lista</button>}
           <button type="submit" className="zap-salvar" disabled={!nome.trim()}>Salvar</button>
         </footer>
       </form>

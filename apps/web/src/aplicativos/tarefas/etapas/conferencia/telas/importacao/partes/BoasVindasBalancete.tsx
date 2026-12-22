@@ -7,8 +7,8 @@ export function BoasVindasBalancete({ autoLimpar, onResponder }: { autoLimpar: b
       <p className="welcome-banner-kicker">Bem-vindo</p>
       <h3>Antes de continuar, importe o balancete mais atualizado desta empresa.</h3>
       {autoLimpar
-        ? <p>O balancete é apagado automaticamente sempre que alguém sai da empresa, esse sistema serve para que toda conferência fique atualizada.</p>
-        : <p>A função que apaga o balancete quando alguém sai da empresa está desligada. Ligada, ela serve para que toda conferência fique atualizada.</p>}
+        ? <p>O balancete é excluído automaticamente sempre que alguém sai da empresa, esse sistema serve para que toda conferência fique atualizada.</p>
+        : <p>A função que exclui o balancete quando alguém sai da empresa está desligada. Ligada, ela serve para que toda conferência fique atualizada.</p>}
       <div className="welcome-banner-opcao">
         <span>{autoLimpar ? 'Quer deixar essa função ativada?' : 'Quer ativar essa função?'}</span>
         <span style={{ display: 'inline-flex', gap: 8 }}>
@@ -17,7 +17,7 @@ export function BoasVindasBalancete({ autoLimpar, onResponder }: { autoLimpar: b
         </span>
       </div>
       <div className="welcome-banner-mantido">
-        <Icone nome="checkCircle" /><span>O CFOP/Conta vinculado e os lançamentos automáticos já configurados <b>continuam guardados!</b></span>
+        <Icone nome="checkCircle" /><span>O CFOP/Conta vinculado e os lançamentos automáticos já configurados <b>continuam salvos!</b></span>
       </div>
     </div>
   );

@@ -194,7 +194,7 @@ export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca 
       {lista !== null && <ListaDoZap vm={zap} id={lista} fechar={fecharLista} />}
       {menuDaLista && <MenuNoPonteiro ponto={menuDaLista} fechar={fecharMenuDaLista}>{fazer => (<>
         <ItemDoMenu icone="lapis" onClick={fazer(() => setLista(menuDaLista.id))}>Editar lista</ItemDoMenu>
-        <ItemDoMenu icone="lixeira" onClick={fazer(() => { void zap.apagarLista(menuDaLista.id); })}>Apagar lista</ItemDoMenu>
+        <ItemDoMenu icone="lixeira" onClick={fazer(() => { void zap.apagarLista(menuDaLista.id); })}>Excluir lista</ItemDoMenu>
       </>)}</MenuNoPonteiro>}
       <div className="zap-gaveta">{comPainel && <PainelDoZap vm={zap} />}</div>
     </section>

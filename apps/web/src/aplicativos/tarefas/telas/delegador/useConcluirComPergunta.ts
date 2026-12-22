@@ -22,7 +22,7 @@ export function useConcluirComPergunta() {
       const r = await modal<'mandar' | 'sem' | null>({
         icone: 'mensagem', titulo: 'O que responder ao cliente?', texto: 'Vai pelo WhatsApp do robô, com o seu primeiro nome, logo depois de concluir.',
         corpo: createElement(CampoDaObservacao, { onMudar: (v: string) => { texto = v; }, rotulo: 'A resposta ao cliente', exemplo: 'Ex.: Conferimos o INSS de outubro: subiu porque entrou um funcionário novo. Está certo.', maximo: tarefas.delegadas.MAIOR_PARECER - robos.PREFIXO_DA_RESPOSTA_AO_CLIENTE.length }),
-        botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Concluir sem responder', valor: 'sem', variante: 'btn-outline' }, { rotulo: 'Concluir e mandar', valor: 'mandar', variante: 'btn-primary' }],
+        botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Concluir sem responder', valor: 'sem', variante: 'btn-outline' }, { rotulo: 'Concluir e enviar', valor: 'mandar', variante: 'btn-primary' }],
       });
       if (!r) return false;
       if (r === 'mandar' && texto.trim()) await repo.comentar(t.id, robos.PREFIXO_DA_RESPOSTA_AO_CLIENTE + texto.trim());
@@ -32,7 +32,7 @@ export function useConcluirComPergunta() {
     if (!uid || t.criadaPor.uid === uid) { await salvar(); return true; }
     const quem = t.criadaPor.nome.split(' ')[0];
     const r = await modal<'nao' | 'sim' | null>({
-      icone: 'mensagem', titulo: 'Mais algo que ' + quem + ' deva saber?', texto: 'Se tiver, mande uma observação junto com a conclusão.',
+      icone: 'mensagem', titulo: 'Mais algo que ' + quem + ' deva saber?', texto: 'Se tiver, envie uma observação junto com a conclusão.',
       botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Não, concluir', valor: 'nao', variante: 'btn-outline' }, { rotulo: 'Sim', valor: 'sim', variante: 'btn-primary' }],
     });
     if (!r) return false;

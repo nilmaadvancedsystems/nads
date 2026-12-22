@@ -252,7 +252,7 @@ export function useLinkDoCliente(clienteId: string) {
     async criar(trocar: boolean) {
       if (!cliente) return;
       if (trocar) {
-        const sim = await retorno.modal({ icone: 'link', titulo: 'Trocar o link do cliente?', texto: 'O link antigo para de funcionar. Mande o novo para o cliente.',
+        const sim = await retorno.modal({ icone: 'link', titulo: 'Trocar o link do cliente?', texto: 'O link antigo para de funcionar. Envie o novo para o cliente.',
           botoes: [{ rotulo: 'Trocar o link', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false }] });
         if (!sim) return;
       }

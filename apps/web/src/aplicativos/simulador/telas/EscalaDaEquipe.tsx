@@ -141,7 +141,7 @@ function EtapaEquipe({ vm, funcionarios }: { vm: Vm; funcionarios: readonly Func
       else fazer();
     } catch { toast('Não deu para ler este arquivo.'); }
   };
-  const apagar = { titulo: 'Apagar a equipe?', texto: 'Saem as pessoas, os horários, os feriados e os ajustes deste navegador. Não dá para desfazer.', botao: 'Apagar', fazer: () => vm.trocar(equipeVazia()) };
+  const apagar = { titulo: 'Excluir a equipe?', texto: 'Saem as pessoas, os horários, os feriados e os ajustes deste navegador. Não dá para desfazer.', botao: 'Excluir', fazer: () => vm.trocar(equipeVazia()) };
   return (
     <section className="card dp-lista eq-equipe" style={{ margin: 0 }}>
       <input ref={arquivo} type="file" hidden accept=".xlsx,.xlsm,.xls" onChange={ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void abrir(f); }} />
@@ -150,7 +150,7 @@ function EtapaEquipe({ vm, funcionarios }: { vm: Vm; funcionarios: readonly Func
         <span className="eq-trazer"><MenuSuspenso rotulo="Trazer" icone="upload" flutuante direita largura={290} itens={[
           { rotulo: 'Da planilha de escala (Excel)', icone: 'upload', onClick: () => arquivo.current?.click() },
           { rotulo: 'Os funcionários do simulador', icone: 'equipe', desabilitado: cheia, onClick: () => vm.trazerDoSimulador(funcionarios) },
-          ...(e.pessoas.length ? ['separador' as const, { rotulo: 'Apagar a equipe e começar de novo', icone: 'lixeira' as const, perigo: true, onClick: () => setPendente(apagar) }] : []),
+          ...(e.pessoas.length ? ['separador' as const, { rotulo: 'Excluir a equipe e começar de novo', icone: 'lixeira' as const, perigo: true, onClick: () => setPendente(apagar) }] : []),
         ]} /></span>
         <button type="button" className="btn btn-primary" onClick={vm.novaPessoa} disabled={cheia} title={cheia ? 'O limite é de ' + MAXIMO_DE_PESSOAS + ' pessoas' : undefined}><Icone nome="plus" width={16} height={16} />Nova pessoa</button>
       </div>

@@ -99,7 +99,7 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
   // envio no tipo certo) e o pedido do Mandei (abre o formulário). Mandou ou respondeu, o aviso some sozinho.
   for (const a of e.avisos ?? []) {
     const pend = acValor.envioDaPendencia(a.id);
-    lista.push({ id: 'p-' + a.id, titulo: 'Falta mandar', texto: a.titulo, ir: a.ir === 'chamados' ? 'chamados' : 'documentos', ...(a.tipo ? { enviar: a.tipo } : {}),
+    lista.push({ id: 'p-' + a.id, titulo: 'Falta enviar', texto: a.titulo, ir: a.ir === 'chamados' ? 'chamados' : 'documentos', ...(a.tipo ? { enviar: a.tipo } : {}),
       ...(pend ? { pendencia: { tipo: pend.tipo, ...(pend.prefixo ? { prefixo: pend.prefixo } : {}), competencia: pend.competencia, mes: mesPorExtenso(pend.competencia) } } : {}) });
   }
   for (const t of e.tickets ?? []) {
@@ -257,7 +257,7 @@ export function contaDaAdmissao(p: Pick<PedidoDeAdmissao, 'inicio' | 'contrato'>
   if (!inicio) return null;
   const faltam = Math.round((meioDia(inicio) - meioDia(hoje)) / DIA);
   const experiencia = /experi/i.test(p.contrato) ? 'Experiência até ' + brCurto(maisDias(inicio, 44)) + ', prorrogável até ' + comSemana(maisDias(inicio, 89)) : '';
-  const aviso = faltam < 0 ? 'Essa data já passou: o registro fica atrasado no eSocial.' : faltam < 2 ? 'Em cima da hora: mande hoje para dar tempo de registrar.' : '';
+  const aviso = faltam < 0 ? 'Essa data já passou: o registro fica atrasado no eSocial.' : faltam < 2 ? 'Em cima da hora: envie hoje para dar tempo de registrar.' : '';
   return { registrarAte: comSemana(maisDias(inicio, -1)), experiencia, aviso };
 }
 

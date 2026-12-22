@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 export function AvisosDaArea({ exemplos, erro, oQue }: { exemplos?: boolean; erro?: string; oQue: string }) {
   return (
     <>
-      {exemplos && <div className="alerta-linha"><Alerta titulo="Dados de exemplo" texto="Nada aqui é de verdade e nada é gravado no banco." /></div>}
+      {exemplos && <div className="alerta-linha"><Alerta titulo="Dados de exemplo" texto="Nada aqui é de verdade e nada é salvo no banco." /></div>}
       {erro && <div className="alerta-linha"><Alerta titulo={'O banco não deixou ler ' + oQue} texto={erro} /></div>}
     </>
   );

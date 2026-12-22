@@ -46,7 +46,7 @@ export function JanelaAssinarNoCelular({ entrega }: { entrega: Entrega }) {
       {qr && <img className="ent-qr" src={qr} alt="QR do link para o cliente assinar" width={200} height={200} />}
       <div className="ent-acoes-linha">
         <button type="button" className="btn btn-outline" disabled={!vm.link} onClick={() => void vm.copiar()}><Icone nome="copiar" />Copiar link</button>
-        <button type="button" className="btn btn-outline" disabled={!vm.link} onClick={vm.whatsapp}><span className="ent-logo"><LogoWhatsApp /></span>Mandar no WhatsApp</button>
+        <button type="button" className="btn btn-outline" disabled={!vm.link} onClick={vm.whatsapp}><span className="ent-logo"><LogoWhatsApp /></span>Enviar no WhatsApp</button>
       </div>
       <p className="hint">O link vale uma vez só e expira em 2 horas.</p>
     </MolduraDaJanela>

@@ -43,8 +43,8 @@ function Entregas({ vm }: { vm: Vm }) {
           <h3><Icone nome="barChart" width={16} height={16} /> Painel de entregas</h3>
           <span className="card-head-ctl">
             {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
-            <button type="button" className="btn btn-outline" onClick={vm.exportarPdf}><Icone nome="fileDown" />Exportar PDF</button>
-            <button type="button" className="btn btn-primary" onClick={vm.exportarPlanilha}><Icone nome="download" />Exportar planilha</button>
+            <button type="button" className="btn btn-outline" onClick={vm.exportarPdf}><Icone nome="fileDown" />Baixar PDF</button>
+            <button type="button" className="btn btn-primary" onClick={vm.exportarPlanilha}><Icone nome="download" />Baixar planilha</button>
           </span>
         </div>
         <div className="tarefas-barra-topo ent-filtros">

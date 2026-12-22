@@ -46,15 +46,15 @@ export function useImportar() {
       if (!leitura) return;
       const funcionarios = so.length ? so : ativos.map(f => f.id);
       const frase = p.dataBr(periodo.inicio) + ' a ' + p.dataBr(periodo.fim);
-      if (modo !== 'normal' && !await vm.confirmar(modo === 'apagar' ? 'Apagar o período e importar de novo?' : 'Remover as alterações do período?',
-        (modo === 'apagar' ? 'As batidas e os ajustes de ' : 'Os abonos, as edições e os outros ajustes de ') + frase + ' serão apagados.', 'Apagar e importar')) return;
+      if (modo !== 'normal' && !await vm.confirmar(modo === 'apagar' ? 'Excluir o período e importar de novo?' : 'Remover as alterações do período?',
+        (modo === 'apagar' ? 'As batidas e os ajustes de ' : 'Os abonos, as edições e os outros ajustes de ') + frase + ' serão excluídos.', 'Excluir e importar')) return;
       let novas = 0;
       const ok = await vm.fazer(async () => {
         const r = p.importarBatidas(await repo.lerMeses(p.mesesDaImportacao(periodo)), c, leitura, { ...periodo, modo, funcionarios });
         novas = r.novas;
         // só parte da equipe: os outros ainda não têm o relógio desses dias
         const parte = !so.length && periodo.fim > c.importadoAte ? { importadoAte: periodo.fim } : {};
-        await repo.salvarMeses(r.meses, parte, 'Importou o relógio de ' + frase + ' (' + r.novas + ' batidas novas' + (modo === 'normal' ? '' : modo === 'apagar' ? ', apagando o período' : ', removendo as alterações') + ')');
+        await repo.salvarMeses(r.meses, parte, 'Importou o relógio de ' + frase + ' (' + r.novas + ' batidas novas' + (modo === 'normal' ? '' : modo === 'apagar' ? ', excluindo o período' : ', removendo as alterações') + ')');
       }, 'Relógio importado.');
       if (ok) { setArquivo(null); vm.avisar('Relógio importado', novas + (novas === 1 ? ' batida nova.' : ' batidas novas.')); }
     },

@@ -241,7 +241,7 @@ function ContaDoBanco({ vm, rotulo }: { vm: Vm; rotulo: string }) {
       <input type="text" inputMode="numeric" className="lt-conta-banco-campo" value={codigo} placeholder="Código" aria-label={'O código contábil da conta ' + rotulo}
         onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} onKeyDown={e => { if (e.key === 'Enter') gravar(); }} />
       <button type="button" className="btn btn-sm btn-outline" onClick={vm.abrirPlanoDoBanco}><Icone nome="search" />No plano</button>
-      <button type="button" className="btn btn-sm btn-primary" disabled={!codigo.trim()} onClick={gravar}><Icone nome="check" />Gravar</button>
+      <button type="button" className="btn btn-sm btn-primary" disabled={!codigo.trim()} onClick={gravar}><Icone nome="check" />Salvar</button>
     </div>
   );
 }
@@ -298,11 +298,11 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, soSci }: { 
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
               // só as linhas que ainda não foram ao Alterdata (17/12/2026, F2): o rótulo já diz quantas foram e quando
-              ...(soSci ? [] : [{ rotulo: comExplicacao('Exportar lançamentos contábeis (.xls) · ' + (vm.avisoDoAlterdata || vm.paraExportar), vm.motivoSemAlterdata || undefined), icone: 'download' as const,
+              ...(soSci ? [] : [{ rotulo: comExplicacao('Baixar lançamentos contábeis (.xls) · ' + (vm.avisoDoAlterdata || vm.paraExportar), vm.motivoSemAlterdata || undefined), icone: 'download' as const,
                 desabilitado: !!vm.motivoSemAlterdata, onClick: vm.baixarArquivo }]),
-              { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
+              { rotulo: 'Baixar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
               // as baixas das notas pagas (17/12/2026, como o Mister): NF-e de entrada e de saída, NFS-e tomada e prestada
-              { rotulo: 'Exportar baixas das notas (Excel)' + (vm.baixas ? ' · ' + vm.baixas : ''), icone: 'recibo', desabilitado: !!vm.motivoSemExportar || !vm.baixas, onClick: vm.baixarBaixas },
+              { rotulo: 'Baixar as baixas das notas (Excel)' + (vm.baixas ? ' · ' + vm.baixas : ''), icone: 'recibo', desabilitado: !!vm.motivoSemExportar || !vm.baixas, onClick: vm.baixarBaixas },
               ...(vm.contaDoBanco && !vm.contaDoBancoNoCadastro ? [{ rotulo: 'Código contábil do banco: ' + vm.contaDoBanco + ' (trocar)', icone: 'landmark' as const, onClick: vm.abrirPlanoDoBanco }] : []),
               // gravar direto numa pasta do computador (17/12/2026: "pra eu não precisar ficar apertando em salvar"): só Chrome/Edge
               ...(vm.pastaDeSaida.suportado ? [
@@ -572,9 +572,9 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
         <span>Conferência das regras: {contagem.map(c => c.quantos + ' ' + c.rotulo).join(' · ')}</span>
         <span className="tarefas-barra-espaco" />
         {!!limpa?.repetidas.length && <button type="button" className="btn btn-sm btn-outline" title="Outra regra já faz o mesmo lançamento e nenhuma linha deste mês muda"
-          onClick={() => void vm.apagarEmLote('repetidas', limpa.repetidas.length)}>Apagar {limpa.repetidas.length === 1 ? 'a repetida' : 'as ' + limpa.repetidas.length + ' repetidas'}</button>}
+          onClick={() => void vm.apagarEmLote('repetidas', limpa.repetidas.length)}>Excluir {limpa.repetidas.length === 1 ? 'a repetida' : 'as ' + limpa.repetidas.length + ' repetidas'}</button>}
         {!!limpa?.semLinha.length && <button type="button" className="btn btn-sm btn-outline" title="As de número que não se repete e não pegaram nenhuma linha deste mês"
-          onClick={() => void vm.apagarEmLote('nao-se-repete', limpa.semLinha.length)}>Apagar {limpa.semLinha.length === 1 ? 'a com número sem linha' : 'as ' + limpa.semLinha.length + ' com número sem linha'}</button>}
+          onClick={() => void vm.apagarEmLote('nao-se-repete', limpa.semLinha.length)}>Excluir {limpa.semLinha.length === 1 ? 'a com número sem linha' : 'as ' + limpa.semLinha.length + ' com número sem linha'}</button>}
         <button type="button" className="btn btn-sm btn-outline" onClick={() => setAberta(!aberta)}>{aberta ? 'Esconder' : 'Ver os avisos'}</button>
       </div>}
       {aberta && (
@@ -585,7 +585,7 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
             <tbody>
               {avisos.slice(0, 300).map((a, i) => (
                 <tr key={a.tipo + i} onClick={() => vm.editarRegra(a.regras[0])}
-                  title={a.tipo === 'repetida' && !seguras.has(a.regras[0]) ? 'Não dá para garantir que nenhum lançamento muda: confira e apague pela regra' : 'Alterar a regra'}>
+                  title={a.tipo === 'repetida' && !seguras.has(a.regras[0]) ? 'Não dá para garantir que nenhum lançamento muda: confira e exclua pela regra' : 'Alterar a regra'}>
                   <td>
                     <span className="lt-regra-procura">{rotulo.get(a.tipo)}</span>
                     <p className="lt-cad-hist">{a.texto}</p>

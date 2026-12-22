@@ -437,9 +437,9 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           mandados.push(p.mes.slice(5) + '/' + p.mes.slice(0, 4) + (substituir ? ' (o do Drive vai para SUBSTITUÍDOS)' : ''));
         }
       }
-      if (mandados.length) vm.avisar('Mandado para o Drive: ' + mandados.join(', ') + ' (vai direto para a pasta do banco, em até 2 minutos)');
+      if (mandados.length) vm.avisar('Enviado para o Drive: ' + mandados.join(', ') + ' (vai direto para a pasta do banco, em até 2 minutos)');
     } catch (e) {
-      vm.avisarErro('Não mandei para o Drive' + (mandados.length ? ' (foram ' + mandados.join(', ') + ')' : ''), mensagemDeErro(e));
+      vm.avisarErro('Não enviei para o Drive' + (mandados.length ? ' (foram ' + mandados.join(', ') + ')' : ''), mensagemDeErro(e));
     } finally { setEnviando(n => n - 1); }
   }
 
@@ -524,7 +524,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       }
       if (vivo && sair.length) setSubindo(x => { const n = { ...x }; for (const k of sair) delete n[k]; return n; });
       if (vivo && arquivados.length) vm.avisar('Arquivado no Drive: ' + arquivados.join(', '));
-      if (vivo && falharam.length) vm.avisarErro('Não foi para o Drive', falharam.map(rotuloDe).join(', ') + ': o robô não gravou (erro ou mais de 15 minutos). Importe o PDF de novo no mês.');
+      if (vivo && falharam.length) vm.avisarErro('Não foi para o Drive', falharam.map(rotuloDe).join(', ') + ': o robô não salvou (erro ou mais de 15 minutos). Importe o PDF de novo no mês.');
     }
     void conferir().catch(() => { /* sem o robô agora: tenta de novo */ });
     const t = setInterval(() => { void conferir().catch(() => undefined); }, 10000);

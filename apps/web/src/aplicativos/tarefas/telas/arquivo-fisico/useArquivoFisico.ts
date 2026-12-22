@@ -259,10 +259,10 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       if (await fazer(() => repo.mudar(d.caixa, atual => af.devolverAoCliente(atual, eu, d.para, formatos.diaEmBrasilia())), 'Caixa registrada como entregue ao cliente.')) setDevolvendo(null);
     },
     async apagar(c: af.Caixa) {
-      const sim = await modal<boolean>({ icone: 'alert', titulo: 'Apagar a caixa ' + af.rotuloDaCaixa(c) + '?', texto: 'Só a caixa vazia (criada por engano) pode ser apagada.',
-        botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] });
+      const sim = await modal<boolean>({ icone: 'alert', titulo: 'Excluir a caixa ' + af.rotuloDaCaixa(c) + '?', texto: 'Só a caixa vazia (criada por engano) pode ser excluída.',
+        botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!sim) return;
-      if (await fazer(() => repo.excluir(c.id), 'Caixa apagada.')) mudarParams(p => { p.delete('caixa'); p.delete('envelope'); });
+      if (await fazer(() => repo.excluir(c.id), 'Caixa excluída.')) mudarParams(p => { p.delete('caixa'); p.delete('envelope'); });
     },
 
     // o formulário da caixa

@@ -193,7 +193,7 @@ export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; ver
   const caminho = j.pesquisando
     ? <><button type="button" className="btn btn-ghost lcdpr-volta" onClick={j.fecharPesquisa}>Lançamentos (Cadastramento)</button><Icone nome="chevronRight" /><b>Plano de contas</b></>
     : <b>Lançamentos (Cadastramento)</b>;
-  const rotuloDoGravar = j.vaiCriarRegra ? 'Gravar e criar a regra' : j.confirmaSugerida && !j.mudou ? 'Confirmar' : 'Gravar';
+  const rotuloDoGravar = j.vaiCriarRegra ? 'Salvar e criar a regra' : j.confirmaSugerida && !j.mudou ? 'Confirmar' : 'Salvar';
   return (
     <Janela titulo="Lançamentos (Cadastramento)" caminho={caminho} fechar={j.pesquisando ? j.fecharPesquisa : vm.fecharLinha} className={'lt-janela-linha' + (j.pesquisando ? ' lt-janela-plano' : '')}
       selo={<span className={SELO_DA_SITUACAO[l.situacao]}>{ROTULO_SITUACAO[l.situacao]}</span>}
@@ -207,10 +207,10 @@ export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; ver
               ? { rotulo: 'Voltar para a exportação', icone: 'upload' as const, onClick: () => vm.ignorar([l.chave], false) }
               : { rotulo: 'Tirar da exportação', icone: 'x' as const, onClick: () => { vm.ignorar([l.chave], true); vm.fecharLinha(); } }]),
           ]} />
-          <span className="lt-cad-teclas">F2 abre o plano de contas · Ctrl+Enter grava</span>
+          <span className="lt-cad-teclas">F2 abre o plano de contas · Ctrl+Enter salva</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={vm.fecharLinha}><Icone nome="x" />Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={!podeGravar} onClick={j.gravar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
+          <button type="button" className="btn btn-primary" disabled={!podeGravar} onClick={j.gravar} title="Salvar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
         </>
       )}>
       {j.pesquisando ? <ArvoreDoPlano vm={vm} conta={j.r.conta || null} escolher={j.escolherNaPesquisa} /> : (
@@ -308,7 +308,7 @@ export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; ver
                 : j.problema ? <p className="lt-cad-aviso erro"><Icone nome="alert" />{j.problema}.</p>
                 // sem o "Falta a conta…" (16/12/2026: "tira essa parte"): o campo vazio e o "falta a conta" do D/C já dizem; o espaço vai para a nota
                 : j.faltam.length ? null
-                : j.confirmaSugerida ? <p className="lt-cad-aviso lt-cad-info"><Icone nome="ajuda" />Sugerida pelo razão: gravar confirma esta conta.</p>
+                : j.confirmaSugerida ? <p className="lt-cad-aviso lt-cad-info"><Icone nome="ajuda" />Sugerida pelo razão: salvar confirma esta conta.</p>
                 : <p className="lt-cad-ok"><Icone nome="checkCircle" />Pronto.</p>}
             </section>
 
@@ -388,7 +388,7 @@ export function JanelaDaRegra({ vm }: { vm: Vm }) {
           <span className={'registro-dica' + (vm.problemaDaRegra ? ' registro-dica-erro' : '')}>{vm.problemaDaRegra && <><Icone nome="alert" />{vm.problemaDaRegra}</>}</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={!!vm.problemaDaRegra} onClick={vm.salvarRegra}><Icone nome="check" />{r.id ? 'Gravar' : 'Criar regra'}</button>
+          <button type="button" className="btn btn-primary" disabled={!!vm.problemaDaRegra} onClick={vm.salvarRegra}><Icone nome="check" />{r.id ? 'Salvar' : 'Criar regra'}</button>
         </>
       )}>
       <div className="registro-corpo lt-frase">

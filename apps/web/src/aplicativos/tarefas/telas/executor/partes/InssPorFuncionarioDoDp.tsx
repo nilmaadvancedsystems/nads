@@ -53,7 +53,7 @@ export function InssPorFuncionarioDoDp({ codigo, empresa, meses }: { codigo: num
           {meses.map(m => <option key={m} value={m}>{mesBR(m)}</option>)}
         </select>
         <button type="button" className="btn btn-outline btn-sm" disabled={pedindo || andando || !mes} onClick={() => { void pedir(); }}
-          title="O robô do seu PC abre o DP, eSocial › Conferências eSocial (Pré-fechamento) › Relatórios › Conferência INSS por Funcionário, e manda a planilha">
+          title="O robô do seu PC abre o DP, eSocial › Conferências eSocial (Pré-fechamento) › Relatórios › Conferência INSS por Funcionário, e envia a planilha">
           {pedindo || andando ? <span className="btn-spinner" /> : <Icone nome="robo" />}Puxar pelo robô
         </button>
         <span className="hint">

@@ -17,12 +17,12 @@ function InformarConta({ informar, titulo, cancelar }: { informar: (codigo: stri
   const [v, setV] = useState('');
   const ok = /^\d{2,10}$/.test(v.trim());
   return (
-    <span className="razao-informar" title={'O nads não achou a conta de ' + titulo + ': informe o código (fica gravado na empresa) para o robô puxar o razão'}>
+    <span className="razao-informar" title={'O nads não achou a conta de ' + titulo + ': informe o código (fica salvo na empresa) para o robô puxar o razão'}>
       <input type="text" inputMode="numeric" placeholder="Conta" aria-label={'O código da conta de ' + titulo} value={v} autoFocus={!!cancelar}
         onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 10))}
         onKeyDown={e => { if (e.key === 'Enter' && ok) informar(v.trim()); if (e.key === 'Escape' && cancelar) cancelar(); }}
         onBlur={() => { if (!v.trim() && cancelar) cancelar(); }} />
-      <button type="button" className="icon-btn icon-btn-sm" disabled={!ok} onClick={() => informar(v.trim())} aria-label="Gravar a conta" title="Gravar a conta na empresa"><Icone nome="check" /></button>
+      <button type="button" className="icon-btn icon-btn-sm" disabled={!ok} onClick={() => informar(v.trim())} aria-label="Salvar a conta" title="Salvar a conta na empresa"><Icone nome="check" /></button>
     </span>
   );
 }

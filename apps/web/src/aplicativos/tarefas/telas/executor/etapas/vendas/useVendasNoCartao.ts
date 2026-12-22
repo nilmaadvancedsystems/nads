@@ -85,8 +85,8 @@ export function usePrimeiraVez(nome: string, codigo: number | null, atual: Maqui
         for (const x of segmentos) novo = empresas.cadastro.definirContaDeVendas(novo, x, contasDeVendas[x] || '', por, agora);
         return empresas.cadastro.definirContasDoCartao(novo, { taxas, caixa }, por, agora);
       });
-      toast('Tudo da maquininha gravado no Cadastro da empresa.');
-    } catch { toast('Não deu para gravar no Cadastro. Tente de novo.'); }
+      toast('Tudo da maquininha salvo no Cadastro da empresa.');
+    } catch { toast('Não deu para salvar no Cadastro. Tente de novo.'); }
     setSalvando(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gravar, nome, codigo, bandeiras, contas, segmentos, contasDeVendas, taxas, caixa, por, toast]);

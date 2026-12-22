@@ -40,7 +40,7 @@ export function useJanelaDoLancamento(id: string | undefined, valorInicial: numb
         toast(id ? 'Lançamento alterado.' : 'Lançamento incluído.');
         fechar();
       } catch (e) {
-        setErros([e instanceof Error ? e.message : 'Não consegui gravar.']);
+        setErros([e instanceof Error ? e.message : 'Não consegui salvar.']);
       } finally {
         setSalvando(false);
       }

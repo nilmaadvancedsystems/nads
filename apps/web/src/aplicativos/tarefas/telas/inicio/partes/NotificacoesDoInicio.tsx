@@ -213,7 +213,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         {podeMexer && (
           <span className="ini-detalhe-acoes">
             <button type="button" className="btn btn-outline" onClick={() => void mural.fixar(c.id, !c.fixado)}><Icone nome={devNovo ? 'alfinete' : 'mapaPin'} />{c.fixado ? 'Soltar' : 'Fixar no alto'}</button>
-            <button type="button" className="btn btn-outline btn-danger" onClick={() => void mural.apagar(c.id)}><Icone nome="lixeira" />Apagar</button>
+            <button type="button" className="btn btn-outline btn-danger" onClick={() => void mural.apagar(c.id)}><Icone nome="lixeira" />Excluir</button>
           </span>
         )}
       </div>

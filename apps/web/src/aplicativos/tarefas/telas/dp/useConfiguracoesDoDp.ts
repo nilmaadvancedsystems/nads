@@ -75,7 +75,7 @@ export function useConfiguracoesDoDp() {
       alternar: () => {
         const v = !whatsapp.ligado;
         envios.ligarWhatsappDoDp(v).then(
-          () => toast(v ? 'Ligado: quem tem Entrega = WhatsApp recebe os PDFs pelo WhatsApp.' : 'Desligado: o DP só manda por e-mail.'),
+          () => toast(v ? 'Ligado: quem tem Entrega = WhatsApp recebe os PDFs pelo WhatsApp.' : 'Desligado: o DP só envia por e-mail.'),
           e => toast('Não consegui mudar: ' + (e instanceof Error ? e.message : String(e))));
       },
     },
@@ -127,13 +127,13 @@ export function useConfiguracoesDoDp() {
       const erro = dp.definirDocumento(codigo, texto);
       if (erro) { setNaLinha(m => new Map(m).set(codigo, { texto, erro })); return; }
       setNaLinha(m => { const n = new Map(m); n.delete(codigo); return n; });
-      toast('CNPJ/CPF gravado no Cadastro da empresa.');
+      toast('CNPJ/CPF salvo no Cadastro da empresa.');
     },
     gravarDocumento() {
       if (!cliente) return;
       const erro = dp.definirDocumento(cliente.codigo, documentoNovo.texto);
       setDocumentoNovo(d => ({ texto: erro ? d.texto : documentoFormatado(d.texto), erro }));
-      if (!erro) toast(documentoNovo.texto.trim() ? 'CNPJ/CPF gravado no Cadastro.' : 'CNPJ/CPF tirado do Cadastro.');
+      if (!erro) toast(documentoNovo.texto.trim() ? 'CNPJ/CPF salvo no Cadastro.' : 'CNPJ/CPF tirado do Cadastro.');
     },
     fechar: () => setAberto(null),
     mudarMovimento: (codigo: number, v: string) => dp.mudarDp(codigo, { movimento: v }),
@@ -164,7 +164,7 @@ export function useConfiguracoesDoDp() {
         await repoCategorias.salvar([...categorias, r]);
         setNova({ nome: '', rotulo: '', parte: nova.parte, erro: '' });
         toast('Categoria ' + r.nome + ' criada.');
-      } catch (e) { setNova(n => ({ ...n, erro: 'Não gravou: ' + (e instanceof Error ? e.message : String(e)) })); }
+      } catch (e) { setNova(n => ({ ...n, erro: 'Não salvou: ' + (e instanceof Error ? e.message : String(e)) })); }
     },
     async tirarCategoria(id: string) {
       const c = categorias.find(x => x.id === id);
@@ -172,7 +172,7 @@ export function useConfiguracoesDoDp() {
       const ok = await modal({ icone: 'alert', titulo: 'Tirar a categoria ' + c.nome + '?', texto: 'A coluna sai da tabela das Obrigações. O que já foi marcado nos meses fica guardado.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-primary' }] });
       if (!ok) return;
-      await repoCategorias.salvar(categorias.filter(x => x.id !== id)).catch(e => toast('Não gravou: ' + (e instanceof Error ? e.message : String(e))));
+      await repoCategorias.salvar(categorias.filter(x => x.id !== id)).catch(e => toast('Não salvou: ' + (e instanceof Error ? e.message : String(e))));
     },
   };
 }

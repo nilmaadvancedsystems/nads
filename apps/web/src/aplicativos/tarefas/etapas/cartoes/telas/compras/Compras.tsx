@@ -186,7 +186,7 @@ export function Compras({ empresa }: { empresa: empresas.EmpresaDoEscritorio }) 
         {/* os lançamentos contábeis no .xls de importação do Alterdata (o padrão de 10 colunas), como no INSS e no Creditor */}
         <button type="button" className="btn btn-primary" disabled={!vm.pronto} title={vm.pronto ? 'Baixar o .xls de importação do Alterdata com os lançamentos do cartão' : vm.falta.join(' · ')}
           onClick={() => { const a = vm.arquivo(); baixarBytes(a.bytes, a.nome, a.tipo); }}>
-          <Icone nome="download" />Importar no meu Sistema{vm.qtdLancamentos ? ' (' + vm.qtdLancamentos + ')' : ''}
+          <Icone nome="download" />Baixar o .xls{vm.qtdLancamentos ? ' (' + vm.qtdLancamentos + ')' : ''}
         </button>
       </div>
 

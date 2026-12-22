@@ -6,7 +6,7 @@ import { Campo, DuasDatas } from './partes';
 import { useImportar } from './useImportar';
 
 const MODOS: { valor: p.ModoDeImportar; rotulo: string }[] = [
-  { valor: 'normal', rotulo: 'Juntar as batidas novas' }, { valor: 'remover', rotulo: 'Juntar e remover as alterações' }, { valor: 'apagar', rotulo: 'Apagar o período e importar de novo' },
+  { valor: 'normal', rotulo: 'Juntar as batidas novas' }, { valor: 'remover', rotulo: 'Juntar e remover as alterações' }, { valor: 'apagar', rotulo: 'Excluir o período e importar de novo' },
 ];
 
 export function Importar() {

@@ -248,8 +248,8 @@ function FormAlertas({ salvo, pessoas, gravacao }: { salvo: r.AlertasDosRobos; p
     <div>
       <section className="cr-secao">
         <div className="cr-acao">
-          <div><b>Mandar avisos no celular</b><span>{a.ligado ? 'Ligado: os avisos marcados abaixo vão para as pessoas escolhidas.' : 'Desligado: nenhum aviso sai.'}</span></div>
-          <Interruptor ligado={a.ligado} rotulo="Mandar avisos no celular" aoMudar={ligado => setA({ ...a, ligado })} />
+          <div><b>Enviar avisos no celular</b><span>{a.ligado ? 'Ligado: os avisos marcados abaixo vão para as pessoas escolhidas.' : 'Desligado: nenhum aviso sai.'}</span></div>
+          <Interruptor ligado={a.ligado} rotulo="Enviar avisos no celular" aoMudar={ligado => setA({ ...a, ligado })} />
         </div>
       </section>
       <section className="cr-secao">
@@ -307,7 +307,7 @@ function FormAlertas({ salvo, pessoas, gravacao }: { salvo: r.AlertasDosRobos; p
       )}
       {gravacao.pendente && (
         <Confirmacao titulo={vaiLigar ? 'Ligar os avisos?' : 'Salvar os alertas?'} rotuloSim={vaiLigar ? 'Ligar' : 'Salvar'} perigo={!!vaiLigar} enviando={gravacao.enviando} erro={gravacao.erro} aoConfirmar={() => void gravacao.confirmar()} aoCancelar={gravacao.cancelar}
-          texto={<p>{gravacao.pendente.ligado ? 'Vai mandar avisos no celular para ' + (gravacao.pendente.pessoas.length === 1 ? '1 pessoa' : gravacao.pendente.pessoas.length + ' pessoas') + ': ' + pessoas.filter(p => gravacao.pendente!.pessoas.includes(p.uid)).map(p => p.nome).join(', ') + '. No máximo ' + gravacao.pendente.maxPorHora + ' por hora.' : 'Nenhum aviso vai sair enquanto estiver desligado.'}</p>} />
+          texto={<p>{gravacao.pendente.ligado ? 'Vai enviar avisos no celular para ' + (gravacao.pendente.pessoas.length === 1 ? '1 pessoa' : gravacao.pendente.pessoas.length + ' pessoas') + ': ' + pessoas.filter(p => gravacao.pendente!.pessoas.includes(p.uid)).map(p => p.nome).join(', ') + '. No máximo ' + gravacao.pendente.maxPorHora + ' por hora.' : 'Nenhum aviso vai sair enquanto estiver desligado.'}</p>} />
       )}
     </div>
   );
@@ -345,7 +345,7 @@ function AbaWhatsapp({ central }: { central: Central }) {
       <section className="cr-secao">
         <div className="cr-wa-cabeca">
           <h2>O que o robô faz pelo WhatsApp</h2>
-          {w.chaves.gravadoPor && <span className="cr-fraco cr-pequeno">Gravado por {w.chaves.gravadoPor}</span>}
+          {w.chaves.gravadoPor && <span className="cr-fraco cr-pequeno">Salvo por {w.chaves.gravadoPor}</span>}
         </div>
         <p className="cr-fraco cr-pequeno">Tudo vem desligado. Cada chave liga uma parte; o robô obedece na hora, sem atualizar nada.</p>
         {!w.chaves.carregadas && !w.chaves.erro && <p className="cr-fraco cr-pequeno" role="status">Lendo as chaves…</p>}
@@ -390,10 +390,10 @@ function AbaWhatsapp({ central }: { central: Central }) {
         {w.chaves.erro && !w.chaves.confirmar && <p className="cr-erro-linha" role="alert" style={{ marginTop: 8 }}>{w.chaves.erro}</p>}
         {w.chaves.mudancas.length > 0 && (
           <div className="cr-wa-barra" role="region" aria-label="Mudanças nas chaves">
-            <span>{w.chaves.mudancas.length === 1 ? '1 mudança' : w.chaves.mudancas.length + ' mudanças'} para gravar</span>
+            <span>{w.chaves.mudancas.length === 1 ? '1 mudança' : w.chaves.mudancas.length + ' mudanças'} para salvar</span>
             <div className="cr-botoes">
               <button type="button" className="cr-botao" onClick={w.chaves.desfazer}>Desfazer</button>
-              <button type="button" className="cr-botao primario" disabled={!w.chaves.pode} onClick={w.chaves.pedirGravar}>Gravar</button>
+              <button type="button" className="cr-botao primario" disabled={!w.chaves.pode} onClick={w.chaves.pedirGravar}>Salvar</button>
             </div>
           </div>
         )}
@@ -411,7 +411,7 @@ function AbaWhatsapp({ central }: { central: Central }) {
           <span>Texto</span>
           <textarea className="cr-whats-texto" rows={3} aria-label="Texto da mensagem de teste" maxLength={1000} value={w.teste.texto} onChange={e => w.teste.escrever(e.target.value)} />
         </label>
-        <div className="cr-botoes"><button type="button" className="cr-botao" disabled={!w.teste.pode} onClick={w.teste.mandar}>Mandar o teste</button></div>
+        <div className="cr-botoes"><button type="button" className="cr-botao" disabled={!w.teste.pode} onClick={w.teste.mandar}>Enviar o teste</button></div>
       </section>
       <section className="cr-secao">
         <h2>Respostas dos clientes</h2>
@@ -433,21 +433,21 @@ function AbaWhatsapp({ central }: { central: Central }) {
         )}
       </section>
       <p className="cr-nota">
-        {w.liberado ? 'Liberado para clientes: o Pedir extratos manda pelo robô quando ele está conectado.' : 'Trava de teste: por enquanto o robô só manda para os números de teste. Para os clientes, o Pedir extratos continua abrindo o WhatsApp com o texto pronto.'}
-        {' '}Não é o WhatsApp oficial: o número pode ser bloqueado. Por isso o robô manda um de cada vez, com intervalo, até 30 por hora e 150 por dia, e só para o telefone do cadastro do cliente.
+        {w.liberado ? 'Liberado para clientes: o Pedir extratos envia pelo robô quando ele está conectado.' : 'Trava de teste: por enquanto o robô só envia para os números de teste. Para os clientes, o Pedir extratos continua abrindo o WhatsApp com o texto pronto.'}
+        {' '}Não é o WhatsApp oficial: o número pode ser bloqueado. Por isso o robô envia um de cada vez, com intervalo, até 30 por hora e 150 por dia, e só para o telefone do cadastro do cliente.
         {w.exemplos ? ' Dados de exemplo: nada vai para o banco nem para o WhatsApp.' : ''}
       </p>
       {w.chaves.confirmar && (
-        <Confirmacao titulo={w.chaves.liberando ? 'Liberar o WhatsApp para os clientes?' : 'Gravar as chaves do WhatsApp?'} rotuloSim={w.chaves.liberando ? 'Liberar' : 'Gravar'}
+        <Confirmacao titulo={w.chaves.liberando ? 'Liberar o WhatsApp para os clientes?' : 'Salvar as chaves do WhatsApp?'} rotuloSim={w.chaves.liberando ? 'Liberar' : 'Salvar'}
           perigo={w.chaves.liberando} enviando={w.chaves.gravando} erro={w.chaves.erro} aoConfirmar={w.chaves.gravar} aoCancelar={w.chaves.cancelar}
           texto={<>
             <ul>{w.chaves.mudancas.map(m => <li key={m}>{m}</li>)}</ul>
-            {w.chaves.liberando && <p>Com a trava aberta, o robô manda de verdade aos clientes (só para o telefone do cadastro), pelas chaves ligadas. Não é o WhatsApp oficial: o número pode ser bloqueado.</p>}
+            {w.chaves.liberando && <p>Com a trava aberta, o robô envia de verdade aos clientes (só para o telefone do cadastro), pelas chaves ligadas. Não é o WhatsApp oficial: o número pode ser bloqueado.</p>}
           </>} />
       )}
       {w.confirmarDesconectar && (
         <Confirmacao titulo="Desconectar o WhatsApp?" rotuloSim="Desconectar" perigo enviando={false} erro="" aoConfirmar={w.desconectar} aoCancelar={w.cancelarDesconectar}
-          texto={<p>O robô sai do chip {w.numero} e para de mandar pelo WhatsApp. Para voltar, é preciso ler o QR code de novo com o celular.</p>} />
+          texto={<p>O robô sai do chip {w.numero} e para de enviar pelo WhatsApp. Para voltar, é preciso ler o QR code de novo com o celular.</p>} />
       )}
     </div>
   );
@@ -461,7 +461,7 @@ function CobrarPeloWhatsapp({ central }: { central: Central }) {
   return (
     <section className="cr-secao">
       <h2>Cobrar documentos pelo WhatsApp</h2>
-      <p className="cr-fraco cr-pequeno">O robô vê o que falta do mês (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo, e eles vão para o Drive. Fica registrado como cobrança do mês. Precisa da chave Cobrar documentos ligada.{k.exemplos ? ' Dados de exemplo: nada é mandado.' : ''}</p>
+      <p className="cr-fraco cr-pequeno">O robô vê o que falta do mês (a mesma conta da cobrança por e-mail) e envia a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo, e eles vão para o Drive. Fica registrado como cobrança do mês. Precisa da chave Cobrar documentos ligada.{k.exemplos ? ' Dados de exemplo: nada é enviado.' : ''}</p>
       <form className="cr-sim-form" onSubmit={e => { e.preventDefault(); if (k.pode) k.pedir(); }}>
         <label className="cr-campo">
           <span>Cliente</span>
@@ -526,7 +526,7 @@ function AbaConversas({ central }: { central: Central }) {
                 <span>Responder</span>
                 <textarea className="cr-whats-texto" rows={3} aria-label="Resposta para o cliente" maxLength={3000} value={c.texto} onChange={e => c.escrever(e.target.value)} />
               </label>
-              <div className="cr-botoes"><button type="button" className="cr-botao primario" disabled={!c.pode} onClick={c.responder}>{c.enviando ? 'Mandando…' : 'Mandar pelo WhatsApp'}</button></div>
+              <div className="cr-botoes"><button type="button" className="cr-botao primario" disabled={!c.pode} onClick={c.responder}>{c.enviando ? 'Enviando…' : 'Enviar pelo WhatsApp'}</button></div>
               {c.aviso && (c.aviso.ok ? <p className="cr-fraco cr-pequeno" role="status">{c.aviso.texto}</p> : <p className="cr-erro-linha" role="alert">{c.aviso.texto}</p>)}
             </div>
           )}
@@ -547,7 +547,7 @@ function AbaSimulador({ central }: { central: Central }) {
     <div>
       <section className="cr-secao">
         <h2>Simulador do WhatsApp</h2>
-        <p className="cr-fraco cr-pequeno">Escreva como se fosse um cliente da empresa escolhida e veja o que o robô responderia: o menu, o Claude do escritório e os documentos de verdade. Nada sai pelo WhatsApp e nada é gravado: os arquivos aparecem só pelo nome, e o aviso à equipe e o chamado viram uma nota. Funciona com o WhatsApp desconectado.{s.exemplos ? ' Dados de exemplo: só o menu responde.' : ''}</p>
+        <p className="cr-fraco cr-pequeno">Escreva como se fosse um cliente da empresa escolhida e veja o que o robô responderia: o menu, o Claude do escritório e os documentos de verdade. Nada sai pelo WhatsApp e nada é salvo: os arquivos aparecem só pelo nome, e o aviso à equipe e o chamado viram uma nota. Funciona com o WhatsApp desconectado.{s.exemplos ? ' Dados de exemplo: só o menu responde.' : ''}</p>
         <div className="cr-sim-topo">
           <label className="cr-campo">
             <span>Cliente</span>
@@ -573,14 +573,14 @@ function AbaSimulador({ central }: { central: Central }) {
             <span>Mensagem do cliente</span>
             <span className="cr-busca"><input value={s.texto} onChange={e => s.escrever(e.target.value)} maxLength={1000} placeholder="Escreva como o cliente escreveria" autoComplete="off" /></span>
           </label>
-          <button type="submit" className="cr-botao primario" disabled={!s.pode}>{s.enviando ? 'Esperando o robô…' : 'Mandar'}</button>
+          <button type="submit" className="cr-botao primario" disabled={!s.pode}>{s.enviando ? 'Esperando o robô…' : 'Enviar'}</button>
         </form>
         <div className="cr-sim-audio">
           <button type="button" className={'cr-botao' + (s.gravando ? ' perigo' : '')} disabled={!s.podeAudio && !s.gravando} onClick={s.gravar} aria-pressed={s.gravando}>
-            <IconeDoRobo nome={s.gravando ? 'x' : 'microfone'} tamanho={16} />{s.gravando ? 'Parar e mandar o áudio' : 'Gravar áudio'}
+            <IconeDoRobo nome={s.gravando ? 'x' : 'microfone'} tamanho={16} />{s.gravando ? 'Parar e enviar o áudio' : 'Gravar áudio'}
           </button>
           <label className={'cr-botao' + (!s.podeAudio ? ' desligado' : '')}>
-            <IconeDoRobo nome="upload" tamanho={16} />Mandar arquivo de áudio
+            <IconeDoRobo nome="upload" tamanho={16} />Enviar arquivo de áudio
             <input type="file" accept="audio/*,.opus,.ogg" hidden disabled={!s.podeAudio} onChange={e => { s.arquivoDeAudio(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           <span className="cr-fraco cr-pequeno">{s.gravando ? 'Gravando… fale como o cliente falaria.' : 'Até ' + s.maxSegundos + ' s. O robô transcreve com o Gemini (gasta a cota) e responde como ao cliente.'}</span>

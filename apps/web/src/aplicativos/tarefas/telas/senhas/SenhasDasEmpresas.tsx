@@ -49,7 +49,7 @@ export function SenhasDasEmpresas() {
               <tr key={l.chave} className={vm.cofre.bloqueio ? 'cofre-bloqueado' : 'dp-linha-abre'} title={vm.cofre.bloqueio || undefined} onClick={() => { vm.abrir(l.nome, l.codigo); setTopico('gov'); }}>
                 <td>{l.codigo != null && <span className="emp-cod">{l.codigo}</span>}</td>
                 <td className="cofre-nome">{l.nome}</td>
-                <td>{l.temGov ? <span className="badge badge-ok">Guardada</span> : <span className="pill-vazio">sem senha</span>}</td>
+                <td>{l.temGov ? <span className="badge badge-ok">Salva</span> : <span className="pill-vazio">sem senha</span>}</td>
                 {/* clicar no certificado abre o certificado (#QZ4P5W, 11/12/2026); o resto da linha, o gov.br */}
                 <td onClick={ev => { ev.stopPropagation(); vm.abrir(l.nome, l.codigo); setTopico('certificado'); }}>
                   {l.situacao === 'sem' ? <span className="pill-vazio">sem certificado</span>

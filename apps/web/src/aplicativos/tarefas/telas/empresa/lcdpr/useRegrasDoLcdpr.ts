@@ -19,7 +19,7 @@ export function useRegrasDoLcdpr() {
     atual: () => repo.config().config,
     /** grava (devolve se gravou) */
     async gravar(c: lcdpr.ConfigLcdpr): Promise<boolean> {
-      try { await repo.salvar(c); return true; } catch (e) { aviso({ tom: 'erro', titulo: 'Não gravou o LCDPR', texto: e instanceof Error ? e.message : String(e) }); return false; }
+      try { await repo.salvar(c); return true; } catch (e) { aviso({ tom: 'erro', titulo: 'Não salvou o LCDPR', texto: e instanceof Error ? e.message : String(e) }); return false; }
     },
   };
 }

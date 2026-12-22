@@ -136,7 +136,7 @@ export function useEntradaDeClientes() {
       } catch (ex) { erro('Não deu para preparar o e-mail', ex); }
     },
     marcarEnviado: () => tentar('Não deu para marcar', () => { if (aberta) salvar(e.enviado(aberta, op.nome, agora())); }),
-    resposta: (aprovado: boolean, obs: string) => tentar('Não deu para gravar a resposta', () => { if (aberta) { salvar(e.respostaDoCliente(aberta, aprovado, obs, op.nome, agora())); if (aprovado) setPasso('documentos'); } }),
+    resposta: (aprovado: boolean, obs: string) => tentar('Não deu para salvar a resposta', () => { if (aberta) { salvar(e.respostaDoCliente(aberta, aprovado, obs, op.nome, agora())); if (aprovado) setPasso('documentos'); } }),
 
     // os documentos
     pasta,
@@ -146,7 +146,7 @@ export function useEntradaDeClientes() {
     }),
     faltam: aberta ? e.faltando(pedidos, aberta.documentos).length : 0,
     socios: aberta?.ficha.socios.map(s => s.nome || '(sem nome)') || [],
-    guardar: async (documento: string, arquivo: File) => { if (aberta) { try { await repo.guardar(aberta.id, documento, arquivo, op.nome); toast(arquivo.name + ' guardado.'); } catch (ex) { erro('O arquivo não foi guardado', ex); } } },
+    guardar: async (documento: string, arquivo: File) => { if (aberta) { try { await repo.guardar(aberta.id, documento, arquivo, op.nome); toast(arquivo.name + ' salvo.'); } catch (ex) { erro('O arquivo não foi salvo', ex); } } },
     baixar: (documento: string) => {
       if (!aberta) return;
       const b = repo.baixar(aberta.id, documento);

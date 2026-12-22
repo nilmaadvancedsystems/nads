@@ -20,7 +20,7 @@ export function ArquivoFisico({ pagina }: { pagina: string }) {
       {vm.erro && <Alerta naLinha titulo="Não deu para ler as caixas" texto={vm.erro} />}
       {!vm.carregada ? <Esqueleto linhas={6} /> : p === 'arquivar' ? <AArquivar vm={vm} /> : p === 'encontrar' ? <Encontrar vm={vm} /> : p === 'retirados' ? <Retirados vm={vm} /> : p === 'devolucao' ? <Devolucao vm={vm} /> : <Caixas vm={vm} />}
       {vm.aberta && <JanelaDaCaixa vm={vm} c={vm.aberta} />}
-      {vm.abertaSumiu && <Alerta naLinha titulo="A caixa da etiqueta não está na lista" texto="Ela pode ter sido apagada." onFechar={vm.fechar} />}
+      {vm.abertaSumiu && <Alerta naLinha titulo="A caixa da etiqueta não está na lista" texto="Ela pode ter sido excluída." onFechar={vm.fechar} />}
       {vm.form && <JanelaDoFormulario vm={vm} />}
       {vm.prateleiras && <JanelaDasPrateleiras vm={vm} />}
       {(vm.lido || vm.lidoInvalido) && <JanelaDoEnvelopeLido vm={vm} />}
@@ -333,7 +333,7 @@ function JanelaDaCaixa({ vm, c }: { vm: VmDoArquivo; c: af.Caixa }) {
     'separador',
     { rotulo: 'Editar a caixa', icone: 'lapis', desabilitado: descartada, onClick: () => vm.editarCaixa(c) },
     { rotulo: 'Outra caixa desta empresa', icone: 'plus', onClick: () => vm.novaCaixa(c) },
-    ...(podeApagar ? ['separador' as const, { rotulo: 'Apagar a caixa vazia', icone: 'lixeira' as const, perigo: true, onClick: () => void vm.apagar(c) }] : []),
+    ...(podeApagar ? ['separador' as const, { rotulo: 'Excluir a caixa vazia', icone: 'lixeira' as const, perigo: true, onClick: () => void vm.apagar(c) }] : []),
   ];
   return (
     <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) vm.fechar(); }}>

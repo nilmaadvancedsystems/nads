@@ -241,7 +241,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
         toast(ids.length > 1 ? ids.length + ' contas incluídas, uma por mês.' : 'Conta incluída.');
         fechar();
       } catch (e) {
-        setErros([mensagem(e, 'Não consegui gravar.')]);
+        setErros([mensagem(e, 'Não consegui salvar.')]);
       } finally { setFazendo(''); }
     },
 
@@ -274,7 +274,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
         await repo.definirPagamento(existente.id, { ...p, ...(lancamentoId ? { lancamentoId } : {}), por: quem, em: new Date().toISOString() });
       } catch (e) {
         if (lancamentoId) await caixa.excluirLancamento(lancamentoId).catch(() => undefined);
-        setErros([mensagem(e, 'Não consegui gravar o pagamento.')]);
+        setErros([mensagem(e, 'Não consegui salvar o pagamento.')]);
         setFazendo('');
         return;
       }
@@ -327,7 +327,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
       try {
         await repo.excluirContas(sairao.map(c => c.id));
         const lancamentos = sairao.map(c => c.pagamento?.lancamentoId).filter((x): x is string => !!x);
-        for (const l of lancamentos) await caixa.excluirLancamento(l).catch(() => toast('A saída do Caixa não saiu: apague no Caixa.'));
+        for (const l of lancamentos) await caixa.excluirLancamento(l).catch(() => toast('A saída do Caixa não saiu: exclua no Caixa.'));
         toast(sairao.length > 1 ? sairao.length + ' contas excluídas.' : 'Conta excluída.');
         fechar();
       } catch (e) {

@@ -152,8 +152,8 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
   return (
     <section className="frx-cartao">
       <header className="frx-cartao-topo">
-        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. Todo número se digita e grava ao sair do campo: apagar tira (no do PGDAS-D do robô, apagar volta ao dele)." /></h3>
-        {vm.gravando && <span className="frx-gravando">Gravando…</span>}
+        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. Todo número se digita e é salvo ao sair do campo: apagar tira (no do PGDAS-D do robô, apagar volta ao dele)." /></h3>
+        {vm.gravando && <span className="frx-gravando">Salvando…</span>}
       </header>
       <div className="frx-tabela-caixa">
         <table className="frx-tabela">

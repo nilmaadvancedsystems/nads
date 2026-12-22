@@ -168,7 +168,7 @@ export function useExtratosPgdas() {
       if (!paraEnviar.length || enviando || andando) return;
       const ok = await modal({
         icone: 'envelope', titulo: 'Enviar ' + paraEnviar.length + (paraEnviar.length === 1 ? ' relatório?' : ' relatórios?'),
-        texto: 'O robô manda cada relatório para o e-mail do cliente no Cadastro e grava o PDF no Drive dele. O cliente sem e-mail no Cadastro não recebe: o relatório vai para ' + EMAIL_DO_TESTE + '.',
+        texto: 'O robô envia cada relatório para o e-mail do cliente no Cadastro e grava o PDF no Drive dele. O cliente sem e-mail no Cadastro não recebe: o relatório vai para ' + EMAIL_DO_TESTE + '.',
         botoes: [{ rotulo: 'Enviar aos clientes', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
       });
       if (!ok) return;

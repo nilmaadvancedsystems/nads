@@ -71,7 +71,7 @@ export function PainelDoRobo() {
       <div className="card">
         <div className="card-head">
           <h3>Atividade recente
-            <Dica texto="Cada coisa que os robôs fizeram nos últimos 7 dias: o que arquivaram, as guias emitidas, os XMLs baixados, os e-mails lidos e os erros. O robô apaga sozinho o que passa de 7 dias." />
+            <Dica texto="Cada coisa que os robôs fizeram nos últimos 7 dias: o que arquivaram, as guias emitidas, os XMLs baixados, os e-mails lidos e os erros. O robô exclui sozinho o que passa de 7 dias." />
           </h3>
           <span className="card-head-ctl">{num(vm.totalDeAtividades)} {vm.totalDeAtividades === 1 ? 'linha' : 'linhas'}</span>
         </div>

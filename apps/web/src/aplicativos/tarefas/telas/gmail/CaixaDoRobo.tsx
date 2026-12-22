@@ -18,7 +18,7 @@ const PASTAS: { valor: AbaDaCaixa; rotulo: string; icone: NomeIcone; dica: strin
   { valor: 'clientes', rotulo: 'De clientes', icone: 'caixaEntrada', dica: 'E-mails que o robô ligou a um cliente' },
   { valor: 'sem-cliente', rotulo: 'Sem cliente', icone: 'usuario', dica: 'Remetentes que ainda não são de nenhum cliente' },
   // o que a caixa mandou aos clientes (Heverton, 20/10/2026: "colocar os enviados no gmail")
-  { valor: 'enviados', rotulo: 'Enviados', icone: 'aviao', dica: 'O que a caixa mandou aos clientes' },
+  { valor: 'enviados', rotulo: 'Enviados', icone: 'aviao', dica: 'O que a caixa enviou aos clientes' },
   { valor: 'spam', rotulo: 'Spam', icone: 'alert', dica: 'Remetentes marcados como spam' },
 ];
 

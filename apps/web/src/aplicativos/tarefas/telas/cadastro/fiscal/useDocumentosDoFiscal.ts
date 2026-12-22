@@ -40,7 +40,7 @@ export function useDocumentosDoFiscal(rota: string) {
     gravarPlanilha(id: empresas.cadastro.PlanilhaDoFiscal) {
       if (c.carregando) return;
       const link = (rascunho[id] ?? '').trim();
-      if (gravar(() => cad.definirPlanilhaDoFiscal(c.cadastro, id, link, c.por, new Date()), id, link ? 'Link guardado.' : 'Link tirado.')) setRascunho(r => { const n = { ...r }; delete n[id]; return n; });
+      if (gravar(() => cad.definirPlanilhaDoFiscal(c.cadastro, id, link, c.por, new Date()), id, link ? 'Link salvo.' : 'Link tirado.')) setRascunho(r => { const n = { ...r }; delete n[id]; return n; });
     },
     async tirarPlanilha(id: empresas.cadastro.PlanilhaDoFiscal) {
       if (c.carregando) return;
@@ -55,7 +55,7 @@ export function useDocumentosDoFiscal(rota: string) {
     erroNovo: erro.novo || '',
     acrescentar() {
       if (c.carregando) return;
-      if (gravar(() => cad.acrescentarDocumentoDoFiscal(c.cadastro, novo.nome, novo.link, c.por, new Date()), 'novo', 'Documento guardado.')) setNovo({ nome: '', link: '' });
+      if (gravar(() => cad.acrescentarDocumentoDoFiscal(c.cadastro, novo.nome, novo.link, c.por, new Date()), 'novo', 'Documento salvo.')) setNovo({ nome: '', link: '' });
     },
     async tirar(indice: number) {
       if (c.carregando) return;

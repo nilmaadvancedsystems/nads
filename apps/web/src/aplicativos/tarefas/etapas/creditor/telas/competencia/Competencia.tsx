@@ -86,7 +86,7 @@ export function Competencia() {
             <BotaoFechar canto onClick={vm.login.fechar} />
             <EscFecha fechar={vm.login.fechar} />
             <h3 id="tituloDriveCreditor">Entrar no Entregas</h3>
-            <p className="drive-login-texto">Com a conta Google do escritório. Fica guardado neste computador: é só uma vez.</p>
+            <p className="drive-login-texto">Com a conta Google do escritório. Fica salvo neste computador: é só uma vez.</p>
             <div className="drive-login-google">
               <BotaoGoogle entrando={vm.login.entrando} onClick={vm.login.entrar} />
             </div>
@@ -127,7 +127,7 @@ function ImportarTodos({ vm, comDrive }: { vm: VM; comDrive: boolean }) {
               <>
                 <hr className="popover-sep" />
                 <button type="button" className="popover-item perigo" role="menuitem" disabled={travado} onClick={() => { fechar(); vm.removerTodos(); }}>
-                  <Icone nome="x" /><span className="popover-texto">Remover todos</span>
+                  <Icone nome="x" /><span className="popover-texto">Excluir todos</span>
                 </button>
               </>
             )}
@@ -316,7 +316,7 @@ function CelulaDoRelatorio({ vm, l, comDrive, direita }: { vm: VM; l: VM['linhas
     );
     // veio do Drive ou do e-mail: o olhinho ao lado abre o que foi puxado (Vitor, 14/10/2026)
     const subindo = l.subindo && !noDrive && (
-      <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô gravar, vira o logo do Drive)" aria-label="Arquivando no Drive">
+      <span className="icon-btn icon-btn-sm imp-btn imp-subindo" title="Arquivando no Drive… (quando o robô salvar, vira o logo do Drive)" aria-label="Arquivando no Drive">
         <LogoDrive /><span className="btn-spinner" />
       </span>
     );

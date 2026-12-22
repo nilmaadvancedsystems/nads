@@ -43,8 +43,8 @@ export function JanelaDaCobranca({ exemplo }: { exemplo?: ReturnType<typeof useJ
               onChange={e => vm.setResposta(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void vm.responder(); } }} />
           </div>
           <div className="cobranca-acoes">
-            <BotaoAcao className="btn btn-primary" carregando={vm.ocupado === 'responder'} textoCarregando="Enviando" disabled={!!vm.ocupado || !vm.resposta.trim()} title="Mandar atualização (Ctrl+Enter)" onClick={() => { void vm.responder(); }}>
-              <Icone nome="envelope" />Mandar atualização
+            <BotaoAcao className="btn btn-primary" carregando={vm.ocupado === 'responder'} textoCarregando="Enviando" disabled={!!vm.ocupado || !vm.resposta.trim()} title="Enviar atualização (Ctrl+Enter)" onClick={() => { void vm.responder(); }}>
+              <Icone nome="envelope" />Enviar atualização
             </BotaoAcao>
           </div>
           <div className="cobranca-tempo">
@@ -92,7 +92,7 @@ export function CobrancaDeTeste() {
     cobranca: { chave: 'exemplo', por: 'Fabiana', quando: 'hoje, ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), texto: '',
       tarefa: 'Envio de documentos', cliente: '600 · ALVES CRUZ ACADEMIA PREMIUM LTDA', adiamentos: [], outras: 1 },
     resposta, setResposta, justificativa, setJustificativa, erro: '', ocupado: '', minutos: [5, 10] as unknown as ReturnType<typeof useJanelaDaCobranca>['minutos'], maiorTexto: 1000,
-    responder: async () => fechar('Resposta mandada'),
+    responder: async () => fechar('Resposta enviada'),
     adiar: async (m: 5 | 10) => fechar('Pediu mais ' + m + ' minutos'),
     fechar: () => fecharPopupDeTeste(),
   };

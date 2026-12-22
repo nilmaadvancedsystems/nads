@@ -74,7 +74,7 @@ export function useConfiguracoesDoFinanceiro() {
           icone: 'alert', titulo: 'Passar para Produção?',
           texto: config.provedor === 'nacional'
             ? 'Daqui para frente as notas emitidas valem de verdade: vão para a Sefin Nacional com valor fiscal e entram no ISS do escritório. Confirme só depois de testar na Produção Restrita.'
-            : 'Daqui para frente as notas emitidas valem de verdade: vão para a prefeitura com valor fiscal e o cliente recebe a cobrança do ISS. Confirme só com o token e o certificado de produção gravados.',
+            : 'Daqui para frente as notas emitidas valem de verdade: vão para a prefeitura com valor fiscal e o cliente recebe a cobrança do ISS. Confirme só com o token e o certificado de produção salvos.',
           botoes: [{ rotulo: 'Passar para Produção', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
         });
         if (!sim) return;
@@ -88,7 +88,7 @@ export function useConfiguracoesDoFinanceiro() {
         icone: 'alert', titulo: p === 'nacional' ? 'Emitir pelo sistema nacional?' : 'Voltar a emitir pela prefeitura?',
         texto: p === 'nacional'
           ? 'As notas novas vão direto para a Sefin Nacional, sem passar pela prefeitura e sem o token: o certificado do escritório identifica o robô. As notas que já têm número continuam onde foram emitidas.'
-          : 'As notas novas voltam para o sistema da prefeitura (E&L), com o token gravado aqui.',
+          : 'As notas novas voltam para o sistema da prefeitura (E&L), com o token salvo aqui.',
         botoes: [{ rotulo: p === 'nacional' ? 'Usar o nacional' : 'Usar a prefeitura', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
       });
       if (!sim) return;

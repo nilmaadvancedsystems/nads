@@ -64,9 +64,9 @@ export function useEnvioDoMes() {
         // cada lado mandado guarda a assinatura: mudou o "+" depois, falta mandar de novo
         if (envio.faltam.includes('clientes')) mc.salvar(atual => ({ ...atual, enviado: envio.assinaturas.clientes }));
         if (envio.faltam.includes('fornecedores')) mf.salvar(atual => ({ ...atual, enviado: envio.assinaturas.fornecedores }));
-        aviso({ tom: 'ok', titulo: 'Ticket ' + md.rotuloDoNumero(tk.numero) + ' mandado', texto: [email, whatsapp && 'WhatsApp ' + whatsapp].filter(Boolean).join(' e ') + ' · acompanhe em Área do Cliente › Meus tickets' });
+        aviso({ tom: 'ok', titulo: 'Ticket ' + md.rotuloDoNumero(tk.numero) + ' enviado', texto: [email, whatsapp && 'WhatsApp ' + whatsapp].filter(Boolean).join(' e ') + ' · acompanhe em Área do Cliente › Meus tickets' });
       } catch (e) {
-        aviso({ tom: 'erro', titulo: 'O ticket não foi mandado', texto: e instanceof Error ? e.message : String(e) });
+        aviso({ tom: 'erro', titulo: 'O ticket não foi enviado', texto: e instanceof Error ? e.message : String(e) });
       } finally { setMandando(false); }
     },
   };

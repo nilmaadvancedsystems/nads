@@ -367,8 +367,8 @@ export function useImportacao() {
       const escolha = await modal<x.ModoImportacao | null>({
         icone: 'upload', titulo: 'Como importar ' + NOME[lado] + '?',
         html: 'Já existem <b>' + existentes + ' lançamento(s)</b> nas datas destes arquivos; os arquivos têm <b>' + qtdLida + '</b>.<br><br>' +
-          '<b>Importar apenas novas</b> — mantém o que já está guardado e só acrescenta o que ainda não existe (mesma data, valor e histórico).<br><br>' +
-          '<b>Sobrepor o movimento</b> — apaga o que está guardado nessas datas e fica com o que veio nos arquivos.',
+          '<b>Importar apenas novas</b> — mantém o que já está salvo e só acrescenta o que ainda não existe (mesma data, valor e histórico).<br><br>' +
+          '<b>Sobrepor o movimento</b> — exclui o que está salvo nessas datas e fica com o que veio nos arquivos.',
         botoes: [{ rotulo: 'Cancelar', valor: null, variante: 'btn-outline' }, { rotulo: 'Sobrepor o movimento', valor: 'sobrepor', variante: 'btn-danger' }, { rotulo: 'Importar apenas novas', valor: 'novas', variante: 'btn-primary' }],
       });
       if (!escolha) { setLendo(null); toast('Importação cancelada — nada foi alterado.'); return false; }
@@ -391,8 +391,8 @@ export function useImportacao() {
     if (!res) { setMensagem({ tom: 'erro', titulo: 'A empresa ainda está carregando', textos: [{ texto: 'Espere um instante e tente de novo.' }] }); return false; }
     setEscolhidos(e => ({ ...e, [lado]: [] }));
     const textos: Mensagem['textos'] = [];
-    if (res.jaExistiam) textos.push({ texto: res.jaExistiam + ' já estavam guardados e ficaram como estavam.' });
-    if (res.substituidos) textos.push({ texto: res.substituidos + ' lançamento(s) que estavam guardados nessas datas foram substituídos.' });
+    if (res.jaExistiam) textos.push({ texto: res.jaExistiam + ' já estavam salvos e ficaram como estavam.' });
+    if (res.substituidos) textos.push({ texto: res.substituidos + ' lançamento(s) que estavam salvos nessas datas foram substituídos.' });
     if (!arquivos) for (const f of falhas) textos.push({ texto: f.nome + ' ficou de fora: ' + (f.erro || 'nenhum lançamento') + '.', tom: 'aviso' });
     // o escaneado lido pelo OCR (Vitor, 13/10/2026): o reconhecimento pode errar um dígito, então pede para conferir
     const porOcr = bons.filter(l => l.ocr).map(l => l.nome);
@@ -473,14 +473,14 @@ export function useImportacao() {
     const qtd = arqs.reduce((t, a) => t + a.lancamentos.filter(l => meses.includes(l.data.slice(0, 7))).length, 0);
     const ficam = outrosMeses(arqs, meses);
     const ok = await modal<boolean>({
-      icone: 'alert', titulo: 'Remover todos?',
+      icone: 'alert', titulo: 'Excluir todos?',
       html: 'O ' + oQue + ' do <b>' + escapar(nomeBanco) + '</b> nos ' + meses.length + ' meses: ' + arqs.length + (arqs.length === 1 ? ' arquivo' : ' arquivos') +
         ' (' + qtd + ' lançamentos). Dá para importar de novo depois.' + (ficam.length ? ' Fora do período, ' + ficam.map(rotuloMes).join(', ') + (ficam.length === 1 ? ' fica.' : ' ficam.') : ''),
-      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Remover todos', valor: true, variante: 'btn-danger' }],
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir todos', valor: true, variante: 'btn-danger' }],
     });
     if (!ok) return false;
     s.aplicar(e => arqs.reduce((acc, a) => x.excluirMesesDoArquivo(acc, a.id, meses, new Date()), e));
-    setMensagem({ tom: 'ok', titulo: 'Importações removidas', textos: [{ texto: nomeBanco + ' · ' + oQue + ' · ' + meses.length + ' meses' }] });
+    setMensagem({ tom: 'ok', titulo: 'Importações excluídas', textos: [{ texto: nomeBanco + ' · ' + oQue + ' · ' + meses.length + ' meses' }] });
     return true;
   }
 

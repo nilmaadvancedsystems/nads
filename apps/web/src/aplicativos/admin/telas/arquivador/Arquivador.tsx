@@ -223,7 +223,7 @@ function ResolverEmGrupos({ grupos, escolha }: { grupos: readonly entregas.Grupo
   return (
     <div className="card">
       <div className="card-head">
-        <h3>Para resolver em grupos<Dica texto="Os não identificados da mesma causa e da mesma pasta de origem juntos, os maiores primeiro. Escolha o cliente e o tipo para o grupo inteiro: a competência sai do nome ou das pastas de cada arquivo, o robô mostra 3 exemplos antes e, com Lembrar, os próximos da mesma pasta vão sozinhos. Filtre pela causa ou pelo tipo provável e use Descartar o grupo para mandar tudo à quarentena." /></h3>
+        <h3>Para resolver em grupos<Dica texto="Os não identificados da mesma causa e da mesma pasta de origem juntos, os maiores primeiro. Escolha o cliente e o tipo para o grupo inteiro: a competência sai do nome ou das pastas de cada arquivo, o robô mostra 3 exemplos antes e, com Lembrar, os próximos da mesma pasta vão sozinhos. Filtre pela causa ou pelo tipo provável e use Descartar o grupo para enviar tudo à quarentena." /></h3>
         {escolha}
       </div>
       <FiltrosDosGrupos f={g.filtros} />
@@ -341,7 +341,7 @@ function Arquivados({ vm }: { vm: Vm }) {
         </select>
         {f.ativo && <button type="button" className="btn btn-ghost" onClick={f.limpar}>Limpar</button>}
         <span className="tarefas-barra-espaco" />
-        <button type="button" className="btn btn-outline" onClick={() => baixar(vm.csvDoPeriodo())} disabled={!vm.linhas.length}><Icone nome="download" width={16} height={16} />Exportar CSV</button>
+        <button type="button" className="btn btn-outline" onClick={() => baixar(vm.csvDoPeriodo())} disabled={!vm.linhas.length}><Icone nome="download" width={16} height={16} />Baixar CSV</button>
       </div>
       {h && !h.carregado && !vm.linhas.length ? <Esqueleto linhas={6} /> : h?.erro ? <Alerta naLinha titulo="Não deu para ler o histórico" texto={h.erro} /> : (
         <ListaComDetalhe rotulo="Arquivados" linhas={vm.linhas} aberto={vm.aberto?.id ?? ''} onAbrir={id => vm.abrir(id)} onFechar={() => vm.abrir(null)}
@@ -419,7 +419,7 @@ function Configuracao({ vm }: { vm: Vm }) {
         ) : <Vazio compacto icone="settings" texto="O robô do PC ainda não publicou a configuração." />}
       </div>
       <Alerta naLinha titulo="Só leitura, por enquanto"
-        texto="Para mudar daqui faltam três coisas: (1) uma regra no banco que deixe só o admin gravar o campo config de robo/arquivadorNovo, com os valores conferidos (o modo, a lista de tipos e os sins e nãos); (2) o robô parar de deixar o config.json do PC mandar sobre o do banco (hoje o do PC vence); (3) um registro de quem mudou e quando. Até lá, a mudança é no config.json do PC." />
+        texto="Para mudar daqui faltam três coisas: (1) uma regra no banco que deixe só o admin salvar o campo config de robo/arquivadorNovo, com os valores conferidos (o modo, a lista de tipos e os sins e nãos); (2) o robô parar de deixar o config.json do PC mandar sobre o do banco (hoje o do PC vence); (3) um registro de quem mudou e quando. Até lá, a mudança é no config.json do PC." />
     </>
   );
 }

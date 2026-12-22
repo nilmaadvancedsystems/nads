@@ -71,8 +71,8 @@ function Entregas({ vm }: { vm: Vm }) {
 
       {(vm.exportarPdf || vm.exportarPlanilha) && (
         <div className="appx-dia-extras">
-          {vm.exportarPdf && <button type="button" className="appx-botao-claro" onClick={vm.exportarPdf}><Icone nome="fileDown" />Exportar PDF</button>}
-          {vm.exportarPlanilha && <button type="button" className="appx-botao-claro" onClick={vm.exportarPlanilha}><Icone nome="download" />Exportar planilha</button>}
+          {vm.exportarPdf && <button type="button" className="appx-botao-claro" onClick={vm.exportarPdf}><Icone nome="fileDown" />Baixar PDF</button>}
+          {vm.exportarPlanilha && <button type="button" className="appx-botao-claro" onClick={vm.exportarPlanilha}><Icone nome="download" />Baixar planilha</button>}
         </div>
       )}
     </>

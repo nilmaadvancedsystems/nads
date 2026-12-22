@@ -140,16 +140,16 @@ export function useComunicados() {
         await area.salvarComunicado(r, aberto?.id ?? undefined);
         toast(aberto?.id ? 'Comunicado atualizado.' : 'Comunicado publicado. Ele aparece na Área do Cliente no próximo minuto.');
         setAberto(null); setVersao(v => v + 1);
-      } catch (err) { setErro(mensagemDoErro(err, 'Não deu para gravar agora.')); }
+      } catch (err) { setErro(mensagemDoErro(err, 'Não deu para salvar agora.')); }
       finally { setGravando(false); }
     },
     async apagar() {
       if (!podeEditar || !original) return;
-      const ok = await modal({ titulo: 'Apagar o comunicado?', texto: '"' + original.titulo + '" sai da Área do Cliente de todos. Não dá para desfazer.', botoes: [{ rotulo: 'Apagar', valor: true, variante: 'btn-danger' }, { rotulo: 'Voltar', valor: false, variante: 'btn-outline' }] });
+      const ok = await modal({ titulo: 'Excluir o comunicado?', texto: '"' + original.titulo + '" sai da Área do Cliente de todos. Não dá para desfazer.', botoes: [{ rotulo: 'Excluir', valor: true, variante: 'btn-danger' }, { rotulo: 'Voltar', valor: false, variante: 'btn-outline' }] });
       if (!ok) return;
       setGravando(true);
-      try { await area.apagarComunicado(original.id); setAberto(null); setVersao(v => v + 1); toast('Comunicado apagado.'); }
-      catch (err) { toast(mensagemDoErro(err, 'Não deu para apagar agora.')); }
+      try { await area.apagarComunicado(original.id); setAberto(null); setVersao(v => v + 1); toast('Comunicado excluído.'); }
+      catch (err) { toast(mensagemDoErro(err, 'Não deu para excluir agora.')); }
       finally { setGravando(false); }
     },
   };

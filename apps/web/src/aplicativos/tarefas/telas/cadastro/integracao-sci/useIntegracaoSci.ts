@@ -14,7 +14,7 @@ export const PARTES_DO_SCI: { chave: ChaveDoSci; titulo: string; texto: string; 
   { chave: 'areaCliente', titulo: 'Guias do SCI Report na Área do Cliente', texto: 'O cliente vê, na aba Guias, as guias publicadas no SCI Report da empresa (busca na hora, pela função do Firebase).' },
   { chave: 'publicarGuias', titulo: 'Publicar no SCI Report pelo Enviar guias', texto: 'No Fiscal › Enviar guias, a via "SCI Report" publica de verdade cada guia na empresa, com o valor e o vencimento. O SCI avisa o cliente.' },
   { chave: 'lerDeVolta', titulo: 'Ler de volta se o cliente viu e pagou', texto: 'De hora em hora, das 8h às 20h, o robô pergunta ao SCI Report se o cliente abriu cada guia publicada e se informou o pagamento.', precisa: 'publicarGuias' },
-  { chave: 'enviarXmls', titulo: 'Mandar os XMLs do SIEG ao Integra NET', texto: 'Depois de cada "Baixar XMLs" do SIEG, o robô do PC manda ao SCI as notas do mês que ainda não foram (a licença do Integra NET é por empresa).' },
+  { chave: 'enviarXmls', titulo: 'Enviar os XMLs do SIEG ao Integra NET', texto: 'Depois de cada "Baixar XMLs" do SIEG, o robô do PC envia ao SCI as notas do mês que ainda não foram (a licença do Integra NET é por empresa).' },
   { chave: 'conferirXmls', titulo: 'Conferir as notas do mês com o SCI', texto: 'O robô compara as notas do SIEG com as do Integra NET e o Fiscal mostra quantas faltam no SCI.' },
   { chave: 'rhNet', titulo: 'RH NET (folha)', texto: 'O robô atende os pedidos do nads ao RH NET: buscar os cadastros da empresa, cadastrar admissões (sem liberar) e lançamentos da folha. O RH NET usa o token de cada empresa, não o do escritório.' },
 ];
@@ -46,8 +46,8 @@ export function useIntegracaoSci() {
     try {
       await repo.gravarToken(codigo, tirar ? null : tokenTexto.trim());
       setEditando(0); setTokenTexto('');
-      toast(tirar ? 'Token tirado. Se houver um no robô, ele volta a valer.' : 'Token gravado. O robô testa em até 1 minuto.');
-    } catch { toast('Não deu para gravar o token. Confira a internet e se você é administrador.'); }
+      toast(tirar ? 'Token tirado. Se houver um no robô, ele volta a valer.' : 'Token salvo. O robô testa em até 1 minuto.');
+    } catch { toast('Não deu para salvar o token. Confira a internet e se você é administrador.'); }
     finally { setGravandoToken(false); }
   }
   async function tirarToken(codigo: number) {
@@ -104,9 +104,9 @@ export function useIntegracaoSci() {
       setRascunho(null);
       setEmpresasTexto(null);
       setOcultasTexto(null);
-      toast('Integração SCI gravada.');
+      toast('Integração SCI salva.');
     } catch {
-      toast('Não deu para gravar. Confira a internet e se você é administrador.');
+      toast('Não deu para salvar. Confira a internet e se você é administrador.');
     } finally { setGravando(false); }
   }
 

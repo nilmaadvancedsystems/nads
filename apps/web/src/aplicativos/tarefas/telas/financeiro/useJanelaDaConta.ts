@@ -38,7 +38,7 @@ export function useJanelaDaConta(id: string | undefined, paiInicial: string | un
         toast(id ? 'Conta alterada.' : 'Conta incluída.');
         fechar();
       } catch (e) {
-        setErros([e instanceof Error ? e.message : 'Não consegui gravar.']);
+        setErros([e instanceof Error ? e.message : 'Não consegui salvar.']);
       } finally {
         setSalvando(false);
       }

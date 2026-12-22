@@ -95,7 +95,7 @@ export function ChatIA({ rascunho, limparRascunho, irParaFaq }: { rascunho: stri
           </select>
         )}
         {vm.conversa && (
-          <BotaoIcone icone="x" titulo="Apagar esta conversa" onClick={() => void vm.apagar(vm.conversa!)} />
+          <BotaoIcone icone="x" titulo="Excluir esta conversa" onClick={() => void vm.apagar(vm.conversa!)} />
         )}
         <span className={'ia-estado fraco' + (desligada ? ' desligada' : '')}>
           {vm.carregando ? 'Vendo se a IA está de pé…' : vm.ligada ? 'IA ligada' + (vm.motor ? ' (' + vm.motor + ')' : '') : 'IA desligada agora'}
@@ -121,7 +121,7 @@ export function ChatIA({ rascunho, limparRascunho, irParaFaq }: { rascunho: stri
                 )}
                 {m.texto && m.estado === 'gerando' && m.consultando && <p className="fraco ia-pensando"><span className="btn-spinner" aria-hidden="true" />Consultando {m.consultando}…</p>}
                 {m.estado === 'erro' && <p className="ia-aviso">Não consegui responder{m.erro ? ' (' + m.erro + ')' : ''}. Tente de novo.</p>}
-                {m.temAcoes && <p className="fraco">A IA sugeriu uma ação (salvar, mandar, mudar algo): confirme pelo "Perguntar à IA" do Entregas — a Tarefas ainda não executa ações.</p>}
+                {m.temAcoes && <p className="fraco">A IA sugeriu uma ação (salvar, enviar, mudar algo): confirme pelo "Perguntar à IA" do Entregas — a Tarefas ainda não executa ações.</p>}
               </>
             )}
           </div>
@@ -134,7 +134,7 @@ export function ChatIA({ rascunho, limparRascunho, irParaFaq }: { rascunho: stri
 
       <form className="ia-pergunta" onSubmit={ev => { ev.preventDefault(); enviar(texto); }}>
         <textarea ref={campo} rows={2} value={texto} onChange={ev => setTexto(ev.target.value)} disabled={desligada}
-          placeholder={desligada ? 'A IA está desligada agora' : 'Escreva a sua pergunta… (Enter manda; Shift+Enter quebra a linha)'} aria-label="Pergunta para a IA"
+          placeholder={desligada ? 'A IA está desligada agora' : 'Escreva a sua pergunta… (Enter envia; Shift+Enter quebra a linha)'} aria-label="Pergunta para a IA"
           onKeyDown={ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); enviar(texto); } }} />
         <button type="submit" className="btn btn-primary" disabled={desligada || vm.esperando || !texto.trim()}>Perguntar</button>
       </form>

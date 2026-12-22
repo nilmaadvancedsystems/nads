@@ -512,7 +512,7 @@ export function DepartamentoPessoal(props: DaCasca) {
               ? <ul className="cli-reg-docs">{f.docs.map(d => <LinhaDoDocumento key={d.id} d={d} vm={vm} />)}</ul>
               : <p className="hint cli-ficha-sem">Nenhum documento dele ainda. Os recibos, as férias e o ponto aparecem aqui quando o escritório salva.</p>}
           </div>
-          <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Para mudar um dado ou mandar um atestado, abra uma solicitação.</p>
+          <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Para mudar um dado ou enviar um atestado, abra uma solicitação.</p>
         </div>
       ),
       botoes: f.ativo
@@ -549,7 +549,7 @@ export function DepartamentoPessoal(props: DaCasca) {
           <RecibosDaPessoa recibos={c.recibos} onAbrir={vm.abrirRecibo} />
           {c.podeCompletar
             ? <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Falta completar o cadastro. Preencha tudo e libere: o departamento pessoal só importa para a folha.</p>
-            : <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Para mudar um dado ou mandar um documento, abra uma solicitação.</p>}
+            : <p className="hint cli-ficha-dica"><Icone nome="ajuda" width={14} height={14} />Para mudar um dado ou enviar um documento, abra uma solicitação.</p>}
         </div>
       ),
       // (26/11/2026: "coloca aqui para a pessoa mesmo liberar") a admissão não liberada: a própria empresa completa e libera

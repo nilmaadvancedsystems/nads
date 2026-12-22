@@ -48,7 +48,7 @@ export function PausarRoboDoPc() {
 
   const pausado = !!estado?.pausado;
   const acao = pausado ? 'retomar' : 'pausar';
-  const rotulo = enviando === 'retomar' ? 'Mandando…' : enviando === 'pausar' ? 'Pausando…' : pausado ? 'Play' : 'Pausar';
+  const rotulo = enviando === 'retomar' ? 'Enviando…' : enviando === 'pausar' ? 'Pausando…' : pausado ? 'Play' : 'Pausar';
   // o visual (10/12/2026, o Vitor: "tá zuado demais esse botão", melhorar no claro e no escuro): uma pílula de vidro com o ponto
   // do estado (verde rodando, âmbar pausado), o nome e o botão redondo; as cores vêm dos tokens do tema (nads.css, .robo-pc)
   return (

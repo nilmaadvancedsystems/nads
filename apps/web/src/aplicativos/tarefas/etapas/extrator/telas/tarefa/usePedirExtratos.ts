@@ -209,7 +209,7 @@ export function usePedirExtratos(vm: VmDoPedido, codigo: number | null, empresa:
         // sem o PDF (não montou), a mensagem vai sozinha
         const bytes = await pdfDoPedido().catch(() => null);
         semPdf = !bytes;
-        setEnviando('Mandando o WhatsApp');
+        setEnviando('Enviando o WhatsApp');
         try {
           const anexo = bytes ? { nome: x.nomeDoPdfDoPedido(pedido), bytes } : undefined;
           const r = await drive.pedirWhatsapp({ contato: contato.dados, para: telefone, texto: textoWhats, anexo }, passo => setEnviando(passo));
@@ -225,7 +225,7 @@ export function usePedirExtratos(vm: VmDoPedido, codigo: number | null, empresa:
         ...(whats.ligado && contato.dados ? { whatsapp: { telefone: contato.dados.telefone, texto: textoWhats, ...(solicitacaoWhats ? { solicitacao: solicitacaoWhats } : {}) } } : {}),
       });
       setEtapa('fechado');
-      if (erroWhats) vm.avisarErro('O e-mail foi, o WhatsApp não', erroWhats + '. Mande pelo WhatsApp do escritório.');
+      if (erroWhats) vm.avisarErro('O e-mail foi, o WhatsApp não', erroWhats + '. Envie pelo WhatsApp do escritório.');
       else vm.avisar((naFila ? 'Pedido na fila do robô do Entregas: sai assim que ele estiver online' : 'E-mail enviado para ' + emails.join(', ') + (solicitacaoWhats ? ', e o WhatsApp pelo robô' : ''))
         + (solicitacaoWhats && semPdf ? ' (o WhatsApp foi sem o PDF)' : ''));
     } catch (e) {

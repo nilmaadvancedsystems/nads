@@ -43,7 +43,7 @@ export function usePonto() {
     exemplos: repo.exemplos, carregado: cadastro.carregado && banco.carregado, erro: cadastro.erro || banco.erro,
     nomeDe: (id: string) => cadastro.valor.funcionarios.find(f => f.id === id)?.nome || 'Nº ' + id,
     setorDe: (f: p.FuncionarioDoPonto) => cadastro.valor.setores.find(s => s.id === f.setor)?.nome || '',
-    salvarCadastro: (parte: Partial<p.CadastroDoPonto>, registro: string, nads?: LigacaoNoNads) => fazer(() => repo.salvarCadastro(parte, registro, nads), 'Gravado.'),
+    salvarCadastro: (parte: Partial<p.CadastroDoPonto>, registro: string, nads?: LigacaoNoNads) => fazer(() => repo.salvarCadastro(parte, registro, nads), 'Salvo.'),
   };
 }
 export type VmDoPonto = ReturnType<typeof usePonto>;

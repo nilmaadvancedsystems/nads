@@ -48,8 +48,8 @@ export function ConfiguracaoLcdpr() {
       </ConfigSecao>
 
       <ConfigSecao titulo="Backup e limpeza">
-        <ConfigLinha titulo="Exportar backup">
-          <button type="button" className="btn btn-outline" onClick={vm.exportarBackup}><Icone nome="download" />Exportar</button>
+        <ConfigLinha titulo="Baixar backup">
+          <button type="button" className="btn btn-outline" onClick={vm.exportarBackup}><Icone nome="download" />Baixar</button>
         </ConfigLinha>
         <ConfigLinha titulo="Importar backup" descricao="Troca as regras e os cadastros pelos do arquivo (vale para todos que usam o LCDPR).">
           <label className="btn btn-outline" htmlFor="lcdpr-backup" aria-disabled={!!vm.erro || undefined}><Icone nome="upload" />Importar</label>

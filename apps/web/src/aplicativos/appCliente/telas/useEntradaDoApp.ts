@@ -24,7 +24,7 @@ export function useEntradaDoApp() {
   const abrirOQueVeio = (texto: string, deOnde: 'colado' | 'qr') => {
     const t = ac.tokenDoLinkColado(texto);
     if (!t) {
-      setErro(deOnde === 'qr' ? 'Esse QR não é o link da sua área. Use o QR que o escritório mandou.' : 'Não achamos o link da sua área nesse texto. Cole o link inteiro que o escritório mandou.');
+      setErro(deOnde === 'qr' ? 'Esse QR não é o link da sua área. Use o QR que o escritório enviou.' : 'Não achamos o link da sua área nesse texto. Cole o link inteiro que o escritório enviou.');
       return;
     }
     abrir(t);
@@ -53,6 +53,6 @@ export function useEntradaDoApp() {
     abrirQr: () => { setErro(''); setLendoQr(true); },
     fecharQr: () => setLendoQr(false),
     leuQr: (texto: string) => { setLendoQr(false); abrirOQueVeio(texto, 'qr'); },
-    semCamera: () => { setLendoQr(false); setErro('Não deu para usar a câmera. Cole o link que o escritório mandou.'); },
+    semCamera: () => { setLendoQr(false); setErro('Não deu para usar a câmera. Cole o link que o escritório enviou.'); },
   };
 }

@@ -135,7 +135,7 @@ function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<V
       </p>
       {erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{erro}</p>}
       <div className="lcdpr-bipar-acoes">
-        <button type="submit" className="btn btn-primary" disabled={!pronto}><Icone nome="check" />Gravar as parcelas</button>
+        <button type="submit" className="btn btn-primary" disabled={!pronto}><Icone nome="check" />Salvar as parcelas</button>
         <button type="button" className="btn btn-outline" onClick={umaSo}>Pagou de uma vez</button>
       </div>
     </form>
@@ -214,7 +214,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
     const perde = !!vm.lendo || vm.naEspera > 0 || vm.lendoNoClaude > 0 || (vm.temPaginas && vm.grupos.some(g => g.situacao !== 'marcada'));
     if (perde) {
       const ok = await modal<boolean>({
-        icone: 'alert', titulo: 'Fechar o Conferir papéis?', texto: 'As páginas já lidas se perdem: para continuar depois, será preciso ler o PDF de novo. Os pagamentos já marcados ficam gravados.',
+        icone: 'alert', titulo: 'Fechar o Conferir papéis?', texto: 'As páginas já lidas se perdem: para continuar depois, será preciso ler o PDF de novo. Os pagamentos já marcados ficam salvos.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Fechar', valor: true, variante: 'btn-primary' }],
       });
       if (!ok) return;
@@ -238,7 +238,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
             <div className="gh-blank">
               <Icone nome="fileUp" />
               <h4>O PDF digitalizado dos papéis</h4>
-              <p>As notas, os boletos e os recibos que o produtor mandou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador e confronta com as notas do SIEG dos meses do LCDPR; quem lê de verdade, o impresso e o escrito à mão, é o Claude do PC do escritório (a imagem da página vai para ele).</p>
+              <p>As notas, os boletos e os recibos que o produtor enviou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador e confronta com as notas do SIEG dos meses do LCDPR; quem lê de verdade, o impresso e o escrito à mão, é o Claude do PC do escritório (a imagem da página vai para ele).</p>
               <p className="cad-botoes">
                 <CampoArquivos id="lcdpr-papeis" aceitar={ACEITA_PAPEIS} desabilitado={!!vm.lendo} onEscolher={fs => void vm.ler(fs)} rotulo={vm.lendo?.texto || 'Escolher o PDF (ou as fotos)'} />
               </p>

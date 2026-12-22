@@ -39,7 +39,7 @@ export function useConversas(por: string) {
     try {
       const r2 = await repo.responder(aberta, texto, por);
       setTextos(t => ({ ...t, [id]: '' }));
-      setAviso({ id, ok: true, texto: r2 === 'feito' ? 'Mandou pelo WhatsApp do robô.' : 'Na fila do robô: ele ainda não pegou (o robô da nuvem está ligado?).' });
+      setAviso({ id, ok: true, texto: r2 === 'feito' ? 'Enviou pelo WhatsApp do robô.' : 'Na fila do robô: ele ainda não pegou (o robô da nuvem está ligado?).' });
     } catch (e) {
       setAviso({ id, ok: false, texto: mensagemDe(e) });
     } finally {

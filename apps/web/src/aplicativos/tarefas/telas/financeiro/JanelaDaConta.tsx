@@ -48,8 +48,8 @@ export function JanelaDaConta({ id, pai, fechar }: { id?: string; pai?: string; 
         <footer className="registro-pe">
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={vm.salvando} onClick={() => void vm.salvar()} title="Gravar (Ctrl+Enter)">
-            {vm.salvando ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="check" />}Gravar
+          <button type="button" className="btn btn-primary" disabled={vm.salvando} onClick={() => void vm.salvar()} title="Salvar (Ctrl+Enter)">
+            {vm.salvando ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="check" />}Salvar
           </button>
         </footer>
       </div>

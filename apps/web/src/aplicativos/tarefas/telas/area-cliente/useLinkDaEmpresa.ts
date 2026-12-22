@@ -31,8 +31,8 @@ export function useLinkDaEmpresa(codigo: number) {
       const r = await logoParaGravar(arquivo);
       if ('erro' in r) { toast(r.erro); return; }
       await repo.gravarLogo(codigo, r.logo);
-      toast('Logo gravada. A Área do Cliente mostra em alguns minutos.');
-    }, 'Não deu para gravar a logo.'),
+      toast('Logo salva. A Área do Cliente mostra em alguns minutos.');
+    }, 'Não deu para salvar a logo.'),
     tirarLogo: () => void comLogo(async () => { await repo.apagarLogo(codigo); toast('Logo tirada.'); }, 'Não deu para tirar a logo.'),
     acoes,
     link,

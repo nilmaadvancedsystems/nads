@@ -102,7 +102,7 @@ export async function desenharSolicitacao(d: DadosDaSolicitacao): Promise<Uint8A
     escrever(pagina, 'Prazo para envio: até ' + d.prazo, MARGEM + 0.4 * CM, y - 1, 12, negrito);
     y -= 40;
   }
-  for (const l of linhas('Como enviar: responda o e-mail desta solicitação com os arquivos em anexo (PDF, OFX ou planilha) ou mande pelo WhatsApp do escritório, ' + x.WHATSAPP_PARA_RESPONDER + '.', normal, 10.5, LARGURA)) {
+  for (const l of linhas('Como enviar: responda o e-mail desta solicitação com os arquivos em anexo (PDF, OFX ou planilha) ou envie pelo WhatsApp do escritório, ' + x.WHATSAPP_PARA_RESPONDER + '.', normal, 10.5, LARGURA)) {
     escrever(pagina, l, MARGEM, y, 10.5, normal);
     y -= 15;
   }

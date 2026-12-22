@@ -166,9 +166,9 @@ function Registros({ robo, agora }: { robo: r.RoboDaCentral; agora: number }) {
           <div key={l.chave} className={'cr-terminal-linha' + (l.nivel === 'erro' ? ' erro' : '')}>
             <time>{l.hora}</time><span className="cr-terminal-nivel">{l.nivel === 'erro' ? 'erro' : 'info'}</span><span>{l.texto}</span>
           </div>
-        )) : <p className="cr-fraco">{v.total ? 'Nenhum erro nas últimas linhas.' : 'O robô ainda não mandou registros. Eles chegam quando a máquina estiver com o código novo.'}</p>}
+        )) : <p className="cr-fraco">{v.total ? 'Nenhum erro nas últimas linhas.' : 'O robô ainda não enviou registros. Eles chegam quando a máquina estiver com o código novo.'}</p>}
       </div>
-      <p className="cr-nota">As últimas {r.LINHAS_DO_REGISTRO} linhas do log. Com esta aba aberta o robô manda a cada 10 s; fechada, a cada 2 min.</p>
+      <p className="cr-nota">As últimas {r.LINHAS_DO_REGISTRO} linhas do log. Com esta aba aberta o robô envia a cada 10 s; fechada, a cada 2 min.</p>
     </div>
   );
 }

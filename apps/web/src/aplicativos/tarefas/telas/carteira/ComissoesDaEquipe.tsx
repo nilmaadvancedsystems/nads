@@ -37,7 +37,7 @@ export function ComissoesDaEquipe() {
         <div className="stat painel-numero painel-ok"><span className="painel-numero-icone" aria-hidden="true"><Icone nome="checkCircle" /></span><p className="stat-label">Pago no mês</p><p className="stat-value num">{formatos.reais(t.pagas)}</p></div>
       </div>
       <section className="card dp-lista">
-        {doMes.carregada && !resumo.length ? <Vazio icone="dinheiro" titulo={'Nenhuma comissão em ' + carteira.mesPorExtenso(m.mes)} texto="As comissões que a equipe registrar na Carteira aparecem aqui." /> : (
+        {doMes.carregada && !resumo.length ? <Vazio icone="dinheiro" titulo={'Nenhuma comissão em ' + carteira.mesPorExtenso(m.mes)} texto="As comissões que a equipe registrar no Ihul! aparecem aqui." /> : (
           <div className="table-wrap">
             <table className="dp-tabela">
               <thead><tr><th>Pessoa</th><th className="num">Comissões</th><th className="num">A pagar</th><th className="num">Pago</th><th /></tr></thead>

@@ -172,7 +172,7 @@ export function criarMandeiFirestore(codigoNovo: () => string, quem: () => entre
       await updateDoc(doc(db, 'ticketsLinks', m.linkAtual(t).codigo), { fechado: true }).catch(() => { /* sem o documento do link */ });
     },
 
-    async apagar() { throw new Error('No banco, só o admin apaga ticket (pelo Entregas).'); },
+    async apagar() { throw new Error('No banco, só o admin exclui ticket (pelo Entregas).'); },
     arquivo: () => null,
     urlDoLink: codigo => FORMULARIO + codigo,
   };

@@ -92,7 +92,7 @@ export function ContasAPagar() {
           <input type="text" placeholder="Buscar conta" aria-label="Buscar conta (ID, fornecedor, documento, valor, observações)" value={vm.busca}
             onChange={e => vm.setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') vm.setBusca(''); }} />
         </label>
-        <button type="button" className="icon-btn" title="Exportar a lista para o Excel" aria-label="Exportar a lista para o Excel"
+        <button type="button" className="icon-btn" title="Baixar a lista em Excel" aria-label="Baixar a lista em Excel"
           disabled={!vm.periodoValido || !vm.linhas.length} onClick={vm.exportar}>
           <LogoExcel />
         </button>

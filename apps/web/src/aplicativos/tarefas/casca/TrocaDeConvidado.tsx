@@ -28,7 +28,7 @@ function BarraDoTeste({ vm }: { vm: Vm }) {
       {/* o "Imitar…" mora no balão do seu nome (30/11/2026: "coloca nesse balao"): clicar abre a equipe; quem não pode imitar só volta a ser você */}
       {vm.podeImitar ? (
         <MenuSuspenso className={'troca-convidado-btn troca-imitar' + (vm.sendoEu || vm.imitando ? ' ativo' : '')} semSeta flutuante largura={380}
-          titulo="Ver o nads como…" dica={vm.imitando ? 'Vendo como ' + vm.imitando.nome + ' (nada grava). Clique para trocar ou voltar a ser você.' : 'Imitar alguém da equipe: ver o nads como a pessoa vê (só na tela; nada grava)'}
+          titulo="Ver o nads como…" dica={vm.imitando ? 'Vendo como ' + vm.imitando.nome + ' (nada é salvo). Clique para trocar ou voltar a ser você.' : 'Imitar alguém da equipe: ver o nads como a pessoa vê (só na tela; nada é salvo)'}
           rotulo={vm.imitando
             ? <><Icone nome="olho" width={14} height={14} />{vm.imitando.nome}<small>imitando</small></>
             : <><Icone nome="usuario" width={14} height={14} />{vm.eu}</>}
@@ -120,7 +120,7 @@ function AvisoDeImitacao({ vm }: { vm: Vm }) {
     <div className="aviso-imitacao" role="status" aria-live="polite">
       <Icone nome="olho" width={16} height={16} />
       <span>Vendo como <strong>{i.nome}</strong>{i.resumo ? ' · ' + i.resumo : ''}{i.novidades ? ' · com as novidades' : ''}</span>
-      <span className="aviso-imitacao-trava"><Icone nome="lock" width={12} height={12} />nada grava</span>
+      <span className="aviso-imitacao-trava"><Icone nome="lock" width={12} height={12} />nada é salvo</span>
       <button type="button" className="aviso-imitacao-voltar" onClick={vm.voltarAEu}>Voltar a mim</button>
     </div>
   );

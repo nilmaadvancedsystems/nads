@@ -145,7 +145,7 @@ function DadosDeTesteDoEmailPrincipal() {
   if (!ligada) return null;
   return (
     <ConfigLinha titulo="E-mail pessoal" descricao="A janela obrigatória que pede o e-mail e a entrada pelo e-mail, como cada pessoa vai ver.">
-      <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={340} titulo="Modo desenvolvedor · nada é gravado"
+      <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={340} titulo="Modo desenvolvedor · nada é salvo"
         itens={[
           // (a conta que já tem e-mail de verdade não vê mais a janela: 16/11/2026, só quem entra pelo nome@nilma.local)
           { rotulo: 'Janela: conta que entra pelo nome (@nilma.local)', icone: 'usuario', onClick: () => simularEmailPrincipal('so-nome') },

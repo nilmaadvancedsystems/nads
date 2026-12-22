@@ -80,10 +80,10 @@ export function usePainelDeEntregas() {
     },
     exportarPdf: () => window.print(),
     exportarPlanilha() {
-      if (!doMes.lista.length) { avisar('Nenhuma entrega para exportar nesta competência.', 'erro'); return; }
+      if (!doMes.lista.length) { avisar('Nenhuma entrega para baixar nesta competência.', 'erro'); return; }
       const semFiltro = !busca.trim() && !fiscal && (filtro === 'todos' || filtro === 'com_entrega');
       const rows = semFiltro ? doMes.lista : linhas.flatMap(l => l.entregas);
-      if (!rows.length) { avisar('Nenhuma entrega para exportar com esse filtro.', 'erro'); return; }
+      if (!rows.length) { avisar('Nenhuma entrega para baixar com esse filtro.', 'erro'); return; }
       baixarBytes(t.planilhaXlsx('Entregas', entregas.CABECALHO_DA_PLANILHA, entregas.linhasDaPlanilha(rows)), 'entregas-' + competencia + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       avisar('Planilha baixada.');
     },

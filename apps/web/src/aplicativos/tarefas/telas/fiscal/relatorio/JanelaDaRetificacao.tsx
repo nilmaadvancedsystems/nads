@@ -46,7 +46,7 @@ export function JanelaDaRetificacao({ vm, regime }: { vm: VmRelatorio; regime: R
           <h3 id="frRetTitulo"><Icone nome="fileText" width={16} height={16} />Retificação · {g.rotulo} · {competencia}</h3>
           <span className="fr-andamento-txt hint">{!r.linhas.length ? 'Nenhuma retificação' : r.faltam ? <><b>{feitas}</b> de {r.linhas.length} entregues · {r.faltam} {r.faltam === 1 ? 'falta' : 'faltam'}</> : <b>Tudo entregue</b>}</span>
           <span className="tarefas-barra-espaco" />
-          <button type="button" className="icon-btn" title="Exportar o quadro para o Excel" aria-label="Exportar o quadro de retificação para o Excel" disabled={!r.linhas.length}
+          <button type="button" className="icon-btn" title="Baixar o quadro em Excel" aria-label="Baixar o quadro de retificação em Excel" disabled={!r.linhas.length}
             onClick={() => { const x = r.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
             <LogoExcel />
           </button>
@@ -131,7 +131,7 @@ export function JanelaDaRetificacao({ vm, regime }: { vm: VmRelatorio; regime: R
           </div>
         )}
         <div className="modal-actions">
-          <span className="hint fr-ret-dica">Os valores ficam guardados ao sair do campo; a impressora da barra imprime o protocolo com este quadro.</span>
+          <span className="hint fr-ret-dica">Os valores ficam salvos ao sair do campo; a impressora da barra imprime o protocolo com este quadro.</span>
           <button type="button" className="btn btn-primary" onClick={r.fechar}>Pronto</button>
         </div>
       </div>

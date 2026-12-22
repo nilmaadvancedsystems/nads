@@ -12,7 +12,7 @@ import { useQr } from '../../tarefas/telas/entregas/useQr';
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** o QR em tamanho real, sem a tela encolher (17/11/2026: encolhido para caber, a câmera do celular não lia) */
 export const TAMANHO_DO_QR = 320;
-const TEXTO_DO_TESTE = 'Teste do WhatsApp do nads: se esta mensagem chegou, o robô está mandando pelo chip novo.';
+const TEXTO_DO_TESTE = 'Teste do WhatsApp do nads: se esta mensagem chegou, o robô está enviando pelo chip novo.';
 
 /** 553891383638 → (38) 9138-3638 */
 export function numeroFormatado(numero: string): string {
@@ -60,7 +60,7 @@ export function useAbaWhatsapp(por: string) {
       setConfirmarChaves(false);
     } catch (e) {
       const m = mensagemDe(e);
-      setErroDasChaves(/permission|insufficient/i.test(m) ? 'O banco não deixou: só o administrador grava as chaves.' : m);
+      setErroDasChaves(/permission|insufficient/i.test(m) ? 'O banco não deixou: só o administrador salva as chaves.' : m);
     } finally {
       setGravandoChaves(false);
     }
@@ -170,7 +170,7 @@ export function useAbaWhatsapp(por: string) {
       numeros: w.teste.map(n => ({ valor: n, rotulo: numeroFormatado(n) })),
       escolher: setEscolhido,
       pode: !ocupado && w.pronto && !!numeroDeTeste && !!texto.trim(),
-      mandar: () => { void fazer('Mandando o teste', () => repo.testar(numeroDeTeste, texto.trim(), por), 'Mandou: confira no WhatsApp de ' + numeroFormatado(numeroDeTeste) + '.'); },
+      mandar: () => { void fazer('Enviando o teste', () => repo.testar(numeroDeTeste, texto.trim(), por), 'Enviou: confira no WhatsApp de ' + numeroFormatado(numeroDeTeste) + '.'); },
     },
   };
 }

@@ -28,7 +28,7 @@ function problema(lista: Lista, x: p.ItemDoPonto): string {
 export function useConfiguracoes() {
   const vm = usePonto();
   const c = vm.cadastro;
-  const gravar = async (lista: Lista, itens: p.ItemDoPonto[], texto: string) => (await vm.salvarCadastro({ [lista]: itens }, texto) ? 'ok' : 'Não deu para gravar.');
+  const gravar = async (lista: Lista, itens: p.ItemDoPonto[], texto: string) => (await vm.salvarCadastro({ [lista]: itens }, texto) ? 'ok' : 'Não deu para salvar.');
   const faltamFeriados = t.feriados.FERIADOS.filter(f => f.tipo === 'feriado' && !c.feriados.some(x => x.data === f.data));
   const emOrdem = (l: p.FeriadoDoPonto[]) => l.sort((a, b) => a.data.localeCompare(b.data));
   return {
@@ -37,16 +37,16 @@ export function useConfiguracoes() {
     /** 'ok' ou o que falta */
     async salvarItem(lista: Lista, item: p.ItemDoPonto): Promise<string> {
       const x = { ...item, nome: item.nome.trim() }, atuais: p.ItemDoPonto[] = c[lista];
-      return problema(lista, x) || gravar(lista, atuais.some(i => i.id === x.id) ? atuais.map(i => (i.id === x.id ? x : i)) : [...atuais, x], 'Gravou ' + NOMES[lista] + ' ' + x.nome);
+      return problema(lista, x) || gravar(lista, atuais.some(i => i.id === x.id) ? atuais.map(i => (i.id === x.id ? x : i)) : [...atuais, x], 'Salvou ' + NOMES[lista] + ' ' + x.nome);
     },
     async apagarItem(lista: Lista, x: p.ItemDoPonto): Promise<string> {
-      if (emUso(c, lista, x.id)) return 'Está em uso, não dá para apagar.';
-      if (!await vm.confirmar('Apagar ' + x.nome + '?', 'Os dias que usaram este item podem mudar.', 'Apagar')) return '';
-      return gravar(lista, (c[lista] as p.ItemDoPonto[]).filter(i => i.id !== x.id), 'Apagou ' + NOMES[lista] + ' ' + x.nome);
+      if (emUso(c, lista, x.id)) return 'Está em uso, não dá para excluir.';
+      if (!await vm.confirmar('Excluir ' + x.nome + '?', 'Os dias que usaram este item podem mudar.', 'Excluir')) return '';
+      return gravar(lista, (c[lista] as p.ItemDoPonto[]).filter(i => i.id !== x.id), 'Excluiu ' + NOMES[lista] + ' ' + x.nome);
     },
     /** troca o feriado do dia `antes` (vazio = novo); nulo apaga */
     salvarFeriado: (antes: string, f: p.FeriadoDoPonto | null) =>
-      vm.salvarCadastro({ feriados: emOrdem([...c.feriados.filter(x => x.data !== antes && x.data !== f?.data), ...(f ? [f] : [])]) }, (f ? 'Gravou o feriado ' + f.nome + ' em ' : 'Apagou o feriado de ') + p.dataBr(f?.data ?? antes)),
+      vm.salvarCadastro({ feriados: emOrdem([...c.feriados.filter(x => x.data !== antes && x.data !== f?.data), ...(f ? [f] : [])]) }, (f ? 'Salvou o feriado ' + f.nome + ' em ' : 'Excluiu o feriado de ') + p.dataBr(f?.data ?? antes)),
     async incluirFeriados() {
       const texto = faltamFeriados.map(f => p.dataBr(f.data) + ' ' + f.nome).join(', ');
       if (!await vm.confirmar('Incluir os feriados?', texto + '. A folha desses dias passa a contar como feriado.', 'Incluir')) return;

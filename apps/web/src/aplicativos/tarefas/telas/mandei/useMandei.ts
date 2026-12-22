@@ -161,7 +161,7 @@ export function useMandei(pagina: 'meus' | 'central') {
       void pedirDeNovoAoCliente(t, lista, op.nome).then(n => {
         if (n === t) return;
         setPedidos({});
-        aviso({ tom: 'ok', titulo: m.rotuloDoNumero(t.numero) + ': pedido mandado', texto: (lista.length === 1 ? '1 resposta volta' : lista.length + ' respostas voltam') + ' ao cliente, num link novo que vale até ' + data(m.linkAtual(n).validoAte) });
+        aviso({ tom: 'ok', titulo: m.rotuloDoNumero(t.numero) + ': pedido enviado', texto: (lista.length === 1 ? '1 resposta volta' : lista.length + ' respostas voltam') + ' ao cliente, num link novo que vale até ' + data(m.linkAtual(n).validoAte) });
       }, falhou('Não deu para pedir de novo')).finally(() => { mandandoRef.current = false; setMandandoPedidos(false); });
     },
     mandandoPedidos,
@@ -172,7 +172,7 @@ export function useMandei(pagina: 'meus' | 'central') {
       const escrita = nota;
       setGuardandoNota(true);
       // o campo só limpa depois de gravar (e se a pessoa não escreveu outra coisa nele)
-      void gravarTicket(m.comNota(t, escrita, op.nome, new Date())).then(() => setNota(n => (n === escrita ? '' : n)), falhou('Não deu para guardar a nota')).finally(() => setGuardandoNota(false));
+      void gravarTicket(m.comNota(t, escrita, op.nome, new Date())).then(() => setNota(n => (n === escrita ? '' : n)), falhou('Não deu para salvar a nota')).finally(() => setGuardandoNota(false));
     },
     // o ticket avulso, a partir de um modelo (11/11/2026)
     novo, abrirNovo: () => { setNovo(true); setAberto(null); }, fecharNovo: () => setNovo(false),

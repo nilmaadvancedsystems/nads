@@ -396,7 +396,7 @@ describe('os pedidos do escritório no sino', () => {
       tickets: [{ codigo: 'AAAAAAAAAAAAAAAAAAAAAAAA', numero: '#0003', assunto: 'Saldos', validoAte: '2026-11-25T00:00:00.000Z', total: 3, faltam: 2, refazer: 0 }] }, hoje, g => g.tipo);
     expect(n).toEqual([
       // com a pendência (22/11/2026): a janela tem o envio e o "Não tive movimento em outubro"
-      { id: 'p-extrato-2026-10', titulo: 'Falta mandar', texto: 'Extrato bancário de outubro', ir: 'documentos', enviar: 'extrato', pendencia: { tipo: 'extrato', competencia: '2026-10', mes: 'outubro' } },
+      { id: 'p-extrato-2026-10', titulo: 'Falta enviar', texto: 'Extrato bancário de outubro', ir: 'documentos', enviar: 'extrato', pendencia: { tipo: 'extrato', competencia: '2026-10', mes: 'outubro' } },
       { id: 't-AAAAAAAAAAAAAAAAAAAAAAAA-2-0', titulo: 'O escritório pediu', texto: 'Saldos · até 25/11', ir: 'mandei', codigo: 'AAAAAAAAAAAAAAAAAAAAAAAA' },
     ]);
   });

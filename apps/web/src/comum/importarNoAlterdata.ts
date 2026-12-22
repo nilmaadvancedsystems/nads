@@ -69,7 +69,7 @@ export async function pedirImportacao(p: PedidoDeImportacao, quem: string): Prom
   if (planilha.length > LIMITE_BASE64) throw new Error('a planilha passou do tamanho que o robô recebe (' + p.linhas + ' lançamentos); divida em duas');
   if (!ligadoAoBanco()) return exemplo(p);
   const conta = contaDoEntregas();
-  if (!conta) throw new Error('entre no nads de novo para mandar ao robô');
+  if (!conta) throw new Error('entre no nads de novo para enviar ao robô');
   return gravarPedidoAlterdata({
     // o dono do robô de PC importa no PC dele (a fila só dele); os outros, no servidor
     status: roboDePcDoUsuario() ? 'pendentePc' : 'pendente', tipo: 'importar', codigo: p.codigo, empresa: p.empresa.slice(0, 200), lote: p.lote.slice(0, 60),

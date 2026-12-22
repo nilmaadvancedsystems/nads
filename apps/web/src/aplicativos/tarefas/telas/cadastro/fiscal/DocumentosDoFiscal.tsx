@@ -41,7 +41,7 @@ export function DocumentosDoFiscal({ rota }: { rota: string }) {
           <ConfigLinha key={p.id} titulo={p.rotulo} descricao={p.gravado ? 'Atualizada em ' + p.atualizado : 'Cole o link da planilha da empresa no Drive.'} aviso={p.erro || undefined}>
             <form className="fis-docs-novo" onSubmit={ev => { ev.preventDefault(); vm.gravarPlanilha(p.id); }}>
               <input type="url" className="pessoal-select" placeholder="https://docs.google.com/…" aria-label={'Link da ' + p.rotulo} value={p.link} onChange={e => vm.mudarPlanilha(p.id, e.target.value)} />
-              {p.mudou && <button type="submit" className="btn btn-primary">Guardar</button>}
+              {p.mudou && <button type="submit" className="btn btn-primary">Salvar</button>}
               {!p.mudou && p.gravado && <a className="btn btn-outline" href={p.gravado} target="_blank" rel="noreferrer"><Icone nome="link" width={16} height={16} />Abrir</a>}
               {!p.mudou && p.gravado && <BotaoIcone icone="lixeira" titulo={'Tirar o link da ' + p.rotulo} onClick={() => void vm.tirarPlanilha(p.id)} />}
             </form>

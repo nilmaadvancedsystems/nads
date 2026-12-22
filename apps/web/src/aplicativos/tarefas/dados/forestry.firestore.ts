@@ -47,7 +47,7 @@ export function criarForestryFirestore(quem: () => string): RepoForestry {
     },
     async guardarPlanilha(c, arquivo, linhas) {
       const json = JSON.stringify(linhas);
-      if (json.length > MAX_JSON) throw new Error('A planilha tem compras demais para guardar num mês só.');
+      if (json.length > MAX_JSON) throw new Error('A planilha tem compras demais para salvar num mês só.');
       await setDoc(destino(c, 'planilha'), { competencia: c, arquivo: arquivo.slice(0, 200), json, lidaEm: new Date().toISOString(), lidaPor: quem().slice(0, 100) });
     },
     async decidir(c, ms) {

@@ -1291,7 +1291,7 @@ export function definirLembreteDeVencimento(c: CadastroDaEmpresa, escolha: Lembr
   const resto: CadastroDaEmpresa = { ...c };
   delete resto.lembreteVencimento;
   const novo = limpa ? { ...resto, lembreteVencimento: limpa } : resto;
-  const texto = !limpa ? 'Como o escritório' : (limpa.modo === 'sim' ? 'Mandar' : 'Não mandar') + (limpa.modo === 'sim' && limpa.diasAntes != null ? ', ' + limpa.diasAntes + ' dia(s) antes' : '');
+  const texto = !limpa ? 'Como o escritório' : (limpa.modo === 'sim' ? 'Enviar' : 'Não enviar') + (limpa.modo === 'sim' && limpa.diasAntes != null ? ', ' + limpa.diasAntes + ' dia(s) antes' : '');
   return registrar(novo, por, agora, 'Lembrete de vencimento', texto);
 }
 

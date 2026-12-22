@@ -67,7 +67,7 @@ export function useParcelamentosDaEmpresa(rota: string) {
         else await repo.criar(cliente.id, cliente.nome, r.campos);
         toast(editando ? 'Parcelamento salvo.' : 'Parcelamento cadastrado.');
         setEditando(null);
-      } catch (err) { setErro('Não gravou: ' + (err instanceof Error ? err.message : String(err))); } finally { setGravando(false); }
+      } catch (err) { setErro('Não salvou: ' + (err instanceof Error ? err.message : String(err))); } finally { setGravando(false); }
     },
   };
 }

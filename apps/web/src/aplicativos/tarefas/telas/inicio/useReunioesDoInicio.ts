@@ -104,7 +104,7 @@ export function useReunioesDoInicio() {
     podeMexer: (x: { criadaPor: { uid: string } }) => aprova || x.criadaPor.uid === uid,
     editar: (id: string, titulo: string, pauta: string) => fazer('Não deu para editar', () => repo.editar(id, titulo, pauta), 'Reunião editada.'),
     apagar: (id: string) => fazer('Não deu para excluir', () => repo.apagar(id), 'Reunião excluída.'),
-    confirmar: (id: string, vai: boolean) => fazer('A resposta não foi gravada', () => repo.confirmar(id, vai), vai ? 'Presença confirmada.' : 'Avisado que você não vai.'),
+    confirmar: (id: string, vai: boolean) => fazer('A resposta não foi salva', () => repo.confirmar(id, vai), vai ? 'Presença confirmada.' : 'Avisado que você não vai.'),
     iniciar: (id: string) => fazer('Não deu para iniciar', () => repo.iniciar(id), 'Reunião em andamento.'),
     anexar: (id: string, qual: QualArquivo, arquivo: File) => fazer('O arquivo não foi anexado', async () => repo.anexar(id, qual, await encolherAnexo(arquivo)), 'Arquivo anexado.'),
     /** o botão de download do card (24/11/2026): baixa o Problema e a Solução que tiver */
@@ -119,7 +119,7 @@ export function useReunioesDoInicio() {
       baixarBytes(bytes, a.nome, 'application/octet-stream');
     },
     finalizar: (id: string) => fazer('Não deu para finalizar', () => repo.finalizar(id), 'Reunião finalizada.'),
-    comentar: (id: string, texto: string) => fazer('O comentário não foi gravado', () => repo.comentar(id, texto), 'Comentário gravado.'),
+    comentar: (id: string, texto: string) => fazer('O comentário não foi salvo', () => repo.comentar(id, texto), 'Comentário salvo.'),
     encerrar: (id: string) => fazer('Não deu para encerrar', () => repo.encerrar(id), 'Reunião encerrada.'),
   };
 }

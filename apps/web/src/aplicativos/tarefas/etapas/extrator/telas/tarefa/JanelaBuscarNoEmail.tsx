@@ -179,7 +179,7 @@ export function JanelaBuscarNoEmail({ vm }: { vm: Vm }) {
         <form style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }} onSubmit={ev => { ev.preventDefault(); vm.buscar(); }}>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="fRemetente" style={ROTULO}>Remetente</label>
-            <input id="fRemetente" type="text" placeholder="E-mail ou nome de quem mandou" value={e.remetente} disabled={ocupado} style={{ width: '100%' }}
+            <input id="fRemetente" type="text" placeholder="E-mail ou nome de quem enviou" value={e.remetente} disabled={ocupado} style={{ width: '100%' }}
               onChange={ev => vm.muda({ remetente: ev.target.value })} />
             {/* as sugestões: os e-mails do cadastro do cliente e os já usados aqui; clicou, vai para o campo */}
             {e.sugestoes.length > 0 && (

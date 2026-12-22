@@ -33,7 +33,7 @@ export function XmlsDoCliente({ codigo, competencia, saidas = false }: { codigo:
           <span><b className="num">{vm.lidos.xmls.length}</b> XMLs de nota em {vm.lidos.arquivos} {vm.lidos.arquivos === 1 ? 'arquivo' : 'arquivos'}{vm.lidos.ignorados ? ' · ' + (vm.lidos.ignorados === 1 ? '1 outro arquivo ficou de fora' : vm.lidos.ignorados + ' outros arquivos ficaram de fora') : ''}</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-ghost" onClick={vm.limpar}>Limpar</button>
-          <BotaoAcao className="btn btn-primary" carregando={vm.enviando} textoCarregando="Mandando…" disabled={!vm.lidos.xmls.length} onClick={() => { void vm.enviar(); }}><Icone nome="upload" />Mandar ao nads e ao Drive</BotaoAcao>
+          <BotaoAcao className="btn btn-primary" carregando={vm.enviando} textoCarregando="Enviando…" disabled={!vm.lidos.xmls.length} onClick={() => { void vm.enviar(); }}><Icone nome="upload" />Enviar ao nads e ao Drive</BotaoAcao>
         </div>
       )}
       {/* só a Ciência da Operação, sem a nota (02/12/2026: o .zip do SIEG com 7 eventos 210210 e a reclamação "não há autenticação") */}
@@ -73,7 +73,7 @@ export function XmlsDoCliente({ codigo, competencia, saidas = false }: { codigo:
           )}
           {a.resultado && <p className="hint" style={{ margin: 0 }}>{a.resultado}</p>}
           {a.semSaidas && <Alerta naLinha titulo={a.semSaidas.titulo} texto={a.semSaidas.texto} />}
-          {(a.pronto || a.erro) && <div className="sieg-acoes"><button type="button" className="btn btn-outline" onClick={vm.limpar}><Icone nome="upload" />Mandar outros</button></div>}
+          {(a.pronto || a.erro) && <div className="sieg-acoes"><button type="button" className="btn btn-outline" onClick={vm.limpar}><Icone nome="upload" />Enviar outros</button></div>}
         </div>
       )}
     </div>

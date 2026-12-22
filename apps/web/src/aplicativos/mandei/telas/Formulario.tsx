@@ -52,7 +52,7 @@ export function Formulario() {
         <>
           {/* o Voltar no canto superior esquerdo (Vitor, 13/11/2026: "Voltar sempre lado esquerdo superior, sempre! na aplicacao toda") */}
           <button type="button" className="btn btn-ghost" style={{ marginTop: 12 }} onClick={vm.voltar}><Icone nome="chevronLeft" />Voltar às respostas</button>
-          <Vazio icone="checkCircle" titulo="Recebemos a sua resposta" texto={'Obrigado! Até ' + vm.validoAte + ' dá para voltar por este mesmo link e mandar mais arquivos.'} />
+          <Vazio icone="checkCircle" titulo="Recebemos a sua resposta" texto={'Obrigado! Até ' + vm.validoAte + ' dá para voltar por este mesmo link e enviar mais arquivos.'} />
         </>
       ) : <Respostas vm={vm} />}
     </div>
@@ -280,7 +280,7 @@ function Revisao({ vm }: { vm: VM }) {
   return (
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        Você respondeu todos os itens. Confira e envie; até {vm.validoAte} dá para voltar pelo mesmo link e mandar mais arquivos.
+        Você respondeu todos os itens. Confira e envie; até {vm.validoAte} dá para voltar pelo mesmo link e enviar mais arquivos.
       </p>
       {/* a resposta que pede o comprovante e ele não veio (11/11/2026): dá para mandar assim, mas o escritório vai cobrar */}
       {vm.semComprovante > 0 && (

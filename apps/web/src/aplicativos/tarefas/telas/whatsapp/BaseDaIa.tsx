@@ -66,7 +66,7 @@ export function BaseDaIa() {
             {podeMexer && <>
               <button type="button" className={'zap-saber-aprovar' + (i.aprovado ? ' feito' : '')} disabled={gravando} onClick={() => aprovar(i)} title={i.aprovado ? 'Voltar a rascunho' : 'Aprovar: a IA passa a usar'}>{i.aprovado ? 'Aprovado' : 'Aprovar'}</button>
               <BotaoDoZap icone="lapis" rotulo="Editar" onClick={() => { setErro(''); setEditando({ ...i }); }} />
-              <BotaoDoZap icone="lixeira" rotulo="Apagar" onClick={() => { void apagar(i); }} />
+              <BotaoDoZap icone="lixeira" rotulo="Excluir" onClick={() => { void apagar(i); }} />
             </>}
           </div>
         ))}

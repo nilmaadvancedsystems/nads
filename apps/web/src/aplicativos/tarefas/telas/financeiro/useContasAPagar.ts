@@ -46,7 +46,7 @@ export function useContasAPagar() {
 
   const porId = useMemo(() => new Map(fornecedores.lista.map(f => [f.id, f])), [fornecedores.lista]);
   const contasDoPlano = useMemo(() => new Map(plano.lista.map(c => [c.id, c])), [plano.lista]);
-  const nomeDe = (id: string) => financeiro.nomeDoFornecedor(porId.get(id)) || 'Fornecedor apagado';
+  const nomeDe = (id: string) => financeiro.nomeDoFornecedor(porId.get(id)) || 'Fornecedor excluído';
 
   // 'tudo' não tem datas; nas outras, as duas precisam existir e a primeira não pode vir depois da segunda
   const deIso = periodo === 'tudo' ? '' : isoDaData(de), ateIso = periodo === 'tudo' ? '' : isoDaData(ate);

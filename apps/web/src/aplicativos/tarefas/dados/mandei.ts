@@ -138,7 +138,7 @@ export const ROTULO_DA_SIMULACAO: Record<SimulacaoDoMandei, string> = {
   respondeu: 'Simular: o cliente respondeu (sem arquivo)',
   anexou: 'Simular: o cliente anexou um arquivo',
   vencer: 'Simular: vencer o link atual',
-  apagar: 'Apagar este ticket',
+  apagar: 'Excluir este ticket',
 };
 
 /** Faz o que o cliente (ou o tempo) faria com o ticket: abrir, responder, anexar, vencer o link; ou apagar. */

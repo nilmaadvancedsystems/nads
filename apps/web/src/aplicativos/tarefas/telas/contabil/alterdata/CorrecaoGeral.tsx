@@ -32,7 +32,7 @@ function Decidir({ item, vm }: { item: Item; vm: Vm }) {
       <textarea id="cg-motivo" rows={2} maxLength={300} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} />
       <p className="hint">Se o saldo mudar, esta conta volta para a lista.</p>
       <div className="cg-acoes">
-        <button type="submit" className="btn btn-primary" disabled={!motivo.trim() || vm.guardando}>Guardar</button>
+        <button type="submit" className="btn btn-primary" disabled={!motivo.trim() || vm.guardando}>Salvar</button>
         <button type="button" className="btn btn-outline" onClick={() => setMotivo(null)}>Cancelar</button>
       </div>
     </form>
@@ -40,7 +40,7 @@ function Decidir({ item, vm }: { item: Item; vm: Vm }) {
   return (
     <div className="cg-acoes">
       {/* o mês que não fecha não tem justificativa: só corrigindo */}
-      {item.area !== 'fecha' && <button type="button" className="btn btn-outline" disabled={!vm.podeGuardar} title={vm.podeGuardar ? undefined : 'Guardar a decisão ainda não está liberado'} onClick={() => setMotivo('')}>Está certo assim…</button>}
+      {item.area !== 'fecha' && <button type="button" className="btn btn-outline" disabled={!vm.podeGuardar} title={vm.podeGuardar ? undefined : 'Salvar a decisão ainda não está liberado'} onClick={() => setMotivo('')}>Está certo assim…</button>}
       {proximo && <button type="button" className="btn btn-outline" onClick={() => vm.abrir(proximo)}>Próxima<Icone nome="chevronRight" width={16} height={16} /></button>}
     </div>
   );
@@ -97,7 +97,7 @@ function Contas({ area, vm, competencia, onMes }: DaTela & { area: Area }) {
                   <Fragment key={c.chave}>
                     <tr className={aberta ? 'aberta' : ''}>
                       <td>{item ? <button type="button" className="cg-abrir" aria-expanded={aberta} onClick={() => vm.alternar(item.id)}><Icone nome="chevronRight" width={16} height={16} /><span>{nome}</span></button> : <span className="cg-nome">{nome}</span>}</td>
-                      {c.meses.map((v, i) => <td key={vm.competencias[i]} className={'num' + (errado && i === c.meses.length - 1 ? ' errado' : '')}>{v == null ? <span title="Mês não guardado">—</span> : <Saldo v={v} />}</td>)}
+                      {c.meses.map((v, i) => <td key={vm.competencias[i]} className={'num' + (errado && i === c.meses.length - 1 ? ' errado' : '')}>{v == null ? <span title="Mês não salvo">—</span> : <Saldo v={v} />}</td>)}
                       <td className="cg-selo"><Selo item={item} /></td>
                     </tr>
                     {aberta && <tr className="cg-linha-detalhe"><td colSpan={vm.competencias.length + 2}><Detalhe item={item} conta={c} vm={vm} competencia={competencia} onMes={onMes} /></td></tr>}

@@ -56,7 +56,7 @@ export function JanelaDoDia({ vm, dia: d, folha }: { vm: VmDaFolha; dia: p.DiaDa
         {mudou && (
           <div className="ponto-datas">
             <CampoEscolha rotulo="Justificativa" vazio="Justificativa (opcional)" valor={sigla} onMudar={setSigla} opcoes={just.map(j => ({ valor: j.sigla, rotulo: j.nome }))} />
-            <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.editar(d, prontas, sigla)}>Gravar batidas</button>
+            <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.editar(d, prontas, sigla)}>Salvar batidas</button>
           </div>
         )}
         {mudou && viraODia && <p className="registro-dica"><Icone nome="alert" />Uma hora está menor que a anterior: ela vai contar como madrugada do dia seguinte.</p>}

@@ -197,7 +197,7 @@ export function useCompetencia() {
       const envio = await drive.enviarAoDrive({ nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { competencia: mes, codigo: s.empresa.codigo, cliente: s.empresa.nome });
       if (envio) setSubindo(x => ({ ...x, [mes]: { envio, em: Date.now() } }));
     } catch (e) {
-      aviso({ tom: 'erro', titulo: 'Não mandei para o Drive', texto: f.name + ': ' + mensagemDeErro(e) });
+      aviso({ tom: 'erro', titulo: 'Não enviei para o Drive', texto: f.name + ': ' + mensagemDeErro(e) });
     }
   }
 
@@ -355,7 +355,7 @@ export function useCompetencia() {
       const sair = [...prontos, ...falharam];
       if (sair.length) setSubindo(x => { const n = { ...x }; for (const m of sair) delete n[m]; return n; });
       if (prontos.length) { setReleDrive(v => v + 1); aviso({ tom: 'ok', titulo: 'Arquivado no Drive', texto: 'Relatório de liquidação ' + prontos.map(cr.rotuloCompetencia).join(', ') }); }
-      if (falharam.length) aviso({ tom: 'erro', titulo: 'Não foi para o Drive', texto: falharam.map(cr.rotuloCompetencia).join(', ') + ': o robô não gravou (erro ou mais de 15 minutos). Importe o PDF de novo no mês.' });
+      if (falharam.length) aviso({ tom: 'erro', titulo: 'Não foi para o Drive', texto: falharam.map(cr.rotuloCompetencia).join(', ') + ': o robô não salvou (erro ou mais de 15 minutos). Importe o PDF de novo no mês.' });
     }
     void conferir().catch(() => undefined);
     const t = setInterval(() => { void conferir().catch(() => undefined); }, 10000);
@@ -379,13 +379,13 @@ export function useCompetencia() {
   /** "Remover todos" (como na Importação): tira os relatórios de todos os meses (pergunta antes). */
   async function removerTodos() {
     const ok = await modal<boolean>({
-      icone: 'alert', titulo: 'Remover todos os relatórios?',
-      botoes: [{ rotulo: 'Remover todos', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      icone: 'alert', titulo: 'Excluir todos os relatórios?',
+      botoes: [{ rotulo: 'Excluir todos', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;
     s.mudar(e => ({ ...e, relatorio: null, porMes: {}, origemBanco: '', decisoes: {}, passosFiscal: [], baixado: false, bancoConferido: false, razaoDaExclusao: undefined, alcancada: 0 }));
     esquecerPuxado(chavePuxados);
-    aviso({ tom: 'ok', titulo: 'Relatórios removidos', texto: 'Relatório de liquidação · todos os meses' });
+    aviso({ tom: 'ok', titulo: 'Relatórios excluídos', texto: 'Relatório de liquidação · todos os meses' });
   }
 
   /** O check da linha (como na Importação): exclui o relatório do mês (pergunta antes); as decisões das contas vão junto. */

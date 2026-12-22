@@ -24,7 +24,7 @@ export function JanelaDaConversa({ c, fechar }: { c: ConversaAberta; fechar: () 
         </header>
         <div className="conversa-janela-corpo">
           <section className="feedback-bloco conversa-contexto">
-            <p className="feedback-rotulo">O que você mandou{c.quando ? ' em ' + c.quando : ''}</p>
+            <p className="feedback-rotulo">O que você enviou{c.quando ? ' em ' + c.quando : ''}</p>
             <p className="feedback-txt">{c.texto}</p>
           </section>
           <ConversaDoFeedback vm={vm} grande focar rotulo="Responder" campo="Escreva a sua resposta"

@@ -131,9 +131,9 @@ export function useModuloDefis() {
       const valor = valorDaCelula(celula, texto);
       const celulas = { ...digitado.dados.celulas };
       if (valor == null) delete celulas[celula]; else celulas[celula] = valor;
-      if (Object.keys(celulas).length > defis.MAXIMO_DE_CELULAS) { aviso({ titulo: 'Não gravou', texto: 'Já há células demais digitadas nesta empresa.', tom: 'erro' }); return; }
+      if (Object.keys(celulas).length > defis.MAXIMO_DE_CELULAS) { aviso({ titulo: 'Não salvou', texto: 'Já há células demais digitadas nesta empresa.', tom: 'erro' }); return; }
       try { await alterdata.guardarDigitado(base.codigo, ano, { ...digitado.dados, celulas }); }
-      catch (e) { aviso({ titulo: 'Não gravou', texto: e instanceof Error ? e.message : String(e), tom: 'erro' }); }
+      catch (e) { aviso({ titulo: 'Não salvou', texto: e instanceof Error ? e.message : String(e), tom: 'erro' }); }
     },
     /** o que o Alterdata tem de aluguel e parcelamento, por mês: aparece apagado na janela de digitar */
     doAlterdata: mostrada?.doAlterdata ?? SEM_VALORES,

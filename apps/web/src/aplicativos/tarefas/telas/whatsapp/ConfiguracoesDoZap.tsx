@@ -62,7 +62,7 @@ function RespostasRapidas({ vm }: { vm: VmDosClientes }) {
       <div className="zap-cartao">
         {vm.rapidas.map((r, i) => (
           <div key={r.atalho} className="zap-opcao"><span><b>/{r.atalho}</b><small>{r.texto}</small></span>
-            <BotaoDoZap icone="lapis" rotulo={'Editar /' + r.atalho} onClick={() => abrir(i)} /><BotaoDoZap icone="lixeira" rotulo={'Apagar /' + r.atalho} onClick={() => vm.apagarRapida(i)} /></div>
+            <BotaoDoZap icone="lapis" rotulo={'Editar /' + r.atalho} onClick={() => abrir(i)} /><BotaoDoZap icone="lixeira" rotulo={'Excluir /' + r.atalho} onClick={() => vm.apagarRapida(i)} /></div>
         ))}
         {vm.rapidas.length < MAX_RESPOSTAS && <button type="button" className="zap-opcao zap-config-item" onClick={() => abrir(-1)}><IconeDoZap nome="mais" /><span>Nova resposta rápida</span></button>}
       </div>
@@ -113,7 +113,7 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
   if (parte === 'pagamentos') {
     return vm.pix ? (
       <><div className="zap-pix"><span className="zap-pix-selo"><IconeDoZap nome="pix" cheio /></span><span><b>{vm.pix.nome}</b><small>{robos.FORMAS_DO_PIX[vm.pix.forma]} {vm.pix.chave}</small></span><BotaoDoZap icone="lixeira" rotulo="Tirar a chave Pix" onClick={vm.largarPix} /></div>
-        <p className="zap-dica">Para mandar ao cliente, use o clipe da conversa e escolha Pix.</p></>
+        <p className="zap-dica">Para enviar ao cliente, use o clipe da conversa e escolha Pix.</p></>
     ) : <FormDoPix vm={vm} />;
   }
   if (parte === 'rapidas') return <RespostasRapidas vm={vm} />;
@@ -123,7 +123,7 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
     <div className="zap-cartao zap-ajuda">
       <p className="zap-dica">As mensagens saem e chegam pelo número do escritório, o mesmo do celular.</p>
       <p className="zap-dica">Abrir uma conversa marca como lida, e o cliente vê os tiques azuis.</p>
-      <p className="zap-dica">Fixar, arquivar, favoritar e silenciar valem só para você. Apagar uma mensagem apaga também no celular do cliente.</p>
+      <p className="zap-dica">Fixar, arquivar, favoritar e silenciar valem só para você. Excluir uma mensagem exclui também no celular do cliente.</p>
       <p className="zap-dica">Os votos da enquete e as respostas do evento aparecem no celular do escritório.</p>
     </div>
   );

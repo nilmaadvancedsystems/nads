@@ -83,7 +83,7 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
         'separador',
         ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
-        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && certSimulado == null && !reinf.length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); simularCertificado(null); apagarReinfDeTeste(); } },
+        { rotulo: 'Excluir os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && certSimulado == null && !reinf.length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); simularCertificado(null); apagarReinfDeTeste(); } },
       ]} />
   );
 }

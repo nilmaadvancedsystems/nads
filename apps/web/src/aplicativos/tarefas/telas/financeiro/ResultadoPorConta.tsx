@@ -168,7 +168,7 @@ export function JanelaDoResultado({ fechar }: { fechar: () => void }) {
         </div>
         <footer className="registro-pe">
           <span className="tarefas-barra-espaco" />
-          <button type="button" className="btn btn-outline" onClick={vm.exportar}><Icone nome="download" />Exportar planilha</button>
+          <button type="button" className="btn btn-outline" onClick={vm.exportar}><Icone nome="download" />Baixar planilha</button>
           <button type="button" className="btn btn-outline" onClick={fechar}>Fechar</button>
         </footer>
       </div>

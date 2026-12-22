@@ -51,7 +51,7 @@ export function useCriarSenha() {
       // uma empresa só: direto para ela; nenhuma ou várias: a lista (ou o aviso)
       if (lista.length === 1) { navegar('/cliente/' + lista[0].token, { replace: true }); return; }
       setEmpresas(lista);
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para gravar a senha agora.'); } finally { setGravando(false); }
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para salvar a senha agora.'); } finally { setGravando(false); }
   }
 
   return {

@@ -227,10 +227,10 @@ function Acoes({ vm, noApp }: { vm: Vm; noApp: boolean }) {
       {linha('mapaPin', 'Corrigir localização', 'estou no local agora, ou o mesmo lugar de outro cliente', vm.corrigirLocal)}
       {linha('predio', 'Aglutinar com outra empresa', 'empresas no mesmo endereço viram uma parada só', vm.aglutinar)}
       {linha('copiar', 'Copiar dados', 'nome, CNPJ, endereço e contato', () => void vm.copiarDados())}
-      {!noApp && vm.total > 0 && linha('download', 'Exportar histórico', 'a planilha com todas as entregas', vm.exportarHistorico)}
+      {!noApp && vm.total > 0 && linha('download', 'Baixar histórico', 'a planilha com todas as entregas', vm.exportarHistorico)}
       {vm.admin && linha(vm.cliente.ativo ? 'lock' : 'unlock', vm.cliente.ativo ? 'Desativar cliente' : 'Reativar cliente', vm.cliente.ativo ? 'sai das listas e da rota; o histórico fica' : '', () => void vm.ativar())}
       {!noApp && vm.admin && linha('download', 'Levar os dados (LGPD)', 'baixar tudo deste cliente', () => void vm.levarDados())}
-      {vm.admin && linha('lixeira', 'Apagar dados pessoais', 'tira telefone, e-mail, endereço e contatos; desliga o link', () => void vm.apagarDados(), true)}
+      {vm.admin && linha('lixeira', 'Excluir dados pessoais', 'tira telefone, e-mail, endereço e contatos; desliga o link', () => void vm.apagarDados(), true)}
     </ul>
   );
 }

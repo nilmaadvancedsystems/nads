@@ -128,7 +128,7 @@ export function useNovaEmpresa(fechar: () => void) {
       // o CCMEI fica guardado com o cadastro; se não subir, a empresa já está cadastrada e o aviso diz o que faltou
       if (ccmei) {
         try { await guardarCcmei(n, ccmei, receita?.cnpj || '', por); }
-        catch (err) { setErros(['A empresa foi cadastrada, mas o CCMEI não foi guardado: ' + (err instanceof Error ? err.message : String(err))]); return; }
+        catch (err) { setErros(['A empresa foi cadastrada, mas o CCMEI não foi salvo: ' + (err instanceof Error ? err.message : String(err))]); return; }
       }
       if (outra) {
         setFeita(n);

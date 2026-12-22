@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { JanelaLateral } from '../../janela/JanelaLateral';
 import { nomeDoRelatorio, useExtratosPgdas, type ExtratoLido } from './useExtratosPgdas';
 
-const STATUS_DO_LOTE: Record<string, string> = { enviando: 'Subindo os PDFs…', disparar: 'Na fila do robô…', disparando: 'O robô está mandando…', disparado: 'Pronto', erro: 'Não deu' };
+const STATUS_DO_LOTE: Record<string, string> = { enviando: 'Subindo os PDFs…', disparar: 'Na fila do robô…', disparando: 'O robô está enviando…', disparado: 'Pronto', erro: 'Não deu' };
 const NIVEL: Record<string, string> = { erro: 'badge badge-parada', aviso: 'badge badge-warn', info: 'badge badge-neutral' };
 
 function Conferencia({ x }: { x: ExtratoLido }) {

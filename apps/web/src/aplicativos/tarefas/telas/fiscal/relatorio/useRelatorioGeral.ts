@@ -135,7 +135,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
     const nova = { ...l, grupo: grupo.id, atualizadoEm: undefined, atualizadoPor: undefined };
     const id = t.idDaLinhaDoControle(l.competencia, l.codigo);
     gravadas.current.set(id, nova);
-    try { await repo.salvarLinha(nova); } catch { gravadas.current.delete(id); toast('Não deu para guardar: confira a internet e tente de novo'); }
+    try { await repo.salvarLinha(nova); } catch { gravadas.current.delete(id); toast('Não deu para salvar: confira a internet e tente de novo'); }
   }
 
   // ---- o quadro de retificação (a folha do grupo no mês) ----
@@ -151,7 +151,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
   async function gravarFolha(nova: t.FolhaDoControle) {
     if (!podeGravar || nova === folha) return;
     folhaGravada.current = { competencia, folha: nova };
-    try { await repo.salvarFolha(competencia, grupo.id, nova); } catch { folhaGravada.current = null; toast('Não deu para guardar: confira a internet e tente de novo'); }
+    try { await repo.salvarFolha(competencia, grupo.id, nova); } catch { folhaGravada.current = null; toast('Não deu para salvar: confira a internet e tente de novo'); }
   }
   const linhasAgora = new Map(todas.map(r => [r.codigo, r.linha]));
   const nomeDe = (codigo: number | null) => (codigo == null ? '' : empresas.find(e => e.codigo === codigo)?.nome || 'Empresa ' + codigo);

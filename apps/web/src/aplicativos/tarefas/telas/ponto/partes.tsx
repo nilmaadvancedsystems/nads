@@ -4,7 +4,7 @@ import { BotaoFechar, CampoDataComCalendario, Icone, MenuSuspenso, useJanela, ty
 import { useRef, useState, type ReactNode } from 'react';
 import { isoDe } from './usePonto';
 
-export function JanelaDoPonto({ icone, area, titulo, fechar, salvar, rotuloSalvar = 'Gravar', salvando, erro, pe, larga, children }: {
+export function JanelaDoPonto({ icone, area, titulo, fechar, salvar, rotuloSalvar = 'Salvar', salvando, erro, pe, larga, children }: {
   icone: NomeIcone; area: string; titulo: string; fechar: () => void; salvar?: () => void; rotuloSalvar?: string; salvando?: boolean; erro?: string; pe?: ReactNode; larga?: boolean; children: ReactNode;
 }) {
   const janela = useRef<HTMLDivElement>(null);

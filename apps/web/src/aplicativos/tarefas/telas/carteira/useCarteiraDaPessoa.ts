@@ -260,15 +260,15 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
         if (doFinanceiro) { await repo.registrarComissaoDe(para!, c); toast('Comissão registrada para ' + para!.nome + '.'); }
         else { await repo.salvarComissao(c, comissao?.id); toast(comissao ? 'Comissão alterada.' : 'Comissão registrada.'); }
         fechar();
-      } catch (e) { setErros([mensagem(e, 'Não consegui gravar.')]); }
+      } catch (e) { setErros([mensagem(e, 'Não consegui salvar.')]); }
       finally { setSalvando(false); }
     },
     async apagar() {
       if (!comissao) return;
-      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Apagar a comissão?', texto: comissao.cliente + ' · ' + (comissao.oculta ? comissao.descricao : 'R$ ' + comissao.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })),
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-danger' }] });
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir a comissão?', texto: comissao.cliente + ' · ' + (comissao.oculta ? comissao.descricao : 'R$ ' + comissao.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })),
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
-      try { await repo.apagarComissao(comissao.id); toast('Comissão apagada.'); fechar(); } catch (e) { toast(mensagem(e, 'Não consegui apagar.')); }
+      try { await repo.apagarComissao(comissao.id); toast('Comissão excluída.'); fechar(); } catch (e) { toast(mensagem(e, 'Não consegui excluir.')); }
     },
   };
 }
@@ -325,8 +325,8 @@ export function useJanelaDosServicos(fechar: () => void) {
       setErros(problemas);
       if (problemas.length) return;
       setSalvando(true);
-      try { await repo.salvarServicos(l); toast('Serviços gravados.'); fechar(); }
-      catch (e) { setErros([mensagem(e, 'Não consegui gravar.')]); }
+      try { await repo.salvarServicos(l); toast('Serviços salvos.'); fechar(); }
+      catch (e) { setErros([mensagem(e, 'Não consegui salvar.')]); }
       finally { setSalvando(false); }
     },
   };
@@ -381,19 +381,19 @@ export function useComissoesDaEquipe() {
       let motivo: string | undefined;
       if (situacao === 'recusada') {
         let digitado = '';
-        const sim = await modal<boolean>({ icone: 'alert', titulo: 'Recusar a comissão?', texto: 'A pessoa vê o motivo na Carteira dela.',
+        const sim = await modal<boolean>({ icone: 'alert', titulo: 'Recusar a comissão?', texto: 'A pessoa vê o motivo no Ihul! dela.',
           corpo: pedirMotivo?.(t => { digitado = t; }) as never,
           botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Recusar', valor: true, variante: 'btn-danger' }] });
         if (!sim) return;
         motivo = digitado;
       }
       if (situacao === 'paga') {
-        const sim = await modal<boolean>({ icone: 'dinheiro', titulo: 'Marcar como pago?', texto: ids.length + (ids.length === 1 ? ' comissão passa' : ' comissões passam') + ' para Paga. A pessoa vê na Carteira.',
+        const sim = await modal<boolean>({ icone: 'dinheiro', titulo: 'Marcar como pago?', texto: ids.length + (ids.length === 1 ? ' comissão passa' : ' comissões passam') + ' para Paga. A pessoa vê no Ihul!',
           botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Marcar como pago', valor: true, variante: 'btn-primary' }] });
         if (!sim) return;
       }
       setFazendo(chave);
-      try { await repo.decidirComissoes(ids, situacao, motivo); toast(ok); } catch (e) { toast(mensagem(e, 'Não consegui gravar.')); } finally { setFazendo(''); }
+      try { await repo.decidirComissoes(ids, situacao, motivo); toast(ok); } catch (e) { toast(mensagem(e, 'Não consegui salvar.')); } finally { setFazendo(''); }
     },
   };
 }
@@ -414,7 +414,7 @@ export function useEnviarHolerites() {
     enviando, setEnviando,
     abrir: (d: carteira.DocumentoDaCarteira) => void abrirBytes(() => repo.bytesDoDocumento(d.id), d.arquivo, toast),
     async tirar(d: carteira.DocumentoDaCarteira) {
-      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Tirar este documento?', texto: d.arquivo + ' sai da Carteira de ' + d.nome + '.',
+      const ok = await modal<boolean>({ icone: 'alert', titulo: 'Tirar este documento?', texto: d.arquivo + ' sai do Ihul! de ' + d.nome + '.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
       try { await repo.apagarDocumento(d.id); toast('Documento tirado.'); } catch (e) { toast(mensagem(e, 'Não consegui tirar.')); }

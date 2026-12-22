@@ -178,7 +178,7 @@ export function useModuloAnotacoes() {
       apagadas.current.delete(alvo);
       if (pendente) fila.current.set(alvo, pendente);
       setVoltas(v => v + 1);
-      toast('Não deu para apagar a página: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Não deu para excluir a página: ' + (e instanceof Error ? e.message : String(e)));
     }
   }, [lista, paginaGuardada, repo, mostrar, irParaPagina, toast]);
 

@@ -30,7 +30,7 @@ const TODOS = 'todos';
 /** A conversa com quem mandou (16/11/2026): Esperando resposta (a última é sua) ou Respondeu (a última é de quem mandou). */
 function SeloDaConversa({ s }: { s: { rotulo: string; tom: 'neutro' | 'novo' } | null }) {
   if (!s) return null;
-  return <span className={'badge badge-suave ' + (s.tom === 'novo' ? 'badge-ok' : 'badge-neutral')} title="A conversa com quem mandou"><Icone nome="mensagem" width={12} height={12} />{s.rotulo}</span>;
+  return <span className={'badge badge-suave ' + (s.tom === 'novo' ? 'badge-ok' : 'badge-neutral')} title="A conversa com quem enviou"><Icone nome="mensagem" width={12} height={12} />{s.rotulo}</span>;
 }
 
 type Aberto = NonNullable<ReturnType<typeof useFeedbacks>['aberto']>;
@@ -41,7 +41,7 @@ type Aberto = NonNullable<ReturnType<typeof useFeedbacks>['aberto']>;
  */
 function ConversaComQuemMandou({ f }: { f: Aberto }) {
   const vm = useConversaDoFeedback(f.id, 'admin', f.status, f.conversa);
-  const quem = (f.nome || f.email || 'quem mandou').split(/\s+/)[0];
+  const quem = (f.nome || f.email || 'quem enviou').split(/\s+/)[0];
   return (
     <section className="feedback-bloco">
       <p className="feedback-rotulo">Conversa com {quem}</p>
@@ -220,9 +220,9 @@ function JanelaDoFeedback({ f, fechar, ampliar, marcar, baixar, baixarTudo, copi
           )}
           {f.status === 'novo' && <button type="button" className="btn btn-outline" onClick={() => marcar(f.id, 'visto')}><Icone nome="olho" />Visto</button>}
           {/* Resolvendo (Vitor, 26/10/2026): quem mandou é avisado no Tarefas */}
-          {(f.status === 'novo' || f.status === 'visto') && <button type="button" className="btn btn-outline" title="Avisa quem mandou que está sendo resolvido" onClick={() => marcar(f.id, 'resolvendo')}><Icone nome="clock" />Resolvendo</button>}
+          {(f.status === 'novo' || f.status === 'visto') && <button type="button" className="btn btn-outline" title="Avisa quem enviou que está sendo resolvido" onClick={() => marcar(f.id, 'resolvendo')}><Icone nome="clock" />Resolvendo</button>}
           {/* Testando (09/11/2026: "depois de resolvendo, eu peço o usuário para testar"): quem mandou confirma no chat */}
-          {f.status === 'resolvendo' && f.tipo === 'bug' && <button type="button" className="btn btn-primary" title="Pede para quem mandou testar e confirmar no chat" onClick={() => marcar(f.id, 'testando')}><Icone nome="play" />Pedir para testar</button>}
+          {f.status === 'resolvendo' && f.tipo === 'bug' && <button type="button" className="btn btn-primary" title="Pede para quem enviou testar e confirmar no chat" onClick={() => marcar(f.id, 'testando')}><Icone nome="play" />Pedir para testar</button>}
           {f.status === 'testando' && <button type="button" className="btn btn-outline" onClick={() => marcar(f.id, 'resolvendo')}>Voltar a Resolvendo</button>}
           {f.status !== 'feito' && <button type="button" className={'btn ' + (f.status === 'resolvendo' && f.tipo === 'bug' ? 'btn-outline' : 'btn-primary')} onClick={() => marcar(f.id, 'feito')}><Icone nome="check" />Feito</button>}
           {f.status === 'feito' && <button type="button" className="btn btn-outline" onClick={() => marcar(f.id, 'novo')}>Reabrir</button>}

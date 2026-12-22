@@ -121,7 +121,7 @@ const minutos = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 export function mensagemDoDisparo(d: Disparo, caminho: string): string {
   const onde = d.alvo === TODA_A_ABA ? 'esta aba' : '"' + d.alvo.replace(/^(doc|col):/, '') + '"';
   const quanto = d.novo ? ': ' + d.vezes + ' gravações em ' + minutos(d.janelaMs) + ' min' : '';
-  return 'Gravação pausada por segurança (possível ciclo) em ' + onde + quanto + '. Nada foi gravado em "' + caminho
+  return 'Gravação pausada por segurança (possível ciclo) em ' + onde + quanto + '. Nada foi salvo em "' + caminho
     + '"; tente de novo em ' + minutos(d.ate - Date.now()) + ' min. Se repetir, avise o suporte.';
 }
 

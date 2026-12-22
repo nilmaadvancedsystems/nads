@@ -441,7 +441,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     if (!r) return;
     if (!(await confirmarApagar('Excluir a regra?', perguntaParaExcluirRegra(r, linhasDaRegra[id] || 0) + ' ' + DA_PARA_DESFAZER, 'Excluir'))) return;
     // a lixeira entra no mesmo Desfazer da limpeza (o dono, 18/12/2026)
-    const feito = await gravarLimpeza(c => lt.apagarComLimpeza(c, [id], 'manual', 'apagou "' + (r.descricao || r.expressao).trim() + '"', agora(), quem),
+    const feito = await gravarLimpeza(c => lt.apagarComLimpeza(c, [id], 'manual', 'excluiu "' + (r.descricao || r.expressao).trim() + '"', agora(), quem),
       'Outra pessoa já tinha tirado esta regra.');
     if (feito) setRegra(x => (x?.id === id ? null : x));
   }
@@ -501,7 +501,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
       const r = fazer(configAgora());
       if (!r) { aviso({ tom: 'info', titulo: 'Nada mudou', texto: nada }); return null; }
       const lotes = lt.limpezasParaGravar(anteriores, r.lote, agora(), lt.documentoDasLimpezas);
-      if (!lotes) { aviso({ tom: 'erro', titulo: 'Não deu para guardar', texto: 'As regras guardadas para desfazer passaram do tamanho; apague menos de uma vez.' }); return null; }
+      if (!lotes) { aviso({ tom: 'erro', titulo: 'Não deu para salvar', texto: 'As regras guardadas para desfazer passaram do tamanho; exclua menos de uma vez.' }); return null; }
       await repo.salvarLimpezas(nome, lotes);
       await repo.salvarConfig(nome, r.config);
       return r;
@@ -512,18 +512,18 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   async function apagarEmLote(tipo: 'repetidas' | 'nao-se-repete', quantas: number) {
     if (!pronto || !quantas) return;
     const repetidas = tipo === 'repetidas';
-    const titulo = 'Apagar ' + (quantas === 1 ? 'a regra' : 'as ' + quantas + ' regras') + (repetidas ? (quantas === 1 ? ' repetida?' : ' repetidas?') : ' com número que não se repete?');
+    const titulo = 'Excluir ' + (quantas === 1 ? 'a regra' : 'as ' + quantas + ' regras') + (repetidas ? (quantas === 1 ? ' repetida?' : ' repetidas?') : ' com número que não se repete?');
     const texto = (repetidas ? 'Outra regra já faz o mesmo lançamento (mesma conta e mesmo histórico). Nenhuma linha deste mês muda.'
       : 'Elas exigem um número que não volta nos outros meses e não pegaram nenhuma linha deste mês.') + ' ' + DA_PARA_DESFAZER;
-    if (!(await confirmarApagar(titulo, texto, 'Apagar'))) return;
+    if (!(await confirmarApagar(titulo, texto, 'Excluir'))) return;
     const d = comOutrosBancos();
     const feito = await gravarLimpeza(c => {
       const avisos = avisosAgora(c);
       const ids = repetidas ? lt.repetidasSeguras(c, avisos, d) : lt.semLinhaNoMes(c, avisos, d);
       const n = ids.length;
-      return lt.apagarComLimpeza(c, ids, tipo, 'apagou ' + n + (repetidas ? (n === 1 ? ' repetida' : ' repetidas') : (n === 1 ? ' regra com número' : ' regras com número')), agora(), quem);
+      return lt.apagarComLimpeza(c, ids, tipo, 'excluiu ' + n + (repetidas ? (n === 1 ? ' repetida' : ' repetidas') : (n === 1 ? ' regra com número' : ' regras com número')), agora(), quem);
     });
-    if (feito) aviso({ tom: 'ok', titulo: feito.lote.apagadas.length === 1 ? '1 regra apagada' : feito.lote.apagadas.length + ' regras apagadas', texto: 'Para voltar: Desfazer, nas Regras.' });
+    if (feito) aviso({ tom: 'ok', titulo: feito.lote.apagadas.length === 1 ? '1 regra excluída' : feito.lote.apagadas.length + ' regras excluídas', texto: 'Para voltar: Desfazer, nas Regras.' });
   }
   /** a mesma expressão em contas diferentes: a pessoa escolhe a conta certa no próprio modal */
   async function juntar(a: lt.AvisoDaRegra) {
@@ -622,7 +622,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     // pelo core do Cadastro (PC-4): a troca entra no histórico como "Editou conta", como no Cheque especial
     if (cadastro.bancos?.some(b => b.id === banco.id && (b.contaContabil || '') !== codigo)) {
       const r = empresas.cadastro.definirContasDoBanco(cadastro, banco.id, { contaContabil: codigo }, cadastro.bancos, quem || 'Infinitus', agora());
-      if (r.erro) aviso({ tom: 'erro', titulo: 'Não gravei no Cadastro', texto: r.erro });
+      if (r.erro) aviso({ tom: 'erro', titulo: 'Não salvei no Cadastro', texto: r.erro });
       else if (r.cadastro !== cadastro) void cad.salvar(r.cadastro);
     }
   };
@@ -732,7 +732,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const naoSaiu = (err: unknown) => aviso({ tom: 'erro', titulo: 'O arquivo não saiu', texto: (err as Error)?.message || 'Tente de novo.' });
   /** o aviso de cada saída: onde gravou na pasta, o nome do arquivo baixado, ou por que baixou em vez de gravar */
   function avisarSalvo(salvo: Salvo, titulo: string, arquivo: string | null) {
-    if (salvo.onde === 'pasta') aviso({ tom: 'ok', titulo, texto: 'Gravado em ' + salvo.caminho });
+    if (salvo.onde === 'pasta') aviso({ tom: 'ok', titulo, texto: 'Salvo em ' + salvo.caminho });
     else if (salvo.motivo) aviso({ tom: 'info', titulo: titulo + ' (baixado)', texto: salvo.motivo });
     else if (arquivo) aviso({ tom: 'ok', titulo, texto: arquivo });
   }
@@ -782,7 +782,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // que não serve e a ponta do mês vêm antes do "faltam", porque nem conciliando tudo o mês sairia
   const situacao = !totais.linhas ? { classe: 'nao-iniciada', texto: 'Sem linhas' }
     : pronto && (problemaDoBanco || dados.ponta) ? { classe: 'parada', texto: motivoSemExportar }
-    : revisar ? { classe: 'parada', texto: (revisar === 1 ? 'Falta 1' : 'Faltam ' + revisar) + ' para revisar antes de exportar' }
+    : revisar ? { classe: 'parada', texto: (revisar === 1 ? 'Falta 1' : 'Faltam ' + revisar) + ' para revisar antes de baixar' }
     : motivoSemExportar ? { classe: 'parada', texto: motivoSemExportar }
     : principal.motivo ? { classe: 'concluida', texto: principal.motivo }
     : { classe: 'concluida', texto: principal.aviso ? 'Tudo com conta: ' + principal.aviso : 'Tudo com conta: pode baixar a planilha' };

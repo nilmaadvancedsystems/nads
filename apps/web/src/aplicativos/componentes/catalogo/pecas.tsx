@@ -233,7 +233,7 @@ export const PECAS_BASE: Peca[] = [
   { id: 'btn-outline', tipo: 'botoes', nome: 'Botão com borda', classes: ['btn btn-outline'], telas: TODAS,
     uso: '<button className="btn btn-outline">Cancelar</button>', demo: () => <><button className="btn btn-outline">Cancelar</button><button className="btn btn-outline"><Icone nome="download" />Baixar CSV</button></> },
   { id: 'btn-sm', removida: { como: 'substituida', por: 'btn', em: '02/10/2026', motivo: 'Um tamanho de botão só no sistema: o pequeno (28 px, texto de 12 px) virou o padrão em todas as telas.' }, tipo: 'botoes', nome: 'Botão pequeno', descricao: '28 px, texto de 12 px', classes: ['btn btn-sm'], telas: ['e-importacao', 't-exec-importacao', 't-cadastro-janela'],
-    demo: () => <><button className="btn btn-sm">Pequeno</button><button className="btn btn-primary btn-sm">Principal</button><button className="btn btn-outline btn-sm"><Icone nome="x" />Remover todos</button></> },
+    demo: () => <><button className="btn btn-sm">Pequeno</button><button className="btn btn-primary btn-sm">Principal</button><button className="btn btn-outline btn-sm"><Icone nome="x" />Excluir todos</button></> },
   { id: 'btn-danger', tipo: 'botoes', nome: 'Botão de perigo', descricao: 'Texto vermelho; no passar do mouse, fundo vermelho', classes: ['btn btn-danger'], telas: ['t-cadastro-janela', 'e-importacao', 'c-cliente-dp'],
     demo: () => <button className="btn btn-danger"><Icone nome="x" />Excluir</button> },
   { id: 'texto-copiavel', tipo: 'botoes', nome: 'Texto que copia ao clicar', descricao: 'O próprio número é o botão (CNPJ/CPF, código): sem ícone de copiar ao lado; o mouse vira "copiar" e o texto sublinha', classes: ['texto-copiavel'], telas: ['t-dp-config'],
@@ -473,7 +473,7 @@ export const PECAS_BASE: Peca[] = [
   { id: 'menu-perfil', tipo: 'menus', nome: 'Perfil', componente: 'MenuSuspenso', classes: ['gh-avatar'], telas: TAREFAS,
     demo: () => <MenuSuspenso rotulo="V" className="gh-avatar" titulo="Vitor" itens={[{ rotulo: 'Voltar às empresas', icone: 'home', onClick: nada }, { rotulo: 'Sair', icone: 'logOut', onClick: nada }]} /> },
   { id: 'menu-dados-teste', tipo: 'menus', nome: 'Dados de teste (Personaly)', componente: 'MenuSuspenso', telas: ['e-importacao', 't-exec-importacao'],
-    demo: () => <MenuSuspenso rotulo="Dados de teste" icone="zap" titulo="Personaly Company · só neste navegador" itens={[{ rotulo: 'Extratos do período', icone: 'landmark', onClick: nada }, 'separador', { rotulo: 'Razão batendo', icone: 'check', onClick: nada }, { rotulo: 'Razão com o cheque especial', icone: 'checkCircle', onClick: nada }, { rotulo: 'Razão com erros', icone: 'alert', onClick: nada }, 'separador', { rotulo: 'Apagar os dados de teste', icone: 'x', onClick: nada }]} /> },
+    demo: () => <MenuSuspenso rotulo="Dados de teste" icone="zap" titulo="Personaly Company · só neste navegador" itens={[{ rotulo: 'Extratos do período', icone: 'landmark', onClick: nada }, 'separador', { rotulo: 'Razão batendo', icone: 'check', onClick: nada }, { rotulo: 'Razão com o cheque especial', icone: 'checkCircle', onClick: nada }, { rotulo: 'Razão com erros', icone: 'alert', onClick: nada }, 'separador', { rotulo: 'Excluir os dados de teste', icone: 'x', onClick: nada }]} /> },
   { id: 'menu-parado', tipo: 'menus', nome: 'O menu aberto (desenho)', descricao: 'Sem título em cima: só os itens', classes: ['popover', 'popover-item', 'popover-dica', 'popover-sep'], telas: TODAS,
     demo: () => (
       <div className="popover menu-pop cat-parado" role="menu" style={{ minWidth: 220 }}>
@@ -604,7 +604,7 @@ export const PECAS_BASE: Peca[] = [
   { id: 'msg-balao', tipo: 'avisos', nome: 'Mensagem para o cliente (balão)', descricao: 'A observação que vai para o cliente, num balão de conversa; ao lado, o check que vira × e apaga (Vitor, 07/10/2026)', classes: ['msg-balao'], telas: ['t-exec-clientes', 'm-formulario'],
     demo: () => <span className="msg-balao"><Icone nome="mensagem" />No meu sistema, está em aberto: 25/08/2026 - NF 10111 - R$ 1.514,65</span> },
   { id: 'parity', tipo: 'avisos', nome: 'Faixa verde (bate)', classes: ['parity'], telas: ['c-relatorio'], largo: true, demo: () => <div className="parity"><Icone nome="checkCircle" />Tudo bate com o balancete.</div> },
-  { id: 'welcome', tipo: 'avisos', nome: 'Faixa de dados de exemplo', classes: ['welcome-banner'], telas: ['c-entrada', 'e-entrada'], largo: true, demo: () => <div className="welcome-banner">Dados de exemplo (901, 902, 903) · nada é gravado em banco</div> },
+  { id: 'welcome', tipo: 'avisos', nome: 'Faixa de dados de exemplo', classes: ['welcome-banner'], telas: ['c-entrada', 'e-entrada'], largo: true, demo: () => <div className="welcome-banner">Dados de exemplo (901, 902, 903) · nada é salvo em banco</div> },
 
   // ─── Abas ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   { id: 'av-tudo-certo', tipo: 'avisos', nome: 'Tudo certo! (banco Ok / conta sem pendências)', descricao: 'useRetorno().aviso: a barrinha no topo; some em 3,7 s (ou no ×)', componente: 'useRetorno().aviso', classes: ['imp-aviso-barra aviso-barra ok'], telas: ['e-importacao', 't-exec-importacao'],
@@ -854,8 +854,8 @@ export const PECAS_BASE: Peca[] = [
 
   // os botões coloridos do Uso do sistema (21/10/2026: "a tela com botões coloridos"): a cor do calor, do frio ao quente
   { id: 'pilula-calor', tipo: 'graficos', nome: 'Pílula de calor (o botão pelos cliques)', descricao: 'O nome do botão com o número de cliques, em três tons: azul = pouco (calor-1 e 2), amarelo = médio (calor-3), vermelho = muito usado (calor-4 e 5); calor-0 tracejado = ninguém clicou. A legenda em palavras é a uso-cor. O nível vem de uso.nivelDoCalor', classes: ['uso-pilula', 'calor-0', 'calor-1', 'calor-5', 'uso-cor'], telas: ['a-uso'],
-    uso: '<span className={"uso-pilula calor-" + uso.nivelDoCalor(cliques, maior)}>Exportar Excel<b className="num">89</b></span>',
-    demo: () => <div className="uso-botoes">{([['Exportar Excel', 89, 5], ['Filtros', 41, 4], ['Abrir', 23, 3], ['Salvar', 9, 2], ['Imprimir', 2, 1], ['Fechar', 0, 0]] as const).map(([r, n, c]) => <span key={r} className={'uso-pilula calor-' + c}>{r}<b className="num">{n}</b></span>)}</div> },
+    uso: '<span className={"uso-pilula calor-" + uso.nivelDoCalor(cliques, maior)}>Baixar Excel<b className="num">89</b></span>',
+    demo: () => <div className="uso-botoes">{([['Baixar Excel', 89, 5], ['Filtros', 41, 4], ['Abrir', 23, 3], ['Salvar', 9, 2], ['Imprimir', 2, 1], ['Fechar', 0, 0]] as const).map(([r, n, c]) => <span key={r} className={'uso-pilula calor-' + c}>{r}<b className="num">{n}</b></span>)}</div> },
   // os destaques das despesas no faturamento detalhado (22/10/2026: "fgts, água, dentre outros")
   { id: 'destaque-valor', tipo: 'graficos', nome: 'Destaque de valor (as despesas do mês)', descricao: 'Uma grade de quadrinhos pequenos: o nome em cima, o valor embaixo (e uma nota opcional, como o vencimento). Para vários valores lado a lado, menores que o Stat', classes: ['fat-destaques', 'fat-destaque'], telas: ['t-fiscal-faturamento'],
     uso: '<div className="fat-destaques"><div className="fat-destaque"><span className="fraco">FGTS</span><b className="num">R$ 1.000,00</b></div></div>',
@@ -874,7 +874,7 @@ export const PECAS_BASE: Peca[] = [
     uso: '<MapaNaTela /> (na casca; liga com ligarMapaNaTela(periodo))',
     demo: () => (
       <div style={{ position: 'relative', display: 'flex', gap: 16, padding: 12, transform: 'translateZ(0)' }}>
-        {([['Exportar Excel', 89, 5], ['Filtros', 23, 3], ['Fechar', 0, 0]] as const).map(([r, n, c]) => (
+        {([['Baixar Excel', 89, 5], ['Filtros', 23, 3], ['Fechar', 0, 0]] as const).map(([r, n, c]) => (
           <span key={r} style={{ position: 'relative' }}><button type="button" className="btn btn-outline">{r}</button>
             <span className={'mapa-tela-caixa calor-' + c} style={{ position: 'absolute', inset: -3 }} title={n + ' cliques'} /></span>
         ))}

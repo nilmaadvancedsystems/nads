@@ -398,7 +398,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     </>
   );
   const enviar = (
-    <MenuSuspenso icone="upload" rotulo="Enviar" direita dica="Mandar arquivos para a pasta Claudio Secretario (a próxima rodada do arquivamento põe na pasta do cliente)"
+    <MenuSuspenso icone="upload" rotulo="Enviar" direita dica="Enviar arquivos para a pasta Claudio Secretario (a próxima rodada do arquivamento põe na pasta do cliente)"
       itens={[
         { rotulo: 'Enviar para o Claudio Secretário…', icone: 'upload', onClick: () => envio.abrir() },
         { rotulo: 'Meus envios (para onde foram)', icone: 'clock', onClick: envio.verMeus },

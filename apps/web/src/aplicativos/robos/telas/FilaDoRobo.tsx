@@ -39,7 +39,7 @@ export function FilaDoRobo({ central, s, maquina, acoes }: { central: Central; s
                         <form className="cr-captcha" onSubmit={e => { e.preventDefault(); void captcha.enviar(i.id); }}>
                           <img src={i.captcha} alt="Os caracteres para digitar" />
                           <input value={captcha.resposta(i.id)} onChange={e => captcha.digitar(i.id, e.target.value)} placeholder="Digite os caracteres" autoComplete="off" maxLength={20} aria-label={'Captcha de ' + i.titulo} />
-                          <button type="submit" className="cr-botao primario" disabled={!captcha.resposta(i.id).trim() || captcha.enviando === i.id}>{captcha.enviando === i.id ? 'Mandando…' : 'Mandar'}</button>
+                          <button type="submit" className="cr-botao primario" disabled={!captcha.resposta(i.id).trim() || captcha.enviando === i.id}>{captcha.enviando === i.id ? 'Enviando…' : 'Enviar'}</button>
                         </form>
                       )}
                     </div>
@@ -55,7 +55,7 @@ export function FilaDoRobo({ central, s, maquina, acoes }: { central: Central; s
             </ul>
           ) : <p className="cr-fraco">Nenhum pedido esperando.</p>}
       </section>
-      <p className="cr-nota">{mexe ? 'O que já está em andamento termina; só dá para mexer no que ainda espera. Cancelado não é apagado: fica marcado, com quem cancelou.' : 'Nesta fila só dá para ver: mexer num pedido daqui não é seguro.'}</p>
+      <p className="cr-nota">{mexe ? 'O que já está em andamento termina; só dá para mexer no que ainda espera. Cancelado não é excluído: fica marcado, com quem cancelou.' : 'Nesta fila só dá para ver: mexer num pedido daqui não é seguro.'}</p>
     </div>
   );
 }

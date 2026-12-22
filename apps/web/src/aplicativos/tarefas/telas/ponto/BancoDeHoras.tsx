@@ -42,12 +42,12 @@ export function BancoDeHoras() {
             </div>
             {vm.lancamentos.length ? (
               <div className="table-wrap ponto-rola"><table className="dp-tabela ponto-tabela">
-                <thead><tr><th>Dia</th><th>Origem</th><th>Anotação</th><th className="num">Horas</th><th>Por</th><th aria-label="Apagar" /></tr></thead>
+                <thead><tr><th>Dia</th><th>Origem</th><th>Anotação</th><th className="num">Horas</th><th>Por</th><th aria-label="Excluir" /></tr></thead>
                 <tbody>{vm.lancamentos.map(l => (
                   <tr key={l.id} className={l.liquidado ? 'ponto-descanso' : ''}>
                     <td className="num">{p.dataBr(l.data)}</td><td>{p.ORIGENS_DO_BANCO[l.origem]}</td><td className="ponto-texto">{l.anotacao || <span className="fraco">—</span>}</td>
                     <td className="num">{l.liquidado ? p.duracao(l.minutos) : <Saldo minutos={l.minutos} />}</td><td className="fraco">{l.por}</td>
-                    <td>{l.liquidado ? <span className="badge badge-neutral">Pago</span> : <BotaoIcone pequeno icone="lixeira" titulo="Apagar o lançamento" disabled={vm.ocupado} onClick={() => void vm.apagar(l)} />}</td>
+                    <td>{l.liquidado ? <span className="badge badge-neutral">Pago</span> : <BotaoIcone pequeno icone="lixeira" titulo="Excluir o lançamento" disabled={vm.ocupado} onClick={() => void vm.apagar(l)} />}</td>
                   </tr>
                 ))}</tbody>
               </table></div>

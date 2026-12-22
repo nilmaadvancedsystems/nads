@@ -71,7 +71,7 @@ function ExcluirConta({ vm, p }: { vm: VmUsuarios; p: usuarios.Usuario }) {
 
 const DICA_FINANCEIRO ='Quem é Diretor sempre tem. Os outros, só com a autorização do Diretor.';
 const SempreLigado = () => <span className="badge badge-neutral">Sempre ligado</span>;
-const DICA_DEV = 'Libera o Modo desenvolvedor no menu do avatar (só ver, sem gravar nada).';
+const DICA_DEV = 'Libera o Modo desenvolvedor no menu do avatar (só ver, sem salvar nada).';
 
 type TopicoDaPessoa = 'cargo' | 'papeis' | 'acesso' | 'empresas';
 
@@ -244,7 +244,7 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
       )}>
       {vm.link && (
         <Cartao titulo="Link de cadastro">
-          <Linha rotulo="Mande para a pessoa" dica="Vale 24 horas e uma vez só.">
+          <Linha rotulo="Envie para a pessoa" dica="Vale 24 horas e uma vez só.">
             <LinkDoConvite link={vm.link} copiar={vm.copiar} />
           </Linha>
         </Cartao>
