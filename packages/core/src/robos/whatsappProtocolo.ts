@@ -505,7 +505,7 @@ export interface ProtocoloNoHistorico {
  */
 export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProtocolo[], nomeDe: (uid: string) => string): ProtocoloNoHistorico[] {
   const vistos = new Set<string>();
-  const autor = (por: string) => (por === 'robô' || !por ? 'Corujinha' : nomeCurto(por) || por);
+  const autor = (por: string) => (por === 'robô' || !por ? 'Sona' : nomeCurto(por) || por);
   return [...atendimentos]
     .sort((x, y) => (x.status === 'aberto' ? -1 : 0) - (y.status === 'aberto' ? -1 : 0) || (x.abertoEm < y.abertoEm ? 1 : x.abertoEm > y.abertoEm ? -1 : 0))
     .filter(a => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo))

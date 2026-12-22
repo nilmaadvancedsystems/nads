@@ -709,7 +709,7 @@ function avisosDoProtocolo(atendimentos, nomeDe) {
 }
 function historicoDosProtocolos(atendimentos, nomeDe) {
 	const vistos = /* @__PURE__ */ new Set();
-	const autor = (por) => por === "robô" || !por ? "Corujinha" : nomeCurto(por) || por;
+	const autor = (por) => por === "robô" || !por ? "Sona" : nomeCurto(por) || por;
 	return [...atendimentos].sort((x, y) => (x.status === "aberto" ? -1 : 0) - (y.status === "aberto" ? -1 : 0) || (x.abertoEm < y.abertoEm ? 1 : x.abertoEm > y.abertoEm ? -1 : 0)).filter((a) => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo)).map((a) => {
 		const porQue = porQueParaAEquipe(a);
 		const situacao = a.status === "aberto" ? "Em aberto" : a.resultado === "nao-concluido" ? "Sem concluir" + (porQue ? ": " + porQue : "") : a.motivo === "sem-resposta" ? "Encerrado sem resposta do cliente" : "Concluído";
@@ -1304,6 +1304,21 @@ function saberParecido(pergunta, itens, legislacao = []) {
 		if (letras + tam > 4e3) continue;
 		saida.push(t);
 		letras += tam;
+	}
+	return saida;
+}
+const DO_ASSUNTO_DE_ANTES = 2;
+const LETRAS_COM_O_DE_ANTES = 3e3;
+function saberDaConversa(pergunta, antes, itens, legislacao = []) {
+	const saida = saberParecido(pergunta, itens, legislacao);
+	let letras = saida.reduce((n, t) => n + t.titulo.length + t.texto.length + 20, 0), entraram = 0;
+	for (const f of antes.filter((x) => x.de === "cliente").slice(-2).reverse()) for (const t of saberParecido(f.texto, itens)) {
+		const tam = t.titulo.length + t.texto.length + 20;
+		if (entraram >= DO_ASSUNTO_DE_ANTES || saida.length >= 8) return saida;
+		if (letras + tam > LETRAS_COM_O_DE_ANTES || saida.some((x) => x.id === t.id)) continue;
+		saida.push(t);
+		letras += tam;
+		entraram++;
 	}
 	return saida;
 }
@@ -2244,9 +2259,9 @@ const MAX_NAO_ENTENDI = 2;
 const MENU_VALE_MS = 18e5;
 const MENU_DE_NOVO_MS = 216e5;
 const RESPONDENDO_MS = 864e5;
-const NOME_DO_ATENDIMENTO = "Corujinha (Autoatendimento Nilma Contabilidade)";
+const NOME_DO_ATENDIMENTO = "Sona (Autoatendimento Nilma Contabilidade)";
 const TITULO = "*" + NOME_DO_ATENDIMENTO + "*";
-const TITULO_ANTIGO = "*NADS (Autoatendimento Nilma Contabilidade)*";
+const TITULOS_ANTIGOS = ["*Corujinha (Autoatendimento Nilma Contabilidade)*", "*NADS (Autoatendimento Nilma Contabilidade)*"];
 function comCabecalho(t) {
 	const s = t.trim();
 	if (!s) return s;
@@ -2905,6 +2920,7 @@ const JEITO_NA_PERGUNTA = [
 const diaDeHoje = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10).split("-").reverse().join("/");
 const REGRAS_DA_CONVERSA = [
 	"REGRAS DA CONVERSA:",
+	"- Seu nome é Sona. Só diga se perguntarem com quem falam (\"Sou a Sona, o atendimento automático do escritório\"). Pergunta sobre você ou o seu nome, brincadeira e assunto que não é do escritório: responda curto e gentil e volte ao assunto, sem \"equipe\" nem \"chamado\".",
 	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta.",
 	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\") não vai para a equipe.",
 	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
@@ -2912,7 +2928,9 @@ const REGRAS_DA_CONVERSA = [
 	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
 	"- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\". Só depois do \"sim\" com a data ela vai em \"equipe\" (a guia, o mês e a data); \"sim\" sem data: pergunte a data; \"não\": tudo bem, sem insistir. Vence hoje: diga que vence hoje.",
 	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e diga que alguém do escritório vai falar com ele; nunca o dispense.",
-	"- Não corrija o cumprimento do cliente (\"bom dia\" à tarde) e não cumprimente de novo no meio da conversa."
+	"- Não corrija o cumprimento do cliente (\"bom dia\" à tarde) e não cumprimente de novo no meio da conversa.",
+	"- Se o SABER DO ESCRITÓRIO já responde, não ponha em \"equipe\": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em \"equipe\".",
+	"- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado (\"Aproveitando: ainda falta o extrato de <mês>\")."
 ].join("\n");
 const A_IA_CUIDA = "VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em \"equipe\" ou \"chamado\") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só \"em que posso ajudar?\" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.";
 const INSTRUCOES_DO_ESCRITOR = [
@@ -3474,7 +3492,7 @@ function mensagemDoHistorico(m) {
 			...base
 		}
 	};
-	const titulo = [TITULO, TITULO_ANTIGO].find((x) => t.startsWith(x));
+	const titulo = [TITULO, ...TITULOS_ANTIGOS].find((x) => t.startsWith(x));
 	if (titulo) return {
 		numero: r.numero,
 		mensagem: {
@@ -3998,6 +4016,13 @@ function avisoDaEquipeAoCliente(itens, agora) {
 		...lista.map((i) => "• " + i),
 		fora || "A resposta vem por aqui mesmo, assim que alguém da equipe olhar."
 	].join("\n");
+}
+const CUMPRIMENTA_DE_NOVO_MS = 144e5;
+const CUMPRIMENTO_NO_COMECO = /^(?:(?:oi|ol[aá]|bom dia|boa tarde|boa noite)(?![\p{L}\p{N}])[\s,!.]*)+(?:tudo (?:bem|bom|certo)\s*[?!.,]+\s*)?/iu;
+function semCumprimentarDeNovo(resposta, doCliente, agora, iaEm) {
+	if (!iaEm || agora - iaEm > CUMPRIMENTA_DE_NOVO_MS || CUMPRIMENTO_NO_COMECO.test(doCliente.trim())) return resposta;
+	const sem = resposta.replace(CUMPRIMENTO_NO_COMECO, "").trim();
+	return /[\p{L}\p{N}]/u.test(sem) ? sem.charAt(0).toUpperCase() + sem.slice(1) : resposta;
 }
 function semFalarDaEquipe(resposta) {
 	const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
@@ -9781,12 +9806,14 @@ exports.respostaParaGravar = respostaParaGravar;
 exports.respostasDoPedido = respostasDoPedido;
 exports.resumoDosAtendimentos = resumoDosAtendimentos;
 exports.rodapeDasMensagens = rodapeDasMensagens;
+exports.saberDaConversa = saberDaConversa;
 exports.saberNaPergunta = saberNaPergunta;
 exports.saberParaGravar = saberParaGravar;
 exports.saberParecido = saberParecido;
 exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.semConcluirPronto = semConcluirPronto;
+exports.semCumprimentarDeNovo = semCumprimentarDeNovo;
 exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
 exports.setorDaPessoa = setorDaPessoa;

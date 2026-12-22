@@ -11,7 +11,7 @@ const hora = (iso: string) => {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 };
-const QUEM: Record<r.QuemFala, string> = { cliente: 'Cliente', robo: 'Corujinha', equipe: 'Equipe' };
+const QUEM: Record<r.QuemFala, string> = { cliente: 'Cliente', robo: 'Sona', equipe: 'Equipe' };
 
 export function useConversas(por: string) {
   const { repo, situacao } = useWhatsappDoRobo();

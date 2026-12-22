@@ -39,6 +39,13 @@ export function eComEsta(a: { status: string; aceitoPor?: { uid: string } | null
   return a.aceitoPor ? a.aceitoPor.uid === uid : !a.responsaveis.length || a.responsaveis.includes(uid);
 }
 
+/**
+ * O que pode avisar: os pedidos e as mensagens. O pedido avisa sempre (22/12/2026: a IA passou para a equipe depois que a pessoa já
+ * tinha visto a mensagem, e nada avisava); o botão Aceitar, só com o cartão do pedido ligado nesta tela.
+ */
+export const paraAvisar = (e: { pedidos: readonly EventoDoZap[]; mensagens: readonly EventoDoZap[] }, comAceitar: boolean): EventoDoZap[] =>
+  [...e.pedidos.map(p => (comAceitar ? p : { ...p, pedido: false })), ...e.mensagens];
+
 let naMemoria: string[] = [];
 function lerAvisados(): string[] {
   try { const l: unknown = JSON.parse(localStorage.getItem(CHAVE) || '[]'); return Array.isArray(l) ? l.map(String) : []; } catch { return naMemoria; }

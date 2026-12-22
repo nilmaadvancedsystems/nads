@@ -8,7 +8,7 @@ import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { NaEspera, pedaco, preCarregar } from '../../../../comum/pedaco';
 import { cartaoDePedidosAparece, PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
-import { pedirPermissaoDoAviso, useAvisoDoComputador } from '../suporte/avisoDoComputador';
+import { paraAvisar, pedirPermissaoDoAviso, useAvisoDoComputador } from '../suporte/avisoDoComputador';
 import { BotaoDoZap } from '../suporte/BasicosDoZap';
 import { AvisoDoCliente } from '../suporte/ClientesNoWhatsapp';
 import { JANELA_VISIVEL, useJanelaDoWhatsapp } from './useJanelaDoWhatsapp';
@@ -32,9 +32,9 @@ export function JanelaDoWhatsapp() {
   const { zap, estado } = j;
   const aberta = estado === 'aberta';
   const { disponivel } = zap;
-  // o toque e a notificação do Windows (22/12/2026), com a janela aberta ou não; o pedido de atendimento, nas regras do cartão dele
+  // o toque e a notificação do Windows (22/12/2026), com a janela aberta ou não; o pedido de atendimento também (paraAvisar)
   const sozinho = usePopupSozinho(), comPedidos = useNovidade('atendimento-do-whatsapp') && sozinho;
-  useAvisoDoComputador({ eventos: [...(comPedidos ? zap.eventos.pedidos : []), ...zap.eventos.mensagens], lendo: zap.lendo, olhando: zap.olhando, som: zap.prefs.som, toque: zap.prefs.toque, abrir: j.abrirConversa, aceitar: j.aceitar, responder: zap.responderPeloAviso, paraAIa: zap.deixarComAIa });
+  useAvisoDoComputador({ eventos: paraAvisar(zap.eventos, comPedidos), lendo: zap.lendo, olhando: zap.olhando, som: zap.prefs.som, toque: zap.prefs.toque, abrir: j.abrirConversa, aceitar: j.aceitar, responder: zap.responderPeloAviso, paraAIa: zap.deixarComAIa });
   useEffect(() => (disponivel ? preCarregar([carregarModulo]) : undefined), [disponivel]);
   // fechar encolhe a janela de volta para a bolinha antes de sumir (sem animação, quem pediu menos movimento fecha na hora)
   const [fechando, setFechando] = useState(false);

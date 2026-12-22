@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { eComEsta, novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap } from './avisoDoComputador';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eComEsta, novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap, paraAvisar } from './avisoDoComputador';
 import { tocarAviso } from './gravador';
 import { robos } from '@nads/core';
 import { textoDoAviso } from './useClientesNoWhatsapp';
@@ -163,4 +163,12 @@ it('no aplicativo, a conversa que a IA está respondendo não conta nem deixa ca
   await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
   expect(ponte.mostrar).toHaveBeenCalledTimes(1);
   expect(ponte.pendentes).toHaveBeenLastCalledWith(['a']);
+});
+
+describe('o pedido de atendimento avisa sempre (22/12/2026: "Não apareceu")', () => {
+  const pedido = { chave: 'pedido|c1|p1|1', conversa: 'c1', titulo: '', texto: '', foto: '', inicial: '', em: 1, pedido: true };
+  it('a mensagem já vista: o pedido avisa do mesmo jeito, sem o Aceitar quando o cartão dele está desligado', () => {
+    expect(paraAvisar({ pedidos: [pedido], mensagens: [] }, false)).toEqual([{ ...pedido, pedido: false }]);
+    expect(paraAvisar({ pedidos: [pedido], mensagens: [] }, true)).toEqual([pedido]);
+  });
 });

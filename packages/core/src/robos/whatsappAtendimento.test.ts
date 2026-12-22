@@ -246,7 +246,7 @@ describe('o autoatendimento', () => {
 
 describe('o jeito do menu', () => {
   it('o nome, a saudação pela hora de Brasília e o nome da empresa sem tudo em maiúsculas', () => {
-    expect(NOME_DO_ATENDIMENTO).toBe('Corujinha (Autoatendimento Nilma Contabilidade)');
+    expect(NOME_DO_ATENDIMENTO).toBe('Sona (Autoatendimento Nilma Contabilidade)');
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T11:00:00.000Z'))).toBe('Bom dia');     // 8h
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T18:00:00.000Z'))).toBe('Boa tarde');   // 15h
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T23:30:00.000Z'))).toBe('Boa noite');   // 20h30
@@ -255,7 +255,7 @@ describe('o jeito do menu', () => {
   });
   it('o menu: título em negrito, opções com emoji, o 0 e o lembrete do menu', () => {
     const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z')).responder;
-    expect(m.startsWith('*Corujinha (Autoatendimento Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
+    expect(m.startsWith('*Sona (Autoatendimento Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
     expect(m).toContain('*Escolha uma opção* e responda só com o número:');
     expect(m).toContain('3️⃣ Documentos dos funcionários _(folha, holerites, férias)_\n4️⃣ Falar sobre notas fiscais _(impostos, guias, certidões)_\n5️⃣ Falar sobre balancete _(balanço, extratos, contabilidade)_\n6️⃣ Falar sobre funcionários _(admissão, férias, rescisão)_\n\n0️⃣ Encerrar');
     expect(m).toContain('digite *menu*');
@@ -552,10 +552,10 @@ describe('os avisos que o robô manda sozinho', () => {
 });
 
 describe('o nome em toda mensagem e o nome dos arquivos', () => {
-  it('Corujinha (Autoatendimento Nilma Contabilidade) na frente, uma vez só; o TESTE da trava antes', () => {
-    expect(comCabecalho('Olá!')).toBe('*Corujinha (Autoatendimento Nilma Contabilidade)*\n\nOlá!');
+  it('Sona (Autoatendimento Nilma Contabilidade) na frente, uma vez só; o TESTE da trava antes', () => {
+    expect(comCabecalho('Olá!')).toBe('*Sona (Autoatendimento Nilma Contabilidade)*\n\nOlá!');
     expect(comCabecalho(comCabecalho('Olá!'))).toBe(comCabecalho('Olá!'));
-    expect(comCabecalho('[TESTE: iria para X, (38) 9999-0000]\n\nOlá!')).toBe('[TESTE: iria para X, (38) 9999-0000]\n\n*Corujinha (Autoatendimento Nilma Contabilidade)*\n\nOlá!');
+    expect(comCabecalho('[TESTE: iria para X, (38) 9999-0000]\n\nOlá!')).toBe('[TESTE: iria para X, (38) 9999-0000]\n\n*Sona (Autoatendimento Nilma Contabilidade)*\n\nOlá!');
     expect(comCabecalho('  ')).toBe('');
   });
   it('o arquivo vai com um nome que o cliente entende', () => {
@@ -1160,4 +1160,23 @@ describe('só um cumprimento', () => {
     for (const x of ['Oi', 'oi!', 'Oiii', 'Olá, bom dia!', 'Boa tarde, tudo bem?', 'oi 👋']) expect(ehSoCumprimento(x), x).toBe(true);
     for (const x of ['', '👋', 'oi, preciso da guia', 'bom dia, o Vitor está?', 'sim', 'ok', 'oi 2']) expect(ehSoCumprimento(x), x).toBe(false);
   });
+});
+
+describe('o cumprimento só no começo (22/12/2026, "Boa tarde!" a cada resposta)', () => {
+  const agora = 1e12, ha = (min: number) => agora - min * 60000, f = W.semCumprimentarDeNovo;
+  it('tira no meio da conversa e mantém no começo, horas depois ou se o cliente cumprimentou', () => {
+    expect(f('Boa tarde! Por gentileza, não mande a senha.', 'posso mandar a senha?', agora, ha(1))).toBe('Por gentileza, não mande a senha.');
+    expect(f('Oi, boa tarde, tudo bem? segue a guia.', 'manda a guia', agora, ha(5))).toBe('Segue a guia.');
+    for (const [doCliente, ia] of [['manda a guia', undefined], ['manda a guia', ha(300)], ['Boa tarde, manda a guia', ha(1)]] as const) expect(f('Boa tarde! Segue.', doCliente, agora, ia)).toBe('Boa tarde! Segue.');
+  });
+  it('não estraga a resposta que só parece cumprimento', () => {
+    for (const t of ['Boa tarde!', 'Oito guias em aberto.', 'Tudo certo com a guia de novembro.']) expect(f(t, 'e aí', agora, ha(1))).toBe(t);
+  });
+});
+
+it('as mensagens com os nomes de antes (Corujinha, NADS) continuam sendo do robô, sem o título', () => {
+  for (const nome of ['Sona', 'Corujinha', 'NADS']) {
+    const m = W.mensagemDoHistorico({ key: { id: 'x', fromMe: true, remoteJid: '5538999990000@s.whatsapp.net' }, messageTimestamp: 1790000000, message: { conversation: '*' + nome + ' (Autoatendimento Nilma Contabilidade)*\n\nSegue a guia.' } });
+    expect(m?.mensagem).toMatchObject({ de: 'robo', texto: 'Segue a guia.' });
+  }
 });

@@ -138,6 +138,28 @@ export function saberParecido(pergunta: string, itens: readonly ItemDoSaber[], l
   return saida;
 }
 
+/** quantos itens do assunto que já vinha entram junto, e até quantas letras no total */
+const DO_ASSUNTO_DE_ANTES = 2;
+const LETRAS_COM_O_DE_ANTES = 3000;
+/**
+ * O mesmo, com o assunto da conversa (22/12/2026): "esse prazo é só pra empresa grande?" não tem palavra nenhuma da carta de
+ * balanço, e a IA, sem o trecho, chamava a equipe por um prazo que ela tinha acabado de responder. As últimas falas do cliente
+ * trazem os itens da base que faltarem, depois dos da pergunta.
+ */
+export function saberDaConversa(pergunta: string, antes: readonly { de: string; texto: string }[], itens: readonly ItemDoSaber[], legislacao: readonly { id: string; assunto: string; texto: string }[] = []): TrechoDoSaber[] {
+  const saida = saberParecido(pergunta, itens, legislacao);
+  let letras = saida.reduce((n, t) => n + t.titulo.length + t.texto.length + 20, 0), entraram = 0;
+  for (const f of antes.filter(x => x.de === 'cliente').slice(-2).reverse()) for (const t of saberParecido(f.texto, itens)) {
+    const tam = t.titulo.length + t.texto.length + 20;
+    if (entraram >= DO_ASSUNTO_DE_ANTES || saida.length >= MAX_TRECHOS_DO_SABER) return saida;
+    if (letras + tam > LETRAS_COM_O_DE_ANTES || saida.some(x => x.id === t.id)) continue;
+    saida.push(t);
+    letras += tam;
+    entraram++;
+  }
+  return saida;
+}
+
 const NOME_DO_SETOR_NO_SABER: Record<string, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
 
 /**

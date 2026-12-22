@@ -361,7 +361,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   function exportar() {
     if (!aberta) return;
     // 19/12/2026: a equipe sem nome sai como "Equipe" (não "Robô"), e o texto sem o prefixo do arquivo, como na tela
-    const linhas = aberta.mensagens.map(m => (valida(m.em) ? new Date(m.em).toLocaleString('pt-BR') : '') + ' - ' + (m.de === 'cliente' ? m.por || aberta.empresa : m.de === 'equipe' ? m.por || 'Equipe' : 'Corujinha') + ': ' + textoVisto(m));
+    const linhas = aberta.mensagens.map(m => (valida(m.em) ? new Date(m.em).toLocaleString('pt-BR') : '') + ' - ' + (m.de === 'cliente' ? m.por || aberta.empresa : m.de === 'equipe' ? m.por || 'Equipe' : 'Sona') + ': ' + textoVisto(m));
     salvarTexto(linhas.join('\r\n'), 'Conversa do WhatsApp com ' + aberta.empresa.replace(/[\\/:*?"<>|]/g, '') + '.txt');
   }
   function conversarCom(d: { numero: string; empresa: string; codigo: string; nome?: string }) {
@@ -601,7 +601,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         /** as palavras do cliente que abriram (21/12/2026, "mais específico") */
         disse: robos.oQueOClienteDisse(aberta.atendimento, aberta.mensagens),
         /** 21/12/2026: a nota de passagem presa no alto, para quem recebeu (até aceitar, ou o Ciente de quem já é o dono) */
-        passagem: aberta.atendimento.passagem && (deTodos || aberta.atendimento.responsaveis.includes(meuUid)) ? { nota: aberta.atendimento.passagem.nota, por: robos.nomeCurto(aberta.atendimento.passagem.por) || 'Corujinha', devolvido: !!aberta.atendimento.passagem.devolvido } : null,
+        passagem: aberta.atendimento.passagem && (deTodos || aberta.atendimento.responsaveis.includes(meuUid)) ? { nota: aberta.atendimento.passagem.nota, por: robos.nomeCurto(aberta.atendimento.passagem.por) || 'Sona', devolvido: !!aberta.atendimento.passagem.devolvido } : null,
         souDono: !!meuUid && aberta.atendimento.aceitoPor?.uid === meuUid,
         /** o Devolver: para quem ("Nilma · Fiscal"), se quem recebeu (ou alguém do setor) pode; '' = não há o que devolver */
         devolverPara: (() => { const v = robos.paraOndeDevolve(aberta.atendimento); const a = aberta.atendimento; return v && (deTodos || a.responsaveis.includes(meuUid) || meuSetor === a.setor) ? (v.dono ? robos.nomeCurto(v.dono.nome) + ' · ' : '') + robos.NOME_DO_SETOR[v.setor] : ''; })(),
@@ -624,7 +624,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       empresas: aberta.codigo ? [{ codigo: aberta.codigo, nome: aberta.razao || aberta.empresa }, ...aberta.outras].map(e => ({ ...e, nome: nomeNormal(e.nome), cadastro: cadastroDe(e.codigo) })) : [],
       numero: aberta.numeroFormatado,
       mensagens: aberta.mensagens.map((m, i, l) => ({
-        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: !i || l[i - 1].de !== m.de || l[i - 1].por !== m.por || dia(l[i - 1].em) !== dia(m.em) ? m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Corujinha' : '',
+        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: !i || l[i - 1].de !== m.de || l[i - 1].por !== m.por || dia(l[i - 1].em) !== dia(m.em) ? m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Sona' : '',
         texto: m.midia || robos.arquivoAntigo(m) ? semPrefixoDeArquivo(m.texto) : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
         fixada: !!m.fixadaAte && Date.parse(m.fixadaAte) > Date.now(), especial: m.especial || null, encaminhada: !!m.encaminhada, link: m.link || null, entregueEm: quando(m.entregueEm), lidaEm: quando(m.lidaEm),
         podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
@@ -671,7 +671,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     /** escolher várias mensagens (null = não está escolhendo) */
     selecao, selecionar: () => setSelecao([]), largarSelecao: () => setSelecao(null), marcar: (wid: string) => setSelecao(x => (x ? com(x, wid) : x)),
     // 19/12/2026: cada linha sai como "[hora, data] Quem: texto", com "Você" para as nossas (como o visor da foto)
-    copiarSelecao: () => { if (aberta && selecao) { void copiarTexto(aberta.mensagens.filter(m => m.wid && selecao.includes(m.wid)).map(m => '[' + hora(m.em) + ', ' + dataCurta(m.em) + '] ' + (m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : m.por || aberta.empresa) : m.de === 'robo' ? 'Corujinha' : 'Você' + (m.por ? ' (' + m.por + ')' : '')) + ': ' + textoVisto(m)).join('\n')).then(ok => toast(ok ? 'Copiado.' : 'Não consegui copiar.')); setSelecao(null); } },
+    copiarSelecao: () => { if (aberta && selecao) { void copiarTexto(aberta.mensagens.filter(m => m.wid && selecao.includes(m.wid)).map(m => '[' + hora(m.em) + ', ' + dataCurta(m.em) + '] ' + (m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : m.por || aberta.empresa) : m.de === 'robo' ? 'Sona' : 'Você' + (m.por ? ' (' + m.por + ')' : '')) + ': ' + textoVisto(m)).join('\n')).then(ok => toast(ok ? 'Copiado.' : 'Não consegui copiar.')); setSelecao(null); } },
     // favoritar as escolhidas de uma vez (19/12/2026): as que já são favoritas ficam como estão
     estrelarSelecao: () => {
       if (!aberta || !selecao?.length) return;
@@ -686,7 +686,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     citar: (wid: string) => { if (editando) setTexto(''); setEditando(''); setCitada(wid); },
     editar: (wid: string, t: string) => { setCitada(''); setAnexos([]); setEditando(wid); setTexto(t); },
     /** a faixa em cima do campo: a mensagem citada ou a que está sendo editada */
-    sobre: daCitada ? { titulo: editando ? 'Editando a mensagem' : 'Respondendo a ' + (daCitada.de === 'cliente' ? daCitada.por || aberta?.empresa : daCitada.por || 'Corujinha'), texto: textoVisto(daCitada) } : null,
+    sobre: daCitada ? { titulo: editando ? 'Editando a mensagem' : 'Respondendo a ' + (daCitada.de === 'cliente' ? daCitada.por || aberta?.empresa : daCitada.por || 'Sona'), texto: textoVisto(daCitada) } : null,
     largar: () => { if (editando) setTexto(''); setCitada(''); setEditando(''); },
     reagir: (wid: string, emoji: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'reagir', mensagem: wid, emoji }, nome).catch(naoConsegui('reagir')); },
     apagar: (wid: string) => { void apagar(wid); },

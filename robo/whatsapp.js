@@ -580,7 +580,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   if (!colada) await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
-  // toda mensagem com o nome "Corujinha (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
+  // toda mensagem com o nome "Sona (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
@@ -935,7 +935,9 @@ async function receber(m) {
   contar({ tipo: 'mensagem', numero: r.numero });
   if (chaves.respostas) await guardarResposta(r, agora).catch(err => st.log('whatsapp: não guardei a resposta:', err.message));
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
-  if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
+  // só entra na fila quem está mesmo esperando a nota (22/12/2026): a mensagem que chegava enquanto a IA escrevia ficava presa aqui,
+  // a IA não sabia dela, e o cliente recebia duas respostas
+  if (chaves.avaliacao && r.tipo === 'texto' && esperaANota(r.numero) && await emOrdem(() => receberANota(r, agora))) return;
   // a conversa que está com uma pessoa da equipe (08/12/2026): o robô não responde, e ela vê a mensagem no balão do nads
   // a pessoa escreveu para o número do cadastro (com o 9) e o cliente responde pelo do WhatsApp (sem ele): é a mesma conversa
   const outro = Object.keys(atendimentos).find(n => n !== r.numero && atendimentos[n] && (atendimentos[n].pessoa || atendimentos[n].protocolo) && W.mesmoNumero(n, r.numero));
@@ -2243,7 +2245,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   }
   const historico = (guardada && guardada.historico) || [];
   // o que o escritório aprovou sobre o assunto (21/12/2026): só isso a IA pode explicar
-  const trechos = W.saberParecido(r.texto, saber, legislacao);
+  const trechos = W.saberDaConversa(r.texto, historico, saber, legislacao);
   const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos, cuidaDeTudo: !!chaves.iaCuida && !daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
@@ -2261,6 +2263,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   if (resp.chamado && chaves.chamados) chamado = await abrirChamado(empresa, resp.chamado).catch(err => { st.log('whatsapp: não abri o chamado de', empresa.nome, '-', err.message); return 'erro'; });
   // para a equipe (30/11/2026, "melhora a questao de avisar a equipe"): a lista do Claude (ou o chamado que não abriu); o
   // cliente recebe, junto da resposta, o aviso de sempre com a lista
+  resp.resposta = W.semCumprimentarDeNovo(resp.resposta, r.texto, agora, guardada && guardada.iaEm);
   const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
   const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
   // a resposta sem as frases da equipe (o aviso com a lista vai embaixo e diz isso de um jeito só)
@@ -2903,6 +2906,7 @@ async function rodarRespostasDasTarefas(agora) {
 }
 
 /** A resposta à pergunta da nota: grava na tarefa (e em Respostas), agradece. false = não era a nota (segue o atendimento). */
+const esperaANota = numero => Object.keys(atendimentos).some(n => atendimentos[n] && atendimentos[n].aguardandoNota && W.mesmoNumero(n, numero));
 async function receberANota(r, agora) {
   // a pergunta foi ao número da tarefa ou da conversa (com o 9, com o 55), e o WhatsApp entrega o número noutra forma
   // (18/12/2026): vale o mesmo número; a espera passa para r.numero (e é usada agora)

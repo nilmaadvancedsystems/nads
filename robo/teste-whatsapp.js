@@ -70,7 +70,7 @@ function bancoFalso(inicial) {
 }
 
 // ---------- o socket e o Drive de mentira ----------
-const CABECALHO = '*Corujinha (Autoatendimento Nilma Contabilidade)*\n\n';
+const CABECALHO = '*Sona (Autoatendimento Nilma Contabilidade)*\n\n';
 function socketFalso(semWhatsapp) {
   const mandadas = [];
   return {
@@ -232,7 +232,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // para a fila do Contábil (só o Vitor nele), com a nota; outro setor: o cliente é avisado
     await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', nota: 'Quer o balancete de novembro; já pedi o extrato.', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
     igual('transferido para a fila do Contábil', [doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe, doc().atendimento.passagem.nota], ['contabil', ['u1'], ['u1'], 'Quer o balancete de novembro; já pedi o extrato.']);
-    igual('o cliente sabe que mudou de setor (seguida de outra da Corujinha: sem repetir o nome)', [ultimo(), sock.mandadas[sock.mandadas.length - 1].comNome], ['Seu atendimento *nº ' + p1 + '* passou para o *Contábil*. Já está tudo registrado, você não precisa repetir nada.', false]);
+    igual('o cliente sabe que mudou de setor (seguida de outra da Sona: sem repetir o nome)', [ultimo(), sock.mandadas[sock.mandadas.length - 1].comNome], ['Seu atendimento *nº ' + p1 + '* passou para o *Contábil*. Já está tudo registrado, você não precisa repetir nada.', false]);
     verdade('a nota nunca vai ao cliente', sock.mandadas.every(m => !String(m.text || '').includes('balancete de novembro')));
     verdade('e a equipe vê na conversa a mensagem do robô', doc().mensagens.slice(-1)[0].de === 'robo' && doc().mensagens.slice(-1)[0].texto.startsWith('Seu atendimento *nº'));
     verdade('a linha de aviso da equipe: quem passou, de onde para onde e a nota', /^\d\d:\d\d · ↪ Nilma passou o atendimento nº \d{4}-\d{6}: Fiscal · Nilma → Contábil \(fila do setor\) · Nota: Quer o balancete/.test(W.avisosDoProtocolo([W.lerAtendimento(doc().atendimento)], u => ({ u1: 'Vitor', u2: 'Nilma' })[u] || '').slice(-1)[0].texto));
@@ -766,7 +766,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       ['pendente', 'Extrato Sicoob 10-2026.pdf', '123', 'Padaria Boa', 'whatsapp', 1]);
     igual('com as partes do arquivo', envio && String(db._docs.get(envio[0] + '/partes/0').dados), '%PDF-do-cliente-ARQ1');
     verdade('o cliente recebe a confirmação', sock.mandadas[0] && sock.mandadas[0].text.startsWith('Recebemos o arquivo *Extrato Sicoob 10-2026.pdf*'));
-    verdade('toda mensagem com texto começa com o nome Corujinha (Autoatendimento Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
+    verdade('toda mensagem com texto começa com o nome Sona (Autoatendimento Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
     await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'nota' } }, { id: 'ARQ2' }));
     igual('a 2ª em seguida não recebe outra confirmação', sock.mandadas.length, 1);
     await Z.receber(chega(CLIENTE_FONE, { documentMessage: { fileName: 'x.pdf', mimetype: 'application/pdf' } }, { id: 'ARQ3' }));
@@ -2261,7 +2261,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
 
   // 21/12/2026 ("repetiu"): o "oi" e o "tudo bem?" seguidos, o segundo chegando enquanto a IA escreve: uma resposta só, com os dois
   {
-    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+    const { sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, avaliacao: true, empresaDeTeste: '123' });
     let segunda = null;
     saidaDoClaude = async () => {
       if (!segunda) { segunda = Z.receber(texto(CELULAR_DO_TESTE, 'tudo bem?')); await new Promise(ok => setTimeout(ok, 30)); }

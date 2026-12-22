@@ -685,9 +685,10 @@ export const RESPONDENDO_MS = 24 * 3600000;
 // em emoji, o 0 para encerrar e a pergunta "precisa de mais alguma coisa?" depois de cada atendimento.
 // 27/11/2026, o dono: "NADS (Autoatendimento Nilma Contabilidade) o nome que tem que ter em toda mensagem"; 21/12/2026: "nads por
 // corujinha" (a corujinha do Nadszap).
-export const NOME_DO_ATENDIMENTO = 'Corujinha (Autoatendimento Nilma Contabilidade)';
+export const NOME_DO_ATENDIMENTO = 'Sona (Autoatendimento Nilma Contabilidade)';
 const TITULO = '*' + NOME_DO_ATENDIMENTO + '*';
-const TITULO_ANTIGO = '*NADS (Autoatendimento Nilma Contabilidade)*';
+/** os nomes de antes (22/12/2026: Corujinha virou Sona) */
+const TITULOS_ANTIGOS = ['*Corujinha (Autoatendimento Nilma Contabilidade)*', '*NADS (Autoatendimento Nilma Contabilidade)*'];
 
 /**
  * Toda mensagem que o robô manda começa com o nome, em negrito (o robô aplica no envio: o texto, a legenda do arquivo, os
@@ -1429,6 +1430,8 @@ const diaDeHoje = (agora: number): string => new Date(agora - 3 * 3600000).toISO
  */
 export const REGRAS_DA_CONVERSA = [
   'REGRAS DA CONVERSA:',
+  // 22/12/2026: a nuvem diz o nome; as instruções do PC do escritório podem estar com o de antes
+  '- Seu nome é Sona. Só diga se perguntarem com quem falam ("Sou a Sona, o atendimento automático do escritório"). Pergunta sobre você ou o seu nome, brincadeira e assunto que não é do escritório: responda curto e gentil e volte ao assunto, sem "equipe" nem "chamado".',
   '- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em "equipe". Nenhum pedido fica sem resposta.',
   '- Em "equipe", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua ("qual guia?") não vai para a equipe.',
   '- Cada item de "equipe" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) ("Boleto de honorários de dezembro: não está na lista; mandei o de novembro"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.',
@@ -1437,6 +1440,8 @@ export const REGRAS_DA_CONVERSA = [
   '- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?". Só depois do "sim" com a data ela vai em "equipe" (a guia, o mês e a data); "sim" sem data: pergunte a data; "não": tudo bem, sem insistir. Vence hoje: diga que vence hoje.',
   '- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em "equipe" e diga que alguém do escritório vai falar com ele; nunca o dispense.',
   '- Não corrija o cumprimento do cliente ("bom dia" à tarde) e não cumprimente de novo no meio da conversa.',
+  '- Se o SABER DO ESCRITÓRIO já responde, não ponha em "equipe": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em "equipe".',
+  '- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado ("Aproveitando: ainda falta o extrato de <mês>").',
 ].join('\n');
 
 export const A_IA_CUIDA ='VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em "equipe" ou "chamado") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só "em que posso ajudar?" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.';
@@ -2000,8 +2005,8 @@ export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: Men
   const status = Number(obj(m)?.status) || 0;
   const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(foiEncaminhada(m) ? { encaminhada: true } : {}), ...(previaDoLink(m) ? { link: previaDoLink(m) } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
   if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, ...base } };
-  // 21/12/2026: o nome mudou de NADS para Corujinha; as mensagens de antes, com o nome antigo, também saem sem ele
-  const titulo = [TITULO, TITULO_ANTIGO].find(x => t.startsWith(x));
+  // 21/12/2026: o nome já mudou (NADS, Corujinha, Sona); as mensagens com o nome antigo também saem sem ele
+  const titulo = [TITULO, ...TITULOS_ANTIGOS].find(x => t.startsWith(x));
   if (titulo) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(titulo.length).trim() || t, ...base } };
   const nome = NOME_NA_FRENTE.exec(t);
   return { numero: r.numero, mensagem: { de: 'equipe', texto: nome ? t.slice(nome[0].length) : t, ...base, por: nome ? nome[1].trim() : 'Celular' } };
@@ -2436,6 +2441,17 @@ export function avisoDaEquipeAoCliente(itens: string[], agora?: number): string 
     ...lista.map(i => '• ' + i),
     fora || 'A resposta vem por aqui mesmo, assim que alguém da equipe olhar.',
   ].join('\n');
+}
+
+/** a IA volta a cumprimentar depois disto sem falar com o cliente */
+const CUMPRIMENTA_DE_NOVO_MS = 4 * 3600000;
+const CUMPRIMENTO_NO_COMECO = /^(?:(?:oi|ol[aá]|bom dia|boa tarde|boa noite)(?![\p{L}\p{N}])[\s,!.]*)+(?:tudo (?:bem|bom|certo)\s*[?!.,]+\s*)?/iu;
+/** O "Boa tarde!" a cada resposta (22/12/2026, no print do dono): a regra já dizia para não repetir, e a IA repetia. Fica quando o
+ * cliente cumprimentou, ou faz horas que a IA não fala com ele. */
+export function semCumprimentarDeNovo(resposta: string, doCliente: string, agora: number, iaEm: number | undefined): string {
+  if (!iaEm || agora - iaEm > CUMPRIMENTA_DE_NOVO_MS || CUMPRIMENTO_NO_COMECO.test(doCliente.trim())) return resposta;
+  const sem = resposta.replace(CUMPRIMENTO_NO_COMECO, '').trim();
+  return /[\p{L}\p{N}]/u.test(sem) ? sem.charAt(0).toUpperCase() + sem.slice(1) : resposta;
 }
 
 /**

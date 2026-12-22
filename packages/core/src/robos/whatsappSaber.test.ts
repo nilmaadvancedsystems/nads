@@ -69,3 +69,15 @@ describe('a base de conhecimento da IA (21/12/2026)', () => {
     expect(S.podeAprovarOSaber({ nivel: 'pleno' })).toBe(false);
   });
 });
+
+describe('o assunto que já vinha na conversa (22/12/2026)', () => {
+  const carta = { id: 'carta', pergunta: 'carta de balanço, inventário de estoque', resposta: 'Até 10/01, em txt ou Excel.', setor: 'fiscal' as const, aprovado: true, por: '', em: '' };
+  const antes = [{ de: 'cliente', texto: 'Minha loja não tem sistema de estoque. Posso mandar foto?' }, { de: 'robo', texto: 'Não: é até 10/01.' }];
+  it('a pergunta sem as palavras do item traz o item da fala anterior; o rascunho, não', () => {
+    const p = 'Meu amigo contador disse que esse prazo é só pra empresa grande. Posso deixar pra março?';
+    expect(S.saberDaConversa(p, [], [carta])).toEqual([]);
+    expect(S.saberDaConversa(p, antes, [carta]).map(t => t.id)).toEqual(['carta']);
+    expect(S.saberDaConversa('e o estoque?', antes, [carta]).map(t => t.id)).toEqual(['carta']);
+    expect(S.saberDaConversa(p, antes, [{ ...carta, aprovado: false }])).toEqual([]);
+  });
+});
