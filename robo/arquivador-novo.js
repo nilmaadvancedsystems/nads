@@ -422,6 +422,11 @@ function membros(nome, buffer, arquivoNoDisco) {
 // ---------------------------------------------------------------------------------------------------------------------
 // varredura (Dicionário §1: recursiva; fora NÃO IDENTIFICADOS, CLAUDE FAVOR NÃO MEXER e pastas com "_")
 // ---------------------------------------------------------------------------------------------------------------------
+/**
+ * A pasta "Gravações do robô" da Claudio Secretario (22/12/2026): os roteiros do Gravador de rotinas (ensino-no-drive.js), que
+ * alguém lê ali, texto e fotos juntos. O arquivador levava o .txt para NÃO IDENTIFICADOS e deixava as fotos.
+ */
+const ehGravacaoDoRobo = rel => /^GRAVACOES DO ROBO$/.test(R.norm(String(rel || '').split(/[\\/]/)[0]).trim());
 function varrer(origem, opcoes) {
   const out = [];
   const andar = (dir, rel) => {
@@ -431,7 +436,7 @@ function varrer(origem, opcoes) {
     for (const it of itens) {
       const r = rel ? rel + '\\' + it.name : it.name;
       if (it.isDirectory()) {
-        if (it.name.startsWith('_') || /^CLAUDE FAVOR N[ÃA]O MEXER$/i.test(it.name)) continue;
+        if (it.name.startsWith('_') || /^CLAUDE FAVOR N[ÃA]O MEXER$/i.test(it.name) || (!rel && ehGravacaoDoRobo(it.name))) continue;
         if (it.name === NAO_IDENTIFICADOS && !opcoes.incluirNaoIdentificados) continue;
         andar(path.join(dir, it.name), r);
       } else if (!it.name.startsWith('_nao_identificados') && it.name !== 'desktop.ini' && !R.ehFoto(it.name)) out.push(r);   // a foto: ignorada (10/11/2026)
@@ -465,11 +470,21 @@ function conteudoXml(buf) {
   if (ch && prot) return 'XML:' + ch + ':' + (ev ? ev + ':' + g(/<nSeqEvento>(\d+)</) + ':' : '') + prot;
   return sha(Buffer.from(t, 'utf8'));
 }
+/**
+ * O conteúdo de verdade, quando o mesmo documento pode ter bytes diferentes: o XML (conteudoXml) e o PDF gerado de novo, que só
+ * muda a hora da geração (arquivador-pdf-igual.js; 22/12/2026). Os outros: null (vale o sha256).
+ */
+function conteudoIgual(nome, buf) {
+  if (!buf) return null;
+  if (/\.xml$/i.test(nome)) return conteudoXml(buf);
+  if (/\.pdf$/i.test(nome)) return require('./arquivador-pdf-igual').conteudoPdf(buf);
+  return null;
+}
 function conteudoDe(p, ctx) {
   const k = 'xml:' + p;
   if (!ctx.hashes.has(k)) {
     let h = '', buf = null;
-    try { if (/\.xml$/i.test(p) && fs.statSync(p).isFile()) { buf = fs.readFileSync(p); h = conteudoXml(buf); } } catch (e) {}
+    try { if (/\.(xml|pdf)$/i.test(p) && fs.statSync(p).isFile()) { buf = fs.readFileSync(p); h = conteudoIgual(p, buf) || ''; } } catch (e) {}
     ctx.hashes.set(k, h);
     // abriu o destino uma vez: o índice guarda o conteúdo dele (não abre de novo)
     if (buf && ctx.conteudos) { if (!ctx.hashes.has(p)) ctx.hashes.set(p, sha(buf)); ctx.conteudos.anotar([ctx.hashes.get(p), h], p); }
@@ -484,6 +499,25 @@ function raizDoAno(clientes, ano) {
   if (!/^\d{4}$/.test(base) && +ano === R.ANO_DAS_PASTAS) return clientes;   // raiz de teste sem o ano no nome
   return path.join(path.dirname(clientes), String(ano));
 }
+/**
+ * O mesmo PDF já na pasta do destino com OUTRO nome, posto por outro robô ou por alguém (22/12/2026: o robô do FGTS grava
+ * "FGTS 10-2026 0126110971678661-6.pdf" e o arquivador gravava a mesma guia como "FGTS 10-2026.pdf"). O índice de conteúdo só
+ * conhece o que o próprio arquivador gravou. Só abre (no G:, abrir é baixar) o que tem o mesmo tamanho, e o tamanho é conferido
+ * só em pasta pequena: as de guias têm poucos arquivos; as de notas, que têm centenas, já são decididas pelo nome.
+ */
+const IRMAOS_NO_MAXIMO = 60;
+function igualComOutroNome(pasta, nomeFinal, hash, ctx) {
+  const tam = ctx.tamanhos && ctx.tamanhos.get(hash);
+  if (!tam || !/\.pdf$/i.test(nomeFinal)) return null;
+  const listas = ctx.irmaos || (ctx.irmaos = new Map()), k = pasta.toLowerCase();
+  if (!listas.has(k)) {
+    let l = [];
+    try { l = fs.readdirSync(pasta, { withFileTypes: true }).filter(e => e.isFile() && /\.pdf$/i.test(e.name)).map(e => e.name); } catch (e) { /* a pasta ainda não existe */ }
+    listas.set(k, l.length > IRMAOS_NO_MAXIMO ? [] : l.map(n => { const p = path.join(pasta, n); try { return { p, tam: fs.statSync(p).size }; } catch (e) { return null; } }).filter(Boolean));
+  }
+  for (const x of listas.get(k)) if (x.tam === tam && !ctx.reservados.has(x.p.toLowerCase()) && hashDe(x.p, ctx) === hash) return x.p;
+  return null;
+}
 function conferirDestino(d, hash, ctx, soNaPasta, hashXml) {
   const pasta = path.join(d.raiz || ctx.clientes, d.destinoRelativo);
   // o índice de conteúdo (arquivador-conteudos.js; 23/10/2026): o mesmo conteúdo já arquivado NESTA pasta, sem abrir o destino
@@ -493,6 +527,8 @@ function conferirDestino(d, hash, ctx, soNaPasta, hashXml) {
   const anterior = ctx.manifesto.get(hash);
   // soNaPasta (as cópias, ex. a NFS-e da Nilma no tomador): o manifesto antigo só vale se o arquivo dele está NESTA pasta
   if (anterior && existe(anterior, ctx) && (!soNaPasta || path.dirname(anterior).toLowerCase() === pasta.toLowerCase())) return { situacao: 'JA_ARQUIVADO', nomeFinal: path.basename(anterior), onde: anterior };
+  const irmao = igualComOutroNome(pasta, d.nomeFinal, hash, ctx);
+  if (irmao) return { situacao: 'JA_ARQUIVADO', nomeFinal: path.basename(irmao), onde: irmao };
   const ext = path.extname(d.nomeFinal), base = d.nomeFinal.slice(0, d.nomeFinal.length - ext.length);
   for (let k = 0; k < 500; k++) {
     const nome = k === 0 ? d.nomeFinal : base + ' (' + k + ')' + ext;
@@ -628,7 +664,7 @@ function hashDe(p, ctx) {
     let h = '', buf = null;
     try { if (fs.statSync(p).isFile()) { buf = fs.readFileSync(p); h = sha(buf); } } catch (e) {}
     ctx.hashes.set(p, h);
-    if (buf && ctx.conteudos) { const hx = /\.xml$/i.test(p) ? conteudoXml(buf) : null; if (hx) ctx.hashes.set('xml:' + p, hx); ctx.conteudos.anotar([h, hx], p); }
+    if (buf && ctx.conteudos) { const hx = conteudoIgual(p, buf); if (hx) ctx.hashes.set('xml:' + p, hx); ctx.conteudos.anotar([h, hx], p); }
   }
   return ctx.hashes.get(p);
 }
@@ -666,7 +702,11 @@ async function executar(opcoes) {
     manual: opcoes.manual || null,
     // (09/11/2026) as fotos soltas em NÃO IDENTIFICADOS por conteúdo (só no reprocesso; fotoRepetida)
     fotosDoNi: opcoes.fotosDoNi || null };
-  const arquivos = opcoes.arquivos || varrer(opcoes.origem, opcoes);   // o modo contínuo passa o lote pronto
+  // (22/12/2026) cada arquivo uma vez só: o fs.watch avisa a pasta nova E cada arquivo dela, e o mesmo arquivo vinha duas vezes no
+  // lote. O segundo virava "já arquivado (neste lote)" e disputava o original com o primeiro: ou dava "saiu da pasta", ou mandava o
+  // original para a quarentena antes de ele ir para o cliente (as NF-e 513 e 10305 da 363 em 08/12)
+  const vistos = new Set();
+  const arquivos = (opcoes.arquivos || varrer(opcoes.origem, opcoes)).filter(r => { const k = path.normalize(r).toLowerCase(); return vistos.has(k) ? false : !!vistos.add(k); });   // o modo contínuo passa o lote pronto
   const itens = [];
   const log = opcoes.log || (() => {});
   log(id + ': ' + arquivos.length + ' arquivo(s) na origem');
@@ -819,7 +859,8 @@ async function decidirUm(nome, rel, buffer, ctx, pronta) {
   // (09/11/2026) o OCR que falhou fica anotado só neste arquivo; o reprocesso não o dá por decidido e lê de novo na próxima rodada
   if (entrada.ocr && entrada.ocr.erro) item.evidencias.push('OCR falhou neste arquivo (' + entrada.ocr.erro + '): lê de novo na próxima rodada');
   if (d.acao === 'ARQUIVAR') {
-    const hx = /\.xml$/i.test(nome) && buffer ? conteudoXml(buffer) : null;
+    if (buffer) (ctx.tamanhos || (ctx.tamanhos = new Map())).set(entrada.hash, buffer.length);
+    const hx = conteudoIgual(nome, buffer);
     if (hx) item.conteudoXml = hx;
     const c = conferirDestino(d, entrada.hash, ctx, false, hx);
     item.situacaoDestino = c.situacao;
@@ -924,7 +965,17 @@ async function aplicar(res, opcoes, ctx) {
   fs.mkdirSync(path.dirname(manifesto), { recursive: true });
   const linha = (arq, o, varias) => { fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.appendFileSync(arq, (varias || [o]).map(x => JSON.stringify(x)).join('\n') + '\n'); };
   const existeJa = async p => { try { await fs.promises.access(p); return true; } catch (e) { return false; } };
-  const semSobrescrever = async (alvo) => { const ext = path.extname(alvo), base = alvo.slice(0, alvo.length - ext.length); let k = 0, p = alvo; while (await existeJa(p)) p = base + ' (' + (++k) + ')' + ext; return p; };
+  // o nome escolhido fica reservado: dois ao mesmo tempo viam o mesmo nome livre e o segundo dava "EEXIST" (22/12/2026)
+  const escolhidos = new Set();
+  const semSobrescrever = async (alvo) => {
+    const ext = path.extname(alvo), base = alvo.slice(0, alvo.length - ext.length);
+    for (let k = 0, p = alvo; ; p = base + ' (' + (++k) + ')' + ext) {
+      const chave = p.toLowerCase();
+      if (escolhidos.has(chave)) continue;
+      escolhidos.add(chave);
+      if (!(await existeJa(p))) return p;
+    }
+  };
   // o mesmo disco (o G: para o G:): mover é trocar de pasta; entre discos, gravar o conteúdo
   const raizDe = p => path.parse(path.resolve(p)).root.toLowerCase();
   const mesmoDisco = (a, b) => raizDe(a) === raizDe(b);
@@ -1219,7 +1270,7 @@ async function reprocessarNaoIdentificados(opcoes) {
 /** O trabalhador do Tesseract segura o processo vivo: fecha no fim de cada execução (se o OCR foi usado). */
 async function encerrarOcr() { const k = require.resolve('./arquivador-ocr'); if (require.cache[k]) await require('./arquivador-ocr').encerrar(); }
 
-module.exports = { clienteDosIrmaos, textoIlegivel,semArquivarSemLeitura, versaoDasRegras,pastaDoFornecedorQueJaExiste, fotoRepetida, indiceDasFotosDoNi, pastaDeDocumentosQueJaExiste, cadastrarBancosDosExtratos, textoDoRtf, ehTedSintegra, reprocessarNaoIdentificados, arquivosDosNaoIdentificados, rotaDoReprocesso, atualizarCadastro, encerrarOcr, executar, aprenderContas, lerContas, varrer, abrirZip, membros, montarEntrada, textoDoPdf, carregarCadastro, indiceDoManifesto, caminhoArquivado, conferirDestino, conteudoXml, raizDoAno, relatorioTexto, planos, CONTROLE };
+module.exports = { clienteDosIrmaos, textoIlegivel,semArquivarSemLeitura, versaoDasRegras,pastaDoFornecedorQueJaExiste, fotoRepetida, indiceDasFotosDoNi, pastaDeDocumentosQueJaExiste, cadastrarBancosDosExtratos, textoDoRtf, ehTedSintegra, reprocessarNaoIdentificados, arquivosDosNaoIdentificados, rotaDoReprocesso, atualizarCadastro, encerrarOcr, executar, aprenderContas, lerContas, varrer, abrirZip, membros, montarEntrada, textoDoPdf, carregarCadastro, indiceDoManifesto, caminhoArquivado, conferirDestino, conteudoXml, conteudoIgual, ehGravacaoDoRobo, raizDoAno, relatorioTexto, planos, CONTROLE };
 
 if (require.main === module) {
   const a = process.argv.slice(2);

@@ -83,6 +83,25 @@ let ultimoContato = 0;
 let servidor = null;
 let aoLog = () => {};
 
+/**
+ * O original que o Chrome baixou (22/12/2026): a pasta de downloads deste Chrome é a Claudio Secretario, e o arquivador arquivava
+ * a mesma guia outra vez ("FGTS 10-2026.pdf" ao lado de "FGTS 10-2026 <número>.pdf"). Depois que o fgts-claude arquivou a cópia,
+ * tira o original: só o que veio daquele download, só se os bytes ainda são os mesmos, e nunca o próprio destino. Este Chrome
+ * também é usado por gente: nenhum outro PDF é tocado. true = tirou.
+ */
+const originais = new Map();   // nome da cópia (minúsculo) → o caminho do original
+function tirarOriginal(copia, arquivada) {
+  const k = path.basename(copia).toLowerCase(), de = originais.get(k);
+  if (!de) return false;
+  originais.delete(k);
+  try {
+    if (path.resolve(de).toLowerCase() === path.resolve(arquivada).toLowerCase()) return false;
+    if (!fs.readFileSync(de).equals(fs.readFileSync(arquivada))) return false;
+    fs.unlinkSync(de);
+    return true;
+  } catch (err) { if (err.code !== 'ENOENT') aoLog('FGTS (extensão): não tirei o PDF baixado da pasta de downloads:', err.message); return false; }
+}
+
 function ligarServidor() {
   if (servidor) return;
   const codigo = token();
@@ -106,7 +125,7 @@ function ligarServidor() {
         let j = null; try { j = JSON.parse(corpo); } catch (_) { return; }
         if (u.pathname === '/resposta') { const e = esperando.get(j.id); if (e) { esperando.delete(j.id); e(j); } return; }
         // o PDF que o Chrome baixou: uma cópia na pasta do robô (onde o fgts-claude espera)
-        try { if (/\.pdf$/i.test(j.arquivo) && fs.existsSync(j.arquivo)) fs.copyFileSync(j.arquivo, path.join(BAIXADOS, path.basename(j.arquivo))); } catch (err) { aoLog('FGTS (extensão): não copiei o PDF baixado:', err.message); }
+        try { if (/\.pdf$/i.test(j.arquivo) && fs.existsSync(j.arquivo)) { fs.copyFileSync(j.arquivo, path.join(BAIXADOS, path.basename(j.arquivo))); originais.set(path.basename(j.arquivo).toLowerCase(), j.arquivo); } } catch (err) { aoLog('FGTS (extensão): não copiei o PDF baixado:', err.message); }
       });
       return;
     }
@@ -354,4 +373,4 @@ async function rodarPelaExtensao(itens, roteiros, aoPasso, aoResultado, log, ehE
   return { erro: '' };
 }
 
-module.exports = { rodarPelaExtensao, jaLogado, fecharChrome, prepararExtensao, comoFuncao, BAIXADOS, PASTA_EXT, CHROME, _teste: { ligarServidor, mandar, conectada, semPerguntarOndeSalvar, garantirLogin, jaLogado, descreverTela, manifestoComVersao, argumentosDoChrome } };
+module.exports = { rodarPelaExtensao, tirarOriginal, jaLogado, fecharChrome, prepararExtensao, comoFuncao, BAIXADOS, PASTA_EXT, CHROME, _teste: { originais, ligarServidor, mandar, conectada, semPerguntarOndeSalvar, garantirLogin, jaLogado, descreverTela, manifestoComVersao, argumentosDoChrome } };

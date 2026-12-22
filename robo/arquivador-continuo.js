@@ -289,7 +289,7 @@ function iniciar(opcoes) {
   const incluir = (rel, ehPasta) => {
     const p = rel.split('\\');
     const pastas = ehPasta ? p : p.slice(0, -1);
-    if (pastas.some(s => s.startsWith('_') || /^CLAUDE FAVOR N[ÃA]O MEXER$/i.test(s) || s === 'NÃO IDENTIFICADOS')) return false;
+    if (pastas.some(s => s.startsWith('_') || /^CLAUDE FAVOR N[ÃA]O MEXER$/i.test(s) || s === 'NÃO IDENTIFICADOS') || (pastas.length && A.ehGravacaoDoRobo(rel))) return false;
     const n = p[p.length - 1];
     return ehPasta || (!n.startsWith('_nao_identificados') && n !== 'desktop.ini');
   };
@@ -740,12 +740,15 @@ function iniciar(opcoes) {
   async function* doQueMudou(org) {
     const nomes = [...mudados]; mudados.clear();
     let pedaco = [];
+    // a pasta nova é avisada junto com cada arquivo de dentro dela: cada um entra uma vez só (22/12/2026)
+    const dados = new Set();
+    const novo = r => { const k = r.toLowerCase(); return dados.has(k) ? false : !!dados.add(k); };
     for (const nome of nomes) {
       const rel = String(nome).replace(/\//g, '\\');
       let st = null;
       try { st = await fs.promises.stat(path.join(org.raiz, rel)); } catch (e) { continue; /* saiu (arquivado, movido, apagado) */ }
-      if (st.isDirectory()) { if (incluir(rel, true)) yield* andarEmFluxo(org.raiz, rel); continue; }
-      if (!incluir(rel, false)) continue;
+      if (st.isDirectory()) { if (incluir(rel, true)) for await (const p of andarEmFluxo(org.raiz, rel)) { const so = p.filter(novo); if (so.length) yield so; } continue; }
+      if (!incluir(rel, false) || !novo(rel)) continue;
       pedaco.push(rel);
       if (pedaco.length >= PEDACO) { yield pedaco; pedaco = []; }
     }

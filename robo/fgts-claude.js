@@ -305,12 +305,24 @@ function pastaDoCliente(ano, codigo, empresa) {
   return path.join(raiz, achada ? achada.name : semProibidos(codigo + ' - ' + empresa));
 }
 
+/** A mesma guia (os mesmos bytes) já na pasta, com qualquer nome: o caminho dela, ou null (22/12/2026: a guia ficava duas vezes). */
+function guiaJaNaPasta(pasta, pdf) {
+  for (const n of fs.readdirSync(pasta)) {
+    if (!/\.pdf$/i.test(n)) continue;
+    const f = path.join(pasta, n);
+    try { if (fs.statSync(f).size === pdf.length && fs.readFileSync(f).equals(pdf)) return f; } catch (_) { /* saiu no meio */ }
+  }
+  return null;
+}
+
 /** O arquivamento: do Claudio Secretario para <cliente>\DEPARTAMENTO PESSOAL\<MM>\FGTS. Devolve o caminho novo. */
 function arquivarGuia(arquivo, p, numero) {
   const [ano, mes] = p.competencia.split('-');
   const destino = path.join(pastaDoCliente(ano, String(p.codigo || ''), p.empresa || ''), 'DEPARTAMENTO PESSOAL', mes, 'FGTS');
   fs.mkdirSync(destino, { recursive: true });
   const final = path.join(destino, 'FGTS ' + mes + '-' + ano + ' ' + numero + '.pdf');
+  const ja = guiaJaNaPasta(destino, fs.readFileSync(arquivo));
+  if (ja) { if (path.resolve(ja) !== path.resolve(arquivo)) fs.rmSync(arquivo, { force: true }); return ja; }
   try { fs.renameSync(arquivo, final); } catch (_) { fs.copyFileSync(arquivo, final); fs.rmSync(arquivo, { force: true }); }
   return final;
 }
@@ -693,6 +705,7 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
       return;
     }
     const final = arquivarGuia(baixado, p, res.numero || 'sem-numero');
+    if (semClaude && EXECUTOR.tirarOriginal) EXECUTOR.tirarOriginal(baixado, final);   // o que ficou na Claudio Secretario
     await it.passo('arquivada em ' + path.relative(DRIVE, final));
     const nome = path.basename(final);
     await ref.collection('arquivo').doc('pdf').set({ base64: pdf.toString('base64'), nome, tamanho: pdf.length, sha256: crypto.createHash('sha256').update(pdf).digest('hex'), quando: agora() });
@@ -723,7 +736,7 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
     const [ano, mes] = seg.p.competencia.split('-');
     const destino = path.join(pastaDoCliente(ano, String(seg.p.codigo || ''), seg.p.empresa || ''), 'DEPARTAMENTO PESSOAL', mes, 'FGTS');
     fs.mkdirSync(destino, { recursive: true });
-    const final = path.join(destino, path.basename(lider.pdfFinal));
+    const final = guiaJaNaPasta(destino, fs.readFileSync(lider.pdfFinal)) || path.join(destino, path.basename(lider.pdfFinal));
     if (path.resolve(final) !== path.resolve(lider.pdfFinal)) fs.copyFileSync(lider.pdfFinal, final);
     const pdf = fs.readFileSync(final);
     const nome = path.basename(final);
@@ -849,4 +862,4 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
   }
 }
 
-module.exports = { iniciarFgtsPeloClaude, ordenarNaFrente, ROTEIRO_PERFIL, ROTEIRO_GUIA, nomeNoTexto };
+module.exports = { iniciarFgtsPeloClaude, ordenarNaFrente, ROTEIRO_PERFIL, ROTEIRO_GUIA, nomeNoTexto, _teste: { arquivarGuia, guiaJaNaPasta } };

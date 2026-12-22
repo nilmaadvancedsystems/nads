@@ -237,7 +237,9 @@ function etapaDoPlano(c, plano, etapa) {
       if (!p.igualA || !c.existe(p.igualA)) return c._pulou(p.de, null, 'QUARENTENA', 'não há o arquivo igual para comparar (' + (p.igualA || '?') + ')', { gravidade: p.gravidade });
       if (!c.existe(p.de)) return c._pulou(p.de, null, 'QUARENTENA', 'a origem não existe mais', { gravidade: p.gravidade });
       const h = c.sha(p.de);
-      if (h !== c.sha(p.igualA)) return c._pulou(p.de, null, 'QUARENTENA', 'o conteúdo é diferente do de ' + p.igualA + ': não é repetido', { gravidade: p.gravidade });
+      // peloConteudo (arquivador-repetidos.js, 22/12/2026): o PDF gerado de novo, igual em tudo menos na hora da geração
+      const mesmoPdf = () => { const a = A.conteudoIgual(p.de, fs.readFileSync(p.de)); return !!a && a === A.conteudoIgual(p.igualA, fs.readFileSync(p.igualA)); };
+      if (h !== c.sha(p.igualA) && !(p.peloConteudo && mesmoPdf())) return c._pulou(p.de, null, 'QUARENTENA', 'o conteúdo é diferente do de ' + p.igualA + ': não é repetido', { gravidade: p.gravidade });
       return c.quarentena(p.de, p.porque, { sha: h, igualA: p.igualA, gravidade: p.gravidade });
     }
     // a pasta com nome de arquivo: "…\X.xml\X.xml" → "…\X.xml" (o arquivo sai, a pasta vazia vai para a quarentena, o arquivo entra no lugar dela)
