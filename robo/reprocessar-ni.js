@@ -1,6 +1,7 @@
 // Reprocessa NÃO IDENTIFICADOS pelas regras de agora (23/10/2026). SIMULAÇÃO por padrão; --aplicar arquiva o que se
 // resolveu (o executor de sempre: rename no G:, o manifesto) e anota no índice da subpasta quem mudou de motivo.
-//   node reprocessar-ni.js [--aplicar] [--saida <pasta>] [--lote 200]
+//   node reprocessar-ni.js [--aplicar] [--saida <pasta>] [--lote 200] [--apenas <filtro>|*] [--ultimo-recurso]
+// --ultimo-recurso (22/12/2026): o que continua sem tipo, com o cliente certo pela pasta de origem, vai para CONTÁBIL\OUTROS DOCUMENTOS\ANO.
 // Grava <saida>\reprocesso.jsonl (um documento por linha: o motivo de antes e o resultado de agora) e o resumo.
 'use strict';
 if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '24';
@@ -31,7 +32,7 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
   // vários filtros separados por vírgula: qualquer um vale (05/11/2026: o reprocesso automático dos últimos dias)
   const filtros = apenas ? String(apenas).split(',').map(x => x.trim().toUpperCase()).filter(Boolean) : [];
   const naPasta = A.arquivosDosNaoIdentificados(pastaNi);
-  const todos = naPasta.filter(r => !filtros.length || filtros.some(f => r.toUpperCase().includes(f)));
+  const todos = naPasta.filter(r => !filtros.length || filtros.some(f => f === '*' || r.toUpperCase().includes(f)));
   log('em NÃO IDENTIFICADOS: ' + todos.length + ' arquivos · ' + (APLICAR ? 'PRODUÇÃO' : 'simulação'));
   // 07/11/2026: o que já foi decidido com as MESMAS regras (e não mudou) não é olhado de novo (reprocesso-decididos.js); --forcar reprocessa tudo
   const versao = A.versaoDasRegras();
@@ -54,7 +55,7 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
   const chaves = K.carregar({ controle: A.CONTROLE, manifestoAntigo, raiz: R.RAIZ_CLIENTES });
   const conteudos = T.carregar({ controle: A.CONTROLE, manifestoAntigo });
   if (!APLICAR) { chaves.arquivo = null; conteudos.arquivo = null; }
-  const base = { modo: APLICAR ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: ORIGEM, cadastro, chaves, conteudos, manifesto: A.indiceDoManifesto(manifestoAntigo), manifestoAntigo, contas: A.lerContas(A.CONTROLE), registrar: false, log: () => {} };
+  const base = { modo: APLICAR ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: ORIGEM, cadastro, chaves, conteudos, manifesto: A.indiceDoManifesto(manifestoAntigo), manifestoAntigo, contas: A.lerContas(A.CONTROLE), ultimoRecurso: process.argv.includes('--ultimo-recurso'), registrar: false, log: () => {} };
   const saida = fs.createWriteStream(path.join(SAIDA, 'reprocesso.jsonl'));
   const conta = {};
   const t0 = Date.now();

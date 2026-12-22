@@ -1,0 +1,62 @@
+// A leva única dos NÃO IDENTIFICADOS (22/12/2026): a data inteira na pasta não é código, o ano futuro no nome do zip não vale, e o
+// documento sem tipo com o cliente certo pela pasta vai para CONTÁBIL\OUTROS DOCUMENTOS\ANO. Nomes, códigos e documentos inventados.
+//   node teste-arquivador-ni-leva.js
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path');
+const R = require('./arquivador-regras');
+const RP = require('./reprocesso-pedido');
+let total = 0, falhas = 0;
+const igual = (nome, a, b) => { total++; if (JSON.stringify(a) !== JSON.stringify(b)) { falhas++; console.log('FALHOU:', nome, '\n  obtido:  ', JSON.stringify(a), '\n  esperado:', JSON.stringify(b)); } };
+const c = (codigo, razao, documento, enquadramento, ativo) => ({ codigo, razao, cnpj: documento, doc: documento, documento, regime: enquadramento, enquadramento, ativo: ativo !== false });
+const linhas = [
+  c(10, 'HAVANA EXEMPLO LTDA', '11222333000181', 'Simples Nacional'), c(23, 'MERCADO VINTE E TRES LTDA', '11444777000161', 'Simples Nacional'), c(43, 'QUARENTA MODELO LTDA', '19131243000197', 'Simples Nacional'),
+  c(424, 'FULANO TESTE DA ROCHA - FAZENDA', '52998224725', 'Pessoa Física'), c(425, 'FULANO TESTE DA ROCHA - DOMÉSTICA', '52998224725', 'Doméstica'), c(422, 'FULANO TESTE DA ROCHA LTDA', '45997418000153', 'Simples Nacional'),
+  c(62, 'BELTRANO MODELO SILVA - FAZ. UM', '11144477735', 'Pessoa Física'), c(226, 'BELTRANO MODELO SILVA - FAZ. DOIS', '11144477735', 'Pessoa Física'),
+  c(591, 'AAP EXEMPLO LTDA', '33000167000101', 'Simples Nacional'),
+];
+const cad = R.montarCadastro(linhas, linhas.map(l => l.codigo + ' - ' + l.razao));
+R.comAnosEMapa(cad, new Map([[2025, linhas.map(l => l.codigo + ' - ' + l.razao)]]), require('./arquivador-migracao').carregar({}));
+const ctx = { cadastro: cad, hoje: new Date(2026, 11, 22), contas: {}, ultimoRecurso: true };
+const ni = (rel, motivo, extra, x) => R.ultimoRecurso(Object.assign({ nome: path.win32.basename(rel), rel, texto: ['texto sem nada conhecido'] }, x || {}), ctx, Object.assign({ acao: 'NAO_IDENTIFICADO', motivo: motivo || 'TIPO_NAO_RECONHECIDO', evidencias: [] }, extra || {}));
+const onde = r => r && [r.cliente, r.anoRaiz, r.caminho.join('\\'), r.nomeFinal];
+const cod = rel => { const s = R.clienteDaPasta(rel, cad); return s && s.codigo; };
+
+// a data inteira na pasta não é código de cliente; o código de verdade continua
+igual('pasta "10-01-2025" não é o cliente 10', cod('PRODUTOR RURAL\\X\\10-01-2025\\a.pdf'), null);
+igual('pasta "23.06.2026" não é o cliente 23', cod('PRODUTOR RURAL\\X\\23.06.2026\\a.pdf'), null);
+igual('pasta "10 - HAVANA EXEMPLO LTDA" continua o 10', cod('10 - HAVANA EXEMPLO LTDA\\10-01-2025\\a.pdf'), 10);
+
+// o ano que não chegou no nome do zip
+const ano = new Date().getFullYear();
+igual('ano futuro no nome do zip não vale', R.mesDoNomeDaPasta('MOVIMENTO_X_NOVEMBRO-' + (ano + 2) + '.zip\\a.pdf'), null);
+igual('o mês de agora continua valendo', R.mesDoNomeDaPasta('MOVIMENTO_X_NOVEMBRO-2025.zip\\a.pdf'), { mes: 11, ano: 2025 });
+
+// a leva
+igual('código e nome conferidos: OUTROS DOCUMENTOS do ano da pasta', onde(ni('20261026-NOVO\\FERNANDO\\10 HAVANA EXEMPLO LTDA\\2025\\Protocolo.pdf')), [10, 2025, 'CONTÁBIL\\OUTROS DOCUMENTOS\\2025', 'Protocolo.pdf']);
+igual('nome exato no PRODUTOR RURAL: a fazenda, não a doméstica nem a empresa', onde(ni('20261109-NOVO\\PRODUTOR RURAL\\FULANO TESTE DA ROCHA\\2026\\06\\23.06.2026\\Comprovante_23-06-2026.pdf', 'CLIENTE_AMBIGUO')), [424, 2026, 'CONTÁBIL\\OUTROS DOCUMENTOS\\2026', 'Comprovante_23-06-2026.pdf']);
+igual('"NF 43.754" não é o cliente 43', (ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Boleto NF 43.754.pdf') || {}).cliente, 10);
+igual('o código de outro cliente abrindo o nome segura', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Empresa 23.pdf'), null);
+igual('o nome de outro cliente no arquivo segura', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Contrato QUARENTA MODELO.pdf'), null);
+igual('duas fazendas com o mesmo nome e o papel sem dizer qual: fica', ni('N\\PRODUTOR RURAL\\BELTRANO MODELO SILVA\\2025\\Protocolo.pdf'), null);
+igual('o código não confere com o nome da pasta: fica', ni('N\\591 - ZELO EXEMPLO LTDA\\2025\\Folha.pdf'), null);
+igual('quem não está no cadastro: fica', ni('N\\PRODUTOR RURAL\\SICRANO SEM CADASTRO\\2025\\Protocolo.pdf'), null);
+igual('o CNPJ só de outro cliente no papel: fica', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Papel.pdf', null, null, { texto: ['CNPJ 11.444.777/0001-61'] }), null);
+igual('extrato fica', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Extrato 05.pdf'), null);
+igual('dentro da pasta EXTRATOS fica', ni('N\\10 HAVANA EXEMPLO LTDA\\EXTRATOS\\2025\\05.pdf'), null);
+igual('banco não cadastrado fica', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\a.pdf', 'BANCO_NAO_CADASTRADO_NO_CLIENTE'), null);
+igual('multa e parcelamento (ficaNi) ficam', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Termo.pdf', null, { ficaNi: true }), null);
+igual('sem ano nenhum: fica', ni('N\\10 HAVANA EXEMPLO LTDA\\Papel.pdf'), null);
+igual('sem ano na pasta: o do arquivo', (ni('N\\10 HAVANA EXEMPLO LTDA\\Papel.pdf', null, null, { dataArquivo: '2025-03-01T00:00:00Z' }) || {}).anoRaiz, 2025);
+igual('fora da leva não faz nada', R.ultimoRecurso({ nome: 'a.pdf', rel: 'N\\10 HAVANA EXEMPLO LTDA\\2025\\a.pdf', texto: [''] }, Object.assign({}, ctx, { ultimoRecurso: false }), { acao: 'NAO_IDENTIFICADO', motivo: 'TIPO_NAO_RECONHECIDO' }), null);
+
+// o reprocesso cortado por um reinício volta; o que está andando não
+const sb = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-leva-'));
+try {
+  const ped = path.join(sb, 'reprocessar-ni.pedido'), rod = path.join(sb, 'reprocessar-ni.rodando');
+  igual('sem .rodando: nada', RP.interrompido(ped), null);
+  fs.writeFileSync(rod, '*\n');
+  igual('andando agora: não mexe', [RP.interrompido(ped), fs.existsSync(rod)], [null, true]);
+  igual('parado há 7 h: o filtro volta e o caminho fica livre', [RP.interrompido(ped, null, Date.now() + 7 * 36e5), fs.existsSync(rod)], ['*', false]);
+} finally { fs.rmSync(sb, { recursive: true, force: true }); }
+console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
+process.exit(falhas ? 1 : 0);

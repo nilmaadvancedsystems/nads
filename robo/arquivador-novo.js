@@ -701,7 +701,7 @@ async function executar(opcoes) {
     // a decisão do admin no nads (23/10/2026, arquivador-manual.js): { [rel]: { codigo, tipoDoc, competencia, por } ou { descartar, por } }
     manual: opcoes.manual || null,
     // (09/11/2026) as fotos soltas em NÃO IDENTIFICADOS por conteúdo (só no reprocesso; fotoRepetida)
-    fotosDoNi: opcoes.fotosDoNi || null };
+    fotosDoNi: opcoes.fotosDoNi || null, ultimoRecurso: !!opcoes.ultimoRecurso };
   // (22/12/2026) cada arquivo uma vez só: o fs.watch avisa a pasta nova E cada arquivo dela, e o mesmo arquivo vinha duas vezes no
   // lote. O segundo virava "já arquivado (neste lote)" e disputava o original com o primeiro: ou dava "saiu da pasta", ou mandava o
   // original para a quarentena antes de ele ir para o cliente (as NF-e 513 e 10305 da 363 em 08/12)
@@ -840,6 +840,8 @@ async function decidirUm(nome, rel, buffer, ctx, pronta) {
     : ctx.manual && ctx.manual[rel] ? require('./arquivador-manual').decidirManual(entrada, ctx, ctx.manual[rel]) : semArquivarSemLeitura(entrada, R.decidir(entrada, ctx));
   // a migração (23/10/2026): o que o conteúdo não decidiu, a pasta de origem pode decidir (o mapa da migração)
   if (!(ctx.manual && ctx.manual[rel]) && d.acao === 'NAO_IDENTIFICADO') { try { const m = require('./arquivador-migracao').decidir(entrada, ctx, d); if (m) d = m; } catch (e) { d.evidencias = (d.evidencias || []).concat('mapa da migração: ' + e.message); } }
+  // a leva única dos NÃO IDENTIFICADOS (22/12/2026): sem tipo e com o cliente certo, CONTÁBIL\OUTROS DOCUMENTOS\ANO
+  if (ctx.ultimoRecurso && d.acao === 'NAO_IDENTIFICADO' && !(ctx.manual && ctx.manual[rel])) d = R.ultimoRecurso(entrada, ctx, d) || d;
   // a imagem que nem as regras nem o mapa decidiram, depois do OCR: DESCARTAR (Vitor, 28/10/2026)
   if (!(ctx.manual && ctx.manual[rel])) d = R.descarteDaImagem(entrada, d);
   if (!(ctx.manual && ctx.manual[rel])) d = fotoRepetida(entrada, d, ctx, rel);

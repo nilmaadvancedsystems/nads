@@ -10,12 +10,28 @@ const { spawn } = require('child_process');
 
 // (26/11/2026, decisão do dono) as levas únicas: o reprocesso automático olha só as pastas-dia dos últimos 3 dias, e o produtor rural (NFA-e, GTA, GCA, ITR e o DAE da
 // GTA, regras novas) está nas pastas-dia de 09/11 e de outros dias. Cada leva roda UMA vez (o id fica em reprocesso-auto.json) na próxima mudança de regras e não volta.
-const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' }];
+const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' },
+  // (22/12/2026, "resolva também os 2.669 arquivos em NÃO IDENTIFICADOS") tudo o que está lá, uma vez, com o --ultimo-recurso (arquivador-regras.ultimoRecurso)
+  { id: 'todos-2026-12-22', filtro: '*' }];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
   const dias = [0, 1, 2].map(n => { const d = new Date(agoraMs - n * 864e5); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-NOVO'; });
   const levas = LEVAS_UNICAS.filter(l => !(jaFeitas || []).includes(l.id));
   return { dias, filtros: dias.concat(levas.map(l => l.filtro)), levas: levas.map(l => l.id) };
+}
+/**
+ * O reprocesso que um reinício cortou (22/12/2026): o ".rodando" ficava para sempre e nenhum outro começava. Parado há mais de 6 h, vira
+ * ".interrompido" e o filtro dele volta no próximo pedido (o que já foi arquivado não está mais lá). → o filtro ou null.
+ */
+function interrompido(pedido, log, agoraMs) {
+  const emCurso = pedido.replace(/\.pedido$/, '.rodando');
+  try {
+    if ((agoraMs || Date.now()) - fs.statSync(emCurso).mtimeMs < 6 * 36e5) return null;
+    const filtro = fs.readFileSync(emCurso, 'utf8').trim().split(/\r?\n/)[0].trim() || '*';
+    fs.renameSync(emCurso, pedido.replace(/\.pedido$/, '.interrompido'));
+    if (log) log('reprocesso dos NÃO IDENTIFICADOS interrompido por um reinício (' + filtro + '): volta no próximo pedido');
+    return filtro;
+  } catch (e) { return null; }
 }
 function iniciar({ controle, log }) {
   const pedido = path.join(controle, 'reprocessar-ni.pedido');
@@ -26,12 +42,12 @@ function iniciar({ controle, log }) {
     let filtro = '';
     try { filtro = fs.readFileSync(pedido, 'utf8').trim().split(/\r?\n/)[0].trim(); } catch (e) { return; }
     const emCurso = pedido.replace(/\.pedido$/, '.rodando');
-    try { fs.renameSync(pedido, emCurso); } catch (e) { return; }
+    try { fs.renameSync(pedido, emCurso); fs.utimesSync(emCurso, new Date(), new Date()); } catch (e) { return; }
     rodando = true;
     require('./ocupado').marcar('reprocesso', 'Reprocessando os NÃO IDENTIFICADOS' + (filtro ? ' (' + filtro + ')' : ''));
     const dia = new Date().toISOString().slice(0, 10);
     const saida = path.join(controle, 'reprocesso-ni-' + dia + (filtro ? '-' + filtro.replace(/[^A-Za-z0-9-]+/g, '_') : ''));
-    const args = [path.join(__dirname, 'reprocessar-ni.js'), '--aplicar', '--saida', saida].concat(filtro ? ['--apenas', filtro] : []);
+    const args = [path.join(__dirname, 'reprocessar-ni.js'), '--aplicar', '--saida', saida].concat(filtro ? ['--apenas', filtro] : []).concat(filtro.split(',').includes('*') ? ['--ultimo-recurso'] : []);
     const arqLog = fs.openSync(saida + '.log', 'a');
     log('reprocesso dos NÃO IDENTIFICADOS pedido' + (filtro ? ' (só "' + filtro + '")' : ' (todos)') + ': começando');
     const p = spawn(process.execPath, args, { cwd: __dirname, stdio: ['ignore', arqLog, arqLog], windowsHide: true });
@@ -53,9 +69,10 @@ function iniciar({ controle, log }) {
     try { const m = JSON.parse(fs.readFileSync(marca, 'utf8')); antes = m.versao; feitas = m.levas || []; } catch (e) { /* primeira vez */ }
     // dispara quando as regras mudaram OU quando há uma leva única que ainda não rodou (e a marca já existe: a primeira vez só anota a versão)
     const pendentes = filtrosDoReprocessoAuto(Date.now(), feitas).levas.length;
-    if ((antes !== versao || (antes && pendentes)) && !fs.existsSync(pedido) && !fs.existsSync(pedido.replace(/\.pedido$/, '.rodando'))) {
+    const sobra = interrompido(pedido, log);
+    if ((antes !== versao || (antes && (pendentes || sobra))) && !fs.existsSync(pedido) && !fs.existsSync(pedido.replace(/\.pedido$/, '.rodando'))) {
       const { dias, filtros, levas } = filtrosDoReprocessoAuto(Date.now(), feitas);
-      if (antes) fs.writeFileSync(pedido, filtros.join(',') + '\n');   // a primeira vez só anota a versão
+      if (antes) fs.writeFileSync(pedido, [...new Set(filtros.concat(sobra ? sobra.split(',') : []))].join(',') + '\n');   // a primeira vez só anota a versão
       fs.writeFileSync(marca, JSON.stringify({ versao, em: new Date().toISOString(), dias: antes ? dias : [], levas: antes ? feitas.concat(levas) : feitas }));
       if (antes) log('as regras do arquivador mudaram: os NÃO IDENTIFICADOS de ' + filtros.join(', ') + ' vão ser reprocessados');
     }
@@ -64,4 +81,4 @@ function iniciar({ controle, log }) {
   setTimeout(olhar, 15 * 1000);
 }
 
-module.exports = { iniciar, filtrosDoReprocessoAuto, LEVAS_UNICAS };
+module.exports = { iniciar, filtrosDoReprocessoAuto, interrompido, LEVAS_UNICAS };
