@@ -286,6 +286,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const antesDoNome = doc().atendimento.responsaveis;
     await Z.receber(texto(CELULAR_DO_TESTE, 'quero falar com a Joana'));
     igual('um nome que não é da equipe não mexe em nada', doc().atendimento.responsaveis, antesDoNome);
+    // a equipe escreve por último (o cliente acabou de escrever: sem isto o teste falhava quando o segundo virava no meio)
+    const porUltimo = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(CELULAR_DO_TESTE), doc()), 'Já vejo isso.', { nome: 'Vitor', email: '', uid: 'u1' });
+    await new Promise(ok => setTimeout(ok, 5));
+    await Z.atenderPedido(porUltimo, await db.collection('solicitacoesEmail').add(porUltimo), null);
     // 3 dias úteis sem resposta do cliente (o máximo corrido, que vale em qualquer dia da semana): encerra sozinho
     igual('antes dos 3 dias úteis, nada', await Z.rodarEncerramentos(Date.now() + 60000), 0);
     igual('depois dos 3 dias úteis, encerra', await Z.rodarEncerramentos(Date.now() + W.ENCERRA_SEM_RESPOSTA_MS + 60000), 1);
@@ -687,6 +691,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await C.atender(db, db.doc('whatsappInterpretacoes/p3'), { rodar: async (p, modo) => { modoVisto = modo; return '{"resposta": "Oi!", "documentos": [], "equipe": false}'; } });
     igual('modo escrever: o PC devolve o texto do Claude para a nuvem conferir', [modoVisto, db._docs.get('whatsappInterpretacoes/p3').status, db._docs.get('whatsappInterpretacoes/p3').saida], ['escrever', 'feito', '{"resposta": "Oi!", "documentos": [], "equipe": false}']);
     const escrever = C.argumentos('escrever');
+    igual('quem escreve ao cliente é o Sonnet 5.6', escrever[escrever.indexOf('--model') + 1], process.env.WHATSAPP_CLAUDE_MODELO || 'claude-sonnet-5-6');
     verdade('o Claude que escreve também roda sem ferramenta, com as instruções de escrever', escrever[escrever.indexOf('--tools') + 1] === '' && escrever[escrever.indexOf('--system-prompt') + 1] === W.INSTRUCOES_DO_ESCRITOR);
     // o jeito de escrever (21/12/2026): nas instruções do PC, antes do formato (o JSON continua por último)
     const prompt = escrever[escrever.indexOf('--system-prompt') + 1];

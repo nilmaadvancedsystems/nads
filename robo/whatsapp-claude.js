@@ -20,8 +20,9 @@ const COLECAO = 'whatsappInterpretacoes';
 const MODELO = 'haiku';                 // só classificar: o mais rápido
 // escrever a resposta ao cliente (27/11/2026: "quero que o claude realmente escreva"): era o haiku (o dono: "joga o agente no
 // haiku"), mais rápido; 21/12/2026 ("ela tá bem bestinha", com a IA passando a cuidar do atendimento): o sonnet, que entende
-// melhor e leva alguns segundos a mais. Outro modelo só pela variável WHATSAPP_CLAUDE_MODELO
-const MODELO_QUE_ESCREVE = process.env.WHATSAPP_CLAUDE_MODELO || 'sonnet';
+// melhor e leva alguns segundos a mais; 22/12/2026 (o dono: "troca pelo sonnet 5.6"): o nome completo, para não depender de
+// qual versão o apelido "sonnet" aponta no Claude instalado. Outro modelo só pela variável WHATSAPP_CLAUDE_MODELO
+const MODELO_QUE_ESCREVE = process.env.WHATSAPP_CLAUDE_MODELO || 'claude-sonnet-5-6';
 const LIMITE_MS = 20000;                // classificar; o robô da nuvem desiste em ESPERA_DO_CLAUDE_MS
 const LIMITE_PARA_ESCREVER_MS = 35000;
 const PASTA = path.join(os.tmpdir(), 'nilma-whatsapp');
