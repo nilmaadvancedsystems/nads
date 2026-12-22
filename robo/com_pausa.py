@@ -503,6 +503,32 @@ class Windows:
         return r.left <= p.x < r.right and r.top <= p.y < r.bottom
 
 
+# A digitação rápida (22/12/2026, o Vitor: "melhora esse delay nos inputs ... que ele digita algo, não que clica"): todo texto que um
+# robô digita passa por aqui. O Windows põe as teclas em fila e nenhuma se perde; a pausa entre elas só fazia esperar (só os 60
+# Backspaces de limpar uma caixa já passavam de 1 s). A pausa maior que PAUSA_DEVAGAR é de quem tenta de novo devagar: fica como está.
+# As teclas de andar e de comando (setas, F7, Insert, Ctrl+C) também ficam como estão.
+PAUSA_RAPIDA = 0.005
+PAUSA_DEVAGAR = 0.08
+
+
+def digita_texto(teclas):
+    """Se a sequência escreve ou apaga numa caixa (e não só anda ou dá um comando)."""
+    t = str(teclas or '')
+    if re.search(r'\{(BACKSPACE|BS|BKSP|DEL|DELETE)( \d+)?\}', t, re.I):
+        return True
+    t = re.sub(r'\{[^{}]*\}', '', t)
+    t = re.sub(r'[\^%]\+?.', '', t)      # Ctrl+letra e Alt+letra são comando
+    return any(c.isalnum() for c in t)
+
+
+def digitar_rapido(f):
+    def nova(keys, pause=0.05, *a, **k):
+        if pause is not None and pause <= PAUSA_DEVAGAR and digita_texto(keys):
+            pause = min(pause, PAUSA_RAPIDA)
+        return f(keys, pause, *a, **k)
+    return nova
+
+
 def instalar(p):
     """Põe o portão antes de tudo o que mexe na tela e para o relógio do roteiro na pausa."""
     for nome in ('time', 'monotonic', 'perf_counter'):
@@ -517,7 +543,8 @@ def instalar(p):
     import win32gui
     import pywinauto  # noqa: F401
     from pywinauto import keyboard, mouse
-    trocas = [(f, com_portao(f)) for f in (mouse._perform_click_input, keyboard.send_keys)]
+    trocas = [(mouse._perform_click_input, com_portao(mouse._perform_click_input)),
+              (keyboard.send_keys, com_portao(digitar_rapido(keyboard.send_keys)))]
     for m in list(sys.modules.values()):
         if getattr(m, '__name__', '').startswith('pywinauto'):
             for nome, valor in list(vars(m).items()):

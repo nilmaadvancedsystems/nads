@@ -192,3 +192,16 @@ assert os.path.exists(ARQ) and d[-2:] == ['PAUSA: Pausado: Vitor mexendo', 'PAUS
 continuar()
 th.join(2)
 print('ok: o Pausar para na hora e volta ao mesmo lugar; espera a pessoa parar de mexer; o menu Iniciar pausa; mexeu, pausa até o play')
+
+# a digitação rápida (22/12/2026): só o que escreve ou apaga acelera; o devagar de propósito e as teclas de comando ficam
+from com_pausa import digitar_rapido, PAUSA_RAPIDA  # noqa: E402
+v = []
+f = digitar_rapido(lambda k, p, **kw: v.append(p))
+for k, p in (('429{ENTER}', .04), ('{BACKSPACE 60}', .01), ('^a{DEL}', .02), ('Pela baixa', .03)):
+    f(k, pause=p)
+assert v == [PAUSA_RAPIDA] * 4, v
+v.clear()
+for k, p in (('32212', .15), ('{DOWN 3}', .1), ('{F7}', .05), ('^c', .05), ('^{HOME}', .05)):
+    f(k, pause=p)
+assert v == [.15, .1, .05, .05, .05], v
+print('ok: a digitação rápida')

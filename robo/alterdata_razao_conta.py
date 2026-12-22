@@ -297,7 +297,7 @@ def digitar(e, texto, oque):
     keyboard.send_keys('^a{DEL}', pause=0.02)
     keyboard.send_keys(texto, pause=0.03, with_spaces=True)   # só números, datas e "Não": nada que o send_keys leia como tecla
     keyboard.send_keys('{TAB}', pause=0.02)
-    time.sleep(.6)
+    time.sleep(.3)
 
 
 # ---------- mensagens e limpeza ----------
@@ -656,17 +656,19 @@ def do_aviso():
 
 def por_na_caixa(e, texto, oque, caminho, fim_tecla):
     """Os caminhos para pôr um código numa caixa da Consulta:
-    1 = clicar, limpar e digitar;  2 = digitar devagar e sair pela outra tecla;  3 = escrever direto na caixa, sem teclado."""
+    1 = clicar, limpar e digitar;  2 = digitar e sair pela outra tecla;  3 = escrever direto na caixa, sem teclado;
+    4 = o 2 devagar, só quando os outros não entraram (22/12/2026, o Vitor: "melhora esse delay nos inputs"; antes o 2 era sempre devagar)."""
     if caminho == 1:
         return limpar_e_digitar(e, texto, oque, fim_tecla)
     outra = '{TAB}' if fim_tecla == '{ENTER}' else '{ENTER}'
     clicar(e, oque + ' (caminho ' + str(caminho) + ')')
-    if caminho == 2:
-        time.sleep(.5)
+    if caminho in (2, 4):
+        devagar = caminho == 4
+        time.sleep(.5 if devagar else .1)
         keyboard.send_keys('{END}{BACKSPACE 30}{DEL 5}', pause=0.015)
-        time.sleep(.3)
-        keyboard.send_keys(texto, pause=0.15)
-        time.sleep(.3)
+        time.sleep(.3 if devagar else .05)
+        keyboard.send_keys(texto, pause=0.15 if devagar else 0.02)
+        time.sleep(.3 if devagar else .05)
         keyboard.send_keys(outra)
         return
     # a caixa de dentro, com o foco (o clique acabou de pôr): o texto entra de uma vez
@@ -681,7 +683,7 @@ def por_na_caixa(e, texto, oque, caminho, fim_tecla):
 
 def caminhos():
     # o 2 primeiro (07/12/2026, à noite: em 2 das 3 consultas a empresa não entrou pelo 1 e entrou pelo 2)
-    return (2, 1, 3) if CAMINHO == 1 else (3, 2, 1)
+    return (2, 1, 3, 4) if CAMINHO == 1 else (3, 4, 2, 1)
 
 
 def esperar_valor(h, e, serve, segundos, oque):
@@ -742,14 +744,14 @@ def preencher(h):
         for caminho in caminhos():
             para_frente(h)
             por_na_caixa(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), caminho, '{ENTER}')
-            time.sleep(.5)
+            time.sleep(.15)   # o esperar_valor logo abaixo espera a caixa ficar certa
             certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 4, 'ao escolher a empresa ' + CODIGO)
             if certo:
                 break
             diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '") pelo caminho ' + str(caminho) + ': tento outro')
             tirar_outros_da_frente(principal_do_contabil() or h)
         else:
-            falhar('a empresa ' + CODIGO + ' não entrou na caixa da Empresa por nenhum dos 3 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
+            falhar('a empresa ' + CODIGO + ' não entrou na caixa da Empresa por nenhum dos 4 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
         esperar_empresa_carregar(h, mascaras)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
@@ -767,7 +769,7 @@ def preencher(h):
         for caminho in caminhos():
             para_frente(h)
             por_na_caixa(conta[0], CONTA, 'campo Conta: ' + CONTA, caminho, '{TAB}')
-            time.sleep(.4)
+            time.sleep(.15)
             certo, v = esperar_valor(h, conta[0], lambda t: so_digitos(t) == so_digitos(CONTA) and (caminho != 3 or bool(nome_conta and valor_da_caixa(nome_conta, itens(h)))), 6, 'ao escolher a conta ' + CONTA)
             if certo:
                 break
@@ -775,7 +777,7 @@ def preencher(h):
             tirar_outros_da_frente(principal_do_contabil() or h)
         else:
             # a conta não entrou: para aqui, com a foto, em vez de seguir para o período e embolar mais
-            falhar('a conta ' + CONTA + ' não entrou na caixa da Conta por nenhum dos 3 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
+            falhar('a conta ' + CONTA + ' não entrou na caixa da Conta por nenhum dos 4 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
@@ -1085,7 +1087,7 @@ def pesquisar(h, texto):
     keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
     keyboard.send_keys(texto.replace('{', '').replace('}', '').replace('+', ' ').replace('^', ' ').replace('%', ' ').replace('~', ' '), pause=0.03, with_spaces=True)
     keyboard.send_keys('{ENTER}', pause=0.05)
-    time.sleep(.8)   # 18/12/2026: era 1,5 s; o esperar_contabil_livre logo abaixo segura a grade grande
+    time.sleep(.4)   # 18/12/2026: era 1,5 s; 22/12/2026: 0,8 s; o esperar_contabil_livre logo abaixo segura a grade grande
     # a grade filtra devagar com muitos lançamentos (09/12/2026): espera o Contábil terminar antes de abrir as linhas
     esperar_contabil_livre('filtrar a pesquisa', 90)
     for m in mensagens():
