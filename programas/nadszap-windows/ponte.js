@@ -9,7 +9,13 @@ ipcRenderer.on('acao', async (_e, id, pedido) => {
 // "Não avisar por 1 hora" (o menu do ícone): o site não toca nesse período
 let caladoAte = 0;
 ipcRenderer.on('calado', (_e, ate) => { caladoAte = Number(ate) || 0; });
+// a versão nova do aplicativo já baixada ('' = nenhuma): o botão Atualizar no cabeçalho do nads
+let versaoNova = '', mudouAVersao = null;
+ipcRenderer.on('versao', (_e, v) => { versaoNova = String(v || ''); if (mudouAVersao) mudouAVersao(); });
 contextBridge.exposeInMainWorld('nadszapApp', {
+  versaoNova: () => versaoNova,
+  aoMudarVersao: f => { mudouAVersao = f; },
+  atualizar: () => ipcRenderer.send('atualizar'),
   calado: () => Date.now() < caladoAte,
   mostrar: aviso => ipcRenderer.send('mostrar', aviso),
   pendentes: ids => ipcRenderer.send('pendentes', ids),

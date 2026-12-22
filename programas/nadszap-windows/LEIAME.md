@@ -2,7 +2,7 @@
 
 O nads numa janela própria, com a notificação do WhatsApp desenhada por nós. A tela é o site: publicar o nads já atualiza o
 aplicativo. Só precisa de versão nova quando muda algo desta pasta, e desde a 0.4.0 ela chega sozinha a quem já instalou
-(`atualizar.js`): procura a cada 4 horas, baixa e instala ao Sair, ou com a janela escondida há meia hora.
+(`atualizar.js`): procura a cada 4 horas, baixa e instala ao Sair, ou com a janela escondida há meia hora; o botão **Atualizar** no cabeçalho do nads faz na hora (desde a 0.4.2).
 
 ## Sair uma versão nova
 

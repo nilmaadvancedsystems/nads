@@ -178,6 +178,7 @@ ipcMain.on('topo', (e, t) => {
   const tom = t && claroOuEscuro(String(t.texto));
   mudarTopo(tom && t.altura >= 28 && t.altura <= 160 ? { altura: t.altura, claro: tom === 'claro' } : null);
 });
+ipcMain.on('atualizar', e => { if (doSite(e)) atualizacao?.instalar(false); });
 ipcMain.on('barra', (e, acao) => { if (daBarra(e) && Object.hasOwn(NAVEGAR, acao)) NAVEGAR[acao](nads.webContents); });
 ipcMain.on('selo', (e, url) => { if (daBarra(e) && (url === '' || /^data:image\/png;base64,/.test(url))) janela.setOverlayIcon(url ? nativeImage.createFromDataURL(url) : null, url ? esperandoN + ' esperando' : ''); });
 ipcMain.on('fechar-todas', e => { if (doSite(e)) fila.limpar(); });
@@ -239,8 +240,12 @@ const baixando = new Set(), vivos = new Set();
 
 // ---------- o ícone perto do relógio ----------
 const comOWindows = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
-/** diz ao site se é para ficar calado (o toque é dele); vale também para a página que acabou de carregar */
-const avisarOSite = () => { if (nads && !nads.webContents.isDestroyed()) nads.webContents.send('calado', calado.ate); };
+/** diz ao site se é para ficar calado (o toque é dele) e se há versão nova pronta (o botão Atualizar); vale também para a página que acabou de carregar */
+const avisarOSite = () => {
+  if (!nads || nads.webContents.isDestroyed()) return;
+  nads.webContents.send('calado', calado.ate);
+  nads.webContents.send('versao', atualizacao?.pronta() || '');
+};
 /** ligou, desligou ou a hora acabou: os cartões (guardados enquanto calado), o menu e o site */
 function mudouOCalado() { desenhar(); menuDaBandeja(); avisarOSite(); }
 function menuDaBandeja() {
@@ -294,7 +299,7 @@ else {
     screen.on('display-metrics-changed', desenhar);
     setInterval(() => { fila.acordar(); if (calado.acabou()) mudouOCalado(); }, 15000);
     if (app.isPackaged) atualizacao = ligarAtualizacao({
-      atualizador: require('electron-updater').autoUpdater, pasta: app.getPath('userData'), mudou: menuDaBandeja, saindo: () => { saindo = true; },
+      atualizador: require('electron-updater').autoUpdater, pasta: app.getPath('userData'), mudou: () => { menuDaBandeja(); avisarOSite(); }, saindo: () => { saindo = true; },
       ocioso: () => ({ visivel: janela.isVisible(), cartoes: fila.quantos(), escondidaHa: Date.now() - escondidaDesde }),
     });
     if (!TESTE) { void conferirVersao(); setInterval(() => void conferirVersao(), 1800000); }
