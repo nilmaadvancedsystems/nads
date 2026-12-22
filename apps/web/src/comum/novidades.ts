@@ -12,8 +12,9 @@ export const NOVIDADES = {
   /** o WhatsApp dos clientes (08/12/2026: "muda pra dev isso o mais rapido possivel"): o módulo, a aba do balão e o aviso; ficou
    *  para todos por umas horas, e voltou a ser só do modo desenvolvedor; fora dele, só o Gustavo.S (robos.usaOWhatsapp, 10/12/2026).
    *  Liberado para toda a equipe em 22/12/2026, a pedido do dono ("libera pro povo"): fechado de novo
-   *  no mesmo dia, também a pedido dele ("despublica") */
-  whatsapp: { desde: '08/12/2026', aprovada: false },
+   *  no mesmo dia, também a pedido dele ("despublica"), e aberto outra vez em seguida, com a resposta automática
+   *  desligada por ele ("pode deixar pra geral") */
+  whatsapp: { desde: '08/12/2026', aprovada: true },
   /** o Início repaginado (13/11/2026: só no modo desenvolvedor "até eu testar tudo"; aprovado no mesmo dia, para todos: "pode tirar
    *  do modo desenvolvedor e publicar para todos os usuarios, a nova versao do inicio!") */
   'inicio-novo': { desde: '13/11/2026', aprovada: true },
