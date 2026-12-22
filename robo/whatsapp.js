@@ -2382,7 +2382,7 @@ async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
   // o mesmo assunto em seguida (22/12/2026, a prova: "a partir do dia 4" e "30 dias" abriam mais dois chamados das férias): o que
   // vem depois vai para a equipe, no mesmo protocolo
   const anterior = guardada && guardada.chamado;
-  const continua = !!resp.chamado && !!anterior && anterior.tipo === resp.chamado.tipo && agora - Number(anterior.em || 0) < CHAMADO_CONTINUA_MS;
+  const continua = !!resp.chamado && !!anterior && anterior.tipo === resp.chamado.tipo && anterior.empresa === String(empresa.codigo) && agora - Number(anterior.em || 0) < CHAMADO_CONTINUA_MS;
   if (resp.chamado && chaves.chamados && !continua) chamado = await abrirChamado(empresa, resp.chamado).catch(err => { st.log('whatsapp: não abri o chamado de', empresa.nome, '-', err.message); return 'erro'; });
   // para a equipe (30/11/2026, "melhora a questao de avisar a equipe"): a lista do Claude (ou o chamado que não abriu); o
   // cliente recebe, junto da resposta, o aviso de sempre com a lista
@@ -2390,12 +2390,14 @@ async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
   const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
   const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
   // a resposta sem as frases da equipe (o aviso com a lista vai embaixo e diz isso de um jeito só)
-  const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens, agora) : W.semEquipeAoCliente()) : resp.resposta;
+  // o chamado que abriu na Área sai sem o aviso da lista: a resposta diz que ficou registrado (22/12/2026)
+  if (chamado === 'aberto' && !chamaAEquipe && !/registrad|anotad|registrei|anotei/i.test(resp.resposta)) resp.resposta += ' O pedido já está registrado.';
+  const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta, resp.chamado) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens, agora) : W.semEquipeAoCliente()) : resp.resposta;
   const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
   // com a IA cuidando (21/12/2026), a resposta dela não reabre o menu: o número que vem depois é resposta a ela (iaEm)
   const cuida = !!chaves.iaCuida && !daEquipe;
-  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: cuida ? Number((guardada && guardada.menuEm) || 0) : agora, iaEm: agora, aguardando: false, invalidas: 0, historico: h }, chamado === 'aberto' ? { chamado: { tipo: resp.chamado.tipo, em: agora } } : {}));
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: cuida ? Number((guardada && guardada.menuEm) || 0) : agora, iaEm: agora, aguardando: false, invalidas: 0, historico: h }, chamado === 'aberto' ? { chamado: { tipo: resp.chamado.tipo, empresa: String(empresa.codigo), em: agora } } : {}));
   await enviar(r.numero, { text: texto }, true, { ia: true });
   let mandou = 0;
   // o arquivo que não saiu não derruba o aviso da equipe nem o protocolo, já prometidos ao cliente (18/12/2026)

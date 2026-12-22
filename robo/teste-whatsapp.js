@@ -1834,6 +1834,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // 22/12/2026, as provas da Sona: cada dado que o cliente completava abria outro chamado das mesmas férias
     await Z.receber(texto(CELULAR_DO_TESTE, 'são 30 dias, a partir do dia 5'));
     igual('o que o cliente completa em seguida não abre outro chamado: vai para a equipe', [chamadosNa(db).length, [...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida').length], [1, 1]);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'e pode ser com abono'));
+    igual('na terceira mensagem também não', chamadosNa(db).length, 1);
   }
   for (const [nome, chavesDoCaso] of [['sem Área do Cliente', { chamados: true }], ['chave chamados desligada', {}]]) {
     const { db } = cenario(Object.assign({ autoatendimento: true, ia: true, empresaDeTeste: '123' }, chavesDoCaso));
@@ -2459,6 +2461,24 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('(preparo) com duas empresas, o robô pergunta qual', perguntouEmpresa);
     if (process.env.DEPURAR) console.log('  [H] mandadas:', JSON.stringify(sock.mandadas.map(m => (m.text || '').slice(0, 90))));
     verdade('BUG-H iaCuida: escolhida a empresa, o pedido de antes ("me manda o DAS de outubro") vai à IA', perguntasAoClaude.some(p => p.includes('me manda o DAS de outubro')));
+  }
+
+  // 22/12/2026: as férias na segunda empresa do mesmo número não são continuação das da primeira
+  {
+    const N3 = '553888776678';
+    const { db } = cenario({ autoatendimento: true, ia: true, iaCuida: true, liberado: true, chamados: true });
+    db._docs.set('clientes/cX', { ativo: true, codigoOrigem: '811', nome: 'Loja Um', telefone: '(38) 98877-6678' });
+    db._docs.set('clientes/cY', { ativo: true, codigoOrigem: '812', nome: 'Loja Dois', telefone: '(38) 98877-6678' });
+    db._docs.set('areasClientePorEmpresa/811', { token: 'TOKEN-DA-LOJA-UM' });
+    db._docs.set('areasClientePorEmpresa/812', { token: 'TOKEN-DA-LOJA-DOIS' });
+    saidaDoClaude = () => '{"resposta": "Certo, férias da Ana.", "documentos": [], "equipe": [], "chamado": {"tipo": "ferias", "titulo": "Férias da Ana", "texto": "Férias da Ana"}}';
+    await Z.receber(texto(N3, 'férias da Ana'));
+    await Z.receber(texto(N3, '1'));
+    await Z.receber(texto(N3, 'menu'));
+    await Z.receber(texto(N3, '2'));
+    await Z.receber(texto(N3, 'férias da Ana aqui também'));
+    const tokens = [...new Set([...db._docs.entries()].filter(([k]) => k.startsWith('areaClienteChamados/')).map(([, v]) => v.token))].sort();
+    igual('férias em duas empresas do mesmo número: um chamado em cada', tokens, ['TOKEN-DA-LOJA-DOIS', 'TOKEN-DA-LOJA-UM']);
   }
 
   // 21/12/2026, achado pelos agentes (I): iaCuida com o Claude do PC calado, de 30 min a 6 h depois da última resposta da IA: o cliente fica sem nada (a chave promete o menu)

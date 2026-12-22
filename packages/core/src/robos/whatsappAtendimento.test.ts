@@ -1189,6 +1189,14 @@ it('as mensagens com os nomes de antes (Corujinha, NADS) continuam sendo do rob�
 });
 
 describe('semDarPorFeito (22/12/2026)', () => {
+  it('o pedido para fazer fica com o "Certo!"; o emoji sozinho e o "URGENTE" não são resposta', () => {
+    const ferias = { tipo: 'ferias' as const, titulo: 'Férias', texto: 'x' };
+    expect(semFalarDaEquipe('Já registrei o pedido.', ferias)).toBe('Certo!');
+    expect(semFalarDaEquipe('Boa tarde! Já registrei o pedido.', ferias)).toBe('Boa tarde! Certo!');
+    expect(semFalarDaEquipe('A equipe vai verificar.', { ...ferias, tipo: 'duvida' })).toBe('Vou confirmar isso para você.');
+    expect(semFalarDaEquipe('🤝🏻 A equipe vai verificar.')).toBe('Vou confirmar isso para você.');
+    expect(avisoDaEquipeAoCliente(['URGENTE: admissão do Pedro em 02/01'])).toContain('• Admissão do Pedro em 02/01');
+  });
   it('o recálculo que ainda é da equipe não sai como feito', () => {
     expect(semFalarDaEquipe('Certo, o DAS de novembro recalculado para pagar dia 30/12.')).toBe('Certo, o DAS de novembro para pagar dia 30/12.');
     expect(semFalarDaEquipe('Combinado, o DAS de novembro já foi recalculado para o dia 28/12.')).toBe('Combinado, o DAS de novembro para o dia 28/12.');
