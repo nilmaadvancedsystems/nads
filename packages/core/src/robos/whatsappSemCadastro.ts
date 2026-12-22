@@ -51,7 +51,7 @@ export interface PassoSemCadastro {
 }
 
 // quem pediu uma pessoa lê o nome dela; o setor achado pelo assunto nunca aparece ("não fala setor")
-const avisei = (alvo: ComQuemQuerFalar | null): string =>
+export const avisei = (alvo: ComQuemQuerFalar | null): string =>
   alvo?.nome ? 'Certo! Já avisei *' + alvo.nome + '*, que te responde por aqui.' : 'Certo! Já avisei a equipe, que te responde por aqui.';
 
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */

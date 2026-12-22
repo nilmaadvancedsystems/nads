@@ -901,6 +901,18 @@ const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
 const respondeTodos = (nome) => !!chave$2(nome) && QUEM_RESPONDE_TODOS.some((n) => chave$2(n) === chave$2(nome));
 const QUEM_USA_O_WHATSAPP = ["Gustavo.S"];
 const usaOWhatsapp = (nome, nivel) => nivelDeDiretor(nivel) || !!chave$2(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$2(n) === chave$2(nome));
+const NADSZAP_PARA_A_EQUIPE = false;
+function quemVeONadszap(equipe, uids, setor) {
+	const veem = equipe.filter((p) => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null));
+	if (!uids.length || !veem.length) return [...uids];
+	const ficam = uids.filter((u) => veem.some((p) => p.uid === u) || !equipe.some((p) => p.uid === u));
+	if (ficam.length) return ficam;
+	const antes = equipe.find((p) => p.uid === uids[0]);
+	const s = setor || SETORES$1.find((x) => antes?.departamento === x) || SETORES$1.find((x) => !!antes && doSetor$1(antes, x));
+	const doDepartamento = veem.filter((p) => !!s && p.departamento === s);
+	const daRole = veem.filter((p) => !!s && doSetor$1(p, s));
+	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map((p) => p.uid);
+}
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -9736,6 +9748,7 @@ exports.MESES_DA_PASTA = MESES_DA_PASTA;
 exports.MODELOS_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO;
 exports.MODELO_DA_TRANSCRICAO = MODELO_DA_TRANSCRICAO;
 exports.MOTIVOS_SEM_CONCLUIR = MOTIVOS_SEM_CONCLUIR;
+exports.NADSZAP_PARA_A_EQUIPE = NADSZAP_PARA_A_EQUIPE;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NOME_DO_SETOR = NOME_DO_SETOR;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
@@ -9801,6 +9814,7 @@ exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
+exports.avisei = avisei;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
 exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
@@ -9970,6 +9984,7 @@ exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemFoiCitado = quemFoiCitado;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
 exports.quemResponde = quemResponde;
+exports.quemVeONadszap = quemVeONadszap;
 exports.redirecionadaNaTela = redirecionadaNaTela;
 exports.registrosDaPasta = registrosDaPasta;
 exports.respondeTodos = respondeTodos;

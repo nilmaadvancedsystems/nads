@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { usaOWhatsapp, comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { quemVeONadszap, usaOWhatsapp, comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -57,5 +57,30 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
     for (const n of ['Gustavo', 'Gustavo.P', 'Nilma', 'Felipe', '', null, undefined]) expect(usaOWhatsapp(n)).toBe(false);
     // quem é Diretor ou Dono, pelo nível (18/12/2026)
     expect([usaOWhatsapp('Felipe', 'diretor'), usaOWhatsapp('Nilma', 'dono'), usaOWhatsapp('Felipe', 'senior'), usaOWhatsapp(null, null)]).toEqual([true, true, false, false]);
+  });
+});
+
+describe('quemVeONadszap (22/12/2026: só os Diretores e o Gustavo.S)', () => {
+  const E = [
+    { uid: 'fe', nome: 'Felipe', departamento: 'contabil', nivel: 'pleno' }, { uid: 'vi', nome: 'Vitor', departamento: 'contabil', nivel: 'diretor' },
+    { uid: 'he', nome: 'Heverton', departamento: 'fiscal', nivel: 'senior' }, { uid: 'ni', nome: 'Nilma', departamento: 'fiscal', nivel: 'dono' },
+    { uid: 'sa', nome: 'Savio', departamento: 'dp', nivel: 'diretor' }, { uid: 'gu', nome: 'Gustavo.S', nivel: 'diretor' },
+    { uid: 'of', nome: 'Zeca', departamento: 'outro' },
+  ];
+  it('quem não vê é trocado por quem vê no mesmo setor', () => {
+    expect(quemVeONadszap(E, ['fe'])).toEqual(['vi']);
+    expect(quemVeONadszap(E, ['he'])).toEqual(['ni']);
+    expect(quemVeONadszap(E, ['fe'], 'fiscal')).toEqual(['ni']);
+    expect(quemVeONadszap(E, ['fe'], 'dp')).toEqual(['sa']);
+  });
+  it('quem vê fica; da lista grande saem os outros; sem setor, todos os que veem', () => {
+    expect(quemVeONadszap(E, ['sa'])).toEqual(['sa']);
+    expect(quemVeONadszap(E, ['fe', 'vi', 'he', 'gu'])).toEqual(['vi', 'gu']);
+    expect(quemVeONadszap(E, ['of'])).toEqual(['vi', 'ni', 'sa', 'gu']);
+  });
+  it('lista vazia, o celular e a equipe sem ninguém que veja ficam como estão', () => {
+    expect(quemVeONadszap(E, [])).toEqual([]);
+    expect(quemVeONadszap(E, ['celular'])).toEqual(['celular']);
+    expect(quemVeONadszap(E.filter(p => p.uid === 'fe'), ['fe'])).toEqual(['fe']);
   });
 });

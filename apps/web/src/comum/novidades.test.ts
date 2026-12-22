@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { robos } from '@nads/core';
 import { NOVIDADES, novidadeLigada } from './novidades';
 
 describe('novidades em teste', () => {
@@ -12,5 +13,9 @@ describe('novidades em teste', () => {
     expect(NOVIDADES['inicio-novo'].aprovada).toBe(true);
     expect(novidadeLigada('inicio-novo', false)).toBe(true);
     expect(novidadeLigada('inicio-novo', true)).toBe(true);
+  });
+
+  it('o Nadszap: o site e o robô concordam sobre quem vê (senão a Sona passa a conversa para quem não consegue abrir)', () => {
+    expect(NOVIDADES.whatsapp.aprovada).toBe(robos.NADSZAP_PARA_A_EQUIPE);
   });
 });
