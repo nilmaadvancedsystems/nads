@@ -85,6 +85,30 @@ describe('uma janela que chega com outra na tela', () => {
   });
 });
 
+describe('clicar fora da janela', () => {
+  const fundo = () => screen.getByRole('dialog').parentElement!;
+
+  it('responde o Voltar, como o ×, e não o primeiro contornado', async () => {
+    render(<RetornoProvider><Pegar /></RetornoProvider>);
+    const a = abrir(pergunta('A', { botoes: [{ rotulo: 'Não tive movimento', valor: 'sem', variante: 'btn-outline' }, { rotulo: 'Voltar', valor: 'voltar', variante: 'btn-outline' }] }));
+    fireEvent.mouseDown(screen.getByRole('dialog'));   // dentro da janela não fecha
+    expect(saidas.soltar).toHaveLength(0);
+    fireEvent.mouseDown(fundo());
+    await terminarSaidas();
+    expect(a.mock.calls).toEqual([['voltar']]);
+    expect(naTela()).toEqual([]);
+  });
+
+  it('a obrigatória não fecha', async () => {
+    render(<RetornoProvider><Pegar /></RetornoProvider>);
+    const a = abrir(pergunta('A', { obrigatoria: true }));
+    fireEvent.mouseDown(fundo());
+    await terminarSaidas();
+    expect(a).not.toHaveBeenCalled();
+    expect(naTela()).toEqual(['A']);
+  });
+});
+
 describe('saidaDaJanela', () => {
   it('Cancelar ou Voltar primeiro; senão o contornado; a obrigatória e a sem contornado não têm saída', () => {
     expect(saidaDaJanela({ botoes: [{ rotulo: 'Sem movimento', valor: 1, variante: 'btn-outline' }, { rotulo: 'Voltar', valor: 2, variante: 'btn-outline' }] })?.valor).toBe(2);

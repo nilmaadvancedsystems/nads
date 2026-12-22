@@ -69,7 +69,7 @@ export function usePainelDeEntregas() {
     colaboradoresDoFiscal: porFiscal.opcoes, fiscal, setFiscal,
     linhas: linhas.map(l => {
       const s = entregas.rotuloDaSituacao(l.situacao, l.entregas[0]);
-      return { l, sub: entregas.subtituloDaLinhaDoPainel(l), rotulo: s.rotulo, tom: s.tom === 'bad' ? 'danger' : s.tom };
+      return { l, sub: entregas.subtituloDaLinhaDoPainel(l), rotulo: s.rotulo, tom: s.tom };
     }),
     abrir(l: Linha) {
       if (l.cliente) { janelas.abrir({ tipo: 'cliente', clienteId: l.cliente.id, consulta: true }); return; }

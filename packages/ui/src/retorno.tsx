@@ -237,18 +237,15 @@ function Modal({ aberto, escolher, fechar }: {
     const volta = janela ? voltarParaOrigem(janela, origemDe(el)) : null;
     void (volta ? Promise.all([apagarFundo(el), volta]) : Promise.all([sairComo('fundo', el), janela ? sairComo('janela', janela) : null])).then(() => fechar(aberto, v));
   }, [aberto, escolher, fechar]);
-  // clicar fora fecha (e a janela volta para o botão) quando dá para saber o que isso quer dizer: com um botão só, é ele;
-  // com vários, é o de desistir (o contornado, nem o principal nem o de apagar). Janela obrigatória não fecha por fora.
-  const desistir = botaoDeDesistir(o.botoes);
   // sem o botão Cancelar (Vitor, 02/10/2026): o × no canto de cima faz o papel dele; a janela obrigatória não tem ×
   const cancelar = botaoCancelar(o.botoes);
   const botoes = cancelar ? o.botoes.filter(b => b !== cancelar) : o.botoes;
+  // o ×, o Esc e o clique fora respondem o mesmo (22/12/2026: fora caía no primeiro contornado, "Não tive movimento");
+  // a janela obrigatória não fecha por nenhum deles
   const saida = saidaDaJanela(o);
   const comX = !!saida;
   const valorDoX = saida?.valor;
   const xRef = useRef<HTMLButtonElement>(null);
-  const foraFecha = !o.obrigatoria && !!desistir;
-  const valorDeFora = desistir?.valor;
   // o foco: no × quando a ação é de apagar (Enter sem querer não apaga); senão, na primeira ação
   // revisão da UI, 16/10/2026: Esc, foco preso e o foco de volta pela peça useJanela (antes, um Esc à mão por janela); a obrigatória não fecha no Esc
   useJanela(raiz, comX ? () => fecharAnimado(valorDoX) : null);
@@ -259,8 +256,8 @@ function Modal({ aberto, escolher, fechar }: {
     return () => clearTimeout(t);
   }, [o, fecharAnimado]);
   return (
-    <div ref={raiz} data-saida-propria data-fecha-fora={foraFecha ? '' : undefined} className={'modal-overlay' + (o.obrigatoria ? ' modal-blur' : '')}
-      onMouseDown={ev => { if (ev.target === ev.currentTarget && foraFecha) fecharAnimado(valorDeFora); }}>
+    <div ref={raiz} data-saida-propria data-fecha-fora={comX ? '' : undefined} className={'modal-overlay' + (o.obrigatoria ? ' modal-blur' : '')}
+      onMouseDown={ev => { if (ev.target === ev.currentTarget && comX) fecharAnimado(valorDoX); }}>
       <div className={classeDaJanela(o)} role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         {comX && <BotaoFechar ref={xRef} canto onClick={() => fecharAnimado(valorDoX)} />}
         <h3 id="modalTitle">{o.titulo}</h3>

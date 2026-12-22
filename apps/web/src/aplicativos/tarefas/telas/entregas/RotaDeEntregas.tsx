@@ -109,7 +109,7 @@ function Paradas({ vm }: { vm: Vm }) {
                       {l.aviso && <span className="ent-aviso"><Icone nome="alert" width={12} height={12} />{l.aviso}</span>}
                     </td>
                     <td className="ent-acoes">
-                      {l.tentativa > 1 && <span className="badge badge-danger">{l.tentativa}ª vez</span>}
+                      {l.tentativa > 1 && <span className="badge badge-bad">{l.tentativa}ª vez</span>}
                       <button type="button" className="btn btn-outline" onClick={ev => { ev.stopPropagation(); l.assinar(); }}><Icone nome="lapis" />Assinar{l.quantas > 1 ? ' as ' + l.quantas : ''}</button>
                       {l.juntas && <button type="button" className="btn btn-outline ent-juntas" title={l.juntas.dica} onClick={ev => { ev.stopPropagation(); if (l.juntas) vm.abrirJuntas(l.juntas.titulo, l.juntas.lista); }}><Icone nome="checklist" />Assinar as {l.juntas.n}</button>}
                     </td>
@@ -128,7 +128,7 @@ function Paradas({ vm }: { vm: Vm }) {
             {vm.vencimentos.map(v => (
               <li key={v.e.id}><button type="button" className="ent-linha-abre" onClick={() => vm.abrirParada(v.e)}>
                 <div><b>{v.e.clienteNome || 'sem cliente'}</b><span className="fraco">{v.sub}</span></div>
-                <span className={'badge ' + (v.vencido ? 'badge-danger' : 'badge-warn')}>{v.prazo}</span>
+                <span className={'badge ' + (v.vencido ? 'badge-bad' : 'badge-warn')}>{v.prazo}</span>
                 <span className="btn btn-outline"><Icone nome="lapis" />Assinar</span>
               </button></li>
             ))}
@@ -159,7 +159,7 @@ function Paradas({ vm }: { vm: Vm }) {
             {vm.obrigacoes.map(o => (
               <li key={o.obrigacao.id}>
                 <div><b>{o.obrigacao.nome}</b><span className="fraco">{o.data}{o.naRota ? ' · ' + o.naRota + (o.naRota === 1 ? ' guia na rota' : ' guias na rota') : ''}</span></div>
-                <span className={'badge ' + (o.classe === 'hoje' ? 'badge-danger' : o.classe === 'perto' ? 'badge-warn' : 'badge-neutral')}>{o.prazo}</span>
+                <span className={'badge ' + (o.classe === 'hoje' ? 'badge-bad' : o.classe === 'perto' ? 'badge-warn' : 'badge-neutral')}>{o.prazo}</span>
               </li>
             ))}
           </ul>

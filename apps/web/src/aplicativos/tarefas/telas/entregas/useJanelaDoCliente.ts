@@ -74,8 +74,8 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     iniciais: entregas.iniciaisDoCliente(cliente.nome),
     subtitulo: entregas.subtituloDoCliente(cliente),
     selos: [
-      ...(cliente.ativo ? [] : [{ texto: 'Inativo', tom: 'danger' }]),
-      ...(r?.situacao ? [{ texto: 'Receita: ' + r.situacao, tom: r.situacao === 'ATIVA' ? 'ok' : 'danger' }] : []),
+      ...(cliente.ativo ? [] : [{ texto: 'Inativo', tom: 'bad' }]),
+      ...(r?.situacao ? [{ texto: 'Receita: ' + r.situacao, tom: r.situacao === 'ATIVA' ? 'ok' : 'bad' }] : []),
       ...(regime ? [{ texto: regime, tom: 'neutral' }] : []),
       ...(cliente.zona && entregas.rotuloDaZona(cliente.zona) ? [{ texto: entregas.rotuloDaZona(cliente.zona), tom: 'neutral', pin: true }] : []),
       ...(grupo.length ? [{ texto: 'Entrega junto com ' + grupo.length, tom: 'warn', dica: grupo.join(', ') }] : []),

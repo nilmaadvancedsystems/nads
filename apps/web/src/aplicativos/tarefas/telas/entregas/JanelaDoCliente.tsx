@@ -78,7 +78,7 @@ function Dados({ linhas }: { linhas: [string, string][] }) {
   return <dl className="ent-dados">{linhas.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>;
 }
 function Situacao({ s }: { s: { rotulo: string; tom: 'ok' | 'bad' | 'warn' } }) {
-  return <span className={'badge ' + (s.tom === 'ok' ? 'badge-ok' : s.tom === 'bad' ? 'badge-danger' : 'badge-warn')}>{s.rotulo}</span>;
+  return <span className={'badge ' + (s.tom === 'ok' ? 'badge-ok' : s.tom === 'bad' ? 'badge-bad' : 'badge-warn')}>{s.rotulo}</span>;
 }
 
 function Resumo({ vm }: { vm: Vm }) {
@@ -222,7 +222,7 @@ function Documentos({ vm }: { vm: Vm }) {
         <Cartao titulo="Documentos com validade" icone="arquivo">
           <ul className="ent-linhas">{vm.papeis.map((p, i) => (
             <li key={i}><div><b>{p.nome}</b><span className="fraco">{p.sub}</span></div>
-              {p.prazo && <span className={'badge ' + (p.classe === 'vencido' ? 'badge-danger' : p.classe === 'perto' ? 'badge-warn' : 'badge-neutral')}>{p.prazo}</span>}</li>
+              {p.prazo && <span className={'badge ' + (p.classe === 'vencido' ? 'badge-bad' : p.classe === 'perto' ? 'badge-warn' : 'badge-neutral')}>{p.prazo}</span>}</li>
           ))}</ul>
         </Cartao>
       )}
