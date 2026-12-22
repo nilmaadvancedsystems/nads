@@ -23,4 +23,17 @@ assert.ok(externoSeguro('https://wa.me')); assert.ok(!externoSeguro('file:///C:/
 assert.deepEqual(['rgb(17, 17, 20)', '#ffffff', 'url(x)'].map(claroOuEscuro), ['escuro', 'claro', '']);
 const tela = [{ x: 0, y: 0, width: 1920, height: 1040 }], l = { x: 100, y: 50, width: 900, height: 700 };
 assert.deepEqual(lugarNaTela(l, tela), { ...l, maximizada: false }); assert.deepEqual(lugarNaTela({ ...l, x: 2500 }, tela), {}, 'monitor que saiu'); assert.deepEqual(lugarNaTela(null, tela), {});
+// a atualização: só instala sozinha escondida há meia hora e sem cartão; o recado vale uma vez
+const { ligarAtualizacao, podeInstalar, voltarEscondido, ESCONDIDA_HA_MS } = require('./atualizar');
+const livre = { pronta: '1.0.0', visivel: false, cartoes: 0, escondidaHa: ESCONDIDA_HA_MS };
+assert.ok(podeInstalar(livre));
+for (const x of [{ pronta: '' }, { visivel: true }, { cartoes: 1 }, { escondidaHa: 1000 }]) assert.ok(!podeInstalar({ ...livre, ...x }));
+const pastaT = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'nads-app-'));
+const ouve = {}, feitos = [], falso = { on: (e, f) => { ouve[e] = f; }, checkForUpdates: async () => feitos.push('procurou'), quitAndInstall: (...q) => feitos.push(q) };
+const at = ligarAtualizacao({ atualizador: falso, pasta: pastaT, ocioso: () => ({ ...livre, visivel: true }), mudou: v => feitos.push(v), saindo: () => feitos.push('saindo') });
+at.instalar(true); assert.deepEqual(feitos, [], 'sem versão nova pronta, nada');
+ouve.error(new Error('sem internet')); ouve['update-downloaded']({ version: '9.9.9' }); at.instalar(true); at.instalar(true);
+assert.deepEqual(feitos, ['9.9.9', 'saindo', [true, true]]);
+assert.ok(voltarEscondido(pastaT)); assert.ok(!voltarEscondido(pastaT), 'o recado vale uma vez');
 console.log('todos os testes do aplicativo passaram');
+process.exit(0);   // os relógios da atualização ficam ligados

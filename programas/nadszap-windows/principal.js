@@ -4,6 +4,7 @@
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, session, shell, Tray, WebContentsView } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { ligarAtualizacao, voltarEscondido } = require('./atualizar');
 const { claroOuEscuro, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
@@ -24,6 +25,7 @@ let nads = null, semInternet = false, fundo = '#111114', esperandoN = 0;
 const BARRA = 36;
 /** o cabeçalho do nads no lugar da nossa barra (o site novo pede pela ponte); null = a nossa */
 let topo = null, relogioDoTopo = 0;
+let atualizacao = null;
 let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now(), caladoAte = 0;
 const fila = new Fila(() => desenhar());
 
@@ -243,6 +245,8 @@ function menuDaBandeja() {
     { label: 'Não avisar por 1 hora', type: 'checkbox', checked: Date.now() < caladoAte, click: () => { caladoAte = Date.now() < caladoAte ? 0 : Date.now() + 3600000; desenhar(); menuDaBandeja(); } },
     ...(app.isPackaged ? [{ label: 'Abrir junto com o Windows', type: 'checkbox', checked: comOWindows(), click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }); menuDaBandeja(); } }] : []),
     { type: 'separator' },
+    ...(atualizacao?.pronta() ? [{ label: 'Atualizar agora para a ' + atualizacao.pronta(), click: () => atualizacao.instalar(!janela.isVisible()) }] : []),
+    { label: 'Versão ' + app.getVersion(), enabled: false },
     { label: 'Sair', click: () => { saindo = true; app.quit(); } },
   ]));
 }
@@ -277,10 +281,16 @@ else {
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
     session.defaultSession.on('will-download', baixou);
     criarCartoes();
-    criarJanela(!process.argv.includes('--escondido'));
+    // depois de se atualizar escondido, volta escondido
+    const escondido = voltarEscondido(app.getPath('userData')) || process.argv.includes('--escondido');
+    criarJanela(!escondido);
     criarBandeja();
     screen.on('display-metrics-changed', desenhar);
     setInterval(() => fila.acordar(), 15000);
+    if (app.isPackaged) atualizacao = ligarAtualizacao({
+      atualizador: require('electron-updater').autoUpdater, pasta: app.getPath('userData'), mudou: menuDaBandeja, saindo: () => { saindo = true; },
+      ocioso: () => ({ visivel: janela.isVisible(), cartoes: fila.quantos(), escondidaHa: Date.now() - escondidaDesde }),
+    });
     if (!TESTE) { void conferirVersao(); setInterval(() => void conferirVersao(), 1800000); }
   });
 }

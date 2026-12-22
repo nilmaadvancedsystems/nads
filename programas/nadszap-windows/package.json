@@ -1,7 +1,7 @@
 {
   "name": "nadszap-windows",
   "productName": "NADS",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "O nads no Windows: janela própria, perto do relógio, com a notificação do WhatsApp desenhada por nós",
   "author": "Nilma",
@@ -24,6 +24,7 @@
     ],
     "files": [
       "principal.js",
+      "atualizar.js",
       "fila.js",
       "ponte.js",
       "cartoes*",
@@ -43,9 +44,16 @@
       "perMachine": false,
       "runAfterFinish": true,
       "createDesktopShortcut": true,
-      "artifactName": "Instalar-NADS-${version}.exe",
+      "artifactName": "Instalar-NADS.exe",
       "deleteAppDataOnUninstall": false,
       "shortcutName": "NADS"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/nilmaadvancedsystems/nads/releases/download/nads-windows"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
