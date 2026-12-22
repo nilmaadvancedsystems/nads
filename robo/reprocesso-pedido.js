@@ -12,7 +12,9 @@ const { spawn } = require('child_process');
 // GTA, regras novas) está nas pastas-dia de 09/11 e de outros dias. Cada leva roda UMA vez (o id fica em reprocesso-auto.json) na próxima mudança de regras e não volta.
 const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' },
   // (22/12/2026, "resolva também os 2.669 arquivos em NÃO IDENTIFICADOS") tudo o que está lá, uma vez, com o --ultimo-recurso (arquivador-regras.ultimoRecurso)
-  { id: 'todos-2026-12-22', filtro: '*' }];
+  // SEGURADA em 22/12/2026 a pedido do dono: só volta depois das regras específicas (certidões, Boleto-Comp, papéis rurais em SOCIETÁRIO\RURAL)
+  // { id: 'todos-2026-12-22', filtro: '*' },
+];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
   const dias = [0, 1, 2].map(n => { const d = new Date(agoraMs - n * 864e5); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-NOVO'; });
