@@ -35,3 +35,5 @@ function Tela({ pagina }: { pagina: IdPaginaAdmin }) {
 export function TelaDoAdmin({ pagina }: { pagina: IdPaginaAdmin }) {
   return <NaEspera><Tela pagina={pagina} /></NaEspera>;
 }
+// os pedaços que ela abre, para o mouse em cima do menu baixar o da página certa (comum/pedaco.tsx, adiantarPedacos)
+TelaDoAdmin.dentro = Tela;

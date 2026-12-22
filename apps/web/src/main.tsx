@@ -4,6 +4,7 @@ import { BarraDeCarregamento, DefsMarca, iniciarAnimador, iniciarAtualizacaoPorI
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
+import { estaAdiantando } from './comum/pedaco';
 import { recarregarUmaVez } from './comum/pedacoQueSumiu';
 import { roteador } from './rotas';
 import { VERSAO_SISTEMA } from './versao';
@@ -20,6 +21,8 @@ iniciarAtualizacaoPorInatividade(VERSAO_SISTEMA);
 // cada 30 s (se o pedaço faltar de verdade, o erro aparece, sem ficar recarregando sem parar). A regra fica em
 // comum/pedacoQueSumiu.ts, a mesma do ErroDaTela.
 window.addEventListener('vite:preloadError', ev => {
+  // era só o mouse em cima do menu (casca/adiantarTela.ts): recarrega quando a pessoa abrir a tela, não agora
+  if (estaAdiantando()) return;
   if (recarregarUmaVez()) ev.preventDefault();
 });
 

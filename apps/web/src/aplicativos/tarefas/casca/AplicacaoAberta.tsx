@@ -8,6 +8,7 @@ import { useNovidade } from '../../../comum/novidades';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
 import { TopoProvider } from '../../../comum/topo';
 import { ABAS_DO_PAINEL, type AbaDoPainel } from '../telas/dp/abasDoPainel';
+import { registrarTelas } from './adiantarTela';
 import { CascaTarefas } from './CascaTarefas';
 import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
@@ -134,6 +135,9 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     default: return <EmDesenvolvimento nome={aplicacao(app)?.nome || app} />;
   }
 }
+
+// a Tela não usa hook nenhum: chamada assim, ela só diz qual é a tela da página (o mouse em cima do menu, adiantarTela.ts)
+registrarTelas((app, pagina) => Tela({ app, pagina }));
 
 /** o endereço do módulo WhatsApp de antes (19/12/2026, virou a janela do canto): abre a janela e vai para o Início */
 function WhatsappDeAntes() {
