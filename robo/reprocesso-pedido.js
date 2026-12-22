@@ -18,6 +18,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'produtor-rural-2026-12-22', filtro: 'PRODUTOR RURAL' }, { id: 'zip-ano-errado-2026-12-22', filtro: 'NOVEMBRO-2028' }, { id: 'certidoes-2026-12-22', filtro: 'CND - ' },
   // (22/12/2026, autorizada pelo dono) os "CRED LIQUIDACAO MMAAAA.pdf" da FITO (Sicoob, Títulos por Período), de 30/11 e 17/12: fora dos 3 dias do automático
   { id: 'cred-liquidacao-2026-12-22', filtro: 'CRED LIQUIDACAO' },
+  // (22/12/2026, autorizada pelo dono) a GTA, a taxa e o requerimento digitalizados (papelDaGta): o produtor rural está nas pastas-dia antigas
+  { id: 'gta-digitalizada-2026-12-22', filtro: 'PRODUTOR RURAL' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
