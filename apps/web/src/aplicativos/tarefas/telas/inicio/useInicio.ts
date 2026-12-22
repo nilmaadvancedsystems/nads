@@ -7,7 +7,8 @@ import { useAvisos, useTarefasDelegadas, useTesteDoInicio } from '../../dados/re
 import { useOperador, type Operador } from '../../casca/operador';
 import { useMuralLido } from '../../casca/useMuralNovo';
 
-export function useInicio() {
+/** vendoOMural: só a tela que mostra o mural passa true; o sino, a central e o popup da foto só leem a lista. */
+export function useInicio(vendoOMural = false) {
   const op = useOperador().operador as Operador;
   const meuUid = useTarefasDelegadas().eu()?.uid || '';
   const { toast, aviso, modal } = useRetorno();
@@ -21,7 +22,7 @@ export function useInicio() {
   const escreve = op.admin || usuarios.nivelDeDiretor(op.nivel);
   const mural = repo.lista();
   // abriu o Início: os avisos do mural ficam lidos (o número da gaveta some; 06/11/2026)
-  useMuralLido(mural.carregados ? mural.avisos.map(x => x.id) : []);
+  useMuralLido(vendoOMural && mural.carregados ? mural.avisos.map(x => x.id) : null);
 
 
   return {
@@ -52,11 +53,11 @@ export function useInicio() {
       catch (e) { aviso({ tom: 'erro', titulo: 'Não deu para mudar o aviso', texto: e instanceof Error ? e.message : String(e) }); }
     },
     async apagar(id: string) {
-      const ok = await modal({ icone: 'alert', titulo: 'Apagar o aviso?', texto: 'Ele sai do mural de todo o escritório.',
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Apagar', valor: true, variante: 'btn-primary' }] });
+      const ok = await modal({ icone: 'alert', titulo: 'Excluir o aviso?', texto: 'Ele sai do mural de todo o escritório.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-primary' }] });
       if (!ok) return;
-      try { await repo.apagar(id); toast('Aviso apagado.'); }
-      catch (e) { aviso({ tom: 'erro', titulo: 'O aviso não foi apagado', texto: e instanceof Error ? e.message : String(e) }); }
+      try { await repo.apagar(id); toast('Aviso excluído.'); }
+      catch (e) { aviso({ tom: 'erro', titulo: 'O aviso não foi excluído', texto: e instanceof Error ? e.message : String(e) }); }
     },
   };
 }

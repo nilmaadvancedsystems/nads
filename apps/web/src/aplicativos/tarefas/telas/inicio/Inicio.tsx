@@ -24,7 +24,7 @@ function Avisos({ vm }: { vm: Vm }) {
               <>
                 <span className="tarefas-barra-espaco" />
                 <BotaoIcone pequeno icone="mapaPin" titulo={a.fixado ? 'Soltar do alto' : 'Fixar no alto'} aria-pressed={!!a.fixado} onClick={() => void vm.fixar(a.id, !a.fixado)} />
-                <BotaoIcone pequeno icone="lixeira" titulo="Apagar o aviso" onClick={() => void vm.apagar(a.id)} />
+                <BotaoIcone pequeno icone="lixeira" titulo="Excluir o aviso" onClick={() => void vm.apagar(a.id)} />
               </>
             )}
           </Alerta>
@@ -66,7 +66,7 @@ export function Inicio() {
 }
 
 function InicioDeHoje() {
-  const vm = useInicio();
+  const vm = useInicio(true);
   useCarregando(vm.carregandoAvisos);
   // as tarefas na mesma tela (Vitor, 09/11/2026: "coloque o que está no menu lateral em uma tela só"); ?aba= diz por qual abrir
   const [params] = useSearchParams();

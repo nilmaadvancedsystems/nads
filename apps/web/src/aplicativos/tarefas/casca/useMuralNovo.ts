@@ -73,13 +73,14 @@ export function useMuralNovo() {
 
 /**
  * O Início aberto: os avisos que estão no mural ficam lidos (o número da gaveta some) e, na primeira vez, o navegador
- * pergunta se pode mandar notificação.
+ * pergunta se pode mandar notificação. null: a pessoa não está na tela que mostra o mural (quem só conta, como o sino,
+ * ou outra aba do Início) e nada é marcado (22/12/2026: "Só ao abrir o Início").
  */
-export function useMuralLido(ids: readonly string[]) {
+export function useMuralLido(ids: readonly string[] | null) {
   const eu = useOperador().operador?.nome || '';
-  const marca = eu + ':' + ids.join(',');
+  const marca = ids === null ? null : eu + ':' + ids.join(',');
   useEffect(() => {
-    if (!eu) return;
+    if (!eu || !ids) return;
     const ja = ler(CHAVE_LIDOS + eu) || [];
     const faltam = ids.filter(id => !ja.includes(id));
     if (faltam.length || ler(CHAVE_LIDOS + eu) === null) { guardar(CHAVE_LIDOS + eu, [...ja, ...faltam]); mudou(); }

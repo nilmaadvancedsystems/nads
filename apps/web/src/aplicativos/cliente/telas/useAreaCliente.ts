@@ -13,7 +13,7 @@ import { repoAreaCliente } from '../dados/repo';
 import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
 import { guardarPerfis, lerPerfis } from '../dados/perfis';
 import { guardarGuiaPaga, guiasPagasAqui } from '../dados/guiasPagas';
-import { guardarLidas, lidasDoSino, soAsQueAindaExistem } from '../dados/sinoLido';
+import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
 import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
 import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
@@ -205,7 +205,8 @@ export function useAreaCliente() {
     icone: (n.id.startsWith('g-') ? 'recibo' : n.id.startsWith('docs-') ? 'pastaAberta' : n.id.startsWith('cert-') ? 'escudo' : n.id.startsWith('p-') ? 'upload' : n.id.startsWith('rec-') ? 'alert' : n.id.startsWith('com-') ? 'sino' : 'mensagem') as NomeIcone,
     tom: n.id.startsWith('g-') && n.titulo.endsWith('vencida') ? 'ruim' : n.id.startsWith('rec-') ? 'ruim' : n.id.startsWith('g-') || n.id.startsWith('cert-') || n.id.startsWith('p-') || n.id.startsWith('t-') ? 'atencao' : n.id.startsWith('c-') ? 'bom' : 'neutro',
   }));
-  const naoLidas = avisos.filter(n => !lidas.has(n.id));
+  const lida = (id: string) => avisoLido(id, lidas, area.envios);
+  const naoLidas = avisos.filter(n => !lida(n.id));
   /** marca como lidos e guarda (só os que ainda estão no sino, para a lista não crescer à toa) */
   const guardar = (novas: Set<string>) => {
     setLidas(novas);
@@ -232,7 +233,9 @@ export function useAreaCliente() {
     maisAtivo: !abasDoCelular(abas.map(a => a.id)).includes(atual),
     outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
     secoes: area.secoes, temFicha: !!area.ficha,
-    avisos, naoLidas: naoLidas.length, lida: (id: string) => lidas.has(id), marcarLidas: () => guardar(new Set(avisos.map(n => n.id))),
+    // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
+    avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
+    marcarLidas: () => guardar(new Set([...lidas, ...avisos.filter(n => !pedeAcao(n.id)).map(n => n.id)])),
     /** um aviso lido (o cliente abriu a solicitação respondida) */
     /** abre o que o aviso pede: o formulário do Mandei, ou a aba (o envio do tipo certo a tela abre) (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino") */
     /** "Confirmar que recebi" a entrega (plano do Acessórias, 18/11/2026, ficha confirmar-entrega): pergunta antes e manda o pedido ao robô */
@@ -240,7 +243,7 @@ export function useAreaCliente() {
       const ok = await modal({ titulo: 'Confirma que recebeu?', texto: titulo + '. Ao confirmar, o escritório fica sabendo que chegou.',
         botoes: [{ rotulo: 'Confirmar que recebi', valor: true, variante: 'btn-primary' }, { rotulo: 'Ainda não', valor: false, variante: 'btn-outline' }] });
       if (!ok) return;
-      try { await repoAreaCliente.confirmarRecebido(token, entregaId); toastDoRetorno('Obrigado, anotamos que chegou.'); }
+      try { await repoAreaCliente.confirmarRecebido(token, entregaId); guardar(new Set([...lidas, 'ent-' + entregaId])); toastDoRetorno('Obrigado, anotamos que chegou.'); }
       catch (e) { toastDoRetorno(e instanceof Error ? e.message : 'Não deu para confirmar agora. Tente de novo.'); }
     },
     /** "Não tive movimento" (22/11/2026, Documentos do cliente): pergunta antes e manda o pedido ao robô, que marca o mês */
@@ -263,7 +266,7 @@ export function useAreaCliente() {
     regime: area.ficha?.regime ?? area.faturamento?.empresas?.[0]?.regime ?? '',
     seloDoRegime: seloDoRegime(area.ficha?.regime ?? area.faturamento?.empresas?.[0]?.regime ?? ''),
     /** abre outra empresa pelo link colado; devolve o erro em português, ou '' */
-    abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório mandou.'; trocarDeEmpresa(t); return ''; },
+    abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório enviou.'; trocarDeEmpresa(t); return ''; },
     copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
     /** o cartão de Feliz Natal (antes do tutorial) */
     felizNatal: { aberto: felizNatal, fechar: () => { felizNatalVisto(); setFelizNatal(false); } },

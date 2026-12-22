@@ -25,7 +25,8 @@ export function InicioNovo() {
   const vm = useInicioNovo();
   // o envio de documentos visto e sem confirmar: pede a confirmação de 10 em 10 minutos (13/11/2026)
   useLembreteDoRecebimento(vm.abrir);
-  const mural = useInicio();
+  // o mural conta como lido só no Painel e nas Notificações, que o mostram (22/12/2026)
+  const mural = useInicio(vm.aba === 'painel' || vm.aba === 'notificacoes');
   // a lista das Tarefas (Minhas, Delegadas por mim, Concluídas) vem da barra lateral padrão da casca (?lista=)
   const [params] = useSearchParams();
   const lista = listaDaUrl(params.get('lista'));

@@ -5,6 +5,8 @@
 // funciona igual, só não lembra.
 // O aviso de resposta já leva o número de mensagens no id ('c-<chamado>-<n>'): uma resposta nova do escritório no mesmo
 // pedido muda o id e o aviso aparece de novo. Não é chat (R4): o aviso só aponta para a solicitação.
+import type { areaCliente as ac } from '@nads/core';
+
 const CHAVE = 'nads-area-cliente|sino';
 /** quantos avisos lidos por empresa e quantas empresas guardar */
 export const MAXIMO_DE_LIDAS = 200;
@@ -35,6 +37,29 @@ export function guardarLidas(token: string, ids: readonly string[]): void {
     const outras = ler().filter(([t]) => t !== token);
     localStorage.setItem(CHAVE, JSON.stringify([[token, unicos], ...outras].slice(0, MAXIMO_DE_EMPRESAS)));
   } catch { /* sem armazenamento: não lembra */ }
+}
+
+/**
+ * Os avisos que pedem uma ação do cliente (confirmar a entrega, o que falta mandar, o documento recusado, o pedido do
+ * escritório) continuam em destaque até a ação ser concluída; abrir ou "Marcar como lidas" não bastam (22/12/2026:
+ * "Só ao concluir").
+ */
+export const pedeAcao = (id: string): boolean => /^(ent|p|rec|t)-/.test(id);
+
+/**
+ * O aviso está lido? O que falta mandar e o pedido do escritório somem sozinhos quando atendidos, então nunca (nem com o
+ * que ficou guardado antes). A entrega é guardada só quando confirmada. O recusado continua no sino por 30 dias: fica lido
+ * quando chegou outro envio do mesmo tipo depois da recusa.
+ */
+export function avisoLido(id: string, lidas: ReadonlySet<string>, envios: readonly Pick<ac.ReciboDeEnvio, 'id' | 'tipo' | 'recebidoEm' | 'recusa'>[]): boolean {
+  if (id.startsWith('rec-')) {
+    const recusado = envios.find(e => 'rec-' + e.id === id);
+    if (!recusado?.recusa) return false;
+    const quando = Date.parse(recusado.recusa.em || recusado.recebidoEm);
+    return envios.some(e => e.tipo === recusado.tipo && !e.recusa && Date.parse(e.recebidoEm) > quando);
+  }
+  if (id.startsWith('p-') || id.startsWith('t-')) return false;
+  return lidas.has(id);
 }
 
 /** Dos lidos, só os que ainda aparecem no sino (o resto é aviso que já sumiu e não precisa ficar guardado). */

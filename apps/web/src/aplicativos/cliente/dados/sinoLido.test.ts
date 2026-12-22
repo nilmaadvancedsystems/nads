@@ -1,6 +1,6 @@
 // O "lido" do sino que não volta a cada visita (plano do Acessórias, 17/11/2026, ficha aviso-de-resposta, parte A).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardarLidas, lidasDoSino, MAXIMO_DE_EMPRESAS, MAXIMO_DE_LIDAS, soAsQueAindaExistem } from './sinoLido';
+import { avisoLido, pedeAcao, guardarLidas, lidasDoSino, MAXIMO_DE_EMPRESAS, MAXIMO_DE_LIDAS, soAsQueAindaExistem } from './sinoLido';
 
 function armazenamentoDeMentira() {
   const dados = new Map<string, string>();
@@ -53,5 +53,27 @@ describe('o lido do sino', () => {
   });
   it('só as que ainda existem no sino', () => {
     expect(soAsQueAindaExistem(new Set(['c-1-2', 'velho']), [{ id: 'c-1-2' }, { id: 'g-3' }])).toEqual(['c-1-2']);
+  });
+});
+
+describe('o aviso que pede ação só fica lido ao concluir', () => {
+  const recibo = (id: string, recebidoEm: string, recusa?: { motivo: string; em: string }) => ({ id, tipo: 'extrato' as const, recebidoEm, ...(recusa ? { recusa } : {}) });
+  const recusado = recibo('e1', '2026-12-01T10:00:00Z', { motivo: 'outro mês', em: '2026-12-02T10:00:00Z' });
+  it('separa os que pedem ação dos demais', () => {
+    expect(['ent-1', 'p-extrato', 'rec-e1', 't-x-1'].every(pedeAcao)).toBe(true);
+    expect(['g-1', 'docs-1', 'c-1-2', 'com-1', 'cnd-1', 'cert-1'].some(pedeAcao)).toBe(false);
+  });
+  it('o que falta mandar e o pedido do escritório não ficam lidos; a entrega, só depois de guardada', () => {
+    const lidas = new Set(['p-a', 't-b', 'g-1']);
+    expect(avisoLido('p-a', lidas, [])).toBe(false);
+    expect(avisoLido('t-b', lidas, [])).toBe(false);
+    expect(avisoLido('ent-1', lidas, [])).toBe(false);
+    expect(avisoLido('ent-1', new Set(['ent-1']), [])).toBe(true);
+    expect(avisoLido('g-1', lidas, [])).toBe(true);
+  });
+  it('o recusado fica lido quando o documento é mandado de novo', () => {
+    expect(avisoLido('rec-e1', new Set(['rec-e1']), [recusado])).toBe(false);
+    expect(avisoLido('rec-e1', new Set(), [recusado, recibo('e0', '2026-11-30T10:00:00Z')])).toBe(false);
+    expect(avisoLido('rec-e1', new Set(), [recusado, recibo('e2', '2026-12-03T10:00:00Z')])).toBe(true);
   });
 });
