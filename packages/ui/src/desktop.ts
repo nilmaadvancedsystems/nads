@@ -13,14 +13,25 @@ const assinarLargura = (f: () => void) => { const m = window.matchMedia(LARGA); 
 /** no aplicativo e com espaço para as páginas da seção subirem para a linha de cima */
 export const useDesktopLargo = (): boolean => useSyncExternalStore(assinarLargura, () => noDesktop() && window.matchMedia(LARGA).matches);
 
+// cada tela tem o cabeçalho dela: na troca, o que sai não devolve a barra na hora, senão ela volta e some e a janela é refeita duas
+// vezes. Só sem cabeçalho nenhum por um tempo (a tela de entrar) ela volta a ser a do aplicativo
+const SEM_CABECALHO_MS = 4000;
+let devolver = 0, dita = '';
+
 /** Diz ao aplicativo a altura da linha de cima (os botões da janela ficam da altura dela) e se o texto dela é claro ou escuro. */
 export function useTopoDoAplicativo(linha: RefObject<HTMLElement | null>, vale: boolean): void {
   useLayoutEffect(() => {
     const app = doWindows(), el = linha.current;
     if (!app?.topo || !vale || !el) return;
     const raiz = document.documentElement;
+    window.clearTimeout(devolver);
     raiz.classList.add('no-desktop');
-    const dizer = () => { if (el.offsetHeight) app.topo?.({ altura: el.offsetHeight, texto: getComputedStyle(el).color }); };
+    const dizer = () => {
+      const altura = el.offsetHeight, texto = altura ? getComputedStyle(el).color : '', agora = [altura, texto, window.devicePixelRatio].join();
+      if (!altura || agora === dita) return;
+      dita = agora;
+      app.topo?.({ altura, texto });
+    };
     dizer();
     const tamanho = new ResizeObserver(dizer), tema = new MutationObserver(dizer), escuro = window.matchMedia('(prefers-color-scheme: dark)');
     tamanho.observe(el);
@@ -30,8 +41,8 @@ export function useTopoDoAplicativo(linha: RefObject<HTMLElement | null>, vale: 
     window.addEventListener('resize', dizer);
     return () => {
       tamanho.disconnect(); tema.disconnect(); escuro.removeEventListener('change', dizer); window.removeEventListener('resize', dizer);
-      raiz.classList.remove('no-desktop');
-      app.topo?.(null);
+      window.clearTimeout(devolver);
+      devolver = window.setTimeout(() => { dita = ''; raiz.classList.remove('no-desktop'); app.topo?.(null); }, SEM_CABECALHO_MS);
     };
   }, [linha, vale]);
 }

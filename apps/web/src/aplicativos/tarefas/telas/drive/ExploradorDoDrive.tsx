@@ -445,7 +445,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       </div>
     </div>
   ) : (
-    <div ref={navegador} className={'drive-navegador' + (vm.mostrarArvore ? '' : ' sem-painel')} style={alturaNav && !vm.telaCheia ? { height: alturaNav } : undefined}>
+    <div ref={navegador} className={'drive-navegador' + (vm.mostrarArvore ? '' : ' sem-painel') + (alturaNav && !vm.telaCheia ? ' com-altura' : '')} style={alturaNav && !vm.telaCheia ? { height: alturaNav } : undefined}>
       {vm.mostrarArvore && (
         <nav ref={painel} className="subnav drive-painel" aria-label="Arquivos">
           <div className="tarefas-barra-topo">

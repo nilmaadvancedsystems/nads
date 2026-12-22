@@ -23,7 +23,7 @@ export function SaudeDoBanco() {
           <h3>Saúde do banco
             <Dica texto="O consumo de hoje (medido pelo Google a cada 15 min), o resumo que o robô da nuvem faz uma vez por dia (o tamanho das coleções, os órfãos, o armazenamento) e os sinais dos robôs. Atualiza sozinho." />
           </h3>
-          <span className="card-head-ctl fraco">{vm.resumo ? 'Resumo do dia: ' + vm.resumo.quando : 'Sem o resumo do dia ainda'}</span>
+          <span className="card-head-ctl fraco">{vm.resumo ? 'Resumo do dia: ' + vm.resumo.quando : vm.carregandoResumo ? '' : 'Sem o resumo do dia ainda'}</span>
         </div>
         {vm.carregando ? <Esqueleto linhas={6} /> : (
           <>
@@ -36,7 +36,7 @@ export function SaudeDoBanco() {
         )}
       </div>
 
-      {!vm.carregando && !vm.resumo && (
+      {!vm.carregandoResumo && !vm.resumo && (
         <Alerta naLinha titulo="O robô ainda não publicou o resumo do dia"
           texto="O tamanho das coleções, os órfãos, o uso dos últimos 30 dias e o armazenamento aparecem aqui depois que o robô da nuvem for atualizado (ele faz o resumo uma vez por dia, em robo/saudeBanco)." />
       )}
@@ -69,7 +69,7 @@ export function SaudeDoBanco() {
             <h3>Filas com pedido</h3>
             <span className="card-head-ctl"><Link className="btn btn-ghost" to={vm.caminhoDoRobo}>Painel do robô<Icone nome="chevronRight" width={16} height={16} /></Link></span>
           </div>
-          {vm.carregando ? <Esqueleto linhas={4} /> : vm.filas.length ? (
+          {vm.carregandoFilas ? <Esqueleto linhas={4} /> : vm.filas.length ? (
             <div className="table-wrap"><table className="table-compact">
               <thead><tr><th>Fila</th><th className="num">Esperando</th><th className="num">Em andamento</th><th>Mais antigo</th></tr></thead>
               <tbody>
@@ -144,7 +144,7 @@ export function SaudeDoBanco() {
                   <Dica texto="Os pedidos ao robô da nuvem que deram erro (cobrança, salvar no Drive, leitura do Gmail)." />
                 </h3>
               </div>
-              {vm.pedidosComErro.length ? (
+              {vm.carregandoPedidos ? <Esqueleto linhas={3} /> : vm.pedidosComErro.length ? (
                 <ul className="ent-linhas robo-linhas">
                   {vm.pedidosComErro.map((p, i) => (
                     <li key={i}>

@@ -30,6 +30,15 @@ export function umPorConversa(novos: readonly EventoDoZap[], todos: readonly Eve
   return [...saem.values()];
 }
 
+/**
+ * A mensagem é com esta pessoa? Com atendimento aberto, só quem aceitou (antes do aceite, quem recebeu o pedido): quem vê todas as
+ * conversas não é avisado da dos outros (o dono, 22/12/2026: "só quando precisasse de mim"). Sem ninguém marcado, avisa todos.
+ */
+export function eComEsta(a: { status: string; aceitoPor?: { uid: string } | null; responsaveis: readonly string[] } | null | undefined, uid: string): boolean {
+  if (a?.status !== 'aberto') return true;
+  return a.aceitoPor ? a.aceitoPor.uid === uid : !a.responsaveis.length || a.responsaveis.includes(uid);
+}
+
 let naMemoria: string[] = [];
 function lerAvisados(): string[] {
   try { const l: unknown = JSON.parse(localStorage.getItem(CHAVE) || '[]'); return Array.isArray(l) ? l.map(String) : []; } catch { return naMemoria; }
@@ -155,8 +164,16 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
   const agora = useRef({ eventos, lendo, olhando, som, toque, abrir, aceitar, responder, paraAIa });
   agora.current = { eventos, lendo, olhando, som, toque, abrir, aceitar, responder, paraAIa };
   const chaves = eventos.map(e => e.chave).join('\n');
+  const houve = useRef(false);
   useEffect(() => {
-    if (!chaves) return;
+    // o cartão da conversa respondida ou lida em outro lugar sai, e o da que a IA está respondendo também (se ela não resolver,
+    // volta); na partida as conversas ainda não chegaram: a lista vazia não quer dizer que ninguém espera
+    const pendentes = () => {
+      if (!chaves && !houve.current) return;
+      houve.current = true;
+      aplicativoDoWindows()?.pendentes([...new Set(agora.current.eventos.filter(e => (e.aguardaAte || 0) <= Date.now()).map(e => e.conversa))]);
+    };
+    if (!chaves) { pendentes(); return; }
     const avisar = () => {
       const a = agora.current;
       const novos = pegarParaAvisar(a.eventos.filter(e => (e.aguardaAte || 0) <= Date.now()), Date.now()).filter(e => e.conversa !== a.lendo);
@@ -170,13 +187,14 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
     let t = 0;
     const rodar = () => {
       avisar();
+      pendentes();
       const falta = Math.min(...agora.current.eventos.map(e => (e.aguardaAte || 0) - Date.now()).filter(x => x > 0));
       if (Number.isFinite(falta)) t = window.setTimeout(rodar, falta + 50);
     };
     if (agora.current.olhando) rodar(); else t = window.setTimeout(rodar, ESPERA_ESCONDIDA_MS);
     return () => clearTimeout(t);
   }, [chaves]);
-  // o aplicativo: o que a pessoa fez no cartão, e quais conversas ainda esperam (a respondida ou lida em outro lugar sai da tela)
+  // o aplicativo: o que a pessoa fez no cartão
   useEffect(() => {
     aplicativoDoWindows()?.aoAgir(async ({ acao, conversa, texto }) => {
       if (acao === 'responder') return agora.current.responder(conversa, texto || '');
@@ -185,13 +203,6 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
       return '';
     });
   }, []);
-  const houve = useRef(false);
-  useEffect(() => {
-    // na partida as conversas ainda não chegaram: a lista vazia não quer dizer que ninguém espera
-    if (!chaves && !houve.current) return;
-    houve.current = true;
-    aplicativoDoWindows()?.pendentes([...new Set(agora.current.eventos.map(e => e.conversa))]);
-  }, [chaves]);
   // o clique, o Aceitar e a resposta escrita na notificação chegam pelo ajudante; só a aba que mostrou o aviso atende
   useEffect(() => {
     const sw = navigator.serviceWorker;

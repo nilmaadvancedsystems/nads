@@ -56,7 +56,32 @@ try {
   igual('sem .rodando: nada', RP.interrompido(ped), null);
   fs.writeFileSync(rod, '*\n');
   igual('andando agora: não mexe', [RP.interrompido(ped), fs.existsSync(rod)], [null, true]);
+  {
+    // 22/12/2026: o servidor reiniciou no meio da releitura; ela retoma sozinha, sem esperar 6 h nem outro reinício
+    const vivo = () => true, morto = () => false, min = n => Date.now() + n * 60000, feito = ped.replace(/\.pedido$/, '.interrompido');
+    const conteudo = fs.readFileSync(rod, 'utf8'), por = t => { fs.writeFileSync(rod, t); };
+    por('PRODUTOR RURAL,CND - \n\npid 4321\nlog ' + rod + '.log\n');
+    igual('retomar: o processo vivo (mesmo quieto há 3 h) segura; o pedido novo espera', [RP.liberar(ped, null, min(180), vivo), fs.existsSync(rod), fs.existsSync(ped)], [false, true, false]);
+    igual('retomar: o processo morto devolve o filtro na hora', [RP.liberar(ped, null, min(1), morto), fs.readFileSync(ped, 'utf8').trim(), fs.existsSync(rod), fs.existsSync(feito)], [true, 'PRODUTOR RURAL,CND -', false, true]);
+    por('PRODUTOR RURAL\npid 4321\n'); fs.writeFileSync(ped, '20261222-NOVO,PRODUTOR RURAL\n');
+    igual('retomar: junta com o pedido que já estava lá, sem repetir', [RP.liberar(ped, null, min(1), morto), fs.readFileSync(ped, 'utf8').trim()], [true, '20261222-NOVO,PRODUTOR RURAL']);
+    fs.unlinkSync(ped); por('CND - \n');
+    const lg = path.join(path.dirname(rod), 'reprocesso-ni-2026-12-22-X.log'); fs.writeFileSync(lg, 'x');
+    fs.utimesSync(rod, new Date(Date.now() - 2 * 36e5), new Date(Date.now() - 2 * 36e5));
+    igual('retomar: sem o pid (o de antes desta versão): o log de agora diz que está vivo; quieto há 50 min, retoma', [RP.interrompido(ped, null, min(5)), RP.interrompido(ped, null, min(50))], [null, 'CND -']);
+    por('\npid 4321\n');
+    igual('retomar: o pedido sem filtro volta como todos, mas nunca como "*" (que liga o último recurso)', RP.interrompido(ped, null, min(1), morto), '.');
+    fs.unlinkSync(lg); por(conteudo);
+  }
   igual('parado há 7 h: o filtro volta e o caminho fica livre', [RP.interrompido(ped, null, Date.now() + 7 * 36e5), fs.existsSync(rod)], ['*', false]);
 } finally { fs.rmSync(sb, { recursive: true, force: true }); }
+{ // 22/12/2026: a leva geral olha o que uma rodada comum já tinha deixado; depois dela (e na retomada), não olha de novo
+  const D = require('./reprocesso-decididos'), st = { size: 10, mtimeMs: 5 }, reg = { versao: 'v', itens: {} };
+  const doc = [{ rel: 'a.pdf', acao: 'NAO_IDENTIFICADO', motivo: 'TIPO_NAO_RECONHECIDO' }], ver = u => D.jaDecidido(reg, 'a.pdf', st, undefined, u);
+  D.anotar(reg, doc, new Map([['a.pdf', st]]));
+  igual('decidido em rodada comum: a comum pula, a geral olha', [ver(false), ver(true)], ['TIPO_NAO_RECONHECIDO', null]);
+  D.anotar(reg, doc, new Map([['a.pdf', st]]), undefined, true);
+  igual('decidido na geral: as duas pulam', [ver(false), ver(true)], ['TIPO_NAO_RECONHECIDO', 'TIPO_NAO_RECONHECIDO']);
+}
 console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
 process.exit(falhas ? 1 : 0);

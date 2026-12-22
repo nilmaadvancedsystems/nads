@@ -8,6 +8,7 @@ import type { IdAplicacao } from './navegacao';
 import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
+import { baixarOAplicativo, podeBaixarOAplicativo } from './baixarAplicativo';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
 import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
 import { LembreteDaFoto } from './LembreteDaFoto';
@@ -39,12 +40,14 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
   // whatsapp la em baixo"), com os pedidos em aberto ao lado
   const doSuporte = useEstadoDoSuporte();
   const suporte = { rotulo: 'Suporte', icone: 'mensagem' as const, numero: doSuporte.pedidos, onClick: abrirSuporte };
+  const aplicativo = podeBaixarOAplicativo() ? [{ rotulo: 'Baixar o aplicativo', icone: 'download' as const, onClick: baixarOAplicativo }] : [];
   if (popup) return (<>
     <CentralDeNotificacoes />
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
       { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
       suporte,
+      ...aplicativo,
       ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
       'separador',
       { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
@@ -56,6 +59,7 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
         { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
         { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
         { rotulo: suporte.numero ? 'Suporte (' + suporte.numero + ')' : 'Suporte', icone: suporte.icone, onClick: abrirSuporte },
+        ...aplicativo,
         // só ver tudo, sem alterar nada (Vitor, 06/10/2026); só para quem tem o papel Desenvolvedor (06/11/2026)
         ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
         'separador',
@@ -120,7 +124,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
       // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
-      onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
+      onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao} aoPassarNoAplicativo={vm.adiantarAplicacao} aoPassarNaSecao={lateralDaPagina || empresa ? undefined : vm.adiantarSecao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined} aoLadoDoN={cartaoDoMinimum}
       marca={app === 'lancatudo' ? <InfinitoAnimado /> : app === 'shadersci' ? <MinimumAnimado comLuminaria /> : undefined}
       // o Bater ponto (17/12/2026) só aparece para quem bate o ponto pelo nads (meio período); à direita dele, as Anotações (21/12/2026)

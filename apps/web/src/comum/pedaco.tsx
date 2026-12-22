@@ -8,17 +8,57 @@
 // (vite:preloadError com preventDefault), e aí o import() do Vite devolve undefined em vez de falhar. Não é erro: a página
 // está recarregando. No lugar da tela, a bolinha, até a página nova chegar.
 import { carregandoAte, Esqueleto, useCarregando } from '@nads/ui';
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import { isValidElement, lazy, Suspense, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 
 /**
  * A tela `nome` do módulo, carregada só quando aparece pela 1ª vez (React.lazy com o export nomeado).
  * Ex.: const Executor = pedaco(() => import('./telas/executor/Executor'), 'Executor');
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- o mesmo tipo do React.lazy
-export function pedaco<M extends Record<K, ComponentType<any>>, K extends keyof M>(carregar: () => Promise<M>, nome: K): LazyExoticComponent<M[K]> {
+export function pedaco<M extends Record<K, ComponentType<any>>, K extends keyof M>(carregar: () => Promise<M>, nome: K): TelaEmPedaco<ComponentProps<M[K]>> {
+  type P = ComponentProps<M[K]>;
+  // a tela que já chegou abre direto, sem passar pelo lazy (22/12/2026, "os loadings tao muito lentos"): o lazy mostra o
+  // Esqueleto mesmo com o arquivo pronto, e o React segura o que mostrou por 0,3 s
+  let pronta: ComponentType<P> | null = null;
+  const buscar = () => carregar().then(m => { if (m) pronta = m[nome]; return m; });
   // a barra do topo anda enquanto o pedaço chega: indo de uma tela para outra, o React Router segura a tela de antes
   // (transição) e o Esqueleto não aparece; sem a barra, o clique parecia não ter feito nada
-  return lazy(() => carregandoAte(carregar()).then(m => ({ default: m ? m[nome] : (Recarregando as unknown as M[K]) })));
+  const Preguicosa = lazy(() => carregandoAte(buscar()).then(m => ({ default: (m ? m[nome] : Recarregando) as ComponentType<P> }))) as unknown as ComponentType<P>;
+  function Pedaco(props: P) {
+    // escolhida uma vez só: trocar de uma para a outra com a tela aberta apagaria o que está digitado nela
+    const [Escolhida] = useState(() => pronta ?? Preguicosa);
+    return <Escolhida {...props} />;
+  }
+  Pedaco.adiantar = async () => {
+    if (!pronta) {
+      adiantando++;
+      try { await buscar(); } catch { /* a tela pede de novo quando abrir */ } finally { adiantando--; }
+    }
+    return pronta;
+  };
+  return Pedaco;
+}
+
+/** O que o pedaco() devolve: a tela e como baixar o arquivo dela antes do clique (null = não deu). */
+export type TelaEmPedaco<P> = ComponentType<P> & { adiantar: () => Promise<ComponentType<P> | null> };
+
+let adiantando = 0;
+/** Baixando uma tela que ninguém abriu ainda: se o arquivo sumiu numa publicação, a página não recarrega por isso (main.tsx). */
+export const estaAdiantando = (): boolean => adiantando > 0;
+
+/**
+ * Baixa os pedaços de `tela` (o que a rota mostraria) sem desenhar nada. A tela que tem outros pedaços dentro diz quais no
+ * `dentro` dela (TelaDoAdmin).
+ */
+export async function adiantarPedacos(tela: ReactNode): Promise<void> {
+  if (Array.isArray(tela)) { await Promise.all(tela.map(adiantarPedacos)); return; }
+  if (!isValidElement<{ children?: ReactNode }>(tela)) return;
+  const tipo = tela.type as unknown as { adiantar?: () => Promise<unknown> };
+  if (tipo.adiantar) {
+    const chegou = await tipo.adiantar() as { dentro?: (p: unknown) => ReactNode } | null;
+    if (chegou?.dentro) await adiantarPedacos(chegou.dentro(tela.props));
+  }
+  await adiantarPedacos(tela.props.children);
 }
 
 /**

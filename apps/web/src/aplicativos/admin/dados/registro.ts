@@ -5,6 +5,8 @@ import { usuarios as u } from '@nads/core';
 export interface RepoDoRegistro {
   /** as últimas linhas, a mais nova primeiro. Erro em português */
   ultimas(): Promise<u.LinhaDaAuditoria[]>;
+  /** as guardadas neste computador, para mostrar na hora enquanto as de cima chegam (22/12/2026); [] = nada guardado */
+  guardadas?(): Promise<u.LinhaDaAuditoria[]>;
 }
 
 export function criarRegistroMemoria(): RepoDoRegistro {

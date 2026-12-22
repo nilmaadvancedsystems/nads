@@ -77,12 +77,86 @@ function sinaisQueFecham(alvo: readonly number[], partes: readonly (readonly num
   return null;
 }
 
+const MUITAS = 30;   // até aqui, todas as combinações (em duas metades)
+
 /**
- * Os sinais de um grupo com contas demais para testar todas as combinações (os clientes de um grupo): parte de todas com o
- * mesmo sinal e testa só as que têm valor apenas nas colunas que não fecharam. null = não fecha.
+ * O mesmo que o sinaisQueFecham para até 30 contas: as combinações de cada metade, casadas pela soma. Com 18 de limite, a 55
+ * (22/12/2026: 20 clientes, 7 com o sinal contrário ao dos outros) ficava sem resposta e os 7 devedores apareciam credores.
+ */
+function sinaisEmDuasMetades(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1)[] | null {
+  const n = partes.length;
+  if (n <= 12) return sinaisQueFecham(alvo, partes);
+  if (n > MUITAS) return null;
+  // as colunas num número só (com pesos), para procurar; quem confere é a soma de cada coluna
+  const pesos = alvo.map((_, c) => 1 + ((c * 0.6180339887) % 1));
+  const num = (v: readonly number[]) => pesos.reduce((t, p, c) => t + p * (v[c] || 0), 0);
+  const folga = FOLGA * pesos.reduce((t, p) => t + p, 0);
+  const metade = n >> 1;
+  const combinar = (de: number, ate: number) => {
+    let lista = [{ soma: 0, mascara: 0, trocas: 0 }];
+    for (let i = de; i < ate; i++) {
+      const x = num(partes[i]);
+      lista = lista.flatMap(l => [{ ...l, soma: l.soma + x }, { soma: l.soma - x, mascara: l.mascara | (1 << (i - de)), trocas: l.trocas + 1 }]);
+    }
+    return lista;
+  };
+  const uma = combinar(0, metade), outra = combinar(metade, n).sort((x, y) => x.soma - y.soma);
+  const total = num(alvo);
+  let melhor: { sinais: (1 | -1)[]; trocas: number } | null = null;
+  for (const u of uma) {
+    const falta = total - u.soma;
+    let ini = 0, fim = outra.length;
+    while (ini < fim) { const m = (ini + fim) >> 1; if (outra[m].soma < falta - folga) ini = m + 1; else fim = m; }
+    for (let k = ini; k < outra.length && outra[k].soma <= falta + folga; k++) {
+      const trocas = u.trocas + outra[k].trocas;
+      if (melhor && trocas >= melhor.trocas) continue;
+      const sinais = partes.map((_, i) => ((i < metade ? u.mascara >> i : outra[k].mascara >> (i - metade)) & 1 ? -1 : 1) as 1 | -1);
+      if (erroDaSoma(alvo, partes, sinais) <= FOLGA) melhor = { sinais, trocas };
+    }
+  }
+  return melhor ? melhor.sinais : null;
+}
+
+/**
+ * Os sinais que não têm outro jeito: na coluna em que o grupo é a soma dos valores sem sinal, todas as contas estão do lado
+ * dele (nenhum cliente credor no mês). As achadas saem da conta e as outras colunas são vistas de novo. 0 = não deu para saber.
+ */
+function sinaisForcados(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1 | 0)[] {
+  const sinais = partes.map(() => 0 as 1 | -1 | 0);
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    for (let c = 0; c < alvo.length; c++) {
+      let resto = alvo[c] || 0, semSinal = 0;
+      partes.forEach((p, i) => { if (sinais[i]) resto -= sinais[i] * (p[c] || 0); else semSinal += Math.abs(p[c] || 0); });
+      if (semSinal <= FOLGA || Math.abs(Math.abs(resto) - semSinal) > FOLGA) continue;
+      partes.forEach((p, i) => {
+        if (sinais[i] || Math.abs(p[c] || 0) <= FOLGA) return;
+        sinais[i] = (p[c] > 0) === (resto > 0) ? 1 : -1;
+        mudou = true;
+      });
+    }
+  }
+  return sinais;
+}
+
+/**
+ * Os sinais das contas de um grupo (os clientes podem ser centenas): primeiro as que não têm outro jeito; as que sobram, por
+ * todas as combinações ou, se ainda são muitas, com todas no mesmo sinal, testando só as que têm valor apenas nas colunas que
+ * não fecharam. null = não fecha.
  */
 function sinaisDeMuitas(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1)[] | null {
-  if (partes.length <= 18) return sinaisQueFecham(alvo, partes);
+  const forcados = sinaisForcados(alvo, partes);
+  const soltas = partes.map((_, i) => i).filter(i => !forcados[i]);
+  const resto = alvo.map((x, c) => partes.reduce((t, p, i) => t - forcados[i] * (p[c] || 0), x || 0));
+  const s = sinaisDasSoltas(resto, soltas.map(i => partes[i]));
+  if (!s) return null;
+  const sinais = forcados.map(f => f || 1) as (1 | -1)[];
+  soltas.forEach((i, k) => { sinais[i] = s[k]; });
+  return erroDaSoma(alvo, partes, sinais) <= FOLGA ? sinais : null;
+}
+
+function sinaisDasSoltas(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1)[] | null {
+  if (partes.length <= MUITAS) return sinaisEmDuasMetades(alvo, partes);
   const colunas = alvo.map((_, c) => c);
   const soma = colunas.map(c => partes.reduce((t, p) => t + (p[c] || 0), 0));
   const fora = (base: 1 | -1) => colunas.filter(c => Math.abs((alvo[c] || 0) - base * soma[c]) > FOLGA);
@@ -90,13 +164,22 @@ function sinaisDeMuitas(alvo: readonly number[], partes: readonly (readonly numb
     const abertas = new Set(fora(base));
     const candidatas = partes.map((_, i) => i).filter(i => colunas.every(c => abertas.has(c) || Math.abs(partes[i][c] || 0) < 0.005));
     const resto = colunas.map(c => base * ((alvo[c] || 0) - base * (soma[c] - candidatas.reduce((t, i) => t + (partes[i][c] || 0), 0))));
-    const s = sinaisQueFecham(resto, candidatas.map(i => partes[i]));
+    const s = sinaisEmDuasMetades(resto, candidatas.map(i => partes[i]));
     if (!s) continue;
     const sinais = partes.map(() => base as 1 | -1);
     candidatas.forEach((i, k) => { sinais[i] = (s[k] * base) as 1 | -1; });
     return sinais;
   }
   return null;
+}
+
+/**
+ * O grupo que não fecha de jeito nenhum: as contas ficam como vieram, todas com o mesmo sinal (o do grupo), sem trocar uma ou
+ * outra: o credor de verdade continua aparecendo. Só vira o contrário quando a soma chega bem mais perto do grupo assim.
+ */
+function sinalDoGrupoAberto(alvo: readonly number[], partes: readonly (readonly number[])[], doGrupo: 1 | -1): 1 | -1 {
+  const erro = (s: number) => alvo.reduce((t, x, c) => t + Math.abs((x || 0) - s * partes.reduce((a, p) => a + (p[c] || 0), 0)), 0);
+  return erro(-doGrupo) < erro(doGrupo) / 2 ? (-doGrupo as 1 | -1) : doGrupo;
 }
 
 /**
@@ -108,7 +191,9 @@ function sinaisDeMuitas(alvo: readonly number[], partes: readonly (readonly numb
  * A resposta é pela posição da linha, não pela classificação: os clientes têm todos a mesma e podem vir cada um com um sinal
  * (16/12/2026, a 450: os grupos com o devedor negativo, os clientes positivos e a CATUAI negativa; só o primeiro entrava na
  * soma, nada fechava e os clientes devedores apareciam credores).
- * null = as somas já batem (os jeitos de sempre, sinalDoDinamico) ou não dá para achar um jeito só que feche tudo.
+ * O grupo que não fecha não estraga os outros (22/12/2026: uma diferença num fornecedor deixava os clientes devedores como
+ * credores): só as contas dele ficam como vieram (sinalDoGrupoAberto). No alto que não fecha, os jeitos de sempre.
+ * null = as somas já batem (os jeitos de sempre, sinalDoDinamico) ou falta o Ativo para saber o lado.
  */
 export function sinalPorConta(linhas: readonly LinhaDoSinal[]): Map<number, 1 | -1> | null {
   const cla = linhas.map(l => l.classificacao.trim());
@@ -136,8 +221,8 @@ export function sinalPorConta(linhas: readonly LinhaDoSinal[]): Map<number, 1 | 
   const somaAtivo = v[topo[ativo]].reduce((a, x) => a + x, 0);
   const fixos = topo.map((_, k) => (k === ativo ? (somaAtivo < 0 ? -1 : 1) : 0) as 1 | -1 | 0);
   const zero = v[0].map(() => 0);
-  const sTopo = sinaisQueFecham(zero, topo.map(i => v[i]), fixos);
-  if (!sTopo) return null;
+  const deSempre = sinalDosGrupos(linhas);
+  const sTopo = sinaisQueFecham(zero, topo.map(i => v[i]), fixos) ?? topo.map(i => deSempre(cla[i]));
   const sinal = new Map<number, 1 | -1>();
   const fila: number[] = [];
   topo.forEach((i, k) => { sinal.set(i, sTopo[k]); fila.push(i); });
@@ -147,20 +232,24 @@ export function sinalPorConta(linhas: readonly LinhaDoSinal[]): Map<number, 1 | 
     if (!fs.length) continue;
     const alvo = v[i].map(x => x * sinal.get(i)!);
     const comValor = fs.filter(temValor);
-    const s = sinaisDeMuitas(alvo, comValor.map(f => v[f]));
-    if (!s) return null;
+    const partes = comValor.map(f => v[f]);
+    const s = sinaisDeMuitas(alvo, partes) ?? partes.map(() => sinalDoGrupoAberto(alvo, partes, sinal.get(i)!));
     fs.forEach(f => { sinal.set(f, temValor(f) ? s[comValor.indexOf(f)] : 1); fila.push(f); });
   }
   cla.forEach((c, i) => { if (!sinal.has(i) && indice.has(c)) sinal.set(i, sinal.get(indice.get(c)!) ?? 1); });
   return sinal;
 }
 
-/** Por quanto multiplicar o saldo de cada conta para ficar no de sempre (devedor +, credor −). */
-export function sinalDoDinamico(linhas: readonly LinhaDoSinal[]): (classificacao: string, linha?: number) => 1 | -1 {
-  const porConta = sinalPorConta(linhas);
-  if (porConta) return (_, linha) => porConta.get(linha ?? -1) ?? 1;
+/** O sinal pelo jeito do dinâmico inteiro (o de sempre, pela natureza ou invertido), sem olhar conta por conta. */
+function sinalDosGrupos(linhas: readonly LinhaDoSinal[]): (classificacao: string) => 1 | -1 {
   if (dinamicoInvertido(linhas)) return () => -1;
   if (!dinamicoPelaNatureza(linhas)) return () => 1;
   const receitas = grupoDasReceitas(linhas);
   return classificacao => (credoraPelaNatureza(classificacao, receitas) ? -1 : 1);
+}
+
+/** Por quanto multiplicar o saldo de cada conta para ficar no de sempre (devedor +, credor −). */
+export function sinalDoDinamico(linhas: readonly LinhaDoSinal[]): (classificacao: string, linha?: number) => 1 | -1 {
+  const porConta = sinalPorConta(linhas);
+  return porConta ? (_, linha) => porConta.get(linha ?? -1) ?? 1 : sinalDosGrupos(linhas);
 }

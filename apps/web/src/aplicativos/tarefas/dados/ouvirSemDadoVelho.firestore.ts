@@ -17,7 +17,7 @@
 // de recarregar), o banco cobra só o que mudou. Mais de 30 min: a consulta inteira, como antes.
 /* eslint-disable @typescript-eslint/no-explicit-any -- embrulho genérico das assinaturas de onSnapshot */
 export * from '@firebase/firestore';
-import { getDoc as getDocBruto, getDocs as getDocsBruto, onSnapshot as onSnapshotBruto, queryEqual, refEqual } from '@firebase/firestore';
+import { getDoc as getDocBruto, getDocFromCache, getDocsFromCache, getDocs as getDocsBruto, onSnapshot as onSnapshotBruto, queryEqual, refEqual } from '@firebase/firestore';
 
 const ESPERA_SEM_SERVIDOR_MS = 10 * 1000;
 
@@ -180,6 +180,7 @@ export function criarPausaDaAbaEscondida(ligar: () => () => void, o: OpcoesDaPau
 type Foto = {
   metadata: { fromCache: boolean };
   docChanges?: () => unknown[];
+  size?: number;
   exists?: () => boolean;
   data?: () => unknown;
 };
@@ -189,6 +190,8 @@ interface OpcoesDoFiltro {
   agendar: (f: () => void, ms: number) => unknown;
   cancelar: (t: unknown) => void;
   online: () => boolean;
+  /** a tela que só mostra: o guardado aparece na hora (onSnapshotNaHora) */
+  naHora?: boolean;
 }
 
 const conteudoDoDocumento = (s: Foto) => JSON.stringify(s.exists?.() ? s.data?.() : null);
@@ -208,7 +211,9 @@ export function criarFiltroDeFotos<F extends Foto>(entregar: (s: F) => void, o: 
   return {
     chegou(s: F) {
       if (!liberado) {
-        if (s.metadata.fromCache && o.online()) {
+        // o guardado vazio espera o servidor: "nada aqui" seria mentira num computador que nunca abriu a tela
+        const mostrarJa = o.naHora && (s.docChanges ? (s.size || 0) > 0 : !!s.exists?.());
+        if (s.metadata.fromCache && o.online() && !mostrarJa) {
           guardada = s;
           if (relogio === null) {
             relogio = o.agendar(() => {
@@ -231,7 +236,8 @@ export function criarFiltroDeFotos<F extends Foto>(entregar: (s: F) => void, o: 
   };
 }
 
-function ouvir(ref: any, ...args: any[]): () => void {
+function ouvir(ref: any, ...args: any[]): () => void { return ouvirCom(false, ref, ...args); }
+function ouvirCom(naHora: boolean, ref: any, ...args: any[]): () => void {
   const bruto = onSnapshotBruto as (...a: any[]) => () => void;
   if (ref?.firestore?.app?.name !== 'entregas') return bruto(ref, ...args);
   const temOpcoes = !!args[0] && typeof args[0] === 'object' && !('next' in args[0]);
@@ -243,6 +249,7 @@ function ouvir(ref: any, ...args: any[]): () => void {
     : alvo;
   const filtro = criarFiltroDeFotos<Foto>(s => observador.next?.(s), {
     esperaMs: ESPERA_SEM_SERVIDOR_MS,
+    naHora,
     agendar: (f, ms) => setTimeout(f, ms),
     cancelar: t => clearTimeout(t as ReturnType<typeof setTimeout>),
     online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
@@ -290,6 +297,22 @@ function ouvir(ref: any, ...args: any[]): () => void {
 }
 
 export const onSnapshot = ouvir as unknown as typeof onSnapshotBruto;
+
+/**
+ * O onSnapshot das telas que SÓ MOSTRAM (22/12/2026, o dono: "Sim, mostra na hora", para Insights, Feedbacks, Saúde do banco e
+ * Registro de alterações): entrega o que está guardado neste computador e, quando o servidor responde, o que mudou. Não use
+ * onde a tela trabalha com o número ou algum efeito grava sozinho: por ~1 s o dado pode ser antigo.
+ */
+export const onSnapshotNaHora = ((ref: any, ...args: any[]) => ouvirCom(true, ref, ...args)) as unknown as typeof onSnapshotBruto;
+
+/** O guardado neste computador (o documento ou a consulta), sem ir ao banco; null = nada guardado. Só para as mesmas telas. */
+export async function soOGuardado(ref: any): Promise<any | null> {
+  try {
+    if (ref?.type === 'document') { const s = await getDocFromCache(ref); return s.exists() ? s : null; }
+    const s = await getDocsFromCache(ref);
+    return s.size ? s : null;
+  } catch { return null; }
+}
 
 /** Uma foto da consulta por um ouvinte que se desliga na primeira resposta (a primeira que o filtro de ouvir() deixa passar). */
 export function umaFotoPeloOuvinte<T>(ouvirUmaVez: (chegou: (s: T) => void, falhou: (e: unknown) => void) => () => void): Promise<T> {

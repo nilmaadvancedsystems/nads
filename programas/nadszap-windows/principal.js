@@ -4,6 +4,7 @@
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, session, shell, Tray, WebContentsView } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { ligarAtualizacao, voltarEscondido } = require('./atualizar');
 const { claroOuEscuro, Fila, Calado, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
@@ -13,7 +14,8 @@ const nosso = url => enderecoNosso(url, SITE);
 const ICONE = path.join(__dirname, 'icone.png');
 // a pasta continua a de quando se chamava Nadszap: trocar o nome não pode tirar a pessoa do login
 app.setPath('userData', TESTE ? process.env.NADSZAP_PERFIL : path.join(app.getPath('appData'), 'Nadszap'));
-app.setAppUserModelId('br.com.nilma.nadszap');
+// o de teste com outra identidade: com a mesma, o Windows punha o ícone do Electron no programa instalado
+app.setAppUserModelId(TESTE ? 'br.com.nilma.nadszap.teste' : 'br.com.nilma.nadszap');
 // escondido, o nads para de desenhar (a neve gastava 84% de um núcleo com a janela fechada), mas os relógios dele não podem cair
 // para um por minuto: é por eles que o aviso sai na hora
 app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
@@ -23,6 +25,7 @@ let nads = null, semInternet = false, fundo = '#111114', esperandoN = 0;
 const BARRA = 36;
 /** o cabeçalho do nads no lugar da nossa barra (o site novo pede pela ponte); null = a nossa */
 let topo = null, relogioDoTopo = 0;
+let atualizacao = null;
 let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now();
 const calado = new Calado();
 const fila = new Fila(() => desenhar());
@@ -57,7 +60,7 @@ function mudarTopo(t) { clearTimeout(relogioDoTopo); topo = t; arrumarNads(); mu
  */
 const LEVE = '.gh-header::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--header-bg)!important;}'
   + '.natal-neve,.natal-treno{display:none!important;}'
-  + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.gh-header,.main,.drawer) :has(> [class*="natal-"])::before,:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
+  + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
 const NAVEGAR = {
   voltar: w => w.navigationHistory.goBack(), avancar: w => w.navigationHistory.goForward(),
   recarregar: w => { if (semInternet || !nosso(w.getURL())) void w.loadURL(INICIO).catch(() => {}); else w.reload(); },
@@ -248,6 +251,8 @@ function menuDaBandeja() {
     { label: 'Não avisar por 1 hora', type: 'checkbox', checked: calado.ligado(), click: () => { calado.alternar(); mudouOCalado(); } },
     ...(app.isPackaged ? [{ label: 'Abrir junto com o Windows', type: 'checkbox', checked: comOWindows(), click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }); menuDaBandeja(); } }] : []),
     { type: 'separator' },
+    ...(atualizacao?.pronta() ? [{ label: 'Atualizar agora para a ' + atualizacao.pronta(), click: () => atualizacao.instalar(!janela.isVisible()) }] : []),
+    { label: 'Versão ' + app.getVersion(), enabled: false },
     { label: 'Sair', click: () => { saindo = true; app.quit(); } },
   ]));
 }
@@ -282,10 +287,16 @@ else {
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
     session.defaultSession.on('will-download', baixou);
     criarCartoes();
-    criarJanela(!process.argv.includes('--escondido'));
+    // depois de se atualizar escondido, volta escondido
+    const escondido = voltarEscondido(app.getPath('userData')) || process.argv.includes('--escondido');
+    criarJanela(!escondido);
     criarBandeja();
     screen.on('display-metrics-changed', desenhar);
     setInterval(() => { fila.acordar(); if (calado.acabou()) mudouOCalado(); }, 15000);
+    if (app.isPackaged) atualizacao = ligarAtualizacao({
+      atualizador: require('electron-updater').autoUpdater, pasta: app.getPath('userData'), mudou: menuDaBandeja, saindo: () => { saindo = true; },
+      ocioso: () => ({ visivel: janela.isVisible(), cartoes: fila.quantos(), escondidaHa: Date.now() - escondidaDesde }),
+    });
     if (!TESTE) { void conferirVersao(); setInterval(() => void conferirVersao(), 1800000); }
   });
 }

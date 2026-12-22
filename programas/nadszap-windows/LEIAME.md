@@ -1,0 +1,19 @@
+# NADS para Windows
+
+O nads numa janela própria, com a notificação do WhatsApp desenhada por nós. A tela é o site: publicar o nads já atualiza o
+aplicativo. Só precisa de versão nova quando muda algo desta pasta, e desde a 0.4.0 ela chega sozinha a quem já instalou
+(`atualizar.js`): procura a cada 4 horas, baixa e instala ao Sair, ou com a janela escondida há meia hora.
+
+## Sair uma versão nova
+
+1. Suba o `version` do `package.json` e rode `npm run testar`.
+2. `npm run montar` gera `dist/Instalar-NADS.exe` e `dist/latest.yml` (a versão e a conferência do arquivo).
+3. Mande os dois para a versão `nads-windows` do GitHub, o instalador primeiro. Os nomes são fixos: é dali que o botão
+   **Baixar o aplicativo** (o menu da foto, no nads) e a atualização sozinha pegam:
+
+   ```
+   gh release upload nads-windows dist/Instalar-NADS.exe --clobber --repo nilmaadvancedsystems/nads
+   gh release upload nads-windows dist/latest.yml --clobber --repo nilmaadvancedsystems/nads
+   ```
+
+O repositório é público: não ponha nada secreto no instalador.

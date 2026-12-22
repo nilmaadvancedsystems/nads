@@ -101,6 +101,9 @@ export function Casca(p: {
   trilha?: { rotulo: string; titulo?: string; onClick?: () => void }[];
   onSecao: (id: string) => void;
   onPagina: (id: string) => void;
+  /** o mouse em cima do item, antes do clique: o app já vai baixando a tela (22/12/2026) */
+  aoPassarNaSecao?: (id: string) => void;
+  aoPassarNoAplicativo?: (id: string) => void;
   onInicio: () => void;
   /** Início do nads (tela de aplicativos), na gaveta ☰. Sem ele, a gaveta usa onInicio. */
   onAplicativos?: () => void;
@@ -249,7 +252,11 @@ export function Casca(p: {
 
   // a altura do cabeçalho (muda no celular): a barra lateral vai dele até o fim da tela
   useLayoutEffect(() => {
-    const ajustar = () => { if (cabecalho.current) document.documentElement.style.setProperty('--hdr-h', cabecalho.current.offsetHeight + 'px'); };
+    // no #app desta tela, e só quando mudou: escrever no html refazia os estilos da página inteira a cada troca de aba (22/12/2026)
+    const ajustar = () => {
+      const el = cabecalho.current, h = el?.offsetHeight + 'px', dono = (el?.closest<HTMLElement>('#app') ?? document.documentElement).style;
+      if (el?.offsetHeight && dono.getPropertyValue('--hdr-h') !== h) dono.setProperty('--hdr-h', h);
+    };
     ajustar();
     // muda também quando chegam as abas de uma ferramenta (a Conferência dentro da etapa)
     const obs = typeof ResizeObserver !== 'undefined' && cabecalho.current ? new ResizeObserver(ajustar) : null;
@@ -431,7 +438,7 @@ export function Casca(p: {
             const linha = (a: NonNullable<typeof p.aplicativos>[number], fixado: boolean, k: number, total: number) => (
               <div key={a.id} className={'drawer-linha' + (fixado ? ' fixado' : '')}>
                 <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
-                    onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
+                    onPointerEnter={() => p.aoPassarNoAplicativo?.(a.id)} onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
                     <span className={'drawer-app-icone' + (a.marca === 'minimum' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
                       {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : a.marca === 'infinitus' ? <InfinitoAnimado /> : <Icone nome={a.icone} />}
@@ -481,7 +488,7 @@ export function Casca(p: {
           <nav className="caixa-menu" aria-label={p.rotuloLateral || 'Seções'}>
             {p.secoes.map(s => (
               <button key={s.id} type="button" className={'caixa-item' + (s.ativa ? ' active' : '') + (s.travada ? ' is-locked' : '')}
-                aria-current={s.ativa ? 'page' : undefined} aria-disabled={s.travada ? 'true' : undefined} onClick={() => p.onSecao(s.id)}>
+                aria-current={s.ativa ? 'page' : undefined} aria-disabled={s.travada ? 'true' : undefined} onPointerEnter={() => p.aoPassarNaSecao?.(s.id)} onClick={() => p.onSecao(s.id)}>
                 {s.caixa && <span className={'subnav-caixa ' + s.caixa} aria-hidden="true">{(s.caixa === 'marcada' || s.caixa === 'laranja') ? <Icone nome="check" /> : s.caixa === 'delegada' ? <Icone nome="aviao" /> : null}</span>}
                 {s.rotulo}
               </button>
@@ -503,7 +510,7 @@ export function Casca(p: {
                   {sep && !s.titulo && <hr className="subnav-sep" />}
                   {comeca && s.titulo && <p className={'subnav-titulo' + (sep ? ' depois' : '')}>{s.titulo}</p>}
                   <button type="button" className={'subnav-item' + (s.ativa ? ' active' : '') + (s.travada ? ' is-locked' : '') + (s.apagada ? ' apagada' : '')}
-                    aria-current={s.ativa ? 'page' : undefined} aria-disabled={s.travada ? 'true' : undefined} title={s.rotulo} onClick={() => p.onSecao(s.id)}>
+                    aria-current={s.ativa ? 'page' : undefined} aria-disabled={s.travada ? 'true' : undefined} title={s.rotulo} onPointerEnter={() => p.aoPassarNaSecao?.(s.id)} onClick={() => p.onSecao(s.id)}>
                     {s.caixa ? <span className={'subnav-caixa ' + s.caixa} aria-hidden="true">{(s.caixa === 'marcada' || s.caixa === 'laranja') ? <Icone nome="check" /> : s.caixa === 'delegada' ? <Icone nome="aviao" /> : null}</span> : s.marca === 'fgts' ? <span className="subnav-marca" aria-hidden="true"><LogoFgts cor /></span> : <Icone nome={s.icone} />}
                     <span>{s.rotulo}</span>
                     {s.contador && <span className="subnav-count">{s.contador}</span>}

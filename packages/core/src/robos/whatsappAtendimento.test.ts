@@ -1,3 +1,4 @@
+import { ehSoCumprimento } from './whatsappAtendimento';
 import { describe, expect, it } from 'vitest';
 import * as W from './whatsappAtendimento';
 import {
@@ -1151,5 +1152,12 @@ describe('o que os agentes do simulador acharam (21/12/2026)', () => {
     expect(p).toContain('Horário do escritório: seg. a qui.');
     expect(p).toContain(W.REGRAS_DA_CONVERSA);
     expect(p).toContain('Quer que a gente recalcule? Se sim, para qual data?'); // 22/12/2026: a guia vencida
+  });
+});
+
+describe('só um cumprimento', () => {
+  it('reconhece o cumprimento e não confunde com um pedido', () => {
+    for (const x of ['Oi', 'oi!', 'Oiii', 'Olá, bom dia!', 'Boa tarde, tudo bem?', 'oi 👋']) expect(ehSoCumprimento(x), x).toBe(true);
+    for (const x of ['', '👋', 'oi, preciso da guia', 'bom dia, o Vitor está?', 'sim', 'ok', 'oi 2']) expect(ehSoCumprimento(x), x).toBe(false);
   });
 });

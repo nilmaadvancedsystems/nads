@@ -2,9 +2,10 @@
 // (lê só Diretor e admin; grava só o robô do PC, pelo Admin SDK). Um ouvinte de um documento só, para a TV ligada o dia todo
 // não ler o banco inteiro.
 import { tarefas as t } from '@nads/core';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { bancoDoEntregas } from './entregas.firestore';
 import type { EstadoDosInsights, RepoInsights } from './insights';
+import { onSnapshotNaHora } from './ouvirSemDadoVelho.firestore';
 
 export function criarInsightsFirestore(): RepoInsights {
   let ver = 0;
@@ -17,7 +18,7 @@ export function criarInsightsFirestore(): RepoInsights {
     estado() {
       if (!ouvindo) {
         ouvindo = true;
-        onSnapshot(doc(bancoDoEntregas(), 'nadsInsights', 'atual'), s => {
+        onSnapshotNaHora(doc(bancoDoEntregas(), 'nadsInsights', 'atual'), s => {
           estado = { carregado: true, resumo: s.exists() ? t.lerResumoDosInsights(s.data()) : null, erro: '' };
           mudou();
         }, e => { estado = { carregado: true, resumo: null, erro: e.code === 'permission-denied' ? 'O banco ainda não deixa ler os números (falta a regra do Vitor).' : 'Não deu para ler os números agora.' }; mudou(); });

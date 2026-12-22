@@ -32,4 +32,17 @@ let hora = 500; const c = new Calado(() => hora);
 assert.ok(!c.ligado()); assert.ok(!c.acabou()); c.alternar(); assert.ok(c.ligado()); assert.ok(!c.acabou());
 hora += CALADO_MS; assert.ok(!c.ligado()); assert.ok(c.acabou(), 'a hora acabou: redesenha'); assert.ok(!c.acabou(), 'uma vez só');
 c.alternar(); c.alternar(); assert.ok(!c.ligado()); assert.ok(!c.acabou(), 'desligado à mão já redesenhou');
+// a atualização: só instala sozinha escondida há meia hora e sem cartão; o recado vale uma vez
+const { ligarAtualizacao, podeInstalar, voltarEscondido, ESCONDIDA_HA_MS } = require('./atualizar');
+const livre = { pronta: '1.0.0', visivel: false, cartoes: 0, escondidaHa: ESCONDIDA_HA_MS };
+assert.ok(podeInstalar(livre));
+for (const x of [{ pronta: '' }, { visivel: true }, { cartoes: 1 }, { escondidaHa: 1000 }]) assert.ok(!podeInstalar({ ...livre, ...x }));
+const pastaT = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'nads-app-'));
+const ouve = {}, feitos = [], falso = { on: (e, f) => { ouve[e] = f; }, checkForUpdates: async () => feitos.push('procurou'), quitAndInstall: (...q) => feitos.push(q) };
+const at = ligarAtualizacao({ atualizador: falso, pasta: pastaT, ocioso: () => ({ ...livre, visivel: true }), mudou: v => feitos.push(v), saindo: () => feitos.push('saindo') });
+at.instalar(true); assert.deepEqual(feitos, [], 'sem versão nova pronta, nada');
+ouve.error(new Error('sem internet')); ouve['update-downloaded']({ version: '9.9.9' }); at.instalar(true); at.instalar(true);
+assert.deepEqual(feitos, ['9.9.9', 'saindo', [true, true]]);
+assert.ok(voltarEscondido(pastaT)); assert.ok(!voltarEscondido(pastaT), 'o recado vale uma vez');
 console.log('todos os testes do aplicativo passaram');
+process.exit(0);   // os relógios da atualização ficam ligados

@@ -1,5 +1,6 @@
 // ViewModel da casca da Tarefas: as aplicações na gaveta ☰ (Minhas empresas, Contábil, Fiscal, Drive,
 // Contato), as páginas da aplicação aberta na barra lateral, o título e quem está trabalhando.
+import { adiantarTela } from './adiantarTela';
 import { usuarios } from '@nads/core';
 import { useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect } from 'react';
@@ -120,6 +121,9 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
     /** o botão das Ferramentas, ao lado da engrenagem no pé da gaveta (para todos) */
     ferramentas: { ativa: app === 'ferramentas' },
     onAplicacao: (id: string) => { const x = aplicacao(id); if (x) menu.abrir(caminhoDaPagina(x.id, (aplicacoesDe(op).find(y => y.id === id) ?? x).paginas[0].id)); },
+    /** o mouse em cima do item: a tela dele já vai sendo baixada (adiantarTela.ts) */
+    adiantarAplicacao: (id: string) => { const x = aplicacoesDe(op).find(y => y.id === id); if (x) adiantarTela(x.id, x.paginas[0].id); },
+    adiantarSecao: (id: string) => { if (!tarefasNoInicio && a?.paginas.some(x => x.id === id && !x.emDesenvolvimento)) adiantarTela(app, id); },
     inicio: () => menu.abrir(caminhoDoInicio(op)),
     /** o Início da gaveta ☰ abre o Início (o mural), seja qual for a tela em que a pessoa escolheu abrir (06/11/2026) */
     abrirInicio: () => menu.abrir(BASE + '/inicio'),

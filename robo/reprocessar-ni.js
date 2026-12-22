@@ -18,6 +18,7 @@ const APLICAR = process.argv.includes('--aplicar');
 const ORIGEM = arg('--origem', 'G:\\Meu Drive\\Claudio Secretario');
 const SAIDA = arg('--saida', path.join(A.CONTROLE, 'reprocesso-ni'));
 const LOTE = +arg('--lote', 150);
+const ULTIMO = process.argv.includes('--ultimo-recurso');
 const log = (...m) => console.log(new Date().toLocaleTimeString('pt-BR'), ...m);
 // (09/11/2026) o reprocesso de 07/11 caiu em 1050/1339 por uma rejeição não tratada dentro do tesseract.js: como os outros
 // processos longos do robô (arquivador.js, robo-modulo.js), a rejeição solta vira uma linha no log e a rodada segue
@@ -45,7 +46,7 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
   if (!FORCAR && Object.keys(reg.itens).length) {
     for (let i = 0; i < todos.length; i += 50) {
       const sts = await Promise.all(todos.slice(i, i + 50).map(statDe));
-      todos.slice(i, i + 50).forEach((rel, j) => { if (D.jaDecidido(reg, rel, sts[j])) puladosN++; else fila.push(rel); });
+      todos.slice(i, i + 50).forEach((rel, j) => { if (D.jaDecidido(reg, rel, sts[j], undefined, ULTIMO)) puladosN++; else fila.push(rel); });
     }
   } else fila.push(...todos);
   if (puladosN) log('pulei ' + puladosN + ' já decidido(s) com as regras ' + versao + ' (sem mudança no arquivo); reprocesso ' + fila.length);
@@ -55,7 +56,7 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
   const chaves = K.carregar({ controle: A.CONTROLE, manifestoAntigo, raiz: R.RAIZ_CLIENTES });
   const conteudos = T.carregar({ controle: A.CONTROLE, manifestoAntigo });
   if (!APLICAR) { chaves.arquivo = null; conteudos.arquivo = null; }
-  const base = { modo: APLICAR ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: ORIGEM, cadastro, chaves, conteudos, manifesto: A.indiceDoManifesto(manifestoAntigo), manifestoAntigo, contas: A.lerContas(A.CONTROLE), ultimoRecurso: process.argv.includes('--ultimo-recurso'), registrar: false, log: () => {} };
+  const base = { modo: APLICAR ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: ORIGEM, cadastro, chaves, conteudos, manifesto: A.indiceDoManifesto(manifestoAntigo), manifestoAntigo, contas: A.lerContas(A.CONTROLE), ultimoRecurso: ULTIMO, registrar: false, log: () => {} };
   const saida = fs.createWriteStream(path.join(SAIDA, 'reprocesso.jsonl'));
   const conta = {};
   const t0 = Date.now();
@@ -68,7 +69,7 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
     if (APLICAR) {
       const sts = new Map();
       for (const rel of new Set(docs.map(y => y.dentroDe || y.rel))) { const st = await statDe(rel); if (st) sts.set(rel, st); }
-      D.anotar(reg, docs, sts); D.gravar(arqDecididos, reg);
+      D.anotar(reg, docs, sts, undefined, ULTIMO); D.gravar(arqDecididos, reg);
     }
     for (const x of docs) {
       const k = (x.motivoAntes || '?') + ' → ' + (x.acao === 'NAO_IDENTIFICADO' || x.acao === 'FICA' ? x.motivo : x.acao) + (x.erro ? ' (erro)' : '');

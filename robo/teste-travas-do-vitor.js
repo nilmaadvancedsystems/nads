@@ -1,0 +1,31 @@
+'use strict';
+// As travas do Vitor (travas-do-vitor.js): node robo/teste-travas-do-vitor.js
+const assert = require('assert');
+const { trava } = require('./travas-do-vitor');
+const o = { anoMinimo: 2026 };
+const rz = mais => ({ tipo: 'razaoConta', conta: '10509', competencia: '2026-01', ate: '2026-11', ...mais });
+
+// 1. só leitura passa, até em 2025 e até na conta intocável
+assert.equal(trava(rz({ competencia: '2025-01', ate: '2025-12' }), 429, o), '');
+assert.equal(trava(rz({ conta: '90508', soConsultar: true }), 429, o), '');
+assert.equal(trava(rz({ competencia: '2025-12', lancamento: { acao: 'explorar' } }), 429, o), '');
+assert.equal(trava({ tipo: 'balanceteDinamico', competencia: '2025-01', ate: '2025-12' }, 429, o), '');
+assert.equal(trava({ tipo: 'importar', lote: 'Creditor 11/2025' }, 292, o), '');
+
+// 2. gravar antes do ano mínimo: pelo período, pela data do lançamento ou de um item
+assert.match(trava(rz({ competencia: '2025-12', lancamento: { acao: 'conciliar' }, pesquisa: 'x' }), 49, o), /mexe em 2025/);
+assert.match(trava(rz({ lancamento: { acao: 'excluir', data: '31/12/2025', valor: '1,00', debito: '1', credito: '2' } }), 49, o), /mexe em 2025/);
+assert.match(trava(rz({ lancamento: { acao: 'excluirVarios', itens: [{ data: '02/01/2026' }, { data: '30/12/2025' }] } }), 49, o), /mexe em 2025/);
+assert.match(trava(rz({ lancamento: { acao: 'editar', itens: [{ data: '02/01/2026', dataNova: '31/12/2025' }] } }), 49, o), /mexe em 2025/);
+assert.match(trava(rz({ competencia: '2025-01', ate: '2025-12', contrapartida: '32007' }), 363, o), /mexe em 2025/);
+assert.match(trava({ tipo: 'substituirContas', de: '1', para: '2', competencia: '2025-01', ate: '2026-12' }, 49, o), /mexe em 2025/);
+assert.equal(trava(rz({ lancamento: { acao: 'conciliar' }, pesquisa: 'x' }), 49, o), '');
+assert.equal(trava(rz({ competencia: '2027-01', ate: '2027-01', lancamento: { acao: 'excluirVarios', valor: '3' } }), 49, o), '');
+
+// 3. a conta intocável da empresa: consultada, num lado do lançamento, num item ou na substituição; em outra empresa, passa
+assert.match(trava(rz({ conta: '90508', lancamento: { acao: 'conciliar' }, pesquisa: 'x' }), 429, o), /PREFEITURA \(90508\)/);
+assert.match(trava(rz({ lancamento: { acao: 'editarDebito', valor: '1,00', debitoAntes: '10101', debito: '90508' } }), 429, o), /PREFEITURA/);
+assert.match(trava(rz({ lancamento: { acao: 'excluirVarios', itens: [{ data: '02/01/2026', debito: '10509', credito: '90508' }] } }), 429, o), /PREFEITURA/);
+assert.match(trava({ tipo: 'substituirContas', de: '90508', para: '2', competencia: '2026-01', ate: '2026-12' }, 429, o), /PREFEITURA/);
+assert.equal(trava(rz({ conta: '90508', lancamento: { acao: 'conciliar' }, pesquisa: 'x' }), 49, o), '');
+console.log('travas-do-vitor: ok');

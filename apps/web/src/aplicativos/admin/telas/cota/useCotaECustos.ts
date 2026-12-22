@@ -52,7 +52,7 @@ export function useCotaECustos() {
   const diasAcima = media.filter(d => d[campo] >= limite * 0.7).length;
 
   return {
-    carregando: !saude || !banco.carregado,
+    carregando: !saude || !banco.carregado || !!banco.doGuardado,
     exemplos: banco.exemplos,
     semPermissao: banco.semPermissao,
     /** hoje, contra a cota grátis */

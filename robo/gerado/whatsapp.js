@@ -2735,6 +2735,12 @@ function vaiAIaQueCuida(recebido, c) {
 	if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
 	return /[a-z0-9]/.test(t);
 }
+const SO_CUMPRIMENTO = /^(?:(?:oi+e?|ola+|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo|joia)|td bem|como vai|como (?:voce |vc )?esta|pessoal|gente)\s*)+$/;
+const ehSoCumprimento = (recebido) => SO_CUMPRIMENTO.test(recebido.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+const historicoDepoisDeEncerrar = (semConcluir = false) => [{
+	de: "robo",
+	texto: semConcluir ? "(a equipe encerrou o atendimento anterior sem concluir e já explicou o motivo ao cliente)" : "(o atendimento anterior foi encerrado; o que o cliente tinha pedido antes já foi tratado)"
+}];
 const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 2592e5;
 function textoSoltoDoProtocolo(guardada, recebido, agora, iaCuida = false) {
 	const p = guardada?.protocolo;
@@ -3394,6 +3400,8 @@ const DIAS_DAS_CONVERSAS = 30;
 const MAX_LETRAS_DA_MENSAGEM = 1500;
 const EXTRAS = [
 	"uid",
+	"ia",
+	"semNome",
 	"midia",
 	"wid",
 	"tique",
@@ -4696,6 +4704,10 @@ function aIaResolveuTudo(mensagens, respondido) {
 		const fala = l.findIndex((x, j) => j > i && x.de !== "cliente"), ultima = l[fala - 1];
 		return fala > 0 && !pediuOMenu(ultima.texto) && ms$1(ultima) - ms$1(m) <= JUNTAS_MS && ms$1(l[fala]) - ms$1(ultima) <= RESPONDE_ATE_MS;
 	});
+}
+function aIaJaRespondeu(mensagens) {
+	const doCliente = mensagens.map((m) => m.de).lastIndexOf("cliente");
+	return doCliente >= 0 && mensagens.slice(doCliente + 1).some((m) => m.de === "robo" && !!m.ia);
 }
 const ESPERA_A_IA_MS = 4e4;
 function esperaAIaAte(c) {
@@ -9583,6 +9595,7 @@ exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
 exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
+exports.aIaJaRespondeu = aIaJaRespondeu;
 exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
@@ -9638,6 +9651,7 @@ exports.ehFreioDoChip = ehFreioDoChip;
 exports.ehGrupo = ehGrupo;
 exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehSetor = ehSetor;
+exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.enqueteDoTexto = enqueteDoTexto;
@@ -9659,6 +9673,7 @@ exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
+exports.historicoDepoisDeEncerrar = historicoDepoisDeEncerrar;
 exports.historicoDosProtocolos = historicoDosProtocolos;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoProtocolo = idDaTarefaDoProtocolo;

@@ -2439,7 +2439,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-trilha .gh-crumb-fim{color:var(--ink);font-weight:600;}
 .drive-navegador{display:grid;grid-template-columns:296px minmax(0,1fr);align-items:stretch;}
 /* com a altura medida (a janela), cada coluna rola por si: o painel e a lista */
-.drive-navegador[style] > *{height:100%;overflow:auto;}
+.drive-navegador.com-altura > *{height:100%;overflow:auto;}
 .drive.tela-cheia .drive-navegador{height:calc(100vh - 32px);}
 .drive.tela-cheia .drive-navegador > *{height:100%;overflow:auto;}
 .drive-navegador.sem-painel{grid-template-columns:minmax(0,1fr);}
@@ -12244,7 +12244,8 @@ button.dp-cobrada-reinf:hover{text-decoration:underline;}
    colado no cabeçalho */
 main.main:has(.lt){padding:0 16px;}
 main.main:has(.lt) > .content{padding-top:0;margin-top:0;}
-main.main:has(.lt) .content > *:first-child{margin-top:0;}
+/* sem o * no fim: com ele, qualquer mudança em qualquer tela refazia os estilos da página inteira (22/12/2026) */
+main.main:has(.lt) .content > :is(.lt,.topbar,.card):first-child{margin-top:0;}
 .lt > .tarefas-barra-topo:first-child{margin-top:10px;margin-bottom:10px;}
 .lt .lt-com-lateral{margin-top:0;}
 /* os logos centrados na altura do texto, sem entortar (16/12/2026: "nubank logo tá torta") */
@@ -13083,3 +13084,7 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 /* os avisos vêm embaixo do cabeçalho: sobra o lugar do pisca-pisca que pende dele */
 .no-desktop.natal .acima-do-cabecalho .alert{padding-top:22px;}
 .no-desktop.natal .acima-do-cabecalho .alert-x{top:calc(50% + 7px);}
+/* a barra de rolagem da página começa embaixo do cabeçalho, e não ao lado do fechar da janela */
+html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
+/* a aba escondida, no aplicativo do Windows: sem aparecer nem gastar, mas com a tela pronta para voltar na hora (TelasAbertas.tsx) */
+.aba-guardada[data-aba-escondida]{position:fixed;top:0;left:0;width:100%;height:0;overflow:hidden;pointer-events:none;content-visibility:hidden;}

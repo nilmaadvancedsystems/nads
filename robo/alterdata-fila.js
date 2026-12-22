@@ -35,10 +35,13 @@
 /** O aviso do pedido enquanto o dono do PC pausou o robô (10/12/2026). */
 const PAUSADO_PELO_DONO = 'pausado pelo Vitor';
 // o lote da integração Online do Fiscal, pelo nome que o Alterdata dá (18/12/2026): o grupo 1 é o código da empresa
+// o lote do banco do mês (21/12/2026): relançar o recebimento no lote em que o banco está
+const LOTE_DO_BANCO = /^(ITAU|SANTANDER|BANCO SANTANDER) \d{2}\/\d{4}$/;
 const LOTE_ONLINE = /^Int\. Online Fiscal - Emp: (\d{5}) - (Entradas|Sa[íi]das) - \d{2}\/\d{4}$/i;
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { trava: travaDoVitor } = require('./travas-do-vitor');
 
 const agora = () => new Date().toISOString();
 const competenciaValida = c => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''));
@@ -414,6 +417,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     void rodarVaga(vaga);
   }
 
+  /** O primeiro que espera é um razaoConta da mesma empresa? (a Consulta de Movimentos pode ficar aberta para ele) */
+  async function proximoNaMesmaConsulta(codigo) {
+    const id = fila[0];
+    if (!id) return false;
+    try {
+      const q = await banco.ler(id);
+      return !!q && q.tipo === 'razaoConta' && Number(q.codigo) === codigo && ['pendente', 'pendentePc'].includes(q.status);
+    } catch (_) { return false; }
+  }
+
   /** O próximo: o primeiro da fila; com um em andamento (sem a tela), o primeiro que cabe junto dele. */
   async function escolher() {
     if (!vagas.size) return fila.shift() || null;
@@ -780,7 +793,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o lote do banco do mês (21/12/2026, Vitor: "ITAU MM/2026", "BANCO SANTANDER MM/2026"): só o já existente, o roteiro nunca cria
     // o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO): lote que já existe no Alterdata; o robô só pesquisa e usa, nunca cria
     const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$|^(ITAU|SANTANDER|BANCO SANTANDER) \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
-    const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
+    let r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
+    // o lote do banco do mês que não existe no Alterdata (21/12/2026, o Vitor: "se esse lote não existe, fica no MOVIMENTO"): o roteiro
+    // para antes de importar ("não achei o lote"), e a fila manda de novo, uma vez, no MOVIMENTO do ano das datas da planilha
+    let foiParaOMovimento = '';
+    if (!r.ok && LOTE_DO_BANCO.test(loteDoPedido) && /não achei o lote/i.test(String(r.erro || ''))) {
+      foiParaOMovimento = loteDoAno(buf);
+      await passo('o lote "' + loteDoPedido + '" não existe: vai no ' + foiParaOMovimento);
+      r = await comPrazo('importar', { codigo, lote: foiParaOMovimento, destino }, passo, clique);
+      if (Array.isArray(r.mensagens)) r.mensagens.unshift('o lote "' + loteDoPedido + '" não existe; importei no ' + foiParaOMovimento);
+    }
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
     const fimP = await banco.ler(id);
@@ -796,7 +818,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     if (r.ok) {
       await banco.atualizar(id, { status: 'pronto', resultado: msgs.join(' · ') || 'importação concluída', empresaAlterdata: String(r.empresa || '').slice(0, 200), andamento: andamentoFim, fimEm: agora() });
-      if (painel) painel.atividade('alterdata', 'Importou lançamentos na ' + codigo + ' (lote "' + lote + '") no Alterdata', p.criadoPor ? 'pedido de ' + p.criadoPor : '');
+      if (painel) painel.atividade('alterdata', 'Importou lançamentos na ' + codigo + ' (lote "' + (foiParaOMovimento || lote) + '") no Alterdata', p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     } else {
       // o que o roteiro viu na tela (DIAG:) vai junto no pedido (02/12/2026: o layout que não trocava, sem pista de por quê)
       await banco.atualizar(id, { status: 'erro', erro: classe ? mensagemClara(classe, [r.erro]) : String(r.erro || 'não deu').slice(0, 500), resultado: msgs.join(' · '), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim, fimEm: agora() });
@@ -828,6 +850,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!Number.isInteger(codigo) || codigo <= 0) return erro('código da empresa inválido');
     const ate = p.ate || p.competencia;
     if (!competenciaValida(p.competencia) || !competenciaValida(ate) || ate < p.competencia) return erro('período inválido');
+    // as regras do Vitor que valem para qualquer pedido que grava (só de 2026 em diante; a conta que ele mandou deixar quieta)
+    const recusa = travaDoVitor(p, codigo);
+    if (recusa) return erro(recusa);
     const [a0, m0] = p.competencia.split('-').map(Number), [a1, m1] = ate.split('-').map(Number);
     // o razão de uma conta vai até 10 anos (03/12/2026, o Vitor: as depreciações acumuladas da 237 de 2020 a 2026); o resto, 12 meses
     const maxMeses = razaoConta ? 120 : MAX_MESES_FISCAL;
@@ -1007,7 +1032,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento }, passo, clique, id);
+    // a Consulta fica aberta entre razões seguidos da mesma empresa (22/12/2026, o Vitor: "ele tá indo e voltando demais"; em dois dias
+    // o robô fechou e reabriu a Consulta 92 vezes, 14 s cada): se o próximo da fila é outro razaoConta desta empresa, o roteiro não
+    // fecha a tela no fim (o "manter" do conferir rescisões) e o seguinte continua dali, trocando só o que mudou
+    const manter = razaoConta && !soConsultar && await proximoNaMesmaConsulta(codigo);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento, ...(manter ? { manter: true } : {}) }, passo, clique, id);
     // o F7 linha a linha conferido no razão (21/12/2026, a RENATA da 429: o robô disse "F7 em 39 de 39" e "3 de 3", e uma linha ficou
     // aberta nas duas vezes; o Vitor: "Corrige o F7"): a grade não se lê, então exporta o razão, olha a Status conciliação de cada
     // linha pedida, dá F7 de novo só nas que ficaram abertas (uma vez) e só então diz quantas conciliaram
@@ -1439,6 +1468,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (período, conta de ou conta para)', andamento: fimSt('erro'), fimEm: agora() });
       return;
     }
+    const recusa = travaDoVitor(p, codigo);
+    if (recusa) { await banco.atualizar(id, { status: 'erro', erro: recusa, andamento: fimSt('erro'), fimEm: agora() }); return; }
     const inicio = periodo(p.competencia)[0], fim = periodo(p.ate)[1];
     const nomeTem = typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'substituir ' + p.de + ' por ' + p.para, clique: '', em: agora() } });

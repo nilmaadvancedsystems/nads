@@ -427,6 +427,21 @@ def limpar():
                 break
 
 
+def atualizar_depois_de_gravar(h):
+    """O Atualizar logo depois do Gravar. A janela fechar não prova que gravou (22/12/2026, a 309: um aviso na frente do Atualizar deu
+    erro e a troca, que parecia gravada, não estava no razão). Sem o Atualizar, o pedido termina em erro dizendo para conferir no razão
+    antes de repetir: nem "gravado" sem prova, nem repetir às cegas."""
+    try:
+        a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+        livre = a and (not JANELA['h'] or proc.garantir_ponto(JANELA['h'], *meio(a)))
+    except Exception:
+        a = livre = None
+    if not livre:
+        falhar('cliquei no Gravar e a janela fechou, mas não consegui atualizar a consulta (' + ('outra janela na frente do Atualizar' if a else 'não achei o Atualizar') + '): confira no razão se gravou antes de repetir')
+    clicar(a, 'Atualizar')
+    time.sleep(1.5)
+
+
 def atualizar_consulta(h):
     """O Atualizar (o botão de baixo) da Consulta de Movimentos."""
     try:
@@ -995,11 +1010,8 @@ def alterar_contrapartida(h):
             falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t)
     if dialogo():
         falhar('a Alteração em bloco continua aberta depois do Gravar' + (' (' + str(r) + ')' if r else ''))
-    a = next((e for e in itens(h) if norm(nome(e)) == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        passo('atualizando a consulta')
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    passo('atualizando a consulta')
+    atualizar_depois_de_gravar(h)
     return nome_conta
 
 
@@ -1670,10 +1682,7 @@ def inserir_lancamento(h):
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
     esperar_gravar(f)
-    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    atualizar_depois_de_gravar(h)
     passo('gravado no ' + titulo[:60])
     fim(ok=True, consultado=True, inserido=True, nomeConta=nome_cred, lote=titulo[:80])
 
@@ -1697,6 +1706,50 @@ def marcar_todas(h):
         pass
 
 
+def no_meio(h):
+    """A janela que está no meio da consulta. Com o "Aguarde! Estamos processando seus lançamentos" por cima, é outra."""
+    try:
+        x0, y0, x1, y1 = win32gui.GetWindowRect(h)
+        return win32gui.WindowFromPoint(((x0 + x1) // 2, (y0 + y1) // 2))
+    except Exception:
+        return 0
+
+
+def esperar_f7_em_bloco(h, livre, oque, limite_s=45 * 60):
+    """Depois do F7 em várias linhas: responde Sim (ou OK) às perguntas e espera o "Aguarde! Estamos processando seus lançamentos"
+    sair do meio da tela (22/12/2026, a PREFEITURA da 429: 1.106 linhas ainda gravando aos 4 min 14 s, a janela respondendo ao
+    Windows, e o robô já tentava desmarcar). livre = no_meio(h) antes do F7. Devolve quantas perguntas respondeu."""
+    comeco, respondidas, quietas, avisou = time.time(), 0, 0, False
+    while time.time() - comeco < limite_s:
+        for m in mensagens():
+            sim, ok = botao_win32(m, 'Sim'), botao_win32(m, 'OK')
+            t = texto_da_mensagem(m)
+            if not (sim or ok):
+                if 'aguarde' in norm(t) or 'processando' in norm(t):
+                    continue
+                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+            diag('depois do F7, o Contábil: ' + t + (' → Sim' if sim else ' → OK'))
+            win32gui.PostMessage(sim or ok, win32con.BM_CLICK, 0, 0)
+            respondidas += 1
+            quietas = 0
+            time.sleep(.6)
+        if no_meio(h) != livre or contabil_ocupado():
+            quietas = 0
+            vivo(oque)
+            if time.time() - comeco > 120:
+                prazo_maior()
+            if not avisou and time.time() - comeco > 8:
+                passo('esperando o Contábil terminar de ' + oque)
+                avisou = True
+        else:
+            quietas += 1
+            # livre 4 vezes seguidas (uns 3 s); sem nenhuma pergunta ainda, uns 6 s, porque a primeira pode demorar a aparecer
+            if quietas >= (4 if respondidas else 9):
+                return respondidas
+        time.sleep(.7)
+    falhar('o Contábil não terminou de ' + oque + ' em ' + str(limite_s // 60) + ' min')
+
+
 def conciliar(h):
     """A conciliação manual (03/12/2026, o Vitor: "toda vez que você somar os lançamentos, eles forem zerados, você aperta F7 ...
     sempre quando você aperta F7, você clica sim"): marca todas as linhas da consulta (a pesquisa deixa só as do funcionário), F7,
@@ -1705,25 +1758,11 @@ def conciliar(h):
     marcar_todas(h)
     para_frente(h)
     passo('F7 (conciliação manual)')
+    livre = no_meio(h)
     clique('F7')
     keyboard.send_keys('{F7}')
-    respondidas = 0
-    limite = time.time() + 25
-    quieto = time.time()
-    while time.time() < limite and time.time() - quieto < 5:
-        time.sleep(.6)
-        for m in mensagens():
-            quieto = time.time()
-            t = texto_da_mensagem(m)
-            sim = botao_win32(m, 'Sim')
-            ok = botao_win32(m, 'OK')
-            diag('depois do F7, o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
-            b = sim or ok
-            if not b:
-                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
-            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
-            respondidas += 1
-            time.sleep(.8)
+    time.sleep(.8)
+    respondidas = esperar_f7_em_bloco(h, livre, 'gravar o F7')
     atualizar_consulta(h)
     passo('conciliado' + (' (' + str(respondidas) + ' confirmação(ões): Sim)' if respondidas else ''))
     fim(ok=True, consultado=True, conciliado=True)
@@ -1761,26 +1800,19 @@ def refazer_f7(h):
     marcar_todas(h)
     para_frente(h)
     passo('F7 em todas as linhas')
+    livre = no_meio(h)
     clique('F7')
     keyboard.send_keys('{F7}')
-    limite = time.time() + 40
-    quieto, respondeu = time.time(), False
-    while time.time() < limite and time.time() - quieto < (2 if respondeu else 5):
-        time.sleep(.6)
-        for m in mensagens():
-            quieto = time.time()
-            t = texto_da_mensagem(m)
-            b = botao_win32(m, 'Sim') or botao_win32(m, 'OK')
-            diag('depois do F7 em todas, o Contábil: ' + t)
-            if not b:
-                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
-            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
-            respondeu = True
-            time.sleep(.5)
-            quieto = time.time()
+    time.sleep(.8)
+    esperar_f7_em_bloco(h, livre, 'gravar o F7 em todas')
     esperar_contabil_livre('gravar o F7 em todas', 420)   # 22/12/2026: conta grande, até 1.500 linhas de uma vez
     atualizar_consulta(h)
     time.sleep(1.5)
+    if not LANC.get('abertas'):   # a parte inteira com F7: nenhum F6, nada a desmarcar
+        esperar_contabil_livre('recarregar a consulta', 120)
+        passo('F7 em todas, nenhuma aberta')
+        fim(ok=True, consultado=True, conciliado=True, abertas=0, falhas=[])
+    esperar_contabil_livre('recarregar a consulta', 120)
     desmarcar_todas(h)
     feitos, falhas = 0, []
     # 22/12/2026, o Vitor: "ele tá indo e voltando demais": a pesquisa zera uma vez só; entre uma nota e outra o pesquisar troca o
@@ -3342,10 +3374,7 @@ def editar_lancamento(h, ja_aberto=None):
     if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
         contar_tela(f, 'o lançamento depois do Gravar')
         falhar('o lançamento continua aberto depois do Gravar')
-    a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
-    if a:
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
+    atualizar_depois_de_gravar(h)
     passo('gravado: crédito ' + cred_novo + ' (' + nome_conta + ')')
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_conta)
 

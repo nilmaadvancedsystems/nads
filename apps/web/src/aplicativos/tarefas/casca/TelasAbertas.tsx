@@ -43,6 +43,20 @@ function gruposDaFaixa(abas: readonly AbaDaCasca[], apps: ReturnType<typeof apli
   });
 }
 
+/**
+ * No aplicativo do Windows, a tela escondida fica montada pelo navegador, só sem aparecer (.aba-guardada, no nads.css). O Activity
+ * a esconde com display:none, que joga fora os estilos e as medidas dela: voltar ao DP refazia 206 linhas e travava uns 0,3 s
+ * (22/12/2026, o dono: "melhora o que tiver de travamento"). Por isso a raiz da tela não aceita esse display:none; o resto do
+ * Activity (os efeitos desligados) continua, e as janelas soltas no body continuam escondidas por ele.
+ */
+const raizes = new WeakMap<HTMLElement, CSSStyleDeclaration>();
+function guardarATela(el: HTMLElement | null): void {
+  if (!el || raizes.has(el)) return;
+  const estilo = el.style, por = estilo.setProperty.bind(estilo);
+  estilo.setProperty = (nome, valor, prioridade) => { if (nome !== 'display' || valor !== 'none') por(nome, valor, prioridade); };
+  raizes.set(el, estilo);
+}
+
 function Telas({ quem }: { quem: string }) {
   const local = useLocation();
   const localDaRota = useContext(LocalCtx);
@@ -75,6 +89,7 @@ function Telas({ quem }: { quem: string }) {
   }, [ativa]);
 
   useJanelasEscondidas(ativa);
+  const [guarda] = useState(noDesktop);
 
   const noCabecalho = useNovidade('abas-no-cabecalho');
   const ctx = useMemo(() => ({ abas, ativa }), [abas, ativa]);
@@ -126,13 +141,14 @@ function Telas({ quem }: { quem: string }) {
     return () => window.removeEventListener('keydown', teclou);
   }, []);
 
+  const telaDa = (a: Aba) => <TelaDaAba id={a.id} ativa={a.id === ativa} rota={rota} local={localDaRota} nomear={nomear} />;
   return (
     <AbasCtx.Provider value={ctx}>
       <AbasDaCasca.Provider value={faixa}>
         {abas.filter(a => a.montada).map(a => (
-          <div key={a.id} data-aba-escondida={a.id === ativa ? undefined : ''} style={{ display: 'contents' }}>
+          <div key={a.id} data-aba-escondida={a.id === ativa ? undefined : ''} className={guarda ? 'aba-guardada' : undefined} style={guarda ? undefined : { display: 'contents' }}>
             <Activity mode={a.id === ativa ? 'visible' : 'hidden'}>
-              <TelaDaAba id={a.id} ativa={a.id === ativa} rota={rota} local={localDaRota} nomear={nomear} />
+              {guarda ? <div ref={guardarATela}>{telaDa(a)}</div> : telaDa(a)}
             </Activity>
           </div>
         ))}
