@@ -2009,7 +2009,9 @@ function ultimoRecurso(entrada, ctx, d) {
   if (partesDoCaminho(rel).slice(0, -1).some(p => /\bEXTRATOS?\b/.test(norm(p)))) return null;
   const bruto = Array.isArray(entrada.texto) ? entrada.texto.join('\n') : String(entrada.texto || entrada.txt || '');
   const ev = (d.evidencias || []).filter(e => !/pelo nome do arquivo/.test(e));
-  const x = clienteCertoDaOrigem(entrada, cad, bruto, ev);
+  // o papel da GTA segue a regra do dono para o produtor com vários códigos (a fazenda escrita; sem ela, o código do CPF)
+  const papel = papelDaGtaPeloNome(nome), dono = papel && produtorDaPasta(rel, bruto, cad);
+  const x = clienteCertoDaOrigem(entrada, cad, bruto, ev) || (dono && dono.cliente != null ? { cliente: dono.cliente, conf: 0.88 } : null);
   if (!x || !cad.porCod.has(x.cliente)) return null;
   const c = cad.porCod.get(x.cliente), base = String(c.doc || '').length === 14 ? c.doc.slice(0, 8) : null;
   const mesmo = k => { const o = cad.porCod.get(k) || {}; return k === x.cliente || (base && String(o.doc || '').slice(0, 8) === base) || (c.doc && String(o.doc || '').slice(0, 9) === String(c.doc).slice(0, 9)); };
@@ -2028,11 +2030,19 @@ function ultimoRecurso(entrada, ctx, d) {
   const daPasta = anoDaPasta(rel), doZip = mesDoNomeDaPasta(rel) || mesNumericoDaPasta(rel);
   const noNome = (n.match(/(?:^|[^0-9])(20\d{2})(?![0-9])/g) || []).map(v => +v.replace(/\D/g, '')).filter(vale);
   const doArquivo = +String(entrada.dataArquivo || '').slice(0, 4);
-  const a = daPasta && vale(daPasta.ano) ? daPasta.ano : doZip && vale(doZip.ano) ? doZip.ano : noNome.length ? noNome[noNome.length - 1] : vale(doArquivo) ? doArquivo : null;
+  let a = daPasta && vale(daPasta.ano) ? daPasta.ano : doZip && vale(doZip.ano) ? doZip.ano : noNome.length ? noNome[noNome.length - 1] : vale(doArquivo) ? doArquivo : null;
+  // (22/12/2026) o papel da GTA que a leitura não reconheceu tem lugar próprio: a guia e o requerimento em SOCIETÁRIO\RURAL\GTA, a taxa em 03. DAE (com o mês; sem ele, fica)
+  let destino = null;
+  if (papel === 'DAE') {
+    const comp = mesDoDaeDaGta(norm(bruto)) || (daPasta && daPasta.mes ? daPasta : null);
+    if (!comp || !vale(comp.ano)) return null;
+    a = comp.ano; destino = { tipo: 'DAE', setor: 'FISCAL', fiscal: ['DAE'], competencia: { mes: comp.mes, ano: comp.ano } };
+  } else if (papel && a) destino = { tipo: 'GTA', setor: 'FOLHA_SOCIETARIO', caminho: ['SOCIETÁRIO', 'RURAL', 'GTA', String(a)], competencia: { ano: a } };
   if (!a) return null;
-  ev.push('sem tipo conhecido (' + d.motivo + ') e com o cliente certo pela pasta de origem: CONTÁBIL\\OUTROS DOCUMENTOS\\' + a + ', nome original (22/12/2026)');
-  const r = finalizar({ acao: 'ARQUIVAR', cliente: x.cliente, comoCliente: 'pastaConferida', confianca: x.conf, ocrFracoOk: true, tipo: 'OUTROS DOCUMENTOS', setor: 'CONTABIL', caminho: ['CONTÁBIL', 'OUTROS DOCUMENTOS', String(a)], competencia: { ano: a },
-    nomeOriginal: nome, nomeFinal: nome, evidencias: ev, ocr: entrada.ocr || null, fonte: 'NÃO IDENTIFICADOS, leva única (22/12/2026)' }, ctx);
+  if (destino) ev.push('papel da GTA pelo nome do documento, com o cliente certo pela pasta de origem (22/12/2026)');
+  else ev.push('sem tipo conhecido (' + d.motivo + ') e com o cliente certo pela pasta de origem: CONTÁBIL\\OUTROS DOCUMENTOS\\' + a + ', nome original (22/12/2026)');
+  const r = finalizar({ acao: 'ARQUIVAR', cliente: x.cliente, comoCliente: 'pastaConferida', confianca: x.conf, ocrFracoOk: true,
+    ...(destino || { tipo: 'OUTROS DOCUMENTOS', setor: 'CONTABIL', caminho: ['CONTÁBIL', 'OUTROS DOCUMENTOS', String(a)], competencia: { ano: a } }), nomeOriginal: nome, nomeFinal: nome, evidencias: ev, ocr: entrada.ocr || null, fonte: 'NÃO IDENTIFICADOS, leva única (22/12/2026)' }, ctx);
   return r.acao === 'ARQUIVAR' ? r : null;
 }
 function decidir2(entrada, ctx) {
@@ -4873,6 +4883,38 @@ function produtorDoDocumento(bruto, cad) {
   }
   return null;
 }
+/** O mês da taxa da GTA (texto sem acento): o de referência ao lado do rótulo, o "6/2026" sozinho na linha (a imagem separa os dois), ou a primeira data. → { mes, ano } | null */
+function mesDoDaeDaGta(u) {
+  const m = /MES\/ANO DE REFERENCIA\s*\n?\s*(\d{1,2})\/(20\d{2})/.exec(u) || /^[ \t]*(0?[1-9]|1[0-2])\/(20\d{2})[ \t]*$/m.exec(u) || /\b(?:0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/((?:20|19)\d{2})\b/.exec(u);
+  return m && +m[1] >= 1 && +m[1] <= 12 ? { mes: +m[1], ano: +m[2] } : null;
+}
+/**
+ * (22/12/2026) O papel da GTA pelo NOME do arquivo: 'REQUERIMENTO', 'DAE' (a taxa) ou 'GTA'; null no comprovante, na nota e no resto. O nome só diz o que o papel é: quem o usa
+ * já tem o cliente certo (a leva) ou confere os sinais no texto (papelDaGta).
+ */
+function papelDaGtaPeloNome(nome) {
+  const n = norm(String(nome || '').replace(/\.[a-z0-9]{2,5}$/i, '')).replace(/[^A-Z0-9]+/g, ' ').trim();
+  if (!/\bGTAS?\b/.test(n) || /\b(COMPROVANTES?|COMP|PGTO|PAGAMENTO|PAGTO|PAGO|PIX|RECIBO|E MAIL|EMAIL|NF|NFE|NFA|DANFE)\b/.test(n)) return null;
+  if (/\bREQUERIMENTOS?\b/.test(n)) return 'REQUERIMENTO';
+  if (/^(\d+ )*(DAE|TAXA|GUIA DAE)\b/.test(n)) return 'DAE';
+  return /^GTAS?\b/.test(n) ? 'GTA' : null;
+}
+/**
+ * (22/12/2026) O mesmo pelo TEXTO, para a digitalizada em que a leitura da imagem perdeu ou trocou letras do título: o nome do arquivo com 2 sinais do formulário, ou, sem o nome,
+ * o rodapé do Sidagro com a procedência e mais 2 sinais. A digitalização não garante o texto: sem sinais, null.
+ */
+function papelDaGta(entrada, u) {
+  const t = u.slice(0, 6000), n = papelDaGtaPeloNome(entrada.nome), conta = l => l.filter(re => re.test(t)).length;
+  if (/DOCUMENTO AUXILIAR DA NOTA FISCAL|\bDANFE\b|COMPROVANTE DE (PAGAMENTO|TRANSFERENCIA)/.test(t)) return null;
+  const doRequerimento = conta([/PRODUTOR DE ORIGEM/, /DADOS DO REQUERENTE/, /DEFESA SANITARIA/, /DESTINATARIO/, /LOCAL DESTINO/, /CODIGO DA PROPRIEDADE/]);
+  if (doRequerimento >= 3 && (n === 'REQUERIMENTO' || /REQUERIMENTO/.test(t.slice(0, 1200)))) return 'REQUERIMENTO';
+  if (n === 'REQUERIMENTO') return null;
+  if (conta([/ARRECADACAO\s+ESTADUAL/, /SECRETARIA DE ESTADO D[AE]\s+FAZENDA/, /MES\s*\/?\s*ANO DE REFERENCIA/, /NUMERO IDENTIFICACAO/]) >= 2 && (n === 'DAE' || /TRANSITO ANIMAL|MINEIRO DE AGROPECUARIA/.test(t))) return 'DAE';
+  if (n === 'DAE') return null;
+  const daGta = conta([/\bPROCEDENCIA\b/, /ESTRATIFICACAO/, /TOTAL DE ANIMAIS/, /FAIXA ETARIA/, /COD\w*\.? ESTABELECIMENTO/, /\bFINALIDADE\b/, /MINEIRO DE AGROPECUARIA/, /SIDAGRO/, /GTA ELETRONICA/]);
+  if (n === 'GTA' && daGta >= 2) return 'GTA';
+  return /SIDAGRO|GTA ELETRONICA/.test(t) && /\bPROCEDENCIA\b/.test(t) && daGta >= 4 ? 'GTA' : null;
+}
 /**
  * (26/11/2026, decisões do dono) Os documentos do produtor rural: a NFA-e (a nota fiscal avulsa eletrônica, que não traz a chave de acesso) em FISCAL\PESSOA FISICA\01. DOCUMENTOS FISCAIS\MM\EMITIDOS
  * (a do carvão, do café e do gado em ESPECÍFICOS\AGRO, como a NF-e; "dd-mm-aaaa - NFA-e nnnnnn - PRODUTOR.pdf"); o DAE da GTA em FISCAL\PESSOA FISICA\03. DAE; a GTA (guia de trânsito animal), a GCA (guia
@@ -4881,24 +4923,33 @@ function produtorDoDocumento(bruto, cad) {
 function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
   const topo = u.slice(0, 1500);
   const nfa = /DOCUMENTO AUXILIAR DA NOTA FISCAL\s*\n?\s*AVULSA ELETRONICA/.test(topo);
-  const gta = !nfa && /GUIA DE TRANSITO ANIMAL \(GTA\)/.test(u.slice(0, 800));
+  const gtaPeloTitulo = !nfa && /GUIA DE TRANSITO ANIMAL \(GTA\)/.test(u.slice(0, 800));
   const gca = /GUIA DE CONTROLE AMBIENTAL \(GCA\)/.test(u.slice(0, 800));
   const itr = /IMPOSTO SOBRE A PROPRIEDADE TERRITORIAL RURAL/.test(u.slice(0, 800)) && /\bEXERCICIO\b/.test(u.slice(0, 1500));
-  const daeGta = /DOCUMENTO DE ARRECADACAO ESTADUAL/.test(u.slice(0, 800)) && /GUIA DE TRANSITO ANIMAL|INSTITUTO MINEIRO DE AGROPECUARIA/.test(u);
+  const daePeloTitulo = /DOCUMENTO DE ARRECADACAO ESTADUAL/.test(u.slice(0, 800)) && /GUIA DE TRANSITO ANIMAL|INSTITUTO MINEIRO DE AGROPECUARIA/.test(u);
+  // (22/12/2026) a digitalizada com o título mal lido: pelos sinais do formulário
+  const sinais = nfa || gtaPeloTitulo || gca || itr || daePeloTitulo ? null : papelDaGta(entrada, u);
+  const gta = gtaPeloTitulo || sinais === 'GTA', daeGta = daePeloTitulo || sinais === 'DAE';
   if (!nfa && !gta && !gca && !itr && !daeGta) return null;
   const cad = ctx.cadastro, rel = entrada.rel || entrada.nome || '';
   const tipo = nfa ? 'NFA-e PDF' : daeGta ? 'DAE' : gta ? 'GTA' : gca ? 'GCA' : 'ITR';
   const base = { tipo, setor: nfa || daeGta ? 'FISCAL' : 'FOLHA_SOCIETARIO', decisaoDoDono: true, fonte: 'documento do produtor rural (decisão do dono, 26/11/2026)' };
-  let cli = null, ordem = 0;
+  let cli = null, ordem = 0, pelaPasta = false;
   if (porHash) cli = porHash;
   else {
     const p = produtorDoDocumento(bruto, cad);
     if (p && p.ambiguos) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', confianca: 0.4, candidatos: p.ambiguos, evidencias: ev.concat('o CPF do produtor é de ' + p.ambiguos.length + ' códigos (' + p.ambiguos.join(', ') + ') e o documento não diz qual fazenda') });
     if (p) { cli = p.cliente; ordem = p.ordem; }
     else { const nomes = clientesPeloNomeNoTexto(bruto.slice(0, 3000), cad).filter(c => (cad.porCod.get(c) || {}).regime !== 'DOMESTICA'); if (nomes.length === 1) cli = nomes[0]; }
+    // (22/12/2026) a GTA e a taxa digitalizadas: a leitura pode perder o CPF da procedência e achar só o do destino. Na pasta do produtor, o cliente tem de ser ele; sem CPF lido, é ele
+    if (gta || daeGta) {
+      const dono = produtorDaPasta(rel, bruto, cad), meu = dono && cad.porCod.get(dono.cliente);
+      if (meu && cli == null) { cli = meu.codigo; pelaPasta = true; }
+      else if (meu && sinais && String((cad.porCod.get(cli) || {}).doc || '').slice(0, 9) !== String(meu.doc || '').slice(0, 9)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', ficaNi: true, confianca: 0.4, candidatos: [meu.codigo, cli], evidencias: ev.concat('a pasta é do produtor ' + meu.codigo + ' e o CPF/CNPJ lido na imagem é do ' + cli) });
+    }
   }
   if (cli == null) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, evidencias: ev.concat('o produtor do documento não é cliente do cadastro (o CPF/CNPJ escrito não bate com nenhum)') });
-  ev.push('documento do produtor rural (' + tipo + '): o cliente ' + cli + ' pelo CPF/CNPJ escrito no documento (decisão do dono, 26/11/2026)');
+  ev.push('documento do produtor rural (' + tipo + '): o cliente ' + cli + (pelaPasta ? ' pelo nome da pasta do produtor' : ' pelo CPF/CNPJ escrito no documento') + ' (decisão do dono, 26/11/2026)');
   const datas = [...bruto.matchAll(/\b(\d{2})\/(\d{2})\/(20\d{2}|19\d{2})\b/g)].map(m => ({ dia: +m[1], mes: +m[2], ano: +m[3] })).filter(x => x.mes >= 1 && x.mes <= 12 && x.dia >= 1 && x.dia <= 31);
   const pasta = anoDaPasta(rel);
   if (nfa) {
@@ -4913,10 +4964,9 @@ function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
       nomeFinal: data + ' - NFA-e ' + (+num.replace(/\./g, '')) + ' - ' + nomeNormalizado(nome.replace(/\s+-\s+.*$/, '')) + '.pdf', evidencias: ev.concat('NFA-e ' + num + ': ' + lado + (agro ? '\\ESPECÍFICOS\\AGRO\\' + agro : '')) });
   }
   if (daeGta) {
-    const rf = /MES\/ANO DE REFERENCIA\s*\n?\s*(\d{1,2})\/(20\d{2})/.exec(u);
-    const comp = rf && +rf[1] >= 1 && +rf[1] <= 12 ? { mes: +rf[1], ano: +rf[2] } : datas[0] ? { mes: datas[0].mes, ano: datas[0].ano } : null;
+    const comp = mesDoDaeDaGta(u) || (pasta && pasta.mes ? pasta : null);
     if (!comp) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: cli, evidencias: ev.concat('o mês de referência do DAE não foi lido') });
-    return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.92, competencia: comp, fiscal: ['DAE'], nomeFinal: entrada.nome, evidencias: ev.concat('DAE da guia de trânsito animal (IMA): FISCAL\\PESSOA FISICA\\03. DAE') });
+    return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: pelaPasta ? 'pastaConferida' : 'doc', confianca: pelaPasta ? 0.9 : 0.92, competencia: comp, fiscal: ['DAE'], nomeFinal: entrada.nome, evidencias: ev.concat('DAE da guia de trânsito animal (IMA): FISCAL\\PESSOA FISICA\\03. DAE') });
   }
   // GTA, GCA e ITR: SOCIETÁRIO\RURAL\<tipo>\ANO, o ano da emissão (a GTA, a GCA) ou o do exercício (o ITR)
   let ano = null;
@@ -4924,7 +4974,7 @@ function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
   else { const emi = gta ? dataBr(linhaApos(u, /\bEMISSAO\s*:?/, 40)) : null; ano = emi ? +emi.slice(6) : datas[0] ? datas[0].ano : null; }
   if (!ano) ano = pasta && pasta.ano ? pasta.ano : null;
   if (!ano || !anoOk(ano)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: cli, evidencias: ev.concat('o ano do documento não foi lido') });
-  return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.92, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome, evidencias: ev.concat(tipo + ': SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 26/11/2026)') });
+  return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: pelaPasta ? 'pastaConferida' : 'doc', confianca: pelaPasta ? 0.9 : 0.92, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome, evidencias: ev.concat(tipo + ': SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 26/11/2026)') });
 }
 /** O produtor pelo nome da pasta dele ("…\PRODUTOR RURAL\<NOME>\…"), igual ao nome do cadastro antes do " - ": → { cliente } | { ambiguos } | null. */
 function produtorDaPasta(rel, texto, cad) {
@@ -4963,7 +5013,7 @@ function candidatoDaPastaDoProdutor(candidatos, rel, texto, cad, peloDoc) {
  */
 function papelRural(entrada, u, bruto, ctx, ev, porHash) {
   const topo = u.slice(0, 1200);
-  const tipo = /CONFIRMACAO DE REQUERIMENTO DE NFA/.test(topo) ? 'PROTOCOLO NFA' : /REQUERIMENTO PARA EMISSAO DE GUIA DE TRANSITO ANIMAL/.test(topo) ? 'GTA' : /FICHA SANITARIA ANIMAL/.test(topo) ? 'FICHA SANITÁRIA' : null;
+  const tipo = /CONFIRMACAO DE REQUERIMENTO DE NFA/.test(topo) ? 'PROTOCOLO NFA' : /REQUERIMENTO PARA EMISSAO DE GUIA DE TRANSITO ANIMAL/.test(topo) || papelDaGta(entrada, u) === 'REQUERIMENTO' ? 'GTA' : /FICHA SANITARIA ANIMAL/.test(topo) ? 'FICHA SANITÁRIA' : null;
   if (!tipo) return null;
   const cad = ctx.cadastro, rel = entrada.rel || entrada.nome || '';
   const base = { tipo: tipo === 'GTA' ? 'GTA' : tipo, setor: 'FOLHA_SOCIETARIO', decisaoDoDono: true, fonte: 'papel do produtor rural (decisão do dono, 22/12/2026)' };
@@ -6071,5 +6121,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta,
+  ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };

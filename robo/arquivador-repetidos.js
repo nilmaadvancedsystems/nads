@@ -117,42 +117,45 @@ const carimbo = d => d.getFullYear() + dois(d.getMonth() + 1) + dois(d.getDate()
 /**
  * Sozinho, uma vez só, entre 1h e 5h, como o fiscal por mês: o plano e o executor em produção num processo à parte, com o "ocupado"
  * segurando o contínuo. Terminou: grava feito.json. Deu erro ou parou às 6h: a próxima madrugada continua do que sobrou.
- * o: { log, painel, ocupado, ocupar, desocupar, controle, drive, anos, agora, planejar, rodarExecutor(arqPlano, ate) }.
+ * o: { log, painel, ocupado, ocupar, desocupar, controle, drive, anos, agora, planejar, rodarExecutor(arqPlano, ate) }. Outra mudança de uma noite só (a das GTAs,
+ * arquivador-gta-outros.js) usa o mesmo relógio, com: pasta (no controle), raizes(), resumir, gravarPlano e textos.
  */
+const TEXTOS = { fazendo: 'Procurando os PDFs repetidos dos clientes', feito: 'Tirou os PDFs repetidos das pastas dos clientes', erro: 'A limpeza dos PDFs repetidos parou',
+  resumo: r => r.plano.length + ' PDF(s) repetido(s) para a quarentena, ' + resumir(r).fgts + ' deles guias do FGTS' };
 function criarLimpezaDaMadrugada(o) {
-  const log = o.log || (() => {}), agora = o.agora || (() => new Date()), base = path.join(o.controle, 'repetidos'), feito = path.join(base, 'feito.json');
+  const log = o.log || (() => {}), agora = o.agora || (() => new Date()), pasta = o.pasta || 'repetidos', textos = o.textos || TEXTOS, base = path.join(o.controle, pasta), feito = path.join(base, 'feito.json');
   let rodando = false;
   async function tique() {
     const d = agora();
     if (rodando || d.getHours() < 1 || d.getHours() >= 5) return 'fora da hora';
     if (fs.existsSync(feito)) return 'nada a fazer';
     if (o.ocupado && o.ocupado()) return 'o arquivador está ocupado';
-    const raizes = (o.anos || [2026]).map(ano => ({ ano, raiz: path.join(o.drive, String(ano)) })).filter(x => fs.existsSync(x.raiz));
+    const raizes = o.raizes ? o.raizes() : (o.anos || [2026]).map(ano => ({ ano, raiz: path.join(o.drive, String(ano)) })).filter(x => fs.existsSync(x.raiz));
     if (!raizes.length) return 'sem a raiz';
     rodando = true;
     if (o.ocupar) o.ocupar();
-    if (o.painel) o.painel.fazendo('repetidos', 'Procurando os PDFs repetidos dos clientes');
+    if (o.painel) o.painel.fazendo(pasta, textos.fazendo);
     try {
       const r = await (o.planejar || planejar)(raizes);
       // raiz que lista vazia (o G: montando) não vale como "feito"
       if (!r.pastas) throw new Error('nenhuma pasta de cliente abriu');
-      const saida = path.join(base, carimbo(d)), arq = gravarPlano(saida, r);
+      const saida = path.join(base, carimbo(d)), arq = (o.gravarPlano || gravarPlano)(saida, r);
       const ate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 6, 0, 0).getTime();
       const exec = r.plano.length ? await o.rodarExecutor(arq, ate) : { ok: true, saida: null };
       if (!exec.ok) throw new Error(exec.erro || 'o executor parou');
-      if (exec.saida && exec.saida.parouPelaHora) { log('repetidos: parei às 6h; o resto na próxima madrugada (' + saida + ')'); return 'continua'; }
-      fs.writeFileSync(feito, JSON.stringify(Object.assign({ em: new Date().toISOString(), pasta: saida, executor: exec.saida }, resumir(r)), null, 1));
-      const texto = r.plano.length + ' PDF(s) repetido(s) para a quarentena, ' + resumir(r).fgts + ' deles guias do FGTS';
-      log('repetidos: pronto - ' + texto + ' (' + saida + ')');
-      if (o.painel) o.painel.atividade('arquivamento', 'Tirou os PDFs repetidos das pastas dos clientes', texto);
+      if (exec.saida && exec.saida.parouPelaHora) { log(pasta + ': parei às 6h; o resto na próxima madrugada (' + saida + ')'); return 'continua'; }
+      fs.writeFileSync(feito, JSON.stringify(Object.assign({ em: new Date().toISOString(), pasta: saida, executor: exec.saida }, (o.resumir || resumir)(r)), null, 1));
+      const texto = textos.resumo(r);
+      log(pasta + ': pronto - ' + texto + ' (' + saida + ')');
+      if (o.painel) o.painel.atividade('arquivamento', textos.feito, texto);
       return 'feito';
     } catch (err) {
-      log('repetidos: parou - ' + err.message + ' (tenta de novo na próxima madrugada)');
-      if (o.painel) o.painel.erro('arquivamento', 'A limpeza dos PDFs repetidos parou', err.message + ': tenta de novo na próxima madrugada');
+      log(pasta + ': parou - ' + err.message + ' (tenta de novo na próxima madrugada)');
+      if (o.painel) o.painel.erro('arquivamento', textos.erro, err.message + ': tenta de novo na próxima madrugada');
       return 'erro';
     } finally {
       rodando = false;
-      if (o.painel) o.painel.fazendo('repetidos', null);
+      if (o.painel) o.painel.fazendo(pasta, null);
       if (o.desocupar) o.desocupar();
     }
   }

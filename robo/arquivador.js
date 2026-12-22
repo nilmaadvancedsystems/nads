@@ -773,6 +773,15 @@ async function iniciar() {
       });
       setInterval(() => { limpeza.tique().catch(err => log('repetidos:', err.message)); }, 10 * 60 * 1000);
     } catch (err) { log('a limpeza dos repetidos não ligou:', err.message); }
+    // as guias de trânsito animal que a leva deixou em OUTROS DOCUMENTOS (22/12/2026): uma madrugada, para SOCIETÁRIO\RURAL (arquivador-gta-outros.js)
+    try {
+      const mudancaGta = require('./arquivador-gta-outros').criarMudancaDaMadrugada({
+        log, painel, ocupado: () => ocupado, ocupar: () => { ocupado = true; }, desocupar: () => { ocupado = false; },
+        controle: require('./pastas-locais').CONTROLE, drive: path.dirname(require('./arquivador-regras').RAIZ_CLIENTES),
+        rodarExecutor: (arq, ate) => require('./arquivador-fiscal-por-mes').rodarExecutorNumProcesso(arq, log, ate, 'pasta', 'gta-outros'),
+      });
+      setInterval(() => { mudancaGta.tique().catch(err => log('gta-outros:', err.message)); }, 10 * 60 * 1000);
+    } catch (err) { log('a mudança das GTAs não ligou:', err.message); }
     // a auditoria da semana (22/12/2026: "nao deixe isso acontecer mais"): repetidos sempre; ano, pasta e nome só com a chave auditoriaCorrige
     try {
       const AS = require('./arquivador-auditoria-semanal');
