@@ -691,7 +691,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await C.atender(db, db.doc('whatsappInterpretacoes/p3'), { rodar: async (p, modo) => { modoVisto = modo; return '{"resposta": "Oi!", "documentos": [], "equipe": false}'; } });
     igual('modo escrever: o PC devolve o texto do Claude para a nuvem conferir', [modoVisto, db._docs.get('whatsappInterpretacoes/p3').status, db._docs.get('whatsappInterpretacoes/p3').saida], ['escrever', 'feito', '{"resposta": "Oi!", "documentos": [], "equipe": false}']);
     const escrever = C.argumentos('escrever');
-    igual('quem escreve ao cliente é o Sonnet 5.6', escrever[escrever.indexOf('--model') + 1], process.env.WHATSAPP_CLAUDE_MODELO || 'claude-sonnet-5-6');
+    igual('quem escreve ao cliente é o Opus 5.6', escrever[escrever.indexOf('--model') + 1], process.env.WHATSAPP_CLAUDE_MODELO || 'claude-opus-5-6');
     verdade('o Claude que escreve também roda sem ferramenta, com as instruções de escrever', escrever[escrever.indexOf('--tools') + 1] === '' && escrever[escrever.indexOf('--system-prompt') + 1] === W.INSTRUCOES_DO_ESCRITOR);
     // o jeito de escrever (21/12/2026): nas instruções do PC, antes do formato (o JSON continua por último)
     const prompt = escrever[escrever.indexOf('--system-prompt') + 1];
