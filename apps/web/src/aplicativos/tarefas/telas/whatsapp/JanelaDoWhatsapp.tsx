@@ -4,8 +4,11 @@
 // atendimento e o aviso de mensagem nova, que moravam no balão, ficam aqui.
 import { IconeNadsVermelho, LogoNadszap } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
+import { useNovidade } from '../../../../comum/novidades';
 import { NaEspera, pedaco, preCarregar } from '../../../../comum/pedaco';
 import { PedidosDeAtendimento } from '../suporte/AtendimentoDoZap';
+import { pedirPermissaoDoAviso, useAvisoDoComputador } from '../suporte/avisoDoComputador';
 import { BotaoDoZap } from '../suporte/BasicosDoZap';
 import { AvisoDoCliente } from '../suporte/ClientesNoWhatsapp';
 import { JANELA_VISIVEL, useJanelaDoWhatsapp } from './useJanelaDoWhatsapp';
@@ -29,6 +32,9 @@ export function JanelaDoWhatsapp() {
   const { zap, estado } = j;
   const aberta = estado === 'aberta';
   const { disponivel } = zap;
+  // o toque e a notificação do Windows (22/12/2026), com a janela aberta ou não; o pedido de atendimento, nas regras do cartão dele
+  const sozinho = usePopupSozinho(), comPedidos = useNovidade('atendimento-do-whatsapp') && sozinho;
+  useAvisoDoComputador({ eventos: [...(comPedidos ? zap.eventos.pedidos : []), ...zap.eventos.mensagens], lendo: zap.lendo, olhando: zap.olhando, som: zap.prefs.som, toque: zap.prefs.toque, abrir: j.abrirConversa });
   useEffect(() => (disponivel ? preCarregar([carregarModulo]) : undefined), [disponivel]);
   // fechar encolhe a janela de volta para a bolinha antes de sumir (sem animação, quem pediu menos movimento fecha na hora)
   const [fechando, setFechando] = useState(false);
@@ -41,7 +47,7 @@ export function JanelaDoWhatsapp() {
     relogio.current = window.setTimeout(() => { setFechando(false); fecharDeVez(); }, VOLTAR_PARA_A_BOLINHA_MS);
   }, [fecharDeVez]);
   useEffect(() => () => clearTimeout(relogio.current), []);
-  const abrir = () => { clearTimeout(relogio.current); setFechando(false); j.abrir(); };
+  const abrir = () => { clearTimeout(relogio.current); setFechando(false); j.abrir(); if (zap.prefs.avisos) void pedirPermissaoDoAviso(); };
   // o Esc fecha a janela só sem nada por cima: olhado antes de qualquer um tratar a tecla (quem fecha o menu no Esc o tira da
   // tela antes de a tecla chegar aqui); o Esc que a conversa usou (fechar a conversa, o painel) não conta.
   // 19/12/2026: a marca fica na própria tecla (TECLAS_DE_QUEM_ESTAVA_POR_CIMA), não numa variável do efeito: fechar a foto no Esc

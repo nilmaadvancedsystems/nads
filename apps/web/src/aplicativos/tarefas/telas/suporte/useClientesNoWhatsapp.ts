@@ -13,6 +13,7 @@ import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { copiarTexto } from '../dp/copiarTexto';
+import { useOlhandoONads, type EventoDoZap } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
 import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
@@ -57,7 +58,7 @@ export type TipoDeToque = 'zap' | 'coruja';
 export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; balao: typeof BALOES[number]['id']; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean; toque: TipoDeToque }
 /** as classes da aparência escolhida, na caixa de fora */
 export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' balao-' + p.balao + ' letra-' + p.letra + (p.desenhos ? '' : ' liso');
-const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, balao: 'verde', letra: 'media', enter: true, avisos: true, previa: true, som: false, toque: 'zap' };
+const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, balao: 'verde', letra: 'media', enter: true, avisos: true, previa: true, som: true, toque: 'zap' };
 
 /** quem escreveu no grupo: o código interno do WhatsApp (o LID, 15 dígitos) não é telefone, e não aparece */
 /** a data e a hora dos Dados da mensagem ('' = não se sabe) */
@@ -210,8 +211,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
   const novo = porVer.find(c => !fechados.includes(marca(c)));
   const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...new Set([...v, ...lista.map(marca)])].slice(-500));
-  // com a conversa na tela, a mensagem que chega já foi vista
-  const vendo = ligada && aberta && !visto(aberta) ? marca(aberta) : '';
+  // com a conversa na tela, a mensagem que chega já foi vista; 22/12/2026: só com a pessoa olhando (com o nads minimizado, a
+  // mensagem virava vista sem ninguém ver, e o cliente recebia os tiques azuis)
+  const olhando = useOlhandoONads();
+  const vendo = ligada && olhando && aberta && !visto(aberta) ? marca(aberta) : '';
   useEffect(() => { if (vendo) setVistos(v => [...v, vendo].slice(-500)); }, [vendo, setVistos]);
   const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setVisor(''); setErro(''); };
   /** vai para outra conversa: o texto de agora fica guardado nela, o campo é limpo e volta o rascunho da outra */
@@ -237,7 +240,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
   // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp; a de outra pessoa, não
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
-  const paraLer = ligada && aberta?.naoLidas && robos.marcaComoLida(aberta, meuUid) ? aberta.id : '';
+  const paraLer = ligada && olhando && aberta?.naoLidas && robos.marcaComoLida(aberta, meuUid) ? aberta.id : '';
   const quantasNovas = aberta?.naoLidas || 0;
   useEffect(() => { if (paraLer) repo.agir(paraLer, { acao: 'lidas' }, nome).catch(() => { /* a conta das não lidas fica */ }); }, [repo, paraLer, quantasNovas, nome]);
 
@@ -436,6 +439,17 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     temMais: !!recentesTodas && quantas < 1000 && deTodos && recentesTodas.length >= quantas, verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: nomeNaLista(novo), texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
+    /** o que toca e vira notificação do Windows (22/12/2026; avisoDoComputador.ts): as mensagens que esperam a pessoa e os pedidos */
+    eventos: {
+      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: nomeNaLista(c), texto: prefs.previa ? ultimaDoCliente(c)?.texto || c.ultimaTexto : 'Mensagem nova', foto: c.foto, em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0 })) : [],
+      // o "Agora não" volta em 15 min: conta como novo de quando voltou
+      pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
+        const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;
+        const em = Math.max(adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
+        return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, titulo: 'Novo atendimento: ' + nomeNaLista(c), texto: prefs.previa ? a.pedido?.join('; ') || ultimaDoCliente(c)?.texto || c.ultimaTexto : 'Protocolo ' + a.protocolo, foto: c.foto, em };
+      }) : [],
+    },
+    olhando, lendo: ligada && olhando ? idAberta : '',
     /** o Selecionar conversas do ⋮: marcar várias e fazer de uma vez */
     selConversas, selecionarConversas: () => setSelConversas([]), largarConversas: () => setSelConversas(null),
     marcarConversa: (id: string) => setSelConversas(x => (x ? com(x, id) : x)),

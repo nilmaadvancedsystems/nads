@@ -4,6 +4,7 @@ import { robos } from '@nads/core';
 import { Interruptor } from '@nads/ui';
 import { useId, useState, type ReactNode } from 'react';
 import { FormDoPix } from '../suporte/AnexosDoZap';
+import { notificarNoComputador, pedirPermissaoDoAviso, permissaoDoAviso } from '../suporte/avisoDoComputador';
 import { tocarAviso } from '../suporte/gravador';
 import { BaseDaIa } from './BaseDaIa';
 import { BotaoDoZap, FotoDoCliente } from '../suporte/BasicosDoZap';
@@ -35,6 +36,15 @@ const ATALHOS: readonly (readonly [string, string])[] = [
 
 function Chave({ nome, detalhe, ligado, mudar }: { nome: string; detalhe?: string; ligado: boolean; mudar: () => void }) {
   return <div className="zap-opcao"><span>{nome}{detalhe && <small>{detalhe}</small>}</span><Interruptor semTexto ligado={ligado} onMudar={mudar} rotulo={nome} /></div>;
+}
+
+/** a notificação do Windows (22/12/2026): ativar, testar ou o que fazer quando o navegador bloqueou */
+function NoComputador() {
+  const [permissao, setPermissao] = useState(permissaoDoAviso);
+  const testar = () => { notificarNoComputador({ conversa: 'teste', titulo: 'Nadszap', texto: 'Teste: é assim que a mensagem do cliente aparece.', foto: '' }, false, () => { /* só o teste */ }); };
+  if (permissao === 'sem-suporte') return null;
+  if (permissao === 'denied') return <p className="zap-dica">O navegador bloqueou as notificações do nads. Clique no ícone à esquerda do endereço, libere Notificações e recarregue a página.</p>;
+  return <button type="button" className="zap-opcao" onClick={() => { void pedirPermissaoDoAviso().then(p => { setPermissao(p); if (p === 'granted') testar(); }); }}><span>{permissao === 'granted' ? 'Testar a notificação do Windows' : 'Ativar a notificação do Windows'}<small>Aparece com o nads minimizado</small></span><IconeDoZap nome="sino" /></button>;
 }
 
 /** as respostas rápidas (18/12/2026): a lista, e o formulário para criar ou editar; ficam guardadas com a pessoa */
@@ -98,8 +108,9 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
   if (parte === 'notificacoes') {
     return (
       <div className="zap-cartao">
-        <Chave nome="Avisos de mensagem" detalhe="No canto da tela, quando um cliente espera você" ligado={prefs.avisos} mudar={() => mudarPrefs({ avisos: !prefs.avisos })} />
+        <Chave nome="Avisos de mensagem" detalhe="No canto da tela e no Windows, quando um cliente espera você" ligado={prefs.avisos} mudar={() => mudarPrefs({ avisos: !prefs.avisos })} />
         {prefs.avisos && <><Chave nome="Mostrar o texto" detalhe="Desligado, aparece só o nome do cliente" ligado={prefs.previa} mudar={() => mudarPrefs({ previa: !prefs.previa })} />
+          <NoComputador />
           <Chave nome="Som" ligado={prefs.som} mudar={() => mudarPrefs({ som: !prefs.som })} />
           {/* 21/12/2026: ouvir o toque da mensagem nova (o "plin plin" parecido com o do WhatsApp); "coloca o barulho de uma
               coruja como opção": escolher entre os dois, e escolher já toca */}

@@ -8,7 +8,7 @@ import { AudioDoZap } from './AudioDoZap';
 import { FaixaDoProtocolo, JanelaDoAtendimento, NotaDePassagem, PedidoDoCliente, podeIa } from './AtendimentoDoZap';
 import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
-import { tocarAviso, useGravador } from './gravador';
+import { useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
 import { formatoDoZap, type PedacoDoZap } from './formatoDoZap';
 import { ComEmojis } from './EmojiDoZap';
@@ -29,11 +29,7 @@ function irAte(ancora: string) {
 }
 
 export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: string) => void }) {
-  const a = vm.aviso, toque = vm.prefs.som ? a?.chave : '';
-  const tipo = vm.prefs.toque;
-  // o tipo do toque não entra na lista: trocar o som nas configurações não toca de novo o aviso que está na tela
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (toque) tocarAviso(tipo); }, [toque]);
+  const a = vm.aviso;   // o toque: avisoDoComputador.ts
   if (!a) return null;
   return (
     <div className="card suporte-aviso" role="status">
