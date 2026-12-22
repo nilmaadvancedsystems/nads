@@ -428,19 +428,18 @@ def limpar():
 
 
 def atualizar_depois_de_gravar(h):
-    """O Atualizar logo depois do Gravar. O lançamento já está gravado (22/12/2026, a 309: um aviso na frente do Atualizar deu erro numa
-    troca que tinha gravado): se o botão não ficar livre, só anota. A próxima consulta atualiza antes de começar."""
+    """O Atualizar logo depois do Gravar. A janela fechar não prova que gravou (22/12/2026, a 309: um aviso na frente do Atualizar deu
+    erro e a troca, que parecia gravada, não estava no razão). Sem o Atualizar, o pedido termina em erro dizendo para conferir no razão
+    antes de repetir: nem "gravado" sem prova, nem repetir às cegas."""
     try:
         a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
         livre = a and (not JANELA['h'] or proc.garantir_ponto(JANELA['h'], *meio(a)))
     except Exception:
         a = livre = None
     if not livre:
-        diag('gravei, mas não cliquei no Atualizar: ' + ('outra janela na frente dele' if a else 'não achei o botão'))
-        return False
+        falhar('cliquei no Gravar e a janela fechou, mas não consegui atualizar a consulta (' + ('outra janela na frente do Atualizar' if a else 'não achei o Atualizar') + '): confira no razão se gravou antes de repetir')
     clicar(a, 'Atualizar')
     time.sleep(1.5)
-    return True
 
 
 def atualizar_consulta(h):
