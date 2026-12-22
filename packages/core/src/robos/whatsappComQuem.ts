@@ -84,3 +84,19 @@ export function comQuemQuerFalar(recebido: string, equipe: readonly PessoaDaEqui
   const resto = ps.filter(p => !DE_SOBRA.has(p));
   return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter(p => resto.length === 1 || palavrasDe(p.nome).slice(1).some(s => resto[1].startsWith(s)))) : null;
 }
+
+/**
+ * Quem foi citado na resposta à pergunta "com quem você trata?" (22/12/2026, whatsappSemCadastro.ts): aqui o cliente já está
+ * respondendo com quem fala, então basta o primeiro nome de alguém da equipe, ou o setor, aparecer na frase ("é com a Ana do
+ * fiscal", "sempre falo com o Felipe"). A pessoa vale mais que o setor. null = ninguém que o robô conheça.
+ */
+export function quemFoiCitado(recebido: string, equipe: readonly PessoaDaEquipe[]): ComQuemQuerFalar | null {
+  const ps = palavrasDe(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, 'dp'));
+  if (!ps.length || ps.length > MAX_PALAVRAS) return null;
+  for (let i = 0; i < ps.length; i++) {
+    const quem = deNome(equipe, ps[i], ps[i + 1]);
+    if (quem.length) return { uids: quem.map(p => p.uid), setor: setorDe(quem[0]), nome: String(quem[0].nome).trim().split(/[\s.]+/)[0] };
+  }
+  const setor = ps.map(p => SETOR_DA_PALAVRA[p]).find(Boolean);
+  return setor ? { uids: [], setor, nome: '' } : null;
+}

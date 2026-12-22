@@ -4549,6 +4549,24 @@ function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
 	const resto = ps.filter((p) => !DE_SOBRA.has(p));
 	return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter((p) => resto.length === 1 || palavrasDe$1(p.nome).slice(1).some((s) => resto[1].startsWith(s)))) : null;
 }
+function quemFoiCitado(recebido, equipe) {
+	const ps = palavrasDe$1(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
+	if (!ps.length || ps.length > MAX_PALAVRAS$1) return null;
+	for (let i = 0; i < ps.length; i++) {
+		const quem = deNome(equipe, ps[i], ps[i + 1]);
+		if (quem.length) return {
+			uids: quem.map((p) => p.uid),
+			setor: setorDe(quem[0]),
+			nome: String(quem[0].nome).trim().split(/[\s.]+/)[0]
+		};
+	}
+	const setor = ps.map((p) => SETOR_DA_PALAVRA$1[p]).find(Boolean);
+	return setor ? {
+		uids: [],
+		setor,
+		nome: ""
+	} : null;
+}
 
 //#endregion
 //#region packages/core/src/robos/whatsappPedidoDePessoa.ts
@@ -4633,6 +4651,36 @@ function comQuemDoPedido(p, equipe) {
 		nome: p.nome
 	};
 }
+
+//#endregion
+//#region packages/core/src/robos/whatsappSemCadastro.ts
+const PERGUNTA_VALE_MS = 864e5;
+const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Olá! Este número ainda não está no nosso cadastro.\n\nCom quem do escritório você trata esse assunto? Pode dizer o nome da pessoa ou o setor (Fiscal, Contábil ou DP).";
+const avisei = (alvo) => !alvo ? "Certo! Avisei a equipe, que te responde por aqui." : alvo.nome ? "Certo! Já avisei *" + alvo.nome + "*, que te responde por aqui." : "Certo! Já avisei o *" + NOME_DO_SETOR[alvo.setor] + "*, alguém de lá te responde por aqui.";
+function passoSemCadastro(guardada, texto, agora, equipe) {
+	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
+	if (vale && guardada?.semCadastro === "passou") return null;
+	const esperando = vale && guardada?.semCadastro === "perguntou";
+	const alvo = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
+	if (alvo || esperando) return {
+		responder: avisei(alvo),
+		alvo,
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "passou"
+		}
+	};
+	if (ehOkOuObrigado(texto)) return null;
+	return {
+		responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
+		alvo: null,
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "perguntou"
+		}
+	};
+}
+const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
 
 //#endregion
 //#region packages/core/src/robos/whatsappEnquete.ts
@@ -9582,6 +9630,8 @@ exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
+exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
+exports.PERGUNTA_VALE_MS = PERGUNTA_VALE_MS;
 exports.PRAZO_DO_ACEITE_MS = PRAZO_DO_ACEITE_MS;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
@@ -9671,6 +9721,7 @@ exports.descricaoComAcrescimo = descricaoComAcrescimo;
 exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
 exports.deveEncerrarSozinho = deveEncerrarSozinho;
+exports.doSetorSemEmpresa = doSetorSemEmpresa;
 exports.documentosParaOClaude = documentosParaOClaude;
 exports.ehFreioDoChip = ehFreioDoChip;
 exports.ehGrupo = ehGrupo;
@@ -9769,6 +9820,7 @@ exports.passagemLida = passagemLida;
 exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
 exports.passoDoOk = passoDoOk;
+exports.passoSemCadastro = passoSemCadastro;
 exports.pausaDoLote = pausaDoLote;
 exports.pedeUmaPessoa = pedeUmaPessoa;
 exports.pedidoDaEquipe = pedidoDaEquipe;
@@ -9796,6 +9848,7 @@ exports.proximoProtocolo = proximoProtocolo;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quandoDoEvento = quandoDoEvento;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
+exports.quemFoiCitado = quemFoiCitado;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
 exports.quemResponde = quemResponde;
 exports.registrosDaPasta = registrosDaPasta;

@@ -30,6 +30,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappComQuem.ts') + ';',
   // o pedido claro de outra pessoa dentro das 4 h de quem respondeu (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappPedidoDePessoa.ts') + ';',
+  // o número sem cadastro: "com quem você trata esse assunto?" (22/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappSemCadastro.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappEnquete.ts') + ';',
   // a base de conhecimento da IA e a Legislação do DP (21/12/2026)

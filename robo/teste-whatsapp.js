@@ -1182,14 +1182,15 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const c = () => db._docs.get('solicitacoesEmail/' + id);
     await Z.receber(Object.assign(texto(DE_FORA, 'oi'), { pushName: 'João' }));
     await new Promise(ok => setTimeout(ok, 20));
-    igual('quem não está no cadastro: o robô não responde, e a conversa vai para o Contábil', [sock.mandadas.length, W.lerConversa(id, c()).empresa, c().codigo, c().esperaDe], [0, 'João', '', ['u1']]);
+    // 22/12/2026: a quem não tem cadastro o robô só pergunta com quem a pessoa trata (antes, nada)
+    igual('quem não está no cadastro: só a pergunta "com quem você trata", e a conversa vai para o Contábil', [sock.mandadas.map(m => m.text), W.lerConversa(id, c()).empresa, c().codigo, c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO], 'João', '', ['u1']]);
     const p = W.pedidoDaEquipe(W.lerConversa(id, c()), 'Oi, João!', { nome: 'Vitor', email: '', uid: 'u1' });
     await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
     await new Promise(ok => setTimeout(ok, 20));
-    igual('a equipe responde a ele pelo nads', [sock.mandadas.length, c().mensagens.length, c().esperaDe], [1, 2, []]);
-    Z.marcarEntrega({ id: 'MSG1' }, { status: 4 });
+    igual('a equipe responde a ele pelo nads', [sock.mandadas.length, c().mensagens.length, c().esperaDe], [2, 3, []]);
+    Z.marcarEntrega({ id: 'MSG2' }, { status: 4 });
     await new Promise(ok => setTimeout(ok, 20));
-    igual('o tique de lida entra na conversa', c().mensagens[1].tique, 'lida');
+    igual('o tique de lida entra na conversa', c().mensagens[2].tique, 'lida');
     let erro = '';
     const estranho = Object.assign({}, p, { para: '5511900001111' });
     await Z.atenderPedido(estranho, await db.collection('solicitacoesEmail').add(estranho), null).catch(e => { erro = e.message; });
@@ -1207,6 +1208,76 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await new Promise(ok => setTimeout(ok, 20));
     const duas = W.lerConversa(id, outro.db._docs.get('solicitacoesEmail/' + id));
     igual('com duas empresas no número, o robô pergunta qual, e a conversa leva o nome da pessoa', [/Padaria Boa[^]*Mercado Bom/.test(outro.sock.mandadas[outro.sock.mandadas.length - 1].text), duas.empresa, duas.outras.map(e => e.codigo)], [true, 'João', ['456']]);
+  }
+
+  // ---------- 6j0d1. sem cadastro: "com quem você trata esse assunto?" (22/12/2026) ----------
+  // o caso real: o celular de teste, sem empresa e com a trava aberta, escreveu "Tinha me pedido alguns extratos" e a IA
+  // respondeu com os documentos que faltavam da empresa de teste
+  {
+    const pronto = () => new Promise(ok => setTimeout(ok, 20));
+    const monta = () => {
+      const k = cenario({ autoatendimento: true, conversas: true, liberado: true, ia: true, iaCuida: true, empresaDeTeste: '123' });
+      k.db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+      k.db._docs.set('usuarios/u5', { nome: 'Ana', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+      k.db._docs.set('usuarios/u6', { nome: 'Bia', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+      return k;
+    };
+    const DE_FORA = '5511977776666';
+    const id = W.idDaConversa(DE_FORA);
+    {
+      const { db, sock } = monta();
+      saidaDoClaude = () => JSON.stringify({ resposta: 'De novembro ainda faltam o extrato bancário e o comprovante.', arquivos: [] });
+      await Z.receber(texto(CELULAR_DO_TESTE, 'Tinha me pedido alguns extratos'));
+      await pronto();
+      igual('o celular de teste sem cadastro, com a trava aberta, não cai na empresa de teste: a IA nem é chamada, só a pergunta',
+        [perguntasAoClaude.length, sock.mandadas.map(m => m.text)], [0, [W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]]);
+      void db;
+    }
+    {
+      const { db, sock } = monta();
+      const c = () => db._docs.get('solicitacoesEmail/' + id);
+      await Z.receber(texto(DE_FORA, 'Tinha me pedido alguns extratos'));
+      await pronto();
+      await Z.receber(texto(DE_FORA, 'é com a Ana do fiscal'));
+      await pronto();
+      igual('a resposta com o nome: a conversa passa para a pessoa, que é avisada ao cliente', [sock.mandadas.map(m => m.text), c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Certo! Já avisei *Ana*, que te responde por aqui.'], ['u5']]);
+      await Z.receber(texto(DE_FORA, 'é sobre a nota de dezembro'));
+      await pronto();
+      igual('daí em diante o robô fica quieto, e a conversa segue com ela', [sock.mandadas.length, c().esperaDe, perguntasAoClaude.length], [2, ['u5'], 0]);
+    }
+    {
+      const { db, sock } = monta();
+      const c = () => db._docs.get('solicitacoesEmail/' + id);
+      await Z.receber(texto(DE_FORA, 'boa tarde'));
+      await pronto();
+      await Z.receber(texto(DE_FORA, 'fiscal'));
+      await pronto();
+      igual('a resposta com o setor: vai para o setor inteiro', [sock.mandadas[1].text, c().esperaDe.slice().sort()], ['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.', ['u5', 'u6']]);
+    }
+    {
+      const { db, sock } = monta();
+      const c = () => db._docs.get('solicitacoesEmail/' + id);
+      await Z.receber(texto(DE_FORA, 'oi'));
+      await pronto();
+      await Z.receber(texto(DE_FORA, 'não sei o nome, é sobre abrir uma empresa'));
+      await pronto();
+      await Z.receber(texto(DE_FORA, 'alguém?'));
+      await pronto();
+      igual('sem nome que o robô conheça: fica com quem cuida dos sem cadastro, e ele não pergunta de novo', [sock.mandadas.map(m => m.text), c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Certo! Avisei a equipe, que te responde por aqui.'], ['u1']]);
+    }
+    {
+      const { db, sock } = monta();
+      const c = () => db._docs.get('solicitacoesEmail/' + id);
+      await Z.receber(texto(DE_FORA, 'Queria falar com o Vitor'));
+      await pronto();
+      igual('quem já chega pedindo a pessoa não recebe a pergunta', [sock.mandadas.map(m => m.text), c().esperaDe], [['Certo! Já avisei *Vitor*, que te responde por aqui.'], ['u1']]);
+    }
+    {
+      const { sock } = monta();
+      await Z.receber(texto(DE_FORA, 'obrigado'));
+      await pronto();
+      igual('o "obrigado" solto de quem não tem cadastro não puxa a pergunta', sock.mandadas.length, 0);
+    }
   }
 
   // ---------- 6j0d2. o caso de 18/12/2026: o contato registrado manda, e o cliente nunca fica sem resposta ----------

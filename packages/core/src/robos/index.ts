@@ -12,6 +12,7 @@ export * from './whatsappPrazoDoAceite';
 export * from './whatsappVisao';
 export * from './whatsappComQuem';
 export * from './whatsappPedidoDePessoa';
+export * from './whatsappSemCadastro';
 export * from './whatsappEnquete';
 export * from './whatsappVariar';
 export * from './whatsappEspera';

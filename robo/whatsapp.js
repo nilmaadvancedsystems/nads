@@ -1452,7 +1452,7 @@ let transcrever = async (buffer, mime) => {
   throw ultimo || new Error('nenhum modelo de transcrição disponível');
 };
 async function atenderAudio(m, r, agora, comPessoa) {
-  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+  const teste = deTeste(r.numero);
   if (!chaves.liberado && !teste) return;
   // só de número de cliente (30/11/2026): o áudio de quem não está no cadastro nem é baixado
   if (!(await empresasDoNumero(r.numero, teste)).length) return;
@@ -2329,7 +2329,7 @@ async function atenderComAIa(p) {
   const ref = st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-'));
   const c = (await ref.get()).data();
   if (!c || c.tipo !== 'whatsapp-conversa') throw new Error('não achei a conversa');
-  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
+  const teste = deTeste(c.numero);
   if (!chaves.liberado && !teste) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
   const empresa = (await empresasDoNumero(c.numero, teste)).find(e => e.codigo === c.codigo);
   if (!empresa) throw new Error('esse número não está mais no cadastro da empresa');
@@ -2356,13 +2356,43 @@ async function atenderComAIa(p) {
   return { status: 'concluido', concluidoEm: agoraIso() };
 }
 
+/**
+ * O número sem cadastro (22/12/2026, core whatsappSemCadastro.ts): pergunta uma vez com quem a pessoa trata e passa a conversa
+ * para quem ela disser; sem nome conhecido, fica com quem já cuida dos sem cadastro (o esperarResposta do receber já marcou).
+ * Grupo, contato registrado pela equipe e conversa desligada: nada, como antes.
+ */
+async function atenderSemCadastro(r, guardada, agora) {
+  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta
+  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || contatoDe(r.numero)) return;
+  const equipe = await equipeDoNads();
+  const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe);
+  if (!passo) return;
+  const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
+  const uids = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
+  if (uids.length) {
+    const id = W.idDaConversa(r.numero);
+    let nome = '';
+    await mudarConversa(id, x => { nome = String(x.nome || x.empresa || ''); return Object.assign({ pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)); });
+    for (const uid of uids) avisarNoCelular(uid, { nome: nome || R.numeroFormatado(r.numero) }, { motivo: 'Número sem cadastro: "' + String(r.texto).slice(0, 160) + '"' }, false);
+    // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
+    if (uids.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
+  }
+  gravarAtendimento(r.numero, conversa);
+  await enviar(r.numero, { text: passo.responder }, true);
+  st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei com quem trata' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
+}
+
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
 async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude respondeu ao cliente
   const sim = simulacao.getStore();
-  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+  // 22/12/2026: com a trava aberta o celular de teste é um número como outro qualquer (deTeste). Aqui ainda valia a lista crua,
+  // e o celular de teste sem cadastro caía na empresa de teste: a IA falou a ele dos extratos que faltavam dela
+  const teste = deTeste(r.numero);
   if (!sim && !chaves.liberado && !teste) return;
   const empresas = sim ? sim.empresas : await empresasDoNumero(r.numero, teste);
   const guardada = lerAtendimento(r.numero);
+  // sem cadastro (22/12/2026): nada de documento, menu ou IA; só a pergunta "com quem você trata esse assunto?"
+  if (!sim && !empresas.length) { await atenderSemCadastro(r, guardada, agora); return; }
   // o "tá", "ok", "obrigado" (30/11/2026): encerra o atendimento uma vez, sem o Claude; os seguintes, nada
   const ok = empresas.length ? W.passoDoOk(guardada, r.texto, agora) : null;
   if (ok) {
