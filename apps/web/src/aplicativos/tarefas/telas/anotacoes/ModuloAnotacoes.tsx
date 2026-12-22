@@ -9,6 +9,7 @@
 import { anotacoes as an } from '@nads/core';
 import { Alerta, Esqueleto, Icone, MenuSuspenso, useRetorno, Vazio, type ItemMenu } from '@nads/ui';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useModuloAnotacoes, type VmDasAnotacoes } from './useModuloAnotacoes';
 import './anotacoes.css';
 
@@ -54,6 +55,8 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
   // o botão direito numa página (21/12/2026, o dono: "botao direito especial"): o menu da página no lugar do do navegador
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [vazio, setVazio] = useState<{ x: number; y: number } | null>(null);
+  const campoDaBusca = useRef<HTMLInputElement>(null);
+  const [naBusca, setNaBusca] = useState<{ x: number; y: number; ini: number; fim: number } | null>(null);
   return (
     <aside className="anot-lista" onContextMenu={e => {
       if ((e.target as HTMLElement).closest('.anot-pagina, input, .popover')) return;
@@ -63,7 +66,11 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
       <div className="anot-lista-topo">
         <label className="anot-busca">
           <Icone nome="search" width={14} height={14} />
-          <input type="text" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar nas anotações"
+          <input ref={campoDaBusca} type="text" value={vm.busca}
+            onContextMenu={e => {
+              const pt = pontoDoClique(e);
+              if (pt) { e.preventDefault(); setNaBusca({ ...pt, ini: e.currentTarget.selectionStart ?? 0, fim: e.currentTarget.selectionEnd ?? 0 }); }
+            }} onChange={e => vm.setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar nas anotações"
             onKeyDown={e => { if (e.key === 'Escape') vm.setBusca(''); }} />
         </label>
         <button type="button" className="anot-nova" onClick={vm.novaPagina} title="Nova página" aria-label="Nova página"><Icone nome="plus" width={16} height={16} /></button>
@@ -83,6 +90,11 @@ function ListaDePaginas({ vm }: { vm: VmDasAnotacoes }) {
         </ul>
       ) : <p className="anot-lista-nada">{vm.busca ? 'Nada encontrado.' : 'Nenhuma página.'}</p>}
       {menu && <MenuDaPaginaNaLista vm={vm} {...menu} fechar={() => setMenu(null)} />}
+      {naBusca && (
+        <MenuNoMouse x={naBusca.x} y={naBusca.y} fechar={() => setNaBusca(null)} rotulo="Opções da busca" className="anot-menu-contexto">
+          <EdicaoDoTexto texto={vm.busca} escrever={t => vm.setBusca(t.replace(/\r?\n/g, ' '))} oQue="a busca" campo={campoDaBusca} ini={naBusca.ini} fim={naBusca.fim} fechar={() => setNaBusca(null)} />
+        </MenuNoMouse>
+      )}
       {vazio && <MenuDoVazioDaLista vm={vm} {...vazio} fechar={() => setVazio(null)} />}
     </aside>
   );
@@ -181,8 +193,8 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const titulo = useRef<HTMLTextAreaElement>(null);
   const folha = useRef<HTMLDivElement>(null);
   const [icones, setIcones] = useState(false);
-  // o botão direito no vazio da página (fora dos blocos): as ações da página
-  const [noMouse, setNoMouse] = useState<{ x: number; y: number } | null>(null);
+  // o botão direito fora dos blocos: as ações da página; no título, com o Recortar, Copiar e Colar dele em cima
+  const [noMouse, setNoMouse] = useState<{ x: number; y: number; titulo?: { ini: number; fim: number } } | null>(null);
   const [copiado, setCopiado] = useState(false);
   // o arrastar pela alça ⋮⋮: qual bloco vai e onde a linha azul aparece
   const [arrasto, setArrasto] = useState<{ de: string; alvo: string; depois: boolean } | null>(null);
@@ -215,12 +227,21 @@ function Pagina({ vm }: { vm: VmDasAnotacoes }) {
   const arrastando = arrasto?.de || '';
   return (
     <section className="anot-folha" onContextMenu={e => {
-      if ((e.target as HTMLElement).closest('.anot-bloco, .popover, textarea, input')) return;
+      const el = e.target as HTMLElement;
+      if (el.closest('.anot-bloco, .popover')) return;
       const pt = pontoDoClique(e);
-      if (pt) { e.preventDefault(); setCopiado(false); setNoMouse(pt); }
+      if (!pt) return;
+      e.preventDefault();
+      setCopiado(false);
+      const t = titulo.current;
+      setNoMouse(t && el === t ? { ...pt, titulo: { ini: t.selectionStart, fim: t.selectionEnd } } : pt);
     }}>
       {noMouse && (
         <MenuNoMouse x={noMouse.x} y={noMouse.y} fechar={() => setNoMouse(null)} rotulo="Opções da página" className="anot-menu-contexto">
+          {noMouse.titulo && (<>
+            <EdicaoDoTexto texto={p.titulo} escrever={t => vm.mudarTitulo(t.replace(/\r?\n/g, ' '))} oQue="o título" campo={titulo} {...noMouse.titulo} fechar={() => setNoMouse(null)} />
+            <hr className="popover-sep" />
+          </>)}
           <button type="button" role="menuitem" className="popover-item" onClick={() => { setNoMouse(null); vm.escreverNoFim(); }}>
             <Icone nome="plus" /><span className="popover-texto">Novo bloco no fim</span>
           </button>
@@ -411,7 +432,10 @@ function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrast
       {barra && <MenuDaBarra vm={vm} barra={barra} />}
       {noMouse && (
         <MenuNoMouse x={noMouse.x} y={noMouse.y} fechar={() => setNoMouse(null)} rotulo="Opções do bloco">
-          {b.tipo !== 'divisor' && <EdicaoDoTexto vm={vm} b={b} campo={campo} ini={noMouse.ini} fim={noMouse.fim} fechar={() => setNoMouse(null)} />}
+          {b.tipo !== 'divisor' && (<>
+            <EdicaoDoTexto texto={b.texto} escrever={(t, pos) => vm.digitar(b.id, t, pos)} oQue="o bloco" campo={campo} ini={noMouse.ini} fim={noMouse.fim} fechar={() => setNoMouse(null)} />
+            <hr className="popover-sep" />
+          </>)}
           <ItensDoBloco vm={vm} b={b} fechar={() => setNoMouse(null)} compacto />
         </MenuNoMouse>
       )}
@@ -419,39 +443,45 @@ function LinhaDoBloco({ vm, b, i, linha, arrastado, comecarArrasto, acabarArrast
   );
 }
 
-/** Recortar, Copiar, Colar e Selecionar tudo do texto do bloco (o que o menu do navegador fazia) */
-function EdicaoDoTexto({ vm, b, campo, ini, fim, fechar }: { vm: VmDasAnotacoes; b: an.Bloco; campo: React.RefObject<HTMLTextAreaElement | null>; ini: number; fim: number; fechar: () => void }) {
-  const marcado = b.texto.slice(ini, fim);
-  const voltarAoCampo = (pos: number) => requestAnimationFrame(() => { const el = campo.current; if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+/** Recortar, Copiar, Colar e Selecionar tudo de um campo: o bloco, o título ou a busca (o que o menu do navegador fazia) */
+function EdicaoDoTexto({ texto, escrever, oQue, campo, ini, fim, fechar }: {
+  texto: string; escrever: (texto: string, cursor: number) => void;
+  /** o nome do campo no rótulo sem nada selecionado ("Copiar o título") */
+  oQue: string; campo: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>; ini: number; fim: number; fechar: () => void;
+}) {
+  const marcado = texto.slice(ini, fim);
+  // o texto novo vai para a tela antes do cursor (senão o navegador joga o cursor no fim)
+  const trocar = (novo: string, pos: number) => {
+    flushSync(() => escrever(novo, pos));
+    const el = campo.current;
+    if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+  };
   const copiar = async (recortar: boolean) => {
     fechar();
-    try { await navigator.clipboard.writeText(marcado || b.texto); } catch { return; }
+    try { await navigator.clipboard.writeText(marcado || texto); } catch { return; }
     if (recortar) {
-      if (marcado) { vm.digitar(b.id, b.texto.slice(0, ini) + b.texto.slice(fim), ini); voltarAoCampo(ini); } else { vm.digitar(b.id, '', 0); voltarAoCampo(0); }
+      if (marcado) trocar(texto.slice(0, ini) + texto.slice(fim), ini); else trocar('', 0);
     }
   };
   const colar = async () => {
     fechar();
-    const t = await navigator.clipboard.readText().catch(() => '');
+    const t = (await navigator.clipboard.readText().catch(() => '')).replace(/\r\n/g, '\n');
     if (!t) return;
-    const novo = b.texto.slice(0, ini) + t + b.texto.slice(fim);
-    vm.digitar(b.id, novo, ini + t.length);
-    voltarAoCampo(ini + t.length);
+    trocar(texto.slice(0, ini) + t + texto.slice(fim), ini + t.length);
   };
   return (<>
-    <button type="button" role="menuitem" className="popover-item" onClick={() => void copiar(true)}>
-      <Icone nome="tesoura" /><span className="popover-texto">{marcado ? 'Recortar' : 'Recortar o bloco'}</span><span className="anot-atalho">Ctrl+X</span>
+    <button type="button" role="menuitem" className="popover-item" disabled={!texto} onClick={() => void copiar(true)}>
+      <Icone nome="tesoura" /><span className="popover-texto">{marcado ? 'Recortar' : 'Recortar ' + oQue}</span><span className="anot-atalho">Ctrl+X</span>
     </button>
-    <button type="button" role="menuitem" className="popover-item" onClick={() => void copiar(false)}>
-      <Icone nome="copiar" /><span className="popover-texto">{marcado ? 'Copiar' : 'Copiar o bloco'}</span><span className="anot-atalho">Ctrl+C</span>
+    <button type="button" role="menuitem" className="popover-item" disabled={!texto} onClick={() => void copiar(false)}>
+      <Icone nome="copiar" /><span className="popover-texto">{marcado ? 'Copiar' : 'Copiar ' + oQue}</span><span className="anot-atalho">Ctrl+C</span>
     </button>
     <button type="button" role="menuitem" className="popover-item" onClick={() => void colar()}>
       <Icone nome="comprovante" /><span className="popover-texto">Colar</span><span className="anot-atalho">Ctrl+V</span>
     </button>
-    <button type="button" role="menuitem" className="popover-item" onClick={() => { fechar(); requestAnimationFrame(() => { campo.current?.focus(); campo.current?.select(); }); }}>
+    <button type="button" role="menuitem" className="popover-item" disabled={!texto} onClick={() => { fechar(); requestAnimationFrame(() => { campo.current?.focus(); campo.current?.select(); }); }}>
       <Icone nome="checklist" /><span className="popover-texto">Selecionar tudo</span><span className="anot-atalho">Ctrl+A</span>
     </button>
-    <hr className="popover-sep" />
   </>);
 }
 

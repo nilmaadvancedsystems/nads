@@ -245,10 +245,10 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
 
   it('o prazo de aceite (21/12/2026): 30 min de expediente avisa o responsável, mais 30 volta; fora do horário o relógio para', () => {
     const br = (iso: string) => Date.parse(iso + '-03:00');
-    // segunda 21/12: 7h30 às 18h; sexta 25/12: 7h30 às 17h30
+    // segunda 21/12: 7h30 às 18h; sexta 18/12: 7h30 às 17h30
     expect(A.msDeExpediente(br('2026-12-21T07:00:00'), br('2026-12-21T08:00:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-21T17:50:00'), br('2026-12-22T07:50:00'))).toBe(30 * 60000);
-    expect(A.msDeExpediente(br('2026-12-25T17:20:00'), br('2026-12-28T07:50:00'))).toBe(30 * 60000);
+    expect(A.msDeExpediente(br('2026-12-18T17:20:00'), br('2026-12-21T07:50:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-26T09:00:00'), br('2026-12-27T18:00:00'))).toBe(0);
     const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000123', 'fiscal', ['u1'], new Date(br('2026-12-21T09:00:00'))), { uid: 'u1', nome: 'Nilma' }, new Date(br('2026-12-21T09:01:00')));
     // passado às 17h50: às 18h10 ainda não (só 10 min de expediente); no dia seguinte às 7h50, sim

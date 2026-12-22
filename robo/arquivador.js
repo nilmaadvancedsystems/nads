@@ -764,6 +764,27 @@ async function iniciar() {
       });
       setInterval(() => { mudanca.tique().catch(err => log('fiscal por mês:', err.message)); }, 10 * 60 * 1000);
     } catch (err) { log('o fiscal por mês não ligou:', err.message); }
+    // os PDFs que ficaram repetidos nas pastas dos clientes (22/12/2026): uma madrugada, para a quarentena (arquivador-repetidos.js)
+    try {
+      const limpeza = require('./arquivador-repetidos').criarLimpezaDaMadrugada({
+        log, painel, ocupado: () => ocupado, ocupar: () => { ocupado = true; }, desocupar: () => { ocupado = false; },
+        controle: require('./pastas-locais').CONTROLE, drive: path.dirname(require('./arquivador-regras').RAIZ_CLIENTES),
+        rodarExecutor: (arq, ate) => require('./arquivador-fiscal-por-mes').rodarExecutorNumProcesso(arq, log, ate, 'duplicados', 'repetidos'),
+      });
+      setInterval(() => { limpeza.tique().catch(err => log('repetidos:', err.message)); }, 10 * 60 * 1000);
+    } catch (err) { log('a limpeza dos repetidos não ligou:', err.message); }
+    // a auditoria da semana (22/12/2026: "nao deixe isso acontecer mais"): repetidos sempre; ano, pasta e nome só com a chave auditoriaCorrige
+    try {
+      const AS = require('./arquivador-auditoria-semanal');
+      const auditoria = AS.criarAuditoriaSemanal({
+        log, painel, ocupado: () => ocupado, ocupar: () => { ocupado = true; }, desocupar: () => { ocupado = false; },
+        controle: require('./pastas-locais').CONTROLE, drive: path.dirname(require('./arquivador-regras').RAIZ_CLIENTES),
+        auditar: (raiz, saida, ate) => AS.auditarNumProcesso(raiz, saida, ate, log),
+        planejarRepetidos: raizes => require('./arquivador-repetidos').planejar(raizes),
+        rodarExecutor: (arq, ate, etapas) => require('./arquivador-fiscal-por-mes').rodarExecutorNumProcesso(arq, log, ate, etapas, 'auditoria da semana'),
+      });
+      setInterval(() => { auditoria.tique().catch(err => log('auditoria da semana:', err.message)); }, 10 * 60 * 1000);
+    } catch (err) { log('a auditoria da semana não ligou:', err.message); }
     // a Central dos robôs (07/11/2026, central.js): os comandos do site robos-nilma para ESTA máquina (lista fechada), o
     // espelho do log de cada robô e o estado da máquina (CPU, memória, disco)
     try {

@@ -256,16 +256,16 @@ function criarMudancaDaMadrugada(o) {
 }
 
 /** O executor de sempre em produção, num processo à parte (o arquivador segue respondendo); devolve { ok, saida, erro }. */
-function rodarExecutorNumProcesso(arqPlano, log, ate) {
+function rodarExecutorNumProcesso(arqPlano, log, ate, etapa = 'pasta', rotulo = 'fiscal por mês') {
   return new Promise(resolve => {
     const { spawn } = require('child_process');
-    const p = spawn(process.execPath, [path.join(__dirname, 'arquivador-correcao.js'), '--plano', arqPlano, '--etapas', 'pasta', '--producao', '--confirmo', '--pelo-arquivador'].concat(Number.isFinite(ate) ? ['--ate', new Date(ate).toISOString()] : []), { cwd: __dirname, windowsHide: true });
+    const p = spawn(process.execPath, [path.join(__dirname, 'arquivador-correcao.js'), '--plano', arqPlano, '--etapas', etapa, '--producao', '--confirmo', '--pelo-arquivador'].concat(Number.isFinite(ate) ? ['--ate', new Date(ate).toISOString()] : []), { cwd: __dirname, windowsHide: true });
     // o arquivador que sai (a atualização, o desligar) leva o executor junto: ele não fica movendo sozinho com o contínuo de volta
     const matar = () => { try { p.kill(); } catch (_) { /* já saiu */ } };
     process.once('exit', matar);
     let out = '', err = '';
     p.stdout.on('data', b => { out += b; });
-    p.stderr.on('data', b => { err += b; if (log) for (const l of String(b).split(/\r?\n/).filter(Boolean)) log('fiscal por mês: ' + l); });
+    p.stderr.on('data', b => { err += b; if (log) for (const l of String(b).split(/\r?\n/).filter(Boolean)) log(rotulo + ': ' + l); });
     p.on('error', e => resolve({ ok: false, erro: e.message }));
     p.on('close', code => {
       process.removeListener('exit', matar);
