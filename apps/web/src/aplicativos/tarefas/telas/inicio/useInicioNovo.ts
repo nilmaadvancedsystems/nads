@@ -12,6 +12,7 @@ import { useAcesso, useAvisos, useTarefasDelegadas, useTesteDoInicio } from '../
 import { encolherAnexo } from '../../dados/encolherAnexo';
 import type { ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useOperador, type Operador } from '../../casca/operador';
+import { useToqueDoLembrete } from '../../casca/relogioDosLembretes';
 import { useAgoraDoExpediente } from '../delegador/useAgoraDoExpediente';
 import { abaDaUrl, ABAS_DO_INICIO, type AbaDoInicio } from './abasDoInicio';
 import { useNivelDoInicio, useReunioesDoInicio } from './useReunioesDoInicio';
@@ -297,6 +298,8 @@ export function useInicioNovo() {
   ].filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
   // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
   // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
+  // redesenha na hora em que um lembrete toca (22/12/2026)
+  useToqueDoLembrete();
   const lembreteLigado = useNovidade('lembrete-do-prazo');
   const lembretes = (lembreteLigado ? d.lembretesQueTocaram(todas, uid, agoraLocal) : [])
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.tarefa.titulo.toLowerCase().includes(q))))

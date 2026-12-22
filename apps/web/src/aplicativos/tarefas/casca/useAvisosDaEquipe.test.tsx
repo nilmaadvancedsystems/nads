@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // O aviso na tela e no computador das cobranças, dos documentos e das reuniões (22/12/2026).
 import { tarefas } from '@nads/core';
-import { cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eventosDasReunioes, eventosDasTarefas, useAvisarUmaVez, type EventoDoAviso } from './useAvisosDaEquipe';
+import { useRelogioDosLembretes, useToqueDoLembrete } from './relogioDosLembretes';
+import { ESPERA_DA_ATUALIZACAO, eventosDasAtualizacoes, eventosDasReunioes, eventosDasTarefas, eventosDosLembretes, MAIOR_ESPERA_DA_ATUALIZACAO, useAvisarAtualizacoes, useAvisarUmaVez, type EventoDoAviso } from './useAvisosDaEquipe';
 
 const { aviso, notificar, abrirTarefa, abrirCentral } = vi.hoisted(() => ({ aviso: vi.fn(), notificar: vi.fn(), abrirTarefa: vi.fn(), abrirCentral: vi.fn() }));
 vi.mock('../dados/repo', () => ({ useReunioes: () => ({}), useTarefasDelegadas: () => ({}) }));
@@ -21,7 +22,7 @@ const tarefa = (o: Partial<tarefas.delegadas.TarefaDelegada> = {}): tarefas.dele
 });
 
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('os eventos', () => {
   const cobranca = d.notaDaCobranca('', 'Vitor', '2026-12-22T12:00:00.000Z');
@@ -73,5 +74,80 @@ describe('avisar uma vez', () => {
     expect(aviso.mock.calls.map(c => c[0].titulo)).toEqual(['2 avisos']);
     notificar.mock.calls[0][3]();
     expect(abrirCentral).toHaveBeenCalled();
+  });
+});
+
+describe('o lembrete do prazo', () => {
+  const comLembrete = tarefa({ criadaPor: CLARA, prazo: '2026-12-22', prazoHora: '15:00', lembreteMin: 30 });
+  it('avisa quem faz, com o prazo; mudou o prazo, é outro; o de semanas atrás não avisa', () => {
+    expect(eventosDosLembretes([comLembrete], 'c', new Date(2026, 11, 22, 14, 29))).toEqual([]);
+    const [e] = eventosDosLembretes([comLembrete], 'c', new Date(2026, 11, 22, 14, 30));
+    expect(e).toMatchObject({ id: 't1|lembrete|2026-12-22T14:30', titulo: 'Prazo chegando', tarefa: 't1' });
+    expect(eventosDosLembretes([comLembrete], 'v', new Date(2026, 11, 22, 14, 30))).toEqual([]);
+    expect(eventosDosLembretes([comLembrete], 'c', new Date(2026, 11, 22, 16, 0))[0].titulo).toBe('Prazo vencido');
+    expect(eventosDosLembretes([comLembrete], 'c', new Date(2027, 0, 10, 9, 0))).toEqual([]);
+  });
+  it('o relógio redesenha sozinho quando o lembrete toca, passa para o próximo e, sem mais nenhum, para', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 14, 20));
+    const lista = [comLembrete, { ...comLembrete, id: 't2', prazoHora: '15:10' }];
+    const sino = renderHook(() => useToqueDoLembrete());
+    const antes = sino.result.current;
+    renderHook(() => useRelogioDosLembretes(lista, 'c'));
+    act(() => { vi.advanceTimersByTime(9 * 60_000); });
+    expect(sino.result.current).toBe(antes);
+    act(() => { vi.advanceTimersByTime(2 * 60_000); });
+    expect(sino.result.current).toBe(antes + 1);
+    act(() => { vi.advanceTimersByTime(10 * 60_000); });
+    expect(sino.result.current).toBe(antes + 2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('as atualizações da tarefa', () => {
+  const nota = (s: number, texto: string, por = 'Clara') => ({ por, em: new Date(AGORA.getTime() + s * 1000).toISOString(), texto });
+  const novidades = (historico: ReturnType<typeof nota>[], id = 't1') => d.novidadesDasTarefas([tarefa({ id, historico })], 'v', 'Vitor', AGORA.toISOString());
+
+  it('diz o que foi feito; várias da mesma tarefa viram uma', () => {
+    expect(eventosDasAtualizacoes(novidades([nota(0, 'Iniciou a tarefa')]))[0].titulo).toBe('Clara iniciou "Conferir"');
+    const juntas = eventosDasAtualizacoes(novidades([nota(0, 'Anexou o arquivo a.pdf'), nota(5, 'Mudou o status de Em andamento para Concluída')]));
+    expect(juntas).toHaveLength(1);
+    expect(juntas[0]).toMatchObject({ titulo: 'Clara concluiu "Conferir"', texto: 'Anexou o arquivo a.pdf' });
+    expect(eventosDasAtualizacoes(novidades([nota(0, 'Iniciou a tarefa'), nota(5, 'Escreveu um parecer', 'Felipe')]))[0].titulo).toBe('2 atualizações em "Conferir"');
+  });
+
+  it('espera a sequência acabar e sai um aviso só, uma vez; a notificação some sozinha', () => {
+    vi.useFakeTimers();
+    const montar = (l: ReturnType<typeof novidades>) => renderHook(({ n }) => useAvisarAtualizacoes('v', true, n), { initialProps: { n: l } });
+    const velha = nota(-60, 'Pausou a tarefa');
+    const { rerender, unmount } = montar(novidades([velha]));
+    act(() => { vi.advanceTimersByTime(MAIOR_ESPERA_DA_ATUALIZACAO); });
+    expect(aviso).not.toHaveBeenCalled();
+    const passos = [velha];
+    for (let i = 0; i < 3; i++) {
+      passos.push(nota(i * 10, 'Anexou o arquivo ' + i + '.pdf'));
+      rerender({ n: novidades([...passos]) });
+      act(() => { vi.advanceTimersByTime(10_000); });
+    }
+    expect(aviso).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(ESPERA_DA_ATUALIZACAO); });
+    expect(aviso.mock.calls.map(c => c[0].titulo)).toEqual(['Clara anexou 3 arquivos em "Conferir"']);
+    expect(notificar.mock.calls[0][4]).toBe(false);
+    unmount();
+    montar(novidades([...passos]));
+    act(() => { vi.advanceTimersByTime(MAIOR_ESPERA_DA_ATUALIZACAO); });
+    expect(aviso).toHaveBeenCalledTimes(1);
+  });
+
+  it('quem não para de mexer não segura o aviso para sempre', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderHook(({ n }) => useAvisarAtualizacoes('v', true, n), { initialProps: { n: novidades([]) } });
+    const passos: ReturnType<typeof nota>[] = [];
+    for (let i = 0; i < 7; i++) {
+      passos.push(nota(i * 20, 'Anexou o arquivo ' + i + '.pdf'));
+      rerender({ n: novidades([...passos]) });
+      act(() => { vi.advanceTimersByTime(20_000); });
+    }
+    expect(aviso).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adiamentoDaCobranca, andamentoDaCobranca, cobrancaAberta, cobrancaAdiadaAte, cobrancasNoSino, cobrancasRecebidas, comCobranca, deveMostrarCobranca, deveResponderCobranca, dicaDaCobranca,
-  historicoDaCobranca, historicoDoAdiamento, lerTarefa, notaDoAdiamento, problemaDoAdiamento, retornosDasCobrancas, retornosNoSino, passoDosDocumentos, textoDoPassoDaCobranca, historicoDaRespostaDaCobranca, notaDaCobranca, notaDaResposta,
+  historicoDaCobranca, historicoDoAdiamento, lerTarefa, notaDoAdiamento, novidadesDasTarefas, problemaDoAdiamento, proximoLembrete, retornosDasCobrancas, retornosNoSino, passoDosDocumentos, textoDoPassoDaCobranca, historicoDaRespostaDaCobranca, notaDaCobranca, notaDaResposta,
   podeCobrar, problemaDaCobranca, problemaDaResposta, TEXTO_DA_COBRANCA, ultimaResposta, type TarefaDelegada,
 } from './delegadas';
 
@@ -160,5 +160,30 @@ describe('o sino (22/12/2026)', () => {
     expect(passoDosDocumentos({ ...t, entrega: 'enviada' })).toEqual({ estado: 'enviada', em: '3' });
     expect(passoDosDocumentos({ ...t, entrega: 'contestada' })).toEqual({ estado: 'contestada', em: '2' });
     expect(passoDosDocumentos(t)).toEqual({ estado: 'pedido', em: t.criadaEm });
+  });
+});
+
+describe('o que vira aviso na tela (22/12/2026)', () => {
+  const agora = '2026-11-14T10:00:00.000Z';
+  const h = (texto: string, por = 'Clara', em = '2026-11-14T09:00:00.000Z') => ({ por, em, texto });
+  const textos = (historico: ReturnType<typeof h>[], uid = 'v', nome = 'Vitor') => novidadesDasTarefas([tarefa({ historico })], uid, nome, agora).map(x => x.nota.texto);
+
+  it('as mudanças dos outros, não as próprias nem as antigas', () => {
+    expect(textos([h('Iniciou a tarefa'), h('Pausou a tarefa', 'Vitor'), h('Escreveu um parecer', 'Clara', '2026-11-01T09:00:00.000Z')])).toEqual(['Iniciou a tarefa']);
+    expect(novidadesDasTarefas([tarefa({ historico: [h('Iniciou a tarefa')] })], 'outro', 'Outro', agora)).toEqual([]);
+  });
+  it('o checklist fica só no sino; o arquivo, o prazo e a observação avisam', () => {
+    expect(textos([h('Marcou 101 Caixa'), h('Desmarcou 101 Caixa'), h('Marcou como feita: 101 Caixa'), h('Incluiu 102 Banco'), h('Tirou 102 Banco')])).toEqual([]);
+    const ficam = ['Tirou o arquivo a.pdf', 'Tirou o prazo 10/12/2026', 'Observou em 101 Caixa: falta o extrato', 'Marcou Felipe na tarefa em conjunto', 'Tirou Felipe da tarefa em conjunto'];
+    expect(textos(ficam.map(x => h(x)))).toEqual(ficam);
+  });
+  it('o que já tem aviso próprio não repete: a cobrança, a tarefa passada para mim e eu entrar no conjunto', () => {
+    expect(textos([h('Cobrou uma atualização de Clara', 'Vitor'), h('Delegou de Ana para Clara', 'Vitor'), h('Marcou Clara na tarefa em conjunto', 'Vitor')], 'c', 'Clara')).toEqual([]);
+  });
+  it('o próximo lembrete é o mais perto pela frente, só das tarefas abertas de quem faz', () => {
+    const l = [tarefa({ prazo: '2026-12-22', prazoHora: '15:00', lembreteMin: 30 }), tarefa({ prazo: '2026-12-22', prazoHora: '16:00', lembreteMin: 30 }), tarefa({ status: 'concluida', prazo: '2026-12-22', prazoHora: '14:40', lembreteMin: 5 })];
+    expect(proximoLembrete(l, 'c', '2026-12-22T14:00')).toBe('2026-12-22T14:30');
+    expect(proximoLembrete(l, 'c', '2026-12-22T14:30')).toBe('2026-12-22T15:30');
+    expect([proximoLembrete(l, 'c', '2026-12-22T15:30'), proximoLembrete(l, 'v', '2026-12-22T14:00')]).toEqual(['', '']);
   });
 });

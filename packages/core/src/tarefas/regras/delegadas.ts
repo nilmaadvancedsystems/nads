@@ -969,6 +969,29 @@ export function atualizacoesDasTarefas(lista: readonly TarefaDelegada[], uid: st
   }).sort((a, b) => b.em.localeCompare(a.em));
 }
 
+/** por quantos dias a atualização ainda vira aviso na tela e no computador (a linha do sino fica mais) */
+export const DIAS_DO_AVISO_DA_ATUALIZACAO = 3;
+// só o sino: marcar, desmarcar, incluir e tirar itens do checklist (sai um a um, enquanto a pessoa trabalha)
+const SO_NO_SINO = /^(Marcou (?!.+ na tarefa em conjunto$)|Desmarcou|Incluiu |Tirou (?!o (arquivo|link|prazo|cliente) |.+ da tarefa em conjunto$))/;
+
+/**
+ * As mudanças das tarefas da pessoa, feitas pelos outros, que viram aviso na tela e no computador (22/12/2026), cada linha do
+ * histórico, a mais nova primeiro. Fica de fora o que já tem aviso próprio: a cobrança, a tarefa nova ou passada para a pessoa e
+ * ela ter entrado na tarefa em conjunto; e o checklist, que fica só no sino.
+ */
+export function novidadesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string): { tarefa: TarefaDelegada; nota: Nota }[] {
+  if (!uid) return [];
+  const desde = new Date(Date.parse(agora) - DIAS_DO_AVISO_DA_ATUALIZACAO * 864e5).toISOString();
+  return lista.flatMap(t => {
+    const pessoas = [t.criadaPor, t.responsavel, ...(t.participantes || [])];
+    if (pedeDocumentos(t) || !pessoas.some(p => p.uid === uid)) return [];
+    const meus = new Set([nome, ...pessoas.filter(p => p.uid === uid).map(p => p.nome)]);
+    const temAviso = (texto: string) => FORA_DAS_ATUALIZACOES.test(texto) || texto.startsWith('Tarefa em conjunto com ')
+      || [...meus].some(n => texto === 'Marcou ' + n + ' na tarefa em conjunto' || (texto.startsWith('Delegou de ') && texto.endsWith(' para ' + n)));
+    return t.historico.filter(h => h.em >= desde && !meus.has(h.por) && !temAviso(h.texto) && !SO_NO_SINO.test(h.texto)).map(nota => ({ tarefa: t, nota }));
+  }).sort((a, b) => b.nota.em.localeCompare(a.nota.em));
+}
+
 /** Uma cobrança que a pessoa recebeu (as Notificações do Início; 16/11/2026): a tarefa, quem cobrou, quando e se ainda espera a resposta. */
 export interface CobrancaRecebida { tarefa: TarefaDelegada; nota: Nota; aberta: boolean }
 
@@ -1029,6 +1052,12 @@ export function horaDoLembrete(t: Pick<TarefaDelegada, 'prazo' | 'prazoHora' | '
   const x = new Date(a, m - 1, d, h, mi - minutosDoLembrete(t.lembreteMin));
   const dois = (n: number) => String(n).padStart(2, '0');
   return x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate()) + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes());
+}
+
+/** Quando toca o próximo lembrete da pessoa (agora e a resposta = 'aaaa-mm-ddThh:mm', hora local), ou '' sem nenhum pela frente. */
+export function proximoLembrete(lista: readonly TarefaDelegada[], uid: string, agora: string): string {
+  if (!uid) return '';
+  return lista.filter(t => t.responsavel.uid === uid && emAberto(t)).map(horaDoLembrete).filter(em => em > agora).sort()[0] || '';
 }
 
 /** Os lembretes que já tocaram para a pessoa (agora = 'aaaa-mm-ddThh:mm', hora local): as tarefas dela ainda abertas. */

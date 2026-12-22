@@ -1,14 +1,16 @@
 // O aviso na tela e a notificação do computador do que antes não avisava (22/12/2026: "quero que tudo que tenha notificacao caia e
 // funcione"): a cobrança da tarefa para quem faz; a resposta e o pedido de mais tempo para quem cobrou; os documentos enviados e os
-// contestados; a reunião nova, remarcada ou cancelada; e a pedida, para quem aprova. Uma vez por acontecimento e nunca para quem fez. Os já avisados ficam neste
+// contestados; a reunião nova, remarcada ou cancelada; a pedida, para quem
+// aprova; o lembrete do prazo; e o que os outros mudaram nas tarefas da pessoa. Uma vez por acontecimento e nunca para quem fez. Os já avisados ficam neste
 // navegador, por pessoa; na primeira vez, os que existem ficam como vistos (como no useCorreioDeTarefas). A linha no sino é a do
 // Início (useInicioNovo); aqui só o que passa na tela.
 import { tarefas } from '@nads/core';
 import { useRetorno, type NomeIcone } from '@nads/ui';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNovidade } from '../../../comum/novidades';
 import { useReunioes, useTarefasDelegadas } from '../dados/repo';
 import { notificar } from './mesa/alertaDaMesa';
+import { agoraLocal, useRelogioDosLembretes } from './relogioDosLembretes';
 import { useNivelDoInicio } from '../telas/inicio/useReunioesDoInicio';
 import { abrirCentralDeNotificacoes, abrirTarefaDaNotificacao } from './mesa/estadoDoPopup';
 
@@ -64,27 +66,92 @@ function avisados(chave: string): string[] | null {
     return Array.isArray(lista) ? lista.map(String) : [];
   } catch { return []; }
 }
-function guardar(chave: string, ids: string[]) {
-  try { localStorage.setItem(chave, JSON.stringify(ids.slice(-300))); } catch { /* avisa de novo na próxima */ }
+function guardar(chave: string, ids: string[], quantos = 300) {
+  try { localStorage.setItem(chave, JSON.stringify(ids.slice(-quantos))); } catch { /* avisa de novo na próxima */ }
 }
 
-/** Avisa uma vez cada evento novo; vários de uma vez saem num aviso só, que abre a central. */
+/** O aviso na tela e a notificação do computador; vários de uma vez saem num só, que abre a central. fica: até a pessoa clicar. */
+function anunciar(assunto: string, aviso: ReturnType<typeof useRetorno>['aviso'], novos: readonly EventoDoAviso[], varios: string, fica = true) {
+  const um = novos.length === 1 ? novos[0] : null;
+  const titulo = um ? um.titulo : novos.length + ' ' + varios;
+  const texto = um ? um.texto : novos.slice(0, 3).map(e => e.titulo).join(' · ') + '. Veja nas Notificações.';
+  aviso({ tom: 'info', icone: um ? um.icone : 'sino', titulo, texto });
+  notificar(um ? um.id : assunto, titulo, texto, () => (um?.tarefa ? abrirTarefaDaNotificacao(um.tarefa) : abrirCentralDeNotificacoes()), fica);
+}
+const chaveDo = (assunto: string, uid: string) => 'nads-' + assunto + '-avisadas:' + uid;
+
+/** Avisa uma vez cada evento novo. */
 export function useAvisarUmaVez(assunto: string, uid: string, carregado: boolean, eventos: readonly EventoDoAviso[], varios: string) {
   const { aviso } = useRetorno();
   const marca = uid && carregado ? uid + ':' + eventos.map(e => e.id).join(',') : '';
   useEffect(() => {
     if (!marca) return;
-    const chave = 'nads-' + assunto + '-avisadas:' + uid;
+    const chave = chaveDo(assunto, uid);
     const ja = avisados(chave);
     if (ja === null) { guardar(chave, eventos.map(e => e.id)); return; }
     const novos = eventos.filter(e => !ja.includes(e.id));
     if (!novos.length) return;
     guardar(chave, [...ja, ...novos.map(e => e.id)]);
-    const um = novos.length === 1 ? novos[0] : null;
-    const titulo = um ? um.titulo : novos.length + ' ' + varios;
-    const texto = um ? um.texto : novos.slice(0, 3).map(e => e.titulo).join(' · ') + '. Veja nas Notificações.';
-    aviso({ tom: 'info', icone: um ? um.icone : 'sino', titulo, texto });
-    notificar(um ? um.id : assunto, titulo, texto, () => (um?.tarefa ? abrirTarefaDaNotificacao(um.tarefa) : abrirCentralDeNotificacoes()));
+    anunciar(assunto, aviso, novos, varios);
+  // os ids (e quem está) dizem tudo
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marca]);
+}
+
+/** Os lembretes do prazo que já tocaram (agora: 'aaaa-mm-ddThh:mm' local); mudou o prazo, é outro lembrete. */
+export function eventosDosLembretes(lista: readonly tarefas.delegadas.TarefaDelegada[], uid: string, agora: Date): EventoDoAviso[] {
+  const local = agoraLocal(agora);
+  const desde = agoraLocal(new Date(agora.getTime() - 7 * 864e5));
+  return d.lembretesQueTocaram(lista, uid, local).filter(x => x.em >= desde).map(({ tarefa: t, em }) => ({
+    id: t.id + '|lembrete|' + em, icone: 'sino' as const, tarefa: t.id,
+    titulo: d.atrasada(t, local.slice(0, 10), local.slice(11)) ? 'Prazo vencido' : 'Prazo chegando',
+    texto: '"' + curto(t.titulo) + '" · O prazo é ' + (d.prazoComHora(t) || d.prazoParaTela(t.prazo)) + '.',
+  }));
+}
+
+type Novidade = ReturnType<typeof d.novidadesDasTarefas>[number];
+const idDaNovidade = (n: Novidade) => n.tarefa.id + '|' + n.nota.em + '|' + n.nota.por;
+
+/** As mudanças juntas, um aviso por tarefa: "Clara concluiu "Folha"" e o resto do que ela fez embaixo. */
+export function eventosDasAtualizacoes(novidades: readonly Novidade[]): EventoDoAviso[] {
+  const porTarefa = new Map<string, Novidade[]>();
+  for (const n of novidades) porTarefa.set(n.tarefa.id, [...(porTarefa.get(n.tarefa.id) || []), n]);
+  return [...porTarefa.values()].map(ns => {
+    const t = ns[0].tarefa, titulo = '"' + curto(t.titulo) + '"';
+    const quem = [...new Set(ns.map(n => n.nota.por))];
+    const textos = [...new Set(ns.map(n => n.nota.texto))];
+    const base = { id: t.id + '|atualizacao', icone: 'checklist' as const, tarefa: t.id };
+    if (quem.length > 1) return { ...base, titulo: ns.length + ' atualizações em ' + titulo, texto: 'De ' + quem.join(', ') + '.' };
+    const f = tarefas.notificacao.fraseDaAtualizacao(textos, t.pareceres, quem[0]);
+    return { ...base, titulo: [quem[0], f.acao, titulo, f.depois].filter(Boolean).join(' '), texto: curto([f.detalhe, ...f.outros].filter(Boolean).join(' · ')) || 'Veja nas Notificações.' };
+  });
+}
+
+/** Quanto a tarefa precisa ficar quieta antes do aviso, e o máximo que ele espera: o que se faz em sequência sai junto. */
+export const ESPERA_DA_ATUALIZACAO = 30_000;
+export const MAIOR_ESPERA_DA_ATUALIZACAO = 120_000;
+
+/** Avisa as mudanças das tarefas, juntas; as que ainda esperam não ficam guardadas: se a aba fechar, saem na próxima. */
+export function useAvisarAtualizacoes(uid: string, carregado: boolean, novidades: readonly Novidade[]) {
+  const { aviso } = useRetorno();
+  const desde = useRef(0);
+  const marca = uid && carregado ? uid + ':' + novidades.map(idDaNovidade).join(',') : '';
+  useEffect(() => {
+    if (!marca) return;
+    const chave = chaveDo('atualizacoes', uid);
+    const naoAvisadas = () => { const ja = new Set(avisados(chave)); return novidades.filter(n => !ja.has(idDaNovidade(n))); };
+    if (avisados(chave) === null) { guardar(chave, [...new Set(novidades.map(idDaNovidade))], 1000); return; }
+    if (!naoAvisadas().length) { desde.current = 0; return; }
+    desde.current ||= Date.now();
+    const timer = window.setTimeout(() => {
+      desde.current = 0;
+      const novas = naoAvisadas();
+      if (!novas.length) return;
+      guardar(chave, [...(avisados(chave) || []), ...new Set(novas.map(idDaNovidade))], 1000);
+      // some sozinha: uma por tarefa, presa na tela até clicar, encheria o canto do computador
+      anunciar('atualizacoes', aviso, eventosDasAtualizacoes(novas), 'tarefas atualizadas', false);
+    }, Math.max(0, Math.min(ESPERA_DA_ATUALIZACAO, desde.current + MAIOR_ESPERA_DA_ATUALIZACAO - Date.now())));
+    return () => window.clearTimeout(timer);
   // os ids (e quem está) dizem tudo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marca]);
@@ -103,4 +170,18 @@ export function useAvisoDasReunioes() {
   const aprova = r.papelPeloNivel(useNivelDoInicio()) === 'aprova';
   const { carregadas, reunioes } = useReunioes().lista();
   useAvisarUmaVez('reunioes', eu?.uid || '', carregadas, eu ? eventosDasReunioes(reunioes, eu, new Date(), aprova) : [], 'avisos de reuniões');
+}
+
+/** O lembrete do prazo na hora em que toca (com o relógio dele) e o que os outros fizeram nas tarefas da pessoa. */
+export function useAvisoDosLembretesEAtualizacoes() {
+  const repo = useTarefasDelegadas();
+  const comLembrete = useNovidade('lembrete-do-prazo');
+  const comAtualizacao = useNovidade('atualizacao-da-tarefa');
+  const eu = repo.eu();
+  const uid = eu?.uid || '';
+  const { carregadas, tarefas: lista } = repo.lista();
+  useRelogioDosLembretes(lista, comLembrete ? uid : '');
+  const agora = new Date();
+  useAvisarUmaVez('lembretes', uid, carregadas, comLembrete ? eventosDosLembretes(lista, uid, agora) : [], 'lembretes de prazo');
+  useAvisarAtualizacoes(uid, carregadas, comAtualizacao ? d.novidadesDasTarefas(lista, uid, eu?.nome || '', agora.toISOString()) : []);
 }

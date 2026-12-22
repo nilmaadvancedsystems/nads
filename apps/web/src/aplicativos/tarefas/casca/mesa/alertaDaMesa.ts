@@ -151,12 +151,12 @@ export function pararDePiscar(dono = 'mesa'): void {
 
 const notificacoes = new Map<string, Notification>();
 
-/** A notificação do sistema (só com a permissão; o tag troca a anterior da mesma chamada). */
-export function notificar(tag: string, titulo: string, texto: string, aoClicar: () => void): void {
+/** A notificação do sistema (só com a permissão; o tag troca a anterior da mesma chamada). fica: até clicar; sem isso, some sozinha. */
+export function notificar(tag: string, titulo: string, texto: string, aoClicar: () => void, fica = true): void {
   try {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     notificacoes.get(tag)?.close();
-    const n = new Notification(titulo, { body: texto, tag: 'nads-mesa-' + tag, requireInteraction: true, silent: false });
+    const n = new Notification(titulo, { body: texto, tag: 'nads-mesa-' + tag, requireInteraction: fica, silent: false });
     n.onclick = () => { window.focus(); aoClicar(); n.close(); };
     notificacoes.set(tag, n);
   } catch { /* o navegador não deixou: ficam o som e a aba */ }
