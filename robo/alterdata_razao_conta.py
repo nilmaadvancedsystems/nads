@@ -1764,8 +1764,8 @@ def refazer_f7(h):
     clique('F7')
     keyboard.send_keys('{F7}')
     limite = time.time() + 40
-    quieto = time.time()
-    while time.time() < limite and time.time() - quieto < 5:
+    quieto, respondeu = time.time(), False
+    while time.time() < limite and time.time() - quieto < (2 if respondeu else 5):
         time.sleep(.6)
         for m in mensagens():
             quieto = time.time()
@@ -1775,31 +1775,34 @@ def refazer_f7(h):
             if not b:
                 falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
-            time.sleep(.8)
+            respondeu = True
+            time.sleep(.5)
+            quieto = time.time()
     esperar_contabil_livre('gravar o F7 em todas', 120)
     atualizar_consulta(h)
     time.sleep(1.5)
     desmarcar_todas(h)
     feitos, falhas = 0, []
+    # 22/12/2026, o Vitor: "ele tá indo e voltando demais": a pesquisa zera uma vez só; entre uma nota e outra o pesquisar troca o
+    # texto direto (a troca grava o F6 da anterior, como no conciliar_linhas), sem recarregar a grade inteira a cada nota
+    esperar_contabil_livre('recarregar a consulta', 60)
+    limpar_pesquisa(h)
     for it in LANC.get('abertas') or []:
         vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
         n = int(it.get('linha') or 1)
         busca = it.get('pesquisa') or com_milhar(vl)
         rotulo = data + ' ' + lado + ' ' + vl + (' ("' + busca + '")' if it.get('pesquisa') else '') + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
-        esperar_contabil_livre('recarregar a consulta', 60)
-        limpar_pesquisa(h)
         pesquisar(h, busca)
-        esperar_contabil_livre('filtrar a pesquisa', 30)
-        time.sleep(1)
+        time.sleep(.3)
         avisos = [texto_da_mensagem(m) for m in mensagens()]
         if avisos:
             for m in mensagens():
                 responder_nao(m)
             falhas.append(rotulo + ': o Contábil avisou na pesquisa (' + ' / '.join(avisos)[:120] + ')')
             continue
-        tecla_na_linha(h, n, 'F6 em ' + rotulo, 'F6')
+        tecla_na_linha(h, n, rotulo, 'F6')
         feitos += 1
-        time.sleep(.8)
+        time.sleep(.2)
     esperar_contabil_livre('gravar o último F6', 60)
     limpar_pesquisa(h)
     esperar_contabil_livre('zerar a pesquisa', 30)
