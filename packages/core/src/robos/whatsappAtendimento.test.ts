@@ -1150,5 +1150,6 @@ describe('o que os agentes do simulador acharam (21/12/2026)', () => {
     expect(p).toContain('21/12/2026');
     expect(p).toContain('Horário do escritório: seg. a qui.');
     expect(p).toContain(W.REGRAS_DA_CONVERSA);
+    expect(p).toContain('Quer que a gente recalcule? Se sim, para qual data?'); // 22/12/2026: a guia vencida
   });
 });
