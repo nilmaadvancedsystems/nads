@@ -105,6 +105,30 @@ export const QUEM_USA_O_WHATSAPP: readonly string[] = ['Gustavo.S'];
 export const usaOWhatsapp = (nome: string | null | undefined, nivel?: string | null): boolean =>
   nivelDeDiretor(nivel) || (!!chave(nome) && QUEM_USA_O_WHATSAPP.some(n => chave(n) === chave(nome)));
 
+/**
+ * O Nadszap está aberto para a equipe toda? Fechado em 22/12/2026 às 17h ("desativa pra quem não é diretor"). Anda junto com a
+ * chave `whatsapp` do site (apps/web/src/comum/novidades.ts; o novidades.test.ts confere): ao abrir de novo, mudar as duas e
+ * atualizar o robô da nuvem.
+ */
+export const NADSZAP_PARA_A_EQUIPE: boolean = false;
+
+/**
+ * Com o Nadszap fechado, a conversa só vai para quem consegue abri-la (22/12/2026: a Sona dizia "Felipe vai te responder", e o
+ * Felipe não via mais a conversa). Fica quem já vê; se ninguém da lista vê, quem vê e é do setor (o de quem estava, sem um
+ * dito); sem ninguém do setor, todos os que veem. O uid que não é da equipe (PELO_CELULAR) fica como está.
+ */
+export function quemVeONadszap(equipe: readonly PessoaDaEquipe[], uids: readonly string[], setor?: SetorQueResponde | null): string[] {
+  const veem = equipe.filter(p => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === 'string' ? p.nivel : null));
+  if (!uids.length || !veem.length) return [...uids];
+  const ficam = uids.filter(u => veem.some(p => p.uid === u) || !equipe.some(p => p.uid === u));
+  if (ficam.length) return ficam;
+  const antes = equipe.find(p => p.uid === uids[0]);
+  const s = setor || SETORES.find(x => antes?.departamento === x) || SETORES.find(x => !!antes && doSetor(antes, x));
+  const doDepartamento = veem.filter(p => !!s && p.departamento === s);
+  const daRole = veem.filter(p => !!s && doSetor(p, s));
+  return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map(p => p.uid);
+}
+
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
 

@@ -1239,6 +1239,60 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('com duas empresas no número, o robô pergunta qual, e a conversa leva o nome da pessoa', [/Padaria Boa[^]*Mercado Bom/.test(outro.sock.mandadas[outro.sock.mandadas.length - 1].text), duas.empresa, duas.outras.map(e => e.codigo)], [true, 'João', ['456']]);
   }
 
+  // ---------- 6j0d0. o Nadszap só dos Diretores (22/12/2026, "desativa pra quem não é diretor") ----------
+  // o caso real: "Felipe vai te responder por aqui", e o Felipe não via mais a conversa
+  {
+    const pausa = () => new Promise(ok => setTimeout(ok, 30));
+    const monta = chaves => {
+      const k = cenario({ autoatendimento: true, conversas: true, liberado: true, ...chaves }, { nadszapFechado: true });
+      k.db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+      const pessoa = (uid, nome, departamento, nivel) => k.db._docs.set('usuarios/' + uid, { nome, departamento, nivel, roles: ['staff', departamento].filter(Boolean) });
+      pessoa('u1', 'Felipe', 'contabil', 'pleno'); pessoa('u2', 'Nilma', 'fiscal', 'dono'); pessoa('u3', 'Vitor', 'contabil', 'diretor');
+      pessoa('u4', 'Savio', 'dp', 'diretor'); pessoa('u5', 'Heverton', 'fiscal', 'senior'); pessoa('u6', 'Gustavo.S', '', 'diretor');
+      k.db._docs.set('cadastro/k1', { codigo: 123, responsaveis: { contabil: 'Felipe', fiscal: 'Heverton' } });
+      return k;
+    };
+    {
+      const { db, sock } = monta();
+      const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE));
+      const at = () => W.lerAtendimento(doc().atendimento);
+      await Z.receber(texto(CLIENTE_FONE, 'quero falar com o contábil'));
+      await pausa();
+      igual('o responsável da empresa não vê o Nadszap: o protocolo abre com o Diretor do setor', [at().setor, at().responsaveis, doc().esperaDe], ['contabil', ['u3'], ['u3']]);
+      verdade('o cliente lê o nome de quem vai mesmo responder', /Vitor/.test(sock.mandadas.slice(-1)[0].text) && !sock.mandadas.some(x => /Felipe/.test(x.text)));
+      // o protocolo que já estava com quem não vê (aberto antes de fechar): o texto novo passa para quem vê
+      db._docs.set('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE), { ...doc(), esperaDe: ['u1'], atendimento: { ...doc().atendimento, responsaveis: ['u1'] } });
+      await Z.receber(texto(CLIENTE_FONE, 'e aí, alguma novidade?'));
+      await pausa();
+      igual('a conversa parada em quem não vê passa para quem vê', doc().esperaDe, ['u3']);
+    }
+    {
+      const { db, sock } = monta();
+      const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE));
+      const oi = W.pedidoDaEquipe(W.conversaNova({ numero: CLIENTE_FONE, empresa: 'Padaria Boa', codigo: '123' }), 'oi', { nome: 'Vitor', email: '', uid: 'u3' });
+      await Z.atenderPedido(oi, await db.collection('solicitacoesEmail').add(oi), null);
+      await pausa();
+      const antes = sock.mandadas.length;
+      await Z.receber(texto(CLIENTE_FONE, 'quero falar com o Heverton'));
+      await pausa();
+      const a = W.lerAtendimento(doc().atendimento);
+      igual('pediu pelo nome quem não vê: vai para o setor dele, sem prometer o nome', [sock.mandadas.slice(antes).map(x => x.text), a.setor, a.responsaveis, doc().esperaDe],
+        [['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.'], 'fiscal', ['u2'], ['u2']]);
+    }
+    for (const [caso, frase, resposta, quem] of [
+      ['pelo nome', 'Queria falar com o Felipe', 'Certo! Já avisei a equipe, que te responde por aqui.', ['u3']],
+      ['pelo nome de quem vê', 'Queria falar com o Savio', 'Certo! Já avisei *Savio*, que te responde por aqui.', ['u4']],
+      ['pelo assunto', 'é sobre uma guia', 'Certo! Já avisei a equipe, que te responde por aqui.', ['u2']],
+      ['sem assunto', 'oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, ['u2', 'u3', 'u4', 'u6']],
+    ]) {
+      const { db, sock } = monta();
+      await Z.receber(texto('5511977776666', frase));
+      await pausa();
+      const c = db._docs.get('solicitacoesEmail/' + W.idDaConversa('5511977776666'));
+      igual('sem cadastro, ' + caso + ': só quem vê o Nadszap recebe', [sock.mandadas.slice(-1)[0].text, c.esperaDe.slice().sort()], [resposta, quem]);
+    }
+  }
+
   // ---------- 6j0d1. sem cadastro: "qual assunto você gostaria de tratar?" (22/12/2026) ----------
   // o caso real: o celular de teste, sem empresa e com a trava aberta, escreveu "Tinha me pedido alguns extratos" e a IA
   // respondeu com os documentos que faltavam da empresa de teste
@@ -1324,14 +1378,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('zerado, o "oi" recebe a pergunta de novo, e as mensagens de antes continuam na conversa', [antes, sock.mandadas[sock.mandadas.length - 1].text, c().mensagens.length > 3], [1, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, true]);
       // o Reiniciar da conversa (só o número de teste do Vitor): some tudo; a de cliente é recusada
       let recusou = '';
-      const dono = require('../packages/core/src/robos/robosDePc.json')[0].uid;
+      const pcs = require('../packages/core/src/robos/robosDePc.json'), dono = pcs.find(x => x.maquina === 'pc-vitor').uid;
       await Z.atenderAcao({ acao: 'zerar', conversa: id, criadoPorUid: dono }).catch(e => { recusou = e.message; });
       igual('reiniciar: a conversa de um cliente não se apaga', [recusou, !!c()], ['só a conversa do número de teste reinicia', true]);
       const idV = W.idDaConversa(W.NUMERO_QUE_REINICIA), v = () => db._docs.get('solicitacoesEmail/' + idV);
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'é sobre uma guia'));
       await pronto();
       const tinha = v().mensagens.length;
-      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: 'u5' }).catch(e => { recusou = e.message; });
+      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: pcs.find(x => x.uid !== dono).uid }).catch(e => { recusou = e.message; });
       igual('reiniciar: outra pessoa da equipe não apaga', [recusou, !!v()], ['só o dono do teste reinicia', true]);
       // a conversa foi para o Fiscal: o dono reinicia mesmo sem ela na lista dele
       await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: dono });
@@ -1339,6 +1393,23 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'oi'));
       await pronto();
       igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => m.texto), ['oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+    }
+    {
+      // o celular de teste do Vitor (22/12/2026, "coloca o usuário Vitor Dias para chegar pra mim toda vez"): registrado como contato
+      // sem empresa, a Sona responde mesmo assim, e qualquer assunto chega só a ele
+      const dono = require('../packages/core/src/robos/robosDePc.json').find(x => x.maquina === 'pc-vitor').uid;
+      const N = W.NUMERO_QUE_REINICIA, v = d => d._docs.get('solicitacoesEmail/' + W.idDaConversa(N));
+      for (const [assunto, resposta] of [['é sobre uma guia', 'Certo! Já avisei a equipe, que te responde por aqui.'], ['não sei explicar direito', 'Certo! Já avisei a equipe, que te responde por aqui.']]) {
+        const outro = monta();
+        outro.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
+        Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: N, nome: 'Vitor Dias', empresas: [] }] });
+        await Z.receber(texto(N, 'Ola'));
+        await pronto();
+        igual('o celular de teste registrado: a Sona pergunta o assunto, e a conversa já é do dono', [outro.sock.mandadas.map(m => m.text), v(outro.db).esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO], [dono]]);
+        await Z.receber(texto(N, assunto));
+        await pronto();
+        igual('e "' + assunto + '" também chega só ao dono', [outro.sock.mandadas[1].text, v(outro.db).esperaDe], [resposta, [dono]]);
+      }
     }
   }
 

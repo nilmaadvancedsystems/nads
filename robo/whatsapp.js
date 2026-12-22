@@ -43,7 +43,13 @@ let ARQUIVO_DO_RASTREIO = path.join(__dirname, 'whatsapp-rastreio.json');
 /** a quem o robô mandou: número → { caminho do pedido, em, n (respostas já guardadas) } */
 let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 /** a conversa do autoatendimento: número → ConversaDoAtendimento */
-const ROBOS_DE_PC = require('../packages/core/src/robos/robosDePc.json');   // a conta que reinicia o próprio teste
+// o dono do celular de teste (22/12/2026): só ele reinicia, e o que chega desse número é sempre dele ("chegar pra mim toda vez")
+const DONO_DO_TESTE = require('../packages/core/src/robos/robosDePc.json').find(r => r.maquina === W.MAQUINA_DO_TESTE).uid;
+const ehODoTeste = numero => W.mesmoNumero(String(numero || ''), W.NUMERO_QUE_REINICIA);
+// com o Nadszap fechado para a equipe (22/12/2026, core quemVeONadszap), a conversa só vai para quem consegue abri-la
+let nadszapParaAEquipe = W.NADSZAP_PARA_A_EQUIPE;
+const quemVe = async (uids, setor) => (nadszapParaAEquipe || !uids.length ? uids : W.quemVeONadszap(await equipeDoNads(), uids, setor));
+const quemCuida = async (numero, uids, setor) => (ehODoTeste(numero) && (await equipeDoNads()).some(p => p.uid === DONO_DO_TESTE && p.ativo !== false) ? [DONO_DO_TESTE] : quemVe(uids, setor));
 let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
 /** o último pedido de zerar já feito (22/12/2026): com o robô reiniciado, o mesmo pedido não zera de novo */
 let ARQUIVO_DO_ZERADO = path.join(__dirname, 'whatsapp-zerado.json');
@@ -1332,7 +1338,7 @@ async function atenderAcao(p) {
   if (p.acao === 'zerar') {   // 22/12/2026: o Reiniciar do teste do Vitor; nunca a conversa de um cliente, e só ele
     if (!st) throw naoLigado();
     if (String(p.conversa) !== W.idDaConversa(W.NUMERO_QUE_REINICIA)) throw new Error('só a conversa do número de teste reinicia');
-    if (!ROBOS_DE_PC.some(r => r.uid === String(p.criadoPorUid || ''))) throw new Error('só o dono do teste reinicia');
+    if (String(p.criadoPorUid || '') !== DONO_DO_TESTE) throw new Error('só o dono do teste reinicia');
     await esquecerONumero(W.NUMERO_QUE_REINICIA, true);
     return { status: 'concluido', concluidoEm: agoraIso() };
   }
@@ -1484,7 +1490,10 @@ function esperarResposta(r, motivo, opcoes = {}) {
   const vai = filaDaConversa.then(async () => {
     const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero));
     const c = (await ref.get()).data();
-    if (!c || (Array.isArray(c.esperaDe) && c.esperaDe.length)) return;
+    if (!c) return;
+    // já espera alguém: nada muda, a não ser que ninguém dali veja mais o Nadszap (22/12/2026)
+    const espera = Array.isArray(c.esperaDe) ? c.esperaDe.map(String) : [];
+    if (espera.length && (await quemVe(espera)).some(u => espera.includes(u))) return;
     // a última coisa que foi a este número diz o setor; se foi uma resposta da equipe, continua com quem respondeu
     const caminho = W.pedidoRespondido(conversas, r.numero, Date.now());
     const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
@@ -1500,6 +1509,7 @@ function esperarResposta(r, motivo, opcoes = {}) {
       const setor = freq ? freq.setor : W.setorQueResponde(ultimo.origem);
       uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
     }
+    uids = await quemCuida(r.numero, uids, aberto && aberto.status === 'aberto' ? aberto.setor : null);
     if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
     await ref.update({ ...W.espera(uids), pessoas: W.pessoasDaConversa(c.pessoas, uids) });
     if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
@@ -1730,7 +1740,7 @@ async function novoProtocolo() {
 /** Quem recebe o atendimento do setor na empresa (o responsável do cadastro; sem ele, o setor inteiro). */
 async function quemRecebe(codigo, setor) {
   const [cad] = await cadastrosDoCodigo(st.db, codigo, 1);
-  return W.quemRecebeOAtendimento(await equipeDoNads(), setor, cad ? (cad.responsaveis || {})[setor] : '');
+  return quemVe(W.quemRecebeOAtendimento(await equipeDoNads(), setor, cad ? (cad.responsaveis || {})[setor] : ''), setor);
 }
 
 /** Os nomes de quem cuida, para o cliente (até 2; o setor inteiro fica "a equipe"). */
@@ -1765,6 +1775,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   const s = W.ehSetor(setor) ? setor : atual && atual.status === 'aberto' ? atual.setor : await setorDeduzido(r.numero).catch(() => 'contabil');
   const agora = new Date();
   const fora = W.foraDoHorario(agora.getTime());
+  pessoas = await quemCuida(r.numero, pessoas, s);
   const quem = async () => (pessoas.length ? pessoas.slice() : quemRecebe(e.codigo, s));
   // quem cuida já é quem o cliente pediu?
   const comQuemPediu = a => !pessoas.length || (a.responsaveis.length > 0 && a.responsaveis.every(u => pessoas.includes(u)));
@@ -1772,7 +1783,8 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   let texto;
   if (atual && atual.status === 'aberto' && atual.setor === s && comQuemPediu(atual)) {
     // o mesmo setor de novo: continua com quem já cuida (pode ter sido passado a uma pessoa)
-    atendimento = atual.responsaveis.length ? atual : Object.assign({}, atual, { responsaveis: await quem() });
+    const seguem = await quemVe(atual.responsaveis, s);
+    atendimento = seguem.length ? (seguem === atual.responsaveis ? atual : Object.assign({}, atual, { responsaveis: seguem })) : Object.assign({}, atual, { responsaveis: await quem() });
     texto = W.textoDoProtocoloAberto({ protocolo: atual.protocolo, setor: s, nomes: await nomesDe(atendimento.responsaveis), fora, jaAberto: true });
   } else if (atual && atual.status === 'aberto') {
     const uids = await quem();
@@ -1841,7 +1853,7 @@ async function mudarOAtendimento(p, c) {
       if (!u) throw new Error('não achei essa pessoa na equipe');
       uids = [u.uid];
       dono = { uid: u.uid, nome: String(u.nome || '') };
-    } else uids = W.filaDoSetor(equipe, p.setor);
+    } else uids = await quemVe(W.filaDoSetor(equipe, p.setor), p.setor);
     if (!uids.length) throw new Error('ninguém na equipe para receber');
     // o mesmo setor e as mesmas pessoas não é transferência (nada gravado, nada ao cliente)
     if (!W.transferenciaMuda(a, p.setor, uids)) { st.log('whatsapp: protocolo ' + a.protocolo + ' já está com quem foi escolhido'); return; }
@@ -1948,7 +1960,7 @@ async function redirecionarAConversa(p, c) {
     const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
     if (!u) throw new Error('não achei essa pessoa na equipe');
     uids = [u.uid];
-  } else uids = W.filaDoSetor(equipe, p.setor);
+  } else uids = await quemVe(W.filaDoSetor(equipe, p.setor), p.setor);
   if (!uids.length) throw new Error('ninguém na equipe para receber');
   const marca = W.lerRedirecionada({ por, porUid: String(p.criadoPorUid || ''), para: uids, nota: String(p.nota || '').trim(), em: agoraIso(), setor: p.setor });
   await mudarConversa(id, x => Object.assign({ redirecionada: marca, pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)));
@@ -2211,8 +2223,11 @@ async function falarComOSetor(acao, r) {
  */
 async function pedidoNaJanela(r, pessoa, agora) {
   const equipe = await equipeDoNads();
-  const pedido = W.pedidoDePessoaOuSetor(r.texto, equipe);
-  if (!pedido) return '';
+  const pedidoDoCliente = W.pedidoDePessoaOuSetor(r.texto, equipe);
+  if (!pedidoDoCliente) return '';
+  // pediu quem não vê o Nadszap (22/12/2026): vai para o setor da pessoa, sem dizer que ela vai responder; a nota guarda o nome
+  const setorDeQuemPediu = pedidoDoCliente.uid && !(await quemVe([pedidoDoCliente.uid])).includes(pedidoDoCliente.uid) ? W.setorDaPessoa(equipe.find(p => p.uid === pedidoDoCliente.uid)) : null;
+  const pedido = setorDeQuemPediu ? { setor: setorDeQuemPediu } : pedidoDoCliente;
   const id = W.idDaConversa(r.numero);
   const doc = (await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {};
   const empresas = await empresasDoNumero(r.numero, deTeste(r.numero));
@@ -2225,11 +2240,11 @@ async function pedidoNaJanela(r, pessoa, agora) {
     await enviar(r.numero, { text: texto }, true);
     return 'mesmo';
   }
-  const nota = W.notaDoPedido(pedido);
+  const nota = W.notaDoPedido(pedidoDoCliente);
   const pedida = pedido.uid ? equipe.find(p => p.uid === pedido.uid) : null;
   const aberto = W.lerAtendimento(doc.atendimento);
   const s = pedido.setor || W.setorDaPessoa(pedida) || (aberto && aberto.status === 'aberto' ? aberto.setor : undefined);
-  const uids = pedido.uid ? [pedido.uid] : await quemRecebe(e.codigo, s);
+  const uids = await quemCuida(r.numero, pedido.uid ? [pedido.uid] : await quemRecebe(e.codigo, s), s);
   if (!uids.length) return '';
   if (aberto && aberto.status === 'aberto') {
     // a transferência da tela, feita pelo cliente: quem foi pedido já é o dono; o setor, a fila (quem cuida da empresa nele)
@@ -2531,23 +2546,27 @@ async function atenderComAIa(p) {
  * Grupo, contato registrado pela equipe e conversa desligada: nada, como antes.
  */
 async function atenderSemCadastro(r, guardada, agora) {
-  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta
-  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || contatoDe(r.numero)) return;
+  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta (menos o celular de teste, registrado com o nome do dono)
+  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || (contatoDe(r.numero) && !ehODoTeste(r.numero))) return;
   const equipe = await equipeDoNads();
   const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe);
   if (!passo) return;
   const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
-  const uids = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
+  const pedidos = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
+  const doAssunto = await quemVe(pedidos, passo.alvo && passo.alvo.setor);
+  // pediu quem não vê o Nadszap: a resposta não promete o nome dela
+  const responder = passo.alvo && passo.alvo.nome && !doAssunto.some(u => pedidos.includes(u)) ? W.avisei(null) : passo.responder;
+  const uids = passo.alvo ? await quemCuida(r.numero, doAssunto) : [];
   if (uids.length) {
     const id = W.idDaConversa(r.numero);
     let nome = '';
     await mudarConversa(id, x => { nome = String(x.nome || x.empresa || ''); return Object.assign({ pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)); });
     for (const uid of uids) avisarNoCelular(uid, { nome: nome || R.numeroFormatado(r.numero) }, { motivo: 'Número sem cadastro: "' + String(r.texto).slice(0, 160) + '"' }, false);
     // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
-    if (uids.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
+    if (doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   }
   gravarAtendimento(r.numero, conversa);
-  await enviar(r.numero, { text: passo.responder }, true);
+  await enviar(r.numero, { text: responder }, true);
   st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei o assunto' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 
@@ -2893,7 +2912,7 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste, saberDoTeste, legislacaoDoTeste }) {
+function prepararParaOTeste({ nadszapFechado, db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste, saberDoTeste, legislacaoDoTeste }) {
   ultimoNome.clear();
   // a base de conhecimento (21/12/2026): sem nada, o rascunho do core (só a carta de balanço aprovada) e a legislação do core
   saber = W.lerSaber(saberDoTeste || null);
@@ -2904,6 +2923,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   if (fotoFalsa) baixarFoto = fotoFalsa;
   if (guardarFalso) guardarPorMeiaHora = guardarFalso;
   equipeLida = { em: 0, lista: [] };
+  nadszapParaAEquipe = nadszapFechado !== true;   // os testes de antes valem com a equipe toda vendo
   esperaDoCelular = 1;
   ESPERA_DA_QUEDA_MS = 30; clearTimeout(esperaDaQueda); esperaDaQueda = null;
   if (midiaFalsa) baixarMidia = midiaFalsa;
