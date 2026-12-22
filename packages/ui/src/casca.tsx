@@ -249,7 +249,11 @@ export function Casca(p: {
 
   // a altura do cabeçalho (muda no celular): a barra lateral vai dele até o fim da tela
   useLayoutEffect(() => {
-    const ajustar = () => { if (cabecalho.current) document.documentElement.style.setProperty('--hdr-h', cabecalho.current.offsetHeight + 'px'); };
+    // no #app desta tela, e só quando mudou: escrever no html refazia os estilos da página inteira a cada troca de aba (22/12/2026)
+    const ajustar = () => {
+      const el = cabecalho.current, h = el?.offsetHeight + 'px', dono = (el?.closest<HTMLElement>('#app') ?? document.documentElement).style;
+      if (el?.offsetHeight && dono.getPropertyValue('--hdr-h') !== h) dono.setProperty('--hdr-h', h);
+    };
     ajustar();
     // muda também quando chegam as abas de uma ferramenta (a Conferência dentro da etapa)
     const obs = typeof ResizeObserver !== 'undefined' && cabecalho.current ? new ResizeObserver(ajustar) : null;

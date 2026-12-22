@@ -57,7 +57,7 @@ function mudarTopo(t) { clearTimeout(relogioDoTopo); topo = t; arrumarNads(); mu
  */
 const LEVE = '.gh-header::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--header-bg)!important;}'
   + '.natal-neve,.natal-treno{display:none!important;}'
-  + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.gh-header,.main,.drawer) :has(> [class*="natal-"])::before,:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
+  + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
 const NAVEGAR = {
   voltar: w => w.navigationHistory.goBack(), avancar: w => w.navigationHistory.goForward(),
   recarregar: w => { if (semInternet || !nosso(w.getURL())) void w.loadURL(INICIO).catch(() => {}); else w.reload(); },

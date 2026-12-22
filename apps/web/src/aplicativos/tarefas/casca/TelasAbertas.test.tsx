@@ -68,3 +68,22 @@ it('a janela solta no body de uma aba escondida fica marcada (não trava a rolag
   await act(async () => { fireEvent.click(screen.getByText('menu Fiscal em drive')); });
   expect(marcada()).toBe(false);
 });
+
+it('no aplicativo do Windows: a aba escondida fica pronta (sem display:none), com os efeitos desligados, e volta como estava (22/12/2026)', async () => {
+  vi.stubGlobal('nadszapApp', { topo: vi.fn() });
+  const roteador = createMemoryRouter([{
+    path: '/tarefas', element: <OperadorProvider daConta={{ operador: op, sair: () => {} }}><TelasAbertas /></OperadorProvider>,
+    children: [{ path: 'fiscal/:p', element: <Tela nome="fiscal" /> }, { path: 'drive/:p', element: <Tela nome="drive" /> }],
+  }], { initialEntries: ['/tarefas/fiscal/reinf'] });
+  render(<RouterProvider router={roteador} />);
+  fireEvent.change(screen.getByLabelText('busca fiscal'), { target: { value: 'posto' } });
+  await act(async () => { fireEvent.click(screen.getByText('menu Drive em fiscal')); });
+  const aba = screen.getByTestId('fiscal').closest('.aba-guardada');
+  expect(aba?.hasAttribute('data-aba-escondida')).toBe(true);
+  expect(aba?.querySelector('[style*="none"]')).toBeNull();
+  expect([...ligadas]).toEqual(['drive']);
+  await act(async () => { fireEvent.click(screen.getByText('menu Fiscal em drive')); });
+  expect(aba?.hasAttribute('data-aba-escondida')).toBe(false);
+  expect((screen.getByLabelText('busca fiscal') as HTMLInputElement).value).toBe('posto');
+  vi.unstubAllGlobals();
+});
