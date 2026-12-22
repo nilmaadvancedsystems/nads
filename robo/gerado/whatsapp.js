@@ -4825,6 +4825,30 @@ const ENQUETE_DO_ASSUNTO = {
 		digita: rotulo
 	}))
 };
+const FRASES_DO_REFORCO = [
+	"Certinho! Vamos falar de {assunto}.",
+	"Perfeito! Vamos falar de {assunto}. 😊",
+	"Combinado! Vamos falar sobre {assunto}.",
+	"Claro! Vamos conversar sobre {assunto}.",
+	"Entendi! Você quer falar de {assunto}.",
+	"Ótimo! Então vamos falar de {assunto}.",
+	"Certo! Então é sobre {assunto}.",
+	"Prontinho! Vamos conversar sobre {assunto}.",
+	"Obrigada! Então vamos falar de {assunto}.",
+	"Que bom que você chamou! Vamos falar de {assunto}.",
+	"Pode deixar! Vamos falar sobre {assunto}.",
+	"Com certeza! Vamos falar de {assunto}. 😊",
+	"Entendido! Vamos conversar sobre {assunto}.",
+	"Maravilha! Então é sobre {assunto}.",
+	"Obrigada por me contar! Vamos falar de {assunto}.",
+	"Ótimo, já entendi! É sobre {assunto}.",
+	"Tá certo! Vamos falar de {assunto}. 😊",
+	"Tudo bem! Então vamos falar sobre {assunto}.",
+	"Claro, com prazer! Vamos falar de {assunto}.",
+	"Combinado, então! Vamos conversar sobre {assunto}."
+];
+const FRASE_DA_TROCA = "Sem problema! Então vamos falar de {assunto}.";
+const reforco = (assunto, sorteio, trocou) => (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]).replace("{assunto}", assunto[0].toLowerCase() + assunto.slice(1));
 const CONTE_O_ASSUNTO = {
 	responder: "Claro! 😊",
 	depois: "Me conta em poucas palavras o que você precisa?"
@@ -4845,7 +4869,8 @@ const avisei = (alvo, saudacao) => ({
 	responder: saudacao || "Certo, obrigada! 😊",
 	depois: "Já avisei " + (alvo?.nome ? "*" + alvo.nome + "*" : "a equipe") + ", que te responde por aqui."
 });
-function passoSemCadastro(guardada, texto, agora, equipe) {
+const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && (!g.pessoa || g.pessoa.em === g.avisoEm);
+function passoSemCadastro(guardada, texto, agora, equipe, { voto, sorteio = 0 } = {}) {
 	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
 	const perguntar = {
 		responder: ola(agora),
@@ -4853,18 +4878,21 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 		alvo: null,
 		guardar: {
 			avisoEm: agora,
-			semCadastro: "perguntou"
+			semCadastro: "perguntou",
+			assunto: ""
 		}
 	};
 	if (pediuOMenu(texto)) return perguntar;
-	if (vale && guardada?.semCadastro === "passou") return null;
+	const trocou = trocouOAssunto(guardada, voto);
+	if (vale && guardada?.semCadastro === "passou" && !trocou) return null;
 	const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
 	if (tocou && !tocou[1]) return {
 		...CONTE_O_ASSUNTO,
 		alvo: null,
 		guardar: {
 			avisoEm: agora,
-			semCadastro: "perguntou"
+			semCadastro: "perguntou",
+			assunto: ""
 		}
 	};
 	if (tocou) {
@@ -4874,11 +4902,12 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 			nome: ""
 		};
 		return {
-			...avisei(alvo, ""),
+			...avisei(alvo, reforco(tocou[0], sorteio, trocou)),
 			alvo,
 			guardar: {
 				avisoEm: agora,
-				semCadastro: "passou"
+				semCadastro: "passou",
+				assunto: tocou[0]
 			}
 		};
 	}
@@ -4897,7 +4926,8 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 		alvo,
 		guardar: {
 			avisoEm: agora,
-			semCadastro: "passou"
+			semCadastro: "passou",
+			assunto: ""
 		}
 	};
 	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
@@ -4907,7 +4937,8 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 		alvo,
 		guardar: {
 			avisoEm: agora,
-			semCadastro: "passou"
+			semCadastro: "passou",
+			assunto: ""
 		}
 	};
 	return perguntar;
@@ -9815,6 +9846,7 @@ exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
+exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
 exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
@@ -10149,6 +10181,7 @@ exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.transferenciaMuda = transferenciaMuda;
+exports.trocouOAssunto = trocouOAssunto;
 exports.ultimaTransferencia = ultimaTransferencia;
 exports.umaDas = umaDas;
 exports.usaOWhatsapp = usaOWhatsapp;

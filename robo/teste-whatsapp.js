@@ -2479,6 +2479,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       comTransacao(x.db);
       x.sock.user = { id: '5538900000000:7@s.whatsapp.net', lid: '99887766@lid' };
       for (const k of [...x.db._docs.keys()]) if (k.startsWith('clientes/') || k.startsWith('empresas/')) x.db._docs.delete(k);
+      x.db._docs.set('usuarios/uf', { nome: 'Fabi', departamento: 'fiscal', nivel: 'diretor', ativo: true, roles: ['staff'] });
+      x.db._docs.set('usuarios/ud', { nome: 'Dora', departamento: 'dp', nivel: 'diretor', ativo: true, roles: ['staff'] });
       await Z.receber(texto(N, 'oi'));
       await pausa();
       const [e] = enquetesDe(x.sock);
@@ -2489,7 +2491,19 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(votar(e, ['Impostos, guias e notas fiscais']));
       await pausa();
       igual('o toque: "Outro assunto" pede para contar, o assunto avisa a equipe, e o nome não volta', x.sock.mandadas.slice(2).map(m => [m.text, m.comNome]),
-        [['Claro! 😊', false], ['Me conta em poucas palavras o que você precisa?', false], ['Certo, obrigada! 😊', false], ['Já avisei a equipe, que te responde por aqui.', false]]);
+        [['Claro! 😊', false], ['Me conta em poucas palavras o que você precisa?', false], [x.sock.mandadas[4].text, false], ['Já avisei a equipe, que te responde por aqui.', false]]);
+      verdade('o reforço repete o assunto escolhido, numa das 20 frases', W.FRASES_DO_REFORCO.some(f => f.replace('{assunto}', 'impostos, guias e notas fiscais') === x.sock.mandadas[4].text));
+      const espera = () => x.db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)).esperaDe;
+      igual('o assunto espera a única pessoa dele', espera(), ['uf']);
+      await Z.receber(votar(e, ['Funcionários, folha e férias']));
+      await pausa();
+      igual('mudou de assunto no meio: a Sona confirma a troca, e a conversa passa para quem cuida do novo', [x.sock.mandadas.slice(6).map(m => m.text), espera()],
+        [['Sem problema! Então vamos falar de funcionários, folha e férias.', 'Já avisei a equipe, que te responde por aqui.'], ['ud']]);
+      await Z.atenderPedido({ tipo: 'whatsapp', para: N, texto: 'Oi, aqui é a Dora', origem: 'conversa', conversa: W.idDaConversa(N), criadoPorUid: 'ud', criadoPor: 'Dora' }, x.db.doc('solicitacoesEmail/eq2'), null);
+      const antes = x.sock.mandadas.length;
+      await Z.receber(votar(e, ['Balancete, balanço e extratos']));
+      await pausa();
+      igual('a pessoa já respondeu: a Sona não fala por cima', x.sock.mandadas.length, antes);
     }
     {
       const { sock } = prepara();

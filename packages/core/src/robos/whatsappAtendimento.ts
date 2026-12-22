@@ -684,6 +684,8 @@ export interface ConversaDoAtendimento {
   iaEm?: number;
   /** o número sem cadastro (22/12/2026, whatsappSemCadastro.ts): a pergunta "com quem você trata?" já saiu, ou a conversa já foi passada (avisoEm diz quando) */
   semCadastro?: 'perguntou' | 'passou';
+  /** o assunto que ele tocou na enquete: outro voto é troca de assunto */
+  assunto?: string;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };

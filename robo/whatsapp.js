@@ -1003,6 +1003,8 @@ async function receber(m) {
     // o protocolo vai junto com a pessoa (19/12/2026)
     for (const k of ['pessoa', 'protocolo']) if (atendimentos[outro][k]) { atendimentos[r.numero][k] = atendimentos[outro][k]; delete atendimentos[outro][k]; }
   }
+  // trocou o voto do assunto e ninguém da equipe respondeu ainda: a Sona confirma a troca e avisa quem cuida do novo
+  if (r.enquete === 'assunto' && W.trocouOAssunto(atendimentos[r.numero], r.voto)) delete atendimentos[r.numero].pessoa;
   if (W.pediuOMenu(r.texto)) { delete atendimentos[r.numero].pessoa; delete atendimentos[r.numero].protocolo; }   // daqui em diante é com o robô de novo
   // o atendimento frequente (21/12/2026): sem protocolo e sem autoatendimento, a conversa fica com a equipe (avisada como
   // sempre); o menu só vem se o cliente pedir "menu" (e a escolha dele, nos 30 min do menu, segue com o robô)
@@ -2570,7 +2572,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta (menos o celular de teste, registrado com o nome do dono)
   if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || (contatoDe(r.numero) && !ehODoTeste(r.numero))) return;
   const equipe = await equipeDoNads();
-  const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe);
+  const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', sorteio: Math.random() });
   if (!passo) return;
   const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
   const pedidos = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
