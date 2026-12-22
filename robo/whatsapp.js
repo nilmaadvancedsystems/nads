@@ -565,8 +565,8 @@ function naoLigado() {
 }
 
 // o nome só na primeira das mensagens seguidas (22/12/2026, o dono: "quando for mensagem seguida nao precisava do nome nao?"):
-// conversa → o último nome que saiu e quando. O cliente falou, outra pessoa escreveu, saiu algo pelo celular ou passaram 10
-// min: o nome volta. Fica na memória: com o robô reiniciado, a primeira sai com o nome.
+// conversa → o último nome que saiu e quando. O Vitor, no mesmo dia: "o nome da Sona só na primeira" (o cliente
+// falar só traz de volta o nome de uma pessoa da equipe). Outra pessoa escreveu, saiu algo pelo celular ou passaram 10 min sem mensagem: o nome volta. Fica na memória: com o robô reiniciado, a primeira sai com o nome.
 const ultimoNome = new Map();
 const NOME_VALE_MS = 10 * 60000;
 const esquecerONome = numero => ultimoNome.delete(W.idDaConversa(String(numero)));
@@ -588,7 +588,7 @@ async function enviar(numero, conteudo, responder, quem) {
   // a enquete colada no texto que acabou de sair (21/12/2026, o dono: "demora muito para enviar a 2ª mensagem") vai logo em
   // seguida, sem o intervalo sorteado nem o "digitando…": para o cliente, é a mesma resposta
   const colada = !!(quem && quem.colada);
-  const espera = colada ? 0 : (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
+  const espera = colada || (quem && quem.seguida) ? 0 : (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
   // a pausa longa no meio do lote (30/11/2026, o anti-ban: "coloque pausas"): uns 8 a 12 envios seguidos, de 3 a 8 min
   const longa = responder || colada ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
   if (espera || longa) await esperar(Math.max(espera, longa));
@@ -598,7 +598,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   if (!colada) await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
-  // toda mensagem com o nome "Sona (Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
+  // toda mensagem com o nome "Sona" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
@@ -894,17 +894,18 @@ const enquetesGuardadas = () => (enquetes = W.enquetesQueValem(enquetes || lerJs
 const comEnquete = numero => !!chaves.enquetes && !W.ehGrupo(String(numero)) && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, numero)));
 const hashDoRotulo = rotulo => require('crypto').createHash('sha256').update(Buffer.from(rotulo)).digest('hex');
 
-/** Manda a enquete (depois do texto) e guarda o segredo dela. Falhou: o texto já foi, o número digitado continua valendo. */
+/** Manda a enquete (depois do texto) e guarda o segredo dela. Falhou (false): o texto já foi, o número digitado continua valendo. */
 async function mandarEnquete(numero, enquete) {
-  if (simulacao.getStore() || !comEnquete(numero)) return;
+  if (simulacao.getStore() || !comEnquete(numero)) return false;
   try {
     const segredo = require('crypto').randomBytes(32);
     const id = await enviar(numero, W.conteudoDaEnquete(enquete, segredo), true, { especial: W.especialDaEnquete(enquete), colada: true });
-    if (!id) return;
+    if (!id) return false;
     const guardadas = enquetesGuardadas();
     guardadas[id] = { numero: String(numero), tipo: enquete.tipo, opcoes: enquete.opcoes, segredo: segredo.toString('base64'), em: Date.now() };
     guardarJson(ARQUIVO_DAS_ENQUETES, guardadas, 'as enquetes');
-  } catch (err) { st.log('whatsapp: não mandei a enquete:', err.message); }
+    return true;
+  } catch (err) { st.log('whatsapp: não mandei a enquete:', err.message); return false; }
 }
 
 /** O texto do robô e, se ele pede o número de uma opção (o menu, a empresa), a enquete com as opções logo depois. */
@@ -967,7 +968,7 @@ async function receber(m) {
   const r = W.lerMensagemRecebida(m) || await votoRecebido(m).catch(err => { st.log('whatsapp: não li o voto:', err.message); return null; });
   if (!r) { contarOQueNaoLi(m); return; }
   if (jaTratada(r.id)) return;
-  esquecerONome(r.numero);
+  if ((ultimoNome.get(W.idDaConversa(String(r.numero))) || {}).nome !== W.comCabecalho('x')) esquecerONome(r.numero);
   lembrarEndereco(r.numero, m && m.key && m.key.remoteJid);
   const agora = Date.now();
   if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
@@ -2555,7 +2556,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   const pedidos = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
   const doAssunto = await quemVe(pedidos, passo.alvo && passo.alvo.setor);
   // pediu quem não vê o Nadszap: a resposta não promete o nome dela
-  const responder = passo.alvo && passo.alvo.nome && !doAssunto.some(u => pedidos.includes(u)) ? W.avisei(null) : passo.responder;
+  const depois = passo.alvo && passo.alvo.nome && !doAssunto.some(u => pedidos.includes(u)) ? W.avisei(null, '').depois : passo.depois;
   const uids = passo.alvo ? await quemCuida(r.numero, doAssunto) : [];
   if (uids.length) {
     const id = W.idDaConversa(r.numero);
@@ -2566,7 +2567,11 @@ async function atenderSemCadastro(r, guardada, agora) {
     if (doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   }
   gravarAtendimento(r.numero, conversa);
-  await enviar(r.numero, { text: responder }, true);
+  await enviar(r.numero, { text: passo.responder }, true);
+  // em mensagens curtas, como gente (22/12/2026): a segunda com o "digitando", sem o intervalo sorteado
+  if (depois) await enviar(r.numero, { text: depois }, true, { seguida: true });
+  // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
+  if (passo.enquete && !await mandarEnquete(r.numero, passo.enquete)) await enviar(r.numero, { text: passo.enquete.pergunta }, true);
   st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei o assunto' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 

@@ -247,7 +247,7 @@ describe('o autoatendimento', () => {
 
 describe('o jeito do menu', () => {
   it('o nome, a saudação pela hora de Brasília e o nome da empresa sem tudo em maiúsculas', () => {
-    expect(NOME_DO_ATENDIMENTO).toBe('Sona (Nilma Contabilidade)');
+    expect(NOME_DO_ATENDIMENTO).toBe('Sona');
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T11:00:00.000Z'))).toBe('Bom dia');     // 8h
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T18:00:00.000Z'))).toBe('Boa tarde');   // 15h
     expect(saudacaoDoAtendimento(Date.parse('2026-11-27T23:30:00.000Z'))).toBe('Boa noite');   // 20h30
@@ -256,7 +256,7 @@ describe('o jeito do menu', () => {
   });
   it('o menu: título em negrito, opções com emoji, o 0 e o lembrete do menu', () => {
     const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z')).responder;
-    expect(m.startsWith('*Sona (Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
+    expect(m.startsWith('*Sona*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
     expect(m).toContain('*Escolha uma opção* e responda só com o número:');
     expect(m).toContain('3️⃣ Documentos dos funcionários _(folha, holerites, férias)_\n4️⃣ Falar sobre notas fiscais _(impostos, guias, certidões)_\n5️⃣ Falar sobre balancete _(balanço, extratos, contabilidade)_\n6️⃣ Falar sobre funcionários _(admissão, férias, rescisão)_\n\n0️⃣ Encerrar');
     expect(m).toContain('digite *menu*');
@@ -553,10 +553,10 @@ describe('os avisos que o robô manda sozinho', () => {
 });
 
 describe('o nome em toda mensagem e o nome dos arquivos', () => {
-  it('Sona (Nilma Contabilidade) na frente, uma vez só; o TESTE da trava antes', () => {
-    expect(comCabecalho('Olá!')).toBe('*Sona (Nilma Contabilidade)*\n\nOlá!');
+  it('Sona na frente, uma vez só; o TESTE da trava antes', () => {
+    expect(comCabecalho('Olá!')).toBe('*Sona*\n\nOlá!');
     expect(comCabecalho(comCabecalho('Olá!'))).toBe(comCabecalho('Olá!'));
-    expect(comCabecalho('[TESTE: iria para X, (38) 9999-0000]\n\nOlá!')).toBe('[TESTE: iria para X, (38) 9999-0000]\n\n*Sona (Nilma Contabilidade)*\n\nOlá!');
+    expect(comCabecalho('[TESTE: iria para X, (38) 9999-0000]\n\nOlá!')).toBe('[TESTE: iria para X, (38) 9999-0000]\n\n*Sona*\n\nOlá!');
     expect(comCabecalho('  ')).toBe('');
   });
   it('o arquivo vai com um nome que o cliente entende', () => {
@@ -1184,7 +1184,7 @@ it('as mensagens com os nomes de antes (Corujinha, NADS) continuam sendo do rob�
     expect(m?.mensagem).toMatchObject({ de: 'robo', texto: 'Segue a guia.' });
   }
   // o de hoje, sem o "Autoatendimento" (22/12/2026)
-  const hoje = W.mensagemDoHistorico({ key: { id: 'y', fromMe: true, remoteJid: '5538999990000@s.whatsapp.net' }, messageTimestamp: 1790000000, message: { conversation: '*Sona (Nilma Contabilidade)*\n\nSegue a guia.' } });
+  const hoje = W.mensagemDoHistorico({ key: { id: 'y', fromMe: true, remoteJid: '5538999990000@s.whatsapp.net' }, messageTimestamp: 1790000000, message: { conversation: '*Sona*\n\nSegue a guia.' } });
   expect(hoje?.mensagem).toMatchObject({ de: 'robo', texto: 'Segue a guia.' });
 });
 

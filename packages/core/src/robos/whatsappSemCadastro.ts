@@ -6,11 +6,15 @@
 // Muda a regra de 30/11/2026 ("o robô só responde números de empresas clientes"): agora sai esta pergunta, e só ela.
 // No mesmo dia, à tarde, o Vitor testando: "seria melhor não avisar o usuário isso, só me pergunta qual assunto tratar" e "não
 // fala setor, você vai pegar pelo assunto": a mensagem não diz que o número não tem cadastro nem cita setor.
+// E, vendo no celular: "faça uma saudação ao cliente e seja gentil", "quebra a mensagem, colocando o nome da Sona só na primeira",
+// "dessa maneira você já joga a enquete direto", "quebra as mensagens, deixa humano": a saudação vai com o nome e, em seguida, a
+// enquete dos assuntos; o que se responde também sai em duas mensagens curtas.
 // Só a lógica: robo/whatsapp.js manda e grava.
 import { pediuOMenu, type PessoaDaEquipe, type SetorQueResponde } from './whatsappParaAPessoa';
 import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar } from './whatsappComQuem';
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
-import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
+import { ehOkOuObrigado, ehSoCumprimento, saudacaoDoAtendimento } from './whatsappAtendimento';
+import type { EnqueteDoRobo } from './whatsappEnquete';
 
 /** por quanto tempo a pergunta (ou a passagem) vale: nesse tempo o robô não pergunta de novo */
 export const PERGUNTA_VALE_MS = 24 * 3600000;
@@ -19,7 +23,22 @@ export const FALOU_COM_A_EQUIPE_MS = 7 * 24 * 3600000;
 /** o cumprimento repetido logo depois da pergunta não a repete */
 const REPETIR_DEPOIS_DE_MS = 2 * 60000;
 
-export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = 'Olá! Qual assunto você gostaria de tratar?';
+export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = 'Tudo bem? Qual assunto gostaria de tratar?';
+// "Olá, boa tarde/bom dia/boa noite" (o Vitor, 22/12/2026)
+const ola = (agora: number): string => 'Olá, ' + saudacaoDoAtendimento(agora).toLowerCase() + '!';
+
+// os assuntos da enquete, nas palavras do cliente (nunca o nome do setor); null = ele escreve
+const ASSUNTOS: readonly [string, SetorQueResponde | null][] = [
+  ['Impostos, guias e notas fiscais', 'fiscal'],
+  ['Funcionários, folha e férias', 'dp'],
+  ['Balancete, balanço e extratos', 'contabil'],
+  ['Abrir, alterar ou fechar empresa', 'contabil'],
+  ['Outro assunto', null],
+];
+export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
+  tipo: 'assunto', pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, opcoes: ASSUNTOS.map(([rotulo]) => ({ rotulo, digita: rotulo })),
+};
+const CONTE_O_ASSUNTO = { responder: 'Claro! 😊', depois: 'Me conta em poucas palavras o que você precisa?' };
 
 // o assunto dito com as palavras do dia a dia, que o setorDoAssunto (feito para quem tem empresa) deixa para a IA; aqui não há
 // IA. A divisão é a da base de conhecimento do escritório (config/whatsappSaber). Sem acento, como o texto abaixo
@@ -44,6 +63,10 @@ export interface GuardadoSemCadastro { avisoEm?: number; semCadastro?: 'pergunto
 export interface PassoSemCadastro {
   /** o que o cliente recebe */
   responder: string;
+  /** a segunda mensagem, curta, logo depois */
+  depois?: string;
+  /** a pergunta que vai logo depois, em outra mensagem: a enquete (sem ela, o texto da pergunta) */
+  enquete?: EnqueteDoRobo;
   /** para quem a conversa vai (null = fica com quem já cuida dos sem cadastro) */
   alvo: ComQuemQuerFalar | null;
   /** o que guardar na conversa do número */
@@ -51,16 +74,21 @@ export interface PassoSemCadastro {
 }
 
 // quem pediu uma pessoa lê o nome dela; o setor achado pelo assunto nunca aparece ("não fala setor")
-export const avisei = (alvo: ComQuemQuerFalar | null): string =>
-  alvo?.nome ? 'Certo! Já avisei *' + alvo.nome + '*, que te responde por aqui.' : 'Certo! Já avisei a equipe, que te responde por aqui.';
+// quem já chega com o assunto não passou pela saudação: ela vem aqui
+export const avisei = (alvo: ComQuemQuerFalar | null, saudacao: string): { responder: string; depois: string } =>
+  ({ responder: saudacao || 'Certo, obrigada! 😊', depois: 'Já avisei ' + (alvo?.nome ? '*' + alvo.nome + '*' : 'a equipe') + ', que te responde por aqui.' });
 
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */
 export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[]): PassoSemCadastro | null {
   const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < PERGUNTA_VALE_MS;
-  const perguntar: PassoSemCadastro = { responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, alvo: null, guardar: { avisoEm: agora, semCadastro: 'perguntou' } };
+  const perguntar: PassoSemCadastro = { responder: ola(agora), enquete: ENQUETE_DO_ASSUNTO, alvo: null, guardar: { avisoEm: agora, semCadastro: 'perguntou' } };
   // "menu" recomeça com o robô, como para quem tem cadastro
   if (pediuOMenu(texto)) return perguntar;
   if (vale && guardada?.semCadastro === 'passou') return null;
+  // o toque na enquete (ou o mesmo texto escrito): vale mesmo com a pergunta vencida, a enquete dura mais
+  const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
+  if (tocou && !tocou[1]) return { ...CONTE_O_ASSUNTO, alvo: null, guardar: { avisoEm: agora, semCadastro: 'perguntou' } };
+  if (tocou) { const alvo = { uids: [], setor: tocou[1]!, nome: '' }; return { ...avisei(alvo, ''), alvo, guardar: { avisoEm: agora, semCadastro: 'passou' } }; }
   const esperando = vale && guardada?.semCadastro === 'perguntou';
   // quem já chega dizendo com quem quer falar não precisa da pergunta; depois dela, basta o nome aparecer ("é com a Ana")
   const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe)
@@ -73,7 +101,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // o "oi" e o emoji depois da pergunta não são a resposta dela: continua valendo (o "oi" de minutos depois a repete)
   if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
   if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
-  if (alvo || esperando) return { responder: avisei(alvo), alvo, guardar: { avisoEm: agora, semCadastro: 'passou' } };
+  if (alvo || esperando) return { ...avisei(alvo, esperando ? '' : ola(agora)), alvo, guardar: { avisoEm: agora, semCadastro: 'passou' } };
   return perguntar;
 }
 

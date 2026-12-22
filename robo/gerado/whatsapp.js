@@ -2294,9 +2294,10 @@ const MAX_NAO_ENTENDI = 2;
 const MENU_VALE_MS = 18e5;
 const MENU_DE_NOVO_MS = 216e5;
 const RESPONDENDO_MS = 864e5;
-const NOME_DO_ATENDIMENTO = "Sona (Nilma Contabilidade)";
-const TITULO = "*" + NOME_DO_ATENDIMENTO + "*";
+const NOME_DO_ATENDIMENTO = "Sona";
+const TITULO = "*Sona*";
 const TITULOS_ANTIGOS = [
+	"*Sona (Nilma Contabilidade)*",
 	"*Sona (Autoatendimento Nilma Contabilidade)*",
 	"*Corujinha (Autoatendimento Nilma Contabilidade)*",
 	"*NADS (Autoatendimento Nilma Contabilidade)*"
@@ -2307,7 +2308,7 @@ function comCabecalho(t) {
 	if (s.startsWith(TITULO)) return s;
 	const teste = /^\[TESTE:[^\]]*\]\s*/.exec(s);
 	if (teste) return teste[0].trim() + "\n\n" + comCabecalho(s.slice(teste[0].length));
-	return TITULO + "\n\n" + s;
+	return "*Sona*\n\n" + s;
 }
 const EMOJI_DO_NUMERO = [
 	"0️⃣",
@@ -2977,7 +2978,7 @@ const REGRAS_DA_CONVERSA = [
 ].join("\n");
 const A_IA_CUIDA = "VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em \"equipe\" ou \"chamado\") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só \"em que posso ajudar?\" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.";
 const INSTRUCOES_DO_ESCRITOR = [
-	"Você é a \"" + NOME_DO_ATENDIMENTO + "\", o atendimento automático pelo WhatsApp de um escritório de contabilidade.",
+	"Você é a \"Sona\", o atendimento automático pelo WhatsApp de um escritório de contabilidade.",
 	"Responda ao cliente em português do Brasil, com cordialidade e em poucas linhas (no máximo 4), sem exagerar nos emojis.",
 	"Você só pode mandar documentos da LISTA DE DOCUMENTOS, pelo código (D1, D2...). Escolha exatamente o que o cliente pediu:",
 	"DAS, DAE, DARF, DAM, FGTS, holerite, folha e boleto são coisas diferentes, e o mês tem de ser o pedido (sem mês, o mais recente).",
@@ -3331,7 +3332,7 @@ function avisosDoDia(dados, ligados, agora, jaMandados) {
 				empresa: d.empresa,
 				tipo: "avisoGuias",
 				chave: "guia|" + d.empresa.codigo + "|" + g.nome + "|" + venc,
-				texto: TITULO + "\n\n" + umaDas("aviso-guia|" + d.empresa.codigo + "|" + venc, [
+				texto: "*Sona*\n\n" + umaDas("aviso-guia|" + d.empresa.codigo + "|" + venc, [
 					"Lembrete para *" + nomeEmp + "*:",
 					"Um lembrete para *" + nomeEmp + "*:",
 					"Oi, *" + nomeEmp + "*! Passando para lembrar:",
@@ -3355,7 +3356,7 @@ function avisosDoDia(dados, ligados, agora, jaMandados) {
 				empresa: d.empresa,
 				tipo: "avisoCertificado",
 				chave: "certificado|" + d.empresa.codigo + "|" + venc + "|" + dias,
-				texto: TITULO + "\n\n" + umaDas("aviso-cert|" + d.empresa.codigo + "|" + dias, [
+				texto: "*Sona*\n\n" + umaDas("aviso-cert|" + d.empresa.codigo + "|" + dias, [
 					"Aviso para *" + nomeEmp + "*:",
 					"Atenção, *" + nomeEmp + "*:",
 					"Oi, *" + nomeEmp + "*! Um aviso importante:",
@@ -3372,7 +3373,7 @@ function avisosDoDia(dados, ligados, agora, jaMandados) {
 				empresa: d.empresa,
 				tipo: "avisoBoleto",
 				chave: "boleto|" + d.empresa.codigo + "|" + b.competencia,
-				texto: TITULO + "\n\n" + umaDas("aviso-boleto|" + d.empresa.codigo + "|" + b.competencia, [
+				texto: "*Sona*\n\n" + umaDas("aviso-boleto|" + d.empresa.codigo + "|" + b.competencia, [
 					"Olá, *" + nomeEmp + "*!",
 					"Oi, *" + nomeEmp + "*!",
 					"*" + nomeEmp + "*, tudo bem?",
@@ -4571,7 +4572,7 @@ const SETOR_DA_PALAVRA$1 = {
 	rh: "dp"
 };
 const MAX_PALAVRAS$1 = 30;
-const ASSUNTOS = [
+const ASSUNTOS$1 = [
 	["dp", /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
 	["fiscal", /\b(notas? fisca(l|is)|nfs? ?e|simples nacional|darfs?|dae|icms|iss|pis|cofins|certid(ao|oes)|cnds?|parcelamentos?)\b/],
 	["contabil", /\b(balancos?|balancetes?|dre|extratos?|imposto de renda|irpf|contrato social|alteracao contratual|lancamentos? contabe?i?s?|livro caixa|decore)\b/]
@@ -4579,7 +4580,7 @@ const ASSUNTOS = [
 function setorDoAssunto(t) {
 	const limpo = chave$1(t).replace(/[^a-z0-9]+/g, " ");
 	if (/\bcartas? (de )?balancos?\b/.test(limpo)) return "fiscal";
-	const achou = ASSUNTOS.filter(([s, r]) => r.test(limpo) || s === "fiscal" && /\bDAS\b/.test(t)).map(([s]) => s);
+	const achou = ASSUNTOS$1.filter(([s, r]) => r.test(limpo) || s === "fiscal" && /\bDAS\b/.test(t)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
 const setorDe = (p) => ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : void 0) ?? null;
@@ -4757,7 +4758,27 @@ function comQuemDoPedido(p, equipe) {
 const PERGUNTA_VALE_MS = 864e5;
 const FALOU_COM_A_EQUIPE_MS = 6048e5;
 const REPETIR_DEPOIS_DE_MS = 12e4;
-const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Olá! Qual assunto você gostaria de tratar?";
+const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Tudo bem? Qual assunto gostaria de tratar?";
+const ola = (agora) => "Olá, " + saudacaoDoAtendimento(agora).toLowerCase() + "!";
+const ASSUNTOS = [
+	["Impostos, guias e notas fiscais", "fiscal"],
+	["Funcionários, folha e férias", "dp"],
+	["Balancete, balanço e extratos", "contabil"],
+	["Abrir, alterar ou fechar empresa", "contabil"],
+	["Outro assunto", null]
+];
+const ENQUETE_DO_ASSUNTO = {
+	tipo: "assunto",
+	pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
+	opcoes: ASSUNTOS.map(([rotulo]) => ({
+		rotulo,
+		digita: rotulo
+	}))
+};
+const CONTE_O_ASSUNTO = {
+	responder: "Claro! 😊",
+	depois: "Me conta em poucas palavras o que você precisa?"
+};
 const DO_DIA_A_DIA = [
 	["dp", /\b(contratar|carteira assinada|registrar (um |uma )?(pessoa|menin[oa]|moc[oa])|horas? extras?)\b/],
 	["fiscal", /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar)\b/],
@@ -4770,11 +4791,15 @@ function setorDeQuemNaoTemCadastro(texto) {
 	const achou = DO_DIA_A_DIA.filter(([, r]) => r.test(limpo)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
-const avisei = (alvo) => alvo?.nome ? "Certo! Já avisei *" + alvo.nome + "*, que te responde por aqui." : "Certo! Já avisei a equipe, que te responde por aqui.";
+const avisei = (alvo, saudacao) => ({
+	responder: saudacao || "Certo, obrigada! 😊",
+	depois: "Já avisei " + (alvo?.nome ? "*" + alvo.nome + "*" : "a equipe") + ", que te responde por aqui."
+});
 function passoSemCadastro(guardada, texto, agora, equipe) {
 	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
 	const perguntar = {
-		responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
+		responder: ola(agora),
+		enquete: ENQUETE_DO_ASSUNTO,
 		alvo: null,
 		guardar: {
 			avisoEm: agora,
@@ -4783,6 +4808,30 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 	};
 	if (pediuOMenu(texto)) return perguntar;
 	if (vale && guardada?.semCadastro === "passou") return null;
+	const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
+	if (tocou && !tocou[1]) return {
+		...CONTE_O_ASSUNTO,
+		alvo: null,
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "perguntou"
+		}
+	};
+	if (tocou) {
+		const alvo = {
+			uids: [],
+			setor: tocou[1],
+			nome: ""
+		};
+		return {
+			...avisei(alvo, ""),
+			alvo,
+			guardar: {
+				avisoEm: agora,
+				semCadastro: "passou"
+			}
+		};
+	}
 	const esperando = vale && guardada?.semCadastro === "perguntou";
 	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
 	const comAEquipe = !esperando && !!guardada?.pessoa && agora - guardada.pessoa.em < 6048e5;
@@ -4796,7 +4845,7 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
 	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
 	if (alvo || esperando) return {
-		responder: avisei(alvo),
+		...avisei(alvo, esperando ? "" : ola(agora)),
 		alvo,
 		guardar: {
 			avisoEm: agora,
@@ -9697,6 +9746,7 @@ exports.DOC_DO_SABER = DOC_DO_SABER;
 exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
 exports.ENQUETE_DA_NOTA = ENQUETE_DA_NOTA;
+exports.ENQUETE_DO_ASSUNTO = ENQUETE_DO_ASSUNTO;
 exports.ENQUETE_VALE_MS = ENQUETE_VALE_MS;
 exports.ESCRITORIO_NA_ASSINATURA = ESCRITORIO_NA_ASSINATURA;
 exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;

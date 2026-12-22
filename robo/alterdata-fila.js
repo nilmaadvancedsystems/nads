@@ -359,10 +359,14 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     ordenar();
   }
 
+  const saindo = () => { try { return require('./ocupado').parando(); } catch (_) { return false; } };
   let avisouGente = false, relogioGente = null;
   const marcadosPausa = new Set();
   async function proximo() {
     if (ocupado) return;
+    // atualização pedida (22/12/2026): entre um pedido e outro o robô sai, e o próximo fica para o código novo. Sem isto ele pegava
+    // mais um, e a importação das notas (ENTRADAS 02/2026 da 309) foi cortada no começo
+    if (saindo()) { if (!vagas.size) while (esperando.length) esperando.shift()(); return; }
     const querendo = () => [...vagas.values()].find(v => v.querendo);
     const acabou = () => { if (!vagas.size) while (esperando.length) esperando.shift()(); };
     // quem já está no meio e pede a tela de volta vem antes de começar outro (pausado pelo dono, espera o play)

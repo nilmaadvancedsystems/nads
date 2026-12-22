@@ -702,10 +702,11 @@ export const RESPONDENDO_MS = 24 * 3600000;
 // em emoji, o 0 para encerrar e a pergunta "precisa de mais alguma coisa?" depois de cada atendimento.
 // 27/11/2026, o dono: "NADS (Autoatendimento Nilma Contabilidade) o nome que tem que ter em toda mensagem"; 21/12/2026: "nads por
 // corujinha" (a corujinha do Nadszap).
-export const NOME_DO_ATENDIMENTO = 'Sona (Nilma Contabilidade)';
+// 22/12/2026, o Vitor: "coloque apenas Sona"
+export const NOME_DO_ATENDIMENTO = 'Sona';
 const TITULO = '*' + NOME_DO_ATENDIMENTO + '*';
 /** os nomes de antes (22/12/2026: Corujinha virou Sona) */
-const TITULOS_ANTIGOS = ['*Sona (Autoatendimento Nilma Contabilidade)*', '*Corujinha (Autoatendimento Nilma Contabilidade)*', '*NADS (Autoatendimento Nilma Contabilidade)*'];
+const TITULOS_ANTIGOS = ['*Sona (Nilma Contabilidade)*', '*Sona (Autoatendimento Nilma Contabilidade)*', '*Corujinha (Autoatendimento Nilma Contabilidade)*', '*NADS (Autoatendimento Nilma Contabilidade)*'];
 
 /**
  * Toda mensagem que o robô manda começa com o nome, em negrito (o robô aplica no envio: o texto, a legenda do arquivo, os

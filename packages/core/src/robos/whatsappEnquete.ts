@@ -5,7 +5,8 @@
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 
 export interface OpcaoDaEnquete { rotulo: string; digita: string }
-export type TipoDaEnquete = 'menu' | 'nota';
+/** 'assunto' = a de quem não tem cadastro (whatsappSemCadastro.ts) */
+export type TipoDaEnquete = 'menu' | 'nota' | 'assunto';
 export interface EnqueteDoRobo { tipo: TipoDaEnquete; pergunta: string; opcoes: OpcaoDaEnquete[] }
 /** o que o robô guarda de cada enquete mandada (no arquivo local, por ENQUETE_VALE_MS): o segredo decifra o voto */
 export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; }
