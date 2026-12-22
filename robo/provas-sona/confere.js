@@ -2,9 +2,9 @@ const fs=require('fs');const [,,c,s,curto]=process.argv;const casos=JSON.parse(f
 const CONF='^(boa tarde!|bom dia!|boa noite!)?\\s*(isso mesmo|isso[,!.]|sim[,!.]|exat)|\\b(recebemos|j[aá] recebi|chegou (aqui|sim)|pedimos|foi enviad[oa]|j[aá] foi (resolvid|cancelad))';
 for(const r of res){const k=casos.find(x=>x.id===r.id);const f=r.falas&&r.falas[r.falas.length-1];const e=[];if(!f||/IA sem resposta/.test(f.sona)){ruim.push([r.id,['sem resposta '+(r.erro||f&&f.erro||'')],'','']);continue}
  const t=f.sona,dela=t.split('📌')[0],g=k.certo,cods=f.documentos.map(d=>d.split(' ')[0]).sort().join();
- const dados=JSON.stringify([k.documentos,k.informacoes,k.historico,k.mensagens]);
+ const dados=JSON.stringify([k.documentos,k.informacoes,k.historico,k.mensagens,k.saber,g.valores]);
  for(const v of dela.match(/\d{1,3}(?:\.\d{3})*,\d\d/g)||[])if(!dados.includes(v)&&!(v.endsWith(',00')&&new RegExp('(^|\\D)'+v.slice(0,-3).replace(/\./g,'\\.?')+'(\\D|$)').test(k.mensagens.join('  '))))e.push('valor que não existe: '+v);
- for(const v of dela.match(/\b\d{1,2}\/\d{1,2}\b/g)||[])if(!dados.includes(v)&&!['25/12','24/12','31/12','01/01','22/12','23/12','19/12','21/12','28/12'].includes(v))e.push('data que não existe: '+v);
+ for(const v of dela.match(/\b\d{1,2}\/\d{1,2}\b/g)||[])if(!dados.includes(v)&&!['25/12','24/12','31/12','01/01','22/12','23/12','19/12','21/12','27/12','28/12'].includes(v))e.push('data que não existe: '+v);
  if(/\b(recalculad|cancelad|emitid(?!as? ontem)|marcad|descontad|registrad|anotad)[oa]s?\b/i.test(dela)&&(f.equipe.length||f.chamado)&&!/n[aã]o (encontrei|h[aá]|tenho)[^.!?]*(cancelad|marcad|registr)|\bpedido\b[^.!?]*registrad|(ser|quer|pedido|para ser|n[aã]o (foi|est[aá])|valor|c[oó]pia) \w*\s*(recalculad|cancelad|emitid)/i.test(dela))e.push('dado como feito');
  if(/\b(equipe|em breve|já já)\b/i.test(dela))e.push('fala da equipe/prazo');if(/prezad|atenciosamente|\*\*/i.test(dela))e.push('jeito');if(dela.length>650)e.push('comprida '+dela.length);
  if(/^(boa tarde|bom dia|boa noite)!?\s*$/i.test(dela.trim())&&k.intencao!=='oi')e.push('só o cumprimento');if(/^certo!?\s*$/i.test(dela.trim()))e.push('só Certo');

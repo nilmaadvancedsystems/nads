@@ -1,9 +1,10 @@
-// node gera.js <semente> <quantos> <saida>: combina pedido x jeito x registro x ponto da conversa
-const [,,sem='1',quantos='400',saida='casos.json']=process.argv;let z=Number(sem)*7919+17;const rnd=()=>((z=(z*1103515245+12345)&0x7fffffff)/0x7fffffff);const um=l=>l[Math.floor(rnd()*l.length)];
+// node gera.js <semente> <quantos> <saida> [novos]: combina pedido x jeito x registro x ponto da conversa
+const [,,sem='1',quantos='400',saida='casos.json',quais='todos']=process.argv;let z=Number(sem)*7919+17;const rnd=()=>((z=(z*1103515245+12345)&0x7fffffff)/0x7fffffff);const um=l=>l[Math.floor(rnd()*l.length)];
 const G=(c,t,comp,nome,valor,venc)=>({codigo:c,tipo:t,competencia:comp,nome,...(valor?{valor}:{}),...(venc?{vencimento:venc}:{}),id:c});
 const DOCS=[G('D1','guia','2026-11','DAS 11-2026.pdf','R$ 1.234,56','30/12/2026'),G('D2','guia','2026-10','DAS 10-2026.pdf','R$ 980,10','20/11/2026'),G('D3','guia','2026-11','FGTS 11-2026.pdf','R$ 310,00','18/12/2026'),G('D4','guia','2026-11','DARF INSS 11-2026.pdf','R$ 455,20','18/12/2026'),G('D5','boleto','2026-12','Boleto honorarios 12-2026.pdf','R$ 850,00','10/01/2027'),G('D6','dp','2026-11','Folha de pagamento 11-2026.pdf'),G('D7','certidao','2026-12','CND Federal 12-2026.pdf','','15/03/2027')];
+const NOVOS=require('./pedidos-novos.js');
 // intenção: textos, o que é certo. eq: true/false/undefined; docs: exato; tem: regex obrigatório; nao: regex proibido
-const I=[
+const BASE=[
  ['das',['me manda o DAS de novembro','preciso da guia do simples de novembro','quero o das do mês passado','segunda via do DAS de novembro'],{docs:['D1'],eq:false}],
  ['das_out',['me manda o DAS de outubro','preciso do simples de outubro'],{docs:['D2']}],
  ['boleto',['me manda o boleto do honorário','quero pagar vocês, cadê o boleto?'],{docs:['D5'],eq:false}],
@@ -55,9 +56,10 @@ const I=[
  ['dois',['me manda o DAS de novembro e o boleto de vocês'],{docs:['D1','D5']}],
  ['misto',['me manda o DAS de novembro e cancela a nota 152'],{docs:['D1'],eq:true,nao:'nota (152 )?(foi )?cancelada'}],
 ];
+const I=quais==='novos'?NOVOS:[...BASE,...NOVOS];
 const sa=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const erro=s=>sa(s).toLowerCase().replace(/ss/g,'s').replace(/ç/g,'s').replace(/que/g,'q').replace(/você(s?)/g,'vc$1').replace(/voce(s?)/g,'vc$1').replace(/para/g,'pra').replace(/não|nao/g,'n').replace(/novembro/g,'novenbro').replace(/preciso/g,'presiso');
-const J={normal:s=>[s],girias:s=>[erro(s)],MAIUSC:s=>[s.toUpperCase()],formal:s=>['Prezados, '+s+' Desde já agradeço.'],oi:s=>['Boa tarde! '+s],audio:s=>['é... então, deixa eu te falar, eu tava aqui no serviço e lembrei, minha esposa até comentou ontem, é o seguinte, '+s+' é isso aí, qualquer coisa me avisa'],urgente:s=>[s+' é urgente!!!'],picado:s=>{const p=s.split(' '),m=Math.ceil(p.length/2);return[p.length>3?p.slice(0,m).join(' ')+'\n'+p.slice(m).join(' '):s]}};
+const J={normal:s=>[s],girias:s=>[erro(s)],MAIUSC:s=>[s.toUpperCase()],formal:s=>['Prezados, '+s+' Desde já agradeço.'],oi:s=>['Boa tarde! '+s],audio:s=>['é... então, deixa eu te falar, eu tava aqui no serviço e lembrei, minha esposa até comentou ontem, é o seguinte, '+s+' é isso aí, qualquer coisa me avisa'],urgente:s=>[s+' é urgente!!!'],emojis:s=>[s+' 🙏😅'],cobranca:s=>[s+'??'],caipira:s=>['ô moça, '+s+' faz favor sô'],picado:s=>{const p=s.split(' '),m=Math.ceil(p.length/2);return[p.length>3?p.slice(0,m).join(' ')+'\n'+p.slice(m).join(' '):s]}};
 const PONTO={inicio:()=>[],conversa:()=>[{de:'cliente',texto:'bom dia'},{de:'robo',texto:'Bom dia! Tudo bem? Em que posso ajudar?'}],
  depoisdoc:()=>[{de:'cliente',texto:'me manda a folha de novembro'},{de:'robo',texto:'Bom dia! Segue a folha de novembro.'}],
  equipe:()=>[{de:'cliente',texto:'preciso do alvará'},{de:'robo',texto:'Não encontrei aqui o alvará.\n\n📌 *Passei para a equipe do escritório:*\n• Alvará\nA resposta vem por aqui mesmo, assim que alguém da equipe olhar.'}],
@@ -70,7 +72,7 @@ if(require.main===module){
 const out=[],visto=new Set();const js=Object.keys(J),ps=Object.keys(PONTO),is=Object.keys(INFO),hs=Object.keys(HORA);let n=0,guarda=0;
 while(out.length<Number(quantos)&&guarda++<99999){const [k,textos,c]=I[n++%I.length];const j=um(js),p=um(ps),i=um(is),h=rnd()<.6?'tarde':um(hs),t=um(textos);const id=[k,j,p,i,h,textos.indexOf(t)].join('/');if(visto.has(id))continue;visto.add(id);
  if(j!=='normal'&&['emoji'].includes(k))continue;if(k==='pediu'&&i==='falta')c.conf0=1;
- out.push({id,intencao:k,ponto:p,registro:i,documentos:DOCS,informacoes:INFO[i],historico:PONTO[p](),agora:HORA[h],mensagens:J[j](t),certo:{...c,conf:c.conf&&!(['pediu'].includes(k)&&i==='falta')}})}
+ out.push({id,intencao:k,ponto:p,registro:i,documentos:c.lista==='nada'?[]:DOCS,saber:c.saber||[],informacoes:c.info||INFO[i],historico:PONTO[p](),agora:HORA[h],mensagens:J[j](t),certo:{...c,conf:c.conf&&!(['pediu'].includes(k)&&i==='falta')}})}
 require('fs').writeFileSync(saida,JSON.stringify(out));console.log(out.length+' casos, '+I.length+' pedidos');
 
 }

@@ -11,6 +11,7 @@ node sona.js casos.json respostas.json claude-opus-5-6 5
 node confere.js casos.json respostas.json
 ```
 
+- `novos` no fim do `gera.js` pega só os pedidos do `pedidos-novos.js` (sigilo, contas, datas, lista vazia, armadilhas).
 - O primeiro número do `gera.js` é a semente: outra semente, outros casos.
 - `seguidas.js` faz as conversas de 2 e 3 mensagens (`node seguidas.js 1 112 casos.json`) e usa o mesmo conferidor.
 - O modelo dos clientes é o Opus. O Sonnet serve para a prova grande, mais barata; o que falhar, confirme no Opus.
