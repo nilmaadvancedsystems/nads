@@ -1,10 +1,11 @@
 // Peças pequenas da Conferência, com as mesmas classes do CSS original.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type KeyboardEvent as TeclaDoReact, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { animate, cleanInlineStyles, spring, stagger } from 'animejs';
 import { emAbaEscondida } from './abasDaCasca';
 import { animacoesPedidas, useIndicador, useNumeroAnimado } from './animacao';
 import { Icone, type NomeIcone } from './icones';
+import { entrarNoMenu, entrarPeloTab, teclaNoMenu, type Digitado } from './menuTeclado';
 
 /** Quanto o alerta fica no topo (Vitor, 08/10/2026: "suma depois de 3 segundos"); com o mouse em cima, para. */
 export const TEMPO_DO_ALERTA = 3000;
@@ -573,12 +574,13 @@ const MENU_ALTURA = 420;
 const MENU_ALTURA_MINIMA = 120;
 
 /** Um item do MenuSuspenso. `marcado` (true/false) mostra a coluna do ✓, como os menus do GitHub. */
-export type ItemMenu = { rotulo: ReactNode; icone?: NomeIcone; marcado?: boolean; dica?: ReactNode; desabilitado?: boolean; /** em vermelho (apagar, cancelar) */ perigo?: boolean; onClick: () => void } | 'separador';
+export type ItemMenu = { rotulo: ReactNode; icone?: NomeIcone; marcado?: boolean; dica?: ReactNode; desabilitado?: boolean; /** em vermelho (apagar, cancelar) */ perigo?: boolean; /** aberto pelo teclado, o foco começa neste (a opção marcada do CampoEscolha) */ focoInicial?: boolean; onClick: () => void } | 'separador';
 
 /**
  * Botão com menu suspenso (.popover), como os do GitHub ("main ▾", "Code ▾"). A seta é sempre o triângulo
  * preenchido (padrão do app todo). Fecha ao escolher, ao clicar
  * fora e no Esc. Em vez de `itens`, pode receber `conteudo` (ex.: uma lista com busca), que ganha o `fechar`.
+ * Pelo teclado (22/12/2026): Enter, Espaço e as setas abrem e levam o foco para dentro; o resto está no menuTeclado.ts.
  */
 export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn-outline', classeAberto, itens, conteudo, direita, acima, largura, setaAntes, semSeta, animado, flutuante, compacto, larguraDoBotao }: {
   rotulo: ReactNode;
@@ -617,6 +619,11 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
   const pop = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const [lugar, setLugar] = useState<{ left: number; top?: number; bottom?: number; alto: number; largura?: number } | null>(null);
+  /** aberto pelo teclado: em que ponta o foco entra */
+  const entrada = useRef<'primeira' | 'ultima' | null>(null);
+  const digitado = useRef<Digitado>({ texto: '', quando: 0 });
+  /** o último gesto dentro do menu foi do teclado (só ele devolve o foco ao botão; com o mouse, tudo como sempre foi) */
+  const peloTeclado = useRef(false);
   useLayoutEffect(() => {
     if (!aberto || !flutuante) { setLugar(null); return; }
     const medir = () => {
@@ -631,13 +638,23 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
       const emCima = b.top - 12;
       const sobe = acima || (embaixo < MENU_ALTURA_MINIMA && emCima > embaixo);
       const larg = larguraDoBotao ? { largura: w } : {};
-      setLugar(sobe ? { left, bottom: window.innerHeight - b.top + 4, alto: Math.min(MENU_ALTURA, emCima), ...larg } : { left, top: b.bottom + 4, alto: Math.min(MENU_ALTURA, embaixo), ...larg });
+      const novo: NonNullable<typeof lugar> = sobe ? { left, bottom: window.innerHeight - b.top + 4, alto: Math.min(MENU_ALTURA, emCima), ...larg } : { left, top: b.bottom + 4, alto: Math.min(MENU_ALTURA, embaixo), ...larg };
+      // no mesmo lugar, não redesenha: andar pelo teclado rola a lista, e o redesenho devolvia o foco à busca (22/12/2026)
+      setLugar(l => (l && l.left === novo.left && l.top === novo.top && l.bottom === novo.bottom && l.alto === novo.alto && l.largura === novo.largura ? l : novo));
     };
     medir();
     window.addEventListener('scroll', medir, true);
     window.addEventListener('resize', medir);
     return () => { window.removeEventListener('scroll', medir, true); window.removeEventListener('resize', medir); };
   }, [aberto, flutuante, direita, acima, largura, larguraDoBotao]);
+  // o foco entra quando o menu já está à vista (o flutuante nasce escondido, até medir o lugar)
+  useLayoutEffect(() => {
+    if (!aberto) { entrada.current = null; return; }
+    if (!entrada.current || !pop.current || (flutuante && !lugar)) return;
+    const qual = entrada.current;
+    entrada.current = null;
+    entrarNoMenu(pop.current, qual);
+  }, [aberto, flutuante, lugar]);
   useLayoutEffect(() => {
     const el = pop.current;
     if (!aberto || !animado || !el || !animacoesPedidas()) return;
@@ -648,7 +665,12 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { const t = e.target as Node; if (ref.current && !ref.current.contains(t) && !pop.current?.contains(t)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    // o Esc com o foco fora do menu e do botão (os dois cuidam do seu, abaixo)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (!document.activeElement || document.activeElement === document.body) botao.current?.focus({ preventScroll: true });
+      setAberto(false);
+    };
     // clicou na ferramenta da etapa (outra página, num iframe): o clique não chega aqui, mas esta janela perde o foco
     const saiu = () => setAberto(false);
     document.addEventListener('mousedown', fora);
@@ -656,11 +678,35 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
     window.addEventListener('blur', saiu);
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); window.removeEventListener('blur', saiu); };
   }, [aberto]);
-  const fechar = () => setAberto(false);
+  // escolheu pelo teclado (ou Esc): o foco que estava no menu volta ao botão, antes da ação (a janela que ela abrir o devolve a ele)
+  const fechar = () => {
+    if (peloTeclado.current && pop.current?.contains(document.activeElement)) botao.current?.focus({ preventScroll: true });
+    setAberto(false);
+  };
+  const teclaNoBotao = (e: TeclaDoReact) => {
+    // o Enter e o Espaço são do botão, não da tabela em volta (que abre o marcado); o Ctrl+Enter é da janela (salvar)
+    if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey) e.stopPropagation();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault(); e.stopPropagation();
+      const qual = e.key === 'ArrowDown' ? 'primeira' : 'ultima';
+      if (aberto && pop.current) entrarNoMenu(pop.current, qual);
+      else { entrada.current = qual; setAberto(true); }
+    } else if (e.key === 'Enter' && e.repeat) e.preventDefault(); // segurado: não fica abrindo e fechando
+    else if (!aberto) return;
+    else if (e.key === 'Delete' || e.key === 'Backspace') e.stopPropagation();
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAberto(false); }
+    else if (e.key === 'Tab') {
+      if (!e.shiftKey && pop.current && entrarPeloTab(pop.current)) { e.preventDefault(); e.stopPropagation(); }
+      else setAberto(false);
+    }
+  };
   const comMarca = itens?.some(i => i !== 'separador' && i.marcado !== undefined);
   return (
     <div className="popover-wrap" ref={ref}>
-      <button ref={botao} type="button" className={className + (aberto && classeAberto ? ' ' + classeAberto : '')} title={dica} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)}
+      <button ref={botao} type="button" className={className + (aberto && classeAberto ? ' ' + classeAberto : '')} title={dica} aria-haspopup="menu" aria-expanded={aberto} onKeyDown={teclaNoBotao}
+        // o clique do Enter e do Espaço (e o do leitor de tela) vem sem contagem: o foco entra no menu; o do mouse, não
+        onClick={e => { entrada.current = !aberto && e.detail === 0 ? 'primeira' : null; setAberto(a => !a); }}
         // só o ícone (sem rótulo): o nome vem do título ou da dica (revisão da UI, 16/10/2026: o leitor de tela não tinha o que ler)
         aria-label={rotulo === '' || rotulo == null ? titulo || dica : undefined}>
         {setaAntes && !semSeta && <Icone nome="caretDown" className="menu-seta antes" />}
@@ -670,10 +716,14 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
       {aberto && (() => {
         const menu = (
         <div ref={pop} className={'popover menu-pop' + (direita ? ' direita' : '') + (acima ? ' acima' : '') + (animado ? ' animado' : '') + (flutuante ? ' flutuante' : '') + (compacto ? ' compacto' : '')} data-entrada-propria={animado ? '' : undefined} role="menu" aria-label={titulo}
+          onKeyDownCapture={() => { peloTeclado.current = true; }} onPointerDownCapture={() => { peloTeclado.current = false; }}
+          // o clique do Enter e do Espaço vem sem contagem
+          onClickCapture={e => { peloTeclado.current = e.detail === 0; }}
+          onKeyDown={e => teclaNoMenu(e, pop.current, fechar, digitado.current)}
           style={{ ...(largura ? { width: largura } : {}), ...(lugar?.largura ? { width: lugar.largura, minWidth: 0 } : {}), ...(flutuante ? { position: 'fixed', right: 'auto', left: lugar?.left ?? -9999, top: lugar?.top ?? 'auto', bottom: lugar?.bottom ?? 'auto', maxHeight: lugar?.alto, visibility: lugar ? undefined : 'hidden' } : {}) }}>
           {/* sem título em cima (Vitor, 02/10/2026): o título fica só para o leitor de tela */}
           {itens?.map((it, i) => it === 'separador' ? <hr key={i} className="popover-sep" /> : (
-            <button key={i} type="button" className={'popover-item' + (it.perigo ? ' perigo' : '')} role="menuitem" disabled={it.desabilitado}
+            <button key={i} type="button" className={'popover-item' + (it.perigo ? ' perigo' : '')} role="menuitem" disabled={it.desabilitado} data-foco-inicial={it.focoInicial || undefined}
               onClick={() => { fechar(); it.onClick(); }}>
               {comMarca && <span className="popover-marca">{it.marcado && <Icone nome="check" />}</span>}
               {it.icone && <Icone nome={it.icone} />}
@@ -714,7 +764,7 @@ export function CampoEscolha<T extends string>({ valor, opcoes, onMudar, vazio =
   return (
     <MenuSuspenso className={'campo-escolha' + (atual ? '' : ' vazio')} titulo={rotulo} dica={rotulo} flutuante larguraDoBotao
       rotulo={<span className="campo-escolha-txt">{atual?.rotulo ?? vazio}</span>}
-      itens={lista.map(o => ({ rotulo: o.rotulo, marcado: o.valor === valor, onClick: () => onMudar(o.valor) }))} />
+      itens={lista.map(o => ({ rotulo: o.rotulo, marcado: o.valor === valor, focoInicial: o.valor === valor, onClick: () => onMudar(o.valor) }))} />
   );
 }
 export function TituloDaConta({ titulo }: { titulo: string }) {

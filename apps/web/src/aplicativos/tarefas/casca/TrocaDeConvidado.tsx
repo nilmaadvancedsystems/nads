@@ -6,7 +6,7 @@
 // O "Imitar…" (30/11/2026), no balão do seu nome: o admin ou o dono escolhe alguém da equipe e vê o nads como ela (menus, abas, permissões e as empresas
 // dela); o aviso fixo no pé da tela diz quem está sendo imitado e volta a ser você. Enquanto imita, nada grava.
 import type { usuarios } from '@nads/core';
-import { Icone, MenuSuspenso } from '@nads/ui';
+import { focarAoAbrir, Icone, MenuSuspenso } from '@nads/ui';
 import { useState } from 'react';
 import { useTrocaDeConvidado } from './useTrocaDeConvidado';
 
@@ -49,8 +49,9 @@ function BarraDoTeste({ vm }: { vm: Vm }) {
             conteudo={() => (
               <div className="troca-convidado-form">
                 <label><span>Nome</span>
-                  <input type="text" className="input" defaultValue={p.nome} maxLength={40} onBlur={e => vm.mudar(p.uid, { nome: e.target.value.trim() })}
-                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                  <input type="text" className="input" defaultValue={p.nome} maxLength={40} onBlur={e => { const nome = e.target.value.trim(); if (nome !== p.nome) vm.mudar(p.uid, { nome }); }}
+                    // o Esc descarta: o campo volta ao nome de antes, e a saída do foco não tem o que salvar
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') e.currentTarget.value = p.nome; }} />
                 </label>
                 <label><span>Setor</span>
                   <select className="input" value={p.departamento} onChange={e => vm.mudar(p.uid, { departamento: e.target.value as usuarios.Departamento })}>
@@ -89,7 +90,7 @@ function ListaParaImitar({ vm, fechar }: { vm: Vm; fechar: () => void }) {
         <Icone nome="search" />
         {/* o foco depois de o menu aparecer (ele nasce escondido, enquanto mede onde cabe, e o autoFocus se perdia) */}
         <input type="text" placeholder="Imitar alguém da equipe" aria-label="Procurar na equipe" value={busca} onChange={e => setBusca(e.target.value)}
-          ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }}
+          ref={focarAoAbrir}
           onKeyDown={e => { if (e.key === 'Enter' && lista.length === 1) escolher(lista[0]); }} />
       </label>
       <div className="menu-busca-lista">

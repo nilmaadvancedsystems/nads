@@ -3,7 +3,7 @@
 // o serviço é um dos comissionados e a comissão sai sozinha, do valor do serviço × a % que o Financeiro definiu. Pelo
 // Financeiro (doFinanceiro): a pessoa e qualquer mês (a retroativa), já aprovada. Depois de decidida, só ver.
 import { carteira, formatos } from '@nads/core';
-import { BotaoFechar, CampoData, CampoDataComCalendario, CampoReais, Icone, MenuSuspenso, useJanela } from '@nads/ui';
+import { BotaoFechar, CampoData, CampoDataComCalendario, CampoReais, focarAoAbrir, Icone, MenuSuspenso, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
@@ -36,7 +36,7 @@ function EscolherCliente({ clientes, semCodigo = [], codigo, avulso, rotulo, tra
             <Icone nome="search" />
             {/* o foco depois de o menu aparecer (ele nasce escondido, enquanto mede onde cabe, e o autoFocus se perdia) */}
             <input type="text" placeholder="Buscar pelo nome ou código" aria-label="Buscar o cliente" value={busca} onChange={e => setBusca(e.target.value)}
-              ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }}
+              ref={focarAoAbrir}
               onKeyDown={e => { if (e.key === 'Enter' && achados.length === 1) escolher(fechar, () => onCliente(achados[0].codigo)); }} />
           </label>
           <div className="menu-busca-lista">
