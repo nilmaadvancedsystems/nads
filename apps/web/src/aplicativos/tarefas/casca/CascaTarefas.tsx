@@ -8,6 +8,7 @@ import type { IdAplicacao } from './navegacao';
 import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
+import { baixarOAplicativo, podeBaixarOAplicativo } from './baixarAplicativo';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
 import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
 import { LembreteDaFoto } from './LembreteDaFoto';
@@ -38,12 +39,14 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
   // whatsapp la em baixo"), com os pedidos em aberto ao lado
   const doSuporte = useEstadoDoSuporte();
   const suporte = { rotulo: 'Suporte', icone: 'mensagem' as const, numero: doSuporte.pedidos, onClick: abrirSuporte };
+  const aplicativo = podeBaixarOAplicativo() ? [{ rotulo: 'Baixar o aplicativo', icone: 'download' as const, onClick: baixarOAplicativo }] : [];
   if (popup) return (<>
     <CentralDeNotificacoes />
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
       { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
       suporte,
+      ...aplicativo,
       ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
       'separador',
       { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
@@ -55,6 +58,7 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
         { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
         { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
         { rotulo: suporte.numero ? 'Suporte (' + suporte.numero + ')' : 'Suporte', icone: suporte.icone, onClick: abrirSuporte },
+        ...aplicativo,
         // só ver tudo, sem alterar nada (Vitor, 06/10/2026); só para quem tem o papel Desenvolvedor (06/11/2026)
         ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
         'separador',
