@@ -48,6 +48,15 @@ function dia(iso: string): string {
 }
 /** o que o cliente escreveu por último (depois dele o robô pode ter falado) */
 const ultimaDoCliente = (c: robos.ConversaNaTela) => [...c.mensagens].reverse().find(m => m.de === 'cliente');
+/** O texto da notificação: a empresa (e o setor) e as últimas mensagens que o cliente mandou em seguida, ou o que ele pediu. */
+export function textoDoAviso(c: robos.ConversaNaTela, previa: boolean, pedido?: readonly string[]): string {
+  const seguidas: string[] = [];
+  for (const m of [...c.mensagens].reverse()) { if (m.de !== 'cliente') break; if (m.texto && !m.apagada) seguidas.unshift(m.texto.replace(/\s+/g, ' ').trim().slice(0, 140)); }
+  const empresa = empresaDaConversa(c), setor = c.atendimento?.status === 'aberto' ? robos.NOME_DO_SETOR[c.atendimento.setor] : '';
+  const linha = [empresa !== tituloDaConversa(c) && empresa, setor, !pedido && seguidas.length > 1 && seguidas.length + ' mensagens'].filter(Boolean).join(' · ');
+  const oque = !previa ? ['Mensagem nova'] : pedido?.length ? pedido.slice(0, 3).map(p => '• ' + p) : seguidas.length ? seguidas.slice(-3) : [ultimaDoCliente(c)?.texto || c.ultimaTexto];
+  return [linha, ...oque].filter(Boolean).join('\n');
+}
 const inicial = (nome: string) => (/[\p{L}\p{N}]/u.exec(nome)?.[0] || '?').toUpperCase();
 const com = (lista: readonly string[], id: string) => (lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id]);
 
@@ -441,15 +450,22 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: nomeNaLista(novo), texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
     /** o que toca e vira notificação do Windows (22/12/2026; avisoDoComputador.ts): as mensagens que esperam a pessoa e os pedidos */
     eventos: {
-      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: nomeNaLista(c), texto: prefs.previa ? ultimaDoCliente(c)?.texto || c.ultimaTexto : 'Mensagem nova', foto: c.foto, em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0 })) : [],
+      mensagens: disponivel && prefs.avisos ? porVer.map((c): EventoDoZap => ({ chave: marca(c), conversa: c.id, titulo: tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em: Date.parse(ultimaDoCliente(c)?.em || c.ultimaEm) || 0 })) : [],
       // o "Agora não" volta em 15 min: conta como novo de quando voltou
       pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
         const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;
         const em = Math.max(adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
-        return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, titulo: 'Novo atendimento: ' + nomeNaLista(c), texto: prefs.previa ? a.pedido?.join('; ') || ultimaDoCliente(c)?.texto || c.ultimaTexto : 'Protocolo ' + a.protocolo, foto: c.foto, em };
+        return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, pedido: true, titulo: 'Novo atendimento: ' + tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa, a.pedido), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em };
       }) : [],
     },
     olhando, lendo: ligada && olhando ? idAberta : '',
+    /** a resposta escrita na notificação do Windows (22/12/2026), pelo mesmo caminho do campo; devolve o motivo se não foi */
+    responderPeloAviso: async (id: string, t: string): Promise<string> => {
+      const c = todas.find(x => x.id === id);
+      if (!c) return 'Não achei a conversa: responda pelo Nadszap.';
+      try { if (await repo.responder(c, t, nome, undefined, { setor: meuSetor }) === 'na-fila') return 'Está na fila: o robô ainda não mandou. Confira no Nadszap antes de mandar de novo.'; ver([c]); return ''; }
+      catch (e) { return mensagemDe(e); }
+    },
     /** o Selecionar conversas do ⋮: marcar várias e fazer de uma vez */
     selConversas, selecionarConversas: () => setSelConversas([]), largarConversas: () => setSelConversas(null),
     marcarConversa: (id: string) => setSelConversas(x => (x ? com(x, id) : x)),

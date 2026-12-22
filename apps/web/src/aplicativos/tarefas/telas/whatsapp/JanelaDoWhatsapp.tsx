@@ -34,7 +34,7 @@ export function JanelaDoWhatsapp() {
   const { disponivel } = zap;
   // o toque e a notificação do Windows (22/12/2026), com a janela aberta ou não; o pedido de atendimento, nas regras do cartão dele
   const sozinho = usePopupSozinho(), comPedidos = useNovidade('atendimento-do-whatsapp') && sozinho;
-  useAvisoDoComputador({ eventos: [...(comPedidos ? zap.eventos.pedidos : []), ...zap.eventos.mensagens], lendo: zap.lendo, olhando: zap.olhando, som: zap.prefs.som, toque: zap.prefs.toque, abrir: j.abrirConversa });
+  useAvisoDoComputador({ eventos: [...(comPedidos ? zap.eventos.pedidos : []), ...zap.eventos.mensagens], lendo: zap.lendo, olhando: zap.olhando, som: zap.prefs.som, toque: zap.prefs.toque, abrir: j.abrirConversa, aceitar: j.aceitar, responder: zap.responderPeloAviso });
   useEffect(() => (disponivel ? preCarregar([carregarModulo]) : undefined), [disponivel]);
   // fechar encolhe a janela de volta para a bolinha antes de sumir (sem animação, quem pediu menos movimento fecha na hora)
   const [fechando, setFechando] = useState(false);

@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { novosParaAvisar, RECENTE_MS, useAvisoDoComputador, type EventoDoZap } from './avisoDoComputador';
+import { novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap } from './avisoDoComputador';
 import { tocarAviso } from './gravador';
+import { robos } from '@nads/core';
+import { textoDoAviso } from './useClientesNoWhatsapp';
 
 vi.mock('./gravador', () => ({ tocarAviso: vi.fn() }));
 const criadas: { titulo: string; silent?: boolean; onclick?: () => void; close: () => void }[] = [];
 let n = 0, relogio = Date.parse('2026-12-22T12:00:00Z');
-const evento = (conversa: string, em = Date.now()): EventoDoZap => ({ chave: conversa + '|' + ++n, conversa, titulo: 'Cliente ' + conversa, texto: 'oi', foto: '', em });
-const abrir = vi.fn();
+const evento = (conversa: string, em = Date.now()): EventoDoZap => ({ chave: conversa + '|' + ++n, conversa, titulo: 'Cliente ' + conversa, texto: 'oi', foto: '', inicial: 'C', em });
+const abrir = vi.fn(), aceitar = vi.fn(), responder = vi.fn((_id: string, _t: string) => Promise.resolve(''));
 function Tela(p: { eventos: EventoDoZap[]; olhando?: boolean; lendo?: string; som?: boolean }) {
-  useAvisoDoComputador({ eventos: p.eventos, olhando: !!p.olhando, lendo: p.lendo || '', som: p.som !== false, toque: 'zap', abrir });
+  useAvisoDoComputador({ eventos: p.eventos, olhando: !!p.olhando, lendo: p.lendo || '', som: p.som !== false, toque: 'zap', abrir, aceitar, responder });
   return null;
 }
 beforeEach(() => {
@@ -20,16 +22,16 @@ beforeEach(() => {
   vi.stubGlobal('Notification', Falsa);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-const esperar = () => act(() => { vi.advanceTimersByTime(600); });
+const esperar = () => act(async () => { await vi.advanceTimersByTimeAsync(600); });
 
-it('minimizado: notifica no Windows, toca uma vez e o clique abre a conversa', () => {
+it('minimizado: notifica no Windows, toca uma vez e o clique abre a conversa', async () => {
   const e = evento('a');
   const { rerender } = render(<Tela eventos={[e]} />);
-  esperar();
+  await esperar();
   expect(criadas.map(x => x.titulo)).toEqual(['Cliente a']);
   expect(tocarAviso).toHaveBeenCalledTimes(1);
   rerender(<Tela eventos={[e, evento('b')]} />);
-  esperar();
+  await esperar();
   expect(criadas.map(x => x.titulo)).toEqual(['Cliente a', 'Cliente b']);
   criadas[1].onclick?.();
   expect(abrir).toHaveBeenCalledWith('b');
@@ -37,32 +39,71 @@ it('minimizado: notifica no Windows, toca uma vez e o clique abre a conversa', (
   expect(criadas[0].close).toHaveBeenCalled();
 });
 
-it('com o nads na frente: só toca; na conversa que está aberta, nada', () => {
+it('com o nads na frente: só toca; na conversa que está aberta, nada', async () => {
   const { rerender } = render(<Tela eventos={[evento('a')]} olhando />);
   expect(tocarAviso).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(5000);
   rerender(<Tela eventos={[evento('c')]} olhando lendo="c" />);
-  esperar();
+  await esperar();
   expect(tocarAviso).toHaveBeenCalledTimes(1);
   expect(criadas).toEqual([]);
 });
 
-it('o nads em duas abas avisa uma vez só', () => {
+it('o nads em duas abas avisa uma vez só', async () => {
   const e = evento('a');
   render(<><Tela eventos={[e]} /><Tela eventos={[e]} /></>);
-  esperar();
+  await esperar();
   expect(criadas).toHaveLength(1);
   expect(tocarAviso).toHaveBeenCalledTimes(1);
 });
 
-it('som desligado: a notificação vem calada', () => {
+it('som desligado: a notificação vem calada', async () => {
   render(<Tela eventos={[evento('a')]} som={false} />);
-  esperar();
+  await esperar();
   expect(criadas[0].silent).toBe(true);
   expect(tocarAviso).not.toHaveBeenCalled();
+});
+
+it('o pedido de atendimento ganha da mensagem da mesma conversa', () => {
+  const pedido = { ...evento('a'), pedido: true, titulo: 'Novo atendimento' }, msg = evento('a'), outra = evento('b');
+  expect(umPorConversa([pedido, msg, outra], [pedido, msg, outra]).map(e => [e.titulo, !!e.pedido])).toEqual([['Novo atendimento', true], ['Cliente b', false]]);
+  expect(umPorConversa([msg], [pedido, msg])).toEqual([{ ...msg, pedido: true }]);
 });
 
 it('a conversa antiga que já esperava não avisa ao abrir o nads', () => {
   const agora = Date.now();
   expect(novosParaAvisar([evento('a', agora - RECENTE_MS - 1), evento('b', agora)], [], agora).map(e => e.conversa)).toEqual(['b']);
+});
+
+it('com o ajudante: botões na notificação; a resposta e o Aceitar chegam só à aba que avisou', async () => {
+  const mostradas: { t: string; o: { actions: { action: string }[]; data: { aba: string }; renotify: boolean } }[] = [];
+  const sw = Object.assign(new EventTarget(), { register: vi.fn(async () => undefined), ready: Promise.resolve({ showNotification: async (t: string, o: never) => { mostradas.push({ t, o }); }, getNotifications: async () => [] }) });
+  Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+  vi.resetModules();
+  const M = await import('./avisoDoComputador');
+  function Nova({ eventos }: { eventos: EventoDoZap[] }) { M.useAvisoDoComputador({ eventos, olhando: false, lendo: '', som: true, toque: 'zap', abrir, aceitar, responder }); return null; }
+  render(<Nova eventos={[evento('a'), { ...evento('p'), pedido: true }]} />);
+  await esperar();
+  expect(mostradas.map(m => m.o.actions.map(a => a.action))).toEqual([['responder', 'abrir'], ['aceitar', 'abrir']]);
+  expect(mostradas[0].o.renotify).toBe(true);
+  const manda = (d: object) => sw.dispatchEvent(new MessageEvent('message', { data: { tipo: 'nadszap', ...d } }));
+  manda({ aba: 'outra', conversa: 'a', acao: 'responder', texto: 'x' });
+  expect(responder).not.toHaveBeenCalled();
+  manda({ aba: mostradas[0].o.data.aba, conversa: 'a', acao: 'responder', texto: 'já vejo' });
+  expect(responder).toHaveBeenCalledWith('a', 'já vejo');
+  manda({ aba: mostradas[0].o.data.aba, conversa: 'p', acao: 'aceitar' });
+  expect(aceitar).toHaveBeenCalledWith('p');
+  responder.mockResolvedValueOnce('sem internet');
+  manda({ aba: mostradas[0].o.data.aba, conversa: 'a', acao: 'responder', texto: 'oi' });
+  await esperar();
+  expect(mostradas.at(-1)?.t).toBe('Não enviei a resposta');
+  Reflect.deleteProperty(navigator, 'serviceWorker');
+});
+
+it('o texto: a empresa e o setor, e as últimas mensagens em seguida; sem a prévia, só "Mensagem nova"', () => {
+  const c = ['robo', 'cliente', 'cliente'].reduce<Record<string, unknown> | null>((x, de, i) => robos.conversaComMensagem(x, '5538999990000', { de: de as 'robo' | 'cliente', texto: 'msg ' + i, em: '2026-12-22T12:00:0' + i + 'Z', wid: 'w' + i }, { codigo: '1', nome: 'PADARIA BOA LTDA', clienteId: '' }), null);
+  const conversa = { ...robos.lerConversa('c', c), nome: 'Maria' };
+  expect(textoDoAviso(conversa, true)).toBe('Padaria Boa Ltda · 2 mensagens\nmsg 1\nmsg 2');
+  expect(textoDoAviso(conversa, false)).not.toContain('msg');
+  expect(textoDoAviso(conversa, true, ['DAS de novembro'])).toContain('• DAS de novembro');
 });

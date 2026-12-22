@@ -41,7 +41,7 @@ function Chave({ nome, detalhe, ligado, mudar }: { nome: string; detalhe?: strin
 /** a notificação do Windows (22/12/2026): ativar, testar ou o que fazer quando o navegador bloqueou */
 function NoComputador() {
   const [permissao, setPermissao] = useState(permissaoDoAviso);
-  const testar = () => { notificarNoComputador({ conversa: 'teste', titulo: 'Nadszap', texto: 'Teste: é assim que a mensagem do cliente aparece.', foto: '' }, false, () => { /* só o teste */ }); };
+  const testar = () => { void notificarNoComputador({ conversa: 'teste', titulo: 'Cliente de teste', texto: 'Empresa de Teste · Fiscal\nBom dia! É assim que a mensagem aparece.', foto: '', inicial: 'C' }, false, () => { /* só o teste */ }, false); };
   if (permissao === 'sem-suporte') return null;
   if (permissao === 'denied') return <p className="zap-dica">O navegador bloqueou as notificações do nads. Clique no ícone à esquerda do endereço, libere Notificações e recarregue a página.</p>;
   return <button type="button" className="zap-opcao" onClick={() => { void pedirPermissaoDoAviso().then(p => { setPermissao(p); if (p === 'granted') testar(); }); }}><span>{permissao === 'granted' ? 'Testar a notificação do Windows' : 'Ativar a notificação do Windows'}<small>Aparece com o nads minimizado</small></span><IconeDoZap nome="sino" /></button>;
