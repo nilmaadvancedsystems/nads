@@ -176,6 +176,8 @@ export interface CertidaoDaEmpresa {
   negativa: boolean;
   /** quando o robô emitiu (ISO) */
   consultadoEm: string;
+  /** a estadual: o PDF baixado do portal (22/12/2026); sem a marca, era só a tela */
+  baixada?: boolean;
 }
 export interface CertidoesDaEmpresa {
   codigo: number;
