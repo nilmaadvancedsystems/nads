@@ -3400,6 +3400,8 @@ const DIAS_DAS_CONVERSAS = 30;
 const MAX_LETRAS_DA_MENSAGEM = 1500;
 const EXTRAS = [
 	"uid",
+	"ia",
+	"semNome",
 	"midia",
 	"wid",
 	"tique",
@@ -4702,6 +4704,10 @@ function aIaResolveuTudo(mensagens, respondido) {
 		const fala = l.findIndex((x, j) => j > i && x.de !== "cliente"), ultima = l[fala - 1];
 		return fala > 0 && !pediuOMenu(ultima.texto) && ms$1(ultima) - ms$1(m) <= JUNTAS_MS && ms$1(l[fala]) - ms$1(ultima) <= RESPONDE_ATE_MS;
 	});
+}
+function aIaJaRespondeu(mensagens) {
+	const doCliente = mensagens.map((m) => m.de).lastIndexOf("cliente");
+	return doCliente >= 0 && mensagens.slice(doCliente + 1).some((m) => m.de === "robo" && !!m.ia);
 }
 const ESPERA_A_IA_MS = 4e4;
 function esperaAIaAte(c) {
@@ -9589,6 +9595,7 @@ exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
 exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
+exports.aIaJaRespondeu = aIaJaRespondeu;
 exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;

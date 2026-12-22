@@ -1947,13 +1947,13 @@ const MAX_LETRAS_DA_MENSAGEM = 1500;
 
 export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
-export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; /** o uid de quem da equipe escreveu pelo nads (desde 10/12/2026: whatsappVisao.ts) */ uid?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
+export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; /** foi a IA que escreveu (22/12/2026) */ ia?: boolean; /** saiu sem o nome na frente, por ser seguida (22/12/2026): a edição também não põe */ semNome?: boolean; /** o uid de quem da equipe escreveu pelo nads (desde 10/12/2026: whatsappVisao.ts) */ uid?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
   /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean;
   /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** fixada no alto da conversa até */ fixadaAte?: string; /** no grupo, quem escreveu (o jid) */ participante?: string;
   /** o número do chip por onde ela veio ou saiu (21/12/2026, whatsappChip.ts); sem ele, gravada antes */ chip?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['uid', 'midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte', 'chip'] as const;
+const EXTRAS = ['uid', 'ia', 'semNome', 'midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte', 'chip'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');

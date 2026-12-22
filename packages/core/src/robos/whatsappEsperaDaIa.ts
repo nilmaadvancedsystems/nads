@@ -32,6 +32,15 @@ export function aIaResolveuTudo(mensagens: readonly Fala[], respondido: string):
   });
 }
 
+/**
+ * A IA já respondeu a última mensagem do cliente (22/12/2026): passar a mesma pergunta de novo faria o cliente receber duas
+ * respostas. A mensagem nova do cliente volta a valer. O menu e o "não entendi" não contam: só o que a IA escreveu.
+ */
+export function aIaJaRespondeu(mensagens: readonly Pick<MensagemDaConversa, 'de' | 'ia'>[]): boolean {
+  const doCliente = mensagens.map(m => m.de).lastIndexOf('cliente');
+  return doCliente >= 0 && mensagens.slice(doCliente + 1).some(m => m.de === 'robo' && !!m.ia);
+}
+
 /** quanto o aviso espera a IA (ela costuma levar uns 20 s) */
 export const ESPERA_A_IA_MS = 40000;
 

@@ -55,7 +55,7 @@ export function partesDoAviso(c: robos.ConversaNaTela, previa: boolean, pedido?:
   const empresa = empresaDaConversa(c), setor = c.atendimento?.status === 'aberto' ? robos.NOME_DO_SETOR[c.atendimento.setor] : '';
   const linha = [empresa !== tituloDaConversa(c) && empresa, setor, !pedido && seguidas.length > 1 && seguidas.length + ' mensagens'].filter(Boolean).join(' · ');
   const itens = !previa ? ['Mensagem nova'] : pedido?.length ? pedido.slice(0, 3).map(p => '• ' + p) : seguidas.length ? seguidas.slice(-3) : [ultimaDoCliente(c)?.texto || c.ultimaTexto];
-  return { nome: tituloDaConversa(c), linha, itens: itens.filter(Boolean), podeIa: !c.grupo && !!c.codigo };
+  return { nome: tituloDaConversa(c), linha, itens: itens.filter(Boolean), podeIa: !c.grupo && !!c.codigo && !robos.aIaJaRespondeu(c.mensagens) };
 }
 export const textoDoAviso = (...a: Parameters<typeof partesDoAviso>): string => { const p = partesDoAviso(...a); return [p.linha, ...p.itens].filter(Boolean).join('\n'); };
 /** as de um clique no cartão do aplicativo, para quem não guardou respostas rápidas */
@@ -349,6 +349,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   }
   async function passarParaAIa() {
     if (!aberta || comAIa) return;
+    if (robos.aIaJaRespondeu(aberta.mensagens)) { setErro('A IA já respondeu a última mensagem do cliente: agora é com a equipe.'); return; }
     setComAIa(aberta.id);
     setErro('');
     try { if (await repo.passarParaAIa(aberta.id, nome) === 'na-fila') setErro('A IA ainda está escrevendo: a resposta aparece aqui quando sair.'); }

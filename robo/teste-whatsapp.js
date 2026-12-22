@@ -232,7 +232,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // para a fila do Contábil (só o Vitor nele), com a nota; outro setor: o cliente é avisado
     await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', nota: 'Quer o balancete de novembro; já pedi o extrato.', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
     igual('transferido para a fila do Contábil', [doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe, doc().atendimento.passagem.nota], ['contabil', ['u1'], ['u1'], 'Quer o balancete de novembro; já pedi o extrato.']);
-    igual('o cliente sabe que mudou de setor, com o cabeçalho do autoatendimento', [ultimo(), sock.mandadas[sock.mandadas.length - 1].comNome], ['Seu atendimento *nº ' + p1 + '* passou para o *Contábil*. Já está tudo registrado, você não precisa repetir nada.', true]);
+    igual('o cliente sabe que mudou de setor (seguida de outra da Corujinha: sem repetir o nome)', [ultimo(), sock.mandadas[sock.mandadas.length - 1].comNome], ['Seu atendimento *nº ' + p1 + '* passou para o *Contábil*. Já está tudo registrado, você não precisa repetir nada.', false]);
     verdade('a nota nunca vai ao cliente', sock.mandadas.every(m => !String(m.text || '').includes('balancete de novembro')));
     verdade('e a equipe vê na conversa a mensagem do robô', doc().mensagens.slice(-1)[0].de === 'robo' && doc().mensagens.slice(-1)[0].texto.startsWith('Seu atendimento *nº'));
     verdade('a linha de aviso da equipe: quem passou, de onde para onde e a nota', /^\d\d:\d\d · ↪ Nilma passou o atendimento nº \d{4}-\d{6}: Fiscal · Nilma → Contábil \(fila do setor\) · Nota: Quer o balancete/.test(W.avisosDoProtocolo([W.lerAtendimento(doc().atendimento)], u => ({ u1: 'Vitor', u2: 'Nilma' })[u] || '').slice(-1)[0].texto));
@@ -1382,6 +1382,36 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade("21/12/2026: o boleto que não achou vai para o DP (o Savio)", /responda \*6\* para falar com a nossa equipe/.test(W.textoDosDocumentos("boleto", { codigo: "800", nome: "Dornas Havana" }, null)));
   }
 
+  // ---------- o nome só na primeira das mensagens seguidas (22/12/2026: "quando for mensagem seguida nao precisava do nome nao?") ----------
+  {
+    const { db, sock } = cenario({ conversas: true, liberado: true });
+    for (const [u, nome] of [['u1', 'Vitor'], ['u3', 'Gustavo']]) db._docs.set('usuarios/' + u, { nome, departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const brutas = [];
+    const mandar = sock.sendMessage;
+    sock.sendMessage = async (jid, conteudo, o) => { brutas.push(conteudo); return mandar.call(sock, jid, conteudo, o); };
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const doc = () => db._docs.get('solicitacoesEmail/' + id);
+    const espera = () => new Promise(ok => setTimeout(ok, 20));
+    const cliente = async t => { await Z.receber(texto('553899991234', t)); await espera(); };
+    const pessoa = async (nome, uid, t) => { const p = W.pedidoDaEquipe(W.lerConversa(id, doc()), t, { nome, email: '', uid }); await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null); await espera(); return brutas[brutas.length - 1].text; };
+    const com = (nome, t) => '*' + nome + '*\n_Nilma Contabilidade_\n\n' + t;
+    await cliente('oi');
+    igual('a primeira leva o nome; as seguidas, não', [await pessoa('Gustavo', 'u3', 'preciso de x'), await pessoa('Gustavo', 'u3', 'a'), await pessoa('Gustavo', 'u3', 'b')], [com('Gustavo', 'preciso de x'), 'a', 'b']);
+    igual('outra pessoa da equipe: o nome dela', [await pessoa('Vitor', 'u1', 'c'), await pessoa('Vitor', 'u1', 'd')], [com('Vitor', 'c'), 'd']);
+    const seguida = doc().mensagens.slice(-1)[0];
+    await Z.atenderAcao({ conversa: id, criadoPorUid: 'u1', acao: 'editar', mensagem: seguida.wid, texto: 'd2' });
+    igual('editar a seguida não põe o nome', brutas[brutas.length - 1].text, 'd2');
+    await cliente('certo, e o DAS?');
+    igual('o cliente falou no meio: o nome volta', await pessoa('Vitor', 'u1', 'e'), com('Vitor', 'e'));
+    const deVerdade = Date.now;
+    try { Date.now = () => deVerdade() + 11 * 60000; igual('passaram 10 minutos: o nome volta', await pessoa('Vitor', 'u1', 'f'), com('Vitor', 'f')); } finally { Date.now = deVerdade; }
+    // a própria mensagem do robô, sem o nome, voltando com o celular: não vira "Celular" nem repete
+    const quantas = doc().mensagens.length;
+    await Z.guardarDoCelular(chega('553899991234', { conversation: 'd' }, { fromMe: true, id: seguida.wid }));
+    await espera();
+    igual('a seguida que volta pelo celular não entra de novo na conversa', doc().mensagens.length, quantas);
+  }
+
   // ---------- 6j0e. citar, reagir, apagar, editar, encaminhar, lidas e grupos (08/12/2026) ----------
   {
     const { db, sock } = cenario({ conversas: true, liberado: true });
@@ -2153,6 +2183,31 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(() => {});
     await pausaB();
     igual('BUG-G a mesma pergunta passada duas vezes para a IA: o cliente recebe uma resposta só', sock.mandadas.filter(m => /Vou confirmar/.test(m.text || '')).length, 1);
+  }
+
+  // 22/12/2026, o print do dono: a IA respondeu e chamou a equipe; no cartão, "Deixar com a IA" fez o cliente receber outra resposta
+  for (const quando of ['depois da resposta', 'com a IA escrevendo']) {
+    const N = '553888776688';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, iaCuida: true, liberado: true });
+    db._docs.set('clientes/cIA', { ativo: true, codigoOrigem: '821', nome: 'Loja da Nota', telefone: '(38) 98877-6688' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(N);
+    let vez = 0, clique = null, erro = '';
+    const clicar = () => Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(e => { erro = e.message; });
+    saidaDoClaude = () => { vez++; if (vez === 1 && quando === 'com a IA escrevendo') clique = clicar(); return JSON.stringify({ resposta: 'RESPOSTA ' + vez, documentos: [], equipe: ['ver a nota'], chamado: null }); };
+    await Z.receber(texto(N, 'preciso da nota da venda ainda hoje'));
+    await pausaB();
+    if (!clique) clique = clicar();
+    await clique;
+    await pausaB();
+    const respostas = () => sock.mandadas.filter(m => /RESPOSTA/.test(m.text || '')).length;
+    igual('"Deixar com a IA" ' + quando + ': o cliente recebe uma resposta só', [respostas(), erro], [1, '']);
+    // a mensagem nova do cliente pode ser passada para a IA
+    const doc = db._docs.get('solicitacoesEmail/' + id);
+    db._docs.set('solicitacoesEmail/' + id, W.conversaComMensagem(doc, N, { de: 'cliente', texto: 'e o DAS?', em: new Date(Date.now() + 1000).toISOString() }, { codigo: '821', nome: 'Loja da Nota', clienteId: 'cIA' }));
+    await clicar();
+    await pausaB();
+    igual('... e a mensagem nova do cliente ainda pode ir para a IA', respostas(), 2);
   }
 
   // 21/12/2026, achado pelos agentes (H): iaCuida, número com duas empresas: o pedido escrito antes de escolher a empresa se perde (vem o menu, a IA nunca vê o pedido)

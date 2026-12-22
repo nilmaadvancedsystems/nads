@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aIaResolveuTudo, ESPERA_A_IA_MS, esperaAIaAte } from './whatsappEsperaDaIa';
+import { aIaJaRespondeu, aIaResolveuTudo, ESPERA_A_IA_MS, esperaAIaAte } from './whatsappEsperaDaIa';
 import type { MensagemDaConversa } from './whatsappAtendimento';
 
 const T = Date.parse('2026-12-22T11:00:00Z');
@@ -39,4 +39,13 @@ it('o aviso espera a IA só quando é ela que pode responder', () => {
   expect(c(l('e:0:Oi', 'c:10:e o balancete?'))).toBe(0);
   expect(c(l('e:0:Oi', 'c:10:menu', 'r:12:Bom dia', 'c:20:me manda o das'))).toBeGreaterThan(0);
   expect(c(l('e:0:Oi', 'c:14500:me manda o das'))).toBeGreaterThan(0);
+});
+
+describe('a IA já respondeu a última mensagem do cliente', () => {
+  it('a resposta dela conta; o menu, a mensagem nova do cliente e a conversa sem cliente, não', () => {
+    expect(aIaJaRespondeu([{ de: 'cliente' }, { de: 'robo', ia: true }, { de: 'robo' }])).toBe(true);
+    expect(aIaJaRespondeu([{ de: 'cliente' }, { de: 'robo' }])).toBe(false);
+    expect(aIaJaRespondeu([{ de: 'cliente' }, { de: 'robo', ia: true }, { de: 'cliente' }])).toBe(false);
+    expect(aIaJaRespondeu([{ de: 'robo', ia: true }])).toBe(false);
+  });
 });

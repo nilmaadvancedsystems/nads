@@ -546,6 +546,13 @@ function naoLigado() {
   return new Error('o WhatsApp só roda no robô da nuvem, e ele não ligou aqui');
 }
 
+// o nome só na primeira das mensagens seguidas (22/12/2026, o dono: "quando for mensagem seguida nao precisava do nome nao?"):
+// conversa → o último nome que saiu e quando. O cliente falou, outra pessoa escreveu, saiu algo pelo celular ou passaram 10
+// min: o nome volta. Fica na memória: com o robô reiniciado, a primeira sai com o nome.
+const ultimoNome = new Map();
+const NOME_VALE_MS = 10 * 60000;
+const esquecerONome = numero => ultimoNome.delete(W.idDaConversa(String(numero)));
+
 /**
  * Manda uma mensagem (texto ou arquivo) para o número, com o freio do dia, o intervalo sorteado e a procura do número com e
  * sem o 9. Quem chama já está em emOrdem. Devolve o id da mensagem. `responder`: é a resposta do autoatendimento a quem
@@ -578,9 +585,14 @@ async function enviar(numero, conteudo, responder, quem) {
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
   const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por, quem.setor || '') : W.comCabecalho(t));
-  if (typeof comNome.text === 'string') comNome.text = titulo(comNome.text);
-  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = titulo(comNome.caption);
+  const nome = titulo('x'), chaveDoNome = W.idDaConversa(String(numero)), antes = ultimoNome.get(chaveDoNome);
+  const seguida = !!antes && antes.nome === nome && Date.now() - antes.em < NOME_VALE_MS;
+  const comONome = t => (!seguida ? titulo(t) : quem && quem.comNome ? t.trim() : semONome(t));
+  const temNome = !!((typeof comNome.text === 'string' && comNome.text.trim()) || (typeof comNome.caption === 'string' && comNome.caption.trim()));
+  if (typeof comNome.text === 'string') comNome.text = comONome(comNome.text);
+  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = comONome(comNome.caption);
   const msg = await (quem && quem.citada ? sock.sendMessage(achado.jid, comNome, { quoted: quem.citada }) : sock.sendMessage(achado.jid, comNome));
+  if (temNome) ultimoNome.set(chaveDoNome, { nome, em: Date.now() });
   if (responder) { guardarRespostaEnviada(Date.now()); contar({ tipo: 'resposta' }); } else guardarEnvio(Date.now());
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
@@ -590,7 +602,7 @@ async function enviar(numero, conteudo, responder, quem) {
     const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.especial ? W.textoDoEspecial(quem.especial) : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
     const midia = W.midiaDaMensagem(msg);
     const wid = (msg && msg.key && msg.key.id) || '';
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}), ...(quem && quem.de === 'equipe' && quem.uid ? { uid: quem.uid } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(quem && quem.ia ? { ia: true } : {}), ...(seguida && temNome && quem && quem.comNome ? { semNome: true } : {}), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}), ...(quem && quem.de === 'equipe' && quem.uid ? { uid: quem.uid } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
   }
   return (msg && msg.key && msg.key.id) || '';
 }
@@ -905,6 +917,7 @@ async function receber(m) {
   const r = W.lerMensagemRecebida(m) || await votoRecebido(m).catch(err => { st.log('whatsapp: não li o voto:', err.message); return null; });
   if (!r) { contarOQueNaoLi(m); return; }
   if (jaTratada(r.id)) return;
+  esquecerONome(r.numero);
   const agora = Date.now();
   if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   // o número do próprio escritório é a equipe, não cliente (09/12/2026, "resolve todos os bugs nesse estilo"): fica só na
@@ -1223,6 +1236,7 @@ async function guardarDoGrupo(m) {
   const g = st && chaves.conversas ? W.mensagemDoGrupo(await comTelefone(m)) : null;
   if (!g) return;
   if (!nomesDosGrupos.has(g.jid)) nomesDosGrupos.set(g.jid, await Promise.resolve().then(() => sock.groupMetadata(g.jid)).then(x => String(x.subject || ''), () => ''));
+  esquecerONome(g.jid);
   await registrarNaConversa(g.jid, g.mensagem, null, '', nomesDosGrupos.get(g.jid), g.jid);
 }
 
@@ -1258,7 +1272,7 @@ async function atenderAcao(p) {
     if (m.de !== 'equipe' || m.midia || !texto) throw new Error('essa mensagem não dá para editar');
     if (Date.now() - Date.parse(m.em) > W.EDITAR_ATE_MS) throw new Error('o WhatsApp só deixa editar por 15 minutos');
     evento.mudar.texto = texto;
-    await sock.sendMessage(jid, { text: m.por === 'Celular' ? texto : W.comNomeDaPessoa(texto, m.por || '', setorAberto(c)), edit: key });
+    await sock.sendMessage(jid, { text: m.por === 'Celular' || m.semNome ? texto : W.comNomeDaPessoa(texto, m.por || '', setorAberto(c)), edit: key });
   } else if (p.acao === 'fixar' || p.acao === 'desafixar') {
     // fixar no alto da conversa (09/12/2026), para os dois lados, por 7 dias
     const fixa = p.acao === 'fixar';
@@ -1298,8 +1312,11 @@ async function guardarDoCelular(m) {
   const empresas = await empresasDaConversa(r.numero);
   const { mensagem } = W.mensagemDoHistorico(m) || {};
   if (!mensagem) return;
-  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
   const atual = (await st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero)).get()).data();
+  // a que o próprio robô mandou volta com o celular; sem o nome na frente (22/12/2026), só o id diz que não é do celular
+  if (r.id && atual && (atual.mensagens || []).some(x => x.wid === r.id)) return;
+  esquecerONome(r.numero);
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
   await registrarNaConversa(r.numero, mensagem, atual && atual.codigo ? null : empresas[0] || null);
 }
 
@@ -2253,7 +2270,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   // com a IA cuidando (21/12/2026), a resposta dela não reabre o menu: o número que vem depois é resposta a ela (iaEm)
   const cuida = !!chaves.iaCuida && !daEquipe;
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: cuida ? Number((guardada && guardada.menuEm) || 0) : agora, iaEm: agora, aguardando: false, invalidas: 0, historico: h }));
-  await enviar(r.numero, { text: texto }, true);
+  await enviar(r.numero, { text: texto }, true, { ia: true });
   let mandou = 0;
   // o arquivo que não saiu não derruba o aviso da equipe nem o protocolo, já prometidos ao cliente (18/12/2026)
   try {
@@ -2313,22 +2330,26 @@ async function atenderComAIa(p) {
   if (!chaves.liberado && !teste) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
   const empresa = (await empresasDoNumero(c.numero, teste)).find(e => e.codigo === c.codigo);
   if (!empresa) throw new Error('esse número não está mais no cadastro da empresa');
-  const { pergunta, antes } = W.paraAIa(c.mensagens || []);
-  if (!pergunta) throw new Error('o cliente ainda não escreveu nada');
-  const espera = Array.isArray(c.esperaDe) ? c.esperaDe : [];
-  await ref.update(W.espera([]));
-  try {
-    const foi = await emOrdem(() => {
+  if (!W.paraAIa(c.mensagens || []).pergunta) throw new Error('o cliente ainda não escreveu nada');
+  // na vez dela, com a conversa lida de novo (22/12/2026): se a IA respondeu enquanto o pedido esperava (ou antes do clique),
+  // não responde outra vez, e quem a conversa espera fica como está
+  await emOrdem(async () => {
+    await filaDaConversa;
+    const atual = (await ref.get()).data() || c;
+    if (W.aIaJaRespondeu(atual.mensagens || [])) { st.log('whatsapp: a IA já tinha respondido a', empresa.nome + '; não respondi de novo'); return; }
+    const { pergunta, antes } = W.paraAIa(atual.mensagens || []);
+    const espera = Array.isArray(atual.esperaDe) ? atual.esperaDe : [];
+    await ref.update(W.espera([]));
+    try {
       const guardada = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { historico: antes.reduce((h, f) => W.historicoCom(h, f), []) });
       delete guardada.pessoa;
       delete guardada.protocolo;   // 19/12/2026: volta para o robô também com o protocolo (senão a resposta seguinte do cliente não chega ao Claude)
-      return escreverComOClaude({ numero: c.numero, tipo: 'texto', texto: pergunta }, empresa, guardada, Date.now(), true);
-    });
-    if (!foi) throw new Error('a IA não respondeu (o Claude do PC do escritório está ligado?)');
-  } catch (err) {
-    await ref.update(W.espera(espera)).catch(() => {});
-    throw err;
-  }
+      if (!await escreverComOClaude({ numero: c.numero, tipo: 'texto', texto: pergunta }, empresa, guardada, Date.now(), true)) throw new Error('a IA não respondeu (o Claude do PC do escritório está ligado?)');
+    } catch (err) {
+      await ref.update(W.espera(espera)).catch(() => {});
+      throw err;
+    }
+  });
   return { status: 'concluido', concluidoEm: agoraIso() };
 }
 
@@ -2671,6 +2692,7 @@ async function atenderComando(p) {
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
 function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste, saberDoTeste, legislacaoDoTeste }) {
+  ultimoNome.clear();
   // a base de conhecimento (21/12/2026): sem nada, o rascunho do core (só a carta de balanço aprovada) e a legislação do core
   saber = W.lerSaber(saberDoTeste || null);
   legislacao = W.legislacaoDoDp(legislacaoDoTeste || []);
