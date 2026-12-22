@@ -4680,6 +4680,33 @@ function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappEsperaDaIa.ts
+const ms$1 = (m) => Date.parse(m.em) || 0;
+const semRotulo = (t) => t.replace(/^\(áudio, transcrito\) /, "").trim();
+const semPedido = (m) => !!m.apagada || !m.midia && (!/[\p{L}\p{N}]/u.test(m.texto) || ehOkOuObrigado(m.texto) || pediuOMenu(m.texto));
+const JUNTAS_MS = 6e4;
+const RESPONDE_ATE_MS = 6e5;
+function aIaResolveuTudo(mensagens, respondido) {
+	const l = mensagens.slice(mensagens.map((m) => m.de).lastIndexOf("equipe") + 1);
+	const foi = (m) => !m.midia && respondido.includes(semRotulo(m.texto));
+	if (!l.some((m) => m.de === "cliente" && foi(m))) return false;
+	return l.every((m, i) => {
+		if (m.de !== "cliente" || semPedido(m) || foi(m)) return true;
+		if (m.midia) return false;
+		const fala = l.findIndex((x, j) => j > i && x.de !== "cliente"), ultima = l[fala - 1];
+		return fala > 0 && !pediuOMenu(ultima.texto) && ms$1(ultima) - ms$1(m) <= JUNTAS_MS && ms$1(l[fala]) - ms$1(ultima) <= RESPONDE_ATE_MS;
+	});
+}
+const ESPERA_A_IA_MS = 4e4;
+function esperaAIaAte(c) {
+	if (c.grupo || !c.codigo || c.frequente || c.atendimento?.status === "aberto") return 0;
+	const equipe = c.mensagens.map((m) => m.de).lastIndexOf("equipe"), depois = c.mensagens.slice(equipe + 1);
+	const ultima = [...depois].reverse().find((m) => m.de === "cliente");
+	if (!ultima || ultima.midia) return 0;
+	return equipe >= 0 && ms$1(ultima) - ms$1(c.mensagens[equipe]) < 144e5 && !depois.some((m) => m.de === "cliente" && pediuOMenu(m.texto)) ? 0 : ms$1(ultima) + ESPERA_A_IA_MS;
+}
+
+//#endregion
 //#region packages/core/src/robos/whatsappVisao.ts
 const ANTES_DO_PROTOCOLO_MS = 18e5;
 const EM_VOLTA_MS = 864e5;
@@ -9462,6 +9489,7 @@ exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
 exports.ENQUETE_DA_NOTA = ENQUETE_DA_NOTA;
 exports.ENQUETE_VALE_MS = ENQUETE_VALE_MS;
 exports.ESCRITORIO_NA_ASSINATURA = ESCRITORIO_NA_ASSINATURA;
+exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
@@ -9555,6 +9583,7 @@ exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
 exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
+exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.aindaEspera = aindaEspera;
@@ -9620,6 +9649,7 @@ exports.escolhaPor = escolhaPor;
 exports.especialDaEnquete = especialDaEnquete;
 exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
+exports.esperaAIaAte = esperaAIaAte;
 exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
 exports.eventoDaMensagem = eventoDaMensagem;

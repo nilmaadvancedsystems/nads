@@ -2265,9 +2265,28 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
       : null;
     if (p) { guardarProtocolo(r.numero, p.atendimento.protocolo); await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true); }
     await avisarAEquipe(empresa, r, oque, itens, p);
-  }
+  } else if (!daEquipe) await tirarAEsperaDaIa(r);
   st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
+}
+
+/**
+ * A IA resolveu sozinha (22/12/2026: "como vamos gerenciar essa notify com a IA atendendo?"): a conversa que esperava alguém
+ * deixa de esperar, e o aviso sai da tela. Com atendimento aberto ou outra pergunta no ar (W.aIaResolveuTudo), continua.
+ */
+function tirarAEsperaDaIa(r) {
+  if (!chaves.conversas || simulacao.getStore()) return Promise.resolve();
+  const vai = filaDaConversa.then(async () => {
+    const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero));
+    const c = (await ref.get()).data();
+    if (!c || !Array.isArray(c.esperaDe) || !c.esperaDe.length) return;
+    const a = W.lerAtendimento(c.atendimento);
+    if ((a && a.status === 'aberto') || !W.aIaResolveuTudo(c.mensagens || [], r.texto)) return;
+    await ref.update(W.espera([]));
+    st.log('whatsapp: a IA resolveu, a conversa não espera mais ninguém');
+  });
+  filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não tirei a espera:', err.message); });
+  return filaDaConversa;
 }
 
 /**

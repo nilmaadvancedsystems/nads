@@ -1463,6 +1463,22 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       responde ? [['RG, CPF e carteira de trabalho.'], [], false] : [[], ['u1'], true]);
     if (responde) verdade('a pergunta vai com a liberação da equipe', JSON.stringify(perguntasAoClaude).includes('A EQUIPE LEU ESTA PERGUNTA'));
   }
+  // ---------- a IA resolveu sozinha: a conversa deixa de esperar a equipe (22/12/2026) ----------
+  for (const [nome, antes, atendimento, equipe, fica] of [
+    ['nada mais no ar', '.', null, false, false],
+    ['outra pergunta sem resposta', 'preciso mudar o contrato social', null, false, true],
+    ['atendimento aberto', '.', { protocolo: '2026-000001', setor: 'fiscal', status: 'aberto', abertoEm: new Date().toISOString(), responsaveis: ['u1'], passos: [] }, false, true],
+    ['a IA chamou a equipe', '.', null, true, true],
+  ]) {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, iaCuida: true, equipe: false, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: antes, em: new Date(Date.now() - 3600000).toISOString() }, { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' }), { esperaDe: ['u1'], espera: true, ...(atendimento ? { atendimento } : {}) }));
+    saidaDoClaude = () => '{"resposta": "O valor é R$ 10,00.", "documentos": [], "equipe": [' + (equipe ? '"ver o valor"' : '') + '], "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'qual o valor da guia deste mês?'));
+    await new Promise(ok => setTimeout(ok, 30));
+    igual('a IA respondeu, ' + nome + ': ' + (fica ? 'continua esperando' : 'não espera mais ninguém'), [sock.mandadas.length > 0, db._docs.get('solicitacoesEmail/' + id).esperaDe], [true, fica ? ['u1'] : []]);
+  }
   // ---------- a base de conhecimento (21/12/2026): o caso real da carta de balanço ----------
   for (const pergunta of ['o que preciso para lancar a carta de balanco 2026?', 'qual o prazo do alvará dos bombeiros?']) {
     const { db } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
