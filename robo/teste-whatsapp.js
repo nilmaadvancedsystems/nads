@@ -1752,6 +1752,28 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('depois da simulação, o número de teste de verdade recebe pelo chip', sock.mandadas.length > 0);
   }
 
+  // ---------- 6n2. o "oi" depois de encerrado (22/12/2026, "eu mandei um oi e abriu um trem pro contabil") ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, ia: true, iaCuida: true, equipe: true, conversas: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    db._docs.set('usuarios/u2', { nome: 'Nilma', nivel: 'diretor', roles: ['staff', 'admin'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE), doc = () => db._docs.get('solicitacoesEmail/' + id);
+    let pergunta = '';
+    saidaDoClaude = p => { pergunta = String(p); return '{"resposta": "Vou passar para a equipe.", "documentos": [], "equipe": ["certidão da empresa"], "chamado": null}'; };
+    await Z.receber(texto(CELULAR_DO_TESTE, 'preciso da certidão da empresa'));
+    const p1 = doc().atendimento.protocolo;
+    igual('o pedido de verdade abre o atendimento', doc().atendimento.status, 'aberto');
+    await Z.atenderAcao({ acao: 'encerrar', conversa: id, criadoPor: 'Vitor', criadoPorUid: doc().atendimento.responsaveis[0] || 'u1' });
+    saidaDoClaude = p => { pergunta = String(p); return '{"resposta": "Oi! Se quiser, já pode adiantar o assunto por aqui.", "documentos": [], "equipe": ["Falar com Vitor"], "chamado": null}'; };
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'Oi'));
+    igual('o "Oi" recebe só o cumprimento, sem protocolo novo', [sock.mandadas.slice(antes).map(m => m.text), doc().atendimento.protocolo, doc().atendimento.status], [['Oi! Se quiser, já pode adiantar o assunto por aqui.'], p1, 'encerrado']);
+    verdade('a IA não relê o pedido encerrado', !pergunta || (!pergunta.includes('preciso da certidão') && pergunta.includes('já foi tratado')));
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero ver o balanço do ano passado'));
+    igual('um pedido novo depois do "Oi" abre outro atendimento', [doc().atendimento.protocolo !== p1, doc().atendimento.status], [true, 'aberto']);
+  }
+
   // ---------- 6o. avisar a equipe (30/11/2026): a lista, o aviso ao cliente, o segundo pedido e a chave ----------
   {
     const { db, sock } = cenario({ autoatendimento: true, ia: true, equipe: true, empresaDeTeste: '123' });

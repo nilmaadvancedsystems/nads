@@ -1877,8 +1877,11 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim
   // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
   const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && (atendimentos[n].pessoa || atendimentos[n].protocolo) && W.mesmoNumero(n, c.numero));
   for (const n of daPessoa) { delete atendimentos[n].pessoa; delete atendimentos[n].protocolo; }
-  if (daPessoa.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
   const semConcluir = !!fim && fim.resultado === 'nao-concluido';
+  // e a IA esquece as falas de antes (22/12/2026): o "oi" seguinte passava de novo à equipe o pedido já atendido
+  const comHistorico = Object.keys(atendimentos).filter(n => atendimentos[n] && (atendimentos[n].historico || []).length && W.mesmoNumero(n, c.numero));
+  for (const n of comHistorico) atendimentos[n].historico = W.historicoDepoisDeEncerrar(semConcluir);
+  if (daPessoa.length || comHistorico.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
   await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô', semConcluir, porQue: semConcluir ? W.porQueParaAEquipe(fim) : '' });
   st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + (semConcluir ? ', sem concluir' : '') + ')');
   const pode = estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
@@ -2227,6 +2230,11 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe, saber: trechos, cuidaDeTudo: !!chaves.iaCuida && !daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
+  // só um "oi" não abre atendimento nem chamado (22/12/2026), mesmo que a IA lembre de um pedido antigo
+  if (!daEquipe && (resp.equipe || resp.chamado) && W.ehSoCumprimento(r.texto)) {
+    st.log('whatsapp: a IA quis chamar a equipe num cumprimento; não chamei');
+    Object.assign(resp, { equipe: false, paraAEquipe: [], chamado: null, resposta: W.semFalarDaEquipe(resp.resposta).replace(/^Certo!$/, 'Oi! Em que posso ajudar?') });
+  }
   // o cliente escreveu de novo enquanto a IA pensava (21/12/2026, "repetiu"): esta resposta não sai; a próxima responde tudo junto
   const depois = !daEquipe && !simulacao.getStore() && juntando.get(r.numero);
   if (depois) { depois.unshift(r.texto); st.log('whatsapp: o cliente escreveu de novo; a IA responde tudo junto'); return true; }

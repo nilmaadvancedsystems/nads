@@ -2735,6 +2735,12 @@ function vaiAIaQueCuida(recebido, c) {
 	if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
 	return /[a-z0-9]/.test(t);
 }
+const SO_CUMPRIMENTO = /^(?:(?:oi+e?|ola+|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo|joia)|td bem|como vai|como (?:voce |vc )?esta|pessoal|gente)\s*)+$/;
+const ehSoCumprimento = (recebido) => SO_CUMPRIMENTO.test(recebido.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+const historicoDepoisDeEncerrar = (semConcluir = false) => [{
+	de: "robo",
+	texto: semConcluir ? "(a equipe encerrou o atendimento anterior sem concluir e já explicou o motivo ao cliente)" : "(o atendimento anterior foi encerrado; o que o cliente tinha pedido antes já foi tratado)"
+}];
 const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 2592e5;
 function textoSoltoDoProtocolo(guardada, recebido, agora, iaCuida = false) {
 	const p = guardada?.protocolo;
@@ -9638,6 +9644,7 @@ exports.ehFreioDoChip = ehFreioDoChip;
 exports.ehGrupo = ehGrupo;
 exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehSetor = ehSetor;
+exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.enqueteDoTexto = enqueteDoTexto;
@@ -9659,6 +9666,7 @@ exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
+exports.historicoDepoisDeEncerrar = historicoDepoisDeEncerrar;
 exports.historicoDosProtocolos = historicoDosProtocolos;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoProtocolo = idDaTarefaDoProtocolo;

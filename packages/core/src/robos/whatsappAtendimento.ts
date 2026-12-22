@@ -1181,6 +1181,22 @@ export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento,
   return /[a-z0-9]/.test(t);
 }
 
+/**
+ * Só um cumprimento, sem pedido nenhum (22/12/2026, "eu mandei um oi e abriu um trem pro contabil"): a IA responde, mas isso
+ * nunca chama a equipe nem abre atendimento, mesmo que ela leia um pedido antigo na conversa.
+ */
+const SO_CUMPRIMENTO = /^(?:(?:oi+e?|ola+|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo|joia)|td bem|como vai|como (?:voce |vc )?esta|pessoal|gente)\s*)+$/;
+export const ehSoCumprimento = (recebido: string): boolean =>
+  SO_CUMPRIMENTO.test(recebido.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+
+/**
+ * A conversa que a IA lembra depois que o atendimento é encerrado (22/12/2026): recomeça daqui, dizendo que o assunto de antes
+ * acabou. Com as falas antigas, ela passava de novo à equipe um pedido já atendido.
+ */
+export const historicoDepoisDeEncerrar = (semConcluir = false): FalaDaConversa[] => [{
+  de: 'robo', texto: semConcluir ? '(a equipe encerrou o atendimento anterior sem concluir e já explicou o motivo ao cliente)' : '(o atendimento anterior foi encerrado; o que o cliente tinha pedido antes já foi tratado)',
+}];
+
 /** O protocolo guardado na conversa vale 3 dias (19/12/2026): se alguém o encerrou por fora, o robô volta a atender. */
 export const VALIDADE_DO_PROTOCOLO_LOCAL_MS = 3 * 864e5;
 
