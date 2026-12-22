@@ -661,6 +661,10 @@ export interface ConversaDoAtendimento {
   invalidas?: number;
   /** as últimas falas (para o Claude que escreve; fica só no disco do robô) */
   historico?: { de: 'cliente' | 'robo'; texto: string }[];
+  /** de qual empresa (código) são essas falas (22/12/2026): o número que mudou de empresa não leva a conversa de uma para a outra */
+  historicoDe?: string;
+  /** o chamado que a IA abriu por último (22/12/2026): o que o cliente completa em seguida não abre outro */
+  chamado?: { tipo: string; em: number };
   /** quem da equipe respondeu pelo nads por último, e quando (08/12/2026, whatsappParaAPessoa.ts) */
   pessoa?: { uid: string; em: number };
   /** o protocolo aberto do cliente (19/12/2026): o texto solto é de quem cuida dele, o robô não responde nem chama o Claude */
@@ -1291,7 +1295,7 @@ export interface DocumentoParaOClaude {
 
 export interface FalaDaConversa { de: 'cliente' | 'robo'; texto: string }
 
-export const MAX_HISTORICO = 8;
+export const MAX_HISTORICO = 12;
 const MAX_POR_TIPO = 12;
 const MAX_DOCUMENTOS_POR_RESPOSTA = 5;
 const MAX_LETRAS_DA_FALA = 400;
@@ -1372,7 +1376,7 @@ export const JEITO_DE_ESCREVER = [
   '- Notícia ruim (débito, guia vencida, certidão que não sai): o fato e o próximo passo, com calma, sem drama e sem pedir desculpas demais. Nunca cite percentual de multa, "malha fina" ou "fiscalização" para assustar.',
   '- Guia vencida: diga que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?" (pagar a vencida deixa juros pendentes). Recalcular é com o Fiscal.',
   '- Termo técnico (CFOP, CSOSN, XML, chave, inutilizar) só se o cliente usou primeiro. Nunca escolha CFOP, CSOSN, NCM, código de serviço, alíquota, nem diga se dá para cancelar uma nota: isso vai para o Fiscal.',
-  '- Boleto ou guia que não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir.',
+  '- Boleto ou guia que o cliente recebeu por fora e não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir. Guia que ele só pediu e não está na lista: diga só que não encontrou.',
   '- Assunto de outro setor: diga com qual setor é, sem rodeio.',
   '- Não prometa prazo, horário, "já já" ou "amanhã já libera" que não estejam nos dados. Não diga "vou verificar e te retorno" se nada for encaminhado de verdade.',
   '- Nunca peça senha, código do gov.br ou dados de banco por aqui.',
@@ -1436,14 +1440,19 @@ export const REGRAS_DA_CONVERSA = [
   'REGRAS DA CONVERSA:',
   // 22/12/2026: a nuvem diz o nome; as instruções do PC do escritório podem estar com o de antes
   '- Seu nome é Sona. Só diga se perguntarem com quem falam ("Sou a Sona, o atendimento automático do escritório"). Pergunta sobre você ou o seu nome, brincadeira e assunto que não é do escritório: responda curto e gentil e volte ao assunto, sem "equipe" nem "chamado".',
-  '- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em "equipe". Nenhum pedido fica sem resposta.',
-  '- Em "equipe", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua ("qual guia?") não vai para a equipe.',
+  // 22/12/2026, as provas da Sona: "tinha me pedido alguns extratos" virava "Isso mesmo, pode mandar", sem registro nenhum
+  '- Só confirme o que está escrito na CONVERSA, nas INFORMAÇÕES ou na LISTA. O que o cliente diz que pediram, combinaram, pagou, mandou ou foi resolvido e não está aí: não confirme nem negue ("Não encontrei isso aqui, vou confirmar para você.") e ponha em "equipe" como fala dele ("o cliente diz que..."). Mês sem informação: diga que não tem a informação, nunca que não há pendência ou que está tudo certo.',
+  '- Quem disser que o número é errado, que não tem empresa aqui ou que é outra pessoa: peça desculpa, não cite empresa, documento nem pendência, não diga para desconsiderar nada e ponha em "equipe".',
+  '- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em "equipe". Nenhum pedido fica sem resposta. Assunto novo vem primeiro, e não repita uma pergunta que você acabou de fazer.',
+  '- Você só responde e manda documento da LISTA. Recalcular, cancelar, emitir, corrigir, marcar e descontar quem faz é gente: nunca diga que está feito ("recalculado", "cancelada", "marcadas"); diga o que entendeu ("Certo, o DAS de novembro para pagar dia 28/12.") e ponha em "equipe".',
+  '- Em "equipe", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua ("qual guia?", "qual funcionário?") não vai para "equipe" nem "chamado"; o que você só recusou (uma senha, um dado de terceiro) também não. Pedido que já passou para a equipe na CONVERSA não vai de novo, só o dado novo (data, nome, correção): confirme repetindo o dado ("Certo, 30 dias a partir de 04/01."), sem dizer que vai confirmar. Se ele cobrar um pedido já passado ("??", "e aí?"), reconheça a espera em uma frase e ponha em "equipe" que ele cobrou.',
   '- Cada item de "equipe" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) ("Boleto de honorários de dezembro: não está na lista; mandei o de novembro"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.',
   '- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.',
   '- Resposta curta do cliente ("sim", "essa", "a outra", "pode ser", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.',
-  '- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?". Só depois do "sim" com a data ela vai em "equipe" (a guia, o mês e a data); "sim" sem data: pergunte a data; "não": tudo bem, sem insistir. Vence hoje: diga que vence hoje.',
-  '- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em "equipe" e diga que alguém do escritório vai falar com ele; nunca o dispense.',
-  '- Não corrija o cumprimento do cliente ("bom dia" à tarde) e não cumprimente de novo no meio da conversa.',
+  '- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte "Quer que a gente recalcule? Se sim, para qual data?". Só depois do "sim" com a data ela vai em "equipe" (a guia, o mês e a data); "sim" sem data: pergunte a data; "não": tudo bem, sem insistir. Vence hoje: diga que vence hoje. Se ele só pediu a guia, mande assim mesmo e avise que venceu; se disse que vai pagar, não mande a vencida.',
+  '- Perguntou só o valor ou o vencimento: responda sem mandar o arquivo. O documento do mês atual ainda não está na lista: diga isso e ofereça o mais recente.',
+  '- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em "equipe" e responda "Certo, vou chamar alguém para falar com você."; nunca o dispense.',
+  '- Propaganda ou oferta: diga só que este número é para assuntos da contabilidade, sem aceitar nem recusar, sem "equipe".',
   '- Se o SABER DO ESCRITÓRIO já responde, não ponha em "equipe": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em "equipe".',
   '- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado ("Aproveitando: ainda falta o extrato de <mês>").',
 ].join('\n');
@@ -1490,9 +1499,10 @@ const DE_QUEM_E_O_ASSUNTO = 'No JSON da resposta, ponha também "setor". Quando 
 /**
  * O tamanho máximo da pergunta (21/12/2026): o PC do escritório lia só os primeiros 8000 caracteres (whatsapp-claude.js), e a
  * mensagem nova do cliente, que vem no fim, sumia quando a conversa crescia: a IA respondia a mensagem anterior (o dono: "ela tá
- * bem bestinha"). A pergunta sai sempre abaixo disso, e a mensagem nova nunca é cortada.
+ * bem bestinha"). A pergunta sai sempre abaixo disso, e a mensagem nova nunca é cortada. 22/12/2026: era 7800; o PC aceita
+ * 20000 desde a versão de 21/12, e com 12 guias na lista as falas antigas da conversa ficavam de fora.
  */
-export const LIMITE_DA_PERGUNTA = 7800;
+export const LIMITE_DA_PERGUNTA = 14000;
 
 export function conversaParaOClaude(d: { empresa: string; agora: number; documentos: DocumentoParaOClaude[]; historico: FalaDaConversa[]; recebido: string; informacoes?: string[]; daEquipe?: boolean; saber?: readonly TrechoDoSaber[]; cuidaDeTudo?: boolean }): string {
   const limpar = (s: string) => s.replace(/\d{8,}/g, '[número]').slice(0, MAX_LETRAS_DA_FALA);
@@ -1511,10 +1521,10 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
       docs,
       '',
-      ...(d.informacoes && d.informacoes.length && o.infos ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, o.infos), ''] : []),
+      ...(d.informacoes && d.informacoes.length && o.infos ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, o.infos), ''] : ['INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão as certidões e os honorários)', '']),
       ...saberNaPergunta(d.saber || []),
       '',
-      'CONVERSA ATÉ AGORA:',
+      'CONVERSA ATÉ AGORA (o que a equipe falou por telefone ou por outro meio não aparece aqui):',
       falas || '(começo da conversa)',
       '',
       DE_QUEM_E_O_ASSUNTO,
@@ -1592,6 +1602,21 @@ export function respostaDoEscritor(saida: unknown, documentos: DocumentoParaOCla
 }
 
 /** A conversa guardada com mais uma fala (só as últimas MAX_HISTORICO, cada uma curta). */
+/**
+ * A conversa guardada do número sem o que é de uma empresa que não é mais dele (22/12/2026, a prova: o telefone passou da
+ * Padaria para o Mercado, e a IA recebia, como fala do Mercado, os extratos que faltavam da Padaria). `codigos`: as empresas do
+ * número agora (nenhuma = sem cadastro).
+ */
+export function semOutraEmpresa<T extends { empresa?: { codigo: string } | null; historicoDe?: string }>(guardada: T | null, codigos: readonly string[]): T | null {
+  const de = guardada && (guardada.historicoDe || guardada.empresa?.codigo);
+  if (!guardada || !de || codigos.includes(de)) return guardada;
+  const { pendente: _p, iaEm: _i, ...resto } = guardada as T & { pendente?: unknown; iaEm?: unknown };
+  return { ...resto, etapa: '', empresa: null, historico: [], historicoDe: '', aguardando: false, menuEm: 0 } as unknown as T;
+}
+
+/** A fala da equipe ao cliente, como a IA lê (22/12/2026): sem ela, a Sona não sabia do que alguém daqui tinha pedido. */
+export const falaDaEquipe = (texto: string): FalaDaConversa => ({ de: 'robo', texto: '(alguém da equipe escreveu) ' + texto });
+
 export function historicoCom(historico: FalaDaConversa[] | undefined, fala: FalaDaConversa): FalaDaConversa[] {
   return [...(historico || []), { de: fala.de, texto: fala.texto.slice(0, MAX_LETRAS_DA_FALA) }].slice(-MAX_HISTORICO);
 }
@@ -2466,17 +2491,29 @@ export function semCumprimentarDeNovo(resposta: string, doCliente: string, agora
 }
 
 /**
+ * "Certo, o DAS de novembro recalculado para pagar dia 30/12" (22/12/2026, nas provas a IA dizia isso mesmo com a regra): quem
+ * recalcula é o Fiscal, depois. Sai só a palavra, e fica "Certo, o DAS de novembro para pagar dia 30/12".
+ */
+export const semDarPorFeito = (t: string): string =>
+  t.replace(/(?<!\b(?:ser|ser[aá]|seja|n[aã]o foi|n[aã]o est[aá]|quer) )(?:j[aá] )?(?:(?:foi|est[aá]|ficou|fica) )?recalculad[oa]s?\s+(?=(?:para|pra)\b)/gi, '');
+
+/**
  * A resposta do Claude sem as frases sobre a equipe (30/11/2026: o Haiku seguia escrevendo "a equipe vai verificar. Já
  * registrei o seu pedido" mesmo com a instrução): quando o aviso com a lista vai embaixo, a frase que fala da equipe, do
- * escritório, de registrar/encaminhar ou de retorno sai. Se não sobrar nada, fica um "Certo!".
+ * escritório, de registrar/encaminhar ou de retorno sai. Se não sobrar nada, fica SEM_FRASE (era "Certo!", que soava como um sim).
  */
+export const SEM_FRASE = 'Vou confirmar isso para você.';
 export function semFalarDaEquipe(resposta: string): string {
-  const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
-  const frases = resposta.split(/(?<=[.!?])\s+/);
+  // 22/12/2026: só a frase que promete ou diz que passou adiante. Antes bastava a palavra: "Não há registro desse pedido de
+  // extratos" e "Não consta aqui o que o escritório pediu" saíam inteiras, e o cliente lia "Certo!", como se fosse um sim
+  const fala = /\b(equipe|encaminh\w*|repass(ei|amos|ado|ada|ar|arei|aremos)|registr(ei|amos|ado o|ada a)|anot(ei|amos|ado)|retorn(arei|aremos|amos|o em)|em breve|escrit[oó]rio (vai|v[aã]o|entra|retorna|responde)|algu[eé]m (vai|do escrit[oó]rio|daqui)|(vai|v[aã]o) (verificar|analisar|responder|te responder|retornar))(?![\p{L}])|\b(pedido|solicita[cç][aã]o|chamado) (j[aá] )?(foi |est[aá] |ficou )?(registrad|anotad)/iu;
+  const frases = semDarPorFeito(resposta).split(/(?<=[.!?])\s+(?!\p{Ll})/u);   // "de seg. a qui." é uma frase só
   const ficam = frases.filter(f => !fala.test(f));
   // o "Enquanto isso, ..." que sobra sem a frase de antes perde o conector (e volta a começar com maiúscula)
   const junto = ficam.join(' ').trim().replace(/^(enquanto isso|enquanto aguarda|nesse meio tempo|por enquanto|mas|e)\s*,?\s+/i, '');
-  return (junto.charAt(0).toUpperCase() + junto.slice(1)) || 'Certo!';
+  const pronto = junto.charAt(0).toUpperCase() + junto.slice(1);
+  // sobrou só o "Boa tarde!" (22/12/2026): o cliente lia um cumprimento solto
+  return !pronto ? SEM_FRASE : /[\p{L}\p{N}]/u.test(pronto.replace(CUMPRIMENTO_NO_COMECO, '')) ? pronto : pronto + ' ' + SEM_FRASE;
 }
 
 /** Com a chave equipe desligada, o que vai junto da resposta do Claude no lugar do aviso. */

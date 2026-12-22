@@ -9,7 +9,7 @@ import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import { NOME_DO_SETOR } from './whatsappProtocolo';
 import { comQuemQuerFalar, quemFoiCitado, type ComQuemQuerFalar } from './whatsappComQuem';
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
-import { ehOkOuObrigado } from './whatsappAtendimento';
+import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
 
 /** por quanto tempo a pergunta (ou a passagem) vale: nesse tempo o robô não pergunta de novo */
 export const PERGUNTA_VALE_MS = 24 * 3600000;
@@ -17,7 +17,10 @@ export const PERGUNTA_VALE_MS = 24 * 3600000;
 export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO =
   'Olá! Este número ainda não está no nosso cadastro.\n\nCom quem do escritório você trata esse assunto? Pode dizer o nome da pessoa ou o setor (Fiscal, Contábil ou DP).';
 
-export interface GuardadoSemCadastro { avisoEm?: number; semCadastro?: 'perguntou' | 'passou' }
+/** quem falou com alguém da equipe nestes dias já sabe com quem trata: sem pergunta (a equipe vê a mensagem) */
+export const FALOU_COM_A_EQUIPE_MS = 7 * 24 * 3600000;
+
+export interface GuardadoSemCadastro { avisoEm?: number; semCadastro?: 'perguntou' | 'passou'; pessoa?: { uid: string; em: number } }
 
 export interface PassoSemCadastro {
   /** o que o cliente recebe */
@@ -25,7 +28,7 @@ export interface PassoSemCadastro {
   /** para quem a conversa vai (null = fica com quem já cuida dos sem cadastro) */
   alvo: ComQuemQuerFalar | null;
   /** o que guardar na conversa do número */
-  guardar: Required<GuardadoSemCadastro>;
+  guardar: { avisoEm: number; semCadastro: 'perguntou' | 'passou' };
 }
 
 const avisei = (alvo: ComQuemQuerFalar | null): string =>
@@ -42,8 +45,10 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe);
   // depois da pergunta, basta o nome ou o setor aparecer na resposta ("é com a Ana do fiscal")
   const alvo = pedido || (esperando ? quemFoiCitado(texto, equipe) : null);
+  // o "oi", o "ok" e o emoji não são a resposta: a pergunta continua valendo (a equipe já vê a conversa)
+  if (!alvo && esperando && (ehOkOuObrigado(texto) || ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
   if (alvo || esperando) return { responder: avisei(alvo), alvo, guardar: { avisoEm: agora, semCadastro: 'passou' } };
-  if (ehOkOuObrigado(texto)) return null;
+  if (ehOkOuObrigado(texto) || (guardada?.pessoa && agora - guardada.pessoa.em < FALOU_COM_A_EQUIPE_MS)) return null;
   return { responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, alvo: null, guardar: { avisoEm: agora, semCadastro: 'perguntou' } };
 }
 

@@ -115,6 +115,9 @@ let cadastroOuvido = null;
 /** O documento do cadastro pelo código, sem ler o banco; undefined = o ouvinte não está pronto (leia do banco). */
 const cadastroDoCodigo = codigo => (cadastroOuvido ? cadastroOuvido.get(Number(codigo)) || null : undefined);
 
+/** Todos os documentos do cadastro já ouvidos (22/12/2026, o WhatsApp do contato), sem ler o banco; [] = ainda não chegou. */
+const cadastrosOuvidos = () => (cadastroOuvido ? [...cadastroOuvido.values()] : []);
+
 function iniciarAreaDoCliente(db, log) {
   const espelhoDe = token => db.collection('areasCliente').doc(token);
   const core = lerDadosDoCore(log);
@@ -1740,4 +1743,4 @@ function iniciarAreaDoCliente(db, log) {
   log('Área do Cliente: ligado (espelho dos links, caixas de chamados e de envios)');
 }
 
-module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, pastaDoCliente, salvarSemRepetir, cadastroDoCodigo, ESCRITORIO };
+module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, pastaDoCliente, salvarSemRepetir, cadastroDoCodigo, cadastrosOuvidos, ESCRITORIO };

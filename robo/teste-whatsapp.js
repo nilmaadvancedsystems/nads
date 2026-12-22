@@ -1309,6 +1309,89 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     }
   }
 
+  // ---------- 6j0d1a. a empresa e a pessoa certas (22/12/2026, as provas da Sona) ----------
+  {
+    const pronto = () => new Promise(ok => setTimeout(ok, 30));
+    const CH = { autoatendimento: true, conversas: true, liberado: true, ia: true, iaCuida: true };
+    const NOVO = '5538988887777';
+    const doCelular = (numero, t, id) => Z.guardarDoCelular({ key: { remoteJid: numero + '@s.whatsapp.net', fromMe: true, id }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: t } });
+    const resposta = t => () => JSON.stringify({ resposta: t, documentos: [], equipe: [] });
+    {
+      const { db } = cenario(CH);
+      saidaDoClaude = resposta('Faltam os extratos SICOOB da Padaria.');
+      await Z.receber(texto(CLIENTE_FONE, 'o que falta mandar?'));
+      await pronto();
+      db._docs.get('clientes/c1').telefone = '';
+      db._docs.get('clientes/c2').telefone = '(38) 99999-1234';
+      perguntasAoClaude = [];
+      await Z.receber(texto(CLIENTE_FONE, 'e agora, o que falta?'));
+      await pronto();
+      igual('o número mudou de empresa: a IA fala como a nova e não recebe a conversa da antiga', perguntasAoClaude.map(p => [/Mercado Bom/.test(p), /SICOOB/.test(p)]), [[true, false]]);
+    }
+    {
+      const { db, sock } = cenario(CH);
+      const area = require('./area-cliente'), antes = area.cadastrosOuvidos;
+      area.cadastrosOuvidos = () => [{ codigo: 456, contato: { whatsapp: '(38) 98888-7777' } }];
+      saidaDoClaude = resposta('Vence dia 20.');
+      await Z.receber(texto(NOVO, 'recebi a guia, qual o vencimento?'));
+      await pronto();
+      area.cadastrosOuvidos = antes;
+      igual('quem responde pelo WhatsApp de Empresas › Contato é a empresa, não "sem cadastro"', [perguntasAoClaude.map(p => /Mercado Bom/.test(p)), sock.mandadas.some(x => x.text === W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO)], [[true], false]);
+      void db;
+    }
+    {
+      const { sock } = cenario(CH);
+      await doCelular(NOVO, 'Oi, me manda os extratos', 'CEL1');
+      const agora = Date.now;
+      Date.now = () => agora() + 5 * 3600000;
+      await Z.receber(texto(NOVO, 'segue amanhã'));
+      await pronto();
+      Date.now = agora;
+      igual('sem cadastro, mas a equipe falou com ele há 5 h: sem a pergunta', sock.mandadas.length, 0);
+    }
+    {
+      const { db, sock } = cenario(CH);
+      for (const [u, n] of [['u3', 'Ana'], ['u4', 'Bia']]) db._docs.set('usuarios/' + u, { nome: n, departamento: 'dp', roles: ['staff'], ativo: true });
+      db._docs.set('usuarios/u1', { nome: 'Gustavo.S', departamento: 'contabil', roles: ['staff', 'contabil'], ativo: true });
+      saidaDoClaude = resposta('Resposta da IA');
+      await Z.receber(texto(CLIENTE_FONE, 'preciso de ajuda com a folha'));
+      await pronto();
+      const id = W.idDaConversa(CLIENTE_FONE), n = sock.mandadas.length;
+      await Z.atenderAcao({ acao: 'redirecionar', conversa: id, setor: 'dp', criadoPorUid: 'u1', criadoPor: 'Vitor' });
+      await Z.receber(texto(CLIENTE_FONE, 'e a folha, saiu?'));
+      await pronto();
+      igual('redirecionada para o setor: a IA não responde por cima, e a conversa continua na fila dele', [sock.mandadas.length - n, db._docs.get('solicitacoesEmail/' + id).esperaDe.slice().sort()], [0, ['u3', 'u4']]);
+    }
+    {
+      const esperarFalso = async ms => { if (ms === 4000) await doCelular(CLIENTE_FONE, 'Deixa comigo', 'CEL2'); };
+      const { sock } = cenario(CH, { esperarFalso });
+      saidaDoClaude = resposta('Resposta da IA');
+      await Z.receber(texto(CLIENTE_FONE, 'preciso de ajuda com a folha'));
+      await pronto();
+      igual('alguém respondeu enquanto o robô juntava as mensagens: ele fica quieto', [sock.mandadas.length, perguntasAoClaude.length], [0, 0]);
+    }
+    {
+      const { sock } = cenario(CH);
+      saidaDoClaude = () => resposta('Resposta da IA')();
+      const original = saidaDoClaude;
+      saidaDoClaude = p => { doCelular(CLIENTE_FONE, 'Eu respondo', 'CEL3'); return new Promise(ok => setTimeout(() => ok(original(p)), 40)); };
+      await Z.receber(texto(CLIENTE_FONE, 'preciso de ajuda com a folha'));
+      await pronto();
+      igual('alguém respondeu enquanto a IA escrevia: a resposta dela não sai', sock.mandadas.filter(x => /Resposta da IA/.test(x.text || '')).length, 0);
+    }
+    {
+      cenario(CH);
+      saidaDoClaude = resposta('Pode mandar.');
+      await doCelular(CLIENTE_FONE, 'Preciso dos extratos do SICOOB de novembro', 'CEL4');
+      const agora = Date.now;
+      Date.now = () => agora() + 5 * 3600000;
+      await Z.receber(texto(CLIENTE_FONE, 'tinha me pedido alguns extratos'));
+      await pronto();
+      Date.now = agora;
+      igual('o que a equipe pediu ao cliente chega à IA', perguntasAoClaude.map(p => /alguém da equipe escreveu\) Preciso dos extratos do SICOOB de novembro/.test(p)), [true]);
+    }
+  }
+
   // ---------- 6j0d1b. redirecionar sem protocolo (22/12/2026, "coloca a opção de redirecionar sem protocolo") ----------
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
@@ -1748,6 +1831,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       [['TOKEN-DA-PADARIA-123', 'ferias', 'Férias do João', 'Férias do João de 05/01 a 03/02\n\n(pedido pelo WhatsApp)']]);
     igual('com o chamado aberto, não vira pedido para a equipe', [...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida').length, 0);
     igual('o cliente recebe a resposta do Claude', sock.mandadas[0] && sock.mandadas[0].text, 'Pedido registrado: a equipe vai marcar as férias.');
+    // 22/12/2026, as provas da Sona: cada dado que o cliente completava abria outro chamado das mesmas férias
+    await Z.receber(texto(CELULAR_DO_TESTE, 'são 30 dias, a partir do dia 5'));
+    igual('o que o cliente completa em seguida não abre outro chamado: vai para a equipe', [chamadosNa(db).length, [...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida').length], [1, 1]);
   }
   for (const [nome, chavesDoCaso] of [['sem Área do Cliente', { chamados: true }], ['chave chamados desligada', {}]]) {
     const { db } = cenario(Object.assign({ autoatendimento: true, ia: true, empresaDeTeste: '123' }, chavesDoCaso));

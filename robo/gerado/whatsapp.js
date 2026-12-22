@@ -2834,7 +2834,7 @@ function passoComOClaude(guardada, opcao, empresas, agora, ultimoEnvioEm = 0) {
 		menuEm: agora
 	}, String(opcao), empresas, agora, ultimoEnvioEm);
 }
-const MAX_HISTORICO = 8;
+const MAX_HISTORICO = 12;
 const MAX_POR_TIPO = 12;
 const MAX_DOCUMENTOS_POR_RESPOSTA = 5;
 const MAX_LETRAS_DA_FALA = 400;
@@ -2901,7 +2901,7 @@ const JEITO_DE_ESCREVER = [
 	"- Notícia ruim (débito, guia vencida, certidão que não sai): o fato e o próximo passo, com calma, sem drama e sem pedir desculpas demais. Nunca cite percentual de multa, \"malha fina\" ou \"fiscalização\" para assustar.",
 	"- Guia vencida: diga que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\" (pagar a vencida deixa juros pendentes). Recalcular é com o Fiscal.",
 	"- Termo técnico (CFOP, CSOSN, XML, chave, inutilizar) só se o cliente usou primeiro. Nunca escolha CFOP, CSOSN, NCM, código de serviço, alíquota, nem diga se dá para cancelar uma nota: isso vai para o Fiscal.",
-	"- Boleto ou guia que não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir.",
+	"- Boleto ou guia que o cliente recebeu por fora e não está na lista: diga que não encontrou e que não pague antes de o Fiscal conferir. Guia que ele só pediu e não está na lista: diga só que não encontrou.",
 	"- Assunto de outro setor: diga com qual setor é, sem rodeio.",
 	"- Não prometa prazo, horário, \"já já\" ou \"amanhã já libera\" que não estejam nos dados. Não diga \"vou verificar e te retorno\" se nada for encaminhado de verdade.",
 	"- Nunca peça senha, código do gov.br ou dados de banco por aqui.",
@@ -2946,14 +2946,18 @@ const diaDeHoje = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOStri
 const REGRAS_DA_CONVERSA = [
 	"REGRAS DA CONVERSA:",
 	"- Seu nome é Sona. Só diga se perguntarem com quem falam (\"Sou a Sona, o atendimento automático do escritório\"). Pergunta sobre você ou o seu nome, brincadeira e assunto que não é do escritório: responda curto e gentil e volte ao assunto, sem \"equipe\" nem \"chamado\".",
-	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta.",
-	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\") não vai para a equipe.",
+	"- Só confirme o que está escrito na CONVERSA, nas INFORMAÇÕES ou na LISTA. O que o cliente diz que pediram, combinaram, pagou, mandou ou foi resolvido e não está aí: não confirme nem negue (\"Não encontrei isso aqui, vou confirmar para você.\") e ponha em \"equipe\" como fala dele (\"o cliente diz que...\"). Mês sem informação: diga que não tem a informação, nunca que não há pendência ou que está tudo certo.",
+	"- Quem disser que o número é errado, que não tem empresa aqui ou que é outra pessoa: peça desculpa, não cite empresa, documento nem pendência, não diga para desconsiderar nada e ponha em \"equipe\".",
+	"- Responda a TODOS os pedidos da mensagem: o que der, resolva; cada um que não der vai em \"equipe\". Nenhum pedido fica sem resposta. Assunto novo vem primeiro, e não repita uma pergunta que você acabou de fazer.",
+	"- Você só responde e manda documento da LISTA. Recalcular, cancelar, emitir, corrigir, marcar e descontar quem faz é gente: nunca diga que está feito (\"recalculado\", \"cancelada\", \"marcadas\"); diga o que entendeu (\"Certo, o DAS de novembro para pagar dia 28/12.\") e ponha em \"equipe\".",
+	"- Em \"equipe\", só o que o cliente pediu e ficou sem resolver. O que ainda depende de uma pergunta sua (\"qual guia?\", \"qual funcionário?\") não vai para \"equipe\" nem \"chamado\"; o que você só recusou (uma senha, um dado de terceiro) também não. Pedido que já passou para a equipe na CONVERSA não vai de novo, só o dado novo (data, nome, correção): confirme repetindo o dado (\"Certo, 30 dias a partir de 04/01.\"), sem dizer que vai confirmar. Se ele cobrar um pedido já passado (\"??\", \"e aí?\"), reconheça a espera em uma frase e ponha em \"equipe\" que ele cobrou.",
 	"- Cada item de \"equipe\" é um bilhete para quem vai assumir: o pedido com o mês, dois-pontos e os detalhes (o que você já mandou ou respondeu e o que falta) (\"Boleto de honorários de dezembro: não está na lista; mandei o de novembro\"). Só o que está na conversa e na lista, sem inventar. Nunca só o nome do documento.",
 	"- Não diga que não encontrou e, na mesma resposta, pergunte qual documento: ou pergunte, ou diga que não encontrou.",
 	"- Resposta curta do cliente (\"sim\", \"essa\", \"a outra\", \"pode ser\", um número) responde à sua última pergunta na CONVERSA ATÉ AGORA.",
-	"- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\". Só depois do \"sim\" com a data ela vai em \"equipe\" (a guia, o mês e a data); \"sim\" sem data: pergunte a data; \"não\": tudo bem, sem insistir. Vence hoje: diga que vence hoje.",
-	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e diga que alguém do escritório vai falar com ele; nunca o dispense.",
-	"- Não corrija o cumprimento do cliente (\"bom dia\" à tarde) e não cumprimente de novo no meio da conversa.",
+	"- Guia que venceu antes de hoje: diga o dia em que venceu e pergunte \"Quer que a gente recalcule? Se sim, para qual data?\". Só depois do \"sim\" com a data ela vai em \"equipe\" (a guia, o mês e a data); \"sim\" sem data: pergunte a data; \"não\": tudo bem, sem insistir. Vence hoje: diga que vence hoje. Se ele só pediu a guia, mande assim mesmo e avise que venceu; se disse que vai pagar, não mande a vencida.",
+	"- Perguntou só o valor ou o vencimento: responda sem mandar o arquivo. O documento do mês atual ainda não está na lista: diga isso e ofereça o mais recente.",
+	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e responda \"Certo, vou chamar alguém para falar com você.\"; nunca o dispense.",
+	"- Propaganda ou oferta: diga só que este número é para assuntos da contabilidade, sem aceitar nem recusar, sem \"equipe\".",
 	"- Se o SABER DO ESCRITÓRIO já responde, não ponha em \"equipe\": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em \"equipe\".",
 	"- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado (\"Aproveitando: ainda falta o extrato de <mês>\")."
 ].join("\n");
@@ -2981,7 +2985,7 @@ const INSTRUCOES_DO_ESCRITOR = [
 	"Responda SÓ com uma linha de JSON, sem mais nada: {\"resposta\": \"texto para o cliente\", \"documentos\": [\"D1\"], \"equipe\": [], \"setor\": \"\", \"chamado\": null}"
 ].join("\n");
 const DE_QUEM_E_O_ASSUNTO = "No JSON da resposta, ponha também \"setor\". Quando houver algo em \"equipe\" ou em \"chamado\", diga de quem é o assunto: \"fiscal\" (notas fiscais, CFOP, impostos e guias como DAS, DAE, ICMS e ISS, certidões, parcelamento, intimação, certificado digital, carta de balanço e inventário, Simples ou Presumido), \"dp\" (funcionários, folha, holerite, férias, admissão, rescisão, FGTS, INSS e DARF da folha, pró-labore, e também os honorários do escritório e o boleto de honorários, que são com o Savio do DP) ou \"contabil\" (balanço e DRE, menos a carta de balanço, extratos, lançamentos, imposto de renda, ITR, contrato social, abertura, alteração ou baixa da empresa). Na dúvida, \"\".";
-const LIMITE_DA_PERGUNTA = 7800;
+const LIMITE_DA_PERGUNTA = 14e3;
 function conversaParaOClaude(d) {
 	const limpar = (s) => s.replace(/\d{8,}/g, "[número]").slice(0, MAX_LETRAS_DA_FALA);
 	const montar = (o) => {
@@ -2999,10 +3003,10 @@ function conversaParaOClaude(d) {
 				"INFORMAÇÕES DA EMPRESA:",
 				...d.informacoes.slice(0, o.infos),
 				""
-			] : [],
+			] : ["INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão as certidões e os honorários)", ""],
 			...saberNaPergunta(d.saber || []),
 			"",
-			"CONVERSA ATÉ AGORA:",
+			"CONVERSA ATÉ AGORA (o que a equipe falou por telefone ou por outro meio não aparece aqui):",
 			falas || "(começo da conversa)",
 			"",
 			DE_QUEM_E_O_ASSUNTO,
@@ -3023,13 +3027,13 @@ function conversaParaOClaude(d) {
 	const tentativas = [
 		{
 			jeito: true,
-			falas: 8,
+			falas: 12,
 			docs: 99,
 			infos: 20
 		},
 		{
 			jeito: false,
-			falas: 8,
+			falas: 12,
 			docs: 99,
 			infos: 20
 		},
@@ -3060,7 +3064,7 @@ function conversaParaOClaude(d) {
 	];
 	for (const o of tentativas) {
 		const p = montar(o);
-		if (p.length <= 7800) return p;
+		if (p.length <= 14e3) return p;
 	}
 	const p = montar(tentativas[tentativas.length - 1]);
 	const fim = p.slice(p.lastIndexOf("NOVA MENSAGEM DO CLIENTE"));
@@ -3115,11 +3119,29 @@ function respostaDoEscritor(saida, documentos) {
 		...setor ? { setor } : {}
 	};
 }
+function semOutraEmpresa(guardada, codigos) {
+	const de = guardada && (guardada.historicoDe || guardada.empresa?.codigo);
+	if (!guardada || !de || codigos.includes(de)) return guardada;
+	const { pendente: _p, iaEm: _i, ...resto } = guardada;
+	return {
+		...resto,
+		etapa: "",
+		empresa: null,
+		historico: [],
+		historicoDe: "",
+		aguardando: false,
+		menuEm: 0
+	};
+}
+const falaDaEquipe = (texto) => ({
+	de: "robo",
+	texto: "(alguém da equipe escreveu) " + texto
+});
 function historicoCom(historico, fala) {
 	return [...historico || [], {
 		de: fala.de,
 		texto: fala.texto.slice(0, MAX_LETRAS_DA_FALA)
-	}].slice(-8);
+	}].slice(-12);
 }
 function idDaTarefaDoWhatsapp(codigo, agora) {
 	const dia = (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10).replace(/-/g, "");
@@ -4052,10 +4074,13 @@ function semCumprimentarDeNovo(resposta, doCliente, agora, iaEm) {
 	const sem = resposta.replace(CUMPRIMENTO_NO_COMECO, "").trim();
 	return /[\p{L}\p{N}]/u.test(sem) ? sem.charAt(0).toUpperCase() + sem.slice(1) : resposta;
 }
+const semDarPorFeito = (t) => t.replace(/(?<!\b(?:ser|ser[aá]|seja|n[aã]o foi|n[aã]o est[aá]|quer) )(?:j[aá] )?(?:(?:foi|est[aá]|ficou|fica) )?recalculad[oa]s?\s+(?=(?:para|pra)\b)/gi, "");
+const SEM_FRASE = "Vou confirmar isso para você.";
 function semFalarDaEquipe(resposta) {
-	const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
-	const junto = resposta.split(/(?<=[.!?])\s+/).filter((f) => !fala.test(f)).join(" ").trim().replace(/^(enquanto isso|enquanto aguarda|nesse meio tempo|por enquanto|mas|e)\s*,?\s+/i, "");
-	return junto.charAt(0).toUpperCase() + junto.slice(1) || "Certo!";
+	const fala = /\b(equipe|encaminh\w*|repass(ei|amos|ado|ada|ar|arei|aremos)|registr(ei|amos|ado o|ada a)|anot(ei|amos|ado)|retorn(arei|aremos|amos|o em)|em breve|escrit[oó]rio (vai|v[aã]o|entra|retorna|responde)|algu[eé]m (vai|do escrit[oó]rio|daqui)|(vai|v[aã]o) (verificar|analisar|responder|te responder|retornar))(?![\p{L}])|\b(pedido|solicita[cç][aã]o|chamado) (j[aá] )?(foi |est[aá] |ficou )?(registrad|anotad)/iu;
+	const junto = semDarPorFeito(resposta).split(/(?<=[.!?])\s+(?!\p{Ll})/u).filter((f) => !fala.test(f)).join(" ").trim().replace(/^(enquanto isso|enquanto aguarda|nesse meio tempo|por enquanto|mas|e)\s*,?\s+/i, "");
+	const pronto = junto.charAt(0).toUpperCase() + junto.slice(1);
+	return !pronto ? SEM_FRASE : /[\p{L}\p{N}]/u.test(pronto.replace(CUMPRIMENTO_NO_COMECO, "")) ? pronto : pronto + " Vou confirmar isso para você.";
 }
 function semEquipeAoCliente() {
 	return "📌 Para isso, fale com a equipe pelo WhatsApp do escritório: " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".";
@@ -4547,11 +4572,38 @@ function deNome(equipe, nome, seguinte = "") {
 	const peloSobrenome = seguinte ? iguais.filter((p) => palavrasDe$1(p.nome).slice(1).some((s) => seguinte.startsWith(s) || s.startsWith(seguinte))) : [];
 	return peloSobrenome.length ? peloSobrenome : iguais;
 }
+const NEGA = conjunto$1("nao nem menos exceto vou");
+const ATE_A_NEGACAO = conjunto$1("o a os as com do da de e eh no na pro pra para ao falar tratar quero sr sra seu dona");
+const DE_FORA = conjunto$1("sou aqui nome chamo moro santa santo em cidade mercado farmacia loja padaria oficina bar restaurante empresa esposa esposo marido mulher filho filha socio socia funcionario funcionaria empregado empregada rescisao ferias admissao");
+const ATE_O_DE_FORA = conjunto$1("o a de da do e eh me");
+const DEPOIS_NAO_E = [
+	["da", "conquista"],
+	["do", "norte"],
+	["saiu"]
+];
+const partesDe = (t) => t.split(/[,;:.!?\n]+/).flatMap((pedaco, i) => palavrasDe$1(pedaco).map(() => i));
+function naoEEle(ps, partes, i) {
+	if (DEPOIS_NAO_E.some((d) => d.every((x, k) => ps[i + 1 + k] === x))) return true;
+	if (ps[i - 1] === "senhora" && ps[i - 2] === "nossa") return true;
+	const antes = (pula, para) => {
+		let j = i - 1;
+		while (j >= 0 && partes[j] === partes[i] && pula.has(ps[j])) j--;
+		return j >= 0 && partes[j] === partes[i] && para.has(ps[j]);
+	};
+	return antes(ATE_A_NEGACAO, NEGA) || antes(ATE_O_DE_FORA, DE_FORA);
+}
+function peloSetorDito(lista, ps) {
+	const setores = new Set(ps.map((p) => p === "folha" ? "dp" : SETOR_DA_PALAVRA$1[p]).filter(Boolean));
+	const doSetor = lista.length > 1 && setores.size === 1 ? lista.filter((p) => setores.has(setorDe(p))) : [];
+	return doSetor.length ? doSetor : lista;
+}
 function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
-	const ps = palavrasDe$1(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
+	const frase = recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp");
+	const ps = palavrasDe$1(frase), partes = partesDe(frase);
 	if (!ps.length || ps.length > MAX_PALAVRAS$1) return null;
-	const pessoas = (lista) => {
-		if (!lista.length) return null;
+	const pessoas = (todos) => {
+		if (!todos.length) return null;
+		const lista = peloSetorDito(todos, ps);
 		const daEmpresa = lista.length > 1 ? lista.filter((p) => responsaveis.some((r) => palavrasDe$1(r).join(" ") === palavrasDe$1(p.nome).join(" "))) : [];
 		const quem = daEmpresa.length ? daEmpresa : lista;
 		return {
@@ -4564,7 +4616,7 @@ function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
 		if (!PEDE$1.has(ps[i])) continue;
 		let j = i + 1;
 		while (j < ps.length && NO_MEIO$1.has(ps[j])) j++;
-		if (j >= ps.length) continue;
+		if (j >= ps.length || naoEEle(ps, partes, j)) continue;
 		const pessoa = pessoas(deNome(equipe, ps[j], ps[j + 1]));
 		if (pessoa) return pessoa;
 		const setor = SETOR_DA_PALAVRA$1[ps[j]];
@@ -4574,21 +4626,24 @@ function comQuemQuerFalar(recebido, equipe, responsaveis = []) {
 			nome: ""
 		};
 	}
+	if (ps.some((p, i) => naoEEle(ps, partes, i) && deNome(equipe, p).length)) return null;
 	const resto = ps.filter((p) => !DE_SOBRA.has(p));
 	return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter((p) => resto.length === 1 || palavrasDe$1(p.nome).slice(1).some((s) => resto[1].startsWith(s)))) : null;
 }
 function quemFoiCitado(recebido, equipe) {
-	const ps = palavrasDe$1(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, "dp"));
-	if (!ps.length || ps.length > MAX_PALAVRAS$1) return null;
+	const frase = recebido.replace(/departamento\s+(de\s+)?pessoal|setor\s+(de\s+)?pessoal|recursos\s+humanos|\bfolha\b/gi, "dp");
+	const ps = palavrasDe$1(frase), partes = partesDe(frase);
+	if (!ps.length || ps.length > 60) return null;
 	for (let i = 0; i < ps.length; i++) {
-		const quem = deNome(equipe, ps[i], ps[i + 1]);
+		if (naoEEle(ps, partes, i)) continue;
+		const quem = peloSetorDito(deNome(equipe, ps[i], ps[i + 1]), ps);
 		if (quem.length) return {
 			uids: quem.map((p) => p.uid),
 			setor: setorDe(quem[0]),
 			nome: String(quem[0].nome).trim().split(/[\s.]+/)[0]
 		};
 	}
-	const setor = ps.map((p) => SETOR_DA_PALAVRA$1[p]).find(Boolean);
+	const setor = ps.map((p, i) => naoEEle(ps, partes, i) ? void 0 : SETOR_DA_PALAVRA$1[p]).find(Boolean);
 	return setor ? {
 		uids: [],
 		setor,
@@ -4684,12 +4739,14 @@ function comQuemDoPedido(p, equipe) {
 //#region packages/core/src/robos/whatsappSemCadastro.ts
 const PERGUNTA_VALE_MS = 864e5;
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Olá! Este número ainda não está no nosso cadastro.\n\nCom quem do escritório você trata esse assunto? Pode dizer o nome da pessoa ou o setor (Fiscal, Contábil ou DP).";
+const FALOU_COM_A_EQUIPE_MS = 6048e5;
 const avisei = (alvo) => !alvo ? "Certo! Avisei a equipe, que te responde por aqui." : alvo.nome ? "Certo! Já avisei *" + alvo.nome + "*, que te responde por aqui." : "Certo! Já avisei o *" + NOME_DO_SETOR[alvo.setor] + "*, alguém de lá te responde por aqui.";
 function passoSemCadastro(guardada, texto, agora, equipe) {
 	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
 	if (vale && guardada?.semCadastro === "passou") return null;
 	const esperando = vale && guardada?.semCadastro === "perguntou";
 	const alvo = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
+	if (!alvo && esperando && (ehOkOuObrigado(texto) || ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
 	if (alvo || esperando) return {
 		responder: avisei(alvo),
 		alvo,
@@ -4698,7 +4755,7 @@ function passoSemCadastro(guardada, texto, agora, equipe) {
 			semCadastro: "passou"
 		}
 	};
-	if (ehOkOuObrigado(texto)) return null;
+	if (ehOkOuObrigado(texto) || guardada?.pessoa && agora - guardada.pessoa.em < 6048e5) return null;
 	return {
 		responder: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
 		alvo: null,
@@ -9606,6 +9663,7 @@ exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
+exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
@@ -9674,6 +9732,7 @@ exports.RESPOSTA_MAX_MS = RESPOSTA_MAX_MS;
 exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
 exports.SABER_INICIAL = SABER_INICIAL;
+exports.SEM_FRASE = SEM_FRASE;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
 exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
 exports.TENTATIVAS_SEM_REPETIR = TENTATIVAS_SEM_REPETIR;
@@ -9771,6 +9830,7 @@ exports.esperaAIaAte = esperaAIaAte;
 exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
 exports.eventoDaMensagem = eventoDaMensagem;
+exports.falaDaEquipe = falaDaEquipe;
 exports.falandoComAPessoa = falandoComAPessoa;
 exports.filaDoSetor = filaDoSetor;
 exports.foiEncaminhada = foiEncaminhada;
@@ -9897,8 +9957,10 @@ exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.semConcluirPronto = semConcluirPronto;
 exports.semCumprimentarDeNovo = semCumprimentarDeNovo;
+exports.semDarPorFeito = semDarPorFeito;
 exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
+exports.semOutraEmpresa = semOutraEmpresa;
 exports.setorDaPessoa = setorDaPessoa;
 exports.setorDoAssunto = setorDoAssunto;
 exports.setorDoDocumento = setorDoDocumento;

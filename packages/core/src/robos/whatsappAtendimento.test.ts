@@ -1,3 +1,4 @@
+import { semOutraEmpresa } from './whatsappAtendimento';
 import { ehSoCumprimento } from './whatsappAtendimento';
 import { describe, expect, it } from 'vitest';
 import * as W from './whatsappAtendimento';
@@ -452,7 +453,7 @@ describe('o Claude escrevendo a resposta', () => {
   });
   it('o histórico guarda só as últimas falas', () => {
     let h: { de: 'cliente' | 'robo'; texto: string }[] = [];
-    for (let i = 0; i < 12; i++) h = historicoCom(h, { de: 'cliente', texto: 'f' + i });
+    for (let i = 0; i < MAX_HISTORICO + 4; i++) h = historicoCom(h, { de: 'cliente', texto: 'f' + i });
     expect(h.length).toBe(MAX_HISTORICO);
     expect(h[0].texto).toBe('f4');
   });
@@ -878,7 +879,10 @@ describe('a resposta sem falar da equipe (30/11/2026)', () => {
       .toBe('Boa tarde! Entendi que você quer falar com alguém sobre a sua folha.');
     expect(semFalarDaEquipe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.'))
       .toBe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.');
-    expect(semFalarDaEquipe('A equipe vai verificar.')).toBe('Certo!');
+    expect(semFalarDaEquipe('A equipe vai verificar.')).toBe('Vou confirmar isso para você.');
+    // 22/12/2026: a frase que só tem a palavra não some (virava "Certo!", um sim ao que o cliente disse)
+    for (const t of ['Não há registro aqui desse pedido de extratos.', 'Não consta aqui o que o escritório pediu.', 'Não encontrei o contrato de registro da empresa.', 'O DAS vence dia 20. Retorne o recibo por aqui.']) expect(semFalarDaEquipe(t)).toBe(t);
+    for (const t of ['Já registrei o seu pedido.', 'Seu pedido foi registrado.', 'Em breve retornamos.', 'Alguém do escritório vai falar com você.', 'Encaminhei para o Fiscal.']) expect(semFalarDaEquipe(t)).toBe('Vou confirmar isso para você.');
     expect(semFalarDaEquipe('Registrei o seu pedido para a equipe. Enquanto isso, se precisar de alguma guia, é só me pedir.')).toBe('Se precisar de alguma guia, é só me pedir.');
   });
 });
@@ -1182,4 +1186,23 @@ it('as mensagens com os nomes de antes (Corujinha, NADS) continuam sendo do rob�
   // o de hoje, sem o "Autoatendimento" (22/12/2026)
   const hoje = W.mensagemDoHistorico({ key: { id: 'y', fromMe: true, remoteJid: '5538999990000@s.whatsapp.net' }, messageTimestamp: 1790000000, message: { conversation: '*Sona (Nilma Contabilidade)*\n\nSegue a guia.' } });
   expect(hoje?.mensagem).toMatchObject({ de: 'robo', texto: 'Segue a guia.' });
+});
+
+describe('semDarPorFeito (22/12/2026)', () => {
+  it('o recálculo que ainda é da equipe não sai como feito', () => {
+    expect(semFalarDaEquipe('Certo, o DAS de novembro recalculado para pagar dia 30/12.')).toBe('Certo, o DAS de novembro para pagar dia 30/12.');
+    expect(semFalarDaEquipe('Combinado, o DAS de novembro já foi recalculado para o dia 28/12.')).toBe('Combinado, o DAS de novembro para o dia 28/12.');
+    expect(semFalarDaEquipe('O DAS vai ser recalculado para o dia 28/12.')).toBe('O DAS vai ser recalculado para o dia 28/12.');
+  });
+});
+
+describe('semOutraEmpresa (22/12/2026)', () => {
+  const g = { ...CONVERSA_NOVA, empresa: { codigo: '123', nome: 'Padaria', clienteId: 'c1' }, historicoDe: '123', iaEm: 5, historico: [{ de: 'robo' as const, texto: 'Faltam os extratos.' }] };
+  it('a conversa da empresa que não é mais do número não segue adiante', () => {
+    expect(semOutraEmpresa(g, ['123', '9'])).toBe(g);
+    expect(semOutraEmpresa(g, ['456'])).toMatchObject({ empresa: null, historico: [] });
+    expect(semOutraEmpresa(g, [])).toMatchObject({ empresa: null, historico: [] });
+    expect(semOutraEmpresa({ ...g, empresa: null }, ['456'])).toMatchObject({ historico: [] });
+    expect(semOutraEmpresa(null, ['456'])).toBeNull();
+  });
 });

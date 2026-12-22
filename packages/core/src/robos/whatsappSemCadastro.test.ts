@@ -65,4 +65,25 @@ describe('o número sem cadastro: "com quem você trata esse assunto?" (22/12/20
     expect(quemFoiCitado('contabilidade', EQUIPE)).toEqual({ uids: [], setor: 'contabil', nome: '' });
     expect(quemFoiCitado('não lembro o nome', EQUIPE)).toBeNull();
   });
+
+  it('o nome recusado, o do próprio cliente e o de lugar não levam a conversa (a prova das 186 frases)', () => {
+    const E = [...EQUIPE, { uid: 'fel', nome: 'Felipe', departamento: 'fiscal' }, { uid: 'an2', nome: 'Ana Clara', departamento: 'dp' }, { uid: 'vic', nome: 'Vitória', departamento: 'dp' }];
+    for (const t of ['não é com o Felipe', 'menos o Felipe', 'aqui é o Vitor da padaria', 'sou a Ana, da loja de roupas', 'meu nome é Felipe', 'moro em Vitória da Conquista', 'Mercado Vitória', 'é a rescisão da Ana, minha funcionária', 'não é o fiscal']) expect([t, quemFoiCitado(t, E)]).toEqual([t, null]);
+    const quem = (t: string) => { const c = quemFoiCitado(t, E); return c?.uids.join() || c?.setor; };
+    expect(quem('não é com o Felipe, é com o Vitor')).toBe('vit');
+    expect(quem('não, é com o Vitor')).toBe('vit');
+    expect(quem('aqui é com o Vitor')).toBe('vit');
+    expect(quem('não é fiscal, é contábil')).toBe('contabil');
+    expect(quem('o Felipe saiu de férias, quero a Bia')).toBe('bia');
+    // duas Anas: o setor dito escolhe
+    expect(quem('é com a Ana do fiscal')).toBe('ana');
+    expect(quem('a Ana da folha')).toBe('an2');
+    expect(quem('pessoal da folha')).toBe('dp');
+    expect(passoSemCadastro(null, 'não quero falar com o Felipe', AGORA, E)?.guardar.semCadastro).toBe('perguntou');
+  });
+
+  it('o "oi" e o "ok" depois da pergunta não a encerram', () => {
+    const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
+    for (const t of ['oi', 'ok', '👍', '?']) expect(passoSemCadastro(perguntou, t, AGORA + 1, EQUIPE)).toBeNull();
+  });
 });

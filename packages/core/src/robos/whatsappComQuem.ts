@@ -57,15 +57,49 @@ function deNome(equipe: readonly PessoaDaEquipe[], nome: string, seguinte = ''):
   return peloSobrenome.length ? peloSobrenome : iguais;
 }
 
+// O nome que aparece na frase e não é de quem o cliente procura (22/12/2026, a prova com 186 frases: "não é com o Felipe" ia para
+// o Felipe, e "aqui é o Vitor da padaria", para o Vitor daqui). Vale o que vem antes do nome, na mesma parte da frase (entre
+// vírgulas e pontos): "não, é com o Vitor" é pedido; "não é com o Vitor", não. Na dúvida não passa a ninguém: a equipe toda vê.
+const NEGA = conjunto('nao nem menos exceto vou');
+const ATE_A_NEGACAO = conjunto('o a os as com do da de e eh no na pro pra para ao falar tratar quero sr sra seu dona');
+/** quem se apresenta ("aqui é o Vitor", "sou de Aparecida"), o parente, o funcionário, o lugar e a empresa */
+const DE_FORA = conjunto('sou aqui nome chamo moro santa santo em cidade mercado farmacia loja padaria oficina bar restaurante empresa esposa esposo marido mulher filho filha socio socia funcionario funcionaria empregado empregada rescisao ferias admissao');
+const ATE_O_DE_FORA = conjunto('o a de da do e eh me');
+/** o que vem logo depois do nome: a cidade, ou quem não está ("o Felipe saiu de férias, quero a Ana") */
+const DEPOIS_NAO_E = [['da', 'conquista'], ['do', 'norte'], ['saiu']];
+
+/** A parte da frase (entre pontuações) de cada palavra. */
+const partesDe = (t: string): number[] => t.split(/[,;:.!?\n]+/).flatMap((pedaco, i) => palavrasDe(pedaco).map(() => i));
+
+function naoEEle(ps: readonly string[], partes: readonly number[], i: number): boolean {
+  if (DEPOIS_NAO_E.some(d => d.every((x, k) => ps[i + 1 + k] === x))) return true;
+  if (ps[i - 1] === 'senhora' && ps[i - 2] === 'nossa') return true;
+  const antes = (pula: Set<string>, para: Set<string>): boolean => {
+    let j = i - 1;
+    while (j >= 0 && partes[j] === partes[i] && pula.has(ps[j])) j--;
+    return j >= 0 && partes[j] === partes[i] && para.has(ps[j]);
+  };
+  return antes(ATE_A_NEGACAO, NEGA) || antes(ATE_O_DE_FORA, DE_FORA);
+}
+
+/** Entre duas pessoas com o mesmo nome, o setor dito na frase escolhe ("a Ana do fiscal"). */
+function peloSetorDito(lista: PessoaDaEquipe[], ps: readonly string[]): PessoaDaEquipe[] {
+  const setores = new Set(ps.map(p => (p === 'folha' ? 'dp' : SETOR_DA_PALAVRA[p])).filter(Boolean));
+  const doSetor = lista.length > 1 && setores.size === 1 ? lista.filter(p => setores.has(setorDe(p) as SetorQueResponde)) : [];
+  return doSetor.length ? doSetor : lista;
+}
+
 /**
  * Com quem o cliente pediu para falar (null = não pediu, ou o nome não é de ninguém da equipe). `responsaveis`: os nomes de
  * quem cuida da empresa no cadastro, que escolhem entre dois com o mesmo nome; sem isso, o pedido vai para os dois.
  */
 export function comQuemQuerFalar(recebido: string, equipe: readonly PessoaDaEquipe[], responsaveis: readonly unknown[] = []): ComQuemQuerFalar | null {
-  const ps = palavrasDe(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, 'dp'));
+  const frase = recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, 'dp');
+  const ps = palavrasDe(frase), partes = partesDe(frase);
   if (!ps.length || ps.length > MAX_PALAVRAS) return null;
-  const pessoas = (lista: PessoaDaEquipe[]): ComQuemQuerFalar | null => {
-    if (!lista.length) return null;
+  const pessoas = (todos: PessoaDaEquipe[]): ComQuemQuerFalar | null => {
+    if (!todos.length) return null;
+    const lista = peloSetorDito(todos, ps);
     const daEmpresa = lista.length > 1 ? lista.filter(p => responsaveis.some(r => palavrasDe(r).join(' ') === palavrasDe(p.nome).join(' '))) : [];
     const quem = daEmpresa.length ? daEmpresa : lista;
     return { uids: quem.map(p => p.uid), setor: setorDe(quem[0]), nome: String(quem[0].nome).trim().split(/[\s.]+/)[0] };
@@ -74,13 +108,14 @@ export function comQuemQuerFalar(recebido: string, equipe: readonly PessoaDaEqui
     if (!PEDE.has(ps[i])) continue;
     let j = i + 1;
     while (j < ps.length && NO_MEIO.has(ps[j])) j++;
-    if (j >= ps.length) continue;
+    if (j >= ps.length || naoEEle(ps, partes, j)) continue;
     const pessoa = pessoas(deNome(equipe, ps[j], ps[j + 1]));
     if (pessoa) return pessoa;
     const setor = SETOR_DA_PALAVRA[ps[j]];
     if (setor) return { uids: [], setor, nome: '' };
   }
   // só o nome
+  if (ps.some((p, i) => naoEEle(ps, partes, i) && deNome(equipe, p).length)) return null;
   const resto = ps.filter(p => !DE_SOBRA.has(p));
   return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter(p => resto.length === 1 || palavrasDe(p.nome).slice(1).some(s => resto[1].startsWith(s)))) : null;
 }
@@ -91,12 +126,14 @@ export function comQuemQuerFalar(recebido: string, equipe: readonly PessoaDaEqui
  * fiscal", "sempre falo com o Felipe"). A pessoa vale mais que o setor. null = ninguém que o robô conheça.
  */
 export function quemFoiCitado(recebido: string, equipe: readonly PessoaDaEquipe[]): ComQuemQuerFalar | null {
-  const ps = palavrasDe(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, 'dp'));
-  if (!ps.length || ps.length > MAX_PALAVRAS) return null;
+  const frase = recebido.replace(/departamento\s+(de\s+)?pessoal|setor\s+(de\s+)?pessoal|recursos\s+humanos|\bfolha\b/gi, 'dp');
+  const ps = palavrasDe(frase), partes = partesDe(frase);
+  if (!ps.length || ps.length > 2 * MAX_PALAVRAS) return null;
   for (let i = 0; i < ps.length; i++) {
-    const quem = deNome(equipe, ps[i], ps[i + 1]);
+    if (naoEEle(ps, partes, i)) continue;
+    const quem = peloSetorDito(deNome(equipe, ps[i], ps[i + 1]), ps);
     if (quem.length) return { uids: quem.map(p => p.uid), setor: setorDe(quem[0]), nome: String(quem[0].nome).trim().split(/[\s.]+/)[0] };
   }
-  const setor = ps.map(p => SETOR_DA_PALAVRA[p]).find(Boolean);
+  const setor = ps.map((p, i) => (naoEEle(ps, partes, i) ? undefined : SETOR_DA_PALAVRA[p])).find(Boolean);
   return setor ? { uids: [], setor, nome: '' } : null;
 }
