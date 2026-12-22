@@ -48,7 +48,7 @@ export function criarReunioesFirestore(quem: () => { uid: string; nome: string }
   let ver = 0;
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
-  let estado: { carregadas: boolean; reunioes: Reuniao[] } | null = null;
+  let estado: { carregadas: boolean; reunioes: Reuniao[]; erro?: string } | null = null;
   const eu = () => { const q = quem(); if (!q) throw new Error('entre com a sua conta'); return q; };
   const agora = () => new Date().toISOString();
   const daLista = (id: string) => { const x = estado?.reunioes.find(y => y.id === id); if (!x) throw new Error('a reunião não existe mais'); return x; };
@@ -72,7 +72,7 @@ export function criarReunioesFirestore(quem: () => { uid: string; nome: string }
         estado = { carregadas: false, reunioes: [] };
         ouvirInsistindo(query(collection(db, COLECAO), orderBy('em', 'desc'), limit(200)),
           s => { estado = { carregadas: true, reunioes: s.docs.map(d => lerReuniao(d.id, d.data())) }; mudou(); },
-          e => { console.warn('As reuniões não abriram:', e instanceof Error ? e.message : e); estado = { carregadas: true, reunioes: [] }; mudou(); });
+          e => { console.warn('As reuniões não abriram:', e instanceof Error ? e.message : e); estado = { carregadas: true, reunioes: [], erro: 'Não consegui abrir as reuniões (o banco recusou).' }; mudou(); });
       }
       return estado;
     },

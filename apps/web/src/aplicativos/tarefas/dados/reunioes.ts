@@ -12,7 +12,8 @@ export type QualArquivo = 'problema' | 'solucao';
 export interface RepoReunioes {
   exemplos: boolean;
   /** as reuniões, ao vivo (quem vê o quê é do core: tarefas.reunioes.ve) */
-  lista(): { carregadas: boolean; reunioes: Reuniao[] };
+  /** erro: o banco recusou (a lista vem vazia, e tenta de novo sozinho) */
+  lista(): { carregadas: boolean; reunioes: Reuniao[]; erro?: string };
   /** direta: o Diretor ou o Dono marcando (já entra aprovada) */
   pedir(p: tarefas.reunioes.PedidoDeReuniao, direta: boolean): Promise<void>;
   revisar(id: string, prazo: string): Promise<void>;

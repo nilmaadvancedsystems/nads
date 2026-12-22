@@ -1,6 +1,6 @@
 // o lembrete do prazo (10/12/2026): a hora em que toca e quem vê nas Notificações
 import { describe, expect, it } from 'vitest';
-import { horaDoLembrete, lembretesQueTocaram, type TarefaDelegada } from './delegadas';
+import { horaDoLembrete, lembretesQueTocaram, lerTarefa, proximoLembrete, type TarefaDelegada } from './delegadas';
 
 const eu = { uid: 'eu', nome: 'Eu' }, outro = { uid: 'o', nome: 'Outro' };
 const t = (x: Partial<TarefaDelegada>): TarefaDelegada => ({
@@ -21,5 +21,20 @@ describe('lembrete do prazo', () => {
     expect(lembretesQueTocaram([a], 'eu', '2026-12-11T09:00')).toHaveLength(1);
     expect(lembretesQueTocaram([a], 'o', '2026-12-11T09:30')).toHaveLength(0);
     expect(lembretesQueTocaram([t({ lembreteMin: 60, status: 'concluida' })], 'eu', '2026-12-11T09:30')).toHaveLength(0);
+  });
+  it('o que vem do banco traz o lembrete, e ele toca', () => {
+    const { id, ...doc } = t({ lembreteMin: 60 });
+    const lida = lerTarefa(id, doc as unknown as Record<string, unknown>);
+    expect(lida.lembreteMin).toBe(60);
+    expect(lembretesQueTocaram([lida], 'eu', '2026-12-11T09:00')).toHaveLength(1);
+  });
+  it('o valor torto não vira lembrete', () => {
+    const { id, ...doc } = t({});
+    for (const lembreteMin of [0, -5, 1.5, NaN, Infinity, 1e300, 43201, '30', 'x', null, {}]) {
+      expect(lerTarefa(id, { ...doc, lembreteMin } as unknown as Record<string, unknown>)).not.toHaveProperty('lembreteMin');
+      expect(horaDoLembrete(t({ lembreteMin: lembreteMin as number }))).toBe('');
+    }
+    expect(horaDoLembrete(t({ prazo: 'x', lembreteMin: 60 }))).toBe('');
+    expect(proximoLembrete([t({ prazo: 'x', lembreteMin: 60 })], 'eu', '2026-12-11T09:00')).toBe('');
   });
 });

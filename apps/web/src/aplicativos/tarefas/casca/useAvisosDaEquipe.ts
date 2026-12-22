@@ -66,6 +66,7 @@ function avisados(chave: string): string[] | null {
     return Array.isArray(lista) ? lista.map(String) : [];
   } catch { return []; }
 }
+/** Guarda os últimos: os ids vão do mais velho para o mais novo. */
 function guardar(chave: string, ids: string[], quantos = 300) {
   try { localStorage.setItem(chave, JSON.stringify(ids.slice(-quantos))); } catch { /* avisa de novo na próxima */ }
 }
@@ -80,7 +81,7 @@ function anunciar(assunto: string, aviso: ReturnType<typeof useRetorno>['aviso']
 }
 const chaveDo = (assunto: string, uid: string) => 'nads-' + assunto + '-avisadas:' + uid;
 
-/** Avisa uma vez cada evento novo. */
+/** Avisa uma vez cada evento novo (os eventos vêm do mais novo para o mais velho). */
 export function useAvisarUmaVez(assunto: string, uid: string, carregado: boolean, eventos: readonly EventoDoAviso[], varios: string) {
   const { aviso } = useRetorno();
   const marca = uid && carregado ? uid + ':' + eventos.map(e => e.id).join(',') : '';
@@ -88,10 +89,10 @@ export function useAvisarUmaVez(assunto: string, uid: string, carregado: boolean
     if (!marca) return;
     const chave = chaveDo(assunto, uid);
     const ja = avisados(chave);
-    if (ja === null) { guardar(chave, eventos.map(e => e.id)); return; }
+    if (ja === null) { guardar(chave, eventos.map(e => e.id).reverse()); return; }
     const novos = eventos.filter(e => !ja.includes(e.id));
     if (!novos.length) return;
-    guardar(chave, [...ja, ...novos.map(e => e.id)]);
+    guardar(chave, [...ja, ...novos.map(e => e.id).reverse()]);
     anunciar(assunto, aviso, novos, varios);
   // os ids (e quem está) dizem tudo
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,14 +141,14 @@ export function useAvisarAtualizacoes(uid: string, carregado: boolean, novidades
     if (!marca) return;
     const chave = chaveDo('atualizacoes', uid);
     const naoAvisadas = () => { const ja = new Set(avisados(chave)); return novidades.filter(n => !ja.has(idDaNovidade(n))); };
-    if (avisados(chave) === null) { guardar(chave, [...new Set(novidades.map(idDaNovidade))], 1000); return; }
+    if (avisados(chave) === null) { guardar(chave, [...new Set(novidades.map(idDaNovidade))].reverse(), 1000); return; }
     if (!naoAvisadas().length) { desde.current = 0; return; }
     desde.current ||= Date.now();
     const timer = window.setTimeout(() => {
       desde.current = 0;
       const novas = naoAvisadas();
       if (!novas.length) return;
-      guardar(chave, [...(avisados(chave) || []), ...new Set(novas.map(idDaNovidade))], 1000);
+      guardar(chave, [...(avisados(chave) || []), ...[...new Set(novas.map(idDaNovidade))].reverse()], 1000);
       // some sozinha: uma por tarefa, presa na tela até clicar, encheria o canto do computador
       anunciar('atualizacoes', aviso, eventosDasAtualizacoes(novas), 'tarefas atualizadas', false);
     }, Math.max(0, Math.min(ESPERA_DA_ATUALIZACAO, desde.current + MAIOR_ESPERA_DA_ATUALIZACAO - Date.now())));
@@ -161,15 +162,15 @@ export function useAvisoDasTarefas() {
   const repo = useTarefasDelegadas();
   const comCobranca = useNovidade('cobranca-no-sino');
   const uid = repo.eu()?.uid || '';
-  const { carregadas, tarefas: lista } = repo.lista();
-  useAvisarUmaVez('cobrancas', uid, carregadas, eventosDasTarefas(lista, uid, new Date(), comCobranca), 'avisos das suas tarefas');
+  const { carregadas, tarefas: lista, erro } = repo.lista();
+  useAvisarUmaVez('cobrancas', uid, carregadas && !erro, eventosDasTarefas(lista, uid, new Date(), comCobranca), 'avisos das suas tarefas');
 }
 
 export function useAvisoDasReunioes() {
   const eu = useTarefasDelegadas().eu();
   const aprova = r.papelPeloNivel(useNivelDoInicio()) === 'aprova';
-  const { carregadas, reunioes } = useReunioes().lista();
-  useAvisarUmaVez('reunioes', eu?.uid || '', carregadas, eu ? eventosDasReunioes(reunioes, eu, new Date(), aprova) : [], 'avisos de reuniões');
+  const { carregadas, reunioes, erro } = useReunioes().lista();
+  useAvisarUmaVez('reunioes', eu?.uid || '', carregadas && !erro, eu ? eventosDasReunioes(reunioes, eu, new Date(), aprova) : [], 'avisos de reuniões');
 }
 
 /** O lembrete do prazo na hora em que toca (com o relógio dele) e o que os outros fizeram nas tarefas da pessoa. */
@@ -179,9 +180,11 @@ export function useAvisoDosLembretesEAtualizacoes() {
   const comAtualizacao = useNovidade('atualizacao-da-tarefa');
   const eu = repo.eu();
   const uid = eu?.uid || '';
-  const { carregadas, tarefas: lista } = repo.lista();
+  const { carregadas, tarefas: lista, erro } = repo.lista();
   useRelogioDosLembretes(lista, comLembrete ? uid : '');
   const agora = new Date();
-  useAvisarUmaVez('lembretes', uid, carregadas, comLembrete ? eventosDosLembretes(lista, uid, agora) : [], 'lembretes de prazo');
-  useAvisarAtualizacoes(uid, carregadas, comAtualizacao ? d.novidadesDasTarefas(lista, uid, eu?.nome || '', agora.toISOString()) : []);
+  // com o banco em erro a lista vem vazia, e desligada a novidade também: nada disso conta como a primeira vez
+  const certa = carregadas && !erro;
+  useAvisarUmaVez('lembretes', uid, certa && comLembrete, comLembrete ? eventosDosLembretes(lista, uid, agora) : [], 'lembretes de prazo');
+  useAvisarAtualizacoes(uid, certa && comAtualizacao, comAtualizacao ? d.novidadesDasTarefas(lista, uid, eu?.nome || '', agora.toISOString()) : []);
 }

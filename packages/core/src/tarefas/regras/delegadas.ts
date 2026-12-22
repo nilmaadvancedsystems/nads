@@ -976,8 +976,9 @@ const SO_NO_SINO = /^(Marcou (?!.+ na tarefa em conjunto$)|Desmarcou|Incluiu |Ti
 
 /**
  * As mudanças das tarefas da pessoa, feitas pelos outros, que viram aviso na tela e no computador (22/12/2026), cada linha do
- * histórico, a mais nova primeiro. Fica de fora o que já tem aviso próprio: a cobrança, a tarefa nova ou passada para a pessoa e
- * ela ter entrado na tarefa em conjunto; e o checklist, que fica só no sino.
+ * histórico, a mais nova primeiro. Fica de fora o que já tem aviso próprio (a cobrança, a tarefa nova ou passada para a pessoa e
+ * ela ter entrado na tarefa em conjunto), o que nasceu com a tarefa ou é de antes de a pessoa entrar nela, e o checklist, que fica
+ * só no sino. A tarefa que volta para a pessoa (ela criou ou já fez) avisa aqui: o aviso da tarefa nova não repete.
  */
 export function novidadesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string): { tarefa: TarefaDelegada; nota: Nota }[] {
   if (!uid) return [];
@@ -986,9 +987,16 @@ export function novidadesDasTarefas(lista: readonly TarefaDelegada[], uid: strin
     const pessoas = [t.criadaPor, t.responsavel, ...(t.participantes || [])];
     if (pedeDocumentos(t) || !pessoas.some(p => p.uid === uid)) return [];
     const meus = new Set([nome, ...pessoas.filter(p => p.uid === uid).map(p => p.nome)]);
-    const temAviso = (texto: string) => FORA_DAS_ATUALIZACOES.test(texto) || texto.startsWith('Tarefa em conjunto com ')
-      || [...meus].some(n => texto === 'Marcou ' + n + ' na tarefa em conjunto' || (texto.startsWith('Delegou de ') && texto.endsWith(' para ' + n)));
-    return t.historico.filter(h => h.em >= desde && !meus.has(h.por) && !temAviso(h.texto) && !SO_NO_SINO.test(h.texto)).map(nota => ({ tarefa: t, nota }));
+    const nomes = [...meus];
+    const passou = (texto: string) => texto.startsWith('Delegou de ') && nomes.some(n => texto.endsWith(' para ' + n));
+    const marcou = (texto: string) => nomes.some(n => texto === 'Marcou ' + n + ' na tarefa em conjunto');
+    const criei = t.criadaPor.uid === uid;
+    const jaFiz = criei || t.historico.some(h => nomes.some(n => h.texto.startsWith('Delegou de ' + n + ' para ')));
+    // quem criou vê a tarefa desde sempre; os outros, desde que ela passou para eles ou que foram marcados
+    const entrada = criei ? '' : t.historico.filter(h => passou(h.texto) || marcou(h.texto)).map(h => h.em).sort().at(-1) || '';
+    return t.historico.filter(h => h.em >= desde && h.em !== t.criadaEm && !meus.has(h.por)
+      && (passou(h.texto) ? jaFiz && h.em >= entrada : h.em > entrada && !marcou(h.texto))
+      && !FORA_DAS_ATUALIZACOES.test(h.texto) && !h.texto.startsWith('Tarefa em conjunto com ') && !SO_NO_SINO.test(h.texto)).map(nota => ({ tarefa: t, nota }));
   }).sort((a, b) => b.nota.em.localeCompare(a.nota.em));
 }
 
@@ -1035,6 +1043,8 @@ export function retornosNoSino(lista: readonly TarefaDelegada[], uid: string, ag
 export const LEMBRETE_NA_HORA = 43200;
 /** Os minutos antes do prazo de verdade (o "na hora" conta 0). */
 export const minutosDoLembrete = (min: number): number => (min === LEMBRETE_NA_HORA ? 0 : min);
+/** Os minutos de um lembrete de verdade: inteiros, até o maior que o banco aceita (o 0 é sem lembrete). */
+export const lembreteValido = (v: unknown): v is number => Number.isInteger(v) && Number(v) > 0 && Number(v) <= LEMBRETE_NA_HORA;
 /** As escolhas do "Adicionar lembrete", em minutos antes do prazo (como no Google Agenda: na hora, 5, 10, 30 minutos…). */
 export const LEMBRETES: readonly { min: number; rotulo: string }[] = [
   { min: LEMBRETE_NA_HORA, rotulo: 'Na hora do prazo' }, { min: 5, rotulo: '5 minutos antes' }, { min: 10, rotulo: '10 minutos antes' }, { min: 30, rotulo: '30 minutos antes' }, { min: 60, rotulo: '1 hora antes' },
@@ -1046,10 +1056,11 @@ export const HORA_DO_PRAZO_SEM_HORA = '18:00';
 
 /** Quando o lembrete toca, 'aaaa-mm-ddThh:mm' (hora local), ou '' sem prazo ou sem lembrete. */
 export function horaDoLembrete(t: Pick<TarefaDelegada, 'prazo' | 'prazoHora' | 'lembreteMin'>): string {
-  if (!t.prazo || !t.lembreteMin) return '';
+  if (!t.prazo || !lembreteValido(t.lembreteMin)) return '';
   const [a, m, d] = t.prazo.split('-').map(Number);
   const [h, mi] = (t.prazoHora || HORA_DO_PRAZO_SEM_HORA).split(':').map(Number);
   const x = new Date(a, m - 1, d, h, mi - minutosDoLembrete(t.lembreteMin));
+  if (Number.isNaN(x.getTime())) return '';
   const dois = (n: number) => String(n).padStart(2, '0');
   return x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate()) + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes());
 }
@@ -1483,6 +1494,8 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
     // a recorrência (18/11/2026)
     ...(lerRecorrencia(x.recorrencia) ? { recorrencia: lerRecorrencia(x.recorrencia)! } : {}),
     ...(participantes.length ? { participantes } : {}),
+    // o lembrete do prazo (22/12/2026: era gravado e sumia aqui, e nunca tocava)
+    ...(lembreteValido(x.lembreteMin) ? { lembreteMin: x.lembreteMin } : {}),
   };
 }
 

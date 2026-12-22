@@ -180,6 +180,22 @@ describe('o que vira aviso na tela (22/12/2026)', () => {
   it('o que já tem aviso próprio não repete: a cobrança, a tarefa passada para mim e eu entrar no conjunto', () => {
     expect(textos([h('Cobrou uma atualização de Clara', 'Vitor'), h('Delegou de Ana para Clara', 'Vitor'), h('Marcou Clara na tarefa em conjunto', 'Vitor')], 'c', 'Clara')).toEqual([]);
   });
+  it('o que nasceu com a tarefa não avisa de novo', () => {
+    const em = '2026-11-14T09:00:00.000Z';
+    const t = tarefa({ criadaEm: em, historico: [h('Criou a tarefa', 'Vitor', em), h('Iniciou a tarefa', 'Vitor', em), h('Anexou o arquivo a.pdf', 'Vitor', em), h('Mudou a descrição', 'Vitor', '2026-11-14T09:30:00.000Z')] });
+    expect(novidadesDasTarefas([t], 'c', 'Clara', agora).map(x => x.nota.texto)).toEqual(['Mudou a descrição']);
+  });
+  it('quem entrou depois não recebe o que é de antes', () => {
+    const antes = h('Iniciou a tarefa', 'Ana', '2026-11-14T08:00:00.000Z'), depois = h('Mudou a descrição', 'Vitor', '2026-11-14T09:30:00.000Z');
+    expect(textos([antes, h('Delegou de Ana para Clara', 'Vitor'), h('Mudou a prioridade de Normal para Alta', 'Vitor'), depois], 'c', 'Clara')).toEqual(['Mudou a descrição']);
+    const conjunto = tarefa({ participantes: [{ uid: 'f', nome: 'Felipe' }], historico: [antes, h('Marcou Felipe na tarefa em conjunto', 'Vitor'), depois] });
+    expect(novidadesDasTarefas([conjunto], 'f', 'Felipe', agora).map(x => x.nota.texto)).toEqual(['Mudou a descrição']);
+  });
+  it('a tarefa que volta avisa: a quem criou e a quem já tinha feito', () => {
+    const volta = tarefa({ responsavel: { uid: 'v', nome: 'Vitor' }, historico: [h('Pausou a tarefa', 'Clara', '2026-11-14T08:00:00.000Z'), h('Delegou de Clara para Vitor')] });
+    expect(novidadesDasTarefas([volta], 'v', 'Vitor', agora).map(x => x.nota.texto)).toEqual(['Delegou de Clara para Vitor', 'Pausou a tarefa']);
+    expect(textos([h('Delegou de Clara para Ana', 'Clara', '2026-11-14T08:00:00.000Z'), h('Delegou de Ana para Clara', 'Ana')], 'c', 'Clara')).toEqual(['Delegou de Ana para Clara']);
+  });
   it('o próximo lembrete é o mais perto pela frente, só das tarefas abertas de quem faz', () => {
     const l = [tarefa({ prazo: '2026-12-22', prazoHora: '15:00', lembreteMin: 30 }), tarefa({ prazo: '2026-12-22', prazoHora: '16:00', lembreteMin: 30 }), tarefa({ status: 'concluida', prazo: '2026-12-22', prazoHora: '14:40', lembreteMin: 5 })];
     expect(proximoLembrete(l, 'c', '2026-12-22T14:00')).toBe('2026-12-22T14:30');

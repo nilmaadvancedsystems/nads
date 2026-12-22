@@ -43,14 +43,15 @@ export function useCorreioDeTarefas() {
   const { aviso } = useRetorno();
   const conjuntoMexe = useNovidade('conjunto-mexe');
   const uid = repo.eu()?.uid || '';
-  const { carregadas, tarefas: lista } = repo.lista();
+  const { carregadas, tarefas: lista, erro } = repo.lista();
   const minhas = uid ? d.daAba(lista, 'minhas', uid) : [];
   // as que outra pessoa delegou para mim (a que eu criei para mim mesmo não precisa de aviso)
   const recebidas = minhas.filter(t => t.criadaPor.uid !== uid);
   // as em que me marcaram só para ver (a tarefa em conjunto; 08/12/2026): o aviso uma vez, com a chave própria
   const marcadas = uid ? lista.filter(t => d.emAberto(t) && d.soVe(t, uid)) : [];
   const chaves = [...recebidas.map(t => t.id), ...marcadas.map(t => 'c:' + t.id)];
-  const marca = carregadas && uid ? uid + ':' + chaves.join(',') : '';
+  // com o banco em erro a lista vem vazia: não conta como a primeira vez
+  const marca = carregadas && !erro && uid ? uid + ':' + chaves.join(',') : '';
   useEffect(() => {
     if (!marca) return;
     const ja = avisadas(uid);

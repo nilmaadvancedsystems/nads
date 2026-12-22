@@ -23,12 +23,13 @@ export function useRelogioDosLembretes(lista: readonly tarefas.delegadas.TarefaD
   const toque = useToqueDoLembrete();
   const proximo = d.proximoLembrete(lista, uid, agoraLocal());
   useEffect(() => {
-    if (!proximo) return;
+    const hora = new Date(proximo).getTime();
+    if (!proximo || Number.isNaN(hora)) return;
     let feito = false;
     let timer = 0;
     const conferir = () => {
       if (agoraLocal() >= proximo) { feito = true; tocou(); return; }
-      timer = window.setTimeout(conferir, Math.min(MAIOR_ESPERA, Math.max(0, new Date(proximo).getTime() - Date.now()) + 500));
+      timer = window.setTimeout(conferir, Math.min(MAIOR_ESPERA, Math.max(0, hora - Date.now()) + 500));
     };
     conferir();
     // a tela se redesenhou bem na hora e já passou para o próximo: este também tocou

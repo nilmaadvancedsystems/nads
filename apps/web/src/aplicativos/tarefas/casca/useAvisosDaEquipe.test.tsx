@@ -4,10 +4,11 @@ import { tarefas } from '@nads/core';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRelogioDosLembretes, useToqueDoLembrete } from './relogioDosLembretes';
-import { ESPERA_DA_ATUALIZACAO, eventosDasAtualizacoes, eventosDasReunioes, eventosDasTarefas, eventosDosLembretes, MAIOR_ESPERA_DA_ATUALIZACAO, useAvisarAtualizacoes, useAvisarUmaVez, type EventoDoAviso } from './useAvisosDaEquipe';
+import { ESPERA_DA_ATUALIZACAO, eventosDasAtualizacoes, eventosDasReunioes, eventosDasTarefas, eventosDosLembretes, MAIOR_ESPERA_DA_ATUALIZACAO, useAvisarAtualizacoes, useAvisarUmaVez, useAvisoDasReunioes, useAvisoDasTarefas, useAvisoDosLembretesEAtualizacoes, type EventoDoAviso } from './useAvisosDaEquipe';
 
-const { aviso, notificar, abrirTarefa, abrirCentral } = vi.hoisted(() => ({ aviso: vi.fn(), notificar: vi.fn(), abrirTarefa: vi.fn(), abrirCentral: vi.fn() }));
-vi.mock('../dados/repo', () => ({ useReunioes: () => ({}), useTarefasDelegadas: () => ({}) }));
+const { banco, novidade, aviso, notificar, abrirTarefa, abrirCentral } = vi.hoisted(() => ({ banco: { lista: { carregadas: true, tarefas: [] as unknown[], erro: undefined as string | undefined }, reunioes: { carregadas: true, reunioes: [] as unknown[], erro: undefined as string | undefined } }, novidade: vi.fn(() => true), aviso: vi.fn(), notificar: vi.fn(), abrirTarefa: vi.fn(), abrirCentral: vi.fn() }));
+vi.mock('../dados/repo', () => ({ useReunioes: () => ({ lista: () => banco.reunioes }), useTarefasDelegadas: () => ({ eu: () => ({ uid: 'v', nome: 'Vitor' }), lista: () => banco.lista }) }));
+vi.mock('../../../comum/novidades', () => ({ useNovidade: novidade }));
 vi.mock('../telas/inicio/useReunioesDoInicio', () => ({ useNivelDoInicio: () => null }));
 vi.mock('@nads/ui', () => ({ useRetorno: () => ({ aviso }) }));
 vi.mock('./mesa/alertaDaMesa', () => ({ notificar }));
@@ -21,7 +22,7 @@ const tarefa = (o: Partial<tarefas.delegadas.TarefaDelegada> = {}): tarefas.dele
   criadaPor: VITOR, responsavel: CLARA, criadaEm: '2026-12-01T10:00:00.000Z', concluidaEm: '', atualizadaEm: '', pareceres: [], historico: [], anexos: [], ...o,
 });
 
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); novidade.mockReturnValue(true); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('os eventos', () => {
@@ -149,5 +150,51 @@ describe('as atualizações da tarefa', () => {
       act(() => { vi.advanceTimersByTime(20_000); });
     }
     expect(aviso).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a primeira vez de verdade', () => {
+  const doBanco = (tarefasDoBanco: unknown[], erro?: string) => { banco.lista = { carregadas: true, tarefas: tarefasDoBanco, erro }; };
+  const montar = () => renderHook(() => { useAvisoDasTarefas(); useAvisoDosLembretesEAtualizacoes(); });
+  const chaves = () => Object.keys(localStorage).sort();
+
+  it('com o banco em erro não guarda nada visto; quando volta, o que já existia não avisa', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(AGORA);
+    doBanco([], 'o banco recusou');
+    const { rerender } = montar();
+    expect(chaves()).toEqual([]);
+    doBanco([tarefa({ historico: [{ por: 'Clara', em: '2026-12-22T12:00:00.000Z', texto: 'Iniciou a tarefa' }] })]);
+    rerender();
+    act(() => { vi.advanceTimersByTime(MAIOR_ESPERA_DA_ATUALIZACAO); });
+    expect(chaves()).toEqual(['nads-atualizacoes-avisadas:v', 'nads-cobrancas-avisadas:v', 'nads-lembretes-avisadas:v']);
+    expect(aviso).not.toHaveBeenCalled();
+  });
+  it('as reuniões: em erro não guarda nada visto; quando voltam, as que existiam não avisam, e a nova avisa', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(AGORA);
+    const reuniao = (id: string) => r.nova({ titulo: 'Fechamento', pauta: 'x', quando: '2026-12-28T09:00', link: '', participantes: [VITOR], comDiretor: false, tipo: 'equipe', duracao: 60 }, { id, por: CLARA, em: '2026-12-22T12:00:00.000Z', direta: true });
+    banco.reunioes = { carregadas: true, reunioes: [], erro: 'o banco recusou' };
+    const { rerender } = renderHook(() => useAvisoDasReunioes());
+    expect(chaves()).toEqual([]);
+    banco.reunioes = { carregadas: true, reunioes: [reuniao('r1')], erro: undefined };
+    rerender();
+    expect(chaves()).toEqual(['nads-reunioes-avisadas:v']);
+    expect(aviso).not.toHaveBeenCalled();
+    banco.reunioes = { carregadas: true, reunioes: [reuniao('r1'), reuniao('r2')], erro: undefined };
+    rerender();
+    expect(aviso.mock.calls.map(c => c[0].titulo)).toEqual(['Clara marcou uma reunião']);
+  });
+  it('a novidade desligada também não conta como a primeira vez', () => {
+    novidade.mockReturnValue(false);
+    doBanco([]);
+    montar();
+    expect(chaves()).toEqual(['nads-cobrancas-avisadas:v']);
+  });
+  it('cheia, a guarda perde os mais velhos, e não os mais novos', () => {
+    const muitas = Array.from({ length: 1001 }, (_, i) => ({ tarefa: tarefa(), nota: { por: 'Clara', em: 'n' + i, texto: 'Iniciou a tarefa' } }));
+    renderHook(() => useAvisarAtualizacoes('v', true, muitas));
+    const ids = JSON.parse(localStorage.getItem('nads-atualizacoes-avisadas:v')!) as string[];
+    expect([ids.length, ids.at(-1), ids.includes('t1|n1000|Clara')]).toEqual([1000, 't1|n0|Clara', false]);
   });
 });
