@@ -2,7 +2,7 @@
 // em foco, a caixa com as pílulas da aba aberta (chip-f) e, nas Tarefas e nos Documentos, o Cliente (o menu com a busca; o
 // escolhido vira a pílula ligada, com o ×). No Painel a caixa mostra as tarefas achadas (clicar abre); nas outras abas, a
 // busca e as pílulas filtram a própria lista. Com filtro ligado, a pílula "N filtros" ao lado tira todos. O Esc limpa e fecha.
-import { Icone, MenuSuspenso } from '@nads/ui';
+import { focarAoAbrir, Icone, MenuSuspenso } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { useInicioNovo } from '../useInicioNovo';
 
@@ -23,7 +23,7 @@ function EscolherCliente({ vm }: { vm: ReturnType<typeof useInicioNovo> }) {
           <label className="busca-curta larga">
             <Icone nome="search" />
             <input type="text" placeholder="Buscar pelo nome ou código" aria-label="Buscar o cliente" value={q} onChange={ev => setQ(ev.target.value)}
-              ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }}
+              ref={focarAoAbrir}
               onKeyDown={ev => { if (ev.key === 'Enter' && achados.length === 1) { fechar(); vm.escolherCliente(achados[0]); setQ(''); } }} />
           </label>
           <div className="menu-busca-lista">

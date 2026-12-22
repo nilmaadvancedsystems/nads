@@ -1,7 +1,7 @@
 // A janela de registrar (ou mudar) um insumo (12/11/2026), no desenho das janelas da Carteira: o tipo (impressão, envelope ou
 // caixa), a data, o cliente (do Cadastro, pela busca, como no Novo ticket do Mandei; ou avulso, só o nome) e a quantidade.
 import { carteira, formatos } from '@nads/core';
-import { BotaoFechar, CampoDataComCalendario, Icone, MenuSuspenso, useJanela } from '@nads/ui';
+import { BotaoFechar, CampoDataComCalendario, focarAoAbrir, Icone, MenuSuspenso, useJanela } from '@nads/ui';
 
 const ESCOLHA = 'btn btn-ghost registro-escolha';
 import { useEffect, useRef } from 'react';
@@ -46,7 +46,7 @@ export function JanelaDoInsumo({ insumo, fechar, semPreco = false }: { insumo: c
                     <label className="busca-curta larga">
                       <Icone nome="search" />
                       <input type="text" placeholder="Buscar pelo nome ou código" aria-label="Buscar o cliente" value={vm.busca} onChange={e => vm.setBusca(e.target.value)}
-                        ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }} />
+                        ref={focarAoAbrir} />
                     </label>
                     <div className="menu-busca-lista">
                       <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={vm.avulso} onClick={() => { vm.setAvulso(true); fecharMenu(); }}>

@@ -6,7 +6,7 @@
 // Prazo, prioridade, cliuentes, fica com e remova situação"; "Remove comentários e remove históricos!"). Clicar fora não fecha;
 // o Esc e o ✕ perguntam antes de largar o que mudou.
 import { tarefas } from '@nads/core';
-import { Alerta, BotaoAcao, BotaoFechar, BotaoIcone, CampoData, Esqueleto, Icone, LogoExcel, MenuSuspenso, Segmentado, useJanela, Vazio, type NomeIcone } from '@nads/ui';
+import { Alerta, BotaoAcao, BotaoFechar, BotaoIcone, CampoData, Esqueleto, focarAoAbrir, Icone, LogoExcel, MenuSuspenso, Segmentado, useJanela, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
@@ -740,7 +740,7 @@ function EscolherCliente({ vm, depois }: { vm: Vm; depois: () => void }) {
             <label className="busca-curta larga">
               <Icone nome="search" />
               <input type="text" placeholder="Buscar pelo nome ou código" aria-label="Buscar o cliente" value={q} onChange={e => setQ(e.target.value)}
-                ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }}
+                ref={focarAoAbrir}
                 onKeyDown={e => { if (e.key === 'Enter' && achadas[0]) escolher(fechar, achadas[0]); }} />
             </label>
             <div className="menu-busca-lista">

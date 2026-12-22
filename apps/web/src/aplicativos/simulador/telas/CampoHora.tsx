@@ -45,7 +45,7 @@ export function CampoHora({ valor, onMudar, rotulo, desligado }: { valor: string
         conteudo={fechar => (
           <div style={{ maxHeight: 260, overflowY: 'auto' }} ref={centrarNaHora}>
             {HORAS_DA_LISTA.map(h => (
-              <button key={h} type="button" className="popover-item" aria-current={h === valor || undefined} data-perto={h === maisPerto(valor) || undefined}
+              <button key={h} type="button" className="popover-item" aria-current={h === valor || undefined} data-perto={h === maisPerto(valor) || undefined} data-foco-inicial={h === maisPerto(valor) || undefined}
                 onClick={() => { editando.current = false; fixar(h); fechar(); }}>
                 <span className="popover-marca">{h === valor && <Icone nome="check" width={14} height={14} />}</span>
                 <span className="popover-texto num">{h}</span>
