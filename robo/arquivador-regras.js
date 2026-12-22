@@ -4955,11 +4955,11 @@ function papelRural(entrada, u, bruto, ctx, ev, porHash) {
   let p = porHash ? { cliente: porHash } : tipo === 'PROTOCOLO NFA' ? null : produtorDoDocumento(texto, cad);
   let como = porHash ? 'hash' : 'doc';
   if (!p) { p = produtorDaPasta(rel, tipo === 'PROTOCOLO NFA' ? '' : texto, cad); como = 'pastaConferida'; }
-  if (!p) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, evidencias: ev.concat('o produtor não é cliente do cadastro (nem o CPF do documento nem o nome da pasta batem com um)') });
+  if (!p) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', ficaNi: true, confianca: 0.3, evidencias: ev.concat('o produtor não é cliente do cadastro (nem o CPF do documento nem o nome da pasta batem com um)') });
   if (p.ambiguos) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', ficaNi: true, confianca: 0.4, candidatos: p.ambiguos, evidencias: ev.concat('o produtor tem ' + p.ambiguos.length + ' códigos (' + p.ambiguos.join(', ') + '), o papel não diz a fazenda e nenhum deles é o único com o CPF') });
   const data = [...(tipo === 'PROTOCOLO NFA' ? topo : tipo === 'GTA' ? u.slice(Math.max(0, u.search(/\bLOCAL:/))) : topo).matchAll(/(?<!\d)\d{2}\/\d{2}\/(20\d{2})(?!\d)/g)].map(m => +m[1]).find(a => anoOk(a) && anoJaChegou(a));
   const ano = data || (anoDaPasta(rel) || {}).ano;
-  if (!ano) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, cliente: p.cliente, evidencias: ev.concat('o ano do papel não foi lido') });
+  if (!ano) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', ficaNi: true, confianca: 0.5, cliente: p.cliente, evidencias: ev.concat('o ano do papel não foi lido') });
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: p.cliente, comoCliente: como, confianca: como === 'doc' ? 0.92 : 0.9, competencia: { ano }, caminho: ['SOCIETÁRIO', 'RURAL', tipo, String(ano)], nomeFinal: entrada.nome,
     evidencias: ev.concat('papel do produtor rural: o cliente ' + p.cliente + (como === 'doc' ? ' pelo CPF/CNPJ do documento' : ' pelo nome da pasta do produtor') + '; SOCIETÁRIO\\RURAL\\' + tipo + '\\' + ano + ' (decisão do dono, 22/12/2026)') });
 }
