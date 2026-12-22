@@ -1,6 +1,12 @@
 // Desenha os cartões. O texto do cliente entra só como texto (textContent), nunca como HTML.
 const pilha = document.getElementById('pilha');
 const cria = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto) e.textContent = texto; return e; };
+const DESENHOS = { relogio: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18', xis: 'M6 6l12 12M18 6L6 18', enviar: 'M4 12l16-8l-6 16l-3-7zM11 13l9-9' };
+function icone(nome) {
+  const NS = 'http://www.w3.org/2000/svg', v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('aria-hidden', 'true'); p.setAttribute('d', DESENHOS[nome]); v.append(p);
+  return v;
+}
 const naTela = new Map();
 let ultimo = { cartoes: [], mais: 0 };
 
@@ -21,23 +27,27 @@ function cartao(c) {
     e.classList.remove('mandando');
     if (motivo) { erro.textContent = 'Não enviei: ' + motivo; erro.hidden = false; medir(); }
   };
-  const botao = (texto, acao, classe, extra) => { const b = cria('button', classe, texto); b.type = 'button'; b.title = extra || ''; b.onclick = () => void agir(acao, extra); return b; };
-  const fechar = botao('×', 'fechar', 'fechar'); fechar.setAttribute('aria-label', 'Fechar o aviso'); fechar.title = 'Fechar o aviso';
-  topo.append(foto, quem, quando, fechar);
+  const botao = (texto, acao, classe, extra) => { const b = cria('button', classe, texto); b.type = 'button'; if (extra) b.title = extra; b.onclick = () => void agir(acao, extra); return b; };
+  const deIcone = (nome, rotulo, acao) => { const b = botao('', acao, 'so-icone'); b.append(icone(nome)); b.title = rotulo; b.setAttribute('aria-label', rotulo); return b; };
+  // 22/12/2026 ("melhora"): sem a fileira de botões embaixo; o cartão inteiro abre a conversa e o lembrete é o relógio do alto
+  const abre = cria('button', 'abre'); abre.type = 'button'; abre.title = 'Abrir a conversa'; abre.onclick = () => void agir('abrir');
+  abre.append(foto, quem);
+  topo.append(abre, quando, deIcone('relogio', 'Lembrar em 10 minutos', 'lembrar'), deIcone('xis', 'Fechar o aviso', 'fechar'));
   const itens = cria('div', 'itens');
-  for (const i of c.itens) itens.append(cria('div', 'item', i));
+  itens.title = 'Abrir a conversa'; itens.onclick = () => void agir('abrir');
+  for (const t of c.itens) itens.append(cria('div', c.pedido ? 'pedido' : 'item', t));
   e.append(topo, itens);
-  const botoes = cria('div', 'botoes');
-  if (c.pedido) botoes.append(botao('Aceitar', 'aceitar', 'forte'));
+  if (c.pedido) { const b = cria('div', 'botoes'); b.append(botao('Aceitar atendimento', 'aceitar', 'forte')); e.append(b); }
   else if (!c.erro) {
-    if (c.rapidas.length) { const r = cria('div', 'botoes'); for (const t of c.rapidas) r.append(botao(t, 'responder', '', t)); e.append(r); }
-    const f = cria('form', 'campo'), campo = cria('input'), manda = cria('button', 'forte', 'Enviar');
-    campo.placeholder = 'Responder'; campo.setAttribute('aria-label', 'Responder a ' + c.nome); campo.maxLength = 3000;
+    const f = cria('form', 'campo'), campo = cria('input'), manda = cria('button', 'manda');
+    campo.placeholder = 'Responder'; campo.setAttribute('aria-label', 'Responder a ' + c.nome); campo.maxLength = 3000; campo.required = true;
+    manda.title = 'Enviar'; manda.setAttribute('aria-label', 'Enviar'); manda.append(icone('enviar'));
+    f.noValidate = true;
     f.onsubmit = ev => { ev.preventDefault(); if (campo.value.trim()) void agir('responder', campo.value); };
     f.append(campo, manda); e.append(f);
+    if (c.rapidas.length) { const r = cria('div', 'botoes'); for (const t of c.rapidas.slice(0, 2)) r.append(botao(t, 'responder', 'rapida', t)); e.append(r); }
   }
-  botoes.append(botao('Abrir conversa', 'abrir'), botao('Lembrar em 10 min', 'lembrar'));
-  e.append(botoes, erro);
+  e.append(erro);
   return { e, quando, desde: c.desde };
 }
 

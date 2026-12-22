@@ -1,7 +1,7 @@
 {
   "name": "nadszap-windows",
   "productName": "Nadszap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "O Nadszap no Windows: o nads numa janela própria, perto do relógio, com a notificação desenhada por nós",
   "author": "Nilma",
