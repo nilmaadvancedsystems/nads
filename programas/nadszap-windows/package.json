@@ -1,9 +1,9 @@
 {
   "name": "nadszap-windows",
-  "productName": "Nadszap",
-  "version": "0.1.1",
+  "productName": "NADS",
+  "version": "0.2.0",
   "private": true,
-  "description": "O Nadszap no Windows: o nads numa janela própria, perto do relógio, com a notificação desenhada por nós",
+  "description": "O nads no Windows: janela própria, perto do relógio, com a notificação do WhatsApp desenhada por nós",
   "author": "Nilma",
   "main": "principal.js",
   "scripts": {
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "br.com.nilma.nadszap",
-    "productName": "Nadszap",
+    "productName": "NADS",
     "electronLanguages": [
       "pt-BR",
       "en-US"
@@ -27,7 +27,9 @@
       "fila.js",
       "ponte.js",
       "cartoes*",
-      "icone.png"
+      "barra*",
+      "icone.png",
+      "icone.svg"
     ],
     "directories": {
       "output": "dist"
@@ -41,8 +43,9 @@
       "perMachine": false,
       "runAfterFinish": true,
       "createDesktopShortcut": true,
-      "artifactName": "Instalar-Nadszap-${version}.exe",
-      "deleteAppDataOnUninstall": false
+      "artifactName": "Instalar-NADS-${version}.exe",
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "NADS"
     }
   }
 }

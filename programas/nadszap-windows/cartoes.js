@@ -20,7 +20,8 @@ function cartao(c) {
   if (c.foto) { foto = cria('img', 'foto'); foto.src = c.foto; foto.alt = ''; } else foto = cria('div', 'foto', c.inicial || 'N');
   quem.append(cria('div', 'nome', c.nome), cria('div', 'linha', [c.linha, c.pedido && 'pediu atendimento'].filter(Boolean).join(' · ')));
   const quando = cria('span', 'quando', espera(c.desde)), erro = cria('div', 'erro');
-  erro.hidden = true;
+  erro.textContent = c.aviso || '';
+  erro.hidden = !c.aviso;
   const agir = async (acao, texto) => {
     e.classList.add('mandando');
     const motivo = await window.app.agir({ acao, conversa: c.conversa, texto }).catch(() => 'Não deu certo. Tente de novo.');
@@ -37,7 +38,8 @@ function cartao(c) {
   itens.title = 'Abrir a conversa'; itens.onclick = () => void agir('abrir');
   for (const t of c.itens) itens.append(cria('div', c.pedido ? 'pedido' : 'item', t));
   e.append(topo, itens);
-  if (c.pedido) { const b = cria('div', 'botoes'); b.append(botao('Aceitar atendimento', 'aceitar', 'forte')); e.append(b); }
+  if (c.pedido) { const b = cria('div', 'botoes'); b.append(botao('Aceitar atendimento', 'aceitar', 'forte'));
+    if (c.podeIa) b.append(botao('Deixar com a IA', 'ia', 'rapida ia')); e.append(b); }
   else if (!c.erro) {
     const f = cria('form', 'campo'), campo = cria('input'), manda = cria('button', 'manda');
     campo.placeholder = 'Responder'; campo.setAttribute('aria-label', 'Responder a ' + c.nome); campo.maxLength = 3000; campo.required = true;
@@ -45,7 +47,10 @@ function cartao(c) {
     f.noValidate = true;
     f.onsubmit = ev => { ev.preventDefault(); if (campo.value.trim()) void agir('responder', campo.value); };
     f.append(campo, manda); e.append(f);
-    if (c.rapidas.length) { const r = cria('div', 'botoes'); for (const t of c.rapidas.slice(0, 2)) r.append(botao(t, 'responder', 'rapida', t)); e.append(r); }
+    const r = cria('div', 'botoes');
+    for (const t of c.rapidas.slice(0, 2)) r.append(botao(t, 'responder', 'rapida', t));
+    if (c.podeIa) r.append(botao('Deixar com a IA', 'ia', 'rapida ia'));
+    if (r.childElementCount) e.append(r);
   }
   e.append(erro);
   return { e, quando, desde: c.desde };

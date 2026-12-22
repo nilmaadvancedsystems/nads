@@ -1,18 +1,23 @@
-// O Nadszap no Windows (22/12/2026, o dono: "gostei, da pra melhorar mais? pode ate ser um app externo"): o nads publicado numa
+// O NADS no Windows (22/12/2026, o dono: "gostei, da pra melhorar mais? pode ate ser um app externo"): o nads publicado numa
 // janela própria, que fica perto do relógio, e a notificação desenhada por nós (cartoes.html), que não some sozinha e responde ali
 // mesmo. Nada de banco aqui: quem lê, avisa e manda é o próprio site, pela ponte (ponte.js; no site, suporte/avisoDoComputador.ts).
-const { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, session, shell, Tray } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, session, shell, Tray, WebContentsView } = require('electron');
+const fs = require('fs');
 const path = require('path');
-const { Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA } = require('./fila');
+const { claroOuEscuro, Fila, enderecoNosso, externoSeguro, lerAviso, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
 const SITE = TESTE || 'https://nads.nilmacontabilidade.com';
 const INICIO = SITE + '/tarefas/inicio';
 const nosso = url => enderecoNosso(url, SITE);
 const ICONE = path.join(__dirname, 'icone.png');
-if (TESTE) app.setPath('userData', process.env.NADSZAP_PERFIL);
+// a pasta continua a de quando se chamava Nadszap: trocar o nome não pode tirar a pessoa do login
+app.setPath('userData', TESTE ? process.env.NADSZAP_PERFIL : path.join(app.getPath('appData'), 'Nadszap'));
 app.setAppUserModelId('br.com.nilma.nadszap');
 
+/** janela = a moldura com a nossa barra (barra.html); nads = o site, embaixo dela */
+let nads = null, semInternet = false, fundo = '#111114', esperandoN = 0;
+const BARRA = 36;
 let janela = null, cartoes = null, bandeja = null, saindo = false, escondidaDesde = Date.now(), caladoAte = 0;
 const fila = new Fila(() => desenhar());
 
@@ -23,17 +28,49 @@ function abrirJanela() {
   janela.focus();
 }
 
+// ---------- a janela ----------
+const ONDE = () => path.join(app.getPath('userData'), 'janela.json');
+function lerLugar() { try { return JSON.parse(fs.readFileSync(ONDE(), 'utf8')); } catch { return null; } }
+let relogioDoLugar = 0;
+function guardarLugar() {
+  clearTimeout(relogioDoLugar);
+  relogioDoLugar = setTimeout(() => { if (!janela || janela.isDestroyed() || janela.isMinimized()) return; try { fs.writeFileSync(ONDE(), JSON.stringify({ ...janela.getNormalBounds(), maximizada: janela.isMaximized() })); } catch { /* na próxima */ } }, 500);
+}
+function arrumarNads() { const { width, height } = janela.getContentBounds(); nads.setBounds({ x: 0, y: BARRA, width, height: Math.max(0, height - BARRA) }); }
+function mudarBarra() {
+  const texto = claroOuEscuro(fundo) === 'claro' ? '#1b1b1d' : '#f3f3f4', h = nads.webContents.navigationHistory;
+  janela.setTitleBarOverlay({ color: fundo, symbolColor: texto, height: BARRA });
+  janela.webContents.send('estado', { fundo, texto, semInternet, voltar: h.canGoBack(), avancar: h.canGoForward() });
+}
+const NAVEGAR = {
+  voltar: w => w.navigationHistory.goBack(), avancar: w => w.navigationHistory.goForward(),
+  recarregar: w => { if (semInternet || !nosso(w.getURL())) void w.loadURL(INICIO).catch(() => {}); else w.reload(); },
+};
+
 function criarJanela(aparecer) {
+  const lugar = lugarNaTela(lerLugar(), screen.getAllDisplays().map(d => d.workArea));
   janela = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 420, minHeight: 560, show: aparecer, title: 'Nadszap', icon: ICONE, backgroundColor: '#111114', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+    width: 1280, height: 820, ...lugar, minWidth: 480, minHeight: 560, show: false, title: 'NADS', icon: ICONE, backgroundColor: fundo,
+    titleBarStyle: 'hidden', titleBarOverlay: { color: fundo, symbolColor: '#f3f3f4', height: BARRA },
+    webPreferences: { preload: path.join(__dirname, 'barra-ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   janela.removeMenu();
+  nads = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', spellcheck: true } });
+  nads.setVisible(false);
+  janela.contentView.addChildView(nads);
+  arrumarNads();
+  janela.webContents.on('will-navigate', e => e.preventDefault());
+  janela.webContents.on('did-finish-load', mudarBarra);
+  void janela.loadFile(path.join(__dirname, 'barra.html'));
+  if (aparecer) { if (lugar.maximizada) janela.maximize(); janela.show(); } else if (lugar.maximizada) janela.once('show', () => janela.maximize());
+  for (const ev of ['resize', 'maximize', 'unmaximize', 'restore', 'show']) janela.on(ev, () => { arrumarNads(); guardarLugar(); });
+  janela.on('move', guardarLugar);
+  // quem recebe o teclado é o nads, não a barra (e é por aí que ele sabe que a pessoa está olhando)
+  janela.on('focus', () => { janela.flashFrame(false); if (nads.getVisible()) nads.webContents.focus(); });
   // o X só esconde: continua avisando perto do relógio; para fechar de vez, "Sair" no ícone
   janela.on('close', e => { if (!saindo) { e.preventDefault(); janela.hide(); } });
   janela.on('hide', () => { escondidaDesde = Date.now(); });
-  janela.on('page-title-updated', e => e.preventDefault());
-  const w = janela.webContents;
+  const w = nads.webContents;
   // só o nads abre aqui dentro; o resto vai para o navegador da pessoa
   w.on('will-navigate', (e, url) => { if (!nosso(url)) { e.preventDefault(); if (externoSeguro(url)) void shell.openExternal(url); } });
   w.setWindowOpenHandler(({ url }) => {
@@ -41,19 +78,48 @@ function criarJanela(aparecer) {
     if (externoSeguro(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
-  // F5 recarrega; sem internet na partida, tenta de novo
-  w.on('before-input-event', (e, t) => { if (t.type === 'keyDown' && (t.key === 'F5' || (t.control && t.key.toLowerCase() === 'r'))) { e.preventDefault(); w.reload(); } });
-  w.on('did-fail-load', (_e, codigo, _d, _u, principal) => { if (principal && codigo !== -3) setTimeout(() => void janela?.loadURL(INICIO).catch(() => {}), 15000); });
+  w.on('before-input-event', (e, t) => {
+    if (t.type !== 'keyDown') return;
+    const k = t.key, zoom = t.control && !t.alt && { '+': 0.5, '=': 0.5, '-': -0.5, 0: 0 }[k];
+    const fazer = k === 'F5' || (t.control && k.toLowerCase() === 'r') ? 'recarregar' : t.alt && k === 'ArrowLeft' ? 'voltar' : t.alt && k === 'ArrowRight' ? 'avancar' : '';
+    if (fazer) { e.preventDefault(); NAVEGAR[fazer](w); } else if (typeof zoom === 'number') { e.preventDefault(); w.setZoomLevel(zoom ? Math.max(-3, Math.min(3, w.getZoomLevel() + zoom)) : 0); }
+  });
+  // o botão direito: onde se escreve, corrigir, recortar, copiar e colar; no texto e no link, copiar
+  w.on('context-menu', (_e, m) => {
+    const itens = [];
+    if (m.isEditable) {
+      for (const certa of m.dictionarySuggestions.slice(0, 4)) itens.push({ label: certa, click: () => w.replaceMisspelling(certa) });
+      if (m.misspelledWord) itens.push({ label: 'Adicionar ao dicionário', click: () => w.session.addWordToSpellCheckerDictionary(m.misspelledWord) }, { type: 'separator' });
+      itens.push({ label: 'Recortar', role: 'cut', enabled: m.editFlags.canCut }, { label: 'Copiar', role: 'copy', enabled: m.editFlags.canCopy }, { label: 'Colar', role: 'paste', enabled: m.editFlags.canPaste }, { label: 'Selecionar tudo', role: 'selectAll' });
+    } else if (m.selectionText.trim()) itens.push({ label: 'Copiar', role: 'copy' });
+    if (m.linkURL) itens.push({ label: 'Copiar o link', click: () => clipboard.writeText(m.linkURL) });
+    if (itens.length) Menu.buildFromTemplate(itens).popup({ window: janela });
+  });
+  // sem internet na partida: diz isso no lugar do nads e tenta de novo
+  w.on('did-fail-load', (_e, codigo, _d, _u, principal) => {
+    if (!principal || codigo === -3) return;
+    semInternet = true; nads.setVisible(false); mudarBarra();
+    setTimeout(() => { if (semInternet) void w.loadURL(INICIO).catch(() => {}); }, 15000);
+  });
+  w.on('did-navigate', (_e, _u, codigo) => { if (codigo > 0 && codigo < 400) { semInternet = false; nads.setVisible(true); if (janela.isFocused()) w.focus(); } mudarBarra(); });
+  w.on('did-navigate-in-page', mudarBarra);
   w.on('render-process-gone', () => setTimeout(() => w.reload(), 3000));
   // a página nova não conhece os avisos da anterior: ela manda os dela
-  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) fila.limpar(); });
-  void janela.loadURL(INICIO).catch(() => { /* did-fail-load tenta de novo */ });
+  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); } });
+  void w.loadURL(INICIO).catch(() => { /* did-fail-load tenta de novo */ });
+}
+/** quantas conversas esperam a pessoa: no ícone da barra de tarefas e no do lado do relógio */
+function contar(n) {
+  if (n === esperandoN) return;
+  esperandoN = n;
+  janela.webContents.send('contar', n);
+  bandeja?.setToolTip(n ? 'NADS · ' + n + (n === 1 ? ' conversa esperando' : ' conversas esperando') : 'NADS');
 }
 
 // ---------- os cartões ----------
 function criarCartoes() {
   cartoes = new BrowserWindow({
-    width: LARGURA, height: 10, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, title: 'Nadszap',
+    width: LARGURA, height: 10, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, title: 'NADS',
     webPreferences: { preload: path.join(__dirname, 'cartoes-ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   cartoes.setAlwaysOnTop(true, 'screen-saver');
@@ -76,19 +142,23 @@ function arrumar(altura) {
 }
 
 // ---------- as mensagens entre as partes ----------
-const doSite = e => janela && e.sender === janela.webContents && e.senderFrame === janela.webContents.mainFrame && nosso(e.senderFrame.url);
+const doSite = e => nads && e.sender === nads.webContents && e.senderFrame === nads.webContents.mainFrame && nosso(e.senderFrame.url);
+const daBarra = e => janela && e.sender === janela.webContents;
 const dosCartoes = e => cartoes && e.sender === cartoes.webContents;
-ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (a) fila.mostrar(a); });
-ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) fila.soEstas(ids.map(String)); });
+ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && Date.now() >= caladoAte) janela.flashFrame(true); });
+ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) { fila.soEstas(ids.map(String)); contar(ids.length); } });
+ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); } });
+ipcMain.on('barra', (e, acao) => { if (daBarra(e) && Object.hasOwn(NAVEGAR, acao)) NAVEGAR[acao](nads.webContents); });
+ipcMain.on('selo', (e, url) => { if (daBarra(e) && (url === '' || /^data:image\/png;base64,/.test(url))) janela.setOverlayIcon(url ? nativeImage.createFromDataURL(url) : null, url ? esperandoN + ' esperando' : ''); });
 ipcMain.on('fechar-todas', e => { if (doSite(e)) fila.limpar(); });
 const esperando = new Map();
 let pedidoN = 0;
 ipcMain.on('resultado', (e, id, motivo) => { if (doSite(e)) { esperando.get(id)?.(String(motivo || '')); esperando.delete(id); } });
 /** pede ao site; sem resposta em 30 s, avisa que não sabe se foi */
-const pedirAoSite = pedido => new Promise(ok => {
-  const id = ++pedidoN, relogio = setTimeout(() => { esperando.delete(id); ok('O nads não respondeu. Confira na conversa antes de mandar de novo.'); }, 30000);
+const pedirAoSite = (pedido, limite = 30000) => new Promise(ok => {
+  const id = ++pedidoN, relogio = setTimeout(() => { esperando.delete(id); ok('O nads não respondeu. Confira na conversa antes de mandar de novo.'); }, limite);
   esperando.set(id, m => { clearTimeout(relogio); ok(m); });
-  janela.webContents.send('acao', id, pedido);
+  nads.webContents.send('acao', id, pedido);
 });
 ipcMain.on('altura', (e, h) => { if (dosCartoes(e) && Number.isFinite(h) && h > 0) arrumar(h); });
 ipcMain.handle('agir', async (e, p) => {
@@ -102,6 +172,13 @@ ipcMain.handle('agir', async (e, p) => {
     if (!motivo) fila.tirar(conversa);
     return motivo;
   }
+  if (p.acao === 'ia') {
+    // a IA leva uns segundos: o cartão sai já e só volta se ela não conseguir
+    const era = fila.itens.get(conversa);
+    fila.tirar(conversa);
+    void pedirAoSite({ acao: 'ia', conversa }, 240000).then(motivo => { if (motivo) fila.devolver(era, 'A IA não respondeu: ' + motivo); });
+    return '';
+  }
   if (p.acao !== 'abrir' && p.acao !== 'aceitar') return '';
   fila.tirar(conversa);
   abrirJanela();
@@ -112,7 +189,7 @@ ipcMain.handle('agir', async (e, p) => {
 const comOWindows = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
 function menuDaBandeja() {
   bandeja.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir o Nadszap', click: abrirJanela },
+    { label: 'Abrir o NADS', click: abrirJanela },
     { type: 'separator' },
     { label: 'Não avisar por 1 hora', type: 'checkbox', checked: Date.now() < caladoAte, click: () => { caladoAte = Date.now() < caladoAte ? 0 : Date.now() + 3600000; desenhar(); menuDaBandeja(); } },
     ...(app.isPackaged ? [{ label: 'Abrir junto com o Windows', type: 'checkbox', checked: comOWindows(), click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }); menuDaBandeja(); } }] : []),
@@ -122,7 +199,7 @@ function menuDaBandeja() {
 }
 function criarBandeja() {
   bandeja = new Tray(nativeImage.createFromPath(ICONE).resize({ width: 32, height: 32, quality: 'best' }));
-  bandeja.setToolTip('Nadszap');
+  bandeja.setToolTip('NADS');
   bandeja.on('click', abrirJanela);
   bandeja.on('right-click', () => { menuDaBandeja(); });
   menuDaBandeja();
@@ -134,7 +211,7 @@ async function conferirVersao() {
   try {
     const nova = String((await (await net.fetch(SITE + '/versao.json?' + Date.now(), { cache: 'no-store' })).json()).versao || '');
     if (!versao) { versao = nova; return; }
-    if (nova && nova !== versao && !janela.isVisible() && !fila.quantos() && Date.now() - escondidaDesde > 1800000) { versao = nova; janela.webContents.reloadIgnoringCache(); }
+    if (nova && nova !== versao && !janela.isVisible() && !fila.quantos() && Date.now() - escondidaDesde > 1800000) { versao = nova; nads.webContents.reloadIgnoringCache(); }
   } catch { /* sem internet: na próxima */ }
 }
 
@@ -148,6 +225,7 @@ else {
     const PODE = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write', 'notifications', 'fullscreen']);
     session.defaultSession.setPermissionRequestHandler((_w, p, ok, d) => ok(PODE.has(p) && nosso(d.requestingUrl)));
     session.defaultSession.setPermissionCheckHandler((_w, p, origem) => PODE.has(p) && nosso(origem));
+    try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
     criarCartoes();
     criarJanela(!process.argv.includes('--escondido'));
     criarBandeja();

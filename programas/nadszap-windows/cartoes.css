@@ -23,7 +23,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 input { font: inherit; flex: 1; min-width: 0; color: inherit; background: transparent; border: 0; outline: 0; padding: 8px 10px; user-select: text; } input::placeholder { color: var(--fraco); }
 .manda { width: 28px; height: 28px; display: grid; place-items: center; color: var(--fraco); flex: none; } input:valid + .manda { background: var(--marca); color: #fff; }
 .botoes { display: flex; gap: 6px; margin-top: 8px; }
-.rapida { flex: 1; min-width: 0; font-size: 13px; padding: 5px 8px; color: var(--fraco); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rapida:hover { background: var(--balao); color: var(--texto); }
+.rapida { flex: 1; min-width: 0; font-size: 13px; padding: 5px 4px; color: var(--fraco); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rapida:hover { background: var(--balao); color: var(--texto); }
+.rapida.ia { flex: 0 0 auto; padding: 5px 8px; color: light-dark(#a32d2d, #f09595); }
 .forte { flex: 1; font-weight: 600; padding: 8px; background: var(--marca); color: #fff; } .forte:hover { background: #97222a; }
 button:focus-visible { outline: 2px solid var(--marca); outline-offset: 1px; }
 .erro { margin-top: 8px; font-size: 13px; color: light-dark(#a32d2d, #f09595); }

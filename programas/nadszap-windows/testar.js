@@ -1,6 +1,6 @@
 // As contas da fila, sem abrir janela: node testar.js
 const assert = require('assert');
-const { Fila, enderecoNosso, externoSeguro, lerAviso, LEMBRAR_MS } = require('./fila');
+const { claroOuEscuro, lugarNaTela, Fila, enderecoNosso, externoSeguro, lerAviso, LEMBRAR_MS } = require('./fila');
 let agora = 1000, mudou = 0;
 const f = new Fila(() => mudou++, () => agora);
 const a = (conversa, em, mais) => lerAviso({ conversa, nome: 'Cliente ' + conversa, em, ...mais });
@@ -15,7 +15,12 @@ f.lembrar('a'); assert.ok(!f.visiveis().some(x => x.conversa === 'a')); assert.o
 f.limpar(); assert.equal(f.quantos(), 0); assert.ok(f.tem('a'), 'abrir o nads não apaga o lembrete');
 f.acordar(); assert.equal(f.quantos(), 0); agora += LEMBRAR_MS; f.acordar(); assert.equal(f.quantos(), 1);
 f.soEstas([]); assert.equal(f.quantos(), 0, 'respondida em outro lugar sai'); assert.ok(mudou > 0);
+const x = a('ia', 5); f.mostrar(x); const era = f.itens.get('ia'); f.tirar('ia'); f.devolver(era, 'fora do ar');
+assert.equal(f.visiveis()[0].aviso, 'fora do ar'); f.mostrar(a('ia', 6)); f.devolver(era, 'velho'); assert.equal(f.visiveis()[0].aviso, '', 'o que chegou depois ganha');
 const S = 'https://nads.nilmacontabilidade.com';
 assert.ok(enderecoNosso(S + '/tarefas', S)); assert.ok(!enderecoNosso('https://nads.nilmacontabilidade.com.fora.com/', S)); assert.ok(!enderecoNosso('lixo', S));
 assert.ok(externoSeguro('https://wa.me')); assert.ok(!externoSeguro('file:///C:/x.exe')); assert.ok(!externoSeguro('ms-settings:x'));
+assert.deepEqual(['rgb(17, 17, 20)', '#ffffff', 'url(x)'].map(claroOuEscuro), ['escuro', 'claro', '']);
+const tela = [{ x: 0, y: 0, width: 1920, height: 1040 }], l = { x: 100, y: 50, width: 900, height: 700 };
+assert.deepEqual(lugarNaTela(l, tela), { ...l, maximizada: false }); assert.deepEqual(lugarNaTela({ ...l, x: 2500 }, tela), {}, 'monitor que saiu'); assert.deepEqual(lugarNaTela(null, tela), {});
 console.log('todos os testes do aplicativo passaram');
