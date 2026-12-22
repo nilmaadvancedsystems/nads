@@ -548,6 +548,11 @@ const BANCOS = [
 const LINHA_DE_LANCAMENTO = /\b(REM|DES|REMET|DEST|FAVORECIDO|PIX|TED|DOC|TRANSF|TRANSFERENCIA|PAGTO|BENEFICIARIO|INSTITUICAO EMISSORA|INSTITUICAO RECEBEDORA|BANCO DESTINO|BANCO DESTINATARIO|BANCO ORIGEM|BANCO CEDENTE|CEDENTE|SACADO|BCO|RECEBID[AO]|ENVIAD[AO])\b/;
 // Assinaturas de layout (o texto do banco não traz o nome): aprendidas com os extratos já arquivados e com a pasta
 // EXEMPLOS DE ARQUIVOS da rotina (Dicionário §1, "Regra de identificação por exemplos").
+/**
+ * (22/12/2026, os "CRED LIQUIDACAO 112026.pdf" em NÃO IDENTIFICADOS) o relatório da cobrança do Sicoob: "Relatório - Títulos por Período", "Cedente: <número> - <nome>",
+ * "Cod. Contrato:" e "Nosso Número". A ordem dos campos no texto do PDF varia: valem os quatro, em qualquer ordem.
+ */
+const TITULOS_POR_PERIODO_SICOOB = /^(?=[\s\S]{0,3000}RELATORIO - TITULOS POR PERIODO)(?=[\s\S]{0,3000}CEDENTE:\s*\d+\s*-)(?=[\s\S]{0,3000}COD\. CONTRATO:)(?=[\s\S]{0,3000}NOSSO NUMERO)/;
 const LAYOUTS = [   // cabeçalho/título próprio do layout: vale no texto todo
   // ---- os layouts dos NÃO IDENTIFICADOS (28/10/2026, Vitor: "algo definitivo"), antes dos outros: o fundo do BB traz "PARA SIMPLES
   // CONFERENCIA", que é da Rede ----
@@ -577,6 +582,8 @@ const LAYOUTS = [   // cabeçalho/título próprio do layout: vale no texto todo
   ['BRADESCO', /^\s*EXTRATO DE: AG: \d{3,5} \| CC: [\d-]+ \| ENTRE /m],
   ['SANTANDER', /^\s*INTERNET BANKING EMPRESARIAL\s*\n[^\n]*AGENCIA: \d{4} CONTA: \d{6,}/m],
   ['BRADESCO', /^EXTRATO DE: AG: \| CC:/m], ['BRADESCO', /ALO BRADESCO|BRADESCO NET EMPRESA|TITULOS PAGOS POR CONTA CREDITO/],
+  // (22/12/2026) o "Relatório - Títulos por Período" da cobrança do Sicoob (os "CRED LIQUIDACAO"): o nome do banco não está no texto
+  ['SICOOB', TITULOS_POR_PERIODO_SICOOB],
   ['MERCADO PAGO', /LIBERACAO DE DINHEIRO|DETALHE DOS MOVIMENTOS/], ['GETNET', /EXTRATO DE VENDAS POR CARTOES/],
   // os recebíveis de maquininha em PDF (Vitor, 29/10/2026, 3ª rodada, decisão 13): a Getnet "O que vendi - Detalhamento das Vendas" e os dois relatórios do portal da Cielo,
   // "Recebíveis Resumo / Data de pagamento …" e "Lista de Lançamentos / Totalizador / Filtros: / Data de pagamento: …" (o nome da operadora não está no texto)
@@ -1262,6 +1269,7 @@ const REGRAS_PDF = [
   // o "Relatório de recebimentos"): maquininha, como a planilha da Rede (EXTRATOS\ANO\MÊS\MAQUININHAS\REDE); antes o de recebimentos ia para RECEBIMENTO DE CLIENTES e o de
   // vendas com o título mal lido pelo OCR ficava em NÃO IDENTIFICADOS
   { tipo: 'MAQUININHAS', setor: 'CONTABIL', re: /^\s*REDE\s*\n?\s*CONSOLIDADO POR (MODALIDADE|BANCO)/, fonte: 'Dicionário §6.1; 04 (Maquininhas; a Rede em PDF, Vitor, 02/11/2026)', campos: u => camposDeExtrato(u) },
+  { tipo: 'RECEBIMENTO DE CLIENTES', setor: 'CONTABIL', re: TITULOS_POR_PERIODO_SICOOB, fonte: 'Dicionário §6.1 (Títulos por Período do Sicoob, 22/12/2026)', campos: u => camposDosTitulosPorPeriodo(u) },
   { tipo: 'RECEBIMENTO DE CLIENTES', setor: 'CONTABIL', re: /RELATORIO DE RECEBIMENTOS|TITULOS LIQUIDADOS|TITULOS BAIXADOS|TITULOS PAGOS POR CONTA CREDITO|RELATORIO DE COBRANCA|CREDITOS? DE LIQUIDACAO|CRED\.? LIQUIDACAO/, fonte: 'Dicionário §6.1', campos: u => camposDeExtrato(u) },
   // os recebíveis de maquininha em PDF (Vitor, 29/10/2026, 3ª rodada, decisão 13; o layout no LAYOUTS diz a operadora): CONTÁBIL\EXTRATOS\ANO\MÊS\MAQUININHAS\<OPERADORA>, como os outros;
   // o mês pelo "Período:" (Getnet) ou pela "Data de pagamento: dd/mm/aaaa à dd/mm/aaaa" (Cielo)
@@ -1369,6 +1377,14 @@ function periodoPelasDatas(u, grudadas) {
 function periodoLivre(u) {
   const m = /(\d{2})[/-](\d{2})[/-](20\d{2})\s*(?:A|AL|ATE|-|À)\s*(\d{2})[/-](\d{2})[/-](20\d{2})/.exec(u);
   return m ? { de: { dia: +m[1], mes: +m[2], ano: +m[3] }, ate: { dia: +m[4], mes: +m[5], ano: +m[6] } } : null;
+}
+/** O período do "Títulos por Período" do Sicoob: as duas datas depois do tipo da consulta ou dos rótulos; nunca as dos títulos nem a de "Gerado em". */
+function camposDosTitulosPorPeriodo(u) {
+  const m = /(?:LIQUIDACAO E BAIXA|DATA FINAL:)\s*(\d{2}\/\d{2}\/20\d{2})\s*(?:A\s*)?(\d{2}\/\d{2}\/20\d{2})/.exec(u.slice(0, 3000)) || /DATA INICIAL:\s*(\d{2}\/\d{2}\/20\d{2})\s*DATA FINAL:\s*(\d{2}\/\d{2}\/20\d{2})/.exec(u.slice(0, 3000));
+  const d = s => ({ dia: +s.slice(0, 2), mes: +s.slice(3, 5), ano: +s.slice(6) });
+  const p = m && { de: d(m[1]), ate: d(m[2]) };
+  if (!p || p.de.mes < 1 || p.de.mes > 12 || p.ate.mes < 1 || p.ate.mes > 12) return { competencia: null, variosMeses: false };
+  return { periodo: p, competencia: { mes: p.ate.mes, ano: p.ate.ano }, variosMeses: p.de.ano * 12 + p.de.mes !== p.ate.ano * 12 + p.ate.mes };
 }
 function camposDeExtrato(u) {
   // as duas datas grudadas antes do rótulo (a aplicação do Bradesco, 28/10/2026: "01/06/202530/06/2025ATE / PERIODO DE:")
@@ -3559,6 +3575,8 @@ function contasDoDocumento(texto, extrato) {
   for (const m of u.matchAll(new RegExp('(?:\\b(?:AGENCIA|AG|COOPERATIVA|COOP)|(?<=[A-Z])AGENCIA)(?:\\b|(?=\\d))\\.?(?:\\s*N[O°º]\\.?)?\\s*:?\\s*(\\d{1,5}(?:-[\\dX])?)(?![\\d.])\\s*[,;|/-]?\\s*(?:(?:PRODUTO|OPERACAO|OP)\\.?:?\\s*\\d{3,4}\\s+)?(?:[A-Z][A-Z ]{0,25}\\s)?(?:CONTA(?: CORRENTE)?|C/C|CC)(?:\\b|(?=\\d))\\.?(?:\\s*N[O°º]\\.?)?\\s*:?\\s*' + CT, 'g'))) add(m, m[1], m[2]);
   for (const m of u.matchAll(/(?<![\d.|/])(\d{4,5})\s*\|\s*(\d{5,13}-[\dX])(?![\d])/g)) add(m, m[1], m[2]);
   for (const m of u.matchAll(new RegExp('\\b(?:CONTA(?: CORRENTE)?|C/C)\\s*:\\s*(\\d[\\d.]{2,17}-[\\dX])(?![\\d])', 'g'))) add(m, null, m[1]);
+  // (22/12/2026) o "Títulos por Período" do Sicoob escreve a conta do cedente sem o traço ("Conta Corrente: 218243" = 21.824-3)
+  if (TITULOS_POR_PERIODO_SICOOB.test(u)) for (const m of u.matchAll(/\bCONTA CORRENTE:\s*(\d{4,12})(?![\d.-])/g)) add(m, null, m[1]);
   return out.sort((a, b) => a.pos - b.pos);
 }
 /**
@@ -3736,7 +3754,8 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
     // Sicredi "CONTA0099034-8 CNPJ 45.430.981/0001-45CENTRO DE …", o Itaú do aplicativo "NOME / G.A.S SERVICOS … / AGENCIA/CONTA"
     const tit = /\b(?:CLIENTE|TITULAR|CORRENTISTA|NOME DO PAGADOR|NOME)\s*:\s*([A-Z0-9&. -]{6,})/.exec(u) || /\bCONTA(?: CORRENTE)?\s*:?\s*[\d.]+-[\dX]\s*\/?\s*([A-Z][A-Z0-9&. -]{5,})/.exec(u)
       || /^\s*INTERNET BANKING EMPRESARIAL\s*\n\s*([A-Z0-9][A-Z0-9&. -]{4,}?)AGENCIA:/m.exec(u) || /CONTA\s*\d{5,}-\d\s*CNPJ [\d./-]{14,18}([A-Z][A-Z0-9&. -]{5,})/.exec(u)
-      || /^\s*NOME\s*\n\s*([A-Z0-9][A-Z0-9&. -]{5,})\s*\n\s*AGENCIA\/CONTA/m.exec(u);
+      || /^\s*NOME\s*\n\s*([A-Z0-9][A-Z0-9&. -]{5,})\s*\n\s*AGENCIA\/CONTA/m.exec(u)
+      || (TITULOS_POR_PERIODO_SICOOB.test(u) ? /\bCEDENTE:\s*\d+\s*-\s*([A-Z0-9][A-Z0-9&. -]{5,})/.exec(u) : null);   // 22/12/2026
     if (tit) titularLido = tit[1].trim();
     if (tit) {
       // o nome do titular que bate com a matriz e as filiais (mesma raiz de CNPJ; 28/10/2026, "OURO VERDE MIN E FLORESTAS" = 408/409):
