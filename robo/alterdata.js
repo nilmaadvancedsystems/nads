@@ -721,6 +721,10 @@ function iniciarAlterdata(db, log) {
     if (await verificar() === 'ok' || estadoFiscal === 'ok' || pendentes.size) for (const [id, info] of pendentes) fila.chegou(id, info);
   }, VERIFICAR_MS).unref();
 
+  // o play automático com 60 s sem mexer, só quando pediram o play (22/12/2026, play-quando-parado.js)
+  const continuar = () => { volte = ''; pausaPorGente = false; liberadoAte = Date.now() + 2 * 60 * 1000; pausa.gravar(false); pausaLocal.definir('alterdata', false); };
+  const playParado = DONO_UID && process.platform === 'win32' ? require('./play-quando-parado').criarPlayQuandoParado({ msSemGente, estaPausado: () => pausaLocal.estaPausado('alterdata'), continuar, log }) : null;
+  if (playParado) setInterval(() => { playParado.olhar().catch(e => log('Alterdata: o play automático:', e.message)); }, 5000).unref();
   // a barra suspensa do PC (07/12/2026, painel-do-robo.js): só os pedidos do dono do PC contam na fila dela
   const naFila = () => fila.emOrdem().filter(id => (pendentes.get(id) || {}).meu);
   return {
@@ -733,9 +737,10 @@ function iniciarAlterdata(db, log) {
       };
     },
     // o Pausar dele vale mais que a espera de quem mexe: fica pausado até ele continuar
-    pausar() { pausaPorGente = false; pausa.gravar(true); pausaLocal.definir('alterdata', true); },
+    pausar() { if (playParado) playParado.desfazer(); pausaPorGente = false; pausa.gravar(true); pausaLocal.definir('alterdata', true); },
     // o Continuar (o play) começa na hora, mesmo com ele no PC: o clique dele não segura o pedido
-    continuar() { volte = ''; pausaPorGente = false; liberadoAte = Date.now() + 2 * 60 * 1000; pausa.gravar(false); pausaLocal.definir('alterdata', false); },
+    continuar() { if (playParado) playParado.desfazer(); continuar(); },
+    continuarQuandoParado() { if (!playParado) return false; playParado.pedir(); return true; },
     // parar segura a fila também: sem isso, o próximo pedido começava na mesma hora
     async parar() { this.pausar(); return fila.pararAtual(); },
     // só o que ainda espera: o que outra máquina acabou de pegar fica como está

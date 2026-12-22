@@ -4,6 +4,7 @@
 // pausado, o roteiro para no mesmo campo e nenhum pedido começa (ficam na fila com o cronômetro zerado, "pausado pelo Vitor").
 // O estado da pausa vai para robo/alterdata.maquinas.<pc>.pausado, que as telas mostram.
 const os = require('os');
+const { PLAY_PARADO } = require('./play-quando-parado');
 
 const VALIDADE_MS = 5 * 60 * 1000;     // comando mais velho que isso não vale (o PC estava desligado quando chegou)
 
@@ -38,6 +39,10 @@ function ligarPausaRemota({ db, onde, controle, log }) {
         controle.pausar();
         log('pausa remota: pausado por ' + (d.porNome || '?') + ' (Central/nads)');
         void responder(ch.doc.ref, 'feito', 'Robô do PC pausado: nenhum pedido começa até o play.');
+      } else if (d.acao === 'retomar' && d.rotulo === PLAY_PARADO) {
+        const ok = controle.continuarQuandoParado && controle.continuarQuandoParado();
+        if (ok) log('pausa remota: play com 60 s sem mexer, pedido por ' + (d.porNome || '?'));
+        void responder(ch.doc.ref, ok ? 'feito' : 'recusado', ok ? 'O robô do PC volta sozinho com 60 s sem ninguém mexer.' : 'Este robô não dá play sozinho.');
       } else if (d.acao === 'retomar') {
         controle.continuar();
         log('pausa remota: play de ' + (d.porNome || '?') + ' (Central/nads)');
