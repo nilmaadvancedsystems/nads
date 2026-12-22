@@ -25,26 +25,50 @@ function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
   const levas = LEVAS_UNICAS.filter(l => !(jaFeitas || []).includes(l.id));
   return { dias, filtros: dias.concat(levas.map(l => l.filtro)), levas: levas.map(l => l.id) };
 }
+// todos os arquivos (todo caminho tem um ponto) SEM ligar o --ultimo-recurso, que é só do '*' (a leva geral, segurada pelo dono)
+const TODOS = '.';
+const vivoPadrao = pid => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
+const PARADO_MS = 45 * 60000;   // sem o pid no pedido: o log quieto por mais que isto (um lote de 150 com OCR leva ~20 min)
+const PID_VELHO_MS = 12 * 36e5; // o Windows reaproveita o número do processo: depois disto, vale só o log
 /**
- * O reprocesso que um reinício cortou (22/12/2026): o ".rodando" ficava para sempre e nenhum outro começava. Parado há mais de 6 h, vira
- * ".interrompido" e o filtro dele volta no próximo pedido (o que já foi arquivado não está mais lá). → o filtro ou null.
+ * O reprocesso que um reinício cortou. Em 22/12/2026 o servidor reiniciou no meio, e o que faltava só voltaria 6 h depois, e só
+ * se houvesse OUTRO reinício. O ".rodando" guarda o filtro, "pid N" e "log <arquivo>": com o processo morto (ou, sem o pid, com
+ * o log quieto há 45 min) vira ".interrompido" e o filtro volta; enquanto ele estiver vivo, mesmo solto do robô que o abriu,
+ * ninguém começa outro. O que já foi arquivado ou decidido com as mesmas regras não é relido. → o filtro ou null.
  */
-function interrompido(pedido, log, agoraMs) {
-  const emCurso = pedido.replace(/\.pedido$/, '.rodando');
+function interrompido(pedido, log, agoraMs, vivo) {
+  const emCurso = pedido.replace(/\.pedido$/, '.rodando'), agora = agoraMs || Date.now();
   try {
-    if ((agoraMs || Date.now()) - fs.statSync(emCurso).mtimeMs < 6 * 36e5) return null;
-    const filtro = fs.readFileSync(emCurso, 'utf8').trim().split(/\r?\n/)[0].trim() || '*';
+    const desde = fs.statSync(emCurso).mtimeMs, linhas = fs.readFileSync(emCurso, 'utf8').split(/\r?\n/).map(l => l.trim());
+    const pid = Number((linhas.find(l => /^pid \d+$/.test(l)) || '').slice(4)) || 0, arqLog = (linhas.find(l => /^log /.test(l)) || '').slice(4);
+    let sinal = desde;
+    // o pedido de antes desta versão não diz o log: vale o mais novo dos arquivos do reprocesso na pasta de controle
+    const dir = path.dirname(pedido), sinais = arqLog ? [arqLog] : fs.readdirSync(dir).filter(n => /^reprocesso-ni-/.test(n)).map(n => path.join(dir, n));
+    for (const a of sinais) { try { sinal = Math.max(sinal, fs.statSync(a).mtimeMs); } catch (e) { /* segue */ } }
+    if (pid && agora - desde < PID_VELHO_MS ? (vivo || vivoPadrao)(pid) : agora - sinal < PARADO_MS) return null;
+    const filtro = linhas[0] || TODOS;
     fs.renameSync(emCurso, pedido.replace(/\.pedido$/, '.interrompido'));
-    if (log) log('reprocesso dos NÃO IDENTIFICADOS interrompido por um reinício (' + filtro + '): volta no próximo pedido');
+    if (log) log('reprocesso dos NÃO IDENTIFICADOS interrompido por um reinício (' + filtro + '): retomando o que faltou');
     return filtro;
   } catch (e) { return null; }
+}
+/** Antes de começar um pedido: false = o de antes do reinício ainda está vivo; true = livre (o que ele deixou já foi para o pedido). */
+function liberar(pedido, log, agoraMs, vivo) {
+  if (!fs.existsSync(pedido.replace(/\.pedido$/, '.rodando'))) return true;
+  const sobra = interrompido(pedido, log, agoraMs, vivo);
+  if (!sobra) return false;
+  let novo = []; try { novo = (fs.readFileSync(pedido, 'utf8').trim().split(/\r?\n/)[0].trim() || TODOS).split(','); } catch (e) { /* só a sobra */ }
+  fs.writeFileSync(pedido, [...new Set(novo.concat(sobra.split(',')))].join(',') + '\n');
+  return true;
 }
 function iniciar({ controle, log }) {
   const pedido = path.join(controle, 'reprocessar-ni.pedido');
   let rodando = false;
   const olhar = () => {
     // saindo com calma (ocupado.js, 07/11/2026): o pedido fica para o arquivador que ligar depois
-    if (rodando || require('./ocupado').parando() || !fs.existsSync(pedido)) return;
+    if (rodando || require('./ocupado').parando()) return;
+    try { if (!liberar(pedido, log)) return; } catch (e) { return; }
+    if (!fs.existsSync(pedido)) return;
     let filtro = '';
     try { filtro = fs.readFileSync(pedido, 'utf8').trim().split(/\r?\n/)[0].trim(); } catch (e) { return; }
     const emCurso = pedido.replace(/\.pedido$/, '.rodando');
@@ -57,6 +81,7 @@ function iniciar({ controle, log }) {
     const arqLog = fs.openSync(saida + '.log', 'a');
     log('reprocesso dos NÃO IDENTIFICADOS pedido' + (filtro ? ' (só "' + filtro + '")' : ' (todos)') + ': começando');
     const p = spawn(process.execPath, args, { cwd: __dirname, stdio: ['ignore', arqLog, arqLog], windowsHide: true });
+    try { fs.appendFileSync(emCurso, '\npid ' + p.pid + '\nlog ' + saida + '.log\n'); } catch (e) { /* sem o pid: vale o log parado */ }
     p.on('exit', code => {
       rodando = false;
       require('./ocupado').marcar('reprocesso', null);
@@ -87,4 +112,4 @@ function iniciar({ controle, log }) {
   setTimeout(olhar, 15 * 1000);
 }
 
-module.exports = { iniciar, filtrosDoReprocessoAuto, interrompido, LEVAS_UNICAS };
+module.exports = { iniciar, filtrosDoReprocessoAuto, interrompido, liberar, LEVAS_UNICAS };
