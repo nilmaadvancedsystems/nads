@@ -12,8 +12,8 @@ const { spawn } = require('child_process');
 // GTA, regras novas) está nas pastas-dia de 09/11 e de outros dias. Cada leva roda UMA vez (o id fica em reprocesso-auto.json) na próxima mudança de regras e não volta.
 const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL' },
   // (22/12/2026, "resolva também os 2.669 arquivos em NÃO IDENTIFICADOS") tudo o que está lá, uma vez, com o --ultimo-recurso (arquivador-regras.ultimoRecurso)
-  // SEGURADA em 22/12/2026 a pedido do dono: só volta depois das regras específicas (certidões, Boleto-Comp, papéis rurais em SOCIETÁRIO\RURAL)
-  // { id: 'todos-2026-12-22', filtro: '*' },
+  // Ficou segurada até as regras específicas rodarem (certidões, o zip da BRAZILIAN, papéis rurais em SOCIETÁRIO\RURAL); LIGADA pelo dono em 22/12/2026
+  { id: 'todos-2026-12-22', filtro: '*' },
   // (22/12/2026, autorizadas pelo dono) só as causas corrigidas, SEM o último recurso: o produtor rural, o zip "NOVEMBRO-2028" da BRAZILIAN e as certidões
   { id: 'produtor-rural-2026-12-22', filtro: 'PRODUTOR RURAL' }, { id: 'zip-ano-errado-2026-12-22', filtro: 'NOVEMBRO-2028' }, { id: 'certidoes-2026-12-22', filtro: 'CND - ' },
   // (22/12/2026, autorizada pelo dono) os "CRED LIQUIDACAO MMAAAA.pdf" da FITO (Sicoob, Títulos por Período), de 30/11 e 17/12: fora dos 3 dias do automático
@@ -25,7 +25,7 @@ function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
   const levas = LEVAS_UNICAS.filter(l => !(jaFeitas || []).includes(l.id));
   return { dias, filtros: dias.concat(levas.map(l => l.filtro)), levas: levas.map(l => l.id) };
 }
-// todos os arquivos (todo caminho tem um ponto) SEM ligar o --ultimo-recurso, que é só do '*' (a leva geral, segurada pelo dono)
+// todos os arquivos (todo caminho tem um ponto) SEM ligar o --ultimo-recurso, que é só do '*' (a leva geral)
 const TODOS = '.';
 const vivoPadrao = pid => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 const PARADO_MS = 45 * 60000;   // sem o pid no pedido: o log quieto por mais que isto (um lote de 150 com OCR leva ~20 min)

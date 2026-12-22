@@ -32,10 +32,14 @@ function gravar(arquivo, reg) {
 }
 const marca = st => ({ t: st.size, mt: Math.round(st.mtimeMs) });
 
-/** O arquivo (com o stat de agora) já foi decidido com estas regras e não mudou? → o motivo, ou null. */
-function jaDecidido(reg, rel, st, agora) {
+/**
+ * O arquivo (com o stat de agora) já foi decidido com estas regras e não mudou? → o motivo, ou null. ultimo = a rodada é a do
+ * último recurso (a leva geral, 22/12/2026): o que ficou numa rodada comum ainda não passou por ele, e só pula o que já passou (u).
+ */
+function jaDecidido(reg, rel, st, agora, ultimo) {
   const e = reg.itens[rel];
   if (!e || !st || !MOTIVOS_FIXOS.has(e.m)) return null;
+  if (ultimo && !e.u) return null;
   if (e.t !== st.size || e.mt !== Math.round(st.mtimeMs)) return null;
   if ((agora || Date.now()) - e.em > RETRATO_DIAS * 864e5) return null;
   return e.m;
@@ -46,7 +50,7 @@ function jaDecidido(reg, rel, st, agora) {
  * de cima (o compactado, para o que está dentro dele). O arquivo só entra se TODOS os seus documentos ficaram com um motivo
  * fixo, sem erro; senão sai do registro. Devolve quantos anotou.
  */
-function anotar(reg, docs, stats, agora) {
+function anotar(reg, docs, stats, agora, ultimo) {
   const grupos = new Map();
   for (const x of docs) { const k = x.dentroDe || x.rel; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); }
   let n = 0;
@@ -55,7 +59,7 @@ function anotar(reg, docs, stats, agora) {
     // (09/11/2026) o OCR que falhou (prazo, trabalhador morto) não decide nada: o arquivo volta na próxima rodada
     const fixo = lista.every(x => (x.acao === 'NAO_IDENTIFICADO' || x.acao === 'FICA') && !x.erro && !x.temporario && !(x.ocr && x.ocr.erro) && MOTIVOS_FIXOS.has(x.motivo));
     if (!st || !fixo) { delete reg.itens[rel]; continue; }
-    reg.itens[rel] = Object.assign({ m: lista[0].motivo, em: agora || Date.now() }, marca(st));
+    reg.itens[rel] = Object.assign({ m: lista[0].motivo, em: agora || Date.now() }, ultimo ? { u: 1 } : {}, marca(st));
     n++;
   }
   return n;

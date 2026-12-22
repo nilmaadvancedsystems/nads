@@ -75,5 +75,13 @@ try {
   }
   igual('parado há 7 h: o filtro volta e o caminho fica livre', [RP.interrompido(ped, null, Date.now() + 7 * 36e5), fs.existsSync(rod)], ['*', false]);
 } finally { fs.rmSync(sb, { recursive: true, force: true }); }
+{ // 22/12/2026: a leva geral olha o que uma rodada comum já tinha deixado; depois dela (e na retomada), não olha de novo
+  const D = require('./reprocesso-decididos'), st = { size: 10, mtimeMs: 5 }, reg = { versao: 'v', itens: {} };
+  const doc = [{ rel: 'a.pdf', acao: 'NAO_IDENTIFICADO', motivo: 'TIPO_NAO_RECONHECIDO' }], ver = u => D.jaDecidido(reg, 'a.pdf', st, undefined, u);
+  D.anotar(reg, doc, new Map([['a.pdf', st]]));
+  igual('decidido em rodada comum: a comum pula, a geral olha', [ver(false), ver(true)], ['TIPO_NAO_RECONHECIDO', null]);
+  D.anotar(reg, doc, new Map([['a.pdf', st]]), undefined, true);
+  igual('decidido na geral: as duas pulam', [ver(false), ver(true)], ['TIPO_NAO_RECONHECIDO', 'TIPO_NAO_RECONHECIDO']);
+}
 console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
 process.exit(falhas ? 1 : 0);
