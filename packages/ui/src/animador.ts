@@ -180,11 +180,14 @@ const TODAS_AS_SAIDAS = SAIDAS.map(s => s[0]).join(', ');
 const trocados = new WeakMap<Element, number>();
 function botaoTrocouDeTexto(no: Node) {
   const el = (no.nodeType === Node.TEXT_NODE ? no.parentElement : (no as Element))?.closest?.('.btn') as HTMLElement | null;
-  if (!el || el.closest('[data-fantasma]') || semMovimento()) return;
+  if (!el || el.closest('[data-fantasma]') || semMovimento() || document.hidden) return;
+  // o número no canto do botão (quantos esperam no WhatsApp) não é o texto dele (22/12/2026, o print do botão do N borrado)
+  if ((no.nodeType === Node.TEXT_NODE ? no.parentElement : (no as Element))?.closest('.suporte-botao-qtd') || el.matches('.suporte-botao-mesa')) return;
   const agora = performance.now();
   if (agora - (trocados.get(el) || -1e9) < 700) return;
   trocados.set(el, agora);
-  animar(el, { opacity: [0.5, 1], filter: ['blur(2px)', 'blur(0px)'], duration: 260, ease: ENTRAR, onComplete: a => { cleanInlineStyles(a); } });
+  // pelo navegador (WAAPI), sem escrever no style: com a janela escondida no meio, a de antes parava e o botão ficava borrado
+  el.animate?.([{ opacity: 0.5, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
 }
 
 // fechou pelo Esc (teclado): sai na hora, sem animação (atalho de teclado não anima)
