@@ -107,3 +107,19 @@ it('o texto: a empresa e o setor, e as últimas mensagens em seguida; sem a pré
   expect(textoDoAviso(conversa, false)).not.toContain('msg');
   expect(textoDoAviso(conversa, true, ['DAS de novembro'])).toContain('• DAS de novembro');
 });
+
+it('no aplicativo do Windows: o cartão no lugar da notificação; responde pela ponte e a conversa resolvida sai', async () => {
+  let agir: (p: { acao: string; conversa: string; texto?: string }) => Promise<string> = async () => '';
+  const ponte = { mostrar: vi.fn(), pendentes: vi.fn(), fecharTodas: vi.fn(), aoAgir: (f: typeof agir) => { agir = f; } };
+  vi.stubGlobal('nadszapApp', ponte);
+  const { rerender } = render(<Tela eventos={[]} />);
+  expect(ponte.pendentes).not.toHaveBeenCalled();
+  rerender(<Tela eventos={[{ ...evento('a'), partes: { nome: 'Maria', linha: 'Padaria', itens: ['oi'] } }]} />);
+  await esperar();
+  expect(ponte.mostrar).toHaveBeenCalledWith(expect.objectContaining({ conversa: 'a', nome: 'Maria', itens: ['oi'], pedido: false }));
+  expect(criadas).toHaveLength(0);
+  responder.mockResolvedValueOnce('sem internet');
+  expect(await agir({ acao: 'responder', conversa: 'a', texto: 'já vejo' })).toBe('sem internet');
+  rerender(<Tela eventos={[]} />);
+  expect(ponte.pendentes).toHaveBeenLastCalledWith([]);
+});

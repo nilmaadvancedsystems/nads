@@ -1,0 +1,48 @@
+{
+  "name": "nadszap-windows",
+  "productName": "Nadszap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "O Nadszap no Windows: o nads numa janela própria, perto do relógio, com a notificação desenhada por nós",
+  "author": "Nilma",
+  "main": "principal.js",
+  "scripts": {
+    "start": "electron .",
+    "testar": "node testar.js",
+    "montar": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "br.com.nilma.nadszap",
+    "productName": "Nadszap",
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "files": [
+      "principal.js",
+      "fila.js",
+      "ponte.js",
+      "cartoes*",
+      "icone.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "icone.png",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Instalar-Nadszap-${version}.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

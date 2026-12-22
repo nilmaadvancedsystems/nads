@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { tocarAviso } from './gravador';
 
 /** o que pode virar aviso: a mensagem do cliente que espera esta pessoa, ou o pedido de atendimento */
-export interface EventoDoZap { /** muda a cada mensagem */ chave: string; conversa: string; titulo: string; texto: string; foto: string; /** a letra de quem não tem foto */ inicial: string; /** quando, em ms */ em: number; /** o pedido de atendimento: o botão é Aceitar */ pedido?: boolean }
+export interface EventoDoZap { /** muda a cada mensagem */ chave: string; conversa: string; titulo: string; texto: string; foto: string; /** a letra de quem não tem foto */ inicial: string; /** quando, em ms */ em: number; /** o pedido de atendimento: o botão é Aceitar */ pedido?: boolean; /** o mesmo texto, separado, para o cartão do aplicativo do Windows */ partes?: PartesDoAviso }
+export interface PartesDoAviso { nome: string; linha: string; itens: string[]; /** respostas de um clique */ rapidas?: string[] }
 /** o que os botões da notificação fazem */
 export interface AcoesDoAviso { abrir: (id: string) => void; aceitar: (id: string) => void; /** manda ao cliente; o motivo se não foi ('' = foi) */ responder: (id: string, texto: string) => Promise<string> }
 
@@ -110,9 +111,19 @@ async function iconeRedondo(foto: string, inicial: string): Promise<string> {
 const botoesDe = (e: Pick<EventoDoZap, 'pedido'>) => (e.pedido ? [{ action: 'aceitar', title: 'Aceitar' }, { action: 'abrir', title: 'Abrir' }]
   : [{ action: 'responder', type: 'text', title: 'Responder', placeholder: 'Escreva a resposta' }, { action: 'abrir', title: 'Abrir' }]);
 
+// O aplicativo do Windows (programas/nadszap-windows, 22/12/2026): o nads aberto nele ganha esta ponte, e o aviso é o cartão do
+// aplicativo, que não some sozinho e responde ali mesmo. No navegador ela não existe e sai a notificação do Windows.
+interface PonteDoAplicativo { mostrar: (aviso: object) => void; pendentes: (conversas: string[]) => void; fecharTodas: () => void; aoAgir: (f: (p: { acao: string; conversa: string; texto?: string }) => Promise<string>) => void }
+export const aplicativoDoWindows = (): PonteDoAplicativo | null => (window as { nadszapApp?: PonteDoAplicativo }).nadszapApp || null;
+
 const simples = new Map<string, Notification>();
 /** A notificação do Windows: uma por conversa (a mensagem nova troca a anterior). */
-export async function notificarNoComputador(e: Pick<EventoDoZap, 'conversa' | 'titulo' | 'texto' | 'foto' | 'inicial' | 'pedido'>, calada: boolean, aoClicar: () => void, botoes = true): Promise<void> {
+export async function notificarNoComputador(e: Pick<EventoDoZap, 'conversa' | 'titulo' | 'texto' | 'foto' | 'inicial' | 'pedido' | 'partes'> & { em?: number }, calada: boolean, aoClicar: () => void, botoes = true): Promise<void> {
+  const ponte = aplicativoDoWindows();
+  if (ponte) {
+    ponte.mostrar({ conversa: e.conversa, foto: e.foto, inicial: e.inicial, pedido: !!e.pedido, em: e.em || Date.now(), ...(e.partes || { nome: e.titulo, linha: '', itens: e.texto.split('\n') }) });
+    return;
+  }
   if (permissaoDoAviso() !== 'granted') return;
   const icone = await iconeRedondo(e.foto, e.inicial);
   const base = { body: e.texto, tag: TAG + e.conversa, silent: calada, ...(icone ? { icon: icone } : {}) };
@@ -132,6 +143,7 @@ export async function notificarNoComputador(e: Pick<EventoDoZap, 'conversa' | 't
   } catch { /* o navegador não deixou: ficam o toque e o número na aba */ }
 }
 function fecharAsDaTela() {
+  aplicativoDoWindows()?.fecharTodas();
   for (const n of simples.values()) n.close();
   simples.clear();
   void ajudante?.then(async sw => { for (const n of (await sw?.getNotifications()) || []) if (n.tag.startsWith(TAG)) n.close(); }).catch(() => { /* ficam no canto do Windows */ });
@@ -150,13 +162,28 @@ export function useAvisoDoComputador({ eventos, lendo, olhando, som, toque, abri
       const novos = pegarParaAvisar(a.eventos, Date.now()).filter(e => e.conversa !== a.lendo);
       if (!novos.length) return;
       // sem um clique na página desde que ela abriu, o navegador não toca: aí o som fica com o Windows
-      const podeTocar = a.som && navigator.userActivation?.hasBeenActive !== false;
+      const podeTocar = a.som && (!!aplicativoDoWindows() || navigator.userActivation?.hasBeenActive !== false);
       if (!a.olhando) for (const e of umPorConversa(novos, a.eventos)) void notificarNoComputador(e, !a.som || podeTocar, () => agora.current.abrir(e.conversa));
       if (podeTocar && Date.now() - ultimoToque > ENTRE_TOQUES_MS) { ultimoToque = Date.now(); try { tocarAviso(a.toque); } catch { /* sem som neste navegador */ } }
     };
     if (agora.current.olhando) { avisar(); return; }
     const t = setTimeout(avisar, ESPERA_ESCONDIDA_MS);
     return () => clearTimeout(t);
+  }, [chaves]);
+  // o aplicativo: o que a pessoa fez no cartão, e quais conversas ainda esperam (a respondida ou lida em outro lugar sai da tela)
+  useEffect(() => {
+    aplicativoDoWindows()?.aoAgir(async ({ acao, conversa, texto }) => {
+      if (acao === 'responder') return agora.current.responder(conversa, texto || '');
+      if (acao === 'aceitar') agora.current.aceitar(conversa); else agora.current.abrir(conversa);
+      return '';
+    });
+  }, []);
+  const houve = useRef(false);
+  useEffect(() => {
+    // na partida as conversas ainda não chegaram: a lista vazia não quer dizer que ninguém espera
+    if (!chaves && !houve.current) return;
+    houve.current = true;
+    aplicativoDoWindows()?.pendentes([...new Set(agora.current.eventos.map(e => e.conversa))]);
   }, [chaves]);
   // o clique, o Aceitar e a resposta escrita na notificação chegam pelo ajudante; só a aba que mostrou o aviso atende
   useEffect(() => {
