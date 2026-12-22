@@ -397,6 +397,22 @@ function lerFrequente(v) {
 		em: texto$2(f.em)
 	};
 }
+function lerRedirecionada(v) {
+	const r = v && typeof v === "object" ? v : null;
+	if (!r || !uids(r.para).length || !texto$2(r.em)) return null;
+	return {
+		por: texto$2(r.por).slice(0, 80),
+		porUid: texto$2(r.porUid),
+		para: uids(r.para),
+		nota: texto$2(r.nota).slice(0, 500),
+		em: texto$2(r.em),
+		...ehSetor(r.setor) ? { setor: r.setor } : {}
+	};
+}
+function redirecionadaNaTela(marca, mensagens, uid, veTodas) {
+	if (!marca || !(veTodas || marca.para.includes(uid)) || marca.porUid === uid) return null;
+	return mensagens.some((m) => m.de === "equipe" && m.em > marca.em) ? null : marca;
+}
 function lerAtendimento(v) {
 	const a = v && typeof v === "object" ? v : null;
 	if (!a || !/^\d{4}-\d{6}$/.test(texto$2(a.protocolo)) || !ehSetor(a.setor)) return null;
@@ -838,6 +854,11 @@ function setorQueResponde(origem) {
 	return origem === "lote-fiscal" || origem === "avisoGuias" ? "fiscal" : "contabil";
 }
 const chave$2 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const SETORES$1 = [
+	"dp",
+	"fiscal",
+	"contabil"
+];
 const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 function quemResponde(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
@@ -848,7 +869,7 @@ function quemResponde(equipe, setor, responsavel) {
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
 }
-const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && p.departamento === "contabil").map((p) => p.uid);
+const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && (SETORES$1.some((s) => doSetor$1(p, s)) || p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
 const FICA_COM_A_PESSOA_MS = 144e5;
 const pediuOMenu = (recebido) => chave$2(recebido) === "menu";
 const PELO_CELULAR = "celular";
@@ -2259,9 +2280,13 @@ const MAX_NAO_ENTENDI = 2;
 const MENU_VALE_MS = 18e5;
 const MENU_DE_NOVO_MS = 216e5;
 const RESPONDENDO_MS = 864e5;
-const NOME_DO_ATENDIMENTO = "Sona (Autoatendimento Nilma Contabilidade)";
+const NOME_DO_ATENDIMENTO = "Sona (Nilma Contabilidade)";
 const TITULO = "*" + NOME_DO_ATENDIMENTO + "*";
-const TITULOS_ANTIGOS = ["*Corujinha (Autoatendimento Nilma Contabilidade)*", "*NADS (Autoatendimento Nilma Contabilidade)*"];
+const TITULOS_ANTIGOS = [
+	"*Sona (Autoatendimento Nilma Contabilidade)*",
+	"*Corujinha (Autoatendimento Nilma Contabilidade)*",
+	"*NADS (Autoatendimento Nilma Contabilidade)*"
+];
 function comCabecalho(t) {
 	const s = t.trim();
 	if (!s) return s;
@@ -3601,6 +3626,7 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
 		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
 		...lerFrequente(a.frequente) ? { frequente: a.frequente } : {},
+		...lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {},
 		...chipsDaConversa(antigas.reduce((l, m) => chipsCom(l, m.chip), lerChips(a.chips)))
 	};
 }
@@ -3636,6 +3662,7 @@ function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
 		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {},
 		...lerFrequente(a.frequente) ? { frequente: a.frequente } : {},
+		...lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {},
 		...chipsDaConversa(chipsCom(a.chips, m.chip))
 	};
 }
@@ -3671,7 +3698,8 @@ function lerConversa(id, bruto) {
 		atendimento: lerAtendimento(d.atendimento),
 		atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x) => !!x).slice(0, 20),
 		chips: lerChips(d.chips),
-		frequente: lerFrequente(d.frequente)
+		frequente: lerFrequente(d.frequente),
+		redirecionada: lerRedirecionada(d.redirecionada)
 	};
 }
 function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
@@ -9768,6 +9796,7 @@ exports.lerFrequente = lerFrequente;
 exports.lerItemDoSaber = lerItemDoSaber;
 exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
+exports.lerRedirecionada = lerRedirecionada;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.lerSaber = lerSaber;
@@ -9851,6 +9880,7 @@ exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemFoiCitado = quemFoiCitado;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
 exports.quemResponde = quemResponde;
+exports.redirecionadaNaTela = redirecionadaNaTela;
 exports.registrosDaPasta = registrosDaPasta;
 exports.respondeTodos = respondeTodos;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;

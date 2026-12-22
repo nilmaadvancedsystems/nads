@@ -184,6 +184,29 @@ export function lerFrequente(v: unknown): MarcaDeFrequente | null {
   return { setor: f.setor, ...(texto(f.pessoa) ? { pessoa: texto(f.pessoa) } : {}), por: texto(f.por).slice(0, 80), em: texto(f.em) };
 }
 
+/**
+ * A conversa redirecionada sem protocolo (22/12/2026, o dono: "coloca a opção de redirecionar sem protocolo"): quem está com ela
+ * passa para uma pessoa (ou para um setor inteiro), com uma nota que só a equipe vê. Nada vai ao cliente, nada de número de
+ * protocolo, aceite ou pesquisa: só muda quem deve responder. A marca fica na conversa para quem recebeu saber de quem veio.
+ */
+export interface MarcaDeRedirecionada { por: string; porUid: string; para: string[]; nota: string; em: string; setor?: SetorQueResponde }
+
+/** A marca guardada (null = nenhuma, ou estragada). */
+export function lerRedirecionada(v: unknown): MarcaDeRedirecionada | null {
+  const r = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;
+  if (!r || !uids(r.para).length || !texto(r.em)) return null;
+  return { por: texto(r.por).slice(0, 80), porUid: texto(r.porUid), para: uids(r.para), nota: texto(r.nota).slice(0, MAX_NOTA_DE_PASSAGEM), em: texto(r.em), ...(ehSetor(r.setor) ? { setor: r.setor } : {}) };
+}
+
+/**
+ * A marca aparece no alto da conversa para quem recebeu (ou para quem vê todas), até alguém da equipe escrever depois dela:
+ * respondida, já não é novidade. `mensagens`: as da conversa.
+ */
+export function redirecionadaNaTela(marca: MarcaDeRedirecionada | null | undefined, mensagens: readonly { de: string; em: string }[], uid: string, veTodas: boolean): MarcaDeRedirecionada | null {
+  if (!marca || !(veTodas || marca.para.includes(uid)) || marca.porUid === uid) return null;
+  return mensagens.some(m => m.de === 'equipe' && m.em > marca.em) ? null : marca;
+}
+
 /** O atendimento guardado na conversa (null = nenhum, ou estragado). */
 export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
   const a = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;

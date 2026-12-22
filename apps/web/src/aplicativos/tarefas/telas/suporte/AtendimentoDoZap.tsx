@@ -17,7 +17,7 @@ import type { VmDosClientes } from './useClientesNoWhatsapp';
 type Aberta = NonNullable<VmDosClientes['aberta']>;
 /** quem já pode passar para a IA pelo menu ⋮: a conversa de um contato registrado (não grupo, não nova) */
 export const podeIa = (c: Pick<Aberta, 'grupo' | 'nova' | 'registrada'>): boolean => !c.grupo && !c.nova && !!c.registrada;
-export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver';
+export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver' | 'redirecionar';
 
 /** A faixa embaixo do topo da conversa: "Contábil · Felipe", o protocolo e, se o pedido é desta pessoa, o Aceitar. */
 export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosClientes; abrir: (j: JanelaDoAtendimento) => void }) {
@@ -60,6 +60,12 @@ export function PedidoDoCliente({ c }: { c: Aberta }) {
 /** A nota de passagem presa no alto da conversa (21/12/2026), para quem recebeu: até o Aceitar, ou o Ciente de quem já é o dono. */
 export function NotaDePassagem({ c, vm }: { c: Aberta; vm: VmDosClientes }) {
   const p = c.atendimento?.passagem;
+  // redirecionada sem protocolo (22/12/2026): de quem veio e a nota, até alguém da equipe responder
+  if (!p && c.redirecionada) return (
+    <div className="zap-fixada" role="note">
+      <span className="zap-fixada-ir" title={c.redirecionada.nota}><IconeDoZap nome="encaminhar" /><span><b>{c.redirecionada.por} passou esta conversa para você{c.redirecionada.nota ? ':' : '.'}</b> {c.redirecionada.nota}</span></span>
+    </div>
+  );
   if (!p) return null;
   return (
     <div className="zap-fixada" role="note">
@@ -106,6 +112,7 @@ export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceit
 
 export function JanelaDoAtendimento({ qual, vm, c, fechar }: { qual: JanelaDoAtendimento; vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   if (qual === 'frequente') return <Frequente vm={vm} c={c} fechar={fechar} />;
+  if (qual === 'redirecionar') return <Redirecionar vm={vm} c={c} fechar={fechar} />;
   if (!c.atendimento) return null;
   if (qual === 'encerrar') return <Encerrar vm={vm} c={c} fechar={fechar} />;
   if (qual === 'devolver') return <Devolver vm={vm} c={c} fechar={fechar} />;
@@ -204,6 +211,42 @@ function Frequente({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: ()
 }
 
 const iniciais = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
+
+/** Redirecionar sem protocolo (22/12/2026): para uma pessoa, ou para o setor inteiro; a nota é opcional e só a equipe vê. */
+function Redirecionar({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
+  const [setor, setSetor] = useState<robos.SetorQueResponde>('contabil');
+  const [pessoa, setPessoa] = useState('');
+  const [nota, setNota] = useState('');
+  const doSetor = vm.equipe.filter(p => p.setor === setor).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const escolhido = pessoa ? doSetor.find(p => p.uid === pessoa)?.nome || '' : '';
+  return (
+    <Caixa titulo="Redirecionar conversa" fechar={fechar} botao={'Passar para ' + (escolhido ? robos.nomeCurto(escolhido) : 'o ' + robos.NOME_DO_SETOR[setor])} pronto enviar={() => { vm.redirecionar(setor, pessoa, nota); fechar(); }}>
+      <p className="zap-transferir-dica">Sem protocolo: a conversa de <b>{c.empresa}</b> passa para quem você escolher e aparece na tela dessa pessoa. O cliente não recebe nada.</p>
+      <div className="zap-transferir-setores" role="radiogroup" aria-label="Setor">
+        {robos.SETORES_DO_ATENDIMENTO.map(s => (
+          <button key={s} type="button" role="radio" aria-checked={setor === s} onClick={() => { setSetor(s); setPessoa(''); }}>{robos.NOME_DO_SETOR[s]}</button>
+        ))}
+      </div>
+      <div className="zap-transferir-pessoas" role="radiogroup" aria-label="Para quem">
+        <button type="button" role="radio" className="zap-transferir-pessoa" aria-checked={!pessoa} onClick={() => setPessoa('')}>
+          <span className="zap-transferir-avatar equipe" aria-hidden="true"><IconeDoZap nome="grupo" cheio /></span>
+          <span className="zap-transferir-nome">Todos do {robos.NOME_DO_SETOR[setor]}<small>A conversa aparece para o setor inteiro; quem responder fica com ela</small></span>
+          <i className="zap-transferir-marca" aria-hidden="true" />
+        </button>
+        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]}</p>}
+        {doSetor.map(p => (
+          <button key={p.uid} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={pessoa === p.uid} onClick={() => setPessoa(p.uid)}>
+            <span className="zap-transferir-avatar" aria-hidden="true">{iniciais(p.nome)}</span>
+            <span className="zap-transferir-nome">{p.nome}</span>
+            <i className="zap-transferir-marca" aria-hidden="true" />
+          </button>
+        ))}
+        {!doSetor.length && <p className="zap-transferir-titulo">Ninguém do {robos.NOME_DO_SETOR[setor]} na equipe: vai para um Diretor.</p>}
+      </div>
+      <label htmlFor="zap-nota-redirecionar" className="zap-caixinha"><small>Nota (opcional, só a equipe vê)</small><textarea id="zap-nota-redirecionar" rows={2} maxLength={robos.MAX_NOTA_DE_PASSAGEM} placeholder="O que o cliente quer, o que já foi feito" value={nota} onChange={e => setNota(e.target.value)} /></label>
+    </Caixa>
+  );
+}
 
 function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   const atual = c.atendimento?.setor || 'contabil';

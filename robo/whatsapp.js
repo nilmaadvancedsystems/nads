@@ -580,7 +580,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   if (!colada) await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
-  // toda mensagem com o nome "Sona (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
+  // toda mensagem com o nome "Sona (Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
@@ -1258,6 +1258,7 @@ async function atenderAcao(p) {
   }
   if (p.acao === 'transferir' || p.acao === 'encerrar' || p.acao === 'aceitar' || p.acao === 'devolver') { await mudarOAtendimento(p, c); return feito; }
   if (p.acao === 'frequente') { await mudarOFrequente(p, c); return feito; }
+  if (p.acao === 'redirecionar') { await redirecionarAConversa(p, c); return feito; }
   const m = (c.mensagens || []).find(x => x.wid && x.wid === p.mensagem);
   if (!m || m.apagada) throw new Error('não achei a mensagem');
   const key = chaveDaMensagem(c, m);
@@ -1834,6 +1835,36 @@ async function mudarOFrequente(p, c) {
   const a = W.lerAtendimento(c.atendimento);
   if (marca && a && a.status === 'aberto') await encerrarOAtendimento(id, c, a, new Date(), por, 'equipe', undefined, undefined, true);
   st.log('whatsapp: atendimento frequente ' + (marca ? 'ligado (' + W.NOME_DO_SETOR[marca.setor] + ')' : 'desligado') + ' em ' + (c.empresa || id) + ' por ' + por);
+}
+
+/**
+ * Redirecionar sem protocolo (22/12/2026, o dono: "coloca a opção de redirecionar sem protocolo"): a conversa passa para uma
+ * pessoa, ou para o setor inteiro, com a nota que só a equipe vê. Nada vai ao cliente; com protocolo aberto, é o Transferir.
+ */
+async function redirecionarAConversa(p, c) {
+  const id = String(p.conversa);
+  const a = W.lerAtendimento(c.atendimento);
+  if (a && a.status === 'aberto') throw new Error('a conversa tem protocolo aberto: use o Transferir atendimento');
+  if (!W.ehSetor(p.setor)) throw new Error('setor inválido');
+  const por = String(p.criadoPor || 'Equipe').slice(0, 80);
+  const equipe = await equipeDoNads();
+  let uids;
+  if (p.pessoa) {
+    const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
+    if (!u) throw new Error('não achei essa pessoa na equipe');
+    uids = [u.uid];
+  } else uids = W.filaDoSetor(equipe, p.setor);
+  if (!uids.length) throw new Error('ninguém na equipe para receber');
+  const marca = W.lerRedirecionada({ por, porUid: String(p.criadoPorUid || ''), para: uids, nota: String(p.nota || '').trim(), em: agoraIso(), setor: p.setor });
+  await mudarConversa(id, x => Object.assign({ redirecionada: marca, pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)));
+  // as 4 h de quem responde passam para quem recebeu (uma pessoa); para o setor, a janela de quem passou acaba
+  if (!W.ehGrupo(String(c.numero)) && atendimentos[c.numero]) {
+    const conversa = Object.assign({}, atendimentos[c.numero]);
+    if (uids.length === 1) conversa.pessoa = { uid: uids[0], em: Date.now() }; else delete conversa.pessoa;
+    gravarAtendimento(c.numero, conversa);
+  }
+  for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa || c.nome }, { motivo: 'Conversa passada por ' + por + (marca.nota ? ': ' + marca.nota : '') }, false);
+  st.log('whatsapp: conversa de ' + (c.empresa || id) + ' redirecionada para ' + (p.pessoa ? 'uma pessoa' : 'o ' + W.NOME_DO_SETOR[p.setor]) + ' por ' + por);
 }
 
 /**

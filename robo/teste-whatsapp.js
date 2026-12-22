@@ -70,7 +70,7 @@ function bancoFalso(inicial) {
 }
 
 // ---------- o socket e o Drive de mentira ----------
-const CABECALHO = '*Sona (Autoatendimento Nilma Contabilidade)*\n\n';
+const CABECALHO = '*Sona (Nilma Contabilidade)*\n\n';
 function socketFalso(semWhatsapp) {
   const mandadas = [];
   return {
@@ -766,7 +766,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       ['pendente', 'Extrato Sicoob 10-2026.pdf', '123', 'Padaria Boa', 'whatsapp', 1]);
     igual('com as partes do arquivo', envio && String(db._docs.get(envio[0] + '/partes/0').dados), '%PDF-do-cliente-ARQ1');
     verdade('o cliente recebe a confirmação', sock.mandadas[0] && sock.mandadas[0].text.startsWith('Recebemos o arquivo *Extrato Sicoob 10-2026.pdf*'));
-    verdade('toda mensagem com texto começa com o nome Sona (Autoatendimento Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
+    verdade('toda mensagem com texto começa com o nome Sona (Nilma Contabilidade)', sock.mandadas.every(m => (m.text === undefined && !m.caption) || m.comNome));
     await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'nota' } }, { id: 'ARQ2' }));
     igual('a 2ª em seguida não recebe outra confirmação', sock.mandadas.length, 1);
     await Z.receber(chega(CLIENTE_FONE, { documentMessage: { fileName: 'x.pdf', mimetype: 'application/pdf' } }, { id: 'ARQ3' }));
@@ -857,13 +857,13 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const espera = () => [...db._docs.values()].filter(d => d.tipo === 'whatsapp-conversa').map(d => d.esperaDe);
     await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 600 } }));
     await new Promise(ok => setTimeout(ok, 20));
-    igual('áudio longo demais: a equipe é marcada e o cliente não recebe nada', [espera(), sock.mandadas.length], [[['u1']], 0]);
+    igual('áudio longo demais: a equipe é marcada e o cliente não recebe nada', [espera(), sock.mandadas.length], [[['u1', 'u2']], 0]);
   }
   {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
     await Z.receber(chega(CELULAR_DO_TESTE, { locationMessage: { degreesLatitude: -16.7, degreesLongitude: -43.8 } }));
     await new Promise(ok => setTimeout(ok, 20));
-    igual('localização: a equipe é marcada e o cliente não recebe nada', [[...db._docs.values()].filter(d => d.tipo === 'whatsapp-conversa').map(d => d.esperaDe), sock.mandadas.length], [[['u1']], 0]);
+    igual('localização: a equipe é marcada e o cliente não recebe nada', [[...db._docs.values()].filter(d => d.tipo === 'whatsapp-conversa').map(d => d.esperaDe), sock.mandadas.length], [[['u1', 'u2']], 0]);
   }
   {
     const { sock } = cenario({ autoatendimento: true, arquivos: true, ia: true, empresaDeTeste: '123' });
@@ -1183,7 +1183,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(Object.assign(texto(DE_FORA, 'oi'), { pushName: 'João' }));
     await new Promise(ok => setTimeout(ok, 20));
     // 22/12/2026: a quem não tem cadastro o robô só pergunta com quem a pessoa trata (antes, nada)
-    igual('quem não está no cadastro: só a pergunta "com quem você trata", e a conversa vai para o Contábil', [sock.mandadas.map(m => m.text), W.lerConversa(id, c()).empresa, c().codigo, c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO], 'João', '', ['u1']]);
+    igual('quem não está no cadastro: só a pergunta "com quem você trata", e a conversa aparece para a equipe toda', [sock.mandadas.map(m => m.text), W.lerConversa(id, c()).empresa, c().codigo, c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO], 'João', '', ['u1', 'u2']]);
     const p = W.pedidoDaEquipe(W.lerConversa(id, c()), 'Oi, João!', { nome: 'Vitor', email: '', uid: 'u1' });
     await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
     await new Promise(ok => setTimeout(ok, 20));
@@ -1263,7 +1263,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       await Z.receber(texto(DE_FORA, 'alguém?'));
       await pronto();
-      igual('sem nome que o robô conheça: fica com quem cuida dos sem cadastro, e ele não pergunta de novo', [sock.mandadas.map(m => m.text), c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Certo! Avisei a equipe, que te responde por aqui.'], ['u1']]);
+      igual('sem nome que o robô conheça: fica com a equipe toda (22/12/2026), e ele não pergunta de novo', [sock.mandadas.map(m => m.text), c().esperaDe], [[W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Certo! Avisei a equipe, que te responde por aqui.'], ['u1', 'u2', 'u5', 'u6']]);
     }
     {
       const { db, sock } = monta();
@@ -1278,6 +1278,38 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       igual('o "obrigado" solto de quem não tem cadastro não puxa a pergunta', sock.mandadas.length, 0);
     }
+  }
+
+  // ---------- 6j0d1b. redirecionar sem protocolo (22/12/2026, "coloca a opção de redirecionar sem protocolo") ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    db._docs.set('usuarios/u5', { nome: 'Ana', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+    db._docs.set('usuarios/u6', { nome: 'Bia', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+    const DE_FORA = '5511966665555';
+    const id = W.idDaConversa(DE_FORA);
+    const c = () => db._docs.get('solicitacoesEmail/' + id);
+    const pronto = () => new Promise(ok => setTimeout(ok, 20));
+    await Z.receber(texto(DE_FORA, 'Queria falar com o Vitor'));
+    await pronto();
+    const antes = sock.mandadas.length;
+    const agir = async a => { const r = await Z.atenderAcao(Object.assign({ conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' }, a)); await pronto(); return r; };
+    await agir({ acao: 'redirecionar', setor: 'fiscal', pessoa: 'u5', nota: 'Quer a guia de dezembro' });
+    igual('redirecionar para a pessoa: ela passa a ser quem responde, a nota fica na conversa e nada vai ao cliente',
+      [c().esperaDe, c().redirecionada.por, c().redirecionada.para, c().redirecionada.nota, c().pessoas.includes('u5'), sock.mandadas.length - antes, c().atendimento === undefined],
+      [['u5'], 'Vitor', ['u5'], 'Quer a guia de dezembro', true, 0, true]);
+    await Z.receber(texto(DE_FORA, 'é sobre a guia'));
+    await pronto();
+    igual('a mensagem seguinte do cliente continua com quem recebeu, e o robô não responde', [c().esperaDe, sock.mandadas.length - antes, !!c().redirecionada], [['u5'], 0, true]);
+    let erro = '';
+    await agir({ acao: 'redirecionar', setor: 'fiscal' }).catch(e => { erro = e.message; });
+    verdade('quem passou adiante não mexe mais: a conversa agora é de quem recebeu', /de outra pessoa/.test(erro));
+    const daAna = a => agir(Object.assign({ criadoPor: 'Ana', criadoPorUid: 'u5' }, a));
+    await daAna({ acao: 'redirecionar', setor: 'fiscal' });
+    igual('redirecionar para o setor: todos do setor, sem nota', [c().esperaDe.slice().sort(), c().redirecionada.nota], [['u5', 'u6'], '']);
+    erro = '';
+    await daAna({ acao: 'redirecionar', setor: 'fiscal', pessoa: 'ninguem' }).catch(e => { erro = e.message; });
+    verdade('pessoa que não é da equipe: recusado', /não achei essa pessoa/.test(erro));
   }
 
   // ---------- 6j0d2. o caso de 18/12/2026: o contato registrado manda, e o cliente nunca fica sem resposta ----------

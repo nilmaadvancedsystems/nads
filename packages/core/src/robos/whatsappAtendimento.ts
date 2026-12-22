@@ -11,7 +11,7 @@
 import { mesmoNumero, paraBase64 } from './whatsapp';
 import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
-import { ehSetor, lerAtendimento, lerFrequente, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente, type PorQueSemConcluir } from './whatsappProtocolo';
+import { ehSetor, lerAtendimento, lerFrequente, lerRedirecionada, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente, type MarcaDeRedirecionada, type PorQueSemConcluir } from './whatsappProtocolo';
 import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
@@ -479,6 +479,8 @@ export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string }
   | { acao: 'encerrar'; resultado?: 'nao-concluido'; porQue?: PorQueSemConcluir; explicacao?: string; motivo?: string }
   /** 21/12/2026: liga (com o setor e, se quiser, a pessoa) ou desliga o atendimento frequente, sem protocolo */
   | { acao: 'frequente'; ligar: boolean; setor?: SetorQueResponde; pessoa?: string }
+  /** 22/12/2026: redirecionar a conversa sem protocolo, para uma pessoa ou para um setor inteiro; a nota (opcional) só a equipe vê */
+  | { acao: 'redirecionar'; setor: SetorQueResponde; pessoa?: string; nota?: string }
   /** o pedido na tela aceito (10/12/2026): a pessoa assume e o cliente é avisado */
   | { acao: 'aceitar' };
 /** a mensagem fixada no alto da conversa fica 7 dias, como o padrão do WhatsApp */
@@ -687,10 +689,10 @@ export const RESPONDENDO_MS = 24 * 3600000;
 // em emoji, o 0 para encerrar e a pergunta "precisa de mais alguma coisa?" depois de cada atendimento.
 // 27/11/2026, o dono: "NADS (Autoatendimento Nilma Contabilidade) o nome que tem que ter em toda mensagem"; 21/12/2026: "nads por
 // corujinha" (a corujinha do Nadszap).
-export const NOME_DO_ATENDIMENTO = 'Sona (Autoatendimento Nilma Contabilidade)';
+export const NOME_DO_ATENDIMENTO = 'Sona (Nilma Contabilidade)';
 const TITULO = '*' + NOME_DO_ATENDIMENTO + '*';
 /** os nomes de antes (22/12/2026: Corujinha virou Sona) */
-const TITULOS_ANTIGOS = ['*Corujinha (Autoatendimento Nilma Contabilidade)*', '*NADS (Autoatendimento Nilma Contabilidade)*'];
+const TITULOS_ANTIGOS = ['*Sona (Autoatendimento Nilma Contabilidade)*', '*Corujinha (Autoatendimento Nilma Contabilidade)*', '*NADS (Autoatendimento Nilma Contabilidade)*'];
 
 /**
  * Toda mensagem que o robô manda começa com o nome, em negrito (o robô aplica no envio: o texto, a legenda do arquivo, os
@@ -2062,6 +2064,8 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // a marca de redirecionada sem protocolo (22/12/2026) também
+    ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
     ...chipsDaConversa(antigas.reduce<string[]>((l, m) => chipsCom(l, m.chip), lerChips(a.chips))),
   };
@@ -2090,6 +2094,8 @@ export function conversaComMensagem(
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // a marca de redirecionada sem protocolo (22/12/2026) também
+    ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
     ...chipsDaConversa(chipsCom(a.chips, m.chip)),
   };
@@ -2114,6 +2120,8 @@ export interface ConversaNaTela {
   chips: string[];
   /** o atendimento frequente, sem protocolo (21/12/2026); sem a marca, null ou ausente */
   frequente?: MarcaDeFrequente | null;
+  /** redirecionada sem protocolo (22/12/2026): de quem veio, para quem e a nota; sem a marca, null ou ausente */
+  redirecionada?: MarcaDeRedirecionada | null;
 }
 
 /** O documento da conversa → o que a tela mostra. */
@@ -2132,6 +2140,7 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
     atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x): x is AtendimentoComProtocolo => !!x).slice(0, MAX_ATENDIMENTOS_ANTIGOS),
     chips: lerChips(d.chips),
     frequente: lerFrequente(d.frequente),
+    redirecionada: lerRedirecionada(d.redirecionada),
   };
 }
 

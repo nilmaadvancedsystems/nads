@@ -16,6 +16,7 @@ export function setorQueResponde(origem: unknown): SetorQueResponde {
 export interface PessoaDaEquipe { uid: string; nome?: unknown; departamento?: unknown; roles?: unknown; nivel?: unknown; ativo?: unknown }
 
 const chave = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+const SETORES: readonly SetorQueResponde[] = ['dp', 'fiscal', 'contabil'];
 const doSetor = (p: PessoaDaEquipe, s: SetorQueResponde) => p.departamento === s || (Array.isArray(p.roles) && p.roles.includes(s));
 
 /** Quem responde: o responsável da empresa no setor; sem ele, no DP o departamento inteiro, e nos outros um Diretor. */
@@ -29,8 +30,13 @@ export function quemResponde(equipe: readonly PessoaDaEquipe[], setor: SetorQueR
   return diretor ? [diretor.uid] : [];
 }
 
-/** Quem cuida de número sem empresa no cadastro (08/12/2026, "libera todas as conversas do contabil"): o Contábil inteiro. */
-export const quemCuidaDosSemCadastro = (equipe: readonly PessoaDaEquipe[]): string[] => equipe.filter(p => p.ativo !== false && p.departamento === 'contabil').map(p => p.uid);
+/**
+ * Quem cuida de número sem empresa no cadastro. Era o Contábil inteiro (08/12/2026); desde 22/12/2026 é a equipe toda (o dono:
+ * "quando chegar um cliente novo aparecer pra todo mundo, aí depois alguém encaminha"): os três setores e os Diretores. Quem
+ * pegar responde ou usa o Redirecionar (sem protocolo), e a conversa sai da tela dos outros.
+ */
+export const quemCuidaDosSemCadastro = (equipe: readonly PessoaDaEquipe[]): string[] => equipe
+  .filter(p => p.ativo !== false && !!p.nome && (SETORES.some(s => doSetor(p, s)) || p.nivel === 'diretor' || p.nivel === 'dono')).map(p => p.uid);
 
 /** quanto tempo a conversa fica com a pessoa depois da última resposta dela */
 export const FICA_COM_A_PESSOA_MS = 4 * 3600000;

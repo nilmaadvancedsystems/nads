@@ -175,6 +175,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
         // o atendimento frequente de exemplo (21/12/2026): a marca; ligado, o protocolo aberto se encerra calado
         if (a.acao === 'frequente') return { ...c, frequente: a.ligar && a.setor ? { setor: a.setor, ...(a.pessoa ? { pessoa: a.pessoa } : {}), por: 'Você', em: new Date().toISOString() } : null, ...(a.ligar && c.atendimento?.status === 'aberto' ? { atendimento: r.atendimentoEncerrado(c.atendimento, new Date(), 'Você', 'equipe') } : {}) };
+        // redirecionar sem protocolo, de exemplo (22/12/2026)
+        if (a.acao === 'redirecionar') return { ...c, redirecionada: { por, porUid: uidDe(por), para: a.pessoa ? [a.pessoa] : doSetor(a.setor), nota: a.nota || '', em: new Date().toISOString(), setor: a.setor } };
         // o protocolo de exemplo (10/12/2026): transferir e encerrar como o robô faria
         if (a.acao === 'transferir' || a.acao === 'encerrar' || a.acao === 'aceitar' || a.acao === 'devolver') {
           const at = c.atendimento;

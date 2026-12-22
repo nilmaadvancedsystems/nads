@@ -544,6 +544,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     equipe,
     /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); sem a pessoa, a fila do setor */
     transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(() => toast('Transferindo o atendimento para o ' + robos.NOME_DO_SETOR[setor] + '…')).catch(naoConsegui('transferir')); },
+    /** 22/12/2026: redirecionar sem protocolo, para a pessoa ou para o setor inteiro; nada vai ao cliente */
+    redirecionar: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'redirecionar', setor, ...(pessoa ? { pessoa } : {}), ...(nota.trim() ? { nota: nota.trim() } : {}) }, nome).then(() => toast('Passando a conversa para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'o ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('redirecionar')); },
     /** os pedidos de atendimento na tela desta pessoa (o cartão com Aceitar), do mais novo ao mais velho */
     pedidos: pedidos.map(c => {
       const a = c.atendimento as robos.AtendimentoComProtocolo;
@@ -606,6 +608,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         /** o Devolver: para quem ("Nilma · Fiscal"), se quem recebeu (ou alguém do setor) pode; '' = não há o que devolver */
         devolverPara: (() => { const v = robos.paraOndeDevolve(aberta.atendimento); const a = aberta.atendimento; return v && (deTodos || a.responsaveis.includes(meuUid) || meuSetor === a.setor) ? (v.dono ? robos.nomeCurto(v.dono.nome) + ' · ' : '') + robos.NOME_DO_SETOR[v.setor] : ''; })(),
       } : null,
+      /** redirecionada sem protocolo (22/12/2026): o aviso no alto para quem recebeu, até alguém da equipe responder */
+      redirecionada: (() => { const m = robos.redirecionadaNaTela(aberta.redirecionada, aberta.mensagens, meuUid, deTodos); return m ? { por: robos.nomeCurto(m.por) || 'Equipe', nota: m.nota } : null; })(),
       /** o atendimento frequente (21/12/2026): o setor e quem cuida; null = desligado */
       frequente: aberta.frequente ? { setor: aberta.frequente.setor, nomeDoSetor: robos.NOME_DO_SETOR[aberta.frequente.setor], pessoa: aberta.frequente.pessoa ? nomeDe(aberta.frequente.pessoa) : '' } : null,
       /**

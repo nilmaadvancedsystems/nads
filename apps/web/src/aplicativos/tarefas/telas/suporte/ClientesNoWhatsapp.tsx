@@ -536,6 +536,8 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
           {c.atendimento && <><hr />
             <ItemDoMenu icone="encaminhar" onClick={fazer(() => setJanela('transferir'))}>Transferir atendimento</ItemDoMenu>
             <ItemDoMenu icone="tique" onClick={fazer(() => setJanela('encerrar'))}>Encerrar atendimento</ItemDoMenu></>}
+          {/* 22/12/2026, o dono: "coloca a opção de redirecionar sem protocolo" */}
+          {!c.atendimento && !c.nova && <><hr /><ItemDoMenu icone="encaminhar" onClick={fazer(() => setJanela('redirecionar'))}>Redirecionar conversa (sem protocolo)</ItemDoMenu></>}
           {!c.grupo && !c.nova && <><hr /><ItemDoMenu icone="relogio" onClick={fazer(() => setJanela('frequente'))}>{c.frequente ? 'Atendimento frequente: desligar' : 'Atendimento frequente (sem protocolo)'}</ItemDoMenu></>}
         </>)}</MenuDoZap>
       </header>
