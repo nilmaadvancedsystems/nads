@@ -2813,10 +2813,10 @@ function mudancasDasChaves(antes, depois) {
 	if (antes.empresaDeTeste.trim() !== depois.empresaDeTeste.trim()) lista.push("Empresa de teste: " + (antes.empresaDeTeste.trim() || "nenhuma") + " → " + (depois.empresaDeTeste.trim() || "nenhuma"));
 	return lista;
 }
-const RESPOSTA_MIN_MS = 3e3;
-const RESPOSTA_MAX_MS = 8e3;
+const RESPOSTA_MIN_MS = 1500;
+const RESPOSTA_MAX_MS = 4e3;
 function esperaParaResponder(ultimo, agora, sorteio) {
-	const intervalo = RESPOSTA_MIN_MS + Math.round(5e3 * Math.min(1, Math.max(0, sorteio)));
+	const intervalo = RESPOSTA_MIN_MS + Math.round(2500 * Math.min(1, Math.max(0, sorteio)));
 	return Math.max(0, (ultimo || 0) + intervalo - agora);
 }
 function linhaComChaves(primeiro) {

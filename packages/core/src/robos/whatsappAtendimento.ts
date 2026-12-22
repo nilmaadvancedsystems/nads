@@ -1152,12 +1152,13 @@ export function mudancasDasChaves(antes: ChavesDoWhatsapp, depois: ChavesDoWhats
 // ---------- a espera do autoatendimento e o registro do robô (27/11/2026) ----------
 
 /**
- * A espera antes de responder a quem escreveu (o dono, 27/11/2026: "ta demorando muito para responder"): de 3 a 8 s. Os
+ * A espera antes de responder a quem escreveu (o dono, 27/11/2026: "ta demorando muito para responder"): de 3 a 8 s. 22/12/2026
+ * (o Vitor: "tá demorando pra atender, agiliza isso"): de 1,5 a 4 s. Os
  * envios que partem do escritório (guias, boletos, Mandei, Pedir extratos) seguem com 20 a 60 s (robo/whatsapp-regras.js);
  * o limite por hora e por dia vale para todos.
  */
-export const RESPOSTA_MIN_MS = 3000;
-export const RESPOSTA_MAX_MS = 8000;
+export const RESPOSTA_MIN_MS = 1500;
+export const RESPOSTA_MAX_MS = 4000;
 
 /** Quanto esperar (ms) antes de responder no autoatendimento, desde o último envio; `sorteio` de 0 a 1. */
 export function esperaParaResponder(ultimo: number, agora: number, sorteio: number): number {

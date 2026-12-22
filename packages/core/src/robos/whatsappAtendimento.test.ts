@@ -338,8 +338,8 @@ describe('os números de teste a mais (no banco, não no código)', () => {
 describe('a espera do autoatendimento e o registro', () => {
   it('responde a quem escreveu em 3 a 8 segundos', () => {
     expect(esperaParaResponder(0, AGORA, 0.5)).toBe(0);
-    expect(esperaParaResponder(AGORA, AGORA, 0)).toBe(3000);
-    expect(esperaParaResponder(AGORA, AGORA, 1)).toBe(8000);
+    expect(esperaParaResponder(AGORA, AGORA, 0)).toBe(1500);
+    expect(esperaParaResponder(AGORA, AGORA, 1)).toBe(4000);
     expect(esperaParaResponder(AGORA - 60000, AGORA, 1)).toBe(0);
   });
   it('engole só as linhas com as chaves da criptografia', () => {

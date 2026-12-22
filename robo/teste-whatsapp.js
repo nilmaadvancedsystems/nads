@@ -551,7 +551,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const tarefa = db._docs.get('nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now()));
     igual('4: vira tarefa para o responsável do Contábil, com o próximo número', tarefa && [tarefa.numero, tarefa.responsavel.nome, tarefa.prioridade, tarefa.pessoas.includes('u1')], [42, 'Vitor', 'alta', true]);
     verdade('4: a tarefa traz as últimas mensagens', !!tarefa && tarefa.descricao.includes('Cliente: menu') && tarefa.descricao.includes('Cliente: 4') && tarefa.titulo === 'WhatsApp: Padaria Boa — pediu atendimento');
-    verdade('o autoatendimento responde em até 8 s (não 20 a 60)', esperas.length > 0 && esperas.every(ms => ms <= W.RESPOSTA_MAX_MS));
+    verdade('o autoatendimento responde em até 4 s (não 20 a 60)', esperas.length > 0 && esperas.every(ms => ms <= W.RESPOSTA_MAX_MS));
     await Z.receber(texto(CELULAR_DO_TESTE, 'valeu'));
     igual('o "valeu" logo depois encerra o atendimento, uma vez (sem repetir o menu)', [sock.mandadas.length, sock.mandadas[8] && sock.mandadas[8].text], [9, W.TEXTO_DE_ATE_LOGO]);
     await Z.receber(texto(CELULAR_DO_TESTE, 'obrigado'));
@@ -1412,6 +1412,26 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         await pronto();
         igual('e "' + assunto + '" também chega só ao dono', [outro.sock.mandadas[3].text, v(outro.db).esperaDe], [resposta, [dono]]);
       }
+      {
+        // 22/12/2026: o Gustavo escreveu ao celular de teste, e o "Oi" seguinte ficou sem resposta. Só o dono cala a Sona ali
+        const com = async quem => {
+          const k = monta();
+          k.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
+          k.db._docs.set('usuarios/u6', { nome: 'Gustavo.S', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
+          Z.prepararParaOTeste({ db: k.db, sockFalso: k.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: N, nome: 'Vitor Dias', empresas: [] }] });
+          await Z.atenderPedido({ tipo: 'whatsapp', para: N, texto: 'fala', origem: 'conversa', conversa: W.idDaConversa(N), criadoPorUid: quem, criadoPor: 'x', clienteNome: 'Vitor Dias' }, k.db.doc('solicitacoesEmail/eq1'), null);
+          await pronto();
+          const antes = k.sock.mandadas.length;
+          k.sock.presencas.length = 0;
+          await Z.receber(texto(N, 'Oi'));
+          await pronto();
+          return { novas: k.sock.mandadas.slice(antes).map(m => m.text), presencas: k.sock.presencas };
+        };
+        const outraPessoa = await com('u6');
+        igual('no celular de teste, outra pessoa da equipe escrever não cala a Sona', outraPessoa.novas.length, 2);
+        igual('e o "digitando…" aparece antes de tudo, no texto e na enquete', [outraPessoa.presencas.slice(0, 2), outraPessoa.presencas.filter(x => x.startsWith('composing')).length], [['available@', 'composing@' + N], 3]);
+        igual('o dono escrever pelo nads continua calando', (await com(dono)).novas, []);
+      }
     }
   }
 
@@ -1469,7 +1489,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('redirecionada para o setor: a IA não responde por cima, e a conversa continua na fila dele', [sock.mandadas.length - n, db._docs.get('solicitacoesEmail/' + id).esperaDe.slice().sort()], [0, ['u3', 'u4']]);
     }
     {
-      const esperarFalso = async ms => { if (ms === 4000) await doCelular(CLIENTE_FONE, 'Deixa comigo', 'CEL2'); };
+      const esperarFalso = async ms => { if (ms === 1500) await doCelular(CLIENTE_FONE, 'Deixa comigo', 'CEL2'); };
       const { sock } = cenario(CH, { esperarFalso });
       saidaDoClaude = resposta('Resposta da IA');
       await Z.receber(texto(CLIENTE_FONE, 'preciso de ajuda com a folha'));

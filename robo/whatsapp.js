@@ -597,7 +597,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (achado === undefined) throw new Error('não consegui consultar o WhatsApp de ' + R.numeroFormatado(numero) + ' agora: tente de novo');
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
-  if (!colada) await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
+  if (!colada || quem.digita) await digitando(achado.jid, String(conteudo.text || conteudo.caption || (conteudo.poll && conteudo.poll.name) || ''), responder);
   // toda mensagem com o nome "Sona" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
@@ -652,15 +652,18 @@ function lembrarEndereco(numero, jid) {
   enderecoDeQuemEscreveu.set(numero, jid);
   while (enderecoDeQuemEscreveu.size > MAX_ENDERECOS) enderecoDeQuemEscreveu.delete(enderecoDeQuemEscreveu.keys().next().value);
 }
+const digitandoPara = new Set();   // já está digitando para este número: o de dentro só faz
 async function comDigitando(numero, fazer) {
   const jid = enderecoDeQuemEscreveu.get(numero);
-  if (simulacao.getStore() || !jid || !sock || typeof sock.sendPresenceUpdate !== 'function') return fazer();
+  if (digitandoPara.has(numero) || simulacao.getStore() || !jid || !sock || typeof sock.sendPresenceUpdate !== 'function') return fazer();
   const avisa = (tipo, para) => { try { return Promise.resolve(sock && sock.sendPresenceUpdate(tipo, para)).catch(() => {}); } catch (e) { return Promise.resolve(); } };
+  digitandoPara.add(numero);
   await avisa('available');
   await avisa('composing', jid);
   const repete = setInterval(() => { void avisa('composing', jid); }, DIGITANDO_DE_NOVO_MS);
   if (repete.unref) repete.unref();
   try { return await fazer(); } finally {
+    digitandoPara.delete(numero);
     clearInterval(repete);
     await avisa('paused', jid);
     await avisa('unavailable');
@@ -764,7 +767,9 @@ async function atenderPedido(p, ref, anexo) {
   if (ref && ref.path) registrarConversa(numero, ref.path);
   // respondido pelo nads: a conversa fica com esta pessoa (o robô não se mete)
   // o que a equipe escreveu entra nas falas que a IA lê (22/12/2026: "tinha me pedido alguns extratos", e ela não sabia)
-  if (p.origem === 'conversa' && p.criadoPorUid && !grupo) gravarAtendimento(numero, comFalaDaEquipe(numero, texto || (arquivo ? '(mandou o arquivo ' + arquivo.nome + ')' : ''), { pessoa: { uid: String(p.criadoPorUid), em: Date.now() } }));
+  // no celular de teste só o dono cala a Sona (22/12/2026: o Gustavo escreveu a ele no meio do teste, e o "Oi" seguinte ficou sem resposta)
+  const calaASona = !ehODoTeste(numero) || String(p.criadoPorUid) === DONO_DO_TESTE || !(await equipeDoNads()).some(x => x.uid === DONO_DO_TESTE && x.ativo !== false);
+  if (p.origem === 'conversa' && p.criadoPorUid && !grupo) gravarAtendimento(numero, comFalaDaEquipe(numero, texto || (arquivo ? '(mandou o arquivo ' + arquivo.nome + ')' : ''), calaASona ? { pessoa: { uid: String(p.criadoPorUid), em: Date.now() } } : {}));
   // respondeu sem aceitar o pedido: vale como aceito (o pedido sai da tela; o cliente já está falando com a pessoa)
   if (p.origem === 'conversa' && p.criadoPorUid && W.pedidoNaTela(W.lerAtendimento(daConversa && daConversa.atendimento), String(p.criadoPorUid))) await aceitarSemAvisar(String(p.conversa), String(p.criadoPorUid), String(p.criadoPor || '')).catch(err => st.log('whatsapp: não marquei o aceite -', err.message));
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
@@ -895,11 +900,11 @@ const comEnquete = numero => !!chaves.enquetes && !W.ehGrupo(String(numero)) && 
 const hashDoRotulo = rotulo => require('crypto').createHash('sha256').update(Buffer.from(rotulo)).digest('hex');
 
 /** Manda a enquete (depois do texto) e guarda o segredo dela. Falhou (false): o texto já foi, o número digitado continua valendo. */
-async function mandarEnquete(numero, enquete) {
+async function mandarEnquete(numero, enquete, digita = false) {
   if (simulacao.getStore() || !comEnquete(numero)) return false;
   try {
     const segredo = require('crypto').randomBytes(32);
-    const id = await enviar(numero, W.conteudoDaEnquete(enquete, segredo), true, { especial: W.especialDaEnquete(enquete), colada: true });
+    const id = await enviar(numero, W.conteudoDaEnquete(enquete, segredo), true, { especial: W.especialDaEnquete(enquete), colada: true, digita });
     if (!id) return false;
     const guardadas = enquetesGuardadas();
     guardadas[id] = { numero: String(numero), tipo: enquete.tipo, opcoes: enquete.opcoes, segredo: segredo.toString('base64'), em: Date.now() };
@@ -1040,7 +1045,7 @@ async function receber(m) {
  * enquete não esperam nem se juntam.
  */
 const juntando = new Map();
-const JUNTAR_MS = 4000;
+const JUNTAR_MS = 1500;   // eram 4 s (22/12/2026, o Vitor: "tá demorando pra atender, agiliza isso")
 const vaiSozinho = (r) => !!r.voto || W.pediuOMenu(r.texto) || /^\s*\d{1,2}\s*$/.test(String(r.texto || ''));
 /** Alguém da equipe escreveu a este número depois de `desde`. */
 const assumiram = (numero, desde) => { const p = !simulacao.getStore() && atendimentos[numero] && atendimentos[numero].pessoa; return !!p && p.em >= desde; };
@@ -1049,6 +1054,16 @@ async function atenderJuntando(r, agora) {
   const lista = juntando.get(r.numero);
   if (lista) { lista.push(r.texto); return undefined; }
   juntando.set(r.numero, [r.texto]);
+  // o "digitando…" desde o começo (22/12/2026, o Vitor: "coloca para ele simular digitação"), só quando a Sona vai mesmo responder
+  return vaiFicarQuieta(r, agora) ? juntarEAtender(r, agora) : comDigitando(r.numero, () => juntarEAtender(r, agora));
+}
+/** quem já foi passado à equipe (sem cadastro, ou com o protocolo aberto): a Sona não fala mais, e o "digitando…" enganaria */
+function vaiFicarQuieta(r, agora) {
+  const g = lerAtendimento(r.numero);
+  if (contatoDe(r.numero) && !(contatoDe(r.numero).empresas || []).length && !ehODoTeste(r.numero)) return true;
+  return !!g && ((g.semCadastro === 'passou' && agora - Number(g.avisoEm || 0) < W.PERGUNTA_VALE_MS) || !!W.textoSoltoDoProtocolo(g, r.texto, agora, !!chaves.iaCuida));
+}
+async function juntarEAtender(r, agora) {
   await esperar(JUNTAR_MS);
   return emOrdem(() => {
     const textos = juntando.get(r.numero) || [r.texto];
@@ -2576,7 +2591,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // em mensagens curtas, como gente (22/12/2026): a segunda com o "digitando", sem o intervalo sorteado
   if (depois) await enviar(r.numero, { text: depois }, true, { seguida: true });
   // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
-  if (passo.enquete && !await mandarEnquete(r.numero, passo.enquete)) await enviar(r.numero, { text: passo.enquete.pergunta }, true);
+  if (passo.enquete && !await mandarEnquete(r.numero, passo.enquete, true)) await enviar(r.numero, { text: passo.enquete.pergunta }, true);
   st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'perguntou' ? 'perguntei o assunto' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 

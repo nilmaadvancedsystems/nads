@@ -42,7 +42,14 @@ function refDoLider(db) {
   return db.collection('robo').doc(process.env.LIDER_DOC || 'lider');
 }
 
-// Pega a vez se estiver livre (ou vencida, ou já for minha). Devolve quem
+// O dono da vez era um processo DESTA máquina que já não existe (22/12/2026: a atualização matou o robô da nuvem antes de ele
+// devolver a vez, e o WhatsApp ficou 6 min sem ninguém atender). Só vale com a certeza de que o processo morreu (ESRCH).
+function morreuAqui(dono) {
+  if (!dono || dono.maquina !== EU.maquina || !Number.isInteger(dono.pid) || dono.pid <= 0 || dono.pid === EU.pid) return false;
+  try { process.kill(dono.pid, 0); return false; } catch (e) { return !!e && e.code === 'ESRCH'; }
+}
+
+// Pega a vez se estiver livre (ou vencida, ou já for minha, ou de um processo daqui que morreu). Devolve quem
 // está com ela depois da tentativa.
 async function tentarAssumir(db) {
   const ref = refDoLider(db);
@@ -50,7 +57,7 @@ async function tentarAssumir(db) {
     const snap = await t.get(ref);
     const atual = snap.exists ? snap.data() : null;
     const agora = Date.now();
-    const livre = !atual || atual.id === EU.id || !atual.ate || atual.ate < agora;
+    const livre = !atual || atual.id === EU.id || !atual.ate || atual.ate < agora || morreuAqui(atual);
     if (!livre) return { minha: false, dono: atual };
     const novo = Object.assign({}, EU, {
       ate: agora + PRAZO_MS,
