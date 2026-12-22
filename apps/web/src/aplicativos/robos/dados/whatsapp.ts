@@ -170,6 +170,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     async baixarArquivo(_c, m) { await esperar(900); return m === 'foto' ? FOTO_DE_EXEMPLO : m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
     async agir(id, a, por) {
       await esperar(300);
+      // o Reiniciar da conversa de teste (22/12/2026): some, como se nunca tivesse conversado
+      if (a.acao === 'zerar') { conversas = conversas.filter(c => c.id !== id); for (const g of ouvintesDasConversas) g(); return 'feito'; }
       conversas = conversas.map(c => {
         if (c.id !== id) return c;
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };

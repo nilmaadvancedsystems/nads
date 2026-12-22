@@ -12,6 +12,7 @@ import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
+import { roboDePcDoUsuario } from '../../dados/notasDoFiscal.firestore';
 import { copiarTexto } from '../dp/copiarTexto';
 import { eComEsta, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
@@ -344,6 +345,19 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     const c = todas.find(x => x.id === id);
     if (!c || !await confirmar('Excluir esta conversa?', 'A conversa com ' + c.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.', 'Excluir')) return;
     try { await repo.excluirConversa(c.id); fecharSe(c.id); rascunhos.current.delete(c.id); toast('Conversa excluída.'); } catch (e) { naoConsegui('excluir')(e); }
+  }
+  // o Reiniciar do teste do Vitor (22/12/2026): um clique apaga a conversa do celular dele e o próximo "oi" é o primeiro; sem
+  // perguntar, como ele pediu. Fica na pesquisa, não na conversa: quando ela passa a outro setor, some da lista dele
+  const [reiniciando, setReiniciando] = useState(false);
+  async function reiniciarTeste() {
+    if (reiniciando) return;
+    const id = robos.idDaConversa(robos.NUMERO_QUE_REINICIA);
+    setReiniciando(true);
+    try {
+      const r = await repo.agir(id, { acao: 'zerar' }, nome);
+      fecharSe(id); rascunhos.current.delete(id);
+      toast(r === 'na-fila' ? 'O reinício do teste' + NA_FILA_SEM_RESPOSTA : 'Teste reiniciado: o próximo “oi” é como o primeiro.');
+    } catch (e) { naoConsegui('reiniciar')(e); } finally { setReiniciando(false); }
   }
   const fecharSe = (id: string) => { if (id === idAberta) trocarPara(''); };
   async function apagar(mensagem: string) {
@@ -703,6 +717,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     passarParaAIa: () => { void passarParaAIa(); }, iaEscrevendo: !!aberta && comAIa === aberta.id, iaOcupada: !!comAIa,
     /** só o admin apaga a conversa */
     podeExcluir: !!operador?.admin, excluir: (id = idAberta) => { void excluir(id); },
+    /** só para o dono do robô do PC (o Vitor) */
+    reiniciarTeste: roboDePcDoUsuario() ? () => { void reiniciarTeste(); } : undefined, reiniciando,
     /** tira a espera sem responder */
     dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(naoConsegui('tirar')); },
     // o contato

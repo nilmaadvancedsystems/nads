@@ -43,6 +43,7 @@ let ARQUIVO_DO_RASTREIO = path.join(__dirname, 'whatsapp-rastreio.json');
 /** a quem o robô mandou: número → { caminho do pedido, em, n (respostas já guardadas) } */
 let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 /** a conversa do autoatendimento: número → ConversaDoAtendimento */
+const ROBOS_DE_PC = require('../packages/core/src/robos/robosDePc.json');   // a conta que reinicia o próprio teste
 let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
 /** o último pedido de zerar já feito (22/12/2026): com o robô reiniciado, o mesmo pedido não zera de novo */
 let ARQUIVO_DO_ZERADO = path.join(__dirname, 'whatsapp-zerado.json');
@@ -1328,6 +1329,13 @@ async function guardarDoGrupo(m) {
 
 /** Reagir, apagar, editar e marcar como lida, pela conversa do nads (tipo W.TIPO_DA_ACAO). */
 async function atenderAcao(p) {
+  if (p.acao === 'zerar') {   // 22/12/2026: o Reiniciar do teste do Vitor; nunca a conversa de um cliente, e só ele
+    if (!st) throw naoLigado();
+    if (String(p.conversa) !== W.idDaConversa(W.NUMERO_QUE_REINICIA)) throw new Error('só a conversa do número de teste reinicia');
+    if (!ROBOS_DE_PC.some(r => r.uid === String(p.criadoPorUid || ''))) throw new Error('só o dono do teste reinicia');
+    await esquecerONumero(W.NUMERO_QUE_REINICIA, true);
+    return { status: 'concluido', concluidoEm: agoraIso() };
+  }
   const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
   if (!chaves.liberado && !numerosDeTeste().some(t => W.mesmoNumero(t, c.numero))) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
@@ -2042,16 +2050,27 @@ async function zerarONumero(pedido) {
   const numero = String((pedido && pedido.numero) || '').replace(/\D/g, ''), em = String((pedido && pedido.em) || '');
   if (numero.length < 12 || !em || String(lerJson(ARQUIVO_DO_ZERADO).em || '') >= em) return false;
   guardarJson(ARQUIVO_DO_ZERADO, { em }, 'o pedido de zerar');
+  await esquecerONumero(numero, false);
+  return true;
+}
+/** Tudo o que o robô lembra do número sai; com `apagar` (o Reiniciar da conversa), as mensagens do nads também. */
+function esquecerONumero(numero, apagar) {
   return emOrdem(async () => {
     const id = W.idDaConversa(numero);
     const c = (await st.db.collection('solicitacoesEmail').doc(id).get()).data();
     const a = c ? W.lerAtendimento(c.atendimento) : null;
     if (a && a.status === 'aberto') await encerrarOAtendimento(id, c, a, new Date(), 'Teste', 'equipe', null, null, true);
-    else if (c) await mudarConversa(id, () => W.espera([]));
+    else if (c && !apagar) await mudarConversa(id, () => W.espera([]));
+    if (c && apagar) {
+      const vai = filaDaConversa.then(() => st.db.collection('solicitacoesEmail').doc(id).delete());
+      filaDaConversa = vai.catch(err => { st.log('whatsapp: não apaguei a conversa de teste:', err.message); });
+      await vai;
+      frequentes.delete(id);
+    }
+    esquecerONome(numero);
     for (const n of Object.keys(atendimentos)) if (W.mesmoNumero(n, numero)) delete atendimentos[n];
     guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
-    st.log('whatsapp: número de teste zerado (final ' + numero.slice(-4) + ')');
-    return true;
+    st.log('whatsapp: número de teste zerado (final ' + numero.slice(-4) + ')' + (apagar ? ', com as mensagens' : ''));
   });
 }
 

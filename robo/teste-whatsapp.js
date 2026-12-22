@@ -1322,6 +1322,23 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(DE_FORA, 'oi'));
       await pronto();
       igual('zerado, o "oi" recebe a pergunta de novo, e as mensagens de antes continuam na conversa', [antes, sock.mandadas[sock.mandadas.length - 1].text, c().mensagens.length > 3], [1, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, true]);
+      // o Reiniciar da conversa (só o número de teste do Vitor): some tudo; a de cliente é recusada
+      let recusou = '';
+      const dono = require('../packages/core/src/robos/robosDePc.json')[0].uid;
+      await Z.atenderAcao({ acao: 'zerar', conversa: id, criadoPorUid: dono }).catch(e => { recusou = e.message; });
+      igual('reiniciar: a conversa de um cliente não se apaga', [recusou, !!c()], ['só a conversa do número de teste reinicia', true]);
+      const idV = W.idDaConversa(W.NUMERO_QUE_REINICIA), v = () => db._docs.get('solicitacoesEmail/' + idV);
+      await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'é sobre uma guia'));
+      await pronto();
+      const tinha = v().mensagens.length;
+      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: 'u5' }).catch(e => { recusou = e.message; });
+      igual('reiniciar: outra pessoa da equipe não apaga', [recusou, !!v()], ['só o dono do teste reinicia', true]);
+      // a conversa foi para o Fiscal: o dono reinicia mesmo sem ela na lista dele
+      await Z.atenderAcao({ acao: 'zerar', conversa: idV, criadoPorUid: dono });
+      igual('reiniciar: a conversa de teste some do nads', [tinha > 1, v()], [true, undefined]);
+      await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'oi'));
+      await pronto();
+      igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => m.texto), ['oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
     }
   }
 

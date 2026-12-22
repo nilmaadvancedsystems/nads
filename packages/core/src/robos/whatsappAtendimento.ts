@@ -468,6 +468,11 @@ export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<Even
 
 /** Reagir, apagar, editar e marcar como lida, pela conversa do nads (08/12/2026, "todas as funcoes que tem no whatsapp"). */
 export const TIPO_DA_ACAO = 'whatsapp-acao';
+/**
+ * O celular com que o Vitor testa a Sona (22/12/2026, "um botão no meu chat que apaga todo o chat, e deixa como se nunca tivesse
+ * conversado"): o Reiniciar só apaga a conversa deste número, e o robô só o faz para a conta do dono (robosDePc.json).
+ */
+export const NUMERO_QUE_REINICIA = '553899197340';
 export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'fixar' | 'desafixar'; mensagem: string } | { acao: 'lidas' }
   /** o protocolo (10/12/2026): passar para outro setor (ou para uma pessoa dele) e encerrar */
   /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); o Devolver volta a quem transferiu, com o motivo */
@@ -481,6 +486,8 @@ export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string }
   | { acao: 'frequente'; ligar: boolean; setor?: SetorQueResponde; pessoa?: string }
   /** 22/12/2026: redirecionar a conversa sem protocolo, para uma pessoa ou para um setor inteiro; a nota (opcional) só a equipe vê */
   | { acao: 'redirecionar'; setor: SetorQueResponde; pessoa?: string; nota?: string }
+  /** 22/12/2026: apaga a conversa do número de teste e o que o robô lembrava dela (NUMERO_QUE_REINICIA) */
+  | { acao: 'zerar' }
   /** o pedido na tela aceito (10/12/2026): a pessoa assume e o cliente é avisado */
   | { acao: 'aceitar' };
 /** a mensagem fixada no alto da conversa fica 7 dias, como o padrão do WhatsApp */

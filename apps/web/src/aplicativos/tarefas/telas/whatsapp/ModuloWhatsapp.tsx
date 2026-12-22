@@ -138,6 +138,7 @@ export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca 
         <label className="zap-busca"><IconeDoZap nome="lupa" />
           <input ref={busca} type="text" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} placeholder={vm.escolhendo ? 'Pesquisar nome ou código' : 'Pesquisar conversa'} aria-label={vm.escolhendo ? 'Pesquisar nome ou código' : 'Pesquisar conversa'} />
           {vm.busca && <BotaoDoZap icone="fechar" rotulo="Limpar" onClick={() => vm.setBusca('')} />}
+          {!vm.busca && !vm.escolhendo && zap.reiniciarTeste && <BotaoDoZap icone="reiniciar" rotulo={zap.reiniciando ? 'Reiniciando…' : 'Reiniciar o meu teste (apaga a conversa do meu celular)'} onClick={zap.reiniciarTeste} />}
         </label>
         {!vm.escolhendo ? (<>
           {zap.selConversas ? (
