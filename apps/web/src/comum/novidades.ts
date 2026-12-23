@@ -247,6 +247,10 @@ export const NOVIDADES = {
   /** as notas de multa e juros do SIEG numa aba própria e a coluna Multa e juros nas saídas e nas entradas (22/12/2026: "quero que o
    *  sieg (robo) identifique e separe elas e coloque uma coluna nova"); liberada para todos no mesmo dia ("libera pra todo mundo") */
   'sieg-multa-juros': { desde: '22/12/2026', aprovada: true },
+  /** o Arquivo físico refeito (23/12/2026: "quero que refaca a tela melhore como fuiona visual e afins"): as prateleiras na tela, a busca
+   *  que responde onde está o documento, o cadastro de várias caixas de uma vez e as filas por fileira e por pessoa; só no dev até
+   *  o dono aprovar. Fora dela, a tela de antes, sem mudança */
+  'arquivo-fisico-novo': { desde: '23/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

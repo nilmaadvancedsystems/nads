@@ -5,13 +5,21 @@ import type { arquivoFisico as af } from '@nads/core';
 import { Alerta, BotaoFechar, BotaoIcone, CampoDataComCalendario, CampoEscolha, Esqueleto, Icone, MenuSuspenso, Vazio, useJanela, useRetorno, type ItemMenu } from '@nads/ui';
 import { Fragment, useRef, useState } from 'react';
 import { MenuDeFiltro, MenuDeFiltroVarios } from '../dp/MenuDeFiltro';
+import { useNovidade } from '../../../../comum/novidades';
 import { imprimirEtiquetasDasCaixas, imprimirEtiquetasDasFileiras, imprimirEtiquetasDosEnvelopes, imprimirPlacasDasPrateleiras } from './imprimirEtiquetas';
+import { ArquivoFisicoNovo } from './novo/ArquivoFisicoNovo';
 import { MESES_DO_ANO, useArquivoFisico, type PaginaDoArquivo, type VmDoArquivo } from './useArquivoFisico';
 import './arquivoFisico.css';
 
 const TOM: Record<af.SituacaoDaCaixa, string> = { 'no-lugar': 'badge-ok', 'envelope-fora': 'badge-warn', retirada: 'badge-bad', devolvida: 'badge-info', descartada: 'badge-neutral' };
 
+/** A tela refeita (23/12/2026) entra pela novidade 'arquivo-fisico-novo'; fora dela, a de hoje, sem mudança. A troca fica aqui,
+ *  antes de qualquer hook da tela de hoje, como no Início. */
 export function ArquivoFisico({ pagina }: { pagina: string }) {
+  return useNovidade('arquivo-fisico-novo') ? <ArquivoFisicoNovo pagina={pagina} /> : <ArquivoFisicoDeHoje pagina={pagina} />;
+}
+
+function ArquivoFisicoDeHoje({ pagina }: { pagina: string }) {
   const p: PaginaDoArquivo = pagina === 'arquivar' || pagina === 'encontrar' || pagina === 'retirados' || pagina === 'devolucao' ? pagina : 'caixas';
   const vm = useArquivoFisico(p);
   return (
