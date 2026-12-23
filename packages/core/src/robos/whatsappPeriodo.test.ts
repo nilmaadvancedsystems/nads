@@ -18,6 +18,7 @@ describe('o período que o cliente escreve (23/12/2026)', () => {
     ['últimos 3 meses', 'de setembro a novembro de 2026'], ['os últimos doze meses', 'de dezembro de 2025 a novembro de 2026'], ['mês passado', 'de novembro de 2026'], ['este mês', 'de dezembro de 2026'],
     ['1º trimestre de 2026', 'de janeiro a março de 2026'], ['segundo semestre de 2025', 'de julho a dezembro de 2025'],
     ['janeiro até agora', 'de janeiro a dezembro de 2026'], ['desde junho de 2025', 'de junho de 2025 a dezembro de 2026'], ['de 2025 até hoje', 'de janeiro de 2025 a dezembro de 2026'],
+    ['de janeiro a novembro de dois mil e vinte e cinco', 'de janeiro a novembro de 2025'], ['dois mil e vinte e quatro e dois mil e vinte e cinco', 'de 2024 e 2025'], ['Janeiro de 2025.', 'de janeiro de 2025'],
     ['2025 e janeiro a novembro de 2026', 'de janeiro de 2025 a novembro de 2026'],
   ])('%s', (dito, lido) => expect(ler(dito)).toBe(lido));
 

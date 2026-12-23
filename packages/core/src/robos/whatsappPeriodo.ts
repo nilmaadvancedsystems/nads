@@ -6,6 +6,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const COMECOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MES = '(jan(?:eiro|ero)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)';
 const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, dezoito: 18, primeiro: 1, segundo: 2, terceiro: 3, quarto: 4 };
+const DEZENAS: Record<string, number> = { dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30 };
 const numero = (s: string): number => NUMEROS[s] ?? Number(s);
 const dois = (n: number): string => String(n).padStart(2, '0');
 const anoDe = (s: string): number => (s.length === 2 ? 2000 + Number(s) : Number(s));
@@ -29,6 +30,9 @@ export function lerPeriodo(texto: string, agora: number): string | null {
   const ano = hoje.getUTCFullYear(), mesAtual = ano * 12 + hoje.getUTCMonth();
   const mmaaaa = (m: number) => dois((m % 12) + 1) + '/' + Math.floor(m / 12);
   let t = String(texto || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+  // o ano falado (o áudio transcrito): "dois mil e vinte e cinco"
+  t = t.replace(/\bdois mil(?: e)? (dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b)?/g,
+    (_, d: string, u?: string) => String(2000 + DEZENAS[d]! + (u ? NUMEROS[u]! : 0)));
   // o que se conta a partir de hoje vira mês e ano
   let ultimos: [number, number] | null = null;
   t = t.replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b/g, (tudo, n: string) => { const k = numero(n); if (!(k > 0 && k <= 60)) return tudo; ultimos = [mesAtual - k, mesAtual - 1]; return ' '; });
