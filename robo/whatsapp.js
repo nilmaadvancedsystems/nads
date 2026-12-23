@@ -1804,6 +1804,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   const comQuemPediu = a => !pessoas.length || (a.responsaveis.length > 0 && a.responsaveis.every(u => pessoas.includes(u)));
   let atendimento;
   let texto;
+  let novo = false;
   if (atual && atual.status === 'aberto' && atual.setor === s && comQuemPediu(atual)) {
     // o mesmo setor de novo: continua com quem já cuida (pode ter sido passado a uma pessoa)
     const seguem = await quemVe(atual.responsaveis, s);
@@ -1816,6 +1817,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   } else {
     const uids = await quem();
     atendimento = W.atendimentoAberto(await novoProtocolo(), s, uids, agora);
+    novo = true;
     texto = W.textoDoProtocoloAberto({ protocolo: atendimento.protocolo, setor: s, nomes: await nomesDe(uids), fora, naoEntendi });
   }
   // o resumo do que o cliente quer, para quem vai assumir (21/12/2026): soma ao que já havia no protocolo aberto
@@ -1830,7 +1832,7 @@ async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', 
   });
   for (const uid of uids) avisarNoCelular(uid, { nome: e.nome }, { motivo: 'Protocolo ' + atendimento.protocolo + ' (' + W.NOME_DO_SETOR[s] + ')' + (motivo ? ': ' + motivo : '') }, false);
   st.log('whatsapp: protocolo ' + atendimento.protocolo + ' de ' + e.nome + ' com o ' + W.NOME_DO_SETOR[s] + ' (' + uids.length + ' pessoa(s))');
-  return { atendimento, texto, setor: s, uids };
+  return { atendimento, texto, setor: s, uids, novo };
 }
 
 /**
@@ -2056,7 +2058,8 @@ async function encerrarOAtendimento(id, c, a, agora, por, motivo, aindaVale, fim
   if (aindaVale && !encerrou) return false;
   // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
   const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && (atendimentos[n].pessoa || atendimentos[n].protocolo) && W.mesmoNumero(n, c.numero));
-  for (const n of daPessoa) { delete atendimentos[n].pessoa; delete atendimentos[n].protocolo; }
+  // quem não tem empresa (23/12/2026): encerrado o protocolo, a próxima mensagem recebe a pergunta do assunto de novo
+  for (const n of daPessoa) { delete atendimentos[n].pessoa; delete atendimentos[n].protocolo; delete atendimentos[n].semCadastro; delete atendimentos[n].avisoEm; delete atendimentos[n].assunto; }
   const semConcluir = !!fim && fim.resultado === 'nao-concluido';
   // e a IA esquece as falas de antes (22/12/2026): o "oi" seguinte passava de novo à equipe o pedido já atendido
   const comHistorico = Object.keys(atendimentos).filter(n => atendimentos[n] && (atendimentos[n].historico || []).length && W.mesmoNumero(n, c.numero));
@@ -2584,9 +2587,23 @@ async function atenderSemCadastro(r, guardada, agora) {
   const pedidos = passo.alvo ? (passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, passo.alvo.setor)) : [];
   const doAssunto = await quemVe(pedidos, passo.alvo && passo.alvo.setor);
   // pediu quem não vê o Nadszap: a resposta não promete o nome dela
-  const depois = passo.alvo && passo.alvo.nome && !doAssunto.some(u => pedidos.includes(u)) ? W.avisei(null, '').depois : passo.depois;
+  const semPrometer = passo.alvo && passo.alvo.nome && !doAssunto.some(u => pedidos.includes(u)) ? W.avisei(null, '').depois : passo.depois;
+  let depois = semPrometer;
   const uids = passo.alvo ? await quemCuida(r.numero, doAssunto) : [];
-  if (uids.length) {
+  // 23/12/2026 (o dono: "podia gerar um protocolo, não?"): com o setor do assunto, quem não tem empresa também ganha protocolo,
+  // já com quem recebe; sem setor (o assunto que o robô não conhece), fica como antes, com a equipe toda e sem número
+  let p = null;
+  if (uids.length && passo.alvo.setor && chaves.equipe) {
+    const id = W.idDaConversa(r.numero);
+    const guardado = (await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {};
+    const nome = String(guardado.nome || guardado.empresa || '') || R.numeroFormatado(r.numero);
+    p = await abrirAtendimento({ codigo: '', nome }, r, { setor: passo.alvo.setor, pessoas: uids, motivo: 'sem empresa no cadastro', pedido: passo.guardar.assunto ? [passo.guardar.assunto] : [], disse: r.voto ? '' : r.texto })
+      .catch(err => { st.log('whatsapp: não abri o protocolo do número sem cadastro -', err.message); return null; });
+    if (p) depois = p.novo ? W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) : p.texto;
+  }
+  if (uids.length && p) {
+    if (doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
+  } else if (uids.length) {
     const id = W.idDaConversa(r.numero);
     let nome = '';
     await mudarConversa(id, x => { nome = String(x.nome || x.empresa || ''); return Object.assign({ pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)); });
@@ -2595,6 +2612,7 @@ async function atenderSemCadastro(r, guardada, agora) {
     if (doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   }
   gravarAtendimento(r.numero, conversa);
+  if (p) guardarProtocolo(r.numero, p.atendimento.protocolo);
   await enviar(r.numero, { text: passo.responder }, true);
   // em mensagens curtas, como gente (22/12/2026): a segunda com o "digitando", sem o intervalo sorteado
   if (depois) await enviar(r.numero, { text: depois }, true, { seguida: true });
