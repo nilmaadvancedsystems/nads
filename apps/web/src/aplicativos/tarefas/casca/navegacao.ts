@@ -224,7 +224,7 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'arquivar', rotulo: 'A arquivar', icone: 'caixaEntrada', titulo: 'Aguardando arquivamento' },
     { id: 'encontrar', rotulo: 'Encontrar', icone: 'search', titulo: 'Encontrar um documento' },
     { id: 'retirados', rotulo: 'Retirados', icone: 'clock', titulo: 'Retirados' },
-    // a volta para o cliente depois de 2 anos no escritório (19/11/2026; era o Descarte por prazo de guarda)
+    // a volta para o cliente depois de 3 anos no escritório (19/11/2026, eram 2 até 23/12; era o Descarte por prazo de guarda)
     { id: 'devolucao', rotulo: 'Devolução', icone: 'caminhao', titulo: 'Volta para o cliente' },
   ] },
   // o financeiro do escritório (15/10/2026: "vamos criar um emissor de notas fiscais para o financeiro"): as NFS-e de
