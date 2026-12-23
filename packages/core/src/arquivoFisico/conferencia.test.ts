@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adicionarEnvelopes, devolver, devolverAoCliente, montarCaixa, retirar, type Caixa, type RascunhoDaCaixa } from './caixas';
-import { caixasDoLugar, conferirFileira, leituraNaConferencia } from './conferencia';
+import { caixasDoLugar, conferirFileira, fraseDoFimDaConferencia, leituraNaConferencia } from './conferencia';
 
 const AGORA = '2026-11-19T12:00:00.000Z';
 const P1F1 = { prateleira: 1, fileira: 1 };
@@ -69,7 +69,7 @@ describe('uma leitura', () => {
   it('de outro lugar: outra fileira, texto livre e sem lugar', () => {
     expect(ler(outra.id)).toEqual({ tipo: 'de-outro-lugar', caixa: outra, lugar: 'Prateleira 2 · Fileira 5' });
     expect(ler(livre.id)).toEqual({ tipo: 'de-outro-lugar', caixa: livre, lugar: 'Sala 2' });
-    expect(ler(semLugar.id)).toEqual({ tipo: 'de-outro-lugar', caixa: semLugar, lugar: 'sem lugar' });
+    expect(ler(semLugar.id)).toEqual({ tipo: 'de-outro-lugar', caixa: semLugar, lugar: 'sem prateleira' });
   });
 
   it('saiu: entregue ao cliente ou descartada, seja qual for o lugar', () => {
@@ -104,11 +104,11 @@ describe('a conferência da fileira', () => {
     expect(ids(r.faltando)).toEqual(ids([b]));
     expect(r.fora).toEqual([{ caixa: fora, com: 'Caio', desde: AGORA }]);
     expect(r.aquiMasRetiradas).toEqual([{ caixa: aqui, com: 'Bia', desde: AGORA }]);
-    expect(r.deOutroLugar).toEqual([{ caixa: semLugar, lugar: 'sem lugar' }, { caixa: livre, lugar: 'Sala 2' }, { caixa: outra, lugar: 'Prateleira 2 · Fileira 1' }]);
+    expect(r.deOutroLugar).toEqual([{ caixa: semLugar, lugar: 'sem prateleira' }, { caixa: livre, lugar: 'Sala 2' }, { caixa: outra, lugar: 'Prateleira 2 · Fileira 1' }]);
     expect(r.sairam).toEqual([{ caixa: jogada, como: 'descartada' }, { caixa: comCliente, como: 'entregue ao cliente' }]);
     expect(r.desconhecidas).toEqual(['x']);
     expect(r.frases).toEqual([
-      '1 de 2 no lugar.', 'Falta 1.', '3 são de outra fileira.', '1 consta retirada, mas está aqui.', '1 consta retirada e não está aqui (com Caio).',
+      '1 de 2 no lugar.', 'Falta 1.', '3 são de outro lugar.', '1 consta retirada, mas está aqui.', '1 consta retirada e não está aqui (com Caio).',
       '1 consta como entregue ao cliente, mas está aqui.', '1 consta como descartada, mas está aqui.', '1 código não é de caixa do arquivo.',
     ]);
     expect(r.semDiferenca).toBe(false);
@@ -134,7 +134,7 @@ describe('a conferência da fileira', () => {
     expect(frases(uma, ids(uma))).toEqual(['A caixa está no lugar.']);
   });
 
-  it('de outra fileira, retiradas, saídas e desconhecidas: uma e mais de uma', () => {
+  it('de outro lugar, retiradas, saídas e desconhecidas: uma e mais de uma', () => {
     const [a] = fileira(1);
     const em = (n: number, local = 'Prateleira 1 · Fileira 1') => caixa({ numero: n, local });
     const outra = em(2, 'P3-F3');
@@ -143,7 +143,7 @@ describe('a conferência da fileira', () => {
     const comCliente = [entregue(em(7)), entregue(em(8))];
     const jogadas = [descartada(em(9)), descartada(em(10))];
     const cs = [a, outra, ...aqui, ...fora, ...comCliente, ...jogadas];
-    expect(frases(cs, [a.id, outra.id])).toEqual(['A caixa está no lugar.', '1 é de outra fileira.', '4 constam retiradas e não estão aqui.']);
+    expect(frases(cs, [a.id, outra.id])).toEqual(['A caixa está no lugar.', '1 é de outro lugar.', '4 constam retiradas e não estão aqui.']);
     expect(frases(cs, [a.id, ...ids(aqui), ...ids(comCliente), ...ids(jogadas), 'x', 'y'])).toEqual([
       'A caixa está no lugar.', '2 constam retiradas, mas estão aqui.', '2 constam retiradas e não estão aqui.',
       '2 constam como entregues ao cliente, mas estão aqui.', '2 constam como descartadas, mas estão aqui.', '2 códigos não são de caixa do arquivo.',
@@ -183,6 +183,13 @@ describe('a conferência da fileira', () => {
     expect(conferirFileira([a, comCliente], P1F1, [a.id, 'x']).semDiferenca).toBe(false);
   });
 
+  it('o resumo de quem terminou: só das que faltaram', () => {
+    const cs = fileira(3);
+    expect(fraseDoFimDaConferencia(conferirFileira(cs, P1F1, [cs[0].id]))).toBe('Faltaram 2 caixas.');
+    expect(fraseDoFimDaConferencia(conferirFileira(cs, P1F1, ids(cs).slice(0, 2)))).toBe('Faltou 1 caixa.');
+    expect(fraseDoFimDaConferencia(conferirFileira(cs, P1F1, ids(cs)))).toBe('');
+  });
+
   it('a fileira vazia', () => {
     const r = conferirFileira([], P1F1, []);
     expect(r).toEqual({
@@ -190,7 +197,7 @@ describe('a conferência da fileira', () => {
       frases: ['O sistema não tem caixa nesta fileira.'], semDiferenca: true,
     });
     const outra = caixa({ local: 'Sala 2' });
-    expect(frases([outra], [outra.id])).toEqual(['O sistema não tem caixa nesta fileira.', '1 é de outra fileira.']);
+    expect(frases([outra], [outra.id])).toEqual(['O sistema não tem caixa nesta fileira.', '1 é de outro lugar.']);
     expect(conferirFileira([outra], P1F1, [outra.id]).semDiferenca).toBe(false);
   });
 

@@ -27,10 +27,10 @@ export function lugarDaCaixa(local: string): Lugar | null {
   return l && l.prateleira <= MAXIMO_DE_PRATELEIRAS && l.fileira <= MAXIMO_DE_FILEIRAS ? l : null;
 }
 
-/** O lugar no jeito padrão, o texto livre como está, ou 'Sem lugar'. */
+/** O lugar no jeito padrão, o texto livre como está, ou 'Sem prateleira'. */
 export function localEscrito(local: string): string {
   const l = lerLugar(local);
-  return l ? rotuloDoLugar(l) : local.trim() || 'Sem lugar';
+  return l ? rotuloDoLugar(l) : local.trim() || 'Sem prateleira';
 }
 
 /** 'Envelope 03/2025', com a observação quando há ('Envelope 03/2025 (Notas de entrada)'): dois do mesmo mês não se confundem. */
@@ -41,6 +41,33 @@ export function resumoDosEnvelopes(c: Pick<Caixa, 'envelopes' | 'ano'>): string 
   if (!c.envelopes.length) return 'nenhum';
   const meses = mesesDaCaixa(c);
   return c.envelopes.length + (meses ? ' · ' + meses : '');
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * Os meses dos envelopes juntando os seguidos, para a coluna Envelopes: 'jan–nov', 'jan–jun, ago', 'mar' ou 'nenhum'. O de outro
+ * ano leva o ano ('dez/2025, jan–nov'), para não passar por mês desta caixa; o que não é de mês conta à parte ('+ 2 outros').
+ */
+export function mesesDosEnvelopes(c: Pick<Caixa, 'envelopes' | 'ano'>): string {
+  if (!c.envelopes.length) return 'nenhum';
+  // cada mês vira um número só (ano × 12 + mês), e dois envelopes do mesmo mês contam uma vez
+  const meses = new Set<number>();
+  let outros = 0;
+  for (const e of c.envelopes) {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(e.competencia);
+    if (m) meses.add(Number(m[1]) * 12 + Number(m[2]) - 1); else outros++;
+  }
+  const trechos: { ano: number; de: number; ate: number }[] = [];
+  for (const n of [...meses].sort((a, b) => a - b)) {
+    const ano = Math.floor(n / 12), mes = n % 12, antes = trechos[trechos.length - 1];
+    // o trecho não atravessa o ano: 'dez/2025' e 'jan' ficam separados
+    if (antes && antes.ano === ano && antes.ate === mes - 1) antes.ate = mes;
+    else trechos.push({ ano, de: mes, ate: mes });
+  }
+  const escritos = trechos.map(t => MESES_CURTOS[t.de] + (t.ate > t.de ? '–' + MESES_CURTOS[t.ate] : '') + (t.ano === c.ano ? '' : '/' + t.ano)).join(', ');
+  const aParte = outros ? outros + (outros === 1 ? ' outro' : ' outros') : '';
+  return escritos && aParte ? escritos + ' + ' + aParte : escritos || aParte;
 }
 
 /** A ordem das listas: código, ano mais novo, departamento e caixa. */

@@ -221,7 +221,7 @@ describe('com o repositório de exemplo', () => {
       const { linhas } = af.lerEntradaDoLote('565 800', empresas, 2026, () => 'c' + ++i);
       const montar = () => af.montarLote(cab, linhas, repo.caixas().lista, empresas, AGORA);
       const lote = montar();
-      expect(lote.botao).toBe('Cadastrar 1 e mover 1');
+      expect(lote.botao).toBe('Cadastrar 1 caixa e mover 1');
       expect(await gravarLote(repo, lote.itens, O)).toMatchObject({ feitos: 2, falhas: 0 });
       expect(await gravarLote(repo, lote.itens, O)).toMatchObject({ feitos: 2, falhas: 0 });
       expect(montar()).toMatchObject({ jaEstao: 2, itens: [] });

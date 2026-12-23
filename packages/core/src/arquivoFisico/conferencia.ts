@@ -26,7 +26,7 @@ export type LeituraNaConferencia =
   | { tipo: 'consta-retirada'; caixa: Caixa; com: string; desde: string }
   /**
    * é de outra fileira, de um lugar em texto livre ou sem lugar: a tela oferece "Trazer para esta fileira". `lugar` é onde o
-   * sistema diz que ela está, pronto para mostrar: 'Prateleira 2 · Fileira 1', o texto livre, ou 'sem lugar'. Pode ser que
+   * sistema diz que ela está, pronto para mostrar: 'Prateleira 2 · Fileira 1', o texto livre, ou 'sem prateleira'. Pode ser que
    * também conste retirada (retiradaAberta(caixa.retiradas)).
    */
   | { tipo: 'de-outro-lugar'; caixa: Caixa; lugar: string }
@@ -95,7 +95,7 @@ function classificar(caixa: Caixa, lugar: Lugar): Exclude<LeituraNaConferencia, 
   if (saiuDoEscritorio(caixa)) return { tipo: 'saiu', caixa, como: caixa.devolvidaEm ? 'entregue ao cliente' : 'descartada' };
   if (!eDoLugar(caixa, lugar)) {
     const l = lerLugar(caixa.local);
-    return { tipo: 'de-outro-lugar', caixa, lugar: l ? rotuloDoLugar(l) : caixa.local.trim() || 'sem lugar' };
+    return { tipo: 'de-outro-lugar', caixa, lugar: l ? rotuloDoLugar(l) : caixa.local.trim() || 'sem prateleira' };
   }
   const r = retiradaAberta(caixa.retiradas);
   return r ? { tipo: 'consta-retirada', caixa, com: r.quem, desde: r.em } : { tipo: 'no-lugar', caixa };
@@ -113,6 +113,12 @@ export function leituraNaConferencia(caixas: readonly Caixa[], lugar: Lugar, jaL
 
 const plural = (n: number, um: string, varios: string) => n + ' ' + (n === 1 ? um : varios);
 
+/** O resumo do 'Terminar', em cima das que faltaram: 'Faltaram 2 caixas.'; '' quando não faltou nenhuma. */
+export function fraseDoFimDaConferencia(c: Pick<Conferencia, 'faltando'>): string {
+  const n = c.faltando.length;
+  return n ? (n === 1 ? 'Faltou 1 caixa.' : 'Faltaram ' + n + ' caixas.') : '';
+}
+
 function frasesDaConferencia(c: Omit<Conferencia, 'frases' | 'semDiferenca'>, temLeitura: boolean): string[] {
   const frases: string[] = [];
   const total = c.esperadas.length;
@@ -126,7 +132,7 @@ function frasesDaConferencia(c: Omit<Conferencia, 'frases' | 'semDiferenca'>, te
     frases.push('O sistema não tem caixa nesta fileira.');
   }
   const outras = c.deOutroLugar.length;
-  if (outras) frases.push(plural(outras, 'é de outra fileira.', 'são de outra fileira.'));
+  if (outras) frases.push(plural(outras, 'é de outro lugar.', 'são de outro lugar.'));
   const aqui = c.aquiMasRetiradas.length;
   if (aqui) frases.push(plural(aqui, 'consta retirada, mas está aqui.', 'constam retiradas, mas estão aqui.'));
   const fora = c.fora.length;

@@ -27,7 +27,10 @@ describe('o recibo de entrega ao cliente', () => {
     expect(h).toContain('Via do escritório');
     expect(h).toContain('565 · EMPRESA EXEMPLO LTDA');
     expect(h).toContain('Recebi de Escritório Exemplo os documentos relacionados abaixo, que estavam sob a guarda do escritório.');
-    expect(h).toContain('A partir desta data a guarda destes documentos fica com a empresa.');
+    expect(h).toContain('A partir desta data a guarda destes documentos fica com o cliente.');
+    // nas palavras da casa, a caixa que vai embora é entregue; devolver é quem levou trazer de volta
+    expect(h).toContain('<h1>Recibo de entrega de documentos</h1>');
+    expect(h).toContain('<title>Recibo de entrega de documentos</title>');
     expect(h).toContain('<td>001</td><td>PJ-F</td><td>2022</td><td>jan–mar</td>');
     expect(h).toContain('Documento:');
     expect(h).toContain('Pessoa Exemplo');

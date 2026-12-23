@@ -7,8 +7,8 @@ import type { EmpresaDoArquivo } from './busca';
 import { adicionarEnvelopes, codigoDaCaixa, montarCaixa, problemaDaCaixa, saiuDoEscritorio, type Caixa, type Departamento, type RascunhoDaCaixa } from './caixas';
 import { procurarEnvelope } from './envelopeLido';
 import { lerLugar, rotuloDoLugar, type Lugar } from './locais';
-import { fileiraVizinha, linhasDoLugar, mapaDoArquivo, mesmoLocal } from './prateleiras';
-import { caixasPorEmpresa, ehParteDeUmNome, empresasQueBatem, listaEscrita, localEscrito, resumoDosEnvelopes } from './textos';
+import { compararLugares, fileiraVizinha, linhasDoLugar, mapaDoArquivo, mesmoLocal, rotuloDeCaixas } from './prateleiras';
+import { caixasPorEmpresa, ehParteDeUmNome, empresasQueBatem, listaEscrita, localEscrito, lugarDaCaixa, resumoDosEnvelopes } from './textos';
 
 const anoDe = (agora: Date) => Number(diaEmBrasilia(agora).slice(0, 4));
 
@@ -98,6 +98,14 @@ export interface EntradaDoLote {
   recusados: { texto: string; motivo: string }[];
   /** o nome digitado serve a mais de uma: a pessoa escolhe nas sugestões */
   varias: EmpresaDoArquivo[];
+  /** os códigos que não existem (também estão em `recusados`), sem repetir, em ordem */
+  codigosRecusados: number[];
+  /** os mesmos numa frase só, para não encher a janela de linhas iguais; '' sem nenhum */
+  avisoDosRecusados: string;
+  /** os motivos que a frase não cobre (nome que não serve): a tela mostra estes junto do aviso */
+  outrosAvisos: string[];
+  /** o que volta ao campo para corrigir, com o ano que foi digitado ('14 2022'): sem ele a caixa iria para o ano do cabeçalho */
+  paraCorrigir: string;
 }
 
 /**
@@ -105,10 +113,19 @@ export interface EntradaDoLote {
  * espaço. `proximaChave` dá a chave de cada linha nova (um contador da tela).
  */
 export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArquivo[], anoDeHoje: number, proximaChave: () => string): EntradaDoLote {
-  const r: EntradaDoLote = { linhas: [], recusados: [], varias: [] };
+  const r: EntradaDoLote = { linhas: [], recusados: [], varias: [], codigosRecusados: [], avisoDosRecusados: '', outrosAvisos: [], paraCorrigir: '' };
+  const semEmpresa = new Set<number>();
+  const aCorrigir: string[] = [];
   const codigos = new Set(empresas.map(e => e.codigo));
   const por = (codigo: number, ano: number | null) => { r.linhas.push({ ...linhaVazia, chave: proximaChave(), codigo, ano }); };
   const ehAno = (s: string | undefined) => !!s && /^\d{4}$/.test(s) && Number(s) >= 1950 && Number(s) <= anoDeHoje + 1;
+  // noCampo: o que volta para corrigir; codigo: o que não existe (vai para a frase única em vez de um aviso por linha)
+  const recusar = (texto: string, motivo: string, noCampo: string, codigo?: number) => {
+    r.recusados.push({ texto, motivo });
+    aCorrigir.push(noCampo);
+    if (codigo == null) r.outrosAvisos.push(motivo);
+    else semEmpresa.add(codigo);
+  };
   const ler = (pedaco: string, sozinho: boolean) => {
     const palavras = pedaco.split(/\s+/);
     if (palavras.every(p => /^\d+$/.test(p))) {
@@ -117,7 +134,7 @@ export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArqu
         const codigo = Number(palavras[i]);
         const ano = ehAno(palavras[i + 1]) ? Number(palavras[++i]) : null;
         if (codigos.has(codigo)) por(codigo, ano);
-        else r.recusados.push({ texto: String(codigo), motivo: 'Não há empresa com o código ' + codigo + '.' });
+        else recusar(String(codigo), 'Não há empresa com o código ' + codigo + '.', ano ? codigo + ' ' + ano : String(codigo), codigo);
       }
       return;
     }
@@ -128,16 +145,27 @@ export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArqu
     const exata = achadas.filter(e => e.nome.trim().toLowerCase() === nome.toLowerCase());
     if (exata.length === 1) achadas = exata;
     if (achadas.length === 1) por(achadas[0].codigo, ano);
-    else if (!achadas.length) r.recusados.push({ texto: pedaco, motivo: 'Nenhuma empresa com "' + nome + '".' });
-    else if (sozinho) r.varias = achadas;
-    else r.recusados.push({ texto: pedaco, motivo: 'Mais de uma empresa com "' + nome + '": digite o código.' });
+    else if (!achadas.length) {
+      // o código na frente do nome que não existe (coluna colada da planilha) entra na frase dos códigos
+      const codigo = /^\d+$/.test(palavras[0]) && !codigos.has(Number(palavras[0])) ? Number(palavras[0]) : undefined;
+      recusar(pedaco, 'Nenhuma empresa com "' + nome + '".', pedaco, codigo);
+    } else if (sozinho) r.varias = achadas;
+    else recusar(pedaco, 'Mais de uma empresa com "' + nome + '": digite o código.', pedaco);
   };
   const tudo = texto.trim();
   if (!tudo) return r;
   // a vírgula pode ser do nome: antes de separar, vê se o texto inteiro é uma empresa
   const pedacos = ehParteDeUmNome(tudo, empresas) ? [tudo] : tudo.split(/[\n\r,;]+/).map(p => p.trim()).filter(Boolean);
   for (const p of pedacos) ler(p, pedacos.length === 1);
+  r.codigosRecusados = [...semEmpresa].sort((a, b) => a - b);
+  r.avisoDosRecusados = avisoDosCodigos(r.codigosRecusados);
+  r.paraCorrigir = aCorrigir.join(', ');
   return r;
+}
+
+function avisoDosCodigos(codigos: readonly number[]): string {
+  if (!codigos.length) return '';
+  return 'Não há empresa com ' + (codigos.length === 1 ? 'o código ' : 'os códigos ') + listaEscrita(codigos) + '.';
 }
 
 const linhaVazia: Omit<LinhaDigitada, 'chave' | 'codigo' | 'ano'> = { outraCaixa: false, tipo: null, numero: null, local: null, observacoes: '' };
@@ -204,7 +232,7 @@ export interface LoteMontado {
   problemas: number;
   /** o que falta no cabeçalho ('Escolha a prateleira e a fileira.') ou '' */
   problemaDoCabecalho: string;
-  /** 'Cadastrar 12 e mover 2', 'Cadastrar 1', 'Mover 2' ou 'Cadastrar' (nada a gravar) */
+  /** 'Cadastrar 12 caixas e mover 2', 'Cadastrar 1 caixa', 'Mover 2' ou 'Cadastrar' (nada a gravar) */
   botao: string;
   podeGravar: boolean;
   /** só as novas e as de mover: as com problema ficam na janela */
@@ -233,7 +261,7 @@ export function montarLote(cabecalho: CabecalhoDoLote, digitadas: readonly Linha
     const ano = d.ano ?? cabecalho.ano ?? anoDeHoje;
     const local = d.local?.trim() || localDoCabecalho;
     const nome = empresa?.nome || dela[0]?.nome || '';
-    const tipo = d.tipo?.trim() || tipoNaEtiqueta(empresa?.regime, departamento);
+    const tipo = d.tipo?.trim() || tipoDaEmpresa(empresa?.regime, dela, departamento);
     const chaveDoAno = d.codigo + '/' + ano;
     const doAno = dela.filter(c => c.ano === ano && c.departamento === departamento);
     const aqui = doAno.filter(c => !saiuDoEscritorio(c)).sort((a, b) => a.numero - b.numero);
@@ -266,7 +294,7 @@ export function montarLote(cabecalho: CabecalhoDoLote, digitadas: readonly Linha
         const daExistente = { numero: codigoDaCaixa(existente.numero), tipo: existente.tipo, existente, outraCaixa: saida };
         if (noLugar) return linha('ja-esta', 'Já está aqui', daExistente);
         itens.push({ chave: d.chave, tipo: 'mover', rotulo: d.codigo + ' · Caixa ' + daExistente.numero + ' · ' + ano, caixa: existente.id, local });
-        const onde = !existente.local.trim() ? 'Já existe, sem lugar' : 'Já está ' + (lerLugar(existente.local) ? 'na ' : 'em ') + localEscrito(existente.local);
+        const onde = !existente.local.trim() ? 'Já existe, sem prateleira' : 'Já está ' + (lerLugar(existente.local) ? 'na ' : 'em ') + localEscrito(existente.local);
         return linha('mover', onde + ': mover para cá', daExistente);
       }
     }
@@ -289,11 +317,29 @@ export function montarLote(cabecalho: CabecalhoDoLote, digitadas: readonly Linha
   const quantas = (s: SituacaoDaLinha) => linhas.filter(l => l.situacao === s).length;
   const novas = quantas('nova'), mover = quantas('mover');
   const problemaDoCabecalho = problemaDe(cabecalho, digitadas, dataVale, anoDeHoje);
-  const botao = [novas ? 'Cadastrar ' + novas : '', mover ? (novas ? 'mover ' : 'Mover ') + mover : ''].filter(Boolean).join(' e ') || 'Cadastrar';
+  const botao = mover ? (novas ? rotuloDeCadastrar(novas) + ' e mover ' : 'Mover ') + mover : rotuloDeCadastrar(novas);
   return {
     linhas, novas, mover, jaEstao: quantas('ja-esta'), problemas: quantas('problema'), problemaDoCabecalho, botao,
     podeGravar: !problemaDoCabecalho && itens.length > 0, itens: problemaDoCabecalho ? [] : itens,
   };
+}
+
+/**
+ * O tipo da etiqueta. Sem regime (a empresa que só existe nas caixas), vale o que já está escrito nas dela: a do mesmo
+ * departamento; senão o PF ou PJ de qualquer uma, com a letra do departamento. Senão gravaria PJ onde a etiqueta diz PF.
+ */
+function tipoDaEmpresa(regime: string | undefined, dela: readonly Caixa[], departamento: Departamento): string {
+  const padrao = tipoNaEtiqueta(regime, departamento);
+  if (regime?.trim()) return padrao;
+  const doDepartamento = dela.find(c => c.departamento === departamento && c.tipo.trim());
+  if (doDepartamento) return doDepartamento.tipo.trim();
+  const pessoa = dela.map(c => /^\s*(PF|PJ)\b/i.exec(c.tipo)?.[1]).find(Boolean);
+  return pessoa ? pessoa.toUpperCase() + padrao.slice(2) : padrao;
+}
+
+/** O botão de quem só cadastra: 'Cadastrar 12 caixas'; sem nada, 'Cadastrar'. */
+export function rotuloDeCadastrar(quantas: number): string {
+  return quantas > 0 ? 'Cadastrar ' + rotuloDeCaixas(quantas) : 'Cadastrar';
 }
 
 /** O que falta em cima. Se todas as linhas têm o lugar (ou o ano) delas, o do cabeçalho não faz falta. */
@@ -320,4 +366,59 @@ function dataExiste(iso: string): boolean {
 export function caixaDoItem(item: Extract<ItemDoLote, { tipo: 'criar' }>, quem: string, agora: string): Caixa {
   const c = montarCaixa(item.rascunho, quem, agora);
   return adicionarEnvelopes(c, item.competencias, c.departamento, '', quem, agora).caixa;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// trazer do ano passado
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** O mesmo teto da gravação em lote (apps/web, dados/arquivoFisicoLote.ts). */
+const MAXIMO_DE_UMA_VEZ = 200;
+
+export interface EmpresasDoAno {
+  /** as que entram na lista, em ordem */
+  codigos: number[];
+  /** ficaram de fora porque já têm caixa no ano novo */
+  jaTem: number;
+  /** passaram do teto */
+  ficaramDeFora: number;
+  /** 'Trazer 40' ou 'Nada a trazer' */
+  rotuloDoBotao: string;
+  /** o que ficou de fora e por quê, ou '' */
+  aviso: string;
+}
+
+/** As caixas daquele ano e departamento que ainda estão no escritório. */
+const doEscritorio = (caixas: readonly Caixa[], ano: number, departamento: Departamento) =>
+  caixas.filter(c => c.ano === ano && c.departamento === departamento && !saiuDoEscritorio(c));
+
+/** As empresas com caixa de `ano` naquele lugar (null: o arquivo todo) que ainda não têm caixa de `anoNovo` no departamento. */
+export function empresasDoAno(caixas: readonly Caixa[], { ano, departamento, lugar, anoNovo }: { ano: number; departamento: Departamento; lugar: Lugar | null; anoNovo: number }): EmpresasDoAno {
+  const temNoNovo = new Set(caixas.filter(c => c.ano === anoNovo && c.departamento === departamento).map(c => c.codigo));
+  const noLugar = doEscritorio(caixas, ano, departamento).filter(c => !lugar || mesmoLocal(c.local, rotuloDoLugar(lugar)));
+  const todas = [...new Set(noLugar.map(c => c.codigo))].sort((a, b) => a - b);
+  const faltam = todas.filter(c => !temNoNovo.has(c));
+  const codigos = faltam.slice(0, MAXIMO_DE_UMA_VEZ);
+  const jaTem = todas.length - faltam.length;
+  const ficaramDeFora = faltam.length - codigos.length;
+  const aviso = [
+    jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e ficou de fora.' : ' já têm caixa de ' + anoNovo + ' e ficaram de fora.') : '',
+    ficaramDeFora ? 'Vieram as ' + MAXIMO_DE_UMA_VEZ + ' primeiras; ' + (ficaramDeFora === 1 ? 'faltou 1.' : 'faltaram ' + ficaramDeFora + '.') : '',
+  ].filter(Boolean).join(' ');
+  return { codigos, jaTem, ficaramDeFora, rotuloDoBotao: codigos.length ? 'Trazer ' + codigos.length : 'Nada a trazer', aviso };
+}
+
+/** As opções do seletor: o arquivo todo e, em ordem, só as fileiras com caixa daquele ano e departamento. */
+export function lugaresDoAno(caixas: readonly Caixa[], ano: number, departamento: Departamento): { lugar: Lugar | null; rotulo: string; caixas: number }[] {
+  const dasCaixas = doEscritorio(caixas, ano, departamento);
+  const fileiras = new Map<string, { lugar: Lugar; rotulo: string; caixas: number }>();
+  for (const c of dasCaixas) {
+    const lugar = lugarDaCaixa(c.local);
+    if (!lugar) continue;
+    const rotulo = rotuloDoLugar(lugar);
+    const f = fileiras.get(rotulo) || { lugar, rotulo, caixas: 0 };
+    f.caixas++;
+    fileiras.set(rotulo, f);
+  }
+  return [{ lugar: null, rotulo: 'Todas as fileiras', caixas: dasCaixas.length }, ...[...fileiras.values()].sort((a, b) => compararLugares(a.lugar, b.lugar))];
 }

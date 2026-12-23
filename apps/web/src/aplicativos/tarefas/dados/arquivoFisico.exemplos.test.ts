@@ -1,10 +1,11 @@
 // Os exemplos do arquivo físico são o ambiente de teste da tela: aqui cada estado que ela precisa mostrar está contado,
 // para ninguém tirar um sem perceber. O "hoje" é fixo, em dois dias: um no fim do ano e um em janeiro (o mês passado é
 // do outro ano).
-import { arquivoFisico as af } from '@nads/core';
+import { arquivoFisico as af, tarefas } from '@nads/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { criarArquivoFisicoMemoria } from './arquivoFisico';
+import { criarArquivoFisicoMemoria, EMPRESAS_DE_EXEMPLO } from './arquivoFisico';
 
+const { tipoNaEtiqueta } = tarefas;
 const TEXTOS_LIVRES = ['Sala da diretoria', 'Armário do DP'];
 const contar = <T,>(xs: readonly T[], chave: (x: T) => string) => xs.reduce((m, x) => m.set(chave(x), (m.get(chave(x)) || 0) + 1), new Map<string, number>());
 const meses = (c: af.Caixa) => af.gradeDaCaixa(c).meses.filter(m => m.envelope).map(m => m.mes);
@@ -43,6 +44,17 @@ describe.each([
     expect(n).toBeGreaterThanOrEqual(12);
     expect(n).toBeLessThanOrEqual(14);
     for (const c of caixas) expect(c.nome).not.toMatch(/^$|empresa \d/i);
+  });
+
+  it('a lista de empresas dos exemplos: o mesmo nome e o regime das caixas, mais duas sem caixa', () => {
+    expect(new Set(EMPRESAS_DE_EXEMPLO.map(x => x.codigo)).size).toBe(EMPRESAS_DE_EXEMPLO.length);
+    for (const c of caixas) {
+      const x = EMPRESAS_DE_EXEMPLO.find(y => y.codigo === c.codigo)!;
+      expect(x.nome).toBe(c.nome);
+      expect(c.tipo).toBe(tipoNaEtiqueta(x.regime, c.departamento));
+    }
+    const semCaixa = EMPRESAS_DE_EXEMPLO.filter(x => !caixas.some(c => c.codigo === x.codigo));
+    expect(semCaixa.map(x => x.codigo)).toEqual([9001, 9002]);
   });
 
   it('a grade é variada: dentro de 6 x 6, com células vazias, uma cheia e uma com uma caixa só', () => {

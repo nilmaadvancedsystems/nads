@@ -7,3 +7,5 @@ export * from './prateleiras';
 export * from './busca';
 export * from './lote';
 export * from './filas';
+export * from './recibo';
+export * from './conferencia';

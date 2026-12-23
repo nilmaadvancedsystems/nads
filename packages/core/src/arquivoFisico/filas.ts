@@ -3,12 +3,12 @@
 // de caixas e dos impressos que o módulo já leu. Tudo puro.
 import { diaEmBrasilia } from '../formatos';
 import {
-  adicionarEnvelopes, ANOS_NO_ESCRITORIO, codigoDaCaixa, devolucaoLiberadaEm, gradeDaCaixa, paraDevolver, retiradaAberta, rotuloDaCompetencia, saiuDoEscritorio,
+  adicionarEnvelopes, ANOS_NO_ESCRITORIO, codigoDaCaixa, devolucaoLiberadaEm, gradeDaCaixa, ordenarEnvelopes, paraDevolver, retiradaAberta, rotuloDaCompetencia, saiuDoEscritorio,
   type Alvo, type Caixa, type Envelope, type Retirada,
 } from './caixas';
 import { anoDoEnvelope, codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
 import type { Lugar } from './locais';
-import { coisasFora, compararLugares, comQuem, haQuantosDias, linhaDaCaixa, rotuloDeCaixas, type CoisaFora, type LinhaDaCaixa } from './prateleiras';
+import { coisasFora, compararLugares, comQuem, DIAS_PARA_COBRAR, haQuantosDias, linhaDaCaixa, rotuloDeCaixas, type CoisaFora, type LinhaDaCaixa } from './prateleiras';
 import { caixasPorEmpresa, dataBr, diasCorridos, impressosQueEsperam, listaEscrita, localEscrito, lugarDaCaixa, nomeDoEnvelope, simples } from './textos';
 
 const SAIU = 'A caixa já saiu do escritório.';
@@ -91,7 +91,7 @@ export interface ItemDaFila {
   destino: OpcaoDeCaixa | null;
   /** a coluna da caixa: 'Caixa 001', 'Caixas 001 e 002' ou '' */
   caixa: string;
-  /** 'A caixa está com Vitor desde 11/12' (a única possível está fora) ou '' */
+  /** 'A caixa está com Vitor desde 11/12' (a única possível está retirada) ou '' */
   aviso: string;
   dias: number;
   /** 'Clara, há 3 dias' */
@@ -100,14 +100,14 @@ export interface ItemDaFila {
 
 export interface GrupoDaFila {
   chave: string;
-  /** 'Prateleira 1 · Fileira 3', 'Fora das prateleiras' ou 'Sem caixa ainda' */
+  /** 'Prateleira 1 · Fileira 3', 'Sem prateleira' ou 'Sem caixa ainda' */
   rotulo: string;
   lugar: Lugar | null;
   itens: ItemDaFila[];
 }
 
 export interface FilaParaArquivar {
-  /** na ordem das prateleiras; depois fora das prateleiras; por fim 'Sem caixa ainda' */
+  /** na ordem das prateleiras; depois 'Sem prateleira'; por fim 'Sem caixa ainda' */
   grupos: GrupoDaFila[];
   /** todos os que esperam, sem o filtro (o número da aba) */
   total: number;
@@ -130,7 +130,7 @@ export function filaParaArquivar(impressos: readonly EnvelopeImpresso[], caixas:
     const lugar = principal?.lugar ?? null;
     const chave = lugar ? lugar.prateleira + '/' + lugar.fileira : principal ? 'fora' : 'sem-caixa';
     let g = grupos.get(chave);
-    if (!g) grupos.set(chave, g = { chave, rotulo: lugar ? principal.local : principal ? 'Fora das prateleiras' : 'Sem caixa ainda', lugar, itens: [], ordem: principal ? 0 : 1 });
+    if (!g) grupos.set(chave, g = { chave, rotulo: lugar ? principal.local : principal ? 'Sem prateleira' : 'Sem caixa ainda', lugar, itens: [], ordem: principal ? 0 : 1 });
     g.itens.push(item);
   }
   return {
@@ -209,7 +209,7 @@ export interface ItemRetirado extends CoisaFora {
   oQue: string;
   /** para onde volta: 'Prateleira 1 · Fileira 2' */
   paraOnde: string;
-  /** 'Caixa 001 · 2025' */
+  /** 'Caixa 001 · 2025 · PJ-F': o número se repete por departamento, e é o tipo que está na etiqueta */
   rotuloDaCaixa: string;
   /** para quê ('' quando não disseram) */
   motivo: string;
@@ -218,7 +218,7 @@ export interface ItemRetirado extends CoisaFora {
 export interface GrupoDeRetirados { chave: string; quem: string; /** 'Clara · 3' */ rotulo: string; itens: ItemRetirado[] }
 export interface Retirados { grupos: GrupoDeRetirados[]; total: number; mostrados: number }
 
-/** O que está fora, por pessoa (o nome sem diferença de maiúscula e acento). O mais antigo primeiro, nos grupos e dentro deles. `texto`: pessoa, código ou nome da empresa. */
+/** O que está retirado, por pessoa (o nome sem diferença de maiúscula e acento). O mais antigo primeiro, nos grupos e dentro deles. `texto`: pessoa, código ou nome da empresa. */
 export function retiradosPorPessoa(caixas: readonly Caixa[], texto: string, agora: Date): Retirados {
   const itens: ItemRetirado[] = [];
   let total = 0;
@@ -229,7 +229,7 @@ export function retiradosPorPessoa(caixas: readonly Caixa[], texto: string, agor
       const envelope = f.alvo.envelope == null ? null : c.envelopes.find(e => e.id === f.alvo.envelope) || null;
       itens.push({
         ...f, daCaixa: c, envelope, oQue: envelope ? 'Envelope ' + nomeDoEnvelope(envelope) : 'Caixa inteira', paraOnde: localEscrito(c.local),
-        rotuloDaCaixa: 'Caixa ' + codigoDaCaixa(c.numero) + ' · ' + c.ano, motivo: f.retirada.motivo,
+        rotuloDaCaixa: ['Caixa ' + codigoDaCaixa(c.numero), c.ano, c.tipo].filter(Boolean).join(' · '), motivo: f.retirada.motivo,
       });
     }
   }
@@ -247,11 +247,11 @@ export function retiradosPorPessoa(caixas: readonly Caixa[], texto: string, agor
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Devolução
+// Entrega ao cliente
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface CaixaADevolver extends LinhaDaCaixa {
-  /** por que ainda não dá para entregar (há coisa fora) ou '' */
+  /** por que ainda não dá para entregar: 'Falta voltar o envelope 08/2025, com Marina.', 'A caixa está com Marina.' ou '' */
   impedimento: string;
 }
 
@@ -260,24 +260,44 @@ export interface GrupoDaDevolucao { codigo: number; nome: string; /** '565 COMÉ
 export interface Devolucao {
   /** por código da empresa; dentro, a mais velha primeiro */
   grupos: GrupoDaDevolucao[];
+  /** todas as que já podem voltar, sem o filtro */
   total: number;
+  /** as que passaram no filtro */
+  mostrados: number;
   /** a .hint do topo: a regra dos 3 anos e, se houver, 'Em 01/01/2030 mais 14 caixas podem voltar' */
   dica: string;
   /** a próxima data depois de hoje, com quantas caixas; null quando não há */
   proxima: { data: string; caixas: number } | null;
 }
 
-/** As caixas que completaram o prazo no escritório, por empresa. */
-export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date): Devolucao {
+/** Por que a caixa não pode ir para o cliente: o que falta voltar e com quem está, ou que ela já saiu; '' quando pode. O prazo não entra: antes dele é só aviso (avisoAntesDoPrazo). */
+export function impedimentoDaEntrega(c: Caixa, agora: Date): string {
+  if (saiuDoEscritorio(c)) return SAIU;
+  const fora = coisasFora(c, agora);
+  if (!fora.length) return '';
+  const inteira = fora.find(f => f.alvo.envelope == null);
+  if (inteira) return 'A caixa está com ' + nomeDeQuem(inteira.retirada) + '.';
+  // na ordem dos meses, e não na de quem saiu antes
+  const envelopes = c.envelopes.filter(e => fora.some(f => f.alvo.envelope === e.id)).map(nomeDoEnvelope);
+  return envelopes.length === 1 ? 'Falta voltar o envelope ' + envelopes[0] + ', com ' + nomeDeQuem(fora[0].retirada) + '.'
+    : 'Faltam voltar ' + envelopes.length + ' envelopes (' + listaEscrita(envelopes) + ').';
+}
+
+const nomeDeQuem = (r: Pick<Retirada, 'quem'>) => r.quem.trim() || 'alguém';
+
+/** A ordem das caixas de uma empresa na entrega: a mais velha primeiro. */
+const ordemDaEntrega = (a: Caixa, b: Caixa) => a.ano - b.ano || a.departamento.localeCompare(b.departamento) || a.numero - b.numero;
+
+/** As caixas que completaram o prazo no escritório, por empresa. `texto`: código exato ou nome da empresa; vazio, todas. */
+export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date, texto = ''): Devolucao {
   const hoje = diaEmBrasilia(agora);
   const vencidas = paraDevolver(caixas, hoje);
-  const grupos = [...caixasPorEmpresa(vencidas)].sort((a, b) => a[0] - b[0]).map(([codigo, dela]): GrupoDaDevolucao => ({
+  // a empresa entra inteira: o nome pode ser outro nas caixas mais velhas, e vale achar por qualquer um deles
+  const achadas = [...caixasPorEmpresa(vencidas)].filter(([codigo, dela]) => passaNoFiltro(texto, codigo, [...new Set(dela.map(c => c.nome))]));
+  const grupos = achadas.sort((a, b) => a[0] - b[0]).map(([codigo, dela]): GrupoDaDevolucao => ({
     // o nome é o da caixa mais nova: a razão social pode ter mudado
     codigo, nome: dela[0].nome, rotulo: codigo + ' ' + dela[0].nome + ' · ' + rotuloDeCaixas(dela.length),
-    caixas: [...dela].sort((a, b) => a.ano - b.ano || a.departamento.localeCompare(b.departamento) || a.numero - b.numero).map(c => {
-      const l = linhaDaCaixa(c, agora);
-      return { ...l, impedimento: l.fora.length ? 'Há coisa retirada desta caixa: registre a devolução dela antes.' : '' };
-    }),
+    caixas: [...dela].sort(ordemDaEntrega).map(c => ({ ...linhaDaCaixa(c, agora), impedimento: impedimentoDaEntrega(c, agora) })),
   }));
   let proxima: Devolucao['proxima'] = null;
   for (const c of caixas) {
@@ -288,9 +308,25 @@ export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date): Devo
   }
   const regra = 'A caixa fica ' + ANOS_NO_ESCRITORIO + ' anos no escritório, contados do fim do ano dela, e depois pode voltar para o cliente.';
   return {
-    grupos, total: vencidas.length, proxima,
+    grupos, total: vencidas.length, mostrados: grupos.reduce((n, g) => n + g.caixas.length, 0), proxima,
     dica: regra + (proxima ? ' Em ' + dataBr(proxima.data) + ' mais ' + rotuloDeCaixas(proxima.caixas) + (proxima.caixas === 1 ? ' pode' : ' podem') + ' voltar.' : ''),
   };
+}
+
+/** As caixas por escrito, para a pergunta antes de entregar: 'Caixas 001 de 2021 (PJ-F) e 001 de 2021 (PJ-C).'; acima de `maximo`, termina em 'e mais 3.'. */
+export function caixasEscritas(caixas: readonly Pick<Caixa, 'numero' | 'ano' | 'tipo'>[], maximo = 5): string {
+  if (!caixas.length) return '';
+  const nomes = caixas.slice(0, maximo).map(c => codigoDaCaixa(c.numero) + ' de ' + c.ano + (c.tipo ? ' (' + c.tipo + ')' : ''));
+  const resto = caixas.length - nomes.length;
+  return (caixas.length === 1 ? 'Caixa ' : 'Caixas ') + (resto ? nomes.join(', ') + ' e mais ' + resto : listaEscrita(nomes)) + '.';
+}
+
+/** As caixas da empresa entregues no mesmo dia à mesma pessoa que `c`, com ela (a segunda via do recibo); [] se ela não foi entregue. */
+export function caixasDaMesmaEntrega(caixas: readonly Caixa[], c: Caixa): Caixa[] {
+  if (!c.devolvidaEm) return [];
+  const para = simples(c.devolvidaPara);
+  const outras = caixas.filter(x => x.id !== c.id && x.codigo === c.codigo && x.devolvidaEm === c.devolvidaEm && simples(x.devolvidaPara) === para);
+  return [c, ...outras].sort(ordemDaEntrega);
 }
 
 /** O rodapé da caixa: 'Pode voltar para o cliente desde 01/01/2026', '… a partir de 01/01/2030' ou, se já foi, 'Entregue a Fulano em dd/mm/aaaa por Beltrano'. */
@@ -308,6 +344,36 @@ export function avisoAntesDoPrazo(c: Pick<Caixa, 'ano'>, agora: Date): string {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// o que há para fazer
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface Pendencia {
+  /** a página que resolve */
+  pagina: 'arquivar' | 'retirados' | 'devolucao';
+  /** '7 envelopes para arquivar', '3 retirados, 1 há mais de 7 dias', '12 caixas já podem voltar para o cliente' */
+  texto: string;
+  /** há retirado atrasado */
+  perigo: boolean;
+}
+
+/** O que está pendente, uma frase por página e só o que existe. São as contas das próprias filas: o número bate com o da página. */
+export function pendenciasDoArquivo(caixas: readonly Caixa[], impressos: readonly EnvelopeImpresso[], agora: Date): { frases: Pendencia[] } {
+  const frases: Pendencia[] = [];
+  const arquivar = filaParaArquivar(impressos, caixas, '', agora).total;
+  if (arquivar) frases.push({ pagina: 'arquivar', texto: arquivar + (arquivar === 1 ? ' envelope' : ' envelopes') + ' para arquivar', perigo: false });
+  const retirados = retiradosPorPessoa(caixas, '', agora);
+  if (retirados.total) {
+    const atrasados = retirados.grupos.reduce((n, g) => n + g.itens.filter(x => x.atrasada).length, 0);
+    // todos atrasados: uma conta só ('1 retirado há mais de 7 dias')
+    const prazo = !atrasados ? '' : (atrasados === retirados.total ? '' : ', ' + atrasados) + ' há mais de ' + DIAS_PARA_COBRAR + ' dias';
+    frases.push({ pagina: 'retirados', texto: retirados.total + (retirados.total === 1 ? ' retirado' : ' retirados') + prazo, perigo: atrasados > 0 });
+  }
+  const voltar = devolucaoPorEmpresa(caixas, agora).total;
+  if (voltar) frases.push({ pagina: 'devolucao', texto: rotuloDeCaixas(voltar) + (voltar === 1 ? ' já pode' : ' já podem') + ' voltar para o cliente', perigo: false });
+  return { frases };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // a janela da caixa: a grade, o histórico e tirar todos
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -322,8 +388,12 @@ export interface MesDaJanela {
   situacao: SituacaoDoMes;
   /** 'na caixa', 'falta', 'com Clara' ou 'impresso' */
   texto: string;
-  /** o aria-label: 'Março de 2026: com Clara há 4 dias' */
+  /** 'Março de 2026: com Clara há 4 dias' */
   nome: string;
+  /** embaixo do nome do mês, só o que foge do normal: '' (na caixa), 'Marina' (só o primeiro nome de quem levou), 'falta' ou 'impresso' */
+  curto: string;
+  /** por extenso, para o leitor de tela: 'Janeiro, na caixa', 'Janeiro, com Marina', 'Janeiro, falta' ou 'Janeiro, impresso, falta arquivar' */
+  nomeAcessivel: string;
   envelope: Envelope | null;
   impresso: EnvelopeImpresso | null;
   fora: CoisaFora | null;
@@ -335,7 +405,7 @@ export interface OutroEnvelope { envelope: Envelope; /** '2026 (ano todo) · Not
 export interface GradeDaJanela {
   meses: MesDaJanela[];
   outros: OutroEnvelope[];
-  /** as competências que faltam, na ordem */
+  /** as competências que faltam e já fecharam, na ordem: o que dá para guardar de uma vez (o mês de hoje e os seguintes ainda não têm envelope) */
   faltam: string[];
   /** 'Guardar os 3 que faltam', 'Guardar o que falta' ou '' */
   botaoDosQueFaltam: string;
@@ -348,26 +418,63 @@ export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], 
   const fora = new Map(coisasFora(c, agora).map(f => [f.alvo.envelope, f]));
   const esperam = new Map(impressos.filter(x => !x.arquivadoEm).map(x => [x.id, x]));
   const grade = gradeDaCaixa(c);
+  const mesDeHoje = diaEmBrasilia(agora).slice(0, 7);
   const meses = grade.meses.map(({ competencia, mes, envelope }): MesDaJanela => {
     const f = envelope ? fora.get(envelope.id) || null : null;
     const impresso = envelope ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
     const situacao: SituacaoDoMes = f ? 'fora' : envelope ? 'na-caixa' : impresso ? 'impresso' : 'falta';
+    const nomeDoMes = NOMES_DOS_MESES[mes - 1];
     const texto = f ? 'com ' + (f.retirada.quem || 'alguém') : { 'na-caixa': 'na caixa', impresso: 'impresso', falta: 'falta', fora: '' }[situacao];
     return {
-      competencia, rotulo: NOMES_DOS_MESES[mes - 1].slice(0, 3), situacao, texto, envelope, impresso, fora: f,
-      nome: NOMES_DOS_MESES[mes - 1] + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
+      competencia, rotulo: nomeDoMes.slice(0, 3), situacao, texto, envelope, impresso, fora: f,
+      nome: nomeDoMes + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
+      curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : texto,
+      nomeAcessivel: nomeDoMes + ', ' + (f ? 'com ' + nomeDeQuem(f.retirada) : impresso ? 'impresso, falta arquivar' : texto),
     };
   });
-  const faltam = saiuDoEscritorio(c) ? [] : meses.filter(m => !m.envelope);
+  const faltam = saiuDoEscritorio(c) ? [] : meses.filter(m => !m.envelope && m.competencia < mesDeHoje);
   return {
-    meses, outros: grade.outros.map(e => ({ envelope: e, rotulo: [rotuloDaCompetencia(e.competencia), e.observacao].filter(Boolean).join(' · '), fora: fora.get(e.id) || null })),
+    meses, outros: grade.outros.map(e => ({ envelope: e, rotulo: rotuloDoOutro(e), fora: fora.get(e.id) || null })),
     faltam: faltam.map(m => m.competencia),
     botaoDosQueFaltam: !faltam.length ? '' : faltam.length === 1 ? 'Guardar o que falta' : 'Guardar os ' + faltam.length + ' que faltam',
     mesesQueFaltam: faltam.map(m => m.rotulo.toLowerCase()).join(', '),
   };
 }
 
+/** '2026 (ano todo) · Notas de entrada' */
+const rotuloDoOutro = (e: Envelope) => [rotuloDaCompetencia(e.competencia), e.observacao].filter(Boolean).join(' · ');
+
 const NOMES_DOS_MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+/** Uma linha do menu Retirar. */
+export interface OpcaoDeRetirada {
+  /** a mesma de CoisaFora: 'id da caixa/id do envelope' ou, na caixa inteira, 'id da caixa' */
+  chave: string;
+  /** 'Março', 'Março (Notas)', 'Março, com Clara', 'A caixa inteira' ou 'A caixa inteira, com Vitor' */
+  rotulo: string;
+  alvo: Alvo;
+  desligada: boolean;
+}
+
+/** O menu Retirar: os envelopes dos meses da caixa (os do mesmo mês juntos), depois o ano todo e os de outro ano e, por último, a caixa inteira. Vazio se ela saiu do escritório. */
+export function opcoesDeRetirada(c: Caixa, agora: Date): OpcaoDeRetirada[] {
+  if (saiuDoEscritorio(c)) return [];
+  const retiradas = new Map(coisasFora(c, agora).map(f => [f.alvo.envelope, f.retirada]));
+  const inteira = retiradas.has(null);
+  const opcao = (envelope: string | null, nome: string, r = retiradas.get(envelope)): OpcaoDeRetirada => ({
+    chave: envelope == null ? c.id : c.id + '/' + envelope, rotulo: nome + (r ? ', com ' + nomeDeQuem(r) : ''), alvo: { envelope },
+    // com a caixa inteira retirada, os envelopes foram junto
+    desligada: !!r || inteira,
+  });
+  const envelopes = ordenarEnvelopes(c.envelopes);
+  const doMes = (e: Envelope) => e.competencia.startsWith(c.ano + '-');
+  return [
+    // a observação é o que separa dois envelopes do mesmo mês
+    ...envelopes.filter(doMes).map(e => opcao(e.id, NOMES_DOS_MESES[Number(e.competencia.slice(5)) - 1] + (e.observacao ? ' (' + e.observacao + ')' : ''))),
+    ...envelopes.filter(e => !doMes(e)).map(e => opcao(e.id, rotuloDoOutro(e))),
+    opcao(null, 'A caixa inteira'),
+  ];
+}
 
 export interface ItemDoHistorico {
   chave: string;
@@ -377,7 +484,7 @@ export interface ItemDoHistorico {
   motivo: string;
   /** 'de 03/04/2026 a 05/04/2026', 'em 03/04/2026' (foi e voltou no dia) ou 'desde 03/04/2026' */
   periodo: string;
-  /** quem registrou a volta; '' enquanto está fora */
+  /** quem registrou a volta; '' enquanto está retirado */
   devolvidaPor: string;
   aberta: boolean;
 }
@@ -399,7 +506,7 @@ export function historicoDaCaixa(c: Caixa): ItemDoHistorico[] {
   return itens.sort((a, b) => b.em.localeCompare(a.em)).map(({ chave, oQue, quem, motivo, periodo, devolvidaPor, aberta }) => ({ chave, oQue, quem, motivo, periodo, devolvidaPor, aberta }));
 }
 
-/** Por que não dá para tirar todos os envelopes ('' quando dá): caixa vazia, fora do escritório, algo fora ou retirada registrada num envelope. */
+/** Por que não dá para tirar todos os envelopes ('' quando dá): caixa vazia, que saiu do escritório, algo retirado ou retirada registrada num envelope. */
 export function problemaParaTirarTodos(c: Caixa): string {
   if (saiuDoEscritorio(c)) return SAIU;
   if (!c.envelopes.length) return 'A caixa já está vazia.';

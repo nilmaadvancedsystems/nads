@@ -7,7 +7,9 @@ import {
   type Alvo, type Caixa, type Departamento, type FiltroDoArquivo, type Retirada, type SituacaoDaCaixa,
 } from './caixas';
 import { FILEIRAS_PADRAO, PRATELEIRAS_PADRAO, rotuloDoLugar, lerLugar, type Lugar } from './locais';
-import { compararCaixas, dataBr, diasCorridos, listaEscrita, localEscrito, lugarDaCaixa, nomeDoEnvelope, resumoDosEnvelopes, simples } from './textos';
+import { compararCaixas, dataBr, diasCorridos, listaEscrita, localEscrito, lugarDaCaixa, mesesDosEnvelopes, nomeDoEnvelope, resumoDosEnvelopes, simples } from './textos';
+
+export { mesesDosEnvelopes };
 
 /** A Fileira 1 é a de cima no desenho? É a ÚNICA chave: em false, o mapa vem com a Fileira 1 embaixo. */
 export const FILEIRA_1_EM_CIMA = true;
@@ -15,6 +17,12 @@ export const FILEIRA_1_EM_CIMA = true;
 export const ETIQUETAS_POR_FOLHA = 2;
 /** Fora há mais dias que isto, fica em cor de perigo. */
 export const DIAS_PARA_COBRAR = 7;
+/** Quantos códigos de empresa cabem escritos numa célula do mapa; o resto vira '+N'. */
+export const CODIGOS_NA_CELULA = 6;
+/** Até aqui as etiquetas imprimem direto; acima, a tela pergunta antes (é quando o engano custa papel). */
+export const FOLHAS_SEM_PERGUNTAR = 10;
+/** Desfazer não imprime: as etiquetas que saíram ficam com o lugar para onde a caixa tinha ido. */
+export const AVISO_DAS_ETIQUETAS_AO_DESFAZER = 'As etiquetas impressas trazem o outro lugar.';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // a linha de uma caixa (a fileira, a lista de todas, a devolução)
@@ -44,12 +52,18 @@ export interface LinhaDaCaixa {
   caixa: Caixa;
   /** '001' */
   numero: string;
-  /** o lugar já no jeito padrão ('Prateleira 4 · Fileira 2'), o texto livre como está, ou 'Sem lugar' */
+  /** o lugar já no jeito padrão ('Prateleira 4 · Fileira 2'), o texto livre como está, ou 'Sem prateleira' */
   local: string;
   /** null quando não é uma prateleira e fileira */
   lugar: Lugar | null;
   /** '12 · jan–dez', '3' (sem envelope de mês) ou 'nenhum' */
   envelopes: string;
+  /** só os meses, os seguidos juntos: 'jan–jun, ago', 'dez/2025, jan–nov', 'jan–dez + 2 outros' ou 'nenhum' */
+  meses: string;
+  /** onde ir buscar: o lugar, 'Sem prateleira', 'Com o cliente' ou 'Descartada' (a que saiu não manda ninguém à prateleira) */
+  ondeEsta: string;
+  /** só da que saiu e tinha lugar: 'Ficava na Prateleira 2 · Fileira 1' ou 'Ficava em Sala dos fundos'; senão '' */
+  localDeAntes: string;
   situacao: SituacaoDaCaixa;
   /** o que está fora, o mais antigo primeiro; vazio, a tela não mostra selo nem aviso */
   fora: CoisaFora[];
@@ -86,8 +100,12 @@ export const comQuem = (r: Pick<Retirada, 'quem'>, dias: number) => 'com ' + (r.
 
 function linha(c: Caixa, agora: Date, hoje: string): LinhaDaCaixa {
   const podeVoltar = !saiuDoEscritorio(c) && devolucaoLiberadaEm(c) <= hoje;
+  const escrito = localEscrito(c.local);
   return {
-    id: c.id, caixa: c, numero: codigoDaCaixa(c.numero), local: localEscrito(c.local), lugar: lugarDaCaixa(c.local),
+    ondeEsta: c.devolvidaEm ? 'Com o cliente' : c.descartadaEm ? 'Descartada' : escrito,
+    localDeAntes: saiuDoEscritorio(c) && c.local.trim() ? (lerLugar(c.local) ? 'Ficava na ' : 'Ficava em ') + escrito : '',
+    meses: mesesDosEnvelopes(c),
+    id: c.id, caixa: c, numero: codigoDaCaixa(c.numero), local: escrito, lugar: lugarDaCaixa(c.local),
     envelopes: resumoDosEnvelopes(c), situacao: situacaoDaCaixa(c), fora: coisasFora(c, agora), podeVoltar,
     aviso: c.devolvidaEm ? 'Com o cliente desde ' + dataBr(c.devolvidaEm)
       : c.descartadaEm ? 'Descartada em ' + dataBr(c.descartadaEm)
@@ -102,6 +120,11 @@ export function linhasDaLista(caixas: readonly Caixa[], filtro: FiltroDoArquivo,
   const { local, ...resto } = filtro;
   const achadas = buscar(local ? caixas.filter(c => mesmoLocal(c.local, local)) : caixas, resto);
   return achadas.map(a => linha(a.caixa, agora, hoje));
+}
+
+/** As colunas que só aparecem quando dizem algo: o ano, se há mais de um; a caixa, se alguma não é a 001. */
+export function colunasDaLista(linhas: readonly LinhaDaCaixa[]): { ano: boolean; caixa: boolean } {
+  return { ano: new Set(linhas.map(l => l.caixa.ano)).size > 1, caixa: linhas.some(l => l.caixa.numero !== 1) };
 }
 
 /** 'hoje', 'há 1 dia', 'há 12 dias'. */
@@ -123,14 +146,37 @@ export interface CelulaDoMapa {
   rotulo: string;
   /** quantas coisas estão fora (caixas inteiras + envelopes) */
   fora: number;
-  /** '1 fora' ou '' */
+  /** '1 retirado', '2 retirados' ou '' */
   rotuloDeFora: string;
   /** os anos das caixas, do mais novo para o mais velho */
   anos: number[];
   /** o title do botão: 'Anos 2023 e 2022' ou '' */
   titulo: string;
-  /** o aria-label do botão: 'Prateleira 4, Fileira 2: 14 caixas, 1 fora' */
+  /** o aria-label do botão: 'Prateleira 4, Fileira 2: 2023, 14 caixas, 1 retirado' */
   nome: string;
+  /** '2026', '2026 e 2025', '2022 a 2026' (três ou mais) ou '' */
+  rotuloDosAnos: string;
+  /** os códigos das empresas da fileira, sem repetir, em ordem */
+  codigos: number[];
+  /** '14 27 33 41 62 141 +6' ou '' */
+  rotuloDosCodigos: string;
+  /** '14 a 903', '14' ou '' */
+  faixaDeCodigos: string;
+  /** os tipos presentes ('PJ-F'…), sem repetir, em ordem alfabética */
+  tipos: string[];
+  /** há algo retirado há mais de DIAS_PARA_COBRAR dias (só com `agora` em mapaDoArquivo) */
+  atrasada: boolean;
+}
+
+export interface ResumoDaPrateleira {
+  prateleira: number;
+  caixas: number;
+  /** do mais novo para o mais velho */
+  anos: number[];
+  /** a mesma regra da célula */
+  rotuloDosAnos: string;
+  /** o ano com mais caixas (no empate, o mais novo); null sem caixa */
+  anoMaisComum: number | null;
 }
 
 export interface MapaDoArquivo {
@@ -142,15 +188,31 @@ export interface MapaDoArquivo {
   linhas: CelulaDoMapa[][];
   /** as caixas no escritório sem lugar, com o lugar escrito à mão ou com um número absurdo de prateleira ou fileira */
   foraDasPrateleiras: Caixa[];
-  /** 'Fora das prateleiras: 3 caixas' ou '' */
+  /** '4 caixas sem prateleira', '1 caixa sem prateleira' ou '' */
   rotuloForaDasPrateleiras: string;
+  /** na ordem de `prateleiras` */
+  resumoDasPrateleiras: ResumoDaPrateleira[];
+  /** o link para a página "Todas as caixas": 'Ver todas as 74 caixas', 'Ver a caixa' ou '' */
+  rotuloDeTodas: string;
   /** quantas caixas estão no escritório */
   total: number;
 }
 
-/** O mapa inteiro, numa passada (as caixas que saíram do escritório não contam). Mínimo de 6 × 6. */
-export function mapaDoArquivo(caixas: readonly Caixa[]): MapaDoArquivo {
-  const porLugar = new Map<string, { caixas: number; fora: number; anos: Set<number> }>();
+/** Os primeiros códigos separados por espaço e o resto contado: '14 27 33 41 62 141 +6'. O celular pode pedir outro limite. */
+export function rotuloDosCodigos(codigos: readonly number[], limite: number = CODIGOS_NA_CELULA): string {
+  const resto = codigos.length - limite;
+  return codigos.slice(0, limite).join(' ') + (resto > 0 ? ' +' + resto : '');
+}
+
+/** Os anos, já do mais novo para o mais velho: um ou dois por extenso; com mais, o intervalo, do menor ao maior. */
+function intervaloDeAnos(anos: readonly number[]): string {
+  return anos.length < 3 ? listaEscrita(anos) : anos[anos.length - 1] + ' a ' + anos[0];
+}
+
+/** O mapa inteiro, numa passada (as caixas que saíram do escritório não contam). Mínimo de 6 × 6. Sem `agora`, nada é `atrasada`. */
+export function mapaDoArquivo(caixas: readonly Caixa[], agora?: Date): MapaDoArquivo {
+  interface Fileira { caixas: number; fora: number; atrasada: boolean; anos: Map<number, number>; codigos: Set<number>; tipos: Set<string> }
+  const porLugar = new Map<string, Fileira>();
   const chave = (prateleira: number, fileira: number) => prateleira + '/' + fileira;
   const foraDasPrateleiras: Caixa[] = [];
   let prateleiras = PRATELEIRAS_PADRAO, fileiras = FILEIRAS_PADRAO, total = 0;
@@ -163,30 +225,56 @@ export function mapaDoArquivo(caixas: readonly Caixa[]): MapaDoArquivo {
     fileiras = Math.max(fileiras, l.fileira);
     const k = chave(l.prateleira, l.fileira);
     let x = porLugar.get(k);
-    if (!x) porLugar.set(k, x = { caixas: 0, fora: 0, anos: new Set() });
+    if (!x) porLugar.set(k, x = { caixas: 0, fora: 0, atrasada: false, anos: new Map(), codigos: new Set(), tipos: new Set() });
     x.caixas++;
-    x.anos.add(c.ano);
-    if (retiradaAberta(c.retiradas)) x.fora++;
-    for (const e of c.envelopes) if (retiradaAberta(e.retiradas)) x.fora++;
+    x.anos.set(c.ano, (x.anos.get(c.ano) ?? 0) + 1);
+    x.codigos.add(c.codigo);
+    if (c.tipo) x.tipos.add(c.tipo);
+    for (const retiradas of [c.retiradas, ...c.envelopes.map(e => e.retiradas)]) {
+      const r = retiradaAberta(retiradas);
+      if (!r) continue;
+      x.fora++;
+      if (agora && diasCorridos(r.em, agora) > DIAS_PARA_COBRAR) x.atrasada = true;
+    }
   }
   const ate = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
   const celula = (prateleira: number, fileira: number): CelulaDoMapa => {
     const x = porLugar.get(chave(prateleira, fileira));
     const quantas = x?.caixas ?? 0, fora = x?.fora ?? 0;
-    const anos = x ? [...x.anos].sort((a, b) => b - a) : [];
+    const anos = x ? [...x.anos.keys()].sort((a, b) => b - a) : [];
+    const codigos = x ? [...x.codigos].sort((a, b) => a - b) : [];
+    const rotuloDosAnos = intervaloDeAnos(anos);
     const rotulo = quantas ? rotuloDeCaixas(quantas) : 'vazia';
-    const rotuloDeFora = fora ? fora + ' fora' : '';
+    const rotuloDeFora = fora ? fora + (fora === 1 ? ' retirado' : ' retirados') : '';
     return {
       lugar: { prateleira, fileira }, local: rotuloDoLugar({ prateleira, fileira }), caixas: quantas, rotulo, fora, rotuloDeFora, anos,
       titulo: anos.length ? (anos.length === 1 ? 'Ano ' : 'Anos ') + listaEscrita(anos) : '',
-      nome: 'Prateleira ' + prateleira + ', Fileira ' + fileira + ': ' + rotulo + (rotuloDeFora ? ', ' + rotuloDeFora : ''),
+      nome: 'Prateleira ' + prateleira + ', Fileira ' + fileira + ': ' + (rotuloDosAnos ? rotuloDosAnos + ', ' : '') + rotulo + (rotuloDeFora ? ', ' + rotuloDeFora : ''),
+      rotuloDosAnos, codigos, rotuloDosCodigos: rotuloDosCodigos(codigos),
+      faixaDeCodigos: codigos.length > 1 ? codigos[0] + ' a ' + codigos[codigos.length - 1] : codigos.join(''),
+      tipos: x ? [...x.tipos].sort() : [], atrasada: x?.atrasada ?? false,
     };
+  };
+  const resumo = (prateleira: number): ResumoDaPrateleira => {
+    const porAno = new Map<number, number>();
+    for (let f = 1; f <= fileiras; f++) for (const [ano, n] of porLugar.get(chave(prateleira, f))?.anos ?? []) porAno.set(ano, (porAno.get(ano) ?? 0) + n);
+    const anos = [...porAno.keys()].sort((a, b) => b - a);
+    let anoMaisComum: number | null = null, maior = 0, quantas = 0;
+    // do mais novo para o mais velho, e só troca quem tiver MAIS: no empate fica o mais novo
+    for (const ano of anos) {
+      const n = porAno.get(ano) ?? 0;
+      quantas += n;
+      if (n > maior) { maior = n; anoMaisComum = ano; }
+    }
+    return { prateleira, caixas: quantas, anos, rotuloDosAnos: intervaloDeAnos(anos), anoMaisComum };
   };
   const ps = ate(prateleiras);
   const fs = FILEIRA_1_EM_CIMA ? ate(fileiras) : ate(fileiras).reverse();
   return {
     prateleiras: ps, fileiras: fs, linhas: fs.map(f => ps.map(p => celula(p, f))), foraDasPrateleiras: foraDasPrateleiras.sort(compararCaixas),
-    rotuloForaDasPrateleiras: foraDasPrateleiras.length ? 'Fora das prateleiras: ' + rotuloDeCaixas(foraDasPrateleiras.length) : '', total,
+    rotuloForaDasPrateleiras: foraDasPrateleiras.length ? rotuloDeCaixas(foraDasPrateleiras.length) + ' sem prateleira' : '', total,
+    // o mesmo número que "Todas as caixas" lista sem filtro ('ativas' deixa de fora as que saíram, como o total)
+    resumoDasPrateleiras: ps.map(resumo), rotuloDeTodas: total > 1 ? 'Ver todas as ' + total + ' caixas' : total ? 'Ver a caixa' : '',
   };
 }
 
@@ -248,6 +336,63 @@ export function mudarDeLugar(c: Caixa, local: string, quem: string, agora: strin
   if (!novo) return { caixa: c, problema: 'Escolha a prateleira e a fileira.', jaEstava: false };
   if (mesmoLocal(c.local, novo)) return { caixa: c, problema: '', jaEstava: true };
   return { caixa: { ...c, local: novo, atualizadaEm: agora, atualizadaPor: quem }, problema: '', jaEstava: false };
+}
+
+/** O que a janela de mover diz em cima dos campos, para ninguém precisar lembrar de onde as caixas estão saindo. */
+export function ondeEstaoHoje(caixas: readonly Pick<Caixa, 'local'>[]): string {
+  const locais: string[] = [];
+  let semLugar = 0;
+  for (const c of caixas) {
+    // sem prateleira não é um lugar: não entra na conta dos lugares, é dito à parte
+    if (!c.local.trim()) semLugar++;
+    else if (!locais.some(l => mesmoLocal(l, c.local))) locais.push(c.local);
+  }
+  if (!locais.length) return semLugar ? 'Hoje sem prateleira.' : '';
+  const onde = locais.length > 1 ? 'Hoje em ' + locais.length + ' lugares diferentes' : (lerLugar(locais[0]) ? 'Hoje na ' : 'Hoje em ') + localEscrito(locais[0]);
+  return onde + (semLugar ? '; ' + semLugar + ' sem prateleira' : '') + '.';
+}
+
+/** As opções do campo Fileira, com o que já há em cada uma: 'Fileira 3 · vazia', 'Fileira 4 · 5 caixas'. */
+export function opcoesDeFileira(mapa: MapaDoArquivo, prateleira: number): { fileira: number; rotulo: string }[] {
+  // pelo número, mesmo com a Fileira 1 desenhada embaixo
+  return fileirasDaPrateleira(mapa, prateleira).sort((a, b) => a.lugar.fileira - b.lugar.fileira)
+    .map(c => ({ fileira: c.lugar.fileira, rotulo: 'Fileira ' + c.lugar.fileira + ' · ' + c.rotulo }));
+}
+
+/** '3 caixas foram para Prateleira 4 · Fileira 2.' */
+export function fraseDoMovimento(quantas: number, local: string): string {
+  return rotuloDeCaixas(quantas) + (quantas === 1 ? ' foi para ' : ' foram para ') + localEscrito(local) + '.';
+}
+
+/**
+ * Como desfazer uma mudança de lugar: um grupo por lugar antigo (uma gravação em lote para cada). As que não tinham lugar não
+ * voltam, porque mudarDeLugar recusa o lugar vazio: são só contadas.
+ */
+export function planoParaDesfazer(movidas: readonly { id: string; localAntigo: string }[]): { grupos: { local: string; ids: string[] }[]; semLugarAntes: number } {
+  const grupos: { local: string; ids: string[] }[] = [];
+  let semLugarAntes = 0;
+  for (const m of movidas) {
+    const local = m.localAntigo.trim();
+    if (!local) { semLugarAntes++; continue; }
+    const grupo = grupos.find(g => mesmoLocal(g.local, local));
+    if (grupo) grupo.ids.push(m.id); else grupos.push({ local, ids: [m.id] });
+  }
+  return { grupos, semLugarAntes };
+}
+
+/**
+ * O que dizer depois de desfazer. `falharam`: quantas tinham para onde voltar e a gravação não deu. Com nada de volta e alguma
+ * falha, '' (quem explica é o erro: dizer que não tinham lugar seria mentira).
+ */
+export function fraseDoDesfeito(voltaram: number, semLugarAntes: number, falharam = 0): string {
+  if (!voltaram) return semLugarAntes && !falharam ? 'Nenhuma tinha lugar antes: nada a desfazer.' : '';
+  if (!semLugarAntes) return rotuloDeCaixas(voltaram) + (voltaram === 1 ? ' voltou' : ' voltaram') + ' para o lugar de antes.';
+  return voltaram + (voltaram === 1 ? ' voltou; ' : ' voltaram; ') + semLugarAntes + (semLugarAntes === 1 ? ' não tinha' : ' não tinham') + ' lugar antes.';
+}
+
+/** O botão que já diz quanto papel vai sair: 'Imprimir 3 etiquetas (2 folhas)'. */
+export function rotuloDeImprimirEtiquetas(quantas: number): string {
+  return 'Imprimir ' + quantas + (quantas === 1 ? ' etiqueta' : ' etiquetas') + ' (' + rotuloDeFolhas(folhasDeEtiquetas(quantas)) + ')';
 }
 
 /** Quantas folhas gastam N etiquetas de caixa (duas por folha): 5 → 3. */

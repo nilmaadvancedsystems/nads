@@ -18,6 +18,8 @@ export type MudancaNaCaixa = (atual: af.Caixa) => { caixa: af.Caixa; problema: s
 
 export interface RepoArquivoFisico {
   readonly exemplos: boolean;
+  /** só nos exemplos e nos testes: a lista de empresas no lugar da do escritório; no banco não vem */
+  readonly empresasDeExemplo?: readonly af.EmpresaDoArquivo[];
   /** as caixas: pedir a primeira vez lê do banco (uma vez; não fica ouvindo) */
   caixas(): CaixasCarregadas;
   /**
@@ -84,12 +86,18 @@ export const problemaParaExcluir = (c: af.Caixa | null) => (!c ? 'A caixa não e
 // os exemplos
 // ---------------------------------------------------------------------------------------------------------------------
 // Empresas de mentira: as quatro de sempre, as de exemplo do Extrator (901 a 903), a de teste (9999) e as das tarefas
-// delegadas (14 a 41).
-const EMPRESAS_DE_EXEMPLO: readonly [number, string, string][] = [
-  [565, 'COMÉRCIO EXEMPLO LTDA', 'PJ'], [292, 'INDÚSTRIA EXEMPLO S/A', 'PJ'], [62, 'FAZENDA EXEMPLO', 'PF'], [141, 'TRANSPORTES EXEMPLO LTDA', 'PJ'],
-  [901, 'EXEMPLO COMERCIO DE ALIMENTOS LTDA', 'PJ'], [902, 'EXEMPLO SERVICOS MEDICOS LTDA', 'PJ'], [903, 'EXEMPLO EMPRESA NOVA LTDA', 'PJ'], [9999, 'PERSONALY COMPANY', 'PJ'],
-  [14, 'ALFA COMERCIO LTDA', 'PJ'], [27, 'BETA SERVICOS LTDA', 'PJ'], [33, 'GAMA TRANSPORTES LTDA', 'PJ'], [41, 'DELTA AGROPECUARIA LTDA', 'PJ'],
+// delegadas (14 a 41). O regime diz se a etiqueta é PF ou PJ.
+const EMPRESAS_DAS_CAIXAS: readonly [number, string, string][] = [
+  [565, 'COMÉRCIO EXEMPLO LTDA', 'Presumido'], [292, 'INDÚSTRIA EXEMPLO S/A', 'Real'], [62, 'FAZENDA EXEMPLO', 'Física'], [141, 'TRANSPORTES EXEMPLO LTDA', 'Real'],
+  [901, 'EXEMPLO COMERCIO DE ALIMENTOS LTDA', 'Simples'], [902, 'EXEMPLO SERVICOS MEDICOS LTDA', 'Presumido'], [903, 'EXEMPLO EMPRESA NOVA LTDA', 'Simples'], [9999, 'PERSONALY COMPANY', 'Simples'],
+  [14, 'ALFA COMERCIO LTDA', 'Simples'], [27, 'BETA SERVICOS LTDA', 'Simples'], [33, 'GAMA TRANSPORTES LTDA', 'Presumido'], [41, 'DELTA AGROPECUARIA LTDA', 'Real'],
 ];
+
+/** A lista de empresas do modo de exemplos, no lugar da do escritório (para nenhum cliente de verdade aparecer ao lado de
+ *  "Dados de exemplo"): as das caixas e mais duas sem caixa nenhuma, para cadastrar e buscar. */
+export const EMPRESAS_DE_EXEMPLO: af.EmpresaDoArquivo[] = [
+  ...EMPRESAS_DAS_CAIXAS, [9001, 'PADARIA EXEMPLO LTDA', 'Simples'] as const, [9002, 'PRODUTOR RURAL EXEMPLO', 'Física'] as const,
+].map(([codigo, nome, regime]) => ({ codigo, nome, regime }));
 
 const DEPARTAMENTO_DA_LETRA = { F: 'Fiscal', C: 'Contábil', P: 'Pessoal' } as const;
 type Letra = keyof typeof DEPARTAMENTO_DA_LETRA;
@@ -140,7 +148,8 @@ function exemplos(): af.Caixa[] {
   const atual = mesPassado();
   const caixas: af.Caixa[] = [];
   const guardar = (atras: number, letra: Letra, codigo: number, local: string) => {
-    const [, nome, pessoa] = EMPRESAS_DE_EXEMPLO.find(e => e[0] === codigo)!;
+    const [, nome, regime] = EMPRESAS_DAS_CAIXAS.find(e => e[0] === codigo)!;
+    const pessoa = regime === 'Física' ? 'PF' : 'PJ';
     const ano = atual.ano - atras;
     const departamento = DEPARTAMENTO_DA_LETRA[letra];
     const numero = af.proximoNumero(caixas, codigo, ano, departamento);
@@ -199,7 +208,7 @@ function impressosDeExemplo(caixas: readonly af.Caixa[]): af.EnvelopeImpresso[] 
   const ano = mesPassado().ano - 1;
   const lote = (dias: number, envelopes: readonly [number, Letra, number][]) => af.novosImpressos(envelopes.map(([codigo, letra, mes]) => ({
     ref: { codigo, departamento: DEPARTAMENTO_DA_LETRA[letra], competencia: ano + '-' + doisDigitos(mes) },
-    nome: EMPRESAS_DE_EXEMPLO.find(e => e[0] === codigo)![1],
+    nome: EMPRESAS_DAS_CAIXAS.find(e => e[0] === codigo)![1],
   })), caixas, 'Clara (exemplo)', haDias(dias));
   return [
     ...lote(8, [[9999, 'F', 12], [27, 'P', 10]]),
@@ -208,11 +217,22 @@ function impressosDeExemplo(caixas: readonly af.Caixa[]): af.EnvelopeImpresso[] 
   ];
 }
 
-export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico {
+/** `iniciais` (os testes): o repositório nasce com essas caixas, impressos e empresas, no lugar dos exemplos; o que não vier
+ *  fica vazio. */
+export function criarArquivoFisicoMemoria(quem: () => string, iniciais?: { caixas?: readonly af.Caixa[]; impressos?: readonly af.EnvelopeImpresso[]; empresas?: readonly af.EmpresaDoArquivo[] }): RepoArquivoFisico {
   const l = listaDeCaixas();
-  const garantir = () => { if (!l.estado().carregada) l.definir({ carregada: true, erro: '', lista: exemplos(), lendo: false }); };
+  const garantir = () => { if (!l.estado().carregada) l.definir({ carregada: true, erro: '', lista: iniciais ? [...(iniciais.caixas || [])] : exemplos(), lendo: false }); };
+  // quem grava também carrega antes: senão a primeira leitura passaria por cima do que foi gravado
+  const garantirImpressos = () => {
+    garantir();
+    if (l.impressos().carregada) return;
+    // como no banco, só os que ainda não foram arquivados
+    const lista = iniciais ? (iniciais.impressos || []).filter(x => !x.arquivadoEm) : impressosDeExemplo(l.estado().lista);
+    l.definirImpressos({ carregada: true, erro: '', lendo: false, lista });
+  };
   return {
     exemplos: true,
+    empresasDeExemplo: iniciais ? iniciais.empresas || [] : EMPRESAS_DE_EXEMPLO,
     caixas() { garantir(); return l.estado(); },
     async carregar() { garantir(); return l.estado(); },
     recarregar() { /* nos exemplos, nada muda por fora */ },
@@ -232,20 +252,16 @@ export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico
       return '';
     },
     async excluir(id) {
+      garantir();
       const p = problemaParaExcluir(l.achar(id));
       if (p) return p;
       l.tirar(id);
       return '';
     },
-    impressos() {
-      garantir();
-      if (!l.impressos().carregada) {
-        l.definirImpressos({ carregada: true, erro: '', lendo: false, lista: impressosDeExemplo(l.estado().lista) });
-      }
-      return l.impressos();
-    },
-    async registrarImpressos(lista) { l.porImpressos(lista); return ''; },
+    impressos() { garantirImpressos(); return l.impressos(); },
+    async registrarImpressos(lista) { garantirImpressos(); l.porImpressos(lista); return ''; },
     async confirmarArquivamento(id, caixa, quem, agora) {
+      garantirImpressos();
       const x = l.achaImpresso(id);
       if (x) l.porImpressos([af.arquivarImpresso(x, caixa, quem, agora)]);
       return '';

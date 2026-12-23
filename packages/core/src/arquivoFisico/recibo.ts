@@ -1,15 +1,16 @@
-// O recibo de entrega ao cliente: o papel que o escritório imprime quando devolve as caixas cujo prazo de guarda venceu
+// O recibo de entrega ao cliente: o papel que o escritório imprime quando entrega as caixas cujo prazo de guarda venceu
 // (paraDevolver e devolverAoCliente, em caixas.ts). Um recibo por empresa, em duas vias. A4 em pé, @page com margem 0 (o
 // navegador não imprime data nem endereço no canto) e o conteúdo com o espaço próprio de MARGEM_MM. O recibo curto leva
 // as duas vias na mesma folha, cortada no meio; o comprido começa cada via numa folha nova. A logo vem pronta (o SVG) e o
 // nome do escritório vem de quem chama.
+import { dataValida } from '../financeiro';
 import { codigoDaCaixa, mesesDaCaixa, type Caixa } from './caixas';
 
 // O TEXTO DO RECIBO: rascunho, ainda vai ser aprovado pelo dono do escritório. Todas as frases ficam aqui.
-const TITULO = 'Recibo de devolução de documentos';
+const TITULO = 'Recibo de entrega de documentos';
 /** {escritorio}: o nome do escritório */
 const TEXTO_DO_RECEBIMENTO = 'Recebi de {escritorio} os documentos relacionados abaixo, que estavam sob a guarda do escritório.';
-const TEXTO_DA_GUARDA = 'A partir desta data a guarda destes documentos fica com a empresa.';
+const TEXTO_DA_GUARDA = 'A partir desta data a guarda destes documentos fica com o cliente.';
 const COLUNAS = ['Caixa', 'Tipo', 'Ano', 'Meses', 'Observações'] as const;
 const TOTAL_DE_UMA = 'Total: 1 caixa';
 /** {n}: quantas caixas */
@@ -47,12 +48,6 @@ const LINHAS_DO_TOPO_E_DO_FECHO = 15;
 const LETRAS_NAS_OBSERVACOES = 38;
 const LETRAS_NOS_MESES = 24;
 
-/** O dia existe no calendário (31 de fevereiro não). A mesma conta do caixas.ts, que não a exporta. */
-function dataExiste(iso: string): boolean {
-  const t = Date.parse(iso + 'T00:00:00Z');
-  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso;
-}
-
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -60,7 +55,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
  *  o zero. Sem data que valha, fica o espaço para escrever à mão. */
 function dataPorExtenso(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m || !dataExiste(iso)) return '____ de ______________ de ______';
+  if (!m || !dataValida(iso)) return '____ de ______________ de ______';
   const dia = Number(m[3]);
   return (dia === 1 ? '1º' : String(dia)) + ' de ' + MESES[Number(m[2]) - 1] + ' de ' + m[1];
 }
