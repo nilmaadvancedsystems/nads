@@ -2893,6 +2893,67 @@ def editar_debito(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
 
 
+def trocar_varios(h):
+    """Troca uma conta em vários lançamentos do banco, UM POR UM, na mesma consulta (23/12/2026, a 429, o empréstimo do Posto JM da 33507
+    para a 33521, o Vitor: "faz essa alteração lançamento por lançamento"; e "ele tá indo e voltando demais"). A consulta é a do banco
+    (CONTA), que nunca muda. Cada item traz a data, o valor, o lado (debito ou credito), a conta de hoje e a nova: abre só a linha em que
+    tudo bate, troca só essa conta, confere data, valor, banco e o nome da conta nova, e grava. O que não achar fica para o relatório;
+    qualquer coisa estranha fecha sem gravar e para."""
+    lista = LANC.get('itens') or []
+    feitos, falhas = 0, []
+    prazo_maior()
+    for i, it in enumerate(lista):
+        lado = 'debito' if it.get('debito') else 'credito'
+        nova, antes, vl, data = it[lado], it[lado + 'Antes'], sem_milhar(it['valor']), it['data']
+        oque = data + ' ' + it['valor'] + ' (' + ('D ' if lado == 'debito' else 'C ') + antes + ')'
+        passo('item ' + str(i + 1) + ' de ' + str(len(lista)) + ': ' + oque + ' → ' + nova)
+
+        def serve(fx, conta):
+            v = _lido(fx)
+            quer = {'data': data, 'valor': vl, 'debito': CONTA, 'credito': CONTA}
+            quer[lado] = conta
+            return v == quer
+        esperar_contabil_livre('o próximo lançamento', 60)
+        pesquisar(h, it.get('pesquisa') or it['valor'])
+        f = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque, 25)
+        if not f:
+            falhas.append(oque + ': não achei')
+            diag(falhas[-1])
+            continue
+
+        def desistir(motivo):
+            contar_tela(f, 'o lançamento quando desisti')
+            fechar_sem_gravar(f)
+            falhar(oque + ': ' + motivo + ' (fechei sem gravar; antes deste, ' + str(feitos) + ' de ' + str(len(lista)) + ' gravados)')
+        if eh_multiplo(f):
+            desistir('é um lançamento múltiplo')
+        esperar_foco_assentar()
+        dx, dy = lugar(f, lado)
+        erro = digitar_na_caixa(f, caixa_em(f, dx, dy), nova, 'conta ' + ('devedora' if lado == 'debito' else 'credora'))
+        if erro:
+            desistir(erro)
+        nome_conta, limite = '', time.time() + 6
+        while time.time() < limite:
+            nome_conta = valor(caixa_em(f, 292, dy) or f)
+            if nome_conta and not nome_conta.isdigit() and (not NOME_TEM or norm(NOME_TEM) in norm(nome_conta)):
+                break
+            time.sleep(.4)
+        if not nome_conta or nome_conta.isdigit():
+            desistir('o Alterdata não mostrou o nome da conta ' + nova)
+        if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
+            desistir('a conta ' + nova + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
+        if not serve(f, nova):
+            desistir('a tela não ficou como pedi (' + json.dumps(_lido(f), ensure_ascii=False) + ')')
+        gravar_agora(f, desistir)
+        atualizar_depois_de_gravar(h)
+        feitos += 1
+        passo('gravado ' + str(feitos) + ': ' + oque + ' → ' + nova)
+    limpar_pesquisa(h, obrigatorio=False)
+    if not feitos:
+        falhar('não troquei nenhum: ' + ' | '.join(falhas[:5]))
+    fim(ok=True, consultado=True, alterado=True, trocados=feitos, falhas=falhas)
+
+
 def editar_data(h):
     """Troca SÓ a data de lançamentos (08/12/2026, o Vitor, na 66: "corrige no alterdata alterando as datas dos lançamentos para a do
     banco"). Cada item tem a pesquisa (o nome no histórico), a data de hoje no razão, o valor, o débito, o crédito e a data nova. Só mexe
@@ -3343,9 +3404,18 @@ def editar_lancamento(h, ja_aberto=None):
     passo('gravando (crédito ' + cred_novo + ' ' + nome_conta + ')')
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
-    limite = time.time() + 30
+    limite, de_novo = time.time() + 30, time.time() + 6
     while time.time() < limite:
         time.sleep(.6)
+        # o clique que não pegou (23/12/2026, a 429, o PIX de 894,00: a janela ficou aberta, sem aviso nenhum): acha o Gravar de novo e
+        # clica outra vez, uma vez só, como o gravar_agora
+        if de_novo and time.time() > de_novo and not mensagens() and win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
+            de_novo = None
+            g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+            if g:
+                passo('gravando (de novo)')
+                clique('Gravar')
+                mouse.click(coords=meio(g))
         for m in mensagens():
             t = texto_copiado(m) or texto_da_mensagem(m)
             diag('depois do Gravar, o Contábil disse: ' + t)
@@ -3648,6 +3718,17 @@ try:
     if aberto and LANC.get('acao') == 'editar' and LANC.get('itens') is None and lancamento_do_editar(aberto):
         passo('o lançamento pedido já está aberto: troco nele mesmo')
         editar_lancamento(None, aberto)
+    if aberto and LANC.get('acao') == 'trocarVarios':
+        v_ab = _lido(aberto)
+        for it in LANC.get('itens') or []:
+            ld = 'debito' if it.get('debito') else 'credito'
+            outro = 'credito' if ld == 'debito' else 'debito'
+            if (v_ab['data'], v_ab['valor'], v_ab[outro]) == (it['data'], sem_milhar(it['valor']), CONTA) and v_ab[ld] in (it[ld], it[ld + 'Antes']):
+                diag('o lançamento de ' + it['data'] + ' ' + it['valor'] + ' ficou aberto de antes: fecho sem gravar e faço do zero')
+                fechar_sem_gravar(aberto)
+                time.sleep(1)
+                aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+                break
     if aberto:
         falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
@@ -3672,6 +3753,8 @@ try:
         editar_lancamento(form)
     if LANC.get('acao') == 'editarData':
         editar_data(form)
+    if LANC.get('acao') == 'trocarVarios':
+        trocar_varios(form)
     if LANC.get('acao') == 'inserir':
         inserir_lancamento(form)
     if LANC.get('acao') == 'editarValor':
