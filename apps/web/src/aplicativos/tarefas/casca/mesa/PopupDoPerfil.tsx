@@ -73,7 +73,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
       </button>
       {aberto && (
         <div className={'perfil-popup' + (comStatus && meu.uid ? ' cartao' : '')} role="dialog" aria-label="Conta">
-          {/* no estilo do Discord (23/12/2026, o dono): a faixa, a foto grande por cima dela com o selo do status, e o nome */}
+          {/* a foto com o selo do status, e o nome ao lado (23/12/2026, o dono: "tira esse banner vermelho") */}
           <header className="perfil-popup-topo">
             <span className="gh-avatar perfil-popup-foto" aria-hidden="true">{foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
               {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}

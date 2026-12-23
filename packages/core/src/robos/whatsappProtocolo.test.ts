@@ -255,6 +255,9 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(A.msDeExpediente(br('2026-12-21T17:50:00'), br('2026-12-22T07:50:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-18T17:20:00'), br('2026-12-21T07:50:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-26T09:00:00'), br('2026-12-27T18:00:00'))).toBe(0);
+    // o almoço (10h50 às 13h10) não conta; na véspera de Natal não há
+    expect(A.msDeExpediente(br('2026-12-21T10:40:00'), br('2026-12-21T13:20:00'))).toBe(20 * 60000);
+    expect(A.msDeExpediente(br('2026-12-24T10:40:00'), br('2026-12-24T13:20:00'))).toBe(20 * 60000);
     const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000123', 'fiscal', ['u1'], new Date(br('2026-12-21T09:00:00'))), { uid: 'u1', nome: 'Nilma' }, new Date(br('2026-12-21T09:01:00')));
     // passado às 17h50: às 18h10 ainda não (só 10 min de expediente); no dia seguinte às 7h50, sim
     const fila = P.atendimentoEncaminhado(aceito, 'contabil', ['u2', 'u3'], new Date(br('2026-12-21T17:50:00')), 'Nilma', { nota: 'x', porUid: 'u1' });

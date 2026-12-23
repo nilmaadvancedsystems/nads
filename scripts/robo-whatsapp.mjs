@@ -51,7 +51,7 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappEsperaDaIa.ts') + ';',
   // o status da equipe: férias, folga, em reunião (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappStatus.ts') + ';',
-  'export { ausenciaDe } from ' + caminho('packages/core/src/usuarios/regras/status.ts') + ';',
+  'export { ausenciaDe, lerStatus } from ' + caminho('packages/core/src/usuarios/regras/status.ts') + ';',
   // o que cada pessoa vê na conversa (10/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)

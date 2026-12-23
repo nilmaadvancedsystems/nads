@@ -2775,8 +2775,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
           const n = x.sock.mandadas.length;
           igual('nos 30 minutos, nada: nem ao toque, nem ao texto, nem ao menu, nem o "irei chamar de novo"', [await x.toca(documento, 'Extratos'), await x.diz('oi'), await x.diz('menu'), n], [[], [], [], n]);
           igual('mas a mensagem fica na conversa', x.doc().mensagens.slice(-1)[0].texto, 'menu');
-          Z.statusParaOTeste({ uc: { status: 'reuniao', em: new Date(Date.now()).toISOString() }, [dono]: { status: 'reuniao', em: new Date(Date.now()).toISOString() } });
-          igual('nem o aviso de reunião da equipe sai no bloqueio', await x.diz('alguém aí?'), []);
+          Z.statusParaOTeste(Object.fromEntries(['uc', 'u1', dono].map(u => [u, { agora: { tipo: 'ausente', ate: new Date(Date.now() + 3600000).toISOString() } }])));
+          igual('nem o aviso de ausente da equipe sai no bloqueio', await x.diz('alguém aí?'), []);
           Z.statusParaOTeste({});
           mais += 25 * 60000;
           m = await x.diz('oi, voltei');
@@ -3107,7 +3107,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('simulação com a IA chamando a equipe: nada gravado no banco e nada mandado', [novos, sock.mandadas.length], [[], 0]);
   }
 
-  // ---------- o status da equipe (23/12/2026): férias, folga e em reunião ----------
+  // ---------- o status da equipe (23/12/2026): férias, folga e ausente ----------
   {
     const dia = n => new Date(Date.now() - 3 * 3600000 + n * 86400000).toISOString().slice(0, 10);
     const ferias = cobre => ({ ausencia: { tipo: 'ferias', de: dia(-2), volta: dia(5), cobre } });
@@ -3147,11 +3147,42 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto(CLIENTE_FONE, 'ok, aguardo')); await pausa();
     verdade('na mensagem seguinte não avisa de novo', !/férias/.test(x.textos()));
 
-    // em reunião: continua com ele
-    x = await montar({ u1: { agora: { tipo: 'reuniao', ate: new Date(Date.now() + 3600000).toISOString() } } });
+    // ausente (um clique, sem hora para voltar): continua com ele
+    x = await montar({ u1: { agora: { tipo: 'ausente', ate: new Date(Date.parse(dia(0)) + 27 * 3600000).toISOString() } } });
     await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
-    igual('em reunião: o atendimento continua com ele', x.doc().atendimento.responsaveis, ['u1']);
-    verdade('e o cliente sabe a hora: ' + x.textos(), /\*Vitor\* está em reunião agora e deve voltar às \d+h/.test(x.textos()));
+    igual('ausente: o atendimento continua com ele', x.doc().atendimento.responsaveis, ['u1']);
+    verdade('e o cliente sabe: ' + x.textos(), x.textos().includes('*Vitor* está ausente agora') && !/almoço|reunião/.test(x.textos()));
+
+    // no almoço ninguém é chamado, e a espera só conta da volta (23/12/2026)
+    {
+      const relogio = Date.now, MIN = 60000;
+      try {
+        let agora = Date.UTC(2026, 11, 23, 14, 0);
+        Date.now = () => agora;
+        x = await montar({});
+        Z.statusParaOTeste({}, true);
+        await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
+        verdade('no almoço o cliente sabe a volta: ' + x.textos(), x.textos().includes('*Vitor* está ausente agora e volta às 13h10'));
+        const passa = async min => { agora += min * MIN; const n = x.sock.mandadas.length; await Z.rodarEsperas(agora); await pausa(); return x.sock.mandadas.length - n; };
+        const chamados = () => x.doc().atendimento.passos.filter(p => p.tipo === 'chamado').length;
+        igual('aos 3, aos 10 e aos 60 minutos, nada', [await passa(3), await passa(7), await passa(50), chamados()], [0, 0, 0, 0]);
+        igual('13h09, ainda nada', await passa(69), 0);
+        igual('de volta, chama uma vez', [await passa(4), chamados()], [1, 1]);
+      } finally { Date.now = relogio; Z.statusParaOTeste({}); }
+    }
+
+    // quem encerra entra de férias em até 3 dias: o cliente já fica sabendo
+    for (const [n, tipo, quer] of [[3, 'ferias', true], [4, 'ferias', false], [2, 'folga', false]]) {
+      x = await montar({});
+      x.db._docs.set('usuarios/u1', Object.assign({}, x.db._docs.get('usuarios/u1'), { roles: ['staff', 'contabil'] }));
+      await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
+      const conversa = W.idDaConversa(CLIENTE_FONE), quem = { conversa, criadoPor: 'Vitor', criadoPorUid: 'u1' };
+      await Z.atenderAcao(Object.assign({ acao: 'aceitar' }, quem));
+      Z.statusParaOTeste({ u1: { ausencia: { tipo, de: dia(n), volta: dia(n + 20), cobre: '' } } });
+      x.sock.mandadas.length = 0;
+      await Z.atenderAcao(Object.assign({ acao: 'encerrar' }, quem)); await pausa();
+      igual('encerrou com ' + tipo + ' em ' + n + ' dias: ' + x.textos(), [/foi encerrado/.test(x.textos()), /\*Vitor\*.*férias/.test(x.textos())], [true, quer]);
+    }
 
     // nas 4 h de quem respondeu, o cliente pede quem está de férias
     x = await montar({ u1: ferias('u2') });

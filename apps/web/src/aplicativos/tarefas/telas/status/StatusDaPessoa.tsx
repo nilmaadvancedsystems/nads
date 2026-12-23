@@ -1,5 +1,5 @@
 // O status da equipe (23/12/2026). BolinhaDoStatus: a cor na foto. MeuStatus: no popup da foto, logo abaixo do nome, a pessoa
-// troca o dela. FormDoStatus: férias, folga ou afastado (de quando até quando e quem cobre), no popup e na janela de Usuários.
+// troca o dela. FormDoStatus: férias ou folga (de quando até quando e quem cobre), no popup e na janela de Usuários.
 import { usuarios } from '@nads/core';
 import { BotaoAcao, Icone } from '@nads/ui';
 import { useState } from 'react';
@@ -43,7 +43,7 @@ function CamposDaAusencia({ vm, fechar, travado }: { vm: VmStatus; fechar?: () =
       <label>Volta ao trabalho em
         <input className="pessoal-select" type="date" min={a.de} value={a.volta} onChange={e => mudar({ volta: e.target.value })} />
       </label>
-      <p className="status-dica">A Sona avisa o cliente e passa a conversa para quem cobre.{a.tipo === 'afastado' && ' O motivo do afastamento não é dito a ele.'}</p>
+      <p className="status-dica">A Sona avisa o cliente e passa a conversa para quem cobre.</p>
       {erro && <p className="status-erro" role="alert">{erro}</p>}
       {!travado && (
         <div className="status-botoes">
@@ -69,50 +69,25 @@ export function FormDoStatus({ uid, travado }: { uid: string; travado?: boolean 
   );
 }
 
-/** o que cada um faz, embaixo do nome na lista */
-const EXPLICA: Partial<Record<usuarios.TipoDeStatus, string>> = {
-  reuniao: 'A Sona avisa que a resposta demora um pouco.',
-  almoco: 'Entra sozinho das 11h às 13h.',
-};
-
-/** No popup da foto. */
+/** No popup da foto: um clique no Disponível deixa Ausente, e outro volta (23/12/2026); embaixo, as férias e a folga. */
 export function MeuStatus({ vm }: { vm: VmStatus }) {
-  const [aberto, setAberto] = useState(false);
-  const [ausencia, setAusencia] = useState(false);
-  const escolher = async (f: () => Promise<boolean>) => { if (await f()) setAberto(false); };
-  const opcao = (tipo: usuarios.TipoDeStatus, f: () => Promise<boolean>) => (
-    <button key={tipo} type="button" className="status-item" aria-pressed={vm.status.tipo === tipo} disabled={vm.salvando} onClick={() => void escolher(f)}>
-      <span className={'status-bolinha st-' + tipo} aria-hidden="true" />
-      <span className="status-item-texto"><b>{usuarios.ROTULO_DO_STATUS[tipo]}</b>{EXPLICA[tipo] && <small>{EXPLICA[tipo]}</small>}</span>
-      {vm.status.tipo === tipo && <Icone nome="check" />}
-    </button>
-  );
-  const comHora = !!vm.ate && !vm.status.fora;
+  const [marcando, setMarcando] = useState(false);
+  const { status } = vm, troca = status.tipo === 'disponivel' ? 'Ausente' : 'Disponível';
   return (
     <section className="status-meu" aria-label="Meu status">
-      <div className="status-meu-topo">
-        <button type="button" className="status-item" aria-expanded={aberto} onClick={() => { setAberto(!aberto); setAusencia(false); }}>
-          {aberto ? <span className="status-item-texto"><b>Meu status</b></span> : <>
-            <BolinhaDoStatus status={vm.status} />
-            <span className="status-item-texto"><b>{vm.status.rotulo}</b>{vm.status.quando && !comHora && <small>{vm.status.quando}</small>}</span>
-          </>}
-          <Icone nome="chevronRight" className="status-seta" />
-        </button>
-        {comHora && !aberto && <label className="status-ate">até<input type="time" className="pessoal-select" defaultValue={vm.ate} key={vm.ate} aria-label="Volta às" onBlur={e => { if (e.target.value !== vm.ate) vm.mudarHora(e.target.value); }} /></label>}
-      </div>
-      {aberto && !ausencia && (
-        <div className="status-opcoes">
-          {opcao('disponivel', vm.disponivel)}
-          {usuarios.STATUS_DE_AGORA.map(t => opcao(t, () => vm.comecar(t)))}
-          <button type="button" className="status-item" onClick={() => setAusencia(true)}>
-            <span className="status-bolinha st-ferias" aria-hidden="true" />
-            <span className="status-item-texto"><b>Férias, folga ou afastado</b><small>Outra pessoa atende os seus clientes.</small></span>
-            <Icone nome="chevronRight" />
-          </button>
-        </div>
-      )}
-      {aberto && ausencia && <div className="status-opcoes"><CamposDaAusencia vm={vm} fechar={() => { setAusencia(false); setAberto(false); }} /></div>}
-      {!aberto && vm.marcada && <p className="status-dica status-marcado">{resumo(vm.marcada, vm.nomeDe)}</p>}
+      {/* de férias, o clique não volta sozinho: abre a ausência, para tirar ou mudar */}
+      <button type="button" className="status-item" disabled={vm.salvando} title={status.fora ? 'Mudar ou tirar' : 'Clique para ficar ' + troca}
+        onClick={() => (status.fora ? setMarcando(true) : void (status.tipo === 'disponivel' ? vm.ausente() : vm.disponivel()))}>
+        <BolinhaDoStatus status={status} />
+        <span className="status-item-texto"><b>{status.rotulo}</b></span>
+        {status.quando && <span className="status-quando">{status.quando}</span>}
+      </button>
+      <button type="button" className="status-item" aria-expanded={marcando} onClick={() => setMarcando(!marcando)}>
+        <Icone nome="calendar" />
+        <span className="status-item-texto"><b>Férias ou folga</b>{!marcando && vm.marcada && <small>{resumo(vm.marcada, vm.nomeDe)}</small>}</span>
+        <Icone nome="chevronRight" className="status-seta" />
+      </button>
+      {marcando && <div className="status-opcoes"><CamposDaAusencia vm={vm} fechar={() => setMarcando(false)} /></div>}
     </section>
   );
 }

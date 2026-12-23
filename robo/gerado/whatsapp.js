@@ -4669,6 +4669,71 @@ function conteudoDoEspecial(e) {
 }
 
 //#endregion
+//#region packages/core/src/usuarios/regras/status.ts
+const TIPOS_DE_AUSENCIA = ["ferias", "folga"];
+const HORA_DO_ALMOCO = {
+	de: 650,
+	ate: 790
+};
+const AVISA_AS_FERIAS_DIAS = 3;
+const DIA = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const ehDia = (v) => typeof v === "string" && DIA.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+const objeto = (v) => v && typeof v === "object" ? v : {};
+function lerStatus(d) {
+	const a = objeto(objeto(d).agora), f = objeto(objeto(d).ausencia);
+	return {
+		agora: (a.tipo === "disponivel" || a.tipo === "ausente") && !isNaN(Date.parse(String(a.ate))) ? {
+			tipo: a.tipo,
+			ate: String(a.ate)
+		} : null,
+		ausencia: TIPOS_DE_AUSENCIA.includes(f.tipo) && ehDia(f.de) ? {
+			tipo: f.tipo,
+			de: f.de,
+			volta: ehDia(f.volta) ? f.volta : "",
+			cobre: typeof f.cobre === "string" ? f.cobre : ""
+		} : null
+	};
+}
+const diaDe = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10);
+const diaCurto = (iso) => iso.slice(8) + "/" + iso.slice(5, 7);
+function horaCurtaDe(iso) {
+	const [h, m] = (/* @__PURE__ */ new Date(Date.parse(iso) - 108e5)).toISOString().slice(11, 16).split(":");
+	return Number(h) + "h" + (m === "00" ? "" : m);
+}
+function ausenciaDe(d, agora) {
+	const a = lerStatus(d).ausencia, hoje = diaDe(agora);
+	return a && a.de <= hoje && (!a.volta || hoje < a.volta) ? a : null;
+}
+function ausenciaMarcada(d, agora) {
+	const a = lerStatus(d).ausencia;
+	return a && a.de > diaDe(agora) ? a : null;
+}
+function feriasChegando(d, agora) {
+	const a = ausenciaMarcada(d, agora);
+	return a && a.tipo === "ferias" && Date.parse(a.de) - Date.parse(diaDe(agora)) <= 3 * 864e5 ? a : null;
+}
+const temAlmoco = (dia) => ![0, 6].includes(new Date(dia).getUTCDay()) && !ehFeriado(dia, "municipal") && feriadoDoDia(dia)?.tipo !== "meio-expediente";
+function fimDoAlmoco(agora) {
+	const local = /* @__PURE__ */ new Date(agora - 108e5), dia = diaDe(agora), minuto = local.getUTCHours() * 60 + local.getUTCMinutes();
+	if (minuto < HORA_DO_ALMOCO.de || minuto >= HORA_DO_ALMOCO.ate) return "";
+	if (!temAlmoco(dia)) return "";
+	return new Date(Date.parse(dia) + (HORA_DO_ALMOCO.ate + 180) * 6e4).toISOString();
+}
+const fimDoDia = (agora) => new Date(Date.parse(diaDe(agora)) + 972e5).toISOString();
+function deAgora(d, agora, sozinho = true) {
+	const t = lerStatus(d).agora, ate = sozinho ? fimDoAlmoco(agora) : "";
+	if (t && Date.parse(t.ate) > agora) return t.tipo === "disponivel" ? null : {
+		tipo: "ausente",
+		ate: t.ate === fimDoDia(agora) ? ate : t.ate
+	};
+	return ate ? {
+		tipo: "ausente",
+		ate
+	} : null;
+}
+const noAlmoco = (d, agora, sozinho = true) => sozinho && !!fimDoAlmoco(agora) && !!deAgora(d, agora);
+
+//#endregion
 //#region packages/core/src/robos/whatsappPrazoDoAceite.ts
 const PRAZO_DO_ACEITE_MS = 18e5;
 const DIA_MS = 864e5;
@@ -4680,7 +4745,9 @@ function msDeExpediente(desde, ate) {
 		const h = expedienteDoDia(dia);
 		if (!h) continue;
 		const inicio = dia + minutosDe(h.inicio) * 6e4 + BRASILIA_MS, fim = dia + minutosDe(h.fim) * 6e4 + BRASILIA_MS;
-		total += Math.max(0, Math.min(fim, ate) - Math.max(inicio, desde));
+		const dentro = (de, a) => Math.max(0, Math.min(a, ate) - Math.max(de, desde));
+		const almoco = temAlmoco(new Date(dia).toISOString().slice(0, 10)) ? dentro(dia + HORA_DO_ALMOCO.de * 6e4 + BRASILIA_MS, dia + HORA_DO_ALMOCO.ate * 6e4 + BRASILIA_MS) : 0;
+		total += dentro(inicio, fim) - almoco;
 	}
 	return total;
 }
@@ -6524,66 +6591,6 @@ function esperaAIaAte(c) {
 }
 
 //#endregion
-//#region packages/core/src/usuarios/regras/status.ts
-const STATUS_DE_AGORA = ["reuniao", "almoco"];
-const TIPOS_DE_AUSENCIA = [
-	"ferias",
-	"folga",
-	"afastado"
-];
-const HORA_DO_ALMOCO = {
-	de: 11,
-	ate: 13
-};
-const DIA = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const ehDia = (v) => typeof v === "string" && DIA.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
-const objeto = (v) => v && typeof v === "object" ? v : {};
-function lerStatus(d) {
-	const a = objeto(objeto(d).agora), f = objeto(objeto(d).ausencia);
-	return {
-		agora: (a.tipo === "disponivel" || STATUS_DE_AGORA.includes(a.tipo)) && !isNaN(Date.parse(String(a.ate))) ? {
-			tipo: a.tipo,
-			ate: String(a.ate)
-		} : null,
-		ausencia: TIPOS_DE_AUSENCIA.includes(f.tipo) && ehDia(f.de) ? {
-			tipo: f.tipo,
-			de: f.de,
-			volta: ehDia(f.volta) ? f.volta : "",
-			cobre: typeof f.cobre === "string" ? f.cobre : ""
-		} : null
-	};
-}
-const diaDe = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10);
-const diaCurto = (iso) => iso.slice(8) + "/" + iso.slice(5, 7);
-function horaCurtaDe(iso) {
-	const [h, m] = (/* @__PURE__ */ new Date(Date.parse(iso) - 108e5)).toISOString().slice(11, 16).split(":");
-	return Number(h) + "h" + (m === "00" ? "" : m);
-}
-function ausenciaDe(d, agora) {
-	const a = lerStatus(d).ausencia, hoje = diaDe(agora);
-	return a && a.de <= hoje && (!a.volta || hoje < a.volta) ? a : null;
-}
-function fimDoAlmoco(agora) {
-	const local = /* @__PURE__ */ new Date(agora - 108e5), dia = diaDe(agora);
-	if (local.getUTCHours() < HORA_DO_ALMOCO.de || local.getUTCHours() >= HORA_DO_ALMOCO.ate) return "";
-	if ([0, 6].includes(local.getUTCDay()) || ehFeriado(dia, "municipal") || feriadoDoDia(dia)?.tipo === "meio-expediente") return "";
-	return dia + "T" + (HORA_DO_ALMOCO.ate + 3) + ":00:00.000Z";
-}
-function deAgora(d, agora, sozinho = true) {
-	const t = lerStatus(d).agora;
-	if (t && Date.parse(t.ate) > agora) return t.tipo === "disponivel" ? null : {
-		tipo: t.tipo,
-		ate: t.ate
-	};
-	if (!sozinho || t && t.tipo === "almoco" && diaDe(Date.parse(t.ate)) === diaDe(agora)) return null;
-	const ate = fimDoAlmoco(agora);
-	return ate ? {
-		tipo: "almoco",
-		ate
-	} : null;
-}
-
-//#endregion
 //#region packages/core/src/robos/whatsappStatus.ts
 const ativa = (p) => p.ativo !== false && !!p.nome;
 const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
@@ -6617,15 +6624,16 @@ function trocarAusentes(equipe, uids, setor, status, agora) {
 	const diretor = presentes.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [...uids];
 }
+const todosNoAlmoco = (uids, status, agora, sozinho = true) => uids.length > 0 && uids.every((u) => noAlmoco(status[u], agora, sozinho));
+const GUARDADO = ", seu pedido já está guardado aqui";
 const doisNomes = (n) => n.map((x) => "*" + x + "*").join(" e ");
 function fraseDaAusencia(nome, a) {
-	const oque = a.tipo === "ferias" ? "está de férias" : a.tipo === "folga" ? "está de folga" : "não está no escritório no momento";
-	return "*" + nome + "* " + oque + (a.volta ? " e volta dia " + diaCurto(a.volta) : "") + ".";
+	return "*" + nome + "* está de " + (a.tipo === "ferias" ? "férias" : "folga") + (a.volta ? " e volta dia " + diaCurto(a.volta) : "") + ".";
 }
 function avisoDoStatus(d) {
-	if (!d.pedidos.length || d.pedidos.length > 2) return null;
 	const nome = (uid) => String(d.equipe.find((p) => p.uid === uid)?.nome || "");
-	const fora = d.pedidos.every((u) => estaFora(d.status, u, d.agora)) ? d.pedidos.find((u) => nome(u)) : void 0;
+	const poucos = d.pedidos.length > 0 && d.pedidos.length <= 2;
+	const fora = poucos && d.pedidos.every((u) => estaFora(d.status, u, d.agora)) ? d.pedidos.find((u) => nome(u)) : void 0;
 	if (fora) {
 		const a = ausenciaDe(d.status[fora], d.agora);
 		const curto = fraseDaAusencia(nome(fora), a);
@@ -6643,18 +6651,31 @@ function avisoDoStatus(d) {
 			completo: curto + " " + quem
 		};
 	}
+	if (d.finais.length > 1 && todosNoAlmoco(d.finais, d.status, d.agora, d.almocoSozinho)) {
+		const ate = deAgora(d.status[d.finais[0]], d.agora)?.ate || "", curto = "A equipe está ausente agora" + (ate ? " e volta às " + horaCurtaDe(ate) : "");
+		return {
+			chave: [
+				"equipe",
+				"ausente",
+				ate
+			].join("|"),
+			curto,
+			completo: curto + GUARDADO
+		};
+	}
+	if (!poucos) return null;
 	const uid = d.finais.length === 1 ? d.finais[0] : "";
 	const t = uid && d.pedidos.includes(uid) ? deAgora(d.status[uid], d.agora, d.almocoSozinho) : null;
 	if (!t || !nome(uid)) return null;
-	const curto = "*" + nome(uid) + "* está " + (t.tipo === "almoco" ? "no almoço" : "em reunião") + " agora e deve voltar às " + horaCurtaDe(t.ate) + ".";
+	const curto = "*" + nome(uid) + "* está ausente agora" + (t.ate ? " e volta às " + horaCurtaDe(t.ate) : "");
 	return {
 		chave: [
 			uid,
 			t.tipo,
-			t.ate
+			t.ate || new Date(d.agora).toISOString().slice(0, 10)
 		].join("|"),
 		curto,
-		completo: curto + " Sua mensagem já ficou aqui, e a resposta vem assim que der."
+		completo: curto + GUARDADO
 	};
 }
 const palavras = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2);
@@ -6668,6 +6689,22 @@ function statusDosCitados(texto, equipe, status, agora, almocoSozinho = true) {
 		agora,
 		almocoSozinho
 	})?.curto.replace(/\*/g, "") || "").filter(Boolean);
+}
+const FRASES_DAS_FERIAS_CHEGANDO = [
+	"Só para você já saber, {nome} entra de férias dia {de} e volta dia {volta}, nesse período {quem} te atende por aqui 😊",
+	"Ah, deixa eu te avisar, {nome} vai estar de férias a partir do dia {de} e volta dia {volta}, enquanto isso {quem} cuida de você por aqui",
+	"Aproveitando, {nome} entra de férias dia {de}, com volta no dia {volta}, se precisar é só chamar que {quem} te atende 😊",
+	"Um aviso rapidinho, no dia {de} {nome} entra de férias e volta dia {volta}, nesse tempo {quem} fica com você"
+];
+function avisoDasFerias(nome, status, agora, cobre = "", voz = vozDaSona()) {
+	const a = feriasChegando(status, agora);
+	if (!a || !nome) return "";
+	return dizer(voz, FRASES_DAS_FERIAS_CHEGANDO, {
+		nome: "*" + nome + "*",
+		de: diaCurto(a.de),
+		volta: diaCurto(a.volta),
+		quem: cobre ? "*" + cobre + "*" : "a equipe"
+	});
 }
 
 //#endregion
@@ -11471,6 +11508,7 @@ exports.FAMILIAS = FAMILIAS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
+exports.FRASES_DAS_FERIAS_CHEGANDO = FRASES_DAS_FERIAS_CHEGANDO;
 exports.FRASES_DA_EMOCAO = FRASES_DA_EMOCAO;
 exports.FRASES_DA_FILA = FRASES_DA_FILA;
 exports.FRASES_DA_NOTA_ANOTADA = FRASES_DA_NOTA_ANOTADA;
@@ -11636,6 +11674,7 @@ exports.avisoDaEmocao = avisoDaEmocao;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
 exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
+exports.avisoDasFerias = avisoDasFerias;
 exports.avisoDoChipQueVoltou = avisoDoChipQueVoltou;
 exports.avisoDoStatus = avisoDoStatus;
 exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
@@ -11739,6 +11778,7 @@ exports.lerRedirecionada = lerRedirecionada;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.lerSaber = lerSaber;
+exports.lerStatus = lerStatus;
 exports.lerTransbordo = lerTransbordo;
 exports.lerVotoRecebido = lerVotoRecebido;
 exports.linhaComChaves = linhaComChaves;
@@ -11892,6 +11932,7 @@ exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
+exports.todosNoAlmoco = todosNoAlmoco;
 exports.todosOcupados = todosOcupados;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.transferenciaMuda = transferenciaMuda;

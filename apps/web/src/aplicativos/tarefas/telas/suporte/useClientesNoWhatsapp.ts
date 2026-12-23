@@ -3,7 +3,7 @@
 // que esperam esta pessoa (sempre ao vivo, para o aviso), as recentes (só com a aba aberta) e a conversa aberta: o texto, os
 // arquivos, o áudio, citar, reagir, editar, apagar, encaminhar, o contato e a busca. Tudo sai pelo chip do robô; quem responde é
 // do core (robos/whatsappParaAPessoa.ts). Fixar e arquivar são de cada um, neste navegador.
-import { empresas as empresasDoCore, robos } from '@nads/core';
+import { empresas as empresasDoCore, robos, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
@@ -434,7 +434,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const agoraMs = Date.now();
   const semResposta = (c: robos.ConversaNaTela) => !!robos.esperaDe(c, agoraMs);
   const doSetor = (c: robos.ConversaNaTela, setor: string) => c.atendimento?.status === 'aberto' && c.atendimento.setor === setor;
-  const pedidos = todas.filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
+  // no almoço o pedido não aparece na tela: na volta (ou clicando em Disponível), sim (23/12/2026)
+  const pedidos = usuarios.noAlmoco(acesso.status()[meuUid], agoraMs) ? [] : todas.filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
     /** o setor e quem cuida do protocolo aberto ("Contábil · Felipe"), para o selo na lista */
     setor: c.atendimento?.status === 'aberto' ? robos.nomeDoAtendimento(c.atendimento, nomeDe) : '',
