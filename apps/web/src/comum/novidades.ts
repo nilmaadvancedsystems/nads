@@ -249,7 +249,7 @@ export const NOVIDADES = {
   'sieg-multa-juros': { desde: '22/12/2026', aprovada: true },
   /** o status da equipe (23/12/2026: "preciso trabalhar em status para lidar com a questão de férias e afins no nads"): em reunião,
    *  almoço, férias, folga e afastado, na foto de perfil e em Usuários; a Sona avisa o cliente e passa a conversa a quem cobre */
-  'status-da-equipe': { desde: '23/12/2026', aprovada: false },
+  'status-da-equipe': { desde: '23/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

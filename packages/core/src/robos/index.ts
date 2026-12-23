@@ -10,6 +10,7 @@ export * from './whatsappEspecial';
 export * from './whatsappProtocolo';
 export * from './whatsappRepasse';
 export * from './whatsappEsperaDoAceite';
+export * from './whatsappTrocaDeEscolha';
 export * from './whatsappPrazoDoAceite';
 export * from './whatsappVisao';
 export * from './whatsappStatus';

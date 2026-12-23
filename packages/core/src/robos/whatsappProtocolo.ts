@@ -41,7 +41,8 @@ export const MAX_ATENDIMENTOS_ANTIGOS = 20;
 /** o documento do contador (config/whatsappProtocolo): um por ano */
 export const CONTADOR_DO_PROTOCOLO = 'whatsappProtocolo';
 
-export type MotivoDoEncerramento = 'equipe' | 'sem-resposta';
+/** 'troca' (23/12/2026) = o cliente preferiu outra pessoa: este se encerra e abre outro */
+export type MotivoDoEncerramento = 'equipe' | 'sem-resposta' | 'troca';
 /**
  * Como terminou (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar"): sem o
  * campo, concluído (os de antes também); 'nao-concluido' leva o motivo só para a equipe e não pergunta a nota.
@@ -228,7 +229,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),
     ...(palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
-    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
+    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' || a.motivo === 'troca' ? { motivo: a.motivo } : {}),
     ...(a.resultado === 'nao-concluido' ? {
       resultado: 'nao-concluido' as const, ...(ehPorQue(a.porQue) ? { porQue: a.porQue } : {}),
       ...(texto(a.explicacao) ? { explicacao: texto(a.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE) } : {}),
@@ -515,7 +516,7 @@ export interface ProtocoloNoHistorico {
   aceitoEm: string;
   encerradoEm: string;
   /** 'concluido', 'nao-concluido' ou 'sem-resposta'; '' = aberto */
-  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta';
+  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta' | 'troca';
   /** o motivo do sem concluir, como a equipe lê ('' nos outros) */
   porQue: string;
   /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
@@ -543,14 +544,14 @@ export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProt
     .filter(a => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo))
     .map(a => {
       const porQue = porQueParaAEquipe(a);
-      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : 'Concluído';
+      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : a.motivo === 'troca' ? 'O cliente preferiu outra pessoa' : 'Concluído';
       const notas = a.passos.filter(p => !!p.nota && (p.tipo === 'encaminhado' || p.tipo === 'devolvido')).map(p => ({ em: p.em, por: autor(p.por), texto: p.nota || '', devolvido: p.tipo === 'devolvido' }));
       // a nota ainda presa no alto que não chegou aos passos (os primeiros, antes do passo levar a nota)
       if (a.passagem && !notas.some(n => n.texto === a.passagem?.nota)) notas.push({ em: a.passagem.em, por: autor(a.passagem.por), texto: a.passagem.nota, devolvido: !!a.passagem.devolvido });
       return {
         protocolo: a.protocolo, setor: a.setor, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm,
         aceitoEm: a.passos.find(p => p.tipo === 'aceito')?.em || a.aceitoPor?.em || '', encerradoEm: a.encerradoEm || '',
-        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : 'concluido', porQue,
+        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : a.motivo === 'troca' ? 'troca' : 'concluido', porQue,
         situacao, pedido: a.pedido || [], disse: a.disse || '', notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
       };
     });
@@ -592,7 +593,7 @@ export function numerosDosAtendimentos(lista: readonly ProtocoloNoHistorico[]): 
     avaliados: notas.length,
     media: notas.length ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10 : 0,
     minutosAteAceitar: mediana(so(lista.filter(p => p.aceitoEm).map(p => minutos(p.abertoEm, p.aceitoEm)))),
-    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta').map(p => minutos(p.abertoEm, p.encerradoEm)))),
+    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta' && p.fim !== 'troca').map(p => minutos(p.abertoEm, p.encerradoEm)))),
     passados: lista.filter(p => p.notas.length > 0).length,
   };
 }

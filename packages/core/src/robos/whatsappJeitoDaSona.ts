@@ -37,6 +37,12 @@ export function dizer(voz: Voz, frases: readonly string[], trocas: Record<string
 export const ultimasDitas = (antes: readonly string[] | undefined, novas: readonly (string | undefined)[]): string[] =>
   [...(antes || []), ...novas.filter((x): x is string => !!x)].slice(-MENSAGENS_SEM_REPETIR);
 
+/**
+ * Sem o ponto no fim da mensagem (23/12/2026, o Vitor: "não fica colocando ponto no final de cada frase"): "Que bom. 😊" → "Que bom 😊".
+ * Só na mensagem de uma linha; as reticências e o ponto do meio ficam.
+ */
+export const semPontoFinal = (t: string): string => (/\n/.test(t.trim()) ? t : t.replace(/(^|[^.])\.(\s*(?:\p{Extended_Pictographic}(?:\u{FE0F}|\p{Emoji_Modifier})*\s*)*)$/u, '$1$2'));
+
 /** O que há de errado numa frase pronta da Sona ('' = nada): vírgula e ponto final, sem setor, cadastro nem promessa. */
 export function errosDaFrase(f: string): string {
   const erros: [RegExp, string][] = [
@@ -49,5 +55,6 @@ export function errosDaFrase(f: string): string {
 /** O mesmo jeito, para a IA que atende quem tem cadastro (vai na pergunta; curto, há limite de tamanho). */
 export const JEITO_QUE_O_VITOR_ENSINOU = [
   '- Não repita a mesma palavra de confirmação ("Certinho", "Perfeito", "Combinado", "Claro", "Obrigada") nem a mesma frase em 4 mensagens seguidas: olhe a CONVERSA e varie.',
+  '- Seja direta: uma ideia por mensagem, sem explicar o que já ficou claro, e sem ponto no final da mensagem.',
   '- No texto corrido, prefira vírgula e ponto final. Evite exclamação, aspas e dois-pontos.',
 ];

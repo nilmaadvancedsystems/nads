@@ -21,7 +21,7 @@ describe('o cliente esperando quem foi chamado', () => {
     expect([E.todosOcupados(['u1'], [aceito]), E.todosOcupados(['u1', 'u2'], [aceito]), E.todosOcupados(['u1'], [aberto]), E.todosOcupados([], [aceito])]).toEqual([true, false, false, false]);
   });
   it('as respostas, tocadas ou escritas', () => {
-    for (const t of [E.EU_AGUARDO, E.AGUARDO_A_EQUIPE, 'sim', 'Pode ser', 'ok, aguardo', 'não, é só com ela']) expect(E.respostaDaEspera(t), t).toBe('aguarda');
+    for (const t of [E.euAguardo('Vitor', 'masculino'), E.euAguardo('Clara', 'feminino'), E.euAguardo('Luiz'), E.AGUARDO_A_EQUIPE, 'sim', 'Pode ser', 'ok, aguardo', 'não, é só com ela']) expect(E.respostaDaEspera(t), t).toBe('aguarda');
     for (const t of [E.ME_ENCAMINHA, E.NAO_POSSO_AGORA, 'não', 'não consigo esperar', 'pode ser qualquer pessoa', 'estou com pressa']) expect(E.respostaDaEspera(t), t).toBe('encaminha');
     for (const t of ['preciso também do balanço de 2025', '👍', '']) expect(E.respostaDaEspera(t), t).toBeNull();
   });
@@ -29,9 +29,9 @@ describe('o cliente esperando quem foi chamado', () => {
     const listas = [E.FRASES_DE_CHAMAR_DE_NOVO, E.FRASES_DA_FILA, E.FRASES_DE_QUEM_AGUARDA, E.FRASES_DE_QUEM_AGUARDA_NA_FILA, E.FRASES_DE_ENCAMINHAR, E.FRASES_SEM_OUTRA_PESSOA, E.FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE];
     for (const nome of ['Vitor', '']) for (let s = 0; s < 1; s += 0.1) {
       const ditas = [...listas.map(l => E.fraseDaEspera(l, nome, vozDaSona(s))), ...[true, false].map(f => E.enqueteDaEspera({ nome }, f, vozDaSona(s)).pergunta)];
-      for (const t of ditas) { expect(errosDaFrase(t), t).toBe(''); expect(t).toMatch(/^\*?\p{Lu}/u); expect(t).not.toMatch(/\b(ele|ela|chamado|ocupado)\b/i); }
+      for (const t of ditas) { expect(errosDaFrase(t), t).toBe(''); expect(t).toMatch(/^\*?\p{Lu}/u); expect(t).not.toMatch(/\.$/); expect(t).not.toMatch(/\b(ele|ela|chamado|ocupado)\b/i); }
     }
-    expect(E.fraseDaEspera(E.FRASES_DE_CHAMAR_DE_NOVO, 'Vitor')).toBe('Hmmm, irei chamar *Vitor* novamente.');
+    expect(E.fraseDaEspera(E.FRASES_DE_CHAMAR_DE_NOVO, 'Vitor')).toBe('Hmmm, irei chamar *Vitor* novamente');
     expect(E.enqueteDaEspera({ nome: 'Vitor' }, false).pergunta).toBe('Parece que Vitor não está disponível agora, consegue aguardar mais 5 minutos?');
   });
   it('chamar de novo toca na tela, aparece para a equipe e não mexe no prazo do aceite', () => {

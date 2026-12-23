@@ -75,7 +75,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   it('depois de passar, silêncio por um dia; no dia seguinte a pergunta volta', () => {
     const passou = { avisoEm: AGORA, semCadastro: 'passou' as const };
     expect(passoSemCadastro(passou, 'alguém?', AGORA + 3600000, EQUIPE)).toBeNull();
-    expect(passoSemCadastro(passou, 'queria falar com o Vitor', AGORA + 3600000, EQUIPE)).toBeNull();
+    expect(passoSemCadastro(passou, 'queria falar com o Vitor', AGORA + 3600000, EQUIPE)).toMatchObject({ alvo: null, guardar: { semCadastro: 'passou', mudou: 1, querTrocar: { nome: 'Vitor' } } });
     expect(passoSemCadastro(passou, 'oi', AGORA + PERGUNTA_VALE_MS + 1, EQUIPE)?.guardar.semCadastro).toBe('cumprimentou');
     // a pergunta sem resposta também vence: a mensagem do dia seguinte não é tratada como resposta
     expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, 'bom dia', AGORA + PERGUNTA_VALE_MS + 1, EQUIPE)).toMatchObject({ responder: SAUDACAO, guardar: { semCadastro: 'cumprimentou' } });
@@ -232,10 +232,10 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
     expect(passoSemCadastro(escolhendo, BALANCETE, AGORA + 1000, EQUIPE, { voto: BALANCETE })).toMatchObject({ responder: 'Sem problema, então vamos falar de balancete, balanço e extratos.', escolher: 'contabil' });
     expect(passoSemCadastro(escolhendo, GUIAS, AGORA + 1000, EQUIPE, { voto: GUIAS })).toBeNull();
   });
-  it('mudou de pessoa: passa para a nova enquanto ninguém respondeu; o mesmo voto, ou alguém já respondeu, nada', () => {
+  it('mudou de pessoa: pergunta o que quer falar com a nova enquanto ninguém respondeu; o mesmo voto, ou alguém já respondeu, nada', () => {
     const g: GuardadoSemCadastro = { ...vota(escolhendo, 'Bia')!.guardar, pessoa: { uid: 'bia', em: AGORA + 1000 } };
     expect(vota(g, 'Bia', AGORA + 5000)).toBeNull();
-    expect(vota(g, 'Ana', AGORA + 5000)?.alvo?.uids).toEqual(['ana']);
+    expect(vota(g, 'Ana', AGORA + 5000)).toMatchObject({ alvo: null, guardar: { quem: g.quem, mudou: 1, querTrocar: { nome: 'Ana' } } });
     expect(vota({ ...g, pessoa: { uid: 'bia', em: AGORA + 4000 } }, 'Ana', AGORA + 5000)).toBeNull();
   });
   it('a ameaça no meio da escolha não espera a enquete', () => {
