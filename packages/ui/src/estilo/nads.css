@@ -13098,12 +13098,18 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .status-bolinha.st-ausente{background:#f0b232;-webkit-mask:radial-gradient(circle at 26% 26%,transparent 43%,#000 46%);mask:radial-gradient(circle at 26% 26%,transparent 43%,#000 46%);}
 .status-bolinha:is(.st-ferias,.st-folga){background:none;border:3px solid #80848e;}
 /* o selo na foto: o recorte em volta é da cor do fundo, por fora (a lua e o anel não podem perder a forma) */
-.perfil-popup-botao > .status-bolinha,.perfil-popup-foto > .status-bolinha,.usuarios-avatar > .status-bolinha{position:absolute;right:-2px;bottom:-2px;}
-.perfil-popup-botao,.perfil-popup-foto,.usuarios-avatar{--selo-fundo:var(--surface);}
-.perfil-popup-botao{--selo-fundo:var(--header-bg,var(--surface));}
-.perfil-popup-botao > .status-bolinha,.usuarios-avatar > .status-bolinha{box-shadow:0 0 0 3px var(--selo-fundo);}
-:is(.perfil-popup-botao,.usuarios-avatar) > .status-bolinha:is(.st-ferias,.st-folga){background:var(--selo-fundo);}
-:is(.perfil-popup-botao,.usuarios-avatar) > .status-bolinha.st-ausente{-webkit-mask:none;mask:none;background:radial-gradient(circle at 26% 26%,var(--selo-fundo) 43%,#f0b232 46%);}
+/* no topo, a bolinha é um botão por cima da foto, com 24px para acertar o clique */
+.perfil-com-status{position:relative;display:flex;}
+.status-atalho{position:absolute;right:-8px;bottom:-8px;z-index:1;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;}
+.status-atalho > .status-bolinha{transition:transform .12s;}
+.status-atalho:hover > .status-bolinha{transform:scale(1.25);}
+.status-atalho:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.perfil-popup-foto > .status-bolinha,.usuarios-avatar > .status-bolinha{position:absolute;right:-2px;bottom:-2px;}
+.perfil-popup-foto,.usuarios-avatar{--selo-fundo:var(--surface);}
+.status-atalho{--selo-fundo:var(--header-bg,var(--surface));}
+.status-atalho > .status-bolinha,.usuarios-avatar > .status-bolinha{box-shadow:0 0 0 3px var(--selo-fundo);}
+:is(.status-atalho,.usuarios-avatar) > .status-bolinha:is(.st-ferias,.st-folga){background:var(--selo-fundo);}
+:is(.status-atalho,.usuarios-avatar) > .status-bolinha.st-ausente{-webkit-mask:none;mask:none;background:radial-gradient(circle at 26% 26%,var(--selo-fundo) 43%,#f0b232 46%);}
 .perfil-popup.cartao{width:min(340px,calc(100vw - 24px));overflow-y:auto;}
 .cartao .perfil-popup-topo{flex:none;align-items:center;gap:14px;padding:16px;border-bottom:0;}
 .cartao .perfil-popup-topo b{font-size:20px;line-height:1.2;font-weight:700;}
@@ -13119,10 +13125,11 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .cartao:has(.status-opcoes) .perfil-popup-corpo{display:none;}
 .status-meu{display:flex;flex-direction:column;}
 .status-item{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.status-no-nome{display:flex;align-items:center;gap:8px;align-self:flex-start;margin:2px 0 0 -8px;padding:4px 8px;border:0;border-radius:4px;background:none;color:var(--ink);font:inherit;cursor:pointer;}
+.status-no-nome:hover{background:var(--hover-bg);}
+.status-no-nome:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .status-item:hover{background:var(--hover-bg);}
 .status-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-/* a bolinha (12px) no mesmo eixo dos ícones (16px) */
-.status-item > .status-bolinha{margin:0 2px;}
 .status-item > svg{flex:none;width:16px;height:16px;color:var(--ink-muted);}
 .status-item-texto{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3;}
 .status-item-texto b{font-weight:500;}

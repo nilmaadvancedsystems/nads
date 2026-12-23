@@ -9,7 +9,7 @@ import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
 import { ContadorDaCaixa } from '../../telas/inicio/ContadorDaCaixa';
 import { pararDePiscar, pedirPermissao, piscarAba, tocar } from './alertaDaMesa';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
-import { BolinhaDoStatus, MeuStatus } from '../../telas/status/StatusDaPessoa';
+import { AtalhoDoStatus, BolinhaDoStatus, MeuStatus } from '../../telas/status/StatusDaPessoa';
 import { useMeuStatus } from '../../telas/status/useStatus';
 import { useNotificacoesPendentes } from './useNotificacoesPendentes';
 
@@ -57,6 +57,11 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
     else pararDePiscar('notificacoes');
   }, [noSino]);
   useEffect(() => () => pararDePiscar('notificacoes'), []);
+  const fotoGrande = (
+    <span className="gh-avatar perfil-popup-foto" aria-hidden="true">{foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
+      {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}
+    </span>
+  );
   return (
     <div ref={caixa} className={'perfil-popup-lugar' + (maior ? ' maior' : '')}>
       {daCaixa && <ContadorDaCaixa contar={setNaCaixa} />}
@@ -65,22 +70,18 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
         <Icone nome="sino" />
         {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>
+      <span className="perfil-com-status">
       <button type="button" className={'gh-avatar perfil-popup-botao' + (aberto ? ' ativo' : '')} aria-haspopup="dialog" aria-expanded={aberto}
         title={nome + (comStatus && meu.uid ? ' · ' + meu.status.rotulo : ' · notificações')}
         onClick={() => mudarPopupDoPerfil(!aberto)}>
         {foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
-        {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}
       </button>
+      {comStatus && meu.uid && <AtalhoDoStatus vm={meu} abrir={() => mudarPopupDoPerfil(true)} />}
+      </span>
       {aberto && (
         <div className={'perfil-popup' + (comStatus && meu.uid ? ' cartao' : '')} role="dialog" aria-label="Conta">
-          {/* a foto com o selo do status, e o nome ao lado (23/12/2026, o dono: "tira esse banner vermelho") */}
-          <header className="perfil-popup-topo">
-            <span className="gh-avatar perfil-popup-foto" aria-hidden="true">{foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
-              {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}
-            </span>
-            <div><b>{nome}</b></div>
-          </header>
-          {comStatus && meu.uid && <MeuStatus vm={meu} />}
+          {/* a foto com o selo; ao lado, o nome e o status embaixo dele (23/12/2026, o dono: "tira esse banner vermelho") */}
+          {comStatus && meu.uid ? <MeuStatus vm={meu} nome={nome} foto={fotoGrande} /> : <header className="perfil-popup-topo">{fotoGrande}<div><b>{nome}</b></div></header>}
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
           {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}
           {comHoje && <div className="perfil-popup-corpo"><NotificacoesDeHoje /></div>}

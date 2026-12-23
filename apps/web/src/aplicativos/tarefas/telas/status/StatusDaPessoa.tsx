@@ -2,11 +2,22 @@
 // troca o dela. FormDoStatus: férias ou folga (de quando até quando e quem cobre), no popup e na janela de Usuários.
 import { usuarios } from '@nads/core';
 import { BotaoAcao, Icone } from '@nads/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useStatus, type VmStatus } from './useStatus';
 
 export function BolinhaDoStatus({ status }: { status: usuarios.StatusDaPessoa }) {
   return <span className={'status-bolinha st-' + status.tipo} aria-hidden="true" />;
+}
+
+const DICA = (s: usuarios.StatusDaPessoa) => (s.fora ? 'Mudar ou tirar' : 'Clique para ficar ' + (s.tipo === 'disponivel' ? 'Ausente' : 'Disponível'));
+
+/** A bolinha no canto da foto, no topo do nads: um clique troca sem abrir o popup (23/12/2026, o dono). De férias, abre. */
+export function AtalhoDoStatus({ vm, abrir }: { vm: VmStatus; abrir: () => void }) {
+  const { status } = vm;
+  return (
+    <button type="button" className="status-atalho" disabled={vm.salvando} title={status.rotulo + ' · ' + DICA(status)} aria-label={status.rotulo + '. ' + DICA(status)}
+      onClick={() => (status.fora ? abrir() : void vm.alternar())}><BolinhaDoStatus status={status} /></button>
+  );
 }
 
 const resumo = (a: usuarios.Ausencia, nomeDe: (u: string) => string) => usuarios.ROTULO_DO_STATUS[a.tipo] + ' de ' + usuarios.diaCurto(a.de)
@@ -69,25 +80,32 @@ export function FormDoStatus({ uid, travado }: { uid: string; travado?: boolean 
   );
 }
 
-/** No popup da foto: um clique no Disponível deixa Ausente, e outro volta (23/12/2026); embaixo, as férias e a folga. */
-export function MeuStatus({ vm }: { vm: VmStatus }) {
+/** No popup da foto: o status embaixo do nome (um clique no Disponível deixa Ausente, e outro volta), e depois as férias e a
+ *  folga (23/12/2026). `foto`: a foto com o selo, que é do popup. */
+export function MeuStatus({ vm, nome, foto }: { vm: VmStatus; nome: string; foto: ReactNode }) {
   const [marcando, setMarcando] = useState(false);
-  const { status } = vm, troca = status.tipo === 'disponivel' ? 'Ausente' : 'Disponível';
+  const { status } = vm;
   return (
-    <section className="status-meu" aria-label="Meu status">
-      {/* de férias, o clique não volta sozinho: abre a ausência, para tirar ou mudar */}
-      <button type="button" className="status-item" disabled={vm.salvando} title={status.fora ? 'Mudar ou tirar' : 'Clique para ficar ' + troca}
-        onClick={() => (status.fora ? setMarcando(true) : void (status.tipo === 'disponivel' ? vm.ausente() : vm.disponivel()))}>
-        <BolinhaDoStatus status={status} />
-        <span className="status-item-texto"><b>{status.rotulo}</b></span>
-        {status.quando && <span className="status-quando">{status.quando}</span>}
-      </button>
-      <button type="button" className="status-item" aria-expanded={marcando} onClick={() => setMarcando(!marcando)}>
-        <Icone nome="calendar" />
-        <span className="status-item-texto"><b>Férias ou folga</b>{!marcando && vm.marcada && <small>{resumo(vm.marcada, vm.nomeDe)}</small>}</span>
-        <Icone nome="chevronRight" className="status-seta" />
-      </button>
-      {marcando && <div className="status-opcoes"><CamposDaAusencia vm={vm} fechar={() => setMarcando(false)} /></div>}
-    </section>
+    <>
+      <header className="perfil-popup-topo">
+        {foto}
+        <div>
+          <b>{nome}</b>
+          {/* de férias, o clique não volta sozinho: abre a ausência, para tirar ou mudar */}
+          <button type="button" className="status-no-nome" disabled={vm.salvando} title={DICA(status)}
+            onClick={() => (status.fora ? setMarcando(true) : void vm.alternar())}>
+            <BolinhaDoStatus status={status} />{status.rotulo}{status.quando && <span className="status-quando">{status.quando}</span>}
+          </button>
+        </div>
+      </header>
+      <section className="status-meu" aria-label="Férias ou folga">
+        <button type="button" className="status-item" aria-expanded={marcando} onClick={() => setMarcando(!marcando)}>
+          <Icone nome="calendar" />
+          <span className="status-item-texto"><b>Férias ou folga</b>{!marcando && vm.marcada && <small>{resumo(vm.marcada, vm.nomeDe)}</small>}</span>
+          <Icone nome="chevronRight" className="status-seta" />
+        </button>
+        {marcando && <div className="status-opcoes"><CamposDaAusencia vm={vm} fechar={() => setMarcando(false)} /></div>}
+      </section>
+    </>
   );
 }
