@@ -1395,6 +1395,32 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'oi'));
       await pronto();
       igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => m.texto), ['oi', SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+      // 23/12/2026: o número de teste das chaves (no banco) reinicia para quem tem robô de PC; o contato salvo sem empresa
+      // recebe a pergunta e é encaminhado, como quem não tem cadastro
+      {
+        const M = '553877665544', idM = W.idDaConversa(M), outroPc = pcs.find(x => x.uid !== dono).uid;
+        const k = monta();
+        Z.prepararParaOTeste({ db: k.db, sockFalso: k.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true, numerosDeTeste: [M] }, pasta, contatosDoTeste: [{ numero: M, nome: 'Gustavo Santos', empresas: [] }] });
+        const m = () => k.db._docs.get('solicitacoesEmail/' + idM);
+        await Z.receber(texto(M, 'oi'));
+        await pronto();
+        igual('o contato salvo sem empresa: a Sona pergunta o assunto', k.sock.mandadas.map(x => x.text), [SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+        await Z.receber(texto(M, 'é sobre uma guia'));
+        await pronto();
+        igual('e encaminha para o setor do assunto', [k.sock.mandadas.length, m().esperaDe.slice().sort()], [4, ['u5', 'u6']]);
+        let nao = '';
+        await Z.atenderAcao({ acao: 'zerar', conversa: idM, criadoPorUid: 'u5' }).catch(e => { nao = e.message; });
+        igual('reiniciar o número de teste das chaves: quem não tem robô de PC não apaga', [nao, !!m()], ['só o dono do teste reinicia', true]);
+        await Z.atenderAcao({ acao: 'zerar', conversa: idM, criadoPorUid: outroPc });
+        igual('quem tem robô de PC reinicia: a conversa some', m(), undefined);
+        const antes = k.sock.mandadas.length;
+        await Z.receber(texto(M, 'oi'));
+        await pronto();
+        igual('e o "oi" seguinte é como o primeiro', k.sock.mandadas.slice(antes).map(x => x.text), [SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+        nao = '';
+        await Z.atenderAcao({ acao: 'zerar', conversa: W.idDaConversa(W.NUMERO_QUE_REINICIA), criadoPorUid: outroPc }).catch(e => { nao = e.message; });
+        igual('o celular do Vitor continua só dele', nao, 'só o dono do teste reinicia');
+      }
     }
     {
       // o celular de teste do Vitor (22/12/2026, "coloca o usuário Vitor Dias para chegar pra mim toda vez"): registrado como contato
@@ -1630,7 +1656,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     Z.trocarContatos([{ numero: N, nome: 'Fulano', empresas: [{ codigo: '801', nome: 'Dornas Havana Filial' }] }]);
     const antes = sock.mandadas.length;
     await Z.receber(texto(N, 'menu'));
-    igual('contato só com a empresa inativa: sem autoatendimento (como sem cadastro), nunca o menu de A', ultimas(antes), []);
+    igual('contato só com a empresa inativa: como sem cadastro (a pergunta do assunto, desde 23/12/2026), nunca o menu de A', ultimas(antes), [SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
   }
   {
     // o mesmo número nos outros caminhos (18/12/2026): o arquivo e o aviso do dia vão para a empresa do contato (B), não para A
