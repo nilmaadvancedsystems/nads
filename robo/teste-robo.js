@@ -663,6 +663,12 @@ igual('BNB: "Agência/Conta Corrente: 060 - SALINAS" não vira conta',
 igual('Itaú: agência e conta na mesma linha', cb.contasDoTexto('Itaú Unibanco\nagência: 1234 conta: 12345-6\nextrato'), [{ agencia: '1234', conta: '12345-6' }]);
 igual('Caixa: operação no meio', cb.contasDoTexto('CAIXA ECONÔMICA FEDERAL\nAgência: 1234 Operação: 003 Conta: 00012345-6'), [{ agencia: '1234', conta: '00012345-6' }]);
 igual('Nubank sem dois-pontos', cb.contasDoTexto('Nu Pagamentos\nAgência 0001 Conta 1234567-8'), [{ agencia: '0001', conta: '1234567-8' }]);
+const TOPO_NU = 'EMPRESA TESTE LTDA\n00.000.000/0001-00 0001CNPJ Agência Conta\n81234567-0\na01 DE SETEMBRO DE 2026 30 DE SETEMBRO DE 2026 \nVALORES EM R$\nSaldo final do período\nR$ 5,69\n';
+const PIX_NU = 'Movimentações\n02 SET 2026 \nTransferência recebida pelo Pix FULANO - 11.111.111/0001-11 - CC TESTE Agência:\n3144 Conta: 24999-0\n10,00';
+igual('Nubank PJ: a conta do cabeçalho, não a de quem fez o Pix', cb.contasDoTexto(TOPO_NU + PIX_NU), [{ agencia: '0001', conta: '81234567-0' }]);
+igual('Nubank PJ sem movimento', cb.contasDoTexto(TOPO_NU + 'Nenhuma movimentação realizada.'), [{ agencia: '0001', conta: '81234567-0' }]);
+igual('Nubank sem o cabeçalho legível: nada, nunca a do Pix', cb.contasDoTexto('EMPRESA TESTE LTDA\nVALORES EM R$\nSaldo inicial\n' + PIX_NU), []);
+igual('Nubank só com a agência 1', cb.contasNovas({}, [{ banco: 'nubank', agencia: '3144', conta: '24999-0' }, { banco: 'nubank', agencia: '0001', conta: '81234567-0' }, { banco: 'sicoob', agencia: '3144', conta: '24999-0' }]).map(c => c.banco + c.agencia), ['nubank0001', 'sicoob3144']);
 igual('conta antes da cooperativa', cb.contasDoTexto('SICREDI\nConta: 98765-4 Cooperativa: 0101'), [{ agencia: '0101', conta: '98765-4' }]);
 igual('agência e conta no miolo (PIX de outro) não contam',
   cb.contasDoTexto('SICREDI Extrato\n' + 'x'.repeat(2600) + ' AG 1234 CC 56789'), []);
