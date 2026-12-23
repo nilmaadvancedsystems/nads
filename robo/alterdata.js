@@ -317,7 +317,9 @@ function iniciarAlterdata(db, log) {
     if (r.fiscal && r.fiscal !== estadoFiscal) { log('Alterdata: o Fiscal deste ' + ONDE + ' está ' + (ESTADOS[r.fiscal] || r.fiscal)); estadoFiscal = r.fiscal; }
     const sinal = { ligado: true, maquinas: { [ONDE]: { contabil: estado, fiscal: estadoFiscal, login: loginParado, em: agora() } }, atualizadoEm: agora() };
     if (batidaDoEstado.vale(sinal)) await estadoDoc.set(sinal, { merge: true }).catch(() => batidaDoEstado.falhou());
-    if ((estado === 'login' || estado === 'fechado') && !comAlguem && podeMexer) void entrarSozinho(estado);
+    // no PC de uma pessoa (23/12/2026), não: com a credencial gravada, o robô reabriria o Contábil que ela fechou. Lá ele só abre
+    // quando há pedido, pelo WPHD (abrirPeloWphd)
+    if ((estado === 'login' || estado === 'fechado') && !comAlguem && podeMexer) { if (DONO_UID) void verCredencial(); else void entrarSozinho(estado); }
     return estado;
   }
 
@@ -334,6 +336,13 @@ function iniciarAlterdata(db, log) {
   // sem a credencial nesta máquina (o PC do Vitor): até esta hora, não olha de novo. Sem isto, com o Contábil fechado, cada verificação
   // religava o "entrando" e a fila nunca pegava pedido nenhum, nem o do Fiscal aberto (07/12/2026, Vitor: "pq ele ta cogestionado?")
   let semCredencialAte = 0;
+  /** O PC de uma pessoa: só diz no banco se a credencial do robô existe (não lê a senha, não abre nem digita nada); a cada 10 min. */
+  async function verCredencial() {
+    if (Date.now() - credencialVistaEm < 10 * 60 * 1000) return;
+    credencialVistaEm = Date.now();
+    const tem = await rodarPy(ROTEIRO_LOGIN, ['--tem'], 90 * 1000);
+    await estadoDoc.set({ maquinas: { [ONDE]: { credencial: /TEM:\s*sim/.test(tem.out) ? 'sim' : /TEM:\s*nao/.test(tem.out) ? 'nao' : 'erro' } } }, { merge: true }).catch(() => {});
+  }
   async function entrarSozinho(como) {
     if (entrando || loginParado || Date.now() < semCredencialAte) return;
     entrando = true;
@@ -380,27 +389,25 @@ function iniciarAlterdata(db, log) {
 
   // O Contábil fechado no PC de uma pessoa (09/12/2026): o mesmo caminho do "Abrir alguma aplicação" que o Vitor gravou
   // (alterdata_abrir.py: o botão Contábil do WPHD, que entra com a sessão do WPHD, sem senha; o "Ver depois" do Guia). No máximo
-  // uma vez a cada 3 min. Abriu na tela de login: não digita nada, a barra avisa e o pedido espera alguém entrar.
+  // uma vez a cada 3 min. 23/12/2026: o WPHD fechado abre antes, e a tela de login leva a credencial do Windows, uma tentativa; sem
+  // ela, ou recusada, a barra avisa e o pedido espera alguém entrar.
   let avisoContabil = null, abriuPeloWphdEm = 0;
   async function abrirPeloWphd(est) {
-    if (est === 'login') {
-      if (!avisoContabil) log('Alterdata: o Contábil está na tela de login; o robô não digita senha: espero você entrar');
-      avisoContabil = ['O Contábil pede login', 'Entre nele; o robô não digita senha'];
-      return est;
-    }
     if (Date.now() - abriuPeloWphdEm < 3 * 60 * 1000) return est;
     abriuPeloWphdEm = Date.now();
     // já tem um Contábil rodando (abrindo, ou minimizado sem janela à mostra): o abrir só traz de volta, não abre outro
-    log('Alterdata: o Contábil deste ' + ONDE + ' está fechado; abrindo pelo WPHD (sem senha)');
+    log('Alterdata: o Contábil deste ' + ONDE + (est === 'login' ? ' está na tela de login; entrando com a credencial' : ' está fechado; abrindo pelo WPHD'));
     painel.modulo('alterdata', 'Alterdata', false, 'abrindo o Contábil pelo WPHD');
-    const r = await rodarPy(ROTEIROS_OPCIONAIS.abrirPrograma, ['contabil'], 150 * 1000).finally(() => { fimDoRobo = Date.now(); });
+    // o WPHD fechado, o login dele e o do Contábil: até 8 min
+    const r = await rodarPy(ROTEIROS_OPCIONAIS.abrirPrograma, ['contabil'], 8 * 60 * 1000).finally(() => { fimDoRobo = Date.now(); });
     let res = { ok: false, erro: 'o roteiro de abrir parou sem resultado' };
     try { const m = r.out.match(/RESULTADO:\s*(\{.*\})/); if (m) res = JSON.parse(m[1]); } catch (_) { /* mal escrito */ }
     if (!res.ok) {
       log('Alterdata: não abri o Contábil pelo WPHD: ' + res.erro);
-      avisoContabil = /login/i.test(String(res.erro)) ? ['O Contábil pede login', 'Entre nele; o robô não digita senha']
+      const pedeLogin = res.login === true || /login/i.test(String(res.erro));
+      avisoContabil = pedeLogin ? ['O Alterdata pede login', /recusa/i.test(String(res.erro)) ? 'A senha guardada foi recusada; entre nele' : 'Entre nele ou grave a senha do robô']
         : ['Não abri o Contábil', String(res.erro || '').slice(0, 60)];
-      return /login/i.test(String(res.erro)) ? 'login' : est;
+      return pedeLogin ? 'login' : est;
     }
     log('Alterdata: abri o Contábil pelo WPHD (' + res.janela + ')');
     // recém-aberto: espera assentar (o pedido volta à vez depois do ASSENTAR_MS)
@@ -408,15 +415,16 @@ function iniciarAlterdata(db, log) {
   }
 
   // Três pedidos seguidos sem a janela abrir (a fila pede): fecha o Contábil (wcont.exe) e abre de novo pelo mesmo caminho do
-  // login do robô (entrarSozinho: abre o wcont e entra com a credencial do Gerenciador, sem senha aqui). Uma vez por sequência.
+  // login do robô (entrarSozinho: abre o wcont e entra com a credencial do Gerenciador, sem senha aqui); no PC, pelo WPHD
+  // (abrirPeloWphd). Uma vez por sequência.
   async function reabrirContabil() {
     if (!fs.existsSync(WCONT)) { log('Alterdata: não reabri o Contábil (falta ' + WCONT + ')'); return false; }
     log('Alterdata: fechando o Contábil deste ' + ONDE + ' para abrir de novo');
     await new Promise(resolve => execFile('taskkill', ['/im', 'wcont.exe', '/f', '/t'], { windowsHide: true, timeout: 30 * 1000 }, () => resolve()));
     await new Promise(r => setTimeout(r, 5000));
     abertoEm = 0; loginParado = ''; semCredencialAte = 0; okDesde = 0; avisouRodando = false;
-    // o estado dele agora é "fechado": o mesmo caminho do robô abre e entra (espera a tela de login até 3 min)
-    await entrarSozinho('fechado');
+    // o estado dele agora é "fechado": o mesmo caminho do robô abre e entra (espera a tela de login até 3 min); no PC, pelo WPHD
+    if (DONO_UID) { abriuPeloWphdEm = 0; await abrirPeloWphd('fechado'); } else await entrarSozinho('fechado');
     const novo = await verificar(true);
     log('Alterdata: depois de reabrir, o Contábil está ' + (ESTADOS[novo] || novo));
     return novo === 'ok';
@@ -497,7 +505,7 @@ function iniciarAlterdata(db, log) {
       // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
       const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'pagamentosReceita'].includes(ped.data().tipo);
       // o Contábil fechado no PC (09/12/2026, o Vitor: "sempre deixo o Alterdata aberto"; se não estiver, o robô abre outro Contábil e
-      // entra na empresa, sem digitar senha): abre pelo WPHD, como o Vitor faz; pedindo login, para e avisa na barra
+      // entra na empresa): abre pelo WPHD, como o Vitor faz; pedindo login, entra com a credencial do Windows ou avisa na barra
       if (DONO_UID && !doSci && !doFiscal && (est === 'fechado' || est === 'login')) est = await abrirPeloWphd(est);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
