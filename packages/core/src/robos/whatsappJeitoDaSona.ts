@@ -46,7 +46,7 @@ export const semPontoFinal = (t: string): string => (/\n/.test(t.trim()) ? t : t
 /** O que há de errado numa frase pronta da Sona ('' = nada): vírgula e ponto final, sem setor, cadastro nem promessa. */
 export function errosDaFrase(f: string): string {
   const erros: [RegExp, string][] = [
-    [/:/, 'dois-pontos'], [/["“”']/, 'aspas'], [/!/, 'exclamação (prefira vírgula e ponto)'], [/\b(setor|departamento|cadastro|sistema)\b/i, 'palavra de sistema'],
+    [/:/, 'dois-pontos'], [/["“”']/, 'aspas'], [/!/, 'exclamação (prefira vírgula e ponto)'], [/\b(setor|departamento|cadastro|sistema(?! (vai )?bloque))\b/i, 'palavra de sistema'],
     [/\bobrigado\b/i, 'a Sona é ela (obrigada)'], [/j[aá] avisei|te responde por aqui/i, '"já avisei a equipe"'], [/responda? menu|digite/i, 'comando de robô'], [/[{}]|undefined/, 'faltou preencher'],
   ];
   return erros.filter(([r]) => r.test(f)).map(([, e]) => e).join(', ');
