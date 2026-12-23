@@ -73,6 +73,9 @@ function bancoFalso(inicial) {
 const CABECALHO = '*Sona*\n\n';
 // a saudação, na 1ª mensagem com o nome; a pergunta, na 2ª (22/12/2026)
 const SAUDACAO = 'Olá, ' + W.saudacaoDoAtendimento(Date.now()).toLowerCase() + '!';
+// a saudação e a pergunta do assunto são sorteadas (23/12/2026): os testes comparam com a primeira de cada; m.dita = como saiu
+const DITAS = W.SAUDACOES.map(f => f.replace('{dia}', W.saudacaoDoAtendimento(Date.now()).toLowerCase()));
+const semSorteio = f => (DITAS.includes(f) ? SAUDACAO : W.PERGUNTAS_DO_ASSUNTO.reduce((x, q) => (x === q || x.startsWith(q + '\n') ? x.replace(q, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO) : x), f));
 function socketFalso(semWhatsapp) {
   const mandadas = [];
   return {
@@ -84,6 +87,8 @@ function socketFalso(semWhatsapp) {
     sendMessage: async (jid, conteudo) => {
       const m = { para: jid.split('@')[0], ...conteudo };
       for (const k of ['text', 'caption']) if (typeof m[k] === 'string') { m.comNome = m[k].startsWith(CABECALHO); m[k] = m[k].replace(CABECALHO, ''); }
+      m.dita = m.text; if (typeof m.text === 'string') m.text = semSorteio(m.text);
+      if (m.poll) m.poll = Object.assign({}, m.poll, { name: semSorteio(m.poll.name) });
       mandadas.push(m);
       return { key: { id: 'MSG' + mandadas.length } };
     },
@@ -1402,7 +1407,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('reiniciar: a conversa de teste some do nads', [tinha > 1, v()], [true, undefined]);
       await Z.receber(texto(W.NUMERO_QUE_REINICIA, 'oi'));
       await pronto();
-      igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => m.texto), ['oi', SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
+      igual('e o próximo "oi" é como o primeiro', v().mensagens.map(m => semSorteio(m.texto)), ['oi', SAUDACAO, W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]);
       // 23/12/2026: o número de teste das chaves (no banco) reinicia para quem tem robô de PC; o contato salvo sem empresa
       // recebe a pergunta e é encaminhado, como quem não tem cadastro
       {
@@ -2521,6 +2526,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const [e] = enquetesDe(x.sock);
       igual('sem cadastro: a saudação com o nome e, colada, a enquete dos assuntos', [x.sock.mandadas.map(m => [m.text, m.comNome]), e && e.poll.name, e && e.poll.values.length],
         [[[SAUDACAO, true], [undefined, undefined]], W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 5]);
+      verdade('a saudação que saiu é uma das 10, com o "tudo bem"', DITAS.includes(x.sock.mandadas[0].dita));
+      const ate = x.sock.mandadas.length;
+      await Z.receber(texto(N, 'Tudo bem, e você?'));
+      await pausa();
+      verdade('ele responde ao "tudo bem": ela conversa, sem passar para a equipe', x.sock.mandadas.length === ate + 2 && /por aqui|também/i.test(x.sock.mandadas[ate].text) && x.sock.mandadas.splice(ate).length === 2);
       await Z.receber(votar(e, ['Outro assunto']));
       await pausa();
       await Z.receber(votar(e, ['Impostos, guias e notas fiscais']));

@@ -5344,7 +5344,33 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 const PERGUNTA_VALE_MS = 864e5;
 const FALOU_COM_A_EQUIPE_MS = 6048e5;
 const REPETIR_DEPOIS_DE_MS = 12e4;
-const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = "Tudo bem? Qual assunto gostaria de tratar?";
+const sorteada = (frases, sorteio) => frases[Math.min(frases.length - 1, Math.floor(Math.max(0, sorteio) * frases.length))];
+const PERGUNTAS_DO_ASSUNTO = [
+	"Qual assunto gostaria de tratar?",
+	"Sobre qual assunto você gostaria de falar?",
+	"Me conta, qual assunto você quer tratar?",
+	"Em que posso te ajudar hoje?",
+	"Qual assunto te trouxe aqui hoje?",
+	"Me diz, como posso te ajudar?",
+	"Sobre o que vamos conversar hoje?",
+	"O que você precisa hoje?",
+	"Qual desses assuntos você gostaria de tratar?",
+	"Com qual assunto posso te ajudar?"
+];
+const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
+const SAUDACOES = [
+	"Olá, {dia}! Tudo bem com você?",
+	"Oi, {dia}, tudo bem com você?",
+	"Olá, {dia}, como você está?",
+	"Oi, {dia}, tudo bem por aí?",
+	"Olá, {dia}, que bom falar com você. Tudo bem?",
+	"Oi, {dia}, como vai você?",
+	"Olá, {dia}, espero que esteja tudo bem com você. 😊",
+	"Olá, {dia}, tudo bem com você? 😊",
+	"Oi, {dia}, que bom ter você por aqui. Tudo bem?",
+	"Olá, {dia}, tudo certinho com você?"
+];
+const saudacao = (agora, sorteio) => sorteada(SAUDACOES, sorteio).replace("{dia}", saudacaoDoAtendimento(agora).toLowerCase());
 const ola = (agora) => "Olá, " + saudacaoDoAtendimento(agora).toLowerCase() + "!";
 const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e extratos";
 const ASSUNTOS = [
@@ -5362,6 +5388,24 @@ const ENQUETE_DO_ASSUNTO = {
 		digita: rotulo
 	}))
 };
+const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|muito)? ?(bem|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
+const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
+const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao (estou |to |tou |vou )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor)( (e voce|e vc|obrigad[oa]))?$/;
+const BEM = [
+	"Que bom. 😊",
+	"Que bom, fico feliz. 😊",
+	"Que ótimo. 😊"
+];
+const BEM_E_EU = [
+	"Tudo ótimo por aqui, obrigada por perguntar. 😊",
+	"Tudo bem também, obrigada. 😊",
+	"Por aqui tudo certinho, obrigada por perguntar. 😊"
+];
+const ESCOLHA = [
+	"Quando quiser, é só escolher o assunto ali em cima.",
+	"Pode escolher o assunto ali em cima, ou me escrever o que você precisa.",
+	"Me conta, qual daqueles assuntos você precisa?"
+];
 const FRASES_DO_REFORCO = [
 	"Certinho! Vamos falar de {assunto}.",
 	"Perfeito! Vamos falar de {assunto}. 😊",
@@ -5481,8 +5525,11 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		...mais
 	});
 	const perguntar = {
-		responder: ola(agora),
-		enquete: ENQUETE_DO_ASSUNTO,
+		responder: saudacao(agora, sorteio),
+		enquete: {
+			...ENQUETE_DO_ASSUNTO,
+			pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio * 10 % 1)
+		},
 		alvo: null,
 		guardar: guardar("perguntou")
 	};
@@ -5580,6 +5627,18 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 				setor: outro,
 				disse
 			})
+		};
+	}
+	if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
+		const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
+		if (vaiBem || NAO_VAI_BEM.test(dito)) return {
+			responder: vaiBem ? sorteada(E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM, sorteio) : "Poxa, espero que melhore logo. Vou te ajudar no que eu puder.",
+			depois: sorteada(ESCOLHA, sorteio * 10 % 1),
+			alvo: null,
+			guardar: {
+				...guardar("perguntou"),
+				assunto: g.assunto || ""
+			}
 		};
 	}
 	const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < 6048e5;
@@ -10594,6 +10653,7 @@ exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
 exports.PERGUNTAS_DA_PESSOA = PERGUNTAS_DA_PESSOA;
+exports.PERGUNTAS_DO_ASSUNTO = PERGUNTAS_DO_ASSUNTO;
 exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
 exports.PERGUNTA_DA_PESSOA = PERGUNTA_DA_PESSOA;
 exports.PERGUNTA_VALE_MS = PERGUNTA_VALE_MS;
@@ -10612,6 +10672,7 @@ exports.RESPOSTA_MAX_MS = RESPOSTA_MAX_MS;
 exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
 exports.SABER_INICIAL = SABER_INICIAL;
+exports.SAUDACOES = SAUDACOES;
 exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
