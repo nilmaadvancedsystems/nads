@@ -1930,6 +1930,9 @@ td.cad-acoes .menu-seta{display:none;}
 }
 .cad-sugestoes .card-head{display:flex;align-items:center;justify-content:space-between;}
 .cad-sugestoes .hint{margin:0 0 8px;}
+.cad-sugestoes-acoes{display:flex;align-items:center;gap:8px;}
+.cad-sugestoes .cad-excluir{color:var(--ink-muted);}
+.cad-sugestoes .cad-excluir:hover:not(:disabled){color:var(--destructive);}
 .cad-sugestoes-lista{list-style:none;margin:0;padding:0;}
 .cad-sugestoes-lista li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border-muted, var(--border));}
 .cad-sugestoes-lista li:first-child{border-top:none;}
