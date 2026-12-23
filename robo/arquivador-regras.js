@@ -3826,7 +3826,7 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
   // (25/11/2026, decisão do dono: a NF de venda entre duas clientes "nas duas empresas") a DANFE/DACTE com o emitente (o CNPJ da chave) e o destinatário clientes: na
   // emitente, com a cópia no destinatário (montarNotaPdf: EMITIDOS numa, RECEBIDOS na outra), como o XML entre duas clientes (23/10/2026)
   if (candidatos.length === 2 && /^(NF-e|CT-e) PDF$/.test(regra.tipo) && campos && campos.chave && String(campos.chave).length === 44) {
-    const emit = clientesDoDoc(String(campos.chave).slice(6, 20), cad).filter(x => candidatos.includes(x));
+    const emit = clientesDoDoc(String(campos.chave).slice(6, 20), cad).concat(emitenteDaAvulsa(campos.chave, entrada.nome, bruto, cad)).filter(x => candidatos.includes(x));
     if (emit.length === 1) { const outra = candidatos.find(x => x !== emit[0]); ev.push('nota entre clientes: o emitente ' + emit[0] + ' e o destinatário ' + outra + ', na pasta das duas (decisão do dono, 25/11/2026)'); return { cliente: emit[0], conf: 0.95, como: 'doc', outraDaNota: outra }; }
   }
   if (candidatos.length > 1 && sub && candidatos.includes(sub.codigo)) { ev.push('CNPJ do documento e ' + sub.como); return { cliente: sub.codigo, conf: 0.93, como: 'doc' }; }
@@ -4993,7 +4993,7 @@ function documentoRural(entrada, u, bruto, ctx, ev, porHash) {
     const num = (/NFA-E\s*\n\s*(\d{3}\.\d{3}\.\d{3})/.exec(u) || [])[1];
     if (!d0 || !num) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, cliente: cli, evidencias: ev.concat('o número ou a data da NFA-e não foram lidos') });
     const lado = ordem === 0 ? 'EMITIDOS' : 'RECEBIDOS';
-    const agro = /CARVAO VEGETAL|\bCARVAO\b/.test(u) ? 'CARVÃO' : /\bCAFE (EM GRAO|CRU|BENEFICIADO|ARABICA|CONILON)/.test(u) ? 'CAFÉ' : /\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/.test(u) ? 'GADO' : null;
+    const agro = /CARVAO VEGETAL|\bCARVAO\b/.test(u) ? 'CARVÃO' : /\bCAFE (EM GRAO|CRU|BENEFICIADO|ARABICA|CONILON)/.test(u) ? 'CAFÉ' : ehGadoVivo(u) ? 'GADO' : null;
     const nome = (cad.porCod.get(cli) || {}).razao || '';
     const data = String(d0.dia).padStart(2, '0') + '-' + String(d0.mes).padStart(2, '0') + '-' + d0.ano;
     return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.93, competencia: { mes: d0.mes, ano: d0.ano }, fiscal: ['DOCS', lado].concat(agro ? ['ESPECÍFICOS', 'AGRO', agro] : []),
@@ -5482,6 +5482,28 @@ function decidirCancelamentoModeloChave(entrada, campos, u, ctx, ev, porHash) {
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: como, confianca: conf, competencia: comp, fiscal: ['DOCS', 'EMITIDOS', 'CANCELADAS'], nomeFinal: nome, evidencias: ev.concat('cancelamento de NF-e: EMITIDOS\\CANCELADAS, nome original (Vitor, 29/10/2026)') });
 }
 
+/**
+ * A nota é de gado vivo? (23/12/2026: a nota do supermercado com "RETALHO CARNE BOVINO" foi para AGRO\\GADO.) Com a tabela dos produtos lida (NCM, CST e CFOP),
+ * só o NCM 0102, que é o do bovino vivo; sem ela, a palavra, menos a da carne, da ração e do remédio ("CARNE BOVINO", "RACAO PARA BOVINOS").
+ */
+function ehGadoVivo(u) {
+  const ncms = [...u.matchAll(/(?<!\d)(\d{8})\s*\d{3,4}(?:\s*[1-7]\.\d{3}|\s+[1-7]\d{3})(?!\d)/g)].map(m => m[1]);
+  if (ncms.length) return ncms.some(n => n.startsWith('0102'));
+  return /(?<!\b(?:CARNE|COURO|SEBO|OSSO|FIGADO|RACAO|SAL|SUPLEMENTO|VACINA|COLAGENO|PARA|P\/)\s+(?:DE\s+)?)\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/.test(u);
+}
+/**
+ * O cliente que emitiu a nota avulsa (23/12/2026): na série 890 a 899 a chave traz o CNPJ da SEFAZ, não o do vendedor. Vale o nome do emitente que o
+ * SIEG põe no arquivo ("<chave> - <EMITENTE>.pdf"); sem ele, o CPF/CNPJ escrito antes do quadro "DESTINATARIO / REMETENTE", com outro depois. → [códigos]
+ */
+function emitenteDaAvulsa(ch, nome, bruto, cad) {
+  if (!/^89\d$/.test(String(ch || '').slice(22, 25))) return [];
+  const m = /^(\d{44}) - (.+)\.pdf$/i.exec(String(nome || ''));
+  if (m && m[1] === ch) { const pelo = clientesPeloNomeNoTexto(m[2], cad); if (pelo.length) return pelo; }
+  const quadro = bruto.search(/DESTINAT[ÁA]RIO\s*\/\s*REMETENTE/i);
+  const docs = documentosDoTexto(bruto).filter(x => x.doc !== ch.slice(6, 20));
+  const antes = [...new Set(docs.filter(x => x.pos < quadro).map(x => x.doc))];
+  return quadro > 0 && antes.length === 1 && docs.some(x => x.pos > quadro && x.doc !== antes[0]) ? clientesDoDoc(antes[0], cad) : [];
+}
 /** NF-e/NFC-e/CT-e em PDF: tudo sai da chave de acesso (emitente, número, modelo). */
 function montarNotaPdf(regra, campos, u, bruto, base, c, ctx, ev) {
   const ch = campos.chave;
@@ -5491,7 +5513,7 @@ function montarNotaPdf(regra, campos, u, bruto, base, c, ctx, ev) {
   const emit = ch.slice(6, 20);
   const num = String(+ch.slice(25, 34));
   const cad = ctx.cadastro;
-  const ehEmitente = clientesDoDoc(emit, cad).includes(c.cliente) || (cad.porCod.get(c.cliente) || {}).doc === emit;
+  const ehEmitente = clientesDoDoc(emit, cad).includes(c.cliente) || (cad.porCod.get(c.cliente) || {}).doc === emit || emitenteDaAvulsa(ch, base.nomeArquivo, bruto, cad).includes(c.cliente);
   const data = campos.emissao;
   if (!data) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5 });
   const lado = ehEmitente ? 'EMITIDOS' : 'RECEBIDOS';
@@ -5516,7 +5538,7 @@ function montarNotaPdf(regra, campos, u, bruto, base, c, ctx, ev) {
   if (!emissor) { const m = /RECEBEMOS DE\s+(.{4,90}?)\s+OS PRODUTOS/.exec(u); if (m) { emissor = m[1]; ev.push('o emissor pelo canhoto da DANFE'); } }
   if (!ehEmitente && emissor && emissorInvalido(emissor, cad.porCod.get(c.cliente))) emissor = null;   // endereço ou o próprio cliente lidos como emissor (29/10/2026)
   if (!emissor) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, evidencias: ev.concat('razão social do emissor não lida') });
-  const agro = tipo === 'NF-e' ? (/CARVAO VEGETAL|\bCARVAO\b/.test(u) ? 'CARVÃO' : /\bCAFE (EM GRAO|CRU|BENEFICIADO|ARABICA|CONILON)/.test(u) ? 'CAFÉ' : /\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/.test(u) ? 'GADO' : null) : null;
+  const agro = tipo === 'NF-e' ? (/CARVAO VEGETAL|\bCARVAO\b/.test(u) ? 'CARVÃO' : /\bCAFE (EM GRAO|CRU|BENEFICIADO|ARABICA|CONILON)/.test(u) ? 'CAFÉ' : ehGadoVivo(u) ? 'GADO' : null) : null;
   // a NF-e recebida comum: RECEBIDOS\NF-e (10/11/2026); a cancelada, o CT-e e o agro continuam nas pastas deles
   const subNfe = !ehEmitente && tipo === 'NF-e' ? [SUB_RECEBIDOS['NF-e']] : [];
   const pasta = ['DOCS', lado].concat(campos.cancelada ? ['CANCELADAS'] : tipo === 'CT-e' ? ['ESPECÍFICOS', 'TRANSPORTES', 'CT-E'] : agro ? ['ESPECÍFICOS', 'AGRO', agro] : subNfe);
@@ -6160,5 +6182,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
+  ehGadoVivo, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };
