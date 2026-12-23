@@ -51,14 +51,14 @@ describe('o cliente que fica mudando a escolha (23/12/2026)', () => {
   it('antes de chamar alguém: 1ª e 2ª seguem, a 3ª volta para a 2ª com a pergunta dela, insistiu avisa e bloqueia (23/12/2026)', () => {
     const passo = (g: GuardadoSemCadastro, t: string, em: number, o: Parameters<typeof passoSemCadastro>[4]) => passoSemCadastro(g, t, AGORA + em, EQUIPE, { afunila: true, ...o });
     let g: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'perguntou' };
-    const EXTRATOS = 'Extratos e comprovantes bancários';
+    const EXTRATOS = 'Extratos e comprovantes';
     const documento = (t: string, em: number) => { const p = passo(g, t, em, { voto: t }); if (p) g = { ...g, ...p.guardar }; return p; };
     const p0 = passo(g, 'Balancete, balanço e DRE', 0, { voto: 'Balancete, balanço e DRE' })!;
     g = { ...g, ...p0.guardar };
     expect(p0.enquete?.tipo).toBe('finalidade');
     expect(documento(EXTRATOS, 5 * S)?.escolher).toBe('contabil');
     const tres = documento('Balancete, balanço e DRE', 40 * S)!;
-    expect(tres.responder).toMatch(/3 (vezes|escolhas).*vamos voltar a falar de extratos e comprovantes bancários/);
+    expect(tres.responder).toMatch(/3 (vezes|escolhas).*vamos voltar a falar de extratos e comprovantes/);
     expect(errosDaFrase(tres.responder), tres.responder).toBe('');
     expect([tres.escolher, g.assunto, tres.alvo]).toEqual(['contabil', EXTRATOS, null]);
     expect(documento('Balancete, balanço e DRE', 43 * S)).toBeNull();

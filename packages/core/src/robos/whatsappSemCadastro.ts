@@ -70,18 +70,22 @@ export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0]!;
 const ola = (agora: number): string => saudacaoDoAtendimento(agora) + ', tudo bem?';
 
 const ASSUNTO_DOS_DOCUMENTOS = 'Balancete, balanço e DRE';
+const ASSUNTO_DA_EMPRESA = 'Falar sobre minha empresa';
+/** o assunto na fala da Sona: "vamos falar da sua empresa", nunca "de falar sobre minha empresa" */
+const naFala = (assunto: string): string => (assunto === ASSUNTO_DA_EMPRESA ? 'a sua empresa' : noMeioDaFrase(assunto));
+const juntaODe = (t: string): string => t.replace(/\bde a sua empresa/g, 'da sua empresa');
 // os assuntos da enquete, nas palavras do cliente (nunca o nome do setor); null = ele escreve
 const ASSUNTOS: readonly [string, SetorQueResponde | null][] = [
   ['Guias e impostos', 'fiscal'],
   ['Notas fiscais', 'fiscal'],
   ['Funcionários', 'dp'],
   [ASSUNTO_DOS_DOCUMENTOS, 'contabil'],
-  ['Extratos e comprovantes bancários', 'contabil'],
-  ['Abrir, alterar ou fechar empresa', 'contabil'],
+  ['Extratos e comprovantes', 'contabil'],
+  [ASSUNTO_DA_EMPRESA, 'contabil'],
   ['Outro assunto', null],
 ];
 /** os nomes de antes (até 23/12/2026): a enquete que já está na conversa do cliente continua valendo */
-const DE_ANTES: Readonly<Record<string, string>> = { 'Impostos, guias e notas fiscais': 'Guias e impostos', 'Funcionários, folha e férias': 'Funcionários', 'Balancete, balanço e extratos': ASSUNTO_DOS_DOCUMENTOS };
+const DE_ANTES: Readonly<Record<string, string>> = { 'Impostos, guias e notas fiscais': 'Guias e impostos', 'Funcionários, folha e férias': 'Funcionários', 'Balancete, balanço e extratos': ASSUNTO_DOS_DOCUMENTOS, 'Extratos e comprovantes bancários': 'Extratos e comprovantes', 'Abrir, alterar ou fechar empresa': ASSUNTO_DA_EMPRESA };
 const assuntoDeHoje = (t: string): string => DE_ANTES[t.trim()] || t.trim();
 export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
   tipo: 'assunto', pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, opcoes: ASSUNTOS.map(([rotulo]) => ({ rotulo, digita: rotulo })),
@@ -135,10 +139,10 @@ export const FRASES_DO_REFORCO: readonly string[] = [
 /** quem muda de assunto no meio ("tem o risco dele mudar no meio"): a primeira, ou outra se ela acabou de dizer isso */
 const FRASES_DA_TROCA = ['Sem problema, então vamos falar de {assunto}.', 'Tranquilo, vamos falar de {assunto}.', 'Tudo bem, a gente fala de {assunto}.'];
 const reforco = (assunto: string, voz: Voz, trocou: boolean): string =>
-  dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: noMeioDaFrase(assunto) }, trocou);
+  juntaODe(dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: naFala(assunto) }, trocou));
 /** O pedido numa frase, para quem atende: as respostas das perguntas do balancete ou, sem elas, o assunto que ele escolheu. */
 export const pedidoDeQuemNaoTemCadastro = (g: Pick<GuardadoSemCadastro, 'assunto' | 'detalhe'>): string =>
-  resumoDoDetalhe(g.detalhe) || (g.assunto ? 'Quer falar de ' + noMeioDaFrase(g.assunto) : '');
+  resumoDoDetalhe(g.detalhe) || (g.assunto === ASSUNTO_DA_EMPRESA ? 'Quer falar sobre a empresa' : g.assunto ? 'Quer falar de ' + noMeioDaFrase(g.assunto) : '');
 /** antes da pergunta, para quem escreveu o que quer */
 const PODE = ['Claro! 😊', 'Pode deixar. 😊', 'Com prazer. 😊'];
 const CONTE_O_ASSUNTO = 'Me conta em poucas palavras o que você precisa?';
@@ -374,8 +378,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
       guardar: guardar('passou', { assunto: g.assunto || '', setor: g.setor, quem: '', disse: g.disse, detalhe: g.detalhe, avisouEm: agora, avisos: 3, bloqueadoAte: agora + BLOQUEIO_MS }) };
   }
   function voltarParaASegunda(): PassoSemCadastro {
-    const isso = oQueEscolheu(g.detalhe) || noMeioDaFrase(g.assunto || '');
-    const responder = dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) });
+    const isso = oQueEscolheu(g.detalhe) || naFala(g.assunto || '');
+    const responder = juntaODe(dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) }));
     const fica = { ...comoEsta(1), avisoEm: agora };
     if (g.semCadastro === 'escolhendo' && g.setor) return { responder, escolher: g.setor, alvo: null, guardar: fica };
     if (g.semCadastro === 'detalhando' && g.detalhe) {

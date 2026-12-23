@@ -2620,7 +2620,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const pausa = () => new Promise(ok => setTimeout(ok, 30));
       const dono = require('../packages/core/src/robos/robosDePc.json').find(q => q.maquina === 'pc-vitor').uid;
       const eUma = (frases, trocas, dita) => frases.some(f => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] || '') === dita);
-      const F = W.FRASES_DO_DETALHE, EXTRATOS = 'Extratos e comprovantes bancários';
+      const F = W.FRASES_DO_DETALHE, EXTRATOS = 'Extratos e comprovantes';
       const monta = async N => {
         const x = cenario({ autoatendimento: true, conversas: true, liberado: true, enquetes: true, equipe: true, audio: true });
         comTransacao(x.db);
@@ -2644,9 +2644,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         const errou = await x.toca(x.ultima(), 'Selecionei errado 😢');
         verdade('"selecionei errado": acolhe e volta aos assuntos, com outra pergunta', errou.length === 2 && W.FRASES_DO_ENGANO.includes(errou[0]) && W.PERGUNTAS_DE_VOLTA.includes(x.ultima().poll.name) && !x.doc().atendimento);
         const m = await x.toca(x.ultima(), EXTRATOS);
-        verdade('os extratos vão direto para a escolha da pessoa, a primeira enquete depois do menu', eUma(W.FRASES_DO_REFORCO, { assunto: 'extratos e comprovantes bancários' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência,Selecionei errado 😢');
+        verdade('os extratos vão direto para a escolha da pessoa, a primeira enquete depois do menu', eUma(W.FRASES_DO_REFORCO, { assunto: 'extratos e comprovantes' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência,Selecionei errado 😢');
         await x.toca(x.ultima(), 'Vitor');
-        igual('e quem atende lê que são os extratos', W.lerAtendimento(x.doc().atendimento).pedido, ['Quer falar de extratos e comprovantes bancários']);
+        igual('e quem atende lê que são os extratos', W.lerAtendimento(x.doc().atendimento).pedido, ['Quer falar de extratos e comprovantes']);
       }
       {
         const x = await monta(W.NUMERO_QUE_REINICIA), ANO = new Date().getFullYear(), at = () => W.lerAtendimento(x.doc().atendimento);

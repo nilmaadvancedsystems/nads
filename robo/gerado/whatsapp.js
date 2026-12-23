@@ -5834,19 +5834,24 @@ const PERGUNTAS_DE_VOLTA = [
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
 const ola = (agora) => saudacaoDoAtendimento(agora) + ", tudo bem?";
 const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e DRE";
+const ASSUNTO_DA_EMPRESA = "Falar sobre minha empresa";
+const naFala = (assunto) => assunto === ASSUNTO_DA_EMPRESA ? "a sua empresa" : noMeioDaFrase(assunto);
+const juntaODe = (t) => t.replace(/\bde a sua empresa/g, "da sua empresa");
 const ASSUNTOS = [
 	["Guias e impostos", "fiscal"],
 	["Notas fiscais", "fiscal"],
 	["Funcionários", "dp"],
 	[ASSUNTO_DOS_DOCUMENTOS, "contabil"],
-	["Extratos e comprovantes bancários", "contabil"],
-	["Abrir, alterar ou fechar empresa", "contabil"],
+	["Extratos e comprovantes", "contabil"],
+	[ASSUNTO_DA_EMPRESA, "contabil"],
 	["Outro assunto", null]
 ];
 const DE_ANTES = {
 	"Impostos, guias e notas fiscais": "Guias e impostos",
 	"Funcionários, folha e férias": "Funcionários",
-	"Balancete, balanço e extratos": ASSUNTO_DOS_DOCUMENTOS
+	"Balancete, balanço e extratos": ASSUNTO_DOS_DOCUMENTOS,
+	"Extratos e comprovantes bancários": "Extratos e comprovantes",
+	"Abrir, alterar ou fechar empresa": ASSUNTO_DA_EMPRESA
 };
 const assuntoDeHoje = (t) => DE_ANTES[t.trim()] || t.trim();
 const ENQUETE_DO_ASSUNTO = {
@@ -5911,8 +5916,8 @@ const FRASES_DA_TROCA = [
 	"Tranquilo, vamos falar de {assunto}.",
 	"Tudo bem, a gente fala de {assunto}."
 ];
-const reforco = (assunto, voz, trocou) => dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: noMeioDaFrase(assunto) }, trocou);
-const pedidoDeQuemNaoTemCadastro = (g) => resumoDoDetalhe(g.detalhe) || (g.assunto ? "Quer falar de " + noMeioDaFrase(g.assunto) : "");
+const reforco = (assunto, voz, trocou) => juntaODe(dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: naFala(assunto) }, trocou));
+const pedidoDeQuemNaoTemCadastro = (g) => resumoDoDetalhe(g.detalhe) || (g.assunto === ASSUNTO_DA_EMPRESA ? "Quer falar sobre a empresa" : g.assunto ? "Quer falar de " + noMeioDaFrase(g.assunto) : "");
 const PODE = [
 	"Claro! 😊",
 	"Pode deixar. 😊",
@@ -6182,8 +6187,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		};
 	}
 	function voltarParaASegunda() {
-		const isso = oQueEscolheu(g.detalhe) || noMeioDaFrase(g.assunto || "");
-		const responder = dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) });
+		const isso = oQueEscolheu(g.detalhe) || naFala(g.assunto || "");
+		const responder = juntaODe(dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) }));
 		const fica = {
 			...comoEsta(1),
 			avisoEm: agora

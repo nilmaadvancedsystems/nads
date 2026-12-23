@@ -1,6 +1,6 @@
 import { vozDaSona } from './whatsappJeitoDaSona';
 import { describe, expect, it } from 'vitest';
-import { agradecimento, doSetorSemEmpresa, enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, mensagemDoProtocolo, passoSemCadastro, SEM_PREFERENCIA, setorDeQuemNaoTemCadastro, ENQUETE_DO_ASSUNTO, PERGUNTAS_DO_ASSUNTO, FRASES_DO_REFORCO, type GuardadoSemCadastro, PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, PERGUNTA_VALE_MS } from './whatsappSemCadastro';
+import { agradecimento, doSetorSemEmpresa, enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, mensagemDoProtocolo, passoSemCadastro, pedidoDeQuemNaoTemCadastro, SEM_PREFERENCIA, setorDeQuemNaoTemCadastro, ENQUETE_DO_ASSUNTO, PERGUNTAS_DO_ASSUNTO, FRASES_DO_REFORCO, type GuardadoSemCadastro, PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, PERGUNTA_VALE_MS } from './whatsappSemCadastro';
 import { quemFoiCitado } from './whatsappComQuem';
 
 const EQUIPE = [
@@ -166,9 +166,12 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     const setores = ENQUETE_DO_ASSUNTO.opcoes.map(o => passoSemCadastro(perguntou, o.digita, AGORA + 1, EQUIPE)?.escolher);
     expect(setores).toEqual(['fiscal', 'fiscal', 'dp', 'contabil', 'contabil', 'contabil', undefined]);
     // as opções do Vitor (23/12/2026)
-    expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo)).toEqual(['Guias e impostos', 'Notas fiscais', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes bancários', 'Abrir, alterar ou fechar empresa', 'Outro assunto']);
+    expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo)).toEqual(['Guias e impostos', 'Notas fiscais', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa', 'Outro assunto']);
     // a enquete de antes, que já está na conversa do cliente, continua valendo
-    expect(['Impostos, guias e notas fiscais', 'Funcionários, folha e férias', 'Balancete, balanço e extratos'].map(v => passoSemCadastro(perguntou, v, AGORA + 1, EQUIPE, { voto: v })?.guardar.assunto)).toEqual(['Guias e impostos', 'Funcionários', 'Balancete, balanço e DRE']);
+    expect(['Impostos, guias e notas fiscais', 'Funcionários, folha e férias', 'Balancete, balanço e extratos', 'Extratos e comprovantes bancários', 'Abrir, alterar ou fechar empresa'].map(v => passoSemCadastro(perguntou, v, AGORA + 1, EQUIPE, { voto: v })?.guardar.assunto)).toEqual(['Guias e impostos', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa']);
+    const daEmpresa = Array.from({ length: 40 }, (_, k) => passoSemCadastro(perguntou, 'Falar sobre minha empresa', AGORA + 1, EQUIPE, { voto: 'Falar sobre minha empresa', sorteio: k / 40 })!);
+    for (const p of daEmpresa) expect(p.responder).toMatch(/(falar da|sobre a) sua empresa/);
+    expect(pedidoDeQuemNaoTemCadastro(daEmpresa[0]!.guardar)).toBe('Quer falar sobre a empresa');
     expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo).join(' ')).not.toMatch(/setor|departamento|\bDP\b/i);
     const outro = passoSemCadastro(perguntou, 'Outro assunto', AGORA + 1, EQUIPE);
     expect(outro).toEqual({ responder: 'Claro! 😊', depois: 'Me conta em poucas palavras o que você precisa?', alvo: null, guardar: { avisoEm: AGORA + 1, semCadastro: 'perguntou', assunto: '' } });

@@ -31,7 +31,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(AFUNILA_PARA_TODOS).toBe(true);
     expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, ASSUNTO, AGORA + 1, EQUIPE, { voto: ASSUNTO })?.escolher).toBe('contabil');
   });
-  const EXTRATOS = 'Extratos e comprovantes bancários', AUDITORIA = 'Auditoria está me cobrando', LICITACAO = 'Preciso para uma licitação', ERRADO = 'Selecionei errado 😢';
+  const EXTRATOS = 'Extratos e comprovantes', AUDITORIA = 'Auditoria está me cobrando', LICITACAO = 'Preciso para uma licitação', ERRADO = 'Selecionei errado 😢';
 
   it('o caminho inteiro: para quê, o período, a confirmação por escrito e a pessoa', () => {
     const c = conversa();
@@ -63,7 +63,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(conversa().diz('preciso do balancete')?.enquete?.opcoes.map(o => o.rotulo)).toEqual(['Fornecedor me pediu', AUDITORIA, LICITACAO]);
   });
   it('"Selecionei errado" na pessoa: volta aos assuntos; depois de passar, só aguardar; com alguém já respondendo, nada', () => {
-    const g = { avisoEm: AGORA, semCadastro: 'escolhendo' as const, setor: 'contabil' as const, assunto: 'Abrir, alterar ou fechar empresa' };
+    const g = { avisoEm: AGORA, semCadastro: 'escolhendo' as const, setor: 'contabil' as const, assunto: 'Falar sobre minha empresa' };
     expect(passoSemCadastro(g, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ enquete: { tipo: 'assunto' }, alvo: null, guardar: { semCadastro: 'perguntou', assunto: '' } });
     const passou = { ...g, semCadastro: 'passou' as const, quem: 'Clara' };
     expect(passoSemCadastro(passou, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ alvo: null, guardar: { semCadastro: 'passou', quem: 'Clara', avisos: 1 } });
@@ -77,8 +77,8 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   });
   it('os extratos vão direto para a pessoa (terão outro caminho), e trocar para o balancete ainda vale', () => {
     const c = conversa(), p = c.assunto(EXTRATOS)!;
-    expect(p).toMatchObject({ responder: 'Certinho! Vamos falar de extratos e comprovantes bancários.', escolher: 'contabil', guardar: { semCadastro: 'escolhendo' } });
-    expect([p.depois, p.enquete, pedidoDeQuemNaoTemCadastro(p.guardar)]).toEqual([undefined, undefined, 'Quer falar de extratos e comprovantes bancários']);
+    expect(p).toMatchObject({ responder: 'Certinho! Vamos falar de extratos e comprovantes.', escolher: 'contabil', guardar: { semCadastro: 'escolhendo' } });
+    expect([p.depois, p.enquete, pedidoDeQuemNaoTemCadastro(p.guardar)]).toEqual([undefined, undefined, 'Quer falar de extratos e comprovantes']);
     expect(c.toca('finalidade', AUDITORIA)).toBeNull();
     expect(c.diz('na verdade é o balancete')?.enquete?.tipo).toBe('finalidade');
     const d = conversa(); d.assunto(EXTRATOS);
