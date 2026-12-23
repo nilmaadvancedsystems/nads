@@ -34,7 +34,7 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | Primeira mensagem sempre igual, sem variacao | "Bom dia, tudo bem?" |
 | 23/12/2026 | Nada de "Ja avisei a equipe, que te responde por aqui" | "Ja chamei Fabiana, que esta vindo falar com voce." |
 | 23/12/2026 | O protocolo vai em mensagem separada, por ultimo | |
-| 23/12/2026 | Sem dois-pontos, sem aspas, quase so virgula e ponto final | "Anotei aqui, obrigada." |
+| 23/12/2026 | Sem dois-pontos, sem aspas, quase so virgula e ponto final | "Anotei aqui, obrigada" |
 | 23/12/2026 | Tom de ajuda quando ele conta para que precisa | "Pode deixar, vou te ajudar com isso." |
 | 23/12/2026 | Pergunta do periodo sem exemplo | "De qual periodo voce quer o balancete?" (nunca "para qual periodo voce precisa", parece prazo) |
 | 23/12/2026 | Confirmar por escrito, nunca em enquete, com o periodo em MM/AAAA | "de 07/2026 a 12/2026" |
@@ -50,5 +50,9 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | O atendimento foi repassado: tranquilizar, a pessoa esta ocupada e ja chamei outra. Ao mesmo setor so antes do aceite; depois, so a outro setor; da para chamar todos do setor (whatsappRepasse.ts) | "Para voce nao ficar esperando, ja chamei Ana, porque Vitor nao pode vir agora." |
 | 23/12/2026 | Quem foi chamado ainda não aceitou: aos 2 minutos chamar de novo; aos 5, a enquete para aguardar mais 5 ou ser encaminhado. Se a pessoa está em outro atendimento, dizer que está na fila, e aos 5 a mesma enquete (whatsappEsperaDoAceite.ts) | "Hmmm, irei chamar Vitor novamente." "Parece que Vitor não está disponível agora, consegue aguardar mais 5 minutos?" |
 | 23/12/2026 | O nome "Sona" só na primeira mensagem do primeiro contato; depois ela fala sem nome. O nome que aparece é o do atendente | "Bom dia, tudo bem?" (sem o nome da segunda vez em diante) |
+| 23/12/2026 | Sem ponto no final da mensagem; no meio, virgula e ponto. O robo tira o ultimo ponto ao enviar (`semPontoFinal`) | "Anotei aqui, obrigada" |
+| 23/12/2026 | Direta, uma ideia por mensagem, sem complemento que nao ajuda | "Eu entendo, ja encaminhei voce para a equipe" (nunca "e quem estiver livre te atende") |
+| 23/12/2026 | Nunca "ele(a)": o pronome vem do cadastro da pessoa; sem cadastro, o nome | "Sim, eu aguardo, seria so com ela" |
+| 23/12/2026 | O cliente muda a escolha uma vez so. Na primeira troca, perguntar o assunto; respondeu, encerrar o protocolo e abrir outro, contando a ele. Depois, pedir para aguardar, sem repetir a cada toque. No maximo 2 protocolos sem resolver (whatsappTrocaDeEscolha.ts) | "O que voce gostaria de falar com Fernando?" e, na outra vez, "Ja chamei Fernando, e so aguardar o atendimento 😊" |
 
 Frase nova: feminina, natural, com varias opcoes que comecem com palavras diferentes, para sempre haver uma que nao repete.

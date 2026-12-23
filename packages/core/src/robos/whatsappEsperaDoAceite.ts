@@ -39,19 +39,19 @@ export const todosOcupados = (uids: readonly string[], outros: readonly (Atendim
 
 // sem "ele" nem "ela": {nome} é a pessoa, ou "a equipe"
 export const FRASES_DE_CHAMAR_DE_NOVO: readonly string[] = [
-  'Hmmm, irei chamar {nome} novamente.',
-  'Hmmm, deixa eu chamar {nome} de novo, só um instante.',
-  'Só um minutinho, vou chamar {nome} outra vez.',
-  'Ainda não tive retorno, já estou chamando {nome} novamente.',
-  'Obrigada por esperar, estou chamando {nome} de novo.',
-  'Vou avisar {nome} mais uma vez, só um momento.',
+  'Hmmm, irei chamar {nome} novamente',
+  'Hmmm, deixa eu chamar {nome} de novo, só um instante',
+  'Só um minutinho, vou chamar {nome} outra vez',
+  'Ainda não tive retorno, já estou chamando {nome} novamente',
+  'Obrigada por esperar, estou chamando {nome} de novo',
+  'Vou avisar {nome} mais uma vez, só um momento',
 ];
 export const FRASES_DA_FILA: readonly string[] = [
-  '{nome} está em outro atendimento agora, já deixei você na fila.',
-  'Só um pouquinho, {nome} está atendendo outra pessoa, e você já está na fila. 😊',
-  'Você já está na fila, {nome} termina um atendimento e em seguida fala com você.',
-  '{nome} está com outro cliente neste momento, guardei o seu lugar na fila.',
-  'Coloquei você na fila, {nome} está em outro atendimento e logo chega a sua vez.',
+  '{nome} está em outro atendimento agora, já deixei você na fila',
+  'Só um pouquinho, {nome} está atendendo outra pessoa, você já está na fila 😊',
+  'Você já está na fila, {nome} está terminando um atendimento',
+  '{nome} está com outro cliente, guardei o seu lugar na fila',
+  'Coloquei você na fila, {nome} está em outro atendimento',
 ];
 export const PERGUNTAS_DA_ESPERA: readonly string[] = [
   'Parece que {nome} não está disponível agora, consegue aguardar mais 5 minutos?',
@@ -66,34 +66,38 @@ export const PERGUNTAS_DA_ESPERA_NA_FILA: readonly string[] = [
 ];
 /** "sim, eu aguardo" */
 export const FRASES_DE_QUEM_AGUARDA: readonly string[] = [
-  'Obrigada pela paciência, vou chamar {nome} de novo. 😊',
-  'Combinado, já estou chamando {nome} outra vez.',
-  'Que gentileza a sua, vou insistir com {nome}, só mais um pouquinho.',
-  'Tá bom, continuo chamando {nome} para você.',
+  'Obrigada pela paciência, vou chamar {nome} de novo 😊',
+  'Combinado, já estou chamando {nome} outra vez',
+  'Que gentileza a sua, vou insistir com {nome}, só mais um pouquinho',
+  'Tá bom, continuo chamando {nome} para você',
 ];
 export const FRASES_DE_QUEM_AGUARDA_NA_FILA: readonly string[] = [
-  'Obrigada pela paciência, o seu lugar na fila está guardado. 😊',
-  'Combinado, você continua na fila com {nome}.',
-  'Tá bom, assim que {nome} terminar, já fala com você.',
+  'Obrigada pela paciência, o seu lugar na fila está guardado 😊',
+  'Combinado, você continua na fila com {nome}',
+  'Tá bom, assim que {nome} terminar, já fala com você',
 ];
 /** "não posso, me encaminha": todos os que cuidam do assunto são chamados */
 export const FRASES_DE_ENCAMINHAR: readonly string[] = [
-  'Claro, já chamei a equipe toda, e quem puder primeiro vem falar com você.',
-  'Sem problema, pedi para quem estiver livre vir falar com você. 😊',
-  'Pode deixar, encaminhei para a equipe, e já vem alguém falar com você.',
-  'Eu entendo, já encaminhei você para a equipe, e quem estiver livre te atende.',
+  'Eu entendo, já encaminhei você para a equipe',
+  'Claro, já chamei a equipe toda para você',
+  'Sem problema, já pedi para a equipe vir falar com você 😊',
+  'Pode deixar, já encaminhei você para a equipe',
 ];
 /** não há mais ninguém para quem encaminhar */
 export const FRASES_SEM_OUTRA_PESSOA: readonly string[] = [
-  'Eu entendo, quem cuida disso por aqui é {nome}, e vou continuar chamando para você não ficar sem resposta.',
-  'Queria muito te ajudar mais rápido, só {nome} cuida desse assunto, e já estou chamando de novo.',
+  'Eu entendo, só {nome} cuida disso, já estou chamando de novo',
+  'Eu entendo, quem cuida disso é {nome}, vou continuar chamando',
 ];
 /** a equipe toda já foi chamada, e ele não pode esperar */
 export const FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE: readonly string[] = [
-  'Tudo bem, seu pedido está guardado com a equipe, e alguém fala com você assim que puder.',
-  'Eu entendo, pode ficar à vontade, a equipe vê o seu pedido e te procura assim que puder. 😊',
+  'Tudo bem, seu pedido está guardado com a equipe',
+  'Eu entendo, a equipe te procura assim que puder 😊',
 ];
-export const EU_AGUARDO = 'Sim, eu aguardo, seria só com ele(a)';
+/** quem o cliente espera, pelo cadastro da equipe (nunca pelo nome); sem o cadastro preenchido, o próprio nome */
+export type SexoDeQuemAtende = 'masculino' | 'feminino';
+/** o pronome certo (23/12/2026, o Vitor: "você colocou ele(a), faz isso não, coloca o pronome corretamente") */
+export const euAguardo = (nome: string, sexo?: SexoDeQuemAtende | null): string =>
+  'Sim, eu aguardo, seria só com ' + (sexo === 'feminino' ? 'ela' : sexo === 'masculino' ? 'ele' : nome);
 export const ME_ENCAMINHA = 'Não posso, me encaminha por favor';
 /** esperando a equipe toda, não há "só com ele" nem para quem encaminhar */
 export const AGUARDO_A_EQUIPE = 'Sim, eu aguardo';
@@ -102,9 +106,9 @@ export const NAO_POSSO_AGORA = 'Não posso agora';
 const comMaiuscula = (t: string): string => t.replace(/^(\*?)(\p{Ll})/u, (_, a: string, l: string) => a + l.toUpperCase());
 /** a frase com o nome em negrito (sem nome, "a equipe") */
 export const fraseDaEspera = (frases: readonly string[], nome: string, voz: Voz = vozDaSona()): string => comMaiuscula(dizer(voz, frases, { nome: nome ? '*' + nome + '*' : 'a equipe' }));
-export function enqueteDaEspera(e: Pick<EsperaDoAceite, 'nome'>, naFila: boolean, voz: Voz = vozDaSona()): EnqueteDoRobo {
+export function enqueteDaEspera(e: Pick<EsperaDoAceite, 'nome'>, naFila: boolean, voz: Voz = vozDaSona(), sexo?: SexoDeQuemAtende | null): EnqueteDoRobo {
   const pergunta = comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || 'a equipe' }));
-  return { tipo: 'espera', pergunta, opcoes: (e.nome ? [EU_AGUARDO, ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map(rotulo => ({ rotulo, digita: rotulo })) };
+  return { tipo: 'espera', pergunta, opcoes: (e.nome ? [euAguardo(e.nome, sexo), ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 
 const NAO_ESPERA = /\b(nao (posso|consigo|da|quero|vou|tenho)|encaminh\w*|outra pessoa|outro atendente|qualquer (um|uma|pessoa)|pressa|urgente|urgencia)\b/;

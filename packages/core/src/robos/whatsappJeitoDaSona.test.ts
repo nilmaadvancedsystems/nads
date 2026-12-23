@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRASES_DO_DETALHE } from './whatsappDocumento';
 import { dizer, errosDaFrase, FAMILIAS, MENSAGENS_SEM_REPETIR, semAcento, ultimasDitas, vozDaSona } from './whatsappJeitoDaSona';
-import { enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, FRASES_DO_BEM, FRASES_DO_BEM_E_EU, mensagemDoProtocolo, passoSemCadastro, PERGUNTAS_DA_PESSOA, PERGUNTAS_DO_ASSUNTO, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
+import { enqueteDaPessoa, FRASES_DO_AGRADECIMENTO, FRASES_DO_BEM, FRASES_DO_BEM_E_EU, mensagemDoProtocolo, passoSemCadastro, PERGUNTAS_DA_PESSOA, PERGUNTAS_DO_ASSUNTO, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
 
 const EQUIPE = [{ uid: 'vit', nome: 'Vitor', departamento: 'contabil', roles: ['staff'] }, { uid: 'fab', nome: 'Fabiana', departamento: 'contabil', roles: ['staff'] }];
 const AGORA = Date.UTC(2026, 11, 23, 13, 15);

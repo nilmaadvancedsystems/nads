@@ -69,6 +69,8 @@ export function documentosDitos(texto: string): Documento[] {
   return [/\bbalancos?\b/, /\bbalancetes?\b/, /\bextratos?\b/].flatMap((r, i) => (r.test(t) ? [DOCUMENTOS[i]!] : []));
 }
 const finalidadeDita = (texto: string): string => FINALIDADES.filter(f => f.dita.test(limpo(texto))).map(f => f.para).join(' e ');
+/** o toque muda a finalidade que ele já tinha escolhido? */
+export const mudaAFinalidade = (d: Detalhe, texto: string): boolean => { const f = finalidadeDita(texto); return !!f && f !== d.finalidade; };
 /** o tom de ajuda depois que ele conta para quê; `para` = "a licitação" */
 const ajudo = (para: string, voz: Voz): string => {
   const daLista = para && FINALIDADES.some(f => f.para === para);

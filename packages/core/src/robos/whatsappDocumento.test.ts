@@ -66,7 +66,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(c.diz('selecionei errado')?.enquete?.tipo).toBe('finalidade');
     c.toca('finalidade', LICITACAO); c.diz('jan a nov de 2025'); c.diz('sim');
     // na escolha da pessoa, o balancete volta ao documento
-    const p = passoSemCadastro(c.g(), ERRADO, AGORA + 9000, EQUIPE, { votoDaPessoa: ERRADO, afunila: true })!;
+    const p = passoSemCadastro({ ...c.g(), mexeu: undefined }, ERRADO, AGORA + 9000, EQUIPE, { votoDaPessoa: ERRADO, afunila: true })!;
     expect([p.enquete?.tipo, p.alvo]).toEqual(['documento', null]);
   });
   it('"Selecionei errado" na pessoa: volta aos assuntos; depois de passar, devolve os nomes; com alguém já respondendo, nada', () => {

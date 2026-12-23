@@ -105,7 +105,7 @@ export function Atendimentos() {
                     <td className="wrap"><b>{p.empresa}</b>{p.pedido.length > 0 && <span className="hint" style={{ display: 'block' }}>{p.pedido.join(' · ')}</span>}</td>
                     <td className="wrap">{p.notas.length ? p.notas.map(n => <span key={n.em + n.texto} className="atd-nota"><small>{n.devolvido ? 'Devolvido por ' : ''}{n.por} · {n.quando}</small>{n.texto}</span>) : <span className="fraco">—</span>}</td>
                     <td className="fraco">{p.nome}</td>
-                    <td className="wrap"><Selo tom={p.aberto ? (p.aceitoEm ? 'neutro' : 'aviso') : p.fim === 'concluido' ? 'ok' : 'perigo'}>{p.aberto ? (p.aceitoEm ? 'Em aberto' : 'Sem aceite') : p.fim === 'concluido' ? 'Concluído' : p.fim === 'sem-resposta' ? 'Sem resposta' : 'Sem concluir'}</Selo>
+                    <td className="wrap"><Selo tom={p.aberto ? (p.aceitoEm ? 'neutro' : 'aviso') : p.fim === 'concluido' ? 'ok' : p.fim === 'troca' ? 'neutro' : 'perigo'}>{p.aberto ? (p.aceitoEm ? 'Em aberto' : 'Sem aceite') : p.fim === 'concluido' ? 'Concluído' : p.fim === 'sem-resposta' ? 'Sem resposta' : p.fim === 'troca' ? 'Trocou de pessoa' : 'Sem concluir'}</Selo>
                       {p.avaliacao > 0 && <span className="atd-estrelas" style={{ display: 'block' }}>{estrelas(p.avaliacao)}</span>}</td>
                   </tr>
                 ))}
