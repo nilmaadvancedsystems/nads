@@ -5484,12 +5484,14 @@ function decidirCancelamentoModeloChave(entrada, campos, u, ctx, ev, porHash) {
 
 /**
  * A nota é de gado vivo? (23/12/2026: a nota do supermercado com "RETALHO CARNE BOVINO" foi para AGRO\\GADO.) Com a tabela dos produtos lida (NCM, CST e CFOP),
- * só o NCM 0102, que é o do bovino vivo; sem ela, a palavra, menos a da carne, da ração e do remédio ("CARNE BOVINO", "RACAO PARA BOVINOS").
+ * o NCM 0102, que é o do bovino vivo, ou o animal com a finalidade (recria, abate); sem ela, a palavra, menos a da carne, da ração e do remédio ("CARNE BOVINO", "RACAO PARA BOVINOS").
  */
 function ehGadoVivo(u) {
+  const palavras = [...u.matchAll(/(?<!\b(?:CARNE|COURO|SEBO|OSSO|FIGADO|RACAO|SAL|SUPLEMENTO|VACINA|COLAGENO|PARA|P\/)\s+(?:DE\s+)?)\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/g)];
+  // o vendedor digita o NCM errado (05040011 em "GADO BOVINO PARA RECRIA/BEZERROS"): a finalidade do animal escrita no item vale como o NCM
+  if (palavras.some(m => /^[^\d\n]{0,40}\b(PARA|P\/) ?(RECRIA|CRIA|ENGORDA|ABATE|REPRODUCAO)\b/.test(u.slice(m.index, m.index + 80)))) return true;
   const ncms = [...u.matchAll(/(?<!\d)(\d{8})\s*\d{3,4}(?:\s*[1-7]\.\d{3}|\s+[1-7]\d{3})(?!\d)/g)].map(m => m[1]);
-  if (ncms.length) return ncms.some(n => n.startsWith('0102'));
-  return /(?<!\b(?:CARNE|COURO|SEBO|OSSO|FIGADO|RACAO|SAL|SUPLEMENTO|VACINA|COLAGENO|PARA|P\/)\s+(?:DE\s+)?)\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/.test(u);
+  return ncms.length ? ncms.some(n => n.startsWith('0102')) : palavras.length > 0;
 }
 /**
  * O cliente que emitiu a nota avulsa (23/12/2026): na série 890 a 899 a chave traz o CNPJ da SEFAZ, não o do vendedor. Vale o nome do emitente que o

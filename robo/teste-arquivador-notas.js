@@ -17,6 +17,7 @@ const ver = d => [d.acao, d.motivo || null, d.cliente, (d.destinoRelativo || '')
 // 1. gado vivo
 const boi = 'GADO BOVINO PARA RECRIA 01022190 040 5.101 CB 8,00 6.250,00', carne = 'RETALHO CARNE BOVINO KG 02013000 060 5.405 KG 1,04 29,90', leite = 'LEITE 04029900 0102 5.102 UN 2,00';
 igual('NCM 0102 é gado; carne, miúdos e o CST 0102 do leite não', [boi, carne, leite, 'MIUDOS BOVINO FIGADO 02062200 0500 5.929 KG'].map(R.ehGadoVivo), [true, false, false, false]);
+igual('o boi com o NCM digitado errado continua gado; a ração para engorda não', ['GADO BOVINO PARA RECRIA/BEZERROS PARA RECRIA 05040011 040 5.101 CB 42,00', 'BOVINO MACHO PARA ABATE 99999999 051 1.101', 'RACAO PARA BOVINOS PARA ENGORDA 23099010 040 5.102 SC'].map(R.ehGadoVivo), [true, true, false]);
 igual('a nota com carne e um boi vivo é de gado', R.ehGadoVivo(carne + '\n' + boi), true);
 igual('sem a tabela: a palavra, menos a da carne, da ração e da vacina', ['VENDA DE GADO', 'NOVILHAS 12 MESES', 'CARNE DE GADO', 'CARNE BOVINO', 'RACAO PARA BOVINOS', 'VACINA BOVINOS'].map(R.ehGadoVivo), [true, true, false, false, false, false]);
 igual('o protocolo de 15 dígitos não é a tabela dos produtos', R.ehGadoVivo('131268174753260 - VENDA DE GADO'), true);
