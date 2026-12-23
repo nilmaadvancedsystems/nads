@@ -5,17 +5,34 @@
 // endereço (?caixa=…&envelope=…), que é o que o QR da etiqueta abre no celular. As regras ficam no core (arquivoFisico).
 import { arquivoFisico as af, empresas, formatos, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useOperador } from '../../casca/operador';
-import { useArquivoFisico as useRepoDoArquivo } from '../../dados/repo';
+import type { MudancaNaCaixa } from '../../dados/arquivoFisico';
+import { empresasNovas } from '../../dados/fonte';
+import { useArquivoFisico as useRepoDoArquivo, useTodosOsCadastros } from '../../dados/repo';
 
 export type PaginaDoArquivo = 'caixas' | 'arquivar' | 'encontrar' | 'retirados' | 'devolucao';
 
 export interface EmpresaDoArquivo { codigo: number; nome: string; regime: string }
 
-/** As empresas do Cadastro com código (a caixa sempre leva o código). */
-const EMPRESAS: readonly EmpresaDoArquivo[] = empresas.EMPRESAS.filter(e => e.codigo != null).map(e => ({ codigo: e.codigo as number, nome: e.nome, regime: e.regime }));
+/**
+ * As empresas com código (a caixa sempre leva o código): as da lista, as do DP e as cadastradas pelo nads (23/12/2026: a
+ * cadastrada pelo nads não aparecia em Nova caixa, e o QR dela criava a caixa como "Empresa 999"), com o regime do
+ * Cadastro. As desativadas ficam: o papel antigo delas também se arquiva.
+ */
+function useEmpresasDoArquivo(): readonly EmpresaDoArquivo[] {
+  const cadastros = useTodosOsCadastros();
+  return useMemo(() => {
+    const porCodigo = new Map<number, EmpresaDoArquivo>();
+    for (const e of [...empresas.EMPRESAS_COM_DP, ...empresasNovas()]) {
+      if (e.codigo != null && !porCodigo.has(e.codigo)) porCodigo.set(e.codigo, { codigo: e.codigo, nome: e.nome, regime: t.regimeDaEmpresa(e.codigo) || e.regime });
+    }
+    return [...porCodigo.values()];
+    // as novas e o regime vêm do cadastro: refaz quando ele muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cadastros]);
+}
 
 export const MESES_DO_ANO = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -25,6 +42,11 @@ export interface FormDaCaixa extends af.RascunhoDaCaixa {
   empresaTexto: string;
   /** a nova já com os envelopes de janeiro a dezembro */
   comOsMeses: boolean;
+  /** quem marcou ou desmarcou os meses foi a pessoa (aí não segue o número da caixa) */
+  mesesManual: boolean;
+  /** só uma das duas foi escolhida; com as duas, elas viram o local */
+  prateleira: number | null;
+  fileira: number | null;
   /** o tipo foi digitado (aí não segue o departamento) */
   tipoManual: boolean;
   /** a data do arquivamento como se digita no campo do nads ('19/11/2026'); vira arquivadaEm quando está completa */
@@ -36,6 +58,15 @@ export interface RetiradaEmAndamento { alvo: af.Alvo; quem: string; motivo: stri
 
 const anoDeHoje = () => Number(formatos.diaEmBrasilia().slice(0, 4));
 const tipoDa = (regime: string, d: af.Departamento) => t.tipoNaEtiqueta(regime, d);
+/** a 1ª caixa já vem com os meses; a 2ª em diante, não (23/12/2026: os mesmos 12 meses ficavam em duas caixas) */
+const vemComOsMeses = (numero: number | null) => numero === 1;
+const SAIU = 'A caixa já saiu do escritório.';
+/** a lista de quem mexe pode estar velha: a caixa que já saiu, como está no banco, não muda mais (23/12/2026) */
+const noEscritorio = (mudanca: MudancaNaCaixa): MudancaNaCaixa => atual => (af.saiuDoEscritorio(atual) ? { caixa: atual, problema: SAIU } : mudanca(atual));
+/** a prateleira sem a fileira (ou o contrário): '' quando há as duas ou nenhuma (23/12/2026: a outra virava 1 sozinha) */
+const faltaNoLugar = (prateleira: boolean, fileira: boolean) => (prateleira === fileira ? '' : prateleira ? 'Escolha também a fileira.' : 'Escolha também a prateleira.');
+/** o que a pessoa preenche no formulário: o que conta para perguntar antes de descartar */
+const PREENCHIDOS = ['empresaTexto', 'tipo', 'departamento', 'ano', 'numero', 'arquivadaTexto', 'local', 'prateleira', 'fileira', 'observacoes', 'comOsMeses'] as const;
 const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
 export function useArquivoFisico(pagina: PaginaDoArquivo) {
@@ -46,16 +77,19 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
   const [params, setParams] = useSearchParams();
   const estado = repo.caixas();
   const caixas = estado.lista;
+  const lista = useEmpresasDoArquivo();
 
   // ------------------------------------------------------------------------------------------------- a lista (Caixas)
   const [filtro, setFiltro] = useState<af.FiltroDoArquivo>(af.FILTRO_VAZIO);
-  // ---------------------------------------------------------------------------------------- a busca rápida (Encontrar)
-  const [procura, setProcura] = useState<af.FiltroDoArquivo>({ ...af.FILTRO_VAZIO, ano: anoDeHoje() });
+  const filtrando = !!(filtro.texto.trim() || filtro.departamento || filtro.anos?.length || filtro.situacao !== af.FILTRO_VAZIO.situacao);
+  // ---------------------------------------------------------------------------------------- a busca rápida (Encontrar): em
+  // todos os anos e também o que já voltou para o cliente (23/12/2026: vinha presa no ano atual e dizia "nenhuma caixa")
+  const [procura, setProcura] = useState<af.FiltroDoArquivo>({ ...af.FILTRO_VAZIO, situacao: '' });
   // o lugar vem do endereço (o QR da etiqueta da fileira abre a lista das caixas dela)
   const localNoEndereco = params.get('local') || '';
   const achados = useMemo(() => af.buscar(caixas, pagina === 'encontrar' ? procura : { ...filtro, local: localNoEndereco }), [caixas, pagina, procura, filtro, localNoEndereco]);
   /** a Encontrar só mostra resultado depois de dizer alguma coisa */
-  const procurou = !!(procura.texto.trim() || procura.mes != null || procura.departamento);
+  const procurou = !!(procura.texto.trim() || procura.mes != null || procura.ano != null || procura.departamento);
   const anos = useMemo(() => {
     const a = new Set(af.anosDasCaixas(caixas));
     a.add(anoDeHoje());
@@ -79,9 +113,13 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
   const idAberta = params.get('caixa');
   const envelopeEmDestaque = params.get('envelope');
   const aberta = idAberta ? caixas.find(c => c.id === idAberta) || null : null;
-  /** o QR abriu uma caixa que a lista não tem (apagada, ou de outro banco) */
-  const abertaSumiu = !!idAberta && estado.carregada && !aberta;
-  const mudarParams = (f: (p: URLSearchParams) => void) => setParams(p => { const n = new URLSearchParams(p); f(n); return n; }, { replace: false });
+  /** o QR abriu uma caixa que a lista não tem (apagada, ou de outro banco; com erro na leitura, pode só não ter vindo) */
+  const naoAchada = !!idAberta && estado.carregada && !aberta;
+  /** a leitura falhou e não há nada para mostrar: só o erro, com tentar de novo (23/12/2026: dizia que o arquivo estava vazio) */
+  const semLista = !!estado.erro && !caixas.length;
+  // abrir empilha no histórico (o voltar do celular fecha); fechar troca o endereço, senão o voltar reabriria o que foi
+  // fechado (23/12/2026)
+  const mudarParams = (f: (p: URLSearchParams) => void, replace = false) => setParams(p => { const n = new URLSearchParams(p); f(n); return n; }, { replace });
   // o que está escolhido na grade da caixa: o id de um envelope, 'mes:AAAA-MM' (um mês que não está na caixa) ou 'novo'
   // (outro envelope: o ano todo, uma observação); sem escolha, o envelope do QR
   const [escolhido, setEscolhido] = useState<string | null>(null);
@@ -97,20 +135,25 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
   // guarda ele com um toque: "facilitando a pessoa que vai fazer isso")
   const refLida = useMemo(() => af.lerCodigoDoEnvelope(params.get('envelope-lido') || ''), [params]);
   const achadoLido = useMemo(() => (refLida && estado.carregada ? af.procurarEnvelope(caixas, refLida) : null), [refLida, caixas, estado.carregada]);
-  const empresaLida = refLida ? EMPRESAS.find(e => e.codigo === refLida.codigo) || null : null;
+  const empresaLida = refLida ? lista.find(e => e.codigo === refLida.codigo) || null : null;
   /** o lugar da caixa nova, quando o envelope não tem caixa onde entrar */
   const [lugarNovo, setLugarNovo] = useState<{ prateleira: string; fileira: string }>({ prateleira: '', fileira: '' });
 
   // ------------------------------------------------------------------------------------------- o formulário
   const [form, setForm] = useState<FormDaCaixa | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
+  /** o formulário como abriu: para saber o que a pessoa mudou */
+  const [formAoAbrir, setFormAoAbrir] = useState<FormDaCaixa | null>(null);
+  const perguntando = useRef(false);
+  const abrirForm = (f: FormDaCaixa, id: string | null) => { setEditando(id); setForm(f); setFormAoAbrir(f); };
+  const fecharForm = () => { setForm(null); setEditando(null); setFormAoAbrir(null); };
   const empresasAchadas = useMemo(() => {
     if (!form || editando) return [];
     const q = form.empresaTexto.trim();
     if (!q || (form.codigo != null && q === form.codigo + ' — ' + form.nome)) return [];
-    return empresas.buscarEmpresas(EMPRESAS, q).slice(0, 8) as EmpresaDoArquivo[];
-  }, [form, editando]);
-  const problemaDoForm = form ? af.problemaDaCaixa(form, caixas, editando, anoDeHoje()) : '';
+    return empresas.buscarEmpresas(lista, q).slice(0, 8) as EmpresaDoArquivo[];
+  }, [form, editando, lista]);
+  const problemaDoForm = form ? af.problemaDaCaixa(form, caixas, editando, anoDeHoje()) || faltaNoLugar(form.prateleira != null, form.fileira != null) : '';
 
   /** grava pelo repositório; mostra o problema, se houver (devolve se deu certo) */
   async function fazer(acao: () => Promise<string>, feito: string): Promise<boolean> {
@@ -127,19 +170,39 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     } finally { setOcupado(false); }
   }
   const agora = () => new Date().toISOString();
+  /** os envelopes que estavam impressos, esperando quem arquive: guardar é a confirmação (só os que estão na fila) */
+  async function confirmarImpressos(c: af.Caixa, competencias: readonly string[], quando: string) {
+    for (const competencia of competencias) {
+      const cod = af.codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia });
+      if (aguardandoPorCodigo.has(cod)) await repo.confirmarArquivamento(cod, c.id, eu, quando);
+    }
+  }
+  /** a empresa do formulário: o tipo segue o regime, e o número (com os meses) vai para o próximo livre */
+  const comEmpresa = (f: FormDaCaixa, e: EmpresaDoArquivo): FormDaCaixa => comNumeroLivre({
+    ...f, codigo: e.codigo, nome: e.nome, empresaTexto: e.codigo + ' — ' + e.nome, tipo: f.tipoManual ? f.tipo : tipoDa(e.regime, f.departamento),
+  });
+  const comNumeroLivre = (f: FormDaCaixa): FormDaCaixa => {
+    if (f.codigo == null || f.ano == null) return f;
+    const numero = af.proximoNumero(caixas, f.codigo, f.ano, f.departamento);
+    return { ...f, numero, comOsMeses: f.mesesManual ? f.comOsMeses : vemComOsMeses(numero) };
+  };
 
   return {
-    exemplos: repo.exemplos, carregada: estado.carregada, erro: estado.erro, total: caixas.length, eu, ocupado,
+    exemplos: repo.exemplos, carregada: estado.carregada, erro: estado.erro, total: caixas.length, eu, ocupado, semLista,
+    /** a primeira leitura, ou outra tentativa depois da que falhou sem trazer nada */
+    esperando: !estado.carregada || (semLista && estado.lendo),
+    lendo: estado.lendo || imp.lendo,
     recarregar: () => repo.recarregar(),
     anos, departamentos: af.DEPARTAMENTOS,
 
     // Caixas
-    filtro, achados,
+    filtro, filtrando, achados,
     mudarFiltro(f: Partial<af.FiltroDoArquivo>) { setFiltro(x => ({ ...x, ...f })); },
+    /** o lugar do QR da fileira continua */
     limparFiltro() { setFiltro(af.FILTRO_VAZIO); },
     /** o lugar escolhido pelo QR da fileira (vazio: todos) */
     local: localNoEndereco,
-    tirarLocal() { mudarParams(p => p.delete('local')); },
+    tirarLocal() { mudarParams(p => p.delete('local'), true); },
 
     // a impressão das prateleiras (6 prateleiras de 6 fileiras, 19/11/2026)
     prateleiras,
@@ -177,9 +240,9 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     cancelarDevolucao() { setDevolvendo(null); },
 
     // a caixa aberta
-    aberta, abertaSumiu, envelopeEmDestaque,
+    aberta, naoAchada, envelopeEmDestaque,
     abrir(id: string, envelope?: string) { setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.set('caixa', id); if (envelope) p.set('envelope', envelope); else p.delete('envelope'); }); },
-    fechar() { setRetirando(null); setEscolhido(null); mudarParams(p => { p.delete('caixa'); p.delete('envelope'); }); },
+    fechar() { setRetirando(null); setEscolhido(null); mudarParams(p => { p.delete('caixa'); p.delete('envelope'); }, true); },
     /** a grade da caixa: os 12 meses e os outros envelopes */
     grade: aberta ? af.gradeDaCaixa(aberta) : null,
     /** o escolhido na grade (sem escolha, o envelope do QR) */
@@ -199,17 +262,16 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       const c = aberta;
       if (!c || !competencia) return;
       const obs = obsNova;
+      const quando = agora();
       let novo = '';
-      const ok = await fazer(() => repo.mudar(c.id, atual => {
-        const r = af.adicionarEnvelopes(atual, [competencia], atual.departamento, obs, eu, agora());
+      const ok = await fazer(() => repo.mudar(c.id, noEscritorio(atual => {
+        const r = af.adicionarEnvelopes(atual, [competencia], atual.departamento, obs, eu, quando);
         novo = r.caixa.envelopes.find(e => e.competencia === competencia && e.observacao === obs.trim())?.id || '';
         return { caixa: r.caixa, problema: r.novos ? '' : 'Esse envelope já está na caixa.' };
-      }), 'Envelope ' + af.rotuloDaCompetencia(competencia) + ' guardado.');
+      })), 'Envelope ' + af.rotuloDaCompetencia(competencia) + ' guardado.');
       if (ok) {
         setObsNova(''); setEscolhido(novo || '');
-        // o envelope estava impresso, esperando quem arquive: guardar é a confirmação
-        const cod = af.codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia });
-        if (aguardandoPorCodigo.has(cod)) await repo.confirmarArquivamento(cod, c.id, eu, agora());
+        await confirmarImpressos(c, [competencia], quando);
       }
     },
     /** os meses que faltam, de uma vez */
@@ -218,15 +280,22 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       if (!c) return;
       const faltam = af.gradeDaCaixa(c).meses.filter(m => !m.envelope).map(m => m.competencia);
       if (!faltam.length) return;
-      await fazer(() => repo.mudar(c.id, atual => {
-        const r = af.adicionarEnvelopes(atual, faltam, atual.departamento, '', eu, agora());
+      const quando = agora();
+      // só os que entraram agora: o que outra pessoa já tinha guardado continua com o nome dela (23/12/2026)
+      let entraram: string[] = [];
+      const ok = await fazer(() => repo.mudar(c.id, noEscritorio(atual => {
+        const r = af.adicionarEnvelopes(atual, faltam, atual.departamento, '', eu, quando);
+        entraram = faltam.filter(m => !r.repetidos.includes(m));
         return { caixa: r.caixa, problema: r.novos ? '' : 'Os meses já estão na caixa.' };
-      }), faltam.length === 1 ? '1 envelope guardado.' : faltam.length + ' envelopes guardados.');
+      })), faltam.length === 1 ? '1 envelope guardado.' : faltam.length + ' envelopes guardados.');
+      if (ok) await confirmarImpressos(c, entraram, quando);
     },
     async mudarObservacao(envelope: string, observacao: string) {
       const c = aberta;
       if (!c) return;
-      await fazer(() => repo.mudar(c.id, atual => ({ caixa: af.mudarEnvelope(atual, envelope, { observacao }, eu, agora()), problema: '' })), 'Observação salva.');
+      await fazer(() => repo.mudar(c.id, noEscritorio(atual => (atual.envelopes.some(e => e.id === envelope)
+        ? { caixa: af.mudarEnvelope(atual, envelope, { observacao }, eu, agora()), problema: '' }
+        : { caixa: atual, problema: 'Esse envelope não está nesta caixa.' }))), 'Observação salva.');
     },
     async removerEnvelope(envelope: af.Envelope) {
       const c = aberta;
@@ -234,7 +303,7 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       const sim = await modal<boolean>({ icone: 'alert', titulo: 'Tirar o envelope ' + af.rotuloDaCompetencia(envelope.competencia) + ' da caixa?', texto: 'Ele sai do controle desta caixa (o papel continua onde estiver).',
         botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-danger' }] });
       if (!sim) return;
-      if (await fazer(() => repo.mudar(c.id, atual => af.removerEnvelope(atual, envelope.id, eu, agora())), 'Envelope tirado da caixa.')) setEscolhido('');
+      if (await fazer(() => repo.mudar(c.id, noEscritorio(atual => af.removerEnvelope(atual, envelope.id, eu, agora()))), 'Envelope tirado da caixa.')) setEscolhido('');
     },
 
     // retirar e devolver
@@ -245,7 +314,7 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     async confirmarRetirada() {
       const c = aberta, r = retirando;
       if (!c || !r) return;
-      if (await fazer(() => repo.mudar(c.id, atual => af.retirar(atual, r.alvo, r.quem, r.motivo, agora())), r.alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.')) setRetirando(null);
+      if (await fazer(() => repo.mudar(c.id, atual => af.retirar(atual, r.alvo, r.quem, r.motivo, agora(), eu)), r.alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.')) setRetirando(null);
     },
     async devolver(caixa: string, envelope: string | null) {
       await fazer(() => repo.mudar(caixa, atual => af.devolver(atual, { envelope }, eu, agora())), envelope ? 'Envelope de volta na caixa.' : 'Caixa de volta no lugar.');
@@ -255,64 +324,91 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     /** registra que a caixa voltou para o cliente, com quem recebeu */
     async confirmarDevolucao() {
       const d = devolvendo;
-      if (!d) return;
-      if (await fazer(() => repo.mudar(d.caixa, atual => af.devolverAoCliente(atual, eu, d.para, formatos.diaEmBrasilia())), 'Caixa registrada como entregue ao cliente.')) setDevolvendo(null);
+      const c = d ? caixas.find(x => x.id === d.caixa) : null;
+      if (!d || !c || !d.para.trim()) return;
+      // sem volta: nenhuma tela desfaz a entrega; em vermelho, o foco nasce no × e o Enter repetido não confirma (23/12/2026)
+      const sim = await modal<boolean>({ icone: 'alert', titulo: 'Entregar ao cliente a caixa ' + af.rotuloDaCaixa(c) + '?', texto: c.nome + '. Quem recebeu: ' + d.para.trim() + '. Depois de registrar a entrega, não dá mais para mexer na caixa.',
+        botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Entregue', valor: true, variante: 'btn-danger' }] });
+      if (!sim) return;
+      if (await fazer(() => repo.mudar(d.caixa, atual => af.devolverAoCliente(atual, eu, d.para, formatos.diaEmBrasilia(), agora())), 'Caixa registrada como entregue ao cliente.')) setDevolvendo(null);
     },
     async apagar(c: af.Caixa) {
       const sim = await modal<boolean>({ icone: 'alert', titulo: 'Excluir a caixa ' + af.rotuloDaCaixa(c) + '?', texto: 'Só a caixa vazia (criada por engano) pode ser excluída.',
         botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!sim) return;
-      if (await fazer(() => repo.excluir(c.id), 'Caixa excluída.')) mudarParams(p => { p.delete('caixa'); p.delete('envelope'); });
+      if (await fazer(() => repo.excluir(c.id), 'Caixa excluída.')) mudarParams(p => { p.delete('caixa'); p.delete('envelope'); }, true);
     },
 
     // o formulário da caixa
     form, editando, empresasAchadas, problemaDoForm,
     /** a prateleira e a fileira do local do formulário (null: texto livre) */
-    lugarDoForm: form ? af.lerLugar(form.local) : null,
+    lugarDoForm: form ? (form.prateleira != null || form.fileira != null ? { prateleira: form.prateleira, fileira: form.fileira } : af.lerLugar(form.local)) : null,
     lugaresPossiveis: { prateleiras: Array.from({ length: af.PRATELEIRAS_PADRAO }, (_, i) => i + 1), fileiras: Array.from({ length: af.FILEIRAS_PADRAO }, (_, i) => i + 1) },
-    /** escolheu a prateleira ou a fileira: o local vira 'Prateleira 3 · Fileira 2' */
+    /** escolheu a prateleira ou a fileira: com as duas, o local vira 'Prateleira 3 · Fileira 2'; com uma só, espera a outra */
     escolherLugar(l: Partial<af.Lugar>) {
       setForm(f => {
         if (!f) return f;
-        const atual = af.lerLugar(f.local) || { prateleira: 1, fileira: 1 };
-        return { ...f, local: af.rotuloDoLugar({ ...atual, ...l }) };
+        const { prateleira, fileira } = { ...(af.lerLugar(f.local) || { prateleira: f.prateleira, fileira: f.fileira }), ...l };
+        return prateleira != null && fileira != null ? { ...f, local: af.rotuloDoLugar({ prateleira, fileira }), prateleira: null, fileira: null } : { ...f, prateleira, fileira };
       });
     },
-    /** a caixa nova; com uma empresa já escolhida (o botão dentro de outra caixa), o próximo código dela */
+    /** a caixa nova, já no lugar da fileira que está na tela (o QR dela); com uma empresa já escolhida (o botão dentro de outra caixa), o próximo código dela */
     novaCaixa(base?: Pick<af.Caixa, 'codigo' | 'nome' | 'tipo' | 'departamento' | 'ano' | 'local'>) {
-      setEditando(null);
       const ano = base?.ano ?? anoDeHoje();
       const departamento = base?.departamento ?? 'Fiscal';
-      setForm({
+      const numero = base ? af.proximoNumero(caixas, base.codigo, ano, departamento) : 1;
+      const lugar = af.lerLugar(localNoEndereco);
+      abrirForm({
         codigo: base?.codigo ?? null, nome: base?.nome ?? '', empresaTexto: base ? base.codigo + ' — ' + base.nome : '', tipo: base?.tipo ?? '', tipoManual: false,
-        departamento, ano, numero: base ? af.proximoNumero(caixas, base.codigo, ano, departamento) : 1,
-        arquivadaEm: formatos.diaEmBrasilia(), arquivadaTexto: dataBr(formatos.diaEmBrasilia()), local: base?.local ?? '', observacoes: '', comOsMeses: true,
-      });
+        departamento, ano, numero,
+        arquivadaEm: formatos.diaEmBrasilia(), arquivadaTexto: dataBr(formatos.diaEmBrasilia()), local: base?.local ?? (lugar ? af.rotuloDoLugar(lugar) : localNoEndereco), observacoes: '',
+        comOsMeses: vemComOsMeses(numero), mesesManual: false, prateleira: null, fileira: null,
+      }, null);
     },
     editarCaixa(c: af.Caixa) {
-      setEditando(c.id);
-      setForm({ codigo: c.codigo, nome: c.nome, empresaTexto: c.codigo + ' — ' + c.nome, tipo: c.tipo, tipoManual: true, departamento: c.departamento, ano: c.ano, numero: c.numero, arquivadaEm: c.arquivadaEm, arquivadaTexto: dataBr(c.arquivadaEm), local: c.local, observacoes: c.observacoes, comOsMeses: false });
+      abrirForm({ codigo: c.codigo, nome: c.nome, empresaTexto: c.codigo + ' — ' + c.nome, tipo: c.tipo, tipoManual: true, departamento: c.departamento, ano: c.ano, numero: c.numero, arquivadaEm: c.arquivadaEm, arquivadaTexto: dataBr(c.arquivadaEm), local: c.local, observacoes: c.observacoes, comOsMeses: false, mesesManual: true, prateleira: null, fileira: null }, c.id);
     },
-    fecharForm() { setForm(null); setEditando(null); },
+    fecharForm,
+    /** o Esc e o clique fora: com alguma coisa mudada, pergunta antes (23/12/2026: apagavam o que foi digitado) */
+    async tentarFecharForm() {
+      if (perguntando.current) return;
+      if (form && formAoAbrir && PREENCHIDOS.some(k => form[k] !== formAoAbrir[k])) {
+        perguntando.current = true;
+        try {
+          const ok = await modal<boolean>({ icone: 'alert', titulo: 'Descartar as mudanças?', texto: editando ? 'O que você mudou nesta caixa não foi salvo.' : 'A caixa nova ainda não foi criada.',
+            botoes: [{ rotulo: 'Continuar editando', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar', valor: true, variante: 'btn-primary' }] });
+          if (!ok) return;
+        } finally { perguntando.current = false; }
+      }
+      fecharForm();
+    },
     mudarForm(campos: Partial<FormDaCaixa>) {
       setForm(f => {
         if (!f) return f;
-        const n = { ...f, ...campos };
+        let n = { ...f, ...campos };
         if ('empresaTexto' in campos) { n.codigo = null; n.nome = ''; if (!n.tipoManual) n.tipo = ''; }
         if ('tipo' in campos) n.tipoManual = true;
+        if ('comOsMeses' in campos) n.mesesManual = true;
+        // o lugar escrito à mão vale no lugar da prateleira escolhida pela metade
+        if ('local' in campos) { n.prateleira = null; n.fileira = null; }
         // a data digitada: completa ('dd/mm/aaaa') vira 'aaaa-mm-dd'; pela metade, fica sem data (o formulário avisa)
         if ('arquivadaTexto' in campos) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(n.arquivadaTexto); n.arquivadaEm = m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
         // a empresa, o ano ou o departamento mudaram: o tipo segue o departamento e o código vai para o próximo livre
-        if (!editando && n.codigo != null && n.ano != null && ('departamento' in campos || 'ano' in campos)) n.numero = af.proximoNumero(caixas, n.codigo, n.ano, n.departamento);
-        if (!n.tipoManual && n.codigo != null) n.tipo = tipoDa(EMPRESAS.find(e => e.codigo === n.codigo)?.regime || '', n.departamento);
+        if (!editando && ('departamento' in campos || 'ano' in campos)) n = comNumeroLivre(n);
+        if (!n.tipoManual && n.codigo != null) n.tipo = tipoDa(lista.find(e => e.codigo === n.codigo)?.regime || '', n.departamento);
         return n;
       });
     },
     escolherEmpresa(e: EmpresaDoArquivo) {
-      setForm(f => (f ? {
-        ...f, codigo: e.codigo, nome: e.nome, empresaTexto: e.codigo + ' — ' + e.nome, tipo: f.tipoManual ? f.tipo : tipoDa(e.regime, f.departamento),
-        numero: f.ano != null ? af.proximoNumero(caixas, e.codigo, f.ano, f.departamento) : f.numero,
-      } : f));
+      setForm(f => (f ? comEmpresa(f, e) : f));
+    },
+    /** o Enter no campo da empresa: escolhe quando o texto aponta uma só */
+    empresaPeloEnter() {
+      const alvo = form ? empresas.empresaDoEnter(lista, form.empresaTexto) : null;
+      if (alvo === null) return;
+      if (alvo === 'varias') { toast('Mais de uma empresa com isso — escolha na lista.'); return; }
+      if (alvo === 'nenhuma') { toast('Nenhuma empresa com esse código ou nome.'); return; }
+      setForm(f => (f ? comEmpresa(f, alvo) : f));
     },
     async salvarForm() {
       const f = form;
@@ -320,40 +416,50 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       const quando = agora();
       if (editando) {
         const id = editando;
-        if (await fazer(() => repo.mudar(id, atual => ({ caixa: af.montarCaixa(f, eu, quando, atual), problema: '' })), 'Caixa salva.')) { setForm(null); setEditando(null); }
+        // só o que a pessoa mudou aqui: o resto fica como está no banco (outra pessoa pode ter trocado o lugar)
+        const antes = formAoAbrir || f;
+        if (await fazer(() => repo.mudar(id, noEscritorio(atual => ({ caixa: af.montarCaixa({ ...f, ...af.camposDaEdicao(antes, f, atual) }, eu, quando, atual), problema: '' }))), 'Caixa salva.')) fecharForm();
         return;
       }
       let c = af.montarCaixa(f, eu, quando);
-      if (f.comOsMeses && f.ano != null) c = af.adicionarEnvelopes(c, MESES_DO_ANO.map((_, i) => f.ano + '-' + String(i + 1).padStart(2, '0')), c.departamento, '', eu, quando).caixa;
+      const meses = f.comOsMeses && f.ano != null ? MESES_DO_ANO.map((_, i) => f.ano + '-' + String(i + 1).padStart(2, '0')) : [];
+      if (meses.length) c = af.adicionarEnvelopes(c, meses, c.departamento, '', eu, quando).caixa;
       if (await fazer(() => repo.criar(c), 'Caixa ' + af.codigoDaCaixa(c.numero) + ' criada.')) {
-        setForm(null);
-        mudarParams(p => { p.set('caixa', c.id); p.delete('envelope'); });
+        fecharForm();
+        // o que estava tocado ou sendo retirado era da caixa de antes
+        setEscolhido(null); setObsNova(''); setRetirando(null);
+        // criada de dentro de outra caixa, toma o lugar dela no histórico: o voltar não reabre a de antes
+        mudarParams(p => { p.set('caixa', c.id); p.delete('envelope'); }, !!idAberta);
+        await confirmarImpressos(c, meses, quando);
       }
     },
 
     // o envelope lido pelo QR
-    lido: refLida && achadoLido ? {
+    // com erro na leitura só vale o que foi achado: "não está no arquivo" pode ser só a lista incompleta (23/12/2026)
+    lido: refLida && achadoLido && (!estado.erro || achadoLido.situacao === 'guardado') ? {
       ref: refLida, achado: achadoLido, codigo: af.codigoDoEnvelope(refLida),
       // o nome da caixa (o mesmo da etiqueta); sem caixa, o do Cadastro
       empresa: achadoLido.situacao === 'guardado' ? achadoLido.caixa.nome : achadoLido.caixas[0]?.nome || (empresaLida ? empresaLida.nome : 'Empresa ' + refLida.codigo),
       /** a caixa nova que seria criada (quando não há caixa da empresa, do ano e do departamento) */
       numeroNovo: af.proximoNumero(caixas, refLida.codigo, af.anoDoEnvelope(refLida), refLida.departamento),
     } : null,
+    /** o envelope lido não está na lista, mas a leitura falhou: não dá para dizer se está no arquivo */
+    lidoSemResposta: refLida && !semLista && estado.erro && achadoLido?.situacao === 'solto' ? refLida : null,
     /** o QR de um envelope que não é do nads (o código não vale) */
     lidoInvalido: !!params.get('envelope-lido') && !refLida,
     /** quem imprimiu o envelope lido e quando (se ele está na fila de arquivamento) */
     impressoLido: refLida ? aguardandoPorCodigo.get(af.codigoDoEnvelope(refLida)) || null : null,
-    fecharLido() { setRetirando(null); mudarParams(p => p.delete('envelope-lido')); },
+    fecharLido() { setRetirando(null); mudarParams(p => p.delete('envelope-lido'), true); },
     lugarNovo, mudarLugarNovo(campos: Partial<{ prateleira: string; fileira: string }>) { setLugarNovo(l => ({ ...l, ...campos })); },
     /** guarda o envelope lido numa caixa que já existe */
     async guardarLido(caixaId: string) {
       const ref = refLida;
       if (!ref) return;
       const quando = agora();
-      const ok = await fazer(() => repo.mudar(caixaId, atual => {
+      const ok = await fazer(() => repo.mudar(caixaId, noEscritorio(atual => {
         const res = af.adicionarEnvelopes(atual, [ref.competencia], ref.departamento, '', eu, quando);
         return { caixa: res.caixa, problema: res.novos ? '' : 'Esse envelope já está nessa caixa.' };
-      }), 'Arquivamento confirmado: envelope ' + af.rotuloDaCompetencia(ref.competencia) + ' guardado na caixa.');
+      })), 'Arquivamento confirmado: envelope ' + af.rotuloDaCompetencia(ref.competencia) + ' guardado na caixa.');
       // a confirmação do arquivamento: o envelope sai da fila, com quem arquivou e quando
       if (ok) await repo.confirmarArquivamento(af.codigoDoEnvelope(ref), caixaId, eu, quando);
     },
@@ -364,6 +470,8 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       const ano = af.anoDoEnvelope(ref);
       const numero = af.proximoNumero(caixas, ref.codigo, ano, ref.departamento);
       const p = Number(lugarNovo.prateleira), fi = Number(lugarNovo.fileira);
+      const falta = faltaNoLugar(p > 0, fi > 0);
+      if (falta) { toast(falta); return; }
       const local = p > 0 && fi > 0 ? af.rotuloDoLugar({ prateleira: p, fileira: fi }) : '';
       const quando = agora();
       const rascunho: af.RascunhoDaCaixa = {
@@ -381,10 +489,10 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     async confirmarRetiradaDoLido() {
       const r = retirando, a = achadoLido;
       if (!r || !a || a.situacao !== 'guardado') return;
-      if (await fazer(() => repo.mudar(a.caixa.id, atual => af.retirar(atual, { envelope: a.envelope.id }, r.quem, r.motivo, agora())), 'Retirada do envelope registrada.')) setRetirando(null);
+      if (await fazer(() => repo.mudar(a.caixa.id, atual => af.retirar(atual, { envelope: a.envelope.id }, r.quem, r.motivo, agora(), eu)), 'Retirada do envelope registrada.')) setRetirando(null);
     },
-    /** da janela do envelope para a caixa dele */
-    abrirCaixaDoLido(caixaId: string, envelopeId: string) { setRetirando(null); mudarParams(p => { p.delete('envelope-lido'); p.set('caixa', caixaId); p.set('envelope', envelopeId); }); },
+    /** da janela do envelope para a caixa dele (uma no lugar da outra: o voltar não reabre o envelope já resolvido) */
+    abrirCaixaDoLido(caixaId: string, envelopeId: string) { setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.delete('envelope-lido'); p.set('caixa', caixaId); p.set('envelope', envelopeId); }, true); },
 
     // textos prontos
     rotulo: af.rotuloDaCaixa,
@@ -395,8 +503,11 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
     rotuloDaSituacao: (s: af.SituacaoDaCaixa) => af.ROTULO_DA_SITUACAO[s],
     retiradaAberta: af.retiradaAberta,
     dataBr,
-    /** 'ISO' → '19/11/2026 14:05' */
-    quando: (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); },
+    /** 'ISO' → '19/11', o dia de Brasília */
+    diaCurto: (iso: string) => dataBr(formatos.diaEmBrasilia(iso)).slice(0, 5),
+    diasDesde: (iso: string) => af.diasDesde(iso, new Date()),
+    /** 'ISO' → '19/11/2026 14:05'; só a data quando é só ela (a entrega registrada antes de 23/12/2026) */
+    quando: (iso: string) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return dataBr(iso); const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); },
   };
 }
 

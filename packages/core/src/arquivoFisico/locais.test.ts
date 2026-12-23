@@ -38,8 +38,8 @@ describe('os lugares do arquivo', () => {
   it('a busca pelo lugar exato (a Fileira 1 não pega a Fileira 10)', () => {
     const base = { codigo: 1, nome: 'A EXEMPLO', tipo: 'PJ-F', departamento: 'Fiscal' as const, ano: 2026, arquivadaEm: '2026-11-19', observacoes: '' };
     const em = (numero: number, local: string) => adicionarEnvelopes(montarCaixa({ ...base, numero, local }, 'x', 'agora'), ['2026-01'], 'Fiscal', '', 'x', 'agora').caixa;
-    const cs = [em(1, 'Prateleira 1 · Fileira 1'), em(2, 'Prateleira 1 · Fileira 10'), em(3, 'prateleira 1 · fileira 1')];
-    expect(buscar(cs, { ...FILTRO_VAZIO, local: 'Prateleira 1 · Fileira 1' }).map(a => a.caixa.numero)).toEqual([1, 3]);
+    const cs = [em(1, 'Prateleira 1 · Fileira 1'), em(2, 'Prateleira 1 · Fileira 10'), em(3, 'prateleira 1 · fileira 1'), em(4, 'P1-F1'), em(5, 'Prateleira 1, Fileira 1')];
+    expect(buscar(cs, { ...FILTRO_VAZIO, local: 'Prateleira 1 · Fileira 1' }).map(a => a.caixa.numero)).toEqual([1, 3, 4, 5]);
   });
 });
 
@@ -49,6 +49,10 @@ describe('a impressão das prateleiras', () => {
     expect(html.match(/<section class="pagina">/g)).toHaveLength(3);
     expect(html).toContain('<div class="pl-num">3</div>');
     expect(html).toContain('Fileiras 1 a 6');
+    // a folha em pé, com a placa girada nela (a impressora do escritório ignora a folha deitada)
+    expect(html).toContain('size:A4 portrait;margin:0');
+    expect(html).toContain('transform:rotate(90deg)');
+    expect(html).not.toContain('landscape');
   });
 
   it('oito fileiras por folha, com o QR de cada uma', () => {

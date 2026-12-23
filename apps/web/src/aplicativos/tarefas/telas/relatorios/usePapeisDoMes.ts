@@ -161,9 +161,17 @@ export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMe
         }
         imprimirHtml(t.htmlDosEnvelopes({ competencia, departamento, logo: logoNilmaParaImprimir('branca'), etiquetas }));
         // o responsável imprimiu: cada envelope fica esperando quem arquive (o que já está numa caixa não volta para a fila)
-        const novos = af.novosImpressos(escolhidas.filter(l => l.codigo != null).map(l => ({ ref: { codigo: l.codigo as number, departamento, competencia }, nome: l.nome })),
-          arquivo.caixas().lista, quem, new Date().toISOString());
-        if (novos.length) void arquivo.registrarImpressos(novos).then(p => { if (p) toast('As etiquetas saíram, mas a fila do arquivo não foi salva: ' + p); });
+        // para saber isso, espera as caixas lidas; sem elas não registra, porque o já arquivado voltaria para a fila (23/12/2026).
+        // A impressão não espera
+        const impressas = escolhidas.filter(l => l.codigo != null).map(l => ({ ref: { codigo: l.codigo as number, departamento, competencia }, nome: l.nome }));
+        const quando = new Date().toISOString();
+        const porNaFila = async () => {
+          const cx = await arquivo.carregar();
+          const novos = cx.erro ? [] : af.novosImpressos(impressas, cx.lista, quem, quando);
+          const p = cx.erro || (novos.length ? await arquivo.registrarImpressos(novos) : '');
+          if (p) toast('As etiquetas saíram, mas a fila do arquivo não foi salva: ' + p);
+        };
+        if (impressas.length) void porNaFila();
         toast(escolhidas.length + (escolhidas.length === 1 ? ' etiqueta pronta' : ' etiquetas prontas') + ': escolha a impressora');
       } else if (aberto === 'extratos') {
         const linhasDoAno = t.linhasDoProtocoloDeExtratos({ ano, ate, preencher, documentos: docsDoAno, semExtrato,

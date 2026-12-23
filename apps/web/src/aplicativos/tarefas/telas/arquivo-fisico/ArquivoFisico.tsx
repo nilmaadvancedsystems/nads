@@ -3,7 +3,7 @@
 // Desenha o que o useArquivoFisico devolve; a impressão das etiquetas fica em imprimirEtiquetas.ts.
 import type { arquivoFisico as af } from '@nads/core';
 import { Alerta, BotaoFechar, BotaoIcone, CampoDataComCalendario, CampoEscolha, Esqueleto, Icone, MenuSuspenso, Vazio, useJanela, useRetorno, type ItemMenu } from '@nads/ui';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { MenuDeFiltro, MenuDeFiltroVarios } from '../dp/MenuDeFiltro';
 import { imprimirEtiquetasDasCaixas, imprimirEtiquetasDasFileiras, imprimirEtiquetasDosEnvelopes, imprimirPlacasDasPrateleiras } from './imprimirEtiquetas';
 import { MESES_DO_ANO, useArquivoFisico, type PaginaDoArquivo, type VmDoArquivo } from './useArquivoFisico';
@@ -17,16 +17,21 @@ export function ArquivoFisico({ pagina }: { pagina: string }) {
   return (
     <section className="dp-painel af">
       {vm.exemplos && <Alerta naLinha titulo="Dados de exemplo" texto="Nada aqui é do arquivo de verdade." />}
-      {vm.erro && <Alerta naLinha titulo="Não deu para ler as caixas" texto={vm.erro} />}
-      {!vm.carregada ? <Esqueleto linhas={6} /> : p === 'arquivar' ? <AArquivar vm={vm} /> : p === 'encontrar' ? <Encontrar vm={vm} /> : p === 'retirados' ? <Retirados vm={vm} /> : p === 'devolucao' ? <Devolucao vm={vm} /> : <Caixas vm={vm} />}
+      {vm.erro && !vm.semLista && <Alerta naLinha titulo="Não deu para ler as caixas" texto={vm.erro}><LerDeNovo vm={vm} /></Alerta>}
+      {vm.esperando ? <Esqueleto linhas={6} /> : vm.semLista ? <Vazio icone="alert" titulo="Não deu para ler as caixas" texto={vm.erro} onTentarDeNovo={vm.recarregar} /> : p === 'arquivar' ? <AArquivar vm={vm} /> : p === 'encontrar' ? <Encontrar vm={vm} /> : p === 'retirados' ? <Retirados vm={vm} /> : p === 'devolucao' ? <Devolucao vm={vm} /> : <Caixas vm={vm} />}
       {vm.aberta && <JanelaDaCaixa vm={vm} c={vm.aberta} />}
-      {vm.abertaSumiu && <Alerta naLinha titulo="A caixa da etiqueta não está na lista" texto="Ela pode ter sido excluída." onFechar={vm.fechar} />}
+      {vm.naoAchada && !vm.semLista && <Alerta naLinha titulo="A caixa da etiqueta não está na lista" texto={vm.erro ? 'A leitura das caixas falhou: leia de novo para procurar.' : 'Ela pode ter sido excluída.'} onFechar={vm.fechar} />}
       {vm.form && <JanelaDoFormulario vm={vm} />}
       {vm.prateleiras && <JanelaDasPrateleiras vm={vm} />}
-      {(vm.lido || vm.lidoInvalido) && <JanelaDoEnvelopeLido vm={vm} />}
+      {(vm.lido || vm.lidoSemResposta || vm.lidoInvalido) && <JanelaDoEnvelopeLido vm={vm} />}
     </section>
   );
 }
+
+/** Ler as caixas de novo (a lista é lida uma vez, sem escuta): o mesmo botão em todas as páginas (23/12/2026). */
+const BotaoLerDeNovo = ({ vm }: { vm: VmDoArquivo }) => (vm.exemplos ? null : <BotaoIcone icone="repeat" titulo="Ler as caixas de novo" onClick={vm.recarregar} disabled={vm.lendo} />);
+/** A mesma ação dentro do aviso de erro. */
+const LerDeNovo = ({ vm }: { vm: VmDoArquivo }) => <div className="btn-row"><button type="button" className="btn btn-outline btn-sm" disabled={vm.lendo} onClick={vm.recarregar}>Ler de novo</button></div>;
 
 /** A célula da empresa: o código em destaque e o nome. */
 const Empresa = ({ c }: { c: af.Caixa }) => <><strong className="af-cod">{c.codigo}</strong> {c.nome}</>;
@@ -62,7 +67,7 @@ function Caixas({ vm }: { vm: VmDoArquivo }) {
           opcoes={[{ valor: 'no-lugar', rotulo: 'No lugar' }, { valor: 'envelope-fora', rotulo: 'Envelope fora' }, { valor: 'retirada', rotulo: 'Retirada' }, { valor: 'devolvida', rotulo: 'Com o cliente' }, { valor: 'todas', rotulo: 'Todas' }]} />
         <span className="tarefas-barra-espaco" />
         <div className="af-acoes">
-          {!vm.exemplos && <BotaoIcone icone="repeat" titulo="Ler as caixas de novo" onClick={vm.recarregar} />}
+          <BotaoLerDeNovo vm={vm} />
           <button type="button" className="btn btn-outline" onClick={vm.abrirPrateleiras} title="As placas das prateleiras e as etiquetas das fileiras, com o QR code" aria-label="Prateleiras">
             <Icone nome="grade" width={16} height={16} /><span className="af-rotulo-btn">Prateleiras</span>
           </button>
@@ -97,19 +102,23 @@ function Caixas({ vm }: { vm: VmDoArquivo }) {
               <tbody>
                 {vm.achados.map(({ caixa: c }) => (
                   <tr key={c.id} className="dp-linha-abre" onClick={() => vm.abrir(c.id)} title={'Abrir ' + vm.rotulo(c)}>
-                    <td><Empresa c={c} /></td>
+                    <td className="dp-cliente"><Empresa c={c} /></td>
                     <td className="num">{c.ano}</td>
                     <td>{c.tipo}</td>
                     <td className="num"><strong>{vm.codigo(c.numero)}</strong></td>
                     <td>{c.envelopes.length}{vm.meses(c) && <span className="fraco"> · {vm.meses(c)}</span>}</td>
-                    <td>{c.local || <span className="fraco">—</span>}</td>
+                    <td className="af-quebra">{c.local || <span className="fraco">—</span>}</td>
                     <td><Situacao vm={vm} c={c} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>) : vm.local ? <Vazio compacto icone="mapaPin" texto={'Nenhuma caixa cadastrada em ' + vm.local + '.'} /> : vm.total ? <Vazio compacto texto="Nenhuma caixa com esse filtro." /> : (
+        </>) : vm.filtrando ? (
+          <Vazio compacto texto={'Nenhuma caixa com esse filtro' + (vm.local ? ' em ' + vm.local : '') + '.'}>
+            <button type="button" className="btn btn-outline" onClick={vm.limparFiltro}>Limpar o filtro</button>
+          </Vazio>
+        ) : vm.local ? <Vazio compacto icone="mapaPin" texto={'Nenhuma caixa cadastrada em ' + vm.local + '.'} /> : vm.total ? <Vazio compacto texto="Nenhuma caixa com esse filtro." /> : (
           <Vazio icone="arquivo" titulo="Nenhuma caixa ainda" texto="Cadastre a primeira caixa do arquivo: a empresa, o ano e o código dela.">
             <button type="button" className="btn btn-primary" onClick={() => vm.novaCaixa()}><Icone nome="plus" width={16} height={16} />Nova caixa</button>
           </Vazio>
@@ -124,18 +133,19 @@ function Caixas({ vm }: { vm: VmDoArquivo }) {
 // ainda não foram guardados; tocar abre o envelope como se o QR tivesse sido lido (e lá se confirma o arquivamento)
 // ---------------------------------------------------------------------------------------------------------------------
 function AArquivar({ vm }: { vm: VmDoArquivo }) {
-  const dias = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
   return (
     <section className="card dp-lista">
       <div className="dp-lista-topo">
         <h3 className="dp-titulo">Aguardando arquivamento</h3>
         <span className="badge badge-neutral">{vm.aguardando.length}</span>
+        <span className="tarefas-barra-espaco" />
+        <BotaoLerDeNovo vm={vm} />
       </div>
-      {vm.erroDosImpressos && <Alerta naLinha titulo="Não deu para ler os envelopes impressos" texto={vm.erroDosImpressos} />}
+      {vm.erroDosImpressos && vm.aguardando.length > 0 && <Alerta naLinha titulo="Não deu para ler os envelopes impressos" texto={vm.erroDosImpressos}><LerDeNovo vm={vm} /></Alerta>}
       {!vm.impressosCarregados ? <Esqueleto linhas={3} /> : vm.aguardando.length ? (
         <ul className="af-cartoes af-fila">
           {vm.aguardando.map(x => {
-            const d = dias(x.impressoEm);
+            const d = vm.diasDesde(x.impressoEm);
             return (
               <li key={x.id} className="af-cartao af-cartao-fixo">
                 <button type="button" className="af-cartao-abre" onClick={() => vm.arquivar(x)}>
@@ -147,7 +157,8 @@ function AArquivar({ vm }: { vm: VmDoArquivo }) {
             );
           })}
         </ul>
-      ) : <Vazio compacto icone="check" texto="Nenhum envelope esperando: tudo o que foi impresso já está no arquivo." />}
+      ) : vm.erroDosImpressos ? <Vazio compacto icone="alert" titulo="Não deu para ler os envelopes impressos" texto={vm.erroDosImpressos} onTentarDeNovo={vm.recarregar} />
+        : <Vazio compacto icone="check" texto="Nenhum envelope esperando: tudo o que foi impresso já está no arquivo." />}
     </section>
   );
 }
@@ -155,11 +166,15 @@ function AArquivar({ vm }: { vm: VmDoArquivo }) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Encontrar
 // ---------------------------------------------------------------------------------------------------------------------
+/** O lugar da caixa; a que saiu do escritório não está mais na prateleira (23/12/2026). */
+const ondeEsta = (vm: VmDoArquivo, c: af.Caixa) => (c.devolvidaEm ? 'Com o cliente desde ' + vm.dataBr(c.devolvidaEm) + (c.devolvidaPara ? ' (recebeu: ' + c.devolvidaPara + ')' : '')
+  : c.descartadaEm ? 'Descartada em ' + vm.dataBr(c.descartadaEm) : c.local || 'Local não informado');
+
 function Encontrar({ vm }: { vm: VmDoArquivo }) {
   const p = vm.procura;
   return (
     <>
-      <section className="card af-procura">
+      <section className="card af-procura af-procura-linha">
         <div className="af-procura-campos">
           <div className="field af-procura-empresa">
             <label htmlFor="af-q">Empresa</label>
@@ -181,9 +196,10 @@ function Encontrar({ vm }: { vm: VmDoArquivo }) {
               opcoes={[{ valor: 'qualquer', rotulo: 'Qualquer' }, ...MESES_POR_EXTENSO.map((m, i) => ({ valor: String(i + 1), rotulo: m }))]} />
           </div>
         </div>
+        <BotaoLerDeNovo vm={vm} />
       </section>
       {!vm.procurou ? <Vazio icone="search" titulo="Onde está o documento?" texto="Diga a empresa (o código ou o nome) e, se souber, o ano e o mês." />
-        : !vm.achados.length ? <Vazio compacto texto="Nenhuma caixa com isso. Confira o ano, ou procure sem o mês." />
+        : !vm.achados.length ? <Vazio compacto texto={'Nenhuma caixa com isso. ' + (p.ano != null ? (p.mes != null ? 'Confira o ano, ou procure sem o mês.' : 'Confira o ano.') : p.mes != null ? 'Procure sem o mês.' : 'Confira a empresa e o departamento.')} />
           : (
             <div className="af-achados">
               {vm.achados.map(({ caixa: c, envelopes }) => (
@@ -194,7 +210,7 @@ function Encontrar({ vm }: { vm: VmDoArquivo }) {
                     <span className="tarefas-barra-espaco" />
                     <Situacao vm={vm} c={c} />
                   </div>
-                  <div className="af-achado-onde"><Icone nome="mapaPin" width={16} height={16} />{c.local || 'Local não informado'}<span className="fraco"> · {c.ano} · {c.tipo}</span></div>
+                  <div className="af-achado-onde"><Icone nome="mapaPin" width={16} height={16} />{ondeEsta(vm, c)}<span className="fraco"> · {c.ano} · {c.tipo}</span></div>
                   <div className="af-envelopes-mini">
                     {envelopes.map(e => (
                       <span key={e.id} className={'af-env-mini' + (vm.retiradaAberta(e.retiradas) ? ' fora' : '')} title={vm.retiradaAberta(e.retiradas) ? 'Retirado por ' + vm.retiradaAberta(e.retiradas)?.quem : undefined}>
@@ -219,6 +235,8 @@ function Retirados({ vm }: { vm: VmDoArquivo }) {
       <div className="dp-lista-topo">
         <h3 className="dp-titulo">Fora do arquivo</h3>
         <span className="badge badge-neutral">{vm.fora.length}</span>
+        <span className="tarefas-barra-espaco" />
+        <BotaoLerDeNovo vm={vm} />
       </div>
       {vm.fora.length ? (<>
         <ul className="af-cartoes">
@@ -245,10 +263,10 @@ function Retirados({ vm }: { vm: VmDoArquivo }) {
                     </button>
                     <div className="fraco">Caixa {vm.codigo(x.caixa.numero)} · {x.caixa.ano} · {x.caixa.tipo}</div>
                   </td>
-                  <td><Empresa c={x.caixa} /></td>
-                  <td>{x.retirada.quem}</td>
+                  <td className="dp-cliente"><Empresa c={x.caixa} /></td>
+                  <td className="af-quebra">{x.retirada.quem}</td>
                   <td className="num">{vm.quando(x.retirada.em)}<div className={x.dias > 7 ? 'af-atrasado' : 'fraco'}>{x.dias === 0 ? 'hoje' : x.dias === 1 ? 'há 1 dia' : 'há ' + x.dias + ' dias'}</div></td>
-                  <td>{x.retirada.motivo || <span className="fraco">—</span>}</td>
+                  <td className="af-quebra">{x.retirada.motivo || <span className="fraco">—</span>}</td>
                   <td><button type="button" className="btn btn-outline btn-sm" disabled={vm.ocupado} onClick={() => void vm.devolver(x.caixa.id, x.envelope?.id ?? null)}>Devolvido</button></td>
                 </tr>
               ))}
@@ -289,6 +307,8 @@ function Devolucao({ vm }: { vm: VmDoArquivo }) {
         <div className="dp-lista-topo">
           <h3 className="dp-titulo">Já podem voltar</h3>
           <span className="badge badge-neutral">{vm.vencidas.length}</span>
+          <span className="tarefas-barra-espaco" />
+          <BotaoLerDeNovo vm={vm} />
         </div>
         {vm.vencidas.length ? (
           <ul className="af-cartoes af-fila">
@@ -523,12 +543,12 @@ function ObservacaoDoEnvelope({ vm, e, travado }: { vm: VmDoArquivo; e: af.Envel
 // ---------------------------------------------------------------------------------------------------------------------
 function JanelaDoFormulario({ vm }: { vm: VmDoArquivo }) {
   const janela = useRef<HTMLDivElement>(null);
-  useJanela(janela, vm.fecharForm);
+  useJanela(janela, () => void vm.tentarFecharForm());
   const f = vm.form;
   if (!f) return null;
   const editando = !!vm.editando;
   return (
-    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) vm.fecharForm(); }}>
+    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) void vm.tentarFecharForm(); }}>
       <div ref={janela} className="pessoal-janela usuario-janela af-janela-form" role="dialog" aria-modal="true" aria-label={editando ? 'Editar a caixa' : 'Nova caixa'}>
         <section className="pessoal-conteudo">
           <header className="pessoal-topo">
@@ -542,7 +562,8 @@ function JanelaDoFormulario({ vm }: { vm: VmDoArquivo }) {
                 <label htmlFor="af-emp">Empresa</label>
                 {editando ? <strong><span className="af-cod">{f.codigo}</span> {f.nome}</strong> : (
                   <>
-                    <input id="af-emp" type="text" value={f.empresaTexto} onChange={e => vm.mudarForm({ empresaTexto: e.target.value })} placeholder="Código ou nome da empresa" autoFocus autoComplete="off" />
+                    <input id="af-emp" type="text" value={f.empresaTexto} onChange={e => vm.mudarForm({ empresaTexto: e.target.value })} placeholder="Código ou nome da empresa" autoFocus autoComplete="off"
+                      onKeyDown={e => { if (e.key === 'Enter' && f.codigo == null) { e.preventDefault(); vm.empresaPeloEnter(); } }} />
                     {vm.empresasAchadas.length > 0 && (
                       <ul className="af-sugestoes" role="listbox">
                         {vm.empresasAchadas.map(e => (
@@ -579,12 +600,12 @@ function JanelaDoFormulario({ vm }: { vm: VmDoArquivo }) {
                 </div>
                 <div className="field">
                   <label>Prateleira</label>
-                  <CampoEscolha rotulo="Prateleira" vazio="Escolha" valor={vm.lugarDoForm ? String(vm.lugarDoForm.prateleira) : ''} onMudar={v => vm.escolherLugar({ prateleira: Number(v) })}
+                  <CampoEscolha rotulo="Prateleira" vazio="Escolha" valor={String(vm.lugarDoForm?.prateleira ?? '')} onMudar={v => vm.escolherLugar({ prateleira: Number(v) })}
                     opcoes={vm.lugaresPossiveis.prateleiras.map(n => ({ valor: String(n), rotulo: 'Prateleira ' + n }))} />
                 </div>
                 <div className="field">
                   <label>Fileira</label>
-                  <CampoEscolha rotulo="Fileira" vazio="Escolha" valor={vm.lugarDoForm ? String(vm.lugarDoForm.fileira) : ''} onMudar={v => vm.escolherLugar({ fileira: Number(v) })}
+                  <CampoEscolha rotulo="Fileira" vazio="Escolha" valor={String(vm.lugarDoForm?.fileira ?? '')} onMudar={v => vm.escolherLugar({ fileira: Number(v) })}
                     opcoes={vm.lugaresPossiveis.fileiras.map(n => ({ valor: String(n), rotulo: 'Fileira ' + n }))} />
                 </div>
               </div>
@@ -604,7 +625,7 @@ function JanelaDoFormulario({ vm }: { vm: VmDoArquivo }) {
                   Já com os envelopes de janeiro a dezembro de {f.ano ?? 'ano'}
                 </label>
               )}
-              {vm.problemaDoForm && f.codigo != null && <p className="af-problema">{vm.problemaDoForm}</p>}
+              {vm.problemaDoForm && (f.codigo != null || f.empresaTexto.trim()) && <p className="af-problema">{vm.problemaDoForm}</p>}
             </section>
             <div className="af-form-botoes">
               <button type="button" className="btn btn-outline" onClick={vm.fecharForm}>Cancelar</button>
@@ -649,7 +670,7 @@ function JanelaDasPrateleiras({ vm }: { vm: VmDoArquivo }) {
                 </div>
               </div>
               <div className="af-imprimir-opcao">
-                <div><strong>Placas das prateleiras</strong><div className="fraco">{contas.prateleiras} folhas A4 deitadas, uma por prateleira, com o número grande.</div></div>
+                <div><strong>Placas das prateleiras</strong><div className="fraco">{contas.prateleiras} folhas A4, uma por prateleira, com o número grande.</div></div>
                 <button type="button" className="btn btn-outline" onClick={() => imprimirPlacasDasPrateleiras(contas.prateleiras, contas.fileiras)}><Icone nome="impressora" width={16} height={16} />Imprimir</button>
               </div>
               <div className="af-imprimir-opcao">
@@ -674,6 +695,9 @@ function JanelaDoEnvelopeLido({ vm }: { vm: VmDoArquivo }) {
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, vm.fecharLido);
   const l = vm.lido;
+  const semResposta = vm.lidoSemResposta;
+  // a primeira caixa que está no lugar é a sugerida; a retirada só avisa com quem está (a pessoa pode estar com ela na mão)
+  const sugerida = l && l.achado.situacao === 'solto' ? l.achado.caixas.find(c => !vm.retiradaAberta(c.retiradas))?.id : undefined;
   const r = vm.retirando;
   return (
     <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) vm.fecharLido(); }}>
@@ -684,13 +708,18 @@ function JanelaDoEnvelopeLido({ vm }: { vm: VmDoArquivo }) {
               {l ? <>
                 <h2>Envelope {vm.competencia(l.ref.competencia)}</h2>
                 <span className="fraco"><strong className="af-cod">{l.ref.codigo}</strong> {l.empresa} · {l.ref.departamento}</span>
+              </> : semResposta ? <>
+                <h2>Envelope {vm.competencia(semResposta.competencia)}</h2>
+                <span className="fraco"><strong className="af-cod">{semResposta.codigo}</strong> · {semResposta.departamento}</span>
               </> : <h2>QR não reconhecido</h2>}
             </div>
             <span className="tarefas-barra-espaco" />
             <BotaoFechar onClick={vm.fecharLido} />
           </header>
           <div className="pessoal-rola">
-            {!l ? <Vazio compacto icone="alert" texto="Esse QR não é de um envelope do arquivo." /> : l.achado.situacao === 'guardado' ? (() => {
+            {semResposta ? (vm.lendo ? <Esqueleto linhas={3} />
+              : <Vazio compacto icone="alert" titulo="Não deu para procurar o envelope" texto={vm.erro} onTentarDeNovo={vm.recarregar} />)
+              : !l ? <Vazio compacto icone="alert" texto="Esse QR não é de um envelope do arquivo." /> : l.achado.situacao === 'guardado' ? (() => {
               const { caixa: c, envelope: e } = l.achado;
               const fora = vm.retiradaAberta(e.retiradas);
               const foraACaixa = vm.retiradaAberta(c.retiradas);
@@ -726,11 +755,17 @@ function JanelaDoEnvelopeLido({ vm }: { vm: VmDoArquivo }) {
                   <>
                     <p className="fraco">Guarde na caixa de {l.ref.competencia.slice(0, 4)} desta empresa:</p>
                     <div className="af-lido-caixas">
-                      {l.achado.caixas.map((c, i) => (
-                        <button key={c.id} type="button" className={'btn ' + (i === 0 ? 'btn-primary' : 'btn-outline')} disabled={vm.ocupado} onClick={() => void vm.guardarLido(c.id)}>
-                          Guardar na Caixa {vm.codigo(c.numero)}{c.local && ' · ' + c.local}
-                        </button>
-                      ))}
+                      {l.achado.caixas.map(c => {
+                        const fora = vm.retiradaAberta(c.retiradas);
+                        return (
+                          <Fragment key={c.id}>
+                            <button type="button" className={'btn ' + (c.id === sugerida ? 'btn-primary' : 'btn-outline')} disabled={vm.ocupado} onClick={() => void vm.guardarLido(c.id)}>
+                              Guardar na Caixa {vm.codigo(c.numero)}{c.local && ' · ' + c.local}
+                            </button>
+                            {fora && <span className="af-painel-situacao fora">A caixa está com <strong>{fora.quem}</strong> desde {vm.diaCurto(fora.em)}.</span>}
+                          </Fragment>
+                        );
+                      })}
                     </div>
                   </>
                 ) : (

@@ -51,7 +51,11 @@ const ESTILO_BASE = `*{box-sizing:border-box}
   .pagina{break-after:page;page-break-after:always}
   .pagina:last-child{break-after:auto;page-break-after:auto}`;
 
-/** A placa de cada prateleira: uma por folha, a A4 deitada, o número bem grande (para ler de longe). */
+/**
+ * A placa de cada prateleira: uma por folha, de lado, o número bem grande (para ler de longe). A folha vai EM PÉ e a placa
+ * é desenhada girada 90° dentro dela, como as etiquetas das caixas e dos envelopes (23/12/2026: a impressora do escritório
+ * ignora a folha deitada e encolhe). As medidas da página ficam aqui: o ESTILO_BASE é também o das fileiras.
+ */
 export function htmlDasPlacasDasPrateleiras(p: { prateleiras: readonly number[]; fileiras: number; logo: { definicao: string; uso: string } }): string {
   const placas = p.prateleiras.map(n => `<section class="pagina"><div class="pl">
 <div class="pl-logo">${p.logo.uso}</div>
@@ -60,9 +64,10 @@ export function htmlDasPlacasDasPrateleiras(p: { prateleiras: readonly number[];
 <div class="pl-fil">Fileiras 1 a ${p.fileiras}</div></div></section>`);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Placas das prateleiras</title>
 <style>
-  @page{size:A4 landscape;margin:8mm}
+  @page{size:A4 portrait;margin:0}
   ${ESTILO_BASE}
-  .pl{height:194mm;border:.6mm solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4mm}
+  .pagina{position:relative;width:210mm;height:297mm;overflow:hidden}
+  .pl{position:absolute;top:8mm;left:202mm;width:281mm;height:194mm;transform-origin:0 0;transform:rotate(90deg);border:.6mm solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4mm}
   .pl-logo svg{height:24mm;width:auto;display:block}
   .pl-rot{font-size:48pt;font-weight:700;letter-spacing:4pt}
   .pl-num{font-size:220pt;font-weight:700;line-height:.95}

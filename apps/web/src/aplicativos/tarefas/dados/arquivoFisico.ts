@@ -7,9 +7,11 @@ export interface CaixasCarregadas {
   /** a leitura falhou (sem permissão, sem rede): a tela avisa */
   erro: string;
   lista: readonly af.Caixa[];
+  /** o banco está sendo lido agora (a primeira vez ou de novo): a tela desliga o botão de ler de novo */
+  lendo: boolean;
 }
 
-export interface ImpressosCarregados { carregada: boolean; erro: string; lista: readonly af.EnvelopeImpresso[] }
+export interface ImpressosCarregados { carregada: boolean; erro: string; lista: readonly af.EnvelopeImpresso[]; lendo: boolean }
 
 /** A mudança numa caixa: recebe a caixa como está no banco e devolve a nova (ou o problema, e nada é gravado). */
 export type MudancaNaCaixa = (atual: af.Caixa) => { caixa: af.Caixa; problema: string };
@@ -18,7 +20,12 @@ export interface RepoArquivoFisico {
   readonly exemplos: boolean;
   /** as caixas: pedir a primeira vez lê do banco (uma vez; não fica ouvindo) */
   caixas(): CaixasCarregadas;
-  /** lê de novo (o botão de atualizar) */
+  /**
+   * as caixas já lidas, para quem precisa da resposta e não da tela (as Etiquetas do mês, 23/12/2026): espera a leitura em
+   * andamento, devolve o que já carregou ou, se nunca leu ou a última falhou, lê. A falha vem no erro, não como exceção
+   */
+  carregar(): Promise<CaixasCarregadas>;
+  /** lê de novo (o botão de atualizar): as caixas e, se já foram pedidos nesta sessão, os impressos */
   recarregar(): void;
   /** cria a caixa; devolve o problema ('' quando deu certo; uma caixa com o mesmo id já existe, por exemplo) */
   criar(c: af.Caixa): Promise<string>;
@@ -43,12 +50,15 @@ export interface RepoArquivoFisico {
 export function listaDeCaixas() {
   let ver = 0;
   const ouvintes = new Set<() => void>();
-  let estado: CaixasCarregadas = { carregada: false, erro: '', lista: [] };
-  let impressos: ImpressosCarregados = { carregada: false, erro: '', lista: [] };
+  let estado: CaixasCarregadas = { carregada: false, erro: '', lista: [], lendo: false };
+  let impressos: ImpressosCarregados = { carregada: false, erro: '', lista: [], lendo: false };
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   return {
     estado: () => estado,
     impressos: () => impressos,
+    /** a leitura começou; avisar = false quando quem pediu foi o próprio desenho da tela (avisar no meio dele é erro no React) */
+    comecouALer(avisar: boolean) { estado = { ...estado, lendo: true }; if (avisar) mudou(); },
+    comecouALerImpressos(avisar: boolean) { impressos = { ...impressos, lendo: true }; if (avisar) mudou(); },
     definirImpressos(i: ImpressosCarregados) { impressos = i; mudou(); },
     /** põe (ou troca) os impressos na lista; os já arquivados saem dela */
     porImpressos(xs: readonly af.EnvelopeImpresso[]) {
@@ -100,10 +110,11 @@ function exemplos(): af.Caixa[] {
 
 export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico {
   const l = listaDeCaixas();
-  const garantir = () => { if (!l.estado().carregada) l.definir({ carregada: true, erro: '', lista: exemplos() }); };
+  const garantir = () => { if (!l.estado().carregada) l.definir({ carregada: true, erro: '', lista: exemplos(), lendo: false }); };
   return {
     exemplos: true,
     caixas() { garantir(); return l.estado(); },
+    async carregar() { garantir(); return l.estado(); },
     recarregar() { /* nos exemplos, nada muda por fora */ },
     async criar(c) {
       garantir();
@@ -131,7 +142,7 @@ export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico
       if (!l.impressos().carregada) {
         // dois envelopes de exemplo impressos e esperando quem arquive
         const ontem = new Date(Date.now() - 86_400_000).toISOString();
-        l.definirImpressos({ carregada: true, erro: '', lista: af.novosImpressos([
+        l.definirImpressos({ carregada: true, erro: '', lendo: false, lista: af.novosImpressos([
           { ref: { codigo: 565, departamento: 'Fiscal', competencia: '2026-11' }, nome: 'COMÉRCIO EXEMPLO LTDA' },
           { ref: { codigo: 141, departamento: 'Fiscal', competencia: '2026-11' }, nome: 'TRANSPORTES EXEMPLO LTDA' },
         ], l.estado().lista, 'Clara (exemplo)', ontem) });
