@@ -13088,3 +13088,59 @@ html:has(.zap-janela .zap-inicio) .suporte-botao-mesa.zap-bolinha.virou-janela{-
 html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 /* a aba escondida, no aplicativo do Windows: sem aparecer nem gastar, mas com a tela pronta para voltar na hora (TelasAbertas.tsx) */
 .aba-guardada[data-aba-escondida]{position:fixed;top:0;left:0;width:100%;height:0;overflow:hidden;pointer-events:none;content-visibility:hidden;}
+/* o status da equipe (23/12/2026), no estilo do Discord: os selos (verde cheio, "não perturbe" vermelho, lua amarela e anel
+   cinza), o cartão do perfil com a faixa e a foto grande, e a janela de Usuários. As cores dos selos são as dele, nos dois temas */
+.status-bolinha{position:relative;flex:none;box-sizing:border-box;width:12px;height:12px;border-radius:50%;background:#80848e;}
+.status-bolinha.st-disponivel{background:#23a55a;}
+.status-bolinha.st-reuniao{background:linear-gradient(#fff,#fff) center/58% 22% no-repeat #f23f43;}
+.status-bolinha.st-almoco{background:#f0b232;-webkit-mask:radial-gradient(circle at 26% 26%,transparent 43%,#000 46%);mask:radial-gradient(circle at 26% 26%,transparent 43%,#000 46%);}
+.status-bolinha:is(.st-ferias,.st-folga,.st-afastado){background:none;border:3px solid #80848e;}
+/* o selo na foto: o recorte em volta é da cor do fundo, por fora (a lua e o anel não podem perder a forma) */
+.perfil-popup-botao > .status-bolinha,.perfil-popup-foto > .status-bolinha,.usuarios-avatar > .status-bolinha{position:absolute;right:-2px;bottom:-2px;}
+.perfil-popup-botao,.perfil-popup-foto,.usuarios-avatar{--selo-fundo:var(--surface);}
+.perfil-popup-botao{--selo-fundo:var(--header-bg,var(--surface));}
+.perfil-popup-botao > .status-bolinha,.usuarios-avatar > .status-bolinha{box-shadow:0 0 0 3px var(--selo-fundo);}
+:is(.perfil-popup-botao,.usuarios-avatar) > .status-bolinha:is(.st-ferias,.st-folga,.st-afastado){background:var(--selo-fundo);}
+:is(.perfil-popup-botao,.usuarios-avatar) > .status-bolinha.st-almoco{-webkit-mask:none;mask:none;background:radial-gradient(circle at 26% 26%,var(--selo-fundo) 43%,#f0b232 46%);}
+.perfil-popup.cartao{width:min(340px,calc(100vw - 24px));overflow-y:auto;}
+.cartao .perfil-popup-topo{flex:none;flex-direction:column;align-items:flex-start;gap:8px;padding:56px 16px 12px;border-bottom:0;background:linear-gradient(var(--accent),var(--accent)) top/100% 88px no-repeat;}
+.cartao .perfil-popup-topo b{font-size:20px;line-height:1.2;font-weight:700;}
+.cartao .gh-avatar.perfil-popup-foto{position:relative;width:80px;height:80px;margin-left:-4px;border:0;overflow:visible;font-size:26px;background:var(--surface-3);box-shadow:0 0 0 6px var(--surface);}
+.cartao .perfil-popup-foto .gh-avatar-foto{width:100%;height:100%;border-radius:50%;object-fit:cover;}
+.cartao .perfil-popup-foto > .status-bolinha{right:0;bottom:0;width:18px;height:18px;}
+.cartao .perfil-popup-foto > .status-bolinha:is(.st-ferias,.st-folga,.st-afastado){border-width:5px;}
+.cartao .perfil-popup-foto:has(> .status-bolinha)::after{content:"";position:absolute;right:-6px;bottom:-6px;width:30px;height:30px;border-radius:50%;background:var(--surface);}
+.cartao .perfil-popup-foto > .status-bolinha{z-index:1;}
+.cartao .status-meu,.cartao .perfil-popup-menu{flex:none;margin:0 12px 12px;padding:4px;border:0;border-radius:8px;background:var(--surface-2);}
+.cartao .perfil-popup-corpo{margin:0 0 8px;padding:0;min-height:150px;}
+/* escolhendo o status, o Hoje sai da frente: sem isso, ele ficava espremido entre a lista e o menu */
+.cartao:has(.status-opcoes) .perfil-popup-corpo{display:none;}
+.status-meu{display:flex;flex-direction:column;}
+.status-meu-topo{display:flex;align-items:center;gap:8px;}
+.status-meu-topo > .status-item{flex:1;}
+.status-item{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.status-item:hover{background:var(--hover-bg);}
+.status-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.status-item > svg{flex:none;width:16px;height:16px;color:var(--ink-muted);}
+.status-item-texto{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3;}
+.status-item-texto b{font-weight:500;}
+.status-item-texto small{font-size:var(--fs-12);color:var(--ink-muted);}
+.status-seta{transition:transform .15s;}
+.status-item[aria-expanded="true"] .status-seta{transform:rotate(90deg);}
+.status-opcoes{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:1px solid var(--border);}
+.status-ate{display:flex;align-items:center;gap:6px;padding-right:6px;color:var(--ink-muted);font-size:var(--fs-13);}
+.status-linha .fraco{color:var(--ink-muted);}
+.status-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:0;padding:8px 10px;border:0;min-width:0;}
+.status-form label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:var(--fs-13);color:var(--ink-muted);}
+.status-form .pessoal-select{width:100%;box-sizing:border-box;}
+.status-form > p,.status-botoes{grid-column:1/-1;}
+.status-dica,.status-erro{margin:0;font-size:var(--fs-13);color:var(--ink-muted);}
+.status-erro{color:var(--danger);}
+.status-marcado{padding:2px 10px 6px;}
+.status-botoes{display:flex;gap:8px;}
+.status-usuario{padding:4px 0 8px;}
+.status-linha{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px 4px;}
+.status-usuario > .status-dica{padding:0 10px 4px;}
+.usuarios-visto.com-status{display:flex;flex-direction:column;color:var(--ink);line-height:1.3;}
+.usuarios-visto.com-status small{font-size:var(--fs-12);color:var(--ink-muted);}
+@media (max-width:480px){.status-form{grid-template-columns:1fr;}}

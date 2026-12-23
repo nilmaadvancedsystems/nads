@@ -45,6 +45,9 @@ const codigo = [
   // a base de conhecimento da IA e a Legislação do DP (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappSaber.ts') + ';',
   'export * from ' + caminho('packages/core/src/robos/whatsappEsperaDaIa.ts') + ';',
+  // o status da equipe: férias, folga, em reunião (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappStatus.ts') + ';',
+  'export { ausenciaDe } from ' + caminho('packages/core/src/usuarios/regras/status.ts') + ';',
   // o que cada pessoa vê na conversa (10/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)

@@ -2682,7 +2682,6 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pausaB();
       const depois = sock.mandadas.slice(antes);
       const confirmou = depois.some(m => /Você escolheu: \*2️⃣ Boleto/.test(m.text || ''));
-      if (process.env.DEPURAR) console.log('  [D] depois:', JSON.stringify(depois.map(m => (m.text || m.fileName || '').slice(0, 90))));
       verdade('BUG-D voto trocado para o Boleto com o protocolo aberto: se confirma "Você escolheu: Boleto", manda o boleto',
         !confirmou || depois.some(m => m.mimetype === 'application/pdf'));
     }
@@ -2701,7 +2700,6 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         depois = sock.mandadas.slice(antes);
       } finally { Date.now = deVerdade; }
       const confirmou = depois.some(m => /Você escolheu: \*2️⃣ Boleto/.test(m.text || ''));
-      if (process.env.DEPURAR) console.log('  [E] depois:', JSON.stringify(depois.map(m => (m.text || m.fileName || (m.poll ? 'ENQUETE' : '')).slice(0, 90))));
       verdade('BUG-E voto na enquete (válida por 3 dias) 31 min depois do menu: se confirma "Você escolheu: Boleto", manda o boleto (não o menu de novo)',
         !confirmou || depois.some(m => m.mimetype === 'application/pdf'));
     }
@@ -2823,7 +2821,6 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const perguntouEmpresa = /mais de uma empresa/.test((sock.mandadas[0] || {}).text || '');
     await Z.receber(texto(N2, '1'));
     verdade('(preparo) com duas empresas, o robô pergunta qual', perguntouEmpresa);
-    if (process.env.DEPURAR) console.log('  [H] mandadas:', JSON.stringify(sock.mandadas.map(m => (m.text || '').slice(0, 90))));
     verdade('BUG-H iaCuida: escolhida a empresa, o pedido de antes ("me manda o DAS de outubro") vai à IA', perguntasAoClaude.some(p => p.includes('me manda o DAS de outubro')));
   }
 
@@ -2859,7 +2856,6 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(CELULAR_DO_TESTE, 'preciso da guia do DAS'));
       depois = sock.mandadas.slice(antes);
     } finally { Date.now = deVerdade; }
-    if (process.env.DEPURAR) console.log('  [I] depois:', JSON.stringify(depois.map(m => m.text)));
     verdade('BUG-I iaCuida, Claude calado 45 min depois: "Com o Claude do PC desligado, volta o menu de sempre"', depois.some(m => /Escolha uma opção|não entendi/.test(m.text || '')));
   }
 
@@ -2920,6 +2916,63 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await pausaB();
     const novos = [...db._docs.keys()].filter(k => !antes.has(k) && !k.startsWith('whatsappInterpretacoes/'));
     igual('simulação com a IA chamando a equipe: nada gravado no banco e nada mandado', [novos, sock.mandadas.length], [[], 0]);
+  }
+
+  // ---------- o status da equipe (23/12/2026): férias, folga e em reunião ----------
+  {
+    const dia = n => new Date(Date.now() - 3 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+    const ferias = cobre => ({ ausencia: { tipo: 'ferias', de: dia(-2), volta: dia(5), cobre } });
+    const volta = dia(5).slice(8) + '/' + dia(5).slice(5, 7);
+    const pausa = () => new Promise(ok => setTimeout(ok, 60));
+    const chaves = { liberado: true, autoatendimento: true, conversas: true, tarefaDaEquipe: false };
+    const montar = async status => {
+      const x = cenario(chaves);
+      x.db._docs.set('usuarios/u3', { nome: 'Clara', departamento: 'contabil', roles: ['contabil'], nivel: 'pleno' });
+      x.db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+      Z.prepararParaOTeste({ db: x.db, sockFalso: x.sock, driveFalso, chavesDoTeste: Object.assign({ equipe: true }, chaves), pasta, esperarFalso: async () => {}, claudeFalso });
+      Z.statusParaOTeste(status);
+      await Z.receber(texto(CLIENTE_FONE, 'menu')); await pausa();
+      x.sock.mandadas.length = 0;
+      x.doc = () => x.db._docs.get('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE));
+      x.textos = () => x.sock.mandadas.map(m => m.text || '').join('\n---\n');
+      return x;
+    };
+    let x = await montar({ u1: ferias('u3') });
+    await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
+    igual('de férias: o protocolo vai para quem cobre', x.doc().atendimento.responsaveis, ['u3']);
+    verdade('e o cliente lê que ele está de férias, quando volta e quem responde: ' + x.textos(), x.textos().includes('*Vitor* está de férias e volta dia ' + volta + '.') && /Clara vai te responder/.test(x.textos()));
+    x.sock.mandadas.length = 0;
+    await Z.receber(texto(CLIENTE_FONE, 'é sobre o balanço')); await pausa();
+    verdade('não repete o aviso: ' + x.textos(), !/férias/.test(x.textos()));
+
+    // o atendimento já era do Vitor e ele saiu de férias depois
+    x = await montar({});
+    await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
+    igual('sem status, tudo como antes', [x.doc().atendimento.responsaveis, /férias|reunião/.test(x.textos())], [['u1'], false]);
+    Z.statusParaOTeste({ u1: ferias('u3') });
+    x.sock.mandadas.length = 0;
+    await Z.receber(texto(CLIENTE_FONE, 'alguma novidade?')); await pausa();
+    igual('saiu de férias com o atendimento aberto: a conversa espera quem cobre', x.doc().esperaDe, ['u3']);
+    igual('e a Sona avisa, uma vez', x.textos().split('Quem te atende enquanto isso é *Clara*.').length - 1, 1);
+    x.sock.mandadas.length = 0;
+    await Z.receber(texto(CLIENTE_FONE, 'ok, aguardo')); await pausa();
+    verdade('na mensagem seguinte não avisa de novo', !/férias/.test(x.textos()));
+
+    // em reunião: continua com ele
+    x = await montar({ u1: { agora: { tipo: 'reuniao', ate: new Date(Date.now() + 3600000).toISOString() } } });
+    await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor')); await pausa();
+    igual('em reunião: o atendimento continua com ele', x.doc().atendimento.responsaveis, ['u1']);
+    verdade('e o cliente sabe a hora: ' + x.textos(), /\*Vitor\* está em reunião agora e deve voltar às \d+h/.test(x.textos()));
+
+    // nas 4 h de quem respondeu, o cliente pede quem está de férias
+    x = await montar({ u1: ferias('u2') });
+    const daClara = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(CLIENTE_FONE), x.doc()), 'Oi, sou a Clara.', { nome: 'Clara', email: '', uid: 'u3' });
+    await Z.atenderPedido(daClara, await x.db.collection('solicitacoesEmail').add(daClara), null); await pausa();
+    x.sock.mandadas.length = 0;
+    await Z.receber(texto(CLIENTE_FONE, 'Quero falar com o Vitor')); await pausa();
+    verdade('pediu na conversa de outra pessoa: lê as férias e quem cobre, sem o "já avisei Vitor": ' + x.textos(), x.textos().includes('Quem te atende enquanto isso é *Nilma*.') && !/avisei \*Vitor/.test(x.textos()));
+    igual('e a conversa espera quem cobre', x.doc().esperaDe, ['u2']);
+    Z.statusParaOTeste({});
   }
 
 

@@ -9,6 +9,8 @@ import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
 import { ContadorDaCaixa } from '../../telas/inicio/ContadorDaCaixa';
 import { pararDePiscar, pedirPermissao, piscarAba, tocar } from './alertaDaMesa';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
+import { BolinhaDoStatus, MeuStatus } from '../../telas/status/StatusDaPessoa';
+import { useMeuStatus } from '../../telas/status/useStatus';
 import { useNotificacoesPendentes } from './useNotificacoesPendentes';
 
 /** numero: ao lado do rótulo (os pedidos do Suporte em aberto, 21/12/2026) */
@@ -18,6 +20,8 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   const aberto = usePopupDoPerfilAberto();
   const comHoje = useNovidade('hoje-no-perfil');
   const caixa = useRef<HTMLDivElement>(null);
+  const comStatus = useNovidade('status-da-equipe');
+  const meu = useMeuStatus(comStatus);
   const fechar = () => mudarPopupDoPerfil(false);
 
   // fecha clicando fora ou no Esc
@@ -62,16 +66,21 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
         {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>
       <button type="button" className={'gh-avatar perfil-popup-botao' + (aberto ? ' ativo' : '')} aria-haspopup="dialog" aria-expanded={aberto}
-        title={nome + ' · notificações'}
+        title={nome + (comStatus && meu.uid ? ' · ' + meu.status.rotulo : ' · notificações')}
         onClick={() => mudarPopupDoPerfil(!aberto)}>
         {foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
+        {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}
       </button>
       {aberto && (
-        <div className="perfil-popup" role="dialog" aria-label="Conta">
+        <div className={'perfil-popup' + (comStatus && meu.uid ? ' cartao' : '')} role="dialog" aria-label="Conta">
+          {/* no estilo do Discord (23/12/2026, o dono): a faixa, a foto grande por cima dela com o selo do status, e o nome */}
           <header className="perfil-popup-topo">
-            <span className="gh-avatar perfil-popup-foto" aria-hidden="true">{foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}</span>
+            <span className="gh-avatar perfil-popup-foto" aria-hidden="true">{foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
+              {comStatus && meu.uid && <BolinhaDoStatus status={meu.status} />}
+            </span>
             <div><b>{nome}</b></div>
           </header>
+          {comStatus && meu.uid && <MeuStatus vm={meu} />}
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
           {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}
           {comHoje && <div className="perfil-popup-corpo"><NotificacoesDeHoje /></div>}

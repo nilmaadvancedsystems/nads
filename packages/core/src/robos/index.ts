@@ -10,6 +10,7 @@ export * from './whatsappEspecial';
 export * from './whatsappProtocolo';
 export * from './whatsappPrazoDoAceite';
 export * from './whatsappVisao';
+export * from './whatsappStatus';
 export * from './whatsappComQuem';
 export * from './whatsappPedidoDePessoa';
 export * from './whatsappSemCadastro';

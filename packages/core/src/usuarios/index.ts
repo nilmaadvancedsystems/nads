@@ -8,6 +8,7 @@ export * from './regras/acesso';
 export * from './regras/conta';
 export * from './regras/liberacao';
 export * from './regras/presenca';
+export * from './regras/status';
 export * from './regras/exclusao';
 export * from './regras/registro';
 export * from './regras/imitar';

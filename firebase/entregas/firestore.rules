@@ -226,6 +226,21 @@ service cloud.firestore {
       allow delete: if ehDiretorAdmin();
     }
 
+    // ---------- o status da equipe (nads, 23/12/2026) ----------
+    // nadsStatus/{uid}: em reunião ou almoço (agora) e férias, folga ou afastado (ausencia). A equipe lê; grava a própria
+    // pessoa, ou o admin (as férias dos outros). O robô do WhatsApp lê para avisar o cliente e passar a quem cobre.
+    match /nadsStatus/{uid} {
+      function parteDoStatus(v, campos) { return v == null || (v is map && v.keys().hasOnly(campos)); }
+      allow read: if membro();
+      allow create, update: if membro() && (request.auth.uid == uid || ehAdmin())
+        && request.resource.data.keys().hasOnly(['agora', 'ausencia', 'em', 'por'])
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.em is string && request.resource.data.em.size() <= 40
+        && parteDoStatus(request.resource.data.get('agora', null), ['tipo', 'ate'])
+        && parteDoStatus(request.resource.data.get('ausencia', null), ['tipo', 'de', 'volta', 'cobre']);
+      allow delete: if ehDiretorAdmin();
+    }
+
     function conviteValido(codigo) {
       let c = get(/databases/$(database)/documents/convites/$(codigo)).data;
       // expiraEm é Timestamp de verdade (não texto): testado isoladamente

@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { Cartao, JanelaLateral, Linha, type TopicoDaJanela } from '../../janela/JanelaLateral';
 import { temNivelDiretor } from '../../../casca/navegacao';
 import { useOperador } from '../../../casca/operador';
+import { useNovidade } from '../../../../../comum/novidades';
+import { FormDoStatus } from '../../status/StatusDaPessoa';
 import { useNovoUsuario } from './useNovoUsuario';
 import { EmpresasDaPessoa } from '../responsaveis/EmpresasDaPessoa';
 import type { VmUsuarios } from './useUsuariosDoNads';
@@ -73,15 +75,18 @@ const DICA_FINANCEIRO ='Quem é Diretor sempre tem. Os outros, só com a autoriz
 const SempreLigado = () => <span className="badge badge-neutral">Sempre ligado</span>;
 const DICA_DEV = 'Libera o Modo desenvolvedor no menu do avatar (só ver, sem salvar nada).';
 
-type TopicoDaPessoa = 'cargo' | 'papeis' | 'acesso' | 'empresas';
+type TopicoDaPessoa = 'cargo' | 'status' | 'papeis' | 'acesso' | 'empresas';
 
 export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
   const [topico, setTopico] = useState<TopicoDaPessoa>('cargo');
   const p = vm.pessoa;
   const { operador } = useOperador();
+  const comStatus = useNovidade('status-da-equipe');
   if (!p) return null;
   const topicos: TopicoDaJanela<TopicoDaPessoa>[] = [
     { id: 'cargo', rotulo: 'Cargo', icone: 'briefcase' },
+    // as férias, a folga e o afastamento, marcados por quem administra (23/12/2026)
+    ...(comStatus && p.ativo ? [{ id: 'status' as const, rotulo: 'Status', icone: 'calendar' as const }] : []),
     { id: 'papeis', rotulo: 'Papéis', icone: 'checklist' },
     { id: 'acesso', rotulo: 'Acesso', icone: 'lock' },
     // as empresas de que a pessoa cuida, com o Transferir (Vitor, 07/10/2026: "dentro de cada usuário vai ter as empresas dele")
@@ -108,6 +113,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
     )}>
       {!vm.admin && topico !== 'empresas' && <p className="hint">Só um administrador muda a equipe.</p>}
       {topico === 'empresas' && <EmpresasDaPessoa pessoa={p.nome} />}
+      {topico === 'status' && <Cartao titulo="Status"><FormDoStatus key={p.uid} uid={p.uid} travado={!vm.admin} /></Cartao>}
       {topico === 'cargo' && (
         <Cartao titulo="Cargo">
           <Linha rotulo="Departamento">

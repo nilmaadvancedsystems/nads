@@ -433,15 +433,15 @@ function proximoProtocolo(contador, agora) {
 	};
 }
 const chave$3 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-const doSetor$2 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const doSetor$3 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 const QUEM_CUIDA_DO_DP = "savio";
 function quemRecebeOAtendimento(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const doDp = setor === "dp" ? ativos.find((p) => doSetor$2(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$3(n) === QUEM_CUIDA_DO_DP)) : void 0;
+	const doDp = setor === "dp" ? ativos.find((p) => doSetor$3(p, "dp") && String(p.nome).split(/[\s.]+/).some((n) => chave$3(n) === QUEM_CUIDA_DO_DP)) : void 0;
 	if (doDp) return [doDp.uid];
-	const r = chave$3(responsavel) ? ativos.find((p) => chave$3(p.nome) === chave$3(responsavel) && doSetor$2(p, setor)) : void 0;
+	const r = chave$3(responsavel) ? ativos.find((p) => chave$3(p.nome) === chave$3(responsavel) && doSetor$3(p, setor)) : void 0;
 	if (r) return [r.uid];
-	const todos = ativos.filter((p) => doSetor$2(p, setor)).map((p) => p.uid);
+	const todos = ativos.filter((p) => doSetor$3(p, setor)).map((p) => p.uid);
 	if (todos.length) return todos;
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
@@ -933,17 +933,17 @@ const SETORES$1 = [
 	"fiscal",
 	"contabil"
 ];
-const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const doSetor$2 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 function quemResponde(equipe, setor, responsavel) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$1(p, setor)) : void 0;
+	const r = chave$2(responsavel) ? ativos.find((p) => chave$2(p.nome) === chave$2(responsavel) && doSetor$2(p, setor)) : void 0;
 	if (r) return [r.uid];
 	const dp = setor === "dp" ? ativos.filter((p) => p.departamento === "dp") : [];
 	if (dp.length) return dp.map((p) => p.uid);
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
 }
-const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && (SETORES$1.some((s) => doSetor$1(p, s)) || p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
+const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && (SETORES$1.some((s) => doSetor$2(p, s)) || p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
 const FICA_COM_A_PESSOA_MS = 144e5;
 const pediuOMenu = (recebido) => chave$2(recebido) === "menu";
 const PELO_CELULAR = "celular";
@@ -982,9 +982,9 @@ function quemVeONadszap(equipe, uids, setor) {
 	const ficam = uids.filter((u) => veem.some((p) => p.uid === u) || !equipe.some((p) => p.uid === u));
 	if (ficam.length) return ficam;
 	const antes = equipe.find((p) => p.uid === uids[0]);
-	const s = setor || SETORES$1.find((x) => antes?.departamento === x) || SETORES$1.find((x) => !!antes && doSetor$1(antes, x));
+	const s = setor || SETORES$1.find((x) => antes?.departamento === x) || SETORES$1.find((x) => !!antes && doSetor$2(antes, x));
 	const doDepartamento = veem.filter((p) => !!s && p.departamento === s);
-	const daRole = veem.filter((p) => !!s && doSetor$1(p, s));
+	const daRole = veem.filter((p) => !!s && doSetor$2(p, s));
 	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map((p) => p.uid);
 }
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
@@ -4670,13 +4670,13 @@ function prazoDoAceite(a, agora) {
 	if (ultimo.tipo === "cobrado" && antes && antes.tipo === "encaminhado" && antes.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= 18e5 ? "devolver" : null;
 	return null;
 }
-const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const doSetor$1 = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
 function chefesDoSetor(equipe, setor) {
-	return equipe.filter((p) => p.ativo !== false && p.nome && doSetor(p, setor) && (p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
+	return equipe.filter((p) => p.ativo !== false && p.nome && doSetor$1(p, setor) && (p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
 }
 function filaDoSetor(equipe, setor) {
 	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
-	const todos = ativos.filter((p) => doSetor(p, setor)).map((p) => p.uid);
+	const todos = ativos.filter((p) => doSetor$1(p, setor)).map((p) => p.uid);
 	if (todos.length) return todos;
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
@@ -6110,6 +6110,129 @@ function esperaAIaAte(c) {
 	const ultima = [...depois].reverse().find((m) => m.de === "cliente");
 	if (!ultima || ultima.midia) return 0;
 	return equipe >= 0 && ms$1(ultima) - ms$1(c.mensagens[equipe]) < 144e5 && !depois.some((m) => m.de === "cliente" && pediuOMenu(m.texto)) ? 0 : ms$1(ultima) + ESPERA_A_IA_MS;
+}
+
+//#endregion
+//#region packages/core/src/usuarios/regras/status.ts
+const STATUS_DE_AGORA = ["reuniao", "almoco"];
+const TIPOS_DE_AUSENCIA = [
+	"ferias",
+	"folga",
+	"afastado"
+];
+const DIA = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const ehDia = (v) => typeof v === "string" && DIA.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+const objeto = (v) => v && typeof v === "object" ? v : {};
+function lerStatus(d) {
+	const a = objeto(objeto(d).agora), f = objeto(objeto(d).ausencia);
+	return {
+		agora: STATUS_DE_AGORA.includes(a.tipo) && !isNaN(Date.parse(String(a.ate))) ? {
+			tipo: a.tipo,
+			ate: String(a.ate)
+		} : null,
+		ausencia: TIPOS_DE_AUSENCIA.includes(f.tipo) && ehDia(f.de) ? {
+			tipo: f.tipo,
+			de: f.de,
+			volta: ehDia(f.volta) ? f.volta : "",
+			cobre: typeof f.cobre === "string" ? f.cobre : ""
+		} : null
+	};
+}
+const diaDe = (agora) => (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10);
+const diaCurto = (iso) => iso.slice(8) + "/" + iso.slice(5, 7);
+function horaCurtaDe(iso) {
+	const [h, m] = (/* @__PURE__ */ new Date(Date.parse(iso) - 108e5)).toISOString().slice(11, 16).split(":");
+	return Number(h) + "h" + (m === "00" ? "" : m);
+}
+function ausenciaDe(d, agora) {
+	const a = lerStatus(d).ausencia, hoje = diaDe(agora);
+	return a && a.de <= hoje && (!a.volta || hoje < a.volta) ? a : null;
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappStatus.ts
+const ativa = (p) => p.ativo !== false && !!p.nome;
+const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+const estaFora = (status, uid, agora) => !!ausenciaDe(status[uid], agora);
+function equipePresente(equipe, status, agora) {
+	const aqui = equipe.filter((p) => !estaFora(status, p.uid, agora));
+	return aqui.some(ativa) ? aqui : [...equipe];
+}
+function trocarAusentes(equipe, uids, setor, status, agora) {
+	if (!uids.some((u) => estaFora(status, u, agora))) return [...uids];
+	const ficam = /* @__PURE__ */ new Set();
+	for (const uid of uids) {
+		let quem = uid;
+		const vistos = /* @__PURE__ */ new Set();
+		for (let a = ausenciaDe(status[quem], agora); a; a = ausenciaDe(status[quem], agora)) {
+			vistos.add(quem);
+			const cobre = a.cobre;
+			if (!cobre || vistos.has(cobre) || !equipe.some((p) => p.uid === cobre && ativa(p))) {
+				quem = "";
+				break;
+			}
+			quem = cobre;
+		}
+		if (quem) ficam.add(quem);
+	}
+	if (ficam.size) return [...ficam];
+	const presentes = equipe.filter((p) => ativa(p) && !estaFora(status, p.uid, agora));
+	const s = setor || setorDaPessoa(equipe.find((p) => p.uid === uids[0]));
+	const colegas = s ? presentes.filter((p) => doSetor(p, s)) : [];
+	if (colegas.length) return colegas.map((p) => p.uid);
+	const diretor = presentes.find((p) => p.nivel === "diretor" || p.nivel === "dono");
+	return diretor ? [diretor.uid] : [...uids];
+}
+const doisNomes = (n) => n.map((x) => "*" + x + "*").join(" e ");
+function fraseDaAusencia(nome, a) {
+	const oque = a.tipo === "ferias" ? "está de férias" : a.tipo === "folga" ? "está de folga" : "não está no escritório no momento";
+	return "*" + nome + "* " + oque + (a.volta ? " e volta dia " + diaCurto(a.volta) : "") + ".";
+}
+function avisoDoStatus(d) {
+	if (!d.pedidos.length || d.pedidos.length > 2) return null;
+	const nome = (uid) => String(d.equipe.find((p) => p.uid === uid)?.nome || "");
+	const fora = d.pedidos.every((u) => estaFora(d.status, u, d.agora)) ? d.pedidos.find((u) => nome(u)) : void 0;
+	if (fora) {
+		const a = ausenciaDe(d.status[fora], d.agora);
+		const curto = fraseDaAusencia(nome(fora), a);
+		const outros = d.finais.filter((u) => !d.pedidos.includes(u));
+		const nomes = outros.length <= 2 ? outros.map(nome).filter(Boolean) : [];
+		const s = d.setor || setorDaPessoa(d.equipe.find((p) => p.uid === fora));
+		const quem = nomes.length ? "Quem te atende enquanto isso é " + doisNomes(nomes) + "." : outros.length && s ? "A equipe do *" + NOME_DO_SETOR[s] + "* te atende enquanto isso." : "Sua mensagem já ficou registrada aqui.";
+		return {
+			chave: [
+				fora,
+				a.tipo,
+				a.volta
+			].join("|"),
+			curto,
+			completo: curto + " " + quem
+		};
+	}
+	const uid = d.finais.length === 1 ? d.finais[0] : "";
+	const t = uid && d.pedidos.includes(uid) ? lerStatus(d.status[uid]).agora : null;
+	if (!t || !nome(uid) || Date.parse(t.ate) <= d.agora) return null;
+	const curto = "*" + nome(uid) + "* está " + (t.tipo === "almoco" ? "no almoço" : "em reunião") + " agora e deve voltar às " + horaCurtaDe(t.ate) + ".";
+	return {
+		chave: [
+			uid,
+			t.tipo,
+			t.ate
+		].join("|"),
+		curto,
+		completo: curto + " Sua mensagem já ficou aqui, e a resposta vem assim que der."
+	};
+}
+const palavras = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2);
+function statusDosCitados(texto, equipe, status, agora) {
+	const ditas = new Set(palavras(texto));
+	return equipe.filter((p) => ativa(p) && ditas.has(palavras(p.nome)[0] || "")).slice(0, 3).map((p) => avisoDoStatus({
+		equipe,
+		pedidos: [p.uid],
+		finais: [p.uid],
+		status,
+		agora
+	})?.curto.replace(/\*/g, "") || "").filter(Boolean);
 }
 
 //#endregion
@@ -11036,12 +11159,14 @@ exports.atendimentoCobrado = atendimentoCobrado;
 exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
+exports.ausenciaDe = ausenciaDe;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEmocao = avisoDaEmocao;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
 exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
 exports.avisoDoChipQueVoltou = avisoDoChipQueVoltou;
+exports.avisoDoStatus = avisoDoStatus;
 exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
@@ -11095,6 +11220,7 @@ exports.enqueteDoVoto = enqueteDoVoto;
 exports.enquetesQueValem = enquetesQueValem;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
+exports.equipePresente = equipePresente;
 exports.errosDaFrase = errosDaFrase;
 exports.escolhaPor = escolhaPor;
 exports.escolheuAPessoa = escolheuAPessoa;
@@ -11250,6 +11376,7 @@ exports.setorDeQuemNaoTemCadastro = setorDeQuemNaoTemCadastro;
 exports.setorDoAssunto = setorDoAssunto;
 exports.setorDoDocumento = setorDoDocumento;
 exports.setorQueResponde = setorQueResponde;
+exports.statusDosCitados = statusDosCitados;
 exports.talvezEmoji = talvezEmoji;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;
 exports.tempoDigitando = tempoDigitando;
@@ -11276,6 +11403,7 @@ exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.transferenciaMuda = transferenciaMuda;
+exports.trocarAusentes = trocarAusentes;
 exports.trocouAPessoa = trocouAPessoa;
 exports.trocouOAssunto = trocouOAssunto;
 exports.ultimaTransferencia = ultimaTransferencia;
