@@ -27,7 +27,7 @@ const semBotao = (name: string | RegExp) => expect(screen.queryByRole('button', 
 const caixinha = (name: string | RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const escrever = (rotulo: string, value: string) => agir(() => { fireEvent.change(screen.getByRole('textbox', { name: rotulo }), { target: { value } }); });
 /** os grupos à vista (um por tbody), com o nome que se lê na primeira linha */
-const grupos = () => [...document.querySelectorAll('tbody')].map(t => t.querySelector('.afn-fila-nome')?.textContent);
+const grupos = () => [...document.querySelectorAll('tbody')].map(t => t.querySelector('.afn-fila-nome')?.textContent?.replace('\u00a0', ' '));
 
 function caixa(codigo: number, ano: number, numero = 1, local = 'Prateleira 6 · Fileira 1'): af.Caixa {
   const nome = EMPRESAS_DE_TESTE.find(e => e.codigo === codigo)!.nome;
@@ -349,6 +349,18 @@ describe('Entrega ao cliente', () => {
     expect(screen.getByText('Falta voltar o envelope 08/2022, com Marina (teste).')).toBeTruthy();
   });
 
+  it('a fileira de onde a caixa está não se parte, na tabela nem no cartão', () => {
+    const inteiras = () => screen.getAllByText(/Fileira/).map(e => e.textContent);
+    abrirEntrega();
+    expect(inteiras().length).toBeGreaterThan(0);
+    expect(inteiras().every(t => t?.includes('Fileira\u00a0'))).toBe(true);
+    cleanup();
+    prepararTeste({ largura: 375 });
+    abrirEntrega();
+    expect(inteiras().length).toBeGreaterThan(0);
+    expect(inteiras().every(t => t?.includes('Fileira\u00a0'))).toBe(true);
+  });
+
   it('o Entregar da empresa marca só as que podem sair e já traz a data de hoje', async () => {
     await comecar();
     expect(caixinha(/^Marcar a caixa 001 de 2022, PJ-F/).checked).toBe(true);
@@ -398,12 +410,12 @@ describe('Entrega ao cliente', () => {
     await escrever('Quem recebeu', 'Dona Maria');
     for (const [data, frase] of [['19112026', 'A data da entrega não pode ser depois de hoje.'], ['1811', 'Data incompleta.'], ['31022026', 'Data inválida.'], ['18110226', 'Data inválida.']]) {
       await escrever('Data da entrega', data);
-      expect(screen.getByText(frase)).toBeTruthy();
+      expect(screen.getByText(frase).className).toBe('afn-perigo afn-entrega-dica');
       expect(botao('Entregar 1 caixa').disabled).toBe(true);
       expect(botao(/^Imprimir o recibo/).disabled).toBe(true);
     }
     await escrever('Data da entrega', '');
-    expect(screen.getByText('Sem data, vale a de hoje.')).toBeTruthy();
+    expect(screen.getByText('Sem data, vale a de hoje.').className).toBe('hint afn-entrega-dica');
     expect(botao('Entregar 1 caixa').disabled).toBe(false);
     await escrever('Data da entrega', '16112026');
     await clicar(botao('Entregar 1 caixa'));
@@ -532,7 +544,7 @@ it('no celular, cartões por grupo, com as mesmas ações', async () => {
   prepararTeste({ largura: 375, admin: true });
   abrirFila();
   expect(screen.queryByRole('table')).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Prateleira 1 · Fileira 1' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Prateleira 1 · Fileira\u00a01' })).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(3);
   expect(botao('Guardar na caixa 001: o envelope 10/2026 de 27, Fiscal')).toBeTruthy();
   cleanup();

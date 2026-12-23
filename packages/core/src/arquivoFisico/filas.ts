@@ -326,12 +326,13 @@ export function caixasDaMesmaEntrega(caixas: readonly Caixa[], c: Caixa): Caixa[
   return [c, ...outras].sort(ordemDaEntrega);
 }
 
-/** O rodapé da caixa: 'Pode ser entregue ao cliente desde 01/01/2026', '… a partir de 01/01/2030' ou, se já foi, 'Entregue a Fulano em dd/mm/aaaa por Beltrano'. */
+/** O rodapé da caixa: 'Pode ser entregue ao cliente desde 01/01/2026', '… a partir de 01/01/2030' ou, se já foi, 'Entregue a Fulano em dd/mm/aaaa por Beltrano'. Com alguma coisa retirada ela não pode sair: aí é só 'Prazo de guarda cumprido em 01/01/2026'. */
 export function textoDoPrazo(c: Caixa, agora: Date): string {
   if (c.devolvidaEm) return 'Entregue' + (c.devolvidaPara ? ' a ' + c.devolvidaPara : '') + ' em ' + dataBr(c.devolvidaEm) + (c.devolvidaPor ? ' por ' + c.devolvidaPor : '');
   if (c.descartadaEm) return 'Descartada em ' + dataBr(c.descartadaEm) + (c.descartadaPor ? ' por ' + c.descartadaPor : '');
   const data = devolucaoLiberadaEm(c);
-  return 'Pode ser entregue ao cliente ' + (data <= diaEmBrasilia(agora) ? 'desde ' : 'a partir de ') + dataBr(data);
+  if (data > diaEmBrasilia(agora)) return 'Pode ser entregue ao cliente a partir de ' + dataBr(data);
+  return (impedimentoDaEntrega(c, agora) ? 'Prazo de guarda cumprido em ' : 'Pode ser entregue ao cliente desde ') + dataBr(data);
 }
 
 /** O aviso na entrega antes do prazo: 'O prazo desta caixa só termina em 01/01/2030.'; '' quando já passou. */
@@ -362,6 +363,8 @@ export interface MesDaJanela {
   envelope: Envelope | null;
   impresso: EnvelopeImpresso | null;
   fora: CoisaFora | null;
+  /** a outra caixa da empresa em que o mês já está guardado: aqui não se guarda de novo, abre-se ela */
+  outra: { caixa: string; /** '002' */ numero: string; /** o id do envelope lá */ envelope: string } | null;
 }
 
 /** Um envelope fora da grade (o ano todo, os com observação, os de outro ano). */
@@ -385,23 +388,23 @@ export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], 
   const grade = gradeDaCaixa(c);
   const mesDeHoje = diaEmBrasilia(agora).slice(0, 7);
   const daEmpresa = caixas.filter(x => x.codigo === c.codigo);
-  const emOutraCaixa = new Map<string, string>();
+  const emOutraCaixa = new Map<string, NonNullable<MesDaJanela['outra']>>();
   for (const { competencia, envelope } of grade.meses) {
     const achado = envelope ? null : procurarEnvelope(daEmpresa, { codigo: c.codigo, departamento: c.departamento, competencia });
-    if (achado?.situacao === 'guardado' && achado.caixa.id !== c.id) emOutraCaixa.set(competencia, codigoDaCaixa(achado.caixa.numero));
+    if (achado?.situacao === 'guardado' && achado.caixa.id !== c.id) emOutraCaixa.set(competencia, { caixa: achado.caixa.id, numero: codigoDaCaixa(achado.caixa.numero), envelope: achado.envelope.id });
   }
   const meses = grade.meses.map(({ competencia, mes, envelope }): MesDaJanela => {
     const f = envelope ? fora.get(envelope.id) || null : null;
-    const outra = emOutraCaixa.get(competencia);
+    const outra = emOutraCaixa.get(competencia) ?? null;
     // o que já está em outra caixa não espera mais, mesmo com a etiqueta sem baixa
     const impresso = envelope || outra ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
     const situacao: SituacaoDoMes = f ? 'fora' : envelope ? 'na-caixa' : impresso ? 'impresso' : 'falta';
     const nomeDoMes = NOMES_DOS_MESES[mes - 1];
-    const texto = envelope ? 'na caixa' : outra ? 'na Caixa ' + outra : impresso ? 'impresso' : 'falta';
+    const texto = envelope ? 'na caixa' : outra ? 'na Caixa ' + outra.numero : impresso ? 'impresso' : 'falta';
     return {
-      competencia, rotulo: nomeDoMes.slice(0, 3), situacao, envelope, impresso, fora: f,
+      competencia, rotulo: nomeDoMes.slice(0, 3), situacao, envelope, impresso, fora: f, outra,
       nome: nomeDoMes + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
-      curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : outra ? 'na ' + outra : texto,
+      curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : outra ? 'na ' + outra.numero : texto,
       nomeAcessivel: nomeDoMes + ', ' + (f ? 'com ' + nomeDeQuem(f.retirada) : impresso ? 'impresso, falta arquivar' : texto),
     };
   });

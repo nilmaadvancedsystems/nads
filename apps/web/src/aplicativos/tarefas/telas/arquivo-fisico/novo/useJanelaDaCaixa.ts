@@ -88,9 +88,12 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     if (tirou && hoje.escolhido) hoje.escolher(hoje.escolhido);
   }
 
+  /** de quem é a caixa, no texto das perguntas: '14 ALFA COMERCIO LTDA · 2022 · PJ-F' */
+  const qual = caixa.codigo + ' ' + [caixa.nome, caixa.ano, caixa.tipo || caixa.departamento].join(' · ');
+
   async function excluir() {
     const sim = await modal<boolean>({
-      icone: 'alert', titulo: 'Excluir a caixa ' + af.rotuloDaCaixa(caixa) + '?', texto: 'Só a caixa vazia (criada por engano) pode ser excluída.',
+      icone: 'alert', titulo: 'Excluir a caixa ' + linha.numero + '?', texto: qual + '. Só a caixa vazia (criada por engano) pode ser excluída.',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
     });
     if (sim && await vm.excluirCaixa(caixa.id)) hoje.fechar();
@@ -100,8 +103,8 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     const para = entrega?.trim();
     if (!para) return;
     const sim = await modal<boolean>({
-      icone: 'alert', titulo: 'Entregar ao cliente a caixa ' + af.rotuloDaCaixa(caixa) + '?',
-      texto: caixa.nome + '. Quem recebeu: ' + para + '. Depois de registrar a entrega, não dá mais para mexer na caixa.',
+      icone: 'alert', titulo: 'Entregar a caixa ' + linha.numero + ' ao cliente?',
+      texto: qual + '. Quem recebeu: ' + para + '. Depois de registrar a entrega, não dá mais para mexer na caixa.',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Entregar', valor: true, variante: 'btn-danger' }],
     });
     if (!sim) return;

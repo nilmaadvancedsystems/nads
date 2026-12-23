@@ -59,6 +59,8 @@
 @media (min-width:641px){
   .afn .afn-lote .pessoal-rola{padding:20px 24px 24px;}
   .afn .afn-lote-pe{padding-left:24px;padding-right:24px;}
+  /* "Caixas de AAAA em", o campo e o botão numa linha só (o campo do sistema pede a largura toda) */
+  .afn-lote-copia > .popover-wrap{flex:0 1 260px;min-width:0;}
 }
 @media (max-width:640px){
   .afn .afn-lote-pe{padding-left:16px;padding-right:16px;}
@@ -70,9 +72,14 @@
   .afn-lote-quem{flex:1 1 calc(100% - 52px);order:-2;}
   .afn-lote-linha > .icon-btn{order:-1;width:40px;height:40px;}
   .afn-lote-situacao{flex:1 1 60%;}
+  /* o "Mudar" tem a altura do dedo: ao lado do texto, não dentro, para não abrir um vão entre as linhas */
+  .afn-lote-frase{display:flex;align-items:center;gap:12px;}
+  .afn-lote-frase > span{flex:1;min-width:0;}
   .afn-lote .link-btn,.afn-lote-sugestoes button,.afn-janelinha .link-btn{min-height:40px;}
   .afn-lote-copia .btn,.afn-janelinha .btn{min-height:40px;}
   .afn-lote-pe .btn{flex:1 1 auto;min-height:40px;}
+  /* sem aviso, o vazio não pode gastar o vão do pé: o botão começa na linha dos campos */
+  .afn-lote-pe .hint:empty{margin-right:-8px;}
   .afn-lote-pe .hint:not(:empty),.afn-lote-feito{flex:1 1 100%;}
 }
 /* toque: o campo de escolha e a caixinha não entram na regra do sistema */

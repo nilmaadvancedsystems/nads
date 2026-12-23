@@ -65,7 +65,7 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
                 </div>
               </fieldset>
             ) : (
-              <p className="afn-lote-frase">{c.fraseDoQueVai} <button type="button" className="link-btn" aria-label="Mudar os envelopes e a data" disabled={c.gravando} onClick={c.mudarOsEnvelopes}>Mudar</button></p>
+              <p className="afn-lote-frase"><span>{c.fraseDoQueVai}</span> <button type="button" className="link-btn" aria-label="Mudar os envelopes e a data" disabled={c.gravando} onClick={c.mudarOsEnvelopes}>Mudar</button></p>
             )}
             {c.anoDaCopia != null && <CopiarDoAnoPassado c={c} aoCopiar={() => campo.current?.focus()} />}
             {c.linhas.length > 0 && <ul className="afn-lote-linhas" aria-label="As caixas da lista">{c.linhas.map(l => <Linha key={l.chave} c={c} l={l} aoRemover={() => campo.current?.focus()} />)}</ul>}

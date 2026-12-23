@@ -4,12 +4,12 @@
    estantes, e a margem devolve o que ele põe por fora */
 .afn-estantes{table-layout:fixed;width:calc(100% + 20px);margin:0 -10px 16px;border-collapse:separate;border-spacing:10px 0;}
 
-/* a estante: fundo liso e os dois montantes, que passam um pouco da última tábua (os pés) */
-.afn-estantes thead th,.afn-estantes tbody td{border:solid var(--border);border-width:0 2px;background:var(--surface-2);}
+/* a estante: fundo liso e os dois montantes, que passam sozinhos da última tábua (os pés) */
+.afn-estantes thead th,.afn-estantes tbody td{border:solid var(--border-strong);border-width:0 2px;background:var(--surface-2);}
 .afn-estantes thead th{position:static;padding:0;border-top-width:2px;font-size:var(--fs-14);color:var(--ink);}
 .afn-estantes tbody td{height:1px;padding:0;vertical-align:bottom;}
 .afn-estantes tbody tr:hover{background:none;}
-.afn-estantes tbody tr:last-child > td{padding-bottom:6px;}
+.afn-estantes tbody tr:last-child > td{padding-bottom:6px;background-clip:content-box;}
 
 /* a placa, na mesma coluna das caixas; o traço de baixo é o tampo */
 .afn-placa{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px;padding:5px 6px 4px;border-bottom:3px solid var(--border-strong);line-height:20px;}
@@ -20,14 +20,21 @@
 .afn-estantes thead tr > .afn-num{padding-bottom:8px;font-size:var(--fs-12);font-weight:400;color:var(--ink-muted);}
 .afn-estantes tbody tr:last-child > .afn-num{padding-bottom:12px;}
 .afn-estantes tr > .afn-num.aberta{font-weight:700;}
+/* ao lado da lista e na busca, os números das outras fileiras recuam */
+.afn-lado .afn-estantes tbody .afn-num:not(.aberta){font-weight:400;}
+.afn-estantes.buscando tbody tr:not(:has(.achada)) > .afn-num{font-weight:400;color:var(--ink-muted);}
+/* longe do número (a terceira estante da linha), é ele que diz em que fileira se está */
+.afn-estantes tbody tr:has(.afn-tabua:is(:hover,:focus-visible)) > .afn-num{text-decoration:underline 2px;text-underline-offset:3px;}
+/* a neve do Natal só em cima das estantes */
+:root.natal table.afn-estantes > thead > tr:first-child > .afn-num{background-image:none;}
 
-/* a tábua: o traço forte embaixo e as caixas assentadas nele. O aviso fica à direita delas; quando não cabe, o wrap-reverse
-   o põe numa linha em cima, e só essa fileira cresce */
-.afn-tabua{display:flex;flex-wrap:wrap-reverse;align-items:center;align-content:flex-start;gap:1px 10px;width:100%;height:100%;min-height:34px;padding:3px 6px 0;border:0;border-bottom:3px solid var(--border-strong);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+/* a tábua: o traço forte embaixo e as caixas assentadas nele. O aviso fica à direita delas, em até duas linhas
+   (ele parte da menor largura e cresce); quando nem assim cabe, o wrap-reverse o põe em cima, e só essa fileira cresce */
+.afn-tabua{display:flex;flex-wrap:wrap-reverse;align-items:flex-start;align-content:flex-start;gap:1px 8px;width:100%;height:100%;min-height:34px;padding:3px 6px 0;border:0;border-bottom:3px solid var(--border-strong);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
 .afn-tabua:is(.achada,[aria-current]){border-bottom-color:var(--accent);background:var(--accent-soft);}
-.afn-tabua:hover{border-bottom-color:var(--ink);}
-.afn-tabua:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-.afn-excecao{display:flex;flex-wrap:wrap;gap:0 10px;font-size:var(--fs-12);line-height:16px;color:var(--ink-muted);}
+.afn-tabua:hover:not([aria-current]){border-bottom-color:var(--ink);}
+.afn-excecao{display:flex;flex:1 0 auto;flex-wrap:wrap;align-self:center;gap:0 10px;width:min-content;font-size:var(--fs-12);line-height:13px;color:var(--ink-muted);}
+.afn-excecao > :not(:only-child){white-space:nowrap;}
 /* sobre o fundo da fileira aberta, o --warn fica claro demais para ler */
 .afn-tabua[aria-current] .afn-retirado{color:var(--ink);}
 
@@ -35,21 +42,25 @@
 .afn-caixas{display:flex;gap:2px;min-width:0;}
 .afn-caixas > *{display:flex;align-items:center;justify-content:center;flex:0 1 auto;width:26px;min-width:0;height:24px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .afn-e-mais{font-size:var(--fs-12);font-weight:600;color:var(--ink-muted);}
-.afn-caixa{border:0 solid var(--warn);border-radius:2px 2px 0 0;background:var(--border);font-size:var(--fs-13);font-weight:600;color:var(--ink);}
+.afn-caixa{border:0 solid var(--warn);border-radius:2px 2px 0 0;padding-bottom:2px;background:color-mix(in srgb,var(--border-strong) 36%,var(--border));font-size:var(--fs-13);font-weight:600;color:var(--ink);}
 /* fora do lugar, a caixa perde o cheio: contorno grosso, falta um envelope; tracejado, saiu inteira */
-.afn-caixa.falta-envelope{border-width:2px;font-size:var(--fs-12);background:var(--bg);color:var(--warn);}
+.afn-caixa.falta-envelope{border-width:2px;padding-bottom:0;font-size:var(--fs-12);background:var(--bg);color:var(--warn);}
 .afn-caixa.retirada{border:1px dashed var(--warn);background:none;color:var(--warn);}
 .afn-tabua[aria-current] .afn-caixa.retirada{color:var(--ink);}
-/* o código de quatro dígitos */
-.afn-caixa.comprido{font-size:var(--fs-11);font-weight:500;}
+/* o código de quatro dígitos: as outras da linha cedem os 4 px */
+.afn-caixa.comprido{flex:none;width:30px;padding-bottom:0;font-size:var(--fs-11);}
 
 /* a busca: a achada fica cheia; as outras ficam só no contorno, cada uma com o seu, e continuam legíveis */
 .afn-estantes.buscando .afn-retirado{color:var(--ink-muted);}
 .afn-estantes.buscando .afn-caixa:not(.achada){border-color:var(--border-strong);background:none;color:var(--ink-muted);}
 .afn-estantes.buscando .afn-caixa:not(.achada,.falta-envelope,.retirada){border-width:1px;border-color:var(--border);}
 .afn-estantes.buscando .afn-caixa.achada{background:var(--ink);color:var(--bg);font-weight:700;}
+.afn-estantes.buscando .afn-caixa.retirada.achada{border-width:2px;}
 
-.afn-caixa:hover{outline:2px solid var(--ink);outline-offset:-2px;}
+/* o mouse, e a caixa em que se clicou. Na que tem contorno próprio ou já é cheia, por fora, para não cobrir o estado */
+.afn-caixa:is(:hover,.apontada){outline:2px solid var(--ink);outline-offset:-2px;}
+.afn-caixa:is(.falta-envelope,.retirada,.achada):is(:hover,.apontada){outline-offset:0;}
+.afn-estantes.buscando .afn-caixa.achada:hover{outline-color:var(--accent);}
 
 /* embaixo das estantes */
 .afn-embaixo{display:flex;flex-wrap:wrap;gap:4px 20px;}
@@ -62,11 +73,16 @@
 .afn-quais .chip-f strong{font-size:var(--fs-14);line-height:18px;}
 .afn-quais .chip-f span{min-height:14px;font-size:var(--fs-11);line-height:14px;font-variant-numeric:tabular-nums;}
 @media (max-width:640px){
+  .afn-embaixo .link-btn{min-height:40px;}
+}
+
+/* a caixa maior: no celular e na janela grande nos dois sentidos (a mesma pergunta de useTelaEstreita.ts) */
+@media (max-width:640px),(min-width:1600px) and (min-height:1000px){
   .afn-tabua{min-height:43px;}
   .afn-caixas > *{width:30px;height:32px;}
+  .afn-caixa{padding-bottom:0;}
   .afn-caixa:not(.comprido){font-size:var(--fs-14);}
-  .afn-caixa.comprido{font-size:var(--fs-12);}
+  .afn-caixa.comprido{width:34px;font-size:var(--fs-12);}
   .afn-estantes tbody tr > .afn-num{padding-bottom:10px;}
   .afn-estantes tbody tr:last-child > .afn-num{padding-bottom:16px;}
-  .afn-embaixo .link-btn{min-height:40px;}
 }

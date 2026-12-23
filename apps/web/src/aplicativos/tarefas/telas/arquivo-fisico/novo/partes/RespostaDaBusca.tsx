@@ -61,7 +61,6 @@ function Linha({ vm, l }: DaLinha) {
       <div className="afn-resposta-como">
         {/* a resposta primeiro: assim ela começa no mesmo ponto em todas as linhas */}
         <Como vm={vm} l={l} />
-        {l.detalhe && <span className="fraco">{l.detalhe}</span>}
         {l.achadaPor && <span className="fraco">{l.achadaPor}</span>}
       </div>
       <Botao vm={vm} l={l} />
@@ -100,15 +99,20 @@ function Onde({ vm, l }: DaLinha) {
   ));
 }
 
-/** Sem mês, os meses da caixa e o que está retirado dela; com mês, como ele está. */
+/** Sem mês, os meses da caixa e o que está retirado dela; com mês, como ele está. O detalhe (PJ-F, Caixa 002) vem logo
+    depois da resposta e antes do resto: depois do Devolver ele sobrava sozinho e longe dos meses. */
 function Como({ vm, l }: DaLinha) {
-  if (l.caso === 'saiu') return <span className="fraco">{quandoSaiu(l)}</span>;
-  if (l.caso === 'caixa') return <><span>{l.meses === 'nenhum' ? 'sem envelopes' : l.meses}</span><CoisasFora vm={vm} fora={l.fora} /></>;
-  // o envelope e a caixa inteira, cada um com alguém: cada Devolver precisa do seu texto
-  if (l.caso === 'envelope-fora' && l.fora.length > 1) return <CoisasFora vm={vm} fora={l.fora} />;
-  if (l.caso === 'envelope-fora') return <><RespostaDoRetirado l={l} /><CoisasFora vm={vm} fora={l.fora} soBotao /></>;
-  if (l.caso === 'envelope-na-caixa') return <><span>{l.resposta}</span><OutrosFora vm={vm} l={l} /></>;
-  return <><span>{l.resposta}</span><CoisasFora vm={vm} fora={l.fora} /></>;
+  const detalhe = l.detalhe && <span className="fraco">{l.detalhe}</span>;
+  if (l.caso === 'saiu') return <><span className="fraco">{quandoSaiu(l)}</span>{detalhe}</>;
+  if (l.caso === 'caixa') return <><span>{l.meses === 'nenhum' ? 'sem envelopes' : l.meses}</span>{detalhe}<CoisasFora vm={vm} fora={l.fora} /></>;
+  // o envelope e a caixa inteira, cada um com alguém: cada Devolver precisa do seu texto, e o detalhe fica com o primeiro
+  if (l.caso === 'envelope-fora' && l.fora.length > 1) {
+    const [x, ...resto] = l.fora;
+    return <><TextoDoRetirado texto={x.texto} dias={x.dias} atrasada={x.atrasada} />{detalhe}<CoisasFora vm={vm} fora={[x]} soBotao /><CoisasFora vm={vm} fora={resto} /></>;
+  }
+  if (l.caso === 'envelope-fora') return <><RespostaDoRetirado l={l} />{detalhe}<CoisasFora vm={vm} fora={l.fora} soBotao /></>;
+  if (l.caso === 'envelope-na-caixa') return <><span>{l.resposta}</span>{detalhe}<OutrosFora vm={vm} l={l} /></>;
+  return <><span>{l.resposta}</span>{detalhe}<CoisasFora vm={vm} fora={l.fora} /></>;
 }
 
 /** "03/2024 com Vitor há 12 dias, na caixa inteira": o que vem depois do tempo continua na cor de atenção. */
@@ -175,8 +179,11 @@ function FormDaRetirada({ vm, r }: { vm: ArquivoNovo; r: NonNullable<ArquivoNovo
       <label htmlFor={idDeQuem}>Quem leva</label>
       <input id={idDeQuem} type="text" value={r.quem} onChange={e => vm.mudarRetirada({ quem: e.target.value })} maxLength={80} autoFocus={comCursor} onFocus={e => e.target.select()} />
       <input type="text" value={r.motivo} onChange={e => vm.mudarRetirada({ motivo: e.target.value })} placeholder="Para quê (opcional)" aria-label="Para quê" maxLength={120} />
-      <button type="submit" className="btn btn-primary btn-sm" disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
-      <button type="button" className="btn btn-outline btn-sm" onClick={e => desistir(e.currentTarget.form)}>Cancelar</button>
+      {/* juntos: os dois só passam para a linha de baixo ao mesmo tempo, com qualquer nome e largura */}
+      <span className="afn-retirada-botoes">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
+        <button type="button" className="btn btn-outline btn-sm" onClick={e => desistir(e.currentTarget.form)}>Cancelar</button>
+      </span>
     </form>
   );
 }

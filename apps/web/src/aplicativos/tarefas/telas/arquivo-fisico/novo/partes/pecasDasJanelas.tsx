@@ -64,8 +64,10 @@ export function FormDaRetirada({ vm, registrar }: { vm: ArquivoNovo; registrar: 
       <label htmlFor={idDeQuem}>Quem leva</label>
       <input id={idDeQuem} type="text" value={r.quem} onChange={e => hoje.mudarRetirada({ quem: e.target.value })} maxLength={80} autoFocus={!semTeclado} />
       <input type="text" value={r.motivo} onChange={e => hoje.mudarRetirada({ motivo: e.target.value })} placeholder="Para quê (opcional)" aria-label="Para quê" maxLength={120} />
-      <button type="submit" className="btn btn-primary" autoFocus={semTeclado} disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
-      <button type="button" className="btn btn-outline" onClick={hoje.cancelarRetirada}>Cancelar</button>
+      <div className="af-painel-acoes">
+        <button type="submit" className="btn btn-primary" autoFocus={semTeclado} disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
+        <button type="button" className="btn btn-outline" onClick={hoje.cancelarRetirada}>Cancelar</button>
+      </div>
     </form>
   );
 }

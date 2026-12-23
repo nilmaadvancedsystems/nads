@@ -133,8 +133,20 @@ function Painel({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af.C
   if (!p) return null;
   return (
     <div ref={ref} className="af-painel" role="group" aria-label={p.tipo === 'novo' ? 'Outro envelope' : p.tipo === 'falta' ? p.mes.nome : 'Envelope ' + af.rotuloDaCompetencia(p.envelope.competencia)}>
-      {p.tipo === 'envelope' ? <PainelDoEnvelope vm={vm} da={da} caixa={caixa} envelope={p.envelope} fora={p.fora} /> : <PainelDeGuardar vm={vm} da={da} caixa={caixa} mes={p.tipo === 'falta' ? p.mes : null} />}
+      {p.tipo === 'envelope' ? <PainelDoEnvelope vm={vm} da={da} caixa={caixa} envelope={p.envelope} fora={p.fora} />
+        : p.tipo === 'falta' && p.mes.outra ? <PainelDaOutraCaixa vm={vm} nome={p.mes.nome} outra={p.mes.outra} />
+        : <PainelDeGuardar vm={vm} da={da} caixa={caixa} mes={p.tipo === 'falta' ? p.mes : null} />}
     </div>
+  );
+}
+
+/** O mês já está em outra caixa da empresa: guardar aqui o poria nas duas. */
+function PainelDaOutraCaixa({ vm, nome, outra }: { vm: ArquivoNovo; nome: string; outra: NonNullable<af.MesDaJanela['outra']> }) {
+  return (
+    <>
+      <strong>{nome}</strong>
+      <div className="af-painel-acoes"><button type="button" className="btn btn-outline" onClick={() => vm.abrirCaixa(outra.caixa, outra.envelope)}>Abrir a Caixa {outra.numero}</button></div>
+    </>
   );
 }
 
@@ -142,8 +154,10 @@ function PainelDeGuardar({ vm, da, caixa, mes }: { vm: ArquivoNovo; da: VmDaCaix
   const { hoje } = vm;
   const competencia = mes ? mes.competencia : hoje.compNova;
   const impresso = mes?.impresso;
+  // sem observação, é o mesmo envelope que já está na outra caixa; com ela, é um envelope a mais do mês
+  const jaEsta = !mes && !hoje.obsNova.trim() ? da.grade.meses.find(m => m.competencia === competencia)?.outra : null;
   return (
-    <form className="afn-painel-form" onSubmit={e => { e.preventDefault(); if (!vm.ocupado) void hoje.guardar(competencia); }}>
+    <form className="afn-painel-form" onSubmit={e => { e.preventDefault(); if (!vm.ocupado && !jaEsta) void hoje.guardar(competencia); }}>
       <strong>{mes ? mes.nome : 'Outro envelope'}</strong>
       {impresso && <div className="hint">{feitoPor('Impresso', impresso.impressoPor, hoje.quando(impresso.impressoEm))}. Guardar confirma o arquivamento.</div>}
       {!mes && (
@@ -151,8 +165,9 @@ function PainelDeGuardar({ vm, da, caixa, mes }: { vm: ArquivoNovo; da: VmDaCaix
           opcoes={hoje.competenciasDaCaixa.map(c => ({ valor: c, rotulo: c.length === 4 ? 'O ano todo (' + caixa.ano + ')' : af.rotuloDaCompetencia(c) }))} />
       )}
       <input type="text" value={hoje.obsNova} onChange={e => hoje.setObsNova(e.target.value)} placeholder={mes ? 'Observação (opcional)' : 'O que tem nele (DEFIS, notas de entrada…)'} aria-label="Observação do envelope" maxLength={120} />
+      {jaEsta && <div className="hint" role="status">Já está na Caixa {jaEsta.numero}. Para guardar outro envelope deste mês, escreva o que tem nele.</div>}
       <div className="af-painel-acoes">
-        <button type="submit" className="btn btn-primary" disabled={vm.ocupado || !competencia}>Guardar o envelope</button>
+        <button type="submit" className="btn btn-primary" disabled={vm.ocupado || !competencia || !!jaEsta}>Guardar o envelope</button>
         {mes && <button type="button" className="btn btn-outline" disabled={vm.ocupado || da.gerando} title={impresso ? 'Imprimir de novo' : 'Imprime e deixa o envelope em A arquivar'} onClick={() => da.etiquetaDoMes(competencia)}><Icone nome="qrCode" width={14} height={14} />Etiqueta</button>}
       </div>
     </form>

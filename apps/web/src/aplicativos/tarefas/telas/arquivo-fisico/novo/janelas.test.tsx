@@ -113,6 +113,41 @@ it('o mês que está em outra caixa da empresa diz em qual, e não entra nos que
   expect(caixaGravada('14-2025-F-001').envelopes.map(e => e.competencia.slice(5))).toEqual(['01', '02', '03', '04', '05', '10', '11', '12']);
 });
 
+it('tocar no mês que está em outra caixa só oferece abrir essa caixa, no envelope dele', async () => {
+  const { endereco } = abrir('?caixa=14-2025-F-001');
+  await clicar(botao('Junho, na Caixa 002'));
+  const painel = within(janela().getByRole('group', { name: 'Junho de 2025: na Caixa 002' }));
+  expect(painel.getAllByRole('button').map(b => b.textContent)).toEqual(['Abrir a Caixa 002']);
+  expect(painel.queryByRole('textbox')).toBeNull();
+  await clicar(botao('Abrir a Caixa 002'));
+  expect(endereco()).toContain('caixa=14-2025-F-002');
+  expect(janela().getByText('Caixa 002 · 2025 · PJ-F')).toBeTruthy();
+  expect(botao('Junho, na caixa').getAttribute('aria-pressed')).toBe('true');
+  expect(caixaGravada('14-2025-F-001').envelopes.some(e => e.competencia === '2025-06')).toBe(false);
+});
+
+it('Outro envelope: o mês que já está em outra caixa só se guarda com a observação', async () => {
+  abrir('?caixa=14-2025-F-001');
+  const doMes = (mes: string) => caixaGravada('14-2025-F-001').envelopes.filter(e => e.competencia === mes).map(e => e.observacao);
+  const escolher = async (mes: string) => { await clicar(janela().getByTitle('De quando é o envelope')); await clicar(screen.getByText(mes)); };
+  const aviso = 'Já está na Caixa 002. Para guardar outro envelope deste mês, escreva o que tem nele.';
+  await clicar(botao('Outro envelope'));
+  await escolher('10/2025');
+  expect(janela().queryByText(aviso)).toBeNull();
+  expect(botao('Guardar o envelope').disabled).toBe(false);
+  await escolher('06/2025');
+  expect(janela().getByText(aviso)).toBeTruthy();
+  expect(botao('Guardar o envelope').disabled).toBe(true);
+  // o Enter no campo também não guarda, nem só com espaços
+  fireEvent.change(campo('Observação do envelope'), { target: { value: '  ' } });
+  await agir(() => { fireEvent.submit(campo('Observação do envelope')); });
+  expect(doMes('2025-06')).toEqual([]);
+  fireEvent.change(campo('Observação do envelope'), { target: { value: 'Notas de entrada' } });
+  expect(janela().queryByText(aviso)).toBeNull();
+  await clicar(botao('Guardar o envelope'));
+  expect(doMes('2025-06')).toEqual(['Notas de entrada']);
+});
+
 it('guardar o único que falta não pergunta, e não inventa novembro nem dezembro', async () => {
   abrir('?caixa=' + BETA);
   await clicar(botao('Guardar o que falta'));
@@ -274,7 +309,8 @@ it('excluir a caixa vazia: Cancelar não mexe; se não grava, continua aberta; E
   estado.modal.mockResolvedValueOnce(false);
   await clicar(await noMenu('Excluir a caixa vazia'));
   expect(estado.modal.mock.calls[0][0]).toMatchObject({ botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Excluir', variante: 'btn-danger' }] });
-  expect(estado.modal.mock.calls[0][0].titulo).toMatch(/^Excluir a caixa .*\?$/);
+  expect(estado.modal.mock.calls[0][0].titulo).toBe('Excluir a caixa 001?');
+  expect(estado.modal.mock.calls[0][0].texto).toMatch(/^27 BETA SERVICOS LTDA · 2026 · PJ-F\. /);
   expect(gravar).not.toHaveBeenCalled();
   await clicar(await noMenu('Excluir a caixa vazia'));
   expect(estado.toast.mock.calls).toEqual([['Sem internet.']]);
@@ -296,7 +332,8 @@ it('o admin entrega ao cliente: o prazo, quem recebeu e a confirmação', async 
   expect(botao('Entregar').disabled).toBe(true);
   fireEvent.change(campo('Quem recebeu a caixa'), { target: { value: 'João' } });
   await clicar(botao('Entregar'));
-  expect(estado.modal.mock.calls[0][0]).toMatchObject({ botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Entregar', variante: 'btn-danger' }] });
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ titulo: 'Entregar a caixa 001 ao cliente?', botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Entregar', variante: 'btn-danger' }] });
+  expect(estado.modal.mock.calls[0][0].texto).toMatch(/^27 BETA SERVICOS LTDA · 2026 · PJ-F\. Quem recebeu: João\. /);
   expect(caixaGravada(BETA).devolvidaPara).toBe('João');
   expect(janela().getByText('Com o cliente')).toBeTruthy();
 });

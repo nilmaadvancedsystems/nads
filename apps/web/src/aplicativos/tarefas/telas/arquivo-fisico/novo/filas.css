@@ -12,6 +12,8 @@
 /* a mesma folga das outras células, para a caixinha ficar na altura do texto */
 .afn .afn-fila td.afn-col-marcar{padding-top:6px;padding-bottom:6px;}
 .afn .afn-fila .hint{margin-top:0;}
+/* o menu "..." fica ao lado do botão: embaixo, a linha ganhava dois andares e desalinhava das outras */
+.afn .afn-fila .afn-acoes{flex-wrap:nowrap;}
 @media (pointer:fine){.afn .afn-fila .afn-marcar{min-height:28px;}}
 
 .afn .afn-fila-nome{margin:0;font-size:var(--fs-16);font-weight:600;overflow-wrap:anywhere;}
@@ -50,7 +52,9 @@
 .afn .afn-fila-grupo .afn-entrega{padding:8px 12px;}
 @media (max-width:640px){
   .afn .afn-fila-topo .busca-curta{width:100%;}
-  .afn .afn-fila-topo > .afn-marcar{margin:0 0 0 -12px;min-height:40px;}
+  .afn .afn-fila-topo > .afn-marcar{flex:none;margin:0 0 0 -12px;min-height:40px;}
+  /* o título comprido encolhe ao lado da caixinha, em vez de descer para baixo dela */
+  .afn .afn-fila-topo > .afn-marcar + .dp-titulo{flex:1 1 0;min-width:0;}
   .afn .afn-fila-topo .afn-marcadas{order:1;width:100%;}
   .afn .afn-fila-grupo-topo .afn-fila-marcar{min-height:40px;}
   .afn .dp-lista .afn-entrega-quem{flex-basis:100%;max-width:none;}

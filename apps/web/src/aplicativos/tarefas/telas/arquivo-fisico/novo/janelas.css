@@ -29,10 +29,17 @@
 .afn .afn-onde{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
 .afn .afn-onde-texto{min-width:0;}
 .afn .afn-onde-local{font-size:var(--fs-20);font-weight:600;line-height:1.35;color:var(--ink);text-align:left;overflow-wrap:anywhere;}
-.afn .afn-onde-local svg{flex:none;color:var(--ink-muted);}
+/* a setinha no meio das letras (2px abaixo do meio da linha, que conta também a sobra de cima) */
+.afn button.afn-onde-local{display:inline-flex;align-items:center;gap:4px;}
+.afn .afn-onde-local svg{position:relative;top:2px;flex:none;width:16px;height:16px;color:var(--ink-muted);}
 .afn .afn-onde-acao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .afn .afn-obs{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
 .afn .afn-linha-toda{flex:1 1 100%;}
+/* quem leva numa linha só; onde não couber (o envelope lido é mais estreito), os dois botões descem juntos */
+.afn .afn-janela .afn-retirada input{flex-basis:140px;}
+/* Editar: a data vai até a margem, como os campos de baixo */
+.afn .afn-janela .campo-data-cal{display:flex;}
+.afn .afn-janela .campo-data-cal input{flex:1;min-width:0;}
 
 /* a grade: o mês guardado é só o nome; quem foge do normal tem contorno e texto */
 .afn .afn-meses-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}
@@ -69,7 +76,7 @@
   .afn .afn-topo-quem{padding-top:7px;}
   .afn .afn-topo-quem h2{font-size:var(--fs-16);}
   .afn .afn-topo-botoes :is(.icon-btn,.janela-x){width:40px;height:40px;}
-  .afn .afn-janela .pessoal-rola{padding:14px 12px 20px;}
+  .afn .afn-janela .pessoal-rola{padding:14px 16px 20px;}
   .afn .afn-janela :is(.btn,.link-btn,.af-outro){min-height:40px;}
   .afn .afn-onde-acao{flex:1 1 100%;}
   .afn .afn-onde-acao .btn{flex:1 1 0;}

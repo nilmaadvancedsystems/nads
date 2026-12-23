@@ -82,9 +82,9 @@ export interface ArquivoNovo {
   ocupado: boolean;
   /** tela de até 640px: cartões no lugar da tabela */
   estreita: boolean;
-  /** janela de até 1179px (a estreita também): não cabem seis estantes lado a lado */
+  /** janela de até 1279px (a estreita também): duas estantes por linha, e não três */
   media: boolean;
-  /** janela de 1024px ou mais: a estante da prateleira aparece ao lado da fileira aberta */
+  /** janela de 1180px ou mais: a estante da prateleira aparece ao lado da fileira aberta */
   cabeEstanteAoLado: boolean;
   /** o relógio da página: um novo a cada desenho (não serve de dependência de useMemo) */
   agora: Date;

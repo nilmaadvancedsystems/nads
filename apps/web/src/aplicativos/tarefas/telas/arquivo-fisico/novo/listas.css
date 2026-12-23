@@ -37,6 +37,15 @@
 .afn-lista .afn-cartao .afn-coisas{padding-bottom:10px;}
 /* o alto com as mesmas medidas do cartão: a frase em cima dos nomes, a caixinha de todas em cima das outras */
 @media (max-width:640px){
-  .afn-lista > .dp-lista-topo{padding-left:12px;padding-right:12px;}
-  .afn-lista > .dp-lista-topo > .afn-marcar{margin-left:-8px;margin-right:-4px;min-height:40px;}
+  .afn-lista > .dp-lista-topo{padding-left:12px;padding-right:12px;align-items:flex-start;}
+  .afn-lista > .dp-lista-topo > .dp-titulo{align-self:center;}
+  .afn-lista > .dp-lista-topo > .afn-marcar{margin:-6px -4px -6px -8px;min-height:40px;}
+  /* ao lado da caixinha: a contagem e o Cancelar em cima; o que se faz com as marcadas embaixo, no eixo dos nomes */
+  .afn-lista .afn-marcadas{flex:1;min-width:0;row-gap:4px;margin:-6px 0;}
+  /* com os botões embaixo, o respiro inteiro até a linha do alto */
+  .afn-lista .afn-marcadas[role=group]{margin-bottom:0;}
+  .afn-lista .afn-marcadas > span{display:flex;align-items:center;min-height:40px;}
+  .afn-lista .afn-marcadas > .btn-ghost{margin-left:auto;min-height:40px;}
+  .afn-lista .afn-marcadas[role=group]::before{content:'';order:1;width:100%;}
+  .afn-lista .afn-marcadas > .btn-outline{order:2;}
 }

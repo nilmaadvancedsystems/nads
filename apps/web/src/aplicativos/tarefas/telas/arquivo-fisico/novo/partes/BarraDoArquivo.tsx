@@ -55,9 +55,12 @@ export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
 
 const rotuloDeCadastrar = (vm: ArquivoNovo) => (vm.lugar ? 'Cadastrar aqui' : 'Cadastrar');
 
-/** no celular o campo é curto: a dica inteira sairia cortada */
-function dicaDoCampo({ vista, estreita }: ArquivoNovo): string {
-  if (vista === 'lista') return estreita ? 'Código, nome ou lugar' : 'Código, nome, lugar ou observação';
+/** escolhido nos menus da lista (o texto tem o × dele) */
+const temEscolha = (f: af.FiltroDoArquivo) => !!(f.departamento || f.anos?.length || f.mes != null || f.situacao !== af.FILTRO_VAZIO.situacao);
+
+/** onde o campo encolhe (celular, janela até 1279 px, filtro escolhido) a dica inteira sairia cortada */
+function dicaDoCampo({ vista, estreita, media, filtro }: ArquivoNovo): string {
+  if (vista === 'lista') return estreita || media || temEscolha(filtro) ? 'Código, nome ou lugar' : 'Código, nome, lugar ou observação';
   return estreita ? 'Ex.: 565 03/2026' : af.DICA_DA_BUSCA;
 }
 
@@ -103,7 +106,7 @@ function Vizinha({ vm, para, depois }: { vm: ArquivoNovo; para: af.Lugar | null;
 function Filtros({ vm }: { vm: ArquivoNovo }) {
   const f = vm.filtro;
   // o texto já tem o × dele: este limpa o que foi escolhido nos menus
-  const escolhido = !!(f.departamento || f.anos?.length || f.mes != null || f.situacao !== af.FILTRO_VAZIO.situacao);
+  const escolhido = temEscolha(f);
   return (
     <>
       <MenuDeFiltro rotulo="Departamento" valor={f.departamento} mudar={v => vm.mudarFiltro({ departamento: v as af.Departamento | '' })} opcoes={af.DEPARTAMENTOS} />

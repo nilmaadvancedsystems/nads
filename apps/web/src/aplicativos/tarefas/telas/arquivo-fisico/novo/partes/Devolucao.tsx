@@ -5,6 +5,7 @@ import { CampoDataComCalendario, Vazio } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useDevolucao } from '../useFilas';
+import { fileiraInteira } from './AArquivar';
 import { AcoesDasMarcadas } from './AcoesDasMarcadas';
 import { BuscaDaPagina, MarcarOGrupo, TopoDaFila } from './BuscaDaPagina';
 import { Empresa } from './pecas';
@@ -96,7 +97,8 @@ function FormDaEntrega({ vm, d }: { vm: ArquivoNovo; d: Entrega }) {
         <button type="submit" className="btn btn-primary" disabled={!d.podeEntregar}>{d.marcadas.length ? 'Entregar ' + af.rotuloDeCaixas(d.marcadas.length) : 'Entregar'}</button>
         <button type="button" className="btn btn-outline" onClick={e => cancelar(e.currentTarget)}>Cancelar</button>
       </div>
-      <p className="hint afn-entrega-dica" role="status">
+      {/* o que impede de entregar não pode sair no cinza das dicas */}
+      <p className={(d.problemaDaData ? 'afn-perigo' : 'hint') + ' afn-entrega-dica'} role="status">
         {d.problemaDaData || (!d.marcadas.length ? 'Marque as caixas que vão.' : !d.dataTexto ? 'Sem data, vale a de hoje.' : d.empresas > 1 ? 'São caixas de ' + d.empresas + ' empresas: sai um recibo para cada uma.' : '')}
       </p>
     </form>
@@ -123,7 +125,7 @@ function Tabela({ vm, d }: { vm: ArquivoNovo; d: Entrega }) {
                   <button type="button" className="afn-abre" title="Abrir a caixa" onClick={e => { e.stopPropagation(); vm.abrirCaixa(c.id); }}><span className="sr-only">Caixa </span>{daEtiqueta(c)}</button>
                   {c.impedimento && <div className="hint">{c.impedimento}</div>}
                 </td>
-                <td className="wrap">{c.ondeEsta}</td>
+                <td className="wrap">{fileiraInteira(c.ondeEsta)}</td>
               </tr>
             ))}
             {vm.admin && d.naEmpresa === g.codigo && <tr className="afn-fila-form"><td colSpan={4}><FormDaEntrega vm={vm} d={d} /></td></tr>}
@@ -145,7 +147,7 @@ function Cartoes({ vm, d }: { vm: ArquivoNovo; d: Entrega }) {
             <div className="afn-cartao-corpo">
               <button type="button" className="afn-abre" onClick={() => vm.abrirCaixa(c.id)}>
                 <span>Caixa {daEtiqueta(c)}</span>
-                <span className="hint">{c.ondeEsta}</span>
+                <span className="hint">{fileiraInteira(c.ondeEsta)}</span>
                 {c.impedimento && <span className="hint">{c.impedimento}</span>}
               </button>
             </div>

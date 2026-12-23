@@ -51,6 +51,25 @@ it('a resposta vem antes do detalhe, que com mês distingue a caixa e o impresso
   expect(pedacos).toEqual([['10/2026 na caixa', 'PJ-C'], ['10/2026 impresso, falta arquivar', 'Pessoal']]);
 });
 
+it('com um envelope retirado, o detalhe fica junto dos meses, e não depois do Devolver', async () => {
+  const primeira = buscar('41 03/2022');
+  const { id, envelopes } = primeira.vm().resposta!.linhas[0].caixa!;
+  await estado.repo.mudar(id, c => af.retirar(c, { envelope: envelopes.find(e => e.competencia === '2022-03')!.id }, 'Vitor (teste)', '', new Date().toISOString(), 'Vitor (teste)'));
+  primeira.unmount();
+  // sem mês (a caixa) e com o mês retirado (o envelope): nos dois, o tipo vem antes do Devolver
+  for (const texto of ['41 2022', '41 03/2022']) {
+    const tela = buscar(texto);
+    const como = linhas().map(l => l.querySelector('.afn-resposta-como')!.textContent!).find(t => t.endsWith('Devolver'))!;
+    expect(como).toMatch(/PJ-[FC].*Devolver$/);
+    tela.unmount();
+  }
+  // com a caixa inteira também retirada são dois Devolver: o tipo fica antes do primeiro, como com um só
+  await estado.repo.mudar(id, c => af.retirar(c, { envelope: null }, 'Clara (teste)', '', new Date().toISOString(), 'Clara (teste)'));
+  buscar('41 03/2022');
+  const li = linhas().find(l => within(l).queryAllByRole('button', { name: /^Devolver: / }).length === 2)!;
+  expect(li.querySelector('.afn-resposta-como')!.textContent).toMatch(/PJ-[FC]Devolver.+Devolver$/);
+});
+
 it('o mês está na caixa e outro não: diz qual saiu, em fraco e sem botão', async () => {
   const { unmount } = buscar('14 05/2026');
   const li = () => linhas()[0];

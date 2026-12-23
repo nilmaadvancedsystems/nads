@@ -217,6 +217,10 @@ describe('Entrega ao cliente', () => {
   it('o rodapé e o aviso antes do prazo', () => {
     expect(textoDoPrazo(caixa({ ano: 2022 }), AGORA)).toBe('Pode ser entregue ao cliente desde 01/01/2026');
     expect(textoDoPrazo(caixa(), AGORA)).toBe('Pode ser entregue ao cliente a partir de 01/01/2030');
+    // com alguma coisa retirada ela não pode sair: só o prazo
+    expect(textoDoPrazo(fora(caixa({ ano: 2022 })), AGORA)).toBe('Prazo de guarda cumprido em 01/01/2026');
+    expect(textoDoPrazo(fora(caixa({ ano: 2022 }, [1]), 'Clara', 'e1'), AGORA)).toBe('Prazo de guarda cumprido em 01/01/2026');
+    expect(textoDoPrazo(fora(caixa()), AGORA)).toBe('Pode ser entregue ao cliente a partir de 01/01/2030');
     expect(textoDoPrazo({ ...caixa(), devolvidaEm: '2026-12-01', devolvidaPor: 'Bia', devolvidaPara: 'João' }, AGORA)).toBe('Entregue a João em 01/12/2026 por Bia');
     expect(avisoAntesDoPrazo({ ano: 2026 }, AGORA)).toBe('O prazo desta caixa só termina em 01/01/2030.');
     expect(avisoAntesDoPrazo({ ano: 2022 }, AGORA)).toBe('');
@@ -255,10 +259,11 @@ describe('a janela da caixa', () => {
     const cs = [c, alfa({ ano: 2025, numero: 2 }, [6, 7, 8, 9]), alfa({ ano: 2025, tipo: 'PJ-C', departamento: 'Contábil' }, [10]), { ...alfa({ ano: 2025, numero: 3 }, [11]), devolvidaEm: '2026-12-01' }];
     const g = gradeDaJanela(c, [impresso(14, '2025-07')], AGORA, cs);
     expect(g).toMatchObject({ faltam: ['2025-10', '2025-11', '2025-12'], botaoDosQueFaltam: 'Guardar os 3 que faltam', mesesQueFaltam: 'out, nov, dez' });
-    expect(g.meses[5]).toMatchObject({ situacao: 'falta', curto: 'na 002', nomeAcessivel: 'Junho, na Caixa 002', nome: 'Junho de 2025: na Caixa 002' });
+    expect(g.meses[5]).toMatchObject({ situacao: 'falta', curto: 'na 002', nomeAcessivel: 'Junho, na Caixa 002', nome: 'Junho de 2025: na Caixa 002', outra: { caixa: '14-2025-F-002', numero: '002', envelope: 'e1' } });
     // a etiqueta que ficou sem baixa não o faz esperar de novo
     expect(g.meses[6]).toMatchObject({ situacao: 'falta', curto: 'na 002', impresso: null });
-    expect(g.meses[9]).toMatchObject({ situacao: 'falta', curto: 'falta' });
+    expect(g.meses[9]).toMatchObject({ situacao: 'falta', curto: 'falta', outra: null });
+    expect(g.meses[0].outra).toBeNull();
     // sem as caixas, como era
     expect(gradeDaJanela(c, [], AGORA)).toMatchObject({ faltam: ['2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'], botaoDosQueFaltam: 'Guardar os 7 que faltam' });
   });

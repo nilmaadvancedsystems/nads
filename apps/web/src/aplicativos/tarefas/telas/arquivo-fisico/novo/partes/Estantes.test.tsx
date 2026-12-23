@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // As estantes desenhadas: a sala no computador e no celular, a busca acesa e a estante ao lado da fileira aberta. Sem
 // ResizeObserver no jsdom, cabem 10 caixas em cada tábua.
+import fs from 'node:fs';
+import path from 'node:path';
 import { arquivoFisico as af } from '@nads/core';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -29,7 +31,24 @@ const linhas = (el: HTMLElement) => [...el.querySelectorAll('.afn-caixas')].map(
 const muitas = (quantas: number) => Array.from({ length: quantas }, (_, i) => caixa(101 + i));
 /** as prateleiras de cada tabela, na ordem */
 const tabelas = () => screen.getAllByRole('table').map(t => within(t).getAllByRole('columnheader').slice(1).map(x => Number(/Prateleira (\d+)/.exec(x.textContent || '')?.[1])));
-const excecao = (el: HTMLElement) => [...el.querySelectorAll('.afn-excecao > span')].map(x => x.textContent);
+const excecao = (el: HTMLElement) => [...el.querySelectorAll('.afn-excecao > span')].map(x => x.textContent?.replace(/\u00a0/g, ' '));
+/** o jsdom não desenha: o que é só do CSS se confere no texto dele */
+const css = fs.readFileSync(path.join(import.meta.dirname, '../estantes.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const regra = (seletor: string, texto = css) => texto.split('\n').find(l => l.trim().startsWith(seletor + '{')) ?? '';
+/** as tábuas com uma largura, em px; as folhas de estilo não chegam ao jsdom, e o respiro delas vai à mão */
+function comLargura(px: number) {
+  const observadores = new Set<() => void>();
+  vi.stubGlobal('ResizeObserver', class {
+    private medir: () => void;
+    constructor(medir: () => void) { this.medir = medir; }
+    observe() { observadores.add(this.medir); }
+    disconnect() { observadores.delete(this.medir); }
+  });
+  const largura = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(px);
+  return { observadores, mudar: (n: number) => agir(() => { largura.mockReturnValue(n); observadores.forEach(medir => medir()); }) };
+}
+const aoLado = () => montarPeca(x => (x.lugar ? <Estantes vm={x} quais={[x.lugar.prateleira]} /> : <Sala vm={x} />));
+const salaMedida = () => montarPeca(vm => <><style>{'.afn-tabua{padding:3px 6px 0}'}</style><Sala vm={vm} /></>);
 
 beforeEach(() => { prepararTeste(); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -70,29 +89,52 @@ it('uma linha de caixas por fileira, na ordem em que estão; nenhuma em cima da 
   sala();
   expect(linhas(tabua(1, 1))).toEqual(['14 27 33 41 901 902 903 9101']);
   expect(linhas(tabua(2, 1))).toEqual(['33']);
-  for (const el of document.querySelectorAll<HTMLElement>('.afn-tabua')) expect(linhas(el)).toHaveLength(1);
+  // direto na linha, sem nível no meio; e a linha não quebra
+  for (const el of document.querySelectorAll('.afn-caixas > *')) expect(el.matches('.afn-caixa,.afn-e-mais')).toBe(true);
+  expect(document.querySelectorAll('.afn-tabua .afn-caixa')).toHaveLength(document.querySelectorAll('.afn-caixas > .afn-caixa').length);
+  expect(regra('.afn-caixas')).toContain('display:flex');
+  expect(regra('.afn-caixas')).not.toContain('wrap');
 });
 
 it('quantas cabem vem da largura da tábua, e muda com ela; nunca uma segunda linha', async () => {
-  // um observador por tabela
-  const medidas = new Set<() => void>();
-  const mudou = () => medidas.forEach(medir => medir());
-  vi.stubGlobal('ResizeObserver', class { constructor(medir: () => void) { medidas.add(medir); } observe() {} disconnect() {} });
   // seis caixas de 26 com 2 entre elas dão 166; mais os 6 de respiro de cada lado
-  const largura = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(178);
+  const { observadores, mudar } = comLargura(178);
   prepararTeste({ caixas: [14, 27, 33, 339, 565, 577].map(c => caixa(c)) });
-  montarPeca(vm => <><style>{'.afn-tabua{padding:3px 6px 0}'}</style><Sala vm={vm} /></>);
+  const { unmount } = salaMedida();
   expect(linhas(tabua(1, 1))).toEqual(['14 27 33 339 565 577']);
   // faltam 2 px: elas encolhem
-  largura.mockReturnValue(176);
-  await agir(() => mudou());
+  await mudar(176);
   expect(linhas(tabua(1, 1))).toEqual(['14 27 33 339 565 577']);
-  largura.mockReturnValue(175);
-  await agir(() => mudou());
+  await mudar(175);
   expect(linhas(tabua(1, 1))).toEqual(['14 27 33 339 +2']);
-  largura.mockReturnValue(100);
-  await agir(() => mudou());
+  await mudar(100);
   expect(linhas(tabua(1, 1))).toEqual(['14 27 +4']);
+  // um por tabela, e soltos com a tela
+  expect(observadores.size).toBe(2);
+  unmount();
+  expect(observadores.size).toBe(0);
+});
+
+it('no celular e na janela grande a caixa é maior, e cabem menos', () => {
+  // 285 px para as caixas: 9 lugares de 30
+  comLargura(297);
+  prepararTeste({ caixas: muitas(19), largura: 375 });
+  const { unmount } = salaMedida();
+  expect(linhas(tabua(1, 1))).toEqual(['101 102 103 104 105 106 107 108 +11']);
+  unmount();
+  prepararTeste({ caixas: muitas(19), largura: 1920 });
+  const media = window.matchMedia;
+  vi.spyOn(window, 'matchMedia').mockImplementation(q => (q === '(min-width: 1600px) and (min-height: 1000px)' ? { ...media(q), matches: true } : media(q)));
+  salaMedida();
+  expect(linhas(tabua(1, 1))).toEqual(['101 102 103 104 105 106 107 108 +11']);
+});
+
+it('os números da conta são os do CSS', () => {
+  const [normal, maior] = css.split(/@media \(max-width:640px\),\(min-width:1600px\) and \(min-height:1000px\)/);
+  expect(regra('.afn-caixas > *', normal)).toContain(';width:26px;');
+  expect(regra('.afn-caixas', normal)).toContain('gap:2px;');
+  expect(regra('.afn-tabua', normal)).toContain('padding:3px 6px 0;');
+  expect(regra('.afn-caixas > *', maior)).toContain('{width:30px;');
 });
 
 it('a fileira que enche a tábua não tem "+N"; a de 19 tem, no último lugar, e a retirada continua à vista', () => {
@@ -105,6 +147,7 @@ it('a fileira que enche a tábua não tem "+N"; a de 19 tem, no último lugar, e
   expect(linhas(tabua(1, 1))).toEqual(['101 102 103 104 105 106 107 108 119 +10']);
   expect(desenhada(tabua(1, 1), 119).className).toContain('retirada');
   expect(within(tabua(1, 1)).getByText('+10').className).toBe('afn-e-mais');
+  expect(within(tabua(1, 1)).getByText('+10').title).toBe('109, 110, 111, 112, 113, 114, 115, 116, 117, 118');
 });
 
 it('o clique na tábua abre a fileira; na caixa, abre com ela apontada', async () => {
@@ -132,6 +175,7 @@ function apertar(el: HTMLElement, tecla: { key: string }) { el.focus(); fireEven
 
 it('a busca acende a fileira e a caixa; as outras recuam', () => {
   sala('?q=14');
+  // a 14 está na Prateleira 1 e na 4
   expect(document.querySelectorAll('.afn-estantes.buscando')).toHaveLength(2);
   const acesa = tabua(1, 1);
   expect(acesa.className).toBe('afn-tabua achada');
@@ -156,6 +200,32 @@ it('três estantes por linha; as setas passam de uma tabela para a outra', () =>
   expect(document.activeElement).toBe(tabua(4, 2));
   apertar(tabua(4, 2), { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(tabua(3, 2));
+});
+
+it('a busca só desenha as linhas de estantes que têm caixa acesa', () => {
+  prepararTeste({ caixas: [caixa(565), caixa(14, 2024, 'Prateleira 5 · Fileira 2'), caixa(27), caixa(27, 2023, 'Prateleira 6 · Fileira 1')] });
+  const { unmount } = sala('?q=565');
+  expect(tabelas()).toEqual([[1, 2, 3]]);
+  unmount();
+  const outra = sala('?q=14');
+  expect(tabelas()).toEqual([[4, 5, 6]]);
+  outra.unmount();
+  sala('?q=27');
+  expect(tabelas()).toEqual([[1, 2, 3], [4, 5, 6]]);
+});
+
+it.each([[1280, 4], [1279, 3]])('em %i px, da última fileira a seta para baixo passa para a Prateleira %i, e a para cima volta', (largura, embaixo) => {
+  prepararTeste({ largura });
+  sala();
+  apertar(tabua(1, 6), { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(tabua(embaixo, 1));
+  apertar(tabua(embaixo, 1), { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(tabua(1, 6));
+  // nas pontas da sala, fica onde está
+  apertar(tabua(1, 1), { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(tabua(1, 1));
+  apertar(tabua(6, 6), { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(tabua(6, 6));
 });
 
 it.each([1279, 768])('em %i px, duas por linha', largura => {
@@ -201,7 +271,7 @@ it('sem caixa nenhuma: a frase, e nenhum link', () => {
 });
 
 it('ao lado da fileira aberta: a tábua dela marcada, e a outra troca sem empilhar no histórico', async () => {
-  const { vm, endereco, voltar } = montarPeca(x => (x.lugar ? <Estantes vm={x} quais={[x.lugar.prateleira]} /> : <Sala vm={x} />));
+  const { vm, endereco, voltar } = aoLado();
   await clicar(tabua(1, 1));
   expect(screen.getAllByRole('columnheader').map(x => x.textContent)).toEqual(['Fileira', 'Prateleira 1 2026']);
   expect(tabua(1, 1).getAttribute('aria-current')).toBe('true');
@@ -212,9 +282,32 @@ it('ao lado da fileira aberta: a tábua dela marcada, e a outra troca sem empilh
   expect(document.activeElement).toBe(tabua(1, 1));
   await clicar(desenhada(tabua(1, 1), 33));
   expect(vm().caixaApontada).toBe('33-2026-F-001');
+  expect(document.querySelectorAll('.afn-caixa.apontada')).toHaveLength(1);
+  expect(desenhada(tabua(1, 1), 33).className).toContain('apontada');
   await clicar(tabua(1, 2));
   expect([endereco(), vm().caixaApontada]).toEqual([CAIXAS + '?local=Prateleira 1 · Fileira 2', null]);
   expect([tabua(1, 1).getAttribute('aria-current'), tabua(1, 2).getAttribute('aria-current')]).toEqual([null, 'true']);
   await voltar();
   expect(endereco()).toBe(CAIXAS);
+});
+
+it('a caixa apontada que estaria no "+N" aparece marcada na estante ao lado', async () => {
+  prepararTeste({ caixas: muitas(19) });
+  const { vm } = aoLado();
+  await agir(() => vm().verFileira({ prateleira: 1, fileira: 1 }, false, caixa(118).id));
+  expect(linhas(tabua(1, 1))).toEqual(['101 102 103 104 105 106 107 108 118 +10']);
+  expect(desenhada(tabua(1, 1), 118).className).toBe('afn-caixa apontada');
+});
+
+it('ao abrir a fileira pela sala, o foco segue na tábua dela, e as setas continuam; pelo endereço, não', async () => {
+  const { unmount } = montarPagina();
+  tabua(1, 1).focus();
+  await clicar(tabua(1, 1));
+  expect(tabua(1, 1).getAttribute('aria-current')).toBe('true');
+  expect(document.activeElement).toBe(tabua(1, 1));
+  fireEvent.keyDown(tabua(1, 1), { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(tabua(1, 2));
+  unmount();
+  const pelaBarra = montarPagina('?local=Prateleira 1 · Fileira 1').container;
+  expect(document.activeElement).toBe(pelaBarra.querySelector('.afn-barra'));
 });

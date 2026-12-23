@@ -1,6 +1,9 @@
 /* Arquivo físico novo (23/12/2026): a barra e a página. O que as partes dividem está no comum.css; o de cada parte, na folha
    dela. */
 
+/* a última linha não encosta no rodapé; com o botão do pé, a folga é a dele */
+.afn:not(.afn-com-pe){padding-bottom:20px;}
+
 /* recebem o foco só para o teclado não se perder */
 .afn-barra:focus,.afn-vista:focus{outline:none;}
 
@@ -23,6 +26,9 @@
 
 /* a estante da prateleira ao lado da fileira aberta: a largura de 10 caixas numa linha */
 .afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
+/* a lista comprida rola e a estante fica: embaixo do topo da casca */
+.afn-lado > .afn-estantes{position:sticky;top:108px;}
+@media (min-width:1600px) and (min-height:1000px){.afn-lado{grid-template-columns:376px minmax(0,1fr);}}
 
 /* os avisos em cima da página, com lugar para o fechar */
 .afn-aviso{margin-bottom:12px;}

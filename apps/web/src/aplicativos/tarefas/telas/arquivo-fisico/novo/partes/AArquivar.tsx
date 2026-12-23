@@ -59,6 +59,10 @@ function MarcarOItem({ f, x }: Omit<DaLinha, 'vm'>) {
 
 const DoGrupo = ({ f, g }: { f: Fila; g: af.GrupoDaFila }) => <MarcarOGrupo ids={f.marcaveisDe(g.chave)} artigo="os" nome={g.rotulo} estaMarcado={f.estaMarcado} marcar={f.marcar} />;
 
+/** "Fileira 1" não se parte na coluna estreita */
+export const fileiraInteira = (lugar: string) => lugar.replace('Fileira ', 'Fileira\u00a0');
+const nomeDoGrupo = (g: af.GrupoDaFila) => fileiraInteira(g.rotulo);
+
 /** a caixa fora das prateleiras com o lugar escrito à mão ("Sala dos fundos"): o grupo diz só "Sem prateleira" */
 const lugarEscrito = ({ destino }: af.ItemDaFila) => (destino && !destino.lugar && destino.local !== 'Sem prateleira' ? destino.local : '');
 
@@ -93,7 +97,7 @@ function Tabela({ vm, f }: { vm: ArquivoNovo; f: Fila }) {
               <tr key={x.id} className="dp-linha-abre" onClick={() => vm.abrirEnvelope(x.id)}>
                 <td className="afn-col-marcar"><MarcarOItem f={f} x={x} /></td>
                 <td className="wrap">
-                  {i ? <span className="sr-only">{g.rotulo}</span> : <div className="afn-fila-nome">{g.rotulo}</div>}
+                  {i ? <span className="sr-only">{g.rotulo}</span> : <div className="afn-fila-nome">{nomeDoGrupo(g)}</div>}
                   {lugarEscrito(x) && <div className="hint">{lugarEscrito(x)}</div>}
                   {!i && <DoGrupo f={f} g={g} />}
                 </td>
@@ -112,7 +116,7 @@ function Tabela({ vm, f }: { vm: ArquivoNovo; f: Fila }) {
 function Cartoes({ vm, f }: { vm: ArquivoNovo; f: Fila }) {
   return f.mostrados.map(g => (
     <div key={g.chave} className="afn-fila-grupo">
-      <div className="afn-fila-grupo-topo"><h4 className="afn-fila-nome">{g.rotulo}</h4><DoGrupo f={f} g={g} /></div>
+      <div className="afn-fila-grupo-topo"><h4 className="afn-fila-nome">{nomeDoGrupo(g)}</h4><DoGrupo f={f} g={g} /></div>
       <ul className="afn-cartoes">
         {g.itens.map(x => (
           <li key={x.id} className="afn-cartao">
