@@ -96,12 +96,26 @@ a.trazer_para_tela = lambda prog, log=print: ([], None)
 a.janelas_do = lambda prog: []
 a.garantir_wphd = lambda log=print: 10
 a._botao = lambda w, nome: 11
-a._clicar_janela = lambda b: None
+cliques, por_cima = [], {'pid': 5}
+a.mouse = types.SimpleNamespace(click=lambda coords: cliques.append(coords))
+a.win32gui.GetWindowRect = lambda c: (0, 0, 20, 10)
+a.win32gui.WindowFromPoint = lambda p: 99
+a.proc.pid_da_janela = lambda h: por_cima['pid'] if h == 99 else 5
+a.proc.trazer_para_frente = lambda h: True
+a.proc.tirar_outros_da_frente = lambda h, log=None: 0
 a.login_do = lambda c: None
-a.win32gui.ShowWindow = a.win32gui.SetForegroundWindow = lambda *x: None
+a.win32gui.ShowWindow = lambda *x: None
 a.principal_do = lambda prog: 30 if relogio['t'] > 130 else None
 a.rodando = lambda c=(): [(1, 'wcont.exe')]
-assert a.garantir('contabil', log=lambda t: None) == 30
+assert a.garantir('contabil', log=lambda t: None) == 30 and cliques == [(10, 5)]
+# outra janela por cima do botão: não clica
+relogio['t'], por_cima['pid'] = 0.0, 7
+try:
+    a.garantir('dp', log=lambda t: None)
+    raise SystemExit('devia falhar')
+except a.Falha as e:
+    assert 'não cliquei' in str(e) and len(cliques) == 1
+por_cima['pid'] = 5
 relogio['t'], a.principal_do, a.rodando = 0.0, lambda prog: None, lambda c=(): []
 try:
     a.garantir('contabil', log=lambda t: None)

@@ -110,8 +110,15 @@ def _filhos(h):
 
 
 def _clicar_janela(c):
+    """Clica no meio do controle, só se ele estiver à vista: com outra janela por cima, não clica e devolve False (23/12/2026: o
+    clique do DP caiu no Contábil, que tinha ficado na frente do WPHD)."""
     x0, y0, x1, y1 = win32gui.GetWindowRect(c)
-    mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+    x, y = (x0 + x1) // 2, (y0 + y1) // 2
+    ali = win32gui.WindowFromPoint((x, y))
+    if not ali or proc.pid_da_janela(ali) != proc.pid_da_janela(c):
+        return False
+    mouse.click(coords=(x, y))
+    return True
 
 
 def _botao(h, texto):
@@ -127,8 +134,7 @@ def _guia_ver_depois():
     for h in _topo():
         if _classe(h) == 'TfrmAvaGuiaImpl':
             b = _botao(h, 'Ver depois')
-            if b:
-                _clicar_janela(b)
+            if b and _clicar_janela(b):
                 time.sleep(.6)
                 return True
     return False
@@ -449,10 +455,9 @@ def garantir(prog, prazo=90, log=print):
                     + '; '.join('%s "%s" %s' % (j[1], j[2][:40], 'travada' if j[6] else 'minimizada' if j[5] else 'visível') for j in restos)[:400])
     w = garantir_wphd(log=log)
     win32gui.ShowWindow(w, win32con.SW_RESTORE)
-    try:
-        win32gui.SetForegroundWindow(w)
-    except Exception:
-        pass
+    # o SetForegroundWindow sozinho o Windows recusa com outro programa na frente (o Contábil recém-aberto)
+    proc.trazer_para_frente(w)
+    proc.tirar_outros_da_frente(w)
     time.sleep(.5)
     b = _botao(w, botao_nome)
     # o WPHD recém-aberto ainda desenha os botões (23/12/2026)
@@ -472,7 +477,11 @@ def garantir(prog, prazo=90, log=print):
             raise Falha('não achei o botão "' + botao_nome + '" no WPHD (aba Sistemas); os botões à mostra: '
                         + ', '.join(sorted({_texto(c).replace('&', '').strip() for c in vis}))[:300])
     log('PASSO: abrindo o ' + botao_nome + ' pelo WPHD')
-    _clicar_janela(b)
+    if not _clicar_janela(b):
+        proc.trazer_para_frente(w)
+        time.sleep(1)
+        if not _clicar_janela(b):
+            raise Falha('o WPHD não veio para a frente: tem outra janela por cima do botão ' + botao_nome + ', e não cliquei')
     limite = time.time() + prazo
     maximo = time.time() + CARREGANDO     # o Contábil levou mais de 90 s para mostrar a janela (23/12/2026): rodando, espera mais
     while time.time() < limite or (time.time() < maximo and rodando(exes)):
