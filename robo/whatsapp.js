@@ -44,7 +44,8 @@ let ARQUIVO_DO_RASTREIO = path.join(__dirname, 'whatsapp-rastreio.json');
 let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 /** a conversa do autoatendimento: número → ConversaDoAtendimento */
 // o dono do celular de teste (22/12/2026): só ele reinicia, e o que chega desse número é sempre dele ("chegar pra mim toda vez")
-const DONO_DO_TESTE = require('../packages/core/src/robos/robosDePc.json').find(r => r.maquina === W.MAQUINA_DO_TESTE).uid;
+const COM_ROBO_DE_PC = require('../packages/core/src/robos/robosDePc.json');
+const DONO_DO_TESTE = COM_ROBO_DE_PC.find(r => r.maquina === W.MAQUINA_DO_TESTE).uid;
 const ehODoTeste = numero => W.mesmoNumero(String(numero || ''), W.NUMERO_QUE_REINICIA);
 // com o Nadszap fechado para a equipe (22/12/2026, core quemVeONadszap), a conversa só vai para quem consegue abri-la
 let nadszapParaAEquipe = W.NADSZAP_PARA_A_EQUIPE;
@@ -1062,7 +1063,6 @@ async function atenderJuntando(r, agora) {
 /** quem já foi passado à equipe (sem cadastro, ou com o protocolo aberto): a Sona não fala mais, e o "digitando…" enganaria */
 function vaiFicarQuieta(r, agora) {
   const g = lerAtendimento(r.numero);
-  if (contatoDe(r.numero) && !(contatoDe(r.numero).empresas || []).length && !ehODoTeste(r.numero)) return true;
   return !!g && ((g.semCadastro === 'passou' && agora - Number(g.avisoEm || 0) < W.PERGUNTA_VALE_MS) || !!W.textoSoltoDoProtocolo(g, r.texto, agora, !!chaves.iaCuida));
 }
 async function juntarEAtender(r, agora) {
@@ -1355,9 +1355,14 @@ async function guardarDoGrupo(m) {
 async function atenderAcao(p) {
   if (p.acao === 'zerar') {   // 22/12/2026: o Reiniciar do teste do Vitor; nunca a conversa de um cliente, e só ele
     if (!st) throw naoLigado();
-    if (String(p.conversa) !== W.idDaConversa(W.NUMERO_QUE_REINICIA)) throw new Error('só a conversa do número de teste reinicia');
-    if (String(p.criadoPorUid || '') !== DONO_DO_TESTE) throw new Error('só o dono do teste reinicia');
-    await esquecerONumero(W.NUMERO_QUE_REINICIA, true);
+    // 23/12/2026 (o Gustavo: "coloca o botão de resetar a conversa pra mim"): também os números de teste a mais das chaves (no
+    // banco), para quem tem robô de PC (robosDePc.json); o celular do Vitor segue só dele
+    const doVitor = String(p.conversa) === W.idDaConversa(W.NUMERO_QUE_REINICIA);
+    const numero = doVitor ? W.NUMERO_QUE_REINICIA : chaves.numerosDeTeste.find(n => W.idDaConversa(n) === String(p.conversa));
+    if (!numero) throw new Error('só a conversa do número de teste reinicia');
+    const uid = String(p.criadoPorUid || '');
+    if (doVitor ? uid !== DONO_DO_TESTE : !COM_ROBO_DE_PC.some(x => x.uid === uid)) throw new Error('só o dono do teste reinicia');
+    await esquecerONumero(numero, true);
     return { status: 'concluido', concluidoEm: agoraIso() };
   }
   const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
@@ -2569,8 +2574,9 @@ async function atenderComAIa(p) {
  * Grupo, contato registrado pela equipe e conversa desligada: nada, como antes.
  */
 async function atenderSemCadastro(r, guardada, agora) {
-  // o contato que a equipe registrou (sem empresa ativa) ela já conhece: sem pergunta (menos o celular de teste, registrado com o nome do dono)
-  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero) || (contatoDe(r.numero) && !ehODoTeste(r.numero))) return;
+  // o contato que a equipe registrou sem empresa também recebe a pergunta (23/12/2026, o dono: "caso seja um contato sem empresa
+  // ela não deveria responder? e encaminhar para algum funcionário?"); antes a Sona ficava calada com ele
+  if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero)) return;
   const equipe = await equipeDoNads();
   const passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', sorteio: Math.random() });
   if (!passo) return;

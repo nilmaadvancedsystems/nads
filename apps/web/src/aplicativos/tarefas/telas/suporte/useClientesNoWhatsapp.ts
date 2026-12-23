@@ -352,9 +352,20 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   // o Reiniciar do teste do Vitor (22/12/2026): um clique apaga a conversa do celular dele e o próximo "oi" é o primeiro; sem
   // perguntar, como ele pediu. Fica no contato dele, que chega sempre para ele (robo/whatsapp.js, quemCuida)
   const [reiniciando, setReiniciando] = useState(false);
+  // 23/12/2026: também os números de teste das chaves (config/whatsapp, uma leitura), para quem tem robô de PC; o robô confere de novo
+  const meuPc = roboDePcDoUsuario()?.maquina || '';
+  const [numerosDeTeste, setNumerosDeTeste] = useState<string[]>([]);
+  useEffect(() => {
+    if (!meuPc || !disponivel) return;
+    let vivo = true;
+    repo.chaves().then(c => { if (vivo) setNumerosDeTeste(c.numerosDeTeste); }, () => { /* sem as chaves, só o botão não aparece */ });
+    return () => { vivo = false; };
+  }, [repo, meuPc, disponivel]);
+  const reiniciaEsta = !!aberta && !!meuPc && (robos.mesmoNumero(aberta.numero, robos.NUMERO_QUE_REINICIA) ? meuPc === robos.MAQUINA_DO_TESTE : numerosDeTeste.some(n => robos.idDaConversa(n) === aberta.id));
   async function reiniciarTeste() {
     if (reiniciando) return;
-    const id = robos.idDaConversa(robos.NUMERO_QUE_REINICIA);
+    const id = aberta?.id;
+    if (!id) return;
     setReiniciando(true);
     try {
       const r = await repo.agir(id, { acao: 'zerar' }, nome);
@@ -721,7 +732,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     /** só o admin apaga a conversa */
     podeExcluir: !!operador?.admin, excluir: (id = idAberta) => { void excluir(id); },
     /** só na conversa do celular de teste, e só para o dono dele (o Vitor) */
-    reiniciarTeste: aberta && robos.mesmoNumero(aberta.numero, robos.NUMERO_QUE_REINICIA) && roboDePcDoUsuario()?.maquina === robos.MAQUINA_DO_TESTE ? () => { void reiniciarTeste(); } : undefined, reiniciando,
+    reiniciarTeste: reiniciaEsta ? () => { void reiniciarTeste(); } : undefined, reiniciando,
     /** tira a espera sem responder */
     dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(naoConsegui('tirar')); },
     // o contato
