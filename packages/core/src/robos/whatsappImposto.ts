@@ -178,9 +178,9 @@ export function quemCuidaDoImposto(equipe: readonly PessoaDaEquipe[], destino: D
   return p ? { uids: [p.uid], setor: dela, nome: String(p.nome).trim(), sexo: String(p.sexo || '') } : { uids: [], setor: doSetor, nome: '', sexo: '' };
 }
 /** "Isso seria com o *Savio*, irei te encaminhar": o artigo e o "ele" vêm do cadastro; sem ele, só o nome */
-export function fraseDoEncaminho(destino: Destino, quem: { nome: string; sexo: string }, voz: Voz): string {
+export function fraseDoEncaminho(destino: Destino, quem: { nome: string; sexo: string }, voz: Voz, comoDizer?: readonly string[]): string {
   if (!quem.nome) return frase('atendimento', voz);
   const f = quem.sexo === 'feminino', m = quem.sexo === 'masculino';
-  const frases = FRASES_DO_IMPOSTO[destino === 'fiscal' ? 'cuida' : 'isso'].filter(x => f || m || !x.includes('{ela}'));
+  const frases = comoDizer || FRASES_DO_IMPOSTO[destino === 'fiscal' ? 'cuida' : 'isso'].filter(x => f || m || !x.includes('{ela}'));
   return dizer(voz, frases, { nome: (f ? 'a ' : m ? 'o ' : '') + '*' + quem.nome + '*', ela: f ? 'ela' : 'ele' });
 }

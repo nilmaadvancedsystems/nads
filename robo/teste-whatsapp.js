@@ -2664,6 +2664,26 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         verdade('encaminhado, a enquete não muda mais nada', m.length === 1 && m[0].includes(at().protocolo));
       }
       {
+        // falar sobre minha empresa (23/12/2026): sim ou não é por escrito, e quem não quer conversar não fica pendente com a equipe
+        const x = await monta(W.NUMERO_QUE_REINICIA), F = W.FRASES_DA_EMPRESA;
+        await x.toca(x.ultima(), 'Falar sobre minha empresa');
+        igual('a empresa: o que ele quer fazer', x.ultima().poll.values, ['Abrir uma empresa', 'Alterar minha empresa', 'Fechar minha empresa', 'Trocar de contador', 'Selecionei errado 😢']);
+        const enquetes = enquetesDe(x.sock).length;
+        let m = await x.toca(x.ultima(), 'Fechar minha empresa');
+        verdade('pergunta se já é cliente, por escrito', m.length === 2 && F.cliente.includes(m[1]) && enquetesDe(x.sock).length === enquetes);
+        igual('enquanto conversa, a equipe já espera', x.doc().espera, true);
+        m = await x.diz('não');
+        igual('não é cliente: oferece o horário', m[1], F.horario[0]);
+        m = await x.diz('não quero');
+        igual('não quis: explica e confirma', m, [F.soComHorario[0], F.certeza[0]]);
+        m = await x.diz('sim');
+        verdade('tem certeza: ela se despede', m.length === 1 && F.tchau.includes(m[0]));
+        igual('sem protocolo e fora da espera da equipe', [!!x.doc().atendimento, x.doc().espera, x.doc().esperaDe], [false, false, []]);
+        igual('o "obrigado" não recomeça nada', [await x.diz('obrigado'), x.doc().espera], [[], false]);
+        m = await x.diz('mudei de ideia');
+        igual('mudou de ideia: abre o atendimento', [W.lerAtendimento(x.doc().atendimento).pedido[0], /número do seu atendimento/.test(m.slice(-1)[0])], ['Quer marcar um horário para fechar a empresa, ainda não é cliente', true]);
+      }
+      {
         const x = await monta(W.NUMERO_QUE_REINICIA), ANO = new Date().getFullYear(), at = () => W.lerAtendimento(x.doc().atendimento);
         let m = await x.toca(x.ultima(), 'Balancete, balanço e DRE');
         const praQue = x.ultima();

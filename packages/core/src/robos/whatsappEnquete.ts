@@ -9,8 +9,8 @@ import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 export const SELECIONEI_ERRADO = 'Selecionei errado 😢';
 
 export interface OpcaoDaEnquete { rotulo: string; digita: string }
-/** 'assunto' e 'pessoa' = as de quem não tem cadastro (whatsappSemCadastro.ts); 'documento' e 'finalidade', as do balancete (whatsappDocumento.ts); 'ajuda', 'imposto' e 'duvida', as dos impostos (whatsappImposto.ts); 'espera' = aguardar mais 5 minutos (whatsappEsperaDoAceite.ts) */
-export type TipoDaEnquete = 'menu' | 'nota' | 'assunto' | 'pessoa' | 'documento' | 'finalidade' | 'ajuda' | 'imposto' | 'duvida' | 'espera';
+/** 'assunto' e 'pessoa' = as de quem não tem cadastro (whatsappSemCadastro.ts); 'documento' e 'finalidade', as do balancete (whatsappDocumento.ts); 'ajuda', 'imposto' e 'duvida', as dos impostos (whatsappImposto.ts); 'empresa', 'porte' e 'contador', as da empresa (whatsappEmpresa.ts); 'espera' = aguardar mais 5 minutos (whatsappEsperaDoAceite.ts) */
+export type TipoDaEnquete = 'menu' | 'nota' | 'assunto' | 'pessoa' | 'documento' | 'finalidade' | 'ajuda' | 'imposto' | 'duvida' | 'empresa' | 'porte' | 'contador' | 'espera';
 export interface EnqueteDoRobo { tipo: TipoDaEnquete; pergunta: string; opcoes: OpcaoDaEnquete[] }
 /** o que o robô guarda de cada enquete mandada (no arquivo local, por ENQUETE_VALE_MS): o segredo decifra o voto */
 export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; }

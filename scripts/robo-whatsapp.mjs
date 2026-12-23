@@ -36,6 +36,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappDocumento.ts') + ';',
   // as perguntas de guias e impostos (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappImposto.ts') + ';',
+  // as perguntas de "Falar sobre minha empresa" (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEmpresa.ts') + ';',
   // o jeito de falar da Sona: não repetir palavra, vírgula e ponto (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappJeitoDaSona.ts') + ';',
   // a emoção do cliente: com raiva ou reclamando, vai logo a uma pessoa (23/12/2026)

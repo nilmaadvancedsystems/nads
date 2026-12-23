@@ -12,6 +12,7 @@ import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
 import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
 import { lerPeriodo } from './whatsappPeriodo';
 import { impostoEscolhido, passoDoImposto, repetirOImposto, resumoDoImposto, voltarNoImposto, type Destino, type Imposto } from './whatsappImposto';
+import { empresaEscolhida, passoDaEmpresa, repetirAEmpresa, resumoDaEmpresa, voltarNaEmpresa, type Empresa } from './whatsappEmpresa';
 
 /**
  * Liberado para todos em 23/12/2026 ("pode liberar"). Desligado, só o celular de teste do Vitor passa por aqui (robo/whatsapp.js) e
@@ -30,7 +31,7 @@ const FINALIDADES: readonly { rotulo: string; para: string; pedido: string; dita
   { rotulo: 'Preciso para uma licitação', para: 'a licitação', pedido: 'Precisa {do} para uma licitação', dita: /\blicitac(ao|oes)\b|\bpregao\b/ },
 ];
 
-export type EtapaDoDetalhe = 'documento' | 'finalidade' | 'periodo' | 'confirma' | 'corrige' | 'feito' | 'ajuda' | 'imposto' | 'duvida' | 'outro';
+export type EtapaDoDetalhe = 'documento' | 'finalidade' | 'periodo' | 'confirma' | 'corrige' | 'feito' | 'ajuda' | 'imposto' | 'duvida' | 'outro' | 'empresa' | 'porte' | 'contador' | 'cliente' | 'horario' | 'certeza' | 'interesse';
 export interface Detalhe {
   etapa: EtapaDoDetalhe;
   docs?: Documento[];
@@ -44,8 +45,10 @@ export interface Detalhe {
   tentou?: boolean;
   /** o assunto é guias e impostos (whatsappImposto.ts), e não um documento */
   imposto?: Imposto;
+  /** o assunto é a empresa dele (whatsappEmpresa.ts) */
+  empresa?: Empresa;
 }
-export interface PassoDoDetalhe { detalhe: Detalhe; responder: string; depois?: string; enquete?: EnqueteDoRobo; /** acabou, e é com esta pessoa: não se pergunta com quem ele quer falar */ encaminhar?: Destino }
+export interface PassoDoDetalhe { detalhe: Detalhe; responder: string; depois?: string; enquete?: EnqueteDoRobo; /** acabou, e é com esta pessoa: não se pergunta com quem ele quer falar */ encaminhar?: Destino; /** as frases com {nome}, no lugar das do destino */ comoDizer?: readonly string[]; /** acabou sem ninguém: ela já se despediu */ encerrar?: boolean }
 
 // ---------- as frases (sorteadas; "o que puder variar, para ficar mais humano e feminino possível, melhor") ----------
 export const FRASES_DO_DETALHE = {
@@ -109,6 +112,7 @@ const trocasDe = (d: Detalhe): Record<string, string> => ({ o: comArtigo(d.docs!
  */
 export const resumoDoDetalhe = (d: Detalhe | null | undefined): string => {
   if (d?.imposto) return resumoDoImposto(d.imposto);
+  if (d?.empresa) return resumoDaEmpresa(d.empresa);
   if (!d?.docs?.length) return '';
   const periodo = d.periodo ? ' ' + d.periodo : '', para = pedeFinalidade(d) && d.finalidade ? d.finalidade : '';
   const frase = FINALIDADES.find(f => f.para === para)?.pedido || 'Precisa {do}' + (para ? ' para ' + para : '');
@@ -127,11 +131,11 @@ function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): Passo
 }
 /** A pergunta que está no ar, outra vez, sem mudar o que ele já respondeu (o cliente que clica em tudo, 23/12/2026). */
 export const repetirAPergunta = (d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe =>
-  (d.imposto ? repetirOImposto(d, responder, voz) : d.etapa === 'corrige' ? { detalhe: d, responder, depois: frase('corrige', voz) } : seguinte(d, responder, agora, voz));
+  (d.imposto ? repetirOImposto(d, responder, voz) : d.empresa ? repetirAEmpresa(d, responder, voz) : d.etapa === 'corrige' ? { detalhe: d, responder, depois: frase('corrige', voz) } : seguinte(d, responder, agora, voz));
 /** o que ele escolheu por último, para a Sona voltar a falar disso: "balanço e balancete para a auditoria" */
-export const oQueEscolheu = (d: Detalhe | null | undefined): string => (d?.imposto ? impostoEscolhido(d.imposto) : d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? ' para ' + d.finalidade : '') : '');
+export const oQueEscolheu = (d: Detalhe | null | undefined): string => (d?.imposto ? impostoEscolhido(d.imposto) : d?.empresa ? empresaEscolhida(d.empresa) : d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? ' para ' + d.finalidade : '') : '');
 /** "Errei", já depois da finalidade: a pergunta dela outra vez, com outras palavras; null = não há finalidade, volta ao menu. */
-export const voltarAFinalidade = (d: Detalhe, responder: string, voz: Voz): PassoDoDetalhe | null => (d.imposto ? voltarNoImposto(d, responder, voz) : !pedeFinalidade(d) ? null
+export const voltarAFinalidade = (d: Detalhe, responder: string, voz: Voz): PassoDoDetalhe | null => (d.imposto ? voltarNoImposto(d, responder, voz) : d.empresa ? voltarNaEmpresa(d, responder, voz) : !pedeFinalidade(d) ? null
   : { detalhe: { etapa: 'finalidade', docs: d.docs, ...(d.doMenu ? { doMenu: true } : {}) }, responder, enquete: enquete('finalidade', frase('finalidadeDeNovo', voz), FINALIDADES.map(f => f.rotulo), !!d.doMenu) });
 /** O começo: o que ele já disse (se disse) não se pergunta de novo. `doMenu` = tocou no menu, e `texto` é a opção. */
 export const comecarODetalhe = (responder: string, texto: string, agora: number, voz: Voz = vozDaSona(), doMenu = false): PassoDoDetalhe => {
@@ -151,6 +155,7 @@ const SEM_SABER = /\b(nao (sei|lembro|tenho certeza)|tanto faz|qualquer|voce que
  */
 export function passoDoDetalhe(d: Detalhe, texto: string, agora: number, { voto, voz = vozDaSona() }: { voto?: TipoDaEnquete; voz?: Voz } = {}): PassoDoDetalhe | null | 'outro' {
   if (d.imposto) return passoDoImposto(d, texto, voz, voto);
+  if (d.empresa) return passoDaEmpresa(d, texto, voz, voto);
   if (voto && voto !== 'documento' && voto !== 'finalidade') return null;   // uma enquete velha, de outro assunto
   if (voto === 'documento') {
     const docs = documentosDitos(texto);

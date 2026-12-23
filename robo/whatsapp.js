@@ -3029,7 +3029,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // as perguntas do balancete (23/12/2026): para todos; com a chave do core desligada, só no celular de teste do Vitor
   const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(r.numero);
   let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
-    votoDoDetalhe: ['documento', 'finalidade', ...W.ENQUETES_DO_IMPOSTO].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
+    votoDoDetalhe: W.ENQUETES_DO_DETALHE.includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
   if (!passo) return;
   // falta a pessoa (23/12/2026): a enquete com os nomes do setor; com uma pessoa só, não há o que escolher e vai direto a ela
   // só os nomes de quem está no escritório (23/12/2026)
@@ -3086,6 +3086,8 @@ async function atenderSemCadastro(r, guardada, agora) {
   // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
   if (passo.alvo && uids.length && doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   else if (passo.bloqueou) delete conversa.pessoa;
+  // ela se despediu, sem ninguém para chamar (23/12/2026): a conversa não fica pendente com a equipe
+  if (passo.encerrou) await mudarConversa(id, () => W.espera([]));
   const enquete = passo.enquete || (passo.escolher ? daPessoa : null);
   const doProtocolo = p && !passo.bloqueou && (p.novo || !passo.urgente) ? W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) : '';
   if (p) conversa.chamei = { protocolo: p.atendimento.protocolo, nome: passo.alvo.nome || '' };
@@ -3101,7 +3103,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   if (doProtocolo) await enviar(r.numero, { text: doProtocolo }, true, { seguida: true });
   // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
   if (enquete && !await mandarEnquete(r.numero, enquete)) await enviar(r.numero, { text: enquete.tipo === 'assunto' ? enquete.pergunta : W.perguntaEmTexto(enquete) }, true);
-  st.log('whatsapp: número sem cadastro -', passo.urgente ? 'emoção: ' + passo.urgente + ', passei para ' + (uids.length || 'a equipe') : passo.guardar.semCadastro === 'cumprimentou' ? 'cumprimentei e espero a resposta' : !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
+  st.log('whatsapp: número sem cadastro -', passo.urgente ? 'emoção: ' + passo.urgente + ', passei para ' + (uids.length || 'a equipe') : passo.encerrou ? 'me despedi' : passo.guardar.semCadastro === 'cumprimentou' ? 'cumprimentei e espero a resposta' : !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
