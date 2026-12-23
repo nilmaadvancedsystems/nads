@@ -115,7 +115,8 @@ def _clicar_janela(c):
     x0, y0, x1, y1 = win32gui.GetWindowRect(c)
     x, y = (x0 + x1) // 2, (y0 + y1) // 2
     ali = win32gui.WindowFromPoint((x, y))
-    if not ali or proc.pid_da_janela(ali) != proc.pid_da_janela(c):
+    # a janela de cima tem de ser a mesma (não só o programa: o Guia atrás da principal do Fiscal é do mesmo programa)
+    if not ali or win32gui.GetAncestor(ali, 2) != win32gui.GetAncestor(c, 2):     # GA_ROOT
         return False
     mouse.click(coords=(x, y))
     return True
@@ -129,6 +130,18 @@ def _botao(h, texto):
     return None
 
 
+def _subir(h):
+    """Põe a janela por cima das outras, também das do mesmo programa."""
+    proc.trazer_para_frente(h)
+    try:
+        sem_mexer = win32con.SWP_NOMOVE | win32con.SWP_NOSIZE
+        win32gui.SetWindowPos(h, win32con.HWND_TOP, 0, 0, 0, 0, sem_mexer)
+        time.sleep(.3)
+    except Exception:
+        return False
+    return True
+
+
 def _guia_ver_depois():
     """A janela "Guia" que o Alterdata mostra ao abrir um programa: "Ver depois" (o caminho gravado)."""
     for h in _topo():
@@ -137,7 +150,7 @@ def _guia_ver_depois():
             if not b:
                 continue
             # o Guia pode ficar atrás da janela do programa (o Fiscal, 23/12/2026): vem para a frente antes do clique
-            if _clicar_janela(b) or (proc.trazer_para_frente(h) and _clicar_janela(b)):
+            if _clicar_janela(b) or (_subir(h) and _clicar_janela(b)):
                 time.sleep(.6)
                 return True
     return False

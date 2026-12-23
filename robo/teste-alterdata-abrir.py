@@ -100,7 +100,7 @@ cliques, por_cima = [], {'pid': 5}
 a.mouse = types.SimpleNamespace(click=lambda coords: cliques.append(coords))
 a.win32gui.GetWindowRect = lambda c: (0, 0, 20, 10)
 a.win32gui.WindowFromPoint = lambda p: 99
-a.proc.pid_da_janela = lambda h: por_cima['pid'] if h == 99 else 5
+a.win32gui.GetAncestor = lambda h, q: por_cima['pid'] if h == 99 else 5
 a.proc.trazer_para_frente = lambda h: True
 a.proc.tirar_outros_da_frente = lambda h, log=None: 0
 a.login_do = lambda c: None
