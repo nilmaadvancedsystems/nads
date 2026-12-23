@@ -3029,7 +3029,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // as perguntas do balancete (23/12/2026): para todos; com a chave do core desligada, só no celular de teste do Vitor
   const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(r.numero);
   let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
-    votoDoDetalhe: ['documento', 'finalidade'].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
+    votoDoDetalhe: ['documento', 'finalidade', ...W.ENQUETES_DO_IMPOSTO].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
   if (!passo) return;
   // falta a pessoa (23/12/2026): a enquete com os nomes do setor; com uma pessoa só, não há o que escolher e vai direto a ela
   // só os nomes de quem está no escritório (23/12/2026)
@@ -3058,12 +3058,12 @@ async function atenderSemCadastro(r, guardada, agora) {
     const atual = W.lerAtendimento(guardado.atendimento);
     const nome = String(guardado.nome || guardado.empresa || '') || R.numeroFormatado(r.numero);
     // quem ele escolheu vai anotado só quando chega a outra pessoa: com o Nadszap fechado, quem recebe pode ser o diretor do setor
-    const pedido = [passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) : '', passo.bloqueou ? CLICOU_DEMAIS : '', W.pedidoDeQuemNaoTemCadastro(passo.guardar), passo.alvo.nome && !uids.some(u => passo.alvo.uids.includes(u)) ? 'Pediu para falar com ' + passo.alvo.nome : ''].filter(Boolean);
+    const pedido = [passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) : '', passo.bloqueou ? CLICOU_DEMAIS : '', W.pedidoDeQuemNaoTemCadastro(passo.guardar), passo.alvo.nome && !uids.some(u => passo.alvo.uids.includes(u)) ? (passo.indicou ? 'O assunto é com ' : 'Pediu para falar com ') + passo.alvo.nome : ''].filter(Boolean);
     // insistiu nas enquetes: o que já está aberto passa a todos do assunto
     if (passo.bloqueou && atual && atual.status === 'aberto' && !atual.aceitoPor && atual.setor === setor) {
       if (!await chamarOSetorTodo(id, r.numero, atual, CLICOU_DEMAIS)) await chamarDeNovo(id, atual);
       p = { atendimento: atual, novo: false };
-    } else p = await abrirAtendimento({ codigo: '', nome }, r, { setor, pessoas: uids, motivo: (passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) + '. ' : '') + 'sem empresa no cadastro' + (passo.alvo.nome ? ', quer falar com ' + passo.alvo.nome : ''), pedido, disse: passo.guardar.disse || '', nome: passo.alvo.nome || '' })
+    } else p = await abrirAtendimento({ codigo: '', nome }, r, { setor, pessoas: uids, motivo: (passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) + '. ' : '') + 'sem empresa no cadastro' + (passo.alvo.nome ? (passo.indicou ? ', o assunto é com ' : ', quer falar com ') + passo.alvo.nome : ''), pedido, disse: passo.guardar.disse || '', nome: passo.alvo.nome || '' })
       .catch(err => { st.log('whatsapp: não abri o protocolo do número sem cadastro -', err.message); return null; });
   }
   if (!passo.responder) passo = Object.assign({}, passo, { responder: W.agradecimento(passo.alvo.nome, W.vozDaSona(Math.random(), guardada && guardada.ditas), agora) });

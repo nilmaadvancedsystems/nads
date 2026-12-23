@@ -13,7 +13,7 @@ export function setorQueResponde(origem: unknown): SetorQueResponde {
   return origem === 'lote-fiscal' || origem === 'avisoGuias' ? 'fiscal' : 'contabil';
 }
 
-export interface PessoaDaEquipe { uid: string; nome?: unknown; departamento?: unknown; roles?: unknown; nivel?: unknown; ativo?: unknown }
+export interface PessoaDaEquipe { uid: string; nome?: unknown; departamento?: unknown; roles?: unknown; nivel?: unknown; ativo?: unknown; sexo?: unknown }
 
 const chave = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 const SETORES: readonly SetorQueResponde[] = ['dp', 'fiscal', 'contabil'];

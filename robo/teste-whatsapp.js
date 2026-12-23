@@ -2573,7 +2573,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(votar(e, ['Outro assunto']));
       await pausa();
       igual('depois do voto também: o robô fica online e digita cada mensagem escrita', [x.sock.presencas[0], x.sock.presencas.filter(q => q.startsWith('composing')).length], ['available@', 3]);
-      await Z.receber(votar(e, ['Guias e impostos']));
+      await Z.receber(votar(e, ['Notas fiscais']));
       await pausa();
       const ANO1 = new Date().getFullYear() + '-000001';
       const obrigada = nome => f => W.FRASES_DO_AGRADECIMENTO.concat(W.FRASES_DO_AGRADECIMENTO_DEPOIS).some(x => x.replace('{nome}', nome) === f);
@@ -2581,7 +2581,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const at = () => W.lerAtendimento(doc().atendimento);
       const daPessoa = () => enquetesDe(x.sock).filter(q => W.PERGUNTAS_DA_PESSOA.includes(q.poll.name)).pop();
       igual('o toque: "Outro assunto" pede para contar', x.sock.mandadas.slice(2, 4).map(m => [m.text, m.comNome]), [['Claro! 😊', false], ['Me conta em poucas palavras o que você precisa?', false]]);
-      verdade('o reforço repete o assunto escolhido, numa das 17 frases', W.FRASES_DO_REFORCO.some(f => f.replace('{assunto}', 'guias e impostos') === x.sock.mandadas[4].text));
+      verdade('o reforço repete o assunto escolhido, numa das 17 frases', W.FRASES_DO_REFORCO.some(f => f.replace('{assunto}', 'notas fiscais') === x.sock.mandadas[4].text));
       igual('em seguida, a enquete com as pessoas do setor; o setor já espera e ainda não há protocolo', [x.sock.mandadas.length, daPessoa() && daPessoa().poll.values, espera(), !!doc().atendimento], [6, ['Fabi', 'Gil', 'Sem preferência', 'Selecionei errado 😢'], ['uf', 'ug'], false]);
       let n = x.sock.mandadas.length;
       const primeira = daPessoa();
@@ -2589,7 +2589,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pausa();
       verdade('tocou no nome: agradece com ele', obrigada('*Gil*')(x.sock.mandadas[n].text));
       igual('e o protocolo sai em outra mensagem, sem o setor; o atendimento é da pessoa, com o assunto e o nome anotados', [x.sock.mandadas.slice(n + 1).map(m => m.text), at().responsaveis, at().pedido, espera()],
-        [['Se perguntarem o número do seu atendimento, é *' + ANO1 + '*.'], ['ug'], ['Quer falar de guias e impostos'], ['ug']]);
+        [['Se perguntarem o número do seu atendimento, é *' + ANO1 + '*.'], ['ug'], ['Quer falar de notas fiscais'], ['ug']]);
       n = x.sock.mandadas.length;
       await Z.receber(votar(primeira, ['Fabi']));
       await pausa();
@@ -2628,6 +2628,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         for (const k of [...x.db._docs.keys()]) if (k.startsWith('clientes/') || k.startsWith('empresas/')) x.db._docs.delete(k);
         x.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff'] });
         x.db._docs.set('usuarios/uc', { nome: 'Clara', departamento: 'contabil', nivel: 'junior', ativo: true, roles: ['staff'], sexo: 'feminino' });
+        x.db._docs.set('usuarios/udp', { nome: 'Dora', departamento: 'dp', nivel: 'diretor', ativo: true, roles: ['staff'], sexo: 'feminino' });
         const y = Object.assign(x, {
           ultima: () => enquetesDe(x.sock).pop(), doc: () => x.db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)),
           diz: async t => { const n = x.sock.mandadas.length; await Z.receber(texto(N, t)); await pausa(); return x.sock.mandadas.slice(n).map(m => m.text); },
@@ -2647,6 +2648,20 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         verdade('os extratos vão direto para a escolha da pessoa, a primeira enquete depois do menu', eUma(W.FRASES_DO_REFORCO, { assunto: 'extratos e comprovantes' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência,Selecionei errado 😢');
         await x.toca(x.ultima(), 'Vitor');
         igual('e quem atende lê que são os extratos', W.lerAtendimento(x.doc().atendimento).pedido, ['Quer falar de extratos e comprovantes']);
+      }
+      {
+        // guias e impostos (23/12/2026, o fluxo do Vitor): as perguntas e, no fim, a Sona já diz com quem é e passa
+        const x = await monta(W.NUMERO_QUE_REINICIA), at = () => W.lerAtendimento(x.doc().atendimento);
+        let m = await x.toca(x.ultima(), 'Guias e impostos');
+        verdade('guias e impostos: repete o assunto e pergunta como ajudar', eUma(W.FRASES_DO_REFORCO, { assunto: 'guias e impostos' }, m[0]) && x.ultima().poll.name === 'Como podemos te ajudar?' && x.ultima().poll.values.join() === 'Esqueci de pagar,Quero tirar uma dúvida,Selecionei errado 😢');
+        await x.toca(x.ultima(), 'Quero tirar uma dúvida');
+        const qual = x.ultima();
+        igual('qual dos impostos, sem protocolo ainda', [qual.poll.name, qual.poll.values.length, !!x.doc().atendimento], ['Qual dos impostos abaixo?', 7, false]);
+        m = await x.toca(qual, 'FGTS');
+        verdade('FGTS: diz com quem é e encaminha, sem perguntar a pessoa, e o protocolo vai separado', /a \*Dora\*.*encaminhar/.test(m[0]) && /número do seu atendimento/.test(m.slice(-1)[0]) && m.length === (W.foraDoHorario(Date.now()) ? 3 : 2));
+        igual('quem atende lê o pedido', [at().pedido, at().setor], [['Tem uma dúvida sobre o FGTS', 'O assunto é com Dora'], 'dp']);
+        m = await x.toca(qual, 'ICMS');
+        verdade('encaminhado, a enquete não muda mais nada', m.length === 1 && m[0].includes(at().protocolo));
       }
       {
         const x = await monta(W.NUMERO_QUE_REINICIA), ANO = new Date().getFullYear(), at = () => W.lerAtendimento(x.doc().atendimento);
