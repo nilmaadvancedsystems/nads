@@ -4867,6 +4867,85 @@ function comQuemDoPedido(p, equipe) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappEnquete.ts
+const SELECIONEI_ERRADO = "Selecionei errado 😢";
+const ENQUETE_VALE_MS = 2592e5;
+const TROCAS = [
+	["*Escolha uma opção* e responda só com o número:", "*Toque numa opção* na enquete abaixo 👇"],
+	["Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:", "Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo 👇"],
+	["Responda só com o número.", "Toque na enquete abaixo 👇"]
+];
+const LINHA_DA_OPCAO = /^(?:(\d)️?⃣|(\d{2,}) –) (.+)$/u;
+function enqueteDoTexto(texto) {
+	const troca = TROCAS.filter(([de]) => texto.includes(de));
+	if (!troca.length) return null;
+	const opcoes = [];
+	for (const linha of texto.split("\n")) {
+		const m = LINHA_DA_OPCAO.exec(linha.trim());
+		if (!m) continue;
+		const rotulo = ((m[1] ? m[1] + "️⃣ " : "") + m[3]).replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+		if (rotulo) opcoes.push({
+			rotulo,
+			digita: m[1] ?? m[2]
+		});
+	}
+	if (opcoes.length < 2 || opcoes.length > 12 || new Set(opcoes.map((o) => o.rotulo)).size !== opcoes.length) return null;
+	const empresa = texto.includes("mais de uma empresa");
+	const linhas = troca.reduce((t, [de, para]) => t.split(de).join(para), texto).split("\n").filter((l) => !LINHA_DA_OPCAO.test(l.trim()));
+	const i = empresa ? -1 : linhas.findIndex((l) => l.includes("Você está no atendimento de"));
+	const cumprimento = i < 0 ? "" : linhas[i].replace(/[*_~]/g, "").trim();
+	if (i >= 0) linhas.splice(i, 1);
+	return {
+		texto: linhas.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+		enquete: {
+			tipo: "menu",
+			pergunta: empresa ? "Qual empresa?" : ((cumprimento ? cumprimento + "\n\n" : "") + "O que você precisa?").slice(0, 255),
+			opcoes
+		}
+	};
+}
+const ENQUETE_DA_NOTA = {
+	tipo: "nota",
+	pergunta: "Que nota você dá para o atendimento?",
+	opcoes: [
+		["5", "Ótimo"],
+		["4", "Bom"],
+		["3", "Regular"],
+		["2", "Ruim"],
+		["1", "Péssimo"]
+	].map(([n, r]) => ({
+		rotulo: n + " - " + r,
+		digita: n
+	}))
+};
+const especialDaEnquete = (e) => ({
+	tipo: "enquete",
+	pergunta: e.pergunta,
+	opcoes: e.opcoes.map((o) => o.rotulo),
+	varias: false
+});
+const conteudoDaEnquete = (e, segredo) => ({ poll: {
+	name: e.pergunta,
+	values: e.opcoes.map((o) => o.rotulo),
+	selectableCount: 1,
+	messageSecret: segredo
+} });
+function opcaoVotada(opcoes, escolhidas, hash) {
+	const ultima = escolhidas[escolhidas.length - 1];
+	return ultima ? opcoes.find((o) => hash(o.rotulo) === ultima) ?? null : null;
+}
+const textoDoVoto = (rotulo) => "📊 Votou: " + rotulo;
+const textoDaEscolha = (rotulo) => "✅ Você escolheu: *" + rotulo + "*";
+function enquetesQueValem(guardadas, agora) {
+	return Object.fromEntries(Object.entries(guardadas || {}).filter(([, e]) => e && agora - Number(e.em) < 2592e5));
+}
+function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
+	const e = guardadas[id];
+	if (!e || agora - e.em >= 2592e5 || !mesmo(e.numero, numero)) return null;
+	return Object.values(guardadas).some((o) => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero)) ? null : e;
+}
+
+//#endregion
 //#region packages/core/src/robos/whatsappPeriodo.ts
 const COMECOS = [
 	"jan",
@@ -5174,11 +5253,17 @@ const FRASES_DO_DETALHE = {
 		"Não se preocupe, vou te ajudar com {isso}.",
 		"Combinado, vamos te ajudar com {isso}. 😊"
 	],
+	documentoDeNovo: [
+		"E qual deles seria o certo?",
+		"Pode escolher de novo, qual deles você precisa?",
+		"Vamos lá, qual desses você queria?"
+	],
+	finalidadeDeNovo: ["E para que você vai usar?", "Me conta de novo, para que seria?"],
 	periodo: [
-		"E para qual período seria?",
-		"Para qual período você precisa?",
-		"Me conta, para qual período?",
-		"E seria para qual período?"
+		"De qual período você quer {o}?",
+		"E você quer {o} de qual período?",
+		"Me conta, você quer {o} de qual período?",
+		"Me diz, de qual período você quer {o}?"
 	],
 	li: [
 		"Anotei aqui, obrigada.",
@@ -5275,7 +5360,7 @@ const resumoDoDetalhe = (d) => {
 const enquete = (tipo, pergunta, opcoes) => ({
 	tipo,
 	pergunta: pergunta.slice(0, 255),
-	opcoes: opcoes.map((rotulo) => ({
+	opcoes: [...opcoes, SELECIONEI_ERRADO].map((rotulo) => ({
 		rotulo,
 		digita: rotulo
 	}))
@@ -5310,7 +5395,7 @@ function seguinte(d, responder, agora, voz) {
 			etapa: "periodo"
 		},
 		responder,
-		depois: frase("periodo", voz)
+		depois: frase("periodo", voz, { o: comArtigo(d.docs, false) })
 	};
 	return {
 		detalhe: {
@@ -5321,6 +5406,18 @@ function seguinte(d, responder, agora, voz) {
 		depois: frase("confirma", voz, trocasDe(d))
 	};
 }
+const voltarNoDetalhe = (d, para, responder, voz) => para === "documento" ? {
+	detalhe: { etapa: "documento" },
+	responder,
+	enquete: enquete("documento", frase("documentoDeNovo", voz), OPCOES_DO_DOCUMENTO)
+} : {
+	detalhe: {
+		etapa: "finalidade",
+		docs: d.docs
+	},
+	responder,
+	enquete: enquete("finalidade", frase("finalidadeDeNovo", voz), FINALIDADES.map((f) => f.rotulo))
+};
 const comecarODetalhe = (responder, texto, agora, voz = vozDaSona()) => seguinte(juntar({ etapa: "documento" }, texto, agora) || { etapa: "documento" }, responder, agora, voz);
 const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;
 const NAO_DITO = /^(n+a*o+|n|errado|(es)?ta errado|incorreto|negativo|nada disso)\b/;
@@ -5499,6 +5596,24 @@ const PERGUNTAS_DO_ASSUNTO = [
 	"Qual desses assuntos você gostaria de tratar?",
 	"Com qual assunto posso te ajudar?"
 ];
+const FRASES_DO_ENGANO = [
+	"Imagina, acontece com todo mundo. 😊",
+	"Não se preocupe, a gente volta rapidinho.",
+	"Sem problema nenhum, vamos escolher de novo. 😊",
+	"Ah, isso acontece, eu te ajudo a voltar.",
+	"Fica em paz, é fácil de arrumar. 😊",
+	"Que nada, voltei aqui para você escolher de novo.",
+	"Tudo bem, acontece mesmo, vamos de novo. 😊",
+	"Pode ficar sem pressa, já voltei a pergunta para você."
+];
+const PERGUNTAS_DE_VOLTA = [
+	"E qual seria a opção certa?",
+	"Me diz, o que você queria escolher?",
+	"Qual dessas opções você queria?",
+	"Então me conta, do que você precisa?",
+	"Pode escolher de novo, qual delas seria?",
+	"Vamos lá, qual dessas é a certa?"
+];
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
 const ola = (agora) => saudacaoDoAtendimento(agora) + ", tudo bem?";
 const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e extratos";
@@ -5598,13 +5713,17 @@ const PERGUNTAS_DA_PESSOA = [
 	"Quer falar com alguém em especial?"
 ];
 const SEM_PREFERENCIA = "Sem preferência";
-const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 1);
+const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 2);
 function enqueteDaPessoa(equipe, setor, sorteio = 0) {
 	const nomes = nomesDoSetor(equipe, setor);
 	return nomes.length < 2 ? null : {
 		tipo: "pessoa",
 		pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))],
-		opcoes: [...nomes, SEM_PREFERENCIA].map((rotulo) => ({
+		opcoes: [
+			...nomes,
+			SEM_PREFERENCIA,
+			SELECIONEI_ERRADO
+		].map((rotulo) => ({
 			rotulo,
 			digita: rotulo
 		}))
@@ -5630,6 +5749,7 @@ const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.a
 const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
 const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
 const simples = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
 function escolheuAPessoa(equipe, setor, nome, agora, { assunto = "", disse, detalhe, sorteio = 0, ditas } = {}) {
 	const uids = nome ? equipe.filter((p) => p.ativo !== false && p.departamento === setor && String(p.nome || "").trim() === nome).map((p) => p.uid).slice(0, 1) : [];
 	return {
@@ -5713,6 +5833,48 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		};
 	}
 	if (pediuOMenu(texto)) return perguntar();
+	const tocouErrado = (!!votoDaPessoa || !!votoDoDetalhe) && texto.trim() === "Selecionei errado 😢";
+	if (tocouErrado || !voto && !votoDaPessoa && !votoDoDetalhe && vale && g.semCadastro !== "passou" && g.semCadastro !== "cumprimentou" && (texto.trim() === "Selecionei errado 😢" || ERROU_AO_ESCOLHER.test(simples(texto)))) {
+		const engano = dizer(voz, FRASES_DO_ENGANO);
+		const comDetalhe = !!g.detalhe && !!g.setor && (g.semCadastro === "detalhando" || g.semCadastro === "escolhendo");
+		const etapa = g.detalhe?.etapa;
+		const onde = votoDaPessoa ? "pessoa" : votoDoDetalhe || (g.semCadastro === "escolhendo" ? "pessoa" : g.semCadastro !== "detalhando" ? "assunto" : etapa === "documento" || etapa === "finalidade" ? etapa : "periodo");
+		if (onde === "pessoa" && g.semCadastro === "passou") return g.setor && trocouAPessoa(g, "Selecionei errado 😢") ? {
+			responder: engano,
+			escolher: g.setor,
+			alvo: null,
+			guardar: guardar("escolhendo", {
+				assunto: g.assunto || "",
+				setor: g.setor,
+				disse: g.disse,
+				detalhe: g.detalhe
+			})
+		} : null;
+		if (tocouErrado && (onde === "pessoa" ? g.semCadastro !== "escolhendo" : !comDetalhe)) return null;
+		if (comDetalhe && onde !== "documento" && onde !== "assunto") {
+			const p = voltarNoDetalhe(g.detalhe, !tocouErrado && etapa === "periodo" ? "finalidade" : "documento", engano, voz);
+			return {
+				responder: p.responder,
+				enquete: p.enquete,
+				alvo: null,
+				guardar: guardar("detalhando", {
+					assunto: g.assunto || "",
+					setor: g.setor,
+					disse: g.disse,
+					detalhe: p.detalhe
+				})
+			};
+		}
+		return {
+			responder: engano,
+			enquete: {
+				...ENQUETE_DO_ASSUNTO,
+				pergunta: dizer(voz, PERGUNTAS_DE_VOLTA)
+			},
+			alvo: null,
+			guardar: guardar("perguntou", { disse: g.disse })
+		};
+	}
 	if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
 		if (g.semCadastro === "passou" && !trocouAPessoa(g, votoDaPessoa)) return null;
 		return escolheuAPessoa(equipe, g.setor, votoDaPessoa === "Sem preferência" ? "" : votoDaPessoa, agora, {
@@ -5897,84 +6059,6 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	};
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
-
-//#endregion
-//#region packages/core/src/robos/whatsappEnquete.ts
-const ENQUETE_VALE_MS = 2592e5;
-const TROCAS = [
-	["*Escolha uma opção* e responda só com o número:", "*Toque numa opção* na enquete abaixo 👇"],
-	["Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:", "Desculpe, não entendi. 🙂 Toque numa opção da enquete abaixo 👇"],
-	["Responda só com o número.", "Toque na enquete abaixo 👇"]
-];
-const LINHA_DA_OPCAO = /^(?:(\d)️?⃣|(\d{2,}) –) (.+)$/u;
-function enqueteDoTexto(texto) {
-	const troca = TROCAS.filter(([de]) => texto.includes(de));
-	if (!troca.length) return null;
-	const opcoes = [];
-	for (const linha of texto.split("\n")) {
-		const m = LINHA_DA_OPCAO.exec(linha.trim());
-		if (!m) continue;
-		const rotulo = ((m[1] ? m[1] + "️⃣ " : "") + m[3]).replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
-		if (rotulo) opcoes.push({
-			rotulo,
-			digita: m[1] ?? m[2]
-		});
-	}
-	if (opcoes.length < 2 || opcoes.length > 12 || new Set(opcoes.map((o) => o.rotulo)).size !== opcoes.length) return null;
-	const empresa = texto.includes("mais de uma empresa");
-	const linhas = troca.reduce((t, [de, para]) => t.split(de).join(para), texto).split("\n").filter((l) => !LINHA_DA_OPCAO.test(l.trim()));
-	const i = empresa ? -1 : linhas.findIndex((l) => l.includes("Você está no atendimento de"));
-	const cumprimento = i < 0 ? "" : linhas[i].replace(/[*_~]/g, "").trim();
-	if (i >= 0) linhas.splice(i, 1);
-	return {
-		texto: linhas.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
-		enquete: {
-			tipo: "menu",
-			pergunta: empresa ? "Qual empresa?" : ((cumprimento ? cumprimento + "\n\n" : "") + "O que você precisa?").slice(0, 255),
-			opcoes
-		}
-	};
-}
-const ENQUETE_DA_NOTA = {
-	tipo: "nota",
-	pergunta: "Que nota você dá para o atendimento?",
-	opcoes: [
-		["5", "Ótimo"],
-		["4", "Bom"],
-		["3", "Regular"],
-		["2", "Ruim"],
-		["1", "Péssimo"]
-	].map(([n, r]) => ({
-		rotulo: n + " - " + r,
-		digita: n
-	}))
-};
-const especialDaEnquete = (e) => ({
-	tipo: "enquete",
-	pergunta: e.pergunta,
-	opcoes: e.opcoes.map((o) => o.rotulo),
-	varias: false
-});
-const conteudoDaEnquete = (e, segredo) => ({ poll: {
-	name: e.pergunta,
-	values: e.opcoes.map((o) => o.rotulo),
-	selectableCount: 1,
-	messageSecret: segredo
-} });
-function opcaoVotada(opcoes, escolhidas, hash) {
-	const ultima = escolhidas[escolhidas.length - 1];
-	return ultima ? opcoes.find((o) => hash(o.rotulo) === ultima) ?? null : null;
-}
-const textoDoVoto = (rotulo) => "📊 Votou: " + rotulo;
-const textoDaEscolha = (rotulo) => "✅ Você escolheu: *" + rotulo + "*";
-function enquetesQueValem(guardadas, agora) {
-	return Object.fromEntries(Object.entries(guardadas || {}).filter(([, e]) => e && agora - Number(e.em) < 2592e5));
-}
-function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
-	const e = guardadas[id];
-	if (!e || agora - e.em >= 2592e5 || !mesmo(e.numero, numero)) return null;
-	return Object.values(guardadas).some((o) => o !== e && o.tipo === e.tipo && o.em > e.em && mesmo(o.numero, numero)) ? null : e;
-}
 
 //#endregion
 //#region packages/core/src/robos/whatsappEsperaDaIa.ts
@@ -10809,6 +10893,7 @@ exports.FRASES_DO_ATENDENTE_DEPOIS = FRASES_DO_ATENDENTE_DEPOIS;
 exports.FRASES_DO_BEM = FRASES_DO_BEM;
 exports.FRASES_DO_BEM_E_EU = FRASES_DO_BEM_E_EU;
 exports.FRASES_DO_DETALHE = FRASES_DO_DETALHE;
+exports.FRASES_DO_ENGANO = FRASES_DO_ENGANO;
 exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -10865,6 +10950,7 @@ exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
 exports.PERGUNTAS_DA_PESSOA = PERGUNTAS_DA_PESSOA;
+exports.PERGUNTAS_DE_VOLTA = PERGUNTAS_DE_VOLTA;
 exports.PERGUNTAS_DO_ASSUNTO = PERGUNTAS_DO_ASSUNTO;
 exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
 exports.PERGUNTA_DA_PESSOA = PERGUNTA_DA_PESSOA;
@@ -10884,6 +10970,7 @@ exports.RESPOSTA_MAX_MS = RESPOSTA_MAX_MS;
 exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
 exports.SABER_INICIAL = SABER_INICIAL;
+exports.SELECIONEI_ERRADO = SELECIONEI_ERRADO;
 exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
@@ -11176,5 +11263,6 @@ exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
 exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
+exports.voltarNoDetalhe = voltarNoDetalhe;
 exports.vozDaSona = vozDaSona;
 exports.wavMono16 = wavMono16;

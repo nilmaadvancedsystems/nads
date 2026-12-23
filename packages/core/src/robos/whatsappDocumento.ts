@@ -8,7 +8,7 @@
 // Quem já escreve tudo ("balancete de janeiro a novembro para licitação") pula o que já disse. Só a lógica.
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
-import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
+import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
 import { lerPeriodo } from './whatsappPeriodo';
 
 /**
@@ -46,7 +46,11 @@ export const FRASES_DO_DETALHE = {
   escolheu: ['Perfeito, {doc} então. 😊', 'Certinho, {doc}.', 'Anotei aqui, {doc}. 😊', 'Combinado, {doc} então.', 'Ótimo, {doc}, já anotei.', 'Tá bom, {doc} então. 😊', 'Maravilha, {doc} então.'],
   finalidade: ['E para qual finalidade seria?'],
   ajudo: ['Entendi, vou te ajudar com {isso}. 😊', 'Pode deixar, vou te ajudar com {isso}.', 'Certo, pode contar comigo, vamos cuidar {disso}.', 'Entendi, a gente te ajuda com {isso}. 😊', 'Não se preocupe, vou te ajudar com {isso}.', 'Combinado, vamos te ajudar com {isso}. 😊'],
-  periodo: ['E para qual período seria?', 'Para qual período você precisa?', 'Me conta, para qual período?', 'E seria para qual período?'],
+  // de volta do "selecionei errado"
+  documentoDeNovo: ['E qual deles seria o certo?', 'Pode escolher de novo, qual deles você precisa?', 'Vamos lá, qual desses você queria?'],
+  finalidadeDeNovo: ['E para que você vai usar?', 'Me conta de novo, para que seria?'],
+  // "para qual período você precisa" parecia prazo de entrega (o Vitor, 23/12/2026): o período é o do documento
+  periodo: ['De qual período você quer {o}?', 'E você quer {o} de qual período?', 'Me conta, você quer {o} de qual período?', 'Me diz, de qual período você quer {o}?'],
   li: ['Anotei aqui, obrigada.', 'Obrigada, já anotei aqui. 😊', 'Prontinho, anotei aqui.', 'Certinho, obrigada.', 'Maravilha, obrigada. 😊', 'Ótimo, entendi.', 'Perfeito, já entendi. 😊', 'Anotei aqui, muito obrigada.'],
   confirma: ['Então você quer {o}, é isso?', 'Só para eu não errar, você precisa {do}, certo?', 'Deixa eu ver se entendi, você quer {o}, é isso mesmo?', 'Então seria {o}, está certinho?', 'Só confirmando com você, seria {o}, né?'],
   feito: ['Ótimo, então você quer {o}. 😊', 'Perfeito, obrigada por confirmar, já anotei {o}.', 'Maravilha, então fica {o}. 😊', 'Que bom, já anotei aqui que você precisa {do}.', 'Combinado, já anotei que você quer {o}.', 'Perfeito, vai ser {o}.', 'Tá bom, fica {o}. 😊'],
@@ -97,15 +101,19 @@ export const resumoDoDetalhe = (d: Detalhe | null | undefined): string => {
   return t[0]!.toUpperCase() + t.slice(1);
 };
 
-const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: opcoes.map(rotulo => ({ rotulo, digita: rotulo })) });
+const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: [...opcoes, SELECIONEI_ERRADO].map(rotulo => ({ rotulo, digita: rotulo })) });
 /** A próxima pergunta que falta, com `responder` antes dela. */
 function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe {
   if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', voz), OPCOES_DO_DOCUMENTO) };
   if (!pedeFinalidade(d)) return { detalhe: { ...d, etapa: 'feito' }, responder };
   if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', voz), FINALIDADES.map(f => f.rotulo)) };
-  if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', voz) };
+  if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', voz, { o: comArtigo(d.docs!, false) }) };
   return { detalhe: { ...d, etapa: 'confirma' }, responder, depois: frase('confirma', voz, trocasDe(d)) };
 }
+/** "Selecionei errado": a pergunta de antes outra vez, com outras palavras, sem o que ele tinha respondido dali em diante. */
+export const voltarNoDetalhe = (d: Detalhe, para: 'documento' | 'finalidade', responder: string, voz: Voz): PassoDoDetalhe => (para === 'documento'
+  ? { detalhe: { etapa: 'documento' }, responder, enquete: enquete('documento', frase('documentoDeNovo', voz), OPCOES_DO_DOCUMENTO) }
+  : { detalhe: { etapa: 'finalidade', docs: d.docs }, responder, enquete: enquete('finalidade', frase('finalidadeDeNovo', voz), FINALIDADES.map(f => f.rotulo)) });
 /** O começo: o que ele já disse (se disse) não se pergunta de novo. */
 export const comecarODetalhe = (responder: string, texto: string, agora: number, voz: Voz = vozDaSona()): PassoDoDetalhe =>
   seguinte(juntar({ etapa: 'documento' }, texto, agora) || { etapa: 'documento' }, responder, agora, voz);

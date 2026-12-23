@@ -18,9 +18,9 @@ import { pediuOMenu, type PessoaDaEquipe, type SetorQueResponde } from './whatsa
 import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar } from './whatsappComQuem';
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
 import { ehOkOuObrigado, ehSoCumprimento, saudacaoDoAtendimento } from './whatsappAtendimento';
-import { comecarODetalhe, documentosDitos, passoDoDetalhe, type Detalhe, type PassoDoDetalhe } from './whatsappDocumento';
+import { comecarODetalhe, documentosDitos, passoDoDetalhe, voltarNoDetalhe, type Detalhe, type PassoDoDetalhe } from './whatsappDocumento';
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
-import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
+import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 import { acolher, emocaoDoCliente, type Emocao } from './whatsappEmocao';
 
@@ -43,6 +43,26 @@ export const PERGUNTAS_DO_ASSUNTO: readonly string[] = [
   'O que você precisa hoje?',
   'Qual desses assuntos você gostaria de tratar?',
   'Com qual assunto posso te ajudar?',
+];
+/** tocou na opção errada: ela acolhe e devolve a pergunta (o Vitor, 23/12/2026: "acolhe esse cliente e devolve a pergunta") */
+export const FRASES_DO_ENGANO: readonly string[] = [
+  'Imagina, acontece com todo mundo. 😊',
+  'Não se preocupe, a gente volta rapidinho.',
+  'Sem problema nenhum, vamos escolher de novo. 😊',
+  'Ah, isso acontece, eu te ajudo a voltar.',
+  'Fica em paz, é fácil de arrumar. 😊',
+  'Que nada, voltei aqui para você escolher de novo.',
+  'Tudo bem, acontece mesmo, vamos de novo. 😊',
+  'Pode ficar sem pressa, já voltei a pergunta para você.',
+];
+/** a pergunta dos assuntos devolvida, com outras palavras ("mudando também a frase qual assunto") */
+export const PERGUNTAS_DE_VOLTA: readonly string[] = [
+  'E qual seria a opção certa?',
+  'Me diz, o que você queria escolher?',
+  'Qual dessas opções você queria?',
+  'Então me conta, do que você precisa?',
+  'Pode escolher de novo, qual delas seria?',
+  'Vamos lá, qual dessas é a certa?',
 ];
 export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0]!;
 /** a primeira mensagem, sempre igual (o Vitor, 23/12/2026: "deixa só o bom dia, boa tarde, boa noite e tudo bem, não faça variação") */
@@ -144,11 +164,11 @@ export const PERGUNTAS_DA_PESSOA: readonly string[] = [
 export const SEM_PREFERENCIA = 'Sem preferência';
 const nomesDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde): string[] =>
   [...new Set(equipe.filter(p => p.ativo !== false && !!p.nome && p.departamento === setor).map(p => String(p.nome).trim()))]
-    .sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, MAX_OPCOES_DA_ENQUETE - 1);
+    .sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, MAX_OPCOES_DA_ENQUETE - 2);
 /** null = o setor tem uma pessoa só (ou ninguém): não há o que escolher. */
 export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, sorteio = 0): EnqueteDoRobo | null {
   const nomes = nomesDoSetor(equipe, setor);
-  return nomes.length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA].map(rotulo => ({ rotulo, digita: rotulo })) };
+  return nomes.length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA, SELECIONEI_ERRADO].map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 /** a mesma pergunta por escrito, com as opções, quando a enquete não sai */
 export const perguntaEmTexto = (e: EnqueteDoRobo): string => e.pergunta + '\n\n' + e.opcoes.map(o => '• ' + o.rotulo).join('\n');
@@ -225,6 +245,9 @@ export const trocouAPessoa = (g: GuardadoSemCadastro | null | undefined, voto: s
 const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
 const simples = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** o mesmo, escrito: "selecionei errado", "cliquei na opção errada", "errei a opção", "quero voltar" */
+const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
+
 /** Escolhida a pessoa (`nome` vazio = sem preferência: o setor inteiro). `antes` = a frase que já vai na frente. */
 export function escolheuAPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, nome: string, agora: number, { assunto = '', disse, detalhe, sorteio = 0, ditas }: { assunto?: string; disse?: string; detalhe?: Detalhe; sorteio?: number; ditas?: readonly string[] } = {}): PassoSemCadastro {
   const uids = nome ? equipe.filter(p => p.ativo !== false && p.departamento === setor && String(p.nome || '').trim() === nome).map(p => p.uid).slice(0, 1) : [];
@@ -257,6 +280,23 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   // "menu" recomeça com o robô, como para quem tem cadastro
   if (pediuOMenu(texto)) return perguntar();
+  // "Selecionei errado" (23/12/2026): acolhe e devolve a pergunta de antes. Da escolha da pessoa e do documento, volta aos assuntos (ou
+  // ao documento, se foi por ele); da finalidade, ao documento. Depois de já ter passado a uma pessoa, devolve os nomes
+  const tocouErrado = (!!votoDaPessoa || !!votoDoDetalhe) && texto.trim() === SELECIONEI_ERRADO;
+  if (tocouErrado || (!voto && !votoDaPessoa && !votoDoDetalhe && vale && g.semCadastro !== 'passou' && g.semCadastro !== 'cumprimentou' && (texto.trim() === SELECIONEI_ERRADO || ERROU_AO_ESCOLHER.test(simples(texto))))) {
+    const engano = dizer(voz, FRASES_DO_ENGANO);
+    const comDetalhe = !!g.detalhe && !!g.setor && (g.semCadastro === 'detalhando' || g.semCadastro === 'escolhendo');
+    const etapa = g.detalhe?.etapa;
+    const onde = votoDaPessoa ? 'pessoa' : votoDoDetalhe || (g.semCadastro === 'escolhendo' ? 'pessoa' : g.semCadastro !== 'detalhando' ? 'assunto' : etapa === 'documento' || etapa === 'finalidade' ? etapa : 'periodo');
+    if (onde === 'pessoa' && g.semCadastro === 'passou')
+      return g.setor && trocouAPessoa(g, SELECIONEI_ERRADO) ? { responder: engano, escolher: g.setor, alvo: null, guardar: guardar('escolhendo', { assunto: g.assunto || '', setor: g.setor, disse: g.disse, detalhe: g.detalhe }) } : null;
+    if (tocouErrado && (onde === 'pessoa' ? g.semCadastro !== 'escolhendo' : !comDetalhe)) return null;   // a pergunta já voltou
+    if (comDetalhe && onde !== 'documento' && onde !== 'assunto') {
+      const p = voltarNoDetalhe(g.detalhe!, !tocouErrado && etapa === 'periodo' ? 'finalidade' : 'documento', engano, voz);
+      return { responder: p.responder, enquete: p.enquete, alvo: null, guardar: guardar('detalhando', { assunto: g.assunto || '', setor: g.setor, disse: g.disse, detalhe: p.detalhe }) };
+    }
+    return { responder: engano, enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: dizer(voz, PERGUNTAS_DE_VOLTA) }, alvo: null, guardar: guardar('perguntou', { disse: g.disse }) };
+  }
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
   if (votoDaPessoa && g.setor && g.semCadastro !== 'perguntou') {
     if (g.semCadastro === 'passou' && !trocouAPessoa(g, votoDaPessoa)) return null;

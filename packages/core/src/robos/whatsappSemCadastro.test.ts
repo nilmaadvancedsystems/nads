@@ -211,7 +211,7 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
 
   it('a enquete traz os ativos do setor, em ordem, e "Sem preferência" no fim; setor de uma pessoa só não pergunta', () => {
     const e = enqueteDaPessoa([...EQUIPE].reverse(), 'fiscal')!;
-    expect([e.tipo, e.pergunta, e.opcoes.map(o => o.rotulo)]).toEqual(['pessoa', 'Com quem você prefere falar?', ['Ana', 'Bia', SEM_PREFERENCIA]]);
+    expect([e.tipo, e.pergunta, e.opcoes.map(o => o.rotulo)]).toEqual(['pessoa', 'Com quem você prefere falar?', ['Ana', 'Bia', SEM_PREFERENCIA, 'Selecionei errado 😢']]);
     expect(enqueteDaPessoa(EQUIPE, 'dp')).toBeNull();
     const muitos = Array.from({ length: 20 }, (_, i) => ({ uid: 'x' + i, nome: 'Pessoa ' + String(i).padStart(2, '0'), departamento: 'dp' }));
     expect(enqueteDaPessoa(muitos, 'dp')!.opcoes).toHaveLength(12);

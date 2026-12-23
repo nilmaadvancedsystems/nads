@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { errosDaFrase } from './whatsappJeitoDaSona';
 import { AFUNILA_PARA_TODOS, documentosDitos, FRASES_DO_DETALHE, resumoDoDetalhe } from './whatsappDocumento';
 import type { TipoDaEnquete } from './whatsappEnquete';
-import { FRASES_DO_AGRADECIMENTO, type GuardadoSemCadastro, passoSemCadastro, PERGUNTA_VALE_MS, PERGUNTAS_DA_PESSOA, type PassoSemCadastro } from './whatsappSemCadastro';
+import { FRASES_DO_AGRADECIMENTO, type GuardadoSemCadastro, passoSemCadastro, PERGUNTA_VALE_MS, PERGUNTAS_DA_PESSOA, type PassoSemCadastro, FRASES_DO_ENGANO, PERGUNTAS_DE_VOLTA } from './whatsappSemCadastro';
 
 const EQUIPE = [
   { uid: 'vit', nome: 'Vitor', departamento: 'contabil', roles: ['staff'] }, { uid: 'cla', nome: 'Clara', departamento: 'contabil', roles: ['staff'] },
@@ -30,22 +31,56 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(AFUNILA_PARA_TODOS).toBe(true);
     expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, ASSUNTO, AGORA + 1, EQUIPE, { voto: ASSUNTO })?.escolher).toBe('contabil');
   });
-  const AMBOS = 'Balanço e balancete', AUDITORIA = 'Auditoria está me cobrando', LICITACAO = 'Preciso para uma licitação';
+  const AMBOS = 'Balanço e balancete', AUDITORIA = 'Auditoria está me cobrando', LICITACAO = 'Preciso para uma licitação', ERRADO = 'Selecionei errado 😢';
 
   it('o caminho inteiro: qual, para quê, o período, a confirmação por escrito e a pessoa', () => {
     const c = conversa();
     const e1 = c.assunto()!;
     expect(e1).toMatchObject({ responder: 'Certinho! Vamos falar de balancete, balanço e extratos.', enquete: { tipo: 'documento', pergunta: 'Qual deles você precisa?' }, guardar: { semCadastro: 'detalhando', setor: 'contabil' } });
-    expect(e1.enquete!.opcoes.map(o => o.rotulo)).toEqual([AMBOS, 'Extratos']);
+    expect(e1.enquete!.opcoes.map(o => o.rotulo)).toEqual([AMBOS, 'Extratos', ERRADO]);
     const e2 = c.toca('documento', AMBOS)!;
-    expect([e2.responder, e2.enquete!.pergunta, e2.enquete!.opcoes.map(o => o.rotulo)]).toEqual(['Perfeito, balanço e balancete então. 😊', 'E para qual finalidade seria?', ['Fornecedor me pediu', AUDITORIA, LICITACAO]]);
-    expect(c.toca('finalidade', 'Fornecedor me pediu')).toMatchObject({ responder: 'Entendi, vou te ajudar com o que o fornecedor pediu. 😊', depois: 'E para qual período seria?' });
+    expect([e2.responder, e2.enquete!.pergunta, e2.enquete!.opcoes.map(o => o.rotulo)]).toEqual(['Perfeito, balanço e balancete então. 😊', 'E para qual finalidade seria?', ['Fornecedor me pediu', AUDITORIA, LICITACAO, ERRADO]]);
+    expect(c.toca('finalidade', 'Fornecedor me pediu')).toMatchObject({ responder: 'Entendi, vou te ajudar com o que o fornecedor pediu. 😊', depois: 'De qual período você quer o balanço e o balancete?' });
     const conf = c.diz('01 a 11/2026')!;
     expect([conf.responder, conf.depois, conf.enquete]).toEqual(['Anotei aqui, obrigada.', 'Então você quer o balanço e o balancete de 01/2026 a 11/2026 para o fornecedor, é isso?', undefined]);
     expect(c.diz('isso mesmo, obrigado')).toMatchObject({ responder: 'Ótimo, então você quer o balanço e o balancete de 01/2026 a 11/2026 para o fornecedor. 😊', escolher: 'contabil', guardar: { semCadastro: 'escolhendo', disse: '01 a 11/2026' } });
     const fim = passoSemCadastro(c.g(), 'Clara', AGORA + 99000, EQUIPE, { votoDaPessoa: 'Clara', afunila: true });
     expect(fim).toMatchObject({ alvo: { uids: ['cla'] }, guardar: { semCadastro: 'passou' } });
     expect(resumoDoDetalhe(fim!.guardar.detalhe)).toBe('Balanço e balancete de 01/2026 a 11/2026 para o fornecedor');
+  });
+  it('"Selecionei errado": acolhe e devolve a pergunta de antes, com outras palavras (23/12/2026)', () => {
+    const c = conversa(); c.assunto();
+    const volta = c.toca('documento', ERRADO)!;
+    expect(FRASES_DO_ENGANO).toContain(volta.responder);
+    expect(PERGUNTAS_DE_VOLTA).toContain(volta.enquete!.pergunta);
+    expect([volta.enquete!.tipo, volta.enquete!.opcoes.map(o => o.rotulo).includes(ERRADO), volta.guardar.semCadastro, volta.guardar.detalhe]).toEqual(['assunto', false, 'perguntou', undefined]);
+    expect(c.toca('documento', ERRADO)).toBeNull();   // já voltou
+    // o mesmo assunto de novo vale, e segue do começo
+    expect(c.assunto()?.enquete?.tipo).toBe('documento');
+    c.toca('documento', AMBOS);
+    const doc = c.toca('finalidade', ERRADO)!;
+    expect([FRASES_DO_ENGANO.includes(doc.responder), doc.enquete?.tipo, doc.guardar.detalhe]).toEqual([true, 'documento', { etapa: 'documento' }]);
+    // tocar na mesma opção depois da volta também vale
+    expect(c.toca('documento', AMBOS)?.enquete?.tipo).toBe('finalidade');
+    c.toca('finalidade', AUDITORIA);
+    expect(c.diz('selecionei errado')?.enquete?.tipo).toBe('finalidade');
+    c.toca('finalidade', LICITACAO); c.diz('jan a nov de 2025'); c.diz('sim');
+    // na escolha da pessoa, o balancete volta ao documento
+    const p = passoSemCadastro(c.g(), ERRADO, AGORA + 9000, EQUIPE, { votoDaPessoa: ERRADO, afunila: true })!;
+    expect([p.enquete?.tipo, p.alvo]).toEqual(['documento', null]);
+  });
+  it('"Selecionei errado" na pessoa: volta aos assuntos; depois de passar, devolve os nomes; com alguém já respondendo, nada', () => {
+    const g = { avisoEm: AGORA, semCadastro: 'escolhendo' as const, setor: 'contabil' as const, assunto: 'Abrir, alterar ou fechar empresa' };
+    expect(passoSemCadastro(g, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ enquete: { tipo: 'assunto' }, alvo: null, guardar: { semCadastro: 'perguntou', assunto: '' } });
+    const passou = { ...g, semCadastro: 'passou' as const, quem: 'Clara' };
+    expect(passoSemCadastro(passou, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ escolher: 'contabil', alvo: null, guardar: { semCadastro: 'escolhendo' } });
+    expect(passoSemCadastro({ ...passou, pessoa: { uid: 'cla', em: AGORA + 5 } }, ERRADO, AGORA + 9, EQUIPE, { votoDaPessoa: ERRADO })).toBeNull();
+    for (const t of ['cliquei errado', 'ops, marquei errado', 'escolhi a opção errada', 'errei', 'quero voltar']) expect([t, passoSemCadastro(g, t, AGORA + 1, EQUIPE)?.enquete?.tipo]).toEqual([t, 'assunto']);
+    for (const t of ['emiti a nota errada', 'errei na nota fiscal']) expect([t, passoSemCadastro(g, t, AGORA + 1, EQUIPE)?.enquete]).toEqual([t, undefined]);
+  });
+  it('as frases da volta: gentis, sem "assunto", e o período sem parecer prazo', () => {
+    for (const f of [...FRASES_DO_ENGANO, ...PERGUNTAS_DE_VOLTA]) { expect(f).not.toMatch(/[:!"“”'()]|setor|assunto/i); expect([f, errosDaFrase(f)]).toEqual([f, '']); }
+    for (const f of FRASES_DO_DETALHE.periodo) { expect(f).toContain('{o}'); expect(f).not.toMatch(/para qual/i); }
   });
   it('os extratos vão direto para a pessoa (terão outro caminho), e trocar para o balancete ainda vale', () => {
     const c = conversa(); c.assunto();
@@ -59,7 +94,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   });
   it('escreveu em vez de tocar: vale, e o que já disse não se pergunta', () => {
     const c = conversa();
-    expect(c.diz('preciso do balancete para licitação')).toMatchObject({ responder: 'Claro! 😊', depois: 'E para qual período seria?', guardar: { semCadastro: 'detalhando', disse: 'preciso do balancete para licitação' } });
+    expect(c.diz('preciso do balancete para licitação')).toMatchObject({ responder: 'Claro! 😊', depois: 'De qual período você quer o balancete?', guardar: { semCadastro: 'detalhando', disse: 'preciso do balancete para licitação' } });
     expect(c.diz('jan a nov')?.depois).toBe('Então você quer o balancete de 01/2026 a 11/2026 para a licitação, é isso?');
     expect(c.diz('sim')?.escolher).toBe('contabil');
     const d = conversa(); d.assunto();

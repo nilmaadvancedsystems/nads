@@ -36,12 +36,13 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | O protocolo vai em mensagem separada, por ultimo | |
 | 23/12/2026 | Sem dois-pontos, sem aspas, quase so virgula e ponto final | "Anotei aqui, obrigada." |
 | 23/12/2026 | Tom de ajuda quando ele conta para que precisa | "Pode deixar, vou te ajudar com isso." |
-| 23/12/2026 | Pergunta do periodo sem exemplo | "E para qual periodo seria?" |
+| 23/12/2026 | Pergunta do periodo sem exemplo | "De qual periodo voce quer o balancete?" (nunca "para qual periodo voce precisa", parece prazo) |
 | 23/12/2026 | Confirmar por escrito, nunca em enquete, com o periodo em MM/AAAA | "de 07/2026 a 12/2026" |
 | 23/12/2026 | Nao repetir a palavra de confirmacao (certinho, perfeito, combinado, obrigada...) em 4 mensagens seguidas | errado: "Certinho, obrigada." e logo "esta certinho?" |
 | 23/12/2026 | Depois do "tudo bem?", esperar a resposta; so entao a enquete dos assuntos | "Que bom. 😊" e em seguida a enquete |
 | 23/12/2026 | Se ele perguntar de volta, responder a ele, com 10 variacoes | "Tudo bem também, obrigada. 😊" |
 | 23/12/2026 | "digitando..." em toda mensagem escrita, nunca na enquete | |
+| 23/12/2026 | Toda enquete depois da primeira tem "Selecionei errado 😢": acolher e devolver a pergunta de antes, com outras palavras | "Imagina, acontece com todo mundo. 😊" e "Qual dessas opcoes voce queria?" |
 | 23/12/2026 | Perceber a emocao a cada mensagem: xingou, esta com raiva, reclamou ou fez comentario negativo, reconhecer com gentileza e passar a um atendente na hora, sem enquete e sem rebater (whatsappEmocao.ts) | "Eu entendo a sua irritacao, e sinto muito por isso." e "Vou chamar uma pessoa da equipe agora para falar com voce." |
 
 Frase nova: feminina, natural, com varias opcoes que comecem com palavras diferentes, para sempre haver uma que nao repete.

@@ -4,6 +4,9 @@
 // fluxo de hoje. Só a lógica: robo/whatsapp.js manda a enquete, guarda o segredo dela e decifra o voto.
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 
+/** a saída de quem tocou na opção errada na enquete de antes (23/12/2026, o Vitor: "coloca uma opção de selecionei errado, e o emojizinho chorando") */
+export const SELECIONEI_ERRADO = 'Selecionei errado 😢';
+
 export interface OpcaoDaEnquete { rotulo: string; digita: string }
 /** 'assunto' e 'pessoa' = as de quem não tem cadastro (whatsappSemCadastro.ts); as duas últimas, as do balancete (whatsappDocumento.ts) */
 export type TipoDaEnquete = 'menu' | 'nota' | 'assunto' | 'pessoa' | 'documento' | 'finalidade';
