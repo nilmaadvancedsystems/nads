@@ -2585,7 +2585,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // as perguntas do balancete (23/12/2026): para todos; com a chave do core desligada, só no celular de teste do Vitor
   const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(r.numero);
   let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
-    votoDoDetalhe: ['documento', 'finalidade', 'confirma'].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
+    votoDoDetalhe: ['documento', 'finalidade'].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
   if (!passo) return;
   // falta a pessoa (23/12/2026): a enquete com os nomes do setor; com uma pessoa só, não há o que escolher e vai direto a ela
   const daPessoa = passo.escolher ? W.enqueteDaPessoa(equipe, passo.escolher, afunila ? Math.random() : 0) : null;
@@ -2628,7 +2628,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
   const enquete = passo.enquete || (passo.escolher ? daPessoa : null);
   if (enquete && !await mandarEnquete(r.numero, enquete, true)) await enviar(r.numero, { text: enquete.tipo === 'assunto' ? enquete.pergunta : W.perguntaEmTexto(enquete) }, true);
-  st.log('whatsapp: número sem cadastro -', !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
+  st.log('whatsapp: número sem cadastro -', !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */

@@ -71,7 +71,7 @@ export const FRASES_DO_REFORCO: readonly string[] = [
   'Combinado então! Vamos conversar sobre {assunto}.',
 ];
 /** quem muda de assunto no meio ("tem o risco dele mudar no meio") */
-const FRASE_DA_TROCA = 'Sem problema! Então vamos falar de {assunto}.';
+const FRASE_DA_TROCA = 'Sem problema, então vamos falar de {assunto}.';
 const reforco = (assunto: string, sorteio: number, trocou: boolean): string =>
   (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]!).replace('{assunto}', assunto[0]!.toLowerCase() + assunto.slice(1));
 const CONTE_O_ASSUNTO = { responder: 'Claro! 😊', depois: 'Me conta em poucas palavras o que você precisa?' };
@@ -121,16 +121,16 @@ export const perguntaEmTexto = (e: EnqueteDoRobo): string => e.pergunta + '\n\n'
  * ser o diretor do setor.
  */
 export const FRASES_DO_AGRADECIMENTO: readonly string[] = [
-  'Obrigada! Vou falar com {nome} para te ajudar.',
-  'Perfeito! Vou chamar {nome} para te ajudar. 😊',
-  'Combinado! Vou falar com {nome} agora mesmo.',
-  'Certinho! Vou passar o seu atendimento para {nome}.',
-  'Claro! Vou falar com {nome} para cuidar disso com você.',
-  'Obrigada por me dizer! Vou chamar {nome} para te ajudar.',
-  'Entendido! Vou pedir ajuda para {nome}. 😊',
-  'Tá certo! Vou falar com {nome} para te ajudar.',
-  'Maravilha! Vou passar tudo para {nome}.',
-  'Tudo certo! Vou chamar {nome} para falar com você.',
+  'Obrigada, vou falar com {nome} para te ajudar.',
+  'Perfeito, vou chamar {nome} para te ajudar. 😊',
+  'Combinado, vou falar com {nome} agora mesmo.',
+  'Certinho, vou passar o seu atendimento para {nome}.',
+  'Claro, vou falar com {nome} para cuidar disso com você.',
+  'Obrigada por me dizer, vou chamar {nome} para te ajudar.',
+  'Entendido, vou pedir ajuda para {nome}. 😊',
+  'Tá certo, vou falar com {nome} para te ajudar.',
+  'Maravilha, vou passar tudo para {nome}.',
+  'Tudo certo, vou chamar {nome} para falar com você.',
 ];
 /** `antes`: a frase que sai logo antes, para as duas não começarem com a mesma palavra. */
 export function agradecimento(nome: string, sorteio = 0, antes = ''): string {
@@ -241,7 +241,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     if (!outro || outro === g.setor) {
       if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar;
       const p = passoDoDetalhe(g.detalhe!, texto, agora, { sorteio });
-      if (p && p !== 'outro') return detalhou(p, { assunto: g.assunto || '', setor: g.setor, disse: g.detalhe!.etapa === 'confirma' && p.detalhe.etapa !== 'confirma' ? g.disse : disse });
+      if (p && p !== 'outro') return detalhou(p, { assunto: g.assunto || '', setor: g.setor, disse: g.detalhe!.etapa === 'confirma' && texto.trim().split(/\s+/).length < 5 ? g.disse : disse });   // o "sim" não interessa a quem atende
       if (detalhando) return null;
     } else return { responder: 'Claro! 😊', escolher: outro, alvo: null, guardar: guardar('escolhendo', { setor: outro, disse }) };
   }

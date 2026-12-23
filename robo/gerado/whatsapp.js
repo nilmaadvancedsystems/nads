@@ -5038,17 +5038,28 @@ function porExtenso(faixas) {
 //#region packages/core/src/robos/whatsappDocumento.ts
 const AFUNILA_PARA_TODOS = true;
 const DOCUMENTOS = [
-	"Balancete",
 	"Balanço",
+	"Balancete",
 	"Extratos"
 ];
+const OPCOES_DO_DOCUMENTO = ["Balanço e balancete", "Extratos"];
 const FINALIDADES = [
-	"Fornecedor",
-	"Auditoria",
-	"Licitação"
+	{
+		rotulo: "Fornecedor me pediu",
+		para: "o fornecedor",
+		dita: /\bfornecedor(es|a|as)?\b/
+	},
+	{
+		rotulo: "Auditoria está me cobrando",
+		para: "a auditoria",
+		dita: /\bauditori?as?\b|\bauditor(es)?\b/
+	},
+	{
+		rotulo: "Preciso para uma licitação",
+		para: "a licitação",
+		dita: /\blicitac(ao|oes)\b|\bpregao\b/
+	}
 ];
-const SIM = "Sim, é isso mesmo";
-const NAO = "Não, quero corrigir";
 const FRASES_DO_DETALHE = {
 	documento: [
 		"Qual deles você precisa?",
@@ -5057,71 +5068,67 @@ const FRASES_DO_DETALHE = {
 		"Me diz, qual desses você quer?"
 	],
 	escolheu: [
-		"Perfeito, {doc} então! 😊",
-		"Certinho, {doc}!",
+		"Perfeito, {doc} então. 😊",
+		"Certinho, {doc}.",
 		"Anotei aqui, {doc}. 😊",
-		"Combinado, {doc} então!",
-		"Ótimo, {doc}! Já anotei.",
-		"Tá bom, {doc}! 😊",
-		"Maravilha, {doc} então!"
+		"Combinado, {doc} então.",
+		"Ótimo, {doc}, já anotei.",
+		"Tá bom, {doc} então. 😊",
+		"Maravilha, {doc} então."
 	],
-	finalidade: [
-		"É para fornecedor, auditoria ou licitação?",
-		"Me conta, vai ser usado para quê?",
-		"E para qual finalidade seria?",
-		"Só mais uma coisinha, é para quê?"
-	],
-	paraQue: [
-		"Entendi, {para}. 😊",
-		"Certinho, {para}!",
-		"Perfeito, {para}. Obrigada!",
-		"Ah, {para}! Entendi. 😊",
-		"Combinado, {para}!",
-		"Obrigada! Anotei que é {para}."
+	finalidade: ["E para qual finalidade seria?"],
+	ajudo: [
+		"Entendi, vou te ajudar com {isso}. 😊",
+		"Pode deixar, vou te ajudar com {isso}.",
+		"Certo, pode contar comigo, vamos cuidar {disso}.",
+		"Entendi, a gente te ajuda com {isso}. 😊",
+		"Não se preocupe, vou te ajudar com {isso}.",
+		"Combinado, vamos te ajudar com {isso}. 😊"
 	],
 	periodo: [
-		"E de qual período você precisa? Pode escrever do seu jeitinho, como \"{exemplo}\".",
-		"Agora me conta o período? Pode ser assim: \"{exemplo}\".",
-		"Qual período eu coloco para você? Por exemplo, \"{exemplo}\".",
-		"Só falta o período! Me escreve de quando até quando? Tipo \"{exemplo}\"."
+		"E para qual período seria?",
+		"Para qual período você precisa?",
+		"Me conta, para qual período?",
+		"E seria para qual período?"
 	],
 	li: [
-		"Obrigada! 😊",
-		"Anotei aqui, obrigada!",
-		"Prontinho, já anotei. 😊",
-		"Certinho, obrigada!",
-		"Maravilha, obrigada! 😊",
-		"Ai que bom, já ajuda bastante! 😊"
+		"Anotei aqui, obrigada.",
+		"Obrigada, já anotei aqui. 😊",
+		"Prontinho, anotei aqui.",
+		"Certinho, obrigada.",
+		"Maravilha, obrigada. 😊",
+		"Anotei aqui, muito obrigada."
 	],
 	confirma: [
-		"Deixa eu ver se entendi: você precisa {do}. É isso?",
-		"Só para eu não errar: você quer {o}. Está certinho?",
-		"Confere comigo? Você precisa {do}.",
-		"Entendi que você quer {o}. É isso mesmo?"
+		"Então você quer {o}, é isso?",
+		"Só para eu não errar, você precisa {do}, certo?",
+		"Deixa eu ver se entendi, você quer {o}, é isso mesmo?",
+		"Então seria {o}, está certinho?",
+		"Só confirmando com você, seria {o}, né?"
 	],
 	feito: [
-		"Ótimo! Então você quer {o}. 😊",
-		"Perfeito, obrigada por confirmar! Você quer {o}.",
-		"Maravilha! Então você precisa {do}. 😊",
-		"Que bom que entendi certinho! Você precisa {do}.",
-		"Combinado! Já anotei que você quer {o}."
+		"Ótimo, então você quer {o}. 😊",
+		"Perfeito, obrigada por confirmar, já anotei {o}.",
+		"Maravilha, então fica {o}. 😊",
+		"Que bom, já anotei aqui que você precisa {do}.",
+		"Combinado, já anotei que você quer {o}."
 	],
 	corrige: [
-		"Sem problema! Me conta o que eu preciso corrigir?",
-		"Imagina, sem problema! O que eu anotei errado?",
-		"Tudo bem, eu corrijo! 😊 Como seria o certo?",
-		"Desculpa! Me diz como é o certo, que eu arrumo."
+		"Sem problema, me conta o que eu preciso corrigir?",
+		"Imagina, sem problema, o que eu anotei errado?",
+		"Tudo bem, eu corrijo. 😊 Como seria o certo?",
+		"Desculpa, me diz como é o certo que eu arrumo."
 	],
 	naoLi: [
-		"Desculpa, não peguei o período direitinho. 🙈",
-		"Ai, me perdi um pouquinho no período. 🙈",
-		"Desculpa, acho que não entendi bem o período. 😅"
+		"Desculpa, não peguei o período direitinho.",
+		"Ai, me perdi um pouquinho no período.",
+		"Desculpa, acho que não entendi bem o período."
 	],
 	deNovo: ["Pode me dizer o mês e o ano em que começa e em que termina?", "Me escreve o mês e o ano, do começo e do fim?"],
 	desisti: [
-		"Tudo bem! Deixei anotado do jeitinho que você escreveu. 😊",
-		"Sem problema! Já anotei o que você me contou. 😊",
-		"Tá bom, não tem problema! Anotei assim mesmo. 😊"
+		"Tudo bem, deixei anotado do jeitinho que você escreveu. 😊",
+		"Sem problema, já anotei o que você me contou. 😊",
+		"Tá bom, não tem problema, anotei assim mesmo. 😊"
 	]
 };
 const frase = (qual, sorteio, trocas = {}) => {
@@ -5132,23 +5139,27 @@ const limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 function documentosDitos(texto) {
 	const t = limpo(texto).replace(/\bcartas? (de )?balancos?\b/g, " ");
 	return [
-		/\bbalancetes?\b/,
 		/\bbalancos?\b/,
+		/\bbalancetes?\b/,
 		/\bextratos?\b/
 	].flatMap((r, i) => r.test(t) ? [DOCUMENTOS[i]] : []);
 }
-const finalidadeDita = (texto) => {
-	const t = limpo(texto);
-	return [
-		/\bfornecedor(es|a|as)?\b/,
-		/\bauditori?as?\b|\bauditor(es)?\b/,
-		/\blicitac(ao|oes)\b|\bpregao\b/
-	].flatMap((r, i) => r.test(t) ? [FINALIDADES[i].toLowerCase()] : []).join(" e ");
+const finalidadeDita = (texto) => FINALIDADES.filter((f) => f.dita.test(limpo(texto))).map((f) => f.para).join(" e ");
+const ajudo = (para, sorteio) => {
+	const daLista = para && FINALIDADES.some((f) => f.para === para);
+	return frase("ajudo", sorteio, daLista ? {
+		isso: "o que " + (para === "o fornecedor" ? "o fornecedor pediu" : para + " precisa"),
+		disso: "do que " + (para === "o fornecedor" ? "o fornecedor pediu" : para + " precisa")
+	} : {
+		isso: "isso",
+		disso: "disso"
+	});
 };
 const comAsPalavrasDele = (texto) => {
 	const t = texto.replace(/\s+/g, " ").trim().replace(/[.!?…]+$/, "").replace(/^(não,? )?((é|e|eh|seria|vai ser|preciso) )?(para|pra|p\/) /i, "");
 	return t.length > 60 || /[?]/.test(texto) ? "" : t;
 };
+const juntos = (docs) => docs.join(" e ").toLowerCase();
 const pedeFinalidade = (d) => !!d.docs?.some((x) => x !== "Extratos");
 function juntar(d, texto, agora) {
 	const docs = documentosDitos(texto), finalidade = finalidadeDita(texto), periodo = lerPeriodo(texto, agora);
@@ -5161,14 +5172,14 @@ function juntar(d, texto, agora) {
 	};
 }
 const comArtigo = (docs, de) => docs.map((x) => (x === "Extratos" ? de ? "dos " : "os " : de ? "do " : "o ") + x.toLowerCase()).join(" e ");
-const resto = (d) => (d.periodo ? " " + d.periodo : "") + (pedeFinalidade(d) && d.finalidade ? ", para " + d.finalidade : "");
+const resto = (d) => (d.periodo ? " " + d.periodo : "") + (pedeFinalidade(d) && d.finalidade ? " para " + d.finalidade : "");
 const trocasDe = (d) => ({
 	o: comArtigo(d.docs, false) + resto(d),
 	do: comArtigo(d.docs, true) + resto(d)
 });
 const resumoDoDetalhe = (d) => {
 	if (!d?.docs?.length) return "";
-	const t = d.docs.join(" e ").toLowerCase() + resto(d);
+	const t = juntos(d.docs) + resto(d);
 	return t[0].toUpperCase() + t.slice(1);
 };
 const enquete = (tipo, pergunta, opcoes) => ({
@@ -5179,20 +5190,6 @@ const enquete = (tipo, pergunta, opcoes) => ({
 		digita: rotulo
 	}))
 });
-const exemplo = (agora) => "janeiro a " + [
-	"janeiro",
-	"fevereiro",
-	"março",
-	"abril",
-	"maio",
-	"junho",
-	"julho",
-	"agosto",
-	"setembro",
-	"outubro",
-	"novembro",
-	"dezembro"
-][(/* @__PURE__ */ new Date(agora - 108e5)).getUTCMonth()] + " de " + (/* @__PURE__ */ new Date(agora - 108e5)).getUTCFullYear();
 function seguinte(d, responder, agora, sorteio) {
 	if (!d.docs?.length) return {
 		detalhe: {
@@ -5200,7 +5197,7 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "documento"
 		},
 		responder,
-		enquete: enquete("documento", frase("documento", sorteio), DOCUMENTOS)
+		enquete: enquete("documento", frase("documento", sorteio), OPCOES_DO_DOCUMENTO)
 	};
 	if (!pedeFinalidade(d)) return {
 		detalhe: {
@@ -5215,7 +5212,7 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "finalidade"
 		},
 		responder,
-		enquete: enquete("finalidade", frase("finalidade", sorteio), FINALIDADES)
+		enquete: enquete("finalidade", frase("finalidade", sorteio), FINALIDADES.map((f) => f.rotulo))
 	};
 	if (!d.periodo) return {
 		detalhe: {
@@ -5223,7 +5220,7 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "periodo"
 		},
 		responder,
-		depois: frase("periodo", sorteio, { exemplo: exemplo(agora) })
+		depois: frase("periodo", sorteio)
 	};
 	return {
 		detalhe: {
@@ -5231,36 +5228,40 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "confirma"
 		},
 		responder,
-		enquete: enquete("confirma", frase("confirma", sorteio, trocasDe(d)), [SIM, NAO])
+		depois: frase("confirma", sorteio, trocasDe(d))
 	};
 }
 const comecarODetalhe = (responder, texto, agora, sorteio = 0) => seguinte(juntar({ etapa: "documento" }, texto, agora) || { etapa: "documento" }, responder, agora, sorteio);
-const CONCORDA = /^(sim|s|isso|e isso|isso mesmo|sim e isso( mesmo)?|certo|certinho|ta certo|esta certo|correto|exato|exatamente|perfeito|confirmo|confirmado|pode ser|positivo|ok|okay)( sim| mesmo| ai)?$/;
-const DISCORDA = /^(nao|n|errado|ta errado|esta errado|incorreto|negativo|nao e( isso)?|nao quero corrigir|nao ta certo|nao esta certo)$/;
+const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;
+const NAO_DITO = /^(n+a*o+|n|errado|(es)?ta errado|incorreto|negativo|nada disso)\b/;
+const MAS = /\b(mas|porem|so que|menos|nao)\b/;
 const SEM_SABER = /\b(nao (sei|lembro|tenho certeza)|tanto faz|qualquer|voce que sabe)\b/;
 function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
-	const doc = DOCUMENTOS.find((x) => x === texto.trim());
-	if (voto === "documento" || d.etapa === "documento" && doc) {
-		if (!doc || d.docs?.length === 1 && d.docs[0] === doc) return null;
+	if (voto === "documento") {
+		const docs = documentosDitos(texto);
+		if (!docs.length || docs.join() === (d.docs || []).join()) return null;
 		return seguinte({
 			...d,
-			docs: [doc]
-		}, frase("escolheu", sorteio, { doc: doc.toLowerCase() }), agora, sorteio);
+			docs
+		}, frase("escolheu", sorteio, { doc: juntos(docs) }), agora, sorteio);
 	}
 	if (voto === "finalidade") {
-		const finalidade = texto.trim().toLowerCase();
-		if (!pedeFinalidade(d) || d.finalidade === finalidade) return null;
+		const finalidade = finalidadeDita(texto);
+		if (!finalidade || !pedeFinalidade(d) || d.finalidade === finalidade) return null;
 		return seguinte({
 			...d,
 			finalidade
-		}, frase("paraQue", sorteio, { para: "para " + finalidade }), agora, sorteio);
+		}, ajudo(finalidade, sorteio), agora, sorteio);
 	}
+	if (!/[\p{L}\p{N}]/u.test(texto) && !/^[👍👌✅]/u.test(texto.trim())) return null;
 	const simples = limpo(texto).replace(/[^a-z0-9]+/g, " ").trim();
-	const sim = voto === "confirma" ? texto.trim() === SIM : CONCORDA.test(simples) || /^[👍👌✅]/u.test(texto.trim());
-	const nao = voto === "confirma" ? texto.trim() === NAO : DISCORDA.test(simples);
-	if (voto === "confirma" || d.etapa === "confirma" && (sim || nao)) {
-		if (!pedeFinalidade(d) || !d.periodo) return null;
-		if (nao) return d.etapa === "corrige" ? null : {
+	if (d.etapa === "confirma") {
+		const novo = juntar(d, texto, agora), mudou = !!novo && [
+			"docs",
+			"finalidade",
+			"periodo"
+		].some((k) => String(novo[k]) !== String(d[k]));
+		if (!mudou && NAO_DITO.test(simples) && !/^(nao )?(e |seria )?(para|pra) /.test(simples)) return {
 			detalhe: {
 				...d,
 				etapa: "corrige",
@@ -5268,7 +5269,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 			},
 			responder: frase("corrige", sorteio)
 		};
-		return d.etapa === "feito" ? null : {
+		if (!mudou && (/^[👍👌✅]/u.test(texto.trim()) || !!novo || SIM_DITO.test(simples) && !MAS.test(simples))) return {
 			detalhe: {
 				...d,
 				etapa: "feito"
@@ -5282,14 +5283,14 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 	if (junto) {
 		const mudouODoc = !!junto.docs?.length && junto.docs.join() !== (d.docs || []).join();
 		const mudouPara = !!junto.finalidade && junto.finalidade !== d.finalidade;
-		return seguinte(junto, junto.periodo !== d.periodo ? frase("li", sorteio) : mudouODoc ? frase("escolheu", sorteio, { doc: junto.docs.join(" e ").toLowerCase() }) : mudouPara ? frase("paraQue", sorteio, { para: "para " + junto.finalidade }) : frase("li", sorteio), agora, sorteio);
+		return seguinte(junto, junto.periodo !== d.periodo ? frase("li", sorteio) : mudouODoc ? frase("escolheu", sorteio, { doc: juntos(junto.docs) }) : mudouPara ? ajudo(junto.finalidade, sorteio) : frase("li", sorteio), agora, sorteio);
 	}
 	if (d.etapa === "finalidade" || pedeFinalidade(d) && (d.etapa === "confirma" || d.etapa === "corrige") && /^(nao )?(e |seria )?(para|pra) /.test(simples)) {
 		const finalidade = SEM_SABER.test(simples) ? "" : comAsPalavrasDele(texto);
 		return seguinte({
 			...d,
 			finalidade
-		}, finalidade ? frase("paraQue", sorteio, { para: "para " + finalidade }) : frase("li", sorteio), agora, sorteio);
+		}, ajudo("", sorteio), agora, sorteio);
 	}
 	if (d.etapa === "feito") return "outro";
 	if (d.etapa === "periodo" && !d.tentou && !SEM_SABER.test(simples)) return {
@@ -5352,7 +5353,7 @@ const FRASES_DO_REFORCO = [
 	"Claro, com prazer! Vamos falar de {assunto}.",
 	"Combinado então! Vamos conversar sobre {assunto}."
 ];
-const FRASE_DA_TROCA = "Sem problema! Então vamos falar de {assunto}.";
+const FRASE_DA_TROCA = "Sem problema, então vamos falar de {assunto}.";
 const reforco = (assunto, sorteio, trocou) => (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]).replace("{assunto}", assunto[0].toLowerCase() + assunto.slice(1));
 const CONTE_O_ASSUNTO = {
 	responder: "Claro! 😊",
@@ -5392,16 +5393,16 @@ function enqueteDaPessoa(equipe, setor, sorteio = 0) {
 }
 const perguntaEmTexto = (e) => e.pergunta + "\n\n" + e.opcoes.map((o) => "• " + o.rotulo).join("\n");
 const FRASES_DO_AGRADECIMENTO = [
-	"Obrigada! Vou falar com {nome} para te ajudar.",
-	"Perfeito! Vou chamar {nome} para te ajudar. 😊",
-	"Combinado! Vou falar com {nome} agora mesmo.",
-	"Certinho! Vou passar o seu atendimento para {nome}.",
-	"Claro! Vou falar com {nome} para cuidar disso com você.",
-	"Obrigada por me dizer! Vou chamar {nome} para te ajudar.",
-	"Entendido! Vou pedir ajuda para {nome}. 😊",
-	"Tá certo! Vou falar com {nome} para te ajudar.",
-	"Maravilha! Vou passar tudo para {nome}.",
-	"Tudo certo! Vou chamar {nome} para falar com você."
+	"Obrigada, vou falar com {nome} para te ajudar.",
+	"Perfeito, vou chamar {nome} para te ajudar. 😊",
+	"Combinado, vou falar com {nome} agora mesmo.",
+	"Certinho, vou passar o seu atendimento para {nome}.",
+	"Claro, vou falar com {nome} para cuidar disso com você.",
+	"Obrigada por me dizer, vou chamar {nome} para te ajudar.",
+	"Entendido, vou pedir ajuda para {nome}. 😊",
+	"Tá certo, vou falar com {nome} para te ajudar.",
+	"Maravilha, vou passar tudo para {nome}.",
+	"Tudo certo, vou chamar {nome} para falar com você."
 ];
 function agradecimento(nome, sorteio = 0, antes = "") {
 	const comeco = (f) => f.split(/[^\p{L}]/u)[0];
@@ -5540,7 +5541,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			if (p && p !== "outro") return detalhou(p, {
 				assunto: g.assunto || "",
 				setor: g.setor,
-				disse: g.detalhe.etapa === "confirma" && p.detalhe.etapa !== "confirma" ? g.disse : disse
+				disse: g.detalhe.etapa === "confirma" && texto.trim().split(/\s+/).length < 5 ? g.disse : disse
 			});
 			if (detalhando) return null;
 		} else return {
@@ -10553,7 +10554,6 @@ exports.MODELOS_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO;
 exports.MODELO_DA_TRANSCRICAO = MODELO_DA_TRANSCRICAO;
 exports.MOTIVOS_SEM_CONCLUIR = MOTIVOS_SEM_CONCLUIR;
 exports.NADSZAP_PARA_A_EQUIPE = NADSZAP_PARA_A_EQUIPE;
-exports.NAO = NAO;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NOME_DO_SETOR = NOME_DO_SETOR;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
@@ -10586,7 +10586,6 @@ exports.SABER_INICIAL = SABER_INICIAL;
 exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
-exports.SIM = SIM;
 exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
 exports.TENTATIVAS_SEM_REPETIR = TENTATIVAS_SEM_REPETIR;
 exports.TEXTO_AUDIO_DEMAIS = TEXTO_AUDIO_DEMAIS;
