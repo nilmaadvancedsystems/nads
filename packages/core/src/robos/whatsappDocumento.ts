@@ -112,6 +112,11 @@ function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): Passo
   if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', voz, { o: comArtigo(d.docs!, false) }) };
   return { detalhe: { ...d, etapa: 'confirma' }, responder, depois: frase('confirma', voz, trocasDe(d)) };
 }
+/** A pergunta que está no ar, outra vez, sem mudar o que ele já respondeu (o cliente que clica em tudo, 23/12/2026). */
+export const repetirAPergunta = (d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe =>
+  (d.etapa === 'corrige' ? { detalhe: d, responder, depois: frase('corrige', voz) } : seguinte(d, responder, agora, voz));
+/** o que ele escolheu por último, para a Sona voltar a falar disso: "balanço e balancete para a auditoria" */
+export const oQueEscolheu = (d: Detalhe | null | undefined): string => (d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? ' para ' + d.finalidade : '') : '');
 /** "Selecionei errado": a pergunta de antes outra vez, com outras palavras, sem o que ele tinha respondido dali em diante. */
 export const voltarNoDetalhe = (d: Detalhe, para: 'documento' | 'finalidade', responder: string, voz: Voz): PassoDoDetalhe => (para === 'documento'
   ? { detalhe: { etapa: 'documento' }, responder, enquete: enquete('documento', frase('documentoDeNovo', voz), OPCOES_DO_DOCUMENTO) }

@@ -1,51 +1,56 @@
-// O cliente que fica mudando o voto nas enquetes (23/12/2026, o Vitor: "o cliente não pode ficar alterando a enquete e ficar
-// disparando... ele altera uma vez só, depois, se alterar novamente, você vai falar para aguardar o atendimento"). Com o pedido já com
-// alguém, a primeira troca de pessoa vira uma pergunta ("o que você gostaria de falar com Fernando?"): respondeu, o protocolo de antes
-// se encerra e abre outro; daí em diante, só o pedido para aguardar. Assim nunca há mais de 2 protocolos sem resolver. Antes de alguém ser
-// chamado, cada enquete também muda uma vez; depois ela segue com a escolha feita e convida a escrever. Só a lógica e as frases.
-import { dizer, semAcento, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+// O anti-spam das enquetes (23/12/2026, o Vitor: "muito perigoso o cliente clicar em várias coisas"). Antes do protocolo, em cada enquete:
+// a 1ª escolha e uma troca seguem; a 3ª volta para a 2ª; no toque seguinte a Sona avisa que mais um bloqueia; no outro, 30 minutos sem
+// resposta dela, com a equipe toda do assunto chamada. Com o protocolo gerado, nenhuma enquete muda mais: aguardar o encerramento dele, o
+// aviso e o bloqueio. Só a lógica e as frases.
+import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 
 /** quantas vezes ele muda a escolha */
 export const TROCAS_PERMITIDAS = 1;
-/** protocolos sem resolver ao mesmo tempo ("não pode iniciar mais que 2 protocolos sem resolver") */
-export const MAX_PROTOCOLOS_SEM_RESOLVER = 2;
-/** o pedido para aguardar não se repete a cada toque: um a cada 5 minutos */
-export const AVISA_DE_NOVO_MS = 5 * 60000;
-/** por quanto tempo a pergunta "o que você gostaria de falar com ele" espera a resposta */
-export const QUER_TROCAR_VALE_MS = 30 * 60000;
+/** os toques que ele dá enquanto a Sona ainda escreve o aviso não são insistência */
+export const GRACA_DO_AVISO_MS = 10000;
+/** os toques e os avisos valem por este tempo; depois a contagem recomeça */
+export const TOQUES_VALEM_MS = 30 * 60000;
+/** por quanto tempo a Sona para de responder */
+export const BLOQUEIO_MS = 30 * 60000;
 
 /** o que o robô guarda na conversa do número (some quando aceitam ou encerram) */
 export interface Trocas {
-  /** as trocas depois de alguém ser chamado */
-  mudou?: number;
-  /** as trocas em cada enquete antes disso */
+  /** as trocas em cada enquete antes de alguém ser chamado */
   mexeu?: Partial<Record<'assunto' | 'documento' | 'finalidade' | 'errado', number>>;
-  /** quando ela pediu para aguardar pela última vez */
+  /** quando ela avisou pela última vez */
   avisouEm?: number;
-  /** ele quer trocar para esta pessoa, e ela perguntou o assunto */
-  querTrocar?: { nome: string; em: number };
-  /** quem foi chamado em cada protocolo aberto por ele, e quantos já são */
-  chamei?: { protocolo: string; nome: string; abertos: number };
+  /** 1 = pediu para seguir com a escolha; 2 = avisou do bloqueio; 3 = bloqueou */
+  avisos?: number;
+  /** até quando ela não responde */
+  bloqueadoAte?: number;
+  /** o protocolo aberto por ele, e quem foi chamado */
+  chamei?: { protocolo: string; nome: string };
 }
 /** os campos a esquecer quando a equipe aceita ou encerra */
-export const CAMPOS_DAS_TROCAS = ['mudou', 'mexeu', 'avisouEm', 'querTrocar', 'chamei'] as const;
-export const avisouHaPouco = (t: Trocas, agora: number): boolean => agora - Number(t.avisouEm || 0) < AVISA_DE_NOVO_MS;
+export const CAMPOS_DAS_TROCAS = ['mexeu', 'avisouEm', 'avisos', 'bloqueadoAte', 'chamei'] as const;
+/** Tocou além do limite: 'avisa', depois 'alerta' (mais um bloqueia), depois 'bloqueia'. 'cala' = ela acabou de falar, ou já bloqueou. */
+export function quandoInsiste(t: Pick<Trocas, 'avisouEm' | 'avisos'>, agora: number): 'avisa' | 'alerta' | 'bloqueia' | 'cala' {
+  const faz = agora - Number(t.avisouEm || 0);
+  if (faz >= TOQUES_VALEM_MS) return 'avisa';
+  if (faz < GRACA_DO_AVISO_MS) return 'cala';
+  return (['avisa', 'alerta', 'bloqueia'] as const)[t.avisos || 0] ?? 'cala';
+}
 
-/** a primeira troca: a pergunta, no lugar de trocar na hora */
-export const PERGUNTAS_DA_TROCA: readonly string[] = [
-  'O que você gostaria de falar com {nome}?',
-  'Claro, e o que você precisa com {nome}?',
-  'Me conta, qual seria o assunto com {nome}?',
-  'Posso chamar {nome} sim, o que você gostaria de tratar?',
-  'Tudo bem, me diz o que você quer ver com {nome}?',
-];
-/** respondeu: encerra um e abre o outro */
-export const FRASES_DA_TROCA_DE_PROTOCOLO: readonly string[] = [
-  'Tudo bem, vou encerrar o atendimento {velho} e abrir outro com {nome}',
-  'Entendi, encerro o atendimento {velho} e já chamo {nome} em um novo',
-  'Pode deixar, fecho o atendimento {velho} e abro um novo com {nome} 😊',
-  'Combinado, o atendimento {velho} se encerra aqui e {nome} te atende em outro',
-];
+/** Os toques na mesma enquete, para as que não passam pela conversa de quem não tem cadastro (o menu, a nota, a espera). */
+export interface Toques { vezes: number; em: number; ultima: string }
+/** `trocas`: quantas ainda se aceitam (0 = só a primeira escolha; -1 = nenhuma, o protocolo já foi gerado). "Encerrar" passa sempre. */
+export function contarToque(antes: Toques | null | undefined, rotulo: string, agora: number, trocas = TROCAS_PERMITIDAS): { passa: boolean; toques: Toques } {
+  const t = antes && agora - antes.em < TOQUES_VALEM_MS ? antes : { vezes: 0, em: agora, ultima: '' };
+  if (/^0️?⃣/u.test(rotulo)) return { passa: true, toques: t };
+  const passa = t.vezes <= trocas;
+  return { passa, toques: { vezes: t.vezes + 1, em: agora, ultima: passa ? rotulo : t.ultima } };
+}
+/** "5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)" → "balancete" */
+export const assuntoDoRotulo = (rotulo: string): string => {
+  const t = rotulo.replace(/^\d️?⃣\s*/u, '').replace(/\s*\(.*\)\s*$/, '').replace(/^falar sobre\s+/i, '').trim();
+  return t ? t[0]!.toLowerCase() + t.slice(1) : '';
+};
+
 /** mudou de novo: é só aguardar */
 export const FRASES_DE_AGUARDAR: readonly string[] = [
   'Já chamei {nome}, é só aguardar o atendimento 😊',
@@ -54,18 +59,43 @@ export const FRASES_DE_AGUARDAR: readonly string[] = [
   'Para não perder a sua vez, vamos aguardar {nome} 😊',
   'Agora é só aguardar, já pedi para {nome} vir te atender',
 ];
-/** desistiu da troca: continua com quem estava */
-export const FRASES_DE_CONTINUAR: readonly string[] = [
-  'Tudo bem, você continua com {nome}, é só aguardar 😊',
-  'Combinado, continuo chamando {nome} para você',
-  'Sem problema, seguimos com {nome}, aguarda só um pouquinho',
+/** o protocolo já foi gerado: nenhuma enquete muda mais */
+export const FRASES_DO_PROTOCOLO: readonly string[] = [
+  'Já abri o protocolo {protocolo} para você, para mudar de opção é preciso aguardar o encerramento dele',
+  'O seu pedido já está no protocolo {protocolo}, vamos aguardar o encerramento dele para falar de outra coisa 😊',
+  'Agora não dá mais para mudar de opção, é só aguardar o encerramento do protocolo {protocolo} 😊',
+  'Por segurança, as opções não mudam mais, vamos aguardar o encerramento do protocolo {protocolo}',
 ];
-/** antes de chamar alguém, a segunda troca na mesma enquete */
-export const FRASES_DE_SEGUIR: readonly string[] = [
-  'Vamos seguir com o que você já escolheu, se for outra coisa me escreve aqui 😊',
-  'Já anotei a sua escolha, se quiser mudar é só me escrever',
-  'Fico com a sua última escolha, se não for isso me conta por escrito',
+/** o toque seguinte ao aviso: mais um e bloqueia */
+export const FRASES_DE_ALERTA: readonly string[] = [
+  'Infelizmente, se você mudar de opção mais uma vez, o sistema vai bloquear o atendimento por 30 minutos',
+  'Preciso te avisar, com mais um clique o sistema bloqueia o atendimento por 30 minutos, infelizmente é automático 😢',
+  'Só mais um clique e o sistema vai bloquear o atendimento por 30 minutos, infelizmente eu não consigo evitar',
 ];
+/** clicou de novo: bloqueou, e a equipe toda do assunto é chamada */
+export const FRASES_DO_BLOQUEIO: readonly string[] = [
+  'O sistema bloqueou o atendimento por 30 minutos, mas o seu pedido já está com a equipe',
+  'Infelizmente o sistema bloqueou o atendimento por 30 minutos, a equipe já recebeu o seu pedido',
+];
+export const FRASES_DE_CALMA: readonly string[] = [
+  'Respira com calma, toma uma água com açúcar, e quando estiver melhor manda uma mensagem pra gente, que vamos te atender com todo prazer 😊',
+  'Toma uma água com açúcar, descansa um pouquinho, e quando estiver com mais calma me chama aqui, que vamos te atender com todo prazer 😊',
+];
+/** voltou depois dos 30 minutos, com o protocolo ainda aberto */
+export const FRASES_DE_VOLTA: readonly string[] = [
+  'Que bom que você voltou 😊 O seu protocolo {protocolo} continua aberto, e já chamei a equipe de novo',
+  'Oi de novo 😊 Já chamei a equipe outra vez, o seu protocolo {protocolo} continua aberto',
+];
+/** a terceira escolha na mesma enquete (a frase do Vitor): volta para a segunda, com a pergunta que estava no ar */
+export const FRASES_DA_PRESSA: readonly string[] = [
+  'Eu entendo que você está com pressa, mas você já selecionou 3 vezes as opções, {volta}',
+  'Entendo a sua pressa, só que você já escolheu 3 vezes, {volta} 😊',
+  'Sei que você quer resolver logo, mas já foram 3 escolhas na mesma pergunta, {volta}',
+];
+/** a nota tocada pela terceira vez */
+export const FRASES_DA_NOTA_ANOTADA: readonly string[] = ['A sua nota já está anotada, obrigada 😊', 'Já anotei a sua nota, muito obrigada 😊'];
+/** "vamos voltar a falar de balanço e balancete"; sem o assunto, de onde pararam */
+export const voltaPara = (isso: string): string => (isso ? 'vamos voltar a falar de ' + isso : 'vamos continuar de onde paramos');
 /** o "selecionei errado" pela terceira vez: a enquete não está ajudando */
 export const FRASES_DE_ESCREVER: readonly string[] = [
   'Me escreve aqui o que você precisa, que eu te ajudo 😊',
@@ -74,9 +104,8 @@ export const FRASES_DE_ESCREVER: readonly string[] = [
 ];
 const comMaiuscula = (t: string): string => t.replace(/^(\*?)(\p{Ll})/u, (_, a: string, l: string) => a + l.toUpperCase());
 /** `nome` vazio = a equipe toda foi chamada */
-export const fraseDaTroca = (frases: readonly string[], nome: string, voz: Voz = vozDaSona(), velho = ''): string =>
-  comMaiuscula(dizer(voz, frases, { nome: nome ? '*' + nome + '*' : 'a equipe', velho: '*' + velho + '*' }));
-
-const DESISTIU = /^((nao|nada|opa|ops|oi|ah|desculpa?|perdao|obrigad[oa]|por favor) )*(nao|nada( nao)?|deixa( (pra la|assim|quieto|com (el[ea]|\w+)))?|esquece|errei|cliquei errado|selecionei errado|foi (engano|sem querer)|pode (ser|deixar)( com)? (el[ea] mesm[oa]|o mesmo|a mesma)|continua( com \w+)?|prefiro (continuar|esperar)( com \w+)?|(vou|eu) (aguardar|aguardo|esperar|espero)|quero continuar( com \w+)?)( (desculpa?|obrigad[oa]|por favor|mesmo|entao))*$/;
-/** à pergunta da troca, ele respondeu que não quer mais trocar? */
-export const desistiuDaTroca = (texto: string): boolean => DESISTIU.test(semAcento(texto).replace(/[^a-z0-9]+/g, ' ').trim());
+export const fraseDaTroca = (frases: readonly string[], nome: string, voz: Voz = vozDaSona()): string =>
+  comMaiuscula(dizer(voz, frases, { nome: nome ? '*' + nome + '*' : 'a equipe' }));
+/** a frase com o número do protocolo; sem número (o assunto que ninguém conhece), é só aguardar a equipe */
+export const fraseDoProtocolo = (frases: readonly string[], protocolo: string, voz: Voz = vozDaSona()): string =>
+  protocolo ? dizer(voz, frases, { protocolo: '*' + protocolo + '*' }) : fraseDaTroca(FRASES_DE_AGUARDAR, '', voz);

@@ -69,11 +69,11 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     const p = passoSemCadastro({ ...c.g(), mexeu: undefined }, ERRADO, AGORA + 9000, EQUIPE, { votoDaPessoa: ERRADO, afunila: true })!;
     expect([p.enquete?.tipo, p.alvo]).toEqual(['documento', null]);
   });
-  it('"Selecionei errado" na pessoa: volta aos assuntos; depois de passar, devolve os nomes; com alguém já respondendo, nada', () => {
+  it('"Selecionei errado" na pessoa: volta aos assuntos; depois de passar, só aguardar; com alguém já respondendo, nada', () => {
     const g = { avisoEm: AGORA, semCadastro: 'escolhendo' as const, setor: 'contabil' as const, assunto: 'Abrir, alterar ou fechar empresa' };
     expect(passoSemCadastro(g, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ enquete: { tipo: 'assunto' }, alvo: null, guardar: { semCadastro: 'perguntou', assunto: '' } });
     const passou = { ...g, semCadastro: 'passou' as const, quem: 'Clara' };
-    expect(passoSemCadastro(passou, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ escolher: 'contabil', alvo: null, guardar: { semCadastro: 'escolhendo' } });
+    expect(passoSemCadastro(passou, ERRADO, AGORA + 1, EQUIPE, { votoDaPessoa: ERRADO })).toMatchObject({ alvo: null, guardar: { semCadastro: 'passou', quem: 'Clara', avisos: 1 } });
     expect(passoSemCadastro({ ...passou, pessoa: { uid: 'cla', em: AGORA + 5 } }, ERRADO, AGORA + 9, EQUIPE, { votoDaPessoa: ERRADO })).toBeNull();
     for (const t of ['cliquei errado', 'ops, marquei errado', 'escolhi a opção errada', 'errei', 'quero voltar']) expect([t, passoSemCadastro(g, t, AGORA + 1, EQUIPE)?.enquete?.tipo]).toEqual([t, 'assunto']);
     for (const t of ['emiti a nota errada', 'errei na nota fiscal']) expect([t, passoSemCadastro(g, t, AGORA + 1, EQUIPE)?.enquete]).toEqual([t, undefined]);

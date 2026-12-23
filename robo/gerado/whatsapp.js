@@ -327,7 +327,7 @@ function errosDaFrase(f) {
 		[/:/, "dois-pontos"],
 		[/["“”']/, "aspas"],
 		[/!/, "exclamação (prefira vírgula e ponto)"],
-		[/\b(setor|departamento|cadastro|sistema)\b/i, "palavra de sistema"],
+		[/\b(setor|departamento|cadastro|sistema(?! (vai )?bloque))\b/i, "palavra de sistema"],
 		[/\bobrigado\b/i, "a Sona é ela (obrigada)"],
 		[/j[aá] avisei|te responde por aqui/i, "\"já avisei a equipe\""],
 		[/responda? menu|digite/i, "comando de robô"],
@@ -5449,6 +5449,12 @@ function seguinte(d, responder, agora, voz) {
 		depois: frase("confirma", voz, trocasDe(d))
 	};
 }
+const repetirAPergunta = (d, responder, agora, voz) => d.etapa === "corrige" ? {
+	detalhe: d,
+	responder,
+	depois: frase("corrige", voz)
+} : seguinte(d, responder, agora, voz);
+const oQueEscolheu = (d) => d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? " para " + d.finalidade : "") : "";
 const voltarNoDetalhe = (d, para, responder, voz) => para === "documento" ? {
 	detalhe: { etapa: "documento" },
 	responder,
@@ -5625,30 +5631,50 @@ const avisoDaEmocao = (e, texto = "") => "Urgência ALTA: " + (casoDelicado(text
 //#endregion
 //#region packages/core/src/robos/whatsappTrocaDeEscolha.ts
 const TROCAS_PERMITIDAS = 1;
-const MAX_PROTOCOLOS_SEM_RESOLVER = 2;
-const AVISA_DE_NOVO_MS = 3e5;
-const QUER_TROCAR_VALE_MS = 18e5;
+const GRACA_DO_AVISO_MS = 1e4;
+const TOQUES_VALEM_MS = 18e5;
+const BLOQUEIO_MS = 18e5;
 const CAMPOS_DAS_TROCAS = [
-	"mudou",
 	"mexeu",
 	"avisouEm",
-	"querTrocar",
+	"avisos",
+	"bloqueadoAte",
 	"chamei"
 ];
-const avisouHaPouco = (t, agora) => agora - Number(t.avisouEm || 0) < AVISA_DE_NOVO_MS;
-const PERGUNTAS_DA_TROCA = [
-	"O que você gostaria de falar com {nome}?",
-	"Claro, e o que você precisa com {nome}?",
-	"Me conta, qual seria o assunto com {nome}?",
-	"Posso chamar {nome} sim, o que você gostaria de tratar?",
-	"Tudo bem, me diz o que você quer ver com {nome}?"
-];
-const FRASES_DA_TROCA_DE_PROTOCOLO = [
-	"Tudo bem, vou encerrar o atendimento {velho} e abrir outro com {nome}",
-	"Entendi, encerro o atendimento {velho} e já chamo {nome} em um novo",
-	"Pode deixar, fecho o atendimento {velho} e abro um novo com {nome} 😊",
-	"Combinado, o atendimento {velho} se encerra aqui e {nome} te atende em outro"
-];
+function quandoInsiste(t, agora) {
+	const faz = agora - Number(t.avisouEm || 0);
+	if (faz >= 18e5) return "avisa";
+	if (faz < 1e4) return "cala";
+	return [
+		"avisa",
+		"alerta",
+		"bloqueia"
+	][t.avisos || 0] ?? "cala";
+}
+function contarToque(antes, rotulo, agora, trocas = 1) {
+	const t = antes && agora - antes.em < 18e5 ? antes : {
+		vezes: 0,
+		em: agora,
+		ultima: ""
+	};
+	if (/^0️?⃣/u.test(rotulo)) return {
+		passa: true,
+		toques: t
+	};
+	const passa = t.vezes <= trocas;
+	return {
+		passa,
+		toques: {
+			vezes: t.vezes + 1,
+			em: agora,
+			ultima: passa ? rotulo : t.ultima
+		}
+	};
+}
+const assuntoDoRotulo = (rotulo) => {
+	const t = rotulo.replace(/^\d️?⃣\s*/u, "").replace(/\s*\(.*\)\s*$/, "").replace(/^falar sobre\s+/i, "").trim();
+	return t ? t[0].toLowerCase() + t.slice(1) : "";
+};
 const FRASES_DE_AGUARDAR = [
 	"Já chamei {nome}, é só aguardar o atendimento 😊",
 	"Seu pedido já está com {nome}, aguarda só um pouquinho",
@@ -5656,28 +5682,35 @@ const FRASES_DE_AGUARDAR = [
 	"Para não perder a sua vez, vamos aguardar {nome} 😊",
 	"Agora é só aguardar, já pedi para {nome} vir te atender"
 ];
-const FRASES_DE_CONTINUAR = [
-	"Tudo bem, você continua com {nome}, é só aguardar 😊",
-	"Combinado, continuo chamando {nome} para você",
-	"Sem problema, seguimos com {nome}, aguarda só um pouquinho"
+const FRASES_DO_PROTOCOLO = [
+	"Já abri o protocolo {protocolo} para você, para mudar de opção é preciso aguardar o encerramento dele",
+	"O seu pedido já está no protocolo {protocolo}, vamos aguardar o encerramento dele para falar de outra coisa 😊",
+	"Agora não dá mais para mudar de opção, é só aguardar o encerramento do protocolo {protocolo} 😊",
+	"Por segurança, as opções não mudam mais, vamos aguardar o encerramento do protocolo {protocolo}"
 ];
-const FRASES_DE_SEGUIR = [
-	"Vamos seguir com o que você já escolheu, se for outra coisa me escreve aqui 😊",
-	"Já anotei a sua escolha, se quiser mudar é só me escrever",
-	"Fico com a sua última escolha, se não for isso me conta por escrito"
+const FRASES_DE_ALERTA = [
+	"Infelizmente, se você mudar de opção mais uma vez, o sistema vai bloquear o atendimento por 30 minutos",
+	"Preciso te avisar, com mais um clique o sistema bloqueia o atendimento por 30 minutos, infelizmente é automático 😢",
+	"Só mais um clique e o sistema vai bloquear o atendimento por 30 minutos, infelizmente eu não consigo evitar"
 ];
+const FRASES_DO_BLOQUEIO = ["O sistema bloqueou o atendimento por 30 minutos, mas o seu pedido já está com a equipe", "Infelizmente o sistema bloqueou o atendimento por 30 minutos, a equipe já recebeu o seu pedido"];
+const FRASES_DE_CALMA = ["Respira com calma, toma uma água com açúcar, e quando estiver melhor manda uma mensagem pra gente, que vamos te atender com todo prazer 😊", "Toma uma água com açúcar, descansa um pouquinho, e quando estiver com mais calma me chama aqui, que vamos te atender com todo prazer 😊"];
+const FRASES_DE_VOLTA = ["Que bom que você voltou 😊 O seu protocolo {protocolo} continua aberto, e já chamei a equipe de novo", "Oi de novo 😊 Já chamei a equipe outra vez, o seu protocolo {protocolo} continua aberto"];
+const FRASES_DA_PRESSA = [
+	"Eu entendo que você está com pressa, mas você já selecionou 3 vezes as opções, {volta}",
+	"Entendo a sua pressa, só que você já escolheu 3 vezes, {volta} 😊",
+	"Sei que você quer resolver logo, mas já foram 3 escolhas na mesma pergunta, {volta}"
+];
+const FRASES_DA_NOTA_ANOTADA = ["A sua nota já está anotada, obrigada 😊", "Já anotei a sua nota, muito obrigada 😊"];
+const voltaPara = (isso) => isso ? "vamos voltar a falar de " + isso : "vamos continuar de onde paramos";
 const FRASES_DE_ESCREVER = [
 	"Me escreve aqui o que você precisa, que eu te ajudo 😊",
 	"Vamos do jeito mais fácil, me conta com as suas palavras o que você precisa",
 	"Pode me escrever o que você precisa, que eu resolvo com você 😊"
 ];
 const comMaiuscula$1 = (t) => t.replace(/^(\*?)(\p{Ll})/u, (_, a, l) => a + l.toUpperCase());
-const fraseDaTroca = (frases, nome, voz = vozDaSona(), velho = "") => comMaiuscula$1(dizer(voz, frases, {
-	nome: nome ? "*" + nome + "*" : "a equipe",
-	velho: "*" + velho + "*"
-}));
-const DESISTIU = /^((nao|nada|opa|ops|oi|ah|desculpa?|perdao|obrigad[oa]|por favor) )*(nao|nada( nao)?|deixa( (pra la|assim|quieto|com (el[ea]|\w+)))?|esquece|errei|cliquei errado|selecionei errado|foi (engano|sem querer)|pode (ser|deixar)( com)? (el[ea] mesm[oa]|o mesmo|a mesma)|continua( com \w+)?|prefiro (continuar|esperar)( com \w+)?|(vou|eu) (aguardar|aguardo|esperar|espero)|quero continuar( com \w+)?)( (desculpa?|obrigad[oa]|por favor|mesmo|entao))*$/;
-const desistiuDaTroca = (texto) => DESISTIU.test(semAcento(texto).replace(/[^a-z0-9]+/g, " ").trim());
+const fraseDaTroca = (frases, nome, voz = vozDaSona()) => comMaiuscula$1(dizer(voz, frases, { nome: nome ? "*" + nome + "*" : "a equipe" }));
+const fraseDoProtocolo = (frases, protocolo, voz = vozDaSona()) => protocolo ? dizer(voz, frases, { protocolo: "*" + protocolo + "*" }) : fraseDaTroca(FRASES_DE_AGUARDAR, "", voz);
 
 //#endregion
 //#region packages/core/src/robos/whatsappSemCadastro.ts
@@ -5849,16 +5882,11 @@ const FRASES_DO_AGRADECIMENTO_DEPOIS = [
 	"Prontinho, seu pedido já está com {nome}, que te responde quando o escritório abrir."
 ];
 const agradecimento = (nome, voz = vozDaSona(), agora = 0) => dizer(voz, agora && foraDoHorario(agora) ? FRASES_DO_AGRADECIMENTO_DEPOIS : FRASES_DO_AGRADECIMENTO, { nome: nome ? "*" + nome + "*" : "a equipe" });
-const mensagemDoProtocolo = (protocolo, novo, trocou = false) => "Se perguntarem o número do seu atendimento, " + (trocou ? "agora é" : novo ? "é" : "continua sendo") + " *" + protocolo + "*.";
+const mensagemDoProtocolo = (protocolo, novo) => "Se perguntarem o número do seu atendimento, " + (novo ? "é" : "continua sendo") + " *" + protocolo + "*.";
 const semResposta = (g) => !g.pessoa || g.pessoa.em === g.avisoEm;
 const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && semResposta(g);
 const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
-const SETORES_QUE_RESPONDEM = [
-	"dp",
-	"fiscal",
-	"contabil"
-];
-const jaEscolheuOutra = (g, enquete, texto) => enquete === "assunto" ? !!g.assunto && g.assunto !== texto.trim() : enquete === "documento" ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join() : g.detalhe?.finalidade !== void 0 && mudaAFinalidade(g.detalhe, texto);
+const jaEscolheuOutra = (g, enquete, texto) => enquete === "assunto" ? (!!g.assunto || !!g.mexeu?.assunto) && g.assunto !== texto.trim() : enquete === "documento" ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join() : g.detalhe?.finalidade !== void 0 && mudaAFinalidade(g.detalhe, texto);
 const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
 const simples = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
@@ -5892,20 +5920,17 @@ const outraPessoaPedida = (g, texto, equipe) => {
 	return p && p.uids.length && p.nome && p.nome !== quemEleEspera(g) ? p.nome : "";
 };
 function mexeNaEspera(g, r, agora, equipe = []) {
-	if (!g || g.semCadastro !== "passou" || !semResposta(g) || g.irritado) return null;
-	if (r.voto) {
-		if (r.enquete === "espera" || ![
-			"assunto",
-			"pessoa",
-			"documento",
-			"finalidade"
-		].includes(r.enquete || "")) return null;
-		if (!g.querTrocar && (r.enquete === "pessoa" && !trocouAPessoa(g, r.voto) || r.enquete === "assunto" && !trocouOAssunto(g, r.voto))) return null;
-	} else {
-		if (g.querTrocar && agora - g.querTrocar.em < 18e5) return ehOkOuObrigado(r.texto) || !/[\p{L}\p{N}]/u.test(r.texto) ? null : "fala";
-		if (!pediuOMenu(r.texto) && !outraPessoaPedida(g, r.texto, equipe)) return null;
-	}
-	return (g.mudou || 0) >= 1 && !g.querTrocar && avisouHaPouco(g, agora) ? "cala" : "fala";
+	if (!g || g.semCadastro !== "passou" || !semResposta(g)) return null;
+	if (!r.voto) return g.irritado || !pediuOMenu(r.texto) && !outraPessoaPedida(g, r.texto, equipe) ? null : quandoInsiste(g, agora) === "avisa" ? "fala" : "cala";
+	if (![
+		"assunto",
+		"pessoa",
+		"documento",
+		"finalidade"
+	].includes(r.enquete || "")) return null;
+	if (g.irritado) return "cala";
+	if ((r.enquete === "pessoa" ? !trocouAPessoa(g, r.voto) : r.enquete === "assunto" ? !trocouOAssunto(g, r.voto) : !jaEscolheuOutra(g, r.enquete, r.texto) && r.texto.trim() !== "Selecionei errado 😢") && !g.avisos) return null;
+	return quandoInsiste(g, agora) === "cala" ? "cala" : "fala";
 }
 function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0 } = {}) {
 	const g = guardada || {};
@@ -5965,110 +5990,50 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			})
 		};
 	}
-	const esperandoAlguem = vale && g.semCadastro === "passou" && semResposta(g) && !g.irritado;
-	let mudou = g.mudou || 0;
-	if (esperandoAlguem) {
-		const enquete = votoDaPessoa ? "pessoa" : voto ? "assunto" : votoDoDetalhe;
-		const mexe = mexeNaEspera(g, {
+	const enquete = votoDaPessoa ? "pessoa" : voto ? "assunto" : votoDoDetalhe;
+	if (vale && g.semCadastro === "passou" && (enquete || semResposta(g) && !g.irritado)) {
+		if (mexeNaEspera(g, {
 			enquete,
-			voto: votoDaPessoa || voto || (votoDoDetalhe ? texto : ""),
+			voto: enquete ? votoDaPessoa || voto || texto : "",
 			texto
-		}, agora, equipe);
-		if (!mexe || mexe === "cala") return null;
-		const fica = (frases) => ({
-			responder: fraseDaTroca(frases, quemEleEspera(g), voz),
+		}, agora, equipe) !== "fala") return null;
+		const faz = quandoInsiste(g, agora);
+		if (faz === "bloqueia") return bloquear();
+		return {
+			responder: faz === "alerta" ? dizer(voz, FRASES_DE_ALERTA) : fraseDoProtocolo(FRASES_DO_PROTOCOLO, g.chamei?.protocolo || "", voz),
 			alvo: null,
-			guardar: {
-				avisoEm: Number(g.avisoEm),
-				semCadastro: "passou",
-				assunto: g.assunto || "",
-				setor: g.setor,
-				quem: g.quem,
-				disse: g.disse,
-				detalhe: g.detalhe,
-				mudou: Math.max(1, mudou),
-				avisouEm: agora,
-				querTrocar: void 0
-			}
-		});
-		const quer = g.querTrocar;
-		if (quer) {
-			if (enquete) return votoDaPessoa === quer.nome ? null : fica(FRASES_DE_CONTINUAR);
-			if (desistiuDaTroca(texto)) return fica(FRASES_DE_CONTINUAR);
-			const dela = equipe.find((p) => p.ativo !== false && String(p.nome || "").trim() === quer.nome);
-			if (!dela) return fica(FRASES_DE_CONTINUAR);
-			const setor = SETORES_QUE_RESPONDEM.find((s) => s === dela.departamento) || g.setor || null;
-			return {
-				responder: "",
-				alvo: {
-					uids: [dela.uid],
-					setor,
-					nome: quer.nome
-				},
-				guardar: guardar("passou", {
-					assunto: setor === g.setor ? g.assunto || "" : "",
-					setor: setor || void 0,
-					quem: quer.nome,
-					disse: texto.trim().slice(0, 600),
-					mudou,
-					avisouEm: void 0,
-					querTrocar: void 0
-				})
-			};
-		}
-		if (mudou >= 1 || votoDoDetalhe) return fica(FRASES_DE_AGUARDAR);
-		mudou++;
-		const nome = votoDaPessoa ? votoDaPessoa === "Sem preferência" || votoDaPessoa === "Selecionei errado 😢" ? "" : votoDaPessoa : voto || pediuOMenu(texto) ? "" : outraPessoaPedida(g, texto, equipe);
-		if (nome) return {
-			responder: fraseDaTroca(PERGUNTAS_DA_TROCA, nome, voz),
-			alvo: null,
-			guardar: {
-				avisoEm: Number(g.avisoEm),
-				semCadastro: "passou",
-				assunto: g.assunto || "",
-				setor: g.setor,
-				quem: g.quem,
-				disse: g.disse,
-				detalhe: g.detalhe,
-				mudou,
-				querTrocar: {
-					nome,
-					em: agora
-				}
-			}
+			guardar: comoEsta(faz === "alerta" ? 2 : 1)
 		};
 	}
 	const p = passoDaConversa();
 	if (p && !vale) Object.assign(p.guardar, {
-		mudou: void 0,
-		mexeu: void 0,
+		mexeu: p.guardar.mexeu,
 		avisouEm: void 0,
-		querTrocar: void 0
+		avisos: void 0,
+		bloqueadoAte: void 0,
+		chamei: void 0
 	});
-	if (p && mudou !== (g.mudou || 0)) Object.assign(p.guardar, {
-		mudou,
-		mexeu: { assunto: 1 }
+	else if (p && p.guardar.semCadastro === "passou" && !p.bloqueou) Object.assign(p.guardar, {
+		avisouEm: void 0,
+		avisos: void 0
 	});
 	return p;
 	function passoDaConversa() {
-		if (pediuOMenu(texto)) return Object.assign(perguntar(), { guardar: guardar("perguntou", { mexeu: void 0 }) });
+		if (pediuOMenu(texto)) {
+			const erros = vale && g.semCadastro !== "passou" ? (g.mexeu?.errado || 0) + 1 : 0;
+			return erros > 3 ? insistiu(erros) : Object.assign(perguntar(), { guardar: guardar("perguntou", { mexeu: { errado: erros } }) });
+		}
 		const naEnquete = voto ? "assunto" : votoDoDetalhe === "documento" || votoDoDetalhe === "finalidade" ? votoDoDetalhe : null;
 		if (naEnquete && texto.trim() !== "Selecionei errado 😢" && jaEscolheuOutra(g, naEnquete, texto)) {
 			const vezes = g.mexeu?.[naEnquete] || 0;
-			if (vezes >= 1 && g.semCadastro !== "passou") return avisouHaPouco(g, agora) ? null : {
-				responder: dizer(voz, FRASES_DE_SEGUIR),
-				alvo: null,
-				guardar: {
-					avisoEm: Number(g.avisoEm),
-					semCadastro: g.semCadastro,
-					assunto: g.assunto || "",
-					setor: g.setor,
-					quem: g.quem,
-					disse: g.disse,
-					detalhe: g.detalhe,
-					avisouEm: agora
-				}
-			};
+			if (vezes >= 1 && g.semCadastro !== "passou") {
+				const faz = quandoInsiste(g, agora);
+				return faz === "cala" ? null : faz === "avisa" ? voltarParaASegunda() : faz === "alerta" ? {
+					responder: dizer(voz, FRASES_DE_ALERTA),
+					alvo: null,
+					guardar: comoEsta(2)
+				} : bloquear();
+			}
 			const q = passoDoFluxo();
 			if (q) q.guardar.mexeu = {
 				...g.mexeu,
@@ -6078,16 +6043,94 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		}
 		return passoDoFluxo();
 	}
+	function comoEsta(avisos) {
+		return {
+			avisoEm: Number(g.avisoEm),
+			semCadastro: g.semCadastro,
+			assunto: g.assunto || "",
+			setor: g.setor,
+			quem: g.quem,
+			disse: g.disse,
+			detalhe: g.detalhe,
+			avisouEm: agora,
+			avisos
+		};
+	}
+	function insistiu(errado) {
+		return quandoInsiste(g, agora) === "cala" ? null : errado > 4 ? bloquear() : {
+			responder: dizer(voz, FRASES_DE_ALERTA),
+			alvo: null,
+			guardar: {
+				...comoEsta(2),
+				mexeu: { errado }
+			}
+		};
+	}
+	function bloquear() {
+		return {
+			responder: dizer(voz, FRASES_DO_BLOQUEIO),
+			depois: dizer(voz, FRASES_DE_CALMA),
+			alvo: {
+				uids: [],
+				setor: g.setor || null,
+				nome: ""
+			},
+			bloqueou: true,
+			guardar: guardar("passou", {
+				assunto: g.assunto || "",
+				setor: g.setor,
+				quem: "",
+				disse: g.disse,
+				detalhe: g.detalhe,
+				avisouEm: agora,
+				avisos: 3,
+				bloqueadoAte: agora + BLOQUEIO_MS
+			})
+		};
+	}
+	function voltarParaASegunda() {
+		const isso = oQueEscolheu(g.detalhe) || (g.assunto ? g.assunto[0].toLowerCase() + g.assunto.slice(1) : "");
+		const responder = dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) });
+		const fica = {
+			...comoEsta(1),
+			avisoEm: agora
+		};
+		if (g.semCadastro === "escolhendo" && g.setor) return {
+			responder,
+			escolher: g.setor,
+			alvo: null,
+			guardar: fica
+		};
+		if (g.semCadastro === "detalhando" && g.detalhe) {
+			const p = repetirAPergunta(g.detalhe, responder, agora, voz);
+			return {
+				responder,
+				...p.depois ? { depois: p.depois } : {},
+				...p.enquete ? { enquete: p.enquete } : {},
+				alvo: null,
+				guardar: {
+					...fica,
+					detalhe: p.detalhe
+				}
+			};
+		}
+		return {
+			responder,
+			depois: CONTE_O_ASSUNTO,
+			alvo: null,
+			guardar: fica
+		};
+	}
 	function passoDoFluxo() {
 		const tocouErrado = (!!votoDaPessoa || !!votoDoDetalhe) && texto.trim() === "Selecionei errado 😢";
 		if (tocouErrado || !voto && !votoDaPessoa && !votoDoDetalhe && vale && g.semCadastro !== "passou" && g.semCadastro !== "cumprimentou" && (texto.trim() === "Selecionei errado 😢" || ERROU_AO_ESCOLHER.test(simples(texto)))) {
 			const erros = (g.mexeu?.errado || 0) + 1;
-			if (tocouErrado && g.semCadastro !== "passou" && erros > 2 && !(votoDaPessoa && g.semCadastro !== "escolhendo")) return {
+			if (tocouErrado && g.semCadastro !== "passou" && erros > 2 && !(votoDaPessoa && g.semCadastro !== "escolhendo")) return erros > 3 ? insistiu(erros) : {
 				responder: dizer(voz, FRASES_DE_ESCREVER),
 				alvo: null,
 				guardar: guardar("perguntou", {
 					disse: g.disse,
-					mexeu: void 0
+					mexeu: { errado: erros }
 				})
 			};
 			const voltou = voltarAPergunta(tocouErrado);
@@ -11394,10 +11437,10 @@ exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
 exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
 exports.AUDIO_SEM_CADASTRO = AUDIO_SEM_CADASTRO;
 exports.AVALIACAO_VALE_MS = AVALIACAO_VALE_MS;
-exports.AVISA_DE_NOVO_MS = AVISA_DE_NOVO_MS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.A_EQUIPE_PEDIU = A_EQUIPE_PEDIU;
 exports.A_IA_CUIDA = A_IA_CUIDA;
+exports.BLOQUEIO_MS = BLOQUEIO_MS;
 exports.CAMPOS_DAS_TROCAS = CAMPOS_DAS_TROCAS;
 exports.CHAMA_DE_NOVO_MS = CHAMA_DE_NOVO_MS;
 exports.CHAVES_DESLIGADAS = CHAVES_DESLIGADAS;
@@ -11429,17 +11472,19 @@ exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.FRASES_DA_EMOCAO = FRASES_DA_EMOCAO;
 exports.FRASES_DA_FILA = FRASES_DA_FILA;
-exports.FRASES_DA_TROCA_DE_PROTOCOLO = FRASES_DA_TROCA_DE_PROTOCOLO;
+exports.FRASES_DA_NOTA_ANOTADA = FRASES_DA_NOTA_ANOTADA;
+exports.FRASES_DA_PRESSA = FRASES_DA_PRESSA;
 exports.FRASES_DE_AGUARDAR = FRASES_DE_AGUARDAR;
+exports.FRASES_DE_ALERTA = FRASES_DE_ALERTA;
+exports.FRASES_DE_CALMA = FRASES_DE_CALMA;
 exports.FRASES_DE_CHAMAR_DE_NOVO = FRASES_DE_CHAMAR_DE_NOVO;
-exports.FRASES_DE_CONTINUAR = FRASES_DE_CONTINUAR;
 exports.FRASES_DE_ENCAMINHAR = FRASES_DE_ENCAMINHAR;
 exports.FRASES_DE_ESCREVER = FRASES_DE_ESCREVER;
 exports.FRASES_DE_QUEM_AGUARDA = FRASES_DE_QUEM_AGUARDA;
 exports.FRASES_DE_QUEM_AGUARDA_NA_FILA = FRASES_DE_QUEM_AGUARDA_NA_FILA;
 exports.FRASES_DE_QUEM_CHEGOU = FRASES_DE_QUEM_CHEGOU;
 exports.FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE = FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE;
-exports.FRASES_DE_SEGUIR = FRASES_DE_SEGUIR;
+exports.FRASES_DE_VOLTA = FRASES_DE_VOLTA;
 exports.FRASES_DO_ACEITE = FRASES_DO_ACEITE;
 exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
 exports.FRASES_DO_AGRADECIMENTO_DEPOIS = FRASES_DO_AGRADECIMENTO_DEPOIS;
@@ -11447,13 +11492,16 @@ exports.FRASES_DO_ATENDENTE = FRASES_DO_ATENDENTE;
 exports.FRASES_DO_ATENDENTE_DEPOIS = FRASES_DO_ATENDENTE_DEPOIS;
 exports.FRASES_DO_BEM = FRASES_DO_BEM;
 exports.FRASES_DO_BEM_E_EU = FRASES_DO_BEM_E_EU;
+exports.FRASES_DO_BLOQUEIO = FRASES_DO_BLOQUEIO;
 exports.FRASES_DO_DETALHE = FRASES_DO_DETALHE;
 exports.FRASES_DO_ENGANO = FRASES_DO_ENGANO;
+exports.FRASES_DO_PROTOCOLO = FRASES_DO_PROTOCOLO;
 exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
 exports.FRASES_DO_REPASSE = FRASES_DO_REPASSE;
 exports.FRASES_DO_REPASSE_DEPOIS = FRASES_DO_REPASSE_DEPOIS;
 exports.FRASES_DO_REPASSE_DE_ASSUNTO = FRASES_DO_REPASSE_DE_ASSUNTO;
 exports.FRASES_SEM_OUTRA_PESSOA = FRASES_SEM_OUTRA_PESSOA;
+exports.GRACA_DO_AVISO_MS = GRACA_DO_AVISO_MS;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
 exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
@@ -11485,7 +11533,6 @@ exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
 exports.MAX_OPCOES_DA_ENQUETE = MAX_OPCOES_DA_ENQUETE;
 exports.MAX_PALAVRAS_DO_CLIENTE = MAX_PALAVRAS_DO_CLIENTE;
 exports.MAX_PERGUNTA_DO_SABER = MAX_PERGUNTA_DO_SABER;
-exports.MAX_PROTOCOLOS_SEM_RESOLVER = MAX_PROTOCOLOS_SEM_RESOLVER;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
 exports.MAX_RESPOSTA_DO_SABER = MAX_RESPOSTA_DO_SABER;
 exports.MAX_SAIDAS_DA_SIMULACAO = MAX_SAIDAS_DA_SIMULACAO;
@@ -11515,7 +11562,6 @@ exports.PELO_CELULAR = PELO_CELULAR;
 exports.PERGUNTAS_DA_ESPERA = PERGUNTAS_DA_ESPERA;
 exports.PERGUNTAS_DA_ESPERA_NA_FILA = PERGUNTAS_DA_ESPERA_NA_FILA;
 exports.PERGUNTAS_DA_PESSOA = PERGUNTAS_DA_PESSOA;
-exports.PERGUNTAS_DA_TROCA = PERGUNTAS_DA_TROCA;
 exports.PERGUNTAS_DE_VOLTA = PERGUNTAS_DE_VOLTA;
 exports.PERGUNTAS_DO_ASSUNTO = PERGUNTAS_DO_ASSUNTO;
 exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
@@ -11526,7 +11572,6 @@ exports.PRAZO_DO_ACEITE_MS = PRAZO_DO_ACEITE_MS;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.QUEM_USA_O_WHATSAPP = QUEM_USA_O_WHATSAPP;
-exports.QUER_TROCAR_VALE_MS = QUER_TROCAR_VALE_MS;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
 exports.REGRAS_DA_CONVERSA = REGRAS_DA_CONVERSA;
 exports.REGRAS_DO_TRANSBORDO = REGRAS_DO_TRANSBORDO;
@@ -11564,6 +11609,7 @@ exports.TIPO_DA_IA = TIPO_DA_IA;
 exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
 exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
+exports.TOQUES_VALEM_MS = TOQUES_VALEM_MS;
 exports.TROCAS_PERMITIDAS = TROCAS_PERMITIDAS;
 exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
 exports.aIaJaRespondeu = aIaJaRespondeu;
@@ -11575,6 +11621,7 @@ exports.agradecimento = agradecimento;
 exports.aindaEspera = aindaEspera;
 exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
+exports.assuntoDoRotulo = assuntoDoRotulo;
 exports.atendimentoAberto = atendimentoAberto;
 exports.atendimentoAceito = atendimentoAceito;
 exports.atendimentoChamado = atendimentoChamado;
@@ -11594,7 +11641,6 @@ exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
 exports.avisosDoProtocolo = avisosDoProtocolo;
-exports.avisouHaPouco = avisouHaPouco;
 exports.casoDelicado = casoDelicado;
 exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
@@ -11612,6 +11658,7 @@ exports.comecarODetalhe = comecarODetalhe;
 exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
 exports.contarNoDia = contarNoDia;
+exports.contarToque = contarToque;
 exports.contatoParaGravar = contatoParaGravar;
 exports.conteudoDaEnquete = conteudoDaEnquete;
 exports.conteudoDoEspecial = conteudoDoEspecial;
@@ -11625,7 +11672,6 @@ exports.dataIso = dataIso;
 exports.descricaoComAcrescimo = descricaoComAcrescimo;
 exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
-exports.desistiuDaTroca = desistiuDaTroca;
 exports.deveEncerrarSozinho = deveEncerrarSozinho;
 exports.dizer = dizer;
 exports.doSetorSemEmpresa = doSetorSemEmpresa;
@@ -11667,6 +11713,7 @@ exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
 exports.fraseDaEspera = fraseDaEspera;
 exports.fraseDaTroca = fraseDaTroca;
+exports.fraseDoProtocolo = fraseDoProtocolo;
 exports.historicoCom = historicoCom;
 exports.historicoDepoisDeEncerrar = historicoDepoisDeEncerrar;
 exports.historicoDosProtocolos = historicoDosProtocolos;
@@ -11734,6 +11781,7 @@ exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.numerosDosAtendimentos = numerosDosAtendimentos;
+exports.oQueEscolheu = oQueEscolheu;
 exports.oQueOClienteDisse = oQueOClienteDisse;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
@@ -11778,6 +11826,7 @@ exports.protocoloFormatado = protocoloFormatado;
 exports.proximoProtocolo = proximoProtocolo;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quandoDoEvento = quandoDoEvento;
+exports.quandoInsiste = quandoInsiste;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemCuidaSozinho = quemCuidaSozinho;
 exports.quemFoiCitado = quemFoiCitado;
@@ -11786,6 +11835,7 @@ exports.quemResponde = quemResponde;
 exports.quemVeONadszap = quemVeONadszap;
 exports.redirecionadaNaTela = redirecionadaNaTela;
 exports.registrosDaPasta = registrosDaPasta;
+exports.repetirAPergunta = repetirAPergunta;
 exports.respondeTodos = respondeTodos;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
 exports.respostaDaEspera = respostaDaEspera;
@@ -11855,6 +11905,7 @@ exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
 exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
+exports.voltaPara = voltaPara;
 exports.voltarNoDetalhe = voltarNoDetalhe;
 exports.vozDaSona = vozDaSona;
 exports.wavMono16 = wavMono16;
