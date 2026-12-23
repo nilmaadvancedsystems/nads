@@ -26,8 +26,8 @@ function conversa(sorteio = 0) {
 }
 
 describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', () => {
-  it('por enquanto só no celular de teste', () => {
-    expect(AFUNILA_PARA_TODOS).toBe(false);
+  it('liberado para todos em 23/12/2026; desligado, segue direto para a pessoa', () => {
+    expect(AFUNILA_PARA_TODOS).toBe(true);
     expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, ASSUNTO, AGORA + 1, EQUIPE, { voto: ASSUNTO })?.escolher).toBe('contabil');
   });
   it('o caminho inteiro: qual, para quê, o período, a confirmação e a pessoa', () => {
@@ -41,10 +41,16 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(fim).toMatchObject({ alvo: { uids: ['cla'] }, guardar: { semCadastro: 'passou' } });
     expect(resumoDoDetalhe(fim!.guardar.detalhe)).toBe('Balanço de janeiro a novembro de 2026, para fornecedor');
   });
-  it('os extratos não perguntam para quê', () => {
+  it('os extratos vão direto para a pessoa (terão outro caminho), e trocar para o balancete ainda vale', () => {
     const c = conversa(); c.assunto();
-    expect(c.toca('documento', 'Extratos')?.depois).toMatch(/período/);
-    expect(c.diz('mês passado')?.enquete?.pergunta).toBe('Deixa eu ver se entendi: você precisa dos extratos de novembro de 2026. É isso?');
+    const p = c.toca('documento', 'Extratos')!;
+    expect(p).toMatchObject({ responder: 'Perfeito, extratos então! 😊', escolher: 'contabil', guardar: { semCadastro: 'escolhendo' } });
+    expect([p.depois, p.enquete, resumoDoDetalhe(p.guardar.detalhe)]).toEqual([undefined, undefined, 'Extratos']);
+    for (const t of [SIM, NAO]) expect(c.toca('confirma', t)).toBeNull();
+    expect(c.toca('finalidade', 'Auditoria')).toBeNull();
+    expect(c.toca('documento', 'Balancete')?.enquete?.tipo).toBe('finalidade');
+    const d = conversa(); d.assunto(); d.toca('documento', 'Extratos');
+    expect(d.diz('de janeiro a março')).toMatchObject({ alvo: { uids: [], setor: 'contabil' }, guardar: { semCadastro: 'passou', disse: 'de janeiro a março' } });
   });
   it('escreveu em vez de tocar: vale, e o que já disse não se pergunta', () => {
     const c = conversa();
@@ -59,10 +65,10 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(conversa().diz('é sobre os extratos')?.escolher).toBe('contabil');
   });
   it('não entendeu o período: pergunta mais uma vez e depois passa com o que ele escreveu', () => {
-    const c = conversa(); c.assunto(); c.toca('documento', 'Extratos');
+    const c = conversa(); c.assunto(); c.toca('documento', 'Balancete'); c.toca('finalidade', 'Auditoria');
     expect(c.diz('daquele tempo da obra')).toMatchObject({ responder: 'Desculpa, não peguei o período direitinho. 🙈', guardar: { semCadastro: 'detalhando' } });
     expect(c.diz('da obra do galpão')).toMatchObject({ escolher: 'contabil', guardar: { semCadastro: 'escolhendo', disse: 'daquele tempo da obra\nda obra do galpão' } });
-    const d = conversa(); d.assunto(); d.toca('documento', 'Extratos');
+    const d = conversa(); d.assunto(); d.toca('documento', 'Balanço'); d.toca('finalidade', 'Auditoria');
     expect(d.diz('não sei')?.escolher).toBe('contabil');
   });
   it('corrige: pelo "não", escrevendo o certo direto, ou trocando o toque de antes', () => {
@@ -71,14 +77,14 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(c.diz('é o balanço')?.enquete?.pergunta).toContain('do balanço de 2025, para auditoria');
     expect(c.diz('não, é 2024')?.enquete?.pergunta).toContain('do balanço de 2024');
     expect(c.toca('finalidade', 'Licitação')?.enquete?.pergunta).toContain('do balanço de 2024, para licitação');
-    expect(c.toca('documento', 'Extratos')?.enquete?.pergunta).toContain('dos extratos de 2024. É');
+    expect(c.toca('documento', 'Balancete')?.enquete?.pergunta).toContain('do balancete de 2024, para licitação');
     c.toca('confirma', SIM);
     expect(c.toca('confirma', SIM)).toBeNull();
     // já escolhendo a pessoa, ainda dá para corrigir
     expect(c.diz('melhor de março a maio de 2024')?.enquete?.pergunta).toContain('de março a maio de 2024');
     c.toca('confirma', NAO);
     const errado = c.diz('deixa que eu explico');
-    expect([errado?.escolher, resumoDoDetalhe(errado?.guardar.detalhe)]).toEqual(['contabil', 'Extratos']);
+    expect([errado?.escolher, resumoDoDetalhe(errado?.guardar.detalhe)]).toEqual(['contabil', 'Balancete, para licitação']);
   });
   it('no meio, a pessoa pelo nome, a ameaça e o outro assunto saem das perguntas', () => {
     const c = conversa(); c.assunto(); c.toca('documento', 'Balancete');
@@ -95,7 +101,8 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   it('o "ok" e o emoji não respondem às perguntas; o joinha confirma; o "oi" de depois recomeça; o toque vale depois de um dia', () => {
     const c = conversa(); c.assunto();
     for (const t of ['ok', '😊', 'oi']) expect([t, c.diz(t)]).toEqual([t, null]);
-    expect(c.toca('documento', 'Extratos', PERGUNTA_VALE_MS + 1)?.depois).toMatch(/período/);
+    expect(c.toca('documento', 'Balancete', PERGUNTA_VALE_MS + 1)?.enquete?.tipo).toBe('finalidade');
+    c.toca('finalidade', 'Licitação');
     c.diz('2025');
     expect(c.diz('👍')?.escolher).toBe('contabil');
     const d = conversa(); d.assunto();

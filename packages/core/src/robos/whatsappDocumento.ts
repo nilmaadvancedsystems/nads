@@ -1,16 +1,17 @@
 // O assunto "Balancete, balanço e extratos" afunilado (23/12/2026, o Vitor: "você vai afunilar ainda mais"): qual dos três; o
 // balanço e o balancete, se é para fornecedor, auditoria ou licitação; o período, que o cliente escreve e a Sona lê e diz de
 // volta para ele confirmar. Confirmado, a pergunta de com quem ele quer falar (whatsappSemCadastro.ts) segue como antes.
+// Os extratos, por enquanto, vão direto para a escolha da pessoa: vão ganhar outro caminho (o Vitor, no mesmo dia).
 // Quem já escreve tudo ("balancete de janeiro a novembro para licitação") pula o que já disse. Só a lógica.
 import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
 import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
 import { lerPeriodo } from './whatsappPeriodo';
 
 /**
- * Desligado, só o celular de teste do Vitor passa por aqui (robo/whatsapp.js); os outros números seguem direto para a escolha da
- * pessoa. Com o ok dele, `true` e atualizar o robô da nuvem.
+ * Liberado para todos em 23/12/2026 ("pode liberar"). Desligado, só o celular de teste do Vitor passa por aqui (robo/whatsapp.js) e
+ * os outros números seguem direto para a escolha da pessoa.
  */
-export const AFUNILA_PARA_TODOS: boolean = false;
+export const AFUNILA_PARA_TODOS: boolean = true;
 
 const DOCUMENTOS = ['Balancete', 'Balanço', 'Extratos'] as const;
 export type Documento = typeof DOCUMENTOS[number];
@@ -93,7 +94,8 @@ const exemplo = (agora: number): string => 'janeiro a ' + ['janeiro', 'fevereiro
 /** A próxima pergunta que falta, com `responder` antes dela. */
 function seguinte(d: Detalhe, responder: string, agora: number, sorteio: number): PassoDoDetalhe {
   if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', sorteio), DOCUMENTOS) };
-  if (pedeFinalidade(d) && d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', sorteio), FINALIDADES) };
+  if (!pedeFinalidade(d)) return { detalhe: { ...d, etapa: 'feito' }, responder };
+  if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', sorteio), FINALIDADES) };
   if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', sorteio, { exemplo: exemplo(agora) }) };
   return { detalhe: { ...d, etapa: 'confirma' }, responder, enquete: enquete('confirma', frase('confirma', sorteio, trocasDe(d)), [SIM, NAO]) };
 }
@@ -117,20 +119,21 @@ export function passoDoDetalhe(d: Detalhe, texto: string, agora: number, { voto,
   }
   if (voto === 'finalidade') {
     const finalidade = texto.trim().toLowerCase();
-    if (!d.docs?.length || d.finalidade === finalidade) return null;
+    if (!pedeFinalidade(d) || d.finalidade === finalidade) return null;
     return seguinte({ ...d, finalidade }, frase('paraQue', sorteio, { para: 'para ' + finalidade }), agora, sorteio);
   }
   const simples = limpo(texto).replace(/[^a-z0-9]+/g, ' ').trim();
   const sim = voto === 'confirma' ? texto.trim() === SIM : CONCORDA.test(simples) || /^[👍👌✅]/u.test(texto.trim());
   const nao = voto === 'confirma' ? texto.trim() === NAO : DISCORDA.test(simples);
   if (voto === 'confirma' || (d.etapa === 'confirma' && (sim || nao))) {
-    if (!d.docs?.length || !d.periodo) return null;
+    if (!pedeFinalidade(d) || !d.periodo) return null;
     if (nao) return d.etapa === 'corrige' ? null : { detalhe: { ...d, etapa: 'corrige', tentou: false }, responder: frase('corrige', sorteio) };
     return d.etapa === 'feito' ? null : { detalhe: { ...d, etapa: 'feito' }, responder: frase('feito', sorteio, trocasDe(d)) };
   }
   if (ehSoCumprimento(texto) || ehOkOuObrigado(texto) || !/[\p{L}\p{N}]/u.test(texto)) return null;
 
   const junto = juntar(d, texto, agora);
+  if (junto && d.etapa === 'feito' && !pedeFinalidade(junto)) return 'outro';   // o detalhe dos extratos vai para quem atende
   if (junto) {
     const mudouODoc = !!junto.docs?.length && junto.docs.join() !== (d.docs || []).join();
     const mudouPara = !!junto.finalidade && junto.finalidade !== d.finalidade;

@@ -5036,7 +5036,7 @@ function porExtenso(faixas) {
 
 //#endregion
 //#region packages/core/src/robos/whatsappDocumento.ts
-const AFUNILA_PARA_TODOS = false;
+const AFUNILA_PARA_TODOS = true;
 const DOCUMENTOS = [
 	"Balancete",
 	"Balanço",
@@ -5202,7 +5202,14 @@ function seguinte(d, responder, agora, sorteio) {
 		responder,
 		enquete: enquete("documento", frase("documento", sorteio), DOCUMENTOS)
 	};
-	if (pedeFinalidade(d) && d.finalidade === void 0) return {
+	if (!pedeFinalidade(d)) return {
+		detalhe: {
+			...d,
+			etapa: "feito"
+		},
+		responder
+	};
+	if (d.finalidade === void 0) return {
 		detalhe: {
 			...d,
 			etapa: "finalidade"
@@ -5242,7 +5249,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 	}
 	if (voto === "finalidade") {
 		const finalidade = texto.trim().toLowerCase();
-		if (!d.docs?.length || d.finalidade === finalidade) return null;
+		if (!pedeFinalidade(d) || d.finalidade === finalidade) return null;
 		return seguinte({
 			...d,
 			finalidade
@@ -5252,7 +5259,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 	const sim = voto === "confirma" ? texto.trim() === SIM : CONCORDA.test(simples) || /^[👍👌✅]/u.test(texto.trim());
 	const nao = voto === "confirma" ? texto.trim() === NAO : DISCORDA.test(simples);
 	if (voto === "confirma" || d.etapa === "confirma" && (sim || nao)) {
-		if (!d.docs?.length || !d.periodo) return null;
+		if (!pedeFinalidade(d) || !d.periodo) return null;
 		if (nao) return d.etapa === "corrige" ? null : {
 			detalhe: {
 				...d,
@@ -5271,6 +5278,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 	}
 	if (ehSoCumprimento(texto) || ehOkOuObrigado(texto) || !/[\p{L}\p{N}]/u.test(texto)) return null;
 	const junto = juntar(d, texto, agora);
+	if (junto && d.etapa === "feito" && !pedeFinalidade(junto)) return "outro";
 	if (junto) {
 		const mudouODoc = !!junto.docs?.length && junto.docs.join() !== (d.docs || []).join();
 		const mudouPara = !!junto.finalidade && junto.finalidade !== d.finalidade;

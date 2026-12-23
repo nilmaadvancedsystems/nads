@@ -1285,14 +1285,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     for (const [caso, frase, resposta, quem] of [
       ['pelo nome', 'Queria falar com o Felipe', '📌 O número do seu protocolo é *' + ANO + '-000001*.', ['u3']],
       ['pelo nome de quem vê', 'Queria falar com o Savio', '📌 O número do seu protocolo é *' + ANO + '-000001*.', ['u4']],
-      ['pelo assunto', 'é sobre uma guia', 'Com quem você prefere falar?\n\n• Heverton\n• Nilma\n• Sem preferência', ['u2']],
+      ['pelo assunto', 'é sobre uma guia', 'a pergunta da pessoa\n\n• Heverton\n• Nilma\n• Sem preferência', ['u2']],
       ['sem assunto', 'oi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, ['u2', 'u3', 'u4', 'u6']],
     ]) {
       const { db, sock } = monta();
       await Z.receber(texto('5511977776666', frase));
       await pausa();
       const c = db._docs.get('solicitacoesEmail/' + W.idDaConversa('5511977776666'));
-      igual('sem cadastro, ' + caso + ': só quem vê o Nadszap recebe', [sock.mandadas.slice(-1)[0].text, c.esperaDe.slice().sort()], [resposta, quem]);
+      igual('sem cadastro, ' + caso + ': só quem vê o Nadszap recebe', [sock.mandadas.slice(-1)[0].text.replace(new RegExp('^(' + W.PERGUNTAS_DA_PESSOA.map(q => q.replace('?', '\\?')).join('|') + ')'), 'a pergunta da pessoa'), c.esperaDe.slice().sort()], [resposta, quem]);
     }
   }
 
@@ -1341,7 +1341,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       await Z.receber(texto(DE_FORA, 'é sobre uma guia'));
       await pronto();
-      igual('a resposta com o assunto: pergunta com quem quer falar, e o setor já espera', [textos(sock).slice(2), c().esperaDe.slice().sort()], [['Claro! 😊', 'Com quem você prefere falar?\n\n• Ana\n• Bia\n• Sem preferência'], ['u5', 'u6']]);
+      igual('a resposta com o assunto: pergunta com quem quer falar, e o setor já espera', [textos(sock).slice(2).map(f => f.replace(new RegExp('^(' + W.PERGUNTAS_DA_PESSOA.map(q => q.replace('?', '\\?')).join('|') + ')'), 'a pergunta da pessoa')), c().esperaDe.slice().sort()], [['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência'], ['u5', 'u6']]);
       await Z.receber(texto(DE_FORA, 'Bia'));
       await pronto();
       igual('sem a enquete, o nome escrito também vale', [textos(sock).slice(4), c().esperaDe], [[OBRIGADA('*Bia*')], ['u6']]);
@@ -2565,7 +2565,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('protocolo encerrado: o "oi" seguinte recebe a saudação e a pergunta', [at().status, x.sock.mandadas.slice(fim).map(m => m.text)[0], enquetesDe(x.sock).length > 1], ['encerrado', SAUDACAO, true]);
     }
     {
-      // as perguntas do balancete (23/12/2026): só no celular de teste do Vitor, até ele liberar
+      // as perguntas do balancete (23/12/2026), liberadas para todos no mesmo dia
       const pausa = () => new Promise(ok => setTimeout(ok, 30));
       const dono = require('../packages/core/src/robos/robosDePc.json').find(q => q.maquina === 'pc-vitor').uid;
       const eUma = (frases, trocas, dita) => frases.some(f => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] || '') === dita);
@@ -2588,7 +2588,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       {
         const x = await monta('5511977776666');
         await x.toca(x.ultima(), 'Balancete, balanço e extratos');
-        igual('nos outros números, por enquanto, o balancete segue direto para a escolha da pessoa', x.ultima().poll.values, ['Clara', 'Vitor', 'Sem preferência']);
+        igual('qualquer número sem cadastro recebe as perguntas do balancete', x.ultima().poll.values, ['Balancete', 'Balanço', 'Extratos']);
+        const m = await x.toca(x.ultima(), 'Extratos');
+        verdade('os extratos vão direto para a escolha da pessoa', eUma(F.escolheu, { doc: 'extratos' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência');
+        await x.toca(x.ultima(), 'Vitor');
+        igual('e quem atende lê que são os extratos', W.lerAtendimento(x.doc().atendimento).pedido, ['Extratos', 'Quer falar com Vitor']);
       }
       {
         const x = await monta(W.NUMERO_QUE_REINICIA), ANO = new Date().getFullYear(), at = () => W.lerAtendimento(x.doc().atendimento);

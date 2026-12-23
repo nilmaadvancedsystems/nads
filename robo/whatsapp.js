@@ -2582,7 +2582,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   if (!chaves.conversas || W.ehGrupo(String(r.numero)) || ehOEscritorio(r.numero)) return;
   const equipe = await equipeDoNads();
   const sorteio = Math.random();
-  // as perguntas do balancete (23/12/2026): por enquanto só no celular de teste do Vitor
+  // as perguntas do balancete (23/12/2026): para todos; com a chave do core desligada, só no celular de teste do Vitor
   const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(r.numero);
   let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
     votoDoDetalhe: ['documento', 'finalidade', 'confirma'].includes(r.enquete) ? r.enquete : undefined, afunila, sorteio });
