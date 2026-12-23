@@ -1,6 +1,6 @@
 // O arquivo físico do escritório (19/11/2026): as caixas, com os envelopes dentro (core arquivoFisico). Interface + a versão
 // de exemplo (na memória, com caixas de empresas de mentira); a do banco é arquivoFisico.firestore.ts.
-import { arquivoFisico as af } from '@nads/core';
+import { arquivoFisico as af, formatos } from '@nads/core';
 
 export interface CaixasCarregadas {
   carregada: boolean;
@@ -83,29 +83,129 @@ export const problemaParaExcluir = (c: af.Caixa | null) => (!c ? 'A caixa não e
 // ---------------------------------------------------------------------------------------------------------------------
 // os exemplos
 // ---------------------------------------------------------------------------------------------------------------------
+// Empresas de mentira: as quatro de sempre, as de exemplo do Extrator (901 a 903), a de teste (9999) e as das tarefas
+// delegadas (14 a 41).
 const EMPRESAS_DE_EXEMPLO: readonly [number, string, string][] = [
   [565, 'COMÉRCIO EXEMPLO LTDA', 'PJ'], [292, 'INDÚSTRIA EXEMPLO S/A', 'PJ'], [62, 'FAZENDA EXEMPLO', 'PF'], [141, 'TRANSPORTES EXEMPLO LTDA', 'PJ'],
+  [901, 'EXEMPLO COMERCIO DE ALIMENTOS LTDA', 'PJ'], [902, 'EXEMPLO SERVICOS MEDICOS LTDA', 'PJ'], [903, 'EXEMPLO EMPRESA NOVA LTDA', 'PJ'], [9999, 'PERSONALY COMPANY', 'PJ'],
+  [14, 'ALFA COMERCIO LTDA', 'PJ'], [27, 'BETA SERVICOS LTDA', 'PJ'], [33, 'GAMA TRANSPORTES LTDA', 'PJ'], [41, 'DELTA AGROPECUARIA LTDA', 'PJ'],
 ];
 
+const DEPARTAMENTO_DA_LETRA = { F: 'Fiscal', C: 'Contábil', P: 'Pessoal' } as const;
+type Letra = keyof typeof DEPARTAMENTO_DA_LETRA;
+
+/** A prateleira de cada ano, do ano em curso para trás (como está o arquivo: 2026 na 1, 2025 na 6, 2024 na 5…). */
+const PRATELEIRA_DO_ANO = [1, 6, 5, 4, 3, 2];
+
+/**
+ * O mapa das prateleiras: quantos anos atrás, a fileira, o departamento e as empresas. As outras células ficam vazias; a
+ * primeira fileira do ano em curso é a lista comprida e a 5 dele tem uma caixa só.
+ */
+const MAPA: readonly [number, number, Letra, readonly number[]][] = [
+  [0, 1, 'F', [565, 292, 62, 141, 901, 902, 903, 9999, 14, 27, 33, 41]], [0, 1, 'C', [565, 292]], [0, 1, 'P', [565]],
+  [0, 2, 'C', [901, 141, 62]], [0, 3, 'P', [292, 901]], [0, 5, 'P', [27]],
+  [1, 1, 'F', [565, 141, 62]], [1, 2, 'C', [292, 565]], [1, 3, 'F', [901, 901]], [1, 4, 'P', [27, 292, 565]], [1, 6, 'F', [14, 27, 33, 41, 292]],
+  [2, 1, 'F', [565, 292, 62, 141]], [2, 2, 'F', [901, 902, 903, 14, 27]], [2, 4, 'C', [565, 292, 33]],
+  [3, 2, 'F', [565, 292, 141]], [3, 3, 'F', [902, 33, 41, 9999]], [3, 5, 'P', [62]], [3, 5, 'C', [62]],
+  [4, 1, 'F', [565, 292]], [4, 4, 'F', [62, 141, 14]], [4, 6, 'C', [565]], [4, 6, 'P', [565]],
+  [5, 1, 'F', [565, 292, 141, 62]], [5, 3, 'C', [565, 292]], [5, 6, 'F', [901, 903]],
+];
+
+/** As caixas fora das prateleiras: o lugar escrito à mão e as sem lugar. */
+const FORA_DAS_PRATELEIRAS: readonly [number, Letra, number, string][] = [
+  [0, 'C', 902, 'Sala da diretoria'], [1, 'P', 903, 'Armário do DP'], [1, 'C', 14, ''], [2, 'P', 33, ''],
+];
+
+const haDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+
+/** O ano em curso dos exemplos é o do mês passado (em janeiro, o ano que acabou de fechar, inteiro). */
+function mesPassado(): { ano: number; mes: number } {
+  const [ano, mes] = formatos.diaEmBrasilia(new Date()).split('-').map(Number);
+  return mes === 1 ? { ano: ano - 1, mes: 12 } : { ano, mes: mes - 1 };
+}
+
+/** Os meses que a caixa tem (primeiro e último); o que falta é o que dá para imprimir e arquivar. */
+function mesesDoExemplo(codigo: number, letra: Letra, atras: number, numero: number): [number, number] {
+  if (atras === 0) return [1, mesPassado().mes];
+  if (atras !== 1) return [1, 12];
+  if (codigo === 901) return numero === 1 ? [1, 6] : [7, 10];
+  const incompletas = ['565F', '141F', '62F', '292C', '27P'];
+  return incompletas.includes(codigo + letra) ? [1, 9] : [1, 12];
+}
+
+const OBSERVACOES_DAS_CAIXAS: Record<string, string> = { '565-F-3': 'Contém o livro caixa', '292-P-1': 'Rescisões em pasta à parte', '903-F-5': 'Tampa solta' };
+
 function exemplos(): af.Caixa[] {
-  const agora = new Date().toISOString();
+  const atual = mesPassado();
   const caixas: af.Caixa[] = [];
-  const meses = (ano: number, de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => ano + '-' + String(de + i).padStart(2, '0'));
-  EMPRESAS_DE_EXEMPLO.forEach(([codigo, nome, pj], i) => {
-    for (const ano of [2026, 2025, 2019]) {
-      const departamento: af.Departamento = i === 3 && ano === 2025 ? 'Pessoal' : 'Fiscal';
-      const base = af.montarCaixa({
-        codigo, nome, tipo: pj + '-' + af.letraDoDepartamento(departamento), departamento, ano, numero: 1, arquivadaEm: ano === 2026 ? '2026-11-19' : ano + '-12-20',
-        local: af.rotuloDoLugar({ prateleira: i + 1, fileira: ano === 2026 ? 1 : ano === 2025 ? 2 : 6 }), observacoes: '',
-      }, 'exemplo', agora);
-      let c = af.adicionarEnvelopes(base, meses(ano, 1, ano === 2026 ? 10 : 12), departamento, '', 'exemplo', agora).caixa;
-      if (ano === 2026 && i === 0) c = af.adicionarEnvelopes(c, ['2026-03'], departamento, 'Notas de entrada', 'exemplo', agora).caixa;
-      if (ano === 2026 && i === 1) c = af.retirar(c, { envelope: c.envelopes[2].id }, 'Clara (exemplo)', 'Conferir notas', new Date(Date.now() - 4 * 86_400_000).toISOString()).caixa;
-      if (ano === 2025 && i === 2) c = af.retirar(c, { envelope: null }, 'Vitor (exemplo)', 'Fiscalização', new Date(Date.now() - 12 * 86_400_000).toISOString()).caixa;
-      caixas.push(c);
-    }
-  });
+  const guardar = (atras: number, letra: Letra, codigo: number, local: string) => {
+    const [, nome, pessoa] = EMPRESAS_DE_EXEMPLO.find(e => e[0] === codigo)!;
+    const ano = atual.ano - atras;
+    const departamento = DEPARTAMENTO_DA_LETRA[letra];
+    const numero = af.proximoNumero(caixas, codigo, ano, departamento);
+    const arquivadaEm = atras === 0 ? ano + '-' + doisDigitos(atual.mes) + '-19' : ano + '-12-20';
+    const agora = arquivadaEm + 'T12:00:00.000Z';
+    const base = af.montarCaixa({
+      codigo, nome, tipo: pessoa + '-' + letra, departamento, ano, numero, arquivadaEm, local,
+      observacoes: OBSERVACOES_DAS_CAIXAS[codigo + '-' + letra + '-' + atras] || '',
+    }, 'exemplo', agora);
+    const [de, ate] = mesesDoExemplo(codigo, letra, atras, numero);
+    const meses = Array.from({ length: ate - de + 1 }, (_, i) => ano + '-' + doisDigitos(de + i));
+    caixas.push(af.adicionarEnvelopes(base, meses, departamento, '', 'exemplo', agora).caixa);
+  };
+  for (const [atras, fileira, letra, codigos] of MAPA) {
+    for (const codigo of codigos) guardar(atras, letra, codigo, af.rotuloDoLugar({ prateleira: PRATELEIRA_DO_ANO[atras], fileira }));
+  }
+  for (const [atras, letra, codigo, local] of FORA_DAS_PRATELEIRAS) guardar(atras, letra, codigo, local);
+
+  // o que já aconteceu com algumas delas
+  const mudar = (codigo: number, letra: Letra, atras: number, mudanca: (c: af.Caixa) => af.Caixa) => {
+    const id = af.idDaCaixa({ codigo, ano: atual.ano - atras, departamento: DEPARTAMENTO_DA_LETRA[letra], numero: 1 });
+    const i = caixas.findIndex(c => c.id === id);
+    caixas[i] = mudanca(caixas[i]);
+  };
+  // `mes`: a posição do envelope na caixa (null, a caixa inteira)
+  const alvo = (c: af.Caixa, mes: number | null): af.Alvo => ({ envelope: mes == null ? null : c.envelopes[mes].id });
+  const levar = (mes: number | null, quem: string, motivo: string, dias: number) => (c: af.Caixa) => af.retirar(c, alvo(c, mes), quem, motivo, haDias(dias)).caixa;
+  const jaVoltou = (mes: number | null, quem: string, motivo: string, saiu: number, voltou: number) => (c: af.Caixa) =>
+    af.devolver(levar(mes, quem, motivo, saiu)(c), alvo(c, mes), 'exemplo', haDias(voltou)).caixa;
+
+  mudar(902, 'F', 2, levar(null, 'Vitor (exemplo)', 'Fiscalização', 12));
+  mudar(565, 'F', 0, levar(0, 'Felipe (exemplo)', 'Tirar cópia', 0));
+  mudar(565, 'F', 1, levar(4, 'Clara (exemplo)', 'Retificar a apuração', 1));
+  mudar(292, 'F', 2, levar(2, 'Clara (exemplo)', 'Conferir notas', 4));
+  mudar(33, 'F', 1, levar(7, 'Marina (exemplo)', 'Pedido do cliente', 9));
+
+  mudar(141, 'F', 2, jaVoltou(null, 'Marina (exemplo)', 'Auditoria', 80, 71));
+  mudar(14, 'F', 4, jaVoltou(null, 'Felipe (exemplo)', 'Fiscalização', 200, 186));
+  mudar(292, 'F', 3, jaVoltou(5, 'Vitor (exemplo)', 'Segunda via de guia', 45, 43));
+
+  // anos antigos que já voltaram para o cliente
+  for (const [codigo, para, dias] of [[141, 'Sócio da transportadora (exemplo)', 60], [62, 'Produtor da fazenda (exemplo)', 25]] as const) {
+    mudar(codigo, 'F', 5, c => af.devolverAoCliente(c, 'exemplo', para, formatos.diaEmBrasilia(haDias(dias)), haDias(dias)).caixa);
+  }
+
+  // observações nos envelopes (o avulso de notas é um segundo envelope do mesmo mês)
+  const notas = atual.ano + '-' + doisDigitos(Math.min(3, atual.mes));
+  mudar(565, 'F', 0, c => af.adicionarEnvelopes(c, [notas], 'Fiscal', 'Notas de entrada', 'exemplo', c.atualizadaEm).caixa);
+  mudar(141, 'F', 2, c => af.mudarEnvelope(c, c.envelopes[2].id, { observacao: 'Faltam duas notas' }, 'exemplo', c.atualizadaEm));
+  mudar(292, 'C', 1, c => af.mudarEnvelope(c, c.envelopes[0].id, { observacao: 'Extratos grampeados à parte' }, 'exemplo', c.atualizadaEm));
   return caixas;
+}
+
+/** Os envelopes impressos esperando quem arquive: meses que as caixas do ano passado ainda não têm. */
+function impressosDeExemplo(caixas: readonly af.Caixa[]): af.EnvelopeImpresso[] {
+  const ano = mesPassado().ano - 1;
+  const lote = (dias: number, envelopes: readonly [number, Letra, number][]) => af.novosImpressos(envelopes.map(([codigo, letra, mes]) => ({
+    ref: { codigo, departamento: DEPARTAMENTO_DA_LETRA[letra], competencia: ano + '-' + doisDigitos(mes) },
+    nome: EMPRESAS_DE_EXEMPLO.find(e => e[0] === codigo)![1],
+  })), caixas, 'Clara (exemplo)', haDias(dias));
+  return [
+    ...lote(8, [[9999, 'F', 12], [27, 'P', 10]]),
+    ...lote(3, [[292, 'C', 10], [62, 'F', 10], [901, 'F', 11]]),
+    ...lote(1, [[565, 'F', 10], [141, 'F', 10]]),
+  ];
 }
 
 export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico {
@@ -140,12 +240,7 @@ export function criarArquivoFisicoMemoria(quem: () => string): RepoArquivoFisico
     impressos() {
       garantir();
       if (!l.impressos().carregada) {
-        // dois envelopes de exemplo impressos e esperando quem arquive
-        const ontem = new Date(Date.now() - 86_400_000).toISOString();
-        l.definirImpressos({ carregada: true, erro: '', lendo: false, lista: af.novosImpressos([
-          { ref: { codigo: 565, departamento: 'Fiscal', competencia: '2026-11' }, nome: 'COMÉRCIO EXEMPLO LTDA' },
-          { ref: { codigo: 141, departamento: 'Fiscal', competencia: '2026-11' }, nome: 'TRANSPORTES EXEMPLO LTDA' },
-        ], l.estado().lista, 'Clara (exemplo)', ontem) });
+        l.definirImpressos({ carregada: true, erro: '', lendo: false, lista: impressosDeExemplo(l.estado().lista) });
       }
       return l.impressos();
     },
