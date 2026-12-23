@@ -2653,7 +2653,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         // guias e impostos (23/12/2026, o fluxo do Vitor): as perguntas e, no fim, a Sona já diz com quem é e passa
         const x = await monta(W.NUMERO_QUE_REINICIA), at = () => W.lerAtendimento(x.doc().atendimento);
         let m = await x.toca(x.ultima(), 'Guias e impostos');
-        verdade('guias e impostos: repete o assunto e pergunta como ajudar', eUma(W.FRASES_DO_REFORCO, { assunto: 'guias e impostos' }, m[0]) && x.ultima().poll.name === 'Como podemos te ajudar?' && x.ultima().poll.values.join() === 'Esqueci de pagar,Quero tirar uma dúvida,Selecionei errado 😢');
+        verdade('guias e impostos: repete o assunto e pergunta como ajudar', eUma(W.FRASES_DO_REFORCO, { assunto: 'guias e impostos' }, m[0]) && x.ultima().poll.name === 'Como podemos te ajudar?' && x.ultima().poll.values.join() === 'Esqueci de pagar,Quero minha guia do mês,Quero tirar uma dúvida,Selecionei errado 😢');
         await x.toca(x.ultima(), 'Quero tirar uma dúvida');
         const qual = x.ultima();
         igual('qual dos impostos, sem protocolo ainda', [qual.poll.name, qual.poll.values.length, !!x.doc().atendimento], ['Qual dos impostos abaixo?', 7, false]);
@@ -2690,7 +2690,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       }
       {
         // o cliente esperando (23/12/2026, o Vitor): 2 min chama de novo, 5 min pergunta, e a fila de quem está com outro cliente
-        const MIN = 60000, relogio = Date.now, meioDia = W.foraDoHorario(relogio()) ? Date.UTC(2026, 11, 22, 15) : relogio();
+        const MIN = 60000, relogio = Date.now, meioDia = Date.UTC(2026, 11, 22, 15);   // sempre a mesma hora: perto do fim do expediente, os minutos do teste passavam dele
         let agora = meioDia;
         Date.now = () => agora;
         try {

@@ -1,4 +1,4 @@
-// O assunto "Guias e impostos" (23/12/2026, o fluxo que o Vitor montou): esqueceu de pagar ou tem uma dúvida; qual imposto; no DAS e
+// O assunto "Guias e impostos" (23/12/2026, o fluxo que o Vitor montou): esqueceu de pagar, quer a guia do mês ou tem uma dúvida; qual imposto; no DAS e
 // no ICMS, qual dúvida. No fim ela diz com quem é e já encaminha, sem perguntar a pessoa: FGTS e INSS são do Diretor do DP, o Imposto
 // de Renda é da Dona, e o resto é do responsável do Fiscal. Os nomes saem do cadastro da equipe, nunca daqui.
 // Anda dentro do mesmo `detalhe` do balancete (whatsappDocumento.ts), que guarda onde a conversa parou. Só a lógica.
@@ -9,7 +9,7 @@ import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import type { Detalhe, PassoDoDetalhe } from './whatsappDocumento';
 
 export interface Imposto {
-  motivo?: 'esqueceu' | 'duvida';
+  motivo?: 'esqueceu' | 'guia' | 'duvida';
   /** o rótulo da opção */
   qual?: string;
   /** a opção tocada; '' = escreveu com as palavras dele */
@@ -20,11 +20,11 @@ export interface Imposto {
 /** para quem vai: o responsável do setor, a Dona, ou quem estiver no atendimento */
 export type Destino = 'fiscal' | 'dp' | 'dona' | 'atendimento';
 
-const MOTIVOS = [['Esqueci de pagar', 'esqueceu'], ['Quero tirar uma dúvida', 'duvida']] as const;
+const MOTIVOS = [['Esqueci de pagar', 'esqueceu'], ['Quero minha guia do mês', 'guia'], ['Quero tirar uma dúvida', 'duvida']] as const;
 const OUTROS = 'Outros impostos';
 // o rótulo, como entra no meio da frase, quem cuida e como se acha no que ele escreve (sem acento)
 const IMPOSTOS: readonly { rotulo: string; o: string; destino: Destino; dito: RegExp }[] = [
-  { rotulo: 'DAS', o: 'o DAS', destino: 'fiscal', dito: /\bsimples( nacional)?\b|^(o |do |meu |guia )?das$/ },
+  { rotulo: 'DAS', o: 'o DAS', destino: 'fiscal', dito: /\bsimples( nacional)?\b|^(o |do |meu |guia )?das$|\b(meu|guia do|pagar o) das\b/ },
   { rotulo: 'ICMS', o: 'o ICMS', destino: 'fiscal', dito: /\bicms\b|\bdae\b/ },
   { rotulo: 'FGTS', o: 'o FGTS', destino: 'dp', dito: /\bfgts\b/ },
   { rotulo: 'INSS', o: 'o INSS', destino: 'dp', dito: /\binss\b/ },
@@ -35,11 +35,11 @@ const IMPOSTOS: readonly { rotulo: string; o: string; destino: Destino; dito: Re
 // as dúvidas de cada um, e como quem atende lê
 const DUVIDAS: Readonly<Record<string, readonly { rotulo: string; pedido: string; dita: RegExp }[]>> = {
   DAS: [
-    { rotulo: 'Meu imposto veio fora do comum', pedido: 'O DAS veio fora do comum', dita: /\bfora do (comum|normal)\b|\b(alto|maior|caro|aumentou|subiu|diferente)\b/ },
+    { rotulo: 'Meu imposto veio com o valor incorreto', pedido: 'O DAS veio com o valor incorreto', dita: /\bfora do (comum|normal)\b|\b(incorret[oa]|errad[oa]|alto|maior|caro|aumentou|subiu|diferente)\b/ },
     { rotulo: 'Qual percentual que eu pago atualmente?', pedido: 'Quer saber o percentual que paga atualmente no DAS', dita: /\b(percentual|porcentagem|aliquota|por cento)\b/ },
   ],
   ICMS: [
-    { rotulo: 'Simular valor que irei pagar', pedido: 'Quer simular o valor do ICMS que vai pagar', dita: /\bsimula/ },
+    { rotulo: 'Quero fazer uma simulação', pedido: 'Quer fazer uma simulação do ICMS', dita: /\bsimula/ },
     { rotulo: 'Outra dúvida', pedido: 'Tem uma dúvida sobre o ICMS', dita: /^outra( duvida)?$/ },
   ],
 };
@@ -50,6 +50,7 @@ export const FRASES_DO_IMPOSTO = {
   ajuda: ['Como podemos te ajudar?'],
   ajudaDeNovo: ['Me conta de novo, como podemos te ajudar?', 'E como podemos te ajudar?'],
   esqueceu: ['Não se preocupe, vou te ajudar com isso 😊', 'Acontece, a gente resolve isso com você 😊', 'Fica em paz, vamos cuidar disso', 'Sem problema, a gente te ajuda a regularizar'],
+  guia: ['Claro, vou te ajudar com a sua guia 😊', 'Pode deixar, vamos ver a sua guia', 'Com prazer, a gente vê a sua guia 😊', 'Certo, vamos cuidar da sua guia'],
   duvida: ['Pode perguntar, estou aqui para te ajudar 😊', 'Vamos ver isso com você 😊', 'Pode deixar, a gente te explica', 'Com prazer, me conta mais'],
   imposto: ['Qual dos impostos abaixo?'],
   li: ['Certo, vamos falar sobre {o}', 'Entendi, é sobre {o}', 'Anotei aqui, é sobre {o} 😊', 'Combinado, vamos falar sobre {o}'],
@@ -74,7 +75,8 @@ export function impostoDito(texto: string): string {
 }
 const ESQUECEU = /\b(esquec\w*|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|aliquota|simula\w*|entender|explica\w*)\b/;
-const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : DUVIDA.test(t) ? 'duvida' : undefined);
+const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade)\b.*\b(guias?|boletos?)\b/;
+const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) ? 'guia' : undefined);
 /** "esqueci de pagar o DAS", sem ter tocado em nada: já entra no fluxo */
 export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo(texto)));
 
@@ -107,9 +109,11 @@ export const repetirOImposto = (d: Detalhe, responder: string, voz: Voz): PassoD
 /** "Errei": a primeira pergunta de novo; já nela, null (volta ao menu) */
 export const voltarNoImposto = (d: Detalhe, responder: string, voz: Voz): PassoDoDetalhe | null => (d.etapa === 'ajuda' ? null : seguinte(d, {}, responder, voz, 'ajudaDeNovo'));
 
+/** os nomes de antes, nas enquetes que já estão com o cliente */
+const DE_ANTES: Readonly<Record<string, string>> = { 'Simular valor que irei pagar': 'Quero fazer uma simulação', 'Meu imposto veio fora do comum': 'Meu imposto veio com o valor incorreto' };
 /** o que o toque escolheu; null = a opção não é desta pergunta (uma enquete velha) */
 function doToque(i: Imposto, voto: TipoDaEnquete, texto: string): Imposto | null {
-  const t = texto.trim();
+  const t = DE_ANTES[texto.trim()] || texto.trim();
   if (voto === 'ajuda') { const m = MOTIVOS.find(([r]) => r === t); return m ? { motivo: m[1] } : null; }
   if (voto === 'imposto') return i.motivo && IMPOSTOS.some(x => x.rotulo === t) ? { motivo: i.motivo, qual: t } : null;
   if (voto === 'duvida') return i.motivo === 'duvida' && i.qual && DUVIDAS[i.qual]?.some(x => x.rotulo === t) ? { ...i, duvida: t } : null;
@@ -153,6 +157,7 @@ export function resumoDoImposto(i: Imposto): string {
   if (!i.motivo) return '';
   const o = i.outro ? 'outro imposto, ' + i.outro : doImposto(i)?.o || 'um imposto';
   if (i.motivo === 'esqueceu') return 'Esqueceu de pagar ' + o;
+  if (i.motivo === 'guia') return 'Quer a guia do mês' + (i.outro ? ' de outro imposto, ' + i.outro : i.qual === 'Guias do MEI' ? ' do MEI' : i.qual ? ' do ' + i.qual : '');
   return (i.qual && DUVIDAS[i.qual]?.find(x => x.rotulo === i.duvida)?.pedido) || 'Tem uma dúvida sobre ' + o;
 }
 /** "vamos voltar a falar de DAS" */

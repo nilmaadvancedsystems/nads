@@ -5324,14 +5324,18 @@ function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
 
 //#endregion
 //#region packages/core/src/robos/whatsappImposto.ts
-const MOTIVOS = [["Esqueci de pagar", "esqueceu"], ["Quero tirar uma dúvida", "duvida"]];
+const MOTIVOS = [
+	["Esqueci de pagar", "esqueceu"],
+	["Quero minha guia do mês", "guia"],
+	["Quero tirar uma dúvida", "duvida"]
+];
 const OUTROS = "Outros impostos";
 const IMPOSTOS = [
 	{
 		rotulo: "DAS",
 		o: "o DAS",
 		destino: "fiscal",
-		dito: /\bsimples( nacional)?\b|^(o |do |meu |guia )?das$/
+		dito: /\bsimples( nacional)?\b|^(o |do |meu |guia )?das$|\b(meu|guia do|pagar o) das\b/
 	},
 	{
 		rotulo: "ICMS",
@@ -5372,17 +5376,17 @@ const IMPOSTOS = [
 ];
 const DUVIDAS = {
 	DAS: [{
-		rotulo: "Meu imposto veio fora do comum",
-		pedido: "O DAS veio fora do comum",
-		dita: /\bfora do (comum|normal)\b|\b(alto|maior|caro|aumentou|subiu|diferente)\b/
+		rotulo: "Meu imposto veio com o valor incorreto",
+		pedido: "O DAS veio com o valor incorreto",
+		dita: /\bfora do (comum|normal)\b|\b(incorret[oa]|errad[oa]|alto|maior|caro|aumentou|subiu|diferente)\b/
 	}, {
 		rotulo: "Qual percentual que eu pago atualmente?",
 		pedido: "Quer saber o percentual que paga atualmente no DAS",
 		dita: /\b(percentual|porcentagem|aliquota|por cento)\b/
 	}],
 	ICMS: [{
-		rotulo: "Simular valor que irei pagar",
-		pedido: "Quer simular o valor do ICMS que vai pagar",
+		rotulo: "Quero fazer uma simulação",
+		pedido: "Quer fazer uma simulação do ICMS",
 		dita: /\bsimula/
 	}, {
 		rotulo: "Outra dúvida",
@@ -5403,6 +5407,12 @@ const FRASES_DO_IMPOSTO = {
 		"Acontece, a gente resolve isso com você 😊",
 		"Fica em paz, vamos cuidar disso",
 		"Sem problema, a gente te ajuda a regularizar"
+	],
+	guia: [
+		"Claro, vou te ajudar com a sua guia 😊",
+		"Pode deixar, vamos ver a sua guia",
+		"Com prazer, a gente vê a sua guia 😊",
+		"Certo, vamos cuidar da sua guia"
 	],
 	duvida: [
 		"Pode perguntar, estou aqui para te ajudar 😊",
@@ -5455,7 +5465,8 @@ function impostoDito(texto) {
 }
 const ESQUECEU = /\b(esquec\w*|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|aliquota|simula\w*|entender|explica\w*)\b/;
-const motivoDito = (t) => ESQUECEU.test(t) ? "esqueceu" : DUVIDA.test(t) ? "duvida" : void 0;
+const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade)\b.*\b(guias?|boletos?)\b/;
+const motivoDito = (t) => ESQUECEU.test(t) ? "esqueceu" : DUVIDA.test(t) ? "duvida" : GUIA.test(t) ? "guia" : void 0;
 const esqueceuDePagar = (texto) => ESQUECEU.test(limpo$1(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo$1(texto)));
 const enquete$1 = (tipo, pergunta, opcoes) => ({
 	tipo,
@@ -5516,8 +5527,12 @@ const comecarOImposto = (responder, texto, voz, doMenu = false) => {
 };
 const repetirOImposto = (d, responder, voz) => seguinte$1(d, d.imposto, responder, voz);
 const voltarNoImposto = (d, responder, voz) => d.etapa === "ajuda" ? null : seguinte$1(d, {}, responder, voz, "ajudaDeNovo");
+const DE_ANTES$1 = {
+	"Simular valor que irei pagar": "Quero fazer uma simulação",
+	"Meu imposto veio fora do comum": "Meu imposto veio com o valor incorreto"
+};
 function doToque(i, voto, texto) {
-	const t = texto.trim();
+	const t = DE_ANTES$1[texto.trim()] || texto.trim();
 	if (voto === "ajuda") {
 		const m = MOTIVOS.find(([r]) => r === t);
 		return m ? { motivo: m[1] } : null;
@@ -5580,6 +5595,7 @@ function resumoDoImposto(i) {
 	if (!i.motivo) return "";
 	const o = i.outro ? "outro imposto, " + i.outro : doImposto(i)?.o || "um imposto";
 	if (i.motivo === "esqueceu") return "Esqueceu de pagar " + o;
+	if (i.motivo === "guia") return "Quer a guia do mês" + (i.outro ? " de outro imposto, " + i.outro : i.qual === "Guias do MEI" ? " do MEI" : i.qual ? " do " + i.qual : "");
 	return i.qual && DUVIDAS[i.qual]?.find((x) => x.rotulo === i.duvida)?.pedido || "Tem uma dúvida sobre " + o;
 }
 const impostoEscolhido = (i) => i.qual === "Guias do MEI" || i.qual === OUTROS ? noMeioDaFrase(i.qual) : i.qual || "";
