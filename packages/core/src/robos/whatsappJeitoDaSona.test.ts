@@ -20,7 +20,7 @@ function conversar(semente: number, periodo: string, confirma: string): string[]
     falas.push(...novas);
     g = { ...p.guardar, ditas: ultimasDitas(g?.ditas, novas) };
   };
-  vez('oi'); vez('Tudo bem, e você?'); vez('Balancete, balanço e extratos', 'assunto'); vez('Balanço e balancete', 'documento'); vez('Fornecedor me pediu', 'finalidade');
+  vez('oi'); vez('Tudo bem, e você?'); vez('Balancete, balanço e DRE', 'assunto'); vez('Fornecedor me pediu', 'finalidade');
   vez(periodo); vez(confirma); vez('Fabiana', 'pessoa');
   return falas;
 }

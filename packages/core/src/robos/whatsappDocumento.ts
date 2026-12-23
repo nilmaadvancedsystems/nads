@@ -1,12 +1,13 @@
-// O assunto "Balancete, balanço e extratos" afunilado (23/12/2026, o Vitor: "você vai afunilar ainda mais"): qual dos três; o
-// balanço e o balancete, se é para fornecedor, auditoria ou licitação; o período, que o cliente escreve e a Sona lê e diz de
+// O assunto "Balancete, balanço e DRE" afunilado (23/12/2026, o Vitor: "você vai afunilar ainda mais"): se é para fornecedor,
+// auditoria ou licitação; o período, que o cliente escreve e a Sona lê e diz de
 // volta para ele confirmar. Confirmado, a pergunta de com quem ele quer falar (whatsappSemCadastro.ts) segue como antes.
-// Os extratos, por enquanto, vão direto para a escolha da pessoa: vão ganhar outro caminho (o Vitor, no mesmo dia).
+// Os extratos são outra opção do menu desde o fim do mesmo dia e, por enquanto, vão direto para a escolha da pessoa: vão ganhar
+// outro caminho. A pergunta "qual deles" só sobra para quem já estava nela.
 // No teste, ele acertou o jeito: duas opções ("balanço e balancete" ou "extratos"), a finalidade nas palavras do cliente, o
 // período sem exemplo, e a confirmação por escrito ("não seria em enquete, o cliente iria afirmar"). As frases daqui: vírgula e
 // ponto, sem dois-pontos, aspas nem exclamação.
 // Quem já escreve tudo ("balancete de janeiro a novembro para licitação") pula o que já disse. Só a lógica.
-import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+import { dizer, noMeioDaFrase, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
 import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
 import { lerPeriodo } from './whatsappPeriodo';
@@ -17,14 +18,15 @@ import { lerPeriodo } from './whatsappPeriodo';
  */
 export const AFUNILA_PARA_TODOS: boolean = true;
 
-const DOCUMENTOS = ['Balanço', 'Balancete', 'Extratos'] as const;
+const DOCUMENTOS = ['Balancete', 'Balanço', 'DRE', 'Extratos'] as const;
 export type Documento = typeof DOCUMENTOS[number];
-const OPCOES_DO_DOCUMENTO = ['Balanço e balancete', 'Extratos'] as const;
-// a opção da enquete, como a Sona diz depois ("para a licitação") e como se acha no que ele escreve
-const FINALIDADES: readonly { rotulo: string; para: string; dita: RegExp }[] = [
-  { rotulo: 'Fornecedor me pediu', para: 'o fornecedor', dita: /\bfornecedor(es|a|as)?\b/ },
-  { rotulo: 'Auditoria está me cobrando', para: 'a auditoria', dita: /\bauditori?as?\b|\bauditor(es)?\b/ },
-  { rotulo: 'Preciso para uma licitação', para: 'a licitação', dita: /\blicitac(ao|oes)\b|\bpregao\b/ },
+const OPCOES_DO_DOCUMENTO = ['Balancete, balanço e DRE', 'Extratos'] as const;
+// a opção da enquete, como a Sona diz depois ("para a licitação"), como quem atende lê o pedido ({o} = "o balancete de 01/2026",
+// {do} = "do balancete de 01/2026") e como se acha no que ele escreve
+const FINALIDADES: readonly { rotulo: string; para: string; pedido: string; dita: RegExp }[] = [
+  { rotulo: 'Fornecedor me pediu', para: 'o fornecedor', pedido: 'Um fornecedor pediu {o}', dita: /\bfornecedor(es|a|as)?\b/ },
+  { rotulo: 'Auditoria está me cobrando', para: 'a auditoria', pedido: 'A auditoria está cobrando {o}', dita: /\bauditori?as?\b|\bauditor(es)?\b/ },
+  { rotulo: 'Preciso para uma licitação', para: 'a licitação', pedido: 'Precisa {do} para uma licitação', dita: /\blicitac(ao|oes)\b|\bpregao\b/ },
 ];
 
 export type EtapaDoDetalhe = 'documento' | 'finalidade' | 'periodo' | 'confirma' | 'corrige' | 'feito';
@@ -35,6 +37,8 @@ export interface Detalhe {
   finalidade?: string;
   /** "de janeiro a novembro de 2026" */
   periodo?: string;
+  /** veio do toque no menu: a enquete da finalidade é a primeira depois dele e leva o "Selecionei errado" */
+  doMenu?: boolean;
   /** já perguntei o período de novo */
   tentou?: boolean;
 }
@@ -47,7 +51,6 @@ export const FRASES_DO_DETALHE = {
   finalidade: ['E para qual finalidade seria?'],
   ajudo: ['Entendi, vou te ajudar com {isso}. 😊', 'Pode deixar, vou te ajudar com {isso}.', 'Certo, pode contar comigo, vamos cuidar {disso}.', 'Entendi, a gente te ajuda com {isso}. 😊', 'Não se preocupe, vou te ajudar com {isso}.', 'Combinado, vamos te ajudar com {isso}. 😊'],
   // de volta do "selecionei errado"
-  documentoDeNovo: ['E qual deles seria o certo?', 'Pode escolher de novo, qual deles você precisa?', 'Vamos lá, qual desses você queria?'],
   finalidadeDeNovo: ['E para que você vai usar?', 'Me conta de novo, para que seria?'],
   // "para qual período você precisa" parecia prazo de entrega (o Vitor, 23/12/2026): o período é o do documento
   periodo: ['De qual período você quer {o}?', 'E você quer {o} de qual período?', 'Me conta, você quer {o} de qual período?', 'Me diz, de qual período você quer {o}?'],
@@ -66,7 +69,7 @@ const frase = (qual: Frase, voz: Voz, trocas: Record<string, string> = {}): stri
 const limpo = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 export function documentosDitos(texto: string): Documento[] {
   const t = limpo(texto).replace(/\bcartas? (de )?balancos?\b/g, ' ');   // a carta de balanço é outra coisa
-  return [/\bbalancos?\b/, /\bbalancetes?\b/, /\bextratos?\b/].flatMap((r, i) => (r.test(t) ? [DOCUMENTOS[i]!] : []));
+  return [/\bbalancetes?\b/, /\bbalancos?\b/, /\bdres?\b|\bdemonstra(cao|tivo) d[oe]s? resultados?\b/, /\bextratos?\b/].flatMap((r, i) => (r.test(t) ? [DOCUMENTOS[i]!] : []));
 }
 const finalidadeDita = (texto: string): string => FINALIDADES.filter(f => f.dita.test(limpo(texto))).map(f => f.para).join(' e ');
 /** o toque muda a finalidade que ele já tinha escolhido? */
@@ -81,8 +84,9 @@ const comAsPalavrasDele = (texto: string): string => {
   const t = texto.replace(/\s+/g, ' ').trim().replace(/[.!?…]+$/, '').replace(/^(não,? )?((é|e|eh|seria|vai ser|preciso) )?(para|pra|p\/) /i, '');
   return t.length > 60 || /[?]/.test(texto) ? '' : t;
 };
-/** "balanço e balancete" */
-const juntos = (docs: readonly Documento[]): string => docs.join(' e ').toLowerCase();
+/** "balancete, balanço e DRE" */
+const lista = (xs: readonly string[]): string => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs.join(''));
+const juntos = (docs: readonly Documento[]): string => lista(docs.map(noMeioDaFrase));
 const pedeFinalidade = (d: Detalhe): boolean => !!d.docs?.some(x => x !== 'Extratos');
 
 function juntar(d: Detalhe, texto: string, agora: number): Detalhe | null {
@@ -93,23 +97,27 @@ function juntar(d: Detalhe, texto: string, agora: number): Detalhe | null {
 
 // ---------- como a Sona diz ----------
 const comArtigo = (docs: readonly Documento[], de: boolean): string =>
-  docs.map(x => (x === 'Extratos' ? (de ? 'dos ' : 'os ') : de ? 'do ' : 'o ') + x.toLowerCase()).join(' e ');
+  lista(docs.map(x => (de ? 'd' : '') + (x === 'Extratos' ? 'os ' : x === 'DRE' ? 'a ' : 'o ') + noMeioDaFrase(x)));
 const resto = (d: Detalhe): string => (d.periodo ? ' ' + d.periodo : '') + (pedeFinalidade(d) && d.finalidade ? ' para ' + d.finalidade : '');
 const trocasDe = (d: Detalhe): Record<string, string> => ({ o: comArtigo(d.docs!, false) + resto(d), do: comArtigo(d.docs!, true) + resto(d) });
-/** O pedido numa linha, para quem atende: "Balancete de janeiro a novembro de 2026 para a licitação". */
+/**
+ * O pedido numa frase, para quem atende, pelas respostas do cliente (o Vitor, 23/12/2026: "deixa mais direto, procure reformular
+ * frases de acordo com as respostas do cliente"): "A auditoria está cobrando o balancete de 01/2026 a 11/2026".
+ */
 export const resumoDoDetalhe = (d: Detalhe | null | undefined): string => {
   if (!d?.docs?.length) return '';
-  const t = juntos(d.docs) + resto(d);
-  return t[0]!.toUpperCase() + t.slice(1);
+  const periodo = d.periodo ? ' ' + d.periodo : '', para = pedeFinalidade(d) && d.finalidade ? d.finalidade : '';
+  const frase = FINALIDADES.find(f => f.para === para)?.pedido || 'Precisa {do}' + (para ? ' para ' + para : '');
+  return frase.replace('{do}', comArtigo(d.docs, true) + periodo).replace('{o}', comArtigo(d.docs, false) + periodo) + (pedeFinalidade(d) && !d.periodo ? ', falta combinar o período' : '');
 };
 
-// o "Selecionei errado" fica só na enquete logo depois do menu (o Vitor, 23/12/2026): aqui, a do documento
-const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: [...opcoes, ...(tipo === 'documento' ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) });
+// o "Selecionei errado" fica só na enquete logo depois do menu (o Vitor, 23/12/2026)
+const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[], logoDepoisDoMenu = true): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: [...opcoes, ...(logoDepoisDoMenu ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) });
 /** A próxima pergunta que falta, com `responder` antes dela. */
 function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe {
   if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', voz), OPCOES_DO_DOCUMENTO) };
   if (!pedeFinalidade(d)) return { detalhe: { ...d, etapa: 'feito' }, responder };
-  if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', voz), FINALIDADES.map(f => f.rotulo)) };
+  if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', voz), FINALIDADES.map(f => f.rotulo), !!d.doMenu) };
   if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', voz, { o: comArtigo(d.docs!, false) }) };
   return { detalhe: { ...d, etapa: 'confirma' }, responder, depois: frase('confirma', voz, trocasDe(d)) };
 }
@@ -118,13 +126,14 @@ export const repetirAPergunta = (d: Detalhe, responder: string, agora: number, v
   (d.etapa === 'corrige' ? { detalhe: d, responder, depois: frase('corrige', voz) } : seguinte(d, responder, agora, voz));
 /** o que ele escolheu por último, para a Sona voltar a falar disso: "balanço e balancete para a auditoria" */
 export const oQueEscolheu = (d: Detalhe | null | undefined): string => (d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? ' para ' + d.finalidade : '') : '');
-/** "Selecionei errado": a pergunta de antes outra vez, com outras palavras, sem o que ele tinha respondido dali em diante. */
-export const voltarNoDetalhe = (d: Detalhe, para: 'documento' | 'finalidade', responder: string, voz: Voz): PassoDoDetalhe => (para === 'documento'
-  ? { detalhe: { etapa: 'documento' }, responder, enquete: enquete('documento', frase('documentoDeNovo', voz), OPCOES_DO_DOCUMENTO) }
-  : { detalhe: { etapa: 'finalidade', docs: d.docs }, responder, enquete: enquete('finalidade', frase('finalidadeDeNovo', voz), FINALIDADES.map(f => f.rotulo)) });
-/** O começo: o que ele já disse (se disse) não se pergunta de novo. */
-export const comecarODetalhe = (responder: string, texto: string, agora: number, voz: Voz = vozDaSona()): PassoDoDetalhe =>
-  seguinte(juntar({ etapa: 'documento' }, texto, agora) || { etapa: 'documento' }, responder, agora, voz);
+/** "Errei", já depois da finalidade: a pergunta dela outra vez, com outras palavras; null = não há finalidade, volta ao menu. */
+export const voltarAFinalidade = (d: Detalhe, responder: string, voz: Voz): PassoDoDetalhe | null => (!pedeFinalidade(d) ? null
+  : { detalhe: { etapa: 'finalidade', docs: d.docs, ...(d.doMenu ? { doMenu: true } : {}) }, responder, enquete: enquete('finalidade', frase('finalidadeDeNovo', voz), FINALIDADES.map(f => f.rotulo), !!d.doMenu) });
+/** O começo: o que ele já disse (se disse) não se pergunta de novo. `doMenu` = tocou no menu, e `texto` é a opção. */
+export const comecarODetalhe = (responder: string, texto: string, agora: number, voz: Voz = vozDaSona(), doMenu = false): PassoDoDetalhe => {
+  const d: Detalhe = { etapa: 'documento', ...(doMenu ? { doMenu } : {}) };
+  return seguinte(juntar(d, texto, agora) || d, responder, agora, voz);
+};
 
 // o que ele escreve para confirmar ("sim", "isso aí", "tá certinho, obrigada") ou negar, já sem acento e pontuação
 const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;

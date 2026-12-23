@@ -33,6 +33,9 @@ export function dizer(voz: Voz, frases: readonly string[], trocas: Record<string
   voz.ditas.push(f);
   return f;
 }
+/** o assunto no meio da frase: "Impostos e guias" → "impostos e guias", mas a sigla fica: "DRE, balancete" */
+export const noMeioDaFrase = (t: string): string => (/^\p{Lu}{2}/u.test(t) ? t : t.slice(0, 1).toLowerCase() + t.slice(1));
+
 /** o que guardar do que ela disse, para a próxima resposta */
 export const ultimasDitas = (antes: readonly string[] | undefined, novas: readonly (string | undefined)[]): string[] =>
   [...(antes || []), ...novas.filter((x): x is string => !!x)].slice(-MENSAGENS_SEM_REPETIR);

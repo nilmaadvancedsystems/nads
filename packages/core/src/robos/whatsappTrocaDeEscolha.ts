@@ -2,7 +2,7 @@
 // a 1ª escolha e uma troca seguem; a 3ª volta para a 2ª; no toque seguinte a Sona avisa que mais um bloqueia; no outro, 30 minutos sem
 // resposta dela, com a equipe toda do assunto chamada. Com o protocolo gerado, nenhuma enquete muda mais: aguardar o encerramento dele, o
 // aviso e o bloqueio. Só a lógica e as frases.
-import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+import { dizer, noMeioDaFrase, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 
 /** quantas vezes ele muda a escolha */
 export const TROCAS_PERMITIDAS = 1;
@@ -47,8 +47,7 @@ export function contarToque(antes: Toques | null | undefined, rotulo: string, ag
 }
 /** "5️⃣ Falar sobre balancete (balanço, extratos, contabilidade)" → "balancete" */
 export const assuntoDoRotulo = (rotulo: string): string => {
-  const t = rotulo.replace(/^\d️?⃣\s*/u, '').replace(/\s*\(.*\)\s*$/, '').replace(/^falar sobre\s+/i, '').trim();
-  return t ? t[0]!.toLowerCase() + t.slice(1) : '';
+  return noMeioDaFrase(rotulo.replace(/^\d️?⃣\s*/u, '').replace(/\s*\(.*\)\s*$/, '').replace(/^falar sobre\s+/i, '').trim());
 };
 
 /** mudou de novo: é só aguardar */

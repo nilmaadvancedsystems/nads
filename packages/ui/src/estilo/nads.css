@@ -7505,6 +7505,7 @@ body:has(.zap-veu) .pedido-atendimento{display:none;}
 /* o que o cliente quer (21/12/2026): no aviso do pedido e no alto da conversa até alguém assumir */
 .zap-resumo-pedido{margin:0;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:var(--fs-14);overflow-wrap:anywhere;}
 .zap-resumo-pedido b{display:block;margin-bottom:2px;font-size:var(--fs-12);color:var(--text-muted);font-weight:600;}
+.zap-resumo-pedido p:not(.zap-resumo-disse){margin:0;}
 .zap-resumo-pedido ul{margin:0;padding-left:18px;max-height:132px;overflow:auto;}
 .zap-resumo-pedido li{margin:1px 0;}
 .zap-fixada.zap-fixada-pedido{padding:8px 16px;}

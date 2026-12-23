@@ -9,7 +9,7 @@ const EQUIPE = [
   { uid: 'vit', nome: 'Vitor', departamento: 'contabil' }, { uid: 'fer', nome: 'Fernando', departamento: 'contabil' }, { uid: 'gil', nome: 'Gil', departamento: 'fiscal' },
 ] as Parameters<typeof passoSemCadastro>[3];
 const LISTAS = [T.FRASES_DE_AGUARDAR, T.FRASES_DE_ESCREVER, T.FRASES_DE_ALERTA, T.FRASES_DO_BLOQUEIO, T.FRASES_DE_CALMA, T.FRASES_DA_NOTA_ANOTADA, T.FRASES_DO_PROTOCOLO, T.FRASES_DE_VOLTA];
-const chamado: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'passou', setor: 'contabil', assunto: 'Balancete, balanço e extratos', quem: 'Vitor', chamei: { protocolo: '2026-000035', nome: 'Vitor' } };
+const chamado: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'passou', setor: 'contabil', assunto: 'Balancete, balanço e DRE', quem: 'Vitor', chamei: { protocolo: '2026-000035', nome: 'Vitor' } };
 const toca = (g: GuardadoSemCadastro, quem: string, em: number) => passoSemCadastro(g, quem, AGORA + em, EQUIPE, { votoDaPessoa: quem });
 const escreve = (g: GuardadoSemCadastro, texto: string, em: number) => passoSemCadastro(g, texto, AGORA + em, EQUIPE);
 
@@ -25,7 +25,7 @@ describe('o cliente que fica mudando a escolha (23/12/2026)', () => {
   });
   it('com o protocolo gerado, nenhuma enquete muda: aguardar o encerramento, o aviso e o bloqueio', () => {
     for (const [quem, o] of [['Fernando', { votoDaPessoa: 'Fernando' }], [SEM_PREFERENCIA, { votoDaPessoa: SEM_PREFERENCIA }], [SELECIONEI_ERRADO, { votoDaPessoa: SELECIONEI_ERRADO }],
-      ['Impostos, guias e notas fiscais', { voto: 'Impostos, guias e notas fiscais' }], ['Extratos', { votoDoDetalhe: 'documento' as const }]] as [string, Parameters<typeof passoSemCadastro>[4]][]) {
+      ['Guias e impostos', { voto: 'Guias e impostos' }], ['Extratos', { votoDoDetalhe: 'documento' as const }]] as [string, Parameters<typeof passoSemCadastro>[4]][]) {
       let g: GuardadoSemCadastro = { ...chamado, detalhe: { etapa: 'pronto', docs: ['Balanço'] } as unknown as GuardadoSemCadastro['detalhe'] };
       const vai = (em: number) => { const p = passoSemCadastro(g, quem, AGORA + em, EQUIPE, o); if (p) g = { ...g, ...p.guardar }; return p; };
       const um = vai(60 * S)!;
@@ -51,31 +51,31 @@ describe('o cliente que fica mudando a escolha (23/12/2026)', () => {
   it('antes de chamar alguém: 1ª e 2ª seguem, a 3ª volta para a 2ª com a pergunta dela, insistiu avisa e bloqueia (23/12/2026)', () => {
     const passo = (g: GuardadoSemCadastro, t: string, em: number, o: Parameters<typeof passoSemCadastro>[4]) => passoSemCadastro(g, t, AGORA + em, EQUIPE, { afunila: true, ...o });
     let g: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'perguntou' };
-    const documento = (t: string, em: number) => { const p = passo(g, t, em, { votoDoDetalhe: 'documento' }); if (p) g = { ...g, ...p.guardar }; return p; };
-    const p0 = passo(g, 'Balancete, balanço e extratos', 0, { voto: 'Balancete, balanço e extratos' })!;
+    const EXTRATOS = 'Extratos e comprovantes bancários';
+    const documento = (t: string, em: number) => { const p = passo(g, t, em, { voto: t }); if (p) g = { ...g, ...p.guardar }; return p; };
+    const p0 = passo(g, 'Balancete, balanço e DRE', 0, { voto: 'Balancete, balanço e DRE' })!;
     g = { ...g, ...p0.guardar };
-    expect(p0.enquete?.tipo).toBe('documento');
-    expect(documento('Extratos', 5 * S)?.escolher).toBe('contabil');
-    expect(documento('Balanço e balancete', 20 * S)?.enquete?.tipo).toBe('finalidade');
-    const tres = documento('Extratos', 40 * S)!;
-    expect(tres.responder).toMatch(/3 (vezes|escolhas).*vamos voltar a falar de balanço e balancete/);
+    expect(p0.enquete?.tipo).toBe('finalidade');
+    expect(documento(EXTRATOS, 5 * S)?.escolher).toBe('contabil');
+    const tres = documento('Balancete, balanço e DRE', 40 * S)!;
+    expect(tres.responder).toMatch(/3 (vezes|escolhas).*vamos voltar a falar de extratos e comprovantes bancários/);
     expect(errosDaFrase(tres.responder), tres.responder).toBe('');
-    expect([tres.enquete?.tipo, g.detalhe?.docs, tres.alvo]).toEqual(['finalidade', ['Balanço', 'Balancete'], null]);
-    expect(documento('Extratos', 43 * S)).toBeNull();
+    expect([tres.escolher, g.assunto, tres.alvo]).toEqual(['contabil', EXTRATOS, null]);
+    expect(documento('Balancete, balanço e DRE', 43 * S)).toBeNull();
     // a conversa segue da segunda
-    expect(passo(g, 'Auditoria está me cobrando', 60 * S, { votoDoDetalhe: 'finalidade' })?.guardar.detalhe?.finalidade).toBeTruthy();
-    const quatro = documento('Extratos', 60 * S)!;
-    expect([quatro.alvo, /30 minutos/.test(quatro.responder), g.semCadastro, g.detalhe?.docs, g.avisos]).toEqual([null, true, 'detalhando', ['Balanço', 'Balancete'], 2]);
-    const cinco = documento('Extratos', 80 * S)!;
+    expect(passo(g, 'Vitor', 60 * S, { votoDaPessoa: 'Vitor' })?.alvo?.uids).toHaveLength(1);
+    const quatro = documento('Balancete, balanço e DRE', 60 * S)!;
+    expect([quatro.alvo, /30 minutos/.test(quatro.responder), g.semCadastro, g.assunto, g.avisos]).toEqual([null, true, 'escolhendo', EXTRATOS, 2]);
+    const cinco = documento('Balancete, balanço e DRE', 80 * S)!;
     expect([cinco.bloqueou, cinco.alvo, g.semCadastro, g.avisos]).toEqual([true, { uids: [], setor: 'contabil', nome: '' }, 'passou', 3]);
-    expect(documento('Extratos', 300 * S)).toBeNull();
+    expect(documento('Balancete, balanço e DRE', 300 * S)).toBeNull();
   });
   it('"selecionei errado" e "menu" sem parar: ajuda, avisa e bloqueia', () => {
-    for (const [t, o] of [['menu', {}], [SELECIONEI_ERRADO, { votoDoDetalhe: 'documento' }]] as [string, Parameters<typeof passoSemCadastro>[4]][]) {
-      let g: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'detalhando', setor: 'contabil', assunto: 'Balancete, balanço e extratos', detalhe: { etapa: 'documento' } as GuardadoSemCadastro['detalhe'] };
+    for (const [t, o] of [['menu', {}], [SELECIONEI_ERRADO, { votoDoDetalhe: 'finalidade' }]] as [string, Parameters<typeof passoSemCadastro>[4]][]) {
+      let g: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'detalhando', setor: 'contabil', assunto: 'Balancete, balanço e DRE', detalhe: { etapa: 'finalidade', docs: ['Balanço'], doMenu: true } as GuardadoSemCadastro['detalhe'] };
       // ele escolhe o assunto de novo e volta a tocar em "selecionei errado"
-      const noDocumento = { semCadastro: 'detalhando' as const, setor: 'contabil' as const, assunto: 'Balancete, balanço e extratos', detalhe: { etapa: 'documento' } as GuardadoSemCadastro['detalhe'] };
-      const r = [1, 2, 3, 4, 5].map(n => { if (t === SELECIONEI_ERRADO) g = { ...g, ...noDocumento }; const p = passoSemCadastro(g, t, AGORA + n * 20 * S, EQUIPE, { afunila: true, ...o }); if (p) g = { ...g, ...p.guardar }; return p?.bloqueou ? 'bloqueia' : /30 minutos/.test(p?.responder || '') ? 'alerta' : p ? 'segue' : null; });
+      const naFinalidade = { semCadastro: 'detalhando' as const, setor: 'contabil' as const, assunto: 'Balancete, balanço e DRE', detalhe: { etapa: 'finalidade', docs: ['Balanço'], doMenu: true } as GuardadoSemCadastro['detalhe'] };
+      const r = [1, 2, 3, 4, 5].map(n => { if (t === SELECIONEI_ERRADO) g = { ...g, ...naFinalidade }; const p = passoSemCadastro(g, t, AGORA + n * 20 * S, EQUIPE, { afunila: true, ...o }); if (p) g = { ...g, ...p.guardar }; return p?.bloqueou ? 'bloqueia' : /30 minutos/.test(p?.responder || '') ? 'alerta' : p ? 'segue' : null; });
       expect([t, r]).toEqual([t, ['segue', 'segue', 'segue', 'alerta', 'bloqueia']]);
     }
   });

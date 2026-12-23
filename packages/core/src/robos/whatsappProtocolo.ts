@@ -8,6 +8,7 @@
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import { expedienteDoDia } from './whatsappExpediente';
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+import { lerPeriodo } from './whatsappPeriodo';
 
 export const SETORES_DO_ATENDIMENTO: readonly SetorQueResponde[] = ['fiscal', 'contabil', 'dp'];
 export const NOME_DO_SETOR: Record<SetorQueResponde, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
@@ -269,6 +270,25 @@ export function oQueOClienteDisse(a: AtendimentoComProtocolo, mensagens: readonl
   const abriu = Date.parse(a.abertoEm);
   return mensagens.filter(m => m.de === 'cliente' && !m.apagada && Date.parse(m.em) <= abriu && Date.parse(m.em) > abriu - 30 * 60000 && !/^(📊|📎|🎤)/u.test(m.texto))
     .map(m => palavrasDoCliente(m.texto)).filter(Boolean).slice(-3).join('\n').slice(0, MAX_PALAVRAS_DO_CLIENTE);
+}
+
+// o que não acrescenta nada ao pedido: cumprimento, "sim", "quero", "por favor"
+const SEM_NOVIDADE = /^(ola|bom|boa|dia|tarde|noite|tudo|bem|sim|nao|isso|certo|quero|queria|gostaria|preciso|precisava|pode|podem|poderia|manda|mandar|enviar|envia|favor|obrigad[oa]|por|para|pra|pro|com|que|uma?s?|uns|del[ea]s?|meus?|minhas?|dos|das|aos?|voces?|seria|sao|the)$/;
+const DO_PERIODO = /^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|^(anos?|mes|meses|passad[oa]|ultim[oa]s?|retrasado|atual|inteiro|todo|ate|primeir[oa]|segund[oa]|(bi|tri|quadri|se)mestres?)$/;
+const semAcento = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/**
+ * As palavras do cliente que o pedido ainda não diz (23/12/2026, o Vitor: "deixa mais direto"): "Ano passado" some quando o pedido já
+ * traz "de 01/2025 a 12/2025", e o "sim" também; "preciso até amanhã" fica. `em` = quando abriu (o "ano passado" conta dali).
+ */
+export function oQueOPedidoNaoDiz(disse: string, itens: readonly string[], em: number): string {
+  const pedido = semAcento(itens.join(' '));
+  if (!pedido) return disse;
+  return disse.split('\n').map(l => l.trim()).filter(l => {
+    const t = semAcento(l), periodo = lerPeriodo(l, em), noPedido = !!periodo && pedido.includes(periodo);
+    if (!t || pedido.includes(t)) return false;
+    const palavras = (t.match(/[a-z0-9]{2,}/g) || []).filter(p => (/\d/.test(p) ? !noPedido : p.length > 2 && !SEM_NOVIDADE.test(p) && !(noPedido && DO_PERIODO.test(p))));
+    return palavras.some(p => !pedido.includes(p));
+  }).join('\n');
 }
 
 /** as palavras do cliente guardadas no protocolo; o número do menu, o "menu", o "oi" e o "ok" ficam de fora */

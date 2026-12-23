@@ -329,4 +329,11 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(P.oQueOClienteDisse(com, conversa)).toBe('me manda o boleto de dezembro');
     expect(P.oQueOClienteDisse(a, [])).toBe('');
   });
+  it('do que ele escreveu, só aparece o que o pedido ainda não diz (23/12/2026)', () => {
+    const em = Date.parse('2026-12-23T19:11:00Z'), pedido = ['Precisa do balancete e do balanço de 01/2025 a 12/2025 para uma licitação'];
+    for (const t of ['Ano passado', 'sim', 'Bom dia, tudo bem?', 'quero o balancete de 2025', 'de janeiro a dezembro de 2025', 'balanço para licitação', '01/2025 a 12/2025']) expect([t, P.oQueOPedidoNaoDiz(t, pedido, em)]).toEqual([t, '']);
+    for (const t of ['preciso até amanhã', 'é para a filial 2', 'de janeiro a março', 'aquele da obra']) expect([t, P.oQueOPedidoNaoDiz(t, pedido, em)]).toEqual([t, t]);
+    expect(P.oQueOPedidoNaoDiz('ano passado\nassinado pelo contador', pedido, em)).toBe('assinado pelo contador');
+    expect(P.oQueOPedidoNaoDiz('sim', [], em)).toBe('sim');
+  });
 });

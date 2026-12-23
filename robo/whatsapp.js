@@ -3057,8 +3057,8 @@ async function atenderSemCadastro(r, guardada, agora) {
     const guardado = (await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {};
     const atual = W.lerAtendimento(guardado.atendimento);
     const nome = String(guardado.nome || guardado.empresa || '') || R.numeroFormatado(r.numero);
-    // quem ele escolheu vai anotado: com o Nadszap fechado, quem recebe pode ser o diretor do setor
-    const pedido = [passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) : '', passo.bloqueou ? CLICOU_DEMAIS : '', W.resumoDoDetalhe(passo.guardar.detalhe) || passo.guardar.assunto, passo.alvo.nome ? 'Quer falar com ' + passo.alvo.nome : ''].filter(Boolean);
+    // quem ele escolheu vai anotado só quando chega a outra pessoa: com o Nadszap fechado, quem recebe pode ser o diretor do setor
+    const pedido = [passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) : '', passo.bloqueou ? CLICOU_DEMAIS : '', W.pedidoDeQuemNaoTemCadastro(passo.guardar), passo.alvo.nome && !uids.some(u => passo.alvo.uids.includes(u)) ? 'Pediu para falar com ' + passo.alvo.nome : ''].filter(Boolean);
     // insistiu nas enquetes: o que já está aberto passa a todos do assunto
     if (passo.bloqueou && atual && atual.status === 'aberto' && !atual.aceitoPor && atual.setor === setor) {
       if (!await chamarOSetorTodo(id, r.numero, atual, CLICOU_DEMAIS)) await chamarDeNovo(id, atual);

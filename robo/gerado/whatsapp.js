@@ -320,6 +320,7 @@ function dizer(voz, frases, trocas = {}, naOrdem = false) {
 	voz.ditas.push(f);
 	return f;
 }
+const noMeioDaFrase = (t) => /^\p{Lu}{2}/u.test(t) ? t : t.slice(0, 1).toLowerCase() + t.slice(1);
 const ultimasDitas = (antes, novas) => [...antes || [], ...novas.filter((x) => !!x)].slice(-4);
 const semPontoFinal = (t) => /\n/.test(t.trim()) ? t : t.replace(/(^|[^.])\.(\s*(?:\p{Extended_Pictographic}(?:\u{FE0F}|\p{Emoji_Modifier})*\s*)*)$/u, "$1$2");
 function errosDaFrase(f) {
@@ -339,6 +340,263 @@ const JEITO_QUE_O_VITOR_ENSINOU = [
 	"- Seja direta: uma ideia por mensagem, sem explicar o que já ficou claro, e sem ponto no final da mensagem.",
 	"- No texto corrido, prefira vírgula e ponto final. Evite exclamação, aspas e dois-pontos."
 ];
+
+//#endregion
+//#region packages/core/src/robos/whatsappPeriodo.ts
+const COMECOS = [
+	"jan",
+	"fev",
+	"mar",
+	"abr",
+	"mai",
+	"jun",
+	"jul",
+	"ago",
+	"set",
+	"out",
+	"nov",
+	"dez"
+];
+const MES = "(jan(?:eiro|ero)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)";
+const NUMEROS = {
+	um: 1,
+	uma: 1,
+	dois: 2,
+	duas: 2,
+	tres: 3,
+	quatro: 4,
+	cinco: 5,
+	seis: 6,
+	sete: 7,
+	oito: 8,
+	nove: 9,
+	dez: 10,
+	onze: 11,
+	doze: 12,
+	dezoito: 18,
+	primeiro: 1,
+	segundo: 2,
+	terceiro: 3,
+	quarto: 4,
+	quinto: 5,
+	sexto: 6
+};
+const DEZENAS = {
+	dez: 10,
+	onze: 11,
+	doze: 12,
+	treze: 13,
+	quatorze: 14,
+	catorze: 14,
+	quinze: 15,
+	dezesseis: 16,
+	dezessete: 17,
+	dezoito: 18,
+	dezenove: 19,
+	vinte: 20,
+	trinta: 30
+};
+const TAMANHO = {
+	bimestre: 2,
+	trimestre: 3,
+	quadrimestre: 4,
+	semestre: 6
+};
+const BLOCO = "(bimestre|trimestre|quadrimestre|semestre)s?";
+const ORDEM = "([1-6]|primeiro|segundo|terceiro|quarto|quinto|sexto)o?";
+const DO_ANO = "(?:(?: de | do | em | ?/ ?| )(20\\d{2})\\b)?";
+const numero = (s) => NUMEROS[s] ?? Number(s);
+const dois = (n) => String(n).padStart(2, "0");
+const anoDe = (s) => s.length === 2 ? 2e3 + Number(s) : Number(s);
+const VARIOS_BLOCOS = new RegExp("\\b" + ORDEM + "(?: " + BLOCO + ")? (e|a|ao|ate)(?: o)? " + ORDEM + " " + BLOCO + "\\b" + DO_ANO, "g");
+const ULTIMO_BLOCO = new RegExp("\\bultim[oa]s?(?: (\\d|[a-z]+))? " + BLOCO + "\\b" + DO_ANO, "g");
+const ESTE_BLOCO = new RegExp("\\b(?:[nd]?est[ea]|[nd]?ess[ea]) " + BLOCO + "\\b|\\b" + BLOCO + " (?:atual|corrente)\\b", "g");
+const BLOCO_PASSADO = new RegExp("\\b" + BLOCO + " (passado|anterior|retrasado)\\b", "g");
+const TUDO = new RegExp([
+	"\\b(\\d{1,2})[/.-](\\d{1,2})[/.-](20\\d{2}|\\d{2})\\b",
+	"\\b(\\d{1,2})[/.-](20\\d{2})\\b",
+	"\\b(\\d{1,2})/(\\d{2})\\b",
+	"\\b(\\d{1,2})o? (?:de )?" + MES + "\\b(?:(?: de | do | ?[/-] ?| )(20\\d{2}))?",
+	"\\b" + MES + "\\b(?:(?: de | do | em | ?[/.-] ?| ?)(20\\d{2}|[12]\\d(?!\\d))\\b)?",
+	"\\b" + ORDEM + " " + BLOCO + "\\b" + DO_ANO,
+	"\\b(20\\d{2})\\b"
+].join("|"), "g");
+function lerPeriodo(texto, agora) {
+	const hoje = /* @__PURE__ */ new Date(agora - 108e5);
+	const ano = hoje.getUTCFullYear(), mesAtual = ano * 12 + hoje.getUTCMonth();
+	const vai = (de, ate) => mmaaaa(de) + " a " + mmaaaa(ate);
+	let t = String(texto || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—]/g, "-").replace(/[°ª]/g, "o").replace(/\s+/g, " ").trim();
+	t = t.replace(/\bsem(?:es|en|e|s)?tr?es?\b/g, "semestre").replace(/\btri?m(?:es|en|e|s)?tr?es?\b/g, "trimestre").replace(/\b(janero|janeito|janiero)\b/g, "janeiro").replace(/\b(fevereio|feverero|fevreiro|feverreiro)\b/g, "fevereiro").replace(/\bmarso\b/g, "marco").replace(/\b(setenbro|setebro)\b/g, "setembro").replace(/\b(otubro|outobro)\b/g, "outubro").replace(/\b(novenbro|novebro)\b/g, "novembro").replace(/\b(dezenbro|dezebro)\b/g, "dezembro");
+	t = t.replace(/\bdois mil(?: e)? (dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b)?/g, (_, d, u) => String(2e3 + DEZENAS[d] + (u ? NUMEROS[u] : 0)));
+	t = t.replace(/\bultimos (\d|[a-z]+) anos\b/g, (tudo, n) => {
+		const k = numero(n);
+		return k > 1 && k < 10 ? ano - k + " a " + (ano - 1) : tudo;
+	}).replace(/\b(ano retrasado)\b/g, String(ano - 2)).replace(/\b(ano (passado|anterior)|ultimo ano)\b/g, String(ano - 1)).replace(/\b(([nd]?est[ea]|[nd]?ess[ea]|[nd]?o) ano( atual| corrente| todo| inteiro)?|ano (atual|corrente))\b(?! (de )?20\d\d)/g, (s) => /^[nd]?o ano( todo| inteiro)?$/.test(s) ? s : (/^d/.test(s) ? "de " : "") + ano).replace(/\bano (?:de )?(2\d)\b(?!\/)/g, "ano 20$1").replace(/\b(?:[nd]?o )?ano (?:de )?(?=20\d\d)/g, "").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) d[eo] (20\d\d)/g, "$1").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) do ano\b/g, String(ano)).replace(/\b(?:inicio|comeco) (?:d[eo] )?(20\d\d)/g, "janeiro de $1").replace(/\b(?:inicio|comeco) do ano\b/g, "janeiro de " + ano).replace(/\b(?:fim|final) (?:d[eo] )?(20\d\d)/g, "dezembro de $1").replace(/\b(?:fim|final) do ano\b/g, "dezembro de " + ano).replace(/\bmes retrasado\b/g, mmaaaa(mesAtual - 2)).replace(/\bultimo mes d[eo] (20\d\d)/g, "12/$1").replace(/\b(mes (passado|anterior)|ultimo mes)\b/g, mmaaaa(mesAtual - 1)).replace(/\b([nd]?est[ea] mes|[nd]?ess[ea] mes|mes (atual|corrente))\b/g, mmaaaa(mesAtual));
+	t = t.replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(?:1|um) ano$/, "ultimos 12 meses").replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(\d{1,2}|[a-z]+) mes(?:es)?$/, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\b(\d{1,2}|[a-z]+) ultimos meses\b/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\bultimos (30|60|90|120|180) dias\b/g, (_, n) => "ultimos " + Number(n) / 30 + " meses").replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b(?: d[eo] (20\d\d))?/g, (tudo, n, y) => {
+		const k = numero(n), fim = y ? +y * 12 + 11 : mesAtual - 1;
+		return k > 0 && k <= (y ? 12 : 60) ? vai(fim - k + 1, fim) : tudo;
+	}).replace(/\bprimeiros (\d{1,2}|[a-z]+) meses\b(?: d[eo] (?:ano\b|(20\d\d)))?/g, (tudo, n, y) => {
+		const k = numero(n), a = (y ? +y : ano) * 12;
+		return k > 0 && k <= 12 ? vai(a, a + k - 1) : tudo;
+	});
+	t = t.replace(/\b(primeir|segund|ultim)a metade\b/g, "$1o semestre").replace(/\b(\d|[a-z]+) ultimos (?=(?:bi|tri|quadri|se)mestres?\b)/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " " : tudo).replace(BLOCO_PASSADO, (_, b, qual) => {
+		const n = TAMANHO[b], ini = Math.floor(mesAtual / n) * n - n * (qual === "retrasado" ? 2 : 1);
+		return vai(ini, ini + n - 1);
+	}).replace(ESTE_BLOCO, (_, a, b) => vai(Math.floor(mesAtual / TAMANHO[a || b]) * TAMANHO[a || b], mesAtual)).replace(ULTIMO_BLOCO, (tudo, q, b, y) => {
+		const n = TAMANHO[b], k = q ? numero(q) : 1, ini = Math.floor(mesAtual / n) * n;
+		if (!(k > 0 && k * n <= 60)) return tudo;
+		const fim = y ? +y * 12 + 11 : mesAtual === ini + n - 1 ? mesAtual : ini - 1;
+		return vai(fim - k * n + 1, fim);
+	}).replace(VARIOS_BLOCOS, (_, a, u, liga, b, v, y) => {
+		const de = y ? " de " + y : "";
+		return a + " " + (u || v) + de + " " + liga + " " + b + " " + v + de;
+	});
+	const nomeDoMes = (n) => COMECOS[+n - 1];
+	t = t.replace(/^(?:d[eo] )?(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})$/, "mes $1 a $2").replace(/\bmes(?:es)? (?:de )?(\d{1,2})(?: ?(a|ate|ao|-|e) ?(?:o )?(?:mes )?(\d{1,2}))?(?![\d/]|[.-]\d)/g, (tudo, a, liga, b) => mesOk(+a) && (!b || mesOk(+b)) ? nomeDoMes(a) + (b ? " " + liga + " " + nomeDoMes(b) : "") : tudo);
+	const ateHoje = /\b(ate (o dia de )?(hoje|agora|o momento|o atual)|(pra|para) ca|em diante)\b/.test(t) || /\b(desde|a partir)\b/.test(t);
+	t = t.replace(/\b(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})(?: ?\/ ?| de )(20\d{2})\b/g, (tudo, a, b, y) => mesOk(+a) && mesOk(+b) ? dois(+a) + "/" + y + " a " + dois(+b) + "/" + y : tudo);
+	t = t.replace(/(^|\b(?:a|ate|ao|de|e) )(0?[1-9]|1[0-2]) (?:de )?(20\d\d)\b/g, "$1$2/$3");
+	const partes = [];
+	for (const x of t.matchAll(TUDO)) {
+		const p = {
+			i: x.index,
+			f: x.index + x[0].length
+		};
+		const nome = (s) => COMECOS.indexOf(s.slice(0, 3)) + 1;
+		if (x[1]) partes.push({
+			...p,
+			tipo: "dia",
+			d: +x[1],
+			mes: +x[2],
+			ano: anoDe(x[3])
+		});
+		else if (x[4]) partes.push({
+			...p,
+			tipo: "mes",
+			mes: +x[4],
+			ano: +x[5]
+		});
+		else if (x[6]) partes.push(+x[7] > 12 ? {
+			...p,
+			tipo: "mes",
+			mes: +x[6],
+			ano: anoDe(x[7])
+		} : {
+			...p,
+			tipo: "dia",
+			d: +x[6],
+			mes: +x[7]
+		});
+		else if (x[8]) partes.push({
+			...p,
+			tipo: "dia",
+			d: +x[8],
+			mes: nome(x[9]),
+			ano: x[10] ? +x[10] : void 0
+		});
+		else if (x[11]) partes.push({
+			...p,
+			tipo: "mes",
+			mes: nome(x[11]),
+			ano: x[12] ? anoDe(x[12]) : void 0
+		});
+		else if (x[13]) {
+			const n = numero(x[13]), tam = TAMANHO[x[14]], y = x[15] ? +x[15] : ano * 12 + (n - 1) * tam <= mesAtual ? ano : ano - 1;
+			if (n * tam > 12) return null;
+			partes.push({
+				...p,
+				tipo: "meses",
+				de: y * 12 + (n - 1) * tam,
+				ate: y * 12 + n * tam - 1
+			});
+		} else partes.push({
+			...p,
+			tipo: "meses",
+			de: +x[16] * 12,
+			ate: +x[16] * 12 + 11,
+			anos: true
+		});
+	}
+	if (!partes.length && /\b(ano (todo|inteiro|completo)|todo o ano|anual)\b/.test(t)) {
+		const y = mesAtual % 12 ? ano : ano - 1;
+		return emMeses([{
+			de: y * 12,
+			ate: y * 12 + 11
+		}]);
+	}
+	if (!partes.length || partes.some((p) => p.tipo !== "meses" && !mesOk(p.mes))) return null;
+	const semAno = (p) => p.tipo !== "meses" && p.ano === void 0;
+	if (partes.some(semAno)) {
+		const k = partes.findIndex((p) => p.tipo === "meses" && p.anos);
+		if (k >= 0) {
+			const y = Math.floor(partes[k].de / 12);
+			partes.splice(k, 1);
+			const u = partes.filter(semAno).pop();
+			if (u.tipo !== "meses") u.ano = y;
+		}
+	}
+	for (let k = partes.length - 1; k >= 0; k--) {
+		const p = partes[k];
+		if (p.tipo === "meses" || p.ano !== void 0) continue;
+		const dep = partes[k + 1], ant = partes.slice(0, k).reverse().find((q) => q.tipo !== "meses" && q.ano !== void 0);
+		if (dep && dep.tipo !== "meses") p.ano = p.mes <= dep.mes ? dep.ano : dep.ano - 1;
+		else if (ant && ant.tipo !== "meses") p.ano = p.mes >= ant.mes ? ant.ano : ant.ano + 1;
+		else p.ano = ano * 12 + p.mes - 1 <= mesAtual ? ano : ano - 1;
+	}
+	const ligados = (k) => /^[ ,]*(-|a\b|ao\b|ate\b)/.test(t.slice(partes[k].f, partes[k + 1].i)) || partes.length === 2 && /\bentre\b/.test(t.slice(0, partes[0].i));
+	const dias = partes.filter((p) => p.tipo === "dia");
+	if (dias.length) {
+		if (dias.length !== partes.length || dias.length > 2 || dias.some((d) => !diaOk(d))) return null;
+		const diz = (d) => dois(d.d) + "/" + dois(d.mes) + "/" + d.ano;
+		const vale = (d) => d.ano * 1e4 + d.mes * 100 + d.d;
+		const [a, b] = dias;
+		if (!b) {
+			if (/\bate\b[^\d]*$/.test(t.slice(0, a.i))) return "até " + diz(a);
+			return ateHoje ? "de " + diz(a) + " até hoje" : "de " + diz(a);
+		}
+		if (vale(b) < vale(a)) return null;
+		if (a.d === 1 && b.d === ultimoDia(b.mes, b.ano)) return emMeses([{
+			de: a.ano * 12 + a.mes - 1,
+			ate: b.ano * 12 + b.mes - 1
+		}]);
+		return ligados(0) ? "de " + diz(a) + " a " + diz(b) : null;
+	}
+	const faixa = (p) => p.tipo === "meses" ? {
+		de: p.de,
+		ate: p.ate
+	} : {
+		de: p.ano * 12 + p.mes - 1,
+		ate: p.ano * 12 + p.mes - 1
+	};
+	const faixas = [faixa(partes[0])];
+	for (let k = 1; k < partes.length; k++) {
+		const n = faixa(partes[k]), u = faixas[faixas.length - 1];
+		if (ligados(k - 1)) {
+			if (n.ate < u.de) return null;
+			u.ate = n.ate;
+		} else faixas.push(n);
+	}
+	if (partes.length === 1 && partes[0].tipo === "mes" && !ateHoje && /\bate (o |o (fim|final) de |o mes de )?$/.test(t.slice(0, partes[0].i))) faixas[0].de = Math.floor(faixas[0].de / 12) * 12;
+	if (partes.length === 1 && ateHoje) {
+		if (faixas[0].de > mesAtual) return null;
+		faixas[0].ate = mesAtual;
+	}
+	return emMeses(faixas);
+}
+const mmaaaa = (m) => dois(m % 12 + 1) + "/" + Math.floor(m / 12);
+const mesOk = (m) => m >= 1 && m <= 12;
+const ultimoDia = (mes, ano) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+const diaOk = (d) => mesOk(d.mes) && d.d >= 1 && d.d <= ultimoDia(d.mes, d.ano);
+const lista$1 = (x) => x.length < 2 ? x.join("") : x.slice(0, -1).join(", ") + " e " + x[x.length - 1];
+function emMeses(faixas) {
+	const f = [];
+	for (const x of [...faixas].sort((a, b) => a.de - b.de)) {
+		const u = f[f.length - 1];
+		if (u && x.de <= u.ate + 1) u.ate = Math.max(u.ate, x.ate);
+		else f.push({ ...x });
+	}
+	return "de " + lista$1(f.map((x) => mmaaaa(x.de) + (x.de === x.ate ? "" : " a " + mmaaaa(x.ate))));
+}
 
 //#endregion
 //#region packages/core/src/robos/whatsappProtocolo.ts
@@ -550,6 +808,18 @@ function oQueOClienteDisse(a, mensagens) {
 	if (a.disse) return a.disse;
 	const abriu = Date.parse(a.abertoEm);
 	return mensagens.filter((m) => m.de === "cliente" && !m.apagada && Date.parse(m.em) <= abriu && Date.parse(m.em) > abriu - 18e5 && !/^(📊|📎|🎤)/u.test(m.texto)).map((m) => palavrasDoCliente(m.texto)).filter(Boolean).slice(-3).join("\n").slice(0, 300);
+}
+const SEM_NOVIDADE = /^(ola|bom|boa|dia|tarde|noite|tudo|bem|sim|nao|isso|certo|quero|queria|gostaria|preciso|precisava|pode|podem|poderia|manda|mandar|enviar|envia|favor|obrigad[oa]|por|para|pra|pro|com|que|uma?s?|uns|del[ea]s?|meus?|minhas?|dos|das|aos?|voces?|seria|sao|the)$/;
+const DO_PERIODO = /^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|^(anos?|mes|meses|passad[oa]|ultim[oa]s?|retrasado|atual|inteiro|todo|ate|primeir[oa]|segund[oa]|(bi|tri|quadri|se)mestres?)$/;
+const semAcento$3 = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function oQueOPedidoNaoDiz(disse, itens, em) {
+	const pedido = semAcento$3(itens.join(" "));
+	if (!pedido) return disse;
+	return disse.split("\n").map((l) => l.trim()).filter((l) => {
+		const t = semAcento$3(l), periodo = lerPeriodo(l, em), noPedido = !!periodo && pedido.includes(periodo);
+		if (!t || pedido.includes(t)) return false;
+		return (t.match(/[a-z0-9]{2,}/g) || []).filter((p) => /\d/.test(p) ? !noPedido : p.length > 2 && !SEM_NOVIDADE.test(p) && !(noPedido && DO_PERIODO.test(p))).some((p) => !pedido.includes(p));
+	}).join("\n");
 }
 const MAX_PALAVRAS_DO_CLIENTE = 300;
 function palavrasDoCliente(v) {
@@ -1575,7 +1845,7 @@ const REGRAS_DO_TRANSBORDO = [
 	"- Perceba a emoção dele a cada mensagem. Xingou, está com raiva, reclamou ou fez comentário negativo: não rebata nem explique, reconheça com gentileza e ponha em \"equipe\", urgência \"alta\", na mesma resposta.",
 	"- Nunca negue um direito do cliente, nem invente prazo, regra ou política do escritório.",
 	"- Vai sempre em \"equipe\", sem discutir nem prometer nada: ameaça de Procon, Reclame Aqui, ação judicial ou contestação de pagamento; desconto, devolução, isenção ou negociação de valor; erro grave ou que se repete; dado sensível.",
-	"- Quando houver algo em \"equipe\" ou em \"chamado\", ponha também no JSON \"transbordo\": {\"urgencia\": \"baixa\" | \"media\" | \"alta\", \"motivo\": \"por que passou\", \"resumo\": \"o relato em até 2 linhas\", \"verificado\": \"o que você já conferiu ou mandou\", \"primeiraFrase\": \"como a pessoa da equipe pode começar\"}. Só a equipe lê. Use só o que está na conversa e nos dados; sem nada verificado, \"\". A primeira frase não promete prazo nem solução."
+	"- Quando houver algo em \"equipe\" ou em \"chamado\", ponha também no JSON \"transbordo\": {\"urgencia\": \"baixa\" | \"media\" | \"alta\", \"motivo\": \"por que passou\", \"resumo\": \"o que ele quer, numa frase curta e direta, reformulando as respostas dele, sem contar a conversa\", \"verificado\": \"o que você já conferiu ou mandou\", \"primeiraFrase\": \"como a pessoa da equipe pode começar\"}. Só a equipe lê. Use só o que está na conversa e nos dados; sem nada verificado, \"\". A primeira frase não promete prazo nem solução."
 ].join("\n");
 
 //#endregion
@@ -5053,285 +5323,32 @@ function enqueteDoVoto(guardadas, id, numero, agora, mesmo) {
 }
 
 //#endregion
-//#region packages/core/src/robos/whatsappPeriodo.ts
-const COMECOS = [
-	"jan",
-	"fev",
-	"mar",
-	"abr",
-	"mai",
-	"jun",
-	"jul",
-	"ago",
-	"set",
-	"out",
-	"nov",
-	"dez"
-];
-const MES = "(jan(?:eiro|ero)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)";
-const NUMEROS = {
-	um: 1,
-	uma: 1,
-	dois: 2,
-	duas: 2,
-	tres: 3,
-	quatro: 4,
-	cinco: 5,
-	seis: 6,
-	sete: 7,
-	oito: 8,
-	nove: 9,
-	dez: 10,
-	onze: 11,
-	doze: 12,
-	dezoito: 18,
-	primeiro: 1,
-	segundo: 2,
-	terceiro: 3,
-	quarto: 4,
-	quinto: 5,
-	sexto: 6
-};
-const DEZENAS = {
-	dez: 10,
-	onze: 11,
-	doze: 12,
-	treze: 13,
-	quatorze: 14,
-	catorze: 14,
-	quinze: 15,
-	dezesseis: 16,
-	dezessete: 17,
-	dezoito: 18,
-	dezenove: 19,
-	vinte: 20,
-	trinta: 30
-};
-const TAMANHO = {
-	bimestre: 2,
-	trimestre: 3,
-	quadrimestre: 4,
-	semestre: 6
-};
-const BLOCO = "(bimestre|trimestre|quadrimestre|semestre)s?";
-const ORDEM = "([1-6]|primeiro|segundo|terceiro|quarto|quinto|sexto)o?";
-const DO_ANO = "(?:(?: de | do | em | ?/ ?| )(20\\d{2})\\b)?";
-const numero = (s) => NUMEROS[s] ?? Number(s);
-const dois = (n) => String(n).padStart(2, "0");
-const anoDe = (s) => s.length === 2 ? 2e3 + Number(s) : Number(s);
-const VARIOS_BLOCOS = new RegExp("\\b" + ORDEM + "(?: " + BLOCO + ")? (e|a|ao|ate)(?: o)? " + ORDEM + " " + BLOCO + "\\b" + DO_ANO, "g");
-const ULTIMO_BLOCO = new RegExp("\\bultim[oa]s?(?: (\\d|[a-z]+))? " + BLOCO + "\\b" + DO_ANO, "g");
-const ESTE_BLOCO = new RegExp("\\b(?:[nd]?est[ea]|[nd]?ess[ea]) " + BLOCO + "\\b|\\b" + BLOCO + " (?:atual|corrente)\\b", "g");
-const BLOCO_PASSADO = new RegExp("\\b" + BLOCO + " (passado|anterior|retrasado)\\b", "g");
-const TUDO = new RegExp([
-	"\\b(\\d{1,2})[/.-](\\d{1,2})[/.-](20\\d{2}|\\d{2})\\b",
-	"\\b(\\d{1,2})[/.-](20\\d{2})\\b",
-	"\\b(\\d{1,2})/(\\d{2})\\b",
-	"\\b(\\d{1,2})o? (?:de )?" + MES + "\\b(?:(?: de | do | ?[/-] ?| )(20\\d{2}))?",
-	"\\b" + MES + "\\b(?:(?: de | do | em | ?[/.-] ?| ?)(20\\d{2}|[12]\\d(?!\\d))\\b)?",
-	"\\b" + ORDEM + " " + BLOCO + "\\b" + DO_ANO,
-	"\\b(20\\d{2})\\b"
-].join("|"), "g");
-function lerPeriodo(texto, agora) {
-	const hoje = /* @__PURE__ */ new Date(agora - 108e5);
-	const ano = hoje.getUTCFullYear(), mesAtual = ano * 12 + hoje.getUTCMonth();
-	const vai = (de, ate) => mmaaaa(de) + " a " + mmaaaa(ate);
-	let t = String(texto || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—]/g, "-").replace(/[°ª]/g, "o").replace(/\s+/g, " ").trim();
-	t = t.replace(/\bsem(?:es|en|e|s)?tr?es?\b/g, "semestre").replace(/\btri?m(?:es|en|e|s)?tr?es?\b/g, "trimestre").replace(/\b(janero|janeito|janiero)\b/g, "janeiro").replace(/\b(fevereio|feverero|fevreiro|feverreiro)\b/g, "fevereiro").replace(/\bmarso\b/g, "marco").replace(/\b(setenbro|setebro)\b/g, "setembro").replace(/\b(otubro|outobro)\b/g, "outubro").replace(/\b(novenbro|novebro)\b/g, "novembro").replace(/\b(dezenbro|dezebro)\b/g, "dezembro");
-	t = t.replace(/\bdois mil(?: e)? (dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b)?/g, (_, d, u) => String(2e3 + DEZENAS[d] + (u ? NUMEROS[u] : 0)));
-	t = t.replace(/\bultimos (\d|[a-z]+) anos\b/g, (tudo, n) => {
-		const k = numero(n);
-		return k > 1 && k < 10 ? ano - k + " a " + (ano - 1) : tudo;
-	}).replace(/\b(ano retrasado)\b/g, String(ano - 2)).replace(/\b(ano (passado|anterior)|ultimo ano)\b/g, String(ano - 1)).replace(/\b(([nd]?est[ea]|[nd]?ess[ea]|[nd]?o) ano( atual| corrente| todo| inteiro)?|ano (atual|corrente))\b(?! (de )?20\d\d)/g, (s) => /^[nd]?o ano( todo| inteiro)?$/.test(s) ? s : (/^d/.test(s) ? "de " : "") + ano).replace(/\bano (?:de )?(2\d)\b(?!\/)/g, "ano 20$1").replace(/\b(?:[nd]?o )?ano (?:de )?(?=20\d\d)/g, "").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) d[eo] (20\d\d)/g, "$1").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) do ano\b/g, String(ano)).replace(/\b(?:inicio|comeco) (?:d[eo] )?(20\d\d)/g, "janeiro de $1").replace(/\b(?:inicio|comeco) do ano\b/g, "janeiro de " + ano).replace(/\b(?:fim|final) (?:d[eo] )?(20\d\d)/g, "dezembro de $1").replace(/\b(?:fim|final) do ano\b/g, "dezembro de " + ano).replace(/\bmes retrasado\b/g, mmaaaa(mesAtual - 2)).replace(/\bultimo mes d[eo] (20\d\d)/g, "12/$1").replace(/\b(mes (passado|anterior)|ultimo mes)\b/g, mmaaaa(mesAtual - 1)).replace(/\b([nd]?est[ea] mes|[nd]?ess[ea] mes|mes (atual|corrente))\b/g, mmaaaa(mesAtual));
-	t = t.replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(?:1|um) ano$/, "ultimos 12 meses").replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(\d{1,2}|[a-z]+) mes(?:es)?$/, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\b(\d{1,2}|[a-z]+) ultimos meses\b/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\bultimos (30|60|90|120|180) dias\b/g, (_, n) => "ultimos " + Number(n) / 30 + " meses").replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b(?: d[eo] (20\d\d))?/g, (tudo, n, y) => {
-		const k = numero(n), fim = y ? +y * 12 + 11 : mesAtual - 1;
-		return k > 0 && k <= (y ? 12 : 60) ? vai(fim - k + 1, fim) : tudo;
-	}).replace(/\bprimeiros (\d{1,2}|[a-z]+) meses\b(?: d[eo] (?:ano\b|(20\d\d)))?/g, (tudo, n, y) => {
-		const k = numero(n), a = (y ? +y : ano) * 12;
-		return k > 0 && k <= 12 ? vai(a, a + k - 1) : tudo;
-	});
-	t = t.replace(/\b(primeir|segund|ultim)a metade\b/g, "$1o semestre").replace(/\b(\d|[a-z]+) ultimos (?=(?:bi|tri|quadri|se)mestres?\b)/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " " : tudo).replace(BLOCO_PASSADO, (_, b, qual) => {
-		const n = TAMANHO[b], ini = Math.floor(mesAtual / n) * n - n * (qual === "retrasado" ? 2 : 1);
-		return vai(ini, ini + n - 1);
-	}).replace(ESTE_BLOCO, (_, a, b) => vai(Math.floor(mesAtual / TAMANHO[a || b]) * TAMANHO[a || b], mesAtual)).replace(ULTIMO_BLOCO, (tudo, q, b, y) => {
-		const n = TAMANHO[b], k = q ? numero(q) : 1, ini = Math.floor(mesAtual / n) * n;
-		if (!(k > 0 && k * n <= 60)) return tudo;
-		const fim = y ? +y * 12 + 11 : mesAtual === ini + n - 1 ? mesAtual : ini - 1;
-		return vai(fim - k * n + 1, fim);
-	}).replace(VARIOS_BLOCOS, (_, a, u, liga, b, v, y) => {
-		const de = y ? " de " + y : "";
-		return a + " " + (u || v) + de + " " + liga + " " + b + " " + v + de;
-	});
-	const nomeDoMes = (n) => COMECOS[+n - 1];
-	t = t.replace(/^(?:d[eo] )?(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})$/, "mes $1 a $2").replace(/\bmes(?:es)? (?:de )?(\d{1,2})(?: ?(a|ate|ao|-|e) ?(?:o )?(?:mes )?(\d{1,2}))?(?![\d/]|[.-]\d)/g, (tudo, a, liga, b) => mesOk(+a) && (!b || mesOk(+b)) ? nomeDoMes(a) + (b ? " " + liga + " " + nomeDoMes(b) : "") : tudo);
-	const ateHoje = /\b(ate (o dia de )?(hoje|agora|o momento|o atual)|(pra|para) ca|em diante)\b/.test(t) || /\b(desde|a partir)\b/.test(t);
-	t = t.replace(/\b(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})(?: ?\/ ?| de )(20\d{2})\b/g, (tudo, a, b, y) => mesOk(+a) && mesOk(+b) ? dois(+a) + "/" + y + " a " + dois(+b) + "/" + y : tudo);
-	t = t.replace(/(^|\b(?:a|ate|ao|de|e) )(0?[1-9]|1[0-2]) (?:de )?(20\d\d)\b/g, "$1$2/$3");
-	const partes = [];
-	for (const x of t.matchAll(TUDO)) {
-		const p = {
-			i: x.index,
-			f: x.index + x[0].length
-		};
-		const nome = (s) => COMECOS.indexOf(s.slice(0, 3)) + 1;
-		if (x[1]) partes.push({
-			...p,
-			tipo: "dia",
-			d: +x[1],
-			mes: +x[2],
-			ano: anoDe(x[3])
-		});
-		else if (x[4]) partes.push({
-			...p,
-			tipo: "mes",
-			mes: +x[4],
-			ano: +x[5]
-		});
-		else if (x[6]) partes.push(+x[7] > 12 ? {
-			...p,
-			tipo: "mes",
-			mes: +x[6],
-			ano: anoDe(x[7])
-		} : {
-			...p,
-			tipo: "dia",
-			d: +x[6],
-			mes: +x[7]
-		});
-		else if (x[8]) partes.push({
-			...p,
-			tipo: "dia",
-			d: +x[8],
-			mes: nome(x[9]),
-			ano: x[10] ? +x[10] : void 0
-		});
-		else if (x[11]) partes.push({
-			...p,
-			tipo: "mes",
-			mes: nome(x[11]),
-			ano: x[12] ? anoDe(x[12]) : void 0
-		});
-		else if (x[13]) {
-			const n = numero(x[13]), tam = TAMANHO[x[14]], y = x[15] ? +x[15] : ano * 12 + (n - 1) * tam <= mesAtual ? ano : ano - 1;
-			if (n * tam > 12) return null;
-			partes.push({
-				...p,
-				tipo: "meses",
-				de: y * 12 + (n - 1) * tam,
-				ate: y * 12 + n * tam - 1
-			});
-		} else partes.push({
-			...p,
-			tipo: "meses",
-			de: +x[16] * 12,
-			ate: +x[16] * 12 + 11,
-			anos: true
-		});
-	}
-	if (!partes.length && /\b(ano (todo|inteiro|completo)|todo o ano|anual)\b/.test(t)) {
-		const y = mesAtual % 12 ? ano : ano - 1;
-		return emMeses([{
-			de: y * 12,
-			ate: y * 12 + 11
-		}]);
-	}
-	if (!partes.length || partes.some((p) => p.tipo !== "meses" && !mesOk(p.mes))) return null;
-	const semAno = (p) => p.tipo !== "meses" && p.ano === void 0;
-	if (partes.some(semAno)) {
-		const k = partes.findIndex((p) => p.tipo === "meses" && p.anos);
-		if (k >= 0) {
-			const y = Math.floor(partes[k].de / 12);
-			partes.splice(k, 1);
-			const u = partes.filter(semAno).pop();
-			if (u.tipo !== "meses") u.ano = y;
-		}
-	}
-	for (let k = partes.length - 1; k >= 0; k--) {
-		const p = partes[k];
-		if (p.tipo === "meses" || p.ano !== void 0) continue;
-		const dep = partes[k + 1], ant = partes.slice(0, k).reverse().find((q) => q.tipo !== "meses" && q.ano !== void 0);
-		if (dep && dep.tipo !== "meses") p.ano = p.mes <= dep.mes ? dep.ano : dep.ano - 1;
-		else if (ant && ant.tipo !== "meses") p.ano = p.mes >= ant.mes ? ant.ano : ant.ano + 1;
-		else p.ano = ano * 12 + p.mes - 1 <= mesAtual ? ano : ano - 1;
-	}
-	const ligados = (k) => /^[ ,]*(-|a\b|ao\b|ate\b)/.test(t.slice(partes[k].f, partes[k + 1].i)) || partes.length === 2 && /\bentre\b/.test(t.slice(0, partes[0].i));
-	const dias = partes.filter((p) => p.tipo === "dia");
-	if (dias.length) {
-		if (dias.length !== partes.length || dias.length > 2 || dias.some((d) => !diaOk(d))) return null;
-		const diz = (d) => dois(d.d) + "/" + dois(d.mes) + "/" + d.ano;
-		const vale = (d) => d.ano * 1e4 + d.mes * 100 + d.d;
-		const [a, b] = dias;
-		if (!b) {
-			if (/\bate\b[^\d]*$/.test(t.slice(0, a.i))) return "até " + diz(a);
-			return ateHoje ? "de " + diz(a) + " até hoje" : "de " + diz(a);
-		}
-		if (vale(b) < vale(a)) return null;
-		if (a.d === 1 && b.d === ultimoDia(b.mes, b.ano)) return emMeses([{
-			de: a.ano * 12 + a.mes - 1,
-			ate: b.ano * 12 + b.mes - 1
-		}]);
-		return ligados(0) ? "de " + diz(a) + " a " + diz(b) : null;
-	}
-	const faixa = (p) => p.tipo === "meses" ? {
-		de: p.de,
-		ate: p.ate
-	} : {
-		de: p.ano * 12 + p.mes - 1,
-		ate: p.ano * 12 + p.mes - 1
-	};
-	const faixas = [faixa(partes[0])];
-	for (let k = 1; k < partes.length; k++) {
-		const n = faixa(partes[k]), u = faixas[faixas.length - 1];
-		if (ligados(k - 1)) {
-			if (n.ate < u.de) return null;
-			u.ate = n.ate;
-		} else faixas.push(n);
-	}
-	if (partes.length === 1 && partes[0].tipo === "mes" && !ateHoje && /\bate (o |o (fim|final) de |o mes de )?$/.test(t.slice(0, partes[0].i))) faixas[0].de = Math.floor(faixas[0].de / 12) * 12;
-	if (partes.length === 1 && ateHoje) {
-		if (faixas[0].de > mesAtual) return null;
-		faixas[0].ate = mesAtual;
-	}
-	return emMeses(faixas);
-}
-const mmaaaa = (m) => dois(m % 12 + 1) + "/" + Math.floor(m / 12);
-const mesOk = (m) => m >= 1 && m <= 12;
-const ultimoDia = (mes, ano) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-const diaOk = (d) => mesOk(d.mes) && d.d >= 1 && d.d <= ultimoDia(d.mes, d.ano);
-const lista = (x) => x.length < 2 ? x.join("") : x.slice(0, -1).join(", ") + " e " + x[x.length - 1];
-function emMeses(faixas) {
-	const f = [];
-	for (const x of [...faixas].sort((a, b) => a.de - b.de)) {
-		const u = f[f.length - 1];
-		if (u && x.de <= u.ate + 1) u.ate = Math.max(u.ate, x.ate);
-		else f.push({ ...x });
-	}
-	return "de " + lista(f.map((x) => mmaaaa(x.de) + (x.de === x.ate ? "" : " a " + mmaaaa(x.ate))));
-}
-
-//#endregion
 //#region packages/core/src/robos/whatsappDocumento.ts
 const AFUNILA_PARA_TODOS = true;
 const DOCUMENTOS = [
-	"Balanço",
 	"Balancete",
+	"Balanço",
+	"DRE",
 	"Extratos"
 ];
-const OPCOES_DO_DOCUMENTO = ["Balanço e balancete", "Extratos"];
+const OPCOES_DO_DOCUMENTO = ["Balancete, balanço e DRE", "Extratos"];
 const FINALIDADES = [
 	{
 		rotulo: "Fornecedor me pediu",
 		para: "o fornecedor",
+		pedido: "Um fornecedor pediu {o}",
 		dita: /\bfornecedor(es|a|as)?\b/
 	},
 	{
 		rotulo: "Auditoria está me cobrando",
 		para: "a auditoria",
+		pedido: "A auditoria está cobrando {o}",
 		dita: /\bauditori?as?\b|\bauditor(es)?\b/
 	},
 	{
 		rotulo: "Preciso para uma licitação",
 		para: "a licitação",
+		pedido: "Precisa {do} para uma licitação",
 		dita: /\blicitac(ao|oes)\b|\bpregao\b/
 	}
 ];
@@ -5359,11 +5376,6 @@ const FRASES_DO_DETALHE = {
 		"Entendi, a gente te ajuda com {isso}. 😊",
 		"Não se preocupe, vou te ajudar com {isso}.",
 		"Combinado, vamos te ajudar com {isso}. 😊"
-	],
-	documentoDeNovo: [
-		"E qual deles seria o certo?",
-		"Pode escolher de novo, qual deles você precisa?",
-		"Vamos lá, qual desses você queria?"
 	],
 	finalidadeDeNovo: ["E para que você vai usar?", "Me conta de novo, para que seria?"],
 	periodo: [
@@ -5421,8 +5433,9 @@ const limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 function documentosDitos(texto) {
 	const t = limpo(texto).replace(/\bcartas? (de )?balancos?\b/g, " ");
 	return [
-		/\bbalancos?\b/,
 		/\bbalancetes?\b/,
+		/\bbalancos?\b/,
+		/\bdres?\b|\bdemonstra(cao|tivo) d[oe]s? resultados?\b/,
 		/\bextratos?\b/
 	].flatMap((r, i) => r.test(t) ? [DOCUMENTOS[i]] : []);
 }
@@ -5445,7 +5458,8 @@ const comAsPalavrasDele = (texto) => {
 	const t = texto.replace(/\s+/g, " ").trim().replace(/[.!?…]+$/, "").replace(/^(não,? )?((é|e|eh|seria|vai ser|preciso) )?(para|pra|p\/) /i, "");
 	return t.length > 60 || /[?]/.test(texto) ? "" : t;
 };
-const juntos = (docs) => docs.join(" e ").toLowerCase();
+const lista = (xs) => xs.length > 1 ? xs.slice(0, -1).join(", ") + " e " + xs[xs.length - 1] : xs.join("");
+const juntos = (docs) => lista(docs.map(noMeioDaFrase));
 const pedeFinalidade = (d) => !!d.docs?.some((x) => x !== "Extratos");
 function juntar(d, texto, agora) {
 	const docs = documentosDitos(texto), finalidade = finalidadeDita(texto), periodo = lerPeriodo(texto, agora);
@@ -5457,7 +5471,7 @@ function juntar(d, texto, agora) {
 		...periodo ? { periodo } : {}
 	};
 }
-const comArtigo = (docs, de) => docs.map((x) => (x === "Extratos" ? de ? "dos " : "os " : de ? "do " : "o ") + x.toLowerCase()).join(" e ");
+const comArtigo = (docs, de) => lista(docs.map((x) => (de ? "d" : "") + (x === "Extratos" ? "os " : x === "DRE" ? "a " : "o ") + noMeioDaFrase(x)));
 const resto = (d) => (d.periodo ? " " + d.periodo : "") + (pedeFinalidade(d) && d.finalidade ? " para " + d.finalidade : "");
 const trocasDe = (d) => ({
 	o: comArtigo(d.docs, false) + resto(d),
@@ -5465,13 +5479,13 @@ const trocasDe = (d) => ({
 });
 const resumoDoDetalhe = (d) => {
 	if (!d?.docs?.length) return "";
-	const t = juntos(d.docs) + resto(d);
-	return t[0].toUpperCase() + t.slice(1);
+	const periodo = d.periodo ? " " + d.periodo : "", para = pedeFinalidade(d) && d.finalidade ? d.finalidade : "";
+	return (FINALIDADES.find((f) => f.para === para)?.pedido || "Precisa {do}" + (para ? " para " + para : "")).replace("{do}", comArtigo(d.docs, true) + periodo).replace("{o}", comArtigo(d.docs, false) + periodo) + (pedeFinalidade(d) && !d.periodo ? ", falta combinar o período" : "");
 };
-const enquete = (tipo, pergunta, opcoes) => ({
+const enquete = (tipo, pergunta, opcoes, logoDepoisDoMenu = true) => ({
 	tipo,
 	pergunta: pergunta.slice(0, 255),
-	opcoes: [...opcoes, ...tipo === "documento" ? [SELECIONEI_ERRADO] : []].map((rotulo) => ({
+	opcoes: [...opcoes, ...logoDepoisDoMenu ? [SELECIONEI_ERRADO] : []].map((rotulo) => ({
 		rotulo,
 		digita: rotulo
 	}))
@@ -5498,7 +5512,7 @@ function seguinte(d, responder, agora, voz) {
 			etapa: "finalidade"
 		},
 		responder,
-		enquete: enquete("finalidade", frase("finalidade", voz), FINALIDADES.map((f) => f.rotulo))
+		enquete: enquete("finalidade", frase("finalidade", voz), FINALIDADES.map((f) => f.rotulo), !!d.doMenu)
 	};
 	if (!d.periodo) return {
 		detalhe: {
@@ -5523,19 +5537,22 @@ const repetirAPergunta = (d, responder, agora, voz) => d.etapa === "corrige" ? {
 	depois: frase("corrige", voz)
 } : seguinte(d, responder, agora, voz);
 const oQueEscolheu = (d) => d?.docs?.length ? juntos(d.docs) + (pedeFinalidade(d) && d.finalidade ? " para " + d.finalidade : "") : "";
-const voltarNoDetalhe = (d, para, responder, voz) => para === "documento" ? {
-	detalhe: { etapa: "documento" },
-	responder,
-	enquete: enquete("documento", frase("documentoDeNovo", voz), OPCOES_DO_DOCUMENTO)
-} : {
+const voltarAFinalidade = (d, responder, voz) => !pedeFinalidade(d) ? null : {
 	detalhe: {
 		etapa: "finalidade",
-		docs: d.docs
+		docs: d.docs,
+		...d.doMenu ? { doMenu: true } : {}
 	},
 	responder,
-	enquete: enquete("finalidade", frase("finalidadeDeNovo", voz), FINALIDADES.map((f) => f.rotulo))
+	enquete: enquete("finalidade", frase("finalidadeDeNovo", voz), FINALIDADES.map((f) => f.rotulo), !!d.doMenu)
 };
-const comecarODetalhe = (responder, texto, agora, voz = vozDaSona()) => seguinte(juntar({ etapa: "documento" }, texto, agora) || { etapa: "documento" }, responder, agora, voz);
+const comecarODetalhe = (responder, texto, agora, voz = vozDaSona(), doMenu = false) => {
+	const d = {
+		etapa: "documento",
+		...doMenu ? { doMenu } : {}
+	};
+	return seguinte(juntar(d, texto, agora) || d, responder, agora, voz);
+};
 const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;
 const NAO_DITO = /^(n+a*o+|n|errado|(es)?ta errado|incorreto|negativo|nada disso)\b/;
 const MAS = /\b(mas|porem|so que|menos|nao)\b/;
@@ -5740,8 +5757,7 @@ function contarToque(antes, rotulo, agora, trocas = 1) {
 	};
 }
 const assuntoDoRotulo = (rotulo) => {
-	const t = rotulo.replace(/^\d️?⃣\s*/u, "").replace(/\s*\(.*\)\s*$/, "").replace(/^falar sobre\s+/i, "").trim();
-	return t ? t[0].toLowerCase() + t.slice(1) : "";
+	return noMeioDaFrase(rotulo.replace(/^\d️?⃣\s*/u, "").replace(/\s*\(.*\)\s*$/, "").replace(/^falar sobre\s+/i, "").trim());
 };
 const FRASES_DE_AGUARDAR = [
 	"Já chamei {nome}, é só aguardar o atendimento 😊",
@@ -5817,14 +5833,22 @@ const PERGUNTAS_DE_VOLTA = [
 ];
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
 const ola = (agora) => saudacaoDoAtendimento(agora) + ", tudo bem?";
-const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e extratos";
+const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e DRE";
 const ASSUNTOS = [
-	["Impostos, guias e notas fiscais", "fiscal"],
-	["Funcionários, folha e férias", "dp"],
+	["Guias e impostos", "fiscal"],
+	["Notas fiscais", "fiscal"],
+	["Funcionários", "dp"],
 	[ASSUNTO_DOS_DOCUMENTOS, "contabil"],
+	["Extratos e comprovantes bancários", "contabil"],
 	["Abrir, alterar ou fechar empresa", "contabil"],
 	["Outro assunto", null]
 ];
+const DE_ANTES = {
+	"Impostos, guias e notas fiscais": "Guias e impostos",
+	"Funcionários, folha e férias": "Funcionários",
+	"Balancete, balanço e extratos": ASSUNTO_DOS_DOCUMENTOS
+};
+const assuntoDeHoje = (t) => DE_ANTES[t.trim()] || t.trim();
 const ENQUETE_DO_ASSUNTO = {
 	tipo: "assunto",
 	pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO,
@@ -5887,7 +5911,8 @@ const FRASES_DA_TROCA = [
 	"Tranquilo, vamos falar de {assunto}.",
 	"Tudo bem, a gente fala de {assunto}."
 ];
-const reforco = (assunto, voz, trocou) => dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: assunto[0].toLowerCase() + assunto.slice(1) }, trocou);
+const reforco = (assunto, voz, trocou) => dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: noMeioDaFrase(assunto) }, trocou);
+const pedidoDeQuemNaoTemCadastro = (g) => resumoDoDetalhe(g.detalhe) || (g.assunto ? "Quer falar de " + noMeioDaFrase(g.assunto) : "");
 const PODE = [
 	"Claro! 😊",
 	"Pode deixar. 😊",
@@ -5954,7 +5979,7 @@ const mensagemDoProtocolo = (protocolo, novo) => "Se perguntarem o número do se
 const semResposta = (g) => !g.pessoa || g.pessoa.em === g.avisoEm;
 const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && semResposta(g);
 const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
-const jaEscolheuOutra = (g, enquete, texto) => enquete === "assunto" ? (!!g.assunto || !!g.mexeu?.assunto) && g.assunto !== texto.trim() : enquete === "documento" ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join() : g.detalhe?.finalidade !== void 0 && mudaAFinalidade(g.detalhe, texto);
+const jaEscolheuOutra = (g, enquete, texto) => enquete === "assunto" ? (!!g.assunto || !!g.mexeu?.assunto) && assuntoDeHoje(g.assunto || "") !== assuntoDeHoje(texto) : enquete === "documento" ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join() : g.detalhe?.finalidade !== void 0 && mudaAFinalidade(g.detalhe, texto);
 const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
 const simples = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
@@ -6157,7 +6182,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		};
 	}
 	function voltarParaASegunda() {
-		const isso = oQueEscolheu(g.detalhe) || (g.assunto ? g.assunto[0].toLowerCase() + g.assunto.slice(1) : "");
+		const isso = oQueEscolheu(g.detalhe) || noMeioDaFrase(g.assunto || "");
 		const responder = dizer(voz, FRASES_DA_PRESSA, { volta: voltaPara(isso) });
 		const fica = {
 			...comoEsta(1),
@@ -6224,20 +6249,18 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			})
 		} : null;
 		if (tocouErrado && (onde === "pessoa" ? g.semCadastro !== "escolhendo" : !comDetalhe)) return null;
-		if (comDetalhe && onde !== "documento" && onde !== "assunto") {
-			const p = voltarNoDetalhe(g.detalhe, !tocouErrado && etapa === "periodo" ? "finalidade" : "documento", engano, voz);
-			return {
-				responder: p.responder,
-				enquete: p.enquete,
-				alvo: null,
-				guardar: guardar("detalhando", {
-					assunto: g.assunto || "",
-					setor: g.setor,
-					disse: g.disse,
-					detalhe: p.detalhe
-				})
-			};
-		}
+		const p = comDetalhe && (onde === "pessoa" || onde === "periodo") ? voltarAFinalidade(g.detalhe, engano, voz) : null;
+		if (p) return {
+			responder: p.responder,
+			enquete: p.enquete,
+			alvo: null,
+			guardar: guardar("detalhando", {
+				assunto: g.assunto || "",
+				setor: g.setor,
+				disse: g.disse,
+				detalhe: p.detalhe
+			})
+		};
 		return {
 			responder: engano,
 			enquete: {
@@ -6295,7 +6318,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		const esperando = cumprimentou || vale && g.semCadastro === "perguntou";
 		const detalhando = vale && g.semCadastro === "detalhando" && noDetalhe;
 		const escolhendo = vale && (g.semCadastro === "escolhendo" || g.semCadastro === "detalhando") && !!g.setor;
-		const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
+		const tocou = ASSUNTOS.find(([rotulo]) => rotulo === assuntoDeHoje(texto));
 		const antesDela = g.semCadastro === "perguntou" || g.semCadastro === "cumprimentou" ? g.disse : void 0;
 		if (tocou && !tocou[1]) return {
 			responder: dizer(voz, PODE, {}, true),
@@ -6304,8 +6327,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			guardar: guardar("perguntou", { disse: antesDela })
 		};
 		if (tocou) {
-			if (escolhendo && g.assunto === tocou[0]) return null;
-			if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS) return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto), "", agora, voz), {
+			if (escolhendo && assuntoDeHoje(g.assunto || "") === tocou[0]) return null;
+			if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS) return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto), ASSUNTO_DOS_DOCUMENTOS, agora, voz, true), {
 				assunto: tocou[0],
 				setor: tocou[1],
 				disse: antesDela
@@ -6402,7 +6425,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
 		if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar();
 		if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
-		if (afunila && alvo && alvo.setor === "contabil" && !alvo.uids.length && !escolhendo && documentosDitos(texto).some((x) => x !== "Extratos")) return detalhou(comecarODetalhe(esperando ? dizer(voz, PODE, {}, true) : ola(agora), texto, agora, voz), {
+		if (afunila && alvo && alvo.setor === "contabil" && !alvo.uids.length && (!escolhendo || !g.detalhe) && documentosDitos(texto).some((x) => x !== "Extratos")) return detalhou(comecarODetalhe(esperando ? dizer(voz, PODE, {}, true) : ola(agora), texto, agora, voz), {
 			setor: "contabil",
 			disse
 		});
@@ -11809,6 +11832,7 @@ exports.msDeExpediente = msDeExpediente;
 exports.mudaAFinalidade = mudaAFinalidade;
 exports.mudancasDasChaves = mudancasDasChaves;
 exports.nivelDaChave = nivelDaChave;
+exports.noMeioDaFrase = noMeioDaFrase;
 exports.nomeCurto = nomeCurto;
 exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
@@ -11824,6 +11848,7 @@ exports.numeroFormatado = numeroFormatado;
 exports.numerosDosAtendimentos = numerosDosAtendimentos;
 exports.oQueEscolheu = oQueEscolheu;
 exports.oQueOClienteDisse = oQueOClienteDisse;
+exports.oQueOPedidoNaoDiz = oQueOPedidoNaoDiz;
 exports.obrigadoPelaNota = obrigadoPelaNota;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.opcaoDoSetorDoDocumento = opcaoDoSetorDoDocumento;
@@ -11845,6 +11870,7 @@ exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;
 exports.pedidoDePessoaOuSetor = pedidoDePessoaOuSetor;
+exports.pedidoDeQuemNaoTemCadastro = pedidoDeQuemNaoTemCadastro;
 exports.pedidoDeSimulacao = pedidoDeSimulacao;
 exports.pedidoNaTela = pedidoNaTela;
 exports.pedidoParaCliente = pedidoParaCliente;
@@ -11949,6 +11975,6 @@ exports.vaiAoClaude = vaiAoClaude;
 exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
 exports.voltaPara = voltaPara;
-exports.voltarNoDetalhe = voltarNoDetalhe;
+exports.voltarAFinalidade = voltarAFinalidade;
 exports.vozDaSona = vozDaSona;
 exports.wavMono16 = wavMono16;

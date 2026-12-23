@@ -43,9 +43,9 @@ function ResumoDoPedido({ itens, disse }: { itens: readonly string[]; disse: str
   return (
     <div className="zap-resumo-pedido">
       <b>O que o cliente quer</b>
-      <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>
-      {/* 21/12/2026 ("mais específico"): as palavras dele, quando a lista não diz o mesmo */}
-      {disse && !itens.some(i => i.toLowerCase().includes(disse.toLowerCase())) && <p className="zap-resumo-disse">O cliente escreveu: “{disse}”</p>}
+      {itens.length === 1 ? <p>{itens[0]}</p> : <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>}
+      {/* 21/12/2026 ("mais específico"): as palavras dele, só o que a lista ainda não diz (23/12/2026, "deixa mais direto") */}
+      {disse && <p className="zap-resumo-disse">Escreveu “{disse}”</p>}
     </div>
   );
 }
