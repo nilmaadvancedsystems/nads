@@ -16,11 +16,26 @@ export function MaisNoCelular() {
         </div>
       </section>
 
+      {vm.versaoNova && (
+        <ul className="appx-cartao appx-lista-cartao">
+          <li><button type="button" onClick={vm.atualizarApp}>
+            <span className="appx-feita-icone"><Icone nome="download" /></span>
+            <span className="appx-linha-texto"><b>Atualizar o app</b><small>versão {vm.versaoNova} disponível (este é o {vm.versao}). Toque, baixe e instale por cima.</small></span>
+            <Icone nome="chevronRight" />
+          </button></li>
+        </ul>
+      )}
+
       <ul className="appx-cartao appx-lista-cartao">
         <li><div className="appx-linha-estatica">
           <span className={'appx-feita-icone' + (vm.avisosLigados ? '' : ' falha')}><Icone nome="sino" /></span>
           <span className="appx-linha-texto"><b>Avisos no celular</b><small>{vm.avisos}</small></span>
         </div></li>
+        {vm.abrirDigitalizar && <li><button type="button" onClick={vm.abrirDigitalizar}>
+          <span className="appx-feita-icone neutro"><Icone nome="camera" /></span>
+          <span className="appx-linha-texto"><b>Digitalizar guias</b><small>fotografe as guias: vão para a pasta do cliente no Drive e para a rota</small></span>
+          <Icone nome="chevronRight" />
+        </button></li>}
         {vm.abrirHonorarios && <li><button type="button" onClick={vm.abrirHonorarios}>
           <span className="appx-feita-icone neutro"><Icone nome="dinheiro" /></span>
           <span className="appx-linha-texto"><b>Honorários</b><small>quem já recebeu o honorário do mês e quem falta</small></span>

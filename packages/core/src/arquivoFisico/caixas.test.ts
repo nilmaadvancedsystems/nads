@@ -167,19 +167,22 @@ describe('a busca', () => {
     expect(buscar(cs, { ...FILTRO_VAZIO, situacao: 'descartada' }).map(a => a.caixa.codigo)).toEqual([7]);
     expect(buscar(cs, { ...FILTRO_VAZIO, situacao: '' })).toHaveLength(5);
     expect(anosDasCaixas(cs)).toEqual([2026, 2025, 2015]);
+    // mais de um ano ao mesmo tempo; nenhum marcado, todos
+    expect([...new Set(buscar(cs, { ...FILTRO_VAZIO, situacao: '', anos: [2025, 2015] }).map(a => a.caixa.ano))].sort()).toEqual([2015, 2025]);
+    expect(buscar(cs, { ...FILTRO_VAZIO, situacao: '', anos: [] })).toHaveLength(5);
   });
 });
 
-describe('a volta para o cliente (2 anos no escritório)', () => {
-  it('a partir do 1º de janeiro de ano + 3 (a de 2026 fica até 31/12/2028)', () => {
-    expect(devolucaoLiberadaEm({ ano: 2026 })).toBe('2029-01-01');
-    expect(devolucaoLiberadaEm({ ano: 2023 })).toBe('2026-01-01');
+describe('a volta para o cliente (3 anos no escritório)', () => {
+  it('a partir do 1º de janeiro de ano + 4 (a de 2026 fica até 31/12/2029)', () => {
+    expect(devolucaoLiberadaEm({ ano: 2026 })).toBe('2030-01-01');
+    expect(devolucaoLiberadaEm({ ano: 2023 })).toBe('2027-01-01');
   });
 
   it('as que já podem voltar; devolver pede tudo no lugar e quem recebeu', () => {
     const velha = caixa({ ano: 2022 });
     const nova = caixa({ ano: 2024 });
-    expect(paraDevolver([nova, velha], '2026-11-19').map(c => c.ano)).toEqual([2022]);
+    expect(paraDevolver([nova, velha, caixa({ ano: 2023 })], '2026-11-19').map(c => c.ano)).toEqual([2022]);
     expect(devolverAoCliente(velha, 'Ana', '  ', '2026-11-19').problema).toMatch(/quem recebeu/);
     expect(devolverAoCliente(retirar(velha, { envelope: null }, 'Bia', '', AGORA).caixa, 'Ana', 'Sr. João', '2026-11-19').problema).toMatch(/retirada/);
     const d = devolverAoCliente(velha, 'Ana', 'Sr. João', '2026-11-19');

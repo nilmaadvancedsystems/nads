@@ -268,6 +268,8 @@ export interface FiltroDoArquivo {
   situacao: SituacaoDaCaixa | '' | 'ativas';
   /** o lugar exato (a etiqueta da fileira abre a lista com ele): 'Prateleira 1 · Fileira 3'; vazio, todos */
   local?: string;
+  /** os anos marcados na lista (23/12/2026: "não tem como selecionar mais de 1"); vazio, todos */
+  anos?: readonly number[];
 }
 export const FILTRO_VAZIO: FiltroDoArquivo = { texto: '', departamento: '', ano: null, mes: null, situacao: 'ativas' };
 
@@ -288,6 +290,7 @@ export function buscar(caixas: readonly Caixa[], f: FiltroDoArquivo): Achado[] {
     if (f.situacao === 'ativas' ? sit === 'descartada' || sit === 'devolvida' : f.situacao && sit !== f.situacao) continue;
     if (f.departamento && c.departamento !== f.departamento) continue;
     if (f.ano != null && c.ano !== f.ano) continue;
+    if (f.anos?.length && !f.anos.includes(c.ano)) continue;
     if (f.local && semAcento(c.local.trim()) !== semAcento(f.local.trim())) continue;
     let envs = c.envelopes;
     if (f.mes != null) {
@@ -314,17 +317,17 @@ export const anosDasCaixas = (caixas: readonly Caixa[]) => [...new Set(caixas.ma
 
 // ---------------------------------------------------------------------------------------------------------------------
 // a volta para o cliente (19/11/2026: "as caixas ficam no escritório 2 anos"; depois "volta para o cliente", contando "do
-// fim do ano da caixa": a de 2026 fica até 31/12/2028 e pode voltar a partir de 01/01/2029). No lugar do descarte por prazo
-// de guarda, que o escritório não faz.
+// fim do ano da caixa"; 23/12/2026: "coloca 3 anos": a de 2026 fica até 31/12/2029 e pode voltar a partir de 01/01/2030).
+// No lugar do descarte por prazo de guarda, que o escritório não faz.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Quantos anos a caixa fica no escritório, depois do ano dela. */
-export const ANOS_NO_ESCRITORIO = 2;
+export const ANOS_NO_ESCRITORIO = 3;
 
-/** Desde quando a caixa pode voltar para o cliente ('AAAA-MM-DD'): 1º de janeiro de (ano + 1 + 2). */
+/** Desde quando a caixa pode voltar para o cliente ('AAAA-MM-DD'): 1º de janeiro de (ano + 1 + ANOS_NO_ESCRITORIO). */
 export const devolucaoLiberadaEm = (c: Pick<Caixa, 'ano'>) => (c.ano + 1 + ANOS_NO_ESCRITORIO) + '-01-01';
 
-/** As caixas que já completaram os 2 anos e ainda estão no escritório (as mais velhas primeiro). `hoje`: 'AAAA-MM-DD'. */
+/** As caixas que já completaram o prazo (ANOS_NO_ESCRITORIO) e ainda estão no escritório (as mais velhas primeiro). `hoje`: 'AAAA-MM-DD'. */
 export function paraDevolver(caixas: readonly Caixa[], hoje: string): Caixa[] {
   return caixas.filter(c => !saiuDoEscritorio(c) && devolucaoLiberadaEm(c) <= hoje)
     .sort((a, b) => a.ano - b.ano || a.codigo - b.codigo || a.numero - b.numero);

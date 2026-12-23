@@ -80,3 +80,17 @@ const origem = play
 const final = path.join(saida, 'entregas-nilma-' + v.nome + (exemplos ? '-exemplos' : '') + (play ? '.aab' : '-teste.apk'));
 fs.copyFileSync(origem, final);
 console.log('Pronto: ' + final);
+// o APK de teste ligado ao banco fica guardado na pasta principal do nads: a próxima publicação do site da equipe
+// (npm run sites -- tarefas) o leva para /app/entregas-nilma.apk, e o app instalado oferece "Atualizar o app" (23/12/2026)
+if (!play && !exemplos) {
+  let principal = path.resolve(aqui, '..', '..');
+  try {
+    const comum = execSync('git rev-parse --path-format=absolute --git-common-dir', { cwd: aqui, encoding: 'utf8' }).trim();
+    if (path.basename(comum) === '.git') principal = path.dirname(comum);
+  } catch { /* fora do git: fica a pasta de cima */ }
+  const guardado = path.join(principal, 'apps', 'web', 'dist-sites', '.app-entregas');
+  fs.mkdirSync(guardado, { recursive: true });
+  fs.copyFileSync(final, path.join(guardado, 'entregas-nilma.apk'));
+  fs.writeFileSync(path.join(guardado, 'entregas-nilma.json'), JSON.stringify({ versao: v.nome, codigo: v.codigo, montadoEm: new Date().toISOString() }) + '\n');
+  console.log('Guardado para a publicação: ' + guardado + '. Publique o site da equipe (npm run sites -- tarefas) para os celulares verem a atualização.');
+}

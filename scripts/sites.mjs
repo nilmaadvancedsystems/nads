@@ -142,6 +142,10 @@ for (const id of ids) {
       cwd: web, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, VITE_APLICATIVO: s.aplicativo || id, ...(s.env || {}) },
     });
     if (!canal) devolverPecas(guardadas, path.join(saida, 'assets'));
+    // o APK do app do Entregas vai junto no site da equipe (23/12/2026: "coloca uma forma facil de atualizar o apk"): o último
+    // montado (npm run app:entregas) fica guardado na pasta principal, e toda publicação do site o leva de novo; o app instalado
+    // confere /app/entregas-nilma.json e oferece "Atualizar o app"
+    if (id === 'tarefas') levarApkDoEntregas(path.join(saida, 'app'));
     continue;
   }
   fs.mkdirSync(saida, { recursive: true });
@@ -196,6 +200,16 @@ async function guardarPecasDoAr(site, para) {
     }
     if (novas) console.log('sites: ' + novas + ' peças do que está no ar em ' + site + ' guardadas (para as abas abertas antes)');
   } catch (e) { console.log('sites: não li as peças de ' + site + ' (' + (e && e.message) + '); segue com as guardadas'); }
+}
+
+/** Copia o APK do app do Entregas guardado na pasta principal (e a versão dele) para a pasta /app do site. */
+function levarApkDoEntregas(para) {
+  const de = path.join(principal, 'apps', 'web', 'dist-sites', '.app-entregas');
+  const arquivos = ['entregas-nilma.apk', 'entregas-nilma.json'];
+  if (!arquivos.every(f => fs.existsSync(path.join(de, f)))) { console.log('sites: sem o APK do app do Entregas guardado (npm run app:entregas): o site vai sem ele'); return; }
+  fs.mkdirSync(para, { recursive: true });
+  for (const f of arquivos) fs.copyFileSync(path.join(de, f), path.join(para, f));
+  console.log('sites: o APK do app do Entregas vai junto (' + fs.readFileSync(path.join(de, 'entregas-nilma.json'), 'utf8').trim() + ')');
 }
 
 /** Guarda as peças da versão que está no ar (só as que ainda não estavam guardadas: a data é a de quando saíram). */

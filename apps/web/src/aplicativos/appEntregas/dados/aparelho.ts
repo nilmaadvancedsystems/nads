@@ -96,3 +96,12 @@ export function abrirFora(link: string): void {
   if (ehApp() || link.startsWith('tel:')) window.location.href = link;
   else window.open(link, '_blank', 'noopener');
 }
+
+/** Avisa quando o app volta para a frente (a pessoa abriu de novo o app que estava atrás); devolve como parar. */
+export function aoVoltarParaAFrente(f: () => void): () => void {
+  if (!ehApp()) return () => undefined;
+  let ouvinte: PluginListenerHandle | null = null;
+  let parou = false;
+  void App.addListener('resume', f).then(o => { if (parou) void o.remove(); else ouvinte = o; });
+  return () => { parou = true; void ouvinte?.remove(); };
+}

@@ -70,7 +70,7 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
   const aguardando = useMemo(() => af.aguardandoArquivamento(imp.lista, caixas), [imp.lista, caixas]);
   const aguardandoPorCodigo = useMemo(() => new Map(aguardando.map(x => [x.id, x])), [aguardando]);
   const hoje = formatos.diaEmBrasilia();
-  // as caixas que já completaram os 2 anos no escritório e podem voltar para o cliente (19/11/2026)
+  // as caixas que já completaram o prazo no escritório e podem voltar para o cliente (19/11/2026)
   const vencidas = useMemo(() => af.paraDevolver(caixas, hoje), [caixas, hoje]);
   /** a volta para o cliente sendo registrada: a caixa e quem recebe */
   const [devolvendo, setDevolvendo] = useState<{ caixa: string; para: string } | null>(null);
@@ -169,7 +169,7 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
 
     // Retirados e Descarte
     fora, vencidas, anosNoEscritorio: af.ANOS_NO_ESCRITORIO,
-    /** desde quando a caixa pode voltar para o cliente ('01/01/2029') */
+    /** desde quando a caixa pode voltar para o cliente ('01/01/2030') */
     liberadaEm: (c: af.Caixa) => dataBr(af.devolucaoLiberadaEm(c)),
     devolvendo,
     comecarDevolucao(c: af.Caixa) { setDevolvendo({ caixa: c.id, para: '' }); },

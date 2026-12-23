@@ -8,6 +8,7 @@
 //     próprio pedido que ele respondeu (sem coleção nova no banco);
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
+import type { Detalhe } from './whatsappDocumento';
 import { mesmoNumero, paraBase64 } from './whatsapp';
 import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
@@ -683,9 +684,15 @@ export interface ConversaDoAtendimento {
   /** quando a IA respondeu por último (21/12/2026): com a chave iaCuida, o número que vem depois dela é resposta a ela, não opção do menu */
   iaEm?: number;
   /** o número sem cadastro (22/12/2026, whatsappSemCadastro.ts): a pergunta "com quem você trata?" já saiu, ou a conversa já foi passada (avisoEm diz quando) */
-  semCadastro?: 'perguntou' | 'passou';
+  semCadastro?: 'perguntou' | 'detalhando' | 'escolhendo' | 'passou';
   /** o assunto que ele tocou na enquete: outro voto é troca de assunto */
   assunto?: string;
+  /** o setor do assunto, quem ele escolheu e o que escreveu até escolher (23/12/2026) */
+  setor?: SetorQueResponde;
+  quem?: string;
+  disse?: string;
+  /** qual documento, para quê e o período (23/12/2026, whatsappDocumento.ts) */
+  detalhe?: Detalhe;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };

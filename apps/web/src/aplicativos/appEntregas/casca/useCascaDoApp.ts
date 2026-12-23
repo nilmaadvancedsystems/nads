@@ -21,7 +21,7 @@ const ABAS: { id: AbaDoApp; rotulo: string; icone: NomeIcone; caminho: string; t
 ];
 
 /** As telas que abrem por uma aba (os Honorários, pela Mais): a aba que fica acesa e o título. */
-const DENTRO: Record<string, { aba: AbaDoApp; titulo: string }> = { honorarios: { aba: 'mais', titulo: 'Honorários' } };
+const DENTRO: Record<string, { aba: AbaDoApp; titulo: string }> = { honorarios: { aba: 'mais', titulo: 'Honorários' }, digitalizar: { aba: 'mais', titulo: 'Digitalizar' } };
 
 const parteDoCaminho = (caminho: string) => caminho.replace(/^\/app\/?/, '').split('/')[0];
 export const abaDoCaminho = (caminho: string): AbaDoApp => {
