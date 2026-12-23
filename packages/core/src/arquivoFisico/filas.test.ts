@@ -22,7 +22,7 @@ describe('A arquivar', () => {
     const f = fila([impresso(565)], [caixa()]);
     expect(f.grupos).toHaveLength(1);
     expect(f.grupos[0]).toMatchObject({ rotulo: 'Prateleira 1 · Fileira 3', lugar: { prateleira: 1, fileira: 3 } });
-    expect(f.grupos[0].itens[0]).toMatchObject({ id: '565-F-2026-11', envelope: '11/2026', acao: 'guardar', botao: 'Guardar na 001', caixa: 'Caixa 001', aviso: '', dias: 3, impressoPor: 'Clara, há 3 dias', destino: { id: '565-2026-F-001' } });
+    expect(f.grupos[0].itens[0]).toMatchObject({ id: '565-F-2026-11', envelope: '11/2026', acao: 'guardar', botao: 'Guardar na caixa 001', caixa: 'Caixa 001', aviso: '', dias: 3, impressoPor: 'Clara, há 3 dias', destino: { id: '565-2026-F-001' } });
   });
 
   it('várias caixas: escolhe, com a que está no lugar na frente', () => {
@@ -139,9 +139,18 @@ describe('Entrega ao cliente', () => {
     expect(d.grupos[1].caixas.map(c => [c.caixa.ano, c.impedimento])).toEqual([[2021, ''], [2022, '']]);
     expect(d.grupos[0].caixas[0].impedimento).toBe('A caixa está com Vitor.');
     expect(d.proxima).toEqual({ data: '2027-01-01', caixas: 2 });
-    expect(d.dica).toContain('Em 01/01/2027 mais 2 caixas podem voltar');
-    expect(devolucaoPorEmpresa([caixa()], AGORA).dica).toContain('mais 1 caixa pode voltar');
+    expect(d.dica).toContain('Em 01/01/2027 mais 2 caixas podem ser entregues');
+    expect(devolucaoPorEmpresa([caixa()], AGORA).dica).toContain('mais 1 caixa pode ser entregue');
     expect(devolucaoPorEmpresa([], AGORA)).toMatchObject({ grupos: [], total: 0, proxima: null });
+  });
+
+  it('o rótulo do alto: nenhuma, uma e várias (sem o filtro)', () => {
+    expect(devolucaoPorEmpresa([caixa()], AGORA).rotulo).toBe('');
+    expect(devolucaoPorEmpresa([caixa({ ano: 2022 })], AGORA).rotulo).toBe('1 caixa para entregar ao cliente');
+    const seis = [1, 2, 3, 4, 5, 6].map(numero => caixa({ ano: 2022, numero }));
+    expect(devolucaoPorEmpresa(seis, AGORA).rotulo).toBe('6 caixas para entregar ao cliente');
+    expect(devolucaoPorEmpresa(seis, AGORA, 'xyz')).toMatchObject({ mostrados: 0, rotulo: '6 caixas para entregar ao cliente' });
+    expect(devolucaoPorEmpresa([], AGORA).dica).toBe('A caixa fica 3 anos no escritório, contados do fim do ano dela, e depois pode ser entregue ao cliente.');
   });
 
   it('a busca: código exato ou nome, sem acento nem maiúscula; vazia, tudo', () => {
@@ -199,8 +208,8 @@ describe('Entrega ao cliente', () => {
   });
 
   it('o rodapé e o aviso antes do prazo', () => {
-    expect(textoDoPrazo(caixa({ ano: 2022 }), AGORA)).toBe('Pode voltar para o cliente desde 01/01/2026');
-    expect(textoDoPrazo(caixa(), AGORA)).toBe('Pode voltar para o cliente a partir de 01/01/2030');
+    expect(textoDoPrazo(caixa({ ano: 2022 }), AGORA)).toBe('Pode ser entregue ao cliente desde 01/01/2026');
+    expect(textoDoPrazo(caixa(), AGORA)).toBe('Pode ser entregue ao cliente a partir de 01/01/2030');
     expect(textoDoPrazo({ ...caixa(), devolvidaEm: '2026-12-01', devolvidaPor: 'Bia', devolvidaPara: 'João' }, AGORA)).toBe('Entregue a João em 01/12/2026 por Bia');
     expect(avisoAntesDoPrazo({ ano: 2026 }, AGORA)).toBe('O prazo desta caixa só termina em 01/01/2030.');
     expect(avisoAntesDoPrazo({ ano: 2022 }, AGORA)).toBe('');
@@ -216,12 +225,12 @@ describe('o que há para fazer', () => {
     expect(textos(cs, xs)).toEqual([
       { pagina: 'arquivar', texto: '2 envelopes para arquivar', perigo: false },
       { pagina: 'retirados', texto: '3 retirados, 1 há mais de 7 dias', perigo: true },
-      { pagina: 'devolucao', texto: '2 caixas já podem voltar para o cliente', perigo: false },
+      { pagina: 'devolucao', texto: '2 caixas para entregar ao cliente', perigo: false },
     ]);
     expect([fila(xs, cs).total, retiradosPorPessoa(cs, '', AGORA).total, devolucaoPorEmpresa(cs, AGORA).total]).toEqual([2, 3, 2]);
   });
   it('no singular, sem atrasado e com todos atrasados', () => {
-    expect(textos([fora(alfa({ ano: 2022 }), 'Clara', null, recente)], [impresso(14)]).map(f => f.texto)).toEqual(['1 envelope para arquivar', '1 retirado', '1 caixa já pode voltar para o cliente']);
+    expect(textos([fora(alfa({ ano: 2022 }), 'Clara', null, recente)], [impresso(14)]).map(f => f.texto)).toEqual(['1 envelope para arquivar', '1 retirado', '1 caixa para entregar ao cliente']);
     expect(textos([fora(alfa())])).toEqual([{ pagina: 'retirados', texto: '1 retirado há mais de 7 dias', perigo: true }]);
     // 7 dias certos ainda não é atraso
     expect(textos([fora(alfa(), 'Clara', null, '2026-12-16T15:00:00.000Z')])).toEqual([{ pagina: 'retirados', texto: '1 retirado', perigo: false }]);

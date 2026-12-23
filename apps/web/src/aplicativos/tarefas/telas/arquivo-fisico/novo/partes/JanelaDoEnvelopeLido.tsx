@@ -16,7 +16,7 @@ export function JanelaDoEnvelopeLido({ vm }: { vm: ArquivoNovo }) {
   // o que foi guardado nesta janela (o mesmo código pode abrir de novo mais tarde, já guardado)
   const [guardei, setGuardei] = useState('');
   const guardadoAgora = !!lido && lido.achado.situacao === 'guardado' && guardei === lido.codigo;
-  const voltarParaACamera = guardadoAgora && vm.janela?.tipo === 'ler-qr';
+  const voltarParaACamera = guardadoAgora && vm.cameraAberta;
   const fechar = useRef(fecharLido);
   useEffect(() => { fechar.current = fecharLido; });
   useEffect(() => { if (voltarParaACamera) fechar.current(); }, [voltarParaACamera]);

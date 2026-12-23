@@ -3,7 +3,7 @@
 // e a caixa e o envelope abrem por cima (?caixa=, ?envelope-lido=, os QR já colados). O que se faz com UMA caixa, o envelope
 // lido, a retirada na janela e o formulário de edição continuam no useArquivoFisico de hoje (vm.hoje); aqui ficam a
 // navegação, a busca, as marcadas, as janelas e as gravações em lote. As contas são do core.
-import { arquivoFisico as af, empresas, tarefas as t } from '@nads/core';
+import { arquivoFisico as af, empresas, formatos, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -13,9 +13,12 @@ import type { MudancaNaCaixa } from '../../../dados/arquivoFisico';
 import { devolverVarios, entregarVarias, gravarLote, guardarVarios, moverVarias, removerDaFila, type AndamentoDoLote, type OpcoesDoLote, type ResultadoDoLote } from '../../../dados/arquivoFisicoLote';
 import { empresasNovas } from '../../../dados/fonte';
 import { useArquivoFisico as useRepoDoArquivo, useTodosOsCadastros } from '../../../dados/repo';
+import { imprimirEtiquetasDasCaixas } from '../imprimirEtiquetas';
 import { useArquivoFisico, type VmDoArquivo } from '../useArquivoFisico';
 import { lerEnderecoDoArquivo } from './enderecoLido';
-import { useTelaEstreita } from './useTelaEstreita';
+import { useConferencia, type VmDaConferencia } from './useConferencia';
+import { naOrdemDoLugar, useImpressao } from './useImpressao';
+import { useCabeEstanteAoLado, useTelaEstreita, useTelaMedia } from './useTelaEstreita';
 
 export type PaginaNova = 'caixas' | 'arquivar' | 'retirados' | 'devolucao';
 /** o que a página das prateleiras mostra; um de cada vez ('soltas': as que estão fora das prateleiras) */
@@ -29,16 +32,28 @@ export type JanelaAberta =
   /** as caixas já vêm como estão agora no arquivo (depois de mover, com o lugar novo) */
   | { tipo: 'mover'; caixas: af.Caixa[] }
   | { tipo: 'etiquetas'; caixas: af.Caixa[] }
-  | { tipo: 'placas' }
-  /** fica aberta por baixo da caixa e do envelope que ela abre: fechar um deles volta à câmera */
-  | { tipo: 'ler-qr' };
+  | { tipo: 'placas' };
 
 type JanelaGuardada =
-  | Extract<JanelaAberta, { tipo: 'cadastrar' | 'placas' | 'ler-qr' }>
+  | Extract<JanelaAberta, { tipo: 'cadastrar' | 'placas' }>
   | { tipo: 'mover' | 'etiquetas'; ids: readonly string[] };
 
 /** A retirada preenchida embaixo da linha da busca. */
-export interface RetiradaNaLinha { chave: string; caixa: string; alvo: af.Alvo; quem: string; motivo: string }
+export interface RetiradaNaLinha {
+  chave: string;
+  caixa: string;
+  alvo: af.Alvo;
+  /** o que está sendo levado: 'Março', 'A caixa inteira' */
+  rotulo: string;
+  quem: string;
+  motivo: string;
+}
+
+/** A linha que aparece depois de mover: '3 caixas foram para Prateleira 4 · Fileira 2.' */
+export interface MovimentoFeito { frase: string; lugar: af.Lugar; /** alguma delas tinha lugar antes */ podeDesfazer: boolean }
+
+/** Uma caixa movida e onde ela estava ('' = sem lugar). */
+export interface CaixaMovida { id: string; localAntigo: string }
 
 /** Quantas linhas entram por vez nas listas. */
 export const LINHAS_POR_VEZ = 50;
@@ -64,10 +79,16 @@ export interface ArquivoNovo {
   ocupado: boolean;
   /** tela de até 640px: cartões no lugar da tabela */
   estreita: boolean;
+  /** janela de até 1179px (a estreita também): não cabem seis estantes lado a lado */
+  media: boolean;
+  /** janela de 1024px ou mais: a estante da prateleira aparece ao lado da fileira aberta */
+  cabeEstanteAoLado: boolean;
+  /** o relógio da página: um novo a cada desenho (não serve de dependência de useMemo) */
+  agora: Date;
   /** aparelho de toque com câmera que lê QR */
   temCamera: boolean;
   caixas: readonly af.Caixa[];
-  /** as de todo o escritório, com o regime do Cadastro */
+  /** a lista única da busca, do cadastro e do envelope lido: as do escritório (ou as dos exemplos) e as que só existem nas caixas */
   empresas: readonly af.EmpresaDoArquivo[];
   /** os envelopes impressos que esperam quem arquive */
   impressos: readonly af.EnvelopeImpresso[];
@@ -86,8 +107,13 @@ export interface ArquivoNovo {
   ultimoLugar: af.Lugar | null;
   anterior: af.Lugar | null;
   proxima: af.Lugar | null;
-  /** abre a fileira (de qualquer página; fecha a caixa e o envelope). `trocando`: pelas setas, sem empilhar no histórico */
-  verFileira(l: af.Lugar, trocando?: boolean): void;
+  /** a caixa que a pessoa clicou na estante ou na resposta (o id), na fileira aberta; some ao sair dela ou ao apontar outra */
+  caixaApontada: string | null;
+  /**
+   * abre a fileira (de qualquer página; fecha a caixa, o envelope, a câmera e as outras janelas). `trocando`: pelas setas ou
+   * pela estante ao lado, sem empilhar no histórico. `caixa`: a que fica apontada
+   */
+  verFileira(l: af.Lugar, trocando?: boolean, caixa?: string): void;
   verPrateleiras(): void;
   verLista(): void;
   verSoltas(): void;
@@ -95,13 +121,23 @@ export interface ArquivoNovo {
   // ----- a busca
   /** o texto do campo de cima: a busca geral ou, na lista, o filtro por texto dela */
   textoDaBusca: string;
+  /** vazio: volta para onde a pessoa estava quando começou a buscar */
   mudarBusca(texto: string): void;
+  /** troca o código digitado ('90 03/2026' → '901 03/2026'), com o mesmo mês, ano e departamento */
+  completarBusca(codigo: number): void;
+  /** o cursor já nasce no campo: só ao abrir as prateleiras, no computador, sem nada por cima */
+  focarNaBusca: boolean;
   /** o Enter: quando o que foi escrito é um lugar, abre a fileira */
   enterNaBusca(): void;
   resposta: af.RespostaDaBusca | null;
   respostasMostradas: readonly af.LinhaDaBusca[];
+  /** as respostas mostradas, por empresa */
+  gruposDaResposta: readonly af.GrupoDaResposta[];
+  /** as caixas e as fileiras que a resposta aponta na estante; null fora da busca ou quando não aponta nada */
+  acesas: af.OndeAcende | null;
   retirada: RetiradaNaLinha | null;
-  comecarRetirada(l: af.LinhaDaBusca): void;
+  /** sem `opcao`, leva o que a linha diz (l.retirar); com ela, o escolhido no menu (af.opcoesDeRetirada) */
+  comecarRetirada(l: af.LinhaDaBusca, opcao?: af.OpcaoDeRetirada): void;
   mudarRetirada(campos: Partial<Pick<RetiradaNaLinha, 'quem' | 'motivo'>>): void;
   cancelarRetirada(): void;
   confirmarRetirada(): Promise<void>;
@@ -121,16 +157,26 @@ export interface ArquivoNovo {
   limparFiltro(): void;
   anos: readonly number[];
 
-  // ----- as marcadas (valem só na lista em que foram marcadas, e só para o que continua nela)
+  // ----- as marcadas (só com `selecionando`, e só para o que continua na lista; trocar de vista ou de fileira termina)
+  selecionando: boolean;
+  comecarSelecao(): void;
+  /** desmarca tudo e sai da seleção */
+  terminarSelecao(): void;
   marcadas: readonly af.Caixa[];
   estaMarcada(id: string): boolean;
   /** as que saíram do escritório não se marcam */
   podeMarcar(l: af.LinhaDaCaixa): boolean;
   /** quantas dá para marcar, inclusive as que ainda não apareceram */
   marcaveis: number;
+  /** marca ou desmarca (e começa a seleção, se ainda não começou) */
   marcar(id: string): void;
   marcarTodas(): void;
+  /** desmarca tudo, mas continua selecionando */
   desmarcar(): void;
+
+  // ----- a conferência da fileira aberta (null fora dela). Sair da fileira por dentro da página, com algo já conferido, pergunta antes
+  conferencia: VmDaConferencia | null;
+  comecarConferencia(): void;
 
   // ----- a caixa e o envelope por cima
   abrirCaixa(id: string, envelope?: string): void;
@@ -152,10 +198,28 @@ export interface ArquivoNovo {
   abrirMover(ids?: readonly string[]): void;
   abrirEtiquetas(ids?: readonly string[]): void;
   abrirPlacas(): void;
+
+  // ----- a câmera: a camada de baixo. A caixa, o envelope e as janelas abrem por cima dela, e fechar volta a ela
+  cameraAberta: boolean;
   abrirLeitor(): void;
+  fecharLeitor(): void;
+
+  // ----- as etiquetas das caixas
+  /** sem `ids`, as marcadas. Até af.FOLHAS_SEM_PERGUNTAR folhas imprime direto, na ordem do lugar; acima, abre a janela que pergunta */
+  imprimirEtiquetas(ids?: readonly string[]): void;
+  /** gerando as etiquetas: desliga os botões de imprimir */
+  imprimindo: boolean;
+
+  // ----- depois de mover: a linha com o Desfazer. Some ao mudar de vista ou de fileira
+  movimento: MovimentoFeito | null;
+  /** quem move chama depois de gravar, só com as que foram mesmo */
+  registrarMovimento(movidas: readonly CaixaMovida[], para: af.Lugar): void;
+  /** devolve cada uma ao lugar de antes; as que não gravaram continuam na linha, para tentar de novo */
+  desfazerMovimento(): Promise<void>;
+  fecharMovimento(): void;
 
   // ----- as outras páginas (null fora da página)
-  /** o filtro de texto da página A arquivar ou Retirados */
+  /** o filtro de texto da página A arquivar, Retirados ou Entrega ao cliente */
   textoDaPagina: string;
   mudarTextoDaPagina(texto: string): void;
   fila: af.FilaParaArquivar | null;
@@ -172,7 +236,7 @@ export interface ArquivoNovo {
     guardar(grupos: readonly af.GuardarNaCaixa[]): Promise<ResultadoDoLote>;
     devolver(alvos: readonly af.AlvoNaCaixa[]): Promise<ResultadoDoLote>;
     /** só o admin; quem chama já confirmou */
-    entregar(caixas: readonly string[], para: string): Promise<ResultadoDoLote>;
+    entregar(caixas: readonly string[], para: string, /** AAAA-MM-DD, o dia em que o cliente levou; sem ela, hoje */ data?: string): Promise<ResultadoDoLote>;
     removerDaFila(impressos: readonly string[]): Promise<ResultadoDoLote>;
   };
 }
@@ -181,8 +245,9 @@ const ENDERECO_DAS_PRATELEIRAS = '/tarefas/arquivo-fisico/caixas';
 const ESPERA_DO_ENDERECO = 300;
 const naoRodou = (problema: string): ResultadoDoLote => ({ itens: [], feitos: 0, falhas: 0, problema, aviso: '' });
 const SEM_LINHAS: readonly never[] = [];
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
 
-function useEmpresasDoArquivo(): readonly af.EmpresaDoArquivo[] {
+function useEmpresasDoEscritorio(): readonly af.EmpresaDoArquivo[] {
   const cadastros = useTodosOsCadastros();
   return useMemo(() => af.empresasDoArquivo([...empresas.EMPRESAS_COM_DP, ...empresasNovas()], c => t.regimeDaEmpresa(c) || ''),
     // as novas e o regime vêm do cadastro: refaz quando ele muda
@@ -193,15 +258,23 @@ function useEmpresasDoArquivo(): readonly af.EmpresaDoArquivo[] {
 export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const hoje = useArquivoFisico(pagina);
   const repo = useRepoDoArquivo();
-  const { toast } = useRetorno();
+  const { toast, modal } = useRetorno();
+  const { gerando: imprimindo, imprimir } = useImpressao();
   const operador = useOperador().operador;
   const eu = operador?.nome || '';
   const admin = !!operador?.admin;
   const estreita = useTelaEstreita();
+  const media = useTelaMedia();
+  const cabeEstanteAoLado = useCabeEstanteAoLado();
+  const deToque = !!window.matchMedia?.('(pointer: coarse)').matches;
+  const agora = new Date();
   const navegar = useNavigate();
   const [params, setParams] = useSearchParams();
   const caixas = repo.caixas().lista;
-  const lista = useEmpresasDoArquivo();
+  // nos exemplos e nos testes a lista vem do repositório: a do escritório, com clientes de verdade, não aparece neles
+  const doEscritorio = useEmpresasDoEscritorio();
+  const doRepositorio = repo.empresasDeExemplo ?? doEscritorio;
+  const lista = useMemo(() => af.empresasComAsDasCaixas(doRepositorio, caixas), [doRepositorio, caixas]);
   const carregada = hoje.carregada;
   const semLista = !!hoje.erro && !caixas.length;
   // o "lendo" só existe no repositório consertado
@@ -237,9 +310,60 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const vista: VistaDasCaixas = pagina !== 'caixas' ? 'prateleiras' : buscado ? 'busca' : ver === 'lista' ? 'lista' : ver === 'soltas' || (localNoEndereco && !lugar) ? 'soltas' : lugar ? 'fileira' : 'prateleiras';
   const naFileira = vista === 'fileira' ? lugar : null;
 
-  const mapa = useMemo(() => af.mapaDoArquivo(caixas), [caixas]);
-  const [ultimoLugar, setUltimoLugar] = useState<af.Lugar | null>(null);
-  const [prateleiraEscolhida, setPrateleiraEscolhida] = useState(1);
+  // o atraso muda com o dia, não a cada desenho
+  const dia = formatos.diaEmBrasilia(agora);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapa = useMemo(() => af.mapaDoArquivo(caixas, new Date()), [caixas, dia]);
+
+  // ------------------------------------------------------------------------------------------------- o que vale só na vista aberta
+  const localAberto = naFileira ? af.rotuloDoLugar(naFileira) : '';
+  const escopo = pagina + '|' + vista + '|' + localAberto;
+  const [ultimoLugar, setUltimoLugar] = useState<af.Lugar | null>(naFileira);
+  const [prateleiraEscolhida, setPrateleiraEscolhida] = useState(naFileira?.prateleira ?? 1);
+  /** de onde a pessoa começou a buscar: os parâmetros do endereço */
+  const [origem, setOrigem] = useState<{ local: string; ver: string }>({ local: '', ver: '' });
+  const [apontada, setApontada] = useState<{ local: string; id: string } | null>(null);
+  /** null: não está selecionando */
+  const [selecao, setSelecao] = useState<ReadonlySet<string> | null>(null);
+  const [conferindo, setConferindo] = useState(false);
+  const [movido, setMovido] = useState<{ movidas: readonly CaixaMovida[]; lugar: af.Lugar } | null>(null);
+  const [retirada, setRetirada] = useState<RetiradaNaLinha | null>(null);
+  const [visto, setVisto] = useState({ escopo, localAberto });
+  if (escopo !== visto.escopo) {
+    setVisto({ escopo, localAberto });
+    setSelecao(null); setConferindo(false); setMovido(null); setRetirada(null);
+    // só a da fileira de onde se saiu: a apontada pode ser já a da fileira que está abrindo
+    setApontada(a => (a?.local === visto.localAberto ? null : a));
+    if (naFileira) { setUltimoLugar(naFileira); setPrateleiraEscolhida(naFileira.prateleira); }
+  }
+
+  // ------------------------------------------------------------------------------------------------- as janelas e a conferência
+  const [guardada, setGuardada] = useState<JanelaGuardada | null>(null);
+  const [cameraAberta, setCameraAberta] = useState(false);
+  const janela = useMemo<JanelaAberta | null>(() => {
+    if (!guardada || !('ids' in guardada)) return guardada;
+    const quais = new Set(guardada.ids);
+    return { tipo: guardada.tipo, caixas: caixas.filter(c => quais.has(c.id)) };
+  }, [guardada, caixas]);
+  const conferencia = useConferencia({ lugar: conferindo ? naFileira : null, caixas, fechar: () => setConferindo(false) });
+
+  const perguntando = useRef(false);
+  /** toda saída da fileira por dentro da página passa aqui: o que foi conferido só existe na memória */
+  async function sairDaFileira(seguir: () => void) {
+    if (conferencia?.temMarcas && !conferencia.terminada) {
+      if (perguntando.current) return;
+      perguntando.current = true;
+      try {
+        const sim = await modal<boolean>({
+          icone: 'alert', titulo: 'Sair da conferência?', texto: 'O que foi conferido não fica guardado.',
+          botoes: [{ rotulo: 'Continuar conferindo', valor: false, variante: 'btn-outline' }, { rotulo: 'Sair', valor: true, variante: 'btn-primary' }],
+        });
+        if (!sim) return;
+      } finally { perguntando.current = false; }
+    }
+    conferencia?.fechar();
+    seguir();
+  }
 
   /** troca o que a página mostra (e sai da busca) */
   const irPara = (f: (p: URLSearchParams) => void, replace = false) => {
@@ -249,9 +373,30 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     f(p);
     void navegar(ENDERECO_DAS_PRATELEIRAS + (p.size ? '?' + p.toString() : ''));
   };
-  const verFileira = (l: af.Lugar, trocando = false) => {
-    setUltimoLugar(l); setPrateleiraEscolhida(l.prateleira);
-    irPara(p => p.set('local', af.rotuloDoLugar(l)), trocando);
+  const verFileira = (l: af.Lugar, trocando = false, caixa?: string) => {
+    const local = af.rotuloDoLugar(l);
+    const abrir = () => {
+      setGuardada(null); setCameraAberta(false);
+      setApontada(caixa ? { local, id: caixa } : null);
+      irPara(p => p.set('local', local), trocando || local === localAberto);
+    };
+    // a que já está aberta não é saída: a conferência continua
+    if (local === localAberto) abrir(); else void sairDaFileira(abrir);
+  };
+  const mudarBusca = (novo: string) => {
+    if (vista === 'lista') { hoje.mudarFiltro({ texto: novo }); return; }
+    if (!novo.trim()) {
+      setRetirada(null);
+      // limpar volta na hora para onde se começou a buscar
+      if (buscado) irPara(p => { if (origem.local) p.set('local', origem.local); if (origem.ver) p.set('ver', origem.ver); }, true);
+      else setTexto(novo);
+      return;
+    }
+    if (vista === 'busca') { setRetirada(null); setTexto(novo); return; }
+    void sairDaFileira(() => {
+      setOrigem({ local: localNoEndereco, ver: ver || '' });
+      setTexto(novo);
+    });
   };
 
   // ------------------------------------------------------------------------------------------------- o que cada vista mostra
@@ -273,14 +418,13 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const quantas = abertas.chave === chaveDaLista ? abertas.quantas : LINHAS_POR_VEZ;
   const linhasMostradas = useMemo(() => linhas.slice(0, quantas), [linhas, quantas]);
   const respostasMostradas = useMemo(() => resposta?.linhas.slice(0, quantas) ?? SEM_LINHAS, [resposta, quantas]);
+  const gruposDaResposta = useMemo(() => af.gruposDaResposta(respostasMostradas), [respostasMostradas]);
+  const acesas = useMemo(() => (resposta ? af.ondeAcende(resposta) : null), [resposta]);
 
   // ------------------------------------------------------------------------------------------------- as marcadas
-  const escopo = vista + '|' + localNoEndereco;
-  const [marcacao, setMarcacao] = useState<{ escopo: string; ids: ReadonlySet<string> }>({ escopo: '', ids: new Set() });
-  const ids = marcacao.escopo === escopo ? marcacao.ids : null;
   const podeMarcar = (l: af.LinhaDaCaixa) => !af.saiuDoEscritorio(l.caixa);
   const marcaveis = useMemo(() => linhas.filter(l => !af.saiuDoEscritorio(l.caixa)).map(l => l.caixa), [linhas]);
-  const marcadas = useMemo(() => (ids?.size ? marcaveis.filter(c => ids.has(c.id)) : []), [ids, marcaveis]);
+  const marcadas = useMemo(() => (selecao?.size ? marcaveis.filter(c => selecao.has(c.id)) : []), [selecao, marcaveis]);
 
   // ------------------------------------------------------------------------------------------------- as outras páginas
   const [filtroDaPagina, setFiltroDaPagina] = useState<{ pagina: PaginaNova; texto: string }>({ pagina, texto: '' });
@@ -288,21 +432,12 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const textoDaPaginaCalmo = useDeferredValue(textoDaPagina);
   const fila = useMemo(() => (pagina === 'arquivar' ? af.filaParaArquivar(hoje.aguardando, caixas, textoDaPaginaCalmo, new Date()) : null), [pagina, hoje.aguardando, caixas, textoDaPaginaCalmo]);
   const retirados = useMemo(() => (pagina === 'retirados' ? af.retiradosPorPessoa(caixas, textoDaPaginaCalmo, new Date()) : null), [pagina, caixas, textoDaPaginaCalmo]);
-  const devolucao = useMemo(() => (pagina === 'devolucao' ? af.devolucaoPorEmpresa(caixas, new Date()) : null), [pagina, caixas]);
-
-  // ------------------------------------------------------------------------------------------------- as janelas
-  const [guardada, setGuardada] = useState<JanelaGuardada | null>(null);
-  const janela = useMemo<JanelaAberta | null>(() => {
-    if (!guardada || !('ids' in guardada)) return guardada;
-    const quais = new Set(guardada.ids);
-    return { tipo: guardada.tipo, caixas: caixas.filter(c => quais.has(c.id)) };
-  }, [guardada, caixas]);
+  const devolucao = useMemo(() => (pagina === 'devolucao' ? af.devolucaoPorEmpresa(caixas, new Date(), textoDaPaginaCalmo) : null), [pagina, caixas, textoDaPaginaCalmo]);
 
   // ------------------------------------------------------------------------------------------------- gravar
   const gravando = useRef(false);
   const [andamento, setAndamento] = useState<AndamentoDoLote | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [retirada, setRetirada] = useState<RetiradaNaLinha | null>(null);
 
   async function emLote(gravar: (o: OpcoesDoLote) => Promise<ResultadoDoLote>): Promise<ResultadoDoLote> {
     if (gravando.current) {
@@ -333,19 +468,45 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     } finally { gravando.current = false; setOcupado(false); }
   }
 
+  const planoDeVolta = useMemo(() => (movido ? af.planoParaDesfazer(movido.movidas) : null), [movido]);
+  async function desfazerMovimento() {
+    const feito = movido, plano = planoDeVolta;
+    if (!feito || !plano?.grupos.length) return;
+    // um grupo por lugar antigo, um depois do outro, com o resultado somado
+    const r = await emLote(async o => {
+      const itens: ResultadoDoLote['itens'] = [];
+      for (const g of plano.grupos) {
+        const x = await moverVarias(repo, g.ids, g.local, o);
+        if (x.problema) return { ...x, itens };
+        itens.push(...x.itens);
+      }
+      const feitos = itens.filter(i => i.feito).length;
+      return { itens, feitos, falhas: itens.length - feitos, problema: '', aviso: '' };
+    });
+    if (r.problema) return;
+    const naoDeu = new Map(r.itens.filter(i => !i.feito).map(i => [i.chave, i.motivo]));
+    const motivo = naoDeu.size ? [...naoDeu.values()][0] || 'Não deu para gravar.' : '';
+    const frase = af.fraseDoDesfeito(r.feitos, plano.semLugarAntes, naoDeu.size);
+    toast(!frase ? motivo : [frase, motivo && (naoDeu.size === 1 ? '1 não voltou: ' : naoDeu.size + ' não voltaram: ') + motivo, af.AVISO_DAS_ETIQUETAS_AO_DESFAZER].filter(Boolean).join(' '));
+    // a pessoa pode ter mudado de vista ou movido outras no meio
+    setMovido(m => (m !== feito ? m : naoDeu.size ? { ...feito, movidas: feito.movidas.filter(c => naoDeu.has(c.id)) } : null));
+  }
+
+  const abrirEtiquetas = (quais?: readonly string[]) => setGuardada({ tipo: 'etiquetas', ids: quais ?? marcadas.map(c => c.id) });
+
   const abrirEnvelope = (codigo: string) => {
     hoje.cancelarRetirada();
     mudarParams(p => { p.delete('caixa'); p.delete('envelope'); p.set('envelope-lido', codigo); });
   };
 
   return {
-    hoje, pagina, eu, admin, estreita, caixas,
+    hoje, pagina, eu, admin, estreita, media, cabeEstanteAoLado, agora, caixas,
     exemplos: hoje.exemplos,
     carregando: !carregada || (semLista && lendo),
     erro: hoje.erro, semLista, lendo,
     reler: hoje.recarregar,
     ocupado: ocupado || hoje.ocupado,
-    temCamera: leCodigoPelaCamera() && (estreita || !!window.matchMedia?.('(pointer: coarse)').matches),
+    temCamera: leCodigoPelaCamera() && (estreita || deToque),
     empresas: lista,
     impressos: hoje.aguardando, impressosCarregados: hoje.impressosCarregados, erroDosImpressos: hoje.erroDosImpressos,
 
@@ -353,36 +514,43 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     prateleira: mapa.prateleiras.includes(prateleiraEscolhida) ? prateleiraEscolhida : 1,
     escolherPrateleira: setPrateleiraEscolhida,
     lugar: naFileira, ultimoLugar,
+    caixaApontada: apontada && apontada.local === localAberto ? apontada.id : null,
     anterior: naFileira ? af.fileiraVizinha(mapa, naFileira, -1) : null,
     proxima: naFileira ? af.fileiraVizinha(mapa, naFileira, 1) : null,
     verFileira,
-    // a fileira aberta pelo QR também é onde o foco volta
-    verPrateleiras() { if (naFileira) { setUltimoLugar(naFileira); setPrateleiraEscolhida(naFileira.prateleira); } irPara(() => undefined); },
-    verLista() { irPara(p => p.set('ver', 'lista')); },
-    verSoltas() { irPara(p => p.set('ver', 'soltas')); },
+    verPrateleiras() { void sairDaFileira(() => irPara(() => undefined)); },
+    verLista() { void sairDaFileira(() => irPara(p => p.set('ver', 'lista'))); },
+    verSoltas() { void sairDaFileira(() => irPara(p => p.set('ver', 'soltas'))); },
 
     textoDaBusca: vista === 'lista' ? filtro.texto : texto,
-    mudarBusca(novo) {
-      if (vista === 'lista') { hoje.mudarFiltro({ texto: novo }); return; }
-      setRetirada(null);
-      // limpar volta às prateleiras na hora, sem passar pela fileira de onde se começou a buscar
-      if (!novo.trim() && buscado) { irPara(() => undefined, true); return; }
-      setTexto(novo);
+    mudarBusca,
+    completarBusca(codigo) {
+      const p = resposta?.pedido;
+      if (p?.tipo !== 'empresa') return;
+      const quando = p.mes == null ? p.ano ?? '' : doisDigitos(p.mes) + (p.ano == null ? '' : '/' + p.ano);
+      mudarBusca([codigo, quando, p.departamento].filter(Boolean).join(' '));
     },
+    focarNaBusca: pagina === 'caixas' && vista === 'prateleiras' && !estreita && !deToque && !ultimoLugar && !janela && !cameraAberta && !params.get('caixa') && !params.get('envelope-lido'),
     enterNaBusca() {
-      if (vista !== 'busca') return;
-      const pedido = af.lerBusca(buscado);
+      if (vista !== 'busca' || !indice) return;
+      // o Enter pode vir antes da resposta do último pedaço digitado
+      const { pedido } = resposta && textoCalmo === buscado ? resposta : af.responderBusca(buscado, indice, new Date());
       if (pedido.tipo === 'lugar') verFileira(pedido.lugar);
     },
-    resposta, respostasMostradas,
+    resposta, respostasMostradas, gruposDaResposta, acesas,
     retirada,
-    comecarRetirada(l) { if (l.caixa && l.retirar) setRetirada({ chave: l.chave, caixa: l.caixa.id, alvo: l.retirar, quem: eu, motivo: '' }); },
+    comecarRetirada(l, opcao) {
+      const alvo = opcao?.alvo ?? l.retirar;
+      if (!l.caixa || !alvo || opcao?.desligada) return;
+      const escolhida = opcao ?? af.opcoesDeRetirada(l.caixa, new Date()).find(o => o.alvo.envelope === alvo.envelope);
+      setRetirada({ chave: l.chave, caixa: l.caixa.id, alvo, rotulo: escolhida?.rotulo ?? '', quem: eu, motivo: '' });
+    },
     mudarRetirada(campos) { setRetirada(r => (r ? { ...r, ...campos } : r)); },
     cancelarRetirada() { setRetirada(null); },
     async confirmarRetirada() {
       const r = retirada;
       if (!r || !r.quem.trim()) return;
-      const ok = await mudarCaixa(r.caixa, atual => af.retirar(atual, r.alvo, r.quem, r.motivo, new Date().toISOString()), r.alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.');
+      const ok = await mudarCaixa(r.caixa, atual => af.retirar(atual, r.alvo, r.quem, r.motivo, new Date().toISOString(), eu), r.alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.');
       if (ok) setRetirada(null);
     },
     async guardarNaCaixa(ref, opcao) {
@@ -402,12 +570,18 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     mudarFiltro: hoje.mudarFiltro, limparFiltro: hoje.limparFiltro,
     anos: hoje.anos,
 
+    selecionando: !!selecao,
+    comecarSelecao() { setSelecao(new Set()); },
+    terminarSelecao() { setSelecao(null); },
     marcadas, podeMarcar,
-    estaMarcada: id => !!ids?.has(id),
+    estaMarcada: id => !!selecao?.has(id),
     marcaveis: marcaveis.length,
-    marcar(id) { const n = new Set(ids); if (!n.delete(id)) n.add(id); setMarcacao({ escopo, ids: n }); },
-    marcarTodas() { setMarcacao({ escopo, ids: new Set(marcaveis.map(c => c.id)) }); },
-    desmarcar() { setMarcacao({ escopo: '', ids: new Set() }); },
+    marcar(id) { setSelecao(antes => { const n = new Set(antes); if (!n.delete(id)) n.add(id); return n; }); },
+    marcarTodas() { setSelecao(new Set(marcaveis.map(c => c.id))); },
+    desmarcar() { setSelecao(antes => antes && new Set()); },
+
+    conferencia,
+    comecarConferencia() { if (naFileira) { setSelecao(null); setConferindo(true); } },
 
     abrirCaixa: hoje.abrir,
     caixaNaoAchada: !!params.get('caixa') && carregada && !semLista && !hoje.aberta,
@@ -417,7 +591,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
       if (!e) return false;
       if (e.tipo === 'envelope') abrirEnvelope(e.codigo);
       else if (e.tipo === 'caixa') hoje.abrir(e.id, e.envelope || undefined);
-      else { setGuardada(null); verFileira(e.lugar); }
+      else verFileira(e.lugar);
       return true;
     },
 
@@ -425,9 +599,27 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     fecharJanela() { setGuardada(null); },
     abrirCadastro(o) { setGuardada({ tipo: 'cadastrar', lugar: o?.lugar === undefined ? naFileira : o.lugar, empresa: o?.empresa ?? null }); },
     abrirMover(quais) { setGuardada({ tipo: 'mover', ids: quais ?? marcadas.map(c => c.id) }); },
-    abrirEtiquetas(quais) { setGuardada({ tipo: 'etiquetas', ids: quais ?? marcadas.map(c => c.id) }); },
+    abrirEtiquetas,
     abrirPlacas() { setGuardada({ tipo: 'placas' }); },
-    abrirLeitor() { setGuardada({ tipo: 'ler-qr' }); },
+
+    cameraAberta,
+    abrirLeitor() { setCameraAberta(true); },
+    fecharLeitor() { setCameraAberta(false); },
+
+    imprimindo,
+    imprimirEtiquetas(quais) {
+      const ids = new Set(quais ?? marcadas.map(c => c.id));
+      // como estão agora no repositório: quem acabou de mover imprime o lugar novo
+      const pedidas = repo.caixas().lista.filter(c => ids.has(c.id));
+      if (!pedidas.length) return;
+      if (af.folhasDeEtiquetas(pedidas.length) > af.FOLHAS_SEM_PERGUNTAR) abrirEtiquetas([...ids]);
+      else void imprimir(() => imprimirEtiquetasDasCaixas(naOrdemDoLugar(pedidas)));
+    },
+
+    movimento: movido && planoDeVolta ? { frase: af.fraseDoMovimento(movido.movidas.length, af.rotuloDoLugar(movido.lugar)), lugar: movido.lugar, podeDesfazer: planoDeVolta.grupos.length > 0 } : null,
+    registrarMovimento(movidas, para) { if (movidas.length) setMovido({ movidas, lugar: para }); },
+    desfazerMovimento,
+    fecharMovimento() { setMovido(null); },
 
     textoDaPagina,
     mudarTextoDaPagina(novo) { setFiltroDaPagina({ pagina, texto: novo }); },
@@ -440,7 +632,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
       mover: (quais, para) => emLote(o => moverVarias(repo, quais, af.rotuloDoLugar(para), o)),
       guardar: grupos => emLote(o => guardarVarios(repo, grupos, o)),
       devolver: alvos => emLote(o => devolverVarios(repo, alvos, o)),
-      entregar: (quais, para) => emLote(async o => (admin ? entregarVarias(repo, quais, para, o) : naoRodou('Só o admin registra a entrega.'))),
+      entregar: (quais, para, data) => emLote(async o => (admin ? entregarVarias(repo, quais, para, o, data) : naoRodou('Só o admin registra a entrega.'))),
       removerDaFila: quais => emLote(o => removerDaFila(repo, quais, o)),
     },
   };

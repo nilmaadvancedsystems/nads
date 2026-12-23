@@ -87,11 +87,35 @@ export const problemaParaExcluir = (c: af.Caixa | null) => (!c ? 'A caixa não e
 // ---------------------------------------------------------------------------------------------------------------------
 // Empresas de mentira: as quatro de sempre, as de exemplo do Extrator (901 a 903), a de teste (9999) e as das tarefas
 // delegadas (14 a 41). O regime diz se a etiqueta é PF ou PJ.
-const EMPRESAS_DAS_CAIXAS: readonly [number, string, string][] = [
+const EMPRESAS_DE_SEMPRE: readonly [number, string, string][] = [
   [565, 'COMÉRCIO EXEMPLO LTDA', 'Presumido'], [292, 'INDÚSTRIA EXEMPLO S/A', 'Real'], [62, 'FAZENDA EXEMPLO', 'Física'], [141, 'TRANSPORTES EXEMPLO LTDA', 'Real'],
   [901, 'EXEMPLO COMERCIO DE ALIMENTOS LTDA', 'Simples'], [902, 'EXEMPLO SERVICOS MEDICOS LTDA', 'Presumido'], [903, 'EXEMPLO EMPRESA NOVA LTDA', 'Simples'], [9999, 'PERSONALY COMPANY', 'Simples'],
   [14, 'ALFA COMERCIO LTDA', 'Simples'], [27, 'BETA SERVICOS LTDA', 'Simples'], [33, 'GAMA TRANSPORTES LTDA', 'Presumido'], [41, 'DELTA AGROPECUARIA LTDA', 'Real'],
 ];
+
+// O resto, para os exemplos terem o tamanho da sala de verdade: um ramo para cada empresa, sempre com "EXEMPLO" no nome.
+const RAMOS = [
+  'ACOUGUE', 'ACADEMIA', 'AGROPECUARIA', 'ALFAIATARIA', 'ARMARINHO', 'AUTOPECAS', 'AVIARIO', 'BARBEARIA', 'BAZAR', 'BICICLETARIA',
+  'BORRACHARIA', 'BUFFET', 'CAFETERIA', 'CALCADOS', 'CERAMICA', 'CHAVEIRO', 'CHURRASCARIA', 'CLINICA', 'CONFECCOES', 'CONFEITARIA',
+  'CONSTRUTORA', 'CURTUME', 'DEPOSITO', 'DISTRIBUIDORA', 'DROGARIA', 'ELETRICA', 'ESCOLA', 'ESTOFARIA', 'FAZENDA', 'FLORICULTURA',
+  'FUNILARIA', 'GRAFICA', 'HOTEL', 'IMOBILIARIA', 'INFORMATICA', 'JOALHERIA', 'LANCHONETE', 'LATICINIOS', 'LAVANDERIA', 'LIVRARIA',
+  'MADEIREIRA', 'MARCENARIA', 'MERCEARIA', 'METALURGICA', 'MOVEIS', 'OFICINA', 'OTICA', 'PAPELARIA', 'PEIXARIA', 'PIZZARIA',
+  'POUSADA', 'RELOJOARIA', 'SERRALHERIA', 'SITIO', 'SORVETERIA', 'TAPECARIA', 'VIDRACARIA', 'VIVEIRO',
+];
+
+/** Códigos de dois e três dígitos, de 11 em 11, pulando os de cima (e o 800, que os testes usam como empresa nova). */
+function empresasInventadas(): [number, string, string][] {
+  const usados = new Set([800, ...EMPRESAS_DE_SEMPRE.map(e => e[0])]);
+  let codigo = 4;
+  return RAMOS.map((ramo, i) => {
+    do { codigo += 11; } while (usados.has(codigo));
+    const rural = ramo === 'FAZENDA' || ramo === 'SITIO';
+    const nome = ramo + ' EXEMPLO ' + (rural ? 'DOIS' : i % 4 === 3 ? 'ME' : 'LTDA');
+    return [codigo, nome, rural ? 'Física' : i % 5 === 2 ? 'Presumido' : i % 9 === 4 ? 'Real' : 'Simples'];
+  });
+}
+
+const EMPRESAS_DAS_CAIXAS: readonly [number, string, string][] = [...EMPRESAS_DE_SEMPRE, ...empresasInventadas()];
 
 /** A lista de empresas do modo de exemplos, no lugar da do escritório (para nenhum cliente de verdade aparecer ao lado de
  *  "Dados de exemplo"): as das caixas e mais duas sem caixa nenhuma, para cadastrar e buscar. */
@@ -102,21 +126,25 @@ export const EMPRESAS_DE_EXEMPLO: af.EmpresaDoArquivo[] = [
 const DEPARTAMENTO_DA_LETRA = { F: 'Fiscal', C: 'Contábil', P: 'Pessoal' } as const;
 type Letra = keyof typeof DEPARTAMENTO_DA_LETRA;
 
-/** A prateleira de cada ano, do ano em curso para trás (como está o arquivo: 2026 na 1, 2025 na 6, 2024 na 5…). */
-const PRATELEIRA_DO_ANO = [1, 6, 5, 4, 3, 2];
-
 /**
- * O mapa das prateleiras: quantos anos atrás, a fileira, o departamento e as empresas. As outras células ficam vazias; a
- * primeira fileira do ano em curso é a lista comprida e a 5 dele tem uma caixa só.
+ * As caixas escolhidas a dedo, que dão os casos da tela: a prateleira, a fileira, quantos anos atrás, o departamento e as
+ * empresas. As do ano passado (Prateleira 2) e as antigas (3, 6 e uma da 5) são só estas.
  */
-const MAPA: readonly [number, number, Letra, readonly number[]][] = [
-  [0, 1, 'F', [565, 292, 62, 141, 901, 902, 903, 9999, 14, 27, 33, 41]], [0, 1, 'C', [565, 292]], [0, 1, 'P', [565]],
-  [0, 2, 'C', [901, 141, 62]], [0, 3, 'P', [292, 901]], [0, 5, 'P', [27]],
-  [1, 1, 'F', [565, 141, 62]], [1, 2, 'C', [292, 565]], [1, 3, 'F', [901, 901]], [1, 4, 'P', [27, 292, 565]], [1, 6, 'F', [14, 27, 33, 41, 292]],
-  [2, 1, 'F', [565, 292, 62, 141]], [2, 2, 'F', [901, 902, 903, 14, 27]], [2, 4, 'C', [565, 292, 33]],
-  [3, 2, 'F', [565, 292, 141]], [3, 3, 'F', [902, 33, 41, 9999]], [3, 5, 'P', [62]], [3, 5, 'C', [62]],
-  [4, 1, 'F', [565, 292]], [4, 4, 'F', [62, 141, 14]], [4, 6, 'C', [565]], [4, 6, 'P', [565]],
-  [5, 1, 'F', [565, 292, 141, 62]], [5, 3, 'C', [565, 292]], [5, 6, 'F', [901, 903]],
+const ESCOLHIDAS: readonly [number, number, number, Letra, readonly number[]][] = [
+  [1, 1, 0, 'F', [565, 292, 62, 141]], [1, 1, 0, 'C', [565]], [1, 1, 0, 'P', [565]],
+  [2, 1, 1, 'F', [565, 141, 62]], [2, 2, 1, 'C', [292]], [2, 2, 1, 'P', [27]], [2, 3, 1, 'F', [901, 901, 33]],
+  [3, 2, 5, 'F', [565, 292]], [3, 2, 4, 'F', [33]],
+  [4, 1, 3, 'F', [565, 292]], [5, 1, 2, 'F', [141]],
+  [5, 5, 4, 'F', [902]],
+  [6, 1, 4, 'F', [565, 14]], [6, 1, 4, 'C', [565]], [6, 1, 4, 'P', [565]],
+];
+
+/** Quantas caixas daquele ano cada fileira tem ao todo (o que passa das escolhidas é preenchido em rodízio): a distribuição
+ *  é parecida com a da sala, com uma fileira apertada (a 2 da Prateleira 4). */
+const TAMANHOS: readonly [number, number, number, number][] = [
+  ...[8, 7, 7, 8, 7, 7].map((n, i): [number, number, number, number] => [1, i + 1, 0, n]),
+  ...[9, 19, 9, 9, 10, 9].map((n, i): [number, number, number, number] => [4, i + 1, 3, n]),
+  ...[8, 9, 8, 8, 5].map((n, i): [number, number, number, number] => [5, i + 1, 2, n]),
 ];
 
 /** As caixas fora das prateleiras: o lugar escrito à mão e as sem lugar. */
@@ -142,7 +170,7 @@ function mesesDoExemplo(codigo: number, letra: Letra, atras: number, numero: num
   return incompletas.includes(codigo + letra) ? [1, 9] : [1, 12];
 }
 
-const OBSERVACOES_DAS_CAIXAS: Record<string, string> = { '565-F-3': 'Contém o livro caixa', '292-P-1': 'Rescisões em pasta à parte', '903-F-5': 'Tampa solta' };
+const OBSERVACOES_DAS_CAIXAS: Record<string, string> = { '565-F-3': 'Contém o livro caixa', '27-P-1': 'Rescisões em pasta à parte', '565-F-5': 'Tampa solta' };
 
 function exemplos(): af.Caixa[] {
   const atual = mesPassado();
@@ -163,10 +191,28 @@ function exemplos(): af.Caixa[] {
     const meses = Array.from({ length: ate - de + 1 }, (_, i) => ano + '-' + doisDigitos(de + i));
     caixas.push(af.adicionarEnvelopes(base, meses, departamento, '', 'exemplo', agora).caixa);
   };
-  for (const [atras, fileira, letra, codigos] of MAPA) {
-    for (const codigo of codigos) guardar(atras, letra, codigo, af.rotuloDoLugar({ prateleira: PRATELEIRA_DO_ANO[atras], fileira }));
+  const usadas = new Set<string>();
+  const naFileira = (prateleira: number, fileira: number) => af.rotuloDoLugar({ prateleira, fileira });
+  for (const [prateleira, fileira, atras, letra, codigos] of ESCOLHIDAS) {
+    for (const codigo of codigos) { usadas.add(codigo + '-' + letra + '-' + atras); guardar(atras, letra, codigo, naFileira(prateleira, fileira)); }
   }
-  for (const [atras, letra, codigo, local] of FORA_DAS_PRATELEIRAS) guardar(atras, letra, codigo, local);
+  for (const [atras, letra, codigo, local] of FORA_DAS_PRATELEIRAS) { usadas.add(codigo + '-' + letra + '-' + atras); guardar(atras, letra, codigo, local); }
+  // o rodízio passa por todas as empresas, começando pelas inventadas; a maioria das caixas é do Fiscal
+  let vez = EMPRESAS_DE_SEMPRE.length;
+  let n = 0;
+  for (const [prateleira, fileira, atras, quantas] of TAMANHOS) {
+    const local = naFileira(prateleira, fileira);
+    let tem = caixas.filter(c => c.local === local && c.ano === atual.ano - atras).length;
+    for (; tem < quantas; tem++, n++) {
+      const letra: Letra = n % 7 === 3 ? 'C' : n % 11 === 5 ? 'P' : 'F';
+      let codigo: number;
+      do { codigo = EMPRESAS_DAS_CAIXAS[vez++ % EMPRESAS_DAS_CAIXAS.length][0]; } while (usadas.has(codigo + '-' + letra + '-' + atras));
+      usadas.add(codigo + '-' + letra + '-' + atras);
+      guardar(atras, letra, codigo, local);
+    }
+  }
+  // as duas que já saíram do escritório ficam com o lugar onde estavam
+  for (const codigo of [141, 62]) guardar(5, 'F', codigo, naFileira(6, 2));
 
   // o que já aconteceu com algumas delas
   const mudar = (codigo: number, letra: Letra, atras: number, mudanca: (c: af.Caixa) => af.Caixa) => {
@@ -180,20 +226,18 @@ function exemplos(): af.Caixa[] {
   const jaVoltou = (mes: number | null, quem: string, motivo: string, saiu: number, voltou: number) => (c: af.Caixa) =>
     af.devolver(levar(mes, quem, motivo, saiu)(c), alvo(c, mes), 'exemplo', haDias(voltou)).caixa;
 
-  mudar(902, 'F', 2, levar(null, 'Vitor (exemplo)', 'Fiscalização', 12));
-  mudar(565, 'F', 0, levar(0, 'Felipe (exemplo)', 'Tirar cópia', 0));
-  mudar(565, 'F', 1, levar(4, 'Clara (exemplo)', 'Retificar a apuração', 1));
-  mudar(292, 'F', 2, levar(2, 'Clara (exemplo)', 'Conferir notas', 4));
-  mudar(33, 'F', 1, levar(7, 'Marina (exemplo)', 'Pedido do cliente', 9));
+  // três coisas retiradas: dois envelopes com a mesma pessoa, em fileiras diferentes, e uma caixa inteira atrasada
+  mudar(565, 'F', 0, levar(0, 'Clara (exemplo)', 'Tirar cópia', 2));
+  mudar(565, 'C', 4, levar(2, 'Clara (exemplo)', 'Conferir notas', 4));
+  mudar(902, 'F', 4, levar(null, 'Vitor (exemplo)', 'Fiscalização', 9));
 
   mudar(141, 'F', 2, jaVoltou(null, 'Marina (exemplo)', 'Auditoria', 80, 71));
   mudar(14, 'F', 4, jaVoltou(null, 'Felipe (exemplo)', 'Fiscalização', 200, 186));
   mudar(292, 'F', 3, jaVoltou(5, 'Vitor (exemplo)', 'Segunda via de guia', 45, 43));
 
-  // anos antigos que já voltaram para o cliente
-  for (const [codigo, para, dias] of [[141, 'Sócio da transportadora (exemplo)', 60], [62, 'Produtor da fazenda (exemplo)', 25]] as const) {
-    mudar(codigo, 'F', 5, c => af.devolverAoCliente(c, 'exemplo', para, formatos.diaEmBrasilia(haDias(dias)), haDias(dias)).caixa);
-  }
+  // um ano antigo que já foi entregue ao cliente, e um descartado (de antes da entrega existir)
+  mudar(141, 'F', 5, c => af.devolverAoCliente(c, 'exemplo', 'Sócio da transportadora (exemplo)', formatos.diaEmBrasilia(haDias(60)), haDias(60)).caixa);
+  mudar(62, 'F', 5, c => ({ ...c, descartadaEm: formatos.diaEmBrasilia(haDias(25)), descartadaPor: 'exemplo', atualizadaEm: haDias(25) }));
 
   // observações nos envelopes (o avulso de notas é um segundo envelope do mesmo mês)
   const notas = atual.ano + '-' + doisDigitos(Math.min(3, atual.mes));
@@ -212,7 +256,7 @@ function impressosDeExemplo(caixas: readonly af.Caixa[]): af.EnvelopeImpresso[] 
   })), caixas, 'Clara (exemplo)', haDias(dias));
   return [
     ...lote(8, [[9999, 'F', 12], [27, 'P', 10]]),
-    ...lote(3, [[292, 'C', 10], [62, 'F', 10], [901, 'F', 11]]),
+    ...lote(3, [[292, 'C', 10], [901, 'F', 11]]),
     ...lote(1, [[565, 'F', 10], [141, 'F', 10]]),
   ];
 }

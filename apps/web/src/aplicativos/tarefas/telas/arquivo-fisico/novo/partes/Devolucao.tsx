@@ -7,6 +7,7 @@ import type { ArquivoNovo } from '../useArquivoNovo';
 import { useDevolucao } from '../useFilas';
 import { CoisasFora, Empresa } from './pecas';
 import { Andamento, FalhasDoLote, MaisLinhas, Marcar } from './pecasDoLote';
+import '../filas.css';
 
 type Volta = ReturnType<typeof useDevolucao>;
 

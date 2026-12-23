@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adicionarEnvelopes, DICA_DA_BUSCA, empresasComAsDasCaixas, empresasDoArquivo, lerBusca, montarCaixa, montarIndice, novosImpressos, responderBusca, retirar,
+  adicionarEnvelopes, DICA_DA_BUSCA, empresasComAsDasCaixas, empresasDoArquivo, gruposDaResposta, lerBusca, montarCaixa, montarIndice, novosImpressos, ondeAcende, responderBusca, retirar,
   type Caixa, type Departamento, type EmpresaDoArquivo, type EnvelopeImpresso, type RascunhoDaCaixa,
 } from './index';
 
@@ -154,7 +154,7 @@ describe('sem mês, por caixa', () => {
 
   it('nada achado, e o campo vazio', () => {
     expect(buscar('xyz', [caixa()])).toMatchObject({ linhas: [], vazio: 'Nenhuma empresa com "xyz".' });
-    expect(buscar('999', [caixa()]).vazio).toBe('Nenhuma empresa com "999".');
+    expect(buscar('999', [caixa()]).vazio).toBe('Não existe a empresa 999.');
     expect(buscar(' ', [caixa()])).toMatchObject({ pedido: { tipo: 'vazio' }, linhas: [], vazio: '' });
   });
 });
@@ -295,7 +295,7 @@ describe('o departamento', () => {
     expect(naCasa('exemplo pessoal', [...cs, dela], [], comNome).linhas.map(l => l.codigo)).toEqual([41]);
     expect(naCasa('fiscal', cs)).toMatchObject({ pedido: { empresa: 'fiscal' }, linhas: [], vazio: 'Nenhuma empresa com "fiscal".' });
     expect(naCasa('xyz fiscal', cs).vazio).toBe('Nenhuma empresa com "xyz fiscal".');
-    expect(naCasa('999 fiscal', cs).vazio).toBe('Nenhuma empresa com "999".');
+    expect(naCasa('999 fiscal', cs).vazio).toBe('Não existe a empresa 999.');
     // a observação com a palavra continua achando
     expect(naCasa('intimação fiscal', [alfa({ observacoes: 'Intimação fiscal' })]).linhas).toHaveLength(1);
   });
@@ -332,7 +332,8 @@ describe('a prateleira inteira e o ano', () => {
 
   it('só vale como ano de 2000 ao ano que vem', () => {
     expect(naCasa('2027', []).pedido).toEqual({ tipo: 'ano', ano: 2027 });
-    for (const t of ['2028', '1999', 'ano 2028', 'ano 1999']) expect(naCasa(t, de2023)).toMatchObject({ pedido: { tipo: 'empresa', empresa: t, ano: null }, vazio: 'Nenhuma empresa com "' + t + '".' });
+    for (const t of ['2028', '1999']) expect(naCasa(t, de2023)).toMatchObject({ pedido: { tipo: 'empresa', empresa: t, ano: null }, vazio: 'Não existe a empresa ' + t + '.' });
+    for (const t of ['ano 2028', 'ano 1999']) expect(naCasa(t, de2023)).toMatchObject({ pedido: { tipo: 'empresa', empresa: t, ano: null }, vazio: 'Nenhuma empresa com "' + t + '".' });
   });
 });
 
@@ -354,7 +355,7 @@ describe('os textos das três colunas', () => {
 
   it('a dica do campo e o texto vazio', () => {
     expect(DICA_DA_BUSCA).toBe('Empresa e mês, como 565 03/2026');
-    expect(naCasa('  ', [alfa()])).toEqual({ pedido: { tipo: 'vazio' }, dica: '', linhas: [], vazio: '', semCaixa: NENHUMA, tambem: null });
+    expect(naCasa('  ', [alfa()])).toEqual({ pedido: { tipo: 'vazio' }, dica: '', linhas: [], vazio: '', comecamCom: [], semCaixa: NENHUMA, tambem: null });
   });
 });
 
@@ -424,5 +425,133 @@ describe('o que a verificação achou', () => {
     for (const t of ['14 do fiscal', '14 departamento fiscal', 'alfa do departamento fiscal', '14 2026 do fiscal']) expect(naCasa(t, cs).linhas.map(l => l.caixa?.id)).toEqual(['14-2026-F-001']);
     for (const t of ['14 departamento pessoal', '14 do dp', 'departamento pessoal 14']) expect(naCasa(t, cs).linhas.map(l => l.caixa?.id)).toEqual(['14-2026-P-001']);
     for (const t of ['do fiscal', 'departamento pessoal']) expect(naCasa(t, cs)).toMatchObject({ pedido: { empresa: t }, vazio: 'Nenhuma empresa com "' + t + '".' });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// a segunda versão da tela (23/12/2026): o código incompleto, a resposta agrupada e o que acende nas estantes
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('o código que não existe', () => {
+  const comCodigos = (codigos: number[]): EmpresaDoArquivo[] => codigos.map(codigo => ({ codigo, nome: 'EXEMPLO ' + codigo + ' LTDA', regime: 'Simples' }));
+  const com = (texto: string, codigos: number[]) => naCasa(texto, [], [], comCodigos(codigos));
+
+  it('sem nenhum que comece com o número', () => {
+    expect(com('90', [14, 27])).toMatchObject({ linhas: [], vazio: 'Não existe a empresa 90.', comecamCom: [] });
+  });
+
+  it('um só', () => {
+    expect(com('90', [14, 901])).toMatchObject({ vazio: 'Não existe a empresa 90.', comecamCom: [901] });
+  });
+
+  it('mais de seis: os seis primeiros, em ordem', () => {
+    expect(com('90', [908, 907, 906, 905, 904, 903, 902, 901]).comecamCom).toEqual([901, 902, 903, 904, 905, 906]);
+  });
+
+  it('com mês, departamento ou zero na frente, vale o código', () => {
+    for (const t of ['90 03/2026', '90 fiscal', '090']) expect(com(t, [901])).toMatchObject({ vazio: 'Não existe a empresa 90.', comecamCom: [901] });
+  });
+
+  it('número comprido demais (colado por engano) sai como foi digitado', () => {
+    for (const t of ['9007199254740993', '99999999999999999999999']) expect(com(t, [901])).toMatchObject({ vazio: 'Não existe a empresa ' + t + '.', comecamCom: [] });
+  });
+
+  it('quando o código exato existe, não sugere (mesmo sem caixa)', () => {
+    const r = com('90', [90, 901]);
+    expect(r.comecamCom).toEqual([]);
+    expect(r.linhas.map(l => l.codigo)).toEqual([90]);
+  });
+
+  it('pelo nome, não sugere código', () => {
+    expect(com('xyz', [901])).toMatchObject({ vazio: 'Nenhuma empresa com "xyz".', comecamCom: [] });
+  });
+});
+
+describe('a resposta agrupada por empresa', () => {
+  it('junta as seguidas, na ordem que já vem; a mesma empresa em blocos separados vira dois grupos', () => {
+    const linhas = naCasa('P1-F2', [alfa(), alfa({ ano: 2025 }), caixa({ codigo: 27, nome: 'BETA SERVICOS LTDA' })]).linhas;
+    const grupos = gruposDaResposta([linhas[0], linhas[2], linhas[1]]);
+    expect(grupos.map(g => [g.codigo, g.nome, g.linhas.length])).toEqual([[14, 'ALFA COMERCIO LTDA', 1], [27, 'BETA SERVICOS LTDA', 1], [14, 'ALFA COMERCIO LTDA', 1]]);
+    expect(gruposDaResposta(linhas).map(g => [g.codigo, g.linhas.length])).toEqual([[14, 2], [27, 1]]);
+    expect(gruposDaResposta([])).toEqual([]);
+  });
+});
+
+describe('o ano, os meses e o detalhe de cada linha', () => {
+  const detalhes = (caixas: Caixa[]) => naCasa('14', caixas).linhas.map(l => l.detalhe);
+  const contabil = { tipo: 'PJ-C', departamento: 'Contábil' } as const;
+
+  it('o ano e os meses são os da caixa; sem caixa, null e vazio', () => {
+    expect(naCasa('14', [alfa()]).linhas[0]).toMatchObject({ ano: 2026, meses: 'jan–dez' });
+    expect(naCasa('14', [alfa({}, [])]).linhas[0].meses).toBe('nenhum');
+    expect(naCasa('14 2020', [alfa()]).linhas[0]).toMatchObject({ ano: null, meses: '', detalhe: '' });
+  });
+
+  it('uma caixa só de cada ano: nada a distinguir', () => {
+    expect(detalhes([alfa(), alfa({ ano: 2025 })])).toEqual(['', '']);
+  });
+
+  it('outra do mesmo ano de outro tipo: o tipo', () => {
+    expect(detalhes([alfa(), alfa(contabil)])).toEqual(['PJ-C', 'PJ-F']);
+  });
+
+  it('outra do mesmo ano e tipo: a caixa', () => {
+    expect(detalhes([alfa(), alfa({ numero: 2 })])).toEqual(['Caixa 001', 'Caixa 002']);
+  });
+
+  it('as duas coisas juntas', () => {
+    const linhas = naCasa('14', [alfa(), alfa({ numero: 2 }), alfa(contabil)]).linhas;
+    expect(Object.fromEntries(linhas.map(l => [l.caixa!.id, l.detalhe]))).toEqual({ '14-2026-F-001': 'Caixa 001 · PJ-F', '14-2026-F-002': 'Caixa 002 · PJ-F', '14-2026-C-001': 'PJ-C' });
+  });
+
+  it('os dois juntos na caixa nova: o número e o tipo', () => {
+    const linhas = naCasa('14', [alfa(), alfa(contabil), alfa({ ...contabil, numero: 2 })]).linhas;
+    expect(linhas.find(l => l.caixa!.id === '14-2026-C-002')!.detalhe).toBe('Caixa 002 · PJ-C');
+  });
+
+  it('dois envelopes da mesma caixa não a distinguem dela mesma, nem a caixa de outra empresa', () => {
+    const c = adicionarEnvelopes(alfa(), ['2026-03'], 'Fiscal', 'Notas de entrada', 'Ana', CRIADA).caixa;
+    expect(naCasa('14 03/2026', [c]).linhas.map(l => l.detalhe)).toEqual(['', '']);
+    expect(naCasa('P1-F2', [alfa(), caixa({ codigo: 27 })]).linhas.map(l => l.detalhe)).toEqual(['', '']);
+  });
+});
+
+describe('o que acende nas estantes', () => {
+  const p5 = 'Prateleira 5 · Fileira 2';
+  const acende = (texto: string, caixas: Caixa[], impressos: EnvelopeImpresso[] = []) => {
+    const r = ondeAcende(naCasa(texto, caixas, impressos));
+    return r && { ids: [...r.ids], locais: [...r.locais] };
+  };
+
+  it('as caixas e as fileiras da resposta, escritas no jeito padrão', () => {
+    expect(acende('14', [alfa({ local: 'P5-F2' }), alfa({ ano: 2025, local: 'P2-F1' })])).toEqual({ ids: ['14-2026-F-001', '14-2025-F-001'], locais: [p5, 'Prateleira 2 · Fileira 1'] });
+  });
+
+  it('o impresso com duas caixas possíveis vem sem caixa: acende as de guardar', () => {
+    const cs = [alfa({ local: 'P5-F2' }, [1]), alfa({ numero: 2, local: 'P2-F1' }, [2])];
+    const r = naCasa('14 03/2026', cs, [impresso(14, '2026-03')]);
+    expect(r.linhas[0]).toMatchObject({ caso: 'envelope-impresso', caixa: null });
+    expect([...ondeAcende(r)!.ids].sort()).toEqual(['14-2026-F-001', '14-2026-F-002']);
+  });
+
+  it('a que saiu não acende, nem a sem prateleira; a retirada continua acendendo', () => {
+    const saiu = { ...alfa({ ano: 2020, local: 'P5-F2' }), devolvidaEm: '2026-02-05' };
+    expect(acende('14', [saiu])).toBeNull();
+    expect(acende('14', [saiu, alfa({ local: 'P1-F1' })])).toEqual({ ids: ['14-2026-F-001'], locais: ['Prateleira 1 · Fileira 1'] });
+    expect(acende('14', [alfa({ local: '' })])).toBeNull();
+    expect(acende('14', [retirar(alfa({ local: 'P5-F2' }), { envelope: null }, 'Clara', '', HA_4_DIAS).caixa])?.locais).toEqual([p5]);
+  });
+
+  it('nada com mais de uma empresa ou mais de 8 linhas', () => {
+    expect(acende('ltda', [alfa(), caixa({ codigo: 27, nome: 'BETA SERVICOS LTDA' })])).toBeNull();
+    const varias = (n: number) => Array.from({ length: n }, (_, i) => alfa({ numero: i + 1 }));
+    expect(acende('14', varias(8))?.ids).toHaveLength(8);
+    expect(acende('14', varias(9))).toBeNull();
+  });
+
+  it('nada na busca por lugar, prateleira ou ano, nem sem resposta', () => {
+    for (const t of ['P1-F2', 'P1', '2026', 'ano 2026', 'xyz', '']) expect(acende(t, [alfa()])).toBeNull();
+    // o ano junto da empresa é busca de empresa
+    expect(acende('14 2026', [alfa()])?.ids).toEqual(['14-2026-F-001']);
   });
 });

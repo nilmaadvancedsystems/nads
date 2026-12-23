@@ -6,7 +6,7 @@ import { imprimirPlacasDasPrateleiras } from '../../imprimirEtiquetas';
 import { imprimirEtiquetasDosLugares } from '../imprimirFileiras';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useImpressao } from '../useImpressao';
-import '../filas.css';
+import '../lote.css';
 
 const POR_FOLHA = 8;
 const soNumeros = (t: string) => t.replace(/\D/g, '').slice(0, 2);

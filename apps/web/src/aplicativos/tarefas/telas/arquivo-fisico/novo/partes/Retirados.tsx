@@ -4,8 +4,11 @@ import { Vazio } from '@nads/ui';
 import { Fragment } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useRetirados } from '../useFilas';
+import { AcoesDasMarcadas } from './AcoesDasMarcadas';
+import { BuscaDaPagina } from './BuscaDaPagina';
 import { Empresa } from './pecas';
-import { AcoesDasMarcadas, Andamento, BuscaDaPagina, FalhasDoLote, MaisLinhas, Marcar, seguirNaFila } from './pecasDoLote';
+import { Andamento, FalhasDoLote, MaisLinhas, Marcar, seguirNaFila } from './pecasDoLote';
+import '../filas.css';
 
 type Fora = ReturnType<typeof useRetirados>;
 
@@ -19,10 +22,11 @@ export function Retirados({ vm, retirados }: { vm: ArquivoNovo; retirados: af.Re
         <div className="dp-lista-topo">
           <h3 className="dp-titulo">Retirados</h3>
           <span className="badge badge-neutral">{retirados.total}</span>
-          <span className="tarefas-barra-espaco" />
-          <AcoesDasMarcadas quantas={quantas} marcaveis={f.marcaveis.length} marcarTodos={() => f.marcar(f.marcaveis, true)} desmarcar={f.desmarcar}>
+          <AcoesDasMarcadas quantas={quantas} texto={quantas === 1 ? '1 marcado' : quantas + ' marcados'} desmarcar={f.desmarcar}>
             <button type="button" className="btn btn-primary btn-sm" disabled={vm.ocupado} onClick={() => void f.devolverMarcados()}>{quantas === 1 ? 'Devolver o marcado' : 'Devolver os ' + quantas + ' marcados'}</button>
           </AcoesDasMarcadas>
+          <span className="tarefas-barra-espaco" />
+          {quantas < f.marcaveis.length && f.marcaveis.length > 1 && <button type="button" className="link-btn" onClick={() => f.marcar(f.marcaveis, true)}>{'Marcar todos os ' + f.marcaveis.length}</button>}
           <BuscaDaPagina vm={vm} exemplo="Pessoa, código ou empresa" nome="Filtrar por pessoa ou empresa" />
         </div>
         <Andamento vm={vm} />

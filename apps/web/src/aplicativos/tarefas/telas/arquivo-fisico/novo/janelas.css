@@ -1,4 +1,4 @@
-/* As janelas do arquivo físico novo (23/12/2026): a caixa, o envelope lido, Editar a caixa e a câmera. A grade dos meses, os
+/* As janelas do arquivo físico novo (23/12/2026): a caixa, o envelope lido e Editar a caixa. A grade dos meses, os
    outros envelopes e o painel usam as classes do arquivoFisico.css (.af-grade, .af-mes, .af-outro, .af-painel). */
 
 /* uma janela abre a outra (a caixa sobre a câmera, o Mover sobre a caixa): todas na mesma camada, vale a ordem da página */
@@ -48,17 +48,13 @@
 .afn-opcoes .hint{margin-top:4px;}
 .afn-criar-lugar{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 
-.afn-leitor-topo{justify-content:space-between;padding-bottom:0;}
-.modal .afn-leitor > p{margin:0;padding:0;}
-.afn-leitor{padding-bottom:18px;}
-
 @media (max-width:640px){
   .pessoal-topo.afn-topo{padding:10px 8px 10px 16px;gap:8px;}
   .afn-topo-quem{padding-top:7px;}
   .afn-topo-quem h2{font-size:var(--fs-16);}
   .afn-topo-botoes :is(.icon-btn,.janela-x){width:40px;height:40px;}
   .afn-janela .pessoal-rola{padding:14px 12px 20px;}
-  .afn-janela .btn,.afn-leitor .btn{min-height:40px;}
+  .afn-janela .btn{min-height:40px;}
   .afn-janela .link-btn{min-height:32px;}
   .afn-janela .af-outro{min-height:40px;}
   .afn-historico{min-height:32px;}

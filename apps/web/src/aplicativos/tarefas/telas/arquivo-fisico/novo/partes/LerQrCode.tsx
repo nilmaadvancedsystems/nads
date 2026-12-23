@@ -4,7 +4,7 @@ import { BotaoFechar, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLeitorDeCodigo } from '../../../../../../comum/leitorDeCodigo';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import '../janelas.css';
+import '../conferencia.css';
 
 const FORMATOS = ['qr_code'];
 /** o código lido continua na frente da câmera quando a janela fecha: só vale de novo depois deste tempo fora do quadro */
@@ -15,7 +15,7 @@ export function LerQrCode({ vm, pausada }: { vm: ArquivoNovo; pausada: boolean }
   const janela = useRef<HTMLDivElement>(null);
   const ultimo = useRef({ texto: '', visto: 0 });
   const [status, setStatus] = useState('');
-  useJanela(janela, vm.fecharJanela);
+  useJanela(janela, vm.fecharLeitor);
   // o tempo com a janela por cima não conta
   useEffect(() => { if (!pausada) ultimo.current.visto = Date.now(); }, [pausada]);
 
@@ -39,7 +39,7 @@ export function LerQrCode({ vm, pausada }: { vm: ArquivoNovo; pausada: boolean }
   return (
     <div className="modal-overlay">
       <div ref={janela} className="modal registro-novo" role="dialog" aria-modal="true" aria-label="Ler QR code">
-        <header className="registro-topo afn-leitor-topo"><strong>Ler QR code</strong><BotaoFechar onClick={vm.fecharJanela} /></header>
+        <header className="registro-topo afn-leitor-topo"><strong>Ler QR code</strong><BotaoFechar onClick={vm.fecharLeitor} /></header>
         <div className="registro-corpo afn-leitor">
           <video ref={video} className="ent-leitor" playsInline muted />
           {camera.erro ? <p className="afn-perigo" role="alert">Não consegui abrir a câmera. Confira a permissão dela no navegador.</p>

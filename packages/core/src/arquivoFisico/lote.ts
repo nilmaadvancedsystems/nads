@@ -369,7 +369,7 @@ export function caixaDoItem(item: Extract<ItemDoLote, { tipo: 'criar' }>, quem: 
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// trazer do ano passado
+// copiar do ano passado
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** O mesmo teto da gravação em lote (apps/web, dados/arquivoFisicoLote.ts). */
@@ -382,7 +382,7 @@ export interface EmpresasDoAno {
   jaTem: number;
   /** passaram do teto */
   ficaramDeFora: number;
-  /** 'Trazer 40' ou 'Nada a trazer' */
+  /** 'Copiar 40 empresas', 'Copiar 1 empresa' ou 'Nada a copiar' */
   rotuloDoBotao: string;
   /** o que ficou de fora e por quê, ou '' */
   aviso: string;
@@ -402,10 +402,10 @@ export function empresasDoAno(caixas: readonly Caixa[], { ano, departamento, lug
   const jaTem = todas.length - faltam.length;
   const ficaramDeFora = faltam.length - codigos.length;
   const aviso = [
-    jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e ficou de fora.' : ' já têm caixa de ' + anoNovo + ' e ficaram de fora.') : '',
+    jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e não entrou.' : ' já têm caixa de ' + anoNovo + ' e não entraram.') : '',
     ficaramDeFora ? 'Vieram as ' + MAXIMO_DE_UMA_VEZ + ' primeiras; ' + (ficaramDeFora === 1 ? 'faltou 1.' : 'faltaram ' + ficaramDeFora + '.') : '',
   ].filter(Boolean).join(' ');
-  return { codigos, jaTem, ficaramDeFora, rotuloDoBotao: codigos.length ? 'Trazer ' + codigos.length : 'Nada a trazer', aviso };
+  return { codigos, jaTem, ficaramDeFora, rotuloDoBotao: codigos.length ? 'Copiar ' + codigos.length + (codigos.length === 1 ? ' empresa' : ' empresas') : 'Nada a copiar', aviso };
 }
 
 /** As opções do seletor: o arquivo todo e, em ordem, só as fileiras com caixa daquele ano e departamento. */

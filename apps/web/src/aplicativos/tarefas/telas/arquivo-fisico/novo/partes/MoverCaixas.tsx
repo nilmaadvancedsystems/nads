@@ -4,8 +4,10 @@ import { BotaoFechar, useJanela } from '@nads/ui';
 import { useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useMoverCaixas } from '../useMoverCaixas';
+import { EscolherLugar } from './EscolherLugar';
 import { Empresa } from './pecas';
-import { Andamento, EscolherLugar, FalhasDoLote } from './pecasDoLote';
+import { Andamento, FalhasDoLote } from './pecasDoLote';
+import '../lote.css';
 
 export function MoverCaixas({ vm, caixas }: { vm: ArquivoNovo; caixas: readonly af.Caixa[] }) {
   const m = useMoverCaixas(vm, caixas);

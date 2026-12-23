@@ -2,6 +2,7 @@
 // useArquivoNovo.ts; cada parte fica num arquivo de partes/.
 import { Alerta, Esqueleto, Vazio, useCarregando } from '@nads/ui';
 import '../arquivoFisico.css';
+import './comum.css';
 import './arquivoFisicoNovo.css';
 import { AArquivar } from './partes/AArquivar';
 import { BarraDoArquivo } from './partes/BarraDoArquivo';
@@ -14,7 +15,7 @@ import { JanelaDoEnvelopeLido } from './partes/JanelaDoEnvelopeLido';
 import { LerQrCode } from './partes/LerQrCode';
 import { MoverCaixas } from './partes/MoverCaixas';
 import { PlacasDasFileiras } from './partes/PlacasDasFileiras';
-import { Prateleiras } from './partes/Prateleiras';
+import { Sala } from './partes/Prateleiras';
 import { RespostaDaBusca } from './partes/RespostaDaBusca';
 import { Retirados } from './partes/Retirados';
 import { TodasAsCaixas } from './partes/TodasAsCaixas';
@@ -49,7 +50,7 @@ function Pagina({ vm }: { vm: ArquivoNovo }) {
       {vm.vista === 'busca' ? <RespostaDaBusca vm={vm} />
         : vm.vista === 'lista' ? <TodasAsCaixas vm={vm} />
           : vm.vista === 'soltas' ? <CaixasSoltas vm={vm} />
-            : vm.lugar ? <Fileira vm={vm} lugar={vm.lugar} /> : <Prateleiras vm={vm} />}
+            : vm.lugar ? <Fileira vm={vm} lugar={vm.lugar} /> : <Sala vm={vm} />}
     </>
   );
 }
@@ -60,7 +61,7 @@ function Janelas({ vm }: { vm: ArquivoNovo }) {
   const envelopePorCima = !!hoje.lido || hoje.lidoInvalido;
   return (
     <>
-      {janela?.tipo === 'ler-qr' && <LerQrCode vm={vm} pausada={envelopePorCima || !!hoje.aberta || vm.caixaNaoAchada} />}
+      {vm.cameraAberta && <LerQrCode vm={vm} pausada={envelopePorCima || !!hoje.aberta || vm.caixaNaoAchada || !!janela} />}
       {vm.caixaNaoAchada && <Alerta naLinha titulo="A caixa da etiqueta não está na lista" texto="Ela pode ter sido excluída." onFechar={hoje.fechar} />}
       {hoje.aberta && <JanelaDaCaixa vm={vm} caixa={hoje.aberta} />}
       {envelopePorCima && <JanelaDoEnvelopeLido vm={vm} />}

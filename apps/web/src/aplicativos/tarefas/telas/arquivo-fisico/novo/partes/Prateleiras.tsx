@@ -2,8 +2,10 @@
 // caixas dela. No celular, uma prateleira por vez.
 import type { arquivoFisico as af } from '@nads/core';
 import { Icone } from '@nads/ui';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
+import { andarComAsSetas } from './andarComAsSetas';
+import '../estantes.css';
 
 /** ao voltar de uma fileira, o foco cai nela (só se o foco se perdeu: quem está digitando continua onde está) */
 function useFocoNaUltima() {
@@ -14,20 +16,7 @@ function useFocoNaUltima() {
   return caixa;
 }
 
-const PASSOS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-/** as setas andam de célula em célula; o Tab continua na ordem natural */
-function andarComAsSetas(e: KeyboardEvent<HTMLElement>) {
-  const passo = PASSOS[e.key];
-  const de = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-celula]') : null;
-  if (!passo || !de) return;
-  const [linha, coluna] = (de.dataset.celula || '').split('-').map(Number);
-  const para = e.currentTarget.querySelector<HTMLElement>('[data-celula="' + (linha + passo[0]) + '-' + (coluna + passo[1]) + '"]');
-  if (!para) return;
-  e.preventDefault();
-  para.focus();
-}
-
-export function Prateleiras({ vm }: { vm: ArquivoNovo }) {
+export function Sala({ vm }: { vm: ArquivoNovo }) {
   const caixa = useFocoNaUltima();
   const { mapa } = vm;
   return (

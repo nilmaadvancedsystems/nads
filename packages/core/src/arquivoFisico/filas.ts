@@ -1,5 +1,5 @@
 // As filas do arquivo físico (23/12/2026, a tela refeita): o que falta arquivar (agrupado pela fileira de destino), o que está
-// retirado (por pessoa), o que pode voltar para o cliente (por empresa), a grade e o histórico de uma caixa. Tudo sai da lista
+// retirado (por pessoa), o que pode ser entregue ao cliente (por empresa), a grade e o histórico de uma caixa. Tudo sai da lista
 // de caixas e dos impressos que o módulo já leu. Tudo puro.
 import { diaEmBrasilia } from '../formatos';
 import {
@@ -84,7 +84,7 @@ export interface ItemDaFila {
   /** '11/2026' */
   envelope: string;
   acao: AcaoDaFila;
-  /** 'Guardar na 001', 'Escolher a caixa' ou 'Criar a caixa' */
+  /** 'Guardar na caixa 001', 'Escolher a caixa' ou 'Criar a caixa' */
   botao: string;
   opcoes: OpcaoDeCaixa[];
   /** a caixa do clique único (só na ação guardar) */
@@ -150,7 +150,7 @@ function itemDaFila(x: EnvelopeImpresso, envelope: string, daEmpresa: readonly C
   const numeros = opcoes.map(o => o.numero).sort();
   return {
     id: x.id, impresso: x, ref, envelope, acao, opcoes, dias,
-    botao: acao === 'guardar' ? 'Guardar na ' + opcoes[0].numero : acao === 'escolher' ? 'Escolher a caixa' : 'Criar a caixa',
+    botao: acao === 'guardar' ? 'Guardar na caixa ' + opcoes[0].numero : acao === 'escolher' ? 'Escolher a caixa' : 'Criar a caixa',
     destino: acao === 'guardar' ? opcoes[0] : null,
     caixa: numeros.length ? (numeros.length === 1 ? 'Caixa ' : 'Caixas ') + listaEscrita(numeros) : '',
     aviso: opcoes.length && !opcoes[0].noLugar ? opcoes[0].aviso : '',
@@ -260,17 +260,19 @@ export interface GrupoDaDevolucao { codigo: number; nome: string; /** '565 COMÉ
 export interface Devolucao {
   /** por código da empresa; dentro, a mais velha primeiro */
   grupos: GrupoDaDevolucao[];
-  /** todas as que já podem voltar, sem o filtro */
+  /** todas as que já podem ser entregues, sem o filtro */
   total: number;
+  /** '6 caixas para entregar ao cliente' (todas, sem o filtro); '' sem nenhuma */
+  rotulo: string;
   /** as que passaram no filtro */
   mostrados: number;
-  /** a .hint do topo: a regra dos 3 anos e, se houver, 'Em 01/01/2030 mais 14 caixas podem voltar' */
+  /** a .hint do topo: a regra dos 3 anos e, se houver, 'Em 01/01/2030 mais 14 caixas podem ser entregues' */
   dica: string;
   /** a próxima data depois de hoje, com quantas caixas; null quando não há */
   proxima: { data: string; caixas: number } | null;
 }
 
-/** Por que a caixa não pode ir para o cliente: o que falta voltar e com quem está, ou que ela já saiu; '' quando pode. O prazo não entra: antes dele é só aviso (avisoAntesDoPrazo). */
+/** Por que a caixa não pode ser entregue ao cliente: o que falta voltar e com quem está, ou que ela já saiu; '' quando pode. O prazo não entra: antes dele é só aviso (avisoAntesDoPrazo). */
 export function impedimentoDaEntrega(c: Caixa, agora: Date): string {
   if (saiuDoEscritorio(c)) return SAIU;
   const fora = coisasFora(c, agora);
@@ -306,10 +308,10 @@ export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date, texto
     if (!proxima || data < proxima.data) proxima = { data, caixas: 1 };
     else if (data === proxima.data) proxima.caixas++;
   }
-  const regra = 'A caixa fica ' + ANOS_NO_ESCRITORIO + ' anos no escritório, contados do fim do ano dela, e depois pode voltar para o cliente.';
+  const regra = 'A caixa fica ' + ANOS_NO_ESCRITORIO + ' anos no escritório, contados do fim do ano dela, e depois pode ser entregue ao cliente.';
   return {
-    grupos, total: vencidas.length, mostrados: grupos.reduce((n, g) => n + g.caixas.length, 0), proxima,
-    dica: regra + (proxima ? ' Em ' + dataBr(proxima.data) + ' mais ' + rotuloDeCaixas(proxima.caixas) + (proxima.caixas === 1 ? ' pode' : ' podem') + ' voltar.' : ''),
+    grupos, total: vencidas.length, rotulo: vencidas.length ? rotuloDeCaixas(vencidas.length) + ' para entregar ao cliente' : '', mostrados: grupos.reduce((n, g) => n + g.caixas.length, 0), proxima,
+    dica: regra + (proxima ? ' Em ' + dataBr(proxima.data) + ' mais ' + rotuloDeCaixas(proxima.caixas) + (proxima.caixas === 1 ? ' pode ser entregue.' : ' podem ser entregues.') : ''),
   };
 }
 
@@ -329,12 +331,12 @@ export function caixasDaMesmaEntrega(caixas: readonly Caixa[], c: Caixa): Caixa[
   return [c, ...outras].sort(ordemDaEntrega);
 }
 
-/** O rodapé da caixa: 'Pode voltar para o cliente desde 01/01/2026', '… a partir de 01/01/2030' ou, se já foi, 'Entregue a Fulano em dd/mm/aaaa por Beltrano'. */
+/** O rodapé da caixa: 'Pode ser entregue ao cliente desde 01/01/2026', '… a partir de 01/01/2030' ou, se já foi, 'Entregue a Fulano em dd/mm/aaaa por Beltrano'. */
 export function textoDoPrazo(c: Caixa, agora: Date): string {
   if (c.devolvidaEm) return 'Entregue' + (c.devolvidaPara ? ' a ' + c.devolvidaPara : '') + ' em ' + dataBr(c.devolvidaEm) + (c.devolvidaPor ? ' por ' + c.devolvidaPor : '');
   if (c.descartadaEm) return 'Descartada em ' + dataBr(c.descartadaEm) + (c.descartadaPor ? ' por ' + c.descartadaPor : '');
   const data = devolucaoLiberadaEm(c);
-  return 'Pode voltar para o cliente ' + (data <= diaEmBrasilia(agora) ? 'desde ' : 'a partir de ') + dataBr(data);
+  return 'Pode ser entregue ao cliente ' + (data <= diaEmBrasilia(agora) ? 'desde ' : 'a partir de ') + dataBr(data);
 }
 
 /** O aviso na entrega antes do prazo: 'O prazo desta caixa só termina em 01/01/2030.'; '' quando já passou. */
@@ -350,7 +352,7 @@ export function avisoAntesDoPrazo(c: Pick<Caixa, 'ano'>, agora: Date): string {
 export interface Pendencia {
   /** a página que resolve */
   pagina: 'arquivar' | 'retirados' | 'devolucao';
-  /** '7 envelopes para arquivar', '3 retirados, 1 há mais de 7 dias', '12 caixas já podem voltar para o cliente' */
+  /** '7 envelopes para arquivar', '3 retirados, 1 há mais de 7 dias', '12 caixas para entregar ao cliente' */
   texto: string;
   /** há retirado atrasado */
   perigo: boolean;
@@ -368,8 +370,8 @@ export function pendenciasDoArquivo(caixas: readonly Caixa[], impressos: readonl
     const prazo = !atrasados ? '' : (atrasados === retirados.total ? '' : ', ' + atrasados) + ' há mais de ' + DIAS_PARA_COBRAR + ' dias';
     frases.push({ pagina: 'retirados', texto: retirados.total + (retirados.total === 1 ? ' retirado' : ' retirados') + prazo, perigo: atrasados > 0 });
   }
-  const voltar = devolucaoPorEmpresa(caixas, agora).total;
-  if (voltar) frases.push({ pagina: 'devolucao', texto: rotuloDeCaixas(voltar) + (voltar === 1 ? ' já pode' : ' já podem') + ' voltar para o cliente', perigo: false });
+  const entrega = devolucaoPorEmpresa(caixas, agora).rotulo;
+  if (entrega) frases.push({ pagina: 'devolucao', texto: entrega, perigo: false });
   return { frases };
 }
 

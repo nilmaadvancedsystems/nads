@@ -29,21 +29,25 @@ describe.each([
   afterAll(() => { vi.useRealTimers(); });
 
   const lugarDe = (c: af.Caixa) => af.lerLugar(c.local);
-  const celulas = () => contar(caixas.filter(c => lugarDe(c)), c => af.codigoDoLugar(lugarDe(c)!));
+  const noEscritorio = () => caixas.filter(c => !c.devolvidaEm && !c.descartadaEm);
+  const celulas = () => contar(noEscritorio().filter(c => lugarDe(c)), c => af.codigoDoLugar(lugarDe(c)!));
   const envelopes = () => caixas.flatMap(c => c.envelopes.map(e => ({ c, e })));
 
   it('os ids não se repetem e toda caixa volta igual do banco', () => {
     expect(new Set(caixas.map(c => c.id)).size).toBe(caixas.length);
     for (const c of caixas) expect(af.lerCaixa(c.id, af.paraOBanco(c))).toEqual(c);
-    expect(caixas.length).toBeGreaterThanOrEqual(70);
-    expect(caixas.length).toBeLessThanOrEqual(90);
+    expect(caixas).toHaveLength(169);
+    expect(noEscritorio()).toHaveLength(167);
   });
 
-  it('as empresas são de 12 a 14, todas com nome', () => {
-    const n = new Set(caixas.map(c => c.codigo)).size;
-    expect(n).toBeGreaterThanOrEqual(12);
-    expect(n).toBeLessThanOrEqual(14);
-    for (const c of caixas) expect(c.nome).not.toMatch(/^$|empresa \d/i);
+  it('as empresas são 70, com nomes diferentes e de mentira, e códigos de até 3 dígitos (fora a de teste)', () => {
+    const porCodigo = new Map(caixas.map(c => [c.codigo, c.nome]));
+    expect(porCodigo.size).toBe(70);
+    expect(new Set(porCodigo.values()).size).toBe(70);
+    for (const [codigo, nome] of porCodigo) {
+      expect(nome).toMatch(/EXEMPLO|^(ALFA|BETA|GAMA|DELTA) |^PERSONALY COMPANY$/);
+      if (codigo !== 9999) expect(codigo).toBeLessThanOrEqual(999);
+    }
   });
 
   it('a lista de empresas dos exemplos: o mesmo nome e o regime das caixas, mais duas sem caixa', () => {
@@ -57,35 +61,43 @@ describe.each([
     expect(semCaixa.map(x => x.codigo)).toEqual([9001, 9002]);
   });
 
-  it('a grade é variada: dentro de 6 x 6, com células vazias, uma cheia e uma com uma caixa só', () => {
-    for (const c of caixas) {
-      const l = lugarDe(c);
-      if (!l) expect(['', ...TEXTOS_LIVRES]).toContain(c.local);
-      else expect(l.prateleira <= 6 && l.fileira <= 6).toBe(true);
-    }
-    const n = [...celulas().values()];
-    expect(36 - n.length).toBeGreaterThanOrEqual(6);
-    expect(Math.max(...n)).toBeGreaterThanOrEqual(14);
-    expect(n).toContain(1);
-    expect(new Set(n).size).toBeGreaterThanOrEqual(4);
-    const porPrateleira = contar([...celulas().keys()], k => k.split('-')[0]);
-    expect(porPrateleira.size).toBe(6);
-    for (const fileiras of porPrateleira.values()) expect(fileiras).toBeGreaterThanOrEqual(3);
+  it('cada prateleira e fileira tem a quantidade da sala', () => {
+    const esperado = [
+      [8, 7, 7, 8, 7, 7],
+      [3, 2, 3, 0, 0, 0],
+      [0, 3, 0, 0, 0, 0],
+      [9, 19, 9, 9, 10, 9],
+      [8, 9, 8, 8, 6, 0],
+      [4, 0, 0, 0, 0, 0],
+    ];
+    const tem = celulas();
+    expect(esperado.map((fileiras, p) => fileiras.map((_, f) => tem.get(af.codigoDoLugar({ prateleira: p + 1, fileira: f + 1 })) || 0))).toEqual(esperado);
+    expect([...tem.values()].reduce((a, b) => a + b, 0)).toBe(163);
   });
 
-  it('há caixas com lugar escrito à mão e sem lugar', () => {
+  it('cada prateleira é de um ano, com a mistura onde a sala tem', () => {
+    const anos = (prateleira: number, fileira?: number) => [...new Set(noEscritorio().filter(c => {
+      const l = lugarDe(c);
+      return l && l.prateleira === prateleira && (!fileira || l.fileira === fileira);
+    }).map(c => anoEmCurso - c.ano))].sort();
+    expect([1, 2, 3, 4, 6].map(p => anos(p))).toEqual([[0], [1], [4, 5], [3], [4]]);
+    expect([1, 2, 3, 4].map(f => anos(5, f))).toEqual([[2], [2], [2], [2]]);
+    expect(anos(5, 5)).toEqual([2, 4]);
+  });
+
+  it('há 4 caixas sem prateleira: duas com o lugar escrito à mão e duas sem lugar', () => {
+    expect(noEscritorio().filter(c => !lugarDe(c))).toHaveLength(4);
     expect(caixas.filter(c => TEXTOS_LIVRES.includes(c.local))).toHaveLength(2);
     expect(caixas.filter(c => !c.local)).toHaveLength(2);
   });
 
-  it('há coisas fora do lugar, duas com a mesma pessoa em fileiras diferentes', () => {
+  it('há 3 coisas retiradas: dois envelopes com a mesma pessoa em fileiras diferentes e uma caixa inteira atrasada', () => {
     const fora = af.emprestados(caixas, agora);
-    expect(fora.filter(x => !x.envelope).map(x => x.dias)).toContain(12);
-    const avulsos = fora.filter(x => x.envelope);
-    expect(avulsos.map(x => x.dias)).toEqual(expect.arrayContaining([0, 1, 4, 9]));
+    expect(fora.map(x => [!!x.envelope, x.dias])).toEqual([[false, 9], [true, 4], [true, 2]]);
     for (const x of fora) expect(x.retirada.quem).toContain('(exemplo)');
-    const fileirasPorPessoa = avulsos.reduce((m, x) => m.set(x.retirada.quem, (m.get(x.retirada.quem) || new Set()).add(x.caixa.local)), new Map<string, Set<string>>());
-    expect([...fileirasPorPessoa.values()].some(s => s.size >= 2)).toBe(true);
+    const avulsos = fora.filter(x => x.envelope);
+    expect(new Set(avulsos.map(x => x.retirada.quem)).size).toBe(1);
+    expect(new Set(avulsos.map(x => x.caixa.local)).size).toBe(2);
   });
 
   it('há histórico de quem já levou, de caixa e de envelope', () => {
@@ -94,14 +106,21 @@ describe.each([
     expect(envelopes().filter(x => voltou(x.e.retiradas)).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('há caixas com o cliente, caixas que já podem voltar e caixas que vencem no 1º de janeiro que vem', () => {
-    const comCliente = caixas.filter(c => c.devolvidaEm);
-    expect(comCliente).toHaveLength(2);
-    for (const c of comCliente) {
-      expect(c.devolvidaPara).toContain('(exemplo)');
-      expect(c.devolvidaEm >= af.devolucaoLiberadaEm(c)).toBe(true);
-    }
+  it('há uma caixa entregue ao cliente e uma descartada', () => {
+    const entregues = caixas.filter(c => c.devolvidaEm);
+    expect(entregues).toHaveLength(1);
+    expect(entregues[0].devolvidaPara).toContain('(exemplo)');
+    expect(entregues[0].devolvidaEm >= af.devolucaoLiberadaEm(entregues[0])).toBe(true);
+    expect(caixas.filter(c => c.descartadaEm)).toHaveLength(1);
+  });
+
+  it('há caixas que já podem ser entregues (6 sem impedimento) e caixas que vencem no 1º de janeiro que vem', () => {
     const podem = af.paraDevolver(caixas, dia);
+    // as antigas são 8; em janeiro o ano seguinte delas (a Prateleira 4 inteira) também vence
+    const antigas = podem.filter(c => c.ano <= anoEmCurso - 4);
+    expect(antigas).toHaveLength(8);
+    expect(antigas.filter(c => !af.impedimentoDaEntrega(c, agora))).toHaveLength(6);
+    expect(podem).toHaveLength(dia.startsWith('2027') ? 73 : 8);
     const porEmpresa = contar(podem, c => String(c.codigo));
     expect(porEmpresa.size).toBeGreaterThanOrEqual(3);
     expect(Math.max(...porEmpresa.values())).toBeGreaterThanOrEqual(4);
@@ -144,8 +163,7 @@ describe.each([
   it('a fila A arquivar tem impressos de três dias, com e sem caixa do ano', () => {
     const fila = af.aguardandoArquivamento(impressos, caixas);
     expect(fila).toHaveLength(impressos.length);
-    expect(fila.length).toBeGreaterThanOrEqual(6);
-    expect(fila.length).toBeLessThanOrEqual(8);
+    expect(fila).toHaveLength(6);
     expect([...new Set(fila.map(x => af.diasDesde(x.impressoEm, agora)))].sort()).toEqual([1, 3, 8]);
     const destinos = fila.map(x => {
       const lido = af.procurarEnvelope(caixas, x);

@@ -108,7 +108,7 @@ describe('a conferência da fileira', () => {
     expect(r.sairam).toEqual([{ caixa: jogada, como: 'descartada' }, { caixa: comCliente, como: 'entregue ao cliente' }]);
     expect(r.desconhecidas).toEqual(['x']);
     expect(r.frases).toEqual([
-      '1 de 2 no lugar.', 'Falta 1.', '3 são de outro lugar.', '1 consta retirada, mas está aqui.', '1 consta retirada e não está aqui (com Caio).',
+      '1 de 2 conferidas.', 'Falta 1.', '3 são de outro lugar.', '1 consta retirada, mas está aqui.', '1 consta retirada e não está aqui (com Caio).',
       '1 consta como entregue ao cliente, mas está aqui.', '1 consta como descartada, mas está aqui.', '1 código não é de caixa do arquivo.',
     ]);
     expect(r.semDiferenca).toBe(false);
@@ -116,21 +116,26 @@ describe('a conferência da fileira', () => {
 
   it('antes da primeira leitura não se fala em falta', () => {
     const cs = fileira(14);
-    expect(frases(cs, [])).toEqual(['0 de 14 no lugar.']);
+    expect(frases(cs, [])).toEqual(['0 de 14 conferidas.']);
     expect(conferirFileira(cs, P1F1, []).faltando).toHaveLength(14);
     expect(conferirFileira(cs, P1F1, []).semDiferenca).toBe(false);
     // qualquer leitura já é conferir
-    expect(frases(cs, ['x'])).toEqual(['0 de 14 no lugar.', 'Faltam 14.', '1 código não é de caixa do arquivo.']);
+    expect(frases(cs, ['x'])).toEqual(['0 de 14 conferidas.', 'Faltam 14.', '1 código não é de caixa do arquivo.']);
+  });
+
+  it('a contagem fala em conferidas', () => {
+    const cs = fileira(15);
+    expect(frases(cs, ids(cs).slice(0, 9))[0]).toBe('9 de 15 conferidas.');
   });
 
   it('as contagens no singular e no plural', () => {
     const cs = fileira(14);
-    expect(frases(cs, ids(cs).slice(0, 12))).toEqual(['12 de 14 no lugar.', 'Faltam 2.']);
-    expect(frases(cs, ids(cs).slice(0, 13))).toEqual(['13 de 14 no lugar.', 'Falta 1.']);
+    expect(frases(cs, ids(cs).slice(0, 12))).toEqual(['12 de 14 conferidas.', 'Faltam 2.']);
+    expect(frases(cs, ids(cs).slice(0, 13))).toEqual(['13 de 14 conferidas.', 'Falta 1.']);
     expect(frases(cs, ids(cs))).toEqual(['As 14 caixas estão no lugar.']);
     expect(conferirFileira(cs, P1F1, ids(cs)).semDiferenca).toBe(true);
     const uma = fileira(1);
-    expect(frases(uma, [])).toEqual(['0 de 1 no lugar.']);
+    expect(frases(uma, [])).toEqual(['0 de 1 conferida.']);
     expect(frases(uma, ids(uma))).toEqual(['A caixa está no lugar.']);
   });
 

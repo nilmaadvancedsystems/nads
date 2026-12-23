@@ -4,11 +4,8 @@ import { BotaoFechar, useJanela } from '@nads/ui';
 import { useRef } from 'react';
 import { imprimirEtiquetasDasCaixas } from '../../imprimirEtiquetas';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import { useImpressao } from '../useImpressao';
-import '../filas.css';
-
-/** Na ordem das prateleiras: quem cola anda uma vez só pelo arquivo. */
-const naOrdemDoLugar = (caixas: readonly af.Caixa[]) => [...caixas].sort((a, b) => af.compararLugares(af.lerLugar(a.local), af.lerLugar(b.local)) || a.codigo - b.codigo || b.ano - a.ano || a.numero - b.numero);
+import { naOrdemDoLugar, useImpressao } from '../useImpressao';
+import '../lote.css';
 
 export function EtiquetasDasMarcadas({ vm, caixas }: { vm: ArquivoNovo; caixas: readonly af.Caixa[] }) {
   const { gerando, imprimir } = useImpressao();

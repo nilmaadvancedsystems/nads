@@ -193,6 +193,29 @@ describe('mover, guardar, devolver, entregar e tirar da fila', () => {
     expect((await entregarVarias(b.repo, [ids[0]], 'João', O)).feitos).toBe(1);
     expect(b.conta.gravou).toBe(1);
     expect((await entregarVarias(b.repo, [ids[0]], '  ', O)).feitos).toBe(0);
+    // outro nome não troca quem recebeu
+    expect((await entregarVarias(b.repo, [ids[0]], 'Maria', O)).itens[0]).toMatchObject({ feito: false, motivo: 'A caixa já foi entregue ao cliente.' });
+    expect(b.caixas.get(ids[0])!.devolvidaPara).toBe('João');
+    expect(b.conta.gravou).toBe(1);
+  });
+
+  it('entregar com a data: hoje e ontem gravam essa data; o instante da mudança é o de agora', async () => {
+    const b = banco([nova(1), nova(2), nova(3)]);
+    expect((await entregarVarias(b.repo, ['1-2025-F-001'], 'João', O, '2026-12-23')).feitos).toBe(1);
+    expect((await entregarVarias(b.repo, ['2-2025-F-001'], 'João', O, '2026-12-22')).feitos).toBe(1);
+    expect((await entregarVarias(b.repo, ['3-2025-F-001'], 'João', O)).feitos).toBe(1);
+    expect([...b.caixas.values()].map(c => c.devolvidaEm)).toEqual(['2026-12-23', '2026-12-22', '2026-12-23']);
+    expect(b.caixas.get('2-2025-F-001')!.atualizadaEm).toBe(INSTANTE);
+  });
+
+  it('entregar com data de amanhã ou inválida: diz por quê e não grava nada', async () => {
+    const b = banco([nova(1)]);
+    // em Brasília ainda é dia 23: o dia 24 (que no relógio universal já começou) é amanhã
+    expect(await entregarVarias(b.repo, ['1-2025-F-001'], 'João', O, '2026-12-24')).toEqual({ itens: [], feitos: 0, falhas: 0, problema: 'A data da entrega não pode ser depois de hoje.', aviso: '' });
+    for (const data of ['', '23/12/2026', '2026-02-30', '2026-13-01']) {
+      expect((await entregarVarias(b.repo, ['1-2025-F-001'], 'João', O, data)).problema).toBe('Data inválida.');
+    }
+    expect(b.conta.chamadas).toBe(0);
   });
 
   it('tirar da fila: sai sem ir para caixa nenhuma', async () => {

@@ -4,6 +4,7 @@ import { MenuSuspenso, Vazio } from '@nads/ui';
 import { Fragment } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { CoisasFora, Empresa, MostrarMais } from './pecas';
+import '../resposta.css';
 
 export function RespostaDaBusca({ vm }: { vm: ArquivoNovo }) {
   const r = vm.resposta;

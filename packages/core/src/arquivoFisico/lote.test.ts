@@ -285,29 +285,33 @@ describe('trazer do ano passado', () => {
       de(41), de(14), de(14, { numero: 2 }), de(33, { local: '' }), { ...de(27), devolvidaEm: '2026-05-01' }, { ...de(901), descartadaEm: '2026-05-01' },
       de(902, { departamento: 'Pessoal' }), de(903, { ano: 2025 }),
     ];
-    expect(empresasDoAno(cs, pedido)).toEqual({ codigos: [14, 33, 41], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Trazer 3', aviso: '' });
+    expect(empresasDoAno(cs, pedido)).toEqual({ codigos: [14, 33, 41], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Copiar 3 empresas', aviso: '' });
+  });
+
+  it('o botão diz quantas empresas vão ser copiadas', () => {
+    expect(empresasDoAno([14, 27, 33, 41, 62, 901].map(c => de(c)), pedido).rotuloDoBotao).toBe('Copiar 6 empresas');
   });
 
   it('a que já tem caixa do ano novo no mesmo departamento fica de fora', () => {
     const cs = [de(14), de(27), de(33), de(14, { ano: 2027 }), de(27, { ano: 2027, departamento: 'Pessoal' })];
-    expect(empresasDoAno(cs, pedido)).toMatchObject({ codigos: [27, 33], jaTem: 1, aviso: '1 já tem caixa de 2027 e ficou de fora.' });
-    expect(empresasDoAno([...cs, de(27, { ano: 2027 })], pedido)).toMatchObject({ codigos: [33], jaTem: 2, rotuloDoBotao: 'Trazer 1', aviso: '2 já têm caixa de 2027 e ficaram de fora.' });
+    expect(empresasDoAno(cs, pedido)).toMatchObject({ codigos: [27, 33], jaTem: 1, aviso: '1 já tem caixa de 2027 e não entrou.' });
+    expect(empresasDoAno([...cs, de(27, { ano: 2027 })], pedido)).toMatchObject({ codigos: [33], jaTem: 2, rotuloDoBotao: 'Copiar 1 empresa', aviso: '2 já têm caixa de 2027 e não entraram.' });
   });
 
   it('o lugar dado, escrito de um jeito ou de outro', () => {
     const cs = [de(14, { local: 'P2-F3' }), de(27)];
     expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 2, fileira: 3 } }).codigos).toEqual([14]);
-    expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 6, fileira: 6 } })).toEqual({ codigos: [], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Nada a trazer', aviso: '' });
+    expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 6, fileira: 6 } })).toEqual({ codigos: [], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Nada a copiar', aviso: '' });
   });
 
   it('nenhuma, e o teto de 200', () => {
-    expect(empresasDoAno([], pedido)).toMatchObject({ codigos: [], rotuloDoBotao: 'Nada a trazer', aviso: '' });
+    expect(empresasDoAno([], pedido)).toMatchObject({ codigos: [], rotuloDoBotao: 'Nada a copiar', aviso: '' });
     const muitas = (n: number) => Array.from({ length: n }, (_, i) => de(i + 1));
     expect(empresasDoAno(muitas(200), pedido)).toMatchObject({ ficaramDeFora: 0, aviso: '' });
-    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ ficaramDeFora: 1, rotuloDoBotao: 'Trazer 200', aviso: 'Vieram as 200 primeiras; faltou 1.' });
+    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ ficaramDeFora: 1, rotuloDoBotao: 'Copiar 200 empresas', aviso: 'Vieram as 200 primeiras; faltou 1.' });
     const r = empresasDoAno([...muitas(240), de(1, { ano: 2027 }), de(2, { ano: 2027 }), de(3, { ano: 2027 })], pedido);
     expect([r.codigos.length, r.codigos[0], r.codigos[199], r.jaTem, r.ficaramDeFora]).toEqual([200, 4, 203, 3, 37]);
-    expect(r.aviso).toBe('3 já têm caixa de 2027 e ficaram de fora. Vieram as 200 primeiras; faltaram 37.');
+    expect(r.aviso).toBe('3 já têm caixa de 2027 e não entraram. Vieram as 200 primeiras; faltaram 37.');
   });
 
   it('o seletor: todas e, em ordem, só as fileiras com caixa daquele ano e departamento', () => {

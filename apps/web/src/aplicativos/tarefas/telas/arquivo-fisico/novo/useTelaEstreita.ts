@@ -1,14 +1,27 @@
-// A tela é de celular (até 640px)? Decide entre a tabela e os cartões, que nunca ficam os dois no DOM.
+// A largura da janela, em três perguntas: é de celular (a tabela ou os cartões, que nunca ficam os dois no DOM), cabem as seis
+// estantes lado a lado, e cabe a estante ao lado da fileira aberta.
 import { useSyncExternalStore } from 'react';
 
-const ESTREITA = '(max-width: 640px)';
-
-const ler = () => typeof window !== 'undefined' && !!window.matchMedia?.(ESTREITA).matches;
-
-function assinar(f: () => void) {
-  const m = typeof window !== 'undefined' ? window.matchMedia?.(ESTREITA) : undefined;
-  m?.addEventListener('change', f);
-  return () => m?.removeEventListener('change', f);
+function midia(pergunta: string) {
+  const lista = () => (typeof window !== 'undefined' ? window.matchMedia?.(pergunta) : undefined);
+  return {
+    ler: () => !!lista()?.matches,
+    assinar(f: () => void) {
+      const m = lista();
+      m?.addEventListener('change', f);
+      return () => m?.removeEventListener('change', f);
+    },
+  };
 }
 
-export const useTelaEstreita = (): boolean => useSyncExternalStore(assinar, ler, () => false);
+const ESTREITA = midia('(max-width: 640px)');
+const MEDIA = midia('(max-width: 1179px)');
+const COM_ESTANTE_AO_LADO = midia('(min-width: 1024px)');
+const nao = () => false;
+
+/** até 640 px */
+export const useTelaEstreita = (): boolean => useSyncExternalStore(ESTREITA.assinar, ESTREITA.ler, nao);
+/** até 1179 px: não cabem seis estantes lado a lado (a estreita também é) */
+export const useTelaMedia = (): boolean => useSyncExternalStore(MEDIA.assinar, MEDIA.ler, nao);
+/** 1024 px ou mais */
+export const useCabeEstanteAoLado = (): boolean => useSyncExternalStore(COM_ESTANTE_AO_LADO.assinar, COM_ESTANTE_AO_LADO.ler, nao);

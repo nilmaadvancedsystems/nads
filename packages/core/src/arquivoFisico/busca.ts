@@ -13,7 +13,7 @@ import { codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './e
 import { opcoesParaGuardar, type OpcaoDeCaixa } from './filas';
 import { lerLugar, rotuloDoLugar, type Lugar } from './locais';
 import { coisasFora, comQuem, linhasDoLugar, type CoisaFora } from './prateleiras';
-import { caixasPorEmpresa, compararCaixas, dataBr, impressosQueEsperam, listaEscrita, nomeDoEnvelope, simples } from './textos';
+import { caixasPorEmpresa, compararCaixas, dataBr, impressosQueEsperam, listaEscrita, lugarDaCaixa, mesesDosEnvelopes, nomeDoEnvelope, simples } from './textos';
 
 /** O exemplo escrito dentro do campo. */
 export const DICA_DA_BUSCA = 'Empresa e mês, como 565 03/2026';
@@ -244,7 +244,7 @@ export type CasoDaBusca =
   | 'caixa'
   /** não há caixa do ano (ou nenhuma) */
   | 'sem-caixa'
-  /** a caixa voltou para o cliente ou foi descartada */
+  /** a caixa foi entregue ao cliente ou descartada */
   | 'saiu';
 
 export interface LinhaDaBusca {
@@ -276,10 +276,16 @@ export interface LinhaDaBusca {
   guardarEm: OpcaoDeCaixa[];
   /** oferece criar esta caixa (impresso sem caixa e sem-caixa); null, não oferece */
   criar: { codigo: number; ano: number; departamento: Departamento } | null;
+  /** o da caixa; null sem caixa */
+  ano: number | null;
+  /** os meses da caixa, como em LinhaDaCaixa ('jan–dez', 'nenhum'); '' sem caixa */
+  meses: string;
+  /** só o que distingue a caixa das outras da mesma empresa e ano na resposta: '', 'PJ-C', 'Caixa 002' ou 'Caixa 002 · PJ-C' */
+  detalhe: string;
 }
 
-/** A linha antes de ganhar os textos que saem dos outros campos. */
-type LinhaCrua = Omit<LinhaDaBusca, 'empresa' | 'oQueTem'>;
+/** A linha antes de ganhar o que sai dos outros campos e das outras linhas. */
+type LinhaCrua = Omit<LinhaDaBusca, 'empresa' | 'oQueTem' | 'ano' | 'meses' | 'detalhe'>;
 
 /** As empresas que batem com um nome parcial e não têm caixa: um link só, no lugar de uma linha para cada. */
 export interface SemCaixaDaBusca {
@@ -295,8 +301,10 @@ export interface RespostaDaBusca {
   /** 'Procurando o envelope de 03/2026' quando há mês; senão '' */
   dica: string;
   linhas: LinhaDaBusca[];
-  /** quando não há linha: 'Nenhuma empresa com "xyz".', 'Nenhuma caixa na Prateleira 4 · Fileira 2.' */
+  /** quando não há linha: 'Nenhuma empresa com "xyz".', 'Não existe a empresa 90.', 'Nenhuma caixa na Prateleira 4 · Fileira 2.' */
   vazio: string;
+  /** sem empresa com o código digitado, até 6 códigos que começam com ele, em ordem; senão vazio */
+  comecamCom: number[];
   semCaixa: SemCaixaDaBusca;
   /** o outro sentido do que foi digitado ('2023' é código de empresa e também ano): o link, e o texto que ele põe no campo; null quando não há */
   tambem: { rotulo: string; texto: string } | null;
@@ -309,7 +317,7 @@ export interface RespostaDaBusca {
 export function responderBusca(texto: string, indice: IndiceDoArquivo, agora: Date): RespostaDaBusca {
   const pedido = entender(texto, indice, agora);
   const responder = (linhas: readonly LinhaCrua[], vazio: string, mais: Partial<RespostaDaBusca> = {}): RespostaDaBusca =>
-    ({ pedido, dica: '', linhas: linhas.map(comOsTextos), vazio: linhas.length ? '' : vazio, semCaixa: { quantas: 0, empresas: [], rotulo: '' }, tambem: null, ...mais });
+    ({ pedido, dica: '', linhas: comOsTextos(linhas), vazio: linhas.length ? '' : vazio, comecamCom: [], semCaixa: { quantas: 0, empresas: [], rotulo: '' }, tambem: null, ...mais });
   const porCaixa = (caixas: readonly Caixa[]) => caixas.map(c => linhaPorCaixa(c, nomeNaLinha(c, indice), agora));
 
   if (pedido.tipo === 'vazio') return responder([], '');
@@ -344,10 +352,15 @@ export function responderBusca(texto: string, indice: IndiceDoArquivo, agora: Da
   if (empresa) linhas.push(...pelasObservacoes(pedido, indice, new Set(achadas.map(a => a.empresa.codigo)), agora));
   linhas.push(...semCaixaDoPedido);
   const qual = mes == null ? '' : ano != null ? doisDigitos(mes) + '/' + ano : doisDigitos(mes) + ' de cada ano';
-  const vazio = !empresa ? 'Nenhum envelope de ' + qual + '.'
+  // o código que não existe: quem digita só o começo ('90') escolhe entre os que começam assim
+  const semOCodigo = !achadas.length && /^\d+$/.test(empresa.trim()) ? empresa.trim().replace(/^0+(?=\d)/, '') : '';
+  const comecamCom = semOCodigo ? indice.empresas.map(e => e.codigo).filter(c => String(c).startsWith(semOCodigo)).slice(0, MAXIMO_QUE_COMECAM) : [];
+  const vazio = semOCodigo ? 'Não existe a empresa ' + semOCodigo + '.'
+    : !empresa ? 'Nenhum envelope de ' + qual + '.'
     : comOutras ? 'Nenhuma caixa ' + (departamento ? 'do ' + departamento + ' ' : '') + (ano != null ? 'de ' + ano + ' ' : '') + 'de empresa com "' + empresa + '".'
     : semCaixa.length ? 'Nenhuma caixa de empresa com "' + empresa + '".' : 'Nenhuma empresa com "' + empresa + '".';
   return responder(linhas, vazio, {
+    comecamCom,
     dica: !qual ? '' : (empresa ? 'Procurando o envelope de ' : 'Procurando os envelopes de ') + qual,
     semCaixa: { quantas: semCaixa.length, empresas: semCaixa, rotulo: rotuloSemCaixa(semCaixa.length, empresa) },
     tambem: outroSentido(texto, indice, agora),
@@ -362,8 +375,28 @@ const anoSozinho = (texto: string, agora: Date) => { const t = texto.trim(); ret
 const rotuloSemCaixa = (quantas: number, texto: string) =>
   (!quantas ? '' : quantas + (quantas === 1 ? ' empresa' : ' empresas') + ' com "' + texto + '" ainda não ' + (quantas === 1 ? 'tem' : 'têm') + ' caixa');
 
-/** Os textos das colunas que saem dos outros campos. */
-const comOsTextos = (l: LinhaCrua): LinhaDaBusca => ({ ...l, empresa: l.codigo + ' ' + l.nome, oQueTem: [l.rotuloDaCaixa, l.resposta].filter(Boolean).join(' · ') });
+const MAXIMO_QUE_COMECAM = 6;
+
+/** O que sai dos outros campos (os textos, o ano, os meses) e das outras linhas (o detalhe). */
+function comOsTextos(linhas: readonly LinhaCrua[]): LinhaDaBusca[] {
+  const doAno = (l: LinhaCrua, c: Caixa) => l.codigo + '/' + c.ano;
+  // as caixas da resposta por empresa e ano, cada uma uma vez: dois envelopes da mesma não a distinguem dela mesma
+  const porAno = new Map<string, Map<string, Caixa>>();
+  for (const l of linhas) {
+    if (!l.caixa) continue;
+    const k = doAno(l, l.caixa);
+    porAno.set(k, (porAno.get(k) || new Map<string, Caixa>()).set(l.caixa.id, l.caixa));
+  }
+  return linhas.map(l => {
+    const c = l.caixa;
+    const outras = c ? [...porAno.get(doAno(l, c))!.values()].filter(o => o.id !== c.id) : [];
+    const detalhe = c ? [outras.some(o => o.tipo === c.tipo) ? 'Caixa ' + codigoDaCaixa(c.numero) : '', outras.some(o => o.tipo !== c.tipo) ? c.tipo : ''].filter(Boolean).join(' · ') : '';
+    return {
+      ...l, empresa: l.codigo + ' ' + l.nome, oQueTem: [l.rotuloDaCaixa, l.resposta].filter(Boolean).join(' · '),
+      ano: c ? c.ano : null, meses: c ? mesesDosEnvelopes(c) : '', detalhe,
+    };
+  });
+}
 
 /** O pedido conferido com as empresas: o departamento só vale com quem bate, e o ano sozinho só sem empresa desse código. */
 function entender(texto: string, indice: IndiceDoArquivo, agora: Date): PedidoDaBusca {
@@ -543,4 +576,46 @@ function pelasObservacoes({ empresa, ano, mes, departamento }: PedidoDeEmpresa, 
     }
   }
   return linhas.sort((a, b) => a.codigo - b.codigo || (b.caixa?.ano ?? 0) - (a.caixa?.ano ?? 0));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// a resposta na tela
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface GrupoDaResposta { codigo: number; nome: string; linhas: LinhaDaBusca[] }
+
+/** As linhas seguidas da mesma empresa, na ordem que já vem (o código e o nome aparecem uma vez no alto). */
+export function gruposDaResposta(linhas: readonly LinhaDaBusca[]): GrupoDaResposta[] {
+  const grupos: GrupoDaResposta[] = [];
+  for (const l of linhas) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.codigo === l.codigo) ultimo.linhas.push(l);
+    else grupos.push({ codigo: l.codigo, nome: l.nome, linhas: [l] });
+  }
+  return grupos;
+}
+
+/** As caixas e as fileiras (o valor de `local`, como 'Prateleira 5 · Fileira 2') que a resposta aponta. */
+export interface OndeAcende { ids: ReadonlySet<string>; locais: ReadonlySet<string> }
+
+/** Acender muita coisa não aponta nada. */
+const MAXIMO_PARA_ACENDER = 8;
+
+/**
+ * O que acender nas estantes. null na busca por lugar, prateleira ou ano, com mais de uma empresa, com mais de 8 linhas ou
+ * sem nada nas prateleiras. Vale a caixa da linha e as em que dá para guardar; a que saiu do escritório não acende.
+ */
+export function ondeAcende({ pedido, linhas }: Pick<RespostaDaBusca, 'pedido' | 'linhas'>): OndeAcende | null {
+  if (pedido.tipo !== 'empresa' || linhas.length > MAXIMO_PARA_ACENDER || new Set(linhas.map(l => l.codigo)).size > 1) return null;
+  const ids = new Set<string>(), locais = new Set<string>();
+  for (const l of linhas) {
+    for (const c of [l.caixa, ...l.guardarEm.map(o => o.caixa)]) {
+      if (!c || saiuDoEscritorio(c)) continue;
+      const lugar = lugarDaCaixa(c.local);
+      if (!lugar) continue;
+      ids.add(c.id);
+      locais.add(rotuloDoLugar(lugar));
+    }
+  }
+  return ids.size ? { ids, locais } : null;
 }

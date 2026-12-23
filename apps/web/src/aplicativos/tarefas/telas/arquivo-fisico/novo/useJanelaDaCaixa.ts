@@ -105,7 +105,7 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     retirarACaixa() { setEntrega(null); hoje.comecarRetirada(null); },
     guardarOsQueFaltam,
     /** fecha a câmera, se ela está por baixo, e mostra a fileira */
-    verAFileira(l: af.Lugar) { vm.fecharJanela(); vm.verFileira(l); },
+    verAFileira(l: af.Lugar) { vm.fecharJanela(); vm.fecharLeitor(); vm.verFileira(l); },
     prazo: af.textoDoPrazo(caixa, new Date()),
     entrega, mudarEntrega: setEntrega, entregar,
     avisoDaEntrega: af.avisoAntesDoPrazo(caixa, new Date()),

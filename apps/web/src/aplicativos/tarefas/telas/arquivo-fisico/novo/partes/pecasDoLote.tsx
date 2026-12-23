@@ -1,17 +1,20 @@
-// As peças que as filas, o cadastro e o mover dividem: marcar, o andamento, o que não gravou, o lugar e o mostrar mais.
-import type { arquivoFisico as af } from '@nads/core';
-import { Alerta, CampoEscolha, Icone } from '@nads/ui';
-import type { ReactNode } from 'react';
+// As peças que as listas, as filas, o cadastro e o mover dividem: marcar, o andamento, o que não gravou e o mostrar mais.
+import { Alerta } from '@nads/ui';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import '../filas.css';
 
-/** A caixinha com o alvo de toque folgado. */
-export function Marcar({ nome, marcado, desligado, dica, mudar }: { nome: string; marcado: boolean; desligado?: boolean; dica?: string; mudar: (sim: boolean) => void }) {
+/** A caixinha com o alvo de toque folgado. `parcial`: só uma parte está marcada (o traço). */
+export function Marcar({ nome, marcado, parcial, desligado, dica, mudar }: { nome: string; marcado: boolean; parcial?: boolean; desligado?: boolean; dica?: string; mudar: (sim: boolean) => void }) {
   return (
     <label className="afn-marcar" title={dica} onClick={e => e.stopPropagation()}>
-      <input type="checkbox" checked={marcado && !desligado} disabled={desligado} aria-label={nome} onChange={e => mudar(e.target.checked)} />
+      <input type="checkbox" checked={marcado && !desligado} disabled={desligado} aria-label={nome}
+        ref={el => { if (el) el.indeterminate = !!parcial && !marcado && !desligado; }} onChange={e => mudar(e.target.checked)} />
     </label>
   );
+}
+
+/** A caixinha de marcar todas: marcada com todas, o traço com uma parte. `nome`: "Marcar todas as 15 caixas". */
+export function MarcarTodas({ nome, quantas, marcaveis, marcarTodas, desmarcar }: { nome: string; quantas: number; marcaveis: number; marcarTodas: () => void; desmarcar: () => void }) {
+  return <Marcar nome={nome} marcado={marcaveis > 0 && quantas >= marcaveis} parcial={quantas > 0} desligado={!marcaveis} mudar={sim => (sim ? marcarTodas() : desmarcar())} />;
 }
 
 /** A barra do lote; a gravação de uma coisa só não precisa dela. */
@@ -41,52 +44,6 @@ export function MaisLinhas({ faltam, mostrar }: { faltam: number; mostrar: () =>
     <div className="afn-mais">
       <button type="button" className="btn btn-outline" onClick={mostrar}>{faltam > 50 ? 'Mostrar mais 50 (faltam ' + faltam + ')' : faltam === 1 ? 'Mostrar a que falta' : 'Mostrar as ' + faltam + ' que faltam'}</button>
     </div>
-  );
-}
-
-/** O filtro de texto da página. */
-export function BuscaDaPagina({ vm, exemplo, nome }: { vm: ArquivoNovo; exemplo: string; nome: string }) {
-  return (
-    <label className="busca-curta dp-busca-larga">
-      <Icone nome="search" />
-      <input type="text" value={vm.textoDaPagina} onChange={e => vm.mudarTextoDaPagina(e.target.value)} placeholder={exemplo} aria-label={nome} autoComplete="off"
-        onKeyDown={e => { if (e.key === 'Escape' && vm.textoDaPagina) { e.preventDefault(); vm.mudarTextoDaPagina(''); } }} />
-    </label>
-  );
-}
-
-/** As ações das marcadas no topo do cartão, ou o "Marcar todos". */
-export function AcoesDasMarcadas({ quantas, marcaveis, marcarTodos, desmarcar, children }: { quantas: number; marcaveis: number; marcarTodos: () => void; desmarcar: () => void; children: ReactNode }) {
-  return (
-    <>
-      {quantas < marcaveis && marcaveis > 1 && <button type="button" className="link-btn" onClick={marcarTodos}>{'Marcar todos os ' + marcaveis}</button>}
-      {quantas > 0 && (
-        <div className="afn-marcadas" role="group" aria-label="Com os marcados">
-          {children}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={desmarcar}>Desmarcar</button>
-        </div>
-      )}
-    </>
-  );
-}
-
-const comOAtual = (lista: readonly number[], atual: number | null) => (atual == null || lista.includes(atual) ? [...lista] : [...lista, atual]).sort((a, b) => a - b);
-
-/** A prateleira e a fileira, em dois campos. */
-export function EscolherLugar({ mapa, prateleira, fileira, mudar }: { mapa: af.MapaDoArquivo; prateleira: number | null; fileira: number | null; mudar: (l: Partial<af.Lugar>) => void }) {
-  return (
-    <>
-      <div className="field">
-        <span className="field-rotulo">Prateleira</span>
-        <CampoEscolha rotulo="Prateleira" valor={prateleira == null ? '' : String(prateleira)} onMudar={v => mudar({ prateleira: Number(v) })}
-          opcoes={comOAtual(mapa.prateleiras, prateleira).map(n => ({ valor: String(n), rotulo: 'Prateleira ' + n }))} />
-      </div>
-      <div className="field">
-        <span className="field-rotulo">Fileira</span>
-        <CampoEscolha rotulo="Fileira" valor={fileira == null ? '' : String(fileira)} onMudar={v => mudar({ fileira: Number(v) })}
-          opcoes={comOAtual(mapa.fileiras, fileira).map(n => ({ valor: String(n), rotulo: 'Fileira ' + n }))} />
-      </div>
-    </>
   );
 }
 

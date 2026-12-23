@@ -6,8 +6,10 @@ import { imprimirEtiquetasDasCaixas } from '../../imprimirEtiquetas';
 import type { ArquivoNovo, EmpresaDoCadastro } from '../useArquivoNovo';
 import { useCadastrarCaixas } from '../useCadastrarCaixas';
 import { useImpressao } from '../useImpressao';
+import { EscolherLugar } from './EscolherLugar';
 import { Empresa } from './pecas';
-import { Andamento, EscolherLugar } from './pecasDoLote';
+import { Andamento } from './pecasDoLote';
+import '../lote.css';
 
 type Cadastro = ReturnType<typeof useCadastrarCaixas>;
 const ENVELOPES = (Object.keys(af.ROTULO_DOS_ENVELOPES) as af.EnvelopesDoLote[]).map(valor => ({ valor, rotulo: af.ROTULO_DOS_ENVELOPES[valor] }));

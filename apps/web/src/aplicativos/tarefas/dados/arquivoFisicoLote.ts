@@ -110,14 +110,22 @@ export function devolverVarios(repo: RepoDoLote, alvos: readonly af.AlvoNaCaixa[
   })), o);
 }
 
-/** Registra a entrega de várias caixas ao cliente, com o mesmo nome de quem recebeu. Quem chama garante que é o admin e que confirmou. */
-export function entregarVarias(repo: RepoDoLote, caixas: readonly string[], para: string, o: OpcoesDoLote): Promise<ResultadoDoLote> {
+/**
+ * Registra a entrega de várias caixas ao cliente, com o mesmo nome de quem recebeu. Quem chama garante que é o admin e que
+ * confirmou. `data` (AAAA-MM-DD) é o dia em que o cliente levou, quando se registra depois; sem ela, hoje.
+ */
+export function entregarVarias(repo: RepoDoLote, caixas: readonly string[], para: string, o: OpcoesDoLote, data?: string): Promise<ResultadoDoLote> {
+  // confere antes de gravar: a data errada iria para todas as caixas de uma vez
+  const problemaDaData = data === undefined ? '' : problemaDaEntregaEm(data, formatos.diaEmBrasilia(o.agora ? o.agora() : new Date()));
+  if (problemaDaData) return Promise.resolve(semComecar(problemaDaData));
   return executar(caixas.map((id, i) => ({
     indices: [i], chaves: [id], caixa: id,
     fazer: async (l: Lote) => [await mudar(repo, id, atual => {
       if (atual.devolvidaEm && para.trim() && atual.devolvidaPara === para.trim()) return { caixa: atual, problema: JA_FEITO };
+      // o texto do core diz 'voltou', da tela de hoje; na nova, para o cliente é sempre 'entregar'
+      if (atual.devolvidaEm) return { caixa: atual, problema: 'A caixa já foi entregue ao cliente.' };
       const agora = l.agora();
-      const r = entregar(atual, l.quem, para, formatos.diaEmBrasilia(agora), agora);
+      const r = entregar(atual, l.quem, para, data ?? formatos.diaEmBrasilia(agora), agora);
       // atualizadaEm é o instante, não a data pura (que aparecia como a véspera, às 21h)
       return r.problema ? r : { caixa: { ...r.caixa, atualizadaEm: agora }, problema: '' };
     })],
@@ -180,13 +188,22 @@ async function confirmar(repo: RepoDoLote, ids: readonly string[], caixa: string
   }
 }
 
+/** O lote que nem começou: nada gravado, só o motivo. */
+const semComecar = (problema: string): ResultadoDoLote => ({ itens: [], feitos: 0, falhas: 0, problema, aviso: '' });
+
+/** A data da entrega escrita na tela: um dia que existe (30/02 não passa) e que não está no futuro. */
+function problemaDaEntregaEm(data: string, hoje: string): string {
+  const d = new Date(data + 'T00:00:00.000Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data) return 'Data inválida.';
+  return data > hoje ? 'A data da entrega não pode ser depois de hoje.' : '';
+}
+
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'Não deu para gravar.';
 
 /** Roda as tarefas, no máximo GRAVACOES_AO_MESMO_TEMPO de cada vez. `peso`: o que conta para o limite (os itens, se não vier). */
 async function executar(tarefas: readonly Tarefa[], o: OpcoesDoLote, peso?: number): Promise<ResultadoDoLote> {
   const total = tarefas.reduce((n, t) => n + t.indices.length, 0);
   const quantos = peso ?? total;
-  const semComecar = (problema: string): ResultadoDoLote => ({ itens: [], feitos: 0, falhas: 0, problema, aviso: '' });
   if (!quantos) return semComecar('Nada para gravar.');
   if (quantos > LIMITE_DO_LOTE) return semComecar('São ' + quantos + ' de uma vez, e o limite é ' + LIMITE_DO_LOTE + '. Grave em partes.');
 

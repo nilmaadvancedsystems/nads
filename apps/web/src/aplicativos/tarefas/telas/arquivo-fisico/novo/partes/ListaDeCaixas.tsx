@@ -3,7 +3,9 @@
 import { arquivoFisico as af } from '@nads/core';
 import type { ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
+import { AcoesDasMarcadas } from './AcoesDasMarcadas';
 import { CoisasFora, Empresa, MostrarMais } from './pecas';
+import '../listas.css';
 
 export function ListaDeCaixas({ vm, titulo, comLocal, acao, vazio }: {
   vm: ArquivoNovo;
@@ -21,16 +23,13 @@ export function ListaDeCaixas({ vm, titulo, comLocal, acao, vazio }: {
       <div className="dp-lista-topo">
         <h3 className="dp-titulo">{titulo}</h3>
         <span className="badge badge-neutral">{vm.linhas.length}</span>
+        <AcoesDasMarcadas quantas={quantas} texto={quantas === 1 ? '1 marcada' : quantas + ' marcadas'} desmarcar={vm.desmarcar}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirMover()}>Mover</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirEtiquetas()}>{vm.vista === 'lista' ? 'Etiquetas: ' + af.rotuloDeCaixas(quantas) + ', ' + folhas : 'Etiquetas: ' + folhas}</button>
+        </AcoesDasMarcadas>
         <span className="tarefas-barra-espaco" />
         {(quantas > 0 || vm.vista === 'lista') && quantas < vm.marcaveis && <button type="button" className="link-btn" onClick={vm.marcarTodas}>{'Marcar todas as ' + vm.marcaveis}</button>}
-        {quantas > 0 ? (
-          <div className="afn-marcadas" role="group" aria-label="Com as marcadas">
-            <span role="status">{quantas === 1 ? '1 marcada' : quantas + ' marcadas'}</span>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirMover()}>Mover</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirEtiquetas()}>{vm.vista === 'lista' ? 'Etiquetas: ' + af.rotuloDeCaixas(quantas) + ', ' + folhas : 'Etiquetas: ' + folhas}</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={vm.desmarcar}>Desmarcar</button>
-          </div>
-        ) : acao}
+        {!quantas && acao}
       </div>
       {!vm.linhas.length ? vazio : vm.estreita ? <Cartoes vm={vm} comLocal={comLocal} /> : <Tabela vm={vm} comLocal={comLocal} />}
       <MostrarMais vm={vm} />

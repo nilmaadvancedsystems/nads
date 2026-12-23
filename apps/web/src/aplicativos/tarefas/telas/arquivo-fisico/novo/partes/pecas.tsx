@@ -6,9 +6,12 @@ import type { ArquivoNovo } from '../useArquivoNovo';
 /** O código em destaque e o nome. */
 export const Empresa = ({ codigo, nome }: { codigo: number; nome: string }) => <><strong className="af-cod">{codigo}</strong> {nome}</>;
 
+/** A classe do que está retirado: passou dos 7 dias, em vermelho; antes disso, na cor de atenção. */
+export const corDoRetirado = (atrasada: boolean): string => (atrasada ? 'afn-perigo' : 'afn-retirado');
+
 const FORA_A_VISTA = 3;
 
-/** O que está fora, com quem e há quantos dias, com o Devolvido de cada um. `soBotao`: a linha já diz o resto. */
+/** O que está retirado, com quem e há quantos dias, com o Devolver de cada um. `soBotao`: a linha já diz o resto. */
 export function CoisasFora({ vm, fora, soBotao }: { vm: ArquivoNovo; fora: readonly af.CoisaFora[]; soBotao?: boolean }) {
   if (!fora.length) return null;
   const mais = fora.length - FORA_A_VISTA;
@@ -16,11 +19,11 @@ export function CoisasFora({ vm, fora, soBotao }: { vm: ArquivoNovo; fora: reado
     <ul className="afn-coisas">
       {fora.slice(0, FORA_A_VISTA).map(x => (
         <li key={x.chave}>
-          {!soBotao && <span className={x.atrasada ? 'afn-perigo' : undefined}>{x.texto}</span>}
-          <button type="button" className="btn btn-outline btn-sm" disabled={vm.ocupado} aria-label={'Devolvido: ' + x.texto} onClick={e => { e.stopPropagation(); void vm.devolver(x); }}>Devolvido</button>
+          {!soBotao && <span className={corDoRetirado(x.atrasada)}>{x.texto}</span>}
+          <button type="button" className="btn btn-outline btn-sm" disabled={vm.ocupado} aria-label={'Devolver: ' + x.texto} onClick={e => { e.stopPropagation(); void vm.devolver(x); }}>Devolver</button>
         </li>
       ))}
-      {mais > 0 && <li className="fraco">{mais === 1 ? 'e mais 1 fora' : 'e mais ' + mais + ' fora'}</li>}
+      {mais > 0 && <li className="fraco">{mais === 1 ? 'e mais 1 retirado' : 'e mais ' + mais + ' retirados'}</li>}
     </ul>
   );
 }

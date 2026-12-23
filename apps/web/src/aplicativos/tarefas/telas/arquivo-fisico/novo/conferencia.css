@@ -1,0 +1,8 @@
+/* Arquivo físico novo: o leitor de QR code (partes/LerQrCode.tsx) e a conferência da fileira. */
+.afn-leitor-topo{justify-content:space-between;padding-bottom:0;}
+.modal .afn-leitor > p{margin:0;padding:0;}
+.afn-leitor{padding-bottom:18px;}
+
+@media (max-width:640px){
+  .afn-leitor .btn{min-height:40px;}
+}

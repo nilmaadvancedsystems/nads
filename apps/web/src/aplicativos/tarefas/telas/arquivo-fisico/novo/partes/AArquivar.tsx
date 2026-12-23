@@ -5,8 +5,11 @@ import { Alerta, BotaoIcone, Esqueleto, MenuSuspenso, Vazio } from '@nads/ui';
 import { Fragment } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useAArquivar } from '../useFilas';
+import { AcoesDasMarcadas } from './AcoesDasMarcadas';
+import { BuscaDaPagina } from './BuscaDaPagina';
 import { Empresa } from './pecas';
-import { AcoesDasMarcadas, Andamento, BuscaDaPagina, FalhasDoLote, MaisLinhas, Marcar, seguirNaFila } from './pecasDoLote';
+import { Andamento, FalhasDoLote, MaisLinhas, Marcar, seguirNaFila } from './pecasDoLote';
+import '../filas.css';
 
 type Fila = ReturnType<typeof useAArquivar>;
 interface DaLinha { vm: ArquivoNovo; f: Fila; x: af.ItemDaFila }
@@ -21,10 +24,11 @@ export function AArquivar({ vm, fila }: { vm: ArquivoNovo; fila: af.FilaParaArqu
         <div className="dp-lista-topo">
           <h3 className="dp-titulo">A arquivar</h3>
           <span className="badge badge-neutral">{fila.total}</span>
-          <span className="tarefas-barra-espaco" />
-          <AcoesDasMarcadas quantas={quantas} marcaveis={f.marcaveis.length} marcarTodos={() => f.marcar(f.marcaveis, true)} desmarcar={f.desmarcar}>
+          <AcoesDasMarcadas quantas={quantas} texto={quantas === 1 ? '1 marcado' : quantas + ' marcados'} desmarcar={f.desmarcar}>
             <button type="button" className="btn btn-primary btn-sm" disabled={vm.ocupado} onClick={() => void f.guardarMarcados()}>{quantas === 1 ? 'Guardar o marcado' : 'Guardar os ' + quantas + ' marcados'}</button>
           </AcoesDasMarcadas>
+          <span className="tarefas-barra-espaco" />
+          {quantas < f.marcaveis.length && f.marcaveis.length > 1 && <button type="button" className="link-btn" onClick={() => f.marcar(f.marcaveis, true)}>{'Marcar todos os ' + f.marcaveis.length}</button>}
           <BuscaDaPagina vm={vm} exemplo="Código, nome, mês ou quem imprimiu" nome="Filtrar os envelopes" />
           {!vm.exemplos && <BotaoIcone icone="repeat" titulo="Ler os envelopes de novo" disabled={vm.lendo} onClick={vm.reler} />}
         </div>

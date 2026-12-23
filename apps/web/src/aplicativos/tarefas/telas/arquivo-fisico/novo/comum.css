@@ -1,0 +1,47 @@
+/* Arquivo físico novo: as classes que as partes dividem. É a primeira folha da tela a ser importada
+   (ArquivoFisicoNovo.tsx); o que é de uma parte só fica na folha dela. */
+.afn .fraco{color:var(--ink-muted);}
+.afn-perigo{color:var(--danger);font-weight:600;}
+.afn-retirado{color:var(--warn);font-weight:600;}
+.afn-dica{margin:0 0 8px;}
+
+/* abrir pelo nome, marcar e o que está retirado */
+.afn-abre{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;}
+.afn-abre:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+button.afn-abre{cursor:pointer;}
+.dp-tabela .afn-col-marcar{width:1%;padding:0;}
+.afn-marcar{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;cursor:pointer;}
+.afn-marcadas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);}
+.afn-coisas{list-style:none;margin:0;padding:0;font-size:var(--fs-13);}
+.afn-coisas li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;}
+.afn-acoes{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.afn-acoes .afn-coisas li{padding:0;}
+.afn-retirada{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.afn-retirada input{flex:1 1 180px;min-width:0;}
+.afn-mais{display:flex;justify-content:center;padding:12px;border-top:1px solid var(--border);}
+
+/* o andamento do lote e o que não gravou */
+.afn-andamento{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--border);font-size:var(--fs-13);white-space:nowrap;}
+.afn-falhas{margin:0 0 12px;}
+.afn-falhas ul{margin:4px 0 0;padding-left:18px;font-size:var(--fs-13);overflow-wrap:anywhere;}
+
+/* os cartões do celular */
+.afn-cartoes{list-style:none;margin:0;padding:0;}
+.afn-cartoes > li + li{border-top:1px solid var(--border-muted);}
+.afn-cartao{display:flex;align-items:flex-start;gap:4px;padding:10px 12px;}
+.afn-cartao .afn-marcar{min-height:40px;margin-left:-8px;}
+.afn-cartao-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere;}
+.afn-cartao .afn-abre > *{display:block;}
+.afn-cartao .afn-acoes{justify-content:flex-start;}
+@media (max-width:640px){
+  .afn-cartao .afn-acoes .btn{min-height:36px;}
+  .afn-cartao .afn-acoes .icon-btn{width:36px;height:36px;}
+}
+
+/* preso no pé da tela no celular: acima da página (até 30) e abaixo das janelas (60 em diante); a direita fica livre para a
+   bolinha do Nadszap e a do suporte (.suporte-botao, 48 px a 16 px da borda) */
+.afn-pe{position:fixed;left:16px;right:80px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;}
+.afn-com-pe{padding-bottom:88px;}
+
+/* no toque, o botão pequeno tem o tamanho do dedo; por último, para valer sobre o de cima */
+@media (pointer:coarse){.afn .btn.btn-sm{min-height:40px;}}

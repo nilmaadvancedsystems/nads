@@ -15,6 +15,15 @@ export const dataBr = (iso: string) => diaEmBrasilia(iso).split('-').reverse().j
 /** 'a', 'a e b', 'a, b e c'. */
 export const listaEscrita = (xs: readonly (string | number)[]) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]);
 
+/** Os anos em ordem crescente: '2022', '2021 e 2022'; com três ou mais, o intervalo: '2019 a 2022'. */
+export function anosEscritos(anos: readonly number[]): string {
+  const xs = [...anos].sort((a, b) => a - b);
+  return xs.length < 3 ? listaEscrita(xs) : xs[0] + ' a ' + xs[xs.length - 1];
+}
+
+/** O primeiro nome de quem levou, até 12 letras: é o que cabe na tábua da estante. */
+export const primeiroNome = (quem: string) => (quem.trim().split(/\s+/)[0] || 'alguém').slice(0, 12);
+
 /** Os dias de calendário (de Brasília) entre um instante e agora: o que saiu ontem à tarde é 'há 1 dia', não 'hoje'. */
 export function diasCorridos(iso: string, agora: Date): number {
   const d = Math.round((Date.parse(diaEmBrasilia(agora)) - Date.parse(diaEmBrasilia(iso))) / 86_400_000);

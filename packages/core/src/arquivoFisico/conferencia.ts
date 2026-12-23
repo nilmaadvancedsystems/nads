@@ -124,7 +124,7 @@ function frasesDaConferencia(c: Omit<Conferencia, 'frases' | 'semDiferenca'>, te
   const total = c.esperadas.length;
   const faltam = c.faltando.length;
   if (total) {
-    if (faltam) frases.push(c.achadas.length + ' de ' + total + ' no lugar.');
+    if (faltam) frases.push(c.achadas.length + ' de ' + total + (total === 1 ? ' conferida.' : ' conferidas.'));
     else frases.push(total === 1 ? 'A caixa está no lugar.' : 'As ' + total + ' caixas estão no lugar.');
     if (faltam && temLeitura) frases.push((faltam === 1 ? 'Falta ' : 'Faltam ') + faltam + '.');
   } else if (!c.fora.length && !c.aquiMasRetiradas.length) {
