@@ -36,7 +36,9 @@ PROGRAMAS = {
 
 
 # o que o "fechar" encerra: só estes programas, da pasta do Alterdata e da sessão do robô (nada de serviço, banco ou atualizador)
-FECHAVEIS = ('wcont', 'wfiscal', 'wdp', 'wphd')
+# o WPHD é o AlterdataPack.exe, da pasta ALTERDATAPACK (visto no PC do Vitor em 23/12/2026)
+WPHD = ('alterdatapack', 'wphd')
+FECHAVEIS = ('wcont', 'wfiscal', 'wdp') + WPHD
 NAO_SAO = ('unins', 'atualiz', 'update', 'setup', 'instal', 'config', 'suporte', 'registr', 'servi', 'service')
 ES_PASSWORD = 0x20
 COMANDO_DA_SENHA = 'cmdkey /generic:nads-alterdata-robo /user:USUARIO /pass'
@@ -163,7 +165,7 @@ def rodando(comecos=FECHAVEIS):
 def fechar(log=print, prazo=20):
     """Encerra os programas do Alterdata, como o "Finalizar tarefa" do Gerenciador de Tarefas, um por um, pelo número do processo.
     O WPHD por último. Devolve os nomes do que fechou; o que não saiu vira Falha."""
-    alvos = sorted(rodando(), key=lambda t: os.path.basename(t[1]).startswith('wphd'))
+    alvos = sorted(rodando(), key=lambda t: os.path.basename(t[1]).lower().startswith(WPHD))
     if not alvos:
         log('PASSO: não havia programa do Alterdata aberto')
         return []
@@ -263,16 +265,17 @@ def achar_wphd(log=print):
                     alvo = str(shell.CreateShortcut(lnk).TargetPath or '')
                 except Exception:
                     continue
-                if eh_do_alterdata(alvo, ('wphd',)) and os.path.exists(alvo):
+                if eh_do_alterdata(alvo, WPHD) and os.path.exists(alvo):
                     return lnk
     except Exception as e:
         log('PASSO: não li os atalhos (' + type(e).__name__ + '); procuro o programa na pasta')
     for raiz in (os.environ.get('ProgramFiles(x86)', ''), os.environ.get('ProgramFiles', '')):
         if not raiz:
             continue
-        exes = [e for e in glob.glob(os.path.join(glob.escape(raiz), 'Alterdata', '**', 'wphd*.exe'), recursive=True) if eh_do_alterdata(e, ('wphd',))]
+        exes = [e for nome in ('AlterdataPack.exe', 'wphd*.exe') for e in glob.glob(os.path.join(glob.escape(raiz), 'Alterdata', '**', nome), recursive=True)
+                if eh_do_alterdata(e, WPHD)]
         if exes:
-            return sorted(exes, key=lambda e: (os.path.basename(e).lower() != 'wphd.exe', len(e)))[0]
+            return sorted(exes, key=lambda e: (os.path.basename(e).lower() not in ('alterdatapack.exe', 'wphd.exe'), len(e)))[0]
     return ''
 
 
@@ -299,11 +302,11 @@ def _disparar(caminho):
 
 def garantir_wphd(prazo=120, log=print):
     """O WPHD aberto e logado: devolve a janela. Fechado: abre; na tela de login: entra pela credencial."""
-    proc.restaurar(lambda w: eh_do_alterdata(proc.exe_da_janela(w), ('wphd',)))
+    proc.restaurar(lambda w: eh_do_alterdata(proc.exe_da_janela(w), WPHD))
     w = _wphd()
-    if w and not login_do(('wphd',)):
+    if w and not login_do(WPHD):
         return w
-    if not w and not login_do(('wphd',)) and not rodando(('wphd',)):
+    if not w and not login_do(WPHD) and not rodando(WPHD):
         caminho = achar_wphd(log)
         if not caminho:
             raise Falha('o WPHD está fechado e não achei o atalho nem o programa dele neste PC')
@@ -314,7 +317,7 @@ def garantir_wphd(prazo=120, log=print):
     limite, entrou = time.time() + prazo, False
     while time.time() < limite:
         time.sleep(1)
-        h = login_do(('wphd',))
+        h = login_do(WPHD)
         if h:
             if entrou:
                 raise Falha('entrei no WPHD e a tela de login voltou: não tentei de novo', login=True)
@@ -326,13 +329,13 @@ def garantir_wphd(prazo=120, log=print):
         w = _wphd()
         if w:
             time.sleep(2)
-            if login_do(('wphd',)):
+            if login_do(WPHD):
                 continue
             log('PASSO: o WPHD está aberto')
             return w
-    vistas = [_classe(h) + ' "' + _texto(h)[:40] + '"' for h in _topo() if eh_do_alterdata(proc.exe_da_janela(h), ('wphd',))]
+    vistas = [_classe(h) + ' "' + _texto(h)[:40] + '"' for h in _topo() if eh_do_alterdata(proc.exe_da_janela(h), WPHD)]
     raise Falha('o WPHD não mostrou a janela principal em ' + str(prazo) + ' s (' + ('janelas: ' + '; '.join(vistas) if vistas
-                else 'rodando sem janela à mostra' if rodando(('wphd',)) else 'ele não ficou aberto; o Windows pode ter pedido permissão') + ')')
+                else 'rodando sem janela à mostra' if rodando(WPHD) else 'ele não ficou aberto; o Windows pode ter pedido permissão') + ')')
 
 
 def janelas_do(prog):

@@ -15,7 +15,7 @@ import alterdata_abrir as a  # noqa: E402
 PASTA = 'C:\\Program Files (x86)\\Alterdata\\Pack\\Diamond\\'
 
 # só os quatro programas, da pasta do Alterdata; nada de serviço, atualizador ou programa de outro
-sim = ['Contabil\\wcont.exe', 'Fiscal\\wfiscal.exe', 'DP\\wdp.exe', 'WPHD\\WPhd.exe']
+sim = ['Contabil\\wcont.exe', 'Fiscal\\wfiscal.exe', 'DP\\wdp.exe', 'WPHD\\WPhd.exe', 'ALTERDATAPACK\\AlterdataPack.exe']
 nao = ['WPHD\\wphdAtualiza.exe', 'Servicos\\wdpservice.exe', 'Contabil\\unins000.exe', 'Banco\\postgres.exe']
 assert all(a.eh_do_alterdata(PASTA + x, a.FECHAVEIS) for x in sim)
 assert not any(a.eh_do_alterdata(PASTA + x, a.FECHAVEIS) for x in nao)
