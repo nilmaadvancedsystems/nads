@@ -5482,6 +5482,8 @@ function decidirCancelamentoModeloChave(entrada, campos, u, ctx, ev, porHash) {
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: como, confianca: conf, competencia: comp, fiscal: ['DOCS', 'EMITIDOS', 'CANCELADAS'], nomeFinal: nome, evidencias: ev.concat('cancelamento de NF-e: EMITIDOS\\CANCELADAS, nome original (Vitor, 29/10/2026)') });
 }
 
+/** Os NCM da tabela de produtos: os 8 dígitos seguidos do CST e do CFOP. */
+const ncmsDaNota = u => [...u.matchAll(/(?<!\d)(\d{8})\s*\d{3,4}(?:\s*[1-7]\.\d{3}|\s+[1-7]\d{3})(?!\d)/g)].map(m => m[1]);
 /**
  * A nota é de gado vivo? (23/12/2026: a nota do supermercado com "RETALHO CARNE BOVINO" foi para AGRO\\GADO.) Com a tabela dos produtos lida (NCM, CST e CFOP),
  * o NCM 0102, que é o do bovino vivo, ou o animal com a finalidade (recria, abate); sem ela, a palavra, menos a da carne, da ração e do remédio ("CARNE BOVINO", "RACAO PARA BOVINOS").
@@ -5490,7 +5492,7 @@ function ehGadoVivo(u) {
   const palavras = [...u.matchAll(/(?<!\b(?:CARNE|COURO|SEBO|OSSO|FIGADO|RACAO|SAL|SUPLEMENTO|VACINA|COLAGENO|PARA|P\/)\s+(?:DE\s+)?)\b(BOVINOS?|GADO|NOVILH[AO]S?|BEZERR[AO]S?)\b/g)];
   // o vendedor digita o NCM errado (05040011 em "GADO BOVINO PARA RECRIA/BEZERROS"): a finalidade do animal escrita no item vale como o NCM
   if (palavras.some(m => /^[^\d\n]{0,40}\b(PARA|P\/) ?(RECRIA|CRIA|ENGORDA|ABATE|REPRODUCAO)\b/.test(u.slice(m.index, m.index + 80)))) return true;
-  const ncms = [...u.matchAll(/(?<!\d)(\d{8})\s*\d{3,4}(?:\s*[1-7]\.\d{3}|\s+[1-7]\d{3})(?!\d)/g)].map(m => m[1]);
+  const ncms = ncmsDaNota(u);
   return ncms.length ? ncms.some(n => n.startsWith('0102')) : palavras.length > 0;
 }
 /**
@@ -6184,5 +6186,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  ehGadoVivo, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
+  ehGadoVivo, ncmsDaNota, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };
