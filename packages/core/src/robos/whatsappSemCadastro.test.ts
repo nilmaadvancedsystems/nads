@@ -56,7 +56,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
     const depois = AGORA + 60000;
     expect(passoSemCadastro(perguntou, 'é com a Ana do fiscal', depois, EQUIPE)).toEqual({
-      responder: 'Obrigada, vou falar com *Ana* para te ajudar.', alvo: { uids: ['ana'], setor: 'fiscal', nome: 'Ana' }, guardar: { avisoEm: depois, semCadastro: 'passou', assunto: '', setor: 'fiscal', quem: 'Ana', disse: 'é com a Ana do fiscal' },
+      responder: 'Já chamei *Ana*, que está vindo falar com você.', alvo: { uids: ['ana'], setor: 'fiscal', nome: 'Ana' }, guardar: { avisoEm: depois, semCadastro: 'passou', assunto: '', setor: 'fiscal', quem: 'Ana', disse: 'é com a Ana do fiscal' },
     });
     expect(passoSemCadastro(perguntou, 'sempre falo com o savio', depois, EQUIPE)?.alvo?.uids).toEqual(['sav']);
     expect(passoSemCadastro(perguntou, 'com o pessoal do DP', depois, EQUIPE)).toMatchObject({ responder: 'Claro! 😊', escolher: 'dp', alvo: null });
@@ -66,7 +66,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   it('sem nome que o robô conheça, fica com a equipe e ele não insiste', () => {
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
     expect(passoSemCadastro(perguntou, 'não sei explicar direito', AGORA + 1, EQUIPE)).toEqual({
-      responder: 'Obrigada, vou falar com a equipe para te ajudar.', alvo: null, guardar: { avisoEm: AGORA + 1, semCadastro: 'passou', assunto: '', quem: '', disse: 'não sei explicar direito' },
+      responder: 'Já chamei a equipe, que está vindo falar com você.', alvo: null, guardar: { avisoEm: AGORA + 1, semCadastro: 'passou', assunto: '', quem: '', disse: 'não sei explicar direito' },
     });
     // quem saiu da equipe não conta
     expect(passoSemCadastro(perguntou, 'com o Pedro', AGORA + 1, EQUIPE)?.alvo).toBeNull();
@@ -82,7 +82,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   });
 
   it('quem já chega pedindo a pessoa não recebe a pergunta; o "obrigado" solto, nada', () => {
-    expect(passoSemCadastro(null, 'Queria falar com o Vitor', AGORA, EQUIPE)).toMatchObject({ responder: SAUDACAO, depois: 'Obrigada, vou falar com *Vitor* para te ajudar.', guardar: { semCadastro: 'passou' } });
+    expect(passoSemCadastro(null, 'Queria falar com o Vitor', AGORA, EQUIPE)).toMatchObject({ responder: SAUDACAO, depois: 'Já chamei *Vitor*, que está vindo falar com você.', guardar: { semCadastro: 'passou' } });
     expect(passoSemCadastro(null, 'obrigado', AGORA, EQUIPE)).toBeNull();
     // na primeira mensagem, o nome no meio da frase não é pedido
     expect(passoSemCadastro(null, 'a Ana me mandou um boleto ontem e não consegui abrir', AGORA, EQUIPE)?.guardar).toMatchObject({ semCadastro: 'cumprimentou', disse: 'a Ana me mandou um boleto ontem e não consegui abrir' });
@@ -211,14 +211,14 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
 
   it('a enquete traz os ativos do setor, em ordem, e "Sem preferência" no fim; setor de uma pessoa só não pergunta', () => {
     const e = enqueteDaPessoa([...EQUIPE].reverse(), 'fiscal')!;
-    expect([e.tipo, e.pergunta, e.opcoes.map(o => o.rotulo)]).toEqual(['pessoa', 'Com quem você prefere falar?', ['Ana', 'Bia', SEM_PREFERENCIA, 'Selecionei errado 😢']]);
+    expect([e.tipo, e.pergunta, e.opcoes.map(o => o.rotulo)]).toEqual(['pessoa', 'Quer que eu peça a quem para ver isso para você?', ['Ana', 'Bia', SEM_PREFERENCIA, 'Selecionei errado 😢']]);
     expect(enqueteDaPessoa(EQUIPE, 'dp')).toBeNull();
     const muitos = Array.from({ length: 20 }, (_, i) => ({ uid: 'x' + i, nome: 'Pessoa ' + String(i).padStart(2, '0'), departamento: 'dp' }));
     expect(enqueteDaPessoa(muitos, 'dp')!.opcoes).toHaveLength(12);
   });
   it('tocou no nome: agradece e passa para a pessoa; "Sem preferência" e "tanto faz" passam para o setor', () => {
-    expect(vota(escolhendo, 'Bia')).toEqual({ responder: 'Obrigada, vou falar com *Bia* para te ajudar.', alvo: { uids: ['bia'], setor: 'fiscal', nome: 'Bia' }, guardar: { avisoEm: AGORA + 1000, semCadastro: 'passou', assunto: GUIAS, setor: 'fiscal', quem: 'Bia' } });
-    expect(vota(escolhendo, SEM_PREFERENCIA)).toMatchObject({ responder: 'Obrigada, vou falar com a equipe para te ajudar.', alvo: { uids: [], setor: 'fiscal', nome: '' } });
+    expect(vota(escolhendo, 'Bia')).toEqual({ responder: 'Já chamei *Bia*, que está vindo falar com você.', alvo: { uids: ['bia'], setor: 'fiscal', nome: 'Bia' }, guardar: { avisoEm: AGORA + 1000, semCadastro: 'passou', assunto: GUIAS, setor: 'fiscal', quem: 'Bia' } });
+    expect(vota(escolhendo, SEM_PREFERENCIA)).toMatchObject({ responder: 'Já chamei a equipe, que está vindo falar com você.', alvo: { uids: [], setor: 'fiscal', nome: '' } });
     expect(passoSemCadastro(escolhendo, 'tanto faz', AGORA + 1000, EQUIPE)?.alvo).toEqual({ uids: [], setor: 'fiscal', nome: '' });
     // a enquete vale 3 dias, mais que a pergunta
     expect(vota(escolhendo, 'Bia', AGORA + PERGUNTA_VALE_MS * 2)?.alvo?.uids).toEqual(['bia']);
@@ -245,11 +245,13 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
     expect(new Set(FRASES_DO_AGRADECIMENTO).size).toBe(FRASES_DO_AGRADECIMENTO.length);
     for (const f of FRASES_DO_AGRADECIMENTO) { expect(f.split('{nome}')).toHaveLength(2); expect(f).not.toMatch(/setor|j[aá] avisei|te responde|:/i); }
     for (let i = 0; i < 1; i += 0.05) expect(agradecimento('Bia', vozDaSona(i, ['Obrigada! Então vamos falar de folha.']))).not.toMatch(/^Obrigada/);
-    expect(agradecimento('', vozDaSona(0.999))).toBe('Tudo certo, vou chamar a equipe para falar com você.');
+    expect(agradecimento('', vozDaSona(0.999))).toBe('Tá bom, chamei a equipe, e já vem falar com você.');
+    // com o escritório fechado, ninguém "está vindo"
+    for (let i = 0; i < 1; i += 0.1) expect(agradecimento('Bia', vozDaSona(i), Date.UTC(2026, 11, 24, 1))).toMatch(/\*Bia\*.*(abrir)/);
     expect(escolheuAPessoa(EQUIPE, 'dp', 'Sávio', AGORA).alvo?.uids).toEqual(['sav']);
   });
   it('o protocolo sai separado e sem o setor', () => {
-    expect(mensagemDoProtocolo('2026-000001', true)).toBe('📌 O número do seu protocolo é *2026-000001*.');
-    expect(mensagemDoProtocolo('2026-000001', false)).toBe('📌 O número do seu protocolo continua *2026-000001*.');
+    expect(mensagemDoProtocolo('2026-000001', true)).toBe('Se perguntarem o número do seu atendimento, é *2026-000001*.');
+    expect(mensagemDoProtocolo('2026-000001', false)).toBe('Se perguntarem o número do seu atendimento, continua sendo *2026-000001*.');
   });
 });

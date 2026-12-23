@@ -17,7 +17,7 @@
 import { pediuOMenu, type PessoaDaEquipe, type SetorQueResponde } from './whatsappParaAPessoa';
 import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar } from './whatsappComQuem';
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
-import { ehOkOuObrigado, ehSoCumprimento, saudacaoDoAtendimento } from './whatsappAtendimento';
+import { ehOkOuObrigado, ehSoCumprimento, foraDoHorario, saudacaoDoAtendimento } from './whatsappAtendimento';
 import { comecarODetalhe, documentosDitos, passoDoDetalhe, voltarNoDetalhe, type Detalhe, type PassoDoDetalhe } from './whatsappDocumento';
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
@@ -156,10 +156,11 @@ export function setorDeQuemNaoTemCadastro(texto: string): SetorQueResponde | nul
  * Com quem ele prefere falar (23/12/2026, o Vitor: "depois da pessoa selecionar a opção, você vai mandar outra enquete", "a pessoa vai
  * selecionar o colaborador daquele setor"): o setor inteiro pelo nome, sem dizer o setor, e a saída de quem não conhece ninguém.
  */
-export const PERGUNTA_DA_PESSOA = 'Com quem você prefere falar?';
-/** as outras formas de perguntar o mesmo (o Vitor, 23/12/2026: "gostaria de falar com alguém da sua preferência?") */
+export const PERGUNTA_DA_PESSOA = 'Quer que eu peça a quem para ver isso para você?';
+/** o Vitor, 23/12/2026: "quer falar com alguém em especial" parecia pular uma etapa; a pergunta continua o pedido que ele acabou de fazer */
 export const PERGUNTAS_DA_PESSOA: readonly string[] = [
-  PERGUNTA_DA_PESSOA, 'Gostaria de falar com alguém da sua preferência?', 'Tem alguém com quem você prefere falar?', 'Quer falar com alguém em especial?',
+  PERGUNTA_DA_PESSOA, 'Para quem eu peço para ver isso para você?', 'Quem você quer que eu chame para cuidar disso?', 'Quem você prefere que veja isso para você?',
+  'Me diz, quem eu chamo para te atender nisso?', 'Você prefere que eu passe isso para quem?',
 ];
 export const SEM_PREFERENCIA = 'Sem preferência';
 const nomesDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde): string[] =>
@@ -174,26 +175,30 @@ export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQ
 export const perguntaEmTexto = (e: EnqueteDoRobo): string => e.pergunta + '\n\n' + e.opcoes.map(o => '• ' + o.rotulo).join('\n');
 
 /**
- * O agradecimento depois da escolha ("Obrigada! Irei falar com ele(a) para te ajudar. Pode até inventar outras variantes"). Com o
- * nome no lugar do "ele(a)". Nenhuma promete que é a própria pessoa que escreve: com o Nadszap fechado, quem abre a conversa pode
- * ser o diretor do setor.
+ * Depois da escolha (23/12/2026, o Vitor: "fala que você chamou fulano, que ele já está vindo"). O nome entra sem "ele" nem "ela"; com o
+ * escritório fechado, quem vem é na volta, sem prometer "agora".
  */
 export const FRASES_DO_AGRADECIMENTO: readonly string[] = [
-  'Obrigada, vou falar com {nome} para te ajudar.',
-  'Perfeito, vou chamar {nome} para te ajudar. 😊',
-  'Combinado, vou falar com {nome} agora mesmo.',
-  'Certinho, vou passar o seu atendimento para {nome}.',
-  'Claro, vou falar com {nome} para cuidar disso com você.',
-  'Obrigada por me dizer, vou chamar {nome} para te ajudar.',
-  'Entendido, vou pedir ajuda para {nome}. 😊',
-  'Tá certo, vou falar com {nome} para te ajudar.',
-  'Maravilha, vou passar tudo para {nome}.',
-  'Tudo certo, vou chamar {nome} para falar com você.',
+  'Já chamei {nome}, que está vindo falar com você.',
+  'Prontinho, chamei {nome}, e já está vindo te atender. 😊',
+  'Obrigada, já chamei {nome}, é só um instante.',
+  'Combinado, chamei {nome} aqui, já está vindo.',
+  'Maravilha, já pedi para {nome} vir falar com você. 😊',
+  'Perfeito, {nome} já está vindo cuidar disso com você.',
+  'Certinho, já chamei {nome} para ver isso para você.',
+  'Tá bom, chamei {nome}, e já vem falar com você.',
 ];
-export const agradecimento = (nome: string, voz: Voz = vozDaSona()): string => dizer(voz, FRASES_DO_AGRADECIMENTO, { nome: nome ? '*' + nome + '*' : 'a equipe' });
-/** O protocolo, em mensagem separada, sem o setor. `novo` = falso: é o mesmo número de antes. */
+export const FRASES_DO_AGRADECIMENTO_DEPOIS: readonly string[] = [
+  'Já deixei o recado para {nome}, que fala com você assim que o escritório abrir.',
+  'Obrigada, agora o escritório está fechado, e {nome} te procura assim que abrir. 😊',
+  'Combinado, {nome} vai ver isso para você assim que o escritório abrir.',
+  'Prontinho, seu pedido já está com {nome}, que te responde quando o escritório abrir.',
+];
+export const agradecimento = (nome: string, voz: Voz = vozDaSona(), agora = 0): string =>
+  dizer(voz, agora && foraDoHorario(agora) ? FRASES_DO_AGRADECIMENTO_DEPOIS : FRASES_DO_AGRADECIMENTO, { nome: nome ? '*' + nome + '*' : 'a equipe' });
+/** O número, em mensagem separada, sem o setor ("fale que, se perguntar o atendimento, é o número"). `novo` = falso: é o mesmo de antes. */
 export const mensagemDoProtocolo = (protocolo: string, novo: boolean): string =>
-  '📌 O número do seu protocolo ' + (novo ? 'é' : 'continua') + ' *' + protocolo + '*.';
+  'Se perguntarem o número do seu atendimento, ' + (novo ? 'é' : 'continua sendo') + ' *' + protocolo + '*.';
 
 /** 'cumprimentou' = mandou o "tudo bem?" e espera a resposta, sem a enquete (23/12/2026) */
 type Etapa = 'cumprimentou' | 'perguntou' | 'detalhando' | 'escolhendo' | 'passou';
@@ -251,7 +256,7 @@ const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*
 /** Escolhida a pessoa (`nome` vazio = sem preferência: o setor inteiro). `antes` = a frase que já vai na frente. */
 export function escolheuAPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, nome: string, agora: number, { assunto = '', disse, detalhe, sorteio = 0, ditas }: { assunto?: string; disse?: string; detalhe?: Detalhe; sorteio?: number; ditas?: readonly string[] } = {}): PassoSemCadastro {
   const uids = nome ? equipe.filter(p => p.ativo !== false && p.departamento === setor && String(p.nome || '').trim() === nome).map(p => p.uid).slice(0, 1) : [];
-  return { responder: agradecimento(nome, vozDaSona(sorteio, ditas)), alvo: { uids, setor, nome }, guardar: { avisoEm: agora, semCadastro: 'passou', assunto, setor, quem: nome, disse, detalhe } };
+  return { responder: agradecimento(nome, vozDaSona(sorteio, ditas), agora), alvo: { uids, setor, nome }, guardar: { avisoEm: agora, semCadastro: 'passou', assunto, setor, quem: nome, disse, detalhe } };
 }
 /** O setor de uma pessoa só: o nome dela; senão ''. */
 export const unicaDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde): string => { const n = nomesDoSetor(equipe, setor); return n.length === 1 ? n[0]! : ''; };
@@ -379,7 +384,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (alvo && alvo.setor && !alvo.uids.length && !(escolhendo && alvo.setor === g.setor))
     return { responder: esperando || escolhendo ? dizer(voz, PODE, {}, true) : ola(agora), escolher: alvo.setor, alvo: null, guardar: guardar('escolhendo', { setor: alvo.setor, disse }) };
   if (alvo || esperando) {
-    const obrigada = agradecimento(alvo?.nome || '', voz);
+    const obrigada = agradecimento(alvo?.nome || '', voz, agora);
     return { ...(esperando || escolhendo ? { responder: obrigada } : { responder: ola(agora), depois: obrigada }), alvo, guardar: passou };
   }
   // o primeiro contato: só o "tudo bem?", e espera. O que ele já escreveu vai junto para quem atender

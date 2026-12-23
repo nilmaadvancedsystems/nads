@@ -277,6 +277,65 @@ function feriadosPertoPorExtenso(dia) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappJeitoDaSona.ts
+const MENSAGENS_SEM_REPETIR = 4;
+const FAMILIAS = [
+	[/\bcert(o|a|inho|inha|eza)\b/, 3],
+	[/\bperfeito\b/, 3],
+	[/\bcombinado\b/, 3],
+	[/\bclaro\b/, 3],
+	[/\bentend(i|ido)\b/, 3],
+	[/\botimo\b/, 3],
+	[/\bmaravilha\b/, 3],
+	[/\bpront(o|inho)\b/, 3],
+	[/\bobrigada\b/, 3],
+	[/\banot(ei|ado)\b/, 3],
+	[/\b(tudo|ta) bem\b|\bta bom\b/, 3],
+	[/\bque bom\b/, 3],
+	[/\bpode deixar\b/, 3],
+	[/\bsem problema\b/, 3],
+	[/\bdesculpa\b/, 3],
+	[/\bcom prazer\b/, 3],
+	[/\bentao\b/, 2],
+	[/\bajud(ar|a|o)\b/, 2],
+	[/😊/u, 1]
+];
+const semAcento = (f) => f.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function repeticao(f, ditas) {
+	const nova = semAcento(f), antes = ditas.slice(-4).map(semAcento);
+	return (antes.includes(nova) ? 5 : 0) + FAMILIAS.reduce((s, [r, peso]) => s + (r.test(nova) && antes.some((a) => r.test(a)) ? peso : 0), 0);
+}
+const vozDaSona = (sorteio = 0, ditas = []) => ({
+	sorteio: Math.min(.999999, Math.max(0, sorteio)),
+	vez: 0,
+	ditas: [...ditas]
+});
+function dizer(voz, frases, trocas = {}, naOrdem = false) {
+	const prontas = frases.map((f) => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] ?? ""));
+	const pesos = prontas.map((f) => repeticao(f, voz.ditas)), menor = Math.min(...pesos);
+	const servem = prontas.filter((_, i) => pesos[i] === menor);
+	const s = naOrdem ? 0 : voz.sorteio * (1 + 10 * voz.vez) % 1;
+	if (!naOrdem) voz.vez++;
+	const f = servem[Math.floor(s * servem.length)];
+	voz.ditas.push(f);
+	return f;
+}
+const ultimasDitas = (antes, novas) => [...antes || [], ...novas.filter((x) => !!x)].slice(-4);
+function errosDaFrase(f) {
+	return [
+		[/:/, "dois-pontos"],
+		[/["“”']/, "aspas"],
+		[/!/, "exclamação (prefira vírgula e ponto)"],
+		[/\b(setor|departamento|cadastro|sistema)\b/i, "palavra de sistema"],
+		[/\bobrigado\b/i, "a Sona é ela (obrigada)"],
+		[/j[aá] avisei|te responde por aqui/i, "\"já avisei a equipe\""],
+		[/responda? menu|digite/i, "comando de robô"],
+		[/[{}]|undefined/, "faltou preencher"]
+	].filter(([r]) => r.test(f)).map(([, e]) => e).join(", ");
+}
+const JEITO_QUE_O_VITOR_ENSINOU = ["- Não repita a mesma palavra de confirmação (\"Certinho\", \"Perfeito\", \"Combinado\", \"Claro\", \"Obrigada\") nem a mesma frase em 4 mensagens seguidas: olhe a CONVERSA e varie.", "- No texto corrido, prefira vírgula e ponto final. Evite exclamação, aspas e dois-pontos."];
+
+//#endregion
 //#region packages/core/src/robos/whatsappProtocolo.ts
 const SETORES_DO_ATENDIMENTO = [
 	"fiscal",
@@ -807,7 +866,22 @@ function resumoDosAtendimentos(lista, desde) {
 		comentarios: doPeriodo.filter((p) => p.avaliacao > 0 || p.comentario).sort((a, b) => (b.encerradoEm || b.abertoEm).localeCompare(a.encerradoEm || a.abertoEm))
 	};
 }
-const textoDoAceito = (protocolo, setor, nome) => "✅ *" + (nomeCurto(nome) || "A equipe") + "*, do *" + NOME_DO_SETOR[setor] + "*, já está com o seu atendimento *nº " + protocolo + "*. Pode falar por aqui.";
+const FRASES_DO_ACEITE = [
+	"{nome} entrou no chat, foi um prazer conversar com você, até a próxima. 😢",
+	"{nome} chegou para te atender, adorei conversar com você, até mais. 😢",
+	"Prontinho, {nome} está aqui com você, já vou indo, foi um prazer. 😢",
+	"{nome} já está no chat, vou sentir saudade, até a próxima. 😢",
+	"Agora você fica com {nome}, gostei muito de falar com você, até logo. 😢",
+	"{nome} entrou na conversa, eu me despeço por aqui, foi muito bom falar com você. 😢",
+	"Deixo você com {nome}, foi uma alegria te atender, até a próxima. 😢",
+	"{nome} chegou, minha parte termina aqui, obrigada pela conversa e até breve. 😢"
+];
+const FRASES_DE_QUEM_CHEGOU = [
+	"{nome} entrou no chat para falar com você.",
+	"{nome} chegou para te atender.",
+	"{nome} já está no chat com você."
+];
+const textoDoAceito = (nome, voz = vozDaSona(), conversou = true) => dizer(voz, conversou ? FRASES_DO_ACEITE : FRASES_DE_QUEM_CHEGOU, { nome: "*" + (nomeCurto(nome) || "A equipe") + "*" });
 const comPonto = (t) => /[.!?…)]$/.test(t) ? t : t + ".";
 function textoDoEncerrado(protocolo, motivo, resultado = "concluido", semConcluir) {
 	const m = MOTIVOS_SEM_CONCLUIR.find((x) => x.valor === semConcluir?.porQue);
@@ -1011,65 +1085,6 @@ function chipsCom(antes, chip) {
 	const novo = soDigitos(chip);
 	return [...new Set(novo ? [...lista, novo] : lista)];
 }
-
-//#endregion
-//#region packages/core/src/robos/whatsappJeitoDaSona.ts
-const MENSAGENS_SEM_REPETIR = 4;
-const FAMILIAS = [
-	[/\bcert(o|a|inho|inha|eza)\b/, 3],
-	[/\bperfeito\b/, 3],
-	[/\bcombinado\b/, 3],
-	[/\bclaro\b/, 3],
-	[/\bentend(i|ido)\b/, 3],
-	[/\botimo\b/, 3],
-	[/\bmaravilha\b/, 3],
-	[/\bpront(o|inho)\b/, 3],
-	[/\bobrigada\b/, 3],
-	[/\banot(ei|ado)\b/, 3],
-	[/\b(tudo|ta) bem\b|\bta bom\b/, 3],
-	[/\bque bom\b/, 3],
-	[/\bpode deixar\b/, 3],
-	[/\bsem problema\b/, 3],
-	[/\bdesculpa\b/, 3],
-	[/\bcom prazer\b/, 3],
-	[/\bentao\b/, 2],
-	[/\bajud(ar|a|o)\b/, 2],
-	[/😊/u, 1]
-];
-const semAcento = (f) => f.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-function repeticao(f, ditas) {
-	const nova = semAcento(f), antes = ditas.slice(-4).map(semAcento);
-	return (antes.includes(nova) ? 5 : 0) + FAMILIAS.reduce((s, [r, peso]) => s + (r.test(nova) && antes.some((a) => r.test(a)) ? peso : 0), 0);
-}
-const vozDaSona = (sorteio = 0, ditas = []) => ({
-	sorteio: Math.min(.999999, Math.max(0, sorteio)),
-	vez: 0,
-	ditas: [...ditas]
-});
-function dizer(voz, frases, trocas = {}, naOrdem = false) {
-	const prontas = frases.map((f) => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] ?? ""));
-	const pesos = prontas.map((f) => repeticao(f, voz.ditas)), menor = Math.min(...pesos);
-	const servem = prontas.filter((_, i) => pesos[i] === menor);
-	const s = naOrdem ? 0 : voz.sorteio * (1 + 10 * voz.vez) % 1;
-	if (!naOrdem) voz.vez++;
-	const f = servem[Math.floor(s * servem.length)];
-	voz.ditas.push(f);
-	return f;
-}
-const ultimasDitas = (antes, novas) => [...antes || [], ...novas.filter((x) => !!x)].slice(-4);
-function errosDaFrase(f) {
-	return [
-		[/:/, "dois-pontos"],
-		[/["“”']/, "aspas"],
-		[/!/, "exclamação (prefira vírgula e ponto)"],
-		[/\b(setor|departamento|cadastro|sistema)\b/i, "palavra de sistema"],
-		[/\bobrigado\b/i, "a Sona é ela (obrigada)"],
-		[/j[aá] avisei|te responde por aqui/i, "\"já avisei a equipe\""],
-		[/responda? menu|digite/i, "comando de robô"],
-		[/[{}]|undefined/, "faltou preencher"]
-	].filter(([r]) => r.test(f)).map(([, e]) => e).join(", ");
-}
-const JEITO_QUE_O_VITOR_ENSINOU = ["- Não repita a mesma palavra de confirmação (\"Certinho\", \"Perfeito\", \"Combinado\", \"Claro\", \"Obrigada\") nem a mesma frase em 4 mensagens seguidas: olhe a CONVERSA e varie.", "- No texto corrido, prefira vírgula e ponto final. Evite exclamação, aspas e dois-pontos."];
 
 //#endregion
 //#region packages/core/src/empresas/legislacaoDp.ts
@@ -5705,12 +5720,14 @@ function setorDeQuemNaoTemCadastro(texto) {
 	const achou = DO_DIA_A_DIA.filter(([, r]) => r.test(limpo)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
-const PERGUNTA_DA_PESSOA = "Com quem você prefere falar?";
+const PERGUNTA_DA_PESSOA = "Quer que eu peça a quem para ver isso para você?";
 const PERGUNTAS_DA_PESSOA = [
 	PERGUNTA_DA_PESSOA,
-	"Gostaria de falar com alguém da sua preferência?",
-	"Tem alguém com quem você prefere falar?",
-	"Quer falar com alguém em especial?"
+	"Para quem eu peço para ver isso para você?",
+	"Quem você quer que eu chame para cuidar disso?",
+	"Quem você prefere que veja isso para você?",
+	"Me diz, quem eu chamo para te atender nisso?",
+	"Você prefere que eu passe isso para quem?"
 ];
 const SEM_PREFERENCIA = "Sem preferência";
 const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 2);
@@ -5731,19 +5748,23 @@ function enqueteDaPessoa(equipe, setor, sorteio = 0) {
 }
 const perguntaEmTexto = (e) => e.pergunta + "\n\n" + e.opcoes.map((o) => "• " + o.rotulo).join("\n");
 const FRASES_DO_AGRADECIMENTO = [
-	"Obrigada, vou falar com {nome} para te ajudar.",
-	"Perfeito, vou chamar {nome} para te ajudar. 😊",
-	"Combinado, vou falar com {nome} agora mesmo.",
-	"Certinho, vou passar o seu atendimento para {nome}.",
-	"Claro, vou falar com {nome} para cuidar disso com você.",
-	"Obrigada por me dizer, vou chamar {nome} para te ajudar.",
-	"Entendido, vou pedir ajuda para {nome}. 😊",
-	"Tá certo, vou falar com {nome} para te ajudar.",
-	"Maravilha, vou passar tudo para {nome}.",
-	"Tudo certo, vou chamar {nome} para falar com você."
+	"Já chamei {nome}, que está vindo falar com você.",
+	"Prontinho, chamei {nome}, e já está vindo te atender. 😊",
+	"Obrigada, já chamei {nome}, é só um instante.",
+	"Combinado, chamei {nome} aqui, já está vindo.",
+	"Maravilha, já pedi para {nome} vir falar com você. 😊",
+	"Perfeito, {nome} já está vindo cuidar disso com você.",
+	"Certinho, já chamei {nome} para ver isso para você.",
+	"Tá bom, chamei {nome}, e já vem falar com você."
 ];
-const agradecimento = (nome, voz = vozDaSona()) => dizer(voz, FRASES_DO_AGRADECIMENTO, { nome: nome ? "*" + nome + "*" : "a equipe" });
-const mensagemDoProtocolo = (protocolo, novo) => "📌 O número do seu protocolo " + (novo ? "é" : "continua") + " *" + protocolo + "*.";
+const FRASES_DO_AGRADECIMENTO_DEPOIS = [
+	"Já deixei o recado para {nome}, que fala com você assim que o escritório abrir.",
+	"Obrigada, agora o escritório está fechado, e {nome} te procura assim que abrir. 😊",
+	"Combinado, {nome} vai ver isso para você assim que o escritório abrir.",
+	"Prontinho, seu pedido já está com {nome}, que te responde quando o escritório abrir."
+];
+const agradecimento = (nome, voz = vozDaSona(), agora = 0) => dizer(voz, agora && foraDoHorario(agora) ? FRASES_DO_AGRADECIMENTO_DEPOIS : FRASES_DO_AGRADECIMENTO, { nome: nome ? "*" + nome + "*" : "a equipe" });
+const mensagemDoProtocolo = (protocolo, novo) => "Se perguntarem o número do seu atendimento, " + (novo ? "é" : "continua sendo") + " *" + protocolo + "*.";
 const semResposta = (g) => !g.pessoa || g.pessoa.em === g.avisoEm;
 const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && semResposta(g);
 const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
@@ -5753,7 +5774,7 @@ const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*
 function escolheuAPessoa(equipe, setor, nome, agora, { assunto = "", disse, detalhe, sorteio = 0, ditas } = {}) {
 	const uids = nome ? equipe.filter((p) => p.ativo !== false && p.departamento === setor && String(p.nome || "").trim() === nome).map((p) => p.uid).slice(0, 1) : [];
 	return {
-		responder: agradecimento(nome, vozDaSona(sorteio, ditas)),
+		responder: agradecimento(nome, vozDaSona(sorteio, ditas), agora),
 		alvo: {
 			uids,
 			setor,
@@ -6042,7 +6063,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		})
 	};
 	if (alvo || esperando) {
-		const obrigada = agradecimento(alvo?.nome || "", voz);
+		const obrigada = agradecimento(alvo?.nome || "", voz, agora);
 		return {
 			...esperando || escolhendo ? { responder: obrigada } : {
 				responder: ola(agora),
@@ -10887,7 +10908,10 @@ exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.FRASES_DA_EMOCAO = FRASES_DA_EMOCAO;
+exports.FRASES_DE_QUEM_CHEGOU = FRASES_DE_QUEM_CHEGOU;
+exports.FRASES_DO_ACEITE = FRASES_DO_ACEITE;
 exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
+exports.FRASES_DO_AGRADECIMENTO_DEPOIS = FRASES_DO_AGRADECIMENTO_DEPOIS;
 exports.FRASES_DO_ATENDENTE = FRASES_DO_ATENDENTE;
 exports.FRASES_DO_ATENDENTE_DEPOIS = FRASES_DO_ATENDENTE_DEPOIS;
 exports.FRASES_DO_BEM = FRASES_DO_BEM;

@@ -1898,7 +1898,10 @@ async function mudarOAtendimento(p, c) {
     await mudarConversa(id, x => Object.assign({ atendimento: W.atendimentoAceito(a, { uid, nome: por }, agora), pessoas: W.pessoasDaConversa(x.pessoas, [uid]) }, W.espera([uid])));
     await tarefaDoProtocolo(a.protocolo, { uid, por });
     const pode = chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
-    if (pode) await emOrdem(() => enviar(c.numero, { text: W.textoDoAceito(a.protocolo, a.setor, por) }, true));
+    // a Sona só se despede se foi ela que conversou, e uma vez: na transferência, quem chega depois é só apresentado
+    const conversou = !(a.passos || []).some(x => x.tipo === 'aceito') && (c.mensagens || []).some(m => m.de === 'robo' && agora - new Date(m.em) < W.PERGUNTA_VALE_MS);
+    const antes = lerAtendimento(c.numero);
+    if (pode) await emOrdem(() => enviar(c.numero, { text: W.textoDoAceito(por, W.vozDaSona(Math.random(), antes && antes.ditas), conversou) }, true));
     st.log('whatsapp: protocolo ' + a.protocolo + ' aceito por ' + por);
     return;
   }

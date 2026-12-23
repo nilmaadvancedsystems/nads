@@ -7,6 +7,7 @@
 // Só a lógica: robo/whatsapp.js grava (o contador numa transação, o atendimento no documento da conversa).
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import { expedienteDoDia } from './whatsappExpediente';
+import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 
 export const SETORES_DO_ATENDIMENTO: readonly SetorQueResponde[] = ['fiscal', 'contabil', 'dp'];
 export const NOME_DO_SETOR: Record<SetorQueResponde, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
@@ -611,9 +612,23 @@ export function resumoDosAtendimentos(lista: readonly ProtocoloNoHistorico[], de
   };
 }
 
-/** O cliente avisado de que a pessoa aceitou o atendimento. */
-export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
-  '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';
+/**
+ * O aceite (23/12/2026, o Vitor: "Vitor entrou no chat, foi um prazer conversar com você, até a próxima, e uma carinha triste"): a Sona
+ * apresenta quem chegou e se despede. `conversou` = falso: ela não tinha falado com o cliente (a equipe começou), então só apresenta.
+ */
+export const FRASES_DO_ACEITE: readonly string[] = [
+  '{nome} entrou no chat, foi um prazer conversar com você, até a próxima. 😢',
+  '{nome} chegou para te atender, adorei conversar com você, até mais. 😢',
+  'Prontinho, {nome} está aqui com você, já vou indo, foi um prazer. 😢',
+  '{nome} já está no chat, vou sentir saudade, até a próxima. 😢',
+  'Agora você fica com {nome}, gostei muito de falar com você, até logo. 😢',
+  '{nome} entrou na conversa, eu me despeço por aqui, foi muito bom falar com você. 😢',
+  'Deixo você com {nome}, foi uma alegria te atender, até a próxima. 😢',
+  '{nome} chegou, minha parte termina aqui, obrigada pela conversa e até breve. 😢',
+];
+export const FRASES_DE_QUEM_CHEGOU: readonly string[] = ['{nome} entrou no chat para falar com você.', '{nome} chegou para te atender.', '{nome} já está no chat com você.'];
+export const textoDoAceito = (nome: string, voz: Voz = vozDaSona(), conversou = true): string =>
+  dizer(voz, conversou ? FRASES_DO_ACEITE : FRASES_DE_QUEM_CHEGOU, { nome: '*' + (nomeCurto(nome) || 'A equipe') + '*' });
 
 /** "a explicação" → "a explicação." (com o ponto final, se faltar) */
 const comPonto = (t: string) => (/[.!?…)]$/.test(t) ? t : t + '.');

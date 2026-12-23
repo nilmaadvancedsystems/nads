@@ -32,7 +32,7 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 22/12/2026 | Nunca dizer que o numero nao tem cadastro, nunca falar setor | pergunta so o assunto |
 | 22/12/2026 | Repetir com gentileza o que o cliente escolheu (as 17 frases dele) | "Certinho! Vamos falar de balancete." |
 | 23/12/2026 | Primeira mensagem sempre igual, sem variacao | "Bom dia, tudo bem?" |
-| 23/12/2026 | Nada de "Ja avisei a equipe, que te responde por aqui" | "Obrigada, vou falar com Fabiana para te ajudar." |
+| 23/12/2026 | Nada de "Ja avisei a equipe, que te responde por aqui" | "Ja chamei Fabiana, que esta vindo falar com voce." |
 | 23/12/2026 | O protocolo vai em mensagem separada, por ultimo | |
 | 23/12/2026 | Sem dois-pontos, sem aspas, quase so virgula e ponto final | "Anotei aqui, obrigada." |
 | 23/12/2026 | Tom de ajuda quando ele conta para que precisa | "Pode deixar, vou te ajudar com isso." |
@@ -43,6 +43,9 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | Se ele perguntar de volta, responder a ele, com 10 variacoes | "Tudo bem também, obrigada. 😊" |
 | 23/12/2026 | "digitando..." em toda mensagem escrita, nunca na enquete | |
 | 23/12/2026 | Toda enquete depois da primeira tem "Selecionei errado 😢": acolher e devolver a pergunta de antes, com outras palavras | "Imagina, acontece com todo mundo. 😊" e "Qual dessas opcoes voce queria?" |
+| 23/12/2026 | A pergunta da pessoa continua o pedido, nao parece outra etapa | "Quer que eu peca a quem para ver isso para voce?" (nunca "quer falar com alguem em especial") |
+| 23/12/2026 | Depois da escolha: ja chamou, ja esta vindo; em outra mensagem, o numero do atendimento | "Ja chamei Vitor, que esta vindo falar com voce." e "Se perguntarem o numero do seu atendimento, e 2026-000032." |
+| 23/12/2026 | O colaborador aceitou: a Sona apresenta e se despede com a carinha triste, uma vez so | "Vitor entrou no chat, foi um prazer conversar com voce, ate a proxima. 😢" |
 | 23/12/2026 | Perceber a emocao a cada mensagem: xingou, esta com raiva, reclamou ou fez comentario negativo, reconhecer com gentileza e passar a um atendente na hora, sem enquete e sem rebater (whatsappEmocao.ts) | "Eu entendo a sua irritacao, e sinto muito por isso." e "Vou chamar uma pessoa da equipe agora para falar com voce." |
 
 Frase nova: feminina, natural, com varias opcoes que comecem com palavras diferentes, para sempre haver uma que nao repete.

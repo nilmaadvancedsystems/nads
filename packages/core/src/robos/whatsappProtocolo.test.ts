@@ -1,3 +1,4 @@
+import { errosDaFrase } from './whatsappJeitoDaSona';
 import { describe, expect, it } from 'vitest';
 import { conversaComMensagem, lerConversa } from './whatsappAtendimento';
 import { comNomeDaPessoa } from './whatsappParaAPessoa';
@@ -105,7 +106,11 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     const passado = P.atendimentoEncaminhado(aceito, 'fiscal', ['u2'], agora, 'Bruno');
     expect(passado.aceitoPor).toBeUndefined();
     expect(P.pedidoNaTela(passado, 'u2')).toBe(true);
-    expect(P.textoDoAceito('2026-000001', 'contabil', 'Felipe Souza')).toBe('✅ *Felipe*, do *Contábil*, já está com o seu atendimento *nº 2026-000001*. Pode falar por aqui.');
+    // a Sona apresenta quem chegou e se despede (23/12/2026); quem ela não atendeu recebe só a apresentação
+    expect(P.textoDoAceito('Felipe Souza')).toBe('*Felipe* entrou no chat, foi um prazer conversar com você, até a próxima. 😢');
+    expect(P.textoDoAceito('Felipe Souza', undefined, false)).toBe('*Felipe* entrou no chat para falar com você.');
+    for (const f of [...P.FRASES_DO_ACEITE, ...P.FRASES_DE_QUEM_CHEGOU]) { expect(f.split('{nome}')).toHaveLength(2); expect([f, errosDaFrase(f.replace('{nome}', 'x'))]).toEqual([f, '']); }
+    expect(P.FRASES_DO_ACEITE.every(f => f.endsWith('😢'))).toBe(true);
   });
 
   it('a assinatura da resposta leva o setor do atendimento aberto', () => {
