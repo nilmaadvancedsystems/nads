@@ -15,6 +15,8 @@ export function useStatus(uid: string, ligado = true) {
   const [salvando, setSalvando] = useState(false);
   const doc = repo.status()[uid];
   const lido = usuarios.lerStatus(doc);
+  // o marcado ou, das 11h às 13h, o Almoço que entra sozinho
+  const vale = usuarios.deAgora(doc, agora);
   const pessoa = repo.equipe().lista.find(p => p.uid === uid);
 
   async function gravar(novo: usuarios.DocStatus, ok: string): Promise<boolean> {
@@ -32,18 +34,18 @@ export function useStatus(uid: string, ligado = true) {
     uid, salvando, emVigor, marcada,
     status: usuarios.statusDaPessoa(doc, agora),
     /** a hora em que o de agora acaba ('HH:MM' deste computador), para o campo */
-    ate: lido.agora && Date.parse(lido.agora.ate) > agora ? new Date(lido.agora.ate).toTimeString().slice(0, 5) : '',
+    ate: vale ? new Date(vale.ate).toTimeString().slice(0, 5) : '',
     colegas: outros.filter(p => !!pessoa?.departamento && p.departamento === pessoa.departamento),
     demais: outros.filter(p => !pessoa?.departamento || p.departamento !== pessoa.departamento),
     nomeDe: (u: string) => repo.equipe().lista.find(p => p.uid === u)?.nome || '',
     disponivel: () => gravar(usuarios.disponivelDeNovo(doc, Date.now()), 'Status: Disponível.'),
-    comecar: (tipo: usuarios.StatusDeAgora) => gravar({ agora: { tipo, ate: new Date(Date.now() + usuarios.DURACAO_PADRAO_MS).toISOString() }, ausencia: marcada }, 'Status: ' + usuarios.ROTULO_DO_STATUS[tipo] + '.'),
+    comecar: (tipo: usuarios.StatusDeAgora) => gravar({ agora: { tipo, ate: (tipo === 'almoco' && usuarios.fimDoAlmoco(Date.now())) || new Date(Date.now() + usuarios.DURACAO_PADRAO_MS).toISOString() }, ausencia: marcada }, 'Status: ' + usuarios.ROTULO_DO_STATUS[tipo] + '.'),
     mudarHora(hhmm: string) {
-      if (!lido.agora || !/^\d\d:\d\d$/.test(hhmm)) return;
+      if (!vale || !/^\d\d:\d\d$/.test(hhmm)) return;
       const d = new Date();
       d.setHours(Number(hhmm.slice(0, 2)), Number(hhmm.slice(3)), 0, 0);
       if (d.getTime() <= Date.now()) { toast('Escolha uma hora depois de agora.'); return; }
-      void gravar({ agora: { ...lido.agora, ate: d.toISOString() }, ausencia: marcada }, 'Volta às ' + hhmm + '.');
+      void gravar({ agora: { ...vale, ate: d.toISOString() }, ausencia: marcada }, 'Volta às ' + hhmm + '.');
     },
     marcarAusencia: (a: usuarios.Ausencia) => gravar({ agora: lido.agora, ausencia: a }, 'Status salvo: ' + usuarios.ROTULO_DO_STATUS[a.tipo] + '.'),
     tirarAusencia: () => gravar({ agora: lido.agora, ausencia: null }, 'Ausência retirada.'),

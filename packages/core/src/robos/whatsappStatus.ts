@@ -2,7 +2,7 @@
 // férias, de folga ou afastado sai da frente, e a conversa vai para quem cobre (ou o setor); quem está em reunião ou no almoço
 // continua com a conversa, e o cliente fica sabendo que a resposta demora um pouco. O cliente nunca lê "afastado": o motivo é da
 // pessoa. Só a lógica: robo/whatsapp.js escuta nadsStatus e manda.
-import { ausenciaDe, diaCurto, horaCurtaDe, lerStatus, type Ausencia, type DocStatusGravado } from '../usuarios/regras/status';
+import { ausenciaDe, deAgora, diaCurto, horaCurtaDe, type Ausencia, type DocStatusGravado } from '../usuarios/regras/status';
 import { setorDaPessoa } from './whatsappPedidoDePessoa';
 import { NOME_DO_SETOR } from './whatsappProtocolo';
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
@@ -56,7 +56,7 @@ function fraseDaAusencia(nome: string, a: Ausencia): string {
  * O que dizer ao cliente (null = nada). `pedidos`: quem ele chamou ou quem cuida dele, antes da troca; `finais`: quem ficou. O
  * setor inteiro (mais de 2) não tem aviso: o cliente não chamou ninguém em especial.
  */
-export function avisoDoStatus(d: { equipe: readonly PessoaDaEquipe[]; pedidos: readonly string[]; finais: readonly string[]; setor?: SetorQueResponde | null; status: StatusDaEquipe; agora: number }): AvisoDoStatus | null {
+export function avisoDoStatus(d: { equipe: readonly PessoaDaEquipe[]; pedidos: readonly string[]; finais: readonly string[]; setor?: SetorQueResponde | null; status: StatusDaEquipe; agora: number; /** o Almoço das 11h às 13h sem marcar */ almocoSozinho?: boolean }): AvisoDoStatus | null {
   if (!d.pedidos.length || d.pedidos.length > 2) return null;
   const nome = (uid: string) => String(d.equipe.find(p => p.uid === uid)?.nome || '');
   // com um dos dois no escritório, o cliente já tem quem responda
@@ -74,16 +74,16 @@ export function avisoDoStatus(d: { equipe: readonly PessoaDaEquipe[]; pedidos: r
   }
   // em reunião ou no almoço: só quando a conversa é de uma pessoa só
   const uid = d.finais.length === 1 ? d.finais[0]! : '';
-  const t = uid && d.pedidos.includes(uid) ? lerStatus(d.status[uid]).agora : null;
-  if (!t || !nome(uid) || Date.parse(t.ate) <= d.agora) return null;
+  const t = uid && d.pedidos.includes(uid) ? deAgora(d.status[uid], d.agora, d.almocoSozinho) : null;
+  if (!t || !nome(uid)) return null;
   const curto = '*' + nome(uid) + '* está ' + (t.tipo === 'almoco' ? 'no almoço' : 'em reunião') + ' agora e deve voltar às ' + horaCurtaDe(t.ate) + '.';
   return { chave: [uid, t.tipo, t.ate].join('|'), curto, completo: curto + ' Sua mensagem já ficou aqui, e a resposta vem assim que der.' };
 }
 
 const palavras = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 2);
 /** Para a IA: o status de quem o cliente citou pelo nome ("a Ana volta quando?"); só dos citados, nunca a lista da equipe. */
-export function statusDosCitados(texto: string, equipe: readonly PessoaDaEquipe[], status: StatusDaEquipe, agora: number): string[] {
+export function statusDosCitados(texto: string, equipe: readonly PessoaDaEquipe[], status: StatusDaEquipe, agora: number, almocoSozinho = true): string[] {
   const ditas = new Set(palavras(texto));
   return equipe.filter(p => ativa(p) && ditas.has(palavras(p.nome)[0] || '')).slice(0, 3)
-    .map(p => avisoDoStatus({ equipe, pedidos: [p.uid], finais: [p.uid], status, agora })?.curto.replace(/\*/g, '') || '').filter(Boolean);
+    .map(p => avisoDoStatus({ equipe, pedidos: [p.uid], finais: [p.uid], status, agora, almocoSozinho })?.curto.replace(/\*/g, '') || '').filter(Boolean);
 }

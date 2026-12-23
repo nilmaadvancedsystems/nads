@@ -188,7 +188,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
           if (a.acao === 'devolver') return { ...c, atendimento: r.atendimentoDevolvido(at, a.motivo, por, uidDe(por), new Date()) || at };
           return a.acao === 'encerrar'
             ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe', a.resultado === 'nao-concluido' ? { resultado: 'nao-concluido', porQue: a.porQue, explicacao: a.explicacao, motivoDaEquipe: a.motivo } : undefined) }
-            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você', { nota: a.nota, porUid: uidDe(por), ...(a.pessoa ? { dono: { uid: a.pessoa, nome: '' } } : {}) }) };
+            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você', { nota: a.nota, porUid: uidDe(por), ...(a.pessoa && a.setor !== at.setor ? { dono: { uid: a.pessoa, nome: '' } } : {}) }) };
         }
         const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };

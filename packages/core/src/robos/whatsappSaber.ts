@@ -273,7 +273,7 @@ export const SABER_INICIAL: readonly ItemDoSaber[] = [
   R('area-do-cliente', '', 'área do cliente, site do escritório, senha, acessar documentos, login',
     'Na Área do Cliente ficam as guias, as certidões, os documentos e os boletos da empresa. Se não tem acesso ou esqueceu a senha, peça por aqui que a equipe ajuda.'),
   R('fim-de-ano', '', 'fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano',
-    'No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. Nos dias 24 e 31 de dezembro o atendimento vai até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente.'),
+    'No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. No dia 24 de dezembro o atendimento vai até as 11h, no dia 31 até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente.'),
   R('endereco-e-horario', '', 'endereço do escritório, onde fica o escritório, localização, horário de atendimento, que horas abre, que horas fecha',
     'O escritório atende de segunda a quinta, das 7h30 às 18h, e na sexta, das 7h30 às 17h30. Não abre em fim de semana nem feriado. O endereço: confirmar com a equipe.'),
   // o DP: só o processo do escritório (o que mandar, com quem falar); a lei está na Legislação do DP, que já vai junto

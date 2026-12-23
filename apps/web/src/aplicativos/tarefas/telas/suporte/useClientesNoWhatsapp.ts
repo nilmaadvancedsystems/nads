@@ -433,7 +433,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const agoraMs = Date.now();
   const semResposta = (c: robos.ConversaNaTela) => !!robos.esperaDe(c, agoraMs);
   const doSetor = (c: robos.ConversaNaTela, setor: string) => c.atendimento?.status === 'aberto' && c.atendimento.setor === setor;
-  const pedidos = todas.filter(c => paraMim(c) && !((adiados[c.id + '|' + c.atendimento?.protocolo] || 0) > agoraMs));
+  const pedidos = todas.filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
     /** o setor e quem cuida do protocolo aberto ("Contábil · Felipe"), para o selo na lista */
     setor: c.atendimento?.status === 'aberto' ? robos.nomeDoAtendimento(c.atendimento, nomeDe) : '',
@@ -491,7 +491,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       // o "Agora não" volta em 15 min: conta como novo de quando voltou
       pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
         const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;
-        const em = Math.max(adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
+        const em = Math.max((adiados[chave] || 0) > agoraMs ? 0 : adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
         return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, pedido: true, titulo: 'Novo atendimento: ' + tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa, a.pedido), partes: partesDoAviso(c, prefs.previa, a.pedido), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em };
       }) : [],
     },
@@ -571,7 +571,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     /** quem pode receber a transferência: a equipe ativa, com o setor */
     equipe,
     /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); sem a pessoa, a fila do setor */
-    transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para o ' + robos.NOME_DO_SETOR[setor] + '…')).catch(naoConsegui('transferir')); },
+    transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'todos do ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('transferir')); },
     /** 22/12/2026: redirecionar sem protocolo, para a pessoa ou para o setor inteiro; nada vai ao cliente */
     redirecionar: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'redirecionar', setor, ...(pessoa ? { pessoa } : {}), ...(nota.trim() ? { nota: nota.trim() } : {}) }, nome).then(avisarDaAcao('A passagem da conversa', 'Passando a conversa para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'o ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('redirecionar')); },
     /** os pedidos de atendimento na tela desta pessoa (o cartão com Aceitar), do mais novo ao mais velho */
@@ -593,7 +593,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     adiarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id), agora = Date.now();
       if (!c?.atendimento) return;
-      setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + 15 * 60000]]));
+      setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + robos.ADIA_O_PEDIDO_MS]]));
     },
     /** `semConcluir` (21/12/2026): o "não deu para concluir", com o motivo escolhido e a explicação, que o cliente recebe; sem ele, concluído */
     /** o Devolver (21/12/2026): volta para quem transferiu, com o motivo */
@@ -626,6 +626,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         quem: aberta.atendimento.responsaveis.map(nomeDe).filter(Boolean), desde: dia(aberta.atendimento.abertoEm),
         /** quem aceitou ('' = ninguém ainda) e se o Aceitar é desta pessoa */
         aceitoPor: aberta.atendimento.aceitoPor?.nome || '', paraMim: paraMim(aberta),
+        /** 23/12/2026: quem cuida sozinho não aparece no repassar do próprio setor */
+        cuidaSozinho: robos.quemCuidaSozinho(aberta.atendimento),
         /** 21/12/2026: o que o cliente quer (a lista da IA ou o motivo do robô), para quem vai assumir */
         pedido: aberta.atendimento.pedido || [],
         /** as palavras do cliente que abriram (21/12/2026, "mais específico") */

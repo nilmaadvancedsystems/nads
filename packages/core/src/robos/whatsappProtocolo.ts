@@ -72,9 +72,9 @@ export interface PassoDoProtocolo {
   em: string;
   /**
    * 21/12/2026: 'devolvido' (o Devolver, ou o prazo de aceite vencido) e 'cobrado' (30 min de expediente sem ninguém aceitar:
-   * o responsável do setor foi avisado)
+   * o responsável do setor foi avisado). 23/12/2026: 'chamado' (o cliente esperando, a Sona chamou de novo quem ainda não aceitou)
    */
-  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado' | 'devolvido' | 'cobrado';
+  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado' | 'devolvido' | 'cobrado' | 'chamado';
   setor: SetorQueResponde;
   /** quem fez (o nome; 'robô' quando foi o autoatendimento) */
   por: string;
@@ -86,7 +86,7 @@ export interface PassoDoProtocolo {
   fila?: boolean;
 }
 
-const TIPOS_DO_PASSO: readonly PassoDoProtocolo['tipo'][] = ['aberto', 'encaminhado', 'aceito', 'encerrado', 'devolvido', 'cobrado'];
+const TIPOS_DO_PASSO: readonly PassoDoProtocolo['tipo'][] = ['aberto', 'encaminhado', 'aceito', 'encerrado', 'devolvido', 'cobrado', 'chamado'];
 /** a nota de passagem: o que o cliente quer, o que já foi feito e o que foi prometido (só a equipe vê) */
 export const MAX_NOTA_DE_PASSAGEM = 500;
 
@@ -352,6 +352,13 @@ export function atendimentoCobrado(a: AtendimentoComProtocolo, agora: Date, avis
   return { ...a, passos: comPasso(a, { em: agora.toISOString(), tipo: 'cobrado', setor: a.setor, por: 'robô', para: uids(avisados) }) };
 }
 
+/** A Sona chamou de novo quem ainda não aceitou (whatsappEsperaDoAceite.ts): o pedido volta a tocar na tela dela. */
+export function atendimentoChamado(a: AtendimentoComProtocolo, agora: Date): AtendimentoComProtocolo {
+  // chamou duas vezes seguidas: fica só a última
+  const antes = a.passos[a.passos.length - 1]?.tipo === 'chamado' ? { ...a, passos: a.passos.slice(0, -1) } : a;
+  return { ...a, passos: comPasso(antes, { em: agora.toISOString(), tipo: 'chamado', setor: a.setor, por: 'robô', para: a.responsaveis }) };
+}
+
 /** Aceito na tela (ou respondido direto pela conversa): a pessoa passa a ser a única que cuida. */
 export function atendimentoAceito(a: AtendimentoComProtocolo, pessoa: { uid: string; nome: string }, agora: Date): AtendimentoComProtocolo {
   const em = agora.toISOString();
@@ -488,8 +495,9 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
     if (p.tipo === 'cobrado') {
       return [comHora(p, '⏰ Ninguém do ' + NOME_DO_SETOR[p.setor] + ' aceitou o nº ' + a.protocolo + ' em 30 min: ' + (nomes(p.para) ? 'avisamos ' + nomes(p.para) : 'avisamos os admins'))];
     }
+    if (p.tipo === 'chamado') return [comHora(p, '🔔 O cliente está esperando: a Sona chamou ' + (nomes(p.para) || 'a equipe') + ' de novo')];
     if ((p.tipo !== 'encaminhado' && p.tipo !== 'devolvido') || !antes) return [];
-    const para = p.fila ? NOME_DO_SETOR[p.setor] + ' (fila do setor)' : lado(p.setor, p.para);
+    const para = p.fila && p.para?.length !== 1 ? NOME_DO_SETOR[p.setor] + ' (fila do setor)' : lado(p.setor, p.para);
     const caminho = autor(p.por) + (p.tipo === 'devolvido' ? ' devolveu' : ' passou') + ' o atendimento nº ' + a.protocolo + ': ' + lado(antes.setor, antes.para) + ' → ' + para;
     return [comHora(p, (p.tipo === 'devolvido' ? '↩ ' : '↪ ') + caminho + (p.nota ? (p.tipo === 'devolvido' ? ' · Motivo: ' : ' · Nota: ') + p.nota : ''))];
   })).sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0));

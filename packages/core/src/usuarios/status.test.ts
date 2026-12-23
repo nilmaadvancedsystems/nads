@@ -7,7 +7,7 @@ const FERIAS = { ausencia: { tipo: 'ferias', de: '2026-12-28', volta: '2027-01-0
 describe('o status da equipe', () => {
   it('sem documento, ou com ele estragado, está disponível', () => {
     for (const d of [null, undefined, {}, { agora: 'x', ausencia: { tipo: 'sumiu', de: '2026-12-01' } }, { ausencia: { tipo: 'ferias', de: '2026-02-30' } }])
-      expect(S.statusDaPessoa(d, em('2026-12-28T15:00:00Z')).tipo).toBe('disponivel');
+      expect(S.statusDaPessoa(d, em('2026-12-28T17:00:00Z')).tipo).toBe('disponivel');
   });
   it('as férias valem do primeiro dia fora até a véspera da volta, no relógio de Brasília', () => {
     expect(S.ausenciaDe(FERIAS, em('2026-12-28T02:59:00Z'))).toBeNull();
@@ -25,6 +25,27 @@ describe('o status da equipe', () => {
   it('voltar a disponível tira o que vale hoje e deixa as férias marcadas para depois', () => {
     expect(S.disponivelDeNovo(FERIAS, em('2026-12-29T12:00:00Z'))).toEqual({ agora: null, ausencia: null });
     expect(S.disponivelDeNovo(FERIAS, em('2026-12-23T12:00:00Z')).ausencia?.de).toBe('2026-12-28');
+  });
+  it('das 11h às 13h é Almoço sozinho, só em dia de trabalho', () => {
+    const tipo = (iso: string, d: S.DocStatusGravado = null) => S.statusDaPessoa(d, em(iso)).tipo;
+    expect(tipo('2026-12-23T13:59:00Z')).toBe('disponivel');
+    expect(S.statusDaPessoa(null, em('2026-12-23T14:00:00Z'))).toEqual({ tipo: 'almoco', rotulo: 'Almoço', quando: 'até 13h', fora: false });
+    expect(tipo('2026-12-23T15:59:00Z')).toBe('almoco');
+    expect(tipo('2026-12-23T16:00:00Z')).toBe('disponivel');
+    // 24/12 (até as 11h), Natal, sábado e domingo
+    for (const dia of ['24', '25', '26', '27']) expect(tipo('2026-12-' + dia + 'T15:00:00Z')).toBe('disponivel');
+    expect(S.deAgora(null, em('2026-12-23T15:00:00Z'), false)).toBeNull();
+  });
+  it('o que a pessoa marca manda no almoço automático', () => {
+    const meioDia = em('2026-12-23T15:00:00Z'), tipo = (d: S.DocStatusGravado, t = meioDia) => S.statusDaPessoa(d, t).tipo;
+    expect(tipo({ agora: { tipo: 'reuniao', ate: '2026-12-23T15:30:00Z' } })).toBe('reuniao');
+    // voltou antes: Disponível até as 13h, e no dia seguinte de trabalho o almoço entra de novo
+    const voltou = S.disponivelDeNovo(null, meioDia);
+    expect(tipo(voltou)).toBe('disponivel');
+    expect(tipo(voltou, em('2026-12-28T15:00:00Z'))).toBe('almoco');
+    // almoçou das 11h às 11h40 e já voltou
+    expect(tipo({ agora: { tipo: 'almoco', ate: '2026-12-23T14:40:00Z' } })).toBe('disponivel');
+    expect(tipo({ ...FERIAS }, em('2026-12-29T15:00:00Z'))).toBe('ferias');
   });
   it('confere as datas e quem cobre', () => {
     const t = em('2026-12-23T12:00:00Z'), a = { tipo: 'ferias' as const, de: '2026-12-28', volta: '2027-01-05', cobre: 'b' };

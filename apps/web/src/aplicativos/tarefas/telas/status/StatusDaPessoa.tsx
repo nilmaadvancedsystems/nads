@@ -72,7 +72,7 @@ export function FormDoStatus({ uid, travado }: { uid: string; travado?: boolean 
 /** o que cada um faz, embaixo do nome na lista */
 const EXPLICA: Partial<Record<usuarios.TipoDeStatus, string>> = {
   reuniao: 'A Sona avisa que a resposta demora um pouco.',
-  almoco: 'Volta a Disponível sozinho em 1 hora.',
+  almoco: 'Entra sozinho das 11h às 13h.',
 };
 
 /** No popup da foto. */

@@ -4,6 +4,9 @@
 // em que sai, o dia em que volta e quem cobre), que pode ser marcada antes. Sem documento, ou vencido = disponível. A ausência em
 // vigor manda na outra. Só a lógica: a tela grava e o robô do WhatsApp lê (robos/whatsappStatus.ts).
 
+import { ehFeriado } from '../../tarefas/regras/diasUteis';
+import { feriadoDoDia } from '../../tarefas/regras/feriados';
+
 export type StatusDeAgora = 'reuniao' | 'almoco';
 export type TipoDeAusencia = 'ferias' | 'folga' | 'afastado';
 export type TipoDeStatus = 'disponivel' | StatusDeAgora | TipoDeAusencia;
@@ -15,10 +18,13 @@ export const STATUS_DE_AGORA: readonly StatusDeAgora[] = ['reuniao', 'almoco'];
 export const TIPOS_DE_AUSENCIA: readonly TipoDeAusencia[] = ['ferias', 'folga', 'afastado'];
 /** quanto dura o de agora quando a pessoa não muda a hora */
 export const DURACAO_PADRAO_MS = 60 * 60000;
+/** o almoço do escritório, que entra sozinho (23/12/2026, o dono: "pode ir automático quando der 11 até as 13 horas") */
+export const HORA_DO_ALMOCO = { de: 11, ate: 13 } as const;
 
 /** de e volta: 'aaaa-mm-dd' (volta = o primeiro dia de novo no escritório; '' = sem data). cobre: o uid de quem atende no lugar */
 export interface Ausencia { tipo: TipoDeAusencia; de: string; volta: string; cobre: string }
-export interface DocStatus { agora: { tipo: StatusDeAgora; ate: string } | null; ausencia: Ausencia | null }
+/** o 'disponivel' em agora: a pessoa saiu do almoço automático antes da hora */
+export interface DocStatus { agora: { tipo: StatusDeAgora | 'disponivel'; ate: string } | null; ausencia: Ausencia | null }
 /** nadsStatus/{uid} como está gravado */
 export type DocStatusGravado = { agora?: unknown; ausencia?: unknown; em?: unknown; por?: unknown } | null | undefined;
 
@@ -29,7 +35,7 @@ const objeto = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<s
 /** O documento conferido; o que estiver estragado conta como não marcado. */
 export function lerStatus(d: DocStatusGravado): DocStatus {
   const a = objeto(objeto(d).agora), f = objeto(objeto(d).ausencia);
-  const agora = STATUS_DE_AGORA.includes(a.tipo as StatusDeAgora) && !isNaN(Date.parse(String(a.ate))) ? { tipo: a.tipo as StatusDeAgora, ate: String(a.ate) } : null;
+  const agora = (a.tipo === 'disponivel' || STATUS_DE_AGORA.includes(a.tipo as StatusDeAgora)) && !isNaN(Date.parse(String(a.ate))) ? { tipo: a.tipo as StatusDeAgora | 'disponivel', ate: String(a.ate) } : null;
   const ausencia = TIPOS_DE_AUSENCIA.includes(f.tipo as TipoDeAusencia) && ehDia(f.de)
     ? { tipo: f.tipo as TipoDeAusencia, de: f.de, volta: ehDia(f.volta) ? f.volta : '', cobre: typeof f.cobre === 'string' ? f.cobre : '' } : null;
   return { agora, ausencia };
@@ -56,13 +62,33 @@ export function ausenciaMarcada(d: DocStatusGravado, agora: number): Ausencia | 
   return a && a.de > diaDe(agora) ? a : null;
 }
 
+/** Quando acaba o almoço do escritório, se agora é hora dele ('' = não é): dia de semana, sem feriado nem meio expediente. */
+export function fimDoAlmoco(agora: number): string {
+  const local = new Date(agora - 3 * 3600000), dia = diaDe(agora);
+  if (local.getUTCHours() < HORA_DO_ALMOCO.de || local.getUTCHours() >= HORA_DO_ALMOCO.ate) return '';
+  if ([0, 6].includes(local.getUTCDay()) || ehFeriado(dia, 'municipal') || feriadoDoDia(dia)?.tipo === 'meio-expediente') return '';
+  return dia + 'T' + (HORA_DO_ALMOCO.ate + 3) + ':00:00.000Z';
+}
+
+/**
+ * Em reunião ou no almoço agora (null = nenhum dos dois). O que a pessoa marcou manda; sem nada marcado, das 11h às 13h é Almoço.
+ * Quem marcou o almoço do dia e já voltou não almoça de novo. sozinho = false: sem o automático.
+ */
+export function deAgora(d: DocStatusGravado, agora: number, sozinho = true): { tipo: StatusDeAgora; ate: string } | null {
+  const t = lerStatus(d).agora;
+  if (t && Date.parse(t.ate) > agora) return t.tipo === 'disponivel' ? null : { tipo: t.tipo, ate: t.ate };
+  if (!sozinho || (t && t.tipo === 'almoco' && diaDe(Date.parse(t.ate)) === diaDe(agora))) return null;
+  const ate = fimDoAlmoco(agora);
+  return ate ? { tipo: 'almoco', ate } : null;
+}
+
 export interface StatusDaPessoa { tipo: TipoDeStatus; rotulo: string; /** 'até 14h20', 'volta 05/01', '' */ quando: string; /** fora do escritório: outra pessoa atende */ fora: boolean }
 
 export function statusDaPessoa(d: DocStatusGravado, agora: number): StatusDaPessoa {
   const a = ausenciaDe(d, agora);
   if (a) return { tipo: a.tipo, rotulo: ROTULO_DO_STATUS[a.tipo], quando: a.volta ? 'volta ' + diaCurto(a.volta) : '', fora: true };
-  const t = lerStatus(d).agora;
-  if (t && Date.parse(t.ate) > agora) return { tipo: t.tipo, rotulo: ROTULO_DO_STATUS[t.tipo], quando: 'até ' + horaCurtaDe(t.ate), fora: false };
+  const t = deAgora(d, agora);
+  if (t) return { tipo: t.tipo, rotulo: ROTULO_DO_STATUS[t.tipo], quando: 'até ' + horaCurtaDe(t.ate), fora: false };
   return { tipo: 'disponivel', rotulo: ROTULO_DO_STATUS.disponivel, quando: '', fora: false };
 }
 
@@ -77,7 +103,8 @@ export function erroDaAusencia(a: Ausencia, uid: string, agora: number): string 
   return '';
 }
 
-/** Voltar a Disponível: tira o de agora e a ausência em vigor; a marcada para depois continua. */
+/** Voltar a Disponível: tira o de agora e a ausência em vigor; a marcada para depois continua. Na hora do almoço, vale até o fim dela. */
 export function disponivelDeNovo(d: DocStatusGravado, agora: number): DocStatus {
-  return { agora: null, ausencia: ausenciaMarcada(d, agora) };
+  const ate = fimDoAlmoco(agora);
+  return { agora: ate ? { tipo: 'disponivel', ate } : null, ausencia: ausenciaMarcada(d, agora) };
 }

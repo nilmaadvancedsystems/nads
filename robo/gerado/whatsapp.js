@@ -171,7 +171,7 @@ const FERIADOS = [
 		data: "2026-12-24",
 		nome: "Véspera de Natal",
 		tipo: "meio-expediente",
-		ate: "13:00"
+		ate: "11:00"
 	},
 	{
 		data: "2026-12-25",
@@ -414,7 +414,8 @@ const TIPOS_DO_PASSO = [
 	"aceito",
 	"encerrado",
 	"devolvido",
-	"cobrado"
+	"cobrado",
+	"chamado"
 ];
 const MAX_NOTA_DE_PASSAGEM = 500;
 const texto$2 = (v) => typeof v === "string" ? v.trim() : "";
@@ -661,6 +662,22 @@ function atendimentoCobrado(a, agora, avisados) {
 		})
 	};
 }
+function atendimentoChamado(a, agora) {
+	const antes = a.passos[a.passos.length - 1]?.tipo === "chamado" ? {
+		...a,
+		passos: a.passos.slice(0, -1)
+	} : a;
+	return {
+		...a,
+		passos: comPasso(antes, {
+			em: agora.toISOString(),
+			tipo: "chamado",
+			setor: a.setor,
+			por: "robô",
+			para: a.responsaveis
+		})
+	};
+}
 function atendimentoAceito(a, pessoa, agora) {
 	const em = agora.toISOString();
 	return {
@@ -776,8 +793,9 @@ function avisosDoProtocolo(atendimentos, nomeDe) {
 			return [comHora(p, "✕ " + autor(p.por) + " encerrou o atendimento nº " + a.protocolo + " sem concluir" + (porQue ? ": " + porQue : ""))];
 		}
 		if (p.tipo === "cobrado") return [comHora(p, "⏰ Ninguém do " + NOME_DO_SETOR[p.setor] + " aceitou o nº " + a.protocolo + " em 30 min: " + (nomes(p.para) ? "avisamos " + nomes(p.para) : "avisamos os admins"))];
+		if (p.tipo === "chamado") return [comHora(p, "🔔 O cliente está esperando: a Sona chamou " + (nomes(p.para) || "a equipe") + " de novo")];
 		if (p.tipo !== "encaminhado" && p.tipo !== "devolvido" || !antes) return [];
-		const para = p.fila ? NOME_DO_SETOR[p.setor] + " (fila do setor)" : lado(p.setor, p.para);
+		const para = p.fila && p.para?.length !== 1 ? NOME_DO_SETOR[p.setor] + " (fila do setor)" : lado(p.setor, p.para);
 		const caminho = autor(p.por) + (p.tipo === "devolvido" ? " devolveu" : " passou") + " o atendimento nº " + a.protocolo + ": " + lado(antes.setor, antes.para) + " → " + para;
 		return [comHora(p, (p.tipo === "devolvido" ? "↩ " : "↪ ") + caminho + (p.nota ? (p.tipo === "devolvido" ? " · Motivo: " : " · Nota: ") + p.nota : ""))];
 	})).sort((x, y) => x.em < y.em ? -1 : x.em > y.em ? 1 : 0);
@@ -1495,7 +1513,7 @@ const SABER_INICIAL = [
 	R("pro-labore", "contabil", "pró-labore, retirada do sócio, distribuição de lucros, quanto posso retirar", "Pró-labore é o pagamento do sócio que trabalha na empresa: tem desconto de INSS e, conforme o valor, de imposto de renda. A distribuição de lucros é a parte do lucro que a empresa apurou, e tem regras próprias. Para saber quanto dá para retirar, ou para mudar o valor do pró-labore, diga por aqui o que precisa, que o Contábil avalia a sua empresa. Evite retirar valor alto sem falar antes com o Contábil."),
 	R("honorarios", "", "honorários, mensalidade do escritório, boleto do escritório, segunda via do boleto", "O boleto dos honorários vem por aqui e fica na Área do Cliente. Para a 2ª via, digite *menu* e escolha Boleto de honorários."),
 	R("area-do-cliente", "", "área do cliente, site do escritório, senha, acessar documentos, login", "Na Área do Cliente ficam as guias, as certidões, os documentos e os boletos da empresa. Se não tem acesso ou esqueceu a senha, peça por aqui que a equipe ajuda."),
-	R("fim-de-ano", "", "fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano", "No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. Nos dias 24 e 31 de dezembro o atendimento vai até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente."),
+	R("fim-de-ano", "", "fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano", "No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. No dia 24 de dezembro o atendimento vai até as 11h, no dia 31 até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente."),
 	R("endereco-e-horario", "", "endereço do escritório, onde fica o escritório, localização, horário de atendimento, que horas abre, que horas fecha", "O escritório atende de segunda a quinta, das 7h30 às 18h, e na sexta, das 7h30 às 17h30. Não abre em fim de semana nem feriado. O endereço: confirmar com a equipe."),
 	R("dp-admissao", "dp", "contratar funcionário, admissão, registrar empregado, documentos do funcionário novo", "Fale com o DP antes do primeiro dia de trabalho: o registro precisa estar enviado até o dia anterior ao início. Mande nome, cargo, salário, horário e data de início, e a foto ou o PDF de: RG e CPF, comprovante de endereço, título de eleitor, certidão de nascimento ou casamento, certidão e CPF dos filhos, se tiver, e dados da carteira de trabalho digital. O exame admissional é feito antes de começar. Se faltar algum documento, o DP avisa."),
 	R("dp-ferias", "dp", "marcar férias, programar férias do funcionário, aviso de férias", "Mande ao DP o nome do funcionário e as datas de início e fim. O funcionário precisa ser avisado com pelo menos 30 dias de antecedência, e as férias são pagas até 2 dias antes de começar. Elas não podem começar nos 2 dias antes de feriado ou da folga semanal. O DP confere, calcula e manda o aviso e o recibo para assinar."),
@@ -4662,11 +4680,12 @@ function msDeExpediente(desde, ate) {
 }
 function prazoDoAceite(a, agora) {
 	if (!a || a.status !== "aberto" || a.aceitoPor) return null;
-	const n = a.passos.length;
-	const ultimo = a.passos[n - 1];
+	const passos = a.passos.filter((p) => p.tipo !== "chamado");
+	const n = passos.length;
+	const ultimo = passos[n - 1];
 	if (!ultimo) return null;
 	if (ultimo.tipo === "encaminhado" && ultimo.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= 18e5 ? "cobrar" : null;
-	const antes = a.passos[n - 2];
+	const antes = passos[n - 2];
 	if (ultimo.tipo === "cobrado" && antes && antes.tipo === "encaminhado" && antes.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= 18e5 ? "devolver" : null;
 	return null;
 }
@@ -6082,6 +6101,130 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
 
 //#endregion
+//#region packages/core/src/robos/whatsappRepasse.ts
+const podeRepassar = (a, setor) => a.setor !== setor || !a.aceitoPor;
+const NAO_PODE_REPASSAR = "atendimento já aceito só passa para outro setor";
+const quemCuidaSozinho = (a) => a.aceitoPor?.uid || (a.responsaveis.length === 1 ? a.responsaveis[0] : "");
+const FRASES_DO_REPASSE = [
+	"{de} não consegue te atender agora, mas não se preocupe, já chamei {para} para cuidar disso com você. 😊",
+	"Só um instante, {de} está em outro atendimento, e já pedi para {para} vir te ajudar.",
+	"Para você não ficar esperando, já chamei {para}, porque {de} não pode vir agora.",
+	"{de} não pode vir agora, mas você não fica sem atendimento, {para} já vem falar com você.",
+	"Fica com calma, {de} precisou resolver outra coisa, e {para} vem cuidar disso com você.",
+	"Para você não ficar esperando, já chamei {para} para cuidar disso com você. 😊",
+	"Não se preocupe, já chamei {para}, que vem te atender."
+];
+const FRASES_DO_REPASSE_DE_ASSUNTO = [
+	"{de} passou o seu pedido para {para}, que cuida desse assunto, e já está tudo anotado.",
+	"{de} me pediu para chamar {para}, que cuida dessa parte, e você não precisa repetir nada. 😊",
+	"Para resolver isso direitinho, já chamei {para}, que vem falar com você, e não precisa repetir nada.",
+	"Fica com calma, quem cuida dessa parte é {para}, já está tudo anotado, é só um instante."
+];
+const FRASES_DO_REPASSE_DEPOIS = [
+	"{de} não vai conseguir te atender, mas não se preocupe, {para} fala com você assim que o escritório abrir.",
+	"Fica com calma, já deixei o seu pedido com {para}, e a conversa continua assim que o escritório abrir. 😊",
+	"Seu pedido agora está com {para}, já está tudo anotado, e a resposta vem assim que o escritório abrir."
+];
+function textoDoRepasse(d, voz = vozDaSona(), agora = 0) {
+	const frases = agora && foraDoHorario(agora) ? FRASES_DO_REPASSE_DEPOIS : d.mudouDeSetor ? FRASES_DO_REPASSE_DE_ASSUNTO : FRASES_DO_REPASSE;
+	return dizer(voz, frases.filter((f) => d.de || !f.includes("{de}")), {
+		de: "*" + d.de + "*",
+		para: d.para ? "*" + d.para + "*" : d.mudouDeSetor ? "outra pessoa da equipe" : "a equipe"
+	});
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappEsperaDoAceite.ts
+const CHAMA_DE_NOVO_MS = 12e4;
+const PERGUNTA_SE_ESPERA_MS = 3e5;
+const ESPERA_VALE_MS = 72e5;
+function passoDaEspera(e, agora) {
+	const ms = agora - e.desde;
+	if (foraDoHorario(agora) || ms >= 72e5) return "parar";
+	if (e.perguntou) return null;
+	return ms >= 3e5 ? "perguntar" : ms >= 12e4 && !e.chamou ? "chamar" : null;
+}
+const esperaOAceite = (a, e, mensagens) => !!a && a.status === "aberto" && !a.aceitoPor && a.protocolo === e.protocolo && !mensagens.some((m) => m.de === "equipe" && Date.parse(m.em) > e.desde);
+const todosOcupados = (uids, outros) => uids.length > 0 && uids.every((u) => outros.some((a) => a?.status === "aberto" && a.aceitoPor?.uid === u));
+const FRASES_DE_CHAMAR_DE_NOVO = [
+	"Hmmm, irei chamar {nome} novamente.",
+	"Hmmm, deixa eu chamar {nome} de novo, só um instante.",
+	"Só um minutinho, vou chamar {nome} outra vez.",
+	"Ainda não tive retorno, já estou chamando {nome} novamente.",
+	"Obrigada por esperar, estou chamando {nome} de novo.",
+	"Vou avisar {nome} mais uma vez, só um momento."
+];
+const FRASES_DA_FILA = [
+	"{nome} está em outro atendimento agora, já deixei você na fila.",
+	"Só um pouquinho, {nome} está atendendo outra pessoa, e você já está na fila. 😊",
+	"Você já está na fila, {nome} termina um atendimento e em seguida fala com você.",
+	"{nome} está com outro cliente neste momento, guardei o seu lugar na fila.",
+	"Coloquei você na fila, {nome} está em outro atendimento e logo chega a sua vez."
+];
+const PERGUNTAS_DA_ESPERA = [
+	"Parece que {nome} não está disponível agora, consegue aguardar mais 5 minutos?",
+	"Ainda não consegui falar com {nome}, você consegue aguardar mais 5 minutos?",
+	"Acho que {nome} se afastou por um instante, consegue aguardar mais 5 minutinhos?",
+	"{nome} ainda não me respondeu, você pode aguardar mais 5 minutos?"
+];
+const PERGUNTAS_DA_ESPERA_NA_FILA = [
+	"{nome} ainda está em outro atendimento, consegue aguardar mais 5 minutos?",
+	"O atendimento antes do seu ainda não terminou, você consegue aguardar mais 5 minutos?",
+	"Você continua na fila com {nome}, pode aguardar mais 5 minutinhos?"
+];
+const FRASES_DE_QUEM_AGUARDA = [
+	"Obrigada pela paciência, vou chamar {nome} de novo. 😊",
+	"Combinado, já estou chamando {nome} outra vez.",
+	"Que gentileza a sua, vou insistir com {nome}, só mais um pouquinho.",
+	"Tá bom, continuo chamando {nome} para você."
+];
+const FRASES_DE_QUEM_AGUARDA_NA_FILA = [
+	"Obrigada pela paciência, o seu lugar na fila está guardado. 😊",
+	"Combinado, você continua na fila com {nome}.",
+	"Tá bom, assim que {nome} terminar, já fala com você."
+];
+const FRASES_DE_ENCAMINHAR = [
+	"Claro, já chamei a equipe toda, e quem puder primeiro vem falar com você.",
+	"Sem problema, pedi para quem estiver livre vir falar com você. 😊",
+	"Pode deixar, encaminhei para a equipe, e já vem alguém falar com você.",
+	"Eu entendo, já encaminhei você para a equipe, e quem estiver livre te atende."
+];
+const FRASES_SEM_OUTRA_PESSOA = ["Eu entendo, quem cuida disso por aqui é {nome}, e vou continuar chamando para você não ficar sem resposta.", "Queria muito te ajudar mais rápido, só {nome} cuida desse assunto, e já estou chamando de novo."];
+const FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE = ["Tudo bem, seu pedido está guardado com a equipe, e alguém fala com você assim que puder.", "Eu entendo, pode ficar à vontade, a equipe vê o seu pedido e te procura assim que puder. 😊"];
+const EU_AGUARDO = "Sim, eu aguardo, seria só com ele(a)";
+const ME_ENCAMINHA = "Não posso, me encaminha por favor";
+const AGUARDO_A_EQUIPE = "Sim, eu aguardo";
+const NAO_POSSO_AGORA = "Não posso agora";
+const comMaiuscula = (t) => t.replace(/^(\*?)(\p{Ll})/u, (_, a, l) => a + l.toUpperCase());
+const fraseDaEspera = (frases, nome, voz = vozDaSona()) => comMaiuscula(dizer(voz, frases, { nome: nome ? "*" + nome + "*" : "a equipe" }));
+function enqueteDaEspera(e, naFila, voz = vozDaSona()) {
+	return {
+		tipo: "espera",
+		pergunta: comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || "a equipe" })),
+		opcoes: (e.nome ? [EU_AGUARDO, ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map((rotulo) => ({
+			rotulo,
+			digita: rotulo
+		}))
+	};
+}
+const NAO_ESPERA = /\b(nao (posso|consigo|da|quero|vou|tenho)|encaminh\w*|outra pessoa|outro atendente|qualquer (um|uma|pessoa)|pressa|urgente|urgencia)\b/;
+const ESPERA_SIM = /\b(aguardo|espero|aguardar|esperar|so com el[ea]|so (quero|falo) com)\b/;
+const SO_SIM = /^((sim|s|ss|ok|okay|ta|tudo|bem|bom|claro|posso|pode|ser|consigo|beleza|blz|certo|combinado|sem problema|obrigad[oa]|por favor) ?)+$/;
+function respostaDaEspera(texto) {
+	const t = semAcento(texto).replace(/[^a-z0-9]+/g, " ").trim();
+	if (!t || t.split(" ").length > 15) return null;
+	if (NAO_ESPERA.test(t)) return "encaminha";
+	if (ESPERA_SIM.test(t) || SO_SIM.test(t)) return "aguarda";
+	return /^(nao|n|nn)( obrigad[oa])?$/.test(t) ? "encaminha" : null;
+}
+const ADIA_O_PEDIDO_MS = 9e5;
+function pedidoAdiado(a, ate, agora) {
+	if (!(ate > agora)) return false;
+	const ultimo = a?.passos[a.passos.length - 1];
+	return !(ultimo?.tipo === "chamado" && Date.parse(ultimo.em) > ate - 9e5);
+}
+
+//#endregion
 //#region packages/core/src/robos/whatsappEsperaDaIa.ts
 const ms$1 = (m) => Date.parse(m.em) || 0;
 const semRotulo = (t) => t.replace(/^\(áudio, transcrito\) /, "").trim();
@@ -6120,13 +6263,17 @@ const TIPOS_DE_AUSENCIA = [
 	"folga",
 	"afastado"
 ];
+const HORA_DO_ALMOCO = {
+	de: 11,
+	ate: 13
+};
 const DIA = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ehDia = (v) => typeof v === "string" && DIA.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const objeto = (v) => v && typeof v === "object" ? v : {};
 function lerStatus(d) {
 	const a = objeto(objeto(d).agora), f = objeto(objeto(d).ausencia);
 	return {
-		agora: STATUS_DE_AGORA.includes(a.tipo) && !isNaN(Date.parse(String(a.ate))) ? {
+		agora: (a.tipo === "disponivel" || STATUS_DE_AGORA.includes(a.tipo)) && !isNaN(Date.parse(String(a.ate))) ? {
 			tipo: a.tipo,
 			ate: String(a.ate)
 		} : null,
@@ -6147,6 +6294,25 @@ function horaCurtaDe(iso) {
 function ausenciaDe(d, agora) {
 	const a = lerStatus(d).ausencia, hoje = diaDe(agora);
 	return a && a.de <= hoje && (!a.volta || hoje < a.volta) ? a : null;
+}
+function fimDoAlmoco(agora) {
+	const local = /* @__PURE__ */ new Date(agora - 108e5), dia = diaDe(agora);
+	if (local.getUTCHours() < HORA_DO_ALMOCO.de || local.getUTCHours() >= HORA_DO_ALMOCO.ate) return "";
+	if ([0, 6].includes(local.getUTCDay()) || ehFeriado(dia, "municipal") || feriadoDoDia(dia)?.tipo === "meio-expediente") return "";
+	return dia + "T" + (HORA_DO_ALMOCO.ate + 3) + ":00:00.000Z";
+}
+function deAgora(d, agora, sozinho = true) {
+	const t = lerStatus(d).agora;
+	if (t && Date.parse(t.ate) > agora) return t.tipo === "disponivel" ? null : {
+		tipo: t.tipo,
+		ate: t.ate
+	};
+	if (!sozinho || t && t.tipo === "almoco" && diaDe(Date.parse(t.ate)) === diaDe(agora)) return null;
+	const ate = fimDoAlmoco(agora);
+	return ate ? {
+		tipo: "almoco",
+		ate
+	} : null;
 }
 
 //#endregion
@@ -6210,8 +6376,8 @@ function avisoDoStatus(d) {
 		};
 	}
 	const uid = d.finais.length === 1 ? d.finais[0] : "";
-	const t = uid && d.pedidos.includes(uid) ? lerStatus(d.status[uid]).agora : null;
-	if (!t || !nome(uid) || Date.parse(t.ate) <= d.agora) return null;
+	const t = uid && d.pedidos.includes(uid) ? deAgora(d.status[uid], d.agora, d.almocoSozinho) : null;
+	if (!t || !nome(uid)) return null;
 	const curto = "*" + nome(uid) + "* está " + (t.tipo === "almoco" ? "no almoço" : "em reunião") + " agora e deve voltar às " + horaCurtaDe(t.ate) + ".";
 	return {
 		chave: [
@@ -6224,14 +6390,15 @@ function avisoDoStatus(d) {
 	};
 }
 const palavras = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2);
-function statusDosCitados(texto, equipe, status, agora) {
+function statusDosCitados(texto, equipe, status, agora, almocoSozinho = true) {
 	const ditas = new Set(palavras(texto));
 	return equipe.filter((p) => ativa(p) && ditas.has(palavras(p.nome)[0] || "")).slice(0, 3).map((p) => avisoDoStatus({
 		equipe,
 		pedidos: [p.uid],
 		finais: [p.uid],
 		status,
-		agora
+		agora,
+		almocoSozinho
 	})?.curto.replace(/\*/g, "") || "").filter(Boolean);
 }
 
@@ -10994,7 +11161,9 @@ function chaveDoNome(nome) {
 }
 
 //#endregion
+exports.ADIA_O_PEDIDO_MS = ADIA_O_PEDIDO_MS;
 exports.AFUNILA_PARA_TODOS = AFUNILA_PARA_TODOS;
+exports.AGUARDO_A_EQUIPE = AGUARDO_A_EQUIPE;
 exports.ARQUIVOS_DA_CONVERSA = ARQUIVOS_DA_CONVERSA;
 exports.ASSINATURAS_LEMBRADAS = ASSINATURAS_LEMBRADAS;
 exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
@@ -11004,6 +11173,7 @@ exports.AVALIACAO_VALE_MS = AVALIACAO_VALE_MS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.A_EQUIPE_PEDIU = A_EQUIPE_PEDIU;
 exports.A_IA_CUIDA = A_IA_CUIDA;
+exports.CHAMA_DE_NOVO_MS = CHAMA_DE_NOVO_MS;
 exports.CHAVES_DESLIGADAS = CHAVES_DESLIGADAS;
 exports.CHAVES_DO_WHATSAPP = CHAVES_DO_WHATSAPP;
 exports.CONFIRMACAO_DE_NOVO_MS = CONFIRMACAO_DE_NOVO_MS;
@@ -11025,13 +11195,21 @@ exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
+exports.ESPERA_VALE_MS = ESPERA_VALE_MS;
+exports.EU_AGUARDO = EU_AGUARDO;
 exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
 exports.FAMILIAS = FAMILIAS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.FRASES_DA_EMOCAO = FRASES_DA_EMOCAO;
+exports.FRASES_DA_FILA = FRASES_DA_FILA;
+exports.FRASES_DE_CHAMAR_DE_NOVO = FRASES_DE_CHAMAR_DE_NOVO;
+exports.FRASES_DE_ENCAMINHAR = FRASES_DE_ENCAMINHAR;
+exports.FRASES_DE_QUEM_AGUARDA = FRASES_DE_QUEM_AGUARDA;
+exports.FRASES_DE_QUEM_AGUARDA_NA_FILA = FRASES_DE_QUEM_AGUARDA_NA_FILA;
 exports.FRASES_DE_QUEM_CHEGOU = FRASES_DE_QUEM_CHEGOU;
+exports.FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE = FRASES_DE_QUEM_NAO_ESPERA_A_EQUIPE;
 exports.FRASES_DO_ACEITE = FRASES_DO_ACEITE;
 exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
 exports.FRASES_DO_AGRADECIMENTO_DEPOIS = FRASES_DO_AGRADECIMENTO_DEPOIS;
@@ -11042,6 +11220,10 @@ exports.FRASES_DO_BEM_E_EU = FRASES_DO_BEM_E_EU;
 exports.FRASES_DO_DETALHE = FRASES_DO_DETALHE;
 exports.FRASES_DO_ENGANO = FRASES_DO_ENGANO;
 exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
+exports.FRASES_DO_REPASSE = FRASES_DO_REPASSE;
+exports.FRASES_DO_REPASSE_DEPOIS = FRASES_DO_REPASSE_DEPOIS;
+exports.FRASES_DO_REPASSE_DE_ASSUNTO = FRASES_DO_REPASSE_DE_ASSUNTO;
+exports.FRASES_SEM_OUTRA_PESSOA = FRASES_SEM_OUTRA_PESSOA;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
 exports.HORA_DO_RESUMO = HORA_DO_RESUMO;
@@ -11082,10 +11264,13 @@ exports.MENSAGENS_SEM_REPETIR = MENSAGENS_SEM_REPETIR;
 exports.MENU_DE_NOVO_MS = MENU_DE_NOVO_MS;
 exports.MENU_VALE_MS = MENU_VALE_MS;
 exports.MESES_DA_PASTA = MESES_DA_PASTA;
+exports.ME_ENCAMINHA = ME_ENCAMINHA;
 exports.MODELOS_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO;
 exports.MODELO_DA_TRANSCRICAO = MODELO_DA_TRANSCRICAO;
 exports.MOTIVOS_SEM_CONCLUIR = MOTIVOS_SEM_CONCLUIR;
 exports.NADSZAP_PARA_A_EQUIPE = NADSZAP_PARA_A_EQUIPE;
+exports.NAO_PODE_REPASSAR = NAO_PODE_REPASSAR;
+exports.NAO_POSSO_AGORA = NAO_POSSO_AGORA;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NOME_DO_SETOR = NOME_DO_SETOR;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
@@ -11096,11 +11281,14 @@ exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
+exports.PERGUNTAS_DA_ESPERA = PERGUNTAS_DA_ESPERA;
+exports.PERGUNTAS_DA_ESPERA_NA_FILA = PERGUNTAS_DA_ESPERA_NA_FILA;
 exports.PERGUNTAS_DA_PESSOA = PERGUNTAS_DA_PESSOA;
 exports.PERGUNTAS_DE_VOLTA = PERGUNTAS_DE_VOLTA;
 exports.PERGUNTAS_DO_ASSUNTO = PERGUNTAS_DO_ASSUNTO;
 exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
 exports.PERGUNTA_DA_PESSOA = PERGUNTA_DA_PESSOA;
+exports.PERGUNTA_SE_ESPERA_MS = PERGUNTA_SE_ESPERA_MS;
 exports.PERGUNTA_VALE_MS = PERGUNTA_VALE_MS;
 exports.PRAZO_DO_ACEITE_MS = PRAZO_DO_ACEITE_MS;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
@@ -11155,6 +11343,7 @@ exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
 exports.atendimentoAberto = atendimentoAberto;
 exports.atendimentoAceito = atendimentoAceito;
+exports.atendimentoChamado = atendimentoChamado;
 exports.atendimentoCobrado = atendimentoCobrado;
 exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
@@ -11214,6 +11403,7 @@ exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.emocaoDoCliente = emocaoDoCliente;
 exports.encerraSozinhoEm = encerraSozinhoEm;
+exports.enqueteDaEspera = enqueteDaEspera;
 exports.enqueteDaPessoa = enqueteDaPessoa;
 exports.enqueteDoTexto = enqueteDoTexto;
 exports.enqueteDoVoto = enqueteDoVoto;
@@ -11229,6 +11419,7 @@ exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
 exports.esperaAIaAte = esperaAIaAte;
 exports.esperaDepoisDe = esperaDepoisDe;
+exports.esperaOAceite = esperaOAceite;
 exports.esperaParaResponder = esperaParaResponder;
 exports.eventoDaMensagem = eventoDaMensagem;
 exports.falaDaEquipe = falaDaEquipe;
@@ -11237,6 +11428,7 @@ exports.filaDoSetor = filaDoSetor;
 exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
+exports.fraseDaEspera = fraseDaEspera;
 exports.historicoCom = historicoCom;
 exports.historicoDepoisDeEncerrar = historicoDepoisDeEncerrar;
 exports.historicoDosProtocolos = historicoDosProtocolos;
@@ -11312,12 +11504,14 @@ exports.paraAIa = paraAIa;
 exports.paraOndeDevolve = paraOndeDevolve;
 exports.passagemLida = passagemLida;
 exports.passoComOClaude = passoComOClaude;
+exports.passoDaEspera = passoDaEspera;
 exports.passoDoAtendimento = passoDoAtendimento;
 exports.passoDoDetalhe = passoDoDetalhe;
 exports.passoDoOk = passoDoOk;
 exports.passoSemCadastro = passoSemCadastro;
 exports.pausaDoLote = pausaDoLote;
 exports.pedeUmaPessoa = pedeUmaPessoa;
+exports.pedidoAdiado = pedidoAdiado;
 exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;
@@ -11335,6 +11529,7 @@ exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
 exports.podeAprovarOSaber = podeAprovarOSaber;
 exports.podeAvisarQuedaDoChip = podeAvisarQuedaDoChip;
+exports.podeRepassar = podeRepassar;
 exports.porQueParaAEquipe = porQueParaAEquipe;
 exports.prazoDoAceite = prazoDoAceite;
 exports.previaDoLink = previaDoLink;
@@ -11344,6 +11539,7 @@ exports.proximoProtocolo = proximoProtocolo;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quandoDoEvento = quandoDoEvento;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
+exports.quemCuidaSozinho = quemCuidaSozinho;
 exports.quemFoiCitado = quemFoiCitado;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
 exports.quemResponde = quemResponde;
@@ -11352,6 +11548,7 @@ exports.redirecionadaNaTela = redirecionadaNaTela;
 exports.registrosDaPasta = registrosDaPasta;
 exports.respondeTodos = respondeTodos;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
+exports.respostaDaEspera = respostaDaEspera;
 exports.respostaDoEscritor = respostaDoEscritor;
 exports.respostaParaGravar = respostaParaGravar;
 exports.respostasDoPedido = respostasDoPedido;
@@ -11394,6 +11591,7 @@ exports.textoDoEspecial = textoDoEspecial;
 exports.textoDoMenu = textoDoMenu;
 exports.textoDoPedidoAvisado = textoDoPedidoAvisado;
 exports.textoDoProtocoloAberto = textoDoProtocoloAberto;
+exports.textoDoRepasse = textoDoRepasse;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDoVoto = textoDoVoto;
 exports.textoDosDocumentos = textoDosDocumentos;
@@ -11401,6 +11599,7 @@ exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
+exports.todosOcupados = todosOcupados;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.transferenciaMuda = transferenciaMuda;
 exports.trocarAusentes = trocarAusentes;

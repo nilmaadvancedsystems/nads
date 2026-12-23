@@ -28,11 +28,13 @@ export function msDeExpediente(desde: number, ate: number): number {
  */
 export function prazoDoAceite(a: AtendimentoComProtocolo | null | undefined, agora: number): 'cobrar' | 'devolver' | null {
   if (!a || a.status !== 'aberto' || a.aceitoPor) return null;
-  const n = a.passos.length;
-  const ultimo = a.passos[n - 1];
+  // a Sona chamar de novo não muda o prazo
+  const passos = a.passos.filter(p => p.tipo !== 'chamado');
+  const n = passos.length;
+  const ultimo = passos[n - 1];
   if (!ultimo) return null;
   if (ultimo.tipo === 'encaminhado' && ultimo.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= PRAZO_DO_ACEITE_MS ? 'cobrar' : null;
-  const antes = a.passos[n - 2];
+  const antes = passos[n - 2];
   if (ultimo.tipo === 'cobrado' && antes && antes.tipo === 'encaminhado' && antes.fila) return msDeExpediente(Date.parse(ultimo.em), agora) >= PRAZO_DO_ACEITE_MS ? 'devolver' : null;
   return null;
 }
