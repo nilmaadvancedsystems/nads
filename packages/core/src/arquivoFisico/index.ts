@@ -3,3 +3,7 @@ export * from './caixas';
 export * from './etiquetas';
 export * from './locais';
 export * from './envelopeLido';
+export * from './prateleiras';
+export * from './busca';
+export * from './lote';
+export * from './filas';

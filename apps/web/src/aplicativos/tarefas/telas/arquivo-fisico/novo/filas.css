@@ -1,0 +1,63 @@
+/* Arquivo físico novo: as filas (A arquivar, Retirados, Devolução), o cadastro em lote e as janelas pequenas. Só o que as
+   peças do nads e o arquivoFisicoNovo.css não têm. */
+.dp-tabela .dp-grupo td.afn-col-marcar{padding:0;}
+.afn-andamento{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--border);font-size:var(--fs-13);white-space:nowrap;}
+.afn-falhas{margin:0 0 12px;}
+.afn-falhas ul{margin:4px 0 0;padding-left:18px;font-size:var(--fs-13);overflow-wrap:anywhere;}
+
+/* o cabeçalho do grupo nos cartões do celular */
+.afn-grupo{display:flex;align-items:center;gap:4px;min-height:40px;padding:4px 12px;background:var(--hover-bg);border-top:1px solid var(--border-muted);}
+.afn-grupo h4{margin:0;font-size:var(--fs-13);font-weight:600;overflow-wrap:anywhere;}
+.afn-grupo .afn-marcar{margin-left:-8px;}
+.afn-grupo-devolver{flex-direction:column;align-items:stretch;gap:8px;padding:8px 12px;}
+.afn-devolver-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);font-weight:600;}
+.afn-devolver-topo .fraco{font-weight:400;}
+
+/* a janela pequena abre também por cima da janela da caixa (.pessoal-fundo é 90; a pergunta do sistema, 95) */
+.modal-overlay.afn-por-cima{z-index:91;}
+.afn-janelinha{position:relative;max-height:100%;overflow:auto;}
+.afn-janelinha-corpo{display:flex;flex-direction:column;gap:12px;padding:16px;}
+.afn-janelinha .afn-janelinha-corpo p{padding:0;margin:0;}
+.afn-janelinha .afn-janelinha-corpo p.hint{font-size:var(--fs-12);color:var(--ink-muted);}
+.afn-janelinha .afn-andamento{border-top:1px solid var(--border);border-bottom:0;}
+.afn-placas-quais{display:flex;flex-direction:column;gap:6px;flex:1 1 200px;}
+
+/* o cadastro em lote */
+.afn-lote-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0;padding:0;border:0;min-width:0;}
+.afn-lote-campos .field,.afn-lote-mais .field{margin:0;min-width:0;}
+.afn-lote-campos input,.afn-lote-mais input,.afn-lote-campo input{width:100%;min-width:0;}
+.afn-lote-campos .campo-data-cal{display:flex;}
+.afn-lote-campo{position:relative;margin:16px 0 0;}
+/* as sugestões por cima da lista: ela não pula a cada letra */
+.afn-lote-sugestoes{position:absolute;z-index:2;left:0;right:0;margin:4px 0 0;}
+.afn-lote-sugestoes button{min-height:36px;}
+.afn-lote-sugestoes [aria-selected="true"] button{background:var(--hover-bg);}
+.afn-lote-aviso{margin:4px 0 0;font-size:var(--fs-13);font-weight:400;}
+.afn-lote-linhas{list-style:none;margin:12px 0 0;padding:0;border:1px solid var(--border);border-radius:var(--radius);}
+.afn-lote-linhas > li{padding:8px 12px;}
+.afn-lote-linhas > li + li{border-top:1px solid var(--border-muted);}
+.afn-lote-linha{display:flex;align-items:center;gap:12px;font-size:var(--fs-14);}
+.afn-lote-quem{flex:1 1 50%;min-width:0;overflow-wrap:anywhere;}
+.afn-lote-quem .hint{margin-top:2px;}
+.afn-lote-situacao{flex:1 1 40%;min-width:0;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:var(--fs-13);}
+.afn-lote-situacao .afn-perigo{font-weight:400;}
+.afn-lote-linha > .link-btn{flex:none;font-size:var(--fs-13);}
+.afn-lote-linha > .icon-btn{flex:none;}
+.afn-lote-mais{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:12px 0 4px;}
+.afn-lote-pe{flex:none;margin-top:0;}
+.afn-lote-pe .hint{margin:0;}
+.afn-lote-feito{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:var(--fs-14);outline:none;}
+@media (max-width:640px){
+  .afn-lote .pessoal-topo{padding:12px 12px 12px 16px;}
+  .afn-lote .pessoal-rola{padding:16px;}
+  .afn-lote-campos,.afn-lote-mais{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .afn-lote-linha{flex-wrap:wrap;gap:6px 12px;}
+  .afn-lote-quem{flex:1 1 calc(100% - 52px);order:-2;}
+  .afn-lote-linha > .icon-btn{order:-1;width:36px;height:36px;}
+  .afn-lote-situacao{flex:1 1 60%;}
+  .afn-lote-linha .link-btn{min-height:32px;}
+  .afn-lote-pe .btn{flex:1 1 auto;min-height:40px;}
+  .afn-lote-pe .hint:not(:empty),.afn-lote-feito{flex:1 1 100%;}
+  .afn-cartao .afn-acoes .btn,.afn-grupo .btn{min-height:36px;}
+  .afn-cartao .afn-acoes .icon-btn{width:36px;height:36px;}
+}
