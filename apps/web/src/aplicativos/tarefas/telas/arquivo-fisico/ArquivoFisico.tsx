@@ -4,7 +4,7 @@
 import type { arquivoFisico as af } from '@nads/core';
 import { Alerta, BotaoFechar, BotaoIcone, CampoDataComCalendario, CampoEscolha, Esqueleto, Icone, MenuSuspenso, Vazio, useJanela, useRetorno, type ItemMenu } from '@nads/ui';
 import { useRef, useState } from 'react';
-import { MenuDeFiltro } from '../dp/MenuDeFiltro';
+import { MenuDeFiltro, MenuDeFiltroVarios } from '../dp/MenuDeFiltro';
 import { imprimirEtiquetasDasCaixas, imprimirEtiquetasDasFileiras, imprimirEtiquetasDosEnvelopes, imprimirPlacasDasPrateleiras } from './imprimirEtiquetas';
 import { MESES_DO_ANO, useArquivoFisico, type PaginaDoArquivo, type VmDoArquivo } from './useArquivoFisico';
 import './arquivoFisico.css';
@@ -56,7 +56,7 @@ function Caixas({ vm }: { vm: VmDoArquivo }) {
             onKeyDown={e => { if (e.key === 'Escape') vm.mudarFiltro({ texto: '' }); }} />
         </label>
         <MenuDeFiltro rotulo="Departamento" valor={f.departamento} mudar={v => vm.mudarFiltro({ departamento: v as af.Departamento | '' })} opcoes={vm.departamentos} />
-        <MenuDeFiltro rotulo="Ano" valor={f.ano == null ? '' : String(f.ano)} mudar={v => vm.mudarFiltro({ ano: v ? Number(v) : null })} opcoes={vm.anos.map(String)} />
+        <MenuDeFiltroVarios rotulo="Ano" valores={(f.anos || []).map(String)} mudar={v => vm.mudarFiltro({ anos: v.map(Number) })} opcoes={vm.anos.map(String)} />
         <MenuDeFiltro rotulo="Situação" valor={f.situacao === 'ativas' ? '' : f.situacao || 'todas'} todos="Sem as descartadas"
           mudar={v => vm.mudarFiltro({ situacao: (v === 'todas' ? '' : v || 'ativas') as af.FiltroDoArquivo['situacao'] })}
           opcoes={[{ valor: 'no-lugar', rotulo: 'No lugar' }, { valor: 'envelope-fora', rotulo: 'Envelope fora' }, { valor: 'retirada', rotulo: 'Retirada' }, { valor: 'devolvida', rotulo: 'Com o cliente' }, { valor: 'todas', rotulo: 'Todas' }]} />

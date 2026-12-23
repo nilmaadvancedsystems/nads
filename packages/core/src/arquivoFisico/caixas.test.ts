@@ -167,6 +167,9 @@ describe('a busca', () => {
     expect(buscar(cs, { ...FILTRO_VAZIO, situacao: 'descartada' }).map(a => a.caixa.codigo)).toEqual([7]);
     expect(buscar(cs, { ...FILTRO_VAZIO, situacao: '' })).toHaveLength(5);
     expect(anosDasCaixas(cs)).toEqual([2026, 2025, 2015]);
+    // mais de um ano ao mesmo tempo; nenhum marcado, todos
+    expect([...new Set(buscar(cs, { ...FILTRO_VAZIO, situacao: '', anos: [2025, 2015] }).map(a => a.caixa.ano))].sort()).toEqual([2015, 2025]);
+    expect(buscar(cs, { ...FILTRO_VAZIO, situacao: '', anos: [] })).toHaveLength(5);
   });
 });
 

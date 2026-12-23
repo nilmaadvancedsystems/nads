@@ -268,6 +268,8 @@ export interface FiltroDoArquivo {
   situacao: SituacaoDaCaixa | '' | 'ativas';
   /** o lugar exato (a etiqueta da fileira abre a lista com ele): 'Prateleira 1 · Fileira 3'; vazio, todos */
   local?: string;
+  /** os anos marcados na lista (23/12/2026: "não tem como selecionar mais de 1"); vazio, todos */
+  anos?: readonly number[];
 }
 export const FILTRO_VAZIO: FiltroDoArquivo = { texto: '', departamento: '', ano: null, mes: null, situacao: 'ativas' };
 
@@ -288,6 +290,7 @@ export function buscar(caixas: readonly Caixa[], f: FiltroDoArquivo): Achado[] {
     if (f.situacao === 'ativas' ? sit === 'descartada' || sit === 'devolvida' : f.situacao && sit !== f.situacao) continue;
     if (f.departamento && c.departamento !== f.departamento) continue;
     if (f.ano != null && c.ano !== f.ano) continue;
+    if (f.anos?.length && !f.anos.includes(c.ano)) continue;
     if (f.local && semAcento(c.local.trim()) !== semAcento(f.local.trim())) continue;
     let envs = c.envelopes;
     if (f.mes != null) {
