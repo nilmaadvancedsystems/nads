@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agradecimento, doSetorSemEmpresa, enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, mensagemDoProtocolo, passoSemCadastro, SEM_PREFERENCIA, setorDeQuemNaoTemCadastro, ENQUETE_DO_ASSUNTO, SAUDACOES, PERGUNTAS_DO_ASSUNTO, FRASES_DO_REFORCO, type GuardadoSemCadastro, PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, PERGUNTA_VALE_MS } from './whatsappSemCadastro';
+import { agradecimento, doSetorSemEmpresa, enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, mensagemDoProtocolo, passoSemCadastro, SEM_PREFERENCIA, setorDeQuemNaoTemCadastro, ENQUETE_DO_ASSUNTO, PERGUNTAS_DO_ASSUNTO, FRASES_DO_REFORCO, type GuardadoSemCadastro, PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, PERGUNTA_VALE_MS } from './whatsappSemCadastro';
 import { quemFoiCitado } from './whatsappComQuem';
 
 const EQUIPE = [
@@ -10,7 +10,7 @@ const EQUIPE = [
   { uid: 'ex', nome: 'Pedro', departamento: 'fiscal', roles: ['staff'], ativo: false },
 ];
 const AGORA = Date.UTC(2026, 11, 22, 17, 48);
-const SAUDACAO = 'Olá, boa tarde! Tudo bem com você?';
+const SAUDACAO = 'Boa tarde, tudo bem?';
 
 describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/12/2026)', () => {
   it('a primeira mensagem recebe só a pergunta: sem falar do cadastro, de setor nem de documento', () => {
@@ -33,7 +33,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   });
 
   it('quem já chega com o assunto não recebe a pergunta', () => {
-    expect(passoSemCadastro(null, 'Tinha me pedido alguns extratos', AGORA, EQUIPE)).toMatchObject({ responder: 'Olá, boa tarde!', escolher: 'contabil', alvo: null, guardar: { semCadastro: 'escolhendo', disse: 'Tinha me pedido alguns extratos' } });
+    expect(passoSemCadastro(null, 'Tinha me pedido alguns extratos', AGORA, EQUIPE)).toMatchObject({ responder: SAUDACAO, escolher: 'contabil', alvo: null, guardar: { semCadastro: 'escolhendo', disse: 'Tinha me pedido alguns extratos' } });
   });
 
   it('quem falou com alguém da equipe nestes dias segue com a pessoa, mesmo dizendo o assunto', () => {
@@ -80,7 +80,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   });
 
   it('quem já chega pedindo a pessoa não recebe a pergunta; o "obrigado" solto, nada', () => {
-    expect(passoSemCadastro(null, 'Queria falar com o Vitor', AGORA, EQUIPE)).toMatchObject({ responder: 'Olá, boa tarde!', depois: 'Obrigada, vou falar com *Vitor* para te ajudar.', guardar: { semCadastro: 'passou' } });
+    expect(passoSemCadastro(null, 'Queria falar com o Vitor', AGORA, EQUIPE)).toMatchObject({ responder: SAUDACAO, depois: 'Obrigada, vou falar com *Vitor* para te ajudar.', guardar: { semCadastro: 'passou' } });
     expect(passoSemCadastro(null, 'obrigado', AGORA, EQUIPE)).toBeNull();
     // na primeira mensagem, o nome no meio da frase não é pedido
     expect(passoSemCadastro(null, 'a Ana me mandou um boleto ontem e não consegui abrir', AGORA, EQUIPE)?.guardar.semCadastro).toBe('perguntou');
@@ -113,13 +113,12 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     expect(passoSemCadastro(null, 'não quero falar com o Felipe', AGORA, E)?.guardar.semCadastro).toBe('perguntou');
   });
 
-  it('10 saudações e 10 perguntas, sorteadas cada uma por si (23/12/2026, "faz variações, umas 10")', () => {
-    expect([new Set(SAUDACOES).size, new Set(PERGUNTAS_DO_ASSUNTO).size]).toEqual([10, 10]);
+  it('a primeira mensagem é sempre a mesma; só a pergunta do assunto varia, em 10 (23/12/2026)', () => {
     const saiu = Array.from({ length: 100 }, (_, k) => passoSemCadastro(null, 'oi', AGORA, EQUIPE, { sorteio: k / 100 + 0.001 })!);
-    expect([new Set(saiu.map(p => p.responder)).size, new Set(saiu.map(p => p.enquete!.pergunta)).size, new Set(saiu.map(p => p.responder + p.enquete!.pergunta)).size]).toEqual([10, 10, 100]);
-    for (const p of saiu) { expect(p.responder).toMatch(/^(Olá|Oi), boa tarde/); expect(p.responder + p.enquete!.pergunta).not.toMatch(/[{}:"]|setor|cadastro/); }
+    expect([[...new Set(saiu.map(p => p.responder))], new Set(saiu.map(p => p.enquete!.pergunta)).size, new Set(PERGUNTAS_DO_ASSUNTO).size]).toEqual([[SAUDACAO], 10, 10]);
+    for (const p of saiu) expect(p.responder + p.enquete!.pergunta).not.toMatch(/[{}:"!]|setor|cadastro/);
   });
-  it('ele responde ao "tudo bem com você?": a Sona conversa, e a pergunta continua valendo', () => {
+  it('ele responde ao "tudo bem?": a Sona conversa, e a pergunta continua valendo', () => {
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
     const diz = (t: string) => passoSemCadastro(perguntou, t, AGORA + 30000, EQUIPE);
     for (const t of ['Tudo bem, e você?', 'tudo bem?', 'Tudo ótimo e vc', 'estou bem, obrigado, e você?', 'Tudo bem graças a Deus, e com você?', 'Boa tarde, tudo bem?'])
@@ -131,11 +130,15 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     expect(diz('tudo bem, preciso de uma guia')?.escolher).toBe('fiscal');
     expect(passoSemCadastro(diz('tudo bem')!.guardar, 'férias', AGORA + 60000, EQUIPE)?.escolher).toBe('dp');
     expect(diz('ok')).toBeNull();
+    // já escolhendo a pessoa, a conversa não vai para a equipe por causa disso
+    const adiante = passoSemCadastro(null, 'preciso de uma guia', AGORA, EQUIPE)!;
+    expect(adiante).toMatchObject({ responder: SAUDACAO, escolher: 'fiscal' });
+    expect(passoSemCadastro(adiante.guardar, 'Tudo bem, e você?', AGORA + 9000, EQUIPE)).toMatchObject({ responder: 'Tudo ótimo por aqui, obrigada por perguntar. 😊', alvo: null, guardar: { semCadastro: 'escolhendo', setor: 'fiscal', disse: 'preciso de uma guia' } });
   });
 
   it('a saudação segue a hora de Brasília', () => {
-    const as = (h: number) => passoSemCadastro(null, 'oi', Date.UTC(2026, 11, 22, h + 3), EQUIPE)?.responder.split('!')[0];
-    expect([as(9), as(15), as(20)]).toEqual(['Olá, bom dia', 'Olá, boa tarde', 'Olá, boa noite']);
+    const as = (h: number) => passoSemCadastro(null, 'oi', Date.UTC(2026, 11, 22, h + 3), EQUIPE)?.responder;
+    expect([as(9), as(15), as(20)]).toEqual(['Bom dia, tudo bem?', 'Boa tarde, tudo bem?', 'Boa noite, tudo bem?']);
   });
 
   it('o toque na enquete leva ao setor do assunto, sem o cliente ler o setor; "Outro assunto" pede para contar', () => {

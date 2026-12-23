@@ -45,22 +45,8 @@ export const PERGUNTAS_DO_ASSUNTO: readonly string[] = [
   'Com qual assunto posso te ajudar?',
 ];
 export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0]!;
-/** a saudação que vai antes dela ("Olá, bom dia! Tudo bem com você?"); {dia} = bom dia, boa tarde, boa noite */
-export const SAUDACOES: readonly string[] = [
-  'Olá, {dia}! Tudo bem com você?',
-  'Oi, {dia}, tudo bem com você?',
-  'Olá, {dia}, como você está?',
-  'Oi, {dia}, tudo bem por aí?',
-  'Olá, {dia}, que bom falar com você. Tudo bem?',
-  'Oi, {dia}, como vai você?',
-  'Olá, {dia}, espero que esteja tudo bem com você. 😊',
-  'Olá, {dia}, tudo bem com você? 😊',
-  'Oi, {dia}, que bom ter você por aqui. Tudo bem?',
-  'Olá, {dia}, tudo certinho com você?',
-];
-const saudacao = (agora: number, sorteio: number): string => sorteada(SAUDACOES, sorteio).replace('{dia}', saudacaoDoAtendimento(agora).toLowerCase());
-// "Olá, boa tarde/bom dia/boa noite" (o Vitor, 22/12/2026)
-const ola = (agora: number): string => 'Olá, ' + saudacaoDoAtendimento(agora).toLowerCase() + '!';
+/** a primeira mensagem, sempre igual (o Vitor, 23/12/2026: "deixa só o bom dia, boa tarde, boa noite e tudo bem, não faça variação") */
+const ola = (agora: number): string => saudacaoDoAtendimento(agora) + ', tudo bem?';
 
 const ASSUNTO_DOS_DOCUMENTOS = 'Balancete, balanço e extratos';
 // os assuntos da enquete, nas palavras do cliente (nunca o nome do setor); null = ele escreve
@@ -74,7 +60,7 @@ const ASSUNTOS: readonly [string, SetorQueResponde | null][] = [
 export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
   tipo: 'assunto', pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, opcoes: ASSUNTOS.map(([rotulo]) => ({ rotulo, digita: rotulo })),
 };
-// a Sona pergunta "tudo bem com você?", e o cliente responde: é conversa, não é o assunto (sem acento nem pontuação)
+// a Sona pergunta "tudo bem?", e o cliente responde: é conversa, não é o assunto (sem acento nem pontuação)
 const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|muito)? ?(bem|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
 const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
 const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao (estou |to |tou |vou )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor)( (e voce|e vc|obrigad[oa]))?$/;
@@ -234,8 +220,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < PERGUNTA_VALE_MS;
   const guardar = (semCadastro: Etapa, mais: Partial<PassoSemCadastro['guardar']> = {}): PassoSemCadastro['guardar'] =>
     ({ avisoEm: agora, semCadastro, assunto: '', setor: undefined, quem: undefined, disse: undefined, detalhe: undefined, ...mais });
-  // a saudação e a pergunta sorteadas cada uma por si
-  const perguntar: PassoSemCadastro = { responder: saudacao(agora, sorteio), enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, (sorteio * 10) % 1) }, alvo: null, guardar: guardar('perguntou') };
+  const perguntar: PassoSemCadastro = { responder: ola(agora), enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio) }, alvo: null, guardar: guardar('perguntou') };
   // "menu" recomeça com o robô, como para quem tem cadastro
   if (pediuOMenu(texto)) return perguntar;
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
@@ -271,6 +256,9 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // quem já chega dizendo com quem quer falar não precisa da pergunta; depois dela, basta o nome aparecer ("é com a Ana")
   const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe)
     || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
+  // "tudo bem, e você?" com a conversa já adiante: ela responde, e a pergunta de antes continua valendo
+  if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto)))
+    return { responder: sorteada(BEM_E_EU, sorteio), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
   // no meio das perguntas do balancete: a resposta segue nelas, a não ser que ele peça uma pessoa, ameace ou mude de assunto
   if ((detalhando || (escolhendo && g.detalhe)) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
     const outro = !detalhando || g.detalhe!.etapa === 'finalidade' || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);

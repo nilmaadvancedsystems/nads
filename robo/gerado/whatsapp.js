@@ -5358,20 +5358,7 @@ const PERGUNTAS_DO_ASSUNTO = [
 	"Com qual assunto posso te ajudar?"
 ];
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
-const SAUDACOES = [
-	"Olá, {dia}! Tudo bem com você?",
-	"Oi, {dia}, tudo bem com você?",
-	"Olá, {dia}, como você está?",
-	"Oi, {dia}, tudo bem por aí?",
-	"Olá, {dia}, que bom falar com você. Tudo bem?",
-	"Oi, {dia}, como vai você?",
-	"Olá, {dia}, espero que esteja tudo bem com você. 😊",
-	"Olá, {dia}, tudo bem com você? 😊",
-	"Oi, {dia}, que bom ter você por aqui. Tudo bem?",
-	"Olá, {dia}, tudo certinho com você?"
-];
-const saudacao = (agora, sorteio) => sorteada(SAUDACOES, sorteio).replace("{dia}", saudacaoDoAtendimento(agora).toLowerCase());
-const ola = (agora) => "Olá, " + saudacaoDoAtendimento(agora).toLowerCase() + "!";
+const ola = (agora) => saudacaoDoAtendimento(agora) + ", tudo bem?";
 const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e extratos";
 const ASSUNTOS = [
 	["Impostos, guias e notas fiscais", "fiscal"],
@@ -5525,10 +5512,10 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		...mais
 	});
 	const perguntar = {
-		responder: saudacao(agora, sorteio),
+		responder: ola(agora),
 		enquete: {
 			...ENQUETE_DO_ASSUNTO,
-			pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio * 10 % 1)
+			pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio)
 		},
 		alvo: null,
 		guardar: guardar("perguntou")
@@ -5608,6 +5595,17 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		sorteio
 	});
 	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
+	if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto))) return {
+		responder: sorteada(BEM_E_EU, sorteio),
+		alvo: null,
+		guardar: guardar(g.semCadastro, {
+			assunto: g.assunto || "",
+			setor: g.setor,
+			quem: g.quem,
+			disse: g.disse,
+			detalhe: g.detalhe
+		})
+	};
 	if ((detalhando || escolhendo && g.detalhe) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
 		const outro = !detalhando || g.detalhe.etapa === "finalidade" || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
 		if (!outro || outro === g.setor) {
@@ -10672,7 +10670,6 @@ exports.RESPOSTA_MAX_MS = RESPOSTA_MAX_MS;
 exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
 exports.SABER_INICIAL = SABER_INICIAL;
-exports.SAUDACOES = SAUDACOES;
 exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
