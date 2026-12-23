@@ -89,6 +89,26 @@ try:
 except a.Falha as e:
     assert e.login and entrou == ['WPHD']
 
+# o programa que demora a mostrar a janela: rodando, espera além dos 90 s; sem rodar, desiste nos 90 s
+relogio = {'t': 0.0}
+a.time = types.SimpleNamespace(time=lambda: relogio['t'], sleep=lambda s: relogio.__setitem__('t', relogio['t'] + s))
+a.trazer_para_tela = lambda prog, log=print: ([], None)
+a.janelas_do = lambda prog: []
+a.garantir_wphd = lambda log=print: 10
+a._botao = lambda w, nome: 11
+a._clicar_janela = lambda b: None
+a.login_do = lambda c: None
+a.win32gui.ShowWindow = a.win32gui.SetForegroundWindow = lambda *x: None
+a.principal_do = lambda prog: 30 if relogio['t'] > 130 else None
+a.rodando = lambda c=(): [(1, 'wcont.exe')]
+assert a.garantir('contabil', log=lambda t: None) == 30
+relogio['t'], a.principal_do, a.rodando = 0.0, lambda prog: None, lambda c=(): []
+try:
+    a.garantir('contabil', log=lambda t: None)
+    raise SystemExit('devia falhar')
+except a.Falha as e:
+    assert 'não abriu em 90 s' in str(e) and relogio['t'] < 120
+
 # a credencial recusada: a mesma não vale de novo; gravada outra vez, vale
 fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'alterdata_login.py'), encoding='utf-8').read()
 trecho = fonte[fonte.index('def gravada_em'):fonte.index("if '--tem'")]

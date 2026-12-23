@@ -39,6 +39,7 @@ PROGRAMAS = {
 # o WPHD é o AlterdataPack.exe, da pasta ALTERDATAPACK (visto no PC do Vitor em 23/12/2026)
 WPHD = ('alterdatapack', 'wphd')
 FECHAVEIS = ('wcont', 'wfiscal', 'wdp') + WPHD
+CARREGANDO = 300     # o máximo, em segundos, que o programa já rodando tem para mostrar a janela principal
 NAO_SAO = ('unins', 'atualiz', 'update', 'setup', 'instal', 'config', 'suporte', 'registr', 'servi', 'service')
 ES_PASSWORD = 0x20
 COMANDO_DA_SENHA = 'cmdkey /generic:nads-alterdata-robo /user:USUARIO /pass'
@@ -473,7 +474,8 @@ def garantir(prog, prazo=90, log=print):
     log('PASSO: abrindo o ' + botao_nome + ' pelo WPHD')
     _clicar_janela(b)
     limite = time.time() + prazo
-    while time.time() < limite:
+    maximo = time.time() + CARREGANDO     # o Contábil levou mais de 90 s para mostrar a janela (23/12/2026): rodando, espera mais
+    while time.time() < limite or (time.time() < maximo and rodando(exes)):
         time.sleep(1)
         _guia_ver_depois()
         lg = login_do(exes)
@@ -490,7 +492,8 @@ def garantir(prog, prazo=90, log=print):
             _guia_ver_depois()
             log('PASSO: o ' + botao_nome + ' abriu')
             return h
-    raise Falha('cliquei no ' + botao_nome + ' do WPHD e ele não abriu em ' + str(prazo) + ' s')
+    raise Falha('cliquei no ' + botao_nome + ' do WPHD e ' + ('ele está rodando, mas não mostrou a janela em ' + str(CARREGANDO)
+                if rodando(exes) else 'ele não abriu em ' + str(prazo)) + ' s')
 
 
 if __name__ == '__main__':
