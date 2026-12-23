@@ -2737,7 +2737,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
 
   // 22/12/2026, o "atendente-humano": quem assume vê a urgência e a primeira frase, e o cliente não; a ameaça passa a uma pessoa mesmo que a IA não chame
   for (const [caso, fala, saida, noPedido] of [
-    ['a IA escreveu o resumo', 'o DAS veio errado de novo', { equipe: ['DAS de novembro errado'], transbordo: { urgencia: 'alta', motivo: 'erro que se repete', resumo: 'DAS errado pela segunda vez', verificado: 'mandei o DAS de novembro', primeiraFrase: 'Oi, já estou com o seu DAS aqui.' } },
+    ['a IA escreveu o resumo', 'o DAS de novembro veio com outro valor', { equipe: ['DAS de novembro errado'], transbordo: { urgencia: 'alta', motivo: 'erro que se repete', resumo: 'DAS errado pela segunda vez', verificado: 'mandei o DAS de novembro', primeiraFrase: 'Oi, já estou com o seu DAS aqui.' } },
       ['Urgência ALTA: erro que se repete', 'Relato: DAS errado pela segunda vez', 'Já verificado: mandei o DAS de novembro', 'Sugestão para começar: "Oi, já estou com o seu DAS aqui."', 'DAS de novembro errado']],
     ['a ameaça que a IA não passou', 'vou no Procon contra vocês', { equipe: [] }, ['Urgência ALTA: o cliente falou em Procon', 'vou no Procon contra vocês']],
   ]) {
@@ -2752,6 +2752,27 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const a = (db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {}).atendimento || {};
     igual('o resumo para quem assume, ' + caso, a.pedido, noPedido);
     verdade('e o cliente não lê a urgência nem a sugestão, ' + caso, sock.mandadas.length > 0 && !sock.mandadas.some(m => /urg[eê]ncia|Sugest[aã]o para|Relato:|Procon/i.test(m.text || '')));
+  }
+
+  // 23/12/2026, o Vitor: "se o cliente estressar, xingar ou comentário negativo, você sempre vai direcionar a um atendente o mais rápido possível"
+  {
+    const N = '553888776688';
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, iaCuida: true, liberado: true, equipe: true });
+    comTransacao(db);
+    db._docs.set('clientes/cIA', { ativo: true, codigoOrigem: '821', nome: 'Loja da Nota', telefone: '(38) 98877-6688' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    let chamou = 0;
+    saidaDoClaude = () => { chamou++; return '{"resposta": "resposta da IA", "documentos": [], "equipe": [], "chamado": null}'; };
+    await Z.receber(texto(N, 'que merda, ninguém responde nessa porcaria'));
+    await pausaB();
+    const c = db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)) || {};
+    const foi = sock.mandadas.map(m => m.text || '').filter(Boolean);
+    verdade('com raiva: ela reconhece, passa a uma pessoa e manda o protocolo, sem menu e sem a IA', W.FRASES_DA_EMOCAO.xingou.includes(foi[0]) && /uma pessoa da equipe/.test(foi[1] || '') && /protocolo/i.test(foi[2] || '') && foi.length === 3 && !chamou);
+    igual('com raiva: quem atende vê a urgência e o que ele escreveu', (c.atendimento || {}).pedido, ['Urgência ALTA: o cliente está com raiva', 'que merda, ninguém responde nessa porcaria']);
+    verdade('com raiva: a conversa espera a equipe', (c.esperaDe || []).length > 0);
+    await Z.receber(texto(N, 'absurdo isso'));
+    await pausaB();
+    igual('com raiva de novo: ela não repete por cima da equipe', sock.mandadas.filter(m => m.text).length, 3);
   }
 
   // 22/12/2026, o print do dono: a IA respondeu e chamou a equipe; no cartão, "Deixar com a IA" fez o cliente receber outra resposta

@@ -110,7 +110,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     const c = conversa(); c.assunto(); c.toca('documento', AMBOS);
     const g = c.g();
     expect(passoSemCadastro(g, 'quero falar com a Clara', AGORA + 9000, EQUIPE, { afunila: true })).toMatchObject({ alvo: { uids: ['cla'] }, guardar: { detalhe: { docs: ['Balanço', 'Balancete'] } } });
-    expect(passoSemCadastro(g, 'vou no Procon', AGORA + 9000, EQUIPE, { afunila: true })).toMatchObject({ responder: 'Sinto muito pelo transtorno.', guardar: { semCadastro: 'passou' } });
+    expect(passoSemCadastro(g, 'vou no Procon', AGORA + 9000, EQUIPE, { afunila: true })).toMatchObject({ urgente: 'reclamou', guardar: { semCadastro: 'passou' } });
     c.toca('finalidade', AUDITORIA);
     expect(c.diz('na verdade é sobre férias')?.escolher).toBe('dp');
     const d = conversa(); d.assunto();

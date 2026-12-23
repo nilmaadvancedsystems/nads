@@ -130,7 +130,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     // quem já diz o que quer, com quem, ou reclama, segue sem a enquete dos assuntos
     expect(diz('tudo bem, preciso de uma guia')).toMatchObject({ responder: 'Claro! 😊', escolher: 'fiscal' });
     expect(diz('quero falar com a Bia')?.alvo?.uids).toEqual(['bia']);
-    expect(diz('vou no Procon')?.responder).toBe('Sinto muito pelo transtorno.');
+    expect(diz('vou no Procon')?.urgente).toBe('reclamou');
     // o que ele escreveu antes da enquete chega a quem atende
     const antes = passoSemCadastro(null, 'queria uma informação', AGORA, EQUIPE)!;
     const pergunta = passoSemCadastro(antes.guardar, 'tudo bem', AGORA + 9000, EQUIPE)!;
@@ -239,7 +239,7 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
     expect(vota({ ...g, pessoa: { uid: 'bia', em: AGORA + 4000 } }, 'Ana', AGORA + 5000)).toBeNull();
   });
   it('a ameaça no meio da escolha não espera a enquete', () => {
-    expect(passoSemCadastro(escolhendo, 'vou no Procon', AGORA + 1000, EQUIPE)).toMatchObject({ responder: 'Sinto muito pelo transtorno.', depois: 'Vou falar com a equipe agora mesmo para te ajudar.', alvo: { setor: 'fiscal' } });
+    expect(passoSemCadastro(escolhendo, 'vou no Procon', AGORA + 1000, EQUIPE)).toMatchObject({ urgente: 'reclamou', depois: expect.stringContaining('uma pessoa da equipe'), alvo: { setor: 'fiscal' } });
   });
   it('as frases: todas com o nome, nenhuma com setor, "já avisei" nem promessa de que é a pessoa que escreve; duas seguidas não começam igual', () => {
     expect(new Set(FRASES_DO_AGRADECIMENTO).size).toBe(FRASES_DO_AGRADECIMENTO.length);

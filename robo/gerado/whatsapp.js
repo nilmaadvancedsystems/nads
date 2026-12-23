@@ -1533,6 +1533,7 @@ const linhasDoTransbordo = (t) => !t ? [] : [
 const REGRAS_DO_TRANSBORDO = [
 	"ATENDIMENTO HUMANO:",
 	"- Cliente com um problema, atraso, cobrança errada ou irritado: a primeira frase reconhece o transtorno do caso dele (\"Sinto muito por isso, sei que o prazo está em cima.\"), e só depois você pede um dado ou explica. Uma vez só, sem exagero. Pedido comum não precisa disso.",
+	"- Perceba a emoção dele a cada mensagem. Xingou, está com raiva, reclamou ou fez comentário negativo: não rebata nem explique, reconheça com gentileza e ponha em \"equipe\", urgência \"alta\", na mesma resposta.",
 	"- Nunca negue um direito do cliente, nem invente prazo, regra ou política do escritório.",
 	"- Vai sempre em \"equipe\", sem discutir nem prometer nada: ameaça de Procon, Reclame Aqui, ação judicial ou contestação de pagamento; desconto, devolução, isenção ou negociação de valor; erro grave ou que se repete; dado sensível.",
 	"- Quando houver algo em \"equipe\" ou em \"chamado\", ponha também no JSON \"transbordo\": {\"urgencia\": \"baixa\" | \"media\" | \"alta\", \"motivo\": \"por que passou\", \"resumo\": \"o relato em até 2 linhas\", \"verificado\": \"o que você já conferiu ou mandou\", \"primeiraFrase\": \"como a pessoa da equipe pode começar\"}. Só a equipe lê. Use só o que está na conversa e nos dados; sem nada verificado, \"\". A primeira frase não promete prazo nem solução."
@@ -5401,6 +5402,87 @@ function passoDoDetalhe(d, texto, agora, { voto, voz = vozDaSona() } = {}) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappEmocao.ts
+const DO_DIA_A_DIA$1 = /\b(taxa|coleta|cesto|saco|recolhimento)s? d[eo] lixo\b|\blixo (hospitalar|reciclavel|industrial|eletronico)\b|\breclama(cao|coes|toria|torias) trabalhistas?\b|\b(nao|nem) (foi|e|esta|ta|achei|ficou) (tao |nada |muito )?(ruim|pessimo|horrivel|absurdo)\b|\b(nao|sem) (quero |queria )?(reclamar|reclamacao|reclamando)\b|\bdemora (quanto|muito)( tempo)? (pra|para)\b|\b(vai|pode|costuma) demorar( muito)?\b|\bdemora muito\?/g;
+const XINGOU = [
+	/\b(porras?|caralhos?|krl|crl|merdas?|bostas?|pqp|vsf|vtnc|vtmnc|tnc|fdp|puta que pariu|puta merda|filh[oa]s? d[ae] (uma )?puta|vai (se|te|tomar no|pra puta|a merda)( f\w+| cu)?|se f(o|u)d\w*|toma(r)? no cu|foda se|fodase)\b/,
+	/\b(idiotas?|imbecil|imbecis|otari[oa]s?|babacas?|arrombad[oa]s?|cuz(ao|oes|ona)|desgracad[oa]s?|vagabund[oa]s?|safad[oa]s?|pilantras?|picaretas?|ladr(ao|oes)|palhac[oa]s?|retardad[oa]s?|inutil|inuteis|incompetentes?|burr[oa]s? demais|sua? burr[oa]|seus? burros|robo burro|corja|canalhas?)\b/,
+	/\b(voces|vcs|ces|vc|voce|isso|isto|esse \w+|essa \w+|atendimento) (e|sao|esta|ta|estao|tao|virou) (um |uma |uns |umas )?(lixo|desgraca|piada|porcaria)\b|\bque (lixo|desgraca|porcaria|inferno|palhacada)\b|\bpalhacada\b/
+];
+const DEMORA = [
+	/\b(que|quanta) demora\b|\bdemora(ndo)? (demais|do caramba|da peste|absurda|tanto|pra caramba)\b|\b(esta|ta|estao|tao|voces|vcs) demora(m|ndo)( muito| demais)?\b|\bdemora(ram|m)? (pra|para) (responder|atender|me atender|resolver)\b/,
+	/\bate (agora|hoje) (nada|ninguem|nao)\b|\b(estou|to|tou) (te |a |ha )?(esperando|aguardando) (ha|a|faz|desde|tem) \w+|\b(faz|tem|ha) (horas|dias|semanas|meses) que\b.*\b(espero|esperando|pedi|pedindo|aguardo|aguardando|ninguem)\b/,
+	/\bninguem (me )?(responde|respondeu|atende|atendeu|resolve|resolveu|retorna|retornou|fala nada|faz nada)\b|\b(voces|vcs) (nunca|nao) (me )?(respondem|atendem|retornam|responderam|retornaram)\b/,
+	/\b(ja|e) (pedi|falei|mandei|liguei|perguntei|cobrei|expliquei|e a)\b.*\b(varias|mil|trocentas|[2-9]|duas|tres|quatro|cinco|dez|muitas|inumeras) (vezes|x)\b|\b(segunda|terceira|quarta|quinta|decima|milesima) vez que (eu )?(peco|falo|mando|pergunto|cobro|ligo|estou|to)\b/
+];
+const RECLAMOU = [
+	/\b(absurdo|vergonha|vergonhoso|descaso|falta de (respeito|consideracao|profissionalismo|compromisso|educacao)|desrespeito|ridicul[oa]|pessim[oa]|horrivel|lamentavel|inadmissivel|inaceitavel|revoltante|decepcao|decepcionad[oa]|decepcionante|sacanagem)\b/,
+	/\b(estou|to|tou|fiquei|ando|ja estou|ja to|bem|muito) (muito |bem |super |ja |ficando |mega )?(irritad[oa]|estressad[oa]|nervos[oa]|revoltad[oa]|indignad[oa]|put[oa]|bravo|brava|chatead[oa]|insatisfeit[oa]|com raiva|com odio|de saco cheio|cansad[oa] (disso|de esperar|de pedir|de falar|de cobrar|de voces|de vcs))\b|\b(com raiva|saco cheio|me irrita|me estressa|paciencia (acabou|esgotou)|perdi a paciencia|perdendo a paciencia|sem paciencia|haja paciencia)\b/,
+	/\b(nao aguento mais|cansei (disso|de|dessa|desse|ja)|cansei$|ja deu$|chega disso|assim nao da|desse jeito nao da|nao da mais)\b/,
+	/\b(voces|vcs) (nunca|nao) (resolvem|prestam|servem|ajudam|cumprem|sabem (de )?nada|fazem nada|fazem (isso )?direito)\b|\b(voces|vcs) (so|sempre) (erram|enrolam|mentem|atrapalham|atrasam)\b|\b(voces|vcs) (erraram|mentiram|me enrolaram|estao me enrolando|tao me enrolando)\b/,
+	/\b(erraram|errou|errado) (de novo|outra vez|novamente|mais uma vez)\b|\bde novo (isso|esse erro|errado)\b|\b(nao resolve(m|u|ram)?|nao adianta|nao serve|nao presta) ?(nada|pra nada|falar|pedir)\b/,
+	/\b(nao gostei|nao estou gostando|nao to gostando|odiei|detestei)\b|\b(atendimento|servico|trabalho|suporte|escritorio|robo|sistema|voces|vcs)( \w+){0,2} (e |esta |ta |foi |muito |bem |super |horrivelmente )*(ruim|ruins|fraco|chato|chata|mal feito|a desejar|uma droga|decep\w+)\b|\bmuito ruim (o |esse |este |a )?(atendimento|servico|trabalho|suporte)\b|\bque droga\b/,
+	/\b(vou|quero|to pensando em|estou pensando em|penso em|acho que vou) (trocar|mudar|sair|cancelar) (de|da|com|o|a) (contador\w*|contabilidade|escritorio|voces|vcs|contrato com (voces|vcs))\b/,
+	/\b(odeio|nao quero|nao vou) (falar|conversar|ficar falando) com (robo|maquina|gravacao)\b|\b(voce|vc) (nao (esta |ta )?(entende|entendendo|entendeu) nada|nao serve|nao me ajuda)\b/
+];
+const EMOJI_DE_RAIVA = /[😡🤬😠👿💩🖕👎😤]/u;
+function emocaoDoCliente(texto) {
+	const cru = String(texto || "");
+	const t = cru.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/([a-z])\1{2,}/g, "$1").replace(/[^a-z0-9?]+/g, " ").replace(/\s*\?+/g, "?").trim().replace(DO_DIA_A_DIA$1, " ").replace(/\?/g, " ").replace(/\s+/g, " ").trim();
+	if (XINGOU.some((r) => r.test(t)) || /[🤬🖕]/u.test(cru)) return "xingou";
+	if (DEMORA.some((r) => r.test(t))) return "demora";
+	if (RECLAMOU.some((r) => r.test(t)) || EMOJI_DE_RAIVA.test(cru) || casoDelicado(cru)) return "reclamou";
+	const letras = cru.replace(/[^\p{L}]/gu, "");
+	return letras.length >= 8 && letras === letras.toUpperCase() && /[!?]{2,}/.test(cru) ? "demora" : null;
+}
+const FRASES_DA_EMOCAO = {
+	xingou: [
+		"Eu entendo a sua irritação, e sinto muito por isso.",
+		"Sinto muito que tenha chegado a esse ponto, de verdade.",
+		"Me desculpa pelo transtorno, eu imagino como isso é chato.",
+		"Poxa, sinto muito, não era assim que a gente queria te atender.",
+		"Eu te entendo, e peço desculpa por essa situação."
+	],
+	demora: [
+		"Me desculpa pela espera, eu sei como isso é ruim.",
+		"Sinto muito pela demora, eu entendo a sua preocupação.",
+		"Poxa, me desculpa por te deixar esperando.",
+		"Eu entendo, esperar assim é muito chato, me desculpa.",
+		"Peço desculpa pela demora, vamos cuidar disso com você."
+	],
+	reclamou: [
+		"Sinto muito por isso, eu entendo a sua chateação.",
+		"Poxa, me desculpa pelo transtorno.",
+		"Obrigada por me contar, sinto muito que tenha sido assim.",
+		"Eu entendo o seu lado, e sinto muito por essa situação.",
+		"Me desculpa por isso, a sua reclamação é muito importante para a gente."
+	]
+};
+const FRASES_DO_ATENDENTE = [
+	"Vou te passar agora mesmo para {nome}, para cuidar disso com você.",
+	"Vou chamar {nome} agora para falar com você.",
+	"Para você não esperar mais, vou chamar {nome} agora mesmo.",
+	"Quero que isso se resolva logo, vou te passar agora para {nome}.",
+	"Vou pedir para {nome} falar com você o quanto antes."
+];
+const FRASES_DO_ATENDENTE_DEPOIS = [
+	"O escritório está fechado agora, mas já deixei anotado para {nome} falar com você primeiro.",
+	"Agora o escritório está fechado, e vou pedir para {nome} te procurar assim que abrir.",
+	"Deixei o seu caso como prioridade, e {nome} fala com você assim que o escritório abrir."
+];
+function acolher(emocao, nome, agora, voz) {
+	return {
+		responder: dizer(voz, FRASES_DA_EMOCAO[emocao]),
+		depois: dizer(voz, foraDoHorario(agora) ? FRASES_DO_ATENDENTE_DEPOIS : FRASES_DO_ATENDENTE, { nome: nome ? "*" + nome + "*" : "uma pessoa da equipe" })
+	};
+}
+const avisoDaEmocao = (e, texto = "") => "Urgência ALTA: " + (casoDelicado(texto) ? "o cliente " + casoDelicado(texto) : {
+	xingou: "o cliente está com raiva",
+	demora: "o cliente reclama da demora",
+	reclamou: "o cliente está insatisfeito"
+}[e]);
+
+//#endregion
 //#region packages/core/src/robos/whatsappSemCadastro.ts
 const PERGUNTA_VALE_MS = 864e5;
 const FALOU_COM_A_EQUIPE_MS = 6048e5;
@@ -5584,6 +5666,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		quem: void 0,
 		disse: void 0,
 		detalhe: void 0,
+		irritado: void 0,
 		...mais
 	});
 	const perguntar = () => ({
@@ -5596,6 +5679,39 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		...ENQUETE_DO_ASSUNTO,
 		pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO)
 	});
+	const emocao = voto || votoDaPessoa || votoDoDetalhe ? null : emocaoDoCliente(texto);
+	if (emocao) {
+		if (vale && g.semCadastro === "passou" && (g.irritado || !semResposta(g))) return null;
+		const dela = (uid) => {
+			const p = equipe.find((x) => x.uid === uid && x.ativo !== false);
+			return p ? {
+				uids: [p.uid],
+				setor: p.departamento || null,
+				nome: String(p.nome || "")
+			} : null;
+		};
+		const cuidou = g.pessoa && agora - g.pessoa.em < 6048e5 ? dela(g.pessoa.uid) : null;
+		const escolhida = vale && g.quem ? dela(equipe.find((x) => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
+		const setor = vale && g.setor || setorDeQuemNaoTemCadastro(texto);
+		const alvo = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || escolhida || cuidou || (setor ? {
+			uids: [],
+			setor,
+			nome: ""
+		} : null);
+		return {
+			...acolher(emocao, alvo?.nome || "", agora, voz),
+			alvo,
+			urgente: emocao,
+			guardar: guardar("passou", {
+				assunto: vale && g.assunto || "",
+				setor: alvo?.setor || void 0,
+				quem: alvo?.nome || "",
+				disse: [vale ? g.disse : "", texto.trim()].filter(Boolean).join("\n").slice(0, 600),
+				detalhe: vale ? g.detalhe : void 0,
+				irritado: true
+			})
+		};
+	}
 	if (pediuOMenu(texto)) return perguntar();
 	if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
 		if (g.semCadastro === "passou" && !trocouAPessoa(g, votoDaPessoa)) return null;
@@ -5689,7 +5805,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			detalhe: g.detalhe
 		})
 	};
-	if ((detalhando || escolhendo && g.detalhe) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
+	if ((detalhando || escolhendo && g.detalhe) && !(pedido && pedido.uids.length)) {
 		const outro = !detalhando || g.detalhe.etapa === "finalidade" || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
 		if (!outro || outro === g.setor) {
 			if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar();
@@ -5710,7 +5826,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			})
 		};
 	}
-	if (cumprimentou && !pedido && !casoDelicado(texto) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
+	if (cumprimentou && !pedido && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
 		const dito = simples(texto), perguntaram = E_VOCE.test(dito);
 		return {
 			responder: NAO_VAI_BEM.test(dito) ? "Poxa, espero que melhore logo. Vou te ajudar no que eu puder." : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU) : ehSoCumprimento(texto) ? dizer(voz, PRAZER) : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? dizer(voz, FRASES_DO_BEM) : dizer(voz, PODE, {}, true),
@@ -5747,12 +5863,6 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		disse,
 		detalhe: escolhendo ? g.detalhe : void 0
 	});
-	if (casoDelicado(texto)) return {
-		responder: "Sinto muito pelo transtorno.",
-		depois: "Vou falar com " + (alvo?.nome ? "*" + alvo.nome + "*" : "a equipe") + " agora mesmo para te ajudar.",
-		alvo,
-		guardar: passou
-	};
 	if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
 	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar();
 	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
@@ -10692,7 +10802,10 @@ exports.FAMILIAS = FAMILIAS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
+exports.FRASES_DA_EMOCAO = FRASES_DA_EMOCAO;
 exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
+exports.FRASES_DO_ATENDENTE = FRASES_DO_ATENDENTE;
+exports.FRASES_DO_ATENDENTE_DEPOIS = FRASES_DO_ATENDENTE_DEPOIS;
 exports.FRASES_DO_BEM = FRASES_DO_BEM;
 exports.FRASES_DO_BEM_E_EU = FRASES_DO_BEM_E_EU;
 exports.FRASES_DO_DETALHE = FRASES_DO_DETALHE;
@@ -10800,6 +10913,7 @@ exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
 exports.aIaJaRespondeu = aIaJaRespondeu;
 exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
+exports.acolher = acolher;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.agradecimento = agradecimento;
 exports.aindaEspera = aindaEspera;
@@ -10812,6 +10926,7 @@ exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
+exports.avisoDaEmocao = avisoDaEmocao;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
 exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
@@ -10861,6 +10976,7 @@ exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehSetor = ehSetor;
 exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
+exports.emocaoDoCliente = emocaoDoCliente;
 exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.enqueteDaPessoa = enqueteDaPessoa;
 exports.enqueteDoTexto = enqueteDoTexto;

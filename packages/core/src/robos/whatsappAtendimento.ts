@@ -696,6 +696,10 @@ export interface ConversaDoAtendimento {
   detalhe?: Detalhe;
   /** as últimas mensagens da Sona a quem não tem cadastro, para ela não repetir palavra (23/12/2026) */
   ditas?: string[];
+  /** ela já acolheu a raiva dele e passou a uma pessoa (whatsappEmocao.ts) */
+  irritado?: boolean;
+  /** o mesmo, de quem tem cadastro: quando foi (ms) */
+  irritadoEm?: number;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };

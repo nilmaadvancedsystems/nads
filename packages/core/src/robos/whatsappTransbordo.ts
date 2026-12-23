@@ -49,6 +49,7 @@ export const linhasDoTransbordo = (t: Transbordo | null | undefined): string[] =
 export const REGRAS_DO_TRANSBORDO = [
   'ATENDIMENTO HUMANO:',
   '- Cliente com um problema, atraso, cobrança errada ou irritado: a primeira frase reconhece o transtorno do caso dele ("Sinto muito por isso, sei que o prazo está em cima."), e só depois você pede um dado ou explica. Uma vez só, sem exagero. Pedido comum não precisa disso.',
+  '- Perceba a emoção dele a cada mensagem. Xingou, está com raiva, reclamou ou fez comentário negativo: não rebata nem explique, reconheça com gentileza e ponha em "equipe", urgência "alta", na mesma resposta.',
   '- Nunca negue um direito do cliente, nem invente prazo, regra ou política do escritório.',
   '- Vai sempre em "equipe", sem discutir nem prometer nada: ameaça de Procon, Reclame Aqui, ação judicial ou contestação de pagamento; desconto, devolução, isenção ou negociação de valor; erro grave ou que se repete; dado sensível.',
   '- Quando houver algo em "equipe" ou em "chamado", ponha também no JSON "transbordo": {"urgencia": "baixa" | "media" | "alta", "motivo": "por que passou", "resumo": "o relato em até 2 linhas", "verificado": "o que você já conferiu ou mandou", "primeiraFrase": "como a pessoa da equipe pode começar"}. Só a equipe lê. Use só o que está na conversa e nos dados; sem nada verificado, "". A primeira frase não promete prazo nem solução.',

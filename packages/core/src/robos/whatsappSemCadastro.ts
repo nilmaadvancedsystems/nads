@@ -22,7 +22,7 @@ import { comecarODetalhe, documentosDitos, passoDoDetalhe, type Detalhe, type Pa
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
-import { casoDelicado } from './whatsappTransbordo';
+import { acolher, emocaoDoCliente, type Emocao } from './whatsappEmocao';
 
 /** por quanto tempo a pergunta (ou a passagem) vale: nesse tempo o robô não pergunta de novo */
 export const PERGUNTA_VALE_MS = 24 * 3600000;
@@ -189,6 +189,8 @@ export interface GuardadoSemCadastro {
   detalhe?: Detalhe;
   /** as últimas mensagens da Sona, para ela não repetir (whatsappJeitoDaSona.ts) */
   ditas?: string[];
+  /** ela já acolheu a raiva e passou a uma pessoa: não repete */
+  irritado?: boolean;
 }
 
 export interface PassoSemCadastro {
@@ -202,8 +204,10 @@ export interface PassoSemCadastro {
   escolher?: SetorQueResponde;
   /** para quem a conversa vai (null = fica com quem já cuida dos sem cadastro) */
   alvo: ComQuemQuerFalar | null;
+  /** o cliente está com raiva ou insatisfeito: quem recebe é avisado com urgência */
+  urgente?: Emocao;
   /** o que guardar na conversa do número */
-  guardar: { avisoEm: number; semCadastro: Etapa; assunto: string; setor?: SetorQueResponde; quem?: string; disse?: string; detalhe?: Detalhe };
+  guardar: { avisoEm: number; semCadastro: Etapa; assunto: string; setor?: SetorQueResponde; quem?: string; disse?: string; detalhe?: Detalhe; irritado?: boolean };
 }
 
 /** ninguém da equipe respondeu ainda: `pessoa` com a mesma hora do aviso foi a Sona que marcou */
@@ -235,9 +239,22 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const voz = vozDaSona(sorteio, g.ditas);
   const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < PERGUNTA_VALE_MS;
   const guardar = (semCadastro: Etapa, mais: Partial<PassoSemCadastro['guardar']> = {}): PassoSemCadastro['guardar'] =>
-    ({ avisoEm: agora, semCadastro, assunto: '', setor: undefined, quem: undefined, disse: undefined, detalhe: undefined, ...mais });
+    ({ avisoEm: agora, semCadastro, assunto: '', setor: undefined, quem: undefined, disse: undefined, detalhe: undefined, irritado: undefined, ...mais });
   const perguntar = (): PassoSemCadastro => ({ responder: ola(agora), enquete: daEnquete(), alvo: null, guardar: guardar('perguntou') });
   const daEnquete = (): EnqueteDoRobo => ({ ...ENQUETE_DO_ASSUNTO, pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO) });
+  // a raiva, o xingamento e a reclamação (23/12/2026): em qualquer ponto da conversa ela para de perguntar, reconhece e passa a uma
+  // pessoa. Quem já cuida dele (ou quem ele escolheu) recebe; senão o setor do assunto; sem assunto, a equipe toda
+  const emocao = voto || votoDaPessoa || votoDoDetalhe ? null : emocaoDoCliente(texto);
+  if (emocao) {
+    if (vale && g.semCadastro === 'passou' && (g.irritado || !semResposta(g))) return null;
+    const dela = (uid: string | undefined): ComQuemQuerFalar | null => { const p = equipe.find(x => x.uid === uid && x.ativo !== false); return p ? { uids: [p.uid], setor: (p.departamento || null) as ComQuemQuerFalar['setor'], nome: String(p.nome || '') } : null; };
+    const cuidou = g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS ? dela(g.pessoa.uid) : null;
+    const escolhida = vale && g.quem ? dela(equipe.find(x => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
+    const setor = (vale && g.setor) || setorDeQuemNaoTemCadastro(texto);
+    const alvo = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || escolhida || cuidou || (setor ? { uids: [], setor, nome: '' } : null);
+    return { ...acolher(emocao, alvo?.nome || '', agora, voz), alvo, urgente: emocao,
+      guardar: guardar('passou', { assunto: (vale && g.assunto) || '', setor: alvo?.setor || undefined, quem: alvo?.nome || '', disse: [vale ? g.disse : '', texto.trim()].filter(Boolean).join('\n').slice(0, 600), detalhe: vale ? g.detalhe : undefined, irritado: true }) };
+  }
   // "menu" recomeça com o robô, como para quem tem cadastro
   if (pediuOMenu(texto)) return perguntar();
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
@@ -280,7 +297,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto)))
     return { responder: dizer(voz, FRASES_DO_BEM_E_EU), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
   // no meio das perguntas do balancete: a resposta segue nelas, a não ser que ele peça uma pessoa, ameace ou mude de assunto
-  if ((detalhando || (escolhendo && g.detalhe)) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
+  if ((detalhando || (escolhendo && g.detalhe)) && !(pedido && pedido.uids.length)) {
     const outro = !detalhando || g.detalhe!.etapa === 'finalidade' || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
     if (!outro || outro === g.setor) {
       if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar();
@@ -291,7 +308,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   // a resposta ao "tudo bem?" (23/12/2026, o Vitor: "espera o cliente responder o tudo bem"): só agora vai a enquete. Quem já diz o
   // assunto, a pessoa ou reclama segue adiante, sem ela
-  if (cumprimentou && !pedido && !casoDelicado(texto) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
+  if (cumprimentou && !pedido && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
     const dito = simples(texto), perguntaram = E_VOCE.test(dito);
     const responder = NAO_VAI_BEM.test(dito) ? 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.'
       : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
@@ -311,8 +328,6 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (ehOkOuObrigado(texto) && (escolhendo || !alvo)) return null;
   if (!alvo && comAEquipe) return null;
   const passou = guardar('passou', { assunto: escolhendo ? g.assunto : '', setor: alvo?.setor || undefined, quem: alvo?.nome || '', disse, detalhe: escolhendo ? g.detalhe : undefined });
-  // a ameaça (Procon, Reclame Aqui, justiça): reconhece o transtorno e passa a uma pessoa, sem enquete
-  if (casoDelicado(texto)) return { responder: 'Sinto muito pelo transtorno.', depois: 'Vou falar com ' + (alvo?.nome ? '*' + alvo.nome + '*' : 'a equipe') + ' agora mesmo para te ajudar.', alvo, guardar: passou };
   // o "oi" e o emoji depois da pergunta não são a resposta dela: continua valendo (o "oi" de minutos depois a repete)
   if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
   if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar();

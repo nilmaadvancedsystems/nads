@@ -1072,6 +1072,7 @@ function vaiFicarQuieta(r, agora) {
   const g = lerAtendimento(r.numero);
   // trocou o voto antes de alguém responder: ela fala
   if (r.voto && (W.trocouOAssunto(g, r.enquete === 'assunto' ? r.voto : '') || W.trocouAPessoa(g, r.enquete === 'pessoa' ? r.voto : ''))) return false;
+  if (g && g.semCadastro === 'passou' && !g.irritado && W.emocaoDoCliente(r.texto) && !W.textoSoltoDoProtocolo(g, r.texto, agora, !!chaves.iaCuida)) return false;
   return !!g && ((g.semCadastro === 'passou' && agora - Number(g.avisoEm || 0) < W.PERGUNTA_VALE_MS) || !!W.textoSoltoDoProtocolo(g, r.texto, agora, !!chaves.iaCuida));
 }
 async function juntarEAtender(r, agora) {
@@ -2268,6 +2269,8 @@ async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
  */
 async function falarComOSetor(acao, r) {
   const e = acao.empresa;
+  // depois da raiva (23/12/2026): a frase dela e o protocolo curto, no lugar do texto de sempre
+  if (acao.frase) await enviar(r.numero, { text: acao.frase }, true, { seguida: true });
   const oque = acao.motivo || 'pediu para falar com ' + (acao.nome || (acao.setor ? 'o ' + W.NOME_DO_SETOR[acao.setor] : 'o escritório'));
   if (!chaves.equipe) { await avisarAEquipe(e, r, oque); return; }
   const agora = Date.now();
@@ -2278,9 +2281,9 @@ async function falarComOSetor(acao, r) {
     await avisarAEquipe(e, r, oque);
     return;
   }
-  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [], pedido: acao.motivo ? [acao.motivo] : [], disse: r.voto ? '' : r.texto })
+  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [], pedido: acao.motivo ? [acao.motivo].concat(acao.frase ? [String(r.texto).slice(0, 160)] : []) : [], disse: r.voto ? '' : r.texto })
     .catch(err => { st.log('whatsapp: não abri o protocolo de', e.nome, '-', err.message); return null; });
-  await enviar(r.numero, { text: p ? p.texto : acao.naoEntendi ? W.textoNaoEntendiEquipe(agora) : W.textoDoEscritorio(agora) }, true);
+  if (!acao.frase || p) await enviar(r.numero, { text: p && acao.frase ? W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) : p ? p.texto : acao.naoEntendi ? W.textoNaoEntendiEquipe(agora) : W.textoDoEscritorio(agora) }, true);
   if (p) guardarProtocolo(r.numero, p.atendimento.protocolo);
   await avisarAEquipe(e, r, oque, [], p);
 }
@@ -2652,19 +2655,24 @@ async function atenderSemCadastro(r, guardada, agora) {
     const guardado = (await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {};
     const nome = String(guardado.nome || guardado.empresa || '') || R.numeroFormatado(r.numero);
     // quem ele escolheu vai anotado: com o Nadszap fechado, quem recebe pode ser o diretor do setor
-    const pedido = [W.resumoDoDetalhe(passo.guardar.detalhe) || passo.guardar.assunto, passo.alvo.nome ? 'Quer falar com ' + passo.alvo.nome : ''].filter(Boolean);
-    p = await abrirAtendimento({ codigo: '', nome }, r, { setor, pessoas: uids, motivo: 'sem empresa no cadastro' + (passo.alvo.nome ? ', quer falar com ' + passo.alvo.nome : ''), pedido, disse: passo.guardar.disse || '' })
+    const pedido = [passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) : '', W.resumoDoDetalhe(passo.guardar.detalhe) || passo.guardar.assunto, passo.alvo.nome ? 'Quer falar com ' + passo.alvo.nome : ''].filter(Boolean);
+    p = await abrirAtendimento({ codigo: '', nome }, r, { setor, pessoas: uids, motivo: (passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) + '. ' : '') + 'sem empresa no cadastro' + (passo.alvo.nome ? ', quer falar com ' + passo.alvo.nome : ''), pedido, disse: passo.guardar.disse || '' })
       .catch(err => { st.log('whatsapp: não abri o protocolo do número sem cadastro -', err.message); return null; });
   }
   if (uids.length && !p) {
     let nome = '';
     await mudarConversa(id, x => { nome = String(x.nome || x.empresa || ''); return Object.assign({ pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)); });
-    if (passo.alvo) for (const uid of uids) avisarNoCelular(uid, { nome: nome || R.numeroFormatado(r.numero) }, { motivo: 'Número sem cadastro: "' + String(r.texto).slice(0, 160) + '"' }, false);
+    if (passo.alvo) for (const uid of uids) avisarNoCelular(uid, { nome: nome || R.numeroFormatado(r.numero) }, { motivo: (passo.urgente ? W.avisoDaEmocao(passo.urgente, r.texto) + '. ' : '') + 'Número sem cadastro: "' + String(r.texto).slice(0, 160) + '"' }, false);
+  }
+  // com raiva e sem assunto (23/12/2026): a conversa é da equipe toda, e quem já a espera é chamado no celular
+  if (passo.urgente && !uids.length) {
+    const doc = (await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {};
+    for (const uid of Array.isArray(doc.esperaDe) ? doc.esperaDe : []) avisarNoCelular(uid, { nome: String(doc.nome || doc.empresa || '') || R.numeroFormatado(r.numero) }, { motivo: W.avisoDaEmocao(passo.urgente, r.texto) + ': "' + String(r.texto).slice(0, 160) + '"' }, false);
   }
   // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
   if (passo.alvo && uids.length && doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
   const enquete = passo.enquete || (passo.escolher ? daPessoa : null);
-  const doProtocolo = p ? W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) : '';
+  const doProtocolo = p && (p.novo || !passo.urgente) ? W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) : '';
   // o que ela diz agora fica guardado, para não repetir palavra nas próximas 4 mensagens (23/12/2026)
   conversa.ditas = W.ultimasDitas(guardada && guardada.ditas, [passo.responder, passo.depois, doProtocolo, enquete && enquete.pergunta]);
   gravarAtendimento(r.numero, conversa);
@@ -2675,7 +2683,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   if (doProtocolo) await enviar(r.numero, { text: doProtocolo }, true, { seguida: true });
   // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
   if (enquete && !await mandarEnquete(r.numero, enquete)) await enviar(r.numero, { text: enquete.tipo === 'assunto' ? enquete.pergunta : W.perguntaEmTexto(enquete) }, true);
-  st.log('whatsapp: número sem cadastro -', passo.guardar.semCadastro === 'cumprimentou' ? 'cumprimentei e espero a resposta' : !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
+  st.log('whatsapp: número sem cadastro -', passo.urgente ? 'emoção: ' + passo.urgente + ', passei para ' + (uids.length || 'a equipe') : passo.guardar.semCadastro === 'cumprimentou' ? 'cumprimentei e espero a resposta' : !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
@@ -2689,6 +2697,21 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   const guardada = W.semOutraEmpresa(lerAtendimento(r.numero), empresas.map(e => e.codigo));
   // sem cadastro (22/12/2026): nada de documento, menu ou IA; só a pergunta "qual assunto você gostaria de tratar?"
   if (!sim && !empresas.length) { await atenderSemCadastro(r, guardada, agora); return; }
+  // com raiva, xingando ou reclamando (23/12/2026, o Vitor: "você sempre vai direcionar a um atendente o mais rápido possível"): sem
+  // menu e sem esperar a IA, a Sona reconhece e abre o atendimento na hora
+  const emocao = chaves.equipe && !r.voto && empresas.length ? W.emocaoDoCliente(r.texto) : null;
+  if (emocao) {
+    // já acolheu e já passou: não repete a desculpa, quem está com ele vê a mensagem
+    if (guardada && agora - Number(guardada.irritadoEm || 0) < W.PERGUNTA_VALE_MS) { await esperarResposta(r, ''); return true; }
+    const e = (guardada && guardada.empresa && empresas.find(x => x.codigo === guardada.empresa.codigo)) || empresas[0];
+    const frase = W.acolher(emocao, '', agora, W.vozDaSona(Math.random(), guardada && guardada.ditas));
+    const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: frase.responder + ' ' + frase.depois });
+    gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: e, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico, irritadoEm: agora, ditas: W.ultimasDitas(guardada && guardada.ditas, [frase.responder, frase.depois]) }));
+    await enviar(r.numero, { text: frase.responder }, true);
+    st.log('whatsapp: emoção: ' + emocao + '; passo para a equipe');
+    await fazer({ tipo: 'escritorio', empresa: e, setor: W.setorDoAssunto(r.texto) || undefined, motivo: W.avisoDaEmocao(emocao, r.texto), frase: frase.depois }, r);
+    return true;
+  }
   // o "tá", "ok", "obrigado" (30/11/2026): encerra o atendimento uma vez, sem o Claude; os seguintes, nada
   const ok = empresas.length ? W.passoDoOk(guardada, r.texto, agora) : null;
   if (ok) {

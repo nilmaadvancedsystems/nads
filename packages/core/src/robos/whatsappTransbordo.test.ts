@@ -40,7 +40,7 @@ describe('o transbordo para a equipe (22/12/2026)', () => {
 
   it('sem cadastro, a ameaça não recebe a enquete: reconhece e passa', () => {
     const p = passoSemCadastro(null, 'vou no Procon contra vocês', Date.UTC(2026, 11, 22, 17), []);
-    expect(p).toMatchObject({ responder: 'Sinto muito pelo transtorno.', depois: 'Vou falar com a equipe agora mesmo para te ajudar.', guardar: { semCadastro: 'passou' } });
+    expect(p).toMatchObject({ urgente: 'reclamou', depois: expect.stringContaining('uma pessoa da equipe'), guardar: { semCadastro: 'passou' } });
     expect(p?.enquete).toBeUndefined();
   });
 });

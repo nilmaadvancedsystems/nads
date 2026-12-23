@@ -42,5 +42,6 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | Depois do "tudo bem?", esperar a resposta; so entao a enquete dos assuntos | "Que bom. 😊" e em seguida a enquete |
 | 23/12/2026 | Se ele perguntar de volta, responder a ele, com 10 variacoes | "Tudo bem também, obrigada. 😊" |
 | 23/12/2026 | "digitando..." em toda mensagem escrita, nunca na enquete | |
+| 23/12/2026 | Perceber a emocao a cada mensagem: xingou, esta com raiva, reclamou ou fez comentario negativo, reconhecer com gentileza e passar a um atendente na hora, sem enquete e sem rebater (whatsappEmocao.ts) | "Eu entendo a sua irritacao, e sinto muito por isso." e "Vou chamar uma pessoa da equipe agora para falar com voce." |
 
 Frase nova: feminina, natural, com varias opcoes que comecem com palavras diferentes, para sempre haver uma que nao repete.
