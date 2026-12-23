@@ -2900,7 +2900,7 @@ def trocar_varios(h):
     tudo bate, troca só essa conta, confere data, valor, banco e o nome da conta nova, e grava. O que não achar fica para o relatório;
     qualquer coisa estranha fecha sem gravar e para."""
     lista = LANC.get('itens') or []
-    feitos, falhas = 0, []
+    feitos, falhas, refazer = 0, [], False
     prazo_maior()
     for i, it in enumerate(lista):
         lado = 'debito' if it.get('debito') else 'credito'
@@ -2914,16 +2914,28 @@ def trocar_varios(h):
             quer[lado] = conta
             return v == quer
         esperar_contabil_livre('o próximo lançamento', 60)
-        # a grade ainda recarregando depois do Atualizar não abre a linha (23/12/2026, o PIX de 5.530,00): procura de novo, pelo valor
-        f = None
-        for procura in dict.fromkeys((it.get('pesquisa') or it['valor'], it['valor'], ' ' + it['valor'])):
-            pesquisar(h, procura.strip())
-            f = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque, 25)
-            if f:
-                break
-            diag(oque + ': não abriu pela pesquisa "' + procura.strip() + '"')
-            esperar_contabil_livre('a grade recarregar', 60)
-            time.sleep(1.5)
+        # depois de gravar um, a pesquisa seguinte às vezes não acha nada (04/12/2026, na exclusão; 23/12/2026, o PIX de 5.530,00): aí a
+        # consulta é refeita do zero, e dali em diante sempre antes de cada item
+        def procurar():
+            for procura in dict.fromkeys((it.get('pesquisa') or it['valor'], it['valor'])):
+                pesquisar(h, procura)
+                achada = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque, 25)
+                if achada:
+                    return achada
+                diag(oque + ': não abriu pela pesquisa "' + procura + '"')
+            return None
+
+        def do_zero():
+            passo('refaço a consulta')
+            limpar_pesquisa(h)
+            preencher(h)
+        if refazer:
+            do_zero()
+        f = procurar()
+        if not f and feitos and not refazer:
+            refazer = True
+            do_zero()
+            f = procurar()
         if not f:
             falhas.append(oque + ': não achei')
             diag(falhas[-1])
@@ -2953,13 +2965,12 @@ def trocar_varios(h):
         if not serve(f, nova):
             desistir('a tela não ficou como pedi (' + json.dumps(_lido(f), ensure_ascii=False) + ')')
         gravar_agora(f, desistir, 3)
-        atualizar_depois_de_gravar(h)
-        esperar_contabil_livre('atualizar a consulta', 60)
         feitos += 1
         passo('gravado ' + str(feitos) + ': ' + oque + ' → ' + nova)
     limpar_pesquisa(h, obrigatorio=False)
     if not feitos:
         falhar('não troquei nenhum: ' + ' | '.join(falhas[:5]))
+    atualizar_depois_de_gravar(h)
     fim(ok=True, consultado=True, alterado=True, trocados=feitos, falhas=falhas)
 
 
