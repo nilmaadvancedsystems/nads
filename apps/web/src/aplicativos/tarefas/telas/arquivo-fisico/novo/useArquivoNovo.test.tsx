@@ -34,7 +34,7 @@ const naFileira = () => montar('local=' + P1F1);
 beforeEach(() => { prepararTeste(); });
 
 describe('a janela e a lista de empresas', () => {
-  it.each([[1280, false, true, false], [1100, true, true, false], [1000, true, false, false], [375, true, false, true]])('em %i px', (largura, media, aoLado, estreita) => {
+  it.each([[1280, false, true, false], [1279, true, true, false], [1180, true, true, false], [1179, true, false, false], [375, true, false, true]])('em %i px', (largura, media, aoLado, estreita) => {
     prepararTeste({ largura });
     const { vm } = montar();
     expect([vm().media, vm().cabeEstanteAoLado, vm().estreita]).toEqual([media, aoLado, estreita]);

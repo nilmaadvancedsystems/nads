@@ -1,5 +1,6 @@
-// As estantes desenhadas: cada uma com a placa no alto, as fileiras (as tábuas) e, em cima delas, as caixas com o código da
-// empresa. A tábua é um botão só; a caixa é um desenho dentro dele, e o clique nela abre a fileira já apontando a caixa.
+// As estantes desenhadas: cada uma com a placa no alto, as fileiras (as tábuas) e, em cima de cada uma, uma linha só de
+// caixas com o código da empresa: na sala de verdade não há caixa em cima de caixa. A tábua é um botão só; a caixa é um
+// desenho dentro dele, e o clique nela abre a fileira já apontando a caixa.
 import { arquivoFisico as af } from '@nads/core';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
@@ -7,24 +8,22 @@ import { andarComAsSetas } from './andarComAsSetas';
 import '../estantes.css';
 
 /** a largura da caixa (a mesma de estantes.css) e o vão entre elas */
-const CAIXA = 25, CAIXA_NO_CELULAR = 30, VAO = 2;
-/** o que pode faltar na linha sem perder uma caixa (elas encolhem): a barra de rolagem não troca 5 por 4 */
+const CAIXA = 26, CAIXA_NO_CELULAR = 30, VAO = 2;
+/** o que pode faltar na linha sem perder uma caixa: elas encolhem uma fração de pixel cada */
 const FOLGA = 2;
 /** sem como medir (nos testes) */
-const POR_LINHA = 5;
-/** mais do que isto vira o "+N": uma fileira cheia não estica as outras estantes */
-const LINHAS_DE_CAIXAS = 3;
+const POR_LINHA = 10;
 
 /** `quais`: só estas prateleiras (a da fileira aberta, ao lado da lista); sem ele, todas (no celular, a escolhida). */
 export function Estantes({ vm, quais }: { vm: ArquivoNovo; quais?: readonly number[] }) {
   const mostradas = quais ?? (vm.estreita ? [vm.prateleira] : vm.mapa.prateleiras);
-  const porTabela = quais || vm.estreita ? mostradas.length : vm.media ? 3 : 6;
+  const porTabela = quais || vm.estreita ? mostradas.length : vm.media ? 2 : 3;
   const grupos: number[][] = [];
   for (let i = 0; i < mostradas.length; i += porTabela) grupos.push(mostradas.slice(i, i + porTabela));
   return <>{grupos.map((g, i) => <Tabela key={i} vm={vm} prateleiras={g} sobra={porTabela - g.length} sozinha={!!quais} />)}</>;
 }
 
-/** Quantas caixas cabem numa linha da tábua, pela largura dela agora (todas as da tabela têm a mesma). */
+/** Quantas caixas cabem na tábua, pela largura dela agora (todas as da tabela têm a mesma). */
 function usePorLinha(caixa: number) {
   const tabela = useRef<HTMLTableElement>(null);
   const [porLinha, setPorLinha] = useState(POR_LINHA);
@@ -32,8 +31,11 @@ function usePorLinha(caixa: number) {
     const el = tabela.current;
     if (!el || typeof ResizeObserver !== 'function') return;
     const medir = () => {
-      const largura = el.querySelector<HTMLElement>('.afn-caixas')?.offsetWidth;
-      if (largura) setPorLinha(Math.max(1, Math.floor((largura + VAO + FOLGA) / (caixa + VAO))));
+      const tabua = el.querySelector<HTMLElement>('.afn-tabua');
+      if (!tabua?.offsetWidth) return;
+      const { paddingLeft, paddingRight } = getComputedStyle(tabua);
+      const largura = tabua.offsetWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+      setPorLinha(Math.floor((largura + VAO + FOLGA) / (caixa + VAO)));
     };
     medir();
     const obs = new ResizeObserver(medir);
@@ -81,7 +83,7 @@ const mesmoLugar = (a: af.Lugar | null, b: af.Lugar) => a?.prateleira === b.prat
 const ehAAberta = (vm: ArquivoNovo, c: af.CelulaDoMapa) => mesmoLugar(vm.lugar, c.lugar);
 
 function Tabua({ vm, c, celula, porLinha }: { vm: ArquivoNovo; c: af.CelulaDoMapa; celula: string; porLinha: number }) {
-  const { visiveis, mais } = af.caixasAVista(c.marcas, LINHAS_DE_CAIXAS * porLinha, vm.acesas?.ids);
+  const { visiveis, mais } = af.caixasAVista(c.marcas, porLinha, vm.acesas?.ids);
   const achada = !!vm.acesas?.locais.has(c.local);
   const abrir = (e: MouseEvent<HTMLButtonElement>) => {
     const caixa = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-caixa]')?.dataset.caixa : undefined;
@@ -93,28 +95,19 @@ function Tabua({ vm, c, celula, porLinha }: { vm: ArquivoNovo; c: af.CelulaDoMap
   return (
     <button type="button" className={'afn-tabua' + (achada ? ' achada' : '')} data-celula={celula} data-ultima={mesmoLugar(vm.ultimoLugar, c.lugar) || undefined}
       aria-label={c.nome + (achada ? ', está aqui' : '')} aria-current={ehAAberta(vm, c) || undefined} title={c.titulo || undefined} onClick={abrir}>
-      <span className="afn-excecao">
-        {c.outrosAnos && <span>{c.outrosAnos}</span>}
-        {c.retiradoCurto && <span className="afn-retirado">{c.retiradoCurto}</span>}
-      </span>
       <span className="afn-caixas">
-        {emLinhas([...visiveis, ...(mais ? [mais] : [])], porLinha).map((linha, i) => (
-          <span key={i} className="afn-linha">
-            {linha.map(m => (typeof m === 'number' ? <span key="mais" className="afn-e-mais">+{m}</span>
-              : <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id))} data-caixa={m.id} title={m.nome}>{m.codigo}</span>))}
-          </span>
-        ))}
+        {visiveis.map(m => <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id))} data-caixa={m.id} title={m.nome}>{m.codigo}</span>)}
+        {mais > 0 && <span className="afn-e-mais">+{mais}</span>}
       </span>
+      {(c.outrosAnos || c.retiradoCurto) && (
+        <span className="afn-excecao">
+          {c.outrosAnos && <span>{c.outrosAnos}</span>}
+          {c.retiradoCurto && <span className="afn-retirado">{c.retiradoCurto}</span>}
+        </span>
+      )}
     </button>
   );
 }
 
 const classeDaCaixa = (m: af.MarcaDaCaixa, achada: boolean) =>
   'afn-caixa' + (m.estado === 'no-lugar' ? '' : ' ' + m.estado) + (achada ? ' achada' : '') + (m.codigo > 999 ? ' comprido' : '');
-
-/** De cima para baixo; a linha incompleta é a de cima, para nenhuma caixa ficar no ar. */
-function emLinhas<T>(itens: readonly T[], porLinha: number): T[][] {
-  const linhas: T[][] = [];
-  for (let fim = itens.length; fim > 0; fim -= porLinha) linhas.unshift(itens.slice(Math.max(0, fim - porLinha), fim));
-  return linhas;
-}

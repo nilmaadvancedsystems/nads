@@ -21,8 +21,8 @@
   .afn-barra .busca-curta.afn-busca{order:0;width:100%;}
 }
 
-/* a estante da prateleira ao lado da fileira aberta */
-.afn-lado{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start;}
+/* a estante da prateleira ao lado da fileira aberta: a largura de 10 caixas numa linha */
+.afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
 
 /* os avisos em cima da página, com lugar para o fechar */
 .afn-aviso{margin-bottom:12px;}
