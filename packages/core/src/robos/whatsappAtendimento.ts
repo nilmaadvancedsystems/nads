@@ -683,9 +683,13 @@ export interface ConversaDoAtendimento {
   /** quando a IA respondeu por último (21/12/2026): com a chave iaCuida, o número que vem depois dela é resposta a ela, não opção do menu */
   iaEm?: number;
   /** o número sem cadastro (22/12/2026, whatsappSemCadastro.ts): a pergunta "com quem você trata?" já saiu, ou a conversa já foi passada (avisoEm diz quando) */
-  semCadastro?: 'perguntou' | 'passou';
+  semCadastro?: 'perguntou' | 'escolhendo' | 'passou';
   /** o assunto que ele tocou na enquete: outro voto é troca de assunto */
   assunto?: string;
+  /** o setor do assunto, quem ele escolheu e o que escreveu até escolher (23/12/2026) */
+  setor?: SetorQueResponde;
+  quem?: string;
+  disse?: string;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };

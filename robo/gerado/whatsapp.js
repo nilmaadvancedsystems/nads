@@ -4862,82 +4862,167 @@ function setorDeQuemNaoTemCadastro(texto) {
 	const achou = DO_DIA_A_DIA.filter(([, r]) => r.test(limpo)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
-const avisei = (alvo, saudacao) => ({
-	responder: saudacao || "Certo, obrigada! 😊",
-	depois: "Já avisei " + (alvo?.nome ? "*" + alvo.nome + "*" : "a equipe") + ", que te responde por aqui."
-});
-const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && (!g.pessoa || g.pessoa.em === g.avisoEm);
-function passoSemCadastro(guardada, texto, agora, equipe, { voto, sorteio = 0 } = {}) {
-	const vale = !!guardada?.semCadastro && agora - Number(guardada.avisoEm || 0) < 864e5;
+const PERGUNTA_DA_PESSOA = "Com quem você prefere falar?";
+const SEM_PREFERENCIA = "Sem preferência";
+const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 1);
+function enqueteDaPessoa(equipe, setor) {
+	const nomes = nomesDoSetor(equipe, setor);
+	return nomes.length < 2 ? null : {
+		tipo: "pessoa",
+		pergunta: PERGUNTA_DA_PESSOA,
+		opcoes: [...nomes, SEM_PREFERENCIA].map((rotulo) => ({
+			rotulo,
+			digita: rotulo
+		}))
+	};
+}
+const perguntaDaPessoaEmTexto = (e) => e.pergunta + "\n\n" + e.opcoes.map((o) => "• " + o.rotulo).join("\n");
+const FRASES_DO_AGRADECIMENTO = [
+	"Obrigada! Vou falar com {nome} para te ajudar.",
+	"Perfeito! Vou chamar {nome} para te ajudar. 😊",
+	"Combinado! Vou falar com {nome} agora mesmo.",
+	"Certinho! Vou passar o seu atendimento para {nome}.",
+	"Claro! Vou falar com {nome} para cuidar disso com você.",
+	"Obrigada por me dizer! Vou chamar {nome} para te ajudar.",
+	"Entendido! Vou pedir ajuda para {nome}. 😊",
+	"Tá certo! Vou falar com {nome} para te ajudar.",
+	"Maravilha! Vou passar tudo para {nome}.",
+	"Tudo certo! Vou chamar {nome} para falar com você."
+];
+function agradecimento(nome, sorteio = 0, antes = "") {
+	const comeco = (f) => f.split(/[^\p{L}]/u)[0];
+	const servem = FRASES_DO_AGRADECIMENTO.filter((f) => comeco(f) !== comeco(antes));
+	return servem[Math.min(servem.length - 1, Math.floor(Math.max(0, sorteio) * servem.length))].replace("{nome}", nome ? "*" + nome + "*" : "a equipe");
+}
+const mensagemDoProtocolo = (protocolo, novo) => "📌 O número do seu protocolo " + (novo ? "é" : "continua") + " *" + protocolo + "*.";
+const semResposta = (g) => !g.pessoa || g.pessoa.em === g.avisoEm;
+const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && semResposta(g);
+const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
+const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
+const simples = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function escolheuAPessoa(equipe, setor, nome, agora, { assunto = "", disse, sorteio = 0, antes = "" } = {}) {
+	const uids = nome ? equipe.filter((p) => p.ativo !== false && p.departamento === setor && String(p.nome || "").trim() === nome).map((p) => p.uid).slice(0, 1) : [];
+	return {
+		responder: agradecimento(nome, sorteio, antes),
+		alvo: {
+			uids,
+			setor,
+			nome
+		},
+		guardar: {
+			avisoEm: agora,
+			semCadastro: "passou",
+			assunto,
+			setor,
+			quem: nome,
+			disse
+		}
+	};
+}
+const unicaDoSetor = (equipe, setor) => {
+	const n = nomesDoSetor(equipe, setor);
+	return n.length === 1 ? n[0] : "";
+};
+function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, sorteio = 0 } = {}) {
+	const g = guardada || {};
+	const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < 864e5;
+	const guardar = (semCadastro, mais = {}) => ({
+		avisoEm: agora,
+		semCadastro,
+		assunto: "",
+		setor: void 0,
+		quem: void 0,
+		disse: void 0,
+		...mais
+	});
 	const perguntar = {
 		responder: ola(agora),
 		enquete: ENQUETE_DO_ASSUNTO,
 		alvo: null,
-		guardar: {
-			avisoEm: agora,
-			semCadastro: "perguntou",
-			assunto: ""
-		}
+		guardar: guardar("perguntou")
 	};
 	if (pediuOMenu(texto)) return perguntar;
-	const trocou = trocouOAssunto(guardada, voto);
-	if (vale && guardada?.semCadastro === "passou" && !trocou) return null;
+	if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
+		if (g.semCadastro === "passou" && !trocouAPessoa(g, votoDaPessoa)) return null;
+		return escolheuAPessoa(equipe, g.setor, votoDaPessoa === "Sem preferência" ? "" : votoDaPessoa, agora, {
+			assunto: g.assunto,
+			disse: g.disse,
+			sorteio
+		});
+	}
+	const trocou = trocouOAssunto(g, voto);
+	if (vale && g.semCadastro === "passou" && !trocou) return null;
+	const esperando = vale && g.semCadastro === "perguntou";
+	const escolhendo = vale && g.semCadastro === "escolhendo" && !!g.setor;
 	const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
 	if (tocou && !tocou[1]) return {
 		...CONTE_O_ASSUNTO,
 		alvo: null,
-		guardar: {
-			avisoEm: agora,
-			semCadastro: "perguntou",
-			assunto: ""
-		}
+		guardar: guardar("perguntou")
 	};
 	if (tocou) {
-		const alvo = {
-			uids: [],
-			setor: tocou[1],
-			nome: ""
-		};
+		if (escolhendo && g.assunto === tocou[0]) return null;
 		return {
-			...avisei(alvo, reforco(tocou[0], sorteio, trocou)),
-			alvo,
-			guardar: {
-				avisoEm: agora,
-				semCadastro: "passou",
-				assunto: tocou[0]
-			}
+			responder: reforco(tocou[0], sorteio, trocou || escolhendo && !!g.assunto),
+			escolher: tocou[1],
+			alvo: null,
+			guardar: guardar("escolhendo", {
+				assunto: tocou[0],
+				setor: tocou[1]
+			})
 		};
 	}
-	const esperando = vale && guardada?.semCadastro === "perguntou";
-	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando ? quemFoiCitado(texto, equipe) : null);
-	const comAEquipe = !esperando && !!guardada?.pessoa && agora - guardada.pessoa.em < 6048e5;
-	const setor = pedido || comAEquipe ? null : setorDeQuemNaoTemCadastro(texto);
+	const disse = [g.disse, texto.trim()].filter(Boolean).join("\n").slice(0, 600);
+	if (escolhendo && TANTO_FAZ.test(simples(texto))) return escolheuAPessoa(equipe, g.setor, "", agora, {
+		assunto: g.assunto,
+		disse: g.disse,
+		sorteio
+	});
+	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
+	const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < 6048e5;
+	const setor = pedido || comAEquipe ? null : escolhendo ? g.setor : setorDeQuemNaoTemCadastro(texto);
 	const alvo = pedido || (setor ? {
 		uids: [],
 		setor,
 		nome: ""
 	} : null);
-	if (!alvo && (comAEquipe || ehOkOuObrigado(texto))) return null;
+	if (ehOkOuObrigado(texto) && (escolhendo || !alvo)) return null;
+	if (!alvo && comAEquipe) return null;
+	const passou = guardar("passou", {
+		assunto: escolhendo ? g.assunto : "",
+		setor: alvo?.setor || void 0,
+		quem: alvo?.nome || "",
+		disse
+	});
 	if (casoDelicado(texto)) return {
-		...avisei(alvo, "Sinto muito pelo transtorno."),
+		responder: "Sinto muito pelo transtorno.",
+		depois: "Vou falar com " + (alvo?.nome ? "*" + alvo.nome + "*" : "a equipe") + " agora mesmo para te ajudar.",
 		alvo,
-		guardar: {
-			avisoEm: agora,
-			semCadastro: "passou",
-			assunto: ""
-		}
+		guardar: passou
 	};
-	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(guardada?.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
+	if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
+	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
 	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
-	if (alvo || esperando) return {
-		...avisei(alvo, esperando ? "" : ola(agora)),
-		alvo,
-		guardar: {
-			avisoEm: agora,
-			semCadastro: "passou",
-			assunto: ""
-		}
+	if (alvo && alvo.setor && !alvo.uids.length && !(escolhendo && alvo.setor === g.setor)) return {
+		responder: esperando || escolhendo ? "Claro! 😊" : ola(agora),
+		escolher: alvo.setor,
+		alvo: null,
+		guardar: guardar("escolhendo", {
+			setor: alvo.setor,
+			disse
+		})
 	};
+	if (alvo || esperando) {
+		const obrigada = agradecimento(alvo?.nome || "", sorteio);
+		return {
+			...esperando || escolhendo ? { responder: obrigada } : {
+				responder: ola(agora),
+				depois: obrigada
+			},
+			alvo,
+			guardar: passou
+		};
+	}
 	return perguntar;
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
@@ -9843,6 +9928,7 @@ exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
+exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
 exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -9897,6 +9983,7 @@ exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
 exports.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTA_A_QUEM_NAO_TEM_CADASTRO;
+exports.PERGUNTA_DA_PESSOA = PERGUNTA_DA_PESSOA;
 exports.PERGUNTA_VALE_MS = PERGUNTA_VALE_MS;
 exports.PRAZO_DO_ACEITE_MS = PRAZO_DO_ACEITE_MS;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
@@ -9914,6 +10001,7 @@ exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
 exports.SABER_INICIAL = SABER_INICIAL;
 exports.SEM_FRASE = SEM_FRASE;
+exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
 exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
 exports.TENTATIVAS_SEM_REPETIR = TENTATIVAS_SEM_REPETIR;
@@ -9942,6 +10030,7 @@ exports.aIaJaRespondeu = aIaJaRespondeu;
 exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
+exports.agradecimento = agradecimento;
 exports.aindaEspera = aindaEspera;
 exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
@@ -9952,7 +10041,6 @@ exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
-exports.avisei = avisei;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoDaNotaBaixa = avisoDaNotaBaixa;
 exports.avisoDaQuedaDoChip = avisoDaQuedaDoChip;
@@ -10000,12 +10088,14 @@ exports.ehSetor = ehSetor;
 exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.encerraSozinhoEm = encerraSozinhoEm;
+exports.enqueteDaPessoa = enqueteDaPessoa;
 exports.enqueteDoTexto = enqueteDoTexto;
 exports.enqueteDoVoto = enqueteDoVoto;
 exports.enquetesQueValem = enquetesQueValem;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
 exports.escolhaPor = escolhaPor;
+exports.escolheuAPessoa = escolheuAPessoa;
 exports.especialDaEnquete = especialDaEnquete;
 exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
@@ -10055,6 +10145,7 @@ exports.mensagemDoDp = mensagemDoDp;
 exports.mensagemDoGrupo = mensagemDoGrupo;
 exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
+exports.mensagemDoProtocolo = mensagemDoProtocolo;
 exports.mensagensDaPessoa = mensagensDaPessoa;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
@@ -10108,6 +10199,7 @@ exports.pedidoRespondido = pedidoRespondido;
 exports.pediuOMenu = pediuOMenu;
 exports.perguntaAoClaude = perguntaAoClaude;
 exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
+exports.perguntaDaPessoaEmTexto = perguntaDaPessoaEmTexto;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
@@ -10178,9 +10270,11 @@ exports.textoSoltoDoProtocolo = textoSoltoDoProtocolo;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.transferenciaMuda = transferenciaMuda;
+exports.trocouAPessoa = trocouAPessoa;
 exports.trocouOAssunto = trocouOAssunto;
 exports.ultimaTransferencia = ultimaTransferencia;
 exports.umaDas = umaDas;
+exports.unicaDoSetor = unicaDoSetor;
 exports.usaOWhatsapp = usaOWhatsapp;
 exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
