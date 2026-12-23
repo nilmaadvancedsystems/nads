@@ -334,7 +334,38 @@ function iniciarAlterdata(db, log) {
   // sem a credencial nesta máquina (o PC do Vitor): até esta hora, não olha de novo. Sem isto, com o Contábil fechado, cada verificação
   // religava o "entrando" e a fila nunca pegava pedido nenhum, nem o do Fiscal aberto (07/12/2026, Vitor: "pq ele ta cogestionado?")
   let semCredencialAte = 0;
+  /** O PC de uma pessoa: só diz no banco se a credencial do robô existe (não lê a senha, não abre nem digita nada); a cada 10 min. */
+  async function verCredencial() {
+    if (Date.now() - credencialVistaEm < 10 * 60 * 1000) return;
+    credencialVistaEm = Date.now();
+    const tem = await rodarPy(ROTEIRO_LOGIN, ['--tem'], 90 * 1000);
+    await estadoDoc.set({ maquinas: { [ONDE]: { credencial: /TEM:\s*sim/.test(tem.out) ? 'sim' : /TEM:\s*nao/.test(tem.out) ? 'nao' : 'erro' } } }, { merge: true }).catch(() => {});
+  }
+  /**
+   * Abre o Contábil e deixa o usuário e a senha digitados, sem clicar em Entrar (23/12/2026, o Vitor: "não tenta, só deixa digitado
+   * aberto"). Só no PC de uma pessoa, e só quando ela pede: ela confere e entra.
+   */
+  async function deixarDigitado() {
+    if (!DONO_UID) return { ok: false, erro: 'só no PC de uma pessoa' };
+    if (entrando) return { ok: false, erro: 'o robô já está na tela de login' };
+    entrando = true;
+    try {
+      if (!(await contabilRodando())) {
+        if (!fs.existsSync(WCONT)) return { ok: false, erro: 'não achei o Contábil neste PC' };
+        spawn(WCONT, [], { cwd: path.dirname(WCONT), detached: true, stdio: 'ignore' }).unref();
+      }
+      const r = await rodarPy(ROTEIRO_LOGIN, ['--so-digitar', '--esperar', '180'], 240 * 1000);
+      const m = r.out.match(/RESULTADO:\s*(\{.*\})/);
+      let res = { ok: false, erro: 'o roteiro parou sem resultado' };
+      try { if (m) res = JSON.parse(m[1]); } catch (_) { /* mal escrito */ }
+      log('Alterdata: deixar digitado, sem entrar: ' + JSON.stringify(res));
+      return res;
+    } finally { entrando = false; }
+  }
   async function entrarSozinho(como) {
+    // no PC de uma pessoa (23/12/2026) o robô não tenta o login sozinho: com a credencial guardada, cada reinício dele gastaria uma
+    // tentativa, e ele reabriria o Contábil que a pessoa fechou
+    if (DONO_UID) return verCredencial();
     if (entrando || loginParado || Date.now() < semCredencialAte) return;
     entrando = true;
     try {
@@ -416,7 +447,7 @@ function iniciarAlterdata(db, log) {
     await new Promise(r => setTimeout(r, 5000));
     abertoEm = 0; loginParado = ''; semCredencialAte = 0; okDesde = 0; avisouRodando = false;
     // o estado dele agora é "fechado": o mesmo caminho do robô abre e entra (espera a tela de login até 3 min)
-    await entrarSozinho('fechado');
+    if (DONO_UID) { abriuPeloWphdEm = 0; await abrirPeloWphd('fechado'); } else await entrarSozinho('fechado');   // no PC, pelo WPHD
     const novo = await verificar(true);
     log('Alterdata: depois de reabrir, o Contábil está ' + (ESTADOS[novo] || novo));
     return novo === 'ok';
@@ -646,7 +677,7 @@ function iniciarAlterdata(db, log) {
   const rodarMarcandoOFim = (...a) => rodarComSessao(...a).finally(() => { fimDoRobo = Date.now(); });
 
   // o revezamento só no PC de uma pessoa; ALTERDATA_REVEZAR=0 desliga. Ao soltar a tela, os cliques até ali são do robô
-  const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, genteNoPc, revezar: ONDE.startsWith('pc-') && process.env.ALTERDATA_REVEZAR !== '0', aoSoltar: () => { fimDoRobo = Date.now(); }, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
+  const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, deixarDigitado, genteNoPc, revezar: ONDE.startsWith('pc-') && process.env.ALTERDATA_REVEZAR !== '0', aoSoltar: () => { fimDoRobo = Date.now(); }, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
     // ALTERDATA_COPIA: a pasta onde fica uma cópia de cada planilha do Fiscal (alterdata-no-pc.js: Downloads\robo)
     copiarPara: process.env.ALTERDATA_COPIA || '',
     // o Cancelar do nads (17/11/2026): fecha o que o roteiro deixou aberto no Alterdata

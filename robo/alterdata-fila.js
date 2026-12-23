@@ -232,7 +232,7 @@ function mensagemClara(classe, erros, extra) {
 }
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
-  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
+  reabrirContabil = null, deixarDigitado = async () => ({ ok: false, erro: 'só no PC de uma pessoa' }), pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
   limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000, revezar = true, aoSoltar = null }) {
   const fila = [];
   // ocupado = a tela está com alguém (um pedido, ou a fila marcando os que esperam); atual = o pedido que está com ela
@@ -1345,6 +1345,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
     log('Alterdata: olhar a tela', id);
+    // programa 'deixarDigitado' (23/12/2026): o Contábil aberto com o login preenchido, sem entrar; a foto mostra como ficou
+    let digitado = '';
+    if (p.programa === 'deixarDigitado') {
+      const d = await deixarDigitado().catch(e => ({ ok: false, erro: e.message }));
+      digitado = !d.ok ? 'não digitei: ' + d.erro : d.jaEntrou ? 'o Contábil já estava aberto e logado' : 'digitei e não entrei · usuário ' + (d.usuarioCompleto ? 'completo' : 'NÃO conferiu') + ' · senha ' + (d.senhaCompleta ? 'completa' : 'NÃO conferiu');
+    }
     const pasta = pastaVazia(pastaDoPedido(id));
     // programa 'teste' (07/12/2026, Vitor: "roda o robo por 10s sem fazer nada e para, so pra eu ver"): só conta 10 s, para ver a barra
     const teste = p.programa === 'teste';
@@ -1367,7 +1373,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a árvore da tela não saiu').slice(0, 500), arquivos, andamento: fim('erro'), fimEm: agora() });
       return;
     }
-    await banco.atualizar(id, { status: 'pronto', erro: '', semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', ...(digitado ? { resultado: digitado.slice(0, 200) } : {}), semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: olhei a tela', id, Object.keys(arquivos).join('+'));
   }
 

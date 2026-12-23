@@ -8,6 +8,9 @@
 # Uso: python alterdata_login.py --tem     → TEM: sim | nao (se a credencial existe; não lê a senha)
 #      python alterdata_login.py           → preenche e entra; RESULTADO: {"ok": true} ou {"ok": false, "erro": "..."}
 #
+#      python alterdata_login.py --so-digitar  → preenche e PARA: não clica em Entrar nem manda Enter (23/12/2026, o Vitor: "não tenta,
+#        só deixa digitado aberto"); quem confere e entra é ele. Diz se os dois campos ficaram preenchidos, nunca o conteúdo da senha
+#
 # Sem coordenadas: a caixa da senha é a que tem o estilo de senha do Windows (ES_PASSWORD); a do usuário, a caixa de texto
 # visível logo acima dela. Se a tela não for reconhecida assim, não digita nada e devolve os campos que viu. Uma tentativa
 # só: quem chama não repete (a conta pode ser bloqueada).
@@ -140,12 +143,25 @@ for c in filhos(login):
 if len(botoes) != 1:
     fim(False, 'não achei um botão de entrar só (' + str(len(botoes)) + ')')
 
+SO_DIGITAR = '--so-digitar' in sys.argv
+esperado = (cred['UserName'], len(cred['CredentialBlob'].decode('utf-16-le')))
 try:
     win32gui.SendMessage(usuario['h'], win32con.WM_SETTEXT, 0, cred['UserName'])
     win32gui.SendMessage(senha['h'], win32con.WM_SETTEXT, 0, cred['CredentialBlob'].decode('utf-16-le'))
 finally:
     cred = None  # a senha não fica na memória além do necessário
 time.sleep(0.5)
+
+if SO_DIGITAR:
+    # para aqui: nada de clique nem de Enter. Só confere se os campos seguraram o que foi escrito
+    ok_usuario = win32gui.GetWindowText(usuario['h']) == esperado[0] or win32gui.SendMessage(usuario['h'], win32con.WM_GETTEXTLENGTH, 0, 0) == len(esperado[0])
+    ok_senha = win32gui.SendMessage(senha['h'], win32con.WM_GETTEXTLENGTH, 0, 0) == esperado[1]
+    try:
+        win32gui.SetForegroundWindow(login)
+    except Exception:
+        pass   # atrás de outra janela: a pessoa traz para a frente
+    print('RESULTADO: ' + json.dumps({'ok': True, 'digitado': True, 'usuarioCompleto': bool(ok_usuario), 'senhaCompleta': bool(ok_senha)}), flush=True)
+    sys.exit(0)
 
 
 def clicar(h):
