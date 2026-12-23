@@ -61,6 +61,12 @@ recusada e precisa trazer.
 O Firebase recusa a regra **compilada** com mais de 256.000 bytes, e só na hora de publicar: o `--dry-run` passa. Em 08/12/2026
 ela chegou lá. O script diz o tamanho da que está no ar e a folga. Comentário e espaço não contam; cada nome escrito conta.
 
+Em 23/12/2026 ela estava em 250.085 e foi enxugada para 211.317 (folga de 44.683), sem mudar nenhum acesso.
+
+- **Use as funções do começo do arquivo**, em vez de escrever por extenso: `texto(v, max)`, `opcional(d, 'campo', max)`,
+  `casa(v, formato)`, `ehMes(v)` e `adminOu('setor')`. Em `pedidosAlterdata`, `noPc`, `naFila` e `periodo`.
+- **Menos nas regras mais pesadas** (reuniões, tarefas delegadas, avisos, comissões): ali o que aperta é o outro limite, o de
+  1.000 contas por pedido, e a função gasta um pouco mais. Essas ficam por extenso de propósito.
 - **Condição com muitos campos:** ponha numa função que recebe os dados, como `function cria1(d) { return … d.campo … ; }` e
   `allow create: if cria1(request.resource.data);`. Encolhe a regra e gasta menos do limite de 1.000 contas por pedido.
 - **Só em `create` e `update`:** no `delete` não existe `request.resource`, e a chamada daria erro.
