@@ -2693,7 +2693,7 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
     fim(ok=True, consultado=True, alterado=True, nomeConta='')
 
 
-def gravar_agora(f, desistir):
+def gravar_agora(f, desistir, espera=6):
     """O Gravar achado na hora do clique (03/12/2026: a faixa de dicas F12/F9 aparece e empurra o botão para baixo; o clique caía
     fora). Não fechou e não veio aviso em 6 s: acha de novo e clica outra vez (uma vez só)."""
     for vez in range(2):
@@ -2704,7 +2704,7 @@ def gravar_agora(f, desistir):
         passo('gravando' + (' (de novo)' if vez else ''))
         clique('Gravar')
         mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
-        limite = time.time() + 6
+        limite = time.time() + espera
         while time.time() < limite:
             time.sleep(.5)
             if mensagens() or not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
@@ -2914,8 +2914,16 @@ def trocar_varios(h):
             quer[lado] = conta
             return v == quer
         esperar_contabil_livre('o próximo lançamento', 60)
-        pesquisar(h, it.get('pesquisa') or it['valor'])
-        f = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque, 25)
+        # a grade ainda recarregando depois do Atualizar não abre a linha (23/12/2026, o PIX de 5.530,00): procura de novo, pelo valor
+        f = None
+        for procura in dict.fromkeys((it.get('pesquisa') or it['valor'], it['valor'], ' ' + it['valor'])):
+            pesquisar(h, procura.strip())
+            f = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque, 25)
+            if f:
+                break
+            diag(oque + ': não abriu pela pesquisa "' + procura.strip() + '"')
+            esperar_contabil_livre('a grade recarregar', 60)
+            time.sleep(1.5)
         if not f:
             falhas.append(oque + ': não achei')
             diag(falhas[-1])
@@ -2944,8 +2952,9 @@ def trocar_varios(h):
             desistir('a conta ' + nova + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
         if not serve(f, nova):
             desistir('a tela não ficou como pedi (' + json.dumps(_lido(f), ensure_ascii=False) + ')')
-        gravar_agora(f, desistir)
+        gravar_agora(f, desistir, 3)
         atualizar_depois_de_gravar(h)
+        esperar_contabil_livre('atualizar a consulta', 60)
         feitos += 1
         passo('gravado ' + str(feitos) + ': ' + oque + ' → ' + nova)
     limpar_pesquisa(h, obrigatorio=False)
