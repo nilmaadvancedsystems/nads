@@ -2,7 +2,7 @@
 // no celular), o lugar em destaque e o formulário de quem leva.
 import { arquivoFisico as af } from '@nads/core';
 import { BotaoFechar, Icone, useJanela } from '@nads/ui';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import '../janelas.css';
 
@@ -54,13 +54,15 @@ export function LugarDaCaixa({ vm, linha: l }: { vm: ArquivoNovo; linha: af.Linh
 export function FormDaRetirada({ vm, registrar }: { vm: ArquivoNovo; registrar: () => Promise<void> }) {
   const { hoje } = vm;
   const r = hoje.retirando;
+  const idDeQuem = useId();
   // no toque, com o nome já escrito, o foco vai para o Registrar: no campo, o teclado subiria sem precisar
   const [semTeclado] = useState(() => !!r?.quem.trim() && !!window.matchMedia?.('(pointer: coarse)').matches);
   if (!r) return null;
   return (
     <form className="afn-retirada" data-sem-foco-inicial={semTeclado || undefined} onSubmit={e => { e.preventDefault(); if (r.quem.trim() && !vm.ocupado) void registrar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); hoje.cancelarRetirada(); } }}>
-      <input type="text" value={r.quem} onChange={e => hoje.mudarRetirada({ quem: e.target.value })} placeholder="Quem leva" aria-label="Quem leva" maxLength={80} autoFocus={!semTeclado} />
+      <label htmlFor={idDeQuem}>Quem leva</label>
+      <input id={idDeQuem} type="text" value={r.quem} onChange={e => hoje.mudarRetirada({ quem: e.target.value })} maxLength={80} autoFocus={!semTeclado} />
       <input type="text" value={r.motivo} onChange={e => hoje.mudarRetirada({ motivo: e.target.value })} placeholder="Para quê (opcional)" aria-label="Para quê" maxLength={120} />
       <button type="submit" className="btn btn-primary" autoFocus={semTeclado} disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
       <button type="button" className="btn btn-outline" onClick={hoje.cancelarRetirada}>Cancelar</button>

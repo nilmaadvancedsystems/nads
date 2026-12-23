@@ -3,10 +3,11 @@
 // apontada e a pergunta antes de sair da conferência.
 import { arquivoFisico as af } from '@nads/core';
 import { waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPRESAS_DE_TESTE } from '../../../dados/arquivoFisicoDeTeste';
 import { agir, caixaGravada, estado, montarPeca, prepararTeste } from './testes/ajuda';
+import type { ArquivoNovo } from './useArquivoNovo';
 import type { VmDaConferencia } from './useConferencia';
 
 vi.mock('../../../dados/repo', async () => (await import('./testes/mocks')).mockDoRepo());
@@ -77,6 +78,78 @@ describe('a busca', () => {
     expect([direto.vm().vista, direto.endereco()]).toEqual(['prateleiras', CAIXAS]);
   });
 
+  it('sair da busca não passa pela sala inteira no caminho', async () => {
+    const vistas: string[] = [];
+    function Anotar({ vm }: { vm: ArquivoNovo }) {
+      useLayoutEffect(() => { const agora = vm.vista + ' "' + vm.textoDaBusca + '"'; if (vistas.at(-1) !== agora) vistas.push(agora); });
+      return null;
+    }
+    const { vm, endereco } = montarPeca(x => <Anotar vm={x} />, { endereco: 'q=27' });
+    await agir(() => vm().verFileira(F11));
+    // o campo esvazia na hora, com a resposta ainda na tela
+    expect(vistas).toEqual(['busca "27"', 'busca ""', 'fileira ""']);
+
+    // o Enter antes de o texto entrar no endereço
+    vistas.length = 0;
+    await agir(() => vm().mudarBusca('P2-F1'));
+    await agir(() => vm().enterNaBusca());
+    expect(vistas).toEqual(['busca "P2-F1"', 'busca ""', 'fileira ""']);
+
+    // e ao limpar
+    await agir(() => vm().mudarBusca('27'));
+    await waitFor(() => expect(endereco()).toBe(CAIXAS + '?q=27'));
+    vistas.length = 0;
+    await agir(() => vm().mudarBusca(''));
+    expect(vistas).toEqual(['busca ""', 'fileira ""']);
+  });
+
+  it('depois de sair e voltar, o campo continua respondendo', async () => {
+    const { vm, voltar } = montar('q=27');
+    await agir(() => vm().verFileira(F11));
+    await voltar();
+    expect([vm().vista, vm().textoDaBusca]).toEqual(['busca', '27']);
+    await agir(() => vm().mudarBusca('14'));
+    expect(vm().gruposDaResposta.map(g => g.codigo)).toEqual([14]);
+  });
+
+  const buscar = async ({ vm, endereco }: ReturnType<typeof montar>, texto: string) => {
+    await agir(() => vm().mudarBusca(texto));
+    await waitFor(() => expect(endereco()).toBe(CAIXAS + '?q=' + texto));
+  };
+
+  it('cada busca do histórico lembra de onde começou', async () => {
+    const tela = montar();
+    await buscar(tela, '27');
+    await agir(() => tela.vm().verFileira(F11));
+    await buscar(tela, '14');
+    await tela.voltar();
+    await tela.voltar();
+    expect(tela.endereco()).toBe(CAIXAS + '?q=27');
+    await agir(() => tela.vm().mudarBusca(''));
+    expect([tela.vm().vista, tela.endereco()]).toEqual(['prateleiras', CAIXAS]);
+  });
+
+  it('limpar não deixa entrada repetida: um voltar da fileira cai na sala', async () => {
+    const tela = montar();
+    await agir(() => tela.vm().verFileira(F11));
+    await buscar(tela, '27');
+    // continuar digitando troca a entrada, e a origem continua nela
+    await buscar(tela, '14');
+    await agir(() => tela.vm().mudarBusca(''));
+    expect(tela.endereco()).toBe(CAIXAS + '?local=' + P1F1);
+    await tela.voltar();
+    expect([tela.vm().vista, tela.endereco()]).toEqual(['prateleiras', CAIXAS]);
+  });
+
+  it('abrir e fechar uma caixa da resposta não perde de onde a busca começou', async () => {
+    const tela = naFileira();
+    await buscar(tela, '14');
+    await agir(() => tela.vm().abrirCaixa('14-2026-F-001'));
+    await agir(() => tela.vm().hoje.fechar());
+    await agir(() => tela.vm().mudarBusca(''));
+    expect([tela.vm().vista, tela.endereco()]).toEqual(['fileira', CAIXAS + '?local=' + P1F1]);
+  });
+
   it('os grupos por empresa e o que acende na estante, só na busca', async () => {
     const { vm } = montar();
     expect([vm().gruposDaResposta, vm().acesas]).toEqual([[], null]);
@@ -142,6 +215,29 @@ describe('a retirada na linha', () => {
     expect(vm().retirada).toBeNull();
     await agir(() => vm().comecarRetirada(linha, opcoes[0]));
     expect(vm().retirada).toMatchObject({ caixa: '14-2026-F-001', rotulo: 'Janeiro', alvo: opcoes[0].alvo });
+  });
+});
+
+describe('registrar a retirada', () => {
+  it('grava quem leva e quem registrou, com o aviso de cada caso', async () => {
+    const { vm } = montar();
+    const envelope = caixaGravada('27-2026-F-001').envelopes[0].id;
+    let deu = false;
+    await agir(async () => { deu = await vm().registrarRetirada('27-2026-F-001', { envelope }, 'Clara', 'conferir'); });
+    const c = caixaGravada('27-2026-F-001');
+    expect([deu, c.envelopes[0].retiradas[0].quem, c.envelopes[0].retiradas[0].motivo, c.atualizadaPor]).toEqual([true, 'Clara', 'conferir', 'Savio']);
+    await agir(() => vm().registrarRetirada('33-2026-P-001', { envelope: null }, 'Clara', ''));
+    expect(estado.toast.mock.calls).toEqual([['Retirada do envelope registrada.'], ['Retirada da caixa registrada.']]);
+  });
+
+  it('a caixa já entregue: diz "entregue", e nada muda', async () => {
+    const entregue = { ...caixaGravada('41-2022-F-001'), devolvidaEm: '2026-11-16', devolvidaPara: 'Sr. Exemplo' };
+    prepararTeste({ caixas: [entregue] });
+    const { vm } = montar();
+    let deu = true;
+    await agir(async () => { deu = await vm().registrarRetirada(entregue.id, { envelope: null }, 'Clara', ''); });
+    expect([deu, estado.toast.mock.calls]).toEqual([false, [['A caixa já foi entregue ao cliente.']]]);
+    expect(caixaGravada(entregue.id).retiradas).toEqual(entregue.retiradas);
   });
 });
 
@@ -222,6 +318,47 @@ describe('a câmera', () => {
   });
 });
 
+describe('o envelope no histórico', () => {
+  const UM = '27-F-2026-10', DOIS = '14-F-2026-10', TRES = '33-F-2026-10';
+
+  it('o próximo da fila entra no lugar do anterior: um voltar sai', async () => {
+    const { vm, endereco, voltar } = montar('', 'retirados');
+    const pagina = endereco();
+    await agir(() => vm().abrirEnvelope(UM));
+    await agir(() => vm().abrirEnvelope(DOIS));
+    expect(endereco()).toBe(pagina + '?envelope-lido=' + DOIS);
+    await voltar();
+    expect(endereco()).toBe(pagina);
+  });
+
+  it('por cima da caixa aberta, também', async () => {
+    const { vm, endereco, voltar } = montar();
+    await agir(() => vm().abrirCaixa('27-2026-F-001'));
+    await agir(() => vm().abrirEnvelope(UM));
+    expect(endereco()).toBe(CAIXAS + '?envelope-lido=' + UM);
+    await voltar();
+    expect(endereco()).toBe(CAIXAS);
+  });
+
+  it('pela câmera, só o primeiro de cada vez que ela abre empilha', async () => {
+    prepararTeste({ largura: 375, camera: true });
+    const { vm, endereco, voltar } = montar();
+    await agir(() => vm().verFileira(F11));
+    await agir(() => vm().abrirLeitor());
+    for (const codigo of [UM, DOIS, TRES]) {
+      await agir(() => vm().abrirEnvelope(codigo));
+      expect(endereco()).toContain('envelope-lido=' + codigo);
+      await agir(() => vm().hoje.fecharLido());
+    }
+    await agir(() => vm().fecharLeitor());
+    // a fileira, a entrada dos envelopes e a sala: dois passos, e não quatro
+    await voltar();
+    expect(vm().vista).toBe('fileira');
+    await voltar();
+    expect(vm().vista).toBe('prateleiras');
+  });
+});
+
 describe('mover e desfazer', () => {
   const mover = async (vm: ReturnType<typeof montar>['vm'], ids: string[]) => {
     const movidas = ids.map(id => ({ id, localAntigo: caixaGravada(id).local }));
@@ -284,7 +421,9 @@ describe('imprimir as etiquetas', () => {
     const html = estado.impresso.mock.calls[0][0];
     expect(html.indexOf('EMPRESA INVENTADA 19 LTDA')).toBeGreaterThan(-1);
     expect(html.indexOf('EMPRESA INVENTADA 19 LTDA')).toBeLessThan(html.indexOf('EMPRESA INVENTADA 0 LTDA'));
-    await waitFor(() => expect(vm().imprimindo).toBe(false));
+    // o botão volta um segundo depois
+    expect(vm().imprimindo).toBe(true);
+    await waitFor(() => expect(vm().imprimindo).toBe(false), { timeout: 3000 });
   });
 
   it('acima de 10 folhas, pergunta', async () => {

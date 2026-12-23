@@ -492,16 +492,16 @@ describe('o resumo de uma lista', () => {
   const varias = (n: number, ano: number, meses: number[], primeiro = 14) => ATE(n).map(i => comMeses(primeiro + i, ano, meses));
 
   it('todas iguais: tudo na frase e nada nas linhas', () => {
-    expect(resumo(...varias(8, 2024, ATE(12)))).toEqual({ frase: '8 caixas de 2024 · PJ-F · jan–dez', mesesComuns: 'jan–dez', mostrar: { ano: false, caixa: false, tipo: false, envelopes: false } });
+    expect(resumo(...varias(8, 2024, ATE(12)))).toEqual({ frase: '8 caixas de 2024 · PJ-F · jan–dez', fraseSemMeses: '8 caixas de 2024 · PJ-F', mesesComuns: 'jan–dez', mostrar: { ano: false, caixa: false, tipo: false, envelopes: false } });
   });
 
   it('uma linha: a frase diz os meses dela, sem comum', () => {
-    expect(resumo(comMeses(14, 2026, ATE(11)))).toEqual({ frase: '1 caixa de 2026 · PJ-F · jan–nov', mesesComuns: '', mostrar: { ano: false, caixa: false, tipo: false, envelopes: true } });
+    expect(resumo(comMeses(14, 2026, ATE(11)))).toEqual({ frase: '1 caixa de 2026 · PJ-F · jan–nov', fraseSemMeses: '1 caixa de 2026 · PJ-F', mesesComuns: '', mostrar: { ano: false, caixa: false, tipo: false, envelopes: true } });
     expect(resumo(empresa(14)).frase).toBe('1 caixa de 2026 · PJ-F · sem envelopes');
   });
 
   it('a maioria', () => {
-    expect(resumo(...varias(3, 2024, ATE(12)), ...varias(2, 2024, [1], 90))).toMatchObject({ frase: '5 caixas de 2024 · PJ-F · quase todas jan–dez', mesesComuns: 'jan–dez', mostrar: { envelopes: true } });
+    expect(resumo(...varias(3, 2024, ATE(12)), ...varias(2, 2024, [1], 90))).toMatchObject({ frase: '5 caixas de 2024 · PJ-F · quase todas jan–dez', fraseSemMeses: '5 caixas de 2024 · PJ-F', mesesComuns: 'jan–dez', mostrar: { envelopes: true } });
   });
 
   it('sem maioria (a metade exata não é), a frase não diz os meses', () => {
@@ -515,10 +515,10 @@ describe('o resumo de uma lista', () => {
 
   it('nada em comum: só a contagem', () => {
     const r = resumo(comMeses(14, 2026, [1]), comMeses(14, 2025, [2]), comMeses(27, 2026, [3], { tipo: 'PJ-C', departamento: 'Contábil' }), comMeses(33, 2026, [4], { numero: 2 }), comMeses(41, 2024, [5]));
-    expect(r).toEqual({ frase: '5 caixas', mesesComuns: '', mostrar: { ano: true, caixa: true, tipo: true, envelopes: true } });
+    expect(r).toEqual({ frase: '5 caixas', fraseSemMeses: '5 caixas', mesesComuns: '', mostrar: { ano: true, caixa: true, tipo: true, envelopes: true } });
   });
 
   it('lista vazia: nada a dizer', () => {
-    expect(resumo()).toEqual({ frase: '', mesesComuns: '', mostrar: { ano: false, caixa: false, tipo: false, envelopes: false } });
+    expect(resumo()).toEqual({ frase: '', fraseSemMeses: '', mesesComuns: '', mostrar: { ano: false, caixa: false, tipo: false, envelopes: false } });
   });
 });

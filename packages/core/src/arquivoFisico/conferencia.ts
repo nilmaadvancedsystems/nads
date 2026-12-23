@@ -66,11 +66,6 @@ export interface Conferencia {
    * antes disso ainda não se conferiu.
    */
   frases: string[];
-  /**
-   * Tudo o que se esperava foi lido e não apareceu nada a mais (nem retirada lida ali). As de `fora` não contam como
-   * diferença. Numa fileira sem nada esperado e sem leitura também é true.
-   */
-  semDiferenca: boolean;
 }
 
 /** A caixa está gravada nesta prateleira e fileira, escrita de um jeito ou de outro. */
@@ -119,7 +114,7 @@ export function fraseDoFimDaConferencia(c: Pick<Conferencia, 'faltando'>): strin
   return n ? (n === 1 ? 'Faltou 1 caixa.' : 'Faltaram ' + n + ' caixas.') : '';
 }
 
-function frasesDaConferencia(c: Omit<Conferencia, 'frases' | 'semDiferenca'>, temLeitura: boolean): string[] {
+function frasesDaConferencia(c: Omit<Conferencia, 'frases'>, temLeitura: boolean): string[] {
   const frases: string[] = [];
   const total = c.esperadas.length;
   const faltam = c.faltando.length;
@@ -156,7 +151,7 @@ function frasesDaConferencia(c: Omit<Conferencia, 'frases' | 'semDiferenca'>, te
 export function conferirFileira(caixas: readonly Caixa[], lugar: Lugar, lidos: readonly string[]): Conferencia {
   const porId = new Map(caixas.map(c => [c.id, c]));
   const unicos = new Set(lidos);
-  const r: Omit<Conferencia, 'frases' | 'semDiferenca'> = { lugar, esperadas: [], achadas: [], faltando: [], fora: [], aquiMasRetiradas: [], deOutroLugar: [], sairam: [], desconhecidas: [] };
+  const r: Omit<Conferencia, 'frases'> = { lugar, esperadas: [], achadas: [], faltando: [], fora: [], aquiMasRetiradas: [], deOutroLugar: [], sairam: [], desconhecidas: [] };
 
   // as da fileira: pela ordem da tela
   for (const caixa of caixasDoLugar(caixas, lugar)) {
@@ -178,9 +173,5 @@ export function conferirFileira(caixas: readonly Caixa[], lugar: Lugar, lidos: r
     else if (l.tipo === 'saiu') r.sairam.push({ caixa, como: l.como });
   }
 
-  return {
-    ...r,
-    frases: frasesDaConferencia(r, unicos.size > 0),
-    semDiferenca: !r.faltando.length && !r.aquiMasRetiradas.length && !r.deOutroLugar.length && !r.sairam.length && !r.desconhecidas.length,
-  };
+  return { ...r, frases: frasesDaConferencia(r, unicos.size > 0) };
 }

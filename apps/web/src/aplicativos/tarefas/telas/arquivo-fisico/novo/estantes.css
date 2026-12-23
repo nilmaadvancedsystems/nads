@@ -40,6 +40,8 @@
 /* o segundo pixel do contorno vai por fora (outline), para não apertar o código */
 .afn-caixa.falta-envelope{border-color:var(--warn);outline:1px solid var(--warn);color:var(--warn);font-weight:700;}
 .afn-caixa.retirada{border-style:dashed;border-color:var(--warn);background:none;color:var(--warn);}
+/* na tábua aberta o código vai em --ink (a borda tracejada continua dizendo que saiu); na busca, valem as regras de baixo */
+.afn-tabua[aria-current] .afn-caixa.retirada:where(:not(.achada)){color:var(--ink);}
 
 /* a busca: a caixa achada fica cheia; as outras recuam, mas continuam legíveis */
 .afn-estantes.buscando .afn-retirado{color:var(--ink-muted);}

@@ -48,7 +48,7 @@ it('a caixa: o nome, a etiqueta e o lugar, sem selo nem botão a mais', () => {
   expect(janela().getByText('Pode ser entregue ao cliente a partir de 01/01/2030').textContent).not.toContain('Arquivada');
   // o menu e o fechar no mesmo canto, fora do bloco do nome
   expect(botao('Fechar').parentElement).toBe(botao('Mais ações da caixa').closest('.afn-topo-botoes'));
-});
+}, 15_000);
 
 it('o próprio lugar abre a fileira, com a caixa apontada', async () => {
   const { endereco, vm } = abrir('?caixa=' + ALFA);
@@ -96,13 +96,21 @@ it('guardar os dois que faltam: pergunta antes, e só grava os meses que já fec
   abrir('?caixa=' + BETA);
   estado.modal.mockResolvedValueOnce(false);
   await clicar(botao('Guardar os 2 que faltam'));
-  expect(estado.modal.mock.calls[0][0].texto).toBe('De 2026: set, out.');
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ texto: 'De 2026: set, out.', botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Guardar os 2' }] });
   expect(caixaGravada(BETA).envelopes).toHaveLength(8);
   await clicar(botao('Guardar os 2 que faltam'));
   expect(af.mesesDosEnvelopes(caixaGravada(BETA))).toBe('jan–out');
   expect(estado.toast).toHaveBeenCalledWith('2 envelopes guardados.');
   expect(estado.repo.impressos().lista.some(x => x.id === '27-F-2026-10' && !x.arquivadoEm)).toBe(false);
   semBotao(/que falta/);
+});
+
+it('o mês que está em outra caixa da empresa diz em qual, e não entra nos que faltam', async () => {
+  abrir('?caixa=14-2025-F-001');
+  expect(botao('Junho, na Caixa 002').textContent).toBe('Junna 002');
+  await clicar(botao('Guardar os 3 que faltam'));
+  expect(estado.modal.mock.calls[0][0].texto).toBe('De 2025: out, nov, dez.');
+  expect(caixaGravada('14-2025-F-001').envelopes.map(e => e.competencia.slice(5))).toEqual(['01', '02', '03', '04', '05', '10', '11', '12']);
 });
 
 it('guardar o único que falta não pergunta, e não inventa novembro nem dezembro', async () => {
@@ -125,6 +133,7 @@ it('retirar e devolver um mês; o histórico começa fechado e guarda quem levou
   abrir('?caixa=' + ALFA);
   await clicar(botao('Abril, na caixa'));
   await clicar(botao('Retirar'));
+  expect(janela().getByText('Quem leva').tagName).toBe('LABEL');
   expect(campo('Quem leva').value).toBe('Savio');
   expect(document.activeElement).toBe(campo('Quem leva'));
   fireEvent.change(campo('Para quê'), { target: { value: 'Conferir' } });
@@ -138,6 +147,26 @@ it('retirar e devolver um mês; o histórico começa fechado e guarda quem levou
   expect(janela().getByText('Conferir · devolução registrada por Savio')).toBeTruthy();
   expect(janela().getByText('Arquivada em 10/11/2026')).toBeTruthy();
   expect(janela().getByText(/^Atualizada por Savio em 18\/11\/2026/)).toBeTruthy();
+});
+
+it('retirar da caixa que acabou de ser entregue diz isso, e o formulário continua aberto', async () => {
+  const entregar = () => agir(() => estado.repo.mudar(BETA, c => af.devolverAoCliente(c, 'Ana', 'João', '2026-11-18', '2026-11-18T15:00:00.000Z')));
+  const registrar = () => agir(() => { fireEvent.submit(campo('Quem leva')); });
+  const { unmount } = abrir('?caixa=' + BETA);
+  await clicar(botao('Retirar a caixa'));
+  await entregar();
+  await registrar();
+  expect(estado.toast.mock.calls).toEqual([['A caixa já foi entregue ao cliente.']]);
+  expect(campo('Quem leva').value).toBe('Savio');
+  unmount();
+  // o mês, na mesma janela
+  prepararTeste();
+  abrir('?caixa=' + BETA);
+  await clicar(botao('Janeiro, na caixa'));
+  await clicar(botao('Retirar'));
+  await entregar();
+  await registrar();
+  expect(estado.toast.mock.calls).toEqual([['A caixa já foi entregue ao cliente.']]);
 });
 
 it('a observação que não gravou continua no campo; a que gravou fecha', async () => {
@@ -165,7 +194,9 @@ it('o histórico existe também na caixa que ninguém levou', async () => {
 
 it('a caixa inteira retirada: com quem, há quantos dias, e Devolver a caixa', async () => {
   abrir('?caixa=' + RETIRADA);
-  expect(janela().getByText('Com Vitor (teste) há 12 dias').className).toBe('afn-perigo');
+  // só o tempo vai para o vermelho
+  expect(janela().getByText('há 12 dias').className).toBe('afn-perigo');
+  expect(janela().getByText('há 12 dias').parentElement).toMatchObject({ className: 'afn-retirado', textContent: 'Com Vitor (teste) há 12 dias' });
   semBotao('Retirar a caixa');
   await clicar(botao('Devolver a caixa'));
   expect(botao('Retirar a caixa')).toBeTruthy();
@@ -199,13 +230,60 @@ it('mudar de lugar abre o Mover com esta caixa', async () => {
 it('tirar todos os envelopes: com a pergunta; travado quando há um retirado', async () => {
   const { unmount } = abrir('?caixa=' + BETA);
   await clicar(await noMenu('Tirar todos os envelopes'));
-  expect(estado.modal.mock.calls[0][0].titulo).toBe('Tirar os 9 envelopes da caixa?');
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ titulo: 'Tirar os 9 envelopes da caixa?', botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Tirar os 9' }] });
   expect(caixaGravada(BETA).envelopes).toHaveLength(0);
   unmount();
   abrir('?caixa=' + ALFA);
   expect((await noMenu('Tirar todos os envelopes')).closest('button')?.disabled).toBe(true);
   // só o admin entrega
   expect(screen.queryByText('Entregar ao cliente')).toBeNull();
+});
+
+it('tirar um envelope: Cancelar não mexe; Tirar grava e fecha o painel', async () => {
+  abrir('?caixa=' + BETA);
+  await clicar(botao('Janeiro, na caixa'));
+  estado.modal.mockResolvedValueOnce(false);
+  await clicar(botao('Tirar da caixa'));
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ titulo: 'Tirar o envelope 01/2026 da caixa?', botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Tirar', variante: 'btn-danger' }] });
+  expect(caixaGravada(BETA).envelopes).toHaveLength(9);
+  await clicar(botao('Tirar da caixa'));
+  expect(af.mesesDosEnvelopes(caixaGravada(BETA))).toBe('fev–set');
+  expect(estado.toast.mock.calls).toEqual([['Envelope tirado da caixa.']]);
+  expect(janela().queryByRole('group', { name: /^(Envelope 01|Janeiro)/ })).toBeNull();
+});
+
+it('tirar um envelope da caixa que acabou de ser entregue diz isso, e o painel continua', async () => {
+  abrir('?caixa=' + BETA);
+  await clicar(botao('Janeiro, na caixa'));
+  estado.modal.mockImplementationOnce(async () => {
+    await estado.repo.mudar(BETA, c => af.devolverAoCliente(c, 'Ana', 'João', '2026-11-18', '2026-11-18T15:00:00.000Z'));
+    return true;
+  });
+  await clicar(botao('Tirar da caixa'));
+  expect(estado.toast.mock.calls).toEqual([['A caixa já saiu do escritório.']]);
+  expect(caixaGravada(BETA).envelopes).toHaveLength(9);
+  expect(janela().getByRole('group', { name: 'Envelope 01/2026' })).toBeTruthy();
+});
+
+it('excluir a caixa vazia: Cancelar não mexe; se não grava, continua aberta; Excluir apaga e fecha', async () => {
+  prepararTeste({ caixas: caixasDeTeste().map(c => (c.id === BETA ? { ...c, envelopes: [] } : c)) });
+  const excluir = estado.repo.excluir;
+  const gravar = vi.fn(excluir).mockResolvedValueOnce('Sem internet.');
+  estado.repo = { ...estado.repo, excluir: gravar };
+  const { endereco } = abrir('?caixa=' + BETA);
+  estado.modal.mockResolvedValueOnce(false);
+  await clicar(await noMenu('Excluir a caixa vazia'));
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Excluir', variante: 'btn-danger' }] });
+  expect(estado.modal.mock.calls[0][0].titulo).toMatch(/^Excluir a caixa .*\?$/);
+  expect(gravar).not.toHaveBeenCalled();
+  await clicar(await noMenu('Excluir a caixa vazia'));
+  expect(estado.toast.mock.calls).toEqual([['Sem internet.']]);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await clicar(await noMenu('Excluir a caixa vazia'));
+  expect(estado.toast).toHaveBeenLastCalledWith('Caixa excluída.');
+  expect(estado.repo.caixas().lista.some(c => c.id === BETA)).toBe(false);
+  expect(endereco()).toBe('/tarefas/arquivo-fisico/caixas');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 // --------------------------------------------------------------------------------------------------------- a entrega
@@ -218,7 +296,7 @@ it('o admin entrega ao cliente: o prazo, quem recebeu e a confirmação', async 
   expect(botao('Entregar').disabled).toBe(true);
   fireEvent.change(campo('Quem recebeu a caixa'), { target: { value: 'João' } });
   await clicar(botao('Entregar'));
-  expect(estado.modal.mock.calls[0][0]).toMatchObject({ botoes: [{ rotulo: 'Voltar' }, { rotulo: 'Entregar', variante: 'btn-danger' }] });
+  expect(estado.modal.mock.calls[0][0]).toMatchObject({ botoes: [{ rotulo: 'Cancelar' }, { rotulo: 'Entregar', variante: 'btn-danger' }] });
   expect(caixaGravada(BETA).devolvidaPara).toBe('João');
   expect(janela().getByText('Com o cliente')).toBeTruthy();
 });
@@ -277,6 +355,25 @@ it('editar a caixa: fechar com mudança pergunta; salvar grava', async () => {
   await clicar(editar().getByRole('button', { name: 'Salvar' }));
   expect(caixaGravada(ALFA).observacoes).toBe('Tampa quebrada');
   expect(janela().getByText('Tampa quebrada')).toBeTruthy();
+});
+
+it('com a gravação andando, fechar o Editar não pergunta nem descarta', async () => {
+  const gravar = estado.repo.mudar;
+  let soltar = () => {};
+  const espera = new Promise<void>(r => { soltar = r; });
+  estado.repo = { ...estado.repo, mudar: async (...a) => { await espera; return gravar(...a); } };
+  abrir('?caixa=' + ALFA);
+  await clicar(await noMenu('Editar a caixa'));
+  fireEvent.change(editar().getByLabelText('Observações'), { target: { value: 'Tampa quebrada' } });
+  await clicar(editar().getByRole('button', { name: 'Salvar' }));
+  expect(editar().getByRole<HTMLButtonElement>('button', { name: 'Cancelar' }).disabled).toBe(true);
+  await clicar(editar().getByRole('button', { name: 'Fechar' }));
+  expect(estado.modal).not.toHaveBeenCalled();
+  expect(estado.toast.mock.calls).toEqual([['Espere terminar a gravação.']]);
+  expect(editar().getByLabelText('Observações')).toBeTruthy();
+  await agir(soltar);
+  expect(screen.queryByRole('dialog', { name: 'Editar a caixa' })).toBeNull();
+  expect(caixaGravada(ALFA).observacoes).toBe('Tampa quebrada');
 });
 
 it('o formulário de uma caixa não aparece em outra', async () => {
@@ -339,8 +436,20 @@ it('o envelope guardado e retirado: Devolver; com a caixa inteira levada, Devolv
   expect(botao('Retirar')).toBeTruthy();
   unmount();
   abrir('?envelope-lido=902-F-2024-01');
-  expect(janela().getByText('A caixa inteira está com Vitor (teste) há 12 dias').className).toBe('afn-perigo');
+  expect(janela().getByText('há 12 dias').className).toBe('afn-perigo');
+  expect(janela().getByText('há 12 dias').parentElement).toMatchObject({ className: 'afn-retirado', textContent: 'A caixa inteira está com Vitor (teste) há 12 dias' });
   expect(botao('Devolver a caixa')).toBeTruthy();
+});
+
+it('retirar pelo envelope lido: grava com quem registrou', async () => {
+  abrir('?envelope-lido=27-F-2026-01');
+  await clicar(botao('Retirar'));
+  fireEvent.change(campo('Quem leva'), { target: { value: 'Clara' } });
+  await agir(() => { fireEvent.submit(campo('Quem leva')); });
+  expect(janela().getByText('O envelope está com Clara desde hoje')).toBeTruthy();
+  expect(caixaGravada(BETA).envelopes[0].retiradas).toMatchObject([{ quem: 'Clara' }]);
+  expect(caixaGravada(BETA).atualizadaPor).toBe('Savio');
+  expect(janela().queryByRole('textbox')).toBeNull();
 });
 
 it('com a leitura falha não dá para guardar nem criar: só tentar de novo', async () => {

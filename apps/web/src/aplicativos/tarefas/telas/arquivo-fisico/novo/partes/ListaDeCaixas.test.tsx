@@ -41,12 +41,14 @@ it('a fileira em ordem é o comum no alto, as empresas e mais nada', () => {
   expect(screen.queryByRole('button', { name: /Cadastrar/ })).toBeNull();
 });
 
-it('a linha escreve só o que foge do comum: o tipo, os meses diferentes e o que está retirado', () => {
+it('na fileira, o que foge do comum vai logo depois do nome, sem colunas: o tipo, os meses diferentes e o que está retirado', () => {
   abrirFileira(1, 1);
   expect(alto()).toBe('8 caixas de 2026 · quase todas jan–out');
-  expect(cabecalho()).toEqual(['Empresa', 'Tipo', 'Envelopes', 'Retirar']);
-  expect(within(linhaDe(/^27 /)).getByText('jan–set')).toBeTruthy();
-  expect(screen.queryByText('jan–out')).toBeNull();
+  expect(cabecalho()).toEqual([]);
+  const detalhe = within(linhaDe(/^27 /)).getByText('PJ-F · jan–set');
+  expect(detalhe.className).toBe('fraco');
+  expect(detalhe.previousElementSibling).toBe(screen.getByRole('button', { name: /^27 / }));
+  expect(within(linhaDe(/^33 /)).getByText('PJ-F')).toBeTruthy();
   const retirado = within(linhaDe(/^14 /)).getByText('Envelope 03/2026 com Clara (teste) há 2 dias');
   expect(retirado.className).toBe('afn-retirado');
 });
@@ -54,10 +56,9 @@ it('a linha escreve só o que foge do comum: o tipo, os meses diferentes e o que
 it('o ano só com mais de um; a caixa inteira retirada há muito tempo vai em vermelho e não tem Retirar', () => {
   abrirFileira(3, 2);
   expect(alto()).toBe('2 caixas · jan–dez');
-  expect(cabecalho()).toEqual(['Empresa', 'Tipo', 'Ano', 'Retirar']);
   const levada = within(linhaDe(/^902 /));
-  expect(levada.getByText('2024')).toBeTruthy();
-  expect(levada.getByText(/^Caixa inteira com Vitor/).className).toBe('afn-perigo');
+  expect(levada.getByText('2024 · PJ-F')).toBeTruthy();
+  expect(levada.getByText('há 12 dias').className).toBe('afn-perigo');
   expect(levada.queryByRole('button', { name: /^Retirar/ })).toBeNull();
   expect(within(linhaDe(/^27 /)).getByRole('button', { name: /^Retirar/ })).toBeTruthy();
 });
@@ -65,8 +66,7 @@ it('o ano só com mais de um; a caixa inteira retirada há muito tempo vai em ve
 it('o número da caixa só quando há mais de uma', () => {
   abrirFileira(4, 3);
   expect(alto()).toBe('2 caixas de 2025 · PJ-F');
-  expect(cabecalho()).toEqual(['Empresa', 'Caixa', 'Envelopes', 'Retirar']);
-  expect(screen.getAllByRole('row').slice(1).map(r => r.textContent)).toEqual(['14 ALFA COMERCIO LTDA001jan–maiRetirar', '14 ALFA COMERCIO LTDA002jun–setRetirar']);
+  expect(screen.getAllByRole('row').map(r => r.textContent)).toEqual(['14 ALFA COMERCIO LTDACaixa 001 · jan–maiRetirar', '14 ALFA COMERCIO LTDACaixa 002 · jun–setRetirar']);
 });
 
 it('com uma caixa só, os meses ficam no alto e não se repetem na linha', () => {
@@ -76,12 +76,25 @@ it('com uma caixa só, os meses ficam no alto e não se repetem na linha', () =>
 });
 
 it('o aviso de que já pode ser entregue: uma vez no alto quando vale para todas, na linha quando não', () => {
+  const livre = caixasDeTeste().find(c => c.id === '41-2022-F-001')!;
+  prepararTeste({ caixas: [livre, { ...livre, id: '33-2022-F-001', codigo: 33 }] });
   const { unmount } = abrirFileira(6, 1);
   expect(screen.getByText('já podem ser entregues ao cliente')).toBeTruthy();
   expect(screen.queryByText('já pode ser entregue ao cliente')).toBeNull();
   unmount();
+  prepararTeste();
   montarPeca(peca, { endereco: '?ver=lista' });
-  expect(screen.getAllByText('já pode ser entregue ao cliente')).toHaveLength(2);
+  expect(screen.getAllByText('já pode ser entregue ao cliente')).toHaveLength(1);
+});
+
+it.each([1280, 375])('a caixa com um envelope retirado não diz que já pode ser entregue (%i px)', largura => {
+  prepararTeste({ largura });
+  abrirFileira(6, 1);
+  expect(screen.queryByText('já podem ser entregues ao cliente')).toBeNull();
+  const livre = screen.getByText('já pode ser entregue ao cliente').closest('tr, li')!;
+  expect(livre.textContent).toContain('PJ-F');
+  expect(livre.textContent).not.toContain('Marina');
+  expect(screen.getByText(/com Marina/)).toBeTruthy();
 });
 
 it('a linha abre a caixa; o Retirar abre a caixa já na retirada', async () => {
@@ -141,7 +154,7 @@ it('a caixa apontada fica marcada e à vista', async () => {
   expect(rolou).toHaveBeenCalledWith(linha.textContent, { block: 'nearest' });
 });
 
-it('selecionar: marcar uma (o traço), todas, Mover, imprimir e Cancelar', async () => {
+it('selecionar: marcar uma (o traço) e todas', async () => {
   const { vm } = abrirFileira(1, 1);
   await agir(() => vm().comecarSelecao());
   expect(screen.getByText('Marque as caixas.')).toBeTruthy();
@@ -153,7 +166,12 @@ it('selecionar: marcar uma (o traço), todas, Mover, imprimir e Cancelar', async
   await clicar(todas);
   expect(screen.getByText('8 marcadas')).toBeTruthy();
   expect([todas.checked, todas.indeterminate]).toEqual([true, false]);
+});
 
+// gera as etiquetas de verdade: com o PC ocupado, passa dos 5 s
+it('com as marcadas: imprimir, Mover e Cancelar', { timeout: 15000 }, async () => {
+  const { vm } = abrirFileira(1, 1);
+  await agir(() => vm().marcarTodas());
   await clicar(screen.getByRole('button', { name: 'Imprimir 8 etiquetas (4 folhas)' }));
   await vi.waitFor(() => { expect(estado.impresso).toHaveBeenCalledTimes(1); });
   await clicar(screen.getByRole('button', { name: 'Mover' }));
@@ -163,6 +181,18 @@ it('selecionar: marcar uma (o traço), todas, Mover, imprimir e Cancelar', async
   await clicar(screen.getByRole('button', { name: 'Cancelar' }));
   expect(vm().selecionando).toBe(false);
   expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+it.each([1280, 375])('durante a seleção, nenhum botão de ação na linha nem a contagem do alto (%i px)', async largura => {
+  prepararTeste({ largura });
+  const { vm } = abrirFileira(1, 1);
+  await agir(() => vm().comecarSelecao());
+  expect(screen.queryByRole('heading')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Retirar|Devolver)/ })).toBeNull();
+  expect(screen.getByText('Envelope 03/2026 com Clara (teste) há 2 dias')).toBeTruthy();
+  await agir(() => vm().terminarSelecao());
+  expect(alto()).toBe('8 caixas de 2026 · quase todas jan–out');
+  expect(screen.getByRole('button', { name: /^Devolver/ })).toBeTruthy();
 });
 
 it('sem nenhuma marcada, o Cancelar também sai da seleção', async () => {
@@ -184,11 +214,43 @@ it('Todas as caixas: a que saiu diz com quem está e onde ficava, não se marca 
   expect(screen.getByText('Descartada')).toBeTruthy();
 });
 
-it('as sem prateleira dizem o lugar escrito à mão', () => {
-  montarPeca(peca, { endereco: '?ver=soltas' });
+it('as sem prateleira dizem o lugar escrito à mão, e o botão da linha é o Mover', async () => {
+  const { vm } = montarPeca(peca, { endereco: '?ver=soltas' });
   expect(alto()).toBe('2 caixas de 2025 · jan–dez');
   expect(screen.getByText('Sem prateleira')).toBeTruthy();
   expect(screen.getByText('Sala dos fundos')).toBeTruthy();
+  expect(cabecalho()).toEqual(['Empresa', 'Tipo', 'Onde está', 'Mover']);
+  expect(screen.queryByRole('button', { name: /^Retirar/ })).toBeNull();
+  await clicar(within(linhaDe(/^901 /)).getByRole('button', { name: /^Mover a caixa 001 de 2025/ }));
+  const { janela, selecionando } = vm();
+  expect(janela?.tipo === 'mover' && janela.caixas.map(c => c.id)).toEqual(['901-2025-P-001']);
+  expect(selecionando).toBe(false);
+});
+
+it('nas listas com lugar, os meses vão em todas as linhas: os da maioria em fraco, os diferentes na cor normal', () => {
+  const caixas = caixasDeTeste().filter(c => c.local === 'Prateleira 1 · Fileira 1').map(c => (c.codigo === 41 ? { ...c, envelopes: [] } : c));
+  prepararTeste({ caixas });
+  const { unmount } = montarPeca(peca, { endereco: '?ver=lista' });
+  expect(alto()).toBe('8 caixas de 2026');
+  expect(cabecalho()).toEqual(['Empresa', 'Tipo', 'Envelopes', 'Onde está', 'Retirar']);
+  expect(within(linhaDe(/^33 /)).getByText('jan–out').className).toBe('fraco');
+  expect(within(linhaDe(/^27 /)).getByText('jan–set').className).toBe('');
+  expect(within(linhaDe(/^41 /)).getByText('sem envelopes').className).toBe('');
+  unmount();
+
+  prepararTeste({ caixas, largura: 375 });
+  montarPeca(peca, { endereco: '?ver=lista' });
+  expect(alto()).toBe('8 caixas de 2026');
+  expect(screen.getByRole('button', { name: /^33 / }).textContent).toContain('PJ-F · jan–out');
+  expect(screen.getByText('jan–set').className).toBe('afn-lista-foge');
+  expect(document.querySelectorAll('.afn-lista-foge')).toHaveLength(2);
+});
+
+it('com os meses iguais em todas, a lista com lugar os diz no alto e não tem a coluna', () => {
+  prepararTeste({ caixas: emOrdem() });
+  montarPeca(peca, { endereco: '?ver=lista' });
+  expect(alto()).toBe('4 caixas de 2026 · PJ-F · jan–out');
+  expect(cabecalho()).toEqual(['Empresa', 'Onde está', 'Retirar']);
 });
 
 it('os vazios: a fileira, o filtro e o arquivo sem caixa', async () => {

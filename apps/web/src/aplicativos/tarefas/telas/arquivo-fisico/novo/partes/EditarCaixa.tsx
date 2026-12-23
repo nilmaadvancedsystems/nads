@@ -10,11 +10,13 @@ const CAMPOS = ['tipo', 'arquivadaTexto', 'local', 'observacoes'] as const;
 
 export function EditarCaixa({ vm, form: f }: { vm: ArquivoNovo; form: FormDaCaixa }) {
   const { hoje } = vm;
-  const { modal } = useRetorno();
+  const { modal, toast } = useRetorno();
   const [aoAbrir] = useState(f);
   const perguntando = useRef(false);
   const fechar = async () => {
     if (perguntando.current) return;
+    // o que está sendo gravado não se descarta mais
+    if (vm.ocupado) { toast('Espere terminar a gravação.'); return; }
     if (CAMPOS.some(k => f[k] !== aoAbrir[k])) {
       perguntando.current = true;
       const sim = await modal<boolean>({
@@ -49,7 +51,7 @@ export function EditarCaixa({ vm, form: f }: { vm: ArquivoNovo; form: FormDaCaix
         </div>
         {hoje.problemaDoForm && <p className="afn-perigo" role="alert">{hoje.problemaDoForm}</p>}
         <div className="afn-acoes">
-          <button type="button" className="btn btn-outline" onClick={() => void fechar()}>Cancelar</button>
+          <button type="button" className="btn btn-outline" disabled={vm.ocupado} onClick={() => void fechar()}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={!!hoje.problemaDoForm || vm.ocupado}>Salvar</button>
         </div>
       </form>

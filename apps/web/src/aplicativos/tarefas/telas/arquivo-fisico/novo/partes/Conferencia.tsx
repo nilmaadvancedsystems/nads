@@ -4,9 +4,9 @@ import { arquivoFisico as af } from '@nads/core';
 import { Icone, useRetorno } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import { ondeConsta, type VmDaConferencia } from '../useConferencia';
+import { LEITURA_FALHOU, ondeConsta, type VmDaConferencia } from '../useConferencia';
 import { LerQrCode } from './LerQrCode';
-import { CoisasFora, corDoRetirado, Empresa } from './pecas';
+import { CoisasFora, Empresa, TextoDoRetirado } from './pecas';
 import { seguirNaFila } from './pecasDoLote';
 import '../conferencia.css';
 
@@ -16,23 +16,29 @@ export function Conferencia({ vm }: { vm: ArquivoNovo }) {
 
 function Conferindo({ vm, c }: { vm: ArquivoNovo; c: VmDaConferencia }) {
   const [camera, setCamera] = useState(false);
+  /** voltou do Terminar: o botão tocado sumiu, e o foco vai para o Terminar */
+  const [voltou, setVoltou] = useState(false);
   const { resultado, terminada } = c;
   // a ordem não muda ao marcar: a linha não foge do dedo
   const linhas = af.linhasDoLugar(vm.caixas, c.lugar, vm.agora);
   const { mostrar } = af.resumoDaLista(linhas);
   const detalhe = (l: af.LinhaDaCaixa) => [mostrar.caixa && 'Caixa ' + l.numero, mostrar.ano && l.caixa.ano, mostrar.tipo && l.caixa.tipo].filter(Boolean).join(' · ');
 
-  // as chaves são de propósito: o Fechar é outro botão, e o foco vai para ele
+  // as chaves são de propósito: o Fechar é outro botão, e o foco vai para ele. O Continuar fica onde estava o Terminar: o
+  // toque dobrado cai nele, e não no Fechar, que perde as marcas
   const botoes = terminada
-    ? <button key="fechar" type="button" className="btn btn-primary" autoFocus onClick={c.fechar}>Fechar</button>
+    ? <>
+      <button key="fechar" type="button" className="btn btn-primary" autoFocus onClick={c.fechar}>Fechar</button>
+      {resultado.faltando.length > 0 && <button key="continuar" type="button" className="btn btn-outline" onClick={() => { setVoltou(true); c.continuar(); }}>Continuar conferindo</button>}
+    </>
     : <>
       {vm.temCamera && <button key="ler" type="button" className="btn btn-primary" onClick={() => setCamera(true)}><Icone nome="qrCode" width={16} height={16} />Ler QR code</button>}
-      <button key="terminar" type="button" className={'btn ' + (vm.temCamera ? 'btn-outline' : 'btn-primary')} onClick={c.terminar}>Terminar</button>
+      <button key="terminar" type="button" className={'btn ' + (vm.temCamera || !c.temMarcas ? 'btn-outline' : 'btn-primary')} autoFocus={voltou} onClick={c.terminar}>Terminar</button>
     </>;
   // com a câmera aberta, quem fala é ela
   const dito = !terminada && (
     <p className={'afn-conf-dito' + (c.ultima ? '' : ' fraco')} role={camera ? undefined : 'status'}>
-      {c.ultima || (vm.temCamera ? 'Leia o QR code ou toque na caixa que está na fileira.' : 'Marque as caixas que estão na fileira.')}
+      {(vm.erro && c.ultimaSemCaixa ? LEITURA_FALHOU : c.ultima) || (vm.temCamera ? 'Leia o QR code ou toque na caixa que está na fileira.' : 'Marque as caixas que estão na fileira.')}
     </p>
   );
 
@@ -61,7 +67,7 @@ function Conferindo({ vm, c }: { vm: ArquivoNovo; c: VmDaConferencia }) {
                   return (
                     <Linha key={l.id} c={c} id={l.id} acao={lida && levada.length > 0 && <CoisasFora vm={vm} fora={levada} soBotao />}>
                       <Nome l={l} detalhe={detalhe(l)} />
-                      {levada.map(x => <span key={x.chave} className={corDoRetirado(x.atrasada)}>{'Consta retirada ' + af.comQuem(x.retirada, x.dias)}</span>)}
+                      {levada.map(x => <TextoDoRetirado key={x.chave} texto={'Consta retirada ' + af.comQuem(x.retirada, x.dias)} dias={x.dias} atrasada={x.atrasada} />)}
                     </Linha>
                   );
                 })}
@@ -126,7 +132,7 @@ function AMais({ vm, c }: { vm: ArquivoNovo; c: VmDaConferencia }) {
       {desconhecidas.map(id => (
         <Linha key={id} c={c} id={id}>
           <span>{id}</span>
-          <strong>{vm.erro ? 'A leitura das caixas falhou. Tente de novo para procurar esta caixa.' : 'Não está na lista. Ela pode ter sido excluída.'}</strong>
+          <strong>{vm.erro ? LEITURA_FALHOU : 'Não está na lista. Ela pode ter sido excluída.'}</strong>
         </Linha>
       ))}
     </ul>

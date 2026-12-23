@@ -18,12 +18,18 @@ export type PainelDaCaixa =
 /** o que o vm.hoje guarda como escolhido: o id do envelope ou 'mes:AAAA-MM' */
 export const chaveDoMes = (m: af.MesDaJanela) => m.envelope?.id ?? 'mes:' + m.competencia;
 
+/** Registra a retirada preenchida na janela (a da caixa ou a do envelope lido); se não gravou, o formulário continua aberto. */
+export async function registrarNaJanela(vm: ArquivoNovo, caixa: string) {
+  const r = vm.hoje.retirando;
+  if (r && await vm.registrarRetirada(caixa, r.alvo, r.quem, r.motivo)) vm.hoje.cancelarRetirada();
+}
+
 export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
   const { hoje } = vm;
   const { toast, modal } = useRetorno();
   const { gerando, imprimir } = useImpressao();
   const linha = useMemo(() => af.linhaDaCaixa(caixa, new Date()), [caixa]);
-  const grade = useMemo(() => af.gradeDaJanela(caixa, vm.impressos, new Date()), [caixa, vm.impressos]);
+  const grade = useMemo(() => af.gradeDaJanela(caixa, vm.impressos, new Date(), vm.caixas), [caixa, vm.impressos, vm.caixas]);
   const historico = useMemo(() => af.historicoDaCaixa(caixa), [caixa]);
   const saiu = af.saiuDoEscritorio(caixa);
   /** quem recebe a caixa, enquanto a entrega é preenchida */
@@ -44,7 +50,7 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     if (quantos > 1) {
       const sim = await modal<boolean>({
         icone: 'arquivo', titulo: 'Guardar os ' + quantos + ' envelopes que faltam?', texto: 'De ' + caixa.ano + ': ' + grade.mesesQueFaltam + '.',
-        botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Guardar os ' + quantos, valor: true, variante: 'btn-primary' }],
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Guardar os ' + quantos, valor: true, variante: 'btn-primary' }],
       });
       if (!sim) return;
     }
@@ -64,9 +70,30 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     const todos = quantos === 1 ? '1 envelope' : quantos + ' envelopes';
     const sim = await modal<boolean>({
       icone: 'alert', titulo: quantos === 1 ? 'Tirar o envelope da caixa?' : 'Tirar os ' + todos + ' da caixa?', texto: 'Eles saem do controle desta caixa. O papel continua onde estiver.',
-      botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: quantos === 1 ? 'Tirar' : 'Tirar os ' + quantos, valor: true, variante: 'btn-danger' }],
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: quantos === 1 ? 'Tirar' : 'Tirar os ' + quantos, valor: true, variante: 'btn-danger' }],
     });
     if (sim) await vm.mudarCaixa(caixa.id, atual => af.tirarTodosOsEnvelopes(atual, vm.eu, new Date().toISOString()), quantos === 1 ? '1 envelope tirado da caixa.' : todos + ' tirados da caixa.');
+  }
+
+  async function tirarEnvelope(e: af.Envelope) {
+    const sim = await modal<boolean>({
+      icone: 'alert', titulo: 'Tirar o envelope ' + af.rotuloDaCompetencia(e.competencia) + ' da caixa?', texto: 'Ele sai do controle desta caixa. O papel continua onde estiver.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-danger' }],
+    });
+    if (!sim) return;
+    const tirou = await vm.mudarCaixa(caixa.id, atual => (af.saiuDoEscritorio(atual)
+      ? { caixa: atual, problema: 'A caixa já saiu do escritório.' }
+      : af.removerEnvelope(atual, e.id, vm.eu, new Date().toISOString())), 'Envelope tirado da caixa.');
+    // escolher de novo o que está aberto fecha o painel
+    if (tirou && hoje.escolhido) hoje.escolher(hoje.escolhido);
+  }
+
+  async function excluir() {
+    const sim = await modal<boolean>({
+      icone: 'alert', titulo: 'Excluir a caixa ' + af.rotuloDaCaixa(caixa) + '?', texto: 'Só a caixa vazia (criada por engano) pode ser excluída.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
+    });
+    if (sim && await vm.excluirCaixa(caixa.id)) hoje.fechar();
   }
 
   async function entregar() {
@@ -75,7 +102,7 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     const sim = await modal<boolean>({
       icone: 'alert', titulo: 'Entregar ao cliente a caixa ' + af.rotuloDaCaixa(caixa) + '?',
       texto: caixa.nome + '. Quem recebeu: ' + para + '. Depois de registrar a entrega, não dá mais para mexer na caixa.',
-      botoes: [{ rotulo: 'Voltar', valor: false, variante: 'btn-outline' }, { rotulo: 'Entregar', valor: true, variante: 'btn-danger' }],
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Entregar', valor: true, variante: 'btn-danger' }],
     });
     if (!sim) return;
     const r = await vm.lote.entregar([caixa.id], para);
@@ -106,7 +133,7 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
     }]),
     ...(saiu ? [] : envelopes
       ? ['separador' as const, { rotulo: 'Tirar todos os envelopes', icone: 'arquivo' as const, perigo: true, desabilitado: !!naoTira || vm.ocupado, dica: naoTira || undefined, onClick: () => void tirarTodos() }]
-      : linha.fora.length ? [] : ['separador' as const, { rotulo: 'Excluir a caixa vazia', icone: 'lixeira' as const, perigo: true, desabilitado: vm.ocupado, onClick: () => void hoje.apagar(caixa) }]),
+      : linha.fora.length ? [] : ['separador' as const, { rotulo: 'Excluir a caixa vazia', icone: 'lixeira' as const, perigo: true, desabilitado: vm.ocupado, onClick: () => void excluir() }]),
   ];
 
   return {
@@ -124,7 +151,7 @@ export function useJanelaDaCaixa(vm: ArquivoNovo, caixa: af.Caixa) {
       if (!atual.envelopes.some(e => e.id === id)) return { caixa: atual, problema: 'Esse envelope não está nesta caixa.' };
       return { caixa: af.mudarEnvelope(atual, id, { observacao }, vm.eu, new Date().toISOString()), problema: '' };
     }, 'Observação salva.'),
-    guardarOsQueFaltam,
+    guardarOsQueFaltam, tirarEnvelope,
     prazo: af.textoDoPrazo(caixa, new Date()),
     entrega, mudarEntrega: setEntrega, entregar,
     avisoDaEntrega: af.avisoAntesDoPrazo(caixa, new Date()),

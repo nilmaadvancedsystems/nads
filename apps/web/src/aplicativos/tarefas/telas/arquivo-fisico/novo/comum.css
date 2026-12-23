@@ -13,11 +13,13 @@
 button.afn-abre{cursor:pointer;}
 .dp-tabela .afn-col-marcar{width:1%;padding:0;}
 .afn-marcar{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:36px;cursor:pointer;}
+/* só uma parte marcada: o nads só desenha este estado no Natal, e lá a bolinha dele continua como é (sem o traço) */
+.afn input[type="checkbox"]:indeterminate{background:var(--accent);border-color:var(--accent);}
+:root:not(.natal) .afn input[type="checkbox"]:indeterminate::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;margin-top:-1px;background:var(--on-accent);}
 .afn-marcadas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);}
 .afn-coisas{list-style:none;margin:0;padding:0;font-size:var(--fs-13);}
 .afn-coisas li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;}
 .afn-acoes{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
-.afn-acoes .afn-coisas li{padding:0;}
 .afn-retirada{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .afn-retirada input{flex:1 1 180px;min-width:0;}
 .afn-mais{display:flex;justify-content:center;padding:12px;border-top:1px solid var(--border);}
@@ -35,10 +37,6 @@ button.afn-abre{cursor:pointer;}
 .afn-cartao-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere;}
 .afn-cartao .afn-abre > *{display:block;}
 .afn-cartao .afn-acoes{justify-content:flex-start;}
-@media (max-width:640px){
-  .afn-cartao .afn-acoes .btn{min-height:36px;}
-  .afn-cartao .afn-acoes .icon-btn{width:36px;height:36px;}
-}
 
 /* preso no pé da tela no celular: acima da página (até 30) e abaixo das janelas (60 em diante); a direita fica livre para a
    bolinha do Nadszap e a do suporte (.suporte-botao, 48 px a 16 px da borda) */

@@ -173,6 +173,55 @@ describe('A arquivar', () => {
     expect(reler).toHaveBeenCalledTimes(2);
   });
 
+  it('gravar não desmarca o que o filtro esconde; o que não gravou some do aviso quando se resolve na linha, e não por filtrar', async () => {
+    const caixas = [caixa(27, 2026), caixa(33, 2026)];
+    const meses = Array.from({ length: 6 }, (_, i) => '2026-' + String(i + 3).padStart(2, '0'));
+    prepararTeste({ caixas, impressos: [...impressos(27, meses, caixas), ...impressos(33, meses, caixas)] });
+    const { mudar } = estado.repo;
+    let falha = true;
+    estado.repo = { ...estado.repo, mudar: async (id, f) => (falha && id === '33-2026-F-001' ? 'Sem internet.' : mudar(id, f)) };
+    abrirFila();
+    await clicar(caixinha(/^Marcar o envelope 03\/2026 de 27/));
+    await clicar(caixinha(/^Marcar o envelope 03\/2026 de 33/));
+    // o 33 falha com o 27 escondido, que continua marcado
+    await escrever('Filtrar os envelopes', '33');
+    await waitFor(() => expect(screen.getByText('1 marcado')).toBeTruthy());
+    await clicar(botao('Guardar o marcado'));
+    const aviso = '33 · Caixa 001 · 2026 · PJ-F: Sem internet.';
+    expect(screen.getByText(aviso)).toBeTruthy();
+    await escrever('Filtrar os envelopes', '27');
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /de 33/ })).toBeNull());
+    expect(screen.getByText(aviso)).toBeTruthy();
+    expect(caixinha(/^Marcar o envelope 03\/2026 de 27/).checked).toBe(true);
+    // o 27 grava com o 33 escondido, que também continua
+    await clicar(botao('Guardar o marcado'));
+    await escrever('Filtrar os envelopes', '33');
+    await waitFor(() => expect(caixinha(/^Marcar o envelope 03\/2026 de 33/).checked).toBe(true));
+    await clicar(caixinha(/^Marcar o envelope 04\/2026 de 33/));
+    await clicar(botao('Guardar os 2'));
+    expect(screen.getByText(aviso)).toBeTruthy();
+    // enquanto um dos dois espera, o aviso fica
+    falha = false;
+    await clicar(botao('Guardar na caixa 001: o envelope 03/2026 de 33, Fiscal'));
+    expect(screen.getByText(aviso)).toBeTruthy();
+    await clicar(botao('Guardar na caixa 001: o envelope 04/2026 de 33, Fiscal'));
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it('sem prateleira, a caixa com o lugar escrito à mão diz qual é', () => {
+    const caixas = [caixa(27, 2026, 1, 'Sala dos fundos'), caixa(33, 2026, 1, '')];
+    const dados = { caixas, impressos: [...impressos(27, ['2026-10'], caixas), ...impressos(33, ['2026-10'], caixas)] };
+    prepararTeste(dados);
+    abrirFila();
+    expect(grupos()).toEqual(['Sem prateleira']);
+    expect(within(screen.getByRole('row', { name: /BETA/ })).getByText('Sala dos fundos').className).toBe('hint');
+    expect(screen.getAllByText('Sem prateleira')).toHaveLength(2); // o nome do grupo e, na outra linha, o do leitor de tela
+    cleanup();
+    prepararTeste({ ...dados, largura: 375 });
+    abrirFila();
+    expect(screen.getAllByText(/^Guardar em: /).map(e => e.textContent)).toEqual(['Guardar em: Sala dos fundos']);
+  });
+
   it('vazia', () => {
     prepararTeste({ impressos: [] });
     abrirFila();
@@ -182,11 +231,17 @@ describe('A arquivar', () => {
 
 // ----------------------------------------------------------------------------------------------- Retirados
 describe('Retirados', () => {
+  /** as linhas das coisas, sem a do nome de quem levou */
+  const coisas = () => screen.getAllByRole('row').filter(r => r.classList.contains('dp-linha-abre'));
+
   it('por pessoa, o mais antigo primeiro, com o que é, o motivo e para onde volta', () => {
     abrirRetirados();
     expect(screen.getByRole('heading', { name: '3 retirados' })).toBeTruthy();
     expect(grupos()).toEqual(['Vitor (teste)', 'Marina (teste)', 'Clara (teste)']);
-    const [vitor, , clara] = screen.getAllByRole('row').slice(1);
+    // com quem está, numa linha só dele, sem título de coluna à vista
+    expect(screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(['Vitor (teste)', 'Marina (teste)', 'Clara (teste)']);
+    expect(screen.getAllByRole('columnheader').every(c => c.firstElementChild?.className === 'sr-only')).toBe(true);
+    const [vitor, , clara] = coisas();
     expect(within(vitor).getByText('Caixa 001 · 2024 · PJ-F')).toBeTruthy();
     expect(within(vitor).getByText('Conferência')).toBeTruthy();
     expect(within(vitor).getByText('Prateleira 3 · Fileira 2')).toBeTruthy();
@@ -207,17 +262,17 @@ describe('Retirados', () => {
 
   it('o clique na linha abre a caixa', async () => {
     const { vm } = abrirRetirados();
-    await clicar(screen.getByRole('row', { name: /Vitor/ }));
+    await clicar(coisas()[0]);
     expect(vm().hoje.aberta?.id).toBe('902-2024-F-001');
   });
 
-  it('a pessoa com mais de um: o nome uma vez à vista e em todas as linhas para o leitor de tela', async () => {
+  it('a pessoa com mais de um: o nome uma vez à vista, no alto, e em todas as linhas para o leitor de tela', async () => {
     const caixas = caixasDeTeste().map(c => (c.id === '33-2026-F-001' ? af.retirar(c, { envelope: null }, 'Clara (teste)', '', '2026-11-17T15:00:00.000Z', 'Savio').caixa : c));
     prepararTeste({ caixas });
     abrirRetirados();
-    const daClara = screen.getAllByRole('row').filter(r => r.textContent?.includes('Clara (teste)'));
+    const daClara = coisas().filter(r => r.textContent?.includes('Clara (teste)'));
     expect(daClara).toHaveLength(2);
-    expect(within(daClara[1]).getByText('Clara (teste)').className).toBe('sr-only');
+    for (const linha of daClara) expect(within(linha).getByText('Clara (teste)').className).toBe('sr-only');
     await clicar(botao('Marcar os 2: Clara (teste)'));
     expect(botao('Devolver os 2')).toBeTruthy();
   });
@@ -238,6 +293,37 @@ describe('Retirados', () => {
     expect(screen.getByText('2 marcados')).toBeTruthy();
   });
 
+  it('o aviso do que não gravou some quando aquela coisa é devolvida na linha', async () => {
+    const { mudar } = estado.repo;
+    let falha = true;
+    estado.repo = { ...estado.repo, mudar: async (id, f) => (falha ? 'Sem internet.' : mudar(id, f)) };
+    abrirRetirados();
+    await clicar(caixinha(/^Marcar: 14, /));
+    await clicar(caixinha(/^Marcar: 902, /));
+    await clicar(botao('Devolver os 2'));
+    expect(screen.getByText('2 não foram gravadas')).toBeTruthy();
+    falha = false;
+    await clicar(botao(/^Devolver: 14, /));
+    expect(screen.getByText('Uma não foi gravada')).toBeTruthy();
+    expect(screen.getByText('902 · Caixa 001 · 2024 · PJ-F: Sem internet.')).toBeTruthy();
+    await clicar(botao(/^Devolver: 902, /));
+    expect(screen.queryByText(/gravada/)).toBeNull();
+  });
+
+  it('devolver com o filtro não desmarca o que ele esconde', async () => {
+    const levar = (c: af.Caixa) => af.retirar(c, { envelope: null }, 'Clara (teste)', '', '2026-11-17T15:00:00.000Z', 'Savio').caixa;
+    prepararTeste({ caixas: [27, 33].flatMap(codigo => Array.from({ length: 6 }, (_, i) => levar(caixa(codigo, 2026, i + 1)))) });
+    abrirRetirados();
+    await clicar(caixinha(/^Marcar: 27, .*Caixa 001/));
+    await clicar(caixinha(/^Marcar: 33, .*Caixa 001/));
+    await escrever('Filtrar por pessoa ou empresa', '33');
+    await waitFor(() => expect(coisas()).toHaveLength(6));
+    await clicar(botao('Devolver o marcado'));
+    await escrever('Filtrar por pessoa ou empresa', '');
+    await waitFor(() => expect(coisas()).toHaveLength(11));
+    expect(caixinha(/^Marcar: 27, .*Caixa 001/).checked).toBe(true);
+  });
+
   it('o que foi devolvido na linha e retirado de novo volta desmarcado', async () => {
     abrirRetirados();
     await clicar(caixinha(/^Marcar: 14, /));
@@ -256,7 +342,7 @@ describe('Entrega ao cliente', () => {
 
   it('quem não é admin só vê', () => {
     abrirEntrega();
-    expect(screen.getByRole('heading', { name: '2 caixas para entregar ao cliente' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '2 caixas para entregar ao cliente, 1 ainda não pode sair' })).toBeTruthy();
     expect(screen.getByText(/Só o admin registra a entrega\.$/).className).toContain('hint');
     expect(screen.queryByRole('checkbox')).toBeNull();
     semBotao(/Entregar/);
@@ -288,7 +374,7 @@ describe('Entrega ao cliente', () => {
     expect(caixaGravada(F)).toMatchObject({ devolvidaPara: 'Dona Maria', devolvidaEm: '2026-11-18' });
     expect(estado.toast).toHaveBeenCalledWith('1 caixa entregue ao cliente.');
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getByRole('heading', { name: '1 caixa para entregar ao cliente' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '1 caixa para entregar ao cliente, 1 ainda não pode sair' })).toBeTruthy();
   });
 
   it('na pergunta de verdade, o foco nasce no fechar, e não no Entregar', async () => {
@@ -310,7 +396,7 @@ describe('Entrega ao cliente', () => {
   it('a data: outro dia vale; depois de hoje, incompleta e inexistente não passam; vazia é hoje', async () => {
     await comecar();
     await escrever('Quem recebeu', 'Dona Maria');
-    for (const [data, frase] of [['19112026', 'A data da entrega não pode ser depois de hoje.'], ['1811', 'Data incompleta.'], ['31022026', 'Data inválida.']]) {
+    for (const [data, frase] of [['19112026', 'A data da entrega não pode ser depois de hoje.'], ['1811', 'Data incompleta.'], ['31022026', 'Data inválida.'], ['18110226', 'Data inválida.']]) {
       await escrever('Data da entrega', data);
       expect(screen.getByText(frase)).toBeTruthy();
       expect(botao('Entregar 1 caixa').disabled).toBe(true);
@@ -392,6 +478,24 @@ describe('Entrega ao cliente', () => {
     expect(screen.getByText('27 · Caixa 001 · 2021 · PJ-F: Sem internet.')).toBeTruthy();
     expect(botao('Entregar 1 caixa').disabled).toBe(false);
     expect(caixaGravada('27-2021-F-001').devolvidaEm).toBeFalsy();
+    // entregue por outro caminho (a janela da caixa): o aviso não tem mais o que dizer
+    await agir(() => mudar('27-2021-F-001', c => af.devolverAoCliente(c, 'Savio', 'Seu João', '2026-11-18', '2026-11-18T15:00:00.000Z')));
+    expect(screen.queryByText('27 · Caixa 001 · 2021 · PJ-F: Sem internet.')).toBeNull();
+  });
+
+  it('entregar com o filtro não desmarca o que ele esconde', async () => {
+    prepararTeste({ admin: true, caixas: [27, 33].flatMap(codigo => Array.from({ length: 6 }, (_, i) => caixa(codigo, 2021, i + 1))) });
+    abrirEntrega();
+    await clicar(caixinha(/^Marcar a caixa 001 de 2021, PJ-F, 27/));
+    await clicar(caixinha(/^Marcar a caixa 001 de 2021, PJ-F, 33/));
+    await escrever('Filtrar por empresa', '33');
+    await waitFor(() => expect(grupos()).toEqual(['33 GAMA TRANSPORTES LTDA']));
+    await clicar(botao('Entregar 1 caixa'));
+    await escrever('Quem recebeu', 'Seu João');
+    await clicar(botao('Entregar 1 caixa'));
+    expect(caixaGravada('27-2021-F-001').devolvidaEm).toBeFalsy();
+    await escrever('Filtrar por empresa', '');
+    await waitFor(() => expect(caixinha(/^Marcar a caixa 001 de 2021, PJ-F, 27/).checked).toBe(true));
   });
 
   it('o filtro, e o mostrar mais que conta só o que passou nele', async () => {

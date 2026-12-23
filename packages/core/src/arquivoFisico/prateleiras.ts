@@ -130,6 +130,8 @@ export function linhasDaLista(caixas: readonly Caixa[], filtro: FiltroDoArquivo,
 export interface ResumoDaLista {
   /** o que é comum a todas, para o alto da lista: '8 caixas de 2024 · PJ-F · jan–dez'; '' sem linha nenhuma */
   frase: string;
+  /** a mesma frase sem o trecho dos meses, para a lista que os escreve em todas as linhas: '8 caixas de 2024 · PJ-F' */
+  fraseSemMeses: string;
   /** os meses que mais da metade das linhas tem ('jan–dez' ou 'nenhum'); '' sem maioria ou com uma linha só */
   mesesComuns: string;
   /** o que cada linha ainda precisa dizer, porque a frase não disse */
@@ -147,11 +149,12 @@ export function resumoDaLista(linhas: readonly LinhaDaCaixa[]): ResumoDaLista {
   const daMaioria = [...porMeses].find(([, n]) => n * 2 > linhas.length)?.[0] ?? '';
   const mesesComuns = linhas.length > 1 ? daMaioria : '';
   const mostrar = { ano, caixa, tipo, envelopes: linhas.some(l => !mesesComuns || l.meses !== mesesComuns) };
-  if (!linhas.length) return { frase: '', mesesComuns, mostrar };
+  if (!linhas.length) return { frase: '', fraseSemMeses: '', mesesComuns, mostrar };
   const primeira = linhas[0].caixa;
   const meses = daMaioria && (porMeses.size > 1 ? 'quase todas ' : '') + (daMaioria === 'nenhum' ? 'sem envelopes' : daMaioria);
-  const frase = [rotuloDeCaixas(linhas.length) + (ano ? '' : ' de ' + primeira.ano), tipo ? '' : primeira.tipo, meses].filter(Boolean).join(' · ');
-  return { frase, mesesComuns, mostrar };
+  const partes = [rotuloDeCaixas(linhas.length) + (ano ? '' : ' de ' + primeira.ano), tipo ? '' : primeira.tipo];
+  const escrever = (ps: readonly string[]) => ps.filter(Boolean).join(' · ');
+  return { frase: escrever([...partes, meses]), fraseSemMeses: escrever(partes), mesesComuns, mostrar };
 }
 
 /** 'hoje', 'há 1 dia', 'há 12 dias'. */

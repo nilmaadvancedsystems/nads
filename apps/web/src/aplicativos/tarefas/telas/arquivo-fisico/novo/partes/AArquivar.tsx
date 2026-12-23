@@ -59,6 +59,9 @@ function MarcarOItem({ f, x }: Omit<DaLinha, 'vm'>) {
 
 const DoGrupo = ({ f, g }: { f: Fila; g: af.GrupoDaFila }) => <MarcarOGrupo ids={f.marcaveisDe(g.chave)} artigo="os" nome={g.rotulo} estaMarcado={f.estaMarcado} marcar={f.marcar} />;
 
+/** a caixa fora das prateleiras com o lugar escrito à mão ("Sala dos fundos"): o grupo diz só "Sem prateleira" */
+const lugarEscrito = ({ destino }: af.ItemDaFila) => (destino && !destino.lugar && destino.local !== 'Sem prateleira' ? destino.local : '');
+
 /** "impresso por Clara há 3 dias" */
 const quemImprimiu = (x: af.ItemDaFila) => ['impresso', x.impresso.impressoPor && 'por ' + x.impresso.impressoPor, af.haQuantosDias(x.dias)].filter(Boolean).join(' ');
 
@@ -89,7 +92,11 @@ function Tabela({ vm, f }: { vm: ArquivoNovo; f: Fila }) {
             {g.itens.map((x, i) => (
               <tr key={x.id} className="dp-linha-abre" onClick={() => vm.abrirEnvelope(x.id)}>
                 <td className="afn-col-marcar"><MarcarOItem f={f} x={x} /></td>
-                <td>{i ? <span className="sr-only">{g.rotulo}</span> : <><div className="afn-fila-nome">{g.rotulo}</div><DoGrupo f={f} g={g} /></>}</td>
+                <td className="wrap">
+                  {i ? <span className="sr-only">{g.rotulo}</span> : <div className="afn-fila-nome">{g.rotulo}</div>}
+                  {lugarEscrito(x) && <div className="hint">{lugarEscrito(x)}</div>}
+                  {!i && <DoGrupo f={f} g={g} />}
+                </td>
                 <td><button type="button" className="afn-abre" title="Abrir o envelope" onClick={e => { e.stopPropagation(); vm.abrirEnvelope(x.id); }}>{x.envelope}</button><div className="hint">{x.ref.departamento}</div></td>
                 <td className="wrap"><Empresa codigo={x.ref.codigo} nome={x.impresso.nome} /><div className="hint">{quemImprimiu(x)}</div>{x.aviso && <div className="hint">{x.aviso}</div>}</td>
                 <td><Acoes vm={vm} f={f} x={x} /></td>
@@ -114,6 +121,7 @@ function Cartoes({ vm, f }: { vm: ArquivoNovo; f: Fila }) {
               <button type="button" className="afn-abre" onClick={() => vm.abrirEnvelope(x.id)}>
                 <span>{x.envelope} · {x.ref.departamento}</span>
                 <span><Empresa codigo={x.ref.codigo} nome={x.impresso.nome} /></span>
+                {lugarEscrito(x) && <span className="hint">Guardar em: {lugarEscrito(x)}</span>}
                 <span className="hint">{quemImprimiu(x)}</span>
                 {x.aviso && <span className="hint">{x.aviso}</span>}
               </button>

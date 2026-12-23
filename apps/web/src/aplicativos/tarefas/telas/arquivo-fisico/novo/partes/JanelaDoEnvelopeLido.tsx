@@ -6,8 +6,8 @@ import { arquivoFisico as af } from '@nads/core';
 import { CampoEscolha, Vazio } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import { useCaixaDoEnvelope } from '../useJanelaDaCaixa';
-import { corDoRetirado, Empresa } from './pecas';
+import { registrarNaJanela, useCaixaDoEnvelope } from '../useJanelaDaCaixa';
+import { Empresa, TextoDoRetirado } from './pecas';
 import { FormDaRetirada, Janela, LugarDaCaixa, nomeNaEtiqueta } from './pecasDasJanelas';
 
 type Lido = NonNullable<ArquivoNovo['hoje']['lido']>;
@@ -65,10 +65,10 @@ function Guardado({ vm, codigo, achado: { caixa, envelope }, agora }: { vm: Arqu
         <LugarDaCaixa vm={vm} linha={linha} />
         <div>{nomeNaEtiqueta(caixa)}</div>
       </div>
-      {x ? <div><span className={corDoRetirado(x.atrasada)}>{(fora ? 'O envelope está ' : 'A caixa inteira está ') + af.comQuem(x.retirada, x.dias)}</span>{x.retirada.motivo && ' · ' + x.retirada.motivo}</div> : <div>Na caixa.</div>}
+      {x ? <div><TextoDoRetirado texto={(fora ? 'O envelope está ' : 'A caixa inteira está ') + af.comQuem(x.retirada, x.dias)} dias={x.dias} atrasada={x.atrasada} />{x.retirada.motivo && ' · ' + x.retirada.motivo}</div> : <div>Na caixa.</div>}
       {envelope.observacao && <div>Observação: {envelope.observacao}</div>}
       {envelope.arquivadoPor && <div className="hint">Arquivado por {envelope.arquivadoPor} em {hoje.quando(envelope.arquivadoEm)}</div>}
-      {hoje.retirando?.alvo.envelope === envelope.id ? <FormDaRetirada vm={vm} registrar={hoje.confirmarRetiradaDoLido} /> : (
+      {hoje.retirando?.alvo.envelope === envelope.id ? <FormDaRetirada vm={vm} registrar={() => registrarNaJanela(vm, caixa.id)} /> : (
         <div className="af-painel-acoes">
           {proximo && <button key={proximo.id} type="button" className="btn btn-primary" autoFocus onClick={() => vm.abrirEnvelope(proximo.id)}>Próximo da fila</button>}
           {x && <button type="button" className={principal} disabled={vm.ocupado} onClick={() => void vm.devolver(x)}>{fora ? 'Devolver' : 'Devolver a caixa'}</button>}

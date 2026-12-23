@@ -94,13 +94,9 @@ export interface LinhaDigitada {
 export interface EntradaDoLote {
   /** as linhas novas, na ordem */
   linhas: LinhaDigitada[];
-  /** o que não entrou: { texto: '9999', motivo: 'Não há empresa com o código 9999.' } */
-  recusados: { texto: string; motivo: string }[];
   /** o nome digitado serve a mais de uma: a pessoa escolhe nas sugestões */
   varias: EmpresaDoArquivo[];
-  /** os códigos que não existem (também estão em `recusados`), sem repetir, em ordem */
-  codigosRecusados: number[];
-  /** os mesmos numa frase só, para não encher a janela de linhas iguais; '' sem nenhum */
+  /** os códigos que não existem, sem repetir e em ordem, numa frase só para não encher a janela de linhas iguais; '' sem nenhum */
   avisoDosRecusados: string;
   /** os motivos que a frase não cobre (nome que não serve): a tela mostra estes junto do aviso */
   outrosAvisos: string[];
@@ -113,15 +109,14 @@ export interface EntradaDoLote {
  * espaço. `proximaChave` dá a chave de cada linha nova (um contador da tela).
  */
 export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArquivo[], anoDeHoje: number, proximaChave: () => string): EntradaDoLote {
-  const r: EntradaDoLote = { linhas: [], recusados: [], varias: [], codigosRecusados: [], avisoDosRecusados: '', outrosAvisos: [], paraCorrigir: '' };
+  const r: EntradaDoLote = { linhas: [], varias: [], avisoDosRecusados: '', outrosAvisos: [], paraCorrigir: '' };
   const semEmpresa = new Set<number>();
   const aCorrigir: string[] = [];
   const codigos = new Set(empresas.map(e => e.codigo));
   const por = (codigo: number, ano: number | null) => { r.linhas.push({ ...linhaVazia, chave: proximaChave(), codigo, ano }); };
   const ehAno = (s: string | undefined) => !!s && /^\d{4}$/.test(s) && Number(s) >= 1950 && Number(s) <= anoDeHoje + 1;
   // noCampo: o que volta para corrigir; codigo: o que não existe (vai para a frase única em vez de um aviso por linha)
-  const recusar = (texto: string, motivo: string, noCampo: string, codigo?: number) => {
-    r.recusados.push({ texto, motivo });
+  const recusar = (motivo: string, noCampo: string, codigo?: number) => {
     aCorrigir.push(noCampo);
     if (codigo == null) r.outrosAvisos.push(motivo);
     else semEmpresa.add(codigo);
@@ -134,7 +129,7 @@ export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArqu
         const codigo = Number(palavras[i]);
         const ano = ehAno(palavras[i + 1]) ? Number(palavras[++i]) : null;
         if (codigos.has(codigo)) por(codigo, ano);
-        else recusar(String(codigo), 'Não há empresa com o código ' + codigo + '.', ano ? codigo + ' ' + ano : String(codigo), codigo);
+        else recusar('Não há empresa com o código ' + codigo + '.', ano ? codigo + ' ' + ano : String(codigo), codigo);
       }
       return;
     }
@@ -148,17 +143,16 @@ export function lerEntradaDoLote(texto: string, empresas: readonly EmpresaDoArqu
     else if (!achadas.length) {
       // o código na frente do nome que não existe (coluna colada da planilha) entra na frase dos códigos
       const codigo = /^\d+$/.test(palavras[0]) && !codigos.has(Number(palavras[0])) ? Number(palavras[0]) : undefined;
-      recusar(pedaco, 'Nenhuma empresa com "' + nome + '".', pedaco, codigo);
+      recusar('Nenhuma empresa com "' + nome + '".', pedaco, codigo);
     } else if (sozinho) r.varias = achadas;
-    else recusar(pedaco, 'Mais de uma empresa com "' + nome + '": digite o código.', pedaco);
+    else recusar('Mais de uma empresa com "' + nome + '": digite o código.', pedaco);
   };
   const tudo = texto.trim();
   if (!tudo) return r;
   // a vírgula pode ser do nome: antes de separar, vê se o texto inteiro é uma empresa
   const pedacos = ehParteDeUmNome(tudo, empresas) ? [tudo] : tudo.split(/[\n\r,;]+/).map(p => p.trim()).filter(Boolean);
   for (const p of pedacos) ler(p, pedacos.length === 1);
-  r.codigosRecusados = [...semEmpresa].sort((a, b) => a - b);
-  r.avisoDosRecusados = avisoDosCodigos(r.codigosRecusados);
+  r.avisoDosRecusados = avisoDosCodigos([...semEmpresa].sort((a, b) => a - b));
   r.paraCorrigir = aCorrigir.join(', ');
   return r;
 }
@@ -380,13 +374,14 @@ export interface EmpresasDoAno {
   codigos: number[];
   /** ficaram de fora porque já têm caixa no ano novo */
   jaTem: number;
-  /** passaram do teto */
-  ficaramDeFora: number;
   /** 'Copiar 40 empresas', 'Copiar 1 empresa' ou 'Nada a copiar' */
   rotuloDoBotao: string;
   /** o que ficou de fora e por quê, ou '' */
   aviso: string;
 }
+
+/** O botão de copiar: 'Copiar 40 empresas', 'Copiar 1 empresa' ou 'Nada a copiar'. */
+export const rotuloDeCopiar = (quantas: number): string => (quantas ? 'Copiar ' + quantas + (quantas === 1 ? ' empresa' : ' empresas') : 'Nada a copiar');
 
 /** As caixas daquele ano e departamento que ainda estão no escritório. */
 const doEscritorio = (caixas: readonly Caixa[], ano: number, departamento: Departamento) =>
@@ -405,7 +400,7 @@ export function empresasDoAno(caixas: readonly Caixa[], { ano, departamento, lug
     jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e não entrou.' : ' já têm caixa de ' + anoNovo + ' e não entraram.') : '',
     ficaramDeFora ? 'Vieram as ' + MAXIMO_DE_UMA_VEZ + ' primeiras; ' + (ficaramDeFora === 1 ? 'faltou 1.' : 'faltaram ' + ficaramDeFora + '.') : '',
   ].filter(Boolean).join(' ');
-  return { codigos, jaTem, ficaramDeFora, rotuloDoBotao: codigos.length ? 'Copiar ' + codigos.length + (codigos.length === 1 ? ' empresa' : ' empresas') : 'Nada a copiar', aviso };
+  return { codigos, jaTem, rotuloDoBotao: rotuloDeCopiar(codigos.length), aviso };
 }
 
 /** As opções do seletor: o arquivo todo e, em ordem, só as fileiras com caixa daquele ano e departamento. */

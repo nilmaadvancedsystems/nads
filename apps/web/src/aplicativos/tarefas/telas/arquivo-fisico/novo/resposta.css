@@ -16,6 +16,7 @@
 .afn .afn-resposta-botao{grid-area:botao;}
 .afn .afn-resposta-botao .btn{min-width:76px;}
 .afn .afn-resposta > .afn-retirada{grid-area:form;padding:6px 0;}
+.afn .afn-resposta > .afn-retirada label{margin-left:8px;}
 .afn .afn-resposta-embaixo{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px;}
 .afn .afn-resposta-embaixo .link-btn{text-align:left;}
 .afn .afn-resposta-grupo ~ .afn-resposta-embaixo{border-top:1px solid var(--border);}
@@ -24,6 +25,7 @@
   .afn .afn-resposta{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"onde onde botao" "ano como como" "form form form";column-gap:12px;padding:8px 12px;}
   .afn .afn-resposta-sem-ano{grid-template-areas:"como como botao" "form form form";}
   .afn .afn-resposta-onde{max-width:none;font-size:var(--fs-20);line-height:1.3;}
+  .afn .afn-resposta > .afn-retirada label{flex-basis:100%;margin-left:0;}
   .afn .afn-resposta-embaixo{padding:4px 12px;}
 }
 /* o tamanho do dedo */

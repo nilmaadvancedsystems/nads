@@ -2,7 +2,7 @@
 // useArquivoNovo.ts; cada parte fica num arquivo de partes/.
 import { arquivoFisico as af } from '@nads/core';
 import { Alerta, Esqueleto, Icone, Vazio, useCarregando } from '@nads/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { TituloDoTopo, TrilhaDoTopo } from '../../../../../comum/topo';
 import '../arquivoFisico.css';
 import './comum.css';
@@ -104,7 +104,21 @@ function Avisos({ vm }: { vm: ArquivoNovo }) {
   );
 }
 
+/**
+ * A vista nova começa do alto, e não no meio, onde a outra estava. De uma fileira para outra a vista é a mesma: não rola.
+ * No useLayoutEffect para vir antes de a lista pôr à vista a caixa apontada.
+ */
+function useVistaDoAlto(vista: ArquivoNovo['vista']) {
+  const antes = useRef(vista);
+  useLayoutEffect(() => {
+    if (antes.current === vista) return;
+    antes.current = vista;
+    window.scrollTo(0, 0);
+  }, [vista]);
+}
+
 function Pagina({ vm }: { vm: ArquivoNovo }) {
+  useVistaDoAlto(vm.vista);
   const conferindo = !!vm.conferencia;
   const vista = useRef<HTMLDivElement>(null);
   // a barra sai da tela com o ⋯ em que se clicou: o teclado continua na conferência, e não do começo do site

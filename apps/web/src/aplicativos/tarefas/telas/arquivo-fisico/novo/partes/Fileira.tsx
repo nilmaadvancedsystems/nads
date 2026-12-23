@@ -13,8 +13,8 @@ export function Fileira({ vm, lugar }: { vm: ArquivoNovo; lugar: af.Lugar }) {
     vazio={<Vazio compacto icone="arquivo" texto="Nenhuma caixa aqui.">{vm.estreita && <BotaoCadastrar vm={vm} rotulo="Cadastrar aqui" />}</Vazio>} />;
 }
 
-/** Sem lugar, ou com o lugar escrito à mão. */
+/** Sem lugar, ou com o lugar escrito à mão: o que se faz aqui é dar um lugar a elas. */
 export function CaixasSoltas({ vm }: { vm: ArquivoNovo }) {
-  return <ListaDeCaixas vm={vm} titulo="Caixas sem prateleira" comLocal
+  return <ListaDeCaixas vm={vm} titulo="Caixas sem prateleira" comLocal botao="Mover"
     vazio={<Vazio compacto icone="check" texto="Nenhuma caixa sem prateleira." />} />;
 }

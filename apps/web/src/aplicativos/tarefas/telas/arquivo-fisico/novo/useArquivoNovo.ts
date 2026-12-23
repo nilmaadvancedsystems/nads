@@ -6,7 +6,7 @@
 import { arquivoFisico as af, empresas, formatos, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { leCodigoPelaCamera } from '../../../../../comum/leitorDeCodigo';
 import { useOperador } from '../../../casca/operador';
 import type { MudancaNaCaixa } from '../../../dados/arquivoFisico';
@@ -54,6 +54,9 @@ export interface MovimentoFeito { frase: string; lugar: af.Lugar; /** alguma del
 
 /** Uma caixa movida e onde ela estava ('' = sem lugar). */
 export interface CaixaMovida { id: string; localAntigo: string }
+
+/** De onde a pessoa começou a buscar: os parâmetros do endereço. Vai no `state` da entrada do ?q= no histórico. */
+interface OrigemDaBusca { local: string; ver: string }
 
 /** Quantas linhas entram por vez nas listas. */
 export const LINHAS_POR_VEZ = 50;
@@ -140,6 +143,8 @@ export interface ArquivoNovo {
   mudarRetirada(campos: Partial<Pick<RetiradaNaLinha, 'quem' | 'motivo'>>): void;
   cancelarRetirada(): void;
   confirmarRetirada(): Promise<void>;
+  /** registra a retirada de um envelope ou da caixa inteira (com `eu` como quem registrou), avisa no toast e devolve se deu certo */
+  registrarRetirada(caixa: string, alvo: af.Alvo, quem: string, motivo: string): Promise<boolean>;
   /** guarda um envelope numa caixa e confirma o arquivamento (a busca e, com um clique, a fila) */
   guardarNaCaixa(ref: af.RefDoEnvelope, opcao: af.OpcaoDeCaixa): Promise<boolean>;
   devolver(c: Pick<af.CoisaFora, 'caixa' | 'alvo'>): Promise<void>;
@@ -187,6 +192,8 @@ export interface ArquivoNovo {
   abrirPeloQr(texto: string): boolean;
   /** uma mudança que o `hoje` não tem (tirar todos os envelopes): grava, avisa no toast e devolve se deu certo */
   mudarCaixa(id: string, mudanca: MudancaNaCaixa, feito: string): Promise<boolean>;
+  /** exclui a caixa vazia (quem chama já confirmou), avisa no toast e devolve se deu certo */
+  excluirCaixa(id: string): Promise<boolean>;
 
   // ----- as outras janelas (uma de cada vez)
   janela: JanelaAberta | null;
@@ -267,6 +274,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const deToque = !!window.matchMedia?.('(pointer: coarse)').matches;
   const agora = new Date();
   const navegar = useNavigate();
+  const entrada = useLocation();
   const [params, setParams] = useSearchParams();
   const caixas = repo.caixas().lista;
   // nos exemplos e nos testes a lista vem do repositório: a do escritório, com clientes de verdade, não aparece neles
@@ -278,7 +286,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   // o "lendo" só existe no repositório consertado
   const lendo = 'lendo' in hoje && !!hoje.lendo;
 
-  const mudarParams = (f: (p: URLSearchParams) => void, replace = false) => setParams(p => { const n = new URLSearchParams(p); f(n); return n; }, { replace });
+  const mudarParams = (f: (p: URLSearchParams) => void, replace = false, state?: unknown) => setParams(p => { const n = new URLSearchParams(p); f(n); return n; }, { replace, state });
 
   // ------------------------------------------------------------------------------------------------- a busca e o endereço
   // o campo responde na hora; o ?q= vem um pouco depois. Se o endereço muda por fora (o voltar), o campo acompanha.
@@ -290,20 +298,41 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     setQVisto(q);
     if (q !== escrito) { setTexto(q); setEscrito(q); }
   }
-  const buscado = texto.trim();
-  const escreverBusca = (novo: string) => {
-    setEscrito(novo);
-    // a primeira letra empilha no histórico (o voltar sai da busca); as outras trocam
-    mudarParams(p => { if (novo) { p.set('q', novo); p.delete('local'); p.delete('ver'); } else p.delete('q'); }, !!q || !novo);
+  // saindo da busca, o campo esvazia na hora e o endereço muda um desenho depois: até lá a página continua na resposta, senão a
+  // sala inteira piscava no meio do caminho (23/12/2026)
+  const [saindo, setSaindo] = useState<{ entrada: string; buscado: string } | null>(null);
+  if (saindo && saindo.entrada !== entrada.key) setSaindo(null);
+  const estaSaindo = saindo?.entrada === entrada.key;
+  const buscado = estaSaindo ? saindo.buscado : texto.trim();
+  const esvaziarBusca = () => {
+    if (pagina === 'caixas' && buscado) setSaindo({ entrada: entrada.key, buscado });
+    setTexto(''); setEscrito('');
   };
-  useEffect(() => {
-    if (pagina !== 'caixas' || buscado === q.trim()) return;
-    const id = window.setTimeout(() => escreverBusca(buscado), ESPERA_DO_ENDERECO);
-    return () => window.clearTimeout(id);
-  });
 
   const ver = params.get('ver');
   const localNoEndereco = params.get('local') || '';
+  /** só a entrada do ?q= que esta página empilhou tem: a de antes dela é a de onde a pessoa começou */
+  const empilhada = q ? (entrada.state as { origem?: OrigemDaBusca } | null)?.origem : undefined;
+  // a caixa que abre e fecha por cima da resposta deixa uma entrada sem o state: ela herda a origem da busca de onde veio
+  const origens = useRef(new Map<string, OrigemDaBusca>());
+  const origemAnterior = useRef<OrigemDaBusca | undefined>(undefined);
+  useEffect(() => {
+    const origem = q ? empilhada ?? origens.current.get(entrada.key) ?? origemAnterior.current : undefined;
+    if (origem) origens.current.set(entrada.key, origem);
+    origemAnterior.current = origem;
+  }, [entrada.key, empilhada, q]);
+  const escreverBusca = (novo: string) => {
+    setEscrito(novo);
+    // a primeira letra empilha no histórico (o voltar sai da busca); as outras trocam
+    const origem: OrigemDaBusca = { local: localNoEndereco, ver: ver || '' };
+    mudarParams(p => { p.set('q', novo); p.delete('local'); p.delete('ver'); }, !!q, q ? entrada.state : { origem });
+  };
+  useEffect(() => {
+    if (pagina !== 'caixas' || estaSaindo || buscado === q.trim()) return;
+    const id = window.setTimeout(() => { if (buscado) escreverBusca(buscado); else limparBusca(); }, ESPERA_DO_ENDERECO);
+    return () => window.clearTimeout(id);
+  });
+
   const lugar = useMemo(() => af.lerLugar(localNoEndereco), [localNoEndereco]);
   const vista: VistaDasCaixas = pagina !== 'caixas' ? 'prateleiras' : buscado ? 'busca' : ver === 'lista' ? 'lista' : ver === 'soltas' || (localNoEndereco && !lugar) ? 'soltas' : lugar ? 'fileira' : 'prateleiras';
   const naFileira = vista === 'fileira' ? lugar : null;
@@ -318,8 +347,6 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
   const escopo = pagina + '|' + vista + '|' + localAberto;
   const [ultimoLugar, setUltimoLugar] = useState<af.Lugar | null>(naFileira);
   const [prateleiraEscolhida, setPrateleiraEscolhida] = useState(naFileira?.prateleira ?? 1);
-  /** de onde a pessoa começou a buscar: os parâmetros do endereço */
-  const [origem, setOrigem] = useState<{ local: string; ver: string }>({ local: '', ver: '' });
   const [apontada, setApontada] = useState<{ local: string; id: string } | null>(null);
   /** null: não está selecionando */
   const [selecao, setSelecao] = useState<ReadonlySet<string> | null>(null);
@@ -365,7 +392,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
 
   /** troca o que a página mostra (e sai da busca) */
   const irPara = (f: (p: URLSearchParams) => void, replace = false) => {
-    setTexto(''); setEscrito('');
+    esvaziarBusca();
     if (pagina === 'caixas') { mudarParams(p => { for (const k of ['q', 'ver', 'local', 'caixa', 'envelope', 'envelope-lido']) p.delete(k); f(p); }, replace); return; }
     const p = new URLSearchParams();
     f(p);
@@ -381,20 +408,20 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     // a que já está aberta não é saída: a conferência continua
     if (local === localAberto) abrir(); else void sairDaFileira(abrir);
   };
+  /** limpar volta para onde se começou a buscar */
+  function limparBusca() {
+    // o q ainda não entrou no endereço, ou a volta já está a caminho: basta esvaziar o campo
+    if (!q || estaSaindo) { setTexto(''); return; }
+    // a busca empilhou uma entrada: voltar por ela não deixa outra repetida no histórico
+    if (empilhada) { esvaziarBusca(); void navegar(-1); return; }
+    const origem = origens.current.get(entrada.key);
+    irPara(p => { if (origem?.local) p.set('local', origem.local); if (origem?.ver) p.set('ver', origem.ver); }, true);
+  }
   const mudarBusca = (novo: string) => {
     if (vista === 'lista') { hoje.mudarFiltro({ texto: novo }); return; }
-    if (!novo.trim()) {
-      setRetirada(null);
-      // limpar volta na hora para onde se começou a buscar
-      if (buscado) irPara(p => { if (origem.local) p.set('local', origem.local); if (origem.ver) p.set('ver', origem.ver); }, true);
-      else setTexto(novo);
-      return;
-    }
+    if (!novo.trim()) { setRetirada(null); limparBusca(); return; }
     if (vista === 'busca') { setRetirada(null); setTexto(novo); return; }
-    void sairDaFileira(() => {
-      setOrigem({ local: localNoEndereco, ver: ver || '' });
-      setTexto(novo);
-    });
+    void sairDaFileira(() => setTexto(novo));
   };
 
   // ------------------------------------------------------------------------------------------------- o que cada vista mostra
@@ -452,12 +479,12 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     } finally { gravando.current = false; setOcupado(false); setAndamento(null); }
   }
 
-  async function mudarCaixa(id: string, mudanca: MudancaNaCaixa, feito: string): Promise<boolean> {
+  async function gravarUma(acao: () => Promise<string>, feito: string): Promise<boolean> {
     if (gravando.current) return false;
     gravando.current = true;
     setOcupado(true);
     try {
-      const problema = await repo.mudar(id, mudanca);
+      const problema = await acao();
       toast(problema || feito);
       return !problema;
     } catch (e) {
@@ -465,6 +492,14 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
       return false;
     } finally { gravando.current = false; setOcupado(false); }
   }
+  const mudarCaixa = (id: string, mudanca: MudancaNaCaixa, feito: string) => gravarUma(() => repo.mudar(id, mudanca), feito);
+
+  const registrarRetirada = (caixa: string, alvo: af.Alvo, quem: string, motivo: string) => mudarCaixa(
+    caixa,
+    // o af.retirar é também da tela de hoje e diz que a caixa "voltou"; aqui, para o cliente, é sempre "entregue"
+    atual => (atual.devolvidaEm ? { caixa: atual, problema: 'A caixa já foi entregue ao cliente.' } : af.retirar(atual, alvo, quem, motivo, new Date().toISOString(), eu)),
+    alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.',
+  );
 
   const planoDeVolta = useMemo(() => (movido ? af.planoParaDesfazer(movido.movidas) : null), [movido]);
   async function desfazerMovimento() {
@@ -492,9 +527,14 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
 
   const abrirEtiquetas = (quais?: readonly string[]) => setGuardada({ tipo: 'etiquetas', ids: quais ?? marcadas.map(c => c.id) });
 
+  /** a câmera aberta já empilhou um envelope no histórico */
+  const empilhouNaCamera = useRef(false);
   const abrirEnvelope = (codigo: string) => {
     hoje.cancelarRetirada();
-    mudarParams(p => { p.delete('caixa'); p.delete('envelope'); p.set('envelope-lido', codigo); });
+    // um envelope no lugar do outro (ou da caixa): o voltar sai de uma vez, sem passar por todos os que foram lidos
+    const trocar = params.has('envelope-lido') || params.has('caixa') || (cameraAberta && empilhouNaCamera.current);
+    if (cameraAberta) empilhouNaCamera.current = true;
+    mudarParams(p => { p.delete('caixa'); p.delete('envelope'); p.set('envelope-lido', codigo); }, trocar, trocar ? entrada.state : undefined);
   };
 
   return {
@@ -548,9 +588,9 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     async confirmarRetirada() {
       const r = retirada;
       if (!r || !r.quem.trim()) return;
-      const ok = await mudarCaixa(r.caixa, atual => af.retirar(atual, r.alvo, r.quem, r.motivo, new Date().toISOString(), eu), r.alvo.envelope ? 'Retirada do envelope registrada.' : 'Retirada da caixa registrada.');
-      if (ok) setRetirada(null);
+      if (await registrarRetirada(r.caixa, r.alvo, r.quem, r.motivo)) setRetirada(null);
     },
+    registrarRetirada,
     async guardarNaCaixa(ref, opcao) {
       const r = await emLote(o => guardarVarios(repo, [{ caixa: opcao.id, rotulo: ref.codigo + ' · Caixa ' + opcao.numero, envelopes: [ref] }], o));
       if (r.problema) return false;
@@ -584,6 +624,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     abrirCaixa: hoje.abrir,
     caixaNaoAchada: !!params.get('caixa') && carregada && !semLista && !hoje.aberta,
     abrirEnvelope, mudarCaixa,
+    excluirCaixa: id => gravarUma(() => repo.excluir(id), 'Caixa excluída.'),
     abrirPeloQr(lido) {
       const e = lerEnderecoDoArquivo(lido);
       if (!e) return false;
@@ -600,8 +641,8 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     abrirPlacas() { setGuardada({ tipo: 'placas' }); },
 
     cameraAberta,
-    abrirLeitor() { setCameraAberta(true); },
-    fecharLeitor() { setCameraAberta(false); },
+    abrirLeitor() { empilhouNaCamera.current = false; setCameraAberta(true); },
+    fecharLeitor() { empilhouNaCamera.current = false; setCameraAberta(false); },
 
     imprimindo,
     imprimirEtiquetas(quais) {

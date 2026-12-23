@@ -26,8 +26,9 @@ export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
     if (foraDaSala && (!document.activeElement || document.activeElement === document.body)) barra.current?.focus({ preventScroll: true });
   }, [foraDaSala, vista, local]);
 
-  // no celular a fileira não tem o botão (é uma linha só), e com a câmera o lugar principal é do Ler QR code: ele vai para o ⋯
-  const cadastrarNaBarra = !estreita || (!lugar && !vm.temCamera);
+  // no celular a fileira não tem o botão (é uma linha só), com a câmera o lugar principal é do Ler QR code, e na busca ele
+  // ficaria entre a pergunta e a resposta: nos três, vai para o ⋯
+  const cadastrarNaBarra = !estreita || (!lugar && !vm.temCamera && vista !== 'busca');
   const cadastrar = cadastrarNaBarra && <BotaoCadastrar vm={vm} rotulo={rotuloDeCadastrar(vm)} />;
   const mais = <MaisOpcoes vm={vm} comCadastrar={!cadastrarNaBarra} />;
   return (
@@ -44,7 +45,7 @@ export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
           {estreita && mais}
           {lugar && !temEstanteAoLado(vm) && <Setas vm={vm} />}
           {naLista && <Filtros vm={vm} />}
-          {estreita ? cadastrar : <><span className="tarefas-barra-espaco" /><div className="afn-barra-acoes">{cadastrar}{mais}</div></>}
+          {estreita ? cadastrar : <div className="afn-barra-acoes">{cadastrar}{mais}</div>}
         </>
       )}
       <span className="sr-only" role="status">{local}</span>
@@ -54,15 +55,21 @@ export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
 
 const rotuloDeCadastrar = (vm: ArquivoNovo) => (vm.lugar ? 'Cadastrar aqui' : 'Cadastrar');
 
+/** no celular o campo é curto: a dica inteira sairia cortada */
+function dicaDoCampo({ vista, estreita }: ArquivoNovo): string {
+  if (vista === 'lista') return estreita ? 'Código, nome ou lugar' : 'Código, nome, lugar ou observação';
+  return estreita ? 'Ex.: 565 03/2026' : af.DICA_DA_BUSCA;
+}
+
 function Busca({ vm }: { vm: ArquivoNovo }) {
   const campo = useRef<HTMLInputElement>(null);
   const naLista = vm.vista === 'lista';
   const limpar = () => { vm.mudarBusca(''); campo.current?.focus(); };
   return (
-    <label className="busca-curta afn-busca">
+    <label className={'busca-curta afn-busca' + (naLista ? ' afn-busca-da-lista' : '')}>
       <Icone nome="search" />
       <input ref={campo} type="text" value={vm.textoDaBusca} onChange={e => vm.mudarBusca(e.target.value)} autoComplete="off" enterKeyHint="search" autoFocus={vm.focarNaBusca}
-        placeholder={naLista ? 'Código, nome, local ou observação' : af.DICA_DA_BUSCA} aria-label={naLista ? 'Filtrar as caixas por texto' : 'Buscar uma empresa, um envelope ou um lugar'}
+        placeholder={dicaDoCampo(vm)} aria-label={naLista ? 'Filtrar as caixas por texto' : 'Buscar uma empresa, um envelope ou um lugar'}
         onKeyDown={e => {
           if (e.key === 'Enter') vm.enterNaBusca();
           if (e.key === 'Escape' && vm.textoDaBusca) { e.preventDefault(); vm.mudarBusca(''); }
@@ -112,6 +119,8 @@ function Filtros({ vm }: { vm: ArquivoNovo }) {
 function MaisOpcoes({ vm, comCadastrar }: { vm: ArquivoNovo; comCadastrar: boolean }) {
   const { gerando, imprimir } = useImpressao();
   const { lugar, vista } = vm;
+  // todas mesmo: sem o filtro que ficou da última vez, como no link da sala
+  const verTodas = () => { vm.limparFiltro(); vm.verLista(); };
   const comLista = !!lugar || vista === 'lista' || vista === 'soltas';
   const itens: ItemMenu[] = [
     ...(comCadastrar ? [{ rotulo: rotuloDeCadastrar(vm), icone: 'plus' as const, onClick: () => vm.abrirCadastro() }] : []),
@@ -121,7 +130,7 @@ function MaisOpcoes({ vm, comCadastrar }: { vm: ArquivoNovo; comCadastrar: boole
     ...(lugar ? [
       { rotulo: 'Conferir a fileira', icone: 'check' as const, onClick: vm.comecarConferencia },
       { rotulo: 'Imprimir a etiqueta desta fileira', icone: 'impressora' as const, desabilitado: gerando, onClick: () => void imprimir(() => imprimirEtiquetasDosLugares([lugar]), 'a etiqueta') },
-      { rotulo: 'Todas as caixas', icone: 'list' as const, onClick: vm.verLista },
+      { rotulo: 'Todas as caixas', icone: 'list' as const, onClick: verTodas },
     ] : []),
     { rotulo: 'Placas e etiquetas das fileiras', icone: 'impressora', onClick: vm.abrirPlacas },
     ...(vm.exemplos ? [] : [...(lugar ? ['separador' as const] : []), { rotulo: 'Atualizar', icone: 'repeat' as const, desabilitado: vm.lendo, onClick: vm.reler }]),

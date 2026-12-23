@@ -111,14 +111,12 @@ describe('a conferência da fileira', () => {
       '1 de 2 conferidas.', 'Falta 1.', '3 são de outro lugar.', '1 consta retirada, mas está aqui.', '1 consta retirada e não está aqui (com Caio).',
       '1 consta como entregue ao cliente, mas está aqui.', '1 consta como descartada, mas está aqui.', '1 código não é de caixa do arquivo.',
     ]);
-    expect(r.semDiferenca).toBe(false);
   });
 
   it('antes da primeira leitura não se fala em falta', () => {
     const cs = fileira(14);
     expect(frases(cs, [])).toEqual(['0 de 14 conferidas.']);
     expect(conferirFileira(cs, P1F1, []).faltando).toHaveLength(14);
-    expect(conferirFileira(cs, P1F1, []).semDiferenca).toBe(false);
     // qualquer leitura já é conferir
     expect(frases(cs, ['x'])).toEqual(['0 de 14 conferidas.', 'Faltam 14.', '1 código não é de caixa do arquivo.']);
   });
@@ -133,7 +131,6 @@ describe('a conferência da fileira', () => {
     expect(frases(cs, ids(cs).slice(0, 12))).toEqual(['12 de 14 conferidas.', 'Faltam 2.']);
     expect(frases(cs, ids(cs).slice(0, 13))).toEqual(['13 de 14 conferidas.', 'Falta 1.']);
     expect(frases(cs, ids(cs))).toEqual(['As 14 caixas estão no lugar.']);
-    expect(conferirFileira(cs, P1F1, ids(cs)).semDiferenca).toBe(true);
     const uma = fileira(1);
     expect(frases(uma, [])).toEqual(['0 de 1 conferida.']);
     expect(frases(uma, ids(uma))).toEqual(['A caixa está no lugar.']);
@@ -160,7 +157,6 @@ describe('a conferência da fileira', () => {
     const fora = retirada(caixa({ numero: 2 }));
     const r = conferirFileira([a, fora], P1F1, [a.id]);
     expect(r.frases).toEqual(['A caixa está no lugar.', '1 consta retirada e não está aqui (com Bia).']);
-    expect(r.semDiferenca).toBe(true);
   });
 
   it('a fileira só com retiradas não é dita vazia', () => {
@@ -170,22 +166,22 @@ describe('a conferência da fileira', () => {
     expect(frases([fora, retirada(caixa({ numero: 2 }))], [])).toEqual(['2 constam retiradas.']);
     expect(frases([fora], ['x'])).toEqual(['1 consta retirada e não está aqui (com Bia).', '1 código não é de caixa do arquivo.']);
     expect(frases([fora], [fora.id])).toEqual(['1 consta retirada, mas está aqui.']);
-    expect(conferirFileira([fora], P1F1, [fora.id]).semDiferenca).toBe(false);
   });
 
   it('só um envelope fora não tira a caixa do lugar', () => {
     const c = retirar(adicionarEnvelopes(caixa(), ['2026-01'], 'Fiscal', '', 'Ana', AGORA).caixa, { envelope: 'e1' }, 'Bia', '', AGORA).caixa;
     expect(c.envelopes[0].retiradas).toHaveLength(1);
     expect(conferirFileira([c], P1F1, [])).toMatchObject({ esperadas: [c], achadas: [], faltando: [c], fora: [], aquiMasRetiradas: [] });
-    expect(conferirFileira([c], P1F1, [c.id])).toMatchObject({ esperadas: [c], achadas: [c], faltando: [], fora: [], aquiMasRetiradas: [], semDiferenca: true });
+    expect(conferirFileira([c], P1F1, [c.id])).toMatchObject({ esperadas: [c], achadas: [c], faltando: [], fora: [], aquiMasRetiradas: [] });
   });
 
-  it('tudo achado, mas apareceu uma que saiu ou um código desconhecido: tem diferença', () => {
+  it('tudo achado, mas apareceu uma que saiu ou um código desconhecido: a frase diz', () => {
     const [a] = fileira(1);
     const comCliente = entregue(caixa({ numero: 2 }));
-    expect(conferirFileira([a, comCliente], P1F1, [a.id]).semDiferenca).toBe(true);
-    expect(conferirFileira([a, comCliente], P1F1, [a.id, comCliente.id]).semDiferenca).toBe(false);
-    expect(conferirFileira([a, comCliente], P1F1, [a.id, 'x']).semDiferenca).toBe(false);
+    const noLugar = 'A caixa está no lugar.';
+    expect(frases([a, comCliente], [a.id])).toEqual([noLugar]);
+    expect(frases([a, comCliente], [a.id, comCliente.id])).toEqual([noLugar, '1 consta como entregue ao cliente, mas está aqui.']);
+    expect(frases([a, comCliente], [a.id, 'x'])).toEqual([noLugar, '1 código não é de caixa do arquivo.']);
   });
 
   it('o resumo de quem terminou: só das que faltaram', () => {
@@ -199,11 +195,10 @@ describe('a conferência da fileira', () => {
     const r = conferirFileira([], P1F1, []);
     expect(r).toEqual({
       lugar: P1F1, esperadas: [], achadas: [], faltando: [], fora: [], aquiMasRetiradas: [], deOutroLugar: [], sairam: [], desconhecidas: [],
-      frases: ['O sistema não tem caixa nesta fileira.'], semDiferenca: true,
+      frases: ['O sistema não tem caixa nesta fileira.'],
     });
     const outra = caixa({ local: 'Sala 2' });
     expect(frases([outra], [outra.id])).toEqual(['O sistema não tem caixa nesta fileira.', '1 é de outro lugar.']);
-    expect(conferirFileira([outra], P1F1, [outra.id]).semDiferenca).toBe(false);
   });
 
   it('depois de registrar a devolução ou trazer a caixa, ela passa a achada', () => {
@@ -212,6 +207,5 @@ describe('a conferência da fileira', () => {
     const trazida = montarCaixa(rascunho({ numero: 2 }), 'Ana', AGORA, caixa({ numero: 2, local: 'Sala 2' }));
     const r = conferirFileira([voltou, trazida], P1F1, [voltou.id, trazida.id]);
     expect(r.frases).toEqual(['As 2 caixas estão no lugar.']);
-    expect(r.semDiferenca).toBe(true);
   });
 });

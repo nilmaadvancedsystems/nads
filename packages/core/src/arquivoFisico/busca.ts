@@ -9,7 +9,7 @@ import {
   codigoDaCaixa, DEPARTAMENTOS, mesesDaCaixa, ordenarEnvelopes, retiradaAberta, rotuloDaCompetencia, saiuDoEscritorio,
   type Alvo, type Caixa, type Departamento, type Envelope,
 } from './caixas';
-import { codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
+import { anoDoEnvelope, codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
 import { opcoesParaGuardar, type OpcaoDeCaixa } from './filas';
 import { lerLugar, rotuloDoLugar, type Lugar } from './locais';
 import { coisasFora, comQuem, linhasDoLugar, type CoisaFora } from './prateleiras';
@@ -279,7 +279,7 @@ export interface LinhaDaBusca {
   ano: number | null;
   /** os meses da caixa, como em LinhaDaCaixa ('jan–dez', 'nenhum'); '' sem caixa */
   meses: string;
-  /** só o que distingue a caixa das outras da mesma empresa e ano na resposta: '', 'PJ-C', 'Caixa 002' ou 'Caixa 002 · PJ-C' */
+  /** só o que distingue a caixa das outras da mesma empresa e ano na resposta: '', 'PJ-C', 'Caixa 002' ou 'Caixa 002 · PJ-C'; no envelope sem caixa certa, o departamento ('Pessoal') */
   detalhe: string;
 }
 
@@ -383,10 +383,15 @@ function comOsTextos(linhas: readonly LinhaCrua[]): LinhaDaBusca[] {
     const k = doAno(l, l.caixa);
     porAno.set(k, (porAno.get(k) || new Map<string, Caixa>()).set(l.caixa.id, l.caixa));
   }
+  // o envelope sem caixa certa também conta: do mesmo ano, o que separa as linhas é o departamento
+  const semCaixa = linhas.flatMap(l => (!l.caixa && l.ref ? [{ codigo: l.codigo, ano: anoDoEnvelope(l.ref), departamento: l.ref.departamento }] : []));
+  const temDeOutroDepartamento = (l: LinhaCrua, ano: number, departamento: Departamento) =>
+    semCaixa.some(o => o.codigo === l.codigo && o.ano === ano && o.departamento !== departamento) || [...(porAno.get(l.codigo + '/' + ano)?.values() ?? [])].some(o => o.departamento !== departamento);
   return linhas.map(l => {
     const c = l.caixa;
     const outras = c ? [...porAno.get(doAno(l, c))!.values()].filter(o => o.id !== c.id) : [];
-    const detalhe = c ? [outras.some(o => o.tipo === c.tipo) ? 'Caixa ' + codigoDaCaixa(c.numero) : '', outras.some(o => o.tipo !== c.tipo) ? c.tipo : ''].filter(Boolean).join(' · ') : '';
+    const detalhe = c ? [outras.some(o => o.tipo === c.tipo) ? 'Caixa ' + codigoDaCaixa(c.numero) : '', outras.some(o => o.tipo !== c.tipo) || temDeOutroDepartamento(l, c.ano, c.departamento) ? c.tipo : ''].filter(Boolean).join(' · ')
+      : l.ref && temDeOutroDepartamento(l, anoDoEnvelope(l.ref), l.ref.departamento) ? l.ref.departamento : '';
     return {
       ...l, empresa: l.codigo + ' ' + l.nome, achadaPor: l.achadaPor ?? '',
       ano: c ? c.ano : null, meses: c ? mesesDosEnvelopes(c) : '', detalhe,

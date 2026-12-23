@@ -6,7 +6,7 @@ import {
   adicionarEnvelopes, ANOS_NO_ESCRITORIO, codigoDaCaixa, devolucaoLiberadaEm, gradeDaCaixa, ordenarEnvelopes, paraDevolver, retiradaAberta, rotuloDaCompetencia, saiuDoEscritorio,
   type Alvo, type Caixa, type Envelope, type Retirada,
 } from './caixas';
-import { anoDoEnvelope, codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
+import { anoDoEnvelope, codigoDoEnvelope, procurarEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
 import type { Lugar } from './locais';
 import { coisasFora, compararLugares, comQuem, linhaDaCaixa, rotuloDeCaixas, type CoisaFora, type LinhaDaCaixa } from './prateleiras';
 import { caixasPorEmpresa, dataBr, diasCorridos, impressosQueEsperam, listaEscrita, localEscrito, lugarDaCaixa, nomeDoEnvelope, simples } from './textos';
@@ -254,7 +254,7 @@ export interface Devolucao {
   grupos: GrupoDaDevolucao[];
   /** todas as que já podem ser entregues, sem o filtro */
   total: number;
-  /** '6 caixas para entregar ao cliente' (todas, sem o filtro); '' sem nenhuma */
+  /** '6 caixas para entregar ao cliente' ou, com impedidas, '8 caixas para entregar ao cliente, 2 ainda não podem sair' (todas, sem o filtro); '' sem nenhuma */
   rotulo: string;
   /** as que passaram no filtro */
   mostrados: number;
@@ -300,9 +300,12 @@ export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date, texto
     if (!proxima || data < proxima.data) proxima = { data, caixas: 1 };
     else if (data === proxima.data) proxima.caixas++;
   }
+  const impedidas = vencidas.filter(c => impedimentoDaEntrega(c, agora)).length;
+  const rotulo = !vencidas.length ? '' : rotuloDeCaixas(vencidas.length) + ' para entregar ao cliente'
+    + (!impedidas ? '' : ', ' + impedidas + (impedidas === 1 ? ' ainda não pode sair' : ' ainda não podem sair'));
   const regra = 'A caixa fica ' + ANOS_NO_ESCRITORIO + ' anos no escritório, contados do fim do ano dela, e depois pode ser entregue ao cliente.';
   return {
-    grupos, total: vencidas.length, rotulo: vencidas.length ? rotuloDeCaixas(vencidas.length) + ' para entregar ao cliente' : '', mostrados: grupos.reduce((n, g) => n + g.caixas.length, 0), proxima,
+    grupos, total: vencidas.length, rotulo, mostrados: grupos.reduce((n, g) => n + g.caixas.length, 0), proxima,
     dica: regra + (proxima ? ' Em ' + dataBr(proxima.data) + ' mais ' + rotuloDeCaixas(proxima.caixas) + (proxima.caixas === 1 ? ' pode ser entregue.' : ' podem ser entregues.') : ''),
   };
 }
@@ -350,11 +353,11 @@ export interface MesDaJanela {
   /** 'Jan' */
   rotulo: string;
   situacao: SituacaoDoMes;
-  /** 'Março de 2026: com Clara há 4 dias' */
+  /** 'Março de 2026: com Clara há 4 dias' ou 'Junho de 2025: na Caixa 002' */
   nome: string;
-  /** embaixo do nome do mês, só o que foge do normal: '' (na caixa), 'Marina' (só o primeiro nome de quem levou), 'falta' ou 'impresso' */
+  /** embaixo do nome do mês, só o que foge do normal: '' (na caixa), 'Marina' (só o primeiro nome de quem levou), 'falta', 'na 002' (guardado em outra caixa) ou 'impresso' */
   curto: string;
-  /** por extenso, para o leitor de tela: 'Janeiro, na caixa', 'Janeiro, com Marina', 'Janeiro, falta' ou 'Janeiro, impresso, falta arquivar' */
+  /** por extenso, para o leitor de tela: 'Janeiro, na caixa', 'Janeiro, com Marina', 'Janeiro, falta', 'Junho, na Caixa 002' ou 'Janeiro, impresso, falta arquivar' */
   nomeAcessivel: string;
   envelope: Envelope | null;
   impresso: EnvelopeImpresso | null;
@@ -367,7 +370,7 @@ export interface OutroEnvelope { envelope: Envelope; /** '2026 (ano todo) · Not
 export interface GradeDaJanela {
   meses: MesDaJanela[];
   outros: OutroEnvelope[];
-  /** as competências que faltam e já fecharam, na ordem: o que dá para guardar de uma vez (o mês de hoje e os seguintes ainda não têm envelope) */
+  /** as competências que faltam e já fecharam, na ordem: o que dá para guardar de uma vez (o mês de hoje e os seguintes ainda não têm envelope, e o que está em outra caixa não falta) */
   faltam: string[];
   /** 'Guardar os 3 que faltam', 'Guardar o que falta' ou '' */
   botaoDosQueFaltam: string;
@@ -375,26 +378,34 @@ export interface GradeDaJanela {
   mesesQueFaltam: string;
 }
 
-/** A grade dos 12 meses com o texto de cada um e os outros envelopes. */
-export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], agora: Date): GradeDaJanela {
+/** A grade dos 12 meses com o texto de cada um e os outros envelopes. `caixas`, o arquivo todo: o mês guardado em outra caixa da empresa diz em qual, e não se oferece de novo. */
+export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], agora: Date, caixas: readonly Caixa[] = []): GradeDaJanela {
   const fora = new Map(coisasFora(c, agora).map(f => [f.alvo.envelope, f]));
   const esperam = new Map(impressos.filter(x => !x.arquivadoEm).map(x => [x.id, x]));
   const grade = gradeDaCaixa(c);
   const mesDeHoje = diaEmBrasilia(agora).slice(0, 7);
+  const daEmpresa = caixas.filter(x => x.codigo === c.codigo);
+  const emOutraCaixa = new Map<string, string>();
+  for (const { competencia, envelope } of grade.meses) {
+    const achado = envelope ? null : procurarEnvelope(daEmpresa, { codigo: c.codigo, departamento: c.departamento, competencia });
+    if (achado?.situacao === 'guardado' && achado.caixa.id !== c.id) emOutraCaixa.set(competencia, codigoDaCaixa(achado.caixa.numero));
+  }
   const meses = grade.meses.map(({ competencia, mes, envelope }): MesDaJanela => {
     const f = envelope ? fora.get(envelope.id) || null : null;
-    const impresso = envelope ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
+    const outra = emOutraCaixa.get(competencia);
+    // o que já está em outra caixa não espera mais, mesmo com a etiqueta sem baixa
+    const impresso = envelope || outra ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
     const situacao: SituacaoDoMes = f ? 'fora' : envelope ? 'na-caixa' : impresso ? 'impresso' : 'falta';
     const nomeDoMes = NOMES_DOS_MESES[mes - 1];
-    const texto = envelope ? 'na caixa' : impresso ? 'impresso' : 'falta';
+    const texto = envelope ? 'na caixa' : outra ? 'na Caixa ' + outra : impresso ? 'impresso' : 'falta';
     return {
       competencia, rotulo: nomeDoMes.slice(0, 3), situacao, envelope, impresso, fora: f,
       nome: nomeDoMes + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
-      curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : texto,
+      curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : outra ? 'na ' + outra : texto,
       nomeAcessivel: nomeDoMes + ', ' + (f ? 'com ' + nomeDeQuem(f.retirada) : impresso ? 'impresso, falta arquivar' : texto),
     };
   });
-  const faltam = saiuDoEscritorio(c) ? [] : meses.filter(m => !m.envelope && m.competencia < mesDeHoje);
+  const faltam = saiuDoEscritorio(c) ? [] : meses.filter(m => !m.envelope && !emOutraCaixa.has(m.competencia) && m.competencia < mesDeHoje);
   return {
     meses, outros: grade.outros.map(e => ({ envelope: e, rotulo: rotuloDoOutro(e), fora: fora.get(e.id) || null })),
     faltam: faltam.map(m => m.competencia),

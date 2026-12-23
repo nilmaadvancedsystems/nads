@@ -2,9 +2,9 @@
 // perguntado, com o botão já valendo para aquilo. É o telefonema do cliente resolvido numa linha.
 import { arquivoFisico as af, formatos } from '@nads/core';
 import { MenuSuspenso, type ItemMenu } from '@nads/ui';
-import { Fragment, useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { LINHAS_POR_VEZ, type ArquivoNovo } from '../useArquivoNovo';
-import { CoisasFora, corDoRetirado, Empresa } from './pecas';
+import { CoisasFora, Empresa, TextoDoRetirado } from './pecas';
 import { MaisLinhas } from './pecasDoLote';
 import '../resposta.css';
 
@@ -59,8 +59,9 @@ function Linha({ vm, l }: DaLinha) {
       {ano && <span className="afn-resposta-ano">{ano}</span>}
       {ano && <span className="afn-resposta-onde"><Onde vm={vm} l={l} /></span>}
       <div className="afn-resposta-como">
-        {l.detalhe && <span className="fraco">{l.detalhe}</span>}
+        {/* a resposta primeiro: assim ela começa no mesmo ponto em todas as linhas */}
         <Como vm={vm} l={l} />
+        {l.detalhe && <span className="fraco">{l.detalhe}</span>}
         {l.achadaPor && <span className="fraco">{l.achadaPor}</span>}
       </div>
       <Botao vm={vm} l={l} />
@@ -89,10 +90,12 @@ function Onde({ vm, l }: DaLinha) {
   // várias caixas onde guardar: cada lugar uma vez
   const caixas = (l.caixa ? [l.caixa] : l.guardarEm.map(o => o.caixa)).map(c => af.linhaDaCaixa(c, vm.agora));
   if (!caixas.length) return 'Sem caixa';
+  // a caixa apontada é a daquele lugar; com mais de uma possível na mesma fileira, nenhuma
+  const apontar = (onde: string) => { const ali = caixas.filter(c => c.ondeEsta === onde); return ali.length === 1 ? ali[0].id : undefined; };
   return caixas.filter((c, i) => caixas.findIndex(x => x.ondeEsta === c.ondeEsta) === i).map(({ id, lugar, ondeEsta }, i) => (
     <Fragment key={ondeEsta}>
       {i > 0 && ' ou '}
-      <button type="button" className="link-btn" title={lugar ? 'Ver a fileira' : 'Abrir a caixa'} onClick={() => (lugar ? vm.verFileira(lugar, false, l.caixa?.id) : vm.abrirCaixa(id))}>{ondeEsta}</button>
+      <button type="button" className="link-btn" title={lugar ? 'Ver a fileira' : 'Abrir a caixa'} onClick={() => (lugar ? vm.verFileira(lugar, false, apontar(ondeEsta)) : vm.abrirCaixa(id))}>{ondeEsta}</button>
     </Fragment>
   ));
 }
@@ -103,8 +106,25 @@ function Como({ vm, l }: DaLinha) {
   if (l.caso === 'caixa') return <><span>{l.meses === 'nenhum' ? 'sem envelopes' : l.meses}</span><CoisasFora vm={vm} fora={l.fora} /></>;
   // o envelope e a caixa inteira, cada um com alguém: cada Devolver precisa do seu texto
   if (l.caso === 'envelope-fora' && l.fora.length > 1) return <CoisasFora vm={vm} fora={l.fora} />;
-  if (l.caso === 'envelope-fora') return <><span className={corDoRetirado(l.fora.some(x => x.atrasada))}>{l.resposta}</span><CoisasFora vm={vm} fora={l.fora} soBotao /></>;
+  if (l.caso === 'envelope-fora') return <><RespostaDoRetirado l={l} /><CoisasFora vm={vm} fora={l.fora} soBotao /></>;
+  if (l.caso === 'envelope-na-caixa') return <><span>{l.resposta}</span><OutrosFora vm={vm} l={l} /></>;
   return <><span>{l.resposta}</span><CoisasFora vm={vm} fora={l.fora} /></>;
+}
+
+/** "03/2024 com Vitor há 12 dias, na caixa inteira": o que vem depois do tempo continua na cor de atenção. */
+function RespostaDoRetirado({ l }: { l: af.LinhaDaBusca }) {
+  const [x] = l.fora;
+  const tempo = af.haQuantosDias(x.dias), i = l.resposta.lastIndexOf(tempo);
+  const fim = i < 0 ? l.resposta.length : i + tempo.length;
+  return <span><TextoDoRetirado texto={l.resposta.slice(0, fim)} dias={x.dias} atrasada={x.atrasada} />{fim < l.resposta.length && <span className="afn-retirado">{l.resposta.slice(fim)}</span>}</span>;
+}
+
+/** O perguntado está na caixa, mas outro envelope dela não: explica o retirado que a estante mostra. Sem botão, que não é o que se perguntou. */
+function OutrosFora({ vm, l }: DaLinha) {
+  const fora = l.caixa ? af.linhaDaCaixa(l.caixa, vm.agora).fora : [];
+  if (!fora.length) return null;
+  const mais = fora.length - 1;
+  return <span className="fraco">{fora[0].texto}{mais > 0 && (mais === 1 ? ' e mais 1 retirado' : ' e mais ' + mais + ' retirados')}</span>;
 }
 
 /** O botão da linha, à direita: guardar, criar a caixa ou retirar. */
@@ -141,6 +161,7 @@ function botaoDaLinha(vm: ArquivoNovo, l: af.LinhaDaBusca): ReactNode {
 
 /** Embaixo da linha: o que vai ser levado, quem leva (já com o meu nome) e para quê. Enter registra, Esc desiste. */
 function FormDaRetirada({ vm, r }: { vm: ArquivoNovo; r: NonNullable<ArquivoNovo['retirada']> }) {
+  const idDeQuem = useId();
   // no toque, com o nome já preenchido, o teclado não abre por cima da resposta
   const comCursor = !r.quem.trim() || !window.matchMedia?.('(pointer: coarse)').matches;
   const desistir = (form: HTMLFormElement | null) => {
@@ -151,7 +172,8 @@ function FormDaRetirada({ vm, r }: { vm: ArquivoNovo; r: NonNullable<ArquivoNovo
     <form className="afn-retirada" aria-label={'Retirar: ' + r.rotulo} onSubmit={e => { e.preventDefault(); if (r.quem.trim() && !vm.ocupado) void vm.confirmarRetirada(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); desistir(e.currentTarget); } }}>
       <span>Retirar: <strong>{r.rotulo}</strong></span>
-      <input type="text" value={r.quem} onChange={e => vm.mudarRetirada({ quem: e.target.value })} placeholder="Quem leva" aria-label="Quem leva" maxLength={80} autoFocus={comCursor} onFocus={e => e.target.select()} />
+      <label htmlFor={idDeQuem}>Quem leva</label>
+      <input id={idDeQuem} type="text" value={r.quem} onChange={e => vm.mudarRetirada({ quem: e.target.value })} maxLength={80} autoFocus={comCursor} onFocus={e => e.target.select()} />
       <input type="text" value={r.motivo} onChange={e => vm.mudarRetirada({ motivo: e.target.value })} placeholder="Para quê (opcional)" aria-label="Para quê" maxLength={120} />
       <button type="submit" className="btn btn-primary btn-sm" disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
       <button type="button" className="btn btn-outline btn-sm" onClick={e => desistir(e.currentTarget.form)}>Cancelar</button>

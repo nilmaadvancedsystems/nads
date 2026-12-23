@@ -191,10 +191,13 @@ async function confirmar(repo: RepoDoLote, ids: readonly string[], caixa: string
 /** O lote que nem começou: nada gravado, só o motivo. */
 const semComecar = (problema: string): ResultadoDoLote => ({ itens: [], feitos: 0, falhas: 0, problema, aviso: '' });
 
-/** A data da entrega escrita na tela: um dia que existe (30/02 não passa) e que não está no futuro. */
+/** Antes disto o ano foi digitado errado (0226 no lugar de 2026). */
+const PRIMEIRA_ENTREGA = '2000-01-01';
+
+/** A data da entrega escrita na tela: um dia que existe (30/02 não passa), que não é antigo demais e que não está no futuro. */
 function problemaDaEntregaEm(data: string, hoje: string): string {
   const d = new Date(data + 'T00:00:00.000Z');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data) return 'Data inválida.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data || data < PRIMEIRA_ENTREGA) return 'Data inválida.';
   return data > hoje ? 'A data da entrega não pode ser depois de hoje.' : '';
 }
 
@@ -233,6 +236,6 @@ async function executar(tarefas: readonly Tarefa[], o: OpcoesDoLote, peso?: numb
   const feitos = itens.filter(i => i.feito).length;
   return {
     itens, feitos, falhas: total - feitos, problema: '',
-    aviso: !l.semConfirmar ? '' : l.semConfirmar === 1 ? 'Gravou, mas 1 envelope não saiu da fila A arquivar.' : 'Gravou, mas ' + l.semConfirmar + ' envelopes não saíram da fila A arquivar.',
+    aviso: !l.semConfirmar ? '' : l.semConfirmar === 1 ? 'Gravou, mas a baixa da etiqueta impressa falhou.' : 'Gravou, mas a baixa de ' + l.semConfirmar + ' etiquetas impressas falhou.',
   };
 }

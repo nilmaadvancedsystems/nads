@@ -19,7 +19,7 @@ export function Retirados({ vm, retirados }: { vm: ArquivoNovo; retirados: af.Re
       <FalhasDoLote falhas={f.falhas} fechar={f.limparFalhas} />
       <section className="card dp-lista">
         <TopoDaFila vm={vm} contagem={!retirados.total ? '' : retirados.total === 1 ? '1 retirado' : retirados.total + ' retirados'}
-          todas={vm.estreita && f.marcaveis.length > 1 && <MarcarOsRetirados f={f} />}
+          todas={f.marcaveis.length > 1 && <MarcarOsRetirados f={f} />}
           busca={<BuscaDaPagina vm={vm} exemplo="Pessoa, código ou empresa" nome="Filtrar por pessoa ou empresa" linhas={retirados.total} />}>
           <AcoesDasMarcadas quantas={quantas} texto={quantas === 1 ? '1 marcado' : quantas + ' marcados'} desmarcar={f.desmarcar}>
             <button type="button" className="btn btn-primary btn-sm" disabled={vm.ocupado} onClick={() => void f.devolverMarcados()}>{quantas === 1 ? 'Devolver o marcado' : 'Devolver os ' + quantas}</button>
@@ -36,7 +36,7 @@ export function Retirados({ vm, retirados }: { vm: ArquivoNovo; retirados: af.Re
 }
 
 const MarcarOsRetirados = ({ f }: { f: Levados }) => (
-  <MarcarTodas nome={f.marcaveis.length > 1 ? 'Marcar todos os ' + f.marcaveis.length + ' retirados' : 'Marcar o retirado'} quantas={f.marcadas.length} marcaveis={f.marcaveis.length}
+  <MarcarTodas nome={'Marcar todos os ' + f.marcaveis.length + ' retirados'} quantas={f.marcadas.length} marcaveis={f.marcaveis.length}
     marcarTodas={() => f.marcar(f.marcaveis, true)} desmarcar={f.desmarcar} />
 );
 
@@ -55,24 +55,25 @@ const Devolver = ({ vm, x }: { vm: ArquivoNovo; x: af.ItemRetirado }) => (
 const corDoTempo = (x: af.ItemRetirado) => (x.atrasada ? 'afn-perigo' : undefined);
 const abrir = (vm: ArquivoNovo, x: af.ItemRetirado) => vm.abrirCaixa(x.caixa, x.alvo.envelope ?? undefined);
 
+/** Com quem está, numa linha só dele; embaixo, uma linha por coisa. Os títulos das colunas, só para o leitor de tela. */
 function Tabela({ vm, f }: { vm: ArquivoNovo; f: Levados }) {
   return (
     <div className="table-wrap">
-      <table className="dp-tabela afn-fila">
-        <thead><tr><th className="afn-col-marcar"><MarcarOsRetirados f={f} /></th><th>Quem levou</th><th>O quê</th><th>Volta para</th><th>Há quanto tempo</th><th><span className="sr-only">Ações</span></th></tr></thead>
+      <table className="dp-tabela afn-fila afn-fila-sem-titulos">
+        <thead><tr>{['Marcar', 'Há quanto tempo', 'O quê', 'Volta para', 'Ações'].map(t => <th key={t}><span className="sr-only">{t}</span></th>)}</tr></thead>
         {f.mostrados.map(g => (
           <tbody key={g.chave}>
-            {g.itens.map((x, i) => (
+            <tr className="afn-fila-cabeca"><td colSpan={5}><div className="afn-fila-pessoa"><h4 className="afn-fila-nome">{g.quem}</h4><DoGrupo f={f} g={g} /></div></td></tr>
+            {g.itens.map(x => (
               <tr key={x.chave} className="dp-linha-abre" onClick={() => abrir(vm, x)}>
                 <td className="afn-col-marcar"><MarcarOItem f={f} x={x} /></td>
-                <td className="wrap">{i ? <span className="sr-only">{g.quem}</span> : <><div className="afn-fila-nome">{g.quem}</div><DoGrupo f={f} g={g} /></>}</td>
+                <td className="afn-fila-tempo"><span className="sr-only">{g.quem}</span> <span className={corDoTempo(x)}>{x.haQuanto}</span></td>
                 <td className="wrap">
                   <button type="button" className="afn-abre" title="Abrir a caixa" onClick={e => { e.stopPropagation(); abrir(vm, x); }}><Empresa codigo={x.daCaixa.codigo} nome={x.daCaixa.nome} /></button>
                   <div>{oQueLevou(x)}</div>
                   {x.motivo && <div className="hint">{x.motivo}</div>}
                 </td>
-                <td className="wrap">{x.paraOnde}</td>
-                <td className={corDoTempo(x)}>{x.haQuanto}</td>
+                <td className="wrap"><span className="fraco" aria-hidden="true">Volta para: </span>{x.paraOnde}</td>
                 <td><div className="afn-acoes"><Devolver vm={vm} x={x} /></div></td>
               </tr>
             ))}

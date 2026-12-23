@@ -115,7 +115,8 @@ describe('cadastrar em lote', () => {
     expect((await gravarLote(b.repo, [itemNovo(1)], O)).aviso).toBe('');
     expect(b.fila().map(x => x.id)).toEqual(['1-F-2025-07', '2-F-2025-02']);
     const c = banco([], impressos, acao => (acao === 'confirmar' ? 'sem rede' : ''));
-    expect(await gravarLote(c.repo, [itemNovo(1)], O)).toMatchObject({ feitos: 1, falhas: 0, aviso: 'Gravou, mas 1 envelope não saiu da fila A arquivar.' });
+    expect(await gravarLote(c.repo, [itemNovo(1)], O)).toMatchObject({ feitos: 1, falhas: 0, aviso: 'Gravou, mas a baixa da etiqueta impressa falhou.' });
+    expect((await gravarLote(c.repo, [itemNovo(1), itemNovo(2)], O)).aviso).toBe('Gravou, mas a baixa de 2 etiquetas impressas falhou.');
   });
 
   it('o disjuntor pausou a aba: para, e o que sobrou volta com o motivo', async () => {
@@ -212,7 +213,7 @@ describe('mover, guardar, devolver, entregar e tirar da fila', () => {
     const b = banco([nova(1)]);
     // em Brasília ainda é dia 23: o dia 24 (que no relógio universal já começou) é amanhã
     expect(await entregarVarias(b.repo, ['1-2025-F-001'], 'João', O, '2026-12-24')).toEqual({ itens: [], feitos: 0, falhas: 0, problema: 'A data da entrega não pode ser depois de hoje.', aviso: '' });
-    for (const data of ['', '23/12/2026', '2026-02-30', '2026-13-01']) {
+    for (const data of ['', '23/12/2026', '2026-02-30', '2026-13-01', '0226-11-10', '1999-12-31']) {
       expect((await entregarVarias(b.repo, ['1-2025-F-001'], 'João', O, data)).problema).toBe('Data inválida.');
     }
     expect(b.conta.chamadas).toBe(0);

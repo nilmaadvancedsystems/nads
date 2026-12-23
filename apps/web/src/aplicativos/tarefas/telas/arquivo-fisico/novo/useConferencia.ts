@@ -15,11 +15,15 @@ export interface VmDaConferencia {
   terminada: boolean;
   /** a frase da última leitura (role="status") */
   ultima: string;
+  /** a última leitura não achou a caixa na lista: com a leitura das caixas falha, vale a LEITURA_FALHOU no lugar da `ultima` */
+  ultimaSemCaixa?: boolean;
   /** tocar na linha marca ou desmarca */
   marcar(id: string): void;
   /** o QR lido na conferência; false quando não é de uma caixa */
   ler(textoDoQr: string): boolean;
   terminar(): void;
+  /** desfaz o Terminar: volta à lista, com as marcas de antes */
+  continuar(): void;
   /** fecha sem perguntar (quem chama já perguntou) */
   fechar(): void;
 }
@@ -28,6 +32,9 @@ export interface VmDaConferencia {
 type Ultima = { tipo: 'lida' | 'repetida' | 'desmarcada'; id: string } | { tipo: 'recusada'; frase: string };
 
 interface Estado { local: string; lidos: ReadonlySet<string>; terminada: boolean; ultima: Ultima | null }
+
+/** Sem a lista de agora, não dá para dizer que a caixa lida não existe. */
+export const LEITURA_FALHOU = 'A leitura das caixas falhou. Tente de novo para procurar esta caixa.';
 
 const doZero = (local: string): Estado => ({ local, lidos: new Set(), terminada: false, ultima: null });
 
@@ -65,6 +72,7 @@ export function useConferencia({ lugar, caixas, fechar }: { lugar: af.Lugar | nu
     lugar, resultado, lidos, terminada,
     temMarcas: lidos.size > 0,
     ultima: fraseDaUltima(caixas, lugar, ultima),
+    ultimaSemCaixa: !!ultima && ultima.tipo !== 'recusada' && resultado.desconhecidas.includes(ultima.id),
     marcar(id) {
       if (!lidos.has(id)) { anotar(id); return; }
       setEstado(e => {
@@ -82,6 +90,7 @@ export function useConferencia({ lugar, caixas, fechar }: { lugar: af.Lugar | nu
       return false;
     },
     terminar() { setEstado(e => ({ ...e, terminada: true })); },
+    continuar() { setEstado(e => ({ ...e, terminada: false })); },
     fechar,
   };
 }

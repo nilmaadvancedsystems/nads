@@ -20,6 +20,12 @@ function fraseDoQueVai(c: af.CabecalhoDoLote): string {
   return envelopes + (c.arquivadaEm ? ', arquivadas em ' + dataBr(c.arquivadaEm) : ', sem data de arquivamento válida') + '.';
 }
 
+/** O código da caixa nova que foi mandada gravar por esta linha; null na que só muda de lugar. */
+function numeroMandado(lote: af.LoteMontado, chave: string): number | null {
+  const item = lote.itens.find(i => i.chave === chave);
+  return item?.tipo === 'criar' ? Number(item.rascunho.numero) : null;
+}
+
 const NADA_FEITO = { novas: [] as readonly string[], movidas: [] as readonly string[] };
 
 function cabecalhoInicial(vm: ArquivoNovo, lugar: af.Lugar | null, empresa: EmpresaDoCadastro | null): af.CabecalhoDoLote {
@@ -68,7 +74,8 @@ export function useCadastrarCaixas(vm: ArquivoNovo, lugar: af.Lugar | null, empr
   const textoCalmo = useDeferredValue(texto);
   const sugestoes = useMemo(() => (textoCalmo.trim() ? af.sugestoesDoLote(textoCalmo, vm.empresas) : []), [textoCalmo, vm.empresas]);
   const sugestoesAVista = !fechadas && texto.trim() && !gravando ? sugestoes : [];
-  const pendentes = lote.linhas.filter(l => l.situacao !== 'ja-esta').length;
+  // a que falhou conta sempre, mesmo que agora case com uma caixa que está aqui: ela não foi gravada
+  const pendentes = lote.linhas.filter(l => l.situacao !== 'ja-esta' || falhas[l.chave]).length;
 
   const mudarCabecalho = (campos: Partial<af.CabecalhoDoLote>) => { setMexeu(true); setCabecalho(c => ({ ...c, ...campos })); };
   /** o ano novo leva junto os envelopes sugeridos dele */
@@ -104,7 +111,7 @@ export function useCadastrarCaixas(vm: ArquivoNovo, lugar: af.Lugar | null, empr
     const n = codigos.length, naLista = r.codigos.length - n;
     return {
       ano, lugares, escolhido: escolhido.rotulo, codigos,
-      rotuloDoBotao: n ? 'Copiar ' + n + (n === 1 ? ' empresa' : ' empresas') : 'Nada a copiar',
+      rotuloDoBotao: af.rotuloDeCopiar(n),
       aviso: [r.aviso, naLista ? (naLista === 1 ? '1 já está na lista.' : naLista + ' já estão na lista.') : ''].filter(Boolean).join(' '),
     };
   })();
@@ -121,7 +128,8 @@ export function useCadastrarCaixas(vm: ArquivoNovo, lugar: af.Lugar | null, empr
     mudarOsEnvelopes() { setMudandoEnvelopes(true); },
 
     // copiar do ano passado
-    podeCopiar: anoNovo != null,
+    /** o ano de onde se copia, o de antes do escolhido; null sem um ano que valha */
+    anoDaCopia: anoNovo == null ? null : anoNovo - 1,
     copia,
     abrirCopia() { setCopiarDe(d => (d == null ? '' : null)); },
     copiarDeOnde(rotulo: string) { setCopiarDe(rotulo); },
@@ -197,7 +205,10 @@ export function useCadastrarCaixas(vm: ArquivoNovo, lugar: af.Lugar | null, empr
         const daVez = (qual: af.ItemDoLote['tipo']) => deu.filter(i => tipo.get(i.chave) === qual).map(i => i.caixa);
         // as que já estavam aqui não têm o que gravar: saem junto
         const saem = new Set([...deu.map(i => i.chave), ...montado.linhas.filter(l => l.situacao === 'ja-esta').map(l => l.chave)]);
-        setDigitadas(ds => ds.filter(d => !saem.has(d.chave)));
+        // a nova que falhou fica com o código que ia ter: se a 002 gravou e a 001 não, repetir grava a 001. Com o código já
+        // tomado por outra pessoa, continua automático
+        const numeros = new Map(r.itens.filter(i => !i.feito && !/já existe/i.test(i.motivo)).map(i => [i.chave, numeroMandado(montado, i.chave)]));
+        setDigitadas(ds => ds.filter(d => !saem.has(d.chave)).map(d => ({ ...d, numero: numeros.get(d.chave) ?? d.numero })));
         setFalhas(Object.fromEntries(r.itens.filter(i => !i.feito).map(i => [i.chave, i.motivo])));
         setFeitas(f => ({ novas: semDuplicar(f.novas, daVez('criar')), movidas: semDuplicar(f.movidas, daVez('mover')) }));
       }
@@ -217,7 +228,9 @@ export function useCadastrarCaixas(vm: ArquivoNovo, lugar: af.Lugar | null, empr
     proximaFileira() {
       const c = af.proximaFileiraDoLote(cabecalho, vm.caixas, new Date());
       setCabecalho(c); setAnoTexto(String(c.ano ?? '')); setAnoManual(false);
-      setDigitadas([]); setFeitas(NADA_FEITO); setFalhas({}); setTexto(''); setAvisos([]); setMexeu(false); setCopiarDe(null);
+      setDigitadas([]); setFeitas(NADA_FEITO); setFalhas({}); setAvisos([]); setCopiarDe(null);
+      // o que está escrito no campo ainda não entrou na lista: fica, e fechar pergunta por ele
+      setMexeu(!!texto.trim());
     },
     async fechar() {
       if (gravando) { toast('Espere terminar a gravação.'); return; }

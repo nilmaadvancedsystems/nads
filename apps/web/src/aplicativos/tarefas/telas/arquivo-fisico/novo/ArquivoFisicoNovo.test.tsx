@@ -3,7 +3,7 @@
 // avisos e o Ler QR code do celular. Cada peça tem o teste dela em partes/.
 import { arquivoFisico as af } from '@nads/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lerEnderecoDoArquivo } from './enderecoLido';
 import { BarraDoArquivo } from './partes/BarraDoArquivo';
 import { agir, clicar, estado, lerQr, montarPagina, montarPeca, prepararTeste } from './testes/ajuda';
@@ -31,7 +31,7 @@ vi.mock('./useArquivoNovo', async original => {
 const vmDaPagina = () => pagina.vm as ArquivoNovo;
 const conferenciaAberta = (vm: ArquivoNovo, lugar: af.Lugar): NonNullable<ArquivoNovo['conferencia']> => ({
   lugar, resultado: af.conferirFileira(vm.caixas, lugar, []), lidos: new Set(), temMarcas: false, terminada: false, ultima: '',
-  marcar: () => undefined, ler: () => false, terminar: () => undefined, fechar: () => undefined,
+  marcar: () => undefined, ler: () => false, terminar: () => undefined, continuar: () => undefined, fechar: () => undefined,
 });
 
 const CAIXAS = '/tarefas/arquivo-fisico/caixas';
@@ -53,7 +53,9 @@ function falhar(comLista: boolean) {
   return recarregar;
 }
 
-beforeEach(() => { prepararTeste(); pagina.conferindo = false; });
+const rolar = vi.fn();
+beforeEach(() => { prepararTeste(); pagina.conferindo = false; rolar.mockClear(); vi.stubGlobal('scrollTo', rolar); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('o título e a volta, no topo', () => {
   it('abre na sala, com o cursor na busca e sem volta', () => {
@@ -107,6 +109,53 @@ describe('a estante ao lado da fileira e as setas', () => {
   });
 });
 
+describe('a rolagem', () => {
+  it('a vista nova começa do alto: da sala para a fileira, a lista e as soltas, e na volta', async () => {
+    const { voltar } = montarPagina();
+    expect(rolar).not.toHaveBeenCalled();
+    const idas = [() => vmDaPagina().verFileira({ prateleira: 1, fileira: 1 }), () => vmDaPagina().verLista(), () => vmDaPagina().verSoltas(), () => vmDaPagina().verPrateleiras()];
+    for (const [i, ir] of idas.entries()) {
+      await agir(ir);
+      expect(rolar).toHaveBeenCalledTimes(i + 1);
+    }
+    expect(rolar).toHaveBeenLastCalledWith(0, 0);
+    await voltar();
+    expect(rolar).toHaveBeenCalledTimes(idas.length + 1);
+  });
+
+  it('não rola de uma fileira para outra, nem com janela, câmera, caixa ou conferência', async () => {
+    const { titulo } = montarPagina('?local=' + P1F1);
+    await clicar(screen.getByRole('button', { name: /^Prateleira 1, Fileira 2:/ }));
+    expect(titulo()).toBe('Prateleira 1 · Fileira 2');
+    await agir(() => { vmDaPagina().abrirCadastro(); });
+    await agir(() => { vmDaPagina().fecharJanela(); });
+    await agir(() => { vmDaPagina().abrirLeitor(); });
+    await agir(() => { vmDaPagina().fecharLeitor(); });
+    await agir(() => { vmDaPagina().abrirCaixa('27-2026-F-001'); });
+    await agir(() => { vmDaPagina().hoje.fechar(); });
+    await agir(() => { vmDaPagina().comecarConferencia(); });
+    expect(titulo()).toBe('Conferir a Prateleira 1 · Fileira 2');
+    expect(rolar).not.toHaveBeenCalled();
+  });
+
+  it('na busca, só ao começar; e da resposta para a fileira, antes de pôr a caixa à vista', async () => {
+    const ordem: string[] = [];
+    rolar.mockImplementation(() => { ordem.push('alto'); });
+    Element.prototype.scrollIntoView = () => { ordem.push('caixa'); };
+    try {
+      montarPagina();
+      await escrever('27');
+      await escrever('27 09/2026');
+      expect(ordem).toEqual(['alto']);
+      await agir(() => { vmDaPagina().verFileira({ prateleira: 1, fileira: 1 }, false, '27-2026-F-001'); });
+      expect(ordem).toEqual(['alto', 'alto', 'caixa']);
+    } finally {
+      rolar.mockReset();
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+});
+
 describe('a busca', () => {
   it('?q= mostra a resposta e, embaixo, a sala', () => {
     const { titulo } = montarPagina('?q=14 03/2026');
@@ -157,6 +206,18 @@ describe('o botão principal e o ⋯', () => {
     expect(await menu()).toEqual(['Selecionar caixas', 'Conferir a fileira', 'Imprimir a etiqueta desta fileira', 'Todas as caixas', 'Placas e etiquetas das fileiras']);
     await clicar(screen.getByRole('menuitem', { name: 'Imprimir a etiqueta desta fileira' }));
     await waitFor(() => { expect(estado.impresso).toHaveBeenCalledTimes(1); });
+  });
+
+  it('Todas as caixas, pelo ⋯ da fileira, abre sem o filtro de antes', async () => {
+    const { titulo } = montarPagina('?local=' + P1F1);
+    await agir(() => { vmDaPagina().mudarFiltro({ texto: 'alfa', situacao: 'retirada' }); });
+    expect(vmDaPagina().filtrando).toBe(true);
+    await menu();
+    await clicar(screen.getByRole('menuitem', { name: 'Todas as caixas' }));
+    expect(titulo()).toBe('Todas as caixas');
+    expect(vmDaPagina().filtrando).toBe(false);
+    expect(campo().value).toBe('');
+    expect(campo().placeholder).toBe('Código, nome, lugar ou observação');
   });
 
   it('fora dos exemplos, Atualizar lê de novo, e a linha dos exemplos some', async () => {
@@ -336,6 +397,23 @@ describe('no celular', () => {
     montarPagina();
     expect(lerQrs()).toHaveLength(0);
     expect(botao('Cadastrar')).toBeTruthy();
+  });
+
+  it('sem câmera, na busca: o Cadastrar vai para o ⋯, e não fica entre a pergunta e a resposta', async () => {
+    prepararTeste({ largura: 375 });
+    montarPagina('?q=14 03/2026');
+    expect(screen.queryByRole('button', { name: 'Cadastrar' })).toBeNull();
+    expect(await menu()).toEqual(['Cadastrar', 'Placas e etiquetas das fileiras']);
+  });
+
+  it('a dica do campo é curta, e o nome dele não muda', () => {
+    prepararTeste({ largura: 375 });
+    const { unmount } = montarPagina();
+    expect(campo().placeholder).toBe('Ex.: 565 03/2026');
+    expect(campo().getAttribute('aria-label')).toBe('Buscar uma empresa, um envelope ou um lugar');
+    unmount();
+    montarPagina('?ver=lista');
+    expect(campo().placeholder).toBe('Código, nome ou lugar');
   });
 
   it('na fileira: as vizinhas pelo nome e o ⋯, sem a busca', async () => {

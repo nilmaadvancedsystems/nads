@@ -45,6 +45,30 @@ it('o detalhe do tipo, quando há PJ-F e PJ-C do mesmo ano', () => {
   expect(linhas().map(l => l.querySelector('.afn-resposta-como > .fraco')?.textContent).sort()).toEqual(['PJ-C', 'PJ-F']);
 });
 
+it('a resposta vem antes do detalhe, que com mês distingue a caixa e o impresso do mesmo mês', () => {
+  buscar('903 10/2026');
+  const pedacos = linhas().map(l => [...l.querySelectorAll('.afn-resposta-como > span')].map(s => s.textContent));
+  expect(pedacos).toEqual([['10/2026 na caixa', 'PJ-C'], ['10/2026 impresso, falta arquivar', 'Pessoal']]);
+});
+
+it('o mês está na caixa e outro não: diz qual saiu, em fraco e sem botão', async () => {
+  const { unmount } = buscar('14 05/2026');
+  const li = () => linhas()[0];
+  const outros = () => li().querySelector('.afn-resposta-como > .fraco')?.textContent;
+  expect(lido(li())[2]).toMatch(/^05\/2026 na caixa/);
+  expect(outros()).toBe('Envelope 03/2026 com Clara (teste) há 2 dias');
+  expect(botoes(li())).toEqual([P1F1, 'Retirar']);
+  unmount();
+  const tirar = (mes: string) => estado.repo.mudar('14-2026-F-001', c => af.retirar(c, { envelope: c.envelopes.find(e => e.competencia === mes)!.id }, 'Vitor (teste)', '', new Date().toISOString(), 'Vitor (teste)'));
+  await tirar('2026-06');
+  const segunda = buscar('14 05/2026');
+  expect(outros()).toMatch(/^Envelope 0[36]\/2026 com .* e mais 1 retirado$/);
+  segunda.unmount();
+  await tirar('2026-07');
+  buscar('14 05/2026');
+  expect(outros()).toMatch(/ e mais 2 retirados$/);
+});
+
 it('o lugar leva à fileira, com a caixa apontada', async () => {
   const { endereco, vm } = buscar('27 2026');
   await clicar(botao(P1F1));
@@ -66,6 +90,9 @@ it('o mês no lugar: Retirar vai direto, com o rótulo do que se leva e o meu no
   expect(form.textContent).toContain('Retirar: Março');
   const quem = within(form).getByRole<HTMLInputElement>('textbox', { name: 'Quem leva' });
   expect(quem.value).toBe('Savio');
+  // o nome já preenchido precisa do rótulo à vista
+  expect(within(form).getByText('Quem leva').getAttribute('for')).toBe(quem.id);
+  expect(quem.placeholder).toBe('');
   expect(document.activeElement).toBe(quem);
   await agir(() => { fireEvent.submit(form); });
   const marco = caixaGravada('27-2026-F-001').envelopes.find(e => e.competencia === '2026-03');
@@ -114,10 +141,11 @@ it('o mês retirado: Devolver ao lado do texto e Retirar à direita, para levar 
   expect(lido(linhas()[0])[2]).toBe('03/2026 na caixa');
 });
 
-it('a caixa inteira retirada: em vermelho quando passou dos 7 dias, com Devolver e sem Retirar', () => {
+it('a caixa inteira retirada: só o tempo em vermelho quando passou dos 7 dias, com Devolver e sem Retirar', () => {
   buscar('902 03/2024');
   const [li] = linhas();
-  expect(li.querySelector('.afn-perigo')?.textContent).toBe('03/2024 com Vitor (teste) há 12 dias, na caixa inteira');
+  expect(lido(li)[2]).toContain('03/2024 com Vitor (teste) há 12 dias, na caixa inteira');
+  expect([...li.querySelectorAll('.afn-perigo')].map(x => x.textContent)).toEqual(['há 12 dias']);
   expect(botoes(li)).toEqual(['Prateleira 3 · Fileira 2', 'Devolver']);
 });
 
@@ -189,12 +217,20 @@ it('o impresso com duas caixas possíveis: o ano do envelope, o lugar uma vez e 
   expect(caixaGravada('14-2025-F-002').envelopes.some(e => e.competencia === '2025-10')).toBe(true);
 });
 
-it('as duas caixas em lugares diferentes: os dois lugares, cada um com o seu link', async () => {
+it('as duas caixas possíveis na mesma fileira: o lugar abre a fileira sem apontar nenhuma', async () => {
+  const { endereco, vm } = buscar('14 10/2025');
+  await clicar(botao('Prateleira 4 · Fileira 3'));
+  expect(endereco()).toBe('/tarefas/arquivo-fisico/caixas?local=Prateleira 4 · Fileira 3');
+  expect(vm().caixaApontada).toBeNull();
+});
+
+it('as duas caixas em lugares diferentes: os dois lugares, cada um com o seu link e a sua caixa apontada', async () => {
   await estado.repo.mudar('14-2025-F-001', c => ({ caixa: { ...c, local: 'Prateleira 5 · Fileira 1' }, problema: '' }));
-  const { endereco } = buscar('14 10/2025');
+  const { endereco, vm } = buscar('14 10/2025');
   expect(lido(linhas()[0])[1]).toBe('Prateleira 4 · Fileira 3 ou Prateleira 5 · Fileira 1');
   await clicar(botao('Prateleira 5 · Fileira 1'));
   expect(endereco()).toBe('/tarefas/arquivo-fisico/caixas?local=Prateleira 5 · Fileira 1');
+  expect(vm().caixaApontada).toBe('14-2025-F-001');
 });
 
 it('o impresso sem caixa: Criar a caixa abre o envelope', async () => {

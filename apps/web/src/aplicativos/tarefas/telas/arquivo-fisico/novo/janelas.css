@@ -38,12 +38,15 @@
 .afn .afn-meses-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}
 .afn .afn-meses-topo h3{margin:0;font-size:var(--fs-14);}
 .afn .af-grade{gap:6px;}
-.afn .af-mes{min-height:50px;padding:4px;border-color:transparent;border-radius:var(--radius);background:light-dark(var(--surface-2), var(--surface-3));}
+.afn .af-mes{min-height:50px;padding:4px;border-color:transparent;border-radius:var(--radius);background:var(--surface-3);}
 .afn .af-mes.fora{border-color:var(--warn);}
 .afn .af-mes.falta{border-color:var(--border);background:none;}
 .afn .af-mes.impresso{border:1px solid var(--border-strong);background:none;}
 .afn .af-mes.impresso .af-mes-info{color:var(--ink-muted);font-weight:400;}
 .afn .af-mes:hover:enabled{background:var(--hover-bg);}
+.afn .af-outro:not(.fora,.af-outro-novo){border-color:transparent;background:var(--surface-3);}
+/* no claro, o --hover-bg sozinho tem a cor do --surface-3: vai por cima dele, para o passar do mouse aparecer */
+.afn :is(.af-mes:not(.falta,.impresso),.af-outro:not(.fora,.af-outro-novo)):hover:enabled{background:linear-gradient(var(--hover-bg),var(--hover-bg)),var(--surface-3);}
 .afn .af-outros{margin-top:0;}
 .afn .af-outro{min-height:32px;text-align:left;overflow-wrap:anywhere;}
 .afn .af-painel{margin-top:0;border-radius:var(--radius);}

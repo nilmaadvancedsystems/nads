@@ -23,7 +23,7 @@ export function TopoDaFila({ vm, contagem, todas, busca, children }: {
   vm: ArquivoNovo;
   /** "7 envelopes"; '' sem nada */
   contagem: string;
-  /** no celular, a caixinha de marcar todas (na tabela ela fica no cabeçalho) */
+  /** a caixinha de marcar todas, onde a lista não tem o cabeçalho que a leva: nos cartões e em Retirados */
   todas?: ReactNode;
   busca: ReactNode;
   children?: ReactNode;

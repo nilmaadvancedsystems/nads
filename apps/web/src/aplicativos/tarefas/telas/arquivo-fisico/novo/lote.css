@@ -55,7 +55,13 @@
   /* com as sugestões abertas, sobra lugar para elas */
   .afn-lote .pessoal-rola:has(.afn-lote-sugestoes){min-height:min(470px,70vh);}
 }
+/* o corpo e o pé alinhados ao título */
+@media (min-width:641px){
+  .afn .afn-lote .pessoal-rola{padding:20px 24px 24px;}
+  .afn .afn-lote-pe{padding-left:24px;padding-right:24px;}
+}
 @media (max-width:640px){
+  .afn .afn-lote-pe{padding-left:16px;padding-right:16px;}
   .afn-lote .pessoal-topo{padding:12px 12px 12px 16px;}
   .afn-lote .pessoal-rola{padding:16px;}
   .afn-lote .afn-lote-campos,.afn-lote-mais{grid-template-columns:repeat(2,minmax(0,1fr));}

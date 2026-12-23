@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adicionarEnvelopes, anoSugerido, cabecalhoDoLote, caixaDoItem, competenciasDoLote, envelopesSugeridos, lerEntradaDoLote, linhaDaEmpresa, montarCaixa, montarLote, proximaFileiraDoLote, retirar,
-  empresasDoAno, lugaresDoAno, rotuloDeCadastrar, sugestoesDoLote, type CabecalhoDoLote, type Caixa, type EmpresaDoArquivo, type LinhaDigitada, type RascunhoDaCaixa,
+  empresasDoAno, lugaresDoAno, rotuloDeCadastrar, rotuloDeCopiar, sugestoesDoLote, type CabecalhoDoLote, type Caixa, type EmpresaDoArquivo, type LinhaDigitada, type RascunhoDaCaixa,
 } from './index';
 
 const CRIADA = '2026-11-19T12:00:00.000Z';
@@ -72,7 +72,7 @@ describe('o que a pessoa digita', () => {
   it('o código que não existe não entra, e os outros entram', () => {
     const r = ler('565, 9999, 62');
     expect(r.linhas.map(l => l.codigo)).toEqual([565, 62]);
-    expect(r.recusados).toEqual([{ texto: '9999', motivo: 'Não há empresa com o código 9999.' }]);
+    expect(r).toMatchObject({ avisoDosRecusados: 'Não há empresa com o código 9999.', outrosAvisos: [], paraCorrigir: '9999' });
     // um pedaço do código não entra na empresa parecida
     expect(ler('56').linhas).toEqual([]);
   });
@@ -81,10 +81,10 @@ describe('o que a pessoa digita', () => {
     expect(ler('comercio 2022').linhas.map(l => [l.codigo, l.ano])).toEqual([[565, 2022]]);
     expect(ler('posto 2000').linhas.map(l => [l.codigo, l.ano])).toEqual([[700, null]]);
     expect(ler('silva, souza').linhas.map(l => l.codigo)).toEqual([701]);
-    expect(ler('exemplo')).toMatchObject({ linhas: [], recusados: [], varias: [{ codigo: 62 }, { codigo: 292 }, { codigo: 565 }] });
-    expect(ler('565\nexemplo')).toMatchObject({ linhas: [{ codigo: 565 }], varias: [], recusados: [{ texto: 'exemplo' }] });
-    expect(ler('xyz').recusados[0].motivo).toBe('Nenhuma empresa com "xyz".');
-    expect(ler('  ')).toEqual({ linhas: [], recusados: [], varias: [], codigosRecusados: [], avisoDosRecusados: '', outrosAvisos: [], paraCorrigir: '' });
+    expect(ler('exemplo')).toMatchObject({ linhas: [], paraCorrigir: '', varias: [{ codigo: 62 }, { codigo: 292 }, { codigo: 565 }] });
+    expect(ler('565\nexemplo')).toMatchObject({ linhas: [{ codigo: 565 }], varias: [], outrosAvisos: ['Mais de uma empresa com "exemplo": digite o código.'], paraCorrigir: 'exemplo' });
+    expect(ler('xyz').outrosAvisos).toEqual(['Nenhuma empresa com "xyz".']);
+    expect(ler('  ')).toEqual({ linhas: [], varias: [], avisoDosRecusados: '', outrosAvisos: [], paraCorrigir: '' });
   });
 
   it('as sugestões e a escolhida', () => {
@@ -196,24 +196,21 @@ describe('os códigos recusados numa frase só', () => {
   const lerDe = (texto: string) => { let i = 0; return lerEntradaDoLote(texto, empresas, 2026, () => 'c' + ++i); };
 
   it('um, vários, repetidos e nenhum', () => {
-    expect(lerDe('14')).toMatchObject({ codigosRecusados: [14], avisoDosRecusados: 'Não há empresa com o código 14.' });
+    expect(lerDe('14').avisoDosRecusados).toBe('Não há empresa com o código 14.');
     const r = lerDe('33, 901, 14, 27 2025, 14');
     expect(r.linhas.map(l => l.codigo)).toEqual([901]);
-    expect(r.codigosRecusados).toEqual([14, 27, 33]);
     expect(r.avisoDosRecusados).toBe('Não há empresa com os códigos 14, 27 e 33.');
-    // por linha continua como era
-    expect(r.recusados.map(x => x.texto)).toEqual(['33', '14', '27', '14']);
-    expect(lerDe('901')).toMatchObject({ codigosRecusados: [], avisoDosRecusados: '' });
+    expect(r.paraCorrigir).toBe('33, 14, 27 2025, 14');
+    expect(lerDe('901').avisoDosRecusados).toBe('');
   });
 
   it('o nome que não serve não é código', () => {
-    expect(lerDe('xyz')).toMatchObject({ codigosRecusados: [], avisoDosRecusados: '', recusados: [{ texto: 'xyz' }], outrosAvisos: ['Nenhuma empresa com "xyz".'] });
+    expect(lerDe('xyz')).toMatchObject({ avisoDosRecusados: '', paraCorrigir: 'xyz', outrosAvisos: ['Nenhuma empresa com "xyz".'] });
   });
 
   it('a coluna "código nome" colada: os que não existem entram na frase, não um aviso por linha', () => {
     const r = lerDe('14 ALFA COMERCIO LTDA\n27 BETA SERVICOS LTDA\nxyz');
-    expect(r).toMatchObject({ codigosRecusados: [14, 27], avisoDosRecusados: 'Não há empresa com os códigos 14 e 27.', outrosAvisos: ['Nenhuma empresa com "xyz".'] });
-    expect(r.recusados.map(x => x.texto)).toEqual(['14 ALFA COMERCIO LTDA', '27 BETA SERVICOS LTDA', 'xyz']);
+    expect(r).toMatchObject({ avisoDosRecusados: 'Não há empresa com os códigos 14 e 27.', outrosAvisos: ['Nenhuma empresa com "xyz".'] });
     expect(r.paraCorrigir).toBe('14 ALFA COMERCIO LTDA, 27 BETA SERVICOS LTDA, xyz');
     // o código existe: vale o código, com o nome que vier
     expect(lerDe('901 NOME DE OUTRO JEITO').linhas.map(l => l.codigo)).toEqual([901]);
@@ -222,7 +219,6 @@ describe('os códigos recusados numa frase só', () => {
   it('o que volta ao campo leva o ano digitado', () => {
     const r = lerDe('14 2022, 901, 27');
     expect(r.paraCorrigir).toBe('14 2022, 27');
-    expect(r.recusados.map(x => x.texto)).toEqual(['14', '27']);
     expect(r.outrosAvisos).toEqual([]);
     // corrigido o código, o ano continua
     expect(lerDe('14 2022'.replace('14', '901')).linhas.map(l => [l.codigo, l.ano])).toEqual([[901, 2022]]);
@@ -285,11 +281,12 @@ describe('trazer do ano passado', () => {
       de(41), de(14), de(14, { numero: 2 }), de(33, { local: '' }), { ...de(27), devolvidaEm: '2026-05-01' }, { ...de(901), descartadaEm: '2026-05-01' },
       de(902, { departamento: 'Pessoal' }), de(903, { ano: 2025 }),
     ];
-    expect(empresasDoAno(cs, pedido)).toEqual({ codigos: [14, 33, 41], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Copiar 3 empresas', aviso: '' });
+    expect(empresasDoAno(cs, pedido)).toEqual({ codigos: [14, 33, 41], jaTem: 0, rotuloDoBotao: 'Copiar 3 empresas', aviso: '' });
   });
 
   it('o botão diz quantas empresas vão ser copiadas', () => {
     expect(empresasDoAno([14, 27, 33, 41, 62, 901].map(c => de(c)), pedido).rotuloDoBotao).toBe('Copiar 6 empresas');
+    expect([0, 1, 40].map(rotuloDeCopiar)).toEqual(['Nada a copiar', 'Copiar 1 empresa', 'Copiar 40 empresas']);
   });
 
   it('a que já tem caixa do ano novo no mesmo departamento fica de fora', () => {
@@ -301,16 +298,16 @@ describe('trazer do ano passado', () => {
   it('o lugar dado, escrito de um jeito ou de outro', () => {
     const cs = [de(14, { local: 'P2-F3' }), de(27)];
     expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 2, fileira: 3 } }).codigos).toEqual([14]);
-    expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 6, fileira: 6 } })).toEqual({ codigos: [], jaTem: 0, ficaramDeFora: 0, rotuloDoBotao: 'Nada a copiar', aviso: '' });
+    expect(empresasDoAno(cs, { ...pedido, lugar: { prateleira: 6, fileira: 6 } })).toEqual({ codigos: [], jaTem: 0, rotuloDoBotao: 'Nada a copiar', aviso: '' });
   });
 
   it('nenhuma, e o teto de 200', () => {
     expect(empresasDoAno([], pedido)).toMatchObject({ codigos: [], rotuloDoBotao: 'Nada a copiar', aviso: '' });
     const muitas = (n: number) => Array.from({ length: n }, (_, i) => de(i + 1));
-    expect(empresasDoAno(muitas(200), pedido)).toMatchObject({ ficaramDeFora: 0, aviso: '' });
-    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ ficaramDeFora: 1, rotuloDoBotao: 'Copiar 200 empresas', aviso: 'Vieram as 200 primeiras; faltou 1.' });
+    expect(empresasDoAno(muitas(200), pedido)).toMatchObject({ rotuloDoBotao: 'Copiar 200 empresas', aviso: '' });
+    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ rotuloDoBotao: 'Copiar 200 empresas', aviso: 'Vieram as 200 primeiras; faltou 1.' });
     const r = empresasDoAno([...muitas(240), de(1, { ano: 2027 }), de(2, { ano: 2027 }), de(3, { ano: 2027 })], pedido);
-    expect([r.codigos.length, r.codigos[0], r.codigos[199], r.jaTem, r.ficaramDeFora]).toEqual([200, 4, 203, 3, 37]);
+    expect([r.codigos.length, r.codigos[0], r.codigos[199], r.jaTem]).toEqual([200, 4, 203, 3]);
     expect(r.aviso).toBe('3 já têm caixa de 2027 e não entraram. Vieram as 200 primeiras; faltaram 37.');
   });
 

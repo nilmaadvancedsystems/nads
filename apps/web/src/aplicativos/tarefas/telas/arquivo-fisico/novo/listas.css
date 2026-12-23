@@ -5,8 +5,13 @@
 .afn-lista > .dp-lista-topo{min-height:53px;}
 .afn-lista > .dp-lista-topo > .afn-marcar{margin:-8px 0 -8px -16px;}
 .afn-lista .hint{margin:0;}
+/* no cartão, os meses diferentes dos da maioria */
+.afn-lista .afn-lista-foge{color:var(--ink);}
 
-/* a linha de 38 px: o nome e, logo depois, o que está retirado dela */
+/* o nome começa onde começa a frase do alto */
+.afn-lista .dp-tabela :is(th,td):first-child:not(.afn-col-marcar){padding-left:16px;}
+
+/* a linha de 38 px: o nome e, logo depois, o que foge do comum e o que está retirado dela */
 .afn-lista .dp-tabela td:not(.afn-col-marcar){height:38px;padding-top:4px;padding-bottom:4px;}
 .afn-lista .dp-tabela .btn-sm{min-height:28px;padding:3px 10px;font-size:var(--fs-12);}
 /* a regra de cima vence a do comum.css: no toque (tablet, celular deitado), o tamanho do dedo de volta */
@@ -20,14 +25,18 @@
 /* a caixa clicada na estante ou na busca */
 .afn-lista tr.afn-apontada td,.afn-lista li.afn-apontada{background:var(--accent-soft);}
 
-/* o Retirar só aparece na linha em que se está; no toque, quem abre é a linha */
-.afn-lista .afn-lista-retirar{opacity:0;}
-.afn-lista tr:hover .afn-lista-retirar,.afn-lista tr:focus-within .afn-lista-retirar{opacity:1;}
-@media (hover:none){.afn-lista .afn-lista-retirar{display:none;}}
+/* o botão da linha só aparece na linha em que se está; no toque, quem abre é a linha */
+.afn-lista .afn-lista-botao{opacity:0;}
+.afn-lista tr:hover .afn-lista-botao,.afn-lista tr:focus-within .afn-lista-botao{opacity:1;}
+@media (hover:none){.afn-lista .afn-lista-botao{display:none;}}
 
 /* no celular o nome é o alvo do dedo: o respiro do cartão fica dentro do botão */
 .afn-lista .afn-cartao{padding-top:0;padding-bottom:0;}
 .afn-lista .afn-cartao-corpo{gap:0;}
 .afn-lista .afn-cartao .afn-abre{padding:10px 0;}
 .afn-lista .afn-cartao .afn-coisas{padding-bottom:10px;}
-@media (max-width:640px){.afn-lista > .dp-lista-topo > .afn-marcar{margin-left:-12px;min-height:40px;}}
+/* o alto com as mesmas medidas do cartão: a frase em cima dos nomes, a caixinha de todas em cima das outras */
+@media (max-width:640px){
+  .afn-lista > .dp-lista-topo{padding-left:12px;padding-right:12px;}
+  .afn-lista > .dp-lista-topo > .afn-marcar{margin-left:-8px;margin-right:-4px;min-height:40px;}
+}

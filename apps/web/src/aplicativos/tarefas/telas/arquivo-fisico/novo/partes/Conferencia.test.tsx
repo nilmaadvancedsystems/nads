@@ -146,7 +146,9 @@ describe('a conferência', () => {
   it('a que constava como retirada: o Devolver só depois de lida ali', async () => {
     await conferir('Prateleira 3 · Fileira 2');
     expect(titulo()).toBe('0 de 1 conferida.');
-    expect(screen.getByText('Consta retirada com Vitor (teste) há 12 dias').className).toBe('afn-perigo');
+    // só o tempo vai para o vermelho
+    const tempo = screen.getByText('há 12 dias');
+    expect([tempo.className, tempo.parentElement?.className, tempo.parentElement?.textContent]).toEqual(['afn-perigo', 'afn-retirado', 'Consta retirada com Vitor (teste) há 12 dias']);
     expect(screen.queryByRole('button', { name: /^Devolver/ })).toBeNull();
     await clicar(linha(/^902 /));
     expect(dito()).toMatch(/^Consta retirada, com Vitor \(teste\): 902 /);
@@ -171,10 +173,50 @@ describe('a conferência', () => {
     expect(titulo()).toBe('0 de 2 conferidas.');
   });
 
+  it('o Terminar sem querer tem volta: continuar mantém as marcas', async () => {
+    const { vm } = await conferir();
+    expect(botao('Terminar').className).toBe('btn btn-outline');
+    await clicar(linha(/^27 BETA/));
+    expect(botao('Terminar').className).toBe('btn btn-primary');
+    await clicar(botao('Terminar'));
+    expect(titulo()).toBe('Faltaram 7 caixas.');
+    await clicar(botao('Continuar conferindo'));
+    expect([titulo(), linha(/^27 BETA/).checked, vm().conferencia?.terminada]).toEqual(['1 de 8 conferidas.', true, false]);
+    expect(document.activeElement).toBe(botao('Terminar'));
+    // e sair volta a perguntar
+    estado.modal.mockResolvedValueOnce(false);
+    await agir(() => vm().verPrateleiras());
+    expect(estado.modal).toHaveBeenCalledTimes(1);
+    expect(titulo()).toBe('1 de 8 conferidas.');
+  });
+
+  it('a leitura das caixas falhou: a câmera não diz que a caixa não existe, e tenta de novo', async () => {
+    prepararTeste({ largura: 375, camera: true });
+    const recarregar = vi.fn();
+    const lidas = { ...estado.repo.caixas(), erro: 'Sem internet.' };
+    estado.repo = { ...estado.repo, caixas: () => lidas, recarregar };
+    const falhou = 'A leitura das caixas falhou. Tente de novo para procurar esta caixa.';
+    await conferir();
+    await clicar(botao('Ler QR code'));
+    await lerQr(qr('999-2026-F-001'));
+    expect(camera().getByRole('status').textContent).toBe(falhou);
+    await clicar(camera().getByRole('button', { name: 'Tentar de novo' }));
+    expect(recarregar).toHaveBeenCalledTimes(1);
+    // a que está na lista continua valendo
+    await lerQr(qr(BETA));
+    expect(camera().getByRole('status').textContent).toMatch(/^Conferida: 27 BETA/);
+    expect(camera().queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    passar(4);
+    await lerQr(qr('999-2026-F-001'));
+    await clicar(camera().getByRole('button', { name: 'Voltar para a lista' }));
+    expect(dito()).toBe(falhou);
+  });
+
   it('terminar sem falta', async () => {
     await conferir('Prateleira 2 · Fileira 1');
     await clicar(linha(/^33 GAMA/));
     await clicar(botao('Terminar'));
+    expect(screen.queryByRole('button', { name: 'Continuar conferindo' })).toBeNull();
     expect(titulo()).toBe('A caixa está no lugar.');
     expect(screen.queryByRole('list')).toBeNull();
   });
@@ -186,7 +228,7 @@ describe('a conferência', () => {
     expect(pe.getAllByRole('button').map(b => b.textContent)).toEqual(['Ler QR code', 'Terminar']);
     expect(pe.getByRole('status')).toBeTruthy();
     await clicar(pe.getByRole('button', { name: 'Terminar' }));
-    expect(pe.getAllByRole('button').map(b => b.textContent)).toEqual(['Fechar']);
+    expect(pe.getAllByRole('button').map(b => b.textContent)).toEqual(['Fechar', 'Continuar conferindo']);
   });
 
   it('na página do celular há um pé só, e a folga da última linha é a da conferência', async () => {

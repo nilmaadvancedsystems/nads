@@ -1,35 +1,42 @@
 // A lista de caixas: a mesma na fileira, nas sem prateleira e em Todas as caixas. O que é comum a todas vai uma vez só no
-// alto; a linha escreve apenas o que foge disso (uma fileira em ordem é o código e o nome, e mais nada).
+// alto; a linha escreve apenas o que foge disso (uma fileira em ordem é o código e o nome, e mais nada), logo depois do nome.
+// Nas listas com lugar, cada informação tem a sua coluna.
 // Tabela no computador, cartões no celular; nunca os dois.
 import { arquivoFisico as af } from '@nads/core';
 import { useEffect, useMemo, useRef, type FocusEvent, type ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { AcoesDasMarcadas } from './AcoesDasMarcadas';
-import { CoisasFora, Empresa } from './pecas';
+import { CoisasFora, Empresa, TextoDoRetirado } from './pecas';
 import { MaisLinhas, Marcar, MarcarTodas } from './pecasDoLote';
 import '../listas.css';
 
-/** O que cada linha ainda precisa dizer, porque o alto não disse. */
-interface OQueMostrar { ano: boolean; caixa: boolean; tipo: boolean; envelopes: boolean; local: boolean; aviso: boolean; mesesComuns: string }
+type BotaoDaLinha = 'Retirar' | 'Mover';
 
-export function ListaDeCaixas({ vm, titulo, comLocal = false, vazio }: {
+/** O que cada linha ainda precisa dizer, porque o alto não disse. */
+interface OQueMostrar { botao: BotaoDaLinha; ano: boolean; caixa: boolean; tipo: boolean; envelopes: boolean; local: boolean; aviso: boolean; mesesComuns: string }
+
+export function ListaDeCaixas({ vm, titulo, comLocal = false, botao = 'Retirar', vazio }: {
   vm: ArquivoNovo;
   /** o nome da lista para o leitor de tela (na tela, quem diz é o título da página) */
   titulo: string;
   /** mostra onde cada uma está (na fileira, já se sabe) */
   comLocal?: boolean;
+  /** o que o botão da linha faz */
+  botao?: BotaoDaLinha;
   vazio: ReactNode;
 }) {
   const { linhas } = vm;
   const foco = useFocoQueNaoSePerde();
-  const { frase, mesesComuns, mostrar } = useMemo(() => af.resumoDaLista(linhas), [linhas]);
+  const { frase, fraseSemMeses, mesesComuns, mostrar } = useMemo(() => af.resumoDaLista(linhas), [linhas]);
   // o aviso que vale para todas também sobe para o alto
-  const todasPodemSair = linhas.length > 0 && linhas.every(l => l.podeVoltar);
+  const todasPodemSair = linhas.length > 0 && linhas.every(podeSair);
   const oQue: OQueMostrar = {
-    ...mostrar, mesesComuns, local: comLocal, aviso: !todasPodemSair,
+    ...mostrar, botao, mesesComuns, local: comLocal, aviso: !todasPodemSair,
     // com uma caixa só, a frase do alto já diz os meses dela
     envelopes: mostrar.envelopes && linhas.length > 1,
   };
+  // com lugar, os meses vão escritos em todas as linhas: a frase não os repete
+  const comum = comLocal && oQue.envelopes ? fraseSemMeses : frase;
   return (
     <section {...foco} tabIndex={-1} className="card dp-lista afn-lista" aria-label={titulo}>
       {(linhas.length > 0 || vm.selecionando) && (
@@ -38,8 +45,8 @@ export function ListaDeCaixas({ vm, titulo, comLocal = false, vazio }: {
             <MarcarTodas nome={vm.marcaveis === 1 ? 'Marcar a caixa' : 'Marcar todas as ' + vm.marcaveis + ' caixas'}
               quantas={vm.marcadas.length} marcaveis={vm.marcaveis} marcarTodas={vm.marcarTodas} desmarcar={vm.desmarcar} />
           )}
-          {frase && <h3 className="dp-titulo" aria-live="polite">{frase}</h3>}
-          {todasPodemSair && <span className="hint">{linhas.length === 1 ? linhas[0].aviso : 'já podem ser entregues ao cliente'}</span>}
+          {!vm.selecionando && comum && <h3 className="dp-titulo" aria-live="polite">{comum}</h3>}
+          {!vm.selecionando && todasPodemSair && <span className="hint">{linhas.length === 1 ? linhas[0].aviso : 'já podem ser entregues ao cliente'}</span>}
           {vm.selecionando && <Selecao vm={vm} />}
         </div>
       )}
@@ -97,8 +104,21 @@ const MarcarCaixa = ({ vm, l }: { vm: ArquivoNovo; l: af.LinhaDaCaixa }) => (
     dica={vm.podeMarcar(l) ? undefined : 'Esta caixa já saiu do escritório.'} mudar={() => vm.marcar(l.id)} />
 );
 
-/** só os meses diferentes dos que o alto já disse */
-const mesesDaLinha = (l: af.LinhaDaCaixa, oQue: OQueMostrar) => (oQue.envelopes && l.meses !== oQue.mesesComuns ? l.meses : '');
+/** a que está com alguém, inteira ou em parte, não sai enquanto não voltar */
+const podeSair = (l: af.LinhaDaCaixa) => l.podeVoltar && !l.fora.length;
+
+/** a caixa, o ano e o tipo, quando o alto não disse */
+const qualDelas = (l: af.LinhaDaCaixa, oQue: OQueMostrar) => [oQue.caixa && 'Caixa ' + l.numero, oQue.ano && l.caixa.ano, oQue.tipo && l.caixa.tipo].filter(Boolean).join(' · ');
+
+/** na fileira, só os meses diferentes dos que o alto já disse; nas listas com lugar, os de todas */
+const mesesDaLinha = (l: af.LinhaDaCaixa, oQue: OQueMostrar) => (!oQue.envelopes || (!oQue.local && l.meses === oQue.mesesComuns) ? '' : l.meses === 'nenhum' ? 'sem envelopes' : l.meses);
+
+/** O que está retirado dela. Durante a seleção, só o texto: nenhum botão disputa com as caixinhas. */
+function Retirado({ vm, l }: { vm: ArquivoNovo; l: af.LinhaDaCaixa }) {
+  if (!vm.selecionando) return <CoisasFora vm={vm} fora={l.fora} />;
+  if (!l.fora.length) return null;
+  return <ul className="afn-coisas">{l.fora.map(x => <li key={x.chave}><TextoDoRetirado texto={x.texto} dias={x.dias} atrasada={x.atrasada} /></li>)}</ul>;
+}
 
 /** A caixa em que a pessoa clicou na estante ou na busca fica à vista. */
 function useAVista<T extends HTMLElement>(apontada: boolean) {
@@ -108,12 +128,10 @@ function useAVista<T extends HTMLElement>(apontada: boolean) {
 }
 
 function Tabela({ vm, oQue }: { vm: ArquivoNovo; oQue: OQueMostrar }) {
-  // só com o nome na linha, o cabeçalho não diria nada
-  const comCabecalho = oQue.tipo || oQue.ano || oQue.caixa || oQue.envelopes || oQue.local;
   return (
     <div className="table-wrap">
       <table className="dp-tabela">
-        {comCabecalho && (
+        {oQue.local && (
           <thead>
             <tr>
               {vm.selecionando && <th className="afn-col-marcar"><span className="sr-only">Marcar</span></th>}
@@ -122,8 +140,8 @@ function Tabela({ vm, oQue }: { vm: ArquivoNovo; oQue: OQueMostrar }) {
               {oQue.ano && <th className="num">Ano</th>}
               {oQue.caixa && <th>Caixa</th>}
               {oQue.envelopes && <th>Envelopes</th>}
-              {oQue.local && <th>Onde está</th>}
-              <th><span className="sr-only">Retirar</span></th>
+              <th>Onde está</th>
+              {!vm.selecionando && <th><span className="sr-only">{oQue.botao}</span></th>}
             </tr>
           </thead>
         )}
@@ -136,30 +154,41 @@ function Tabela({ vm, oQue }: { vm: ArquivoNovo; oQue: OQueMostrar }) {
 function Linha({ vm, l, oQue }: { vm: ArquivoNovo; l: af.LinhaDaCaixa; oQue: OQueMostrar }) {
   const apontada = vm.caixaApontada === l.id;
   const ref = useAVista<HTMLTableRowElement>(apontada);
-  // a que saiu do escritório e a que já levaram inteira não têm o que retirar
-  const podeRetirar = vm.podeMarcar(l) && l.situacao !== 'retirada';
+  const mover = oQue.botao === 'Mover';
+  // a que saiu do escritório não tem o que fazer aqui; a que já levaram inteira muda de lugar, mas não tem o que retirar
+  const comBotao = vm.podeMarcar(l) && (mover || l.situacao !== 'retirada');
+  // sem as colunas, o que foge do comum vai logo depois do nome
+  const detalhe = !oQue.local && [qualDelas(l, oQue), mesesDaLinha(l, oQue)].filter(Boolean).join(' · ');
   return (
     <tr ref={ref} className={'dp-linha-abre' + (apontada ? ' afn-apontada' : '')} aria-current={apontada || undefined} onClick={() => vm.abrirCaixa(l.id)}>
       {vm.selecionando && <td className="afn-col-marcar"><MarcarCaixa vm={vm} l={l} /></td>}
       <td className="dp-cliente">
         <div className="afn-lista-nome">
           <button type="button" className="afn-abre" title="Abrir a caixa" onClick={e => { e.stopPropagation(); vm.abrirCaixa(l.id); }}><Empresa codigo={l.caixa.codigo} nome={l.caixa.nome} /></button>
-          <CoisasFora vm={vm} fora={l.fora} />
-          {oQue.aviso && l.podeVoltar && <span className="hint">{l.aviso}</span>}
+          {detalhe && <span className="fraco">{detalhe}</span>}
+          <Retirado vm={vm} l={l} />
+          {oQue.aviso && podeSair(l) && <span className="hint">{l.aviso}</span>}
         </div>
       </td>
-      {oQue.tipo && <td className="fraco">{l.caixa.tipo}</td>}
-      {oQue.ano && <td className="num">{l.caixa.ano}</td>}
-      {oQue.caixa && <td>{l.numero}</td>}
-      {oQue.envelopes && <td>{mesesDaLinha(l, oQue)}</td>}
+      {oQue.local && oQue.tipo && <td className="fraco">{l.caixa.tipo}</td>}
+      {oQue.local && oQue.ano && <td className="num">{l.caixa.ano}</td>}
+      {oQue.local && oQue.caixa && <td>{l.numero}</td>}
+      {oQue.local && oQue.envelopes && <td className={l.meses === oQue.mesesComuns ? 'fraco' : undefined}>{mesesDaLinha(l, oQue)}</td>}
       {oQue.local && <td className="af-quebra">{l.ondeEsta}{l.localDeAntes && <div className="hint">{l.localDeAntes}</div>}</td>}
-      <td>
-        {podeRetirar && (
-          // abre a caixa já com o "Quem leva" da caixa inteira; os meses ficam logo abaixo
-          <button type="button" className="btn btn-outline btn-sm afn-lista-retirar" aria-label={'Retirar a ' + qualCaixa(l)}
-            onClick={e => { e.stopPropagation(); vm.abrirCaixa(l.id); vm.hoje.comecarRetirada(null); }}>Retirar</button>
-        )}
-      </td>
+      {!vm.selecionando && (
+        <td>
+          {comBotao && (
+            <button type="button" className="btn btn-outline btn-sm afn-lista-botao" aria-label={oQue.botao + ' a ' + qualCaixa(l)}
+              onClick={e => {
+                e.stopPropagation();
+                if (mover) { vm.abrirMover([l.id]); return; }
+                // abre a caixa já com o "Quem leva" da caixa inteira; os meses ficam logo abaixo
+                vm.abrirCaixa(l.id);
+                vm.hoje.comecarRetirada(null);
+              }}>{oQue.botao}</button>
+          )}
+        </td>
+      )}
     </tr>
   );
 }
@@ -171,20 +200,24 @@ function Cartoes({ vm, oQue }: { vm: ArquivoNovo; oQue: OQueMostrar }) {
 function Cartao({ vm, l, oQue }: { vm: ArquivoNovo; l: af.LinhaDaCaixa; oQue: OQueMostrar }) {
   const apontada = vm.caixaApontada === l.id;
   const ref = useAVista<HTMLLIElement>(apontada);
-  const meses = mesesDaLinha(l, oQue);
-  const detalhe = [oQue.tipo && l.caixa.tipo, oQue.ano && l.caixa.ano, oQue.caixa && 'Caixa ' + l.numero, meses === 'nenhum' ? 'sem envelopes' : meses].filter(Boolean).join(' · ');
+  const qual = qualDelas(l, oQue), meses = mesesDaLinha(l, oQue);
   return (
     <li ref={ref} className={'afn-cartao' + (apontada ? ' afn-apontada' : '')} aria-current={apontada || undefined}>
       {vm.selecionando && <MarcarCaixa vm={vm} l={l} />}
       <div className="afn-cartao-corpo">
         <button type="button" className="afn-abre" onClick={() => vm.abrirCaixa(l.id)}>
           <span><Empresa codigo={l.caixa.codigo} nome={l.caixa.nome} /></span>
-          {detalhe && <span className="hint">{detalhe}</span>}
+          {(qual || meses) && (
+            <span className="hint">
+              {qual}{qual && meses && ' · '}
+              {oQue.local && l.meses !== oQue.mesesComuns ? <span className="afn-lista-foge">{meses}</span> : meses}
+            </span>
+          )}
           {oQue.local && <span className="hint">{l.ondeEsta}</span>}
           {oQue.local && l.localDeAntes && <span className="hint">{l.localDeAntes}</span>}
-          {oQue.aviso && l.podeVoltar && <span className="hint">{l.aviso}</span>}
+          {oQue.aviso && podeSair(l) && <span className="hint">{l.aviso}</span>}
         </button>
-        <CoisasFora vm={vm} fora={l.fora} />
+        <Retirado vm={vm} l={l} />
       </div>
     </li>
   );

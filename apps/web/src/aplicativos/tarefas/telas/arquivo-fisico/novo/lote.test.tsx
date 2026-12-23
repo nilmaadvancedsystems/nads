@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Cadastrar, mover, etiquetas e placas da tela nova do arquivo físico, sobre os dados fixos (18/11/2026).
 import { arquivoFisico as af } from '@nads/core';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { caixasDeTeste, EMPRESAS_DE_TESTE } from '../../../dados/arquivoFisicoDeTeste';
 import { CadastrarCaixas } from './partes/CadastrarCaixas';
@@ -35,6 +35,8 @@ function janelas(vm: ArquivoNovo) {
 
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome }) as HTMLButtonElement;
 const apertar = (nome: string | RegExp) => clicar(botao(nome));
+/** depois de imprimir, o botão fica um segundo desligado (o clique duplo não manda outro papel) */
+const ligado = (nome: string) => waitFor(() => expect(botao(nome).disabled).toBe(false), { timeout: 3000 });
 const campo = () => screen.getByRole('combobox', { name: 'Empresas' }) as HTMLInputElement;
 const escrever = (el: Element, value: string) => agir(() => { fireEvent.change(el, { target: { value } }); });
 const tecla = (el: Element, key: string) => agir(() => { fireEvent.keyDown(el, { key }); });
@@ -137,6 +139,52 @@ it('remover a linha que não gravou leva junto o aviso dela', async () => {
   expect(screen.queryByText(/não gravou/)).toBeNull();
 });
 
+it('a 001 que falha não some quando a 002 da mesma empresa grava: repetir grava a 001 com os envelopes', async () => {
+  let semRede = true;
+  const real = estado.repo;
+  estado.repo = { ...real, criar: async c => (semRede && c.numero === 1 ? 'Sem internet.' : real.criar(c)) };
+  const { vm } = await cadastrar(P2F1);
+  await digitar('9102 9102');
+  await apertar('É outra caixa (002)');
+  await apertar('Cadastrar 2 caixas');
+  expect(caixaGravada('9102-2026-F-002').local).toBe(P2F1);
+  expect(screen.getByText('Não gravou: Sem internet.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Próxima fileira' })).toBeNull();
+  estado.modal.mockResolvedValueOnce(false);
+  await apertar('Fechar');
+  expect(vm().janela?.tipo).toBe('cadastrar');
+  semRede = false;
+  await apertar('Cadastrar 1 caixa');
+  expect(caixaGravada('9102-2026-F-001').envelopes).toHaveLength(10);
+  expect(screen.getByText('2 caixas cadastradas.')).toBeTruthy();
+});
+
+it('a nova cujo código outra pessoa pegou fica na lista, e fechar pergunta', async () => {
+  const real = estado.repo;
+  estado.repo = { ...real, criar: async c => { await real.criar(c); return 'Essa caixa já existe (alguém acabou de criar).'; }, mudar: async () => 'Sem internet.' };
+  const { vm } = await cadastrar(P2F1);
+  await digitar('9102');
+  await apertar('Cadastrar 1 caixa');
+  expect(screen.getByText(/^Não gravou: Essa caixa já existe/)).toBeTruthy();
+  estado.modal.mockResolvedValueOnce(false);
+  await apertar('Fechar');
+  expect(vm().janela?.tipo).toBe('cadastrar');
+  await apertar('É outra caixa (002)');
+  expect(botao('Cadastrar 1 caixa')).toBeTruthy();
+});
+
+it('"Próxima fileira" não apaga o que está escrito no campo, e fechar pergunta por ele', async () => {
+  const { vm } = await cadastrar(P2F1);
+  await digitar('9102');
+  await escrever(campo(), '903');
+  await apertar('Cadastrar 1 caixa');
+  await apertar('Próxima fileira');
+  expect(campo().value).toBe('903');
+  estado.modal.mockResolvedValueOnce(false);
+  await apertar('Fechar');
+  expect(vm().janela?.tipo).toBe('cadastrar');
+});
+
 it('sem lugar não grava; fechar com linhas pergunta', async () => {
   const { vm } = await cadastrar(null);
   await digitar('9102');
@@ -163,11 +211,11 @@ it('o botão de copiar só conta as que ainda não estão na lista', async () =>
   await cadastrar(P2F1);
   await escrever(screen.getByRole('textbox', { name: 'Ano' }), '2027');
   await digitar('14');
-  await apertar('Copiar as empresas do ano passado');
+  await apertar('Copiar as empresas de 2026');
   expect(screen.getByText('1 já está na lista.')).toBeTruthy();
   await apertar('Copiar 5 empresas');
   expect(botao('Cadastrar 6 caixas')).toBeTruthy();
-  await apertar('Copiar as empresas do ano passado');
+  await apertar('Copiar as empresas de 2026');
   expect(botao('Nada a copiar').disabled).toBe(true);
   expect(screen.getByText('6 já estão na lista.')).toBeTruthy();
 });
@@ -175,14 +223,14 @@ it('o botão de copiar só conta as que ainda não estão na lista', async () =>
 it('copia as empresas do ano passado, avisa as que já têm e fecha a linha', async () => {
   await cadastrar(P2F1);
   await escrever(screen.getByRole('textbox', { name: 'Ano' }), '2027');
-  await apertar('Copiar as empresas do ano passado');
+  await apertar('Copiar as empresas de 2026');
   expect(botao('Copiar 6 empresas')).toBeTruthy();
   await apertar('Copiar 6 empresas');
   expect(screen.queryByRole('button', { name: /^Copiar \d/ })).toBeNull();
   await apertar('Cadastrar 6 caixas');
   expect(caixaGravada('14-2027-F-001').local).toBe(P2F1);
   await escrever(screen.getByRole('textbox', { name: 'Ano' }), '2027');
-  await apertar('Copiar as empresas do ano passado');
+  await apertar('Copiar as empresas de 2026');
   expect(botao('Nada a copiar').disabled).toBe(true);
   expect(screen.getByText('6 já têm caixa de 2027 e não entraram.')).toBeTruthy();
 });
@@ -232,6 +280,7 @@ it('mover com falha deixa a janela aberta, e repetir mantém as primeiras no Des
   expect(screen.getByText(/Sem internet\./)).toBeTruthy();
   expect(vm().movimento?.frase).toBe('1 caixa foi para ' + P2F1 + '.');
   semRede = false;
+  await ligado('Mover 1 caixa');
   await apertar('Mover 1 caixa');
   expect(vm().movimento?.frase).toBe('2 caixas foram para ' + P2F1 + '.');
   expect(vm().janela).toBeNull();
@@ -262,6 +311,7 @@ it('placas e etiquetas: um botão para cada, com as folhas; uma prateleira só; 
   expect(impressao.placas).toHaveBeenCalledWith(6, 6);
   expect(botao('Imprimir 5 folhas: etiquetas das fileiras')).toBeTruthy();
   await escolher('De qual prateleira', 'Só a Prateleira 4');
+  await ligado('Imprimir 1 folha: etiquetas das fileiras');
   await apertar('Imprimir 1 folha: etiquetas das fileiras');
   const lugares = impressao.lugares.mock.calls[0][0] as af.Lugar[];
   expect(lugares).toHaveLength(6);

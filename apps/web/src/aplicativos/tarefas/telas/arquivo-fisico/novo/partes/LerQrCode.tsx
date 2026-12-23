@@ -5,6 +5,7 @@ import { BotaoFechar, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLeitorDeCodigo } from '../../../../../../comum/leitorDeCodigo';
 import type { ArquivoNovo } from '../useArquivoNovo';
+import { LEITURA_FALHOU } from '../useConferencia';
 import '../conferencia.css';
 
 const FORMATOS = ['qr_code'];
@@ -51,6 +52,8 @@ export function LerQrCode({ vm, pausada, aoLer = vm.abrirPeloQr, aoFechar = vm.f
   });
 
   const conferencia = continuo ? vm.conferencia : null;
+  const leituraFalhou = !!vm.erro && !!conferencia?.ultimaSemCaixa;
+  const tentarDeNovo = <button type="button" className="btn btn-primary" disabled={vm.lendo} onClick={vm.reler}>Tentar de novo</button>;
   const dica = !camera.aberta ? 'Abrindo a câmera…' : continuo ? 'Aponte para o QR code da caixa.' : 'Aponte para o QR code do envelope, da caixa ou da fileira.';
   return (
     <div className="modal-overlay">
@@ -61,13 +64,14 @@ export function LerQrCode({ vm, pausada, aoLer = vm.abrirPeloQr, aoFechar = vm.f
           {camera.erro ? <p className="afn-perigo" role="alert">Não consegui abrir a câmera. Confira a permissão dela no navegador.</p>
             : conferencia ? (
               <>
-                <p className={conferencia.ultima ? 'afn-leitor-dito' : 'hint'} role="status">{conferencia.ultima || dica}</p>
+                <p className={conferencia.ultima ? 'afn-leitor-dito' : 'hint'} role="status">{leituraFalhou ? LEITURA_FALHOU : conferencia.ultima || dica}</p>
+                {leituraFalhou && tentarDeNovo}
                 <p className="hint">{conferencia.resultado.frases[0]}</p>
               </>
             ) : vm.caixaNaoAchada ? (
               <>
-                <p role="alert">{vm.erro ? 'A leitura das caixas falhou. Tente de novo para procurar esta caixa.' : 'A caixa desta etiqueta não está na lista. Ela pode ter sido excluída.'}</p>
-                {vm.erro && <button type="button" className="btn btn-primary" disabled={vm.lendo} onClick={vm.reler}>Tentar de novo</button>}
+                <p role="alert">{vm.erro ? LEITURA_FALHOU : 'A caixa desta etiqueta não está na lista. Ela pode ter sido excluída.'}</p>
+                {vm.erro && tentarDeNovo}
                 <button type="button" className="btn btn-outline" onClick={vm.hoje.fechar}>Ler outro</button>
               </>
             ) : <p className="hint" role="status">{status || dica}</p>}

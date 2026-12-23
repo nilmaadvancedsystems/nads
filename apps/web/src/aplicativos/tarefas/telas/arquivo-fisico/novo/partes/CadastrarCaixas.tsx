@@ -67,7 +67,7 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
             ) : (
               <p className="afn-lote-frase">{c.fraseDoQueVai} <button type="button" className="link-btn" aria-label="Mudar os envelopes e a data" disabled={c.gravando} onClick={c.mudarOsEnvelopes}>Mudar</button></p>
             )}
-            {c.podeCopiar && <CopiarDoAnoPassado c={c} aoCopiar={() => campo.current?.focus()} />}
+            {c.anoDaCopia != null && <CopiarDoAnoPassado c={c} aoCopiar={() => campo.current?.focus()} />}
             {c.linhas.length > 0 && <ul className="afn-lote-linhas" aria-label="As caixas da lista">{c.linhas.map(l => <Linha key={l.chave} c={c} l={l} aoRemover={() => campo.current?.focus()} />)}</ul>}
           </div>
           <Andamento vm={vm} />
@@ -123,7 +123,7 @@ function CopiarDoAnoPassado({ c, aoCopiar }: { c: Cadastro; aoCopiar: () => void
   const x = c.copia;
   return (
     <div className="afn-lote-copiar">
-      <button type="button" className="link-btn" aria-expanded={!!x} disabled={c.gravando} onClick={c.abrirCopia}>Copiar as empresas do ano passado</button>
+      <button type="button" className="link-btn" aria-expanded={!!x} disabled={c.gravando} onClick={c.abrirCopia}>Copiar as empresas de {c.anoDaCopia}</button>
       {x && (
         <>
           <div className="afn-lote-copia">
@@ -151,7 +151,7 @@ function Linha({ c, l, aoRemover }: { c: Cadastro; l: af.LinhaDoLote; aoRemover:
         </div>
         <div className="afn-lote-situacao">
           <span className={falha || l.situacao === 'problema' ? 'afn-perigo' : l.situacao === 'mover' ? undefined : 'fraco'}>{falha ? 'Não gravou: ' + falha : l.texto}</span>
-          {l.outraCaixa && <button type="button" className="link-btn" disabled={c.gravando} onClick={() => c.mudarLinha(l.chave, { outraCaixa: true })}>{l.outraCaixa}</button>}
+          {l.outraCaixa && <button type="button" className="link-btn" disabled={c.gravando} onClick={() => c.mudarLinha(l.chave, { outraCaixa: true, numero: null })}>{l.outraCaixa}</button>}
         </div>
         <button type="button" className="link-btn" disabled={c.gravando} aria-expanded={aberta} aria-label={'Mais campos de ' + quem} onClick={() => c.abrirMaisCampos(l.chave)}>Mais campos</button>
         <BotaoIcone icone="x" pequeno titulo={'Remover ' + quem + ' da lista'} disabled={c.gravando} onClick={() => { c.remover(l.chave); aoRemover(); }} />

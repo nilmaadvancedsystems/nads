@@ -510,6 +510,23 @@ describe('o ano, os meses e o detalhe de cada linha', () => {
     expect(linhas.find(l => l.caixa!.id === '14-2026-C-002')!.detalhe).toBe('Caixa 002 · PJ-C');
   });
 
+  it('um na caixa e outro sem caixa: o tipo da que tem, o departamento da que não tem', () => {
+    const linhas = naCasa('14 10/2026', [alfa()], [impresso(14, '2026-10', 'Pessoal')]).linhas;
+    expect(linhas.map(l => [l.caso, l.caixa?.id ?? null, l.detalhe])).toEqual([['envelope-na-caixa', '14-2026-F-001', 'PJ-F'], ['envelope-impresso', null, 'Pessoal']]);
+  });
+
+  it('dois impressos sem caixa, de departamentos diferentes: cada um diz o seu; o de outro ano não conta', () => {
+    const de = (...xs: EnvelopeImpresso[]) => naCasa('14 10', [], xs).linhas.map(l => l.detalhe).sort();
+    expect(de(impresso(14, '2026-10'), impresso(14, '2026-10', 'Pessoal'))).toEqual(['Fiscal', 'Pessoal']);
+    expect(de(impresso(14, '2026-10'), impresso(14, '2025-10', 'Pessoal'))).toEqual(['', '']);
+  });
+
+  it('um departamento só, sem caixa certa: nada a distinguir', () => {
+    expect(naCasa('14 10/2026', [], [impresso(14, '2026-10')]).linhas.map(l => l.detalhe)).toEqual(['']);
+    const duas = [alfa({}, [1]), alfa({ numero: 2 }, [2])];
+    expect(naCasa('14 10/2026', duas, [impresso(14, '2026-10')]).linhas.map(l => [l.caixa, l.detalhe])).toEqual([[null, '']]);
+  });
+
   it('dois envelopes da mesma caixa não a distinguem dela mesma, nem a caixa de outra empresa', () => {
     const c = adicionarEnvelopes(alfa(), ['2026-03'], 'Fiscal', 'Notas de entrada', 'Ana', CRIADA).caixa;
     expect(naCasa('14 03/2026', [c]).linhas.map(l => l.detalhe)).toEqual(['', '']);

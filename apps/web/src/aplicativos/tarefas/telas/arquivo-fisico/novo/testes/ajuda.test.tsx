@@ -2,7 +2,7 @@
 // Prova o ajudante dos testes (ajuda.tsx) e as peças comuns: a página inteira e uma peça sozinha, no computador e no
 // celular, com e sem câmera, com e sem admin.
 import { arquivoFisico as af } from '@nads/core';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TituloDoTopo, TrilhaDoTopo } from '../../../../../../comum/topo';
@@ -10,7 +10,7 @@ import { AGORA_DE_TESTE } from '../../../../dados/arquivoFisicoDeTeste';
 import { imprimirRecibo } from '../imprimirRecibo';
 import { AcoesDasMarcadas } from '../partes/AcoesDasMarcadas';
 import { LerQrCode } from '../partes/LerQrCode';
-import { CoisasFora, corDoRetirado } from '../partes/pecas';
+import { CoisasFora, TextoDoRetirado } from '../partes/pecas';
 import { MarcarTodas } from '../partes/pecasDoLote';
 import { Sala } from '../partes/Prateleiras';
 import { useImpressao } from '../useImpressao';
@@ -117,12 +117,25 @@ it('as gravações vão para o repositório do teste, e o que falha também', as
 it('CoisasFora: o Devolver de cada uma, com a cor do atraso', async () => {
   const fora = (id: string) => af.linhaDaCaixa(caixaGravada(id), new Date()).fora;
   montarPeca(vm => <><CoisasFora vm={vm} fora={fora('14-2026-F-001')} /><CoisasFora vm={vm} fora={fora('902-2024-F-001')} /></>);
-  expect([corDoRetirado(false), corDoRetirado(true)]).toEqual(['afn-retirado', 'afn-perigo']);
   expect(screen.getByText(/com Clara/).className).toBe('afn-retirado');
-  expect(screen.getByText(/com Vitor/).className).toBe('afn-perigo');
+  // o atraso: só o tempo em vermelho
+  const atrasada = screen.getByText(/com Vitor/), [x] = fora('902-2024-F-001');
+  expect([atrasada.className, atrasada.textContent]).toEqual(['afn-retirado', x.texto]);
+  expect([...atrasada.children].map(e => [e.className, e.textContent])).toEqual([['afn-perigo', x.haQuanto]]);
   await clicar(screen.getByRole('button', { name: /^Devolver: .*Clara/ }));
   expect(screen.queryByText(/com Clara/)).toBeNull();
   expect(fora('14-2026-F-001')).toEqual([]);
+});
+
+it.each([
+  ['com Vitor há 9 dias', 9, true, ['há 9 dias']],
+  ['com Vitor há 4 dias', 4, false, []],
+  // o tempo não está no fim da frase: não há o que separar
+  ['Vitor levou', 9, true, []],
+])('TextoDoRetirado: "%s"', (texto, dias, atrasada, emVermelho) => {
+  const { container } = montarPeca(() => <TextoDoRetirado texto={texto} dias={dias} atrasada={atrasada} />);
+  expect(container.querySelector('.afn-retirado')?.textContent).toBe(texto);
+  expect([...container.querySelectorAll('.afn-perigo')].map(e => e.textContent)).toEqual(emVermelho);
 });
 
 it('CoisasFora: acima de três, diz quantas mais', () => {
@@ -167,6 +180,23 @@ it('o erro da impressão diz o que não saiu', async () => {
   await clicar(screen.getByRole('button', { name: 'um' }));
   await clicar(screen.getByRole('button', { name: 'dois' }));
   expect(estado.toast.mock.calls).toEqual([['Não deu para gerar as etiquetas: sem papel'], ['Não deu para gerar o recibo: sem papel']]);
+});
+
+it('dois cliques seguidos, uma impressão; um segundo depois, dá para imprimir de novo', async () => {
+  const gerar = vi.fn();
+  function Imprimir() {
+    const { gerando, imprimir } = useImpressao();
+    return <button type="button" aria-busy={gerando} onClick={() => void imprimir(gerar)}>imprimir</button>;
+  }
+  montarPeca(() => <Imprimir />);
+  const botao = screen.getByRole('button', { name: 'imprimir' });
+  // os dois no mesmo desenho, e um terceiro já com ela gerada
+  await agir(() => { botao.click(); botao.click(); });
+  await clicar(botao);
+  expect([gerar.mock.calls.length, botao.getAttribute('aria-busy')]).toEqual([1, 'true']);
+  await waitFor(() => expect(botao.getAttribute('aria-busy')).toBe('false'), { timeout: 3000 });
+  await clicar(botao);
+  expect(gerar).toHaveBeenCalledTimes(2);
 });
 
 it('o recibo da entrega sai com o nome do escritório e as caixas; sem caixa, não sai', () => {
