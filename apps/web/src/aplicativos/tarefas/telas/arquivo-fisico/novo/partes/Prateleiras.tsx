@@ -1,89 +1,48 @@
-// A abertura: o arquivo como ele é na sala. As colunas são as prateleiras e as linhas são as fileiras; cada célula abre as
-// caixas dela. No celular, uma prateleira por vez.
-import type { arquivoFisico as af } from '@nads/core';
-import { Icone } from '@nads/ui';
+// A sala: o arquivo como ele é. As estantes lado a lado e, embaixo, o que não está nelas. No celular, uma estante por vez.
 import { useEffect, useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { andarComAsSetas } from './andarComAsSetas';
+import { Estantes } from './Estantes';
 import '../estantes.css';
 
-/** ao voltar de uma fileira, o foco cai nela (só se o foco se perdeu: quem está digitando continua onde está) */
+/** ao voltar de uma fileira, o foco cai nela (só se o foco se perdeu ou ficou guardado na barra, que só
+    recebe foco pelo código: quem está digitando continua onde está) */
 function useFocoNaUltima() {
-  const caixa = useRef<HTMLDivElement>(null);
+  const sala = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) caixa.current?.querySelector<HTMLButtonElement>('[data-ultima]')?.focus({ preventScroll: true });
+    const com = document.activeElement;
+    if (!com || com === document.body || com.matches('[tabindex="-1"]')) sala.current?.querySelector<HTMLButtonElement>('[data-ultima]')?.focus({ preventScroll: true });
   }, []);
-  return caixa;
+  return sala;
 }
 
 export function Sala({ vm }: { vm: ArquivoNovo }) {
-  const caixa = useFocoNaUltima();
+  const sala = useFocoNaUltima();
   const { mapa } = vm;
+  const verTodas = () => { vm.limparFiltro(); vm.verLista(); };
   return (
-    <section className="card dp-lista" aria-label="Prateleiras">
-      <div ref={caixa}>{vm.estreita ? <UmaPrateleira vm={vm} /> : <Grade vm={vm} />}</div>
-      {mapa.rotuloForaDasPrateleiras && (
-        <div className="afn-soltas"><button type="button" className="link-btn" onClick={vm.verSoltas}>{mapa.rotuloForaDasPrateleiras}</button></div>
+    <section ref={sala} aria-label="Prateleiras" onKeyDown={andarComAsSetas}>
+      {vm.estreita && <QualPrateleira vm={vm} />}
+      <Estantes vm={vm} />
+      {mapa.total === 0 ? <p className="hint">Nenhuma caixa ainda. Escolha uma fileira para cadastrar a primeira.</p> : (
+        <div className="afn-embaixo">
+          {mapa.rotuloForaDasPrateleiras && <button type="button" className="link-btn afn-soltas" onClick={vm.verSoltas}>{mapa.rotuloForaDasPrateleiras}</button>}
+          {mapa.rotuloDeTodas && <button type="button" className="link-btn" onClick={verTodas}>{mapa.rotuloDeTodas}</button>}
+        </div>
       )}
     </section>
   );
 }
 
-const ehAUltima = (vm: ArquivoNovo, c: af.CelulaDoMapa) => (vm.ultimoLugar?.prateleira === c.lugar.prateleira && vm.ultimoLugar.fileira === c.lugar.fileira ? true : undefined);
-
-function Grade({ vm }: { vm: ArquivoNovo }) {
-  const { mapa } = vm;
+function QualPrateleira({ vm }: { vm: ArquivoNovo }) {
   return (
-    <div className="table-wrap afn-mapa-caixa">
-      <table className="afn-mapa" onKeyDown={andarComAsSetas}>
-        <thead><tr><td />{mapa.prateleiras.map(p => <th key={p} scope="col">Prateleira {p}</th>)}</tr></thead>
-        <tbody>
-          {mapa.linhas.map((celulas, i) => (
-            <tr key={mapa.fileiras[i]}>
-              <th scope="row">Fileira {mapa.fileiras[i]}</th>
-              {celulas.map((c, j) => (
-                <td key={c.local}>
-                  <button type="button" className="afn-celula" data-celula={i + '-' + j} data-ultima={ehAUltima(vm, c)} aria-label={c.nome} title={c.titulo || undefined} onClick={() => vm.verFileira(c.lugar)}>
-                    <Conteudo c={c} />
-                  </button>
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="afn-quais" role="group" aria-label="Prateleira">
+      {vm.mapa.resumoDasPrateleiras.map(({ prateleira: p, anoDaPlaca }) => (
+        <button key={p} type="button" className={'chip-f' + (p === vm.prateleira ? ' on' : '')} aria-pressed={p === vm.prateleira}
+          aria-label={'Prateleira ' + p + (anoDaPlaca == null ? '' : ', ' + anoDaPlaca)} onClick={() => vm.escolherPrateleira(p)}>
+          <strong>{p}</strong><span>{anoDaPlaca}</span>
+        </button>
+      ))}
     </div>
-  );
-}
-
-const Conteudo = ({ c }: { c: af.CelulaDoMapa }) => (
-  <>
-    <span className={c.caixas ? undefined : 'fraco'}>{c.rotulo}</span>
-    {c.rotuloDeFora && <span className="afn-perigo">{c.rotuloDeFora}</span>}
-  </>
-);
-
-function UmaPrateleira({ vm }: { vm: ArquivoNovo }) {
-  const { mapa, prateleira } = vm;
-  const coluna = mapa.prateleiras.indexOf(prateleira);
-  return (
-    <>
-      <div className="chip-row afn-chips" role="group" aria-label="Prateleira">
-        <span className="hint" aria-hidden="true">Prateleira</span>
-        {mapa.prateleiras.map(p => <button key={p} type="button" className={'chip-f' + (p === prateleira ? ' on' : '')} aria-pressed={p === prateleira} aria-label={'Prateleira ' + p} onClick={() => vm.escolherPrateleira(p)}>{p}</button>)}
-      </div>
-      <ul className="afn-cartoes" onKeyDown={andarComAsSetas}>
-        {mapa.linhas.map((celulas, i) => {
-          const c = celulas[coluna];
-          return (
-            <li key={c.local}>
-              <button type="button" className="afn-fileira" data-celula={i + '-0'} data-ultima={ehAUltima(vm, c)} aria-label={c.nome} onClick={() => vm.verFileira(c.lugar)}>
-                <strong>Fileira {c.lugar.fileira}</strong><Conteudo c={c} /><Icone nome="chevronRight" width={16} height={16} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </>
   );
 }

@@ -1,236 +1,444 @@
 // @vitest-environment jsdom
-// As filas e o lote da tela nova do arquivo físico (23/12/2026), com as caixas de exemplo: cadastrar, mover, etiquetas,
-// A arquivar, Retirados e Devolução.
-import { arquivoFisico as af, formatos } from '@nads/core';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { criarArquivoFisicoMemoria, type RepoArquivoFisico } from '../../../dados/arquivoFisico';
-import { ArquivoFisicoNovo } from './ArquivoFisicoNovo';
+// As três filas da tela nova do arquivo físico: A arquivar, Retirados e Entrega ao cliente, sobre os dados fixos de teste.
+import { arquivoFisico as af } from '@nads/core';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useEffect } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { caixasDeTeste, EMPRESAS_DE_TESTE } from '../../../dados/arquivoFisicoDeTeste';
+import { AArquivar } from './partes/AArquivar';
+import { Devolucao } from './partes/Devolucao';
+import { Retirados } from './partes/Retirados';
+import { agir, caixaGravada, clicar, estado, montarPeca, prepararTeste } from './testes/ajuda';
 
-let repo: RepoArquivoFisico;
-let admin = false;
-const cadastros = {};
-vi.mock('../../../dados/repo', async () => {
-  const { useSyncExternalStore } = await import('react');
-  return { useArquivoFisico: () => { useSyncExternalStore(repo.assinar, repo.versao, repo.versao); return repo; }, useTodosOsCadastros: () => cadastros };
-});
-const nova = (codigo: number, nome: string) => ({ codigo, nome, regime: 'PRESUMIDO' });
-vi.mock('../../../dados/fonte', () => ({ empresasNovas: () => [nova(90001, 'ALFA TESTE LTDA'), nova(90002, 'BETA TESTE LTDA'), nova(90003, 'GAMA TESTE LTDA'), nova(565, 'COMÉRCIO EXEMPLO LTDA')] }));
-vi.mock('../../../casca/operador', () => ({ useOperador: () => ({ operador: { nome: 'Savio', admin } }) }));
-const toast = vi.fn();
-const modal = vi.fn();
-vi.mock('@nads/ui', async original => ({ ...(await original<Record<string, unknown>>()), useRetorno: () => ({ toast, aviso: vi.fn(), modal }) }));
-const imprimirCaixas = vi.fn(async (_c: readonly af.Caixa[]) => undefined);
-vi.mock('../imprimirEtiquetas', () => ({ imprimirEtiquetasDasCaixas: (c: readonly af.Caixa[]) => imprimirCaixas(c), imprimirPlacasDasPrateleiras: vi.fn(), imprimirEtiquetasDosEnvelopes: vi.fn() }));
-const imprimirLugares = vi.fn(async (_l: readonly af.Lugar[]) => undefined);
-vi.mock('./imprimirFileiras', () => ({ imprimirEtiquetasDosLugares: (l: readonly af.Lugar[]) => imprimirLugares(l) }));
+vi.mock('../../../dados/repo', async () => (await import('./testes/mocks')).mockDoRepo());
+vi.mock('../../../dados/fonte', async () => (await import('./testes/mocks')).mockDaFonte());
+vi.mock('../../../casca/operador', async () => (await import('./testes/mocks')).mockDoOperador());
+vi.mock('@nads/ui', async original => (await import('./testes/mocks')).mockDaUi(original));
+vi.mock('../../dp/imprimirHtml', async () => (await import('./testes/mocks')).mockDoImprimirHtml());
 
-const abrir = (busca = '', pagina = 'caixas') => render(<MemoryRouter initialEntries={['/tarefas/arquivo-fisico/' + pagina + busca]}><ArquivoFisicoNovo pagina={pagina} /></MemoryRouter>);
-const naFileira = (prateleira: number, fileira: number) => abrir('?local=' + encodeURIComponent(af.rotuloDoLugar({ prateleira, fileira })));
-const estreita = (sim: boolean) => { window.matchMedia = ((q: string) => ({ matches: sim && q.includes('640'), addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia; };
+beforeEach(() => { prepararTeste(); });
+
+const abrirFila = () => montarPeca(vm => vm.fila && <AArquivar vm={vm} fila={vm.fila} />, { pagina: 'arquivar' });
+const abrirRetirados = () => montarPeca(vm => vm.retirados && <Retirados vm={vm} retirados={vm.retirados} />, { pagina: 'retirados' });
+const abrirEntrega = () => montarPeca(vm => vm.devolucao && <Devolucao vm={vm} devolucao={vm.devolucao} />, { pagina: 'devolucao' });
+
 const botao = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
-const clicar = async (name: string | RegExp) => { await act(async () => { fireEvent.click(botao(name)); }); };
-const caixa = (id: string) => repo.caixas().lista.find(c => c.id === id) as af.Caixa;
-const campo = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Empresas' });
-const digitar = (texto: string) => { fireEvent.change(campo(), { target: { value: texto } }); fireEvent.keyDown(campo(), { key: 'Enter' }); };
+const semBotao = (name: string | RegExp) => expect(screen.queryByRole('button', { name })).toBeNull();
+const caixinha = (name: string | RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+const escrever = (rotulo: string, value: string) => agir(() => { fireEvent.change(screen.getByRole('textbox', { name: rotulo }), { target: { value } }); });
+/** os grupos à vista (um por tbody), com o nome que se lê na primeira linha */
+const grupos = () => [...document.querySelectorAll('tbody')].map(t => t.querySelector('.afn-fila-nome')?.textContent);
 
-beforeEach(() => { admin = false; repo = criarArquivoFisicoMemoria(() => 'Savio'); repo.caixas(); estreita(false); vi.clearAllMocks(); modal.mockResolvedValue(true); });
-afterEach(cleanup);
-
-// ----------------------------------------------------------------------------------------------- cadastrar
-it('cadastra várias e move a que já existia; nada grava antes do botão; imprime e passa para a próxima fileira', async () => {
-  naFileira(5, 1);
-  await clicar('Cadastrar aqui');
-  digitar('90001');
-  digitar('90002 2024');
-  digitar('565');
-  const lista = screen.getByRole('list', { name: 'As caixas da lista' });
-  expect(within(lista).getAllByRole('listitem')).toHaveLength(3);
-  expect(within(lista).getByText(/^Já está na Prateleira 1 · Fileira 1: mover para cá$/)).toBeTruthy();
-  expect(caixa('565-2026-F-001').local).toBe('Prateleira 1 · Fileira 1');
-  await clicar('Cadastrar 2 e mover 1');
-  expect(caixa('565-2026-F-001').local).toBe('Prateleira 5 · Fileira 1');
-  expect(repo.caixas().lista.filter(c => c.codigo > 90000).map(c => c.ano + ' ' + c.local).sort()).toEqual(['2024 Prateleira 5 · Fileira 1', formatos.diaEmBrasilia().slice(0, 4) + ' Prateleira 5 · Fileira 1']);
-  expect(screen.getByText('2 caixas cadastradas e 1 movida.')).toBeTruthy();
-  await clicar('Imprimir as 3 etiquetas (2 folhas)');
-  expect(imprimirCaixas.mock.calls[0][0].map(c => c.local)).toEqual(Array(3).fill('Prateleira 5 · Fileira 1'));
-  await clicar('Próxima fileira');
-  expect(screen.getByTitle('Fileira').textContent).toBe('Fileira 2');
-  expect(document.activeElement).toBe(campo());
-  expect(screen.queryByRole('list', { name: 'As caixas da lista' })).toBeNull();
-});
-
-it('"É outra caixa" cria a 002; o código que não existe não entra e volta ao campo', async () => {
-  naFileira(5, 1);
-  await clicar('Cadastrar aqui');
-  digitar('565');
-  await clicar('É outra caixa (002)');
-  expect(botao('Cadastrar 1')).toBeTruthy();
-  digitar('99999');
-  expect(screen.getByText('Não há empresa com o código 99999.')).toBeTruthy();
-  expect(campo().value).toBe('99999');
-  await clicar('Cadastrar 1');
-  expect(repo.caixas().lista.some(c => c.id === '565-2026-F-002')).toBe(true);
-});
-
-it('cola a coluna da planilha; escolhe a sugestão pelas setas; o Esc fecha só as sugestões', async () => {
-  naFileira(5, 1);
-  await clicar('Cadastrar aqui');
-  fireEvent.paste(campo(), { clipboardData: { getData: () => '90001\n90002\r\n' } });
-  expect(botao('Cadastrar 2')).toBeTruthy();
-  fireEvent.change(campo(), { target: { value: 'gama tes' } });
-  await waitFor(() => expect(screen.getByRole('option', { name: /GAMA TESTE/ })).toBeTruthy());
-  fireEvent.keyDown(campo(), { key: 'Escape' });
-  expect(screen.queryByRole('option')).toBeNull();
-  expect(screen.getByRole('dialog', { name: 'Cadastrar caixas' })).toBeTruthy();
-  fireEvent.change(campo(), { target: { value: 'gama test' } });
-  await waitFor(() => expect(screen.getByRole('option', { name: /GAMA TESTE/ })).toBeTruthy());
-  fireEvent.keyDown(campo(), { key: 'ArrowDown' });
-  fireEvent.keyDown(campo(), { key: 'Enter' });
-  expect(botao('Cadastrar 3')).toBeTruthy();
-});
-
-it('o que falha fica com o motivo, e repetir grava só ele', async () => {
-  const criar = repo.criar.bind(repo);
-  let cai = true;
-  repo = { ...repo, criar: async c => (cai && c.codigo === 90002 ? 'Sem internet.' : criar(c)) };
-  naFileira(5, 1);
-  await clicar('Cadastrar aqui');
-  digitar('90001, 90002');
-  await clicar('Cadastrar 2');
-  expect(screen.getByText('Não gravou: Sem internet.')).toBeTruthy();
-  cai = false;
-  await clicar('Cadastrar 1');
-  expect(repo.caixas().lista.filter(c => c.codigo > 90000)).toHaveLength(2);
-  expect(screen.getByText('2 caixas cadastradas.')).toBeTruthy();
-});
-
-it('fechar com linhas pergunta; sem lugar escolhido não grava; mais campos vale para a linha', async () => {
-  abrir();
-  await clicar('Cadastrar');
-  digitar('90001');
-  expect(screen.getByText('Escolha a prateleira e a fileira.')).toBeTruthy();
-  expect(botao('Cadastrar 1').disabled).toBe(true);
-  modal.mockResolvedValueOnce(false);
-  await clicar('Fechar');
-  expect(modal.mock.calls[0][0].titulo).toBe('Descartar as mudanças?');
-  await clicar(/^Mais campos de 90001/);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Lugar escrito à mão' }), { target: { value: 'Sala do Vitor' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Observações' }), { target: { value: 'só fiscal' } });
-  await clicar('Cadastrar 1');
-  expect(repo.caixas().lista.find(c => c.codigo === 90001)).toMatchObject({ local: 'Sala do Vitor', observacoes: 'só fiscal' });
-  await clicar('Fechar');
-  expect(modal).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole('dialog')).toBeNull();
-});
-
-// ----------------------------------------------------------------------------------------------- mover e etiquetas
-it('move as marcadas, imprime as etiquetas com o lugar novo e desmarca', async () => {
-  abrir('?ver=lista');
-  fireEvent.click(screen.getByRole('checkbox', { name: /Marcar a caixa 001 de 2026, 565/ }));
-  fireEvent.click(screen.getByRole('checkbox', { name: /Marcar a caixa 001 de 2026, 292/ }));
-  await clicar('Mover');
-  expect(botao('Mover 2 caixas').disabled).toBe(true);
-  for (const [qual, opcao] of [['Prateleira', 'Prateleira 6'], ['Fileira', 'Fileira 3']]) {
-    fireEvent.click(screen.getByTitle(qual));
-    fireEvent.click(screen.getByRole('menuitem', { name: opcao }));
-  }
-  expect(screen.getByText('Imprimir as etiquetas novas (1 folha)')).toBeTruthy();
-  await clicar('Mover 2 caixas');
-  expect(caixa('565-2026-F-001').local).toBe('Prateleira 6 · Fileira 3');
-  expect(imprimirCaixas.mock.calls[0][0].map(c => c.local)).toEqual(['Prateleira 6 · Fileira 3', 'Prateleira 6 · Fileira 3']);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByText(/marcadas/)).toBeNull();
-});
-
-it('as etiquetas confirmam as folhas antes; as das fileiras saem de uma prateleira só', async () => {
-  abrir('?ver=lista');
-  await clicar(/^Marcar todas as/);
-  const n = repo.caixas().lista.length;
-  await clicar(/^Etiquetas:/);
-  expect(imprimirCaixas).not.toHaveBeenCalled();
-  await clicar('Imprimir ' + n / 2 + ' folhas');
-  expect(imprimirCaixas.mock.calls[0][0]).toHaveLength(n);
-  fireEvent.click(botao('Mais opções do arquivo'));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Placas e etiquetas das fileiras' }));
-  fireEvent.click(screen.getByTitle('De qual prateleira'));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Só a Prateleira 4' }));
-  await clicar('Imprimir as etiquetas das fileiras');
-  expect(imprimirLugares.mock.calls[0][0]).toEqual([1, 2, 3, 4, 5, 6].map(fileira => ({ prateleira: 4, fileira })));
-});
+function caixa(codigo: number, ano: number, numero = 1, local = 'Prateleira 6 · Fileira 1'): af.Caixa {
+  const nome = EMPRESAS_DE_TESTE.find(e => e.codigo === codigo)!.nome;
+  const agora = ano + '-12-20T15:00:00.000Z';
+  const vazia = af.montarCaixa({ codigo, nome, tipo: 'PJ-F', departamento: 'Fiscal', ano, numero, arquivadaEm: ano + '-12-20', local, observacoes: '' }, 'Ana (teste)', agora);
+  return af.adicionarEnvelopes(vazia, [ano + '-01', ano + '-02'], 'Fiscal', '', 'Ana (teste)', agora).caixa;
+}
+const impressos = (codigo: number, competencias: string[], caixas: af.Caixa[]) => af.novosImpressos(
+  competencias.map(competencia => ({ ref: { codigo, departamento: 'Fiscal' as const, competencia }, nome: EMPRESAS_DE_TESTE.find(e => e.codigo === codigo)!.nome })), caixas, 'Clara (teste)', '2026-11-17T15:00:00.000Z');
 
 // ----------------------------------------------------------------------------------------------- A arquivar
-it('A arquivar: agrupa pela fileira, guarda com um clique e guarda os marcados', async () => {
-  abrir('', 'arquivar');
-  const grupos = () => screen.getAllByRole('row').filter(r => r.className === 'dp-grupo').map(r => r.textContent);
-  expect(grupos()).toEqual(['Prateleira 1 · Fileira 1 · 1 envelope', 'Prateleira 4 · Fileira 1 · 1 envelope']);
-  await clicar('Guardar o envelope 11/2026 de 565 na caixa 001');
-  expect(caixa('565-2026-F-001').envelopes.some(e => e.competencia === '2026-11')).toBe(true);
-  expect(grupos()).toHaveLength(1);
-  fireEvent.click(screen.getByRole('checkbox', { name: /Marcar o envelope 11\/2026 de 141/ }));
-  await clicar('Guardar o marcado');
-  expect(caixa('141-2026-F-001').envelopes.some(e => e.competencia === '2026-11')).toBe(true);
-  expect(screen.getByText(/Nenhum envelope esperando/)).toBeTruthy();
-});
+describe('A arquivar', () => {
+  it('o grupo é o lugar, escrito uma vez; a linha diz o departamento e quem imprimiu', () => {
+    abrirFila();
+    expect(screen.getByRole('heading', { name: '3 envelopes' })).toBeTruthy();
+    expect(grupos()).toEqual(['Prateleira 1 · Fileira 1', 'Prateleira 4 · Fileira 3', 'Sem caixa ainda']);
+    expect(document.querySelector('.dp-grupo')).toBeNull();
+    const linha = screen.getByRole('row', { name: /BETA SERVICOS/ });
+    expect(within(linha).getByText('Fiscal')).toBeTruthy();
+    expect(within(linha).getByText('impresso por Clara (teste) há 1 dia')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').slice(1).map(c => c.textContent)).toEqual(['Guardar em', 'Envelope', 'Empresa', 'Ações']);
+    // lista curta: sem o filtro
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
 
-it('A arquivar: com duas caixas escolhe na linha; sem caixa, só cria; remover da fila confirma', async () => {
-  const agora = new Date().toISOString();
-  await repo.criar({ ...af.montarCaixa({ codigo: 565, nome: 'COMÉRCIO EXEMPLO LTDA', tipo: 'PJ-F', departamento: 'Fiscal', ano: 2026, numero: 2, arquivadaEm: '2026-11-19', local: 'P2-F2', observacoes: '' }, 'x', agora) });
-  repo.impressos();
-  await repo.registrarImpressos(af.novosImpressos([{ ref: { codigo: 90001, departamento: 'Fiscal', competencia: '2026-11' }, nome: 'ALFA TESTE LTDA' }], repo.caixas().lista, 'Clara', agora));
-  abrir('', 'arquivar');
-  const marcar565 = screen.getByRole<HTMLInputElement>('checkbox', { name: /Marcar o envelope 11\/2026 de 565/ });
-  expect(marcar565.disabled).toBe(true);
-  fireEvent.click(botao('Escolher a caixa'));
-  fireEvent.click(screen.getByRole('menuitem', { name: /^Caixa 001/ }));
-  expect(marcar565.disabled).toBe(false);
-  await clicar('Guardar o envelope 11/2026 de 565 na caixa 001');
-  expect(caixa('565-2026-F-001').envelopes.some(e => e.competencia === '2026-11')).toBe(true);
-  expect(botao('Criar a caixa')).toBeTruthy();
-  fireEvent.click(botao('Mais opções do envelope 11/2026 de 90001'));
-  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Remover da fila' })); });
-  expect(modal).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText('ALFA TESTE LTDA')).toBeNull();
+  it('uma caixa possível guarda com um clique', async () => {
+    abrirFila();
+    const b = botao('Guardar na caixa 001: o envelope 10/2026 de 27, Fiscal');
+    expect(b.textContent).toBe('Guardar na caixa 001');
+    await clicar(b);
+    expect(caixaGravada('27-2026-F-001').envelopes.some(e => e.competencia === '2026-10')).toBe(true);
+    expect(grupos()).toEqual(['Prateleira 4 · Fileira 3', 'Sem caixa ainda']);
+  });
+
+  it('com duas caixas, o menu Guardar escolhe e já guarda; não dá para marcar', async () => {
+    abrirFila();
+    expect(caixinha(/^Marcar o envelope 10\/2025 de 14 .*, Fiscal\. Escolha a caixa no botão Guardar$/).disabled).toBe(true);
+    await clicar(botao('Guardar o envelope 10/2025 de 14, Fiscal'));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    await clicar(screen.getByRole('menuitem', { name: /^Caixa 001/ }));
+    expect(caixaGravada('14-2025-F-001').envelopes.some(e => e.competencia === '2025-10')).toBe(true);
+    expect(caixaGravada('14-2025-F-002').envelopes.some(e => e.competencia === '2025-10')).toBe(false);
+  });
+
+  it('sem caixa, "Criar a caixa" abre o envelope; o clique na linha também', async () => {
+    const { endereco } = abrirFila();
+    await clicar(botao(/^Criar a caixa/));
+    expect(endereco()).toContain('envelope-lido=903-P-2026-10');
+    cleanup();
+    const outra = abrirFila();
+    await clicar(screen.getByRole('row', { name: /BETA SERVICOS/ }));
+    expect(outra.endereco()).toContain('envelope-lido=27-F-2026-10');
+  });
+
+  it('remover da fila pergunta antes', async () => {
+    abrirFila();
+    estado.modal.mockResolvedValueOnce(false);
+    await clicar(botao(/^Mais opções: o envelope 10\/2026 de 903, /));
+    await clicar(screen.getByRole('menuitem', { name: 'Remover da fila' }));
+    expect(estado.modal.mock.calls[0][0].titulo).toBe('Remover o envelope 10/2026 da fila?');
+    expect(grupos()).toHaveLength(3);
+    await clicar(botao(/^Mais opções: o envelope 10\/2026 de 903, /));
+    await clicar(screen.getByRole('menuitem', { name: 'Remover da fila' }));
+    expect(grupos()).toEqual(['Prateleira 1 · Fileira 1', 'Prateleira 4 · Fileira 3']);
+  });
+
+  it('marca o grupo e todos, e guarda os marcados de uma vez', async () => {
+    const caixas = [caixa(27, 2026, 1, 'Prateleira 1 · Fileira 1'), caixa(33, 2026, 1, 'Prateleira 2 · Fileira 1')];
+    prepararTeste({ caixas, impressos: [...impressos(27, ['2026-08', '2026-09', '2026-10'], caixas), ...impressos(33, ['2026-10'], caixas)] });
+    abrirFila();
+    // o grupo de um só não tem o marcar todos
+    expect(screen.getAllByRole('button', { name: /^Marcar os/ })).toHaveLength(1);
+    await clicar(botao('Marcar os 3: Prateleira 1 · Fileira 1'));
+    expect(screen.getByText('3 marcados')).toBeTruthy();
+    expect(botao('Desmarcar os 3: Prateleira 1 · Fileira 1')).toBeTruthy();
+    const todos = caixinha('Marcar todos os 4 envelopes');
+    expect(todos.indeterminate).toBe(true);
+    await clicar(todos);
+    expect(screen.getByText('4 marcados')).toBeTruthy();
+    await clicar(caixinha(/^Marcar o envelope 10\/2026 de 33/));
+    await clicar(botao('Guardar os 3'));
+    expect(caixaGravada('27-2026-F-001').envelopes).toHaveLength(5);
+    expect(estado.toast).toHaveBeenCalledWith('3 envelopes guardados.');
+    expect(grupos()).toEqual(['Prateleira 2 · Fileira 1']);
+  });
+
+  it('o que não gravou continua marcado, com o motivo', async () => {
+    estado.repo = { ...estado.repo, mudar: async () => 'Sem internet.' };
+    abrirFila();
+    await clicar(caixinha(/^Marcar o envelope 10\/2026 de 27/));
+    await clicar(botao('Guardar o marcado'));
+    expect(screen.getByText('27 · Caixa 001 · 2026 · PJ-F: Sem internet.')).toBeTruthy();
+    expect(screen.getByText('1 marcado')).toBeTruthy();
+  });
+
+  it('o filtro aparece com mais de 10 linhas, continua com texto e se limpa', async () => {
+    const meses = Array.from({ length: 11 }, (_, i) => '2026-' + String(i + 1).padStart(2, '0'));
+    prepararTeste({ caixas: [], impressos: impressos(27, meses, []) });
+    abrirFila();
+    await escrever('Filtrar os envelopes', 'zzz');
+    await waitFor(() => expect(screen.getByText('Nenhum envelope com esse filtro.')).toBeTruthy());
+    await clicar(botao('Limpar o filtro'));
+    await waitFor(() => expect(screen.getAllByText('Fiscal')).toHaveLength(11));
+  });
+
+  it('o Fiscal e o Contábil do mesmo mês: cada linha, a pergunta e o que não gravou dizem qual é', async () => {
+    const contabil = { ...caixa(27, 2026), id: '27-2026-C-001', tipo: 'PJ-C', departamento: 'Contábil' as const };
+    const caixas = [caixa(27, 2026), contabil];
+    const doFiscal = impressos(27, ['2026-10'], caixas);
+    const doContabil = af.novosImpressos([{ ref: { codigo: 27, departamento: 'Contábil', competencia: '2026-10' }, nome: contabil.nome }], caixas, 'Clara (teste)', '2026-11-17T15:00:00.000Z');
+    prepararTeste({ caixas, impressos: [...doFiscal, ...doContabil] });
+    estado.repo = { ...estado.repo, mudar: async () => 'Sem internet.' };
+    abrirFila();
+    for (const dep of ['Fiscal', 'Contábil']) {
+      expect(botao('Guardar na caixa 001: o envelope 10/2026 de 27, ' + dep)).toBeTruthy();
+      expect(caixinha('Marcar o envelope 10/2026 de 27 BETA SERVICOS LTDA, ' + dep)).toBeTruthy();
+      estado.modal.mockResolvedValueOnce(false);
+      await clicar(botao('Mais opções: o envelope 10/2026 de 27, ' + dep));
+      await clicar(screen.getByRole('menuitem', { name: 'Remover da fila' }));
+      expect(estado.modal.mock.lastCall?.[0].texto).toContain('27 BETA SERVICOS LTDA · ' + dep + '.');
+    }
+    await clicar(caixinha('Marcar todos os 2 envelopes'));
+    await clicar(botao('Guardar os 2'));
+    expect(screen.getByText('27 · Caixa 001 · 2026 · PJ-F: Sem internet.')).toBeTruthy();
+    expect(screen.getByText('27 · Caixa 001 · 2026 · PJ-C: Sem internet.')).toBeTruthy();
+  });
+
+  it('a leitura dos impressos que falhou: com a lista, o aviso em cima dela; sem lista, só o erro', async () => {
+    const reler = vi.fn();
+    const montar = () => montarPeca(vm => vm.fila && <AArquivar vm={{ ...vm, erroDosImpressos: 'Sem internet.', reler }} fila={vm.fila} />, { pagina: 'arquivar' });
+    montar();
+    expect(screen.getByText('Não deu para atualizar os envelopes')).toBeTruthy();
+    expect(screen.getByText('Sem internet.')).toBeTruthy();
+    expect(grupos()).toHaveLength(3);
+    await clicar(botao('Tentar de novo'));
+    expect(reler).toHaveBeenCalledTimes(1);
+    cleanup();
+    prepararTeste({ impressos: [] });
+    montar();
+    expect(screen.getByText('Não deu para ler os envelopes impressos')).toBeTruthy();
+    expect(screen.queryByText('Nenhum envelope esperando.')).toBeNull();
+    await clicar(botao('Tentar de novo'));
+    expect(reler).toHaveBeenCalledTimes(2);
+  });
+
+  it('vazia', () => {
+    prepararTeste({ impressos: [] });
+    abrirFila();
+    expect(screen.getByText('Nenhum envelope esperando.')).toBeTruthy();
+  });
 });
 
 // ----------------------------------------------------------------------------------------------- Retirados
-it('Retirados: por pessoa, o mais antigo primeiro; filtra e devolve os marcados', async () => {
-  abrir('', 'retirados');
-  expect(screen.getAllByRole('row').filter(r => r.className === 'dp-grupo').map(r => r.textContent)).toEqual(['Vitor (exemplo) · 1', 'Clara (exemplo) · 1']);
-  expect(screen.getByText('há 12 dias').className).toBe('afn-perigo');
-  fireEvent.change(screen.getByRole('textbox', { name: 'Filtrar por pessoa ou empresa' }), { target: { value: 'clara' } });
-  await waitFor(() => expect(screen.queryByText('Vitor (exemplo) · 1')).toBeNull());
-  fireEvent.change(screen.getByRole('textbox', { name: 'Filtrar por pessoa ou empresa' }), { target: { value: '' } });
-  await waitFor(() => expect(botao('Marcar todos os 2')).toBeTruthy());
-  await clicar('Marcar todos os 2');
-  await clicar('Devolver os 2 marcados');
-  expect(screen.getByText(/^Nada fora/)).toBeTruthy();
-  expect(toast).toHaveBeenCalledWith('2 devoluções registradas.');
+describe('Retirados', () => {
+  it('por pessoa, o mais antigo primeiro, com o que é, o motivo e para onde volta', () => {
+    abrirRetirados();
+    expect(screen.getByRole('heading', { name: '3 retirados' })).toBeTruthy();
+    expect(grupos()).toEqual(['Vitor (teste)', 'Marina (teste)', 'Clara (teste)']);
+    const [vitor, , clara] = screen.getAllByRole('row').slice(1);
+    expect(within(vitor).getByText('Caixa 001 · 2024 · PJ-F')).toBeTruthy();
+    expect(within(vitor).getByText('Conferência')).toBeTruthy();
+    expect(within(vitor).getByText('Prateleira 3 · Fileira 2')).toBeTruthy();
+    expect(within(vitor).getByText('há 12 dias').className).toBe('afn-perigo');
+    expect(within(clara).getByText('Envelope 03/2026 · Caixa 001 · 2026 · PJ-F')).toBeTruthy();
+    expect(within(clara).getByText('há 2 dias').className).toBe('');
+  });
+
+  it('devolve com um clique e, os marcados, de uma vez', async () => {
+    abrirRetirados();
+    await clicar(botao(/^Devolver: 14, .*Clara/));
+    expect(af.linhaDaCaixa(caixaGravada('14-2026-F-001'), new Date()).fora).toEqual([]);
+    await clicar(caixinha('Marcar todos os 2 retirados'));
+    await clicar(botao('Devolver os 2'));
+    expect(screen.getByText('Nada retirado.')).toBeTruthy();
+    expect(estado.toast).toHaveBeenCalledWith('2 devoluções registradas.');
+  });
+
+  it('o clique na linha abre a caixa', async () => {
+    const { vm } = abrirRetirados();
+    await clicar(screen.getByRole('row', { name: /Vitor/ }));
+    expect(vm().hoje.aberta?.id).toBe('902-2024-F-001');
+  });
+
+  it('a pessoa com mais de um: o nome uma vez à vista e em todas as linhas para o leitor de tela', async () => {
+    const caixas = caixasDeTeste().map(c => (c.id === '33-2026-F-001' ? af.retirar(c, { envelope: null }, 'Clara (teste)', '', '2026-11-17T15:00:00.000Z', 'Savio').caixa : c));
+    prepararTeste({ caixas });
+    abrirRetirados();
+    const daClara = screen.getAllByRole('row').filter(r => r.textContent?.includes('Clara (teste)'));
+    expect(daClara).toHaveLength(2);
+    expect(within(daClara[1]).getByText('Clara (teste)').className).toBe('sr-only');
+    await clicar(botao('Marcar os 2: Clara (teste)'));
+    expect(botao('Devolver os 2')).toBeTruthy();
+  });
+
+  it('duas caixas da mesma empresa com a mesma pessoa: cada linha e cada falha dizem qual é', async () => {
+    const levar = (c: af.Caixa) => af.retirar(c, { envelope: null }, 'Clara (teste)', '', '2026-11-17T15:00:00.000Z', 'Savio').caixa;
+    prepararTeste({ caixas: [levar(caixa(27, 2026)), levar({ ...caixa(27, 2026), id: '27-2026-C-001', tipo: 'PJ-C', departamento: 'Contábil' })] });
+    estado.repo = { ...estado.repo, mudar: async () => 'Sem internet.' };
+    abrirRetirados();
+    for (const tipo of ['PJ-F', 'PJ-C']) {
+      const linha = '27, Caixa inteira com Clara (teste) há 1 dia, Caixa 001 · 2026 · ' + tipo;
+      expect(botao('Devolver: ' + linha)).toBeTruthy();
+      await clicar(caixinha('Marcar: ' + linha));
+    }
+    await clicar(botao('Devolver os 2'));
+    expect(screen.getByText('27 · Caixa 001 · 2026 · PJ-F: Sem internet.')).toBeTruthy();
+    expect(screen.getByText('27 · Caixa 001 · 2026 · PJ-C: Sem internet.')).toBeTruthy();
+    expect(screen.getByText('2 marcados')).toBeTruthy();
+  });
+
+  it('o que foi devolvido na linha e retirado de novo volta desmarcado', async () => {
+    abrirRetirados();
+    await clicar(caixinha(/^Marcar: 14, /));
+    await clicar(botao(/^Devolver: 14, /));
+    const { alvo } = af.coisasFora(caixasDeTeste().find(c => c.id === '14-2026-F-001')!, new Date())[0];
+    await agir(() => estado.repo.mudar('14-2026-F-001', c => af.retirar(c, alvo, 'Clara (teste)', '', '2026-11-18T15:00:00.000Z', 'Savio')));
+    expect(caixinha(/^Marcar: 14, /).checked).toBe(false);
+    semBotao('Devolver o marcado');
+  });
 });
 
-// ----------------------------------------------------------------------------------------------- Devolução
-it('Devolução: quem não é admin só vê; o admin entrega as caixas marcadas, com confirmação', async () => {
-  abrir('', 'devolucao');
-  expect(screen.getByText(/Só o admin registra a entrega/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Entregar ao cliente/ })).toBeNull();
+// ----------------------------------------------------------------------------------------------- Entrega ao cliente
+describe('Entrega ao cliente', () => {
+  const F = '41-2022-F-001';
+  const comecar = async () => { prepararTeste({ admin: true }); const r = abrirEntrega(); await clicar(botao('Entregar ao cliente: 41 DELTA AGROPECUARIA LTDA')); return r; };
+
+  it('quem não é admin só vê', () => {
+    abrirEntrega();
+    expect(screen.getByRole('heading', { name: '2 caixas para entregar ao cliente' })).toBeTruthy();
+    expect(screen.getByText(/Só o admin registra a entrega\.$/).className).toContain('hint');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    semBotao(/Entregar/);
+    expect(screen.getByText('Falta voltar o envelope 08/2022, com Marina (teste).')).toBeTruthy();
+  });
+
+  it('o Entregar da empresa marca só as que podem sair e já traz a data de hoje', async () => {
+    await comecar();
+    expect(caixinha(/^Marcar a caixa 001 de 2022, PJ-F/).checked).toBe(true);
+    const presa = caixinha(/^Marcar a caixa 001 de 2022, PJ-C/);
+    expect([presa.checked, presa.disabled]).toEqual([false, true]);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Data da entrega' }).value).toBe('18/11/2026');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Quem recebeu' }));
+    expect(botao('Entregar 1 caixa').disabled).toBe(true);
+  });
+
+  it('pergunta antes, com as caixas escritas e o botão vermelho; sem o sim, nada grava', async () => {
+    await comecar();
+    await escrever('Quem recebeu', '  Dona Maria ');
+    estado.modal.mockResolvedValueOnce(false);
+    await clicar(botao('Entregar 1 caixa'));
+    expect(caixaGravada(F).devolvidaEm).toBeFalsy();
+    const pergunta = estado.modal.mock.calls[0][0] as unknown as { titulo: string; texto: string; botoes: { rotulo: string; variante: string }[] };
+    expect(pergunta.titulo).toBe('Entregar 1 caixa ao cliente?');
+    expect(pergunta.texto).toBe('41 DELTA AGROPECUARIA LTDA: Caixa 001 de 2022 (PJ-F). Quem recebeu: Dona Maria, em 18/11/2026. Depois de registrar, não dá mais para mexer nesta caixa.');
+    expect(pergunta.botoes.find(b => b.rotulo === 'Entregar')?.variante).toBe('btn-danger');
+
+    await clicar(botao('Entregar 1 caixa'));
+    expect(caixaGravada(F)).toMatchObject({ devolvidaPara: 'Dona Maria', devolvidaEm: '2026-11-18' });
+    expect(estado.toast).toHaveBeenCalledWith('1 caixa entregue ao cliente.');
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.getByRole('heading', { name: '1 caixa para entregar ao cliente' })).toBeTruthy();
+  });
+
+  it('na pergunta de verdade, o foco nasce no fechar, e não no Entregar', async () => {
+    await comecar();
+    await escrever('Quem recebeu', 'Dona Maria');
+    estado.modal.mockResolvedValueOnce(false);
+    await clicar(botao('Entregar 1 caixa'));
+    const pergunta = estado.modal.mock.calls[0][0];
+    cleanup();
+    const ui = await vi.importActual<typeof import('@nads/ui')>('@nads/ui');
+    const Pergunta = () => { const { modal } = ui.useRetorno(); useEffect(() => { void modal(pergunta as Parameters<typeof modal>[0]); }, [modal]); return null; };
+    await agir(() => { render(<ui.RetornoProvider><Pergunta /></ui.RetornoProvider>); });
+    const janela = screen.getByRole('dialog');
+    expect(within(janela).getByRole('button', { name: 'Entregar' }).className).toContain('btn-danger');
+    expect(janela.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).not.toBe('Entregar');
+  });
+
+  it('a data: outro dia vale; depois de hoje, incompleta e inexistente não passam; vazia é hoje', async () => {
+    await comecar();
+    await escrever('Quem recebeu', 'Dona Maria');
+    for (const [data, frase] of [['19112026', 'A data da entrega não pode ser depois de hoje.'], ['1811', 'Data incompleta.'], ['31022026', 'Data inválida.']]) {
+      await escrever('Data da entrega', data);
+      expect(screen.getByText(frase)).toBeTruthy();
+      expect(botao('Entregar 1 caixa').disabled).toBe(true);
+      expect(botao(/^Imprimir o recibo/).disabled).toBe(true);
+    }
+    await escrever('Data da entrega', '');
+    expect(screen.getByText('Sem data, vale a de hoje.')).toBeTruthy();
+    expect(botao('Entregar 1 caixa').disabled).toBe(false);
+    await escrever('Data da entrega', '16112026');
+    await clicar(botao('Entregar 1 caixa'));
+    expect(caixaGravada(F).devolvidaEm).toBe('2026-11-16');
+  });
+
+  it('o recibo sai antes de registrar, sem o nome e sem gravar nada', async () => {
+    await comecar();
+    await clicar(botao('Imprimir o recibo (1 folha)'));
+    expect(estado.impresso).toHaveBeenCalledTimes(1);
+    const papel = estado.impresso.mock.calls[0][0];
+    expect(papel).toContain('DELTA AGROPECUARIA LTDA');
+    expect(papel).toContain('18 de novembro de 2026');
+    expect(papel).not.toContain('PJ-C');
+    expect(caixaGravada(F).devolvidaEm).toBeFalsy();
+    expect(screen.getByRole('form', { name: 'Entrega ao cliente' })).toBeTruthy();
+  });
+
+  it('o Esc e o Cancelar fecham, desmarcam e devolvem o foco ao Entregar', async () => {
+    await comecar();
+    await agir(() => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Quem recebeu' }), { key: 'Escape' }); });
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(caixinha(/^Marcar a caixa 001 de 2022, PJ-F/).checked).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(botao('Entregar ao cliente: 41 DELTA AGROPECUARIA LTDA')));
+  });
+
+  it('marcadas de duas empresas: o formulário no alto, um recibo para cada e a pergunta com as duas', async () => {
+    prepararTeste({ admin: true, caixas: [caixa(27, 2020), caixa(27, 2021), caixa(33, 2021)] });
+    abrirEntrega();
+    await clicar(botao('Marcar as 2: 27 BETA SERVICOS LTDA'));
+    expect(screen.getByText('2 marcadas')).toBeTruthy();
+    await clicar(caixinha('Marcar todas as 3 caixas que podem sair'));
+    await clicar(botao('Entregar 3 caixas'));
+    expect(screen.getByText('São caixas de 2 empresas: sai um recibo para cada uma.')).toBeTruthy();
+    expect(botao('Imprimir o recibo (2 folhas)')).toBeTruthy();
+    await escrever('Quem recebeu', 'Seu João');
+    await clicar(botao('Entregar 3 caixas'));
+    expect(estado.modal.mock.calls[0][0].texto).toContain('27 BETA SERVICOS LTDA: Caixas 001 de 2020 (PJ-F) e 001 de 2021 (PJ-F). 33 GAMA TRANSPORTES LTDA: Caixa 001 de 2021 (PJ-F).');
+    expect(screen.getByText('Nenhuma caixa completou os 3 anos no escritório.')).toBeTruthy();
+  });
+
+  it('o filtro que esconde e devolve o formulário, ou o leva para o alto, não perde o cursor', async () => {
+    prepararTeste({ admin: true, caixas: [27, 33].flatMap(codigo => Array.from({ length: 6 }, (_, i) => caixa(codigo, 2021, i + 1))) });
+    abrirEntrega();
+    const filtro = screen.getByRole('textbox', { name: 'Filtrar por empresa' });
+    const filtrar = async (texto: string, empresas: string[]) => { await escrever('Filtrar por empresa', texto); await waitFor(() => expect(grupos()).toEqual(empresas)); };
+    const beta = '27 BETA SERVICOS LTDA', gama = '33 GAMA TRANSPORTES LTDA';
+    await clicar(botao('Entregar ao cliente: ' + beta));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Quem recebeu' }));
+    filtro.focus();
+    await filtrar('33', [gama]);
+    expect(screen.queryByRole('form')).toBeNull();
+    await filtrar('', [beta, gama]);
+    expect(screen.getByRole('form')).toBeTruthy();
+    expect(document.activeElement).toBe(filtro);
+    // com marcadas das duas, o formulário vai para o alto
+    await clicar(caixinha(/^Marcar a caixa 001 de 2021, PJ-F, 33/));
+    filtro.focus();
+    await filtrar('33', [gama]);
+    expect(screen.getByRole('form')).toBeTruthy();
+    expect(document.activeElement).toBe(filtro);
+  });
+
+  it('a que falha continua marcada, com o motivo e o formulário aberto', async () => {
+    prepararTeste({ admin: true, caixas: [caixa(27, 2020), caixa(27, 2021)] });
+    const { mudar } = estado.repo;
+    estado.repo = { ...estado.repo, mudar: async (id, f) => (id === '27-2021-F-001' ? 'Sem internet.' : mudar(id, f)) };
+    abrirEntrega();
+    await clicar(botao('Entregar ao cliente: 27 BETA SERVICOS LTDA'));
+    await escrever('Quem recebeu', 'Seu João');
+    await clicar(botao('Entregar 2 caixas'));
+    expect(screen.getByText('27 · Caixa 001 · 2021 · PJ-F: Sem internet.')).toBeTruthy();
+    expect(botao('Entregar 1 caixa').disabled).toBe(false);
+    expect(caixaGravada('27-2021-F-001').devolvidaEm).toBeFalsy();
+  });
+
+  it('o filtro, e o mostrar mais que conta só o que passou nele', async () => {
+    const caixas = [27, 33].flatMap(codigo => Array.from({ length: 40 }, (_, i) => caixa(codigo, 2021, i + 1)));
+    prepararTeste({ caixas: [...caixas, caixa(41, 2021)] });
+    abrirEntrega();
+    expect(botao('Mostrar a que falta')).toBeTruthy();
+    await escrever('Filtrar por empresa', '27');
+    await waitFor(() => expect(grupos()).toEqual(['27 BETA SERVICOS LTDA']));
+    semBotao(/^Mostrar/);
+    await escrever('Filtrar por empresa', 'zzz');
+    await waitFor(() => expect(screen.getByText('Nenhuma caixa com esse filtro.')).toBeTruthy());
+  });
+});
+
+// ----------------------------------------------------------------------------------------------- as três
+it('fora dos exemplos, o Atualizar lê de novo, e fica desligado enquanto lê', async () => {
+  const recarregar = vi.fn();
+  for (const abrir of [abrirFila, abrirRetirados, abrirEntrega]) {
+    prepararTeste();
+    abrir();
+    semBotao('Atualizar');
+    cleanup();
+  }
+  montarPeca(vm => vm.retirados && <Retirados vm={{ ...vm, exemplos: false, reler: recarregar }} retirados={vm.retirados} />, { pagina: 'retirados' });
+  await clicar(botao('Atualizar'));
+  expect(recarregar).toHaveBeenCalledTimes(1);
   cleanup();
-  admin = true;
-  abrir('', 'devolucao');
-  await clicar(/^Entregar ao cliente: 565/);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Quem recebeu no cliente' }), { target: { value: 'Dona Maria' } });
-  modal.mockResolvedValueOnce(false);
-  await clicar('Entregar 1 caixa');
-  expect(caixa('565-2019-F-001').devolvidaEm).toBeFalsy();
-  await clicar('Entregar 1 caixa');
-  expect(caixa('565-2019-F-001')).toMatchObject({ devolvidaPara: 'Dona Maria' });
-  expect(caixa('292-2019-F-001').devolvidaEm).toBeFalsy();
-  expect(screen.queryByRole('button', { name: /^Entregar ao cliente: 565/ })).toBeNull();
+  montarPeca(vm => vm.retirados && <Retirados vm={{ ...vm, exemplos: false, lendo: true }} retirados={vm.retirados} />, { pagina: 'retirados' });
+  expect(botao('Atualizar').disabled).toBe(true);
 });
 
-it.each(['arquivar', 'retirados', 'devolucao'])('no celular, %s vem em cartões, sem tabela', pagina => {
-  estreita(true);
-  abrir('', pagina);
+it('no celular, cartões por grupo, com as mesmas ações', async () => {
+  prepararTeste({ largura: 375, admin: true });
+  abrirFila();
   expect(screen.queryByRole('table')).toBeNull();
-  expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+  expect(screen.getByRole('heading', { name: 'Prateleira 1 · Fileira 1' })).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  expect(botao('Guardar na caixa 001: o envelope 10/2026 de 27, Fiscal')).toBeTruthy();
+  cleanup();
+  abrirRetirados();
+  expect(caixinha('Marcar todos os 3 retirados')).toBeTruthy();
+  expect(within(screen.getAllByRole('listitem')[0]).getByText('há 12 dias').className).toBe('afn-perigo');
+  cleanup();
+  abrirEntrega();
+  await clicar(botao('Entregar ao cliente: 41 DELTA AGROPECUARIA LTDA'));
+  await escrever('Quem recebeu', 'Dona Maria');
+  await clicar(botao('Entregar 1 caixa'));
+  expect(caixaGravada('41-2022-F-001').devolvidaPara).toBe('Dona Maria');
 });

@@ -395,6 +395,12 @@ const veOPonto = (op: Operador) => usuarios.nivelDeDiretor(op.nivel) && novidade
 /** as páginas do Ponto, dentro do DP (08/12/2026) */
 export const ehDoPonto = (pagina: string) => pagina.startsWith('ponto-');
 
+/** O Arquivo físico na tela nova (23/12/2026): os nomes das páginas no menu; os ids e os endereços são os de hoje. */
+const ARQUIVO_FISICO_NOVO: Record<string, Pick<Pagina, 'rotulo' | 'titulo'>> = {
+  caixas: { rotulo: 'Prateleiras', titulo: 'Prateleiras' }, arquivar: { rotulo: 'A arquivar', titulo: 'A arquivar' },
+  retirados: { rotulo: 'Retirados', titulo: 'Retirados' }, devolucao: { rotulo: 'Entrega', titulo: 'Entrega ao cliente' },
+};
+
 /** As aplicações que a pessoa vê: Fiscal só para o Fiscal; Contábil só para o Contábil; Drive para todos; Gmail para os dois (admin vê tudo). */
 export function aplicacoesDe(op: Operador): Aplicacao[] {
   return APLICACOES.filter(a =>
@@ -464,6 +470,9 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // Liberação de acessos das Senhas saem; o link direto cai na primeira página liberada. O Sênior também não abre
     // (Vitor, 09/11/2026: "Usuários, apenas admins e diretores têm acesso")
     .map(a => (ehDiretor(op) ? a : a.id === 'cadastro' ? { ...a, paginas: a.paginas.filter(p => p.id !== 'usuarios') } : a.id === 'senhas' ? { ...a, paginas: a.paginas.filter(p => p.id !== 'acesso') } : a))
+    // na tela nova do Arquivo físico a busca fica nas Prateleiras: o Encontrar sai do menu, e o link dele leva para lá (AplicacaoAberta)
+    .map(a => (a.id !== 'arquivo-fisico' || !novidadeLigada('arquivo-fisico-novo') ? a
+      : { ...a, paginas: a.paginas.filter(p => p.id !== 'encontrar').map(p => ({ ...p, ...ARQUIVO_FISICO_NOVO[p.id] })) }))
     // na gaveta, um grupo depois do outro: Rotinas, Comunicação, Escritório
     .sort((x, y) => ORDEM_DOS_GRUPOS.indexOf(x.grupo) - ORDEM_DOS_GRUPOS.indexOf(y.grupo));
 }

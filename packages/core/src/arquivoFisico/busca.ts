@@ -254,8 +254,6 @@ export interface LinhaDaBusca {
   onde: string;
   /** a coluna "Empresa": '565 COMÉRCIO EXEMPLO LTDA' */
   empresa: string;
-  /** a coluna "O que tem": o rótulo da caixa e a resposta, 'Caixa 001 · 2026 · PJ-F · 03/2026 na caixa' */
-  oQueTem: string;
   codigo: number;
   /** o nome escrito na caixa; o do Cadastro quando não há caixa ou quando o da caixa é o provisório ('Empresa 565') */
   nome: string;
@@ -267,7 +265,8 @@ export interface LinhaDaBusca {
   resposta: string;
   /** qual envelope (com mês); null sem mês */
   ref: RefDoEnvelope | null;
-  envelope: Envelope | null;
+  /** o texto que fez achar, quando não foi a empresa: a observação da caixa, ou o envelope com a dele ('03/2026 (contrato social)'); senão '' */
+  achadaPor: string;
   /** o que está fora: o botão Devolver de cada um */
   fora: CoisaFora[];
   /** o que o botão Retirar leva: o envelope (com mês) ou a caixa inteira; null quando não há o que retirar */
@@ -285,7 +284,7 @@ export interface LinhaDaBusca {
 }
 
 /** A linha antes de ganhar o que sai dos outros campos e das outras linhas. */
-type LinhaCrua = Omit<LinhaDaBusca, 'empresa' | 'oQueTem' | 'ano' | 'meses' | 'detalhe'>;
+type LinhaCrua = Omit<LinhaDaBusca, 'empresa' | 'ano' | 'meses' | 'detalhe' | 'achadaPor'> & { achadaPor?: string };
 
 /** As empresas que batem com um nome parcial e não têm caixa: um link só, no lugar de uma linha para cada. */
 export interface SemCaixaDaBusca {
@@ -298,8 +297,6 @@ export interface SemCaixaDaBusca {
 export interface RespostaDaBusca {
   /** o que foi entendido, depois de conferir com as empresas ("POSTO 2000" pode ser o nome) */
   pedido: PedidoDaBusca;
-  /** 'Procurando o envelope de 03/2026' quando há mês; senão '' */
-  dica: string;
   linhas: LinhaDaBusca[];
   /** quando não há linha: 'Nenhuma empresa com "xyz".', 'Não existe a empresa 90.', 'Nenhuma caixa na Prateleira 4 · Fileira 2.' */
   vazio: string;
@@ -317,7 +314,7 @@ export interface RespostaDaBusca {
 export function responderBusca(texto: string, indice: IndiceDoArquivo, agora: Date): RespostaDaBusca {
   const pedido = entender(texto, indice, agora);
   const responder = (linhas: readonly LinhaCrua[], vazio: string, mais: Partial<RespostaDaBusca> = {}): RespostaDaBusca =>
-    ({ pedido, dica: '', linhas: comOsTextos(linhas), vazio: linhas.length ? '' : vazio, comecamCom: [], semCaixa: { quantas: 0, empresas: [], rotulo: '' }, tambem: null, ...mais });
+    ({ pedido, linhas: comOsTextos(linhas), vazio: linhas.length ? '' : vazio, comecamCom: [], semCaixa: { quantas: 0, empresas: [], rotulo: '' }, tambem: null, ...mais });
   const porCaixa = (caixas: readonly Caixa[]) => caixas.map(c => linhaPorCaixa(c, nomeNaLinha(c, indice), agora));
 
   if (pedido.tipo === 'vazio') return responder([], '');
@@ -361,7 +358,6 @@ export function responderBusca(texto: string, indice: IndiceDoArquivo, agora: Da
     : semCaixa.length ? 'Nenhuma caixa de empresa com "' + empresa + '".' : 'Nenhuma empresa com "' + empresa + '".';
   return responder(linhas, vazio, {
     comecamCom,
-    dica: !qual ? '' : (empresa ? 'Procurando o envelope de ' : 'Procurando os envelopes de ') + qual,
     semCaixa: { quantas: semCaixa.length, empresas: semCaixa, rotulo: rotuloSemCaixa(semCaixa.length, empresa) },
     tambem: outroSentido(texto, indice, agora),
   });
@@ -392,7 +388,7 @@ function comOsTextos(linhas: readonly LinhaCrua[]): LinhaDaBusca[] {
     const outras = c ? [...porAno.get(doAno(l, c))!.values()].filter(o => o.id !== c.id) : [];
     const detalhe = c ? [outras.some(o => o.tipo === c.tipo) ? 'Caixa ' + codigoDaCaixa(c.numero) : '', outras.some(o => o.tipo !== c.tipo) ? c.tipo : ''].filter(Boolean).join(' · ') : '';
     return {
-      ...l, empresa: l.codigo + ' ' + l.nome, oQueTem: [l.rotuloDaCaixa, l.resposta].filter(Boolean).join(' · '),
+      ...l, empresa: l.codigo + ' ' + l.nome, achadaPor: l.achadaPor ?? '',
       ano: c ? c.ano : null, meses: c ? mesesDosEnvelopes(c) : '', detalhe,
     };
   });
@@ -478,7 +474,7 @@ function linhaPorCaixa(c: Caixa, nome: string, agora: Date): LinhaCrua {
   return {
     ...daCaixa(c, nome), chave: c.id, caso: saiu ? 'saiu' : 'caixa',
     resposta: saiu ? comoSaiu(c) : !n ? 'nenhum envelope' : n + (n === 1 ? ' envelope' : ' envelopes') + (meses ? ', ' + meses : ''),
-    ref: null, envelope: null, fora: coisasFora(c, agora), retirar: saiu || retiradaAberta(c.retiradas) ? null : { envelope: null },
+    ref: null, fora: coisasFora(c, agora), retirar: saiu || retiradaAberta(c.retiradas) ? null : { envelope: null },
   };
 }
 
@@ -492,7 +488,7 @@ function linhaDoEnvelope(c: Caixa, e: Envelope, nome: string, agora: Date): Linh
   return {
     ...daCaixa(c, nome), chave: c.id + '/' + e.id, caso: saiu ? 'saiu' : f ? 'envelope-fora' : 'envelope-na-caixa',
     resposta: saiu ? comoSaiu(c) : f ? qual + ' ' + comQuem(f.retirada, f.dias) + (doEnvelope ? '' : ', na caixa inteira') : qual + ' na caixa',
-    ref: { codigo: c.codigo, departamento: e.departamento, competencia: e.competencia }, envelope: e, fora, retirar: saiu || f ? null : { envelope: e.id },
+    ref: { codigo: c.codigo, departamento: e.departamento, competencia: e.competencia }, fora, retirar: saiu || f ? null : { envelope: e.id },
   };
 }
 
@@ -528,7 +524,7 @@ function linhaParaGuardar(nome: string, ref: RefDoEnvelope, opcoes: OpcaoDeCaixa
     resposta: impresso ? qual + ' impresso, falta arquivar'
       : unica ? 'A caixa de ' + ano + ' existe, mas ' + qual + ' não está nela' : 'Há ' + opcoes.length + ' caixas de ' + ano + ', mas ' + qual + ' não está nelas',
     // a caixa inteira com alguém: o botão Devolver é o primeiro passo para guardar
-    ref, envelope: null, fora: unica ? coisasFora(unica, agora).filter(f => f.alvo.envelope == null) : [], retirar: null, guardarEm: opcoes,
+    ref, fora: unica ? coisasFora(unica, agora).filter(f => f.alvo.envelope == null) : [], retirar: null, guardarEm: opcoes,
     criar: opcoes.length ? null : { codigo: ref.codigo, ano, departamento: ref.departamento },
   };
 }
@@ -546,7 +542,7 @@ function linhaSemCaixa(e: EmpresaDoArquivo, dela: readonly Caixa[], ano: number 
     resposta: 'Não há caixa ' + (departamento ? 'do ' + departamento + ' ' : '') + (ano != null ? 'de ' + ano + ' ' : '') + 'para ' + e.codigo + '.'
       + (aqui.length ? ' Há de ' + listaEscrita(aqui) + '.' : '') + (deOutros.length ? ' Há ' + listaEscrita(deOutros.map(d => 'do ' + d)) + '.' : '')
       + (sairam.length ? ' Já saíram do escritório: ' + listaEscrita(sairam) + '.' : ''),
-    ref: null, envelope: null, fora: [], retirar: null, guardarEm: [],
+    ref: null, fora: [], retirar: null, guardarEm: [],
     criar: paraCriar <= esteAno + 1 ? { codigo: e.codigo, ano: paraCriar, departamento: departamento || 'Fiscal' } : null,
   };
 }
@@ -563,16 +559,16 @@ function pelasObservacoes({ empresa, ano, mes, departamento }: PedidoDeEmpresa, 
     const naCaixa = (pedeSemLugar && !c.local.trim() && !saiuDoEscritorio(c)) || simples([c.nome, lugarEscrito(c.local), c.observacoes].join(' | ')).includes(q);
     const nosEnvelopes = c.envelopes.filter(e => e.observacao && simples(e.observacao).includes(q));
     if (!naCaixa && !nosEnvelopes.length) continue;
+    // achada pela observação: a tela diz qual, para ninguém estranhar a resposta
+    const daCaixa = c.observacoes && simples(c.observacoes).includes(q) ? c.observacoes.trim() : '';
     if (mes == null) {
       if ((ano != null && c.ano !== ano) || (departamento && c.departamento !== departamento)) continue;
-      const l = linhaPorCaixa(c, nomeNaLinha(c, indice), agora);
-      // achada pelo envelope: diz qual é
-      linhas.push(naCaixa || l.caso === 'saiu' ? l : { ...l, resposta: l.resposta + '. ' + nosEnvelopes.map(nomeDoEnvelope).join(', ') });
+      linhas.push({ ...linhaPorCaixa(c, nomeNaLinha(c, indice), agora), achadaPor: naCaixa ? daCaixa : nosEnvelopes.map(nomeDoEnvelope).join(', ') });
       continue;
     }
     for (const e of naCaixa ? c.envelopes : nosEnvelopes) {
       if (departamento && e.departamento !== departamento) continue;
-      if (e.competencia.slice(5) === doisDigitos(mes) && (ano == null || e.competencia.startsWith(ano + '-'))) linhas.push(linhaDoEnvelope(c, e, nomeNaLinha(c, indice), agora));
+      if (e.competencia.slice(5) === doisDigitos(mes) && (ano == null || e.competencia.startsWith(ano + '-'))) linhas.push({ ...linhaDoEnvelope(c, e, nomeNaLinha(c, indice), agora), achadaPor: daCaixa });
     }
   }
   return linhas.sort((a, b) => a.codigo - b.codigo || (b.caixa?.ano ?? 0) - (a.caixa?.ano ?? 0));

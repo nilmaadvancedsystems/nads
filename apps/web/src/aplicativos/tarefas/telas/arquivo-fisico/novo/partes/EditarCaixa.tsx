@@ -1,11 +1,10 @@
 // Editar a caixa: o tipo, a data, o lugar e as observações (o código, o ano, o departamento e o número são quem ela é e não
 // mudam). Fechar com alguma coisa mudada pergunta antes.
-import { arquivoFisico as af } from '@nads/core';
 import { CampoDataComCalendario, useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
 import type { FormDaCaixa } from '../../useArquivoFisico';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import { Janela } from './pecasDasJanelas';
+import { Janela, nomeNaEtiqueta } from './pecasDasJanelas';
 
 const CAMPOS = ['tipo', 'arquivadaTexto', 'local', 'observacoes'] as const;
 
@@ -28,7 +27,7 @@ export function EditarCaixa({ vm, form: f }: { vm: ArquivoNovo; form: FormDaCaix
     hoje.fecharForm();
   };
   return (
-    <Janela nome="Editar a caixa" baixa titulo="Editar a caixa" sub={f.codigo + ' ' + f.nome + ' · ' + af.subtituloDaCaixa({ numero: f.numero ?? 0, ano: f.ano ?? 0, tipo: aoAbrir.tipo, departamento: f.departamento })} fechar={() => void fechar()}>
+    <Janela nome="Editar a caixa" baixa titulo="Editar a caixa" sub={f.codigo + ' ' + f.nome + ' · ' + nomeNaEtiqueta({ numero: f.numero ?? 0, ano: f.ano ?? 0, tipo: aoAbrir.tipo, departamento: f.departamento })} fechar={() => void fechar()}>
       <form onSubmit={e => { e.preventDefault(); if (!vm.ocupado) void hoje.salvarForm(); }}>
         <div className="af-form-linha">
           <div className="field">

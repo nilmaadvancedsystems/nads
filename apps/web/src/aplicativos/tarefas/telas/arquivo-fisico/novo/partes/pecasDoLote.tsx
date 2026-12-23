@@ -38,11 +38,12 @@ export function FalhasDoLote({ falhas, fechar }: { falhas: readonly string[]; fe
   );
 }
 
-export function MaisLinhas({ faltam, mostrar }: { faltam: number; mostrar: () => void }) {
+/** O resto da lista, 50 por vez. `artigo`: "os" para os envelopes e os retirados. */
+export function MaisLinhas({ faltam, mostrar, artigo = 'as' }: { faltam: number; mostrar: () => void; artigo?: 'as' | 'os' }) {
   if (!faltam) return null;
   return (
     <div className="afn-mais">
-      <button type="button" className="btn btn-outline" onClick={mostrar}>{faltam > 50 ? 'Mostrar mais 50 (faltam ' + faltam + ')' : faltam === 1 ? 'Mostrar a que falta' : 'Mostrar as ' + faltam + ' que faltam'}</button>
+      <button type="button" className="btn btn-outline" onClick={mostrar}>{faltam > 50 ? 'Mostrar mais 50 (faltam ' + faltam + ')' : faltam === 1 ? 'Mostrar ' + artigo[0] + ' que falta' : 'Mostrar ' + artigo + ' ' + faltam + ' que faltam'}</button>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // O que as janelas da caixa e do envelope dividem: a moldura (o ⋯ e o fechar sempre juntos no canto, na linha do nome, também
-// no celular) e o formulário de quem leva.
-import { BotaoFechar, useJanela } from '@nads/ui';
-import { useRef, type ReactNode } from 'react';
+// no celular), o lugar em destaque e o formulário de quem leva.
+import { arquivoFisico as af } from '@nads/core';
+import { BotaoFechar, Icone, useJanela } from '@nads/ui';
+import { useRef, useState, type ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import '../janelas.css';
 
@@ -11,7 +12,7 @@ export function Janela({ nome, titulo, sub, menu, baixa, fechar, children }: {
   titulo: ReactNode;
   sub?: ReactNode;
   menu?: ReactNode;
-  /** da altura do conteúdo */
+  /** a mais estreita (o envelope e o Editar) */
   baixa?: boolean;
   fechar: () => void;
   children: ReactNode;
@@ -33,17 +34,35 @@ export function Janela({ nome, titulo, sub, menu, baixa, fechar, children }: {
   );
 }
 
+/** 'Caixa 001 · 2026 · PJ-F', como na etiqueta; o departamento, só na caixa sem tipo. */
+export const nomeNaEtiqueta = (c: Pick<af.Caixa, 'numero' | 'ano' | 'tipo' | 'departamento'>) => ['Caixa ' + af.codigoDaCaixa(c.numero), c.ano, c.tipo || c.departamento].join(' · ');
+
+/** Onde a caixa está, em destaque. O próprio lugar abre a fileira, com ela apontada; a que saiu do escritório só diz onde ficava. */
+export function LugarDaCaixa({ vm, linha: l }: { vm: ArquivoNovo; linha: af.LinhaDaCaixa }) {
+  const { lugar } = l;
+  return (
+    <div className="afn-onde-texto">
+      {lugar && !af.saiuDoEscritorio(l.caixa)
+        ? <button type="button" className="link-btn afn-onde-local" title="Ver a fileira" onClick={() => vm.verFileira(lugar, false, l.id)}>{l.ondeEsta}<Icone nome="chevronRight" /></button>
+        : <strong className="afn-onde-local">{l.ondeEsta}</strong>}
+      {l.localDeAntes && <div className="fraco">{l.localDeAntes}</div>}
+    </div>
+  );
+}
+
 /** Quem leva (já com o meu nome) e para quê; Enter registra, Esc desiste só da retirada. */
 export function FormDaRetirada({ vm, registrar }: { vm: ArquivoNovo; registrar: () => Promise<void> }) {
   const { hoje } = vm;
   const r = hoje.retirando;
+  // no toque, com o nome já escrito, o foco vai para o Registrar: no campo, o teclado subiria sem precisar
+  const [semTeclado] = useState(() => !!r?.quem.trim() && !!window.matchMedia?.('(pointer: coarse)').matches);
   if (!r) return null;
   return (
-    <form className="afn-retirada" onSubmit={e => { e.preventDefault(); if (r.quem.trim() && !vm.ocupado) void registrar(); }}
+    <form className="afn-retirada" data-sem-foco-inicial={semTeclado || undefined} onSubmit={e => { e.preventDefault(); if (r.quem.trim() && !vm.ocupado) void registrar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); hoje.cancelarRetirada(); } }}>
-      <input type="text" value={r.quem} onChange={e => hoje.mudarRetirada({ quem: e.target.value })} placeholder="Quem leva" aria-label="Quem leva" maxLength={80} autoFocus />
+      <input type="text" value={r.quem} onChange={e => hoje.mudarRetirada({ quem: e.target.value })} placeholder="Quem leva" aria-label="Quem leva" maxLength={80} autoFocus={!semTeclado} />
       <input type="text" value={r.motivo} onChange={e => hoje.mudarRetirada({ motivo: e.target.value })} placeholder="Para quê (opcional)" aria-label="Para quê" maxLength={120} />
-      <button type="submit" className="btn btn-primary" disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
+      <button type="submit" className="btn btn-primary" autoFocus={semTeclado} disabled={!r.quem.trim() || vm.ocupado}>Registrar</button>
       <button type="button" className="btn btn-outline" onClick={hoje.cancelarRetirada}>Cancelar</button>
     </form>
   );

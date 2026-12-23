@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adicionarEnvelopes, AVISO_DAS_ETIQUETAS_AO_DESFAZER, CODIGOS_NA_CELULA, colunasDaLista, FOLHAS_SEM_PERGUNTAR, fraseDoDesfeito, fraseDoMovimento, mesesDosEnvelopes, ondeEstaoHoje, opcoesDeFileira,
-  planoParaDesfazer, rotuloDeImprimirEtiquetas, rotuloDosCodigos, compararLugares, FILTRO_VAZIO, FILEIRA_1_EM_CIMA, fileirasDaPrateleira, fileiraVizinha, folhasDeEtiquetas, haQuantosDias, linhaDaCaixa, linhasDaLista, linhasDoLugar,
+  adicionarEnvelopes, AVISO_DAS_ETIQUETAS_AO_DESFAZER, FOLHAS_SEM_PERGUNTAR, fraseDoDesfeito, fraseDoMovimento, mesesDosEnvelopes, ondeEstaoHoje, opcoesDeFileira,
+  planoParaDesfazer, rotuloDeImprimirEtiquetas, compararLugares, FILTRO_VAZIO, FILEIRA_1_EM_CIMA, fileirasDaPrateleira, fileiraVizinha, folhasDeEtiquetas, haQuantosDias, linhaDaCaixa, linhasDaLista, linhasDoLugar,
   caixasAVista, oQueHaNoLugar, resumoDaLista, type MarcaDaCaixa,
   linhasForaDasPrateleiras, mapaDoArquivo, mesmoLocal, montarCaixa, mudarDeLugar, retirar, rotuloDeCaixas, rotuloDeFolhas, subtituloDaCaixa, type Caixa, type RascunhoDaCaixa,
 } from './index';
@@ -31,7 +31,7 @@ describe('o mapa', () => {
     a = retirar(a, { envelope: 'e1' }, 'Clara', '', CRIADA).caixa;
     const b = retirar(caixa({ ano: 2022, local: 'prateleira 4, fileira 2' }), { envelope: null }, 'Vitor', '', CRIADA).caixa;
     const c = celula([a, b, caixa({ local: 'Prateleira 4 · Fileira 2', ano: 2023, numero: 2 })], 4, 2);
-    expect(c).toMatchObject({ caixas: 3, rotulo: '3 caixas', fora: 3, rotuloDeFora: '3 retirados', anos: [2023, 2022], nome: 'Prateleira 4, Fileira 2: 3 caixas de 2022 e 2023, 3 retirados', rotuloDosAnos: '2023 e 2022', codigos: [565], faixaDeCodigos: '565', tipos: ['PJ-F'], atrasada: false });
+    expect(c).toMatchObject({ caixas: 3, rotulo: '3 caixas', fora: 3, rotuloDeFora: '3 retirados', anos: [2023, 2022], nome: 'Prateleira 4, Fileira 2: 3 caixas de 2022 e 2023, 3 retirados', codigos: [565], atrasada: false });
     expect(celula([a], 4, 2)).toMatchObject({ rotulo: '1 caixa', retiradoCurto: '2 retirados' });
   });
 
@@ -98,10 +98,10 @@ describe('os lugares', () => {
 
 describe('a linha da caixa', () => {
   it('nada de anormal: sem coisa fora e sem aviso', () => {
-    expect(linhaDaCaixa(caixa({ local: 'P4-F2' }, [1, 2, 3, 4]), AGORA)).toMatchObject({ numero: '001', local: 'Prateleira 4 · Fileira 2', lugar: { prateleira: 4, fileira: 2 }, envelopes: '4 · jan–abr', situacao: 'no-lugar', fora: [], podeVoltar: false, aviso: '' });
-    expect(linhaDaCaixa(caixa(), AGORA).envelopes).toBe('nenhum');
+    expect(linhaDaCaixa(caixa({ local: 'P4-F2' }, [1, 2, 3, 4]), AGORA)).toMatchObject({ numero: '001', local: 'Prateleira 4 · Fileira 2', lugar: { prateleira: 4, fileira: 2 }, meses: 'jan–abr', situacao: 'no-lugar', fora: [], podeVoltar: false, aviso: '' });
+    expect(linhaDaCaixa(caixa(), AGORA).meses).toBe('nenhum');
     const anual = adicionarEnvelopes(caixa(), ['2026'], 'Fiscal', 'DEFIS', 'Ana', CRIADA).caixa;
-    expect(linhaDaCaixa(anual, AGORA).envelopes).toBe('1');
+    expect(linhaDaCaixa(anual, AGORA).meses).toBe('1 outro');
   });
 
   it('diz o que está fora, com quem e há quantos dias de calendário', () => {
@@ -168,27 +168,17 @@ const saiuParaRua = (c: Caixa, em: string) => retirar(c, { envelope: null }, 'Cl
 
 describe('o que a célula do mapa diz', () => {
   it('um, dois e três anos', () => {
-    const com = (...anos: number[]) => celula(anos.map((ano, i) => empresa(14, { ano, numero: i + 1 })), 1, 1);
-    expect([com(2026).rotuloDosAnos, com(2025, 2026).rotuloDosAnos, com(2024, 2026, 2022).rotuloDosAnos]).toEqual(['2026', '2026 e 2025', '2022 a 2026']);
-    expect(com(2026).nome).toBe('Prateleira 1, Fileira 1: 1 caixa de 2026');
+    const com = (...anos: number[]) => celula(anos.map((ano, i) => empresa(14, { ano, numero: i + 1 })), 1, 1).nome;
+    expect([com(2026), com(2025, 2026), com(2024, 2026, 2022)]).toEqual(['1 caixa de 2026', '2 caixas de 2025 e 2026', '3 caixas de 2022 a 2026'].map(x => 'Prateleira 1, Fileira 1: ' + x));
   });
 
-  it('os códigos sem repetir, em ordem, até 6, e a faixa', () => {
+  it('os códigos sem repetir, em ordem', () => {
     const c = celula([903, 14, 27, 33, 41, 901, 902, 14].map((codigo, i) => empresa(codigo, { numero: i + 1 })), 1, 1);
-    expect(c).toMatchObject({ codigos: [14, 27, 33, 41, 901, 902, 903], rotuloDosCodigos: '14 27 33 41 901 902 +1', faixaDeCodigos: '14 a 903', caixas: 8 });
-    expect(CODIGOS_NA_CELULA).toBe(6);
-    expect(rotuloDosCodigos(c.codigos, 3)).toBe('14 27 33 +4');
-    expect(rotuloDosCodigos([1001, 1002, 1003, 1004, 1005, 1006])).toBe('1001 1002 1003 1004 1005 1006');
-    expect(rotuloDosCodigos([])).toBe('');
-  });
-
-  it('os tipos presentes, sem repetir, em ordem', () => {
-    const c = celula([empresa(14, { tipo: 'PJ-F' }), empresa(27, { tipo: 'PF-F' }), empresa(33, { tipo: 'PJ-C', departamento: 'Contábil' }), empresa(41, { tipo: 'PJ-F' })], 1, 1);
-    expect(c.tipos).toEqual(['PF-F', 'PJ-C', 'PJ-F']);
+    expect(c).toMatchObject({ codigos: [14, 27, 33, 41, 901, 902, 903], caixas: 8 });
   });
 
   it('a fileira vazia', () => {
-    expect(celula([], 4, 2)).toMatchObject({ rotulo: 'vazia', rotuloDosAnos: '', codigos: [], rotuloDosCodigos: '', faixaDeCodigos: '', tipos: [], atrasada: false, nome: 'Prateleira 4, Fileira 2: vazia' });
+    expect(celula([], 4, 2)).toMatchObject({ rotulo: 'vazia', codigos: [], atrasada: false, nome: 'Prateleira 4, Fileira 2: vazia' });
   });
 
   it('atrasada: retirado há 9 dias sim, há 3 não; sem agora, nunca', () => {
@@ -211,23 +201,18 @@ describe('o que a célula do mapa diz', () => {
 
   it('a caixa entregue não conta no mapa', () => {
     const m = mapaDoArquivo([empresa(14), { ...empresa(27, { ano: 2020 }), devolvidaEm: '2026-01-05' }]);
-    expect(m.linhas[0][0]).toMatchObject({ caixas: 1, codigos: [14], rotuloDosAnos: '2026' });
+    expect(m.linhas[0][0]).toMatchObject({ caixas: 1, codigos: [14], anos: [2026] });
     expect(m.resumoDasPrateleiras[0].caixas).toBe(1);
     expect(m.rotuloDeTodas).toBe('Ver a caixa');
   });
 });
 
 describe('o resumo das prateleiras e os links do mapa', () => {
-  it('junta as fileiras; no empate, o ano mais comum é o mais novo', () => {
+  it('junta as fileiras; no empate, a placa fica sem ano', () => {
     const m = mapaDoArquivo([empresa(14, { ano: 2023 }), empresa(27, { ano: 2023, local: 'P1-F2' }), empresa(33, { ano: 2025, local: 'P1-F3' }), empresa(41, { ano: 2025 }), empresa(14, { ano: 2022, local: 'P2-F1' })]);
-    expect(m.resumoDasPrateleiras[0]).toEqual({ prateleira: 1, caixas: 4, anos: [2025, 2023], rotuloDosAnos: '2025 e 2023', anoMaisComum: 2025, anoDaPlaca: null });
-    expect(m.resumoDasPrateleiras[2]).toEqual({ prateleira: 3, caixas: 0, anos: [], rotuloDosAnos: '', anoMaisComum: null, anoDaPlaca: null });
+    expect(m.resumoDasPrateleiras[0]).toEqual({ prateleira: 1, caixas: 4, anoDaPlaca: null });
+    expect(m.resumoDasPrateleiras[2]).toEqual({ prateleira: 3, caixas: 0, anoDaPlaca: null });
     expect(m.resumoDasPrateleiras.map(r => r.prateleira)).toEqual(m.prateleiras);
-  });
-
-  it('o mais comum ganha do mais novo', () => {
-    const m = mapaDoArquivo([empresa(14, { ano: 2022 }), empresa(27, { ano: 2022 }), empresa(33, { ano: 2026 }), empresa(41, { ano: 2024 })]);
-    expect(m.resumoDasPrateleiras[0]).toMatchObject({ anoMaisComum: 2022, rotuloDosAnos: '2022 a 2026' });
   });
 
   it('o link de todas as caixas conta o que a lista sem filtro mostra', () => {
@@ -269,8 +254,8 @@ describe('onde está e os meses', () => {
     expect(linhaDaCaixa(caixa({}, [1, 2, 3, 8]), AGORA).meses).toBe('jan–mar, ago');
   });
 
-  it('as colunas do ano e da caixa só quando dizem algo', () => {
-    const colunas = (...cs: Caixa[]) => colunasDaLista(cs.map(c => linhaDaCaixa(c, AGORA)));
+  it('o ano e a caixa só quando dizem algo', () => {
+    const colunas = (...cs: Caixa[]) => { const { ano, caixa: numero } = resumoDaLista(cs.map(c => linhaDaCaixa(c, AGORA))).mostrar; return { ano, caixa: numero }; };
     expect(colunas(empresa(14), empresa(27))).toEqual({ ano: false, caixa: false });
     expect(colunas(empresa(14), empresa(27, { ano: 2025 }))).toEqual({ ano: true, caixa: false });
     expect(colunas(empresa(14), empresa(14, { numero: 2 }))).toEqual({ ano: false, caixa: true });

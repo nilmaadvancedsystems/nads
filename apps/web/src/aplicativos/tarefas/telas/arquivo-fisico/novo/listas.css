@@ -1,2 +1,33 @@
-/* Arquivo físico novo: as listas de caixas (a fileira, Todas as caixas e as soltas). O que elas dividem com as outras partes
-   (marcar, abrir pelo nome, os cartões) está no comum.css. */
+/* Arquivo físico novo: as listas de caixas (a fileira, Todas as caixas e as sem prateleira). O que elas dividem com as outras
+   partes (marcar, abrir pelo nome, os cartões) está no comum.css. */
+
+/* o alto: a altura não pula ao começar a selecionar, e a caixinha de todas fica em cima das outras */
+.afn-lista > .dp-lista-topo{min-height:53px;}
+.afn-lista > .dp-lista-topo > .afn-marcar{margin:-8px 0 -8px -16px;}
+.afn-lista .hint{margin:0;}
+
+/* a linha de 38 px: o nome e, logo depois, o que está retirado dela */
+.afn-lista .dp-tabela td:not(.afn-col-marcar){height:38px;padding-top:4px;padding-bottom:4px;}
+.afn-lista .dp-tabela .btn-sm{min-height:28px;padding:3px 10px;font-size:var(--fs-12);}
+/* a regra de cima vence a do comum.css: no toque (tablet, celular deitado), o tamanho do dedo de volta */
+@media (pointer:coarse){.afn-lista .dp-tabela .btn-sm{min-height:40px;}}
+.afn-lista .dp-tabela .dp-cliente{min-width:220px;}
+.afn-lista-nome{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;}
+.afn-lista-nome > .afn-abre{width:auto;}
+.afn-lista-nome > .afn-coisas li{padding:0;}
+.afn-lista-nome > .afn-coisas li + li{margin-top:4px;}
+
+/* a caixa clicada na estante ou na busca */
+.afn-lista tr.afn-apontada td,.afn-lista li.afn-apontada{background:var(--accent-soft);}
+
+/* o Retirar só aparece na linha em que se está; no toque, quem abre é a linha */
+.afn-lista .afn-lista-retirar{opacity:0;}
+.afn-lista tr:hover .afn-lista-retirar,.afn-lista tr:focus-within .afn-lista-retirar{opacity:1;}
+@media (hover:none){.afn-lista .afn-lista-retirar{display:none;}}
+
+/* no celular o nome é o alvo do dedo: o respiro do cartão fica dentro do botão */
+.afn-lista .afn-cartao{padding-top:0;padding-bottom:0;}
+.afn-lista .afn-cartao-corpo{gap:0;}
+.afn-lista .afn-cartao .afn-abre{padding:10px 0;}
+.afn-lista .afn-cartao .afn-coisas{padding-bottom:10px;}
+@media (max-width:640px){.afn-lista > .dp-lista-topo > .afn-marcar{margin-left:-12px;min-height:40px;}}

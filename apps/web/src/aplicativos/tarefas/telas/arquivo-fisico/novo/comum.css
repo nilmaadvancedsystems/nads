@@ -3,7 +3,9 @@
 .afn .fraco{color:var(--ink-muted);}
 .afn-perigo{color:var(--danger);font-weight:600;}
 .afn-retirado{color:var(--warn);font-weight:600;}
-.afn-dica{margin:0 0 8px;}
+
+/* a tabela que não cabe rola dentro do cartão: o botão da direita não some */
+.afn .dp-lista .table-wrap{overflow-x:auto;}
 
 /* abrir pelo nome, marcar e o que está retirado */
 .afn-abre{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;}

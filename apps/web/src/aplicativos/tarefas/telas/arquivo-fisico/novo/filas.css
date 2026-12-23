@@ -1,13 +1,49 @@
-/* Arquivo físico novo: os grupos das três páginas das filas (A arquivar, Retirados, Devolução). */
-.dp-tabela .dp-grupo td.afn-col-marcar{padding:0;}
+/* Arquivo físico novo: as três filas (A arquivar, Retirados, Entrega ao cliente). O grupo é um tbody: entre grupos, o respiro
+   e a linha; dentro dele, nada, nem a faixa cinza alternada das tabelas do nads. */
+.afn .afn-fila.dp-tabela > tbody > tr > td{border-top:0;box-shadow:none;}
+.afn .afn-fila.dp-tabela > tbody + tbody > tr:first-child > td{border-top:1px solid var(--border);}
+.afn .afn-fila.dp-tabela > tbody > tr:first-child > td{padding-top:12px;}
+.afn .afn-fila.dp-tabela > tbody > tr:last-child > td{padding-bottom:12px;}
+/* a mesma folga das outras células, para a caixinha ficar na altura do texto */
+.afn .afn-fila td.afn-col-marcar{padding-top:6px;padding-bottom:6px;}
+.afn .afn-fila .hint{margin-top:0;}
+@media (pointer:fine){.afn .afn-fila .afn-marcar{min-height:28px;}}
 
-/* o cabeçalho do grupo nos cartões do celular */
-.afn-grupo{display:flex;align-items:center;gap:4px;min-height:40px;padding:4px 12px;background:var(--hover-bg);border-top:1px solid var(--border-muted);}
-.afn-grupo h4{margin:0;font-size:var(--fs-13);font-weight:600;overflow-wrap:anywhere;}
-.afn-grupo .afn-marcar{margin-left:-8px;}
-.afn-grupo-devolver{flex-direction:column;align-items:stretch;gap:8px;padding:8px 12px;}
-.afn-devolver-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);font-weight:600;}
-.afn-devolver-topo .fraco{font-weight:400;}
+.afn .afn-fila-nome{margin:0;font-size:var(--fs-16);font-weight:600;overflow-wrap:anywhere;}
+.afn .afn-fila-marcar{color:var(--ink-muted);font-size:var(--fs-13);}
+.afn .afn-fila-empresa{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.afn .afn-fila-empresa-acoes{display:flex;align-items:center;gap:12px;flex:none;}
+.afn .afn-fila-regra{margin-top:12px;}
+
+/* a entrega em preparo: embaixo das caixas da empresa ou, pelas marcadas, no alto da lista */
+.afn .afn-entrega{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;white-space:normal;}
+.afn .afn-entrega .field{margin-bottom:0;}
+.afn .afn-entrega-quem{flex:1 1 200px;max-width:320px;}
+.afn .afn-entrega .data-mask{width:112px;}
+.afn .afn-entrega-acoes{display:flex;flex-wrap:wrap;gap:8px;}
+.afn .afn-entrega-dica{flex:1 0 100%;margin:0;}
+/* vazia, continua na página (o leitor de tela só ouve o que muda numa região que já existia), sem ocupar o vão */
+.afn .afn-entrega-dica:empty{margin-top:-12px;}
+.afn .afn-entrega-no-alto{padding:12px 16px;border-bottom:1px solid var(--border);}
+.afn .afn-fila.dp-tabela > tbody > tr.afn-fila-form > td{padding-left:40px;background:none;}
+.afn .afn-fila tr.afn-fila-form:hover{background:none;}
+
+/* no celular: o nome do grupo em cima e os cartões dele embaixo */
+.afn .afn-fila-grupo{padding:8px 0;}
+.afn .afn-fila-grupo + .afn-fila-grupo{border-top:1px solid var(--border);}
+.afn .afn-fila-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;padding:4px 12px;}
+.afn .afn-fila-grupo .afn-cartoes > li + li{border-top:0;}
+.afn .afn-fila-grupo .afn-cartao{padding-top:6px;padding-bottom:6px;}
+.afn .afn-fila-grupo .hint{margin-top:0;}
+.afn .afn-fila-grupo .afn-entrega{padding:8px 12px;}
 @media (max-width:640px){
-  .afn-grupo .btn{min-height:36px;}
+  .afn .afn-fila-topo .busca-curta{width:100%;}
+  .afn .afn-fila-topo .afn-marcar{margin-left:-12px;min-height:40px;}
+  .afn .afn-fila-topo .afn-marcadas{order:1;width:100%;}
+  .afn .afn-fila-grupo-topo .afn-fila-marcar{min-height:40px;}
+  .afn .dp-lista .afn-entrega-quem{flex-basis:100%;max-width:none;}
+  .afn .dp-lista :is(.afn-fila-topo,.afn-fila-grupo,.afn-entrega) .btn{min-height:40px;}
+  .afn .dp-lista .afn-fila-grupo .afn-acoes .icon-btn{width:40px;height:40px;}
 }
+/* sem o espaço que empurra (o nads o tira até 720 px), o Atualizar vai sozinho para a direita */
+@media (max-width:720px){.afn .afn-fila-atualizar{margin-left:auto;}}

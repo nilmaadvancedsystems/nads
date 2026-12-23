@@ -28,17 +28,6 @@ export function CoisasFora({ vm, fora, soBotao }: { vm: ArquivoNovo; fora: reado
   );
 }
 
-export function MostrarMais({ vm }: { vm: ArquivoNovo }) {
-  if (!vm.faltam) return null;
-  return (
-    <div className="afn-mais">
-      <button type="button" className="btn btn-outline" onClick={vm.mostrarMais}>
-        {vm.faltam > 50 ? 'Mostrar mais 50 (faltam ' + vm.faltam + ')' : vm.faltam === 1 ? 'Mostrar a que falta' : 'Mostrar as ' + vm.faltam + ' que faltam'}
-      </button>
-    </div>
-  );
-}
-
 export const BotaoCadastrar = ({ vm, rotulo = 'Cadastrar' }: { vm: ArquivoNovo; rotulo?: string }) => (
   <button type="button" className="btn btn-primary" onClick={() => vm.abrirCadastro()}><Icone nome="plus" width={16} height={16} />{rotulo}</button>
 );

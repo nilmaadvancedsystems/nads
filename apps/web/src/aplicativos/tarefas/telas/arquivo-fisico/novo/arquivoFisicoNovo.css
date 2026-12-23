@@ -1,12 +1,35 @@
 /* Arquivo físico novo (23/12/2026): a barra e a página. O que as partes dividem está no comum.css; o de cada parte, na folha
    dela. */
 
-/* a barra: o nome da fileira entre o voltar e as setas */
-.afn-lugar{display:flex;align-items:center;gap:8px;}
-.afn-lugar .dp-titulo{margin:0;font-size:var(--fs-16);white-space:nowrap;}
+/* recebem o foco só para o teclado não se perder */
+.afn-barra:focus,.afn-vista:focus{outline:none;}
+
+/* a barra: a busca com o × dentro do campo */
+.afn-barra .busca-curta.afn-busca{width:420px;max-width:100%;}
+.afn-busca > button{position:absolute;right:0;top:0;bottom:0;width:32px;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.afn-busca > button:hover{color:var(--ink);}
+.afn-busca > button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:6px;}
+.afn-busca > button svg{width:16px;height:16px;}
 .afn-barra-acoes{display:flex;align-items:center;gap:8px;}
 @media (max-width:720px){
-  .afn-barra .busca-curta{order:-1;width:100%;}
-  .afn-barra-voltar .busca-curta{order:10;}
+  .afn-barra .busca-curta.afn-busca{order:0;width:100%;}
   .afn-barra-acoes{margin-left:auto;}
+}
+
+/* a estante da prateleira ao lado da fileira aberta */
+.afn-lado{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start;}
+
+/* os avisos em cima da página, com lugar para o fechar */
+.afn-aviso{margin-bottom:12px;}
+.afn .afn-aviso .alert{margin-top:0;padding-right:44px;}
+.afn .afn-aviso .alert-x{position:absolute;}
+.afn-exemplos{margin:16px 0 0;}
+
+/* no celular: a busca e o ⋯ na mesma linha; na fileira, as duas vizinhas e o ⋯ */
+@media (max-width:640px){
+  .afn-barra .busca-curta.afn-busca{flex:1 1 calc(100% - 48px);width:auto;min-width:0;}
+  .afn-busca > button{width:40px;}
+  .afn-barra .afn-busca input[type="text"]{padding-right:40px;}
+  .afn-barra .afn-vizinha{flex:1 1 0;min-width:0;min-height:44px;}
+  .afn .afn-ler{width:100%;min-height:48px;}
 }

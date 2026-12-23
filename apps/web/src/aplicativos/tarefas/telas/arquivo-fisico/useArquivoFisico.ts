@@ -241,8 +241,10 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
 
     // a caixa aberta
     aberta, naoAchada, envelopeEmDestaque,
-    abrir(id: string, envelope?: string) { setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.set('caixa', id); if (envelope) p.set('envelope', envelope); else p.delete('envelope'); }); },
-    fechar() { setRetirando(null); setEscolhido(null); mudarParams(p => { p.delete('caixa'); p.delete('envelope'); }, true); },
+    // o formulário de editar é da caixa em que se clicou: abrir ou fechar outra não o leva junto (23/12/2026: com o voltar do
+    // celular, o da caixa A surgia por cima da B, e o Salvar gravava na A)
+    abrir(id: string, envelope?: string) { fecharForm(); setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.set('caixa', id); if (envelope) p.set('envelope', envelope); else p.delete('envelope'); }); },
+    fechar() { fecharForm(); setRetirando(null); setEscolhido(null); mudarParams(p => { p.delete('caixa'); p.delete('envelope'); }, true); },
     /** a grade da caixa: os 12 meses e os outros envelopes */
     grade: aberta ? af.gradeDaCaixa(aberta) : null,
     /** o escolhido na grade (sem escolha, o envelope do QR) */
@@ -492,7 +494,7 @@ export function useArquivoFisico(pagina: PaginaDoArquivo) {
       if (await fazer(() => repo.mudar(a.caixa.id, atual => af.retirar(atual, { envelope: a.envelope.id }, r.quem, r.motivo, agora(), eu)), 'Retirada do envelope registrada.')) setRetirando(null);
     },
     /** da janela do envelope para a caixa dele (uma no lugar da outra: o voltar não reabre o envelope já resolvido) */
-    abrirCaixaDoLido(caixaId: string, envelopeId: string) { setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.delete('envelope-lido'); p.set('caixa', caixaId); p.set('envelope', envelopeId); }, true); },
+    abrirCaixaDoLido(caixaId: string, envelopeId: string) { fecharForm(); setEscolhido(null); setObsNova(''); setRetirando(null); mudarParams(p => { p.delete('envelope-lido'); p.set('caixa', caixaId); p.set('envelope', envelopeId); }, true); },
 
     // textos prontos
     rotulo: af.rotuloDaCaixa,

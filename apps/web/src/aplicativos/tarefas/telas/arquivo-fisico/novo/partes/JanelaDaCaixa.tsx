@@ -1,76 +1,63 @@
-// A janela da caixa (?caixa=), a que o QR da etiqueta abre no celular: onde ela está, a grade dos 12 meses e, embaixo dela, só o
-// que dá para fazer com o mês tocado. O que se usa pouco fica no ⋯. Editar a caixa abre por cima.
+// A janela da caixa (?caixa=), a que o QR da etiqueta abre no celular: o lugar dela em destaque, a grade dos 12 meses (só o que
+// foge do normal tem texto) e, embaixo, o que dá para fazer com o mês tocado. O que se usa pouco fica no ⋯ e no Histórico.
 import { arquivoFisico as af } from '@nads/core';
 import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { chaveDoMes, useJanelaDaCaixa, type VmDaCaixa } from '../useJanelaDaCaixa';
 import { EditarCaixa } from './EditarCaixa';
-import { Empresa } from './pecas';
-import { FormDaRetirada, Janela } from './pecasDasJanelas';
+import { corDoRetirado, Empresa } from './pecas';
+import { FormDaRetirada, Janela, LugarDaCaixa, nomeNaEtiqueta } from './pecasDasJanelas';
 
 export function JanelaDaCaixa({ vm, caixa }: { vm: ArquivoNovo; caixa: af.Caixa }) {
-  // cada caixa começa do zero (a entrega pela metade e o histórico aberto eram da outra)
+  const { form, editando } = vm.hoje;
+  // cada caixa começa do zero (a entrega pela metade, o histórico aberto e o formulário eram da outra)
   return (
     <>
       <Caixa key={caixa.id} vm={vm} caixa={caixa} />
-      {vm.hoje.form && <EditarCaixa vm={vm} form={vm.hoje.form} />}
+      {form && editando === caixa.id && <EditarCaixa key={'editar ' + caixa.id} vm={vm} form={form} />}
     </>
   );
 }
 
-const TOM: Partial<Record<af.SituacaoDaCaixa, string>> = { 'envelope-fora': 'badge-warn', retirada: 'badge-bad', devolvida: 'badge-neutral', descartada: 'badge-neutral' };
-
 function Caixa({ vm, caixa }: { vm: ArquivoNovo; caixa: af.Caixa }) {
   const da = useJanelaDaCaixa(vm, caixa);
-  const { situacao } = da.linha;
   return (
     <Janela nome={af.rotuloDaCaixa(caixa)} fechar={vm.hoje.fechar} titulo={<Empresa codigo={caixa.codigo} nome={caixa.nome} />}
-      sub={<>{af.subtituloDaCaixa(caixa)}{TOM[situacao] && <> <span className={'badge ' + TOM[situacao]}>{af.ROTULO_DA_SITUACAO[situacao]}</span></>}</>}
+      sub={nomeNaEtiqueta(caixa)}
       menu={<MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn" titulo="Mais ações da caixa" dica="Mais ações da caixa" direita flutuante itens={da.acoes} />}>
       <OndeEsta vm={vm} da={da} caixa={caixa} />
       <Meses vm={vm} da={da} caixa={caixa} />
-      <QuemJaLevou da={da} />
-      <p className="hint afn-rodape">
-        {vm.hoje.dataBr(caixa.arquivadaEm) && 'Arquivada em ' + vm.hoje.dataBr(caixa.arquivadaEm) + ' · '}{da.prazo}
-        {caixa.atualizadaEm && ' · Atualizada por ' + (caixa.atualizadaPor || '—') + ' em ' + vm.hoje.quando(caixa.atualizadaEm)}
-      </p>
+      <Historico vm={vm} da={da} caixa={caixa} />
+      <p className="hint afn-rodape">{da.prazo}</p>
     </Janela>
   );
 }
 
 /** O lugar e o que se faz com a caixa inteira. */
 function OndeEsta({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af.Caixa }) {
-  const { linha, foraACaixa } = da;
-  const lugar = linha.lugar;
+  const { foraACaixa } = da;
   return (
-    <section className="card afn-bloco" aria-label="Onde está">
+    <section className="afn-bloco" aria-label="Onde está">
       <div className="afn-onde">
-        <div className="afn-onde-texto">
-          <strong className="afn-onde-local">{linha.local}</strong>
-          {!da.saiu && (
-            <span className="afn-onde-links">
-              <button type="button" className="link-btn" onClick={() => vm.abrirMover([caixa.id])}>{caixa.local.trim() ? 'Mudar de lugar' : 'Escolher o lugar'}</button>
-              {lugar && <button type="button" className="link-btn" onClick={() => da.verAFileira(lugar)}>Ver a fileira</button>}
-            </span>
-          )}
-        </div>
-        {!da.saiu && (foraACaixa ? (
+        <LugarDaCaixa vm={vm} linha={da.linha} />
+        {!da.saiu && (
           <div className="afn-onde-acao">
-            <span className={foraACaixa.atrasada ? 'afn-perigo' : undefined}>{maiuscula(af.comQuem(foraACaixa.retirada, foraACaixa.dias))}</span>
-            <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.devolver(foraACaixa)}>Devolvida</button>
+            <button type="button" className="btn btn-outline" onClick={() => vm.abrirMover([caixa.id])}>{caixa.local.trim() ? 'Mudar de lugar' : 'Escolher o lugar'}</button>
+            {foraACaixa ? <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.devolver(foraACaixa)}>Devolver a caixa</button>
+              : !da.retirandoACaixa && <button type="button" className="btn btn-outline" onClick={da.retirarACaixa}>Retirar a caixa</button>}
           </div>
-        ) : !da.retirandoACaixa && <button type="button" className="btn btn-outline" onClick={da.retirarACaixa}>Retirar a caixa</button>)}
+        )}
       </div>
-      {foraACaixa?.retirada.motivo && <div className="hint">Para quê: {foraACaixa.retirada.motivo}</div>}
+      {foraACaixa && <div><span className={corDoRetirado(foraACaixa.atrasada)}>{maiuscula(af.comQuem(foraACaixa.retirada, foraACaixa.dias))}</span>{foraACaixa.retirada.motivo && ' · ' + foraACaixa.retirada.motivo}</div>}
       {caixa.observacoes && <p className="afn-obs">{caixa.observacoes}</p>}
       {da.retirandoACaixa && <FormDaRetirada vm={vm} registrar={vm.hoje.confirmarRetirada} />}
       {da.entrega != null && !da.saiu && (
         <form className="afn-retirada" onSubmit={e => { e.preventDefault(); if (!vm.ocupado) void da.entregar(); }}
           onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); da.mudarEntrega(null); } }}>
           <div className="hint afn-linha-toda">Entregar ao cliente. {da.avisoDaEntrega}</div>
-          <input type="text" value={da.entrega} onChange={e => da.mudarEntrega(e.target.value)} placeholder="Quem recebeu a caixa" aria-label="Quem recebeu a caixa" maxLength={80} autoFocus />
-          <button type="submit" className="btn btn-primary" disabled={!da.entrega.trim() || vm.ocupado}>Entregue</button>
+          <input type="text" value={da.entrega} onChange={e => da.mudarEntrega(e.target.value)} placeholder="Quem recebeu" aria-label="Quem recebeu a caixa" maxLength={80} autoFocus />
+          <button type="submit" className="btn btn-primary" disabled={!da.entrega.trim() || vm.ocupado}>Entregar</button>
           <button type="button" className="btn btn-outline" onClick={() => da.mudarEntrega(null)}>Cancelar</button>
         </form>
       )}
@@ -79,8 +66,10 @@ function OndeEsta({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af
 }
 
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** 'Impresso por Clara em 18/11/2026 12:00'; sem o nome, só quando */
+const feitoPor = (oQue: string, quem: string, quando: string) => oQue + (quem ? ' por ' + quem : '') + ' em ' + quando;
 
-const CLASSE_DO_MES: Record<af.SituacaoDoMes, string> = { 'na-caixa': 'tem', falta: 'falta', fora: 'tem fora', impresso: 'impresso' };
+const CLASSE_DO_MES: Record<af.SituacaoDoMes, string> = { 'na-caixa': '', falta: 'falta', fora: 'fora', impresso: 'impresso' };
 
 /** as setas andam na grade: 4 colunas no celular e 6 no computador, como no CSS; o Tab continua na ordem natural */
 function andarNosMeses(e: KeyboardEvent<HTMLElement>, colunas: number) {
@@ -98,7 +87,7 @@ function Meses({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af.Ca
   const { grade, painel } = da;
   const aberto = painel?.tipo === 'envelope' ? painel.envelope.id : painel?.tipo === 'falta' ? chaveDoMes(painel.mes) : painel?.tipo ?? '';
   return (
-    <section className="card afn-bloco" aria-label={'Envelopes de ' + caixa.ano}>
+    <section className="afn-bloco" aria-label={'Envelopes de ' + caixa.ano}>
       <div className="afn-meses-topo">
         <h3>Envelopes de {caixa.ano}</h3>
         {grade.botaoDosQueFaltam && <button type="button" className="link-btn" disabled={vm.ocupado} onClick={() => void da.guardarOsQueFaltam()}>{grade.botaoDosQueFaltam}</button>}
@@ -108,9 +97,9 @@ function Meses({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af.Ca
           const chave = chaveDoMes(m);
           return (
             <button key={m.competencia} type="button" className={'af-mes ' + CLASSE_DO_MES[m.situacao] + (aberto === chave ? ' escolhido' : '')} aria-pressed={aberto === chave}
-              aria-label={m.nome} title={m.envelope?.observacao || undefined} disabled={da.saiu && !m.envelope} onClick={() => hoje.escolher(chave)}>
+              aria-label={m.nomeAcessivel} title={[m.fora && maiuscula(af.comQuem(m.fora.retirada, m.fora.dias)), m.envelope?.observacao].filter(Boolean).join(' · ') || undefined} disabled={da.saiu && !m.envelope} onClick={() => hoje.escolher(chave)}>
               <span className="af-mes-nome">{m.rotulo}</span>
-              <span className="af-mes-info">{m.texto}</span>
+              {m.curto && <span className="af-mes-info">{m.curto}</span>}
             </button>
           );
         })}
@@ -154,7 +143,7 @@ function PainelDeGuardar({ vm, da, caixa, mes }: { vm: ArquivoNovo; da: VmDaCaix
   return (
     <form className="afn-painel-form" onSubmit={e => { e.preventDefault(); if (!vm.ocupado) void hoje.guardar(competencia); }}>
       <strong>{mes ? mes.nome : 'Outro envelope'}</strong>
-      {impresso && <div className="hint">Impresso por {impresso.impressoPor || '—'} em {hoje.quando(impresso.impressoEm)}. Guardar confirma o arquivamento.</div>}
+      {impresso && <div className="hint">{feitoPor('Impresso', impresso.impressoPor, hoje.quando(impresso.impressoEm))}. Guardar confirma o arquivamento.</div>}
       {!mes && (
         <CampoEscolha rotulo="De quando é o envelope" valor={hoje.compNova} onMudar={hoje.setCompNova}
           opcoes={hoje.competenciasDaCaixa.map(c => ({ valor: c, rotulo: c.length === 4 ? 'O ano todo (' + caixa.ano + ')' : af.rotuloDaCompetencia(c) }))} />
@@ -162,7 +151,7 @@ function PainelDeGuardar({ vm, da, caixa, mes }: { vm: ArquivoNovo; da: VmDaCaix
       <input type="text" value={hoje.obsNova} onChange={e => hoje.setObsNova(e.target.value)} placeholder={mes ? 'Observação (opcional)' : 'O que tem nele (DEFIS, notas de entrada…)'} aria-label="Observação do envelope" maxLength={120} />
       <div className="af-painel-acoes">
         <button type="submit" className="btn btn-primary" disabled={vm.ocupado || !competencia}>Guardar o envelope</button>
-        {mes && <button type="button" className="btn btn-outline" disabled={vm.ocupado} title={impresso ? 'Imprimir de novo' : 'Imprime e deixa o envelope em A arquivar'} onClick={() => da.etiquetaDoMes(competencia)}><Icone nome="qrCode" width={14} height={14} />Etiqueta</button>}
+        {mes && <button type="button" className="btn btn-outline" disabled={vm.ocupado || da.gerando} title={impresso ? 'Imprimir de novo' : 'Imprime e deixa o envelope em A arquivar'} onClick={() => da.etiquetaDoMes(competencia)}><Icone nome="qrCode" width={14} height={14} />Etiqueta</button>}
       </div>
     </form>
   );
@@ -174,15 +163,16 @@ function PainelDoEnvelope({ vm, da, envelope: e, fora }: { vm: ArquivoNovo; da: 
   return (
     <>
       <strong>Envelope {af.rotuloDaCompetencia(e.competencia)}</strong>
-      <div className={fora?.atrasada ? 'afn-perigo' : undefined}>
-        {fora ? maiuscula(af.comQuem(fora.retirada, fora.dias)) + (fora.retirada.motivo ? ' · ' + fora.retirada.motivo : '') : da.foraACaixa ? 'Saiu junto com a caixa inteira.' : 'Na caixa.'}
+      <div>
+        {fora ? <><span className={corDoRetirado(fora.atrasada)}>{maiuscula(af.comQuem(fora.retirada, fora.dias))}</span>{fora.retirada.motivo && ' · ' + fora.retirada.motivo}</>
+          : da.foraACaixa ? 'Saiu junto com a caixa inteira.' : da.saiu ? 'Saiu do escritório com a caixa.' : 'Na caixa.'}
       </div>
-      <Observacao vm={vm} envelope={e} travada={!podeMexer} />
+      <Observacao da={da} gravando={vm.ocupado} envelope={e} travada={!podeMexer} />
       {da.retirandoOEnvelope(e.id) ? <FormDaRetirada vm={vm} registrar={hoje.confirmarRetirada} /> : (
         <div className="af-painel-acoes">
-          {podeMexer && fora && <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.devolver(fora)}>Devolvido</button>}
-          {podeMexer && !fora && !da.foraACaixa && <button type="button" className="btn btn-primary" onClick={() => hoje.comecarRetirada(e.id)}>Retirar</button>}
-          <button type="button" className="btn btn-outline" onClick={() => da.etiquetaDoEnvelope(e)}><Icone nome="qrCode" width={14} height={14} />Etiqueta</button>
+          {podeMexer && fora && <button type="button" className="btn btn-primary" disabled={vm.ocupado} onClick={() => void vm.devolver(fora)}>Devolver</button>}
+          {podeMexer && !fora && !da.foraACaixa && <button type="button" className="btn btn-primary" onClick={() => da.retirarOEnvelope(e.id)}>Retirar</button>}
+          <button type="button" className="btn btn-outline" disabled={da.gerando} onClick={() => da.etiquetaDoEnvelope(e)}><Icone nome="qrCode" width={14} height={14} />Etiqueta</button>
           {podeMexer && !fora && !da.foraACaixa && <button type="button" className="link-btn afn-tirar" disabled={vm.ocupado} onClick={() => void hoje.removerEnvelope(e)}>Tirar da caixa</button>}
         </div>
       )}
@@ -191,39 +181,48 @@ function PainelDoEnvelope({ vm, da, envelope: e, fora }: { vm: ArquivoNovo; da: 
   );
 }
 
-/** A observação se escreve no lugar: Enter ou sair do campo salva, Esc desiste. */
-function Observacao({ vm, envelope: e, travada }: { vm: ArquivoNovo; envelope: af.Envelope; travada: boolean }) {
+/** A observação se escreve no lugar: Enter ou sair do campo salva, Esc desiste. Se não gravar, o campo continua aberto com o texto. */
+function Observacao({ da, gravando, envelope: e, travada }: { da: VmDaCaixa; gravando: boolean; envelope: af.Envelope; travada: boolean }) {
   const [texto, setTexto] = useState<string | null>(null);
   if (travada) return e.observacao ? <div>{e.observacao}</div> : null;
   if (texto == null) return <div>{e.observacao && e.observacao + ' '}<button type="button" className="link-btn" onClick={() => setTexto(e.observacao)}>{e.observacao ? 'Mudar a observação' : 'Escrever uma observação'}</button></div>;
-  const salvar = () => { const novo = texto.trim(); setTexto(null); if (novo !== e.observacao) void vm.hoje.mudarObservacao(e.id, novo); };
+  const salvar = async () => {
+    const novo = texto.trim();
+    if (novo === e.observacao || await da.mudarObservacao(e.id, novo)) setTexto(null);
+  };
   // com o preventDefault, o Esc não fecha a janela junto
-  return <input type="text" value={texto} autoFocus maxLength={120} aria-label="Observação do envelope" onChange={ev => setTexto(ev.target.value)} onBlur={salvar}
-    onKeyDown={ev => { if (ev.key === 'Enter') { ev.preventDefault(); salvar(); } if (ev.key === 'Escape') { ev.preventDefault(); setTexto(null); } }} />;
+  return <input type="text" value={texto} autoFocus readOnly={gravando} maxLength={120} aria-label="Observação do envelope" onChange={ev => setTexto(ev.target.value)} onBlur={() => void salvar()}
+    onKeyDown={ev => { if (ev.key === 'Enter') { ev.preventDefault(); void salvar(); } if (ev.key === 'Escape') { ev.preventDefault(); setTexto(null); } }} />;
 }
 
 const RETIRADAS_A_VISTA = 10;
 
-function QuemJaLevou({ da }: { da: VmDaCaixa }) {
+/** Quem já levou, quando foi arquivada e quem mexeu por último: fechado, porque quase nunca se procura. */
+function Historico({ vm, da, caixa }: { vm: ArquivoNovo; da: VmDaCaixa; caixa: af.Caixa }) {
   const [aberto, setAberto] = useState(false);
   const [todas, setTodas] = useState(false);
   const { historico } = da;
-  if (!historico.length) return null;
+  const arquivada = vm.hoje.dataBr(caixa.arquivadaEm);
   return (
-    <section className="card afn-bloco" aria-label="Quem já levou">
-      <button type="button" className="afn-historico" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        Quem já levou <span className="badge badge-neutral">{historico.length}</span><Icone nome={aberto ? 'chevronDown' : 'chevronRight'} width={16} height={16} />
-      </button>
+    <section className="afn-bloco" aria-label="Histórico">
+      <div><button type="button" className="link-btn" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>Histórico<Icone nome={aberto ? 'chevronDown' : 'chevronRight'} /></button></div>
       {aberto && (
-        <ul className="afn-levou">
-          {(todas ? historico : historico.slice(0, RETIRADAS_A_VISTA)).map(h => (
-            <li key={h.chave}>
-              <div><strong>{h.quem || '—'}</strong> · {h.oQue}, {h.periodo}</div>
-              {(h.motivo || h.devolvidaPor) && <div className="hint">{[h.motivo, h.devolvidaPor && 'devolução registrada por ' + h.devolvidaPor].filter(Boolean).join(' · ')}</div>}
-            </li>
-          ))}
-          {!todas && historico.length > RETIRADAS_A_VISTA && <li><button type="button" className="link-btn" onClick={() => setTodas(true)}>Mostrar as {historico.length}</button></li>}
-        </ul>
+        <div className="afn-levou">
+          {historico.length === 0 && <div>Ninguém levou nada desta caixa.</div>}
+          {historico.length > 0 && (
+            <ul aria-label="Quem já levou">
+              {(todas ? historico : historico.slice(0, RETIRADAS_A_VISTA)).map(h => (
+                <li key={h.chave}>
+                  <div><strong>{h.quem || 'Alguém'}</strong> · {h.oQue}, {h.periodo}</div>
+                  {(h.motivo || h.devolvidaPor) && <div className="hint">{[h.motivo, h.devolvidaPor && 'devolução registrada por ' + h.devolvidaPor].filter(Boolean).join(' · ')}</div>}
+                </li>
+              ))}
+              {!todas && historico.length > RETIRADAS_A_VISTA && <li><button type="button" className="link-btn" onClick={() => setTodas(true)}>Mostrar as {historico.length}</button></li>}
+            </ul>
+          )}
+          {arquivada && <div className="hint">Arquivada em {arquivada}</div>}
+          {caixa.atualizadaEm && <div className="hint">{feitoPor('Atualizada', caixa.atualizadaPor, vm.hoje.quando(caixa.atualizadaEm))}</div>}
+        </div>
       )}
     </section>
   );

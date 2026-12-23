@@ -8,7 +8,7 @@ import {
 } from './caixas';
 import { FILEIRAS_PADRAO, PRATELEIRAS_PADRAO, rotuloDoLugar, lerLugar, type Lugar } from './locais';
 import {
-  anosEscritos, compararCaixas, dataBr, diasCorridos, listaEscrita, localEscrito, lugarDaCaixa, mesesDosEnvelopes, nomeDoEnvelope, primeiroNome, resumoDosEnvelopes, simples,
+  anosEscritos, compararCaixas, dataBr, diasCorridos, listaEscrita, localEscrito, lugarDaCaixa, mesesDosEnvelopes, nomeDoEnvelope, primeiroNome, simples,
 } from './textos';
 
 export { mesesDosEnvelopes };
@@ -19,8 +19,6 @@ export const FILEIRA_1_EM_CIMA = true;
 export const ETIQUETAS_POR_FOLHA = 2;
 /** Fora há mais dias que isto, fica em cor de perigo. */
 export const DIAS_PARA_COBRAR = 7;
-/** Quantos códigos de empresa cabem escritos numa célula do mapa; o resto vira '+N'. */
-export const CODIGOS_NA_CELULA = 6;
 /** Até aqui as etiquetas imprimem direto; acima, a tela pergunta antes (é quando o engano custa papel). */
 export const FOLHAS_SEM_PERGUNTAR = 10;
 /** Desfazer não imprime: as etiquetas que saíram ficam com o lugar para onde a caixa tinha ido. */
@@ -58,9 +56,7 @@ export interface LinhaDaCaixa {
   local: string;
   /** null quando não é uma prateleira e fileira */
   lugar: Lugar | null;
-  /** '12 · jan–dez', '3' (sem envelope de mês) ou 'nenhum' */
-  envelopes: string;
-  /** só os meses, os seguidos juntos: 'jan–jun, ago', 'dez/2025, jan–nov', 'jan–dez + 2 outros' ou 'nenhum' */
+  /** os meses dos envelopes, os seguidos juntos: 'jan–jun, ago', 'dez/2025, jan–nov', 'jan–dez + 2 outros' ou 'nenhum' */
   meses: string;
   /** onde ir buscar: o lugar, 'Sem prateleira', 'Com o cliente' ou 'Descartada' (a que saiu não manda ninguém à prateleira) */
   ondeEsta: string;
@@ -115,7 +111,7 @@ function linha(c: Caixa, agora: Date, hoje: string): LinhaDaCaixa {
     localDeAntes: saiuDoEscritorio(c) && c.local.trim() ? (lerLugar(c.local) ? 'Ficava na ' : 'Ficava em ') + escrito : '',
     meses: mesesDosEnvelopes(c),
     id: c.id, caixa: c, numero: codigoDaCaixa(c.numero), local: escrito, lugar: lugarDaCaixa(c.local),
-    envelopes: resumoDosEnvelopes(c), situacao: situacaoDaCaixa(c), fora: coisasFora(c, agora), podeVoltar,
+    situacao: situacaoDaCaixa(c), fora: coisasFora(c, agora), podeVoltar,
     aviso: c.devolvidaEm ? 'Com o cliente desde ' + dataBr(c.devolvidaEm)
       : c.descartadaEm ? 'Descartada em ' + dataBr(c.descartadaEm)
         : podeVoltar ? 'já pode ser entregue ao cliente' : '',
@@ -131,11 +127,6 @@ export function linhasDaLista(caixas: readonly Caixa[], filtro: FiltroDoArquivo,
   return achadas.map(a => linha(a.caixa, agora, hoje));
 }
 
-/** As colunas que só aparecem quando dizem algo: o ano, se há mais de um; a caixa, se alguma não é a 001. */
-export function colunasDaLista(linhas: readonly LinhaDaCaixa[]): { ano: boolean; caixa: boolean } {
-  return { ano: new Set(linhas.map(l => l.caixa.ano)).size > 1, caixa: linhas.some(l => l.caixa.numero !== 1) };
-}
-
 export interface ResumoDaLista {
   /** o que é comum a todas, para o alto da lista: '8 caixas de 2024 · PJ-F · jan–dez'; '' sem linha nenhuma */
   frase: string;
@@ -147,7 +138,8 @@ export interface ResumoDaLista {
 
 /** O comum vai para a frase do alto, e cada linha só escreve o que foge dele. */
 export function resumoDaLista(linhas: readonly LinhaDaCaixa[]): ResumoDaLista {
-  const { ano, caixa } = colunasDaLista(linhas);
+  // o ano, se há mais de um; a caixa, se alguma não é a 001
+  const ano = new Set(linhas.map(l => l.caixa.ano)).size > 1, caixa = linhas.some(l => l.caixa.numero !== 1);
   const tipo = new Set(linhas.map(l => l.caixa.tipo)).size > 1;
   const porMeses = new Map<string, number>();
   for (const l of linhas) porMeses.set(l.meses, (porMeses.get(l.meses) ?? 0) + 1);
@@ -202,16 +194,8 @@ export interface CelulaDoMapa {
   titulo: string;
   /** o aria-label do botão: 'Prateleira 5, Fileira 2: 8 caixas de 2024, 1 retirado' */
   nome: string;
-  /** '2026', '2026 e 2025', '2022 a 2026' (três ou mais) ou '' */
-  rotuloDosAnos: string;
   /** os códigos das empresas da fileira, sem repetir, em ordem */
   codigos: number[];
-  /** '14 27 33 41 62 141 +6' ou '' */
-  rotuloDosCodigos: string;
-  /** '14 a 903', '14' ou '' */
-  faixaDeCodigos: string;
-  /** os tipos presentes ('PJ-F'…), sem repetir, em ordem alfabética */
-  tipos: string[];
   /** há algo retirado há mais de DIAS_PARA_COBRAR dias (só com `agora` em mapaDoArquivo) */
   atrasada: boolean;
   /** uma por caixa, na ordem de desenhar: o menor código primeiro */
@@ -225,12 +209,6 @@ export interface CelulaDoMapa {
 export interface ResumoDaPrateleira {
   prateleira: number;
   caixas: number;
-  /** do mais novo para o mais velho */
-  anos: number[];
-  /** a mesma regra da célula */
-  rotuloDosAnos: string;
-  /** o ano com mais caixas (no empate, o mais novo); null sem caixa */
-  anoMaisComum: number | null;
   /** o ano de mais da metade das caixas, para a placa; sem maioria (a metade exata não é), null */
   anoDaPlaca: number | null;
 }
@@ -252,17 +230,6 @@ export interface MapaDoArquivo {
   rotuloDeTodas: string;
   /** quantas caixas estão no escritório */
   total: number;
-}
-
-/** Os primeiros códigos separados por espaço e o resto contado: '14 27 33 41 62 141 +6'. O celular pode pedir outro limite. */
-export function rotuloDosCodigos(codigos: readonly number[], limite: number = CODIGOS_NA_CELULA): string {
-  const resto = codigos.length - limite;
-  return codigos.slice(0, limite).join(' ') + (resto > 0 ? ' +' + resto : '');
-}
-
-/** Os anos, já do mais novo para o mais velho: um ou dois por extenso; com mais, o intervalo, do menor ao maior. */
-function intervaloDeAnos(anos: readonly number[]): string {
-  return anos.length < 3 ? listaEscrita(anos) : anos[anos.length - 1] + ' a ' + anos[0];
 }
 
 /** Quantas coisas retiradas a dica escreve; o resto vira 'e mais N'. */
@@ -315,7 +282,7 @@ export function caixasAVista(marcas: readonly MarcaDaCaixa[], lugares: number, p
 
 /** O mapa inteiro, numa passada (as caixas que saíram do escritório não contam). Mínimo de 6 × 6. Sem `agora`, nada é `atrasada`. */
 export function mapaDoArquivo(caixas: readonly Caixa[], agora?: Date): MapaDoArquivo {
-  interface Fileira { caixas: CaixaNaFileira[]; anos: Map<number, number>; codigos: Set<number>; tipos: Set<string> }
+  interface Fileira { caixas: CaixaNaFileira[]; anos: Map<number, number>; codigos: Set<number> }
   const porLugar = new Map<string, Fileira>();
   const chave = (prateleira: number, fileira: number) => prateleira + '/' + fileira;
   const foraDasPrateleiras: Caixa[] = [];
@@ -329,11 +296,10 @@ export function mapaDoArquivo(caixas: readonly Caixa[], agora?: Date): MapaDoArq
     fileiras = Math.max(fileiras, l.fileira);
     const k = chave(l.prateleira, l.fileira);
     let x = porLugar.get(k);
-    if (!x) porLugar.set(k, x = { caixas: [], anos: new Map(), codigos: new Set(), tipos: new Set() });
+    if (!x) porLugar.set(k, x = { caixas: [], anos: new Map(), codigos: new Set() });
     x.caixas.push({ caixa: c, levadas: levadas(c).map(f => ({ ...f, atrasada: !!agora && diasCorridos(f.retirada.em, agora) > DIAS_PARA_COBRAR })) });
     x.anos.set(c.ano, (x.anos.get(c.ano) ?? 0) + 1);
     x.codigos.add(c.codigo);
-    if (c.tipo) x.tipos.add(c.tipo);
   }
   const ate = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
   const celula = (prateleira: number, fileira: number, anoDaPlaca: number | null): CelulaDoMapa => {
@@ -351,24 +317,15 @@ export function mapaDoArquivo(caixas: readonly Caixa[], agora?: Date): MapaDoArq
       lugar: { prateleira, fileira }, local: rotuloDoLugar({ prateleira, fileira }), caixas: quantas, rotulo, fora, rotuloDeFora, anos,
       titulo: deQueAnos + (fora ? '\nRetirado: ' + comOResto(retirados, RETIRADOS_NA_DICA, '; ') : ''),
       nome: 'Prateleira ' + prateleira + ', Fileira ' + fileira + ': ' + (deQueAnos || rotulo) + (rotuloDeFora ? ', ' + rotuloDeFora : '') + (atrasada ? HA_MUITOS_DIAS : ''),
-      rotuloDosAnos: intervaloDeAnos(anos), codigos, rotuloDosCodigos: rotuloDosCodigos(codigos),
-      faixaDeCodigos: codigos.length > 1 ? codigos[0] + ' a ' + codigos[codigos.length - 1] : codigos.join(''),
-      tipos: x ? [...x.tipos].sort() : [], atrasada, marcas: naOrdem.map(marcaDaCaixa), outrosAnos: anosForaDaPlaca(anos, anoDaPlaca),
+      codigos, atrasada, marcas: naOrdem.map(marcaDaCaixa), outrosAnos: anosForaDaPlaca(anos, anoDaPlaca),
       retiradoCurto: fora === 1 ? levadasDaqui[0].codigo + ' com ' + primeiroNome(levadasDaqui[0].retirada.quem) : rotuloDeFora,
     };
   };
   const resumo = (prateleira: number): ResumoDaPrateleira => {
     const porAno = new Map<number, number>();
     for (let f = 1; f <= fileiras; f++) for (const [ano, n] of porLugar.get(chave(prateleira, f))?.anos ?? []) porAno.set(ano, (porAno.get(ano) ?? 0) + n);
-    const anos = [...porAno.keys()].sort((a, b) => b - a);
-    let anoMaisComum: number | null = null, maior = 0, quantas = 0;
-    // do mais novo para o mais velho, e só troca quem tiver MAIS: no empate fica o mais novo
-    for (const ano of anos) {
-      const n = porAno.get(ano) ?? 0;
-      quantas += n;
-      if (n > maior) { maior = n; anoMaisComum = ano; }
-    }
-    return { prateleira, caixas: quantas, anos, rotuloDosAnos: intervaloDeAnos(anos), anoMaisComum, anoDaPlaca: maior * 2 > quantas ? anoMaisComum : null };
+    const caixas = [...porAno.values()].reduce((a, b) => a + b, 0);
+    return { prateleira, caixas, anoDaPlaca: [...porAno].find(([, n]) => n * 2 > caixas)?.[0] ?? null };
   };
   const ps = ate(prateleiras);
   // antes das células: elas se comparam com o ano da placa

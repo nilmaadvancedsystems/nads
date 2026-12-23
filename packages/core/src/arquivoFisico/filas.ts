@@ -8,7 +8,7 @@ import {
 } from './caixas';
 import { anoDoEnvelope, codigoDoEnvelope, type EnvelopeImpresso, type RefDoEnvelope } from './envelopeLido';
 import type { Lugar } from './locais';
-import { coisasFora, compararLugares, comQuem, DIAS_PARA_COBRAR, haQuantosDias, linhaDaCaixa, rotuloDeCaixas, type CoisaFora, type LinhaDaCaixa } from './prateleiras';
+import { coisasFora, compararLugares, comQuem, linhaDaCaixa, rotuloDeCaixas, type CoisaFora, type LinhaDaCaixa } from './prateleiras';
 import { caixasPorEmpresa, dataBr, diasCorridos, impressosQueEsperam, listaEscrita, localEscrito, lugarDaCaixa, nomeDoEnvelope, simples } from './textos';
 
 const SAIU = 'A caixa já saiu do escritório.';
@@ -89,13 +89,10 @@ export interface ItemDaFila {
   opcoes: OpcaoDeCaixa[];
   /** a caixa do clique único (só na ação guardar) */
   destino: OpcaoDeCaixa | null;
-  /** a coluna da caixa: 'Caixa 001', 'Caixas 001 e 002' ou '' */
-  caixa: string;
   /** 'A caixa está com Vitor desde 11/12' (a única possível está retirada) ou '' */
   aviso: string;
+  /** há quantos dias foi impresso */
   dias: number;
-  /** 'Clara, há 3 dias' */
-  impressoPor: string;
 }
 
 export interface GrupoDaFila {
@@ -146,15 +143,11 @@ function itemDaFila(x: EnvelopeImpresso, envelope: string, daEmpresa: readonly C
   const ref: RefDoEnvelope = { codigo: x.codigo, departamento: x.departamento, competencia: x.competencia };
   const opcoes = opcoesParaGuardar(daEmpresa, ref);
   const acao: AcaoDaFila = !opcoes.length ? 'criar' : opcoes.length === 1 && opcoes[0].noLugar ? 'guardar' : 'escolher';
-  const dias = diasCorridos(x.impressoEm, agora);
-  const numeros = opcoes.map(o => o.numero).sort();
   return {
-    id: x.id, impresso: x, ref, envelope, acao, opcoes, dias,
+    id: x.id, impresso: x, ref, envelope, acao, opcoes, dias: diasCorridos(x.impressoEm, agora),
     botao: acao === 'guardar' ? 'Guardar na caixa ' + opcoes[0].numero : acao === 'escolher' ? 'Escolher a caixa' : 'Criar a caixa',
     destino: acao === 'guardar' ? opcoes[0] : null,
-    caixa: numeros.length ? (numeros.length === 1 ? 'Caixa ' : 'Caixas ') + listaEscrita(numeros) : '',
     aviso: opcoes.length && !opcoes[0].noLugar ? opcoes[0].aviso : '',
-    impressoPor: [x.impressoPor, haQuantosDias(dias)].filter(Boolean).join(', '),
   };
 }
 
@@ -215,7 +208,7 @@ export interface ItemRetirado extends CoisaFora {
   motivo: string;
 }
 
-export interface GrupoDeRetirados { chave: string; quem: string; /** 'Clara · 3' */ rotulo: string; itens: ItemRetirado[] }
+export interface GrupoDeRetirados { chave: string; quem: string; itens: ItemRetirado[] }
 export interface Retirados { grupos: GrupoDeRetirados[]; total: number; mostrados: number }
 
 /** O que está retirado, por pessoa (o nome sem diferença de maiúscula e acento). O mais antigo primeiro, nos grupos e dentro deles. `texto`: pessoa, código ou nome da empresa. */
@@ -239,10 +232,9 @@ export function retiradosPorPessoa(caixas: readonly Caixa[], texto: string, agor
   for (const x of itens) {
     const chave = simples(x.retirada.quem);
     let g = grupos.get(chave);
-    if (!g) grupos.set(chave, g = { chave, quem: x.retirada.quem.trim() || 'Sem nome', rotulo: '', itens: [] });
+    if (!g) grupos.set(chave, g = { chave, quem: x.retirada.quem.trim() || 'Sem nome', itens: [] });
     g.itens.push(x);
   }
-  for (const g of grupos.values()) g.rotulo = g.quem + ' · ' + g.itens.length;
   return { grupos: [...grupos.values()], total, mostrados: itens.length };
 }
 
@@ -255,7 +247,7 @@ export interface CaixaADevolver extends LinhaDaCaixa {
   impedimento: string;
 }
 
-export interface GrupoDaDevolucao { codigo: number; nome: string; /** '565 COMÉRCIO EXEMPLO LTDA · 3 caixas' */ rotulo: string; caixas: CaixaADevolver[] }
+export interface GrupoDaDevolucao { codigo: number; nome: string; caixas: CaixaADevolver[] }
 
 export interface Devolucao {
   /** por código da empresa; dentro, a mais velha primeiro */
@@ -298,7 +290,7 @@ export function devolucaoPorEmpresa(caixas: readonly Caixa[], agora: Date, texto
   const achadas = [...caixasPorEmpresa(vencidas)].filter(([codigo, dela]) => passaNoFiltro(texto, codigo, [...new Set(dela.map(c => c.nome))]));
   const grupos = achadas.sort((a, b) => a[0] - b[0]).map(([codigo, dela]): GrupoDaDevolucao => ({
     // o nome é o da caixa mais nova: a razão social pode ter mudado
-    codigo, nome: dela[0].nome, rotulo: codigo + ' ' + dela[0].nome + ' · ' + rotuloDeCaixas(dela.length),
+    codigo, nome: dela[0].nome,
     caixas: [...dela].sort(ordemDaEntrega).map(c => ({ ...linhaDaCaixa(c, agora), impedimento: impedimentoDaEntrega(c, agora) })),
   }));
   let proxima: Devolucao['proxima'] = null;
@@ -346,36 +338,6 @@ export function avisoAntesDoPrazo(c: Pick<Caixa, 'ano'>, agora: Date): string {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// o que há para fazer
-// ---------------------------------------------------------------------------------------------------------------------
-
-export interface Pendencia {
-  /** a página que resolve */
-  pagina: 'arquivar' | 'retirados' | 'devolucao';
-  /** '7 envelopes para arquivar', '3 retirados, 1 há mais de 7 dias', '12 caixas para entregar ao cliente' */
-  texto: string;
-  /** há retirado atrasado */
-  perigo: boolean;
-}
-
-/** O que está pendente, uma frase por página e só o que existe. São as contas das próprias filas: o número bate com o da página. */
-export function pendenciasDoArquivo(caixas: readonly Caixa[], impressos: readonly EnvelopeImpresso[], agora: Date): { frases: Pendencia[] } {
-  const frases: Pendencia[] = [];
-  const arquivar = filaParaArquivar(impressos, caixas, '', agora).total;
-  if (arquivar) frases.push({ pagina: 'arquivar', texto: arquivar + (arquivar === 1 ? ' envelope' : ' envelopes') + ' para arquivar', perigo: false });
-  const retirados = retiradosPorPessoa(caixas, '', agora);
-  if (retirados.total) {
-    const atrasados = retirados.grupos.reduce((n, g) => n + g.itens.filter(x => x.atrasada).length, 0);
-    // todos atrasados: uma conta só ('1 retirado há mais de 7 dias')
-    const prazo = !atrasados ? '' : (atrasados === retirados.total ? '' : ', ' + atrasados) + ' há mais de ' + DIAS_PARA_COBRAR + ' dias';
-    frases.push({ pagina: 'retirados', texto: retirados.total + (retirados.total === 1 ? ' retirado' : ' retirados') + prazo, perigo: atrasados > 0 });
-  }
-  const entrega = devolucaoPorEmpresa(caixas, agora).rotulo;
-  if (entrega) frases.push({ pagina: 'devolucao', texto: entrega, perigo: false });
-  return { frases };
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // a janela da caixa: a grade, o histórico e tirar todos
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -388,8 +350,6 @@ export interface MesDaJanela {
   /** 'Jan' */
   rotulo: string;
   situacao: SituacaoDoMes;
-  /** 'na caixa', 'falta', 'com Clara' ou 'impresso' */
-  texto: string;
   /** 'Março de 2026: com Clara há 4 dias' */
   nome: string;
   /** embaixo do nome do mês, só o que foge do normal: '' (na caixa), 'Marina' (só o primeiro nome de quem levou), 'falta' ou 'impresso' */
@@ -426,9 +386,9 @@ export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], 
     const impresso = envelope ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
     const situacao: SituacaoDoMes = f ? 'fora' : envelope ? 'na-caixa' : impresso ? 'impresso' : 'falta';
     const nomeDoMes = NOMES_DOS_MESES[mes - 1];
-    const texto = f ? 'com ' + (f.retirada.quem || 'alguém') : { 'na-caixa': 'na caixa', impresso: 'impresso', falta: 'falta', fora: '' }[situacao];
+    const texto = envelope ? 'na caixa' : impresso ? 'impresso' : 'falta';
     return {
-      competencia, rotulo: nomeDoMes.slice(0, 3), situacao, texto, envelope, impresso, fora: f,
+      competencia, rotulo: nomeDoMes.slice(0, 3), situacao, envelope, impresso, fora: f,
       nome: nomeDoMes + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
       curto: f ? nomeDeQuem(f.retirada).split(/\s+/)[0] : envelope ? '' : texto,
       nomeAcessivel: nomeDoMes + ', ' + (f ? 'com ' + nomeDeQuem(f.retirada) : impresso ? 'impresso, falta arquivar' : texto),

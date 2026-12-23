@@ -124,7 +124,7 @@ describe('a retirada na linha', () => {
   it('com o mês, leva o envelope; quem registrou fica gravado', async () => {
     const { vm } = montar();
     await agir(() => vm().mudarBusca('27 03/2026'));
-    await agir(() => vm().comecarRetirada(vm().respostasMostradas[0]));
+    await agir(() => vm().comecarRetirada(vm().gruposDaResposta[0].linhas[0]));
     expect(vm().retirada).toMatchObject({ rotulo: 'Março', quem: 'Savio' });
     await agir(() => vm().mudarRetirada({ quem: 'Clara' }));
     await agir(() => vm().confirmarRetirada());
@@ -136,7 +136,7 @@ describe('a retirada na linha', () => {
   it('com a opção do menu, vale também na linha que já tem algo retirado; a desligada não', async () => {
     const { vm } = montar();
     await agir(() => vm().mudarBusca('14 2026'));
-    const [linha] = vm().respostasMostradas;
+    const [linha] = vm().gruposDaResposta[0].linhas;
     const opcoes = af.opcoesDeRetirada(linha.caixa!, vm().agora);
     await agir(() => vm().comecarRetirada(linha, opcoes.find(o => o.desligada)));
     expect(vm().retirada).toBeNull();

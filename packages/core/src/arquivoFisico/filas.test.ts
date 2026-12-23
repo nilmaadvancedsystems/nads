@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adicionarEnvelopes, agruparPorCaixa, avisoAntesDoPrazo, caixasDaMesmaEntrega, caixasEscritas, devolucaoPorEmpresa, devolver, filaParaArquivar, gradeDaJanela, guardarEnvelopes, historicoDaCaixa, impedimentoDaEntrega, itensDaFila, montarCaixa, novosImpressos,
-  opcoesDeRetirada, opcoesParaGuardar, pendenciasDoArquivo, problemaParaTirarTodos, proximoDaFila, retiradosPorPessoa, retirar, textoDoPrazo, tirarTodosOsEnvelopes,
+  opcoesDeRetirada, opcoesParaGuardar, problemaParaTirarTodos, proximoDaFila, retiradosPorPessoa, retirar, textoDoPrazo, tirarTodosOsEnvelopes,
   type Caixa, type EnvelopeImpresso, type RascunhoDaCaixa,
 } from './index';
 
@@ -22,12 +22,12 @@ describe('A arquivar', () => {
     const f = fila([impresso(565)], [caixa()]);
     expect(f.grupos).toHaveLength(1);
     expect(f.grupos[0]).toMatchObject({ rotulo: 'Prateleira 1 · Fileira 3', lugar: { prateleira: 1, fileira: 3 } });
-    expect(f.grupos[0].itens[0]).toMatchObject({ id: '565-F-2026-11', envelope: '11/2026', acao: 'guardar', botao: 'Guardar na caixa 001', caixa: 'Caixa 001', aviso: '', dias: 3, impressoPor: 'Clara, há 3 dias', destino: { id: '565-2026-F-001' } });
+    expect(f.grupos[0].itens[0]).toMatchObject({ id: '565-F-2026-11', envelope: '11/2026', acao: 'guardar', botao: 'Guardar na caixa 001', aviso: '', dias: 3, destino: { id: '565-2026-F-001' } });
   });
 
   it('várias caixas: escolhe, com a que está no lugar na frente', () => {
     const i = itensDaFila(fila([impresso(565)], [caixa(), caixa({ numero: 2 }), fora(caixa({ numero: 3 }))]))[0];
-    expect(i).toMatchObject({ acao: 'escolher', botao: 'Escolher a caixa', destino: null, caixa: 'Caixas 001, 002 e 003', aviso: '' });
+    expect(i).toMatchObject({ acao: 'escolher', botao: 'Escolher a caixa', destino: null, aviso: '' });
     expect(i.opcoes.map(o => [o.numero, o.noLugar])).toEqual([['002', true], ['001', true], ['003', false]]);
   });
 
@@ -39,7 +39,7 @@ describe('A arquivar', () => {
   it('nenhuma caixa: criar, no grupo do fim; de outro ano ou que saiu do escritório não serve', () => {
     const f = fila([impresso(62), impresso(565)], [caixa(), caixa({ codigo: 62, ano: 2025 }), { ...caixa({ codigo: 62 }), devolvidaEm: '2026-12-01' }]);
     expect(f.grupos.map(g => g.rotulo)).toEqual(['Prateleira 1 · Fileira 3', 'Sem caixa ainda']);
-    expect(f.grupos[1].itens[0]).toMatchObject({ acao: 'criar', botao: 'Criar a caixa', opcoes: [], caixa: '', destino: null });
+    expect(f.grupos[1].itens[0]).toMatchObject({ acao: 'criar', botao: 'Criar a caixa', opcoes: [], destino: null });
   });
 
   it('na ordem das prateleiras; o lugar escrito à mão depois, e o sem caixa por fim', () => {
@@ -116,7 +116,7 @@ describe('Retirados', () => {
     const b = fora(caixa({ codigo: 62 }), 'Vitor', null, '2026-12-11T15:00:00.000Z');
     const c = fora(caixa({ codigo: 292 }), 'clára ', null, '2026-12-22T15:00:00.000Z');
     const r = retiradosPorPessoa([c, a, b], '', AGORA);
-    expect(r.grupos.map(g => g.rotulo)).toEqual(['Vitor · 1', 'Clara · 2']);
+    expect(r.grupos.map(g => [g.quem, g.itens.length])).toEqual([['Vitor', 1], ['Clara', 2]]);
     expect(r.grupos[1].itens[0]).toMatchObject({ oQue: 'Envelope 03/2025', paraOnde: 'Prateleira 1 · Fileira 3', rotuloDaCaixa: 'Caixa 001 · 2025 · PJ-F', motivo: 'Conferir', dias: 4, atrasada: false, chave: '565-2025-F-001/e1' });
     expect(r.grupos[0].itens[0]).toMatchObject({ oQue: 'Caixa inteira', envelope: null, dias: 12, atrasada: true });
     expect(retiradosPorPessoa([c, a, b], 'clara', AGORA)).toMatchObject({ total: 3, mostrados: 2 });
@@ -135,7 +135,7 @@ describe('Entrega ao cliente', () => {
     const cs = [caixa({ ano: 2022 }), caixa({ ano: 2021 }), fora(caixa({ codigo: 62, ano: 2022 })), caixa({ ano: 2023 }), caixa({ codigo: 62, ano: 2023 }), caixa(), { ...caixa({ ano: 2019 }), devolvidaEm: '2024-01-01' }];
     const d = devolucaoPorEmpresa(cs, AGORA);
     expect(d.total).toBe(3);
-    expect(d.grupos.map(g => g.rotulo)).toEqual(['62 FAZENDA EXEMPLO · 1 caixa', '565 COMÉRCIO EXEMPLO LTDA · 2 caixas']);
+    expect(d.grupos.map(g => [g.codigo, g.nome])).toEqual([[62, 'FAZENDA EXEMPLO'], [565, 'COMÉRCIO EXEMPLO LTDA']]);
     expect(d.grupos[1].caixas.map(c => [c.caixa.ano, c.impedimento])).toEqual([[2021, ''], [2022, '']]);
     expect(d.grupos[0].caixas[0].impedimento).toBe('A caixa está com Vitor.');
     expect(d.proxima).toEqual({ data: '2027-01-01', caixas: 2 });
@@ -216,37 +216,12 @@ describe('Entrega ao cliente', () => {
   });
 });
 
-describe('o que há para fazer', () => {
-  const textos = (cs: Caixa[], xs: EnvelopeImpresso[] = []) => pendenciasDoArquivo(cs, xs, AGORA).frases;
-  const recente = '2026-12-22T15:00:00.000Z';
-  it('uma frase por página, na ordem, com os números das filas', () => {
-    const cs = [fora(fora(alfa({}, [1, 2]), 'Clara', 'e1', recente), 'Clara', 'e2', recente), fora(caixa({ codigo: 27, ano: 2022 })), alfa({ ano: 2021 })];
-    const xs = [impresso(14), impresso(41)];
-    expect(textos(cs, xs)).toEqual([
-      { pagina: 'arquivar', texto: '2 envelopes para arquivar', perigo: false },
-      { pagina: 'retirados', texto: '3 retirados, 1 há mais de 7 dias', perigo: true },
-      { pagina: 'devolucao', texto: '2 caixas para entregar ao cliente', perigo: false },
-    ]);
-    expect([fila(xs, cs).total, retiradosPorPessoa(cs, '', AGORA).total, devolucaoPorEmpresa(cs, AGORA).total]).toEqual([2, 3, 2]);
-  });
-  it('no singular, sem atrasado e com todos atrasados', () => {
-    expect(textos([fora(alfa({ ano: 2022 }), 'Clara', null, recente)], [impresso(14)]).map(f => f.texto)).toEqual(['1 envelope para arquivar', '1 retirado', '1 caixa para entregar ao cliente']);
-    expect(textos([fora(alfa())])).toEqual([{ pagina: 'retirados', texto: '1 retirado há mais de 7 dias', perigo: true }]);
-    // 7 dias certos ainda não é atraso
-    expect(textos([fora(alfa(), 'Clara', null, '2026-12-16T15:00:00.000Z')])).toEqual([{ pagina: 'retirados', texto: '1 retirado', perigo: false }]);
-  });
-  it('nada pendente: nenhuma frase', () => {
-    expect(pendenciasDoArquivo([], [], AGORA)).toEqual({ frases: [] });
-    expect(textos([alfa({}, [11]), { ...fora(alfa({ ano: 2020 })), devolvidaEm: '2026-12-01' }], [impresso(14)])).toEqual([]);
-  });
-});
-
 describe('a janela da caixa', () => {
   it('cada mês diz se está, falta, foi impresso ou está com alguém', () => {
     const c = fora(caixa({}, [1, 2, 3, 4, 5, 6, 7, 8, 9]), 'Clara', 'e3', '2026-12-19T15:00:00.000Z');
     const g = gradeDaJanela(c, [impresso(565), impresso(62, '2026-10')], AGORA);
     expect(g.meses.map(m => m.situacao)).toEqual(['na-caixa', 'na-caixa', 'fora', ...Array(6).fill('na-caixa'), 'falta', 'impresso', 'falta']);
-    expect(g.meses[2]).toMatchObject({ rotulo: 'Mar', texto: 'com Clara', nome: 'Março de 2026: com Clara há 4 dias' });
+    expect(g.meses[2]).toMatchObject({ rotulo: 'Mar', nome: 'Março de 2026: com Clara há 4 dias' });
     expect(g.meses[0].nome).toBe('Janeiro de 2026: na caixa');
     expect(g).toMatchObject({ faltam: ['2026-10', '2026-11'], botaoDosQueFaltam: 'Guardar os 2 que faltam', mesesQueFaltam: 'out, nov' });
     expect(gradeDaJanela(caixa({}, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), [], AGORA).botaoDosQueFaltam).toBe('Guardar o que falta');

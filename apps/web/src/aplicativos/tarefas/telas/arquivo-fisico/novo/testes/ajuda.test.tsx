@@ -9,8 +9,6 @@ import { TituloDoTopo, TrilhaDoTopo } from '../../../../../../comum/topo';
 import { AGORA_DE_TESTE } from '../../../../dados/arquivoFisicoDeTeste';
 import { imprimirRecibo } from '../imprimirRecibo';
 import { AcoesDasMarcadas } from '../partes/AcoesDasMarcadas';
-import { Conferencia } from '../partes/Conferencia';
-import { Estantes } from '../partes/Estantes';
 import { LerQrCode } from '../partes/LerQrCode';
 import { CoisasFora, corDoRetirado } from '../partes/pecas';
 import { MarcarTodas } from '../partes/pecasDoLote';
@@ -177,9 +175,4 @@ it('o recibo da entrega sai com o nome do escritório e as caixas; sem caixa, n�
   imprimirRecibo({ caixas: [caixaGravada('41-2022-F-001')], recebidoPor: 'Sr. Exemplo', entreguePor: 'Savio', data: '2026-11-18' });
   const html = estado.impresso.mock.calls[0][0];
   for (const texto of ['Nilma Contabilidade', 'DELTA AGROPECUARIA LTDA', 'Sr. Exemplo', '18 de novembro de 2026']) expect(html).toContain(texto);
-});
-
-it('os esqueletos não desenham nada', () => {
-  const { container } = montarPeca(vm => <><Estantes vm={vm} quais={[1]} /><Conferencia vm={vm} /></>);
-  expect(container.querySelector('section')?.childElementCount).toBe(0);
 });

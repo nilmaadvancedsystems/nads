@@ -44,7 +44,6 @@ describe('ler o que foi digitado', () => {
 describe('com mês, por envelope', () => {
   it('está na caixa', () => {
     const r = buscar('565 03/2026', [caixa()]);
-    expect(r.dica).toBe('Procurando o envelope de 03/2026');
     expect(r.linhas).toHaveLength(1);
     expect(r.linhas[0]).toMatchObject({ caso: 'envelope-na-caixa', onde: 'Prateleira 1 · Fileira 2', codigo: 565, nome: 'COMÉRCIO EXEMPLO LTDA', rotuloDaCaixa: 'Caixa 001 · 2026 · PJ-F', resposta: '03/2026 na caixa', retirar: { envelope: 'e3' }, fora: [], guardarEm: [], criar: null });
   });
@@ -112,7 +111,6 @@ describe('com mês, por envelope', () => {
 describe('sem mês, por caixa', () => {
   it('as caixas da empresa, inclusive a que voltou para o cliente', () => {
     const r = buscar('565', [{ ...caixa({ ano: 2020 }), devolvidaEm: '2026-02-05' }, caixa(), caixa({ codigo: 62 })]);
-    expect(r.dica).toBe('');
     expect(r.linhas.map(l => [l.caso, l.resposta, l.retirar])).toEqual([['caixa', '12 envelopes, jan–dez', { envelope: null }], ['saiu', 'Com o cliente desde 05/02/2026', null]]);
   });
 
@@ -147,9 +145,12 @@ describe('sem mês, por caixa', () => {
   it('pelo lugar escrito à mão e pelas observações da caixa e dos envelopes', () => {
     const comDefis = adicionarEnvelopes(caixa({ codigo: 62, nome: 'FAZENDA EXEMPLO' }), ['2026'], 'Fiscal', 'DEFIS', 'Ana', CRIADA).caixa;
     const cs = [caixa({ local: 'Sala do Vitor' }), comDefis, caixa({ codigo: 700, nome: 'POSTO 2000 LTDA', observacoes: 'Fiscalização' })];
-    expect(uma('sala do vitor', cs).codigo).toBe(565);
-    expect(uma('fiscalizacao', cs).codigo).toBe(700);
-    expect(uma('defis', cs)).toMatchObject({ codigo: 62, resposta: '13 envelopes, jan–dez. 2026 (ano todo) (DEFIS)' });
+    // o lugar já está escrito na linha; a observação não está, e a linha diz qual foi
+    expect(uma('sala do vitor', cs)).toMatchObject({ codigo: 565, achadaPor: '' });
+    expect(uma('fiscalizacao', cs)).toMatchObject({ codigo: 700, achadaPor: 'Fiscalização' });
+    expect(uma('defis', cs)).toMatchObject({ codigo: 62, resposta: '13 envelopes, jan–dez', achadaPor: '2026 (ano todo) (DEFIS)' });
+    expect(uma('fiscalizacao 03/2026', cs)).toMatchObject({ resposta: '03/2026 na caixa', achadaPor: 'Fiscalização' });
+    expect(uma('565', cs).achadaPor).toBe('');
   });
 
   it('nada achado, e o campo vazio', () => {
@@ -255,7 +256,7 @@ describe('o nome parcial e as empresas sem caixa', () => {
     for (const t of ['33', '33 gama', 'Gama Transportes Ltda']) {
       const r = naCasa(t, [alfa()]);
       expect(r.linhas).toHaveLength(1);
-      expect(r.linhas[0]).toMatchObject({ caso: 'sem-caixa', empresa: '33 GAMA TRANSPORTES LTDA', onde: '', oQueTem: 'Não há caixa para 33.' });
+      expect(r.linhas[0]).toMatchObject({ caso: 'sem-caixa', empresa: '33 GAMA TRANSPORTES LTDA', onde: '', resposta: 'Não há caixa para 33.' });
       expect(r.semCaixa).toEqual(NENHUMA);
     }
   });
@@ -280,7 +281,7 @@ describe('o departamento', () => {
     for (const t of ['14 pessoal', '14 DP', 'alfa pessoal']) expect(chaves(t)).toEqual(['14-2026-P-001', '14-2025-P-001']);
     expect(chaves('alfa dp 2025')).toEqual(['14-2025-P-001']);
     expect(naCasa('14 pessoal 03/2026', cs).linhas.map(l => l.resposta)).toEqual(['A caixa de 2026 existe, mas 03/2026 não está nela']);
-    expect(naCasa('14 fiscal 03/2026', cs).linhas.map(l => l.oQueTem)).toEqual(['Caixa 001 · 2026 · PJ-F · 03/2026 na caixa']);
+    expect(naCasa('14 fiscal 03/2026', cs).linhas.map(l => l.rotuloDaCaixa)).toEqual(['Caixa 001 · 2026 · PJ-F']);
   });
 
   it('sem caixa do departamento, diz de quais há', () => {
@@ -337,13 +338,13 @@ describe('a prateleira inteira e o ano', () => {
   });
 });
 
-describe('os textos das três colunas', () => {
+describe('os textos da linha', () => {
   it('no lugar, sem prateleira, com o cliente e descartada', () => {
-    const textos = (c: Caixa) => { const l = naCasa('14', [c]).linhas[0]; return [l.onde, l.empresa, l.oQueTem]; };
-    expect(textos(alfa({ local: 'P5-F2' }))).toEqual(['Prateleira 5 · Fileira 2', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2026 · PJ-F · 12 envelopes, jan–dez']);
+    const textos = (c: Caixa) => { const l = naCasa('14', [c]).linhas[0]; return [l.onde, l.empresa, l.rotuloDaCaixa, l.resposta]; };
+    expect(textos(alfa({ local: 'P5-F2' }))).toEqual(['Prateleira 5 · Fileira 2', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2026 · PJ-F', '12 envelopes, jan–dez']);
     expect(textos(alfa({ local: '' }))[0]).toBe('Sem prateleira');
-    expect(textos({ ...alfa({ ano: 2020 }), devolvidaEm: '2026-02-05' })).toEqual(['Com o cliente', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2020 · PJ-F · Com o cliente desde 05/02/2026']);
-    expect(textos({ ...alfa({ ano: 2020 }), descartadaEm: '2026-02-05' })).toEqual(['Descartada', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2020 · PJ-F · Descartada em 05/02/2026']);
+    expect(textos({ ...alfa({ ano: 2020 }), devolvidaEm: '2026-02-05' })).toEqual(['Com o cliente', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2020 · PJ-F', 'Com o cliente desde 05/02/2026']);
+    expect(textos({ ...alfa({ ano: 2020 }), descartadaEm: '2026-02-05' })).toEqual(['Descartada', '14 ALFA COMERCIO LTDA', 'Caixa 001 · 2020 · PJ-F', 'Descartada em 05/02/2026']);
   });
 
   it('a caixa que falta receber o envelope também diz Sem prateleira; as duas palavras acham', () => {
@@ -355,7 +356,7 @@ describe('os textos das três colunas', () => {
 
   it('a dica do campo e o texto vazio', () => {
     expect(DICA_DA_BUSCA).toBe('Empresa e mês, como 565 03/2026');
-    expect(naCasa('  ', [alfa()])).toEqual({ pedido: { tipo: 'vazio' }, dica: '', linhas: [], vazio: '', comecamCom: [], semCaixa: NENHUMA, tambem: null });
+    expect(naCasa('  ', [alfa()])).toEqual({ pedido: { tipo: 'vazio' }, linhas: [], vazio: '', comecamCom: [], semCaixa: NENHUMA, tambem: null });
   });
 });
 

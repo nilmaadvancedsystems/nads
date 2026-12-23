@@ -130,8 +130,7 @@ export interface ArquivoNovo {
   /** o Enter: quando o que foi escrito é um lugar, abre a fileira */
   enterNaBusca(): void;
   resposta: af.RespostaDaBusca | null;
-  respostasMostradas: readonly af.LinhaDaBusca[];
-  /** as respostas mostradas, por empresa */
+  /** as respostas (50 por vez), por empresa */
   gruposDaResposta: readonly af.GrupoDaResposta[];
   /** as caixas e as fileiras que a resposta aponta na estante; null fora da busca ou quando não aponta nada */
   acesas: af.OndeAcende | null;
@@ -196,7 +195,6 @@ export interface ArquivoNovo {
   abrirCadastro(o?: { lugar?: af.Lugar | null; empresa?: EmpresaDoCadastro | null }): void;
   /** sem `ids`, as marcadas */
   abrirMover(ids?: readonly string[]): void;
-  abrirEtiquetas(ids?: readonly string[]): void;
   abrirPlacas(): void;
 
   // ----- a câmera: a camada de baixo. A caixa, o envelope e as janelas abrem por cima dela, e fechar volta a ela
@@ -537,7 +535,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
       const { pedido } = resposta && textoCalmo === buscado ? resposta : af.responderBusca(buscado, indice, new Date());
       if (pedido.tipo === 'lugar') verFileira(pedido.lugar);
     },
-    resposta, respostasMostradas, gruposDaResposta, acesas,
+    resposta, gruposDaResposta, acesas,
     retirada,
     comecarRetirada(l, opcao) {
       const alvo = opcao?.alvo ?? l.retirar;
@@ -599,7 +597,6 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
     fecharJanela() { setGuardada(null); },
     abrirCadastro(o) { setGuardada({ tipo: 'cadastrar', lugar: o?.lugar === undefined ? naFileira : o.lugar, empresa: o?.empresa ?? null }); },
     abrirMover(quais) { setGuardada({ tipo: 'mover', ids: quais ?? marcadas.map(c => c.id) }); },
-    abrirEtiquetas,
     abrirPlacas() { setGuardada({ tipo: 'placas' }); },
 
     cameraAberta,

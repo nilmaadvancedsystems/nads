@@ -19,12 +19,22 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
   const janela = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const feito = useRef<HTMLDivElement>(null);
+  const envelopes = useRef<HTMLFieldSetElement>(null);
+  const gravava = useRef(false);
+  const { prateleira, fileira } = c.cabecalho;
   useJanela(janela, () => void c.fechar());
   // terminou de gravar: o botão usado sumiu, e o foco vai para o que vem depois
   useEffect(() => { if (c.terminou) feito.current?.focus({ preventScroll: true }); }, [c.terminou]);
+  // sobrou o que não gravou: o cursor volta ao campo (o botão fica desligado durante a gravação)
+  useEffect(() => {
+    if (gravava.current && !c.gravando && !c.terminou) campo.current?.focus({ preventScroll: true });
+    gravava.current = c.gravando;
+  }, [c.gravando, c.terminou]);
+  useEffect(() => { if (c.mudandoEnvelopes) envelopes.current?.querySelector('button')?.focus(); }, [c.mudandoEnvelopes]);
   return (
-    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) void c.fechar(); }}>
-      <div ref={janela} className="pessoal-janela usuario-janela afn-lote" role="dialog" aria-modal="true" aria-label="Cadastrar caixas">
+    <div className="modal-overlay pessoal-fundo afn-lote-fundo" onMouseDown={e => { if (e.target === e.currentTarget) void c.fechar(); }}>
+      <div ref={janela} className="pessoal-janela usuario-janela afn-lote" role="dialog" aria-modal="true" aria-label="Cadastrar caixas"
+        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void c.gravar(); } }}>
         <section className="pessoal-conteudo">
           <header className="pessoal-topo"><h2>Cadastrar caixas</h2><BotaoFechar onClick={() => void c.fechar()} /></header>
           <div className="pessoal-rola">
@@ -39,16 +49,25 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
                 <span className="field-rotulo">Departamento</span>
                 <CampoEscolha rotulo="Departamento" valor={c.cabecalho.departamento} onMudar={c.mudarDepartamento} opcoes={af.DEPARTAMENTOS} />
               </div>
-              <div className="field">
-                <label htmlFor="afn-lote-data">Data do arquivamento</label>
-                <CampoDataComCalendario id="afn-lote-data" rotulo="Data do arquivamento" valor={c.dataTexto} onMudar={c.mudarData} />
-              </div>
-              <div className="field">
-                <span className="field-rotulo">Envelopes</span>
-                <CampoEscolha rotulo="Envelopes" valor={c.cabecalho.envelopes} onMudar={c.mudarEnvelopes} opcoes={ENVELOPES} />
-              </div>
             </fieldset>
+            <p className="hint afn-lote-no-lugar" role="status">{prateleira != null && fileira != null ? af.oQueHaNoLugar(vm.mapa, { prateleira, fileira }) : ''}</p>
             <CampoDasEmpresas c={c} campo={campo} />
+            {c.mudandoEnvelopes ? (
+              <fieldset className="afn-lote-campos afn-lote-envelopes" ref={envelopes} disabled={c.gravando}>
+                <legend className="sr-only">Envelopes e data</legend>
+                <div className="field">
+                  <span className="field-rotulo">Envelopes</span>
+                  <CampoEscolha rotulo="Envelopes" valor={c.cabecalho.envelopes} onMudar={c.mudarEnvelopes} opcoes={ENVELOPES} />
+                </div>
+                <div className="field">
+                  <label htmlFor="afn-lote-data">Data do arquivamento</label>
+                  <CampoDataComCalendario id="afn-lote-data" rotulo="Data do arquivamento" valor={c.dataTexto} onMudar={c.mudarData} />
+                </div>
+              </fieldset>
+            ) : (
+              <p className="afn-lote-frase">{c.fraseDoQueVai} <button type="button" className="link-btn" aria-label="Mudar os envelopes e a data" disabled={c.gravando} onClick={c.mudarOsEnvelopes}>Mudar</button></p>
+            )}
+            {c.podeCopiar && <CopiarDoAnoPassado c={c} aoCopiar={() => campo.current?.focus()} />}
             {c.linhas.length > 0 && <ul className="afn-lote-linhas" aria-label="As caixas da lista">{c.linhas.map(l => <Linha key={l.chave} c={c} l={l} aoRemover={() => campo.current?.focus()} />)}</ul>}
           </div>
           <Andamento vm={vm} />
@@ -57,7 +76,7 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
               <>
                 <span className="hint" role="status">{c.aviso}</span>
                 <span className="tarefas-barra-espaco" />
-                <button type="button" className="btn btn-primary" disabled={!c.podeGravar} onClick={() => void c.gravar()}>{c.lote.botao}</button>
+                <button type="button" className="btn btn-primary" title="Ctrl+Enter" aria-keyshortcuts="Control+Enter" disabled={!c.podeGravar} onClick={() => void c.gravar()}>{c.lote.botao}</button>
               </>
             )}
           </footer>
@@ -69,6 +88,8 @@ export function CadastrarCaixas({ vm, lugar, empresa }: { vm: ArquivoNovo; lugar
 
 function CampoDasEmpresas({ c, campo }: { c: Cadastro; campo: RefObject<HTMLInputElement | null> }) {
   const aberta = c.sugestoes.length > 0;
+  // pelas setas, a marcada fica à vista
+  useEffect(() => { if (c.escolhida >= 0) document.getElementById('afn-lote-s' + c.escolhida)?.scrollIntoView?.({ block: 'nearest' }); }, [c.escolhida]);
   return (
     <div className="field afn-lote-campo">
       <label htmlFor="afn-lote-empresa">Empresas</label>
@@ -78,7 +99,7 @@ function CampoDasEmpresas({ c, campo }: { c: Cadastro; campo: RefObject<HTMLInpu
         onChange={e => c.mudarTexto(e.target.value)} onBlur={c.fecharSugestoes}
         onPaste={e => { if (c.colar(e.clipboardData.getData('text'))) e.preventDefault(); }}
         onKeyDown={e => {
-          if (e.key === 'Enter') { e.preventDefault(); c.enter(); }
+          if (e.key === 'Enter') { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); c.enter(); } }
           else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && aberta) { e.preventDefault(); c.andarNasSugestoes(e.key === 'ArrowDown' ? 1 : -1); }
           else if (e.key === 'Escape' && aberta) { e.preventDefault(); c.fecharSugestoes(); }
         }} />
@@ -94,6 +115,25 @@ function CampoDasEmpresas({ c, campo }: { c: Cadastro; campo: RefObject<HTMLInpu
       )}
       <div id="afn-lote-dica" className="hint">Dá para colar vários códigos. Para outro ano, escreva junto: 565 2022.</div>
       <div role="status">{c.avisos.map(a => <p key={a} className="afn-perigo afn-lote-aviso">{a}</p>)}</div>
+    </div>
+  );
+}
+
+function CopiarDoAnoPassado({ c, aoCopiar }: { c: Cadastro; aoCopiar: () => void }) {
+  const x = c.copia;
+  return (
+    <div className="afn-lote-copiar">
+      <button type="button" className="link-btn" aria-expanded={!!x} disabled={c.gravando} onClick={c.abrirCopia}>Copiar as empresas do ano passado</button>
+      {x && (
+        <>
+          <div className="afn-lote-copia">
+            <span>Caixas de {x.ano} em</span>
+            <CampoEscolha rotulo="De qual fileira" valor={x.escolhido} onMudar={c.copiarDeOnde} opcoes={x.lugares.map(l => l.rotulo)} />
+            <button type="button" className="btn btn-outline" disabled={c.gravando || !x.codigos.length} onClick={() => { c.copiar(); aoCopiar(); }}>{x.rotuloDoBotao}</button>
+          </div>
+          <div className="hint" role="status">{x.aviso}</div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,57 +1,102 @@
 // A linha de cima da página das prateleiras: a busca (sempre no mesmo lugar, para não perder o cursor quando a tela muda), o
-// que é próprio de cada vista e o menu do que se usa pouco.
+// botão principal e o menu do que se usa pouco. O nome da fileira e a volta ficam no topo da casca (ArquivoFisicoNovo.tsx).
 import { arquivoFisico as af } from '@nads/core';
 import { BotaoIcone, Icone, MenuSuspenso, type ItemMenu } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import { MenuDeFiltro, MenuDeFiltroVarios } from '../../../dp/MenuDeFiltro';
 import { imprimirEtiquetasDosLugares } from '../imprimirFileiras';
 import type { ArquivoNovo } from '../useArquivoNovo';
+import { useImpressao } from '../useImpressao';
 import { BotaoCadastrar } from './pecas';
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const SITUACOES = [{ valor: 'no-lugar', rotulo: 'No lugar' }, { valor: 'envelope-fora', rotulo: 'Envelope fora' }, { valor: 'retirada', rotulo: 'Retirada' }, { valor: 'devolvida', rotulo: 'Com o cliente' }, { valor: 'todas', rotulo: 'Todas' }];
+const SITUACOES = [{ valor: 'no-lugar', rotulo: 'No lugar' }, { valor: 'envelope-fora', rotulo: 'Envelope retirado' }, { valor: 'retirada', rotulo: 'Caixa retirada' }, { valor: 'devolvida', rotulo: 'Com o cliente' }, { valor: 'todas', rotulo: 'Todas' }];
+
+/** A estante da fileira aberta aparece ao lado da lista? (a prateleira escrita no endereço pode não existir na sala) */
+export const temEstanteAoLado = (vm: ArquivoNovo): boolean => vm.cabeEstanteAoLado && !!vm.lugar && vm.mapa.prateleiras.includes(vm.lugar.prateleira);
 
 export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
-  const { vista, lugar, anterior, proxima } = vm;
+  const { vista, lugar, estreita } = vm;
   const naLista = vista === 'lista';
-  const voltavel = vista === 'fileira' || naLista || vista === 'soltas';
-  const voltar = useRef<HTMLButtonElement>(null);
-  // o botão tocado sumiu com a vista de antes: o foco do teclado vai para o Voltar (quem está digitando não perde o cursor)
+  const foraDaSala = !!lugar || naLista || vista === 'soltas';
+  const local = lugar ? af.rotuloDoLugar(lugar) : '';
+  const barra = useRef<HTMLDivElement>(null);
+  // o que a pessoa tocou sumiu com a vista de antes (ou, no celular, na ponta da sala): o teclado continua daqui, e não do começo do site
   useEffect(() => {
-    if (voltavel && (!document.activeElement || document.activeElement === document.body)) voltar.current?.focus({ preventScroll: true });
-  }, [voltavel, vista]);
+    if (foraDaSala && (!document.activeElement || document.activeElement === document.body)) barra.current?.focus({ preventScroll: true });
+  }, [foraDaSala, vista, local]);
+
+  // no celular a fileira não tem o botão (é uma linha só), e com a câmera o lugar principal é do Ler QR code: ele vai para o ⋯
+  const cadastrarNaBarra = !estreita || (!lugar && !vm.temCamera);
+  const cadastrar = cadastrarNaBarra && <BotaoCadastrar vm={vm} rotulo={rotuloDeCadastrar(vm)} />;
+  const mais = <MaisOpcoes vm={vm} comCadastrar={!cadastrarNaBarra} />;
   return (
-    <div className={'tarefas-barra-topo dp-filtros-linha afn-barra' + (voltavel ? ' afn-barra-voltar' : '')}>
-      {voltavel && <button ref={voltar} type="button" className="btn btn-outline" onClick={vm.verPrateleiras}><Icone nome="chevronLeft" width={16} height={16} />Prateleiras</button>}
-      {lugar && (
-        <div className="afn-lugar">
-          <h3 className="dp-titulo" aria-live="polite">{af.rotuloDoLugar(lugar)}</h3>
-          <BotaoIcone icone="chevronLeft" titulo={anterior ? 'Fileira anterior: ' + af.rotuloDoLugar(anterior) : 'Não há fileira anterior'} disabled={!anterior} onClick={() => { if (anterior) vm.verFileira(anterior, true); }} />
-          <BotaoIcone icone="chevronRight" titulo={proxima ? 'Próxima fileira: ' + af.rotuloDoLugar(proxima) : 'Não há próxima fileira'} disabled={!proxima} onClick={() => { if (proxima) vm.verFileira(proxima, true); }} />
-        </div>
+    <div ref={barra} tabIndex={-1} className="tarefas-barra-topo dp-filtros-linha afn-barra">
+      {estreita && lugar ? (
+        <>
+          <Vizinha vm={vm} para={vm.anterior} />
+          <Vizinha vm={vm} para={vm.proxima} depois />
+          {mais}
+        </>
+      ) : (
+        <>
+          <Busca key="busca" vm={vm} />
+          {estreita && mais}
+          {lugar && !temEstanteAoLado(vm) && <Setas vm={vm} />}
+          {naLista && <Filtros vm={vm} />}
+          {estreita ? cadastrar : <><span className="tarefas-barra-espaco" /><div className="afn-barra-acoes">{cadastrar}{mais}</div></>}
+        </>
       )}
-      <label className="busca-curta dp-busca-larga">
-        <Icone nome="search" />
-        <input type="text" value={vm.textoDaBusca} onChange={e => vm.mudarBusca(e.target.value)} autoComplete="off" enterKeyHint="search"
-          placeholder={naLista ? 'Código, nome, local ou observação' : 'Código ou nome, 565 03/2026, P4-F2'} aria-label={naLista ? 'Filtrar as caixas por texto' : 'Buscar uma empresa, um envelope ou um lugar'}
-          onKeyDown={e => {
-            if (e.key === 'Enter') vm.enterNaBusca();
-            if (e.key === 'Escape' && vm.textoDaBusca) { e.preventDefault(); vm.mudarBusca(''); }
-          }} />
-      </label>
-      {vista === 'busca' && <button type="button" className="btn btn-ghost dp-limpar" onClick={() => vm.mudarBusca('')}>Limpar</button>}
-      {naLista && <Filtros vm={vm} />}
-      <span className="tarefas-barra-espaco" />
-      <div className="afn-barra-acoes">
-        {!voltavel && <BotaoCadastrar vm={vm} />}
-        <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn" titulo="Mais opções do arquivo" dica="Mais opções do arquivo" direita itens={itensDoMenu(vm)} />
-      </div>
+      <span className="sr-only" role="status">{local}</span>
     </div>
+  );
+}
+
+const rotuloDeCadastrar = (vm: ArquivoNovo) => (vm.lugar ? 'Cadastrar aqui' : 'Cadastrar');
+
+function Busca({ vm }: { vm: ArquivoNovo }) {
+  const campo = useRef<HTMLInputElement>(null);
+  const naLista = vm.vista === 'lista';
+  const limpar = () => { vm.mudarBusca(''); campo.current?.focus(); };
+  return (
+    <label className="busca-curta afn-busca">
+      <Icone nome="search" />
+      <input ref={campo} type="text" value={vm.textoDaBusca} onChange={e => vm.mudarBusca(e.target.value)} autoComplete="off" enterKeyHint="search" autoFocus={vm.focarNaBusca}
+        placeholder={naLista ? 'Código, nome, local ou observação' : af.DICA_DA_BUSCA} aria-label={naLista ? 'Filtrar as caixas por texto' : 'Buscar uma empresa, um envelope ou um lugar'}
+        onKeyDown={e => {
+          if (e.key === 'Enter') vm.enterNaBusca();
+          if (e.key === 'Escape' && vm.textoDaBusca) { e.preventDefault(); vm.mudarBusca(''); }
+        }} />
+      {vm.textoDaBusca && <button type="button" title="Limpar a busca" aria-label="Limpar a busca" onClick={limpar}><Icone nome="x" /></button>}
+    </label>
+  );
+}
+
+function Setas({ vm }: { vm: ArquivoNovo }) {
+  const { anterior, proxima } = vm;
+  return (
+    <>
+      <BotaoIcone icone="chevronLeft" titulo={anterior ? 'Fileira anterior: ' + af.rotuloDoLugar(anterior) : 'Não há fileira anterior'} disabled={!anterior} onClick={() => { if (anterior) vm.verFileira(anterior, true); }} />
+      <BotaoIcone icone="chevronRight" titulo={proxima ? 'Próxima fileira: ' + af.rotuloDoLugar(proxima) : 'Não há próxima fileira'} disabled={!proxima} onClick={() => { if (proxima) vm.verFileira(proxima, true); }} />
+    </>
+  );
+}
+
+/** (celular) a fileira do lado, com o nome escrito; na ponta da sala fica o espaço, para o outro botão não sair do lugar. */
+function Vizinha({ vm, para, depois }: { vm: ArquivoNovo; para: af.Lugar | null; depois?: boolean }) {
+  if (!para) return <span className="afn-vizinha" />;
+  const rotulo = para.prateleira === vm.lugar?.prateleira ? 'Fileira ' + para.fileira : 'Prateleira ' + para.prateleira;
+  return (
+    <button type="button" className="btn btn-outline afn-vizinha" aria-label={(depois ? 'Próxima fileira: ' : 'Fileira anterior: ') + af.rotuloDoLugar(para)} onClick={() => vm.verFileira(para, true)}>
+      {!depois && <Icone nome="chevronLeft" />}{rotulo}{depois && <Icone nome="chevronRight" />}
+    </button>
   );
 }
 
 function Filtros({ vm }: { vm: ArquivoNovo }) {
   const f = vm.filtro;
+  // o texto já tem o × dele: este limpa o que foi escolhido nos menus
+  const escolhido = !!(f.departamento || f.anos?.length || f.mes != null || f.situacao !== af.FILTRO_VAZIO.situacao);
   return (
     <>
       <MenuDeFiltro rotulo="Departamento" valor={f.departamento} mudar={v => vm.mudarFiltro({ departamento: v as af.Departamento | '' })} opcoes={af.DEPARTAMENTOS} />
@@ -59,18 +104,27 @@ function Filtros({ vm }: { vm: ArquivoNovo }) {
       <MenuDeFiltro rotulo="Mês" valor={f.mes == null ? '' : String(f.mes)} mudar={v => vm.mudarFiltro({ mes: v ? Number(v) : null })} opcoes={MESES.map((m, i) => ({ valor: String(i + 1), rotulo: m }))} />
       <MenuDeFiltro rotulo="Situação" valor={f.situacao === 'ativas' ? '' : f.situacao || 'todas'} todos="No escritório"
         mudar={v => vm.mudarFiltro({ situacao: (v === 'todas' ? '' : v || 'ativas') as af.FiltroDoArquivo['situacao'] })} opcoes={SITUACOES} />
-      {vm.filtrando && <button type="button" className="btn btn-ghost dp-limpar" onClick={vm.limparFiltro}>Limpar</button>}
+      {escolhido && <button type="button" className="btn btn-outline" onClick={() => vm.mudarFiltro({ ...af.FILTRO_VAZIO, anos: [], texto: f.texto })}>Limpar os filtros</button>}
     </>
   );
 }
 
-function itensDoMenu(vm: ArquivoNovo): ItemMenu[] {
-  const { lugar } = vm;
-  return [
-    ...(vm.temCamera ? [{ rotulo: 'Ler QR code', icone: 'qrCode' as const, onClick: vm.abrirLeitor }] : []),
-    ...(vm.vista === 'lista' ? [] : [{ rotulo: 'Todas as caixas', icone: 'list' as const, onClick: vm.verLista }]),
-    ...(lugar ? [{ rotulo: 'Imprimir a etiqueta desta fileira', icone: 'impressora' as const, onClick: () => void imprimirEtiquetasDosLugares([lugar]) }] : []),
+function MaisOpcoes({ vm, comCadastrar }: { vm: ArquivoNovo; comCadastrar: boolean }) {
+  const { gerando, imprimir } = useImpressao();
+  const { lugar, vista } = vm;
+  const comLista = !!lugar || vista === 'lista' || vista === 'soltas';
+  const itens: ItemMenu[] = [
+    ...(comCadastrar ? [{ rotulo: rotuloDeCadastrar(vm), icone: 'plus' as const, onClick: () => vm.abrirCadastro() }] : []),
+    // no celular ele fica preso no pé da página; no tablet, aqui
+    ...(vm.temCamera && !vm.estreita ? [{ rotulo: 'Ler QR code', icone: 'qrCode' as const, onClick: vm.abrirLeitor }] : []),
+    ...(comLista ? [{ rotulo: 'Selecionar caixas', icone: 'checklist' as const, desabilitado: vm.selecionando || !vm.marcaveis, onClick: vm.comecarSelecao }] : []),
+    ...(lugar ? [
+      { rotulo: 'Conferir a fileira', icone: 'check' as const, onClick: vm.comecarConferencia },
+      { rotulo: 'Imprimir a etiqueta desta fileira', icone: 'impressora' as const, desabilitado: gerando, onClick: () => void imprimir(() => imprimirEtiquetasDosLugares([lugar]), 'a etiqueta') },
+      { rotulo: 'Todas as caixas', icone: 'list' as const, onClick: vm.verLista },
+    ] : []),
     { rotulo: 'Placas e etiquetas das fileiras', icone: 'impressora', onClick: vm.abrirPlacas },
-    ...(vm.exemplos ? [] : ['separador' as const, { rotulo: 'Ler as caixas de novo', icone: 'repeat' as const, desabilitado: vm.lendo, onClick: vm.reler }]),
+    ...(vm.exemplos ? [] : [...(lugar ? ['separador' as const] : []), { rotulo: 'Atualizar', icone: 'repeat' as const, desabilitado: vm.lendo, onClick: vm.reler }]),
   ];
+  return <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn" titulo="Mais opções do arquivo" dica="Mais opções do arquivo" direita itens={itens} />;
 }
