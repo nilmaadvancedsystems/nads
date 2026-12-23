@@ -43,7 +43,7 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 
 - **O que o Vitor respondeu em 09/12/2026** (os detalhes estão em `rotinas.md`, em "O que as telas fazem"):
   - o robô nunca manda ESC nem fecha o WPHD ou a janela principal;
-  - com o Contábil fechado, o robô o abre pelo WPHD sem senha, e se pedir login, para e avisa na barra;
+  - com o Contábil fechado, o robô o abre pelo WPHD (e abre o WPHD, se estiver fechado); se pedir login, entra com a credencial do Windows, uma tentativa; sem ela, para e avisa na barra (23/12/2026);
   - no lançamento múltiplo, troca só a partida pedida;
   - pesquisa sempre pelo valor;
   - digita só com o cursor na caixa certa;
@@ -56,7 +56,7 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 
 - **Código:** commit e push na `desenvolvimento`. O robô do PC olha o GitHub a cada 15 s e reinicia entre os pedidos; o primeiro pedido depois do push espera ~30–90 s.
 - **Regra do banco** (um tipo ou campo novo no pedido): edite `firebase/entregas/firestore.rules` e publique com `source ~/Downloads/nads-dev/env.sh; export PATH="$HOME/google-cloud-sdk/bin:$PATH" CLOUDSDK_PYTHON=$HOME/.local/python312/bin/python3.12; npm run -s regra:entregas -- --publicar`. Depois faça commit de `firebase/entregas/`.
-- **Testes:** `node robo/teste-conferir-rescisao.js`, `node robo/teste-conferir-rescisao-fila.js` `node robo/teste-alterdata-fila.js` e `python3 robo/teste-com-pausa.py`.
+- **Testes:** `node robo/teste-conferir-rescisao.js`, `node robo/teste-conferir-rescisao-fila.js` `node robo/teste-alterdata-fila.js`, `node robo/teste-sistema-fechado.js`, `python3 -B robo/teste-alterdata-abrir.py` e `python3 robo/teste-com-pausa.py`.
 
 ## Onde está o código
 
@@ -67,7 +67,7 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 | O robô do PC (atualiza do GitHub, Gravador, subir ensino) | `robo/alterdata-no-pc.js` |
 | Consulta de Movimentos: razão, lote, lançamento, F7 | `robo/alterdata_razao_conta.py` |
 | TRCT do DP | `robo/alterdata_rescisao.py` |
-| Abrir DP/Contábil/Fiscal pelo WPHD | `robo/alterdata_abrir.py` |
+| Abrir o WPHD, o DP, o Contábil e o Fiscal, e fechar tudo | `robo/alterdata_abrir.py` |
 | Ler TRCT e razão, decidir as correções | `robo/conferir-rescisao.js` |
 | Gravador de rotinas (o app do Vitor) | `robo/gravador.py` |
 
