@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { destinoDoMapa, honorariosDoMes, LIMITE_DE_APARELHOS, linkDaLigacao, linkDoMapa, resumoDaRotaDoDia, rotuloDoHonorario, tokensComOAparelho } from './appDoOfficeBoy';
+import { destinoDoMapa, honorariosDoMes, LIMITE_DE_APARELHOS, linkDaLigacao, linkDoMapa, resumoDaRotaDoDia, rotuloDoHonorario, tokensComOAparelho, versaoDoApkPublicado, versaoMaisNova } from './appDoOfficeBoy';
 import { clienteDaRotaDoDocumento } from './documentos';
 
 const lugar = (x: Partial<Parameters<typeof destinoDoMapa>[0] & object> = {}) => ({ geo: null, endereco: '', bairro: '', cidade: '', cep: '', ...x });
@@ -108,5 +108,24 @@ describe('os honorários do mês', () => {
   });
   it('o rótulo', () => {
     expect(rotuloDoHonorario('na-rota')).toBe('Na rota');
+  });
+});
+
+describe('a atualização do app', () => {
+  it('compara as versões por número, não por texto', () => {
+    expect(versaoMaisNova('0.1.510', '0.1.99')).toBe(true);
+    expect(versaoMaisNova('0.2.0', '0.1.999')).toBe(true);
+    expect(versaoMaisNova('0.1.510', '0.1.510')).toBe(false);
+    expect(versaoMaisNova('0.1.509', '0.1.510')).toBe(false);
+  });
+  it('o que não é versão nunca é mais novo', () => {
+    expect(versaoMaisNova('', '0.1.1')).toBe(false);
+    expect(versaoMaisNova('<!doctype html>', '0.1.1')).toBe(false);
+    expect(versaoMaisNova('0.1.2', null)).toBe(false);
+  });
+  it('lê a versão do documento publicado', () => {
+    expect(versaoDoApkPublicado({ versao: '0.1.510', codigo: 1510 })).toBe('0.1.510');
+    expect(versaoDoApkPublicado({ versao: 510 })).toBe('');
+    expect(versaoDoApkPublicado(null)).toBe('');
   });
 });

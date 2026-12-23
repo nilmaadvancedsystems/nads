@@ -16,6 +16,16 @@ export function MaisNoCelular() {
         </div>
       </section>
 
+      {vm.versaoNova && (
+        <ul className="appx-cartao appx-lista-cartao">
+          <li><button type="button" onClick={vm.atualizarApp}>
+            <span className="appx-feita-icone"><Icone nome="download" /></span>
+            <span className="appx-linha-texto"><b>Atualizar o app</b><small>versão {vm.versaoNova} disponível (este é o {vm.versao}). Toque, baixe e instale por cima.</small></span>
+            <Icone nome="chevronRight" />
+          </button></li>
+        </ul>
+      )}
+
       <ul className="appx-cartao appx-lista-cartao">
         <li><div className="appx-linha-estatica">
           <span className={'appx-feita-icone' + (vm.avisosLigados ? '' : ' falha')}><Icone nome="sino" /></span>

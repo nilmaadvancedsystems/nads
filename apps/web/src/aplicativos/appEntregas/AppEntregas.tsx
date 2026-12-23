@@ -12,6 +12,7 @@ import { LiberarComputador } from '../tarefas/telas/acesso/LiberarComputador';
 import { useLiberacao } from '../tarefas/telas/acesso/useLiberacao';
 import { AberturaDoLogin } from '../tarefas/telas/entrar/aberturaDoLogin';
 import { QuemSouEu } from '../tarefas/telas/quem/QuemSouEu';
+import { useConferirAtualizacao } from './casca/useAtualizacaoDoApp';
 import { AvisosDoAppCtx, useAvisosDoApp } from './casca/useAvisosDoApp';
 import { EntrarNoCelular } from './telas/EntrarNoCelular';
 import './appEntregas.css';
@@ -24,6 +25,8 @@ function operadorDoApp(u: usuarios.Usuario): Operador {
 function ComOperador({ children }: { children: ReactNode }) {
   const { operador } = useOperador();
   const avisos = useAvisosDoApp(!!operador);
+  // a versão nova do app publicada no site: confere ao abrir e avisa uma vez (casca/useAtualizacaoDoApp.ts)
+  useConferirAtualizacao();
   if (!operador) return <QuemSouEu />;
   return <AvisosDoAppCtx.Provider value={avisos}>{children}</AvisosDoAppCtx.Provider>;
 }

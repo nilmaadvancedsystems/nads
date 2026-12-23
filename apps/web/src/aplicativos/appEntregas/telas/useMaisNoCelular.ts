@@ -8,6 +8,7 @@ import { useJanelasDasEntregas } from '../../tarefas/telas/entregas/contextoDasJ
 import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../comum/novidades';
 import { VERSAO_SISTEMA } from '../../../versao';
+import { useAtualizacaoDoApp } from '../casca/useAtualizacaoDoApp';
 import { useEstadoDosAvisos } from '../casca/useAvisosDoApp';
 import { codigoDesteAparelho, ehApp } from '../dados/aparelho';
 import { tirarCodigoDoAparelho } from '../dados/avisosDoAparelho.firestore';
@@ -27,6 +28,7 @@ export function useMaisNoCelular() {
   const avisos = useEstadoDosAvisos();
   const navegar = useNavigate();
   const digitalizador = useNovidade('entregas-digitalizador');
+  const atualizacao = useAtualizacaoDoApp();
   const u = sessao?.usuario || null;
   const papeis = (u?.papeis || []).map(p => usuarios.PAPEIS.find(x => x.id === p)?.rotulo || p);
   return {
@@ -37,6 +39,9 @@ export function useMaisNoCelular() {
     avisosLigados: avisos.permissao === 'sim',
     noApp: ehApp(),
     versao: VERSAO_SISTEMA,
+    // a versão nova do app publicada no site ('' = em dia): o toque baixa o APK pelo navegador do celular
+    versaoNova: atualizacao.versaoNova,
+    atualizarApp: atualizacao.atualizar,
     // a meta: só o admin define (a regra do banco, config/metas, e o botão do Painel do site)
     abrirMeta: !!operador?.admin || !!u?.papeis.includes('admin') ? () => janelas.abrir({ tipo: 'meta' }) : null,
     // o digitalizador rápido (23/12/2026): fotografar as guias, que vão para a pasta do cliente no Drive e para a rota

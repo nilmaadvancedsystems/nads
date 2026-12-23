@@ -297,6 +297,15 @@
       ],
       "headers": [
         {
+          "source": "/app/entregas-nilma.json",
+          "headers": [
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            }
+          ]
+        },
+        {
           "source": "!/assets/**",
           "headers": [
             {

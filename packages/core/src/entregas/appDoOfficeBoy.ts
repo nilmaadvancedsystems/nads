@@ -116,3 +116,28 @@ export function honorariosDoMes(
 
 /** O rótulo da situação do honorário ("Pendente", "Na rota", "Entregue", "Sem visita"). */
 export const rotuloDoHonorario = (s: SituacaoDoHonorario) => ({ pendente: 'Pendente', 'na-rota': 'Na rota', entregue: 'Entregue', 'sem-visita': 'Sem visita' })[s];
+
+// ---------- a atualização do app (23/12/2026, o dono: "coloca uma forma facil de atualizar o apk") ----------
+// O app instalado não muda com a publicação do site (as telas vão dentro do APK). Cada APK montado vai junto na publicação
+// do site da equipe (/app/entregas-nilma.apk, com a versão em /app/entregas-nilma.json); o app confere ao abrir e, com
+// versão mais nova, mostra "Atualizar o app" na aba Mais: um toque baixa o APK pelo navegador do celular.
+export const ENDERECO_DO_APK = 'https://nilma-nads.web.app/app/entregas-nilma.apk';
+export const ENDERECO_DA_VERSAO_DO_APK = 'https://nilma-nads.web.app/app/entregas-nilma.json';
+
+const numerosDaVersao = (v: string) => (/^\d+(\.\d+)*$/.test(v.trim()) ? v.trim().split('.').map(Number) : null);
+
+/** A versão `nova` é maior que a `atual`? ("0.1.510" × "0.1.99"); o que não é versão nunca é mais novo. */
+export function versaoMaisNova(nova: string | null | undefined, atual: string | null | undefined): boolean {
+  const a = numerosDaVersao(String(nova || '')), b = numerosDaVersao(String(atual || ''));
+  if (!a || !b) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  }
+  return false;
+}
+
+/** A versão do APK publicado, do documento /app/entregas-nilma.json ({ versao }); '' quando não é o documento. */
+export function versaoDoApkPublicado(doc: unknown): string {
+  const v = doc && typeof doc === 'object' ? (doc as { versao?: unknown }).versao : null;
+  return typeof v === 'string' && numerosDaVersao(v) ? v.trim() : '';
+}
