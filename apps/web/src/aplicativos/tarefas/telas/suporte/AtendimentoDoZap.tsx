@@ -250,18 +250,20 @@ function Redirecionar({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar:
 
 function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   const atual = c.atendimento?.setor || 'contabil';
-  const [setor, setSetor] = useState<robos.SetorQueResponde>(robos.SETORES_DO_ATENDIMENTO.find(s => s !== atual) || 'contabil');
+  // 23/12/2026, o Vitor: depois de aceito, só para outro setor; antes, também para o colega (ou todos) do mesmo
+  const setores = robos.SETORES_DO_ATENDIMENTO.filter(s => s !== atual || !c.atendimento?.aceitoPor);
+  const [setor, setSetor] = useState<robos.SetorQueResponde>(setores.includes(atual) ? atual : setores[0] || 'contabil');
   // '' = a fila do setor (21/12/2026: todos avisados; o primeiro que aceitar fica com ele)
   const [pessoa, setPessoa] = useState('');
   // a nota de passagem (21/12/2026): obrigatória, curta, só a equipe vê
   const [nota, setNota] = useState('');
-  const doSetor = vm.equipe.filter(p => p.setor === setor).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const doSetor = vm.equipe.filter(p => p.setor === setor && (setor !== atual || p.uid !== c.atendimento?.cuidaSozinho)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const escolhido = pessoa ? doSetor.find(p => p.uid === pessoa)?.nome || '' : '';
   return (
-    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={escolhido ? 'Transferir para ' + robos.nomeCurto(escolhido) : 'Transferir'} pronto={(setor !== atual || !!pessoa) && !!nota.trim()} enviar={() => { vm.transferirAtendimento(setor, pessoa, nota); fechar(); }}>
-      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo; o cliente só é avisado se mudar de setor.</p>
-      <div className="zap-transferir-setores" role="radiogroup" aria-label="Setor">
-        {robos.SETORES_DO_ATENDIMENTO.map(s => (
+    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={'Transferir para ' + (escolhido ? robos.nomeCurto(escolhido) : 'todos')} pronto={!!nota.trim()} enviar={() => { vm.transferirAtendimento(setor, pessoa, nota); fechar(); }}>
+      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo, e a Sona avisa o cliente.{setores.length < robos.SETORES_DO_ATENDIMENTO.length && ' Já aceito, só passa para outro setor.'}</p>
+      <div className={'zap-transferir-setores' + (setores.length === 2 ? ' dois' : '')} role="radiogroup" aria-label="Setor">
+        {setores.map(s => (
           <button key={s} type="button" role="radio" aria-checked={setor === s} onClick={() => { setSetor(s); setPessoa(''); }}>
             {robos.NOME_DO_SETOR[s]}{s === atual && <small>atual</small>}
           </button>
@@ -270,10 +272,10 @@ function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: (
       <div className="zap-transferir-pessoas" role="radiogroup" aria-label="Para quem">
         <button type="button" role="radio" className="zap-transferir-pessoa" aria-checked={!pessoa} onClick={() => setPessoa('')}>
           <span className="zap-transferir-avatar equipe" aria-hidden="true"><IconeDoZap nome="grupo" cheio /></span>
-          <span className="zap-transferir-nome">A fila do {robos.NOME_DO_SETOR[setor]}<small>Todos do setor são avisados; o primeiro que aceitar fica com ele</small></span>
+          <span className="zap-transferir-nome">Todos do {robos.NOME_DO_SETOR[setor]}<small>Todos do setor são avisados; o primeiro que aceitar fica com ele</small></span>
           <i className="zap-transferir-marca" aria-hidden="true" />
         </button>
-        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]} (já fica com ela)</p>}
+        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]}{setor === atual ? ' (precisa aceitar)' : ' (já fica com ela)'}</p>}
         {doSetor.map(p => (
           <button key={p.uid} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={pessoa === p.uid} onClick={() => setPessoa(p.uid)}>
             <span className="zap-transferir-avatar" aria-hidden="true">{iniciais(p.nome)}</span>

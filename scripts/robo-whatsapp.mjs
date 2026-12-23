@@ -38,6 +38,9 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappJeitoDaSona.ts') + ';',
   // a emoção do cliente: com raiva ou reclamando, vai logo a uma pessoa (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappEmocao.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappRepasse.ts') + ';',
+  // o cliente esperando quem foi chamado: 2 min, 5 min e a fila (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEsperaDoAceite.ts') + ';',
   // o resumo para quem assume e a ameaça que vai sempre a uma pessoa (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappTransbordo.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)
