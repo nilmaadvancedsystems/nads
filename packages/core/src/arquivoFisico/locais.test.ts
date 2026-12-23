@@ -64,6 +64,25 @@ describe('a impressão das prateleiras', () => {
     expect(html).toContain('PRATELEIRA 6');
     expect(html).toContain('P6-F6');
   });
+
+  it('as fileiras sem margem no papel (senão o Chrome imprime a data e o endereço), com a grade no mesmo lugar', () => {
+    const html = htmlDasEtiquetasDasFileiras({ lugares: lugares(2, 8), qr: {} });
+    expect(html).toContain('@page{size:A4 portrait;margin:0}');
+    expect(html).toContain('*{box-sizing:border-box}');
+    const pagina = /\.pagina\{width:(\d+)mm;height:(\d+)mm;padding:(\d+)mm;overflow:hidden\}/.exec(html);
+    const grade = /\.grade\{display:grid;grid-template-columns:(\d+)mm (\d+)mm;grid-auto-rows:(\d+)mm;gap:(\d+)mm (\d+)mm\}/.exec(html);
+    const [largura, altura, beira] = (pagina || []).slice(1).map(Number);
+    const [col1, col2, linha, entreLinhas, entreColunas] = (grade || []).slice(1).map(Number);
+    // as medidas de antes: a 8 mm da beira, 2 colunas de 94 com 6 entre elas, linhas de 66 com 5 entre elas
+    expect([largura, altura, beira]).toEqual([210, 297, 8]);
+    expect([col1, col2, linha, entreLinhas, entreColunas]).toEqual([94, 94, 66, 5, 6]);
+    // a largura fecha certa e as 4 linhas cabem na folha
+    expect(col1 + entreColunas + col2).toBe(largura - 2 * beira);
+    expect(4 * linha + 3 * entreLinhas).toBeLessThanOrEqual(altura - 2 * beira);
+    // a última folha não quebra (não sai uma em branco)
+    expect(html.match(/<section class="pagina">/g)).toHaveLength(2);
+    expect(html).toContain('.pagina:last-child{break-after:auto;page-break-after:auto}');
+  });
 });
 
 describe('a grade da caixa', () => {

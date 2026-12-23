@@ -75,7 +75,10 @@ export function htmlDasPlacasDasPrateleiras(p: { prateleiras: readonly number[];
 </style></head><body>${p.logo.definicao}${placas.join('')}</body></html>`;
 }
 
-/** As etiquetas das fileiras: oito por folha (a A4 em pé, 2 colunas de 4), cada uma com a prateleira, a fileira e o QR. */
+/**
+ * As etiquetas das fileiras: oito por folha (a A4 em pé, 2 colunas de 4), cada uma com a prateleira, a fileira e o QR. A
+ * margem do papel é 0 e os 8 mm ficam dentro da página (23/12/2026: com margem, o Chrome pode imprimir a data e o endereço).
+ */
 export function htmlDasEtiquetasDasFileiras(p: { lugares: readonly Lugar[]; qr: Readonly<Record<string, string>> }): string {
   const etiqueta = (l: Lugar) => `<div class="fi">
 <div class="fi-pra">PRATELEIRA ${l.prateleira}</div>
@@ -86,8 +89,9 @@ export function htmlDasEtiquetasDasFileiras(p: { lugares: readonly Lugar[]; qr: 
   // a folha em pé: 210 − 2 × 8 = 194 mm de largura útil (2 × 94 + 6), 297 − 16 = 281 mm de altura (4 × 66 + 3 × 5)
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas das fileiras</title>
 <style>
-  @page{size:A4 portrait;margin:8mm}
+  @page{size:A4 portrait;margin:0}
   ${ESTILO_BASE}
+  .pagina{width:210mm;height:297mm;padding:8mm;overflow:hidden}
   .grade{display:grid;grid-template-columns:94mm 94mm;grid-auto-rows:66mm;gap:5mm 6mm}
   .fi{border:.5mm solid #000;display:flex;flex-direction:column;overflow:hidden;break-inside:avoid}
   .fi-pra{background:#000;color:#fff;font-size:20pt;font-weight:700;text-align:center;padding:1.5mm 0;letter-spacing:1pt}
