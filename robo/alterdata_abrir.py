@@ -134,7 +134,10 @@ def _guia_ver_depois():
     for h in _topo():
         if _classe(h) == 'TfrmAvaGuiaImpl':
             b = _botao(h, 'Ver depois')
-            if b and _clicar_janela(b):
+            if not b:
+                continue
+            # o Guia pode ficar atrás da janela do programa (o Fiscal, 23/12/2026): vem para a frente antes do clique
+            if _clicar_janela(b) or (proc.trazer_para_frente(h) and _clicar_janela(b)):
                 time.sleep(.6)
                 return True
     return False
