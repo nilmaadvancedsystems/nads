@@ -113,6 +113,7 @@ const BOLETO_PDF = Buffer.from('%PDF-boleto');
 let esperas = [];
 // o Claude do escritório de mentira: anota as perguntas e devolve a saída combinada (uma função da pergunta; null = calado)
 let perguntasAoClaude = [];
+let falaDoAudio = '  "me manda o das"  ';
 let transcricaoFalha = false;
 let saidaDoClaude = () => null;
 const claudeFalso = async pergunta => { perguntasAoClaude.push(pergunta); return saidaDoClaude(pergunta); };
@@ -142,7 +143,7 @@ function cenario(chaves, extras) {
   for (const f of fs.readdirSync(pasta)) fs.rmSync(path.join(pasta, f));
   Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: chaves, pasta, esperarFalso: async ms => { esperas.push(ms); }, claudeFalso,
     midiaFalsa: async m => Buffer.from('%PDF-do-cliente-' + (m.key && m.key.id)),
-    transcreverFalso: async () => { if (transcricaoFalha) throw new Error('429 RESOURCE_EXHAUSTED'); return '  "me manda o das"  '; },
+    transcreverFalso: async () => { if (transcricaoFalha) throw new Error('429 RESOURCE_EXHAUSTED'); return falaDoAudio; },
     leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; }, ...(extras || {}) });
   return { db, sock };
 }
@@ -2571,7 +2572,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const eUma = (frases, trocas, dita) => frases.some(f => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] || '') === dita);
       const F = W.FRASES_DO_DETALHE;
       const monta = async N => {
-        const x = cenario({ autoatendimento: true, conversas: true, liberado: true, enquetes: true, equipe: true });
+        const x = cenario({ autoatendimento: true, conversas: true, liberado: true, enquetes: true, equipe: true, audio: true });
         comTransacao(x.db);
         x.sock.user = { id: '5538900000000:7@s.whatsapp.net', lid: '99887766@lid' };
         for (const k of [...x.db._docs.keys()]) if (k.startsWith('clientes/') || k.startsWith('empresas/')) x.db._docs.delete(k);
@@ -2624,6 +2625,24 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         verdade('não era isso: pergunta o que corrigir', m.length === 1 && F.corrige.includes(m[0]));
         m = await x.diz('é de 2024');
         verdade('e confirma de novo, só com o que mudou', /balanço de 2024 para a auditoria/.test(m[1]));
+      }
+      {
+        // o áudio de quem não tem cadastro (23/12/2026, "pode entender áudio")
+        const N = W.NUMERO_QUE_REINICIA, x = await monta(N);
+        const fala = async (t, seconds = 3) => { falaDoAudio = t; const n = x.sock.mandadas.length; await Z.receber(chega(N, { audioMessage: { mimetype: 'audio/ogg; codecs=opus', seconds } })); await pausa(); return x.sock.mandadas.slice(n).map(m => m.text); };
+        await fala('Eu preciso do balanço para uma auditoria.');
+        let m = await fala('De janeiro a novembro de dois mil e vinte e cinco.');
+        verdade('o áudio vale como o texto: o pedido e o período falados', /balanço de janeiro a novembro de 2025 para a auditoria/.test(m[1]));
+        transcricaoFalha = true;
+        m = await fala('');
+        transcricaoFalha = false;
+        igual('não deu para ouvir: ela pede para escrever', m, [W.AUDIO_SEM_CADASTRO]);
+        igual('áudio longo demais: também', await fala('x', 600), [W.AUDIO_SEM_CADASTRO]);
+        m = await fala('Sim, isso mesmo.');
+        verdade('e a confirmação falada também vale', eUma(F.feito, { o: 'o balanço de janeiro a novembro de 2025 para a auditoria', do: 'do balanço de janeiro a novembro de 2025 para a auditoria' }, m[0]));
+        await x.toca(x.ultima(), 'Clara');
+        igual('depois de passar para a equipe, o áudio fica para ela', await fala('mais uma coisa'), []);
+        falaDoAudio = '  "me manda o das"  ';
       }
     }
     {

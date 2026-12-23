@@ -1571,7 +1571,7 @@ let transcrever = async (buffer, mime) => {
       return r.text;
     } catch (err) {
       ultimo = err;
-      if (!W.modeloIndisponivel(err && err.message)) throw err;
+      if (!W.modeloIndisponivel(err && err.message) && !W.modeloCheio(err && err.message)) throw err;
       if (st) st.log('whatsapp: o modelo', model, 'não está disponível; tento o próximo');
     }
   }
@@ -1580,8 +1580,14 @@ let transcrever = async (buffer, mime) => {
 async function atenderAudio(m, r, agora, comPessoa) {
   const teste = deTeste(r.numero);
   if (!chaves.liberado && !teste) return;
-  // só de número de cliente (30/11/2026): o áudio de quem não está no cadastro nem é baixado
-  if (!(await empresasDoNumero(r.numero, teste)).length) return;
+  // só de número de cliente (30/11/2026). Desde 23/12/2026 ("pode entender áudio"), também o de quem não tem cadastro, enquanto é a
+  // Sona que conversa com ele; com a equipe, ou já passado a ela, o áudio nem é baixado
+  if (!(await empresasDoNumero(r.numero, teste)).length) {
+    const g = lerAtendimento(r.numero) || {};
+    if (!chaves.conversas || comPessoa || W.ehGrupo(String(r.numero)) || (g.semCadastro === 'passou' && agora - Number(g.avisoEm || 0) < W.PERGUNTA_VALE_MS)) return;
+    await comDigitando(r.numero, () => ouvirSemCadastro(m, r, agora));
+    return;
+  }
   // o freio do Gemini: por dia, no total e por número; passou, pede para escrever (uma vez no dia)
   const freio = W.contarAudio(lerJson(ARQUIVO_DOS_AUDIOS), diaDeBrasilia(agora), r.numero);
   guardarJson(ARQUIVO_DOS_AUDIOS, freio.contagem, 'a contagem dos áudios');
@@ -1609,6 +1615,28 @@ async function atenderAudio(m, r, agora, comPessoa) {
   if (chaves.conversas) registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
   // com uma pessoa na conversa, ela lê a transcrição e responde
   if (!comPessoa) await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
+}
+
+/** O áudio de quem não tem cadastro: vira o texto que ele escreveria. Não deu para ouvir: a Sona pede para escrever. */
+async function ouvirSemCadastro(m, r, agora) {
+  const freio = W.contarAudio(lerJson(ARQUIVO_DOS_AUDIOS), diaDeBrasilia(agora), r.numero);
+  guardarJson(ARQUIVO_DOS_AUDIOS, freio.contagem, 'a contagem dos áudios');
+  let t = '', motivo = freio.pode ? '' : 'passou o limite do dia';
+  if (!motivo) {
+    try {
+      const buffer = await baixarMidia(m);
+      motivo = W.motivoParaNaoTranscrever(Number(r.duracao) || 0, buffer ? buffer.length : 0);
+      if (!motivo) { t = W.transcricaoLimpa(await transcrever(buffer, r.mime)); if (!t) motivo = 'sem fala'; }
+    } catch (err) { motivo = err.message; }
+  }
+  if (!t) {
+    st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), '(sem cadastro) não transcrito:', motivo);
+    if (freio.pode || freio.avisar) await enviar(r.numero, { text: W.AUDIO_SEM_CADASTRO }, true).catch(err => st.log('whatsapp: não pedi para escrever -', err.message));
+    return;
+  }
+  st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), '(sem cadastro) transcrito (' + t.length + ' letras)');
+  registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
+  await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
 }
 
 /** A mídia da mensagem (o PDF, a foto) em bytes, pela Baileys. O teste troca por uma de mentira. */
@@ -2108,6 +2136,13 @@ function esquecerONumero(numero, apagar) {
     esquecerONome(numero);
     for (const n of Object.keys(atendimentos)) if (W.mesmoNumero(n, numero)) delete atendimentos[n];
     guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+    // quem recomeça o teste também recomeça a conta dos áudios do dia
+    const audios = lerJson(ARQUIVO_DOS_AUDIOS);
+    if (audios.porNumero) {
+      for (const n of Object.keys(audios.porNumero)) if (W.mesmoNumero(n, numero)) delete audios.porNumero[n];
+      audios.avisados = (audios.avisados || []).filter(n => !W.mesmoNumero(n, numero));
+      guardarJson(ARQUIVO_DOS_AUDIOS, audios, 'a contagem dos áudios');
+    }
     st.log('whatsapp: número de teste zerado (final ' + numero.slice(-4) + ')' + (apagar ? ', com as mensagens' : ''));
   });
 }

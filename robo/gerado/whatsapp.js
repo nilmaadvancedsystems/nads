@@ -3517,7 +3517,7 @@ function mesesCitados(recebido, agora) {
 	return achados.slice(0, MAX_MESES_CITADOS);
 }
 const AUDIO_MAX_SEGUNDOS = 180;
-const PEDIDO_DE_TRANSCRICAO = "Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Se não houver fala, responda vazio.";
+const PEDIDO_DE_TRANSCRICAO = "Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Escreva anos, datas e valores com algarismos. Se não houver fala, responda vazio.";
 function motivoParaNaoTranscrever(duracao, tamanho) {
 	if (!tamanho) return "o áudio chegou vazio";
 	if (duracao > 180) return "o áudio passa de 3 minutos";
@@ -4248,9 +4248,11 @@ const MODELO_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO[0];
 function modeloIndisponivel(mensagem) {
 	return /"code"\s*:\s*404|\b404\b|not found|no longer available|is not supported for generateContent/i.test(String(mensagem || ""));
 }
+const modeloCheio = (mensagem) => /"code"\s*:\s*503|\b503\b|UNAVAILABLE|overloaded|high demand/i.test(String(mensagem || ""));
 const LIMITE_DE_AUDIOS_POR_DIA = 40;
 const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
 const TEXTO_AUDIO_DEMAIS = "Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.";
+const AUDIO_SEM_CADASTRO = "Desculpa, não consegui ouvir o seu áudio agora, pode escrever para mim?";
 const TEXTO_AUDIO_FALHOU = "Não consegui ouvir o seu áudio agora. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.";
 function contagemDeHoje(c, dia) {
 	return c && c.dia === dia ? {
@@ -4855,6 +4857,21 @@ const NUMEROS = {
 	terceiro: 3,
 	quarto: 4
 };
+const DEZENAS = {
+	dez: 10,
+	onze: 11,
+	doze: 12,
+	treze: 13,
+	quatorze: 14,
+	catorze: 14,
+	quinze: 15,
+	dezesseis: 16,
+	dezessete: 17,
+	dezoito: 18,
+	dezenove: 19,
+	vinte: 20,
+	trinta: 30
+};
 const numero = (s) => NUMEROS[s] ?? Number(s);
 const dois = (n) => String(n).padStart(2, "0");
 const anoDe = (s) => s.length === 2 ? 2e3 + Number(s) : Number(s);
@@ -4872,6 +4889,7 @@ function lerPeriodo(texto, agora) {
 	const ano = hoje.getUTCFullYear(), mesAtual = ano * 12 + hoje.getUTCMonth();
 	const mmaaaa = (m) => dois(m % 12 + 1) + "/" + Math.floor(m / 12);
 	let t = String(texto || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+	t = t.replace(/\bdois mil(?: e)? (dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b)?/g, (_, d, u) => String(2e3 + DEZENAS[d] + (u ? NUMEROS[u] : 0)));
 	let ultimos = null;
 	t = t.replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b/g, (tudo, n) => {
 		const k = numero(n);
@@ -10480,6 +10498,7 @@ exports.ARQUIVOS_DA_CONVERSA = ARQUIVOS_DA_CONVERSA;
 exports.ASSINATURAS_LEMBRADAS = ASSINATURAS_LEMBRADAS;
 exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
 exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
+exports.AUDIO_SEM_CADASTRO = AUDIO_SEM_CADASTRO;
 exports.AVALIACAO_VALE_MS = AVALIACAO_VALE_MS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.A_EQUIPE_PEDIU = A_EQUIPE_PEDIU;
@@ -10738,6 +10757,7 @@ exports.mesesParaProcurar = mesesParaProcurar;
 exports.mesesPorExtenso = mesesPorExtenso;
 exports.mesmoNumero = mesmoNumero;
 exports.midiaDaMensagem = midiaDaMensagem;
+exports.modeloCheio = modeloCheio;
 exports.modeloIndisponivel = modeloIndisponivel;
 exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;

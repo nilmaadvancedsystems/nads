@@ -1982,7 +1982,7 @@ export function mesesCitados(recebido: string, agora: number): string[] {
 
 export const AUDIO_MAX_SEGUNDOS = 180;
 export const PEDIDO_DE_TRANSCRICAO = 'Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. ' +
-  'Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Se não houver fala, responda vazio.';
+  'Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Escreva anos, datas e valores com algarismos. Se não houver fala, responda vazio.';
 
 /** Por que o áudio não é transcrito ('' = vai). */
 export function motivoParaNaoTranscrever(duracao: number, tamanho: number): string {
@@ -2675,9 +2675,13 @@ export const MODELO_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO[0];
 export function modeloIndisponivel(mensagem: string): boolean {
   return /"code"\s*:\s*404|\b404\b|not found|no longer available|is not supported for generateContent/i.test(String(mensagem || ''));
 }
+/** Cheio agora (503, "high demand", 23/12/2026): o outro modelo costuma responder. A cota (429) continua sem troca. */
+export const modeloCheio = (mensagem: string): boolean => /"code"\s*:\s*503|\b503\b|UNAVAILABLE|overloaded|high demand/i.test(String(mensagem || ''));
 export const LIMITE_DE_AUDIOS_POR_DIA = 40;
 export const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
 export const TEXTO_AUDIO_DEMAIS = 'Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
+/** o mesmo para quem não tem cadastro, no jeito da Sona (23/12/2026) */
+export const AUDIO_SEM_CADASTRO = 'Desculpa, não consegui ouvir o seu áudio agora, pode escrever para mim?';
 /** o Gemini recusou (a cota do gratuito acabou, ou caiu): uma vez no dia por número */
 export const TEXTO_AUDIO_FALHOU = 'Não consegui ouvir o seu áudio agora. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
 
