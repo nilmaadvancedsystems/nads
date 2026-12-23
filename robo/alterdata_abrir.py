@@ -39,7 +39,7 @@ PROGRAMAS = {
 # o WPHD é o AlterdataPack.exe, da pasta ALTERDATAPACK (visto no PC do Vitor em 23/12/2026)
 WPHD = ('alterdatapack', 'wphd')
 FECHAVEIS = ('wcont', 'wfiscal', 'wdp') + WPHD
-CARREGANDO = 300     # o máximo, em segundos, que o programa já rodando tem para mostrar a janela principal
+CARREGANDO = 600     # o máximo, em segundos, que o programa já rodando tem para mostrar a janela (o Fiscal levou uns 5 min em 23/12/2026)
 NAO_SAO = ('unins', 'atualiz', 'update', 'setup', 'instal', 'config', 'suporte', 'registr', 'servi', 'service')
 ES_PASSWORD = 0x20
 COMANDO_DA_SENHA = 'cmdkey /generic:nads-alterdata-robo /user:USUARIO /pass'
@@ -484,8 +484,12 @@ def garantir(prog, prazo=90, log=print):
             raise Falha('o WPHD não veio para a frente: tem outra janela por cima do botão ' + botao_nome + ', e não cliquei')
     limite = time.time() + prazo
     maximo = time.time() + CARREGANDO     # o Contábil levou mais de 90 s para mostrar a janela (23/12/2026): rodando, espera mais
+    aviso = time.time() + 60
     while time.time() < limite or (time.time() < maximo and rodando(exes)):
         time.sleep(1)
+        if time.time() >= aviso:     # um passo por minuto: diz que está vivo e o prazo da fila não corta
+            aviso += 60
+            log('PASSO: o ' + botao_nome + ' ainda está carregando')
         _guia_ver_depois()
         lg = login_do(exes)
         if lg:
