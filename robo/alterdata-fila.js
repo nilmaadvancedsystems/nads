@@ -1354,7 +1354,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const pasta = pastaVazia(pastaDoPedido(id));
     // programa 'teste' (07/12/2026, Vitor: "roda o robo por 10s sem fazer nada e para, so pra eu ver"): só conta 10 s, para ver a barra
     const teste = p.programa === 'teste';
-    const r = await comPrazo('olhar', { pasta, modo: teste || p.programa === 'ultimoErro' ? p.programa : '' }, () => {}, () => {}, id);
+    const r = await comPrazo('olhar', { pasta, modo: teste || ['ultimoErro', 'atalhos'].includes(p.programa) ? p.programa : '' }, () => {}, () => {}, id);
     if (r.cancelado || (teste && r.ok)) {
       if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
       const st = r.cancelado ? 'cancelado' : 'pronto';

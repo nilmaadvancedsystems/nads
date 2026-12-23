@@ -72,6 +72,52 @@ def arvore(h, nivel, saida, limite):
             arvore(c, nivel + 1, saida, limite)
 
 
+def onde_esta():
+    """Os atalhos que falam do Alterdata ou do PHD, com o destino, e os programas com esse nome na pasta dele. Só lê. Dos argumentos,
+    só diz que existem."""
+    import glob
+    import win32com.client
+    shell = win32com.client.Dispatch('WScript.Shell')
+    r, limite = [], time.time() + 60
+    perfil, publico = os.environ.get('USERPROFILE', ''), os.environ.get('PUBLIC', '')
+    pastas = [str(shell.SpecialFolders(n) or '') for n in ('Desktop', 'AllUsersDesktop', 'StartMenu', 'AllUsersStartMenu')]
+    pastas += [os.path.join(perfil, 'Desktop'), os.path.join(perfil, 'OneDrive', 'Desktop'), os.path.join(publico, 'Desktop'),
+               os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Internet Explorer', 'Quick Launch')]
+    vistos = set()
+    for pasta in pastas:
+        r.append('PASTA ' + pasta + (' (existe)' if os.path.isdir(pasta) else ' (não existe)'))
+        for ext in ('*.lnk', '*.url', '*.appref-ms', '*.rdp'):
+            for a in glob.glob(os.path.join(glob.escape(pasta), '**', ext), recursive=True) if os.path.isdir(pasta) else []:
+                if a.lower() in vistos or time.time() > limite:
+                    continue
+                vistos.add(a.lower())
+                alvo, tem = '', False
+                if ext == '*.lnk':
+                    try:
+                        k = shell.CreateShortcut(a)
+                        alvo, tem = str(k.TargetPath or ''), bool(k.Arguments)
+                    except Exception as e:
+                        alvo = '(não li: ' + type(e).__name__ + ')'
+                if any(x in (a + ' ' + alvo).lower() for x in ('alterdata', 'phd', 'wcont', 'wdp', 'wfiscal')):
+                    r.append('  ATALHO ' + a + ' -> ' + alvo + (' [com argumentos]' if tem else '') + (' [existe]' if os.path.exists(alvo) else ' [destino não existe]'))
+    raizes = [os.environ.get('ProgramFiles(x86)', ''), os.environ.get('ProgramFiles', '')] + [d + ':\\' for d in 'CDEF']
+    for raiz in raizes:
+        base = os.path.join(raiz, 'Alterdata') if raiz else ''
+        if not base or not os.path.isdir(base):
+            continue
+        r.append('RAIZ ' + base + ': ' + ', '.join(sorted(os.listdir(base))[:40]))
+        for onde, dirs, nomes in os.walk(base):
+            if time.time() > limite:
+                r.append('  … parei no tempo')
+                break
+            if onde[len(base):].count(os.sep) >= 4:
+                dirs[:] = []
+            for n in nomes:
+                if n.lower().endswith('.exe') and ('phd' in n.lower() or n.lower().startswith(('wcont', 'wdp', 'wfiscal', 'altpack', 'pack'))):
+                    r.append('  PROGRAMA ' + os.path.join(onde, n))
+    return r
+
+
 def main():
     if sys.argv[2:] == ['teste']:     # só para ver a barra do robô: 10 segundos sem tocar na tela, nem foto
         print('PASSO: Só contando 10 segundos', flush=True)
@@ -91,6 +137,12 @@ def main():
         with open(arq, 'w', encoding='utf-8') as f:
             f.write('\n'.join(fotos[-30:]) or 'nenhuma foto')
         print('RESULTADO: ' + json.dumps({'ok': True, 'foto': os.path.join(guardadas, fotos[-1]) if fotos else '', 'arvore': arq}, ensure_ascii=False), flush=True)
+        return
+    if sys.argv[2:] == ['atalhos']:     # onde o Alterdata está neste PC: só lista os atalhos e os programas (23/12/2026, o WPHD fechado)
+        arq = os.path.join(pasta, 'atalhos.txt')
+        with open(arq, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(onde_esta()) or 'nada')
+        print('RESULTADO: ' + json.dumps({'ok': True, 'foto': '', 'arvore': arq}, ensure_ascii=False), flush=True)
         return
     caminho, porque = alterdata_tela.foto(pasta, 'olhar')
     topo = []
