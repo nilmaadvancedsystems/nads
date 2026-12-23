@@ -5,6 +5,7 @@ import { Navigate, type RouteObject } from 'react-router';
 import { AppEntregas } from './AppEntregas';
 import { CascaDoApp } from './casca/CascaDoApp';
 import { ClientesNoCelular } from './telas/ClientesNoCelular';
+import { DigitalizarNoCelular } from './telas/DigitalizarNoCelular';
 import { HonorariosNoCelular } from './telas/HonorariosNoCelular';
 import { MaisNoCelular } from './telas/MaisNoCelular';
 import { NovaNoCelular } from './telas/NovaNoCelular';
@@ -25,6 +26,8 @@ export const rotasAppEntregas: RouteObject[] = [
         { path: 'mais', element: <MaisNoCelular /> },
         // os honorários do mês (a aba Honorários do entregas.html; o admin e o office boy, pela aba Mais)
         { path: 'honorarios', element: <HonorariosNoCelular /> },
+        // o digitalizador rápido (23/12/2026): as guias fotografadas vão para a pasta do cliente e para a rota (pela aba Mais)
+        { path: 'digitalizar', element: <DigitalizarNoCelular /> },
         { path: '*', element: <Navigate to="/app" replace /> },
       ],
     }],

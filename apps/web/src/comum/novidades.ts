@@ -6,6 +6,9 @@ import { imitacaoAtual, useImitacao } from './imitacao';
 import { modoDesenvolvedor, useModoDesenvolvedor } from './modoDesenvolvedor';
 
 export const NOVIDADES = {
+  /** o digitalizador rápido do app do Entregas (23/12/2026: "preciso montar um digitalizador rapido no modulo do entregas"): a aba
+   *  Mais › Digitalizar guias; as fotos das guias viram um PDF por cliente na pasta dele no Drive e, se quiser, paradas na rota */
+  'entregas-digitalizador': { desde: '23/12/2026', aprovada: false },
   /** as Anotações (21/12/2026: "uma anotação no estilo notion, para anotar coisas na pegada scratchpad"): a janela (popup) e o botão ao
    *  lado do ponto; cada pessoa vê só as suas páginas. Liberada para todos no mesmo dia, a pedido do dono ("libera pra todo mundo") */
   anotacoes: { desde: '21/12/2026', aprovada: true },

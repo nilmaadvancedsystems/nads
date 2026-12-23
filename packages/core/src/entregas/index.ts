@@ -14,6 +14,8 @@ export * from './parcelamentos';
 // a entrega de documentos aos clientes (a rota e o painel do Entregas, no nads desde 16/10/2026)
 export * from './documentos';
 export * from './guiasDoPdf';
+// o digitalizador rápido do app (23/12/2026): as guias fotografadas vão para a pasta do cliente e para a rota
+export * from './digitalizador';
 // um PDF com guias de vários clientes vira um arquivo por cliente (plano do Acessórias, 17/11/2026, ficha E16)
 export * from './paginasPorCliente';
 export * from './rotaDeEntregas';
