@@ -5437,17 +5437,29 @@ const ENQUETE_DO_ASSUNTO = {
 };
 const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|muito)? ?(bem|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
 const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
+const SO_RESPONDEU = /^((sim|s|ss|aham|uhum|claro|opa|oi|ola|e voce|e vc|e ai|e por ai|gracas a deus|melhor agora|obrigad[oa]|obg) ?)+$/;
 const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao (estou |to |tou |vou )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor)( (e voce|e vc|obrigad[oa]))?$/;
-const BEM = [
+const FRASES_DO_BEM = [
 	"Que bom. 😊",
 	"Que bom, fico feliz. 😊",
-	"Que ótimo. 😊"
+	"Que ótimo. 😊",
+	"Fico feliz em saber. 😊",
+	"Que notícia boa. 😊",
+	"Maravilha. 😊"
 ];
-const BEM_E_EU = [
+const FRASES_DO_BEM_E_EU = [
 	"Tudo ótimo por aqui, obrigada por perguntar. 😊",
 	"Tudo bem também, obrigada. 😊",
-	"Por aqui tudo certinho, obrigada por perguntar. 😊"
+	"Por aqui tudo certinho, obrigada por perguntar. 😊",
+	"Estou bem também, que gentileza a sua perguntar. 😊",
+	"Estou ótima, obrigada pelo carinho. 😊",
+	"Que bom, eu também estou bem, graças a Deus. 😊",
+	"Tudo tranquilo por aqui também. 😊",
+	"Eu estou muito bem, obrigada. 😊",
+	"Por aqui vai tudo bem, que bom falar com você. 😊",
+	"Tudo joia comigo também, obrigada por perguntar. 😊"
 ];
+const PRAZER = ["Que bom falar com você. 😊", "É um prazer falar com você. 😊"];
 const ESCOLHA = [
 	"Quando quiser, é só escolher o assunto ali em cima.",
 	"Pode escolher o assunto ali em cima, ou me escrever o que você precisa.",
@@ -5576,12 +5588,13 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	});
 	const perguntar = () => ({
 		responder: ola(agora),
-		enquete: {
-			...ENQUETE_DO_ASSUNTO,
-			pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO)
-		},
+		enquete: daEnquete(),
 		alvo: null,
 		guardar: guardar("perguntou")
+	});
+	const daEnquete = () => ({
+		...ENQUETE_DO_ASSUNTO,
+		pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO)
 	});
 	if (pediuOMenu(texto)) return perguntar();
 	if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
@@ -5626,21 +5639,24 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	}
 	const trocou = trocouOAssunto(g, voto);
 	if (vale && g.semCadastro === "passou" && !trocou) return null;
-	const esperando = vale && g.semCadastro === "perguntou";
+	const cumprimentou = vale && g.semCadastro === "cumprimentou";
+	const esperando = cumprimentou || vale && g.semCadastro === "perguntou";
 	const detalhando = vale && g.semCadastro === "detalhando" && noDetalhe;
 	const escolhendo = vale && (g.semCadastro === "escolhendo" || g.semCadastro === "detalhando") && !!g.setor;
 	const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
+	const antesDela = g.semCadastro === "perguntou" || g.semCadastro === "cumprimentou" ? g.disse : void 0;
 	if (tocou && !tocou[1]) return {
 		responder: dizer(voz, PODE, {}, true),
 		depois: CONTE_O_ASSUNTO,
 		alvo: null,
-		guardar: guardar("perguntou")
+		guardar: guardar("perguntou", { disse: antesDela })
 	};
 	if (tocou) {
 		if (escolhendo && g.assunto === tocou[0]) return null;
 		if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS) return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto), "", agora, voz), {
 			assunto: tocou[0],
-			setor: tocou[1]
+			setor: tocou[1],
+			disse: antesDela
 		});
 		return {
 			responder: reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto),
@@ -5648,7 +5664,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			alvo: null,
 			guardar: guardar("escolhendo", {
 				assunto: tocou[0],
-				setor: tocou[1]
+				setor: tocou[1],
+				disse: antesDela
 			})
 		};
 	}
@@ -5662,7 +5679,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	});
 	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
 	if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto))) return {
-		responder: dizer(voz, BEM_E_EU),
+		responder: dizer(voz, FRASES_DO_BEM_E_EU),
 		alvo: null,
 		guardar: guardar(g.semCadastro, {
 			assunto: g.assunto || "",
@@ -5693,16 +5710,25 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			})
 		};
 	}
+	if (cumprimentou && !pedido && !casoDelicado(texto) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
+		const dito = simples(texto), perguntaram = E_VOCE.test(dito);
+		return {
+			responder: NAO_VAI_BEM.test(dito) ? "Poxa, espero que melhore logo. Vou te ajudar no que eu puder." : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU) : ehSoCumprimento(texto) ? dizer(voz, PRAZER) : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? dizer(voz, FRASES_DO_BEM) : dizer(voz, PODE, {}, true),
+			enquete: daEnquete(),
+			alvo: null,
+			guardar: guardar("perguntou", { disse: g.disse })
+		};
+	}
 	if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
 		const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
 		if (vaiBem || NAO_VAI_BEM.test(dito)) return {
-			responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM) : "Poxa, espero que melhore logo. Vou te ajudar no que eu puder.",
+			responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? FRASES_DO_BEM_E_EU : FRASES_DO_BEM) : "Poxa, espero que melhore logo. Vou te ajudar no que eu puder.",
 			depois: dizer(voz, ESCOLHA),
 			alvo: null,
-			guardar: {
-				...guardar("perguntou"),
-				assunto: g.assunto || ""
-			}
+			guardar: guardar("perguntou", {
+				assunto: g.assunto || "",
+				disse: g.disse
+			})
 		};
 	}
 	const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < 6048e5;
@@ -5754,7 +5780,11 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			guardar: passou
 		};
 	}
-	return perguntar();
+	return {
+		responder: ola(agora),
+		alvo: null,
+		guardar: guardar("cumprimentou", ehSoCumprimento(texto) || TUDO_BEM.test(simples(texto)) ? {} : { disse: texto.trim().slice(0, 600) })
+	};
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
 
@@ -10663,6 +10693,8 @@ exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.FRASES_DO_AGRADECIMENTO = FRASES_DO_AGRADECIMENTO;
+exports.FRASES_DO_BEM = FRASES_DO_BEM;
+exports.FRASES_DO_BEM_E_EU = FRASES_DO_BEM_E_EU;
 exports.FRASES_DO_DETALHE = FRASES_DO_DETALHE;
 exports.FRASES_DO_REFORCO = FRASES_DO_REFORCO;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;

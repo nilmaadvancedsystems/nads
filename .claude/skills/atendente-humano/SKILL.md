@@ -39,5 +39,8 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | Pergunta do periodo sem exemplo | "E para qual periodo seria?" |
 | 23/12/2026 | Confirmar por escrito, nunca em enquete, com o periodo em MM/AAAA | "de 07/2026 a 12/2026" |
 | 23/12/2026 | Nao repetir a palavra de confirmacao (certinho, perfeito, combinado, obrigada...) em 4 mensagens seguidas | errado: "Certinho, obrigada." e logo "esta certinho?" |
+| 23/12/2026 | Depois do "tudo bem?", esperar a resposta; so entao a enquete dos assuntos | "Que bom. 😊" e em seguida a enquete |
+| 23/12/2026 | Se ele perguntar de volta, responder a ele, com 10 variacoes | "Tudo bem também, obrigada. 😊" |
+| 23/12/2026 | "digitando..." em toda mensagem escrita, nunca na enquete | |
 
 Frase nova: feminina, natural, com varias opcoes que comecem com palavras diferentes, para sempre haver uma que nao repete.

@@ -63,9 +63,24 @@ export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
 // a Sona pergunta "tudo bem?", e o cliente responde: é conversa, não é o assunto (sem acento nem pontuação)
 const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|muito)? ?(bem|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
 const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
+// a resposta curta ao "tudo bem?" que fora dali não diria nada ("sim", "e você?", "graças a Deus")
+const SO_RESPONDEU = /^((sim|s|ss|aham|uhum|claro|opa|oi|ola|e voce|e vc|e ai|e por ai|gracas a deus|melhor agora|obrigad[oa]|obg) ?)+$/;
 const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao (estou |to |tou |vou )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor)( (e voce|e vc|obrigad[oa]))?$/;
-const BEM = ['Que bom. 😊', 'Que bom, fico feliz. 😊', 'Que ótimo. 😊'];
-const BEM_E_EU = ['Tudo ótimo por aqui, obrigada por perguntar. 😊', 'Tudo bem também, obrigada. 😊', 'Por aqui tudo certinho, obrigada por perguntar. 😊'];
+export const FRASES_DO_BEM = ['Que bom. 😊', 'Que bom, fico feliz. 😊', 'Que ótimo. 😊', 'Fico feliz em saber. 😊', 'Que notícia boa. 😊', 'Maravilha. 😊'];
+/** ele perguntou de volta ("e você?"): ela responde a ele (23/12/2026, o Vitor: "pode fazer 10 variações") */
+export const FRASES_DO_BEM_E_EU = [
+  'Tudo ótimo por aqui, obrigada por perguntar. 😊',
+  'Tudo bem também, obrigada. 😊',
+  'Por aqui tudo certinho, obrigada por perguntar. 😊',
+  'Estou bem também, que gentileza a sua perguntar. 😊',
+  'Estou ótima, obrigada pelo carinho. 😊',
+  'Que bom, eu também estou bem, graças a Deus. 😊',
+  'Tudo tranquilo por aqui também. 😊',
+  'Eu estou muito bem, obrigada. 😊',
+  'Por aqui vai tudo bem, que bom falar com você. 😊',
+  'Tudo joia comigo também, obrigada por perguntar. 😊',
+];
+const PRAZER = ['Que bom falar com você. 😊', 'É um prazer falar com você. 😊'];
 const ESCOLHA = ['Quando quiser, é só escolher o assunto ali em cima.', 'Pode escolher o assunto ali em cima, ou me escrever o que você precisa.', 'Me conta, qual daqueles assuntos você precisa?'];
 /**
  * O reforço do que ele escolheu (22/12/2026, o Vitor: "ao usuário responder, reforce o que ele selecionou de maneira gentil"): as
@@ -160,7 +175,8 @@ export const agradecimento = (nome: string, voz: Voz = vozDaSona()): string => d
 export const mensagemDoProtocolo = (protocolo: string, novo: boolean): string =>
   '📌 O número do seu protocolo ' + (novo ? 'é' : 'continua') + ' *' + protocolo + '*.';
 
-type Etapa = 'perguntou' | 'detalhando' | 'escolhendo' | 'passou';
+/** 'cumprimentou' = mandou o "tudo bem?" e espera a resposta, sem a enquete (23/12/2026) */
+type Etapa = 'cumprimentou' | 'perguntou' | 'detalhando' | 'escolhendo' | 'passou';
 export interface GuardadoSemCadastro {
   avisoEm?: number; semCadastro?: Etapa; assunto?: string; pessoa?: { uid: string; em: number };
   /** o setor do assunto, de quem saíram os nomes */
@@ -220,7 +236,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < PERGUNTA_VALE_MS;
   const guardar = (semCadastro: Etapa, mais: Partial<PassoSemCadastro['guardar']> = {}): PassoSemCadastro['guardar'] =>
     ({ avisoEm: agora, semCadastro, assunto: '', setor: undefined, quem: undefined, disse: undefined, detalhe: undefined, ...mais });
-  const perguntar = (): PassoSemCadastro => ({ responder: ola(agora), enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO) }, alvo: null, guardar: guardar('perguntou') });
+  const perguntar = (): PassoSemCadastro => ({ responder: ola(agora), enquete: daEnquete(), alvo: null, guardar: guardar('perguntou') });
+  const daEnquete = (): EnqueteDoRobo => ({ ...ENQUETE_DO_ASSUNTO, pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO) });
   // "menu" recomeça com o robô, como para quem tem cadastro
   if (pediuOMenu(texto)) return perguntar();
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
@@ -239,17 +256,20 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   const trocou = trocouOAssunto(g, voto);
   if (vale && g.semCadastro === 'passou' && !trocou) return null;
-  const esperando = vale && g.semCadastro === 'perguntou';
+  const cumprimentou = vale && g.semCadastro === 'cumprimentou';
+  const esperando = cumprimentou || (vale && g.semCadastro === 'perguntou');
   const detalhando = vale && g.semCadastro === 'detalhando' && noDetalhe;
   const escolhendo = vale && (g.semCadastro === 'escolhendo' || g.semCadastro === 'detalhando') && !!g.setor;
   // o toque na enquete (ou o mesmo texto escrito): vale mesmo com a pergunta vencida, a enquete dura mais
   const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
-  if (tocou && !tocou[1]) return { responder: dizer(voz, PODE, {}, true), depois: CONTE_O_ASSUNTO, alvo: null, guardar: guardar('perguntou') };
+  // o que ele escreveu antes da enquete segue para quem atende
+  const antesDela = g.semCadastro === 'perguntou' || g.semCadastro === 'cumprimentou' ? g.disse : undefined;
+  if (tocou && !tocou[1]) return { responder: dizer(voz, PODE, {}, true), depois: CONTE_O_ASSUNTO, alvo: null, guardar: guardar('perguntou', { disse: antesDela }) };
   if (tocou) {
     if (escolhendo && g.assunto === tocou[0]) return null;
     if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS)
-      return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), '', agora, voz), { assunto: tocou[0], setor: tocou[1]! });
-    return { responder: reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), escolher: tocou[1]!, alvo: null, guardar: guardar('escolhendo', { assunto: tocou[0], setor: tocou[1]! }) };
+      return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), '', agora, voz), { assunto: tocou[0], setor: tocou[1]!, disse: antesDela });
+    return { responder: reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), escolher: tocou[1]!, alvo: null, guardar: guardar('escolhendo', { assunto: tocou[0], setor: tocou[1]!, disse: antesDela }) };
   }
   const disse = [g.disse, texto.trim()].filter(Boolean).join('\n').slice(0, 600);
   if (escolhendo && !detalhando && TANTO_FAZ.test(simples(texto))) return escolheuAPessoa(equipe, g.setor!, '', agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio, ditas: g.ditas });
@@ -258,7 +278,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
   // "tudo bem, e você?" com a conversa já adiante: ela responde, e a pergunta de antes continua valendo
   if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto)))
-    return { responder: dizer(voz, BEM_E_EU), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
+    return { responder: dizer(voz, FRASES_DO_BEM_E_EU), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
   // no meio das perguntas do balancete: a resposta segue nelas, a não ser que ele peça uma pessoa, ameace ou mude de assunto
   if ((detalhando || (escolhendo && g.detalhe)) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
     const outro = !detalhando || g.detalhe!.etapa === 'finalidade' || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
@@ -269,10 +289,20 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
       if (detalhando) return null;
     } else return { responder: dizer(voz, PODE, {}, true), escolher: outro, alvo: null, guardar: guardar('escolhendo', { setor: outro, disse }) };
   }
+  // a resposta ao "tudo bem?" (23/12/2026, o Vitor: "espera o cliente responder o tudo bem"): só agora vai a enquete. Quem já diz o
+  // assunto, a pessoa ou reclama segue adiante, sem ela
+  if (cumprimentou && !pedido && !casoDelicado(texto) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
+    const dito = simples(texto), perguntaram = E_VOCE.test(dito);
+    const responder = NAO_VAI_BEM.test(dito) ? 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.'
+      : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
+        : ehSoCumprimento(texto) ? dizer(voz, PRAZER)
+          : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? dizer(voz, FRASES_DO_BEM) : dizer(voz, PODE, {}, true);
+    return { responder, enquete: daEnquete(), alvo: null, guardar: guardar('perguntou', { disse: g.disse }) };
+  }
   if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
     const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
     if (vaiBem || NAO_VAI_BEM.test(dito))
-      return { responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM) : 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.', depois: dizer(voz, ESCOLHA), alvo: null, guardar: { ...guardar('perguntou'), assunto: g.assunto || '' } };
+      return { responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? FRASES_DO_BEM_E_EU : FRASES_DO_BEM) : 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.', depois: dizer(voz, ESCOLHA), alvo: null, guardar: guardar('perguntou', { assunto: g.assunto || '', disse: g.disse }) };
   }
   // o assunto só escolhe o setor de quem não está com ninguém: quem falou com a equipe nestes dias segue com ela
   const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS;
@@ -297,7 +327,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     const obrigada = agradecimento(alvo?.nome || '', voz);
     return { ...(esperando || escolhendo ? { responder: obrigada } : { responder: ola(agora), depois: obrigada }), alvo, guardar: passou };
   }
-  return perguntar();
+  // o primeiro contato: só o "tudo bem?", e espera. O que ele já escreveu vai junto para quem atender
+  return { responder: ola(agora), alvo: null, guardar: guardar('cumprimentou', ehSoCumprimento(texto) || TUDO_BEM.test(simples(texto)) ? {} : { disse: texto.trim().slice(0, 600) }) };
 }
 
 /** Quem recebe quando a conversa vai para um setor e o número não tem empresa: o setor inteiro. */
