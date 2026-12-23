@@ -61,6 +61,17 @@ const quemVe = async (uids, setor) => {
   const aqui = W.trocarAusentes(equipe, uids, setor, statusDaEquipe, agora);
   return nadszapParaAEquipe ? aqui : W.trocarAusentes(equipe, W.quemVeONadszap(equipe, aqui, setor), setor, statusDaEquipe, agora);
 };
+/**
+ * Todos do setor, menos quem `sai` diz. Com o Nadszap fechado, só Diretor e Dono (23/12/2026, "a sona é somente para diretores,
+ * donos"): se os do setor já foram chamados, os outros Diretores; ninguém mais é avisado, nem que a lista fique vazia.
+ */
+const osDoSetor = async (setor, sai) => {
+  const equipe = await equipeDoNads(), fila = W.filaDoSetor(equipe, setor).filter(u => !sai(u));
+  if (nadszapParaAEquipe) { const aqui = (await quemVe(fila, setor)).filter(u => !sai(u)); return aqui.length ? aqui : fila; }
+  const veem = W.quemAbreONadszap(equipe).filter(u => !sai(u)), doSetor = veem.filter(u => fila.includes(u)), vao = doSetor.length ? doSetor : veem;
+  const aqui = vao.length ? (await quemVe(vao, setor)).filter(u => !sai(u) && veem.includes(u)) : [];
+  return aqui.length ? aqui : vao;
+};
 /** O que dizer ao cliente sobre o status de quem ele chamou (ou de quem cuida dele); null = nada. */
 const avisoDoStatus = async (pedidos, finais, setor) => W.avisoDoStatus({ equipe: await equipeDoNads(), pedidos, finais, setor, status: statusDaEquipe, agora: Date.now(), almocoSozinho });
 const quemCuida = async (numero, uids, setor) => (ehODoTeste(numero) && (await equipeDoNads()).some(p => p.uid === DONO_DO_TESTE && p.ativo !== false) ? [DONO_DO_TESTE] : quemVe(uids, setor));
@@ -2007,15 +2018,14 @@ async function mudarOAtendimento(p, c) {
     if (p.pessoa) {
       const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
       if (!u) throw new Error('não achei essa pessoa na equipe');
+      if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é só dos Diretores');
       uids = [u.uid];
       // o colega do mesmo setor recebe o pedido e aceita, como quem foi chamado primeiro
       if (mudouDeSetor) dono = { uid: u.uid, nome: String(u.nome || '') };
     } else {
-      // "todos do setor": menos quem está passando; primeiro quem abre o Nadszap e, se for só quem passou, os colegas assim mesmo
+      // "todos do setor": menos quem está passando; só quem abre o Nadszap (osDoSetor)
       const sai = u => !mudouDeSetor && (u === saiu || u === String(p.criadoPorUid || ''));
-      const fila = W.filaDoSetor(equipe, p.setor).filter(u => !sai(u));
-      const veem = (await quemVe(fila, p.setor)).filter(u => !sai(u));
-      uids = veem.length ? veem : fila;
+      uids = await osDoSetor(p.setor, sai);
     }
     if (!uids.length) throw new Error(mudouDeSetor ? 'ninguém na equipe para receber' : 'não tem mais ninguém do ' + W.NOME_DO_SETOR[p.setor] + ' para receber');
     // o mesmo setor e as mesmas pessoas não é transferência (nada gravado, nada ao cliente)
@@ -2126,6 +2136,7 @@ async function redirecionarAConversa(p, c) {
   if (p.pessoa) {
     const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
     if (!u) throw new Error('não achei essa pessoa na equipe');
+    if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é só dos Diretores');
     uids = [u.uid];
   } else uids = await quemVe(W.filaDoSetor(equipe, p.setor), p.setor);
   if (!uids.length) throw new Error('ninguém na equipe para receber');
@@ -2371,9 +2382,7 @@ async function dizerDaTroca(numero, frases, trocas = {}) {
  * teste continua só com o dono dele. Devolve quem foi chamado; null = não há mais ninguém para chamar, ou alguém acabou de aceitar.
  */
 async function chamarOSetorTodo(id, numero, a, nota) {
-  const equipe = await equipeDoNads(), fila = W.filaDoSetor(equipe, a.setor).filter(u => !a.responsaveis.includes(u));
-  const veem = (await quemVe(fila, a.setor)).filter(u => !a.responsaveis.includes(u));
-  const novos = ehODoTeste(numero) ? [] : veem.length ? veem : fila;
+  const novos = ehODoTeste(numero) ? [] : await osDoSetor(a.setor, u => a.responsaveis.includes(u));
   if (!novos.length && !ehODoTeste(numero)) return null;
   const uids = [...new Set(a.responsaveis.concat(novos))];
   let passou = false, nome = '';
@@ -3721,4 +3730,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };
+module.exports = { chamarOSetorTodo, statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

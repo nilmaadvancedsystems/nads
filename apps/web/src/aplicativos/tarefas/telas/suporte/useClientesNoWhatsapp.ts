@@ -137,6 +137,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   // o setor de quem escreve, para a assinatura no WhatsApp do cliente (21/12/2026)
+  const abrem = new Set(acesso.equipe().lista.filter(u => robos.usaOWhatsapp(u.nome, u.nivel)).map(u => u.uid));
   const meuSetor = equipe.find(u => u.nome === nome)?.setor || '';
   // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos
   const so = deTodos ? null : nome;
@@ -568,8 +569,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     },
     naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
     /** fixar no alto da conversa (para os dois lados) */
-    /** quem pode receber a transferência: a equipe ativa, com o setor */
-    equipe,
+    /** quem pode receber a transferência: a equipe ativa, com o setor; com a Sona só dos Diretores, só eles (23/12/2026) */
+    equipe: robos.NADSZAP_PARA_A_EQUIPE ? equipe : equipe.filter(p => abrem.has(p.uid)),
     /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); sem a pessoa, a fila do setor */
     transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'todos do ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('transferir')); },
     /** 22/12/2026: redirecionar sem protocolo, para a pessoa ou para o setor inteiro; nada vai ao cliente */
