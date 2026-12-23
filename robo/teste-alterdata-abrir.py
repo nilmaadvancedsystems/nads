@@ -42,6 +42,10 @@ def taskkill(cmd, **k):
 a.subprocess = types.SimpleNamespace(run=taskkill)
 assert a.fechar(log=lambda t: None) == ['wcont.exe', 'wfiscal.exe', 'wphd.exe'] and mortos == [1, 2, 4]
 assert a.fechar(log=lambda t: None) == []
+# reiniciar o Contábil: fecha só ele; o DP, o Fiscal e o WPHD ficam
+vivos.update({1: PASTA + sim[0].lower(), 2: PASTA + sim[1].lower(), 4: PASTA + sim[3].lower()})
+assert a.fechar(log=lambda t: None, comecos=a.PROGRAMAS['contabil'][1]) == ['wcont.exe'] and sorted(vivos) == [2, 4]
+vivos.clear()
 vivos[7] = PASTA + sim[2].lower()
 teimoso.add(7)
 try:
