@@ -103,7 +103,8 @@ export const resumoDoDetalhe = (d: Detalhe | null | undefined): string => {
   return t[0]!.toUpperCase() + t.slice(1);
 };
 
-const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: [...opcoes, SELECIONEI_ERRADO].map(rotulo => ({ rotulo, digita: rotulo })) });
+// o "Selecionei errado" fica só na enquete logo depois do menu (o Vitor, 23/12/2026): aqui, a do documento
+const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: [...opcoes, ...(tipo === 'documento' ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) });
 /** A próxima pergunta que falta, com `responder` antes dela. */
 function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe {
   if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', voz), OPCOES_DO_DOCUMENTO) };

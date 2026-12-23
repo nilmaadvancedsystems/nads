@@ -3034,7 +3034,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   // falta a pessoa (23/12/2026): a enquete com os nomes do setor; com uma pessoa só, não há o que escolher e vai direto a ela
   // só os nomes de quem está no escritório (23/12/2026)
   const presentes = W.equipePresente(equipe, statusDaEquipe, agora);
-  const daPessoa = passo.escolher ? W.enqueteDaPessoa(presentes, passo.escolher, afunila ? Math.random() : 0) : null;
+  const daPessoa = passo.escolher ? W.enqueteDaPessoa(presentes, passo.escolher, afunila ? Math.random() : 0, !passo.guardar.detalhe) : null;
   if (passo.escolher && !daPessoa) {
     const { assunto, disse, detalhe } = passo.guardar;
     const direto = W.escolheuAPessoa(equipe, passo.escolher, W.unicaDoSetor(presentes, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), ditas: W.ultimasDitas(guardada && guardada.ditas, [passo.responder]) });

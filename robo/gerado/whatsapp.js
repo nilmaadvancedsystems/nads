@@ -5471,7 +5471,7 @@ const resumoDoDetalhe = (d) => {
 const enquete = (tipo, pergunta, opcoes) => ({
 	tipo,
 	pergunta: pergunta.slice(0, 255),
-	opcoes: [...opcoes, SELECIONEI_ERRADO].map((rotulo) => ({
+	opcoes: [...opcoes, ...tipo === "documento" ? [SELECIONEI_ERRADO] : []].map((rotulo) => ({
 		rotulo,
 		digita: rotulo
 	}))
@@ -5917,7 +5917,7 @@ const PERGUNTAS_DA_PESSOA = [
 ];
 const SEM_PREFERENCIA = "Sem preferência";
 const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 2);
-function enqueteDaPessoa(equipe, setor, sorteio = 0) {
+function enqueteDaPessoa(equipe, setor, sorteio = 0, logoDepoisDoMenu = true) {
 	const nomes = nomesDoSetor(equipe, setor);
 	return nomes.length < 2 ? null : {
 		tipo: "pessoa",
@@ -5925,7 +5925,7 @@ function enqueteDaPessoa(equipe, setor, sorteio = 0) {
 		opcoes: [
 			...nomes,
 			SEM_PREFERENCIA,
-			SELECIONEI_ERRADO
+			...logoDepoisDoMenu ? [SELECIONEI_ERRADO] : []
 		].map((rotulo) => ({
 			rotulo,
 			digita: rotulo

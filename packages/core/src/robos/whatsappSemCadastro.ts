@@ -167,10 +167,11 @@ export const SEM_PREFERENCIA = 'Sem preferência';
 const nomesDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde): string[] =>
   [...new Set(equipe.filter(p => p.ativo !== false && !!p.nome && p.departamento === setor).map(p => String(p.nome).trim()))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, MAX_OPCOES_DA_ENQUETE - 2);
-/** null = o setor tem uma pessoa só (ou ninguém): não há o que escolher. */
-export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, sorteio = 0): EnqueteDoRobo | null {
+/** null = o setor tem uma pessoa só (ou ninguém): não há o que escolher. `logoDepoisDoMenu`: só aí ela tem o "Selecionei errado"
+ *  (23/12/2026); depois das perguntas do balancete, não. */
+export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, sorteio = 0, logoDepoisDoMenu = true): EnqueteDoRobo | null {
   const nomes = nomesDoSetor(equipe, setor);
-  return nomes.length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA, SELECIONEI_ERRADO].map(rotulo => ({ rotulo, digita: rotulo })) };
+  return nomes.length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA, ...(logoDepoisDoMenu ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 /** a mesma pergunta por escrito, com as opções, quando a enquete não sai */
 export const perguntaEmTexto = (e: EnqueteDoRobo): string => e.pergunta + '\n\n' + e.opcoes.map(o => '• ' + o.rotulo).join('\n');

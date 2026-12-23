@@ -39,7 +39,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect(e1).toMatchObject({ responder: 'Certinho! Vamos falar de balancete, balanço e extratos.', enquete: { tipo: 'documento', pergunta: 'Qual deles você precisa?' }, guardar: { semCadastro: 'detalhando', setor: 'contabil' } });
     expect(e1.enquete!.opcoes.map(o => o.rotulo)).toEqual([AMBOS, 'Extratos', ERRADO]);
     const e2 = c.toca('documento', AMBOS)!;
-    expect([e2.responder, e2.enquete!.pergunta, e2.enquete!.opcoes.map(o => o.rotulo)]).toEqual(['Perfeito, balanço e balancete então. 😊', 'E para qual finalidade seria?', ['Fornecedor me pediu', AUDITORIA, LICITACAO, ERRADO]]);
+    expect([e2.responder, e2.enquete!.pergunta, e2.enquete!.opcoes.map(o => o.rotulo)]).toEqual(['Perfeito, balanço e balancete então. 😊', 'E para qual finalidade seria?', ['Fornecedor me pediu', AUDITORIA, LICITACAO]]);
     expect(c.toca('finalidade', 'Fornecedor me pediu')).toMatchObject({ responder: 'Entendi, vou te ajudar com o que o fornecedor pediu. 😊', depois: 'De qual período você quer o balanço e o balancete?' });
     const conf = c.diz('01 a 11/2026')!;
     expect([conf.responder, conf.depois, conf.enquete]).toEqual(['Anotei aqui, obrigada.', 'Então você quer o balanço e o balancete de 01/2026 a 11/2026 para o fornecedor, é isso?', undefined]);

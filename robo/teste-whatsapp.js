@@ -2642,9 +2642,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         await x.toca(x.ultima(), 'Balancete, balanço e extratos');
         igual('qualquer número sem cadastro recebe as perguntas do balancete', x.ultima().poll.values, ['Balanço e balancete', 'Extratos', 'Selecionei errado 😢']);
         const m = await x.toca(x.ultima(), 'Extratos');
-        verdade('os extratos vão direto para a escolha da pessoa', eUma(F.escolheu, { doc: 'extratos' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência,Selecionei errado 😢');
-        const errou = await x.toca(x.ultima(), 'Selecionei errado 😢');
-        verdade('"Selecionei errado": acolhe e devolve a pergunta de antes', errou.length === 2 && W.FRASES_DO_ENGANO.includes(errou[0]) && F.documentoDeNovo.includes(x.ultima().poll.name) && !x.doc().atendimento);
+        verdade('os extratos vão direto para a escolha da pessoa', eUma(F.escolheu, { doc: 'extratos' }, m[0]) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência');
+        const errou = await x.diz('selecionei errado');
+        verdade('escrito, o "selecionei errado" ainda vale: acolhe e devolve a pergunta de antes', errou.length === 2 && W.FRASES_DO_ENGANO.includes(errou[0]) && F.documentoDeNovo.includes(x.ultima().poll.name) && !x.doc().atendimento);
         const deNovo = await x.toca(x.ultima(), 'Selecionei errado 😢');
         verdade('e de novo: volta aos assuntos, com outra pergunta', deNovo.length === 2 && W.FRASES_DO_ENGANO.includes(deNovo[0]) && deNovo[0] !== errou[0] && W.PERGUNTAS_DE_VOLTA.includes(x.ultima().poll.name));
         await x.toca(x.ultima(), 'Balancete, balanço e extratos');
@@ -2660,7 +2660,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         igual('enquanto ele responde, a conversa já espera alguém, sem protocolo', [x.doc().esperaDe, !!x.doc().atendimento], [[dono], false]);
         m = await x.toca(qual, 'Balanço e balancete');
         const praQue = x.ultima();
-        verdade('pergunta para qual finalidade, nas palavras do cliente', eUma(F.escolheu, { doc: 'balanço e balancete' }, m[0]) && praQue.poll.name === 'E para qual finalidade seria?' && praQue.poll.values.join() === 'Fornecedor me pediu,Auditoria está me cobrando,Preciso para uma licitação,Selecionei errado 😢');
+        verdade('pergunta para qual finalidade, nas palavras do cliente', eUma(F.escolheu, { doc: 'balanço e balancete' }, m[0]) && praQue.poll.name === 'E para qual finalidade seria?' && praQue.poll.values.join() === 'Fornecedor me pediu,Auditoria está me cobrando,Preciso para uma licitação');
         m = await x.toca(praQue, 'Preciso para uma licitação');
         verdade('tom de ajuda e o período, por escrito e sem exemplo', m.length === 2 && /ajuda|cuidar/.test(m[0]) && eUma(F.periodo, { o: 'o balanço e o balancete' }, m[1]));
         const enquetes = enquetesDe(x.sock).length;
@@ -2668,7 +2668,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         const O = 'o balanço e o balancete de 01/2025 a 11/2025 para a licitação', DO = 'do balanço e do balancete de 01/2025 a 11/2025 para a licitação';
         verdade('leu o período e pede a confirmação por escrito, sem enquete', m.length === 2 && F.li.includes(m[0]) && eUma(F.confirma, { o: O, do: DO }, m[1]) && enquetesDe(x.sock).length === enquetes);
         m = await x.diz('sim, isso mesmo');
-        verdade('confirmou: repete o pedido e pergunta com quem ele quer falar', eUma(F.feito, { o: O, do: DO }, m[0]) && W.PERGUNTAS_DA_PESSOA.includes(x.ultima().poll.name) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência,Selecionei errado 😢' && !x.doc().atendimento);
+        verdade('confirmou: repete o pedido e pergunta com quem ele quer falar', eUma(F.feito, { o: O, do: DO }, m[0]) && W.PERGUNTAS_DA_PESSOA.includes(x.ultima().poll.name) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência' && !x.doc().atendimento);
         m = await x.toca(x.ultima(), 'Clara');
         verdade('escolheu: agradece e, separado, o protocolo', eUma(W.FRASES_DO_AGRADECIMENTO.concat(W.FRASES_DO_AGRADECIMENTO_DEPOIS), { nome: '*Clara*' }, m[0]) && m.length === 2 && m[1] === 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*');
         igual('quem atende lê o pedido inteiro, e no celular de teste chega ao dono', [at().pedido, at().disse, at().responsaveis], [['Balanço e balancete de 01/2025 a 11/2025 para a licitação', 'Quer falar com Clara'], 'jan a nov de 2025', [dono]]);

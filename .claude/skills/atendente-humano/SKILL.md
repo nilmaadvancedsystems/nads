@@ -42,7 +42,7 @@ frase pronta e escolhida por `dizer()` (nao repete), conferida por `errosDaFrase
 | 23/12/2026 | Depois do "tudo bem?", esperar a resposta; so entao a enquete dos assuntos | "Que bom. 😊" e em seguida a enquete |
 | 23/12/2026 | Se ele perguntar de volta, responder a ele, com 10 variacoes | "Tudo bem também, obrigada. 😊" |
 | 23/12/2026 | "digitando..." em toda mensagem escrita, nunca na enquete | |
-| 23/12/2026 | Toda enquete depois da primeira tem "Selecionei errado 😢": acolher e devolver a pergunta de antes, com outras palavras | "Imagina, acontece com todo mundo. 😊" e "Qual dessas opcoes voce queria?" |
+| 23/12/2026 | Só a enquete logo depois do menu tem "Selecionei errado 😢"; as seguintes (finalidade, pessoa) não. Tocou: acolher e devolver a pergunta de antes, com outras palavras | "Imagina, acontece com todo mundo. 😊" e "Qual dessas opcoes voce queria?" |
 | 23/12/2026 | A pergunta da pessoa continua o pedido, nao parece outra etapa | "Quer que eu peca a quem para ver isso para voce?" (nunca "quer falar com alguem em especial") |
 | 23/12/2026 | Depois da escolha: ja chamou, ja esta vindo; em outra mensagem, o numero do atendimento | "Ja chamei Vitor, que esta vindo falar com voce." e "Se perguntarem o numero do seu atendimento, e 2026-000032." |
 | 23/12/2026 | O colaborador aceitou: a Sona apresenta e se despede com a carinha triste, uma vez so | "Vitor entrou no chat, foi um prazer conversar com voce, ate a proxima. 😢" |
