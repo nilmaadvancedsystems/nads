@@ -1010,6 +1010,7 @@ function quemVeONadszap(equipe, uids, setor) {
 	const daRole = veem.filter((p) => !!s && doSetor$2(p, s));
 	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map((p) => p.uid);
 }
+const quemAbreONadszap = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null)).map((p) => p.uid);
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -11827,6 +11828,7 @@ exports.proximoProtocolo = proximoProtocolo;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quandoDoEvento = quandoDoEvento;
 exports.quandoInsiste = quandoInsiste;
+exports.quemAbreONadszap = quemAbreONadszap;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemCuidaSozinho = quemCuidaSozinho;
 exports.quemFoiCitado = quemFoiCitado;

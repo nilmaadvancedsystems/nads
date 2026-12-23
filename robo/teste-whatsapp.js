@@ -1309,6 +1309,21 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('pediu pelo nome quem não vê: vai para o setor dele, sem prometer o nome', [sock.mandadas.slice(antes).map(x => x.text), a.setor, a.responsaveis, doc().esperaDe],
         [['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.'], 'fiscal', ['u2'], ['u2']]);
     }
+    // "a sona é somente para diretores, donos" (23/12/2026): chamar o setor inteiro nunca avisa quem não é Diretor nem Dono
+    {
+      const { db } = monta();
+      const id = W.idDaConversa(CLIENTE_FONE), at = () => W.lerAtendimento(db._docs.get('solicitacoesEmail/' + id).atendimento);
+      const DIRETORES = ['u2', 'u3', 'u4', 'u6'], soDiretores = () => [at().responsaveis, db._docs.get('solicitacoesEmail/' + id).pessoas, db._docs.get('solicitacoesEmail/' + id).esperaDe].flat().every(u => DIRETORES.includes(u));
+      await Z.receber(texto(CLIENTE_FONE, 'quero falar com o contábil')); await pausa();
+      const uids = await Z.chamarOSetorTodo(id, CLIENTE_FONE, at(), 'O cliente ficou trocando as opções'); await pausa();
+      igual('o Diretor do setor já estava: chamam os outros Diretores, nunca o Felipe', [uids.slice().sort(), soDiretores()], [DIRETORES, true]);
+      igual('todos os Diretores já chamados: mais ninguém', await Z.chamarOSetorTodo(id, CLIENTE_FONE, at(), 'De novo'), null);
+      let erro = '';
+      try { await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', pessoa: 'u1', nota: 'é dele', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u3' }); } catch (e) { erro = e.message; }
+      verdade('transferir para quem não abre a Sona: recusa', /só dos Diretores/.test(erro) && soDiretores());
+      await Z.atenderAcao({ acao: 'transferir', setor: 'fiscal', nota: 'é nota', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u3' }); await pausa();
+      igual('todos do Fiscal: só a Nilma, que é Dona', [at().setor, at().responsaveis], ['fiscal', ['u2']]);
+    }
     const ANO = new Date().getFullYear();
     for (const [caso, frase, resposta, quem] of [
       ['pelo nome', 'Queria falar com o Felipe', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u3']],
