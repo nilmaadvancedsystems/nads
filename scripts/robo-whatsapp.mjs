@@ -34,6 +34,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappSemCadastro.ts') + ';',
   // as perguntas do balancete, balanço e extratos (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappDocumento.ts') + ';',
+  // o jeito de falar da Sona: não repetir palavra, vírgula e ponto (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappJeitoDaSona.ts') + ';',
   // o resumo para quem assume e a ameaça que vai sempre a uma pessoa (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappTransbordo.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)

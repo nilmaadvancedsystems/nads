@@ -1013,6 +1013,65 @@ function chipsCom(antes, chip) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappJeitoDaSona.ts
+const MENSAGENS_SEM_REPETIR = 4;
+const FAMILIAS = [
+	[/\bcert(o|a|inho|inha|eza)\b/, 3],
+	[/\bperfeito\b/, 3],
+	[/\bcombinado\b/, 3],
+	[/\bclaro\b/, 3],
+	[/\bentend(i|ido)\b/, 3],
+	[/\botimo\b/, 3],
+	[/\bmaravilha\b/, 3],
+	[/\bpront(o|inho)\b/, 3],
+	[/\bobrigada\b/, 3],
+	[/\banot(ei|ado)\b/, 3],
+	[/\b(tudo|ta) bem\b|\bta bom\b/, 3],
+	[/\bque bom\b/, 3],
+	[/\bpode deixar\b/, 3],
+	[/\bsem problema\b/, 3],
+	[/\bdesculpa\b/, 3],
+	[/\bcom prazer\b/, 3],
+	[/\bentao\b/, 2],
+	[/\bajud(ar|a|o)\b/, 2],
+	[/😊/u, 1]
+];
+const semAcento = (f) => f.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function repeticao(f, ditas) {
+	const nova = semAcento(f), antes = ditas.slice(-4).map(semAcento);
+	return (antes.includes(nova) ? 5 : 0) + FAMILIAS.reduce((s, [r, peso]) => s + (r.test(nova) && antes.some((a) => r.test(a)) ? peso : 0), 0);
+}
+const vozDaSona = (sorteio = 0, ditas = []) => ({
+	sorteio: Math.min(.999999, Math.max(0, sorteio)),
+	vez: 0,
+	ditas: [...ditas]
+});
+function dizer(voz, frases, trocas = {}, naOrdem = false) {
+	const prontas = frases.map((f) => f.replace(/\{(\w+)\}/g, (_, k) => trocas[k] ?? ""));
+	const pesos = prontas.map((f) => repeticao(f, voz.ditas)), menor = Math.min(...pesos);
+	const servem = prontas.filter((_, i) => pesos[i] === menor);
+	const s = naOrdem ? 0 : voz.sorteio * (1 + 10 * voz.vez) % 1;
+	if (!naOrdem) voz.vez++;
+	const f = servem[Math.floor(s * servem.length)];
+	voz.ditas.push(f);
+	return f;
+}
+const ultimasDitas = (antes, novas) => [...antes || [], ...novas.filter((x) => !!x)].slice(-4);
+function errosDaFrase(f) {
+	return [
+		[/:/, "dois-pontos"],
+		[/["“”']/, "aspas"],
+		[/!/, "exclamação (prefira vírgula e ponto)"],
+		[/\b(setor|departamento|cadastro|sistema)\b/i, "palavra de sistema"],
+		[/\bobrigado\b/i, "a Sona é ela (obrigada)"],
+		[/j[aá] avisei|te responde por aqui/i, "\"já avisei a equipe\""],
+		[/responda? menu|digite/i, "comando de robô"],
+		[/[{}]|undefined/, "faltou preencher"]
+	].filter(([r]) => r.test(f)).map(([, e]) => e).join(", ");
+}
+const JEITO_QUE_O_VITOR_ENSINOU = ["- Não repita a mesma palavra de confirmação (\"Certinho\", \"Perfeito\", \"Combinado\", \"Claro\", \"Obrigada\") nem a mesma frase em 4 mensagens seguidas: olhe a CONVERSA e varie.", "- No texto corrido, prefira vírgula e ponto final. Evite exclamação, aspas e dois-pontos."];
+
+//#endregion
 //#region packages/core/src/empresas/legislacaoDp.ts
 const LEGISLACAO_DP = [
 	{
@@ -1250,10 +1309,10 @@ const saberParaGravar = (itens, por, agora) => ({
 });
 const podeAprovarOSaber = (u) => !!u && (!!u.admin || u.nivel === "diretor" || u.nivel === "dono");
 const COMUNS = new Set("que para com por uma uns umas the dos das nos nas num numa pelo pela pelos pelas ele ela eles elas meu minha meus minhas seu sua seus suas voce voces gostaria queria quero preciso precisa precisamos pode podem posso como onde quando qual quais quanto quanta quantos quantas quem dias sobre isso esse essa este esta aqui ali mais menos muito tem ter tenho temos fazer faco faz feito sera seria ser estou esta estamos vou vai vamos ainda tambem entao porque pois bom boa dia tarde noite ola obrigado obrigada favor empresa escritorio contabilidade sim nao algum alguma tudo todo toda todos todas mesmo agora hoje ontem amanha mes ano".split(" "));
-const semAcento$1 = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const semAcento$2 = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const raiz = (p) => p.length > 5 ? p.slice(0, 5) : p;
 function palavrasDoSaber(t) {
-	return [...new Set(semAcento$1(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3 && !/^\d+$/.test(p) && !COMUNS.has(p)).map(raiz))];
+	return [...new Set(semAcento$2(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3 && !/^\d+$/.test(p) && !COMUNS.has(p)).map(raiz))];
 }
 function legislacaoDoDp(doBanco) {
 	const porId = /* @__PURE__ */ new Map();
@@ -1435,7 +1494,7 @@ const SABER_INICIAL = [
 
 //#endregion
 //#region packages/core/src/robos/whatsappTransbordo.ts
-const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const semAcento$1 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const CASOS = [
 	["falou em Procon", /\bprocon\b/],
 	["falou em Reclame Aqui", /\breclame ?aqui\b/],
@@ -1443,14 +1502,14 @@ const CASOS = [
 	["falou em contestar o pagamento", /\bcharge ?back\b|\bcontestar (o |a |esse |essa )?(pagamento|cobranca|compra)\b/]
 ];
 const casoDelicado = (texto) => {
-	const t = semAcento(texto);
+	const t = semAcento$1(texto);
 	return CASOS.find(([, r]) => r.test(t))?.[0] ?? "";
 };
 const linha = (v, max) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
 function lerTransbordo(v, doCliente = "") {
 	const o = v && typeof v === "object" && !Array.isArray(v) ? v : {};
 	const delicado = casoDelicado(doCliente);
-	const dita = semAcento(o.urgencia);
+	const dita = semAcento$1(o.urgencia);
 	const t = {
 		urgencia: delicado ? "alta" : dita === "alta" || dita === "baixa" ? dita : "media",
 		motivo: linha(o.motivo, 120) || (delicado ? "o cliente " + delicado : ""),
@@ -2998,6 +3057,7 @@ const JEITO_NA_PERGUNTA = [
 	"- Cumprimente só no começo da conversa, pela hora de \"Agora\". Trate por \"você\".",
 	"- Não finja ser uma pessoa da equipe; se perguntarem, é o atendimento automático do escritório.",
 	"- Sem títulos, negrito, \"Prezado\" ou \"Atenciosamente\". No máximo um emoji. Nada de \"blz\", \"vc\", \"kkk\".",
+	...JEITO_QUE_O_VITOR_ENSINOU,
 	"- Lista só para vários documentos ou pendências: \"- DAS – vence <vencimento>, <valor>\". Diga \"mês\", não \"competência\".",
 	"- Notícia ruim: o fato e o próximo passo, com calma. Nunca escolha CFOP, CSOSN, NCM ou alíquota: isso é com o Fiscal.",
 	"- Não prometa prazo que não esteja nos dados. Nunca peça senha, código do gov.br ou dados de banco.",
@@ -4728,7 +4788,7 @@ const palavrasDe = (v) => chave(v).replace(/[^a-z0-9]+/g, " ").trim().split(" ")
 const conjunto = (t) => new Set(t.split(" "));
 const PEDE = conjunto("falar fala conversar tratar passa passe transfere transfira encaminha encaminhe chama chame avisa avise pede peca cade kd");
 const PEDE_NO_INFINITIVO = conjunto("passar transferir encaminhar chamar avisar");
-const PODE = conjunto("pode podia poderia consegue conseguiria como");
+const PODE$1 = conjunto("pode podia poderia consegue conseguiria como");
 const QUER = conjunto("quero queria gostaria preciso precisava");
 const DESFAZ = conjunto("nao nem vou vamos irei vai ja depois");
 const NO_MEIO = conjunto("o a os as com c do da de no na pro pra para ao seu sr sra senhor senhora dona dr dra alguem pessoal equipe setor time departamento por favor pf direto diretamente me mim ai la novamente mesmo urgente");
@@ -4768,7 +4828,7 @@ function pedidoDePessoaOuSetor(texto, equipe) {
 	};
 	for (let i = 0; i < ps.length; i++) {
 		const p = ps[i];
-		if ((PEDE.has(p) || PEDE_NO_INFINITIVO.has(p) && i > 0 && PODE.has(ps[i - 1])) && !desfeito(i)) {
+		if ((PEDE.has(p) || PEDE_NO_INFINITIVO.has(p) && i > 0 && PODE$1.has(ps[i - 1])) && !desfeito(i)) {
 			let j = i + 1;
 			while (j < ps.length && NO_MEIO.has(ps[j])) j++;
 			const achou = alvo(j);
@@ -5125,6 +5185,8 @@ const FRASES_DO_DETALHE = {
 		"Prontinho, anotei aqui.",
 		"Certinho, obrigada.",
 		"Maravilha, obrigada. 😊",
+		"Ótimo, entendi.",
+		"Perfeito, já entendi. 😊",
 		"Anotei aqui, muito obrigada."
 	],
 	confirma: [
@@ -5139,7 +5201,9 @@ const FRASES_DO_DETALHE = {
 		"Perfeito, obrigada por confirmar, já anotei {o}.",
 		"Maravilha, então fica {o}. 😊",
 		"Que bom, já anotei aqui que você precisa {do}.",
-		"Combinado, já anotei que você quer {o}."
+		"Combinado, já anotei que você quer {o}.",
+		"Perfeito, vai ser {o}.",
+		"Tá bom, fica {o}. 😊"
 	],
 	corrige: [
 		"Sem problema, me conta o que eu preciso corrigir?",
@@ -5159,10 +5223,7 @@ const FRASES_DO_DETALHE = {
 		"Tá bom, não tem problema, anotei assim mesmo. 😊"
 	]
 };
-const frase = (qual, sorteio, trocas = {}) => {
-	const f = FRASES_DO_DETALHE[qual];
-	return f[Math.min(f.length - 1, Math.floor(Math.max(0, sorteio) * f.length))].replace(/\{(\w+)\}/g, (_, k) => trocas[k] ?? "");
-};
+const frase = (qual, voz, trocas = {}) => dizer(voz, FRASES_DO_DETALHE[qual], trocas);
 const limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 function documentosDitos(texto) {
 	const t = limpo(texto).replace(/\bcartas? (de )?balancos?\b/g, " ");
@@ -5173,9 +5234,9 @@ function documentosDitos(texto) {
 	].flatMap((r, i) => r.test(t) ? [DOCUMENTOS[i]] : []);
 }
 const finalidadeDita = (texto) => FINALIDADES.filter((f) => f.dita.test(limpo(texto))).map((f) => f.para).join(" e ");
-const ajudo = (para, sorteio) => {
+const ajudo = (para, voz) => {
 	const daLista = para && FINALIDADES.some((f) => f.para === para);
-	return frase("ajudo", sorteio, daLista ? {
+	return frase("ajudo", voz, daLista ? {
 		isso: "o que " + (para === "o fornecedor" ? "o fornecedor pediu" : para + " precisa"),
 		disso: "do que " + (para === "o fornecedor" ? "o fornecedor pediu" : para + " precisa")
 	} : {
@@ -5218,14 +5279,14 @@ const enquete = (tipo, pergunta, opcoes) => ({
 		digita: rotulo
 	}))
 });
-function seguinte(d, responder, agora, sorteio) {
+function seguinte(d, responder, agora, voz) {
 	if (!d.docs?.length) return {
 		detalhe: {
 			...d,
 			etapa: "documento"
 		},
 		responder,
-		enquete: enquete("documento", frase("documento", sorteio), OPCOES_DO_DOCUMENTO)
+		enquete: enquete("documento", frase("documento", voz), OPCOES_DO_DOCUMENTO)
 	};
 	if (!pedeFinalidade(d)) return {
 		detalhe: {
@@ -5240,7 +5301,7 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "finalidade"
 		},
 		responder,
-		enquete: enquete("finalidade", frase("finalidade", sorteio), FINALIDADES.map((f) => f.rotulo))
+		enquete: enquete("finalidade", frase("finalidade", voz), FINALIDADES.map((f) => f.rotulo))
 	};
 	if (!d.periodo) return {
 		detalhe: {
@@ -5248,7 +5309,7 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "periodo"
 		},
 		responder,
-		depois: frase("periodo", sorteio)
+		depois: frase("periodo", voz)
 	};
 	return {
 		detalhe: {
@@ -5256,22 +5317,22 @@ function seguinte(d, responder, agora, sorteio) {
 			etapa: "confirma"
 		},
 		responder,
-		depois: frase("confirma", sorteio, trocasDe(d))
+		depois: frase("confirma", voz, trocasDe(d))
 	};
 }
-const comecarODetalhe = (responder, texto, agora, sorteio = 0) => seguinte(juntar({ etapa: "documento" }, texto, agora) || { etapa: "documento" }, responder, agora, sorteio);
+const comecarODetalhe = (responder, texto, agora, voz = vozDaSona()) => seguinte(juntar({ etapa: "documento" }, texto, agora) || { etapa: "documento" }, responder, agora, voz);
 const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;
 const NAO_DITO = /^(n+a*o+|n|errado|(es)?ta errado|incorreto|negativo|nada disso)\b/;
 const MAS = /\b(mas|porem|so que|menos|nao)\b/;
 const SEM_SABER = /\b(nao (sei|lembro|tenho certeza)|tanto faz|qualquer|voce que sabe)\b/;
-function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
+function passoDoDetalhe(d, texto, agora, { voto, voz = vozDaSona() } = {}) {
 	if (voto === "documento") {
 		const docs = documentosDitos(texto);
 		if (!docs.length || docs.join() === (d.docs || []).join()) return null;
 		return seguinte({
 			...d,
 			docs
-		}, frase("escolheu", sorteio, { doc: juntos(docs) }), agora, sorteio);
+		}, frase("escolheu", voz, { doc: juntos(docs) }), agora, voz);
 	}
 	if (voto === "finalidade") {
 		const finalidade = finalidadeDita(texto);
@@ -5279,7 +5340,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 		return seguinte({
 			...d,
 			finalidade
-		}, ajudo(finalidade, sorteio), agora, sorteio);
+		}, ajudo(finalidade, voz), agora, voz);
 	}
 	if (!/[\p{L}\p{N}]/u.test(texto) && !/^[👍👌✅]/u.test(texto.trim())) return null;
 	const simples = limpo(texto).replace(/[^a-z0-9]+/g, " ").trim();
@@ -5295,14 +5356,14 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 				etapa: "corrige",
 				tentou: false
 			},
-			responder: frase("corrige", sorteio)
+			responder: frase("corrige", voz)
 		};
 		if (!mudou && (/^[👍👌✅]/u.test(texto.trim()) || !!novo || SIM_DITO.test(simples) && !MAS.test(simples))) return {
 			detalhe: {
 				...d,
 				etapa: "feito"
 			},
-			responder: frase("feito", sorteio, trocasDe(d))
+			responder: frase("feito", voz, trocasDe(d))
 		};
 	}
 	if (ehSoCumprimento(texto) || ehOkOuObrigado(texto) || !/[\p{L}\p{N}]/u.test(texto)) return null;
@@ -5311,14 +5372,14 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 	if (junto) {
 		const mudouODoc = !!junto.docs?.length && junto.docs.join() !== (d.docs || []).join();
 		const mudouPara = !!junto.finalidade && junto.finalidade !== d.finalidade;
-		return seguinte(junto, junto.periodo !== d.periodo ? frase("li", sorteio) : mudouODoc ? frase("escolheu", sorteio, { doc: juntos(junto.docs) }) : mudouPara ? ajudo(junto.finalidade, sorteio) : frase("li", sorteio), agora, sorteio);
+		return seguinte(junto, junto.periodo !== d.periodo ? frase("li", voz) : mudouODoc ? frase("escolheu", voz, { doc: juntos(junto.docs) }) : mudouPara ? ajudo(junto.finalidade, voz) : frase("li", voz), agora, voz);
 	}
 	if (d.etapa === "finalidade" || pedeFinalidade(d) && (d.etapa === "confirma" || d.etapa === "corrige") && /^(nao )?(e |seria )?(para|pra) /.test(simples)) {
 		const finalidade = SEM_SABER.test(simples) ? "" : comAsPalavrasDele(texto);
 		return seguinte({
 			...d,
 			finalidade
-		}, ajudo("", sorteio), agora, sorteio);
+		}, ajudo("", voz), agora, voz);
 	}
 	if (d.etapa === "feito") return "outro";
 	if (d.etapa === "periodo" && !d.tentou && !SEM_SABER.test(simples)) return {
@@ -5326,8 +5387,8 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 			...d,
 			tentou: true
 		},
-		responder: frase("naoLi", sorteio),
-		depois: frase("deNovo", sorteio)
+		responder: frase("naoLi", voz),
+		depois: frase("deNovo", voz)
 	};
 	return {
 		detalhe: {
@@ -5335,7 +5396,7 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 			etapa: "feito",
 			...d.etapa === "corrige" ? { periodo: void 0 } : {}
 		},
-		responder: frase("desisti", sorteio)
+		responder: frase("desisti", voz)
 	};
 }
 
@@ -5344,7 +5405,6 @@ function passoDoDetalhe(d, texto, agora, { voto, sorteio = 0 } = {}) {
 const PERGUNTA_VALE_MS = 864e5;
 const FALOU_COM_A_EQUIPE_MS = 6048e5;
 const REPETIR_DEPOIS_DE_MS = 12e4;
-const sorteada = (frases, sorteio) => frases[Math.min(frases.length - 1, Math.floor(Math.max(0, sorteio) * frases.length))];
 const PERGUNTAS_DO_ASSUNTO = [
 	"Qual assunto gostaria de tratar?",
 	"Sobre qual assunto você gostaria de falar?",
@@ -5412,12 +5472,18 @@ const FRASES_DO_REFORCO = [
 	"Claro, com prazer! Vamos falar de {assunto}.",
 	"Combinado então! Vamos conversar sobre {assunto}."
 ];
-const FRASE_DA_TROCA = "Sem problema, então vamos falar de {assunto}.";
-const reforco = (assunto, sorteio, trocou) => (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]).replace("{assunto}", assunto[0].toLowerCase() + assunto.slice(1));
-const CONTE_O_ASSUNTO = {
-	responder: "Claro! 😊",
-	depois: "Me conta em poucas palavras o que você precisa?"
-};
+const FRASES_DA_TROCA = [
+	"Sem problema, então vamos falar de {assunto}.",
+	"Tranquilo, vamos falar de {assunto}.",
+	"Tudo bem, a gente fala de {assunto}."
+];
+const reforco = (assunto, voz, trocou) => dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: assunto[0].toLowerCase() + assunto.slice(1) }, trocou);
+const PODE = [
+	"Claro! 😊",
+	"Pode deixar. 😊",
+	"Com prazer. 😊"
+];
+const CONTE_O_ASSUNTO = "Me conta em poucas palavras o que você precisa?";
 const DO_DIA_A_DIA = [
 	["dp", /\b(contratar|carteira assinada|registrar (um |uma )?(pessoa|menin[oa]|moc[oa])|horas? extras?)\b/],
 	["fiscal", /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar)\b/],
@@ -5463,21 +5529,17 @@ const FRASES_DO_AGRADECIMENTO = [
 	"Maravilha, vou passar tudo para {nome}.",
 	"Tudo certo, vou chamar {nome} para falar com você."
 ];
-function agradecimento(nome, sorteio = 0, antes = "") {
-	const comeco = (f) => f.split(/[^\p{L}]/u)[0];
-	const servem = FRASES_DO_AGRADECIMENTO.filter((f) => comeco(f) !== comeco(antes));
-	return servem[Math.min(servem.length - 1, Math.floor(Math.max(0, sorteio) * servem.length))].replace("{nome}", nome ? "*" + nome + "*" : "a equipe");
-}
+const agradecimento = (nome, voz = vozDaSona()) => dizer(voz, FRASES_DO_AGRADECIMENTO, { nome: nome ? "*" + nome + "*" : "a equipe" });
 const mensagemDoProtocolo = (protocolo, novo) => "📌 O número do seu protocolo " + (novo ? "é" : "continua") + " *" + protocolo + "*.";
 const semResposta = (g) => !g.pessoa || g.pessoa.em === g.avisoEm;
 const trocouOAssunto = (g, voto) => !!voto && g?.semCadastro === "passou" && g.assunto !== voto && semResposta(g);
 const trocouAPessoa = (g, voto) => !!voto && g?.semCadastro === "passou" && !!g.setor && (g.quem || "Sem preferência") !== voto && semResposta(g);
 const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenho( preferencia)?|pode ser qualquer (um|uma|pessoa))$/;
 const simples = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-function escolheuAPessoa(equipe, setor, nome, agora, { assunto = "", disse, detalhe, sorteio = 0, antes = "" } = {}) {
+function escolheuAPessoa(equipe, setor, nome, agora, { assunto = "", disse, detalhe, sorteio = 0, ditas } = {}) {
 	const uids = nome ? equipe.filter((p) => p.ativo !== false && p.departamento === setor && String(p.nome || "").trim() === nome).map((p) => p.uid).slice(0, 1) : [];
 	return {
-		responder: agradecimento(nome, sorteio, antes),
+		responder: agradecimento(nome, vozDaSona(sorteio, ditas)),
 		alvo: {
 			uids,
 			setor,
@@ -5500,6 +5562,7 @@ const unicaDoSetor = (equipe, setor) => {
 };
 function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0 } = {}) {
 	const g = guardada || {};
+	const voz = vozDaSona(sorteio, g.ditas);
 	const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < 864e5;
 	const guardar = (semCadastro, mais = {}) => ({
 		avisoEm: agora,
@@ -5511,23 +5574,24 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		detalhe: void 0,
 		...mais
 	});
-	const perguntar = {
+	const perguntar = () => ({
 		responder: ola(agora),
 		enquete: {
 			...ENQUETE_DO_ASSUNTO,
-			pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio)
+			pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO)
 		},
 		alvo: null,
 		guardar: guardar("perguntou")
-	};
-	if (pediuOMenu(texto)) return perguntar;
+	});
+	if (pediuOMenu(texto)) return perguntar();
 	if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
 		if (g.semCadastro === "passou" && !trocouAPessoa(g, votoDaPessoa)) return null;
 		return escolheuAPessoa(equipe, g.setor, votoDaPessoa === "Sem preferência" ? "" : votoDaPessoa, agora, {
 			assunto: g.assunto,
 			disse: g.disse,
 			detalhe: g.detalhe,
-			sorteio
+			sorteio,
+			ditas: g.ditas
 		});
 	}
 	const noDetalhe = !!g.detalhe && !!g.setor && (g.semCadastro === "detalhando" || g.semCadastro === "escolhendo");
@@ -5552,7 +5616,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	if (votoDoDetalhe) {
 		const p = noDetalhe ? passoDoDetalhe(g.detalhe, texto, agora, {
 			voto: votoDoDetalhe,
-			sorteio
+			voz
 		}) : null;
 		return p && p !== "outro" ? detalhou(p, {
 			assunto: g.assunto || "",
@@ -5567,18 +5631,19 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	const escolhendo = vale && (g.semCadastro === "escolhendo" || g.semCadastro === "detalhando") && !!g.setor;
 	const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
 	if (tocou && !tocou[1]) return {
-		...CONTE_O_ASSUNTO,
+		responder: dizer(voz, PODE, {}, true),
+		depois: CONTE_O_ASSUNTO,
 		alvo: null,
 		guardar: guardar("perguntou")
 	};
 	if (tocou) {
 		if (escolhendo && g.assunto === tocou[0]) return null;
-		if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS) return detalhou(comecarODetalhe(reforco(tocou[0], sorteio, trocou || escolhendo && !!g.assunto), "", agora, sorteio), {
+		if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS) return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto), "", agora, voz), {
 			assunto: tocou[0],
 			setor: tocou[1]
 		});
 		return {
-			responder: reforco(tocou[0], sorteio, trocou || escolhendo && !!g.assunto),
+			responder: reforco(tocou[0], voz, trocou || escolhendo && !!g.assunto),
 			escolher: tocou[1],
 			alvo: null,
 			guardar: guardar("escolhendo", {
@@ -5592,11 +5657,12 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		assunto: g.assunto,
 		disse: g.disse,
 		detalhe: g.detalhe,
-		sorteio
+		sorteio,
+		ditas: g.ditas
 	});
 	const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe) || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
 	if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto))) return {
-		responder: sorteada(BEM_E_EU, sorteio),
+		responder: dizer(voz, BEM_E_EU),
 		alvo: null,
 		guardar: guardar(g.semCadastro, {
 			assunto: g.assunto || "",
@@ -5609,8 +5675,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	if ((detalhando || escolhendo && g.detalhe) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
 		const outro = !detalhando || g.detalhe.etapa === "finalidade" || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
 		if (!outro || outro === g.setor) {
-			if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar;
-			const p = passoDoDetalhe(g.detalhe, texto, agora, { sorteio });
+			if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar();
+			const p = passoDoDetalhe(g.detalhe, texto, agora, { voz });
 			if (p && p !== "outro") return detalhou(p, {
 				assunto: g.assunto || "",
 				setor: g.setor,
@@ -5618,7 +5684,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			});
 			if (detalhando) return null;
 		} else return {
-			responder: "Claro! 😊",
+			responder: dizer(voz, PODE, {}, true),
 			escolher: outro,
 			alvo: null,
 			guardar: guardar("escolhendo", {
@@ -5630,8 +5696,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
 		const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
 		if (vaiBem || NAO_VAI_BEM.test(dito)) return {
-			responder: vaiBem ? sorteada(E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM, sorteio) : "Poxa, espero que melhore logo. Vou te ajudar no que eu puder.",
-			depois: sorteada(ESCOLHA, sorteio * 10 % 1),
+			responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM) : "Poxa, espero que melhore logo. Vou te ajudar no que eu puder.",
+			depois: dizer(voz, ESCOLHA),
 			alvo: null,
 			guardar: {
 				...guardar("perguntou"),
@@ -5662,14 +5728,14 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		guardar: passou
 	};
 	if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
-	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
+	if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar();
 	if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
-	if (afunila && alvo && alvo.setor === "contabil" && !alvo.uids.length && !escolhendo && documentosDitos(texto).some((x) => x !== "Extratos")) return detalhou(comecarODetalhe(esperando ? "Claro! 😊" : ola(agora), texto, agora, sorteio), {
+	if (afunila && alvo && alvo.setor === "contabil" && !alvo.uids.length && !escolhendo && documentosDitos(texto).some((x) => x !== "Extratos")) return detalhou(comecarODetalhe(esperando ? dizer(voz, PODE, {}, true) : ola(agora), texto, agora, voz), {
 		setor: "contabil",
 		disse
 	});
 	if (alvo && alvo.setor && !alvo.uids.length && !(escolhendo && alvo.setor === g.setor)) return {
-		responder: esperando || escolhendo ? "Claro! 😊" : ola(agora),
+		responder: esperando || escolhendo ? dizer(voz, PODE, {}, true) : ola(agora),
 		escolher: alvo.setor,
 		alvo: null,
 		guardar: guardar("escolhendo", {
@@ -5678,7 +5744,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		})
 	};
 	if (alvo || esperando) {
-		const obrigada = agradecimento(alvo?.nome || "", sorteio);
+		const obrigada = agradecimento(alvo?.nome || "", voz);
 		return {
 			...esperando || escolhendo ? { responder: obrigada } : {
 				responder: ola(agora),
@@ -5688,7 +5754,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			guardar: passou
 		};
 	}
-	return perguntar;
+	return perguntar();
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
 
@@ -10592,6 +10658,7 @@ exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
+exports.FAMILIAS = FAMILIAS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
@@ -10605,6 +10672,7 @@ exports.INSTRUCOES_DO_CLAUDE = INSTRUCOES_DO_CLAUDE;
 exports.INSTRUCOES_DO_ESCRITOR = INSTRUCOES_DO_ESCRITOR;
 exports.JEITO_DE_ESCREVER = JEITO_DE_ESCREVER;
 exports.JEITO_NA_PERGUNTA = JEITO_NA_PERGUNTA;
+exports.JEITO_QUE_O_VITOR_ENSINOU = JEITO_QUE_O_VITOR_ENSINOU;
 exports.LIMITE_DA_PERGUNTA = LIMITE_DA_PERGUNTA;
 exports.LIMITE_DE_AUDIOS_POR_DIA = LIMITE_DE_AUDIOS_POR_DIA;
 exports.LIMITE_DE_AUDIOS_POR_NUMERO = LIMITE_DE_AUDIOS_POR_NUMERO;
@@ -10633,6 +10701,7 @@ exports.MAX_RESPOSTA_DO_SABER = MAX_RESPOSTA_DO_SABER;
 exports.MAX_SAIDAS_DA_SIMULACAO = MAX_SAIDAS_DA_SIMULACAO;
 exports.MAX_TEXTO_DA_SIMULACAO = MAX_TEXTO_DA_SIMULACAO;
 exports.MAX_TRECHOS_DO_SABER = MAX_TRECHOS_DO_SABER;
+exports.MENSAGENS_SEM_REPETIR = MENSAGENS_SEM_REPETIR;
 exports.MENU_DE_NOVO_MS = MENU_DE_NOVO_MS;
 exports.MENU_VALE_MS = MENU_VALE_MS;
 exports.MESES_DA_PASTA = MESES_DA_PASTA;
@@ -10750,6 +10819,7 @@ exports.descricaoComAcrescimo = descricaoComAcrescimo;
 exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
 exports.deveEncerrarSozinho = deveEncerrarSozinho;
+exports.dizer = dizer;
 exports.doSetorSemEmpresa = doSetorSemEmpresa;
 exports.documentosDitos = documentosDitos;
 exports.documentosParaOClaude = documentosParaOClaude;
@@ -10766,6 +10836,7 @@ exports.enqueteDoVoto = enqueteDoVoto;
 exports.enquetesQueValem = enquetesQueValem;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
+exports.errosDaFrase = errosDaFrase;
 exports.escolhaPor = escolhaPor;
 exports.escolheuAPessoa = escolheuAPessoa;
 exports.especialDaEnquete = especialDaEnquete;
@@ -10908,6 +10979,7 @@ exports.saberParaGravar = saberParaGravar;
 exports.saberParecido = saberParecido;
 exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
+exports.semAcento = semAcento;
 exports.semConcluirPronto = semConcluirPronto;
 exports.semCumprimentarDeNovo = semCumprimentarDeNovo;
 exports.semDarPorFeito = semDarPorFeito;
@@ -10948,6 +11020,7 @@ exports.transferenciaMuda = transferenciaMuda;
 exports.trocouAPessoa = trocouAPessoa;
 exports.trocouOAssunto = trocouOAssunto;
 exports.ultimaTransferencia = ultimaTransferencia;
+exports.ultimasDitas = ultimasDitas;
 exports.umaDas = umaDas;
 exports.unicaDoSetor = unicaDoSetor;
 exports.usaOWhatsapp = usaOWhatsapp;
@@ -10955,4 +11028,5 @@ exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
 exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
+exports.vozDaSona = vozDaSona;
 exports.wavMono16 = wavMono16;

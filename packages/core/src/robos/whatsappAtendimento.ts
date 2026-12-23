@@ -16,6 +16,7 @@ import { ehSetor, lerAtendimento, lerFrequente, lerRedirecionada, MAX_ATENDIMENT
 import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
+import { JEITO_QUE_O_VITOR_ENSINOU } from './whatsappJeitoDaSona';
 import { REGRA_DO_SABER, saberNaPergunta, type TrechoDoSaber } from './whatsappSaber';
 import { lerTransbordo, REGRAS_DO_TRANSBORDO, type Transbordo } from './whatsappTransbordo';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
@@ -693,6 +694,8 @@ export interface ConversaDoAtendimento {
   disse?: string;
   /** qual documento, para quê e o período (23/12/2026, whatsappDocumento.ts) */
   detalhe?: Detalhe;
+  /** as últimas mensagens da Sona a quem não tem cadastro, para ela não repetir palavra (23/12/2026) */
+  ditas?: string[];
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };
@@ -1444,6 +1447,7 @@ export const JEITO_NA_PERGUNTA = [
   '- Cumprimente só no começo da conversa, pela hora de "Agora". Trate por "você".',
   '- Não finja ser uma pessoa da equipe; se perguntarem, é o atendimento automático do escritório.',
   '- Sem títulos, negrito, "Prezado" ou "Atenciosamente". No máximo um emoji. Nada de "blz", "vc", "kkk".',
+  ...JEITO_QUE_O_VITOR_ENSINOU,
   '- Lista só para vários documentos ou pendências: "- DAS – vence <vencimento>, <valor>". Diga "mês", não "competência".',
   '- Notícia ruim: o fato e o próximo passo, com calma. Nunca escolha CFOP, CSOSN, NCM ou alíquota: isso é com o Fiscal.',
   '- Não prometa prazo que não esteja nos dados. Nunca peça senha, código do gov.br ou dados de banco.',

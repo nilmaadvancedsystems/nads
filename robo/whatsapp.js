@@ -2626,7 +2626,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   const daPessoa = passo.escolher ? W.enqueteDaPessoa(equipe, passo.escolher, afunila ? Math.random() : 0) : null;
   if (passo.escolher && !daPessoa) {
     const { assunto, disse, detalhe } = passo.guardar;
-    const direto = W.escolheuAPessoa(equipe, passo.escolher, W.unicaDoSetor(equipe, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), antes: passo.responder });
+    const direto = W.escolheuAPessoa(equipe, passo.escolher, W.unicaDoSetor(equipe, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), ditas: W.ultimasDitas(guardada && guardada.ditas, [passo.responder]) });
     passo = Object.assign(direto, { responder: passo.responder, depois: direto.responder });
   }
   const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
@@ -2654,14 +2654,17 @@ async function atenderSemCadastro(r, guardada, agora) {
   }
   // com uma pessoa só, a conversa fica com ela (as 4 h de quem respondeu): o robô não pergunta mais nada
   if (passo.alvo && uids.length && doAssunto.length === 1) conversa.pessoa = { uid: uids[0], em: agora };
+  const enquete = passo.enquete || (passo.escolher ? daPessoa : null);
+  const doProtocolo = p ? W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) : '';
+  // o que ela diz agora fica guardado, para não repetir palavra nas próximas 4 mensagens (23/12/2026)
+  conversa.ditas = W.ultimasDitas(guardada && guardada.ditas, [passo.responder, passo.depois, doProtocolo, enquete && enquete.pergunta]);
   gravarAtendimento(r.numero, conversa);
   if (p) guardarProtocolo(r.numero, p.atendimento.protocolo);
   await enviar(r.numero, { text: passo.responder }, true);
   // em mensagens curtas, como gente (22/12/2026): a segunda com o "digitando", sem o intervalo sorteado; o protocolo, separado
   if (passo.depois) await enviar(r.numero, { text: passo.depois }, true, { seguida: true });
-  if (p) await enviar(r.numero, { text: W.mensagemDoProtocolo(p.atendimento.protocolo, p.novo) }, true, { seguida: true });
+  if (doProtocolo) await enviar(r.numero, { text: doProtocolo }, true, { seguida: true });
   // a pergunta vai em outra mensagem, sem o nome: a enquete; sem ela (a chave desligada, não saiu), o texto
-  const enquete = passo.enquete || (passo.escolher ? daPessoa : null);
   if (enquete && !await mandarEnquete(r.numero, enquete, true)) await enviar(r.numero, { text: enquete.tipo === 'assunto' ? enquete.pergunta : W.perguntaEmTexto(enquete) }, true);
   st.log('whatsapp: número sem cadastro -', !passo.alvo && enquete ? 'perguntei (' + enquete.tipo + ')' : passo.guardar.semCadastro === 'detalhando' ? 'perguntei (' + passo.guardar.detalhe.etapa + ')' : uids.length ? 'passei para ' + uids.length + ' pessoa(s)' : 'ficou com a equipe');
 }

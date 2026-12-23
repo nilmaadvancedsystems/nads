@@ -6,6 +6,7 @@
 // período sem exemplo, e a confirmação por escrito ("não seria em enquete, o cliente iria afirmar"). As frases daqui: vírgula e
 // ponto, sem dois-pontos, aspas nem exclamação.
 // Quem já escreve tudo ("balancete de janeiro a novembro para licitação") pula o que já disse. Só a lógica.
+import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { ehOkOuObrigado, ehSoCumprimento } from './whatsappAtendimento';
 import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
 import { lerPeriodo } from './whatsappPeriodo';
@@ -46,19 +47,16 @@ export const FRASES_DO_DETALHE = {
   finalidade: ['E para qual finalidade seria?'],
   ajudo: ['Entendi, vou te ajudar com {isso}. 😊', 'Pode deixar, vou te ajudar com {isso}.', 'Certo, pode contar comigo, vamos cuidar {disso}.', 'Entendi, a gente te ajuda com {isso}. 😊', 'Não se preocupe, vou te ajudar com {isso}.', 'Combinado, vamos te ajudar com {isso}. 😊'],
   periodo: ['E para qual período seria?', 'Para qual período você precisa?', 'Me conta, para qual período?', 'E seria para qual período?'],
-  li: ['Anotei aqui, obrigada.', 'Obrigada, já anotei aqui. 😊', 'Prontinho, anotei aqui.', 'Certinho, obrigada.', 'Maravilha, obrigada. 😊', 'Anotei aqui, muito obrigada.'],
+  li: ['Anotei aqui, obrigada.', 'Obrigada, já anotei aqui. 😊', 'Prontinho, anotei aqui.', 'Certinho, obrigada.', 'Maravilha, obrigada. 😊', 'Ótimo, entendi.', 'Perfeito, já entendi. 😊', 'Anotei aqui, muito obrigada.'],
   confirma: ['Então você quer {o}, é isso?', 'Só para eu não errar, você precisa {do}, certo?', 'Deixa eu ver se entendi, você quer {o}, é isso mesmo?', 'Então seria {o}, está certinho?', 'Só confirmando com você, seria {o}, né?'],
-  feito: ['Ótimo, então você quer {o}. 😊', 'Perfeito, obrigada por confirmar, já anotei {o}.', 'Maravilha, então fica {o}. 😊', 'Que bom, já anotei aqui que você precisa {do}.', 'Combinado, já anotei que você quer {o}.'],
+  feito: ['Ótimo, então você quer {o}. 😊', 'Perfeito, obrigada por confirmar, já anotei {o}.', 'Maravilha, então fica {o}. 😊', 'Que bom, já anotei aqui que você precisa {do}.', 'Combinado, já anotei que você quer {o}.', 'Perfeito, vai ser {o}.', 'Tá bom, fica {o}. 😊'],
   corrige: ['Sem problema, me conta o que eu preciso corrigir?', 'Imagina, sem problema, o que eu anotei errado?', 'Tudo bem, eu corrijo. 😊 Como seria o certo?', 'Desculpa, me diz como é o certo que eu arrumo.'],
   naoLi: ['Desculpa, não peguei o período direitinho.', 'Ai, me perdi um pouquinho no período.', 'Desculpa, acho que não entendi bem o período.'],
   deNovo: ['Pode me dizer o mês e o ano em que começa e em que termina?', 'Me escreve o mês e o ano, do começo e do fim?'],
   desisti: ['Tudo bem, deixei anotado do jeitinho que você escreveu. 😊', 'Sem problema, já anotei o que você me contou. 😊', 'Tá bom, não tem problema, anotei assim mesmo. 😊'],
 } as const;
 type Frase = keyof typeof FRASES_DO_DETALHE;
-const frase = (qual: Frase, sorteio: number, trocas: Record<string, string> = {}): string => {
-  const f = FRASES_DO_DETALHE[qual];
-  return f[Math.min(f.length - 1, Math.floor(Math.max(0, sorteio) * f.length))]!.replace(/\{(\w+)\}/g, (_, k: string) => trocas[k] ?? '');
-};
+const frase = (qual: Frase, voz: Voz, trocas: Record<string, string> = {}): string => dizer(voz, FRASES_DO_DETALHE[qual], trocas);
 
 // ---------- o que o cliente escreveu ----------
 const limpo = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -68,9 +66,9 @@ export function documentosDitos(texto: string): Documento[] {
 }
 const finalidadeDita = (texto: string): string => FINALIDADES.filter(f => f.dita.test(limpo(texto))).map(f => f.para).join(' e ');
 /** o tom de ajuda depois que ele conta para quê; `para` = "a licitação" */
-const ajudo = (para: string, sorteio: number): string => {
+const ajudo = (para: string, voz: Voz): string => {
   const daLista = para && FINALIDADES.some(f => f.para === para);
-  return frase('ajudo', sorteio, daLista ? { isso: 'o que ' + (para === 'o fornecedor' ? 'o fornecedor pediu' : para + ' precisa'), disso: 'do que ' + (para === 'o fornecedor' ? 'o fornecedor pediu' : para + ' precisa') } : { isso: 'isso', disso: 'disso' });
+  return frase('ajudo', voz, daLista ? { isso: 'o que ' + (para === 'o fornecedor' ? 'o fornecedor pediu' : para + ' precisa'), disso: 'do que ' + (para === 'o fornecedor' ? 'o fornecedor pediu' : para + ' precisa') } : { isso: 'isso', disso: 'disso' });
 };
 /** "é para o banco" → "o banco"; comprido demais não se repete ao cliente (fica no que ele escreveu, para a equipe) */
 const comAsPalavrasDele = (texto: string): string => {
@@ -101,16 +99,16 @@ export const resumoDoDetalhe = (d: Detalhe | null | undefined): string => {
 
 const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta: pergunta.slice(0, 255), opcoes: opcoes.map(rotulo => ({ rotulo, digita: rotulo })) });
 /** A próxima pergunta que falta, com `responder` antes dela. */
-function seguinte(d: Detalhe, responder: string, agora: number, sorteio: number): PassoDoDetalhe {
-  if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', sorteio), OPCOES_DO_DOCUMENTO) };
+function seguinte(d: Detalhe, responder: string, agora: number, voz: Voz): PassoDoDetalhe {
+  if (!d.docs?.length) return { detalhe: { ...d, etapa: 'documento' }, responder, enquete: enquete('documento', frase('documento', voz), OPCOES_DO_DOCUMENTO) };
   if (!pedeFinalidade(d)) return { detalhe: { ...d, etapa: 'feito' }, responder };
-  if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', sorteio), FINALIDADES.map(f => f.rotulo)) };
-  if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', sorteio) };
-  return { detalhe: { ...d, etapa: 'confirma' }, responder, depois: frase('confirma', sorteio, trocasDe(d)) };
+  if (d.finalidade === undefined) return { detalhe: { ...d, etapa: 'finalidade' }, responder, enquete: enquete('finalidade', frase('finalidade', voz), FINALIDADES.map(f => f.rotulo)) };
+  if (!d.periodo) return { detalhe: { ...d, etapa: 'periodo' }, responder, depois: frase('periodo', voz) };
+  return { detalhe: { ...d, etapa: 'confirma' }, responder, depois: frase('confirma', voz, trocasDe(d)) };
 }
 /** O começo: o que ele já disse (se disse) não se pergunta de novo. */
-export const comecarODetalhe = (responder: string, texto: string, agora: number, sorteio = 0): PassoDoDetalhe =>
-  seguinte(juntar({ etapa: 'documento' }, texto, agora) || { etapa: 'documento' }, responder, agora, sorteio);
+export const comecarODetalhe = (responder: string, texto: string, agora: number, voz: Voz = vozDaSona()): PassoDoDetalhe =>
+  seguinte(juntar({ etapa: 'documento' }, texto, agora) || { etapa: 'documento' }, responder, agora, voz);
 
 // o que ele escreve para confirmar ("sim", "isso aí", "tá certinho, obrigada") ou negar, já sem acento e pontuação
 const SIM_DITO = /^(s+i*m+|s+|isso|eh?( (isso|sim|mesmo)|$)|certo|certinho|(es)?ta (certo|certinho|correto|otimo|perfeito)|corret[oa]|exat[oa]|exatamente|perfeito|confirm(o|ado|a)|pode( ser)?|positivo|ok(ay)?|ahn?ham?|aham|uhum|claro|com certeza|beleza|blz|joia|show|otimo|obrigad[oa]|fechado|combinado)\b/;
@@ -122,24 +120,24 @@ const SEM_SABER = /\b(nao (sei|lembro|tenho certeza)|tanto faz|qualquer|voce que
  * O que fazer com a resposta. `voto` = o toque numa das enquetes daqui. null = nada a fazer (o "ok" solto, o emoji); 'outro' = o
  * texto não fala disto (pode ser outro assunto); `detalhe.etapa` 'feito' = pode perguntar com quem ele quer falar.
  */
-export function passoDoDetalhe(d: Detalhe, texto: string, agora: number, { voto, sorteio = 0 }: { voto?: TipoDaEnquete; sorteio?: number } = {}): PassoDoDetalhe | null | 'outro' {
+export function passoDoDetalhe(d: Detalhe, texto: string, agora: number, { voto, voz = vozDaSona() }: { voto?: TipoDaEnquete; voz?: Voz } = {}): PassoDoDetalhe | null | 'outro' {
   if (voto === 'documento') {
     const docs = documentosDitos(texto);
     if (!docs.length || docs.join() === (d.docs || []).join()) return null;
-    return seguinte({ ...d, docs }, frase('escolheu', sorteio, { doc: juntos(docs) }), agora, sorteio);
+    return seguinte({ ...d, docs }, frase('escolheu', voz, { doc: juntos(docs) }), agora, voz);
   }
   if (voto === 'finalidade') {
     const finalidade = finalidadeDita(texto);
     if (!finalidade || !pedeFinalidade(d) || d.finalidade === finalidade) return null;
-    return seguinte({ ...d, finalidade }, ajudo(finalidade, sorteio), agora, sorteio);
+    return seguinte({ ...d, finalidade }, ajudo(finalidade, voz), agora, voz);
   }
   if (!/[\p{L}\p{N}]/u.test(texto) && !/^[👍👌✅]/u.test(texto.trim())) return null;
   const simples = limpo(texto).replace(/[^a-z0-9]+/g, ' ').trim();
   if (d.etapa === 'confirma') {
     // "sim, é o de 2025": o que ele repete não muda nada, e continua sendo um sim
     const novo = juntar(d, texto, agora), mudou = !!novo && ((['docs', 'finalidade', 'periodo'] as const).some(k => String(novo[k]) !== String(d[k])));
-    if (!mudou && NAO_DITO.test(simples) && !/^(nao )?(e |seria )?(para|pra) /.test(simples)) return { detalhe: { ...d, etapa: 'corrige', tentou: false }, responder: frase('corrige', sorteio) };
-    if (!mudou && (/^[👍👌✅]/u.test(texto.trim()) || !!novo || (SIM_DITO.test(simples) && !MAS.test(simples)))) return { detalhe: { ...d, etapa: 'feito' }, responder: frase('feito', sorteio, trocasDe(d)) };
+    if (!mudou && NAO_DITO.test(simples) && !/^(nao )?(e |seria )?(para|pra) /.test(simples)) return { detalhe: { ...d, etapa: 'corrige', tentou: false }, responder: frase('corrige', voz) };
+    if (!mudou && (/^[👍👌✅]/u.test(texto.trim()) || !!novo || (SIM_DITO.test(simples) && !MAS.test(simples)))) return { detalhe: { ...d, etapa: 'feito' }, responder: frase('feito', voz, trocasDe(d)) };
   }
   if (ehSoCumprimento(texto) || ehOkOuObrigado(texto) || !/[\p{L}\p{N}]/u.test(texto)) return null;
 
@@ -148,17 +146,17 @@ export function passoDoDetalhe(d: Detalhe, texto: string, agora: number, { voto,
   if (junto) {
     const mudouODoc = !!junto.docs?.length && junto.docs.join() !== (d.docs || []).join();
     const mudouPara = !!junto.finalidade && junto.finalidade !== d.finalidade;
-    const responder = junto.periodo !== d.periodo ? frase('li', sorteio) : mudouODoc ? frase('escolheu', sorteio, { doc: juntos(junto.docs!) }) : mudouPara ? ajudo(junto.finalidade!, sorteio) : frase('li', sorteio);
-    return seguinte(junto, responder, agora, sorteio);
+    const responder = junto.periodo !== d.periodo ? frase('li', voz) : mudouODoc ? frase('escolheu', voz, { doc: juntos(junto.docs!) }) : mudouPara ? ajudo(junto.finalidade!, voz) : frase('li', voz);
+    return seguinte(junto, responder, agora, voz);
   }
   // para que ele vai usar, com as palavras dele ("para o banco")
   if (d.etapa === 'finalidade' || (pedeFinalidade(d) && (d.etapa === 'confirma' || d.etapa === 'corrige') && /^(nao )?(e |seria )?(para|pra) /.test(simples))) {
     const finalidade = SEM_SABER.test(simples) ? '' : comAsPalavrasDele(texto);
-    return seguinte({ ...d, finalidade }, ajudo('', sorteio), agora, sorteio);
+    return seguinte({ ...d, finalidade }, ajudo('', voz), agora, voz);
   }
   if (d.etapa === 'feito') return 'outro';
   // não deu para ler o período: pergunta mais uma vez; na segunda, a equipe acerta com ele
-  if (d.etapa === 'periodo' && !d.tentou && !SEM_SABER.test(simples)) return { detalhe: { ...d, tentou: true }, responder: frase('naoLi', sorteio), depois: frase('deNovo', sorteio) };
+  if (d.etapa === 'periodo' && !d.tentou && !SEM_SABER.test(simples)) return { detalhe: { ...d, tentou: true }, responder: frase('naoLi', voz), depois: frase('deNovo', voz) };
   // disse que estava errado e não deu para ler o certo: o período de antes não vai para a equipe
-  return { detalhe: { ...d, etapa: 'feito', ...(d.etapa === 'corrige' ? { periodo: undefined } : {}) }, responder: frase('desisti', sorteio) };
+  return { detalhe: { ...d, etapa: 'feito', ...(d.etapa === 'corrige' ? { periodo: undefined } : {}) }, responder: frase('desisti', voz) };
 }

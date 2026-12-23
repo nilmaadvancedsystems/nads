@@ -1,3 +1,4 @@
+import { vozDaSona } from './whatsappJeitoDaSona';
 import { describe, expect, it } from 'vitest';
 import { agradecimento, doSetorSemEmpresa, enqueteDaPessoa, escolheuAPessoa, FRASES_DO_AGRADECIMENTO, mensagemDoProtocolo, passoSemCadastro, SEM_PREFERENCIA, setorDeQuemNaoTemCadastro, ENQUETE_DO_ASSUNTO, PERGUNTAS_DO_ASSUNTO, FRASES_DO_REFORCO, type GuardadoSemCadastro, PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, PERGUNTA_VALE_MS } from './whatsappSemCadastro';
 import { quemFoiCitado } from './whatsappComQuem';
@@ -224,8 +225,8 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
   it('as frases: todas com o nome, nenhuma com setor, "já avisei" nem promessa de que é a pessoa que escreve; duas seguidas não começam igual', () => {
     expect(new Set(FRASES_DO_AGRADECIMENTO).size).toBe(FRASES_DO_AGRADECIMENTO.length);
     for (const f of FRASES_DO_AGRADECIMENTO) { expect(f.split('{nome}')).toHaveLength(2); expect(f).not.toMatch(/setor|j[aá] avisei|te responde|:/i); }
-    for (let i = 0; i < 1; i += 0.05) expect(agradecimento('Bia', i, 'Obrigada! Então vamos falar de folha.')).not.toMatch(/^Obrigada/);
-    expect(agradecimento('', 0.999)).toBe('Tudo certo, vou chamar a equipe para falar com você.');
+    for (let i = 0; i < 1; i += 0.05) expect(agradecimento('Bia', vozDaSona(i, ['Obrigada! Então vamos falar de folha.']))).not.toMatch(/^Obrigada/);
+    expect(agradecimento('', vozDaSona(0.999))).toBe('Tudo certo, vou chamar a equipe para falar com você.');
     expect(escolheuAPessoa(EQUIPE, 'dp', 'Sávio', AGORA).alvo?.uids).toEqual(['sav']);
   });
   it('o protocolo sai separado e sem o setor', () => {

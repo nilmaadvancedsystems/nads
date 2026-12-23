@@ -87,7 +87,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   it('corrige na mesma frase ou depois, e confirma de novo', () => {
     const c = ateConfirmar();
     expect(c.diz('não, é 2024')?.depois).toContain('de 01/2024 a 12/2024 para a auditoria');
-    expect(c.diz('sim, mas só o balanço')?.depois).toBe('Então você quer o balanço de 01/2024 a 12/2024 para a auditoria, é isso?');
+    expect(c.diz('sim, mas só o balanço')?.depois).toContain('balanço de 01/2024 a 12/2024 para a auditoria');
     expect(c.diz('não, é para o banco')?.depois).toContain('para o banco');
     c.diz('não');
     expect(c.diz('é pra licitação')?.depois).toContain('do balanço de 01/2024 a 12/2024 para a licitação'.slice(3));

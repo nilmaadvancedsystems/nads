@@ -19,6 +19,7 @@ import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar 
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
 import { ehOkOuObrigado, ehSoCumprimento, saudacaoDoAtendimento } from './whatsappAtendimento';
 import { comecarODetalhe, documentosDitos, passoDoDetalhe, type Detalhe, type PassoDoDetalhe } from './whatsappDocumento';
+import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import type { EnqueteDoRobo, TipoDaEnquete } from './whatsappEnquete';
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 import { casoDelicado } from './whatsappTransbordo';
@@ -30,7 +31,6 @@ export const FALOU_COM_A_EQUIPE_MS = 7 * 24 * 3600000;
 /** o cumprimento repetido logo depois da pergunta não a repete */
 const REPETIR_DEPOIS_DE_MS = 2 * 60000;
 
-const sorteada = (frases: readonly string[], sorteio: number): string => frases[Math.min(frases.length - 1, Math.floor(Math.max(0, sorteio) * frases.length))]!;
 /** a pergunta da enquete dos assuntos; 23/12/2026, o Vitor: "faz variações, umas 10" */
 export const PERGUNTAS_DO_ASSUNTO: readonly string[] = [
   'Qual assunto gostaria de tratar?',
@@ -91,11 +91,13 @@ export const FRASES_DO_REFORCO: readonly string[] = [
   'Claro, com prazer! Vamos falar de {assunto}.',
   'Combinado então! Vamos conversar sobre {assunto}.',
 ];
-/** quem muda de assunto no meio ("tem o risco dele mudar no meio") */
-const FRASE_DA_TROCA = 'Sem problema, então vamos falar de {assunto}.';
-const reforco = (assunto: string, sorteio: number, trocou: boolean): string =>
-  (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]!).replace('{assunto}', assunto[0]!.toLowerCase() + assunto.slice(1));
-const CONTE_O_ASSUNTO = { responder: 'Claro! 😊', depois: 'Me conta em poucas palavras o que você precisa?' };
+/** quem muda de assunto no meio ("tem o risco dele mudar no meio"): a primeira, ou outra se ela acabou de dizer isso */
+const FRASES_DA_TROCA = ['Sem problema, então vamos falar de {assunto}.', 'Tranquilo, vamos falar de {assunto}.', 'Tudo bem, a gente fala de {assunto}.'];
+const reforco = (assunto: string, voz: Voz, trocou: boolean): string =>
+  dizer(voz, trocou ? FRASES_DA_TROCA : FRASES_DO_REFORCO, { assunto: assunto[0]!.toLowerCase() + assunto.slice(1) }, trocou);
+/** antes da pergunta, para quem escreveu o que quer */
+const PODE = ['Claro! 😊', 'Pode deixar. 😊', 'Com prazer. 😊'];
+const CONTE_O_ASSUNTO = 'Me conta em poucas palavras o que você precisa?';
 
 // o assunto dito com as palavras do dia a dia, que o setorDoAssunto (feito para quem tem empresa) deixa para a IA; aqui não há
 // IA. A divisão é a da base de conhecimento do escritório (config/whatsappSaber). Sem acento, como o texto abaixo
@@ -153,12 +155,7 @@ export const FRASES_DO_AGRADECIMENTO: readonly string[] = [
   'Maravilha, vou passar tudo para {nome}.',
   'Tudo certo, vou chamar {nome} para falar com você.',
 ];
-/** `antes`: a frase que sai logo antes, para as duas não começarem com a mesma palavra. */
-export function agradecimento(nome: string, sorteio = 0, antes = ''): string {
-  const comeco = (f: string) => f.split(/[^\p{L}]/u)[0];
-  const servem = FRASES_DO_AGRADECIMENTO.filter(f => comeco(f) !== comeco(antes));
-  return servem[Math.min(servem.length - 1, Math.floor(Math.max(0, sorteio) * servem.length))]!.replace('{nome}', nome ? '*' + nome + '*' : 'a equipe');
-}
+export const agradecimento = (nome: string, voz: Voz = vozDaSona()): string => dizer(voz, FRASES_DO_AGRADECIMENTO, { nome: nome ? '*' + nome + '*' : 'a equipe' });
 /** O protocolo, em mensagem separada, sem o setor. `novo` = falso: é o mesmo número de antes. */
 export const mensagemDoProtocolo = (protocolo: string, novo: boolean): string =>
   '📌 O número do seu protocolo ' + (novo ? 'é' : 'continua') + ' *' + protocolo + '*.';
@@ -174,6 +171,8 @@ export interface GuardadoSemCadastro {
   disse?: string;
   /** qual documento, para quê e o período */
   detalhe?: Detalhe;
+  /** as últimas mensagens da Sona, para ela não repetir (whatsappJeitoDaSona.ts) */
+  ditas?: string[];
 }
 
 export interface PassoSemCadastro {
@@ -207,9 +206,9 @@ const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenh
 const simples = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Escolhida a pessoa (`nome` vazio = sem preferência: o setor inteiro). `antes` = a frase que já vai na frente. */
-export function escolheuAPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, nome: string, agora: number, { assunto = '', disse, detalhe, sorteio = 0, antes = '' }: { assunto?: string; disse?: string; detalhe?: Detalhe; sorteio?: number; antes?: string } = {}): PassoSemCadastro {
+export function escolheuAPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, nome: string, agora: number, { assunto = '', disse, detalhe, sorteio = 0, ditas }: { assunto?: string; disse?: string; detalhe?: Detalhe; sorteio?: number; ditas?: readonly string[] } = {}): PassoSemCadastro {
   const uids = nome ? equipe.filter(p => p.ativo !== false && p.departamento === setor && String(p.nome || '').trim() === nome).map(p => p.uid).slice(0, 1) : [];
-  return { responder: agradecimento(nome, sorteio, antes), alvo: { uids, setor, nome }, guardar: { avisoEm: agora, semCadastro: 'passou', assunto, setor, quem: nome, disse, detalhe } };
+  return { responder: agradecimento(nome, vozDaSona(sorteio, ditas)), alvo: { uids, setor, nome }, guardar: { avisoEm: agora, semCadastro: 'passou', assunto, setor, quem: nome, disse, detalhe } };
 }
 /** O setor de uma pessoa só: o nome dela; senão ''. */
 export const unicaDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde): string => { const n = nomesDoSetor(equipe, setor); return n.length === 1 ? n[0]! : ''; };
@@ -217,16 +216,17 @@ export const unicaDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueR
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */
 export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0 }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number } = {}): PassoSemCadastro | null {
   const g = guardada || {};
+  const voz = vozDaSona(sorteio, g.ditas);
   const vale = !!g.semCadastro && agora - Number(g.avisoEm || 0) < PERGUNTA_VALE_MS;
   const guardar = (semCadastro: Etapa, mais: Partial<PassoSemCadastro['guardar']> = {}): PassoSemCadastro['guardar'] =>
     ({ avisoEm: agora, semCadastro, assunto: '', setor: undefined, quem: undefined, disse: undefined, detalhe: undefined, ...mais });
-  const perguntar: PassoSemCadastro = { responder: ola(agora), enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: sorteada(PERGUNTAS_DO_ASSUNTO, sorteio) }, alvo: null, guardar: guardar('perguntou') };
+  const perguntar = (): PassoSemCadastro => ({ responder: ola(agora), enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO) }, alvo: null, guardar: guardar('perguntou') });
   // "menu" recomeça com o robô, como para quem tem cadastro
-  if (pediuOMenu(texto)) return perguntar;
+  if (pediuOMenu(texto)) return perguntar();
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
   if (votoDaPessoa && g.setor && g.semCadastro !== 'perguntou') {
     if (g.semCadastro === 'passou' && !trocouAPessoa(g, votoDaPessoa)) return null;
-    return escolheuAPessoa(equipe, g.setor, votoDaPessoa === SEM_PREFERENCIA ? '' : votoDaPessoa, agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio });
+    return escolheuAPessoa(equipe, g.setor, votoDaPessoa === SEM_PREFERENCIA ? '' : votoDaPessoa, agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio, ditas: g.ditas });
   }
   const noDetalhe = !!g.detalhe && !!g.setor && (g.semCadastro === 'detalhando' || g.semCadastro === 'escolhendo');
   const detalhou = (p: PassoDoDetalhe, mais: Partial<PassoSemCadastro['guardar']>): PassoSemCadastro => (p.detalhe.etapa === 'feito'
@@ -234,7 +234,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     : { responder: p.responder, ...(p.depois ? { depois: p.depois } : {}), ...(p.enquete ? { enquete: p.enquete } : {}), alvo: null, guardar: guardar('detalhando', { ...mais, detalhe: p.detalhe }) });
   // o toque numa das enquetes do balancete: vale mesmo com a pergunta vencida e, trocado, refaz a confirmação
   if (votoDoDetalhe) {
-    const p = noDetalhe ? passoDoDetalhe(g.detalhe!, texto, agora, { voto: votoDoDetalhe, sorteio }) : null;
+    const p = noDetalhe ? passoDoDetalhe(g.detalhe!, texto, agora, { voto: votoDoDetalhe, voz }) : null;
     return p && p !== 'outro' ? detalhou(p, { assunto: g.assunto || '', setor: g.setor, disse: g.disse }) : null;
   }
   const trocou = trocouOAssunto(g, voto);
@@ -244,35 +244,35 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const escolhendo = vale && (g.semCadastro === 'escolhendo' || g.semCadastro === 'detalhando') && !!g.setor;
   // o toque na enquete (ou o mesmo texto escrito): vale mesmo com a pergunta vencida, a enquete dura mais
   const tocou = ASSUNTOS.find(([rotulo]) => rotulo === texto.trim());
-  if (tocou && !tocou[1]) return { ...CONTE_O_ASSUNTO, alvo: null, guardar: guardar('perguntou') };
+  if (tocou && !tocou[1]) return { responder: dizer(voz, PODE, {}, true), depois: CONTE_O_ASSUNTO, alvo: null, guardar: guardar('perguntou') };
   if (tocou) {
     if (escolhendo && g.assunto === tocou[0]) return null;
     if (afunila && tocou[0] === ASSUNTO_DOS_DOCUMENTOS)
-      return detalhou(comecarODetalhe(reforco(tocou[0], sorteio, trocou || (escolhendo && !!g.assunto)), '', agora, sorteio), { assunto: tocou[0], setor: tocou[1]! });
-    return { responder: reforco(tocou[0], sorteio, trocou || (escolhendo && !!g.assunto)), escolher: tocou[1]!, alvo: null, guardar: guardar('escolhendo', { assunto: tocou[0], setor: tocou[1]! }) };
+      return detalhou(comecarODetalhe(reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), '', agora, voz), { assunto: tocou[0], setor: tocou[1]! });
+    return { responder: reforco(tocou[0], voz, trocou || (escolhendo && !!g.assunto)), escolher: tocou[1]!, alvo: null, guardar: guardar('escolhendo', { assunto: tocou[0], setor: tocou[1]! }) };
   }
   const disse = [g.disse, texto.trim()].filter(Boolean).join('\n').slice(0, 600);
-  if (escolhendo && !detalhando && TANTO_FAZ.test(simples(texto))) return escolheuAPessoa(equipe, g.setor!, '', agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio });
+  if (escolhendo && !detalhando && TANTO_FAZ.test(simples(texto))) return escolheuAPessoa(equipe, g.setor!, '', agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio, ditas: g.ditas });
   // quem já chega dizendo com quem quer falar não precisa da pergunta; depois dela, basta o nome aparecer ("é com a Ana")
   const pedido = comQuemQuerFalar(texto, equipe) || comQuemDoPedido(pedidoDePessoaOuSetor(texto, equipe), equipe)
     || (esperando || escolhendo ? quemFoiCitado(texto, equipe) : null);
   // "tudo bem, e você?" com a conversa já adiante: ela responde, e a pergunta de antes continua valendo
   if (escolhendo && !pedido && TUDO_BEM.test(simples(texto)) && E_VOCE.test(simples(texto)))
-    return { responder: sorteada(BEM_E_EU, sorteio), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
+    return { responder: dizer(voz, BEM_E_EU), alvo: null, guardar: guardar(g.semCadastro!, { assunto: g.assunto || '', setor: g.setor, quem: g.quem, disse: g.disse, detalhe: g.detalhe }) };
   // no meio das perguntas do balancete: a resposta segue nelas, a não ser que ele peça uma pessoa, ameace ou mude de assunto
   if ((detalhando || (escolhendo && g.detalhe)) && !(pedido && pedido.uids.length) && !casoDelicado(texto)) {
     const outro = !detalhando || g.detalhe!.etapa === 'finalidade' || documentosDitos(texto).length ? null : setorDeQuemNaoTemCadastro(texto);
     if (!outro || outro === g.setor) {
-      if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar;
-      const p = passoDoDetalhe(g.detalhe!, texto, agora, { sorteio });
+      if (detalhando && ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS) return perguntar();
+      const p = passoDoDetalhe(g.detalhe!, texto, agora, { voz });
       if (p && p !== 'outro') return detalhou(p, { assunto: g.assunto || '', setor: g.setor, disse: g.detalhe!.etapa === 'confirma' && texto.trim().split(/\s+/).length < 5 ? g.disse : disse });   // o "sim" não interessa a quem atende
       if (detalhando) return null;
-    } else return { responder: 'Claro! 😊', escolher: outro, alvo: null, guardar: guardar('escolhendo', { setor: outro, disse }) };
+    } else return { responder: dizer(voz, PODE, {}, true), escolher: outro, alvo: null, guardar: guardar('escolhendo', { setor: outro, disse }) };
   }
   if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
     const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
     if (vaiBem || NAO_VAI_BEM.test(dito))
-      return { responder: vaiBem ? sorteada(E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM, sorteio) : 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.', depois: sorteada(ESCOLHA, (sorteio * 10) % 1), alvo: null, guardar: { ...guardar('perguntou'), assunto: g.assunto || '' } };
+      return { responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? BEM_E_EU : BEM) : 'Poxa, espero que melhore logo. Vou te ajudar no que eu puder.', depois: dizer(voz, ESCOLHA), alvo: null, guardar: { ...guardar('perguntou'), assunto: g.assunto || '' } };
   }
   // o assunto só escolhe o setor de quem não está com ninguém: quem falou com a equipe nestes dias segue com ela
   const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS;
@@ -285,19 +285,19 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (casoDelicado(texto)) return { responder: 'Sinto muito pelo transtorno.', depois: 'Vou falar com ' + (alvo?.nome ? '*' + alvo.nome + '*' : 'a equipe') + ' agora mesmo para te ajudar.', alvo, guardar: passou };
   // o "oi" e o emoji depois da pergunta não são a resposta dela: continua valendo (o "oi" de minutos depois a repete)
   if (!pedido && escolhendo && (ehSoCumprimento(texto) || !/[\p{L}\p{N}]/u.test(texto))) return null;
-  if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar;
+  if (!alvo && esperando && ehSoCumprimento(texto)) return agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS ? null : perguntar();
   if (!alvo && esperando && !/[\p{L}\p{N}]/u.test(texto)) return null;
   // escreveu que quer o balancete ou o balanço (o extrato solto pode ser um que nós pedimos): as mesmas perguntas do toque
   if (afunila && alvo && alvo.setor === 'contabil' && !alvo.uids.length && !escolhendo && documentosDitos(texto).some(x => x !== 'Extratos'))
-    return detalhou(comecarODetalhe(esperando ? 'Claro! 😊' : ola(agora), texto, agora, sorteio), { setor: 'contabil', disse });
+    return detalhou(comecarODetalhe(esperando ? dizer(voz, PODE, {}, true) : ola(agora), texto, agora, voz), { setor: 'contabil', disse });
   // disse o assunto (ou o setor), sem o nome: falta escolher a pessoa
   if (alvo && alvo.setor && !alvo.uids.length && !(escolhendo && alvo.setor === g.setor))
-    return { responder: esperando || escolhendo ? 'Claro! 😊' : ola(agora), escolher: alvo.setor, alvo: null, guardar: guardar('escolhendo', { setor: alvo.setor, disse }) };
+    return { responder: esperando || escolhendo ? dizer(voz, PODE, {}, true) : ola(agora), escolher: alvo.setor, alvo: null, guardar: guardar('escolhendo', { setor: alvo.setor, disse }) };
   if (alvo || esperando) {
-    const obrigada = agradecimento(alvo?.nome || '', sorteio);
+    const obrigada = agradecimento(alvo?.nome || '', voz);
     return { ...(esperando || escolhendo ? { responder: obrigada } : { responder: ola(agora), depois: obrigada }), alvo, guardar: passou };
   }
-  return perguntar;
+  return perguntar();
 }
 
 /** Quem recebe quando a conversa vai para um setor e o número não tem empresa: o setor inteiro. */
