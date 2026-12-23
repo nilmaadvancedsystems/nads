@@ -165,7 +165,8 @@ function lerContas(controle) {
 // "bad XRef entry" (o documento anterior não era fechado antes do próximo; metade das NFC-e da GRANMIX falhava assim).
 // Aqui cada documento recebe a sua cópia dos bytes e é fechado (destroy) antes do seguinte.
 let PDFJS = null;
-async function textoDoPdf(buffer) {
+// mais(paginas, total) → os números de outras páginas a ler, que voltam em "fim" (a cédula de crédito, 23/12/2026)
+async function textoDoPdf(buffer, mais) {
   if (!PDFJS) { PDFJS = require('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js'); PDFJS.disableWorker = true; }
   const paginas = [];
   const log = console.log, warn = console.warn;
@@ -173,16 +174,19 @@ async function textoDoPdf(buffer) {
   let doc = null;
   try {
     doc = await PDFJS.getDocument({ data: new Uint8Array(buffer) });
-    for (let i = 1; i <= Math.min(PAGINAS_LIDAS, doc.numPages); i++) {
+    const ler = async i => {
       let t = '';
       try {
         const tc = await (await doc.getPage(i)).getTextContent({ normalizeWhitespace: false, disableCombineTextItems: false });
         let ultimoY;
         for (const it of tc.items) { if (ultimoY === undefined || ultimoY === it.transform[5]) t += it.str; else t += '\n' + it.str; ultimoY = it.transform[5]; }
       } catch (e) { /* página sem texto */ }
-      paginas.push(t);
-    }
-    return { paginas, total: doc.numPages };
+      return t;
+    };
+    for (let i = 1; i <= Math.min(PAGINAS_LIDAS, doc.numPages); i++) paginas.push(await ler(i));
+    const fim = [];
+    for (const i of mais ? mais(paginas, doc.numPages) : []) fim.push(await ler(i));
+    return { paginas, total: doc.numPages, fim };
   } catch (e) {
     return { paginas: [], total: 0, erro: e.message };
   } finally {
@@ -303,8 +307,10 @@ async function montarEntrada(nome, rel, buffer, op) {
   const ext = (/\.([a-z0-9]+)$/i.exec(nome) || [])[1];
   switch ((ext || '').toLowerCase()) {
     case 'pdf': {
-      const t = await textoDoPdf(buffer);
-      e.texto = t.paginas; e.paginas = t.total;
+      const t = await textoDoPdf(buffer, R.paginasDoFimDaCedula);
+      const daCedula = R.fimDaCedula(t.fim);
+      e.texto = t.paginas; if (daCedula) e.texto[e.texto.length - 1] += '\n' + daCedula;   // na última lida: as regras olham só as 3 primeiras
+      e.paginas = t.total;
       if (t.erro) e.erroLeitura = t.erro;
       // escaneado (sem camada de texto, ou quase nada): OCR das primeiras páginas (arquivador-ocr.js)
       // (09/11/2026) e a camada de texto que é lixo (a fonte sem o mapa de caracteres: caracteres de controle e "!"#$%&'" no

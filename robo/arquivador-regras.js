@@ -951,6 +951,25 @@ const TRIBUTO_POR_CODIGO = {   // DARF: código da receita → [TRIBUTO] (05d §
   '0289': 'INSS',   // auto de infração de INSS (Vitor, 23/10/2026: os 13 DARFs da OURO VERDE 409)
 };
 
+/**
+ * A cédula de crédito longa (23/12/2026: a do Banco do Brasil, 48 páginas): a data e o CNPJ de quem emitiu só estão no fim, depois das
+ * cláusulas, e o robô lê as 3 primeiras páginas. paginasDoFimDaCedula diz quais mais ler (as 8 últimas), só quando a página 1 abre como
+ * cédula; fimDaCedula tira de lá SÓ a data da assinatura e o CNPJ/CPF do emitente, com o rótulo que a regra já lê: os avalistas do fim
+ * podem ser clientes ou sócios de outra empresa. Duas datas ou dois emitentes diferentes: não escolhe.
+ */
+const FIM_DA_CEDULA = 8;
+function paginasDoFimDaCedula(paginas, total) {
+  if (!(total > (paginas || []).length) || !/^[\s\S]{0,200}CEDULA DE CREDITO (BANCARIO|INDUSTRIAL|COMERCIAL|RURAL)/.test(norm((paginas || [])[0] || ''))) return [];
+  const de = Math.max(paginas.length + 1, total - FIM_DA_CEDULA + 1);
+  return Array.from({ length: total - de + 1 }, (_, i) => de + i);
+}
+function fimDaCedula(paginas) {
+  const u = norm((paginas || []).join('\n')), datas = new Set(), docs = new Set();
+  for (const m of u.matchAll(/-\s*[A-Z]{2}\s*,\s*(\d{1,2})\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s+DE\s+(20\d{2})/g))
+    if (+m[1] >= 1 && +m[1] <= 31) datas.add(dois(+m[1]) + '/' + dois(mesDoNome(m[2])) + '/' + m[3]);
+  for (const m of u.matchAll(/(?<!\bAO\s)EMITENTE\s*(?:\(S\))?\s*:([\s\S]{3,500}?)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})/g)) docs.add(m[2]);
+  return [docs.size === 1 && 'EMITENTE: ' + [...docs][0], datas.size === 1 && 'DATA EMISSAO: ' + [...datas][0]].filter(Boolean).join('\n');
+}
 function linhaApos(u, rotulo, distancia) {
   const i = u.search(rotulo);
   return i < 0 ? '' : u.slice(i, i + (distancia || 160));
@@ -5643,7 +5662,8 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
     // 04: OPERAÇÕES DE CRÉDITO\[ANO]\[TIPO]\[BANCO]\[Nº CONTRATO]\CONTRATO.pdf. Só o CONTRATO/comprovante da contratação, com
     // o nº do contrato escrito (ex. "Comprovante de Transação Bancária · Giro Pronampe · Número contrato: 17896320"); o
     // extrato/evolução da operação (nome com o período) ainda vai para conferência
-    const num = (/N(?:UMERO|º|O\.?)?\s*(?:DO\s+)?CONTRATO\s*:?\s*([0-9][0-9./-]{4,})/.exec(u) || [])[1];
+    // e a cédula do Banco do Brasil, que abre com "CEDULA DE CREDITO BANCARIO / Nr.270.512.429" (23/12/2026)
+    const num = (/N(?:UMERO|º|O\.?)?\s*(?:DO\s+)?CONTRATO\s*:?\s*([0-9][0-9./-]{4,})/.exec(u) || /^[\s\S]{0,200}CEDULA DE CREDITO BANCARIO\s+NR\.?\s*(\d{3}\.\d{3}\.\d{3})(?!\d)/.exec(u) || [])[1];
     const tipoOp = /CONSORCIO/.test(u) ? 'CONSÓRCIO' : /FINANCIAMENTO|FINAME|\bFNE\b/.test(u) ? 'FINANCIAMENTO' : /EMPRESTIMO|GIRO|PRONAMPE/.test(u) ? 'EMPRÉSTIMO' : null;
     // o livro Diário que cita a cédula num lançamento não é contrato (01/11/2026: "174Diario2023.pdf")
     const livro = /^\s*DIARIO DE \d{2}\/\d{2}\/20\d{2}/.test(u) || ehLivroContabil(u);
@@ -6121,5 +6141,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
+  paginasDoFimDaCedula, fimDaCedula, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };

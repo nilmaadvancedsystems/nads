@@ -20,6 +20,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'cred-liquidacao-2026-12-22', filtro: 'CRED LIQUIDACAO' },
   // (22/12/2026, autorizada pelo dono) a GTA, a taxa e o requerimento digitalizados (papelDaGta): o produtor rural está nas pastas-dia antigas
   { id: 'gta-digitalizada-2026-12-22', filtro: 'PRODUTOR RURAL' },
+  // (23/12/2026) a cédula de crédito longa, com a data e o CNPJ só no fim (arquivador-regras.fimDaCedula): estão nas pastas-dia antigas
+  { id: 'cedula-de-credito-2026-12-23', filtro: 'CEDULA' }, { id: 'cedula-de-credito-2026-12-23-acento', filtro: 'CÉDULA' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
