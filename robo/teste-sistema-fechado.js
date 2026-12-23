@@ -60,6 +60,12 @@ async function rodar(rel, a, passo) {
   assert.strictEqual((await abrir('e', 'fechar')).resultado, 'já estava tudo fechado');
   assert.strictEqual((await abrir('f', 'explorer')).status, 'erro');
   assert.deepStrictEqual(chamadas, []);
+  // "reinicia o contabil": só com a marca na empresa, e só para o Contábil; sem ela, só abre
+  const reiniciar = async (id, programa) => { chamadas.length = 0; pedidos.set(id, { status: 'pendentePc', tipo: 'abrirPrograma', programa, empresa: 'reiniciar', criadoEm: new Date().toISOString() }); fila.chegou(id); await fila.ocioso(); return chamadas.slice(); };
+  assert.deepStrictEqual(await reiniciar('r1', 'contabil'), ['abrirPrograma reiniciar-contabil']);
+  assert.deepStrictEqual(await reiniciar('r2', 'fiscal'), ['abrirPrograma fiscal']);
+  await abrir('r3', 'contabil');
+  assert.deepStrictEqual(chamadas, ['abrirPrograma contabil']);
   comLogin = true;
   const g = await abrir('g', 'wphd');
   assert.strictEqual(g.status, 'erro');

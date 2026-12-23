@@ -1381,17 +1381,20 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    * Abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): o DP, o Contábil ou o Fiscal; já aberto,
    * vai direto (alterdata_abrir.py). O WPHD fechado abre antes (23/12/2026); na tela de login, entra com a credencial do Windows,
    * uma tentativa. programa 'wphd': só abre o WPHD e entra. programa 'fechar': encerra o Contábil, o Fiscal, o DP e o WPHD, só
-   * com nenhum outro pedido andando.
+   * com nenhum outro pedido andando. programa 'contabil' com empresa 'reiniciar' (23/12/2026, "reinicia o contabil"): encerra só o
+   * Contábil e abre de novo; o que estava aberto nele sem gravar se perde, então só quando o Vitor manda. Vem pela empresa porque a
+   * regra do banco já aceita, e um robô sem este código só abre o Contábil que já está aberto.
    */
   async function abrirPrograma(id, p) {
     const programa = ['dp', 'contabil', 'fiscal', 'wphd', 'fechar'].includes(p.programa) ? p.programa : '';
     const fechar = programa === 'fechar';
+    const reiniciar = programa === 'contabil' && p.empresa === 'reiniciar';
     const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
     if (!programa) { await banco.atualizar(id, { status: 'erro', erro: 'programa desconhecido', andamento: fim('erro'), fimEm: agora() }); return; }
-    if (fechar && [...vagas.keys()].some(v => v !== id)) { await banco.atualizar(id, { status: 'erro', erro: 'tem outro pedido andando no Alterdata: não fechei nada', andamento: fim('erro'), fimEm: agora() }); return; }
-    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: fechar ? 'fechando o Alterdata' : 'abrindo o ' + programa, clique: '', em: agora() } });
+    if ((fechar || reiniciar) && [...vagas.keys()].some(v => v !== id)) { await banco.atualizar(id, { status: 'erro', erro: 'tem outro pedido andando no Alterdata: não fechei nada', andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: fechar ? 'fechando o Alterdata' : (reiniciar ? 'reiniciando o ' : 'abrindo o ') + programa, clique: '', em: agora() } });
     const passos = [];
-    const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const r = await comPrazo('abrirPrograma', { programa: reiniciar ? 'reiniciar-contabil' : programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     // as janelas do programa como estavam (10/12/2026: o DP fora da tela depois da troca de resolução): título, posição, estado
     const janelas = Array.isArray(r.janelas) ? r.janelas.slice(0, 30).map(x => String(x).slice(0, 200)) : [];
     if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), janelas, passos, andamento: fim('erro'), fimEm: agora() }); return; }

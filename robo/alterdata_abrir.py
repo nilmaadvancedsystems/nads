@@ -7,6 +7,7 @@
 # Uso solto:        python alterdata_abrir.py dp      → escreve RESULTADO: {"ok": true, "janela": "..."}
 #                   python alterdata_abrir.py wphd    → só abre o WPHD e entra nele
 #                   python alterdata_abrir.py fechar  → encerra o Contábil, o Fiscal, o DP e o WPHD (só a pedido)
+#                   python alterdata_abrir.py reiniciar-contabil → encerra só o Contábil e abre de novo pelo WPHD (só a pedido)
 #
 # Do zero (23/12/2026, Vitor: "queria que vc abrisse a aplicacao wphd no windows e logasse se necessario"; "fechar os apps do
 # alterdata pelo gerenciador de tarefas"): com o WPHD fechado, abre o WPHD pelo atalho (ou pelo .exe da pasta do Alterdata).
@@ -185,10 +186,10 @@ def rodando(comecos=FECHAVEIS):
     return r
 
 
-def fechar(log=print, prazo=20):
+def fechar(log=print, prazo=20, comecos=FECHAVEIS):
     """Encerra os programas do Alterdata, como o "Finalizar tarefa" do Gerenciador de Tarefas, um por um, pelo número do processo.
-    O WPHD por último. Devolve os nomes do que fechou; o que não saiu vira Falha."""
-    alvos = sorted(rodando(), key=lambda t: os.path.basename(t[1]).lower().startswith(WPHD))
+    O WPHD por último. Devolve os nomes do que fechou; o que não saiu vira Falha. comecos: quais (o normal é os quatro)."""
+    alvos = sorted(rodando(comecos), key=lambda t: os.path.basename(t[1]).lower().startswith(WPHD))
     if not alvos:
         log('PASSO: não havia programa do Alterdata aberto')
         return []
@@ -200,14 +201,14 @@ def fechar(log=print, prazo=20):
         if r.returncode:
             respostas[pid] = (r.stderr or r.stdout or b'').decode('cp850', 'replace').strip()[:120]
     limite = time.time() + prazo
-    while time.time() < limite and rodando():
+    while time.time() < limite and rodando(comecos):
         time.sleep(.5)
-    sobrou = rodando()
+    sobrou = rodando(comecos)
     saiu = [os.path.basename(e) for p, e in alvos if p not in {x for x, _ in sobrou}]
     if sobrou:
         raise Falha('não fechou: ' + ', '.join(os.path.basename(e) + (' (' + respostas[p] + ')' if respostas.get(p) else '') for p, e in sobrou)
                     + ('; fechou: ' + ', '.join(saiu) if saiu else ''))
-    log('PASSO: conferi: nenhum programa do Alterdata rodando')
+    log('PASSO: conferi: nenhum programa do Alterdata rodando' if comecos == FECHAVEIS else 'PASSO: conferi: fechou')
     return saiu
 
 
@@ -542,6 +543,11 @@ if __name__ == '__main__':
         if prog == 'fechar':
             print('RESULTADO: ' + json.dumps({'ok': True, 'fechados': fechar(log=dizer)}, ensure_ascii=False), flush=True)
             sys.exit(0)
+        # 23/12/2026, o Vitor: "reinicia o contabil" (um lançamento aberto segurava a fila): só o Contábil; o DP, o Fiscal e o WPHD ficam
+        if prog == 'reiniciar-contabil':
+            fechar(log=dizer, comecos=PROGRAMAS['contabil'][1])
+            time.sleep(2)
+            prog = 'contabil'
         h = garantir_wphd(log=dizer) if prog == 'wphd' else garantir(prog, log=dizer)
         print('RESULTADO: ' + json.dumps({'ok': True, 'janela': _classe(h) + ' "' + _texto(h)[:80] + '"', 'janelas': antes[:30]}, ensure_ascii=False), flush=True)
     except Falha as e:
