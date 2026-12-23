@@ -2605,26 +2605,26 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         const praQue = x.ultima();
         verdade('pergunta para qual finalidade, nas palavras do cliente', eUma(F.escolheu, { doc: 'balanço e balancete' }, m[0]) && praQue.poll.name === 'E para qual finalidade seria?' && praQue.poll.values.join() === 'Fornecedor me pediu,Auditoria está me cobrando,Preciso para uma licitação');
         m = await x.toca(praQue, 'Preciso para uma licitação');
-        verdade('tom de ajuda e o período, por escrito e sem exemplo', m.length === 2 && /ajudar|cuidar/.test(m[0]) && F.periodo.includes(m[1]));
+        verdade('tom de ajuda e o período, por escrito e sem exemplo', m.length === 2 && /ajuda|cuidar/.test(m[0]) && F.periodo.includes(m[1]));
         const enquetes = enquetesDe(x.sock).length;
         m = await x.diz('jan a nov de 2025');
-        const O = 'o balanço e o balancete de janeiro a novembro de 2025 para a licitação', DO = 'do balanço e do balancete de janeiro a novembro de 2025 para a licitação';
+        const O = 'o balanço e o balancete de 01/2025 a 11/2025 para a licitação', DO = 'do balanço e do balancete de 01/2025 a 11/2025 para a licitação';
         verdade('leu o período e pede a confirmação por escrito, sem enquete', m.length === 2 && F.li.includes(m[0]) && eUma(F.confirma, { o: O, do: DO }, m[1]) && enquetesDe(x.sock).length === enquetes);
         m = await x.diz('sim, isso mesmo');
         verdade('confirmou: repete o pedido e pergunta com quem ele quer falar', eUma(F.feito, { o: O, do: DO }, m[0]) && W.PERGUNTAS_DA_PESSOA.includes(x.ultima().poll.name) && x.ultima().poll.values.join() === 'Clara,Vitor,Sem preferência' && !x.doc().atendimento);
         m = await x.toca(x.ultima(), 'Clara');
         verdade('escolheu: agradece e, separado, o protocolo', eUma(W.FRASES_DO_AGRADECIMENTO, { nome: '*Clara*' }, m[0]) && m.length === 2 && m[1] === '📌 O número do seu protocolo é *' + ANO + '-000001*.');
-        igual('quem atende lê o pedido inteiro, e no celular de teste chega ao dono', [at().pedido, at().disse, at().responsaveis], [['Balanço e balancete de janeiro a novembro de 2025 para a licitação', 'Quer falar com Clara'], 'jan a nov de 2025', [dono]]);
+        igual('quem atende lê o pedido inteiro, e no celular de teste chega ao dono', [at().pedido, at().disse, at().responsaveis], [['Balanço e balancete de 01/2025 a 11/2025 para a licitação', 'Quer falar com Clara'], 'jan a nov de 2025', [dono]]);
         igual('depois disso, o voto trocado não reabre as perguntas', await x.toca(qual, 'Extratos'), []);
       }
       {
         const x = await monta(W.NUMERO_QUE_REINICIA);
         let m = await x.diz('preciso do balanço de 2025 para auditoria');
-        verdade('quem escreve tudo de uma vez só confirma', /balanço de 2025 para a auditoria/.test(m[1]));
+        verdade('quem escreve tudo de uma vez só confirma', /balanço de 01\/2025 a 12\/2025 para a auditoria/.test(m[1]));
         m = await x.diz('não');
         verdade('não era isso: pergunta o que corrigir', m.length === 1 && F.corrige.includes(m[0]));
         m = await x.diz('é de 2024');
-        verdade('e confirma de novo, só com o que mudou', /balanço de 2024 para a auditoria/.test(m[1]));
+        verdade('e confirma de novo, só com o que mudou', /balanço de 01\/2024 a 12\/2024 para a auditoria/.test(m[1]));
       }
       {
         // o áudio de quem não tem cadastro (23/12/2026, "pode entender áudio")
@@ -2632,14 +2632,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         const fala = async (t, seconds = 3) => { falaDoAudio = t; const n = x.sock.mandadas.length; await Z.receber(chega(N, { audioMessage: { mimetype: 'audio/ogg; codecs=opus', seconds } })); await pausa(); return x.sock.mandadas.slice(n).map(m => m.text); };
         await fala('Eu preciso do balanço para uma auditoria.');
         let m = await fala('De janeiro a novembro de dois mil e vinte e cinco.');
-        verdade('o áudio vale como o texto: o pedido e o período falados', /balanço de janeiro a novembro de 2025 para a auditoria/.test(m[1]));
+        verdade('o áudio vale como o texto: o pedido e o período falados', /balanço de 01\/2025 a 11\/2025 para a auditoria/.test(m[1]));
         transcricaoFalha = true;
         m = await fala('');
         transcricaoFalha = false;
         igual('não deu para ouvir: ela pede para escrever', m, [W.AUDIO_SEM_CADASTRO]);
         igual('áudio longo demais: também', await fala('x', 600), [W.AUDIO_SEM_CADASTRO]);
         m = await fala('Sim, isso mesmo.');
-        verdade('e a confirmação falada também vale', eUma(F.feito, { o: 'o balanço de janeiro a novembro de 2025 para a auditoria', do: 'do balanço de janeiro a novembro de 2025 para a auditoria' }, m[0]));
+        verdade('e a confirmação falada também vale', eUma(F.feito, { o: 'o balanço de 01/2025 a 11/2025 para a auditoria', do: 'do balanço de 01/2025 a 11/2025 para a auditoria' }, m[0]));
         await x.toca(x.ultima(), 'Clara');
         igual('depois de passar para a equipe, o áudio fica para ela', await fala('mais uma coisa'), []);
         falaDoAudio = '  "me manda o das"  ';

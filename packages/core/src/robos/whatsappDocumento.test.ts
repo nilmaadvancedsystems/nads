@@ -41,11 +41,11 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect([e2.responder, e2.enquete!.pergunta, e2.enquete!.opcoes.map(o => o.rotulo)]).toEqual(['Perfeito, balanço e balancete então. 😊', 'E para qual finalidade seria?', ['Fornecedor me pediu', AUDITORIA, LICITACAO]]);
     expect(c.toca('finalidade', 'Fornecedor me pediu')).toMatchObject({ responder: 'Entendi, vou te ajudar com o que o fornecedor pediu. 😊', depois: 'E para qual período seria?' });
     const conf = c.diz('01 a 11/2026')!;
-    expect([conf.responder, conf.depois, conf.enquete]).toEqual(['Anotei aqui, obrigada.', 'Então você quer o balanço e o balancete de janeiro a novembro de 2026 para o fornecedor, é isso?', undefined]);
-    expect(c.diz('isso mesmo, obrigado')).toMatchObject({ responder: 'Ótimo, então você quer o balanço e o balancete de janeiro a novembro de 2026 para o fornecedor. 😊', escolher: 'contabil', guardar: { semCadastro: 'escolhendo', disse: '01 a 11/2026' } });
+    expect([conf.responder, conf.depois, conf.enquete]).toEqual(['Anotei aqui, obrigada.', 'Então você quer o balanço e o balancete de 01/2026 a 11/2026 para o fornecedor, é isso?', undefined]);
+    expect(c.diz('isso mesmo, obrigado')).toMatchObject({ responder: 'Ótimo, então você quer o balanço e o balancete de 01/2026 a 11/2026 para o fornecedor. 😊', escolher: 'contabil', guardar: { semCadastro: 'escolhendo', disse: '01 a 11/2026' } });
     const fim = passoSemCadastro(c.g(), 'Clara', AGORA + 99000, EQUIPE, { votoDaPessoa: 'Clara', afunila: true });
     expect(fim).toMatchObject({ alvo: { uids: ['cla'] }, guardar: { semCadastro: 'passou' } });
-    expect(resumoDoDetalhe(fim!.guardar.detalhe)).toBe('Balanço e balancete de janeiro a novembro de 2026 para o fornecedor');
+    expect(resumoDoDetalhe(fim!.guardar.detalhe)).toBe('Balanço e balancete de 01/2026 a 11/2026 para o fornecedor');
   });
   it('os extratos vão direto para a pessoa (terão outro caminho), e trocar para o balancete ainda vale', () => {
     const c = conversa(); c.assunto();
@@ -60,34 +60,41 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   it('escreveu em vez de tocar: vale, e o que já disse não se pergunta', () => {
     const c = conversa();
     expect(c.diz('preciso do balancete para licitação')).toMatchObject({ responder: 'Claro! 😊', depois: 'E para qual período seria?', guardar: { semCadastro: 'detalhando', disse: 'preciso do balancete para licitação' } });
-    expect(c.diz('jan a nov')?.depois).toBe('Então você quer o balancete de janeiro a novembro de 2026 para a licitação, é isso?');
+    expect(c.diz('jan a nov')?.depois).toBe('Então você quer o balancete de 01/2026 a 11/2026 para a licitação, é isso?');
     expect(c.diz('sim')?.escolher).toBe('contabil');
     const d = conversa(); d.assunto();
     expect(d.diz('balancete')?.enquete?.tipo).toBe('finalidade');
     expect(d.diz('é para o banco')).toMatchObject({ responder: 'Entendi, vou te ajudar com isso. 😊' });
-    expect(d.diz('2025')?.depois).toBe('Então você quer o balancete de 2025 para o banco, é isso?');
+    expect(d.diz('2025')?.depois).toBe('Então você quer o balancete de 01/2025 a 12/2025 para o banco, é isso?');
     // o extrato solto pode ser um que nós pedimos: segue como antes
     expect(conversa().diz('é sobre os extratos')?.escolher).toBe('contabil');
   });
 
+  it('o último semestre vira MM/AAAA na confirmação ("treina isso nele")', () => {
+    const c = conversa(); c.assunto(); c.toca('documento', AMBOS); c.toca('finalidade', 'Fornecedor me pediu');
+    expect(c.diz('Último semestre')).toMatchObject({ responder: 'Anotei aqui, obrigada.', depois: 'Então você quer o balanço e o balancete de 07/2026 a 12/2026 para o fornecedor, é isso?' });
+    expect(c.diz('não, o semestre passado')?.depois).toContain('de 01/2026 a 06/2026');
+    expect(c.diz('isso')?.escolher).toBe('contabil');
+  });
+
   const ateConfirmar = () => { const c = conversa(); c.assunto(); c.toca('documento', AMBOS); c.toca('finalidade', AUDITORIA); c.diz('2025'); return c; };
   it.each(['sim', 'Sim!', 'siim', 'isso', 'Isso aí', 'é', 'É isso mesmo', 'tá certinho', 'está certo', 'correto', 'ok', 'uhum', 'aham', 'pode ser', 'certo, obrigada', 'perfeito', 'beleza', 'com certeza', '👍', 'sim, 2025', 'isso, balanço e balancete', 'obrigado', 'Sim, é isso mesmo'])('confirma escrevendo: %s', t => {
-    expect(ateConfirmar().diz(t)).toMatchObject({ escolher: 'contabil', guardar: { detalhe: { etapa: 'feito', periodo: 'de 2025' }, disse: '2025' } });
+    expect(ateConfirmar().diz(t)).toMatchObject({ escolher: 'contabil', guardar: { detalhe: { etapa: 'feito', periodo: 'de 01/2025 a 12/2025' }, disse: '2025' } });
   });
   it.each(['não', 'nao', 'Não, quero corrigir', 'tá errado', 'errado', 'não é isso', 'não está certo'])('nega escrevendo: %s', t => {
     expect(ateConfirmar().diz(t)).toMatchObject({ responder: 'Sem problema, me conta o que eu preciso corrigir?', guardar: { semCadastro: 'detalhando', detalhe: { etapa: 'corrige' } } });
   });
   it('corrige na mesma frase ou depois, e confirma de novo', () => {
     const c = ateConfirmar();
-    expect(c.diz('não, é 2024')?.depois).toContain('de 2024 para a auditoria');
-    expect(c.diz('sim, mas só o balanço')?.depois).toBe('Então você quer o balanço de 2024 para a auditoria, é isso?');
+    expect(c.diz('não, é 2024')?.depois).toContain('de 01/2024 a 12/2024 para a auditoria');
+    expect(c.diz('sim, mas só o balanço')?.depois).toBe('Então você quer o balanço de 01/2024 a 12/2024 para a auditoria, é isso?');
     expect(c.diz('não, é para o banco')?.depois).toContain('para o banco');
     c.diz('não');
-    expect(c.diz('é pra licitação')?.depois).toContain('do balanço de 2024 para a licitação'.slice(3));
+    expect(c.diz('é pra licitação')?.depois).toContain('do balanço de 01/2024 a 12/2024 para a licitação'.slice(3));
     expect(c.toca('finalidade', AUDITORIA)?.depois).toContain('para a auditoria');
     c.diz('sim');
     // já escolhendo a pessoa, ainda dá para corrigir
-    expect(c.diz('melhor de março a maio de 2024')?.depois).toContain('de março a maio de 2024');
+    expect(c.diz('melhor de março a maio de 2024')?.depois).toContain('de 03/2024 a 05/2024');
     c.diz('não');
     const errado = c.diz('deixa que eu explico');
     expect([errado?.escolher, resumoDoDetalhe(errado?.guardar.detalhe)]).toEqual(['contabil', 'Balanço para a auditoria']);

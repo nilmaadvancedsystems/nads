@@ -1805,7 +1805,7 @@ function pedidoParaCliente(d, liberado, teste = []) {
 		teste: true
 	};
 }
-const MESES$1 = [
+const MESES = [
 	"janeiro",
 	"fevereiro",
 	"março",
@@ -1820,7 +1820,7 @@ const MESES$1 = [
 	"dezembro"
 ];
 function mesPorExtenso(competencia) {
-	return /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) ? MESES$1[Number(competencia.slice(5)) - 1] + " de " + competencia.slice(0, 4) : "";
+	return /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) ? MESES[Number(competencia.slice(5)) - 1] + " de " + competencia.slice(0, 4) : "";
 }
 function rodapeDasMensagens(atende, semente = "") {
 	return atende ? umaDas(semente + "|rodape", [
@@ -1875,7 +1875,7 @@ const dataBr = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + "/" 
 function mesesPorExtenso(competencias) {
 	const ms = [...new Set(competencias)].sort().filter((c) => mesPorExtenso(c)).map((c) => ({
 		ano: c.slice(0, 4),
-		nome: MESES$1[Number(c.slice(5)) - 1]
+		nome: MESES[Number(c.slice(5)) - 1]
 	}));
 	const lista = (xs) => xs.length > 1 ? xs.slice(0, -1).join(", ") + " e " + xs[xs.length - 1] : xs[0] || "";
 	if (!ms.length) return "";
@@ -4807,20 +4807,6 @@ function comQuemDoPedido(p, equipe) {
 
 //#endregion
 //#region packages/core/src/robos/whatsappPeriodo.ts
-const MESES = [
-	"janeiro",
-	"fevereiro",
-	"março",
-	"abril",
-	"maio",
-	"junho",
-	"julho",
-	"agosto",
-	"setembro",
-	"outubro",
-	"novembro",
-	"dezembro"
-];
 const COMECOS = [
 	"jan",
 	"fev",
@@ -4855,7 +4841,9 @@ const NUMEROS = {
 	primeiro: 1,
 	segundo: 2,
 	terceiro: 3,
-	quarto: 4
+	quarto: 4,
+	quinto: 5,
+	sexto: 6
 };
 const DEZENAS = {
 	dez: 10,
@@ -4872,41 +4860,66 @@ const DEZENAS = {
 	vinte: 20,
 	trinta: 30
 };
+const TAMANHO = {
+	bimestre: 2,
+	trimestre: 3,
+	quadrimestre: 4,
+	semestre: 6
+};
+const BLOCO = "(bimestre|trimestre|quadrimestre|semestre)s?";
+const ORDEM = "([1-6]|primeiro|segundo|terceiro|quarto|quinto|sexto)o?";
+const DO_ANO = "(?:(?: de | do | em | ?/ ?| )(20\\d{2})\\b)?";
 const numero = (s) => NUMEROS[s] ?? Number(s);
 const dois = (n) => String(n).padStart(2, "0");
 const anoDe = (s) => s.length === 2 ? 2e3 + Number(s) : Number(s);
+const VARIOS_BLOCOS = new RegExp("\\b" + ORDEM + "(?: " + BLOCO + ")? (e|a|ao|ate)(?: o)? " + ORDEM + " " + BLOCO + "\\b" + DO_ANO, "g");
+const ULTIMO_BLOCO = new RegExp("\\bultim[oa]s?(?: (\\d|[a-z]+))? " + BLOCO + "\\b" + DO_ANO, "g");
+const ESTE_BLOCO = new RegExp("\\b(?:[nd]?est[ea]|[nd]?ess[ea]) " + BLOCO + "\\b|\\b" + BLOCO + " (?:atual|corrente)\\b", "g");
+const BLOCO_PASSADO = new RegExp("\\b" + BLOCO + " (passado|anterior|retrasado)\\b", "g");
 const TUDO = new RegExp([
 	"\\b(\\d{1,2})[/.-](\\d{1,2})[/.-](20\\d{2}|\\d{2})\\b",
 	"\\b(\\d{1,2})[/.-](20\\d{2})\\b",
 	"\\b(\\d{1,2})/(\\d{2})\\b",
 	"\\b(\\d{1,2})o? (?:de )?" + MES + "\\b(?:(?: de | do | ?[/-] ?| )(20\\d{2}))?",
 	"\\b" + MES + "\\b(?:(?: de | do | em | ?[/.-] ?| ?)(20\\d{2}|[12]\\d(?!\\d))\\b)?",
-	"\\b([1-4]|primeiro|segundo|terceiro|quarto)o? (trimestre|semestre)\\b(?:(?: de | do | em | ?/ ?| )(20\\d{2}))?",
+	"\\b" + ORDEM + " " + BLOCO + "\\b" + DO_ANO,
 	"\\b(20\\d{2})\\b"
 ].join("|"), "g");
 function lerPeriodo(texto, agora) {
 	const hoje = /* @__PURE__ */ new Date(agora - 108e5);
 	const ano = hoje.getUTCFullYear(), mesAtual = ano * 12 + hoje.getUTCMonth();
-	const mmaaaa = (m) => dois(m % 12 + 1) + "/" + Math.floor(m / 12);
-	let t = String(texto || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+	const vai = (de, ate) => mmaaaa(de) + " a " + mmaaaa(ate);
+	let t = String(texto || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[–—]/g, "-").replace(/[°ª]/g, "o").replace(/\s+/g, " ").trim();
+	t = t.replace(/\bsem(?:es|en|e|s)?tr?es?\b/g, "semestre").replace(/\btri?m(?:es|en|e|s)?tr?es?\b/g, "trimestre").replace(/\b(janero|janeito|janiero)\b/g, "janeiro").replace(/\b(fevereio|feverero|fevreiro|feverreiro)\b/g, "fevereiro").replace(/\bmarso\b/g, "marco").replace(/\b(setenbro|setebro)\b/g, "setembro").replace(/\b(otubro|outobro)\b/g, "outubro").replace(/\b(novenbro|novebro)\b/g, "novembro").replace(/\b(dezenbro|dezebro)\b/g, "dezembro");
 	t = t.replace(/\bdois mil(?: e)? (dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b)?/g, (_, d, u) => String(2e3 + DEZENAS[d] + (u ? NUMEROS[u] : 0)));
-	let ultimos = null;
-	t = t.replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b/g, (tudo, n) => {
-		const k = numero(n);
-		if (!(k > 0 && k <= 60)) return tudo;
-		ultimos = [mesAtual - k, mesAtual - 1];
-		return " ";
-	});
-	if (ultimos) return porExtenso([{
-		de: ultimos[0],
-		ate: ultimos[1]
-	}]);
 	t = t.replace(/\bultimos (\d|[a-z]+) anos\b/g, (tudo, n) => {
 		const k = numero(n);
 		return k > 1 && k < 10 ? ano - k + " a " + (ano - 1) : tudo;
-	}).replace(/\b(ano retrasado)\b/g, String(ano - 2)).replace(/\b(ano (passado|anterior)|ultimo ano)\b/g, String(ano - 1)).replace(/\b(([nd]?est[ea]|[nd]?ess[ea]|[nd]?o) ano( atual| corrente| todo| inteiro)?|ano (atual|corrente))\b(?! (de )?20\d\d)/g, (s) => /^[nd]?o ano$/.test(s) ? s : (/^d/.test(s) ? "de " : "") + ano).replace(/\b(mes (passado|anterior)|ultimo mes)\b/g, mmaaaa(mesAtual - 1)).replace(/\b([nd]?est[ea] mes|[nd]?ess[ea] mes|mes (atual|corrente))\b/g, mmaaaa(mesAtual));
+	}).replace(/\b(ano retrasado)\b/g, String(ano - 2)).replace(/\b(ano (passado|anterior)|ultimo ano)\b/g, String(ano - 1)).replace(/\b(([nd]?est[ea]|[nd]?ess[ea]|[nd]?o) ano( atual| corrente| todo| inteiro)?|ano (atual|corrente))\b(?! (de )?20\d\d)/g, (s) => /^[nd]?o ano( todo| inteiro)?$/.test(s) ? s : (/^d/.test(s) ? "de " : "") + ano).replace(/\bano (?:de )?(2\d)\b(?!\/)/g, "ano 20$1").replace(/\b(?:[nd]?o )?ano (?:de )?(?=20\d\d)/g, "").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) d[eo] (20\d\d)/g, "$1").replace(/\b(?:inicio|comeco) (?:ao|ate o|a) (?:fim|final) do ano\b/g, String(ano)).replace(/\b(?:inicio|comeco) (?:d[eo] )?(20\d\d)/g, "janeiro de $1").replace(/\b(?:inicio|comeco) do ano\b/g, "janeiro de " + ano).replace(/\b(?:fim|final) (?:d[eo] )?(20\d\d)/g, "dezembro de $1").replace(/\b(?:fim|final) do ano\b/g, "dezembro de " + ano).replace(/\bmes retrasado\b/g, mmaaaa(mesAtual - 2)).replace(/\bultimo mes d[eo] (20\d\d)/g, "12/$1").replace(/\b(mes (passado|anterior)|ultimo mes)\b/g, mmaaaa(mesAtual - 1)).replace(/\b([nd]?est[ea] mes|[nd]?ess[ea] mes|mes (atual|corrente))\b/g, mmaaaa(mesAtual));
+	t = t.replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(?:1|um) ano$/, "ultimos 12 meses").replace(/^(?:(?:d[eo]s?|os|uns|nos) )*(\d{1,2}|[a-z]+) mes(?:es)?$/, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\b(\d{1,2}|[a-z]+) ultimos meses\b/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " meses" : tudo).replace(/\bultimos (30|60|90|120|180) dias\b/g, (_, n) => "ultimos " + Number(n) / 30 + " meses").replace(/\bultim[oa]s? (\d{1,2}|[a-z]+) mes(?:es)?\b(?: d[eo] (20\d\d))?/g, (tudo, n, y) => {
+		const k = numero(n), fim = y ? +y * 12 + 11 : mesAtual - 1;
+		return k > 0 && k <= (y ? 12 : 60) ? vai(fim - k + 1, fim) : tudo;
+	}).replace(/\bprimeiros (\d{1,2}|[a-z]+) meses\b(?: d[eo] (?:ano\b|(20\d\d)))?/g, (tudo, n, y) => {
+		const k = numero(n), a = (y ? +y : ano) * 12;
+		return k > 0 && k <= 12 ? vai(a, a + k - 1) : tudo;
+	});
+	t = t.replace(/\b(primeir|segund|ultim)a metade\b/g, "$1o semestre").replace(/\b(\d|[a-z]+) ultimos (?=(?:bi|tri|quadri|se)mestres?\b)/g, (tudo, n) => numero(n) > 0 ? "ultimos " + n + " " : tudo).replace(BLOCO_PASSADO, (_, b, qual) => {
+		const n = TAMANHO[b], ini = Math.floor(mesAtual / n) * n - n * (qual === "retrasado" ? 2 : 1);
+		return vai(ini, ini + n - 1);
+	}).replace(ESTE_BLOCO, (_, a, b) => vai(Math.floor(mesAtual / TAMANHO[a || b]) * TAMANHO[a || b], mesAtual)).replace(ULTIMO_BLOCO, (tudo, q, b, y) => {
+		const n = TAMANHO[b], k = q ? numero(q) : 1, ini = Math.floor(mesAtual / n) * n;
+		if (!(k > 0 && k * n <= 60)) return tudo;
+		const fim = y ? +y * 12 + 11 : mesAtual === ini + n - 1 ? mesAtual : ini - 1;
+		return vai(fim - k * n + 1, fim);
+	}).replace(VARIOS_BLOCOS, (_, a, u, liga, b, v, y) => {
+		const de = y ? " de " + y : "";
+		return a + " " + (u || v) + de + " " + liga + " " + b + " " + v + de;
+	});
+	const nomeDoMes = (n) => COMECOS[+n - 1];
+	t = t.replace(/^(?:d[eo] )?(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})$/, "mes $1 a $2").replace(/\bmes(?:es)? (?:de )?(\d{1,2})(?: ?(a|ate|ao|-|e) ?(?:o )?(?:mes )?(\d{1,2}))?(?![\d/]|[.-]\d)/g, (tudo, a, liga, b) => mesOk(+a) && (!b || mesOk(+b)) ? nomeDoMes(a) + (b ? " " + liga + " " + nomeDoMes(b) : "") : tudo);
 	const ateHoje = /\b(ate (o dia de )?(hoje|agora|o momento|o atual)|(pra|para) ca|em diante)\b/.test(t) || /\b(desde|a partir)\b/.test(t);
 	t = t.replace(/\b(\d{1,2}) ?(?:a|ate|ao|-) ?(\d{1,2})(?: ?\/ ?| de )(20\d{2})\b/g, (tudo, a, b, y) => mesOk(+a) && mesOk(+b) ? dois(+a) + "/" + y + " a " + dois(+b) + "/" + y : tudo);
+	t = t.replace(/(^|\b(?:a|ate|ao|de|e) )(0?[1-9]|1[0-2]) (?:de )?(20\d\d)\b/g, "$1$2/$3");
 	const partes = [];
 	for (const x of t.matchAll(TUDO)) {
 		const p = {
@@ -4952,7 +4965,7 @@ function lerPeriodo(texto, agora) {
 			ano: x[12] ? anoDe(x[12]) : void 0
 		});
 		else if (x[13]) {
-			const n = numero(x[13]), tam = x[14] === "semestre" ? 6 : 3, y = x[15] ? +x[15] : ano;
+			const n = numero(x[13]), tam = TAMANHO[x[14]], y = x[15] ? +x[15] : ano * 12 + (n - 1) * tam <= mesAtual ? ano : ano - 1;
 			if (n * tam > 12) return null;
 			partes.push({
 				...p,
@@ -4967,6 +4980,13 @@ function lerPeriodo(texto, agora) {
 			ate: +x[16] * 12 + 11,
 			anos: true
 		});
+	}
+	if (!partes.length && /\b(ano (todo|inteiro|completo)|todo o ano|anual)\b/.test(t)) {
+		const y = mesAtual % 12 ? ano : ano - 1;
+		return emMeses([{
+			de: y * 12,
+			ate: y * 12 + 11
+		}]);
 	}
 	if (!partes.length || partes.some((p) => p.tipo !== "meses" && !mesOk(p.mes))) return null;
 	const semAno = (p) => p.tipo !== "meses" && p.ano === void 0;
@@ -4999,7 +5019,7 @@ function lerPeriodo(texto, agora) {
 			return ateHoje ? "de " + diz(a) + " até hoje" : "de " + diz(a);
 		}
 		if (vale(b) < vale(a)) return null;
-		if (a.d === 1 && b.d === ultimoDia(b.mes, b.ano)) return porExtenso([{
+		if (a.d === 1 && b.d === ultimoDia(b.mes, b.ano)) return emMeses([{
 			de: a.ano * 12 + a.mes - 1,
 			ate: b.ano * 12 + b.mes - 1
 		}]);
@@ -5007,8 +5027,7 @@ function lerPeriodo(texto, agora) {
 	}
 	const faixa = (p) => p.tipo === "meses" ? {
 		de: p.de,
-		ate: p.ate,
-		anos: p.anos
+		ate: p.ate
 	} : {
 		de: p.ano * 12 + p.mes - 1,
 		ate: p.ano * 12 + p.mes - 1
@@ -5019,37 +5038,28 @@ function lerPeriodo(texto, agora) {
 		if (ligados(k - 1)) {
 			if (n.ate < u.de) return null;
 			u.ate = n.ate;
-			u.anos = u.anos && n.anos;
 		} else faixas.push(n);
 	}
+	if (partes.length === 1 && partes[0].tipo === "mes" && !ateHoje && /\bate (o |o (fim|final) de |o mes de )?$/.test(t.slice(0, partes[0].i))) faixas[0].de = Math.floor(faixas[0].de / 12) * 12;
 	if (partes.length === 1 && ateHoje) {
 		if (faixas[0].de > mesAtual) return null;
 		faixas[0].ate = mesAtual;
-		faixas[0].anos = false;
 	}
-	return porExtenso(faixas);
+	return emMeses(faixas);
 }
+const mmaaaa = (m) => dois(m % 12 + 1) + "/" + Math.floor(m / 12);
 const mesOk = (m) => m >= 1 && m <= 12;
 const ultimoDia = (mes, ano) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
 const diaOk = (d) => mesOk(d.mes) && d.d >= 1 && d.d <= ultimoDia(d.mes, d.ano);
 const lista = (x) => x.length < 2 ? x.join("") : x.slice(0, -1).join(", ") + " e " + x[x.length - 1];
-function porExtenso(faixas) {
+function emMeses(faixas) {
 	const f = [];
 	for (const x of [...faixas].sort((a, b) => a.de - b.de)) {
 		const u = f[f.length - 1];
-		if (u && x.de <= u.ate + 1) {
-			u.ate = Math.max(u.ate, x.ate);
-			u.anos = u.anos && x.anos;
-		} else f.push({ ...x });
+		if (u && x.de <= u.ate + 1) u.ate = Math.max(u.ate, x.ate);
+		else f.push({ ...x });
 	}
-	const y = (m) => Math.floor(m / 12), nome = (m) => MESES[m % 12];
-	const diz = (x) => {
-		if (x.anos) return y(x.de) === y(x.ate) ? String(y(x.de)) : y(x.de) + (y(x.ate) - y(x.de) === 1 ? " e " : " a ") + y(x.ate);
-		if (x.de === x.ate) return nome(x.de) + " de " + y(x.de);
-		return nome(x.de) + (y(x.de) === y(x.ate) ? "" : " de " + y(x.de)) + " a " + nome(x.ate) + " de " + y(x.ate);
-	};
-	if (f.length > 1 && f.every((x) => x.de === x.ate && !x.anos && y(x.de) === y(f[0].de))) return "de " + lista(f.map((x) => nome(x.de))) + " de " + y(f[0].de);
-	return "de " + lista(f.map(diz));
+	return "de " + lista(f.map((x) => mmaaaa(x.de) + (x.de === x.ate ? "" : " a " + mmaaaa(x.ate))));
 }
 
 //#endregion
