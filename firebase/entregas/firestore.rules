@@ -2259,13 +2259,15 @@ service cloud.firestore {
       allow create: if cria10(request.resource.data);
       // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,
       // analisa"): só o admin, só no robô do PC dele ('pendentePc'). Olhar só tira a foto e a árvore das janelas (não clica);
-      // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e nunca digita senha
+      // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e, com o WPHD fechado, abre o WPHD antes. 23/12/2026:
+      // 'wphd' só abre o WPHD; 'fechar' encerra os quatro programas. O login usa a credencial guardada no Windows do PC: a senha
+      // nunca passa pelo banco
       function cria11(d) { return d.tipo in ['olhar', 'abrirPrograma'] && ehAdmin()
         && d.status == 'pendentePc'
         && d.tipo in ['olhar', 'abrirPrograma']
         && d.criadoPorUid == request.auth.uid
         && d.keys().hasOnly(['status', 'tipo', 'programa', 'codigo', 'empresa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && (d.tipo == 'olhar' || d.programa in ['dp', 'contabil', 'fiscal'])
+        && (d.tipo == 'olhar' || d.programa in ['dp', 'contabil', 'fiscal', 'wphd', 'fechar'])
         && (!('codigo' in d) || d.codigo is int)
         && (!('empresa' in d) || (d.empresa is string && d.empresa.size() <= 200))
         && d.criadoEm is string && d.criadoEm.size() <= 40

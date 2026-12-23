@@ -5,11 +5,19 @@
 #
 # Uso como módulo:  import alterdata_abrir; h = alterdata_abrir.garantir('dp')   → a janela principal do programa (ou levanta Falha)
 # Uso solto:        python alterdata_abrir.py dp      → escreve RESULTADO: {"ok": true, "janela": "..."}
+#                   python alterdata_abrir.py wphd    → só abre o WPHD e entra nele
+#                   python alterdata_abrir.py fechar  → encerra o Contábil, o Fiscal, o DP e o WPHD (só a pedido)
 #
-# Nunca digita senha: se o programa abrir na tela de login, para e diz.
+# Do zero (23/12/2026, Vitor: "queria que vc abrisse a aplicacao wphd no windows e logasse se necessario"; "fechar os apps do
+# alterdata pelo gerenciador de tarefas"): com o WPHD fechado, abre o WPHD pelo atalho (ou pelo .exe da pasta do Alterdata).
+# A tela de login: só com a credencial nads-alterdata-robo do Windows, pelo alterdata_login.py (a senha não passa por aqui), uma
+# tentativa. Sem a credencial, ou com ela já recusada uma vez, para e diz.
+import glob
 import json
 import os
+import subprocess
 import sys
+import threading
 import time
 
 import win32con
@@ -27,8 +35,19 @@ PROGRAMAS = {
 }
 
 
+# o que o "fechar" encerra: só estes programas, da pasta do Alterdata e da sessão do robô (nada de serviço, banco ou atualizador)
+FECHAVEIS = ('wcont', 'wfiscal', 'wdp', 'wphd')
+NAO_SAO = ('unins', 'atualiz', 'update', 'setup', 'instal', 'config', 'suporte', 'registr', 'servi', 'service')
+ES_PASSWORD = 0x20
+COMANDO_DA_SENHA = 'cmdkey /generic:nads-alterdata-robo /user:USUARIO /pass'
+
+
 class Falha(Exception):
-    pass
+    """login: parou na tela de login (sem credencial, ou recusada)."""
+
+    def __init__(self, texto, login=False):
+        super().__init__(texto)
+        self.login = login
 
 
 def _topo():
@@ -112,8 +131,208 @@ def _guia_ver_depois():
     return False
 
 
-def _login_na_tela():
-    return any('login' in _classe(h).lower() for h in _topo())
+# ---------- os programas rodando (23/12/2026) ----------
+def eh_do_alterdata(caminho, comecos):
+    """O .exe (caminho inteiro) é um dos programas (pelo começo do nome), da pasta do Alterdata, e não um ajudante dele."""
+    c = str(caminho or '').replace('/', '\\').lower()
+    n = c.rsplit('\\', 1)[-1]
+    return '\\alterdata\\' in c and n.endswith('.exe') and n.startswith(tuple(comecos)) and not any(x in n for x in NAO_SAO)
+
+
+def rodando(comecos=FECHAVEIS):
+    """Os programas do Alterdata desta sessão do Windows: [(pid, caminho do .exe)]."""
+    import win32process
+    import win32ts
+    minha = win32ts.ProcessIdToSessionId(os.getpid())
+    proc._cache.clear()     # o número de um processo que saiu pode ser de outro agora
+    r = []
+    for pid in win32process.EnumProcesses():
+        if not pid:
+            continue
+        try:
+            if win32ts.ProcessIdToSessionId(pid) != minha:
+                continue
+        except Exception:
+            continue
+        exe = proc.exe_do_pid(pid)
+        if eh_do_alterdata(exe, comecos):
+            r.append((pid, exe))
+    return r
+
+
+def fechar(log=print, prazo=20):
+    """Encerra os programas do Alterdata, como o "Finalizar tarefa" do Gerenciador de Tarefas, um por um, pelo número do processo.
+    O WPHD por último. Devolve os nomes do que fechou; o que não saiu vira Falha."""
+    alvos = sorted(rodando(), key=lambda t: os.path.basename(t[1]).startswith('wphd'))
+    if not alvos:
+        log('PASSO: não havia programa do Alterdata aberto')
+        return []
+    respostas = {}
+    for pid, exe in alvos:
+        nome = os.path.basename(exe)
+        log('PASSO: fechando o ' + nome)
+        r = subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True, timeout=30, creationflags=0x08000000)
+        if r.returncode:
+            respostas[pid] = (r.stderr or r.stdout or b'').decode('cp850', 'replace').strip()[:120]
+    limite = time.time() + prazo
+    while time.time() < limite and rodando():
+        time.sleep(.5)
+    sobrou = rodando()
+    saiu = [os.path.basename(e) for p, e in alvos if p not in {x for x, _ in sobrou}]
+    if sobrou:
+        raise Falha('não fechou: ' + ', '.join(os.path.basename(e) + (' (' + respostas[p] + ')' if respostas.get(p) else '') for p, e in sobrou)
+                    + ('; fechou: ' + ', '.join(saiu) if saiu else ''))
+    log('PASSO: conferi: nenhum programa do Alterdata rodando')
+    return saiu
+
+
+# ---------- a tela de login ----------
+def _tem_caixa_de_senha(h):
+    for c in _filhos(h):
+        k = _classe(c).lower()
+        try:
+            if ('edit' in k or 'mask' in k) and win32gui.IsWindowVisible(c) and win32gui.GetWindowLong(c, win32con.GWL_STYLE) & ES_PASSWORD:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def login_do(comecos):
+    """A tela de login à mostra de um destes programas (pelo .exe): a janela com "login" na classe. Sem a principal à mostra, também
+    a que tem uma caixa de senha (com a principal aberta, uma caixa de senha é outra pergunta, não o login)."""
+    minhas = [(h, _classe(h)) for h in _topo() if eh_do_alterdata(proc.exe_da_janela(h), comecos)]
+    for h, c in minhas:
+        if 'login' in c.lower() and not c.startswith('TfrmPrincipal'):
+            return h
+    if any(c.startswith('TfrmPrincipal') for _, c in minhas):
+        return None
+    return next((h for h, _ in minhas if _tem_caixa_de_senha(h)), None)
+
+
+def entrar(h, nome, log=print):
+    """Entra pela credencial do Windows (alterdata_login.py lê e preenche; aqui não passa senha). Uma tentativa; não deu, Falha."""
+    log('PASSO: o ' + nome + ' pediu login; entrando com a credencial do Windows')
+    env = dict(os.environ, ALTERDATA_PID=str(proc.pid_da_janela(h)), ALTERDATA_CLASSE_LOGIN=_classe(h))
+    try:
+        proc.trazer_para_frente(h)
+    except Exception:
+        pass
+    try:
+        r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'alterdata_login.py'), '--esperar', '20'],
+                           capture_output=True, text=True, encoding='utf-8', env=env, timeout=150, creationflags=0x08000000)
+        linha = next((x for x in r.stdout.splitlines() if x.startswith('RESULTADO:')), '')
+        res = json.loads(linha[len('RESULTADO:'):].strip())
+    except Exception as e:
+        res = {'ok': False, 'erro': 'o login parou sem resultado (' + type(e).__name__ + ')'}
+    if res.get('ok'):
+        log('PASSO: entrei no ' + nome)
+        return
+    if res.get('semTela') and not win32gui.IsWindow(h):
+        return     # a tela saiu sozinha: alguém entrou
+    erro = str(res.get('erro', ''))
+    if erro.startswith('sem a credencial'):
+        raise Falha('o ' + nome + ' abriu na tela de login e a senha não está guardada neste PC. No PowerShell do PC, uma vez: '
+                    + COMANDO_DA_SENHA + ' (com o usuário no lugar de USUARIO); depois peça de novo', login=True)
+    raise Falha('o ' + nome + ' abriu na tela de login e não entrei: ' + erro[:300], login=True)
+
+
+# ---------- o WPHD fechado: abrir ----------
+def achar_wphd(log=print):
+    """O que abrir: o atalho do WPHD (guarda os argumentos) ou, sem atalho, o .exe na pasta do Alterdata. '' se não achar."""
+    pastas = []
+    try:
+        import win32com.client
+        shell = win32com.client.Dispatch('WScript.Shell')
+        for n in ('Desktop', 'AllUsersDesktop', 'Programs', 'AllUsersPrograms', 'StartMenu', 'AllUsersStartMenu'):
+            try:
+                pastas.append(str(shell.SpecialFolders(n) or ''))
+            except Exception:
+                pass
+        pastas.append(os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'))
+        vistos = set()
+        for i, pasta in enumerate(pastas):
+            if not pasta or not os.path.isdir(pasta):
+                continue
+            # a área de trabalho, só os atalhos dela; o menu Iniciar, com as subpastas
+            for lnk in sorted(glob.glob(os.path.join(glob.escape(pasta), *([] if i < 2 else ['**']), '*.lnk'), recursive=True)):
+                if lnk.lower() in vistos:
+                    continue
+                vistos.add(lnk.lower())
+                try:
+                    alvo = str(shell.CreateShortcut(lnk).TargetPath or '')
+                except Exception:
+                    continue
+                if eh_do_alterdata(alvo, ('wphd',)) and os.path.exists(alvo):
+                    return lnk
+    except Exception as e:
+        log('PASSO: não li os atalhos (' + type(e).__name__ + '); procuro o programa na pasta')
+    for raiz in (os.environ.get('ProgramFiles(x86)', ''), os.environ.get('ProgramFiles', '')):
+        if not raiz:
+            continue
+        exes = [e for e in glob.glob(os.path.join(glob.escape(raiz), 'Alterdata', '**', 'wphd*.exe'), recursive=True) if eh_do_alterdata(e, ('wphd',))]
+        if exes:
+            return sorted(exes, key=lambda e: (os.path.basename(e).lower() != 'wphd.exe', len(e)))[0]
+    return ''
+
+
+def _disparar(caminho):
+    """Abre como o duplo clique (os.startfile: o programa não herda a saída do Python). Numa linha à parte: se o Windows parar numa
+    pergunta (permissão de administrador), o robô não fica preso."""
+    falhou = []
+
+    def abrir():
+        try:
+            import pythoncom
+            pythoncom.CoInitialize()
+        except Exception:
+            pass
+        try:
+            os.startfile(caminho)
+        except Exception as e:
+            falhou.append(e)
+    t = threading.Thread(target=abrir, daemon=True)
+    t.start()
+    t.join(5)
+    return falhou
+
+
+def garantir_wphd(prazo=120, log=print):
+    """O WPHD aberto e logado: devolve a janela. Fechado: abre; na tela de login: entra pela credencial."""
+    proc.restaurar(lambda w: eh_do_alterdata(proc.exe_da_janela(w), ('wphd',)))
+    w = _wphd()
+    if w and not login_do(('wphd',)):
+        return w
+    if not w and not login_do(('wphd',)) and not rodando(('wphd',)):
+        caminho = achar_wphd(log)
+        if not caminho:
+            raise Falha('o WPHD está fechado e não achei o atalho nem o programa dele neste PC')
+        log('PASSO: o WPHD está fechado; abrindo por ' + os.path.basename(caminho))
+        falhou = _disparar(caminho)
+        if falhou:
+            raise Falha('o Windows não abriu o WPHD: ' + str(falhou[0])[:200])
+    limite, entrou = time.time() + prazo, False
+    while time.time() < limite:
+        time.sleep(1)
+        h = login_do(('wphd',))
+        if h:
+            if entrou:
+                raise Falha('entrei no WPHD e a tela de login voltou: não tentei de novo', login=True)
+            time.sleep(1)
+            entrar(h, 'WPHD', log)
+            entrou, limite = True, time.time() + prazo
+            continue
+        _guia_ver_depois()
+        w = _wphd()
+        if w:
+            time.sleep(2)
+            if login_do(('wphd',)):
+                continue
+            log('PASSO: o WPHD está aberto')
+            return w
+    vistas = [_classe(h) + ' "' + _texto(h)[:40] + '"' for h in _topo() if eh_do_alterdata(proc.exe_da_janela(h), ('wphd',))]
+    raise Falha('o WPHD não mostrou a janela principal em ' + str(prazo) + ' s (' + ('janelas: ' + '; '.join(vistas) if vistas
+                else 'rodando sem janela à mostra' if rodando(('wphd',)) else 'ele não ficou aberto; o Windows pode ter pedido permissão') + ')')
 
 
 def janelas_do(prog):
@@ -204,6 +423,16 @@ def garantir(prog, prazo=90, log=print):
         trazer_para_tela(prog, log=log)
     except Exception as e:
         log('PASSO: não consegui olhar as janelas do programa: ' + type(e).__name__)
+    exes = PROGRAMAS[prog][1]
+    entrou = False
+    lg = login_do(exes)
+    if lg:     # já estava parado na tela de login
+        entrar(lg, botao_nome, log)
+        entrou = True
+        limite = time.time() + prazo
+        while time.time() < limite and not principal_do(prog):
+            time.sleep(1)
+            _guia_ver_depois()
     h = principal_do(prog)
     if h:
         _guia_ver_depois()
@@ -214,9 +443,7 @@ def garantir(prog, prazo=90, log=print):
     if restos:
         raise Falha('o ' + botao_nome + ' está rodando sem a janela principal à mostra (não abri outro nem fechei nada): '
                     + '; '.join('%s "%s" %s' % (j[1], j[2][:40], 'travada' if j[6] else 'minimizada' if j[5] else 'visível') for j in restos)[:400])
-    w = _wphd()
-    if not w:
-        raise Falha('o ' + botao_nome + ' não está aberto e o WPHD também não (abra o WPHD e entre nele)')
+    w = garantir_wphd(log=log)
     win32gui.ShowWindow(w, win32con.SW_RESTORE)
     try:
         win32gui.SetForegroundWindow(w)
@@ -224,6 +451,12 @@ def garantir(prog, prazo=90, log=print):
         pass
     time.sleep(.5)
     b = _botao(w, botao_nome)
+    # o WPHD recém-aberto ainda desenha os botões (23/12/2026)
+    ate = time.time() + 20
+    while not b and time.time() < ate and not any(_classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c) and botao_nome.lower() in _texto(c).replace('&', '').lower() for c in _filhos(w)):
+        time.sleep(1)
+        _guia_ver_depois()
+        b = _botao(w, botao_nome)
     if not b:
         # o nome do botão pode ter mais palavras (ex.: "Escrita Fiscal"): vale o único botão visível que contém o nome (03/12/2026)
         alvo = botao_nome.lower()
@@ -240,14 +473,20 @@ def garantir(prog, prazo=90, log=print):
     while time.time() < limite:
         time.sleep(1)
         _guia_ver_depois()
+        lg = login_do(exes)
+        if lg:
+            if entrou:
+                raise Falha('entrei no ' + botao_nome + ' e a tela de login voltou: não tentei de novo', login=True)
+            time.sleep(1)
+            entrar(lg, botao_nome, log)
+            entrou, limite = True, time.time() + prazo
+            continue
         h = principal_do(prog)
         if h:
             time.sleep(1.5)
             _guia_ver_depois()
             log('PASSO: o ' + botao_nome + ' abriu')
             return h
-        if _login_na_tela():
-            raise Falha('o ' + botao_nome + ' abriu na tela de login: entre nele (o robô não digita senha) e peça de novo')
     raise Falha('cliquei no ' + botao_nome + ' do WPHD e ele não abriu em ' + str(prazo) + ' s')
 
 
@@ -263,9 +502,13 @@ if __name__ == '__main__':
         antes = [l for l in (trazer_para_tela(prog, log=lambda t: None)[0] if prog in PROGRAMAS else [])]
     except Exception as e:
         antes = ['não li as janelas: ' + type(e).__name__ + ': ' + str(e)[:120]]
+    dizer = lambda t: print(t, flush=True)   # noqa: E731
     try:
-        h = garantir(prog, log=lambda t: print(t, flush=True))
+        if prog == 'fechar':
+            print('RESULTADO: ' + json.dumps({'ok': True, 'fechados': fechar(log=dizer)}, ensure_ascii=False), flush=True)
+            sys.exit(0)
+        h = garantir_wphd(log=dizer) if prog == 'wphd' else garantir(prog, log=dizer)
         print('RESULTADO: ' + json.dumps({'ok': True, 'janela': _classe(h) + ' "' + _texto(h)[:80] + '"', 'janelas': antes[:30]}, ensure_ascii=False), flush=True)
     except Falha as e:
-        print('RESULTADO: ' + json.dumps({'ok': False, 'erro': str(e), 'janelas': antes[:30]}, ensure_ascii=False), flush=True)
+        print('RESULTADO: ' + json.dumps({'ok': False, 'erro': str(e), 'login': e.login, 'janelas': antes[:30]}, ensure_ascii=False), flush=True)
         sys.exit(1)

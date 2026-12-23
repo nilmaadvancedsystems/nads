@@ -1,7 +1,7 @@
 'use strict';
 // node robo/teste-sistema-fechado.js — o sistema fechado (10/12/2026, Vitor: "te ensinei a abrir um sistema se ele estiver fechado;
 // tenta de novo a requisição depois de 30 s"): o pedido do Fiscal que acha o Fiscal fechado abre pelo WPHD (abrirPrograma), espera e
-// roda de novo; na tela de login (o robô não digita senha) termina com o erro, sem tentar de novo.
+// roda de novo; na tela de login sem entrar, termina com o erro, sem tentar de novo. E o 'wphd' e o 'fechar' (23/12/2026).
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -18,12 +18,13 @@ const banco = {
   async gravarArquivo() { return { partes: 1 }; },
   async prontoIgual() { return null; },
 };
-let fiscalAberto = false, comLogin = false;
+let fiscalAberto = false, comLogin = false, jaFechou = false;
 const chamadas = [];
 async function rodar(rel, a, passo) {
   await passo('roteiro ' + rel);
   chamadas.push(rel + (a.programa ? ' ' + a.programa : ''));
   if (rel === 'abrirPrograma') {
+    if (a.programa === 'fechar') { const f = jaFechou ? [] : ['wcont.exe', 'wphd.exe']; jaFechou = true; return { ok: true, fechados: f }; }
     if (comLogin) return { ok: false, erro: 'o Fiscal abriu na tela de login: entre nele (o robô não digita senha) e peça de novo' };
     fiscalAberto = true;
     return { ok: true, janela: 'Fiscal' };
@@ -49,5 +50,23 @@ async function rodar(rel, a, passo) {
   assert.strictEqual(pedidos.get('b').status, 'erro');
   assert.ok(/tela de login/.test(pedidos.get('b').erro), pedidos.get('b').erro);
   assert.deepStrictEqual(chamadas, ['fiscal', 'abrirPrograma fiscal']);
+
+  // 23/12/2026: 'wphd' só abre o WPHD; 'fechar' encerra tudo e diz o que fechou; o programa fora da lista nem roda
+  comLogin = false;
+  const abrir = async (id, programa) => { chamadas.length = 0; pedidos.set(id, { status: 'pendentePc', tipo: 'abrirPrograma', programa, criadoEm: new Date().toISOString() }); fila.chegou(id); await fila.ocioso(); return pedidos.get(id); };
+  assert.strictEqual((await abrir('c', 'wphd')).status, 'pronto');
+  assert.deepStrictEqual(chamadas, ['abrirPrograma wphd']);
+  assert.strictEqual((await abrir('d', 'fechar')).resultado, 'fechei: wcont.exe, wphd.exe');
+  assert.strictEqual((await abrir('e', 'fechar')).resultado, 'já estava tudo fechado');
+  assert.strictEqual((await abrir('f', 'explorer')).status, 'erro');
+  assert.deepStrictEqual(chamadas, []);
+  comLogin = true;
+  const g = await abrir('g', 'wphd');
+  assert.strictEqual(g.status, 'erro');
+  assert.deepStrictEqual(chamadas, ['abrirPrograma wphd'], 'o login recusado não roda de novo');
+
+  // o fechar nunca começa com outro pedido andando, nem o que só espera o sistema (o revezamento)
+  const cx = require('./alterdata-fila').cabeJunto;
+  for (const tipo of ['razaoConta', 'fiscal', 'olhar']) assert.ok(!cx({ tipo, codigo: 40, programas: ['contabil'] }, { tipo: 'abrirPrograma', programas: null }), tipo);
   console.log('sistema fechado (a fila): ok');
 })().catch(e => { console.error(e); process.exit(1); });

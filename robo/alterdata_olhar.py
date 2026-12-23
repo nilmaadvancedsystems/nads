@@ -31,8 +31,8 @@ import alterdata_tela  # noqa: E402
 
 
 def do_alterdata(h):
-    try:
-        return proc.do_contabil(h) or proc.do_fiscal(h)
+    try:     # o DP e o WPHD também (23/12/2026)
+        return proc.do_contabil(h) or proc.do_fiscal(h) or '\\alterdata\\' in proc.exe_da_janela(h)
     except Exception:
         return False
 
@@ -99,9 +99,16 @@ def main():
     linhas = ['TELA: ' + json.dumps(alterdata_tela.medidas(), ensure_ascii=False),
               'A JANELA DA FRENTE: ' + linha(frente, 0) + (' (do Alterdata)' if do_alterdata(frente) else ' (não é do Alterdata)'),
               'JANELAS DO ALTERDATA À MOSTRA, na ordem da frente para trás: ' + str(len(topo)), '']
+    # os programas do Alterdata rodando nesta sessão, com ou sem janela (23/12/2026: a prova do abrir e do fechar)
+    try:
+        import alterdata_abrir
+        ps = alterdata_abrir.rodando()
+        linhas[3:3] = ['PROGRAMAS DO ALTERDATA RODANDO: ' + (', '.join(os.path.basename(e) + ' (pid ' + str(p) + ')' for p, e in ps) or 'nenhum')]
+    except Exception as e:
+        linhas[3:3] = ['PROGRAMAS DO ALTERDATA RODANDO: não li (' + type(e).__name__ + ': ' + str(e)[:80] + ')']
     limite = time.time() + 30
     for h in topo:
-        linhas.append('== ' + ('Contábil' if proc.do_contabil(h) else 'Fiscal'))
+        linhas.append('== ' + ('Contábil' if proc.do_contabil(h) else 'Fiscal' if proc.do_fiscal(h) else os.path.basename(proc.exe_da_janela(h))))
         arvore(h, 0, linhas, limite)
         linhas.append('')
     # o UI Automation da janela do Alterdata mais à frente (as grades e a faixa de opções)

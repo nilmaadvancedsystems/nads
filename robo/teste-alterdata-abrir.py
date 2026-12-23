@@ -1,0 +1,103 @@
+# python3 -B robo/teste-alterdata-abrir.py — abrir o WPHD do zero, entrar e fechar (23/12/2026), com um Windows de mentira: roda no Mac.
+import os
+import sys
+import tempfile
+import types
+
+falso = {n: types.ModuleType(n) for n in ('win32con', 'win32gui', 'win32api', 'win32process', 'win32ts', 'win32cred', 'pywinauto')}
+falso['pywinauto'].mouse = types.SimpleNamespace(click=lambda **k: None)
+falso['win32con'].GWL_STYLE = -16
+falso['win32con'].SW_RESTORE = 9
+sys.modules.update(falso)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import alterdata_abrir as a  # noqa: E402
+
+PASTA = 'C:\\Program Files (x86)\\Alterdata\\Pack\\Diamond\\'
+
+# só os quatro programas, da pasta do Alterdata; nada de serviço, atualizador ou programa de outro
+sim = ['Contabil\\wcont.exe', 'Fiscal\\wfiscal.exe', 'DP\\wdp.exe', 'WPHD\\WPhd.exe']
+nao = ['WPHD\\wphdAtualiza.exe', 'Servicos\\wdpservice.exe', 'Contabil\\unins000.exe', 'Banco\\postgres.exe']
+assert all(a.eh_do_alterdata(PASTA + x, a.FECHAVEIS) for x in sim)
+assert not any(a.eh_do_alterdata(PASTA + x, a.FECHAVEIS) for x in nao)
+assert not a.eh_do_alterdata('C:\\Outro\\wdp.exe', a.FECHAVEIS)
+assert not a.eh_do_alterdata('', a.FECHAVEIS)
+
+# fechar: o WPHD por último, por número de processo; o que não sai vira erro
+vivos = {4: PASTA + sim[3].lower(), 1: PASTA + sim[0].lower(), 2: PASTA + sim[1].lower()}
+teimoso, mortos = set(), []
+a.time = types.SimpleNamespace(time=__import__('time').time, sleep=lambda s: None)
+a.rodando = lambda comecos=a.FECHAVEIS: [(p, e) for p, e in vivos.items() if a.eh_do_alterdata(e.replace('/', '\\'), comecos)]
+a.os = types.SimpleNamespace(**{k: getattr(os, k) for k in ('environ', 'getpid')}, path=__import__('ntpath'))
+
+
+def taskkill(cmd, **k):
+    assert cmd[:3] == ['taskkill', '/F', '/PID'] and len(cmd) == 4, cmd
+    pid = int(cmd[3])
+    mortos.append(pid)
+    if pid not in teimoso:
+        vivos.pop(pid)
+    return types.SimpleNamespace(returncode=1 if pid in teimoso else 0, stderr=b'Acesso negado', stdout=b'')
+
+
+a.subprocess = types.SimpleNamespace(run=taskkill)
+assert a.fechar(log=lambda t: None) == ['wcont.exe', 'wfiscal.exe', 'wphd.exe'] and mortos == [1, 2, 4]
+assert a.fechar(log=lambda t: None) == []
+vivos[7] = PASTA + sim[2].lower()
+teimoso.add(7)
+try:
+    a.fechar(log=lambda t: None, prazo=.05)
+    raise SystemExit('devia falhar')
+except a.Falha as e:
+    assert 'wdp.exe (Acesso negado)' in str(e), e
+vivos.clear()
+
+# o WPHD: fechado → abre → tela de login → entra uma vez → a principal aparece
+tela = {'login': False, 'principal': False}
+abriu, entrou = [], []
+a.proc.restaurar = lambda eh: False
+a.proc.exe_da_janela = lambda h: ''
+a._topo = lambda: []
+a._guia_ver_depois = lambda: False
+a._wphd = lambda: 10 if tela['principal'] else None
+a.login_do = lambda c: 20 if tela['login'] else None
+a.achar_wphd = lambda log=print: 'C:\\x\\WPHD.lnk'
+
+
+def disparar(c):
+    abriu.append(c)
+    tela['login'] = True
+    return []
+
+
+def entrar(h, nome, log=print):
+    entrou.append(nome)
+    tela.update(login=False, principal=True)
+
+
+a._disparar, certo = disparar, a.entrar
+a.entrar = entrar
+assert a.garantir_wphd(log=lambda t: None) == 10 and len(abriu) == 1 and entrou == ['WPHD']
+assert a.garantir_wphd(log=lambda t: None) == 10 and len(abriu) == 1, 'aberto: não abre outro'
+
+# o login que volta depois de entrar: não tenta a segunda vez
+tela.update(login=True, principal=False)
+entrou.clear()
+a.entrar = lambda h, nome, log=print: entrou.append(nome)
+try:
+    a.garantir_wphd(log=lambda t: None)
+    raise SystemExit('devia falhar')
+except a.Falha as e:
+    assert e.login and entrou == ['WPHD']
+
+# a credencial recusada: a mesma não vale de novo; gravada outra vez, vale
+fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'alterdata_login.py'), encoding='utf-8').read()
+trecho = fonte[fonte.index('def gravada_em'):fonte.index("if '--tem'")]
+esp = {'os': os, 'RECUSADA': os.path.join(tempfile.mkdtemp(), 'x', 'recusada.txt')}
+exec(trecho, esp)
+velha, nova = {'LastWritten': '2026-12-23 09:00'}, {'LastWritten': '2026-12-23 10:00'}
+assert not esp['foi_recusada'](velha)
+esp['marcar_recusada'](esp['gravada_em'](velha))
+assert esp['foi_recusada'](velha) and not esp['foi_recusada'](nova)
+esp['desmarcar_recusada']()
+assert not esp['foi_recusada'](velha)
+print('abrir, entrar e fechar o Alterdata: ok')
