@@ -963,6 +963,23 @@ function paginasDoFimDaCedula(paginas, total) {
   const de = Math.max(paginas.length + 1, total - FIM_DA_CEDULA + 1);
   return Array.from({ length: total - de + 1 }, (_, i) => de + i);
 }
+/**
+ * A cédula registrada em cartório (23/12/2026: a da motoniveladora, 47 páginas): a página 1 é a certidão do Registro de Títulos e Documentos, com
+ * "Natureza Cédula de Crédito", e a cédula vem atrás como imagem, só com o carimbo do registro em texto. Os números das páginas a ler por OCR:
+ * o começo da cédula (2 e 3) e as 12 últimas (a data e o emitente; depois deles ainda há a planilha das parcelas). [] = não é o caso.
+ */
+function paginasDaCedulaDoCartorio(paginas, total) {
+  const [capa, ...resto] = (paginas || []).map(p => norm(p));
+  if (!(total > 3) || !/REGISTRO DE TITULOS E DOCUMENTOS/.test(capa) || !/NATUREZA\s*:?\s*CEDULA DE CREDITO/.test(capa) || resto.some(p => /CEDULA DE CREDITO/.test(p))) return [];
+  const de = Math.max(4, total - 11);
+  return [2, 3].concat(Array.from({ length: total - de + 1 }, (_, i) => de + i));
+}
+/** O texto da cédula do cartório, das páginas lidas por OCR (na ordem de paginasDaCedulaDoCartorio): as 2 do começo e, na última, o resumo do fim. null = não abriu como cédula. */
+function textoDaCedulaDoCartorio(lidas) {
+  if (!/^[\s\S]{0,400}CEDULA DE CREDITO (BANCARIO|INDUSTRIAL|COMERCIAL|RURAL)/.test(norm((lidas || [])[0] || ''))) return null;
+  const fim = fimDaCedula(lidas.slice(2));
+  return [lidas[0], (lidas[1] || '') + (fim ? '\n' + fim : '')];
+}
 function fimDaCedula(paginas) {
   const u = norm((paginas || []).join('\n')), datas = new Set(), docs = new Set();
   for (const m of u.matchAll(/-\s*[A-Z]{2}\s*,\s*(\d{1,2})\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s+DE\s+(20\d{2})/g))
@@ -5676,7 +5693,9 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
     const dataOp = dataBr(linhaApos(u, /DATA DE CONTRATACAO|DATA DA CONTRATACAO|DATA CONTRATACAO|DATA DA OPERACAO|CONTRATACAO DE CREDITO/, 120))
       || (/^[\s\S]{0,400}CEDULA DE CREDITO BANCARIO/.test(u) ? dataBr(linhaApos(u, /DATA (DE )?EMISSAO\s*:/, 40)) : null);
     // o ano no nº da cédula do BNB ("CÉDULA DE CRÉDITO BANCÁRIO Nº 60.2023.128.56951", "Ced. de Cred. bancário 60.2018.6090.53172"): o 2º grupo é o ano
-    const anoCedula = (c => (c && anoOk(+c[1]) ? +c[1] : null))(/CEDULA DE CREDITO BANCARIO,?\s*(?:-\s*CCB\s*)?N[º°O]?\.?\s*:?\s*\d{2,3}\.(20\d{2})\.\d{3,4}\.\d{4,6}\b/.exec(u) || /\b\d{2,3}\.(20\d{2})\.\d{3,4}\.\d{5}\b/.exec(norm(String(entrada.nome || ''))));
+    const anoCedula = (c => (c && anoOk(+c[1]) ? +c[1] : null))(/CEDULA DE CREDITO BANCARIO,?\s*(?:-\s*CCB\s*)?N[º°O]?\.?\s*:?\s*\d{2,3}\.(20\d{2})\.\d{3,4}\.\d{4,6}\b/.exec(u)
+      // (23/12/2026) e com o "Nº" estragado pela leitura da imagem ("N* 217.2020.426.19449"), só no começo da cédula do BNB
+      || (bancoOp === 'BNB' && /^[\s\S]{0,200}CEDULA DE CREDITO BANCARIO[^0-9]{1,12}\d{2,3}\.(20\d{2})\.\d{3,4}\.\d{4,6}\b/.exec(u)) || /\b\d{2,3}\.(20\d{2})\.\d{3,4}\.\d{5}\b/.exec(norm(String(entrada.nome || ''))));
     // o contrato de crédito sem o nº, o tipo, o banco ou a data escritos (Vitor, 29/10/2026), com o cliente certo (o CNPJ, a conta, o arquivo confirmado ou a pasta de
     // origem conferida, código e nome): CONTÁBIL\OPERAÇÕES DE CRÉDITO\ANO\EMPRÉSTIMO (o tipo, se o contrato o diz: financiamento, consórcio), nome original, sem pasta
     // do número; a pasta do banco só se o banco está escrito. O extrato e a evolução da operação (ehContrato falso) continuam para conferência
@@ -6141,5 +6160,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  paginasDoFimDaCedula, fimDaCedula, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
+  paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };

@@ -146,8 +146,10 @@ async function ocrDoPdf(buffer, opcoes) {
       const doc = await tarefa.promise;
       const paginas = [];
       const confs = [];
-      for (let i = 1; i <= Math.min(o.paginas, doc.numPages); i++) {
-        if (i > 1 && util(paginas.join('')) >= 400) break;   // a página 1 já trouxe o cabeçalho
+      // o.lista: estas páginas, todas (a cédula do cartório, 23/12/2026); senão, as primeiras
+      const quais = o.lista ? o.lista.filter(i => i <= doc.numPages) : Array.from({ length: Math.min(o.paginas, doc.numPages) }, (_, i) => i + 1);
+      for (const i of quais) {
+        if (!o.lista && i > 1 && util(paginas.join('')) >= 400) break;   // a página 1 já trouxe o cabeçalho
         let melhor = null;
         for (const rot of [0, 90, 270]) {
           const img = await renderizar(doc, i, rot);

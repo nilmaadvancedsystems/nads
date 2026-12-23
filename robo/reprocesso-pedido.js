@@ -22,6 +22,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'gta-digitalizada-2026-12-22', filtro: 'PRODUTOR RURAL' },
   // (23/12/2026) a cédula de crédito longa, com a data e o CNPJ só no fim (arquivador-regras.fimDaCedula): estão nas pastas-dia antigas
   { id: 'cedula-de-credito-2026-12-23', filtro: 'CEDULA' }, { id: 'cedula-de-credito-2026-12-23-acento', filtro: 'CÉDULA' },
+  // (23/12/2026) a cédula atrás da certidão do cartório (imagem) e a do BNB com o "Nº" mal lido
+  { id: 'cedula-do-cartorio-2026-12-23', filtro: 'CEDULA' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {

@@ -237,7 +237,8 @@ function linhasDaPlanilha(buffer, nome) {
 const OCR_ADIANTADOS = 60;
 const ocrAdiantado = new Map();
 // imagem: o OCR da imagem (27/10/2026), com os mesmos trabalhadores
-const lerPorOcr = (buffer, imagem) => (imagem ? require('./arquivador-ocr').ocrDaImagem(buffer) : require('./arquivador-ocr').ocrDoPdf(buffer));
+// ou { lista, tempoMs }: as páginas do PDF a ler (a cédula registrada em cartório, 23/12/2026)
+const lerPorOcr = (buffer, imagem) => (imagem && imagem.lista ? require('./arquivador-ocr').ocrDoPdf(buffer, imagem) : imagem ? require('./arquivador-ocr').ocrDaImagem(buffer) : require('./arquivador-ocr').ocrDoPdf(buffer));
 function adiantarOcr(hash, buffer, imagem) {
   if (ocrAdiantado.has(hash) || ocrAdiantado.size >= OCR_ADIANTADOS) return;
   const p = lerPorOcr(buffer, imagem);
@@ -312,6 +313,17 @@ async function montarEntrada(nome, rel, buffer, op) {
       e.texto = t.paginas; if (daCedula) e.texto[e.texto.length - 1] += '\n' + daCedula;   // na última lida: as regras olham só as 3 primeiras
       e.paginas = t.total;
       if (t.erro) e.erroLeitura = t.erro;
+      // a cédula atrás da certidão do cartório: a certidão tem texto, a cédula é imagem (umas 14 páginas; por isso o prazo maior)
+      const doCartorio = OCR_LIGADO ? R.paginasDaCedulaDoCartorio(t.paginas, t.total) : [];
+      if (doCartorio.length) {
+        const pedido = { lista: doCartorio, tempoMs: 5 * 60000 };
+        if (op && op.adiarOcr) { e.precisaOcr = true; adiantarOcr(e.hash, buffer, pedido); break; }
+        const o = await ocrDe(e.hash, buffer, pedido);
+        const cedula = R.textoDaCedulaDoCartorio(o.paginas);
+        e.ocr = { confianca: o.confianca, ms: o.ms, erro: o.erro || null };
+        if (cedula) e.texto = cedula;
+        break;
+      }
       // escaneado (sem camada de texto, ou quase nada): OCR das primeiras páginas (arquivador-ocr.js)
       // (09/11/2026) e a camada de texto que é lixo (a fonte sem o mapa de caracteres: caracteres de controle e "!"#$%&'" no
       // lugar das letras, como nos PDFs impressos do SIARE, da JUCEMG e do Portal do Empreendedor): conta como sem texto
