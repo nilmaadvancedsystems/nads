@@ -171,7 +171,7 @@ const FERIADOS = [
 		data: "2026-12-24",
 		nome: "Véspera de Natal",
 		tipo: "meio-expediente",
-		ate: "13:00"
+		ate: "11:00"
 	},
 	{
 		data: "2026-12-25",
@@ -1513,7 +1513,7 @@ const SABER_INICIAL = [
 	R("pro-labore", "contabil", "pró-labore, retirada do sócio, distribuição de lucros, quanto posso retirar", "Pró-labore é o pagamento do sócio que trabalha na empresa: tem desconto de INSS e, conforme o valor, de imposto de renda. A distribuição de lucros é a parte do lucro que a empresa apurou, e tem regras próprias. Para saber quanto dá para retirar, ou para mudar o valor do pró-labore, diga por aqui o que precisa, que o Contábil avalia a sua empresa. Evite retirar valor alto sem falar antes com o Contábil."),
 	R("honorarios", "", "honorários, mensalidade do escritório, boleto do escritório, segunda via do boleto", "O boleto dos honorários vem por aqui e fica na Área do Cliente. Para a 2ª via, digite *menu* e escolha Boleto de honorários."),
 	R("area-do-cliente", "", "área do cliente, site do escritório, senha, acessar documentos, login", "Na Área do Cliente ficam as guias, as certidões, os documentos e os boletos da empresa. Se não tem acesso ou esqueceu a senha, peça por aqui que a equipe ajuda."),
-	R("fim-de-ano", "", "fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano", "No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. Nos dias 24 e 31 de dezembro o atendimento vai até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente."),
+	R("fim-de-ano", "", "fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano", "No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. No dia 24 de dezembro o atendimento vai até as 11h, no dia 31 até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente."),
 	R("endereco-e-horario", "", "endereço do escritório, onde fica o escritório, localização, horário de atendimento, que horas abre, que horas fecha", "O escritório atende de segunda a quinta, das 7h30 às 18h, e na sexta, das 7h30 às 17h30. Não abre em fim de semana nem feriado. O endereço: confirmar com a equipe."),
 	R("dp-admissao", "dp", "contratar funcionário, admissão, registrar empregado, documentos do funcionário novo", "Fale com o DP antes do primeiro dia de trabalho: o registro precisa estar enviado até o dia anterior ao início. Mande nome, cargo, salário, horário e data de início, e a foto ou o PDF de: RG e CPF, comprovante de endereço, título de eleitor, certidão de nascimento ou casamento, certidão e CPF dos filhos, se tiver, e dados da carteira de trabalho digital. O exame admissional é feito antes de começar. Se faltar algum documento, o DP avisa."),
 	R("dp-ferias", "dp", "marcar férias, programar férias do funcionário, aviso de férias", "Mande ao DP o nome do funcionário e as datas de início e fim. O funcionário precisa ser avisado com pelo menos 30 dias de antecedência, e as férias são pagas até 2 dias antes de começar. Elas não podem começar nos 2 dias antes de feriado ou da folga semanal. O DP confere, calcula e manda o aviso e o recibo para assinar."),
