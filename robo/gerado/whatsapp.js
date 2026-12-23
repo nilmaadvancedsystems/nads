@@ -4835,9 +4835,6 @@ const FRASES_DO_REFORCO = [
 	"Certo! Então é sobre {assunto}.",
 	"Prontinho! Vamos conversar sobre {assunto}.",
 	"Obrigada! Então vamos falar de {assunto}.",
-	"Que bom que você chamou! Vamos falar de {assunto}.",
-	"Pode deixar! Vamos falar sobre {assunto}.",
-	"Com certeza! Vamos falar de {assunto}. 😊",
 	"Entendido! Vamos conversar sobre {assunto}.",
 	"Maravilha! Então é sobre {assunto}.",
 	"Obrigada por me contar! Vamos falar de {assunto}.",
@@ -4845,7 +4842,7 @@ const FRASES_DO_REFORCO = [
 	"Tá certo! Vamos falar de {assunto}. 😊",
 	"Tudo bem! Então vamos falar sobre {assunto}.",
 	"Claro, com prazer! Vamos falar de {assunto}.",
-	"Combinado, então! Vamos conversar sobre {assunto}."
+	"Combinado então! Vamos conversar sobre {assunto}."
 ];
 const FRASE_DA_TROCA = "Sem problema! Então vamos falar de {assunto}.";
 const reforco = (assunto, sorteio, trocou) => (trocou ? FRASE_DA_TROCA : FRASES_DO_REFORCO[Math.min(FRASES_DO_REFORCO.length - 1, Math.floor(Math.max(0, sorteio) * FRASES_DO_REFORCO.length))]).replace("{assunto}", assunto[0].toLowerCase() + assunto.slice(1));

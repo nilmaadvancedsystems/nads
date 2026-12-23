@@ -2519,7 +2519,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pausa();
       igual('o toque: "Outro assunto" pede para contar, o assunto avisa a equipe, e o nome não volta', x.sock.mandadas.slice(2).map(m => [m.text, m.comNome]),
         [['Claro! 😊', false], ['Me conta em poucas palavras o que você precisa?', false], [x.sock.mandadas[4].text, false], ['📌 Atendimento *nº ' + new Date().getFullYear() + '-000001* com o *Fiscal*. Fabi vai te responder por aqui.', false]]);
-      verdade('o reforço repete o assunto escolhido, numa das 20 frases', W.FRASES_DO_REFORCO.some(f => f.replace('{assunto}', 'impostos, guias e notas fiscais') === x.sock.mandadas[4].text));
+      verdade('o reforço repete o assunto escolhido, numa das 17 frases', W.FRASES_DO_REFORCO.some(f => f.replace('{assunto}', 'impostos, guias e notas fiscais') === x.sock.mandadas[4].text));
       const espera = () => x.db._docs.get('solicitacoesEmail/' + W.idDaConversa(N)).esperaDe;
       igual('o assunto espera a única pessoa dele', espera(), ['uf']);
       await Z.receber(votar(e, ['Funcionários, folha e férias']));

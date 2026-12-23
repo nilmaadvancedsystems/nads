@@ -41,7 +41,8 @@ export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
 };
 /**
  * O reforço do que ele escolheu (22/12/2026, o Vitor: "ao usuário responder, reforce o que ele selecionou de maneira gentil"): as
- * 20 melhores das que mostrei a ele, sem os dois-pontos ("deixa mais natural"). Sai uma por vez, sorteada.
+ * melhores das que mostrei a ele, sem os dois-pontos ("deixa mais natural"). Sai uma por vez, sorteada. São as 17 que ele deixou em
+ * 23/12/2026 ("deixa somente").
  */
 export const FRASES_DO_REFORCO: readonly string[] = [
   'Certinho! Vamos falar de {assunto}.',
@@ -53,9 +54,6 @@ export const FRASES_DO_REFORCO: readonly string[] = [
   'Certo! Então é sobre {assunto}.',
   'Prontinho! Vamos conversar sobre {assunto}.',
   'Obrigada! Então vamos falar de {assunto}.',
-  'Que bom que você chamou! Vamos falar de {assunto}.',
-  'Pode deixar! Vamos falar sobre {assunto}.',
-  'Com certeza! Vamos falar de {assunto}. 😊',
   'Entendido! Vamos conversar sobre {assunto}.',
   'Maravilha! Então é sobre {assunto}.',
   'Obrigada por me contar! Vamos falar de {assunto}.',
@@ -63,7 +61,7 @@ export const FRASES_DO_REFORCO: readonly string[] = [
   'Tá certo! Vamos falar de {assunto}. 😊',
   'Tudo bem! Então vamos falar sobre {assunto}.',
   'Claro, com prazer! Vamos falar de {assunto}.',
-  'Combinado, então! Vamos conversar sobre {assunto}.',
+  'Combinado então! Vamos conversar sobre {assunto}.',
 ];
 /** quem muda de assunto no meio ("tem o risco dele mudar no meio") */
 const FRASE_DA_TROCA = 'Sem problema! Então vamos falar de {assunto}.';

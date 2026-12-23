@@ -142,13 +142,13 @@ describe('o reforço do assunto escolhido (22/12/2026, "reforce o que ele seleci
   const BALANCETE = 'Balancete, balanço e extratos', FOLHA = 'Funcionários, folha e férias';
   const perguntou: GuardadoSemCadastro = { avisoEm: AGORA, semCadastro: 'perguntou' };
 
-  it('são 20 frases diferentes, sem dois-pontos, cada uma com o assunto', () => {
-    expect(new Set(FRASES_DO_REFORCO).size).toBe(20);
+  it('são 17 frases diferentes, sem dois-pontos, cada uma com o assunto', () => {
+    expect(new Set(FRASES_DO_REFORCO).size).toBe(17);
     for (const f of FRASES_DO_REFORCO) { expect(f.split('{assunto}')).toHaveLength(2); expect(f).not.toContain(':'); }
   });
   it('repete o que ele escolheu, natural, e o sorteio alcança da primeira à última', () => {
     expect(toque(perguntou, BALANCETE, AGORA + 1)).toMatchObject({ responder: 'Certinho! Vamos falar de balancete, balanço e extratos.', depois: 'Já avisei a equipe, que te responde por aqui.' });
-    expect(toque(perguntou, FOLHA, AGORA + 1, 0.999)?.responder).toBe('Combinado, então! Vamos conversar sobre funcionários, folha e férias.');
+    expect(toque(perguntou, FOLHA, AGORA + 1, 0.999)?.responder).toBe('Combinado então! Vamos conversar sobre funcionários, folha e férias.');
   });
   it('mudou de assunto no meio: confirma a troca e vai para quem cuida do novo; o mesmo voto de novo, nada', () => {
     const g: GuardadoSemCadastro = { ...toque(perguntou, BALANCETE, AGORA + 1)!.guardar, pessoa: { uid: 'ana', em: AGORA + 1 } };
