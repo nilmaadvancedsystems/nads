@@ -6,8 +6,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
 import type { ContaDoCliente } from '../dados/areaCliente';
-import { marcarSoNestaVisita } from '../dados/visita';
-import { useCelular } from '../partes/useCelular';
+import { esquecerAsDaConta } from '../dados/perfis';
+import { esquecerQueMexeu, marcarSoNestaVisita, soNestaVisita } from '../dados/visita';
+import { ehDeToque } from '../partes/useCelular';
 
 /** o WhatsApp do escritório no site institucional (23/12/2026: "o numero novo e unico 38 8422-1364") */
 const PEDIR_SENHA = 'https://wa.me/5538984221364?text=' + encodeURIComponent('Olá! Sou cliente e preciso criar ou trocar a minha senha da Área do Cliente. A minha empresa é: ');
@@ -19,12 +20,13 @@ export interface VeioParaAPorta { porta?: boolean; motivo?: 'saiu' | 'parada' }
 
 export function usePortaDaArea(veio: VeioParaAPorta | null) {
   const navegar = useNavigate();
-  const celular = useCelular();
+  // celular ou tablet (toque, sem mouse): o aparelho é da pessoa. A janela estreita de um computador não conta (24/12/2026)
+  const [deToque] = useState(ehDeToque);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   // no celular vem marcado (é da pessoa); no computador, não (pode ser o da loja)
   const [marcado, setMarcado] = useState<boolean | null>(null);
-  const continuar = marcado ?? celular;
+  const continuar = marcado ?? deToque;
   const [erro, setErro] = useState('');
   const [entrando, setEntrando] = useState(false);
   const [semSenha, setSemSenha] = useState(false);
@@ -46,6 +48,7 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
     if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
     setEntrando(true); setErro('');
     // antes de entrar: a empresa que abrir já sabe se pode ficar anotada neste aparelho
+    const antes = soNestaVisita();
     marcarSoNestaVisita(!continuar);
     try {
       const empresas = await repoAreaCliente.entrarSemLink(email, senha, continuar);
@@ -53,21 +56,27 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
       if (empresas.length === 1) { abrir(empresas[0].token); return; }
       setConta({ email: email.trim().toLowerCase(), empresas });
     } catch (e) {
-      marcarSoNestaVisita(false);
+      marcarSoNestaVisita(antes);
       setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
     } finally { setEntrando(false); }
   }
 
+  // o mesmo Sair de dentro da Área (24/12/2026): o aparelho esquece as empresas desta pessoa, o formulário volta vazio e o
+  // aviso é "Você saiu.". A marca "só nesta visita" fica até a próxima entrada (o Voltar do navegador não anota a empresa de novo)
   async function sair() {
+    const dela = conta?.empresas.map(e => e.token) ?? [];
     await repoAreaCliente.sair();
-    marcarSoNestaVisita(false);
+    esquecerQueMexeu();
+    esquecerAsDaConta(dela);
+    setEmail(''); setSenha(''); setErro('');
     setConta(null);
+    navegar('/cliente', { replace: true, state: { porta: true, motivo: 'saiu' } satisfies VeioParaAPorta });
   }
 
   return {
     conferindo: conta === undefined || !!direta,
     empresas: entrando ? [] : conta?.empresas ?? [], quem: conta?.email ?? '',
-    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, celular, erro, entrando,
+    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, deToque, erro, entrando,
     aviso: erro ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
     entrar: () => void entrar(), sair: () => void sair(), abrir,
     semSenha, mudarSemSenha: setSemSenha, pedirSenha: PEDIR_SENHA,

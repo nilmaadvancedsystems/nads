@@ -11,7 +11,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { AREA_VAZIA, type ContaDoCliente, type EstadoDaArea } from '../dados/areaCliente';
 import { repoAreaCliente } from '../dados/repo';
 import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
-import { guardarPerfis, lerPerfis } from '../dados/perfis';
+import { esquecerAsDaConta, guardarPerfis, lerPerfis } from '../dados/perfis';
 import { guardarGuiaPaga, guiasPagasAqui } from '../dados/guiasPagas';
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
 import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
@@ -23,7 +23,7 @@ import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimei
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
-import { marcarSoNestaVisita, PARADA_MS, soNestaVisita } from '../dados/visita';
+import { anotarQueMexeu, esquecerQueMexeu, fechouPorParada, guardarQueFechouPorParada, mexeuEm, PARADA_MS, soNestaVisita } from '../dados/visita';
 import type { VeioParaAPorta } from './usePortaDaArea';
 
 const NO_APP = import.meta.env.VITE_APLICATIVO === 'app-cliente';
@@ -51,7 +51,11 @@ export function useAreaCliente() {
   const { token = '', aba } = useParams();
   const navegar = useNavigate();
   // a raiz pedida de propósito (o Sair, "Entrar com e-mail e senha"): mostra a entrada em vez de abrir a última empresa (23/12/2026)
-  const veio = (useLocation().state ?? null) as VeioParaAPorta | null;
+  // quando a Área fecha por ficar parada a página recarrega, e o motivo vem do recado guardado na aba (24/12/2026)
+  const [recado] = useState<VeioParaAPorta | null>(() => (fechouPorParada() ? { porta: true, motivo: 'parada' } : null));
+  useEffect(() => { guardarQueFechouPorParada(false); }, []);
+  const doEstado = useLocation().state as VeioParaAPorta | null | undefined;
+  const veio: VeioParaAPorta | null = doEstado ?? recado;
   const pediuAPorta = !token && veio?.porta === true;
   // a pergunta e o aviso do "Confirmar que recebi" (18/11/2026, ficha confirmar-entrega)
   const { modal, toast: toastDoRetorno } = useRetorno();
@@ -152,25 +156,54 @@ export function useAreaCliente() {
     setSaindo(true);
     try {
       if (NO_APP) { await repoAreaCliente.sair(); return; }
-      const dela = new Set(conta?.empresas.map(e => e.token));
+      const dela = conta?.empresas.map(e => e.token) ?? [];
       await repoAreaCliente.sair();
-      const lista = lerPerfis().filter(p => !dela.has(p.token));
-      guardarPerfis(lista); setPerfis(lista);
-      marcarSoNestaVisita(false);
+      esquecerQueMexeu();
+      setPerfis(esquecerAsDaConta(dela));
+      // a marca "só nesta visita" fica até a próxima entrada: o Voltar do navegador não anota de novo a empresa de quem saiu.
+      // Fechou por ficar parada: a página recarrega na entrada, para não sobrar na tela uma janela aberta (uma ficha, um
+      // documento) nem os dados da empresa na memória; o aviso vai guardado na aba (24/12/2026)
+      if (motivo === 'parada') { guardarQueFechouPorParada(true); window.location.replace('/cliente'); return; }
       irParaAPorta(motivo);
     } finally { setSaindo(false); setMenuAberto(false); }
   }, [conta, irParaAPorta]);
-  // sem o "Continuar conectado", a Área fecha depois de meia hora sem ninguém mexer
+  // sem o "Continuar conectado", a Área fecha depois de meia hora sem ninguém mexer (também na escolha da empresa)
   useEffect(() => {
-    if (!conta || !token || !soNestaVisita()) return;
-    let ultimo = Date.now();
-    const mexeu = () => { ultimo = Date.now(); };
-    const eventos = ['pointerdown', 'keydown', 'scroll'] as const;
-    eventos.forEach(e => window.addEventListener(e, mexeu, { passive: true }));
-    // confere pelo relógio: o computador que dormiu fecha assim que acorda
-    const relogio = setInterval(() => { if (Date.now() - ultimo >= PARADA_MS) { clearInterval(relogio); void sair('parada'); } }, 15_000);
-    return () => { clearInterval(relogio); eventos.forEach(e => window.removeEventListener(e, mexeu)); };
-  }, [conta, token, sair]);
+    if (!conta || !soNestaVisita()) return;
+    // a contagem segue a hora guardada na aba: recarregar a página não dá meia hora nova (24/12/2026)
+    let ultimo = mexeuEm() || Date.now();
+    let anotado = ultimo;
+    let fechando = false;
+    const venceu = () => Date.now() - ultimo >= PARADA_MS;
+    const fechar = () => { fechando = true; void sair('parada'); };
+    // a hora guardada já venceu (a página recarregou, a aba ficou para trás): fecha sem esperar o relógio
+    if (venceu()) { fechar(); return; }
+    // confere pelo relógio e na volta à aba: o computador que dormiu fecha assim que acorda
+    const conferir = () => {
+      if (fechando || !venceu()) return fechando;
+      clearInterval(relogio);
+      fechar();
+      return true;
+    };
+    const relogio = setInterval(conferir, 15_000);
+    window.addEventListener('focus', conferir);
+    window.addEventListener('pageshow', conferir);
+    // quem mexe depois do prazo não ganha meia hora nova: fecha
+    const mexeu = () => {
+      if (conferir()) return;
+      ultimo = Date.now();
+      if (ultimo - anotado >= 15_000) { anotado = ultimo; anotarQueMexeu(ultimo); }
+    };
+    // com captura: a rodinha do mouse e a rolagem dentro de uma janela (um documento aberto) também contam
+    const eventos = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+    eventos.forEach(e => window.addEventListener(e, mexeu, { passive: true, capture: true }));
+    return () => {
+      clearInterval(relogio);
+      window.removeEventListener('focus', conferir);
+      window.removeEventListener('pageshow', conferir);
+      eventos.forEach(e => window.removeEventListener(e, mexeu, { capture: true }));
+    };
+  }, [conta, sair]);
   const outrasEmpresas = comAsDaConta([...perfis, ...exemplos], conta?.empresas ?? [], token).map(p => ({ ...p, iniciais: iniciaisDaEmpresa(p.nome), quando: p.usadoEm ? diaRelativo(p.usadoEm, hoje) : '' }));
   const trocarDeEmpresa = (outro: string) => { setMenuAberto(false); navegar('/cliente/' + encodeURIComponent(outro) + '/' + atual); window.scrollTo(0, 0); };
   const esquecerEmpresa = (outro: string) => { const lista = lerPerfis().filter(p => p.token !== outro); guardarPerfis(lista); setPerfis(lista); };

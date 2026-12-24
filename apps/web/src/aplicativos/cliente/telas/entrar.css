@@ -1,62 +1,71 @@
-/* As telas de entrar e de criar a senha da Área do Cliente (23/12/2026; refeitas em 24/12/2026: "da pra deixar mais
-   bonito"), com a cara do site da Nilma (sites/contabilidade): o vinho, a letra, o botão em pílula e as formas redondas
-   dele, tom sobre tom (um disco e uma pétala). Sempre assim: não seguem o claro/escuro escolhido dentro da Área.
-   Estreita: a marca, o título, o cartão e o recado, um embaixo do outro. Larga (1000 px ou mais): o texto de um lado e o
-   cartão do outro, no meio da tela. */
+/* As telas de entrar e de criar a senha da Área do Cliente (23/12/2026), com a cara do site da Nilma (sites/contabilidade):
+   o vinho, a letra, o botão em pílula e as formas redondas dele. O desenho é o "meio a meio", que o dono escolheu entre
+   sete (24/12/2026: "trabalha mais nessa aqui"): de um lado o vinho, com o N, o título, o apoio e o caminho de volta; do
+   outro, uma folha branca de cantos bem redondos, com o formulário direto nela e o recado do cadeado no pé. As formas são
+   só o disco (que nasce do N) e a pétala, tom sobre tom.
+   O que já voltou atrás, para não repetir: duas folhas coloridas atrás da branca e o texto espalhado pelos cantos do vinho
+   ("Trabalha mais ficou estranho"); o formulário solto no branco com o recado do lado do vinho ("Melhora a questao do
+   layout principalmente da parte branca": entre o título do passo dentro da folha e o título no vinho com a folha
+   arrumada, ele ficou com o título no vinho). Sempre assim: não segue o claro/escuro da Área.
+   Estreita (menos de 1000 px): o vinho em cima e a folha subindo por baixo, tudo um embaixo do outro. */
 .porta {
   --vinho: #7A1620; --vinho-fundo: #5C0F17; --vinho-claro: #8E2430; --carmim: #B0262D; --carmim-forte: #8E1F25;
   --rubor: #FFC4C7; --rose: #FBF0F1; --rose-2: #F6DDDF; --linha: #EBD7D9; --tinta: #1D1C1F; --apoio: #56545C;
   --assentar: cubic-bezier(.36, 0, .16, 1);
-  color-scheme: light; position: relative; isolation: isolate; overflow: clip; box-sizing: border-box; min-height: 100dvh;
-  display: grid; place-items: center; padding: 28px 16px calc(28px + env(safe-area-inset-bottom)); background: var(--vinho);
+  /* o degrau da tela grande (o site também cresce de 1600 px para cima): multiplica o texto e o formulário */
+  --u: 1;
+  color-scheme: light; position: relative; isolation: isolate; overflow: clip; box-sizing: border-box; min-height: 100dvh; background: var(--vinho);
   font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, 'Noto Sans', Helvetica, Arial, sans-serif;
-  font-size: 16px; line-height: 1.5; color: var(--tinta); -webkit-font-smoothing: antialiased;
+  font-size: 16px; line-height: 1.5; color: var(--tinta); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
 .porta *, .porta *::before, .porta *::after { box-sizing: border-box; }
 .porta :focus-visible { outline: 3px solid var(--carmim); outline-offset: 2px; }
 
 /* o fundo: o vinho escurece para o pé, como na abertura do site; por cima, um disco no alto e uma pétala embaixo */
 .porta-fundo { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; background: linear-gradient(rgb(92 15 23 / 0%) 38%, rgb(92 15 23 / 88%)); }
-.porta-fundo i { position: absolute; display: block; aspect-ratio: 1; background: var(--vinho-claro); }
-.porta-fundo i:first-child { top: 0; right: 0; width: clamp(340px, 60vw, 860px); border-radius: 50%; opacity: .6; translate: 34% -44%; }
-.porta-fundo i:last-child { bottom: 0; left: 0; width: clamp(220px, 30vw, 440px); border-radius: 50% 50% 50% 18%; opacity: .5; translate: -30% 50%; }
+.porta-fundo i { position: absolute; display: block; }
+.porta-disco, .porta-petala { aspect-ratio: 1; background: var(--vinho-claro); }
+.porta-disco { top: 0; right: 0; width: clamp(340px, 60vw, 560px); border-radius: 50%; opacity: .6; translate: 34% -44%; }
+/* a pétala e a folha branca só existem na tela larga; na estreita a folha é o próprio cartão */
+.porta-petala, .porta-folha { display: none; }
 
-.porta-palco { display: grid; gap: 26px; justify-items: center; width: 100%; max-width: 440px; }
+.porta-palco { display: grid; grid-template: 'cabeca' auto 'cartao' 1fr 'recado' auto 'pe' auto / minmax(0, 1fr); min-height: 100dvh; }
 
 /* a marca, o título e o apoio */
-.porta-cabeca { display: grid; gap: 12px; justify-items: center; text-align: center; color: #fff; }
-.porta-marca { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 8px; }
-.porta-marca-n { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 12px 24px -12px rgb(24 2 6 / 80%); }
-.porta-marca-n svg { display: block; width: auto; height: 30px; }
-.porta-marca-nome { display: grid; text-align: left; line-height: 1.12; }
-.porta-marca-nome b { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: #fff; }
-.porta-marca-nome small { font-size: .6875rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--rubor); }
+.porta-cabeca { grid-area: cabeca; display: grid; gap: 12px; justify-items: center; padding: 34px 20px 30px; text-align: center; color: #fff; }
+/* a marca: só o N da Nilma, branco como no rodapé do site (os degradês vermelho e prata somem no vinho) */
+.porta-marca { margin: 0 0 6px; line-height: 0; }
+.porta-marca svg { display: block; width: auto; height: 60px; filter: drop-shadow(0 10px 14px rgb(24 2 6 / 36%)); }
+.porta-marca svg path { fill: #fff; }
 .porta-cabeca h1 { margin: 0; font-size: clamp(2rem, 8.6vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; color: #fff; text-wrap: balance; }
 .porta-cabeca h1 span { display: inline-block; color: var(--rubor); }
 .porta-apoio { margin: 0; max-width: 34ch; font-size: 1.0625rem; line-height: 1.45; color: #FBE6E7; overflow-wrap: anywhere; text-wrap: balance; }
 
-/* o cartão */
-.porta-cartao { display: grid; gap: 16px; width: 100%; padding: 26px 20px 20px; border-radius: 32px; background: #fff; text-align: center;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 30%), 0 30px 60px -18px rgb(24 2 6 / 78%); }
+/* o cartão: na tela estreita é a folha branca, que sobe por baixo do vinho */
+.porta-cartao { grid-area: cartao; display: grid; gap: 16px; align-content: start; justify-items: center; padding: 30px 20px 6px; border-radius: 40px 40px 0 0; background: #fff;
+  box-shadow: 0 -24px 44px -26px rgb(24 2 6 / 80%); text-align: center; }
+.porta-cartao > * { width: 100%; max-width: 440px; }
+.porta-cartao:last-child { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
 .porta-cartao form { display: grid; gap: 16px; }
 
 /* os campos */
 .porta .porta-campo { display: grid; gap: 8px; text-align: left; }
-.porta .porta-campo > span:first-child { padding-left: 4px; font-size: .9375rem; font-weight: 600; color: var(--tinta); }
+.porta .porta-campo > :first-child { padding-left: 4px; font-size: .9375rem; font-weight: 600; color: var(--tinta); }
 .porta .porta-campo input { width: 100%; height: 56px; margin: 0; padding: 0 18px; border: 1.5px solid var(--linha); border-radius: 18px; background: var(--rose); box-shadow: none;
   font: inherit; font-size: 1.0625rem; color: var(--tinta); transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
 .porta .porta-campo input::placeholder { color: #6F6669; opacity: 1; }
-.porta .porta-campo input:hover { border-color: #D9BABD; }
+@media (hover: hover) { .porta .porta-campo input:hover { border-color: #D9BABD; } }
 .porta .porta-campo input:focus { outline: none; border-color: var(--carmim); background: #fff; box-shadow: 0 0 0 4px rgb(176 38 45 / 14%); }
 .porta .porta-campo input:-webkit-autofill { -webkit-text-fill-color: var(--tinta); box-shadow: 0 0 0 40px var(--rose) inset; }
 .porta .porta-campo input:-webkit-autofill:focus { box-shadow: 0 0 0 40px #fff inset, 0 0 0 4px rgb(176 38 45 / 14%); }
 .porta-senha { position: relative; display: block; }
 .porta .porta-senha input { padding-right: 58px; }
 .porta-senha button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--apoio); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
-.porta-senha button:hover { background: var(--rose-2); color: var(--carmim-forte); }
+@media (hover: hover) { .porta-senha button:hover { background: var(--rose-2); color: var(--carmim-forte); } }
 .porta-senha button[aria-pressed=true] { background: var(--rose-2); color: var(--carmim-forte); }
-.porta .porta-continuar { display: flex; align-items: flex-start; gap: 12px; padding: 2px 4px; text-align: left; line-height: 1.35; cursor: pointer; }
-.porta .porta-continuar input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid #A9999C; border-radius: 8px; background: #fff; box-shadow: none; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+/* a linha inteira é o alvo do toque (44 px), sem mudar o lugar de nada */
+.porta .porta-continuar { display: flex; align-items: flex-start; gap: 12px; margin-block: -8px; padding: 10px 4px; text-align: left; line-height: 1.35; cursor: pointer; }
+.porta .porta-continuar input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid #8A7A7E; border-radius: 8px; background: #fff; box-shadow: none; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
 .porta .porta-continuar input::before, .porta .porta-continuar input::after { content: none; }
 .porta .porta-continuar input:checked { border-color: var(--carmim); background: var(--carmim) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.2 4.2 8.8-9.2'/%3E%3C/svg%3E") center/18px no-repeat; }
 .porta-continuar > span { padding-top: 1px; font-weight: 600; }
@@ -65,21 +74,25 @@
 /* os botões e os recados */
 .porta .porta-bt { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 12px 28px; border: 0; border-radius: 999px; background: var(--carmim); color: #fff;
   font: inherit; font-size: 1.125rem; font-weight: 700; text-decoration: none; cursor: pointer; box-shadow: 0 12px 24px -12px rgb(176 38 45 / 70%); transition: background-color .25s ease, transform .2s var(--assentar); }
-.porta .porta-bt:hover { background: var(--carmim-forte); }
-.porta .porta-bt:active { transform: scale(.98); }
+@media (hover: hover) { .porta .porta-bt:hover { background: var(--carmim-forte); } }
+.porta .porta-bt:active { background: var(--carmim-forte); transform: scale(.98); }
 .porta .porta-bt:disabled { opacity: .7; cursor: default; }
-/* o caminho do lado: como os links da abertura do site, o risco só aparece ao passar o mouse */
-.porta .porta-liga { justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 4px 10px; border: 0; background: none;
-  font: inherit; font-weight: 600; color: var(--carmim-forte); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; cursor: pointer; transition: text-decoration-color .25s ease; }
-.porta .porta-liga:hover { text-decoration-color: currentColor; }
+/* o segundo caminho ("Primeiro acesso ou esqueceu a senha"): um botão calmo, que se acha fácil e não briga com o Entrar */
+.porta .porta-bt.calmo { min-height: 52px; padding: 8px 20px; border: 1.5px solid #E3C3C6; background: none; box-shadow: none; font-size: 1rem; color: var(--carmim-forte);
+  transition: background-color .25s ease, border-color .25s ease, transform .2s var(--assentar); }
+@media (hover: hover) { .porta .porta-bt.calmo:hover { border-color: var(--carmim); background: var(--rose); } }
+.porta .porta-bt.calmo:active { background: var(--rose-2); }
+/* celular estreito: a frase comprida cabe numa linha (a mesma saída dos botões do site) */
+@media (max-width: 419px) { .porta .porta-bt.calmo { padding-inline: 8px; font-size: .9375rem; white-space: nowrap; } }
+/* o caminho do lado (Sair, Voltar, Abrir outra empresa): como os links da abertura do site, o risco só aparece ao passar o mouse */
+.porta .porta-liga { justify-self: center; display: inline-flex; width: auto; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 4px 10px; border: 0; background: none;
+  font: inherit; font-weight: 600; color: var(--carmim-forte); text-wrap: balance; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; cursor: pointer; transition: text-decoration-color .25s ease; }
 .porta .porta-liga:disabled { opacity: .6; cursor: default; }
-.porta-liga.vai::after { content: ''; flex: none; width: 18px; height: 18px; background: currentColor; transition: translate .4s var(--assentar);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat; }
-.porta-liga.vai:hover::after { translate: 4px 0; }
 .porta-liga + .porta-liga { margin-top: -14px; }
-.porta-texto { margin: 0; color: var(--apoio); overflow-wrap: anywhere; text-wrap: pretty; }
+.porta-texto { margin: 0; color: var(--apoio); overflow-wrap: anywhere; text-wrap: balance; }
 .porta-texto b { color: var(--tinta); }
+/* a espera (conferindo se já tem alguém conectado) ocupa a altura do formulário, para a tela não pular quando ele chega */
+.porta-espera { display: grid; place-items: center; min-height: 373px; }
 .porta-erro, .porta-aviso { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 16px; text-align: left; font-size: .9688rem; font-weight: 600; line-height: 1.4; }
 .porta-erro { background: var(--rose-2); color: var(--vinho); }
 .porta-erro::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor;
@@ -89,46 +102,96 @@
 .porta-aviso svg { flex: none; margin-top: 1px; }
 .porta-empresas { display: grid; gap: 10px; }
 .porta-empresas button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 16px 10px 12px; border: 1.5px solid transparent; border-radius: 22px; background: var(--rose); font: inherit; text-align: left; color: var(--tinta); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
-.porta-empresas button:hover { border-color: var(--linha); background: var(--rose-2); }
+.porta-empresas button:active { background: var(--rose-2); }
 .porta-empresas i { display: grid; place-items: center; flex: none; overflow: hidden; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--carmim); }
 .porta-empresas i img { width: 100%; height: 100%; object-fit: cover; }
 .porta-empresas button > span { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
 .porta-empresas b { font-weight: 600; overflow-wrap: anywhere; }
 .porta-empresas small { font-size: .875rem; color: var(--apoio); }
 .porta-empresas button > svg { flex: none; color: var(--carmim-forte); transition: translate .4s var(--assentar); }
-.porta-empresas button:hover > svg { translate: 3px 0; }
 
-/* o que fica fora do cartão: o recado com o cadeado e o caminho de volta ao site */
-.porta-pe { display: grid; gap: 4px; justify-items: center; max-width: 400px; text-align: center; font-size: .9375rem; line-height: 1.45; color: #FBE6E7; }
-.porta-pe p { margin: 0; text-wrap: balance; }
-.porta-nota svg { margin-right: 8px; vertical-align: -3px; color: var(--rubor); }
-.porta-pe a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: text-decoration-color .25s ease; }
-.porta-pe a:hover { text-decoration-color: currentColor; }
-.porta-pe a svg { transition: translate .4s var(--assentar); }
-.porta-pe a:hover svg { translate: -4px 0; }
-.porta-pe :focus-visible { outline-color: #fff; }
+/* o recado do cadeado: no pé da folha branca (na tela estreita, embaixo do formulário) */
+.porta-recado { grid-area: recado; display: grid; justify-items: center; margin-top: -1px; padding: 10px 20px 0; background: #fff; text-align: center; font-size: .9375rem; line-height: 1.45; color: var(--apoio); }
+.porta-recado:last-child { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+.porta-recado p { margin: 0; max-width: 400px; text-wrap: balance; }
+.porta-nota svg { margin-right: 8px; vertical-align: -3px; color: var(--carmim); }
+/* o pé: o caminho de volta ao site, o mesmo link do "Já sou cliente" de lá, com a seta virada. Na tela estreita fica no branco */
+.porta-pe { grid-area: pe; display: grid; justify-items: center; margin-top: -1px; padding: 2px 20px calc(18px + env(safe-area-inset-bottom)); background: #fff; text-align: center; line-height: 1.45; }
+.porta-pe a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem; font-weight: 700; color: var(--carmim-forte); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: text-decoration-color .25s ease; }
+.porta-pe a svg { flex: none; rotate: 180deg; transition: translate .4s var(--assentar); }
 
-@media (min-width: 1000px) {
-  .porta { padding: 40px 48px; }
-  .porta-palco { grid-template-columns: minmax(0, 1fr) 440px; grid-template-areas: 'cabeca cartao' 'pe cartao'; column-gap: clamp(48px, 7vw, 112px); row-gap: 30px; justify-items: start; align-items: center; max-width: 1040px; }
-  .porta-cabeca { grid-area: cabeca; align-self: end; gap: 16px; justify-items: start; text-align: left; }
-  .porta-palco:not(:has(.porta-pe)) .porta-cabeca { grid-row: 1 / -1; align-self: center; }
-  .porta-marca { margin-bottom: 14px; }
-  .porta-cabeca h1 { font-size: clamp(2.75rem, 4.4vw, 4rem); line-height: 1.04; text-wrap: wrap; }
-  .porta-cabeca h1 span { display: block; }
-  .porta-apoio { font-size: 1.1875rem; text-wrap: pretty; }
-  .porta-cartao { grid-area: cartao; padding: 34px 32px 26px; }
-  .porta-pe { grid-area: pe; align-self: start; justify-items: start; text-align: left; }
-  .porta-pe p { text-wrap: pretty; }
-  .porta-nota { display: flex; align-items: flex-start; gap: 10px; }
-  .porta-nota svg { flex: none; margin: 2px 0 0; vertical-align: baseline; }
-  .porta-fundo i:first-child { translate: 22% -38%; }
+/* só onde existe mouse: no toque, o "hover" fica preso depois do dedo */
+@media (hover: hover) {
+  .porta-pe a:hover { text-decoration-color: currentColor; }
+  .porta-pe a:hover svg { translate: -4px 0; }
+  .porta .porta-liga:hover { text-decoration-color: currentColor; }
+  .porta-empresas button:hover { border-color: var(--linha); background: var(--rose-2); }
+  .porta-empresas button:hover > svg { translate: 3px 0; }
 }
 
-/* a chegada: o cartão assenta e as formas abrem (sem esconder nada: se a animação não rodar, a tela já está inteira) */
+/* celular baixo: a cabeça encolhe um pouco para o Entrar caber na primeira tela (o mesmo degrau da abertura do site) */
+@media (max-width: 480px) and (max-height: 700px) {
+  .porta-cabeca { gap: 8px; padding: 22px 20px 22px; }
+  .porta-marca { margin-bottom: 2px; }
+  .porta-marca svg { height: 46px; }
+  .porta-cabeca h1 { font-size: 1.75rem; }
+  .porta-apoio { font-size: 1rem; }
+  .porta-cartao { padding-top: 22px; }
+}
+
+/* a tela larga: meio a meio */
+@media (min-width: 1000px) {
+  .porta { --painel: max(520px, 46vw); --canto: clamp(60px, 5.6vw, 116px); }
+  /* à esquerda, o bloco do vinho no meio da altura; à direita, o formulário no meio do que sobra acima do recado */
+  .porta-palco { grid-template: '. cartao' 1fr 'cabeca cartao' auto 'pe cartao' auto '. cartao' 1fr '. recado' auto / minmax(0, 1fr) var(--painel); row-gap: 0; padding-block: 24px; }
+
+  .porta-cabeca, .porta-pe { justify-self: center; width: min(100% - 80px, 560px); zoom: var(--u); }
+  .porta-cabeca { justify-items: start; gap: 16px; padding: 0; text-align: left; }
+  .porta-marca { position: relative; margin-bottom: 14px; }
+  .porta-marca svg { height: 112px; }
+  .porta-cabeca h1 { font-size: clamp(3rem, 5.2vw, 4.75rem); line-height: 1.04; text-wrap: wrap; }
+  .porta-cabeca h1 span { display: block; }
+  .porta-apoio { max-width: none; font-size: 1.3125rem; }
+
+  /* o formulário um pouco maior que no celular, para ocupar a folha */
+  .porta-cartao, .porta-cartao:last-child { align-self: center; justify-self: center; width: min(100% - 96px, 460px); gap: 18px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .porta-cartao { zoom: var(--u); }
+  .porta-cartao > * { max-width: none; }
+  .porta-cartao form { gap: 18px; }
+  .porta .porta-campo > :first-child { font-size: 1rem; }
+  .porta .porta-campo input { height: 60px; border-radius: 20px; font-size: 1.125rem; }
+  .porta-senha button { top: 8px; right: 8px; }
+  .porta .porta-continuar { font-size: 1.0625rem; }
+  .porta .porta-bt { min-height: 60px; font-size: 1.1875rem; }
+  .porta .porta-bt.calmo { min-height: 52px; font-size: 1rem; }
+  .porta-espera { min-height: 415px; }
+
+  .porta-recado, .porta-recado:last-child { justify-self: center; width: min(100% - 64px, 520px); margin: 0; padding: 0 0 14px; background: none; zoom: var(--u); }
+  .porta-recado p { max-width: none; }
+
+  .porta-pe { justify-items: start; margin: 22px 0 0; padding: 0; background: none; text-align: left; }
+  .porta-pe a { gap: 10px; color: #fff; }
+  .porta-pe :focus-visible { outline-color: #fff; }
+
+  /* o disco nasce do N: a beira passa sempre logo abaixo dele, sem cortar o título, em qualquer janela */
+  .porta-disco { display: none; }
+  .porta-marca::before { content: ''; position: absolute; z-index: -1; left: -335px; top: calc(100% + 14px - 620px); width: 620px; height: 620px; border-radius: 50%; background: var(--vinho-claro); opacity: .6; }
+  .porta-petala { display: block; bottom: 0; right: var(--painel); width: clamp(220px, 30vw, 440px); border-radius: 50% 50% 18% 50%; opacity: .5; translate: 46% 52%; }
+  /* a folha branca: a metade direita inteira, com os cantos de dentro bem redondos */
+  .porta-folha { display: block; inset: 0 0 0 auto; width: var(--painel); border-radius: var(--canto) 0 0 var(--canto); background: #fff; box-shadow: -40px 0 80px -40px rgb(24 2 6 / 80%); }
+}
+/* a tela grande: tudo sobe um degrau, como a abertura do site */
+@media (min-width: 1600px) and (min-height: 860px) { .porta { --u: 1.15; } }
+@media (min-width: 1900px) and (min-height: 1000px) { .porta { --u: 1.25; } }
+
+/* a chegada: a folha assenta e as formas abrem (sem esconder nada: se a animação não rodar, a tela já está inteira) */
 @media (prefers-reduced-motion: no-preference) {
+  .porta-disco, .porta-petala, .porta-marca::before { animation: porta-forma .9s var(--assentar) backwards !important; }
   .porta-cartao { animation: porta-sobe .6s var(--assentar) backwards !important; }
-  .porta-fundo i { animation: porta-forma .9s var(--assentar) backwards !important; }
+  @media (min-width: 1000px) {
+    .porta-folha, .porta-cartao { animation: porta-chega .7s var(--assentar) backwards !important; }
+  }
 }
 @keyframes porta-sobe { from { transform: translateY(22px); } }
+@keyframes porta-chega { from { transform: translateX(56px); } }
 @keyframes porta-forma { from { scale: .9; opacity: 0; } }

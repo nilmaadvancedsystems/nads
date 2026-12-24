@@ -10,7 +10,9 @@ const PREFIXO = 'nads-campos:';
 type Campo = { k: string; v: string | boolean };
 type Foto = { campos: Campo[]; rolagem: number; em: number };
 
-const ignorar = (el: Element) => el instanceof HTMLInputElement && ['password', 'file', 'hidden', 'submit', 'button', 'image', 'reset'].includes(el.type);
+// a senha fica de fora também com o olho ligado, quando o campo vira texto: pelo autocomplete (24/12/2026)
+const ignorar = (el: Element) => el instanceof HTMLInputElement
+  && (['password', 'file', 'hidden', 'submit', 'button', 'image', 'reset'].includes(el.type) || /(^|\s)(current|new)-password(\s|$)/.test(el.autocomplete));
 
 /** Um nome estável para o campo: o id, o name, ou o caminho até ele (a partir do primeiro pai com id). */
 function chaveDe(el: Element): string {

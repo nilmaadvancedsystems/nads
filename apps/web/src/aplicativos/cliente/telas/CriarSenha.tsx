@@ -8,7 +8,15 @@ export function CriarSenha() {
   const vm = useCriarSenha();
   const [vendo, setVendo] = useState(false);
   if (vm.conferindo) return <MolduraDaEntrada titulo="Crie" destaque="a sua senha"><p className="porta-texto" role="status">Conferindo o link…</p></MolduraDaEntrada>;
-  if (vm.erroDoLink) return <MolduraDaEntrada titulo="Link" destaque="de senha"><p className="porta-erro" role="alert">{vm.erroDoLink}</p></MolduraDaEntrada>;
+  if (vm.erroDoLink) {
+    return (
+      <MolduraDaEntrada titulo="Link" destaque="de senha">
+        <p className="porta-erro" role="alert">{vm.erroDoLink}</p>
+        {/* a saída desta tela (24/12/2026): no navegador, a tela de entrar; no app do Android a entrada é outra */}
+        {import.meta.env.VITE_APLICATIVO !== 'app-cliente' && <a className="porta-bt" href="/cliente">Ir para a tela de entrar</a>}
+      </MolduraDaEntrada>
+    );
+  }
   if (vm.empresas) {
     return (
       <MolduraDaEntrada titulo="Senha" destaque="criada">

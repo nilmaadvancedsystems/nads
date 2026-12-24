@@ -14,11 +14,14 @@ const falso = vi.hoisted(() => ({
   lidos: [] as string[],
   // o login de mentira (a entrada sem o link, 23/12/2026)
   claims: {} as Dados, erroDoLogin: '', saiu: 0, guarda: '', links: {} as Record<string, Dados>,
+  // os links que o banco recusa ou não consegue ler (caminho → código do erro) e quem ouve o login
+  erroDoLink: {} as Record<string, string>, aoLogin: [] as ((u: unknown) => void)[],
 }));
 
 vi.mock('firebase/app', () => ({ getApps: () => [], initializeApp: () => ({ name: 'cliente' }) }));
 vi.mock('firebase/auth', () => ({
-  getAuth: () => ({}), browserLocalPersistence: 'local', browserSessionPersistence: 'sessao',
+  getAuth: () => ({}), browserLocalPersistence: 'local', browserSessionPersistence: 'sessao', indexedDBLocalPersistence: 'aparelho',
+  onAuthStateChanged: (_a: unknown, f: (u: unknown) => void) => { falso.aoLogin.push(f); return () => { falso.aoLogin = falso.aoLogin.filter(x => x !== f); }; },
   setPersistence: async (_a: unknown, p: string) => { falso.guarda = p; },
   signOut: async () => { falso.saiu++; },
   signInWithEmailAndPassword: async () => {
@@ -47,7 +50,7 @@ vi.mock('firebase/firestore', () => {
       falso.gravados.push({ caminho: r.path, dados });
       return { id: 'pedido' + falso.gravados.length };
     },
-    getDoc: async (r: { path: string }) => { falso.lidos.push(r.path); const x = falso.links[r.path]; return { exists: () => !!x, get: (k: string) => x?.[k], data: () => x }; },
+    getDoc: async (r: { path: string }) => { falso.lidos.push(r.path); if (falso.erroDoLink[r.path]) throw Object.assign(new Error('x'), { code: falso.erroDoLink[r.path] }); const x = falso.links[r.path]; return { exists: () => !!x, get: (k: string) => x?.[k], data: () => x }; },
     getDocs: async (r: { path: string }) => { falso.lidos.push(r.path); return { docs: falso.pdf.map((x, i) => ({ id: String(i), data: () => x })) }; },
   };
 });
@@ -323,19 +326,39 @@ describe('o link da PERSONALY COMPANY (código 9999)', () => {
 describe('a entrada sem o link (23/12/2026)', () => {
   const OUTRO = 'f'.repeat(40);
   beforeEach(() => {
-    falso.claims = { cliente: true, a: [TOKEN, OUTRO] }; falso.erroDoLogin = ''; falso.saiu = 0; falso.guarda = '';
+    falso.claims = { cliente: true, a: [TOKEN, OUTRO] }; falso.erroDoLogin = ''; falso.saiu = 0; falso.guarda = ''; falso.erroDoLink = {};
     falso.links = { [RAIZ]: { nome: 'Padaria Boa' }, ['areasCliente/' + OUTRO]: { nome: 'Mercado Bom' } };
   });
   it('devolve as empresas do login e guarda o login só nesta aba quando a pessoa não marcou', async () => {
     const repo = criarRepoAreaClienteFirestore();
     expect(await repo.entrarSemLink(' Maria@x.com ', 's', false)).toEqual([{ token: TOKEN, nome: 'Padaria Boa' }, { token: OUTRO, nome: 'Mercado Bom' }]);
     expect(falso.guarda).toBe('sessao');
+    // sem o indexedDB (o Node do teste, um navegador antigo): a guarda do localStorage
     await repo.entrarSemLink('maria@x.com', 's', true);
     expect(falso.guarda).toBe('local');
+    // no navegador: a guarda padrão do login, a que as outras abas acompanham
+    vi.stubGlobal('indexedDB', {});
+    try { await repo.entrarSemLink('maria@x.com', 's', true); } finally { vi.unstubAllGlobals(); }
+    expect(falso.guarda).toBe('aparelho');
   });
-  it('o link apagado não entra na lista', async () => {
+  it('o link apagado não entra na lista: o banco recusa a leitura dele, não devolve um documento vazio', async () => {
     delete falso.links['areasCliente/' + OUTRO];
-    expect(await criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).toHaveLength(1);
+    falso.erroDoLink = { ['areasCliente/' + OUTRO]: 'permission-denied' };
+    expect(await criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).toEqual([{ token: TOKEN, nome: 'Padaria Boa' }]);
+    // todos apagados: é como não abrir nenhuma empresa
+    falso.erroDoLink[RAIZ] = 'permission-denied';
+    await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow(/ainda não abre nenhuma empresa/);
+  });
+  it('a falha de rede ao ler o nome não tira a empresa da lista', async () => {
+    falso.erroDoLink = { ['areasCliente/' + OUTRO]: 'unavailable' };
+    expect(await criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).toEqual([{ token: TOKEN, nome: 'Padaria Boa' }, { token: OUTRO, nome: 'Sua empresa' }]);
+  });
+  it('entrou e a conferência falhou em seguida: sai, para não ficar um login pela metade', async () => {
+    const original = falso.claims;
+    Object.defineProperty(falso, 'claims', { configurable: true, get() { throw Object.assign(new Error('rede'), { code: 'auth/network-request-failed' }); } });
+    try { await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', false)).rejects.toThrow(/Sem internet/); }
+    finally { Object.defineProperty(falso, 'claims', { configurable: true, writable: true, value: original }); }
+    expect(falso.saiu).toBe(1);
   });
   it('conta da equipe ou sem empresa: a mesma frase, e sai na hora', async () => {
     for (const claims of [{}, { admin: true, a: [TOKEN] }, { cliente: true, a: [] }]) {
@@ -351,5 +374,58 @@ describe('a entrada sem o link (23/12/2026)', () => {
     }
     falso.erroDoLogin = 'auth/too-many-requests';
     await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow(/Muitas tentativas/);
+  });
+});
+
+describe('o link que pede senha (24/12/2026: a tela de senha não pisca para quem já entrou)', () => {
+  const abrir = () => {
+    const telas: EstadoDaArea[] = [];
+    const parar = criarRepoAreaClienteFirestore().assinar(TOKEN, e => telas.push(e));
+    ouvinte(RAIZ).proximo(docSnap({ codigos: [58], nome: 'Padaria Boa', exigeSenha: true }));
+    return { telas, parar };
+  };
+  /** o login responde (null = ninguém conectado) e as promessas andam */
+  const responder = async (u: unknown) => { falso.aoLogin.forEach(f => f(u)); await new Promise(r => setTimeout(r, 0)); };
+  const conectado = (claims: Dados) => ({ getIdTokenResult: async () => ({ claims }) });
+  beforeEach(() => { falso.aoLogin = []; });
+
+  it('espera o login responder; sem ninguém conectado, pede a senha', async () => {
+    const { telas, parar } = abrir();
+    expect(telas).toEqual([]);
+    await responder(null);
+    expect(telas).toEqual([expect.objectContaining({ carregado: true, valido: true, pedeLogin: { nome: 'Padaria Boa' } })]);
+    parar();
+  });
+
+  it('quem já entrou e abre este link vai direto ao espelho, sem a tela de senha', async () => {
+    const { telas, parar } = abrir();
+    await responder(conectado({ cliente: true, a: [TOKEN] }));
+    expect(telas).toEqual([]);
+    expect(falso.ouvintes.some(o => o.ativo && o.caminho === RAIZ + '/resumo/atual')).toBe(true);
+    parar();
+  });
+
+  it('o login que não abre este link, ou a conferência que falha, cai na tela de senha', async () => {
+    const um = abrir();
+    await responder(conectado({ cliente: true, a: ['f'.repeat(40)] }));
+    expect(um.telas).toEqual([expect.objectContaining({ pedeLogin: { nome: 'Padaria Boa' } })]);
+    um.parar();
+    falso.ouvintes.length = 0;
+    const dois = abrir();
+    await responder({ getIdTokenResult: async () => { throw new Error('rede'); } });
+    expect(dois.telas).toEqual([expect.objectContaining({ pedeLogin: { nome: 'Padaria Boa' } })]);
+    dois.parar();
+  });
+
+  it('o login que demora a responder não segura a tela: a senha aparece depois da espera', () => {
+    vi.useFakeTimers();
+    try {
+      const { telas, parar } = abrir();
+      vi.advanceTimersByTime(5900);
+      expect(telas).toEqual([]);
+      vi.advanceTimersByTime(200);
+      expect(telas).toEqual([expect.objectContaining({ pedeLogin: { nome: 'Padaria Boa' } })]);
+      parar();
+    } finally { vi.useRealTimers(); }
   });
 });

@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
+import { anotarQueMexeu } from '../dados/visita';
 
 /** A senha nova está boa? '' = sim; senão, o que falta. */
 export function erroDaSenhaNova(senha: string, repetida: string): string {
@@ -48,6 +49,8 @@ export function useCriarSenha() {
     setGravando(true);
     try {
       const lista = await repoAreaCliente.gravarSenha(codigo, senha);
+      // a contagem da parada (de quem está "só nesta visita") começa nesta entrada
+      anotarQueMexeu(Date.now());
       // uma empresa só: direto para ela; nenhuma ou várias: a lista (ou o aviso)
       if (lista.length === 1) { navegar('/cliente/' + lista[0].token, { replace: true }); return; }
       setEmpresas(lista);

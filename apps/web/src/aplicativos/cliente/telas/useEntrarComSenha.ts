@@ -4,6 +4,7 @@
 // a senha, que volta para esta empresa. A tela nunca diz se o e-mail existe (ninguém descobre quem tem acesso por aqui).
 import { useState } from 'react';
 import { repoAreaCliente } from '../dados/repo';
+import { anotarQueMexeu } from '../dados/visita';
 
 export function useEntrarComSenha(token: string) {
   const [email, setEmail] = useState('');
@@ -18,7 +19,8 @@ export function useEntrarComSenha(token: string) {
     if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
     setFazendo('entrando'); setErro(''); setAviso('');
     // deu certo: a tela troca sozinha (o banco abre a área para este login)
-    try { await repoAreaCliente.entrar(token, email, senha); } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.'); } finally { setFazendo(''); }
+    // a contagem da parada (de quem está "só nesta visita") começa nesta entrada, não numa hora antiga guardada na aba
+    try { await repoAreaCliente.entrar(token, email, senha); anotarQueMexeu(Date.now()); } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.'); } finally { setFazendo(''); }
   }
 
   async function criarSenha() {

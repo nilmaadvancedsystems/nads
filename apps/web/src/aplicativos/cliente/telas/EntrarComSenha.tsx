@@ -20,7 +20,7 @@ export function EntrarComSenha({ token, nome, onOutraEmpresa }: { token: string;
         {vm.aviso && <p className="porta-aviso" role="status"><Icone nome="envelope" width={18} height={18} />{vm.aviso}</p>}
         <button type="submit" className="porta-bt" disabled={vm.ocupado}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
       </form>
-      <button type="button" className="porta-liga vai" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Enviando o e-mail…' : 'Primeiro acesso ou esqueceu a senha'}</button>
+      <button type="button" className="porta-bt calmo" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Enviando o e-mail…' : 'Primeiro acesso ou esqueceu a senha'}</button>
       {onOutraEmpresa && <button type="button" className="porta-liga" disabled={vm.ocupado} onClick={onOutraEmpresa}>Abrir outra empresa</button>}
     </MolduraDaEntrada>
   );
