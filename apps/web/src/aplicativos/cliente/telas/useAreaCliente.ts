@@ -210,7 +210,8 @@ export function useAreaCliente() {
       window.removeEventListener('pageshow', conferir);
       eventos.forEach(e => window.removeEventListener(e, mexeu, { capture: true }));
     };
-  }, [conta, sair]);
+    // `vez`: a entrada pela tela de senha do link (reabrir) faz o relógio ler a hora de novo, também quando a conta é a mesma
+  }, [conta, sair, vez]);
   const outrasEmpresas = comAsDaConta([...perfis, ...exemplos], conta?.empresas ?? [], token).map(p => ({ ...p, iniciais: iniciaisDaEmpresa(p.nome), quando: p.usadoEm ? diaRelativo(p.usadoEm, hoje) : '' }));
   const trocarDeEmpresa = (outro: string) => { setMenuAberto(false); navegar('/cliente/' + encodeURIComponent(outro) + '/' + atual); window.scrollTo(0, 0); };
   const esquecerEmpresa = (outro: string) => { const lista = lerPerfis().filter(p => p.token !== outro); guardarPerfis(lista); setPerfis(lista); };
