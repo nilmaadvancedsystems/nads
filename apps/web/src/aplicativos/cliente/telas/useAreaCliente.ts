@@ -23,7 +23,7 @@ import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimei
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
-import { anotarQueMexeu, esquecerQueMexeu, fechouPorParada, guardarQueFechouPorParada, mexeuEm, PARADA_MS, soNestaVisita } from '../dados/visita';
+import { anotarQueMexeu, esquecerQueMexeu, fechouPorParada, guardarQueFechouPorParada, paradaDesde, PARADA_MS, soNestaVisita } from '../dados/visita';
 import type { VeioParaAPorta } from './usePortaDaArea';
 
 const NO_APP = import.meta.env.VITE_APLICATIVO === 'app-cliente';
@@ -72,7 +72,11 @@ export function useAreaCliente() {
   // o dia de hoje fixo enquanto a página está aberta (a situação das guias vem dele)
   const [hoje] = useState(() => new Date());
 
-  useEffect(() => repoAreaCliente.assinar(token, a => setAberta({ token, area: a })), [token]);
+  // a tela de senha do link entrou: assina de novo. Quando a Área caiu na tela de senha com tudo parado (o Sair de outra
+  // aba), ou quando a conta já era a mesma (o login não avisa de novo), ninguém mais ouvia e a tela ficava no "Entrar" (24/12/2026)
+  const [vez, setVez] = useState(0);
+  const reabrir = useCallback(() => setVez(v => v + 1), []);
+  useEffect(() => repoAreaCliente.assinar(token, a => setAberta({ token, area: a })), [token, vez]);
 
   // as abas que este link consegue mostrar (o banco ainda não tem documentos do escritório nem o pessoal)
   // os Dados cadastrais só com a ficha da empresa (o banco ainda não tem)
@@ -169,9 +173,12 @@ export function useAreaCliente() {
   }, [conta, irParaAPorta]);
   // sem o "Continuar conectado", a Área fecha depois de meia hora sem ninguém mexer (também na escolha da empresa)
   useEffect(() => {
-    if (!conta || !soNestaVisita()) return;
+    // só a entrada feita NESTA aba conta: o login que chega de outra aba (de quem marcou "Continuar conectado" lá) não é
+    // desta visita, e esta aba não o derruba (24/12/2026)
+    const desde = paradaDesde();
+    if (!conta || !desde) return;
     // a contagem segue a hora guardada na aba: recarregar a página não dá meia hora nova (24/12/2026)
-    let ultimo = mexeuEm() || Date.now();
+    let ultimo = desde;
     let anotado = ultimo;
     let fechando = false;
     const venceu = () => Date.now() - ultimo >= PARADA_MS;
@@ -296,7 +303,7 @@ export function useAreaCliente() {
       return { id, icone: a.icone, rotulo: ROTULO_CURTO[id] ?? a.rotulo, ativa: atual === id, conta: contadores[id] ?? 0 };
     }),
     maisAtivo: !abasDoCelular(abas.map(a => a.id)).includes(atual),
-    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, irParaAPorta: NO_APP ? null : irParaAPorta, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
+    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta: NO_APP ? null : irParaAPorta, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
     secoes: area.secoes, temFicha: !!area.ficha,
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),

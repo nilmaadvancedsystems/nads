@@ -227,6 +227,8 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         paradas.push(() => clearTimeout(espera));
         paradas.push(onAuthStateChanged(loginDoCliente(), u => {
           void (u ? u.getIdTokenResult(true) : Promise.resolve(null)).then(r => {
+            // a assinatura parou enquanto o login respondia (a tela saiu, ou assinou de novo): não liga mais nenhum ouvinte
+            if (parado) return;
             const primeira = !loginRespondeu;
             loginRespondeu = true;
             const agora = ac.clienteAbreOLink(r?.claims, token);

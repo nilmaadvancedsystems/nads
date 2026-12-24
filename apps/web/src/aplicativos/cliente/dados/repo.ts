@@ -63,7 +63,8 @@ export function comGuiasDoSci(base: RepoAreaCliente, sci: RepoSciReport): RepoAr
       let guias: ac.GuiaDoSciReport[] = [];
       const mostrar = () => { if (vivo && ultimo) aoMudar(juntarGuiasDoSci(ultimo, guias)); };
       const parar = base.assinar(token, a => { ultimo = a; mostrar(); });
-      void sci.guias(token).then(r => { if (r.estado === 'ok') { guias = r.guias; mostrar(); } }).catch(() => { /* sem as do SCI, a Área segue */ });
+      // sem link aberto (a tela de entrar) não há o que perguntar à função: era um pedido recusado a cada visita (24/12/2026)
+      if (token) void sci.guias(token).then(r => { if (r.estado === 'ok') { guias = r.guias; mostrar(); } }).catch(() => { /* sem as do SCI, a Área segue */ });
       return () => { vivo = false; parar(); };
     },
     baixarGuia: (token, id) => { const p = ac.publicadosIdDaGuia(id); return p ? sci.pdf(token, p) : base.baixarGuia(token, id); },

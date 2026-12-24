@@ -36,6 +36,16 @@ export function esquecerQueMexeu(): void {
   try { sessionStorage.removeItem(CHAVE_DA_HORA); } catch { /* sem armazenamento */ }
 }
 
+/**
+ * Desde quando contar a parada nesta aba (0 = não contar). Precisa da marca E da hora de uma entrada feita aqui. A hora some
+ * no Sair e quando a Área fecha por parada; o login que aparecer depois veio de outra aba (guardado no aparelho por quem
+ * marcou "Continuar conectado" lá) e não é desta visita. Sem isto, a aba esquecida aberta derrubava esse login meia hora
+ * depois, no aparelho inteiro (24/12/2026).
+ */
+export function paradaDesde(): number {
+  return soNestaVisita() ? mexeuEm() : 0;
+}
+
 /** a Área fechou por ficar parada e a página recarregou na entrada? (o recado guardado na aba) */
 export function fechouPorParada(): boolean {
   try { return sessionStorage.getItem(CHAVE_DO_RECADO) === 'parada'; } catch { return false; }

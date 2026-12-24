@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { CampoDaSenha, MolduraDaEntrada, NotaDaEntrada } from '../partes/MolduraDaEntrada';
 import { useEntrarComSenha } from './useEntrarComSenha';
 
-export function EntrarComSenha({ token, nome, onOutraEmpresa }: { token: string; nome: string; onOutraEmpresa: (() => void) | null }) {
-  const vm = useEntrarComSenha(token);
+export function EntrarComSenha({ token, nome, aoEntrar, onOutraEmpresa }: { token: string; nome: string; aoEntrar: () => void; onOutraEmpresa: (() => void) | null }) {
+  const vm = useEntrarComSenha(token, aoEntrar);
   const [vendo, setVendo] = useState(false);
   return (
     <MolduraDaEntrada titulo="Entre na" destaque="Área do Cliente" apoio={nome} pe={<NotaDaEntrada>A senha é sua: o escritório não vê nem escolhe. Se ainda não tem acesso, peça ao escritório para incluir o seu e-mail.</NotaDaEntrada>}>

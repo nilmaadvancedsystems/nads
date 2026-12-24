@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
 import type { ContaDoCliente } from '../dados/areaCliente';
 import { esquecerAsDaConta } from '../dados/perfis';
-import { esquecerQueMexeu, marcarSoNestaVisita, soNestaVisita } from '../dados/visita';
+import { anotarQueMexeu, esquecerQueMexeu, marcarSoNestaVisita, mexeuEm, soNestaVisita } from '../dados/visita';
 import { ehDeToque } from '../partes/useCelular';
 
 /** o WhatsApp do escritório no site institucional (23/12/2026: "o numero novo e unico 38 8422-1364") */
@@ -49,6 +49,7 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
     setEntrando(true); setErro('');
     // antes de entrar: a empresa que abrir já sabe se pode ficar anotada neste aparelho
     const antes = soNestaVisita();
+    const horaAntes = mexeuEm();
     marcarSoNestaVisita(!continuar);
     try {
       const empresas = await repoAreaCliente.entrarSemLink(email, senha, continuar);
@@ -56,7 +57,9 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
       if (empresas.length === 1) { abrir(empresas[0].token); return; }
       setConta({ email: email.trim().toLowerCase(), empresas });
     } catch (e) {
+      // não entrou: a aba volta a ser o que era, com a hora que tinha (ou sem hora: a parada só conta para quem entrou aqui)
       marcarSoNestaVisita(antes);
+      if (horaAntes) anotarQueMexeu(horaAntes); else esquecerQueMexeu();
       setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
     } finally { setEntrando(false); }
   }
