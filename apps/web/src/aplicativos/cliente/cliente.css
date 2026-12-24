@@ -2430,6 +2430,8 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 /* (10/12/2026) sem "> *": o :has() com qualquer elemento no fim fazia o navegador refazer a página inteira a cada mudança */
 .modal.modal-centro:has(.cli-politica) > :is(h3,p,.modal-actions){flex:none;}
 .modal.modal-centro:has(.cli-politica) .cli-politica{flex:1 1 auto;min-height:0;max-height:none;}
+/* mais larga no computador (24/12/2026; o dono: "aumenta isso pros lados"); no celular segue a largura da tela */
+.modal.modal-centro:has(.cli-politica){max-width:min(760px,calc(100vw - 32px));}
 .cli-politica h4{margin:0 0 2px;font-size:14px;}
 .cli-politica p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-muted);}
 
