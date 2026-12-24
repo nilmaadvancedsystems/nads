@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 
 export type IdTipo =
   | 'botoes' | 'selos' | 'icones' | 'logos' | 'campos' | 'tabelas' | 'menus' | 'janelas' | 'avisos' | 'abas'
-  | 'cabecalhos' | 'laterais' | 'cartoes' | 'listas' | 'carregamento' | 'graficos' | 'cores' | 'textos';
+  | 'cabecalhos' | 'laterais' | 'cartoes' | 'listas' | 'carregamento' | 'graficos' | 'cores' | 'textos'
+  // as partes inteiras do site da contabilidade (23/12/2026: "coloca na parte de componentes do nads")
+  | 'secoes';
 
 /** prefixo: o começo do código das peças do tipo (BT-01, SE-02…) */
 export interface Tipo { id: IdTipo; nome: string; icone: NomeIcone; descricao: string; prefixo: string }
