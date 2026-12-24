@@ -1,7 +1,7 @@
 // ViewModel da entrada da Área do Cliente sem o link da empresa (23/12/2026; o dono: "a pessoa que ja for cliente logue por
 // ela e acesse por esse site que estamos repaginando"): quem chega pelo site institucional entra com o e-mail e a senha e a
 // empresa abre; com mais de uma, escolhe. Quem já está conectado neste aparelho passa direto. Os avisos nunca dizem se o
-// e-mail existe. Criar a senha sem o link é com o escritório (o e-mail sai pela tela da equipe, para o endereço do cadastro).
+// e-mail existe. Quem não tem senha, ou esqueceu, pede o e-mail aqui mesmo (24/12/2026).
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
@@ -29,7 +29,9 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
   const continuar = marcado ?? deToque;
   const [erro, setErro] = useState('');
   const [entrando, setEntrando] = useState(false);
-  const [semSenha, setSemSenha] = useState(false);
+  // o e-mail de criar a senha: pedindo, e o endereço para onde foi pedido
+  const [mandando, setMandando] = useState(false);
+  const [pedidoPara, setPedidoPara] = useState('');
   // undefined = ainda conferindo se já tem alguém conectado
   const [conta, setConta] = useState<ContaDoCliente | null | undefined>(undefined);
   useEffect(() => {
@@ -44,9 +46,9 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
   useEffect(() => { if (direta) navegar('/cliente/' + encodeURIComponent(direta), { replace: true }); }, [direta, navegar]);
 
   async function entrar() {
-    if (entrando) return;
+    if (entrando || mandando) return;
     if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
-    setEntrando(true); setErro('');
+    setEntrando(true); setErro(''); setPedidoPara('');
     // antes de entrar: a empresa que abrir já sabe se pode ficar anotada neste aparelho
     const antes = soNestaVisita();
     const horaAntes = mexeuEm();
@@ -62,6 +64,15 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
       if (horaAntes) anotarQueMexeu(horaAntes); else esquecerQueMexeu();
       setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
     } finally { setEntrando(false); }
+  }
+
+  async function criarSenha() {
+    if (entrando || mandando) return;
+    setPedidoPara('');
+    if (!email.trim()) { setErro('Digite o seu e-mail primeiro.'); return; }
+    setMandando(true); setErro('');
+    try { await repoAreaCliente.criarSenhaSemLink(email); setPedidoPara(email.trim().toLowerCase()); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para enviar agora.'); } finally { setMandando(false); }
   }
 
   // o mesmo Sair de dentro da Área (24/12/2026): o aparelho esquece as empresas desta pessoa, o formulário volta vazio e o
@@ -80,8 +91,8 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
     conferindo: conta === undefined || !!direta,
     empresas: entrando ? [] : conta?.empresas ?? [], quem: conta?.email ?? '',
     email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, deToque, erro, entrando,
-    aviso: erro ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
+    aviso: erro || pedidoPara ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
     entrar: () => void entrar(), sair: () => void sair(), abrir,
-    semSenha, mudarSemSenha: setSemSenha, pedirSenha: PEDIR_SENHA,
+    criarSenha: () => void criarSenha(), mandando, pedidoPara, ocupado: entrando || mandando, falarComEscritorio: PEDIR_SENHA,
   };
 }

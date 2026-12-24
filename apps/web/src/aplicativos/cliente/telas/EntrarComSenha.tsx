@@ -9,7 +9,7 @@ export function EntrarComSenha({ token, nome, aoEntrar, onOutraEmpresa }: { toke
   const vm = useEntrarComSenha(token, aoEntrar);
   const [vendo, setVendo] = useState(false);
   return (
-    <MolduraDaEntrada titulo="Entre na" destaque="Área do Cliente" apoio={nome} pe={<NotaDaEntrada>A senha é sua: o escritório não vê nem escolhe. Se ainda não tem acesso, peça ao escritório para incluir o seu e-mail.</NotaDaEntrada>}>
+    <MolduraDaEntrada titulo="Entre na" destaque="Área do Cliente" apoio={nome} pe={<NotaDaEntrada>A Nilma nunca pede a sua senha por WhatsApp, telefone ou e-mail. Se ainda não tem acesso, peça ao escritório para incluir o seu e-mail.</NotaDaEntrada>}>
       <form onSubmit={e => { e.preventDefault(); vm.entrar(); }}>
         <label className="porta-campo">
           <span>E-mail</span>

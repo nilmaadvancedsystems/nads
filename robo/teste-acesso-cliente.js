@@ -7,9 +7,11 @@ const core = () => require('./gerado/danfse');
 
 const T1 = 'a'.repeat(40), T2 = 'b'.repeat(40);
 const respostas = {};
+const convites = [];
 const usuariosDaEquipe = new Set(['uid-equipe']);
 const db = {
   collection: nome => ({
+    add: async x => { convites.push(x); },
     doc: id => ({
       update: async c => { if (nome === 'areaClientePessoas') respostas[id] = Object.assign({}, respostas[id], c); },
       get: async () => ({ exists: nome === 'usuarios' && usuariosDaEquipe.has(id) }),
@@ -52,6 +54,10 @@ const snap = docs => ({ docs: docs.map(([id, x]) => ({ id, data: () => x, get: k
     assert.strictEqual(respostas['999_jose'].situacao, 'erro');
     assert.match(respostas['999_jose'].erro, /link/);
 
+    // o convite de criar a senha: um só para a Maria (duas empresas); nada para a equipe nem para a empresa sem link
+    assert.deepStrictEqual(convites.map(c => [c.email, c.token]), [['maria@padaria.com', T1]]);
+    convites.length = 0;
+
     // tirar a Maria da 515: a lista diminui e as sessões caem
     chamadas.length = 0;
     ouvintes['Acesso do cliente: pessoas'](snap([
@@ -61,6 +67,23 @@ const snap = docs => ({ docs: docs.map(([id, x]) => ({ id, data: () => x, get: k
     await r.rodar();
     assert.deepStrictEqual(contas.get('maria@padaria.com').customClaims, { cliente: true, a: [T1] });
     assert.ok(chamadas.some(c => c.startsWith('derrubar')), 'tirar uma empresa derruba as sessões');
+    assert.strictEqual(respostas['515_maria'].situacao, 'tirada');
+    assert.deepStrictEqual(convites, [], 'quem já estava pronta não recebe convite de novo');
+
+    // religada: volta a ficar pronta; sem convite para quem já entrou alguma vez
+    contas.get('maria@padaria.com').metadata = { lastSignInTime: 'x' };
+    ouvintes['Acesso do cliente: pessoas'](snap([
+      ['462_maria', { codigo: 462, nome: 'Maria', email: 'maria@padaria.com', ativo: true, situacao: 'pronto' }],
+      ['515_maria', { codigo: 515, nome: 'Maria', email: 'maria@padaria.com', ativo: true, situacao: 'tirada' }],
+    ]));
+    await r.rodar();
+    assert.strictEqual(respostas['515_maria'].situacao, 'pronto');
+    assert.deepStrictEqual(convites, [], 'quem já tem senha não recebe convite');
+    ouvintes['Acesso do cliente: pessoas'](snap([
+      ['462_maria', { codigo: 462, nome: 'Maria', email: 'maria@padaria.com', ativo: true, situacao: 'pronto' }],
+      ['515_maria', { codigo: 515, nome: 'Maria', email: 'maria@padaria.com', ativo: false, situacao: 'tirada' }],
+    ]));
+    await r.rodar();
 
     // nada mudou: não chama o login de novo
     chamadas.length = 0;
@@ -77,6 +100,7 @@ const snap = docs => ({ docs: docs.map(([id, x]) => ({ id, data: () => x, get: k
     await r.rodar();
     assert.deepStrictEqual(chamadas.slice(0, 2), ['senha uid-estranho aleatoria', 'derrubar uid-estranho'], 'zera antes de dar os links');
     assert.deepStrictEqual(contas.get('ana@loja.com').customClaims, { cliente: true, a: [T1] });
+    assert.deepStrictEqual(convites.map(c => c.email), ['ana@loja.com'], 'a conta zerada recebe o convite');
     assert.ok(!chamadas.some(c => c.includes('uid-1 ')) || !chamadas.some(c => c.startsWith('senha uid-1')), 'a Maria (já cliente) não é zerada');
 
     console.log('teste-acesso-cliente: ok');

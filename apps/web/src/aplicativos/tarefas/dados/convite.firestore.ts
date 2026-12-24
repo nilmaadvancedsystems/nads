@@ -82,8 +82,8 @@ export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome:
   });
 }
 
-/** O convite 'reset': o serviço de contas troca a senha; depois entra uma vez com ela e queima o convite. */
-export async function trocarSenhaPeloConvite(c: ConviteDoNads, senha: string): Promise<void> {
+/** O pedido ao serviço de contas: troca a senha da conta presa ao código do convite. */
+export async function pedirTrocaDeSenha(c: Pick<ConviteDoNads, 'codigo' | 'contasUrl'>, senha: string): Promise<void> {
   // só o serviço de contas do Entregas (Apps Script): a trava de rede (scripts/conexoes.mjs) confere esta linha
   if (!c.contasUrl.startsWith(SERVICO_DE_CONTAS)) throw new Error('O convite veio sem o endereço do serviço de contas. Peça um link novo.');
   let resp: { ok?: boolean; erro?: string } | null;
@@ -93,6 +93,11 @@ export async function trocarSenhaPeloConvite(c: ConviteDoNads, senha: string): P
     resp = await r.json();
   } catch (e) { throw new Error('Não consegui falar com o serviço de contas. Tente de novo.', { cause: e }); }
   if (!resp || !resp.ok) throw new Error((resp && resp.erro) || 'O serviço de contas recusou a troca.');
+}
+
+/** O convite 'reset': o serviço de contas troca a senha; depois entra uma vez com ela e queima o convite. */
+export async function trocarSenhaPeloConvite(c: ConviteDoNads, senha: string): Promise<void> {
+  await pedirTrocaDeSenha(c, senha);
   if (!c.email) return;
   await comAppAParte(async app => {
     const auth = getAuth(app);

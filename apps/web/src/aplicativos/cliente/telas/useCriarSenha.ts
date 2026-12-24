@@ -1,6 +1,7 @@
 // ViewModel da página própria de criar a senha da Área do Cliente (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?").
 // O link do e-mail do Firebase traz o código (?oobCode=...). A página confere o código (mostra o e-mail), pede a senha
 // nova duas vezes e, gravada, já entra e leva à empresa: uma só, direto; várias, a pessoa escolhe.
+import { areaCliente as ac } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
@@ -8,10 +9,7 @@ import { anotarQueMexeu } from '../dados/visita';
 
 /** A senha nova está boa? '' = sim; senão, o que falta. */
 export function erroDaSenhaNova(senha: string, repetida: string): string {
-  if (senha.length < 8) return 'Use pelo menos 8 caracteres.';
-  if (!/[a-zA-Z]/.test(senha) || !/[0-9]/.test(senha)) return 'Misture letras e números.';
-  if (senha !== repetida) return 'As duas senhas não são iguais.';
-  return '';
+  return ac.erroDaSenha(senha) || (senha !== repetida ? 'As duas senhas não são iguais.' : '');
 }
 
 export function useCriarSenha() {

@@ -200,6 +200,8 @@ export interface RepoAreaCliente {
   entrarSemLink(email: string, senha: string, continuar: boolean): Promise<{ token: string; nome: string }[]>;
   /** manda o e-mail do Firebase para criar ou trocar a senha (volta para este link) */
   criarSenha(token: string, email: string): Promise<void>;
+  /** o mesmo pedido na entrada sem o link (24/12/2026): o e-mail do Firebase. Nunca diz se o e-mail existe */
+  criarSenhaSemLink(email: string): Promise<void>;
   /** sai da conta neste aparelho */
   sair(): Promise<void>;
   /** quem entrou com a senha neste aparelho e as empresas (os links) que o login abre; null = ninguém (19/11/2026, senha

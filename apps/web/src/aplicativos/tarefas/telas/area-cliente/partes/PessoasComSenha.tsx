@@ -12,7 +12,7 @@ export function PessoasComSenha({ vm }: { vm: ReturnType<typeof usePessoasComSen
         {vm.exigeSenha ? <span className="badge badge-ok">Exige senha</span> : <span className="badge badge-neutral">Abre sem senha</span>}
       </div>
       <div className="ac-bloco-corpo">
-        <p className="fraco">Cada pessoa entra com o próprio e-mail e uma senha que ela mesma cria na tela de entrar. O escritório nunca vê a senha.</p>
+        <p className="fraco">Cadastrou, a pessoa recebe um e-mail para criar a própria senha. Se ela preferir, você cria a senha por aqui.</p>
         {vm.erroDaLista && <p className="fraco">{vm.erroDaLista}</p>}
         {vm.carregando ? <p className="fraco">Procurando as pessoas…</p> : vm.pessoas.length ? (
           <ul className="ac-pessoas">
@@ -20,8 +20,16 @@ export function PessoasComSenha({ vm }: { vm: ReturnType<typeof usePessoasComSen
               <li key={p.id}>
                 <span className="ac-pessoa-quem"><b>{p.nome}</b><span className="fraco">{p.email}</span>{p.erro && <span className="fraco">{p.erro}</span>}</span>
                 <span className={'badge badge-' + p.tom}>{p.situacao}</span>
-                {vm.podeMexer && p.pronta && <button type="button" className="btn btn-sm" disabled={!!vm.mandando} onClick={() => vm.mandarEmail(p.id, p.email)}>{vm.mandando === p.id ? 'Mandando…' : 'Mandar e-mail de criar a senha'}</button>}
+                {vm.podeMexer && p.pronta && <button type="button" className="btn btn-sm" disabled={!!vm.mandando} onClick={() => vm.mandarEmail(p.id, p.email)}>{vm.mandando === p.id ? 'Mandando…' : 'Mandar e-mail'}</button>}
+                {vm.podeMexer && p.pronta && <button type="button" className="btn btn-sm btn-outline" aria-expanded={p.criando} onClick={() => vm.abrirSenha(p.id)}>Criar senha</button>}
                 {vm.podeMexer && <button type="button" className="btn btn-sm btn-outline" onClick={() => vm.tirar(p.id, p.nome)}>Tirar</button>}
+                {p.criando && (
+                  <form className="ac-pessoa-senha" onSubmit={e => { e.preventDefault(); vm.salvarSenha(p.nome); }}>
+                    <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus placeholder="Senha nova: 8 ou mais, com letras e números" aria-label={'Senha nova de ' + p.nome} value={vm.senhaNova} onChange={e => vm.mudarSenhaNova(e.target.value)} />
+                    <button type="submit" className="btn btn-sm" disabled={vm.salvandoSenha}>{vm.salvandoSenha ? 'Salvando…' : 'Salvar'}</button>
+                    {vm.erroDaSenha && <span className="fraco" role="alert">{vm.erroDaSenha}</span>}
+                  </form>
+                )}
               </li>
             ))}
           </ul>

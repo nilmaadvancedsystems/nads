@@ -24,16 +24,6 @@ export function PortaDaArea({ veio }: { veio: VeioParaAPorta | null }) {
       </MolduraDaEntrada>
     );
   }
-  if (vm.semSenha) {
-    return (
-      <MolduraDaEntrada titulo="Crie ou troque" destaque="a sua senha" voltar={voltar} pe={pe}>
-        <p className="porta-texto">A Nilma manda um e-mail para o endereço do seu cadastro, e por ele você escolhe a senha. Ainda não tem cadastro na Área? Peça também.</p>
-        <a className="porta-bt" href={vm.pedirSenha} target="_blank" rel="noopener noreferrer">Pedir pelo WhatsApp</a>
-        <p className="porta-texto">A resposta vem no horário do escritório.</p>
-        <button type="button" className="porta-liga" onClick={() => vm.mudarSemSenha(false)}>Voltar</button>
-      </MolduraDaEntrada>
-    );
-  }
   return (
     <MolduraDaEntrada titulo="Entre na" destaque="Área do Cliente" apoio={apoio} voltar={voltar} pe={pe}>
       {vm.aviso && <p className="porta-aviso" role="status"><Icone nome={veio?.motivo === 'parada' ? 'clock' : 'checkCircle'} width={18} height={18} />{vm.aviso}</p>}
@@ -48,9 +38,11 @@ export function PortaDaArea({ veio }: { veio: VeioParaAPorta | null }) {
           <span>Continuar conectado{!vm.deToque && <small>Marque só se o computador é seu.</small>}</span>
         </label>
         {vm.erro && <p className="porta-erro" role="alert">{vm.erro}</p>}
-        <button type="submit" className="porta-bt" disabled={vm.entrando}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
+        {vm.pedidoPara && <p className="porta-aviso" role="status"><Icone nome="envelope" width={18} height={18} /><span>Se {vm.pedidoPara} tiver acesso, chega um e-mail para você criar a senha. Olhe também o lixo eletrônico.</span></p>}
+        <button type="submit" className="porta-bt" disabled={vm.ocupado}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
       </form>
-      <button type="button" className="porta-bt calmo" disabled={vm.entrando} onClick={() => vm.mudarSemSenha(true)}>Primeiro acesso ou esqueceu a senha</button>
+      <button type="button" className="porta-bt calmo" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Enviando o e-mail…' : 'Primeiro acesso ou esqueceu a senha'}</button>
+      {vm.pedidoPara && <a className="porta-liga" href={vm.falarComEscritorio} target="_blank" rel="noopener noreferrer">Não chegou? Fale com o escritório</a>}
     </MolduraDaEntrada>
   );
 }

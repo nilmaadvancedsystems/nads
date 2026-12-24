@@ -8,7 +8,10 @@
 //     entrar, o e-mail do próprio Firebase) e põe no login as permissões { cliente: true, a: [tokens] } (core:
 //     permissoesPorEmail), que a regra do banco confere;
 //   - tirou a pessoa (ativo false) ou ela ficou sem empresa: a lista vazia e as sessões derrubadas (revokeRefreshTokens);
-//   - responde na ficha: situacao 'pronto' (já entra) ou 'erro' (com o motivo).
+//   - responde na ficha: situacao 'pronto' (já entra), 'erro' (com o motivo) ou 'tirada' (assim o religado não aparece "Pode
+//     entrar" antes da hora);
+//   - ficou pronta agora e a pessoa nunca entrou: pede o e-mail de criar a senha (24/12/2026), pela mesma caixa da tela
+//     (areaClienteSenhas, que o senha-cliente.js atende).
 // NUNCA mexe numa conta da equipe (quem tem usuarios/{uid}): a ficha fica com erro e o login dela não muda.
 // Leituras: dois ouvintes pequenos (as fichas e os ponteiros das empresas); a conta só quando algo muda.
 
@@ -43,10 +46,11 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
       for (const [email, perm] of porEmail) {
         const minhas = lista.filter(f => P.normalizarEmail(f.email) === email);
         const chave = JSON.stringify(perm);
-        if (aplicado.get(email) === chave && minhas.every(f => fichas.get(f.id).situacao === (f.ativo ? 'pronto' : fichas.get(f.id).situacao))) continue;
+        if (aplicado.get(email) === chave && minhas.every(f => fichas.get(f.id).situacao === (f.ativo ? 'pronto' : 'tirada'))) continue;
         try {
           let user = await auth.getUserByEmail(email).catch(e => (e && e.code === 'auth/user-not-found' ? null : Promise.reject(e)));
           // a ficha ativa de empresa sem link: avisa na ficha (a pessoa ainda não tem o que abrir)
+          for (const f of minhas) if (!f.ativo) await responder(f.id, { situacao: 'tirada', erro: '' });
           for (const f of minhas) if (f.ativo && !f.tokens.length) await responder(f.id, { situacao: 'erro', erro: 'A empresa ainda não tem link na Área do Cliente.' });
           // sem link nenhum e sem login: nada a criar
           if (!user && !perm.a.length) { aplicado.set(email, chave); continue; }
@@ -56,6 +60,8 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
             aplicado.set(email, chave);
             continue;
           }
+          // quem nunca entrou precisa do e-mail de criar a senha; quem já entrou (outra empresa) usa a senha que tem
+          let semSenha = !user || !(user.metadata && user.metadata.lastSignInTime);
           if (!user) user = await auth.createUser({ email, emailVerified: false, disabled: false });
           // a conta que já existia sem a marca de cliente não foi o robô que fez (auditoria de segurança, 24/11/2026): pode ser de
           // um estranho que se adiantou com o e-mail do cliente. Senha aleatória e sessões derrubadas antes dos links; a pessoa
@@ -63,6 +69,7 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
           else if (perm.a.length && P.contaPrecisaZerar(user.customClaims)) {
             await auth.updateUser(user.uid, { password: crypto.randomBytes(32).toString('base64url') });
             await auth.revokeRefreshTokens(user.uid);
+            semSenha = true;
             log('Acesso do cliente:', email, '- a conta já existia sem ser do robô: senha zerada');
           }
           if (!P.mesmasPermissoes(user.customClaims, perm)) {
@@ -73,7 +80,10 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
             if (antes.some(t => !perm.a.includes(t))) await auth.revokeRefreshTokens(user.uid);
             log('Acesso do cliente:', email, '->', perm.a.length, perm.a.length === 1 ? 'link' : 'links');
           }
+          // a ficha que ainda não estava pronta: um convite só, mesmo com várias empresas
+          const nova = minhas.find(f => f.ativo && f.tokens.length && fichas.get(f.id).situacao !== 'pronto');
           for (const f of minhas) if (f.ativo) await responder(f.id, { situacao: f.tokens.length ? 'pronto' : 'erro', erro: f.tokens.length ? '' : 'A empresa ainda não tem link na Área do Cliente.', uid: user.uid });
+          if (nova && semSenha) await db.collection('areaClienteSenhas').add({ token: nova.tokens[0], email, criadoEm: new Date().toISOString() }).catch(e => log('Acesso do cliente: o convite da senha não saiu -', e.message));
           aplicado.set(email, chave);
         } catch (e) {
           log('Acesso do cliente:', email, 'falhou -', e.message);

@@ -1,7 +1,7 @@
 // ViewModel do bloco "Pessoas com senha" da janela da empresa (18/11/2026; o dono: "a area de cliente vai ter senha de
 // acesso", "Uma por pessoa"; desenho em docs/acessorias/desenho-senha-por-pessoa.md): quem da empresa cliente entra na Área
 // com e-mail e senha, e a chave "Exigir senha" do link. A senha a pessoa cria sozinha ("Criar ou trocar a senha" na tela de
-// entrar); o escritório nunca vê nem escolhe senha. Só o admin e os diretores mexem (como no link).
+// entrar) ou o escritório cria por ela (24/12/2026); a senha que a pessoa cria ninguém vê. Só o admin e os diretores mexem (como no link).
 import { areaCliente as ac } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
@@ -37,7 +37,7 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
     try {
       await repo.adicionarPessoa(codigo, nome, email);
       setNome(''); setEmail('');
-      toast('Pessoa cadastrada. Quando aparecer "Pode entrar", mande a ela o e-mail de criar a senha.');
+      toast('Pessoa cadastrada. O e-mail para criar a senha vai sozinho para ' + ac.normalizarEmail(email) + '.');
     } catch (e) { setErro('Não deu para cadastrar: ' + motivo(e)); } finally { setGravando(false); }
   }
 
@@ -46,8 +46,26 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
   async function mandarEmail(id: string, para: string) {
     if (mandando || !token) return;
     setMandando(id);
-    try { await repo.mandarEmailDeSenha(token, para); toast('Pedido feito. O e-mail de criar a senha chega em instantes em ' + para + '.'); }
+    try { await repo.mandarEmailDeSenha(token, para); toast('Pedido feito. O e-mail sai para ' + para + ' em até um minuto (no máximo 3 por dia para cada pessoa).'); }
     catch (e) { toast('Não deu para mandar: ' + motivo(e)); } finally { setMandando(''); }
+  }
+
+  // o escritório cria a senha da pessoa (24/12/2026): o campo abre embaixo dela
+  const [criandoDe, setCriandoDe] = useState('');
+  const [senhaNova, setSenhaNova] = useState('');
+  const [erroDaSenha, setErroDaSenha] = useState('');
+  const [salvandoSenha, setSalvandoSenha] = useState(false);
+  const abrirSenha = (id: string) => { if (salvandoSenha) return; setCriandoDe(d => (d === id ? '' : id)); setSenhaNova(''); setErroDaSenha(''); };
+  async function salvarSenha(quem: string) {
+    const problema = ac.erroDaSenha(senhaNova);
+    setErroDaSenha(problema);
+    if (problema || salvandoSenha) return;
+    setSalvandoSenha(true);
+    try {
+      await repo.criarSenhaDaPessoa(criandoDe, senhaNova);
+      setCriandoDe(''); setSenhaNova('');
+      toast('Senha criada. ' + quem + ' já pode entrar com ela.');
+    } catch (e) { setErroDaSenha(e instanceof Error ? e.message : 'Não deu para criar a senha agora.'); } finally { setSalvandoSenha(false); }
   }
 
   async function tirar(id: string, quem: string) {
@@ -71,10 +89,11 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
     podeMexer,
     carregando: !todas.carregada,
     erroDaLista: todas.erro ? (/permission|insufficient/i.test(todas.erro) ? 'O banco ainda não deixa ver as pessoas (falta publicar a regra nova).' : 'Não consegui ler as pessoas.') : '',
-    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'bad' : 'neutral', erro: p.erro, pronta: p.situacao === 'pronto' })),
+    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'bad' : 'neutral', erro: p.erro, pronta: p.situacao === 'pronto', criando: p.id === criandoDe })),
     nome, mudarNome: setNome, email, mudarEmail: setEmail, erro, gravando,
     adicionar: () => void adicionar(),
     mandando, mandarEmail: (id: string, para: string) => void mandarEmail(id, para),
+    abrirSenha, senhaNova, mudarSenhaNova: setSenhaNova, erroDaSenha, salvandoSenha, salvarSenha: (quem: string) => void salvarSenha(quem),
     tirar: (id: string, quem: string) => void tirar(id, quem),
     exigeSenha: senha.ligado, senhaCarregada: senha.carregado, podeExigir: prontas > 0,
     mudarSenha: (ligado: boolean) => void mudarSenha(ligado),

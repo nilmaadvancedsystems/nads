@@ -478,6 +478,7 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
       return empresas;
     },
     async criarSenha() { await new Promise(r => setTimeout(r, 300)); },
+    async criarSenhaSemLink() { await new Promise(r => setTimeout(r, 300)); },
     async sair() { mudarConta(null); },
     acompanharConta(aoMudar) { daConta.add(aoMudar); aoMudar(conta); return () => { daConta.delete(aoMudar); }; },
     // a página de criar a senha no exemplo (o código 'exemplo' vale) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?")

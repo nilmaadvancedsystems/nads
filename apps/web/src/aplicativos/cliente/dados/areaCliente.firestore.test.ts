@@ -15,7 +15,7 @@ const falso = vi.hoisted(() => ({
   // o login de mentira (a entrada sem o link, 23/12/2026)
   claims: {} as Dados, erroDoLogin: '', saiu: 0, guarda: '', links: {} as Record<string, Dados>,
   // os links que o banco recusa ou não consegue ler (caminho → código do erro) e quem ouve o login
-  erroDoLink: {} as Record<string, string>, aoLogin: [] as ((u: unknown) => void)[],
+  erroDoLink: {} as Record<string, string>, emails: [] as { para: string; volta?: string }[], errosDoEmail: [] as string[], aoLogin: [] as ((u: unknown) => void)[],
 }));
 
 vi.mock('firebase/app', () => ({ getApps: () => [], initializeApp: () => ({ name: 'cliente' }) }));
@@ -24,6 +24,11 @@ vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (_a: unknown, f: (u: unknown) => void) => { falso.aoLogin.push(f); return () => { falso.aoLogin = falso.aoLogin.filter(x => x !== f); }; },
   setPersistence: async (_a: unknown, p: string) => { falso.guarda = p; },
   signOut: async () => { falso.saiu++; },
+  sendPasswordResetEmail: async (_a: unknown, para: string, x?: { url: string }) => {
+    const c = falso.errosDoEmail.shift();
+    if (c) throw Object.assign(new Error('x'), { code: c });
+    falso.emails.push({ para, volta: x?.url });
+  },
   signInWithEmailAndPassword: async () => {
     if (falso.erroDoLogin) throw Object.assign(new Error('x'), { code: falso.erroDoLogin });
     return { user: { getIdTokenResult: async () => ({ claims: falso.claims }) } };
@@ -374,6 +379,31 @@ describe('a entrada sem o link (23/12/2026)', () => {
     }
     falso.erroDoLogin = 'auth/too-many-requests';
     await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow(/Muitas tentativas/);
+  });
+});
+
+describe('criar a senha sem o link (24/12/2026)', () => {
+  const pedir = (email: string) => criarRepoAreaClienteFirestore().criarSenhaSemLink(email);
+  beforeEach(() => { falso.emails = []; falso.errosDoEmail = []; });
+  it('manda o e-mail do Firebase, com a volta para a tela de entrar, sem gravar nada no banco', async () => {
+    await pedir(' Maria@X.com ');
+    expect(falso.emails).toEqual([{ para: 'maria@x.com', volta: 'https://cliente.nilmacontabilidade.com/cliente' }]);
+    expect(falso.gravados).toEqual([]);
+  });
+  it('não conta se o e-mail existe', async () => {
+    for (const c of ['auth/user-not-found', 'auth/user-disabled']) { falso.errosDoEmail = [c]; await expect(pedir('a@b.com')).resolves.toBeUndefined(); }
+    // a segunda tentativa, sem a volta, também não
+    falso.errosDoEmail = ['auth/unauthorized-continue-uri', 'auth/user-not-found'];
+    await expect(pedir('a@b.com')).resolves.toBeUndefined();
+    expect(falso.emails).toEqual([]);
+  });
+  it('domínio da volta recusado: manda sem ela; muitas tentativas e e-mail torto: diz', async () => {
+    falso.errosDoEmail = ['auth/unauthorized-continue-uri'];
+    await pedir('a@b.com');
+    expect(falso.emails).toEqual([{ para: 'a@b.com', volta: undefined }]);
+    falso.errosDoEmail = ['auth/too-many-requests'];
+    await expect(pedir('a@b.com')).rejects.toThrow(/Muitas tentativas/);
+    await expect(pedir('torto')).rejects.toThrow(/não parece certo/);
   });
 });
 

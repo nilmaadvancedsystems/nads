@@ -37,6 +37,12 @@ export function erroDaPessoa(p: { nome: string; email: string }): string {
   return '';
 }
 
+/** A senha nova está boa? '' = sim; senão, o que falta. A mesma conta para a pessoa e para o escritório (24/12/2026). */
+export function erroDaSenha(senha: string): string {
+  if (senha.length < 8) return 'Use pelo menos 8 caracteres.';
+  return /[a-zA-Z]/.test(senha) && /[0-9]/.test(senha) ? '' : 'Misture letras e números.';
+}
+
 /**
  * As permissões de cada e-mail, juntando todas as fichas ativas dele (a mesma pessoa pode estar em várias empresas,
  * cada uma com a sua ficha). Os links tortos ficam de fora; acima de 20, os primeiros 20 (em ordem, para não mudar à toa).

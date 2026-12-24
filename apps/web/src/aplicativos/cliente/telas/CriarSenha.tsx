@@ -25,7 +25,12 @@ export function CriarSenha() {
             <p className="porta-texto">Escolha a empresa para abrir:</p>
             <EmpresasDaEntrada empresas={vm.empresas} abrir={vm.abrir} />
           </>
-        ) : <p className="porta-texto">Pronto, a senha foi trocada. Se você é do escritório, volte ao nads e entre com ela; se é cliente, abra o link da sua empresa.</p>}
+        ) : (
+          <>
+            <p className="porta-texto">Pronto, a senha foi trocada. Se você é do escritório, volte ao nads e entre com ela.</p>
+            {import.meta.env.VITE_APLICATIVO !== 'app-cliente' && <a className="porta-bt" href="/cliente">Entrar na Área do Cliente</a>}
+          </>
+        )}
       </MolduraDaEntrada>
     );
   }

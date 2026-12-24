@@ -29,6 +29,8 @@ export interface PessoaComSenha {
   /** 'esperando' = o robô ainda não criou o login; 'pronto' = já entra; 'erro' = o robô não conseguiu (erro diz por quê) */
   situacao: 'esperando' | 'pronto' | 'erro';
   erro: string;
+  /** o login no Firebase, que o robô anotou ('' = ainda não criou) */
+  uid: string;
   criadoEm: string;
 }
 
@@ -133,6 +135,8 @@ export interface RepoAreaCliente {
   tirarPessoa(id: string): Promise<void>;
   /** pede ao robô o e-mail de criar a senha para o endereço do cadastro (23/12/2026: o cliente que entra pelo site, sem o link) */
   mandarEmailDeSenha(token: string, email: string): Promise<void>;
+  /** o escritório cria (ou troca) a senha da pessoa (24/12/2026); só o Diretor e o Dono. Erro em português */
+  criarSenhaDaPessoa(id: string, senha: string): Promise<void>;
   /** o link pede senha? (areasCliente/{token}.exigeSenha; pedir já começa a ouvir) */
   exigeSenha(token: string): { carregado: boolean; ligado: boolean };
   mudarExigeSenha(token: string, ligado: boolean): Promise<void>;
@@ -225,8 +229,8 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
   let logos: LogoDaEmpresa[] = [];
   // as pessoas com senha de exemplo (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa"; docs/acessorias/desenho-senha-por-pessoa.md)
   let pessoas: PessoaComSenha[] = [
-    { id: 'px-1', codigo: 462, nome: 'Marcos Dias', email: 'marcos@exemplo.com.br', ativo: true, situacao: 'pronto', erro: '', criadoEm: ha(60 * 48) },
-    { id: 'px-2', codigo: 462, nome: 'Ana do RH', email: 'rh@exemplo.com.br', ativo: true, situacao: 'esperando', erro: '', criadoEm: ha(10) },
+    { id: 'px-1', codigo: 462, nome: 'Marcos Dias', email: 'marcos@exemplo.com.br', ativo: true, situacao: 'pronto', erro: '', uid: 'ex-marcos', criadoEm: ha(60 * 48) },
+    { id: 'px-2', codigo: 462, nome: 'Ana do RH', email: 'rh@exemplo.com.br', ativo: true, situacao: 'esperando', erro: '', uid: '', criadoEm: ha(10) },
   ];
   const comSenha = new Set<string>();
   return {
@@ -297,10 +301,11 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
       const e = email.trim().toLowerCase();
       const ja = pessoas.find(p => p.codigo === codigo && p.email === e);
       pessoas = ja ? pessoas.map(p => (p === ja ? { ...p, nome: nome.trim(), ativo: true } : p))
-        : [...pessoas, { id: 'px-' + (pessoas.length + 1), codigo, nome: nome.trim(), email: e, ativo: true, situacao: 'esperando', erro: '', criadoEm: new Date().toISOString() }];
+        : [...pessoas, { id: 'px-' + (pessoas.length + 1), codigo, nome: nome.trim(), email: e, ativo: true, situacao: 'esperando', erro: '', uid: '', criadoEm: new Date().toISOString() }];
       mudou();
     },
     async mandarEmailDeSenha() { await new Promise(r => setTimeout(r, 300)); },
+    async criarSenhaDaPessoa() { await new Promise(r => setTimeout(r, 300)); },
     async tirarPessoa(id) { pessoas = pessoas.map(p => (p.id === id ? { ...p, ativo: false } : p)); mudou(); },
     exigeSenha: token => ({ carregado: true, ligado: comSenha.has(token) }),
     async mudarExigeSenha(token, ligado) { if (ligado) comSenha.add(token); else comSenha.delete(token); mudou(); },

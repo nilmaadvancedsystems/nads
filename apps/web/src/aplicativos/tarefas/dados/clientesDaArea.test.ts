@@ -9,7 +9,7 @@ const links: LinkDaEmpresa[] = [
   { codigo: 2, token: T2, atualizadoEm: '2026-11-02T10:00:00.000Z' },
   { codigo: 99, token: T3, atualizadoEm: '2026-11-03T10:00:00.000Z' },
 ];
-const pessoa = (id: string, codigo: number, ativo = true): PessoaComSenha => ({ id, codigo, nome: id, email: id + '@x.com', ativo, situacao: 'pronto', erro: '', criadoEm: '' });
+const pessoa = (id: string, codigo: number, ativo = true): PessoaComSenha => ({ id, codigo, nome: id, email: id + '@x.com', ativo, situacao: 'pronto', erro: '', uid: '', criadoEm: '' });
 const leitura = (token: string, guiaId: string, ultimaEm: string): LeituraDaGuia => ({ token, guiaId, tipo: 'DAS', competencia: '2026-10', primeiraEm: ultimaEm, ultimaEm, vezes: 1 });
 
 const lista = montarClientes({

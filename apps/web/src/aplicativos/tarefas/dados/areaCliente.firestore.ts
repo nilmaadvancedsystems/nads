@@ -11,8 +11,9 @@
 //                                   quando o cliente abriu cada guia; só o robô grava, a equipe lê. PRECISA da regra nova
 //                                   (Vitor): docs/acessorias/regra-leitura-das-guias.md.
 // O cliente nunca lê estas coleções: só o espelho por token, que o robô grava.
-import { addDoc as addDocBruto, arrayUnion, collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, type Query } from 'firebase/firestore';
+import { addDoc as addDocBruto, arrayUnion, collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, Timestamp, updateDoc as updateDocBruto, type Query } from 'firebase/firestore';
 import { areaCliente as ac } from '@nads/core';
+import { pedirTrocaDeSenha } from './convite.firestore';
 import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
 import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { maisRecente, novoToken, SITUACOES_DO_CHAMADO, type ChamadoNaEquipe, type LeituraDaGuia, type LinkDaEmpresa, type ListaAoVivo, type LogoDaEmpresa, type MensagemNaEquipe, type PessoaComSenha, type RecebidoDoCliente, type RepoAreaCliente } from './areaCliente';
@@ -21,6 +22,8 @@ const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
+// o convite que troca uma senha é um pedido: no modo desenvolvedor é recusado (não só fingido), e nada vai ao serviço de contas
+const criarConvite = guardarPedido(setDocBruto) as typeof setDocBruto;
 
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -121,7 +124,7 @@ export function criarAreaClienteFirestore(quem: () => string): RepoAreaCliente {
     const codigo = numero(x.codigo), email = texto(x.email);
     if (!codigo || !email || x.ativo === false) return null;
     const s = texto(x.situacao);
-    return { id, codigo, nome: texto(x.nome), email, ativo: true, situacao: s === 'pronto' || s === 'erro' ? s : 'esperando', erro: texto(x.erro), criadoEm: instante(x.criadoEm) };
+    return { id, codigo, nome: texto(x.nome), email, ativo: true, situacao: s === 'pronto' || s === 'erro' ? s : 'esperando', erro: texto(x.erro), uid: texto(x.uid), criadoEm: instante(x.criadoEm) };
   });
   // o "Exigir senha" de cada link aberto na tela (um documento por link)
   const senhaDoLink = new Map<string, { carregado: boolean; ligado: boolean }>();
@@ -151,6 +154,25 @@ export function criarAreaClienteFirestore(quem: () => string): RepoAreaCliente {
       const pedido = ac.pedidoDeSenha(token, email);
       if (!pedido) throw new Error('o e-mail do cadastro não parece certo');
       await addDoc(collection(db, 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() });
+    },
+    // o escritório cria a senha (24/12/2026; o dono: "a gente do escritorio tenha autonomia de criar a senha tmb"): o mesmo caminho
+    // da senha nova da equipe (Cadastro › Usuários): um convite 'reset' preso a esta conta, que o serviço de contas atende. A
+    // regra só deixa o Diretor e o Dono criarem o convite. A senha vai direto ao serviço: não fica no banco
+    async criarSenhaDaPessoa(id, senha) {
+      const p = pessoas().lista.find(x => x.id === id);
+      if (!p?.uid) throw new Error('O acesso desta pessoa ainda não foi criado. Espere aparecer "Pode entrar".');
+      const conta = contaDoEntregas();
+      const contasUrl = texto((await getDoc(doc(db, 'config', 'integracoes'))).data()?.contasUrl);
+      if (!contasUrl) throw new Error('Falta o endereço do serviço de contas, que troca a senha.');
+      const codigo = crypto.randomUUID().replace(/-/g, '');
+      const convite = doc(db, 'convites', codigo);
+      try {
+        await criarConvite(convite, { tipo: 'reset', uidAlvo: p.uid, nome: p.nome, email: p.email, contasUrl, usado: false, criadoPor: conta?.email ?? '', criadoPorNome: quem() || 'Escritório',
+          criadoEm: new Date().toISOString(), expiraEm: Timestamp.fromDate(new Date(Date.now() + 5 * 60 * 1000)), origem: 'nads-area-cliente' });
+      } catch (e) { throw /permission/i.test(String((e as { code?: string }).code ?? e)) ? new Error('Só o Diretor e o Dono criam a senha.', { cause: e }) : e; }
+      // deu certo ou não, o código não fica valendo
+      try { await pedirTrocaDeSenha({ codigo, contasUrl }, senha); }
+      finally { await updateDoc(convite, { usado: true, usadoEm: new Date().toISOString() }).catch(() => undefined); }
     },
     async tirarPessoa(id) {
       await updateDoc(doc(db, 'areaClientePessoas', id), { ativo: false, atualizadoEm: new Date().toISOString() });

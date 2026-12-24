@@ -84,6 +84,29 @@ export function erroDaPorta(e: unknown): string {
   return /^auth\/(invalid-email|invalid-credential|wrong-password|user-not-found|user-disabled|invalid-login-credentials)$/.test(c) ? 'E-mail ou senha não conferem.' : erroDoLogin(e);
 }
 
+const EMAIL_CERTO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
+/** a tela de entrar no endereço que está na lista de domínios do login do Firebase (o nilmacontabilidade.com não está) */
+const ENTRADA_DA_AREA = 'https://cliente.nilmacontabilidade.com/cliente';
+const mandarEmailDeSenha = recusarNoModoDev(sendPasswordResetEmail);
+
+/**
+ * O e-mail do Firebase para criar ou trocar a senha, com a volta para `volta`. Não conta se o e-mail existe: sem conta, ou com
+ * a conta desligada, termina como se tivesse mandado. Se o Firebase não aceitar o domínio da volta (19/11/2026:
+ * UNAUTHORIZED_DOMAIN), manda sem ela: a pessoa cria a senha na página do Firebase e abre a Área de novo.
+ */
+async function emailDoFirebase(email: string, volta: string): Promise<void> {
+  const codigo = (err: unknown) => String((err as { code?: string } | null)?.code ?? '');
+  const semConta = (err: unknown) => /user-(not-found|disabled)/.test(codigo(err));
+  const erro = (err: unknown) => (err instanceof Error && err.message === MENSAGEM_BLOQUEADO ? err : new Error(erroDoLogin(err), { cause: err }));
+  try { await mandarEmailDeSenha(loginDoCliente(), email, { url: volta }); }
+  catch (err) {
+    if (semConta(err)) return;
+    if (!/unauthorized-(continue-uri|domain)|invalid-continue-uri/.test(codigo(err))) throw erro(err);
+    try { await mandarEmailDeSenha(loginDoCliente(), email); }
+    catch (err2) { if (!semConta(err2)) throw erro(err2); }
+  }
+}
+
 /** O erro do link de criar a senha (o código do e-mail) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?") */
 function erroDoCodigo(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code ?? '');
@@ -355,7 +378,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     },
     async criarSenha(token, email) {
       const e = email.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) throw new Error('Este e-mail não parece certo.');
+      if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
       // primeiro pelo robô (19/11/2026; o dono: "Sim, pelo robô"): o e-mail da Nilma, em português, com o link da página
       // própria. O robô só manda se este e-mail tem acesso a este link. Se a caixa ainda não aceitar (a regra), o e-mail do Firebase
       const pedido = ac.pedidoDeSenha(token, e);
@@ -363,17 +386,14 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         try { await addDoc(collection(abrir(), 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() }); return; }
         catch (err) { if (err instanceof Error && err.message === MENSAGEM_BLOQUEADO) throw err; /* segue para o e-mail do Firebase */ }
       }
-      // volta para este link depois de criar a senha; o Firebase não diz se o e-mail existe (não deixa adivinhar quem tem acesso).
-      // Se o domínio da Área ainda não estiver na lista do login do Firebase (19/11/2026: UNAUTHORIZED_DOMAIN), manda sem a
-      // volta: a pessoa cria a senha na página do Firebase e abre o link de novo
-      const codigo = (err: unknown) => String((err as { code?: string } | null)?.code ?? '');
-      try { await sendPasswordResetEmail(loginDoCliente(), e, { url: location.origin + '/cliente/' + token }); }
-      catch (err) {
-        if (codigo(err) === 'auth/user-not-found') return;
-        if (!/unauthorized-(continue-uri|domain)|invalid-continue-uri/.test(codigo(err))) throw new Error(erroDoLogin(err), { cause: err });
-        try { await sendPasswordResetEmail(loginDoCliente(), e); }
-        catch (err2) { if (codigo(err2) !== 'auth/user-not-found') throw new Error(erroDoLogin(err2), { cause: err2 }); }
-      }
+      await emailDoFirebase(e, location.origin + '/cliente/' + token);
+    },
+    // sem o link não há o que pedir ao robô (a caixa dele exige o link): vai o e-mail do próprio Firebase (24/12/2026; o dono:
+    // "a pessoa ter autonomia de resetar a propria senha"). A volta é sempre o endereço da Área, que o login do Firebase aceita
+    async criarSenhaSemLink(email) {
+      const e = email.trim().toLowerCase();
+      if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
+      await emailDoFirebase(e, ENTRADA_DA_AREA);
     },
     async sair() {
       await signOut(loginDoCliente()).catch(() => undefined);
@@ -643,6 +663,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     entrar: (token, email, senha) => doBanco.entrar(token, email, senha),
     entrarSemLink: (email, senha, continuar) => doBanco.entrarSemLink(email, senha, continuar),
     criarSenha: (token, email) => doBanco.criarSenha(token, email),
+    criarSenhaSemLink: email => doBanco.criarSenhaSemLink(email),
     sair: () => doBanco.sair(),
     acompanharConta: aoMudar => doBanco.acompanharConta(aoMudar),
     conferirCodigoDaSenha: codigo => doBanco.conferirCodigoDaSenha(codigo),
