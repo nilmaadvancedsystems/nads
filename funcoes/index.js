@@ -23,8 +23,9 @@ const PARCEIRO = defineSecret('SCI_TOKEN_PARCEIRO');
 const CLIENTE = defineSecret('SCI_TOKEN_CLIENTE');
 // a trava de conexões confere: o fetch só sai para estes endereços
 const ENDERECOS_DA_SCI = ['https://api-auth.sci.com.br/', 'https://api-relatorio.sci.com.br/'];
-// quem pode chamar do navegador (o site do cliente)
-const ORIGENS = ['https://cliente.nilmacontabilidade.com', 'https://nilma-cliente.web.app'];
+// quem pode chamar do navegador (o site do cliente). Desde 24/12/2026 a Área também abre dentro do site da contabilidade
+// (nilmacontabilidade.com/cliente): o dono liberou esse endereço no mesmo dia
+const ORIGENS = ['https://cliente.nilmacontabilidade.com', 'https://nilma-cliente.web.app', 'https://nilmacontabilidade.com'];
 // o resumo do link (os CNPJs) muda pouco: guardado na memória da instância por 10 minutos; o link é lido a cada pedido
 // (revogado, para na hora)
 const RESUMO_MS = 10 * 60 * 1000;

@@ -265,7 +265,7 @@ O dono pediu que a Área do Cliente ficasse no mesmo endereço do site (`nilmaco
 - Rota nova na Área precisa da regra correspondente no `firebase.json`. O teste `apps/web/src/aplicativos/cliente/dados/hospedagem.test.ts` reprova se as duas listas ficarem diferentes.
 - No site junto, a página da Área leva a marca `<meta name="nilma-site" content="/">`: com ela, o "Voltar ao site" fica no mesmo endereço (`apps/web/src/aplicativos/cliente/dados/site.ts`).
 - O "não indexar" vale só nos caminhos da Área; o site em si é para o Google achar.
-- No endereço do site, as guias e os recibos do SCI Report só aparecem depois que a função `nads-sci-report` aceitar esse endereço (a lista `ORIGENS` do `funcoes/index.js`, que só muda com o dono mandando).
+- No endereço do site, as guias e os recibos do SCI Report dependem de a função `nads-sci-report` aceitar esse endereço (a lista `ORIGENS` do `funcoes/index.js`, que só muda com o dono mandando). O dono liberou `https://nilmacontabilidade.com` em 24/12/2026; o endereço provisório (`nilma-contabilidade.web.app`) continua de fora.
 
 ## O que ainda falta
 
