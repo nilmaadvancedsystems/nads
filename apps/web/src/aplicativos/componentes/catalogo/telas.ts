@@ -19,7 +19,14 @@ export const TIPOS: Tipo[] = [
   { id: 'carregamento', prefixo: 'CR', nome: 'Carregamento', icone: 'girar', descricao: 'Barra do topo, rodinha, esqueleto e a abertura com o N' },
   { id: 'graficos', prefixo: 'GR', nome: 'Gráficos', icone: 'barChart', descricao: 'Barras, ranking, progresso e grade de períodos' },
   { id: 'cores', prefixo: 'CO', nome: 'Cores', icone: 'sun', descricao: 'As cores do sistema (claro e escuro) e o seletor de tema' },
+  // O site institucional novo (23/12/2026: "coloca um agente pra escrever os componentes do site" e "coloca na parte de
+  // componentes do nads"). As peças pequenas dele entram nos tipos de cima (Botões, Cartões, Listas…); este tipo, no fim
+  // da lista, é só para as partes inteiras da página. As peças ficam em catalogo/siteContabilidade.tsx.
+  { id: 'secoes', prefixo: 'SS', nome: 'Seções do site', icone: 'monitor', descricao: 'As partes inteiras do site da contabilidade, lidas dos arquivos do próprio site. Aparecem paradas, no estado final, como a página fica sem JavaScript: o movimento do site.js não roda aqui' },
 ];
+
+/** O aplicativo do menu lateral com as partes da página do site institucional. */
+export const APP_DO_SITE = 'Site da contabilidade';
 
 export const TELAS: Tela[] = [
   // Tarefas
@@ -108,11 +115,27 @@ export const TELAS: Tela[] = [
   // Conciliadorzinho
   { id: 'z-entrada', app: 'Conciliadorzinho', nome: 'Entrar' },
   { id: 'z-etapas', app: 'Conciliadorzinho', nome: 'Conciliação (etapas)' },
+  // O site da contabilidade (23/12/2026): uma página só; cada "tela" é uma parte dela, de cima a baixo
+  { id: 's-topo', app: APP_DO_SITE, nome: 'Primeira tela' },
+  { id: 's-numeros', app: APP_DO_SITE, nome: 'Números' },
+  { id: 's-departamentos', app: APP_DO_SITE, nome: 'Departamentos' },
+  { id: 's-area', app: APP_DO_SITE, nome: 'Área do Cliente' },
+  { id: 's-escritorio', app: APP_DO_SITE, nome: 'O escritório' },
+  { id: 's-para-quem', app: APP_DO_SITE, nome: 'Para quem' },
+  { id: 's-como-comecar', app: APP_DO_SITE, nome: 'Como começar' },
+  { id: 's-perguntas', app: APP_DO_SITE, nome: 'Perguntas' },
+  { id: 's-contato', app: APP_DO_SITE, nome: 'Contato' },
+  { id: 's-trabalhe', app: APP_DO_SITE, nome: 'Quer trabalhar conosco?' },
+  { id: 's-rodape', app: APP_DO_SITE, nome: 'Rodapé' },
+  { id: 's-pilula', app: APP_DO_SITE, nome: 'Pílula do WhatsApp' },
 ];
 
 /** Atalhos de grupos de telas (para dizer "em todas as telas de…"). */
 const tudoDe = (app: string) => TELAS.filter(t => t.app === app).map(t => t.id);
-export const TODAS = TELAS.map(t => t.id);
+// "todas" são todas as telas do SISTEMA: o site da contabilidade é outra página, com CSS e peças próprias, e o botão
+// padrão do nads não aparece nele (sem este filtro, as peças "de todas as telas" passariam a constar nas partes do site)
+export const TODAS = TELAS.filter(t => t.app !== APP_DO_SITE).map(t => t.id);
+export const SITE = tudoDe(APP_DO_SITE);
 export const TAREFAS = tudoDe('Tarefas');
 export const EXTRATUDO = tudoDe('Extratudo');
 export const CONCILIA = tudoDe('Concilia aí');
