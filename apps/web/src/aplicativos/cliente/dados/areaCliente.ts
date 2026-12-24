@@ -204,6 +204,9 @@ export interface RepoAreaCliente {
   criarSenhaSemLink(email: string): Promise<void>;
   /** sai da conta neste aparelho */
   sair(): Promise<void>;
+  /** o login em uso está guardado só NESTA aba (entrou aqui sem "Continuar conectado")? Falso quando é o do aparelho, que
+   *  outra aba guardou: a parada desta aba não pode derrubar esse (24/12/2026) */
+  loginSoDestaAba(): boolean;
   /** quem entrou com a senha neste aparelho e as empresas (os links) que o login abre; null = ninguém (19/11/2026, senha
    *  parte 2: o Sair e a lista das empresas da pessoa). Chama já e a cada mudança; devolve a função que para */
   acompanharConta(aoMudar: (c: ContaDoCliente | null) => void): () => void;

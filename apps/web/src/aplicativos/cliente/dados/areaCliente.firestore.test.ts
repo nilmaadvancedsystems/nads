@@ -14,13 +14,14 @@ const falso = vi.hoisted(() => ({
   lidos: [] as string[],
   // o login de mentira (a entrada sem o link, 23/12/2026)
   claims: {} as Dados, erroDoLogin: '', saiu: 0, guarda: '', links: {} as Record<string, Dados>,
+  auth: {} as Record<string, unknown>,
   // os links que o banco recusa ou não consegue ler (caminho → código do erro) e quem ouve o login
   erroDoLink: {} as Record<string, string>, emails: [] as { para: string; volta?: string }[], errosDoEmail: [] as string[], aoLogin: [] as ((u: unknown) => void)[],
 }));
 
 vi.mock('firebase/app', () => ({ getApps: () => [], initializeApp: () => ({ name: 'cliente' }) }));
 vi.mock('firebase/auth', () => ({
-  getAuth: () => ({}), browserLocalPersistence: 'local', browserSessionPersistence: 'sessao', indexedDBLocalPersistence: 'aparelho',
+  getAuth: () => falso.auth, browserLocalPersistence: 'local', browserSessionPersistence: 'sessao', indexedDBLocalPersistence: 'aparelho',
   onAuthStateChanged: (_a: unknown, f: (u: unknown) => void) => { falso.aoLogin.push(f); return () => { falso.aoLogin = falso.aoLogin.filter(x => x !== f); }; },
   setPersistence: async (_a: unknown, p: string) => { falso.guarda = p; },
   signOut: async () => { falso.saiu++; },
@@ -465,5 +466,60 @@ describe('o link que pede senha (24/12/2026: a tela de senha não pisca para que
       expect(telas).toEqual([expect.objectContaining({ pedeLogin: { nome: 'Padaria Boa' } })]);
       parar();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('o login desta aba e o do aparelho (revisão de 24/12/2026)', () => {
+  /** um sessionStorage de mentira (o teste roda no Node) */
+  function aba(inicio: Record<string, string>) {
+    const m = new Map(Object.entries(inicio));
+    vi.stubGlobal('sessionStorage', { get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } });
+  }
+  afterEach(() => { vi.unstubAllGlobals(); for (const k of Object.keys(falso.auth)) delete falso.auth[k]; });
+
+  it('o login é desta aba só quando o Firebase o guardou nela', async () => {
+    const { loginGuardadoNaAba } = await import('./areaCliente.firestore');
+    expect(loginGuardadoNaAba()).toBe(false);   // sem armazenamento
+    aba({ 'nads-area-cliente|so-nesta-visita': '1', 'nads-area-cliente|mexeu-em': '1' });
+    expect(loginGuardadoNaAba()).toBe(false);   // a marca e a hora ficaram, mas o login em uso é o do aparelho
+    aba({ 'firebase:authUser:CHAVE:[DEFAULT]': '{}' });
+    expect(loginGuardadoNaAba()).toBe(false);   // o login de outro aplicativo não conta
+    aba({ 'firebase:authUser:CHAVE:cliente': '{}' });
+    expect(loginGuardadoNaAba()).toBe(true);
+    expect(criarRepoAreaClienteFirestore().loginSoDestaAba()).toBe(true);
+  });
+
+  it('a tela de senha do link guarda o login só na aba de quem entrou sem "Continuar conectado"', async () => {
+    falso.claims = { cliente: true, a: [TOKEN] }; falso.erroDoLogin = ''; falso.guarda = '';
+    const repo = criarRepoAreaClienteFirestore();
+    await repo.entrar(TOKEN, 'maria@x.com', 's');
+    expect(falso.guarda).toBe('');   // sem a marca: a guarda fica como estava
+    falso.auth.authStateReady = async () => undefined;
+    // com a marca e o login do aparelho em uso (outra aba entrou com a caixa e esta recarregou): a guarda NÃO muda, porque
+    // trocar moveria esse login para cá e derrubaria a outra aba
+    aba({ 'nads-area-cliente|so-nesta-visita': '1' });
+    falso.auth.currentUser = { uid: 'u' };
+    await repo.entrar(TOKEN, 'maria@x.com', 's');
+    expect(falso.guarda).toBe('');
+    // com a marca e o login já guardado nesta aba: continua nela
+    aba({ 'nads-area-cliente|so-nesta-visita': '1', 'firebase:authUser:CHAVE:cliente': '{}' });
+    await repo.entrar(TOKEN, 'maria@x.com', 's');
+    expect(falso.guarda).toBe('sessao');
+    // com a marca e ninguém conectado (saiu, ou fechou por parada): o login novo fica na aba
+    falso.guarda = ''; falso.auth.currentUser = null;
+    aba({ 'nads-area-cliente|so-nesta-visita': '1' });
+    await repo.entrar(TOKEN, 'maria@x.com', 's');
+    expect(falso.guarda).toBe('sessao');
+  });
+
+  it('o idToken das guias do SCI espera o login guardado terminar de carregar', async () => {
+    const { idTokenDoCliente } = await import('./areaCliente.firestore');
+    const passos: string[] = [];
+    falso.auth.authStateReady = async () => { passos.push('pronto'); falso.auth.currentUser = { getIdToken: async () => { passos.push('token'); return 'abc'; } }; };
+    expect(await idTokenDoCliente()).toBe('abc');
+    expect(passos).toEqual(['pronto', 'token']);
+    // ninguém entrou: vazio
+    falso.auth.authStateReady = async () => { falso.auth.currentUser = null; };
+    expect(await idTokenDoCliente()).toBe('');
   });
 });

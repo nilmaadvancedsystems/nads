@@ -177,6 +177,9 @@ export function useAreaCliente() {
     // desta visita, e esta aba não o derruba (24/12/2026)
     const desde = paradaDesde();
     if (!conta || !desde) return;
+    // a página recarregou e o login em uso passou a ser o do aparelho (outra aba entrou com "Continuar conectado"): não é
+    // desta visita. A hora sai e esta aba não o derruba
+    if (!repoAreaCliente.loginSoDestaAba()) { esquecerQueMexeu(); return; }
     // a contagem segue a hora guardada na aba: recarregar a página não dá meia hora nova (24/12/2026)
     let ultimo = desde;
     let anotado = ultimo;

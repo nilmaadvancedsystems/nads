@@ -16,6 +16,7 @@ import { areaCliente as ac, demo, type mandei } from '@nads/core';
 import { MENSAGEM_BLOQUEADO, recusarNoModoDev } from '../../../comum/travaDoModoDev';
 import { AREA_VAZIA, type AvisoDoEscritorio, type CertificadoDigital, type EstadoDaArea, type FichaDaEmpresa, type RepoAreaCliente } from './areaCliente';
 import type { DanfeNoEspelho } from './biblioteca';
+import { soNestaVisita } from './visita';
 import {
   base64DosBytes, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerChamado, lerDocumentoDp, lerFaturamento, lerDanfe, lerGuia, lerListaDeNotas, lerExtratoDoMes, lerMarca, lerCertificado, lerCertidao, lerEntregas, lerParcelamentos, lerDocumentoDoEscritorio, lerFicha, lerPendencias, lerComunicados, lerTickets, lerPessoal, lerRecibo, lerResumo, nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou,
   type ChamadoPendente, type PartesDoEspelho, type RespostaPendente,
@@ -63,7 +64,37 @@ function loginDoCliente(): Auth {
  * login. Quem chama só pede depois que a função respondeu "precisa entrar": o link sem senha continua sem carregar o Auth.
  */
 export async function idTokenDoCliente(): Promise<string> {
-  try { return (await loginDoCliente().currentUser?.getIdToken()) ?? ''; } catch { return ''; }
+  // espera o login guardado terminar de carregar: na página recém-aberta o currentUser ainda está vazio, o pedido das guias
+  // saía sem login e ninguém perguntava de novo naquela visita (revisão de 24/12/2026)
+  try { const auth = loginDoCliente(); await auth.authStateReady(); return (await auth.currentUser?.getIdToken()) ?? ''; } catch { return ''; }
+}
+
+/**
+ * O login em uso está guardado só nesta aba? O Firebase guarda quem entrou sem "Continuar conectado" no sessionStorage, na
+ * chave `firebase:authUser:<chave do projeto>:cliente`, e tira de lá quando passa a usar o login do aparelho (o que outra aba
+ * guardou com a caixa marcada: na recarga ele tem preferência). Sem esta conferência, a aba "só nesta visita" recarregada
+ * contava a parada contra o login do aparelho e derrubava a outra aba (revisão de 24/12/2026).
+ */
+/**
+ * A aba de quem entrou sem "Continuar conectado" continua assim: o login feito depois nela (a tela de senha do link, a página
+ * de criar a senha) também fica só nela; sem isto, depois de recarregar a página ele ia para o aparelho e a parada desta aba
+ * deixava de valer. Só troca a guarda quando não há login em uso ou quando ele já é desta aba: o setPersistence MOVE o login
+ * em uso, e mover o do aparelho derrubava a outra aba antes mesmo de a senha ser conferida (revisão de 24/12/2026).
+ */
+async function guardarSoNaAbaSeForDela(auth: Auth): Promise<void> {
+  if (!soNestaVisita()) return;
+  await auth.authStateReady();
+  if (!auth.currentUser || loginGuardadoNaAba()) await setPersistence(auth, browserSessionPersistence);
+}
+
+export function loginGuardadoNaAba(): boolean {
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const chave = sessionStorage.key(i) ?? '';
+      if (chave.startsWith('firebase:authUser:') && chave.endsWith(':cliente')) return true;
+    }
+  } catch { /* sem armazenamento: nada fica guardado na aba */ }
+  return false;
 }
 
 /** O erro do login em português (sem dizer se o e-mail existe: só "não deu") */
@@ -342,6 +373,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       const auth = loginDoCliente();
       let claims: unknown;
       try {
+        await guardarSoNaAbaSeForDela(auth);
         const c = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
         claims = (await c.user.getIdTokenResult(true)).claims;
       } catch (e) { throw new Error(erroDoLogin(e), { cause: e }); }
@@ -404,6 +436,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     async sair() {
       await signOut(loginDoCliente()).catch(() => undefined);
     },
+    loginSoDestaAba: loginGuardadoNaAba,
     // a página própria de criar a senha (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?")
     async conferirCodigoDaSenha(codigo) {
       try { return await verifyPasswordResetCode(loginDoCliente(), codigo); }
@@ -416,6 +449,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       catch (e) { throw new Error(erroDoCodigo(e), { cause: e }); }
       // já entra com a senha nova e acha as empresas que esta pessoa abre (o nome vem do documento do link)
       try {
+        await guardarSoNaAbaSeForDela(auth);
         const c = await signInWithEmailAndPassword(auth, email, senha);
         return await empresasDoLogin((await c.user.getIdTokenResult(true)).claims);
       } catch { return []; }
@@ -671,6 +705,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     criarSenha: (token, email) => doBanco.criarSenha(token, email),
     criarSenhaSemLink: email => doBanco.criarSenhaSemLink(email),
     sair: () => doBanco.sair(),
+    loginSoDestaAba: () => doBanco.loginSoDestaAba(),
     acompanharConta: aoMudar => doBanco.acompanharConta(aoMudar),
     conferirCodigoDaSenha: codigo => doBanco.conferirCodigoDaSenha(codigo),
     gravarSenha: (codigo, senha) => doBanco.gravarSenha(codigo, senha),

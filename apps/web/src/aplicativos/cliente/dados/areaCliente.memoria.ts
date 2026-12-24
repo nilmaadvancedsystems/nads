@@ -480,6 +480,8 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     async criarSenha() { await new Promise(r => setTimeout(r, 300)); },
     async criarSenhaSemLink() { await new Promise(r => setTimeout(r, 300)); },
     async sair() { mudarConta(null); },
+    // nos exemplos não há login guardado no aparelho: quem entrou sem a caixa entrou nesta aba
+    loginSoDestaAba: () => true,
     acompanharConta(aoMudar) { daConta.add(aoMudar); aoMudar(conta); return () => { daConta.delete(aoMudar); }; },
     // a página de criar a senha no exemplo (o código 'exemplo' vale) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?")
     async conferirCodigoDaSenha(codigo) { await new Promise(r => setTimeout(r, 300)); if (codigo !== 'exemplo') throw new Error('Este link já foi usado ou venceu. Peça outro na tela de entrar.'); return 'maria@exemplo.com.br'; },

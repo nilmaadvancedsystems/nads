@@ -32,6 +32,7 @@ export function porToken(escolher: (token: string) => RepoAreaCliente): RepoArea
     criarSenha: (token, email) => escolher(token).criarSenha(token, email),
     criarSenhaSemLink: email => escolher('').criarSenhaSemLink(email),
     sair: () => escolher('').sair(),
+    loginSoDestaAba: () => escolher('').loginSoDestaAba(),
     acompanharConta: aoMudar => escolher('').acompanharConta(aoMudar),
     conferirCodigoDaSenha: codigo => escolher(codigo === 'exemplo' ? TOKEN_DE_EXEMPLO : '').conferirCodigoDaSenha(codigo),
     gravarSenha: (codigo, senha) => escolher(codigo === 'exemplo' ? TOKEN_DE_EXEMPLO : '').gravarSenha(codigo, senha),
