@@ -313,4 +313,20 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
     // depois que alguém da equipe respondeu, a correção é com a pessoa
     expect(passoSemCadastro({ ...g!, pessoa: { em: AGORA + 90000 } } as typeof g, 'na verdade é até 10/2026', AGORA + 120000, EQUIPE, { afunila: true })).toBeNull();
   });
+  it('a primeira mensagem sempre cumprimenta, mesmo quando ela já resolve o assunto (23/12/2026, a saudação tinha sumido)', () => {
+    const COM_DONA = [...EQUIPE, { uid: 'nil', nome: 'Nilma', departamento: 'fiscal', nivel: 'dono', roles: ['staff'], sexo: 'feminino' }];
+    for (const t of ['preciso da guia do simples', 'bom dia, preciso da guia do icms', 'esqueci de pagar o das', 'quero marcar uma consultoria', 'quero uma proposta']) {
+      const p = passoSemCadastro(null, t, AGORA, COM_DONA, { afunila: true });
+      expect([t, p?.responder]).toEqual([t, SAUDACAO]);
+    }
+    // no meio da conversa ela não cumprimenta de novo
+    expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, 'preciso da guia do simples', AGORA + 60000, COM_DONA, { afunila: true })?.responder).not.toBe(SAUDACAO);
+  });
+  it('a pergunta "para quem eu peço" continua mesmo quando só um do setor abre a Sona (23/12/2026)', () => {
+    const contabil = [...EQUIPE, { uid: 'cla', nome: 'Clara', departamento: 'contabil', roles: ['staff'] }];
+    const abrem = contabil.filter(p => p.uid !== 'cla');
+    expect(enqueteDaPessoa(abrem, 'contabil', 0, false, contabil)?.opcoes.map(o => o.rotulo)).toEqual(['Vitor', 'Sem preferência']);
+    // setor de uma pessoa só: não há o que perguntar
+    expect(enqueteDaPessoa(abrem, 'dp', 0, false, contabil)).toBeNull();
+  });
 });

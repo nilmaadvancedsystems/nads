@@ -111,7 +111,7 @@ export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(t
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
 const DE_FOLHA = /\b(folha|funcionari[oa]s?|empregad[oa]s?|colaborador(es|a|as)?|holerites?|contracheques?|ferias|rescis\w+|admiss\w+|admitir|demiss\w+|demitir|salarios?|decimo|esocial|domestic[oa]s?|pro labore|prolabore|atestados?)\b/;
 // têm o caminho delas (a reforma, a consultoria)
-const DE_OUTRO_FLUXO = /\b(reforma tributaria|cbs|ibs|split payment|consultoria|planejamento tributario)\b/;
+const DE_OUTRO_FLUXO = /\b(reforma tributaria|cbs|ibs|split payment|consultoria|planejamento tributario|limite)\b/;
 /**
  * O texto, sozinho, já é assunto de guias e impostos ("preciso da guia do ICMS", "quantos % eu pago no simples", "meu das veio
  * errado", "quero simular meu imposto")? Não vale para nota fiscal nem para folha e funcionário. Quem entra passa por

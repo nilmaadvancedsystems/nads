@@ -1328,8 +1328,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     for (const [caso, frase, resposta, quem] of [
       ['pelo nome', 'Queria falar com o Felipe', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u3']],
       ['pelo nome de quem vê', 'Queria falar com o Savio', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u4']],
-      // 23/12/2026 (as personas): a enquete não lista mais quem não abre a Sona; com uma pessoa só, vai direto a ela, com protocolo
-      ['pelo assunto', 'é sobre uma nota fiscal', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u2']],
+      // 23/12/2026 (o Vitor): a enquete lista só quem abre a Sona, e a pergunta continua mesmo com um nome só
+      ['pelo assunto', 'é sobre uma nota fiscal', 'a pergunta da pessoa\n\n• Nilma\n• Sem preferência\n• Selecionei errado 😢', ['u2']],
       ['sem assunto', 'oi', SAUDACAO, ['u2', 'u3', 'u4', 'u6']],
     ]) {
       const { db, sock } = monta();

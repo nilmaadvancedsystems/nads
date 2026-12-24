@@ -3065,8 +3065,9 @@ async function atenderSemCadastro(r, guardada, agora) {
   // só os nomes de quem está no escritório (23/12/2026)
   // 23/12/2026 (as personas): a enquete listava quem não abre a Sona, e ela dizia "já chamei Fabiana" chamando a Nilma
   const abrem = nadszapParaAEquipe ? null : W.quemAbreONadszap(equipe);
-  const presentes = W.equipePresente(equipe, statusDaEquipe, agora).filter(x => !abrem || abrem.includes(x.uid));
-  const daPessoa = passo.escolher ? W.enqueteDaPessoa(presentes, passo.escolher, afunila ? Math.random() : 0, !passo.guardar.detalhe) : null;
+  const todos = W.equipePresente(equipe, statusDaEquipe, agora);
+  const presentes = todos.filter(x => !abrem || abrem.includes(x.uid));
+  const daPessoa = passo.escolher ? W.enqueteDaPessoa(presentes, passo.escolher, afunila ? Math.random() : 0, !passo.guardar.detalhe, todos) : null;
   if (passo.escolher && !daPessoa) {
     const { assunto, disse, detalhe } = passo.guardar;
     const direto = W.escolheuAPessoa(equipe, passo.escolher, W.unicaDoSetor(presentes, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), ditas: W.ultimasDitas(guardada && guardada.ditas, [passo.responder]) });
@@ -3085,7 +3086,9 @@ async function atenderSemCadastro(r, guardada, agora) {
       const troca = t => (t ? String(t).split('*' + pediuOutra + '*').join(novo ? '*' + novo + '*' : 'a equipe').split(pediuOutra).join(novo || 'a equipe') : t);
       passo = Object.assign({}, passo, { responder: troca(passo.responder), depois: troca(passo.depois), mais: (passo.mais || []).map(troca), alvo: { uids: atendem, setor: passo.alvo.setor, nome: novo },
         guardar: Object.assign({}, passo.guardar, { quem: novo }) });
-      if (novo) passo = Object.assign({}, passo, { mais: [passo.responder, ...(passo.mais || [])].filter(Boolean), responder: 'Por aqui quem cuida disso é *' + novo + '*' });
+      // o "tudo bem?" da primeira mensagem continua na frente
+      const porAqui = 'Por aqui quem cuida disso é *' + novo + '*', saudou = /, tudo bem\?$/.test(passo.responder || '');
+      if (novo) passo = Object.assign({}, passo, saudou ? { mais: [porAqui, ...(passo.mais || [])] } : { mais: [passo.responder, ...(passo.mais || [])].filter(Boolean), responder: porAqui });
     }
   }
   const pedidos = passo.alvo && passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, setor || null);

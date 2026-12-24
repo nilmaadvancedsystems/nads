@@ -5699,7 +5699,7 @@ const motivoDito = (t) => ESQUECEU.test(t) ? "esqueceu" : NAO_VEIO.test(t) ? "gu
 const esqueceuDePagar = (texto) => ESQUECEU.test(limpo$4(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo$4(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
 const DE_FOLHA = /\b(folha|funcionari[oa]s?|empregad[oa]s?|colaborador(es|a|as)?|holerites?|contracheques?|ferias|rescis\w+|admiss\w+|admitir|demiss\w+|demitir|salarios?|decimo|esocial|domestic[oa]s?|pro labore|prolabore|atestados?)\b/;
-const DE_OUTRO_FLUXO = /\b(reforma tributaria|cbs|ibs|split payment|consultoria|planejamento tributario)\b/;
+const DE_OUTRO_FLUXO = /\b(reforma tributaria|cbs|ibs|split payment|consultoria|planejamento tributario|limite)\b/;
 function entraNoImposto(texto) {
 	const t = limpo$4(texto);
 	if (!t || DE_NOTA.test(t) || DE_FOLHA.test(t) || DE_OUTRO_FLUXO.test(t)) return false;
@@ -8452,9 +8452,9 @@ const PERGUNTAS_DA_PESSOA = [
 ];
 const SEM_PREFERENCIA = "Sem preferência";
 const nomesDoSetor = (equipe, setor) => [...new Set(equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => String(p.nome).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 12 - 2);
-function enqueteDaPessoa(equipe, setor, sorteio = 0, logoDepoisDoMenu = true) {
+function enqueteDaPessoa(equipe, setor, sorteio = 0, logoDepoisDoMenu = true, doSetor = equipe) {
 	const nomes = nomesDoSetor(equipe, setor);
-	return nomes.length < 2 ? null : {
+	return !nomes.length || nomesDoSetor(doSetor, setor).length < 2 ? null : {
 		tipo: "pessoa",
 		pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))],
 		opcoes: [
@@ -8742,7 +8742,19 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			guardar: comoEsta(faz === "alerta" ? 2 : 1)
 		};
 	}
-	const p = passoDaConversa();
+	let p = passoDaConversa();
+	const comAEquipeAgora = !!g.pessoa && agora - g.pessoa.em < 6048e5;
+	if (p && !vale && !comAEquipeAgora && !p.urgente && !p.acolhimento && !p.bloqueou && p.responder && p.responder !== ola(agora)) {
+		const resto = [p.responder, ...p.mais || []];
+		const depois = p.depois || resto.pop();
+		p = {
+			...p,
+			responder: ola(agora),
+			...resto.length ? { mais: resto } : { mais: void 0 },
+			depois
+		};
+		if (!p.mais) delete p.mais;
+	}
 	if (p && p.responder === ola(agora) && p.guardar.semCadastro !== "cumprimentou" && p.guardar.semCadastro !== "passou" && (p.enquete || p.depois || p.escolher || p.mais?.length)) p.guardar.saudou = true;
 	if (p && !vale) Object.assign(p.guardar, {
 		mexeu: p.guardar.mexeu,

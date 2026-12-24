@@ -204,9 +204,12 @@ const nomesDoSetor = (equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde
     .sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, MAX_OPCOES_DA_ENQUETE - 2);
 /** null = o setor tem uma pessoa só (ou ninguém): não há o que escolher. `logoDepoisDoMenu`: só aí ela tem o "Selecionei errado"
  *  (23/12/2026); depois das perguntas do balancete, não. */
-export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, sorteio = 0, logoDepoisDoMenu = true): EnqueteDoRobo | null {
+export function enqueteDaPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, sorteio = 0, logoDepoisDoMenu = true,
+  doSetor: readonly PessoaDaEquipe[] = equipe): EnqueteDoRobo | null {
+  // `equipe` = quem pode ser chamado (quem abre a Sona); `doSetor` = o setor inteiro. Com mais de um no setor ela pergunta, mesmo que
+  // só um abra a Sona (23/12/2026, o Vitor: a pergunta tinha sumido do balancete e das notas)
   const nomes = nomesDoSetor(equipe, setor);
-  return nomes.length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA, ...(logoDepoisDoMenu ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) };
+  return !nomes.length || nomesDoSetor(doSetor, setor).length < 2 ? null : { tipo: 'pessoa', pergunta: PERGUNTAS_DA_PESSOA[Math.min(PERGUNTAS_DA_PESSOA.length - 1, Math.floor(Math.max(0, sorteio) * PERGUNTAS_DA_PESSOA.length))]!, opcoes: [...nomes, SEM_PREFERENCIA, ...(logoDepoisDoMenu ? [SELECIONEI_ERRADO] : [])].map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 /** a mesma pergunta por escrito, com as opções, quando a enquete não sai */
 export const perguntaEmTexto = (e: EnqueteDoRobo): string => e.pergunta + '\n\n' + e.opcoes.map(o => '• ' + o.rotulo).join('\n');
@@ -458,7 +461,16 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     if (faz === 'bloqueia') return bloquear();
     return { responder: faz === 'alerta' ? dizer(voz, FRASES_DE_ALERTA) : fraseDoProtocolo(FRASES_DO_PROTOCOLO, g.chamei?.protocolo || '', voz), alvo: null, guardar: comoEsta(faz === 'alerta' ? 2 : 1) };
   }
-  const p = passoDaConversa();
+  let p = passoDaConversa();
+  // conversa nova: o "tudo bem?" vem sempre na frente, também quando ela já resolve o assunto na primeira mensagem (23/12/2026, o
+  // Vitor: a saudação sumia na guia e na consultoria). Menos para quem chega bravo ou abalado, que ela já acolhe
+  const comAEquipeAgora = !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS;
+  if (p && !vale && !comAEquipeAgora && !p.urgente && !p.acolhimento && !p.bloqueou && p.responder && p.responder !== ola(agora)) {
+    const resto = [p.responder, ...(p.mais || [])];
+    const depois = p.depois || resto.pop();
+    p = { ...p, responder: ola(agora), ...(resto.length ? { mais: resto } : { mais: undefined }), depois };
+    if (!p.mais) delete p.mais;
+  }
   // o "tudo bem?" que saiu junto com outra pergunta fica anotado: a resposta a ele não responde à pergunta (as personas, 23/12/2026)
   if (p && p.responder === ola(agora) && p.guardar.semCadastro !== 'cumprimentou' && p.guardar.semCadastro !== 'passou' && (p.enquete || p.depois || p.escolher || p.mais?.length)) p.guardar.saudou = true;
   // outro dia, outra conversa: as trocas voltam a zero
