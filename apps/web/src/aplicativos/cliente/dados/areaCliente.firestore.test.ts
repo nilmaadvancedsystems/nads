@@ -12,9 +12,20 @@ const falso = vi.hoisted(() => ({
   recusar: '',
   pdf: [] as Dados[],
   lidos: [] as string[],
+  // o login de mentira (a entrada sem o link, 23/12/2026)
+  claims: {} as Dados, erroDoLogin: '', saiu: 0, guarda: '', links: {} as Record<string, Dados>,
 }));
 
 vi.mock('firebase/app', () => ({ getApps: () => [], initializeApp: () => ({ name: 'cliente' }) }));
+vi.mock('firebase/auth', () => ({
+  getAuth: () => ({}), browserLocalPersistence: 'local', browserSessionPersistence: 'sessao',
+  setPersistence: async (_a: unknown, p: string) => { falso.guarda = p; },
+  signOut: async () => { falso.saiu++; },
+  signInWithEmailAndPassword: async () => {
+    if (falso.erroDoLogin) throw Object.assign(new Error('x'), { code: falso.erroDoLogin });
+    return { user: { getIdTokenResult: async () => ({ claims: falso.claims }) } };
+  },
+}));
 vi.mock('firebase/firestore', () => {
   const ref = (base: { path: string }, ...seg: string[]) => ({ path: [base.path, ...seg].filter(Boolean).join('/') });
   return {
@@ -36,7 +47,7 @@ vi.mock('firebase/firestore', () => {
       falso.gravados.push({ caminho: r.path, dados });
       return { id: 'pedido' + falso.gravados.length };
     },
-    getDoc: async (r: { path: string }) => { falso.lidos.push(r.path); return { data: () => undefined }; },
+    getDoc: async (r: { path: string }) => { falso.lidos.push(r.path); const x = falso.links[r.path]; return { exists: () => !!x, get: (k: string) => x?.[k], data: () => x }; },
     getDocs: async (r: { path: string }) => { falso.lidos.push(r.path); return { docs: falso.pdf.map((x, i) => ({ id: String(i), data: () => x })) }; },
   };
 });
@@ -306,5 +317,39 @@ describe('o link da PERSONALY COMPANY (código 9999)', () => {
     abrirComEspelho(repo);
     await repo.abrirChamado(TOKEN, { tipo: 'documento', texto: 'Preciso da CND estadual' });
     expect(falso.gravados.map(g => g.caminho)).toEqual(['areaClienteChamados']);
+  });
+});
+
+describe('a entrada sem o link (23/12/2026)', () => {
+  const OUTRO = 'f'.repeat(40);
+  beforeEach(() => {
+    falso.claims = { cliente: true, a: [TOKEN, OUTRO] }; falso.erroDoLogin = ''; falso.saiu = 0; falso.guarda = '';
+    falso.links = { [RAIZ]: { nome: 'Padaria Boa' }, ['areasCliente/' + OUTRO]: { nome: 'Mercado Bom' } };
+  });
+  it('devolve as empresas do login e guarda o login só nesta aba quando a pessoa não marcou', async () => {
+    const repo = criarRepoAreaClienteFirestore();
+    expect(await repo.entrarSemLink(' Maria@x.com ', 's', false)).toEqual([{ token: TOKEN, nome: 'Padaria Boa' }, { token: OUTRO, nome: 'Mercado Bom' }]);
+    expect(falso.guarda).toBe('sessao');
+    await repo.entrarSemLink('maria@x.com', 's', true);
+    expect(falso.guarda).toBe('local');
+  });
+  it('o link apagado não entra na lista', async () => {
+    delete falso.links['areasCliente/' + OUTRO];
+    expect(await criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).toHaveLength(1);
+  });
+  it('conta da equipe ou sem empresa: a mesma frase, e sai na hora', async () => {
+    for (const claims of [{}, { admin: true, a: [TOKEN] }, { cliente: true, a: [] }]) {
+      falso.claims = claims; falso.saiu = 0;
+      await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow(/ainda não abre nenhuma empresa/);
+      expect(falso.saiu).toBe(1);
+    }
+  });
+  it('não conta se o e-mail existe', async () => {
+    for (const c of ['auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email', 'auth/user-disabled', 'auth/invalid-credential']) {
+      falso.erroDoLogin = c;
+      await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow('E-mail ou senha não conferem.');
+    }
+    falso.erroDoLogin = 'auth/too-many-requests';
+    await expect(criarRepoAreaClienteFirestore().entrarSemLink('a@b.com', 's', true)).rejects.toThrow(/Muitas tentativas/);
   });
 });

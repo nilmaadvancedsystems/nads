@@ -9,11 +9,9 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
-import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPiscaColorido, rajadaDeNeve, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
-import { RECADO_DE_NATAL } from '../dados/aparencia';
-import { fraseDeNatal } from '../../../comum/natal';
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
+import { semNatal } from '../dados/aparencia';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
 import { BuscaGeral } from '../partes/BuscaGeral';
@@ -22,10 +20,11 @@ import { AjudaDaTelaContexto } from '../partes/AjudaDaTela';
 import { TelaAbertaContexto } from '../partes/MarcaDaTela';
 import { EsqueletoDaArea } from '../partes/EsqueletoDaArea';
 import { ICONES_DO_CLIENTE } from '../partes/iconesDoCliente';
-import { MarcaDoEscritorio } from '../partes/MarcaDoEscritorio';
 import { Vazio } from '../partes/Vazio';
 import { Chamados } from './Chamados';
 import { EntrarComSenha } from './EntrarComSenha';
+import { PortaDaArea } from './PortaDaArea';
+import { LinkQueNaoAbre } from './LinkQueNaoAbre';
 import { DepartamentoPessoal } from './DepartamentoPessoal';
 import { Documentos } from './Documentos';
 import { Contato, Empresa, Faturamento } from './Administrativo';
@@ -37,6 +36,7 @@ import '../cliente.css';
 
 // a Área inteira com os ícones dela (15/11/2026: "podia melhorar os icones"), até o que abre por cima (janelas, menus)
 export function AreaDoCliente() {
+  useLayoutEffect(semNatal, []);
   return <JogoDeIcones desenhos={ICONES_DO_CLIENTE}><Area /></JogoDeIcones>;
 }
 
@@ -65,21 +65,20 @@ function Area() {
     gavetaAbriu.current = vm.menuAberto;
   }, [vm.menuAberto]);
 
-  // o Feliz Natal ao abrir (02/12/2026: "uma mensagem no início tipo do Tarefas"), uma vez por ano neste navegador; vem antes
-  // do tutorial (o useAreaCliente segura o tutorial até o cartão fechar)
 
   const abrirWhatsapp = () => {
     if (vm.exemplos) { toast('Na versão de exemplo o WhatsApp não abre.'); return; }
     window.open(c.whatsappLink, '_blank', 'noopener');
   };
 
+  // sem empresa, ou com o link pedindo a senha: a tela de entrar inteira, com a cara do site (23/12/2026)
+  if (!vm.token) return <PortaDaArea veio={vm.veio} />;
+  if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={vm.irParaAPorta} />;
+  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} onOutraEmpresa={vm.irParaAPorta && (() => vm.irParaAPorta?.())} />;
+
   return (
     // durante o tutorial a tela não faz a entrada animada a cada troca de aba (13/11/2026: "toda vez que clico no próximo roda a animação de carregando")
     <div className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
-      {/* o modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): a neve leve, que o CSS só mostra com a
-          classe natal no <html> (dados/aparencia.ts liga de 01/12 ao Dia de Reis, como no nads) */}
-      {/* a neve e o trenó direto no <body>: a Área tem zoom de 90% na tela grande (cliente.css), e dentro dela não cobririam a tela */}
-      {createPortal(<><NeveDeNatal /><TrenoDoPapaiNoel /></>, document.body)}
       {valido && (
         <>
           <aside className={'cli-lateral' + (vm.menuAberto ? ' aberta' : '')} id="cli-lateral" aria-label="Menu">
@@ -119,6 +118,14 @@ function Area() {
                 <Icone nome="ajuda" width={16} height={16} /><span>Ver o tutorial</span>
               </button>
             </div>
+            {/* o Sair à vista para quem entrou com e-mail e senha (23/12/2026); no celular, no Mais */}
+            {vm.conta && (
+              <div className="cli-menu">
+                <button type="button" className="subnav-item" title={'Sair (' + vm.conta.email + ')'} disabled={vm.saindo} onClick={() => void vm.sair()}>
+                  <Icone nome="logOut" width={16} height={16} /><span>{vm.saindo ? 'Saindo…' : 'Sair'}</span>
+                </button>
+              </div>
+            )}
             <div className="cli-menu cli-colapsar">
               <button type="button" className="subnav-item subnav-colapsar" aria-expanded={!vm.recolhida} title={vm.recolhida ? 'Mostrar barra lateral' : 'Ocultar barra lateral'} onClick={vm.alternarLateral}>
                 <Icone nome="painel" width={16} height={16} /><span>{vm.recolhida ? 'Mostrar barra lateral' : 'Ocultar barra lateral'}</span>
@@ -131,8 +138,6 @@ function Area() {
       )}
       <div className={'cli-corpo' + (valido ? '' : ' sem-lateral')}>
         <header className="cli-topo">
-          {/* as luzes de Natal penduradas embaixo da barra de cima (o tema de Natal; o pisca-pisca colorido, natal.tsx) */}
-          <PiscaPiscaColorido />
           <div className="cli-topo-esq">
             {valido && (
               <button type="button" ref={botaoDoMenu} className="gh-hamb" aria-label="Abrir o menu" aria-expanded={vm.menuAberto} aria-controls="cli-lateral" onClick={() => vm.setMenuAberto(!vm.menuAberto)}>
@@ -237,41 +242,8 @@ function Area() {
           )}
         </header>
         <main className="cli-main">
-          {/* a faixa de Natal (02/12/2026, a contagem do evento de fim de ano, como no Discord): quantos dias faltam; tocar faz nevar (a surpresa, sem aviso na faixa: 02/12/2026, "tira isso").
-              Só aparece com o tema ligado (cliente.css) */}
-          {valido && fraseDeNatal() && (
-            <button type="button" className="cli-natal-faixa" onClick={rajadaDeNeve} title="Toque para nevar">
-              <span className="cli-natal-faixa-arvore" aria-hidden="true">🎄</span>{fraseDeNatal()}
-            </button>
-          )}
           {vm.exemplos && valido && <p className="cli-exemplo">Versão de exemplo: os dados são de mentira e nada chega ao escritório.</p>}
-          {!area.carregado ? <EsqueletoDaArea /> : area.pedeLogin ? <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} /> : !area.valido ? (
-            <div className="card cli-link-ruim">
-              {!vm.token ? (
-                // a raiz do site (sem token): o N da Nilma no lugar do ícone do vazio
-                <div className="cli-vazio">
-                  <MarcaDoEscritorio tamanho={48} />
-                  <b>Use o link que o escritório enviou</b>
-                  <p>A sua área abre pelo link exclusivo da sua empresa. Se não achar, peça ao escritório.</p>
-                </div>
-              ) : area.erro
-                ? <Vazio icone="alert" titulo="Não deu para abrir agora" texto={area.erro} />
-                : <Vazio icone="lock" titulo="Este link não vale mais" texto="Ele foi trocado ou não existe. Peça um novo ao escritório." />}
-              {/* as empresas já abertas neste aparelho (13/11/2026: "primeira impressão"): um clique e entra */}
-              {vm.outrasEmpresas.length > 0 && (
-                <div className="cli-link-ruim-empresas">
-                  <p className="cli-troca-titulo">Ou abra uma empresa já usada neste aparelho</p>
-                  {vm.outrasEmpresas.map(p => (
-                    <button key={p.token} type="button" className="cli-troca-item" onClick={() => vm.trocarDeEmpresa(p.token)}>
-                      <span className="cli-troca-marca">{p.logo ? <img src={p.logo} alt="" /> : p.iniciais}</span>
-                      <span className="cli-troca-txt"><b>{p.nome}</b>{p.documento && <small>{p.documento}</small>}</span>
-                      <Icone nome="chevronRight" width={16} height={16} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
+          {!area.carregado ? <EsqueletoDaArea /> : (
             // o "?" ao lado do título abre o tutorial só desta tela (15/11/2026); some durante o tutorial
             <TelaAbertaContexto.Provider value={vm.abas.find(a => a.id === vm.aba) ?? null}>
             <AjudaDaTelaContexto.Provider value={vm.tutorial.modo ? null : vm.tutorial.daTela}>
@@ -290,9 +262,6 @@ function Area() {
           )}
         </main>
       </div>
-      {vm.felizNatal.aberto && valido && !vm.tutorial.modo && createPortal(
-        <FelizNadstal titulo="Feliz Natal" apelido={vm.empresa || undefined} recado={RECADO_DE_NATAL} onFechar={vm.felizNatal.fechar} />, document.body,
-      )}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
       {vm.busca.aberta && <BuscaGeral indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}

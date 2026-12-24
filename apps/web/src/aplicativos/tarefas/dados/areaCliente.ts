@@ -131,6 +131,8 @@ export interface RepoAreaCliente {
   adicionarPessoa(codigo: number, nome: string, email: string): Promise<void>;
   /** tira o acesso da pessoa a esta empresa (o robô derruba as sessões) */
   tirarPessoa(id: string): Promise<void>;
+  /** pede ao robô o e-mail de criar a senha para o endereço do cadastro (23/12/2026: o cliente que entra pelo site, sem o link) */
+  mandarEmailDeSenha(token: string, email: string): Promise<void>;
   /** o link pede senha? (areasCliente/{token}.exigeSenha; pedir já começa a ouvir) */
   exigeSenha(token: string): { carregado: boolean; ligado: boolean };
   mudarExigeSenha(token: string, ligado: boolean): Promise<void>;
@@ -298,6 +300,7 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
         : [...pessoas, { id: 'px-' + (pessoas.length + 1), codigo, nome: nome.trim(), email: e, ativo: true, situacao: 'esperando', erro: '', criadoEm: new Date().toISOString() }];
       mudou();
     },
+    async mandarEmailDeSenha() { await new Promise(r => setTimeout(r, 300)); },
     async tirarPessoa(id) { pessoas = pessoas.map(p => (p.id === id ? { ...p, ativo: false } : p)); mudou(); },
     exigeSenha: token => ({ carregado: true, ligado: comSenha.has(token) }),
     async mudarExigeSenha(token, ligado) { if (ligado) comSenha.add(token); else comSenha.delete(token); mudou(); },

@@ -1,0 +1,75 @@
+// ViewModel da entrada da Área do Cliente sem o link da empresa (23/12/2026; o dono: "a pessoa que ja for cliente logue por
+// ela e acesse por esse site que estamos repaginando"): quem chega pelo site institucional entra com o e-mail e a senha e a
+// empresa abre; com mais de uma, escolhe. Quem já está conectado neste aparelho passa direto. Os avisos nunca dizem se o
+// e-mail existe. Criar a senha sem o link é com o escritório (o e-mail sai pela tela da equipe, para o endereço do cadastro).
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { repoAreaCliente } from '../dados/repo';
+import type { ContaDoCliente } from '../dados/areaCliente';
+import { marcarSoNestaVisita } from '../dados/visita';
+import { useCelular } from '../partes/useCelular';
+
+/** o WhatsApp do escritório no site institucional (23/12/2026: "o numero novo e unico 38 8422-1364") */
+const PEDIR_SENHA = 'https://wa.me/5538984221364?text=' + encodeURIComponent('Olá! Sou cliente e preciso criar ou trocar a minha senha da Área do Cliente. A minha empresa é: ');
+/** quanto a tela espera o login responder antes de mostrar o formulário */
+const ESPERA_MS = 4000;
+
+/** O que a navegação para a raiz conta para esta tela (voltou pelo Sair, fechou parada, ou pediu a tela de propósito). */
+export interface VeioParaAPorta { porta?: boolean; motivo?: 'saiu' | 'parada' }
+
+export function usePortaDaArea(veio: VeioParaAPorta | null) {
+  const navegar = useNavigate();
+  const celular = useCelular();
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  // no celular vem marcado (é da pessoa); no computador, não (pode ser o da loja)
+  const [marcado, setMarcado] = useState<boolean | null>(null);
+  const continuar = marcado ?? celular;
+  const [erro, setErro] = useState('');
+  const [entrando, setEntrando] = useState(false);
+  const [semSenha, setSemSenha] = useState(false);
+  // undefined = ainda conferindo se já tem alguém conectado
+  const [conta, setConta] = useState<ContaDoCliente | null | undefined>(undefined);
+  useEffect(() => {
+    const parar = repoAreaCliente.acompanharConta(setConta);
+    const espera = setTimeout(() => setConta(c => (c === undefined ? null : c)), ESPERA_MS);
+    return () => { clearTimeout(espera); parar(); };
+  }, []);
+
+  const abrir = (token: string) => navegar('/cliente/' + encodeURIComponent(token), { replace: true });
+  // já conectado e com uma empresa só: entra direto (menos quando a pessoa pediu esta tela)
+  const direta = !veio?.porta && conta?.empresas.length === 1 ? conta.empresas[0].token : '';
+  useEffect(() => { if (direta) navegar('/cliente/' + encodeURIComponent(direta), { replace: true }); }, [direta, navegar]);
+
+  async function entrar() {
+    if (entrando) return;
+    if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
+    setEntrando(true); setErro('');
+    // antes de entrar: a empresa que abrir já sabe se pode ficar anotada neste aparelho
+    marcarSoNestaVisita(!continuar);
+    try {
+      const empresas = await repoAreaCliente.entrarSemLink(email, senha, continuar);
+      setSenha('');
+      if (empresas.length === 1) { abrir(empresas[0].token); return; }
+      setConta({ email: email.trim().toLowerCase(), empresas });
+    } catch (e) {
+      marcarSoNestaVisita(false);
+      setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
+    } finally { setEntrando(false); }
+  }
+
+  async function sair() {
+    await repoAreaCliente.sair();
+    marcarSoNestaVisita(false);
+    setConta(null);
+  }
+
+  return {
+    conferindo: conta === undefined || !!direta,
+    empresas: entrando ? [] : conta?.empresas ?? [], quem: conta?.email ?? '',
+    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, celular, erro, entrando,
+    aviso: erro ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
+    entrar: () => void entrar(), sair: () => void sair(), abrir,
+    semSenha, mudarSemSenha: setSemSenha, pedirSenha: PEDIR_SENHA,
+  };
+}

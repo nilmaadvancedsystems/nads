@@ -1,55 +1,36 @@
 // A página própria de criar a senha da Área do Cliente (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?"):
 // no lugar da página branca do Firebase ("Senha alterada" com um Continuar que não leva a lugar nenhum).
-import { Icone } from '@nads/ui';
-import { MarcaDoEscritorio } from '../partes/MarcaDoEscritorio';
+import { useState } from 'react';
+import { CampoDaSenha, EmpresasDaEntrada, MolduraDaEntrada } from '../partes/MolduraDaEntrada';
 import { useCriarSenha } from './useCriarSenha';
-import '../cliente.css';
-import './entrar.css';
 
 export function CriarSenha() {
   const vm = useCriarSenha();
+  const [vendo, setVendo] = useState(false);
+  if (vm.conferindo) return <MolduraDaEntrada titulo="Crie" destaque="a sua senha"><p className="porta-texto" role="status">Conferindo o link…</p></MolduraDaEntrada>;
+  if (vm.erroDoLink) return <MolduraDaEntrada titulo="Link" destaque="de senha"><p className="porta-erro" role="alert">{vm.erroDoLink}</p></MolduraDaEntrada>;
+  if (vm.empresas) {
+    return (
+      <MolduraDaEntrada titulo="Senha" destaque="criada">
+        {vm.empresas.length ? (
+          <>
+            <p className="porta-texto">Escolha a empresa para abrir:</p>
+            <EmpresasDaEntrada empresas={vm.empresas} abrir={vm.abrir} />
+          </>
+        ) : <p className="porta-texto">Pronto, a senha foi trocada. Se você é do escritório, volte ao nads e entre com ela; se é cliente, abra o link da sua empresa.</p>}
+      </MolduraDaEntrada>
+    );
+  }
   return (
-    <div className="cli-app cli-raiz cli-pagina-senha">
-      <div className="card cli-entrar">
-        <MarcaDoEscritorio tamanho={44} />
-        {vm.conferindo ? <p className="cli-entrar-empresa">Conferindo o link…</p> : vm.erroDoLink ? (
-          <>
-            <h1>Link de senha</h1>
-            <p className="cli-erro" role="alert">{vm.erroDoLink}</p>
-          </>
-        ) : vm.empresas ? (
-          <>
-            <h1>Senha criada</h1>
-            {vm.empresas.length ? (
-              <>
-                <p className="cli-entrar-empresa">Escolha a empresa para abrir:</p>
-                <div className="cli-senha-empresas">
-                  {vm.empresas.map(e => <button key={e.token} type="button" className="btn" onClick={() => vm.abrir(e.token)}><Icone nome="predio" width={16} height={16} />{e.nome}</button>)}
-                </div>
-              </>
-            ) : <p className="cli-entrar-dica">Pronto, a senha foi trocada. Se você é do escritório, volte ao nads e entre com ela; se é cliente, abra o link da sua empresa.</p>}
-          </>
-        ) : (
-          <>
-            <h1>Crie a sua senha</h1>
-            <p className="cli-entrar-empresa">{vm.email}</p>
-            <form className="cli-entrar-form" onSubmit={e => { e.preventDefault(); vm.gravar(); }}>
-              <input type="email" autoComplete="username" value={vm.email} readOnly hidden />
-              <label>
-                <span>Senha nova</span>
-                <input type="password" autoComplete="new-password" value={vm.senha} onChange={e => vm.mudarSenha(e.target.value)} />
-              </label>
-              <label>
-                <span>Repita a senha</span>
-                <input type="password" autoComplete="new-password" value={vm.repetida} onChange={e => vm.mudarRepetida(e.target.value)} />
-              </label>
-              <p className="cli-entrar-dica">Pelo menos 8 caracteres, com letras e números.</p>
-              {vm.erro && <p className="cli-erro" role="alert">{vm.erro}</p>}
-              <button type="submit" className="btn btn-primary" disabled={vm.gravando}>{vm.gravando ? 'Salvando…' : 'Salvar a senha e entrar'}</button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+    <MolduraDaEntrada titulo="Crie" destaque="a sua senha" apoio={vm.email}>
+      <form onSubmit={e => { e.preventDefault(); vm.gravar(); }}>
+        <input type="email" autoComplete="username" value={vm.email} readOnly hidden />
+        <CampoDaSenha rotulo="Senha nova" valor={vm.senha} mudar={vm.mudarSenha} vendo={vendo} mudarVendo={setVendo} nova />
+        <CampoDaSenha rotulo="Repita a senha" valor={vm.repetida} mudar={vm.mudarRepetida} vendo={vendo} mudarVendo={setVendo} nova />
+        <p className="porta-texto">Pelo menos 8 caracteres, com letras e números.</p>
+        {vm.erro && <p className="porta-erro" role="alert">{vm.erro}</p>}
+        <button type="submit" className="porta-bt" disabled={vm.gravando}>{vm.gravando ? 'Salvando…' : 'Salvar a senha e entrar'}</button>
+      </form>
+    </MolduraDaEntrada>
   );
 }

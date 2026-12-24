@@ -37,8 +37,17 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
     try {
       await repo.adicionarPessoa(codigo, nome, email);
       setNome(''); setEmail('');
-      toast('Pessoa cadastrada. Em alguns minutos ela já pode criar a senha na tela de entrar da Área do Cliente.');
+      toast('Pessoa cadastrada. Quando aparecer "Pode entrar", mande a ela o e-mail de criar a senha.');
     } catch (e) { setErro('Não deu para cadastrar: ' + motivo(e)); } finally { setGravando(false); }
+  }
+
+  // (23/12/2026) quem entra pelo site não tem o link: a senha começa por aqui, sempre para o e-mail do cadastro
+  const [mandando, setMandando] = useState('');
+  async function mandarEmail(id: string, para: string) {
+    if (mandando || !token) return;
+    setMandando(id);
+    try { await repo.mandarEmailDeSenha(token, para); toast('Pedido feito. O e-mail de criar a senha chega em instantes em ' + para + '.'); }
+    catch (e) { toast('Não deu para mandar: ' + motivo(e)); } finally { setMandando(''); }
   }
 
   async function tirar(id: string, quem: string) {
@@ -62,9 +71,10 @@ export function usePessoasComSenha(codigo: number, token: string, podeMexer: boo
     podeMexer,
     carregando: !todas.carregada,
     erroDaLista: todas.erro ? (/permission|insufficient/i.test(todas.erro) ? 'O banco ainda não deixa ver as pessoas (falta publicar a regra nova).' : 'Não consegui ler as pessoas.') : '',
-    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'bad' : 'neutral', erro: p.erro })),
+    pessoas: daEmpresa.map(p => ({ id: p.id, nome: p.nome, email: p.email, situacao: ROTULO[p.situacao], tom: p.situacao === 'pronto' ? 'ok' : p.situacao === 'erro' ? 'bad' : 'neutral', erro: p.erro, pronta: p.situacao === 'pronto' })),
     nome, mudarNome: setNome, email, mudarEmail: setEmail, erro, gravando,
     adicionar: () => void adicionar(),
+    mandando, mandarEmail: (id: string, para: string) => void mandarEmail(id, para),
     tirar: (id: string, quem: string) => void tirar(id, quem),
     exigeSenha: senha.ligado, senhaCarregada: senha.carregado, podeExigir: prontas > 0,
     mudarSenha: (ligado: boolean) => void mudarSenha(ligado),

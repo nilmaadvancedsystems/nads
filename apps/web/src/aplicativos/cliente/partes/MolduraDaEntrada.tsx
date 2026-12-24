@@ -1,0 +1,65 @@
+// A moldura das telas de entrar e de criar a senha (23/12/2026; o dono: "voce podia melhorar essa ui aqui de login nao?";
+// sobre a primeira tentativa, com o leque do site ao lado do formulário: "acho q vc chapou o coco nessa ui ai"; sobre a
+// segunda, com folhas inclinadas atrás do cartão: "da pra deixar mais bonito"). A continuação do site da Nilma: o vinho, a
+// letra, o botão e as formas redondas dele (um disco e uma pétala, tom sobre tom), a marca em cima e um cartão branco só com
+// o que se preenche. Na tela larga, o texto fica de um lado e o cartão do outro. O visual é sempre este: não segue o
+// claro/escuro da Área.
+import { Icone, MarcaN } from '@nads/ui';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { semNatal } from '../dados/aparencia';
+import '../telas/entrar.css';
+
+export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe }: {
+  titulo: string; /** o fim do título, em rosa */ destaque: string; apoio?: ReactNode; children: ReactNode; /** fora do cartão: o recado e o caminho de volta */ pe?: ReactNode;
+}) {
+  useLayoutEffect(semNatal, []);
+  return (
+    <div className="porta">
+      <div className="porta-fundo" aria-hidden="true"><i /><i /></div>
+      <div className="porta-palco">
+        <header className="porta-cabeca">
+          <p className="porta-marca"><span className="porta-marca-n" aria-hidden="true"><MarcaN /></span><span className="porta-marca-nome"><b>Nilma</b><small>Contabilidade</small></span></p>
+          <h1>{titulo} <span>{destaque}</span></h1>
+          {apoio && <p className="porta-apoio">{apoio}</p>}
+        </header>
+        <main className="porta-cartao">{children}</main>
+        {pe && <footer className="porta-pe">{pe}</footer>}
+      </div>
+    </div>
+  );
+}
+
+/** O campo da senha com o olho para ver o que digitou (cada tela guarda se está vendo). */
+export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova }: {
+  rotulo: string; valor: string; mudar: (v: string) => void; vendo: boolean; mudarVendo: (v: boolean) => void; /** a senha que a pessoa está criando */ nova?: boolean;
+}) {
+  return (
+    <label className="porta-campo">
+      <span>{rotulo}</span>
+      <span className="porta-senha">
+        <input type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} value={valor} onChange={e => mudar(e.target.value)} />
+        <button type="button" aria-label={vendo ? 'Esconder a senha' : 'Mostrar a senha'} aria-pressed={vendo} onClick={e => { e.preventDefault(); mudarVendo(!vendo); }}><Icone nome="olho" width={20} height={20} /></button>
+      </span>
+    </label>
+  );
+}
+
+/** A lista de empresas para abrir com um toque (a escolha depois de entrar, a senha criada, o link que não vale mais). */
+export function EmpresasDaEntrada({ empresas, abrir }: { empresas: readonly { token: string; nome: string; documento?: string; logo?: string }[]; abrir: (token: string) => void }) {
+  return (
+    <div className="porta-empresas">
+      {empresas.map(e => (
+        <button key={e.token} type="button" onClick={() => abrir(e.token)}>
+          <i>{e.logo ? <img src={e.logo} alt="" /> : <Icone nome="predio" width={20} height={20} />}</i>
+          <span><b>{e.nome}</b>{e.documento && <small>{e.documento}</small>}</span>
+          <Icone nome="chevronRight" width={18} height={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** O recado embaixo do cartão, com o cadeado (a senha é da pessoa; a Nilma nunca pede). */
+export function NotaDaEntrada({ children }: { children: ReactNode }) {
+  return <p className="porta-nota"><Icone nome="lock" width={18} height={18} /><span>{children}</span></p>;
+}

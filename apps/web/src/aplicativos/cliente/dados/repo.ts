@@ -28,6 +28,7 @@ export function porToken(escolher: (token: string) => RepoAreaCliente): RepoArea
     marcarSemMovimento: (token, comp) => escolher(token).marcarSemMovimento(token, comp),
     aceitarPolitica: (token, versao) => escolher(token).aceitarPolitica(token, versao),
     entrar: (token, email, senha) => escolher(token).entrar(token, email, senha),
+    entrarSemLink: (email, senha, continuar) => escolher('').entrarSemLink(email, senha, continuar),
     criarSenha: (token, email) => escolher(token).criarSenha(token, email),
     sair: () => escolher('').sair(),
     acompanharConta: aoMudar => escolher('').acompanharConta(aoMudar),

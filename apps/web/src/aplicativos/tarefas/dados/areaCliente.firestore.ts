@@ -11,15 +11,16 @@
 //                                   quando o cliente abriu cada guia; só o robô grava, a equipe lê. PRECISA da regra nova
 //                                   (Vitor): docs/acessorias/regra-leitura-das-guias.md.
 // O cliente nunca lê estas coleções: só o espelho por token, que o robô grava.
-import { arrayUnion, collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc as setDocBruto, updateDoc as updateDocBruto, type Query } from 'firebase/firestore';
+import { addDoc as addDocBruto, arrayUnion, collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, type Query } from 'firebase/firestore';
 import { areaCliente as ac } from '@nads/core';
 import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
-import { guardar } from '../../../comum/modoDesenvolvedor';
+import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { maisRecente, novoToken, SITUACOES_DO_CHAMADO, type ChamadoNaEquipe, type LeituraDaGuia, type LinkDaEmpresa, type ListaAoVivo, type LogoDaEmpresa, type MensagemNaEquipe, type PessoaComSenha, type RecebidoDoCliente, type RepoAreaCliente } from './areaCliente';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
+const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -144,6 +145,12 @@ export function criarAreaClienteFirestore(quem: () => string): RepoAreaCliente {
       const id = codigo + '_' + e.replace(/[^a-z0-9]+/g, '-').slice(0, 120);
       // merge: a resposta do robô na ficha (situacao, uid) fica
       await setDoc(doc(db, 'areaClientePessoas', id), { codigo, nome: nome.trim().slice(0, 80), email: e, ativo: true, criadoEm: agora, criadoPor: quem() || 'Escritório', atualizadoEm: agora }, { merge: true });
+    },
+    // a mesma caixa que a tela de entrar da Área usa (a regra deixa só criar); o robô confere o acesso e manda, até 3 por dia
+    async mandarEmailDeSenha(token, email) {
+      const pedido = ac.pedidoDeSenha(token, email);
+      if (!pedido) throw new Error('o e-mail do cadastro não parece certo');
+      await addDoc(collection(db, 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() });
     },
     async tirarPessoa(id) {
       await updateDoc(doc(db, 'areaClientePessoas', id), { ativo: false, atualizadoEm: new Date().toISOString() });

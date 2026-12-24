@@ -20,6 +20,7 @@ export function PessoasComSenha({ vm }: { vm: ReturnType<typeof usePessoasComSen
               <li key={p.id}>
                 <span className="ac-pessoa-quem"><b>{p.nome}</b><span className="fraco">{p.email}</span>{p.erro && <span className="fraco">{p.erro}</span>}</span>
                 <span className={'badge badge-' + p.tom}>{p.situacao}</span>
+                {vm.podeMexer && p.pronta && <button type="button" className="btn btn-sm" disabled={!!vm.mandando} onClick={() => vm.mandarEmail(p.id, p.email)}>{vm.mandando === p.id ? 'Mandando…' : 'Mandar e-mail de criar a senha'}</button>}
                 {vm.podeMexer && <button type="button" className="btn btn-sm btn-outline" onClick={() => vm.tirar(p.id, p.nome)}>Tirar</button>}
               </li>
             ))}

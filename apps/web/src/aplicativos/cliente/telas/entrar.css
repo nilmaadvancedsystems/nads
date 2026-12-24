@@ -1,18 +1,134 @@
-/* A tela de entrar da Área do Cliente (18/11/2026: "a area de cliente vai ter senha de acesso") */
-.cli-entrar { max-width: 420px; width: 100%; justify-self: center; align-self: center; margin: 6vh auto 0; padding: 28px 28px 22px; display: grid; justify-items: center; gap: 12px; text-align: center; }
-.cli-entrar h1 { margin: 6px 0 0; font-size: 22px; }
-.cli-entrar-empresa { margin: 0; color: var(--ink-muted); font-size: var(--fs-14); }
-.cli-entrar-form { width: 100%; display: grid; gap: 12px; text-align: left; margin-top: 6px; }
-.cli-entrar-form label { display: grid; gap: 4px; }
-.cli-entrar-form label span { font-size: var(--fs-13); color: var(--ink-muted); }
-.cli-entrar-form input { width: 100%; }
-.cli-entrar-form .btn { width: 100%; justify-content: center; margin-top: 4px; }
-/* o aviso alinhado (23/11/2026: "ta deslinhado"): o ícone no meio da primeira linha, numa caixinha verde */
-.cli-entrar-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--success-soft); font-size: var(--fs-13); line-height: 20px; color: var(--success-ink); }
-.cli-entrar-aviso > svg { flex: none; margin-top: 2px; }
-.cli-entrar-dica { margin: 4px 0 0; font-size: var(--fs-12); color: var(--ink-muted); }
+/* As telas de entrar e de criar a senha da Área do Cliente (23/12/2026; refeitas em 24/12/2026: "da pra deixar mais
+   bonito"), com a cara do site da Nilma (sites/contabilidade): o vinho, a letra, o botão em pílula e as formas redondas
+   dele, tom sobre tom (um disco e uma pétala). Sempre assim: não seguem o claro/escuro escolhido dentro da Área.
+   Estreita: a marca, o título, o cartão e o recado, um embaixo do outro. Larga (1000 px ou mais): o texto de um lado e o
+   cartão do outro, no meio da tela. */
+.porta {
+  --vinho: #7A1620; --vinho-fundo: #5C0F17; --vinho-claro: #8E2430; --carmim: #B0262D; --carmim-forte: #8E1F25;
+  --rubor: #FFC4C7; --rose: #FBF0F1; --rose-2: #F6DDDF; --linha: #EBD7D9; --tinta: #1D1C1F; --apoio: #56545C;
+  --assentar: cubic-bezier(.36, 0, .16, 1);
+  color-scheme: light; position: relative; isolation: isolate; overflow: clip; box-sizing: border-box; min-height: 100dvh;
+  display: grid; place-items: center; padding: 28px 16px calc(28px + env(safe-area-inset-bottom)); background: var(--vinho);
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, 'Noto Sans', Helvetica, Arial, sans-serif;
+  font-size: 16px; line-height: 1.5; color: var(--tinta); -webkit-font-smoothing: antialiased;
+}
+.porta *, .porta *::before, .porta *::after { box-sizing: border-box; }
+.porta :focus-visible { outline: 3px solid var(--carmim); outline-offset: 2px; }
 
-/* a página própria de criar a senha (19/11/2026) */
-.cli-pagina-senha { min-height: 100dvh; display: grid; padding: 16px; background: var(--surface-2, var(--surface)); }
-.cli-senha-empresas { width: 100%; display: grid; gap: 8px; }
-.cli-senha-empresas .btn { justify-content: flex-start; }
+/* o fundo: o vinho escurece para o pé, como na abertura do site; por cima, um disco no alto e uma pétala embaixo */
+.porta-fundo { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; background: linear-gradient(rgb(92 15 23 / 0%) 38%, rgb(92 15 23 / 88%)); }
+.porta-fundo i { position: absolute; display: block; aspect-ratio: 1; background: var(--vinho-claro); }
+.porta-fundo i:first-child { top: 0; right: 0; width: clamp(340px, 60vw, 860px); border-radius: 50%; opacity: .6; translate: 34% -44%; }
+.porta-fundo i:last-child { bottom: 0; left: 0; width: clamp(220px, 30vw, 440px); border-radius: 50% 50% 50% 18%; opacity: .5; translate: -30% 50%; }
+
+.porta-palco { display: grid; gap: 26px; justify-items: center; width: 100%; max-width: 440px; }
+
+/* a marca, o título e o apoio */
+.porta-cabeca { display: grid; gap: 12px; justify-items: center; text-align: center; color: #fff; }
+.porta-marca { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.porta-marca-n { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 12px 24px -12px rgb(24 2 6 / 80%); }
+.porta-marca-n svg { display: block; width: auto; height: 30px; }
+.porta-marca-nome { display: grid; text-align: left; line-height: 1.12; }
+.porta-marca-nome b { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: #fff; }
+.porta-marca-nome small { font-size: .6875rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--rubor); }
+.porta-cabeca h1 { margin: 0; font-size: clamp(2rem, 8.6vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; color: #fff; text-wrap: balance; }
+.porta-cabeca h1 span { display: inline-block; color: var(--rubor); }
+.porta-apoio { margin: 0; max-width: 34ch; font-size: 1.0625rem; line-height: 1.45; color: #FBE6E7; overflow-wrap: anywhere; text-wrap: balance; }
+
+/* o cartão */
+.porta-cartao { display: grid; gap: 16px; width: 100%; padding: 26px 20px 20px; border-radius: 32px; background: #fff; text-align: center;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 30%), 0 30px 60px -18px rgb(24 2 6 / 78%); }
+.porta-cartao form { display: grid; gap: 16px; }
+
+/* os campos */
+.porta .porta-campo { display: grid; gap: 8px; text-align: left; }
+.porta .porta-campo > span:first-child { padding-left: 4px; font-size: .9375rem; font-weight: 600; color: var(--tinta); }
+.porta .porta-campo input { width: 100%; height: 56px; margin: 0; padding: 0 18px; border: 1.5px solid var(--linha); border-radius: 18px; background: var(--rose); box-shadow: none;
+  font: inherit; font-size: 1.0625rem; color: var(--tinta); transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.porta .porta-campo input::placeholder { color: #6F6669; opacity: 1; }
+.porta .porta-campo input:hover { border-color: #D9BABD; }
+.porta .porta-campo input:focus { outline: none; border-color: var(--carmim); background: #fff; box-shadow: 0 0 0 4px rgb(176 38 45 / 14%); }
+.porta .porta-campo input:-webkit-autofill { -webkit-text-fill-color: var(--tinta); box-shadow: 0 0 0 40px var(--rose) inset; }
+.porta .porta-campo input:-webkit-autofill:focus { box-shadow: 0 0 0 40px #fff inset, 0 0 0 4px rgb(176 38 45 / 14%); }
+.porta-senha { position: relative; display: block; }
+.porta .porta-senha input { padding-right: 58px; }
+.porta-senha button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--apoio); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+.porta-senha button:hover { background: var(--rose-2); color: var(--carmim-forte); }
+.porta-senha button[aria-pressed=true] { background: var(--rose-2); color: var(--carmim-forte); }
+.porta .porta-continuar { display: flex; align-items: flex-start; gap: 12px; padding: 2px 4px; text-align: left; line-height: 1.35; cursor: pointer; }
+.porta .porta-continuar input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid #A9999C; border-radius: 8px; background: #fff; box-shadow: none; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.porta .porta-continuar input::before, .porta .porta-continuar input::after { content: none; }
+.porta .porta-continuar input:checked { border-color: var(--carmim); background: var(--carmim) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.2 4.2 8.8-9.2'/%3E%3C/svg%3E") center/18px no-repeat; }
+.porta-continuar > span { padding-top: 1px; font-weight: 600; }
+.porta-continuar small { display: block; font-size: .875rem; font-weight: 400; color: var(--apoio); }
+
+/* os botões e os recados */
+.porta .porta-bt { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 12px 28px; border: 0; border-radius: 999px; background: var(--carmim); color: #fff;
+  font: inherit; font-size: 1.125rem; font-weight: 700; text-decoration: none; cursor: pointer; box-shadow: 0 12px 24px -12px rgb(176 38 45 / 70%); transition: background-color .25s ease, transform .2s var(--assentar); }
+.porta .porta-bt:hover { background: var(--carmim-forte); }
+.porta .porta-bt:active { transform: scale(.98); }
+.porta .porta-bt:disabled { opacity: .7; cursor: default; }
+/* o caminho do lado: como os links da abertura do site, o risco só aparece ao passar o mouse */
+.porta .porta-liga { justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 4px 10px; border: 0; background: none;
+  font: inherit; font-weight: 600; color: var(--carmim-forte); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; cursor: pointer; transition: text-decoration-color .25s ease; }
+.porta .porta-liga:hover { text-decoration-color: currentColor; }
+.porta .porta-liga:disabled { opacity: .6; cursor: default; }
+.porta-liga.vai::after { content: ''; flex: none; width: 18px; height: 18px; background: currentColor; transition: translate .4s var(--assentar);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m13 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat; }
+.porta-liga.vai:hover::after { translate: 4px 0; }
+.porta-liga + .porta-liga { margin-top: -14px; }
+.porta-texto { margin: 0; color: var(--apoio); overflow-wrap: anywhere; text-wrap: pretty; }
+.porta-texto b { color: var(--tinta); }
+.porta-erro, .porta-aviso { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 16px; text-align: left; font-size: .9688rem; font-weight: 600; line-height: 1.4; }
+.porta-erro { background: var(--rose-2); color: var(--vinho); }
+.porta-erro::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5'/%3E%3Cpath d='M12 16.5h.01'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5'/%3E%3Cpath d='M12 16.5h.01'/%3E%3C/svg%3E") center/contain no-repeat; }
+.porta-aviso { background: #DAFBE1; color: #116329; }
+.porta-aviso svg { flex: none; margin-top: 1px; }
+.porta-empresas { display: grid; gap: 10px; }
+.porta-empresas button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 16px 10px 12px; border: 1.5px solid transparent; border-radius: 22px; background: var(--rose); font: inherit; text-align: left; color: var(--tinta); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.porta-empresas button:hover { border-color: var(--linha); background: var(--rose-2); }
+.porta-empresas i { display: grid; place-items: center; flex: none; overflow: hidden; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--carmim); }
+.porta-empresas i img { width: 100%; height: 100%; object-fit: cover; }
+.porta-empresas button > span { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.porta-empresas b { font-weight: 600; overflow-wrap: anywhere; }
+.porta-empresas small { font-size: .875rem; color: var(--apoio); }
+.porta-empresas button > svg { flex: none; color: var(--carmim-forte); transition: translate .4s var(--assentar); }
+.porta-empresas button:hover > svg { translate: 3px 0; }
+
+/* o que fica fora do cartão: o recado com o cadeado e o caminho de volta ao site */
+.porta-pe { display: grid; gap: 4px; justify-items: center; max-width: 400px; text-align: center; font-size: .9375rem; line-height: 1.45; color: #FBE6E7; }
+.porta-pe p { margin: 0; text-wrap: balance; }
+.porta-nota svg { margin-right: 8px; vertical-align: -3px; color: var(--rubor); }
+.porta-pe a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: text-decoration-color .25s ease; }
+.porta-pe a:hover { text-decoration-color: currentColor; }
+.porta-pe a svg { transition: translate .4s var(--assentar); }
+.porta-pe a:hover svg { translate: -4px 0; }
+.porta-pe :focus-visible { outline-color: #fff; }
+
+@media (min-width: 1000px) {
+  .porta { padding: 40px 48px; }
+  .porta-palco { grid-template-columns: minmax(0, 1fr) 440px; grid-template-areas: 'cabeca cartao' 'pe cartao'; column-gap: clamp(48px, 7vw, 112px); row-gap: 30px; justify-items: start; align-items: center; max-width: 1040px; }
+  .porta-cabeca { grid-area: cabeca; align-self: end; gap: 16px; justify-items: start; text-align: left; }
+  .porta-palco:not(:has(.porta-pe)) .porta-cabeca { grid-row: 1 / -1; align-self: center; }
+  .porta-marca { margin-bottom: 14px; }
+  .porta-cabeca h1 { font-size: clamp(2.75rem, 4.4vw, 4rem); line-height: 1.04; text-wrap: wrap; }
+  .porta-cabeca h1 span { display: block; }
+  .porta-apoio { font-size: 1.1875rem; text-wrap: pretty; }
+  .porta-cartao { grid-area: cartao; padding: 34px 32px 26px; }
+  .porta-pe { grid-area: pe; align-self: start; justify-items: start; text-align: left; }
+  .porta-pe p { text-wrap: pretty; }
+  .porta-nota { display: flex; align-items: flex-start; gap: 10px; }
+  .porta-nota svg { flex: none; margin: 2px 0 0; vertical-align: baseline; }
+  .porta-fundo i:first-child { translate: 22% -38%; }
+}
+
+/* a chegada: o cartão assenta e as formas abrem (sem esconder nada: se a animação não rodar, a tela já está inteira) */
+@media (prefers-reduced-motion: no-preference) {
+  .porta-cartao { animation: porta-sobe .6s var(--assentar) backwards !important; }
+  .porta-fundo i { animation: porta-forma .9s var(--assentar) backwards !important; }
+}
+@keyframes porta-sobe { from { transform: translateY(22px); } }
+@keyframes porta-forma { from { scale: .9; opacity: 0; } }

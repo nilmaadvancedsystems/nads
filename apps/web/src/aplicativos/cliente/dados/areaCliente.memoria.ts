@@ -9,7 +9,7 @@
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
 import { areaCliente as ac, formatos, mandei } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
-import { AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
+import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
 import { documentoFormatado, estadoDoEspelho } from './espelho';
 
 export const TOKEN_DE_EXEMPLO = 'exemplo';
@@ -404,6 +404,10 @@ function pdfDeExemplo(linhas: string[]): Blob {
 
 /** O repositório de exemplo: guarda tudo na memória da página (recarregou, volta ao começo), um estado por token. */
 export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()): RepoAreaCliente {
+  // quem "entrou" no exemplo (a entrada sem o link, 23/12/2026) e quem quer saber
+  let conta: ContaDoCliente | null = null;
+  const daConta = new Set<(c: ContaDoCliente | null) => void>();
+  const mudarConta = (c: ContaDoCliente | null) => { conta = c; daConta.forEach(f => f(c)); };
   const fabricas: Record<string, (hoje: Date) => EstadoDaArea> = {
     [TOKEN_DE_EXEMPLO]: areaDeExemplo,
     [TOKEN_COMO_NO_BANCO]: h => areaComoNoBanco(h),
@@ -465,10 +469,17 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     },
     // a senha (no exemplo, nunca pede) (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa")
     async entrar() { await new Promise(r => setTimeout(r, 300)); throw new Error('Na versão de exemplo ninguém entra: é só para ver a tela.'); },
+    // a entrada sem o link no exemplo: qualquer e-mail com a senha "exemplo" abre as duas empresas de mentira (23/12/2026)
+    async entrarSemLink(email, senha) {
+      await new Promise(r => setTimeout(r, 300));
+      if (senha !== 'exemplo') throw new Error('E-mail ou senha não conferem.');
+      const empresas = [{ token: TOKEN_DE_EXEMPLO, nome: 'PERSONALY COMPANY LTDA' }, { token: TOKEN_COMO_NO_BANCO, nome: 'PERSONALY FILIAL LTDA' }];
+      mudarConta({ email: email.trim().toLowerCase(), empresas });
+      return empresas;
+    },
     async criarSenha() { await new Promise(r => setTimeout(r, 300)); },
-    async sair() { /* nada a sair */ },
-    // na versão de exemplo ninguém entra com senha
-    acompanharConta(aoMudar) { aoMudar(null); return () => undefined; },
+    async sair() { mudarConta(null); },
+    acompanharConta(aoMudar) { daConta.add(aoMudar); aoMudar(conta); return () => { daConta.delete(aoMudar); }; },
     // a página de criar a senha no exemplo (o código 'exemplo' vale) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?")
     async conferirCodigoDaSenha(codigo) { await new Promise(r => setTimeout(r, 300)); if (codigo !== 'exemplo') throw new Error('Este link já foi usado ou venceu. Peça outro na tela de entrar.'); return 'maria@exemplo.com.br'; },
     async gravarSenha() { await new Promise(r => setTimeout(r, 300)); return [{ token: TOKEN_DE_EXEMPLO, nome: 'PERSONALY COMPANY LTDA' }]; },

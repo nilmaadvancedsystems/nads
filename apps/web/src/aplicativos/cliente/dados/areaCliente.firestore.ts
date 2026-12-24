@@ -11,7 +11,7 @@
 // resumo); os códigos e quem criou ficam fora da tela. A leitura campo a campo e os pedidos estão em espelho.ts.
 import { getApps, initializeApp } from 'firebase/app';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot, query, serverTimestamp, where, type DocumentSnapshot, type Firestore, type FirestoreError } from 'firebase/firestore';
-import { confirmPasswordReset, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, verifyPasswordResetCode, type Auth } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, confirmPasswordReset, getAuth, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, verifyPasswordResetCode, type Auth } from 'firebase/auth';
 import { areaCliente as ac, demo, type mandei } from '@nads/core';
 import { MENSAGEM_BLOQUEADO, recusarNoModoDev } from '../../../comum/travaDoModoDev';
 import { AREA_VAZIA, type AvisoDoEscritorio, type CertificadoDigital, type EstadoDaArea, type FichaDaEmpresa, type RepoAreaCliente } from './areaCliente';
@@ -78,6 +78,12 @@ function erroDoLogin(e: unknown): string {
   return 'Não deu certo agora' + (c ? ' (' + c.replace('auth/', '') + ')' : '') + '. Tente de novo; se continuar, avise o escritório.';
 }
 
+/** O erro da entrada sem o link: a mesma frase para e-mail torto, errado ou que não existe (ninguém descobre quem é cliente). */
+export function erroDaPorta(e: unknown): string {
+  const c = String((e as { code?: string } | null)?.code ?? '');
+  return /^auth\/(invalid-email|invalid-credential|wrong-password|user-not-found|user-disabled|invalid-login-credentials)$/.test(c) ? 'E-mail ou senha não conferem.' : erroDoLogin(e);
+}
+
 /** O erro do link de criar a senha (o código do e-mail) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?") */
 function erroDoCodigo(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code ?? '');
@@ -137,11 +143,13 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     const a = (claims as { a?: unknown }).a;
     const tokens = Array.isArray(a) ? a.filter((t): t is string => typeof t === 'string' && ehTokenDoLink(t)) : [];
     const b = abrir();
-    return Promise.all(tokens.map(async token => {
+    const lista = await Promise.all(tokens.map(async token => {
       const s = await getDoc(doc(b, 'areasCliente', token)).catch(() => null);
+      if (s && !s.exists()) return null; // o link foi trocado ou apagado: não entra na lista
       const nome = s?.exists() ? s.get('nome') : '';
       return { token, nome: typeof nome === 'string' && nome.trim() ? nome.trim() : 'Sua empresa' };
     }));
+    return lista.filter(e => e !== null);
   };
 
   // o que o cliente mandou nesta página e o robô ainda não devolveu pelo espelho (por token)
@@ -303,6 +311,23 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         await signOut(auth).catch(() => undefined);
         throw new Error('Este e-mail não tem acesso a esta empresa. Peça ao escritório para incluir você.');
       }
+    },
+    // a entrada sem o link (23/12/2026; o dono: "a pessoa que ja for cliente logue por ela e acesse por esse site"): as empresas
+    // vêm do login. Conta da equipe e cliente sem empresa recebem a mesma frase e saem na hora
+    async entrarSemLink(email, senha, continuar) {
+      const auth = loginDoCliente();
+      let claims: Record<string, unknown>;
+      try {
+        await setPersistence(auth, continuar ? browserLocalPersistence : browserSessionPersistence);
+        const c = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
+        claims = (await c.user.getIdTokenResult(true)).claims;
+      } catch (e) { throw new Error(erroDaPorta(e), { cause: e }); }
+      const empresas = claims.cliente === true ? await empresasDoLogin(claims) : [];
+      if (!empresas.length) {
+        await signOut(auth).catch(() => undefined);
+        throw new Error('Este e-mail ainda não abre nenhuma empresa. Fale com o escritório.');
+      }
+      return empresas;
     },
     async criarSenha(token, email) {
       const e = email.trim().toLowerCase();
@@ -592,6 +617,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     avaliarChamado: (token, id, nota, comentario) => de(token).avaliarChamado(tk(token), id, nota, comentario),
     // a senha vale só no banco (a empresa de teste nunca pede)
     entrar: (token, email, senha) => doBanco.entrar(token, email, senha),
+    entrarSemLink: (email, senha, continuar) => doBanco.entrarSemLink(email, senha, continuar),
     criarSenha: (token, email) => doBanco.criarSenha(token, email),
     sair: () => doBanco.sair(),
     acompanharConta: aoMudar => doBanco.acompanharConta(aoMudar),
