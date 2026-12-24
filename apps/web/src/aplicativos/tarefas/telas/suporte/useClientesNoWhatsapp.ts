@@ -8,6 +8,7 @@ import { useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
+import { consultoriaMarcada } from '../../../robos/dados/consultoria';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
@@ -29,7 +30,7 @@ const LINK_VALE_MS = 25 * 60 * 1000;
 /** o evento que abre a janela do WhatsApp na conversa (19/12/2026: mora em comum/abrirWhatsapp, para o resto do nads usar) */
 export { ABRIR_A_CONVERSA } from '../../../../comum/abrirWhatsapp';
 export const REACOES =['👍', '❤️', '😂', '😮', '😢', '🙏'];
-export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | 'sem-resposta' | 'sem-aceite' | `setor:${string}` | `lista:${string}`;
+export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | 'sem-resposta' | 'sem-aceite' | 'consultorias' | `setor:${string}` | `lista:${string}`;
 /** uma lista de conversas da pessoa (o "+" dos filtros) */
 export interface ListaDeConversas { id: string; nome: string; conversas: string[] }
 /** as cores do balão das minhas mensagens (a cor fica no CSS, .balao-<id>) */
@@ -450,8 +451,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   });
   /** fora das arquivadas, ou arquivada mas esperando esta pessoa: a lista e os contadores usam a mesma conta (19/12/2026) */
   const visivel = (c: robos.ConversaNaTela) => !arquivadas.includes(c.id) || meEsperam.has(c.id);
+  /** o atendimento aberto de uma consultoria que o cliente confirmou por escrito com a Sona (23/12/2026, novidade consultoria-pelo-chat) */
+  const comConsultoriaMarcada = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && consultoriaMarcada(c.atendimento.pedido);
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : visivel(c)
-    && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'sem-resposta' ? semResposta(c) : filtro === 'sem-aceite' ? deTodos && robos.semAceite(c.atendimento) : filtro.startsWith('setor:') ? deTodos && doSetor(c, filtro.slice(6)) : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
+    && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'sem-resposta' ? semResposta(c) : filtro === 'sem-aceite' ? deTodos && robos.semAceite(c.atendimento) : filtro === 'consultorias' ? comConsultoriaMarcada(c) : filtro.startsWith('setor:') ? deTodos && doSetor(c, filtro.slice(6)) : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
   // o link da foto vale 25 min (18/12/2026): vencido, a tela o trata como não buscado, e a conversa e o visor pedem outro
   const arq = (id: string): ArquivoBuscado | undefined => {
     const a = arquivos[id];
@@ -479,6 +482,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     filtro, setFiltro, quantasNaoLidas: todas.filter(c => visivel(c) && naoVista(c)).length, quantosAtendimentos: todas.filter(meuAtendimento).length,
     /** os contadores dos filtros de espera (19/12/2026); por setor e sem aceite, só para quem vê tudo */
     deTodos, quantosSemResposta: todas.filter(c => visivel(c) && semResposta(c)).length, quantosSemAceite: todas.filter(c => visivel(c) && robos.semAceite(c.atendimento)).length,
+    quantasConsultorias: todas.filter(c => visivel(c) && comConsultoriaMarcada(c)).length,
     quantosDoSetor: (setor: string) => todas.filter(c => visivel(c) && doSetor(c, setor)).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** para quem encaminhar (19/12/2026): todas as conversas, sem o filtro da lista (com as arquivadas) */

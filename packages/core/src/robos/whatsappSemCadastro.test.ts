@@ -65,16 +65,29 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
 
   it('sem nome que o robô conheça, fica com a equipe e ele não insiste', () => {
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
+    // 23/12/2026 (as personas): o "já chamei a equipe" sem protocolo deixava o cliente sem saída; agora o atendimento abre
     expect(passoSemCadastro(perguntou, 'não sei explicar direito', AGORA + 1, EQUIPE)).toEqual({
-      responder: 'Já chamei a equipe, que está vindo falar com você.', alvo: null, guardar: { avisoEm: AGORA + 1, semCadastro: 'passou', assunto: '', quem: '', disse: 'não sei explicar direito' },
+      responder: 'Já chamei a equipe, que está vindo falar com você.', alvo: { uids: [], setor: 'contabil', nome: '' }, guardar: { avisoEm: AGORA + 1, semCadastro: 'passou', assunto: '', setor: 'contabil', quem: '', disse: 'não sei explicar direito' },
     });
+    // com poucas palavras, ela pede uma vez para contar de novo; na segunda, abre com o que ele escreveu
+    const pediu = passoSemCadastro(perguntou, 'isso', AGORA + 1, EQUIPE)!;
+    expect(pediu).toMatchObject({ depois: 'Pode me contar com outras palavras o que você precisa?', alvo: null, guardar: { semCadastro: 'perguntou', naoEntendi: true } });
+    expect(passoSemCadastro(pediu.guardar, 'aquilo lá', AGORA + 9000, EQUIPE)).toMatchObject({ alvo: { uids: [], setor: 'contabil' }, guardar: { semCadastro: 'passou', disse: 'isso\naquilo lá' } });
+    // o número da opção vale como o toque
+    expect(passoSemCadastro(perguntou, '3', AGORA + 1, EQUIPE)?.guardar).toMatchObject({ setor: 'dp' });
+    expect(passoSemCadastro(perguntou, 'opção 3', AGORA + 1, EQUIPE)?.guardar).toMatchObject({ setor: 'dp' });
     // quem saiu da equipe não conta
     expect(passoSemCadastro(perguntou, 'com o Pedro', AGORA + 1, EQUIPE)?.alvo).toBeNull();
   });
 
   it('depois de passar, silêncio por um dia; no dia seguinte a pergunta volta', () => {
     const passou = { avisoEm: AGORA, semCadastro: 'passou' as const };
-    expect(passoSemCadastro(passou, 'alguém?', AGORA + 3600000, EQUIPE)).toBeNull();
+    // quem espera e pergunta se tem alguém ouve que ela está ali (23/12/2026), no máximo a cada 2 minutos
+    const aqui = passoSemCadastro(passou, 'alguém?', AGORA + 3600000, EQUIPE)!;
+    expect(aqui).toMatchObject({ alvo: null, guardar: { semCadastro: 'passou', avisoEm: AGORA, aquiEm: AGORA + 3600000 } });
+    expect(passoSemCadastro({ ...passou, ...aqui.guardar }, 'alguém?', AGORA + 3600000 + 30000, EQUIPE)).toBeNull();
+    expect(passoSemCadastro(passou, 'segue o comprovante', AGORA + 3600000, EQUIPE)).toBeNull();
+    for (const t of ['bom dia, alguém já pode me atender?', 'oi, receberam os documentos que mandei ontem?', '?', 'e agora?', 'alguma novidade', 'MINHA FILHA A FABIANA NAO VEM']) expect([t, passoSemCadastro(passou, t, AGORA + 3600000, EQUIPE)?.guardar.aquiEm]).toEqual([t, AGORA + 3600000]);
     expect(passoSemCadastro(passou, 'queria falar com o Vitor', AGORA + 3600000, EQUIPE)).toMatchObject({ alvo: null, guardar: { semCadastro: 'passou', avisos: 1 } });
     expect(passoSemCadastro(passou, 'oi', AGORA + PERGUNTA_VALE_MS + 1, EQUIPE)?.guardar.semCadastro).toBe('cumprimentou');
     // a pergunta sem resposta também vence: a mensagem do dia seguinte não é tratada como resposta
@@ -124,9 +137,14 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   it('espera a resposta ao "tudo bem?" e só então manda a enquete (23/12/2026)', () => {
     const diz = (t: string) => passoSemCadastro(CUMPRIMENTOU, t, AGORA + 30000, EQUIPE);
     for (const [t, r] of [['Tudo bem, e você?', 'Tudo ótimo por aqui, obrigada por perguntar. 😊'], ['e vc?', 'Tudo ótimo por aqui, obrigada por perguntar. 😊'], ['tudo sim', 'Que bom. 😊'], ['Sim', 'Que bom. 😊'],
-      ['graças a Deus', 'Que bom. 😊'], ['👍', 'Que bom. 😊'], ['ok', 'Que bom. 😊'], ['Oi', 'Que bom falar com você. 😊'], ['bom dia', 'Que bom falar com você. 😊'], ['queria uma informação', 'Claro! 😊']] as const)
+      ['graças a Deus', 'Que bom. 😊'], ['👍', 'Que bom. 😊'], ['ok', 'Que bom. 😊'], ['Oi', 'Que bom falar com você. 😊'], ['bom dia', 'Que bom falar com você. 😊']] as const)
       expect([t, diz(t)]).toEqual([t, { responder: r, enquete: { ...ENQUETE_DO_ASSUNTO, pergunta: expect.any(String) }, alvo: null, guardar: { avisoEm: AGORA + 30000, semCadastro: 'perguntou', assunto: '' } }]);
     expect(diz('mais ou menos')).toMatchObject({ responder: expect.stringMatching(/^Poxa/), enquete: { tipo: 'assunto' } });
+    // o pedido que ela não reconhece segue para quem atender (23/12/2026); o desabafo não leva "claro" nem carinha
+    expect(diz('queria uma informação')).toMatchObject({ responder: 'Claro! 😊', enquete: { tipo: 'assunto' }, guardar: { semCadastro: 'perguntou', disse: 'queria uma informação' } });
+    expect(diz('hoje o dia tá puxado demais')).toMatchObject({ responder: 'Entendi', enquete: { tipo: 'assunto' } });
+    expect(diz('na luta')).toMatchObject({ responder: expect.stringMatching(/^Poxa/) });
+    expect(diz('você é um robô?')).toMatchObject({ responder: 'Sou a assistente virtual do escritório 😊', enquete: { tipo: 'assunto' }, guardar: { semCadastro: 'perguntou' } });
     // quem já diz o que quer, com quem, ou reclama, segue sem a enquete dos assuntos
     expect(diz('tudo bem, preciso de uma guia')).toMatchObject({ responder: 'Claro! 😊', escolher: 'fiscal' });
     expect(diz('quero falar com a Bia')?.alvo?.uids).toEqual(['bia']);
@@ -164,7 +182,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   it('o toque na enquete leva ao setor do assunto, sem o cliente ler o setor; "Outro assunto" pede para contar', () => {
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
     const setores = ENQUETE_DO_ASSUNTO.opcoes.map(o => passoSemCadastro(perguntou, o.digita, AGORA + 1, EQUIPE)?.escolher);
-    expect(setores).toEqual(['fiscal', 'fiscal', 'dp', 'contabil', 'contabil', 'contabil', undefined]);
+    expect(setores).toEqual(['fiscal', 'fiscal', 'dp', 'contabil', 'contabil', 'fiscal', undefined]);
     // as opções do Vitor (23/12/2026)
     expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo)).toEqual(['Guias e impostos', 'Notas fiscais', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa', 'Outro assunto']);
     // a enquete de antes, que já está na conversa do cliente, continua valendo
@@ -261,5 +279,54 @@ describe('com quem ele prefere falar (23/12/2026, "vai mandar outra enquete ... 
   it('o protocolo sai separado e sem o setor', () => {
     expect(mensagemDoProtocolo('2026-000001', true)).toBe('Se perguntarem o número do seu atendimento, é *2026-000001*.');
     expect(mensagemDoProtocolo('2026-000001', false)).toBe('Se perguntarem o número do seu atendimento, continua sendo *2026-000001*.');
+  });
+  it('a mãozinha de oi sozinha é um cumprimento; o joinha e o obrigado em emoji seguem calados (23/12/2026, as personas)', () => {
+    for (const t of ['👋', '👋🏽', '🙋‍♀️']) expect([t, passoSemCadastro(null, t, AGORA, EQUIPE)?.guardar.semCadastro]).toEqual([t, 'cumprimentou']);
+    for (const t of ['👍', '🙏', '😂']) expect([t, passoSemCadastro(null, t, AGORA, EQUIPE)]).toEqual([t, null]);
+  });
+  it('reforma, honorários e proposta vão direto para a Dona, com o assunto no resumo, mesmo com "simples" ou "MEI" na frase (23/12/2026, as personas)', () => {
+    const COM_DONA = [...EQUIPE, { uid: 'nil', nome: 'Nilma', departamento: 'fiscal', nivel: 'dono', roles: ['staff'], sexo: 'feminino' }];
+    const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
+    for (const [t, assunto] of [['o que muda no simples com a reforma tributária?', 'Quer falar de reforma tributária'], ['quanto vocês cobram de mensalidade para um MEI?', 'Quer falar de honorários e proposta do escritório'],
+      ['queria mudar de regime, vale a pena?', 'Quer falar de planejamento e regime tributário']] as const) {
+      const p = passoSemCadastro(perguntou, t, AGORA + 60000, COM_DONA, { afunila: true });
+      expect([t, p?.alvo?.nome, p?.guardar.semCadastro, p?.enquete, p && pedidoDeQuemNaoTemCadastro(p.guardar)]).toEqual([t, 'Nilma', 'passou', undefined, assunto]);
+    }
+    // na primeira mensagem ela cumprimenta e já chama, sem cair na enquete das guias
+    const primeira = passoSemCadastro(null, 'boa tarde, queria uma proposta para a contabilidade da minha loja', AGORA, COM_DONA, { afunila: true });
+    expect([primeira?.responder, /\*Nilma\*/.test(primeira?.depois || ''), primeira?.alvo?.nome, primeira?.enquete]).toEqual([SAUDACAO, true, 'Nilma', undefined]);
+    // a guia continua no fluxo das guias
+    expect(passoSemCadastro(perguntou, 'preciso da guia do simples', AGORA + 60000, COM_DONA, { afunila: true })?.guardar.assunto).toBe('Guias e impostos');
+  });
+  it('corrigiu o período com o protocolo aberto: ela anota e o resumo de quem atende muda (23/12/2026, as personas)', () => {
+    let g: Parameters<typeof passoSemCadastro>[0] = { avisoEm: AGORA, semCadastro: 'perguntou' };
+    const fala = (t: string, mais = {}) => { const p = passoSemCadastro(g, t, AGORA + 60000, EQUIPE, { afunila: true, ...mais }); if (p) g = { ...g, ...p.guardar }; return p; };
+    fala('Balancete, balanço e DRE', { voto: 'Balancete, balanço e DRE' });
+    fala('Fornecedor me pediu', { votoDoDetalhe: 'finalidade' });
+    fala('de janeiro de 2024 a junho de 2026');
+    fala('sim');
+    const fim = fala('Vitor', { votoDaPessoa: 'Vitor' });
+    expect([fim?.alvo?.nome, g?.semCadastro, pedidoDeQuemNaoTemCadastro(g!)]).toEqual(['Vitor', 'passou', 'Um fornecedor pediu o balancete, o balanço e a DRE de 01/2024 a 06/2026']);
+    const antes = pedidoDeQuemNaoTemCadastro(g!);
+    const corrigiu = fala('Na verdade preciso até 11/2026, pode corrigir?');
+    expect([corrigiu?.alvo, corrigiu?.corrigiu, /11\/2026/.test(corrigiu?.responder || ''), pedidoDeQuemNaoTemCadastro(g!)]).toEqual([null, { de: antes }, true, 'Um fornecedor pediu o balancete, o balanço e a DRE de 01/2024 a 11/2026']);
+    // depois que alguém da equipe respondeu, a correção é com a pessoa
+    expect(passoSemCadastro({ ...g!, pessoa: { em: AGORA + 90000 } } as typeof g, 'na verdade é até 10/2026', AGORA + 120000, EQUIPE, { afunila: true })).toBeNull();
+  });
+  it('a primeira mensagem sempre cumprimenta, mesmo quando ela já resolve o assunto (23/12/2026, a saudação tinha sumido)', () => {
+    const COM_DONA = [...EQUIPE, { uid: 'nil', nome: 'Nilma', departamento: 'fiscal', nivel: 'dono', roles: ['staff'], sexo: 'feminino' }];
+    for (const t of ['preciso da guia do simples', 'bom dia, preciso da guia do icms', 'esqueci de pagar o das', 'quero marcar uma consultoria', 'quero uma proposta']) {
+      const p = passoSemCadastro(null, t, AGORA, COM_DONA, { afunila: true });
+      expect([t, p?.responder]).toEqual([t, SAUDACAO]);
+    }
+    // no meio da conversa ela não cumprimenta de novo
+    expect(passoSemCadastro({ avisoEm: AGORA, semCadastro: 'perguntou' }, 'preciso da guia do simples', AGORA + 60000, COM_DONA, { afunila: true })?.responder).not.toBe(SAUDACAO);
+  });
+  it('a pergunta "para quem eu peço" continua mesmo quando só um do setor abre a Sona (23/12/2026)', () => {
+    const contabil = [...EQUIPE, { uid: 'cla', nome: 'Clara', departamento: 'contabil', roles: ['staff'] }];
+    const abrem = contabil.filter(p => p.uid !== 'cla');
+    expect(enqueteDaPessoa(abrem, 'contabil', 0, false, contabil)?.opcoes.map(o => o.rotulo)).toEqual(['Vitor', 'Sem preferência']);
+    // setor de uma pessoa só: não há o que perguntar
+    expect(enqueteDaPessoa(abrem, 'dp', 0, false, contabil)).toBeNull();
   });
 });

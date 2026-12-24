@@ -9,6 +9,7 @@ import { robos } from '@nads/core';
 import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { useState } from 'react';
+import { consultoriaMarcada } from '../../../robos/dados/consultoria';
 import { Caixa } from './AnexosDoZap';
 import { BotaoDoZap } from './BasicosDoZap';
 import { IconeDoZap } from './IconeDoZap';
@@ -19,15 +20,19 @@ type Aberta = NonNullable<VmDosClientes['aberta']>;
 export const podeIa = (c: Pick<Aberta, 'grupo' | 'nova' | 'registrada'>): boolean => !c.grupo && !c.nova && !!c.registrada;
 export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver' | 'redirecionar';
 
+/** A consultoria que o cliente confirmou por escrito com a Sona (23/12/2026, novidade consultoria-pelo-chat): só leitura do resumo. */
+const EtiquetaDaConsultoria = () => <>{' '}<span className="badge badge-neutral">Consultoria marcada</span></>;
+
 /** A faixa embaixo do topo da conversa: "Contábil · Felipe", o protocolo e, se o pedido é desta pessoa, o Aceitar. */
 export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosClientes; abrir: (j: JanelaDoAtendimento) => void }) {
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   const a = c.atendimento;
   if (!a) return null;
   const situacao = a.paraMim ? 'esperando você aceitar' : a.aceitoPor ? 'aceito por ' + robos.nomeCurto(a.aceitoPor) : a.quem.length === 1 ? 'esperando ' + robos.nomeCurto(a.quem[0]) + ' aceitar' : 'esperando alguém do ' + a.nomeDoSetor + ' aceitar';
   return (
     <div className={'zap-protocolo' + (a.paraMim ? ' pedindo' : '')} role="status">
       <span className="zap-protocolo-selo">{a.nome}</span>
-      <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}</b><small>{situacao} · desde {a.desde}</small></span>
+      <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}{comConsultoria && consultoriaMarcada(a.pedido) && <EtiquetaDaConsultoria />}</b><small>{situacao} · desde {a.desde}</small></span>
       {a.paraMim && <button type="button" className="zap-protocolo-aceitar" disabled={vm.aceitando(c.id)} onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
       {/* 21/12/2026, o dono: "coloca o botão de passar pra IA mais facilmente aqui" (o mesmo do menu ⋮, para o contato registrado) */}
       {podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
@@ -40,9 +45,10 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
 
 /** O que o cliente quer, um item por linha (21/12/2026): no aviso do pedido e no alto da conversa até alguém assumir. */
 function ResumoDoPedido({ itens, disse }: { itens: readonly string[]; disse: string }) {
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   return (
     <div className="zap-resumo-pedido">
-      <b>O que o cliente quer</b>
+      <b>O que o cliente quer{comConsultoria && consultoriaMarcada(itens) && <EtiquetaDaConsultoria />}</b>
       {itens.length === 1 ? <p>{itens[0]}</p> : <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>}
       {/* 21/12/2026 ("mais específico"): as palavras dele, só o que a lista ainda não diz (23/12/2026, "deixa mais direto") */}
       {disse && <p className="zap-resumo-disse">Escreveu “{disse}”</p>}

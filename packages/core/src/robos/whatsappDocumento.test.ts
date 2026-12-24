@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errosDaFrase } from './whatsappJeitoDaSona';
-import { AFUNILA_PARA_TODOS, documentosDitos, FRASES_DO_DETALHE, resumoDoDetalhe } from './whatsappDocumento';
+import { AFUNILA_PARA_TODOS, correcaoDoPedido, documentosDitos, FRASES_DO_DETALHE, resumoDoDetalhe } from './whatsappDocumento';
 import type { TipoDaEnquete } from './whatsappEnquete';
 import { FRASES_DO_AGRADECIMENTO, type GuardadoSemCadastro, passoSemCadastro, PERGUNTA_VALE_MS, PERGUNTAS_DA_PESSOA, pedidoDeQuemNaoTemCadastro, type PassoSemCadastro, FRASES_DO_ENGANO, PERGUNTAS_DE_VOLTA } from './whatsappSemCadastro';
 
@@ -116,7 +116,7 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
   });
 
   const ateConfirmar = () => { const c = conversa(); c.assunto(); c.toca('finalidade', AUDITORIA); c.diz('2025'); return c; };
-  it.each(['sim', 'Sim!', 'siim', 'isso', 'Isso aí', 'é', 'É isso mesmo', 'tá certinho', 'está certo', 'correto', 'ok', 'uhum', 'aham', 'pode ser', 'certo, obrigada', 'perfeito', 'beleza', 'com certeza', '👍', 'sim, 2025', 'isso, da auditoria', 'obrigado', 'Sim, é isso mesmo'])('confirma escrevendo: %s', t => {
+  it.each(['sim', 'Sim!', 'siim', 'isso', 'Isso aí', 'é', 'É isso mesmo', 'tá certinho', 'está certo', 'correto', 'uhum', 'aham', 'pode ser', 'certo, obrigada', 'perfeito', 'beleza', 'com certeza', '👍', 'sim, 2025', 'isso, da auditoria', 'Sim, é isso mesmo', 'exato', 'ss iso msm', 'issu', 'iso', 'ok, isso mesmo', 'obrigado, é isso'])('confirma escrevendo: %s', t => {
     expect(ateConfirmar().diz(t)).toMatchObject({ escolher: 'contabil', guardar: { detalhe: { etapa: 'feito', periodo: 'de 01/2025 a 12/2025' }, disse: '2025' } });
   });
   it.each(['não', 'nao', 'Não, quero corrigir', 'tá errado', 'errado', 'não é isso', 'não está certo'])('nega escrevendo: %s', t => {
@@ -161,7 +161,8 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     for (const t of ['ok', '😊', 'oi']) expect([t, c.diz(t)]).toEqual([t, null]);
     expect(c.toca('finalidade', AUDITORIA, PERGUNTA_VALE_MS + 1)?.depois).toContain('período');
     const d = conversa(); d.assunto();
-    expect(d.diz('bom dia', 10 * 60000)?.guardar.semCadastro).toBe('perguntou');
+    // recomeça: com a enquete de novo ('perguntou') ou, desde a saudação que espera a resposta, só com o cumprimento ('cumprimentou')
+    expect(d.diz('bom dia', 10 * 60000)?.guardar.semCadastro).toMatch(/^(perguntou|cumprimentou)$/);
   });
   it('as frases: vírgula e ponto, sem dois-pontos, aspas, exclamação nem setor, e cada sorteio dá uma', () => {
     for (const f of [...Object.values(FRASES_DO_DETALHE).flat(), ...FRASES_DO_AGRADECIMENTO, ...PERGUNTAS_DA_PESSOA]) expect(f).not.toMatch(/[:!"“”'()]|setor|cadastro|obrigado\b|j[aá] avisei/i);
@@ -171,5 +172,169 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
       expect(tudo.join(' ')).not.toMatch(/[{}]|undefined/);
     }
     expect(documentosDitos('carta de balanço')).toEqual([]);
+  });
+
+  // ---------- as 50 personas de teste (23/12/2026) ----------
+  const FORNECEDOR = 'Fornecedor me pediu';
+  const ateOPeriodo = (finalidade = FORNECEDOR) => { const c = conversa(); c.assunto(); c.toca('finalidade', finalidade); return c; };
+  const uma = (frases: readonly string[], trocas: Record<string, string> = {}) => frases.map(f => f.replace(/\{(\w+)\}/g, (_, k: string) => trocas[k] ?? ''));
+
+  it('06 Thiago: o período com erro de digitação é lido inteiro, e a correção que vem com o "não" vale', () => {
+    const c = ateOPeriodo();
+    expect(c.diz('de janero a junio')?.depois).toContain('de 01/2026 a 06/2026 para o fornecedor');
+    expect(c.diz('nao, e de julio a desenbro de 2026')?.depois).toContain('de 07/2026 a 12/2026');
+    expect(c.diz('semestre pasado')?.depois).toContain('de 01/2026 a 06/2026');
+    expect(c.diz('ss iso msm')).toMatchObject({ escolher: 'contabil', guardar: { detalhe: { etapa: 'feito', periodo: 'de 01/2026 a 06/2026' } } });
+    expect(ateOPeriodo().diz('primero semestre de 2026')?.depois).toContain('de 01/2026 a 06/2026');
+    // tudo na primeira mensagem, com o fornecedor escrito errado
+    expect(conversa().diz('bom dia qero o balançete do semestre pasado pro fornesedor')?.depois).toBe('Então você quer o balancete de 01/2026 a 06/2026 para o fornecedor, é isso?');
+    // só uma ponta lida: pergunta de novo, não confirma um mês só
+    expect(ateOPeriodo().diz('de janeiro a xunho')).toMatchObject({ responder: 'Desculpa, não peguei o período direitinho.', guardar: { semCadastro: 'detalhando', detalhe: { etapa: 'periodo', tentou: true } } });
+  });
+  it('36 Alberto: "até ontem", "1º tri de 26", o exercício anterior; "desde que abriu" ela pergunta de novo', () => {
+    const c = ateOPeriodo(AUDITORIA);
+    expect(c.diz('de janeiro até ontem')?.depois).toContain('de 01/2026 a 12/2026 para a auditoria');
+    expect(c.diz('1º tri de 26')?.depois).toContain('de 01/2026 a 03/2026');
+    c.diz('sim');
+    // já na escolha da pessoa, a troca do período volta para a confirmação em vez de chamar a equipe
+    expect(c.diz('espera, na verdade é o exercício anterior')).toMatchObject({ depois: expect.stringContaining('de 01/2025 a 12/2025'), guardar: { semCadastro: 'detalhando', detalhe: { etapa: 'confirma' } } });
+    c.diz('isso');
+    expect(c.diz('espera, errei o período')).toMatchObject({ responder: 'Sem problema, me conta o que eu preciso corrigir?', guardar: { semCadastro: 'detalhando', detalhe: { etapa: 'corrige' } } });
+    const d = conversa();
+    expect(d.diz('Bom dia, a auditoria está cobrando o balancete desde que a empresa abriu')).toMatchObject({ depois: 'De qual período você quer o balancete?', guardar: { detalhe: { etapa: 'periodo', finalidade: 'a auditoria' } } });
+    expect(d.diz('desde que abriu')).toMatchObject({ responder: 'Desculpa, não peguei o período direitinho.', guardar: { detalhe: { etapa: 'periodo' } } });
+    // na segunda sem ler, a pessoa da equipe confirma o período (e ela diz isso, em vez de "anotei assim mesmo")
+    const fim = d.diz('desde a abertura')!;
+    expect(FRASES_DO_DETALHE.semPeriodo).toContain(fim.responder);
+    expect([fim.escolher, resumoDoDetalhe(fim.guardar.detalhe)]).toEqual(['contabil', 'A auditoria está cobrando o balancete, falta combinar o período']);
+  });
+  it('36 Alberto: a correção depois da confirmação muda só o fim do que estava anotado', () => {
+    const c = ateOPeriodo(AUDITORIA); c.diz('últimos 18 meses');
+    expect(c.diz('não, melhor 2024 e 2025')?.depois).toContain('de 01/2024 a 12/2025');
+    c.diz('sim');
+    // antes de escolher a pessoa
+    expect(c.diz('Na verdade preciso até 11/2026, pode corrigir?')?.depois).toContain('de 01/2024 a 11/2026 para a auditoria');
+    // com o protocolo já aberto: o detalhe corrigido e a resposta, para quem chama trocar o resumo
+    const d = { etapa: 'feito' as const, docs: ['Balancete' as const, 'Balanço' as const, 'DRE' as const], finalidade: 'a auditoria', periodo: 'de 01/2024 a 12/2025' };
+    const p = correcaoDoPedido(d, 'Na verdade preciso até 11/2026, pode corrigir?', AGORA)!;
+    expect([p.responder, resumoDoDetalhe(p.detalhe)]).toEqual(['Anotei a correção, agora é o balancete, o balanço e a DRE de 01/2024 a 11/2026 para a auditoria', 'A auditoria está cobrando o balancete, o balanço e a DRE de 01/2024 a 11/2026']);
+    expect(correcaoDoPedido(d, 'não, só o balancete', AGORA)?.detalhe).toMatchObject({ etapa: 'feito', docs: ['Balancete'], periodo: 'de 01/2024 a 12/2025' });
+    for (const t of ['Felipe, bom dia, consegue me mandar ainda hoje?', 'ok obrigado', 'é 2024 e 2025 mesmo', 'que demora hein']) expect([t, correcaoDoPedido(d, t, AGORA)]).toEqual([t, null]);
+    expect(correcaoDoPedido({ etapa: 'feito', docs: ['Extratos'] }, 'de janeiro a março', AGORA)).toBeNull();
+  });
+  it.each(['obrigado', 'ok', 'valeu', 'Tudo bem, obrigado.', 'tá bom', 'ok obrigada'])('20 Sr. Hélio: "%s" sozinho não confirma o período; ela pede o sim uma vez e, na segunda, segue', t => {
+    const c = ateConfirmar(), trocas = { o: 'o balancete, o balanço e a DRE de 01/2025 a 12/2025 para a auditoria' };
+    const p = c.diz(t)!;
+    expect(uma(FRASES_DO_DETALHE.confirmaDeNovo, trocas)).toContain(p.responder);
+    expect([p.escolher, p.enquete, p.guardar.semCadastro, p.guardar.detalhe?.etapa]).toEqual([undefined, undefined, 'detalhando', 'confirma']);
+    const q = c.diz(t)!;
+    expect(uma(FRASES_DO_DETALHE.segue, trocas)).toContain(q.responder);
+    expect([q.escolher, q.guardar.detalhe?.etapa]).toEqual(['contabil', 'feito']);
+    // depois do pedido, o sim de verdade confirma
+    const d = ateConfirmar(); d.diz(t);
+    expect(d.diz('isso mesmo')).toMatchObject({ responder: expect.stringContaining('de 01/2025 a 12/2025'), escolher: 'contabil' });
+    // e o período trocado pede a confirmação outra vez, com o pedido do sim contando de novo
+    const e = ateConfirmar(); e.diz(t);
+    expect(e.diz('é 2024')?.depois).toContain('de 01/2024 a 12/2024');
+    expect(e.diz(t)).toMatchObject({ guardar: { semCadastro: 'detalhando', detalhe: { etapa: 'confirma', pediuSim: true } } });
+  });
+  it('19 Paloma: a dúvida na confirmação devolve a pergunta do período, e o que estava anotado não segue como certo', () => {
+    const c = ateConfirmar();
+    const p = c.diz('hm não sei, talvez os dois anos')!;
+    expect(FRASES_DO_DETALHE.semPressa).toContain(p.responder);
+    expect([p.depois, p.guardar.detalhe?.etapa, p.guardar.detalhe?.periodo, p.escolher]).toEqual(['De qual período você quer o balancete, o balanço e a DRE?', 'periodo', undefined, undefined]);
+    expect(c.diz('os dois últimos anos')?.depois).toContain('de 01/2024 a 12/2025');
+    const d = ateConfirmar(); d.diz('não sei, talvez');
+    const fim = d.diz('ah sei lá')!;
+    expect(FRASES_DO_DETALHE.semPeriodo).toContain(fim.responder);
+    expect([fim.escolher, resumoDoDetalhe(fim.guardar.detalhe)]).toEqual(['contabil', 'A auditoria está cobrando o balancete, o balanço e a DRE, falta combinar o período']);
+  });
+  it('06 Thiago e 39 Íris: a finalidade escrita entra limpa na frase ("para tudo" e "para é pro banco" nunca mais)', () => {
+    // "tudo", "nada", "sei lá", "cancelar": pergunta de novo com outras palavras, uma vez
+    for (const t of ['tudo', 'sei lá', 'isso', 'tudo ótimo graças a Deus', 'pra tudo', 'cancelar']) {
+      const c = conversa(); c.assunto();
+      const p = c.diz(t)!;
+      expect([t, FRASES_DO_DETALHE.finalidadeOutraVez.includes(p.responder as never), p.enquete, p.depois, p.guardar.detalhe?.etapa]).toEqual([t, true, undefined, undefined, 'finalidade']);
+      // na segunda, segue sem a finalidade na frase; o que ele escreveu vai para a equipe
+      const q = c.diz(t)!;
+      expect([q.depois, q.guardar.detalhe?.finalidade]).toEqual(['De qual período você quer o balancete, o balanço e a DRE?', '']);
+      const conf = c.diz('07 a 12')!.depois!;
+      expect(conf).toContain('de 07/2026 a 12/2026');
+      expect(conf).not.toMatch(/ para /);
+      expect(resumoDoDetalhe(c.g().detalhe)).toBe('Precisa do balancete, do balanço e da DRE de 07/2026 a 12/2026');
+    }
+    // depois da pergunta de novo, a enquete ainda vale e o que ele escreve também
+    const c = conversa(); c.assunto(); c.diz('tudo');
+    expect(c.diz('é pro banco, financiamento')?.depois).toBe('De qual período você quer o balancete, o balanço e a DRE?');
+    expect(c.diz('esse ano')?.depois).toBe('Então você quer o balancete, o balanço e a DRE de 01/2026 a 12/2026 para o banco, é isso?');
+    const d = conversa(); d.assunto(); d.diz('nada');
+    expect(d.toca('finalidade', LICITACAO)?.depois).toContain('período');
+    // o banco já na primeira mensagem não pergunta a finalidade
+    const e = conversa();
+    expect(e.diz('bom dia preciso de um balancete pro banco, que horas vcs abrem?')).toMatchObject({ depois: 'De qual período você quer o balancete?', guardar: { detalhe: { finalidade: 'o banco' } } });
+    expect(e.diz('esse ano')?.depois).toBe('Então você quer o balancete de 01/2026 a 12/2026 para o banco, é isso?');
+    // com "para", as palavras dele cabem na frase; sem "para", ficam só para a equipe
+    const lida = (t: string) => { const x = conversa(); x.assunto(); x.diz(t); return [x.g().detalhe?.finalidade, x.g().disse]; };
+    expect([lida('pra entregar na prefeitura'), lida('é para a minha sócia'), lida('pro contador novo'), lida('minha sócia pediu'), lida('me desbloqueia pfv é urgente'), lida('pro fornesedor pediu'), lida('licitasao'), lida('o banco pediu')]).toEqual([
+      ['entregar na prefeitura', 'pra entregar na prefeitura'], ['a minha sócia', 'é para a minha sócia'], ['o contador novo', 'pro contador novo'], ['', 'minha sócia pediu'], ['', 'me desbloqueia pfv é urgente'],
+      ['o fornecedor', 'pro fornesedor pediu'], ['a licitação', 'licitasao'], ['o banco', 'o banco pediu']]);
+  });
+  it('10 Marcos: cada documento com o seu período, e a correção de um não derruba o outro', () => {
+    const c = conversa();
+    const p = c.diz('Balancete de 01/2026 a 11/2026 e balanço e DRE de 2024 e 2025, como está no e-mail. É para o fornecedor')!;
+    expect(p.depois).toBe('Então você quer o balancete de 01/2026 a 11/2026 e o balanço e a DRE de 01/2024 a 12/2025 para o fornecedor, é isso?');
+    expect(p.guardar.detalhe).toMatchObject({ etapa: 'confirma', docs: ['Balancete', 'Balanço', 'DRE'], porDoc: [{ docs: ['Balancete'], periodo: 'de 01/2026 a 11/2026' }, { docs: ['Balanço', 'DRE'], periodo: 'de 01/2024 a 12/2025' }] });
+    // o que ele repete não some com o balancete
+    expect(c.diz('Não é só isso, falta o balanço e a DRE de 2024 e 2025, a relação de faturamento e as certidões.')?.depois).toContain('o balancete de 01/2026 a 11/2026 e o balanço e a DRE de 01/2024 a 12/2025');
+    expect(c.diz('não, o balancete é até dezembro')?.depois).toContain('o balancete de 01/2026 a 12/2026 e o balanço e a DRE de 01/2024 a 12/2025');
+    const fim = c.diz('sim')!;
+    expect([fim.escolher, resumoDoDetalhe(fim.guardar.detalhe)]).toEqual(['contabil', 'Um fornecedor pediu o balancete de 01/2026 a 12/2026 e o balanço e a DRE de 01/2024 a 12/2025']);
+    // um período só para todos de novo
+    expect(c.diz('melhor tudo de 2025')?.guardar.detalhe).toMatchObject({ periodo: 'de 01/2025 a 12/2025', docs: ['Balancete', 'Balanço', 'DRE'] });
+    expect(c.g().detalhe?.porDoc).toBeUndefined();
+    // o e-mail colado: o período de cada um, e o prazo do fim não atrapalha
+    const mail = conversa().diz('Recebi isto do fornecedor hoje cedo:\n\nPrezados, reiteramos a solicitação do balancete de verificação de janeiro a novembro de 2026 e do balanço patrimonial com DRE de 2025, assinados pelo contador. Os documentos devem chegar até 28/12/2026.')!;
+    expect(mail.depois).toBe('Então você quer o balancete de 01/2026 a 11/2026 e o balanço e a DRE de 01/2025 a 12/2025 para o fornecedor, é isso?');
+    // o período antes de cada um, o mesmo documento duas vezes, e o que se acrescenta depois
+    const lido = (t: string) => ateOPeriodo().diz(t)?.depois;
+    expect(lido('de 2025 o balancete e de 2026 o balanço')).toContain('o balancete de 01/2025 a 12/2025 e o balanço de 01/2026 a 12/2026');
+    expect(lido('balancete de 2025 e balancete de janeiro a novembro de 2026')).toContain('o balancete de 01/2025 a 12/2025 e o balancete de 01/2026 a 11/2026');
+    const d = ateOPeriodo(); d.diz('balancete de janeiro a novembro');
+    expect(d.diz('falta o balanço de 2025')?.depois).toContain('o balancete de 01/2026 a 11/2026 e o balanço de 01/2025 a 12/2025');
+    // um período só continua sendo o de todos
+    expect(lido('balancete e balanço de 2025')).toContain('o balancete e o balanço de 01/2025 a 12/2025');
+    expect(lido('balancete de janeiro a novembro de 2026 e o balanço')).toContain('o balancete e o balanço de 01/2026 a 11/2026');
+    expect(lido('balancete de 2025 e balanço de 2025')).toContain('o balancete e o balanço de 01/2025 a 12/2025');
+  });
+  it('dois períodos que não dá para separar: ela pergunta um de cada vez', () => {
+    const c = ateOPeriodo();
+    const p = c.diz('balancete e balanço, um de 2026 e o outro de 2025')!;
+    expect(FRASES_DO_DETALHE.umDeCadaVez).toContain(p.responder);
+    expect([p.depois, p.guardar.detalhe?.etapa, p.guardar.detalhe?.periodo]).toEqual(['De qual período você quer o balancete?', 'periodo', undefined]);
+    const q = c.diz('2026')!;
+    expect([q.depois?.includes('o balanço'), q.depois?.includes('período'), q.guardar.detalhe?.etapa]).toEqual([true, true, 'periodo']);
+    expect(c.diz('de janeiro a junho de 2025')?.depois).toContain('o balancete de 01/2026 a 12/2026 e o balanço de 01/2025 a 06/2025 para o fornecedor');
+    expect(c.diz('isso')?.escolher).toBe('contabil');
+    // na primeira mensagem, depois da saudação; a resposta pode dizer de qual é
+    const d = conversa();
+    const r = d.diz('preciso do balancete e do balanço, um de 2026 e o outro de 2025, pra licitação')!;
+    expect([FRASES_DO_DETALHE.umDeCadaVez.includes(r.mais?.[0] as never), r.depois]).toEqual([true, 'De qual período você quer o balancete?']);
+    expect(d.diz('o balanço é 2025')?.depois).toContain('o balancete');
+    expect(d.diz('jan a nov de 2026')?.depois).toContain('o balancete de 01/2026 a 11/2026 e o balanço de 01/2025 a 12/2025 para a licitação');
+    // três períodos soltos também; sem conseguir ler, fica para quem atende
+    const e = ateOPeriodo();
+    expect(e.diz('de 2025 o balancete e a DRE de 2026 e balanço de 2024')?.depois).toBe('De qual período você quer o balancete e a DRE?');
+    e.diz('daquele jeito');
+    const fim = e.diz('como eu falei')!;
+    expect([fim.escolher, resumoDoDetalhe(fim.guardar.detalhe)]).toEqual(['contabil', 'Um fornecedor pediu o balancete, o balanço e a DRE, falta combinar o período']);
+  });
+  it('as frases novas seguem o jeito da Sona: sem ponto no fim, sem dois-pontos, aspas, exclamação, setor nem ele(a)', () => {
+    const novas = (['finalidadeOutraVez', 'confirmaDeNovo', 'segue', 'semPressa', 'umDeCadaVez', 'corrigi', 'semPeriodo'] as const).flatMap(k => uma(FRASES_DO_DETALHE[k], { o: 'o balancete de 01/2026 a 11/2026', do: 'do balancete de 01/2026 a 11/2026' }));
+    for (const f of novas) {
+      expect([f, errosDaFrase(f)]).toEqual([f, '']);
+      expect(f).not.toMatch(/\.\s*(?:😊)?$|ele\(a\)|\bpara qual per[ií]odo\b/);
+    }
+    // a pergunta de sim ou não é escrita, nunca enquete
+    expect(ateConfirmar().diz('ok')?.enquete).toBeUndefined();
   });
 });

@@ -2125,6 +2125,8 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // o aviso de ausente já dado (23/12/2026, as personas): sem isto ele se perdia a cada mensagem e saía de novo em todas
+    ...(typeof a.avisoDoStatus === 'string' && a.avisoDoStatus ? { avisoDoStatus: a.avisoDoStatus } : {}),
     // a marca de redirecionada sem protocolo (22/12/2026) também
     ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
@@ -2155,6 +2157,8 @@ export function conversaComMensagem(
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // o aviso de ausente já dado (23/12/2026, as personas): sem isto ele se perdia a cada mensagem e saía de novo em todas
+    ...(typeof a.avisoDoStatus === 'string' && a.avisoDoStatus ? { avisoDoStatus: a.avisoDoStatus } : {}),
     // a marca de redirecionada sem protocolo (22/12/2026) também
     ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
@@ -2300,9 +2304,21 @@ export function perguntaDaAvaliacao(empresa: string, sal = ''): string {
 const COMECO_DE_PEDIDO = /^(?:de|do|da|dos|das|via|vias)(?:\s|$)/;
 const DOCUMENTO_DE_PEDIDO = /\b(?:holerites?|boletos?|guias?|das|notas? fiscais|notas? fiscal|nfs?|nfse|certidao|certidoes|recibos?|folhas?|contratos?|extratos?|documentos?|vias?|copias?|parcelas?|comprovantes?|impostos?)\b/;
 
+const NOTA_POR_EXTENSO: Record<string, string> = { um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5' };
+/**
+ * A nota dita com outras palavras vira "nota N" (as personas, 23/12/2026: o "dou 4" recomeçava a conversa): "dou 4", "daria nota 5",
+ * "minha nota é 3", "nota cinco". O número por extenso sozinho só vale se for a mensagem toda ("um momento" não é nota 1).
+ */
+const comoNota = (t: string): string => {
+  const extenso = (x: string): string => x.replace(/^(um|uma|dois|duas|tr[eê]s|quatro|cinco)\b/i, p => NOTA_POR_EXTENSO[normal(p)] || p);
+  const m = /^(?:eu\s+)?(?:(?:dou|daria|dei)(?:\s+uma?)?(?:\s+nota)?|(?:a\s+)?(?:minha\s+)?nota(?:\s+(?:é|e|seria|foi))?)\s*:?\s+(\S.*)$/is.exec(t);
+  if (m) return 'nota ' + extenso(m[1]);
+  return /^(um|uma|dois|duas|tr[eê]s|quatro|cinco)[\s.!]*$/i.test(t) ? extenso(t) : t;
+};
+
 /** A nota da resposta (1 a 5) e o comentário; null = não é uma nota. */
 export function notaDaAvaliacao(recebido: string): { nota: number; comentario: string } | null {
-  const t = recebido.trim();
+  const t = comoNota(recebido.trim());
   const estrelas = (t.match(/⭐/g) || []).length;
   if (estrelas >= 1 && estrelas <= 5) return { nota: estrelas, comentario: t.replace(/⭐/g, '').trim().slice(0, 500) };
   const m = /^(nota\s*)?([1-5])(?![ªº°\d]|\/(?!\s*5))(\s*(?:estrelas?|\/\s*5))?\b([\s,.!-]*)(.*)$/is.exec(t);
