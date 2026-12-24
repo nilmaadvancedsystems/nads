@@ -17,6 +17,8 @@ const db = {
 const contas = {
   'maria@padaria.com': { uid: 'uid-maria', customClaims: { cliente: true, a: [T] } },
   'ana@padaria.com': { uid: 'uid-ana', customClaims: { cliente: true, a: [T] } },
+  'bia@duas.com': { uid: 'uid-bia', customClaims: { cliente: true, a: [T, OUTRO] } },
+  'semempresa@x.com': { uid: 'uid-sem', customClaims: { cliente: true, a: [] } },
   'vitor@nilma.com': { uid: 'uid-equipe', customClaims: { cliente: true, a: [T] } },
 };
 const auth = {
@@ -49,5 +51,20 @@ const pedido = (id, x) => ({ id, data: () => x, ref: { delete: async () => { apa
   // e-mails inventados não gastam o total do dia (auditoria de segurança, 24/11/2026): 150 pedidos sem acesso e a Ana ainda recebe
   for (let i = 0; i < 150; i++) assert.strictEqual(await r.tratar(pedido('x' + i, { token: T, email: 'inventado' + i + '@x.com' })), 'sem acesso');
   assert.strictEqual(await r.tratar(pedido('p8', { token: T, email: 'ana@padaria.com' })), 'enviado');
+  // o pedido da tela de entrar, sem o link (24/12/2026): vale quem abre alguma empresa, e o limite do dia é o mesmo
+  const antes = enviados.length;
+  assert.strictEqual(await r.tratar(pedido('s1', { email: ' Ana@Padaria.com ' })), 'enviado');
+  assert.ok(enviados[antes].para === 'ana@padaria.com' && enviados[antes].html.includes('PERSONALY COMPANY'));
+  assert.strictEqual(await r.tratar(pedido('s2', { email: 'bia@duas.com' })), 'enviado');
+  assert.ok(!enviados[antes + 1].html.includes('PERSONALY COMPANY'), 'com duas empresas, o nome de uma só não vai');
+  assert.strictEqual(await r.tratar(pedido('s3', { email: 'ninguem@x.com' })), 'sem acesso');
+  assert.strictEqual(await r.tratar(pedido('s4', { email: 'semempresa@x.com' })), 'sem acesso');
+  assert.strictEqual(await r.tratar(pedido('s5', { email: 'vitor@nilma.com' })), 'equipe');
+  assert.strictEqual(await r.tratar(pedido('s6', { email: 'torto' })), 'torto');
+  assert.strictEqual(await r.tratar(pedido('s7', { token: null, email: 'ana@padaria.com' })), 'torto');
+  assert.strictEqual(await r.tratar(pedido('s8', { email: 'ana@padaria.com' })), 'enviado');
+  assert.strictEqual(await r.tratar(pedido('s9', { email: 'ana@padaria.com' })), 'limite');
+  assert.strictEqual(enviados.length, antes + 3);
+  assert.ok(apagados.includes('s3') && apagados.includes('s6'));
   console.log('teste-senha-cliente: ok');
 })().catch(e => { console.error(e); process.exit(1); });

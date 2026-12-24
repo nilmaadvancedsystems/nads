@@ -8,6 +8,8 @@
 //   - só manda se o login daquele e-mail tem o link nas permissões (o mesmo que a regra do banco confere) e não é da equipe;
 //   - gera o código pelo Firebase (generatePasswordResetLink) e manda o e-mail da Nilma, em português, com o link da
 //     página própria (/cliente/senha), pela caixa naoresponda (Hostinger; reserva: a do robô), no freio de envios do robô.
+// Desde 24/12/2026 o pedido da tela de entrar vem sem o link, só com o e-mail (o do Firebase caía no spam): vale se o login
+// abre alguma empresa. O nome da empresa só vai no e-mail quando é uma só.
 // E-mail sem acesso: nada sai e nada fica registrado com o e-mail (só a contagem no log).
 
 const POR_EMAIL_POR_DIA = 3;
@@ -26,26 +28,31 @@ function iniciarSenhaDoCliente({ db, auth, log, ouvir, core, correio, agora = ()
       const x = doc.data() || {};
       await doc.ref.delete().catch(() => {});
       const P = core();
-      const p = P.pedidoDeSenha(x.token, x.email);
+      const semLink = x.token === undefined;
+      const p = semLink ? P.pedidoDeSenhaSemLink(x.email) : P.pedidoDeSenha(x.token, x.email);
       if (!p) return 'torto';
       const dia = diaIso(agora());
       if (hoje.dia !== dia) { hoje.dia = dia; hoje.total = 0; hoje.porEmail.clear(); }
       if (hoje.total >= TOTAL_POR_DIA || (hoje.porEmail.get(p.email) || 0) >= POR_EMAIL_POR_DIA) return 'limite';
+      const user = await auth.getUserByEmail(p.email).catch(() => null);
+      if (!user) return 'sem acesso';
+      // só o e-mail que tem conta entra na contagem: o pedido sem link é aberto, e e-mails inventados encheriam a memória do robô
       hoje.porEmail.set(p.email, (hoje.porEmail.get(p.email) || 0) + 1);
       // só quem tem o link no login (a mesma conta da regra do banco) e não é da equipe
-      const user = await auth.getUserByEmail(p.email).catch(() => null);
-      if (!user || !P.clienteAbreOLink(user.customClaims, p.token)) return 'sem acesso';
+      const links = semLink ? P.linksDoLogin(user.customClaims) : [p.token];
+      if (!links.length || !P.clienteAbreOLink(user.customClaims, links[0])) return 'sem acesso';
       if ((await db.collection('usuarios').doc(user.uid).get()).exists) return 'equipe';
       // o total do dia só conta o pedido de quem tem acesso (auditoria de segurança, 24/11/2026): contando antes, quem tinha um
       // link qualquer gastava os 100 do dia com e-mails inventados e ninguém mais recebia a senha
       hoje.total++;
       const link = P.linkDaPaginaDeSenha(await auth.generatePasswordResetLink(p.email));
       if (!link) { log('Senha do cliente: o Firebase não devolveu o código'); return 'sem codigo'; }
-      const linkDoc = await db.collection('areasCliente').doc(p.token).get();
-      const email = P.emailDeSenha(String((linkDoc.exists && linkDoc.get('nome')) || ''), link);
+      const linkDoc = links.length === 1 ? await db.collection('areasCliente').doc(links[0]).get() : null;
+      const empresa = String((linkDoc && linkDoc.exists && linkDoc.get('nome')) || '');
+      const email = P.emailDeSenha(empresa, link);
       if (!correio.podeEnviar(1)) { log('Senha do cliente: o freio de envios segurou um e-mail'); return 'freio'; }
       // o e-mail bonito (o desenho dos e-mails do escritório) e o texto puro junto
-      const visual = require('./email-html').htmlDaSenha({ assunto: email.assunto, empresa: String((linkDoc.exists && linkDoc.get('nome')) || ''), link });
+      const visual = require('./email-html').htmlDaSenha({ assunto: email.assunto, empresa, link });
       await correio.enviar({ para: p.email, assunto: email.assunto, corpo: email.texto, html: visual.html, imagens: visual.imagens });
       correio.contar();
       log('Senha do cliente: e-mail de senha enviado (' + p.email.replace(/^(.).*(@.*)$/, '$1***$2') + ')');

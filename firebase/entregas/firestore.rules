@@ -3403,10 +3403,12 @@ service cloud.firestore {
     // O pedido de criar ou trocar a senha da Área do Cliente (19/11/2026; o dono: "Sim, pelo robô"): sem login (quem esqueceu a
     // senha não está logado); só se CRIA, com o link e o e-mail. O robô da nuvem apaga na hora e só manda o e-mail se aquele
     // e-mail tem acesso àquele link (as permissões do login), no máximo 3 por e-mail por dia.
+    // (24/12/2026; o dono, sobre o e-mail do Firebase cair no spam: "Pode mudar") o pedido da tela de entrar vem sem o link: só o
+    // e-mail. O robô só manda se o login daquele e-mail abre alguma empresa.
     match /areaClienteSenhas/{id} {
       function vale85(d) { return d.keys().hasOnly(['token', 'email', 'criadoEm'])
-        && casa(d.token, '^[0-9a-f]{40}$')
-        && exists(/databases/$(database)/documents/areasCliente/$(d.token))
+        && (!('token' in d) || (casa(d.token, '^[0-9a-f]{40}$')
+          && exists(/databases/$(database)/documents/areasCliente/$(d.token))))
         && texto(d.email, 254)
         && d.email.matches('^[^ @]{1,64}@[^ @]{1,190}[.][a-z]{2,24}$')
         && horaDoCliente(d.criadoEm); }

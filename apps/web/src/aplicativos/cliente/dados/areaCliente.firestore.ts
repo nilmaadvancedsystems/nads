@@ -388,11 +388,17 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       }
       await emailDoFirebase(e, location.origin + '/cliente/' + token);
     },
-    // sem o link não há o que pedir ao robô (a caixa dele exige o link): vai o e-mail do próprio Firebase (24/12/2026; o dono:
-    // "a pessoa ter autonomia de resetar a propria senha"). A volta é sempre o endereço da Área, que o login do Firebase aceita
+    // a tela de entrar, sem o link (24/12/2026; o dono: "a pessoa ter autonomia de resetar a propria senha" e, sobre o e-mail do
+    // Firebase, "ta caindo em spawm"): o pedido vai ao robô só com o e-mail. Se a caixa recusar, o e-mail do Firebase, com a volta
+    // no endereço da Área, que o login do Firebase aceita
     async criarSenhaSemLink(email) {
       const e = email.trim().toLowerCase();
       if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
+      const pedido = ac.pedidoDeSenhaSemLink(e);
+      if (pedido) {
+        try { await addDoc(collection(abrir(), 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() }); return; }
+        catch (err) { if (err instanceof Error && err.message === MENSAGEM_BLOQUEADO) throw err; /* segue para o e-mail do Firebase */ }
+      }
       await emailDoFirebase(e, ENTRADA_DA_AREA);
     },
     async sair() {

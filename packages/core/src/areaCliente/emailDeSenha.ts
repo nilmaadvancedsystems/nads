@@ -18,6 +18,18 @@ export function pedidoDeSenha(token: unknown, email: unknown): { token: string; 
   return TOKEN.test(t) && EMAIL.test(e) ? { token: t, email: e } : null;
 }
 
+/** O pedido da tela de entrar, sem o link da empresa (24/12/2026): só o e-mail conferido, ou null se for torto. */
+export function pedidoDeSenhaSemLink(email: unknown): { email: string } | null {
+  const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return EMAIL.test(e) ? { email: e } : null;
+}
+
+/** Os links que o login abre (as permissões que o robô põe); vazio = não é login de cliente. */
+export function linksDoLogin(permissoes: unknown): string[] {
+  const p = permissoes && typeof permissoes === 'object' ? (permissoes as { cliente?: unknown; a?: unknown }) : null;
+  return p && p.cliente === true && Array.isArray(p.a) ? p.a.filter((t): t is string => typeof t === 'string' && TOKEN.test(t)) : [];
+}
+
 /** O link da página própria a partir do link que o Firebase gera (só o código vai junto); null sem o código. */
 export function linkDaPaginaDeSenha(linkDoFirebase: string, pagina = PAGINA_DE_SENHA): string | null {
   let codigo: string;

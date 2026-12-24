@@ -384,8 +384,16 @@ describe('a entrada sem o link (23/12/2026)', () => {
 
 describe('criar a senha sem o link (24/12/2026)', () => {
   const pedir = (email: string) => criarRepoAreaClienteFirestore().criarSenhaSemLink(email);
-  beforeEach(() => { falso.emails = []; falso.errosDoEmail = []; });
-  it('manda o e-mail do Firebase, com a volta para a tela de entrar, sem gravar nada no banco', async () => {
+  // o de baixo é a reserva: a caixa do robô recusa e vai o e-mail do Firebase
+  beforeEach(() => { falso.emails = []; falso.errosDoEmail = []; falso.recusar = 'permission-denied'; });
+  afterEach(() => { falso.recusar = ''; });
+  it('pede ao robô só com o e-mail (as chaves exatas da regra), sem o e-mail do Firebase', async () => {
+    falso.recusar = '';
+    await pedir(' Maria@X.com ');
+    expect(falso.gravados.map(g => [g.caminho, Object.keys(g.dados).sort(), g.dados.email])).toEqual([['areaClienteSenhas', ['criadoEm', 'email'], 'maria@x.com']]);
+    expect(falso.emails).toEqual([]);
+  });
+  it('a caixa recusou: manda o e-mail do Firebase, com a volta para a tela de entrar', async () => {
     await pedir(' Maria@X.com ');
     expect(falso.emails).toEqual([{ para: 'maria@x.com', volta: 'https://cliente.nilmacontabilidade.com/cliente' }]);
     expect(falso.gravados).toEqual([]);
