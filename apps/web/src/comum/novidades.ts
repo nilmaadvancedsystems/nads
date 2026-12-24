@@ -250,6 +250,10 @@ export const NOVIDADES = {
   /** o status da equipe (23/12/2026: "preciso trabalhar em status para lidar com a questão de férias e afins no nads"): Ausente
    *  (sozinho das 10h50 às 13h10), férias e folga, na foto de perfil e em Usuários; a Sona avisa o cliente e passa a conversa a quem cobre */
   'status-da-equipe': { desde: '23/12/2026', aprovada: true },
+  /** a consultoria vendida pelo chat (23/12/2026: "dá pra marcar uma consultoria usando diretamente o chat"): o bloco Consultoria pelo
+   *  chat em Central dos robôs › Ajustes › WhatsApp (o que a Sona oferece: valor, duração, formato e pagamento, em config/whatsapp ›
+   *  consultoria), a etiqueta Consultoria marcada no atendimento e o filtro Consultorias do Nadszap: só no dev */
+  'consultoria-pelo-chat': { desde: '23/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

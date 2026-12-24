@@ -3,6 +3,7 @@
 // Desde 19/12/2026 mora na janela do canto (JanelaDoWhatsapp), por cima de qualquer tela; o estado vem de lá.
 import { robos } from '@nads/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNovidade } from '../../../../comum/novidades';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from '../suporte/BasicosDoZap';
 import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
 import { IconeDoZap } from '../suporte/IconeDoZap';
@@ -71,6 +72,7 @@ function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void, voltarNaConfig: ()
 export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca }: { zap: VmDosClientes; busca: string; setBusca: (b: string) => void }) {
   const vm = useModuloWhatsapp(conversas, buscaDaJanela, setBusca);
   const { zap } = vm;
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   const busca = useRef<HTMLInputElement>(null);
   const [midia, setMidia] = useState(false);
   const fecharMidia = useCallback(() => setMidia(false), []);
@@ -158,6 +160,8 @@ export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca 
                 {robos.SETORES_DO_ATENDIMENTO.map(st => <button key={st} type="button" className="zap-chip" aria-pressed={zap.filtro === 'setor:' + st} onClick={() => zap.setFiltro(`setor:${st}`)}>{robos.NOME_DO_SETOR[st]}{zap.quantosDoSetor(st) > 0 && ' ' + zap.quantosDoSetor(st)}</button>)}
                 <button type="button" className="zap-chip" aria-pressed={zap.filtro === 'sem-aceite'} onClick={() => zap.setFiltro('sem-aceite')}>Sem aceite{zap.quantosSemAceite > 0 && ' ' + zap.quantosSemAceite}</button>
               </>}
+              {/* 23/12/2026 (novidade consultoria-pelo-chat, só no dev): os atendimentos com a consultoria confirmada pelo cliente */}
+              {comConsultoria && <button type="button" className="zap-chip" aria-pressed={zap.filtro === 'consultorias'} onClick={() => zap.setFiltro('consultorias')}>Consultorias{zap.quantasConsultorias > 0 && ' ' + zap.quantasConsultorias}</button>}
               {zap.listas.map(l => <button key={l.id} type="button" className="zap-chip" aria-pressed={zap.filtro === 'lista:' + l.id} onClick={() => zap.setFiltro(`lista:${l.id}`)} onContextMenu={e => { e.preventDefault(); setMenuDaLista({ x: e.clientX, y: e.clientY, id: l.id }); }}>{l.nome}</button>)}
               <button type="button" className="zap-chip zap-chip-mais" title="Nova lista" aria-label="Nova lista" onClick={() => setLista('')}><IconeDoZap nome="mais" /></button>
             </div>

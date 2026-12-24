@@ -3,6 +3,7 @@
 // mostra um QR, "conecta" depois de uns segundos e responde ao teste (nada vai para o banco nem para o WhatsApp).
 // Desde 27/11/2026: as chaves do que o robô faz pelo WhatsApp (config/whatsapp) e as respostas dos clientes (últimos 7 dias).
 import { robos as r, usuarios } from '@nads/core';
+import { consultoriaParaGravar, lerConsultoriaSalva, type ConsultoriaSalva, type OfertaDeConsultoria } from './consultoria';
 
 export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 
@@ -29,6 +30,10 @@ export interface RepoWhatsapp {
   saber(): Promise<r.ItemDoSaber[]>;
   /** grava a base inteira (só o admin, pela regra de config) */
   gravarSaber(itens: readonly r.ItemDoSaber[], por: string): Promise<void>;
+  /** a consultoria vendida pelo chat (23/12/2026, config/whatsapp › consultoria; sem o campo, desligada): lida quando a tela abre */
+  consultoria(): Promise<ConsultoriaSalva>;
+  /** grava só o campo consultoria, sem mexer nas chaves (só o admin, pela regra de config) */
+  gravarConsultoria(o: OfertaDeConsultoria, por: string): Promise<void>;
   /** as respostas dos últimos 7 dias, da mais nova para a mais velha (uma leitura, quando a pessoa pede) */
   respostas(): Promise<r.RespostaRecebida[]>;
   /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
@@ -91,6 +96,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   const esperar = (ms: number) => new Promise(ok => setTimeout(ok, ms));
   let chaves: r.ChavesDoWhatsapp = { ...r.CHAVES_DESLIGADAS };
   let saber: r.ItemDoSaber[] = r.lerSaber(null);
+  let consultoria: ConsultoriaSalva = lerConsultoriaSalva(null);
   const agora = Date.now();
   const respostas = [
     r.lerRespostaRecebida('ex1', { tipo: 'whatsapp', origem: 'boleto', clienteNome: 'Padaria Boa (exemplo)', teste: true, respondidoEm: new Date(agora - 3600000).toISOString(),
@@ -159,6 +165,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     async respostas() { await esperar(400); return respostas; },
     async saber() { await esperar(300); return saber.map(i => ({ ...i })); },
     async gravarSaber(itens, por) { await esperar(400); saber = r.lerSaber(r.saberParaGravar(itens, por, new Date().toISOString())); },
+    async consultoria() { await esperar(300); return { ...consultoria }; },
+    async gravarConsultoria(o, por) { await esperar(400); consultoria = lerConsultoriaSalva(consultoriaParaGravar(o, { nome: por, uid: 'exemplo' }, new Date().toISOString()).consultoria); },
     ouvirConversas(aoMudar) {
       aoMudar(conversas);
       const f = () => aoMudar(conversas);

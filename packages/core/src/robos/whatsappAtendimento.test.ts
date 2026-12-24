@@ -676,6 +676,10 @@ describe('a pesquisa de satisfação (28/11/2026)', () => {
   });
   it('lê a nota pelo número, por "nota 4", por "4 estrelas" e pelas estrelas', () => {
     expect(notaDaAvaliacao('5')).toEqual({ nota: 5, comentario: '' });
+    // a nota com outras palavras (23/12/2026, as personas: o "dou 4" recomeçava a conversa)
+    expect([notaDaAvaliacao('dou 4'), notaDaAvaliacao('Daria nota 5, muito atenciosos'), notaDaAvaliacao('minha nota é 3'), notaDaAvaliacao('cinco'), notaDaAvaliacao('nota cinco'), notaDaAvaliacao('dou 2 porque demorou')])
+      .toEqual([{ nota: 4, comentario: '' }, { nota: 5, comentario: 'muito atenciosos' }, { nota: 3, comentario: '' }, { nota: 5, comentario: '' }, { nota: 5, comentario: '' }, { nota: 2, comentario: 'porque demorou' }]);
+    expect([notaDaAvaliacao('um momento'), notaDaAvaliacao('duas vias do boleto'), notaDaAvaliacao('dou 10'), notaDaAvaliacao('dou um retorno amanhã')]).toEqual([null, null, null, null]);
     expect(notaDaAvaliacao('5 muito bom')).toEqual({ nota: 5, comentario: 'muito bom' });
     expect(notaDaAvaliacao('Nota 4, demorou um pouco')).toEqual({ nota: 4, comentario: 'demorou um pouco' });
     expect(notaDaAvaliacao('3 estrelas')).toEqual({ nota: 3, comentario: '' });

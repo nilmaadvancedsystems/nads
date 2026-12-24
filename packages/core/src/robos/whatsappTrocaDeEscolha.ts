@@ -16,7 +16,7 @@ export const BLOQUEIO_MS = 30 * 60000;
 /** o que o robô guarda na conversa do número (some quando aceitam ou encerram) */
 export interface Trocas {
   /** as trocas em cada enquete antes de alguém ser chamado */
-  mexeu?: Partial<Record<'assunto' | 'documento' | 'finalidade' | 'ajuda' | 'imposto' | 'duvida' | 'empresa' | 'porte' | 'contador' | 'errado', number>>;
+  mexeu?: Partial<Record<'assunto' | 'documento' | 'finalidade' | 'ajuda' | 'imposto' | 'duvida' | 'empresa' | 'porte' | 'contador' | 'tema' | 'reforma' | 'errado', number>>;
   /** quando ela avisou pela última vez */
   avisouEm?: number;
   /** 1 = pediu para seguir com a escolha; 2 = avisou do bloqueio; 3 = bloqueou */

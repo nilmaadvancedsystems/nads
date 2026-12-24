@@ -11,6 +11,8 @@ import { TAMANHO_DO_QR, useAbaWhatsapp } from './useWhatsapp';
 import { useConversas } from './useConversas';
 import { useSimulador } from './useSimulador';
 import { useCobrancaPeloWhatsapp } from './useCobrancaPeloWhatsapp';
+import { useNovidade } from '../../../comum/novidades';
+import { ConsultoriaPeloChat } from './ConsultoriaPeloChat';
 
 export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'conversas' | 'simulador' | 'pessoas';
 const ABAS: { id: AbaDosAjustes; nome: string; nivel: 'todos' | 'administrar' | 'admin' }[] = [
@@ -317,6 +319,8 @@ function FormAlertas({ salvo, pessoas, gravacao }: { salvo: r.AlertasDosRobos; p
 
 function AbaWhatsapp({ central }: { central: Central }) {
   const w = useAbaWhatsapp(central.nome);
+  // a consultoria vendida pelo chat (23/12/2026): só no modo desenvolvedor, até o dono aprovar
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   const classe = w.conectado ? (w.pronto ? ' ok-forte' : ' aviso') : w.situacao === 'aguardando-qr' || w.situacao === 'conectando' ? ' aviso' : ' erro';
   return (
     <div>
@@ -398,6 +402,7 @@ function AbaWhatsapp({ central }: { central: Central }) {
           </div>
         )}
       </section>
+      {comConsultoria && <ConsultoriaPeloChat por={central.nome} pode={central.permissao.admin} />}
       <section className="cr-secao">
         <h2>Mensagem de teste</h2>
         <p className="cr-fraco cr-pequeno">Vai para {w.numeroDeTeste || 'o número de teste'}, pela fila do robô. A trava só deixa os números de teste.</p>

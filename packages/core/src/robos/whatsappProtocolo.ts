@@ -659,6 +659,26 @@ export const FRASES_DE_QUEM_CHEGOU: readonly string[] = ['{nome} entrou no chat 
 export const textoDoAceito = (nome: string, voz: Voz = vozDaSona(), conversou = true): string =>
   dizer(voz, conversou ? FRASES_DO_ACEITE : FRASES_DE_QUEM_CHEGOU, { nome: '*' + (nomeCurto(nome) || 'A equipe') + '*' });
 
+// O encerramento de quem conversou com a Sona (o número sem empresa no cadastro; 23/12/2026, as personas: saía "Obrigado", "Olá!" e
+// "mande *menu*", fora do jeito dela). Só o concluído e o sem resposta; o sem concluir leva o porquê escolhido pela equipe.
+export const FRASES_DO_ENCERRADO_DA_SONA: readonly string[] = [
+  'O atendimento *{protocolo}* foi encerrado, obrigada por falar com a gente 😊',
+  'Encerramos o atendimento *{protocolo}*, obrigada pelo contato 😊',
+  'Atendimento *{protocolo}* encerrado, foi um prazer te atender 😊',
+];
+export const FRASES_SEM_RESPOSTA_DA_SONA: readonly string[] = [
+  'Encerrei o atendimento *{protocolo}* porque ficou 3 dias úteis sem resposta, se ainda precisar é só me chamar aqui 😊',
+  'O atendimento *{protocolo}* ficou 3 dias úteis sem resposta e foi encerrado, quando precisar é só me chamar 😊',
+];
+export const textoDoEncerradoDaSona = (protocolo: string, motivo: MotivoDoEncerramento, voz: Voz = vozDaSona()): string =>
+  dizer(voz, motivo === 'sem-resposta' ? FRASES_SEM_RESPOSTA_DA_SONA : FRASES_DO_ENCERRADO_DA_SONA, { protocolo });
+/** a nota e o comentário, no jeito dela */
+export const obrigadaPelaNota = (nota: number, comentou = false): string =>
+  nota >= 4 ? 'Muito obrigada pela nota ' + nota + ' 😊' : comentou ? 'Obrigada pela nota ' + nota + ', já passei o seu comentário para a equipe' : 'Obrigada pela nota ' + nota + ', se quiser me conta o que aconteceu, que eu passo para a equipe';
+export const OBRIGADA_PELO_COMENTARIO = 'Obrigada por me contar, já passei para a equipe';
+/** por quanto tempo a mensagem depois da nota baixa tocada na enquete vale como o comentário dela */
+export const COMENTARIO_VALE_MS = 10 * 60000;
+
 /** "a explicação" → "a explicação." (com o ponto final, se faltar) */
 const comPonto = (t: string) => (/[.!?…)]$/.test(t) ? t : t + '.');
 

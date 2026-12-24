@@ -51,14 +51,19 @@ export function lerItemDoSaber(v: unknown, i = 0): ItemDoSaber | null {
 /** config/whatsappSaber → os itens (sem o documento, o rascunho inicial); ids repetidos ficam com o primeiro. */
 export function lerSaber(doc: unknown): ItemDoSaber[] {
   const lista = doc && typeof doc === 'object' && Array.isArray((doc as Record<string, unknown>).itens) ? ((doc as Record<string, unknown>).itens as unknown[]) : null;
-  if (!lista) return SABER_INICIAL.map(i => ({ ...i }));
+  if (!lista) return [...SABER_INICIAL, ...SABER_SUGERIDO.map(i => ({ ...i, aprovado: false }))].map(i => ({ ...i }));
   const vistos = new Set<string>();
-  return lista.slice(0, MAX_ITENS_DO_SABER).map(lerItemDoSaber).filter((i): i is ItemDoSaber => !!i && !vistos.has(i.id) && !!vistos.add(i.id));
+  const salvos = lista.slice(0, MAX_ITENS_DO_SABER).map(lerItemDoSaber).filter((i): i is ItemDoSaber => !!i && !vistos.has(i.id) && !!vistos.add(i.id));
+  // os rascunhos que o sistema sugere depois (a reforma tributária, 23/12/2026): aparecem uma vez na Base da IA, sem aprovação, para
+  // o Diretor conferir; salva a base, a lista gravada passa a mandar (o que ele apagou não volta)
+  const jaSugeridos = new Set(Array.isArray((doc as Record<string, unknown>).sugeridos) ? ((doc as Record<string, unknown>).sugeridos as unknown[]).map(String) : []);
+  const novos = SABER_SUGERIDO.filter(i => !vistos.has(i.id) && !jaSugeridos.has(i.id)).map(i => ({ ...i, aprovado: false }));
+  return [...salvos, ...novos].slice(0, MAX_ITENS_DO_SABER);
 }
 
 /** O documento para gravar. */
 export const saberParaGravar = (itens: readonly ItemDoSaber[], por: string, agora: string) =>
-  ({ itens: itens.slice(0, MAX_ITENS_DO_SABER).map((i, k) => lerItemDoSaber(i, k)).filter(Boolean), atualizadoEm: agora, atualizadoPor: por });
+  ({ itens: itens.slice(0, MAX_ITENS_DO_SABER).map((i, k) => lerItemDoSaber(i, k)).filter(Boolean), sugeridos: SABER_SUGERIDO.map(i => i.id), atualizadoEm: agora, atualizadoPor: por });
 
 /** Quem aprova: admin ou Diretor (o dono, 21/12/2026). */
 export const podeAprovarOSaber = (u: { admin?: boolean; nivel?: string } | null | undefined): boolean => !!u && (!!u.admin || u.nivel === 'diretor' || u.nivel === 'dono');
@@ -294,3 +299,28 @@ export const SABER_INICIAL: readonly ItemDoSaber[] = [
   R('dp-guias-da-folha', 'dp', 'guia do FGTS, FGTS Digital, INSS da folha, DCTFWeb, guias da folha',
     'As guias da folha (FGTS e INSS) saem pelo DP depois de fechar a folha e chegam por aqui. Para ver, digite *menu* e escolha Guias do mês.'),
 ];
+
+/**
+ * Os rascunhos da reforma tributária (23/12/2026, o Vitor: "coloca algo sobre a reforma tributária também, para tirar dúvidas disso").
+ * Entram na base como RASCUNHO: a Sona só usa depois que um Diretor conferir e aprovar na tela Base da IA. O primeiro jeito de
+ * perguntar é o nome do tema na enquete dela (whatsappDuvida.ts); a resposta vai em mensagens curtas, uma por linha.
+ */
+export const SABER_DA_REFORMA: readonly ItemDoSaber[] = [
+  R('reforma-o-que-muda', 'fiscal', 'O que muda com a reforma, o que é a reforma tributária, o que muda com a reforma tributária, como funciona a reforma tributária, o que muda para a minha empresa',
+    'A reforma troca cinco tributos por dois. PIS e Cofins viram a CBS, que é federal, e ICMS e ISS viram o IBS, dos estados e municípios. Tem também o Imposto Seletivo, para produtos que fazem mal à saúde ou ao meio ambiente.\nA mudança é aos poucos, começou em 2026 com um período de teste e vai até 2033.\nO imposto passa a ser cobrado no destino, e o que a empresa paga nas compras vira crédito.'),
+  R('reforma-quando', 'fiscal', 'Quando começa a valer, calendário da reforma, quando começa a reforma, prazo da reforma, datas da reforma, cronograma da reforma, quando muda o imposto',
+    '2026 é o ano de teste, as notas já saem com a CBS e o IBS destacados, com alíquotas simbólicas.\nEm 2027 a CBS passa a valer de verdade e o PIS e a Cofins acabam.\nDe 2029 a 2032 o ICMS e o ISS vão diminuindo e o IBS vai subindo, e em 2033 fica só o modelo novo.'),
+  R('reforma-simples', 'fiscal', 'Simples Nacional na reforma, o Simples vai acabar, como fica o Simples na reforma, reforma e Simples Nacional, sou do Simples o que muda, Simples por fora',
+    'O Simples Nacional continua existindo.\nO que muda é que a empresa do Simples vai poder escolher pagar a CBS e o IBS por fora do DAS. Isso pode valer a pena para quem vende para outras empresas, porque o cliente aproveita um crédito maior.\nSe compensa ou não depende de para quem você vende e de quanto compra, por isso vale fazer a conta com os números da empresa.'),
+  R('reforma-mei', 'fiscal', 'MEI na reforma, o MEI vai acabar, como fica o MEI na reforma, reforma e MEI, sou MEI o que muda',
+    'O MEI continua, com a guia mensal em valor fixo.\nA CBS e o IBS entram dentro dessa guia, sem cálculo separado.\nO que merece atenção é a nota fiscal, que ganha campos novos, e o limite de faturamento do ano.'),
+  R('reforma-nota-fiscal', 'fiscal', 'Nota fiscal na reforma, o que muda na nota fiscal, campos novos da nota, CBS e IBS na nota, nota fiscal com IBS e CBS, minha nota vai mudar',
+    'As notas ganham campos novos para a CBS e o IBS, com o código de classificação de cada produto ou serviço.\nO sistema emissor precisa estar atualizado para preencher esses campos.\nSe você emite pelo seu sistema, vale confirmar com o fornecedor dele se já está pronto.'),
+  R('reforma-split-payment', 'fiscal', 'Split payment, o que é split payment, pagamento dividido, imposto separado na hora do pagamento',
+    'No split payment o imposto é separado na hora em que o cliente paga. O valor do tributo vai direto para o governo e a empresa recebe o líquido.\nIsso mexe no caixa, porque o dinheiro do imposto não passa mais pela conta da empresa.\nA implantação é aos poucos e começa pelas vendas entre empresas.'),
+  R('reforma-preco', 'fiscal', 'Meu imposto vai aumentar, vou pagar mais imposto, a reforma aumenta o imposto, como fica o meu preço, preciso mudar o meu preço, imposto vai subir',
+    'Depende do que a empresa vende e do regime dela. Alguns setores têm alíquota reduzida, como saúde, educação e alimentos, e outros podem pagar mais.\nComo o imposto passa a ser cobrado por fora do preço, vale rever a formação de preço e os contratos longos.\nO jeito certo de saber é simular com os números da sua empresa.'),
+];
+
+/** o que entra na Base da IA como rascunho para quem já tem a base gravada (lerSaber) */
+export const SABER_SUGERIDO: readonly ItemDoSaber[] = SABER_DA_REFORMA;

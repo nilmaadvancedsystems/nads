@@ -18,6 +18,7 @@ vi.mock('../../../comum/modoDesenvolvedor', () => ({ guardarPedido: (f: unknown)
 vi.mock('../../../comum/imitacao', () => ({ imitacaoAtual: () => null }));
 
 const { criarWhatsappFirestore } = await import('./whatsapp.firestore');
+const { doc, getDoc, setDoc } = await import('firebase/firestore');
 
 beforeEach(() => { vi.useFakeTimers(); ouvintes.length = 0; limit.mockClear(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -51,5 +52,37 @@ describe('a ação na conversa', () => {
     await vi.advanceTimersByTimeAsync(0);
     ouvintes[0].chegou({ data: () => ({ status: 'concluido' }) });
     await expect(res).resolves.toBe('feito');
+  });
+});
+
+describe('config/whatsapp: as chaves e a consultoria no mesmo documento', () => {
+  const OFERTA = { ativa: true, valor: 'R$ 350,00', duracao: '1 hora', formato: 'por vídeo', pagamento: 'por Pix' };
+  beforeEach(() => { vi.mocked(setDoc).mockClear(); vi.mocked(doc).mockClear(); });
+
+  it('a consultoria grava só o campo dela, com merge: as chaves ficam como estão', async () => {
+    await criarWhatsappFirestore().gravarConsultoria(OFERTA, 'Vitor');
+    expect(vi.mocked(doc).mock.calls[0].slice(1)).toEqual(['config', 'whatsapp']);
+    const [, dados, opcoes] = vi.mocked(setDoc).mock.calls[0] as unknown as [unknown, { consultoria: Record<string, unknown> }, unknown];
+    expect(Object.keys(dados)).toEqual(['consultoria']);
+    expect(dados.consultoria).toMatchObject({ ...OFERTA, atualizadoPor: 'Vitor', atualizadoPorUid: 'u1' });
+    expect(opcoes).toEqual({ merge: true });
+  });
+
+  it('as chaves também gravam com merge, sem levar nem apagar a consultoria', async () => {
+    const { robos } = await import('@nads/core');
+    await criarWhatsappFirestore().gravarChaves({ ...robos.CHAVES_DESLIGADAS, ia: true }, 'Vitor');
+    const [, dados, opcoes] = vi.mocked(setDoc).mock.calls[0] as unknown as [unknown, Record<string, unknown>, unknown];
+    expect(dados.ia).toBe(true);
+    expect(dados).not.toHaveProperty('consultoria');
+    expect(opcoes).toEqual({ merge: true });
+  });
+
+  it('lê a oferta do campo consultoria; sem o documento ou sem o campo, desligada', async () => {
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => ({ ia: true, consultoria: { ...OFERTA, atualizadoPor: 'Vitor', atualizadoEm: '2026-12-23T20:00:00.000Z' } }) } as never);
+    await expect(criarWhatsappFirestore().consultoria()).resolves.toEqual({ ...OFERTA, atualizadoPor: 'Vitor', atualizadoEm: '2026-12-23T20:00:00.000Z' });
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => ({ ia: true }) } as never);
+    await expect(criarWhatsappFirestore().consultoria()).resolves.toMatchObject({ ativa: false, valor: '' });
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => false, data: () => undefined } as never);
+    await expect(criarWhatsappFirestore().consultoria()).resolves.toMatchObject({ ativa: false, valor: '' });
   });
 });

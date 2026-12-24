@@ -1328,7 +1328,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     for (const [caso, frase, resposta, quem] of [
       ['pelo nome', 'Queria falar com o Felipe', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u3']],
       ['pelo nome de quem vê', 'Queria falar com o Savio', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u4']],
-      ['pelo assunto', 'é sobre uma guia', 'a pergunta da pessoa\n\n• Heverton\n• Nilma\n• Sem preferência\n• Selecionei errado 😢', ['u2']],
+      // 23/12/2026 (as personas): a enquete não lista mais quem não abre a Sona; com uma pessoa só, vai direto a ela, com protocolo
+      ['pelo assunto', 'é sobre uma nota fiscal', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u2']],
       ['sem assunto', 'oi', SAUDACAO, ['u2', 'u3', 'u4', 'u6']],
     ]) {
       const { db, sock } = monta();
@@ -1382,7 +1383,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       const c = () => db._docs.get('solicitacoesEmail/' + id);
       await Z.receber(texto(DE_FORA, 'boa tarde'));
       await pronto();
-      await Z.receber(texto(DE_FORA, 'é sobre uma guia'));
+      await Z.receber(texto(DE_FORA, 'é sobre uma nota fiscal'));
       await pronto();
       igual('a resposta com o assunto: pergunta com quem quer falar, e o setor já espera', [textos(sock).slice(1).map(f => f.replace(new RegExp('^(' + W.PERGUNTAS_DA_PESSOA.map(q => q.replace('?', '\\?')).join('|') + ')'), 'a pergunta da pessoa')), c().esperaDe.slice().sort()], [['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência\n• Selecionei errado 😢'], ['u5', 'u6']]);
       await Z.receber(texto(DE_FORA, 'Bia'));
@@ -1398,7 +1399,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       await Z.receber(texto(DE_FORA, 'alguém?'));
       await pronto();
-      igual('sem assunto que o robô conheça: fica com a equipe toda (22/12/2026), e ele não pergunta de novo', [textos(sock), c().esperaDe], [[SAUDACAO, 'Claro! 😊', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, OBRIGADA('a equipe')], ['u1', 'u2', 'u5', 'u6']]);
+      igual('sem assunto que o robô conheça: ela pede uma vez para contar de novo (23/12/2026), e a conversa segue com a equipe toda', [textos(sock), c().esperaDe], [[SAUDACAO, 'Entendi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Desculpa, me perdi um pouquinho', 'Pode me contar com outras palavras o que você precisa?'], ['u1', 'u2', 'u5', 'u6']]);
     }
     {
       const { db, sock } = monta();
@@ -1477,7 +1478,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       // sem empresa, a Sona responde mesmo assim, e qualquer assunto chega só a ele
       const dono = require('../packages/core/src/robos/robosDePc.json').find(x => x.maquina === 'pc-vitor').uid;
       const N = W.NUMERO_QUE_REINICIA, v = d => d._docs.get('solicitacoesEmail/' + W.idDaConversa(N));
-      for (const [assunto, resposta] of [['é sobre uma guia', ['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência\n• Selecionei errado 😢']], ['não sei explicar direito', ['Claro! 😊', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]]]) {
+      for (const [assunto, resposta] of [['é sobre uma nota fiscal', ['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência\n• Selecionei errado 😢']], ['não sei explicar direito', ['Entendi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]]]) {
         const outro = monta();
         outro.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
         Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: N, nome: 'Vitor Dias', empresas: [] }] });
@@ -2658,8 +2659,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         const qual = x.ultima();
         igual('qual dos impostos, sem protocolo ainda', [qual.poll.name, qual.poll.values.length, !!x.doc().atendimento], ['Qual dos impostos abaixo?', 7, false]);
         m = await x.toca(qual, 'FGTS');
+        // a dúvida sem opção (23/12/2026, as personas: quem atendia lia só "tem uma dúvida sobre o FGTS"): ela pergunta qual é, por escrito
+        verdade('FGTS: antes de encaminhar, pergunta qual é a dúvida, ainda sem protocolo', m.length === 2 && W.FRASES_DO_IMPOSTO.conta.includes(m[1]) && !x.doc().atendimento);
+        m = await x.diz('queria saber se o fgts da doméstica vence dia 7 ou dia 20');
         verdade('FGTS: diz com quem é e encaminha, sem perguntar a pessoa, e o protocolo vai separado', /a \*Dora\*.*encaminhar/.test(m[0]) && /número do seu atendimento/.test(m.slice(-1)[0]) && m.length === (W.foraDoHorario(Date.now()) ? 3 : 2));
-        igual('quem atende lê o pedido', [at().pedido, at().setor], [['Tem uma dúvida sobre o FGTS', 'O assunto é com Dora'], 'dp']);
+        igual('quem atende lê o pedido', [at().pedido, at().setor], [['Tem uma dúvida sobre o FGTS, se o fgts da doméstica vence dia 7 ou dia 20', 'O assunto é com Dora'], 'dp']);
         m = await x.toca(qual, 'ICMS');
         verdade('encaminhado, a enquete não muda mais nada', m.length === 1 && m[0].includes(at().protocolo));
       }
@@ -2676,7 +2680,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         igual('não é cliente: oferece o horário', m[1], F.horario[0]);
         m = await x.diz('não quero');
         igual('não quis: explica e confirma', m, [F.soComHorario[0], F.certeza[0]]);
-        m = await x.diz('sim');
+        // a pergunta agora termina em "quer que eu marque um horário?" (as personas: o "sim" ao "tem certeza que não quer" confundia)
+        m = await x.diz('tenho certeza');
         verdade('tem certeza: ela se despede', m.length === 1 && F.tchau.includes(m[0]));
         igual('sem protocolo e fora da espera da equipe', [!!x.doc().atendimento, x.doc().espera, x.doc().esperaDe], [false, false, []]);
         igual('o "obrigado" não recomeça nada', [await x.diz('obrigado'), x.doc().espera], [[], false]);

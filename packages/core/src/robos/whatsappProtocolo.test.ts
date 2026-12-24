@@ -337,3 +337,18 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(P.oQueOPedidoNaoDiz('sim', [], em)).toBe('sim');
   });
 });
+
+describe('o encerramento e a nota no jeito da Sona (23/12/2026, as personas)', () => {
+  it('sem "Olá", sem "Obrigado", sem "menu" e sem ponto no final; o protocolo vai em negrito', async () => {
+    const { FRASES_DO_ENCERRADO_DA_SONA, FRASES_SEM_RESPOSTA_DA_SONA, textoDoEncerradoDaSona, obrigadaPelaNota, OBRIGADA_PELO_COMENTARIO } = await import('./whatsappProtocolo');
+    const { errosDaFrase, vozDaSona } = await import('./whatsappJeitoDaSona');
+    for (const f of [...FRASES_DO_ENCERRADO_DA_SONA, ...FRASES_SEM_RESPOSTA_DA_SONA, obrigadaPelaNota(5), obrigadaPelaNota(2), obrigadaPelaNota(1, true), OBRIGADA_PELO_COMENTARIO]) {
+      expect([f, errosDaFrase(f.replace('{protocolo}', '2026-000032'))]).toEqual([f, '']);
+      expect(f).not.toMatch(/Olá|Obrigado\b|menu/i);
+    }
+    expect(textoDoEncerradoDaSona('2026-000032', 'equipe', vozDaSona(0))).toContain('*2026-000032*');
+    expect(textoDoEncerradoDaSona('2026-000032', 'sem-resposta', vozDaSona(0))).toContain('3 dias úteis');
+    expect(obrigadaPelaNota(2)).toContain('me conta');
+    expect(obrigadaPelaNota(2, true)).not.toContain('me conta');
+  });
+});
