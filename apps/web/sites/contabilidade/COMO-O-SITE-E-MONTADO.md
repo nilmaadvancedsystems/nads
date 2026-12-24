@@ -66,7 +66,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 - **Onde:** `section.quem#para-quem`.
 - **Mostra:** "Com quem a gente trabalha".
-- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`).
+- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional, Lucro Presumido e Lucro Real (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`).
 - **Movimento:** `comQuem()`: a loja abre, a guia é conferida, o sol nasce, a pasta muda. Uma cena por vez.
 - **CSS:** bloco "com quem a gente trabalha".
 
@@ -225,7 +225,7 @@ Edite a `r3-vinho`. Depois de salvar, recarregue a página no servidor local. As
 |---|---|---|
 | WhatsApp (link) | `index.html`: procure `5538984221364` (17 links) | 55 + 38 + número, sem espaços. A mensagem pronta vem depois de `text=`, codificada (`%20` é espaço); há mensagens diferentes |
 | WhatsApp (escrito) | `index.html`: procure `98422-1364` (3: perguntas, contato, rodapé) | `&nbsp;` é um espaço que não quebra linha; mantenha |
-| Telefone fixo | `index.html`: `+553838452074` (6 links), `3845-2074` (5 escritos, mais o `aria-label` da pílula) e `3845-2074` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
+| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (6 links), `98838-4827` (5 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
 | E-mail | `index.html`: `nilmacontabilidade@gmail.com` (`ld+json`, perguntas, contato duas vezes, currículo) | no contato, trocar o link e o texto |
 | Endereço | `index.html`: procure `Martinho`: acha o texto (`ld+json`, perguntas, contato) e também os 4 links de mapa (`maps/search`; neles os espaços são `+` e `ê` é `%C3%AA`) | se mudarem o CEP, o bairro ou a cidade, procure também `39550-000`, `Centro` e `Taiobeiras` |
 | Horário | `index.html`: perguntas e `.dado-hora` | o desenho da semana é separado: larguras `.b-m`, `.b-t`, `.sexta .b-t` e posições `.sem-h em` no `estilo.css`, calculadas de 7h a 18h; os rótulos `7h`, `11h`, `13h`, `18h` estão no HTML |
