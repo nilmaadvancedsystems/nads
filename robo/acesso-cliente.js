@@ -12,6 +12,7 @@
 //     entrar" antes da hora);
 //   - ficou pronta agora e a pessoa nunca entrou: pede o e-mail de criar a senha (24/12/2026), pela mesma caixa da tela
 //     (areaClienteSenhas, que o senha-cliente.js atende).
+//   - o login que ficou de fora das fichas (trocaram o e-mail da pessoa ou apagaram a ficha) perde os links (25/12/2026).
 // NUNCA mexe numa conta da equipe (quem tem usuarios/{uid}): a ficha fica com erro e o login dela não muda.
 // Leituras: dois ouvintes pequenos (as fichas e os ponteiros das empresas); a conta só quando algo muda.
 
@@ -24,6 +25,7 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
   const tokenDe = new Map();    // codigo -> token
   const aplicado = new Map();   // email -> JSON das permissões já gravadas (para não chamar o Auth à toa)
   let prontos = { fichas: false, ponteiros: false };
+  let emailsVistos = null;      // os e-mails das fichas na última varredura dos logins; null = ainda não varreu
   let relogio = null;
   let rodando = false, deNovo = false;
 
@@ -36,6 +38,33 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
     catch (e) { log('Acesso do cliente: não deu para responder na ficha', id, '-', e.message); }
   }
 
+  // o login de cliente cujo e-mail não está em ficha nenhuma: tira os links e derruba as sessões. A lista inteira dos logins
+  // só é lida ao ligar e quando some um e-mail das fichas. Sem ficha nenhuma, não corta ninguém (parece leitura errada).
+  async function cortarSemFicha(porEmail) {
+    if (!porEmail.size || (emailsVistos && [...emailsVistos].every(e => porEmail.has(e)))) { if (emailsVistos) emailsVistos = new Set(porEmail.keys()); return; }
+    const P = core();
+    let pagina, falhou = false;
+    do {
+      const r = await auth.listUsers(1000, pagina);
+      for (const u of r.users) {
+        const c = u.customClaims;
+        if (!c || c.cliente !== true || !Array.isArray(c.a) || !c.a.length) continue;
+        const email = P.normalizarEmail(u.email || '');
+        if (porEmail.has(email)) continue;
+        try {
+          if ((await db.collection('usuarios').doc(u.uid).get()).exists) continue;
+          await auth.setCustomUserClaims(u.uid, { cliente: true, a: [] });
+          await auth.revokeRefreshTokens(u.uid);
+          aplicado.delete(email);
+          log('Acesso do cliente:', email || u.uid, '- não está mais em ficha nenhuma: acesso cortado');
+        } catch (e) { falhou = true; log('Acesso do cliente:', email || u.uid, 'não deu para cortar -', e.message); }
+      }
+      pagina = r.pageToken;
+    } while (pagina);
+    // se algum não foi cortado, a próxima rodada varre de novo
+    emailsVistos = falhou ? null : new Set(porEmail.keys());
+  }
+
   async function rodar() {
     if (rodando) { deNovo = true; return; }
     rodando = true;
@@ -43,6 +72,7 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
       const P = core();
       const lista = [...fichas.entries()].map(([id, f]) => ({ id, email: f.email, ativo: f.ativo !== false, tokens: tokenDe.has(Number(f.codigo)) ? [tokenDe.get(Number(f.codigo))] : [] }));
       const porEmail = P.permissoesPorEmail(lista);
+      await cortarSemFicha(porEmail).catch(e => log('Acesso do cliente: a varredura dos logins falhou -', e.message));
       for (const [email, perm] of porEmail) {
         const minhas = lista.filter(f => P.normalizarEmail(f.email) === email);
         const chave = JSON.stringify(perm);

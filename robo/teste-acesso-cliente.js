@@ -22,6 +22,7 @@ const contas = new Map([['vitor@nilma.com', { uid: 'uid-equipe', email: 'vitor@n
 const chamadas = [];
 let n = 0;
 const auth = {
+  listUsers: async () => { chamadas.push('listar'); return { users: [...contas.values()] }; },
   getUserByEmail: async e => { const u = contas.get(e); if (!u) { const err = new Error('não achou'); err.code = 'auth/user-not-found'; throw err; } return u; },
   createUser: async ({ email }) => { const u = { uid: 'uid-' + (++n), email, customClaims: null }; contas.set(email, u); chamadas.push('criar ' + email); return u; },
   setCustomUserClaims: async (uid, c) => { for (const u of contas.values()) if (u.uid === uid) u.customClaims = c; chamadas.push('permissoes ' + uid + ' ' + c.a.length); },
@@ -102,6 +103,30 @@ const snap = docs => ({ docs: docs.map(([id, x]) => ({ id, data: () => x, get: k
     assert.deepStrictEqual(contas.get('ana@loja.com').customClaims, { cliente: true, a: [T1] });
     assert.deepStrictEqual(convites.map(c => c.email), ['ana@loja.com'], 'a conta zerada recebe o convite');
     assert.ok(!chamadas.some(c => c.includes('uid-1 ')) || !chamadas.some(c => c.startsWith('senha uid-1')), 'a Maria (já cliente) não é zerada');
+
+    // trocaram o e-mail da Ana: o login antigo perde os links; o da equipe com a marca de cliente não é tocado
+    contas.get('vitor@nilma.com').customClaims = { cliente: true, a: [T1] };
+    chamadas.length = 0;
+    const comEmail = email => snap([
+      ['462_maria', { codigo: 462, nome: 'Maria', email: 'maria@padaria.com', ativo: true, situacao: 'pronto' }],
+      ['462_ana', { codigo: 462, nome: 'Ana', email, ativo: true, situacao: 'pronto' }],
+    ]);
+    ouvintes['Acesso do cliente: pessoas'](comEmail('ana@nova.com'));
+    await r.rodar();
+    assert.deepStrictEqual(contas.get('ana@loja.com').customClaims, { cliente: true, a: [] });
+    assert.ok(chamadas.includes('derrubar uid-estranho'), 'as sessões do e-mail antigo caem');
+    assert.deepStrictEqual(contas.get('ana@nova.com').customClaims, { cliente: true, a: [T1] });
+    assert.deepStrictEqual(contas.get('vitor@nilma.com').customClaims, { cliente: true, a: [T1] });
+    assert.deepStrictEqual(contas.get('maria@padaria.com').customClaims, { cliente: true, a: [T1] });
+    // voltou o e-mail antigo: volta a abrir
+    ouvintes['Acesso do cliente: pessoas'](comEmail('ana@loja.com'));
+    await r.rodar();
+    assert.deepStrictEqual(contas.get('ana@loja.com').customClaims, { cliente: true, a: [T1] });
+    // sem ficha nenhuma: não corta ninguém; e sem mudança, não lista de novo
+    chamadas.length = 0;
+    ouvintes['Acesso do cliente: pessoas'](snap([]));
+    await r.rodar();
+    assert.deepStrictEqual(chamadas, []);
 
     console.log('teste-acesso-cliente: ok');
   } finally { r.parar(); }

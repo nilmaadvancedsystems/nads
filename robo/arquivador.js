@@ -814,6 +814,7 @@ async function iniciar() {
       }
       central.iniciarCentral({ db, maquina: 'servidor', log });
     } catch (err) { log('central dos robôs não ligou:', err.message); }
+    try { require('./chave-do-github').iniciarChaveDoGithub({ db, log }); } catch (err) { log('a chave do GitHub não ligou:', err.message); }
     // o FGTS pelo robô, sem o Claude, no Chrome deste servidor (03/11/2026); atende só com o config/fgts.onde = 'servidor'
     if (!SEPARADOS) {
       painel.modulo('fgts', 'FGTS Digital', false, 'esperando o config/fgts.onde');

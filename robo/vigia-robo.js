@@ -1168,6 +1168,7 @@ async function iniciar() {
   // do log de cada robô daqui e o estado da máquina (CPU, memória, disco). Só o vigia com a vez (este iniciar).
   try { require('./central').iniciarCentral({ db, maquina: 'nuvem', log }); }
   catch (err) { log('central dos robôs desligada:', err.message); }
+  try { require('./chave-do-github').iniciarChaveDoGithub({ db, log }); } catch (err) { log('a chave do GitHub não ligou:', err.message); }
   // Texto completo de um e-mail, aberto no painel da tela do Robô.
   try { require('./leituras-gmail').iniciarLeiturasGmail(db, log, getGmail); }
   catch (err) { log('texto completo do e-mail desligado:', err.message); }

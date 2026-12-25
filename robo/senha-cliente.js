@@ -14,6 +14,7 @@
 
 const POR_EMAIL_POR_DIA = 3;
 const TOTAL_POR_DIA = 100;
+const FILA_MAXIMA = 300;
 const diaIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 /** deps: { db, auth, log, ouvir, core, correio: { enviar, podeEnviar, contar }, agora } */
@@ -63,10 +64,22 @@ function iniciarSenhaDoCliente({ db, auth, log, ouvir, core, correio, agora = ()
     } finally { tratando.delete(doc.id); }
   }
 
-  const parar = ouvir('Senha do cliente: pedidos', () => db.collection('areaClienteSenhas'), snap => {
-    for (const d of snap.docs) void tratar(d);
-  }, log);
-  return { tratar, parar };
+  // um pedido por vez (25/12/2026): muitos juntos para o mesmo e-mail passavam todos pelo limite antes de o primeiro contar.
+  // A caixa é aberta: o que passa da fila é apagado sem consultar nada
+  const naFila = new Set();
+  let fila = Promise.resolve();
+  function receber(docs) {
+    for (const d of docs) {
+      if (naFila.has(d.id)) continue;
+      if (naFila.size >= FILA_MAXIMA) { void d.ref.delete().catch(() => {}); continue; }
+      naFila.add(d.id);
+      fila = fila.then(() => tratar(d)).then(() => { naFila.delete(d.id); });
+    }
+    return fila;
+  }
+
+  const parar = ouvir('Senha do cliente: pedidos', () => db.collection('areaClienteSenhas'), snap => { void receber(snap.docs); }, log);
+  return { tratar, receber, parar };
 }
 
 module.exports = { iniciarSenhaDoCliente };

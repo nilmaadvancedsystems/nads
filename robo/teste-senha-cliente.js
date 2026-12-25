@@ -66,5 +66,11 @@ const pedido = (id, x) => ({ id, data: () => x, ref: { delete: async () => { apa
   assert.strictEqual(await r.tratar(pedido('s9', { email: 'ana@padaria.com' })), 'limite');
   assert.strictEqual(enviados.length, antes + 3);
   assert.ok(apagados.includes('s3') && apagados.includes('s6'));
+  // muitos pedidos ao mesmo tempo: o limite por e-mail vale, e o que passa da fila é apagado sem consulta
+  const r2 = iniciarSenhaDoCliente({ db, auth, log: () => {}, ouvir: () => () => {}, core, correio, agora: () => new Date(2026, 10, 20, 10) });
+  const base = enviados.length;
+  await r2.receber(Array.from({ length: 400 }, (_, i) => pedido('m' + i, { email: 'maria@padaria.com' })));
+  assert.strictEqual(enviados.length - base, 3, 'só 3 e-mails, mesmo com 400 pedidos juntos');
+  assert.ok(apagados.includes('m399'));
   console.log('teste-senha-cliente: ok');
 })().catch(e => { console.error(e); process.exit(1); });
