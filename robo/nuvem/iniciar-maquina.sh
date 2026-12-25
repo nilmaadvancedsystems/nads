@@ -71,6 +71,19 @@ if [ ! -x /opt/node/bin/node ] || [ "$(/opt/node/bin/node -v)" != "$NODE_VERSAO"
 fi
 export PATH=/opt/node/bin:$PATH
 
+# A chave de leitura do GitHub (25/12/2026, o repositório privado): uma "deploy key" que só lê, e só o nads. Vem do metadado
+# segredo-github-chave (em base64); sem ele, segue o endereço público, como antes. Fica fora da pasta do código.
+CHAVE=$BASE/github-leitura
+if [ ! -s "$CHAVE" ] && valor=$(meta segredo-github-chave) && [ -n "$valor" ]; then
+  (umask 077; printf '%s' "$valor" | base64 -d > "$CHAVE")
+fi
+if [ -s "$CHAVE" ]; then
+  chown robo:robo "$CHAVE"; chmod 600 "$CHAVE"
+  command -v ssh >/dev/null || { apt-get update -q && apt-get install -y -q openssh-client; }
+  REPO=git@github.com:nilmaadvancedsystems/nads.git
+  export GIT_SSH_COMMAND="ssh -i $CHAVE -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$BASE/github-conhecidos"
+fi
+
 if [ ! -d "$CODIGO/.git" ]; then
   git clone -q --depth 50 --branch "$RAMO" "$REPO" "$CODIGO"
 fi
@@ -91,6 +104,12 @@ if [ -d "$ANTIGO" ] && [ ! -f "$SCRIPTS/.migrado-do-entregas-2" ]; then
   echo "iniciar-maquina: $n arquivo(s) de credenciais e estado copiados de $ANTIGO" > /dev/console
 fi
 chown -R robo:robo "$BASE"
+# o código que já estava aqui passa a usar a chave, se ela lê o repositório (o interruptor usa esta configuração)
+if [ -s "$CHAVE" ] && sudo -u robo env GIT_SSH_COMMAND="$GIT_SSH_COMMAND" git ls-remote --exit-code "$REPO" "refs/heads/$RAMO" >/dev/null 2>&1; then
+  sudo -u robo git -C "$CODIGO" config core.sshCommand "$GIT_SSH_COMMAND"
+  sudo -u robo git -C "$CODIGO" remote set-url origin "$REPO"
+  echo "iniciar-maquina: o código vem com a chave de leitura" > /dev/console
+fi
 if [ ! -d "$SCRIPTS/node_modules" ]; then
   sudo -u robo env PATH="$PATH" npm ci --omit=dev --no-audit --no-fund --prefix "$SCRIPTS" >/dev/null 2>&1 \
     || sudo -u robo env PATH="$PATH" npm install --omit=dev --no-audit --no-fund --prefix "$SCRIPTS" >/dev/null 2>&1
