@@ -35,6 +35,7 @@ function criarChave({ raiz = RAIZ, windows = process.platform === 'win32', casa 
     },
     /** passa o código a usar a chave; false se ela ainda não lê o repositório (e nada muda) */
     async ligar() {
+      // a troca no Windows confere, grava e só então muda o endereço; se algo falha, ela mesma desfaz (chave-do-github.ps1)
       if (windows) return (await ps('-Ligar')).ok;
       if (!(await rodar('git', ['ls-remote', '--exit-code', SSH, 'refs/heads/desenvolvimento'], { GIT_SSH_COMMAND: comando })).ok) return false;
       return (await rodar('git', ['-C', raiz, 'config', 'core.sshCommand', comando])).ok

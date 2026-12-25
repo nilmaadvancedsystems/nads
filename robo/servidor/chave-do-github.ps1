@@ -21,7 +21,8 @@ while ($raiz -and -not (Test-Path (Join-Path $raiz 'usr\bin\ssh-keygen.exe'))) {
 if (-not $raiz) { throw "Não achei o ssh que vem com o Git (a partir de $git)." }
 $usr = Join-Path $raiz 'usr\bin'
 $barra = { param($p) $p -replace '\\', '/' }
-$comandoSsh = '"' + (& $barra (Join-Path $usr 'ssh.exe')) + '" -i "' + (& $barra $Chave) + '" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="' + (& $barra ($Chave + '.conhecidos')) + '"'
+# aspas simples: o PowerShell 5.1 tira as duplas ao passar o texto para o git (25/12/2026: gravava só "C:/Program")
+$comandoSsh = "'" + (& $barra (Join-Path $usr 'ssh.exe')) + "' -i '" + (& $barra $Chave) + "' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile='" + (& $barra ($Chave + '.conhecidos')) + "'"
 function Rodar-Git { & $git -c safe.directory=* -C $Codigo @args; if ($LASTEXITCODE) { throw ('o git não conseguiu: ' + ($args -join ' ')) } }
 
 if ($Desligar) {
@@ -63,8 +64,9 @@ Remove-Item Env:GIT_SSH_COMMAND
 if (-not $leu) { throw 'A chave ainda não lê o repositório. Ela já foi posta no GitHub? Nada mudou nesta máquina.' }
 if (Test-Path (Join-Path $Codigo '.git')) {
   Rodar-Git config core.sshCommand $comandoSsh
+  # o endereço só troca depois de o git baixar com o que ficou gravado; se não baixar, volta tudo como estava
+  try { Rodar-Git fetch -q $SSH desenvolvimento } catch { & $git -c safe.directory=* -C $Codigo config --unset core.sshCommand; throw }
   Rodar-Git remote set-url origin $SSH
-  Rodar-Git fetch -q origin desenvolvimento
 } else {
   & $git -c "core.sshCommand=$comandoSsh" clone --branch desenvolvimento $SSH $Codigo
   if ($LASTEXITCODE) { throw 'O código não foi baixado.' }
