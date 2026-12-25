@@ -15,7 +15,7 @@ import { estamosAtualizando } from '@nads/ui';
 import { criarCacheDaAtualizacao } from '../../../comum/cacheDaAtualizacao';
 import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
 import { lerPeloEspelho, ouvirPeloEspelho } from './espelhos.firestore';
-import { bancoDaConferencia } from './tarefas.firestore';
+import { bancoDoContabil, COLECAO_CONFERENCIA } from './bancoDoContabil.firestore';
 import { guardar, guardarLote } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
@@ -94,7 +94,7 @@ export async function bytesDoCcmeiNoBanco(nome: string): Promise<Uint8Array> {
 
 /** O documento da empresa na Conferência (só leitura: de onde sai o plano "do balancete"). */
 export async function conferenciaNoBanco(nome: string): Promise<Record<string, unknown> | null> {
-  const s = await getDoc(doc(bancoDaConferencia(), 'empresas', formatos.slug(nome)));
+  const s = await getDoc(doc(bancoDoContabil(), COLECAO_CONFERENCIA, formatos.slug(nome)));
   return s.exists() ? s.data() : null;
 }
 

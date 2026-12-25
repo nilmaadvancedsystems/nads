@@ -19,7 +19,7 @@ vi.mock('firebase/firestore', () => ({
     new Promise<void>((resolver, recusar) => { gravacoes.push({ caminho, dados, opcoes, resolver, recusar }); }),
 }));
 vi.mock('../../../comum/modoDesenvolvedor', () => ({ guardar: <F>(f: F) => f }));
-vi.mock('./extrator.firestore', () => ({ bancoDaConferencia: () => ({}) }));
+vi.mock('./entregas.firestore', () => ({ bancoDoEntregas: () => ({}), renovarLogin: () => Promise.resolve() }));
 
 const { criarLancatudoFirestore } = await import('./lancatudo.firestore');
 const foto = (dados: Record<string, unknown> | undefined, pendente = false) => ({ data: () => dados, metadata: { hasPendingWrites: pendente } });

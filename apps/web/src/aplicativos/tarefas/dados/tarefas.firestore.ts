@@ -4,8 +4,8 @@
 //   rotinas/{empresa}_{competência}_{departamento}          → a execução (estado de cada etapa)
 //   rotinas/{empresa}_{competência}_{departamento}/eventos   → o que aconteceu, com hora e pessoa
 //                                                             (só acrescentado: é a base da produtividade)
-// Lê também, sem gravar, os arquivos do Extrator (coleção `extrator`, ainda no banco da Conferência até o
-// Extratudo mudar), para o check automático.
+// Lê também, sem gravar, os arquivos do Extrator (coleção `extrator`, no mesmo banco), para o check
+// automático.
 // Cuidados, os mesmos da Conferência e do Extratudo:
 // - carrega só a competência pedida (uma consulta), não a coleção inteira;
 // - nada é gravado antes de a competência chegar do banco;
@@ -13,26 +13,16 @@
 // - a leitura negada (o login ainda chegando, ou a liberação do computador acabando de sair) tenta de novo sozinha
 //   (1, 2, 4 e 8 s); só avisa se continuar, e uma vez só para todos os meses (não um aviso por mês).
 import { escutasDoBanco, extrator as x, formatos, tarefas as t, type empresas, type usuarios } from '@nads/core';
-import { getApps, initializeApp } from 'firebase/app';
 import {
-  arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot, query, where,
-  writeBatch as writeBatchBruto, type Firestore,
+  arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, where,
+  writeBatch as writeBatchBruto,
 } from 'firebase/firestore';
+import { bancoDoContabil, COLECAO_EXTRATOR } from './bancoDoContabil.firestore';
 import { bancoDoEntregas, renovarLogin } from './entregas.firestore';
 import { guardarLote } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
 const writeBatch = ((...a: Parameters<typeof writeBatchBruto>) => guardarLote(writeBatchBruto(...a))) as typeof writeBatchBruto;
-
-/** Configuração web pública do projeto conferencia-nilma (a mesma da Conferência). */
-const CONFIG_CONFERENCIA = {
-  apiKey: 'AIzaSyAkYvoKljQFKJDiYvkpYHwFmjc2cpEl9Go',
-  authDomain: 'conferencia-nilma.firebaseapp.com',
-  projectId: 'conferencia-nilma',
-  storageBucket: 'conferencia-nilma.firebasestorage.app',
-  messagingSenderId: '1037380082378',
-  appId: '1:1037380082378:web:c21407e582534572953233',
-};
 
 const COLECAO = 'rotinas';
 
@@ -40,16 +30,6 @@ type Aviso = (mensagem: string) => void;
 
 export interface RepoTarefasFirestore extends t.RepoTarefas {
   definirAviso(fn: Aviso): void;
-}
-
-/** O banco da Conferência (se outro aplicativo já abriu nesta página, usa a mesma conexão). */
-export function bancoDaConferencia(): Firestore {
-  const app = getApps().find(a => a.name === 'conferencia') ?? initializeApp(CONFIG_CONFERENCIA, 'conferencia');
-  try {
-    return initializeFirestore(app, { ignoreUndefinedProperties: true });
-  } catch {
-    return getFirestore(app);
-  }
 }
 
 interface Carga { chegou: boolean; execucoes: Map<string, t.Execucao> }
@@ -232,8 +212,8 @@ export function criarRepoTarefasFirestore(lista: readonly empresas.EmpresaDoEscr
 
 /** O que o Extrator guardou da empresa: os arquivos e os bancos adicionados (só leitura, para o check automático). */
 export async function extratorNoBanco(nome: string): Promise<x.EmpresaExtrator> {
-  const db = bancoDaConferencia();
+  const db = bancoDoContabil();
   const id = formatos.slug(nome);
-  const [d, s] = await Promise.all([getDoc(doc(db, 'extrator', id)), getDocs(collection(db, 'extrator', id, 'arquivos'))]);
+  const [d, s] = await Promise.all([getDoc(doc(db, COLECAO_EXTRATOR, id)), getDocs(collection(db, COLECAO_EXTRATOR, id, 'arquivos'))]);
   return x.empresaDoBanco(nome, (d.data() as Partial<x.DocEmpresaExtrator> | undefined) || null, s.docs.map(a => a.data() as x.ArquivoImportado));
 }

@@ -1756,6 +1756,30 @@ service cloud.firestore {
       allow delete: if ehAdmin();
     }
 
+    // Os dados do Contábil que ficavam no conferencia-nilma (25/12/2026, o dono: fechar o banco antigo): a Conferência (lá,
+    // `empresas`) e o Extrator, com o Creditor, o Lançatudo e os históricos. Quem está no nads lê e grava, como as rotinas.
+    match /conferencia/{empresa} {
+      allow read: if membroNoNads();
+      allow create, update: if membroNoNads() && empresa.matches('^[a-z0-9-]{1,200}$') && texto(request.resource.data.nome, 300);
+      allow delete: if ehAdmin();
+      match /notas/{id} {
+        allow read, delete: if membroNoNads();
+        allow create, update: if membroNoNads()
+          && request.resource.data.keys().hasOnly(['itens']) && request.resource.data.itens is list;
+      }
+    }
+    match /extrator/{empresa} {
+      allow read: if membroNoNads();
+      allow create, update: if membroNoNads() && empresa.matches('^[a-z0-9-]{1,200}$') && texto(request.resource.data.nome, 300);
+      allow delete: if ehAdmin();
+      match /arquivos/{id} {
+        allow read, create, update, delete: if membroNoNads();
+      }
+      match /{parte}/{id} {
+        allow read, create, update: if membroNoNads() && parte in ['creditor', 'lancatudo', 'contabil'];
+      }
+    }
+
     match /anexosIA/{id} {
       allow read: if membro() && resource.data.criadoPorUid == request.auth.uid;
       function cria1(d) { return membro()

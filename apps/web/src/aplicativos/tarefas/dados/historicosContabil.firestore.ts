@@ -3,8 +3,9 @@
 // (extratudo/dados/creditor.firestore.ts): ouvido em tempo real; nada é gravado antes de chegar do banco; grava só o que
 // mudou; erro vai para o aviso da tela. Sem banco (modo desenvolvedor), fica na memória com os padrões.
 import { tarefas as tf } from '@nads/core';
-import { doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
-import { bancoDaConferencia } from './extrator.firestore';
+import { doc, setDoc as setDocBruto } from 'firebase/firestore';
+import { bancoDoContabil, COLECAO_EXTRATOR, gravarInsistindo } from './bancoDoContabil.firestore';
+import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 import { guardar, ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
@@ -24,7 +25,7 @@ export interface RepoHistoricosContabil {
   definirAviso(fn: Aviso): void;
 }
 
-const DOC = ['extrator', 'escritorio', 'contabil', 'historicos'] as const;
+const DOC = [COLECAO_EXTRATOR, 'escritorio', 'contabil', 'historicos'] as const;
 
 let repo: RepoHistoricosContabil | null = null;
 
@@ -37,7 +38,7 @@ const mesmos = (a: tf.ModelosDoHistorico, b: tf.ModelosDoHistorico) =>
   tf.HISTORICOS_DO_CONTABIL.every(h => a[h.id] === b[h.id]);
 
 function criarRepoFirestore(): RepoHistoricosContabil {
-  const db = bancoDaConferencia();
+  const db = bancoDoContabil();
   let modelos: tf.ModelosDoHistorico = tf.MODELOS_PADRAO;
   let chegaram = false;
   let ver = 0;
@@ -45,11 +46,11 @@ function criarRepoFirestore(): RepoHistoricosContabil {
   const ouvintes = new Set<() => void>();
   const avisarTodos = () => { ver++; for (const f of ouvintes) f(); };
 
-  onSnapshot(doc(db, ...DOC), s => {
+  ouvirInsistindo(doc(db, ...DOC), s => {
     modelos = tf.modelosDoDocumento(s.exists() ? s.data() : null);
     chegaram = true;
     avisarTodos();
-  }, err => avisar('Não consegui ler os históricos do Contábil na nuvem: ' + err.message));
+  }, err => avisar('Não consegui ler os históricos do Contábil na nuvem: ' + ((err as Error)?.message || err)));
 
   return {
     modelos: () => modelos,
@@ -58,7 +59,7 @@ function criarRepoFirestore(): RepoHistoricosContabil {
       if (!chegaram || mesmos(modelos, m)) return; // antes de chegar do banco, nunca grava
       modelos = m;
       avisarTodos();
-      setDoc(doc(db, ...DOC), { ...m, atualizadoEm: new Date().toISOString() })
+      gravarInsistindo(() => setDoc(doc(db, ...DOC), { ...m, atualizadoEm: new Date().toISOString() }), 'historicos-contabil')
         .catch((err: Error) => avisar('Não deu para salvar os históricos do Contábil na nuvem: ' + err.message));
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },

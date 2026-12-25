@@ -1,5 +1,5 @@
-// Repositório do Creditor no banco: o MESMO Firestore da Conferência (projeto conferencia-nilma).
-//   empresas/{slug(nome)}                   → SÓ LEITURA: o documento da Conferência, de onde saem o
+// Repositório do Creditor no banco do Entregas, com o login da equipe (bancoDoContabil.firestore.ts).
+//   conferencia/{slug(nome)}                → SÓ LEITURA: o documento da Conferência, de onde saem o
 //                                              balancete (`contas`) ou, se ele foi apagado ao sair, o
 //                                              plano (`balanceteAssinatura`). O Creditor nunca grava aqui.
 //   extrator/{slug(nome)}/creditor/contas   → as contas e históricos que a pessoa confirmou ou trocou
@@ -10,8 +10,9 @@
 // Cuidados, os mesmos da Conferência: carrega só a empresa aberta; nada é gravado antes de as duas
 // leituras chegarem; grava só o que mudou; se falhar, avisa 'Não deu para salvar "…" na nuvem: …'.
 import { creditor as cr, escutasDoBanco, formatos } from '@nads/core';
-import { doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
-import { bancoDaConferencia } from './extrator.firestore';
+import { doc, setDoc as setDocBruto } from 'firebase/firestore';
+import { bancoDoContabil, COLECAO_CONFERENCIA, COLECAO_EXTRATOR, gravarInsistindo } from './bancoDoContabil.firestore';
+import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
@@ -34,7 +35,7 @@ interface Carga {
 }
 
 export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
-  const db = bancoDaConferencia();
+  const db = bancoDoContabil();
   const cargas = new Map<string, Carga>();
   let ver = 0;
   const ouvintes = new Set<() => void>();
@@ -49,18 +50,18 @@ export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
     const c: Carga = { balancete: cr.SEM_BALANCETE, balanceteChegou: false, config: cr.CONFIG_VAZIA, configChegou: false, clientes: {}, clientesChegaram: false };
     cargas.set(nome, c);
     const id = formatos.slug(nome);
-    const falhou = (err: Error) => avisar('Não consegui ler "' + nome + '" na nuvem: ' + err.message);
-    const pararBalancete = onSnapshot(doc(db, 'empresas', id), s => {
+    const falhou = (err: unknown) => avisar('Não consegui ler "' + nome + '" na nuvem: ' + ((err as Error)?.message || err));
+    const pararBalancete = ouvirInsistindo(doc(db, COLECAO_CONFERENCIA, id), s => {
       c.balancete = cr.balanceteDoDocumento(s.exists() ? s.data() : null);
       c.balanceteChegou = true;
       avisarTodos();
     }, falhou);
-    const pararContas = onSnapshot(doc(db, 'extrator', id, 'creditor', 'contas'), s => {
+    const pararContas = ouvirInsistindo(doc(db, COLECAO_EXTRATOR, id, 'creditor', 'contas'), s => {
       c.config = cr.configDoDocumento(s.exists() ? s.data() : null);
       c.configChegou = true;
       avisarTodos();
     }, falhou);
-    const pararClientes = onSnapshot(doc(db, 'extrator', id, 'creditor', 'clientes'), s => {
+    const pararClientes = ouvirInsistindo(doc(db, COLECAO_EXTRATOR, id, 'creditor', 'clientes'), s => {
       c.clientes = cr.clientesDoDocumento(s.exists() ? s.data() : null);
       c.clientesChegaram = true;
       avisarTodos();
@@ -75,15 +76,15 @@ export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
   let historicos = cr.historicosDoDocumento(null);
   let historicosChegaram = false;
   let ouvindoHistoricos = false;
-  const DOC_HISTORICOS = ['extrator', 'escritorio', 'creditor', 'historicos'] as const;
+  const DOC_HISTORICOS = [COLECAO_EXTRATOR, 'escritorio', 'creditor', 'historicos'] as const;
   function ouvirHistoricos() {
     if (ouvindoHistoricos) return;
     ouvindoHistoricos = true;
-    onSnapshot(doc(db, ...DOC_HISTORICOS), s => {
+    ouvirInsistindo(doc(db, ...DOC_HISTORICOS), s => {
       historicos = cr.historicosDoDocumento(s.exists() ? s.data() : null);
       historicosChegaram = true;
       avisarTodos();
-    }, err => avisar('Não consegui ler os históricos na nuvem: ' + err.message));
+    }, err => avisar('Não consegui ler os históricos na nuvem: ' + ((err as Error)?.message || err)));
   }
 
   return {
@@ -98,7 +99,7 @@ export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
       const gravar = { contas: nova.contas, nomes: nova.nomes, atualizadoEm: new Date().toISOString() };
       c.config = gravar; // a tela já vê a mudança; o banco confirma pelo onSnapshot
       avisarTodos();
-      setDoc(doc(db, 'extrator', formatos.slug(nome), 'creditor', 'contas'), gravar)
+      gravarInsistindo(() => setDoc(doc(db, COLECAO_EXTRATOR, formatos.slug(nome), 'creditor', 'contas'), gravar), 'contas|' + nome)
         .catch((err: Error) => avisar('Não deu para salvar "' + nome + '" na nuvem: ' + err.message));
     },
     salvarClientes(nome, novos) {
@@ -106,7 +107,7 @@ export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
       if (!carregada(c) || cr.mesmosClientes(c.clientes, novos)) return;
       c.clientes = novos;
       avisarTodos();
-      setDoc(doc(db, 'extrator', formatos.slug(nome), 'creditor', 'clientes'), { clientes: novos, atualizadoEm: new Date().toISOString() })
+      gravarInsistindo(() => setDoc(doc(db, COLECAO_EXTRATOR, formatos.slug(nome), 'creditor', 'clientes'), { clientes: novos, atualizadoEm: new Date().toISOString() }), 'clientes|' + nome)
         .catch((err: Error) => avisar('Não deu para salvar os clientes de "' + nome + '" na nuvem: ' + err.message));
     },
     historicos: () => { ouvirHistoricos(); return historicos; },
@@ -116,7 +117,7 @@ export function criarRepoCreditorFirestore(): RepoCreditorFirestore {
       if (!historicosChegaram || cr.mesmosHistoricos(historicos, h)) return; // antes de chegar do banco, nunca grava
       historicos = h;
       avisarTodos();
-      setDoc(doc(db, ...DOC_HISTORICOS), { ...h, atualizadoEm: new Date().toISOString() })
+      gravarInsistindo(() => setDoc(doc(db, ...DOC_HISTORICOS), { ...h, atualizadoEm: new Date().toISOString() }), 'historicos-creditor')
         .catch((err: Error) => avisar('Não deu para salvar os históricos na nuvem: ' + err.message));
     },
     assinar(f) {
