@@ -12,7 +12,7 @@ publicada, juntava a mudança e publicava. Quem publicou de uma cópia velha apa
 | Pasta | Projeto | O que tem |
 | --- | --- | --- |
 | `entregas/` | `entregas-2e5e2` (o banco do nads, da Área do Cliente e dos robôs) | `firestore.rules`, `firebase.json`, `publicado.json` |
-| `conferencia/` | `conferencia-nilma` (Extrator, Creditor, Lançatudo) | só o `firebase.json` por enquanto (veja abaixo) |
+| `conferencia/` | `conferencia-nilma` (o banco antigo do Contábil, fechado em 25/12/2026) | `firestore.rules` e `firebase.json` (veja abaixo) |
 
 - **`firestore.rules`:** a regra, igual à do ar byte a byte. O `.gitattributes` não deixa o git trocar o fim de linha.
 - **`firebase.json`:** só `{ "firestore": { "rules": "firestore.rules" } }`. A trava de conexões (`scripts/conexoes.mjs`) confere.
@@ -80,16 +80,10 @@ Em 23/12/2026 ela estava em 250.085 e foi enxugada para 211.317 (folga de 44.683
 
 ## O conferencia-nilma
 
-A regra de lá continua **aberta** (`allow read, write: if true`, reaberta em 25/11/2026; o fechamento quebrou o Extrator, o
-Creditor e o Lançatudo). Ela fica aberta até as coleções migrarem para o Entregas.
+Fechado em 25/12/2026. Os dados do Contábil (Conferência, Extrator, Creditor, Lançatudo e históricos) foram copiados para o
+`entregas-2e5e2`, coleções `conferencia` e `extrator`, e o site e o robô já leem e gravam lá, com o login da equipe. O que
+ficou no banco antigo é só a cópia de antes: nada foi apagado.
 
-Ela ainda **não** está no repositório. A conta do gcloud deste PC não tem acesso ao `conferencia-nilma` (403 na API das
-regras), e o firebase CLI, que tem acesso, não tem comando para ler a regra. Quando a conta do gcloud puder ler, rode:
-
-```bash
-npm run regra:conferencia -- --trazer
-```
-
-A conta precisa dos papéis "Firebase Rules Viewer" e "Service Usage Consumer" no `conferencia-nilma`, ou de um
-`gcloud auth login` com a conta que tem o projeto, informada em `REGRA_GCLOUD_CONTA`. Depois disso, o fluxo é o mesmo:
-`npm run regra:conferencia`.
+A conta do gcloud deste PC não lê as regras desse projeto (403), por isso o `npm run regra:conferencia` ainda não funciona. O
+fechamento foi publicado pelo firebase CLI, dentro de `firebase/conferencia/`. Não reabra: se faltar algum dado, leia pelo
+console do Firebase com a conta do escritório.
