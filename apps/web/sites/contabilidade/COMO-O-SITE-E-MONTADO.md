@@ -51,7 +51,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 - **Onde:** `section.area#area-do-cliente`.
 - **Mostra:** o botão "Entrar na Área do Cliente", a linha de ajuda e uma maquete (imitação da tela, com dados inventados: "Empresa Exemplo Ltda").
 - **Peças:** `.ac`; o aparelho `.apar` (celular; notebook de 768 px para cima); cinco telas `.tela` (`.t-geral`, `.t-docs`, `.t-guias`, `.t-dp`, `.t-pedidos`); a lista de partes `.ac-lista`; cartões soltos `.solto`.
-- **Movimento:** `areaDoCliente()`: passa sozinha pelas partes uma vez e paga uma guia na tela. Para quando a pessoa escolhe uma parte ou toca na maquete. A troca de parte funciona mesmo sem JavaScript (são botões de escolha, `.ac-r`, que o CSS lê).
+- **Movimento:** `areaDoCliente()`: passa sozinha pelas partes uma vez, na ordem da lista, e paga uma guia na tela. Para quando a pessoa escolhe uma parte ou toca na maquete. A troca de parte funciona mesmo sem JavaScript (são botões de escolha, `.ac-r`, que o CSS lê).
 - **CSS:** blocos "Área do Cliente" e "a tela da Área do Cliente".
 
 ### 5. O escritório

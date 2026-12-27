@@ -490,6 +490,7 @@ section { position: relative; overflow-x: clip; }
 
 @media (min-width: 768px) {
   .so-largo { display: inline-flex !important; }
+  .m-ic.so-largo { display: grid !important; }
   .m-card.so-largo { display: block !important; }
   .so-cel { display: none !important; }
   .ac-palco { padding-bottom: 28px; }
@@ -546,6 +547,8 @@ section { position: relative; overflow-x: clip; }
 .m-item { display: flex; align-items: center; gap: .7em; padding: .6em .7em; border-radius: .7em; color: #5E5D64; line-height: 1.2; }
 .m-pe { display: grid; gap: .25em; margin-top: auto; padding: .9em; border: 1px solid #E6E6EA; border-radius: 1em; background: #F7F7F8; }
 .m-pe .m-bt { margin-top: .4em; }
+.m-bt-zap { color: #128C4B; }
+.m-pe .m-bt-zap .i { width: 1.6em; height: 1.6em; }
 .m-corpo { min-width: 0; }
 .tela { align-content: start; gap: .9em; padding: 1em; }
 .cel-tela > .m-card { margin: .8em .8em 0; }
@@ -569,7 +572,8 @@ section { position: relative; overflow-x: clip; }
 .m-resumo b { font-size: 1.35em; font-weight: 700; letter-spacing: -.02em; }
 .m-guia, .m-doc { display: flex; align-items: center; gap: .7em; padding: .65em 0; }
 .m-guia + .m-guia, .m-doc + .m-doc, .m-conversa + .m-doc { border-top: 1px solid #EDEDF0; }
-.m-sigla { display: grid; place-items: center; flex: none; width: 3.1em; height: 2.6em; border-radius: .7em; background: #EEEEF0; color: #5E5D64; font-size: .84em; font-weight: 700; }
+.m-sigla { display: grid; place-items: center; flex: none; width: 2.6em; height: 2.6em; }
+.m-sigla svg { width: 2.1em; height: 2.1em; }
 .m-valor { font-weight: 600; white-space: nowrap; }
 .m-soltar { display: grid; justify-items: center; gap: .4em; padding: 1.2em .6em; border: 1.5px dashed #C9C9D0; border-radius: .9em; background: #F7F7F8; color: #B0262D; text-align: center; }
 .m-duas, .m-pilha { display: grid; gap: .9em; min-width: 0; align-content: start; }
@@ -577,7 +581,8 @@ section { position: relative; overflow-x: clip; }
 .m-n { display: grid; place-items: center; flex: none; width: 2.9em; height: 2.9em; border: 1px solid #E6E6EA; border-radius: 50%; }
 .m-n .marca-n { height: 1.7em; }
 .m-tabela { padding-block: .3em; }
-.m-arq { display: grid; place-items: center; flex: none; width: 2.7em; height: 3em; border-radius: .6em; background: #F9E7E7; color: #A1232A; font-size: .8em; font-weight: 700; }
+.m-arq { display: grid; place-items: center; flex: none; width: 2.3em; }
+.m-arq svg { width: 2.1em; height: 2.625em; }
 .m-ini { display: grid; place-items: center; flex: none; width: 2.7em; height: 2.7em; border-radius: 50%; background: #F9E7E7; color: #A1232A; font-weight: 700; }
 .m-ini.c2 { background: #DDF4FF; color: #0757B8; }
 .m-ini.c3 { background: #DAFBE1; color: #116329; }

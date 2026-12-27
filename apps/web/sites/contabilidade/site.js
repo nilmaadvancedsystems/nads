@@ -6,7 +6,7 @@
 //   botões           sobem um pouco sob o mouse, o ícone acena, e cedem ao apertar
 //   números          o contador gira e fecha no número: cada algarismo dá uma volta e para onde estava; a forma dá um pulso
 //   departamentos    cada miniatura faz o serviço do departamento, uma depois da outra: barras, visto, crachás, assinatura
-//   Área do Cliente  a história de uma guia: o botão "Ver as guias" é tocado, a tela troca e o DAS é carimbado "Pago"
+//   Área do Cliente  a maquete passeia pelas partes, na ordem da lista; nas guias, o DAS é carimbado "Pago"
 //   o escritório     a conta é feita: as teclas 7, ×, 3 e = afundam e o N responde; a frase e o parágrafo acendem na rolagem
 //   com quem         cada cartão conta a sua cena, uma por vez: a loja abre, a guia é conferida, o sol nasce, a pasta muda de mão
 //   como começar     o caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele; no fim, o botão chama
@@ -641,22 +641,21 @@ function passarDepartamentos() {
   trilho.addEventListener('pointercancel', largar);
 }
 
-/** A história de uma guia, em menos de cinco segundos: o aparelho assenta com a Visão geral, o botão "Ver as guias" é tocado,
-    a tela de Guias empurra a anterior e o DAS é carimbado "Pago". Depois a maquete passeia uma vez pelas outras partes e
-    descansa.
+/** A maquete assenta com a Visão geral e passeia uma vez pelas partes, na ordem da lista ao lado (27/12/2026, o dono: "ta
+    pulando a central de documentos?"). Nas Guias, o DAS é carimbado "Pago". Depois descansa.
       troca    a tela que sai anda 24 px e apaga; a que entra vem do outro lado. Quase não se cruzam: entre uma e outra o que
                se vê é o fundo do aplicativo, nunca um texto por trás do outro
-      passeio  Visão geral (2 s) → Guias (7 s, com o pagamento) → Departamento pessoal → Solicitações → Central de documentos
-               → Visão geral, e para. O tempo de cada parte enche o item dela na lista (no celular, um trilho sob o ícone).
+      passeio  Visão geral (2 s) → Central de documentos (7 s) → Guias (com o pagamento) → Departamento pessoal
+               → Solicitações → Visão geral, e para. O tempo de cada parte enche o item dela na lista (no celular, um trilho sob o ícone).
                Espera com a área fora da tela, o teclado dentro ou a aba escondida e, do primeiro ato em diante, com o
-               mouse em cima da lista (é onde a pessoa escolhe). O primeiro ato (a Visão geral, o toque no botão e o
-               "Pago") acontece sempre que a área está na tela. Acaba de vez quando a pessoa escolhe uma parte ou toca
+               mouse em cima da lista (é onde a pessoa escolhe). O primeiro ato (a Visão geral)
+               acontece sempre que a área está na tela. Acaba de vez quando a pessoa escolhe uma parte ou toca
                na maquete; o dedo que só está rolando a página não conta como toque */
 function areaDoCliente() {
   const ac = um('.ac');
   if (!ac || semMovimento) return;
   const PARTE = 7000;
-  const PASSEIO = ['geral', 'guias', 'dp', 'pedidos', 'docs', 'geral'];
+  const PASSEIO = ['geral', 'docs', 'guias', 'dp', 'pedidos', 'geral'];
   const SOLTO = { guias: '.solto-c', docs: '.solto-d', pedidos: '.solto-e' };   // o cartão solto que fala de cada parte
   const escolhas = todos('.ac-r', ac);
   const nome = escolha => escolha.id.slice(2);
@@ -725,25 +724,12 @@ function areaDoCliente() {
     relogio = null;
     parada = true;
   };
-  /** Um dedo toca no botão "Ver as guias": ele afunda e volta. */
-  const dedo = () => {
-    const botao = um('.t-geral .m-bt-c', ac);
-    createTimeline({ onComplete: () => soltar([botao]) })
-      .add(botao, { scale: MENOR, duration: T.toque, ease: 'out(2)' }, 0)
-      .add(botao, { scale: 1, ease: viva() }, T.toque);
-  };
   const andar = () => {
     if (parada) return;
     const miolo = um('.ai-' + PASSEIO[passo] + ' .ac-tempo i', ac);
-    let tocou = passo > 0;
     miolo.parentElement.classList.add('corre');
     relogio = animate(miolo, {
       x: ['-101%', '0%'], duration: passo ? PARTE : 2000, ease: 'linear', autoplay: false,
-      onUpdate: a => {
-        if (tocou || a.currentTime < 1700) return;
-        tocou = true;
-        dedo();
-      },
       onComplete: () => {
         relogio = null;
         apagar(miolo);
