@@ -943,6 +943,103 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .flu-nilma .liga { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--vinho-claro); color: #FFFFFF; }
   .flu-nilma .liga .i { width: 22px; height: 22px; }
 }
+/* ------------------------------------------------ CELULAR (27/12/2026; o dono: "o layout do site pro mobile ta feia") */
+/* tudo o que é só do celular em pé mora aqui, depois do resto: página mais curta, títulos sempre no eixo, texto na largura
+   toda do cartão e nenhuma peça cortada */
+@media (max-width: 639px) {
+  :root { --secao: 56px; }
+  .cabeca { margin-bottom: 24px; }
+  .cabeca p { font-size: 1.0625rem; }
+  .cabeca-esq { text-align: center; }
+  .nums-lista { gap: 2px; padding-inline: 6px; }
+  .num-t { font-size: clamp(.6875rem, 3.5vw, .875rem); }
+
+  /* abertura: duas peças inteiras lado a lado, o cartão do escritório e o aparelho (a guia já aparece dentro dele) */
+  .cena { font-size: min(2vw, 9.4px); min-height: 36em; margin-top: 18px; }
+  .lq-guia { display: none; }
+  .lq-n { left: -19.4em; top: 5em; width: 22em; transform: rotate(-5deg); }
+  .cel-hero { left: -1.5em; top: 1em; rotate: 3deg; transform-origin: 50% 56em; }   /* rotate solto: o transform é da entrada (site.js) */
+  .cel-hero .m-guia .m-selo { padding-inline: .5em; font-size: .86em; }
+  .lq-tom-a { left: -24em; transform: rotate(-13deg); }
+  .lq-tom-b { left: 3em; transform: rotate(12deg); }
+  .n-grande { left: 5.2em; top: 2.8em; width: 7.4em; height: 12em; }
+  .lq-nome { left: 1.8em; top: 16.6em; width: 16em; }
+  .lq-nome b { font-size: 1.75em; white-space: nowrap; }
+  .lq-lista { left: 1.7em; top: 21em; gap: .7em; }
+  .lq-lista b { display: inline; }
+  .lq-lista > span { gap: .5em; font-size: 1.32em; }
+  .lq-lista .solto-ico { width: 2.1em; height: 2.1em; }
+  .lq-lista .solto-ico .i { width: 1.2em; height: 1.2em; }
+
+  /* departamentos: passam de lado com o dedo; a beira do próximo cartão aparece, para mostrar que há mais */
+  .medalhao { display: none; }
+  .deps { border-radius: 36px; }
+  .deps-grade { grid-auto-flow: column; grid-auto-columns: 84%; gap: 12px; margin-inline: calc(var(--m) * -1); padding: 4px var(--m) 40px; margin-bottom: -14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m); scrollbar-width: none; }
+  .deps-grade::-webkit-scrollbar { display: none; }
+  .dep { scroll-snap-align: start; align-content: start; grid-template-columns: 88px minmax(0, 1fr); padding: 20px 20px 24px; border-radius: 30px; }
+  .dep h3 { font-size: 1.3125rem; }
+  .deps { padding-bottom: calc(var(--secao) - 26px); }
+
+  /* Área do Cliente: a tela do aparelho sem a sobra vazia de baixo */
+  .apar-tela { height: 35em; }
+
+  /* o escritório */
+  .esc { margin-top: 56px; padding-block: 16px 64px; }
+  .esc-grade { gap: 32px; }
+  .esc-texto { text-align: center; }
+  .esc-frase .p { margin-inline: auto; }
+  .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
+  .esc-texto .acoes { justify-content: center; margin-top: 22px; }
+  .mosaico { max-width: 300px; }
+  .mosaico .pc:nth-child(n+10) { display: none; }
+
+  /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
+  .quem { padding-bottom: calc(var(--secao) + 40px); }
+  .qc { grid-template-columns: 84px minmax(0, 1fr); column-gap: 14px; padding: 20px; border-radius: 30px; }
+  .qc h3 { grid-area: 1 / 2; align-self: center; font-size: 1.25rem; }
+  .qc .cena-svg { grid-area: 1 / 1; }
+  .qc p { grid-column: 1 / -1; margin-top: 12px; }
+  .qc .bt { width: 100%; justify-self: stretch; margin-top: 16px; }
+  .qc-rural { min-height: 286px; }
+  .qc-rural p { margin-top: 6px; }
+  .campo { height: 128px; }
+
+  /* três passos */
+  .passos { border-radius: 36px; }
+  .passos .cabeca { margin-bottom: 28px; }
+  .passos-lista { gap: 32px; }
+  .passos-lista li { gap: 18px; }
+  .passo-ico { width: 80px; height: 80px; padding: 5px; }
+  .passo-luz .i { width: 32px; height: 32px; }
+  .passo-ico b { width: 30px; height: 30px; font-size: .9375rem; }
+  .caminho-v { left: 20px; top: 40px; width: 40px; height: calc(100% - 80px); }
+  .passos .acoes { margin-top: 32px; }
+
+  /* dúvidas: as perguntas vêm logo depois do título */
+  .baloes { display: none; }
+  .duvidas h2 { text-align: center; }
+  .duvidas-grade { gap: 22px; }
+  details, summary { border-radius: 26px; }
+  summary { min-height: 60px; padding: 8px 10px 8px 20px; font-size: 1.0625rem; }
+  .seta { width: 40px; height: 40px; }
+  .resp { padding: 0 20px 20px; }
+
+  /* contato: os balões do mesmo tamanho, e o horário só por escrito */
+  .contato { border-radius: 36px 36px 0 0; }
+  .contato-grade, .dados { gap: 12px; }
+  .conversa { padding: 28px 20px 22px; border-radius: 32px; }
+  .falas { justify-items: stretch; }
+  .fala { display: flex; justify-content: space-between; }
+  .dado { border-radius: 28px; }
+  .semana { display: none; }
+
+  /* o WhatsApp vira um botão redondo no canto, que não tapa o texto; o telefone continua na abertura, no contato e no rodapé */
+  .flu-pos { justify-content: flex-end; padding-right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .flu-nilma { height: 60px; padding: 5px; }
+  .flu-nilma .liga { display: none; }
+  .flu-nilma .bt { gap: 0; width: 50px; min-height: 50px; padding: 0; font-size: 0; }
+  .flu-nilma .bt .i { width: 28px; height: 28px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 .parado *, .parado *::before, .parado *::after { transition: none !important; }
 @media print {

@@ -44,7 +44,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 - **Mostra:** Contábil, Fiscal, Departamento Pessoal e Societário.
 - **Peças:** quatro cartões (`.dep-a` a `.dep-d`), cada um com nome, frase, lista com vistos e miniatura (`.dep-cena`); e o medalhão do N (`.medalhao`).
 - **Movimento:** `departamentos()`: os cartões assentam, o medalhão encaixa e cada miniatura faz um serviço (`miniatura()`). Com o mouse, repete.
-- **CSS:** bloco "departamentos". Uma coluna no celular, duas de 640 px para cima; de 1024 px para cima o medalhão fica no centro dos quatro.
+- **CSS:** bloco "departamentos". No celular os cartões passam de lado com o dedo; duas colunas de 640 px para cima; de 1024 px para cima o medalhão fica no centro dos quatro.
 
 ### 4. Área do Cliente
 
@@ -115,7 +115,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 - **Onde:** `aside.flu-pos`, com `.flu-nilma` dentro.
 - **Mostra:** um botão preso embaixo da tela. No computador, com a frase "Vamos conversar sobre a sua empresa?"; abaixo de 900 px, o botão e um ícone de telefone.
 - **Movimento:** `pilula()`: aparece depois da primeira tela, chama até três vezes e some no contato, no "trabalhar conosco" e no rodapé (no celular, também na Área do Cliente).
-- **CSS:** bloco "a pílula do WhatsApp".
+- **CSS:** bloco "a pílula do WhatsApp". No celular ela é um botão redondo no canto.
 
 ## As peças que se repetem
 
@@ -176,6 +176,8 @@ Ficam no começo do `estilo.css`, em `:root` (variáveis: o valor é escrito uma
 | 900 px | números numa pílula só; escritório, perguntas e como começar lado a lado; pílula com a frase; o `site.js` também muda (variável `largo`) |
 | 1024 px | medalhão no centro; Área com a lista ao lado; contato em dois blocos |
 | 1000, 1240 e 1600 px | ajustes da faixa do currículo, do contato e de telas grandes |
+
+**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
 
 A primeira tela nova tem as suas: **deitado** é a partir de 820 px e mais largo que alto; o resto é **em pé**. Há ainda ajustes para celular baixo, notebook baixo (até 740 px de altura) e tela grande.
 
