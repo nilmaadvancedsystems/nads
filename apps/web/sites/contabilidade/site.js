@@ -285,7 +285,7 @@ function aoDesenhar(fazer) {
 /** A primeira tela, na ordem em que o olho anda: o texto; o aparelho, no eixo; o leque, que abre de trás dele; a marca, que
     se desenha no cartão branco; a prova, que é a guia paga. Uma coisa de cada vez, e nada some depois de aparecer.
     Os tempos contam de quando a tela começa a ser desenhada (aoDesenhar), não de quando o módulo roda:
-      0 a 1,1 s     o título, linha por linha; a linha de apoio; os dois botões; o telefone e "Já sou cliente"
+      0 a 1,1 s     o título, linha por linha; os dois botões; o telefone e "Já sou cliente"
       0,8 a 2 s     o aparelho da Área do Cliente sobe D.grande, no eixo
       0,94 a 2,14 s o leque abre de trás dele: o cartão do N, à esquerda
       1,08 a 2,28 s e a guia do mês, à direita (ainda "A vencer")
@@ -329,7 +329,6 @@ function abertura() {
 function entrar(comTitulo) {
   const cenaBox = um('.cena');
   const linhas = comTitulo ? todos('.titulo .l') : [];
-  const apoio = comTitulo ? todos('.hero-apoio') : [];
   const acoes = comTitulo ? todos('.hero-acoes .bt') : [];
   const links = comTitulo ? todos('.hero-links') : [];
   const celular = um('.cel-hero', cenaBox);
@@ -345,7 +344,6 @@ function entrar(comTitulo) {
   const tl = linhaDoTempo();
   if (comTitulo) {
     tl.add(linhas, { opacity: [0, 1], y: [14, 0], duration: 700, delay: stagger(120) }, 0)
-      .add(apoio, { opacity: [0, 1], y: [D.texto, 0], duration: 600 }, 260)
       .add(acoes, { opacity: [0, 1], y: [D.texto, 0], duration: 600, delay: stagger(100) }, 400)
       .add(links, { opacity: [0, 1], duration: 500, ease: 'linear' }, 620);
   }
@@ -370,7 +368,7 @@ function entrar(comTitulo) {
   aoDesenhar(() => {
     const atraso = comTitulo ? Math.min(ADIANTA, window.performance.now() - NA_HORA) : 0;
     if (atraso > 0) tl.seek(atraso, true);
-    tocar(tl, [...linhas, ...apoio, ...acoes, ...links, celular, ...folhas, contorno, n, ...metades], () => {
+    tocar(tl, [...linhas, ...acoes, ...links, celular, ...folhas, contorno, n, ...metades], () => {
       soltarFolhas(folhas);
       for (const b of acoes) entrando.delete(b);
       // a prova, logo depois do encaixe do N: o carimbo da guia dá o pulso e vira "Pago", e a linha do DAS de dentro do aparelho
