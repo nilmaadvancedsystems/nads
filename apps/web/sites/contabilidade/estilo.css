@@ -418,6 +418,7 @@ section { position: relative; overflow-x: clip; }
 .deps::before { content: ''; position: absolute; right: -150px; top: -96px; width: 340px; height: 340px; border-radius: 50%; background: var(--rose-2); opacity: .75; }
 .deps .caixa { position: relative; }
 .deps-grade { position: relative; display: grid; gap: 14px; }
+.deps-passa { display: none; }
 .medalhao { position: relative; justify-self: center; width: 116px; height: 116px; margin-bottom: 2px; border-radius: 50%; background: #FFFFFF; box-shadow: var(--sombra); }
 .medalhao svg { position: absolute; left: 29.8%; top: 17%; width: 40.4%; height: 66%; overflow: visible; }
 /* abaixo de 1024 px a miniatura abre o cartão, ao lado do nome; de 1024 para cima ela fica no canto, ao lado da lista */
@@ -977,10 +978,29 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .deps-grade::-webkit-scrollbar { display: none; }
   .dep { scroll-snap-align: start; align-content: start; grid-template-columns: 88px minmax(0, 1fr); padding: 20px 20px 24px; border-radius: 30px; }
   .dep h3 { font-size: 1.3125rem; }
-  .deps { padding-bottom: calc(var(--secao) - 26px); }
+  .deps-grade.arrasta { scroll-snap-type: none; cursor: grabbing; }
+  .deps { padding-bottom: 36px; }
+  .deps-passa { position: relative; display: flex; align-items: center; justify-content: center; }
+  .deps-passa button { display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--carmim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .deps-seta { width: 48px; height: 48px; border-radius: 50%; }
+  .deps-passa .deps-seta { background: #FFFFFF; box-shadow: var(--sombra); transition: opacity .25s ease; }
+  .deps-seta .i { width: 22px; height: 22px; stroke-width: 2.4; }
+  .deps-volta { margin-right: 12px; } .deps-volta .i { transform: rotate(90deg); }
+  .deps-segue { margin-left: 12px; } .deps-segue .i { transform: rotate(-90deg); }
+  .deps-seta[aria-disabled="true"] { opacity: .4; }
+  .deps-ponto { width: 26px; height: 44px; }
+  .deps-ponto::before { content: ''; width: 9px; height: 9px; border-radius: 999px; background: #D9A9AD; transition: width .3s var(--assentar), background-color .3s ease; }
+  .deps-ponto[aria-current]::before { width: 22px; background: var(--carmim); }
 
   /* Área do Cliente: a tela do aparelho sem a sobra vazia de baixo */
   .apar-tela { height: 35em; }
+  /* os ícones e o nome da parte ficam em cima do aparelho: quem toca vê a tela trocar logo abaixo, sem a página pular
+     (o rádio de verdade, que recebe o foco, fica na altura dos ícones) */
+  .ac { display: flex; flex-direction: column; }
+  .ac-r { top: 28px; bottom: auto; }
+  .ac-lista { order: -2; margin-top: 4px; }
+  .ac-falas { order: -1; margin: 24px 0 22px; }
+  .ac-palco { margin-bottom: 40px; }
 
   /* o escritório */
   .esc { margin-top: 56px; padding-block: 16px 64px; }
@@ -989,8 +1009,19 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  .mosaico { max-width: 300px; }
-  .mosaico .pc:nth-child(n+10) { display: none; }
+  /* o mosaico vira uma fileira só, simétrica: + e − de um lado, o N maior no meio, × e = do outro */
+  .mosaico { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: none; }
+  .mosaico .pc { display: none; flex: 0 1 54px; }
+  .mosaico .pc .pc-f { border-radius: 50%; }
+  .mosaico .pc:nth-child(1), .mosaico .pc:nth-child(3), .mosaico .pc:nth-child(5), .mosaico .pc:nth-child(7) { display: grid; }
+  .mosaico .pc:nth-child(5) { order: 1; }
+  .mosaico .pc-n { display: grid; flex-basis: 92px; order: 2; }
+  .mosaico .pc:nth-child(3) { order: 3; }
+  .mosaico .pc:nth-child(7) { order: 4; }
+  .mosaico .pc:nth-child(3), .mosaico .pc:nth-child(5) { color: #FFFFFF; }
+  .mosaico .pc:nth-child(3) .pc-f, .mosaico .pc:nth-child(5) .pc-f { background: #C8323A; }
+  .mosaico .pc:nth-child(1), .mosaico .pc:nth-child(7) { color: var(--rubor); }
+  .mosaico .pc:nth-child(1) .pc-f, .mosaico .pc:nth-child(7) .pc-f { background: #953040; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
   .quem { padding-bottom: calc(var(--secao) + 40px); }
@@ -1039,6 +1070,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .flu-nilma .bt { gap: 0; width: 50px; min-height: 50px; padding: 0; font-size: 0; }
   .flu-nilma .bt .i { width: 28px; height: 28px; }
 }
+@media (max-width: 639px) and (hover: hover) { .deps-grade { cursor: grab; user-select: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 .parado *, .parado *::before, .parado *::after { transition: none !important; }
 @media print {

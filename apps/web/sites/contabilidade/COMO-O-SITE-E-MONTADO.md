@@ -44,7 +44,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 - **Mostra:** Contábil, Fiscal, Departamento Pessoal e Societário.
 - **Peças:** quatro cartões (`.dep-a` a `.dep-d`), cada um com nome, frase, lista com vistos e miniatura (`.dep-cena`); e o medalhão do N (`.medalhao`).
 - **Movimento:** `departamentos()`: os cartões assentam, o medalhão encaixa e cada miniatura faz um serviço (`miniatura()`). Com o mouse, repete.
-- **CSS:** bloco "departamentos". No celular os cartões passam de lado com o dedo; duas colunas de 640 px para cima; de 1024 px para cima o medalhão fica no centro dos quatro.
+- **CSS:** bloco "departamentos". No celular os cartões passam de lado: com o dedo, pelas setas e bolinhas ou arrastando com o mouse (`passarDepartamentos()`, que cria a barra `.deps-passa`); duas colunas de 640 px para cima; de 1024 px para cima o medalhão fica no centro dos quatro.
 
 ### 4. Área do Cliente
 
@@ -177,7 +177,7 @@ Ficam no começo do `estilo.css`, em `:root` (variáveis: o valor é escrito uma
 | 1024 px | medalhão no centro; Área com a lista ao lado; contato em dois blocos |
 | 1000, 1240 e 1600 px | ajustes da faixa do currículo, do contato e de telas grandes |
 
-**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
+**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
 
 A primeira tela nova tem as suas: **deitado** é a partir de 820 px e mais largo que alto; o resto é **em pé**. Há ainda ajustes para celular baixo, notebook baixo (até 740 px de altura) e tela grande.
 

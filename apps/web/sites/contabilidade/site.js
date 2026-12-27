@@ -565,6 +565,76 @@ function departamentos() {
   }
 }
 
+/** No celular os quatro departamentos ficam lado a lado e passam com o dedo (rolagem do próprio navegador). Aqui entram os
+    outros jeitos de passar: a seta de cada lado, as bolinhas (que também dizem em qual cartão se está) e arrastar com o mouse.
+    A barra é criada aqui: sem este arquivo a rolagem continua valendo. De 640 px para cima o CSS a esconde. */
+function passarDepartamentos() {
+  const trilho = um('.deps-grade');
+  const cartoes = todos('.dep', trilho);
+  const nomes = cartoes.map(c => um('h3', c).textContent.trim());
+  const botao = (classe, rotulo, agir) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = classe;
+    b.setAttribute('aria-label', rotulo);
+    b.addEventListener('click', agir);
+    return b;
+  };
+  const lugar = k => cartoes[k].offsetLeft - cartoes[0].offsetLeft;
+  const perto = x => cartoes.reduce((m, c, k) => (Math.abs(lugar(k) - x) < Math.abs(lugar(m) - x) ? k : m), 0);
+  const ir = k => {
+    atual = Math.max(0, Math.min(cartoes.length - 1, k));
+    trilho.scrollTo({ left: lugar(atual), behavior: semMovimento ? 'auto' : 'smooth' });
+    marcar();
+  };
+  const seta = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-baixo"/></svg>';
+  let atual = 0;
+  const volta = botao('deps-seta deps-volta', 'Departamento anterior', () => ir(atual - 1));
+  const segue = botao('deps-seta deps-segue', 'Próximo departamento', () => ir(atual + 1));
+  volta.innerHTML = seta;
+  segue.innerHTML = seta;
+  const pontos = nomes.map((nome, k) => botao('deps-ponto', nome, () => ir(k)));
+  const barra = document.createElement('div');
+  barra.className = 'deps-passa';
+  barra.append(volta, ...pontos, segue);
+  trilho.after(barra);
+  function marcar() {
+    pontos.forEach((p, k) => (k === atual ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
+    // aria-disabled, e não disabled: o foco do teclado não se perde ao chegar à ponta
+    volta.setAttribute('aria-disabled', String(atual === 0));
+    segue.setAttribute('aria-disabled', String(atual === cartoes.length - 1));
+  }
+  marcar();
+  // enquanto a rolagem suave de um clique corre, quem vale é o destino: a marca só acompanha a posição quando ela para
+  let parou = 0;
+  trilho.addEventListener('scroll', () => {
+    window.clearTimeout(parou);
+    parou = window.setTimeout(() => {
+      if (!mao) { atual = perto(trilho.scrollLeft); marcar(); }
+    }, 90);
+  }, { passive: true });
+
+  // o mouse segura e arrasta; o dedo fica com a rolagem do navegador
+  let mao = null;
+  trilho.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || trilho.scrollWidth <= trilho.clientWidth + 1) return;
+    mao = { x: e.clientX, de: trilho.scrollLeft, k: perto(trilho.scrollLeft) };
+    trilho.setPointerCapture(e.pointerId);
+    trilho.classList.add('arrasta');
+  });
+  trilho.addEventListener('pointermove', e => { if (mao) trilho.scrollLeft = mao.de + mao.x - e.clientX; });
+  const largar = e => {
+    if (!mao) return;
+    const andou = mao.x - e.clientX;
+    const k = Math.abs(andou) > 40 ? Math.max(perto(trilho.scrollLeft) * Math.sign(andou), (mao.k + Math.sign(andou)) * Math.sign(andou)) * Math.sign(andou) : mao.k;
+    mao = null;
+    ir(k);
+    window.setTimeout(() => { if (!mao) trilho.classList.remove('arrasta'); }, 600); // o encaixe do CSS só volta depois de assentar
+  };
+  trilho.addEventListener('pointerup', largar);
+  trilho.addEventListener('pointercancel', largar);
+}
+
 /** A história de uma guia, em menos de cinco segundos: o aparelho assenta com a Visão geral, o botão "Ver as guias" é tocado,
     a tela de Guias empurra a anterior e o DAS é carimbado "Pago". Depois a maquete passeia uma vez pelas outras partes e
     descansa.
@@ -1201,6 +1271,7 @@ function pilula() {
 pilula();
 areaDoCliente();
 respostas();
+passarDepartamentos();
 if (semMovimento) {
   raiz.classList.remove('abre', 'monta');
 } else {
