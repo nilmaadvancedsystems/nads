@@ -992,15 +992,24 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .deps-ponto::before { content: ''; width: 9px; height: 9px; border-radius: 999px; background: #D9A9AD; transition: width .3s var(--assentar), background-color .3s ease; }
   .deps-ponto[aria-current]::before { width: 22px; background: var(--carmim); }
 
-  /* Área do Cliente: a tela do aparelho sem a sobra vazia de baixo */
-  .apar-tela { height: 35em; }
+  /* Área do Cliente: o aparelho com cara de celular: estreito e alto (perto de 1 para 2), moldura fina, a hora e a câmera no
+     alto; atrás dele só o disco claro, e nada solto por cima da tela */
+  .apar { width: min(268px, 76vw); padding: 7px; border-radius: 44px; }
+  .apar-tela { height: 43.4em; border-radius: 37px; font-size: calc(100cqw / 21); }
+  .apar-tela::before { content: '9:41'; display: block; height: 2.7em; padding: .85em 0 0 2em; background: #FFFFFF; font-size: 1em; font-weight: 600; line-height: 1.4; color: #1D1C1F; }
+  .apar-tela::after { content: ''; position: absolute; top: .8em; left: 50%; width: 5.6em; height: 1.55em; margin-left: -2.8em; border-radius: 99px; background: #1A0508; }
+  .apar-tela .m-topo { padding-top: .5em; }
+  .apar-tela .m-resumo { gap: 1em; padding-inline: .8em; }
+  .apar-tela .m-resumo b, .apar-tela .m-resumo small { white-space: nowrap; }
+  .ac-disco { top: 14%; }
+  .ac-petala, .ac .solto-c { display: none; }
   /* os ícones e o nome da parte ficam em cima do aparelho: quem toca vê a tela trocar logo abaixo, sem a página pular
      (o rádio de verdade, que recebe o foco, fica na altura dos ícones) */
   .ac { display: flex; flex-direction: column; }
   .ac-r { top: 28px; bottom: auto; }
   .ac-lista { order: -2; margin-top: 4px; }
   .ac-falas { order: -1; margin: 24px 0 22px; }
-  .ac-palco { margin-bottom: 40px; }
+  .ac-palco { margin-bottom: 0; }
 
   /* o escritório */
   .esc { margin-top: 56px; padding-block: 16px 64px; }
