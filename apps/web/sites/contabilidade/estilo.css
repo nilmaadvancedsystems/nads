@@ -971,10 +971,10 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .lq-lista .solto-ico { width: 2.1em; height: 2.1em; }
   .lq-lista .solto-ico .i { width: 1.2em; height: 1.2em; }
 
-  /* departamentos: passam de lado com o dedo; a beira do próximo cartão aparece, para mostrar que há mais */
+  /* departamentos: um cartão por vez, na largura toda (o dono: "mostra um cartao so"); passam de lado, e a barra de baixo mostra que há mais */
   .medalhao { display: none; }
   .deps { border-radius: 36px; }
-  .deps-grade { grid-auto-flow: column; grid-auto-columns: 84%; gap: 12px; margin-inline: calc(var(--m) * -1); padding: 4px var(--m) 40px; margin-bottom: -14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m); scrollbar-width: none; }
+  .deps-grade { grid-auto-flow: column; grid-auto-columns: 100%; gap: calc(var(--m) * 2); margin-inline: calc(var(--m) * -1); padding: 4px var(--m) 40px; margin-bottom: -14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m); scrollbar-width: none; }
   .deps-grade::-webkit-scrollbar { display: none; }
   .dep { scroll-snap-align: start; align-content: start; grid-template-columns: 88px minmax(0, 1fr); padding: 20px 20px 24px; border-radius: 30px; }
   .dep h3 { font-size: 1.3125rem; }

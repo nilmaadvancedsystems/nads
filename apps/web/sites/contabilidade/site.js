@@ -584,11 +584,13 @@ function passarDepartamentos() {
   const perto = x => cartoes.reduce((m, c, k) => (Math.abs(lugar(k) - x) < Math.abs(lugar(m) - x) ? k : m), 0);
   const ir = k => {
     atual = Math.max(0, Math.min(cartoes.length - 1, k));
+    indo = true;
     trilho.scrollTo({ left: lugar(atual), behavior: semMovimento ? 'auto' : 'smooth' });
     marcar();
   };
   const seta = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-baixo"/></svg>';
   let atual = 0;
+  let indo = false; // a caminho do cartão pedido: até chegar, uma parada no meio (aparelho lento) não muda a marca
   const volta = botao('deps-seta deps-volta', 'Departamento anterior', () => ir(atual - 1));
   const segue = botao('deps-seta deps-segue', 'Próximo departamento', () => ir(atual + 1));
   volta.innerHTML = seta;
@@ -610,9 +612,15 @@ function passarDepartamentos() {
   trilho.addEventListener('scroll', () => {
     window.clearTimeout(parou);
     parou = window.setTimeout(() => {
-      if (!mao) { atual = perto(trilho.scrollLeft); marcar(); }
+      if (mao) return;
+      if (indo && perto(trilho.scrollLeft) !== atual) return;
+      indo = false;
+      atual = perto(trilho.scrollLeft);
+      marcar();
     }, 90);
   }, { passive: true });
+
+  for (const gesto of ['touchstart', 'wheel']) trilho.addEventListener(gesto, () => { indo = false; }, { passive: true });
 
   // o mouse segura e arrasta; o dedo fica com a rolagem do navegador
   let mao = null;
