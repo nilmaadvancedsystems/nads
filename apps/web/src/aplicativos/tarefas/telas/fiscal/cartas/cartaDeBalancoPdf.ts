@@ -17,7 +17,7 @@ const LARGURA = A4.l - 2 * MARGEM;
 export const ENDERECO = [
   'Travessa Martinho Rego nº 30 – Salas 101/105 – Centro – Taiobeiras/MG',
   'Tel.: (38) 98838-4827 / E-mail: nilmacontabilidade@gmail.com',
-  'Site: www.nilmacontabilidade.com.br',
+  'Site: nilmacontabilidade.com',
 ];
 const CONTADORA = { nome: 'Nilma Dias Oliveira', crc: 'CRC - MG088272-O' };
 /** o tamanho reservado para a assinatura PKCS#7 (bytes; vira o dobro em hexadecimal) */
