@@ -11,7 +11,7 @@ export function PortaDaArea({ veio }: { veio: VeioParaAPorta | null }) {
   const [vendo, setVendo] = useState(false);
   // o mesmo link do "Já sou cliente" do site, com a seta virada
   const voltar = <a href={enderecoDoSiteDaqui()}><Icone nome="seta" width={18} height={18} strokeWidth={2.2} />Voltar ao site</a>;
-  const pe = <NotaDaEntrada>A Nilma nunca pede a sua senha por WhatsApp, telefone ou e-mail.</NotaDaEntrada>;
+  const pe = <NotaDaEntrada>A Nilma Contabilidade nunca pede a sua senha por WhatsApp, telefone ou e-mail.</NotaDaEntrada>;
   const apoio = 'Guias, documentos e solicitações da sua empresa.';
   // a espera já vem com o texto e a altura da tela pronta: quando o formulário chega, nada pula
   if (vm.conferindo) return <MolduraDaEntrada titulo="Entre na" destaque="Área do Cliente" apoio={apoio} voltar={voltar} pe={pe}><p className="porta-texto porta-espera" role="status">Abrindo…</p></MolduraDaEntrada>;
