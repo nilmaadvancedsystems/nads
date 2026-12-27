@@ -57,7 +57,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 ### 5. O escritório
 
 - **Onde:** `section.esc#escritorio`.
-- **Mostra:** "A matemática fica por nossa conta", um parágrafo sobre o escritório e o botão "Como chegar".
+- **Mostra:** "Do imposto à folha, a gente faz", um parágrafo sobre o escritório e o botão "Como chegar".
 - **Peças:** a borda ondulada (`.onda`), o mosaico (`.mosaico`, um teclado de calculadora com o N) e o texto (`.esc-texto`).
 - **Movimento:** `escritorio()`: as teclas 7, ×, 3 e = afundam e o N responde. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
 - **CSS:** bloco "o escritório".
@@ -177,7 +177,7 @@ Ficam no começo do `estilo.css`, em `:root` (variáveis: o valor é escrito uma
 | 1024 px | medalhão no centro; Área com a lista ao lado; contato em dois blocos |
 | 1000, 1240 e 1600 px | ajustes da faixa do currículo, do contato e de telas grandes |
 
-**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
+**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, o escritório sem as teclas (só o N no fundo), departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
 
 A primeira tela nova tem as suas: **deitado** é a partir de 820 px e mais largo que alto; o resto é **em pé**. Há ainda ajustes para celular baixo, notebook baixo (até 740 px de altura) e tela grande.
 

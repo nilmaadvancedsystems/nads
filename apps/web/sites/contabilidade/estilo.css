@@ -1018,19 +1018,15 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  /* o mosaico vira uma fileira só, simétrica: + e − de um lado, o N maior no meio, × e = do outro */
-  .mosaico { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: none; }
-  .mosaico .pc { display: none; flex: 0 1 54px; }
-  .mosaico .pc .pc-f { border-radius: 50%; }
-  .mosaico .pc:nth-child(1), .mosaico .pc:nth-child(3), .mosaico .pc:nth-child(5), .mosaico .pc:nth-child(7) { display: grid; }
-  .mosaico .pc:nth-child(5) { order: 1; }
-  .mosaico .pc-n { display: grid; flex-basis: 92px; order: 2; }
-  .mosaico .pc:nth-child(3) { order: 3; }
-  .mosaico .pc:nth-child(7) { order: 4; }
-  .mosaico .pc:nth-child(3), .mosaico .pc:nth-child(5) { color: #FFFFFF; }
-  .mosaico .pc:nth-child(3) .pc-f, .mosaico .pc:nth-child(5) .pc-f { background: #C8323A; }
-  .mosaico .pc:nth-child(1), .mosaico .pc:nth-child(7) { color: var(--rubor); }
-  .mosaico .pc:nth-child(1) .pc-f, .mosaico .pc:nth-child(7) .pc-f { background: #953040; }
+  /* sem as teclas: do mosaico fica só o N, grande e apagado, no fundo, como no rodapé */
+  .esc { overflow-x: clip; }
+  .esc-grade { position: static; }
+  .esc-texto { position: relative; z-index: 1; }
+  .mosaico { position: absolute; inset: 0; display: block; max-width: none; margin: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .mosaico .pc { display: none; }
+  .mosaico .pc-n { position: absolute; display: block; right: -70px; bottom: -40px; width: 250px; height: 408px; aspect-ratio: auto; opacity: .13; }
+  .pc-n .pc-f { display: none; }
+  .pc-n > svg { inset: 0; width: 100%; height: 100%; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
   .quem { padding-bottom: calc(var(--secao) + 40px); }
