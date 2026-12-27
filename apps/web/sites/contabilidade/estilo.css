@@ -955,13 +955,12 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .num-t { font-size: clamp(.6875rem, 3.5vw, .875rem); }
 
   /* abertura: duas peças inteiras lado a lado, o cartão do escritório e o aparelho (a guia já aparece dentro dele) */
-  .cena { font-size: min(2vw, 9.4px); min-height: 36em; margin-top: 18px; }
-  .lq-guia { display: none; }
-  .lq-n { left: -19.4em; top: 5em; width: 22em; transform: rotate(-5deg); }
-  .cel-hero { left: -1.5em; top: 1em; rotate: 3deg; transform-origin: 50% 56em; }   /* rotate solto: o transform é da entrada (site.js) */
+  .cena { font-size: min(2vw, 9.4px); min-height: calc(44em + 92px); margin-top: 18px; }
+  .lq-guia, .lq-tom { display: none; }
+  .lq-n { left: -19.4em; top: 6em; width: 22em; height: 36em; transform: rotate(-5deg); }
+  .cel-hero { left: -1.5em; top: 1em; height: 42em; rotate: 3deg; transform-origin: 50% 56em; }   /* rotate solto: o transform é da entrada (site.js) */
+  .cel-hero .m-envia, .cel-hero .m-atende { display: none; }
   .cel-hero .m-guia .m-selo { padding-inline: .5em; font-size: .86em; }
-  .lq-tom-a { left: -24em; transform: rotate(-13deg); }
-  .lq-tom-b { left: 3em; transform: rotate(12deg); }
   .n-grande { left: 5.2em; top: 2.8em; width: 7.4em; height: 12em; }
   .lq-nome { left: 1.8em; top: 16.6em; width: 16em; }
   .lq-nome b { font-size: 1.75em; white-space: nowrap; }
