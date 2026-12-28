@@ -18,10 +18,10 @@ const digitos = (s: string) => s.replace(/\D/g, '');
 
 /**
  * O número da tabela como o OCR leu, com o C/D: a vírgula no lugar do ponto ("1,395,00D"), o ponto a mais ("5,.384,25C"), o
- * risco na frente ("—6.069,19C") e o C lido como € ("12.115,00€C"). O que não termina em dois centavos, ou fica sem o C/D, é null.
+ * risco na frente ("—6.069,19C"), o C lido como € ("12.115,00€C") e a vírgula perdida ("3.51895D"; 28/12/2026, na 40). O que não termina em dois centavos, ou fica sem o C/D, é null.
  */
 function numeroDoOcr(s: string): number | null {
-  const m = s.replace(/\s/g, '').match(/^[^\dA-Z]*(\d[\d.,]*[.,]\d{2})[^\dA-Z€]*([CD€])[^\dD]*$/i);
+  const m = s.replace(/\s/g, '').match(/^[^\dA-Z]*(\d[\d.,]*[.,]\d{2}|\d{1,3}(?:[.,]\d{3})*[.,]\d{5})[^\dA-Z€]*([CD€])[^\dD]*$/i);
   if (!m) return null;
   const c = Number(digitos(m[1]));
   return m[2].toUpperCase() === 'D' ? -c : c;
@@ -65,6 +65,29 @@ function linhasDaTabela(todas: Linha[][], ano: number): LinhaDaTabela[] {
 }
 
 /**
+ * A linha em que o OCR perdeu a data ("-16:41:56 231641 PAG BOLETO"): o Nr. Doc é o dia e a hora ("23" "1641"), e o mês é o das duas
+ * linhas vizinhas. Sem a data, o lançamento virava texto do de cima, e sumia sem aviso (28/12/2026, na 40).
+ */
+function porADataDoDocumento(tabela: LinhaDaTabela[]): void {
+  tabela.forEach((l, i) => {
+    if (l.data || l.saldoDia) return;
+    const cima = tabela.slice(0, i).reverse().find(x => x.data), baixo = tabela.slice(i + 1).find(x => x.data);
+    const hora = l.linha.texto.match(/(\d{2}):(\d{2}):\d{2}/);
+    if (!cima || !baixo || !hora || cima.data.slice(0, 7) !== baixo.data.slice(0, 7)) return;
+    const doc = l.linha.tokens.map(t => t.s.match(/^(\d{2})(\d{4})$/)).find(m => m && m[2] === hora[1] + hora[2]);
+    if (!doc) return;
+    const data = cima.data.slice(0, 8) + doc[1];
+    const [menor, maior] = [cima.data, baixo.data].sort();
+    if (data < menor || data > maior) return;
+    l.data = data;
+    const iHora = l.linha.tokens.findIndex(t => /\d{2}:\d{2}:\d{2}/.test(t.s));
+    const x = cima.linha.tokens[0].x;
+    l.linha.tokens = [{ s: data.split('-').reverse().join('/'), x, x2: cima.linha.tokens[0].x2 }, ...l.linha.tokens.slice(iHora)];
+    l.linha.texto = l.linha.tokens.map(t => t.s).join(' ');
+  });
+}
+
+/**
  * Conserta, nas próprias linhas, o valor e o saldo que o OCR estragou. Cada saldo tem até três contas: o impresso, o de antes mais o
  * valor, e o da linha seguinte menos o valor dela. Vale a que mais se repete; no empate, o valor como foi lido. O valor só muda (ou
  * entra, quando estava ilegível) se o achado for parecido com o lido: a linha que o OCR perdeu inteira não vira um valor inventado.
@@ -81,6 +104,9 @@ export function consertarCaixaPeloSaldo(todas: Linha[][], ano: number): Conferen
 
   const conferencia: ConferenciaPeloSaldo = { conferidos: 0, naoFecham: 0, exemplos: [] };
   let antes = inicial;
+  // as linhas de trás em que o saldo não foi confirmado por um impresso
+  let semConfirmar: LinhaDaTabela[] = [];
+  porADataDoDocumento(tabela);
   ordem.forEach((l, i) => {
     const impresso = l.saldo;
     const prox = ordem[i + 1];
@@ -88,6 +114,18 @@ export function consertarCaixaPeloSaldo(todas: Linha[][], ano: number): Conferen
       const contas = [l.valor != null ? antes + l.valor : null, impresso, prox && prox.saldo != null && prox.valor != null ? prox.saldo - prox.valor : null].filter((c): c is number => c != null);
       const votos = (c: number) => contas.filter(x => x === c).length;
       const saldo = contas.length ? contas.reduce((m, c) => (votos(c) > votos(m) ? c : m)) : null;
+      // dois saldos dizem que não fechou, e as linhas de trás estavam sem saldo legível: a diferença é de uma delas, quando só o valor
+      // de uma continua parecido com o lido (28/12/2026, na 40: o boleto de 1.968,96 lido "71.968,96"). Se o desta também serve, é o desta
+      const parecido = (p: LinhaDaTabela, c: number) => p.valor != null && !p.saldoDia && Math.sign(c) === Math.sign(p.valor) && pareceComOLido(c, p.lido);
+      const falta = saldo != null && l.valor != null && votos(saldo) > 1 ? saldo - antes - l.valor : 0;
+      if (falta && !parecido(l, l.valor! + falta)) {
+        const erradas = semConfirmar.filter(p => parecido(p, (p.valor ?? 0) + falta));
+        if (erradas.length === 1) {
+          erradas[0].valor! += falta;
+          for (const p of semConfirmar.slice(semConfirmar.indexOf(erradas[0]))) if (p.saldo != null) p.saldo += falta;
+          antes += falta;
+        }
+      }
       const valor = saldo != null ? saldo - antes : null;
       if (valor != null && valor !== l.valor && !l.saldoDia && pareceComOLido(valor, l.lido)) l.valor = valor;
       if (l.valor != null && saldo === antes + l.valor) l.saldo = saldo;
@@ -101,14 +139,17 @@ export function consertarCaixaPeloSaldo(todas: Linha[][], ano: number): Conferen
       }
     }
     antes = l.saldo ?? (antes != null && l.valor != null ? antes + l.valor : null);
+    if (impresso != null && l.saldo === impresso) semConfirmar = []; else semConfirmar.push(l);
+  });
 
-    // a linha reescrita: o valor e o saldo limpos, cada um num pedaço só, no lugar em que estavam
-    const pedaco = (ts: Token[], c: number | null): Token[] => (c == null || !ts.length ? ts : [{ s: texto(c), x: ts[0].x, x2: ts[ts.length - 1].x2 }]);
-    if (l.valor == null) return;
+  // a linha reescrita: o valor e o saldo limpos, cada um num pedaço só, no lugar em que estavam
+  const pedaco = (ts: Token[], c: number | null): Token[] => (c == null || !ts.length ? ts : [{ s: texto(c), x: ts[0].x, x2: ts[ts.length - 1].x2 }]);
+  for (const l of ordem) {
+    if (l.valor == null) continue;
     const fora = new Set([...l.doValor, ...l.doSaldo]);
     l.linha.tokens = [...l.linha.tokens.filter(t => !fora.has(t)), ...pedaco(l.doValor, l.valor), ...pedaco(l.doSaldo, l.saldo)];
     l.linha.texto = l.linha.tokens.map(t => t.s).join(' ');
-  });
+  }
   return conferencia.conferidos ? conferencia : null;
 }
 

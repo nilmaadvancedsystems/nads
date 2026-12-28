@@ -410,6 +410,22 @@ describe('o depósito bloqueado não é lançamento (Sicoob, Vitor, 13/10/2026)'
   });
 });
 
+describe('o motivo do cheque devolvido com um valor no texto (Sicoob, 28/12/2026)', () => {
+  it('"48-CHEQUE SUPERIOR R$ 100,00 S IDENT.BEN" é histórico da devolução, não um crédito', () => {
+    for (const motivo of [[['48-CHEQUE SUPERIOR R$ 100,00 S IDENT.BEN 75', 100]], [['48-CHEQUE', 100], ['SUPERIOR', 150], ['R$', 200], ['100,00', 215], ['S', 260], ['IDENT.BEN', 270]]] as [string, number][][]) {
+      const p = pagina([
+        [['Data', 40], ['Histórico', 100], ['Valor', 480]],
+        [['16/09/2026', 40], ['DEV.CHQ DEPOSITADO', 100], ['420,00D', 480]],
+        motivo,
+        [['16/09/2026', 40], ['LIBER.DEPÓSITO BLOQ', 100], ['420,00C', 480]],
+      ]);
+      const ls = lancamentosDoPdf([p], 'banco', 2000);
+      expect(ls.map(l => l.valor)).toEqual([-42000, 42000]);
+      expect(ls[0].historico).toMatch(/SUPERIOR (R\$ )?100,00 S IDENT/);
+    }
+  });
+});
+
 describe('o extrato sem movimento (Vitor, 13/10/2026)', () => {
   it('a frase e os meses do período', () => {
     expect(mesesSemMovimento('Período: 01/01/2026 até 31/01/2026 … Nenhuma movimentação encontrada.')).toEqual(['2026-01']);
