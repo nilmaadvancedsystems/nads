@@ -26,6 +26,12 @@ const quem = () => { try { return localStorage.getItem('nads-tarefas-operador') 
 
 interface FaturaLida { id: string; arquivo: string; fatura: cartoes.FaturaDoCartao }
 
+/** O que distingue a fatura: no layout novo não vem a conta, e duas com o mesmo vencimento se apagavam (28/12/2026). */
+function idDaFatura(f: cartoes.FaturaDoCartao): string {
+  const finais = [...new Set(f.itens.flatMap(i => i.portador.match(/\((\d+)\)\s*$/)?.[1] || []))].sort().join(',');
+  return f.contaCartao + '|' + f.vencimento + '|' + (finais || (f.contaCartao ? '' : String(f.total ?? cartoes.comprasDaFatura(f).soma)));
+}
+
 /** O plano de contas da empresa no Cadastro (para escolher a conta do cartão). */
 function usePlano(nome: string): empresas.cadastro.PlanoDeContas | null {
   const repo = repoDoCadastro();
@@ -92,7 +98,7 @@ export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (!x.ehPdf(bytes)) throw new Error(f.name + ' não é PDF.');
         const fatura = cartoes.lerFatura(await x.itensDoPdf(bytes));
-        novas.push({ id: fatura.contaCartao + '|' + fatura.vencimento, arquivo: f.name, fatura });
+        novas.push({ id: idDaFatura(fatura), arquivo: f.name, fatura });
       }
     } catch (e) {
       aviso({ tom: 'erro', titulo: 'Não consegui ler a fatura', texto: e instanceof Error ? e.message : String(e) });

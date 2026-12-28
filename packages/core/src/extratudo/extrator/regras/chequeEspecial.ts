@@ -26,6 +26,8 @@ export interface ChequeEspecialDoBanco {
   pendencias: number;
   /** os meses com o extrato e sem o razão: os dias negativos deles entram todos (não dá para ver o que o razão já tem) */
   semRazao: string[];
+  /** o extrato veio sem o saldo anterior: a conta partiu do zero e os dias negativos podem não ter existido (28/12/2026) */
+  semAbertura: boolean;
 }
 
 const diaLocal = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
@@ -40,9 +42,11 @@ const isoLocal = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).p
 // dias negativos do extrato; o mês completo continua tirando o que o razão já tem.)
 export function chequeEspecialDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ChequeEspecialDoBanco {
   const c = conferenciaDoBanco(e, banco, primeiro, meses, semMovimento);
+  const ms = meses.slice().sort();
+  const semAbertura = movimentoDoExtrato(e, banco, primeiro, ms[0] || '', ms[ms.length - 1] || '').abertura == null;
   if (c.completo) {
     const pendencias = c.pendencias.reduce((t, p) => t + p.linhas.length, 0);
-    return { faltam: c.faltamCheque, negativos: c.negativos, calcula: c.faltamCheque.length > 0, pendencias, semRazao: [] };
+    return { faltam: c.faltamCheque, negativos: c.negativos, calcula: c.faltamCheque.length > 0, pendencias, semRazao: [], semAbertura };
   }
   const comMovimento = meses.filter(m => !semMovimento.includes(m));
   const completos = comMovimento.filter(m => conferenciaDoBanco(e, banco, primeiro, [m]).completo);
@@ -53,7 +57,7 @@ export function chequeEspecialDoBanco(e: EmpresaExtrator, banco: string, primeir
   const porData = (a: DiaNegativo, b: DiaNegativo) => a.data.localeCompare(b.data);
   const faltam = [...(doRazao?.faltamCheque || []), ...soDoExtrato].sort(porData);
   const pendencias = (doRazao?.pendencias || []).reduce((t, p) => t + p.linhas.length, 0);
-  return { faltam, negativos: [...(doRazao?.negativos || []), ...soDoExtrato].sort(porData), calcula: faltam.length > 0, pendencias, semRazao };
+  return { faltam, negativos: [...(doRazao?.negativos || []), ...soDoExtrato].sort(porData), calcula: faltam.length > 0, pendencias, semRazao, semAbertura };
 }
 
 /**

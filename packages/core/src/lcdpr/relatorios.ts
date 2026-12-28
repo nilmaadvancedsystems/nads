@@ -18,6 +18,12 @@ export function numeroDaCelula(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** O valor digitado num campo: sem os centavos, o ponto é o de milhar ("1.500" é 1500, não 1,50; 28/12/2026). A célula da planilha não passa por aqui. */
+export function valorDigitado(t: string): number {
+  const s = texto(t).replace(/^R\$\s*/, '');
+  return /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : numeroDaCelula(s);
+}
+
 /**
  * A data da célula em aaaa-mm-dd: o número de série do Excel, a data, "dd/mm/aaaa…" ou "aaaa-mm-dd…" ('' se não der).
  * Sem fuso: a página antiga mostrava a data de texto um dia antes no Brasil (a meia-noite em UTC).

@@ -438,15 +438,31 @@ function anoDasDatas(linhas: readonly string[]): string {
   return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 }
 
+/**
+ * A data com o mês por extenso ("03 NOV 2026", "3 de novembro de 2026", "03/nov/2026") ou o ano com 2 dígitos ("03/11/26"),
+ * que saíam vazias (28/12/2026). Só com o dia; a linha de emissão, vencimento, referência ou competência não vale.
+ */
+const MESES = ['jan(?:eiro)?', 'fev(?:ereiro)?', 'mar(?:co)?', 'abr(?:il)?', 'mai(?:o)?', 'jun(?:ho)?', 'jul(?:ho)?', 'ago(?:sto)?', 'set(?:embro)?', 'out(?:ubro)?', 'nov(?:embro)?', 'dez(?:embro)?'];
+const SEPARA = String.raw`(?:\s+de\s+|\s*[/.-]\s*|\s+)`;
+const DATA_POR_EXTENSO = new RegExp(String.raw`(?<![\d/.,])(\d{1,2})\s*[º°]?${SEPARA}(${MESES.join('|')})(?![a-z])\.?${SEPARA}(\d{4})(?!\d)`, 'g');
+const DATA_DE_ANO_CURTO = /(?<![\d/.,])(\d{2})\/(\d{2})\/(\d{2})(?![\d/]|[.,]\d)/g;
+function outrasDatas(l: string): string[] {
+  const t = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/vencimento|emissao|emitid|gerad|referen|competencia|nascimento/.test(t)) return [];
+  const extenso = [...t.matchAll(DATA_POR_EXTENSO)].map(m => dataQueExiste(m[1].padStart(2, '0'), String(MESES.findIndex(x => x.startsWith(m[2].slice(0, 3))) + 1).padStart(2, '0'), m[3]));
+  const curtas = [...t.matchAll(DATA_DE_ANO_CURTO)].map(m => dataQueExiste(m[1], m[2], '20' + m[3]));
+  return [...extenso, ...curtas].filter(Boolean);
+}
+
 /** a primeira data que existe na linha, dd/mm/aaaa ou aaaa-mm-dd, em 'aaaa-mm-dd' (a que não existe é pulada) */
-function dataDaLinha(l: string | undefined, anoDoTexto = ''): string {
+function dataDaLinha(l: string | undefined, anoDoTexto = '', comOutras = true): string {
   if (!l) return '';
   for (const m of l.matchAll(DATA_G)) { const d = dataQueExiste(m[1] || m[4], m[2] || m[5], m[3] || m[6], anoDoTexto); if (d) return d; }
   for (const m of l.matchAll(DATA_ISO_G)) { const d = dataQueExiste(m[3], m[2], m[1], anoDoTexto); if (d) return d; }
-  return '';
+  return comOutras ? outrasDatas(l)[0] ?? '' : '';
 }
 /** a linha tem alguma coisa com cara de data, mesmo que não exista */
-const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test(l));
+const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test(l) || outrasDatas(l).length > 0);
 
 /**
  * A data do pagamento (não o vencimento nem a emissão), senão a primeira do comprovante. 17/12/2026: "Pagamento : dd/mm"
@@ -482,10 +498,12 @@ function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: bool
   for (const pulaCabecalho of [true, false]) {
     for (let i = 0; i < linhas.length; i++) {
       if (/vencimento/.test(norm[i]) || (pulaCabecalho && cabecalho(i))) continue;
-      const d = dataDaLinha(linhas[i], ano);
+      const d = dataDaLinha(linhas[i], ano, false);
       if (d) return d;
     }
   }
+  // sem data numérica nenhuma, a por extenso ou de ano curto (28/12/2026)
+  for (const l of linhas) { const d = outrasDatas(l)[0]; if (d) return d; }
   return '';
 }
 

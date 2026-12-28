@@ -186,7 +186,7 @@ export function balanceteMesAMes(b: BalanceteSci, brutos: readonly LancamentoDaC
       return lado === 'D' ? l.debito === c.codigo : l.credito === c.codigo;
     };
     // o em aberto por mês (só a analítica que provisiona; o participante fica na mãe)
-    const prov = !c.participante ? provisoesDaConta(todos, c.codigo, c.classificacao) : null;
+    const prov = !c.participante ? provisoesDaConta(todos, c.codigo, c.classificacao, c.nome) : null;
     const abertoDoMes = new Map(prov?.meses.map(m => [m.mes, m.aberto]) || []);
     let saldo = c.anterior;
     const ms = meses.map(mes => {

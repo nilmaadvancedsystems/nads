@@ -2,7 +2,7 @@
 // dela, então a sugestão é por empresa: o histórico do fornecedor no ano, a categoria do Aegro nas notas já lançadas e, por
 // último, a conta da mesma família que a empresa mais usa. Testada em 08/12/2026 nas notas de 08 a 10/2026, cada uma fora da
 // própria conta: o fornecedor sempre na mesma conta (3 ou mais) acertou 299 de 309; a "alta" e a "boa", 101 de 111.
-import { cruzar, idDaNota } from './cruzar';
+import { cruzar, idsDasNotas } from './cruzar';
 import { semAcento } from './planilha';
 import type { BaseDoAlterdata, Certeza, LinhaDoAegro, NotaDoAlterdata, TipoDaNota } from './tipos';
 
@@ -60,8 +60,9 @@ export function criarMemoria(base: BaseDoAlterdata, anteriores: readonly NotaDoA
   for (const [e, f, t, h, q] of base.histFornecedor || []) if (h) somar(histDoFornecedor, e + '|' + f + '|' + t, semZero(h), q);
   const lancadas = anteriores.filter(n => /^\d+$/.test(n.d) && !/aproximado|parcial/.test(n.k));
   const cruzadas = cruzar(lancadas, planilha);
+  const ids = idsDasNotas(lancadas);
   for (const n of lancadas) {
-    const x = cruzadas.get(idDaNota(n));
+    const x = cruzadas.get(ids.get(n)!);
     if (x?.como === 'numero') somar(porCategoria, n.e + '|' + n.t + '|' + categoriasDaNota(x.linhas)[0]?.nome, n.d, 1);
   }
   // a lista de cada empresa uma vez só (a tela pede uma por nota, a cada tecla; 10/12/2026)

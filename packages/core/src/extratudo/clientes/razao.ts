@@ -98,6 +98,16 @@ function notasCitadas(h: string): string[] {
 
 type Tipo = 'venda' | 'recebimento' | 'devolucao' | 'outro';
 
+/**
+ * O débito que desfaz um recebimento (cheque devolvido, estorno) e a nota que ele cita ('' = nenhuma ou não é desses). Juros,
+ * ajuste e despesa do banco não desfazem (28/12/2026).
+ */
+function notaDoDesfeito(h: string, lado: LadoDaConta): string {
+  if (!/estorn|cheques?\s+(?:\S+\s+){0,2}?(?:devolvid|sem\s+(?:fundo|provis))/i.test(h) || /juros|multa|desconto|tarifa|taxa|despesa|ajuste/i.test(h)) return '';
+  const citada = /\b(?:nf(?:-?e)?|nota(?:\s+fiscal)?)\b\s*(?:n[º°o]?\.?\s*)?[:.]?\s*(\d{1,15})\b/i.exec(h)?.[1].replace(/^0+(?=\d)/, '');
+  return citada ?? (lado === 'clientes' ? nfDoRecebimento(h) : nfDoPagamento(h)) ?? '';
+}
+
 function tipoDe(l: LancamentoDoRazao, lado: LadoDaConta): Tipo {
   if (/devolu/i.test(l.historico)) return 'devolucao';
   // no fornecedor: todo débito é pagamento; o crédito com o número da nota é a compra
@@ -187,6 +197,7 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
   let restante = Math.max(0, anterior);
   const pagaAnterior: RazaoConferido['pagaAnterior'] = [];
   let saldo = anterior;
+  const desfeitos: { nf: string; valor: number }[] = [];
   const nota = (nf: string, data: string) => {
     let n = notas.get(nf);
     if (!n) { n = { nf, data, vendido: 0, recebido: 0, aberto: 0 }; notas.set(nf, n); }
@@ -242,6 +253,15 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
     const nf = nfDoHistorico(l.historico);
     if (tipo === 'venda' && nf) nota(nf, l.data).vendido = centavos(nota(nf, l.data).vendido - valor);
     else if (tipo === 'devolucao') devolucoes.push({ nf: nf || '', data: l.data, valor: centavos(valor), notas: notasCitadas(l.historico) });
+    else if (tipo === 'outro' && valor < 0) desfeitos.push({ nf: notaDoDesfeito(l.historico, lado), valor: -valor });
+  }
+  // depois de todos os recebimentos (no mesmo dia, o débito pode vir antes na grade): a nota volta a ficar em aberto
+  for (const d of desfeitos) {
+    const n = notas.get(d.nf);
+    if (!n || n.recebido <= 0) continue;
+    n.recebido = centavos(n.recebido - Math.min(d.valor, n.recebido));
+    const i = n.pagos?.findIndex(p => p.valor === centavos(d.valor)) ?? -1;
+    if (i >= 0) n.pagos!.splice(i, 1);
   }
   const todas = [...notas.values()].map(n => ({ ...n, aberto: centavos(n.vendido - n.recebido) }));
   // a coluna Saldo como veio, se o corte do mês é o começo da grade (mesmo fora de ordem, a soma até ali é a do fim do mês);
@@ -282,7 +302,7 @@ export interface ItemDoRazao {
   /** a nota fiscal da linha ('' = sem nota: o pagamento solto) — Vitor, 07/10/2026: "Data, nota fiscal, descrição, valor" */
   nf: string;
   descricao: string; valor: number; status: StatusDoItem;
-  /** só para o escritório (a duplicidade de recebimento): não vai para o cliente */
+  /** só para o escritório (a duplicidade de recebimento e o saldo anterior credor): não vai para o cliente */
   interno?: boolean;
   /** a conta do lançamento solto (o banco ou o caixa por onde o pagamento passou) — Vitor, 07/10/2026 */
   conta?: string;
@@ -314,6 +334,8 @@ function itensDoRazao(r: RazaoConferido, lado: LadoDaConta): ItemDoRazao[] {
     // o recebimento que zerou o saldo anterior: conciliado, nem aparece (Vitor, 15/10/2026)
     // o saldo anterior que nenhum recebimento pagou: em aberto, de antes do razão
     ...(saldoAnteriorEmAberto(r) > 0.005 ? [item('', '', 'Saldo anterior (antes do primeiro lançamento do razão)', saldoAnteriorEmAberto(r), 'aberto')] : []),
+    // o saldo anterior credor abate, para a relação somar o saldo; só do escritório: não é pergunta para o cliente (28/12/2026)
+    ...(r.anterior < -0.005 ? [item('', '', (lado === 'clientes' ? 'Saldo anterior credor' : 'Saldo anterior devedor (pago adiantado)') + ' (antes do primeiro lançamento do razão)', r.anterior, 'pagamento', true)] : []),
     ...r.devolucoes.map(d => item(d.data, d.nf, 'Devolução' + (d.notas.length ? ' (cita NF ' + d.notas.join(', ') + ')' : ''), centavos(-d.valor), 'devolucao')),
     ...r.duplicados.map(d => item(d.data, d.nf, recebimento + ' em duplicidade: ' + d.contas.join(' e '), centavos(d.valor), 'pagamento', true)),
   ].sort((a, b) => a.data.localeCompare(b.data));

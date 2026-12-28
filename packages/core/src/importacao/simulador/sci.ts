@@ -27,6 +27,8 @@ export interface GeradorSci {
   descartarNoFim: number;
 }
 export const GERADOR_NADS: GeradorSci = { linhaInicial: 2, descartarNoFim: 1 };
+/** O gerador para a planilha que o nads gera hoje, sem a linha Total (docs/sci/02, 26/11/2026): não descarta nada (28/12/2026). */
+export const GERADOR_NADS_SEM_TOTAL: GeradorSci = { linhaInicial: 2, descartarNoFim: 0 };
 
 /** O lote cabe em 10 letras no SCI. */
 export const TAMANHO_DO_LOTE_SCI = 10;
@@ -141,8 +143,8 @@ export function lerPlanilhaDoSci(
     if (!lido.historico) motivos.push('sem histórico');
     else if (emp.historicos && !emp.historicos.includes(lido.historico)) motivos.push('o histórico ' + lido.historico + ' não existe no plano de históricos');
     if (lote.length > TAMANHO_DO_LOTE_SCI) motivos.push('o lote "' + lote + '" passa de ' + TAMANHO_DO_LOTE_SCI + ' letras');
-    if (!cnpjFilial) motivos.push('sem o CNPJ da filial');
-    else if (!cnpjs.has(so(cnpjFilial))) motivos.push('o CNPJ ' + cnpjFilial + ' não é da empresa nem de uma filial dela');
+    // a coluna I pode vir vazia (o nads não manda o CNPJ desde 27/11/2026); preenchida, tem de ser da empresa (28/12/2026)
+    if (cnpjFilial && !cnpjs.has(so(cnpjFilial))) motivos.push('o CNPJ ' + cnpjFilial + ' não é da empresa nem de uma filial dela');
     for (const [lado, p] of [['débito', partD], ['crédito', partC]] as const) {
       if (p && !documentoValido(p)) motivos.push('o participante a ' + lado + ' ' + p + ' não é CNPJ nem CPF válido');
     }

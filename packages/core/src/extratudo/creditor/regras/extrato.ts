@@ -35,12 +35,25 @@ export function creditosDeLiquidacao(lancamentos: readonly LancamentoDoExtrato[]
 
 /** Quantos dias antes do crédito o título pode ter sido liquidado. */
 export const JANELA_DIAS = 7;
-/** Acima disso (em centavos) não tenta a parte dos títulos (a conta ficaria pesada). */
+/** Até aqui (em centavos) a parte dos títulos é procurada numa tabela com todas as somas; acima, a tabela ficaria pesada. */
 const MAX_PARTE = 5_000_000;
+/** Acima de MAX_PARTE nos dois lados (a parte e o resto): quantas somas no máximo antes de desistir. */
+const MAX_PASSOS = 3_000_000;
 
 function dia(d: string): number {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d);
   return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5 : NaN;
+}
+
+/**
+ * Liquidado nos últimos JANELA_DIAS dias do último mês da competência: o crédito pode ter caído no começo do mês seguinte,
+ * que não foi lido (28/12/2026).
+ */
+export function noFimDoUltimoMes(liquidacao: string, competencia: string): boolean {
+  const ultimo = competencia.split(',').map(x => x.trim()).sort().pop() || '';
+  const [ano, mes] = ultimo.split('-').map(Number);
+  const falta = Date.UTC(ano, mes, 0) / 864e5 - dia(liquidacao);
+  return falta >= 0 && falta < JANELA_DIAS;
 }
 
 export interface CasamentoComExtrato {
@@ -57,7 +70,37 @@ const soma = (ts: readonly Titulo[]) => ts.reduce((s, t) => s + centavos(t), 0);
 
 /** Os títulos (da lista, na ordem dela) que somam o alvo; null = nenhuma combinação. */
 function parteQueSoma(ts: readonly Titulo[], alvo: number): Titulo[] | null {
-  if (alvo <= 0 || alvo > MAX_PARTE || !ts.length || ts.length >= 65535) return null;
+  if (alvo <= 0 || !ts.length || ts.length >= 65535) return null;
+  if (alvo <= MAX_PARTE) return parteNaTabela(ts, alvo);
+  // acima de 50 mil (28/12/2026): procura o que sobra (total − alvo), deixando de fora primeiro os mais longe do crédito
+  const resto = soma(ts) - alvo;
+  if (resto < 0) return null;
+  if (resto === 0) return [...ts];
+  if (resto > MAX_PARTE) return parteNasSomas(ts, alvo);
+  const fora = parteNaTabela([...ts].reverse(), resto);
+  if (!fora) return null;
+  const tirados = new Set(fora);
+  return ts.filter(t => !tirados.has(t));
+}
+
+/** A parte e o resto grandes: guarda só as somas alcançadas, com limite para não travar o navegador. */
+function parteNasSomas(ts: readonly Titulo[], alvo: number): Titulo[] | null {
+  const por = new Map<number, number>([[0, -1]]);
+  let passos = 0;
+  for (let i = 0; i < ts.length && !por.has(alvo); i++) {
+    const v = centavos(ts[i]);
+    if (v <= 0 || v > alvo) continue;
+    passos += por.size;
+    if (passos > MAX_PASSOS) return null;
+    for (const s of [...por.keys()]) if (s + v <= alvo && !por.has(s + v)) por.set(s + v, i);
+  }
+  if (!por.has(alvo)) return null;
+  const escolha: Titulo[] = [];
+  for (let s = alvo; s > 0;) { const t = ts[por.get(s)!]; escolha.push(t); s -= centavos(t); }
+  return escolha;
+}
+
+function parteNaTabela(ts: readonly Titulo[], alvo: number): Titulo[] | null {
   const vals = ts.map(centavos);
   // quem chegou primeiro em cada soma (índice + 1); os da frente (os mais perto do crédito) têm a preferência
   const por = new Uint16Array(alvo + 1);

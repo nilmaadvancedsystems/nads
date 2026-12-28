@@ -452,7 +452,7 @@ export function useConferirPapeis() {
       const lidos = competencias.map(c => repo.mes(empresa, c));
       const faltando = competencias.filter((_, i) => !lidos[i].carregado);
       if (faltando.length) return 'Carregando ' + faltando.map(formatos.rot).join(' e ') + '. Toque de novo em um instante.';
-      const r = lcdpr.dividirEmParcelas(lidos.map(m => m.mes), l.id, parcelas);
+      const r = lcdpr.dividirEmParcelas(lidos.map(m => m.mes), l.id, parcelas, hojeIso());
       if ('erro' in r) return r.erro;
       for (const m of r.meses) repo.salvarMes(m, msg => setErro('Não salvou as parcelas: ' + msg));
       // a conta lembrada do fornecedor é só uma ajuda para a próxima nota

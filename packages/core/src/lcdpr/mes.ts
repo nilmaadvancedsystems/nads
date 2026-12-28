@@ -149,9 +149,14 @@ export function mesesAte(ate: string, quantos: number): string[] {
 export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'> & { parcela?: string }) =>
   l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj) + (l.parcela ? '|' + l.parcela : '');
 
-/** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não entram. */
-export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
-  const tem = new Set([...atuais.map(chaveDoLancamento), ...movidos.map(x => x.chave)]);
+/**
+ * Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não
+ * entram. `noutrosMeses`: os lançamentos dos outros meses abertos, para a nota não sair duas vezes na planilha (28/12/2026).
+ */
+export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = [], noutrosMeses: readonly Lancamento[] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
+  // (sem o número ou sem o CNPJ não dá para saber que é o mesmo documento)
+  const deFora = noutrosMeses.filter(l => String(l.documento || '').trim() && soDigitos(l.cnpj));
+  const tem = new Set([...atuais.map(chaveDoLancamento), ...movidos.map(x => x.chave), ...deFora.map(chaveDoLancamento)]);
   const entraram: Lancamento[] = [];
   for (const l of novos) {
     const k = chaveDoLancamento(l);

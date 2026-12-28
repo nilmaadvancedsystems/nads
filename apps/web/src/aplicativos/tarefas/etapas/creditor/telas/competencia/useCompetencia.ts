@@ -427,6 +427,8 @@ export function useCompetencia() {
   const fora = lido ? cr.titulosForaDaCompetencia(lido.grupos.flatMap(g => g.titulos), competencia) : [];
   const avisos = lido ? [
     ...lido.avisos,
+    // lido diferente do impresso (28/12/2026)
+    ...cr.avisosDoImpresso(lido),
     ...(fora.length ? [fora.length + ' título(s) liquidado(s) fora de ' + cr.rotuloCompetencia(competencia) + ' (ex.: NF ' + fora[0].nf + ' em ' + fora[0].liquidacao + '). Confira se é o relatório certo.'] : []),
   ] : [];
   return {

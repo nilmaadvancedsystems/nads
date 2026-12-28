@@ -42,7 +42,9 @@ export const LANCAMENTO_VAZIO: CamposDoLancamento = { data: '', debito: '', cred
 export function valorDoTexto(texto: string): number {
   let t = texto.trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
   if (!t) return NaN;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  // o ponto depois da vírgula é o jeito americano ("2,700.00"): o que vem por último é o decimal; fora do padrão, não é valor (28/12/2026)
+  if (t.includes(',') && t.lastIndexOf('.') > t.lastIndexOf(',')) t = /^-?\d{1,3}(,\d{3})+\.\d+$/.test(t) ? t.replace(/,/g, '') : '';
+  else if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
   if (!/^-?\d+(\.\d+)?$/.test(t)) return NaN;
   return Math.round(Number(t) * 100);

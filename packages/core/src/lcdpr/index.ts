@@ -9,7 +9,7 @@ export {
   gruposParaRevisar, lancamentoDoDocumento, lancamentosVisiveis, ncmCompleto, ncmDoLancamento, porData, regraNoFiltro, regraQuePega, regraSugerida,
   semEntidades, soDigitos, umaLinha, type DocumentoDoSieg, type GrupoParaRevisar,
 } from './classificar';
-export { dataBr, dataDaCelula, fretesDoCte, lerRelatorio, linhasDoArquivo, notasDoDetalhamento, numeroDaCelula, numeroDoDocumento, serieNormal, tipoDoRelatorio, type LeituraDoRelatorio, type TipoDeRelatorio } from './relatorios';
+export { dataBr, dataDaCelula, fretesDoCte, lerRelatorio, linhasDoArquivo, notasDoDetalhamento, numeroDaCelula, numeroDoDocumento, serieNormal, tipoDoRelatorio, valorDigitado, type LeituraDoRelatorio, type TipoDeRelatorio } from './relatorios';
 export { ABA_DA_PLANILHA, COLUNAS_DA_PLANILHA, NOME_DA_PLANILHA, linhasDaPlanilha, planilhaDoLcdpr } from './planilha';
 export {
   IMPORTACOES_GUARDADAS, alternarMes, aplicarContaCredora, baseDoMes, mesDoId, mesesAte, mesesDoAno, porMes, chaveDoLancamento, comContaDosFornecedores, contasDePagamento, contasDoDocumento, documentoDoMes, juntarNoMes,

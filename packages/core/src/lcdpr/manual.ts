@@ -6,7 +6,7 @@
 // histórico padrão, documento, imóvel, tipo de documento, tipo de lançamento e CPF/CNPJ. A mesma janela corrige o
 // lançamento que veio do SIEG.
 import { HISTORICO_SEM_REGRA, aplicarModelo, categoriaDaConta, soDigitos, umaLinha } from './classificar';
-import { dataBr, dataDaCelula, numeroDaCelula } from './relatorios';
+import { dataBr, dataDaCelula, valorDigitado } from './relatorios';
 import type { ContaAprendida, HistoricoAprendido } from './historicos';
 import type { ConfigLcdpr, Lancamento } from './tipos';
 
@@ -147,7 +147,7 @@ export function problemasDoRascunho(r: RascunhoDoLancamento, meses: string | rea
   const data = dataDaCelula(r.data);
   if (!data) p.push('a data (dd/mm/aaaa)');
   else if (abertos.length && !abertos.includes(data.slice(0, 7))) p.push('a data dentro de ' + abertos.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(' ou '));
-  if (!(numeroDaCelula(r.valor) > 0)) p.push('o valor');
+  if (!(valorDigitado(r.valor) > 0)) p.push('o valor');
   if (!r.contaDeved.trim()) p.push('a conta devedora');
   if (!r.contaCred.trim()) p.push('a conta credora');
   if (!r.historico.trim() || r.historico.trim() === HISTORICO_SEM_REGRA) p.push('o histórico');
@@ -167,7 +167,7 @@ export function lancamentoDoRascunho(r: RascunhoDoLancamento, c: Pick<ConfigLcdp
   return {
     id: base.id, origem: antes ? antes.origem : 'Manual', data: dataDaCelula(r.data), documento: r.documento.trim(), cnpj: soDigitos(r.cnpj), fornecedor: umaLinha(r.fornecedor).trim(),
     categoria: categoriaDaConta(c.categorias, contaDeved, codHist), contaDeved, contaCred: r.contaCred.trim(), codHist, historico: umaLinha(r.historico).trim(),
-    valor: numeroDaCelula(r.valor), imovel: r.imovel.trim(), tipoDoc: r.tipoDoc.trim(), tipoLanc: r.tipoLanc.trim(), produto: umaLinha(r.produto).trim(),
+    valor: valorDigitado(r.valor), imovel: r.imovel.trim(), tipoDoc: r.tipoDoc.trim(), tipoLanc: r.tipoLanc.trim(), produto: umaLinha(r.produto).trim(),
     ncm: antes ? antes.ncm : '', revisar: !contaDeved,
     origemRegra: !contaDeved ? 'Nenhuma' : mudouAConta || !antes ? 'Manual' : antes.origemRegra,
     ...(antes?.chave ? { chave: antes.chave } : {}),

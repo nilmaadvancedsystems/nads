@@ -73,7 +73,7 @@ export function useConfiguracaoLcdpr() {
     },
     async limparLancamentos() {
       const ok = await modal({
-        icone: 'alert', titulo: 'Excluir todos os lançamentos de ' + s.meses.map(formatos.rot).join(', ') + '?', texto: 'Saem dos meses abertos. As regras, os cadastros e os outros meses continuam. As notas de outros meses pagas nestes também ficam.',
+        icone: 'alert', titulo: 'Excluir todos os lançamentos de ' + s.meses.map(formatos.rot).join(', ') + '?', texto: 'Saem dos meses abertos. As regras, os cadastros e os outros meses continuam. As notas de outros meses pagas nestes e as parcelas também ficam.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir tudo', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;

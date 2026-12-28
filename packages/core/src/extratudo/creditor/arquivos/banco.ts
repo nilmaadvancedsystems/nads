@@ -333,6 +333,12 @@ export function relatorioDosItens(paginas: ItemPdf[][]): RelatorioBanco | null {
       const regiao = itens.filter(i => i.y > m.y + 8 && i.y < fim);
       const c = cols;
       const ancoras = regiao.filter(i => colunaDe(i, c) === 'seu' && /\d/.test(i.texto));
+      // o título sem número no Seu Número sumia (28/12/2026): a linha com Valor e Nosso Número, sem âncora, também é título (sem NF)
+      const naLinha = (a: ItemPdf, b: ItemPdf) => Math.abs(a.y - b.y) <= 5;
+      const semNumero = regiao.filter(i => colunaDe(i, c) === 'valor' && /,\d{2}$/.test(i.texto.trim()) && dinheiro(i.texto) != null
+        && !ancoras.some(a => naLinha(a, i)) && regiao.some(n => colunaDe(n, c) === 'nosso' && /\d/.test(n.texto) && naLinha(n, i)));
+      ancoras.push(...semNumero.map(i => ({ ...i, texto: '' })));
+      ancoras.sort((a, b) => a.y - b.y || a.x - b.x);
       const linhas = ancoras.map(a => ({ a, partes: [] as { campo: CampoBanco; it: ItemPdf }[] }));
       for (const it of regiao) {
         if (ancoras.includes(it)) continue;

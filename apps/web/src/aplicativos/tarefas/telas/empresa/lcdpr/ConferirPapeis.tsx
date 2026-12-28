@@ -10,6 +10,7 @@ import { BancoEDia } from './BancoEDia';
 import { NotaParaPagar } from './BiparNotas';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
 import { ACEITA_PAPEIS, useConferirPapeis, type VmDosPapeis } from './useConferirPapeis';
+import { hojeIso } from './useFolhaDoLcdpr';
 
 /** A página que o OCR não reconheceu: o número (ou a chave) digitado acha a nota do SIEG, como no "Bipar notas". */
 function AcharPeloNumero({ vm }: { vm: VmDosPapeis }) {
@@ -94,6 +95,7 @@ function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<V
   // o dia e o banco de cada boleto: o escrito à mão nele (o Claude do PC); sem, o vencimento
   const [linhas, setLinhas] = useState(() => d.parcelas.map(p => ({ valor: p.valor > 0 ? p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', dia: lcdpr.dataBr(p.aMao.data || p.vencimento), conta: p.aMao.conta, mexeu: false })));
   const [erro, setErro] = useState('');
+  const { modal } = useRetorno();
   const mudar = (i: number, campo: 'valor' | 'dia' | 'conta', v: string) => setLinhas(x => x.map((l, j) => (j === i ? { ...l, [campo]: v, mexeu: true } : campo === 'conta' && !l.conta ? { ...l, conta: v } : l)));
   // o escrito à mão chega uns segundos depois: preenche as linhas que a pessoa ainda não mexeu
   const chegou = d.parcelas.map(p => p.aMao.conta + '|' + p.aMao.data).join(',');
@@ -105,12 +107,25 @@ function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<V
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chegou]);
-  const lidas = linhas.map(l => ({ valor: lcdpr.numeroDaCelula(l.valor), data: lcdpr.dataDaCelula(l.dia), conta: l.conta }));
+  const lidas = linhas.map(l => ({ valor: lcdpr.valorDigitado(l.valor), data: lcdpr.dataDaCelula(l.dia), conta: l.conta }));
   const soma = lidas.reduce((t, l) => t + l.valor, 0);
-  const pronto = lidas.every(l => l.valor > 0 && l.data && l.conta);
+  // o vencimento que ainda não chegou vem preenchido, mas não grava como pago (28/12/2026)
+  const hoje = hojeIso();
+  const noFuturo = lidas.some(l => l.data > hoje);
+  const pronto = !noFuturo && lidas.every(l => l.valor > 0 && l.data && l.conta);
   const total = d.lancamento?.valor || 0;
+  const passou = !!total && soma - total > 0.005;
+  // juros podem passar do valor da nota: pergunta, não trava (28/12/2026)
+  const salvar = async () => {
+    if (!pronto) return;
+    if (passou && !(await modal<boolean>({
+      icone: 'alert', titulo: 'As parcelas passam do valor da nota', texto: 'A soma é ' + soma.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' e a nota é de ' + total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Confira se os boletos são todos desta nota.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Salvar assim mesmo', valor: true, variante: 'btn-primary' }],
+    }))) return;
+    setErro(vm.gravarParcelas(lidas));
+  };
   return (
-    <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); if (pronto) setErro(vm.gravarParcelas(lidas)); }}>
+    <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); void salvar(); }}>
       <div className="lcdpr-bipar-quem">
         <b>{d.nome}</b>
         <span className="lcdpr-bipar-valor num">{d.valor}</span>
@@ -133,6 +148,7 @@ function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<V
       <p className={'hint' + (total && Math.abs(soma - total) > 0.005 ? ' lcdpr-bipar-atencao' : '')} role="status">
         Soma das parcelas: {soma.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{total ? ' · nota: ' + total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''}
       </p>
+      {noFuturo && <p className="hint lcdpr-bipar-atencao">Há um dia que ainda não chegou: grave depois de pagar.</p>}
       {erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{erro}</p>}
       <div className="lcdpr-bipar-acoes">
         <button type="submit" className="btn btn-primary" disabled={!pronto}><Icone nome="check" />Salvar as parcelas</button>

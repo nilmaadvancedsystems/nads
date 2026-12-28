@@ -21,6 +21,23 @@ export function numerosDaNota(n: string): string[] {
 
 export const idDaNota = (n: NotaDoAlterdata) => [n.e, n.t, n.f, n.n.replace(/\D/g, '').replace(/^0+/, '') || '0', n.s.replace(/\W/g, '').replace(/^0+/, '') || '0', Math.round(n.v * 100)].join('-');
 
+/**
+ * O id de cada nota do mês. Duas pessoas físicas com o mesmo número e valor tinham o mesmo (28/12/2026): só na colisão, a
+ * que entrou primeiro fica com o id de sempre (as decisões já gravadas) e as outras ganham a data de entrada.
+ */
+export function idsDasNotas(notas: readonly NotaDoAlterdata[]): Map<NotaDoAlterdata, string> {
+  const ids = new Map<NotaDoAlterdata, string>();
+  const usados = new Set<string>();
+  for (const n of [...notas].sort((a, b) => a.en.localeCompare(b.en) || a.em.localeCompare(b.em))) {
+    const base = idDaNota(n);
+    let id = usados.has(base) ? base + '-' + n.en : base;
+    for (let i = 2; usados.has(id); i++) id = base + '-' + n.en + '-' + i;
+    usados.add(id);
+    ids.set(n, id);
+  }
+  return ids;
+}
+
 const igual = (a: number, b: number) => Math.abs(a - b) < 0.05;
 const raiz = (c: string) => c.slice(0, 8);
 export const somaDe = (ls: readonly LinhaDoAegro[], base: LinhaDoAegro['base']) => Math.round(ls.filter(l => l.base === base).reduce((s, l) => s + l.valor, 0) * 100) / 100;
@@ -32,6 +49,7 @@ export function cruzar(notas: readonly NotaDoAlterdata[], planilha: readonly Lin
   const porNumero = new Map<string, LinhaDoAegro[]>();
   for (const l of planilha) if (l.nota) (porNumero.get(l.nota) || porNumero.set(l.nota, []).get(l.nota)!).push(l);
   const r = new Map<string, Cruzamento>();
+  const ids = idsDasNotas(notas);
   const usadas = new Set<string>();
   const faltam: NotaDoAlterdata[] = [];
   for (const n of notas) {
@@ -41,7 +59,7 @@ export function cruzar(notas: readonly NotaDoAlterdata[], planilha: readonly Lin
     if (!m.length) m = c.filter(l => !l.cnpjs.length && mesmaEmpresa(n, l) && igual(somaDe(c.filter(x => x.fornecedor === l.fornecedor && !x.cnpjs.length), l.base), n.v));
     if (!m.length) { faltam.push(n); continue; }
     for (const l of m) usadas.add(l.id);
-    r.set(idDaNota(n), { como: 'numero', linhas: m });
+    r.set(ids.get(n)!, { como: 'numero', linhas: m });
   }
   for (const n of faltam) {
     const livres = planilha.filter(l => !usadas.has(l.id) && mesmaEmpresa(n, l));
@@ -54,7 +72,7 @@ export function cruzar(notas: readonly NotaDoAlterdata[], planilha: readonly Lin
       if (v.length && new Set(v.map(l => l.documento)).size === 1 && v.filter(l => l.base === 'conta').length <= 1) m = v;
     }
     for (const l of m) usadas.add(l.id);
-    r.set(idDaNota(n), { como: m.length ? 'parecida' : 'fora', linhas: m });
+    r.set(ids.get(n)!, { como: m.length ? 'parecida' : 'fora', linhas: m });
   }
   return r;
 }

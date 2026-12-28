@@ -439,7 +439,8 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
       d.situacao = situacaoDe(d.lancamento, mesesAbertos.includes(partesDaChave(d.chave).mes) ? 'soNoPapel' : 'foraDoSieg');
     } else {
       const cnpjs = documentosDe(d);
-      d.lancamento = lancamentoDoNumero(cnpjs, d.numero, lancs);
+      // a NFS-e não vem do SIEG: o mesmo número numa NF-e/CT-e de outro valor é outro documento (28/12/2026)
+      d.lancamento = lancamentoDoNumero(cnpjs, d.numero, d.tipo === 'NFS-e' ? lancs.filter(l => l.origem === 'Manual' || mesmoValor(l.valor, d.valor)) : lancs);
       const ehNota = d.tipo === 'NF-e' || d.tipo === 'CT-e';
       // a nota sem a chave e sem o número lidos: o CNPJ e o valor (uma só)
       if (!d.lancamento && ehNota && cnpjs.length && d.valor) {
@@ -479,10 +480,14 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     const doValor = docs.filter(d => d.tipo !== 'Boleto' && mesmoValor(d.valor, b.valor) && d.boletos.every(x => x.tipo !== 'Boleto'));
     // a parcela: o valor menor que o da nota e a mesma data de emissão (o boleto de outra nota é de outro dia)
     const parcelaDe = (d: DocumentoDoPapel) => b.valor > 0 && d.valor > 0 && b.valor <= d.valor + 0.005 && (!b.emissao || !d.emissao || b.emissao === d.emissao);
-    const dono = doFornecedor.find(d => mesmoValor(d.valor, b.valor))
+    const temONumero = (d: DocumentoDoPapel) => { const n = numeroCurto(d.numero); return (!!b.numero && numeroCurto(b.numero) === n) || (n.length >= 3 && soDigitos(b.numero).includes(n)); };
+    // no empate de valor, o número da nota decide; sem ele, a nota que ainda não tem boleto (28/12/2026: os dois boletos iam para a primeira)
+    const dono = doFornecedor.find(d => mesmoValor(d.valor, b.valor) && temONumero(d))
+      || doFornecedor.find(d => mesmoValor(d.valor, b.valor) && d.boletos.every(x => x.tipo !== 'Boleto'))
       || doFornecedor.find(d => !!b.numero && numeroCurto(b.numero) === numeroCurto(d.numero))
       // o número da nota dentro do número do boleto ("F59985/1" é a parcela 1 da 9985; "24758.862/2" da 24758862)
       || doFornecedor.find(d => { const n = numeroCurto(d.numero); return n.length >= 3 && soDigitos(b.numero).includes(n); })
+      || doFornecedor.find(d => mesmoValor(d.valor, b.valor))
       || (doFornecedor.length === 1 && parcelaDe(doFornecedor[0]) ? doFornecedor[0] : undefined)
       // um valor que o OCR não leu (ou leu errado): a única nota do fornecedor no papel é a dele
       || (doFornecedor.length === 1 && (!doFornecedor[0].valor || !b.valor || !doFornecedor[0].lancamento) ? doFornecedor[0] : undefined)
@@ -498,7 +503,12 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     // o boleto sem a nota no papel: talvez a nota esteja no SIEG (o mesmo CNPJ e o mesmo valor)
     const d = novo(b, b.linha || b.arquivo + '#' + b.pagina);
     d.vencimento = b.vencimento;
-    d.lancamento = lancs.find(l => !!soDigitos(l.cnpj) && b.documentos.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, b.valor)) || null;
+    const doValorNoSieg = lancs.filter(l => !!soDigitos(l.cnpj) && b.documentos.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, b.valor));
+    // primeiro a nota sem pagamento, emitida até o vencimento e de nenhum outro papel: a do dia do boleto, ou a mais próxima
+    // do vencimento; sem ela, a já paga continua valendo (28/12/2026)
+    const deOutroPapel = new Set(docs.map(x => x.lancamento?.id));
+    const abertas = doValorNoSieg.filter(l => situacaoDe(l, 'soNoPapel') === 'bate' && !deOutroPapel.has(l.id) && (!b.vencimento || l.data <= b.vencimento)).sort((a, z) => z.data.localeCompare(a.data));
+    d.lancamento = abertas.find(l => l.data === b.emissao) || abertas[0] || doValorNoSieg.find(l => situacaoDe(l, 'soNoPapel') === 'marcada') || doValorNoSieg[0] || null;
     d.situacao = situacaoDe(d.lancamento, 'soNoPapel');
     if (b.linha) vistos.set(b.linha, d);
   }

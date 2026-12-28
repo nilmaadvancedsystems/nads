@@ -203,7 +203,7 @@ function Lado({ vm }: { vm: Vm }) {
       )}
       <div className="ferramentas-acoes">
         <BotaoAcao className="btn btn-primary" carregando={vm.ocupado} disabled={!r.prontos} onClick={vm.baixar}><Icone nome="download" />Baixar planilha do SCI</BotaoAcao>
-        <p className="hint">Aba Importar: só os prontos, com títulos na linha 1 e o total no fim (no gerador do SCI: linha inicial 2, descartar 1). Aba Conferir: os que têm problema.</p>
+        <p className="hint">Aba Importar: só os prontos, com títulos na linha 1 (no gerador do SCI: linha inicial 2, descartar 0). Aba Conferir: os que têm problema.</p>
       </div>
     </>
   );

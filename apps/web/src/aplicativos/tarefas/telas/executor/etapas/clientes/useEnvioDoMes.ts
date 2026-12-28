@@ -6,6 +6,7 @@ import { clientes as cl, formatos, mandei as md, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useMemo, useState } from 'react';
 import { useOperador } from '../../../../casca/operador';
+import { useContabilDaEmpresa } from '../../../../../../comum/contabilDaEmpresa';
 import { useMarcasDoMes } from '../../../../dados/clientes';
 import { criarTicket } from '../../../../dados/mandei';
 import { useCadastro, useContatoDoEntregas } from '../../../../dados/repo';
@@ -23,10 +24,12 @@ export function useEnvioDoMes() {
   const ac = useMarcasDoMes(s.nome, mes ? mesAntes(mes) : '', undefined, 'clientes');
   const mf = useMarcasDoMes(s.nome, mes, undefined, 'fornecedores');
   const af = useMarcasDoMes(s.nome, mes ? mesAntes(mes) : '', undefined, 'fornecedores');
+  // quem zerou no dinâmico do mês sai do que veio do mês anterior (28/12/2026)
+  const dinamico = useContabilDaEmpresa(s.nome, s.codigo).dinamico?.d;
   const envio = useMemo(() => cl.envioDoMes([
-    { lado: 'clientes', doc: mc.doc, anterior: ac.doc },
-    { lado: 'fornecedores', doc: mf.doc, anterior: af.doc },
-  ]), [mc.doc, ac.doc, mf.doc, af.doc]);
+    { lado: 'clientes', doc: mc.doc, anterior: ac.doc, zeradas: cl.zeradasNoDinamico(dinamico, mes, 'clientes') },
+    { lado: 'fornecedores', doc: mf.doc, anterior: af.doc, zeradas: cl.zeradasNoDinamico(dinamico, mes, 'fornecedores') },
+  ]), [mc.doc, ac.doc, mf.doc, af.doc, dinamico, mes]);
   // o e-mail e o WhatsApp da empresa (Vitor, 07/10/2026): os do Cadastro; sem eles, os que o Entregas tem (08/10/2026)
   const vivo = useCadastro(s.nome, s.codigo);
   const doEntregas = useContatoDoEntregas(s.codigo);
