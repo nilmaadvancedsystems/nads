@@ -261,8 +261,22 @@ function avisarQuedaDoChip(antes, depois, pedida) {
   }
 }
 
+/**
+ * O pedido que chega com o robô reiniciando ou religando espera a conexão voltar (28/12/2026: uma atualização derrubou a mensagem da
+ * equipe a um cliente, 1 segundo antes de o WhatsApp conectar). A fila é uma só e atende um por vez: a espera conta do começo da
+ * queda, e não de cada pedido, para uma queda longa não segurar os outros. Sem sessão, com QR ou desconectado, o erro sai na hora.
+ */
+let ESPERA_PARA_CONECTAR_MS = 60000;
+let conectandoDesde = 0;
+async function esperarAConexao() {
+  const chegou = Date.now();
+  const vindo = () => estado.situacao === 'conectando' || (estado.situacao === 'desligado' && !!st && temSessao());
+  while (vindo() && Date.now() - (conectandoDesde || chegou) < ESPERA_PARA_CONECTAR_MS) await new Promise(r => setTimeout(r, Math.min(250, ESPERA_PARA_CONECTAR_MS / 4)));
+}
+
 function gravarEstado(novo, pedida = false) {
   const antes = estado.situacao;
+  conectandoDesde = novo.situacao === 'conectando' ? conectandoDesde || Date.now() : 0;
   // o chip fica sabido mesmo depois de desconectar (21/12/2026): vai em cada mensagem guardada e no estado
   const chip = (novo.situacao === 'conectado' && String(novo.numero || '').replace(/\D/g, '')) || novo.chip || estado.chip || '';
   estado = Object.assign({}, novo, chip ? { chip } : {});
@@ -803,6 +817,7 @@ async function naAreaDoCliente(numero, codigo, arquivo) {
  */
 async function atenderPedido(p, ref, anexo) {
   if (!st) throw naoLigado();
+  await esperarAConexao();
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
   const cliente = await cadastroDoPedido(p);
   const daConversa = p.origem === 'conversa' ? (await st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-')).get()).data() || null : null;
@@ -1399,6 +1414,7 @@ const codigoDoErro = err => Number((err && err.output && err.output.statusCode) 
 const SUMIU_DO_SERVIDOR = [403, 404, 410];
 async function arquivoDaMensagem(m, onde) {
   if (m.tamanho > MAX_BAIXAR_BYTES) throw new Error('o arquivo passa de 25 MB: use o celular');
+  await esperarAConexao();
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
   const msg = { key: Object.assign({ id: m.id, remoteJid: m.jid, fromMe: !!m.minha }, onde && onde.participante ? { participant: onde.participante } : {}), message: { [m.tipo + 'Message']: {
     url: 'https://mmg.whatsapp.net' + m.caminho, directPath: m.caminho, mediaKey: Buffer.from(m.chave, 'base64'), mimetype: m.mime, ...(m.hash ? { fileEncSha256: Buffer.from(m.hash, 'base64') } : {}) } } };
@@ -1488,6 +1504,7 @@ async function atenderAcao(p) {
     return { status: 'concluido', concluidoEm: agoraIso() };
   }
   const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
+  await esperarAConexao();
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
   if (!chaves.liberado && !numerosDeTeste().some(t => W.mesmoNumero(t, c.numero))) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
   const feito = { status: 'concluido', concluidoEm: agoraIso() };
@@ -3568,6 +3585,7 @@ function prepararParaOTeste({ nadszapFechado, db, sockFalso, driveFalso, chavesD
   equipeLida = { em: 0, lista: [] };
   nadszapParaAEquipe = nadszapFechado !== true;   // os testes de antes valem com a equipe toda vendo
   esperaDoCelular = 1;
+  ESPERA_PARA_CONECTAR_MS = 400; conectandoDesde = 0;
   ESPERA_DA_QUEDA_MS = 30; clearTimeout(esperaDaQueda); esperaDaQueda = null;
   if (midiaFalsa) baixarMidia = midiaFalsa;
   semReenvioAte = 0;
