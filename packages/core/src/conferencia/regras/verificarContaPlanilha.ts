@@ -4,7 +4,7 @@
 // Duplicadas (cada nota com o valor dela, quanto foi lançado e cada lançamento a mais, com o histórico), A mais, Operação
 // incorreta, ICMS, Não vão para o Contábil e as Conferidas pelo valor. Os valores vão como número (somam no Excel).
 import * as XLSX from 'xlsx';
-import { honorarioSemNotaDe, semPendencias, linhaDaTabela, linhasFaltando, linhasForaDoContabil, operacaoIncorretaDe, partesDoHistorico, totaisVerificacao, type LinhaRazao, type LinhaTabela, type ResultadoVerificacao } from './verificarConta';
+import { honorarioSemNotaDe, semPendencias, linhaDaTabela, linhasFaltando, linhasForaDoContabil, operacaoIncorretaDe, partesDoHistorico, totaisVerificacao, valorMenorDe, type LinhaRazao, type LinhaTabela, type ResultadoVerificacao } from './verificarConta';
 import { slugArquivoLegado } from './consultaCsv';
 
 type Celula = string | number;
@@ -62,6 +62,7 @@ export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilh
     [],
     ['O que explica a diferença', 'Valor', 'Quantidade'],
     ['Faltando na conta', centavos(t.faltando), r.faltando.length],
+    ...(valorMenorDe(r).length ? [['Lançadas por menos', centavos(t.valorMenor), valorMenorDe(r).length] as Celula[]] : []),
     ['Duplicadas na conta', centavos(t.duplicadas), r.duplicada.length],
     ['Operação incorreta', centavos(t.operacaoIncorreta), operacaoIncorretaDe(r).length],
     ['A mais na conta', centavos(t.aMais), r.aMais.length],

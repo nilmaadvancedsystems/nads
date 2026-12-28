@@ -34,7 +34,7 @@ const documentos = (x: LancamentoDoArquivo) => (x.historico + ' ' + (x.complemen
 // no mesmo dia: o conferido e logo a cópia dele (duplicado), depois as outras pendências
 const ORDEM: Record<Situacao, number> = { ok: 0, duplicado: 1, diferente: 2, faltando: 3, amais: 4 };
 
-export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoArquivo[], tolerancia = 3): Conferencia {
+export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoArquivo[], tolerancia = 3, doServidor = false): Conferencia {
   const chaves = new Set(sistema.map(x => x.data + '|' + x.valor));
   let iguais = 0, invertidos = 0;
   for (const b of extrato) {
@@ -48,7 +48,8 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
   // o razão da conciliação do Alterdata (o que tem a Contrapartida) vem sempre do lado da conta: o crédito (a saída do banco)
   // positivo. Nele, inverte sempre, a não ser que o próprio arquivo mostre o contrário. Pela contagem só (3 ou mais), o mês
   // com poucos lançamentos saía todo "lançado ao contrário" (Vitor, 21/10/2026: o Nubank com 2 em 02/2026)
-  const doAlterdata = sistema.some(x => !!x.conta);
+  // (doServidor: o razão do robô, que é o mesmo do Alterdata mesmo quando nenhuma linha tem a contrapartida; 28/12/2026)
+  const doAlterdata = doServidor || sistema.some(x => !!x.conta);
   const sistemaInvertido = doAlterdata ? !(iguais >= 3 && iguais > invertidos * 2) : invertidos >= 3 && invertidos > iguais * 2;
 
   const B: Item[] = extrato.map(x => ({ ...x, dia: numeroDoDia(x.data) })).sort((a, b) => a.dia - b.dia);

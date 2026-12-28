@@ -70,7 +70,8 @@ export function lerExtrato(buf: ArrayBuffer): { transacoes: Transacao[]; mes: Me
     const row = r || [];
     const d = lerDataFlexivel(row[0]);
     const bruto = lerNumeroFlexivel(row[1]);
-    const taxa = lerNumeroFlexivel(row[2]);
+    // a venda com a taxa em branco entra com taxa zero: sumia do extrato sem aviso (28/12/2026)
+    const taxa = String(row[2] ?? '').trim() === '' ? 0 : lerNumeroFlexivel(row[2]);
     if (d && bruto != null && taxa != null) tx.push({ data: d, chaveData: chaveDaData(d), bruto: arred(bruto), taxa: arred(taxa) });
   }
   return montarExtrato(tx);

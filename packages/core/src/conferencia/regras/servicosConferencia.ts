@@ -94,6 +94,21 @@ export function conferirServicos(e: Empresa, tipo: TipoServico, f: FiltroMovimen
     const g = (grupos[k] = grupos[k] || { contas: cs, cats: {}, total: 0, parts: {}, qtd: 0 });
     (g.cfops = g.cfops || {})[n.cfop] = 1; g.total += n.valor; g.parts[nomeNorm(n.nome)] = n.nome; g.qtd++;
   }
+  // dois grupos com uma conta em comum são um só, como no Relatório de CFOP: a conta comum contava o saldo duas vezes, e as duas
+  // linhas saíam Ok com diferença (28/12/2026)
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    const ks = Object.keys(grupos).filter(k => grupos[k].contas.length);
+    for (let i = 0; i < ks.length && !mudou; i++) for (let j = i + 1; j < ks.length && !mudou; j++) {
+      const a = grupos[ks[i]], b = grupos[ks[j]];
+      if (!a.contas.some(c => b.contas.includes(c))) continue;
+      const contas = [...new Set([...a.contas, ...b.contas])].sort();
+      const junto: G = { contas, cats: { ...a.cats, ...b.cats }, total: a.total + b.total, parts: Object.assign(Object.create(null), a.parts, b.parts), qtd: a.qtd + b.qtd, ...(a.cfops || b.cfops ? { cfops: { ...a.cfops, ...b.cfops } } : {}) };
+      delete grupos[ks[i]]; delete grupos[ks[j]];
+      grupos[contas.join('+')] = junto;
+      mudou = true;
+    }
+  }
   const saldo: LinhaSaldoServ[] = Object.keys(grupos).sort().map(k => {
     const g = grupos[k];
     g.total = emCentavos(g.total);

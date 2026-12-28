@@ -133,7 +133,7 @@ export function useFornecedores() {
   // os lançamentos do banco já aceitos como baixa de alguma nota não são sugeridos de novo
   const livres = useMemo(() => {
     const aceitas = linhas.flatMap(l => Object.values(l.baixas || {}).flat());
-    return aceitas.length ? lancsDoBanco.filter(x => !aceitas.some(a => cl.mesmoLancamento(a, x))) : lancsDoBanco;
+    return aceitas.length ? cl.lancamentosLivres(lancsDoBanco, aceitas) : lancsDoBanco;
   }, [linhas, lancsDoBanco]);
 
   const atualDe = (l: (typeof linhas)[number]): cl.MarcaDoCliente => ({ nome: l.nome, saldo: l.saldo, situacao: l.situacao, ...(l.obs ? { obs: l.obs } : {}), ...(l.razao ? { razao: l.razao } : {}), ...(l.perguntar ? { perguntar: l.perguntar } : {}), ...(l.baixas ? { baixas: l.baixas } : {}), ...(l.recusadas ? { recusadas: l.recusadas } : {}) });
@@ -303,7 +303,7 @@ export function useFornecedores() {
     /** aceita a sugestão de baixa de uma nota em aberto (fica Ok; sai do que vai para o fornecedor) ou desfaz (null) */
     aceitarBaixa: (codigo: string, chave: string, l: cl.LancamentoDoBanco, sim: boolean) => marcar(codigo, m => {
       const n = { ...m };
-      const baixas = cl.comBaixa(m.baixas, chave, l, sim);
+      const baixas = cl.comBaixa(m.baixas, chave, l, sim, (m.baixas?.[chave] || []).filter(b => cl.mesmoLancamento(b, l)).length + livres.filter(b => cl.mesmoLancamento(b, l)).length);
       // quitada, sai do que vai para o fornecedor
       const item = m.razao?.itens.find(i => !i.interno && cl.chaveDoItem(i) === chave);
       const quitada = !!item && !!baixas?.[chave] && cl.faltaDaNota(item.valor, baixas[chave]) === 0;

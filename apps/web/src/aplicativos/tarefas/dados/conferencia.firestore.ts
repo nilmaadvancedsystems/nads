@@ -12,7 +12,7 @@
 // pedaços só são regravados quando as notas mudam, e a empresa só aparece na tela com todos os pedaços lidos. Enquanto
 // eles sobem, `gravacao` conta quantos já chegaram (a janela do andamento) e o navegador pede confirmação para sair da página.
 import { conferencia as c, formatos } from '@nads/core';
-import { collection, deleteDoc as deleteDocBruto, doc, getDocs, setDoc as setDocBruto } from 'firebase/firestore';
+import { collection, deleteDoc as deleteDocBruto, doc, getDocFromServer, getDocs, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoContabil, COLECAO_CONFERENCIA, gravarInsistindo } from './bancoDoContabil.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
@@ -76,19 +76,22 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
     const ref = doc(db, COLECAO_CONFERENCIA, slug);
     if (!c.precisaDePartes(e)) {
       await gravarInsistindo(() => setDoc(ref, paraGravar(e)));
-      if (c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l))) { for (const l of c.LISTAS_GRANDES) nosPedacos.delete(slug + '|' + l); await apagarPedacosVelhos(slug, {}); }
+      if (c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l))) { for (const l of c.LISTAS_GRANDES) nosPedacos.delete(slug + '|' + l); await apagarPedacosVelhos(slug); }
       return;
     }
     const emPartes: c.NotasEmPartes = {};
     // primeiro o que mudou (para saber de quantos pedaços é a gravação), depois a subida
     const novas: { lista: c.ListaGrande; json: string; versao: string; pedacos: unknown[][]; qtd: number }[] = [];
+    // o pedaço que esta aba lembra só vale se o documento que está no banco ainda aponta para ele: outra pessoa pode ter trocado
+    // as notas, e o pedaço já ter sido apagado (28/12/2026)
+    const noBanco = c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l)) ? await partesNoBanco(slug).catch(() => ({}) as c.NotasEmPartes) : {};
     for (const lista of c.LISTAS_GRANDES) {
       const itens = (e[lista] || []) as unknown[];
       if (!itens.length) continue;
       const json = JSON.stringify(itens);
       const antes = nosPedacos.get(slug + '|' + lista);
-      if (antes && antes.json === json) { emPartes[lista] = { versao: antes.versao, partes: antes.partes, qtd: antes.qtd }; continue; }
-      novas.push({ lista, json, versao: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pedacos: c.dividirEmPartes(itens), qtd: itens.length });
+      if (antes && antes.json === json && noBanco[lista]?.versao === antes.versao) { emPartes[lista] = { versao: antes.versao, partes: antes.partes, qtd: antes.qtd }; continue; }
+      novas.push({ lista, json, versao: c.novaVersao(Date.now()), pedacos: c.dividirEmPartes(itens), qtd: itens.length });
     }
     // a janela do andamento: os pedaços novos + o documento principal
     // a janela só na gravação grande, a de mais de um pedaço (as milhares de notas de uma importação, que levam segundos); a
@@ -111,7 +114,7 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
       principal.notasEmPartes = emPartes;
       await gravarInsistindo(() => setDoc(ref, principal));
       chegou();
-      await apagarPedacosVelhos(slug, emPartes);
+      await apagarPedacosVelhos(slug);
       if (total && andamento && andamento.id === id) { andamento = { ...andamento, feitos: andamento.total, pronto: true }; mudouGravacao(); }
     } catch (err) {
       // o erro vai para o aviso de sempre (gravar); a janela sai
@@ -120,11 +123,16 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
     }
   }
 
-  /** apaga os pedaços que não são das versões de agora (os de antes de mudar as notas) */
-  async function apagarPedacosVelhos(slug: string, emPartes: c.NotasEmPartes) {
-    const valem = new Set(Object.entries(emPartes).flatMap(([lista, info]) => (info ? Array.from({ length: info.partes }, (_, n) => c.idDoPedaco(lista as c.ListaGrande, info.versao, n)) : [])));
+  /** onde o documento que está no banco agora diz que as notas estão */
+  async function partesNoBanco(slug: string): Promise<c.NotasEmPartes> {
+    return ((await getDocFromServer(doc(db, COLECAO_CONFERENCIA, slug))).data()?.notasEmPartes as c.NotasEmPartes | undefined) || {};
+  }
+
+  /** apaga os pedaços de antes de mudar as notas, menos os que uma gravação de outra pessoa pode estar subindo (partes.ts) */
+  async function apagarPedacosVelhos(slug: string) {
     const s = await getDocs(collection(db, COLECAO_CONFERENCIA, slug, 'notas'));
-    await Promise.all(s.docs.filter(d => !valem.has(d.id)).map(d => gravarInsistindo(() => deleteDoc(d.ref))));
+    const saem = new Set(c.pedacosParaApagar(s.docs.map(d => d.id), await partesNoBanco(slug), Date.now()));
+    await Promise.all(s.docs.filter(d => saem.has(d.id)).map(d => gravarInsistindo(() => deleteDoc(d.ref))));
   }
 
   function gravar(e: c.Empresa) {

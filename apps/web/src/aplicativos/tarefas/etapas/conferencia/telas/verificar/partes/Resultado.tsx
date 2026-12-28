@@ -182,6 +182,20 @@ function Todas({ vm, r, t }: { vm: Vm; r: Res; t: NonNullable<Res['todas']> }) {
             {t.faltando.length > 0 && <SecaoVc titulo={'Faltando na conta (' + t.faltando.length + ')'} valor={t.somaFaltando}>
               <TabelaFaltando linhas={t.faltando} acao={t.faltando.some(l => c.podeNaoIrParaOContabil(l.cfop)) ? l => <NaoVai vm={vm} l={l} travado={r.limpo} /> : undefined} />
             </SecaoVc>}
+            {t.porMenos.length > 0 && <SecaoVc titulo={'Lançadas por menos (' + t.porMenos.length + ')'} valor={t.somaPorMenos}>
+              <table className="table">
+                <thead><tr><th>Nota</th><th>Participante</th><th className="num">Valor da nota</th><th className="num">Lançado</th><th className="num">Falta</th></tr></thead>
+                <tbody>{t.porMenos.map(p => (
+                  <tr key={p.numero}>
+                    <td>{p.numero}</td><td>{[...new Set(p.notas.map(n => n.nome))].join(', ')}</td>
+                    <td className="num">{reais(p.lancado + p.falta)}</td><td className="num">{reais(p.lancado)}</td><td className="num">{reais(p.falta)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </SecaoVc>}
+            {t.semExplicacao !== 0 && <SecaoVc titulo="Diferença sem explicação" valor={t.semExplicacao}>
+              <p className="hint">As notas e o relatório não fecham por este valor, e nenhuma das listas explica.</p>
+            </SecaoVc>}
             {t.qtdDuplicadas > 0 && <SecaoVc titulo={'Duplicadas na conta (' + t.qtdDuplicadas + ')'} valor={t.somaDuplicadas}><TabelaVc linhas={t.duplicadas} /></SecaoVc>}
             {t.incorretas.length > 0 && <SecaoIncorreta linhas={t.incorretas} valor={t.somaIncorretas} daConta={t.operacoesDaConta} />}
             {t.aMais.length > 0 && <SecaoVc titulo={'A mais na conta (' + t.aMais.length + ')'} valor={t.somaAMais}><TabelaVc linhas={t.aMais} /></SecaoVc>}

@@ -164,7 +164,8 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
       modo = escolha;
     }
     const m = c.mesclarNotas(e[t], novas, modo);
-    s.aplicar(x => c.importarNotas(x, t, m.notas, m.adicionadas, modo, new Date()));
+    // a mescla é com o que está salvo agora: o que entrou enquanto a janela perguntava não se perde (28/12/2026)
+    s.aplicar(x => { const n = c.mesclarNotas(x[t], novas, modo); return c.importarNotas(x, t, n.notas, n.adicionadas, modo, new Date()); });
     const textos: Mensagem['textos'] = [{
       texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam salvas foram substituídas'
         : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento/nome corrigido' : '')) + '. Total salvo: ' + m.notas.length + '.',
@@ -215,7 +216,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
       modo = escolha;
     }
     const m = c.mesclarServicos(existentes, lido.notas, modo);
-    s.aplicar(x => c.importarServicos(x, t, m.notas, m.adicionadas, modo, new Date()));
+    s.aplicar(x => { const n = c.mesclarServicos(x[cfgS.campo], lido.notas, modo); return c.importarServicos(x, t, n.notas, n.adicionadas, modo, new Date()); });
     const textos: Mensagem['textos'] = [{
       texto: (modo === 'sobrepor' ? 'As ' + qtdAntes + ' nota(s) que estavam salvas foram substituídas'
         : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento corrigido' : '')) + '. Total salvo: ' + m.notas.length + '.',

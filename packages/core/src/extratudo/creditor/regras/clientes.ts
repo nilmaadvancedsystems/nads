@@ -7,7 +7,7 @@
 //   3. sem nenhuma: a pessoa informa a conta (e ela fica aprendida quando o arquivo é baixado).
 import { nomeNorm } from '../../../formatos';
 import type { Titulo } from '../tipos';
-import { contaAprendida, type ClientesAprendidos } from './aprendizado';
+import { chaveDoCliente, contaAprendida, type ClientesAprendidos } from './aprendizado';
 import type { BalanceteDaEmpresa, ContaDoBalancete } from './balancete';
 import type { Cruzamento } from './cruzamento';
 import { chaveNf } from './numeros';
@@ -86,7 +86,10 @@ export function cruzarPeloBalancete(titulos: Titulo[], clientes: readonly ContaD
     const topo = Math.max(0, ...notas.map(x => x.n));
     const parecidas = notas.filter(x => x.n === topo).map(x => x.c);
     const codigos = [...new Set(parecidas.map(c => c.codigo))];
-    const aprendida = contaAprendida(aprendidos, t.sacado);
+    // a aprendida de um nome só parecido (ANA MARIA SILVA para MARIA SILVA) não vence a conta com o nome exato do cliente no
+    // balancete: o recebimento ia para outro cliente, e a conta errada ficava aprendida (28/12/2026)
+    const achada = contaAprendida(aprendidos, t.sacado);
+    const aprendida = achada && codigos.length === 1 && topo === 1 && !Object.prototype.hasOwnProperty.call(aprendidos, chaveDoCliente(t.sacado)) ? null : achada;
     // Cliente com várias filiais de nome igual (no 292: MEDEIROS E MOURA em 4 contas): a conta
     // aprendida é guardada pelo nome, então não decide sozinha — vira a sugestão.
     if (codigos.length > 1) {

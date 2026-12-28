@@ -135,10 +135,13 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
 
   // o que já está no razão do mês: o mesmo valor no mesmo dia (o "ok" da conferência); a contrapartida que o razão tem (a
   // coluna Contrapartida do razão da conciliação do Alterdata) é a conta da linha
-  const noRazao = new Map<number, Lancamento>();
+  // (null = conferida pelo total do dia ou pelo lote: está no razão, repartida em vários lançamentos)
+  const noRazao = new Map<number, Lancamento | null>();
   if (dados.razaoDoMes.length) {
-    const conf = conferir(comId(dados.extrato, 'b'), comId(dados.razaoDoMes, 's'));
-    for (const l of conf.linhas) if (l.situacao === 'ok' && l.extrato && l.sistema) noRazao.set(Number(l.extrato.id.slice(1)), dados.razaoDoMes[Number(l.sistema.id.slice(1))]);
+    const conf = conferir(comId(dados.extrato, 'b'), comId(dados.razaoDoMes, 's'), 3, dados.razaoInvertido);
+    // o crédito da cobrança que o razão tem cliente a cliente não tem um par só: ficava como conciliado e saía de novo na
+    // exportação (28/12/2026)
+    for (const l of conf.linhas) if (l.situacao === 'ok' && l.extrato) noRazao.set(Number(l.extrato.id.slice(1)), l.sistema ? dados.razaoDoMes[Number(l.sistema.id.slice(1))] : null);
   }
 
   // a sugestão pelo razão só para as que ficaram sem conta (a conta é calculada antes)
@@ -216,7 +219,8 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
       historico: e.historico, codHistorico: e.codHistorico, documento: d?.documento || '', contaDoBanco: p.contaDoBanco,
       conta: e.conta, nomeDaConta: (e.conta && porCodigo.get(e.conta)?.nome) || e.nome || '',
       origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), ...(e.lembrada && e.origem === 'lembrada' ? { lembrada: e.lembrada } : {}), situacao, ...(problema ? { problema } : {}), ...(partidas ? { partidas } : {}),
-      ...(noRazao.has(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!), ...(d?.ignorar ? { tiradaNoRazao: true as const } : {}) } : {}),
+      ...(noRazao.get(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!) } : {}),
+      ...(noRazao.has(i) && d?.ignorar ? { tiradaNoRazao: true as const } : {}),
       ...(comp ? {
         comprovante: { id: comp.id, nome: comp.nome, ...(comp.driveId ? { driveId: comp.driveId } : {}), favorecido: comp.favorecido, documento: comp.documento, tipo: comp.tipo },
         ...(comp.documento ? { textoParaAprender: textoParaAprender(l.historico, comp) } : {}),

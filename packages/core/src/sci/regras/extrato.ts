@@ -6,7 +6,7 @@
 // pessoa escolher (decisão do dono, 25/11/2026) e, se baixar assim, vai para a aba Conferir. Tudo no navegador: nada vai para o banco.
 import type { Lancamento, ConferenciaPeloSaldo } from '../../extratudo/extrator/tipos';
 import { chavesDasLinhas } from '../../lancatudo/regras/registro';
-import { chaveLembrada, contarLinhasDasRegras, documentoNoHistorico, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida } from '../../lancatudo/regras/motor';
+import { chaveLembrada, contarLinhasDasRegras, documentoNoHistorico, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida, semOPagador } from '../../lancatudo/regras/motor';
 import type { ContaLembrada, RegraDoLancatudo } from '../../lancatudo/tipos';
 import type { DeParaDasContas, LancamentoSci, LinhaDoNads } from '../tipos';
 import { historicoDoSci } from './historicos';
@@ -54,6 +54,8 @@ export interface EntradaDoExtratoSci {
   decisoes?: Readonly<Record<string, DecisaoNoExtratoSci>>;
   /** o CNPJ da empresa (17/12/2026): ao achar o favorecido no histórico, pula o da própria empresa */
   cnpjDaEmpresa?: string;
+  /** a razão social da empresa: a regra com o nome dela perde das outras, como no Registro do Infinitus (28/12/2026) */
+  razaoDaEmpresa?: string;
 }
 
 /** Uma linha da grade: a do extrato com as duas contas do SCI e o que falta nela. */
@@ -102,13 +104,15 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
   const banco = so(e.contaDoBanco);
   const doBanco = banco ? contaDoPlano(e.plano, banco)?.codigo || banco : '';
   // a mais específica vence como no Registro do Infinitus: as linhas do mês que cada regra casa (17/12/2026)
-  const doMes = e.lancamentos.map(l => ({ textos: [l.historico], valor: l.valor }));
+  const propria = { cnpj: e.cnpjDaEmpresa, razaoSocial: e.razaoDaEmpresa };
+  const textos = e.lancamentos.map(l => semOPagador(l.historico, e.cnpjDaEmpresa, e.razaoDaEmpresa));
+  const doMes = e.lancamentos.map((l, i) => ({ textos: [textos[i]], valor: l.valor }));
   const vezesMinimum = contarLinhasDasRegras(e.regrasDoMinimum || [], doMes, e.banco);
   const vezesLancatudo = contarLinhasDasRegras(e.regrasDoLancatudo || [], doMes, e.banco);
   return e.lancamentos.map((l, i) => {
     const chave = chaves[i];
     const d = e.decisoes?.[chave] || {};
-    const linha = { historico: l.historico, valor: l.valor };
+    const linha = { historico: textos[i], valor: l.valor };
     let contrapartida = '';
     let origem: OrigemNoExtratoSci | null = null;
     let regra = '';
@@ -120,11 +124,14 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
       contrapartida = so(d.conta || '');
       origem = contrapartida ? 'pessoa' : null;
     }
-    const doMinimum = regraDaLinha(e.regrasDoMinimum || [], linha, e.banco, undefined, vezesMinimum);
-    const doLancatudo = doMinimum ? null : regraDaLinha(e.regrasDoLancatudo || [], linha, e.banco, undefined, vezesLancatudo);
-    const valeARegra = doMinimum || doLancatudo;
+    const doMinimum = regraDaLinha(e.regrasDoMinimum || [], linha, e.banco, propria, vezesMinimum);
+    const doLancatudo = doMinimum ? null : regraDaLinha(e.regrasDoLancatudo || [], linha, e.banco, propria, vezesLancatudo);
+    // a pessoa trocou a conta da regra: o histórico e o código dela não valem mais (28/12/2026, como no Registro)
+    const contaDaRegra = doMinimum ? so(doMinimum.conta) : doLancatudo ? contaDoNadsNoSci(doLancatudo.conta, e.dePara, e.plano) : '';
+    const mesmaConta = !escolhida || (contaDoPlano(e.plano, contrapartida)?.codigo || contrapartida) === (contaDoPlano(e.plano, contaDaRegra)?.codigo || contaDaRegra);
+    const valeARegra = mesmaConta ? doMinimum || doLancatudo : null;
     if (valeARegra) complemento = historicoPelaRegra(valeARegra, l.historico);
-    if (doMinimum?.codHistorico) historico = doMinimum.codHistorico;
+    if (mesmaConta && doMinimum?.codHistorico) historico = doMinimum.codHistorico;
     if (!escolhida) {
       if (doMinimum) {
         contrapartida = so(doMinimum.conta);

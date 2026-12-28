@@ -58,7 +58,7 @@ export function useLancamentos() {
     semCredito: s.d.semCredito.filter(t => !s.d.descontados.has(t.id)).map(t => ({ id: t.id, nf: t.nf, sacado: t.sacado, liquidacao: t.liquidacao, valor: cr.liquidoDoTitulo(t) })),
     creditosSemTitulo: s.d.creditosSemTitulo.map(c => ({ data: c.data, valor: c.valor, historico: c.historico })),
     divergentes: divergentes.map(f => f.data + ': diferença de ' + cr.reais(f.diferenca)),
-    podeBaixar: lancamentos.length > 0 && divergentes.length === 0 && contasOk,
+    podeBaixar: lancamentos.length > 0 && divergentes.length === 0 && contasOk && s.contas.extratoChegou,
     /** baixar conclui: as contas sugeridas passam a ser salvas e os clientes conciliados são aprendidos */
     baixou: s.concluir,
     /** o que o "Importar no Alterdata" manda: a mesma planilha do Baixar (as mesmas linhas) */
