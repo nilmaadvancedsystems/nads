@@ -41,9 +41,10 @@ import { dataBR } from './texto';
  * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49); 29 e 30 = o
  * extrato do Bradesco com o Invest Fácil guarda se traz as aplicações e os resgates (o consolidado) ou não, para o mês sem elas ficar
  * laranja; o 29 olhava o cabeçalho, que é o mesmo nos dois, e o 30 olha o movimento (09/12/2026, na 49); 31 = no BB "Consultas", o saldo
- * do dia impresso acima da última linha do dia não vira lançamento "(sem histórico)" (18/12/2026, na 408).
+ * do dia impresso acima da última linha do dia não vira lançamento "(sem histórico)" (18/12/2026, na 408); 32 = no BB "Consultas", a linha que fica na Dt. balancete guarda também a
+ * Dt. movimento, para a conferência usar a data do razão (chamado YKMHGN, 28/12/2026, na 174).
  */
-export const VERSAO_DO_LEITOR = 31;
+export const VERSAO_DO_LEITOR = 32;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
