@@ -3,20 +3,22 @@
 // a parte explicada, com um anel carmim; o balão ao lado diz o que é e o que dá para fazer, com o passo, a barra de
 // progresso, o Voltar, o Próximo e o Pular. O primeiro e o último passo são o cartão no meio da tela. Cada passo abre a
 // tela dele (o irPara). Teclado: → e Enter avançam, ← volta, Esc fecha. Os passos vêm de dados/tutorial.ts.
-import { Icone, MarcaN } from '@nads/ui';
+import { Icone, MarcaN, type NomeIcone } from '@nads/ui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { abertura, entradaDoPasso, saidaDoCartao, saidaDoTutorial, temCinema } from './cinemaDoTutorial';
 import { createPortal } from 'react-dom';
-import { capitulosDoTutorial, ICONE_DO_CAPITULO, type PassoDoTutorial } from '../dados/tutorial';
+import { acharParte, capitulosDoTutorial, ICONE_DO_CAPITULO, type PassoDoTutorial } from '../dados/tutorial';
 
 type Caixa = { x: number; y: number; w: number; h: number; /** de que passo é */ id?: string };
 const FOLGA = 8;      // o destaque um pouco maior que a parte
 const MARGEM = 12;    // o balão longe das bordas
 const ESPACO = 14;    // entre o destaque e o balão
 
-export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
+export function Tutorial({ passos, abaAtual, irPara, onFechar, telas = [], jaViu = false, abrirTela }: {
   passos: readonly PassoDoTutorial[]; abaAtual: string; irPara: (aba: string) => void;
   /** concluiu: chegou ao fim (e não pulou) */ onFechar: (concluiu: boolean) => void;
+  /** as telas com tutorial: no fim (e no começo, para quem já viu) dá para ir direto a uma */
+  telas?: readonly { id: string; rotulo: string; icone: NomeIcone }[]; jaViu?: boolean; abrirTela?: (id: string) => void;
 }) {
   const [i, setI] = useState(0);
   const [alvo, setAlvo] = useState<Caixa | null>(null);
@@ -87,7 +89,7 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
         return;
       }
       if (!el || !el.isConnected) {
-        el = document.querySelector(passo.alvo!);
+        el = acharParte(passo.alvo!);
         // rola na hora e só se a parte não está inteira na tela (13/11/2026: "tá demorando para aparecer"): rolagem
         // suave fazia o balão esperar ela terminar
         if (el) {
@@ -100,6 +102,9 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
             const r1 = el.getBoundingClientRect();
             if (!el.closest('.cli-topo, .cli-abas-baixo, .cli-lateral') && r1.top < cima + 8) window.scrollBy({ top: r1.top - cima - 12, behavior: 'auto' });
           }
+          // (28/12/2026) no celular o balão só cabe embaixo ou em cima: a parte vai para o alto da tela, para ele não tapar
+          const r2 = el.getBoundingClientRect(), faixa = faixaVisivel();
+          if (window.innerWidth < 768 && !el.closest('.cli-topo, .cli-abas-baixo, .cli-lateral') && r2.top - faixa.cima < 320 + ESPACO && window.innerHeight - r2.bottom < 320 + ESPACO) window.scrollBy({ top: r2.top - faixa.cima - 12, behavior: 'auto' });
         }
         else if (performance.now() - inicio > 2500) { setProcurando(false); setDesistiu(passo.id); return; }
       }
@@ -143,8 +148,10 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
     return () => document.documentElement.classList.remove('cli-tut-aberto');
   }, []);
   useEffect(() => {
-    const parar = (e: Event) => e.preventDefault();
-    const teclas = (e: KeyboardEvent) => { if ([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLButtonElement && e.key === ' ')) e.preventDefault(); };
+    // (28/12/2026) menos dentro do cartão das telas, que numa tela baixa rola para mostrar os botões de baixo
+    const noCartao = (e: Event) => !!balao.current && e.target instanceof Node && balao.current.contains(e.target) && balao.current.scrollHeight > balao.current.clientHeight + 1;
+    const parar = (e: Event) => { if (!noCartao(e)) e.preventDefault(); };
+    const teclas = (e: KeyboardEvent) => { if (!noCartao(e) && [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLButtonElement && e.key === ' ')) e.preventDefault(); };
     window.addEventListener('wheel', parar, { passive: false });
     window.addEventListener('touchmove', parar, { passive: false });
     window.addEventListener('keydown', teclas);
@@ -194,6 +201,7 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
   };
   // os capítulos: o roteiro do cartão do começo e o resumo do fim
   const capitulos = capitulosDoTutorial(passos);
+  const comTelas = telas.length > 0 && !!abrirTela && (fim || jaViu);
   // a setinha do balão aponta para o meio da parte (no lado em que o balão está)
   const seta = lugar && alvo ? (lugar.lado === 'baixo' || lugar.lado === 'cima'
     ? Math.max(20, Math.min(alvo.x + alvo.w / 2 - lugar.x, tamanho.w - 20))
@@ -240,14 +248,19 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
           </ul>
         )}
         {/* o roteiro no começo e o resumo no fim: os capítulos com o ícone */}
-        {noMeio && (primeiro || fim) && (
-          <ul className={'cli-tut-roteiro' + (fim ? ' visto' : '')} aria-label={fim ? 'O que você viu' : 'O que vamos ver'}>
+        {noMeio && (primeiro || fim) && (comTelas ? (
+          <div className="cli-tut-telas" role="group" aria-label="Ver uma tela">
+            {primeiro && <p className="cli-tut-telas-rot">Ou vá direto a uma tela</p>}
+            {telas.map(t => <button key={t.id} type="button" onClick={() => abrirTela?.(t.id)}><Icone nome={t.icone} width={16} height={16} />{t.rotulo}</button>)}
+          </div>
+        ) : (
+          <ul className="cli-tut-roteiro" aria-label="O que vamos ver">
             {capitulos.map(c => (
-              <li key={c}><span className="cli-tut-roteiro-ico"><Icone nome={fim ? 'check' : ICONE_DO_CAPITULO[c] ?? 'checkCircle'} width={14} height={14} /></span>{c}</li>
+              <li key={c}><span className="cli-tut-roteiro-ico"><Icone nome={ICONE_DO_CAPITULO[c] ?? 'checkCircle'} width={14} height={14} /></span>{c}</li>
             ))}
           </ul>
-        )}
-        {primeiro && <p className="cli-tut-tempo"><Icone nome="clock" width={13} height={13} />Menos de 1 minuto · {totalDePassos} passos</p>}
+        ))}
+        {primeiro && !comTelas && <p className="cli-tut-tempo"><Icone nome="clock" width={13} height={13} />Menos de 1 minuto · {totalDePassos} passos</p>}
         {!noMeio && (
           <div className="cli-tut-pontos" role="progressbar" aria-valuemin={1} aria-valuemax={totalDePassos} aria-valuenow={nDoPasso} aria-label={'Passo ' + nDoPasso + ' de ' + totalDePassos}>
             {Array.from({ length: totalDePassos }, (_, k) => <span key={k} className={k + 1 === nDoPasso ? 'atual' : k + 1 < nDoPasso ? 'feito' : ''} />)}
@@ -295,7 +308,7 @@ function faixaVisivel(): { cima: number; baixo: number } {
  * Onde o balão fica: do lado com mais espaço (embaixo, em cima, à direita, à esquerda, nessa preferência quando cabe),
  * alinhado com a parte e sem sair da tela. No celular (tela estreita) só embaixo ou em cima, na largura toda.
  */
-function ondeFicaOBalao(a: Caixa, t: { w: number; h: number }): { x: number; y: number; lado: 'baixo' | 'cima' | 'direita' | 'esquerda' } {
+function ondeFicaOBalao(a: Caixa, t: { w: number; h: number }): { x: number; y: number; lado: 'baixo' | 'cima' | 'direita' | 'esquerda' | 'sobre' } {
   const W = window.innerWidth, H = window.innerHeight;
   const cabe = {
     baixo: H - (a.y + a.h) - ESPACO >= t.h + MARGEM,
@@ -315,5 +328,5 @@ function ondeFicaOBalao(a: Caixa, t: { w: number; h: number }): { x: number; y: 
   if (cabe.direita) return { x: a.x + a.w + ESPACO, y: centroY, lado: 'direita' };
   if (cabe.esquerda) return { x: a.x - ESPACO - t.w, y: centroY, lado: 'esquerda' };
   // não cabe em lado nenhum (a parte ocupa a tela): por cima dela, embaixo da tela
-  return { x: centroX, y: H - t.h - MARGEM - (W < 768 ? 76 : 0), lado: 'cima' };
+  return { x: centroX, y: H - t.h - MARGEM - (W < 768 ? 76 : 0), lado: 'sobre' };
 }

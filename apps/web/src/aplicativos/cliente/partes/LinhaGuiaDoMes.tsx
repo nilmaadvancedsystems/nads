@@ -39,7 +39,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
   // Próximas guias da Visão geral (antes ficava um Baixar apagado e o código só no "⋯")
   const soCodigo = !vencida && !guia.temPdf && !!codigo;
   return (
-    <li data-dia={dia} data-ref={mesBr(guia.competencia)} className={'cli-gu-linha cli-linha-guia' + (quando.tom ? ' s-' + quando.tom : '') + (escolhida ? ' escolhida' : '')}>
+    <li data-dia={dia} data-pix={onCopiarPix ? '' : undefined} data-ref={mesBr(guia.competencia)} className={'cli-gu-linha cli-linha-guia' + (quando.tom ? ' s-' + quando.tom : '') + (escolhida ? ' escolhida' : '')}>
       <span className="cli-gu-logo"><SiglaDaGuia tipo={guia.tipo} tamanho={34} /></span>
       <span className="cli-gu-txt">
         <b className="cli-gu-nome">{nome}</b>
@@ -53,7 +53,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
         ) : soCodigo ? (
           <button type="button" className={'btn cli-gu-principal' + (destaque ? ' btn-primary' : '')} onClick={() => { if (codigo) onCopiar(codigo); }}><Icone nome="copiar" width={15} height={15} />Copiar código</button>
         ) : (
-          <button type="button" className={'btn cli-gu-principal' + (destaque ? ' btn-primary' : '')} disabled={!guia.temPdf || ocupado} onClick={() => onBaixar(guia.id)} aria-label={'Baixar a guia ' + nome}><Icone nome="download" width={15} height={15} />Baixar</button>
+          <button type="button" className={'btn cli-gu-principal' + (destaque ? ' btn-primary' : '')} data-baixa="" disabled={!guia.temPdf || ocupado} onClick={() => onBaixar(guia.id)} aria-label={'Baixar a guia ' + nome}><Icone nome="download" width={15} height={15} />Baixar</button>
         )}
         {mais.length ? (
           <span className="cli-gu-mais">

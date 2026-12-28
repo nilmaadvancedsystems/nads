@@ -43,7 +43,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const { state } = useLocation();
   const [busca, setBusca] = useState(() => ((state ?? {}) as PedidoDaTela).busca ?? '');
   const [mostrarSaidas, setMostrarSaidas] = useState(false);
-  const [focoDaFolha, setFocoDaFolha] = useState<number | null>(null);
   // (27/11/2026: "faz puxar o recibo de pró-labore pelo sci report") os recibos de cada pessoa, publicados no SCI Report
   const [recibos, setRecibos] = useState<ac.ReciboDoSci[]>([]);
   useEffect(() => {
@@ -63,12 +62,14 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // as abas do Registro (13/11/2026: "quero trabalhar no DP"): a equipe, as férias, a folha e o calendário
   const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha' | 'calendario'>('equipe');
   // o mês do calendário do DP (o de hoje; as setas andam)
-  const [mesDoCalendario, setMesDoCalendario] = useState(() => hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0'));
+  const [mesQueAbriu, setMesDoCalendario] = useState('');
   const vista = useVisualizar();
   const zip = useBaixarVarios();
   const meses = ac.mesesDosDocumentosDp(area.documentosDp);
+  // (28/12/2026: "uma melhorada na estrutura do dp") um mês só para a aba Folha: o custo e os documentos andam juntos
   const [mesEscolhido, setMes] = useState('');
-  const mes = meses.includes(mesEscolhido) ? mesEscolhido : meses[0] ?? '';
+  const mesesDaAba = [...new Set([...meses, ...(area.pessoal?.historico ?? []).map(m => m.competencia)])].sort().reverse();
+  const mes = mesesDaAba.includes(mesEscolhido) ? mesEscolhido : mesesDaAba[0] ?? '';
   // os documentos do mês, por categoria, na ordem da tela (as setas e o .zip andam por eles; só os que dá para baixar)
   const gruposDoMes = ac.documentosPorCategoria(area.documentosDp.filter(d => d.competencia === mes));
   const docsDoMes = gruposDoMes.flatMap(g => g.documentos).filter(d => d.partes > 0);
@@ -160,13 +161,21 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // (28/12/2026) em lista, os 6 últimos meses com o valor de cada um; o ano só aparece no mês de outro ano
   const mesesDaFolha = historico.slice(-6).reverse();
   const maiorFolha = Math.max(1, ...mesesDaFolha.map(m => m.base + m.fgts));
-  // o mês em foco no gráfico (13/11/2026: o gráfico do Faturamento): o último, até passar o mouse ou clicar noutro
-  const iFoco = focoDaFolha != null && focoDaFolha < historico.length ? focoDaFolha : historico.length - 1;
+  // o custo do mês da aba; sem o custo dele, o mês anterior mais perto que tem (o cartão diz de que mês é); antes do primeiro
+  // mês do histórico não há custo para mostrar
+  const antes = historico.filter(m => m.competencia <= mes).length;
+  const iFoco = antes - 1;
   const ultimoDaFolha = historico[iFoco];
   const anteriorDaFolha = historico[iFoco - 1];
 
   // o calendário do DP do mês escolhido
-  const calendario = ac.calendarioDoDp(mesDoCalendario, funcionarios.map(f => ({ nome: nomeDaPessoa(f.nome).split(' ')[0], desde: f.admissao?.slice(0, 7) || f.desde, ativo: f.ativo, ferias: feriasDe.get(f.id) })));
+  const doCalendario = funcionarios.map(f => ({ nome: nomeDaPessoa(f.nome).split(' ')[0], desde: f.admissao?.slice(0, 7) || f.desde, ativo: f.ativo, ferias: feriasDe.get(f.id) }));
+  const mesMais = (m: string, n: number) => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+  // abre no mês de hoje; no fim do mês, sem mais nada por vir, já abre no próximo (28/12/2026)
+  const datasDeHoje = ac.calendarioDoDp(mesDeHoje, doCalendario);
+  const mesDoCalendario = mesQueAbriu || (datasDeHoje.length && datasDeHoje.every(d => d.dia && d.dia < hoje.getDate()) ? mesMais(mesDeHoje, 1) : mesDeHoje);
+  const calendario = mesDoCalendario === mesDeHoje ? datasDeHoje : ac.calendarioDoDp(mesDoCalendario, doCalendario);
   const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
   return {
@@ -195,7 +204,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       mes: m.competencia.slice(0, 4) === mesesDaFolha[0].competencia.slice(0, 4) ? formatos.mesCurto(m.competencia).split('/')[0] : formatos.mesCurto(m.competencia),
       valor: formatos.reais(m.base + m.fgts),
       aria: formatos.capital(formatos.rot(m.competencia).toLowerCase()) + ': ' + formatos.reais(m.base + m.fgts) + ' (salários ' + formatos.reais(m.base) + ' + FGTS ' + formatos.reais(m.fgts) + ')',
-      escolher: () => setFocoDaFolha(historico.length - 1 - i),
+      escolher: () => setMes(m.competencia),
     })),
     custoDoMes: ultimoDaFolha ? {
       mes: formatos.capital(formatos.rot(ultimoDaFolha.competencia).toLowerCase()),
@@ -213,11 +222,12 @@ export function useDp({ token, area, hoje }: DaCasca) {
     // o calendário
     calendario: {
       titulo: formatos.capital(formatos.rot(mesDoCalendario).toLowerCase()),
-      anterior: () => setMesDoCalendario(m => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }),
-      proximo: () => setMesDoCalendario(m => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }),
+      anterior: () => setMesDoCalendario(mesMais(mesDoCalendario, -1)),
+      proximo: () => setMesDoCalendario(mesMais(mesDoCalendario, 1)),
       datas: calendario.map((d, k) => {
         const data = d.dia ? new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)) - 1, d.dia) : null;
-        const passou = !!data && data < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+        // a data sem dia (o aniversário de empresa) passa com o mês
+        const passou = !data ? mesDoCalendario < mesDeHoje : data < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
         return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()] : 'no mês', titulo: d.titulo, detalhe: d.detalhe, tipo: d.tipo, passou };
       }),
     },
@@ -289,7 +299,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     baixarFolha: () => { void zip.baixarVarios(docsDoMes.map(d => d.id), id => repoAreaCliente.baixarDocumentoDp(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, 'Folha')); },
     busca, mudarBusca: setBusca,
     // os documentos do mês, por categoria
-    meses: meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
+    meses: mesesDaAba.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
     mes, mudarMes: setMes,
     // (16/11/2026: "muita informação") de quem é, só quando o nome do arquivo ainda não diz
     grupos: gruposDoMes.map(g => ({ categoria: g.categoria, rotulo: g.rotulo, docs: g.documentos.map(d => { const l = linhaDoDoc(d); return { ...l, quem: donoQueNaoRepete(l.nome, l.dono) }; }) })),

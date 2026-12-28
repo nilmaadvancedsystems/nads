@@ -5,7 +5,7 @@
 // documentos e Departamento pessoal) somem do menu, e o link antigo delas cai numa aba que existe.
 import { areaCliente as ac, formatos } from '@nads/core';
 import { definirLateralOculta, lerLateralOculta, useRetorno, type NomeIcone } from '@nads/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCelular } from '../partes/useCelular';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { AREA_VAZIA, type ContaDoCliente, type EstadoDaArea } from '../dados/areaCliente';
@@ -18,7 +18,7 @@ import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memo
 import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
-import { passosDaTela, passosDoTutorial, passosQueExistem, type PassoDoTutorial } from '../dados/tutorial';
+import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
@@ -264,9 +264,37 @@ export function useAreaCliente() {
   const [soDaTela, setSoDaTela] = useState<PassoDoTutorial[] | null>(null);
   const passosDoTutorialMemo = useMemo(() => (!tutorial ? [] : soDaTela ?? passosDoTutorial(tutorial, idsDasAbas.split(','))), [tutorial, idsDasAbas, soDaTela]);
   const modoDaTela = (): 'pc' | 'celular' => (window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
-  const abrirTutorial = () => { setMenuAberto(false); setSoDaTela(null); setTutorial(modoDaTela()); };
-  const temDaTela = passosDaTela(modoDaTela(), idsDasAbas.split(','), atual).length > 0;
-  const abrirDaTela = (existe: (seletor: string) => boolean) => { setMenuAberto(false); setSoDaTela(passosQueExistem(passosDaTela(modoDaTela(), idsDasAbas.split(','), atual), existe)); setTutorial(modoDaTela()); };
+  // quem já viu escolhe a tela logo no começo (28/12/2026)
+  const [jaViu, setJaViu] = useState(false);
+  const abrirTutorial = () => { setMenuAberto(false); setSoDaTela(null); setJaViu(jaViuOTutorial(token)); setTutorial(modoDaTela()); };
+  const temNaArea = { folha: !!area.pessoal?.historico?.length, faturamento: !!area.faturamento?.empresas?.length };
+  const passosDe = (aba: string) => passosComDados(passosDaTela(modoDaTela(), idsDasAbas.split(','), aba), temNaArea);
+  const temDaTela = passosDe(atual).length > 0;
+  const abrirDaTela = (aba: string = atual) => { setMenuAberto(false); setSoDaTela(passosQueExistem(passosDe(aba), s => !!acharParte(s))); setTutorial(modoDaTela()); };
+  /** do cartão do começo ou do fim: vai para a tela e, quando ela desenhar, mostra os passos dela */
+  const telaAgora = useRef(atual);
+  const espera = useRef(0);
+  useEffect(() => { telaAgora.current = atual; }, [atual]);
+  useEffect(() => () => window.clearTimeout(espera.current), []);
+  const abrirTelaNoTutorial = (aba: string) => {
+    marcarTutorialVisto(token);
+    setGuardado(marcarTourConcluido(token));
+    setTutorial(null);
+    irPara(aba as IdAba);
+    const partes = passosDe(aba).map(p => p.clicar ?? p.alvo!);
+    let vezes = 0, chegou = false;
+    const tentar = () => {
+      chegou ||= telaAgora.current === aba;
+      // a pessoa já foi para outra tela: o tutorial não a puxa de volta
+      if (chegou && telaAgora.current !== aba) return;
+      // a primeira parte pode não existir nesta empresa: no fim da espera, vale qualquer uma; sem nenhuma, fica só a tela
+      const achou = vezes < 12 ? !!partes[0] && !!acharParte(partes[0]) : partes.some(s => !!acharParte(s));
+      if (chegou && achou) abrirDaTela(aba);
+      else if (++vezes < 25) espera.current = window.setTimeout(tentar, 80);
+    };
+    window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(tentar, 120);
+  };
 
   // os primeiros passos (15/11/2026): o que já foi feito, guardado neste navegador; cada tela aberta conta
   const [guardado, setGuardado] = useState(() => lerPrimeirosPassos(token));
@@ -364,7 +392,7 @@ export function useAreaCliente() {
     copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
     tutorial: {
       modo: tutorial, abrir: abrirTutorial, daTela: temDaTela ? abrirDaTela : null,
-      passos: passosDoTutorialMemo,
+      passos: passosDoTutorialMemo, jaViu, abrirTela: abrirTelaNoTutorial, telas: tutorial ? telasComTutorial(tutorial, abas).filter(a => passosDe(a.id).length > 0) : [],
       fechar: (concluiu: boolean) => { marcarTutorialVisto(token); setTutorial(null); if (concluiu && !soDaTela) { setGuardado(marcarTourConcluido(token)); irPara('inicio'); } setSoDaTela(null); },
       irPara: (aba: string) => irPara(aba as IdAba),
     },
