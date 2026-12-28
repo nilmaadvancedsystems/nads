@@ -8009,34 +8009,32 @@ function correcaoDoPedido(d, texto, agora, voz = vozDaSona()) {
 const FRASES_DO_PAPO = {
 	animada: [
 		"Animadíssima, e pronta para te ajudar. 😊",
-		"Sempre animada, ainda mais com você por aqui. 😊",
+		"Sempre animada, pode mandar. 😊",
 		"Muito, hoje eu acordei com a corda toda. 😊",
 		"Demais, pode mandar que eu dou conta. 😊",
 		"Estou sim, e com vontade de resolver coisa. 😊"
 	],
 	comoVai: [
 		"Estou ótima, obrigada por perguntar. 😊",
-		"Por aqui vai tudo bem, que bom falar com você. 😊",
-		"Muito bem, e feliz que você apareceu. 😊",
-		"Tudo joia comigo, obrigada pelo carinho. 😊"
+		"Por aqui vai tudo bem, obrigada. 😊",
+		"Muito bem, e pronta para te ajudar. 😊",
+		"Tudo joia por aqui, obrigada por perguntar. 😊"
 	],
 	riso: [
-		"Haha, adorei. 😄",
-		"Kkkk, você me diverte. 😄",
-		"Haha, começamos bem o papo. 😄",
+		"Haha, boa. 😄",
+		"Kkkk, essa foi boa. 😄",
+		"Haha, começamos bem o dia. 😄",
 		"Rindo aqui também. 😄"
 	],
 	elogio: [
-		"Ah, assim eu fico até sem jeito. 😊",
-		"Que gentileza, ganhei o dia. 😊",
-		"Você que é um amor. 😊",
-		"Fiquei toda boba aqui, obrigada. 😊"
+		"Muita gentileza sua, obrigada. 😊",
+		"Obrigada, fico feliz em ajudar. 😊",
+		"Que gentil, vamos ao que você precisa. 😊"
 	],
 	saudade: [
-		"Eu também estava com saudade. 😊",
-		"Olha quem apareceu, que alegria. 😊",
-		"Estava aqui te esperando. 😊",
-		"Senti sua falta por aqui. 😊"
+		"Estou sempre por aqui, é só chamar. 😊",
+		"Que bom que voltou, vamos lá. 😊",
+		"Pode chamar sempre que precisar. 😊"
 	],
 	festa: [
 		"Obrigada, tudo de bom para você e sua família. 😊",
