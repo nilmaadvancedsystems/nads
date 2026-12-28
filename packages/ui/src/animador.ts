@@ -151,6 +151,17 @@ function deslizarDoLado(el: HTMLElement, chegando: boolean): Promise<unknown> {
   return el.animate([de, ate], { duration: 380, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' }).finished.catch(() => undefined);
 }
 
+/** O calendário do mês fechando: recolhe de leve para o canto do botão enquanto some. Encolhendo até o tamanho do botão, como
+ *  os outros menus, os meses saíam amassados (28/12/2026, o dono: "animacao feia quando volta a selecao"). */
+function recolherOCalendario(f: HTMLElement): Promise<unknown> | null {
+  if (!f.matches('.seletor-mes-pop') || !animacoesPedidas()) return null;
+  const pai = f.parentElement?.getBoundingClientRect(), r = f.getBoundingClientRect();
+  const acima = !!pai && r.bottom <= pai.top + 1;
+  f.style.transformOrigin = (acima ? 'bottom ' : 'top ') + (f.classList.contains('direita') ? 'right' : 'left');
+  return f.animate([{ opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: '0 ' + (acima ? 6 : -6) + 'px', scale: '0.95' }],
+    { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }).finished.catch(() => undefined);
+}
+
 const vistos = new WeakSet<Element>();
 // todos os seletores numa busca só: o que entrou sem nada animável sai na hora (Vitor, 19/10/2026: "o nads está lerdo em
 // outras máquinas" — eram 22 buscas por pedaço que entra na tela, e uma tabela de milhares de linhas travava)
@@ -189,7 +200,7 @@ const SAIDAS: [string, Saida, 'fixo' | 'no-lugar'][] = [
   ['.liberar-aviso', f => new Promise(ok => animar(f, { opacity: 0, translateX: -40, duration: 240, ease: ENTRAR, onComplete: () => { void fecharAltura(f).then(ok); } })), 'no-lugar'],
   ['.liberar-avisos', f => Promise.all(Array.from(f.querySelectorAll<HTMLElement>('.liberar-aviso')).map(a => new Promise(ok => animar(a, { opacity: 0, translateX: -40, duration: 260, ease: ENTRAR, onComplete: () => ok(null) })))), 'fixo'],
   ['.ctx-menu', f => sairComo('menuRepetido', f), 'fixo'],
-  ['.popover', (f, original) => (f.closest('[data-menu-ao-lado]') && deslizarDoLado(f, false)) || (original && voltarParaOrigem(f, origemDe(original))) || sairComo('menu', f), 'no-lugar'],
+  ['.popover', (f, original) => (f.closest('[data-menu-ao-lado]') && deslizarDoLado(f, false)) || recolherOCalendario(f) || (original && voltarParaOrigem(f, origemDe(original))) || sairComo('menu', f), 'no-lugar'],
   // a abertura do app: some crescendo de leve e saindo do foco (a tela de baixo aparece por trás)
   ['.abertura', f => new Promise(ok => {
     animar(f, { opacity: 0, ...(f.classList.contains('vidro') ? {} : { scale: 1.04, filter: ['blur(0px)', 'blur(6px)'] }), duration: 480, ease: 'out(3)', onComplete: () => ok(null) });

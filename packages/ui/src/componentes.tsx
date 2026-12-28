@@ -470,7 +470,12 @@ export function SeletorMes({ valor, onMudar, id, rotulo, max, semValor }: { valo
               const v = chave(anoGrade, i + 1);
               return (
                 <button key={nome} type="button" className={'seletor-mes-item' + (v === valor ? ' active' : '')} aria-pressed={v === valor} disabled={passou(v)}
-                  onClick={() => { onMudar(v); setAberto(false); }}>
+                  onClick={e => {
+                    // a grade sai da tela já com o mês tocado marcado (a cópia que some guardava o de antes)
+                    e.currentTarget.parentElement?.querySelector('.active')?.classList.remove('active');
+                    e.currentTarget.classList.add('active');
+                    onMudar(v); setAberto(false);
+                  }}>
                   {nome.slice(0, 3)}
                 </button>
               );
