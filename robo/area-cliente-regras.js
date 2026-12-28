@@ -747,7 +747,7 @@ const CAMPOS_DO_ESPELHO = {
   cadastroRh: ['id', 'nome', 'cpf', 'tipo', 'entrada', 'situacao'],
   // a folha mês a mês pelas guias do FGTS (13/11/2026): só as somas, nenhum nome
   // (13/11/2026) e, quando o DP salvou a folha do mês, as somas dos holerites (folhaLida.ts)
-  mesFolha: ['competencia', 'base', 'fgts', 'funcionarios', 'proventos', 'descontos', 'liquido', 'inss', 'irrf', 'holerites'],
+  mesFolha: ['competencia', 'base', 'fgts', 'funcionarios', 'proventos', 'descontos', 'liquido', 'inss', 'irrf', 'holerites', 'fonte'],
   // (13/11/2026) o que o holerite e a previsão de férias acrescentam: nunca o CPF inteiro, banco/agência/conta, as rubricas
   // uma a uma (o consignado) nem o motivo do afastamento (dado de saúde)
   funcionario: ['id', 'nome', 'cpf', 'matricula', 'remuneracao', 'desde', 'ultimo', 'ativo',

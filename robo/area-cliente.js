@@ -125,6 +125,7 @@ function iniciarAreaDoCliente(db, log) {
 
   // ---------- o que os ouvintes guardam ----------
   const links = new Map();            // token → { codigos, nome }
+  const { comAFolhaDoDp } = require('./dp-folha');
   const dpDoBackup = require('./dp-funcionarios').criarDpDoBackup({ log });   // os funcionários do DP, só na memória
   const impostosAntigos = require('./impostos-antigos').criarImpostosAntigos(db, log);   // o valor das guias antigas que estão em Documentos
   const dpGuardado = new Map();       // token → quem veio do DP e já estava no espelho (para quando o backup não abre)
@@ -740,11 +741,17 @@ function iniciarAreaDoCliente(db, log) {
     let reg = P.registroComAFolha(P.registroDasGuias(guias), holerites, feriasDaFolha);
     // o cadastro do DP no backup do Alterdata (28/12/2026, dp-funcionarios.js). Sem o backup à mão, quem já tinha vindo dele fica
     const doDp = dpDoBackup.pessoas(link.codigos);
+    let folhaDoDp = doDp.folha || [];
     if (doDp.lista) reg = P.registroComODp(reg, doDp.lista, R.isoDaData(hoje));
     else if (!doDp.lendo) {
-      if (!dpGuardado.has(token)) dpGuardado.set(token, ((await espelhoDe(token).collection('resumo').doc('pessoal').get()).get('funcionarios') || []).filter(f => f && f.fonte === 'dp'));
+      if (!dpGuardado.has(token)) {
+        const s = await espelhoDe(token).collection('resumo').doc('pessoal').get();
+        const doDpEm = campo => (s.get(campo) || []).filter(x => x && x.fonte === 'dp');
+        dpGuardado.set(token, { funcionarios: doDpEm('funcionarios'), folha: doDpEm('historico') });
+      }
+      folhaDoDp = dpGuardado.get(token).folha;
       const tem = new Set(reg.funcionarios.map(f => f.id));
-      reg = { ...reg, funcionarios: reg.funcionarios.concat(dpGuardado.get(token).filter(f => !tem.has(f.id))) };
+      reg = { ...reg, funcionarios: reg.funcionarios.concat(dpGuardado.get(token).funcionarios.filter(f => !tem.has(f.id))) };
     }
     // o que já está no espelho (uma leitura depois de religar): os que têm o PDF lá ficam como estão quando o mês fica
     // antigo, e os antigos já entregues sob pedido também (ficha 37, 24/11/2026)
@@ -803,7 +810,7 @@ function iniciarAreaDoCliente(db, log) {
     // o resumo do pessoal: só quando tem funcionário, documento ou alguém no RH NET (sem nada, a aba nem aparece para o cliente)
     if (reg.funcionarios.length || vivos.size || (rhnet && rhnet.length)) {
       // (13/11/2026) e a folha mês a mês pelas mesmas guias: o custo da folha no Registro
-      if (await gravar(token, 'resumo/pessoal', { funcionarios: reg.funcionarios, competencia: reg.competencia, total: reg.total, historico: P.historicoComAFolha(P.historicoDaFolha(guias), holerites), ...(rhnet && rhnet.length ? { rhnet } : {}), ...(rhnetCargos.length ? { rhnetCargos } : {}), atualizadoEm: hoje.toISOString() }, 'pessoal')) gravados++;
+      if (await gravar(token, 'resumo/pessoal', { funcionarios: reg.funcionarios, competencia: reg.competencia, total: reg.total, historico: comAFolhaDoDp(P.historicoComAFolha(P.historicoDaFolha(guias), holerites), folhaDoDp), ...(rhnet && rhnet.length ? { rhnet } : {}), ...(rhnetCargos.length ? { rhnetCargos } : {}), atualizadoEm: hoje.toISOString() }, 'pessoal')) gravados++;
     } else if (await hashAtual(espelhoDe(token).collection('resumo').doc('pessoal'), token + '/resumo/pessoal')) {
       await espelhoDe(token).collection('resumo').doc('pessoal').delete();
       hashes.set(token + '/resumo/pessoal', '');
