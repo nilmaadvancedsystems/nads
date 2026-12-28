@@ -130,13 +130,24 @@ const ENTRADAS: [string, Entrada][] = [
   ['.badge-ok:not(td *)', el => { animar(el, { opacity: [0, 1], scale: [0.6, 1], ease: molaViva() }); }],
 ];
 
-/** O menu que abre ao lado do cartão (o do status, como no Discord): chega e volta num deslize curto, saindo do lado do botão.
- *  O encolher até o botão, dos outros menus, atravessava o cartão (28/12/2026, o dono: "animacao de volta feia"). */
+/** O menu que abre ao lado do cartão (o do status, como no Discord): cresce de leve saindo do lado do botão, com um quique
+ *  pequeno, e as opções chegam uma atrás da outra; na volta, recolhe para o mesmo lado enquanto some. Não encolhe até o botão,
+ *  como os outros menus: atravessava o cartão (28/12/2026, o dono: "animacao de volta feia"; e o deslize só, "mto seco"). */
 function deslizarDoLado(el: HTMLElement, chegando: boolean): Promise<unknown> {
   if (semMovimento()) return Promise.resolve();
   const pai = el.parentElement?.getBoundingClientRect(), r = el.getBoundingClientRect();
-  const longe = { opacity: 0, translate: pai && r.right <= pai.left ? '10px 0' : '0 -8px' }, perto = { opacity: 1, translate: '0 0' };
-  return el.animate(chegando ? [longe, perto] : [perto, longe], { duration: chegando ? 180 : 120, easing: chegando ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'ease-in', fill: chegando ? 'none' : 'forwards' }).finished.catch(() => undefined);
+  const aoLado = !!pai && r.right <= pai.left; // ao lado, só 6px de deslize: mais do que isso entrava por cima do cartão
+  el.style.transformOrigin = aoLado ? 'right 32px' : 'top center';
+  const perto = { opacity: 1, translate: '0 0', scale: '1' };
+  const longe = (px: number, scale: string) => ({ opacity: 0, translate: aoLado ? px + 'px 0' : '0 ' + -px + 'px', scale });
+  if (!chegando) return el.animate([perto, longe(6, '0.9')], { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }).finished.catch(() => undefined);
+  el.querySelectorAll<HTMLElement>('.popover-item, .popover-sep').forEach((item, i) => item.animate(
+    [{ opacity: 0, translate: aoLado ? '-12px 0' : '0 -8px' }, { opacity: 1, translate: '0 0' }],
+    { duration: 300, delay: 60 + i * 35, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+  // o quique é só do tamanho e do lugar; a opacidade chega antes, sem passar do ponto
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  const { opacity: _a, ...de } = longe(6, '0.84'), { opacity: _b, ...ate } = perto;
+  return el.animate([de, ate], { duration: 380, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' }).finished.catch(() => undefined);
 }
 
 const vistos = new WeakSet<Element>();
