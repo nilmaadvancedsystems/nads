@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adicionarEnvelopes, anosDasCaixas, buscar, codigoDaCaixa, devolucaoLiberadaEm, devolver, devolverAoCliente, emprestados, FILTRO_VAZIO, htmlDasEtiquetasDaCaixa, idDaCaixa,
+  adicionarEnvelopes, anosDasCaixas, buscar, camposDaEdicao, codigoDaCaixa, diasDesde, devolucaoLiberadaEm, devolver, devolverAoCliente, emprestados, FILTRO_VAZIO, htmlDasEtiquetasDaCaixa, idDaCaixa,
   lerCaixa, linkDaCaixa, mesesDaCaixa, montarCaixa, mudarEnvelope, paraDevolver, paraOBanco, problemaDaCaixa, proximoNumero, removerEnvelope, retirar, rotuloDaCaixa,
   localNaEtiqueta, rotuloDaCompetencia, situacaoDaCaixa, tipoComEspacos, type Caixa, type RascunhoDaCaixa,
 } from './index';
@@ -40,6 +40,25 @@ describe('a caixa', () => {
     // a mesma caixa sendo mudada não conta como repetida
     expect(problemaDaCaixa(rascunho({ local: 'Sala 2' }), cs, '565-2026-F-001', 2026)).toBe('');
     expect(problemaDaCaixa(rascunho({ numero: 2 }), cs, null, 2026)).toBe('');
+  });
+
+  it('a data do arquivamento tem de existir no calendário', () => {
+    for (const arquivadaEm of ['2026-02-31', '2026-13-45', '2026-00-10', '2025-02-29']) expect(problemaDaCaixa(rascunho({ arquivadaEm }), [], null, 2026)).toBe('A data do arquivamento não vale.');
+    expect(problemaDaCaixa(rascunho({ arquivadaEm: '2024-02-29' }), [], null, 2026)).toBe('');
+  });
+
+  it('a edição não desfaz o que outra pessoa mudou', () => {
+    const original = rascunho({ local: 'Sala 1', observacoes: 'x' });
+    const outro = rascunho({ local: 'Sala 2', observacoes: 'x' });
+    const campos = ({ tipo, arquivadaEm, local, observacoes, nome }: RascunhoDaCaixa) => ({ tipo, arquivadaEm, local, observacoes, nome });
+    // ninguém mudou nada (o espaço sobrando não conta como mudança)
+    expect(camposDaEdicao(original, rascunho({ local: ' Sala 1 ', observacoes: 'x' }), original)).toEqual(campos(original));
+    // só eu mudei
+    expect(camposDaEdicao(original, rascunho({ local: 'Sala 3', observacoes: 'x' }), original).local).toBe('Sala 3');
+    // o outro mudou o lugar e eu a observação: ficam as duas mudanças
+    expect(camposDaEdicao(original, rascunho({ local: 'Sala 1', observacoes: 'minha' }), outro)).toMatchObject({ local: 'Sala 2', observacoes: 'minha' });
+    // os dois mudaram o mesmo campo: vale o meu (também quando apago)
+    expect(camposDaEdicao(original, rascunho({ local: 'Sala 3', observacoes: '' }), outro)).toMatchObject({ local: 'Sala 3', observacoes: '' });
   });
 
   it('mudar a caixa guarda os envelopes e as retiradas', () => {
@@ -110,6 +129,16 @@ describe('retirar e devolver', () => {
     expect(de2.retiradas.map(x => x.id)).toEqual(['r1', 'r2']);
   });
 
+  it('quem registra a saída em nome de outra pessoa fica como quem atualizou', () => {
+    const c = comMeses(caixa(), [1]);
+    for (const envelope of [null, 'e1']) {
+      const r = retirar(c, { envelope }, 'João', '', AGORA, 'Ana Paula').caixa;
+      expect(r.atualizadaPor).toBe('Ana Paula');
+      expect((envelope ? r.envelopes[0] : r).retiradas[0].quem).toBe('João');
+      expect(retirar(c, { envelope }, 'João', '', AGORA).caixa.atualizadaPor).toBe('João');
+    }
+  });
+
   it('um envelope: a caixa fica com envelope fora', () => {
     const c = comMeses(caixa(), [1, 2]);
     const r = retirar(c, { envelope: 'e2' }, 'Bia', '', AGORA);
@@ -125,6 +154,17 @@ describe('retirar e devolver', () => {
     const b = retirar(caixa({ numero: 2 }), { envelope: null }, 'Caio', '', '2026-11-01T12:00:00.000Z').caixa;
     const lista = emprestados([a, b, caixa({ numero: 3 })], new Date(AGORA));
     expect(lista.map(x => [x.caixa.numero, x.envelope?.id ?? null, x.dias])).toEqual([[2, null, 18], [1, 'e1', 9]]);
+  });
+
+  it('os dias fora são os do calendário de Brasília', () => {
+    // saiu ontem às 17h e é visto hoje às 9h: 1 dia
+    expect(diasDesde('2026-11-18T20:00:00.000Z', '2026-11-19T12:00:00.000Z')).toBe(1);
+    // 22h de Brasília ainda é o mesmo dia, mesmo já sendo o seguinte em UTC
+    expect(diasDesde('2026-11-19T12:00:00.000Z', new Date('2026-11-20T01:00:00.000Z'))).toBe(0);
+    expect(diasDesde('2026-11-25T12:00:00.000Z', AGORA)).toBe(0);
+    expect(diasDesde('', AGORA)).toBe(0);
+    expect(diasDesde('ontem', AGORA)).toBe(0);
+    expect(diasDesde('2026-13-45', AGORA)).toBe(0);
   });
 
   it('a caixa descartada não sai', () => {
@@ -147,6 +187,13 @@ describe('a busca', () => {
     expect(buscar(cs, { ...FILTRO_VAZIO, texto: '56' }).map(a => a.caixa.codigo)).toEqual([56]);
     expect(buscar(cs, { ...FILTRO_VAZIO, texto: 'sao jose' }).map(a => a.caixa.codigo)).toEqual([56]);
     expect(buscar(cs, { ...FILTRO_VAZIO, texto: 'sala 2' }).map(a => a.caixa.codigo)).toEqual([56]);
+  });
+
+  it('o lugar escrito de qualquer jeito acha a caixa', () => {
+    const lugares = [caixa({ local: 'Prateleira 4 · Fileira 2' }), caixa({ numero: 2, local: 'P4-F2' }), caixa({ numero: 3, local: 'Prateleira 4 · Fileira 3' }), caixa({ numero: 4, local: 'Sala 2' })];
+    for (const texto of ['P4-F2', 'p4 f2', 'Prateleira 4 · Fileira 2', 'Prateleira 4, Fileira 2', 'prateleira 4 fileira 2']) {
+      expect(buscar(lugares, { ...FILTRO_VAZIO, texto }).map(a => a.caixa.numero)).toEqual([1, 2]);
+    }
   });
 
   it('o mês acha a caixa e só o envelope dele', () => {
@@ -183,14 +230,14 @@ describe('a volta para o cliente (3 anos no escritório)', () => {
     const velha = caixa({ ano: 2022 });
     const nova = caixa({ ano: 2024 });
     expect(paraDevolver([nova, velha, caixa({ ano: 2023 })], '2026-11-19').map(c => c.ano)).toEqual([2022]);
-    expect(devolverAoCliente(velha, 'Ana', '  ', '2026-11-19').problema).toMatch(/quem recebeu/);
-    expect(devolverAoCliente(retirar(velha, { envelope: null }, 'Bia', '', AGORA).caixa, 'Ana', 'Sr. João', '2026-11-19').problema).toMatch(/retirada/);
-    const d = devolverAoCliente(velha, 'Ana', 'Sr. João', '2026-11-19');
+    expect(devolverAoCliente(velha, 'Ana', '  ', '2026-11-19', AGORA).problema).toMatch(/quem recebeu/);
+    expect(devolverAoCliente(retirar(velha, { envelope: null }, 'Bia', '', AGORA).caixa, 'Ana', 'Sr. João', '2026-11-19', AGORA).problema).toMatch(/retirada/);
+    const d = devolverAoCliente(velha, 'Ana', 'Sr. João', '2026-11-19', AGORA);
     expect(d.problema).toBe('');
-    expect(d.caixa).toMatchObject({ devolvidaEm: '2026-11-19', devolvidaPor: 'Ana', devolvidaPara: 'Sr. João' });
+    expect(d.caixa).toMatchObject({ devolvidaEm: '2026-11-19', devolvidaPor: 'Ana', devolvidaPara: 'Sr. João', atualizadaEm: AGORA, atualizadaPor: 'Ana' });
     expect(situacaoDaCaixa(d.caixa)).toBe('devolvida');
     expect(paraDevolver([d.caixa], '2026-11-19')).toEqual([]);
-    expect(devolverAoCliente(d.caixa, 'Ana', 'X', '2026-11-19').problema).toMatch(/já voltou/);
+    expect(devolverAoCliente(d.caixa, 'Ana', 'X', '2026-11-19', AGORA).problema).toMatch(/já voltou/);
     expect(retirar(d.caixa, { envelope: null }, 'Bia', '', AGORA).problema).toMatch(/cliente/);
     // a que voltou some da busca padrão (como a descartada)
     expect(buscar([d.caixa], FILTRO_VAZIO)).toEqual([]);

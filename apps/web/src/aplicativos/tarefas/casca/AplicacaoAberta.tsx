@@ -159,6 +159,7 @@ export function AplicacaoAberta() {
   // as Tarefas do Início novo usam a barra lateral padrão (Minhas tarefas, Delegadas por mim, Concluídas)
   const [params] = useSearchParams();
   const tarefasNoInicioNovo = useNovidade('inicio-novo') && app === 'inicio' && params.get('aba') === 'tarefas';
+  const arquivoFisicoNovo = useNovidade('arquivo-fisico-novo');
   // o Mandei entrou na Área do Cliente (19/10/2026): os links antigos levam para lá, na mesma página
   if (app === 'minhas-empresas' && pagina === 'inicio') return <Navigate to={BASE + '/inicio'} replace />;
   // as tarefas foram para o Início (09/11/2026): os links antigos levam para lá, na mesma página
@@ -177,6 +178,8 @@ export function AplicacaoAberta() {
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;
   const a = aplicacoesDe(op).find(x => x.id === app);
   if (!a) return <Navigate to={caminhoDaPagina('minhas-empresas', 'empresas')} replace />;
+  // o Encontrar do Arquivo físico (23/12/2026): na tela nova a busca fica nas Prateleiras; o link antigo vai com o que procurava
+  if (a.id === 'arquivo-fisico' && pagina === 'encontrar' && arquivoFisicoNovo) return <Navigate to={{ pathname: caminhoDaPagina('arquivo-fisico', 'caixas'), search: params.toString() }} replace />;
   // os links antigos do Cadastro (Sistema e agentes, Painel do robô e Uso do sistema foram para o site do admin; 22/10/2026) e
   // qualquer página que não existe caem, sem erro, na primeira página liberada, pelo redirecionamento abaixo (Empresas)
   // a página Links saiu (o link vive no Cadastro, na janela da empresa; 17/10/2026): o link antigo cai em Chamados, pelo redirecionamento abaixo

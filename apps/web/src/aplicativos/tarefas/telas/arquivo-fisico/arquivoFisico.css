@@ -1,8 +1,15 @@
 /* Arquivo físico (19/11/2026): só o que as peças do nads ainda não têm. */
 .af .af-cod{font-variant-numeric:tabular-nums;font-weight:700;}
+.af .fraco{color:var(--ink-muted);}
 .af-janela .af-cod{color:var(--accent-ink);}
+/* o texto comprido (o local, quem levou, para quê) quebra a linha; se ainda assim não couber, a tabela rola: o Devolvido
+   sumia à direita (23/12/2026). Na largura mínima, 'Prateleira 6 · Fileira 6' cabe numa linha só */
+.af .dp-tabela td.af-quebra{white-space:normal;min-width:190px;overflow-wrap:anywhere;}
+.af .dp-lista .af-tabela{overflow-x:auto;}
 
 /* Encontrar */
+.af-procura-linha{display:flex;align-items:flex-end;gap:12px;}
+.af-procura-linha > .af-procura-campos{flex:1;min-width:0;}
 .af-procura-campos{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(120px,1fr));gap:12px;align-items:end;}
 .af-achados{display:grid;gap:10px;margin-top:12px;}
 .af-achado{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:14px 16px;}
@@ -15,12 +22,12 @@
 .af-env-mini.fora{border-color:var(--warn,#c78a00);background:var(--warn-soft,transparent);}
 
 /* Retirados e Descarte */
-.af-atrasado{color:var(--bad,#c0392b);font-weight:600;}
+.af-atrasado{color:var(--destructive);font-weight:600;}
 .af-prazos{margin-bottom:12px;}
 .af-prazos-lista{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
 
 /* a janela da caixa */
-.af-rot{font-size:var(--fs-12,12px);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.02em;}
+.af-rot{font-size:var(--fs-12,12px);color:var(--ink-muted);font-weight:600;text-transform:uppercase;letter-spacing:.02em;}
 .af-env-obs{font:inherit;text-align:left;}
 .af-env-obs-campo{width:100%;min-width:0;}
 .af-retirada{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -34,7 +41,7 @@
 .af-sugestoes button{display:block;width:100%;text-align:left;padding:6px 8px;border:0;background:none;font:inherit;color:inherit;border-radius:6px;cursor:pointer;}
 .af-sugestoes button:hover{background:var(--btn-hover);}
 .af-check{display:flex;align-items:center;gap:8px;cursor:pointer;}
-.af-problema{color:var(--bad,#c0392b);margin:0;}
+.af-problema{color:var(--destructive);margin:0;}
 .af-form-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;}
 
 @media (max-width:720px){
@@ -113,7 +120,7 @@
 .af-painel-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .af-painel-campos{display:flex;gap:8px;flex-wrap:wrap;}
 .af-painel-campos input{flex:1 1 220px;min-width:0;}
-.af-perigo{color:var(--bad,#c0392b);}
+.af-perigo{color:var(--destructive);}
 .af-env-obs{font:inherit;text-align:left;}
 .af-env-obs-campo{flex:1 1 200px;min-width:0;}
 .af-rodape{margin:4px 2px 0;font-size:var(--fs-12,12px);}

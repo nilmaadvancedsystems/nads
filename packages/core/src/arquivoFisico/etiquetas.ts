@@ -73,6 +73,15 @@ const KA = ALTURA_MM / (PLANILHA.altura * MM_POR_PT);
 const l = (pt: number) => (pt * KL).toFixed(2) + 'pt';
 const a = (pt: number) => (pt * KA).toFixed(2) + 'pt';
 
+/**
+ * O QR da caixa, em pontos da planilha: o lado (cresce com a altura) e a distância da borda direita (com a largura).
+ * O leitor pede 4 módulos de branco em volta, e o QR vem sem margem. A conta (23/12/2026): o endereço tem até 84 letras, o
+ * que dá o QR versão 5 na correção M, de 37 módulos. Com 60 e 5 o módulo tinha 0,81 mm e pedia 3,23 mm de branco: havia
+ * 2,12 à direita, 2,80 em cima e embaixo, e à esquerda ele cobria 1,00 mm da caixa da logo. Com 51 e 6,6 o lado é 25,38 mm,
+ * o módulo 0,69 mm e o branco pedido 2,74 mm: há 2,79 à direita, 2,80 até a logo e 5,04 em cima e embaixo.
+ */
+const QR = { lado: 51, direita: 6.6 };
+
 /** O documento A4 para imprimir: duas etiquetas por folha, cada uma ocupando uma metade (a folha em pé, a página deitada
  *  desenhada girada nela: a impressora do escritório ignora a folha deitada e encolhe tudo). */
 export function htmlDasEtiquetasDaCaixa(p: PedidoDeEtiquetasDaCaixa): string {
@@ -101,8 +110,8 @@ export function htmlDasEtiquetasDaCaixa(p: PedidoDeEtiquetasDaCaixa): string {
   .r-logo td{height:${a(71.25)};padding:0}
   .cx-topo{position:relative;height:${a(71.25)};display:flex;align-items:center;justify-content:center}
   .cx-logo svg{height:${a(52)};width:auto;display:block}
-  .cx-qr{position:absolute;right:${l(5)};top:50%;transform:translateY(-50%)}
-  .cx-qr svg{width:${a(60)};height:${a(60)};display:block}
+  .cx-qr{position:absolute;right:${l(QR.direita)};top:50%;transform:translateY(-50%)}
+  .cx-qr svg{width:${a(QR.lado)};height:${a(QR.lado)};display:block}
   .r-nome td{height:${a(20.25)};font-size:${l(11)};font-weight:700;white-space:nowrap;text-overflow:ellipsis}
   .r-nome td.menor{font-size:${l(9)}}
   .r-cod td{height:${a(51.75)};font-size:${l(48)};font-weight:700}

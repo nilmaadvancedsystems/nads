@@ -1,0 +1,38 @@
+/* Arquivo físico novo: o leitor de QR code (partes/LerQrCode.tsx) e a conferência da fileira (partes/Conferencia.tsx). */
+.afn .afn-leitor-topo{justify-content:space-between;padding-bottom:0;}
+.afn .afn-leitor{padding-bottom:18px;}
+.afn .afn-leitor > p{margin:0;padding:0;}
+.afn .afn-leitor > .afn-leitor-dito{font-size:var(--fs-18);font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
+
+/* o que a última leitura disse: embaixo da contagem ou, no celular, junto dos botões do pé */
+.afn .afn-conf-dito{margin:0;padding:10px 16px;border-bottom:1px solid var(--border);font-size:var(--fs-16);font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
+.afn .afn-conf-dito.fraco{font-size:var(--fs-13);font-weight:400;}
+
+/* a linha inteira marca; o botão dela fica ao lado e, sem espaço, embaixo do nome */
+.afn .afn-conf-linhas{list-style:none;margin:0;padding:0;}
+.afn .afn-conf-linhas > li{display:flex;align-items:center;flex-wrap:wrap;}
+.afn .afn-conf-linhas > li + li{border-top:1px solid var(--border-muted);}
+.afn .afn-conf-a-mais{border-bottom:1px solid var(--border-strong);}
+.afn .afn-conf-item{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:0 12px;min-height:40px;padding:8px 16px;overflow-wrap:anywhere;}
+.afn label.afn-conf-item{cursor:pointer;}
+@media (hover:hover){.afn label.afn-conf-item:hover{background:var(--hover-bg);}}
+.afn .afn-conf-item input{flex:none;margin:0;}
+.afn .afn-conf-texto{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 12px;}
+.afn .afn-conf-lida .afn-conf-item{color:var(--ink-muted);}
+.afn .afn-conf-acao{padding:0 16px 0 12px;}
+.afn .afn-conf-acao .afn-coisas li{padding:0;}
+
+@media (max-width:640px){
+  .afn .afn-leitor .btn{min-height:44px;}
+  .afn .afn-conf-item{min-height:52px;}
+  /* o nome e, embaixo, o que há para dizer dela */
+  .afn .afn-conf-texto{flex-direction:column;flex-wrap:nowrap;}
+  .afn .afn-conf-acao{padding:0 16px 10px 46px;}
+  .afn .afn-conf-acao .btn{min-height:40px;}
+  /* o pé: a frase em cima dos botões, com fundo, porque a lista passa por trás */
+  .afn .afn-conf-pe{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);}
+  .afn .afn-conf-pe .afn-conf-dito{flex:1 1 100%;padding:4px 4px 0;border:0;}
+  .afn .afn-conf-pe .btn{flex:1 1 auto;min-height:48px;}
+  /* a folga da última linha é toda daqui: conferindo, a página não tem a dela (.afn-com-pe). Cabe a frase em até 5 linhas */
+  .afn .afn-conf-com-pe{padding-bottom:calc(208px + env(safe-area-inset-bottom));}
+}
