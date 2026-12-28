@@ -360,7 +360,8 @@ async function guiaDoArquivoParaOCliente(db, nome, buffer, codigo) {
   // o leitor dá o vencimento como "20-04-2026" e o valor como "R$220,00": a guia da Área quer "20/04/2026" (o valor o
   // guiaDoLote já limpa)
   const vencimento = String(c.vencimento || '').trim().replace(/^(\d{2})[-.](\d{2})[-.](\d{4})$/, '$1/$2/$3');
-  return guiaDoLote({ tipo: d.tipo, tributo: c.tributo, valor: c.valor, competencia, codigo }, { vencimento });
+  const g = guiaDoLote({ tipo: d.tipo, tributo: c.tributo, valor: c.valor, competencia, codigo }, { vencimento });
+  return g && c.parcelamento ? Object.assign(g, { parcelamento: true }) : g;   // só o impostos-antigos.js olha (não vai ao espelho)
 }
 
 /** Grava o arquivo da equipe na pasta DO ESCRITÓRIO da empresa (pela API do Drive). Erro em português quando não dá. */

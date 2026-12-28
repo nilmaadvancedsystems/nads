@@ -142,6 +142,7 @@ export function lerFaturamento(x: unknown): ac.ResumoDoFaturamento | null {
       total: numeroOuNulo(m.total), variacao: numeroOuNulo(m.variacao),
       // a receita declarada no PGDAS-D (25/11/2026): o total do mês veio da Receita
       ...(() => { const r = objeto(m.receita); return r && typeof r.valor === 'number' && Number.isFinite(r.valor) ? { receita: { valor: r.valor, rbt12: numeroOuNulo(r.rbt12), consultadoEm: instante(r.consultadoEm) } } : {}; })(),
+      ...(typeof m.das === 'number' && m.das > 0 ? { das: m.das } : {}),
       ...(typeof m.canceladas === 'number' ? { canceladas: m.canceladas } : {}),
       ...(Array.isArray(m.series) ? { series: lista(m.series).map(objeto).filter((x): x is Solto => !!x).map(x => ({
         modelo: texto(x.modelo), serie: texto(x.serie), primeira: numeroOuNulo(x.primeira), ultima: numeroOuNulo(x.ultima),
@@ -208,18 +209,29 @@ export function lerTickets(x: unknown): mandei.TicketNaArea[] {
     .map(t => ({ codigo: t.codigo as string, numero: texto(t.numero).slice(0, 20), assunto: (t.assunto as string).slice(0, 200), validoAte: texto(t.validoAte).slice(0, 40), total: t.total as number, faltam: t.faltam as number, refazer: t.refazer as number }));
 }
 
+/** O imposto que o robô leu na guia antiga (28/12/2026, robo/impostos-antigos.js); o código da empresa vem no id do documento. */
+function lerImpostoAntigo(id: string, d: Record<string, unknown>): ac.ImpostoAntigo | null {
+  const i = objeto(d.imposto);
+  const codigo = Number(/^env-(\d+)-/.exec(id)?.[1] ?? 0);
+  if (!i || !codigo || !['DAS', 'DARF', 'DAE', 'DAM'].includes(texto(i.tipo)) || !COMPETENCIA.test(texto(i.competencia)) || typeof i.valor !== 'number' || !(i.valor > 0)) return null;
+  return { codigo, tipo: i.tipo as ac.ImpostoAntigo['tipo'], competencia: texto(i.competencia), valor: i.valor, enviadoEm: texto(d.enviadoEm), ...(texto(i.tributo) ? { tributo: texto(i.tributo).slice(0, 20) } : {}) };
+}
+
 /**
  * documentos/{id} com tipo 'escritorio' (plano do Acessórias, 17/11/2026, ficha documentos-do-escritorio; frase do dono: "Pasta fixa"): { id, nome, area, enviadoEm, tamanho,
  * partes }; e com tipo 'enviado' (28/12/2026: o que foi ao cliente por e-mail ou WhatsApp, robo/enviado-ao-cliente.js; doCliente = foi ele que mandou; antigo = veio dos retroativos, não conta como novo). novo = o cliente ainda não baixou neste aparelho (a lista dos baixados vem de fora). O torto fica de fora.
  */
-export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: ReadonlySet<string> = new Set()): (DocumentoDoCliente & { partes: number }) | null {
+export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: ReadonlySet<string> = new Set()): (DocumentoDoCliente & { partes: number; imposto?: ac.ImpostoAntigo }) | null {
   const d = objeto(x);
   if (!d || (d.tipo !== 'escritorio' && d.tipo !== 'enviado') || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
   const nome = texto(d.nome).trim();
   const area = texto(d.area);
   const partes = typeof d.partes === 'number' && Number.isInteger(d.partes) && d.partes >= 0 ? d.partes : -1;
   if (!nome || !['fiscal', 'dp', 'contabil', 'societario'].includes(area) || partes < 0) return null;
-  return { id, nome: nome.slice(0, 200), descricao: '', area: area as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes };
+  const imposto = lerImpostoAntigo(id, d);
+  // a guia e o extrato do Simples são do Fiscal, seja qual for a caixa de e-mail de onde saíram
+  const doFiscal = !!imposto || (d.tipo === 'enviado' && /^pgdas/i.test(nome));
+  return { id, nome: nome.slice(0, 200), descricao: '', area: doFiscal ? 'fiscal' : area as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes, ...(imposto ? { imposto } : {}) };
 }
 
 /** resumo/ficha (plano do Acessórias, 18/11/2026, ficha dados-cadastrais; frase do dono: "Sim, comece assim"): a ficha cadastral, conferida campo a campo; sem razão social ou CNPJ, null. */
@@ -464,7 +476,7 @@ export interface PartesDoEspelho {
   /** a ficha cadastral (resumo/ficha; ficha dados-cadastrais, 18/11/2026) */
   ficha?: FichaDaEmpresa | null;
   /** o acervo do escritório (documentos/* com tipo 'escritorio'; ficha documentos-do-escritorio, 17/11/2026) */
-  documentos?: (DocumentoDoCliente & { partes?: number })[];
+  documentos?: (DocumentoDoCliente & { partes?: number; imposto?: ac.ImpostoAntigo })[];
   /** o certificado A1 do cofre (resumo/certificado; ficha certificado-digital, 17/11/2026) */
   certificado?: CertificadoDigital | null;
   /** o que falta mandar (resumo/pendencias) e os pedidos do Mandei (resumo/tickets), no sino (17/11/2026) */
@@ -500,12 +512,12 @@ export function estadoDoEspelho(p: PartesDoEspelho, novos: ChamadoPendente[] = [
     // a Central de documentos só aparece quando o escritório pôs algo na pasta (ficha documentos-do-escritorio)
     // a aba Pagas só aparece quando o robô achou alguma paga pelo extrato (ficha guia-paga-confirmada, 18/11/2026)
     secoes: { ...SECOES_DO_BANCO, documentos: (p.documentos ?? []).length > 0, pagas: impostos.some(g => g.pagoEm) },
-    documentos: (p.documentos ?? []).map(({ partes: _partes, ...d }) => d),
+    documentos: (p.documentos ?? []).map(({ partes: _partes, imposto: _imposto, ...d }) => d),
     resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
     // a paga sai de "a pagar" e vai para Pagas (o comprovante para baixar ainda não tem fonte)
     guias: impostos.filter(g => !g.pagoEm),
     pagas: impostos.filter(g => g.pagoEm).map(guiaPaga),
-    emitidas: impostos,
+    emitidas: ac.guiasDoQuadro(impostos, (p.documentos ?? []).flatMap(d => (d.imposto ? [d.imposto] : [])), p.faturamento?.empresas ?? []),
     honorarios,
     agenda: [...p.agenda].sort((a, b) => a.mes.localeCompare(b.mes)),
     envios: [...p.envios].sort((a, b) => b.recebidoEm.localeCompare(a.recebidoEm)),

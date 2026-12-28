@@ -307,6 +307,13 @@ describe('os documentos do escritório', () => {
     // o que foi ao cliente por e-mail ou WhatsApp (28/12/2026)
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado' })?.nome).toBe('Contrato social.pdf');
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', antigo: true })).toMatchObject({ novo: false });
+    // a guia antiga (28/12/2026): soma no mês a mês e nunca vai para "a pagar"
+    const antiga = lerDocumentoDoEscritorio('env-58-abc', { ...bom, tipo: 'enviado', antigo: true, area: 'contabil', imposto: { tipo: 'DAS', competencia: '2026-10', valor: 75 } })!;
+    expect(antiga).toMatchObject({ area: 'fiscal', imposto: { codigo: 58, tipo: 'DAS', valor: 75 } });
+    const e = estadoDoEspelho({ resumo: null, nomeDoLink: 'X', guias: [], agenda: [], envios: [], chamados: [], documentos: [antiga] });
+    expect(e.emitidas).toEqual([{ tipo: 'DAS', competencia: '2026-10', valor: 75 }]);
+    expect(e.guias).toEqual([]);
+    expect(e.documentos[0]).not.toHaveProperty('imposto');
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, tipo: 'dp' })).toBeNull();
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, area: 'outra' })).toBeNull();
