@@ -354,7 +354,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
           desenhar();
         }, () => { partes.certidoes = []; desenhar(); }));
         // o acervo do escritório (plano do Acessórias, 17/11/2026, ficha documentos-do-escritorio; frase do dono: "Pasta fixa"): não segura a tela
-        paradas.push(onSnapshot(query(collection(espelho, 'documentos'), where('tipo', '==', 'escritorio')), s => {
+        paradas.push(onSnapshot(query(collection(espelho, 'documentos'), where('tipo', 'in', ['escritorio', 'enviado'])), s => {
           const baixados = baixadosDoEscritorio(token);
           partes.documentos = s.docs.map(d => lerDocumentoDoEscritorio(d.id, d.data(), baixados)).filter((x): x is NonNullable<typeof x> => x != null);
           desenhar();

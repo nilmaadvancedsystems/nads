@@ -34,6 +34,7 @@ const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const R = require('./whatsapp-regras');
 const W = require('./gerado/whatsapp');
+const ENVIADO = require('./enviado-ao-cliente');
 const PASTA_DA_SESSAO = path.join(__dirname, 'whatsapp-sessao');
 let ARQUIVO_DOS_ENVIOS = path.join(__dirname, 'whatsapp-envios.json');
 /** os instantes das respostas a quem escreveu (o freio delas, à parte) */
@@ -774,6 +775,26 @@ async function cadastroDoPedido(p) {
   return w ? Object.assign({}, c, { whatsappDoContato: w }) : c;
 }
 
+/** Só o cliente de verdade: nem o celular de teste, nem o do escritório, nem com a trava fechada. */
+const podeIrParaAArea = numero => chaves.liberado && !W.ehGrupo(String(numero)) && !deTeste(numero) && !ehOEscritorio(numero);
+
+/**
+ * O documento que a equipe mandou pela conversa também na Área do Cliente (28/12/2026, o dono: "o que enviado por whatsapp
+ * aparece la tambem"; enviado-ao-cliente.js). codigo: a empresa escolhida na conversa nova; sem ela, as do número (com mais
+ * de uma, o CNPJ no PDF decide). Nunca joga erro: a mensagem já foi.
+ */
+async function naAreaDoCliente(numero, codigo, arquivo) {
+  try {
+    const empresas = codigo ? [{ codigo: String(codigo) }] : await empresasDoNumero(numero, false);
+    if (empresas.length > 1) {
+      const cnpjs = new Map();
+      (await require('./clientes-cache').clientesAtivos(st.db)).forEach(d => { const c = d.data() || {}; cnpjs.set(d.id, String(c.documento || c.cnpj || '')); });
+      empresas.forEach(e => { e.cnpj = cnpjs.get(e.clienteId) || ''; });
+    }
+    if (empresas.length) await ENVIADO.publicarEnviado(st.db, { empresas, arquivos: [arquivo], area: 'contabil', em: agoraIso(), canal: 'WhatsApp' }, st.log);
+  } catch (err) { st.log('whatsapp: o arquivo não foi para a Área do Cliente:', err.message); }
+}
+
 /**
  * Um pedido da fila (tipo 'whatsapp'). Devolve o que vai no próprio pedido; erro vira exceção com o motivo. `ref`: o pedido
  * no banco (para os tiques e as respostas); `anexo`: { ler, apagar } do PDF que a tela subiu em partes (o mesmo do disparo).
@@ -838,6 +859,8 @@ async function atenderPedido(p, ref, anexo) {
   // respondeu sem aceitar o pedido: vale como aceito (o pedido sai da tela; o cliente já está falando com a pessoa)
   if (p.origem === 'conversa' && p.criadoPorUid && W.pedidoNaTela(W.lerAtendimento(daConversa && daConversa.atendimento), String(p.criadoPorUid))) await aceitarSemAvisar(String(p.conversa), String(p.criadoPorUid), String(p.criadoPor || '')).catch(err => st.log('whatsapp: não marquei o aceite -', err.message));
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
+  // os envios do robô (guias, boleto, DP) já põem o deles na Área; aqui, o que a pessoa mandou
+  if (arquivo && daEquipe && !grupo && podeIrParaAArea(numero)) void naAreaDoCliente(numero, p.codigo, { nome: arquivo.nome, buffer: arquivo.buffer });
   st.log('whatsapp: mandou para', p.clienteNome || R.numeroFormatado(numero));
   return { status: 'enviado', enviadoEm: agoraIso(), whatsappId: idDaMensagem, de: estado.numero, ...(arquivo ? { anexoEnviado: arquivo.nome } : {}) };
 }
@@ -1539,6 +1562,8 @@ async function guardarDoCelular(m) {
   esquecerONome(r.numero);
   gravarAtendimento(r.numero, comFalaDaEquipe(r.numero, mensagem.texto, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
   await registrarNaConversa(r.numero, mensagem, atual && atual.codigo ? null : empresas[0] || null);
+  // o documento mandado pelo celular também na Área do Cliente (28/12/2026)
+  if (r.arquivo && ENVIADO.ehDocumento(r.arquivo) && podeIrParaAArea(r.numero)) await naAreaDoCliente(r.numero, '', { nome: r.arquivo, buffer: await baixarMidia(m) });
 }
 
 /** As conversas do celular, com ou sem cadastro (08/12/2026, "libera todas as conversas do contabil"); com os grupos. */

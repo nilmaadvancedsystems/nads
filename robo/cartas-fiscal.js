@@ -166,7 +166,7 @@ async function atenderCartaBalanco(p, deps) {
     assunto, cliente: empresa, manchete: 'Sua carta de balanço de ' + dados.ano + ' chegou', texto: email.texto,
     numeros: [['Inventário em', dados.inventarioEm], ['Enviar até', diaCurto(dados.prazo)]], anexos: [{ nome }], assinatura: deps.assinatura, caixa: deps.de,
   });
-  const gmailId = await deps.enviar({ para: para.join(', '), assunto, corpo: email.texto + '\n\n- ' + nome, html: visual.html, imagens: visual.imagens, anexos: [{ nome, mime: 'application/pdf', buffer: pdf }] });
+  const gmailId = await deps.enviar({ para: para.join(', '), assunto, corpo: email.texto + '\n\n- ' + nome, html: visual.html, imagens: visual.imagens, anexos: [{ nome, mime: 'application/pdf', buffer: pdf }], ...(p.teste === true ? {} : { naArea: { codigos: [String(p.codigo)], area: 'fiscal' } }) });
   return { status: 'enviado', enviadoEm: new Date(deps.agora()).toISOString(), para, assunto, gmailId: String(gmailId || ''), empresa, arquivo: nome, resumo: (p.teste === true ? 'teste de ' : '') + empresa };
 }
 
@@ -231,7 +231,7 @@ async function mandarChecklistDoMes(db, deps, comp, ja) {
     try {
       const { cliente, para } = await require('./envios-do-dp').destinatarios(db, c.codigo, ativos);
       const e = emailDoChecklist({ competencia: comp, cliente: String(cliente.nome || c.nome).trim(), pdf, de: envio.de, assinatura: envio.assinatura });
-      const gmailId = await envio.enviar({ para: para.join(', '), assunto: e.assunto, corpo: e.corpo, html: e.html, imagens: e.imagens, anexos: e.anexos });
+      const gmailId = await envio.enviar({ para: para.join(', '), assunto: e.assunto, corpo: e.corpo, html: e.html, imagens: e.imagens, anexos: e.anexos, naArea: { codigos: [String(c.codigo)], area: 'fiscal' } });
       await ref.update({ status: 'enviado', para, assunto: e.assunto, gmailId: String(gmailId || ''), enviadoEm: new Date(agora()).toISOString() });
       enviados++;
     } catch (err) {
@@ -265,7 +265,7 @@ async function atenderChecklistNaHora(p, deps) {
   const empresa = String(cliente.nome || p.empresa || '').trim();
   const pdf = deps.pdf || fs.readFileSync(PDF_DO_CHECKLIST);
   const e = emailDoChecklist({ competencia: comp, cliente: empresa, pdf, de: deps.de, assinatura: deps.assinatura });
-  const gmailId = await deps.enviar({ para: para.join(', '), assunto: e.assunto, corpo: e.corpo, html: e.html, imagens: e.imagens, anexos: e.anexos });
+  const gmailId = await deps.enviar({ para: para.join(', '), assunto: e.assunto, corpo: e.corpo, html: e.html, imagens: e.imagens, anexos: e.anexos, naArea: { codigos: [codigo], area: 'fiscal' } });
   return { status: 'enviado', enviadoEm: new Date(deps.agora()).toISOString(), para, assunto: e.assunto, gmailId: String(gmailId || ''), empresa, resumo: empresa };
 }
 

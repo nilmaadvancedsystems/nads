@@ -1,0 +1,88 @@
+// Testes do que foi por e-mail ou WhatsApp na Área do Cliente (28/12/2026). Rode antes de publicar:
+//   node teste-enviado-ao-cliente.js
+// Não acessa o banco, o Gmail nem o Drive: um banco de mentira em memória.
+const Module = require('module');
+const carregar = Module._load;
+Module._load = function (pedido, pai, ...resto) {
+  try { return carregar.call(this, pedido, pai, ...resto); } catch (e) {
+    if (e && e.code === 'MODULE_NOT_FOUND' && !pedido.startsWith('.')) return new Proxy({}, { get: () => () => ({}) });
+    throw e;
+  }
+};
+const E = require('./enviado-ao-cliente');
+const { enviadosNaArea } = require('./download-attachments');
+const { montarMensagem } = require('./mensagem-gmail');
+
+let falhas = 0, total = 0;
+function igual(nome, obtido, esperado) {
+  total++;
+  if (JSON.stringify(obtido) !== JSON.stringify(esperado)) { falhas++; console.log('FALHOU  ' + nome + '\n        obtido:   ' + JSON.stringify(obtido) + '\n        esperado: ' + JSON.stringify(esperado)); }
+}
+function banco(links) {
+  const docs = new Map();
+  const colecao = base => ({
+    doc: id => { const c = base + '/' + id; return { get: async () => ({ exists: docs.has(c), data: () => docs.get(c) }), set: async d => { docs.set(c, d); }, collection: n => colecao(c + '/' + n) }; },
+    get: async () => ({ docs: [] }),
+  });
+  for (const [codigo, tokens] of Object.entries(links)) docs.set('areasClientePorEmpresa/' + codigo, { tokens });
+  return { docs, collection: colecao, dos: token => [...docs.entries()].filter(([k]) => k.startsWith('areasCliente/' + token + '/')).map(([k, v]) => [k.split('/').slice(2).join('/'), v]) };
+}
+const pdf = t => Buffer.from('%PDF-' + t);
+const EM = '2026-12-28T12:00:00.000Z';
+const semGuia = { lerGuia: async () => null, lerTexto: async (n, b) => String(b) };
+
+(async () => {
+  // a empresa certa
+  const A = { codigo: '10', cnpj: '26.124.295/0001-00' }, B = { codigo: '11', cnpj: '26124295000282' };
+  igual('uma empresa só', E.empresaCerta([A, A], ''), A);
+  igual('nenhuma', E.empresaCerta([], ''), null);
+  igual('duas, o CNPJ decide', E.empresaCerta([A, B], 'CNPJ 26.124.295/0002-82 fim'), B);
+  igual('duas, sem CNPJ', E.empresaCerta([A, B], 'nada'), null);
+  igual('duas, os dois CNPJs', E.empresaCerta([A, B], '26124295000100 e 26.124.295/0002-82'), null);
+  igual('o CNPJ dentro de um número maior não vale', E.empresaCerta([A, B], '99926124295000100123'), null);
+  igual('sem código não vale', E.empresaCerta([{ codigo: '' }], ''), null);
+  igual('documento sim, foto e áudio não', ['a.pdf', 'b.XLSX', 'c.jpg', 'image001.png', 'd.ogg', 'e.mp4', ''].map(E.ehDocumento), [true, true, false, false, false, false, false]);
+
+  // grava o documento e os pedaços; o mesmo arquivo de novo é um só
+  let db = banco({ 10: ['t1', 't2'], 11: ['t3'] });
+  let r = await E.publicarEnviado(db, { empresas: [A], arquivos: [{ nome: 'Contrato.pdf', buffer: pdf('x') }], area: 'fiscal', em: EM }, () => {}, semGuia);
+  const id = E.idDoEnviado('10', pdf('x'));
+  igual('publicou', r, { publicados: 1, fora: [] });
+  igual('o documento', db.docs.get('areasCliente/t1/documentos/' + id), { tipo: 'enviado', id, nome: 'Contrato.pdf', area: 'fiscal', enviadoEm: EM, tamanho: 6, partes: 1 });
+  igual('o pedaço', db.docs.get('areasCliente/t1/documentos/' + id + '~0'), { base64: pdf('x').toString('base64'), n: 0, total: 1, de: id });
+  igual('nos dois links', db.dos('t2').length, 2);
+  igual('a outra empresa não recebe', db.dos('t3').length, 0);
+  await E.publicarEnviado(db, { empresas: [A], arquivos: [{ nome: 'Outro nome.pdf', buffer: pdf('x') }], area: 'contabil', em: '2026-12-29T00:00:00.000Z' }, () => {}, semGuia);
+  igual('o mesmo arquivo de novo não duplica nem muda', [db.dos('t1').length, db.docs.get('areasCliente/t1/documentos/' + id).enviadoEm], [2, EM]);
+
+  // na dúvida, não vai
+  db = banco({ 10: ['t1'], 11: ['t3'] });
+  r = await E.publicarEnviado(db, { empresas: [A, B], arquivos: [{ nome: 'a.pdf', buffer: pdf('sem nada') }, { nome: 'b.pdf', buffer: pdf(' 26.124.295/0002-82 ') }], area: 'dp', em: EM }, () => {}, semGuia);
+  igual('a dúvida fica fora, a certa vai', [r.publicados, r.fora.length, db.dos('t1').length, db.dos('t3').length], [1, 1, 0, 2]);
+  r = await E.publicarEnviado(db, { empresas: [{ codigo: '99' }], arquivos: [{ nome: 'a.pdf', buffer: pdf('y') }], area: 'dp', em: EM }, () => {}, semGuia);
+  igual('sem Área, nada', r, { publicados: 0, fora: [] });
+  r = await E.publicarEnviado(db, { empresas: [A], arquivos: [{ nome: 'g.pdf', buffer: Buffer.alloc(E.MAIOR + 1) }], area: 'dp', em: EM }, () => {}, semGuia);
+  igual('grande demais fica fora', [r.publicados, r.fora.length], [0, 1]);
+
+  // a guia lida vai para Guias, não para Documentos
+  db = banco({ 10: ['t1'] });
+  await E.publicarEnviado(db, { empresas: [A], arquivos: [{ nome: 'das.pdf', buffer: pdf('das') }], area: 'fiscal', em: EM }, () => {}, { ...semGuia, lerGuia: async () => ({ tipo: 'DAS', competencia: '2026-11', vencimento: '20/12/2026', valor: 10, codigo: '10' }) });
+  igual('a guia em guias', db.dos('t1').map(([k]) => k).sort(), ['guias/das-2026-11-10', 'guias/das-2026-11-10/pdf/0']);
+  // erro no banco não vira exceção
+  r = await E.publicarEnviado({ collection: () => { throw new Error('caiu'); } }, { empresas: [A], arquivos: [{ nome: 'a.pdf', buffer: pdf('z') }] }, () => {}, semGuia);
+  igual('o erro não derruba', r, { publicados: 0, fora: ['a.pdf: caiu'] });
+
+  // os Enviados do Gmail
+  const porEmail = new Map([['dono@x.com', [{ id: 'a', codigoOrigem: '10', documento: A.cnpj }]]]);
+  const msg = (id, para, extra, nome) => ({ id, internalDate: String(Date.parse(EM)), payload: { headers: [{ name: 'To', value: para }, ...(extra || [])], parts: [{ filename: nome || 'doc.pdf', mimeType: 'application/pdf', body: { attachmentId: 'x', size: 5 } }] } });
+  const pedidos = [];
+  await enviadosNaArea(null, [
+    msg('1', 'Dono <dono@x.com>'), msg('2', 'dono@x.com', [{ name: E.CABECALHO_DO_ROBO, value: '1' }]), msg('3', 'socio@x.com'), msg('4', 'dono@x.com', [], 'foto.jpg'),
+  ], porEmail, async () => pdf('m'), 'fiscal', async (db0, p) => { pedidos.push(p); });
+  igual('só o mandado à mão, ao e-mail do cadastro, com documento', pedidos.map(p => [p.empresas, p.arquivos.map(a => a.nome), p.area, p.em]), [[[{ codigo: '10', cnpj: A.cnpj }], ['doc.pdf'], 'fiscal', EM]]);
+  const cru = Buffer.from(montarMensagem({ de: 'a@b.c', para: 'd@e.f', assunto: 'x', corpo: 'y', cabecalhos: [E.CABECALHO_DO_ROBO + ': 1'] }), 'base64url').toString();
+  igual('a marca do robô sai no e-mail', cru.includes('\r\nX-Nilma-Robo: 1\r\n') || cru.includes('\nX-Nilma-Robo: 1\n'), true);
+
+  console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
+  process.exit(falhas ? 1 : 0);
+})();

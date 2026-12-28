@@ -205,11 +205,11 @@ export function lerTickets(x: unknown): mandei.TicketNaArea[] {
 
 /**
  * documentos/{id} com tipo 'escritorio' (plano do Acessórias, 17/11/2026, ficha documentos-do-escritorio; frase do dono: "Pasta fixa"): { id, nome, area, enviadoEm, tamanho,
- * partes }. novo = o cliente ainda não baixou neste aparelho (a lista dos baixados vem de fora). O torto fica de fora.
+ * partes }; e com tipo 'enviado' (28/12/2026: o que foi ao cliente por e-mail ou WhatsApp, robo/enviado-ao-cliente.js). novo = o cliente ainda não baixou neste aparelho (a lista dos baixados vem de fora). O torto fica de fora.
  */
 export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: ReadonlySet<string> = new Set()): (DocumentoDoCliente & { partes: number }) | null {
   const d = objeto(x);
-  if (!d || d.tipo !== 'escritorio' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
+  if (!d || (d.tipo !== 'escritorio' && d.tipo !== 'enviado') || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
   const nome = texto(d.nome).trim();
   const area = texto(d.area);
   const partes = typeof d.partes === 'number' && Number.isInteger(d.partes) && d.partes >= 0 ? d.partes : -1;

@@ -383,7 +383,7 @@ async function mandarEmailDoDp(db, { comp, nome, para, anexos }, ctx) {
   // ctx.montarHtml: outro desenho de e-mail (o relatório do PGDAS-D, lote-pgdas.js, 16/12/2026); sem ele, o do DP e do Fiscal
   const montar = ctx.montarHtml || require('./email-html').htmlDoEnvioDp;
   const visual = montar({ assunto, texto, cliente: nome, competencia, anexos: anexos.map((a, k) => ({ nome: nomes[k].nome, rotulo: nomes[k].documento, valor: a.valor, vencimento: a.vencimento })), assinatura: ctx.assinatura, caixa: ctx.caixa, chip: m.chip, rodape: m.rodape, ...(ctx.extraDoHtml || {}) });
-  const gmailId = await ctx.enviar({ para: para.join(', '), assunto, corpo: texto + '\n\n' + vao.map(a => '- ' + a.nome).join('\n'), html: visual.html, imagens: visual.imagens, anexos: vao });
+  const gmailId = await ctx.enviar({ para: para.join(', '), assunto, corpo: texto + '\n\n' + vao.map(a => '- ' + a.nome).join('\n'), html: visual.html, imagens: visual.imagens, anexos: vao, ...(ctx.naArea ? { naArea: ctx.naArea } : {}) });
   enviosRecentes.push(Date.now());
   return { gmailId, assunto };
 }
