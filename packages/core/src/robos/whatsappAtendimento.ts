@@ -14,7 +14,7 @@ import { mesmoNumero, paraBase64 } from './whatsapp';
 import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
 import { ehSetor, lerAtendimento, lerFrequente, lerRedirecionada, MAX_ATENDIMENTOS_ANTIGOS, NOME_DO_SETOR, type AtendimentoComProtocolo, type MarcaDeFrequente, type MarcaDeRedirecionada, type PorQueSemConcluir } from './whatsappProtocolo';
-import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
+import { pediuOMenu, A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
 import { JEITO_QUE_O_VITOR_ENSINOU } from './whatsappJeitoDaSona';
@@ -935,7 +935,8 @@ export function passoDoAtendimento(
   const comEquipe = o.comEquipe !== false;
   const textoDoMenu = (e: EmpresaDoAtendimento, a: number) => menuDaEmpresa(e, a, !!o.comClaude);
   const c: ConversaDoAtendimento = { ...CONVERSA_NOVA, ...(guardada || {}), empresas };
-  const t = normal(recebido);
+  // "volta pro menu inicial" é o "menu" (28/12/2026)
+  const t = pediuOMenu(recebido) ? 'menu' : normal(recebido);
   const pediuMenu = PEDE_MENU.test(t);
   const n = /^\d{1,2}$/.test(t) ? Number(t) : 0;
   const nada = (conversa = c): PassoDoAtendimento => ({ responder: '', acao: null, conversa });
@@ -1221,7 +1222,7 @@ export function vaiAoClaude(recebido: string): boolean {
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
 export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento, 'menuEm' | 'iaEm'> | null): boolean {
   const t = normal(recebido);
-  if (!t || PEDE_AS_OPCOES.test(t)) return false;
+  if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido)) return false;
   // 21/12/2026: o número sozinho é resposta à IA se ela falou depois do menu ("Quantos funcionários?" → "2" não é o boleto)
   if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
   return /[a-z0-9]/.test(t);
@@ -1450,7 +1451,7 @@ export const JEITO_DE_ESCREVER = [
  * "quero falar com um humano", "o responsável", "me liga" (21/12/2026, os agentes do simulador: a IA pedia o assunto e
  * dispensava o cliente): abre o atendimento direto. Só na mensagem curta: na longa, com outros pedidos, a IA resolve o resto.
  */
-const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b/;
+const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b|\bfalar com (alguem|uma pessoa|um de voces)$/;
 export function pedeUmaPessoa(recebido: string): boolean {
   const t = normal(recebido);
   return !!t && t.split(' ').length <= 12 && PEDE_HUMANO.test(t);

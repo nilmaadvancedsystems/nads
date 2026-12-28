@@ -17,13 +17,14 @@
 import { pediuOMenu, type PessoaDaEquipe, type SetorQueResponde } from './whatsappParaAPessoa';
 import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar } from './whatsappComQuem';
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
-import { ehOkOuObrigado, ehSoCumprimento, foraDoHorario, saudacaoDoAtendimento } from './whatsappAtendimento';
+import { ehOkOuObrigado, ehSoCumprimento, foraDoHorario, quandoAEquipeVolta, saudacaoDoAtendimento } from './whatsappAtendimento';
 import { comecarODetalhe, documentosDitos, mudaAFinalidade, oQueEscolheu, passoDoDetalhe, repetirAPergunta, resumoDoDetalhe, voltarAFinalidade, type Detalhe, type PassoDoDetalhe, correcaoDoPedido } from './whatsappDocumento';
 import { comecarOImposto, ENQUETES_DO_IMPOSTO, esqueceuDePagar, fraseDoEncaminho, impostoDito, mudaOImposto, quemCuidaDoImposto, entraNoImposto } from './whatsappImposto';
 import { acaoDaEmpresa, comecarAEmpresa, ENQUETES_DA_EMPRESA, mudaAEmpresa, mudouDeIdeia, respondeDaEmpresa, soSeDespediu } from './whatsappEmpresa';
 import { comecarAConsultoria, convidarParaAConsultoria, ENQUETES_DA_CONSULTORIA, mudaAConsultoria, pediuConsultoria, respondeDaConsultoria, SEM_CONSULTORIA, type OfertaDeConsultoria } from './whatsappConsultoria';
 import { comecarADuvida, comecarAReforma, ENQUETES_DA_DUVIDA, falaDaReforma, respondeDaDuvida, temasDaReforma, type DaDuvida } from './whatsappDuvida';
 import type { ItemDoSaber } from './whatsappSaber';
+import { expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE } from './whatsappExpediente';
 import { dizer, noMeioDaFrase, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { FRASES_DO_QUE_ELE_CONTOU, papoDoCliente, responderAoPapo, soPapo } from './whatsappPapo';
 import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
@@ -319,13 +320,13 @@ const jaEscolheuOutra = (g: GuardadoSemCadastro, enquete: DoDetalhe | 'assunto',
     : enquete === 'documento' ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join()
       : g.detalhe?.finalidade !== undefined && mudaAFinalidade(g.detalhe, texto);
 /** fala de guia ou de imposto, sem ser de nota fiscal: entra nas perguntas de Guias e impostos */
-const DA_DONA = /\b(reforma tributaria|ibs|cbs|split payment|cashback|planejamento tributario|regime tributario|trocar de regime|mudar de regime|consultoria|honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|ser cliente|contratar (voces|vcs|o escritorio|a contabilidade))\b/;
+const DA_DONA = /\b(reforma tributaria|ibs|cbs|split payment|cashback|planejamento tributario|regime tributario|trocar de regime|mudar de regime|consultoria|honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|quanto (custa|e|fica) (a |o |pra ter |para ter |ter )?(contabilidade|contador|servicos?)( de voces)?|boletos? (de|do) (voces|vcs|escritorio)|ser cliente|contratar (voces|vcs|o escritorio|a contabilidade))\b/;
 /** o assunto da Dona dito por escrito, para quem atende ler o que o cliente quer (as personas, 23/12/2026: o resumo chegava vazio) */
 const assuntoDaDona = (texto: string): string => {
   const d = simples(texto);
   if (/\b(reforma tributaria|ibs|cbs|split payment|cashback)\b/.test(d)) return 'Reforma tributária';
   if (/\b(planejamento tributario|regime tributario|trocar de regime|mudar de regime)\b/.test(d)) return 'Planejamento e regime tributário';
-  if (/\b(honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram)\b/.test(d)) return 'Honorários e proposta do escritório';
+  if (/\b(honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|quanto (custa|e|fica)|boletos?)\b/.test(d)) return 'Honorários e proposta do escritório';
   if (/\b(ser cliente|contratar)\b/.test(d)) return 'Contratação do escritório';
   return '';
 };
@@ -345,6 +346,18 @@ const DESISTIU = /^((oi|opa|ah|desculp[ae]|nao|pode|ok|entao) )*(deixa( (pra|par
 export const FRASES_DE_QUEM_DESISTIU = ['Tudo bem, quando precisar é só me chamar 😊', 'Sem problema, estou por aqui se precisar', 'Combinado, qualquer coisa é só me escrever 😊'];
 const QUER_VAGA = /\b(meu curriculo|(enviar|mandar|deixar|entregar) (o |um )?curriculo|trabalhar (no escritorio|com voces|com vcs|ai com voces|na nilma)|(voces|vcs) (estao |tao )?contratando|vagas? (de emprego |de estagio )?(no escritorio|com voces|ai))\b/;
 export const FRASES_DA_VAGA = ['Que bom que você quer trabalhar com a gente, pode mandar o currículo por aqui 😊', 'Fico feliz com o seu interesse, pode enviar o currículo por aqui mesmo 😊'];
+const NAO_ENTRA = /\b(esqueci|perdi|trocar|recuperar|mudar)( a| minha| de)* senha\b|\bnao (consigo|estou conseguindo|to conseguindo) (entrar|acessar|abrir)\b.*\b(area do cliente|site|aplicativo|app|portal|conta)\b/;
+const QUER_LIGACAO = /^((oi|ola|bom dia|boa tarde|voces|vcs|voce|vc|alguem|tem como|queria que|pode(m|ria)?|consegue(m)?|por favor) )*(me lig(a|ar|ue|uem|am)|lig(a|ar|ue) (pra|para) mim)( (por favor|agora|hoje|amanha|urgente))*$/;
+const O_HORARIO = /\bhorario (de |do )?(voces|vcs|atendimento|funcionamento|escritorio)\b|\bque horas? (que )?(voces |vcs |o escritorio )?(abre|fecha|atende|funciona)m?\b|\b(voces |vcs |escritorio )?(estao|tao|esta|ta) (abert|fechad)[oa]s?( (hoje|agora|amanha))?$|\b(voces|vcs|escritorio) (nao )?(abre|atende|funciona|trabalha)m? (hoje|amanha|sabado|domingo|feriado|(no|de|aos) (sabado|domingo|feriado)s?|ate que horas)\b/;
+export const perguntaOHorario = (texto: string): boolean => O_HORARIO.test(simples(texto)) && simples(texto).split(' ').length <= 12 && !entraNoImposto(texto) && !setorDeQuemNaoTemCadastro(texto);
+/** As mensagens dela sobre o horário, pelo expediente e pelos feriados do calendário. */
+export function oHorario(texto: string, agora: number): string[] {
+  const dia = agora - 3 * 3600000, volta = quandoAEquipeVolta(agora), hoje = expedienteDoDia(dia), h = HORARIO_DA_EQUIPE;
+  const sempre = 'Atendemos de segunda a quinta, das ' + h[1]!.inicio + ' às ' + h[1]!.fim + ', e na sexta, das ' + h[5]!.inicio + ' às ' + h[5]!.fim;
+  const perto = feriadosPertoPorExtenso(dia).trim().replace(/: /, ', ').replace(/;/g, ',').replace(/\.$/, '');
+  const agoraEsta = volta ? 'Agora estamos fechados, e a equipe volta ' + volta : 'Estamos abertos agora, hoje até as ' + hoje!.fim + ' 😊';
+  return /\b(hoje|agora|abert[oa]s?|fechad[oa]s?)\b/.test(simples(texto)) ? [agoraEsta] : [sempre, ...(perto ? [perto] : [])];
+}
 const AQUI_NO_MENU = ['Estou por aqui 😊', 'Oi, estou aqui 😊', 'Estou aqui com você 😊'];
 const ORDINAIS = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav', 'non'];
 /** "1", "opção 2", "numero 3", "a segunda": o número da opção (0 = não é isso) */
@@ -609,6 +622,16 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const semNinguem = !vale && !(g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS);
   if (semNinguem && !voto && E_ROBO.test(simples(texto)))
     return { responder: SOU_ASSISTENTE[0], depois: SOU_ASSISTENTE[1], enquete: daEnquete(), alvo: null, guardar: guardar('perguntou') };
+  const livre = !voto && !votoDaPessoa && !votoDoDetalhe && (semNinguem || (vale && (g.semCadastro === 'cumprimentou' || g.semCadastro === 'perguntou')));
+  // "qual o horário de vocês?", "estão abertos hoje?" (28/12/2026: ela dizia que não sabia)
+  if (livre && perguntaOHorario(texto)) {
+    const [responder, depois] = oHorario(texto, agora);
+    return { responder: responder!, ...(depois ? { depois } : {}), enquete: daEnquete(), alvo: null, guardar: guardar('perguntou', { assunto: g.assunto || '', disse: g.disse }) };
+  }
+  // o que só uma pessoa resolve: a senha da Área do Cliente e a ligação
+  const comGente = livre ? (NAO_ENTRA.test(simples(texto)) ? 'Acesso à Área do Cliente' : QUER_LIGACAO.test(simples(texto)) ? 'Uma ligação do escritório' : '') : '';
+  if (comGente)
+    return { responder: agradecimento('', voz, agora), alvo: { uids: [], setor: 'contabil', nome: '' }, guardar: guardar('passou', { assunto: comGente, setor: 'contabil', quem: '', disse: [g.disse, texto.trim()].filter(Boolean).join('\n').slice(0, 600) }) };
   // quem quer trabalhar aqui (28/12/2026, o botão do site): recebe a resposta certa e vai para a equipe, sem a pergunta dos nomes
   if (!voto && (semNinguem || (vale && (g.semCadastro === 'cumprimentou' || g.semCadastro === 'perguntou'))) && QUER_VAGA.test(simples(texto)))
     return { responder: dizer(voz, FRASES_DA_VAGA), depois: agradecimento('', voz, agora), alvo: { uids: [], setor: 'contabil', nome: '' }, guardar: guardar('passou', { assunto: 'Vaga de trabalho', setor: 'contabil', quem: '', disse: [g.disse, texto.trim()].filter(Boolean).join('\n').slice(0, 600) }) };
@@ -688,7 +711,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   // a resposta ao "tudo bem?" (23/12/2026, o Vitor: "espera o cliente responder o tudo bem"): só agora vai a enquete. Quem já diz o
   // assunto, a pessoa ou reclama segue adiante, sem ela
-  if (cumprimentou && !pedido && (soPapo(texto) || (!(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length))) {
+  if (cumprimentou && !pedido && !(dona.nome && DA_DONA.test(simples(texto))) && (soPapo(texto) || (!(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length))) {
     const dito = simples(texto), perguntaram = E_VOCE.test(dito), pede = PEDE_ALGO.test(dito), papo = pede ? null : papoDoCliente(texto, true);
     // só "?": ele está chamando, e não dizendo que vai bem
     const responder = (!dito || /^(ah|ahn?|han|hein|oi|que|como|como assim)$/.test(dito)) && /\?/.test(texto) ? dizer(voz, AQUI_NO_MENU) : NAO_VAI_BEM.test(dito) ? POXA
@@ -729,7 +752,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (afunila && alvo && alvo.setor === 'contabil' && !alvo.uids.length && (!escolhendo || !g.detalhe) && documentosDitos(texto).some(x => x !== 'Extratos'))
     return detalhou(comecarODetalhe(esperando ? dizer(voz, PODE, {}, true) : ola(agora), texto, agora, voz), { setor: 'contabil', disse });
   // reforma tributária, planejamento, regime, preço e consultoria são da Dona (antes de cair nas guias por causa do "simples")
-  if (!pedido && !alvo?.uids.length && !escolhendo && !comAEquipe && dona.nome && DA_DONA.test(simples(texto)) && !acaoDaEmpresa(texto)) {
+  if (!pedido?.uids.length && !alvo?.uids.length && !escolhendo && !comAEquipe && dona.nome && DA_DONA.test(simples(texto)) && !acaoDaEmpresa(texto)) {
     const chamei = agradecimento(dona.nome, voz, agora);
     return { ...(esperando ? { responder: chamei } : { responder: ola(agora), depois: chamei }), alvo: { uids: dona.uids, setor: dona.setor, nome: dona.nome }, indicou: true,
       guardar: guardar('passou', { assunto: assuntoDaDona(texto), setor: dona.setor, quem: dona.nome, disse }) };

@@ -1,9 +1,10 @@
 // Os erros achados nas conversas simuladas de 28/12/2026 ("procura erros na sona").
 import { describe, expect, it } from 'vitest';
 import { errosDaFrase } from './whatsappJeitoDaSona';
-import { avisoDosQueFicaram, ehSoCumprimento, respostaDoEscritor } from './whatsappAtendimento';
+import { avisoDosQueFicaram, ehSoCumprimento, passoDoAtendimento, pedeUmaPessoa, respostaDoEscritor, vaiAIaQueCuida } from './whatsappAtendimento';
 import { pediuOMenu } from './whatsappParaAPessoa';
-import { FRASES_DA_VAGA, FRASES_DE_QUEM_DESISTIU, passoSemCadastro, pedidoDeQuemNaoTemCadastro, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
+import { mesDito } from './whatsappImposto';
+import { oHorario, perguntaOHorario, FRASES_DA_VAGA, FRASES_DE_QUEM_DESISTIU, passoSemCadastro, pedidoDeQuemNaoTemCadastro, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
 
 const AGORA = Date.parse('2026-12-28T13:30:00Z');
 const EQUIPE = [
@@ -52,7 +53,7 @@ describe('Sona: os erros de 28/12/2026', () => {
     const p = conversa('fechar mei', 'não').fim!;
     expect(p.responder).not.toMatch(/melhore/);
     expect(p.guardar.detalhe?.etapa).not.toBe('cliente');
-    expect(conversa('qual o horário de atendimento', '?').fim!.responder).toMatch(/aqui/);
+    expect(conversa('vocês são de qual cidade', '?').fim!.responder).toMatch(/aqui/);
   });
   it('malha fina, dívida ativa e notificação são do Fiscal; faturamento, do Contábil', () => {
     for (const t of ['caiu na malha fina', 'dívida ativa', 'recebi uma notificação da receita']) expect([t, conversa(t).fim!.escolher]).toEqual([t, 'fiscal']);
@@ -94,5 +95,50 @@ describe('Sona: os erros de 28/12/2026', () => {
     const r = (n: number) => respostaDoEscritor(JSON.stringify({ resposta: 'Seguem', documentos: docs.slice(0, n).map(d => d.codigo) }), docs)!;
     expect([r(7).documentos.length, r(7).ficaram, r(5).ficaram]).toEqual([5, 2, undefined]);
     expect([avisoDosQueFicaram(2), avisoDosQueFicaram(undefined)]).toEqual(['Mando 5 arquivos por vez, e ficaram 2 para depois. Quer que eu mande o restante?', '']);
+  });
+
+  // a segunda procura do dia, pelos caminhos que faltavam
+  it('o mês da guia chega a quem atende', () => {
+    expect(conversa('oi', 'quero a guia do das de outubro').resumo).toBe('Quer a guia do DAS, de outubro');
+    expect(conversa('oi', 'quero a segunda via do das de outubro e novembro').resumo).toBe('Quer a guia do DAS, de outubro e novembro');
+    // só o mês, com a pergunta do imposto no ar: a pergunta continua
+    const so = conversa('oi', 'guias e impostos', 'quero minha guia do mês', 'de outubro');
+    expect(so.fim!.enquete?.tipo).toBe('imposto');
+    expect(conversa('oi', 'guias e impostos', 'quero minha guia do mês', 'de outubro', 'icms').resumo).toBe('Quer a guia do ICMS, de outubro');
+    expect(['10/2025', 'março de 2026', 'mês passado', 'a guia do mês'].map(mesDito)).toEqual(['10/2025', 'março de 2026', 'mês passado', '']);
+  });
+  it('a dúvida dita antes do imposto fica anotada', () => {
+    const f = conversa('oi', 'guias e impostos', 'quero tirar uma dúvida', 'por que meu imposto subiu?').fim!;
+    expect([f.enquete?.tipo, f.responder]).toEqual(['imposto', expect.not.stringMatching(/perdi|entendi/)]);
+    expect(conversa('oi', 'guias e impostos', 'quero tirar uma dúvida', 'por que meu imposto subiu?', 'icms').resumo).toMatch(/dúvida sobre o ICMS, por que o? ?imposto subiu/);
+  });
+  it('"quando vence" e "já paguei" são dúvida, e ela não pergunta do que se trata', () => {
+    expect(conversa('oi', 'quando vence o das?').resumo).toBe('Tem uma dúvida sobre o DAS, quando vence o das');
+    expect(conversa('oi', 'ja paguei o das').resumo).toBe('Tem uma dúvida sobre o DAS, ja pagou o das');
+    expect(conversa('oi', 'paguei a guia ontem e continua aparecendo em aberto').fim!.enquete?.tipo).toBe('imposto');
+  });
+  it('o preço, o honorário e a reforma vão para a Dona também depois do "tudo bem?"', () => {
+    for (const t of ['quanto custa a contabilidade?', 'boleto do honorario', 'o boleto de voces venceu', 'quero falar da reforma tributaria']) expect([t, conversa('oi', t).fim!.alvo?.uids?.length]).toEqual([t, 1]);
+  });
+  it('o horário do escritório, ela sabe', () => {
+    const TER = Date.UTC(2026, 11, 29, 18, 0), NOITE = Date.UTC(2026, 11, 29, 23, 0);
+    expect(oHorario('qual o horário de vocês?', TER)).toEqual(['Atendemos de segunda a quinta, das 7h30 às 18h, e na sexta, das 7h30 às 17h30', expect.stringMatching(/^Nos próximos dias, .*01\/01 é feriado/)]);
+    expect(oHorario('estão abertos hoje?', TER)).toEqual(['Estamos abertos agora, hoje até as 18h 😊']);
+    expect(oHorario('estão abertos agora?', NOITE)[0]).toBe('Agora estamos fechados, e a equipe volta amanhã, a partir das 7h30');
+    for (const t of ['qual o horário de vocês?', 'estão abertos hoje?']) for (const a of [TER, NOITE]) for (const f of oHorario(t, a)) expect([f, errosDaFrase(f)]).toEqual([f, '']);
+    expect(['que horas fecha?', 'vocês abrem sábado?', 'estao abertos hoje?'].filter(perguntaOHorario)).toHaveLength(3);
+    expect(['minha guia está aberta', 'horário de almoço do funcionário', 'quero abrir uma empresa hoje'].filter(perguntaOHorario)).toEqual([]);
+    expect(conversa('oi', 'que horas vocês fecham?').fim).toMatchObject({ alvo: null, enquete: { tipo: 'assunto' } });
+  });
+  it('a senha, a ligação e a demissão chegam a uma pessoa', () => {
+    expect(conversa('oi', 'esqueci minha senha')).toMatchObject({ resumo: 'Quer falar de acesso à Área do Cliente', fim: { guardar: { semCadastro: 'passou' } } });
+    expect(conversa('oi', 'pode me ligar?')).toMatchObject({ resumo: 'Quer falar de uma ligação do escritório', fim: { guardar: { semCadastro: 'passou' } } });
+    expect(conversa('oi', 'fui demitido e nao recebi').fim!.escolher).toBe('dp');
+  });
+  it('quem tem empresa: "volta pro menu" mostra o menu, e "quero falar com alguém" chama uma pessoa', () => {
+    const P = { codigo: '1', nome: 'Padaria' } as unknown as Parameters<typeof passoDoAtendimento>[2][number];
+    expect(vaiAIaQueCuida('volta pro menu')).toBe(false);
+    expect(passoDoAtendimento(null, 'volta pro menu', [P], Date.UTC(2026, 11, 29, 18)).responder).toBe(passoDoAtendimento(null, 'menu', [P], Date.UTC(2026, 11, 29, 18)).responder);
+    expect(['quero falar com alguém', 'preciso falar com uma pessoa', 'quero falar com alguém sobre a folha', 'vou falar com meu sócio'].map(pedeUmaPessoa)).toEqual([true, true, false, false]);
   });
 });

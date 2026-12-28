@@ -3160,7 +3160,7 @@ function passoDoAtendimento(guardada, recebido, empresas, agora, ultimoEnvioEm =
 		...guardada || {},
 		empresas
 	};
-	const t = normal(recebido);
+	const t = pediuOMenu(recebido) ? "menu" : normal(recebido);
 	const pediuMenu = PEDE_MENU.test(t);
 	const n = /^\d{1,2}$/.test(t) ? Number(t) : 0;
 	const nada = (conversa = c) => ({
@@ -3439,7 +3439,7 @@ function vaiAoClaude(recebido) {
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
 function vaiAIaQueCuida(recebido, c) {
 	const t = normal(recebido);
-	if (!t || PEDE_AS_OPCOES.test(t)) return false;
+	if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido)) return false;
 	if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
 	return /[a-z0-9]/.test(t);
 }
@@ -3595,7 +3595,7 @@ const JEITO_DE_ESCREVER = [
 	"- errado: \"Oii, aqui é a Ana! Vou verificar e já já te retorno, blz? Me passa a senha do gov pra eu olhar kkk\"",
 	"- errado: \"Prezados, segue a guia. Lembrando que se for fiscalizado a multa pode chegar a 250%! Usa o CFOP 5102 com CSOSN 102 🚨📌 Atenciosamente\""
 ].join("\n");
-const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b/;
+const PEDE_HUMANO = /\b(humano|atendente|pessoa de verdade|responsavel|gerente|alguem do escritorio|me liga|me ligar|ligacao)\b|\bfalar com (alguem|uma pessoa|um de voces)$/;
 function pedeUmaPessoa(recebido) {
 	const t = normal(recebido);
 	return !!t && t.split(" ").length <= 12 && PEDE_HUMANO.test(t);
@@ -5329,7 +5329,7 @@ const SETOR_DA_PALAVRA$1 = {
 };
 const MAX_PALAVRAS$1 = 30;
 const ASSUNTOS$1 = [
-	["dp", /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
+	["dp", /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|demitid[oa]s?|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
 	["fiscal", /\b(notas? fisca(l|is)|nfs? ?e|simples nacional|darfs?|dae|icms|iss|pis|cofins|certid(ao|oes)|cnds?|parcelamentos?)\b/],
 	["contabil", /\b(balancos?|balancetes?|dre|extratos?|imposto de renda|irpf|contrato social|alteracao contratual|lancamentos? contabe?i?s?|livro caixa|decore)\b/]
 ];
@@ -5732,6 +5732,11 @@ const FRASES_DO_IMPOSTO = {
 		"Tudo bem, a gente vê isso com você"
 	],
 	qualOutro: ["Qual seria o imposto?", "Me conta, qual imposto seria?"],
+	anotei: [
+		"Certo, já anotei aqui",
+		"Anotado, obrigada",
+		"Tá certo, já deixei anotado"
+	],
 	engano: [
 		"Imagina, a gente acerta isso",
 		"Sem problema, vamos de novo 😊",
@@ -5772,15 +5777,16 @@ function impostoDito(texto) {
 }
 const TODAS = "Todas as guias";
 const SO_TODAS = /^(quero |preciso de |de )?(tod[ao]s?|tudo)( el[ae]s| mesmo| as guias)?$/;
+const JA_PAGOU = /\bja (foi pag[oa]|paguei|pagamos)\b|\bpag(uei|amos)\b.*\b(abert[oa]|pendente|nao (baixou|caiu|consta)|consta|aparec\w+|cobr\w+)\b/;
 const PAGOU_ERRADO = /\bpag(uei|amos|ou)\b.*\b(errad[oa]|em dobro|duas vezes|duplicad[oa]|a mais)\b/;
 const DITO_TODAS = /\btod[ao]s?( as| os| minhas| meus)* (guias?|i[mn]postos?|boletos?)\b/;
 const ESQUECEU = /\b(esquec(i|eu|emos|eram|ido|o)|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
-const DUVIDA$1 = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
+const DUVIDA$1 = /\b(ja paguei|quando (e que )?(vence|pago)|(qual|quando e) (e )?o vencimento|ate (que dia|quando)|quanto (e|deu|ficou|veio|vou pagar|eu pago|tenho que pagar)|duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
 const DA_ENQUETE = /\b(marqu|cliqu|escolh|selecion|toqu|apert)ei( [a-z]+){0,4}? errad[oa]\b/g;
 const motivoDito = (t0) => motivoSemAEnquete(t0.replace(DA_ENQUETE, " "));
-const motivoSemAEnquete = (t) => ESQUECEU.test(t) ? "esqueceu" : PAGOU_ERRADO.test(t) ? "duvida" : NAO_VEIO.test(t) ? "guia" : DUVIDA$1.test(t) ? "duvida" : GUIA.test(t) || DITO_TODAS.test(t) ? "guia" : void 0;
+const motivoSemAEnquete = (t) => ESQUECEU.test(t) ? "esqueceu" : PAGOU_ERRADO.test(t) || JA_PAGOU.test(t) ? "duvida" : NAO_VEIO.test(t) ? "guia" : DUVIDA$1.test(t) ? "duvida" : GUIA.test(t) || DITO_TODAS.test(t) ? "guia" : void 0;
 const esqueceuDePagar = (texto) => ESQUECEU.test(limpo$6(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo$6(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
 const DE_FOLHA = /\b(folha|funcionari[oa]s?|empregad[oa]s?|colaborador(es|a|as)?|holerites?|contracheques?|ferias|rescis\w+|admiss\w+|admitir|demiss\w+|demitir|salarios?|decimo|esocial|domestic[oa]s?|pro labore|prolabore|atestados?)\b/;
@@ -5941,7 +5947,7 @@ const encaminha = (d, i) => ({
 function ditoNoTexto(texto, motivo, qual) {
 	const t = limpo$6(texto), nomes = qual === OUTROS ? conhecidos(t) : [], duvida = motivo === "duvida" ? duvidaDita(qual, t) : void 0;
 	const aponta = !qual && Object.values(DUVIDAS).flat().some((x) => x.rotulo !== OUTRA_DUVIDA$1 && x.dita.test(t));
-	const dito = motivo === "duvida" && !duvida && (aponta || PAGOU_ERRADO.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras$3(t) >= 6) ? organizarOPedido(texto) : "";
+	const dito = motivo === "duvida" && !duvida && (aponta || PAGOU_ERRADO.test(t) || JA_PAGOU.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras$3(t) >= 6) ? organizarOPedido(texto) : "";
 	return {
 		...motivo ? { motivo } : {},
 		...qual ? { qual } : {},
@@ -5950,10 +5956,40 @@ function ditoNoTexto(texto, motivo, qual) {
 		...dito ? { dito } : {}
 	};
 }
-const comecarOImposto = (responder, texto, voz, doMenu = false) => seguinte$3({
+const NOME_DO_MES = [
+	"janeiro",
+	"fevereiro",
+	"março",
+	"abril",
+	"maio",
+	"junho",
+	"julho",
+	"agosto",
+	"setembro",
+	"outubro",
+	"novembro",
+	"dezembro"
+];
+const O_MES = /* @__PURE__ */ new RegExp("\\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: (?:de )?20\\d\\d)?\\b|\\b(?:0?[1-9]|1[0-2]) 20\\d\\d\\b|\\bmes (?:passado|retrasado|anterior)\\b", "g");
+function mesDito(texto) {
+	const ditos = (limpo$6(texto).match(O_MES) || []).map((m) => /^\d/.test(m) ? m.replace(" ", "/") : m.replace(/^marco/, NOME_DO_MES[2]).replace(/^mes/, "mês").replace(/ (?:de )?(20\d\d)$/, " de $1"));
+	return [...new Set(ditos)].slice(0, 4).join(", ").replace(/, ([^,]*)$/, " e $1");
+}
+const soOMes = (texto) => !!mesDito(texto) && !limpo$6(texto).replace(O_MES, " ").replace(/\b(de|do|da|o|a|e|eh|mes|seria|quero|por favor|guia|guias)\b/g, "").trim();
+const comOMes = (p, mes) => p && mes && p.detalhe.imposto ? {
+	...p,
+	detalhe: {
+		...p.detalhe,
+		imposto: {
+			...p.detalhe.imposto,
+			mes
+		}
+	}
+} : p;
+const comecarOImposto = (responder, texto, voz, doMenu = false) => comOMes(seguinte$3({
 	etapa: "ajuda",
 	...doMenu ? { doMenu } : {}
-}, doMenu ? {} : ditoNoTexto(texto, motivoDito(limpo$6(texto)), impostoDito(texto) || void 0), responder, voz);
+}, doMenu ? {} : ditoNoTexto(texto, motivoDito(limpo$6(texto)), impostoDito(texto) || void 0), responder, voz), mesDito(texto));
 const repetirOImposto = (d, responder, voz) => seguinte$3(d, d.imposto, responder, voz);
 const voltarNoImposto = (d, responder, voz) => d.etapa === "ajuda" ? null : seguinte$3(d, {}, responder, voz, "ajudaDeNovo");
 const DE_ANTES$1 = {
@@ -5992,6 +6028,11 @@ function mudaOImposto(d, voto, texto) {
 	return !!novo && antes !== void 0 && novo[CAMPO$1[voto]] !== antes;
 }
 function passoDoImposto(d, texto, voz, voto) {
+	const mes = (voto ? "" : mesDito(texto)) || d.imposto?.mes;
+	if (!voto && (d.etapa === "imposto" || d.etapa === "ajuda") && soOMes(texto)) return comOMes(seguinte$3(d, d.imposto, frase$4("anotei", voz), voz, "ajuda", true), mes);
+	return comOMes(oPasso(d, texto, voz, voto), mes);
+}
+function oPasso(d, texto, voz, voto) {
 	const i = d.imposto;
 	const fala = (n, mudou) => mudou === "motivo" ? frase$4(n.motivo, voz) : n.qual === OUTROS ? frase$4("outros", voz) : frase$4("li", voz, { o: doImposto(n).o });
 	if (voto) {
@@ -6055,6 +6096,12 @@ function passoDoImposto(d, texto, voz, voto) {
 			qual: OUTROS,
 			outro: organizarOPedido(texto) || texto.trim().slice(0, 80)
 		});
+		const pergunta = motivo === "duvida" && !i.dito && !i.tentou ? ditoNoTexto(texto, motivo, void 0).dito : "";
+		if (pergunta) return seguinte$3(d, {
+			...i,
+			motivo,
+			dito: pergunta
+		}, frase$4("anotei", voz), voz, "ajuda", true);
 		if (!i.tentou) return seguinte$3(d, {
 			...i,
 			tentou: true
@@ -6086,6 +6133,7 @@ function passoDoImposto(d, texto, voz, voto) {
 		} : i);
 	}
 	const novo = {
+		...motivo === "duvida" && i.motivo === motivo && i.dito ? { dito: i.dito } : {},
 		...ditoNoTexto(texto, motivo, qual),
 		...qual === OUTROS && i.outro && qual === i.qual ? { outro: i.outro } : {},
 		...duvida ? { duvida } : {}
@@ -6093,6 +6141,11 @@ function passoDoImposto(d, texto, voz, voto) {
 	return seguinte$3(d, novo, fala(novo, qual && qual !== i.qual ? "qual" : "motivo"), voz);
 }
 function resumoDoImposto(i) {
+	const r = semOMes(i);
+	if (!r || !i.mes || i.motivo === "duvida" || limpo$6(r).includes(limpo$6(i.mes))) return r;
+	return r.replace(/\b(guias?) do mês\b/, "$1") + ", de " + i.mes;
+}
+function semOMes(i) {
 	if (!i.motivo) return i.qual || i.dito ? "Quer falar sobre " + (i.outro || doImposto(i)?.o || "guias e impostos") + (i.dito ? ", " + i.dito : "") : "";
 	if (i.qual === TODAS) return (i.motivo === "esqueceu" ? "Esqueceu de pagar todas as guias" : i.motivo === "guia" ? "Quer todas as guias do mês" : "Tem uma dúvida sobre todas as guias") + (i.dito ? ", " + i.dito : "");
 	const o = i.outro ? "outro imposto, " + i.outro : doImposto(i)?.o || "um imposto", mais = i.dito ? ", " + i.dito : "";
@@ -8690,12 +8743,12 @@ const ENQUETES_DO_DETALHE = [
 const ehDoImposto = (e) => ENQUETES_DO_IMPOSTO.includes(e || "");
 const ehDoDetalhe = (e) => ENQUETES_DO_DETALHE.includes(e || "");
 const jaEscolheuOutra = (g, enquete, texto) => ehDoImposto(enquete) ? mudaOImposto(g.detalhe, enquete, texto) : enquete === "tema" ? mudaAConsultoria(g.detalhe, enquete, texto) : enquete === "reforma" ? false : enquete === "empresa" || enquete === "porte" || enquete === "contador" ? mudaAEmpresa(g.detalhe, enquete, texto) : enquete === "assunto" ? (!!g.assunto || !!g.mexeu?.assunto) && assuntoDeHoje(g.assunto || "") !== assuntoDeHoje(texto) : enquete === "documento" ? !!g.detalhe?.docs?.length && !!documentosDitos(texto).length && documentosDitos(texto).join() !== g.detalhe.docs.join() : g.detalhe?.finalidade !== void 0 && mudaAFinalidade(g.detalhe, texto);
-const DA_DONA = /\b(reforma tributaria|ibs|cbs|split payment|cashback|planejamento tributario|regime tributario|trocar de regime|mudar de regime|consultoria|honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|ser cliente|contratar (voces|vcs|o escritorio|a contabilidade))\b/;
+const DA_DONA = /\b(reforma tributaria|ibs|cbs|split payment|cashback|planejamento tributario|regime tributario|trocar de regime|mudar de regime|consultoria|honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|quanto (custa|e|fica) (a |o |pra ter |para ter |ter )?(contabilidade|contador|servicos?)( de voces)?|boletos? (de|do) (voces|vcs|escritorio)|ser cliente|contratar (voces|vcs|o escritorio|a contabilidade))\b/;
 const assuntoDaDona = (texto) => {
 	const d = simples(texto);
 	if (/\b(reforma tributaria|ibs|cbs|split payment|cashback)\b/.test(d)) return "Reforma tributária";
 	if (/\b(planejamento tributario|regime tributario|trocar de regime|mudar de regime)\b/.test(d)) return "Planejamento e regime tributário";
-	if (/\b(honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram)\b/.test(d)) return "Honorários e proposta do escritório";
+	if (/\b(honorarios?|mensalidade|orcamento|proposta|quanto (voces |vcs )?cobram|quanto (custa|e|fica)|boletos?)\b/.test(d)) return "Honorários e proposta do escritório";
 	if (/\b(ser cliente|contratar)\b/.test(d)) return "Contratação do escritório";
 	return "";
 };
@@ -8717,6 +8770,17 @@ const FRASES_DE_QUEM_DESISTIU = [
 ];
 const QUER_VAGA = /\b(meu curriculo|(enviar|mandar|deixar|entregar) (o |um )?curriculo|trabalhar (no escritorio|com voces|com vcs|ai com voces|na nilma)|(voces|vcs) (estao |tao )?contratando|vagas? (de emprego |de estagio )?(no escritorio|com voces|ai))\b/;
 const FRASES_DA_VAGA = ["Que bom que você quer trabalhar com a gente, pode mandar o currículo por aqui 😊", "Fico feliz com o seu interesse, pode enviar o currículo por aqui mesmo 😊"];
+const NAO_ENTRA = /\b(esqueci|perdi|trocar|recuperar|mudar)( a| minha| de)* senha\b|\bnao (consigo|estou conseguindo|to conseguindo) (entrar|acessar|abrir)\b.*\b(area do cliente|site|aplicativo|app|portal|conta)\b/;
+const QUER_LIGACAO = /^((oi|ola|bom dia|boa tarde|voces|vcs|voce|vc|alguem|tem como|queria que|pode(m|ria)?|consegue(m)?|por favor) )*(me lig(a|ar|ue|uem|am)|lig(a|ar|ue) (pra|para) mim)( (por favor|agora|hoje|amanha|urgente))*$/;
+const O_HORARIO = /\bhorario (de |do )?(voces|vcs|atendimento|funcionamento|escritorio)\b|\bque horas? (que )?(voces |vcs |o escritorio )?(abre|fecha|atende|funciona)m?\b|\b(voces |vcs |escritorio )?(estao|tao|esta|ta) (abert|fechad)[oa]s?( (hoje|agora|amanha))?$|\b(voces|vcs|escritorio) (nao )?(abre|atende|funciona|trabalha)m? (hoje|amanha|sabado|domingo|feriado|(no|de|aos) (sabado|domingo|feriado)s?|ate que horas)\b/;
+const perguntaOHorario = (texto) => O_HORARIO.test(simples(texto)) && simples(texto).split(" ").length <= 12 && !entraNoImposto(texto) && !setorDeQuemNaoTemCadastro(texto);
+function oHorario(texto, agora) {
+	const dia = agora - 108e5, volta = quandoAEquipeVolta(agora), hoje = expedienteDoDia(dia), h = HORARIO_DA_EQUIPE;
+	const sempre = "Atendemos de segunda a quinta, das " + h[1].inicio + " às " + h[1].fim + ", e na sexta, das " + h[5].inicio + " às " + h[5].fim;
+	const perto = feriadosPertoPorExtenso(dia).trim().replace(/: /, ", ").replace(/;/g, ",").replace(/\.$/, "");
+	const agoraEsta = volta ? "Agora estamos fechados, e a equipe volta " + volta : "Estamos abertos agora, hoje até as " + hoje.fim + " 😊";
+	return /\b(hoje|agora|abert[oa]s?|fechad[oa]s?)\b/.test(simples(texto)) ? [agoraEsta] : [sempre, ...perto ? [perto] : []];
+}
 const AQUI_NO_MENU = [
 	"Estou por aqui 😊",
 	"Oi, estou aqui 😊",
@@ -9247,6 +9311,35 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			alvo: null,
 			guardar: guardar("perguntou")
 		};
+		const livre = !voto && !votoDaPessoa && !votoDoDetalhe && (semNinguem || vale && (g.semCadastro === "cumprimentou" || g.semCadastro === "perguntou"));
+		if (livre && perguntaOHorario(texto)) {
+			const [responder, depois] = oHorario(texto, agora);
+			return {
+				responder,
+				...depois ? { depois } : {},
+				enquete: daEnquete(),
+				alvo: null,
+				guardar: guardar("perguntou", {
+					assunto: g.assunto || "",
+					disse: g.disse
+				})
+			};
+		}
+		const comGente = livre ? NAO_ENTRA.test(simples(texto)) ? "Acesso à Área do Cliente" : QUER_LIGACAO.test(simples(texto)) ? "Uma ligação do escritório" : "" : "";
+		if (comGente) return {
+			responder: agradecimento("", voz, agora),
+			alvo: {
+				uids: [],
+				setor: "contabil",
+				nome: ""
+			},
+			guardar: guardar("passou", {
+				assunto: comGente,
+				setor: "contabil",
+				quem: "",
+				disse: [g.disse, texto.trim()].filter(Boolean).join("\n").slice(0, 600)
+			})
+		};
 		if (!voto && (semNinguem || vale && (g.semCadastro === "cumprimentou" || g.semCadastro === "perguntou")) && QUER_VAGA.test(simples(texto))) return {
 			responder: dizer(voz, FRASES_DA_VAGA),
 			depois: agradecimento("", voz, agora),
@@ -9430,7 +9523,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 				disse
 			});
 		}
-		if (cumprimentou && !pedido && (soPapo(texto) || !(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length)) {
+		if (cumprimentou && !pedido && !(dona.nome && DA_DONA.test(simples(texto))) && (soPapo(texto) || !(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length)) {
 			const dito = simples(texto), perguntaram = E_VOCE.test(dito), pede = PEDE_ALGO.test(dito), papo = pede ? null : papoDoCliente(texto, true);
 			const responder = (!dito || /^(ah|ahn?|han|hein|oi|que|como|como assim)$/.test(dito)) && /\?/.test(texto) ? dizer(voz, AQUI_NO_MENU) : NAO_VAI_BEM.test(dito) ? POXA : papo && soPapo(texto) ? responderAoPapo(papo, voz) : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU) : ehSoCumprimento(texto) ? dizer(voz, PRAZER) : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? papo && papo !== "pergunta" ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_BEM) : pede ? dizer(voz, PODE, {}, true) : papo ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_QUE_ELE_CONTOU);
 			const escreveu = dito && !TUDO_BEM.test(dito) && !SO_RESPONDEU.test(dito) && !NAO_VAI_BEM.test(dito) && !ehSoCumprimento(texto) && !ehOkOuObrigado(texto) && (!papo || papo === "pergunta") ? disse : g.disse;
@@ -9499,7 +9592,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			setor: "contabil",
 			disse
 		});
-		if (!pedido && !alvo?.uids.length && !escolhendo && !comAEquipe && dona.nome && DA_DONA.test(simples(texto)) && !acaoDaEmpresa(texto)) {
+		if (!pedido?.uids.length && !alvo?.uids.length && !escolhendo && !comAEquipe && dona.nome && DA_DONA.test(simples(texto)) && !acaoDaEmpresa(texto)) {
 			const chamei = agradecimento(dona.nome, voz, agora);
 			return {
 				...esperando ? { responder: chamei } : {
@@ -15382,6 +15475,7 @@ exports.mensagemDoMandei = mensagemDoMandei;
 exports.mensagemDoPedidoDaArea = mensagemDoPedidoDaArea;
 exports.mensagemDoProtocolo = mensagemDoProtocolo;
 exports.mensagensDaPessoa = mensagensDaPessoa;
+exports.mesDito = mesDito;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
 exports.mesesParaProcurar = mesesParaProcurar;
@@ -15419,6 +15513,7 @@ exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.numerosDosAtendimentos = numerosDosAtendimentos;
+exports.oHorario = oHorario;
 exports.oQueEscolheu = oQueEscolheu;
 exports.oQueOClienteDisse = oQueOClienteDisse;
 exports.oQueOPedidoNaoDiz = oQueOPedidoNaoDiz;
@@ -15463,6 +15558,7 @@ exports.pediuOMenu = pediuOMenu;
 exports.perguntaAoClaude = perguntaAoClaude;
 exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.perguntaEmTexto = perguntaEmTexto;
+exports.perguntaOHorario = perguntaOHorario;
 exports.perguntouDaConsultoria = perguntouDaConsultoria;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;

@@ -542,6 +542,31 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('boleto de outro cliente: recusa', erro, 'o boleto não é do cliente do pedido');
   }
 
+  // ---------- 3b. o pedido que chega com o robô religando espera a conexão (28/12/2026) ----------
+  {
+    const { db, sock } = cenario({ liberado: true });
+    const p = { tipo: 'whatsapp', para: ESCRITORIO, texto: 'oi' };
+    const mandar = async () => { const t = Date.now(); try { await Z.atenderPedido(p, db.doc('solicitacoesEmail/religando'), null); return ['mandou', Date.now() - t]; } catch (e) { return [e.message, Date.now() - t]; } };
+    Z.gravarEstado({ situacao: 'conectando', motivo: '' });
+    const indo = mandar();
+    await new Promise(r => setTimeout(r, 120));
+    igual('religando: nada sai antes da conexão', sock.mandadas.length, 0);
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+    igual('conectou: a mensagem sai, uma vez', [(await indo)[0], sock.mandadas.length], ['mandou', 1]);
+    Z.gravarEstado({ situacao: 'conectando', motivo: '' });
+    const [erro, levou] = await mandar();
+    verdade('não voltou: o erro sai depois da espera', /não está conectado/.test(erro) && levou >= 300);
+    // a queda continua (outra tentativa): o pedido seguinte não espera tudo de novo
+    Z.gravarEstado({ situacao: 'conectando', motivo: 'a conexão caiu' });
+    const [erro2, levou2] = await mandar();
+    verdade('na queda longa, o pedido seguinte não segura a fila', /não está conectado/.test(erro2) && levou2 < 200);
+    Z.gravarEstado({ situacao: 'desconectado', motivo: 'peça o QR code de novo' });
+    const [erro3, levou3] = await mandar();
+    verdade('desconectado: o erro sai na hora', /QR code/.test(erro3) && levou3 < 200);
+    igual('e nada mais foi mandado', sock.mandadas.length, 1);
+    Z.gravarEstado({ situacao: 'conectado', numero: '553800000000', motivo: '' });
+  }
+
   // ---------- 4. o Mandei com a trava aberta: só para o WhatsApp do ticket ----------
   {
     const { db, sock } = cenario({ mandei: true, liberado: true });

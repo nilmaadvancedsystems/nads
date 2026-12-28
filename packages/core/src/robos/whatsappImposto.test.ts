@@ -209,7 +209,7 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
   it('por escrito, sem tocar em nada: entra com o motivo e o imposto já preenchidos', () => {
     const direto = (t: string) => { const p = comecarOImposto('', t, vozDaSona()); return [resumoDoImposto(p.detalhe.imposto!), p.encaminhar ?? p.enquete?.tipo]; };
     expect(direto('preciso da guia do ICMS')).toEqual(['Quer a guia do mês do ICMS', 'fiscal']);
-    expect(direto('preciso da guia do ICMS de dezembro')).toEqual(['Quer a guia do mês do ICMS', 'fiscal']);
+    expect(direto('preciso da guia do ICMS de dezembro')).toEqual(['Quer a guia do ICMS, de dezembro', 'fiscal']);
     expect(direto('oii boa tarde, queria saber quantos % eu pago de imposto no simples')).toEqual(['Quer saber o percentual que paga atualmente no DAS', 'fiscal']);
     expect(direto('quantos % eu pago no simples')).toEqual(['Quer saber o percentual que paga atualmente no DAS', 'fiscal']);
     expect(direto('meu das veio errado')).toEqual(['O DAS veio com o valor incorreto', 'fiscal']);

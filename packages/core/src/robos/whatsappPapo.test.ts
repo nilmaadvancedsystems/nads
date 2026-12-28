@@ -36,9 +36,9 @@ describe('o papo leve com a Sona (28/12/2026)', () => {
       }
   });
   it('a pergunta que ela não sabe não recebe "Entendi", e segue para quem atende', () => {
-    const p = no('cumprimentou', 'vocês abrem no sábado?')!;
+    const p = no('cumprimentou', 'vocês atendem produtor rural?')!;
     expect(FRASES_DO_PAPO.pergunta).toContain(p.responder);
-    expect(p.guardar.disse).toBe('vocês abrem no sábado?');
+    expect(p.guardar.disse).toBe('vocês atendem produtor rural?');
     expect(FRASES_DO_QUE_ELE_CONTOU).toContain(no('cumprimentou', 'meu cachorro fugiu ontem')!.responder);
   });
   it('simpática, sem chavecar o cliente', () => {
