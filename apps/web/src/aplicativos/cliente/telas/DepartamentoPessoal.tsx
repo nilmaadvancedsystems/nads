@@ -386,18 +386,15 @@ function LinhaDoDocumento({ d, sub, vm }: { d: Doc; sub: string; vm: VM }) {
 const Situacao = ({ tom, children }: { tom: string; children: ReactNode }) => <span className={'cli-eq-ferias cli-rg-ponto t-' + tom}>{children}</span>;
 
 /** a linha da equipe: o rosto, o nome e as colunas. O rótulo do dado só aparece quando não é o do cabeçalho da coluna */
-function LinhaDaPessoa({ nome, sub, selo, tempo, coluna, valor, onAbrir }: { nome: string; sub: string; selo?: { rotulo: string; tom: string } | null; tempo: { rotulo: string; valor: string }; coluna: string; valor: { rotulo: string; valor: string | number }; onAbrir: () => void }) {
-  const dado = (d: { rotulo: string; valor: string | number }, daColuna: string, classe: string) => (
-    <span className={'cli-rg-dado ' + classe}><small className={d.rotulo === daColuna ? 'sr-only' : undefined}>{d.rotulo} </small>{typeof d.valor === 'number' ? <span><Reais v={d.valor} /></span> : <span>{d.valor}</span>}</span>
-  );
+function LinhaDaPessoa({ nome, sub, selo, tempo, coluna, salario, onAbrir }: { nome: string; sub: string; selo?: { rotulo: string; tom: string } | null; tempo: string; coluna: string; salario: string | number; onAbrir: () => void }) {
   return (
     <li>
       <button type="button" className="cli-q-linha cli-eq-cartao cli-rg-pessoa" aria-haspopup="dialog" onClick={onAbrir}>
-        <Avatar nome={nome} tamanho={36} />
+        <Avatar nome={nome} tamanho={44} />
         <span className="cli-q-nome"><b>{nome}</b><small>{sub}</small></span>
         <span className="cli-rg-selo">{selo && <Situacao tom={selo.tom}>{selo.rotulo}</Situacao>}</span>
-        {dado(tempo, coluna, 'tempo')}
-        {dado(valor, 'Salário', 'valor')}
+        <span className="cli-rg-dado tempo"><span className="sr-only">{coluna} </span>{tempo}</span>
+        <span className="cli-rg-dado valor"><span className="sr-only">Salário </span>{typeof salario === 'number' ? <Reais v={salario} /> : salario}</span>
       </button>
     </li>
   );
@@ -566,6 +563,9 @@ export function DepartamentoPessoal(props: DaCasca) {
   // um número só: quem está na lista (só com o sócio do RH NET, ele)
   const [quantos, unidade]: [number, string] = vm.mostrarSaidas ? [vm.saidas, vm.saidas === 1 ? 'inativo' : 'inativos']
     : ativos || !socios ? [ativos, ativos === 1 ? 'ativo' : 'ativos'] : [socios, socios === 1 ? 'sócio no pró-labore' : 'sócios no pró-labore'];
+  // quem está na lista e não entra na conta dos ativos: sem dizer, "5 ativos" com 7 linhas não fecha
+  const emAdmissao = vm.rhnet.filter(c => c.selo).length;
+  const tambem = vm.mostrarSaidas || !ativos ? '' : [socios > 0 && socios + (socios === 1 ? ' sócio' : ' sócios'), emAdmissao > 0 && emAdmissao + ' em admissão'].filter(Boolean).join(' e ');
   const colunaDoTempo = vm.mostrarSaidas ? 'Saiu em' : 'Registrado há';
   const temSelo = [...vm.funcionarios, ...vm.rhnet].some(x => x.selo);
   const custo = vm.custoDoMes, h = custo?.holerite;
@@ -603,6 +603,7 @@ export function DepartamentoPessoal(props: DaCasca) {
             <>
               <div className="cli-rg-alto">
                 <Valor v={String(quantos)} unidade={unidade} />
+                {tambem && <span className="cli-rg-tambem">{tambem}</span>}
                 {/* o número das férias leva à aba Férias e já abre o pedido de quem tem mais pressa (23/11/2026) */}
                 {vencendo > 0 && !vm.mostrarSaidas && <button type="button" className="cli-rg-vencendo" onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{vencendo} com férias vencendo<Icone nome="chevronRight" width={14} height={14} /></button>}
                 {/* a busca e o filtro só com funcionário pelas guias (só com o sócio do RH NET, não há o que filtrar) */}
@@ -617,14 +618,14 @@ export function DepartamentoPessoal(props: DaCasca) {
                   </label>
                 </div>}
               </div>
-              {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo')}>
+              {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo')} style={{ ['--pessoas' as string]: vm.funcionarios.length + vm.rhnet.length }}>
                 <div className="cli-rg-cabecalho" aria-hidden="true"><span>Pessoa</span><span className="cli-rg-selo">Situação</span><span>{colunaDoTempo}</span><span>Salário</span></div>
                 <ListaDoQuadro>
                   {vm.funcionarios.map(f => <LinhaDaPessoa key={f.id} nome={f.nome} sub={f.cargoOuFuncao} selo={f.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(f.id)}
-                    tempo={{ rotulo: f.pe.rotuloDoTempo, valor: f.pe.tempo }} valor={{ rotulo: f.pe.rotulo, valor: f.pe.salario }} />)}
-                  {/* (25/11/2026) quem está no sistema de folha da SCI (RH NET): a mesma linha, sem o salário */}
-                  {vm.rhnet.map(c => <LinhaDaPessoa key={c.id} nome={c.nome} sub={c.tipo} selo={c.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(c.id)}
-                    tempo={{ rotulo: c.pe.rotulo, valor: c.pe.valor }} valor={{ rotulo: 'Entrada', valor: c.pe.entrada }} />)}
+                    tempo={f.pe.tempo} salario={f.pe.salario} />)}
+                  {/* (25/11/2026) quem está no sistema de folha da SCI (RH NET): a mesma linha, com o traço no salário */}
+                  {vm.rhnet.map(c => <LinhaDaPessoa key={c.id} nome={c.nome} sub={c.sub} selo={c.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(c.id)}
+                    tempo={c.tempo || '—'} salario="—" />)}
                 </ListaDoQuadro>
               </div> : <p className="cli-rg-ninguem">{vm.busca ? <>Ninguém com esse nome. <button type="button" className="cli-link-mini" onClick={() => vm.mudarBusca('')}>Limpar a busca</button></>
                 : vm.mostrarSaidas ? 'Nenhum funcionário inativo.' : 'Nenhum funcionário ativo.'}</p>}

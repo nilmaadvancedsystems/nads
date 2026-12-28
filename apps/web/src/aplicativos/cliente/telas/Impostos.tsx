@@ -1,6 +1,7 @@
 // A parte Impostos do Faturamento e impostos da Área do Cliente (23/11/2026; o dono: "a planilha da defis so que em dados
-// para o cliente"; "impostos entram dentro do faturamento"): o total em guias e, embaixo, os meses que têm guia, com cada
-// imposto (28/12/2026: a tabela de 13 linhas quase vazias era "confusa"; o faturamento e a folha seguem na planilha). O ano e a planilha ficam no alto da tela. Só desenha: useImpostos.ts.
+// para o cliente"; "impostos entram dentro do faturamento"): o total em guias e, embaixo, os meses que têm guia, com o
+// faturamento, cada imposto e a parte que o total deu (28/12/2026: "era pra ser uma medição de impostos em tabela"; a de 13
+// linhas quase vazias era "confusa", por isso só os meses com guia). O ano e a planilha ficam no alto da tela. Só desenha: useImpostos.ts.
 import { LogoExcel } from '@nads/ui';
 import { Escolha } from '../partes/Escolha';
 import { Quadro, Valor } from '../partes/Quadro';
@@ -20,7 +21,7 @@ export const ControlesDosImpostos = ({ vm }: { vm: Impostos }) => (
 
 export function ImpostosDoAno({ vm }: { vm: Impostos }) {
   return (
-    <Quadro titulo={'Impostos em ' + vm.ano} className="inteiro">
+    <Quadro titulo={'Impostos em ' + vm.ano} className="inteiro cli-fat-medicao">
       {!vm.linhas.length ? <Vazio icone="recibo" titulo={'Nenhuma guia de ' + vm.ano + ' ainda'} texto="Quando o escritório emitir as guias do ano, elas aparecem aqui mês a mês." /> : (
         <>
           <Valor v={vm.numeros.impostos} grande />
@@ -38,19 +39,21 @@ export function ImpostosDoAno({ vm }: { vm: Impostos }) {
             ))}
           </ul>
 
-          <div className="cli-fat-larga" role="region" aria-label="Impostos mês a mês" tabIndex={0}>
+          <div className="cli-fat-larga" role="region" aria-label="Impostos mês a mês" tabIndex={0} style={{ ['--meses' as string]: vm.linhas.length }}>
             <table className="cli-fat-tabela cli-fat-impostos">
-              <thead><tr><th>Mês</th>{vm.colunas.map(c => <th key={c} className="num">{c}</th>)}<th className="num">Total</th></tr></thead>
+              <thead><tr><th>Mês</th>{vm.temFaturamento && <th className="num">Faturamento</th>}{vm.colunas.map(c => <th key={c} className="num">{c}</th>)}<th className="num">Total</th>{vm.temFaturamento && <th className="num">Do faturamento</th>}</tr></thead>
               <tbody>
                 {vm.linhas.map(l => (
                   <tr key={l.competencia}>
                     <td>{l.mes}</td>
+                    {vm.temFaturamento && <td className="num fraco">{l.faturamento ?? '–'}</td>}
                     {l.impostos.map((v, i) => <td key={vm.colunas[i]} className="num">{v ?? vazia}</td>)}
                     <td className="num total">{l.total}</td>
+                    {vm.temFaturamento && <td className="num">{l.parte ?? '–'}</td>}
                   </tr>
                 ))}
               </tbody>
-              {vm.linhas.length > 1 && <tfoot><tr><td>Total</td>{vm.totais.impostos.map((v, i) => <td key={vm.colunas[i]} className="num">{v}</td>)}<td className="num">{vm.totais.total}</td></tr></tfoot>}
+              {vm.linhas.length > 1 && <tfoot><tr><td>Total</td>{vm.temFaturamento && <td className="num">{vm.totais.faturamento}</td>}{vm.totais.impostos.map((v, i) => <td key={vm.colunas[i]} className="num">{v}</td>)}<td className="num">{vm.totais.total}</td>{vm.temFaturamento && <td className="num">{vm.totais.parte}</td>}</tr></tfoot>}
             </table>
           </div>
           <p className="cli-q-sub cli-fat-nota">É o valor das guias emitidas pelo escritório, não o que já foi pago.{vm.variasEmpresas ? ' As empresas deste acesso estão somadas.' : ''}</p>

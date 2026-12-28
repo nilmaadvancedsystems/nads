@@ -166,6 +166,10 @@
 .cli-app .cli-fat-larga{margin:16px -10px 0;overflow-x:auto;}
 .cli-app .cli-fat-larga:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px;}
 .cli-app .cli-fat-impostos td{white-space:nowrap;}
+.cli-app .cli-fat-tabela.cli-fat-impostos thead th{padding-block:12px;font-size:15px;}
+.cli-app .cli-fat-tabela.cli-fat-impostos :is(tbody,tfoot) td{height:clamp(46px,calc((100dvh / .9 - 540px) / (var(--meses,11) + 1)),110px);font-size:18px;}
+.cli-app .cli-fat-impostos td.fraco{color:var(--ink-muted);}
+.cli-app .cli-fat-medicao .cli-fat-nota{margin-top:auto;padding-top:14px;}
 .cli-app .cli-fat-impostos :is(.total,tfoot td){font-weight:500;}
 .cli-app .cli-fat-impostos tfoot td{border-top-color:var(--cli-linha);font-variant-numeric:tabular-nums;}
 .cli-app .cli-fat-vazia{color:var(--ink-muted);opacity:.5;}
@@ -207,7 +211,7 @@
    desenhada a 90%, daí a divisão; 72px é a barra do alto */
 @media (min-width:1180px){
   .cli-app .cli-main:has(.cli-fat){padding-bottom:40px;}
-  .cli-app .cli-main:has(.cli-fat-mes){min-height:calc(100dvh / .9 - 72px);}
+  .cli-app .cli-main:has(:is(.cli-fat-mes,.cli-fat-medicao)){min-height:calc(100dvh / .9 - 72px);}
   .cli-app .cli-fat-mes{flex:1;display:grid;}
   .cli-app .cli-fat-mes .cli-fat-grade{grid-template-rows:minmax(auto,1fr) auto;}
 }

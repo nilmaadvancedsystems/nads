@@ -32,8 +32,10 @@ export function useImpostos({ area, hoje }: DaCasca) {
     // só os meses com guia, o mais novo primeiro
     linhas: q.meses.filter(m => m.total > 0).map(m => ({
       competencia: m.competencia, mes: formatos.capital(formatos.rot(m.competencia).toLowerCase().split(' ')[0]), impostos: m.impostos.map(v => reais(v)), total: reais(m.total),
+      faturamento: reais(m.faturamento), parte: porcento(m.porcento),
     })).reverse(),
-    totais: { impostos: q.totais.impostos.map(v => reais(v) ?? '–'), total: reais(q.totais.total) ?? '–' },
+    temFaturamento: comOsDois.length > 0,
+    totais: { faturamento: reais(q.meses.filter(m => m.total > 0).reduce((s, m) => s + (m.faturamento ?? 0), 0)) ?? '–', parte, impostos: q.totais.impostos.map(v => reais(v) ?? '–'), total: reais(q.totais.total) ?? '–' },
     baixar: () => {
       baixarArquivo('impostos-' + ano + '-' + formatos.slug(nome) + '.xlsx', new Blob([ac.planilhaDosImpostos(nome, q)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       toast('Planilha dos impostos de ' + ano + ' baixada.');

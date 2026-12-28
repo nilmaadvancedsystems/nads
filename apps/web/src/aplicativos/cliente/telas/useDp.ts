@@ -237,7 +237,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     // já está pelas guias do FGTS (o mesmo CPF mascarado) não aparece duas vezes
     temRhNet: doRh.length > 0,
     rhnet: mostrarSaidas ? [] : doRh.filter(c => !b || sem(c.nome).includes(b) || c.cpf.includes(busca.trim())).map(c => ({
-      id: c.id, nome: nomeDaPessoa(c.nome), tipo: c.tipo || 'Funcionário', cpf: c.cpf || '—', situacao: c.situacao || 'No sistema de folha',
+      id: c.id, nome: nomeDaPessoa(c.nome), tipo: c.tipo || 'Funcionário', sub: (c.tipo || 'Funcionário') + (!c.naFolha && c.entrada ? ' · entrada em ' + dataBr(c.entrada) : ''), cpf: c.cpf || '—', situacao: c.situacao || 'No sistema de folha',
       // (26/11/2026: "nao tem como abrir o funcionario com click") a ficha: o que a situação quer dizer
       explica: c.naFolha ? 'Está na folha do escritório (sistema de folha da SCI).'
         : c.situacao === 'Recusado' ? 'O departamento pessoal recusou esta admissão. Fale com o escritório para entender o motivo.'
@@ -251,8 +251,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
       selo: c.naFolha ? null : c.situacao === 'Recusado' ? { rotulo: 'Recusada', tom: 'ruim' } : c.situacao === 'Indo para a folha' ? { rotulo: 'Liberada', tom: 'neutro' } : { rotulo: 'Em admissão', tom: 'atencao' },
       pe: {
         entrada: c.entrada ? dataBr(c.entrada) : '—',
-        rotulo: c.naFolha ? 'Registrado há' : 'CPF',
-        valor: c.naFolha ? (c.entrada ? tempoDeEmpresa(c.entrada, hoje).replace(/^há /, '') : '—') : c.cpf || '—',
       },
     })),
     // devolve a Promise: a ficha guarda o próprio "Abrindo…"
@@ -275,12 +273,11 @@ export function useDp({ token, area, hoje }: DaCasca) {
       linha: !f.ativo ? 'Saiu em ' + mesBr(f.ultimo) : f.cargo || (f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') + ' na empresa' : ''),
       // embaixo do nome só o cargo; o tempo na empresa (ou quando saiu) e o salário vão nas colunas da tabela
       cargoOuFuncao: f.cargo || 'Funcionário',
-      // o que veio só do cadastro do DP não traz salário: no lugar, a admissão
-      pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { rotulo: 'Admissão', salario: f.admissao ? dataBr(f.admissao) : '—' } : { rotulo: 'Salário', salario: f.salarioBase ?? f.remuneracao }),
-        rotuloDoTempo: f.ativo ? 'Registrado há' : 'Saiu em',
+      // o que veio só do cadastro do DP não traz salário: vai o traço (a admissão fica na ficha)
+      pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { salario: '—' } : { salario: f.salarioBase ?? f.remuneracao }),
         tempo: !f.ativo ? mesBr(f.ultimo) : f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '—' },
       selo: f.ativo && f.afastadoDe ? { rotulo: 'Afastado', tom: 'neutro' }
-        : f.ativo ? (() => { const x = feriasDe.get(f.id); return x && (x.situacao === 'vencida' || x.situacao === 'vence-logo') ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao] } : null; })() : null,
+        : f.ativo ? (() => { const x = feriasDe.get(f.id); return x && (x.situacao === 'vencida' || x.situacao === 'vence-logo') ? { rotulo: x.situacao === 'vencida' ? 'Férias vencidas' : 'Férias vencendo', tom: TOM_DAS_FERIAS[x.situacao] } : null; })() : null,
       /** os documentos dele, o mais novo primeiro (a ficha) */
       docs: docsDe(f.id).sort((x, y) => y.competencia.localeCompare(x.competencia)).map(d => linhaDoDoc(d, true)),
     })),
