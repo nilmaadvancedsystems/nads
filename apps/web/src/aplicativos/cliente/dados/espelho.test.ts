@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error: o robô é CommonJS sem tipos (robo/ fica fora do app)
 import roboImportado from '../../../../../../robo/area-cliente-regras.js';
 import { lerFaturamento,
-  base64DosBytes, comPendentes, documentoFormatado, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerCertidao, lerCertificado, lerDocumentoDoEscritorio, lerEntregas, lerFicha, lerParcelamentos, lerPendencias, lerTickets, lerChamado, lerGuia, lerRecibo, lerResumo,
+  base64DosBytes, comPendentes, documentoFormatado, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerCertidao, lerCertificado, lerDocumentoDoEscritorio, setorPeloNome, lerEntregas, lerFicha, lerParcelamentos, lerPendencias, lerTickets, lerChamado, lerGuia, lerRecibo, lerResumo,
   nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou, lerExtratoDoMes,
 } from './espelho';
 
@@ -307,6 +307,11 @@ describe('os documentos do escritório', () => {
     // o que foi ao cliente por e-mail ou WhatsApp (28/12/2026)
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado' })?.nome).toBe('Contrato social.pdf');
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', antigo: true })).toMatchObject({ novo: false });
+    // o setor pelo nome, quando o robô não soube (28/12/2026)
+    expect(['DAS 11-2026.pdf', 'DAE ICMS ANTEC. 12-2025.pdf', 'PGDASD-EXTRATO-0720.pdf', 'Checklist mensal de documentos.pdf', 'Carta de balanço 2026 - X.pdf', 'FGTS 11-2026.pdf', 'NFS-e 207 - honorários.pdf', 'Das notas de maio.pdf'].map(setorPeloNome))
+      .toEqual(['fiscal', 'fiscal', 'fiscal', 'fiscal', 'fiscal', 'dp', null, null]);
+    expect(lerDocumentoDoEscritorio('env-58-d', { ...bom, tipo: 'enviado', area: 'contabil', nome: 'DAS 11-2026.pdf' })?.area).toBe('fiscal');
+    expect(lerDocumentoDoEscritorio('esc-58-d', { ...bom, tipo: 'escritorio', area: 'contabil', nome: 'DAS 11-2026.pdf' })?.area).toBe('contabil');
     // a guia antiga (28/12/2026): soma no mês a mês e nunca vai para "a pagar"
     const antiga = lerDocumentoDoEscritorio('env-58-abc', { ...bom, tipo: 'enviado', antigo: true, area: 'contabil', imposto: { tipo: 'DAS', competencia: '2026-10', valor: 75 } })!;
     expect(antiga).toMatchObject({ area: 'fiscal', imposto: { codigo: 58, tipo: 'DAS', valor: 75 } });

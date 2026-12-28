@@ -209,6 +209,17 @@ export function lerTickets(x: unknown): mandei.TicketNaArea[] {
     .map(t => ({ codigo: t.codigo as string, numero: texto(t.numero).slice(0, 20), assunto: (t.assunto as string).slice(0, 200), validoAte: texto(t.validoAte).slice(0, 40), total: t.total as number, faltam: t.faltam as number, refazer: t.refazer as number }));
 }
 
+/**
+ * O setor do documento pelo nome (28/12/2026). O escritório manda quase tudo de uma caixa de e-mail só, e o robô grava
+ * "contabil" quando não sabe o setor: a guia, o extrato do Simples e as cartas do Fiscal saíam como Contábil. null = o nome não diz.
+ */
+export function setorPeloNome(nome: string): 'fiscal' | 'dp' | null {
+  const n = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/^(das|dae|dam|darf)[ _-]+(\d|icms|iss|inss|irrf|irpj|csll|pis|cofins)|^(pgdas|defis)|^checklist mensal de documentos|^carta de balanco/.test(n)) return 'fiscal';
+  if (/^(fgts|gfd|holerites?|contracheques?|folha de pagamento|recibo de ferias|aviso de ferias)\b/.test(n)) return 'dp';
+  return null;
+}
+
 /** O imposto que o robô leu na guia antiga (28/12/2026, robo/impostos-antigos.js); o código da empresa vem no id do documento. */
 function lerImpostoAntigo(id: string, d: Record<string, unknown>): ac.ImpostoAntigo | null {
   const i = objeto(d.imposto);
@@ -229,9 +240,8 @@ export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: Reado
   const partes = typeof d.partes === 'number' && Number.isInteger(d.partes) && d.partes >= 0 ? d.partes : -1;
   if (!nome || !['fiscal', 'dp', 'contabil', 'societario'].includes(area) || partes < 0) return null;
   const imposto = lerImpostoAntigo(id, d);
-  // a guia e o extrato do Simples são do Fiscal, seja qual for a caixa de e-mail de onde saíram
-  const doFiscal = !!imposto || (d.tipo === 'enviado' && /^pgdas/i.test(nome));
-  return { id, nome: nome.slice(0, 200), descricao: '', area: doFiscal ? 'fiscal' : area as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes, ...(imposto ? { imposto } : {}) };
+  const setor = imposto ? 'fiscal' : d.tipo === 'enviado' && area === 'contabil' ? setorPeloNome(nome) ?? area : area;
+  return { id, nome: nome.slice(0, 200), descricao: '', area: setor as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes, ...(imposto ? { imposto } : {}) };
 }
 
 /** resumo/ficha (plano do Acessórias, 18/11/2026, ficha dados-cadastrais; frase do dono: "Sim, comece assim"): a ficha cadastral, conferida campo a campo; sem razão social ou CNPJ, null. */
