@@ -63,7 +63,7 @@ export function BaixarDoSieg() {
           <>
             {vm.modo === 'periodo'
               ? <MesesDoPeriodo key={codigo} vm={vm} />
-              : <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />}
+              : <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} documento={vm.empresa.documento} />}
             {vm.modo === 'periodo' && vm.problema ? null : vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
               <>
                 {vm.painel && <Numeros vm={vm} />}
@@ -93,7 +93,7 @@ const mesDaNota = (d: string) => (t.sieg.dataIsoDoSieg(d) || '').slice(0, 7);
  * datas escolhidas; enquanto isso, o andamento de cada mês.
  */
 function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
-  const b = useBaixarPeriodo(String(vm.empresa!.codigo), vm.mesesDoPeriodo.map(m => m.mes), vm.inicio, vm.fim);
+  const b = useBaixarPeriodo(String(vm.empresa!.codigo), vm.mesesDoPeriodo.map(m => m.mes), vm.inicio, vm.fim, vm.empresa!.documento);
   return (
     <section className="sieg-painel">
       <header className="sieg-topo">
@@ -108,6 +108,7 @@ function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
         ))}
       </div>
       <div className="sieg-acoes">
+        {b.doZip.podeEscolher && <Segmentado valor={b.doZip.notas} onMudar={b.doZip.escolher} opcoes={b.doZip.opcoes} />}
         <Segmentado valor={b.formato} onMudar={b.escolherFormato} opcoes={b.formatos} />
         <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || !vm.roboLigado}
           title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void b.pedir(); }}>

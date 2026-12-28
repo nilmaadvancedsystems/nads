@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipNoFormato } from './siegZip';
+import { nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipNoFormato, zipSoTomados } from './siegZip';
 
 // um .zip "guardado" (sem compressão), como o robô monta (robo/sieg-xmls.js zipDe), para conferir o que sai
 function crc32(b: Uint8Array) {
@@ -108,5 +108,42 @@ describe('chave com letras no .zip do período', () => {
       ['fora-nfe.xml', '<NFe><infNFe Id="NFe' + '1'.repeat(44) + '"><ide><dhEmi>2026-01-10T10:00:00-03:00</dhEmi></ide></infNFe></NFe>'], ['PDF/' + '1'.repeat(44) + ' - X.pdf', 'q']]);
     const r = abrir((await zipDoPeriodo([z], '2026-12-01', '2026-12-31', 'ambos')).bytes);
     expect(r.map(x => x[0])).toEqual(['nota-nfe.xml', 'PDF/' + chave + ' - X.pdf']);
+  });
+});
+
+describe('o .zip só com os tomados', () => {
+  const EU = '11222333000181', OUTRO = '12345678000195';
+  const ch = (doc: string, modelo: string, n: string) => '312612' + doc + modelo + '001' + n.padStart(9, '0') + '1' + '12345678' + '0';
+  const cte = (chave: string, emit: string, toma: string, resto = '') => `<cteProc><CTe><infCte Id="CTe${chave}"><ide>${toma}</ide><emit><CNPJ>${emit}</CNPJ></emit>${resto}</infCte></CTe></cteProc>`;
+  const nfse = (prest: string, toma: string) => `<NFSe><infNFSe><emit><CNPJ>${prest}</CNPJ></emit><DPS><prest><CNPJ>${prest}</CNPJ></prest>${toma && `<toma><CNPJ>${toma}</CNPJ></toma>`}</DPS></infNFSe></NFSe>`;
+  const c1 = ch(OUTRO, '57', '1'), c2 = ch(OUTRO, '57', '2'), c3 = ch(EU, '57', '3'), c4 = ch(OUTRO, '57', '4'), n1 = ch(OUTRO, '55', '5');
+  const mes = zip([
+    [c1 + '-cte.xml', cte(c1, OUTRO, '<toma3><toma>3</toma></toma3>', `<dest><CNPJ>${EU}</CNPJ></dest>`)],
+    [c1 + '-evento-110111-1.xml', '<evento/>'],
+    [c2 + '-cte.xml', cte(c2, OUTRO, '<toma3><toma>0</toma></toma3>', `<rem><CNPJ>${OUTRO}</CNPJ></rem><dest><CNPJ>${EU}</CNPJ></dest>`)],
+    [c2 + '-evento-110111-1.xml', '<evento/>'],
+    [c3 + '-cte.xml', cte(c3, EU, `<toma4><toma>4</toma><CNPJ>${OUTRO}</CNPJ></toma4>`)],
+    [c4 + '-evento-110111-1.xml', '<evento/>'],
+    [n1 + '-nfe.xml', `<NFe><infNFe Id="NFe${n1}"><dest><CNPJ>${EU}</CNPJ></dest></infNFe></NFe>`],
+    [n1 + '-evento-110111-1.xml', '<evento/>'],
+    ['PDF/' + n1 + ' - X.pdf', 'pn'],
+    ['nfse-' + OUTRO + '-7.xml', nfse(OUTRO, EU)], ['PDF/nfse-' + OUTRO + '-7.pdf', 'pt'],
+    ['nfse-' + EU + '-8.xml', nfse(EU, OUTRO)], ['PDF/nfse-' + EU + '-8.pdf', 'pp'],
+    ['nfse-' + OUTRO + '-9.xml', nfse(OUTRO, '')],
+    ['nfse-' + OUTRO + '-10.xml', `<CompNfse><Nfse><InfNfse><PrestadorServico><IdentificacaoPrestador><Cnpj>${OUTRO}</Cnpj></IdentificacaoPrestador></PrestadorServico><TomadorServico><IdentificacaoTomador><CpfCnpj><Cnpj>${EU}</Cnpj></CpfCnpj></IdentificacaoTomador></TomadorServico></InfNfse></Nfse></CompNfse>`],
+  ]);
+  it('ficam a NFS-e e o CT-e tomados, com o PDF e o evento de cada um', async () => {
+    const r = abrir(await zipSoTomados(mes, EU));
+    expect(r.every(x => x[2])).toBe(true);
+    expect(r.map(x => x[0])).toEqual([c1 + '-cte.xml', c1 + '-evento-110111-1.xml', c4 + '-evento-110111-1.xml',
+      'nfse-' + OUTRO + '-7.xml', 'PDF/nfse-' + OUTRO + '-7.pdf', 'nfse-' + OUTRO + '-9.xml', 'nfse-' + OUTRO + '-10.xml']);
+  });
+  it('o formato em cima dos tomados e o nome do arquivo', async () => {
+    expect(abrir(zipNoFormato(await zipSoTomados(mes, EU), 'pdf').bytes).map(x => x[0])).toEqual(['nfse-' + OUTRO + '-7.pdf']);
+    expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'xml', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados (XMLs).zip');
+    expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'ambos', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados.zip');
+  });
+  it('o mês sem nada tomado dá um .zip vazio, sem erro', async () => {
+    expect(zipNoFormato(await zipSoTomados(zip([[n1 + '-nfe.xml', '<infNFe Id="NFe' + n1 + '"/>']]), EU), 'ambos').arquivos).toBe(0);
   });
 });

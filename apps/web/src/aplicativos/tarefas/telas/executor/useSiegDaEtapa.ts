@@ -7,7 +7,8 @@ import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PedidoSieg } from '../../dados/sieg';
-import { FORMATOS_DO_SIEG, nomeDoZip, rotuloDoBotao, zipNoFormato, type FormatoDoSieg } from '../../dados/siegZip';
+import { useNovidade } from '../../../../comum/novidades';
+import { FORMATOS_DO_SIEG, nomeDoZip, NOTAS_DO_ZIP, rotuloDoBotao, zipNoFormato, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../dados/siegZip';
 import { useSieg } from '../../dados/repo';
 
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -19,6 +20,20 @@ type Janela = 'contagem' | 'xmls';
 export const CHAVE_FORMATO = 'nads-sieg-formato';
 export function formatoGuardado(): FormatoDoSieg {
   try { const v = localStorage.getItem(CHAVE_FORMATO); return v === 'xml' || v === 'pdf' || v === 'ambos' ? v : 'ambos'; } catch { return 'ambos'; }
+}
+
+/**
+ * Quais notas vão no .zip (28/12/2026), lembrado neste navegador. Só com o documento da empresa (o Fiscal › SIEG passa; a rotina
+ * não): sem ele não dá para saber o que é tomado, e vem tudo.
+ */
+export function useNotasDoZip(documento: string) {
+  const [escolha, setEscolha] = useState<NotasDoZip>(() => { try { return localStorage.getItem('nads-sieg-notas') === 'tomados' ? 'tomados' : 'tudo'; } catch { return 'tudo'; } });
+  const podeEscolher = useNovidade('sieg-so-tomados') && !!documento;
+  return {
+    podeEscolher, opcoes: NOTAS_DO_ZIP,
+    notas: podeEscolher ? escolha : 'tudo' as NotasDoZip,
+    escolher(n: NotasDoZip) { setEscolha(n); try { localStorage.setItem('nads-sieg-notas', n); } catch { /* sem storage: vale só agora */ } },
+  };
 }
 
 /** Os passos de cada pedido; o passo da vez sai do status e do andamento que o robô grava. */
@@ -41,7 +56,7 @@ function passosDe(tipo: Janela, p: PedidoSieg | null, formato: FormatoDoSieg = '
   return { passos, atual, pct };
 }
 
-export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, competencia: string) {
+export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, competencia: string, documento = '') {
   const repo = useSieg();
   const { toast } = useRetorno();
   const robo = repo.robo();
@@ -125,6 +140,7 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
   const zipBaixado = useRef('');
   const [baixandoZip, setBaixandoZip] = useState(false);
   const [formato, setFormato] = useState<FormatoDoSieg>(formatoGuardado);
+  const doZip = useNotasDoZip(documento);
   function escolherFormato(f: FormatoDoSieg) {
     setFormato(f);
     try { localStorage.setItem(CHAVE_FORMATO, f); } catch { /* sem storage: vale só agora */ }
@@ -135,9 +151,11 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     if (!z || baixandoZip) return;
     setBaixandoZip(true);
     try {
-      const r = zipNoFormato(await repo.baixarZip(z), formato);
-      if (!r.arquivos) toast(formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e e da NFS-e nacional (o CT-e fica só no XML). Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
-      else baixarBytes(r.bytes, nomeDoZip(z.nome, formato), 'application/zip');
+      const veio = await repo.baixarZip(z);
+      const soTomados = doZip.notas === 'tomados';
+      const r = zipNoFormato(soTomados ? await zipSoTomados(veio, documento) : veio, formato);
+      if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço tomado neste mês (o CT-e fica só no XML).' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e e da NFS-e nacional (o CT-e fica só no XML). Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
+      else baixarBytes(r.bytes, nomeDoZip(z.nome, formato, doZip.notas), 'application/zip');
     }
     catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }
     finally { setBaixandoZip(false); }
@@ -197,14 +215,16 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     andamento,
     fecharAndamento: () => setJanela(null),
     /** o .zip do último "Baixar XMLs" (enquanto o robô guarda) */
-    // o tamanho é o do .zip inteiro: só vale com os dois formatos
-    zip: pedidoXmls?.zip ? { nome: pedidoXmls.zip.nome, tamanho: formato === 'ambos' ? (pedidoXmls.zip.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '' } : null,
+    // o tamanho é o do .zip inteiro: só vale com os dois formatos e todas as notas
+    zip: pedidoXmls?.zip ? { nome: pedidoXmls.zip.nome, tamanho: formato === 'ambos' && doZip.notas === 'tudo' ? (pedidoXmls.zip.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '' } : null,
     baixandoZip,
     baixarZip,
     /** o formato do .zip: XML, PDF ou os dois (o texto do botão acompanha) */
     formato,
     formatos: FORMATOS_DO_SIEG,
     escolherFormato,
+    /** todas as notas ou só os tomados */
+    doZip,
     rotuloDoBotao: rotuloDoBotao(formato),
     contar: () => pedir('contagem'),
     baixarXmls: () => pedir('xmls'),

@@ -6,10 +6,10 @@ import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useSieg } from '../../../dados/repo';
 import type { PedidoSieg } from '../../../dados/sieg';
-import { FORMATOS_DO_SIEG, nomeDoZip, rotuloDoBotao, zipDoPeriodo, type FormatoDoSieg } from '../../../dados/siegZip';
-import { CHAVE_FORMATO, formatoGuardado } from '../../executor/useSiegDaEtapa';
+import { FORMATOS_DO_SIEG, nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../../dados/siegZip';
+import { CHAVE_FORMATO, formatoGuardado, useNotasDoZip } from '../../executor/useSiegDaEtapa';
 
-interface Pedido { inicio: string; fim: string; formato: FormatoDoSieg; em: string; meses: { mes: string; id: string }[] }
+interface Pedido { inicio: string; fim: string; formato: FormatoDoSieg; notas?: NotasDoZip; em: string; meses: { mes: string; id: string }[] }
 
 // o pedido em andamento fica nesta aba do navegador: recarregar a página não perde o download (por 1 hora)
 const chaveDo = (codigo: string) => 'nads-sieg-periodo-' + codigo;
@@ -33,13 +33,14 @@ function situacaoDoMes(p: PedidoSieg | null): { estado: 'pronto' | 'vazio' | 'er
   return { estado: 'vindo', pct: p?.pct || 0, texto: !p || p.status === 'pendente' ? 'na fila do robô' : p.andamento || 'baixando' };
 }
 
-export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string, fim: string) {
+export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string, fim: string, documento: string) {
   const repo = useSieg();
   const { toast } = useRetorno();
   const [pedido, setPedido] = useState<Pedido | null>(() => pedidoGuardado(codigo));
   const [pedindo, setPedindo] = useState(false);
   const [juntando, setJuntando] = useState(false);
   const [formato, setFormato] = useState<FormatoDoSieg>(formatoGuardado);
+  const doZip = useNotasDoZip(documento);
   const baixado = useRef('');
 
   const linhas = (pedido?.meses || []).map(m => {
@@ -54,22 +55,25 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
 
   async function baixarZip() {
     if (!pedido || juntando) return;
+    const soTomados = pedido.notas === 'tomados';
+    if (soTomados && !documento) { toast('Ainda não sei o CNPJ ou CPF desta empresa para separar os tomados. Tente de novo.'); return; }
     if (!comZip.length) { toast('O SIEG não tem notas de ' + pedido.inicio + ' a ' + pedido.fim + '.'); return; }
     setJuntando(true);
     try {
-      const zips = await Promise.all(comZip.map(l => repo.baixarZip(l.pedido!.zip!)));
+      const zips = await Promise.all(comZip.map(async l => { const z = await repo.baixarZip(l.pedido!.zip!); return soTomados ? zipSoTomados(z, documento) : z; }));
       const r = await zipDoPeriodo(zips, t.sieg.dataIsoDoSieg(pedido.inicio)!, t.sieg.dataIsoDoSieg(pedido.fim)!, pedido.formato);
-      if (!r.arquivos) { toast(pedido.formato === 'pdf' ? 'Nenhum PDF de ' + pedido.inicio + ' a ' + pedido.fim + '.' : 'Nenhuma nota de ' + pedido.inicio + ' a ' + pedido.fim + '.'); return; }
+      if (!r.arquivos) { toast(soTomados ? 'Nenhum ' + (pedido.formato === 'pdf' ? 'PDF de serviço' : 'serviço nem CT-e') + ' tomado de ' + pedido.inicio + ' a ' + pedido.fim + '.' : pedido.formato === 'pdf' ? 'Nenhum PDF de ' + pedido.inicio + ' a ' + pedido.fim + '.' : 'Nenhuma nota de ' + pedido.inicio + ' a ' + pedido.fim + '.'); return; }
       const datas = pedido.inicio.replaceAll('/', '-') + ' a ' + pedido.fim.replaceAll('/', '-');
       const nome = comZip[0].pedido!.zip!.nome.replace(/^SIEG \d{4}-\d{2}/, 'SIEG ' + datas);
-      baixarBytes(r.bytes, nomeDoZip(nome, pedido.formato), 'application/zip');
+      baixarBytes(r.bytes, nomeDoZip(nome, pedido.formato, soTomados ? 'tomados' : 'tudo'), 'application/zip');
       toast('Baixado: ' + r.arquivos + (r.arquivos === 1 ? ' arquivo' : ' arquivos') + ' de ' + pedido.inicio + ' a ' + pedido.fim + '.');
     } catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }
     finally { setJuntando(false); }
   }
 
   // tudo pronto e sem erro: baixa sozinho, uma vez por pedido (com erro, a pessoa decide)
-  const daVez = pedido && terminou && !comErro ? pedido.em : '';
+  // só os tomados: espera o documento da empresa chegar (a página recarregada no meio)
+  const daVez = pedido && terminou && !comErro && (pedido.notas !== 'tomados' || documento) ? pedido.em : '';
   useEffect(() => {
     if (!daVez || baixado.current === daVez) return;
     baixado.current = daVez;
@@ -81,6 +85,8 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
   return {
     formato, formatos: FORMATOS_DO_SIEG, rotuloDoBotao: rotuloDoBotao(formato),
     escolherFormato(f: FormatoDoSieg) { setFormato(f); try { localStorage.setItem(CHAVE_FORMATO, f); } catch { /* sem storage: vale só agora */ } },
+    /** todas as notas ou só os tomados */
+    doZip,
     trabalhando: pedindo || juntando || (linhas.length > 0 && !terminou),
     linhas,
     pct: linhas.length ? Math.round(linhas.reduce((s, l) => s + l.pct, 0) / linhas.length) : 0,
@@ -95,7 +101,7 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
       const feitos: Pedido['meses'] = [];
       try {
         for (const mes of meses) feitos.push({ mes, id: await repo.pedirXmls(codigo, mes) });
-        const novo = { inicio, fim, formato, em, meses: feitos };
+        const novo = { inicio, fim, formato, notas: doZip.notas, em, meses: feitos };
         guardarPedido(codigo, novo);
         setPedido(novo);
       } catch (err) { toast('Não consegui pedir ao SIEG: ' + (err instanceof Error ? err.message : String(err))); }

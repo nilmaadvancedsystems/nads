@@ -11,7 +11,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useNovidade } from '../../../../../comum/novidades';
 import { competenciasDaTela } from '../../../casca/navegacao';
-import { useRepo, useSieg } from '../../../dados/repo';
+import { useGmailDoEntregas, useRepo, useSieg } from '../../../dados/repo';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 
 /** 'ibscbs': a conferência do IBS/CBS pela calculadora da Receita (21/11/2026) */
@@ -26,6 +26,7 @@ const NA_TABELA = 50;
 export function useBaixarDoSieg() {
   const repo = useRepo();
   const sieg = useSieg();
+  const gmail = useGmailDoEntregas();
   const [params] = useSearchParams();
   const [codigo, setCodigo] = useState<number | null>(() => Number(params.get('empresa')) || null);
   const [busca, setBusca] = useState('');
@@ -47,6 +48,8 @@ export function useBaixarDoSieg() {
 
   const empresas = useEmpresasPermitidas().filtrar(repo.listarEmpresas()).filter(e => e.codigo != null);
   const empresa = codigo != null ? empresas.find(e => e.codigo === codigo) || null : null;
+  // o CNPJ ou CPF do cadastro do Entregas, o mesmo que o robô usa (a escolha Só tomados; 28/12/2026); nos exemplos, um inventado
+  const documento = empresa ? gmail.documentos().get(empresa.codigo as number) || (sieg.exemplos ? '11222333000181' : '') : '';
   const q = busca.trim();
   const achadas = q ? emp.buscarEmpresas(empresas, q).slice(0, 8) : [];
   const escolher = (e: { codigo: number | string | null }) => { setCodigo(Number(e.codigo)); setBusca(''); setBuscaDaNota(''); };
@@ -72,7 +75,7 @@ export function useBaixarDoSieg() {
   return {
     exemplos: sieg.exemplos,
     // a empresa e o mês
-    empresa: empresa ? { codigo: empresa.codigo as number, nome: empresa.nome } : null,
+    empresa: empresa ? { codigo: empresa.codigo as number, nome: empresa.nome, documento } : null,
     busca, setBusca: (v: string) => { setBusca(v); setAtivo(0); }, achadas, ativo, setAtivo,
     /** todas as que a pessoa pode abrir (a ListaDasEmpresas) */
     paraEscolher: empresas,
