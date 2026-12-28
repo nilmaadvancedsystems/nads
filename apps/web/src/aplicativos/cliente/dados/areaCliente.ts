@@ -118,7 +118,7 @@ export interface EstadoDaArea {
    * Todas as guias de imposto que o escritório emitiu, a pagar e pagas (24/11/2026: "o darf tem que aparecer aqui
    * tambem"): a tabela de Impostos conta o emitido, não o que falta pagar (a guia paga pelo extrato saía da conta).
    */
-  emitidas: ac.GuiaDoCliente[];
+  emitidas: ac.GuiaDoQuadro[];
   /**
    * Os boletos dos honorários do escritório já enviados por e-mail (24/11/2026, ficha 50; tipo HON): fora das guias de
    * imposto (não entram em total, vencida, sino nem Pagas); a tela mostra num quadro próprio, sem situação.

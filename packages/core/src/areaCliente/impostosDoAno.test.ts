@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { impostosDoAno, planilhaDosImpostos, quadroDosImpostos } from './impostosDoAno';
+import { guiasDoQuadro, impostosDoAno, planilhaDosImpostos, quadroDosImpostos } from './impostosDoAno';
 
 const g = (tipo: string, competencia: string, valor: number, tributo?: string) => ({ tipo: tipo as 'DAS', competencia, valor, ...(tributo ? { tributo } : {}) });
 const guias = [g('DAS', '2026-10', 1000), g('DAS', '2026-11', 500.5), g('DARF', '2026-10', 200, 'IRRF'), g('FGTS', '2026-10', 300), g('DAS', '2025-12', 999)];
@@ -24,6 +24,16 @@ describe('os impostos do ano (2A.15)', () => {
     expect(q.meses[10].faturamento).toBeNull();
     expect([q.totais.faturamento, q.totais.folha, q.totais.total]).toEqual([15000, 4000, 2000.5]);
     expect(q.temDado).toBe(true);
+  });
+  it('as guias antigas e o DAS do PGDAS-D entram, sem contar a mesma guia duas vezes', () => {
+    const a = (tipo: 'DAS' | 'DAE' | 'DARF', competencia: string, valor: number, enviadoEm = '2026-01-01', tributo?: string) => ({ codigo: 309, tipo, competencia, valor, enviadoEm, ...(tributo ? { tributo } : {}) });
+    const r = guiasDoQuadro([{ ...g('DAS', '2026-11', 100), id: 'das-2026-11-309' }],
+      [a('DAS', '2026-11', 90), a('DAS', '2026-10', 75, '2026-11-19'), a('DAS', '2026-10', 70, '2026-11-16'), a('DAE', '2026-04', 30), a('DAE', '2026-04', 20), a('DAE', '2026-04', 20, '2026-02-02'), a('DARF', '2026-04', 5, '2026-05-01', 'INSS')],
+      [{ codigo: 309, meses: [{ competencia: '2026-11', das: 100 }, { competencia: '2026-10', das: 75 }, { competencia: '2026-09', das: 60 }, { competencia: '2026-08' }] }, { codigo: 292, meses: [{ competencia: '2026-10', das: 11 }] }]);
+    const somado = (nome: string) => impostosDoAno(r, 2026).find(x => x.imposto === nome)?.meses;
+    expect(somado('DAS')?.slice(7)).toEqual([0, 60, 86, 100, 0]);
+    expect(somado('DAE')?.[3]).toBe(50);
+    expect(somado('DARF INSS')?.[3]).toBe(5);
   });
   it('mais de 6 impostos: o resto em "Outras guias"', () => {
     const muitas = ['DAS', 'DAE', 'DAM', 'FGTS', 'GPS', 'ISS', 'TAXA', 'ALVARA'].map((t, i) => g(t, '2026-03', 100 - i));

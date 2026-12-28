@@ -27,6 +27,8 @@ export interface MesDoFaturamento {
    * baixa: quando vem, o total do mês é ela (o número que a Receita tem); as notas (nfe, nfce, séries) continuam do SIEG
    */
   receita?: { valor: number; rbt12: number | null; consultadoEm: string };
+  /** o DAS do mês pelo PGDAS-D (28/12/2026), para o mês a mês dos impostos quando a guia não está na Área */
+  das?: number;
   /** contra o mês anterior com dado, em % */
   variacao: number | null;
   /** as notas canceladas no mês (12/11/2026, o detalhamento) */
@@ -134,7 +136,8 @@ function comAReceita(meses: readonly MesDoFaturamento[], pg: PgdasDaEmpresa, soR
     const total = r ? r.receita : soReceita ? null : m.total;
     const variacao = total != null && anterior != null && anterior > 0 ? Math.round(((total - anterior) / anterior) * 1000) / 10 : null;
     if (total != null) anterior = total;
-    return { ...m, total, variacao, ...(r ? { receita: { valor: r.receita, rbt12: r.rbt12, consultadoEm: r.consultadoEm } } : {}) };
+    const das = r?.das?.valor ?? r?.das?.pagamento?.valor ?? 0;
+    return { ...m, total, variacao, ...(r ? { receita: { valor: r.receita, rbt12: r.rbt12, consultadoEm: r.consultadoEm } } : {}), ...(das > 0 ? { das } : {}) };
   });
 }
 
