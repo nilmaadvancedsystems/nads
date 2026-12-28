@@ -52,8 +52,10 @@ export function naDataDoRazao(e: EmpresaExtrator, banco: string, primeiro: strin
       noExtrato.set(l.data + '|' + l.valor, quantos(noExtrato, l.data, l.valor) - 1);
       noExtrato.set(outra + '|' + l.valor, quantos(noExtrato, outra, l.valor) + 1);
       mudou = true;
-      const { movimento, balancete: _balancete, ...resto } = l;
-      return { ...resto, data: outra, ...(movimento ? { balancete: l.data } : { movimento: l.data }) };
+      const novo: Lancamento = { ...l, data: outra };
+      delete novo.movimento;
+      delete novo.balancete;
+      return { ...novo, ...(l.movimento ? { balancete: l.data } : { movimento: l.data }) };
     });
     novos.set(a.id, lancamentos);
   }

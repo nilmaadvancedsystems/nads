@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ArquivoImportado, EmpresaExtrator, ItemDeTexto, Lancamento } from '../tipos';
-import { lancamentosDoPdf } from './extrato';
+import type { ArquivoImportado, EmpresaExtrator, Lancamento } from '../tipos';
+import { lancamentosDoPdf, type ItemDeTexto } from './extrato';
 import { conferenciaDoBanco } from './situacaoDoBanco';
 import { correcoesDoRazao } from './correcoes';
 import { naDataDoRazao } from './dataDoRazao';
