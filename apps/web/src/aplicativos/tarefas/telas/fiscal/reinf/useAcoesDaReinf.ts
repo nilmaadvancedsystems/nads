@@ -33,7 +33,7 @@ export function useAcoesDaReinf(competencia: string) {
   const reinf = useReinfDoFiscal();
   const { estados, carregada, falhou } = reinf.andamento();
   const op = useOperador().operador as Operador;
-  const { aviso, confirmar } = useRetorno();
+  const { aviso, modal } = useRetorno();
   useLevarDoNavegador();
   // a REINF do DP do mesmo mês (a aba REINF do Painel do DP lê a etapa dp-reinf da execução do DP)
   const dp = useExecucoes(competencia, 'dp');
@@ -93,7 +93,10 @@ export function useAcoesDaReinf(competencia: string) {
     async desfazer(codigo: number) {
       // mês antigo: os mais novos também voltam a pendente, então pergunta antes (28/12/2026)
       const depois = mesesDepois(competencia, estados[codigo]?.transmitidoAte || '');
-      if (depois.length && !await confirmar('Desfazer ' + mmaaaa(competencia) + '?', 'Os meses seguintes também voltam a ficar pendentes: ' + depois.map(mmaaaa).join(', ') + '.', 'Desfazer')) return;
+      if (depois.length && !(await modal<boolean>({
+        icone: 'alert', titulo: 'Desfazer ' + mmaaaa(competencia) + '?', texto: 'Os meses seguintes também voltam a ficar pendentes: ' + depois.map(mmaaaa).join(', ') + '.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desfazer', valor: true, variante: 'btn-danger' }],
+      }))) return;
       if (await mudar(codigo, e => t.desfazerReinf(e, competencia))) marcarNoDp(codigo, true);
     },
     /** liga ou desliga a retificada conforme a tela mostrava: se um colega já fez o mesmo, nada muda */
