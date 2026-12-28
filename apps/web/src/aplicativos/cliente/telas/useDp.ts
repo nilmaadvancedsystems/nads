@@ -127,7 +127,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
 
   // as férias de cada ativo pelo tempo no registro, descontando os recibos de férias dele (os meses distintos)
   const recibosDeFerias = (id: string) => area.documentosDp.filter(d => d.categoria === 'ferias' && d.funcionario === id).map(d => d.competencia);
-  const ativos = funcionarios.filter(f => f.ativo && f.desde);
+  // quem veio só do cadastro do DP (28/12/2026) não tem os recibos aqui: estimar diria "venceu" para quem já tirou as férias
+  const ativos = funcionarios.filter(f => f.ativo && f.desde && (f.fonte !== 'dp' || !!f.periodosDeFerias?.length));
   // as férias de cada um (13/11/2026: a folha de verdade): pela previsão de férias do DP quando veio; senão, a estimativa
   // pelas guias, que o holerite corrige quando marca "Férias Vencidas"
   const feriasDe = new Map(ativos.map(f => {
@@ -243,7 +244,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     abrirRecibo,
     funcionarios: visiveis.map(f => ({
       recibos: recibosDe(f.nome),
-      id: f.id, nome: nomeDaPessoa(f.nome), iniciais: iniciais(nomeDaPessoa(f.nome)), cpf: f.cpf, matricula: f.matricula, desde: mesBr(f.desde), remuneracao: formatos.reais(f.remuneracao),
+      id: f.id, nome: nomeDaPessoa(f.nome), iniciais: iniciais(nomeDaPessoa(f.nome)), cpf: f.cpf, matricula: f.matricula, desde: mesBr(f.desde), remuneracao: f.fonte === 'dp' && !f.remuneracao ? '' : formatos.reais(f.remuneracao),
       ativo: f.ativo, situacao: f.ativo ? 'Ativo' : 'Saiu em ' + mesBr(f.ultimo), documentos: docsDe(f.id).length,
       // há quanto tempo está no registro (13/11/2026: a ficha refeita)
       tempo: f.ativo && (f.admissao || f.desde) ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '',
@@ -260,7 +261,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // o cartão refeito (23/11/2026: "queria melhorar esse visual aqui"): embaixo do nome só o cargo; no pé, o salário e
       // há quanto tempo está registrado (23/11/2026: "troca de na empresa para registrado há"; ou quando saiu), cada um com o seu rótulo
       cargoOuFuncao: f.cargo || 'Funcionário',
-      pe: { salario: f.salarioBase != null ? formatos.reais(f.salarioBase) : formatos.reais(f.remuneracao),
+      // o que veio só do cadastro do DP não traz salário: no lugar, a admissão
+      pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { rotulo: 'Admissão', salario: f.admissao ? dataBr(f.admissao) : '—' } : { rotulo: 'Salário', salario: formatos.reais(f.salarioBase ?? f.remuneracao) }),
         rotuloDoTempo: f.ativo ? 'Registrado há' : 'Saiu em',
         tempo: !f.ativo ? mesBr(f.ultimo) : f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '—' },
       selo: f.ativo && f.afastadoDe ? { rotulo: 'Afastado', tom: 'neutro' }

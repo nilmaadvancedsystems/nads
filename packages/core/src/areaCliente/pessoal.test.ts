@@ -2,7 +2,7 @@
 // Drive), os funcionários pelas guias do FGTS e o dono de cada arquivo.
 import { describe, expect, it } from 'vitest';
 import type { GuiaDoFgts } from '../tarefas/regras/fgts';
-import { categoriaDoArquivoDp, documentosPorCategoria, donoDoArquivo, ehDoDp, idDoFuncionario, mascararCpf, mesesDosDocumentosDp, registroDasGuias } from './pessoal';
+import { categoriaDoArquivoDp, documentosPorCategoria, donoDoArquivo, ehDoDp, idDoFuncionario, mascararCpf, mesesDosDocumentosDp, registroDasGuias, registroComODp, type PessoaDoDp } from './pessoal';
 
 describe('o que é cada documento do DP (os nomes da pasta do Drive)', () => {
   const casos: [string, string, string][] = [
@@ -85,5 +85,31 @@ describe('a lista do mês', () => {
     const docs = [{ categoria: 'fgts' as const, nome: 'FGTS.pdf', competencia: '2026-10' }, { categoria: 'folha' as const, nome: 'Folha.pdf', competencia: '2026-09' }, { categoria: 'recibo' as const, nome: 'B.pdf', competencia: '2026-10' }, { categoria: 'recibo' as const, nome: 'A.pdf', competencia: '2026-10' }];
     expect(documentosPorCategoria(docs).map(g => [g.rotulo, g.documentos.map(d => d.nome)])).toEqual([['Folha de pagamento', ['Folha.pdf']], ['Recibos de pagamento', ['A.pdf', 'B.pdf']], ['FGTS', ['FGTS.pdf']]]);
     expect(mesesDosDocumentosDp(docs)).toEqual(['2026-10', '2026-09']);
+  });
+});
+
+describe('o cadastro do DP por cima das guias', () => {
+  const p = (x: Partial<PessoaDoDp>): PessoaDoDp => ({ cpf: '12345678909', nome: 'MARIA SOUZA', matricula: '1', cargo: '', admissao: '2020-01-10', demissao: '', ...x });
+  const vazio = { funcionarios: [], competencia: '', total: 0 };
+  it('sem guia nenhuma, os ativos entram com o cargo e a admissão, sem salário', () => {
+    const r = registroComODp(vazio, [p({ cargo: ' AUXILIAR  ' })], '2026-12-28');
+    expect(r.funcionarios[0]).toMatchObject({ nome: 'MARIA SOUZA', cpf: '***.456.789-**', ativo: true, cargo: 'AUXILIAR', admissao: '2020-01-10', remuneracao: 0, fonte: 'dp' });
+  });
+  it('quem saiu e voltou vale pelo registro ativo; quem saiu há mais de dois anos não vai', () => {
+    expect(registroComODp(vazio, [p({ demissao: '2022-01-01' }), p({ admissao: '2023-05-02', matricula: '9' })], '2026-12-28').funcionarios).toHaveLength(1);
+    expect(registroComODp(vazio, [p({ demissao: '2022-01-01' }), p({ admissao: '2023-05-02', matricula: '9' })], '2026-12-28').funcionarios[0]).toMatchObject({ ativo: true, matricula: '9' });
+    expect(registroComODp(vazio, [p({ demissao: '2024-11-30' })], '2026-12-28').funcionarios).toEqual([]);
+    expect(registroComODp(vazio, [p({ demissao: '2024-12-05' })], '2026-12-28').funcionarios[0].ativo).toBe(false);
+  });
+  it('quem já estava pelas guias mantém o salário e o "desde", e o DP diz se está ativo', () => {
+    const reg = registroDasGuias([{ ...({} as GuiaDoFgts), numero: 'A', competencia: '2026-11', trabalhadores: [{ nome: 'MARIA SOUZA', cpf: '123.456.789-09', matricula: '1', base: 2000 } as GuiaDoFgts['trabalhadores'][number]] }]);
+    const r = registroComODp(reg, [p({ cargo: 'GERENTE' })], '2026-12-28');
+    expect(r.funcionarios[0]).toMatchObject({ remuneracao: 2000, desde: '2026-11', cargo: 'GERENTE', admissao: '2020-01-10', ativo: true });
+    expect(r.total).toBe(2000);
+    expect(registroComODp(reg, [p({ demissao: '2026-12-10' })], '2026-12-28')).toMatchObject({ total: 0, funcionarios: [{ ativo: false, ultimo: '2026-12' }] });
+    expect(registroComODp(reg, [p({ demissao: '2027-01-10' })], '2026-12-28').funcionarios[0].ativo).toBe(true);
+  });
+  it('CPF ruim, sem admissão ou admissão que ainda não chegou ficam de fora', () => {
+    expect(registroComODp(vazio, [p({ cpf: '1' }), p({ admissao: '' }), p({ admissao: '2027-01-05' })], '2026-12-28').funcionarios).toEqual([]);
   });
 });
