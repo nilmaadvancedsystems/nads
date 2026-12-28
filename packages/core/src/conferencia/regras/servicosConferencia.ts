@@ -103,9 +103,11 @@ export function conferirServicos(e: Empresa, tipo: TipoServico, f: FiltroMovimen
       const a = grupos[ks[i]], b = grupos[ks[j]];
       if (!a.contas.some(c => b.contas.includes(c))) continue;
       const contas = [...new Set([...a.contas, ...b.contas])].sort();
-      const junto: G = { contas, cats: { ...a.cats, ...b.cats }, total: a.total + b.total, parts: Object.assign(Object.create(null), a.parts, b.parts), qtd: a.qtd + b.qtd, ...(a.cfops || b.cfops ? { cfops: { ...a.cfops, ...b.cfops } } : {}) };
+      const juntar = (a: G, b: G): G => ({ contas, cats: { ...a.cats, ...b.cats }, total: a.total + b.total, parts: Object.assign(Object.create(null), a.parts, b.parts), qtd: a.qtd + b.qtd, ...(a.cfops || b.cfops ? { cfops: { ...a.cfops, ...b.cfops } } : {}) });
       delete grupos[ks[i]]; delete grupos[ks[j]];
-      grupos[contas.join('+')] = junto;
+      // (pode já existir um grupo com todas essas contas: entra na soma)
+      const k = contas.join('+'), ja = grupos[k];
+      grupos[k] = ja ? juntar(juntar(a, b), ja) : juntar(a, b);
       mudou = true;
     }
   }

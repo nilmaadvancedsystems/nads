@@ -58,7 +58,7 @@ function nfDoHistorico(h: string): string | null {
 }
 
 /** A nota de 1 ou 2 números logo depois de "clientes" ou "fornecedor" ("… 45 - ACME", "… 45 -DUP.001"); a data "12/2026" não é (28/12/2026). */
-const NOTA_CURTA = String.raw`\s+(\d{1,2})(?=\s*(?:-|$)|\/\d{1,3}(?!\d))`;
+const NOTA_CURTA = String.raw`\s+(\d{1,2})(?=\s*(?:-(?!\d{1,2}-\d{2,4})|$)|\/\d{1,3}(?![\d/]))`;
 const notaCurta = (antes: string, h: string) => new RegExp(antes + NOTA_CURTA, 'i').exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? null;
 
 /** O número da nota no recebimento: "Recebimento de clientes 9078 -DUP.001", "… 9242/002 - NOME". */
@@ -74,7 +74,9 @@ function nfDoPagamento(h: string): string | null {
 
 /** A duplicata do recebimento: "… -DUP.002", "… 9242/002"; '' = o histórico não diz. */
 function parcelaDoRecebimento(h: string): string {
-  const p = /\bdup(?:licata)?\D{0,3}(\d+)/i.exec(h)?.[1] ?? /\d{3,15}\s*\/\s*(\d{1,3})\b/.exec(h)?.[1] ?? '';
+  const p = /\bdup(?:licata)?\D{0,3}(\d+)/i.exec(h)?.[1] ?? /\d{3,15}\s*\/\s*(\d{1,3})\b/.exec(h)?.[1]
+    // a nota de 1 ou 2 números ("… clientes 45/002"), não a data
+    ?? /(?:clientes?|fornecedor\w*)\s+\d{1,2}\/(\d{1,3})(?![\d/])/i.exec(h)?.[1] ?? '';
   return p.replace(/^0+(?=\d)/, '');
 }
 

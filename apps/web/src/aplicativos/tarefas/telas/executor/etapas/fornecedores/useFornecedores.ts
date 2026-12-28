@@ -146,11 +146,13 @@ export function useFornecedores() {
   // os razões da Importação (o upload único; 16/10/2026): cada conta sem razão recebe o dela, uma vez, todas de uma vez
   const aplicados = useRef(new Set<string>());
   useEffect(() => {
-    if (!marcas.carregado || !mes) return;
+    if (!marcas.carregado || !anterior.carregado || !mes) return;
     const novas: [string, cl.RazaoDaMarca][] = [];
     for (const l of linhas) {
       const g = contabil.razaoDaConta(l.codigo);
-      if (!g || l.razao) continue;
+      // o conferido que passou do mês anterior traz o razão de lá: o importado com movimento deste mês vale mais (28/12/2026)
+      const razaoVelho = l.doMesAnterior && !!g?.razao.lancamentos.some(x => x.data.startsWith(mes));
+      if (!g || (l.razao && !razaoVelho)) continue;
       const k = l.codigo + '|' + g.arquivo;
       if (aplicados.current.has(k)) continue;
       aplicados.current.add(k);

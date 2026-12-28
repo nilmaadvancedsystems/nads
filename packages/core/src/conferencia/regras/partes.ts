@@ -51,8 +51,9 @@ export const novaVersao = (agora: number) => agora.toString(36).padStart(8, '0')
  * cada gravação apagava tudo o que não era dela: com duas pessoas gravando a mesma empresa grande, uma apagava os pedaços que a
  * outra acabava de subir, e a empresa não abria mais (28/12/2026, a procura geral).
  */
-export function pedacosParaApagar(ids: readonly string[], noBanco: NotasEmPartes, agora: number): string[] {
-  const valem = new Set(Object.entries(noBanco).flatMap(([lista, info]) => (info ? Array.from({ length: info.partes }, (_, n) => idDoPedaco(lista as ListaGrande, info.versao, n)) : [])));
+export function pedacosParaApagar(ids: readonly string[], noBanco: NotasEmPartes | readonly NotasEmPartes[], agora: number): string[] {
+  const apontam: readonly NotasEmPartes[] = Array.isArray(noBanco) ? noBanco : [noBanco as NotasEmPartes];
+  const valem = new Set(apontam.flatMap(x => Object.entries(x)).flatMap(([lista, info]) => (info ? Array.from({ length: info.partes }, (_, n) => idDoPedaco(lista as ListaGrande, info.versao, n)) : [])));
   return ids.filter(id => {
     if (valem.has(id)) return false;
     const hora = parseInt(id.split('-')[1]?.slice(0, 8) || '', 36);

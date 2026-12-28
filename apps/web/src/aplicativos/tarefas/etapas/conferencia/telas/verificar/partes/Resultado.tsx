@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../../../../comum/BotaoImportarNoAlterdata';
 import { BarraDoRobo, ComRoboDoRazao } from '../../../../extrator/telas/tarefa/BotaoVitorDoRazao';
 import { MarcaAlterdata } from '../../importacao/partes/MarcaAlterdata';
-import type { useVerificarConta } from '../useVerificarConta';
+import { VC_LIMITE_LINHAS, type useVerificarConta } from '../useVerificarConta';
 import { AlertaVerde, SecaoVc, TabelaFaltando, TabelaVc } from './Tabelas';
 
 type Vm = ReturnType<typeof useVerificarConta>;
@@ -79,6 +79,28 @@ function SecaoIncorreta({ linhas, valor, daConta }: { linhas: c.LinhaTabela[]; v
   );
 }
 
+/** As notas lançadas por menos (28/12/2026): o número está na conta, o valor não chega no da nota. */
+function SecaoPorMenos({ linhas }: { linhas: c.ValorMenor[] }) {
+  return (
+    <SecaoVc titulo={'Lançadas por menos (' + linhas.length + ')'} valor={linhas.reduce((s, v) => s + v.falta, 0)}>
+      <div className="table-wrap">
+        <table className="vc-tabela">
+          <thead><tr><th>Nota</th><th>Participante</th><th className="num">Valor da nota</th><th className="num">Lançado</th><th className="num">Falta</th></tr></thead>
+          <tbody>
+            {linhas.slice(0, VC_LIMITE_LINHAS).map(v => (
+              <tr key={v.numero} className="bad">
+                <td className="vc-nw">{v.numero}</td><td className="vc-nome">{[...new Set(v.notas.map(n => n.nome))].join(', ') || '—'}</td>
+                <td className="num">{reais(v.lancado + v.falta)}</td><td className="num">{reais(v.lancado)}</td><td className="num">{reais(v.falta)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {linhas.length > VC_LIMITE_LINHAS && <p className="hint">Mostrando {VC_LIMITE_LINHAS} de {linhas.length}. Use o Baixar resultado para ver tudo.</p>}
+    </SecaoVc>
+  );
+}
+
 /** Uma conta (várias contas): o relatório dela e o que sobrou nela; faltando fica em Todas. */
 function PorConta({ r, p }: { r: Res; p: NonNullable<Res['porConta']> }) {
   return (
@@ -91,9 +113,10 @@ function PorConta({ r, p }: { r: Res; p: NonNullable<Res['porConta']> }) {
         </div>
       </div>
       <div id="vcResultado">
-        {!p.dups.length && !p.mais.length && !p.incorretas.length ? <AlertaVerde titulo="Nenhuma pendência nessa conta" margem="16px 0 0" /> : (
+        {!p.dups.length && !p.mais.length && !p.incorretas.length && !p.porMenos.length ? <AlertaVerde titulo="Nenhuma pendência nessa conta" margem="16px 0 0" /> : (
           <div className="vc-pend">
             <div className="vc-pend-head"><h3>Pendências</h3></div>
+            {p.porMenos.length > 0 && <SecaoPorMenos linhas={p.porMenos} />}
             {p.dups.length > 0 && <SecaoVc titulo={'Duplicadas na conta (' + p.dups.length + ')'} valor={p.somaDups}><TabelaVc linhas={p.dups} /></SecaoVc>}
             {p.incorretas.length > 0 && <SecaoIncorreta linhas={p.incorretas} valor={p.somaIncorretas} daConta={p.operacoesDaConta} />}
             {p.mais.length > 0 && <SecaoVc titulo={'A mais na conta (' + p.mais.length + ')'} valor={p.somaMais}><TabelaVc linhas={p.mais} /></SecaoVc>}
@@ -182,17 +205,7 @@ function Todas({ vm, r, t }: { vm: Vm; r: Res; t: NonNullable<Res['todas']> }) {
             {t.faltando.length > 0 && <SecaoVc titulo={'Faltando na conta (' + t.faltando.length + ')'} valor={t.somaFaltando}>
               <TabelaFaltando linhas={t.faltando} acao={t.faltando.some(l => c.podeNaoIrParaOContabil(l.cfop)) ? l => <NaoVai vm={vm} l={l} travado={r.limpo} /> : undefined} />
             </SecaoVc>}
-            {t.porMenos.length > 0 && <SecaoVc titulo={'Lançadas por menos (' + t.porMenos.length + ')'} valor={t.somaPorMenos}>
-              <table className="table">
-                <thead><tr><th>Nota</th><th>Participante</th><th className="num">Valor da nota</th><th className="num">Lançado</th><th className="num">Falta</th></tr></thead>
-                <tbody>{t.porMenos.map(p => (
-                  <tr key={p.numero}>
-                    <td>{p.numero}</td><td>{[...new Set(p.notas.map(n => n.nome))].join(', ')}</td>
-                    <td className="num">{reais(p.lancado + p.falta)}</td><td className="num">{reais(p.lancado)}</td><td className="num">{reais(p.falta)}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </SecaoVc>}
+            {t.porMenos.length > 0 && <SecaoPorMenos linhas={t.porMenos} />}
             {t.semExplicacao !== 0 && <SecaoVc titulo="Diferença sem explicação" valor={t.semExplicacao}>
               <p className="hint">As notas e o relatório não fecham por este valor, e nenhuma das listas explica.</p>
             </SecaoVc>}

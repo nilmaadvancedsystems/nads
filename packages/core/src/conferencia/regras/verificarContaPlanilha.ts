@@ -5,6 +5,7 @@
 // incorreta, ICMS, Não vão para o Contábil e as Conferidas pelo valor. Os valores vão como número (somam no Excel).
 import * as XLSX from 'xlsx';
 import { honorarioSemNotaDe, semPendencias, linhaDaTabela, linhasFaltando, linhasForaDoContabil, operacaoIncorretaDe, partesDoHistorico, totaisVerificacao, valorMenorDe, type LinhaRazao, type LinhaTabela, type ResultadoVerificacao } from './verificarConta';
+import { emCentavos } from './cfop';
 import { slugArquivoLegado } from './consultaCsv';
 
 type Celula = string | number;
@@ -79,6 +80,12 @@ export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilh
   const LARG_NOTA = [12, 12, 46, 11, 8, 10, 14];
   const faltando = linhasFaltando(r);
   if (faltando.length) XLSX.utils.book_append_sheet(wb, aba(CAB_NOTA, notas(faltando), LARG_NOTA, { rotulo: 'Total', coluna: 6 }), 'Faltando');
+
+  // ── Lançadas por menos: a nota, o que está no relatório e o que falta ──
+  if (valorMenorDe(r).length) {
+    const ls = valorMenorDe(r).map(v => [v.numero, [...new Set(v.notas.map(n => n.nome))].join(', '), centavos(emCentavos(v.lancado + v.falta)), centavos(v.lancado), centavos(v.falta)] as Celula[]);
+    XLSX.utils.book_append_sheet(wb, aba(['Nota', 'Participante', 'Valor da nota', 'Lançado', 'Falta'], ls, [12, 46, 14, 14, 14], { rotulo: 'Total', coluna: 4 }), 'Lançadas por menos');
+  }
 
   // ── Duplicadas: a nota, quantas vezes está no relatório, o valor dela e cada lançamento a mais ──
   if (r.duplicada.length) {

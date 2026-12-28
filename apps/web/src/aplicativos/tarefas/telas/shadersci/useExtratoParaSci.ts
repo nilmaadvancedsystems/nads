@@ -306,7 +306,7 @@ export function useExtratoParaSci(min: VmShadersCi) {
       const l = linhas.find(x => x.chave === chave);
       if (!l?.contrapartida) return;
       const padrao = l.valor > 0 ? guardado.historicoPadrao.entrada : guardado.historicoPadrao.saida;
-      const r = sci.regraDoMinimumDaLinha(l, l.contrapartida, operador?.nome || '', new Date(), l.historico !== padrao ? l.historico : '', min.cnpj);
+      const r = sci.regraDoMinimumDaLinha(l, l.contrapartida, operador?.nome || '', new Date(), l.historico !== padrao ? l.historico : '', min.cnpj, razaoDaEmpresa);
       const nova = { ...r, descricao: r.expressao };
       // a mesma expressão no mesmo sentido: troca a antiga
       guardar(g => ({ ...g, regras: [...g.regras.filter(x => !(x.expressao === nova.expressao && x.sentido === nova.sentido)), nova] }));

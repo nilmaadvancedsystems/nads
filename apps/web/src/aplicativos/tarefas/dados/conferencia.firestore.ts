@@ -76,12 +76,13 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
     const ref = doc(db, COLECAO_CONFERENCIA, slug);
     if (!c.precisaDePartes(e)) {
       await gravarInsistindo(() => setDoc(ref, paraGravar(e)));
-      if (c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l))) { for (const l of c.LISTAS_GRANDES) nosPedacos.delete(slug + '|' + l); await apagarPedacosVelhos(slug); }
+      if (c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l))) { for (const l of c.LISTAS_GRANDES) nosPedacos.delete(slug + '|' + l); await apagarPedacosVelhos(slug, {}); }
       return;
     }
     const emPartes: c.NotasEmPartes = {};
     // primeiro o que mudou (para saber de quantos pedaços é a gravação), depois a subida
     const novas: { lista: c.ListaGrande; json: string; versao: string; pedacos: unknown[][]; qtd: number }[] = [];
+    const nova = (lista: c.ListaGrande, itens: unknown[], json = JSON.stringify(itens)) => ({ lista, json, versao: c.novaVersao(Date.now()), pedacos: c.dividirEmPartes(itens), qtd: itens.length });
     // o pedaço que esta aba lembra só vale se o documento que está no banco ainda aponta para ele: outra pessoa pode ter trocado
     // as notas, e o pedaço já ter sido apagado (28/12/2026)
     const noBanco = c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l)) ? await partesNoBanco(slug).catch(() => ({}) as c.NotasEmPartes) : {};
@@ -91,7 +92,7 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
       const json = JSON.stringify(itens);
       const antes = nosPedacos.get(slug + '|' + lista);
       if (antes && antes.json === json && noBanco[lista]?.versao === antes.versao) { emPartes[lista] = { versao: antes.versao, partes: antes.partes, qtd: antes.qtd }; continue; }
-      novas.push({ lista, json, versao: c.novaVersao(Date.now()), pedacos: c.dividirEmPartes(itens), qtd: itens.length });
+      novas.push(nova(lista, itens, json));
     }
     // a janela do andamento: os pedaços novos + o documento principal
     // a janela só na gravação grande, a de mais de um pedaço (as milhares de notas de uma importação, que levam segundos); a
@@ -103,18 +104,27 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
     if (total) { andamento = { id, empresa: e.nome, notas: novas.reduce((s, n) => s + n.qtd, 0), feitos: 0, total: total + 1 }; mudouGravacao(); }
     const chegou = () => { if (andamento && andamento.id === id) { andamento = { ...andamento, feitos: Math.min(andamento.total, andamento.feitos + 1) }; mudouGravacao(); } };
     try {
-      for (const n of novas) {
-        // os pedaços antes do documento principal: quem lê o principal novo já acha todos
+      // os pedaços antes do documento principal: quem lê o principal novo já acha todos
+      const subir = async (n: (typeof novas)[number]) => {
         await Promise.all(n.pedacos.map((itensDoPedaco, i) => gravarInsistindo(() => setDoc(doc(db, COLECAO_CONFERENCIA, slug, 'notas', c.idDoPedaco(n.lista, n.versao, i)), { itens: itensDoPedaco })).then(chegou)));
         nosPedacos.set(slug + '|' + n.lista, { json: n.json, versao: n.versao, partes: n.pedacos.length, qtd: n.qtd });
         emPartes[n.lista] = { versao: n.versao, partes: n.pedacos.length, qtd: n.qtd };
+      };
+      const reaproveitadas = (Object.keys(emPartes) as c.ListaGrande[]);
+      for (const n of novas) await subir(n);
+      // enquanto os pedaços subiam, outra pessoa pode ter trocado uma lista reaproveitada (e apagado os pedaços dela): essa sobe de
+      // novo. As versões que o banco aponta agora são poupadas da limpeza: outra gravação pode estar contando com elas
+      const trocadas = novas.length ? await partesNoBanco(slug).catch(() => ({}) as c.NotasEmPartes) : noBanco;
+      for (const lista of reaproveitadas) {
+        if (trocadas[lista]?.versao === emPartes[lista]!.versao) continue;
+        await subir(nova(lista, (e[lista] || []) as unknown[]));
       }
       const principal = paraGravar(e);
       for (const lista of Object.keys(emPartes)) principal[lista] = [];
       principal.notasEmPartes = emPartes;
       await gravarInsistindo(() => setDoc(ref, principal));
       chegou();
-      await apagarPedacosVelhos(slug);
+      await apagarPedacosVelhos(slug, trocadas);
       if (total && andamento && andamento.id === id) { andamento = { ...andamento, feitos: andamento.total, pronto: true }; mudouGravacao(); }
     } catch (err) {
       // o erro vai para o aviso de sempre (gravar); a janela sai
@@ -129,10 +139,12 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
   }
 
   /** apaga os pedaços de antes de mudar as notas, menos os que uma gravação de outra pessoa pode estar subindo (partes.ts) */
-  async function apagarPedacosVelhos(slug: string) {
-    const s = await getDocs(collection(db, COLECAO_CONFERENCIA, slug, 'notas'));
-    const saem = new Set(c.pedacosParaApagar(s.docs.map(d => d.id), await partesNoBanco(slug), Date.now()));
-    await Promise.all(s.docs.filter(d => saem.has(d.id)).map(d => gravarInsistindo(() => deleteDoc(d.ref))));
+  async function apagarPedacosVelhos(slug: string, poupar: c.NotasEmPartes) {
+    try {
+      const s = await getDocs(collection(db, COLECAO_CONFERENCIA, slug, 'notas'));
+      const saem = new Set(c.pedacosParaApagar(s.docs.map(d => d.id), [await partesNoBanco(slug), poupar], Date.now()));
+      await Promise.all(s.docs.filter(d => saem.has(d.id)).map(d => gravarInsistindo(() => deleteDoc(d.ref))));
+    } catch (err) { console.warn('A limpeza dos pedaços velhos fica para a próxima gravação', err); } // as notas já foram salvas
   }
 
   function gravar(e: c.Empresa) {

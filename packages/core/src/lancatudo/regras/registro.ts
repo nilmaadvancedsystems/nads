@@ -38,6 +38,8 @@ export interface DadosDoBanco {
   modelos: Lancamento[];
   /** o razão veio com os sinais trocados (o do Alterdata vem sempre: crédito positivo) */
   razaoInvertido: boolean;
+  /** o razão do mês veio do robô (o do Alterdata): os sinais são trocados mesmo sem nenhuma contrapartida (28/12/2026) */
+  razaoDoRobo?: boolean;
   /** o extrato do mês é só a ponta de um PDF de outro mês, até este dia: falta o do mês (17/12/2026) */
   ponta?: string;
 }
@@ -138,7 +140,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   // (null = conferida pelo total do dia ou pelo lote: está no razão, repartida em vários lançamentos)
   const noRazao = new Map<number, Lancamento | null>();
   if (dados.razaoDoMes.length) {
-    const conf = conferir(comId(dados.extrato, 'b'), comId(dados.razaoDoMes, 's'), 3, dados.razaoInvertido);
+    const conf = conferir(comId(dados.extrato, 'b'), comId(dados.razaoDoMes, 's'), 3, !!dados.razaoDoRobo);
     // o crédito da cobrança que o razão tem cliente a cliente não tem um par só: ficava como conciliado e saía de novo na
     // exportação (28/12/2026)
     for (const l of conf.linhas) if (l.situacao === 'ok' && l.extrato) noRazao.set(Number(l.extrato.id.slice(1)), l.sistema ? dados.razaoDoMes[Number(l.sistema.id.slice(1))] : null);

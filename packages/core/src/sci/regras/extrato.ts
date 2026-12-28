@@ -128,7 +128,8 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
     const doLancatudo = doMinimum ? null : regraDaLinha(e.regrasDoLancatudo || [], linha, e.banco, propria, vezesLancatudo);
     // a pessoa trocou a conta da regra: o histórico e o código dela não valem mais (28/12/2026, como no Registro)
     const contaDaRegra = doMinimum ? so(doMinimum.conta) : doLancatudo ? contaDoNadsNoSci(doLancatudo.conta, e.dePara, e.plano) : '';
-    const mesmaConta = !escolhida || (contaDoPlano(e.plano, contrapartida)?.codigo || contrapartida) === (contaDoPlano(e.plano, contaDaRegra)?.codigo || contaDaRegra);
+    // (a regra sem par no SCI: a pessoa preenche a conta que falta, não troca a da regra)
+    const mesmaConta = !escolhida || (!contaDaRegra && !!contrapartida) || (contaDoPlano(e.plano, contrapartida)?.codigo || contrapartida) === (contaDoPlano(e.plano, contaDaRegra)?.codigo || contaDaRegra);
     const valeARegra = mesmaConta ? doMinimum || doLancatudo : null;
     if (valeARegra) complemento = historicoPelaRegra(valeARegra, l.historico);
     if (mesmaConta && doMinimum?.codHistorico) historico = doMinimum.codHistorico;
@@ -253,9 +254,9 @@ let contadorDeRegras = 0;
  * A regra do minimum a partir de uma linha da grade (decisão do dono, 25/11/2026: a regra fica só no minimum, nas contas do SCI):
  * o favorecido pelo CPF/CNPJ quando o histórico tem, senão o texto do histórico sem números, no sentido da linha.
  */
-export function regraDoMinimumDaLinha(l: Pick<LinhaDoExtratoSci, 'historicoDoBanco' | 'valor'>, conta: string, quem: string, agora: Date, historico = '', cnpjDaEmpresa?: string): RegraDoLancatudo {
+export function regraDoMinimumDaLinha(l: Pick<LinhaDoExtratoSci, 'historicoDoBanco' | 'valor'>, conta: string, quem: string, agora: Date, historico = '', cnpjDaEmpresa?: string, razaoDaEmpresa?: string): RegraDoLancatudo {
   // cnpjDaEmpresa (17/12/2026): a regra não vira "favorecido = a própria empresa"
-  const s = regraSugerida({ historico: l.historicoDoBanco, valor: l.valor }, cnpjDaEmpresa);
+  const s = regraSugerida({ historico: l.historicoDoBanco, valor: l.valor }, cnpjDaEmpresa, razaoDaEmpresa);
   return {
     id: 'min-' + agora.getTime().toString(36) + (contadorDeRegras++).toString(36),
     tipo: s.tipo, expressao: s.expressao, sentido: s.sentido, conta: conta.trim(), comHistoricoDoExtrato: true,
