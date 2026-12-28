@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDaBiblioteca } from './biblioteca';
-import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, quadroDasSolicitacoes, quadroDosDocumentos } from './painelDoInicio';
+import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, situacaoDosDocumentos, situacaoDosPedidos } from './painelDoInicio';
 
 describe('curvaDoInicio', () => {
   const m = (competencia: string, total: number | null) => ({ competencia, total });
@@ -32,25 +32,29 @@ describe('os números do painel', () => {
     expect(p.centavos).toBe(',50');
   });
   it('os impostos: os maiores e o resto em Outros', () => {
-    const r = impostosDoInicio(['A', 'B', 'C', 'D', 'E', 'Zero'], [10, 100, 50, 20, 5, 0]);
-    expect(r.map(x => [x.nome, x.largura])).toEqual([['B', 100], ['C', 50], ['D', 20], ['Outros', 15]]);
+    const r = impostosDoInicio(['DAE', 'DAS', 'DARF PIS', 'FGTS', 'X', 'Zero'], [10, 100, 50, 20, 5, 0], 4);
+    expect(r.map(x => [x.nome, x.valor, x.tipo])).toEqual([['DAS', 100, 'DAS'], ['DARF PIS', 50, 'DARF'], ['FGTS', 20, 'FGTS'], ['Outros', 15, 'outra']]);
   });
 });
 
-describe('quadroDasSolicitacoes', () => {
+describe('situacaoDosPedidos', () => {
+  const c = (situacao: 'respondido' | 'aberto' | 'em andamento' | 'concluido', titulo: string) => ({ situacao, titulo });
   it('a resposta primeiro; o atendimento do WhatsApp conta como em andamento', () => {
-    expect(quadroDasSolicitacoes(['respondido', 'aberto', 'concluido'], 1)).toEqual({ valor: '1 resposta', sub: '2 em andamento', tom: 'atencao' });
-    expect(quadroDasSolicitacoes(['em andamento'], 0).valor).toBe('1 em andamento');
-    expect(quadroDasSolicitacoes(['concluido'], 0).valor).toBe('Nenhuma aberta');
+    const q = situacaoDosPedidos([c('aberto', 'A'), c('respondido', 'B'), c('concluido', 'C')], 1);
+    expect(q.fatos.map(f => f.valor)).toEqual(['1', '2', '1']);
+    expect(q.pe).toEqual({ rotulo: 'O escritório respondeu', valor: 'B' });
+    expect(situacaoDosPedidos([c('em andamento', 'A')], 0).pe.valor).toBe('A');
+    expect(situacaoDosPedidos([c('concluido', 'C')], 0).pe.valor).toBe('Nenhuma aberta');
   });
 });
 
-describe('quadroDosDocumentos', () => {
+describe('situacaoDosDocumentos', () => {
   const doc = (nome: string, pasta: ItemDaBiblioteca['pasta'], data: string, novo = false): ItemDaBiblioteca =>
     ({ chave: nome, pasta, nome, detalhe: '', mes: data.slice(0, 7), data, formato: 'PDF', novo, abre: true, origem: { tipo: 'escritorio', id: nome } });
-  it('conta os novos sem as guias e sem o que o cliente enviou', () => {
-    expect(quadroDosDocumentos([doc('DAS', 'guias', '2026-11-20', true), doc('Folha', 'dp', '2026-11-05', true), doc('Extrato', 'enviados', '2026-11-22')])).toEqual({ valor: '1 novo', sub: 'Folha', tom: 'atencao' });
-    expect(quadroDosDocumentos([doc('Folha', 'dp', '2026-11-05'), doc('Contrato', 'escritorio', '2026-11-08')])).toEqual({ valor: '2 documentos', sub: 'Contrato' });
-    expect(quadroDosDocumentos([doc('DAS', 'guias', '2026-11-20')]).valor).toBe('Nenhum ainda');
+  it('conta sem as guias e sem o que o cliente enviou', () => {
+    const q = situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20', true), doc('Folha', 'dp', '2026-11-05', true), doc('Contrato', 'escritorio', '2026-10-08'), doc('Extrato', 'enviados', '2026-11-22')]);
+    expect(q.fatos.map(f => [f.rotulo, f.valor])).toEqual([['Novos', '1'], ['Guardados', '2'], ['Em novembro', '1']]);
+    expect(q.pe.valor).toBe('Folha');
+    expect(situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20')]).pe.valor).toBe('Nenhum ainda');
   });
 });

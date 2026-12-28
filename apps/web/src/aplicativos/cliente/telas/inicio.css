@@ -1,39 +1,28 @@
-/* O Início como painel (prefixo cli-ini-), 28/12/2026, pela tela inicial da Mercury: número grande com os centavos menores, a curva
-   suave, uma faixa pela pressa, um arco; a cor só nos dados. */
-.cli-app :is(.cli-ini,.cli-ini-alto,.cli-ini-meio,.cli-ini-atalhos){display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
-.cli-app .cli-ini-meio{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));}
-.cli-app .card.cli-ini-quadro{position:relative;display:flex;flex-direction:column;min-width:0;margin:0;padding:20px 22px 22px;border-radius:18px;overflow:hidden;transition:border-color .15s ease;}
-.cli-app .card.cli-ini-quadro:has(h2 button:hover){border-color:color-mix(in srgb,var(--ink) 24%,var(--cli-linha));}
-.cli-app .cli-ini-quadro h2{margin:0 0 8px;font-size:14px;font-weight:500;letter-spacing:0;}
-.cli-app .cli-ini-quadro h2 button{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink-muted);font:inherit;text-align:left;cursor:pointer;}
-.cli-app .cli-ini-quadro h2 button::after{content:"";position:absolute;inset:0;border-radius:inherit;}
-.cli-app .cli-ini-quadro h2 svg{opacity:.55;transition:transform .15s ease,opacity .15s ease;}
-.cli-app .cli-ini-quadro h2 button:hover svg{opacity:1;transform:translateX(2px);}
-.cli-app .cli-ini-quadro h2 button:focus-visible{outline:none;}
-.cli-app .cli-ini-quadro:has(h2 button:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
-
-.cli-app .cli-ini-valor{display:block;font-size:30px;font-weight:600;line-height:1.15;letter-spacing:-.03em;}
-.cli-app .cli-ini-valor small{font-size:.58em;font-weight:500;letter-spacing:-.01em;color:var(--ink-muted);}
-.cli-app .cli-ini-valor.nada{font-size:24px;}
-.cli-app .cli-ini-vendas .cli-ini-valor{font-size:clamp(34px,4.2vw,48px);}
-.cli-app .cli-ini-sub{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:13.5px;color:var(--ink-muted);}
-
-/* as vendas: a curva desce até o pé do cartão */
+/* O Início (prefixo cli-ini-) e a curva dos meses (cli-curva-), 28/12/2026. O resto do desenho vem das peças de partes/quadro.css. */
 .cli-app .card.cli-ini-vendas{padding-bottom:0;}
-.cli-app .cli-ini-cabeca{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 32px;}
-.cli-app .cli-ini-cabeca dl{display:flex;gap:28px;margin:4px 0 0;}
-.cli-app .cli-ini-cabeca dt{font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-ini-cabeca dd{margin:3px 0 0;font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;}
-.cli-app .cli-ini-variou{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px 0 6px;border-radius:999px;font-size:12.5px;font-weight:600;}
-.cli-app .cli-ini-variou.subiu{background:color-mix(in srgb,var(--success-ink) 14%,transparent);color:var(--success-ink);}
-.cli-app .cli-ini-variou.subiu svg{transform:rotate(180deg);}
-.cli-app .cli-ini-variou.caiu{background:color-mix(in srgb,var(--danger-ink) 14%,transparent);color:var(--danger-ink);}
-.cli-app .cli-curva{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;margin:14px 4px 0;}
-.cli-app .cli-curva-area{position:relative;flex:1;min-height:190px;outline:none;touch-action:pan-y;cursor:crosshair;}
+.cli-app .cli-ini-linha .cli-ini-lado{margin-left:14px;}
+.cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:auto;}
+.cli-app .cli-ini-linha b{font-weight:400;color:var(--ink);}
+.cli-app .cli-ini-variou{display:inline-flex;align-items:center;gap:3px;}
+.cli-app .cli-ini-variou svg{transform:rotate(-45deg);}
+.cli-app .cli-ini-variou.subiu{color:var(--success-ink);}
+.cli-app .cli-ini-variou.caiu{color:var(--danger-ink);}
+.cli-app .cli-ini-variou.caiu svg{transform:rotate(45deg);}
+.cli-app .cli-q-lista.cli-ini-impostos{margin-top:16px;}
+
+.cli-app .cli-ini-total{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:16px;}
+.cli-app .cli-ini-proxima{display:flex;align-items:center;gap:10px;margin:16px 0 0;font-size:14px;}
+.cli-app .cli-ini-proxima > span:nth-child(2){flex:1;min-width:0;}
+.cli-app .cli-ini .cli-q-fatos.colunas{margin-bottom:20px;}
+.cli-app .cli-ini-limite{margin-top:auto;}
+.cli-app .cli-ini-limite .cli-q-sub{margin-top:10px;}
+
+/* a curva: fina, de borda a borda do quadro */
+.cli-app .cli-curva{position:relative;flex:1;display:flex;flex-direction:column;margin:16px -22px 0;}
+.cli-app .cli-curva-area{position:relative;flex:1;min-height:170px;outline:none;touch-action:pan-y;cursor:crosshair;}
 .cli-app .cli-curva-area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
-.cli-app .cli-curva-cheia{mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);}
-.cli-app .cli-curva-linha{fill:none;stroke:var(--accent);stroke-width:2.25px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
-.cli-app .cli-curva-de{stop-color:var(--accent);stop-opacity:.26;}
+.cli-app .cli-curva-linha{fill:none;stroke:var(--accent);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
+.cli-app .cli-curva-de{stop-color:var(--accent);stop-opacity:.2;}
 .cli-app .cli-curva-ate{stop-color:var(--accent);stop-opacity:0;}
 .cli-app .cli-curva-ponto{position:absolute;width:11px;height:11px;margin:-5.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--cli-cartao);pointer-events:none;}
 .cli-app .cli-curva-area:focus-visible .cli-curva-ponto{outline:2px solid var(--accent);outline-offset:4px;}
@@ -47,71 +36,10 @@
 .cli-app .cli-curva-meses span{position:absolute;top:6px;transform:translateX(-50%);}
 .cli-app .cli-curva-meses .aqui{font-weight:600;color:var(--ink);}
 
-/* a pagar: a faixa pela pressa */
-.cli-app .cli-ini :is(.p-vencidas){background:var(--danger-ink);}
-.cli-app .cli-ini :is(.p-semana){background:light-dark(#eab308,#fde047);}
-.cli-app .cli-ini :is(.p-depois){background:color-mix(in srgb,var(--ink) 26%,transparent);}
-.cli-app .cli-ini-faixa{display:flex;gap:3px;height:10px;margin:20px 0 14px;}
-.cli-app .cli-ini-faixa i{flex:1 1 0;min-width:6px;border-radius:99px;}
-.cli-app .cli-ini-partes{display:grid;gap:10px;margin:0 0 20px;padding:0;list-style:none;font-size:13.5px;}
-.cli-app .cli-ini-partes li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px;color:var(--ink-muted);}
-.cli-app .cli-ini-partes li > i{width:8px;height:8px;border-radius:50%;}
-.cli-app .cli-ini-partes b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;}
-.cli-app .cli-ini-proxima{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:auto;padding-top:16px;border-top:1px solid var(--cli-fio);font-size:14px;}
-.cli-app .cli-ini-proxima span{min-width:0;}
-.cli-app .cli-ini-proxima small{display:block;font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-ini-proxima b{font-weight:600;}
 
-/* os impostos: a barra fina de cada um */
-.cli-app .cli-ini-impostos{display:grid;gap:12px;margin:20px 0 0;padding:0;list-style:none;font-size:13.5px;}
-.cli-app .cli-ini-impostos li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;color:var(--ink-muted);}
-.cli-app .cli-ini-impostos b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;}
-.cli-app .cli-ini-impostos li > i{grid-column:1 / -1;display:block;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden;}
-.cli-app .cli-ini-impostos i i{display:block;height:100%;border-radius:99px;background:var(--accent);}
-
-/* o limite: o arco muda de cor quando chega perto */
-.cli-app .cli-ini-arco{position:relative;width:min(100%,250px);margin:auto;padding-top:10px;text-align:center;--arco:light-dark(#16a34a,#4ade80);}
-.cli-app .cli-ini-arco.l-perto{--arco:var(--warn);}
-.cli-app .cli-ini-arco:is(.l-sublimite,.l-passou){--arco:var(--danger-ink);}
-.cli-app .cli-ini-arco svg{display:block;width:100%;}
-.cli-app .cli-ini-arco path{fill:none;stroke:color-mix(in srgb,var(--ink) 9%,transparent);stroke-width:14;stroke-linecap:round;}
-.cli-app .cli-ini-arco path.cheio{stroke:var(--arco);}
-.cli-app .cli-ini-arco .cli-ini-valor{margin-top:-42px;font-size:36px;}
-.cli-app .cli-ini-pontas{display:flex;justify-content:space-between;margin:8px 0 0;font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-ini-limite > .cli-ini-sub{justify-content:center;margin-top:12px;text-align:center;}
-
-/* a equipe: quem tem férias mais perto primeiro */
-.cli-app .cli-ini-pessoas{display:grid;gap:14px;margin:20px 0 0;padding:0;list-style:none;font-size:14px;}
-.cli-app .cli-ini-pessoas li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;}
-.cli-app .cli-ini-pessoas li > span:nth-child(2){overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-ini-pessoas small{font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-ini-pessoas small:is(.t-atencao,.t-aviso,.t-warn){color:var(--warn);}
-.cli-app .cli-ini-pessoas small:is(.t-perigo,.t-ruim,.t-danger){color:var(--danger-ink);}
-.cli-app .cli-ini-equipe > .cli-ini-sub:last-child{margin-top:14px;}
-
-/* os dois atalhos do pé, numa linha */
-.cli-app .card.cli-ini-atalho{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;margin:0;padding:16px 20px;border-radius:18px;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease;}
-.cli-app .card.cli-ini-atalho:hover{border-color:color-mix(in srgb,var(--ink) 24%,var(--cli-linha));}
-.cli-app .cli-ini-atalho:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.cli-app .cli-ini-atalho small{display:block;font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-ini-atalho b{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:16px;font-weight:600;}
-.cli-app .cli-ini-atalho b i{width:8px;height:8px;border-radius:50%;background:var(--accent);}
-.cli-app .cli-ini-atalho-sub{overflow:hidden;font-size:13.5px;color:var(--ink-muted);text-align:right;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-ini-atalho > svg{color:var(--ink-muted);opacity:.6;}
-
-@media (min-width:1000px){.cli-app .cli-ini-alto:not(.so-um){grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);}}
-@media (min-width:700px){.cli-app .cli-ini-atalhos{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:767px){
-  .cli-app :is(.cli-ini,.cli-ini-alto,.cli-ini-meio,.cli-ini-atalhos){gap:12px;}
-  .cli-app .card.cli-ini-quadro{padding:18px;}
-  .cli-app .card.cli-ini-vendas{padding-bottom:0;}
-  .cli-app .cli-ini-cabeca{flex-direction:column;}
-  .cli-app .cli-ini-cabeca dl{margin:0;}
-  .cli-app .cli-curva{margin-inline:6px;}
-  .cli-app .cli-curva-area{min-height:150px;}
+  .cli-app .cli-ini-linha .cli-ini-lado,.cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:0;margin-right:8px;}
+  .cli-app .cli-curva{margin-inline:-18px;}
+  .cli-app .cli-curva-area{min-height:140px;}
   .cli-app .cli-curva-meses{font-size:11px;}
-  .cli-app .cli-curva-meses span:nth-last-child(even){display:none;}
-  .cli-app .cli-ini-atalho-sub{display:none;}
-  .cli-app .card.cli-ini-atalho{grid-template-columns:minmax(0,1fr) auto;}
 }
-@media (prefers-reduced-motion:reduce){.cli-app :is(.cli-ini-quadro,.cli-ini-atalho,.cli-ini-quadro h2 svg){transition:none;}}

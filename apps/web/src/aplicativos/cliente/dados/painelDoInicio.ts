@@ -3,9 +3,8 @@
 import { areaCliente as ac, formatos } from '@nads/core';
 import type { ItemDaBiblioteca } from './biblioteca';
 
-export interface QuadroDoInicio { valor: string; sub: string; tom?: 'atencao' }
-
-const quantos = (n: number, um: string, varios: string) => n + ' ' + (n === 1 ? um : varios);
+/** Um quadro pequeno: os fatos lado a lado e o mais recente no pé. */
+export interface QuadroDoInicio { fatos: { rotulo: string; valor: string; tom?: 'atencao' }[]; pe: { rotulo: string; valor: string } }
 
 /** Um ponto da curva: x e y de 0 a 100 (y = 0 no alto). */
 export interface PontoDaCurva { mes: string; rotulo: string; dica: string; valor: string; x: number; y: number }
@@ -41,27 +40,39 @@ export function partesDoValor(n: number): { inteiro: string; centavos: string } 
   return v < 0 ? { inteiro: t, centavos: '' } : { inteiro: t.slice(0, v), centavos: t.slice(v) };
 }
 
-/** Os maiores impostos do ano, com a barra pela parte do maior; o resto junto em "Outros". */
-export function impostosDoInicio(colunas: readonly string[], totais: readonly number[], quantos = 4): { nome: string; valor: string; largura: number }[] {
-  const todos = colunas.map((nome, i) => ({ nome, v: totais[i] ?? 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
-  const mostra = todos.length > quantos ? [...todos.slice(0, quantos - 1), { nome: 'Outros', v: todos.slice(quantos - 1).reduce((s, x) => s + x.v, 0) }] : todos;
-  const maior = Math.max(1, ...mostra.map(x => x.v));
-  return mostra.map(x => ({ nome: x.nome, valor: formatos.reais(x.v), largura: Math.max(2, Math.round((x.v / maior) * 100)) }));
+/** A logo do órgão de cada imposto do quadro (a coluna traz só o nome). */
+const tipoDoImposto = (nome: string): ac.TipoDeGuia =>
+  /^DAS/.test(nome) ? 'DAS' : /^DAE/.test(nome) ? 'DAE' : /^FGTS/.test(nome) ? 'FGTS' : /^DAM/.test(nome) ? 'DAM' : /^(DARF|INSS|DCTF)/.test(nome) ? 'DARF' : 'outra';
+
+/** Os maiores impostos do ano, cada um com a logo; o resto junto em "Outros". */
+export function impostosDoInicio(colunas: readonly string[], totais: readonly number[], quantos = 5): { nome: string; valor: number; tipo: ac.TipoDeGuia }[] {
+  const todos = colunas.map((nome, i) => ({ nome, valor: totais[i] ?? 0, tipo: tipoDoImposto(nome) })).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
+  return todos.length > quantos ? [...todos.slice(0, quantos - 1), { nome: 'Outros', valor: todos.slice(quantos - 1).reduce((s, x) => s + x.valor, 0), tipo: 'outra' }] : todos;
 }
 
-/** As solicitações: a resposta que espera a pessoa vem primeiro. */
-export function quadroDasSolicitacoes(situacoes: readonly ac.SituacaoDoChamado[], noWhatsapp: number): QuadroDoInicio {
-  const respondidas = situacoes.filter(s => s === 'respondido').length;
-  const abertas = situacoes.filter(s => s === 'aberto' || s === 'em andamento').length + noWhatsapp;
-  if (respondidas) return { valor: quantos(respondidas, 'resposta', 'respostas'), sub: abertas ? abertas + ' em andamento' : 'O escritório respondeu', tom: 'atencao' };
-  return abertas ? { valor: abertas + ' em andamento', sub: 'Com o escritório' } : { valor: 'Nenhuma aberta', sub: 'Precisa de algo? Peça aqui' };
+/** As solicitações: quantas esperam a pessoa, quantas estão com o escritório, e a mais importante no pé. */
+export function situacaoDosPedidos(chamados: readonly Pick<ac.ChamadoDoCliente, 'situacao' | 'titulo'>[], noWhatsapp: number): QuadroDoInicio {
+  const respondidas = chamados.filter(c => c.situacao === 'respondido'), abertas = chamados.filter(c => c.situacao === 'aberto' || c.situacao === 'em andamento');
+  const pe = respondidas[0] ? { rotulo: 'O escritório respondeu', valor: respondidas[0].titulo } : abertas[0] ? { rotulo: 'Com o escritório', valor: abertas[0].titulo } : { rotulo: 'Agora', valor: 'Nenhuma aberta' };
+  return {
+    fatos: [
+      { rotulo: 'Respondidas', valor: String(respondidas.length), ...(respondidas.length ? { tom: 'atencao' as const } : {}) },
+      { rotulo: 'Em andamento', valor: String(abertas.length + noWhatsapp) },
+      { rotulo: 'Concluídas', valor: String(chamados.filter(c => c.situacao === 'concluido').length) },
+    ], pe,
+  };
 }
 
-/** Os documentos (sem as guias): quantos novos e o mais recente que o escritório mandou. */
-export function quadroDosDocumentos(itens: readonly ItemDaBiblioteca[]): QuadroDoInicio {
+/** Os documentos (sem as guias): os novos, os guardados e o mais recente que o escritório mandou. */
+export function situacaoDosDocumentos(itens: readonly ItemDaBiblioteca[]): QuadroDoInicio {
   const docs = itens.filter(i => i.pasta !== 'guias' && i.pasta !== 'enviados' && i.abre);
-  if (!docs.length) return { valor: 'Nenhum ainda', sub: 'O que o escritório enviar fica guardado' };
-  const novos = docs.filter(i => i.novo);
-  const ultimo = [...(novos.length ? novos : docs)].sort((a, b) => b.data.localeCompare(a.data))[0];
-  return { valor: novos.length ? quantos(novos.length, 'novo', 'novos') : quantos(docs.length, 'documento', 'documentos'), sub: ultimo.nome, ...(novos.length ? { tom: 'atencao' as const } : {}) };
+  const novos = docs.filter(i => i.novo), ultimo = [...docs].sort((a, b) => b.data.localeCompare(a.data))[0], mes = ultimo?.data.slice(0, 7);
+  return {
+    fatos: [
+      { rotulo: 'Novos', valor: String(novos.length), ...(novos.length ? { tom: 'atencao' as const } : {}) },
+      { rotulo: 'Guardados', valor: String(docs.length) },
+      ...(ultimo ? [{ rotulo: 'Em ' + formatos.rot(mes).toLowerCase().replace(/ de \d{4}$/, ''), valor: String(docs.filter(d => d.data.startsWith(mes)).length) }] : []),
+    ],
+    pe: { rotulo: 'Mais recente', valor: ultimo?.nome ?? 'Nenhum ainda' },
+  };
 }

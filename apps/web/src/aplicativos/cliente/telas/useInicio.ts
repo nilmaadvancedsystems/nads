@@ -4,7 +4,7 @@
 import { areaCliente as ac, formatos } from '@nads/core';
 import { bibliotecaDoCliente } from '../dados/biblioteca';
 import { grupoAPagar, guiasAPagar, quandoVence } from '../dados/guiasDoMes';
-import { curvaDoInicio, impostosDoInicio, partesDoValor, quadroDasSolicitacoes, quadroDosDocumentos } from '../dados/painelDoInicio';
+import { curvaDoInicio, impostosDoInicio, situacaoDosDocumentos, situacaoDosPedidos } from '../dados/painelDoInicio';
 import { chaveDoMes } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
 import { useDp } from './useDp';
@@ -23,7 +23,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
   const anterior = ultimo ? ac.detalheDoMes(e.meses, ultimo.competencia, hoje)?.anterior : null;
   const vendas = !painel || ultimo?.total == null ? null : {
     titulo: 'Faturado em ' + nomeDoMes(ultimo.competencia) + (empresas.length > 1 ? ' · ' + e.nome : ''),
-    valor: partesDoValor(ultimo.total),
+    valor: ultimo.total,
     variacao: anterior?.variacao ? { texto: pct(Math.abs(anterior.variacao)), subiu: anterior.variacao > 0, sobre: 'sobre ' + nomeDoMes(anterior.competencia) } : null,
     lado: [
       ...(painel.ano ? [{ rotulo: 'No ano', valor: 'R$ ' + formatos.valorCurto(painel.ano.total) }] : []),
@@ -37,12 +37,12 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
   const partes = ([['vencidas', 'Vencidas'], ['semana', 'Próximos 7 dias'], ['depois', 'Depois']] as const).map(([id, rotulo]) => {
     const gs = r.guias.filter(g => (g.situacao === 'vencida' ? 'vencidas' : grupoAPagar(g.vencimento, hoje, true)) === id);
     const v = gs.reduce((s, g) => s + g.valor, 0);
-    return { id, rotulo, n: gs.length, valor: formatos.reais(v), parte: r.total ? (v / r.total) * 100 : 0 };
+    return { id, rotulo, n: gs.length, valor: v, parte: r.total ? (v / r.total) * 100 : 0 };
   }).filter(p => p.n);
   const proxima = r.guias.find(g => g.situacao !== 'vencida');
   const aPagar = {
-    valor: r.guias.length ? partesDoValor(r.total) : null, quantas: r.guias.length + (r.guias.length === 1 ? ' guia' : ' guias'), partes,
-    proxima: proxima ? { nome: ac.rotuloDaGuia(proxima), quando: quandoVence(proxima.situacao, proxima.vencimento).texto, valor: formatos.reais(proxima.valor), tipo: proxima.tipo } : null,
+    valor: r.guias.length ? r.total : null, quantas: r.guias.length + (r.guias.length === 1 ? ' guia' : ' guias'), partes,
+    proxima: proxima ? { nome: ac.rotuloDaGuia(proxima), quando: quandoVence(proxima.situacao, proxima.vencimento).texto, valor: proxima.valor, tipo: proxima.tipo } : null,
   };
 
   // ---------- os impostos do ano (as guias emitidas) ----------
@@ -53,7 +53,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
   const somaDe = (f: (m: ac.MesDoQuadro) => number) => comOsDois.reduce((s, m) => s + f(m), 0);
   const parteDoFaturado = comOsDois.length ? pct((somaDe(m => m.total) / somaDe(m => m.faturamento ?? 0)) * 100) : '';
   const impostos = q.totais.total > 0 ? {
-    titulo: 'Impostos em ' + ano, valor: partesDoValor(q.totais.total),
+    titulo: 'Impostos em ' + ano, valor: q.totais.total,
     sub: !parteDoFaturado ? 'em guias emitidas' : parteDoFaturado + ' do faturado' + (comOsDois.length === 1 ? ' em ' + nomeDoMes(comOsDois[0].competencia) : comOsDois.length < q.meses.filter(m => m.faturamento).length ? ' em ' + comOsDois.length + ' meses' : ''),
     itens: impostosDoInicio(q.colunas, q.totais.impostos),
   } : null;
@@ -61,26 +61,38 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
   // ---------- o limite do regime ----------
   const l = painel?.limite;
   const limite = l ? {
-    titulo: 'Limite do ' + l.nome, porcento: pct(l.fracao * 100, 0), largura: Math.min(100, Math.max(1, l.fracao * 100)), tom: l.situacao,
+    titulo: 'Limite do ' + l.nome, porcento: pct(l.fracao * 100, 0), largura: Math.min(100, Math.max(1, l.fracao * 100)), perto: l.situacao !== 'ok',
     usado: 'R$ ' + formatos.valorCurto(l.usado), teto: 'R$ ' + formatos.valorCurto(l.teto),
     sub: l.situacao === 'passou' ? 'Passou do limite do ano' : l.situacao === 'sublimite' ? 'Passou do sublimite' : 'Ainda cabem R$ ' + formatos.valorCurto(Math.max(0, l.teto - l.usado)) + ' neste ano',
   } : null;
 
   // ---------- a equipe ----------
   const [pessoas] = dp.resumo;
+  const comFerias = (...tons: string[]) => dp.equipeDasFerias.filter(p => tons.includes(p.tom));
+  const vencendo = comFerias('ruim', 'atencao');
   const equipe = area.secoes.dp && pessoas && pessoas.valor !== '0' ? {
-    valor: pessoas.valor, rotulo: pessoas.depois ?? '',
-    // as férias que vencem primeiro no alto; só três, o resto está no RH
-    pessoas: dp.equipeDasFerias.slice(0, 3).map(p => ({ nome: p.nome, tom: p.tom, rotulo: p.tom === 'ruim' ? 'Férias vencidas' : p.tom === 'atencao' ? 'Férias vencendo' : p.tom === 'bom' ? 'Pode tirar férias' : '' })), mais: Math.max(0, dp.equipeDasFerias.length - 3),
-
+    fatos: [
+      { rotulo: 'Ativos', valor: pessoas.valor },
+      { rotulo: 'Férias vencendo', valor: String(vencendo.length), ...(vencendo.length ? { tom: 'atencao' as const } : {}) },
+      { rotulo: 'Podem tirar férias', valor: String(comFerias('bom').length) },
+    ],
+    // quem precisa das férias primeiro (a lista já vem na ordem da pressa)
+    pe: vencendo.length ? { rotulo: vencendo[0].tom === 'ruim' ? 'Férias vencidas' : 'Férias para tirar logo', valor: vencendo[0].nome } : { rotulo: 'Férias', valor: 'Nenhuma vencendo' },
   } : null;
 
   // novo é o que a pessoa ainda não abriu, como o número do menu
   const documentos = bibliotecaDoCliente({ guias: [], documentosDp: area.documentosDp, danfes: area.danfes, documentos: area.secoes.documentos ? area.documentos : [], envios: [] })
     .map(i => ({ ...i, novo: i.novo && naoVistos.includes(i.origem.id) }));
-  const atalhos = [
-    { id: 'chamados' as const, titulo: 'Solicitações', ...quadroDasSolicitacoes(area.chamados.map(c => c.situacao), area.atendimentosDoWhatsapp.filter(a => ac.atendimentoAberto(a.situacao)).length) },
-    { id: 'documentos' as const, titulo: 'Documentos', ...quadroDosDocumentos(documentos) },
+  const pedidos = situacaoDosPedidos(area.chamados, area.atendimentosDoWhatsapp.filter(a => ac.atendimentoAberto(a.situacao)).length);
+  const docs = situacaoDosDocumentos(documentos);
+
+  // o que mais se pede, a um toque; a primeira (enviar) abre a janela de envio
+  const pedir = (tipo: ac.TipoDeChamado) => () => irPara('chamados', { novoChamado: { tipo, titulo: '' } });
+  const acoes = [
+    { id: 'documento', rotulo: 'Pedir documento', icone: 'arquivo' as const, onClick: pedir('documento') },
+    ...(area.secoes.dp ? [{ id: 'admissao', rotulo: 'Solicitar admissão', icone: 'usuario' as const, onClick: pedir('admissao') }] : []),
+    ...(equipe ? [{ id: 'ferias', rotulo: 'Programar férias', icone: 'calendar' as const, onClick: pedir('ferias') }] : []),
+    { id: 'duvida', rotulo: 'Tirar uma dúvida', icone: 'mensagem' as const, onClick: pedir('duvida') },
   ];
-  return { vendas, aPagar, impostos, limite, equipe, atalhos, abrir: irPara };
+  return { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, abrir: irPara };
 }

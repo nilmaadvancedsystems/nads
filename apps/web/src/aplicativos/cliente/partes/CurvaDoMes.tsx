@@ -1,5 +1,5 @@
-// A curva dos últimos meses no Início (28/12/2026, pela referência da Mercury): a linha suave com a área clara embaixo, que some
-// nas pontas. Passar o mouse, tocar ou usar as setas mostra o mês e o valor; sem isso, o ponto fica no mês mais novo.
+// A curva dos últimos meses no Início (28/12/2026, pela referência da Mercury): a linha fina de borda a borda, com a área clara
+// embaixo. Passar o mouse, tocar ou usar as setas mostra o ponto, o mês e o valor.
 import { useId, useState } from 'react';
 import { caminhoSuave, type PontoDaCurva } from '../dados/painelDoInicio';
 
@@ -20,16 +20,16 @@ export function CurvaDoMes({ pontos, rotulo }: { pontos: readonly PontoDaCurva[]
           const passo = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
           if (passo) { ev.preventDefault(); setFoco(Math.max(0, Math.min(ultimo, i + passo))); }
         }}>
-        <svg className="cli-curva-cheia" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="cli-curva-de" /><stop offset="1" className="cli-curva-ate" /></linearGradient></defs>
           <path d={linha + 'L100,100L0,100Z'} fill={'url(#' + id + ')'} />
         </svg>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className="cli-curva-linha" d={linha} /></svg>
         {foco != null && <span className="cli-curva-guia" style={{ left: p.x + '%' }} aria-hidden="true" />}
-        <span className="cli-curva-ponto" style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true" />
+        {foco != null && <span className="cli-curva-ponto" style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true" />}
         {foco != null && <span className={'cli-curva-dica' + (p.x < 15 ? ' esq' : p.x > 85 ? ' dir' : '')} style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true"><small>{p.dica}</small><b>{p.valor}</b></span>}
       </div>
-      <div className="cli-curva-meses" aria-hidden="true">{pontos.map((x, k) => <span key={x.mes} className={k === i ? 'aqui' : ''} style={{ left: x.x + '%' }}>{x.rotulo}</span>)}</div>
+      <div className="cli-curva-meses" aria-hidden="true">{pontos.map((x, k) => k > 0 && k < ultimo && (pontos.length < 7 || k % 2 === 1) && <span key={x.mes} className={k === foco ? 'aqui' : ''} style={{ left: x.x + '%' }}>{x.rotulo}</span>)}</div>
     </div>
   );
 }
