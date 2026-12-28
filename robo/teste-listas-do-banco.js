@@ -34,6 +34,7 @@ function servidor() {
     const l = { mudou: id => { doc(id); fecha(); }, st };
     setImmediate(() => {
       if (s.modo === 'recusa' && veio !== null) { manda({ targetChange: { targetChangeType: 'REMOVE', targetIds: [1], cause: { code: 3, message: 'ponto inválido' } } }); return; }
+      if (s.modo === 'reset-e-cai') { s.modo = ''; manda({ targetChange: { targetChangeType: 'RESET', targetIds: [1] } }); setImmediate(() => st.destroy(Object.assign(new Error('caiu'), { code: 14 }))); return; }
       if (s.modo === 'cai') { st.destroy(Object.assign(new Error('sem permissão'), { code: 7 })); return; }
       manda({ targetChange: { targetChangeType: 'ADD', targetIds: [1] } });
       if (veio !== null && veio >= s.vence) { if (s.modo !== 'esquece') for (const id of new Set(s.hist.filter(h => h[0] > veio).map(h => h[1]))) doc(id); }
@@ -49,7 +50,8 @@ function servidor() {
   s.db = () => {
     const db = new Firestore({ projectId: 'p' });
     db.initializeIfNeeded = async () => {};
-    db.requestStream = async (metodo, bidi, pedido) => s.ligar(pedido);
+    // sem rede: a abertura esgota as tentativas e a biblioteca fecha o ouvinte com o código 14
+    db.requestStream = async (metodo, bidi, pedido) => { if (s.modo === 'rede') throw Object.assign(new Error('UNAVAILABLE'), { code: 14 }); return s.ligar(pedido); };
     const col = db.collection.bind(db);
     const Snap = d => ({ exists: true, ref: db.doc('clientes/' + d.name.split('/').pop()), updateTime: new Timestamp(Number(d.updateTime.seconds), 0) });
     db.collection = nome => {
@@ -141,14 +143,14 @@ async function rodarEFechar(s, extra) { const a = abrir(s, extra); await ate(() 
   { // o ponto venceu no banco: RESET
     const s = comDocs(4); const pasta = await rodarEFechar(s); s.tirar('c1'); s.por('c2', campo('Dois')); s.vence = 999;
     const a = abrir(s, { pasta }); await ate(() => a.chegadas.length);
-    igual('ponto vencido: a lista é a do banco', [a.ult().ids, a.ult().nomes[0], s.completas], [['c2', 'c3', 'c4'], 'Dois', 1]);
+    igual('ponto vencido: a lista é a do banco, numa entrega só', [a.chegadas.length, a.ult().ids, a.ult().nomes[0]], [1, ['c2', 'c3', 'c4'], 'Dois']);
     verdade('ponto vencido: conta como leitura completa', a.linhas.some(l => /3 registros lidos do banco/.test(l)));
     a.lista.encerrar();
   }
   { // o banco avisa que a quantidade não bate (existence filter)
     const s = comDocs(4); const pasta = await rodarEFechar(s); s.docs.delete('c1'); s.modo = 'filtro';
     const a = abrir(s, { pasta }); await ate(() => a.chegadas.length && a.ult().ids.length === 3, 6000);
-    igual('quantidade avisada pelo banco: a biblioteca lê tudo antes de entregar', [a.chegadas[0].ids, s.completas], [['c2', 'c3', 'c4'], 1]);
+    igual('quantidade avisada pelo banco: lê tudo antes de entregar', [a.chegadas[0].ids, s.completas], [['c2', 'c3', 'c4'], 1]);
     a.lista.encerrar();
   }
   { // o banco esquece uma exclusão e não avisa: a contagem pega
@@ -185,6 +187,50 @@ async function rodarEFechar(s, extra) { const a = abrir(s, extra); await ate(() 
     const a = abrir(s, { pasta, db }); await ate(() => a.linhas.some(l => /conferência do dia/.test(l)));
     igual('conferência com mudança no meio: não acusa', [fs.existsSync(f + '.desligado'), a.linhas.some(l => /ATENÇÃO/.test(l)), a.ult().ids], [false, false, ['c2', 'c3', 'c4']]);
     a.lista.encerrar();
+  }
+  { // RESET e a conexão cai no meio da releitura: o apagado não pode sobrar
+    const s = comDocs(4); const pasta = await rodarEFechar(s); s.tirar('c1'); s.vence = 999; s.modo = 'reset-e-cai';
+    const a = abrir(s, { pasta }); await ate(() => a.chegadas.length, 6000);
+    igual('ponto vencido e queda no meio: o apagado não sobra', a.chegadas[0].ids, ['c2', 'c3', 'c4']);
+    a.lista.encerrar();
+  }
+  { // sem rede na partida: o arquivo continua valendo
+    const s = comDocs(4); const pasta = await rodarEFechar(s); s.tirar('c1'); s.modo = 'rede';
+    const a = abrir(s, { pasta, esperaMs: 20 }); await ate(() => a.linhas.some(l => /continuo do arquivo/.test(l))); s.modo = '';
+    await ate(() => a.chegadas.length);
+    igual('sem rede na partida: volta e continua do arquivo', [a.ult().ids, s.completas], [['c2', 'c3', 'c4'], 0]);
+    // e com o robô ligado
+    s.modo = 'rede'; const linhasAntes = a.linhas.length; for (const l of [...s.abertas]) { s.abertas.delete(l); l.st.destroy(Object.assign(new Error('caiu'), { code: 14 })); }
+    await ate(() => a.linhas.length > linhasAntes, 6000); s.tirar('c2'); s.modo = ''; await ate(() => a.ult().ids.length === 2);
+    igual('queda com o robô ligado: continua de onde estava', [a.ult().ids, s.completas, a.perdas.n > 0], [['c3', 'c4'], 0, true]);
+    a.lista.encerrar();
+  }
+  { // três quedas seguidas com o arquivo: desiste dele
+    const s = comDocs(4); const pasta = await rodarEFechar(s); s.modo = 'rede';
+    const a = abrir(s, { pasta, esperaMs: 10 }); await ate(() => a.linhas.some(l => /leio tudo/.test(l))); s.modo = ''; await ate(() => a.chegadas.length);
+    igual('três quedas com o arquivo: lê tudo', [a.ult().ids.length, s.completas], [4, 1]); a.lista.encerrar();
+  }
+  { // a contagem falha uma vez: tenta de novo e acha o apagado
+    const s = comDocs(4); const pasta = await rodarEFechar(s); s.docs.delete('c1');
+    const db = s.db(); const col = db.collection; let n = 0;
+    db.collection = x => { const c = col(x); const conta = c.count; c.count = () => (++n === 1 ? { get: async () => { throw new Error('sem rede'); } } : conta()); return c; };
+    const a = abrir(s, { pasta, db, repetirMs: 10 }); await ate(() => a.chegadas.length > 1);
+    igual('contagem que falha: repete e corrige', [a.ult().ids, n > 1], [['c2', 'c3', 'c4'], true]); a.lista.encerrar();
+  }
+  { // importação de 25 no meio da conferência: não é defeito
+    const s = comDocs(4); const pasta = await rodarEFechar(s);
+    const v8 = require('v8'); const f = path.join(pasta, fs.readdirSync(pasta).find(n => n.endsWith('.bin')));
+    const j = v8.deserialize(fs.readFileSync(f)); j.completaEm = 0; fs.writeFileSync(f, v8.serialize(j));
+    const db = comLeituraUnica(s); const col = db.collection; let foi = false;
+    db.collection = x => { const c = col(x); const g = c.get; c.get = async () => { const r = await g(); if (!foi) { foi = true; for (let i = 0; i < 25; i++) s.por('i' + i, campo('Importada')); } return r; }; return c; };
+    const a = abrir(s, { pasta, db }); await ate(() => a.linhas.some(l => /conferência/.test(l)));
+    igual('importação no meio da conferência: não acusa', [fs.existsSync(f + '.desligado'), a.linhas.some(l => /29 iguais ao banco/.test(l))], [false, true]); a.lista.encerrar();
+  }
+  { // o Windows não deixou trocar o arquivo: o anterior fica
+    const s = comDocs(4); const pasta = await rodarEFechar(s); const a = abrir(s, { pasta }); await ate(() => a.chegadas.length); await ate(() => a.lista.gravar());
+    const de = fs.renameSync; fs.renameSync = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+    const gravou = a.lista.gravar(); fs.renameSync = de;
+    igual('gravação que falha: o arquivo anterior fica, sem sobra', [gravou, fs.readdirSync(pasta).map(n => path.extname(n))], [false, ['.bin']]); a.lista.encerrar();
   }
   { // sem rede ou sem permissão: espera, avisa quem guarda cópia e não usa mais o arquivo
     const s = comDocs(3); s.modo = 'cai'; const a = abrir(s); await ate(() => a.perdas.n);

@@ -37,6 +37,10 @@ const GRAVAR_DEPOIS_MS = 5 * 1000;
 const CONFERIR_A_CADA_MS = 24 * 36e5;
 const RECONFERIR_MS = 10 * 1000;
 const MAX_DIFERENCAS = 20;
+const REPETIR_CONFERENCIA_MS = 60 * 1000;
+// queda de rede, credencial ou cota (códigos do gRPC): o arquivo continua valendo. O resto é o banco recusando o pedido
+const QUEDA = new Set([1, 2, 4, 8, 10, 13, 14, 16]);
+const MAX_QUEDAS_COM_ARQUIVO = 3;
 
 /** As peças de dentro da biblioteca, ou null (versão não testada, outra cópia da biblioteca, db de teste). */
 function pecasDaBiblioteca(db) {
@@ -58,6 +62,12 @@ function pecasDaBiblioteca(db) {
 
 const nomeDoProcesso = () => path.basename(String(process.argv[1] || 'robo'), '.js').replace(/[^\w-]/g, '_') || 'robo';
 const texto = err => String((err && err.message) || err);
+/** O erro é queda (true) ou recusa do banco? O alvo removido pelo banco chega sem código, só "Error 3: ...". */
+function foiQueda(err) {
+  if (err && err.code === 'consumo-pausada') return true;
+  const n = err && typeof err.code === 'number' ? err.code : Number((/^Error (\d+):/.exec(texto(err)) || [])[1]);
+  return QUEDA.has(n);
+}
 const dormir = ms => new Promise(r => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 
 // ---------- o arquivo ----------
@@ -94,6 +104,7 @@ function criarLista(db, lista, log, o) {
   let relogioGravar = null, relogioLigar = null;
   let espera = 30000;
   let volta = 0;                // cada ligação do ouvinte; o que sobrar da anterior é ignorado
+  let quedas = 0;               // seguidas, antes da primeira resposta, continuando do arquivo
   let encerrada = false;
   let ponto = null, pontoEm = 0;  // o último ponto visto e quando ele mudou (sem rede o ponto envelhece, o arquivo também)
 
@@ -110,7 +121,7 @@ function criarLista(db, lista, log, o) {
       for (const [nome, d] of w.docMap) docs.push({ nome, campos: d._fieldsProto, criado: [d.createTime.seconds, d.createTime.nanoseconds], mudado: [d.updateTime.seconds, d.updateTime.nanoseconds] });
       gravarArquivo(arquivo, { formato: FORMATO, banco: db.formattedName, lista, biblioteca: o.pecas.version, em: pontoEm, completaEm, ponto, docs });
       return true;
-    } catch (err) { apagar(arquivo); log('lista ' + lista + ': não gravei o arquivo - ' + texto(err)); return false; }
+    } catch (err) { apagar(arquivo + '.tmp'); log('lista ' + lista + ': não gravei o arquivo (fica o anterior) - ' + texto(err)); return false; }
   }
   const agendarGravar = () => { if (!relogioGravar) { relogioGravar = setTimeout(gravar, GRAVAR_DEPOIS_MS); if (relogioGravar.unref) relogioGravar.unref(); } };
 
@@ -144,9 +155,10 @@ function criarLista(db, lista, log, o) {
     return false;
   }
 
-  /** A lista inteira do banco é igual à que continuou do arquivo? Devolve os nomes diferentes. */
+  /** A lista inteira do banco é igual à que continuou do arquivo? Devolve { n, certeza }. */
   async function diferencas(minha) {
-    const s = await consulta().get();
+    const nenhuma = { n: 0, certeza: true };
+    let s = await consulta().get();
     const difere = (doBanco, nome) => {
       const meu = watch.docMap.get(nome);
       return doBanco && doBanco.exists ? !meu || meu.updateTime.valueOf() < doBanco.updateTime.valueOf() : !!meu;
@@ -155,40 +167,55 @@ function criarLista(db, lista, log, o) {
       const doBanco = new Map(s.docs.map(d => [d.ref.path, d]));
       return [...new Set([...doBanco.keys(), ...watch.docMap.keys()])].filter(n => difere(doBanco.get(n), n));
     };
-    if (minha !== volta || !olhar().length) return [];
+    if (minha !== volta || !olhar().length) return nenhuma;
     await dormir(o.reconferirMs || RECONFERIR_MS);     // o que mudou durante a leitura chega pelo ouvinte
-    if (minha !== volta) return [];
-    const suspeitos = olhar();
-    if (suspeitos.length > MAX_DIFERENCAS) return suspeitos;
+    if (minha !== volta) return nenhuma;
+    let suspeitos = olhar();
+    if (suspeitos.length > MAX_DIFERENCAS) {
+      // muita coisa mudou de uma vez (uma importação?): só conta o que diferir também numa leitura nova
+      const antes = new Set(suspeitos);
+      s = await consulta().get();
+      if (minha !== volta) return nenhuma;
+      suspeitos = olhar().filter(n => antes.has(n));
+      if (suspeitos.length > MAX_DIFERENCAS) return { n: suspeitos.length, certeza: false };
+    }
     const certos = [];
     for (const nome of suspeitos) {
       const d = await db.doc(nome).get();
-      if (minha !== volta) return [];
+      if (minha !== volta) return nenhuma;
       if (difere(d, nome)) certos.push(nome);
     }
-    return certos;
+    return { n: certos.length, certeza: true };
   }
 
-  async function conferir(minha) {
+  async function conferir(minha, tentativa = 0) {
     try {
       if (!(await conferirQuantidade(minha))) { recomecar('a quantidade não bate com a do banco'); return; }
       if (minha !== volta || agora() - completaEm < CONFERIR_A_CADA_MS) return;
       const dif = await diferencas(minha);
       if (minha !== volta) return;
-      if (dif.length) {
-        try { fs.writeFileSync(sinalDesligado, new Date(agora()).toISOString() + ' ' + dif.length + ' registro(s) diferente(s) do banco\n'); } catch (e) { /* segue: lê tudo agora */ }
-        recomecar('ATENÇÃO: a conferência achou ' + dif.length + ' registro(s) diferente(s) do banco e desliguei o arquivo');
+      if (dif.n && !dif.certeza) { recomecar('a conferência achou ' + dif.n + ' registros diferentes de uma vez'); return; }
+      if (dif.n) {
+        try { fs.writeFileSync(sinalDesligado, new Date(agora()).toISOString() + ' ' + dif.n + ' registro(s) diferente(s) do banco\n'); } catch (e) { /* segue: lê tudo agora */ }
+        recomecar('ATENÇÃO: a conferência achou ' + dif.n + ' registro(s) diferente(s) do banco e desliguei o arquivo');
         return;
       }
       completaEm = agora();
       gravar();
       log('lista ' + lista + ': conferência do dia, ' + watch.docMap.size + ' iguais ao banco');
-    } catch (err) { log('lista ' + lista + ': não consegui conferir - ' + texto(err)); }
+    } catch (err) {
+      if (minha !== volta) return;
+      const ms = Math.min((o.repetirMs || REPETIR_CONFERENCIA_MS) * 2 ** tentativa, 30 * 60 * 1000);
+      log('lista ' + lista + ': não consegui conferir (' + texto(err) + '); tento de novo em ' + Math.round(ms / 1000) + 's');
+      await dormir(ms);
+      if (minha === volta && !encerrada) return conferir(minha, tentativa + 1);
+    }
   }
 
   function chegou(snap, minha, lidos, continuou) {
     if (minha !== volta) return;
     espera = 30000;
+    quedas = 0;
     const primeira = !ultimo || ultimo.volta !== minha;
     consumo.contarLeituras(TAREFA, lidos);
     ultimo = { snap, volta: minha };
@@ -206,11 +233,21 @@ function criarLista(db, lista, log, o) {
   function caiu(err, minha, continuou) {
     if (minha !== volta || encerrada) return;
     const jaTinha = ultimo && ultimo.volta === minha;
+    if (foiQueda(err) && (jaTinha || (continuou && ++quedas < MAX_QUEDAS_COM_ARQUIVO))) {
+      // os documentos e o ponto da memória continuam certos: guarda e continua deles quando a rede voltar
+      if (jaTinha) gravar();
+      soltar();
+      log('lista ' + lista + ': perdi o ouvinte (' + texto(err) + '); continuo do arquivo em ' + Math.round(espera / 1000) + 's');
+      relogioLigar = setTimeout(() => ligar(true), o.esperaMs || espera);
+      espera = Math.min(espera * 2, 30 * 60 * 1000);
+      return;
+    }
     soltar();
     apagar(arquivo);
+    quedas = 0;
     if (continuou && !jaTinha) { log('lista ' + lista + ': o banco não aceitou continuar do arquivo (' + texto(err) + '); leio tudo'); ligar(false); return; }
     log('lista ' + lista + ': perdi o ouvinte (' + texto(err) + '); tento de novo em ' + Math.round(espera / 1000) + 's');
-    relogioLigar = setTimeout(() => ligar(false), espera);
+    relogioLigar = setTimeout(() => ligar(false), o.esperaMs || espera);
     espera = Math.min(espera * 2, 30 * 60 * 1000);
   }
 
@@ -244,7 +281,7 @@ function criarLista(db, lista, log, o) {
       } catch (err) { semente = null; log('lista ' + lista + ': arquivo com registro ruim (' + texto(err) + '); leio tudo'); apagar(arquivo); }
     }
     const w = new p.QueryWatch(db, q, q._queryOptions && q._queryOptions.converter);
-    let continuou = !!semente;
+    const continuou = !!semente;
     completaEm = continuou ? guardado.completaEm : 0;
     let primeira = true;
     watch = w;
@@ -252,15 +289,16 @@ function criarLista(db, lista, log, o) {
       const snap = new p.QuerySnapshot(q, lidoEm, tamanho, docs, mudancas);
       const mudou = snap.docChanges().length;
       const lidos = primeira ? (continuou ? Math.max(1, mudou, w.lidosDoBanco || 0) : Math.max(1, tamanho)) : mudou;
-      // o banco mandou recomeçar (ponto vencido): a biblioteca leu tudo, e a lista vale como completa
-      if (primeira && w.recomecou) continuou = false;
       primeira = false;
       chegou(snap, minha, lidos, continuou);
     }, err => caiu(err, minha, continuou));
     if (semente) {
       // a ligação com o banco só começa depois deste trecho (initStream espera uma promessa)
+      // O banco mandou recomeçar (ponto vencido ou quantidade diferente) antes da primeira entrega: joga fora o que veio do
+      // arquivo e lê tudo do zero. Deixar com a biblioteca não serve: se a conexão cair no meio da releitura, ela esquece o
+      // que ia tirar e o registro apagado fica na lista.
       const resetar = w.resetDocs.bind(w);
-      w.resetDocs = () => { w.recomecou = true; resetar(); };
+      w.resetDocs = () => { if (primeira && minha === volta) recomecar('o banco não continuou do ponto guardado'); else resetar(); };
       const receber = w.onData.bind(w);
       w.onData = proto => { if (proto && proto.documentChange) w.lidosDoBanco = (w.lidosDoBanco || 0) + 1; receber(proto); };
       for (const d of semente) w.addDoc(d);
