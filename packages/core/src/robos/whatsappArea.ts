@@ -18,25 +18,28 @@ const dia = (iso: unknown) => {
 
 /**
  * As linhas dos pedidos da empresa para a IA: o assunto, a situação e o passo; nunca o que foi escrito neles. O link com várias
- * empresas não diz de qual delas é o pedido: esse fica de fora (quem escreve pode ser só de uma).
+ * empresas não diz de qual delas é o pedido: dele a Sona só sabe que existe (quem escreve pode ser só de uma).
  */
 export function linhasDosPedidos(chamados: readonly unknown[], codigo: string, agora: number): string[] {
+  let doGrupo = false;
   const lista = chamados.flatMap(x => {
     const c = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
     const codigos = [...new Set((Array.isArray(c.codigos) ? c.codigos : []).map(Number))];
     const situacao = String(c.situacao) as SituacaoDoChamado;
-    if (codigos.length !== 1 || codigos[0] !== Number(codigo) || !(situacao in ROTULO_DA_SITUACAO_DO_CHAMADO)) return [];
+    if (!codigos.includes(Number(codigo)) || !(situacao in ROTULO_DA_SITUACAO_DO_CHAMADO)) return [];
     const em = Date.parse(String(c.atualizadoEm || c.criadoEm || '')) || 0;
     if (situacao === 'concluido' && agora - em > CONCLUIDO_VALE_MS) return [];
+    if (codigos.length > 1) { doGrupo = true; return []; }
     return [{ c, situacao, em }];
   }).sort((a, b) => Number(a.situacao === 'concluido') - Number(b.situacao === 'concluido') || b.em - a.em).slice(0, MAX_PEDIDOS);
-  if (!lista.length) return ['Pedidos na Área do Cliente: nenhum em aberto.'];
+  const aviso = doGrupo ? ['Há pedido na Área do Cliente feito num acesso de várias empresas, sem dizer de qual: a situação dele está na Área, em Solicitações. Não diga que não há pedido'] : [];
+  if (!lista.length) return doGrupo ? aviso : ['Pedidos na Área do Cliente: nenhum em aberto.'];
   return lista.map(({ c, situacao }) => {
     const passo = passoAtual(String(c.tipo), lerPassos(String(c.tipo), c.passos));
     const titulo = semNumerosLongos(String(c.titulo || 'sem assunto')).replace(/\s+/g, ' ').trim().slice(0, 80);
     return 'Pedido na Área do Cliente "' + titulo + '"' + (dia(c.criadoEm) ? ', aberto em ' + dia(c.criadoEm) : '') + ': ' + ROTULO_DA_SITUACAO_DO_CHAMADO[situacao].toLowerCase()
       + (situacao === 'respondido' ? ' em ' + dia(c.atualizadoEm) + ' (a resposta está na Área do Cliente)' : situacao === 'concluido' ? ' em ' + dia(c.atualizadoEm) : passo ? ', passo ' + passo.n + ' de ' + passo.total + ' (' + passo.nome + ')' : '');
-  });
+  }).concat(aviso);
 }
 
 /** O aviso de que a equipe respondeu ou concluiu o pedido: só o assunto e onde ver, nunca a resposta. */
@@ -63,20 +66,24 @@ export const linkDaArea = (token: unknown, aba = ''): string =>
   /^[0-9a-f]{40}$/.test(String(token || '')) ? 'https://cliente.nilmacontabilidade.com/cliente/' + String(token) + (aba ? '/' + aba : '') : '';
 
 const DA_AREA = /\b(area (d[oe]s? )?clientes?|portal (d[oe]s? )?clientes?)\b/;
-const OUTRA_COISA = /\b(gov|e ?cac|certificado|certidao|banco|boleto|guias?|pix|mandei|wi ?fi|computador|e ?mails?|sieg|nota|notas|nf ?s?e|emissor|documentos?|folha|holerites?|das|darf|fgts|conectividade|esocial|prefeitura|receita)\b/;
-const NAO_DEU = /\bnao (chegou|chega|recebi|veio|apareceu|aparece|achei|acho|funciona|funcionou|deu certo)\b|\bsumiu\b|\berro\b/;
+/**
+ * As únicas palavras de quem só quer o link ou a senha. Qualquer outra ("Simples Nacional", "rescisão", "ponto", "não chegou") quer dizer
+ * que há mais na mensagem: a resposta pronta não serve, e o texto inteiro segue para a IA ou a equipe.
+ */
+const SO_DA_AREA = new Set(('oi ola bom boa dia tarde noite tudo bem td blz por favor pf pfv gentileza obrigado obrigada ajuda ajudar '
+  + 'eu me a o as os um uma e de do da dos das no na em ao pra para pro que qual quais cade eh ta esta estou to aqui ai la minha meu voces vcs voce vc sou cliente clientes '
+  + 'quero queria preciso gostaria pode podem poderia manda mande mandar passa passe passar envia enviar enviem informa sabe dizer como onde fica faco faz fazer '
+  + 'entro entrar entra acesso acessar acessa acesse abro abrir logar logo link endereco site area portal app aplicativo login nilma contabilidade escritorio '
+  + 'senha esqueci esqueceu perdi trocar mudar criar crio cadastrar redefinir resetar recuperar alterar nova novo primeira primeiro vez nao lembro sei tenho consigo consegui conseguindo').split(' '));
 
 /** "Qual o link da área do cliente?" → 'link'; "esqueci a senha", "não consigo entrar no site" → 'senha'; o resto, null (segue como sempre). */
 export function pedidoDaArea(texto: string): 'link' | 'senha' | null {
-  const t = semAcento(texto).replace(/[^a-z0-9]+/g, ' ').trim();
-  if (!t || t.split(' ').length > 25 || OUTRA_COISA.test(t) || NAO_DEU.test(t)) return null;
-  const senhaDe = /\bsenha (?:d[aoe]s?|para|pra) (?:o |a |meu |minha |entrar (?:n[ao] |em )?|acessar (?:o |a )?)?(\w+)/.exec(t);
-  if (/\bsenha\b/.test(t)) {
-    if (senhaDe && !/^(area|portal|site|clientes?|login|acesso|entrar|acessar|app|aplicativo|nilma|contabilidade|escritorio|voces)$/.test(senhaDe[1])) return null;
-    return /\b(esqueci|esqueceu|perdi|trocar|mudar|criar|cadastrar|redefinir|resetar|recuperar|alterar|nova|primeir[ao]|nao (lembro|sei|tenho)|qual|cade)\b/.test(t) ? 'senha' : null;
-  }
+  // o texto pronto da tela de entrar termina com "A minha empresa é: ..."
+  const t = texto.split('\n').map(l => semAcento(l).replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(a )?minha empresa e\b.*$/, '')).join(' ').replace(/\s+/g, ' ').trim();
+  if (!t || t.split(' ').some(p => !SO_DA_AREA.has(p))) return null;
+  if (/\bsenha\b/.test(t)) return /\b(esqueci|esqueceu|perdi|trocar|mudar|criar|crio|cadastrar|redefinir|resetar|recuperar|alterar|nova|primeir[ao]|nao (lembro|sei|tenho)|qual|cade)\b/.test(t) ? 'senha' : null;
   if (/\bnao (consigo|consegui|estou conseguindo|to conseguindo) (entrar|acessar|logar|abrir)( n[oa]| o| a| em)? (area|portal|site|app|aplicativo)\b/.test(t)) return 'senha';
-  return DA_AREA.test(t) && /\b(link|endereco|site|acesso|acessar|acesso|acessa|entrar|entro|entra|abrir|abro|onde|como)\b/.test(t) ? 'link' : null;
+  return DA_AREA.test(t) && /\b(link|endereco|site|acesso|acessar|acessa|entrar|entro|entra|abrir|abro|onde|como)\b/.test(t) ? 'link' : null;
 }
 
 /** As mensagens prontas (o jeito da Sona: sem dois-pontos, aspas nem exclamação; o endereço numa linha só dele). */
@@ -107,18 +114,44 @@ function nomeParaComparar(nome: string): string {
   return n;
 }
 
-/** A mensagem é só o nome da empresa ("a Mercado Sul", "é da Mercado Sul mesmo"): a resposta à pergunta "Qual delas?". */
-export const soONomeDaEmpresa = (texto: string, nome: string): boolean =>
-  semAcento(texto).split(/[^a-z0-9]+/).filter(Boolean).length <= nomeParaComparar(nome).split(' ').length + 5;
+const LIGACAO = new Set(('a o as os e eh da do de das dos na no pra para pela com por favor pf empresa mesmo isso essa esse esta so somente aqui agora sobre sou quero ok sim oi ola bom boa dia tarde noite obrigado obrigada '
+  + 'ltda me mei epp eireli s sa ss unipessoal limitada').split(' '));
+const limpo = (texto: string) => ' ' + semAcento(texto).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+
+/** A mensagem é só o nome da empresa ("a Mercado Sul", "é da Mercado Sul mesmo"): a resposta à pergunta "Qual delas?". Sobrou outra palavra, há um pedido junto. */
+export const soONomeDaEmpresa = (texto: string, nome: string): boolean => {
+  const n = nomeParaComparar(nome), t = limpo(texto);
+  return !!n && t.includes(' ' + n + ' ') && t.split(' ' + n + ' ').join(' ').split(' ').filter(Boolean).every(p => LIGACAO.has(p));
+};
+
+// "não é a Mercado Sul", "não quero da Mercado Sul"
+const NEGADA = /\b(nao|nem|sem ser|exceto|menos)( (e|eh|era|foi|seria|a|o|da|do|de|pra|para|na|no|empresa|quero|mais|com))* $/;
+// a empresa como outra parte do negócio: "vendi para a Mercado Sul", "comprei da Mercado Sul", "o cliente Mercado Sul"
+const DE_FORA = /\b(compr(ei|amos|ou|ar)|vend(i|emos|eu|er)|receb(i|emos|eu)|pagu?(ei|amos|ou|ar)|cobr(ei|amos|ou|ar)|devo|devemos|clientes?|fornecedor(a|es)?|contra)( (d?[ao]|de|para|pra|pro|com|n[ao]|empresa))* $/;
+const NEGOCIO = /\b(vend\w*|compr\w*|notas?|nf ?s?e|emit\w*|receb\w*|clientes?|fornecedor\w*|contratos?|boletos?|cobr\w*|prest\w*|servicos?)\b/;
+const PARA_ELA = /\b(para|pra|pro|com|na|no)( [ao])?( empresa)? $/;
+
+/** As empresas do número citadas no texto, com o jeito da citação: `clara` = é dela que se fala, não uma parte do negócio. */
+function citadas<T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): { e: T; clara: boolean }[] {
+  const t = limpo(texto);
+  const achadas = empresas.map(e => ({ e, n: nomeParaComparar(e.nome) })).filter(x => x.n.length >= 4 && t.includes(' ' + x.n + ' '));
+  // "Fito Alimentos" também contém "Fito": vale o nome mais completo
+  return achadas.filter(x => !achadas.some(y => y.n !== x.n && (' ' + y.n + ' ').includes(' ' + x.n + ' '))).flatMap(({ e, n }) => {
+    const antes: string[] = [];
+    for (let i = t.indexOf(' ' + n + ' '); i >= 0; i = t.indexOf(' ' + n + ' ', i + 1)) if (!NEGADA.test(t.slice(0, i + 1)) && t.slice(i + n.length + 2) !== 'nao ') antes.push(t.slice(0, i + 1));
+    return antes.length ? [{ e, clara: antes.some(a => !DE_FORA.test(a) && !(PARA_ELA.test(a) && NEGOCIO.test(a))) }] : [];
+  });
+}
+
+/** As empresas do número que aparecem no texto (a legenda, o nome do arquivo), claras ou não; as negadas ficam de fora. */
+export const empresasCitadas = <T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): T[] => citadas(texto, empresas).map(x => x.e);
 
 /**
  * A empresa escrita na mensagem ("..., da empresa Mercado Sul LTDA"), só entre as do número. Duas com o mesmo nome (matriz e
- * filial), ou duas citadas: null, e a Sona pergunta como sempre.
+ * filial), duas citadas, a negada ("não é a Mercado Sul") ou a que é parte do negócio ("vendi para a Mercado Sul"): null, e a
+ * conversa segue como estava (ou a Sona pergunta).
  */
 export function empresaDita<T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): T | null {
-  const t = ' ' + semAcento(texto).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-  const achadas = empresas.map(e => ({ e, n: nomeParaComparar(e.nome) })).filter(x => x.n.length >= 4 && t.includes(' ' + x.n + ' '));
-  // "Fito Alimentos" também contém "Fito": vale o nome mais completo
-  const certas = achadas.filter(x => !achadas.some(y => y.n !== x.n && (' ' + y.n + ' ').includes(' ' + x.n + ' ')));
-  return certas.length === 1 ? certas[0].e : null;
+  const c = citadas(texto, empresas);
+  return c.length === 1 && (c[0].clara || soONomeDaEmpresa(texto, c[0].e.nome)) ? c[0].e : null;
 }

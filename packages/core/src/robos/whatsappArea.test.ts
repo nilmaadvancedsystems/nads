@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { empresaDita, linhasDosPedidos, linkDaArea, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea } from './whatsappArea';
+import { empresaDita, empresasCitadas, linhasDosPedidos, linkDaArea, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea, soONomeDaEmpresa } from './whatsappArea';
 import { informacoesDaEmpresa, REGRAS_DA_CONVERSA } from './whatsappAtendimento';
 import { errosDaFrase } from './whatsappJeitoDaSona';
 
@@ -12,8 +12,15 @@ describe('os pedidos da Área para a Sona', () => {
     expect(l).toEqual(['Pedido na Área do Cliente "Contrato", aberto em 22/12/2026: respondido em 27/12/2026 (a resposta está na Área do Cliente)', 'Pedido na Área do Cliente "Férias da Joana", aberto em 22/12/2026: aberto']);
     expect(l.join()).not.toContain('segredo');
   });
-  it('o do link com duas empresas, o de outra e o concluído há mais de 30 dias ficam de fora', () => {
-    expect(linhasDosPedidos([pedido({ codigos: [123, 456] }), pedido({ codigos: [456] }), pedido({ situacao: 'concluido', atualizadoEm: '2026-11-01T12:00:00Z' })], '123', AGORA)).toEqual(['Pedidos na Área do Cliente: nenhum em aberto.']);
+  it('o do link com várias empresas: diz que existe, sem o assunto, e nunca "nenhum em aberto"', () => {
+    const l = linhasDosPedidos([pedido({ codigos: [123, 456] })], '123', AGORA);
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatch(/várias empresas.*Não diga que não há/);
+    expect(l[0]).not.toContain('Joana');
+    expect(linhasDosPedidos([pedido({ codigos: [123, 456] }), pedido({ titulo: 'Contrato' })], '123', AGORA)).toHaveLength(2);
+  });
+  it('o de outra empresa e o concluído há mais de 30 dias ficam de fora', () => {
+    expect(linhasDosPedidos([pedido({ codigos: [456] }), pedido({ situacao: 'concluido', atualizadoEm: '2026-11-01T12:00:00Z' })], '123', AGORA)).toEqual(['Pedidos na Área do Cliente: nenhum em aberto.']);
   });
   it('vêm antes do resto nas informações, e há regra para usá-los', () => {
     expect(informacoesDaEmpresa({ agora: AGORA, pedidos: ['P'], faltando: [], competenciaDasPendencias: '2026-11' })[0]).toBe('P');
@@ -30,6 +37,11 @@ describe('o link e a senha da Área', () => {
   it.each(['qual o link da área do cliente?', 'Como entro na area do cliente', 'me passa o site da Área do Cliente'])('link: %s', t => expect(pedidoDaArea(t)).toBe('link'));
   it.each(['esqueci a senha', 'Quero trocar a senha da área do cliente', 'não consigo entrar no site', 'como crio minha senha? nao tenho', 'Olá! Sou cliente e não consigo entrar na Área do Cliente. A minha empresa é: Padaria'])('senha: %s', t => expect(pedidoDaArea(t)).toBe('senha'));
   it.each(['esqueci a senha do gov.br', 'qual a senha do certificado?', 'me manda o link do boleto', 'perdi a senha do banco', 'esqueci a senha do sistema', 'o link da senha não chegou', 'manda as guias da área do cliente', 'minha senha é 1234', 'oi', ''])('nada: %s', t => expect(pedidoDaArea(t)).toBeNull());
+  // os achados da revisão de 28/12/2026
+  it.each(['não consigo acessar o site do Simples Nacional', 'não consigo entrar no portal do contribuinte', 'não consigo acessar o site da Sefaz', 'não consigo abrir o aplicativo do ponto', 'esqueci a senha do site da Caixa',
+    'Onde vejo minha rescisão na área do cliente?', 'onde assino as férias na área do cliente', 'já olhei na área do cliente e não entendi como lançar o prolabore, onde fica?',
+    'Bom dia\nqual o link da área do cliente?\nquero demitir a Joana hoje', 'me manda o link da área do cliente e o balanço de novembro'])('tem outro assunto, segue como sempre: %s', t => expect(pedidoDaArea(t)).toBeNull());
+  it('o cumprimento em outra mensagem não atrapalha', () => expect(pedidoDaArea('Bom dia\ntudo bem?\nqual o link da área do cliente?')).toBe('link'));
   it('as respostas têm o jeito da Sona e nunca o link com código', () => {
     for (const f of [...respostaDaArea('link'), ...respostaDaArea('senha')]) {
       expect(errosDaFrase(f.replace(/https:\/\/\S+/g, ''))).toBe('');
@@ -54,4 +66,13 @@ describe('a empresa escrita na mensagem', () => {
     expect(empresaDita('quero o DAS', lista)).toBeNull();
     expect(empresaDita('fito', [E('1', 'FITO LTDA'), E('2', 'FITO ME')])).toBeNull();
   });
+  const DUAS = [E('1', 'MERCADO SUL LTDA'), E('2', 'PADARIA BOA LTDA')];
+  it.each([['não é a Mercado Sul', null], ['não é da Mercado Sul, é da Padaria Boa', '2'], ['a Mercado Sul não', null], ['fiz uma venda para a Mercado Sul, preciso emitir a nota', null], ['comprei da Mercado Sul', null],
+    ['chegou nota do fornecedor Mercado Sul', null], ['não recebi a guia do DAS da Mercado Sul', '1'], ['paguei o DAS da Mercado Sul', '1'], ['extrato da Padaria Boa', '2'], ['me manda o DAS mercado sul', '1'], ['para a Mercado Sul', '1'],
+    ['quero o balanço para a Mercado Sul', '1'], ['Mercado Sul ou Padaria Boa', null]] as const)('%s → %s', (t, quem) => expect(empresaDita(t, DUAS)?.codigo ?? null).toBe(quem));
+  it('só o nome é só o nome: com um pedido ou uma reclamação junto, não', () => {
+    for (const t of ['a Mercado Sul', 'é da Mercado Sul mesmo', 'Bom dia, Mercado Sul LTDA por favor']) expect(soONomeDaEmpresa(t, DUAS[0].nome)).toBe(true);
+    for (const t of ['guia do DAS da Mercado Sul', 'que absurdo, é a Mercado Sul', 'oi']) expect(soONomeDaEmpresa(t, DUAS[0].nome)).toBe(false);
+  });
+  it('as citadas no nome do arquivo', () => expect(empresasCitadas(' | NF_Mercado-Sul 12.pdf', DUAS).map(e => e.codigo)).toEqual(['1']));
 });

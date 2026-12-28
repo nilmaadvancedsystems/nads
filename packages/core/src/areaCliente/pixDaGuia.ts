@@ -46,7 +46,7 @@ export function pixQueVale(lido: unknown, valorDaGuia: number): PixLido {
 
 /**
  * O copia e cola escrito no texto do PDF. O PDF quebra o código em linhas e às vezes põe espaços: tenta cru, sem as quebras e
- * sem espaço nenhum. Dois códigos diferentes no mesmo texto: nenhum (não dá para saber qual é o desta guia).
+ * sem espaço nenhum, sempre as três formas (um pode estar inteiro e o outro quebrado). Dois códigos diferentes no mesmo texto: nenhum (não dá para saber qual é o desta guia).
  */
 export function pixDoTexto(texto: string, valorDaGuia: number): string {
   const achados = new Set<string>();
@@ -64,7 +64,6 @@ export function pixDoTexto(texto: string, valorDaGuia: number): string {
         break;
       }
     }
-    if (achados.size) break;
   }
   return achados.size === 1 ? [...achados][0] : '';
 }

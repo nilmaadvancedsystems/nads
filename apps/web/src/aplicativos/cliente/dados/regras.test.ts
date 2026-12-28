@@ -168,6 +168,9 @@ describe('as solicitações sem chat (11/11/2026)', () => {
     expect(whatsappDaSolicitacao('', 'x')).toBe('');
     // a mensagem para a Sona (28/12/2026)
     expect(mensagemParaSona(assuntoDaGuia({ tipo: 'DAS', competencia: '2026-11' }), 'Mercado Sul')).toBe('Olá! Quero falar da guia DAS de novembro de 2026, da empresa Mercado Sul.');
+    expect(assuntoDaGuia({ tipo: 'DARF', tributo: 'INSS', competencia: '2026-11' })).toBe('da guia DARF (INSS) de novembro de 2026');
+    expect(assuntoDaGuia({ tipo: 'outra', nome: 'GPS', competencia: '2026-11' })).toBe('da guia GPS de novembro de 2026');
+    expect(assuntoDaGuia({ tipo: 'outra', competencia: '2026-11' })).toBe('da guia de novembro de 2026');
     expect(assuntoDoDocumento({ nome: 'Holerite - Joana.pdf', doRh: true, mes: '2026-11' })).toBe('de um documento do RH de novembro de 2026');
     const duas = [{ codigo: 58, nome: 'A' }, { codigo: 309, nome: 'B' }];
     expect([empresaDaMensagem(duas), empresaDaMensagem(duas, 'das-2026-11-309'), empresaDaMensagem([duas[0]])]).toEqual(['', 'B', 'A']);

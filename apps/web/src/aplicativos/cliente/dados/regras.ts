@@ -404,8 +404,8 @@ export function partesDaSolicitacao(c: Pick<ac.ChamadoDoCliente, 'mensagens'>): 
  * empresa Mercado Sul." Ela lê o mês e o nome da empresa; com várias empresas no link, só vai o nome quando se sabe qual é.
  */
 export const mensagemParaSona = (assunto: string, empresa = ''): string => 'Olá! Quero falar ' + assunto + (empresa ? ', da empresa ' + empresa : '') + '.';
-export const assuntoDaGuia = (g: Pick<ac.GuiaDoCliente, 'tipo' | 'competencia'> & { tributo?: string }): string =>
-  'da guia ' + g.tipo + (g.tributo ? ' (' + g.tributo + ')' : '') + deMes(g.competencia);
+export const assuntoDaGuia = (g: Pick<ac.GuiaDoCliente, 'tipo' | 'competencia' | 'tributo' | 'nome'>): string =>
+  (g.tipo === 'HON' ? 'do boleto dos honorários' : 'da guia' + (g.tipo === 'outra' ? (g.nome ? ' ' + g.nome : '') : ' ' + g.tipo + (g.tributo ? ' (' + g.tributo + ')' : ''))) + deMes(g.competencia);
 /** o documento do RH vai sem o nome do arquivo, que costuma ter o nome do funcionário */
 export const assuntoDoDocumento = (d: { nome: string; doRh: boolean; mes: string }): string =>
   (d.doRh ? 'de um documento do RH' + deMes(d.mes) : 'do documento "' + d.nome + '"');

@@ -9,12 +9,12 @@ const campo = (n, v) => n + String(v.length).padStart(2, '0') + v;
 const pix = (valor, chave) => { const t = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', chave)) + campo('52', '0000') + campo('53', '986') + campo('54', valor) + campo('58', 'BR') + campo('59', 'RECEITA FEDERAL') + campo('60', 'BRASILIA') + campo('62', campo('05', '***')) + '6304'; return t + crc(t); };
 
 /** Um PDF de uma página com os QR desenhados em quadradinhos (como o das guias: desenho, não texto). */
-function pdfComQr(codigos) {
+function pdfComQr(codigos, passo = 200, lado = 0) {
   const QR = require('qrcode');
   const partes = [];
   codigos.forEach((c, i) => {
     const m = QR.create(c, { errorCorrectionLevel: 'M' }).modules, t = 1.6;
-    for (let y = 0; y < m.size; y++) for (let x = 0; x < m.size; x++) if (m.data[y * m.size + x]) partes.push((60 + x * t).toFixed(1) + ' ' + (700 - i * 200 - y * t).toFixed(1) + ' ' + t + ' ' + t + ' re');
+    for (let y = 0; y < m.size; y++) for (let x = 0; x < m.size; x++) if (m.data[y * m.size + x]) partes.push((60 + i * lado + x * t).toFixed(1) + ' ' + (700 - i * passo - y * t).toFixed(1) + ' ' + t + ' ' + t + ' re');
   });
   const corpo = partes.join('\n') + '\nf';
   const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<<>>>>', '<</Length ' + corpo.length + '>>stream\n' + corpo + '\nendstream'];
@@ -31,6 +31,15 @@ function pdfComQr(codigos) {
   igual('lê o QR desenhado', await pixDaGuia(pdfComQr([A]), 1102.94, { texto: '' }), { pix: A });
   console.log('  (' + (Date.now() - t0) + ' ms no processo à parte)');
   igual('o texto do PDF vem primeiro', await pixDaGuia(Buffer.from('x'), 1102.94, { texto: 'Pix:\n' + A.slice(0, 50) + '\n' + A.slice(50) }), { pix: A });
+  // várias disposições: nunca sai um dos dois
+  for (const [passo, lado] of [[200, 0], [100, 0], [350, 0], [500, 0], [0, 200], [0, 350], [300, 300], [500, 300]]) {
+    igual('dois QR na mesma página (' + passo + ', ' + lado + '): sem Pix', (await pixDaGuia(pdfComQr([A, B], passo, lado), 1102.94, { texto: '' })).pix, '');
+  }
+  igual('o segundo QR com outro valor (outra parcela) não atrapalha', (await pixDaGuia(pdfComQr([pix('50.00', 'c@b.com'), A]), 1102.94, { texto: '' })).pix, A);
+  igual('no texto, um inteiro e outro quebrado: sem Pix', (await pixDaGuia(pdfComQr([]), 1102.94, { texto: A + '\n\n' + B.slice(0, 40) + '\n' + B.slice(40) })).pix, '');
+  const t1 = Date.now();
+  igual('sem Pix lido até o fim: não tenta de novo', (await pixDaGuia(pdfComQr([]), 1102.94, { texto: '' })).leu, true);
+  console.log('  (' + (Date.now() - t1) + ' ms sem QR nenhum)');
   igual('valor diferente: sem Pix', (await pixDaGuia(pdfComQr([A]), 10, { texto: '' })).pix, '');
   igual('dois no texto: sem Pix', (await pixDaGuia(pdfComQr([]), 1102.94, { texto: A + '\n' + B })).pix, '');
   igual('arquivo estragado: sem Pix e sem erro', (await pixDaGuia(Buffer.from('nada'), 10, { texto: '' })).pix, '');

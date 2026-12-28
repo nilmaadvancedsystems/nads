@@ -87,6 +87,31 @@ function lerDadosDoCore(log) {
 }
 
 /**
+ * O link foi trocado: os atendimentos do WhatsApp vão para o novo, cada um para o da empresa dele (o resto do espelho o robô refaz;
+ * estes só a Sona escreve, e só quando mudam). Revogado, não há link novo e nada é copiado.
+ */
+async function levarAtendimentos(db, ref, log) {
+  try {
+    const s = await ref.collection('resumo').doc('atendimentos').get();
+    const itens = s.exists && Array.isArray((s.data() || {}).itens) ? s.data().itens : [];
+    const W = require('./gerado/whatsapp');
+    for (const codigo of new Set(itens.map(i => Number(i && i.codigo)).filter(Boolean))) {
+      for (const token of await require('./envios-do-nads').tokensDaEmpresa(db, codigo)) {
+        if (token === ref.id || !R.tokenValido(token)) continue;
+        const novo = db.collection('areasCliente').doc(token).collection('resumo').doc('atendimentos');
+        await db.runTransaction(async tx => {
+          const d = await tx.get(novo);
+          let lista = d.exists ? (d.data() || {}).itens || [] : [];
+          // o que o link novo já tem é mais novo que a cópia
+          for (const i of itens) if (Number(i.codigo) === codigo && !lista.some(x => x.protocolo === i.protocolo)) lista = W.comAtendimento(lista, i);
+          tx.set(novo, R.conferirListaBranca('atendimentos', { itens: lista, atualizadoEm: new Date().toISOString() }));
+        });
+      }
+    }
+  } catch (e) { log('Área do Cliente: os atendimentos do WhatsApp não foram para o link novo -', e.message); }
+}
+
+/**
  * Apaga o espelho dos links que não existem mais: o nads revoga (e troca) apagando areasCliente/{token}, mas as
  * subcoleções (resumo, guias + pdf, agenda, envios, chamados, documentos) ficam. listDocuments() traz também esses
  * tokens sem documento ("missing"). Em lotes, com pausa entre eles, e confere de novo antes de apagar (um link criado
@@ -101,6 +126,7 @@ async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, paus
   for (let i = 0; i < candidatos.length; i += lote) {
     for (const ref of candidatos.slice(i, i + lote)) {
       if ((await ref.get()).exists) continue;
+      await levarAtendimentos(db, ref, log);
       await db.recursiveDelete(ref);
       apagados.push(ref.id);
     }

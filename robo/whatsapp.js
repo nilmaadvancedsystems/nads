@@ -782,8 +782,8 @@ async function cadastroDoPedido(p) {
   return w ? Object.assign({}, c, { whatsappDoContato: w }) : c;
 }
 
-/** Só o cliente de verdade: nem o celular de teste, nem o do escritório, nem com a trava fechada. */
-const podeIrParaAArea = numero => chaves.liberado && !W.ehGrupo(String(numero)) && !deTeste(numero) && !ehOEscritorio(numero);
+/** Só o cliente de verdade: nem o celular de teste (mesmo com a trava aberta), nem o do escritório, nem com a trava fechada. */
+const podeIrParaAArea = numero => chaves.liberado && !W.ehGrupo(String(numero)) && !numerosDeTeste().some(t => W.mesmoNumero(t, numero)) && !ehOEscritorio(numero);
 
 /**
  * A empresa do número é certa? A única dele, ou a que ele escolheu (no menu ou escrevendo o nome) há menos de um dia. A
@@ -793,6 +793,24 @@ function empresaEhCerta(numero, codigo, empresas) {
   if (!empresas.some(x => x.codigo === codigo)) return false;
   const c = (lerAtendimento(numero) || {}).empresaCerta;
   return empresas.length === 1 || (!!c && c.codigo === codigo && Date.now() - Number(c.em || 0) < 864e5);
+}
+
+/** A conversa passa para a empresa que o cliente escreveu: outra empresa, sem as falas nem o pedido guardado da primeira. */
+function comEmpresaDita(guardada, dita, agora) {
+  const antes = guardada && ((guardada.empresa && guardada.empresa.codigo) || guardada.historicoDe);
+  const outra = !!antes && antes !== dita.codigo;
+  const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: dita, empresas: [], empresaCerta: { codigo: dita.codigo, em: agora } }, outra ? { historico: [], iaEm: 0 } : {});
+  delete conversa.pendente;
+  if (outra) delete conversa.chamado;
+  return conversa;
+}
+
+/** Com uma pessoa na conversa a mensagem não passa pelo atender: o "agora os da Padaria Boa" ainda vale para os arquivos que vêm depois. */
+async function anotarEmpresaDita(r, agora) {
+  if (r.tipo !== 'texto' || r.voto) return;
+  const empresas = await empresasDoNumero(r.numero, deTeste(r.numero));
+  const dita = empresas.length > 1 ? W.empresaDita(r.texto, empresas) : null;
+  if (dita) gravarAtendimento(r.numero, comEmpresaDita(lerAtendimento(r.numero), dita, agora));
 }
 
 /**
@@ -806,8 +824,7 @@ function publicarAtendimento(numero, antes, depois) {
   // o mesmo protocolo ficou sem a empresa (o cliente mudou para outra): sai da Área da primeira
   const tirar = !novo && !!velho && velho.protocolo === (depois || {}).protocolo;
   const item = novo || (tirar ? velho : null);
-  // o celular de teste nunca entra na Área de um cliente de verdade, nem com a trava aberta
-  if (!item || !podeIrParaAArea(numero) || numerosDeTeste().some(t => W.mesmoNumero(t, numero))) return;
+  if (!item || !podeIrParaAArea(numero)) return;
   const db = st.db, log = st.log;
   filaDaArea = filaDaArea.then(async () => {
     for (const token of await require('./envios-do-nads').tokensDaEmpresa(db, item.codigo)) {
@@ -843,6 +860,11 @@ async function naAreaDoCliente(numero, codigo, arquivo) {
  */
 async function atenderPedido(p, ref, anexo) {
   if (!st) throw naoLigado();
+  // o aviso de pedido que esperou na fila (o limite do chip): a chave e o horário valem na hora de sair
+  if (p.origem === 'pedidoDaArea') {
+    if (!chaves.avisoPedidos) return { status: 'cancelado', canceladoEm: agoraIso(), resumo: 'a chave dos avisos de pedidos foi desligada' };
+    if (W.quandoAEquipeVolta(Date.now()) !== null) return { status: 'pendente', esperarAte: new Date(Date.now() + 36e5).toISOString(), aguardando: 'fora do horário do escritório' };
+  }
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
   const cliente = await cadastroDoPedido(p);
   const daConversa = p.origem === 'conversa' ? (await st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-')).get()).data() || null : null;
@@ -936,7 +958,8 @@ async function pedirPeloWhatsapp(db, origem, d) {
 /** O aviso de pedido respondido pode sair agora? 'espera' (sem o WhatsApp ou fora do expediente), 'desligado' ou 'pronto'. */
 function situacaoDoAvisoDePedidos(agora = Date.now()) {
   if (!st || !chavesLidas) return 'espera';
-  return !chaves.avisoPedidos ? 'desligado' : W.quandoAEquipeVolta(agora) !== null ? 'espera' : 'pronto';
+  if (!chaves.avisoPedidos) return 'desligado';
+  return estado.situacao !== 'conectado' || !sock || W.quandoAEquipeVolta(agora) !== null ? 'espera' : 'pronto';
 }
 
 /**
@@ -955,6 +978,8 @@ async function avisarPedidoDaArea(db, c, tipo) {
   const doCadastro = await telefoneDoCliente(db, cliente.id, cod);
   const pediu = String(c.whatsapp || '');
   const dela = /^\d{12,13}$/.test(pediu) && (await empresasDoNumero(pediu, false)).some(e => e.codigo === cod);
+  // o pedido que saiu de um celular de teste não vira mensagem a um cliente de verdade
+  if (chaves.liberado && !dela && pediu && numerosDeTeste().some(t => W.mesmoNumero(t, pediu))) return 'pedido de teste';
   const outro = dela && !W.mesmoNumero(W.numeroDoWhatsapp(doCadastro), pediu);
   const link = (!outro && W.linkDaArea(c.token, 'chamados')) || W.ENTRADA_DA_AREA;
   const w = await pedirPeloWhatsapp(db, 'avisoPedidos', {
@@ -1183,6 +1208,7 @@ async function receber(m) {
   const noMenu = agora - Number(atendimentos[r.numero].menuEm || 0) < W.MENU_VALE_MS;
   if (chaves.conversas && frequenteDe(r.numero) && !noMenu && !(r.tipo === 'texto' && W.pediuOMenu(r.texto))) {
     await esperarResposta(r, '');
+    await anotarEmpresaDita(r, agora).catch(err => st.log('whatsapp: não li a empresa da mensagem:', err.message));
     if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora, true));
     return;
   }
@@ -1202,6 +1228,7 @@ async function receber(m) {
   // sem cadastro e ainda conversando com a Sona (23/12/2026, as personas): o "a equipe está ausente" saía antes do bom dia e a cada
   // mensagem; ele só vem quando ela chama alguém (atenderSemCadastro), e depois disso, uma vez por status
   const comASona = semCadastro && chaves.autoatendimento && (atendimentos[r.numero] || {}).semCadastro !== 'passou';
+  if (pessoa || semRobo) await anotarEmpresaDita(r, agora).catch(err => st.log('whatsapp: não li a empresa da mensagem:', err.message));
   if (pessoa || semRobo) await esperarResposta(r, '', { pessoa: pessoa === W.PELO_CELULAR ? '' : pessoa, semStatus: comASona });
   if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora, !!pessoa));
   // a pergunta na legenda do arquivo (19/12/2026): vai ao atendimento como texto, e a confirmação do arquivo não sai junto com a resposta
@@ -1869,7 +1896,10 @@ async function guardarArquivo(m, r, agora, quieto) {
   // teste, "nao faz sentido"); o celular de teste continua guardando na empresa de teste
   if (ehOEscritorio(r.numero)) return;
   const empresas = await empresasDoNumero(r.numero, teste);
-  const conversa = W.semOutraEmpresa(atendimentos[r.numero] || null, empresas.map(e => e.codigo));
+  let conversa = W.semOutraEmpresa(atendimentos[r.numero] || null, empresas.map(e => e.codigo));
+  // a legenda diz de qual empresa é ("extrato da Padaria Boa"): vale mais que a guardada (28/12/2026)
+  const dita = empresas.length > 1 ? W.empresaDita(r.texto || '', empresas) : null;
+  if (dita) { conversa = comEmpresaDita(conversa, dita, agora); gravarAtendimento(r.numero, conversa); }
   // com mais de uma empresa no número, a escolhida no menu só vale por um dia (09/12/2026): depois, a equipe confere
   const escolhida = conversa && conversa.empresa && (empresas.length === 1 || agora - (conversa.menuEm || 0) < 864e5 || empresaEhCerta(r.numero, conversa.empresa.codigo, empresas)) ? empresas.find(e => e.codigo === conversa.empresa.codigo) : null;
   const empresa = escolhida || (empresas.length === 1 ? empresas[0] : null);
@@ -1895,7 +1925,9 @@ async function guardarArquivo(m, r, agora, quieto) {
   for (let n = 0; n < envio.partes; n++) await ref.collection('partes').doc(String(n)).set({ dados: buffer.subarray(n * pedaco, (n + 1) * pedaco) });
   await ref.update({ status: 'pendente' });
   // também em Documentos › Enviados da Área (28/12/2026): só com a empresa certa. Um DAS que ele mande não vira guia a pagar
-  if (podeIrParaAArea(r.numero) && empresaEhCerta(r.numero, empresa.codigo, empresas)) {
+  // a legenda ou o nome do arquivo citam outra empresa dele: na dúvida, fica só na pasta
+  const duvida = empresas.length > 1 && W.empresasCitadas((r.texto || '') + ' | ' + (r.arquivo || ''), empresas).some(e => e.codigo !== empresa.codigo);
+  if (!duvida && podeIrParaAArea(r.numero) && empresaEhCerta(r.numero, empresa.codigo, empresas)) {
     void ENVIADO.publicarEnviado(st.db, { empresas: [{ codigo: empresa.codigo }], arquivos: [{ nome, buffer }], area: 'contabil', em: new Date(agora).toISOString(), canal: 'WhatsApp (do cliente)' }, st.log,
       { lerGuia: async () => null, aceita: ENVIADO.ehDocumentoOuFoto, extra: { doCliente: true, canal: 'whatsapp' } }).catch(err => st.log('whatsapp: o arquivo do cliente não foi para a Área:', err.message));
   }
@@ -2895,7 +2927,8 @@ async function mandarArquivos(numero, arquivos, baixar, legenda, jaMandados) {
     // o nome que o cliente entende ("DAS Outubro 2026 - Empresa.pdf"); o do Drive não muda
     await enviar(numero, { document: arq.buffer, mimetype: arq.mime, fileName: (a.nomeNoWhatsapp || a.nome || arq.nome).slice(0, 150), ...(mandou || !legenda ? {} : { caption: legenda }) }, true);
     mandou++;
-    if (a.guia && chaves.pixNasGuias) await mandarPixDaGuia(numero, a, arq).catch(err => st.log('whatsapp: o Pix da guia não foi -', err.message));
+    // sem esperar: a leitura leva segundos, e a fila dos envios é de todos os números
+    if (a.guia && chaves.pixNasGuias) void mandarPixDaGuia(numero, a, arq).catch(err => st.log('whatsapp: o Pix da guia não foi -', err.message));
   }
   return mandou;
 }
@@ -2903,15 +2936,17 @@ async function mandarArquivos(numero, arquivos, baixar, legenda, jaMandados) {
 /** O leitor do Pix de uma guia (pix-da-guia.js), guardado por id do arquivo; o teste troca por um de mentira. */
 const pixLidos = new Map();
 let lerPixDaGuia = async (id, buffer, valor) => {
-  if (pixLidos.has(id)) return pixLidos.get(id);
+  const g = pixLidos.get(id);
+  if (g && Date.now() < g.ate) return g.lido;
   const lido = await require('./pix-da-guia').pixDaGuia(buffer, valor);
   if (pixLidos.size > 500) pixLidos.clear();
-  if (lido.pix) pixLidos.set(id, lido);
+  // a guia não muda: com Pix, ou lida até o fim sem ele, vale sempre; a que falhou ou passou do prazo, tenta de novo depois
+  pixLidos.set(id, { lido, ate: lido.pix || lido.leu ? Infinity : Date.now() + 10 * 60000 });
   return lido;
 };
 
 /**
- * O Pix copia e cola logo depois do PDF da guia (28/12/2026, a chave pixNasGuias): uma mensagem dizendo de qual guia é e outra
+ * O Pix copia e cola depois do PDF da guia (28/12/2026, a chave pixNasGuias), lido fora da fila dos envios: uma mensagem dizendo de qual guia é e outra
  * só com o código. Só a guia com o valor e o vencimento lidos, que não venceu e não consta como paga na Área. Sem Pix na guia,
  * silêncio: o PDF já foi.
  */
@@ -2922,18 +2957,23 @@ async function mandarPixDaGuia(numero, a, arq) {
   if (!W.podeMandarPix(g, Date.now())) return;
   const { pix, motivo } = await lerPixDaGuia(a.id, arq.buffer, g.valor);
   if (!pix) { st.log('whatsapp: guia sem Pix (' + (a.nome || a.id) + '): ' + (motivo || 'não achei')); return; }
-  if (await guiaJaPaga(a.codigo, g)) return;
-  // o par sai inteiro ou não sai: o limite por hora não pode cair entre a frase e o código
-  if (W.motivoDoFreioDaResposta(respostasEnviadas.concat(Date.now()), Date.now())) return;
-  await enviar(numero, { text: W.rotuloDoPix({ guia: String(a.nomeNoWhatsapp || a.nome || ''), valor: g.valor, vencimento: g.vencimento }) }, true, { seguida: true });
-  await enviar(numero, { text: pix }, true, { seguida: true, cru: true });
+  if (await guiaJaPaga(a.codigo, g)) { st.log('whatsapp: guia já paga na Área, sem o Pix (' + (a.nome || a.id) + ')'); return; }
+  // o par sai junto (nada de outro número entra no meio) e inteiro: o limite por hora não pode cair entre a frase e o código
+  await emOrdem(async () => {
+    if (!chaves.pixNasGuias || !W.podeMandarPix(g, Date.now()) || W.motivoDoFreioDaResposta(respostasEnviadas.concat(Date.now()), Date.now())) return;
+    await enviar(numero, { text: W.rotuloDoPix({ guia: String(a.nomeNoWhatsapp || a.nome || ''), valor: g.valor, vencimento: g.vencimento }) }, true, { seguida: true });
+    await enviar(numero, { text: pix }, true, { seguida: true, cru: true });
+  });
 }
+
+/** a guia de outra empresa do mesmo link: o id termina no código da empresa ("das-2026-11-58") */
+const guiaDeOutra = (id, codigo) => { const m = /-\d{4}-\d{2}-(\d+)$/.exec(String(id)); return !!m && Number(m[1]) !== Number(codigo); };
 
 /** A guia consta como paga na Área (o extrato da conta)? Sem Área ou sem extrato não dá para saber: false. */
 async function guiaJaPaga(codigo, g) {
   if (!codigo) return false;
   for (const token of await require('./envios-do-nads').tokensDaEmpresa(st.db, codigo)) {
-    const guias = (await st.db.collection('areasCliente').doc(token).collection('guias').where('vencimento', '==', g.vencimento).get()).docs.map(d => d.data() || {});
+    const guias = (await st.db.collection('areasCliente').doc(token).collection('guias').where('vencimento', '==', g.vencimento).get()).docs.filter(d => !guiaDeOutra(d.id, codigo)).map(d => d.data() || {});
     if (guias.some(x => x.pagoEm && Math.abs(W.valorEmNumero(x.valor) - g.valor) < 0.01)) return true;
   }
   return false;
@@ -3337,12 +3377,15 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   // a empresa escrita na mensagem (28/12/2026: "Quero falar da guia do DAS, da empresa Mercado Sul", do botão da Área): vale mais
   // que a guardada, e só entre as deste número
   const dita = !r.voto && empresas.length > 1 ? W.empresaDita(r.texto, empresas) : null;
-  if (dita && guardada && guardada.etapa === 'empresa' && W.soONomeDaEmpresa(r.texto, dita.nome)) r = Object.assign({}, r, { texto: String(empresas.indexOf(dita) + 1) });
-  else if (dita) {
-    const outra = !guardada || !guardada.empresa || guardada.empresa.codigo !== dita.codigo;
-    guardada = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: dita, empresas: [], empresaCerta: { codigo: dita.codigo, em: agora } }, outra ? { historico: [], iaEm: 0 } : {});
-    delete guardada.pendente;
-    if (outra) delete guardada.chamado;
+  const naPergunta = !!guardada && guardada.etapa === 'empresa';
+  if (dita && naPergunta && W.soONomeDaEmpresa(r.texto, dita.nome)) {
+    // só o nome: a escolha na pergunta "Qual delas?", mesmo depois da meia hora em que o número vale
+    r = Object.assign({}, r, { texto: String(empresas.indexOf(dita) + 1) });
+    guardada = Object.assign({}, guardada, { menuEm: agora });
+  } else if (dita) {
+    // o pedido feito antes da pergunta vai junto com o que ele escreveu agora
+    if (naPergunta && guardada.pendente) r = Object.assign({}, r, { texto: guardada.pendente + '\n' + r.texto });
+    guardada = comEmpresaDita(guardada, dita, agora);
     gravarAtendimento(r.numero, guardada);
   }
   // com raiva, xingando ou reclamando (23/12/2026, o Vitor: "você sempre vai direcionar a um atendente o mais rápido possível"): sem
@@ -4025,4 +4068,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { situacaoDoAvisoDePedidos, avisarPedidoDaArea, chamarOSetorTodo, statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };
+module.exports = { desconectarNoTeste: sim => { estado.situacao = sim ? 'conectando' : 'conectado'; }, pessoaNoTeste: (numero, uid) => { atendimentos[numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid, em: Date.now() } }); }, situacaoDoAvisoDePedidos, avisarPedidoDaArea, chamarOSetorTodo, statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

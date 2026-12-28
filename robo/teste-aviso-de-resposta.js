@@ -71,6 +71,21 @@ igual('só na nuvem', /if \(process\.env\.ROBO_NA_NUVEM\) \{\s*try \{ require\('
     igual('desligado: só marca', await roda('desligado', {}), [[MARCA], []]);
     igual('fora do expediente: nem marca', await roda('espera', {}), [[], []]);
     igual('o aviso do e-mail não conta como o do WhatsApp', (await roda('pronto', { avisoEnviadoEm: '2026-11-18T11:00:00.000Z' }))[1].length, 1);
+    // respondido há meses e mexido agora: não é resposta nova; a conclusão de agora sai na volta seguinte
+    const antigo = { atualizadoEm: '2027-01-10T11:00:00.000Z' };
+    igual('resposta antiga, passo marcado agora: só marca', await roda('pronto', antigo, '2027-01-10T11:30:00.000Z'), [[MARCA], []]);
+    igual('resposta antiga, concluído agora: avisa a conclusão', (await roda('pronto', Object.assign({ situacao: 'concluido' }, antigo), '2027-01-10T11:30:00.000Z'))[1].map(a => a[0]), ['conclusao']);
+    {
+      const chamados = new Map(Array.from({ length: 60 }, (_, k) => ['q' + k, Object.assign({ atualizadoEm: '2027-02-10T11:05:00.000Z', titulo: 'x' }, c, { mensagens: [{ de: 'escritorio', em: '2027-02-10T11:00:00.000Z' }] })]));
+      let marcas = 0, avisos = 0;
+      const db = { collection: () => ({ doc: () => ({ update: async () => { marcas++; } }) }) };
+      const zap = { situacaoDoAvisoDePedidos: () => 'pronto', avisarPedidoDaArea: async () => { avisos++; return 'na fila'; } };
+      const volta = em => A.avisarPeloWhatsapp({ db, log: () => {}, chamados, agora: new Date(em), zap });
+      await volta('2027-02-10T12:00:00.000Z'); await volta('2027-02-10T12:05:00.000Z');
+      igual('60 de uma vez: 10 na primeira hora, os outros sem marca', [marcas, avisos], [10, 10]);
+      for (let h = 13; h < 20; h++) await volta('2027-02-10T' + h + ':01:00.000Z');
+      igual('e 40 no dia', [marcas, avisos], [40, 40]);
+    }
     igual('mexido há mais de 7 dias: não', await roda('pronto', {}, '2026-11-26T11:30:00.000Z'), [[], []]);
   }
 

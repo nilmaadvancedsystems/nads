@@ -339,6 +339,21 @@ if (modulo) {
     igual('órfãos: id que não é token não é tocado', db1.apagados.includes('lixo'), false);
     igual('órfãos: fica no registro', logs.some(l => l.includes('2 link(s) revogado(s)')), true);
   }));
+  // a troca do link leva os atendimentos do WhatsApp para o novo, só os da empresa dele
+  {
+    const NOVO = '5'.repeat(40), docs = new Map(), sairam = [];
+    const item = (protocolo, codigo) => ({ protocolo, codigo, empresa: 'X', setor: 'fiscal', quem: '', situacao: 'recebido', abertoEm: '2026-12-2' + protocolo.slice(-1) + 'T12:00:00.000Z', atualizadoEm: '2026-12-28T12:00:00.000Z' });
+    docs.set('areasCliente/' + TROCADO + '/resumo/atendimentos', { itens: [item('2026-000001', 58), item('2026-000002', 59), item('2026-000003', 58)] });
+    docs.set('areasCliente/' + NOVO + '/resumo/atendimentos', { itens: [Object.assign(item('2026-000003', 58), { situacao: 'concluido' })] });
+    docs.set('areasClientePorEmpresa/58', { token: NOVO });
+    const doc = caminho => ({ id: caminho.split('/').pop(), get: async () => ({ exists: docs.has(caminho), data: () => docs.get(caminho) }), collection: n => ({ doc: i => doc(caminho + '/' + n + '/' + i) }), gravar: d => docs.set(caminho, d) });
+    const db = { collection: n => ({ doc: i => doc(n + '/' + i) }), recursiveDelete: async r => { sairam.push(r.id); }, runTransaction: async f => f({ get: r => r.get(), set: (r, d) => r.gravar(d) }) };
+    const erros = [];
+    esperar.push(modulo.limparEspelhosOrfaos(db, new Set([NOVO]), (...m) => erros.push(m.join(' ')), { so: [TROCADO], pausaMs: 0 }).then(() => {
+      igual('troca de link: os atendimentos da empresa vão para o novo, sem voltar a situação', docs.get('areasCliente/' + NOVO + '/resumo/atendimentos').itens.map(i => [i.protocolo, i.situacao]), [['2026-000003', 'concluido'], ['2026-000001', 'recebido']]);
+      igual('troca de link: e o antigo sai', [sairam, erros.filter(e => /não foram/.test(e))], [[TROCADO], []]);
+    }));
+  }
   const db2 = bancoDeMentira([VIVO], [REVOGADO]);
   esperar.push(modulo.limparEspelhosOrfaos(db2, new Set([VIVO]), () => {}, { so: [REVOGADO], pausaMs: 0 }).then(apagados => {
     igual('o link que acabou de sumir: só ele sai, na hora', apagados, [REVOGADO]);

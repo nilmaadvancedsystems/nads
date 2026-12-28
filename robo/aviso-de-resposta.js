@@ -28,6 +28,9 @@ function recente(c, agora = Date.now()) {
 // Volta separada da do e-mail, com as marcas dela (avisoZapEm, avisoZapConclusaoEm). Vale por 7 dias: fora do expediente
 // espera o próximo dia útil. Com a chave desligada só marca, para ligar depois não soltar os avisos do passado.
 const ZAP_VALE_MS = 7 * 864e5;
+// o chip manda 30 por hora para tudo: os avisos ficam com uma parte, e o resto espera sem marca
+const MAX_ZAP_POR_HORA = 10, MAX_ZAP_POR_DIA = 40;
+let avisosDoZap = [];
 const marcasDoZap = c => Object.assign({}, c, { avisoEnviadoEm: c.avisoZapEm, avisoConclusaoEm: c.avisoZapConclusaoEm });
 function marcaDoZap(c, tipo, agora) {
   const m = marcaDoAviso(c, tipo, agora);
@@ -42,6 +45,19 @@ async function avisarPeloWhatsapp({ db, log, chamados, agora, zap = require('./w
     const tipo = P.precisaAvisar(marcasDoZap(c), agora);
     if (!tipo) continue;
     try {
+      // a resposta é antiga e o pedido só foi mexido agora (um passo, a conclusão): não é novidade. Marca só ela; a conclusão
+      // de agora ainda avisa, na volta seguinte
+      const respondida = marcaDoAviso(c, 'resposta', '').avisoEnviadoEm;
+      if (tipo === 'resposta' && agora.getTime() - Date.parse(respondida) > ZAP_VALE_MS) {
+        await db.collection('chamados').doc(id).update({ avisoZapEm: respondida });
+        chamados.set(id, Object.assign({}, c, { avisoZapEm: respondida }));
+        continue;
+      }
+      if (situacao === 'pronto') {
+        avisosDoZap = avisosDoZap.filter(t => agora.getTime() - t < 864e5);
+        if (avisosDoZap.length >= MAX_ZAP_POR_DIA || avisosDoZap.filter(t => agora.getTime() - t < 36e5).length >= MAX_ZAP_POR_HORA) return;
+        avisosDoZap.push(agora.getTime());
+      }
       // a marca antes: se cair no meio, o cliente fica sem o aviso, e nunca com dois
       const marca = marcaDoZap(c, tipo, agora.toISOString());
       await db.collection('chamados').doc(id).update(marca);
