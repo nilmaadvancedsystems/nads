@@ -13,6 +13,7 @@ import { baixarArquivo } from '../dados/baixar';
 import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, juntarIguais, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
 import { repoAreaCliente } from '../dados/repo';
 import { useBaixarVarios } from './useBaixarVarios';
+import { usePixDaGuia } from './usePixDaGuia';
 import { useVisualizar } from './useVisualizar';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 
@@ -21,7 +22,7 @@ const PASTA = new Map(PASTAS_DA_BIBLIOTECA.map(p => [p.id, p]));
 /** a linha de baixo na Central: sem o valor (tem a coluna dele) e sem o que o bloco já diz (a área da nota e da declaração, o "Enviado por e-mail") */
 const linhaDeBaixo = (i: ItemDaBiblioteca) => (i.origem.tipo === 'escritorio' && (i.pasta === 'notas' || i.pasta === 'declaracoes') ? '' : detalheCurto(i).split(' · ').filter(s => !s.startsWith('R$') && s !== 'Enviado por e-mail').join(' · '));
 
-export function useDocumentos({ token, area }: DaCasca) {
+export function useDocumentos({ token, area, hoje }: DaCasca) {
   const { toast } = useRetorno();
   // nenhuma = tudo; dá para juntar mais de uma (28/12/2026)
   const [pastas, setPastas] = useState<readonly PastaDaBiblioteca[]>([]);
@@ -70,6 +71,8 @@ export function useDocumentos({ token, area }: DaCasca) {
   const naOrdem = grupos.flatMap(g => g.blocos.flatMap(b => b.itens)).filter(i => i.abre);
   const porChave = new Map(naOrdem.map(i => [i.chave, i]));
   const setas = vista.setas(naOrdem.map(i => i.chave), chave => pegar(porChave.get(chave)!));
+  const naJanela = porChave.get(vista.aberto?.id ?? '')?.origem;
+  const pix = usePixDaGuia({ token, hoje, aberta: naJanela?.tipo === 'guia' ? area.guias.find(g => g.id === naJanela.id) : undefined, arquivo: vista.aberto?.arquivo });
   const marcadosNaTela = naOrdem.filter(i => marcados.has(i.chave));
   const zip = useBaixarVarios();
   const baixarVarios = async (lista: readonly ItemDaBiblioteca[], mes?: string, oQue?: string) => {
@@ -130,6 +133,7 @@ export function useDocumentos({ token, area }: DaCasca) {
     separados: zip.separados,
     // as setas da janela de visualização
     ...setas,
+    copiarPixDaAberta: pix.copiarDaAberta,
     limpar: () => { setPastas([]); setMes(''); setBusca(''); },
     vista, baixando,
     ver: (i: ItemDaBiblioteca) => vista.ver(i.chave, () => pegar(i)),

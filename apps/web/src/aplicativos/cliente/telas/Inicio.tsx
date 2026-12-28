@@ -118,7 +118,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
         </button>
       </div>
 
-      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} />}
+      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta} />}
     </>
   );
 }

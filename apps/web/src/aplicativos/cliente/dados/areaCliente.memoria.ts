@@ -11,6 +11,7 @@ import { areaCliente as ac, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
 import { documentoFormatado, estadoDoEspelho } from './espelho';
+import { crcDoPix } from './pixDaGuia';
 
 /** um .zip de verdade, para a prévia do que tem dentro */
 async function zipDeExemplo(nomeDoZip: string): Promise<{ nome: string; arquivo: Blob }> {
@@ -399,9 +400,19 @@ function lancamentosDeExemplo(mes: string, contas: readonly ac.EntradaDoBanco[])
   return { lancamentos, cortados: 0 };
 }
 
+/** O QR do Pix da guia de exemplo (um endereço que não existe), desenhado em quadradinhos no PDF. */
+async function qrDoPixDeExemplo(valor: number): Promise<string> {
+  const campo = (n: string, v: string) => n + String(v.length).padStart(2, '0') + v;
+  const semCrc = campo('00', '01') + campo('01', '12') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('25', 'pix.exemplo.invalid/guia')) + campo('52', '0000') + campo('53', '986')
+    + campo('54', valor.toFixed(2)) + campo('58', 'BR') + campo('59', 'GUIA DE EXEMPLO') + campo('60', 'TAIOBEIRAS') + campo('62', campo('05', '***')) + '6304';
+  const { modules } = (await import('qrcode')).create(semCrc + crcDoPix(semCrc), { errorCorrectionLevel: 'M' });
+  const lado = 3, casas = Array.from(modules.data).flatMap((cheia, i) => (cheia ? [`${60 + (i % modules.size) * lado} ${600 - Math.floor(i / modules.size) * lado} ${lado} ${lado} re`] : []));
+  return casas.join('\n') + '\nf\n';
+}
+
 /** Um PDF mínimo (uma página com um texto) para o "Baixar guia" do exemplo. */
-function pdfDeExemplo(linhas: string[]): Blob {
-  const texto = linhas.map((l, i) => `BT /F1 14 Tf 60 ${760 - i * 22} Td (${l.replace(/[()\\]/g, '')}) Tj ET`).join('\n');
+function pdfDeExemplo(linhas: string[], desenho = ''): Blob {
+  const texto = desenho + linhas.map((l, i) => `BT /F1 14 Tf 60 ${760 - i * 22} Td (${l.replace(/[()\\]/g, '')}) Tj ET`).join('\n');
   const objetos = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -568,7 +579,7 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
       if (!g || !g.temPdf) return null;
       return {
         nome: `guia-${g.tipo.toLowerCase()}-${g.competencia}.pdf`,
-        arquivo: pdfDeExemplo(['GUIA DE EXEMPLO (nao vale como pagamento)', `Guia: ${g.tipo}`, `Competencia: ${g.competencia}`, `Vencimento: ${g.vencimento}`, `Valor: R$ ${g.valor.toFixed(2).replace('.', ',')}`]),
+        arquivo: pdfDeExemplo(['GUIA DE EXEMPLO (nao vale como pagamento)', `Guia: ${g.tipo}`, `Competencia: ${g.competencia}`, `Vencimento: ${g.vencimento}`, `Valor: R$ ${g.valor.toFixed(2).replace('.', ',')}`], await qrDoPixDeExemplo(g.valor)),
       };
     },
   };

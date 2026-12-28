@@ -76,7 +76,7 @@ export function Guias(props: DaCasca) {
               <ul className="cli-gu-itens">
                 {vm.guias.map(x => (
                   <LinhaGuiaDoMes key={x.guia.id} guia={x.guia} codigo={x.codigo} quando={x.quando} destaque={x.destaque} escolhida={x.escolhida} dia={x.dia}
-                    ocupado={vm.baixando.has(x.guia.id) || vm.vista.abrindo === x.guia.id} onVer={vm.verGuia} onBaixar={id => void vm.baixar(id)} onCopiar={vm.copiarCodigo} onPedirNova={vm.pedirGuiaNova} onJaPaguei={vm.jaPaguei}
+                    ocupado={vm.baixando.has(x.guia.id) || vm.vista.abrindo === x.guia.id} onVer={vm.verGuia} onBaixar={id => void vm.baixar(id)} onCopiar={vm.copiarCodigo} onCopiarPix={vm.podeCopiarPix(x.guia) ? vm.copiarPixDaGuia : undefined} lendoPix={!!vm.lendoPix} onPedirNova={vm.pedirGuiaNova} onJaPaguei={vm.jaPaguei}
                     onComprovante={vm.mandarComprovante} comprovanteEm={vm.comprovanteEm(x.guia)} />
                 ))}
               </ul>
@@ -123,7 +123,7 @@ export function Guias(props: DaCasca) {
                         <span className="cli-gu-mais">
                           <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo="Mais ações: honorários do escritório" itens={[
                             ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, desabilitado: vm.baixando.has(h.id), onClick: () => void vm.baixar(h.id) }] : []),
-                            ...(h.pix ? [{ rotulo: 'Copiar o Pix copia e cola', icone: 'copiar' as const, onClick: () => vm.copiarPix(h.pix) }] : []),
+                            ...(h.pix ? [{ rotulo: 'Copiar Pix', icone: 'copiar' as const, onClick: () => vm.copiarPix(h.pix) }] : []),
                             ...(h.linha ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, onClick: () => vm.copiarCodigo(h.linha) }] : []),
                           ]} />
                         </span>
@@ -173,7 +173,7 @@ export function Guias(props: DaCasca) {
 
       {/* a pré-visualização da guia (12/11/2026) */}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar}
-        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} />}
+        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta} />}
     </>
   );
 }

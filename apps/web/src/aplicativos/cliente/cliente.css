@@ -2695,6 +2695,9 @@ html[data-visual="cristal"]{
   .cli-arquivo-fechar{order:-1;}
   .cli-arquivo-setas{margin-right:auto;gap:2px;}
   .cli-arquivo-posicao{min-width:44px;}
+  /* com o Pix, os dois botões principais dividem a última linha */
+  .cli-arquivo-topo:has(.cli-arquivo-pix) :is(.cli-arquivo-pix,.btn-primary){order:1;flex:1 1 calc(50% - 3px);justify-content:center;}
+  .cli-arquivo-topo:has(.cli-arquivo-pix) .cli-arquivo-setas{flex:1 1 60%;}
 }
 
 /* o .zip na janela do arquivo (28/12/2026): a lista do que tem dentro; e o texto (a nota em XML) */

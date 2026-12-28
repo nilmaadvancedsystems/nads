@@ -12,6 +12,7 @@ import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { nomeDoZip } from '../dados/biblioteca';
 import { useBaixarVarios } from './useBaixarVarios';
+import { usePixDaGuia } from './usePixDaGuia';
 import { useVisualizar } from './useVisualizar';
 import { abaDoDia, chaveDoMes, painelDasGuias, legendaDoCalendario, type MarcaDoMes } from '../dados/regras';
 import { quandoVence, resumoCurtoDasGuias, ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
@@ -106,7 +107,10 @@ export function useGuias(props: DaCasca) {
   const aberta = vista.aberto?.id ?? '';
   const codigoDaAberta = (area.honorarios.find(h => h.id === aberta)?.linha || (guias.some(g => g.id === aberta && g.situacao !== 'vencida') ? area.codigos[aberta] : '')) ?? '';
 
+  const pix = usePixDaGuia({ token, hoje, aberta: [...area.guias, ...area.honorarios].find(g => g.id === aberta), arquivo: vista.aberto?.arquivo });
+
   return {
+    copiarPixDaAberta: pix.copiarDaAberta, copiarPixDaGuia: pix.copiar, podeCopiarPix: pix.podeCopiar, lendoPix: pix.lendo,
     copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     /** abre a janela do comprovante desta guia (o tipo e o prefixo já marcados) */
     mandarComprovante: abrirComprovante,

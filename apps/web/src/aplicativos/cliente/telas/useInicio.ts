@@ -16,6 +16,7 @@ import { ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
 import { chaveDoMes } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
+import { usePixDaGuia } from './usePixDaGuia';
 import { useVisualizar } from './useVisualizar';
 import type { DaCasca } from './useAreaCliente';
 
@@ -107,7 +108,10 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
   const aberta = guias.find(x => x.id === vista.aberto?.id);
   const codigoDaAberta = aberta && aberta.tom !== 'vencida' ? area.codigos[aberta.id] ?? '' : '';
 
+  const pix = usePixDaGuia({ token, hoje, aberta: area.guias.find(x => x.id === vista.aberto?.id), arquivo: vista.aberto?.arquivo });
+
   return {
+    copiarPixDaAberta: pix.copiarDaAberta,
     /** com a guia aberta, o código de barras para pagar (a vencida não passa mais no banco) */
     copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     enviadas: g.quantas ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 3), verEnviada,

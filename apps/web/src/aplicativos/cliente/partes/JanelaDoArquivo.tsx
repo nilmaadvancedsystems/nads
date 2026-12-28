@@ -13,10 +13,10 @@ export interface ArquivoAberto { nome: string; url: string; tipo: string; /** as
   /** o .zip: o que tem dentro (28/12/2026) */ zip?: { itens: ArquivoDoZip[]; abrir: (a: ArquivoDoZip) => void; baixar: (a: ArquivoDoZip) => void };
   /** aberto de dentro de um .zip: volta para a lista dele */ voltar?: () => void }
 
-export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo }: {
+export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo, onCopiarPix }: {
   arquivo: ArquivoAberto; onBaixar: () => void; onFechar: () => void;
   /** o Compartilhar do celular e o código de barras da guia aberta (28/12/2026), quando houver */
-  onCompartilhar?: () => void; onCopiarCodigo?: () => void;
+  onCompartilhar?: () => void; onCopiarCodigo?: () => void; /** o Pix lido do QR da guia */ onCopiarPix?: () => void;
   /** a linha de apoio embaixo do nome e os botões antes do Baixar (26/11/2026: a equipe usa a mesma janela nos Recebidos,
       com "código · empresa · tipo" e o Recusar) */
   sub?: string; acoes?: ReactNode;
@@ -53,6 +53,7 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
           {sub ? <span className="cli-arquivo-nome"><b title={arquivo.nome}>{arquivo.nome}</b><span className="hint" style={{ display: 'block', margin: 0 }}>{sub}</span></span>
             : <b className="cli-arquivo-nome" title={arquivo.nome}>{arquivo.nome}</b>}
           {acoes}
+          {onCopiarPix && <button type="button" className="btn cli-arquivo-pix" onClick={onCopiarPix} title="Copiar o Pix copia e cola"><Icone nome="copiar" width={16} height={16} />Copiar Pix</button>}
           {onCopiarCodigo && <button type="button" className="btn cli-arquivo-codigo" onClick={onCopiarCodigo} title="Copiar o código de barras" aria-label="Copiar o código de barras"><Icone nome="copiar" width={16} height={16} /><span>Copiar código</span></button>}
           {onCompartilhar && <button type="button" className="icon-btn" onClick={onCompartilhar} aria-label="Compartilhar" title="Compartilhar"><Icone nome="aviao" width={16} height={16} /></button>}
           <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>

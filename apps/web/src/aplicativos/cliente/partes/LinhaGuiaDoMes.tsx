@@ -12,7 +12,9 @@ import { SiglaDaGuia } from './SiglaDaGuia';
 /** 'mm/aaaa': o botão direito leva o mês para a conversa com o escritório */
 const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 
-export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia, ocupado, onVer, onBaixar, onCopiar, onPedirNova, onComprovante, comprovanteEm, onJaPaguei }: {
+export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia, ocupado, onVer, onBaixar, onCopiar, onPedirNova, onComprovante, comprovanteEm, onJaPaguei, onCopiarPix, lendoPix }: {
+  /** o Pix do QR da guia (28/12/2026); sem ele, a guia já venceu ou não tem o PDF */
+  onCopiarPix?: (guia: ac.GuiaDoCliente) => void; /** lendo o de alguma guia: um por vez */ lendoPix?: boolean;
   /** "Já paguei: tirar da lista" (26/11/2026) */
   onJaPaguei?: (guia: ac.GuiaDoCliente) => void;
   guia: ac.GuiaDoCliente; codigo?: string; /** a frase curta (dados/guiasDoMes.quandoVence) */ quando: { texto: string; tom: '' | 'vencida' | 'hoje' }; /** o Baixar carmim (a próxima a pagar) */ destaque: boolean;
@@ -27,6 +29,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
   const mais: ItemMenu[] = [
     ...(guia.temPdf ? [{ rotulo: 'Ver a guia', icone: 'olho' as const, desabilitado: ocupado, onClick: () => onVer(guia.id) }] : []),
     ...(vencida && guia.temPdf ? [{ rotulo: 'Baixar a vencida', icone: 'download' as const, desabilitado: ocupado, onClick: () => onBaixar(guia.id) }] : []),
+    ...(onCopiarPix ? [{ rotulo: 'Copiar Pix', icone: 'copiar' as const, desabilitado: ocupado || lendoPix, onClick: () => onCopiarPix(guia) }] : []),
     ...(!vencida && codigo && guia.temPdf ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, onClick: () => onCopiar(codigo) }] : []),
     // (17/11/2026, ficha comprovante-da-guia) um item no "⋯", não um botão novo na linha (R10)
     ...(onJaPaguei ? [{ rotulo: 'Já paguei: tirar da lista', icone: 'check' as const, onClick: () => onJaPaguei(guia) }] : []),
