@@ -17,7 +17,7 @@ import { DOCUMENTOS_PARA_PEDIR, erroDoPedidoDeDocumento, partesDaSolicitacao, pa
 import { resumoDasSolicitacoes } from '../dados/solicitacoes';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { comMime } from './useEnviar';
-import { caberNoEnvio } from '../partes/fotoDoEnvio';
+import { caberNoEnvio, precisaDiminuir } from '../partes/fotoDoEnvio';
 import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 
 export const PRIORIDADES = ['Normal', 'Alta', 'Urgente'];
@@ -72,7 +72,7 @@ export function useChamados(casca: DaCasca) {
   });
   const [anexo, setAnexo] = useState<File | null>(null);
   /** o anexo que já chegou ao escritório: se abrir o pedido falhar, a nova tentativa não manda o arquivo de novo */
-  const anexoEnviado = useRef<File | null>(null);
+  const anexoEnviado = useRef<{ de: File; nome: string } | null>(null);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [anexando, setAnexando] = useState('');
@@ -174,13 +174,22 @@ export function useChamados(casca: DaCasca) {
     }
     const doDocumento = tipo === 'documento';
     const problema = (doDocumento ? erroDoPedidoDeDocumento(documento, texto) : !titulo.trim() ? (tipo === 'duvida' ? 'Diga sobre o que é a dúvida.' : 'Dê um assunto à solicitação.') : ac.erroDoNovoChamado(tipo, texto))
-      || (anexo ? ac.erroDoEnvio({ nome: anexo.name, tamanho: anexo.size }) : '');
+      // a foto grande diminui na hora de enviar: o tamanho dela é conferido lá
+      || (anexo && !precisaDiminuir(anexo) ? ac.erroDoEnvio({ nome: anexo.name, tamanho: anexo.size }) : '');
     setErro(problema);
     if (problema) return;
     setEnviando(true);
     try {
-      if (anexo && anexoEnviado.current !== anexo) { await repoAreaCliente.enviar(token, 'outro', [comMime(anexo)]); anexoEnviado.current = anexo; }
-      const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, anexo?.name ?? '') : textoDoChamado(titulo, texto, prioridade, anexo?.name ?? '');
+      const pronto = anexo && anexoEnviado.current?.de !== anexo ? await caberNoEnvio(anexo) : null;
+      if (anexo && pronto) {
+        const grande = ac.erroDoEnvio({ nome: pronto.name, tamanho: pronto.size });
+        if (grande) { setErro(grande); return; }
+        await repoAreaCliente.enviar(token, 'outro', [comMime(pronto)]);
+        anexoEnviado.current = { de: anexo, nome: pronto.name };
+      }
+      // o nome que chegou ao escritório (a foto diminuída vira .jpg)
+      const nomeDoAnexo = anexo ? anexoEnviado.current?.nome ?? anexo.name : '';
+      const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, nomeDoAnexo) : textoDoChamado(titulo, texto, prioridade, nomeDoAnexo);
       const id = await repoAreaCliente.abrirChamado(token, { tipo, texto: corpo });
       if (id) {
         limpar();
@@ -272,7 +281,7 @@ export function useChamados(casca: DaCasca) {
     doDp: tipo !== '' && ehDoDp(tipo), dadosDp, mudarDadosDp: setDadosDp, nomes: dp.nomes, cargos: dp.cargos, equipe: dp.equipeDasFerias, hoje: dp.hoje,
     documentos: DOCUMENTOS_PARA_PEDIR, documento, mudarDocumento: setDocumento, prazo, mudarPrazo: setPrazo,
     prioridades: PRIORIDADES, prioridade, mudarPrioridade: setPrioridade,
-    titulo, mudarTitulo: setTitulo, texto, mudarTexto: setTexto, anexo, mudarAnexo: (f: File | null) => { if (!f) { setAnexo(null); return; } void caberNoEnvio(f).then(setAnexo); },
+    titulo, mudarTitulo: setTitulo, texto, mudarTexto: setTexto, anexo, mudarAnexo: setAnexo,
     aceitar: ac.ACEITAR_NO_CAMPO, limite: ac.LIMITE_DO_ENVIO,
     criar: () => { void criar(); }, erro, enviando,
     cancelarNova: () => { setModo('ver'); limpar(); setErro(''); setPainelNoCelular(false); },

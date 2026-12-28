@@ -49,7 +49,7 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
           {onCopiarCodigo && <button type="button" className="btn cli-arquivo-codigo" onClick={onCopiarCodigo} title="Copiar o código de barras" aria-label="Copiar o código de barras"><Icone nome="copiar" width={16} height={16} /><span>Copiar código</span></button>}
           {onCompartilhar && <button type="button" className="icon-btn" onClick={onCompartilhar} aria-label="Compartilhar" title="Compartilhar"><Icone nome="aviao" width={16} height={16} /></button>}
           <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>
-          <button type="button" className="icon-btn" onClick={onFechar} aria-label="Fechar" title="Fechar"><Icone nome="x" width={16} height={16} /></button>
+          <button type="button" className="icon-btn cli-arquivo-fechar" onClick={onFechar} aria-label="Fechar" title="Fechar"><Icone nome="x" width={16} height={16} /></button>
         </header>
         <div className={'cli-arquivo-corpo' + (abrindo ? ' abrindo' : '')}>
           {arquivo.paginas?.length ? (

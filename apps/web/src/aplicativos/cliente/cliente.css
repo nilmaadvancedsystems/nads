@@ -2689,4 +2689,10 @@ html[data-visual="cristal"]{
 @media (max-width:767px){
   .cli-app .field textarea{font-size:16px;}
   .cli-arquivo-codigo > span{display:none;}
+  /* o nome e o Fechar na primeira linha, sempre à vista; as setas e as ações embaixo */
+  .cli-arquivo-topo{flex-wrap:wrap;justify-content:flex-end;gap:8px 6px;}
+  .cli-arquivo-nome{order:-2;flex:1 1 calc(100% - 60px);}
+  .cli-arquivo-fechar{order:-1;}
+  .cli-arquivo-setas{margin-right:auto;gap:2px;}
+  .cli-arquivo-posicao{min-width:44px;}
 }
