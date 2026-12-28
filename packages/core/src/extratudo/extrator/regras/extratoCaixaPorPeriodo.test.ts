@@ -82,6 +82,38 @@ describe('o OCR da Caixa na 175 (Vitor, 07/12/2026: "tem o 1100,43, porém o sis
   });
 });
 
+describe('o OCR da Caixa que perde saldos seguidos e a data (28/12/2026, na 40; nomes inventados)', () => {
+  const abertura = [...cabecalho.filter(i => i.y !== 641), ...linha(641, [['SALDO', 316], ['ANTERIOR', 339], ['R$', 489], ['80.000,00', 500], ['C', 533]])];
+  const dia12 = (terceira: string) => [
+    ...abertura,
+    ...lanc(500, '12/05/2026', '00:00:00', 'SALDO DIA', ['0,00', 443], ['C', 459], ['73.000,00', 489], ['C', 523]),
+    ...lanc(477, '12/05/2026', '16:41:33', 'BETA', ['3.500,00', 443], ['D', 476], ['73.000,00', 489], ['C', 523]),
+    ...lanc(454, '12/05/2026', '16:39:42', 'ALFA', ['1.531,04', 443], ['D', 476], ['7#', 489]),
+    ...lanc(431, '12/05/2026', '16:36:14', 'GAMA', [terceira, 443], ['D', 480], ['7#', 489]),
+  ];
+  it('o dígito a mais no valor volta pelo saldo de duas linhas à frente', () => {
+    const r = extratoDoPdf([dia12('71.968,96')], 'banco', 2026);
+    expect(r.lancamentos.map(l => [l.historico.split(' ')[0], l.valor])).toEqual([['BETA', -350000], ['ALFA', -153104], ['GAMA', -196896]]);
+    expect(r.conferenciaPeloSaldo?.naoFecham).toBe(0);
+  });
+  it('o valor que não parece com o que falta fica como foi lido, com o aviso', () => {
+    const r = extratoDoPdf([dia12('45.111,22')], 'banco', 2026);
+    expect(r.lancamentos.find(l => l.historico.startsWith('GAMA'))?.valor).toBe(-4511122);
+    expect(r.conferenciaPeloSaldo?.naoFecham).toBe(1);
+  });
+  it('a linha sem a data e com a vírgula perdida entra no dia do Nr. Doc', () => {
+    const r = extratoDoPdf([[
+      ...abertura,
+      ...lanc(500, '24/05/2026', '16:57:05', 'DELTA', ['1.000,00', 443], ['D', 476], ['75.481,05', 489], ['C', 523]),
+      ...linha(477, [['-16:41:56', 79], ['231641', 127], ['PAG', 163], ['BOLETO', 183], ['OMEGA', 316], ['3.51895D', 443], ['76.48105', 489], ['C', 523]]),
+      ...lanc(454, '19/05/2026', '00:00:00', 'SALDO DIA', ['0,00', 443], ['C', 459], ['80.000,00', 489], ['C', 523]),
+    ]], 'banco', 2026);
+    expect(r.lancamentos.map(l => [l.data, l.valor])).toEqual([['2026-05-24', -100000], ['2026-05-23', -351895]]);
+    expect(r.lancamentos[1].historico).toBe('PAG BOLETO OMEGA');
+    expect(r.conferenciaPeloSaldo?.naoFecham).toBe(0);
+  });
+});
+
 describe('o "Extrato por Período" do aplicativo da Caixa (a 175, 10/2026)', () => {
   it('cada lançamento no dia dele, com o primeiro, o sinal da saída e o nome de baixo', () => {
     const pagina = [

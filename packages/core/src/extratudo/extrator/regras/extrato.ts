@@ -1163,11 +1163,15 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (!data && /^((?:a )?saldos? de conta corrente|informacoes adicionais|resumo|encargos vencidos|detalhamento do s|limite ouro|custo efetivo total|valor total devido|informacoes complementares)/.test(normalizarTexto(l.texto))) { juntarPerto(); noResumo = true; continue; }
       if (noResumo) continue;
 
+      // o motivo 48 do cheque devolvido traz um valor no próprio texto ("48-CHEQUE SUPERIOR R$ 100,00 S IDENT.BEN"): não é lançamento
+      // (28/12/2026, na 40: o Sicoob ganhava um crédito de 100,00)
+      const motivoDoCheque = !data && /^48 ?cheque superior\b/.test(normalizarTexto(l.texto));
       const valores: Token[] = [];
       const bloqueados = new Set<Token>();
       const resto: string[] = [];
       for (let i = 0; i < t.length; i++) {
         const s = t[i].s;
+        if (motivoDoCheque) { resto.push(s); continue; }
         // o "R$" / "-R$" solto antes do número (o PagBank "Extrato da conta"): vai com o valor, e o "-" é o sinal
         if (sinalEscrito && /^-?R\$$/i.test(s) && t[i + 1] && RE_VALOR.test(t[i + 1].s)) {
           valores.push({ ...t[i + 1], s: (s.startsWith('-') && !t[i + 1].s.startsWith('-') ? '-' : '') + t[i + 1].s });

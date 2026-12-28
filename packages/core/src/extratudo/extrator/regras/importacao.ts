@@ -45,9 +45,11 @@ import { dataBR } from './texto';
  * Dt. movimento, para a conferência usar a data do razão (chamado YKMHGN, 28/12/2026, na 174); 33 = no BB "Consultas", o detalhe
  * embaixo do lançamento fica nele quando a linha de baixo está quase à mesma distância ("Pix Recebido Qtd 6"; 28/12/2026, na 174);
  * 34 = o extrato mensal do BB sem as linhas do Rende Fácil fica marcado, e o mês laranja; a última
- * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429).
+ * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429);
+ * 35 = o "R$ 100,00" do motivo do cheque devolvido não é lançamento; na Caixa escaneada, o valor errado atrás de linhas sem saldo e a
+ * linha sem a data voltam pelo saldo (28/12/2026, na 40).
  */
-export const VERSAO_DO_LEITOR = 34;
+export const VERSAO_DO_LEITOR = 35;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
