@@ -2378,10 +2378,10 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 .cli-app svg[stroke-width="1.75"]{stroke-width:2;}
 .cli-app .subnav-item svg{color:color-mix(in srgb,var(--ink) 72%,var(--ink-muted));}
 /* o ícone do arquivo de traço, com a extensão dentro da folha (partes/IconeDoArquivo) */
-.cli-app .cli-arq{display:block;flex:none;}
-.cli-app .cli-arq-folha{fill:color-mix(in srgb,var(--arq) 12%,transparent);stroke:var(--arq);stroke-width:1.6;stroke-linejoin:round;}
-.cli-app .cli-arq-canto{fill:none;stroke:var(--arq);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;}
-.cli-app .cli-arq-ext{fill:var(--arq);font-family:var(--font-body);font-size:8px;font-weight:750;letter-spacing:-.1px;}
+:is(.cli-app,.cli-zip) .cli-arq{display:block;flex:none;}
+:is(.cli-app,.cli-zip) .cli-arq-folha{fill:color-mix(in srgb,var(--arq) 12%,transparent);stroke:var(--arq);stroke-width:1.6;stroke-linejoin:round;}
+:is(.cli-app,.cli-zip) .cli-arq-canto{fill:none;stroke:var(--arq);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;}
+:is(.cli-app,.cli-zip) .cli-arq-ext{fill:var(--arq);font-family:var(--font-body);font-size:8px;font-weight:750;letter-spacing:-.1px;}
 
 /* o "?" ao lado do título de cada tela (15/11/2026: o tutorial só da tela) */
 .cli-app .cli-titulo h1.page-title{display:inline-block;vertical-align:middle;}
@@ -2696,3 +2696,17 @@ html[data-visual="cristal"]{
   .cli-arquivo-setas{margin-right:auto;gap:2px;}
   .cli-arquivo-posicao{min-width:44px;}
 }
+
+/* o .zip na janela do arquivo (28/12/2026): a lista do que tem dentro; e o texto (a nota em XML) */
+.cli-arquivo-corpo:has(:is(.cli-zip,.cli-arquivo-texto)){align-items:stretch;justify-content:stretch;background:var(--surface);}
+.cli-zip{flex:1;min-width:0;overflow:auto;padding:14px 18px 20px;}
+.cli-zip-n{margin:0 0 6px;font-size:13px;color:var(--ink-muted);}
+.cli-zip ul{margin:0;padding:0;list-style:none;}
+.cli-zip li > div{display:flex;align-items:center;gap:8px;}
+.cli-zip-pasta{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:13px;font-weight:600;color:var(--ink-muted);}
+.cli-zip-abre{appearance:none;display:grid;grid-template-columns:28px minmax(0,1fr) auto;flex:1;align-items:center;gap:14px;min-width:0;min-height:48px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
+.cli-zip-abre:hover{background:var(--surface-2);}
+.cli-zip-abre b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-zip-abre span{font-size:12.5px;color:var(--ink-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-arquivo-texto{flex:1;min-width:0;margin:0;padding:18px;overflow:auto;color:var(--ink);font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+@media (max-width:640px){.cli-zip{padding:10px 10px 16px;}.cli-zip-abre{padding:6px 4px;gap:10px;}.cli-zip-abre b{white-space:normal;overflow-wrap:anywhere;line-height:1.35;}}

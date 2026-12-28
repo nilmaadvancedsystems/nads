@@ -11,6 +11,7 @@
 // 28/12/2026 ("mais bem separado", "visualmente mais agradável"): cada mês num cartão, com os documentos em blocos por tipo (o nome
 // do tipo ao lado da lista); o valor numa coluna; a caixinha de marcar aparece ao passar o mouse.
 import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
+import { Fragment } from 'react';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { Vazio } from '../partes/Vazio';
@@ -75,8 +76,23 @@ export function Documentos(props: DaCasca) {
                 </div>
               )}
             <ul>
-              {b.itens.map(i => (
-                <li key={i.chave} className={'cli-biblioteca-item' + (i.marcado ? ' marcado' : '') + (i.novo ? ' novo' : '')}>
+              {b.partes.map(p => (
+                <Fragment key={p.grupo?.chave ?? p.itens[0].chave}>
+                {p.grupo && (
+                  <li className={'cli-biblioteca-item cli-doc-iguais' + (p.grupo.marcado ? ' marcado' : '')}>
+                    <input type="checkbox" className="cli-biblioteca-marca" checked={p.grupo.marcado} onChange={p.grupo.marcar} aria-label={'Marcar os ' + p.grupo.n + ' de ' + p.grupo.nome} />
+                    <IconeDoArquivo formato={p.grupo.formato} tamanho={30} />
+                    <button type="button" className="cli-biblioteca-txt cli-biblioteca-abrir" onClick={p.grupo.abrir} aria-expanded={p.grupo.aberto} aria-label={(p.grupo.aberto ? 'Recolher' : 'Mostrar os ' + p.grupo.n) + ': ' + p.grupo.nome}>
+                      <b>{p.grupo.nome}{p.grupo.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</b>
+                      <span className="hint">{p.grupo.n} arquivos<Icone nome="chevronDown" width={15} height={15} /></span>
+                    </button>
+                    <span className="cli-doc-valor" />
+                    <span className="cli-biblioteca-data cli-so-largo" />
+                    <span className="cli-biblioteca-acoes"><button type="button" className="icon-btn" title={'Baixar os ' + p.grupo.n} aria-label={'Baixar os ' + p.grupo.n + ' de ' + p.grupo.nome} disabled={!!vm.juntando} onClick={p.grupo.baixar}><Icone nome="download" width={16} height={16} /></button></span>
+                  </li>
+                )}
+                {p.itens.map(i => (
+                <li key={i.chave} className={'cli-biblioteca-item' + (p.grupo ? ' de-grupo' : '') + (i.marcado ? ' marcado' : '') + (i.novo ? ' novo' : '')}>
                   {i.abre
                     ? <input type="checkbox" className="cli-biblioteca-marca" checked={i.marcado} onChange={() => vm.marcar(i.chave)} aria-label={'Marcar ' + i.nome} />
                     : <span className="cli-biblioteca-marca" aria-hidden="true" />}
@@ -104,6 +120,8 @@ export function Documentos(props: DaCasca) {
                     ) : <span className="cli-biblioteca-recebido"><Icone nome="check" width={14} height={14} />Recebido</span>}
                   </span>
                 </li>
+                ))}
+                </Fragment>
               ))}
             </ul>
             </div>

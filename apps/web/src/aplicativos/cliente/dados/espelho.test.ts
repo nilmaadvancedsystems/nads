@@ -367,7 +367,7 @@ describe('as certidões no espelho', () => {
   });
   it('lerCertidao: na pasta Certidões, com a validade; o torto fica de fora', () => {
     expect(lerCertidao(bom.id, bom)).toMatchObject({ nome: 'Certidão Federal', descricao: 'válida até 15/12/2026', pasta: 'certidoes', validoAte: '2026-12-15', novo: true });
-    expect(lerCertidao(bom.id, { ...bom, validoAte: '' })?.descricao).toBe('sem a validade no nome do arquivo');
+    expect(lerCertidao(bom.id, { ...bom, validoAte: '' })?.descricao).toBe('validade não informada');
     // sem a validade ela fica no mês de hoje: sem mês nenhum, sumia da Central (28/12/2026)
     expect(lerCertidao(bom.id, { ...bom, validoAte: '' })?.competencia).toMatch(/^\d{4}-\d{2}$/);
     expect(lerCertidao(bom.id, { ...bom, tipo: 'escritorio' })).toBeNull();

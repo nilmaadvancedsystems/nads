@@ -64,3 +64,12 @@
   .cli-app .cli-doc-lista .cli-biblioteca-txt .hint{flex:0 1000 auto;min-width:0;margin:0;}
 }
 @media (max-width:767px){.cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt{min-height:46px;}}
+
+/* os documentos iguais numa linha só (28/12/2026: "docs iguais se juntam"): a seta mostra se está aberta; os de dentro vão recuados */
+.cli-app .cli-doc-iguais .cli-biblioteca-abrir .hint{display:inline-flex;align-items:center;gap:4px;}
+.cli-app .cli-doc-iguais .hint svg{transition:transform .15s ease;}
+.cli-app .cli-doc-iguais [aria-expanded="true"] .hint svg{transform:rotate(180deg);}
+.cli-app .cli-doc-iguais .cli-biblioteca-abrir:hover b{text-decoration:none;}
+.cli-app .cli-doc-lista .cli-biblioteca-item.de-grupo{margin-left:36px;}
+@media (max-width:767px){.cli-app .cli-doc-lista .cli-biblioteca-item.de-grupo{margin-left:16px;}}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-doc-iguais .hint svg{transition:none;}}

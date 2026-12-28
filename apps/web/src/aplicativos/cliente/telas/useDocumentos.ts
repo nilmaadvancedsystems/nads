@@ -10,7 +10,7 @@ import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
-import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
+import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, juntarIguais, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
 import { repoAreaCliente } from '../dados/repo';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -31,6 +31,8 @@ export function useDocumentos({ token, area }: DaCasca) {
   const [mes, setMes] = useState('');
   const [baixando, setBaixando] = useState('');
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
+  // os grupos de documentos iguais que a pessoa abriu
+  const [gruposAbertos, setGruposAbertos] = useState<ReadonlySet<string>>(new Set());
   const vista = useVisualizar();
 
   const itens = bibliotecaDoCliente({
@@ -61,7 +63,10 @@ export function useDocumentos({ token, area }: DaCasca) {
   }
 
   // a ordem da lista na tela: as setas da janela de visualização andam por ela (só os que abrem)
-  const grupos = porMesDaBiblioteca(filtrados).map(g => ({ ...g, blocos: porPastaDaBiblioteca(g.itens) }));
+  const grupos = porMesDaBiblioteca(filtrados).map(g => ({ ...g, blocos: porPastaDaBiblioteca(g.itens).map(b => {
+    const partes = juntarIguais(b.itens);
+    return { ...b, partes, itens: partes.flatMap(p => ('itens' in p ? p.itens : [p])) };
+  }) }));
   const naOrdem = grupos.flatMap(g => g.blocos.flatMap(b => b.itens)).filter(i => i.abre);
   const porChave = new Map(naOrdem.map(i => [i.chave, i]));
   const setas = vista.setas(naOrdem.map(i => i.chave), chave => pegar(porChave.get(chave)!));
@@ -71,6 +76,8 @@ export function useDocumentos({ token, area }: DaCasca) {
     if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue))) setMarcados(new Set());
   };
 
+  const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
+  const trocar = (s: ReadonlySet<string>, chave: string) => { const n2 = new Set(s); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; };
   const meses = [...new Set(itens.map(i => i.mes))];
   return {
     total: itens.length,
@@ -93,11 +100,24 @@ export function useDocumentos({ token, area }: DaCasca) {
         // a categoria do mês num .zip (28/12/2026: "opcao de baixar a categoria")
         abrem: b.itens.filter(i => i.abre).length,
         baixarBloco: () => { void baixarVarios(b.itens, g.mes, PASTA.get(b.pasta)?.rotulo); },
-        itens: b.itens.map(i => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) })),
+        // os iguais numa linha só, que abre ao tocar; com a busca, já abertos (senão o achado ficaria escondido)
+        partes: b.partes.map(p => {
+          if (!('itens' in p)) return { grupo: null, itens: [linhaDe(p)] };
+          const todos = p.itens.every(i => marcados.has(i.chave)), aberto = !!busca.trim() || gruposAbertos.has(p.chave);
+          return {
+            grupo: {
+              chave: p.chave, nome: p.nome, n: p.itens.length, formato: p.itens[0].formato, novo: p.itens.some(i => i.novo), aberto, marcado: todos,
+              abrir: () => setGruposAbertos(s => trocar(s, p.chave)),
+              marcar: () => setMarcados(m => { const n2 = new Set(m); for (const i of p.itens) if (todos) n2.delete(i.chave); else n2.add(i.chave); return n2; }),
+              baixar: () => { void baixarVarios(p.itens, g.mes, p.nome); },
+            },
+            itens: aberto ? p.itens.map(linhaDe) : [],
+          };
+        }),
       })),
     })),
     // marcar vários e baixar num .zip
-    marcar: (chave: string) => setMarcados(m => { const n2 = new Set(m); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; }),
+    marcar: (chave: string) => setMarcados(m => trocar(m, chave)),
     marcadosN: marcadosNaTela.length,
     todosMarcados: naOrdem.length > 0 && marcadosNaTela.length === naOrdem.length,
     marcarTodos: () => setMarcados(m => (naOrdem.every(i => m.has(i.chave)) ? new Set() : new Set(naOrdem.map(i => i.chave)))),

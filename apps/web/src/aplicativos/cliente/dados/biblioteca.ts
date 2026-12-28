@@ -111,7 +111,7 @@ export function bibliotecaDoCliente(e: {
       };
     }),
     ...e.documentos.map(d => ({
-      chave: 'esc-' + d.id, pasta: pastaDoDocumento(d), nome: d.pasta === 'enviados' ? d.nome.replace(/\.[a-z0-9]{2,5}$/i, '') : nomeParaLer(d.nome), arquivo: d.nome, ...(d.valor ? { valor: d.valor } : {}), detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
+      chave: 'esc-' + d.id, pasta: pastaDoDocumento(d), nome: d.pasta === 'enviados' ? nomeDoEnviado(d.nome) : nomeParaLer(d.nome), arquivo: d.nome, ...(d.valor ? { valor: d.valor } : {}), detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia || d.enviadoEm.slice(0, 7), data: d.enviadoEm.slice(0, 10), formato: d.formato, novo: d.novo, abre: true,
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),
@@ -157,6 +157,37 @@ export function porMesDaBiblioteca(itens: readonly ItemDaBiblioteca[]): { mes: s
 /** Os itens de um mês em blocos por pasta, na ordem das pastas do alto (a ordem dentro do bloco é mantida). */
 export function porPastaDaBiblioteca(itens: readonly ItemDaBiblioteca[]): { pasta: PastaDaBiblioteca; itens: ItemDaBiblioteca[] }[] {
   return PASTAS_DA_BIBLIOTECA.map(p => ({ pasta: p.id, itens: itens.filter(i => i.pasta === p.id) })).filter(b => b.itens.length);
+}
+
+/** O que o cliente mandou, com a data do nome legível: "Fatura_20260101" → "Fatura 01/01/2026". */
+export const nomeDoEnviado = (nome: string) => nome.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/(?<!\d)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)/g, '$3/$2/$1').replace(/_+/g, ' ').trim();
+
+/** a partir de quantos iguais a lista junta */
+const IGUAIS_PARA_JUNTAR = 3;
+/** O nome sem os números, as datas e a pontuação do fim: "Fatura 01/01/2026" → "Fatura", "DANFE 1842" → "DANFE". */
+const semNumeros = (nome: string) => nome.replace(/\(\d+\)/g, ' ').replace(/\d+([\s./-]*\d+)*/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–.,nº°]+(?=\s)|[\s\-–.,/]+(nº|n°)?$/gi, '').trim();
+
+/**
+ * Os documentos iguais de um bloco numa linha só (28/12/2026: "docs iguais se juntam"): três ou mais do mesmo formato em que só muda
+ * o número ou a data. O grupo fica no lugar do primeiro. As guias nunca se juntam: cada uma tem o seu valor para pagar.
+ */
+export function juntarIguais(itens: readonly ItemDaBiblioteca[]): ({ nome: string; chave: string; itens: ItemDaBiblioteca[] } | ItemDaBiblioteca)[] {
+  const por = new Map<string, ItemDaBiblioteca[]>();
+  const chaveDe = (i: ItemDaBiblioteca) => {
+    const base = semNumeros(i.nome);
+    return i.pasta === 'guias' || !i.abre || base === i.nome || base.replace(/[^\p{L}]/gu, '').length < 3 ? '' : semAcento(base) + '|' + i.formato;
+  };
+  for (const i of itens) { const k = chaveDe(i); if (k) por.set(k, [...(por.get(k) ?? []), i]); }
+  const saida: ReturnType<typeof juntarIguais> = [];
+  const feitos = new Set<string>();
+  for (const i of itens) {
+    const k = chaveDe(i), g = por.get(k);
+    if (!g || g.length < IGUAIS_PARA_JUNTAR) { saida.push(i); continue; }
+    if (feitos.has(k)) continue;
+    feitos.add(k);
+    saida.push({ nome: semNumeros(i.nome), chave: 'iguais-' + i.pasta + '-' + i.mes + '-' + k, itens: [...g].sort((a, b) => (a.arquivo ?? a.nome).localeCompare(b.arquivo ?? b.nome, 'pt-BR', { numeric: true })) });
+  }
+  return saida;
 }
 
 /**

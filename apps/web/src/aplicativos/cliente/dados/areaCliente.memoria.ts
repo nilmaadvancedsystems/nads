@@ -7,7 +7,7 @@
 //                          avisos; o escritório sem telefone e sem horário, como o robô grava), com uma guia vencida;
 //   "exemplo-real-vazio" → o mesmo, no começo: nenhuma guia, a agenda vazia, nenhum chamado e nenhum envio.
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
-import { areaCliente as ac, formatos, mandei } from '@nads/core';
+import { areaCliente as ac, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
 import { documentoFormatado, estadoDoEspelho } from './espelho';
@@ -201,6 +201,9 @@ function documentosDeExemplo(hoje: Date): DocumentoDoCliente[] {
     doc('d4', 'Balancete do mês', 'As contas da empresa no fim do mês', 'contabil', retrasado, -18, false, 'XLSX'),
     doc('d5', 'DRE do mês', 'O resultado: quanto entrou, quanto saiu e o lucro', 'contabil', retrasado, -18, true, 'PDF'),
     doc('d9', 'Livros contábeis do ano', 'O diário e o razão, compactados', 'contabil', '', -40, false, 'ZIP'),
+    // o que o cliente mandou por e-mail: seis faturas (a Central junta) e um .zip com documentos dentro
+    ...[1, 2, 3, 4, 5, 6].map((m, k): DocumentoDoCliente => ({ ...doc('fat' + m, 'Fatura_20260' + m + '01.pdf', '', 'contabil', retrasado, -30 - k, false, 'PDF'), pasta: 'enviados' })),
+    { ...doc('zip1', 'Financeiro.zip', '', 'contabil', passado, -12, false, 'ZIP'), pasta: 'enviados' },
     doc('d6', 'Certidão negativa de débitos federais', 'Mostra que a empresa não deve impostos federais', 'societario', '', -31, false, 'PDF'),
     doc('d7', 'Contrato social (última alteração)', 'A cópia registrada na Junta Comercial', 'societario', '', -120, false, 'DOCX'),
   ];
@@ -528,6 +531,15 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
       const d = de(token)?.documentos.find(x => x.id === id);
       if (!d) return null;
       if (d.novo) mudar(token, e => ({ ...e, documentos: e.documentos.map(x => x.id === id ? { ...x, novo: false } : x) }));
+      if (d.formato === 'ZIP') {
+        const pdf = async (nome: string) => new Uint8Array(await pdfDeExemplo(['DOCUMENTO DE EXEMPLO', nome, 'Nilma Contabilidade']).arrayBuffer());
+        const bytes = tarefas.zipSemCompressao([
+          { nome: 'Extratos/Extrato do banco 10-2026.pdf', bytes: await pdf('Extrato do banco') }, { nome: 'Extratos/Extrato do banco 11-2026.pdf', bytes: await pdf('Extrato do banco') },
+          { nome: 'Recibo de aluguel.pdf', bytes: await pdf('Recibo de aluguel') }, { nome: 'Contas a pagar.xlsx', bytes: new Uint8Array(2048) },
+          { nome: 'Nota 1842.xml', bytes: new TextEncoder().encode('<nota><numero>1842</numero><cliente>Exemplo Comércio Ltda</cliente><valor>350.00</valor></nota>') },
+        ]);
+        return { nome: formatos.slug(d.nome.replace(/\.zip$/i, '')) + '.zip', arquivo: new Blob([bytes as BlobPart], { type: 'application/zip' }) };
+      }
       return {
         nome: formatos.slug(d.nome) + (d.competencia ? '-' + d.competencia : '') + '.pdf',
         arquivo: pdfDeExemplo(['DOCUMENTO DE EXEMPLO', d.nome, d.competencia ? 'Referente a ' + formatos.rot(d.competencia) : '', 'Nilma Contabilidade']),

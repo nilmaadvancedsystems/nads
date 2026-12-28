@@ -271,7 +271,7 @@ export function lerCertidao(id: string, x: unknown, baixados: ReadonlySet<string
   if (!orgao || partes < 0) return null;
   const validoAte = /^\d{4}-\d{2}-\d{2}$/.test(texto(d.validoAte)) ? texto(d.validoAte) : '';
   const br = validoAte ? validoAte.slice(8, 10) + '/' + validoAte.slice(5, 7) + '/' + validoAte.slice(0, 4) : '';
-  return { id, nome: 'Certidão ' + orgao, descricao: br ? 'válida até ' + br : 'sem a validade no nome do arquivo', area: 'societario', // sem a validade no nome do arquivo, fica no mês de hoje: sem mês ela sumia da Central
+  return { id, nome: 'Certidão ' + orgao, descricao: br ? 'válida até ' + br : 'validade não informada', area: 'societario', // sem a validade no nome do arquivo, fica no mês de hoje: sem mês ela sumia da Central
     competencia: (validoAte || new Date().toISOString()).slice(0, 7),
     enviadoEm: validoAte || '', novo: !baixados.has(id), formato: 'PDF', pasta: 'certidoes', ...(validoAte ? { validoAte } : {}), partes };
 }
