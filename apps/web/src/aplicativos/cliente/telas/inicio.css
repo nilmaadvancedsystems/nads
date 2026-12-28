@@ -1,4 +1,34 @@
 /* O Início (prefixo cli-ini-) e a curva dos meses (cli-curva-), 28/12/2026. O resto do desenho vem das peças de partes/quadro.css. */
+/* a grade pela largura do conteúdo (o menu do lado muda essa largura): três colunas, duas ou uma. Os quadros com pouca coisa ficam
+   estreitos ("quadrado mto grande, informacao pequena") */
+.cli-app .cli-ini{container-type:inline-size;}
+.cli-app .cli-ini-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
+.cli-app .cli-ini-grade .inteiro{grid-column:1 / -1;}
+@container (min-width:500px){
+  .cli-app .cli-ini-grade{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .cli-app .cli-ini-grade :is(.cli-ini-vendas,.cli-ini-pagar){grid-column:1 / -1;}
+  .cli-app .cli-ini-grade:not(.sem-equipe) .cli-ini-pequeno:last-child{grid-column:1 / -1;}
+}
+@container (min-width:860px){
+  .cli-app .cli-ini-grade{grid-template-columns:repeat(6,minmax(0,1fr));}
+  .cli-app .cli-ini-grade .cli-q{grid-column:span 2;}
+  .cli-app .cli-ini-grade :is(.cli-ini-vendas,.cli-ini-pagar){grid-column:span 4;}
+  .cli-app .cli-ini-grade .inteiro,.cli-app .cli-ini-grade.sem-limite .cli-ini-pagar{grid-column:1 / -1;}
+  .cli-app .cli-ini-grade:not(.sem-equipe) .cli-ini-pequeno:last-child{grid-column:span 2;}
+  .cli-app .cli-ini-grade.sem-equipe .cli-ini-pequeno{grid-column:span 3;}
+}
+/* o que está dentro, com corpo */
+.cli-app .cli-ini-grade .cli-q-valor{font-size:36px;}
+.cli-app .cli-ini-grade .cli-q-valor.grande{font-size:50px;}
+.cli-app .cli-ini-grade .cli-q-linha{min-height:56px;font-size:17.5px;}
+.cli-app .cli-ini-grade .cli-q-marca{width:42px;height:42px;}
+.cli-app .cli-ini-grade .cli-q-sub{font-size:16px;}
+.cli-app .cli-ini-grade .cli-q-fatos dd{font-size:20px;}
+.cli-app .cli-ini-grade .cli-q-valor.t-atencao{color:var(--warn);}
+.cli-app .cli-ini-grade .cli-q-fatos.linhas{display:grid;gap:10px;margin-bottom:18px;}
+.cli-app .cli-q-fatos.linhas > div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+.cli-app .cli-q-fatos.linhas dt{font-size:16px;}
+.cli-app .cli-q-fatos.linhas dd{margin:0;}
 .cli-app .card.cli-ini-vendas{padding-bottom:0;}
 .cli-app .cli-ini-linha .cli-ini-lado{margin-left:14px;}
 .cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:auto;}
@@ -13,13 +43,12 @@
 .cli-app .cli-ini-total{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:16px;}
 .cli-app .cli-ini-proxima{display:flex;align-items:center;gap:12px;margin:18px 0 0;font-size:16px;}
 .cli-app .cli-ini-proxima > span:nth-child(2){flex:1;min-width:0;}
-.cli-app .cli-ini .cli-q-fatos.colunas{margin-bottom:20px;}
-.cli-app .cli-ini-limite{margin-top:auto;}
+.cli-app .cli-ini-limite{margin-top:auto;padding-top:20px;}
 .cli-app .cli-ini-limite .cli-q-sub{margin-top:10px;}
 
 /* a curva: fina, de borda a borda do quadro */
 .cli-app .cli-curva{position:relative;flex:1;display:flex;flex-direction:column;margin:16px -24px 0;}
-.cli-app .cli-curva-area{position:relative;flex:1;min-height:200px;outline:none;touch-action:pan-y;cursor:crosshair;}
+.cli-app .cli-curva-area{position:relative;flex:1;min-height:210px;outline:none;touch-action:pan-y;cursor:crosshair;}
 .cli-app .cli-curva-area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
 .cli-app .cli-curva-linha{fill:none;stroke:var(--accent);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
 .cli-app .cli-curva-de{stop-color:var(--accent);stop-opacity:.2;}
@@ -38,6 +67,13 @@
 
 
 @media (max-width:767px){
+  .cli-app .cli-ini-grade .cli-q-valor{font-size:32px;}
+  .cli-app .cli-ini-grade .cli-q-valor.grande{font-size:40px;}
+  .cli-app .cli-ini-grade .cli-q-linha{font-size:16.5px;}
+  .cli-app .cli-ini-total .cli-q-fatos{justify-content:space-between;gap:12px;width:100%;}
+  .cli-app .cli-ini-grade .cli-ini-total dt{gap:5px;font-size:13px;}
+  .cli-app .cli-ini-grade .cli-ini-total dd{font-size:16px;}
+  .cli-app .cli-ini-proxima{font-size:15px;}
   .cli-app .cli-ini-linha .cli-ini-lado,.cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:0;margin-right:8px;}
   .cli-app .cli-curva{margin-inline:-18px;}
   .cli-app .cli-curva-area{min-height:140px;}

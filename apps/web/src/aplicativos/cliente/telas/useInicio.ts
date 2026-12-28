@@ -63,7 +63,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
   const limite = l ? {
     titulo: 'Limite do ' + l.nome, porcento: pct(l.fracao * 100, 0), largura: Math.min(100, Math.max(1, l.fracao * 100)), perto: l.situacao !== 'ok',
     usado: 'R$ ' + formatos.valorCurto(l.usado), teto: 'R$ ' + formatos.valorCurto(l.teto),
-    sub: l.situacao === 'passou' ? 'Passou do limite do ano' : l.situacao === 'sublimite' ? 'Passou do sublimite' : 'Ainda cabem R$ ' + formatos.valorCurto(Math.max(0, l.teto - l.usado)) + ' neste ano',
+    sub: l.situacao === 'passou' ? 'Passou do limite do ano' : l.situacao === 'sublimite' ? 'Passou do sublimite' : 'Ainda cabem R$ ' + formatos.valorCurto(Math.max(0, l.teto - l.usado)),
   } : null;
 
   // ---------- a equipe ----------
