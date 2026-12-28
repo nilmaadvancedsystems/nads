@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitulosDoTutorial, passosDaTela, passosDoTutorial, todosOsPassos } from './tutorial';
+import { capitulosDoTutorial, passosDaTela, passosDoTutorial, passosQueExistem, todosOsPassos } from './tutorial';
 
 const TODAS = ['inicio', 'documentos', 'guias', 'dp', 'chamados', 'faturamento', 'empresa', 'contato'];
 
@@ -17,6 +17,14 @@ describe('o tutorial guiado (13/11/2026)', () => {
   });
   it('sem as Guias, o passo delas sai do tour', () => {
     expect(passosDoTutorial('pc', ['inicio', 'chamados']).map(p => p.id)).toEqual(['oi', 'menu', 'precisa', 'sol-nova', 'pronto']);
+  });
+  it('a parte que não está na tela sai dos passos (28/12/2026: a agenda some no mês sem guias)', () => {
+    const guias = passosDaTela('pc', TODAS, 'guias');
+    expect(passosQueExistem(guias, s2 => s2 !== '.cli-agenda-mes').map(p => p.id)).toEqual(['guias-numeros', 'a-pagar']);
+    expect(passosQueExistem(guias, () => true)).toHaveLength(guias.length);
+    expect(passosQueExistem(guias, () => false)).toHaveLength(guias.length);
+    // o passo de uma aba de dentro vale pela aba
+    expect(passosQueExistem(passosDaTela('pc', TODAS, 'dp'), s2 => s2.includes('data-aba')).map(p => p.id)).toEqual(['equipe', 'ferias', 'custo', 'folha']);
   });
   it('cada passo tem título e texto', () => {
     for (const p of todosOsPassos('pc', TODAS)) expect(p.titulo && p.texto).toBeTruthy();

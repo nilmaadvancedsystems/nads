@@ -163,6 +163,8 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
   }, [fechar, proximo, ir, i]);
 
   const pronto = !!alvo && !!passo && alvo.id === passo.id;
+  // só os tópicos do que está na tela (28/12/2026: sem guia a pagar, o balão falava do botão de baixar)
+  const topicos = pronto ? (passo?.marcas ?? []).filter(m => document.querySelector(m.alvo)) : passo?.marcas ?? [];
   // (24/11/2026, "Só o anel viaja") o anel fica na parte antiga enquanto a nova é procurada, e desliza até ela: antes, no
   // primeiro desenho do passo novo, ele sumia e nascia já no lugar novo (um pulo, sem viagem)
   const noMeio = !passo?.alvo || (!procurando && !pronto && (alvo == null || desistiu === passo.id));
@@ -231,10 +233,10 @@ export function Tutorial({ passos, abaAtual, irPara, onFechar }: {
           </div>
         )}
         <h2 id="cli-tut-titulo">{passo.titulo}</h2>
-        <p>{passo.texto}</p>
-        {!noMeio && !!passo.marcas?.length && (
+        <p>{passo.marcas?.length && !topicos.length ? passo.semNada ?? passo.texto : passo.texto}</p>
+        {!noMeio && topicos.length > 0 && (
           <ul className="cli-tut-topicos">
-            {passo.marcas.map(m => <li key={m.alvo}>{m.texto}</li>)}
+            {topicos.map(m => <li key={m.alvo}>{m.texto}</li>)}
           </ul>
         )}
         {/* o roteiro no começo e o resumo no fim: os capítulos com o ícone */}

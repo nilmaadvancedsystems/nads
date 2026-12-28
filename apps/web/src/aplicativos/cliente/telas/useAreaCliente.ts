@@ -18,7 +18,7 @@ import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memo
 import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
-import { passosDaTela, passosDoTutorial } from '../dados/tutorial';
+import { passosDaTela, passosDoTutorial, passosQueExistem, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
@@ -247,13 +247,13 @@ export function useAreaCliente() {
   const [tutorial, setTutorial] = useState<'pc' | 'celular' | null>(null);
   // os passos guardados (o mesmo objeto entre um desenho e outro: o tutorial acompanha o passo pelo objeto)
   const idsDasAbas = abas.map(a => a.id).join(',');
-  // só de uma tela (15/11/2026: o "?" ao lado do título): a aba dela; null, o tutorial inteiro
-  const [soDaTela, setSoDaTela] = useState<string | null>(null);
-  const passosDoTutorialMemo = useMemo(() => (!tutorial ? [] : soDaTela ? passosDaTela(tutorial, idsDasAbas.split(','), soDaTela) : passosDoTutorial(tutorial, idsDasAbas.split(','))), [tutorial, idsDasAbas, soDaTela]);
+  // só de uma tela (15/11/2026: o "?" ao lado do título): os passos dela que estão na tela; null, o tutorial inteiro
+  const [soDaTela, setSoDaTela] = useState<PassoDoTutorial[] | null>(null);
+  const passosDoTutorialMemo = useMemo(() => (!tutorial ? [] : soDaTela ?? passosDoTutorial(tutorial, idsDasAbas.split(','))), [tutorial, idsDasAbas, soDaTela]);
   const modoDaTela = (): 'pc' | 'celular' => (window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
   const abrirTutorial = () => { setMenuAberto(false); setSoDaTela(null); setTutorial(modoDaTela()); };
   const temDaTela = passosDaTela(modoDaTela(), idsDasAbas.split(','), atual).length > 0;
-  const abrirDaTela = () => { setMenuAberto(false); setSoDaTela(atual); setTutorial(modoDaTela()); };
+  const abrirDaTela = (existe: (seletor: string) => boolean) => { setMenuAberto(false); setSoDaTela(passosQueExistem(passosDaTela(modoDaTela(), idsDasAbas.split(','), atual), existe)); setTutorial(modoDaTela()); };
 
   // os primeiros passos (15/11/2026): o que já foi feito, guardado neste navegador; cada tela aberta conta
   const [guardado, setGuardado] = useState(() => lerPrimeirosPassos(token));

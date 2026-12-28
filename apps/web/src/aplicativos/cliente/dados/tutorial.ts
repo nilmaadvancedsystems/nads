@@ -23,6 +23,8 @@ export interface PassoDoTutorial {
    * Slack e do Asana: um passo acende uma parte só). O alvo de cada um fica para o teste de que a parte existe.
    */
   marcas?: { alvo: string; texto: string }[];
+  /** o texto quando nenhuma das marcas está na tela (sem guia a pagar, não há botão de baixar) */
+  semNada?: string;
   /** está no tour de boas-vindas (o curto, que abre sozinho na primeira vez); os outros ficam no "?" de cada tela */
   boasVindas?: true;
   /** o que tocar antes de acender (15/11/2026): a aba de dentro da tela (a Folha, as Férias do Registro) */
@@ -61,7 +63,7 @@ const PASSOS: Base[] = [
     texto: 'Os dias com guia a pagar, vencida ou paga.',
     marcas: [{ alvo: '.cli-agenda-mes .cli-cal-hoje, .cli-agenda-mes .cli-calendario button', texto: 'Toque num dia para ver o que vence nele' }, { alvo: '.cli-agenda-mes .cli-legenda-cal', texto: 'O que cada bolinha quer dizer' }] },
   { id: 'a-pagar', boasVindas: true, capitulo: 'Guias', aba: 'guias', alvo: '[data-tutorial="a-pagar"]', titulo: 'Pagar uma guia', icone: 'download',
-    texto: 'Cada guia com o que dá para fazer com ela.',
+    texto: 'Cada guia com o que dá para fazer com ela.', semNada: 'Quando o escritório enviar uma guia, ela aparece aqui, com o botão de baixar.',
     marcas: [{ alvo: '[data-tutorial="a-pagar"] .cli-linha-guia .cli-g-acoes > :nth-child(1)', texto: 'Baixe a guia. Venceu? Peça uma nova: a vencida não passa no banco' }, { alvo: '[data-tutorial="a-pagar"] .cli-linha-guia .cli-gu-mais', texto: 'No ⋯: ver a guia sem baixar ou copiar o código' }] },
   { id: 'pastas', capitulo: 'Documentos', aba: 'documentos', alvo: '.cli-pastas-cartoes', titulo: 'Seus documentos por pasta', icone: 'pastaAberta',
     texto: 'Toque numa pasta para ver só os documentos dela.' },
@@ -120,6 +122,15 @@ export function passosDoTutorial(modo: ModoDoTutorial, abas: readonly string[]):
  */
 export function passosDaTela(modo: ModoDoTutorial, abas: readonly string[], aba: string): PassoDoTutorial[] {
   return doJeito(modo, abas).filter(p => p.aba === aba && !!p.alvo && p.capitulo !== 'Menu');
+}
+
+/**
+ * Tira os passos cuja parte não está na tela aberta (28/12/2026: "ta travado o tutorial": a agenda some no mês sem guias e o
+ * passo dela ficava procurando). O passo de uma aba de dentro vale se a aba existe. Se não sobrar nenhum, ficam todos.
+ */
+export function passosQueExistem(passos: readonly PassoDoTutorial[], existe: (seletor: string) => boolean): PassoDoTutorial[] {
+  const ficam = passos.filter(p => existe((p.clicar ?? p.alvo)!));
+  return ficam.length ? ficam : [...passos];
 }
 
 /** Todos os passos com parte (para o teste de que cada parte existe na tela). */
