@@ -33,6 +33,7 @@ export function useStatus(uid: string, ligado = true) {
   const outros = repo.equipe().lista.filter(p => p.ativo && p.uid !== uid).sort((a, b) => a.nome.localeCompare(b.nome));
   return {
     uid, salvando, emVigor, marcada,
+    cargo: pessoa && (pessoa.departamento || pessoa.nivel) ? usuarios.rotuloDoCargo(pessoa) : '',
     status,
     colegas: outros.filter(p => !!pessoa?.departamento && p.departamento === pessoa.departamento),
     demais: outros.filter(p => !pessoa?.departamento || p.departamento !== pessoa.departamento),

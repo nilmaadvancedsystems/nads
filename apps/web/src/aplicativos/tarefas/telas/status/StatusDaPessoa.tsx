@@ -1,7 +1,7 @@
 // O status da equipe (23/12/2026). BolinhaDoStatus: a cor na foto. MeuStatus: no popup da foto, abaixo do nome, a pessoa
 // escolhe o dela num menu. FormDoStatus: férias ou folga (de quando até quando e quem cobre), no popup e na janela de Usuários.
 import { usuarios } from '@nads/core';
-import { BotaoAcao, MenuSuspenso } from '@nads/ui';
+import { BotaoAcao, Icone, MenuSuspenso } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { useStatus, type VmStatus } from './useStatus';
 
@@ -80,24 +80,28 @@ export function FormDoStatus({ uid, travado }: { uid: string; travado?: boolean 
   );
 }
 
-/** No popup da foto: o nome e, embaixo, a escolha do status num menu (28/12/2026, o dono: "mais alinhada e mais bonita, com um
- *  dropdown"). Férias e Folga abrem o formulário dos dias; Disponível e Ausente valem na hora. `foto`: a foto com o selo. */
+/** A linha de baixo de cada opção do menu, como no Discord. */
+const EXPLICA: Partial<Record<usuarios.TipoDeStatus, string>> = { ausente: 'Até você voltar ou o dia acabar', ferias: 'Você escolhe os dias e quem cobre', folga: 'Um ou mais dias fora' };
+
+/** No popup da foto, como o cartão do Discord (28/12/2026, o dono: "quero no pique do dc"): a foto grande, o nome e o cargo
+ *  embaixo, e o status, que abre o menu ao lado do cartão (embaixo dele, na tela pequena). Férias e Folga abrem o formulário dos dias; Disponível e Ausente valem na hora. `foto`: a foto com o selo. */
 export function MeuStatus({ vm, nome, foto }: { vm: VmStatus; nome: string; foto: ReactNode }) {
   const [marcando, setMarcando] = useState<usuarios.TipoDeAusencia | null>(null);
   const { status } = vm;
   const opcao = (tipo: usuarios.TipoDeStatus, onClick: () => void) => ({
-    rotulo: <span className="status-opcao"><span className={'status-bolinha st-' + tipo} aria-hidden="true" />{usuarios.ROTULO_DO_STATUS[tipo]}</span>,
+    rotulo: <span className="status-opcao"><span className={'status-bolinha st-' + tipo} aria-hidden="true" />
+      <span className="status-item-texto"><b>{usuarios.ROTULO_DO_STATUS[tipo]}</b>{EXPLICA[tipo] && <small>{EXPLICA[tipo]}</small>}</span></span>,
     marcado: status.tipo === tipo, focoInicial: status.tipo === tipo, onClick,
   });
   const agora = (tipo: 'disponivel' | 'ausente') => opcao(tipo, () => { setMarcando(null); if (status.tipo !== tipo) void vm.escolher(tipo); });
   return (
     <>
-      <header className="perfil-popup-topo">{foto}<div><b>{nome}</b></div></header>
+      <header className="perfil-popup-topo">{foto}<div><b>{nome}</b>{vm.cargo && <small>{vm.cargo}</small>}</div></header>
       <section className="status-meu" aria-label="Status">
-        <MenuSuspenso className="status-item status-escolha" titulo="Escolher o status"
+        <MenuSuspenso className="status-item status-escolha" titulo="Escolher o status" semSeta
           rotulo={<><span className="status-casa"><BolinhaDoStatus status={status} /></span>
             <span className="status-item-texto"><b>{status.rotulo}</b>{!marcando && vm.marcada && <small>{resumo(vm.marcada, vm.nomeDe)}</small>}</span>
-            {status.quando && <span className="status-quando">{status.quando}</span>}</>}
+            {status.quando && <span className="status-quando">{status.quando}</span>}<Icone nome="chevronRight" /></>}
           itens={[agora('disponivel'), agora('ausente'), 'separador', ...usuarios.TIPOS_DE_AUSENCIA.map(t => opcao(t, () => setMarcando(t)))]} />
         {marcando && <div className="status-opcoes"><CamposDaAusencia key={marcando} vm={vm} tipo={marcando} fechar={() => setMarcando(null)} /></div>}
       </section>

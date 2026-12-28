@@ -13115,14 +13115,15 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .status-atalho > .status-bolinha,.usuarios-avatar > .status-bolinha{box-shadow:0 0 0 3px var(--selo-fundo);}
 :is(.status-atalho,.usuarios-avatar) > .status-bolinha:is(.st-ferias,.st-folga){background:var(--selo-fundo);}
 :is(.status-atalho,.usuarios-avatar) > .status-bolinha.st-ausente{-webkit-mask:none;mask:none;background:radial-gradient(circle at 26% 26%,var(--selo-fundo) 43%,#f0b232 46%);}
-.perfil-popup.cartao{width:min(340px,calc(100vw - 24px));overflow-y:auto;}
-.cartao .perfil-popup-topo{flex:none;align-items:center;gap:14px;padding:16px;border-bottom:0;}
+.perfil-popup.cartao{width:min(320px,calc(100vw - 24px));overflow-y:auto;}
+.cartao .perfil-popup-topo{flex:none;flex-direction:column;align-items:flex-start;gap:10px;padding:16px 16px 12px;border-bottom:0;}
+.cartao .perfil-popup-topo small{margin-top:2px;font-size:var(--fs-13);color:var(--ink-muted);}
 .cartao .perfil-popup-topo b{font-size:20px;line-height:1.2;font-weight:700;}
-.cartao .gh-avatar.perfil-popup-foto{position:relative;width:64px;height:64px;border:0;overflow:visible;font-size:22px;background:var(--surface-3);}
+.cartao .gh-avatar.perfil-popup-foto{position:relative;width:80px;height:80px;border:0;overflow:visible;font-size:28px;background:var(--surface-3);}
 .cartao .perfil-popup-foto .gh-avatar-foto{width:100%;height:100%;border-radius:50%;object-fit:cover;}
-.cartao .perfil-popup-foto > .status-bolinha{right:2px;bottom:2px;width:13px;height:13px;}
+.cartao .perfil-popup-foto > .status-bolinha{right:4px;bottom:4px;width:16px;height:16px;}
 .cartao .perfil-popup-foto > .status-bolinha:is(.st-ferias,.st-folga){border-width:3px;}
-.cartao .perfil-popup-foto:has(> .status-bolinha)::after{content:"";position:absolute;right:-1px;bottom:-1px;width:19px;height:19px;border-radius:50%;background:var(--surface);}
+.cartao .perfil-popup-foto:has(> .status-bolinha)::after{content:"";position:absolute;right:-1px;bottom:-1px;width:26px;height:26px;border-radius:50%;background:var(--surface);}
 .cartao .perfil-popup-foto > .status-bolinha{z-index:1;}
 .cartao .status-meu,.cartao .perfil-popup-menu{flex:none;margin:0 12px 12px;padding:4px;border:0;border-radius:8px;background:var(--surface-2);}
 .cartao .perfil-popup-corpo{flex:none;margin:0 0 12px;padding:0;}
@@ -13155,14 +13156,20 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .status-casa{display:grid;place-items:center;flex:none;width:16px;}
 .status-meu .status-bolinha{width:9px;height:9px;}
 .status-meu .status-bolinha:is(.st-ferias,.st-folga){border-width:2px;}
-.status-escolha .menu-seta{margin:0;transition:transform .15s;}
-.status-escolha[aria-expanded="true"] .menu-seta{transform:rotate(180deg);}
-.status-meu .popover{left:-4px;right:-4px;top:calc(100% + 8px);width:auto;min-width:0;padding:4px;border-radius:10px;}
-.status-meu .popover-item{gap:12px;min-height:36px;padding:8px 10px;border-radius:6px;}
+.status-escolha[aria-expanded="true"]{background:var(--hover-bg);}
+.status-escolha > svg{transform:rotate(90deg);}
+.status-meu .popover{left:-4px;right:-4px;top:calc(100% + 8px);width:auto;min-width:0;padding:8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+.status-meu .popover-item{gap:12px;min-height:36px;padding:8px 10px;border-radius:4px;}
+/* com espaço, o menu abre ao lado do cartão, como no Discord (o cartão deixa de cortar o que sai dele enquanto isso) */
+@media (min-width:700px) and (min-height:720px){
+  .perfil-popup.cartao:has(.status-escolha[aria-expanded="true"]){overflow:visible;}
+  .status-meu .popover{left:auto;right:calc(100% + 24px);top:-12px;width:280px;padding:8px;}
+  .status-escolha > svg{transform:rotate(180deg);}
+}
 .status-meu .popover-marca{order:1;}
 .status-meu .popover-sep{margin:4px 10px;}
-.status-opcao{display:flex;align-items:center;gap:12px;}
-.status-opcao > .status-bolinha{margin:0 3.5px;}
+.status-opcao{display:flex;align-items:flex-start;gap:12px;}
+.status-opcao > .status-bolinha{margin:6px 3.5px 0;}
 .status-opcoes{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:1px solid var(--border);}
 .status-linha .fraco{color:var(--ink-muted);}
 .status-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:0;padding:8px 10px;border:0;min-width:0;}
