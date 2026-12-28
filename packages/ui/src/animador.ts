@@ -16,7 +16,7 @@
 // janelas e dos menus chega em cascata depois da caixa.
 import { cleanInlineStyles, stagger } from 'animejs';
 import { animarLote, cascataNaJanela, cascataNoMenu, classesMudaram, ligarAnimaTudo } from './animaTudo';
-import { afundar, animar, apagarFundo, celebrar, crescerDaOrigem, desenharCheck, ENTRAR, encerrarPaginas, entrar, marcarOrigem, molaViva, origemDe, pegarOrigem, revelarTitulo, sairComo, semMovimento, voltar, voltarParaOrigem } from './animacao';
+import { afundar, animacoesPedidas, animar, apagarFundo, celebrar, crescerDaOrigem, desenharCheck, ENTRAR, encerrarPaginas, entrar, marcarOrigem, molaViva, origemDe, pegarOrigem, revelarTitulo, sairComo, semMovimento, voltar, voltarParaOrigem } from './animacao';
 
 type Entrada = (el: HTMLElement) => void;
 
@@ -89,6 +89,7 @@ const ENTRADAS: [string, Entrada][] = [
   ['.popover', el => {
     // o menu que anima a própria entrada (o do avatar, 14/10/2026): duas animações no mesmo menu brigavam e ele sumia
     if (el.hasAttribute('data-entrada-propria')) return;
+    if (el.closest('[data-menu-ao-lado]')) { void deslizarDoLado(el, true); return; }
     pegarOrigem(el);
     const pai = el.parentElement?.getBoundingClientRect();
     const r = el.getBoundingClientRect();
@@ -129,6 +130,27 @@ const ENTRADAS: [string, Entrada][] = [
   ['.badge-ok:not(td *)', el => { animar(el, { opacity: [0, 1], scale: [0.6, 1], ease: molaViva() }); }],
 ];
 
+/** O menu que abre ao lado do cartão (o do status, como no Discord): cresce de leve saindo do lado do botão, com um quique
+ *  pequeno, e as opções chegam uma atrás da outra; na volta, recolhe para o mesmo lado enquanto some. Não encolhe até o botão,
+ *  como os outros menus: atravessava o cartão (28/12/2026, o dono: "animacao de volta feia"; e o deslize só, "mto seco").
+ *  É das feitas a pedido: anima também no Normal, como o cartão. */
+function deslizarDoLado(el: HTMLElement, chegando: boolean): Promise<unknown> {
+  if (!animacoesPedidas()) return Promise.resolve();
+  const pai = el.parentElement?.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const aoLado = !!pai && r.right <= pai.left; // ao lado, só 6px de deslize: mais do que isso entrava por cima do cartão
+  el.style.transformOrigin = aoLado ? 'right 32px' : 'top center';
+  const perto = { opacity: 1, translate: '0 0', scale: '1' };
+  const longe = (px: number, scale: string) => ({ opacity: 0, translate: aoLado ? px + 'px 0' : '0 ' + -px + 'px', scale });
+  if (!chegando) return el.animate([perto, longe(6, '0.9')], { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }).finished.catch(() => undefined);
+  el.querySelectorAll<HTMLElement>('.popover-item, .popover-sep').forEach((item, i) => item.animate(
+    [{ opacity: 0, translate: aoLado ? '-12px 0' : '0 -8px' }, { opacity: 1, translate: '0 0' }],
+    { duration: 300, delay: 60 + i * 35, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+  // o quique é só do tamanho e do lugar; a opacidade chega antes, sem passar do ponto
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  const { opacity: _a, ...de } = longe(6, '0.84'), { opacity: _b, ...ate } = perto;
+  return el.animate([de, ate], { duration: 380, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' }).finished.catch(() => undefined);
+}
+
 const vistos = new WeakSet<Element>();
 // todos os seletores numa busca só: o que entrou sem nada animável sai na hora (Vitor, 19/10/2026: "o nads está lerdo em
 // outras máquinas" — eram 22 buscas por pedaço que entra na tela, e uma tabela de milhares de linhas travava)
@@ -167,7 +189,7 @@ const SAIDAS: [string, Saida, 'fixo' | 'no-lugar'][] = [
   ['.liberar-aviso', f => new Promise(ok => animar(f, { opacity: 0, translateX: -40, duration: 240, ease: ENTRAR, onComplete: () => { void fecharAltura(f).then(ok); } })), 'no-lugar'],
   ['.liberar-avisos', f => Promise.all(Array.from(f.querySelectorAll<HTMLElement>('.liberar-aviso')).map(a => new Promise(ok => animar(a, { opacity: 0, translateX: -40, duration: 260, ease: ENTRAR, onComplete: () => ok(null) })))), 'fixo'],
   ['.ctx-menu', f => sairComo('menuRepetido', f), 'fixo'],
-  ['.popover', (f, original) => (original && voltarParaOrigem(f, origemDe(original))) || sairComo('menu', f), 'no-lugar'],
+  ['.popover', (f, original) => (f.closest('[data-menu-ao-lado]') && deslizarDoLado(f, false)) || (original && voltarParaOrigem(f, origemDe(original))) || sairComo('menu', f), 'no-lugar'],
   // a abertura do app: some crescendo de leve e saindo do foco (a tela de baixo aparece por trás)
   ['.abertura', f => new Promise(ok => {
     animar(f, { opacity: 0, ...(f.classList.contains('vidro') ? {} : { scale: 1.04, filter: ['blur(0px)', 'blur(6px)'] }), duration: 480, ease: 'out(3)', onComplete: () => ok(null) });
