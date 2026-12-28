@@ -1,5 +1,6 @@
 // O que tem dentro de um .zip, para a prévia (28/12/2026: "nao tem como ver a previa do .zip?"): lê só o índice do fim do arquivo e
 // abre cada documento quando a pessoa toca nele. Sem biblioteca: o DecompressionStream do navegador.
+import { ehRarPorDentro, listaDoRar, type PegarLeitor } from './rar';
 import { mimeDoArquivo } from './regras';
 
 export interface ArquivoDoZip {
@@ -15,7 +16,7 @@ const MAIOR_NA_TELA = 80 * 1024 * 1024;
 const CP850 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´­±‗¾¶§÷¸°¨·¹³²■ ';
 const SOBRA = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
-export const ehZip = (nome: string) => /\.zip$/i.test(nome);
+export const ehCompactado = (nome: string) => /\.(zip|rar)$/i.test(nome);
 
 function lerNome(b: Uint8Array): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b); }
@@ -59,11 +60,20 @@ export async function dentroDoZip(zip: Blob): Promise<ArquivoDoZip[] | null> {
       },
     });
   }
-  return lista.sort((x, y) => x.pasta.localeCompare(y.pasta, 'pt-BR', { numeric: true }) || x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true }));
+  return emOrdem(lista);
 }
 
-/** O que a prévia mostra: o PDF, a imagem, o texto (a nota em XML, o SPED) e outro .zip. O resto só baixa. */
-export const abreNaPrevia = (nome: string) => /\.(pdf|png|jpe?g|xml|txt|csv|ofx|zip)$/i.test(nome);
+const emOrdem = <T extends ArquivoDoZip>(l: T[]) => l.sort((x, y) => x.pasta.localeCompare(y.pasta, 'pt-BR', { numeric: true }) || x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true }));
+
+/** O que tem dentro do .zip ou do .rar, pelo que o arquivo é de verdade (há .rar que é um .zip com o nome trocado). */
+export async function dentroDoCompactado(arquivo: Blob, pegar?: PegarLeitor): Promise<ArquivoDoZip[] | null> {
+  if (!ehRarPorDentro(new Uint8Array(await arquivo.slice(0, 8).arrayBuffer()))) return dentroDoZip(arquivo);
+  const lista = await listaDoRar(await arquivo.arrayBuffer(), MAIOR_NA_TELA, pegar);
+  return lista && emOrdem(lista.filter(a => !SOBRA.test(a.caminho)));
+}
+
+/** O que a prévia mostra: o PDF, a imagem, o texto (a nota em XML, o SPED) e outro compactado. O resto só baixa. */
+export const abreNaPrevia = (nome: string) => /\.(pdf|png|jpe?g|xml|txt|csv|ofx|zip|rar)$/i.test(nome);
 
 const MAXIMO_DE_TEXTO = 200_000;
 /** O texto do arquivo (até 200 mil letras), ou undefined quando não é de texto. */

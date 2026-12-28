@@ -28,6 +28,7 @@
     "animejs": "^4.5.0",
     "firebase": "^12.19.0",
     "jsqr": "^1.4.0",
+    "node-unrar-js": "^2.0.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.3.289",
     "qrcode": "^1.5.4",

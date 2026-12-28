@@ -2,7 +2,8 @@ import { tarefas } from '@nads/core';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { juntarIguais, nomeDoEnviado, type ItemDaBiblioteca } from './biblioteca';
-import { dentroDoZip, textoDoArquivo } from './zip';
+import { crc32 } from 'node:zlib';
+import { dentroDoCompactado, dentroDoZip, textoDoArquivo } from './zip';
 
 const bytes = (t: string) => new TextEncoder().encode(t);
 const blob = (b: Uint8Array) => new Blob([b as BlobPart]);
@@ -38,6 +39,30 @@ describe('a prévia do .zip', () => {
     v.setUint16(central + 8, v.getUint16(central + 8, true) | 1, true);
     await expect((await dentroDoZip(blob(z)))![0].abrir()).rejects.toThrow('tem senha');
     expect(await dentroDoZip(blob(bytes('não é um zip, é só um texto qualquer')))).toBeNull();
+  });
+});
+
+describe('a prévia do .rar', () => {
+  const leitor = async () => ({ leitor: await import('node-unrar-js') });
+  const vint = (n: number): number[] => (n < 128 ? [n] : [(n & 127) | 128, ...vint(n >> 7)]);
+  const u32 = (n: number) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24];
+  const bloco = (corpo: number[], dados: number[] = []) => { const c = [...vint(corpo.length), ...corpo]; return [...u32(crc32(Uint8Array.from(c))), ...c, ...dados]; };
+  /** um .rar (versão 5) com os arquivos sem compressão */
+  const rar = (l: [string, string][]) => blob(Uint8Array.from([
+    0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 1, 0, ...bloco([1, 0, 0]),
+    ...l.flatMap(([nome, texto]) => { const d = [...bytes(texto)], n = [...bytes(nome)]; return bloco([2, 2, ...vint(d.length), 4, ...vint(d.length), 0, ...u32(crc32(Uint8Array.from(d))), 0, 1, ...vint(n.length), ...n], d); }),
+    ...bloco([5, 0, 0]),
+  ]));
+  it('lista por pasta e abre cada arquivo, também o que veio depois de outro', async () => {
+    const l = await dentroDoCompactado(rar([['Notas/nota 10.xml', '<a/>'], ['Notas/nota 9.xml', '<b/>'], ['Férias.pdf', '%PDF'], ['Notas/Thumbs.db', 'x']]), leitor);
+    expect(l!.map(a => a.pasta + '|' + a.nome + '|' + a.tamanho)).toEqual(['|Férias.pdf|4', 'Notas|nota 9.xml|4', 'Notas|nota 10.xml|4']);
+    expect((await l![0].abrir()).type).toBe('application/pdf');
+    expect(await (await l![1].abrir()).text()).toBe('<b/>');
+    expect(await (await l![2].abrir()).text()).toBe('<a/>');
+  });
+  it('o .rar que é um .zip por dentro abre como .zip; o estragado devolve null', async () => {
+    expect((await dentroDoCompactado(blob(tarefas.zipSemCompressao([{ nome: 'a.pdf', bytes: bytes('x') }])), leitor))!.map(a => a.nome)).toEqual(['a.pdf']);
+    expect(await dentroDoCompactado(blob(Uint8Array.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 1, 0, 9, 9, 9, 9, 9, 9])), leitor)).toBeNull();
   });
 });
 

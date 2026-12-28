@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { paginasDoPdf } from '../dados/paginasDoPdf';
 import { ehDeToque } from '../partes/useCelular';
-import { abreNaPrevia, dentroDoZip, ehZip, textoDoArquivo, type ArquivoDoZip } from '../dados/zip';
+import { abreNaPrevia, dentroDoCompactado, ehCompactado, textoDoArquivo, type ArquivoDoZip } from '../dados/zip';
 import type { ArquivoAberto } from '../partes/JanelaDoArquivo';
 
 /** o arquivo na janela; o que saiu de dentro de um .zip guarda o .zip de onde veio, para voltar à lista */
@@ -34,7 +34,7 @@ export function useVisualizar() {
       const paginas = r.arquivo.type === 'application/pdf'
         ? await Promise.race([paginasDoPdf(r.arquivo).catch(() => undefined), new Promise<undefined>(ok => setTimeout(() => ok(undefined), 8000))])
         : undefined;
-      const dentro = ehZip(r.nome) ? await dentroDoZip(r.arquivo).catch(() => null) ?? undefined : undefined;
+      const dentro = ehCompactado(r.nome) ? await dentroDoCompactado(r.arquivo).catch(() => null) ?? undefined : undefined;
       const texto = await textoDoArquivo(r.nome, r.arquivo).catch(() => undefined);
       if (minha !== vez.current) return;
       setAberto({ id, nome: r.nome, arquivo: r.arquivo, tipo: r.arquivo.type, url: URL.createObjectURL(r.arquivo), paginas, texto, dentro, doZip });

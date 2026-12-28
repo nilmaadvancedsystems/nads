@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 
 export interface ArquivoAberto { nome: string; url: string; tipo: string; /** as páginas do PDF já desenhadas (paginasDoPdf) */ paginas?: string[];
   /** o arquivo de texto (a nota em XML) */ texto?: string;
-  /** o .zip: o que tem dentro (28/12/2026) */ zip?: { itens: ArquivoDoZip[]; abrir: (a: ArquivoDoZip) => void; baixar: (a: ArquivoDoZip) => void };
+  /** o .zip ou o .rar: o que tem dentro (28/12/2026) */ zip?: { itens: ArquivoDoZip[]; abrir: (a: ArquivoDoZip) => void; baixar: (a: ArquivoDoZip) => void };
   /** aberto de dentro de um .zip: volta para a lista dele */ voltar?: () => void }
 
 export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo, onCopiarPix }: {
@@ -42,7 +42,7 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
     <div className="modal-overlay cli-arquivo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
       <div ref={janela} className="cli-arquivo-janela" role="dialog" aria-modal="true" aria-label={'Visualizar ' + arquivo.nome}>
         <header className="cli-arquivo-topo">
-          {arquivo.voltar && <button type="button" className="btn cli-arquivo-voltar" onClick={arquivo.voltar} title="Voltar para a lista do .zip"><Icone nome="chevronLeft" width={16} height={16} />Voltar</button>}
+          {arquivo.voltar && <button type="button" className="btn cli-arquivo-voltar" onClick={arquivo.voltar} title="Voltar para a lista"><Icone nome="chevronLeft" width={16} height={16} />Voltar</button>}
           {setas && (
             <span className="cli-arquivo-setas">
               <button type="button" className="icon-btn" disabled={!onAnterior || abrindo} onClick={onAnterior} aria-label="Documento anterior" title="Anterior (←)"><Icone nome="chevronLeft" width={16} height={16} /></button>
@@ -76,9 +76,9 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
 
 const MAXIMO_NA_LISTA = 300;
 
-/** A lista do que tem no .zip: tocar abre a prévia (ou baixa, quando não tem prévia), com o Baixar de cada um. */
+/** A lista do que tem no .zip ou no .rar: tocar abre a prévia (ou baixa, quando não tem prévia), com o Baixar de cada um. */
 function DentroDoZip({ zip }: { zip: NonNullable<ArquivoAberto['zip']> }) {
-  if (!zip.itens.length) return <p className="hint">Este .zip está vazio.</p>;
+  if (!zip.itens.length) return <p className="hint">Não tem nenhum arquivo dentro.</p>;
   return (
     <div className="cli-zip">
       <p className="cli-zip-n">{zip.itens.length === 1 ? '1 arquivo' : zip.itens.length + ' arquivos'}</p>
