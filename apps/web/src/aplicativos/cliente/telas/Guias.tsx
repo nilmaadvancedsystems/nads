@@ -80,7 +80,23 @@ export function Guias(props: DaCasca) {
                     onComprovante={vm.mandarComprovante} comprovanteEm={vm.comprovanteEm(x.guia)} />
                 ))}
               </ul>
-            ) : <p className="cli-gu-vazio"><Icone nome="checkCircle" width={18} height={18} />{vm.vazio}</p>}
+            ) : vm.enviadas.length ? (
+              // (28/12/2026: "melhora isso") sem nada a pagar, o cartão mostra as últimas guias em vez de ficar oco
+              <>
+                <p className="cli-gu-nada">{vm.vazio}</p>
+                <h4 className="cli-gu-sobre">Últimas guias enviadas</h4>
+                <ul className="cli-gu-itens">
+                  {vm.enviadas.map(g => (
+                    <li key={g.id} className="cli-gu-linha cli-gu-enviada">
+                      <span className="cli-gu-logo"><SiglaDaGuia tipo={g.tipo} tamanho={34} /></span>
+                      <span className="cli-gu-txt"><b className="cli-gu-nome">{g.nome}</b><span className="cli-gu-sub">{g.mes}</span></span>
+                      <span className="cli-gu-valor">{g.valor}</span>
+                      <button type="button" className="btn cli-gu-ver" disabled={vm.vista.abrindo === g.id} onClick={() => vm.verEnviada(g)} aria-label={'Ver a guia ' + g.nome + ' de ' + g.mes}><Icone nome="olho" width={15} height={15} /><span>Ver guia</span></button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : <p className="cli-gu-vazio">{vm.vazio}</p>}
           </section>
           {/* (24/11/2026: "essas 2") os parcelamentos ativos (ficha parcelamentos, 18/11/2026) e o boleto dos honorários do
               escritório (ficha 50; só os já enviados, sem "pago") num cartão só, com as linhas no desenho das guias */}

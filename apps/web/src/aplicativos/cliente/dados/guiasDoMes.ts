@@ -1,6 +1,7 @@
 // As regras curtas da tela de Guias e obrigações (16/11/2026: o dono apresentou a Área do Cliente e ouviu "tinha muita
 // informação"). O resumo embaixo do título fica com no máximo dois fatos e cada guia diz só quando vence, numa frase
 // curta ("Vence 19/11", "Venceu 11/11"), sem o "daqui a N dias" e sem a competência. Só a tela de Guias usa.
+import { areaCliente as ac, formatos } from '@nads/core';
 import type { TrechoDoResumo } from './regras';
 
 /**
@@ -26,4 +27,21 @@ export function quandoVence(situacao: string, vencimento: string): { texto: stri
   if (situacao === 'vencida') return { texto: temData ? 'Venceu ' + data : 'Vencida', tom: 'vencida' };
   if (situacao === 'vence hoje') return { texto: 'Vence hoje', tom: 'hoje' };
   return { texto: temData ? 'Vence ' + data : 'A pagar', tom: '' };
+}
+
+/** Uma guia que o escritório já enviou, para consultar quando não há nada a pagar. */
+export interface GuiaEnviada { id: string; tipo: ac.GuiaDoCliente['tipo']; nome: string; mes: string; valor: string; /** de onde sai o PDF */ origem: 'guia' | 'documento' }
+
+/**
+ * As últimas guias enviadas (28/12/2026; o dono, sobre o cartão vazio: "melhora isso"): as que têm PDF, da competência mais
+ * nova para a mais antiga, até o mês dado. Não diz se foi paga (a Área não sabe). O DAS que veio só do PGDAS-D fica de fora.
+ */
+export function ultimasGuias(emitidas: readonly ac.GuiaDoQuadro[], ateOMes: string, limite: number): GuiaEnviada[] {
+  return emitidas.filter(g => (g.documento || (g.id && g.temPdf)) && g.competencia <= ateOMes)
+    .sort((a, b) => b.competencia.localeCompare(a.competencia) || b.valor - a.valor)
+    .slice(0, limite)
+    .map(g => ({
+      id: (g.documento || g.id) as string, tipo: g.tipo, nome: ac.impostoDaGuia(g),
+      mes: formatos.rot(g.competencia).replace(/^./, c => c.toUpperCase()), valor: formatos.reais(g.valor), origem: g.documento ? 'documento' : 'guia',
+    }));
 }

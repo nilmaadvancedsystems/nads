@@ -14,7 +14,7 @@ import { nomeDoZip } from '../dados/biblioteca';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
 import { abaDoDia, chaveDoMes, painelDasGuias, legendaDoCalendario, type MarcaDoMes } from '../dados/regras';
-import { quandoVence, resumoCurtoDasGuias } from '../dados/guiasDoMes';
+import { quandoVence, resumoCurtoDasGuias, ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
 import type { DaCasca } from './useAreaCliente';
 import { useJanelaDoComprovante } from './JanelaDeEnvio';
@@ -46,6 +46,8 @@ export function useGuias(props: DaCasca) {
   // a pré-visualização da guia (12/11/2026: "quero que a pessoa tenha uma pré-visualização")
   const vista = useVisualizar();
   const verGuia = (id: string) => vista.ver(id, () => repoAreaCliente.baixarGuia(token, id));
+  // sem nada no mês, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)
+  const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
   const zip = useBaixarVarios();
 
   async function baixar(id: string) {
@@ -127,6 +129,7 @@ export function useGuias(props: DaCasca) {
     abas: [{ id: 'apagar' as const, rotulo: 'A pagar', n: guias.length }, ...(mostraPagas ? [{ id: 'pagas' as const, rotulo: 'Pagas', n: pagas.length }] : [])],
     aba, escolherAba: setAba,
     guias: linhasDasGuias, pagas: linhasDasPagas,
+    enviadas: guias.length ? [] : ultimasGuias(area.emitidas, mes, 5), verEnviada,
     // (13/11/2026, revisão) a lista vazia não repete o "Nada a pagar" do resumo logo acima: diz o que fazer ou esperar
     vazio: aba === 'pagas' ? 'Nenhuma guia paga em ' + nomeDoMes + '.'
       : pagas.length ? 'As guias de ' + nomeDoMes + ' que já foram pagas estão na aba Pagas.'

@@ -68,6 +68,10 @@
 .cli-app .cli-gu-vaga{display:block;}
 .cli-app .cli-gu-vazio{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:40px 16px;font-size:13.5px;color:var(--ink-muted);text-align:center;}
 .cli-app .cli-gu-vazio svg{flex:none;}
+/* sem nada a pagar: a frase e as últimas guias enviadas (28/12/2026) */
+.cli-app .cli-gu-nada{margin:0;padding:16px 16px 14px;font-size:13.5px;color:var(--ink-muted);}
+.cli-app .cli-gu-sobre{margin:0 16px;padding:14px 0 2px;border-top:1px solid var(--cli-fio);font-size:13px;font-weight:600;color:var(--ink);}
+.cli-app .cli-gu-ver{grid-area:acoes;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-height:34px;padding:0 12px;font-size:13px;white-space:nowrap;}
 
 /* ---------- o calendário ---------- */
 /* (13/11/2026, revisão) a legenda logo embaixo dos dias: quando o cartão estica para acompanhar a outra coluna, a sobra
@@ -134,4 +138,11 @@
 .cli-app .cli-gu-sigla-icone{border-radius:9px;background:var(--surface-3);color:var(--ink-muted);}
 @container gu-itens (max-width:720px){
   .cli-app .cli-gu-itens .cli-gu-linha .cli-gu-sem-acao{display:none;}
+}
+/* a guia enviada no estreito: uma linha só, com o botão redondo (o nome dele fica para o leitor de tela) */
+@container gu-itens (max-width:720px){
+  .cli-app .cli-gu-itens .cli-gu-linha.cli-gu-enviada{grid-template-columns:32px minmax(0,1fr) auto 40px;grid-template-areas:"logo nome valor acoes" "logo sub valor acoes";align-items:center;}
+  .cli-app .cli-gu-itens .cli-gu-enviada .cli-gu-valor{align-self:center;padding-top:0;}
+  .cli-app .cli-gu-enviada .cli-gu-ver{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;}
+  .cli-app .cli-gu-enviada .cli-gu-ver > span{display:none;}
 }

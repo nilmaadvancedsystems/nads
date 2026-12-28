@@ -225,7 +225,7 @@ function lerImpostoAntigo(id: string, d: Record<string, unknown>): ac.ImpostoAnt
   const i = objeto(d.imposto);
   const codigo = Number(/^env-(\d+)-/.exec(id)?.[1] ?? 0);
   if (!i || !codigo || !['DAS', 'DARF', 'DAE', 'DAM'].includes(texto(i.tipo)) || !COMPETENCIA.test(texto(i.competencia)) || typeof i.valor !== 'number' || !(i.valor > 0)) return null;
-  return { codigo, tipo: i.tipo as ac.ImpostoAntigo['tipo'], competencia: texto(i.competencia), valor: i.valor, enviadoEm: texto(d.enviadoEm), ...(texto(i.tributo) ? { tributo: texto(i.tributo).slice(0, 20) } : {}) };
+  return { codigo, tipo: i.tipo as ac.ImpostoAntigo['tipo'], competencia: texto(i.competencia), valor: i.valor, enviadoEm: texto(d.enviadoEm), documento: id, ...(texto(i.tributo) ? { tributo: texto(i.tributo).slice(0, 20) } : {}) };
 }
 
 /**

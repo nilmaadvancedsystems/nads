@@ -316,7 +316,7 @@ describe('os documentos do escritório', () => {
     const antiga = lerDocumentoDoEscritorio('env-58-abc', { ...bom, tipo: 'enviado', antigo: true, area: 'contabil', imposto: { tipo: 'DAS', competencia: '2026-10', valor: 75 } })!;
     expect(antiga).toMatchObject({ area: 'fiscal', imposto: { codigo: 58, tipo: 'DAS', valor: 75 } });
     const e = estadoDoEspelho({ resumo: null, nomeDoLink: 'X', guias: [], agenda: [], envios: [], chamados: [], documentos: [antiga] });
-    expect(e.emitidas).toEqual([{ tipo: 'DAS', competencia: '2026-10', valor: 75 }]);
+    expect(e.emitidas).toEqual([{ tipo: 'DAS', competencia: '2026-10', valor: 75, documento: 'env-58-abc' }]);
     expect(e.guias).toEqual([]);
     expect(e.documentos[0]).not.toHaveProperty('imposto');
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });

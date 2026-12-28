@@ -33,13 +33,11 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
           </div>
           {/* o total a pagar, grande, como o saldo no app do banco (17/11/2026: "quero um numero grande de quanto ele tem para
               pagar no estilo saldo de banco") */}
-          {vm.guias.length > 0 && (
-            <div className="cli-ini-saldo">
-              <span className="cli-ini-saldo-rot">Total a pagar</span>
-              <strong className="cli-ini-saldo-valor">{vm.total}</strong>
-              <span className={'cli-ini-saldo-sub' + (vm.temVencida ? ' tem-vencida' : '')}>{vm.totalSub}</span>
-            </div>
-          )}
+          <div className={'cli-ini-saldo' + (vm.guias.length || vm.enviadas.length ? '' : ' so')}>
+            <span className="cli-ini-saldo-rot">Total a pagar</span>
+            <strong className="cli-ini-saldo-valor">{vm.total}</strong>
+            <span className={'cli-ini-saldo-sub' + (vm.temVencida ? ' tem-vencida' : '')}>{vm.totalSub}</span>
+          </div>
           {vm.guias.length ? (
             <ul className="cli-ini-guias-lista">
               {vm.guias.map(g => (
@@ -69,7 +67,23 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
                 </li>
               ))}
             </ul>
-          ) : <p className="cli-ini-vazio">Nenhuma guia a pagar agora.</p>}
+          ) : vm.enviadas.length > 0 && (
+            // (28/12/2026: "melhora isso") sem nada a pagar, as últimas guias enviadas; tocar abre a prévia
+            <>
+              <h4 className="cli-ini-sobre">Últimas guias enviadas</h4>
+              <ul className="cli-ini-guias-lista">
+                {vm.enviadas.map(g => (
+                  <li key={g.id} className="cli-ini-guia enviada">
+                    <button type="button" className="cli-ini-guia-abre" disabled={vm.vista.abrindo === g.id} onClick={() => vm.verEnviada(g)} aria-label={'Ver a guia ' + g.nome + ' de ' + g.mes}>
+                      <span className="cli-ini-sigla" aria-hidden="true"><SiglaDaGuia tipo={g.tipo} tamanho={40} /></span>
+                      <span className="cli-ini-guia-txt"><b>{g.nome}</b><span className="cli-ini-quando">{g.mes}</span></span>
+                      <span className="cli-ini-valor">{g.valor}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {vm.maisGuias > 0 && <button type="button" className="cli-ini-mais" onClick={vm.verGuias}>Mais {vm.maisGuias} {vm.maisGuias === 1 ? 'guia' : 'guias'}</button>}
         </section>
 

@@ -1,6 +1,6 @@
 // Testes das regras curtas das Guias (16/11/2026: "muita informação").
 import { describe, expect, it } from 'vitest';
-import { quandoVence, resumoCurtoDasGuias } from './guiasDoMes';
+import { quandoVence, resumoCurtoDasGuias, ultimasGuias } from './guiasDoMes';
 
 describe('resumoCurtoDasGuias (no máximo dois fatos embaixo do título)', () => {
   const base = { nomeDoMes: 'novembro', aPagar: { valor: 'R$ 2.633,89', guias: 3 }, vencidas: 1, proxima: '19/11', pagas: 1 };
@@ -32,5 +32,22 @@ describe('quandoVence (a frase curta de cada guia)', () => {
   it('a data que não deu para ler fica na situação', () => {
     expect(quandoVence('a vencer', '')).toEqual({ texto: 'A pagar', tom: '' });
     expect(quandoVence('vencida', '')).toEqual({ texto: 'Vencida', tom: 'vencida' });
+  });
+});
+
+describe('ultimasGuias (o cartão sem nada a pagar, 28/12/2026)', () => {
+  const emitidas = [
+    { tipo: 'DAS' as const, competencia: '2026-09', valor: 10, documento: 'env-1' },
+    { tipo: 'FGTS' as const, competencia: '2026-11', valor: 30, id: 'g1', temPdf: true },
+    { tipo: 'DAS' as const, competencia: '2026-11', valor: 40, id: 'g2', temPdf: true },
+    { tipo: 'DAS' as const, competencia: '2026-08', valor: 50 },
+    { tipo: 'DARF' as const, tributo: 'IRRF', competencia: '2026-12', valor: 60, id: 'g3', temPdf: false },
+  ];
+  it('da mais nova para a mais antiga, só as que abrem', () => {
+    expect(ultimasGuias(emitidas, '2026-12', 5).map(g => [g.id, g.nome, g.origem])).toEqual([['g2', 'DAS', 'guia'], ['g1', 'FGTS', 'guia'], ['env-1', 'DAS', 'documento']]);
+  });
+  it('respeita o limite e o mês escolhido', () => {
+    expect(ultimasGuias(emitidas, '2026-12', 1)).toHaveLength(1);
+    expect(ultimasGuias(emitidas, '2026-10', 5).map(g => g.id)).toEqual(['env-1']);
   });
 });

@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { bibliotecaDoCliente, detalheCurto, type ItemDaBiblioteca } from '../dados/biblioteca';
 import { documentosRecentes, guiasDoInicio } from '../dados/inicioSimples';
+import { ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
+import { chaveDoMes } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
 import { useVisualizar } from './useVisualizar';
@@ -35,6 +37,9 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
   // a pré-visualização da guia (12/11/2026: "quero que a pessoa tenha uma pré-visualização")
   const vista = useVisualizar();
   const verGuia = (id: string) => vista.ver(id, () => repoAreaCliente.baixarGuia(token, id));
+
+  // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso")
+  const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
 
   async function baixarGuia(id: string) {
     setBaixando(id);
@@ -97,10 +102,11 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
   }));
 
   return {
+    enviadas: g.quantas ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 3), verEnviada,
     guias, maisGuias: g.quantas - guias.length,
     // o número grande, estilo saldo de banco (17/11/2026): o total e a linha de baixo ("3 guias · 1 vencida")
     total: formatos.reais(g.total),
-    totalSub: g.quantas + (g.quantas === 1 ? ' guia' : ' guias') + (g.vencidas ? ' · ' + g.vencidas + (g.vencidas === 1 ? ' vencida' : ' vencidas') : ''),
+    totalSub: !g.quantas ? 'Nenhuma guia a pagar agora' : g.quantas + (g.quantas === 1 ? ' guia' : ' guias') + (g.vencidas ? ' · ' + g.vencidas + (g.vencidas === 1 ? ' vencida' : ' vencidas') : ''),
     temVencida: g.vencidas > 0,
     documentos, documentosNovos: d.novos,
     enviar: abrirEnvio,

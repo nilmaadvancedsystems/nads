@@ -13,10 +13,10 @@ const FORMATO_PORCENTO = '0.0%';
 /** quantos impostos têm coluna própria (o resto soma em "Outras guias") */
 const COLUNAS_DE_IMPOSTO = 6;
 
-export type GuiaDoQuadro = Pick<GuiaDoCliente, 'tipo' | 'tributo' | 'competencia' | 'valor'> & { id?: string };
+export type GuiaDoQuadro = Pick<GuiaDoCliente, 'tipo' | 'tributo' | 'competencia' | 'valor'> & { id?: string; temPdf?: boolean; /** o id em Documentos da guia antiga (abre por lá) */ documento?: string };
 
 /** A guia antiga que está só em Documentos (28/12/2026, robo/impostos-antigos.js): conta no mês a mês, nunca em "a pagar". */
-export interface ImpostoAntigo { codigo: number; tipo: 'DAS' | 'DARF' | 'DAE' | 'DAM'; tributo?: string; competencia: string; valor: number; enviadoEm: string }
+export interface ImpostoAntigo { codigo: number; tipo: 'DAS' | 'DARF' | 'DAE' | 'DAM'; tributo?: string; competencia: string; valor: number; enviadoEm: string; documento?: string }
 
 /**
  * Tudo o que entra no mês a mês (o dono, 28/12/2026: "cade os das e tudo?"): as guias da Área; as antigas, que estão só em
@@ -36,7 +36,7 @@ export function guiasDoQuadro(guias: readonly (GuiaDoQuadro & { id: string })[],
     const id = idDaGuiaNoEspelho({ tipo: 'DAS', competencia: m.competencia, codigo: e.codigo });
     return m.das && !naArea.has(id) && !porChave.has(id) ? [{ tipo: 'DAS', competencia: m.competencia, valor: m.das }] : [];
   }));
-  return [...guias, ...[...porChave.values()].map(({ tipo, tributo, competencia, valor }): GuiaDoQuadro => ({ tipo, competencia, valor, ...(tributo ? { tributo } : {}) })), ...doPgdas];
+  return [...guias, ...[...porChave.values()].map(({ tipo, tributo, competencia, valor, documento }): GuiaDoQuadro => ({ tipo, competencia, valor, ...(tributo ? { tributo } : {}), ...(documento ? { documento } : {}) })), ...doPgdas];
 }
 
 /** O nome do imposto da guia ("DAS", "DARF IRRF", "FGTS"). */
