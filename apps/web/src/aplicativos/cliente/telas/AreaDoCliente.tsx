@@ -32,6 +32,7 @@ import { Guias } from './Guias';
 import { Inicio } from './Inicio';
 import { useJanelaDeEnvio, useJanelaDeEnvioDoTipo, useJanelaDaPendencia } from './JanelaDeEnvio';
 import { useAreaCliente } from './useAreaCliente';
+import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
 import '../cliente.css';
 
 // a Área inteira com os ícones dela (15/11/2026: "podia melhorar os icones"), até o que abre por cima (janelas, menus)
@@ -150,7 +151,7 @@ function Area() {
               const ficha = (
                 <>
                   {valido && vm.logo
-                    ? <span className="cli-empresa-ico cli-empresa-logo"><img src={vm.logo} alt={'Logo de ' + vm.empresa} /></span>
+                    ? <span className="cli-empresa-ico cli-empresa-logo"><LogoDaEmpresa src={vm.logo} alt={'Logo de ' + vm.empresa} /></span>
                     : <span className="cli-empresa-ico" aria-hidden="true">{valido ? <Icone nome="predio" width={18} height={18} /> : <span className="cli-empresa-n"><MarcaN /></span>}</span>}
                   <div className="cli-empresa-txt">
                     <b>{valido ? vm.empresa : 'Nilma Contabilidade'}</b>
@@ -166,7 +167,7 @@ function Area() {
                     <div className="cli-troca">
                       {/* a empresa aberta, com o regime e os atalhos (13/11/2026: "muito simples") */}
                       <div className="cli-troca-aberta">
-                        <span className="cli-troca-marca grande">{vm.logo ? <img src={vm.logo} alt="" /> : vm.iniciais}</span>
+                        <span className="cli-troca-marca grande">{vm.logo ? <LogoDaEmpresa src={vm.logo} alt="" /> : vm.iniciais}</span>
                         <span className="cli-troca-txt">
                           <b className="cli-troca-nome">{vm.empresa}</b>
                           {vm.cnpj && <small>{vm.rotuloDoDocumento} {vm.cnpj}</small>}
@@ -184,7 +185,7 @@ function Area() {
                           {vm.outrasEmpresas.map(p => (
                             <div key={p.token} className="cli-troca-linha">
                               <button type="button" className="cli-troca-item" onClick={() => { fechar(); vm.trocarDeEmpresa(p.token); }}>
-                                <span className="cli-troca-marca">{p.logo ? <img src={p.logo} alt="" /> : p.iniciais}</span>
+                                <span className="cli-troca-marca">{p.logo ? <LogoDaEmpresa src={p.logo} alt="" /> : p.iniciais}</span>
                                 <span className="cli-troca-txt">
                                   <b className="cli-troca-um" title={p.nome}>{p.nome}</b>
                                   {p.documento && <small>{(p.documento.replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + p.documento}</small>}
