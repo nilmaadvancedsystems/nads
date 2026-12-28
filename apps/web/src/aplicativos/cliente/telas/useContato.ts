@@ -54,7 +54,9 @@ export function useContato({ token, irPara, area, copiar }: DaCasca, contato: Da
 
   return {
     whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO, situacao,
-    horarios: HORARIOS.map((x, i) => ({ dias: x.dias, horas: x.horas, hoje: i === situacao.linha })),
+    horarios: HORARIOS.map(x => ({ dias: x.dias, horas: x.horas })),
+    /** quantas linhas a coluna do lado tem: elas dividem a altura da janela (contato.css) */
+    linhas: (contato.whatsapp ? 1 : 0) + (contato.email ? 1 : 0) + 1 + HORARIOS.length + contato.setores.length,
     copiarWhatsapp: () => { void copiar(contato.whatsapp ?? '', 'WhatsApp'); },
     copiarEmail: () => { void copiar(contato.email ?? '', 'E-mail'); },
     copiarEndereco: () => { void copiar(ESCRITORIO.rua + ', ' + ESCRITORIO.cidade, 'Endereço'); },

@@ -1,48 +1,65 @@
-/* Fale com o escritório (prefixo cli-fo-), 28/12/2026. O resto do desenho vem das peças de partes/quadro.css. */
-.cli-app .card.cli-q.cli-fo-escrever{gap:14px;}
-.cli-app .cli-fo-escrever .cli-q-topo{margin-bottom:-4px;}
-.cli-app .cli-fo-assuntos{display:flex;flex-wrap:wrap;gap:6px;}
-.cli-app .cli-q-pilula.cli-fo-assunto{font-weight:400;}
-.cli-app .cli-q-pilula.cli-fo-assunto.ativo{box-shadow:inset 0 0 0 1px var(--ink);}
-.cli-app .cli-fo-escrever textarea{flex:1 1 auto;width:100%;min-height:128px;padding:12px 14px;border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.55;resize:none;}
-.cli-app .cli-fo-escrever textarea:focus-visible{border-color:var(--accent);outline:none;}
-.cli-app .cli-fo-escrever textarea::placeholder{color:var(--ink-muted);}
-.cli-app .cli-fo-erro{margin:0;font-size:13px;color:var(--danger-ink);}
-/* as duas saídas: lado a lado, ou uma embaixo da outra na mesma largura quando não cabem */
-.cli-app .cli-fo-pe{display:flex;flex-wrap:wrap;gap:8px;}
-.cli-app .cli-fo-pe .btn.cli-q-pilula{flex:1 1 160px;justify-content:center;min-height:36px;height:36px;padding:0 14px;border:0;border-radius:99px;box-shadow:none;font-weight:500;}
-.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal){background:color-mix(in srgb,var(--ink) 8%,transparent);}
-.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal):hover:not(:disabled){background:color-mix(in srgb,var(--ink) 14%,transparent);}
+/* Fale com o escritório (prefixo cli-fo-), 28/12/2026, pela janela de conversa da Intercom: a pergunta e a caixa de escrever são a
+   tela; os contatos e os setores ficam numa coluna solta, sem quadro. */
+.cli-app .cli-fo{container-type:inline-size;}
+.cli-app .cli-fo-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;}
+.cli-app .card.cli-q.cli-fo-escrever{padding:28px 32px 32px;}
+.cli-app .cli-fo-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-size:16px;color:var(--ink-muted);}
+.cli-app .cli-fo-situacao i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink-muted);}
+.cli-app .cli-fo-situacao.aberto i{background:var(--success-ink);}
+.cli-app .cli-fo-situacao b{font-weight:500;color:var(--ink);}
+.cli-app .cli-fo-escrever h2{margin:8px 0 18px;font-size:36px;font-weight:500;line-height:1.15;letter-spacing:-.02em;color:var(--ink);}
+.cli-app .cli-fo-assuntos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.cli-app .cli-q-pilula.cli-fo-assunto{height:38px;font-size:15px;font-weight:400;}
+.cli-app .cli-q-pilula.cli-fo-assunto.ativo{box-shadow:inset 0 0 0 1.5px var(--ink);}
+
+/* a caixa de escrever, com as saídas dentro dela */
+.cli-app .cli-fo-caixa{flex:1;display:flex;flex-direction:column;min-height:240px;border:1px solid var(--cli-linha);border-radius:16px;background:color-mix(in srgb,var(--ink) 3%,transparent);transition:border-color .15s ease;}
+.cli-app .cli-fo-caixa:hover{border-color:color-mix(in srgb,var(--ink) 26%,transparent);}
+.cli-app .cli-fo-caixa:has(textarea:focus){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
+.cli-app .cli-fo-caixa textarea{flex:1 1 auto;width:100%;min-height:120px;padding:18px 20px;border:0;border-radius:16px;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:18px;line-height:1.5;resize:none;}
+.cli-app .cli-fo-caixa textarea:focus-visible{outline:none;}
+.cli-app .cli-fo-caixa textarea::placeholder{color:var(--ink-muted);}
+.cli-app .cli-fo-erro{margin:0;padding:0 20px 4px;font-size:15px;color:var(--danger-ink);}
+.cli-app .cli-fo-pe{display:flex;flex-wrap:wrap;gap:6px;padding:12px;}
+.cli-app .cli-fo-pe .btn.cli-q-pilula{justify-content:center;height:44px;min-height:44px;padding:0 20px;border:0;box-shadow:none;font-size:16px;font-weight:500;}
+.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal){background:none;color:var(--ink-muted);}
+.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal):hover:not(:disabled){background:var(--cli-passa);color:var(--ink);}
 .cli-app .cli-fo-pe .btn.cli-q-pilula.principal{background:var(--btn-primary);color:var(--on-accent);}
 .cli-app .cli-fo-pe .principal .cli-fo-logo path{fill:currentColor;}
-.cli-app .cli-fo-logo{display:inline-flex;flex:none;width:16px;height:16px;}
+.cli-app .cli-fo-logo{display:inline-flex;flex:none;width:18px;height:18px;}
 .cli-app .cli-fo-logo :is(svg,img){width:100%;height:100%;object-fit:contain;}
 
-/* o escritório: aberto ou fechado agora, os três jeitos de falar (a linha abre, o botão copia) e o horário com o dia de hoje em tinta */
-.cli-app .cli-fo-dados{display:flex;flex-direction:column;min-width:0;}
-.cli-app .cli-fo-dados > .cli-q{flex:1;}
-.cli-app .cli-fo-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;}
-.cli-app .cli-fo-situacao i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink-muted);}
-.cli-app .cli-fo-situacao.aberto i{background:var(--success-ink);}
-.cli-app .cli-fo-situacao span{font-size:13.5px;font-weight:400;color:var(--ink-muted);}
-.cli-app .cli-fo-meios li{display:flex;align-items:center;gap:6px;padding-right:10px;}
-.cli-app .cli-fo-meios .cli-q-linha{flex:1;width:auto;min-width:0;text-decoration:none;cursor:pointer;}
-.cli-app .cli-fo-meios .cli-q-linha:hover{background:var(--cli-passa);}
-.cli-app .cli-fo-meios a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.cli-app .cli-fo-meios .cli-q-nome :is(b,small){white-space:normal;overflow-wrap:anywhere;}
-.cli-app :is(.cli-fo-meios,.cli-fo-setores) .icon-btn{flex:none;border:0;border-radius:50%;background:none;}
-.cli-app :is(.cli-fo-meios,.cli-fo-setores) .icon-btn:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);}
-.cli-app .cli-fo-horario{display:flex;flex-direction:column;gap:6px;margin:auto 0 0;padding-top:14px;border-top:1px solid var(--cli-fio);font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-fo-dados .cli-fo-meios{margin-bottom:14px;}
-.cli-app .cli-fo-horario > div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;}
-.cli-app .cli-fo-horario dd{margin:0;font-variant-numeric:tabular-nums;}
-.cli-app .cli-fo-horario .hoje{color:var(--ink);}
+/* a coluna: cada linha abre, e o botão do fim dela copia; nos setores, os dois jeitos de falar */
+.cli-app .cli-fo-dados{min-width:0;padding:0 10px;}
+.cli-app .cli-fo-dados li{display:flex;align-items:center;gap:4px;min-height:56px;}
+.cli-app .cli-fo-dados .cli-q-linha{flex:1;width:auto;min-width:0;font-size:16.5px;text-decoration:none;}
+.cli-app .cli-fo-dados a.cli-q-linha:hover{background:var(--cli-passa);}
+.cli-app .cli-fo-dados .cli-q-marca{width:40px;height:40px;background:color-mix(in srgb,var(--ink) 7%,transparent);}
+.cli-app .cli-fo-dados .cli-q-nome :is(b,small){line-height:1.35;white-space:normal;overflow-wrap:anywhere;}
+.cli-app .cli-fo-dados .cli-q-nome small{font-size:14.5px;}
+.cli-app .cli-fo-dados .icon-btn{display:inline-grid;flex:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);}
+.cli-app .cli-fo-dados .icon-btn:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);}
+.cli-app .cli-fo-setores{margin-top:14px;padding-top:14px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-fo-setores h2{margin:0 0 4px;font-size:15px;font-weight:400;color:var(--ink-muted);}
 
-/* os setores: uma linha cada, em duas colunas quando cabe */
-.cli-app .cli-fo-setores .cli-q-lista{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));column-gap:36px;}
-.cli-app .cli-fo-setores .cli-q-num{display:flex;gap:4px;}
+@container (min-width:820px){.cli-app .cli-fo-grade{grid-template-columns:minmax(0,1fr) minmax(320px,35%);}}
+
+/* a janela larga: a caixa cresce até embaixo, com um respiro, e as linhas da coluna dividem a mesma altura (a página é desenhada a
+   90%; os 296px são a barra, o título e o nome dos setores) */
+@media (min-width:1180px){
+  .cli-app .cli-main:has(.cli-fo){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
+  .cli-app .cli-fo{flex:1;display:grid;}
+  .cli-app .cli-fo-dados li{min-height:clamp(52px,calc((100dvh / .9 - 296px) / var(--linhas,8)),76px);}
+}
+@media (min-width:1180px) and (max-height:980px){.cli-app .cli-main:has(.cli-fo){gap:14px;padding-top:12px;}}
 
 @media (max-width:767px){
-  .cli-app .cli-fo-escrever textarea{font-size:16px;}
-  .cli-app .cli-fo-pe .btn.cli-q-pilula{flex-basis:100%;height:44px;}
+  .cli-app .card.cli-q.cli-fo-escrever{padding:20px 18px 18px;}
+  .cli-app .cli-fo-escrever h2{margin-bottom:14px;font-size:28px;}
+  /* os assuntos numa fila que desliza, de borda a borda do quadro */
+  .cli-app .cli-fo-assuntos{flex-wrap:nowrap;margin-inline:-18px;padding:2px 18px;overflow-x:auto;scrollbar-width:none;}
+  .cli-app .cli-q-pilula.cli-fo-assunto{height:44px;}
+  .cli-app .cli-fo-caixa textarea{padding:14px 16px;font-size:17px;}
+  .cli-app .cli-fo-pe .btn.cli-q-pilula{flex:1 1 100%;}
 }
+@media (prefers-reduced-motion:reduce){.cli-app .cli-fo-caixa{transition:none;}}

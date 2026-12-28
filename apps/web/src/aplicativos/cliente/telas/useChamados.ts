@@ -26,6 +26,30 @@ const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 /** na lista: a hora do que mudou hoje; o resto, o dia */
 const naLista = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : dia(iso));
+/** o separador da conversa: "Hoje", "Ontem", "19 de dezembro" (com o ano, se for outro) */
+const nomeDoDia = (iso: string) => {
+  const d = new Date(iso), hoje = new Date(), ontem = new Date();
+  ontem.setDate(hoje.getDate() - 1);
+  if (d.toDateString() === hoje.toDateString()) return 'Hoje';
+  if (d.toDateString() === ontem.toDateString()) return 'Ontem';
+  return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(d.getFullYear() === hoje.getFullYear() ? {} : { year: 'numeric' }) });
+};
+/** as falas seguidas da mesma pessoa até este intervalo ficam juntas, com o nome e a hora uma vez só */
+const INTERVALO_DO_GRUPO = 30 * 60 * 1000;
+interface FalaDaConversa { chave: string; deVoce: boolean; autor: string; em: string; texto: string; anexo: { nome: string; baixar: () => void; baixando: boolean } | null }
+function porDia(falas: readonly FalaDaConversa[]) {
+  const dias: { chave: string; dia: string; grupos: { chave: string; deVoce: boolean; autor: string; hora: string; falas: FalaDaConversa[] }[] }[] = [];
+  let antes: FalaDaConversa | null = null;
+  for (const f of falas) {
+    const mesmoDia = !!antes && new Date(antes.em).toDateString() === new Date(f.em).toDateString();
+    if (!mesmoDia) dias.push({ chave: f.chave, dia: nomeDoDia(f.em), grupos: [] });
+    const { grupos } = dias[dias.length - 1]!;
+    if (mesmoDia && antes && antes.deVoce === f.deVoce && antes.autor === f.autor && Date.parse(f.em) - Date.parse(antes.em) <= INTERVALO_DO_GRUPO) grupos[grupos.length - 1]!.falas.push(f);
+    else grupos.push({ chave: f.chave, deVoce: f.deVoce, autor: f.autor, hora: new Date(f.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), falas: [f] });
+    antes = f;
+  }
+  return dias;
+}
 const DO_FILTRO: Record<FiltroDasSolicitacoes, (s: ac.SituacaoDoChamado) => boolean> = {
   abertas: s => s === 'aberto' || s === 'em andamento', respondidas: s => s === 'respondido', concluidas: s => s === 'concluido', todas: () => true,
 };
@@ -125,31 +149,28 @@ export function useChamados(casca: DaCasca) {
   const vista = (c: ac.ChamadoDoCliente) => {
     const partes = partesDaSolicitacao(c);
     const { rotulo } = passoDaSolicitacao(c.situacao);
-    const primeira = c.mensagens[0];
     const ultima = c.mensagens[c.mensagens.length - 1];
     const resposta = partes.respostas[partes.respostas.length - 1];
     return {
       id: c.id, titulo: c.titulo, situacao: c.situacao, rotulo,
       assunto: ac.TIPOS_DE_CHAMADO.find(x => x.valor === c.tipo)?.rotulo ?? 'Outro assunto',
-      abertaEm: primeira ? new Date(primeira.em).toLocaleDateString('pt-BR') : '',
       atualizada: ultima ? naLista(ultima.em) : '',
       previa: resposta ? resposta.texto : partes.pedido,
       previaDoEscritorio: !!resposta,
       // quem respondeu por último, na prévia da lista: o primeiro nome (ou "Escritório")
       quemRespondeu: resposta ? resposta.autor || 'Escritório' : '',
-      pedido: partes.pedido, complementos: partes.complementos,
       // a conversa em ordem, como num chat (23/11/2026: "e para ficar tipo um chat"): depois do pedido, cada mensagem no seu
-      // lugar (o arquivo que o cliente mandou depois da resposta fica depois dela)
+      // lugar (o arquivo que o cliente mandou depois da resposta fica depois dela); por dia e por quem falou (28/12/2026)
       // (26/11/2026: "o cliente nao tem acesso ao drive, e para aparecer no chat dele para baixar") a resposta do escritório
       // com arquivo: a linha do anexo some do texto e vira o arquivo com o Baixar (o documento do escritório com o mesmo nome)
-      conversa: c.mensagens.slice(1).map((m, i) => {
+      nMensagens: c.mensagens.length,
+      conversa: porDia(c.mensagens.map((m, i) => {
         const a = m.de === 'cliente' ? { texto: m.texto, nome: null } : ac.anexoDaMensagem(m.texto);
         return {
-          chave: i + '-' + m.em, deVoce: m.de === 'cliente', texto: a.texto, quando: quando(m.em), autor: m.de === 'cliente' ? '' : m.autor && m.autor !== 'Escritório' ? m.autor : '',
+          chave: i + '-' + m.em, deVoce: m.de === 'cliente', autor: m.de === 'cliente' ? 'Você' : m.autor || 'Escritório', em: m.em, texto: a.texto,
           anexo: a.nome ? { nome: a.nome, baixar: () => void baixarAnexo(a.nome!), baixando: baixandoAnexo === a.nome } : null,
         };
-      }),
-      respostas: partes.respostas.map(r => ({ texto: r.texto, quando: quando(r.em), autor: r.autor })),
+      })),
       escolhida: c.id === atualId,
       // o passo atual do pedido do DP (23/11/2026, ficha processos-visiveis)
       passo: c.passo ?? null,
@@ -276,8 +297,6 @@ export function useChamados(casca: DaCasca) {
     total: contagem.todas,
     /** o atendimento do WhatsApp aberto no painel: só de leitura */
     atendimento: doWhatsapp.find(a => a.id === atualId) ?? null,
-    // quem fala na conversa: a empresa (o "Você") com a logo ou as iniciais
-    empresa: { nome: area.ficha?.nomeFantasia || area.ficha?.razaoSocial || area.resumo?.empresas?.[0]?.nome || 'Você', logo: area.logo },
     modo, atual: atual ? vista(atual) : null, painelNoCelular,
     abrir: (id: string) => {
       setEscolhida(id); setModo('ver'); setPainelNoCelular(true);
@@ -286,7 +305,7 @@ export function useChamados(casca: DaCasca) {
       const c = area.chamados.find(x => x.id === id);
       if (c?.situacao === 'respondido') marcarLida?.('c-' + c.id + '-' + c.mensagens.length);
     },
-    /** com o assunto (os atalhos), já no formulário dele; o mesmo assunto de novo não apaga o que foi preenchido */
+    /** com o assunto, já no formulário dele; o mesmo assunto de novo não apaga o que foi preenchido */
     nova: (t?: ac.TipoDeChamado) => { if (t && t !== tipo) escolherTipo(t); setModo('nova'); setErro(''); setPainelNoCelular(true); },
     voltar: () => setPainelNoCelular(false),
     // a nova: primeiro o assunto (a lista), depois o formulário

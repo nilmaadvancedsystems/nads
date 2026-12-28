@@ -1,137 +1,179 @@
-/* As Solicitações como uma caixa de entrada (prefixo cli-cx-), 28/12/2026: a lista, um fio e a conversa, num quadro só. As peças
-   vêm de partes/quadro.css; os seletores levam o .cli-cx para valer mais que as regras antigas do cliente.css. */
+/* As Solicitações como uma caixa de entrada (prefixo cli-cx-), 28/12/2026, pelo jeito do Intercom e do Front: a lista, um fio e a
+   conversa em balões, com a caixa de escrever sempre à vista. As peças vêm de partes/quadro.css; os seletores levam o .cli-cx para
+   valer mais que as regras antigas do cliente.css. */
+/* o nome da tela e a Nova solicitação na mesma linha */
+.cli-app .cli-cx-topo{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;}
+.cli-app .cli-cx-topo .cli-titulo{margin:0;padding:0;}
+
 .cli-app .card.cli-q.cli-cx{padding:0;}
 .cli-app .cli-cx .cli-sc-lista{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;overflow:visible;}
 .cli-app .cli-cx-painel{display:flex;flex-direction:column;min-width:0;min-height:0;}
-.cli-app .cli-cx .cli-vazio{margin:auto;}
+.cli-app .cli-cx .cli-vazio{margin:auto;font-size:16px;}
+.cli-app .cli-cx .cli-vazio p{font-size:15px;}
 
-/* os filtros, leves, com a conta ao lado */
-.cli-app .cli-cx .cli-sc-lista .cli-sc-filtros{display:flex;flex:none;flex-wrap:wrap;gap:2px;width:auto;max-width:none;margin:0;padding:14px 12px 8px;border:0;border-radius:0;background:none;overflow:visible;}
-.cli-app .cli-cx-filtro{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer;}
+/* os filtros, leves; a conta só no que está por resolver */
+.cli-app .cli-cx .cli-sc-lista .cli-sc-filtros{display:flex;flex:none;justify-content:space-between;gap:2px;width:auto;max-width:none;margin:0;padding:14px 12px 8px;border:0;border-radius:0;background:none;overflow:auto hidden;}
+.cli-app .cli-cx-filtro{display:inline-flex;flex:none;align-items:center;gap:5px;height:34px;padding:0 9px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer;}
 .cli-app .cli-cx-filtro:hover{color:var(--ink);}
 .cli-app .cli-cx-filtro[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);}
 .cli-app .cli-cx-filtro span{font-variant-numeric:tabular-nums;opacity:.7;}
 .cli-app .cli-cx-filtro .espera{color:var(--success-ink);opacity:1;}
 
 /* cada solicitação em duas linhas */
-.cli-app .cli-cx .cli-sc-itens{display:grid;align-content:start;gap:2px;flex:1;min-height:0;padding:4px 10px 12px;overflow:visible;}
+.cli-app .cli-cx .cli-sc-itens{display:grid;align-content:start;gap:2px;flex:1;min-height:0;padding:4px 12px 14px;overflow:visible;}
 .cli-app .cli-cx .cli-sc-itens li{min-width:0;}
 .cli-app .cli-cx .cli-sc-itens li + li{border:0;}
-.cli-app .cli-cx-item{display:grid;gap:2px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
+.cli-app .cli-cx-item{display:grid;gap:4px;width:100%;padding:12px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;line-height:1.35;text-align:left;cursor:pointer;}
 .cli-app .cli-cx-item:hover{background:var(--cli-passa);}
 .cli-app .cli-cx-item[aria-current]{background:color-mix(in srgb,var(--ink) 7%,transparent);}
 .cli-app .cli-cx-item > span{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .cli-app .cli-cx-item :is(b,.cli-cx-previa){min-width:0;overflow:hidden;font-weight:400;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-cx-item.espera b{font-weight:500;}
-.cli-app .cli-cx-item small{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
-.cli-app .cli-cx-previa{font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-cx-item i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--success-ink);}
-.cli-app .cli-cx-vazio{margin:0;padding:24px 22px;font-size:13.5px;color:var(--ink-muted);}
+.cli-app .cli-cx-item.espera b{font-weight:600;}
+.cli-app .cli-cx-item small{flex:none;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
+.cli-app .cli-cx-previa{font-size:14.5px;color:var(--ink-muted);}
+.cli-app .cli-cx-item i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--success-ink);}
+.cli-app .cli-cx-vazio{margin:0;padding:24px;font-size:15px;color:var(--ink-muted);}
 
 /* o alto da conversa e da nova */
-.cli-app .cli-cx-voltar{display:inline-flex;align-items:center;align-self:flex-start;gap:4px;min-height:40px;margin:6px 0 -8px 12px;padding:0 10px 0 4px;border:0;border-radius:8px;background:none;color:var(--ink-muted);font:inherit;font-size:13.5px;cursor:pointer;}
+.cli-app .cli-cx-voltar{display:inline-flex;flex:none;align-items:center;align-self:flex-start;gap:4px;min-height:44px;margin:4px 0 -10px 10px;padding:0 12px 0 6px;border:0;border-radius:10px;background:none;color:var(--ink-muted);font:inherit;font-size:15px;cursor:pointer;}
 .cli-app .cli-cx-voltar:hover{color:var(--ink);}
-.cli-app .cli-cx-cabeca{display:flex;flex:none;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;padding:18px 22px 14px;border-bottom:1px solid var(--cli-fio);}
+.cli-app .cli-cx-cabeca{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:14px 24px;border-bottom:1px solid var(--cli-fio);}
 .cli-app .cli-cx-cabeca > div{flex:1 1 220px;min-width:0;}
-.cli-app .cli-cx-cabeca h2{margin:0;font-size:16px;font-weight:500;line-height:1.35;letter-spacing:0;overflow-wrap:anywhere;}
-.cli-app .cli-cx-cabeca .cli-q-sub{gap:2px 14px;font-size:13px;}
+.cli-app .cli-cx-cabeca h2{margin:0;font-size:17.5px;font-weight:500;line-height:1.35;letter-spacing:0;overflow-wrap:anywhere;}
+.cli-app .cli-cx-cabeca .cli-q-sub{gap:2px 14px;margin-top:3px;font-size:14.5px;}
 .cli-app .cli-cx-cabeca .cli-q-pilula{flex:none;text-decoration:none;}
 .cli-app .cli-cx-cabeca .popover-wrap{display:inline-flex;}
-.cli-app .cli-cx-cabeca .cli-q-ver{margin:0 0 0 -8px;padding-block:1px;font-size:13px;}
+.cli-app .cli-cx-cabeca .cli-q-ver{margin:0 0 0 -8px;padding-block:1px;font-size:14.5px;}
+.cli-app .cli-cx-whats{display:inline-flex;flex:none;align-items:center;gap:7px;min-height:36px;margin-right:-10px;padding:0 10px;border-radius:10px;color:var(--ink-muted);font-size:14.5px;text-decoration:none;}
+.cli-app .cli-cx-whats:hover{background:var(--cli-passa);color:var(--ink);}
 .cli-app .cli-cx-sit{display:inline-flex;align-items:center;gap:7px;}
-.cli-app .cli-cx-sit::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink-muted);}
+.cli-app .cli-cx-sit::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-muted);}
 .cli-app .cli-cx-sit:is(.s-aberto,.s-em-andamento)::before{background:var(--warn);}
 .cli-app .cli-cx-sit.s-respondido::before{background:var(--success-ink);}
 
-/* a parte que rola */
-.cli-app .cli-cx-rolo{position:relative;flex:1;min-height:0;padding:20px 22px;}
-.cli-app .cli-cx .cli-sol-tempo{gap:22px;}
-.cli-app .cli-cx-fala{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;}
-/* o fundo da fala do escritório passa um pouco para fora: o rosto e o texto ficam na mesma linha dos outros */
-.cli-app .cli-cx-fala.escritorio{margin:-4px -12px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent);}
-.cli-app .cli-cx-fala > div{max-width:680px;}
-.cli-app .cli-cx-quem{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin:0;font-size:13.5px;}
+/* a parte que rola: a conversa por dia, em balões (o escritório à esquerda, a pessoa à direita) */
+.cli-app .cli-cx-rolo{position:relative;flex:1;min-height:0;padding:20px 24px;}
+.cli-app .cli-cx-dia + .cli-cx-dia{margin-top:22px;}
+.cli-app .cli-cx-dia h3{margin:0 0 12px;font-size:14px;font-weight:400;letter-spacing:0;text-align:center;color:var(--ink-muted);}
+.cli-app .cli-cx-dia ol{display:grid;gap:18px;margin:0;padding:0;list-style:none;}
+.cli-app .cli-cx-grupo{display:flex;align-items:flex-start;gap:12px;min-width:0;}
+.cli-app .cli-cx-grupo > div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:min(70%,720px);}
+.cli-app .cli-cx-grupo.voce{justify-content:flex-end;}
+.cli-app .cli-cx-grupo.voce > div{align-items:flex-end;}
+.cli-app .cli-cx-quem{display:flex;align-items:baseline;gap:8px;margin:0 4px 2px;font-size:14.5px;}
 .cli-app .cli-cx-quem b{font-weight:500;}
-.cli-app .cli-cx-quem small{font-size:12px;color:var(--ink-muted);}
-.cli-app .cli-cx-texto{margin:2px 0 0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;}
-.cli-app .cli-cx-espera{padding-left:42px;font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-cx-quem small{font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
+.cli-app .cli-cx-balao{max-width:100%;padding:11px 16px;border-radius:20px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:16.5px;line-height:1.5;}
+.cli-app .cli-cx-grupo.voce .cli-cx-balao{background:color-mix(in srgb,var(--ink) 11%,transparent);}
+.cli-app .cli-cx-grupo:not(.voce) .cli-cx-quem + .cli-cx-balao{border-top-left-radius:6px;}
+.cli-app .cli-cx-grupo.voce .cli-cx-quem + .cli-cx-balao{border-top-right-radius:6px;}
+.cli-app .cli-cx-balao > p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
 
 /* o arquivo: uma linha fina, na resposta e na nova */
-.cli-app .cli-cx-anexo{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;font-size:13.5px;}
+.cli-app .cli-cx-anexo{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px;}
 .cli-app .cli-cx-anexo > svg{flex:none;}
 .cli-app .cli-cx-anexo > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cli-app .cli-cx-anexo .cli-q-ver{margin:0 -8px 0 0;}
-.cli-app .cli-cx-fala .cli-cx-anexo{margin-top:8px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-cx-balao > p + .cli-cx-anexo{margin:8px 0 -6px;border-top:1px solid var(--cli-linha);}
 .cli-app .cli-sol-form .cli-cx-anexo{border-block:1px solid var(--cli-fio);}
 .cli-app label.cli-cx-anexo{cursor:pointer;}
 .cli-app label.cli-cx-anexo:hover{color:var(--accent-ink);}
 .cli-app label.cli-cx-anexo > span{padding:8px 0;white-space:normal;}
-.cli-app .cli-cx-anexo small{margin-left:6px;font-size:12.5px;color:var(--ink-muted);}
+.cli-app .cli-cx-anexo small{margin-left:6px;font-size:14px;color:var(--ink-muted);}
 
 /* a avaliação da concluída */
-.cli-app .cli-cx-avaliar{display:grid;justify-items:start;gap:8px;max-width:680px;margin-top:22px;padding-top:16px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-cx-avaliar{display:grid;justify-items:start;gap:8px;margin-top:24px;padding-top:18px;border-top:1px solid var(--cli-fio);font-size:16px;}
 .cli-app .cli-cx-avaliar p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;}
-.cli-app .cli-cx-avaliar small{font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-cx-avaliar small{font-size:14.5px;color:var(--ink-muted);}
 .cli-app .cli-cx-avaliar .cli-q-ver{margin:0;}
-.cli-app .cli-cx-avaliar .field{width:100%;margin:0;}
-.cli-app .cli-cx-nota{color:#e5a400;letter-spacing:2px;}
+.cli-app .cli-cx-avaliar .field{width:100%;max-width:680px;margin:0;}
+.cli-app .cli-cx-nota{color:var(--warn);letter-spacing:2px;}
 .cli-app .cli-cx-nota span{opacity:.3;}
 .cli-app .cli-cx-estrelas{display:flex;margin-left:-8px;}
-.cli-app .cli-cx-estrelas button{width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 25%,transparent);font-size:24px;line-height:1;cursor:pointer;}
-.cli-app .cli-cx-estrelas button.on{color:#e5a400;}
+.cli-app .cli-cx-estrelas button{width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:color-mix(in srgb,var(--ink) 25%,transparent);font-size:26px;line-height:1;cursor:pointer;}
+.cli-app .cli-cx-estrelas button.on{color:var(--warn);}
 
 /* o pé: a caixa de escrever, ou os botões da nova */
-.cli-app .cli-cx-pe{flex:none;padding:12px 16px 14px;}
-.cli-app .cli-cx-pe .cli-erro{margin:4px 6px 8px;}
-.cli-app .cli-cx-escrever{display:flex;align-items:flex-end;gap:4px;padding:5px;border:1px solid var(--cli-linha);border-radius:22px;background:var(--input-bg);transition:border-color .15s ease;}
+.cli-app .cli-cx-pe{flex:none;padding:12px 20px 18px;}
+.cli-app .cli-cx-pe .cli-erro{margin:0 6px 8px;font-size:14.5px;}
+.cli-app .cli-cx-escrever{display:flex;align-items:flex-end;gap:6px;padding:6px;border:1px solid var(--cli-linha);border-radius:27px;background:var(--input-bg);transition:border-color .15s ease;}
 .cli-app .cli-cx-escrever:focus-within,.cli-app .cli-cx-escrever.sobre{border-color:var(--accent);}
 .cli-app .cli-cx-escrever.sobre{background:var(--accent-soft);}
-.cli-app .cli-cx-escrever textarea{flex:1;min-width:0;min-height:34px;max-height:160px;padding:7px 4px;border:0;outline:none;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:14px;line-height:20px;resize:none;field-sizing:content;}
+.cli-app .cli-cx-escrever textarea{flex:1;min-width:0;min-height:40px;max-height:160px;padding:8px 4px;border:0;outline:none;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:16.5px;line-height:24px;resize:none;field-sizing:content;}
 .cli-app .cli-cx-escrever textarea::placeholder{color:var(--ink-muted);}
-.cli-app :is(.cli-cx-clipe,.cli-cx-enviar){position:relative;display:grid;flex:none;place-items:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);cursor:pointer;}
+.cli-app :is(.cli-cx-clipe,.cli-cx-enviar){position:relative;display:grid;flex:none;place-items:center;width:40px;height:40px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);cursor:pointer;}
 .cli-app .cli-cx-clipe:hover{background:var(--cli-passa);color:var(--ink);}
 .cli-app .cli-cx-clipe.is-locked{opacity:.5;cursor:default;}
 .cli-app .cli-cx-enviar{background:var(--ink);color:var(--cli-cartao);}
 .cli-app .cli-cx-enviar svg{transform:rotate(-90deg);}
 .cli-app .cli-cx-enviar:disabled{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-muted);cursor:default;}
-.cli-app .cli-cx-dica{margin:6px 0 0 14px;font-size:12px;color:var(--ink-muted);}
+.cli-app .cli-cx-dica{margin:0 0 0 16px;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-cx-dica:not(:empty){margin-top:8px;}
 .cli-app .cli-cx-botoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
-.cli-app .cli-cx-pe:is(.cli-cx-botoes,:has(.cli-cx-botoes)){border-top:1px solid var(--cli-fio);}
+.cli-app .cli-cx-pe:is(.cli-cx-botoes,:has(.cli-cx-botoes)){padding-block:14px;border-top:1px solid var(--cli-fio);}
 .cli-app .cli-cx .cli-q-pilula:disabled{opacity:.5;cursor:default;}
 
-/* a nova: o formulário e os dados do atendimento */
-.cli-app .cli-cx .cli-sol-form{max-width:680px;}
-.cli-app .cli-cx :is(.field label,.cli-sol-form-rotulo){font-weight:500;}
+/* a nova: os assuntos, o formulário e os dados do atendimento */
+.cli-app .cli-cx .cli-q-linha{min-height:56px;}
+.cli-app .cli-cx .cli-q-marca{width:40px;height:40px;}
+.cli-app .cli-cx .cli-sol-form{max-width:720px;}
+.cli-app .cli-cx :is(.field label,.cli-sol-form-rotulo){font-size:14.5px;font-weight:500;}
+.cli-app .cli-cx .field :is(input,textarea,.campo-escolha){font-size:16px;}
+.cli-app .cli-cx .cli-pf-opc{font-size:14px;}
+.cli-app .cli-cx .cli-sol-prioridade button{height:36px;font-size:14.5px;}
 .cli-app .cli-cx .cli-sol-prioridade button.on{font-weight:500;}
 .cli-app .cli-cx .cli-sol-form-dp .cli-pedido{margin-top:0;}
-.cli-app .cli-q-fatos.cli-cx-dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px;}
-.cli-app .cli-q-fatos.cli-cx-dados dd{font-size:14.5px;white-space:normal;overflow-wrap:anywhere;}
+.cli-app .cli-q-fatos.cli-cx-dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:24px;}
+.cli-app .cli-q-fatos.cli-cx-dados dd{font-size:17px;white-space:normal;overflow-wrap:anywhere;}
 
-.cli-app :is(.cli-cx-clipe,label.cli-cx-anexo):has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
+.cli-app .cli-cx-whats:focus-visible,.cli-app :is(.cli-cx-clipe,label.cli-cx-anexo):has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
 .cli-app :is(.cli-cx-item,.cli-cx-filtro,.cli-cx-estrelas button):focus-visible{outline-offset:-2px;}
 
-/* no computador, as duas partes na altura da janela, cada uma rolando por dentro (a página fica a 90%: cliente.css) */
+/* no computador a tela tem a altura da janela (a página é desenhada a 90%: cliente.css): o quadro fica com o que sobra, com ou sem
+   aviso em cima, e a lista e a conversa rolam por dentro. Só na janela muito baixa a página rola */
 @media (min-width:1100px){
-  .cli-app .card.cli-q.cli-cx{display:grid;flex:1 1 0;grid-template-columns:minmax(300px,350px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:max(460px,calc(100vh / .9 - 252px));margin-bottom:-36px;}
+  .cli-app .cli-corpo:has(.cli-cx){height:max(100dvh / .9,640px);min-height:0;}
+  .cli-app .cli-corpo:has(.cli-cx) > .cli-topo{flex:none;}
+  .cli-app .cli-main:has(.cli-cx){flex:1 1 0;min-height:0;padding-bottom:40px;}
+  .cli-app .cli-main:has(.cli-cx) > .cli-exemplo{flex:none;}
+  .cli-app .card.cli-q.cli-cx{display:grid;flex:1 1 0;grid-template-columns:clamp(340px,33%,372px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;}
   .cli-app .cli-cx-painel{border-left:1px solid var(--cli-fio);}
   .cli-app .cli-cx :is(.cli-sc-itens,.cli-cx-rolo){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
   .cli-app .cli-cx-voltar{display:none;}
   /* a admissão, em três colunas na janela larga dela, aqui fica em duas */
   .cli-app .cli-cx .cli-pedido.cli-pa{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+/* o título na mesma altura do Início */
+@media (min-width:1180px) and (max-height:980px){.cli-app .cli-main:has(.cli-cx){gap:14px;padding-top:12px;}}
 @media (max-width:1099px){
   .cli-app .cli-cx.painel-aberto .cli-sc-lista,.cli-app .cli-cx:not(.painel-aberto) .cli-cx-painel{display:none;}
+  .cli-app .cli-cx .cli-sc-lista .cli-sc-filtros{justify-content:flex-start;}
+  /* a conversa aberta ocupa a tela, com a caixa de escrever sempre à vista */
+  .cli-app .cli-corpo:has(.painel-aberto .cli-cx-escrever){height:max(100dvh,560px);min-height:0;}
+  .cli-app .cli-corpo:has(.painel-aberto .cli-cx-escrever) > .cli-topo{flex:none;}
+  .cli-app .cli-main:has(.painel-aberto .cli-cx-escrever){flex:1 1 0;min-height:0;}
+  .cli-app .cli-main:has(.painel-aberto .cli-cx-escrever) > .cli-exemplo{flex:none;}
+  .cli-app .card.cli-q.cli-cx.painel-aberto:has(.cli-cx-escrever){flex:1 1 0;min-height:0;}
+  .cli-app .cli-cx.painel-aberto:has(.cli-cx-escrever) .cli-cx-painel{flex:1;}
+  .cli-app .cli-cx.painel-aberto:has(.cli-cx-escrever) .cli-cx-rolo{overflow-y:auto;overscroll-behavior:contain;}
 }
+@media (min-width:768px) and (max-width:1099px){.cli-app .cli-main:has(.cli-cx){padding-bottom:40px;}}
 @media (max-width:767px){
-  .cli-app .cli-cx .cli-sc-lista .cli-sc-filtros{gap:0;padding:10px 8px 4px;}
-  .cli-app .cli-cx-filtro{height:40px;gap:4px;padding:0 7px;}
+  .cli-app .cli-cx-topo{flex-wrap:nowrap;gap:8px;}
+  .cli-app .cli-cx-topo .cli-q-pilula{height:44px;}
+  .cli-app .cli-cx-resto{display:none;}
+  .cli-app .cli-cx .cli-sc-lista .cli-sc-filtros{gap:0;padding:8px 8px 4px;}
+  .cli-app .cli-cx-filtro{height:44px;padding:0 9px;}
   .cli-app .cli-cx .cli-sc-itens{padding:4px 8px 10px;}
-  .cli-app .cli-cx-cabeca{padding:14px 18px;}
-  .cli-app .cli-cx .cli-cx-cabeca .cli-q-pilula,.cli-app :is(.cli-cx-anexo,.cli-cx-avaliar,.cli-cx-cabeca) .cli-q-ver{height:40px;}
-  .cli-app .cli-cx-rolo{padding:18px;}
+  .cli-app .cli-cx-cabeca{padding:12px 18px;}
+  .cli-app .cli-cx .cli-cx-cabeca .cli-q-pilula,.cli-app :is(.cli-cx-anexo,.cli-cx-avaliar,.cli-cx-cabeca) .cli-q-ver,.cli-app .cli-cx .cli-cx-pe .cli-q-pilula{height:44px;}
+  .cli-app .cli-cx-whats{min-height:44px;margin-left:-10px;}
+  .cli-app .cli-cx-rolo{padding:16px;}
+  .cli-app .cli-cx-grupo{gap:8px;}
+  .cli-app .cli-cx-grupo > div{max-width:86%;}
   .cli-app .cli-cx-pe{padding:10px 12px 12px;}
-  .cli-app .cli-cx-escrever{border-radius:26px;}
-  .cli-app :is(.cli-cx-clipe,.cli-cx-enviar){width:40px;height:40px;}
-  .cli-app .cli-cx-escrever textarea{padding-block:10px;font-size:16px;}
-  .cli-app .cli-cx .cli-sol-prioridade button{height:40px;}
+  .cli-app .cli-cx-escrever{border-radius:29px;}
+  .cli-app :is(.cli-cx-clipe,.cli-cx-enviar){width:44px;height:44px;}
+  .cli-app .cli-cx-escrever textarea{padding-block:10px;}
+  .cli-app .cli-cx .cli-sol-prioridade button{height:44px;}
 }
