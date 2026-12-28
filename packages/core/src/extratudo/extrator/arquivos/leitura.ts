@@ -67,6 +67,11 @@ export function modeloDoBradesco(l: readonly { historico: string }[]): { modeloD
   return { modeloDoBradesco: investFacil.some(x => /\b(aplic\w*|resgate)\W*invest\W*f[aá]cil/i.test(x.historico)) ? 'consolidado' : 'simples' };
 }
 
+/** O extrato mensal do BB com o saldo "Conta corrente + Rende Fácil": sem as linhas do Rende Fácil, ele está incompleto (28/12/2026). */
+export function semRendeFacilDoBB(texto: string, l: readonly { historico: string }[]): { semRendeFacil?: true } {
+  return /conta corrente \+ rende f[aá]cil/i.test(texto.replace(/\s+/g, ' ')) && !l.some(x => /\bbb rende f[aá]cil/i.test(x.historico)) ? { semRendeFacil: true } : {};
+}
+
 export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, anoPadrao = new Date().getFullYear()): Promise<ArquivoLido> {
   const ext = extensao(nome);
   const letrasDe = (ps: ItemDeTexto[][]) => ps.reduce((s, p) => s + p.reduce((t, i) => t + i.texto.length, 0), 0);
@@ -85,7 +90,7 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
     // e no consolidado do BNB, a conta de cada bloco, em todas as páginas (18/12/2026)
     const contas = lado === 'banco' && !porOcr ? [...new Set([...contasDoTexto((paginas[0] || []).map(i => i.texto).join(' ')), ...contasDoConsolidado(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n'))])] : [];
     // o Bradesco com o Invest Fácil: o consolidado traz as aplicações e os resgates; o normal, só o rendimento (Vitor, 09/12/2026)
-    const modelo = lado === 'banco' ? modeloDoBradesco(l) : {};
+    const modelo = lado === 'banco' ? { ...modeloDoBradesco(l), ...semRendeFacilDoBB(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n'), l) } : {};
     const comBanco = { ...(doBanco ? { bancoNoTexto: doBanco } : {}), ...(contas.length ? { contasNoTexto: contas } : {}), ...modelo };
     // o extrato que diz que não teve movimento, ou o da conta sem nenhum lançamento (16/11/2026): o mês fica marcado como sem
     // movimento e o arquivo é guardado (não é erro de leitura)
