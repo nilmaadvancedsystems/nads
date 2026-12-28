@@ -1,53 +1,29 @@
 // As estantes desenhadas: cada uma com a placa no alto, as fileiras (as tábuas) e, em cima de cada uma, uma linha só de
-// caixas com o código da empresa: na sala de verdade não há caixa em cima de caixa. A tábua é um botão só; a caixa é um
+// caixas com o código da empresa: na sala de verdade não há caixa em cima de caixa. Cada prateleira são três juntas, lado a
+// lado, e todas as caixas aparecem (o dono, 28/12/2026). A tábua é um botão só; a caixa é um
 // desenho dentro dele, e o clique nela abre a fileira já apontando a caixa.
 import { arquivoFisico as af } from '@nads/core';
-import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import { useNavigationType } from 'react-router';
 import type { ArquivoNovo } from '../useArquivoNovo';
-import { useTelaGrande } from '../useTelaEstreita';
 import { andarComAsSetas } from './andarComAsSetas';
 import '../estantes.css';
 
-/** a largura da caixa (a mesma de estantes.css; a maior, no celular e na janela grande) e o vão entre elas */
-const CAIXA = 26, CAIXA_MAIOR = 30, VAO = 2;
-/** o que pode faltar na linha sem perder uma caixa: elas encolhem uma fração de pixel cada */
-const FOLGA = 2;
-/** sem como medir (nos testes) */
-const POR_LINHA = 10;
+/** cada prateleira é a junção de três, lado a lado */
+const PARTES = [0, 1, 2];
+/** quantas caixas cabem em cada parte (o dono, 28/12/2026). O cadastro diz a fileira, e não a parte: elas enchem da esquerda para
+    a direita */
+const POR_PARTE = 6;
+/** as caixas de uma parte; a última fica também com as que passam das 18, para nenhuma sumir */
+const daParte = (marcas: readonly af.MarcaDaCaixa[], k: number) => marcas.slice(k * POR_PARTE, k === PARTES.length - 1 ? undefined : (k + 1) * POR_PARTE);
 
-/** `quais`: só estas prateleiras (a da fileira aberta, ao lado da lista); sem ele, todas (no celular, a escolhida). Na busca,
-    só as linhas de estantes que têm caixa acesa: assim ela aparece sem rolar. */
+/** `quais`: só estas prateleiras (a da fileira aberta, em cima da lista); sem ele, todas (no celular, a escolhida), uma embaixo
+    da outra. Na busca, só as que têm caixa acesa: assim ela aparece sem rolar. */
 export function Estantes({ vm, quais }: { vm: ArquivoNovo; quais?: readonly number[] }) {
-  const mostradas = quais ?? (vm.estreita ? [vm.prateleira] : vm.mapa.prateleiras);
-  const porTabela = quais || vm.estreita ? mostradas.length : vm.media ? 2 : 3;
-  const grupos: number[][] = [];
-  for (let i = 0; i < mostradas.length; i += porTabela) grupos.push(mostradas.slice(i, i + porTabela));
   const { acesas, mapa } = vm;
-  const aparece = (g: readonly number[]) => !acesas || g.some(p => mapa.linhas.some(l => acesas.locais.has(l[mapa.prateleiras.indexOf(p)]?.local)));
-  return <>{grupos.map((g, i) => aparece(g) && <Tabela key={i} vm={vm} prateleiras={g} porTabela={porTabela} sozinha={!!quais} />)}</>;
-}
-
-/** Quantas caixas cabem na tábua, pela largura dela agora (todas as da tabela têm a mesma). */
-function usePorLinha(caixa: number) {
-  const tabela = useRef<HTMLTableElement>(null);
-  const [porLinha, setPorLinha] = useState(POR_LINHA);
-  useLayoutEffect(() => {
-    const el = tabela.current;
-    if (!el || typeof ResizeObserver !== 'function') return;
-    const medir = () => {
-      const tabua = el.querySelector<HTMLElement>('.afn-tabua');
-      if (!tabua?.offsetWidth) return;
-      const { paddingLeft, paddingRight } = getComputedStyle(tabua);
-      const largura = tabua.offsetWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
-      setPorLinha(Math.floor((largura + VAO + FOLGA) / (caixa + VAO)));
-    };
-    medir();
-    const obs = new ResizeObserver(medir);
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [caixa]);
-  return { tabela, porLinha };
+  const mostradas = quais ?? (vm.estreita ? [vm.prateleira] : mapa.prateleiras);
+  const aparece = (coluna: number) => coluna >= 0 && (!acesas || mapa.linhas.some(l => acesas.locais.has(l[coluna].local)));
+  return <>{mostradas.map(p => mapa.prateleiras.indexOf(p)).filter(aparece).map(j => <Estante key={j} vm={vm} coluna={j} sozinha={!!quais} />)}</>;
 }
 
 /** Quem abriu a fileira pela sala continua nas setas: a tábua sumiu com ela, e o foco vai para a mesma, aqui ao lado. Antes do
@@ -60,40 +36,35 @@ function useFocoNaAberta(tabela: RefObject<HTMLTableElement | null>, sozinha: bo
   }, [tabela]);
 }
 
-/** As estantes lado a lado numa tabela só: é ela que alinha as tábuas da mesma fileira. `porTabela`: quantas cabem na linha.
-    `sozinha`: fora da sala, ela mesma ouve as setas (na sala quem ouve é a página, para passar de uma tabela à outra). */
-function Tabela({ vm, prateleiras, porTabela, sozinha }: { vm: ArquivoNovo; prateleiras: readonly number[]; porTabela: number; sozinha: boolean }) {
+/** Uma prateleira. `sozinha`: fora da sala, ela mesma ouve as setas (na sala quem ouve é a página, para passar de uma à outra). */
+function Estante({ vm, coluna, sozinha }: { vm: ArquivoNovo; coluna: number; sozinha: boolean }) {
   const { mapa } = vm;
-  const grande = useTelaGrande();
-  const { tabela, porLinha } = usePorLinha(vm.estreita || grande ? CAIXA_MAIOR : CAIXA);
+  const tabela = useRef<HTMLTableElement>(null);
   useFocoNaAberta(tabela, sozinha);
-  const sobra = porTabela - prateleiras.length;
-  const colunas = prateleiras.map(p => mapa.prateleiras.indexOf(p)).filter(j => j >= 0);
+  const { prateleira, anoDaPlaca } = mapa.resumoDasPrateleiras[coluna];
+  // a parte mais cheia, para a largura mínima
+  const porParte = Math.max(POR_PARTE, ...mapa.linhas.map(l => daParte(l[coluna].marcas, PARTES.length - 1).length));
   return (
-    <table ref={tabela} data-por-tabela={porTabela} className={'afn-estantes' + (vm.acesas ? ' buscando' : '')} onKeyDown={sozinha ? andarComAsSetas : undefined}>
-      <thead>
-        <tr>
-          <th scope="col" className="afn-num">Fileira</th>
-          {colunas.map(j => {
-            const { prateleira, anoDaPlaca } = mapa.resumoDasPrateleiras[j];
-            return (
-              <th key={prateleira} scope="col">
-                <span className="afn-placa"><span>Prateleira {prateleira}</span>{anoDaPlaca != null && <> <span className="fraco">{anoDaPlaca}</span></>}</span>
-              </th>
-            );
-          })}
-          {sobra > 0 && <td colSpan={sobra} />}
-        </tr>
-      </thead>
-      <tbody>
-        {mapa.linhas.map((celulas, i) => (
-          <tr key={mapa.fileiras[i]}>
-            <th scope="row" className={'afn-num' + (colunas.some(j => ehAAberta(vm, celulas[j])) ? ' aberta' : '')}>{mapa.fileiras[i]}</th>
-            {colunas.map(j => <td key={celulas[j].local}><Tabua vm={vm} c={celulas[j]} celula={i + '-' + j} porLinha={porLinha} /></td>)}
+    <div className="afn-estante">
+      <table ref={tabela} data-por-tabela={1} style={{ '--por-parte': porParte } as CSSProperties} className={'afn-estantes' + (vm.acesas ? ' buscando' : '')} onKeyDown={sozinha ? andarComAsSetas : undefined}>
+        <thead>
+          <tr>
+            <th scope="col" className="afn-num">Fileira</th>
+            <th scope="col">
+              <span className="afn-placa"><span>Prateleira {prateleira}</span>{anoDaPlaca != null && <> <span className="fraco">{anoDaPlaca}</span></>}</span>
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {mapa.linhas.map((celulas, i) => (
+            <tr key={mapa.fileiras[i]}>
+              <th scope="row" className={'afn-num' + (ehAAberta(vm, celulas[coluna]) ? ' aberta' : '')}>{mapa.fileiras[i]}</th>
+              <td><Tabua vm={vm} c={celulas[coluna]} celula={i + '-' + coluna} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -108,8 +79,9 @@ function emDuasLinhas(texto: string) {
   return texto.replace(/ /g, (_, i: number) => (i === quebra ? ' ' : '\u00a0'));
 }
 
-function Tabua({ vm, c, celula, porLinha }: { vm: ArquivoNovo; c: af.CelulaDoMapa; celula: string; porLinha: number }) {
-  const { visiveis, mais } = af.caixasAVista(c.marcas, porLinha, vm.acesas?.ids ?? (vm.caixaApontada ? new Set([vm.caixaApontada]) : undefined));
+function Tabua({ vm, c, celula }: { vm: ArquivoNovo; c: af.CelulaDoMapa; celula: string }) {
+  // o aviso fica junto da última caixa
+  const ultima = Math.min(PARTES.length, Math.max(1, Math.ceil(c.marcas.length / POR_PARTE))) - 1;
   const achada = !!vm.acesas?.locais.has(c.local);
   const abrir = (e: MouseEvent<HTMLButtonElement>) => {
     const caixa = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-caixa]')?.dataset.caixa : undefined;
@@ -121,16 +93,19 @@ function Tabua({ vm, c, celula, porLinha }: { vm: ArquivoNovo; c: af.CelulaDoMap
   return (
     <button type="button" className={'afn-tabua' + (achada ? ' achada' : '')} data-celula={celula} data-ultima={mesmoLugar(vm.ultimoLugar, c.lugar) || undefined}
       aria-label={c.nome + (achada ? ', está aqui' : '')} aria-current={ehAAberta(vm, c) || undefined} title={c.titulo || undefined} onClick={abrir}>
-      <span className="afn-caixas">
-        {visiveis.map(m => <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id), m.id === vm.caixaApontada)} data-caixa={m.id} title={m.nome}>{m.codigo}</span>)}
-        {mais > 0 && <span className="afn-e-mais" title={c.marcas.filter(m => !visiveis.includes(m)).map(m => m.codigo).join(', ')}>+{mais}</span>}
-      </span>
-      {(c.outrosAnos || c.retiradoCurto) && (
-        <span className="afn-excecao">
-          {c.outrosAnos && <span>{emDuasLinhas(c.outrosAnos)}</span>}
-          {c.retiradoCurto && <span className="afn-retirado">{emDuasLinhas(c.retiradoCurto)}</span>}
+      {PARTES.map(k => (
+        <span key={k} className="afn-parte">
+          <span className="afn-caixas" style={{ '--quantas': Math.min(POR_PARTE, daParte(c.marcas, k).length) } as CSSProperties}>
+            {daParte(c.marcas, k).map(m => <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id), m.id === vm.caixaApontada)} data-caixa={m.id} title={m.nome}>{m.codigo}</span>)}
+          </span>
+          {k === ultima && (c.outrosAnos || c.retiradoCurto) && (
+            <span className="afn-excecao">
+              {c.outrosAnos && <span>{emDuasLinhas(c.outrosAnos)}</span>}
+              {c.retiradoCurto && <span className="afn-retirado">{emDuasLinhas(c.retiradoCurto)}</span>}
+            </span>
+          )}
         </span>
-      )}
+      ))}
     </button>
   );
 }

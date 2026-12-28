@@ -113,7 +113,8 @@
 /* o recado do cadeado: no pé da folha branca (na tela estreita, embaixo do formulário) */
 .porta-recado { grid-area: recado; display: grid; justify-items: center; margin-top: -1px; padding: 10px 20px 0; background: #fff; text-align: center; font-size: .9375rem; line-height: 1.45; color: var(--apoio); }
 .porta-recado:last-child { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
-.porta-recado p { margin: 0; max-width: 400px; text-wrap: balance; }
+.porta-recado p { margin: 0; max-width: 440px; text-wrap: balance; }
+.porta-junto { white-space: nowrap; }
 .porta-nota svg { margin-right: 8px; vertical-align: -3px; color: var(--carmim); }
 /* o pé: o caminho de volta ao site, o mesmo link do "Já sou cliente" de lá, com a seta virada. Na tela estreita fica no branco */
 .porta-pe { grid-area: pe; display: grid; justify-items: center; margin-top: -1px; padding: 2px 20px calc(18px + env(safe-area-inset-bottom)); background: #fff; text-align: center; line-height: 1.45; }
@@ -166,7 +167,7 @@
   .porta .porta-bt.calmo { min-height: 52px; font-size: 1rem; }
   .porta-espera { min-height: 415px; }
 
-  .porta-recado, .porta-recado:last-child { justify-self: center; width: min(100% - 64px, 520px); margin: 0; padding: 0 0 14px; background: none; zoom: var(--u); }
+  .porta-recado, .porta-recado:last-child { justify-self: center; width: min(100% - 48px, 640px); margin: 0; padding: 0 0 14px; background: none; zoom: var(--u); }
   .porta-recado p { max-width: none; }
 
   .porta-pe { justify-items: start; margin: 22px 0 0; padding: 0; background: none; text-align: left; }

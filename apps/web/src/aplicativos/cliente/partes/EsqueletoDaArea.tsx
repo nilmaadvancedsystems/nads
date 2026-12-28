@@ -2,7 +2,17 @@
 // hoje (13/11/2026: "primeira impressão"): a saudação, o "Precisa de você" com as linhas (o ícone redondo, o título, o
 // texto e o botão) e, embaixo, os próximos vencimentos e o enviar documento com os quatro tipos. As linhas do Esqueleto do
 // nads, com o brilho passando.
+import { MarcaN } from '@nads/ui';
+import { useEffect, useState } from 'react';
+
 const Linha = ({ w, grande }: { w: string; grande?: boolean }) => <span className={'esqueleto-linha' + (grande ? ' grande' : '')} style={{ width: w }} />;
+
+/** Antes de saber se o link pede senha: o fundo liso e, se a resposta demorar, o N no meio. Nada da empresa aparece aqui. */
+export function ConferindoOLink() {
+  const [demorou, setDemorou] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setDemorou(true), 700); return () => clearTimeout(t); }, []);
+  return <div className="cli-app cli-raiz cli-conferindo" role="status" aria-label="Carregando">{demorou && <MarcaN />}</div>;
+}
 
 export function EsqueletoDaArea() {
   return (

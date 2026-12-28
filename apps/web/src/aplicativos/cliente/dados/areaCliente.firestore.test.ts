@@ -123,8 +123,10 @@ describe('abrir o link', () => {
   it('link bom: ouve o espelho e só mostra quando tudo chegou; nada do documento do link além do nome', () => {
     const { telas } = abrirComEspelho(criarRepoAreaClienteFirestore());
     expect(falso.ouvintes.map(o => o.caminho).sort()).toEqual([RAIZ, RAIZ + '/agenda', RAIZ + '/chamados', RAIZ + '/envios', RAIZ + '/guias', RAIZ + '/resumo/atual', RAIZ + '/resumo/pessoal', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/resumo/faturamento', RAIZ + '/resumo/marca', RAIZ + '/resumo/certificado', RAIZ + '/resumo/pendencias', RAIZ + '/resumo/comunicados', RAIZ + '/resumo/tickets', RAIZ + '/resumo/ficha', RAIZ + '/resumo/entregas', RAIZ + '/resumo/parcelamentos'].sort()); // o certificado (17/11/2026, ficha certificado-digital)
-    expect(telas).toHaveLength(1);
-    const e = telas[0];
+    // antes dos dados, só o aviso de que está abrindo (o esqueleto), sem nada da empresa
+    expect(telas).toHaveLength(2);
+    expect(telas[0]).toMatchObject({ carregado: false, abrindo: true, valido: false, resumo: null, guias: [] });
+    const e = telas[1];
     expect(e).toMatchObject({ carregado: true, valido: true, exemplos: false, secoes: { documentos: false, dp: true, pagas: false } });
     expect(e.resumo?.empresas).toEqual([{ codigo: 58, nome: 'Padaria Boa Ltda', cnpj: '12.345.678/0001-90' }]);
     expect(e.guias.map(g => g.id)).toEqual(['das-2026-09-58']);
@@ -238,7 +240,7 @@ describe('o Registro (12/11/2026)', () => {
     ] }));
     ouvinte(RAIZ + '/resumo/marca').proximo(docSnap({ logo: 'data:image/svg+xml;base64,PHN2Zz4=' }));
     ouvinte(RAIZ + '/resumo/faturamento').proximo(docSnap({ fonte: 'SIEG', atualizadoEm: 'x', empresas: [{ codigo: 58, nome: 'Padaria', meses: [{ competencia: '2026-10', nfe: 800, nfce: null, notas: 3, total: 800, variacao: null }, { competencia: 'ruim' }] }] }));
-    expect(telas).toHaveLength(0);
+    expect(telas.filter(x => x.carregado)).toHaveLength(0);
     ouvinte(RAIZ + '/documentos').proximo(colSnap({
       'dp-a': { tipo: 'dp', id: 'dp-a', nome: 'Folha de pagamento 10-2026.pdf', categoria: 'folha', competencia: '2026-10', tamanho: 1000, funcionario: '', partes: 1 },
       'dp-a~0': { base64: 'AAAA', n: 0, total: 1, de: 'dp-a' },
@@ -439,7 +441,7 @@ describe('o link que pede senha (24/12/2026: a tela de senha não pisca para que
   it('quem já entrou e abre este link vai direto ao espelho, sem a tela de senha', async () => {
     const { telas, parar } = abrir();
     await responder(conectado({ cliente: true, a: [TOKEN] }));
-    expect(telas).toEqual([]);
+    expect(telas).toEqual([expect.objectContaining({ carregado: false, abrindo: true, pedeLogin: null })]);
     expect(falso.ouvintes.some(o => o.ativo && o.caminho === RAIZ + '/resumo/atual')).toBe(true);
     parar();
   });

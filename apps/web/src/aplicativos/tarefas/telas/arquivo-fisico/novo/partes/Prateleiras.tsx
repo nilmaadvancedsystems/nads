@@ -1,17 +1,21 @@
-// A sala: o arquivo como ele é. As estantes lado a lado e, embaixo, o que não está nelas. No celular, uma estante por vez.
+// A sala: o arquivo como ele é. As prateleiras uma embaixo da outra e, no fim, o que não está nelas. No celular, uma estante por vez.
 import { useEffect, useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { andarComAsSetas } from './andarComAsSetas';
 import { Estantes } from './Estantes';
 import '../estantes.css';
 
-/** ao voltar de uma fileira, o foco cai nela (só se o foco se perdeu ou ficou guardado na barra, que só
+/** ao voltar de uma fileira, a sala mostra e foca a tábua dela (só se o foco se perdeu ou ficou guardado na barra, que só
     recebe foco pelo código: quem está digitando continua onde está) */
 function useFocoNaUltima() {
   const sala = useRef<HTMLElement>(null);
   useEffect(() => {
     const com = document.activeElement;
-    if (!com || com === document.body || com.matches('[tabindex="-1"]')) sala.current?.querySelector<HTMLButtonElement>('[data-ultima]')?.focus({ preventScroll: true });
+    if (com && com !== document.body && !com.matches('[tabindex="-1"]')) return;
+    const tabua = sala.current?.querySelector<HTMLButtonElement>('[data-ultima]');
+    tabua?.focus({ preventScroll: true });
+    // o jsdom não tem o scrollIntoView
+    tabua?.scrollIntoView?.({ block: 'center' });
   }, []);
   return sala;
 }

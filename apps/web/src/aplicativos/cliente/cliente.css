@@ -409,6 +409,8 @@ button.cli-numero:hover{border-color:var(--border);box-shadow:var(--cli-sombra-a
 .cli-app .cli-grupo-vazio{padding:10px 0 6px;font-size:13px;color:var(--ink-muted);}
 
 /* o esqueleto de carregamento no formato da página */
+.cli-app.cli-conferindo{display:grid;place-items:center;}
+.cli-conferindo > svg{width:44px;height:44px;opacity:.5;}
 .cli-app .cli-esqueleto{display:flex;flex-direction:column;gap:20px;}
 .cli-app .cli-esqueleto .esqueleto-linha{background:var(--surface-3);}
 .cli-app .cli-esqueleto .card{display:flex;flex-direction:column;gap:12px;}

@@ -269,20 +269,6 @@ function anosForaDaPlaca(anos: readonly number[], anoDaPlaca: number | null): st
   return (outros.length < anos.length ? 'também de ' : 'só de ') + anosEscritos(outros);
 }
 
-/**
- * Quais caixas desenhar quando só cabem `lugares` desenhos: não cabendo todas, o último lugar vira o '+N'. As achadas na busca
- * (`prioridade`) entram antes, depois as que têm algo retirado e depois as primeiras; saem na ordem de sempre.
- */
-export function caixasAVista(marcas: readonly MarcaDaCaixa[], lugares: number, prioridade?: ReadonlySet<string>): { visiveis: MarcaDaCaixa[]; mais: number } {
-  // NaN é a largura ainda não medida: conta como o mínimo
-  const cabem = Math.max(2, Math.floor(lugares) || 0);
-  if (marcas.length <= cabem) return { visiveis: [...marcas], mais: 0 };
-  const vez = (m: MarcaDaCaixa) => (prioridade?.has(m.id) ? 0 : m.estado !== 'no-lugar' ? 1 : 2);
-  // o sort não troca a ordem de quem empata
-  const entram = new Set([...marcas].sort((a, b) => vez(a) - vez(b)).slice(0, cabem - 1));
-  return { visiveis: marcas.filter(m => entram.has(m)), mais: marcas.length - entram.size };
-}
-
 /** O mapa inteiro, numa passada (as caixas que saíram do escritório não contam). Mínimo de 6 × 6. Sem `agora`, nada é `atrasada`. */
 export function mapaDoArquivo(caixas: readonly Caixa[], agora?: Date): MapaDoArquivo {
   interface Fileira { caixas: CaixaNaFileira[]; anos: Map<number, number>; codigos: Set<number> }
