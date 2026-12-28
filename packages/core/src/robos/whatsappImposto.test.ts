@@ -235,7 +235,7 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
       expect(entraNoImposto(t), t).toBe(false);
   });
   it('lê o imposto; "das" é também "de + as"', () => {
-    expect(['o DAS', 'das', 'simples nacional', 'das do mei', 'FGTS', 'a lista das empresas', 'icms e inss', 'esqueci de pagar o das'].map(impostoDito)).toEqual(['DAS', 'DAS', 'DAS', 'Guias do MEI', 'FGTS', '', '', 'DAS']);
+    expect(['o DAS', 'das', 'simples nacional', 'das do mei', 'FGTS', 'a lista das empresas', 'icms e inss', 'esqueci de pagar o das'].map(impostoDito)).toEqual(['DAS', 'DAS', 'DAS', 'Guias do MEI', 'FGTS', '', 'ICMS e INSS', 'DAS']);
     expect(['inposto de renda', 'imposto de renda', 'irpf', 'gps', 'difal', 'iss', 'dasn', 'pis e cofins', 'segunda via do das', 'no simples', 'simples', 'sou mei e esqueci de pagar'].map(impostoDito))
       .toEqual(['Imposto de Renda', 'Imposto de Renda', 'Imposto de Renda', 'INSS', 'ICMS', 'Outros impostos', 'Outros impostos', 'Outros impostos', 'DAS', 'DAS', 'DAS', 'Guias do MEI']);
     // o adjetivo "simples" e o MEI de quem vai abrir a empresa não são a guia
