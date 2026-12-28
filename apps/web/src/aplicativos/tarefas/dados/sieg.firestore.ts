@@ -170,11 +170,13 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
             const nn = d?.numeros as Record<string, unknown> | undefined;
             pedidos.set(t + '|' + k, d ? {
               id: texto(d.id), status: texto(d.status), andamento: texto(d.andamento), erro: texto(d.erro), em: texto(d.criadoEm),
+              ...(d.conferido ? { conferido: { notas: Number((d.conferido as Record<string, unknown>).notas) || 0, canceladas: Number((d.conferido as Record<string, unknown>).canceladas) || 0 } } : {}),
+              ...(d.notas === 'tomados' ? { notas: 'tomados' as const } : {}),
               ...(typeof d.pct === 'number' ? { pct: d.pct } : {}),
               ...(d.fase ? { fase: texto(d.fase) as PedidoSieg['fase'] } : {}),
               ...(d.drive ? { drive: { total: Number((d.drive as Record<string, unknown>).total) || 0, feitos: Number((d.drive as Record<string, unknown>).feitos) || 0, pronto: !!(d.drive as Record<string, unknown>).pronto, ...((d.drive as Record<string, unknown>).conferindo ? { conferindo: true } : {}), ...((d.drive as Record<string, unknown>).erro ? { erro: texto((d.drive as Record<string, unknown>).erro) } : {}) } } : {}),
               ...(nn ? { numeros: { xmls: Number(nn.xmls) || 0, novos: Number(nn.novos) || 0, jaSalvos: Number(nn.jaSalvos) || 0, doDrive: Number(nn.doDrive) || 0, doCliente: Number(nn.doCliente) || 0, deOutros: Number(nn.deOutros) || 0 } } : {}),
-              ...(z && Array.isArray(z.partes) && z.partes.length ? { zip: { nome: texto(z.nome), partes: (z.partes as unknown[]).map(texto), bytes: Number(z.bytes) || 0 } } : {}),
+              ...(z && Array.isArray(z.partes) && z.partes.length ? { zip: { nome: texto(z.nome), partes: (z.partes as unknown[]).map(texto), bytes: Number(z.bytes) || 0, ...(z.doc ? { doc: texto(z.doc) } : {}) } } : {}),
               ...(r ? { resultado: { arquivos: Number(r.arquivos) || 0, novos: Number(r.novos) || 0, jaSalvos: Number(r.jaSalvos) || 0, pasta: texto(r.pasta), zip: texto(r.zip), emitidas: Number(r.emitidas) || 0, recebidas: Number(r.recebidas) || 0 } } : {}),
             } : null);
           }
@@ -276,10 +278,10 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
       if (!q) throw new Error('Sem login.');
       await addDoc(collection(db, 'pedidosSieg'), { status: 'pendente', tipo: 'zipFaltam', codigo: soDigitos(codigo), competencia, chaves: chaves.slice(0, 2000), criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid });
     },
-    async pedirXmls(codigo, competencia) {
+    async pedirXmls(codigo, competencia, notas) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
-      return (await addDoc(collection(db, 'pedidosSieg'), { status: 'pendente', tipo: 'xmls', codigo: soDigitos(codigo), competencia, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid })).id;
+      return (await addDoc(collection(db, 'pedidosSieg'), { status: 'pendente', tipo: 'xmls', codigo: soDigitos(codigo), competencia, ...(notas === 'tomados' ? { notas } : {}), criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid })).id;
     },
     async pedirContagem(codigo, competencia) {
       const q = quem();

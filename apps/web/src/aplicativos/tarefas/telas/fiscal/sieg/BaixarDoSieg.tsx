@@ -110,10 +110,16 @@ function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
       <div className="sieg-acoes">
         {b.doZip.podeEscolher && <Segmentado valor={b.doZip.notas} onMudar={b.doZip.escolher} opcoes={b.doZip.opcoes} />}
         <Segmentado valor={b.formato} onMudar={b.escolherFormato} opcoes={b.formatos} />
-        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || !vm.roboLigado}
+        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || (!vm.roboLigado && b.jaBaixados.length < vm.mesesDoPeriodo.length)}
           title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void b.pedir(); }}>
           <Icone nome="download" />{b.rotuloDoBotao}
         </BotaoAcao>
+        {b.jaBaixados.length > 0 && !b.trabalhando && !vm.problema && (
+          <>
+            <BotaoAcao className="btn btn-outline" disabled={!vm.roboLigado} title="Traz as notas novas e as canceladas desde então" onClick={() => { void b.pedir(true); }}><Icone nome="girar" />Buscar de novo no SIEG</BotaoAcao>
+            <span className="hint">{b.jaBaixados.length === vm.mesesDoPeriodo.length ? 'Já baixado nas últimas 24 horas' : 'Já baixado nas últimas 24 horas: ' + b.jaBaixados.join(', ')}</span>
+          </>
+        )}
       </div>
       {b.linhas.length > 0 && (
         <div className="sieg-periodo-andamento" role="status" aria-live="polite">

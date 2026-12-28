@@ -26,6 +26,8 @@ const codigo = [
   // a DANFE da NF-e/NFC-e (09/11/2026: os PDFs do SIEG, robo/sieg-pdfs.js)
   'export { danfeDoXml } from ' + caminho('packages/core/src/tarefas/sieg/danfe.ts') + ';',
   'export { desenharDanfe } from ' + caminho('apps/web/src/aplicativos/tarefas/telas/fiscal/partes/danfePdf.ts') + ';',
+  // o DACTE do CT-e (28/12/2026)
+  'export { desenharDacte } from ' + caminho('apps/web/src/aplicativos/tarefas/telas/fiscal/partes/dactePdf.ts') + ';',
   // o Registro da Área do Cliente (12/11/2026, robo/area-cliente.js): os funcionários pelas guias do FGTS (o texto do PDF
   // com a posição, pelo pdf.js do próprio robô) e o que é cada documento do DP
   'export { registroDasGuias, registroComODp, categoriaDoArquivoDp, ehDoDp, donoDoArquivo, mascararCpf } from ' + caminho('packages/core/src/areaCliente/pessoal.ts') + ';',

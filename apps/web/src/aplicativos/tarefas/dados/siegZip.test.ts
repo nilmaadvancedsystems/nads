@@ -71,8 +71,16 @@ describe('o .zip do Baixar do SIEG no formato escolhido', () => {
     expect(n50).toHaveLength(50);
     expect([chave('55') + '-nfe.xml', chave('65') + '-nfe.xml', chave('57') + '-cte.xml', chave('55') + '-evento-110111-1.xml', chave('57') + '-evento-110111-1.xml',
       n50 + '-evento-e101101-1.xml', 'nfse-11222333000181-7.xml', 'PDF/' + chave('55') + ' - FORNECEDOR.pdf', 'PDF/' + chave('65') + '.pdf', 'PDF/nfse-11222333000181-7.pdf',
-      'xml-0a1b2c3d4e.xml', 'PDF/LEIA - faltam 3 PDFs.txt'].map(pastaDoArquivo)).toEqual(['NF-e/XML/', 'NFC-e/XML/', 'CT-e/XML/', 'NF-e/Eventos/', 'CT-e/Eventos/',
+      'xml-0a1b2c3d4e.xml', 'PDF/LEIA - faltam 3 PDFs.txt'].map(n => pastaDoArquivo(n))).toEqual(['NF-e/XML/', 'NFC-e/XML/', 'CT-e/XML/', 'NF-e/Eventos/', 'CT-e/Eventos/',
       'NFS-e/Eventos/', 'NFS-e/XML/', 'NF-e/DANFE/', 'NFC-e/DANFE/', 'NFS-e/DANFSe/', 'Outros/', '']);
+  });
+  it('com o documento da empresa, o serviço prestado sai separado do tomado (28/12/2026)', () => {
+    const EU = '11222333000181', OUTRO = '12345678000195';
+    const n50 = (doc: string) => '3143302' + '2' + '2' + doc + '0'.repeat(27);
+    expect(['nfse-' + EU + '-7.xml', 'PDF/nfse-' + EU + '-7.pdf', 'nfse-' + OUTRO + '-8.xml', 'PDF/nfse-' + OUTRO + '-8.pdf', n50(EU) + '-evento-e101101-1.xml', n50(OUTRO) + '-evento-e101101-1.xml', 'nfse-9.xml'].map(n => pastaDoArquivo(n, EU)))
+      .toEqual(['Serviços prestados/XML/', 'Serviços prestados/DANFSe/', 'Serviços tomados/XML/', 'Serviços tomados/DANFSe/', 'Serviços prestados/Eventos/', 'Serviços tomados/Eventos/', 'NFS-e/XML/']);
+    expect(abrir(zipNoFormato(zip([['nfse-' + EU + '-7.xml', '<x/>'], ['PDF/312612' + OUTRO + '57001' + '0'.repeat(19) + '.pdf', 'p']]), 'ambos', EU).bytes).map(x => x[0]))
+      .toEqual(['Serviços prestados/XML/nfse-' + EU + '-7.xml', 'CT-e/DACTE/312612' + OUTRO + '57001' + '0'.repeat(19) + '.pdf']);
   });
   it('sem PDF no .zip (pedido antigo): nenhum arquivo', () => {
     expect(zipNoFormato(zip([['a-nfe.xml', '<x/>']]), 'pdf').arquivos).toBe(0);
