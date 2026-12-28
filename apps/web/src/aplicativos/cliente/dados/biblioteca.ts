@@ -67,8 +67,9 @@ export function bibliotecaDoCliente(e: {
     })),
     ...e.documentosDp.map(d => ({
       chave: 'dp-' + d.id, pasta: 'dp' as const, nome: d.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
-      detalhe: ac.ROTULO_DA_CATEGORIA_DP[d.categoria] + (d.funcionario ? ' · ' + d.funcionario : '') + ' · referente a ' + mesBr(d.competencia),
-      mes: d.competencia, data: d.competencia + '-01', formato: formatoPeloNome(d.nome), novo: false, abre: d.partes > 0,
+      detalhe: ac.ROTULO_DA_CATEGORIA_DP[d.categoria] + (d.funcionario ? ' · ' + d.funcionario : '') + ' · referente a ' + mesBr(d.competencia)
+        + (d.vencimento ? ' · vence em ' + d.vencimento.slice(0, 5) : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
+      mes: d.competencia, data: isoDaData(d.vencimento ?? '') || d.competencia + '-01', formato: formatoPeloNome(d.nome), novo: false, abre: d.partes > 0,
       origem: { tipo: 'dp' as const, id: d.id },
     })),
     ...e.danfes.map(d => {
@@ -81,7 +82,7 @@ export function bibliotecaDoCliente(e: {
       };
     }),
     ...e.documentos.map(d => ({
-      chave: 'esc-' + d.id, pasta: (d.pasta === 'certidoes' ? 'certidoes' : 'escritorio') as PastaDaBiblioteca, nome: d.nome, detalhe: ROTULO_DA_AREA[d.area] + (d.descricao ? ' · ' + d.descricao : ''),
+      chave: 'esc-' + d.id, pasta: (d.pasta ?? 'escritorio') as PastaDaBiblioteca, nome: d.nome, detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : ''),
       mes: d.competencia || d.enviadoEm.slice(0, 7), data: d.enviadoEm.slice(0, 10), formato: d.formato, novo: d.novo, abre: true,
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),
@@ -161,8 +162,8 @@ export function detalheCurto(i: Pick<ItemDaBiblioteca, 'pasta' | 'nome' | 'detal
   const nome = semAcento(i.nome);
   return i.detalhe.split(' · ')
     .map(s => s.replace(/ nº \d+$/, '').trim())
-    // do DP só a categoria: o segundo pedaço é o id interno do funcionário ("f2"), não o nome
-    .filter((s, n) => s && (i.pasta !== 'dp' || n === 0)
+    // do DP só a categoria e o valor da guia: o segundo pedaço é o id interno do funcionário ("f2"), não o nome
+    .filter((s, n) => s && (i.pasta !== 'dp' || n === 0 || s.startsWith('R$'))
       && !/^(vence em|referente a|recebido pelo escritório em|série) /.test(s)
       && !nome.includes(semAcento(s))
       && (i.pasta !== 'guias' || s.startsWith('R$')))

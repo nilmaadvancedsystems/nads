@@ -543,13 +543,18 @@ async function dispararLote(db, ref, lote, deps) {
    * As guias do cliente na Área do Cliente (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)"): em todas as vias, antes de apagar os pedaços; sem
    * os buffers (as vias sem e-mail), lê de novo. Nunca derruba o envio: o que não foi fica anotado no resultado.
    */
-  async function naAreaDoCliente(itens, buffers, resultado) {
+  async function naAreaDoCliente(itens, buffers, resultado, via) {
     try {
       const bufs = buffers || [];
       if (!buffers) for (const i of itens) bufs.push(await L.bufferDoArquivo(i.ref, i, deps));
       const r = await NADS.guiasDoLoteNaArea(db, itens, bufs, log);
       if (r.gravadas) resultado.areaDoCliente = r.gravadas;
       if (r.semArea.length) resultado.semAreaDoCliente = r.semArea;
+      // o que foi por e-mail ou WhatsApp e não é guia, ou é guia sem vencimento ou valor lido (28/12/2026), vai para os Documentos da Área
+      if (via === 'email' || via === 'zap') {
+        const outros = itens.map((i, k) => ({ guia: NADS.guiaDoLote(i.vai, i.leitura), nome: i.vai.nome, buffer: bufs[k] })).filter(x => !x.guia);
+        if (outros.length) await require('./enviado-ao-cliente').publicarEnviado(db, { empresas: [{ codigo: String(itens[0].vai.codigo) }], arquivos: outros, area: 'fiscal', canal: via === 'zap' ? 'WhatsApp' : 'e-mail' }, log);
+      }
     } catch (err) { resultado.semAreaDoCliente = ['erro: ' + String(err.message || err).slice(0, 160)]; }
   }
   let enviados = 0;
@@ -565,7 +570,7 @@ async function dispararLote(db, ref, lote, deps) {
       if (via !== 'email') {
         Object.assign(resultado, await (via === 'impresso' ? impresso : econtador)(db, ref, lote, { codigo, competencia, itens, ativos, grupo, salvarNoDrive, via, deps }));
         // as guias na Área do Cliente, antes de apagar os pedaços (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)")
-        await naAreaDoCliente(itens, null, resultado);
+        await naAreaDoCliente(itens, null, resultado, via);
         for (const i of itens) await L.apagarPartes(i.ref).catch(() => {});
         enviados++;
         await ref.update({ ['resultados.' + chave]: resultado });
@@ -596,7 +601,7 @@ async function dispararLote(db, ref, lote, deps) {
       const guiasDrive = salvos.filter(x => x.id).map(x => ({ nome: x.nome, id: x.id }));
       if (guiasDrive.length) await registro.update({ guiasDrive }).catch(() => {});
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
-      await naAreaDoCliente(itens, anexos.map(a => a.buffer), resultado);
+      await naAreaDoCliente(itens, anexos.map(a => a.buffer), resultado, via);
       for (const i of itens) await L.apagarPartes(i.ref).catch(() => {});
       enviados++;
     } catch (err) {

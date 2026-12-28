@@ -24,6 +24,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'cedula-de-credito-2026-12-23', filtro: 'CEDULA' }, { id: 'cedula-de-credito-2026-12-23-acento', filtro: 'CÉDULA' },
   // (23/12/2026) a cédula atrás da certidão do cartório (imagem) e a do BNB com o "Nº" mal lido
   { id: 'cedula-do-cartorio-2026-12-23', filtro: 'CEDULA' },
+  // (28/12/2026) os que restaram, uma vez, com o --ultimo-recurso: o produtor com vários códigos (o do CPF), o CNPJ que a pasta também cita, a taxa paga por outra conta e o extrato do SISBB
+  { id: 'todos-2026-12-28', filtro: '*' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {

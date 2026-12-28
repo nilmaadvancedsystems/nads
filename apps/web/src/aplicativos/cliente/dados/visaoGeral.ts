@@ -165,7 +165,7 @@ export function atividadeRecente(e: Pick<EstadoDaArea, 'envios' | 'chamados' | '
     });
   }
   for (const a of e.agenda) for (const i of a.itens) if (i.situacao === 'feito' && i.feitoEm) lista.push({ id: 'f-' + a.mes + '-' + i.id, origem: 'feito', titulo: i.nome, texto: 'Concluído pelo escritório', em: i.feitoEm });
-  for (const d of e.documentos) lista.push({ id: 'd-' + d.id, origem: 'documento', titulo: 'Documento novo: ' + d.nome, texto: d.descricao, em: d.enviadoEm });
+  for (const d of e.documentos) if (d.pasta !== 'enviados') lista.push({ id: 'd-' + d.id, origem: 'documento', titulo: 'Documento novo: ' + d.nome, texto: d.descricao, em: d.enviadoEm });
   const ate = agora.toISOString();
   return lista.filter(a => a.em <= ate).sort((a, b) => b.em.localeCompare(a.em)).slice(0, limite);
 }

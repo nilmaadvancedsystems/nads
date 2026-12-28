@@ -134,6 +134,9 @@ export interface DocumentoDoDp {
   partes: number;
   /** mês antigo (ficha 37, 24/11/2026): o PDF não está no espelho; o site pede ao robô ao baixar (documentoAntigo.ts) */
   sobPedido?: boolean;
+  /** só na guia do FGTS dos meses recentes (28/12/2026): o valor a recolher e o vencimento 'dd/mm/aaaa' escritos no PDF */
+  valor?: number;
+  vencimento?: string;
 }
 
 const soDigitos = (s: string) => s.replace(/\D/g, '');

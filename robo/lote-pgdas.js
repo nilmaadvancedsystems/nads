@@ -120,6 +120,8 @@ async function dispararLote(db, ref, lote, deps) {
       const ctx = {
         enviar: deps.enviar, caixa: deps.caixa, assinatura: cfg.assinatura || 'Nilma Contabilidade', modelo: destino.teste ? Object.assign({}, MODELO, { config: 'envioPgdasTeste', padrao: MODELO_TESTE }) : MODELO,
         montarHtml: require('./email-html').htmlDoRelatorioPgdas, extraDoHtml: { teste: destino.teste, resumo: resumoDoItem(it) },
+        // o relatório também na Área do Cliente (28/12/2026); no teste, não
+        ...(destino.teste ? {} : { naArea: { codigos: [String(it.codigo)], area: 'fiscal' } }),
       };
       const anexos = [{ nome: String(it.nome || 'resumo.pdf'), mime: 'application/pdf', buffer, rotulo: ROTULO_DO_ANEXO }];
       const { gmailId, assunto } = await dp.mandarEmailDoDp(db, { comp: it.periodo, nome: nomeDoCliente, para: destino.para, anexos }, ctx);

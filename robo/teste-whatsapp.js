@@ -1512,6 +1512,38 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     }
   }
 
+  // ---------- o documento mandado pela equipe na Área do Cliente (28/12/2026) ----------
+  {
+    const pronto = () => new Promise(ok => setTimeout(ok, 250));
+    const pelaTela = numero => Z.atenderPedido({ origem: 'conversa', conversa: W.idDaConversa(numero), para: numero, texto: 'segue', anexo: true, criadoPorUid: 'u9', criadoPor: 'Dora' }, null,
+      { ler: async () => ({ nome: 'Contrato.pdf', mime: 'application/pdf', buffer: Buffer.from('%PDF-contrato') }), apagar: async () => {} });
+    const naArea = db => [...db._docs.entries()].filter(([k, v]) => /^areasCliente\/tk\/documentos\//.test(k) && v.tipo === 'enviado').map(([, v]) => [v.nome, v.area, v.partes]);
+    const comArea = extra => { const x = cenario({ conversas: true, liberado: true, ...extra }); for (const c of ['123', '58']) x.db._docs.set('areasClientePorEmpresa/' + c, { token: 'tk' }); return x; };
+    {
+      const { db } = comArea();
+      await Z.receber(texto(CLIENTE_FONE, 'oi'));
+      await pelaTela(CLIENTE_FONE); await pronto();
+      igual('o documento mandado pela tela aparece na Área', naArea(db), [['Contrato.pdf', 'contabil', 1]]);
+      await pelaTela(CLIENTE_FONE); await pronto();
+      igual('o mesmo de novo continua um só', naArea(db).length, 1);
+    }
+    {
+      const { db } = comArea();
+      await Z.guardarDoCelular({ key: { remoteJid: CLIENTE_FONE + '@s.whatsapp.net', fromMe: true, id: 'AR1' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { documentMessage: { fileName: 'Balanço.pdf', mimetype: 'application/pdf' } } });
+      await pronto();
+      igual('o mandado pelo celular também', naArea(db), [['Balanço.pdf', 'contabil', 1]]);
+      await Z.guardarDoCelular({ key: { remoteJid: CLIENTE_FONE + '@s.whatsapp.net', fromMe: true, id: 'AR2' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { imageMessage: { mimetype: 'image/jpeg' } } });
+      await pronto();
+      igual('foto não vai', naArea(db).length, 1);
+    }
+    {
+      const { db } = comArea({ liberado: false });
+      await Z.guardarDoCelular({ key: { remoteJid: CLIENTE_FONE + '@s.whatsapp.net', fromMe: true, id: 'AR3' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { documentMessage: { fileName: 'x.pdf', mimetype: 'application/pdf' } } });
+      await pronto();
+      igual('com a trava fechada, nada vai', naArea(db), []);
+    }
+  }
+
   // ---------- 6j0d1a. a empresa e a pessoa certas (22/12/2026, as provas da Sona) ----------
   {
     const pronto = () => new Promise(ok => setTimeout(ok, 30));

@@ -199,12 +199,23 @@ async function configDaCobranca(dep = 'contabil') {
 // sozinhos. Desde que o robô lê a caixa do contábil (gmail.readonly na autorização), as respostas ficam nela.
 const respostaDoContabilNoRobo = () => !podeLer('contabil');
 
+const ENVIADO = require('./enviado-ao-cliente');
+/** Os anexos na Área de cada empresa (uma de cada vez): naArea { codigos: [], area }. */
+function publicarNaArea(naArea, anexos) {
+  const arquivos = (anexos || []).map(a => ({ nome: a.nome, buffer: a.buffer }));
+  const em = agora();
+  (async () => { for (const codigo of naArea.codigos || []) await ENVIADO.publicarEnviado(db, { empresas: [{ codigo }], arquivos, area: naArea.area, em }, log); })()
+    .catch(err => log('Área do Cliente: o anexo do e-mail não foi publicado -', err.message));
+}
+
 async function enviar(dados, caixa = 'robo') {
   const de = await enderecoDaCaixa(caixa);
-  const cabecalhos = (dados.cabecalhos || []).slice();
+  const cabecalhos = (dados.cabecalhos || []).concat(ENVIADO.CABECALHO_DO_ROBO + ': 1');
   if (dados.respostasPara) cabecalhos.push('Reply-To: ' + dados.respostasPara);
   if (caixa === 'contabil' && respostaDoContabilNoRobo()) cabecalhos.push('Reply-To: ' + CAIXA);
   const r = await getGmail(caixa).users.messages.send({ userId: 'me', requestBody: { raw: montarMensagem(Object.assign({ de }, dados, { cabecalhos })) } });
+  // o anexo também na Área do Cliente (28/12/2026): naArea { codigos, area }, de quem manda; não segura nem derruba o envio
+  if (dados.naArea) publicarNaArea(dados.naArea, dados.anexos);
   return r.data.id;
 }
 
@@ -496,6 +507,7 @@ async function dispararPara(p, ref) {
     publicarAndamento({ ativo: false, fim: agora(), fase: 'erro', texto: 'Parou em ' + enviados + ' de ' + enderecos.length + ': ' + traduzirErro(err) }, true);
     throw new Error((enviados ? 'enviado só para ' + enviados + ' de ' + enderecos.length + ' e-mails; ' : '') + traduzirErro(err));
   }
+  if (anexo) publicarNaArea({ codigos: clientes.map(c => String(c.codigoOrigem || '').trim()).filter(Boolean), area: 'contabil' }, [anexo]);
   publicarAndamento({ ativo: false, fim: agora(), fase: 'concluida', feito: enderecos.length, texto: 'Disparo concluído: ' + clientes.length + ' clientes, ' + enderecos.length + ' e-mails' }, true);
   auditoria('disparo_gmail', '"' + assunto + '" · ' + clientes.length + ' clientes' + (anexo ? ' · ' + anexo.nome : ''), p);
   log('disparo enviado:', clientes.length, 'clientes,', enderecos.length, 'e-mails em', grupos.length, 'mensagem(ns)');
@@ -1300,6 +1312,11 @@ async function iniciar() {
     contar: () => enviosDa(caixaDaRegua()).push(Date.now()),
     registrarCobranca: (c, comp, reg) => registrarCobranca(c, comp, Object.assign({ departamento: 'contabil', caixa: enderecos[caixaDaRegua()] || CAIXA }, reg)),
   };
+  // os documentos antigos de uma empresa na Área do Cliente (28/12/2026, area-retroativo.js): uma vez, só na nuvem
+  if (process.env.ROBO_NA_NUVEM) {
+    try { require('./area-retroativo').iniciarRetroativos(db, { log, caixas: caixasQueLe, getGmail }); }
+    catch (err) { log('retroativos da Área do Cliente desligados:', err.message); }
+  }
   // o comprovante de entrega por e-mail continua saindo da caixa do robô
   const correioDoRobo = { enviar, podeEnviar: n => dentroDoLimite(n), contar: () => enviosRecentes.push(Date.now()), registrarCobranca };
   conferirCaixas().then(cx => log('caixas do Gmail:', Object.entries(cx).map(([k, v]) => k + '=' + (v.autorizada ? (v.email || v.erro || '?') : 'não autorizada')).join(', ')));

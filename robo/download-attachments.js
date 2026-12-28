@@ -549,7 +549,32 @@ function montarEnviados(mensagens, porEmail, porDominio) {
   }).filter(Boolean);
 }
 
-async function lerEnviados(gmail, porEmail, porDominio, antes) {
+/**
+ * O arquivo que a equipe mandou à mão pelo Gmail também na Área do Cliente (28/12/2026; enviado-ao-cliente.js). O que saiu
+ * pelo robô fica de fora: ele mesmo publica. Só pelo e-mail do cadastro (o domínio não basta: pode ser de outra pessoa de
+ * lá). baixar(mensagemId, anexoId) -> Buffer. op.recebidos: os que o cliente mandou (a empresa é a do remetente; area-retroativo.js);
+ * op.empresas(mensagem, assunto): as empresas possíveis, no lugar das do endereço;
+ * op.aceita(anexo): quais anexos (sem ela, só documento).
+ */
+async function enviadosNaArea(db, mensagens, porEmail, baixar, caixa, publicar, op = {}) {
+  const E = require('./enviado-ao-cliente');
+  for (const m of mensagens || []) {
+    const headers = (m && m.payload && m.payload.headers) || [];
+    if (!headers.length || cabecalho(headers, E.CABECALHO_DO_ROBO)) continue;
+    const destinos = (op.recebidos ? ['From'] : ['To', 'Cc', 'Bcc']).map(h => cabecalho(headers, h)).join(',').split(',').map(extrairEmail).filter(Boolean);
+    const empresas = (op.empresas ? op.empresas(m, cabecalho(headers, 'Subject') || '') : [].concat(...destinos.map(d => porEmail.get(d) || []))).map(c => ({ codigo: String(c.codigoOrigem || '').trim(), cnpj: String(c.documento || c.cnpj || '') }));
+    const anexos = coletarAnexos(m.payload, []).filter(a => (op.aceita ? op.aceita(a) : E.ehDocumento(a.filename)) && !(a.tamanho > E.MAIOR));
+    if (!empresas.length || !anexos.length) continue;
+    const arquivos = [];
+    for (const a of anexos) {
+      try { arquivos.push({ nome: a.filename, buffer: await baixar(m.id, a.attachmentId) }); } catch (err) { console.error('  enviados: não baixei', a.filename, '-', err.message); }
+    }
+    const ms = Number(m.internalDate);
+    await (publicar || E.publicarEnviado)(db, { empresas, arquivos, area: caixa === 'fiscal' ? 'fiscal' : 'contabil', em: new Date(ms || Date.now()).toISOString(), canal: 'Gmail' }, (...x) => console.log(...x));
+  }
+}
+
+async function lerEnviados(gmail, porEmail, porDominio, antes, aoLer) {
   const jaNaLista = new Set((antes || []).map(e => e && e.mensagemId));
   const ids = [];
   let pageToken;
@@ -570,6 +595,7 @@ async function lerEnviados(gmail, porEmail, porDominio, antes) {
     }
   }
   if (ids.length && falhas === Math.min(ids.length, MAX_ENVIADOS_POR_LEITURA)) throw new Error('nenhum e-mail enviado abriu');
+  if (aoLer) await aoLer(mensagens).catch(err => console.error('  enviados: a Área do Cliente falhou -', err.message));
   // os da lista anterior continuam (o mais novo de cada vence), do mais novo para o mais antigo
   const porId = new Map();
   (antes || []).concat(montarEnviados(mensagens, porEmail, porDominio)).forEach(e => { if (e && e.mensagemId) porId.set(e.mensagemId, e); });
@@ -1090,7 +1116,8 @@ async function main() {
   andamento({ fase: 'enviados', texto: 'Conferindo os enviados aos clientes' });
   try {
     const antes = (await db.collection('robo').doc(DOC_DA_TELA).get()).data() || {};
-    enviados = await lerEnviados(gmail, porEmail, porDominio, RELER || !Array.isArray(antes.enviados) ? [] : antes.enviados);
+    enviados = await lerEnviados(gmail, porEmail, porDominio, RELER || !Array.isArray(antes.enviados) ? [] : antes.enviados, SIMULAR ? null : novas => enviadosNaArea(db, novas, porEmail,
+      async (mensagemId, id) => Buffer.from((await comRetentativa(() => gmail.users.messages.attachments.get({ userId: 'me', messageId: mensagemId, id }))).data.data, 'base64'), CAIXA_LIDA));
     console.log(`Enviados a clientes: ${enviados.length}`);
   } catch (err) {
     console.error('Enviados não foram lidos -', err.message, '(fica a lista anterior)');
@@ -1150,6 +1177,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  enviadosNaArea, montarIndices, comRetentativa,
   competenciaDoTexto, competenciaPresumida, mesesDoPortal, faltamNoMes, detectarTipos, coletarAnexos, IMAGEM_DE_ASSINATURA, AUTOMATICO,
   conferirPeriodoDosExtratos, palavrasDaEscolha, desempatarPeloAprendido, juntarEscolha, desempatarPorDocumento, desempatarPorNome, semAssinatura, empresasIrmas, frequenciaDePalavras, decodificarEntidades, extrairEmail, extrairNome, dominioDe, DOMINIOS_PUBLICOS, montarSpam, MAX_SPAM, montarEnviados,
   // usados por envios-do-portal.js (documento que o cliente manda pelo link)

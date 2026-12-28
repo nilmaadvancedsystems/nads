@@ -188,11 +188,15 @@
 /* a chegada: a folha assenta e as formas abrem (sem esconder nada: se a animação não rodar, a tela já está inteira) */
 @media (prefers-reduced-motion: no-preference) {
   .porta-disco, .porta-petala, .porta-marca::before { animation: porta-forma .9s var(--assentar) backwards !important; }
-  .porta-cartao { animation: porta-sobe .6s var(--assentar) backwards !important; }
+  /* o recado e o pé sobem com a folha (parados, ela passava por cima deles); o texto do recado aparece logo depois */
+  .porta-cartao, .porta-recado, .porta-pe { animation: porta-sobe .6s var(--assentar) backwards !important; }
   @media (min-width: 1000px) {
-    .porta-folha, .porta-cartao { animation: porta-chega .7s var(--assentar) backwards !important; }
+    .porta-folha, .porta-cartao, .porta-recado { animation: porta-chega .7s var(--assentar) backwards !important; }
+    .porta-pe { animation: none !important; }
   }
+  .porta-nota { animation: porta-nota .7s .3s var(--assentar) backwards !important; }
 }
 @keyframes porta-sobe { from { transform: translateY(22px); } }
+@keyframes porta-nota { from { transform: translateY(14px); opacity: 0; } }
 @keyframes porta-chega { from { transform: translateX(56px); } }
 @keyframes porta-forma { from { scale: .9; opacity: 0; } }
