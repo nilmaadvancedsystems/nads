@@ -1,13 +1,19 @@
 // A Central de documentos como biblioteca (12/11/2026).
 import { describe, expect, it } from 'vitest';
 import type { areaCliente as ac } from '@nads/core';
-import { bibliotecaDoCliente, contagemDasPastas, filtrarBiblioteca, formatoPeloNome, nomeDoZip, nomesParaOZip, porMesDaBiblioteca } from './biblioteca';
+import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, formatoPeloNome, nomeDoZip, nomesParaOZip, porMesDaBiblioteca } from './biblioteca';
 
 const guia = (id: string, competencia: string, vencimento: string, temPdf = true): ac.GuiaDoCliente =>
   ({ id, tipo: 'FGTS', competencia, vencimento, valor: 917.42, situacao: 'a vencer', temPdf });
 const dp = (id: string, competencia: string, nome: string, partes = 1): ac.DocumentoDoDp =>
   ({ tipo: 'dp', id, nome, categoria: 'folha', competencia, tamanho: 100, funcionario: '', partes });
 const CHAVE = '31261011222333000181550010000018421123456789';
+
+it('a guia do FGTS na pasta do DP mostra o valor e a data do vencimento (28/12/2026)', () => {
+  const [i] = bibliotecaDoCliente({ guias: [], danfes: [], documentos: [], envios: [], documentosDp: [{ ...dp('d9', '2026-11', 'FGTS 11-2026 0126.pdf'), categoria: 'fgts', valor: 1234.5, vencimento: '18/12/2026' }] });
+  expect(i!.data).toBe('2026-12-18');
+  expect(detalheCurto(i!).replace(/\s/g, ' ')).toContain('R$ 1.234,50');
+});
 
 const itens = bibliotecaDoCliente({
   guias: [guia('g1', '2026-10', '15/11/2026'), guia('g2', '2026-10', '20/11/2026', false)],

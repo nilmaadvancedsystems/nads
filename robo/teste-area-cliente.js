@@ -347,6 +347,14 @@ if (modulo) {
   igual('nada do CPF inteiro no espelho', JSON.stringify(pessoal).includes('12345678909') || JSON.stringify(pessoal).includes('123.456.789-09'), false);
   const doc = { tipo: 'dp', id: 'dp-x', nome: 'Folha.pdf', categoria: G.categoriaDoArquivoDp('Folha de pagamento 10-2026.pdf', 'DEPARTAMENTO PESSOAL/10/FOLHA'), competencia: '2026-10', tamanho: 10, funcionario: '', partes: 1 };
   igual('o documento do DP passa na lista branca', joga(() => R.conferirListaBranca('documentoDp', doc)), '');
+  igual('o valor e o vencimento da guia do FGTS passam', joga(() => R.conferirListaBranca('documentoDp', Object.assign({}, doc, { valor: 129.68, vencimento: '19/11/2026' }))), '');
+  // o valor da guia do FGTS pelo PDF (28/12/2026)
+  const GFD = 'Identificador\n0126102769069591-2\nTag\n59528869572 10/2026 MENSAL\n Pagar este documento até\n19/11/2026\n Valor a recolher\n1.129,68\nGFD - Guia do FGTS Digital\nTotal da Guia:1.129,68\n';
+  igual('o valor e o vencimento da guia', R.valorNaGuiaDoFgts(GFD), { valor: '1.129,68', vencimento: '19/11/2026' });
+  igual('sem o Valor a recolher, o Total da Guia', R.valorNaGuiaDoFgts('Guia do FGTS Digital\nTotal da Guia:50,00\n'), { valor: '50,00' });
+  igual('zero, outro papel e vazio não valem', [GFD.replace(/1\.129,68/g, '0,00'), GFD.replace('Guia do FGTS Digital', 'DARF'), ''].map(R.valorNaGuiaDoFgts), [null, null, null]);
+  const pf = { status: 'pronto', modo: 'emitir', pdfNome: 'g.pdf' };
+  igual('sem valor: o vazio e o zero, com PDF', [{ ...pf, valor: '0,00' }, { ...pf, valor: '' }, { ...pf, valor: '10,00' }, { ...pf, valor: '', pdfNome: '' }, { ...pf, valor: '', modo: 'ensaio' }].map(R.semValorDoFgts), [true, true, false, false, false]);
   igual('a lista branca recusa a pasta do Drive no documento', joga(() => R.conferirListaBranca('documentoDp', Object.assign({}, doc, { pasta: 'G:/x' }))), 'espelho: campo pasta não pode sair em documentoDp');
   igual('o pedaço do documento passa', joga(() => R.conferirListaBranca('pedacoDp', { base64: 'AAAA', n: 0, total: 1, de: 'dp-x' })), '');
   // a folha de verdade (13/11/2026): o holerite completa o funcionário; o CPF inteiro, as rubricas e o motivo do afastamento não vão

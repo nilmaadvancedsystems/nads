@@ -235,6 +235,26 @@ function iniciarAreaDoCliente(db, log) {
     historicoLido.delete(token);
   }
 
+  // a guia do FGTS que o portal mostrou com o valor zerado (28/12/2026): o valor sai do PDF, lido uma vez por guia
+  const valoresDoFgts = new Map();
+  const valorDoPdfDoFgts = async bytes => R.valorNaGuiaDoFgts(((await require('./arquivador-novo').montarEntrada('guia.pdf', 'guia.pdf', bytes)).texto || []).join('\n'));
+  async function valoresDoFgtsPeloPdf(codigos) {
+    const doLink = new Set(codigos.map(String));
+    for (const p of [...pedidosFgts.values()]) {
+      if (!doLink.has(String(p.codigo)) || !R.semValorDoFgts(p)) continue;
+      const chave = p.id + '|' + p.pdfNome + '|' + (p.fimEm || '');
+      if (!valoresDoFgts.has(chave)) {
+        try {
+          const arq = await db.collection('pedidosFgts').doc(p.id).collection('arquivo').doc('pdf').get();
+          const b64 = arq.exists ? arq.get('base64') : '';
+          valoresDoFgts.set(chave, b64 ? await valorDoPdfDoFgts(Buffer.from(b64, 'base64')) : null);
+        } catch (e) { log('Área do Cliente: não li o valor da guia do FGTS', p.id, '-', e.message); continue; }
+      }
+      const lido = valoresDoFgts.get(chave);
+      if (lido) pedidosFgts.set(p.id, Object.assign({}, p, { valor: lido.valor, vencimento: p.vencimento || lido.vencimento || '' }));
+    }
+  }
+
   // ---------- 1. o espelho de um link ----------
   async function espelharGuia(token, g) {
     const ref = espelhoDe(token).collection('guias').doc(g.id);
@@ -692,6 +712,12 @@ function iniciarAreaDoCliente(db, log) {
         try { await guiasDoPdf(chave, fs.readFileSync(d.arquivo)); } catch (e) { guiasLidas.set(chave, []); }
       }
       guias.push(...guiasLidas.get(chave));
+      // o valor e o vencimento da guia, na linha da Central (28/12/2026)
+      if (!valoresDoFgts.has(chave)) {
+        try { valoresDoFgts.set(chave, await valorDoPdfDoFgts(fs.readFileSync(d.arquivo))); } catch (e) { continue; }   // ainda não sincronizou
+      }
+      const lido = valoresDoFgts.get(chave);
+      if (lido) d.daGuia = { valor: R.valorEmReais(lido.valor), ...(lido.vencimento ? { vencimento: lido.vencimento } : {}) };
     }
     // (13/11/2026) a folha de verdade: os holerites (a folha e os recibos de salário) e a previsão de férias do DP
     // completam o que as guias dão; sem eles, fica a estimativa pelas guias
@@ -732,7 +758,7 @@ function iniciarAreaDoCliente(db, log) {
         continue;
       }
       const doc = { tipo: 'dp', id: d.id, nome: d.nome, categoria: d.categoria, competencia: d.competencia, tamanho: d.tamanho,
-        funcionario: P.donoDoArquivo(d.nome, reg.funcionarios), partes: d.tamanho > MAIOR_ARQUIVO_DP ? 0 : pedacosDe(d.tamanho) };
+        funcionario: P.donoDoArquivo(d.nome, reg.funcionarios), partes: d.tamanho > MAIOR_ARQUIVO_DP ? 0 : pedacosDe(d.tamanho), ...(d.daGuia || {}) };
       const ref = espelhoDe(token).collection('documentos').doc(d.id);
       const chave = token + '/documentos/' + d.id;
       if (await hashAtual(ref, chave) === R.hashDoEspelho(doc)) { vivos.add(d.id); continue; }
@@ -792,6 +818,7 @@ function iniciarAreaDoCliente(db, log) {
     let gravados = 0;
     if (await gravar(token, 'resumo/atual', R.resumoDoCliente(empresas, ESCRITORIO, agora), 'resumo')) gravados++;
 
+    await valoresDoFgtsPeloPdf(link.codigos);
     const guias = R.guiasDoFgtsDoLink([...pedidosFgts.values()], link.codigos, hoje, MESES_DE_GUIAS);
     for (const g of guias) {
       if (await espelharGuia(token, g)) gravados++;

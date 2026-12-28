@@ -704,6 +704,12 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
       painel.erro('fgts', 'A guia do FGTS de ' + quemNoPainel(p) + ' não veio em PDF', 'o arquivo baixado não é um PDF', { pedido: ref.id });
       return;
     }
+    // o portal pode dar o valor vazio ou 0,00, como na guia já emitida (28/12/2026): o valor é o do PDF
+    const RA = require('./area-cliente-regras');
+    if (RA.semValorDoFgts({ status: 'pronto', modo: 'emitir', pdfNome: 'x', valor: res.valor })) {
+      const lido = await require('./arquivador-novo').montarEntrada('guia.pdf', 'guia.pdf', pdf).then(e => RA.valorNaGuiaDoFgts((e.texto || []).join('\n'))).catch(() => null);
+      if (lido) { res.valor = lido.valor; if (!res.vencimento && lido.vencimento) res.vencimento = lido.vencimento; }
+    }
     const final = arquivarGuia(baixado, p, res.numero || 'sem-numero');
     if (semClaude && EXECUTOR.tirarOriginal) EXECUTOR.tirarOriginal(baixado, final);   // o que ficou na Claudio Secretario
     await it.passo('arquivada em ' + path.relative(DRIVE, final));

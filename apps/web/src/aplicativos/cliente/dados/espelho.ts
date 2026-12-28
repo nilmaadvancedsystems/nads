@@ -316,6 +316,8 @@ export function lerDocumentoDp(id: string, x: unknown): ac.DocumentoDoDp | null 
     partes: typeof d.partes === 'number' && d.partes >= 0 ? Math.floor(d.partes) : 0,
     // o mês antigo, sob pedido (ficha 37, 24/11/2026)
     ...(d.sobPedido === true ? { sobPedido: true } : {}),
+    ...(typeof d.valor === 'number' && d.valor > 0 ? { valor: d.valor } : {}),
+    ...(/^\d{2}\/\d{2}\/\d{4}$/.test(texto(d.vencimento)) ? { vencimento: texto(d.vencimento) } : {}),
   };
 }
 

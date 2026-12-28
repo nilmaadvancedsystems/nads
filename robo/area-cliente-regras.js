@@ -46,6 +46,23 @@ function guiaPrecisaLiberar(p) {
   return p.status === 'pronto' && p.modo === 'emitir' && !!String(p.aviso ?? '').trim();
 }
 
+/**
+ * O valor e o vencimento escritos na guia do FGTS (28/12/2026, o dono: "nao ta lendo o valor do fgts"). O valor do pedido
+ * vem da tela do portal e pode ficar vazio ou 0,00; o "Valor a recolher" do PDF é o certo.
+ * texto: o do PDF. Devolve { valor: '129,68', vencimento?: 'dd/mm/aaaa' } ou null (não é a guia, ou sem valor).
+ */
+function valorNaGuiaDoFgts(texto) {
+  const u = require('./arquivador-regras').norm(String(texto || ''));
+  if (!/GUIA DO FGTS DIGITAL/.test(u)) return null;
+  const v = /VALOR A RECOLHER\s+(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})(?!\d)/.exec(u) || /TOTAL DA GUIA:\s*(\d{1,3}(?:\.\d{3})*,\d{2})(?!\d)/.exec(u);
+  if (!v || !(valorEmReais(v[1]) > 0)) return null;
+  const d = /PAGAR (?:ESTE DOCUMENTO )?ATE\s+(\d{2}\/\d{2}\/\d{4})/.exec(u);
+  return { valor: v[1], ...(d ? { vencimento: d[1] } : {}) };
+}
+
+/** O pedido pronto do FGTS sem o valor (vazio ou zero), com o PDF para ler. */
+const semValorDoFgts = p => !!p && p.status === 'pronto' && p.modo === 'emitir' && !!String(p.pdfNome ?? '').trim() && !(valorEmReais(p.valor) > 0);
+
 /** A guia do FGTS que o cliente vê (lista branca). Ensaio nunca sai; com aviso, só liberada. */
 function guiaDoFgts(pedido, hoje, liberada = false) {
   if (pedido.status !== 'pronto' || pedido.modo !== 'emitir') return null;
@@ -735,7 +752,7 @@ const CAMPOS_DO_ESPELHO = {
     'cargo', 'admissao', 'salarioBase', 'liquido', 'feriasVencidas', 'afastadoDe', 'afastadoAte', 'periodosDeFerias', 'fonte'],
   periodoFerias: ['inicio', 'fim', 'direito', 'gozados', 'aGozar', 'concederAte'],
   // sobPedido: o mês antigo, o PDF vem quando o cliente pede; erro: o pedido não deu (ficha 37, 24/11/2026)
-  documentoDp: ['tipo', 'id', 'nome', 'categoria', 'competencia', 'tamanho', 'funcionario', 'partes', 'sobPedido', 'erro', 'atualizadoEm'],
+  documentoDp: ['tipo', 'id', 'nome', 'categoria', 'competencia', 'tamanho', 'funcionario', 'partes', 'sobPedido', 'valor', 'vencimento', 'erro', 'atualizadoEm'],
   pedacoDp: ['base64', 'n', 'total', 'de'],
   // o acervo do escritório (plano do Acessórias, 17/11/2026, ficha documentos-do-escritorio; frase do dono: "Pasta fixa")
   documentoEscritorio: ['tipo', 'id', 'nome', 'area', 'enviadoEm', 'tamanho', 'partes'],
@@ -833,7 +850,7 @@ module.exports = {
   tokenValido, LIMITE_CHAMADOS_POR_DIA, LIMITE_ENVIOS_POR_DIA, PEDACO_PDF, REGIMES, OBRIGACOES_DP,
   instante, competenciaDe, mesesDepois, competenciasDaAgenda, slug,
   lerListaDoCore, lerDpDoCore, regimeQueVale,
-  resumoDoCliente, guiasDoFgtsDoLink, assinaturaDoPdf, pedacosDoPdf, agendaDoLink,
+  resumoDoCliente, guiasDoFgtsDoLink, valorNaGuiaDoFgts, semValorDoFgts, assinaturaDoPdf, pedacosDoPdf, agendaDoLink,
   validarPedidoDeChamado, cabeNoLimite, contarNoLimite, decidirChamado, mensagemDoCliente, chamadoNovo, situacaoDepoisDoCliente,
   chamadoInterno, mesmoConjunto, linksDoChamado,
   MIMES_ACEITOS, tipoPelosBytes, validarPedidoDeEnvio, decidirEnvio, nomeNoDrive,
