@@ -37,7 +37,7 @@ export function Guias(props: DaCasca & { onWhatsapp?: (mensagem: string) => void
     <>
       <div className="cli-titulo">
         <div>
-          <MarcaDaTela /><h1 className="page-title">Guias e obrigações</h1><AjudaDaTela />
+          <MarcaDaTela /><h1 className="page-title">Guias</h1><AjudaDaTela />
           {/* os números do mês numa linha (16/11/2026, "muita informação": no máximo dois fatos) */}
           <p className="cli-subtitulo cli-gu-resumo cli-numeros-guias">
             {vm.resumo.map((t, i) => (

@@ -92,7 +92,7 @@ export const TELAS: Tela[] = [
   // Área do Cliente: o link secreto de cada empresa (Vitor, 16/10/2026)
   { id: 'c-cliente', app: 'Área do Cliente', nome: 'Visão geral' },
   { id: 'c-cliente-documentos', app: 'Área do Cliente', nome: 'Documentos' },
-  { id: 'c-cliente-guias', app: 'Área do Cliente', nome: 'Guias e obrigações' },
+  { id: 'c-cliente-guias', app: 'Área do Cliente', nome: 'Guias' },
   { id: 'c-cliente-dp', app: 'Área do Cliente', nome: 'Departamento pessoal' },
   { id: 'c-cliente-chamados', app: 'Área do Cliente', nome: 'Solicitações' },
   // Extratudo

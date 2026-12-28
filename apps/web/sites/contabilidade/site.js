@@ -1458,7 +1458,7 @@ function maqueteViva() {
   const empresas = () => abrir('Trocar de empresa', Object.entries(EMPRESAS).map(([nome, cnpj]) => '<div class="m-doc" data-f="empresa" data-v="' + nome + '"><span class="m-tom">' + icone('predio') + '</span><span class="m-t"><b>' + nome + '</b><small>' + cnpj + '</small></span>' + (nome === nomeNoTopo().textContent ? '<span class="m-selo bom">Aberta</span>' : '') + '</div>').join(''));
 
   const buscar = () => abrir('Buscar', '<span class="m-campo m-procura">' + icone('lupa') + '<b>Guia, documento, solicitação ou funcionário</b></span>'
-    + [['guias', 'guia', 'DAS do Simples', 'Guias e obrigações'], ['docs', 'grafico', 'Balancete do mês', 'Central de documentos'], ['dp', 'gente', 'Colaborador 1', 'Departamento pessoal']]
+    + [['guias', 'guia', 'DAS do Simples', 'Guias'], ['docs', 'grafico', 'Balancete do mês', 'Documentos'], ['dp', 'gente', 'Colaborador 1', 'Departamento pessoal']]
       .map(([parte, desenho, nome, texto]) => '<div class="m-doc" data-f="ir" data-v="' + parte + '"><span class="m-tom">' + icone(desenho) + '</span><span class="m-t"><b>' + nome + '</b><small>' + texto + '</small></span></div>').join(''));
 
   const FAZER = {

@@ -927,8 +927,8 @@ export const PECAS_BASE: Peca[] = [
         <div className="cli-marca"><span className="brand-mark" aria-hidden="true"><MarcaN /></span><span className="cli-marca-nome"><b>Nilma</b><small>Contabilidade</small></span></div>
         <nav className="cli-menu">
           <button className="subnav-item active" type="button"><Icone nome="home" width={16} height={16} /><span>Visão geral</span></button>
-          <button className="subnav-item" type="button"><Icone nome="pastaAberta" width={16} height={16} /><span>Central de documentos</span><span className="subnav-count">3</span></button>
-          <button className="subnav-item" type="button"><Icone nome="recibo" width={16} height={16} /><span>Guias e obrigações</span><span className="subnav-count cli-conta-ruim">1</span></button>
+          <button className="subnav-item" type="button"><Icone nome="pastaAberta" width={16} height={16} /><span>Documentos</span><span className="subnav-count">3</span></button>
+          <button className="subnav-item" type="button"><Icone nome="recibo" width={16} height={16} /><span>Guias</span><span className="subnav-count cli-conta-ruim">1</span></button>
           <button className="subnav-item" type="button"><Icone nome="usuario" width={16} height={16} /><span>Departamento pessoal</span></button>
           <button className="subnav-item" type="button"><Icone nome="mensagem" width={16} height={16} /><span>Solicitações e chamados</span></button>
           <p className="subnav-title">Administrativo</p>

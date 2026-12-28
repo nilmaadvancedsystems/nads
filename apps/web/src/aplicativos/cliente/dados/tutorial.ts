@@ -56,12 +56,12 @@ const PASSOS: Base[] = [
   { id: 'abas', boasVindas: true, capitulo: 'Menu', so: 'celular', aba: 'inicio', alvo: '.cli-abas-baixo', titulo: 'As abas', icone: 'menu',
     texto: 'Embaixo ficam as telas que você mais usa; o resto fica no Mais. O número avisa o que é novo ou venceu.' },
   // (17/11/2026: a tela inicial virou "Guias e documentos", sem o "Precisa de você" e sem as próximas guias)
-  { id: 'precisa', boasVindas: true, capitulo: 'Guias e documentos', aba: 'inicio', alvo: '.cli-ini-guias', titulo: 'As guias a pagar', icone: 'recibo',
+  { id: 'precisa', boasVindas: true, capitulo: 'Início', aba: 'inicio', alvo: '.cli-ini-guias', titulo: 'As guias a pagar', icone: 'recibo',
     texto: 'O total e cada guia; a que venceu vem primeiro.',
     marcas: [{ alvo: '.cli-ini-guia-abre', texto: 'Toque na guia para ver sem baixar' }, { alvo: '.cli-ini-pedir-nova', texto: 'Venceu? Peça uma guia nova' }, { alvo: '.cli-ini-ja-paguei', texto: 'Já pagou? Ela sai da lista' }] },
-  { id: 'proximos', capitulo: 'Guias e documentos', aba: 'inicio', alvo: '.cli-ini-docs', titulo: 'Os documentos', icone: 'pastaAberta',
+  { id: 'proximos', capitulo: 'Início', aba: 'inicio', alvo: '.cli-ini-docs', titulo: 'Os documentos', icone: 'pastaAberta',
     texto: 'O que o escritório enviou por último. Todos ficam no Ver todos.' },
-  { id: 'enviar', capitulo: 'Guias e documentos', aba: 'inicio', alvo: '.cli-ini-enviar', titulo: 'Envie documentos', icone: 'upload',
+  { id: 'enviar', capitulo: 'Início', aba: 'inicio', alvo: '.cli-ini-enviar', titulo: 'Envie documentos', icone: 'upload',
     texto: 'Extrato, nota ou comprovante: o arquivo vai direto para o escritório.' },
   { id: 'direito', capitulo: 'Atalhos', so: 'pc', aba: 'inicio', alvo: '.cli-ini-guia || .cli-ini-doc || .cli-ini-docs', titulo: 'O botão direito', icone: 'mao',
     texto: 'Clique com o botão direito numa guia, num documento ou num funcionário: aparece o que dá para fazer com ele.' },
@@ -185,7 +185,7 @@ export function todosOsPassos(modo: ModoDoTutorial, abas: readonly string[]): Pa
 
 /** O ícone de cada capítulo (o roteiro do começo e o resumo do fim). */
 export const ICONE_DO_CAPITULO: Record<string, NomeIcone> = {
-  Menu: 'menu', 'Guias e documentos': 'home', Guias: 'recibo', Documentos: 'pastaAberta', Solicitações: 'mensagem', RH: 'equipe', Administrativo: 'predio', Atalhos: 'search',
+  Menu: 'menu', 'Início': 'home', Guias: 'recibo', Documentos: 'pastaAberta', Solicitações: 'mensagem', RH: 'equipe', Administrativo: 'predio', Atalhos: 'search',
 };
 
 /** Os capítulos do tutorial, na ordem, sem o começo e o fim. */

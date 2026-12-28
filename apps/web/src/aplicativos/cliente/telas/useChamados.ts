@@ -45,7 +45,7 @@ export function useChamados(casca: DaCasca) {
   const [baixandoAnexo, setBaixandoAnexo] = useState('');
   async function baixarAnexo(nome: string) {
     const doc = area.documentos.find(d => d.nome === nome);
-    if (!doc) { toast('O arquivo ainda está chegando. Tente de novo em alguns minutos ou veja na Central de documentos.'); return; }
+    if (!doc) { toast('O arquivo ainda está chegando. Tente de novo em alguns minutos ou veja em Documentos.'); return; }
     setBaixandoAnexo(nome);
     try {
       const r = await repoAreaCliente.baixarDocumento(token, doc.id);

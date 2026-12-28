@@ -22,7 +22,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
   return (
     <>
       {/* o título só para o leitor de tela: na tela, as duas listas já dizem o que é */}
-      <h1 className="page-title cli-so-leitor">Guias e documentos</h1>
+      <h1 className="page-title cli-so-leitor">Início</h1>
 
       <div className="cli-vg cli-ini">
         {/* as guias a pagar: a vencida primeiro (pede uma nova) */}

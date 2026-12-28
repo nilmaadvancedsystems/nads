@@ -30,7 +30,7 @@ export function Documentos(props: DaCasca & { onWhatsapp?: (mensagem: string) =>
     <>
       <div className="cli-titulo">
         <div>
-          <MarcaDaTela /><h1 className="page-title">Central de documentos</h1><AjudaDaTela />
+          <MarcaDaTela /><h1 className="page-title">Documentos</h1><AjudaDaTela />
         </div>
         <div className="cli-acoes">
           <button type="button" className="btn btn-primary" onClick={enviar}><Icone nome="upload" width={16} height={16} />Enviar documento</button>

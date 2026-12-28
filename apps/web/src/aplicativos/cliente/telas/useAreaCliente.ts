@@ -32,10 +32,10 @@ export type IdAba = 'inicio' | 'documentos' | 'guias' | 'dp' | 'chamados' | 'fat
 /** As abas do menu; as do Administrativo (12/11/2026: o Faturamento, os Dados cadastrais e o Fale com o escritório, que
  *  eram janelas) vêm embaixo do título dele. */
 export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo?: boolean }[] = [
-  // (17/11/2026: "remove esse boa tarde e esse inicio ... uma tela de guias e documentos la") era Visão geral
-  { id: 'inicio', rotulo: 'Guias e documentos', icone: 'home' },
-  { id: 'documentos', rotulo: 'Central de documentos', icone: 'pastaAberta' },
-  { id: 'guias', rotulo: 'Guias e obrigações', icone: 'recibo' },
+  // (17/11/2026: "remove esse boa tarde e esse inicio ... uma tela de guias e documentos la") era Visão geral; (28/12/2026: "esses 3 ficaram meio q a mesma coisa") os três com nome curto e diferente
+  { id: 'inicio', rotulo: 'Início', icone: 'home' },
+  { id: 'documentos', rotulo: 'Documentos', icone: 'pastaAberta' },
+  { id: 'guias', rotulo: 'Guias', icone: 'recibo' },
   { id: 'dp', rotulo: 'RH', icone: 'equipe' }, // (16/11/2026: "muda isso para RH") era Registro
   { id: 'chamados', rotulo: 'Solicitações', icone: 'mensagem' },
   // com os impostos do ano dentro (23/11/2026: "impostos entram dentro do faturamento")
