@@ -45,22 +45,22 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
     expect(opcoes(conversa([MENU, GUIA]).fim)).toEqual(TODOS);
   });
   it.each([
-    [[ESQUECI, ['imposto', 'DAS']], ['dona'], 'fiscal', 'Esqueceu de pagar o DAS'],
-    [[ESQUECI, ['imposto', 'ICMS']], ['dona'], 'fiscal', 'Esqueceu de pagar o ICMS'],
+    [[ESQUECI, ['imposto', 'DAS']], [], 'fiscal', 'Esqueceu de pagar o DAS'],
+    [[ESQUECI, ['imposto', 'ICMS']], [], 'fiscal', 'Esqueceu de pagar o ICMS'],
     [[ESQUECI, ['imposto', 'FGTS']], ['dp'], 'dp', 'Esqueceu de pagar o FGTS'],
-    [[ESQUECI, ['imposto', 'Guias do MEI']], ['dona'], 'fiscal', 'Esqueceu de pagar as guias do MEI'],
-    [[ESQUECI, ['imposto', 'Outros impostos'], [null, 'IPTU']], ['dona'], 'fiscal', 'Esqueceu de pagar outro imposto, IPTU'],
-    [[GUIA, ['imposto', 'DAS']], ['dona'], 'fiscal', 'Quer a guia do mês do DAS'],
+    [[ESQUECI, ['imposto', 'Guias do MEI']], [], 'fiscal', 'Esqueceu de pagar as guias do MEI'],
+    [[ESQUECI, ['imposto', 'Outros impostos'], [null, 'IPTU']], [], 'fiscal', 'Esqueceu de pagar outro imposto, IPTU'],
+    [[GUIA, ['imposto', 'DAS']], [], 'fiscal', 'Quer a guia do mês do DAS'],
     [[GUIA, ['imposto', 'INSS']], ['dp'], 'dp', 'Quer a guia do mês do INSS'],
-    [[GUIA, ['imposto', 'Guias do MEI']], ['dona'], 'fiscal', 'Quer a guia do mês do MEI'],
-    [[GUIA, ['imposto', 'Outros impostos'], [null, 'ISS']], ['dona'], 'fiscal', 'Quer a guia do mês de outro imposto, ISS'],
-    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Meu imposto veio fora do comum']], ['dona'], 'fiscal', 'O DAS veio com o valor incorreto'],
-    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Meu imposto veio com o valor incorreto']], ['dona'], 'fiscal', 'O DAS veio com o valor incorreto'],
-    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Qual percentual que eu pago atualmente?']], ['dona'], 'fiscal', 'Quer saber o percentual que paga atualmente no DAS'],
-    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Quero fazer uma simulação']], ['dona'], 'fiscal', 'Quer fazer uma simulação do ICMS'],
-    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Simular valor que irei pagar']], ['dona'], 'fiscal', 'Quer fazer uma simulação do ICMS'],
+    [[GUIA, ['imposto', 'Guias do MEI']], [], 'fiscal', 'Quer a guia do mês do MEI'],
+    [[GUIA, ['imposto', 'Outros impostos'], [null, 'ISS']], [], 'fiscal', 'Quer a guia do mês de outro imposto, ISS'],
+    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Meu imposto veio fora do comum']], [], 'fiscal', 'O DAS veio com o valor incorreto'],
+    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Meu imposto veio com o valor incorreto']], [], 'fiscal', 'O DAS veio com o valor incorreto'],
+    [[DUVIDA, ['imposto', 'DAS'], ['duvida', 'Qual percentual que eu pago atualmente?']], [], 'fiscal', 'Quer saber o percentual que paga atualmente no DAS'],
+    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Quero fazer uma simulação']], [], 'fiscal', 'Quer fazer uma simulação do ICMS'],
+    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Simular valor que irei pagar']], [], 'fiscal', 'Quer fazer uma simulação do ICMS'],
     // a dúvida sem opção (as personas, 23/12/2026): ela pergunta qual é, e a resposta vai arrumada no resumo
-    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Outra dúvida'], [null, 'como funciona o difal para quem é do simples?']], ['dona'], 'fiscal', 'Tem uma dúvida sobre o ICMS, como funciona o difal para quem é do simples'],
+    [[DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Outra dúvida'], [null, 'como funciona o difal para quem é do simples?']], [], 'fiscal', 'Tem uma dúvida sobre o ICMS, como funciona o difal para quem é do simples'],
     [[DUVIDA, ['imposto', 'FGTS'], [null, 'posso parcelar o fgts atrasado?']], ['dp'], 'dp', 'Tem uma dúvida sobre o FGTS, se pode parcelar o fgts atrasado'],
     [[DUVIDA, ['imposto', 'INSS'], [null, 'quero saber até que dia eu pago']], ['dp'], 'dp', 'Tem uma dúvida sobre o INSS, até que dia paga'],
     [[DUVIDA, ['imposto', 'Imposto de Renda'], [null, 'Bom dia, como declaro o aluguel que recebo?']], ['dona'], 'fiscal', 'Tem uma dúvida sobre o Imposto de Renda, como declara o aluguel que recebe'],
@@ -82,7 +82,7 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
   it('sem o sexo no cadastro, só o nome; sem ninguém, o atendimento; fechado, avisa a volta', () => {
     const sem = EQUIPE.map(p => ({ ...p, sexo: '' }));
     for (let k = 0; k < 10; k++) {
-      expect(conversa([MENU, ESQUECI, ['imposto', 'DAS']], { sorteio: k / 10, equipe: sem }).fim.responder).toMatch(/para \*Rita\*, que/);
+      expect(conversa([MENU, ESQUECI, ['imposto', 'Imposto de Renda']], { sorteio: k / 10, equipe: sem }).fim.responder).toMatch(/ \*Rita\*/);
       expect(conversa([MENU, ESQUECI, ['imposto', 'FGTS']], { equipe: EQUIPE.filter(p => p.departamento !== 'dp'), sorteio: k / 10 }).fim).toMatchObject({ alvo: { uids: [], setor: 'dp', nome: '' } });
     }
     expect(conversa([MENU, ESQUECI, ['imposto', 'DAS']], { agora: Date.parse('2026-12-23T23:00:00Z') }).fim.depois).toMatch(/abrir/);
@@ -111,6 +111,13 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
     expect(conversa([MENU, DUVIDA, ['imposto', 'ICMS'], ['duvida', 'Meu imposto veio fora do comum']]).fim).toBeNull();
     expect(conversa([['assunto', 'Balancete, balanço e DRE'], ['imposto', 'DAS']]).fim).toBeNull();
   });
+  it('todas as guias (28/12/2026): o pedido é de todas, e vai para o Fiscal inteiro', () => {
+    for (const t of ['todas as guias pit', 'quero todas as minhas guias', 'todos os impostos do mês', 'todas guias']) {
+      expect(conversa([MENU, GUIA, [null, t]])).toMatchObject({ resumo: 'Quer todas as guias do mês', fim: { alvo: { uids: [], setor: 'fiscal' }, guardar: { semCadastro: 'passou' } } });
+      expect(conversa([MENU, [null, t]]).resumo).toBe('Quer todas as guias do mês');
+    }
+    expect(conversa([MENU, ESQUECI, [null, 'todas as guias']]).resumo).toBe('Esqueceu de pagar todas as guias');
+  });
   it('escrever vale como tocar', () => {
     expect(conversa([MENU, [null, 'esqueci de pagar o DAS']]).resumo).toBe('Esqueceu de pagar o DAS');
     expect(conversa([MENU, [null, 'queria saber qual a alíquota do simples']]).resumo).toBe('Quer saber o percentual que paga atualmente no DAS');
@@ -118,11 +125,11 @@ describe('guias e impostos: o fluxo que o Vitor montou (23/12/2026)', () => {
     expect(conversa([MENU, [null, 'quero a guia do mês']]).g.detalhe!.imposto).toEqual({ motivo: 'guia' });
     expect(conversa([MENU, DUVIDA, [null, 'meu das veio errado']]).resumo).toBe('O DAS veio com o valor incorreto');
     expect(conversa([MENU, DUVIDA, [null, 'inss'], [null, 'o funcionário paga ou sou eu?']]).fim.alvo).toMatchObject({ uids: ['dp'], setor: 'dp' });
-    expect(conversa([MENU, DUVIDA, ['imposto', 'DAS'], [null, 'posso pagar em duas vezes?']])).toMatchObject({ resumo: 'Tem uma dúvida sobre o DAS, se pode pagar em duas vezes', fim: { alvo: { uids: ['dona'] }, guardar: { disse: 'posso pagar em duas vezes?' } } });
+    expect(conversa([MENU, DUVIDA, ['imposto', 'DAS'], [null, 'posso pagar em duas vezes?']])).toMatchObject({ resumo: 'Tem uma dúvida sobre o DAS, se pode pagar em duas vezes', fim: { alvo: { uids: [], setor: 'fiscal' }, guardar: { disse: 'posso pagar em duas vezes?' } } });
     expect(conversa([MENU, ESQUECI, [null, 'a taxa do alvará']]).fim.alvo!.setor).toBeTruthy();
     expect(conversa([MENU, DUVIDA, [null, 'ok']]).fim).toBeNull();
     // sem tocar no menu
-    expect(conversa([[null, 'esqueci de pagar o icms']])).toMatchObject({ resumo: 'Esqueceu de pagar o ICMS', fim: { alvo: { uids: ['dona'] } } });
+    expect(conversa([[null, 'esqueci de pagar o icms']])).toMatchObject({ resumo: 'Esqueceu de pagar o ICMS', fim: { alvo: { uids: [], setor: 'fiscal' } } });
     expect(conversa([[null, 'esqueci de pagar meu imposto']]).fim.enquete!.tipo).toBe('imposto');
     // mudou de assunto
     expect(conversa([MENU, DUVIDA, [null, 'na verdade quero o balancete']]).fim.enquete!.tipo).toBe('finalidade');

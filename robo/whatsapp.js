@@ -66,17 +66,19 @@ const quemVe = async (uids, setor) => {
   const doAssunto = W.quemVeONadszap(equipe, aqui, setor), abrem = W.quemAbreONadszap(equipe);
   const ficam = W.trocarAusentes(equipe, doAssunto, setor, statusDaEquipe, agora).filter(u => abrem.includes(u));
   if (ficam.length) return ficam;
-  const outros = W.equipePresente(equipe.filter(x => abrem.includes(x.uid)), statusDaEquipe, agora).map(x => x.uid);
+  const chefia = W.quemMandaNaSona(equipe);
+  const outros = W.equipePresente(equipe.filter(x => chefia.includes(x.uid)), statusDaEquipe, agora).map(x => x.uid);
   return outros.length ? outros : doAssunto;
 };
 /**
- * Todos do setor, menos quem `sai` diz. Com o Nadszap fechado, só Diretor e Dono (23/12/2026, "a sona é somente para diretores,
+ * Todos do setor, menos quem `sai` diz. Com o Nadszap fechado, o Fiscal inteiro (28/12/2026); nos outros, só Diretor e Dono (23/12/2026, "a sona é somente para diretores,
  * donos"): se os do setor já foram chamados, os outros Diretores; ninguém mais é avisado, nem que a lista fique vazia.
  */
 const osDoSetor = async (setor, sai) => {
   const equipe = await equipeDoNads(), fila = W.filaDoSetor(equipe, setor).filter(u => !sai(u));
   if (nadszapParaAEquipe) { const aqui = (await quemVe(fila, setor)).filter(u => !sai(u)); return aqui.length ? aqui : fila; }
-  const veem = W.quemAbreONadszap(equipe).filter(u => !sai(u)), doSetor = veem.filter(u => fila.includes(u)), vao = doSetor.length ? doSetor : veem;
+  const chefia = W.quemMandaNaSona(equipe).filter(u => !sai(u)), doDepartamento = u => equipe.some(x => x.uid === u && x.departamento === setor);
+  const veem = W.quemAbreONadszap(equipe).filter(u => !sai(u)), doSetor = veem.filter(u => fila.includes(u) && (chefia.includes(u) || doDepartamento(u))), vao = doSetor.length ? doSetor : chefia;
   const aqui = vao.length ? (await quemVe(vao, setor)).filter(u => !sai(u) && veem.includes(u)) : [];
   return aqui.length ? aqui : vao;
 };
@@ -2064,7 +2066,7 @@ async function mudarOAtendimento(p, c) {
     if (p.pessoa) {
       const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
       if (!u) throw new Error('não achei essa pessoa na equipe');
-      if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é só dos Diretores');
+      if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é dos Diretores e do Fiscal');
       uids = [u.uid];
       // o colega do mesmo setor recebe o pedido e aceita, como quem foi chamado primeiro
       if (mudouDeSetor) dono = { uid: u.uid, nome: String(u.nome || '') };
@@ -2182,7 +2184,7 @@ async function redirecionarAConversa(p, c) {
   if (p.pessoa) {
     const u = equipe.find(x => x.uid === String(p.pessoa) && x.ativo !== false);
     if (!u) throw new Error('não achei essa pessoa na equipe');
-    if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é só dos Diretores');
+    if (!nadszapParaAEquipe && !W.quemAbreONadszap(equipe).includes(u.uid)) throw new Error(W.nomeCurto(String(u.nome || '')) + ' não abre a Sona: ela é dos Diretores e do Fiscal');
     uids = [u.uid];
   } else uids = await quemVe(W.filaDoSetor(equipe, p.setor), p.setor);
   if (!uids.length) throw new Error('ninguém na equipe para receber');

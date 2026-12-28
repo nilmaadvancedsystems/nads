@@ -1372,19 +1372,24 @@ const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
 const respondeTodos = (nome) => !!chave$2(nome) && QUEM_RESPONDE_TODOS.some((n) => chave$2(n) === chave$2(nome));
 const QUEM_USA_O_WHATSAPP = ["Gustavo.S"];
 const usaOWhatsapp = (nome, nivel) => nivelDeDiretor(nivel) || !!chave$2(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave$2(n) === chave$2(nome));
+const SETORES_NA_SONA = ["fiscal"];
+const abreASona = (p) => !!p && !!p.nome && (usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null) || SETORES_NA_SONA.some((s) => s === p.departamento));
 const NADSZAP_PARA_A_EQUIPE = false;
 function quemVeONadszap(equipe, uids, setor) {
-	const veem = equipe.filter((p) => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null));
-	if (!uids.length || !veem.length) return [...uids];
-	const ficam = uids.filter((u) => veem.some((p) => p.uid === u) || !equipe.some((p) => p.uid === u));
+	const abrem = equipe.filter((p) => p.ativo !== false && abreASona(p)), chefia = quemMandaNaSona(equipe), veem = abrem.filter((p) => chefia.includes(p.uid));
+	if (!uids.length || !abrem.length) return [...uids];
+	const deles = new Set(uids.map((u) => equipe.find((p) => p.uid === u)?.departamento)), daLista = setor || (deles.size === 1 ? [...deles][0] : void 0);
+	const fica = (p) => chefia.includes(p.uid) || uids.length === 1 || !!daLista && p.departamento === daLista;
+	const ficam = uids.filter((u) => abrem.some((p) => p.uid === u && fica(p)) || !equipe.some((p) => p.uid === u));
 	if (ficam.length) return ficam;
 	const antes = equipe.find((p) => p.uid === uids[0]);
 	const s = setor || SETORES$1.find((x) => antes?.departamento === x) || SETORES$1.find((x) => !!antes && doSetor$2(antes, x));
-	const doDepartamento = veem.filter((p) => !!s && p.departamento === s);
+	const doDepartamento = abrem.filter((p) => !!s && p.departamento === s);
 	const daRole = veem.filter((p) => !!s && doSetor$2(p, s));
-	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map((p) => p.uid);
+	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem.length ? veem : abrem).map((p) => p.uid);
 }
-const quemAbreONadszap = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null)).map((p) => p.uid);
+const quemAbreONadszap = (equipe) => equipe.filter((p) => p.ativo !== false && abreASona(p)).map((p) => p.uid);
+const quemMandaNaSona = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === "string" ? p.nivel : null)).map((p) => p.uid);
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -5687,15 +5692,18 @@ const DA_EMPRESA = /\b(abrir|abertura|constituir|fechar|encerrar|baixar|dar baix
 const DE_PAGAR = /\b(guias?|das|boletos?|pag\w+|i[mn]postos?|venc\w+|atras\w+|esquec\w+|parcel\w+)\b/;
 function impostoDito(texto) {
 	const t = limpo$5(texto), daEmpresa = DA_EMPRESA.test(t) && !DE_PAGAR.test(t);
+	if (DITO_TODAS.test(t)) return TODAS;
 	const achou = IMPOSTOS.filter((i) => i.dito.test(t) || i.rotulo === "DAS" && /\bDAS\b/.test(texto) || i.rotulo === OUTROS && conhecidos(t).length > 0).map((i) => i.rotulo).filter((x) => !daEmpresa || x !== "Guias do MEI" && (x !== "DAS" || /\bDAS\b/.test(texto)));
 	const certos = achou.includes("Guias do MEI") ? achou.filter((x) => x !== "DAS") : achou;
 	return certos.length === 1 ? certos[0] : "";
 }
+const TODAS = "Todas as guias";
+const DITO_TODAS = /\btod[ao]s?( as| os| minhas| meus)* (guias?|i[mn]postos?|boletos?)\b/;
 const ESQUECEU = /\b(esquec\w*|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
 const DUVIDA$1 = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
-const motivoDito = (t) => ESQUECEU.test(t) ? "esqueceu" : NAO_VEIO.test(t) ? "guia" : DUVIDA$1.test(t) ? "duvida" : GUIA.test(t) ? "guia" : void 0;
+const motivoDito = (t) => ESQUECEU.test(t) ? "esqueceu" : NAO_VEIO.test(t) ? "guia" : DUVIDA$1.test(t) ? "duvida" : GUIA.test(t) || DITO_TODAS.test(t) ? "guia" : void 0;
 const esqueceuDePagar = (texto) => ESQUECEU.test(limpo$5(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo$5(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
 const DE_FOLHA = /\b(folha|funcionari[oa]s?|empregad[oa]s?|colaborador(es|a|as)?|holerites?|contracheques?|ferias|rescis\w+|admiss\w+|admitir|demiss\w+|demitir|salarios?|decimo|esocial|domestic[oa]s?|pro labore|prolabore|atestados?)\b/;
@@ -5782,7 +5790,11 @@ const enquete$4 = (tipo, pergunta, opcoes) => ({
 		digita: rotulo
 	}))
 });
-const doImposto = (i) => IMPOSTOS.find((x) => x.rotulo === i.qual);
+const doImposto = (i) => i.qual === TODAS ? {
+	rotulo: TODAS,
+	o: "todas as guias",
+	destino: "fiscal"
+} : IMPOSTOS.find((x) => x.rotulo === i.qual);
 const duvidaDita = (qual, t) => qual ? DUVIDAS[qual]?.find((x) => x.rotulo !== OUTRA_DUVIDA$1 && x.dita.test(t))?.rotulo : void 0;
 function seguinte$3(d, i, responder, voz, pergunta = "ajuda", deNovo = false) {
 	const com = (etapa, imposto = i) => ({
@@ -5919,7 +5931,7 @@ function passoDoImposto(d, texto, voz, voto) {
 		if (dito && dito !== OUTROS && palavras$2(t) <= 2) return seguinte$3(d, {
 			...i,
 			qual: dito
-		}, frase$4("li", voz, { o: IMPOSTOS.find((x) => x.rotulo === dito).o }), voz);
+		}, frase$4("li", voz, { o: doImposto({ qual: dito }).o }), voz);
 		const outro = (nomes.length && curto ? nomes.join(" e ") : organizarOPedido(texto)) || texto.replace(/\s+/g, " ").trim().slice(0, 80);
 		return seguinte$3(d, {
 			...i,
@@ -5929,7 +5941,7 @@ function passoDoImposto(d, texto, voz, voto) {
 	}
 	const opcoes = opcoesDe$1(d), k = posicaoDita(texto, opcoes.length);
 	if (k !== null && ehDaqui$1(d.etapa)) return passoDoImposto(d, opcoes[k], voz, d.etapa);
-	const novoMotivo = motivoDito(t), dito = impostoDito(texto), corrige = CORRIGE$1.test(t);
+	const novoMotivo = i.motivo && DITO_TODAS.test(t) && !GUIA.test(t) && motivoDito(t) === "guia" ? void 0 : motivoDito(t), dito = impostoDito(texto), corrige = CORRIGE$1.test(t);
 	if (!dito && !novoMotivo && NAO_ESCOLHEU.test(t)) return null;
 	const trocou = !!i.motivo && !!novoMotivo && novoMotivo !== i.motivo && (d.etapa === "imposto" || corrige);
 	const motivo = trocou ? novoMotivo : i.motivo || novoMotivo, qual = dito || i.qual;
@@ -5983,6 +5995,7 @@ function passoDoImposto(d, texto, voz, voto) {
 }
 function resumoDoImposto(i) {
 	if (!i.motivo) return "";
+	if (i.qual === TODAS) return (i.motivo === "esqueceu" ? "Esqueceu de pagar todas as guias" : i.motivo === "guia" ? "Quer todas as guias do mês" : "Tem uma dúvida sobre todas as guias") + (i.dito ? ", " + i.dito : "");
 	const o = i.outro ? "outro imposto, " + i.outro : doImposto(i)?.o || "um imposto", mais = i.dito ? ", " + i.dito : "";
 	if (i.motivo === "esqueceu") return "Esqueceu de pagar " + o + mais;
 	if (i.motivo === "guia") return "Quer a guia do mês" + (i.outro ? " de outro imposto, " + i.outro : i.qual === "Guias do MEI" ? " do MEI" : i.qual === OUTROS ? " de outro imposto" : i.qual ? " do " + i.qual : "") + mais;
@@ -5992,7 +6005,7 @@ function resumoDoImposto(i) {
 const impostoEscolhido = (i) => i.qual === "Guias do MEI" || i.qual === OUTROS ? noMeioDaFrase(i.qual) : i.qual || "";
 function quemCuidaDoImposto(equipe, destino) {
 	const ativos = equipe.filter((p) => p.ativo !== false && !!p.nome);
-	const p = destino === "atendimento" ? void 0 : destino === "dona" ? ativos.find((x) => x.nivel === "dono") : ativos.find((x) => x.departamento === destino && x.nivel === "diretor") || ativos.find((x) => x.departamento === destino && x.nivel === "dono");
+	const p = destino === "atendimento" || destino === "fiscal" ? void 0 : destino === "dona" ? ativos.find((x) => x.nivel === "dono") : ativos.find((x) => x.departamento === destino && x.nivel === "diretor") || ativos.find((x) => x.departamento === destino && x.nivel === "dono");
 	const doSetor = destino === "dp" ? "dp" : "fiscal";
 	const dela = p && (p.departamento === "dp" || p.departamento === "fiscal" || p.departamento === "contabil") ? p.departamento : doSetor;
 	return p ? {
@@ -14655,6 +14668,7 @@ exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_NADA_DE_FORA = SEM_NADA_DE_FORA;
 exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
+exports.SETORES_NA_SONA = SETORES_NA_SONA;
 exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
 exports.TENTATIVAS_SEM_REPETIR = TENTATIVAS_SEM_REPETIR;
 exports.TEXTO_AUDIO_DEMAIS = TEXTO_AUDIO_DEMAIS;
@@ -14683,6 +14697,7 @@ exports.VALIDADE_DO_PROTOCOLO_LOCAL_MS = VALIDADE_DO_PROTOCOLO_LOCAL_MS;
 exports.aIaJaRespondeu = aIaJaRespondeu;
 exports.aIaResolveuTudo = aIaResolveuTudo;
 exports.aberturaCom = aberturaCom;
+exports.abreASona = abreASona;
 exports.acaoDaEmpresa = acaoDaEmpresa;
 exports.acolher = acolher;
 exports.acolherAflicao = acolherAflicao;
@@ -14951,6 +14966,7 @@ exports.quemCuidaDoImposto = quemCuidaDoImposto;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemCuidaSozinho = quemCuidaSozinho;
 exports.quemFoiCitado = quemFoiCitado;
+exports.quemMandaNaSona = quemMandaNaSona;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
 exports.quemResponde = quemResponde;
 exports.quemVeONadszap = quemVeONadszap;

@@ -94,18 +94,22 @@ const DE_PAGAR = /\b(guias?|das|boletos?|pag\w+|i[mn]postos?|venc\w+|atras\w+|es
 /** o imposto de que o texto fala ('' = nenhum, ou mais de um) */
 export function impostoDito(texto: string): string {
   const t = limpo(texto), daEmpresa = DA_EMPRESA.test(t) && !DE_PAGAR.test(t);
+  if (DITO_TODAS.test(t)) return TODAS;
   const achou = IMPOSTOS.filter(i => i.dito.test(t) || (i.rotulo === 'DAS' && /\bDAS\b/.test(texto)) || (i.rotulo === OUTROS && conhecidos(t).length > 0)).map(i => i.rotulo)
     .filter(x => !daEmpresa || (x !== 'Guias do MEI' && (x !== 'DAS' || /\bDAS\b/.test(texto))));
   // "o DAS do MEI" é a guia do MEI
   const certos = achou.includes('Guias do MEI') ? achou.filter(x => x !== 'DAS') : achou;
   return certos.length === 1 ? certos[0]! : '';
 }
+/** "todas as guias", "todos os meus impostos" (28/12/2026): o pedido é de todas, e não de um imposto da lista */
+const TODAS = 'Todas as guias';
+const DITO_TODAS = /\btod[ao]s?( as| os| minhas| meus)* (guias?|i[mn]postos?|boletos?)\b/;
 const ESQUECEU = /\b(esquec\w*|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 // "a guia não veio" é pedir a guia; "veio errado" é dúvida
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
 const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
-const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) ? 'guia' : undefined);
+const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
 /** "esqueci de pagar o DAS", sem ter tocado em nada: já entra no fluxo */
 export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
@@ -180,7 +184,7 @@ const E_CONVERSA = /\b(quero|queria|preciso|nao|sei|como|qual|quando|quanto|pode
 
 // ---------- a conversa ----------
 const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta, opcoes: opcoes.map(rotulo => ({ rotulo, digita: rotulo })) });
-const doImposto = (i: Imposto) => IMPOSTOS.find(x => x.rotulo === i.qual);
+const doImposto = (i: Pick<Imposto, 'qual'>) => (i.qual === TODAS ? { rotulo: TODAS, o: 'todas as guias', destino: 'fiscal' as const } : IMPOSTOS.find(x => x.rotulo === i.qual));
 /** a opção da dúvida que o texto já diz ("veio errado" = o valor incorreto); a "Outra dúvida" só pelo toque */
 const duvidaDita = (qual: string | undefined, t: string): string | undefined => (qual ? DUVIDAS[qual]?.find(x => x.rotulo !== OUTRA_DUVIDA && x.dita.test(t))?.rotulo : undefined);
 
@@ -267,7 +271,7 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
     }
     // "Qual seria o imposto?": um dos da lista, um conhecido pelo nome, ou o que ele escrever
     const dito = impostoDito(texto), nomes = conhecidos(t);
-    if (dito && dito !== OUTROS && palavras(t) <= 2) return seguinte(d, { ...i, qual: dito }, frase('li', voz, { o: IMPOSTOS.find(x => x.rotulo === dito)!.o }), voz);
+    if (dito && dito !== OUTROS && palavras(t) <= 2) return seguinte(d, { ...i, qual: dito }, frase('li', voz, { o: doImposto({ qual: dito })!.o }), voz);
     const outro = (nomes.length && curto ? nomes.join(' e ') : organizarOPedido(texto)) || texto.replace(/\s+/g, ' ').trim().slice(0, 80);
     // na dúvida, a resposta comprida já é a pergunta dele: não se pergunta de novo
     return seguinte(d, { ...i, outro, ...(i.motivo === 'duvida' && !curto ? { respondeu: true } : {}) }, '', voz);
@@ -275,7 +279,8 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
   // "2", "a segunda": vale como o toque na opção
   const opcoes = opcoesDe(d), k = posicaoDita(texto, opcoes.length);
   if (k !== null && ehDaqui(d.etapa)) return passoDoImposto(d, opcoes[k]!, voz, d.etapa);
-  const novoMotivo = motivoDito(t), dito = impostoDito(texto), corrige = CORRIGE.test(t);
+  // "todas as guias" diz quais, e não troca o motivo que ele já deu ("esqueci de pagar")
+  const novoMotivo = i.motivo && DITO_TODAS.test(t) && !GUIA.test(t) && motivoDito(t) === 'guia' ? undefined : motivoDito(t), dito = impostoDito(texto), corrige = CORRIGE.test(t);
   if (!dito && !novoMotivo && NAO_ESCOLHEU.test(t)) return null;
   // "errei, queria a guia": o motivo muda na enquete dos impostos, ou quando ele diz que errou
   const trocou = !!i.motivo && !!novoMotivo && novoMotivo !== i.motivo && (d.etapa === 'imposto' || corrige);
@@ -310,6 +315,7 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
 /** O pedido numa frase, para quem atende: "Esqueceu de pagar o DAS". '' = ele não chegou a dizer. */
 export function resumoDoImposto(i: Imposto): string {
   if (!i.motivo) return '';
+  if (i.qual === TODAS) return (i.motivo === 'esqueceu' ? 'Esqueceu de pagar todas as guias' : i.motivo === 'guia' ? 'Quer todas as guias do mês' : 'Tem uma dúvida sobre todas as guias') + (i.dito ? ', ' + i.dito : '');
   const o = i.outro ? 'outro imposto, ' + i.outro : doImposto(i)?.o || 'um imposto', mais = i.dito ? ', ' + i.dito : '';
   if (i.motivo === 'esqueceu') return 'Esqueceu de pagar ' + o + mais;
   if (i.motivo === 'guia') return 'Quer a guia do mês' + (i.outro ? ' de outro imposto, ' + i.outro : i.qual === 'Guias do MEI' ? ' do MEI' : i.qual === OUTROS ? ' de outro imposto' : i.qual ? ' do ' + i.qual : '') + mais;
@@ -322,12 +328,12 @@ export const impostoEscolhido = (i: Imposto): string => (i.qual === 'Guias do ME
 
 // ---------- para quem vai ----------
 /**
- * Quem recebe. Quem não tem cadastro não tem empresa, e portanto não tem responsável fiscal: é quem responde pelo setor (o Diretor ou a
- * Dona nele, os únicos que abrem a Sona). Ninguém = o setor todo, sem nome.
+ * Quem recebe. Quem não tem cadastro não tem empresa, e portanto não tem responsável fiscal: vai para o Fiscal inteiro, sem nome, e o
+ * primeiro que aceitar fica (28/12/2026, o dono; antes ia só para a Dona). O DP é do Savio, e o que é da Dona continua com ela.
  */
 export function quemCuidaDoImposto(equipe: readonly PessoaDaEquipe[], destino: Destino): { uids: string[]; setor: SetorQueResponde; nome: string; sexo: string } {
   const ativos = equipe.filter(p => p.ativo !== false && !!p.nome);
-  const p = destino === 'atendimento' ? undefined
+  const p = destino === 'atendimento' || destino === 'fiscal' ? undefined
     : destino === 'dona' ? ativos.find(x => x.nivel === 'dono')
       : ativos.find(x => x.departamento === destino && x.nivel === 'diretor') || ativos.find(x => x.departamento === destino && x.nivel === 'dono');
   const doSetor: SetorQueResponde = destino === 'dp' ? 'dp' : 'fiscal';

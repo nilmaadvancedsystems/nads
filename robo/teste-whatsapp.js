@@ -1298,16 +1298,33 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     }
     {
       const { db, sock } = monta();
+      db._docs.set('usuarios/u7', { nome: 'Bianca', departamento: 'dp', nivel: 'junior', roles: ['staff', 'dp'] });
       const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE));
       const oi = W.pedidoDaEquipe(W.conversaNova({ numero: CLIENTE_FONE, empresa: 'Padaria Boa', codigo: '123' }), 'oi', { nome: 'Vitor', email: '', uid: 'u3' });
       await Z.atenderPedido(oi, await db.collection('solicitacoesEmail').add(oi), null);
       await pausa();
       const antes = sock.mandadas.length;
-      await Z.receber(texto(CLIENTE_FONE, 'quero falar com o Heverton'));
+      await Z.receber(texto(CLIENTE_FONE, 'quero falar com a Bianca'));
       await pausa();
       const a = W.lerAtendimento(doc().atendimento);
       igual('pediu pelo nome quem não vê: vai para o setor dele, sem prometer o nome', [sock.mandadas.slice(antes).map(x => x.text), a.setor, a.responsaveis, doc().esperaDe],
-        [['Certo! Já avisei o *Fiscal*, alguém de lá te responde por aqui.'], 'fiscal', ['u2'], ['u2']]);
+        [['Certo! Já avisei o *DP*, alguém de lá te responde por aqui.'], 'dp', ['u4'], ['u4']]);
+    }
+    // 28/12/2026 (o dono): o Fiscal também atende. Com empresa, o responsável fiscal dela; sem empresa, o Fiscal inteiro
+    {
+      const { db } = monta();
+      const doc = n => db._docs.get('solicitacoesEmail/' + W.idDaConversa(n)), at = n => W.lerAtendimento(doc(n).atendimento);
+      await Z.receber(texto(CLIENTE_FONE, 'quero falar com o fiscal')); await pausa();
+      igual('com empresa: o responsável fiscal dela, e só ele', [at(CLIENTE_FONE).setor, at(CLIENTE_FONE).responsaveis, doc(CLIENTE_FONE).esperaDe], ['fiscal', ['u5'], ['u5']]);
+      const SEM = '5511977776666';
+      await Z.receber(texto(SEM, 'oi')); await pausa();
+      await Z.receber(texto(SEM, 'quero todas as guias do mês')); await pausa(); await pausa();
+      igual('sem empresa, a guia: o Fiscal inteiro, e mais ninguém', [at(SEM).setor, at(SEM).responsaveis.slice().sort(), doc(SEM).esperaDe.slice().sort(), at(SEM).pedido], ['fiscal', ['u2', 'u5'], ['u2', 'u5'], ['Quer todas as guias do mês']]);
+      let erro = '';
+      try { await Z.atenderAcao({ acao: 'aceitar', conversa: W.idDaConversa(SEM), criadoPor: 'Felipe', criadoPorUid: 'u1' }); } catch (e) { erro = e.message; }
+      verdade('quem não é do Fiscal não aceita', /outra pessoa/.test(erro) && !at(SEM).aceitoPor);
+      await Z.atenderAcao({ acao: 'aceitar', conversa: W.idDaConversa(SEM), criadoPor: 'Heverton', criadoPorUid: 'u5' }); await pausa();
+      igual('o primeiro do Fiscal que aceita fica com ele', [at(SEM).aceitoPor && at(SEM).aceitoPor.uid, at(SEM).responsaveis], ['u5', ['u5']]);
     }
     // "a sona é somente para diretores, donos" (23/12/2026): chamar o setor inteiro nunca avisa quem não é Diretor nem Dono
     {
@@ -1320,16 +1337,16 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('todos os Diretores já chamados: mais ninguém', await Z.chamarOSetorTodo(id, CLIENTE_FONE, at(), 'De novo'), null);
       let erro = '';
       try { await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', pessoa: 'u1', nota: 'é dele', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u3' }); } catch (e) { erro = e.message; }
-      verdade('transferir para quem não abre a Sona: recusa', /só dos Diretores/.test(erro) && soDiretores());
+      verdade('transferir para quem não abre a Sona: recusa', /dos Diretores e do Fiscal/.test(erro) && soDiretores());
       await Z.atenderAcao({ acao: 'transferir', setor: 'fiscal', nota: 'é nota', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u3' }); await pausa();
-      igual('todos do Fiscal: só a Nilma, que é Dona', [at().setor, at().responsaveis], ['fiscal', ['u2']]);
+      igual('todos do Fiscal: o setor inteiro (28/12/2026)', [at().setor, at().responsaveis], ['fiscal', ['u2', 'u5']]);
     }
     const ANO = new Date().getFullYear();
     for (const [caso, frase, resposta, quem] of [
       ['pelo nome', 'Queria falar com o Felipe', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u3']],
       ['pelo nome de quem vê', 'Queria falar com o Savio', 'Se perguntarem o número do seu atendimento, é *' + ANO + '-000001*.', ['u4']],
-      // 23/12/2026 (o Vitor): a enquete lista só quem abre a Sona, e a pergunta continua mesmo com um nome só
-      ['pelo assunto', 'é sobre uma nota fiscal', 'a pergunta da pessoa\n\n• Nilma\n• Sem preferência\n• Selecionei errado 😢', ['u2']],
+      // 23/12/2026 (o Vitor): a enquete lista só quem abre a Sona (desde 28/12/2026, também o Fiscal)
+      ['pelo assunto', 'é sobre uma nota fiscal', 'a pergunta da pessoa\n\n• Heverton\n• Nilma\n• Sem preferência\n• Selecionei errado 😢', ['u2', 'u5']],
       ['sem assunto', 'oi', SAUDACAO, ['u2', 'u3', 'u4', 'u6']],
     ]) {
       const { db, sock } = monta();

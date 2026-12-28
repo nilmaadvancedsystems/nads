@@ -335,7 +335,7 @@ export function useDadosDaEmpresa(rota: string) {
     email: c.cadastro.contato?.email || '',
     whatsapp: c.cadastro.contato?.whatsapp || '',
     /** abrir a conversa no WhatsApp do nads (19/12/2026); null = sem o botão (não usa o WhatsApp ou sem número no cadastro) */
-    abrirNoZap: zap.ve && zap.ligado && robos.numeroDoWhatsapp(c.cadastro.contato?.whatsapp) ? () => abrirWhatsapp(c.cadastro.contato?.whatsapp || '') : null,
+    abrirNoZap: zap.podeIniciar && zap.ligado && robos.numeroDoWhatsapp(c.cadastro.contato?.whatsapp) ? () => abrirWhatsapp(c.cadastro.contato?.whatsapp || '') : null,
     /** grava ao sair do campo; inválido não grava e devolve o aviso (null = gravou ou não mudou) */
     definirContato(campo: 'email' | 'whatsapp', valor: string): string | null {
       if (c.carregando) return null;
