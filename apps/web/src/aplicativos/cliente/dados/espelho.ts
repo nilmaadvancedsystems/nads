@@ -63,7 +63,7 @@ function daFolha(f: Solto): Partial<ac.FuncionarioDoRegistro> {
   const periodos = lista(f.periodosDeFerias).map(objeto).filter((p): p is Solto => !!p && DIA.test(texto(p.inicio)) && DIA.test(texto(p.fim)) && DIA.test(texto(p.concederAte)))
     .map(p => ({ inicio: texto(p.inicio), fim: texto(p.fim), concederAte: texto(p.concederAte), direito: numeroOuNulo(p.direito) ?? 0, gozados: numeroOuNulo(p.gozados) ?? 0, aGozar: numeroOuNulo(p.aGozar) ?? 0 }));
   if (periodos.length) x.periodosDeFerias = periodos;
-  if (f.fonte === 'folha') x.fonte = 'folha';
+  if (f.fonte === 'folha' || f.fonte === 'dp') x.fonte = f.fonte;
   return x;
 }
 

@@ -500,7 +500,7 @@ export function DepartamentoPessoal(props: DaCasca) {
           <dl className={'cli-ficha-faixa' + (f.liquido ? ' quatro' : '')}>
             {f.salarioBase
               ? <div><dt>Salário</dt><dd className="cli-ficha-dinheiro">{f.salarioBase}</dd></div>
-              : <div><dt>Remuneração{vm.competencia && f.ativo ? ' · ' + vm.competencia : ''}</dt><dd className="cli-ficha-dinheiro">{f.remuneracao}</dd></div>}
+              : f.remuneracao && <div><dt>Remuneração{vm.competencia && f.ativo ? ' · ' + vm.competencia : ''}</dt><dd className="cli-ficha-dinheiro">{f.remuneracao}</dd></div>}
             {f.liquido && <div><dt>Último líquido</dt><dd className="cli-ficha-dinheiro">{f.liquido}</dd></div>}
             <div><dt>{f.admissao ? 'Admissão' : 'No registro desde'}</dt><dd>{f.admissao || f.desde || '—'}</dd></div>
             <div><dt>CPF</dt><dd>{f.cpf || '—'}</dd></div>
@@ -641,7 +641,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                           : <Icone nome="chevronRight" width={16} height={16} className="cli-rg2-seta" />}
                       </span>
                       <span className="cli-rg2-pe">
-                        <span className="cli-rg2-dado"><small>Salário</small><b>{f.pe.salario}</b></span>
+                        <span className="cli-rg2-dado"><small>{f.pe.rotulo}</small><b>{f.pe.salario}</b></span>
                         <span className="cli-rg2-dado"><small>{f.pe.rotuloDoTempo}</small><b>{f.pe.tempo}</b></span>
                       </span>
                     </button>
@@ -669,7 +669,7 @@ export function DepartamentoPessoal(props: DaCasca) {
             ) : vm.busca ? <p className="hint cli-sol-vazio">Ninguém com esse nome. <button type="button" className="cli-link-mini" onClick={() => vm.mudarBusca('')}>Limpar a busca</button></p>
               : <p className="hint cli-sol-vazio">{vm.mostrarSaidas ? 'Nenhum funcionário inativo.' : 'Nenhum funcionário ativo.'}</p>}
           </>
-        ) : <Vazio icone="equipe" titulo="Nenhum funcionário no registro" texto="Os funcionários aparecem aqui quando o escritório emite a guia do FGTS do mês." />}
+        ) : <Vazio icone="equipe" titulo="Nenhum funcionário no registro" texto="Os funcionários aparecem aqui quando o escritório faz o registro deles." />}
       </section>}
 
       {/* as férias de cada um (13/11/2026: os avisos de férias): a vencida primeiro, com o Programar férias */}
@@ -687,7 +687,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                 </li>
               ))}
             </ul>
-          ) : <Vazio icone="calendar" titulo="Nenhum funcionário ativo" texto="As férias aparecem aqui pelo tempo de cada um no registro." />}
+          ) : <Vazio icone="calendar" titulo={vm.ativosN ? 'As férias ainda não estão aqui' : 'Nenhum funcionário ativo'} texto={vm.ativosN ? 'Os períodos aparecem quando o escritório salva a previsão de férias.' : 'As férias aparecem aqui pelo tempo de cada um no registro.'} />}
           {/* a nota numa frase (16/11/2026: "muita informação") */}
           <p className="hint cli-fe-nota">{vm.notaDasFerias}</p>
         </section>

@@ -17,6 +17,7 @@ import { FormDoPedido } from './DepartamentoPessoal';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
+import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
 import './solicitacoes.css';
 
 const SELO: Record<string, string> = { respondido: 'badge badge-ok', concluido: 'badge badge-neutral', aberto: 'badge badge-warn', 'em andamento': 'badge badge-warn' };
@@ -188,7 +189,7 @@ export function Chamados(props: DaCasca) {
               </div>
               <ol className="cli-sol-tempo">
                 <li className="cli-sol-evento voce">
-                  <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <img src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
+                  <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <LogoDaEmpresa src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
                   <div className="cli-sol-fala">
                     <p className="cli-sol-fala-topo"><b>Você</b><span className="hint">{s.abertaEm}</span></p>
                     <p className="cli-sol-texto">{s.pedido}</p>
@@ -196,7 +197,7 @@ export function Chamados(props: DaCasca) {
                 </li>
                 {s.conversa.map(m => m.deVoce ? (
                   <li key={m.chave} className="cli-sol-evento voce">
-                    <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <img src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
+                    <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <LogoDaEmpresa src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
                     <div className="cli-sol-fala">
                       <p className="cli-sol-fala-topo"><b>Você</b><span className="hint">{m.quando}</span></p>
                       <p className="cli-sol-texto">{m.texto}</p>

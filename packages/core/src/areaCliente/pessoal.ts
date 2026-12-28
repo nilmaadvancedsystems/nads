@@ -75,8 +75,8 @@ export interface FuncionarioDoRegistro {
   afastadoAte?: string;
   /** os períodos de férias ainda com dias a gozar (a previsão de férias do DP) */
   periodosDeFerias?: PeriodoDeFerias[];
-  /** 'folha' = completado pelo holerite */
-  fonte?: 'folha';
+  /** 'folha' = completado pelo holerite; 'dp' = só do cadastro do DP (o backup do Alterdata): sem salário */
+  fonte?: 'folha' | 'dp';
 }
 
 /** Um período aquisitivo de férias (a previsão de férias do DP). Datas 'aaaa-mm-dd'. */
@@ -185,6 +185,47 @@ export function registroDasGuias(todas: readonly GuiaDoFgts[]): { funcionarios: 
   })).sort((x, y) => Number(y.ativo) - Number(x.ativo) || x.nome.localeCompare(y.nome));
   const total = Math.round(funcionarios.filter(f => f.ativo).reduce((s, f) => s + f.remuneracao, 0) * 100) / 100;
   return { funcionarios, competencia, total };
+}
+
+/** Uma pessoa do cadastro do DP no Alterdata (28/12/2026; robo/dp-funcionarios.js lê do backup). Datas 'aaaa-mm-dd' ou ''. */
+export interface PessoaDoDp { cpf: string; nome: string; matricula: string; cargo: string; admissao: string; demissao: string }
+
+/** quem saiu há mais tempo que isto não vai para a Área do Cliente */
+const MESES_DE_QUEM_SAIU = 24;
+
+/**
+ * O cadastro do DP por cima das guias e dos holerites (28/12/2026: "puxa do backup do alterdata do DP os funcionarios"): entra
+ * quem ainda não estava, sem salário; quem já estava ganha o cargo e a admissão que faltam. Quem está ativo é o DP que diz (a
+ * guia do FGTS não traz o afastado, e traz quem acabou de sair). O mesmo CPF em dois registros (saiu e voltou): vale o ativo e,
+ * depois, a admissão mais nova. hoje = 'aaaa-mm-dd'.
+ */
+export function registroComODp<R extends { funcionarios: FuncionarioDoRegistro[]; competencia: string; total: number }>(reg: R, pessoas: readonly PessoaDoDp[], hoje: string): { funcionarios: FuncionarioDoRegistro[]; competencia: string; total: number } {
+  const saiu = (p: PessoaDoDp) => !!p.demissao && p.demissao <= hoje;
+  const porId = new Map<string, PessoaDoDp>();
+  for (const p of pessoas) {
+    if (soDigitos(p.cpf).length !== 11 || !nomeLimpo(p.nome) || !p.admissao || p.admissao > hoje) continue;
+    const id = idDoFuncionario(p.cpf);
+    const a = porId.get(id);
+    if (!a || (saiu(a) && !saiu(p)) || (saiu(a) === saiu(p) && p.admissao > a.admissao)) porId.set(id, p);
+  }
+  if (!porId.size) return reg;
+  const d = new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1 - MESES_DE_QUEM_SAIU, 1);
+  const corte = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const lista = reg.funcionarios.map(f => {
+    const p = porId.get(f.id);
+    if (!p) return f;
+    porId.delete(f.id);
+    // o "desde" fica o das guias: a estimativa das férias conta por ele
+    return { ...f, cargo: f.cargo || nomeLimpo(p.cargo) || undefined, admissao: f.admissao || p.admissao, ativo: !saiu(p), ultimo: saiu(p) ? p.demissao.slice(0, 7) : f.ultimo };
+  }).map(f => { const x = { ...f }; if (!x.cargo) delete x.cargo; return x; });
+  for (const [id, p] of porId) {
+    if (saiu(p) && p.demissao.slice(0, 7) < corte) continue;
+    const cargo = nomeLimpo(p.cargo);
+    lista.push({ id, nome: nomeLimpo(p.nome), cpf: mascararCpf(p.cpf), matricula: p.matricula, remuneracao: 0, desde: p.admissao.slice(0, 7), ultimo: saiu(p) ? p.demissao.slice(0, 7) : hoje.slice(0, 7),
+      ativo: !saiu(p), ...(cargo ? { cargo } : {}), admissao: p.admissao, fonte: 'dp' });
+  }
+  lista.sort((x, y) => Number(y.ativo) - Number(x.ativo) || x.nome.localeCompare(y.nome));
+  return { funcionarios: lista, competencia: reg.competencia, total: Math.round(lista.filter(f => f.ativo).reduce((s, f) => s + f.remuneracao, 0) * 100) / 100 };
 }
 
 const palavras = (s: string) => norm(s).split(' ').filter(p => p.length > 2 && !['das', 'dos', 'del'].includes(p));

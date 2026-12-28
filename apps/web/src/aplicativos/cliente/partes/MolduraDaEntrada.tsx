@@ -11,6 +11,7 @@
 import { Icone, MarcaN } from '@nads/ui';
 import { useId, useLayoutEffect, type ReactNode } from 'react';
 import { semNatal } from '../dados/aparencia';
+import { LogoDaEmpresa } from './LogoDaEmpresa';
 import '../telas/entrar.css';
 
 export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe, voltar }: {
@@ -59,7 +60,7 @@ export function EmpresasDaEntrada({ empresas, abrir }: { empresas: readonly { to
     <div className="porta-empresas">
       {empresas.map(e => (
         <button key={e.token} type="button" onClick={() => abrir(e.token)}>
-          <i>{e.logo ? <img src={e.logo} alt="" /> : <Icone nome="predio" width={20} height={20} />}</i>
+          <i>{e.logo ? <LogoDaEmpresa src={e.logo} alt="" /> : <Icone nome="predio" width={20} height={20} />}</i>
           <span><b>{e.nome}</b>{e.documento && <small>{e.documento}</small>}</span>
           <Icone nome="chevronRight" width={18} height={18} />
         </button>
