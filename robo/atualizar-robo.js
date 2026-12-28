@@ -58,7 +58,7 @@ function importa(arquivo, carregados) {
 }
 const arquivosQueImportam = (arquivos, carregados) => (arquivos || []).filter(f => importa(f, carregados));
 
-/** Pedido urgente na mensagem de algum commit. */
+/** Pedido urgente no TÍTULO de algum commit (%s): em 28/12/2026 um texto que só explicava a marca, no corpo, reiniciou o robô. */
 const temUrgente = mensagens => /\[urgente\]/i.test(String(mensagens || ''));
 
 /** Está numa das janelas ('03:00-03:15', pode virar a meia-noite)? Devolve { texto, ateMs } ou null. */
@@ -163,7 +163,7 @@ async function servidor(o, dep) {
         return 0;
       }
       const arquivos = dep.git(['diff', '--name-only', '--no-renames', de, para]).saida.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const mensagens = dep.git(['log', '--format=%B', de + '..' + para]).saida;
+      const mensagens = dep.git(['log', '--format=%s', de + '..' + para]).saida;
       const vivos = lerVivos(pastaRobo, 'arquivador', dep);
       let estado = {};
       try { estado = JSON.parse(dep.ler(arqEstado)) || {}; } catch (e) { estado = {}; }
@@ -247,7 +247,7 @@ function nuvemDecidir(o, dep) {
   if (!para) return 'reiniciar sem origin/' + RAMO + ' (como antes)';
   if (de === para) return 'nada já em ' + curto(para);
   const arquivos = dep.git(['diff', '--name-only', '--no-renames', de, para]).saida.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const mensagens = dep.git(['log', '--format=%B', de + '..' + para]).saida;
+  const mensagens = dep.git(['log', '--format=%s', de + '..' + para]).saida;
   const vivos = lerVivos(path.join(o.repo, 'robo'), 'vigia', dep);
   let estado = {};
   try { estado = JSON.parse(dep.ler(o.estado)) || {}; } catch (e) { estado = {}; }

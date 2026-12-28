@@ -180,7 +180,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
         if (a === 'rev-parse HEAD') return { ok: true, saida: refs.HEAD + '\n' };
         if (a === 'rev-parse origin/desenvolvimento') return { ok: true, saida: refs.origin + '\n' };
         if (args[0] === 'diff') return { ok: true, saida: (cfg.diff[args[3] + '..' + args[4]] || []).join('\n') + '\n' };
-        if (args[0] === 'log') return { ok: true, saida: cfg.mensagens || '' };
+        if (args[0] === 'log') return { ok: true, saida: args[1] === '--format=%s' ? String(cfg.mensagens || '').split('\n')[0] : cfg.mensagens || '' };
         if (args[0] === 'reset') { refs.HEAD = args[3]; t.eventos.push('reset ' + args[3] + (t.arquivos.has(PED) ? ' (com o sinal)' : '') + (vivos.has(4242) ? ' (robô vivo)' : '')); return { ok: true, saida: '' }; }
         return { ok: false, saida: '', erro: 'git falso: ' + a };
       },
@@ -272,6 +272,16 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
     igual('servidor: 2 h entre reinícios: espera e junta as publicações num reinício só', m.t.eventos, ['pedido', 'reset ccc (com o sinal)', 'tirou o pedido']);
     verdade('servidor: o reinício saiu depois das 2 h do anterior', m.t.agora - T >= 110 * 60000 && m.t.agora - T < 125 * 60000);
     verdade('servidor: avisa a espera uma vez', m.t.linhas.filter(l => /espero; o último reinício/.test(l)).length === 1);
+  }
+  {
+    // a marca só citada no corpo da mensagem não passa na frente (28/12/2026)
+    const m = mundo({
+      de: 'aaa', para: 'bbb', diff: { 'aaa..bbb': ['robo/sieg.js'] }, vivos: [4242], mensagens: 'Muda o intervalo\n\nO [urgente] continua passando na frente.\n',
+      arquivos: [vivoNovo(), [EST, JSON.stringify({ ultimoReinicioEm: new Date(T - 10 * 60000).toISOString() })]],
+      aoDormir: (t, vivos) => { if (t.arquivos.has(PED)) vivos.delete(4242); },
+    });
+    await roda(m);
+    verdade('servidor: [urgente] citado no corpo do commit espera o intervalo', m.t.agora - T >= 110 * 60000);
   }
   {
     let voltas = 0;
