@@ -194,6 +194,19 @@ async function rodarEFechar(s, extra) { const a = abrir(s, extra); await ate(() 
     igual('ponto vencido e queda no meio: o apagado não sobra', a.chegadas[0].ids, ['c2', 'c3', 'c4']);
     a.lista.encerrar();
   }
+  { // o mesmo com o robô já ligado
+    const s = comDocs(4); const a = abrir(s, { esperaMs: 400 }); await ate(() => a.chegadas.length); await ate(() => a.lista.gravar());
+    const l = [...s.abertas][0]; s.docs.delete('c1');
+    l.st.write({ targetChange: { targetChangeType: 'RESET', targetIds: [1] } }); setImmediate(() => l.st.destroy(Object.assign(new Error('caiu'), { code: 14 })));
+    await ate(() => a.chegadas.length > 1, 6000); s.por('c9', campo('Nove')); await ate(() => a.ult().ids.includes('c9')); await ate(() => a.lista.gravar());
+    igual('recomeço e queda com o robô ligado: o apagado não sobra', a.ult().ids, ['c2', 'c3', 'c4', 'c9']);
+    // o banco insiste em recomeçar logo depois: não vira laço de leituras
+    const n = s.ligacoes.length; for (let i = 0; i < 5; i++) { const x = [...s.abertas].pop(); if (x) x.st.write({ filter: { targetId: 1, count: 99 } }); await pausa(30); }
+    verdade('o banco insiste em recomeçar: sem laço', s.ligacoes.length - n <= 2);
+    await ate(() => s.ligacoes.length > n && s.abertas.size); s.por('c10', campo('Dez'));
+    verdade('e volta a funcionar depois da espera', await ate(() => a.ult().ids.includes('c10')));
+    a.lista.encerrar();
+  }
   { // sem rede na partida: o arquivo continua valendo
     const s = comDocs(4); const pasta = await rodarEFechar(s); s.tirar('c1'); s.modo = 'rede';
     const a = abrir(s, { pasta, esperaMs: 20 }); await ate(() => a.linhas.some(l => /continuo do arquivo/.test(l))); s.modo = '';

@@ -104,6 +104,7 @@ function criarLista(db, lista, log, o) {
   let relogioGravar = null, relogioLigar = null;
   let espera = 30000;
   let volta = 0;                // cada ligação do ouvinte; o que sobrar da anterior é ignorado
+  let recomecouEm = -Infinity;
   let quedas = 0;               // seguidas, antes da primeira resposta, continuando do arquivo
   let encerrada = false;
   let ponto = null, pontoEm = 0;  // o último ponto visto e quando ele mudou (sem rede o ponto envelhece, o arquivo também)
@@ -292,13 +293,26 @@ function criarLista(db, lista, log, o) {
       primeira = false;
       chegou(snap, minha, lidos, continuou);
     }, err => caiu(err, minha, continuou));
+    // O banco mandou recomeçar (ponto vencido ou quantidade diferente), na partida ou com o robô ligado: joga fora a lista e
+    // lê tudo do zero. Deixar com a biblioteca não serve: se a conexão cair no meio da releitura, ela esquece o que ia tirar
+    // e o registro apagado fica na lista. Se acabou de recomeçar, espera antes de ler
+    // outra vez (a biblioteca releria na hora, sem parar).
+    const resetar = w.resetDocs.bind(w);
+    w.resetDocs = () => {
+      if (minha !== volta) return;
+      if (!w.docMap.size) { resetar(); return; }
+      if (agora() - recomecouEm < 60 * 1000) {
+        log('lista ' + lista + ': o banco mandou recomeçar de novo; leio tudo em ' + Math.round(espera / 1000) + 's');
+        apagar(arquivo);
+        soltar();
+        relogioLigar = setTimeout(() => ligar(false), o.esperaMs || espera);
+        return;
+      }
+      recomecouEm = agora();
+      recomecar('o banco mandou recomeçar');
+    };
     if (semente) {
       // a ligação com o banco só começa depois deste trecho (initStream espera uma promessa)
-      // O banco mandou recomeçar (ponto vencido ou quantidade diferente) antes da primeira entrega: joga fora o que veio do
-      // arquivo e lê tudo do zero. Deixar com a biblioteca não serve: se a conexão cair no meio da releitura, ela esquece o
-      // que ia tirar e o registro apagado fica na lista.
-      const resetar = w.resetDocs.bind(w);
-      w.resetDocs = () => { if (primeira && minha === volta) recomecar('o banco não continuou do ponto guardado'); else resetar(); };
       const receber = w.onData.bind(w);
       w.onData = proto => { if (proto && proto.documentChange) w.lidosDoBanco = (w.lidosDoBanco || 0) + 1; receber(proto); };
       for (const d of semente) w.addDoc(d);
