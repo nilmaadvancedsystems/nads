@@ -41,6 +41,9 @@ describe('o papo leve com a Sona (28/12/2026)', () => {
     expect(p.guardar.disse).toBe('vocês abrem no sábado?');
     expect(FRASES_DO_QUE_ELE_CONTOU).toContain(no('cumprimentou', 'meu cachorro fugiu ontem')!.responder);
   });
+  it('simpática, sem chavecar o cliente', () => {
+    for (const f of Object.values(FRASES_DO_PAPO).flat()) expect(f).not.toMatch(/saudade|sua falta|\bamor\b|sem jeito|toda boba|com você por aqui|apareceu|te esperando|carinho pel/i);
+  });
   it('as frases seguem o jeito que o Vitor ensinou', () => {
     for (const f of [...Object.values(FRASES_DO_PAPO).flat(), ...FRASES_DO_QUE_ELE_CONTOU]) expect([f, errosDaFrase(f)]).toEqual([f, '']);
   });

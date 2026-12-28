@@ -6,12 +6,13 @@ import { dizer, semAcento, type Voz } from './whatsappJeitoDaSona';
 
 export type Papo = 'animada' | 'comoVai' | 'riso' | 'elogio' | 'saudade' | 'festa' | 'puxado' | 'pergunta';
 
+// simpática, nunca íntima (28/12/2026, o dono: "ela tá chavecando o cara?"): sem saudade, sem "amor", sem devolver o elogio
 export const FRASES_DO_PAPO: Readonly<Record<Papo, readonly string[]>> = {
-  animada: ['Animadíssima, e pronta para te ajudar. 😊', 'Sempre animada, ainda mais com você por aqui. 😊', 'Muito, hoje eu acordei com a corda toda. 😊', 'Demais, pode mandar que eu dou conta. 😊', 'Estou sim, e com vontade de resolver coisa. 😊'],
-  comoVai: ['Estou ótima, obrigada por perguntar. 😊', 'Por aqui vai tudo bem, que bom falar com você. 😊', 'Muito bem, e feliz que você apareceu. 😊', 'Tudo joia comigo, obrigada pelo carinho. 😊'],
-  riso: ['Haha, adorei. 😄', 'Kkkk, você me diverte. 😄', 'Haha, começamos bem o papo. 😄', 'Rindo aqui também. 😄'],
-  elogio: ['Ah, assim eu fico até sem jeito. 😊', 'Que gentileza, ganhei o dia. 😊', 'Você que é um amor. 😊', 'Fiquei toda boba aqui, obrigada. 😊'],
-  saudade: ['Eu também estava com saudade. 😊', 'Olha quem apareceu, que alegria. 😊', 'Estava aqui te esperando. 😊', 'Senti sua falta por aqui. 😊'],
+  animada: ['Animadíssima, e pronta para te ajudar. 😊', 'Sempre animada, pode mandar. 😊', 'Muito, hoje eu acordei com a corda toda. 😊', 'Demais, pode mandar que eu dou conta. 😊', 'Estou sim, e com vontade de resolver coisa. 😊'],
+  comoVai: ['Estou ótima, obrigada por perguntar. 😊', 'Por aqui vai tudo bem, obrigada. 😊', 'Muito bem, e pronta para te ajudar. 😊', 'Tudo joia por aqui, obrigada por perguntar. 😊'],
+  riso: ['Haha, boa. 😄', 'Kkkk, essa foi boa. 😄', 'Haha, começamos bem o dia. 😄', 'Rindo aqui também. 😄'],
+  elogio: ['Muita gentileza sua, obrigada. 😊', 'Obrigada, fico feliz em ajudar. 😊', 'Que gentil, vamos ao que você precisa. 😊'],
+  saudade: ['Estou sempre por aqui, é só chamar. 😊', 'Que bom que voltou, vamos lá. 😊', 'Pode chamar sempre que precisar. 😊'],
   festa: ['Obrigada, tudo de bom para você e sua família. 😊', 'Para você também, com muita saúde e paz. 😊', 'Que carinho, desejo o mesmo a você e aos seus. 😊'],
   // sem carinha: pode ser um desabafo
   puxado: ['Imagino, então deixa comigo que a gente resolve rapidinho', 'Nossa, sei como é, vou facilitar para você', 'Poxa, espero que o dia alivie, no que eu puder eu ajudo'],
