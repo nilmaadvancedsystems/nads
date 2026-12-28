@@ -9,22 +9,22 @@
 .cli-app .cli-doc-tipo.t-neutro{--tom:var(--ink-muted);}
 
 .cli-app .cli-doc-lista.cli-biblioteca-lista{gap:16px;}
-.cli-app .cli-doc-lista .cli-doc-mes{padding:0;overflow:hidden;}
+.cli-app .cli-doc-lista .cli-doc-mes{padding:0;border-radius:16px;box-shadow:none;overflow:hidden;}
 .cli-app .cli-doc-lista .cli-doc-mes .cli-biblioteca-mes-topo{min-height:56px;margin:0;padding:10px 20px;border-bottom:1px solid var(--cli-fio);}
-.cli-app .cli-doc-mes .cli-biblioteca-mes-topo .cli-biblioteca-mes-titulo{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);}
+.cli-app .cli-doc-mes .cli-biblioteca-mes-topo .cli-biblioteca-mes-titulo{font-size:16px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink);}
 
-.cli-app .cli-doc-bloco{display:grid;grid-template-columns:190px minmax(0,1fr);gap:8px;padding:10px 14px 10px 20px;}
+.cli-app .cli-doc-bloco{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px;padding:10px 14px 10px 20px;}
 .cli-app .cli-doc-bloco.so-lista{grid-template-columns:minmax(0,1fr);padding-left:10px;}
 .cli-app .cli-doc-bloco + .cli-doc-bloco{border-top:1px solid var(--cli-fio);}
 .cli-app .cli-doc-tipo{display:flex;align-items:center;align-self:center;gap:9px;min-height:40px;padding-right:18px;color:var(--ink);}
-.cli-app .cli-doc-tipo h3{margin:0;font-size:13.5px;font-weight:600;}
+.cli-app .cli-doc-tipo h3{margin:0;font-size:15px;font-weight:500;}
 .cli-app .cli-doc-baixar{appearance:none;display:inline-flex;align-items:center;gap:5px;height:28px;margin-left:auto;padding:0 9px;border:1px solid var(--cli-linha);border-radius:999px;background:none;color:var(--ink-muted);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;}
 .cli-app .cli-doc-baixar:hover:not(:disabled){border-color:var(--border);color:var(--ink);}
 .cli-app .cli-doc-tipo .cli-doc-baixar svg{color:inherit;}
 .cli-app .cli-doc-tipo svg{flex:none;color:var(--tom);}
 .cli-app .cli-doc-lista .cli-biblioteca-item{grid-template-columns:22px 30px minmax(0,1fr) auto 52px 76px;gap:14px;padding:4px 8px;}
 .cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt{min-height:40px;padding:0;justify-content:center;}
-.cli-app .cli-doc-valor{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+.cli-app .cli-doc-valor{font-size:15.5px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
 
 /* com mouse: a caixinha só ao passar por cima ou depois de marcar a primeira; o Baixar fica sempre à vista, de leve */
 @media (min-width:768px) and (hover:hover){
@@ -42,8 +42,13 @@
   .cli-app .cli-doc-tipo{padding:0 2px;}
   .cli-app .cli-doc-lista .cli-biblioteca-item{grid-template-columns:22px 30px minmax(0,1fr) auto auto;gap:10px;padding:6px 2px;}
   .cli-app .cli-doc-lista .cli-biblioteca-acoes:not(:has(.cli-biblioteca-recebido)){display:none;}
-  .cli-app .cli-doc-valor{font-size:13px;}
+  .cli-app .cli-doc-valor{font-size:14px;}
 }
+
+.cli-app .cli-pasta-cartao{border-radius:16px;box-shadow:none;}
+.cli-app .cli-pasta-cartao .cli-pasta-cartao-txt b{font-weight:400;}
+.cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt b{font-size:15.5px;font-weight:400;}
+.cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt .hint{font-size:14px;}
 
 /* a barra da busca (28/12/2026): busca, mês e "Marcar todos" da mesma altura e do mesmo canto; a caixinha não fica mais solta */
 .cli-app .cli-doc-lista .cli-biblioteca-filtros{align-items:stretch;}

@@ -74,7 +74,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
     fatos: [
       { rotulo: 'Ativos', valor: pessoas.valor },
       { rotulo: 'Férias vencendo', valor: String(vencendo.length), ...(vencendo.length ? { tom: 'atencao' as const } : {}) },
-      { rotulo: 'Podem tirar férias', valor: String(comFerias('bom').length) },
+      { rotulo: 'Podem tirar', valor: String(comFerias('bom').length) },
     ],
     // quem precisa das férias primeiro (a lista já vem na ordem da pressa)
     pe: vencendo.length ? { rotulo: vencendo[0].tom === 'ruim' ? 'Férias vencidas' : 'Férias para tirar logo', valor: vencendo[0].nome } : { rotulo: 'Férias', valor: 'Nenhuma vencendo' },

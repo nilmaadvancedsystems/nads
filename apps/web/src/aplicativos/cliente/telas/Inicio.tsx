@@ -37,7 +37,7 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
             <Valor v={impostos.valor} />
             <p className="cli-q-sub">{impostos.sub}</p>
             <ListaDoQuadro className="cli-ini-impostos">
-              {impostos.itens.map(x => <LinhaDoQuadro key={x.nome} marca={x.tipo === 'outra' ? <Icone nome="recibo" width={15} height={15} /> : <SiglaDaGuia tipo={x.tipo} tamanho={20} />} nome={x.nome} valor={<Reais v={x.valor} />} />)}
+              {impostos.itens.map(x => <LinhaDoQuadro key={x.nome} marca={x.tipo === 'outra' ? <Icone nome="recibo" width={18} height={18} /> : <SiglaDaGuia tipo={x.tipo} tamanho={24} />} nome={x.nome} valor={<Reais v={x.valor} />} />)}
             </ListaDoQuadro>
           </Quadro>
         )}
@@ -50,7 +50,7 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
               <Fatos itens={aPagar.partes.map(p => ({ rotulo: p.rotulo, cor: p.id, valor: <Reais v={p.valor} /> }))} />
             </div>
             <Faixa partes={aPagar.partes} />
-            {aPagar.proxima && <p className="cli-ini-proxima"><SiglaDaGuia tipo={aPagar.proxima.tipo} tamanho={22} /><span>Próxima: {aPagar.proxima.nome}, {aPagar.proxima.quando.toLowerCase()}</span><span className="cli-q-num"><Reais v={aPagar.proxima.valor} /></span></p>}
+            {aPagar.proxima && <p className="cli-ini-proxima"><SiglaDaGuia tipo={aPagar.proxima.tipo} tamanho={26} /><span>Próxima: {aPagar.proxima.nome}, {aPagar.proxima.quando.toLowerCase()}</span><span className="cli-q-num"><Reais v={aPagar.proxima.valor} /></span></p>}
           </> : <><Valor v="Nada a pagar" /><p className="cli-q-sub">Quando uma guia chegar, o total aparece aqui.</p></>}
         </Quadro>
 

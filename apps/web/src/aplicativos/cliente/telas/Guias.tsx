@@ -5,6 +5,7 @@ import { Icone, MenuSuspenso } from '@nads/ui';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
+import { Reais, Valor } from '../partes/Quadro';
 import { SiglaDaGuia } from '../partes/SiglaDaGuia';
 import { ListaDeArquivos } from './ListaDeArquivos';
 import type { DaCasca } from './useAreaCliente';
@@ -59,7 +60,7 @@ export function Guias(props: Props) {
                 <li key={p.id} data-ref={p.ref} className="cli-gu-linha">
                   <Logo tipo={p.tipo} tamanho={36} />
                   <span className="cli-gu-txt"><b>{p.nome}</b><span>{p.sub}</span></span>
-                  <span className="cli-gu-valor">{p.valor}</span>
+                  <span className="cli-gu-valor"><Reais v={p.valor} /></span>
                   {p.comprovante && <button type="button" className="icon-btn" disabled={p.ocupado} onClick={p.comprovante} title="Baixar o comprovante" aria-label={'Baixar o comprovante de ' + p.nome}><Icone nome="download" width={17} height={17} /></button>}
                 </li>
               ))}
@@ -72,16 +73,16 @@ export function Guias(props: Props) {
           <section className="card cli-gu-lista" data-tutorial="a-pagar" aria-label="A pagar">
             <div className="cli-gu-topo">
               <div className="cli-gu-total">
-                {vm.temGuia ? <><strong>{vm.total}</strong><span>{vm.totalSub}{vm.vencidas && <> · <em>{vm.vencidas}</em></>}</span></>
+                {vm.temGuia ? <><Valor v={vm.total} grande /><span>{vm.totalSub}{vm.vencidas && <> · <em>{vm.vencidas}</em></>}</span></>
                   : <><strong className="nada">Nenhuma guia a pagar</strong><span>Quando o escritório enviar, ela aparece aqui.</span></>}
               </div>
-              {vm.comPdf > 1 && <button type="button" className="btn btn-sm" disabled={!!vm.juntando} onClick={vm.baixarTodas} title={vm.separados ? 'Baixar as guias, uma por uma' : 'Baixar as guias num .zip'}><Icone nome="download" width={15} height={15} />{vm.juntando || 'Baixar todas'}</button>}
+              {vm.comPdf > 1 && <button type="button" className="cli-q-pilula pequena" disabled={!!vm.juntando} onClick={vm.baixarTodas} title={vm.separados ? 'Baixar as guias, uma por uma' : 'Baixar as guias num .zip'}><Icone nome="download" width={15} height={15} />{vm.juntando || 'Baixar todas'}</button>}
             </div>
             {vm.grupos.map(g => (
               <div key={g.id} className={'cli-gu-grupo g-' + g.id}>
                 <div className="cli-gu-grupo-topo">
                   <h2>{g.rotulo}</h2>
-                  {g.id === 'vencidas' && vm.pedirTodasNovas && <button type="button" className="cli-gu-pedir" onClick={vm.pedirTodasNovas.fazer}><Icone nome="repeat" width={14} height={14} />{vm.pedirTodasNovas.rotulo}</button>}
+                  {g.id === 'vencidas' && vm.pedirTodasNovas && <button type="button" className="cli-q-pilula pequena cli-gu-pedir" onClick={vm.pedirTodasNovas.fazer}><Icone nome="repeat" width={14} height={14} />{vm.pedirTodasNovas.rotulo}</button>}
                 </div>
                 <ul className="cli-gu-itens">
                   {g.itens.map(i => {
@@ -92,7 +93,7 @@ export function Guias(props: Props) {
                           <Logo tipo={i.tipo} tamanho={36} />
                           <span className="cli-gu-txt"><b>{i.nome}</b><span className="cli-gu-sub">{i.sub}</span></span>
                           <span className="cli-gu-quando">{i.quando.texto}</span>
-                          <span className="cli-gu-valor">{i.valor}</span>
+                          <span className="cli-gu-valor"><Reais v={i.valor} /></span>
                         </button>
                         <span className="cli-gu-mais">
                           {vm.larga && i.acoes.length > 0 && <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: ' + i.nome} itens={i.acoes.map(a => ({ rotulo: a.rotulo, icone: a.icone, desabilitado: a.ocupado, onClick: a.fazer }))} />}
@@ -115,7 +116,7 @@ export function Guias(props: Props) {
                         <Logo tipo={g.tipo} tamanho={36} />
                         <span className="cli-gu-txt"><b>{g.nome}</b></span>
                         <span className="cli-gu-quando">{g.mes}</span>
-                        <span className="cli-gu-valor">{g.valor}</span>
+                        <span className="cli-gu-valor"><Reais v={g.valor} /></span>
                       </button>
                     </li>
                   ))}

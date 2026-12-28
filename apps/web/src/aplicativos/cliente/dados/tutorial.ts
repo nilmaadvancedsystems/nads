@@ -75,7 +75,7 @@ const PASSOS: Base[] = [
   { id: 'lista', boasVindas: true, capitulo: 'Documentos', aba: 'documentos', alvo: '.cli-doc-mes || .cli-biblioteca-lista', titulo: 'Ver e baixar documentos', icone: 'olho',
     texto: 'O que o escritório enviou, do mais novo para o mais antigo. As guias ficam em Guias.',
     marcas: [{ alvo: '.cli-biblioteca-abrir', texto: 'Toque no nome para ver, até o que tem dentro de um .zip' }, { alvo: '.cli-biblioteca-marca', so: 'pc', texto: 'Arraste o mouse para marcar vários e baixar juntos' }, { alvo: '.cli-biblioteca-marca', so: 'celular', texto: 'Marque vários para baixar juntos' }, { alvo: '.cli-biblioteca-lista .cli-baixar-tudo', texto: 'Ou baixe o mês inteiro' }] },
-  { id: 'doc-enviar', capitulo: 'Documentos', aba: 'documentos', alvo: '.cli-titulo .cli-acoes .btn-primary', titulo: 'Envie um documento', icone: 'upload',
+  { id: 'doc-enviar', capitulo: 'Documentos', aba: 'documentos', alvo: '.cli-q-pilula.principal', titulo: 'Envie um documento', icone: 'upload',
     texto: 'Extrato, nota ou comprovante: vai direto para o escritório e fica guardado aqui.' },
   { id: 'sol-filtros', capitulo: 'Solicitações', aba: 'chamados', alvo: '.cli-sc-lista', titulo: 'Seus pedidos ao escritório', icone: 'mensagem',
     texto: 'Cada pedido com a situação dele.',

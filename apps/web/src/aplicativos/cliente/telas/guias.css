@@ -1,21 +1,20 @@
 /* Guias (prefixo cli-gu-), repensada em 28/12/2026: a lista por urgência, na largura toda; a escolhida abre embaixo da linha. */
 .cli-app .cli-gu-abas{align-self:center;margin:0;}
-.cli-app .card.cli-gu-lista{padding:0;overflow:hidden;}
+.cli-app .card.cli-gu-lista{padding:0;border-radius:16px;box-shadow:none;overflow:hidden;}
 
 .cli-app .cli-gu-topo{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 20px 18px;border-bottom:1px solid var(--cli-fio);}
 .cli-app .cli-gu-total{display:flex;flex-direction:column;gap:2px;min-width:0;}
-.cli-app .cli-gu-total strong{font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.cli-app .cli-gu-total strong{font-size:42px;font-weight:400;line-height:1.2;letter-spacing:-.02em;}
 .cli-app .cli-gu-total strong.nada{font-size:18px;letter-spacing:-.01em;}
-.cli-app .cli-gu-total span{font-size:13.5px;color:var(--ink-muted);}
-.cli-app .cli-gu-total em{font-style:normal;font-weight:600;color:var(--danger-ink);}
+.cli-app .cli-gu-total span{font-size:15px;color:var(--ink-muted);}
+.cli-app .cli-gu-total em{font-style:normal;color:var(--danger-ink);}
 
 .cli-app .cli-gu-grupo{padding:14px 10px 8px;}
 .cli-app .cli-gu-grupo + .cli-gu-grupo{border-top:1px solid var(--cli-fio);}
 .cli-app .cli-gu-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding:0 10px 4px;}
-.cli-app .cli-gu-grupo-topo h2{margin:0;font-size:13px;font-weight:600;letter-spacing:0;color:var(--ink-muted);}
+.cli-app .cli-gu-grupo-topo h2{margin:0;font-size:14.5px;font-weight:500;letter-spacing:0;color:var(--ink-muted);}
 .cli-app .g-vencidas .cli-gu-grupo-topo h2{color:var(--danger-ink);}
-.cli-app .cli-gu-pedir{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--cli-linha);border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
-.cli-app .cli-gu-pedir:hover{background:var(--cli-passa);}
+.cli-app .cli-gu-pedir{flex:none;}
 
 .cli-app .cli-gu-itens{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;}
 .cli-app .cli-gu-lista > .cli-gu-itens{padding:10px;}
@@ -29,12 +28,12 @@
 .cli-app .cli-gu-logo{display:flex;}
 .cli-app .cli-gu-sigla-icone{border-radius:10px;background:var(--surface-3);color:var(--ink-muted);}
 .cli-app .cli-gu-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
-.cli-app .cli-gu-txt b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;}
-.cli-app .cli-gu-txt span{font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-gu-quando{font-size:13.5px;color:var(--ink-muted);white-space:nowrap;}
+.cli-app .cli-gu-txt b{font-size:16px;font-weight:500;overflow-wrap:anywhere;}
+.cli-app .cli-gu-txt span{font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-gu-quando{font-size:15px;color:var(--ink-muted);white-space:nowrap;}
 .cli-app .s-vencida .cli-gu-quando{color:var(--danger-ink);}
-.cli-app .s-hoje .cli-gu-quando{color:var(--warn);font-weight:600;}
-.cli-app .cli-gu-valor{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .s-hoje .cli-gu-quando{color:var(--warn);}
+.cli-app .cli-gu-valor{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .cli-app .cli-gu-mais{display:flex;align-items:center;gap:6px;color:var(--ink-muted);}
 .cli-app .cli-gu-mais .icon-btn{border-color:transparent;background:none;color:var(--ink-muted);opacity:0;}
 .cli-app .cli-gu-linha:is(:hover,:focus-within) .cli-gu-mais .icon-btn{opacity:1;}
@@ -47,17 +46,17 @@
 .cli-app .cli-gu-nota{flex-basis:100%;margin:0;font-size:13px;color:var(--ink-muted);}
 .cli-app .cli-gu-botoes{display:flex;flex-wrap:wrap;gap:8px;}
 .cli-app .cli-gu-leves{display:flex;flex-wrap:wrap;gap:2px;}
-.cli-app .cli-gu-leves button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;}
+.cli-app .cli-gu-leves button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink-muted);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;}
 .cli-app .cli-gu-leves button:hover{background:var(--cli-passa);color:var(--ink);}
 
 @media (min-width:768px){
-  .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,1fr) minmax(110px,170px) minmax(100px,130px);}
+  .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,1fr) minmax(120px,180px) minmax(110px,140px);}
   .cli-app .cli-gu-abre .cli-gu-valor{text-align:right;}
   .cli-app .cli-gu-mais{justify-content:flex-end;min-width:58px;}
 }
 @media (max-width:767px){
   .cli-app .cli-gu-topo{padding:16px;}
-  .cli-app .cli-gu-total strong{font-size:26px;}
+  .cli-app .cli-gu-total strong{font-size:34px;}
   .cli-app .cli-gu-grupo{padding:12px 6px 6px;}
   .cli-app .cli-gu-abre{gap:2px 12px;}
   /* o vencimento embaixo do nome, no lugar da competência (que aparece ao abrir) */

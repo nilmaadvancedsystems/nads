@@ -6,9 +6,12 @@ import { Icone, type NomeIcone } from '@nads/ui';
 import type { ReactNode } from 'react';
 import { partesDoValor } from '../dados/painelDoInicio';
 
+/** Os reais já escritos ("R$ 1.284,37") também se partem nos centavos. */
+const partes = (v: number | string) => { if (typeof v === 'number') return partesDoValor(v); const m = /^(.*\d)(,\d\d)$/.exec(v); return { inteiro: m?.[1] ?? v, centavos: m?.[2] ?? '' }; };
+
 /** O número do quadro. Um valor em reais leva os centavos pequenos no alto; qualquer outro texto sai como veio. */
 export function Valor({ v, grande, className = '' }: { v: number | string; grande?: boolean; className?: string }) {
-  const p = typeof v === 'number' ? partesDoValor(v) : { inteiro: v, centavos: '' };
+  const p = partes(v);
   return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{p.inteiro}{p.centavos && <small>{p.centavos}</small>}</strong>;
 }
 
@@ -63,7 +66,7 @@ export const Faixa = ({ partes }: { partes: readonly { id: string; parte: number
 );
 
 /** Um valor em reais dentro de um fato ou de uma linha, com os centavos no alto. */
-export const Reais = ({ v }: { v: number }) => { const p = partesDoValor(v); return <>{p.inteiro}<small className="cli-q-cent">{p.centavos}</small></>; };
+export const Reais = ({ v }: { v: number | string }) => { const p = partes(v); return <>{p.inteiro}<small className="cli-q-cent">{p.centavos}</small></>; };
 
 /** As ações da tela, em pílulas, embaixo do nome dela: só a primeira tem cor. */
 export const Pilulas = ({ itens }: { itens: readonly { id: string; rotulo: string; icone: NomeIcone; onClick: () => void; classe?: string }[] }) => (
