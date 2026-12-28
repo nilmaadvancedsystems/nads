@@ -580,6 +580,21 @@ section { position: relative; overflow-x: clip; }
 .m-n { display: grid; place-items: center; flex: none; width: 2.9em; height: 2.9em; border: 1px solid #E6E6EA; border-radius: 50%; }
 .m-n .marca-n { height: 1.7em; }
 .m-tabela { padding-block: .3em; }
+.m-mais { margin-bottom: .7em; padding: .6em .9em; border-radius: .8em; background: #F7F7F8; color: #5E5D64; }
+.tela [hidden] { display: none !important; }
+/* a maquete responde ao toque (maqueteViva, no site.js) */
+.viva :is(.m-item, .m-bt, .m-sino, .m-soltar, .solto, .m-topo .so-cel, .t-docs .m-doc, .t-dp .m-doc) { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.viva :is(.m-bt, .m-item, .m-sino, .m-soltar, .so-cel) { transition: scale .15s ease-out, background-color .15s ease-out; }
+.viva :is(.m-bt, .m-item, .m-sino, .m-soltar, .so-cel):active { scale: .95; }
+.solto-c { transition: opacity .25s linear, visibility 0s .25s; }
+.mexida .solto-c { opacity: 0; visibility: hidden; }
+@media (hover: hover) {
+  .viva :is(.m-item, .m-bt:not(.m-bt-c), .m-sino, .m-soltar):hover { background-color: #F3EDEE; }
+  .viva .m-bt-c:hover { background-color: #961F26; }
+}
+@media (max-width: 767px) {
+  .com-menu .m-lateral { position: absolute; z-index: 5; inset: 0 24% 0 0; display: flex; padding-top: 4.4em; box-shadow: 0 0 0 40em rgb(30 10 12 / 35%); }
+}
 .m-arq { display: grid; place-items: center; flex: none; width: 2.3em; height: 2.3em; border-radius: .6em; background: #F9E7E7; color: #A1232A; }
 .m-arq .i { width: 1.35em; height: 1.35em; }
 .m-ini { display: grid; place-items: center; flex: none; width: 2.7em; height: 2.7em; border-radius: 50%; background: #F9E7E7; color: #A1232A; font-weight: 700; }
@@ -994,6 +1009,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
      alto; atrás dele só o disco claro, e nada solto por cima da tela */
   .apar { width: min(268px, 76vw); padding: 7px; border-radius: 44px; }
   .apar-tela { height: 43.4em; border-radius: 37px; font-size: calc(100cqw / 21); }
+  .com-menu .apar-tela::after { z-index: 6; }
   .apar-tela::before { content: '9:41'; display: block; height: 2.7em; padding: .85em 0 0 2em; background: #FFFFFF; font-size: 1em; font-weight: 600; line-height: 1.4; color: #1D1C1F; }
   .apar-tela::after { content: ''; position: absolute; top: .8em; left: 50%; width: 5.6em; height: 1.55em; margin-left: -2.8em; border-radius: 99px; background: #1A0508; }
   .apar-tela .m-topo { padding-top: .5em; }

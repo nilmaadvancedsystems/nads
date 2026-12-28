@@ -1258,10 +1258,123 @@ function pilula() {
   conferir();
 }
 
+/** A maquete da Área do Cliente responde ao toque (27/12/2026, o dono: "deixe os botoes da tela interativos"). É uma
+    demonstração: nada é enviado nem baixado, e recarregar a página volta tudo. Só o WhatsApp abre de verdade. Trocar de parte
+    é marcar o botão de escolha dela, o mesmo da lista; a troca animada é da areaDoCliente(). Quem usa o teclado ou o leitor
+    de tela tem a lista ao lado (a maquete é aria-hidden). */
+function maqueteViva() {
+  const palco = um('.ac .ac-palco');
+  if (!palco) return;
+  const apar = um('.apar', palco);
+  const icone = nome => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-' + nome + '"/></svg>';
+  const ir = parte => { apar.classList.remove('com-menu'); document.getElementById('p-' + parte).click(); };
+  /** O botão mostra o recado por um instante e volta ao que era. */
+  const recado = (el, html, volta = 1600) => {
+    if (el.dataset.ocupado) return;
+    const antes = el.innerHTML;
+    el.dataset.ocupado = '1';
+    el.innerHTML = html;
+    window.setTimeout(() => { el.innerHTML = antes; delete el.dataset.ocupado; }, volta);
+  };
+  const linha = html => {
+    const el = document.createElement('div');
+    el.className = 'm-doc m-novo';
+    el.innerHTML = html;
+    return el;
+  };
+  /** Um chamado novo entra no alto da lista (um por vez: o seguinte toma o lugar). */
+  const pedir = (nome, desenho) => {
+    const lista = um('.t-pedidos .m-tabela', palco);
+    um('.m-novo', lista)?.remove();
+    lista.prepend(linha('<span class="m-tom">' + icone(desenho) + '</span><span class="m-t"><b>' + nome + '</b><small>Aberto por você agora</small></span><span class="m-selo aviso">Enviado</span>'));
+  };
+  const enviar = botao => {
+    const lista = um('.t-docs .m-tabela', palco);
+    if (!um('.m-novo', lista)) {
+      um('.so-nota', lista)?.remove();
+      lista.prepend(linha('<span class="m-arq">' + icone('papel') + '</span><span class="m-t"><b>Documento enviado</b><small>Por você, agora</small></span><span class="m-selo bom">Enviado</span>'));
+    }
+    recado(botao, icone('visto') + 'Enviado');
+  };
+  const baixar = doc => {
+    const selo = um('.m-selo', doc);
+    if (doc.classList.contains('m-novo')) return;
+    selo.classList.remove('aviso');
+    selo.textContent = 'Baixado';
+    recado(um('.m-ic', doc), icone('visto'));
+  };
+  /** O mês anterior é uma cópia da tela de dezembro com tudo pago. */
+  const trocarMes = botao => {
+    const dezembro = um('.t-guias .m-duas', palco);
+    let novembro = um('.t-guias .m-mes-antes', palco);
+    if (!novembro) {
+      novembro = dezembro.cloneNode(true);
+      novembro.classList.add('m-mes-antes');
+      novembro.hidden = true;
+      for (const troca of todos('.m-troca', novembro)) troca.classList.remove('m-troca');
+      for (const de of todos('.de', novembro)) de.remove();
+      for (const el of todos('[style]', novembro)) el.removeAttribute('style');
+      for (const selo of todos('.m-guia .m-selo', novembro)) { selo.className = 'm-selo bom'; selo.textContent = 'Pago'; }
+      for (const vence of todos('.m-guia small', novembro)) vence.textContent = 'Venceu em 20/12';
+      um('.m-h3', novembro).textContent = 'Pagas';
+      const total = todos('.m-dl > span', novembro);
+      total[0].innerHTML = 'Total a pagar<b>R$&nbsp;0,00</b>';
+      total[1].innerHTML = 'Total pago<b>R$&nbsp;300,00</b>';
+      total[2].innerHTML = 'Situação<b>Em dia</b>';
+      dezembro.after(novembro);
+    }
+    const volta = !novembro.hidden;
+    novembro.hidden = volta;
+    dezembro.hidden = !volta;
+    botao.textContent = volta ? 'Dezembro' : 'Novembro';
+  };
+  const detalhar = pessoa => {
+    const aberto = um('.t-dp .m-mais', palco);
+    const era = aberto?.previousElementSibling === pessoa;
+    if (aberto) {
+      um('.m-bt', aberto.previousElementSibling).textContent = 'Detalhes';
+      aberto.remove();
+    }
+    if (era) return;
+    const mais = document.createElement('div');
+    mais.className = 'm-mais';
+    mais.textContent = um('.m-selo.aviso', pessoa) ? 'Volta das férias em 12/01. Recibo nos documentos.' : 'Cadastro completo. Próximas férias a programar.';
+    pessoa.after(mais);
+    um('.m-bt', pessoa).textContent = 'Fechar';
+  };
+  // a ordem importa: vale o primeiro que servir
+  const TOQUES = [
+    ...['geral', 'docs', 'guias', 'dp', 'pedidos'].map(p => ['.mi-' + p, () => ir(p)]),
+    ['.solto-c, .t-geral .m-bt-c, .m-sino', () => ir('guias')],
+    ['.solto-d', () => ir('docs')],
+    ['.solto-e', () => ir('pedidos')],
+    ['.m-topo .so-cel', () => apar.classList.toggle('com-menu')],
+    ['.m-bt-zap', () => window.open(um('.hero-acoes a').href, '_blank', 'noopener')],
+    ['.m-soltar', el => recado(el, icone('visto') + '<small>Documento enviado</small>', 2200)],
+    ['.m-guia .m-bt-p', el => recado(el, icone('visto'))],
+    ['.t-docs .m-bt-c', enviar],
+    ['.t-docs .m-doc', baixar],
+    ['.t-guias .m-titulo .m-bt', trocarMes],
+    ['.t-dp .m-bt-c', () => { pedir('Admissão de colaborador', 'gente'); ir('pedidos'); }],
+    ['.t-dp .m-doc', detalhar],
+    ['.t-pedidos .m-titulo .m-bt', () => pedir('Falar com o escritório', 'balao')],
+  ];
+  palco.classList.add('viva');
+  palco.addEventListener('click', evento => {
+    for (const [seletor, fazer] of TOQUES) {
+      const el = evento.target.closest(seletor);
+      // o cartão solto do canto cobre os botões de baixo: sai quando a pessoa mexe na tela
+      if (el) { if (apar.contains(el)) palco.classList.add('mexida'); fazer(el); return; }
+    }
+    apar.classList.remove('com-menu');
+  });
+}
+
 // ------------------------------------------------------------------ começo
 
 pilula();
 areaDoCliente();
+maqueteViva();
 respostas();
 passarDepartamentos();
 if (semMovimento) {
