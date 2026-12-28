@@ -20,6 +20,8 @@ export interface Imposto {
   dito?: string;
   /** ela perguntou qual é a dúvida e ele respondeu sem dizer ("prefiro falar com alguém"): não pergunta de novo */
   respondeu?: boolean;
+  /** de quando é a guia, se ele disse: "de outubro" (28/12/2026: o mês se perdia, e quem atende lia só "a guia do mês") */
+  mes?: string;
   /** não entendi uma vez o que ele escreveu na enquete dos impostos */
   tentou?: boolean;
 }
@@ -74,6 +76,8 @@ export const FRASES_DO_IMPOSTO = {
   conta: ['Me conta em poucas palavras, qual é a sua dúvida?', 'Me escreve aqui, em uma frase, qual é a sua dúvida?', 'E qual seria a dúvida? Pode escrever com as suas palavras'],
   outros: ['Sem problema 😊', 'Pode deixar', 'Tudo bem, a gente vê isso com você'],
   qualOutro: ['Qual seria o imposto?', 'Me conta, qual imposto seria?'],
+  // disse o mês ou a dúvida, e falta o imposto
+  anotei: ['Certo, já anotei aqui', 'Anotado, obrigada', 'Tá certo, já deixei anotado'],
   engano: ['Imagina, a gente acerta isso', 'Sem problema, vamos de novo 😊', 'Tudo bem, eu corrijo aqui'],
   naoEntendi: ['Desculpa, não entendi direitinho', 'Desculpa, me perdi um pouquinho'],
   // {nome} = "o Savio" / "a Nilma"; {ela} = "ele" / "ela"
@@ -108,18 +112,20 @@ const TODAS = 'Todas as guias';
 /** só "todas", "todas elas", respondendo a "qual dos impostos" */
 const SO_TODAS = /^(quero |preciso de |de )?(tod[ao]s?|tudo)( el[ae]s| mesmo| as guias)?$/;
 /** pagou o que não devia: não é a guia que veio errada */
+// "paguei ontem e continua em aberto": já pagou, e a dúvida é por que ainda aparece
+const JA_PAGOU = /\bja (foi pag[oa]|paguei|pagamos)\b|\bpag(uei|amos)\b.*\b(abert[oa]|pendente|nao (baixou|caiu|consta)|consta|aparec\w+|cobr\w+)\b/;
 const PAGOU_ERRADO = /\bpag(uei|amos|ou)\b.*\b(errad[oa]|em dobro|duas vezes|duplicad[oa]|a mais)\b/;
 const DITO_TODAS = /\btod[ao]s?( as| os| minhas| meus)* (guias?|i[mn]postos?|boletos?)\b/;
 // "esquece, já achei" é desistir, e não esquecer
 const ESQUECEU = /\b(esquec(i|eu|emos|eram|ido|o)|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 // "a guia não veio" é pedir a guia; "veio errado" é dúvida
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
-const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
+const DUVIDA = /\b(ja paguei|quando (e que )?(vence|pago)|(qual|quando e) (e )?o vencimento|ate (que dia|quando)|quanto (e|deu|ficou|veio|vou pagar|eu pago|tenho que pagar)|duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
 // "marquei errado" é da enquete, e não do imposto
 const DA_ENQUETE = /\b(marqu|cliqu|escolh|selecion|toqu|apert)ei( [a-z]+){0,4}? errad[oa]\b/g;
 const motivoDito = (t0: string): Imposto['motivo'] => motivoSemAEnquete(t0.replace(DA_ENQUETE, ' '));
-const motivoSemAEnquete = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : PAGOU_ERRADO.test(t) ? 'duvida' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
+const motivoSemAEnquete = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : PAGOU_ERRADO.test(t) || JA_PAGOU.test(t) ? 'duvida' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
 /** "esqueci de pagar o DAS", sem ter tocado em nada: já entra no fluxo */
 export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
@@ -233,13 +239,25 @@ function ditoNoTexto(texto: string, motivo: Imposto['motivo'], qual: string | un
   const t = limpo(texto), nomes = qual === OUTROS ? conhecidos(t) : [], duvida = motivo === 'duvida' ? duvidaDita(qual, t) : undefined;
   // a pergunta inteira, ou o que já aponta uma das opções ("quero simular meu imposto", antes de dizer qual)
   const aponta = !qual && Object.values(DUVIDAS).flat().some(x => x.rotulo !== OUTRA_DUVIDA && x.dita.test(t));
-  const dito = motivo === 'duvida' && !duvida && (aponta || PAGOU_ERRADO.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras(t) >= 6) ? organizarOPedido(texto) : '';
+  const dito = motivo === 'duvida' && !duvida && (aponta || PAGOU_ERRADO.test(t) || JA_PAGOU.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras(t) >= 6) ? organizarOPedido(texto) : '';
   return { ...(motivo ? { motivo } : {}), ...(qual ? { qual } : {}), ...(nomes.length ? { outro: nomes.join(' e ') } : {}), ...(duvida ? { duvida } : {}), ...(dito ? { dito } : {}) };
 }
 
+const MES = '(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)';
+const NOME_DO_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const O_MES = new RegExp('\\b' + MES + '(?: (?:de )?20\\d\\d)?\\b|\\b(?:0?[1-9]|1[0-2]) 20\\d\\d\\b|\\bmes (?:passado|retrasado|anterior)\\b', 'g');
+/** "outubro e novembro", "10/2025", "mês passado"; '' = não disse */
+export function mesDito(texto: string): string {
+  const ditos = (limpo(texto).match(O_MES) || []).map(m => (/^\d/.test(m) ? m.replace(' ', '/') : m.replace(/^marco/, NOME_DO_MES[2]!).replace(/^mes/, 'mês').replace(/ (?:de )?(20\d\d)$/, ' de $1')));
+  return [...new Set(ditos)].slice(0, 4).join(', ').replace(/, ([^,]*)$/, ' e $1');
+}
+/** só o mês, e mais nada: "de outubro", "é do mês passado" */
+const soOMes = (texto: string): boolean => !!mesDito(texto) && !limpo(texto).replace(O_MES, ' ').replace(/\b(de|do|da|o|a|e|eh|mes|seria|quero|por favor|guia|guias)\b/g, '').trim();
+const comOMes = <T extends PassoDoDetalhe | null>(p: T, mes: string | undefined): T => (p && mes && p.detalhe.imposto ? { ...p, detalhe: { ...p.detalhe, imposto: { ...p.detalhe.imposto, mes } } } : p);
+
 /** Tocou em "Guias e impostos" (ou já escreveu do que precisa: o motivo e o imposto ditos não se perguntam de novo). */
 export const comecarOImposto = (responder: string, texto: string, voz: Voz, doMenu = false): PassoDoDetalhe =>
-  seguinte({ etapa: 'ajuda', ...(doMenu ? { doMenu } : {}) }, doMenu ? {} : ditoNoTexto(texto, motivoDito(limpo(texto)), impostoDito(texto) || undefined), responder, voz);
+  comOMes(seguinte({ etapa: 'ajuda', ...(doMenu ? { doMenu } : {}) }, doMenu ? {} : ditoNoTexto(texto, motivoDito(limpo(texto)), impostoDito(texto) || undefined), responder, voz), mesDito(texto));
 /** o que o estado diz que está no ar: a enquete, "qual seria o imposto?" ou "qual é a sua dúvida?" */
 export const repetirOImposto = (d: Detalhe, responder: string, voz: Voz): PassoDoDetalhe => seguinte(d, d.imposto!, responder, voz);
 /** "Errei": a primeira pergunta de novo; já nela, null (volta ao menu) */
@@ -268,6 +286,12 @@ export function mudaOImposto(d: Detalhe | undefined, voto: string, texto: string
 }
 
 export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoDaEnquete): PassoDoDetalhe | null {
+  const mes = (voto ? '' : mesDito(texto)) || d.imposto?.mes;
+  // só o mês, com a pergunta no ar: fica anotado, e a pergunta continua
+  if (!voto && (d.etapa === 'imposto' || d.etapa === 'ajuda') && soOMes(texto)) return comOMes(seguinte(d, d.imposto!, frase('anotei', voz), voz, 'ajuda', true), mes);
+  return comOMes(oPasso(d, texto, voz, voto), mes);
+}
+function oPasso(d: Detalhe, texto: string, voz: Voz, voto?: TipoDaEnquete): PassoDoDetalhe | null {
   const i = d.imposto!;
   const fala = (n: Imposto, mudou: 'motivo' | 'qual'): string => (mudou === 'motivo' ? frase(n.motivo!, voz) : n.qual === OUTROS ? frase('outros', voz) : frase('li', voz, { o: doImposto(n)!.o }));
   if (voto) {
@@ -314,6 +338,9 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
     if (NAO_SABE_QUAL.test(t)) return encaminha(d, { ...i, dito: 'não sabe qual é o imposto' });
     // o nome de um imposto que não está na lista ("a taxa do alvará")
     if (palavras(t) <= 4 && !/\?/.test(texto) && !E_CONVERSA.test(t) && /[a-z]{2}/.test(t)) return encaminha(d, { ...i, qual: OUTROS, outro: organizarOPedido(texto) || texto.trim().slice(0, 80) });
+    // a dúvida inteira, antes do imposto ("por que meu imposto subiu?"): fica anotada, e falta só dizer qual (28/12/2026)
+    const pergunta = motivo === 'duvida' && !i.dito && !i.tentou ? ditoNoTexto(texto, motivo, undefined).dito : '';
+    if (pergunta) return seguinte(d, { ...i, motivo, dito: pergunta }, frase('anotei', voz), voz, 'ajuda', true);
     // uma vez ela pergunta de novo; na segunda, o que ele escreveu vai para quem atende, sem virar o nome de um imposto
     if (!i.tentou) return seguinte(d, { ...i, tentou: true }, frase('naoEntendi', voz), voz, 'ajuda', true);
     const escrito = organizarOPedido(texto);
@@ -332,12 +359,18 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
     const escrito = motivo || NAO_QUIS_DIZER.test(t) || NENHUM_DESSES.test(t) ? '' : organizarOPedido(texto);
     return encaminha(d, escrito ? { ...i, dito: escrito } : i);
   }
-  const novo: Imposto = { ...ditoNoTexto(texto, motivo, qual), ...(qual === OUTROS && i.outro && qual === i.qual ? { outro: i.outro } : {}), ...(duvida ? { duvida } : {}) };
+  const novo: Imposto = { ...(motivo === 'duvida' && i.motivo === motivo && i.dito ? { dito: i.dito } : {}), ...ditoNoTexto(texto, motivo, qual), ...(qual === OUTROS && i.outro && qual === i.qual ? { outro: i.outro } : {}), ...(duvida ? { duvida } : {}) };
   return seguinte(d, novo, fala(novo, qual && qual !== i.qual ? 'qual' : 'motivo'), voz);
 }
 
-/** O pedido numa frase, para quem atende: "Esqueceu de pagar o DAS". '' = ele não chegou a dizer. */
+/** O pedido, com o mês que ele disse no lugar de "do mês". */
 export function resumoDoImposto(i: Imposto): string {
+  const r = semOMes(i);
+  if (!r || !i.mes || i.motivo === 'duvida' || limpo(r).includes(limpo(i.mes))) return r;
+  return r.replace(/\b(guias?) do mês\b/, '$1') + ', de ' + i.mes;
+}
+/** O pedido numa frase, para quem atende: "Esqueceu de pagar o DAS". '' = ele não chegou a dizer. */
+function semOMes(i: Imposto): string {
   if (!i.motivo) return i.qual || i.dito ? 'Quer falar sobre ' + (i.outro || doImposto(i)?.o || 'guias e impostos') + (i.dito ? ', ' + i.dito : '') : '';
   if (i.qual === TODAS) return (i.motivo === 'esqueceu' ? 'Esqueceu de pagar todas as guias' : i.motivo === 'guia' ? 'Quer todas as guias do mês' : 'Tem uma dúvida sobre todas as guias') + (i.dito ? ', ' + i.dito : '');
   const o = i.outro ? 'outro imposto, ' + i.outro : doImposto(i)?.o || 'um imposto', mais = i.dito ? ', ' + i.dito : '';
