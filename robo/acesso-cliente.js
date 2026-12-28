@@ -79,14 +79,18 @@ function iniciarAcessoCliente({ db, auth, log, ouvir, core }) {
         if (aplicado.get(email) === chave && minhas.every(f => fichas.get(f.id).situacao === (f.ativo ? 'pronto' : 'tirada'))) continue;
         try {
           let user = await auth.getUserByEmail(email).catch(e => (e && e.code === 'auth/user-not-found' ? null : Promise.reject(e)));
-          // a ficha ativa de empresa sem link: avisa na ficha (a pessoa ainda não tem o que abrir)
           for (const f of minhas) if (!f.ativo) await responder(f.id, { situacao: 'tirada', erro: '' });
-          for (const f of minhas) if (f.ativo && !f.tokens.length) await responder(f.id, { situacao: 'erro', erro: 'A empresa ainda não tem link na Área do Cliente.' });
-          // sem link nenhum e sem login: nada a criar
-          if (!user && !perm.a.length) { aplicado.set(email, chave); continue; }
+          // cada ficha ativa recebe UMA resposta por volta (28/12/2026): com duas diferentes ("sem link" e depois "é da equipe"),
+          // cada gravação acordava o robô e ele gravava em círculo, ~1.300 por hora (teste-acesso-cliente-circulo.js)
+          // sem link nenhum e sem login: nada a criar; avisa na ficha (a pessoa ainda não tem o que abrir)
+          if (!user && !perm.a.length) {
+            for (const f of minhas) if (f.ativo) await responder(f.id, { situacao: 'erro', erro: 'A empresa ainda não tem link na Área do Cliente.' });
+            aplicado.set(email, chave);
+            continue;
+          }
           // a conta da equipe nunca vira cliente
           if (user && (await db.collection('usuarios').doc(user.uid).get()).exists) {
-            for (const f of minhas) await responder(f.id, { situacao: 'erro', erro: 'Este e-mail é de alguém da equipe do escritório. Use outro e-mail.' });
+            for (const f of minhas) if (f.ativo) await responder(f.id, { situacao: 'erro', erro: 'Este e-mail é de alguém da equipe do escritório. Use outro e-mail.' });
             aplicado.set(email, chave);
             continue;
           }
