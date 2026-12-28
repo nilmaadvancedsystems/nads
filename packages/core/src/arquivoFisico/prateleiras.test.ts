@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adicionarEnvelopes, AVISO_DAS_ETIQUETAS_AO_DESFAZER, FOLHAS_SEM_PERGUNTAR, fraseDoDesfeito, fraseDoMovimento, mesesDosEnvelopes, ondeEstaoHoje, opcoesDeFileira,
   planoParaDesfazer, rotuloDeImprimirEtiquetas, compararLugares, FILTRO_VAZIO, FILEIRA_1_EM_CIMA, fileirasDaPrateleira, fileiraVizinha, folhasDeEtiquetas, haQuantosDias, linhaDaCaixa, linhasDaLista, linhasDoLugar,
-  caixasAVista, oQueHaNoLugar, resumoDaLista, type MarcaDaCaixa,
+  oQueHaNoLugar, resumoDaLista,
   linhasForaDasPrateleiras, mapaDoArquivo, mesmoLocal, montarCaixa, mudarDeLugar, retirar, rotuloDeCaixas, rotuloDeFolhas, subtituloDaCaixa, type Caixa, type RascunhoDaCaixa,
 } from './index';
 
@@ -358,40 +358,6 @@ describe('as caixas desenhadas na tábua', () => {
     const cs = [empresa(903), empresa(14), empresa(33, { ano: 2025 }), empresa(33), { ...empresa(27), devolvidaEm: '2026-02-05' }];
     expect(em(cs, 1, 1).marcas.map(m => m.id)).toEqual(['14-2026-F-001', '33-2026-F-001', '33-2025-F-001', '903-2026-F-001']);
     expect(em(cs, 1, 2).marcas).toEqual([]);
-  });
-});
-
-describe('quais caixas cabem na tábua', () => {
-  const marcas = (n: number, estados: Record<number, MarcaDaCaixa['estado']> = {}): MarcaDaCaixa[] =>
-    Array.from({ length: n }, (_, i) => ({ id: 'c' + (i + 1), codigo: i + 1, estado: estados[i + 1] ?? 'no-lugar', atrasada: false, nome: '' }));
-  const vistas = (...a: Parameters<typeof caixasAVista>) => { const r = caixasAVista(...a); return [r.visiveis.map(m => m.codigo), r.mais]; };
-
-  it('cabendo todas, todas; senão o último lugar é o +N', () => {
-    expect(vistas(marcas(0), 5)).toEqual([[], 0]);
-    expect(vistas(marcas(5), 5)).toEqual([[1, 2, 3, 4, 5], 0]);
-    expect(vistas(marcas(6), 5)).toEqual([[1, 2, 3, 4], 2]);
-  });
-
-  it('as com algo retirado aparecem sempre, na ordem', () => {
-    expect(vistas(marcas(19, { 12: 'retirada', 18: 'falta-envelope' }), 5)).toEqual([[1, 2, 12, 18], 15]);
-  });
-
-  it('mais retiradas do que lugares: as primeiras delas', () => {
-    expect(vistas(marcas(8, { 3: 'retirada', 4: 'retirada', 5: 'falta-envelope', 6: 'retirada', 8: 'retirada' }), 4)).toEqual([[3, 4, 5], 5]);
-  });
-
-  it('a achada na busca passa na frente até das retiradas', () => {
-    const ms = marcas(8, { 3: 'retirada', 4: 'retirada', 5: 'retirada' });
-    expect(vistas(ms, 4, new Set(['c7']))).toEqual([[3, 4, 7], 5]);
-    expect(vistas(ms, 4, new Set(['de outra fileira']))).toEqual([[3, 4, 5], 5]);
-  });
-
-  it('menos de 2 lugares conta como 2', () => {
-    expect(vistas(marcas(2), 1)).toEqual([[1, 2], 0]);
-    expect(vistas(marcas(3), 1)).toEqual([[1], 2]);
-    expect(vistas(marcas(3), 0, new Set(['c3']))).toEqual([[3], 2]);
-    // a largura que ainda não foi medida
-    expect(vistas(marcas(10), NaN)).toEqual([[1], 9]);
   });
 });
 

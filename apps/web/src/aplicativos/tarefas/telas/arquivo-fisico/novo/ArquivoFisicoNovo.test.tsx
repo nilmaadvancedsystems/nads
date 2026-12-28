@@ -37,7 +37,7 @@ const conferenciaAberta = (vm: ArquivoNovo, lugar: af.Lugar): NonNullable<Arquiv
 const CAIXAS = '/tarefas/arquivo-fisico/caixas';
 const P1F1 = 'Prateleira 1 · Fileira 1';
 const campo = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^(Buscar|Filtrar)/ });
-const naSala = () => screen.queryByRole('button', { name: /^Prateleira 2, Fileira 1:/ });
+const naSala = () => screen.queryByRole('region', { name: 'Prateleiras' });
 const escrever = (texto: string) => agir(() => { fireEvent.change(campo(), { target: { value: texto } }); });
 const botao = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 async function menu(): Promise<string[]> {

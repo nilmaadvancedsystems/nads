@@ -24,14 +24,6 @@
   .afn-barra .busca-curta.afn-busca{order:0;width:100%;}
 }
 
-/* a estante da prateleira ao lado da fileira aberta: a largura de 10 caixas numa linha */
-.afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
-/* a lista comprida rola e a estante fica: embaixo do topo da casca */
-.afn-lado > .afn-estantes{position:sticky;top:108px;}
-/* na grade as margens não se juntam: o respiro de baixo é o do que vem depois */
-.afn-lado :is(.dp-lista,.afn-estantes){margin-bottom:0;}
-@media (min-width:1600px) and (min-height:1000px){.afn-lado{grid-template-columns:376px minmax(0,1fr);}}
-
 /* os avisos em cima da página, com lugar para o fechar */
 .afn-aviso{margin-bottom:12px;}
 .afn .afn-aviso .alert{margin-top:0;padding-right:44px;}
