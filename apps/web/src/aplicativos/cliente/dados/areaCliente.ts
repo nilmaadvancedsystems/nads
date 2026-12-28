@@ -195,10 +195,18 @@ export interface RepoAreaCliente {
   marcarSemMovimento(token: string, competencia: string): Promise<void>;
   /** entra com o e-mail e a senha (o link que pede senha) (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa"); o erro já vem em português */
   entrar(token: string, email: string, senha: string): Promise<void>;
+  /** entra sem o link, só com o e-mail e a senha (23/12/2026, pelo site institucional), e devolve as empresas que a pessoa abre;
+   *  continuar = false: o login vale só nesta aba. O erro já vem em português e nunca diz se o e-mail existe */
+  entrarSemLink(email: string, senha: string, continuar: boolean): Promise<{ token: string; nome: string }[]>;
   /** manda o e-mail do Firebase para criar ou trocar a senha (volta para este link) */
   criarSenha(token: string, email: string): Promise<void>;
+  /** o mesmo pedido na entrada sem o link (24/12/2026): o e-mail do Firebase. Nunca diz se o e-mail existe */
+  criarSenhaSemLink(email: string): Promise<void>;
   /** sai da conta neste aparelho */
   sair(): Promise<void>;
+  /** o login em uso está guardado só NESTA aba (entrou aqui sem "Continuar conectado")? Falso quando é o do aparelho, que
+   *  outra aba guardou: a parada desta aba não pode derrubar esse (24/12/2026) */
+  loginSoDestaAba(): boolean;
   /** quem entrou com a senha neste aparelho e as empresas (os links) que o login abre; null = ninguém (19/11/2026, senha
    *  parte 2: o Sair e a lista das empresas da pessoa). Chama já e a cada mudança; devolve a função que para */
   acompanharConta(aoMudar: (c: ContaDoCliente | null) => void): () => void;

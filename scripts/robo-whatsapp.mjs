@@ -32,6 +32,22 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappPedidoDePessoa.ts') + ';',
   // o número sem cadastro: "com quem você trata esse assunto?" (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappSemCadastro.ts') + ';',
+  // as perguntas do balancete, balanço e extratos (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappDocumento.ts') + ';',
+  // as perguntas de guias e impostos (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappImposto.ts') + ';',
+  // as perguntas de "Falar sobre minha empresa" (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEmpresa.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappConsultoria.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappDuvida.ts') + ';',
+  // o jeito de falar da Sona: não repetir palavra, vírgula e ponto (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappJeitoDaSona.ts') + ';',
+  // a emoção do cliente: com raiva ou reclamando, vai logo a uma pessoa (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEmocao.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappRepasse.ts') + ';',
+  // o cliente esperando quem foi chamado: 2 min, 5 min e a fila (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEsperaDoAceite.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappTrocaDeEscolha.ts') + ';',
   // o resumo para quem assume e a ameaça que vai sempre a uma pessoa (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappTransbordo.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)
@@ -39,6 +55,9 @@ const codigo = [
   // a base de conhecimento da IA e a Legislação do DP (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappSaber.ts') + ';',
   'export * from ' + caminho('packages/core/src/robos/whatsappEsperaDaIa.ts') + ';',
+  // o status da equipe: férias, folga, em reunião (23/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappStatus.ts') + ';',
+  'export { ausenciaDe, lerStatus } from ' + caminho('packages/core/src/usuarios/regras/status.ts') + ';',
   // o que cada pessoa vê na conversa (10/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)

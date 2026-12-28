@@ -6,12 +6,14 @@ O mesmo robô dos relatórios do Alterdata do NILMA-SERVER (balancete, razão, i
 
 ## Instalar (uma vez)
 
+O repositório é privado: ponha o `instalar.ps1` e o `robo/servidor/chave-do-github.ps1` em Downloads. No meio, ele mostra a
+chave de leitura deste PC, que o dono põe no GitHub (Settings › Deploy keys, sem escrita).
+
 No PowerShell do PC, com o usuário que fica logado no Alterdata:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-irm https://raw.githubusercontent.com/nilmaadvancedsystems/nads/desenvolvimento/robo/pc-alterdata/instalar.ps1 -OutFile $env:TEMP\instalar-alterdata.ps1
-& $env:TEMP\instalar-alterdata.ps1
+& $env:USERPROFILE\Downloads\instalar.ps1
 ```
 
 O instalador instala o Git, o Node e o Python se faltarem, baixa o código em `C:\nads`, instala o pywinauto, pede o `firebase login` (a conta do escritório), cria o atalho na pasta Inicializar e liga o robô.

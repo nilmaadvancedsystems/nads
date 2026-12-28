@@ -7,6 +7,8 @@
 //                          vez quando a aba abre (o robô é quem escuta)
 //   config/whatsappSaber   a base de conhecimento da IA (21/12/2026): um documento só, lido quando a tela abre; só o admin
 //                          grava (a regra geral de config); o robô da nuvem é quem escuta
+//   config/whatsapp        a consultoria vendida pelo chat (23/12/2026): o campo consultoria do mesmo documento das chaves,
+//                          gravado com merge (só ele muda); por isso as chaves também gravam com merge, para não apagá-lo
 //   solicitacoesEmail      as conversas (28/11/2026): um documento por número (whatsapp-conversa-<número>, com ultimaEm),
 //                          ao vivo só enquanto a aba Conversas está aberta, até 40; a resposta da equipe é um pedido
 //                          tipo 'whatsapp' (origem 'conversa'), como o teste
@@ -18,6 +20,7 @@ import { robos as r } from '@nads/core';
 import { addDoc as addDocBruto, collection, deleteDoc as deleteDocBruto, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
+import { consultoriaParaGravar, lerConsultoriaSalva } from './consultoria';
 import type { RepoWhatsapp } from './whatsapp';
 import { imitacaoAtual } from '../../../comum/imitacao';
 
@@ -105,7 +108,17 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return r.lerChaves(s.exists() ? s.data() : null);
     },
     async gravarChaves(c, por) {
-      await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()));
+      // com merge (23/12/2026): o documento também guarda a consultoria (e o zerar), que as chaves não podem apagar
+      await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()), { merge: true });
+    },
+    async consultoria() {
+      const s = await getDoc(doc(db, 'config', 'whatsapp'));
+      return lerConsultoriaSalva(s.exists() ? s.data().consultoria : null);
+    },
+    async gravarConsultoria(o, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      await setDoc(doc(db, 'config', 'whatsapp'), consultoriaParaGravar(o, { nome: por || 'Central dos robôs', uid: conta.uid }, new Date().toISOString()), { merge: true });
     },
     async saber() {
       const s = await getDoc(doc(db, 'config', r.DOC_DO_SABER));

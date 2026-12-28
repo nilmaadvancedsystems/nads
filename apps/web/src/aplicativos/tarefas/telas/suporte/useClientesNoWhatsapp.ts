@@ -3,11 +3,12 @@
 // que esperam esta pessoa (sempre ao vivo, para o aviso), as recentes (só com a aba aberta) e a conversa aberta: o texto, os
 // arquivos, o áudio, citar, reagir, editar, apagar, encaminhar, o contato e a busca. Tudo sai pelo chip do robô; quem responde é
 // do core (robos/whatsappParaAPessoa.ts). Fixar e arquivar são de cada um, neste navegador.
-import { empresas as empresasDoCore, robos } from '@nads/core';
+import { empresas as empresasDoCore, robos, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
+import { consultoriaMarcada } from '../../../robos/dados/consultoria';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { caminhoDoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
@@ -29,7 +30,7 @@ const LINK_VALE_MS = 25 * 60 * 1000;
 /** o evento que abre a janela do WhatsApp na conversa (19/12/2026: mora em comum/abrirWhatsapp, para o resto do nads usar) */
 export { ABRIR_A_CONVERSA } from '../../../../comum/abrirWhatsapp';
 export const REACOES =['👍', '❤️', '😂', '😮', '😢', '🙏'];
-export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | 'sem-resposta' | 'sem-aceite' | `setor:${string}` | `lista:${string}`;
+export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | 'sem-resposta' | 'sem-aceite' | 'consultorias' | `setor:${string}` | `lista:${string}`;
 /** uma lista de conversas da pessoa (o "+" dos filtros) */
 export interface ListaDeConversas { id: string; nome: string; conversas: string[] }
 /** as cores do balão das minhas mensagens (a cor fica no CSS, .balao-<id>) */
@@ -137,6 +138,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   // o setor de quem escreve, para a assinatura no WhatsApp do cliente (21/12/2026)
+  const abrem = new Set(acesso.equipe().lista.filter(u => robos.usaOWhatsapp(u.nome, u.nivel)).map(u => u.uid));
   const meuSetor = equipe.find(u => u.nome === nome)?.setor || '';
   // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos
   const so = deTodos ? null : nome;
@@ -433,7 +435,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const agoraMs = Date.now();
   const semResposta = (c: robos.ConversaNaTela) => !!robos.esperaDe(c, agoraMs);
   const doSetor = (c: robos.ConversaNaTela, setor: string) => c.atendimento?.status === 'aberto' && c.atendimento.setor === setor;
-  const pedidos = todas.filter(c => paraMim(c) && !((adiados[c.id + '|' + c.atendimento?.protocolo] || 0) > agoraMs));
+  // no almoço o pedido não aparece na tela: na volta (ou clicando em Disponível), sim (23/12/2026)
+  const pedidos = usuarios.noAlmoco(acesso.status()[meuUid], agoraMs) ? [] : todas.filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
     /** o setor e quem cuida do protocolo aberto ("Contábil · Felipe"), para o selo na lista */
     setor: c.atendimento?.status === 'aberto' ? robos.nomeDoAtendimento(c.atendimento, nomeDe) : '',
@@ -448,8 +451,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   });
   /** fora das arquivadas, ou arquivada mas esperando esta pessoa: a lista e os contadores usam a mesma conta (19/12/2026) */
   const visivel = (c: robos.ConversaNaTela) => !arquivadas.includes(c.id) || meEsperam.has(c.id);
+  /** o atendimento aberto de uma consultoria que o cliente confirmou por escrito com a Sona (23/12/2026, novidade consultoria-pelo-chat) */
+  const comConsultoriaMarcada = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && consultoriaMarcada(c.atendimento.pedido);
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : visivel(c)
-    && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'sem-resposta' ? semResposta(c) : filtro === 'sem-aceite' ? deTodos && robos.semAceite(c.atendimento) : filtro.startsWith('setor:') ? deTodos && doSetor(c, filtro.slice(6)) : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
+    && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'sem-resposta' ? semResposta(c) : filtro === 'sem-aceite' ? deTodos && robos.semAceite(c.atendimento) : filtro === 'consultorias' ? comConsultoriaMarcada(c) : filtro.startsWith('setor:') ? deTodos && doSetor(c, filtro.slice(6)) : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
   // o link da foto vale 25 min (18/12/2026): vencido, a tela o trata como não buscado, e a conversa e o visor pedem outro
   const arq = (id: string): ArquivoBuscado | undefined => {
     const a = arquivos[id];
@@ -477,6 +482,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     filtro, setFiltro, quantasNaoLidas: todas.filter(c => visivel(c) && naoVista(c)).length, quantosAtendimentos: todas.filter(meuAtendimento).length,
     /** os contadores dos filtros de espera (19/12/2026); por setor e sem aceite, só para quem vê tudo */
     deTodos, quantosSemResposta: todas.filter(c => visivel(c) && semResposta(c)).length, quantosSemAceite: todas.filter(c => visivel(c) && robos.semAceite(c.atendimento)).length,
+    quantasConsultorias: todas.filter(c => visivel(c) && comConsultoriaMarcada(c)).length,
     quantosDoSetor: (setor: string) => todas.filter(c => visivel(c) && doSetor(c, setor)).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** para quem encaminhar (19/12/2026): todas as conversas, sem o filtro da lista (com as arquivadas) */
@@ -491,7 +497,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
       // o "Agora não" volta em 15 min: conta como novo de quando voltou
       pedidos: disponivel ? pedidos.map((c): EventoDoZap => {
         const a = c.atendimento as robos.AtendimentoComProtocolo, chave = c.id + '|' + a.protocolo;
-        const em = Math.max(adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
+        const em = Math.max((adiados[chave] || 0) > agoraMs ? 0 : adiados[chave] || 0, Date.parse(a.passos[a.passos.length - 1]?.em || a.abertoEm) || 0);
         return { chave: 'pedido|' + chave + '|' + em, conversa: c.id, pedido: true, titulo: 'Novo atendimento: ' + tituloDaConversa(c), texto: textoDoAviso(c, prefs.previa, a.pedido), partes: partesDoAviso(c, prefs.previa, a.pedido), foto: c.foto, inicial: inicial(tituloDaConversa(c)), em };
       }) : [],
     },
@@ -568,16 +574,16 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     },
     naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
     /** fixar no alto da conversa (para os dois lados) */
-    /** quem pode receber a transferência: a equipe ativa, com o setor */
-    equipe,
+    /** quem pode receber a transferência: a equipe ativa, com o setor; com a Sona só dos Diretores, só eles (23/12/2026) */
+    equipe: robos.NADSZAP_PARA_A_EQUIPE ? equipe : equipe.filter(p => abrem.has(p.uid)),
     /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); sem a pessoa, a fila do setor */
-    transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para o ' + robos.NOME_DO_SETOR[setor] + '…')).catch(naoConsegui('transferir')); },
+    transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'todos do ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('transferir')); },
     /** 22/12/2026: redirecionar sem protocolo, para a pessoa ou para o setor inteiro; nada vai ao cliente */
     redirecionar: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'redirecionar', setor, ...(pessoa ? { pessoa } : {}), ...(nota.trim() ? { nota: nota.trim() } : {}) }, nome).then(avisarDaAcao('A passagem da conversa', 'Passando a conversa para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'o ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('redirecionar')); },
     /** os pedidos de atendimento na tela desta pessoa (o cartão com Aceitar), do mais novo ao mais velho */
     pedidos: pedidos.map(c => {
       const a = c.atendimento as robos.AtendimentoComProtocolo;
-      return { id: c.id, chave: c.id + '|' + a.protocolo, protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], empresa: nomeNaLista(c), foto: c.foto, inicial: inicial(tituloDaConversa(c)), texto: ultimaDoCliente(c)?.texto || c.ultimaTexto, pedido: a.pedido || [], disse: robos.oQueOClienteDisse(a, c.mensagens), quando: hora(a.passos[a.passos.length - 1]?.em || a.abertoEm) };
+      return { id: c.id, chave: c.id + '|' + a.protocolo, protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], empresa: nomeNaLista(c), foto: c.foto, inicial: inicial(tituloDaConversa(c)), texto: ultimaDoCliente(c)?.texto || c.ultimaTexto, pedido: a.pedido || [], disse: robos.oQueOPedidoNaoDiz(robos.oQueOClienteDisse(a, c.mensagens), a.pedido || [], Date.parse(a.abertoEm)), quando: hora(a.passos[a.passos.length - 1]?.em || a.abertoEm) };
     }).sort((x, y) => y.protocolo.localeCompare(x.protocolo)),
     aceitarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id);
@@ -593,7 +599,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     adiarAtendimento: (id: string) => {
       const c = todas.find(x => x.id === id), agora = Date.now();
       if (!c?.atendimento) return;
-      setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + 15 * 60000]]));
+      setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + robos.ADIA_O_PEDIDO_MS]]));
     },
     /** `semConcluir` (21/12/2026): o "não deu para concluir", com o motivo escolhido e a explicação, que o cliente recebe; sem ele, concluído */
     /** o Devolver (21/12/2026): volta para quem transferiu, com o motivo */
@@ -626,10 +632,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
         quem: aberta.atendimento.responsaveis.map(nomeDe).filter(Boolean), desde: dia(aberta.atendimento.abertoEm),
         /** quem aceitou ('' = ninguém ainda) e se o Aceitar é desta pessoa */
         aceitoPor: aberta.atendimento.aceitoPor?.nome || '', paraMim: paraMim(aberta),
+        /** 23/12/2026: quem cuida sozinho não aparece no repassar do próprio setor */
+        cuidaSozinho: robos.quemCuidaSozinho(aberta.atendimento),
         /** 21/12/2026: o que o cliente quer (a lista da IA ou o motivo do robô), para quem vai assumir */
         pedido: aberta.atendimento.pedido || [],
         /** as palavras do cliente que abriram (21/12/2026, "mais específico") */
-        disse: robos.oQueOClienteDisse(aberta.atendimento, aberta.mensagens),
+        disse: robos.oQueOPedidoNaoDiz(robos.oQueOClienteDisse(aberta.atendimento, aberta.mensagens), aberta.atendimento.pedido || [], Date.parse(aberta.atendimento.abertoEm)),
         /** 21/12/2026: a nota de passagem presa no alto, para quem recebeu (até aceitar, ou o Ciente de quem já é o dono) */
         passagem: aberta.atendimento.passagem && (deTodos || aberta.atendimento.responsaveis.includes(meuUid)) ? { nota: aberta.atendimento.passagem.nota, por: robos.nomeCurto(aberta.atendimento.passagem.por) || 'Sona', devolvido: !!aberta.atendimento.passagem.devolvido } : null,
         souDono: !!meuUid && aberta.atendimento.aceitoPor?.uid === meuUid,

@@ -19,6 +19,12 @@ const CONTA = /\b(?:conta(?:\s+corrente)?|c\/c|cc)(?:\s+n[º°o]\.?)?\s*[:.\-–
 // "Agência/Conta: 3001/12345-6", "Agência | Conta ... \n 1234-5 | 12345-6"
 const JUNTAS = /ag[êe]ncia\s*[\/|]\s*conta[^\d\n]{0,40}\n?\s*(\d{1,5}(?:-[\dxX])?)\s*[\/|]\s*(\d[\d.]{2,18}(?:-[\dxX])?)/i;
 
+// O extrato do Nubank (23/12/2026, a 174 com oito contas erradas): o leitor do PDF devolve o cabeçalho grudado e fora de ordem,
+// "12.345.678/0001-90 0001CNPJ Agência Conta" e a conta na linha de baixo; e a contraparte do primeiro Pix ("Agência: 2557
+// Conta: 60355-4") já vem dentro do começo do texto. A agência do Nubank é sempre a 0001.
+const NUBANK = /(?:^|\s)(0001)\s*(?:CNPJ|CPF)\s*Ag[êe]ncia\s+Conta\s+(\d[\d.]{2,18}-[\dxX])(?!\d)/i;
+const MIOLO_DO_NUBANK = /VALORES EM R\$[\s\S]*?\n\s*Movimenta[çc][õo]es\s*\n/i;
+
 const digitos = s => String(s || '').replace(/\D/g, '');
 const limpo = s => String(s || '').replace(/\s+/g, '').replace(/\.$/, '');
 
@@ -33,7 +39,11 @@ function chaveDaConta(c) {
  * A conta precisa de pelo menos 4 dígitos ("Conta Corrente: 060 - SALINAS" é a agência do BNB, não a conta).
  */
 function contasDoTexto(texto) {
-  const topo = String(texto || '').slice(0, CABECALHO).replace(/[ \t]+/g, ' ');
+  let topo = String(texto || '').slice(0, CABECALHO).replace(/[ \t]+/g, ' ');
+  const nu = topo.match(NUBANK);
+  if (nu) return [{ agencia: nu[1], conta: limpo(nu[2]) }];
+  const miolo = topo.match(MIOLO_DO_NUBANK);
+  if (miolo) topo = topo.slice(0, miolo.index + miolo[0].length);   // daqui para baixo é a conta de quem pagou ou recebeu
   const juntas = topo.match(JUNTAS);
   if (juntas && digitos(juntas[2]).length >= 4) return [{ agencia: limpo(juntas[1]), conta: limpo(juntas[2]) }];
   const ag = topo.match(AGENCIA);
@@ -55,6 +65,7 @@ function contasNovas(cliente, contas) {
   const tem = new Set((cliente.contasBancarias || []).map(chaveDaConta));
   const vistas = new Set();
   return contas.filter(c => {
+    if (c.banco === 'nubank' && Number(digitos(c.agencia)) !== 1) return false;   // agência de outro banco: é a contraparte
     const k = chaveDaConta(c);
     if (tem.has(k) || vistas.has(k)) return false;
     vistas.add(k);

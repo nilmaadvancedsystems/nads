@@ -62,7 +62,7 @@ const codigo = [
   // a senha por pessoa na Área do Cliente (18/11/2026)
   'export { permissoesPorEmail, mesmasPermissoes, normalizarEmail, clienteAbreOLink, contaPrecisaZerar } from ' + caminho('packages/core/src/areaCliente/acessoPorPessoa.ts') + ';',
   // o e-mail de senha pelo robô (19/11/2026)
-  'export { pedidoDeSenha, linkDaPaginaDeSenha, emailDeSenha } from ' + caminho('packages/core/src/areaCliente/emailDeSenha.ts') + ';',
+  'export { pedidoDeSenha, pedidoDeSenhaSemLink, linksDoLogin, linkDaPaginaDeSenha, emailDeSenha } from ' + caminho('packages/core/src/areaCliente/emailDeSenha.ts') + ';',
   // a Tela de Insights (18/11/2026, ficha tela-de-insights)
   'export { rotinasPorPessoa, situacaoDoClienteDp, contarDp, contarChamados, contarEntregas, delegadasAtrasadas, fiscalPorPessoa, setorDoUsuario, empresasDoTabelaoFiscal, empresasDoInsight } from ' + caminho('packages/core/src/tarefas/regras/insights.ts') + ';',
   // o tabelão do Fiscal, para o Insights (19/11/2026)

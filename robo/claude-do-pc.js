@@ -55,6 +55,7 @@ try {
   // atualizar e reiniciar pela Central (30/11/2026, ganchos-do-escritorio.js): git pull e o laço liga de novo
   central.iniciarCentral({ db, maquina: 'escritorio', log, ganchos: require('./ganchos-do-escritorio').criarGanchosDoEscritorio({ log }) });
 } catch (err) { log('central dos robôs não ligou:', err.message); }
+try { require('./chave-do-github').iniciarChaveDoGithub({ db, log }); } catch (err) { log('a chave do GitHub não ligou:', err.message); }
 log('ligado: FGTS' + (process.env.ALTERDATA_NO_PC === '1' ? ', Alterdata' : '') + ', atendente de IA e suporte');
 
 function desligar() {

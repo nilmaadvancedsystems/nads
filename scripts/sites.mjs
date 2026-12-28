@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
 import { pegarAVez } from './publicacao.mjs';
+import { juntarComAArea } from './site-contabilidade.mjs';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const web = path.join(raiz, 'apps', 'web');
@@ -58,6 +59,14 @@ const SITES = {
   // gratuito, encheu e travou as publicações. O endereço cliente.nilmacontabilidade.com passa para este site; o antigo
   // (cliente-nilma) leva para lá com o mesmo caminho (firebase.json, redirects)
   cliente: { site: 'nilma-cliente', nome: 'Área do Cliente', tipo: 'app', aplicativo: 'cliente', banco: true, projeto: 'entregas-2e5e2' },
+  // (24/12/2026) o site da contabilidade com a Área do Cliente no MESMO endereço (o dono: "a area do cliente podia ficar no
+  // mesmo site tipo nilmacontabilidade.com/cliente [...] pra n ficar sambando de um site pro outro"): um site à parte do
+  // Firebase, para onde o domínio nilmacontabilidade.com aponta. comOSite põe o site na raiz e a página da Área em area.html
+  // (scripts/site-contabilidade.mjs), e o firebase.json manda /cliente, /mandei e /simulador-jornada para ela; por isso as
+  // peças do que está no ar são lidas a partir de /cliente (entrada), não da raiz. O endereço só da Área (o alvo "cliente",
+  // cliente.nilmacontabilidade.com) fica como sempre foi: é dele todo link já mandado a cliente, e nele a raiz e qualquer
+  // caminho continuam abrindo a Área. Os dois alvos saem SEMPRE juntos (JUNTOS, mais abaixo)
+  site: { site: 'nilma-contabilidade', nome: 'Site da contabilidade (com a Área do Cliente)', tipo: 'app', aplicativo: 'cliente', banco: true, projeto: 'entregas-2e5e2', comOSite: true, entrada: 'cliente' },
   'cliente-antigo': { site: 'cliente-nilma', nome: 'Área do Cliente (endereço antigo)', tipo: 'mudou', para: 'cliente' },
   // o site só para admin (Vitor, 21/10/2026; admin.nilmacontabilidade.com): o robô, o uso do sistema, a saúde do banco, a
   // cota, os feedbacks e o sistema e agentes. O pacote leva só o site do admin (vite.config.ts, nads-rotas-proprias)
@@ -97,6 +106,14 @@ if (!ids.length || invalidos.length) {
   process.exit(1);
 }
 
+// (24/12/2026) a Área do Cliente fica em dois endereços: sozinha (o alvo "cliente") e junto do site da contabilidade (o alvo
+// "site"). É o mesmo aplicativo nos dois, e um cliente pode abrir qualquer um: quem publica um leva o outro, da mesma cópia,
+// para os dois ficarem sempre na mesma versão. Uma prévia (--canal) pode ser de um só
+const JUNTOS = ['cliente', 'site'];
+if (!canal && JUNTOS.some(id => ids.includes(id))) {
+  for (const id of JUNTOS) if (!ids.includes(id)) { ids.push(id); console.log('sites: ' + SITES[id].nome + ' sai junto (a Área do Cliente é a mesma nos dois endereços)'); }
+}
+
 const soPrevia = ids.filter(id => SITES[id].soCanal);
 if (soPrevia.length && !canal) {
   console.error('sites: ' + soPrevia.join(', ') + ' só sai como prévia (use --canal=<nome>): o site no ar não pode virar ele.');
@@ -132,7 +149,7 @@ for (const id of ids) {
   const guardadas = path.join(principal, 'apps', 'web', 'dist-sites', '.assets-' + (s.pasta || id));
   if (s.tipo === 'app' && !canal) {
     guardarPecas(path.join(saida, 'assets'), guardadas);
-    await guardarPecasDoAr(url(s.site), guardadas);
+    await guardarPecasDoAr(url(s.site), guardadas, s.entrada);
   }
   fs.rmSync(saida, { recursive: true, force: true });
   if (s.tipo === 'app') {
@@ -141,6 +158,7 @@ for (const id of ids) {
     execSync('npx vite build --mode ' + (banco ? 'banco' : 'exemplos') + ' --outDir ' + JSON.stringify(saida) + ' --emptyOutDir', {
       cwd: web, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, VITE_APLICATIVO: s.aplicativo || id, ...(s.env || {}) },
     });
+    if (s.comOSite) console.log('sites: o site da contabilidade vai junto, na raiz (' + juntarComAArea(saida).length + ' arquivos); a ' + s.nome + ' fica em /cliente');
     if (!canal) devolverPecas(guardadas, path.join(saida, 'assets'));
     // o APK do app do Entregas vai junto no site da equipe (23/12/2026: "coloca uma forma facil de atualizar o apk"): o último
     // montado (npm run app:entregas) fica guardado na pasta principal, e toda publicação do site o leva de novo; o app instalado
@@ -164,12 +182,13 @@ if (canal) {
   process.exit(0);
 }
 /**
- * As peças da versão que está no ar, baixadas do próprio site (28/10/2026): do index.html, cada .js e .css que ele cita e,
+ * As peças da versão que está no ar, baixadas do próprio site (28/10/2026): da página do aplicativo (a raiz; `entrada`
+ * quando o aplicativo não fica na raiz do site, como a Área do Cliente em /cliente), cada .js e .css que ela cita e,
  * dentro deles, os pedaços que eles importam ("./Executor-abc.js", "assets/x.css"). Só as que ainda não estão guardadas.
  * O site devolve o index.html (200) para arquivo que não existe: o que vier em HTML não é peça. Sem rede, segue sem elas.
  */
 /* global fetch, AbortSignal -- os do Node 18+ */
-async function guardarPecasDoAr(site, para) {
+async function guardarPecasDoAr(site, para, entrada = '') {
   // só o próprio site que está sendo publicado (a trava das conexões confere isto)
   if (!SITE_DO_NADS.test(site)) return;
   const PECA = /(?:\.\/|\/?assets\/)([\w.~-]+\.(?:js|css|woff2?|ttf|png|svg|jpe?g|webp|wasm|mjs))(?=["'`?#)\s])/g;
@@ -179,7 +198,7 @@ async function guardarPecasDoAr(site, para) {
     return Buffer.from(await r.arrayBuffer());
   };
   try {
-    const html = await (await fetch(site + '/', { signal: AbortSignal.timeout(20000) })).text();
+    const html = await (await fetch(site + '/' + entrada, { signal: AbortSignal.timeout(20000) })).text();
     const fila = [...new Set([...html.matchAll(PECA)].map(m => m[1]))];
     const vistas = new Set(fila);
     fs.mkdirSync(para, { recursive: true });

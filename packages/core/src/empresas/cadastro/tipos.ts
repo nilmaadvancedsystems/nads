@@ -202,6 +202,8 @@ export interface CadastroDaEmpresa {
   codigo: number | null;
   /** null = os bancos nunca foram cadastrados (os aplicativos seguem com o que tinham antes) */
   bancos: ContaBancaria[] | null;
+  /** as contas de "O robô já sabe" que a pessoa excluiu (chaveDoBanco): não são sugeridas de novo (23/12/2026) */
+  bancosExcluidos?: string[];
   /** null = as contas padrão nunca foram cadastradas (o Creditor segue com as que ele salvou) */
   contasPadrao: ContasPadrao | null;
   /**

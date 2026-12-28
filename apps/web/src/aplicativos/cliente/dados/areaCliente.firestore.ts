@@ -11,11 +11,12 @@
 // resumo); os códigos e quem criou ficam fora da tela. A leitura campo a campo e os pedidos estão em espelho.ts.
 import { getApps, initializeApp } from 'firebase/app';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot, query, serverTimestamp, where, type DocumentSnapshot, type Firestore, type FirestoreError } from 'firebase/firestore';
-import { confirmPasswordReset, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, verifyPasswordResetCode, type Auth } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, confirmPasswordReset, getAuth, indexedDBLocalPersistence, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, verifyPasswordResetCode, type Auth } from 'firebase/auth';
 import { areaCliente as ac, demo, type mandei } from '@nads/core';
 import { MENSAGEM_BLOQUEADO, recusarNoModoDev } from '../../../comum/travaDoModoDev';
 import { AREA_VAZIA, type AvisoDoEscritorio, type CertificadoDigital, type EstadoDaArea, type FichaDaEmpresa, type RepoAreaCliente } from './areaCliente';
 import type { DanfeNoEspelho } from './biblioteca';
+import { soNestaVisita } from './visita';
 import {
   base64DosBytes, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerChamado, lerDocumentoDp, lerFaturamento, lerDanfe, lerGuia, lerListaDeNotas, lerExtratoDoMes, lerMarca, lerCertificado, lerCertidao, lerEntregas, lerParcelamentos, lerDocumentoDoEscritorio, lerFicha, lerPendencias, lerComunicados, lerTickets, lerPessoal, lerRecibo, lerResumo, nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou,
   type ChamadoPendente, type PartesDoEspelho, type RespostaPendente,
@@ -63,7 +64,37 @@ function loginDoCliente(): Auth {
  * login. Quem chama só pede depois que a função respondeu "precisa entrar": o link sem senha continua sem carregar o Auth.
  */
 export async function idTokenDoCliente(): Promise<string> {
-  try { return (await loginDoCliente().currentUser?.getIdToken()) ?? ''; } catch { return ''; }
+  // espera o login guardado terminar de carregar: na página recém-aberta o currentUser ainda está vazio, o pedido das guias
+  // saía sem login e ninguém perguntava de novo naquela visita (revisão de 24/12/2026)
+  try { const auth = loginDoCliente(); await auth.authStateReady(); return (await auth.currentUser?.getIdToken()) ?? ''; } catch { return ''; }
+}
+
+/**
+ * O login em uso está guardado só nesta aba? O Firebase guarda quem entrou sem "Continuar conectado" no sessionStorage, na
+ * chave `firebase:authUser:<chave do projeto>:cliente`, e tira de lá quando passa a usar o login do aparelho (o que outra aba
+ * guardou com a caixa marcada: na recarga ele tem preferência). Sem esta conferência, a aba "só nesta visita" recarregada
+ * contava a parada contra o login do aparelho e derrubava a outra aba (revisão de 24/12/2026).
+ */
+/**
+ * A aba de quem entrou sem "Continuar conectado" continua assim: o login feito depois nela (a tela de senha do link, a página
+ * de criar a senha) também fica só nela; sem isto, depois de recarregar a página ele ia para o aparelho e a parada desta aba
+ * deixava de valer. Só troca a guarda quando não há login em uso ou quando ele já é desta aba: o setPersistence MOVE o login
+ * em uso, e mover o do aparelho derrubava a outra aba antes mesmo de a senha ser conferida (revisão de 24/12/2026).
+ */
+async function guardarSoNaAbaSeForDela(auth: Auth): Promise<void> {
+  if (!soNestaVisita()) return;
+  await auth.authStateReady();
+  if (!auth.currentUser || loginGuardadoNaAba()) await setPersistence(auth, browserSessionPersistence);
+}
+
+export function loginGuardadoNaAba(): boolean {
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const chave = sessionStorage.key(i) ?? '';
+      if (chave.startsWith('firebase:authUser:') && chave.endsWith(':cliente')) return true;
+    }
+  } catch { /* sem armazenamento: nada fica guardado na aba */ }
+  return false;
 }
 
 /** O erro do login em português (sem dizer se o e-mail existe: só "não deu") */
@@ -73,15 +104,44 @@ function erroDoLogin(e: unknown): string {
   if (c === 'auth/network-request-failed') return 'Sem internet agora. Confira a conexão e tente de novo.';
   if (c === 'auth/invalid-email') return 'Este e-mail não parece certo.';
   if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials')
-    return 'E-mail ou senha não conferem. Se for o primeiro acesso, use "Criar ou trocar a senha".';
+    return 'E-mail ou senha não conferem. Para criar ou trocar a senha, toque em "Primeiro acesso ou esqueceu a senha".';
   // o resto (um problema do lado do escritório): o código ajuda o escritório a achar a causa
   return 'Não deu certo agora' + (c ? ' (' + c.replace('auth/', '') + ')' : '') + '. Tente de novo; se continuar, avise o escritório.';
+}
+
+/** O erro da entrada sem o link: a mesma frase para e-mail torto, errado ou que não existe (ninguém descobre quem é cliente). */
+export function erroDaPorta(e: unknown): string {
+  const c = String((e as { code?: string } | null)?.code ?? '');
+  return /^auth\/(invalid-email|invalid-credential|wrong-password|user-not-found|user-disabled|invalid-login-credentials)$/.test(c) ? 'E-mail ou senha não conferem.' : erroDoLogin(e);
+}
+
+const EMAIL_CERTO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
+/** a tela de entrar no endereço que está na lista de domínios do login do Firebase (o nilmacontabilidade.com não está) */
+const ENTRADA_DA_AREA = 'https://cliente.nilmacontabilidade.com/cliente';
+const mandarEmailDeSenha = recusarNoModoDev(sendPasswordResetEmail);
+
+/**
+ * O e-mail do Firebase para criar ou trocar a senha, com a volta para `volta`. Não conta se o e-mail existe: sem conta, ou com
+ * a conta desligada, termina como se tivesse mandado. Se o Firebase não aceitar o domínio da volta (19/11/2026:
+ * UNAUTHORIZED_DOMAIN), manda sem ela: a pessoa cria a senha na página do Firebase e abre a Área de novo.
+ */
+async function emailDoFirebase(email: string, volta: string): Promise<void> {
+  const codigo = (err: unknown) => String((err as { code?: string } | null)?.code ?? '');
+  const semConta = (err: unknown) => /user-(not-found|disabled)/.test(codigo(err));
+  const erro = (err: unknown) => (err instanceof Error && err.message === MENSAGEM_BLOQUEADO ? err : new Error(erroDoLogin(err), { cause: err }));
+  try { await mandarEmailDeSenha(loginDoCliente(), email, { url: volta }); }
+  catch (err) {
+    if (semConta(err)) return;
+    if (!/unauthorized-(continue-uri|domain)|invalid-continue-uri/.test(codigo(err))) throw erro(err);
+    try { await mandarEmailDeSenha(loginDoCliente(), email); }
+    catch (err2) { if (!semConta(err2)) throw erro(err2); }
+  }
 }
 
 /** O erro do link de criar a senha (o código do e-mail) (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?") */
 function erroDoCodigo(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code ?? '');
-  if (c === 'auth/expired-action-code' || c === 'auth/invalid-action-code') return 'Este link já foi usado ou venceu. Peça outro na tela de entrar, em "Criar ou trocar a senha".';
+  if (c === 'auth/expired-action-code' || c === 'auth/invalid-action-code') return 'Este link já foi usado ou venceu. Peça outro na tela de entrar, em "Primeiro acesso ou esqueceu a senha".';
   if (c === 'auth/weak-password') return 'Esta senha é fraca demais. Use pelo menos 8 letras e números.';
   if (c === 'auth/network-request-failed') return 'Sem internet agora. Confira a conexão e tente de novo.';
   return 'Não deu certo agora' + (c ? ' (' + c.replace('auth/', '') + ')' : '') + '. Tente de novo; se continuar, avise o escritório.';
@@ -94,6 +154,8 @@ function mensagemDoErro(e: unknown): string {
   const codigo = (e as { code?: string } | null)?.code ?? '';
   return codigo === 'permission-denied' ? LINK_RUIM : 'Não deu para enviar agora. Confira a internet e tente de novo.';
 }
+/** quanto a tela do link com senha espera o login responder antes de mostrar a tela de senha */
+const ESPERA_DO_LOGIN_MS = 6000;
 /** o link não existe, foi revogado ou trocado: as regras recusam a leitura */
 const linkRecusado = (e: FirestoreError) => e.code === 'permission-denied' || e.code === 'not-found';
 
@@ -137,11 +199,15 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     const a = (claims as { a?: unknown }).a;
     const tokens = Array.isArray(a) ? a.filter((t): t is string => typeof t === 'string' && ehTokenDoLink(t)) : [];
     const b = abrir();
-    return Promise.all(tokens.map(async token => {
-      const s = await getDoc(doc(b, 'areasCliente', token)).catch(() => null);
+    const lista = await Promise.all(tokens.map(async token => {
+      // o link trocado ou apagado não entra na lista. Para o cliente o banco recusa a leitura dele (a regra só deixa ler o link
+      // que existe), não devolve um documento vazio; só a falha de rede fica como "Sua empresa" (24/12/2026)
+      const s = await getDoc(doc(b, 'areasCliente', token)).catch((e: FirestoreError) => (linkRecusado(e) ? 'apagado' as const : null));
+      if (s === 'apagado' || (s && !s.exists())) return null;
       const nome = s?.exists() ? s.get('nome') : '';
       return { token, nome: typeof nome === 'string' && nome.trim() ? nome.trim() : 'Sua empresa' };
     }));
+    return lista.filter(e => e !== null);
   };
 
   // o que o cliente mandou nesta página e o robô ainda não devolveu pelo espelho (por token)
@@ -202,24 +268,35 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       // a senha (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa"): o link com exigeSenha só abre o espelho para quem entrou com
       // um e-mail que tem este link no login (a regra do banco confere o mesmo); sem isso, a tela de entrar
       let autorizado = false;
+      // o login já respondeu a primeira vez? Até lá a tela fica no "carregando": quem acabava de entrar pela entrada do site
+      // via a tela de senha piscar antes de a empresa abrir (24/12/2026). Se ele demorar, a tela de senha aparece assim mesmo
+      let loginRespondeu = false;
       let ultimaFoto: DocumentSnapshot | null = null;
       let ouvindoLogin = false;
       const ouvirLogin = () => {
         if (ouvindoLogin) return;
         ouvindoLogin = true;
+        const semResposta = () => { if (loginRespondeu) return; loginRespondeu = true; if (!autorizado) pedirSenha(); };
+        const espera = setTimeout(semResposta, ESPERA_DO_LOGIN_MS);
+        paradas.push(() => clearTimeout(espera));
         paradas.push(onAuthStateChanged(loginDoCliente(), u => {
           void (u ? u.getIdTokenResult(true) : Promise.resolve(null)).then(r => {
+            // a assinatura parou enquanto o login respondia (a tela saiu, ou assinou de novo): não liga mais nenhum ouvinte
+            if (parado) return;
+            const primeira = !loginRespondeu;
+            loginRespondeu = true;
             const agora = ac.clienteAbreOLink(r?.claims, token);
-            if (agora === autorizado) return;
+            if (agora === autorizado) { if (primeira && !agora) pedirSenha(); return; }
             autorizado = agora;
             // entrou: abre o espelho; saiu com ele aberto: recomeça (a tela de entrar volta)
             if (autorizado && ultimaFoto) aoLink(ultimaFoto);
             else if (!autorizado && ouvindoEspelho) { parar(); aoMudar({ ...AREA_VAZIA, carregado: true, valido: true, pedeLogin: { nome: nomeDoLink } }); }
-          }).catch(() => undefined);
+          }).catch(semResposta);
         }));
       };
       // primeiro o link: só com ele de pé o resto é ouvido (link ruim = um só "permission-denied", não seis)
       let pararTeste: (() => void) | null = null;
+      const pedirSenha = () => { if (!ouvindoEspelho && !pararTeste) mostrar({ ...AREA_VAZIA, carregado: true, valido: true, pedeLogin: { nome: nomeDoLink } }); };
       const aoLink = (s: DocumentSnapshot) => {
         ultimaFoto = s;
         if (!s.exists()) { invalido(); return; }
@@ -228,7 +305,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         // a senha vem antes de tudo, também na empresa de teste (assim dá para testar a tela de entrar nela; 18/11/2026)
         if (s.get('exigeSenha') === true && !autorizado) {
           ouvirLogin();
-          if (!ouvindoEspelho && !pararTeste) mostrar({ ...AREA_VAZIA, carregado: true, valido: true, pedeLogin: { nome: nomeDoLink } });
+          if (loginRespondeu) pedirSenha();
           return;
         }
         // a empresa de teste: para de ouvir o banco e mostra os dados de exemplo
@@ -296,6 +373,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       const auth = loginDoCliente();
       let claims: unknown;
       try {
+        await guardarSoNaAbaSeForDela(auth);
         const c = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
         claims = (await c.user.getIdTokenResult(true)).claims;
       } catch (e) { throw new Error(erroDoLogin(e), { cause: e }); }
@@ -304,9 +382,35 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         throw new Error('Este e-mail não tem acesso a esta empresa. Peça ao escritório para incluir você.');
       }
     },
+    // a entrada sem o link (23/12/2026; o dono: "a pessoa que ja for cliente logue por ela e acesse por esse site"): as empresas
+    // vêm do login. Conta da equipe e cliente sem empresa recebem a mesma frase e saem na hora
+    async entrarSemLink(email, senha, continuar) {
+      const auth = loginDoCliente();
+      let claims: Record<string, unknown>;
+      let entrou = false;
+      try {
+        // "Continuar conectado" usa a guarda padrão do login, a que as outras abas acompanham: com a do localStorage, abrir o
+        // site em outra aba derrubava o login desta (24/12/2026). Navegador sem ela: a do localStorage
+        const noAparelho = typeof indexedDB === 'undefined' ? browserLocalPersistence : indexedDBLocalPersistence;
+        await setPersistence(auth, continuar ? noAparelho : browserSessionPersistence);
+        const c = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
+        entrou = true;
+        claims = (await c.user.getIdTokenResult(true)).claims;
+      } catch (e) {
+        // entrou e a conferência falhou logo depois (a rede caiu no meio): não fica um login pela metade
+        if (entrou) await signOut(auth).catch(() => undefined);
+        throw new Error(erroDaPorta(e), { cause: e });
+      }
+      const empresas = claims.cliente === true ? await empresasDoLogin(claims) : [];
+      if (!empresas.length) {
+        await signOut(auth).catch(() => undefined);
+        throw new Error('Este e-mail ainda não abre nenhuma empresa. Fale com o escritório.');
+      }
+      return empresas;
+    },
     async criarSenha(token, email) {
       const e = email.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) throw new Error('Este e-mail não parece certo.');
+      if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
       // primeiro pelo robô (19/11/2026; o dono: "Sim, pelo robô"): o e-mail da Nilma, em português, com o link da página
       // própria. O robô só manda se este e-mail tem acesso a este link. Se a caixa ainda não aceitar (a regra), o e-mail do Firebase
       const pedido = ac.pedidoDeSenha(token, e);
@@ -314,21 +418,25 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         try { await addDoc(collection(abrir(), 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() }); return; }
         catch (err) { if (err instanceof Error && err.message === MENSAGEM_BLOQUEADO) throw err; /* segue para o e-mail do Firebase */ }
       }
-      // volta para este link depois de criar a senha; o Firebase não diz se o e-mail existe (não deixa adivinhar quem tem acesso).
-      // Se o domínio da Área ainda não estiver na lista do login do Firebase (19/11/2026: UNAUTHORIZED_DOMAIN), manda sem a
-      // volta: a pessoa cria a senha na página do Firebase e abre o link de novo
-      const codigo = (err: unknown) => String((err as { code?: string } | null)?.code ?? '');
-      try { await sendPasswordResetEmail(loginDoCliente(), e, { url: location.origin + '/cliente/' + token }); }
-      catch (err) {
-        if (codigo(err) === 'auth/user-not-found') return;
-        if (!/unauthorized-(continue-uri|domain)|invalid-continue-uri/.test(codigo(err))) throw new Error(erroDoLogin(err), { cause: err });
-        try { await sendPasswordResetEmail(loginDoCliente(), e); }
-        catch (err2) { if (codigo(err2) !== 'auth/user-not-found') throw new Error(erroDoLogin(err2), { cause: err2 }); }
+      await emailDoFirebase(e, location.origin + '/cliente/' + token);
+    },
+    // a tela de entrar, sem o link (24/12/2026; o dono: "a pessoa ter autonomia de resetar a propria senha" e, sobre o e-mail do
+    // Firebase, "ta caindo em spawm"): o pedido vai ao robô só com o e-mail. Se a caixa recusar, o e-mail do Firebase, com a volta
+    // no endereço da Área, que o login do Firebase aceita
+    async criarSenhaSemLink(email) {
+      const e = email.trim().toLowerCase();
+      if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
+      const pedido = ac.pedidoDeSenhaSemLink(e);
+      if (pedido) {
+        try { await addDoc(collection(abrir(), 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() }); return; }
+        catch (err) { if (err instanceof Error && err.message === MENSAGEM_BLOQUEADO) throw err; /* segue para o e-mail do Firebase */ }
       }
+      await emailDoFirebase(e, ENTRADA_DA_AREA);
     },
     async sair() {
       await signOut(loginDoCliente()).catch(() => undefined);
     },
+    loginSoDestaAba: loginGuardadoNaAba,
     // a página própria de criar a senha (19/11/2026; o dono, sobre a página "Senha alterada" do Firebase: "tem como melhorar isso?")
     async conferirCodigoDaSenha(codigo) {
       try { return await verifyPasswordResetCode(loginDoCliente(), codigo); }
@@ -341,6 +449,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       catch (e) { throw new Error(erroDoCodigo(e), { cause: e }); }
       // já entra com a senha nova e acha as empresas que esta pessoa abre (o nome vem do documento do link)
       try {
+        await guardarSoNaAbaSeForDela(auth);
         const c = await signInWithEmailAndPassword(auth, email, senha);
         return await empresasDoLogin((await c.user.getIdTokenResult(true)).claims);
       } catch { return []; }
@@ -592,8 +701,11 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     avaliarChamado: (token, id, nota, comentario) => de(token).avaliarChamado(tk(token), id, nota, comentario),
     // a senha vale só no banco (a empresa de teste nunca pede)
     entrar: (token, email, senha) => doBanco.entrar(token, email, senha),
+    entrarSemLink: (email, senha, continuar) => doBanco.entrarSemLink(email, senha, continuar),
     criarSenha: (token, email) => doBanco.criarSenha(token, email),
+    criarSenhaSemLink: email => doBanco.criarSenhaSemLink(email),
     sair: () => doBanco.sair(),
+    loginSoDestaAba: () => doBanco.loginSoDestaAba(),
     acompanharConta: aoMudar => doBanco.acompanharConta(aoMudar),
     conferirCodigoDaSenha: codigo => doBanco.conferirCodigoDaSenha(codigo),
     gravarSenha: (codigo, senha) => doBanco.gravarSenha(codigo, senha),

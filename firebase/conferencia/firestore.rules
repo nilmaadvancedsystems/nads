@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Fechado em 25/12/2026: os dados do Contábil foram copiados para o Entregas (conferencia e extrator), que exige o login da
+    // equipe. Aqui ficou só a cópia de antes; nenhum aplicativo lê nem grava mais neste banco.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

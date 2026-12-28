@@ -14,6 +14,14 @@ export function lerPerfis(): PerfilGuardado[] {
   }
 }
 
+/** O Sair: tira do aparelho as empresas da conta que saiu e devolve a lista que ficou. */
+export function esquecerAsDaConta(tokens: readonly string[]): PerfilGuardado[] {
+  const dela = new Set(tokens);
+  const lista = lerPerfis().filter(p => !dela.has(p.token));
+  guardarPerfis(lista);
+  return lista;
+}
+
 export function guardarPerfis(lista: readonly PerfilGuardado[]): void {
   try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { /* sem armazenamento: a troca só não lembra */ }
 }

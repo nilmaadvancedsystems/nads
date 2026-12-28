@@ -7,6 +7,8 @@
 // Só a lógica: robo/whatsapp.js grava (o contador numa transação, o atendimento no documento da conversa).
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import { expedienteDoDia } from './whatsappExpediente';
+import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+import { lerPeriodo } from './whatsappPeriodo';
 
 export const SETORES_DO_ATENDIMENTO: readonly SetorQueResponde[] = ['fiscal', 'contabil', 'dp'];
 export const NOME_DO_SETOR: Record<SetorQueResponde, string> = { fiscal: 'Fiscal', contabil: 'Contábil', dp: 'DP' };
@@ -40,7 +42,8 @@ export const MAX_ATENDIMENTOS_ANTIGOS = 20;
 /** o documento do contador (config/whatsappProtocolo): um por ano */
 export const CONTADOR_DO_PROTOCOLO = 'whatsappProtocolo';
 
-export type MotivoDoEncerramento = 'equipe' | 'sem-resposta';
+/** 'troca' (23/12/2026) = o cliente preferiu outra pessoa: este se encerra e abre outro */
+export type MotivoDoEncerramento = 'equipe' | 'sem-resposta' | 'troca';
 /**
  * Como terminou (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar"): sem o
  * campo, concluído (os de antes também); 'nao-concluido' leva o motivo só para a equipe e não pergunta a nota.
@@ -71,9 +74,9 @@ export interface PassoDoProtocolo {
   em: string;
   /**
    * 21/12/2026: 'devolvido' (o Devolver, ou o prazo de aceite vencido) e 'cobrado' (30 min de expediente sem ninguém aceitar:
-   * o responsável do setor foi avisado)
+   * o responsável do setor foi avisado). 23/12/2026: 'chamado' (o cliente esperando, a Sona chamou de novo quem ainda não aceitou)
    */
-  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado' | 'devolvido' | 'cobrado';
+  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado' | 'devolvido' | 'cobrado' | 'chamado';
   setor: SetorQueResponde;
   /** quem fez (o nome; 'robô' quando foi o autoatendimento) */
   por: string;
@@ -85,7 +88,7 @@ export interface PassoDoProtocolo {
   fila?: boolean;
 }
 
-const TIPOS_DO_PASSO: readonly PassoDoProtocolo['tipo'][] = ['aberto', 'encaminhado', 'aceito', 'encerrado', 'devolvido', 'cobrado'];
+const TIPOS_DO_PASSO: readonly PassoDoProtocolo['tipo'][] = ['aberto', 'encaminhado', 'aceito', 'encerrado', 'devolvido', 'cobrado', 'chamado'];
 /** a nota de passagem: o que o cliente quer, o que já foi feito e o que foi prometido (só a equipe vê) */
 export const MAX_NOTA_DE_PASSAGEM = 500;
 
@@ -227,7 +230,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),
     ...(palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
-    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
+    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' || a.motivo === 'troca' ? { motivo: a.motivo } : {}),
     ...(a.resultado === 'nao-concluido' ? {
       resultado: 'nao-concluido' as const, ...(ehPorQue(a.porQue) ? { porQue: a.porQue } : {}),
       ...(texto(a.explicacao) ? { explicacao: texto(a.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE) } : {}),
@@ -267,6 +270,25 @@ export function oQueOClienteDisse(a: AtendimentoComProtocolo, mensagens: readonl
   const abriu = Date.parse(a.abertoEm);
   return mensagens.filter(m => m.de === 'cliente' && !m.apagada && Date.parse(m.em) <= abriu && Date.parse(m.em) > abriu - 30 * 60000 && !/^(📊|📎|🎤)/u.test(m.texto))
     .map(m => palavrasDoCliente(m.texto)).filter(Boolean).slice(-3).join('\n').slice(0, MAX_PALAVRAS_DO_CLIENTE);
+}
+
+// o que não acrescenta nada ao pedido: cumprimento, "sim", "quero", "por favor"
+const SEM_NOVIDADE = /^(ola|bom|boa|dia|tarde|noite|tudo|bem|sim|nao|isso|certo|quero|queria|gostaria|preciso|precisava|pode|podem|poderia|manda|mandar|enviar|envia|favor|obrigad[oa]|por|para|pra|pro|com|que|uma?s?|uns|del[ea]s?|meus?|minhas?|dos|das|aos?|voces?|seria|sao|the)$/;
+const DO_PERIODO = /^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|^(anos?|mes|meses|passad[oa]|ultim[oa]s?|retrasado|atual|inteiro|todo|ate|primeir[oa]|segund[oa]|(bi|tri|quadri|se)mestres?)$/;
+const semAcento = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/**
+ * As palavras do cliente que o pedido ainda não diz (23/12/2026, o Vitor: "deixa mais direto"): "Ano passado" some quando o pedido já
+ * traz "de 01/2025 a 12/2025", e o "sim" também; "preciso até amanhã" fica. `em` = quando abriu (o "ano passado" conta dali).
+ */
+export function oQueOPedidoNaoDiz(disse: string, itens: readonly string[], em: number): string {
+  const pedido = semAcento(itens.join(' '));
+  if (!pedido) return disse;
+  return disse.split('\n').map(l => l.trim()).filter(l => {
+    const t = semAcento(l), periodo = lerPeriodo(l, em), noPedido = !!periodo && pedido.includes(periodo);
+    if (!t || pedido.includes(t)) return false;
+    const palavras = (t.match(/[a-z0-9]{2,}/g) || []).filter(p => (/\d/.test(p) ? !noPedido : p.length > 2 && !SEM_NOVIDADE.test(p) && !(noPedido && DO_PERIODO.test(p))));
+    return palavras.some(p => !pedido.includes(p));
+  }).join('\n');
 }
 
 /** as palavras do cliente guardadas no protocolo; o número do menu, o "menu", o "oi" e o "ok" ficam de fora */
@@ -349,6 +371,13 @@ export function passagemLida(a: AtendimentoComProtocolo): AtendimentoComProtocol
 /** 30 min de expediente sem ninguém do setor aceitar: o responsável do setor foi avisado (o passo marca, para não repetir). */
 export function atendimentoCobrado(a: AtendimentoComProtocolo, agora: Date, avisados: readonly string[]): AtendimentoComProtocolo {
   return { ...a, passos: comPasso(a, { em: agora.toISOString(), tipo: 'cobrado', setor: a.setor, por: 'robô', para: uids(avisados) }) };
+}
+
+/** A Sona chamou de novo quem ainda não aceitou (whatsappEsperaDoAceite.ts): o pedido volta a tocar na tela dela. */
+export function atendimentoChamado(a: AtendimentoComProtocolo, agora: Date): AtendimentoComProtocolo {
+  // chamou duas vezes seguidas: fica só a última
+  const antes = a.passos[a.passos.length - 1]?.tipo === 'chamado' ? { ...a, passos: a.passos.slice(0, -1) } : a;
+  return { ...a, passos: comPasso(antes, { em: agora.toISOString(), tipo: 'chamado', setor: a.setor, por: 'robô', para: a.responsaveis }) };
 }
 
 /** Aceito na tela (ou respondido direto pela conversa): a pessoa passa a ser a única que cuida. */
@@ -487,8 +516,9 @@ export function avisosDoProtocolo(atendimentos: readonly AtendimentoComProtocolo
     if (p.tipo === 'cobrado') {
       return [comHora(p, '⏰ Ninguém do ' + NOME_DO_SETOR[p.setor] + ' aceitou o nº ' + a.protocolo + ' em 30 min: ' + (nomes(p.para) ? 'avisamos ' + nomes(p.para) : 'avisamos os admins'))];
     }
+    if (p.tipo === 'chamado') return [comHora(p, '🔔 O cliente está esperando: a Sona chamou ' + (nomes(p.para) || 'a equipe') + ' de novo')];
     if ((p.tipo !== 'encaminhado' && p.tipo !== 'devolvido') || !antes) return [];
-    const para = p.fila ? NOME_DO_SETOR[p.setor] + ' (fila do setor)' : lado(p.setor, p.para);
+    const para = p.fila && p.para?.length !== 1 ? NOME_DO_SETOR[p.setor] + ' (fila do setor)' : lado(p.setor, p.para);
     const caminho = autor(p.por) + (p.tipo === 'devolvido' ? ' devolveu' : ' passou') + ' o atendimento nº ' + a.protocolo + ': ' + lado(antes.setor, antes.para) + ' → ' + para;
     return [comHora(p, (p.tipo === 'devolvido' ? '↩ ' : '↪ ') + caminho + (p.nota ? (p.tipo === 'devolvido' ? ' · Motivo: ' : ' · Nota: ') + p.nota : ''))];
   })).sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0));
@@ -506,7 +536,7 @@ export interface ProtocoloNoHistorico {
   aceitoEm: string;
   encerradoEm: string;
   /** 'concluido', 'nao-concluido' ou 'sem-resposta'; '' = aberto */
-  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta';
+  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta' | 'troca';
   /** o motivo do sem concluir, como a equipe lê ('' nos outros) */
   porQue: string;
   /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
@@ -534,14 +564,14 @@ export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProt
     .filter(a => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo))
     .map(a => {
       const porQue = porQueParaAEquipe(a);
-      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : 'Concluído';
+      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : a.motivo === 'troca' ? 'O cliente preferiu outra pessoa' : 'Concluído';
       const notas = a.passos.filter(p => !!p.nota && (p.tipo === 'encaminhado' || p.tipo === 'devolvido')).map(p => ({ em: p.em, por: autor(p.por), texto: p.nota || '', devolvido: p.tipo === 'devolvido' }));
       // a nota ainda presa no alto que não chegou aos passos (os primeiros, antes do passo levar a nota)
       if (a.passagem && !notas.some(n => n.texto === a.passagem?.nota)) notas.push({ em: a.passagem.em, por: autor(a.passagem.por), texto: a.passagem.nota, devolvido: !!a.passagem.devolvido });
       return {
         protocolo: a.protocolo, setor: a.setor, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm,
         aceitoEm: a.passos.find(p => p.tipo === 'aceito')?.em || a.aceitoPor?.em || '', encerradoEm: a.encerradoEm || '',
-        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : 'concluido', porQue,
+        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : a.motivo === 'troca' ? 'troca' : 'concluido', porQue,
         situacao, pedido: a.pedido || [], disse: a.disse || '', notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
       };
     });
@@ -583,7 +613,7 @@ export function numerosDosAtendimentos(lista: readonly ProtocoloNoHistorico[]): 
     avaliados: notas.length,
     media: notas.length ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10 : 0,
     minutosAteAceitar: mediana(so(lista.filter(p => p.aceitoEm).map(p => minutos(p.abertoEm, p.aceitoEm)))),
-    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta').map(p => minutos(p.abertoEm, p.encerradoEm)))),
+    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta' && p.fim !== 'troca').map(p => minutos(p.abertoEm, p.encerradoEm)))),
     passados: lista.filter(p => p.notas.length > 0).length,
   };
 }
@@ -611,9 +641,43 @@ export function resumoDosAtendimentos(lista: readonly ProtocoloNoHistorico[], de
   };
 }
 
-/** O cliente avisado de que a pessoa aceitou o atendimento. */
-export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
-  '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';
+/**
+ * O aceite (23/12/2026, o Vitor: "Vitor entrou no chat, foi um prazer conversar com você, até a próxima, e uma carinha triste"): a Sona
+ * apresenta quem chegou e se despede. `conversou` = falso: ela não tinha falado com o cliente (a equipe começou), então só apresenta.
+ */
+export const FRASES_DO_ACEITE: readonly string[] = [
+  '{nome} entrou no chat, foi um prazer conversar com você, até a próxima. 😢',
+  '{nome} chegou para te atender, adorei conversar com você, até mais. 😢',
+  'Prontinho, {nome} está aqui com você, já vou indo, foi um prazer. 😢',
+  '{nome} já está no chat, vou sentir saudade, até a próxima. 😢',
+  'Agora você fica com {nome}, gostei muito de falar com você, até logo. 😢',
+  '{nome} entrou na conversa, eu me despeço por aqui, foi muito bom falar com você. 😢',
+  'Deixo você com {nome}, foi uma alegria te atender, até a próxima. 😢',
+  '{nome} chegou, minha parte termina aqui, obrigada pela conversa e até breve. 😢',
+];
+export const FRASES_DE_QUEM_CHEGOU: readonly string[] = ['{nome} entrou no chat para falar com você.', '{nome} chegou para te atender.', '{nome} já está no chat com você.'];
+export const textoDoAceito = (nome: string, voz: Voz = vozDaSona(), conversou = true): string =>
+  dizer(voz, conversou ? FRASES_DO_ACEITE : FRASES_DE_QUEM_CHEGOU, { nome: '*' + (nomeCurto(nome) || 'A equipe') + '*' });
+
+// O encerramento de quem conversou com a Sona (o número sem empresa no cadastro; 23/12/2026, as personas: saía "Obrigado", "Olá!" e
+// "mande *menu*", fora do jeito dela). Só o concluído e o sem resposta; o sem concluir leva o porquê escolhido pela equipe.
+export const FRASES_DO_ENCERRADO_DA_SONA: readonly string[] = [
+  'O atendimento *{protocolo}* foi encerrado, obrigada por falar com a gente 😊',
+  'Encerramos o atendimento *{protocolo}*, obrigada pelo contato 😊',
+  'Atendimento *{protocolo}* encerrado, foi um prazer te atender 😊',
+];
+export const FRASES_SEM_RESPOSTA_DA_SONA: readonly string[] = [
+  'Encerrei o atendimento *{protocolo}* porque ficou 3 dias úteis sem resposta, se ainda precisar é só me chamar aqui 😊',
+  'O atendimento *{protocolo}* ficou 3 dias úteis sem resposta e foi encerrado, quando precisar é só me chamar 😊',
+];
+export const textoDoEncerradoDaSona = (protocolo: string, motivo: MotivoDoEncerramento, voz: Voz = vozDaSona()): string =>
+  dizer(voz, motivo === 'sem-resposta' ? FRASES_SEM_RESPOSTA_DA_SONA : FRASES_DO_ENCERRADO_DA_SONA, { protocolo });
+/** a nota e o comentário, no jeito dela */
+export const obrigadaPelaNota = (nota: number, comentou = false): string =>
+  nota >= 4 ? 'Muito obrigada pela nota ' + nota + ' 😊' : comentou ? 'Obrigada pela nota ' + nota + ', já passei o seu comentário para a equipe' : 'Obrigada pela nota ' + nota + ', se quiser me conta o que aconteceu, que eu passo para a equipe';
+export const OBRIGADA_PELO_COMENTARIO = 'Obrigada por me contar, já passei para a equipe';
+/** por quanto tempo a mensagem depois da nota baixa tocada na enquete vale como o comentário dela */
+export const COMENTARIO_VALE_MS = 10 * 60000;
 
 /** "a explicação" → "a explicação." (com o ponto final, se faltar) */
 const comPonto = (t: string) => (/[.!?…)]$/.test(t) ? t : t + '.');

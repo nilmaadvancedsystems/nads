@@ -1,3 +1,4 @@
+import { errosDaFrase } from './whatsappJeitoDaSona';
 import { describe, expect, it } from 'vitest';
 import { conversaComMensagem, lerConversa } from './whatsappAtendimento';
 import { comNomeDaPessoa } from './whatsappParaAPessoa';
@@ -105,7 +106,11 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     const passado = P.atendimentoEncaminhado(aceito, 'fiscal', ['u2'], agora, 'Bruno');
     expect(passado.aceitoPor).toBeUndefined();
     expect(P.pedidoNaTela(passado, 'u2')).toBe(true);
-    expect(P.textoDoAceito('2026-000001', 'contabil', 'Felipe Souza')).toBe('✅ *Felipe*, do *Contábil*, já está com o seu atendimento *nº 2026-000001*. Pode falar por aqui.');
+    // a Sona apresenta quem chegou e se despede (23/12/2026); quem ela não atendeu recebe só a apresentação
+    expect(P.textoDoAceito('Felipe Souza')).toBe('*Felipe* entrou no chat, foi um prazer conversar com você, até a próxima. 😢');
+    expect(P.textoDoAceito('Felipe Souza', undefined, false)).toBe('*Felipe* entrou no chat para falar com você.');
+    for (const f of [...P.FRASES_DO_ACEITE, ...P.FRASES_DE_QUEM_CHEGOU]) { expect(f.split('{nome}')).toHaveLength(2); expect([f, errosDaFrase(f.replace('{nome}', 'x'))]).toEqual([f, '']); }
+    expect(P.FRASES_DO_ACEITE.every(f => f.endsWith('😢'))).toBe(true);
   });
 
   it('a assinatura da resposta leva o setor do atendimento aberto', () => {
@@ -250,6 +255,9 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(A.msDeExpediente(br('2026-12-21T17:50:00'), br('2026-12-22T07:50:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-18T17:20:00'), br('2026-12-21T07:50:00'))).toBe(30 * 60000);
     expect(A.msDeExpediente(br('2026-12-26T09:00:00'), br('2026-12-27T18:00:00'))).toBe(0);
+    // o almoço (10h50 às 13h10) não conta; na véspera de Natal não há
+    expect(A.msDeExpediente(br('2026-12-21T10:40:00'), br('2026-12-21T13:20:00'))).toBe(20 * 60000);
+    expect(A.msDeExpediente(br('2026-12-24T10:40:00'), br('2026-12-24T13:20:00'))).toBe(20 * 60000);
     const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000123', 'fiscal', ['u1'], new Date(br('2026-12-21T09:00:00'))), { uid: 'u1', nome: 'Nilma' }, new Date(br('2026-12-21T09:01:00')));
     // passado às 17h50: às 18h10 ainda não (só 10 min de expediente); no dia seguinte às 7h50, sim
     const fila = P.atendimentoEncaminhado(aceito, 'contabil', ['u2', 'u3'], new Date(br('2026-12-21T17:50:00')), 'Nilma', { nota: 'x', porUid: 'u1' });
@@ -320,5 +328,27 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     expect(P.oQueOClienteDisse(a, conversa)).toBe('quero o boleto\nnao, o de dezembro');
     expect(P.oQueOClienteDisse(com, conversa)).toBe('me manda o boleto de dezembro');
     expect(P.oQueOClienteDisse(a, [])).toBe('');
+  });
+  it('do que ele escreveu, só aparece o que o pedido ainda não diz (23/12/2026)', () => {
+    const em = Date.parse('2026-12-23T19:11:00Z'), pedido = ['Precisa do balancete e do balanço de 01/2025 a 12/2025 para uma licitação'];
+    for (const t of ['Ano passado', 'sim', 'Bom dia, tudo bem?', 'quero o balancete de 2025', 'de janeiro a dezembro de 2025', 'balanço para licitação', '01/2025 a 12/2025']) expect([t, P.oQueOPedidoNaoDiz(t, pedido, em)]).toEqual([t, '']);
+    for (const t of ['preciso até amanhã', 'é para a filial 2', 'de janeiro a março', 'aquele da obra']) expect([t, P.oQueOPedidoNaoDiz(t, pedido, em)]).toEqual([t, t]);
+    expect(P.oQueOPedidoNaoDiz('ano passado\nassinado pelo contador', pedido, em)).toBe('assinado pelo contador');
+    expect(P.oQueOPedidoNaoDiz('sim', [], em)).toBe('sim');
+  });
+});
+
+describe('o encerramento e a nota no jeito da Sona (23/12/2026, as personas)', () => {
+  it('sem "Olá", sem "Obrigado", sem "menu" e sem ponto no final; o protocolo vai em negrito', async () => {
+    const { FRASES_DO_ENCERRADO_DA_SONA, FRASES_SEM_RESPOSTA_DA_SONA, textoDoEncerradoDaSona, obrigadaPelaNota, OBRIGADA_PELO_COMENTARIO } = await import('./whatsappProtocolo');
+    const { errosDaFrase, vozDaSona } = await import('./whatsappJeitoDaSona');
+    for (const f of [...FRASES_DO_ENCERRADO_DA_SONA, ...FRASES_SEM_RESPOSTA_DA_SONA, obrigadaPelaNota(5), obrigadaPelaNota(2), obrigadaPelaNota(1, true), OBRIGADA_PELO_COMENTARIO]) {
+      expect([f, errosDaFrase(f.replace('{protocolo}', '2026-000032'))]).toEqual([f, '']);
+      expect(f).not.toMatch(/Olá|Obrigado\b|menu/i);
+    }
+    expect(textoDoEncerradoDaSona('2026-000032', 'equipe', vozDaSona(0))).toContain('*2026-000032*');
+    expect(textoDoEncerradoDaSona('2026-000032', 'sem-resposta', vozDaSona(0))).toContain('3 dias úteis');
+    expect(obrigadaPelaNota(2)).toContain('me conta');
+    expect(obrigadaPelaNota(2, true)).not.toContain('me conta');
   });
 });

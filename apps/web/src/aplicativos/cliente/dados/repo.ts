@@ -28,8 +28,11 @@ export function porToken(escolher: (token: string) => RepoAreaCliente): RepoArea
     marcarSemMovimento: (token, comp) => escolher(token).marcarSemMovimento(token, comp),
     aceitarPolitica: (token, versao) => escolher(token).aceitarPolitica(token, versao),
     entrar: (token, email, senha) => escolher(token).entrar(token, email, senha),
+    entrarSemLink: (email, senha, continuar) => escolher('').entrarSemLink(email, senha, continuar),
     criarSenha: (token, email) => escolher(token).criarSenha(token, email),
+    criarSenhaSemLink: email => escolher('').criarSenhaSemLink(email),
     sair: () => escolher('').sair(),
+    loginSoDestaAba: () => escolher('').loginSoDestaAba(),
     acompanharConta: aoMudar => escolher('').acompanharConta(aoMudar),
     conferirCodigoDaSenha: codigo => escolher(codigo === 'exemplo' ? TOKEN_DE_EXEMPLO : '').conferirCodigoDaSenha(codigo),
     gravarSenha: (codigo, senha) => escolher(codigo === 'exemplo' ? TOKEN_DE_EXEMPLO : '').gravarSenha(codigo, senha),
@@ -62,7 +65,8 @@ export function comGuiasDoSci(base: RepoAreaCliente, sci: RepoSciReport): RepoAr
       let guias: ac.GuiaDoSciReport[] = [];
       const mostrar = () => { if (vivo && ultimo) aoMudar(juntarGuiasDoSci(ultimo, guias)); };
       const parar = base.assinar(token, a => { ultimo = a; mostrar(); });
-      void sci.guias(token).then(r => { if (r.estado === 'ok') { guias = r.guias; mostrar(); } }).catch(() => { /* sem as do SCI, a Área segue */ });
+      // sem link aberto (a tela de entrar) não há o que perguntar à função: era um pedido recusado a cada visita (24/12/2026)
+      if (token) void sci.guias(token).then(r => { if (r.estado === 'ok') { guias = r.guias; mostrar(); } }).catch(() => { /* sem as do SCI, a Área segue */ });
       return () => { vivo = false; parar(); };
     },
     baixarGuia: (token, id) => { const p = ac.publicadosIdDaGuia(id); return p ? sci.pdf(token, p) : base.baixarGuia(token, id); },

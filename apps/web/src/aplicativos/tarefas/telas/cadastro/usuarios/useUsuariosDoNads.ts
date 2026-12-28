@@ -9,6 +9,7 @@ import { temNivelDiretor } from '../../../casca/navegacao';
 import { linkDoConvite } from './linkDoConvite';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso } from '../../../dados/repo';
+import { useNovidade } from '../../../../../comum/novidades';
 
 export type FiltroDeUsuarios = 'todos' | 'online' | 'ativos' | 'inativos';
 type Janela = { tipo: 'novo' } | { tipo: 'pessoa'; uid: string } | null;
@@ -32,6 +33,10 @@ export function useUsuariosDoNads() {
   // o ponto de cada pessoa (nadsPresenca, 17/11/2026): só esta tela escuta, e só enquanto está aberta
   useEffect(() => repo.ouvirPresencas(), [repo]);
   const presencas = repo.presencas();
+  // férias, folga, em reunião (23/12/2026)
+  const comStatus = useNovidade('status-da-equipe');
+  useEffect(() => (comStatus ? repo.ouvirStatus() : undefined), [repo, comStatus]);
+  const status = repo.status();
   // os registros de cada inativo aberto (16/11/2026, excluir usuário): onde a pessoa está gravada; procura ao abrir a janela
   const [registros, setRegistros] = useState<Record<string, string[] | { semConferir: string[] }>>({});
   const [excluindo, setExcluindo] = useState(false);
@@ -65,6 +70,8 @@ export function useUsuariosDoNads() {
       departamentoRotulo: usuarios.DEPARTAMENTOS.find(d => d.id === p.departamento)?.rotulo || '',
       nivelRotulo: usuarios.NIVEIS.find(n => n.id === p.nivel)?.rotulo || '',
       papeisAMais: usuarios.PAPEIS.filter(x => p.papeis.includes(x.id) && x.id !== p.departamento).map(x => x.rotulo),
+      /** só quando não está disponível */
+      status: comStatus && p.ativo ? [usuarios.statusDaPessoa(status[p.uid], agora.getTime())].find(s => s.tipo !== 'disponivel') || null : null,
       presenca: usuarios.rotuloDaPresenca(p.vistoNoNads, agora),
       // a empresa e a etapa do Contábil em que ela está agora (Vitor, 09/11/2026)
       atividade: p.ativo && operador && usuarios.veAtividade(operador, p) ? usuarios.atividadeAtual(p.ondeNoNads, agora) : null,

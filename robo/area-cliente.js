@@ -1071,40 +1071,19 @@ function iniciarAreaDoCliente(db, log) {
   // troca quando as empresas dos links mudam; o "in" do Firestore aceita até 30 códigos.
   let codigosDasNotas = null, pararNotas = null, primeirasNotas = true;
   // ---------------------------------------------------------------------------------------------------------------
-  // Os extratos (13/11/2026: "no faturamento quero comparação com os extratos bancários"): ficam no projeto da Conferência
-  // (conferencia-nilma, extrator/{nome da empresa}/arquivos), não no do Entregas. Um app do firebase-admin com nome
-  // próprio para ele (o padrão é o do Entregas); as entradas de cada empresa guardadas por 6 horas (cada leitura traz os
-  // arquivos inteiros). Sem permissão nesse projeto, avisa uma vez e o faturamento segue sem o banco.
+  // Os extratos (13/11/2026: "no faturamento quero comparação com os extratos bancários"): extrator/{nome da empresa}/arquivos,
+  // no banco do Entregas (até 25/12/2026, no conferencia-nilma); as entradas de cada empresa guardadas por 6 horas (cada
+  // leitura traz os arquivos inteiros).
   const EXTRATOS_A_CADA_MS = 6 * 36e5;
   const entradasEmCache = new Map(); // codigo -> { em, porMes }
   const lancamentosEmCache = new Map(); // codigo -> Map(mês -> { lancamentos, cortados }), os últimos 6 meses com extrato
-  let dbConferencia = null, semConferencia = false;
-  function conferencia() {
-    // sem permissão (ou sem abrir) uma vez, não tenta de novo até o robô reiniciar (30/11/2026: o aviso saía em cada empresa)
-    if (semConferencia) return null;
-    if (dbConferencia) return dbConferencia;
-    try {
-      const admin = require('firebase-admin');
-      // (27/11/2026: "Cannot read properties of undefined (reading 'find')": nesta versão do firebase-admin a lista dos apps
-      // pode não vir em admin.apps; vale a do firebase-admin/app)
-      let modApp = null;
-      try { modApp = require('firebase-admin/app'); } catch { /* versão antiga: só o admin.apps */ }
-      const apps = Array.isArray(admin.apps) ? admin.apps : (modApp && typeof modApp.getApps === 'function' ? modApp.getApps() : []);
-      const iniciar = typeof admin.initializeApp === 'function' ? admin.initializeApp.bind(admin) : modApp.initializeApp;
-      const app = apps.find(a => a && a.name === 'conferencia') || iniciar({ projectId: 'conferencia-nilma' }, 'conferencia');
-      dbConferencia = typeof admin.firestore === 'function' ? admin.firestore(app) : require('firebase-admin/firestore').getFirestore(app);
-    } catch (e) { semConferencia = true; log('Área do Cliente: os extratos da Conferência não abriram -', e.message); }
-    return dbConferencia;
-  }
   async function entradasDoBanco(empresas) {
     const porCodigo = new Map();
-    const dbc = conferencia();
-    if (!dbc) return porCodigo;
     for (const e of empresas) {
       const guardado = entradasEmCache.get(e.codigo);
       if (guardado && Date.now() - guardado.em < EXTRATOS_A_CADA_MS) { if (guardado.porMes) porCodigo.set(e.codigo, guardado.porMes); continue; }
       try {
-        const doc = dbc.collection('extrator').doc(R.slug(e.nome));
+        const doc = db.collection('extrator').doc(R.slug(e.nome));
         const snap = await doc.collection('arquivos').where('lado', '==', 'banco').get();
         // os bancos da empresa no Extrator (o nome e a marca de cada conta, para a escolha do banco no Faturamento)
         const bancos = snap.empty ? [] : ((await doc.get()).data()?.bancos || []).map(b => ({ id: String(b.id || ''), nome: String(b.nome || ''), marca: b.marca ? String(b.marca) : undefined })).filter(b => b.id);
@@ -1118,7 +1097,6 @@ function iniciarAreaDoCliente(db, log) {
         entradasEmCache.set(e.codigo, { em: Date.now(), porMes: porMes && Object.keys(porMes).length ? porMes : null });
         if (porMes && Object.keys(porMes).length) porCodigo.set(e.codigo, porMes);
       } catch (x) {
-        if (/permission|PERMISSION_DENIED|7 /i.test(String(x.message))) { semConferencia = true; log('Área do Cliente: sem permissão nos extratos da Conferência; o faturamento segue sem o banco -', x.message); break; }
         log('Área do Cliente: extratos de ' + e.nome + ' falharam -', x.message);
       }
     }

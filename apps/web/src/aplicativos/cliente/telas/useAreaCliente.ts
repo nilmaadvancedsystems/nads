@@ -5,13 +5,13 @@
 // documentos e Departamento pessoal) somem do menu, e o link antigo delas cai numa aba que existe.
 import { areaCliente as ac } from '@nads/core';
 import { definirLateralOculta, lerLateralOculta, useRetorno, type NomeIcone } from '@nads/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCelular } from '../partes/useCelular';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { AREA_VAZIA, type ContaDoCliente, type EstadoDaArea } from '../dados/areaCliente';
 import { repoAreaCliente } from '../dados/repo';
 import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
-import { guardarPerfis, lerPerfis } from '../dados/perfis';
+import { esquecerAsDaConta, guardarPerfis, lerPerfis } from '../dados/perfis';
 import { guardarGuiaPaga, guiasPagasAqui } from '../dados/guiasPagas';
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
 import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
@@ -21,9 +21,12 @@ import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
 import { passosDaTela, passosDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
-import { felizNatalVisto, mostrarFelizNatal } from '../dados/aparencia';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
+import { anotarQueMexeu, esquecerQueMexeu, fechouPorParada, guardarQueFechouPorParada, paradaDesde, PARADA_MS, soNestaVisita } from '../dados/visita';
+import type { VeioParaAPorta } from './usePortaDaArea';
+
+const NO_APP = import.meta.env.VITE_APLICATIVO === 'app-cliente';
 
 export type IdAba = 'inicio' | 'documentos' | 'guias' | 'dp' | 'chamados' | 'faturamento' | 'empresa' | 'contato';
 /** As abas do menu; as do Administrativo (12/11/2026: o Faturamento, os Dados cadastrais e o Fale com o escritório, que
@@ -47,10 +50,20 @@ const APELIDOS: Record<string, IdAba> = { agenda: 'guias', vencimentos: 'guias',
 export function useAreaCliente() {
   const { token = '', aba } = useParams();
   const navegar = useNavigate();
+  // a raiz pedida de propósito (o Sair, "Entrar com e-mail e senha"): mostra a entrada em vez de abrir a última empresa (23/12/2026)
+  // quando a Área fecha por ficar parada a página recarrega, e o motivo vem do recado guardado na aba (24/12/2026)
+  const [recado] = useState<VeioParaAPorta | null>(() => (fechouPorParada() ? { porta: true, motivo: 'parada' } : null));
+  useEffect(() => { guardarQueFechouPorParada(false); }, []);
+  const doEstado = useLocation().state as VeioParaAPorta | null | undefined;
+  const veio: VeioParaAPorta | null = doEstado ?? recado;
+  const pediuAPorta = !token && veio?.porta === true;
   // a pergunta e o aviso do "Confirmar que recebi" (18/11/2026, ficha confirmar-entrega)
   const { modal, toast: toastDoRetorno } = useRetorno();
   const copiar = useCopiar();
-  const [areaBruta, setArea] = useState<EstadoDaArea>(AREA_VAZIA);
+  // a área é a DESTE link: ao trocar de empresa (ou sair), a da anterior não vale nem por um instante (23/12/2026: o nome dela
+  // ia parar no link novo, na lista de empresas do aparelho)
+  const [aberta, setAberta] = useState<{ token: string; area: EstadoDaArea }>({ token, area: AREA_VAZIA });
+  const areaBruta = aberta.token === token ? aberta.area : AREA_VAZIA;
   // (26/11/2026: "tem como eu fazer um jeito de remover isso da tela em algum botao? caso a pessoa ja tenha pago") as guias
   // que o cliente marcou "Já paguei" neste aparelho saem do "A pagar" em todas as abas
   const [pagasAqui, setPagasAqui] = useState(() => guiasPagasAqui(token));
@@ -59,7 +72,11 @@ export function useAreaCliente() {
   // o dia de hoje fixo enquanto a página está aberta (a situação das guias vem dele)
   const [hoje] = useState(() => new Date());
 
-  useEffect(() => repoAreaCliente.assinar(token, setArea), [token]);
+  // a tela de senha do link entrou: assina de novo. Quando a Área caiu na tela de senha com tudo parado (o Sair de outra
+  // aba), ou quando a conta já era a mesma (o login não avisa de novo), ninguém mais ouvia e a tela ficava no "Entrar" (24/12/2026)
+  const [vez, setVez] = useState(0);
+  const reabrir = useCallback(() => setVez(v => v + 1), []);
+  useEffect(() => repoAreaCliente.assinar(token, a => setAberta({ token, area: a })), [token, vez]);
 
   // as abas que este link consegue mostrar (o banco ainda não tem documentos do escritório nem o pessoal)
   // os Dados cadastrais só com a ficha da empresa (o banco ainda não tem)
@@ -114,13 +131,14 @@ export function useAreaCliente() {
   const [perfis, setPerfis] = useState<PerfilGuardado[]>(lerPerfis);
   // sem link (o app instalado abre pela raiz, 13/11/2026): vai para a última empresa aberta neste aparelho
   useEffect(() => {
-    if (token) return;
+    if (token || pediuAPorta) return;
     const ultima = ultimaEmpresa(lerPerfis());
     if (ultima) navegar('/cliente/' + encodeURIComponent(ultima), { replace: true });
-  }, [token, navegar]);
+  }, [token, navegar, pediuAPorta]);
   const nomeDaEmpresa = area.valido ? (empresas.length > 1 ? empresas.map(e => e.nome).join(' · ') : empresas[0]?.nome ?? '') : '';
   useEffect(() => {
-    if (!area.carregado || !area.valido || !nomeDaEmpresa) return;
+    // quem não marcou "Continuar conectado" não deixa a empresa anotada no aparelho (23/12/2026)
+    if (!area.carregado || !area.valido || !nomeDaEmpresa || soNestaVisita()) return;
     const lista = perfisComEste(lerPerfis(), { token, nome: nomeDaEmpresa, documento: cnpj, ...(area.logo ? { logo: area.logo } : {}), usadoEm: new Date().toISOString() });
     guardarPerfis(lista);
     setPerfis(lista);
@@ -135,7 +153,68 @@ export function useAreaCliente() {
   const [conta, setConta] = useState<ContaDoCliente | null>(null);
   useEffect(() => repoAreaCliente.acompanharConta(setConta), []);
   const [saindo, setSaindo] = useState(false);
-  const sair = async () => { setSaindo(true); try { await repoAreaCliente.sair(); } finally { setSaindo(false); setMenuAberto(false); } };
+  // sair: o aparelho esquece as empresas desta pessoa e a entrada volta (23/12/2026)
+  // no app do Android a entrada é outra (colar o link ou ler o QR): lá o Sair só sai, como antes
+  const irParaAPorta = useCallback((motivo?: VeioParaAPorta['motivo']) => { navegar('/cliente', { replace: true, state: { porta: true, motivo } satisfies VeioParaAPorta }); window.scrollTo(0, 0); }, [navegar]);
+  const sair = useCallback(async (motivo: VeioParaAPorta['motivo'] = 'saiu') => {
+    setSaindo(true);
+    try {
+      if (NO_APP) { await repoAreaCliente.sair(); return; }
+      const dela = conta?.empresas.map(e => e.token) ?? [];
+      await repoAreaCliente.sair();
+      esquecerQueMexeu();
+      setPerfis(esquecerAsDaConta(dela));
+      // a marca "só nesta visita" fica até a próxima entrada: o Voltar do navegador não anota de novo a empresa de quem saiu.
+      // Fechou por ficar parada: a página recarrega na entrada, para não sobrar na tela uma janela aberta (uma ficha, um
+      // documento) nem os dados da empresa na memória; o aviso vai guardado na aba (24/12/2026)
+      if (motivo === 'parada') { guardarQueFechouPorParada(true); window.location.replace('/cliente'); return; }
+      irParaAPorta(motivo);
+    } finally { setSaindo(false); setMenuAberto(false); }
+  }, [conta, irParaAPorta]);
+  // sem o "Continuar conectado", a Área fecha depois de meia hora sem ninguém mexer (também na escolha da empresa)
+  useEffect(() => {
+    // só a entrada feita NESTA aba conta: o login que chega de outra aba (de quem marcou "Continuar conectado" lá) não é
+    // desta visita, e esta aba não o derruba (24/12/2026)
+    const desde = paradaDesde();
+    if (!conta || !desde) return;
+    // a página recarregou e o login em uso passou a ser o do aparelho (outra aba entrou com "Continuar conectado"): não é
+    // desta visita. A hora sai e esta aba não o derruba
+    if (!repoAreaCliente.loginSoDestaAba()) { esquecerQueMexeu(); return; }
+    // a contagem segue a hora guardada na aba: recarregar a página não dá meia hora nova (24/12/2026)
+    let ultimo = desde;
+    let anotado = ultimo;
+    let fechando = false;
+    const venceu = () => Date.now() - ultimo >= PARADA_MS;
+    const fechar = () => { fechando = true; void sair('parada'); };
+    // a hora guardada já venceu (a página recarregou, a aba ficou para trás): fecha sem esperar o relógio
+    if (venceu()) { fechar(); return; }
+    // confere pelo relógio e na volta à aba: o computador que dormiu fecha assim que acorda
+    const conferir = () => {
+      if (fechando || !venceu()) return fechando;
+      clearInterval(relogio);
+      fechar();
+      return true;
+    };
+    const relogio = setInterval(conferir, 15_000);
+    window.addEventListener('focus', conferir);
+    window.addEventListener('pageshow', conferir);
+    // quem mexe depois do prazo não ganha meia hora nova: fecha
+    const mexeu = () => {
+      if (conferir()) return;
+      ultimo = Date.now();
+      if (ultimo - anotado >= 15_000) { anotado = ultimo; anotarQueMexeu(ultimo); }
+    };
+    // com captura: a rodinha do mouse e a rolagem dentro de uma janela (um documento aberto) também contam
+    const eventos = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+    eventos.forEach(e => window.addEventListener(e, mexeu, { passive: true, capture: true }));
+    return () => {
+      clearInterval(relogio);
+      window.removeEventListener('focus', conferir);
+      window.removeEventListener('pageshow', conferir);
+      eventos.forEach(e => window.removeEventListener(e, mexeu, { capture: true }));
+    };
+    // `vez`: a entrada pela tela de senha do link (reabrir) faz o relógio ler a hora de novo, também quando a conta é a mesma
+  }, [conta, sair, vez]);
   const outrasEmpresas = comAsDaConta([...perfis, ...exemplos], conta?.empresas ?? [], token).map(p => ({ ...p, iniciais: iniciaisDaEmpresa(p.nome), quando: p.usadoEm ? diaRelativo(p.usadoEm, hoje) : '' }));
   const trocarDeEmpresa = (outro: string) => { setMenuAberto(false); navegar('/cliente/' + encodeURIComponent(outro) + '/' + atual); window.scrollTo(0, 0); };
   const esquecerEmpresa = (outro: string) => { const lista = lerPerfis().filter(p => p.token !== outro); guardarPerfis(lista); setPerfis(lista); };
@@ -190,12 +269,9 @@ export function useAreaCliente() {
   // (24/11/2026: "eu abri no meu proprio navegador que ja tinha aceitado e nao foi") no exemplo, o ?politica mostra tudo de
   // novo para demonstrar: a política mesmo já aceita e o tutorial mesmo já visto
   const politicaPendente = usePolitica(token, area.carregado && area.valido && !area.pedeLogin && (!area.exemplos || verPolitica), verPolitica);
-  // o Feliz Natal ao abrir (02/12/2026), uma vez por ano neste aparelho; vem antes do tutorial (02/12/2026: "natal primeiro
-  // que o tutorial"): o tutorial também espera o cartão fechar
-  const [felizNatal, setFelizNatal] = useState(mostrarFelizNatal);
   useEffect(() => {
-    if (area.carregado && area.valido && token && !politicaPendente && !felizNatal && (verPolitica || !jaViuOTutorial(token))) setTutorial(window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
-  }, [area.carregado, area.valido, token, politicaPendente, felizNatal, verPolitica]);
+    if (area.carregado && area.valido && token && !politicaPendente && (verPolitica || !jaViuOTutorial(token))) setTutorial(window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
+  }, [area.carregado, area.valido, token, politicaPendente, verPolitica]);
 
   // o sino: o que pede atenção; "Marcar como lidas" esconde as que já estavam lá. Desde 17/11/2026 (ficha
   // aviso-de-resposta do plano do Acessórias) o lido fica guardado neste aparelho e não volta a cada visita (sinoLido.ts)
@@ -231,7 +307,7 @@ export function useAreaCliente() {
       return { id, icone: a.icone, rotulo: ROTULO_CURTO[id] ?? a.rotulo, ativa: atual === id, conta: contadores[id] ?? 0 };
     }),
     maisAtivo: !abasDoCelular(abas.map(a => a.id)).includes(atual),
-    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
+    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta: NO_APP ? null : irParaAPorta, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
     secoes: area.secoes, temFicha: !!area.ficha,
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
@@ -271,8 +347,6 @@ export function useAreaCliente() {
     /** abre outra empresa pelo link colado; devolve o erro em português, ou '' */
     abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório enviou.'; trocarDeEmpresa(t); return ''; },
     copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
-    /** o cartão de Feliz Natal (antes do tutorial) */
-    felizNatal: { aberto: felizNatal, fechar: () => { felizNatalVisto(); setFelizNatal(false); } },
     tutorial: {
       modo: tutorial, abrir: abrirTutorial, daTela: temDaTela ? abrirDaTela : null,
       passos: passosDoTutorialMemo,

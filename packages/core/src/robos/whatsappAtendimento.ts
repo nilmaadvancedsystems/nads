@@ -8,6 +8,7 @@
 //     próprio pedido que ele respondeu (sem coleção nova no banco);
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
+import type { Detalhe } from './whatsappDocumento';
 import { mesmoNumero, paraBase64 } from './whatsapp';
 import { diaEspecial, expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE, minutosDe } from './whatsappExpediente';
 import type { EspecialDaConversa } from './whatsappEspecial';
@@ -15,6 +16,7 @@ import { ehSetor, lerAtendimento, lerFrequente, lerRedirecionada, MAX_ATENDIMENT
 import { A_EQUIPE_PEDIU, ESCRITORIO_NA_ASSINATURA, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa, type SetorQueResponde } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { chipsCom } from './whatsappChip';
+import { JEITO_QUE_O_VITOR_ENSINOU } from './whatsappJeitoDaSona';
 import { REGRA_DO_SABER, saberNaPergunta, type TrechoDoSaber } from './whatsappSaber';
 import { lerTransbordo, REGRAS_DO_TRANSBORDO, type Transbordo } from './whatsappTransbordo';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
@@ -683,13 +685,21 @@ export interface ConversaDoAtendimento {
   /** quando a IA respondeu por último (21/12/2026): com a chave iaCuida, o número que vem depois dela é resposta a ela, não opção do menu */
   iaEm?: number;
   /** o número sem cadastro (22/12/2026, whatsappSemCadastro.ts): a pergunta "com quem você trata?" já saiu, ou a conversa já foi passada (avisoEm diz quando) */
-  semCadastro?: 'perguntou' | 'escolhendo' | 'passou';
+  semCadastro?: 'cumprimentou' | 'perguntou' | 'detalhando' | 'escolhendo' | 'passou';
   /** o assunto que ele tocou na enquete: outro voto é troca de assunto */
   assunto?: string;
   /** o setor do assunto, quem ele escolheu e o que escreveu até escolher (23/12/2026) */
   setor?: SetorQueResponde;
   quem?: string;
   disse?: string;
+  /** qual documento, para quê e o período (23/12/2026, whatsappDocumento.ts) */
+  detalhe?: Detalhe;
+  /** as últimas mensagens da Sona a quem não tem cadastro, para ela não repetir palavra (23/12/2026) */
+  ditas?: string[];
+  /** ela já acolheu a raiva dele e passou a uma pessoa (whatsappEmocao.ts) */
+  irritado?: boolean;
+  /** o mesmo, de quem tem cadastro: quando foi (ms) */
+  irritadoEm?: number;
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };
@@ -1441,6 +1451,7 @@ export const JEITO_NA_PERGUNTA = [
   '- Cumprimente só no começo da conversa, pela hora de "Agora". Trate por "você".',
   '- Não finja ser uma pessoa da equipe; se perguntarem, é o atendimento automático do escritório.',
   '- Sem títulos, negrito, "Prezado" ou "Atenciosamente". No máximo um emoji. Nada de "blz", "vc", "kkk".',
+  ...JEITO_QUE_O_VITOR_ENSINOU,
   '- Lista só para vários documentos ou pendências: "- DAS – vence <vencimento>, <valor>". Diga "mês", não "competência".',
   '- Notícia ruim: o fato e o próximo passo, com calma. Nunca escolha CFOP, CSOSN, NCM ou alíquota: isso é com o Fiscal.',
   '- Não prometa prazo que não esteja nos dados. Nunca peça senha, código do gov.br ou dados de banco.',
@@ -1979,7 +1990,7 @@ export function mesesCitados(recebido: string, agora: number): string[] {
 
 export const AUDIO_MAX_SEGUNDOS = 180;
 export const PEDIDO_DE_TRANSCRICAO = 'Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. ' +
-  'Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Se não houver fala, responda vazio.';
+  'Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Escreva anos, datas e valores com algarismos. Se não houver fala, responda vazio.';
 
 /** Por que o áudio não é transcrito ('' = vai). */
 export function motivoParaNaoTranscrever(duracao: number, tamanho: number): string {
@@ -2114,6 +2125,8 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // o aviso de ausente já dado (23/12/2026, as personas): sem isto ele se perdia a cada mensagem e saía de novo em todas
+    ...(typeof a.avisoDoStatus === 'string' && a.avisoDoStatus ? { avisoDoStatus: a.avisoDoStatus } : {}),
     // a marca de redirecionada sem protocolo (22/12/2026) também
     ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
@@ -2144,6 +2157,8 @@ export function conversaComMensagem(
     ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
     // o atendimento frequente (21/12/2026) também fica como estava
     ...(lerFrequente(a.frequente) ? { frequente: a.frequente } : {}),
+    // o aviso de ausente já dado (23/12/2026, as personas): sem isto ele se perdia a cada mensagem e saía de novo em todas
+    ...(typeof a.avisoDoStatus === 'string' && a.avisoDoStatus ? { avisoDoStatus: a.avisoDoStatus } : {}),
     // a marca de redirecionada sem protocolo (22/12/2026) também
     ...(lerRedirecionada(a.redirecionada) ? { redirecionada: a.redirecionada } : {}),
     // os chips que tocaram a conversa (21/12/2026, whatsappChip.ts)
@@ -2289,9 +2304,21 @@ export function perguntaDaAvaliacao(empresa: string, sal = ''): string {
 const COMECO_DE_PEDIDO = /^(?:de|do|da|dos|das|via|vias)(?:\s|$)/;
 const DOCUMENTO_DE_PEDIDO = /\b(?:holerites?|boletos?|guias?|das|notas? fiscais|notas? fiscal|nfs?|nfse|certidao|certidoes|recibos?|folhas?|contratos?|extratos?|documentos?|vias?|copias?|parcelas?|comprovantes?|impostos?)\b/;
 
+const NOTA_POR_EXTENSO: Record<string, string> = { um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5' };
+/**
+ * A nota dita com outras palavras vira "nota N" (as personas, 23/12/2026: o "dou 4" recomeçava a conversa): "dou 4", "daria nota 5",
+ * "minha nota é 3", "nota cinco". O número por extenso sozinho só vale se for a mensagem toda ("um momento" não é nota 1).
+ */
+const comoNota = (t: string): string => {
+  const extenso = (x: string): string => x.replace(/^(um|uma|dois|duas|tr[eê]s|quatro|cinco)\b/i, p => NOTA_POR_EXTENSO[normal(p)] || p);
+  const m = /^(?:eu\s+)?(?:(?:dou|daria|dei)(?:\s+uma?)?(?:\s+nota)?|(?:a\s+)?(?:minha\s+)?nota(?:\s+(?:é|e|seria|foi))?)\s*:?\s+(\S.*)$/is.exec(t);
+  if (m) return 'nota ' + extenso(m[1]);
+  return /^(um|uma|dois|duas|tr[eê]s|quatro|cinco)[\s.!]*$/i.test(t) ? extenso(t) : t;
+};
+
 /** A nota da resposta (1 a 5) e o comentário; null = não é uma nota. */
 export function notaDaAvaliacao(recebido: string): { nota: number; comentario: string } | null {
-  const t = recebido.trim();
+  const t = comoNota(recebido.trim());
   const estrelas = (t.match(/⭐/g) || []).length;
   if (estrelas >= 1 && estrelas <= 5) return { nota: estrelas, comentario: t.replace(/⭐/g, '').trim().slice(0, 500) };
   const m = /^(nota\s*)?([1-5])(?![ªº°\d]|\/(?!\s*5))(\s*(?:estrelas?|\/\s*5))?\b([\s,.!-]*)(.*)$/is.exec(t);
@@ -2672,9 +2699,13 @@ export const MODELO_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO[0];
 export function modeloIndisponivel(mensagem: string): boolean {
   return /"code"\s*:\s*404|\b404\b|not found|no longer available|is not supported for generateContent/i.test(String(mensagem || ''));
 }
+/** Cheio agora (503, "high demand", 23/12/2026): o outro modelo costuma responder. A cota (429) continua sem troca. */
+export const modeloCheio = (mensagem: string): boolean => /"code"\s*:\s*503|\b503\b|UNAVAILABLE|overloaded|high demand/i.test(String(mensagem || ''));
 export const LIMITE_DE_AUDIOS_POR_DIA = 40;
 export const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
 export const TEXTO_AUDIO_DEMAIS = 'Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
+/** o mesmo para quem não tem cadastro, no jeito da Sona (23/12/2026) */
+export const AUDIO_SEM_CADASTRO = 'Desculpa, não consegui ouvir o seu áudio agora, pode escrever para mim?';
 /** o Gemini recusou (a cota do gratuito acabou, ou caiu): uma vez no dia por número */
 export const TEXTO_AUDIO_FALHOU = 'Não consegui ouvir o seu áudio agora. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
 

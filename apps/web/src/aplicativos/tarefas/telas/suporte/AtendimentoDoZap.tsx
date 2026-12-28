@@ -9,6 +9,7 @@ import { robos } from '@nads/core';
 import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { useState } from 'react';
+import { consultoriaMarcada } from '../../../robos/dados/consultoria';
 import { Caixa } from './AnexosDoZap';
 import { BotaoDoZap } from './BasicosDoZap';
 import { IconeDoZap } from './IconeDoZap';
@@ -19,15 +20,19 @@ type Aberta = NonNullable<VmDosClientes['aberta']>;
 export const podeIa = (c: Pick<Aberta, 'grupo' | 'nova' | 'registrada'>): boolean => !c.grupo && !c.nova && !!c.registrada;
 export type JanelaDoAtendimento = '' | 'transferir' | 'encerrar' | 'frequente' | 'devolver' | 'redirecionar';
 
+/** A consultoria que o cliente confirmou por escrito com a Sona (23/12/2026, novidade consultoria-pelo-chat): só leitura do resumo. */
+const EtiquetaDaConsultoria = () => <>{' '}<span className="badge badge-neutral">Consultoria marcada</span></>;
+
 /** A faixa embaixo do topo da conversa: "Contábil · Felipe", o protocolo e, se o pedido é desta pessoa, o Aceitar. */
 export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosClientes; abrir: (j: JanelaDoAtendimento) => void }) {
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   const a = c.atendimento;
   if (!a) return null;
   const situacao = a.paraMim ? 'esperando você aceitar' : a.aceitoPor ? 'aceito por ' + robos.nomeCurto(a.aceitoPor) : a.quem.length === 1 ? 'esperando ' + robos.nomeCurto(a.quem[0]) + ' aceitar' : 'esperando alguém do ' + a.nomeDoSetor + ' aceitar';
   return (
     <div className={'zap-protocolo' + (a.paraMim ? ' pedindo' : '')} role="status">
       <span className="zap-protocolo-selo">{a.nome}</span>
-      <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}</b><small>{situacao} · desde {a.desde}</small></span>
+      <span className="zap-protocolo-texto"><b>Protocolo {a.protocolo}{comConsultoria && consultoriaMarcada(a.pedido) && <EtiquetaDaConsultoria />}</b><small>{situacao} · desde {a.desde}</small></span>
       {a.paraMim && <button type="button" className="zap-protocolo-aceitar" disabled={vm.aceitando(c.id)} onClick={() => vm.aceitarAtendimento(c.id)}><IconeDoZap nome="tique" />Aceitar</button>}
       {/* 21/12/2026, o dono: "coloca o botão de passar pra IA mais facilmente aqui" (o mesmo do menu ⋮, para o contato registrado) */}
       {podeIa(c) && <BotaoDoZap icone="ia" rotulo="Passar para a IA" onClick={vm.passarParaAIa} />}
@@ -40,12 +45,13 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
 
 /** O que o cliente quer, um item por linha (21/12/2026): no aviso do pedido e no alto da conversa até alguém assumir. */
 function ResumoDoPedido({ itens, disse }: { itens: readonly string[]; disse: string }) {
+  const comConsultoria = useNovidade('consultoria-pelo-chat');
   return (
     <div className="zap-resumo-pedido">
-      <b>O que o cliente quer</b>
-      <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>
-      {/* 21/12/2026 ("mais específico"): as palavras dele, quando a lista não diz o mesmo */}
-      {disse && !itens.some(i => i.toLowerCase().includes(disse.toLowerCase())) && <p className="zap-resumo-disse">O cliente escreveu: “{disse}”</p>}
+      <b>O que o cliente quer{comConsultoria && consultoriaMarcada(itens) && <EtiquetaDaConsultoria />}</b>
+      {itens.length === 1 ? <p>{itens[0]}</p> : <ul>{itens.map(i => <li key={i}>{i}</li>)}</ul>}
+      {/* 21/12/2026 ("mais específico"): as palavras dele, só o que a lista ainda não diz (23/12/2026, "deixa mais direto") */}
+      {disse && <p className="zap-resumo-disse">Escreveu “{disse}”</p>}
     </div>
   );
 }
@@ -250,18 +256,20 @@ function Redirecionar({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar:
 
 function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: () => void }) {
   const atual = c.atendimento?.setor || 'contabil';
-  const [setor, setSetor] = useState<robos.SetorQueResponde>(robos.SETORES_DO_ATENDIMENTO.find(s => s !== atual) || 'contabil');
+  // 23/12/2026, o Vitor: depois de aceito, só para outro setor; antes, também para o colega (ou todos) do mesmo
+  const setores = robos.SETORES_DO_ATENDIMENTO.filter(s => s !== atual || !c.atendimento?.aceitoPor);
+  const [setor, setSetor] = useState<robos.SetorQueResponde>(setores.includes(atual) ? atual : setores[0] || 'contabil');
   // '' = a fila do setor (21/12/2026: todos avisados; o primeiro que aceitar fica com ele)
   const [pessoa, setPessoa] = useState('');
   // a nota de passagem (21/12/2026): obrigatória, curta, só a equipe vê
   const [nota, setNota] = useState('');
-  const doSetor = vm.equipe.filter(p => p.setor === setor).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const doSetor = vm.equipe.filter(p => p.setor === setor && (setor !== atual || p.uid !== c.atendimento?.cuidaSozinho)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const escolhido = pessoa ? doSetor.find(p => p.uid === pessoa)?.nome || '' : '';
   return (
-    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={escolhido ? 'Transferir para ' + robos.nomeCurto(escolhido) : 'Transferir'} pronto={(setor !== atual || !!pessoa) && !!nota.trim()} enviar={() => { vm.transferirAtendimento(setor, pessoa, nota); fechar(); }}>
-      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo; o cliente só é avisado se mudar de setor.</p>
-      <div className="zap-transferir-setores" role="radiogroup" aria-label="Setor">
-        {robos.SETORES_DO_ATENDIMENTO.map(s => (
+    <Caixa titulo="Transferir atendimento" fechar={fechar} botao={'Transferir para ' + (escolhido ? robos.nomeCurto(escolhido) : 'todos')} pronto={!!nota.trim()} enviar={() => { vm.transferirAtendimento(setor, pessoa, nota); fechar(); }}>
+      <p className="zap-transferir-dica">Protocolo <b>{c.atendimento?.protocolo}</b> · {c.atendimento?.nome}. O número continua o mesmo, e a Sona avisa o cliente.{setores.length < robos.SETORES_DO_ATENDIMENTO.length && ' Já aceito, só passa para outro setor.'}</p>
+      <div className={'zap-transferir-setores' + (setores.length === 2 ? ' dois' : '')} role="radiogroup" aria-label="Setor">
+        {setores.map(s => (
           <button key={s} type="button" role="radio" aria-checked={setor === s} onClick={() => { setSetor(s); setPessoa(''); }}>
             {robos.NOME_DO_SETOR[s]}{s === atual && <small>atual</small>}
           </button>
@@ -270,10 +278,10 @@ function Transferir({ vm, c, fechar }: { vm: VmDosClientes; c: Aberta; fechar: (
       <div className="zap-transferir-pessoas" role="radiogroup" aria-label="Para quem">
         <button type="button" role="radio" className="zap-transferir-pessoa" aria-checked={!pessoa} onClick={() => setPessoa('')}>
           <span className="zap-transferir-avatar equipe" aria-hidden="true"><IconeDoZap nome="grupo" cheio /></span>
-          <span className="zap-transferir-nome">A fila do {robos.NOME_DO_SETOR[setor]}<small>Todos do setor são avisados; o primeiro que aceitar fica com ele</small></span>
+          <span className="zap-transferir-nome">Todos do {robos.NOME_DO_SETOR[setor]}<small>Todos do setor são avisados; o primeiro que aceitar fica com ele</small></span>
           <i className="zap-transferir-marca" aria-hidden="true" />
         </button>
-        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]} (já fica com ela)</p>}
+        {doSetor.length > 0 && <p className="zap-transferir-titulo">Ou uma pessoa do {robos.NOME_DO_SETOR[setor]}{setor === atual ? ' (precisa aceitar)' : ' (já fica com ela)'}</p>}
         {doSetor.map(p => (
           <button key={p.uid} type="button" role="radio" className="zap-transferir-pessoa" aria-checked={pessoa === p.uid} onClick={() => setPessoa(p.uid)}>
             <span className="zap-transferir-avatar" aria-hidden="true">{iniciais(p.nome)}</span>

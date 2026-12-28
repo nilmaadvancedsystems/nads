@@ -9,11 +9,12 @@ ANTES DE COMEÇAR
   (arquivo packages/core/src/robos/robosDePc.json). Sem isso, o robô liga mas não pega nenhum pedido.
 
 1) INSTALAR (uma vez)
+O código é privado: peça ao dono os arquivos instalar.ps1 e chave-do-github.ps1 e ponha os dois em Downloads.
+No meio, o instalador mostra a chave deste PC: mande para o dono pôr no GitHub e só então aperte Enter.
 Abra o PowerShell (pode ser como Administrador) e cole, uma linha de cada vez:
 
 Set-ExecutionPolicy -Scope Process Bypass
-irm https://raw.githubusercontent.com/nilmaadvancedsystems/nads/desenvolvimento/robo/pc-alterdata/instalar.ps1 -OutFile $env:TEMP\instalar-alterdata.ps1
-& $env:TEMP\instalar-alterdata.ps1
+& $env:USERPROFILE\Downloads\instalar.ps1
 
 O instalador:
 - instala o Git, o Node e o Python, se faltarem;

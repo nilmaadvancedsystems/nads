@@ -1,0 +1,17 @@
+/* Só do site de Componentes (23/12/2026: "coloca na parte de componentes do nads"): a moldura em que cada peça do site da
+   contabilidade aparece no catálogo. O desenho da peça NÃO está aqui: ele vem do estilo.css do próprio site, dentro do
+   quadro (catalogo/site/QuadroDoSite.tsx). Aqui é só o lado de fora: o lugar do quadro no cartão do catálogo. */
+.cat-site{flex:1 1 100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;justify-items:center;}
+/* a escolha entre Notebook e Celular, em cima do quadro (o respiro já é o do grid) */
+.cat-site > .steps{margin-bottom:0;}
+.cat-site-fora{width:100%;min-width:0;overflow:hidden;}
+/* o quadro encolhe inteiro (transform) quando o cartão é mais estreito que a janela do site; a moldura corta a sobra */
+.cat-site-janela{box-sizing:content-box;margin:0 auto;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:#fff;}
+.cat-site-janela iframe{display:block;border:0;transform-origin:0 0;}
+.cat-site-nota{margin:6px 0 0;text-align:center;}
+/* as cores e as medidas do site (as variáveis do começo do estilo.css): a cor com o valor embaixo do nome */
+.cat-site-cores{flex:1 1 100%;min-width:0;display:grid;gap:14px;}
+.cat-site-cores .cat-cor span{display:grid;min-width:0;}
+.cat-site-cores .cat-cor small{font-size:var(--fs-11);color:var(--ink-muted);}
+.cat-site-medidas{display:flex;flex-wrap:wrap;gap:6px;}
+.cat-site-medidas .cat-codigo-chip{white-space:normal;overflow-wrap:anywhere;}

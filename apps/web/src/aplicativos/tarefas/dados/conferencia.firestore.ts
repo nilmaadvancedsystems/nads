@@ -1,35 +1,25 @@
-// Repositório da Conferência ligado ao MESMO banco da conferencia-nilma.web.app.
-// Faz exatamente o que o original faz (conferencia.html):
-// - lê a coleção inteira `empresas` ao vivo (onSnapshot, ~L4757), cada documento pelo norm();
+// Repositório da Conferência no banco do Entregas, com o login da equipe (bancoDoContabil.firestore.ts; até 25/12/2026, no
+// conferencia-nilma, coleção `empresas`). Faz exatamente o que o original faz (conferencia.html):
+// - lê a coleção inteira `conferencia` ao vivo (onSnapshot, ~L4757), cada documento pelo norm();
 // - na primeira carga, cria as empresas do SEED que ainda não existem (~L4764);
-// - salva a empresa inteira em empresas/{slug(nome)} com set(), sem os campos undefined
+// - salva a empresa inteira em conferencia/{slug(nome)} com set(), sem os campos undefined
 //   (save(), ~L1494); se falhar, avisa 'Não deu para salvar "…" na nuvem: …';
 // - a lista da entrada é CLIENTES + as empresas do banco (candidatosBusca, ~L1620).
 // A mais que o original: nada é gravado antes da primeira carga chegar (senão uma empresa aberta
 // cedo demais seria regravada vazia). E a empresa grande (Vitor, 27/10/2026: "as saídas da 237 não estão ficando
 // armazenadas" — 24 mil cupons, o documento passava de 1 MB e a gravação falhava): as listas grandes vão em pedaços em
-// empresas/{slug}/notas (core conferencia/regras/partes.ts), o documento principal guarda onde estão (notasEmPartes); os
+// conferencia/{slug}/notas (core conferencia/regras/partes.ts), o documento principal guarda onde estão (notasEmPartes); os
 // pedaços só são regravados quando as notas mudam, e a empresa só aparece na tela com todos os pedaços lidos. Enquanto
 // eles sobem, `gravacao` conta quantos já chegaram (a janela do andamento) e o navegador pede confirmação para sair da página.
-// Este é o ÚNICO arquivo do nads que fala com o Firebase (a trava scripts/conexoes.mjs garante).
 import { conferencia as c, formatos } from '@nads/core';
-import { initializeApp } from 'firebase/app';
-import { collection, deleteDoc as deleteDocBruto, doc, getDocs, initializeFirestore, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
+import { collection, deleteDoc as deleteDocBruto, doc, getDocs, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
+import { bancoDoContabil, COLECAO_CONFERENCIA, gravarInsistindo } from './bancoDoContabil.firestore';
+import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
-
-/** Configuração web pública do projeto conferencia-nilma (a mesma do conferencia.html). */
-const CONFIG_CONFERENCIA = {
-  apiKey: 'AIzaSyAkYvoKljQFKJDiYvkpYHwFmjc2cpEl9Go',
-  authDomain: 'conferencia-nilma.firebaseapp.com',
-  projectId: 'conferencia-nilma',
-  storageBucket: 'conferencia-nilma.firebasestorage.app',
-  messagingSenderId: '1037380082378',
-  appId: '1:1037380082378:web:c21407e582534572953233',
-};
 
 type Aviso = (mensagem: string) => void;
 
@@ -46,10 +36,9 @@ function paraGravar(e: c.Empresa): Record<string, unknown> {
 }
 
 export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
-  const app = initializeApp(CONFIG_CONFERENCIA, 'conferencia');
-  // campo undefined dentro de nota/cadastro não derruba a gravação (o original perdia o save)
-  const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
-  const colecao = collection(db, 'empresas');
+  // campo undefined dentro de nota/cadastro não derruba a gravação (ignoreUndefinedProperties, em conexaoEntregas.firestore.ts)
+  const db = bancoDoContabil();
+  const colecao = collection(db, COLECAO_CONFERENCIA);
 
   let dados: Record<string, c.Empresa> = {};
   let carregou = false;
@@ -84,9 +73,9 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
 
   async function gravarAgora(e: c.Empresa) {
     const slug = formatos.slug(e.nome);
-    const ref = doc(db, 'empresas', slug);
+    const ref = doc(db, COLECAO_CONFERENCIA, slug);
     if (!c.precisaDePartes(e)) {
-      await setDoc(ref, paraGravar(e));
+      await gravarInsistindo(() => setDoc(ref, paraGravar(e)));
       if (c.LISTAS_GRANDES.some(l => nosPedacos.has(slug + '|' + l))) { for (const l of c.LISTAS_GRANDES) nosPedacos.delete(slug + '|' + l); await apagarPedacosVelhos(slug, {}); }
       return;
     }
@@ -113,14 +102,14 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
     try {
       for (const n of novas) {
         // os pedaços antes do documento principal: quem lê o principal novo já acha todos
-        await Promise.all(n.pedacos.map((itensDoPedaco, i) => setDoc(doc(db, 'empresas', slug, 'notas', c.idDoPedaco(n.lista, n.versao, i)), { itens: itensDoPedaco }).then(chegou)));
+        await Promise.all(n.pedacos.map((itensDoPedaco, i) => gravarInsistindo(() => setDoc(doc(db, COLECAO_CONFERENCIA, slug, 'notas', c.idDoPedaco(n.lista, n.versao, i)), { itens: itensDoPedaco })).then(chegou)));
         nosPedacos.set(slug + '|' + n.lista, { json: n.json, versao: n.versao, partes: n.pedacos.length, qtd: n.qtd });
         emPartes[n.lista] = { versao: n.versao, partes: n.pedacos.length, qtd: n.qtd };
       }
       const principal = paraGravar(e);
       for (const lista of Object.keys(emPartes)) principal[lista] = [];
       principal.notasEmPartes = emPartes;
-      await setDoc(ref, principal);
+      await gravarInsistindo(() => setDoc(ref, principal));
       chegou();
       await apagarPedacosVelhos(slug, emPartes);
       if (total && andamento && andamento.id === id) { andamento = { ...andamento, feitos: andamento.total, pronto: true }; mudouGravacao(); }
@@ -134,8 +123,8 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
   /** apaga os pedaços que não são das versões de agora (os de antes de mudar as notas) */
   async function apagarPedacosVelhos(slug: string, emPartes: c.NotasEmPartes) {
     const valem = new Set(Object.entries(emPartes).flatMap(([lista, info]) => (info ? Array.from({ length: info.partes }, (_, n) => c.idDoPedaco(lista as c.ListaGrande, info.versao, n)) : [])));
-    const s = await getDocs(collection(db, 'empresas', slug, 'notas'));
-    await Promise.all(s.docs.filter(d => !valem.has(d.id)).map(d => deleteDoc(d.ref)));
+    const s = await getDocs(collection(db, COLECAO_CONFERENCIA, slug, 'notas'));
+    await Promise.all(s.docs.filter(d => !valem.has(d.id)).map(d => gravarInsistindo(() => deleteDoc(d.ref))));
   }
 
   function gravar(e: c.Empresa) {
@@ -165,7 +154,7 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
       return !(ja && ja.versao === info.versao && atual && Array.isArray(atual[l]) && atual[l].length === info.qtd);
     });
     let docs: { id: string; itens: unknown[] }[] = [];
-    if (faltam.length) docs = (await getDocs(collection(db, 'empresas', id, 'notas'))).docs.map(d => ({ id: d.id, itens: ((d.data() || {}).itens || []) as unknown[] }));
+    if (faltam.length) docs = (await getDocs(collection(db, COLECAO_CONFERENCIA, id, 'notas'))).docs.map(d => ({ id: d.id, itens: ((d.data() || {}).itens || []) as unknown[] }));
     const com: Record<string, unknown> = { ...resto };
     for (const lista of Object.keys(emPartes) as c.ListaGrande[]) {
       const info = emPartes[lista]!;
@@ -184,10 +173,15 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
   type Mudanca = { tipo: string; id: string; bruto: Record<string, unknown>; pendente: boolean };
   const nomeDe = (m: Mudanca) => String(m.bruto.nome || m.id);
 
-  onSnapshot(colecao, snap => {
-    const mudancas = snap.docChanges().map(ch => ({ tipo: ch.type, id: ch.doc.id, bruto: ch.doc.data() as Record<string, unknown>, pendente: ch.doc.metadata.hasPendingWrites }));
+  // a primeira foto traz todas (docs), não só as mudanças: o que já estava guardado neste navegador não conta como mudança
+  // (ouvirSemDadoVelho.firestore.ts segura a foto do cache e entrega a do servidor), e a empresa sumiria da tela
+  let primeiraFoto = true;
+  ouvirInsistindo(colecao, snap => {
+    const fotos = primeiraFoto ? snap.docs.map(d => ({ type: 'added', doc: d })) : snap.docChanges();
+    primeiraFoto = false;
+    const mudancas = fotos.map(ch => ({ tipo: ch.type, id: ch.doc.id, bruto: ch.doc.data() as Record<string, unknown>, pendente: ch.doc.metadata.hasPendingWrites }));
     filaDeLer = filaDeLer.then(() => (carregou ? aplicar(mudancas) : primeiraCarga(mudancas))).catch(err => avisar('Não consegui ler da nuvem: ' + (err?.message || err)));
-  }, err => avisar('Não consegui conectar com a nuvem: ' + (err?.message || err)));
+  }, err => avisar('Não consegui conectar com a nuvem: ' + ((err as Error)?.message || err)));
 
   /** A empresa do documento, com as notas; null = os pedaços não vieram (fica a versão que já estava). */
   async function lida(m: Mudanca): Promise<c.Empresa | null> {

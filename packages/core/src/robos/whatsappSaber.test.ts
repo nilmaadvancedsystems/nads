@@ -4,13 +4,15 @@ import * as S from './whatsappSaber';
 
 describe('a base de conhecimento da IA (21/12/2026)', () => {
   const aprovados = S.SABER_INICIAL.filter(i => i.aprovado);
+  const JA = S.SABER_SUGERIDO.map(i => i.id);
 
   it('o rascunho: 25 a 70 itens, ids únicos, só a carta de balanço aprovada; lido de novo igual', () => {
     expect(S.SABER_INICIAL.length).toBeGreaterThanOrEqual(25);
     expect(S.SABER_INICIAL.length).toBeLessThanOrEqual(70);
     expect(new Set(S.SABER_INICIAL.map(i => i.id)).size).toBe(S.SABER_INICIAL.length);
     expect(aprovados.map(i => i.id)).toEqual(['carta-de-balanco']);
-    expect(S.lerSaber(null)).toEqual(S.SABER_INICIAL);
+    // sem nada gravado: o rascunho e as sugestões de depois (a reforma), nenhuma aprovada
+    expect(S.lerSaber(null)).toEqual([...S.SABER_INICIAL, ...S.SABER_SUGERIDO.map(i => ({ ...i, aprovado: false }))]);
     expect(S.lerSaber(S.saberParaGravar(S.SABER_INICIAL, 'Nilma', '2026-12-21T12:00:00Z'))).toEqual(S.SABER_INICIAL);
   });
 
@@ -20,9 +22,20 @@ describe('a base de conhecimento da IA (21/12/2026)', () => {
       { id: 'b', pergunta: '', resposta: 'y' },
       { id: 'a', pergunta: 'z', resposta: 'w', aprovado: true },
       'lixo',
-    ] });
+    ], sugeridos: JA });
     expect(itens).toEqual([{ id: 'a', pergunta: 'x', resposta: 'y', setor: '', aprovado: false, por: '', em: '' }]);
-    expect(S.lerSaber({ itens: [] })).toEqual([]);
+    expect(S.lerSaber({ itens: [], sugeridos: JA })).toEqual([]);
+  });
+
+  it('a reforma tributária (23/12/2026): os rascunhos aparecem uma vez na base já gravada, sem aprovação; salva, a lista gravada manda', () => {
+    const lida = S.lerSaber({ itens: [{ id: 'a', pergunta: 'x', resposta: 'y' }] });
+    expect(lida.map(i => i.id)).toEqual(['a', ...S.SABER_DA_REFORMA.map(i => i.id)]);
+    expect(lida.filter(i => i.aprovado)).toEqual([]);
+    // ele apagou dois e salvou: não voltam
+    const salvo = S.saberParaGravar(lida.filter(i => i.id !== 'reforma-mei' && i.id !== 'reforma-preco'), 'Vitor', '2026-12-23T20:00:00.000Z');
+    expect(S.lerSaber(salvo).map(i => i.id)).toEqual(lida.map(i => i.id).filter(id => id !== 'reforma-mei' && id !== 'reforma-preco'));
+    // o que ele já aprovou ou reescreveu não é trocado pelo rascunho
+    expect(S.lerSaber({ itens: [{ id: 'reforma-quando', pergunta: 'quando', resposta: 'a dele', aprovado: true }] }).find(i => i.id === 'reforma-quando')).toMatchObject({ resposta: 'a dele', aprovado: true });
   });
 
   it('a busca acha a carta de balanço do caso real; o rascunho não entra', () => {

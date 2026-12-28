@@ -488,7 +488,7 @@ function htmlDaSenha(o) {
       // o cartão branco com o texto e o botão, encostado no bloco
       '<tr><td class="px" bgcolor="' + FUNDO_DP + '" style="padding:0 24px;background-image:linear-gradient(180deg,' + VINHO_FUNDO + ' 0,' + VINHO_FUNDO + ' 44px,' + FUNDO_DP + ' 44px)">' +
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:20px;border-collapse:separate;box-shadow:0 10px 30px rgba(80,20,24,.12)"><tr><td class="texto" style="padding:28px 30px 24px">' +
-          '<div style="font:15px/23px ' + FONTE + ';color:' + COR.tinta + '">Você pediu para criar ou trocar a senha da Área do Cliente. Clique no botão abaixo e escolha uma senha só sua: o escritório não vê nem escolhe.</div>' +
+          '<div style="font:15px/23px ' + FONTE + ';color:' + COR.tinta + '">Clique no botão abaixo para criar ou trocar a sua senha da Área do Cliente da Nilma. Escolha uma senha só sua.</div>' +
           '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px"><tr><td align="center" bgcolor="' + VINHO_FUNDO + '" style="background:' + VINHO_FUNDO + ';border-radius:99px">' +
             '<a href="' + esc(o.link) + '" style="display:block;padding:15px 20px;font:700 16px/20px ' + FONTE + ';color:#FFFFFF;text-decoration:none;border-radius:99px">Criar a minha senha &rarr;</a></td></tr></table>' +
           '<div style="font:12px/18px ' + FONTE + ';color:' + COR.fraca + ';margin-top:14px;text-align:center">O botão vale por 1 hora e só uma vez. Depois, peça outro na tela de entrar.</div>' +
@@ -496,7 +496,7 @@ function htmlDaSenha(o) {
       '</td></tr>' +
       // o rodapé
       '<tr><td align="center" class="px" style="padding:18px 28px 0;font:12px/18px ' + FONTE + ';color:#8C7A7B">' +
-        'Não foi você que pediu? Pode ignorar este e-mail: a sua senha não muda.<br><b style="color:' + COR.suave + '">' + esc(nome) + '</b>' +
+        'Não esperava este e-mail? Pode ignorar: a sua senha não muda.<br><b style="color:' + COR.suave + '">' + esc(nome) + '</b>' +
       '</td></tr>' +
     '</table></td></tr></table></body></html>';
   return { html, imagens };

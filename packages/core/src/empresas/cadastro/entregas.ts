@@ -3,7 +3,7 @@
 // clientes/{id}.contasBancarias ([{ banco, agencia, conta }], lidas do cabeçalho dos extratos). O cliente é
 // achado pelo código do ERP (codigoOrigem). Aqui: traduzir para as contas do Cadastro e comparar.
 import { idDaConta } from '../bancos';
-import { nomeDoBanco, REGIMES, type Regime } from './regras';
+import { chaveDoBanco, nomeDoBanco, REGIMES, type Regime } from './regras';
 import type { CadastroDaEmpresa, ContaBancaria } from './tipos';
 
 /** Os ids de banco do Entregas (bancos-nilma.js) que são diferentes no nads. */
@@ -82,6 +82,7 @@ export function sugestoesDoEntregas(c: CadastroDaEmpresa, e: BancosDoEntregas | 
   const bancos = c.bancos || [];
   const sugestoes: SugestaoDoEntregas[] = [];
   for (const conta of contasDoEntregas(e)) {
+    if (c.bancosExcluidos?.includes(chaveDoBanco(conta))) continue;
     if (conta.conta) {
       if (bancos.some(b => mesmaConta(b, conta))) continue;
       const semNumero = bancos.find(b => b.marca === conta.marca && !b.conta && !sugestoes.some(s => s.id === b.id));

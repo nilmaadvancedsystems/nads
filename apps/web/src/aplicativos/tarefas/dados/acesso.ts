@@ -53,6 +53,14 @@ export interface RepoAcesso {
   presencas(): Record<string, usuarios.DocPresenca>;
   /** escuta nadsPresenca enquanto a tela de Usuários está aberta; devolve como parar (a última a parar desliga a escuta) */
   ouvirPresencas(): () => void;
+  /** o status de cada pessoa (nadsStatus, uid → documento; 23/12/2026: férias, folga, em reunião), enquanto alguém ouve */
+  status(): Record<string, usuarios.DocStatusGravado>;
+  /** escuta nadsStatus; devolve como parar (o último a parar desliga a escuta) */
+  ouvirStatus(): () => void;
+  /** grava o status: o próprio, qualquer um; o de outra pessoa, só o administrador */
+  gravarStatus(uid: string, novo: usuarios.DocStatus): Promise<void>;
+  /** o uid de quem está logado ('' = sem login) */
+  meuUid(): string;
   ativar(uid: string, ativo: boolean): Promise<void>;
   /**
    * onde a pessoa está gravada no sistema (16/11/2026, excluir usuário): os rótulos dos lugares de usuarios.LUGARES_DE_REGISTRO
@@ -85,6 +93,7 @@ export function criarAcessoMemoria(quem: () => { nome: string } | null): RepoAce
   let codigo = '';
   let liberada = false;
   let sessoes: usuarios.SessaoLiberada[] = [];
+  let status: Record<string, usuarios.DocStatusGravado> = {};
   // o Vitor e o Fernando com a função de desenvolvedor (16/11/2026), para o Delegar dos Feedbacks ter a quem passar
   const DEVS = ['Vitor', 'Fernando'];
   const docs: Record<string, usuarios.DocUsuario> = Object.fromEntries(usuarios.EQUIPE_EXEMPLO.map(u => [u.uid, {
@@ -146,6 +155,10 @@ export function criarAcessoMemoria(quem: () => { nome: string } | null): RepoAce
     // nos exemplos, o ponto fica no próprio documento da equipe de exemplo (marcarPresenca, acima)
     presencas: () => ({}),
     ouvirPresencas: () => () => undefined,
+    status: () => status,
+    ouvirStatus: () => () => undefined,
+    async gravarStatus(uid, novo) { status = { ...status, [uid]: novo }; mudou(); },
+    meuUid: () => Object.entries(docs).find(([, d]) => d.nome === quem()?.nome)?.[0] || '',
     async marcarFelizNadstalVisto(ano) {
       const d = Object.values(docs).find(x => x.nome === quem()?.nome);
       if (d) { d.felizNadstalVisto = ano; mudou(); }

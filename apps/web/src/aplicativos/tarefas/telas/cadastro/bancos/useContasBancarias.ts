@@ -130,6 +130,21 @@ export function useContasBancarias(rota: string) {
     sugestoes,
     incluirSugestao: (l: LinhaSugestao) =>
       aplicar(comSugestao(c.cadastro, l.sugestao), l.tipo === 'completar' ? l.nome + ': agência e conta completadas.' : l.nome + ' incluído.'),
+    excluirSugestao(l: LinhaSugestao) {
+      c.salvar(cad.excluirSugestoes(c.cadastro, [l.sugestao.conta], c.por, new Date()));
+      toast(l.nome + ' excluído da lista.');
+    },
+    async excluirTodas() {
+      const n = sugestoes.length;
+      const ok = await modal<boolean>({
+        icone: 'alert', titulo: 'Excluir as ' + n + ' contas?',
+        texto: 'Saem de "O robô já sabe" e não voltam. As contas já cadastradas na empresa ficam como estão.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir todas', valor: true, variante: 'btn-danger' }],
+      });
+      if (!ok) return;
+      c.salvar(cad.excluirSugestoes(c.cadastro, sugestoes.map(l => l.sugestao.conta), c.por, new Date()));
+      toast(n + ' contas excluídas da lista.');
+    },
     /** Inclui de uma vez as sugestões com agência e conta. */
     incluirTodas() {
       let atual = c.cadastro;

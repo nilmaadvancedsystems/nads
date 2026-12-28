@@ -51,8 +51,11 @@ export function ContasBancarias({ rota }: { rota: string }) {
         <div className="card cad-sugestoes">
           <div className="card-head">
             <h3>O robô já sabe</h3>
-            {vm.sugestoes.some(s => s.comNumero) && vm.sugestoes.length > 1 && (
-              <button type="button" className="btn btn-outline" onClick={vm.incluirTodas}>Incluir todas</button>
+            {vm.sugestoes.length > 1 && (
+              <span className="cad-sugestoes-acoes">
+                <button type="button" className="btn btn-ghost cad-excluir" onClick={() => void vm.excluirTodas()}>Excluir todas</button>
+                {vm.sugestoes.some(s => s.comNumero) && <button type="button" className="btn btn-outline" onClick={vm.incluirTodas}>Incluir todas</button>}
+              </span>
             )}
           </div>
           <ul className="cad-sugestoes-lista">
@@ -63,6 +66,7 @@ export function ContasBancarias({ rota }: { rota: string }) {
                   <span><b>{s.nome}</b><span className="cad-apelido">{s.rotulo || 'o robô sabe só o banco'}</span></span>
                 </span>
                 <span className="tarefas-barra-espaco" />
+                <button type="button" className="btn btn-ghost cad-excluir" onClick={() => vm.excluirSugestao(s)} aria-label={'Excluir ' + s.nome + (s.rotulo ? ' ' + s.rotulo : '')}>Excluir</button>
                 {s.comNumero ? (
                   <button type="button" className="btn btn-outline" onClick={() => vm.incluirSugestao(s)}>{s.tipo === 'completar' ? 'Completar' : 'Incluir'}</button>
                 ) : (

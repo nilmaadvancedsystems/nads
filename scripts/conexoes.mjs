@@ -98,7 +98,7 @@ const ONDE_PODE_FETCH_SITES = /[\\/]scripts[\\/]sites\.mjs$/;
 const PACOTE_DA_FUNCAO = path.join('funcoes', 'package.json');
 const FIREBASE_JSON_DA_FUNCAO = path.join('funcoes', 'firebase.json');
 const ONDE_PODE_FUNCAO = /[\\/]funcoes[\\/]index\.js$/;
-const ENDERECOS_DA_FUNCAO = ['https://api-auth.sci.com.br/', 'https://api-relatorio.sci.com.br/', 'https://cliente.nilmacontabilidade.com', 'https://nilma-cliente.web.app'];
+const ENDERECOS_DA_FUNCAO = ['https://api-auth.sci.com.br/', 'https://api-relatorio.sci.com.br/', 'https://cliente.nilmacontabilidade.com', 'https://nilma-cliente.web.app', 'https://nilmacontabilidade.com'];
 const ONDE_PODE_FETCH_SCI = /[\\/]apps[\\/]web[\\/]src[\\/]aplicativos[\\/]cliente[\\/]dados[\\/]sciReport\.ts$/;
 const ENDERECO_DA_FUNCAO_SCI = 'https://southamerica-east1-entregas-2e5e2.cloudfunctions.net/guiasDoSciReport';
 // a regra do Firestore no repositório (2026-11-30): o arquivo e o firebase.json só em firebase/<nome>/; o script que confere e

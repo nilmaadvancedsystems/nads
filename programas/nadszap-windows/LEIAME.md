@@ -8,12 +8,13 @@ aplicativo. Só precisa de versão nova quando muda algo desta pasta, e desde a 
 
 1. Suba o `version` do `package.json` e rode `npm run testar`.
 2. `npm run montar` gera `dist/Instalar-NADS.exe` e `dist/latest.yml` (a versão e a conferência do arquivo).
-3. Mande os dois para a versão `nads-windows` do GitHub, o instalador primeiro. Os nomes são fixos: é dali que o botão
+3. Mande os dois para a versão `nads-windows` do repositório `nads-instalador` (público, só com o instalador), o instalador primeiro. Os nomes são fixos: é dali que o botão
    **Baixar o aplicativo** (o menu da foto, no nads) e a atualização sozinha pegam:
 
    ```
-   gh release upload nads-windows dist/Instalar-NADS.exe --clobber --repo nilmaadvancedsystems/nads
-   gh release upload nads-windows dist/latest.yml --clobber --repo nilmaadvancedsystems/nads
+   gh release upload nads-windows dist/Instalar-NADS.exe --clobber --repo nilmaadvancedsystems/nads-instalador
+   gh release upload nads-windows dist/latest.yml --clobber --repo nilmaadvancedsystems/nads-instalador
    ```
 
-O repositório é público: não ponha nada secreto no instalador.
+O `nads-instalador` é público: não ponha nada secreto no instalador. Até a 0.4.2, o programa procurava a versão nova no
+repositório do código: a 0.4.3 tem de ir também para lá, e todos têm de recebê-la, antes de ele virar privado.

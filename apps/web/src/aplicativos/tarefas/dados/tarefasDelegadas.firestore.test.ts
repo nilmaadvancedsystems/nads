@@ -15,7 +15,7 @@ vi.mock('./ouvirInsistindo.firestore', () => ({
 vi.mock('firebase/firestore', () => {
   const nada = () => ({});
   return {
-    arrayRemove: nada, arrayUnion: nada, Bytes: {}, collection: nada, deleteDoc: nada, doc: nada, getDoc: nada, getDocFromServer: nada, getDocs: nada,
+    addDoc: nada, arrayRemove: nada, arrayUnion: nada, Bytes: {}, collection: nada, deleteDoc: nada, doc: nada, getDoc: nada, getDocFromServer: nada, getDocs: nada,
     getDocsFromServer: nada, limit: nada, orderBy: nada, query: nada, setDoc: nada, updateDoc: nada, where: nada,
   };
 });

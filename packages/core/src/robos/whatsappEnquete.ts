@@ -4,9 +4,13 @@
 // fluxo de hoje. Só a lógica: robo/whatsapp.js manda a enquete, guarda o segredo dela e decifra o voto.
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 
+/** a saída de quem tocou na opção errada na enquete de antes (23/12/2026, o Vitor: "coloca uma opção de selecionei errado, e o emojizinho chorando");
+ *  só na enquete que vem logo depois do menu, nas próximas não */
+export const SELECIONEI_ERRADO = 'Selecionei errado 😢';
+
 export interface OpcaoDaEnquete { rotulo: string; digita: string }
-/** 'assunto' e 'pessoa' = as de quem não tem cadastro (whatsappSemCadastro.ts) */
-export type TipoDaEnquete = 'menu' | 'nota' | 'assunto' | 'pessoa';
+/** 'assunto' e 'pessoa' = as de quem não tem cadastro (whatsappSemCadastro.ts); 'documento' e 'finalidade', as do balancete (whatsappDocumento.ts); 'ajuda', 'imposto' e 'duvida', as dos impostos (whatsappImposto.ts); 'empresa', 'porte' e 'contador', as da empresa (whatsappEmpresa.ts); 'espera' = aguardar mais 5 minutos (whatsappEsperaDoAceite.ts) */
+export type TipoDaEnquete = 'menu' | 'nota' | 'assunto' | 'pessoa' | 'documento' | 'finalidade' | 'ajuda' | 'imposto' | 'duvida' | 'empresa' | 'porte' | 'contador' | 'tema' | 'reforma' | 'espera';
 export interface EnqueteDoRobo { tipo: TipoDaEnquete; pergunta: string; opcoes: OpcaoDaEnquete[] }
 /** o que o robô guarda de cada enquete mandada (no arquivo local, por ENQUETE_VALE_MS): o segredo decifra o voto */
 export interface EnqueteGuardada { numero: string; tipo: TipoDaEnquete; opcoes: OpcaoDaEnquete[]; segredo: string; em: number; }

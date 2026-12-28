@@ -5,6 +5,7 @@
 //   nadsSessoes/{uid}_{authTime}    o login liberado (a pessoa cria com o código; as regras conferem; o admin revoga:
 //                                   a sessão some, o pedido vira 'revogado' e o código é apagado)
 //   usuarios/{uid}                  a equipe: departamento, nível, papéis (roles) e ativo (só o admin grava)
+//   nadsStatus/{uid}                { agora, ausencia, em, por } — em reunião, férias, folga (a própria pessoa ou o admin grava)
 //   nadsPresenca/{uid}              { vistoEm, onde } — o ponto do online e a etapa do Contábil (a própria pessoa grava;
 //                                   só a tela de Usuários escuta)
 // As regras do Entregas (firestore.rules) só deixam ler e gravar os dados do nads (rotinas, cadastro) com o login
@@ -13,7 +14,7 @@ import { usuarios as u } from '@nads/core';
 import { addDoc as addDocBruto, collection, collectionGroup, deleteDoc as deleteDocBruto, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc as setDocBruto, Timestamp, updateDoc as updateDocBruto, where, writeBatch as writeBatchBruto, limit } from 'firebase/firestore';
 import type { RepoAcesso } from './acesso';
 import { bancoDoEntregas, criarLoginNoEntregas, horaDoLogin } from './entregas.firestore';
-import { guardar, guardarLote, guardarPedido } from '../../../comum/modoDesenvolvedor';
+import { guardar, guardarLote, guardarPedido, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
@@ -57,6 +58,9 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
   let presencas: Record<string, u.DocPresenca> = {};
   let ouvindoPresencas = 0;
   let pararPresencas: (() => void) | null = null;
+  let status: Record<string, u.DocStatusGravado> = {};
+  let ouvindoStatus = 0;
+  let pararStatus: (() => void) | null = null;
 
   /**
    * Grava o ponto em nadsPresenca/{uid}. Sem a regra de nadsPresenca no ar (o banco nega), grava como antes, em
@@ -253,6 +257,30 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
         if (--ouvindoPresencas === 0 && pararPresencas) { pararPresencas(); pararPresencas = null; }
       };
     },
+    status: () => status,
+    // uma escuta para todas as telas (23/12/2026): muda poucas vezes por dia, ao contrário do ponto do online
+    ouvirStatus() {
+      if (ouvindoStatus++ === 0) {
+        pararStatus = onSnapshot(collection(db, 'nadsStatus'), s => {
+          status = Object.fromEntries(s.docs.map(d => [d.id, d.data() as u.DocStatusGravado]));
+          mudou();
+        }, () => { status = {}; mudou(); });
+      }
+      let parado = false;
+      return () => {
+        if (parado) return;
+        parado = true;
+        if (--ouvindoStatus === 0 && pararStatus) { pararStatus(); pararStatus = null; }
+      };
+    },
+    async gravarStatus(uid, novo) {
+      const q = quem();
+      if (!q) throw new Error('entre de novo no nads');
+      // no modo desenvolvedor nada é gravado: fica só nesta tela, para dar para experimentar
+      if (modoDesenvolvedor()) { status = { ...status, [uid]: novo }; mudou(); return; }
+      await setDoc(doc(db, 'nadsStatus', uid), { ...novo, em: new Date().toISOString(), por: q.uid });
+    },
+    meuUid: () => quem()?.uid || '',
     async ativar(uid, ativo) { await updateDoc(doc(db, 'usuarios', uid), { ativo }); registrar(ativo ? 'usuario-ativado' : 'usuario-desativado', nomeDe(uid)); },
     // excluir usuário (16/11/2026): um documento basta em cada lugar (limit 1); as buscas vão juntas. O lugar que não deu para
     // ler (negado, fora do ar) volta em semConferir, e a tela não deixa excluir sem conferir
@@ -282,6 +310,7 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
       registrar('usuario-excluido', String(d.nome || 'alguém'));
       // o último ponto dela (sem a regra no ar, ou já apagado, não faz falta)
       await deleteDoc(doc(db, 'nadsPresenca', uid)).catch(() => undefined);
+      await deleteDoc(doc(db, 'nadsStatus', uid)).catch(() => undefined);
     },
     // o "Criar acesso" do Entregas: o login (numa instância à parte) e o cadastro gravado pela sessão do admin (a regra
     // só deixa o admin criar usuarios/{uid} de outra pessoa)

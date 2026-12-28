@@ -1168,6 +1168,7 @@ async function iniciar() {
   // do log de cada robô daqui e o estado da máquina (CPU, memória, disco). Só o vigia com a vez (este iniciar).
   try { require('./central').iniciarCentral({ db, maquina: 'nuvem', log }); }
   catch (err) { log('central dos robôs desligada:', err.message); }
+  try { require('./chave-do-github').iniciarChaveDoGithub({ db, log }); } catch (err) { log('a chave do GitHub não ligou:', err.message); }
   // Texto completo de um e-mail, aberto no painel da tela do Robô.
   try { require('./leituras-gmail').iniciarLeiturasGmail(db, log, getGmail); }
   catch (err) { log('texto completo do e-mail desligado:', err.message); }
@@ -1396,9 +1397,11 @@ process.on('SIGINT', desligar);
 // O SIGTERM é o "systemctl stop" da atualização (07/11/2026, ocupado.js): sai com calma, sem pegar pedido novo e esperando
 // o que está em andamento (o backup, a leitura do Gmail, um lote), até 10 min; o robo.service dá 11 antes de matar. Um
 // segundo SIGTERM (ou o vigia de reserva, sem nada nas mãos) sai na hora.
-let termos = 0;
+let termos = 0, noAr = false;
 process.on('SIGTERM', () => {
   if (++termos > 1 || !comAVez || SO_VER_RESUMO) { desligar(); return; }
+  // já estava no ar: é atualização, não queda; a partida seguinte não espera no freio (23/12/2026)
+  if (noAr) freio.saiuPorAtualizacao(ARQ_PARTIDAS);
   void require('./ocupado').pedirParada('SIGTERM (atualização ou desligamento da máquina)');
 });
 
@@ -1410,13 +1413,7 @@ process.on('SIGTERM', () => {
 // seguinte também. Aqui, partida que acontece logo depois de outra espera cada
 // vez mais ANTES de tocar no banco: 1, 2, 4... até 30 minutos.
 const ARQ_PARTIDAS = path.join(__dirname, 'vigia-partidas.json');
-function esperaAntesDeLigar(agoraMs) {
-  let p = { ultima: 0, seguidas: 0 };
-  try { p = Object.assign(p, JSON.parse(fs.readFileSync(ARQ_PARTIDAS, 'utf8'))); } catch (e) {}
-  const seguidas = agoraMs - p.ultima < 10 * 60000 ? p.seguidas + 1 : 0;
-  try { fs.writeFileSync(ARQ_PARTIDAS, JSON.stringify({ ultima: agoraMs, seguidas })); } catch (e) {}
-  return seguidas < 2 ? 0 : Math.min(30, Math.pow(2, seguidas - 2)) * 60000;
-}
+const freio = require('./freio-de-partida');
 // Promessa rejeitada sem tratamento derruba o processo no Node novo. Aqui vira
 // linha no log: um aviso que não saiu não pode levar o robô do Gmail junto.
 process.on('unhandledRejection', err => { log('erro não tratado (segui rodando):', err && err.message ? err.message : String(err)); });
@@ -1427,7 +1424,7 @@ if (SO_VER_RESUMO) {
 } else {
   // o "estou ocupado" e a prova de vida para o atualizador da nuvem (robo/robo-vivo-vigia.json, ocupado.js; 07/11/2026)
   require('./ocupado').iniciar({ nome: 'vigia', log, sair: () => desligar() });
-  const espera = esperaAntesDeLigar(Date.now());
+  const espera = freio.esperaAntesDeLigar(ARQ_PARTIDAS, Date.now());
   if (espera) log('muitas partidas seguidas: espero', Math.round(espera / 60000), 'min antes de ligar (pra não gastar o banco à toa)');
   setTimeout(async () => {
     try {
@@ -1441,6 +1438,7 @@ if (SO_VER_RESUMO) {
       // religa em 1 minuto, e este volta a esperar de reserva.
       lideranca.manterAVez(db, log, () => { comAVez = false; process.exit(3); });
       await iniciar();
+      noAr = true;
     } catch (err) { log('ERRO ao iniciar:', err.message); process.exit(1); }
   }, espera);
 }

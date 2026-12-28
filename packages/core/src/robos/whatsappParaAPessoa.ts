@@ -13,7 +13,7 @@ export function setorQueResponde(origem: unknown): SetorQueResponde {
   return origem === 'lote-fiscal' || origem === 'avisoGuias' ? 'fiscal' : 'contabil';
 }
 
-export interface PessoaDaEquipe { uid: string; nome?: unknown; departamento?: unknown; roles?: unknown; nivel?: unknown; ativo?: unknown }
+export interface PessoaDaEquipe { uid: string; nome?: unknown; departamento?: unknown; roles?: unknown; nivel?: unknown; ativo?: unknown; sexo?: unknown }
 
 const chave = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 const SETORES: readonly SetorQueResponde[] = ['dp', 'fiscal', 'contabil'];
@@ -128,6 +128,10 @@ export function quemVeONadszap(equipe: readonly PessoaDaEquipe[], uids: readonly
   const daRole = veem.filter(p => !!s && doSetor(p, s));
   return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map(p => p.uid);
 }
+
+/** Quem abre o Nadszap com ele fechado: o Diretor, o Dono e quem está em QUEM_USA_O_WHATSAPP. */
+export const quemAbreONadszap = (equipe: readonly PessoaDaEquipe[]): string[] =>
+  equipe.filter(p => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === 'string' ? p.nivel : null)).map(p => p.uid);
 
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];

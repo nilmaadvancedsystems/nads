@@ -8,6 +8,9 @@
 # Uso: python alterdata_login.py --tem     → TEM: sim | nao (se a credencial existe; não lê a senha)
 #      python alterdata_login.py           → preenche e entra; RESULTADO: {"ok": true} ou {"ok": false, "erro": "..."}
 #
+#      python alterdata_login.py --so-digitar  → preenche e PARA: não clica em Entrar nem manda Enter (23/12/2026, o Vitor: "não tenta,
+#        só deixa digitado aberto"); quem confere e entra é ele. Diz se os dois campos ficaram preenchidos, nunca o conteúdo da senha
+#
 # Sem coordenadas: a caixa da senha é a que tem o estilo de senha do Windows (ES_PASSWORD); a do usuário, a caixa de texto
 # visível logo acima dela. Se a tela não for reconhecida assim, não digita nada e devolve os campos que viu. Uma tentativa
 # só: quem chama não repete (a conta pode ser bloqueada).
@@ -37,6 +40,38 @@ def credencial():
         return win32cred.CredRead(ALVO, win32cred.CRED_TYPE_GENERIC, 0)
     except Exception:
         return None
+
+
+# A credencial recusada (23/12/2026): guarda a hora em que ela foi gravada (o LastWritten do Windows, nunca a senha). Enquanto for a
+# mesma, não tenta de novo: a conta pode ser bloqueada. Gravou outra vez pelo cmdkey, a hora muda e o robô volta a tentar. No
+# servidor não vale: lá quem segura é o alterdata.js (loginParado), até alguém entrar.
+RECUSADA = '' if os.environ.get('ARQ_SO_SERVIDOR') == '1' else os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'nads-robo', ALVO + '-recusada.txt')
+
+
+def gravada_em(c):
+    return str(c.get('LastWritten') or '')
+
+
+def foi_recusada(c):
+    try:
+        with open(RECUSADA, encoding='utf-8') as f:
+            return bool(gravada_em(c)) and f.read().strip() == gravada_em(c)
+    except Exception:
+        return False
+
+
+def marcar_recusada(quando):
+    if RECUSADA:
+        os.makedirs(os.path.dirname(RECUSADA), exist_ok=True)
+        with open(RECUSADA, 'w', encoding='utf-8') as f:
+            f.write(quando)
+
+
+def desmarcar_recusada():
+    try:
+        os.remove(RECUSADA)
+    except OSError:
+        pass
 
 
 if '--tem' in sys.argv:
@@ -79,6 +114,11 @@ def eh_caixa(cls):
 cred = credencial()
 if not cred:
     fim(False, 'sem a credencial ' + ALVO + ' no Gerenciador de Credenciais desta sessão')
+if foi_recusada(cred):
+    cred = None
+    fim(False, 'a senha guardada já foi recusada uma vez; não tentei de novo para não bloquear a conta. Grave a senha certa outra vez (cmdkey /generic:'
+        + ALVO + ' /user:USUARIO /pass) e peça de novo')
+QUANDO_GRAVADA = gravada_em(cred)
 
 
 def caixa_de_senha_pronta(h):
@@ -140,12 +180,25 @@ for c in filhos(login):
 if len(botoes) != 1:
     fim(False, 'não achei um botão de entrar só (' + str(len(botoes)) + ')')
 
+SO_DIGITAR = '--so-digitar' in sys.argv
+esperado = (cred['UserName'], len(cred['CredentialBlob'].decode('utf-16-le')))
 try:
     win32gui.SendMessage(usuario['h'], win32con.WM_SETTEXT, 0, cred['UserName'])
     win32gui.SendMessage(senha['h'], win32con.WM_SETTEXT, 0, cred['CredentialBlob'].decode('utf-16-le'))
 finally:
     cred = None  # a senha não fica na memória além do necessário
 time.sleep(0.5)
+
+if SO_DIGITAR:
+    # para aqui: nada de clique nem de Enter. Só confere se os campos seguraram o que foi escrito
+    ok_usuario = win32gui.GetWindowText(usuario['h']) == esperado[0] or win32gui.SendMessage(usuario['h'], win32con.WM_GETTEXTLENGTH, 0, 0) == len(esperado[0])
+    ok_senha = win32gui.SendMessage(senha['h'], win32con.WM_GETTEXTLENGTH, 0, 0) == esperado[1]
+    try:
+        win32gui.SetForegroundWindow(login)
+    except Exception:
+        pass   # atrás de outra janela: a pessoa traz para a frente
+    print('RESULTADO: ' + json.dumps({'ok': True, 'digitado': True, 'usuarioCompleto': bool(ok_usuario), 'senhaCompleta': bool(ok_senha)}), flush=True)
+    sys.exit(0)
 
 
 def clicar(h):
@@ -160,6 +213,8 @@ def clicar(h):
     win32gui.PostMessage(h, win32con.WM_LBUTTONUP, 0, pos)
 
 
+# conta como recusada já antes do clique e só sai da lista quando entra: se o robô cair no meio, não tenta duas vezes a mesma senha
+marcar_recusada(QUANDO_GRAVADA)
 clicar(botoes[0])
 
 # entrou: a tela de login some (o resto do Contábil carrega depois, a checagem do robô acompanha); uma mensagem
@@ -183,11 +238,12 @@ while time.time() < limite:
         ok = next((f for f in filhos(msg) if (win32gui.GetWindowText(f) or '').replace('&', '').strip().lower() in ('ok', 'fechar')), None)
         if ok:
             win32gui.PostMessage(ok, win32con.BM_CLICK, 0, 0)
-        fim(False, 'o Contábil recusou o login: ' + (texto[:200] or 'mensagem sem texto'))
+        fim(False, 'o Alterdata recusou o login: ' + (texto[:200] or 'mensagem sem texto'))
     if tela_de_login():
         sumiu = 0
     elif not sumiu:
         sumiu = time.time()
     elif time.time() - sumiu > 1.5:   # sumiu e nenhuma mensagem de recusa em 1,5 s: entrou
+        desmarcar_recusada()
         fim(True)
-fim(False, 'passou de 90 s depois de entrar e o Contábil não abriu')
+fim(False, 'passou de 90 s depois de entrar e o programa não abriu')

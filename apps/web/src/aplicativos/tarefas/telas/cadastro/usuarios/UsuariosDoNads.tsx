@@ -4,6 +4,7 @@
 import { Esqueleto, Icone, useCarregando } from '@nads/ui';
 import { useState } from 'react';
 import { JanelaDoUsuario, JanelaNovoUsuario } from './JanelaDoUsuario';
+import { BolinhaDoStatus } from '../../status/StatusDaPessoa';
 import { JanelaDosResponsaveis } from '../responsaveis/JanelaDosResponsaveis';
 import { useUsuariosDoNads, type FiltroDeUsuarios } from './useUsuariosDoNads';
 
@@ -53,7 +54,7 @@ export function UsuariosDoNads() {
                     <button type="button" className={'usuarios-item' + (p.ativo ? '' : ' inativo') + (vm.admin ? '' : ' so-nome')} onClick={() => vm.admin && vm.abrirPessoa(p.uid)} aria-label={vm.admin ? 'Abrir ' + p.nome : p.nome}>
                       <span className="usuarios-avatar">
                         {p.fotoPerfil ? <img className="usuarios-foto" src={p.fotoPerfil} alt="" /> : <span className="usuarios-foto usuarios-iniciais" aria-hidden="true">{p.iniciais}</span>}
-                        {p.ativo && <span className={'usuarios-presenca' + (p.online ? ' on' : '')} title={p.presenca} aria-hidden="true" />}
+                        {p.status ? <BolinhaDoStatus status={p.status} /> : p.ativo && <span className={'usuarios-presenca' + (p.online ? ' on' : '')} title={p.presenca} aria-hidden="true" />}
                       </span>
                       <span className="usuarios-quem"><b>{p.completo}</b><span className="fraco">{p.email}</span>{p.atividade && <span className="fraco usuarios-atividade" title={p.atividade.etapa + ' em ' + p.atividade.empresa + (p.atividade.periodo ? ' · ' + p.atividade.periodo : '')}><b>{p.atividade.etapa}</b> em {p.atividade.empresa}</span>}</span>
                       {vm.admin && (
@@ -63,7 +64,7 @@ export function UsuariosDoNads() {
                         </span>
                       )}
                       {vm.admin && <span className="usuarios-papeis">{p.papeisAMais.map(r => <span key={r} className="usuarios-tag">{r}</span>)}</span>}
-                      <span className={'usuarios-visto' + (p.online ? ' on' : '')}>{!p.ativo ? 'Desativado' : p.online ? 'Online' : p.presenca.replace('Visto há ', 'há ').replace('Nunca abriu o nads', 'Nunca abriu')}</span>
+                      {p.status ? <span className="usuarios-visto com-status" title={p.presenca}>{p.status.rotulo}{p.status.quando && <small>{p.status.quando}</small>}</span> : <span className={'usuarios-visto' + (p.online ? ' on' : '')}>{!p.ativo ? 'Desativado' : p.online ? 'Online' : p.presenca.replace('Visto há ', 'há ').replace('Nunca abriu o nads', 'Nunca abriu')}</span>}
                       {vm.admin && <span className="usuarios-pcs" title="Computadores liberados"><Icone nome="monitor" />{p.computadores.length}</span>}
                       {vm.admin && <Icone nome="chevronRight" className="usuarios-seta" />}
                     </button>

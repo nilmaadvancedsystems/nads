@@ -30,7 +30,7 @@ export function expedienteDoDia(dia: number): Expediente | null {
   return meio ? { inicio: h.inicio, fim: meio.ate } : h;
 }
 
-/** "Hoje é feriado (Natal)", "Hoje o expediente é só até as 13h (Véspera de Natal)"; '' no dia comum. */
+/** "Hoje é feriado (Natal)", "Hoje o expediente é só até as 11h (Véspera de Natal)"; '' no dia comum. */
 export function diaEspecial(dia: number): string {
   const iso = isoDoDia(dia);
   const nome = feriadoDoDia(iso)?.nome;
@@ -39,7 +39,7 @@ export function diaEspecial(dia: number): string {
   return meio ? 'Hoje o expediente é só até as ' + meio.ate + ' (' + meio.nome + ')' : '';
 }
 
-/** Para a IA: os dias de semana diferentes, de hoje a 7 dias (" Nos próximos dias: 24/12 só até as 13h; 25/12 é feriado, sem expediente."). */
+/** Para a IA: os dias de semana diferentes, de hoje a 7 dias (" Nos próximos dias: 24/12 só até as 11h; 25/12 é feriado, sem expediente."). */
 export function feriadosPertoPorExtenso(dia: number): string {
   const itens: string[] = [];
   for (let k = 0; k <= 7; k++) {

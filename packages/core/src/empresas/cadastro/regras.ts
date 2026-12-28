@@ -307,6 +307,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
   const plano = pl && typeof pl.contas === 'number' ? { contas: pl.contas, importadoEm: texto(pl.importadoEm) } : undefined;
   return {
     nome, codigo, bancos, contasPadrao: contasPadraoDoDocumento(doc.contasPadrao), historico, ...(plano ? { plano } : {}),
+    ...(Array.isArray(doc.bancosExcluidos) && doc.bancosExcluidos.length ? { bancosExcluidos: doc.bancosExcluidos.map(texto).filter(Boolean) } : {}),
     ...(typeof doc.prestaServico === 'boolean' ? { prestaServico: doc.prestaServico } : {}),
     ...(typeof doc.cartaoEmpresarial === 'boolean' ? { cartaoEmpresarial: doc.cartaoEmpresarial } : {}),
     ...(typeof doc.vendeNoCartao === 'boolean' ? { vendeNoCartao: doc.vendeNoCartao } : {}),
@@ -345,6 +346,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
   return {
     nome: c.nome, codigo: c.codigo,
     ...(c.bancos ? { bancos: c.bancos } : {}),
+    ...(c.bancosExcluidos?.length ? { bancosExcluidos: c.bancosExcluidos } : {}),
     ...(c.contasPadrao ? { contasPadrao: c.contasPadrao } : {}),
     ...(c.plano ? { plano: c.plano } : {}),
     ...(typeof c.prestaServico === 'boolean' ? { prestaServico: c.prestaServico } : {}),
@@ -918,6 +920,20 @@ export function excluirConta(c: CadastroDaEmpresa, id: string, partida: readonly
   const b = bancos.find(x => x.id === id);
   if (!b) return { cadastro: c, erro: 'Essa conta não está mais no cadastro.' };
   return { cadastro: registrar({ ...c, bancos: bancos.filter(x => x.id !== id) }, por, agora, 'Excluiu conta', descreverConta(b)), erro: null };
+}
+
+/** A chave de uma conta do robô (banco, agência e conta, sem pontuação nem zeros à esquerda); sem a conta, só o banco. */
+export function chaveDoBanco(b: Pick<ContaBancaria, 'marca' | 'agencia' | 'conta'>): string {
+  const n = (s?: string) => String(s || '').replace(/[^\dxX]/g, '').replace(/^0+/, '').toLowerCase();
+  return n(b.conta) ? [b.marca, n(b.agencia), n(b.conta)].join('|') : b.marca;
+}
+
+/** Exclui contas de "O robô já sabe" (23/12/2026: "dá a opção de excluir"): não voltam a ser sugeridas; pela Nova conta ainda entram. */
+export function excluirSugestoes(c: CadastroDaEmpresa, contas: readonly ContaBancaria[], por: string, agora: Date): CadastroDaEmpresa {
+  const antes = c.bancosExcluidos || [];
+  const novas = contas.filter(b => !antes.includes(chaveDoBanco(b)));
+  if (!novas.length) return c;
+  return registrar({ ...c, bancosExcluidos: [...new Set([...antes, ...novas.map(chaveDoBanco)])] }, por, agora, 'Excluiu do que o robô sabe', novas.map(descreverConta).join('; '));
 }
 
 /** Grava o ponto de partida como o cadastro da empresa (a pessoa confirmou a lista que veio do Extrator). */

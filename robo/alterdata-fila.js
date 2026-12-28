@@ -232,7 +232,7 @@ function mensagemClara(classe, erros, extra) {
 }
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
-  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
+  reabrirContabil = null, deixarDigitado = async () => ({ ok: false, erro: 'só no PC de uma pessoa' }), pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
   limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000, revezar = true, aoSoltar = null }) {
   const fila = [];
   // ocupado = a tela está com alguém (um pedido, ou a fila marcando os que esperam); atual = o pedido que está com ela
@@ -494,7 +494,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    * O sistema fechado (10/12/2026, Vitor: "te ensinei a abrir um sistema se ele estiver fechado; tenta de novo a requisição depois
    * de 30 s, do app que estava fechado"): o roteiro que para com "o Alterdata Fiscal/Contábil/DP não está aberto" abre o programa
    * pelo WPHD (o abrirPrograma, a gravação de 02/12/2026), espera 30 s e roda o mesmo pedido mais uma vez. Na tela de login o
-   * abrirPrograma para e diz (o robô não digita senha): o pedido termina com esse erro.
+   * abrirPrograma entra com a credencial do Windows (23/12/2026); sem ela, ou recusada, para e diz: o pedido termina com esse erro.
    */
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
     const r = await comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido);
@@ -958,6 +958,18 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
               && [x.data, x.dataNova].every(d => typeof d === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(d) && d.slice(6) + '-' + d.slice(3, 5) === ate) && x.data !== x.dataNova
               && typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'-]{5,60}$/.test(x.pesquisa) && /[A-Za-z]{3}/.test(x.pesquisa))
             ? { acao: 'editarData', simular: L.simular === true, itens: L.itens.map(x => ({ data: x.data, dataNova: x.dataNova, valor: x.valor, debito: x.debito, credito: x.credito, pesquisa: x.pesquisa })) }
+          // o "editar" com itens sem dataNova (23/12/2026, a 429, o Vitor: "faz essa alteração lançamento por lançamento"): troca uma conta
+          // em até 20 lançamentos do banco, um por um, na mesma consulta. Cada item traz a data, o valor, a conta de hoje e a nova, de um
+          // lado só; o banco (a conta consultada) nunca muda, e o nome da conta nova é obrigatório (contrapartidaNome)
+          : L.acao === 'editar' && L.credito === undefined && L.debito === undefined && Array.isArray(L.itens) && L.itens.length >= 1 && L.itens.length <= 20 && ate === p.competencia && !p.pesquisa
+            && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{3,40}$/.test(p.contrapartidaNome)
+            && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'debito', 'debitoAntes', 'credito', 'creditoAntes', 'pesquisa'].includes(k))
+              && (x.debito === undefined) !== (x.credito === undefined) && (x.debito === undefined) === (x.debitoAntes === undefined) && (x.credito === undefined) === (x.creditoAntes === undefined)
+              && [x.debito || x.credito, x.debitoAntes || x.creditoAntes].every(c => contaOk(c) && c !== conta) && (x.debito || x.credito) !== (x.debitoAntes || x.creditoAntes)
+              && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor)
+              && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data) && x.data.slice(6) + '-' + x.data.slice(3, 5) === ate
+              && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/-]{3,60}$/.test(x.pesquisa))))
+            ? { acao: 'trocarVarios', itens: L.itens.map(x => ({ ...x })) }
           // e "inserir" (03/12/2026: um lançamento novo no lote MOVIMENTO [ano] já existente, desde 04/12/2026: a data, o valor, as contas e o histórico)
           // e "editarValor" (03/12/2026: o pagamento da rescisão pelo caixa vira o líquido do TRCT; a trava do nome exige "caixa")
           : L.acao === 'editarValor' && contaOk(L.debito) && contaOk(L.credito) && [L.valor, L.valorNovo].every(v => typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v))
@@ -1050,7 +1062,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
-      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'editarData' ? (lancamento.simular ? 'simulei (nada gravado) ' : 'data trocada em ') + (r.datas ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluirTodos' ? 'mandei excluir os ' + r.excluidos + ' lançamentos (confira consultando de novo), consulta de ' : lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? (r.simulado ? 'simulei (nada gravado) ' : '') + 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'refazerF7' ? 'F7 refeito: F7 em todas e F6 em ' + (r.abertas ?? '?') + ' de ' + lancamento.abertas.length + ' abertas' + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'conciliar' && lancamento.itens ? 'F7 em ' + (r.conciliados ?? '?') + ' de ' + lancamento.itens.length + ' linhas' + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'dividirPartida' ? 'lançamento de ' + lancamento.valor + ' dividido: ' + lancamento.itens.map(x => 'D ' + x.debito + ' ' + x.valor).join(' + ') + ' / C ' + lancamento.credito + ', consulta de ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'trocarVarios' ? 'conta trocada em ' + (r.trocados ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editarData' ? (lancamento.simular ? 'simulei (nada gravado) ' : 'data trocada em ') + (r.datas ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluirTodos' ? 'mandei excluir os ' + r.excluidos + ' lançamentos (confira consultando de novo), consulta de ' : lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? (r.simulado ? 'simulei (nada gravado) ' : '') + 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'refazerF7' ? 'F7 refeito: F7 em todas e F6 em ' + (r.abertas ?? '?') + ' de ' + lancamento.abertas.length + ' abertas' + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'conciliar' && lancamento.itens ? 'F7 em ' + (r.conciliados ?? '?') + ' de ' + lancamento.itens.length + ' linhas' + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'dividirPartida' ? 'lançamento de ' + lancamento.valor + ' dividido: ' + lancamento.itens.map(x => 'D ' + x.debito + ' ' + x.valor).join(' + ') + ' / C ' + lancamento.credito + ', consulta de ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else {
         // a foto da tela quando parou (03/12/2026: a "Informação" do Contábil não se lê pelo texto; a foto fica no PC e vem junto)
         const arquivos = await fotoDoErro(id, r.erro);
@@ -1345,10 +1357,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
     log('Alterdata: olhar a tela', id);
+    // programa 'deixarDigitado' (23/12/2026): o Contábil aberto com o login preenchido, sem entrar; a foto mostra como ficou
+    let digitado = '';
+    if (p.programa === 'deixarDigitado') {
+      const d = await deixarDigitado().catch(e => ({ ok: false, erro: e.message }));
+      digitado = !d.ok ? 'não digitei: ' + d.erro : d.jaEntrou ? 'o Contábil já estava aberto e logado' : 'digitei e não entrei · usuário ' + (d.usuarioCompleto ? 'completo' : 'NÃO conferiu') + ' · senha ' + (d.senhaCompleta ? 'completa' : 'NÃO conferiu');
+    }
     const pasta = pastaVazia(pastaDoPedido(id));
     // programa 'teste' (07/12/2026, Vitor: "roda o robo por 10s sem fazer nada e para, so pra eu ver"): só conta 10 s, para ver a barra
     const teste = p.programa === 'teste';
-    const r = await comPrazo('olhar', { pasta, modo: teste || p.programa === 'ultimoErro' ? p.programa : '' }, () => {}, () => {}, id);
+    const r = await comPrazo('olhar', { pasta, modo: teste || ['ultimoErro', 'atalhos'].includes(p.programa) ? p.programa : '' }, () => {}, () => {}, id);
     if (r.cancelado || (teste && r.ok)) {
       if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
       const st = r.cancelado ? 'cancelado' : 'pronto';
@@ -1367,26 +1385,33 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a árvore da tela não saiu').slice(0, 500), arquivos, andamento: fim('erro'), fimEm: agora() });
       return;
     }
-    await banco.atualizar(id, { status: 'pronto', erro: '', semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', ...(digitado ? { resultado: digitado.slice(0, 200) } : {}), semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: olhei a tela', id, Object.keys(arquivos).join('+'));
   }
 
   /**
    * Abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): o DP, o Contábil ou o Fiscal; já aberto,
-   * vai direto (alterdata_abrir.py). Não digita senha: na tela de login, para e diz.
+   * vai direto (alterdata_abrir.py). O WPHD fechado abre antes (23/12/2026); na tela de login, entra com a credencial do Windows,
+   * uma tentativa. programa 'wphd': só abre o WPHD e entra. programa 'fechar': encerra o Contábil, o Fiscal, o DP e o WPHD, só
+   * com nenhum outro pedido andando. programa 'contabil' com empresa 'reiniciar' (23/12/2026, "reinicia o contabil"): encerra só o
+   * Contábil e abre de novo; o que estava aberto nele sem gravar se perde, então só quando o Vitor manda. Vem pela empresa porque a
+   * regra do banco já aceita, e um robô sem este código só abre o Contábil que já está aberto.
    */
   async function abrirPrograma(id, p) {
-    const programa = ['dp', 'contabil', 'fiscal'].includes(p.programa) ? p.programa : '';
+    const programa = ['dp', 'contabil', 'fiscal', 'wphd', 'fechar'].includes(p.programa) ? p.programa : '';
+    const fechar = programa === 'fechar';
+    const reiniciar = programa === 'contabil' && p.empresa === 'reiniciar';
     const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
     if (!programa) { await banco.atualizar(id, { status: 'erro', erro: 'programa desconhecido', andamento: fim('erro'), fimEm: agora() }); return; }
-    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'abrindo o ' + programa, clique: '', em: agora() } });
+    if ((fechar || reiniciar) && [...vagas.keys()].some(v => v !== id)) { await banco.atualizar(id, { status: 'erro', erro: 'tem outro pedido andando no Alterdata: não fechei nada', andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: fechar ? 'fechando o Alterdata' : (reiniciar ? 'reiniciando o ' : 'abrindo o ') + programa, clique: '', em: agora() } });
     const passos = [];
-    const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const r = await comPrazo('abrirPrograma', { programa: reiniciar ? 'reiniciar-contabil' : programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     // as janelas do programa como estavam (10/12/2026: o DP fora da tela depois da troca de resolução): título, posição, estado
     const janelas = Array.isArray(r.janelas) ? r.janelas.slice(0, 30).map(x => String(x).slice(0, 200)) : [];
     if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), janelas, passos, andamento: fim('erro'), fimEm: agora() }); return; }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), janelas, passos, andamento: fim('pronto'), fimEm: agora() });
-    log('Alterdata: abri o programa', programa, id);
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (fechar ? ((r.fechados || []).length ? 'fechei: ' + r.fechados.join(', ') : 'já estava tudo fechado') : String(r.janela || 'aberto')).slice(0, 200), janelas, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: ' + (fechar ? 'fechei os programas (' + (r.fechados || []).join(', ') + ')' : 'abri o programa ' + programa), id);
   }
 
   /**

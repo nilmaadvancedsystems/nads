@@ -15,6 +15,12 @@ describe('novidades em teste', () => {
     expect(novidadeLigada('inicio-novo', true)).toBe(true);
   });
 
+  it('a consultoria pelo chat fica só no modo desenvolvedor até o dono aprovar (23/12/2026)', () => {
+    expect(NOVIDADES['consultoria-pelo-chat'].aprovada).toBe(false);
+    expect(novidadeLigada('consultoria-pelo-chat', false)).toBe(false);
+    expect(novidadeLigada('consultoria-pelo-chat', true)).toBe(true);
+  });
+
   it('o Nadszap: o site e o robô concordam sobre quem vê (senão a Sona passa a conversa para quem não consegue abrir)', () => {
     expect(NOVIDADES.whatsapp.aprovada).toBe(robos.NADSZAP_PARA_A_EQUIPE);
   });

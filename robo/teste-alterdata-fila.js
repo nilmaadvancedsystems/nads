@@ -472,6 +472,14 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(st('ol1'), 'pronto', JSON.stringify(pedidos.get('ol1')));
     assert.strictEqual(partes.get('ol1').arvore.toString(), 'TfrmPrincipal | "Contábil"');
     assert.strictEqual(partes.get('ol1').foto.toString(), 'png');
+    // 'deixarDigitado' (23/12/2026): o login preenchido sem entrar, e a foto de como ficou; o olhar comum não chama isso
+    let vezes = 0;
+    const f9b = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'digitado', id), deixarDigitado: async () => { vezes++; return { ok: true, digitado: true, usuarioCompleto: true, senhaCompleta: false }; },
+      rodar: async (rel, a9) => { const foto = path.join(a9.pasta, 'tela.png'), arvore = path.join(a9.pasta, 'tela.txt'); fs.writeFileSync(foto, 'png'); fs.writeFileSync(arvore, 'TfrmLogin'); return { ok: true, foto, arvore }; } });
+    pedidos.set('ol2', { status: 'pendente', tipo: 'olhar', criadoEm: new Date().toISOString() });
+    pedidos.set('ol3', { status: 'pendente', tipo: 'olhar', programa: 'deixarDigitado', criadoEm: new Date().toISOString() });
+    for (const id of ['ol2', 'ol3']) { f9b.chegou(id); await espera(5); await f9b.ocioso(); }
+    assert.deepStrictEqual([vezes, st('ol2'), st('ol3'), pedidos.get('ol2').resultado, pedidos.get('ol3').resultado], [1, 'pronto', 'pronto', undefined, 'digitei e não entrei · usuário completo · senha NÃO conferiu']);
   }
 
   // ── as notas do Fiscal para o Contábil (07/12/2026): sem o nome do lote não importa; o desmarcar não leva lote; o resultado volta

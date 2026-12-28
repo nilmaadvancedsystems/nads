@@ -3,9 +3,9 @@
 #
 # Rodar no PowerShell deste PC (o usuário que fica logado no Alterdata, não precisa ser administrador):
 #   Set-ExecutionPolicy -Scope Process Bypass; .\instalar.ps1
-# ou, antes de ter o código aqui, baixando só este arquivo do GitHub (ver LEIAME.md).
+# ou, antes de ter o código aqui, com este arquivo e o chave-do-github.ps1 na mesma pasta (ver LEIAME.md).
 #
-# O que faz: instala o Git, o Node e o Python se faltarem (winget); baixa o código em C:\nads (do GitHub, público);
+# O que faz: instala o Git, o Node e o Python se faltarem (winget); baixa o código em C:\nads (do GitHub, com a chave de leitura deste PC);
 # instala as dependências do robô e o pywinauto; pede o "firebase login" (a conta do escritório, uma vez); cria o
 # atalho na pasta Inicializar e liga o robô. Pode rodar de novo quantas vezes quiser: só faz o que falta.
 param([string]$Pasta = 'C:\nads')
@@ -61,7 +61,12 @@ Write-Host "Python: $py"
 
 Passo "Código do nads em $Pasta"
 if (-not (Test-Path (Join-Path $Pasta '.git'))) {
-  git clone --branch desenvolvimento https://github.com/nilmaadvancedsystems/nads.git $Pasta
+  # o repositório é privado (25/12/2026): cada PC tem a sua chave, que só lê
+  $chave = @("$PSScriptRoot\chave-do-github.ps1", "$PSScriptRoot\..\servidor\chave-do-github.ps1") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $chave) { throw 'Falta o chave-do-github.ps1 na mesma pasta deste instalador.' }
+  & $chave -Codigo $Pasta
+  Read-Host 'Depois de pôr a chave no GitHub, aperte Enter' | Out-Null
+  & $chave -Codigo $Pasta -Ligar
 } else {
   git -C $Pasta pull --ff-only origin desenvolvimento
 }
