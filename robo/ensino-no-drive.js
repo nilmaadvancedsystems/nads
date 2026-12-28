@@ -13,18 +13,21 @@ const A_CADA = 2 * 60 * 1000;
 
 const nomeSeguro = n => String(n || 'arquivo').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
 
-function iniciar({ db, log }) {
+// A consulta era refeita a cada 2 min (as mesmas 30 gravações, ~900 leituras por hora). Desde 28/12/2026 um ouvinte guarda a
+// lista e só cobra o que muda; a volta de 2 min olha essa lista, sem ler o banco: dá tempo de as fotos subirem e tenta de
+// novo quando o G: ainda não montou.
+function iniciar({ db, log }, { pasta: PASTA_DAQUI = PASTA, aCada = A_CADA } = {}) {
   let rodando = false;
+  let docs = [];
   async function tique() {
     if (rodando) return;
     rodando = true;
     try {
-      if (!fs.existsSync(path.dirname(PASTA))) return;   // sem o G: (ainda montando): tenta na próxima
-      const s = await db.collection('robosEnsino').orderBy('em', 'desc').limit(30).get();
-      for (const d of s.docs) {
+      if (!fs.existsSync(path.dirname(PASTA_DAQUI))) return;   // sem o G: (ainda montando): tenta na próxima
+      for (const d of docs) {
         const x = d.data() || {};
         if (x.noDrive) continue;
-        const pasta = path.join(PASTA, nomeSeguro(d.id));
+        const pasta = path.join(PASTA_DAQUI, nomeSeguro(d.id));
         fs.mkdirSync(pasta, { recursive: true });
         fs.writeFileSync(path.join(pasta, nomeSeguro(x.nome || d.id + '.txt')), String(x.texto || ''), 'utf8');
         let fotos = 0;
@@ -46,9 +49,12 @@ function iniciar({ db, log }) {
       rodando = false;
     }
   }
-  setInterval(() => { void tique(); }, A_CADA).unref();
+  const parar = require('./ouvinte').ouvir('gravações do Gravador', () => db.collection('robosEnsino').orderBy('em', 'desc').limit(30), snap => { docs = snap.docs; }, log);
+  const relogio = setInterval(() => { void tique(); }, aCada);
+  relogio.unref();
   setTimeout(() => { void tique(); }, 30 * 1000).unref();
-  log('gravações do Gravador de rotinas: copio para ' + PASTA);
+  log('gravações do Gravador de rotinas: copio para ' + PASTA_DAQUI);
+  return { tique, parar: () => { clearInterval(relogio); parar(); } };
 }
 
 module.exports = { iniciar, PASTA };

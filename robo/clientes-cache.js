@@ -34,10 +34,39 @@ function lerDoArquivo(agora) {
 const MEMORIA_VALE_MS = 10 * 60 * 1000;
 let memoria = { db: null, em: 0, snap: null };
 
-// Clientes ativos: do arquivo se estiver fresco, senão do banco (guardado em memória por MEMORIA_VALE_MS).
+// A lista ao vivo (28/12/2026, consumo do banco): o processo que pede os clientes o dia todo (o do arquivador, com a Área do
+// Cliente e o Insights) liga um ouvinte, que só cobra o que muda. Antes eram ~311 leituras a cada 15 min, só do Insights.
+// É de quem fica ligado: um script de uma vez só não deve ligar (o ouvinte seguraria o processo aberto).
+const ESPERA_DO_OUVINTE_MS = 20 * 1000;
+let vivo = null;   // { db, snap, primeira: a promessa da primeira resposta }
+function manterNaMemoria(db, log) {
+  if (vivo && vivo.db === db) return () => {};
+  const v = { db, snap: null, primeira: null };
+  let chegou;
+  v.primeira = new Promise(r => { chegou = r; });
+  // ao religar o ouvinte a lista pode estar velha: volta a ler do banco até a resposta nova
+  const parar = require('./ouvinte').ouvir('clientes ativos', () => { v.snap = null; return db.collection('clientes').where('ativo', '==', true); },
+    snap => { v.snap = snap; chegou(); }, log || (() => {}));
+  vivo = v;
+  return () => { parar(); if (vivo === v) vivo = null; };
+}
+async function daListaViva(db) {
+  if (!vivo || vivo.db !== db) return null;
+  if (!vivo.snap) {
+    let relogio;
+    await Promise.race([vivo.primeira, new Promise(r => { relogio = setTimeout(r, ESPERA_DO_OUVINTE_MS); })]);
+    clearTimeout(relogio);
+  }
+  return vivo ? vivo.snap : null;
+}
+
+// Clientes ativos: do arquivo se estiver fresco, senão da lista ao vivo (se este processo a ligou), senão do banco (guardado
+// em memória por MEMORIA_VALE_MS).
 async function clientesAtivos(db, log) {
   const doArquivo = lerDoArquivo();
   if (doArquivo) { if (log) log('clientes: ' + doArquivo.length + ' do arquivo local (sem ler o banco)'); return comoSnap(doArquivo); }
+  const aoVivo = await daListaViva(db);
+  if (aoVivo) return aoVivo;
   if (memoria.snap && memoria.db === db && Date.now() - memoria.em < MEMORIA_VALE_MS) return memoria.snap;
   const snap = await db.collection('clientes').where('ativo', '==', true).get();
   memoria = { db, em: Date.now(), snap };
@@ -65,4 +94,4 @@ function manterArquivo(db, log) {
   log('lista de clientes mantida em arquivo local (a leitura do Gmail deixa de reler o cadastro)');
 }
 
-module.exports = { clientesAtivos, manterArquivo, lerDoArquivo, comoSnap, ARQUIVO, VALIDADE_MS, MEMORIA_VALE_MS };
+module.exports = { clientesAtivos, manterArquivo, manterNaMemoria, lerDoArquivo, comoSnap, ARQUIVO, VALIDADE_MS, MEMORIA_VALE_MS };

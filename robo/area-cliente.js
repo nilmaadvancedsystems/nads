@@ -150,6 +150,7 @@ const cadastrosOuvidos = () => (cadastroOuvido ? [...cadastroOuvido.values()] : 
 function iniciarAreaDoCliente(db, log) {
   const espelhoDe = token => db.collection('areasCliente').doc(token);
   const core = lerDadosDoCore(log);
+  require('./clientes-cache').manterNaMemoria(db, log);   // os clientes ativos: um ouvinte em vez de reler a lista (28/12/2026)
   log('Área do Cliente: ' + core.lista.size + ' empresas e ' + core.dp.size + ' clientes do DP lidos do core');
 
   // ---------- o que os ouvintes guardam ----------
@@ -1302,7 +1303,8 @@ function iniciarAreaDoCliente(db, log) {
     fontes: {
       execucoes, cadastroPorCodigo, cadastroPorSlug, chamados, ticketsAbertos,
       guiasPagas: comp => new Set([...pagasNoEspelho.keys()].map(k => k.split('/').pop()).filter(id => id.includes('-' + comp + '-'))).size,
-      clientesAtivos: async () => (await require('./clientes-cache').clientesAtivos(db)).map(d => Object.assign({ id: d.id }, d.data())),
+      // o resultado do banco tem forEach, não map: com map, a conta dos documentos faltando falhava sempre (28/12/2026)
+      clientesAtivos: async () => { const r = []; (await require('./clientes-cache').clientesAtivos(db)).forEach(d => { r.push(Object.assign({ id: d.id }, d.data())); }); return r; },
     },
   });
   setInterval(ouvirRotinas, 36e5);
