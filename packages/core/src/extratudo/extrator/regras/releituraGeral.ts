@@ -31,7 +31,7 @@ export function aplicarReleituras(e: EmpresaExtrator, lidos: ReadonlyMap<string,
     const a = empresa.arquivos.find(x => x.id === id);
     if (!a) continue;
     if (releituraPerderiaMes(a, lido)) { mantidos.push({ nome: a.nome, motivo: 'a leitura nova perderia um mês' }); continue; }
-    if (releituraPioraOSaldo(a, lido)) { mantidos.push({ nome: a.nome, motivo: 'a leitura nova deixaria de fechar com o saldo do banco' }); continue; }
+    if (releituraPioraOSaldo(a, lido)) { mantidos.push({ nome: a.nome, motivo: a.modeloDoBradesco === 'consolidado' && lido.modeloDoBradesco === 'simples' ? 'o PDF do Drive é o extrato simples, e o guardado é o consolidado' : 'a leitura nova deixaria de fechar com o saldo do banco' }); continue; }
     empresa = relerExtrato(empresa, id, lido, agora);
     relidos++;
     if (lido.conferenciaPeloSaldo?.naoFecham) naoFecham.push(a.nome);

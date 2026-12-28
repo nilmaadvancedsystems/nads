@@ -299,7 +299,11 @@ const RE_TITULO_DO_INFINITEPAY = /\bdata\b.*\bhora\b.*\btipo\b.*\bdetalhe\b/;
 function colunas(linhas: Linha[]): Colunas | null {
   for (const l of linhas) {
     const c: Colunas = {};
+    // a frase do aviso não é título ("Os lançamentos a débito serão efetivados mediante existência de saldo na conta", no fim do BNB:
+    // o último valor da página caía na "coluna Saldo" e o lançamento sumia; 28/12/2026, na 54)
+    const frase = l.tokens.length > 8;
     for (const t of l.tokens) {
+      if (frase && /^[a-zà-ú]/.test(t.s)) continue;
       const n = normalizarTexto(t.s);
       if (/^(debito|debitos|saida|saidas)$/.test(n)) c.deb = t.x2;
       else if (/^(credito|creditos|entrada|entradas)$/.test(n)) c.cred = t.x2;
@@ -315,8 +319,12 @@ function colunas(linhas: Linha[]): Colunas | null {
  * O ano que mais aparece no texto (para datas "05/09" sem ano). O mês por extenso conta também com a barra ("junho/2026",
  * "MAIO / 2026"). A data do nome do modelo no rodapé ("Extrato_PJ_A4_Basico - 2/4/2024", em toda página do Extrato
  * Consolidado do Santander) não conta: é a versão do formulário, não o extrato (Vitor, 16/11/2026: o junho/2026 virava 06/2024).
+ * O "Período: 01/01/2026 - 31/01/2026" do cabeçalho, dentro de um ano só, vale mais que a contagem: os Pix "Pagto Fulano REF
+ * Dez2025" eram mais que as datas com ano, e o janeiro inteiro ia para 2025 (28/12/2026, na 289).
  */
 export function anoDoTexto(texto: string, padrao: number): number {
+  const periodo = texto.match(/\bper[ií]odo\s*:\s*(?:de\s+)?\d{2}\/\d{2}\/(20\d{2})\s*(?:-|–|at[eé]|a)\s*\d{2}\/\d{2}\/(20\d{2})\b/i);
+  if (periodo && periodo[1] === periodo[2]) return +periodo[1];
   const conta: Record<string, number> = {};
   const semModelo = texto.split('\n').filter(l => !/[a-z0-9]_[a-z0-9]+_/i.test(l)).join('\n');
   for (const m of semModelo.matchAll(/\b\d{1,2}[/.-]\d{1,2}[/.-](20\d{2})\b/g)) conta[m[1]] = (conta[m[1]] || 0) + 1;
@@ -1002,6 +1010,8 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // imprime o movimento dos dias em que o PDF foi tirado, de outro mês. Dali para baixo, nada é do extrato (Vitor,
   // 19/10/2026: na 450 o extrato e o razão batiam, mas o março vinha em dobro, com os do PDF de janeiro e de fevereiro)
   let noFim = false;
+  /** dentro do quadro dos lançamentos futuros do Sicoob */
+  let nosFuturos = false;
   // nos "Últimos Lançamentos", o PDF tirado logo depois do fim do período ainda traz dias dele que a tabela não trouxe (Volponi:
   // o de junho, tirado em 01/07, para em 29/06 na tabela e o 30/06 só existe ali): esses entram; o resto da seção não
   let ultimos: { corte: string; dentro: boolean } | null = null;
@@ -1122,6 +1132,11 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         if (!ultimos.dentro && !textoDoProximo) continue;
         if (/^saldo anterior\b/.test(normalizarTexto(t.slice(1).map(k => k.s).join(' ')))) continue;
       }
+      // os "LANÇAMENTOS FUTUROS" do fim do Sicoob (SISBR): ainda não aconteceram, e vêm de novo no extrato do mês deles (28/12/2026:
+      // a fatura de 03/08 entrava no PDF de julho). O extrato seguinte do mesmo PDF volta a valer no título ou no saldo anterior dele
+      if (lado === 'banco' && saida.length && /^lancamentos futuros\b/.test(normalizarTexto(l.texto))) { juntarPerto(); nosFuturos = true; continue; }
+      if (nosFuturos && !/\b(saldo anterior|extrato (?:de )?conta corrente|historico de movimentacao)\b/.test(normalizarTexto(l.texto))) continue;
+      nosFuturos = false;
       if (itauMensal && /^(saldo final|totalizador de aplicacoes)\b/.test(normalizarTexto(l.texto))) { juntarPerto(); noFim = true; continue; }
       // o quadro "Saldos por Período" do fim do Santander (o Extrato Consolidado): uma linha por dia com o saldo, o bloqueio e a
       // provisão ("02 27.073,84- 0,00 0,00 0,00 4.262,08 0,00 27.073,84-"); não é lançamento, e dali para baixo nada é (Vitor,

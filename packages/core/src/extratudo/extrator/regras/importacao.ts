@@ -48,9 +48,11 @@ import { dataBR } from './texto';
  * 34 = o extrato mensal do BB sem as linhas do Rende Fácil fica marcado, e o mês laranja; a última
  * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429);
  * 35 = o "R$ 100,00" do motivo do cheque devolvido não é lançamento; na Caixa escaneada, o valor errado atrás de linhas sem saldo e a
- * linha sem a data voltam pelo saldo (28/12/2026, na 40).
+ * linha sem a data voltam pelo saldo (28/12/2026, na 40);
+ * 36 = o último lançamento do BNB, antes do aviso do fim, não some; os lançamentos futuros do Sicoob não entram; o ano
+ * é o do período do cabeçalho (28/12/2026, na 54 e na 289).
  */
-export const VERSAO_DO_LEITOR = 35;
+export const VERSAO_DO_LEITOR = 36;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -428,10 +430,19 @@ function leituraAcertaOAno(a: ArquivoImportado, lido: ArquivoLido): boolean {
 /**
  * A releitura automática trocaria uma leitura que fechava com o saldo do banco por outra que não fecha? Então fica a de antes:
  * a correção feita para o extrato de uma empresa não pode estragar o de outra (10/11/2026).
+ * Nem o consolidado do Bradesco pelo simples: o PDF do mês no Drive pode ser o simples, e as aplicações e os resgates do Invest
+ * Fácil sumiam (28/12/2026, na 49: 170 lançamentos guardados, 131 no PDF do Drive).
  */
 export function releituraPioraOSaldo(a: ArquivoImportado, lido: ArquivoLido): boolean {
+  if (a.modeloDoBradesco === 'consolidado' && lido.modeloDoBradesco === 'simples') return true;
   const antes = a.conferenciaPeloSaldo, depois = lido.conferenciaPeloSaldo;
-  return !!antes && antes.naoFecham === 0 && !!depois && depois.naoFecham > 0;
+  if (!depois || depois.naoFecham === 0) return false;
+  if (antes) return antes.naoFecham === 0;
+  // o guardado de antes da conferência: os lançamentos dele dão o saldo impresso onde a leitura nova não fecha (28/12/2026, na 289: o
+  // Nubank escaneado, em que o OCR de agora perdia um Pix)
+  const abertura = a.saldoAnterior;
+  return abertura != null && depois.exemplos.length > 0
+    && depois.exemplos.every(x => a.lancamentos.reduce((s, l) => s + (l.data <= x.data ? l.valor : 0), abertura) === x.impresso);
 }
 
 /**
