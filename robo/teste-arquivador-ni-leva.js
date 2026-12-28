@@ -37,6 +37,32 @@ igual('nome exato no PRODUTOR RURAL: a fazenda, não a doméstica nem a empresa'
 igual('"NF 43.754" não é o cliente 43', (ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Boleto NF 43.754.pdf') || {}).cliente, 10);
 igual('o código de outro cliente abrindo o nome segura', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Empresa 23.pdf'), null);
 igual('o nome de outro cliente no arquivo segura', ni('N\\10 HAVANA EXEMPLO LTDA\\2025\\Contrato QUARENTA MODELO.pdf'), null);
+// (28/12/2026) as três correções dos que restaram
+{
+  const L = linhas.concat([c(63, 'CICRANO MODELO SOUZA - FAZ. AZUL', '39053344705', 'Pessoa Física'), c(64, 'CICRANO MODELO SOUZA - FAZ. VERDE', '39053344000100', 'Pessoa Física'), c(65, 'DELTRANO PADRAO ALVES MONTEIRO', '15350946056', 'Pessoa Física'), c(560, 'CAMARA EXEMPLO DE LOJISTAS', '45723174000110', 'Simples Nacional')]);
+  L[L.length - 1].fantasia = 'C.D.L.'; L.find(l => l.codigo === 65).ativo = false;   // o caso real é de um produtor inativo: o nome impresso não o acha, só a pasta
+  const cad2 = R.montarCadastro(L, L.map(l => l.codigo + ' - ' + l.razao));
+  R.comAnosEMapa(cad2, new Map([2024, 2025, 2026].map(a => [a, L.map(l => l.codigo + ' - ' + l.razao)])), require('./arquivador-migracao').carregar({}));
+  const ctx2 = { cadastro: cad2, hoje: new Date(2026, 11, 28), contas: new Map(), ultimoRecurso: true };
+  const leva = (rel, texto, motivo, tipo) => R.ultimoRecurso({ nome: path.win32.basename(rel), rel, texto: [texto || 'nada'] }, ctx2, { acao: 'NAO_IDENTIFICADO', motivo: motivo || 'TIPO_NAO_RECONHECIDO', tipo, evidencias: [] });
+  const tudo = (rel, texto) => R.decidir({ nome: path.win32.basename(rel), rel, texto: [texto], hash: 'h' }, Object.assign({}, ctx2, { ultimoRecurso: false }));
+  igual('várias fazendas, papel sem documento: o código com o CPF', (leva('N\\PRODUTOR RURAL\\CICRANO MODELO SOUZA\\2025\\Protocolo.pdf') || {}).cliente, 63);
+  igual('a fazenda escrita na pasta vale mais do que o CPF', (leva('N\\PRODUTOR RURAL\\CICRANO MODELO SOUZA\\FAZENDA VERDE\\2025\\Protocolo.pdf') || {}).cliente, 64);
+  igual('pasta com o código de um e o nome de outro: o CNPJ do documento, que a pasta cita', (leva('N\\FERNANDO\\10 CDL DE EXEMPLO\\2025\\Nota.pdf', 'tomador 45.723.174/0001-10') || {}).cliente, 560);
+  igual('o CNPJ de cliente que a pasta não cita continua segurando', leva('N\\10 HAVANA EXEMPLO LTDA\\2025\\Nota.pdf', 'tomador 45.723.174/0001-10'), null);
+  igual('a apuração na trava do banco vai; o extrato não', [!!leva('N\\10 HAVANA EXEMPLO LTDA\\2025\\PIS-COFINS 09.2025.pdf', '', 'BANCO_AUSENTE', 'EXTRATO'), !!leva('N\\10 HAVANA EXEMPLO LTDA\\2025\\EXTRATO 09.2025.pdf', '', 'BANCO_AUSENTE', 'EXTRATO')], [true, false]);
+  const taxa = pagador => 'Comprovante de pagamento\nConvênio\nMG DAE ONLINE\nData do pagamento\n26/06/2025\nPagador\nNome/Razão social\n' + pagador + '\nCooperativa\n756-BANCO SICOOB S.A.\n';
+  const relTaxa = 'N\\PRODUTOR RURAL\\FULANO TESTE DA ROCHA\\2025\\06\\COMPROVANTE DAE.pdf';
+  const a = tudo(relTaxa, taxa('OUTRA PESSOA EXEMPLO')), b = tudo(relTaxa, taxa('FULANO TESTE DA ROCHA'));
+  igual('a taxa paga por outra conta vai junto da taxa', [a.acao, a.tipo, a.cliente, a.nomeFinal.endsWith('COMPROVANTE DAE.pdf')], ['ARQUIVAR', 'DAE', 424, true]);
+  igual('a taxa paga pelo próprio produtor não passa por aqui', b.tipo === 'DAE', false);
+  const sisbb = titular => 'SISBB - Sistema de Informações Banco do Brasil - 01/08/2024 - Autoatendimento BB\nAgência: 1234-7 Conta: 19999-X Cliente: ' + titular + '\nData Movim. Dep. Origem Histórico Documento Valor Saldo\n28/06/2024 Saldo Anterior 20,00 D 20,00 D\n01/07/2024 Ourocap PM 46.301 151,73 D';
+  const relBb = 'N\\PRODUTOR RURAL\\DELTRANO PADRAO ALVES MONTEIRO\\2024\\07-2024\\Extratos Bancários\\Banco Brasil - 07-2024.pdf';
+  const e1 = tudo(relBb, sisbb('DELTRANO PADRAO ALVES MONTEI')), e2 = tudo(relBb, sisbb('OUTRA PESSOA EXEMPLO'));
+  igual('o extrato do SISBB com o titular da pasta: arquiva em BANCÁRIOS e cadastra a conta', [e1.acao, e1.tipo, e1.cliente, !!e1.cadastrarBanco], ['ARQUIVAR', 'EXTRATO', 65, true]);
+  igual('o produtor e a empresa de mesmo nome: fica', tudo(relBb.replace('DELTRANO PADRAO ALVES MONTEIRO', 'FULANO TESTE DA ROCHA'), sisbb('FULANO TESTE DA ROCH')).acao, 'NAO_IDENTIFICADO');
+  igual('o extrato de outro titular fica', e2.acao, 'NAO_IDENTIFICADO');
+}
 igual('duas fazendas com o mesmo nome e o papel sem dizer qual: fica', ni('N\\PRODUTOR RURAL\\BELTRANO MODELO SILVA\\2025\\Protocolo.pdf'), null);
 igual('o código não confere com o nome da pasta: fica', ni('N\\591 - ZELO EXEMPLO LTDA\\2025\\Folha.pdf'), null);
 igual('quem não está no cadastro: fica', ni('N\\PRODUTOR RURAL\\SICRANO SEM CADASTRO\\2025\\Protocolo.pdf'), null);
