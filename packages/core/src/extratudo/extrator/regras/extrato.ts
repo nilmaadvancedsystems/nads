@@ -1411,11 +1411,12 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       // balancete guardada: quando o extrato do mês de antes também a traz, a repetida sai (tirarSobreposicaoDosExtratos);
       // quando não traz (na 237, o PDF de janeiro sem a devolução de 30/01 → 02/02), fica (senão sumia dos dois); nos outros,
       // o extrato de um mês só ("Período do extrato 02 / 2026"): a linha com a 1ª data fora do mês e a 2ª dentro é do mês do extrato
+      // (a Dt. movimento fica guardada: o razão que lança por ela é conferido por ela, dataDoRazao.ts; 28/12/2026)
       const noMesDoBalancete = !!segunda && segunda.slice(0, 7) !== dataAtual.slice(0, 7) && !!periodo && dataAtual.startsWith(periodo);
       const dataDoLanc = segunda && pelaDtMovimento ? (noMesDoBalancete ? dataAtual : segunda)
         : periodo && segunda && !dataAtual.startsWith(periodo) && segunda.startsWith(periodo) ? segunda : dataAtual;
       if (caixaPorPeriodo) h = semHoraNemDocumentoDaCaixa(h);
-      const novo: Lancamento = { data: dataDoLanc, valor: c, historico: h || '(sem histórico)', ...(dataDoLanc !== dataAtual ? { balancete: dataAtual } : {}) };
+      const novo: Lancamento = { data: dataDoLanc, valor: c, historico: h || '(sem histórico)', ...(dataDoLanc !== dataAtual ? { balancete: dataAtual } : pelaDtMovimento && noMesDoBalancete && segunda ? { movimento: segunda } : {}) };
       ultimo = novo;
       if (/^\d{3,}$/.test(hist)) documentoSozinho.set(novo, hist);
       if (ficouInseguro != null) inseguro = { l: novo, antes: ficouInseguro };

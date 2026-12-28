@@ -12,6 +12,7 @@ import type { EmpresaExtrator, LancamentoDoArquivo, LinhaConferencia } from '../
 import { arquivosDoBanco, bancoDoArquivo, soAPontaDoMes } from './bancos';
 import { conferir } from './conferencia';
 import { movimentoDoExtrato } from './movimento';
+import { naDataDoRazao } from './dataDoRazao';
 
 /** Um dia que fecha negativo no extrato (saldo em centavos, negativo). */
 export interface DiaNegativo { data: string; saldo: number }
@@ -127,7 +128,9 @@ export function pontaSemOExtratoDoMes(e: EmpresaExtrator, banco: string, primeir
 }
 
 /** A conferência do banco no período: mês a mês, extrato × razão, tirando o cheque especial do razão. */
-export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ConferenciaDoBanco {
+export function conferenciaDoBanco(empresa: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ConferenciaDoBanco {
+  // o lançamento de duas datas do BB (Dt. balancete e Dt. movimento em meses diferentes) vai no dia em que o razão o lançou
+  const e = naDataDoRazao(empresa, banco, primeiro);
   const comMovimento = meses.filter(m => !semMovimento.includes(m)).slice().sort();
   const doMes = (lado: 'banco' | 'sistema', mes: string) => lancamentosDoMes(e, banco, primeiro, lado, mes);
   let completo = comMovimento.length > 0;

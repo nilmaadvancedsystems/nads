@@ -1,12 +1,13 @@
 // View da casca da Tarefas (a Casca comum do nads). telaInteira: sem a barra lateral e sem o título (o Drive).
 import { InfinitoAnimado, MinimumAnimado } from '@nads/ui';
 import { Casca, Icone, MenuSuspenso, type NomeIcone } from '@nads/ui';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { LugarDasAcoes, useLateralDoTopo, useTituloDoTopo, useTrilhaDoTopo } from '../../../comum/topo';
 import { useAvisoDeBloqueio, useModoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import type { IdAplicacao } from './navegacao';
 import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
+import { abrirFeedbacks, fecharFeedbacks, useFeedbacksAbertos } from './mesa/estadoDoPopup';
 import { peDaGaveta } from './PeDaGaveta';
 import { baixarOAplicativo, podeBaixarOAplicativo } from './baixarAplicativo';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
@@ -111,7 +112,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       ? <MenuSuspenso rotulo={rotuloDaEmpresa} className="gh-empresa-topo" dica={empresaNoTopo.trocar?.titulo} itens={itensDaEmpresa} />
       : <button type="button" className="gh-empresa-topo" title={empresaNoTopo.trocar?.titulo} onClick={empresaNoTopo.trocar?.onClick}>{rotuloDaEmpresa}<Icone nome="caretDown" /></button>
   ) : undefined;
-  const [feedbacks, setFeedbacks] = useState(false);
+  const feedbacks = useFeedbacksAbertos();
   // o aviso da tarefa nova (28/10/2026); a Central virou o módulo Minhas tarefas (30/10/2026), sem o correio no pé do menu
   useCorreioDeTarefas();
   // os avisos novos do mural: o número no Início da gaveta e o aviso quando chega (06/11/2026)
@@ -131,8 +132,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       // o Bater ponto (17/12/2026) só aparece para quem bate o ponto pelo nads (meio período); à direita dele, as Anotações (21/12/2026)
       topoDireita={<><AtualizarOAplicativo /><BaterPonto /><BotaoDasAnotacoes /><AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} /></>}
       // o pé da gaveta: Feedbacks, Ferramentas e Configurações (PeDaGaveta.tsx; o mesmo dentro da Tarefa)
-      peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>
-      {feedbacks && <JanelaDosFeedbacks fechar={() => setFeedbacks(false)} />}
+      peDaGaveta={peDaGaveta(vm, abrirFeedbacks)}>
+      {feedbacks && <JanelaDosFeedbacks fechar={fecharFeedbacks} />}
       {/* os certificados vencidos ou vencendo (19/10/2026): só o admin */}
       {/* no dev, o certificado vencendo numa janela, para quem é responsável pela empresa (e o admin, todas; 10/12/2026) */}
       {certificadoEmPopup ? <PopupDeCertificados /> : <AvisoDeCertificados ligado={vm.admin} />}

@@ -5,6 +5,7 @@
 // conta); sem ele, conta a partir de zero.
 import type { ArquivoImportado, EmpresaExtrator, RegistroAuditoria } from '../tipos';
 import { bancoDoArquivo, soAPontaDoMes } from './bancos';
+import { naDataDoRazao } from './dataDoRazao';
 
 export interface LinhaDoMovimento { data: string; historico: string; valor: number; saldo: number }
 /** Todos os extratos importados da conta, do primeiro ao último mês. */
@@ -15,7 +16,8 @@ export interface MovimentoDoExtrato { saldoAnterior: number; abertura: number | 
 
 /** ate: a última competência que entra (sem = só a competência); "todos" = movimentoDoExtrato(…, TODOS_OS_MESES.de, TODOS_OS_MESES.ate) */
 export function movimentoDoExtrato(e: EmpresaExtrator, banco: string, primeiro: string, competencia: string, ate = competencia): MovimentoDoExtrato {
-  const doBanco = e.arquivos.filter(a => a.lado === 'banco' && bancoDoArquivo(a, primeiro) === banco);
+  // (o lançamento de duas datas do BB vai no dia em que o razão o lançou)
+  const doBanco = naDataDoRazao(e, banco, primeiro).arquivos.filter(a => a.lado === 'banco' && bancoDoArquivo(a, primeiro) === banco);
   // o primeiro extrato (o do lançamento mais antigo): o saldo anterior dele abre a conta
   const comeco = (a: { lancamentos: { data: string }[] }) => a.lancamentos.reduce((m, l) => (l.data < m ? l.data : m), '9999');
   // (dois começando no mesmo dia: o que traz o saldo anterior abre a conta, em qualquer ordem de importação)

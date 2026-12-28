@@ -16,21 +16,13 @@
 /* sempre à direita, também quando os filtros da lista a empurram para a segunda linha */
 .afn-barra-acoes{display:flex;align-items:center;gap:8px;margin-left:auto;}
 .afn-barra-acoes .popover-item{white-space:nowrap;}
-/* na lista, a busca cede lugar aos filtros */
+/* a busca cede lugar ao que vem ao lado (o Voltar, as setas, os filtros da lista) */
 @media (min-width:721px){
-  .afn-barra .busca-curta.afn-busca.afn-busca-da-lista{flex:1 1 200px;width:auto;min-width:200px;max-width:420px;}
+  .afn-barra .busca-curta.afn-busca{flex:1 1 200px;width:auto;min-width:200px;max-width:420px;}
 }
 @media (max-width:720px){
   .afn-barra .busca-curta.afn-busca{order:0;width:100%;}
 }
-
-/* a estante da prateleira ao lado da fileira aberta: a largura de 10 caixas numa linha */
-.afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
-/* a lista comprida rola e a estante fica: embaixo do topo da casca */
-.afn-lado > .afn-estantes{position:sticky;top:108px;}
-/* na grade as margens não se juntam: o respiro de baixo é o do que vem depois */
-.afn-lado :is(.dp-lista,.afn-estantes){margin-bottom:0;}
-@media (min-width:1600px) and (min-height:1000px){.afn-lado{grid-template-columns:376px minmax(0,1fr);}}
 
 /* os avisos em cima da página, com lugar para o fechar */
 .afn-aviso{margin-bottom:12px;}
@@ -45,6 +37,8 @@
   .afn-barra .afn-busca input[type="text"]{min-height:40px;padding-right:40px;}
   /* o tamanho do dedo */
   .afn-barra :is(.btn,.icon-btn){min-width:40px;min-height:40px;}
+  /* o Voltar numa linha só dele, para as vizinhas e a busca não encolherem */
+  .afn-barra .afn-voltar{margin-right:calc(100% - 120px);}
   .afn-barra .afn-vizinha{flex:1 1 0;min-width:0;min-height:44px;}
   .afn .afn-ler{width:100%;min-height:48px;}
   /* as quatro páginas cabem na tela sem o ícone. A tela de outra aba continua montada, escondida: ela não conta */

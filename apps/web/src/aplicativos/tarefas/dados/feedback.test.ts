@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { criarFeedbackMemoria, ehPrioridade, ordenarPorPrioridade, type Feedback } from './feedback';
+import { criarFeedbackMemoria, ehPrioridade, novidadesDosFeedbacks, ordenarPorPrioridade, type Feedback } from './feedback';
 
 describe('a prioridade do feedback do app (Vitor, 19/10/2026)', () => {
   it('só baixa, media e alta', () => {
@@ -48,5 +48,23 @@ describe('a conversa do feedback no exemplo (16/11/2026)', () => {
     // resolvido, ninguém escreve
     await r.marcar(id, 'feito');
     await expect(r.escrever(id, 'admin', 'Mais uma')).rejects.toThrow(/fechada/);
+  });
+});
+
+describe('o que chegou para o admin (28/12/2026: o envelope piscando)', () => {
+  const agora = new Date('2026-12-28T12:00:00.000Z');
+  const f = (id: string, o: Partial<Parameters<typeof novidadesDosFeedbacks>[0][number]> = {}) => ({ id, uid: 'u1', nome: 'Clara', texto: 'O texto', criadoEm: '2026-12-28T10:00:00.000Z', status: 'novo' as const, tipo: 'feedback' as const, conversa: null, ...o });
+  const resposta = (ultimaDe: 'admin' | 'autor', ultimaEm: string) => ({ qtd: 2, ultimaDe, ultimaEm, ultimoTexto: 'Foi no Bradesco' });
+
+  it('o pedido em Novo conta; o visto, o de mais de 7 dias e o do próprio admin, não', () => {
+    const lista = [f('novo'), f('visto', { status: 'visto' }), f('velho', { criadoEm: '2026-12-01T10:00:00.000Z' }), f('meu', { uid: 'eu' })];
+    expect(novidadesDosFeedbacks(lista, 'eu', agora).map(n => n.id)).toEqual(['novo']);
+  });
+
+  it('a resposta de quem mandou conta, também no pedido velho, e cada resposta é outra novidade; a pergunta do admin, não', () => {
+    const velho = { criadoEm: '2026-12-01T10:00:00.000Z', status: 'resolvendo' as const };
+    const lista = [f('a', { ...velho, conversa: resposta('autor', '2026-12-28T11:00:00.000Z') }), f('b', { ...velho, conversa: resposta('admin', '2026-12-28T11:00:00.000Z') }),
+      f('c', { ...velho, status: 'feito', conversa: resposta('autor', '2026-12-28T11:00:00.000Z') }), f('d')];
+    expect(novidadesDosFeedbacks(lista, 'eu', agora)).toMatchObject([{ id: 'a|2026-12-28T11:00:00.000Z', de: 'resposta', texto: 'Foi no Bradesco' }, { id: 'd', de: 'pedido' }]);
   });
 });

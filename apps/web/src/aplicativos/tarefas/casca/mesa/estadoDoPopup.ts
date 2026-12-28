@@ -22,3 +22,9 @@ let tarefa: string | null = null;
 export function abrirTarefaDaNotificacao(id: string) { tarefa = id; avisar(); }
 export function fecharTarefaDaNotificacao() { tarefa = null; avisar(); }
 export const useTarefaDaNotificacao = () => useSyncExternalStore(assinar, () => tarefa, () => null);
+
+// A janela dos Feedbacks (o envelope do pé da gaveta), que a notificação do pedido novo também abre (28/12/2026).
+let feedbacks = false;
+export function abrirFeedbacks() { feedbacks = true; central = false; avisar(); }
+export function fecharFeedbacks() { feedbacks = false; avisar(); }
+export const useFeedbacksAbertos = () => useSyncExternalStore(assinar, () => feedbacks, () => false);

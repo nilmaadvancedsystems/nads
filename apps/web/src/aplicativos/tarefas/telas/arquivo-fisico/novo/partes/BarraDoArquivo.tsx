@@ -1,5 +1,6 @@
 // A linha de cima da página das prateleiras: a busca (sempre no mesmo lugar, para não perder o cursor quando a tela muda), o
-// botão principal e o menu do que se usa pouco. O nome da fileira e a volta ficam no topo da casca (ArquivoFisicoNovo.tsx).
+// botão principal e o menu do que se usa pouco. Fora da sala, começa pelo Voltar (28/12/2026: o dono não achou a volta na trilha
+// do topo). O nome da fileira fica no topo da casca (ArquivoFisicoNovo.tsx).
 import { arquivoFisico as af } from '@nads/core';
 import { BotaoIcone, Icone, MenuSuspenso, type ItemMenu } from '@nads/ui';
 import { useEffect, useRef } from 'react';
@@ -33,6 +34,7 @@ export function BarraDoArquivo({ vm }: { vm: ArquivoNovo }) {
   const mais = <MaisOpcoes vm={vm} comCadastrar={!cadastrarNaBarra} />;
   return (
     <div ref={barra} tabIndex={-1} className="tarefas-barra-topo dp-filtros-linha afn-barra">
+      {foraDaSala && <button type="button" className="btn btn-outline afn-voltar" title="Voltar às prateleiras" onClick={vm.verPrateleiras}><Icone nome="chevronLeft" />Voltar</button>}
       {estreita && lugar ? (
         <>
           <Vizinha vm={vm} para={vm.anterior} />
@@ -69,7 +71,7 @@ function Busca({ vm }: { vm: ArquivoNovo }) {
   const naLista = vm.vista === 'lista';
   const limpar = () => { vm.mudarBusca(''); campo.current?.focus(); };
   return (
-    <label className={'busca-curta afn-busca' + (naLista ? ' afn-busca-da-lista' : '')}>
+    <label className="busca-curta afn-busca">
       <Icone nome="search" />
       <input ref={campo} type="text" value={vm.textoDaBusca} onChange={e => vm.mudarBusca(e.target.value)} autoComplete="off" enterKeyHint="search" autoFocus={vm.focarNaBusca}
         placeholder={dicaDoCampo(vm)} aria-label={naLista ? 'Filtrar as caixas por texto' : 'Buscar uma empresa, um envelope ou um lugar'}

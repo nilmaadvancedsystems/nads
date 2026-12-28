@@ -27,3 +27,10 @@ it('na janela até 1279 px ela já é a curta', () => {
   lista();
   expect(dica()).toBe('Código, nome ou lugar');
 });
+
+it('fora da sala há um Voltar, que leva às prateleiras; na sala não', async () => {
+  const { vm } = lista();
+  await agir(() => { screen.getByRole('button', { name: 'Voltar' }).click(); });
+  expect(vm().vista).toBe('prateleiras');
+  expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
+});
