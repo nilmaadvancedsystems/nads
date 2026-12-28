@@ -552,16 +552,17 @@ function montarEnviados(mensagens, porEmail, porDominio) {
 /**
  * O arquivo que a equipe mandou à mão pelo Gmail também na Área do Cliente (28/12/2026; enviado-ao-cliente.js). O que saiu
  * pelo robô fica de fora: ele mesmo publica. Só pelo e-mail do cadastro (o domínio não basta: pode ser de outra pessoa de
- * lá). baixar(mensagemId, anexoId) -> Buffer.
+ * lá). baixar(mensagemId, anexoId) -> Buffer. op.recebidos: os que o cliente mandou (a empresa é a do remetente; area-retroativo.js);
+ * op.aceita(anexo): quais anexos (sem ela, só documento).
  */
-async function enviadosNaArea(db, mensagens, porEmail, baixar, caixa, publicar) {
+async function enviadosNaArea(db, mensagens, porEmail, baixar, caixa, publicar, op = {}) {
   const E = require('./enviado-ao-cliente');
   for (const m of mensagens || []) {
     const headers = (m && m.payload && m.payload.headers) || [];
     if (!headers.length || cabecalho(headers, E.CABECALHO_DO_ROBO)) continue;
-    const destinos = ['To', 'Cc', 'Bcc'].map(h => cabecalho(headers, h)).join(',').split(',').map(extrairEmail).filter(Boolean);
+    const destinos = (op.recebidos ? ['From'] : ['To', 'Cc', 'Bcc']).map(h => cabecalho(headers, h)).join(',').split(',').map(extrairEmail).filter(Boolean);
     const empresas = [].concat(...destinos.map(d => porEmail.get(d) || [])).map(c => ({ codigo: String(c.codigoOrigem || '').trim(), cnpj: String(c.documento || c.cnpj || '') }));
-    const anexos = coletarAnexos(m.payload, []).filter(a => E.ehDocumento(a.filename) && !(a.tamanho > E.MAIOR));
+    const anexos = coletarAnexos(m.payload, []).filter(a => (op.aceita ? op.aceita(a) : E.ehDocumento(a.filename)) && !(a.tamanho > E.MAIOR));
     if (!empresas.length || !anexos.length) continue;
     const arquivos = [];
     for (const a of anexos) {
@@ -1175,7 +1176,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  enviadosNaArea,
+  enviadosNaArea, montarIndices, comRetentativa,
   competenciaDoTexto, competenciaPresumida, mesesDoPortal, faltamNoMes, detectarTipos, coletarAnexos, IMAGEM_DE_ASSINATURA, AUTOMATICO,
   conferirPeriodoDosExtratos, palavrasDaEscolha, desempatarPeloAprendido, juntarEscolha, desempatarPorDocumento, desempatarPorNome, semAssinatura, empresasIrmas, frequenciaDePalavras, decodificarEntidades, extrairEmail, extrairNome, dominioDe, DOMINIOS_PUBLICOS, montarSpam, MAX_SPAM, montarEnviados,
   // usados por envios-do-portal.js (documento que o cliente manda pelo link)

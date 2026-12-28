@@ -83,6 +83,46 @@ const semGuia = { lerGuia: async () => null, lerTexto: async (n, b) => String(b)
   const cru = Buffer.from(montarMensagem({ de: 'a@b.c', para: 'd@e.f', assunto: 'x', corpo: 'y', cabecalhos: [E.CABECALHO_DO_ROBO + ': 1'] }), 'base64url').toString();
   igual('a marca do robô sai no e-mail', cru.includes('\r\nX-Nilma-Robo: 1\r\n') || cru.includes('\nX-Nilma-Robo: 1\n'), true);
 
+  // os retroativos de uma empresa só (area-retroativo.js)
+  {
+    const RT = require('./area-retroativo');
+    db = banco({ 309: ['f'], 292: ['irma'] });
+    const F = { codigo: '309', cnpj: '26.124.295/0001-00' }, I = { codigo: '292', cnpj: '11.222.333/0001-44' };
+    const conta = { publicados: 0, repetidos: 0, fora: [], nomes: [] };
+    const tem = { tamanhos: new Set([777]), guias: new Set(['das-2026-05-309']) };
+    const guia = m => ({ tipo: 'DAS', competencia: m, vencimento: '20/06/2026', valor: 10, codigo: '309' });
+    const pub = RT.publicadorDoPedido('309', tem, conta, false, { pausa: 0, lerTexto: async (n, b) => String(b), lerGuia: async (d, n) => (n === 'das5.pdf' ? guia('2026-05') : n === 'das4.pdf' ? guia('2026-04') : null) });
+    const cj = ' 26.124.295/0001-00 ';
+    await pub(db, { empresas: [F, I], area: 'fiscal', em: '2026-03-01T00:00:00.000Z', arquivos: [
+      { nome: 'balanço.pdf', buffer: pdf('a' + cj) }, { nome: 'balanço 2.pdf', buffer: pdf('a' + cj) }, 
+      { nome: 'mesmo tamanho.pdf', buffer: Buffer.alloc(777) }, { nome: 'Boleto de honorários.pdf', buffer: pdf('ccc' + cj) },
+      { nome: 'das5.pdf', buffer: pdf('dddd' + cj) }, { nome: 'das4.pdf', buffer: pdf('eeeee' + cj) },
+      { nome: 'da irmã.pdf', buffer: pdf('ffffff 11.222.333/0001-44 ') }, { nome: 'sem cnpj.pdf', buffer: pdf('ggggggg') },
+    ] }, () => {});
+    igual('publica só o da 309 que falta', conta.nomes, ['balanço.pdf', 'das4.pdf']);
+    igual('o repetido e o de honorários ficam', conta.repetidos, 4);
+    igual('o antigo não conta como novo', db.dos('f').filter(([, v]) => v.tipo).map(([, v]) => [v.antigo, v.doCliente]), [[true, undefined], [true, undefined]]);
+    igual('o da irmã e o sem CNPJ ficam fora', conta.fora, ['da irmã.pdf: é da 292', 'sem cnpj.pdf: não dá para saber de qual empresa é']);
+    igual('a guia antiga vai para Documentos, nunca para Guias', [db.dos('f').filter(([k]) => k.startsWith('guias/')).length, db.dos('irma').length], [0, 0]);
+    igual('com a data do envio', db.dos('f').filter(([, v]) => v.tipo).map(([, v]) => v.enviadoEm.slice(0, 10)), ['2026-03-01', '2026-03-01']);
+    // o que a empresa mandou: a foto vale, vai marcado como dela
+    const conta2 = { publicados: 0, repetidos: 0, fora: [], nomes: [] };
+    await RT.publicadorDoPedido('309', tem, conta2, true, { pausa: 0, lerTexto: async (n, b) => String(b) })(db, { empresas: [F], area: 'contabil', em: EM, arquivos: [{ nome: 'foto.jpg', buffer: pdf('hhhhhhhhh') }, { nome: 'boleto luz.pdf', buffer: pdf('iiiiiiiiiiiii') }] }, () => {});
+    igual('o mandado por eles', [conta2.nomes, db.dos('f').filter(([, v]) => v.doCliente).length], [['foto.jpg', 'boleto luz.pdf'], 2]);
+    igual('a foto pequena, o XML e o áudio não', [['a.jpg', 200000], ['b.jpg', 9000], ['c.pdf', 10], ['d.xml', 10], ['e.ogg', 999999]].map(([filename, tamanho]) => RT.aceitaDoCliente({ filename, tamanho })), [true, false, true, false, false]);
+    // o Gmail: só procura os e-mails da 309
+    const buscas = [];
+    const gmail = { users: { messages: { list: async o => { buscas.push(o.q); return { data: { messages: [{ id: 'm1' }] } }; }, get: async () => ({ data: msg('m1', 'dono@fito.com') }), attachments: { get: async () => ({ data: { data: pdf('x').toString('base64') } }) } } } };
+    const clientes = { forEach: f => [{ codigoOrigem: 309, email: 'dono@fito.com', documento: F.cnpj }, { codigoOrigem: 58, email: 'x@y.com' }].forEach((c, i) => f({ id: 'c' + i, data: () => c })) };
+    const vindos = [];
+    igual('um e-mail visto', await RT.doGmail(null, gmail, 'fiscal', { codigo: '309', desde: '2026-01-01' }, clientes, async (d, p) => { vindos.push([p.empresas[0].codigo, p.arquivos[0].nome]); }, f => f()), 1);
+    igual('a busca', buscas, ['in:sent has:attachment after:2026/01/01 {to:dono@fito.com cc:dono@fito.com bcc:dono@fito.com}']);
+    igual('o anexo com a empresa', vindos, [['309', 'doc.pdf']]);
+    gmail.users.messages.get = async () => ({ data: { id: 'm2', internalDate: '1', payload: { headers: [{ name: 'From', value: 'Dono <dono@fito.com>' }, { name: 'To', value: 'x@y.com' }], parts: [{ filename: 'extrato.pdf', body: { attachmentId: 'x', size: 5 } }] } } });
+    await RT.doGmail(null, gmail, 'robo', { codigo: '309', desde: '2026-01-01' }, clientes, async (d, p) => { vindos.push([p.empresas.map(e => e.codigo).join(), p.arquivos[0].nome]); }, f => f(), true);
+    igual('os recebidos: pelo remetente', [buscas[1], vindos[1]], ['-in:sent has:attachment after:2026/01/01 from:dono@fito.com', ['309', 'extrato.pdf']]);
+  }
+
   console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
   process.exit(falhas ? 1 : 0);
 })();

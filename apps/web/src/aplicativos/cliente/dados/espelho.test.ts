@@ -306,6 +306,8 @@ describe('os documentos do escritório', () => {
     expect(lerDocumentoDoEscritorio(bom.id, bom, new Set([bom.id]))?.novo).toBe(false);
     // o que foi ao cliente por e-mail ou WhatsApp (28/12/2026)
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado' })?.nome).toBe('Contrato social.pdf');
+    expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', antigo: true })).toMatchObject({ novo: false });
+    expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, tipo: 'dp' })).toBeNull();
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, area: 'outra' })).toBeNull();
     expect(lerDocumentoDoEscritorio('../x', bom)).toBeNull();

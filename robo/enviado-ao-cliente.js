@@ -43,18 +43,22 @@ async function textoDoArquivo(nome, buffer) {
   try { return ((await require('./arquivador-novo').montarEntrada(nome, nome, buffer)).texto || []).join('\n'); } catch (e) { return ''; }
 }
 
-async function gravarDocumento(db, tokens, codigo, area, nome, buffer, em) {
+/** extra: { doCliente?, antigo? } (area-retroativo.js). Devolve se gravou em algum link. */
+async function gravarDocumento(db, tokens, codigo, area, nome, buffer, em, extra) {
+  let gravou = false;
   const N = require('./envios-do-nads');
   const id = idDoEnviado(codigo, buffer);
   const pedacos = N.pedacosDoPdfCliente(buffer);
-  const doc = { tipo: 'enviado', id, nome: nome.slice(0, 200), area, enviadoEm: em, tamanho: buffer.length, partes: pedacos.length };
+  const doc = { tipo: 'enviado', id, nome: nome.slice(0, 200), area, enviadoEm: em, tamanho: buffer.length, partes: pedacos.length, ...(extra || {}) };
   for (const token of tokens) {
     const col = db.collection('areasCliente').doc(token).collection('documentos');
     if ((await col.doc(id).get()).exists) continue;   // já está lá: fica com a data do primeiro envio
     // os bytes antes do documento (o documento diz quantos pedaços tem)
     for (const p of pedacos) await col.doc(id + '~' + p.n).set({ base64: p.base64, n: p.n, total: p.total, de: id });
     await col.doc(id).set(doc);
+    gravou = true;
   }
+  return gravou;
 }
 
 /**
@@ -70,17 +74,18 @@ async function publicarEnviado(db, { empresas, arquivos, area, em, canal }, log 
   const possiveis = new Set((empresas || []).map(e => String((e && e.codigo) || '')).filter(Boolean));
   for (const a of arquivos || []) {
     const nome = String((a && a.nome) || '').split(/[\\/]/).pop().trim();
-    if (!ehDocumento(nome) || !a.buffer || !a.buffer.length) continue;
+    if (!(partes.aceita || ehDocumento)(nome) || !a.buffer || !a.buffer.length) continue;
     try {
       const empresa = empresaCerta(empresas, possiveis.size > 1 ? await lerTexto(nome, a.buffer) : '');
       if (!empresa) { r.fora.push(nome + ': não dá para saber de qual empresa é'); continue; }
       const codigo = String(empresa.codigo);
+      if (partes.so && codigo !== String(partes.so)) { r.fora.push(nome + ': é da ' + codigo); continue; }   // area-retroativo.js
       const tokens = await N.tokensDaEmpresa(db, codigo);
       if (!tokens.length) continue;   // sem Área do Cliente
       const guia = /\.pdf$/i.test(nome) ? await Promise.resolve(lerGuia(db, nome, a.buffer, codigo)).catch(() => null) : null;
       if (guia) await N.gravarGuiaNaArea(db, guia, a.buffer, log);
       else if (a.buffer.length > MAIOR) { r.fora.push(nome + ': passa de 5 MB'); continue; }
-      else await gravarDocumento(db, tokens, codigo, daArea, nome, a.buffer, em || new Date().toISOString());
+      else if (!(await gravarDocumento(db, tokens, codigo, daArea, nome, a.buffer, em || new Date().toISOString(), partes.extra)) && partes.extra) continue;   // o antigo que já estava lá não conta
       r.publicados++;
     } catch (err) { r.fora.push(nome + ': ' + String((err && err.message) || err).slice(0, 160)); }
   }

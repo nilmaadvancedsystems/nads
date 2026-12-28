@@ -27,8 +27,8 @@ export interface DocumentoDoCliente {
   /** o cliente ainda não baixou */
   novo: boolean;
   formato: FormatoDoArquivo;
-  /** a certidão vai na pasta Certidões da Central; o resto, em Do escritório (plano do Acessórias, 18/11/2026, ficha certidoes) */
-  pasta?: 'certidoes';
+  /** o que o próprio cliente mandou por e-mail vai em Enviados por você (28/12/2026); a certidão vai na pasta Certidões da Central; o resto, em Do escritório (plano do Acessórias, 18/11/2026, ficha certidoes) */
+  pasta?: 'certidoes' | 'enviados';
   /** a validade da certidão ('aaaa-mm-dd'): o sino avisa perto de vencer */
   validoAte?: string;
 }

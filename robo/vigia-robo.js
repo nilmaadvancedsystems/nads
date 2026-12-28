@@ -1312,6 +1312,11 @@ async function iniciar() {
     contar: () => enviosDa(caixaDaRegua()).push(Date.now()),
     registrarCobranca: (c, comp, reg) => registrarCobranca(c, comp, Object.assign({ departamento: 'contabil', caixa: enderecos[caixaDaRegua()] || CAIXA }, reg)),
   };
+  // os documentos antigos de uma empresa na Área do Cliente (28/12/2026, area-retroativo.js): uma vez, só na nuvem
+  if (process.env.ROBO_NA_NUVEM) {
+    try { require('./area-retroativo').iniciarRetroativos(db, { log, caixas: caixasQueLe, getGmail }); }
+    catch (err) { log('retroativos da Área do Cliente desligados:', err.message); }
+  }
   // o comprovante de entrega por e-mail continua saindo da caixa do robô
   const correioDoRobo = { enviar, podeEnviar: n => dentroDoLimite(n), contar: () => enviosRecentes.push(Date.now()), registrarCobranca };
   conferirCaixas().then(cx => log('caixas do Gmail:', Object.entries(cx).map(([k, v]) => k + '=' + (v.autorizada ? (v.email || v.erro || '?') : 'não autorizada')).join(', ')));

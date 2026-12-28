@@ -205,7 +205,7 @@ export function lerTickets(x: unknown): mandei.TicketNaArea[] {
 
 /**
  * documentos/{id} com tipo 'escritorio' (plano do Acessórias, 17/11/2026, ficha documentos-do-escritorio; frase do dono: "Pasta fixa"): { id, nome, area, enviadoEm, tamanho,
- * partes }; e com tipo 'enviado' (28/12/2026: o que foi ao cliente por e-mail ou WhatsApp, robo/enviado-ao-cliente.js). novo = o cliente ainda não baixou neste aparelho (a lista dos baixados vem de fora). O torto fica de fora.
+ * partes }; e com tipo 'enviado' (28/12/2026: o que foi ao cliente por e-mail ou WhatsApp, robo/enviado-ao-cliente.js; doCliente = foi ele que mandou; antigo = veio dos retroativos, não conta como novo). novo = o cliente ainda não baixou neste aparelho (a lista dos baixados vem de fora). O torto fica de fora.
  */
 export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: ReadonlySet<string> = new Set()): (DocumentoDoCliente & { partes: number }) | null {
   const d = objeto(x);
@@ -214,7 +214,7 @@ export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: Reado
   const area = texto(d.area);
   const partes = typeof d.partes === 'number' && Number.isInteger(d.partes) && d.partes >= 0 ? d.partes : -1;
   if (!nome || !['fiscal', 'dp', 'contabil', 'societario'].includes(area) || partes < 0) return null;
-  return { id, nome: nome.slice(0, 200), descricao: '', area: area as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: !baixados.has(id), formato: formatoPeloNome(nome), partes };
+  return { id, nome: nome.slice(0, 200), descricao: '', area: area as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes };
 }
 
 /** resumo/ficha (plano do Acessórias, 18/11/2026, ficha dados-cadastrais; frase do dono: "Sim, comece assim"): a ficha cadastral, conferida campo a campo; sem razão social ou CNPJ, null. */
