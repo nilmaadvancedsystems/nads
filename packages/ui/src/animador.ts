@@ -16,7 +16,7 @@
 // janelas e dos menus chega em cascata depois da caixa.
 import { cleanInlineStyles, stagger } from 'animejs';
 import { animarLote, cascataNaJanela, cascataNoMenu, classesMudaram, ligarAnimaTudo } from './animaTudo';
-import { afundar, animar, apagarFundo, celebrar, crescerDaOrigem, desenharCheck, ENTRAR, encerrarPaginas, entrar, marcarOrigem, molaViva, origemDe, pegarOrigem, revelarTitulo, sairComo, semMovimento, voltar, voltarParaOrigem } from './animacao';
+import { afundar, animacoesPedidas, animar, apagarFundo, celebrar, crescerDaOrigem, desenharCheck, ENTRAR, encerrarPaginas, entrar, marcarOrigem, molaViva, origemDe, pegarOrigem, revelarTitulo, sairComo, semMovimento, voltar, voltarParaOrigem } from './animacao';
 
 type Entrada = (el: HTMLElement) => void;
 
@@ -132,9 +132,10 @@ const ENTRADAS: [string, Entrada][] = [
 
 /** O menu que abre ao lado do cartão (o do status, como no Discord): cresce de leve saindo do lado do botão, com um quique
  *  pequeno, e as opções chegam uma atrás da outra; na volta, recolhe para o mesmo lado enquanto some. Não encolhe até o botão,
- *  como os outros menus: atravessava o cartão (28/12/2026, o dono: "animacao de volta feia"; e o deslize só, "mto seco"). */
+ *  como os outros menus: atravessava o cartão (28/12/2026, o dono: "animacao de volta feia"; e o deslize só, "mto seco").
+ *  É das feitas a pedido: anima também no Normal, como o cartão. */
 function deslizarDoLado(el: HTMLElement, chegando: boolean): Promise<unknown> {
-  if (semMovimento()) return Promise.resolve();
+  if (!animacoesPedidas()) return Promise.resolve();
   const pai = el.parentElement?.getBoundingClientRect(), r = el.getBoundingClientRect();
   const aoLado = !!pai && r.right <= pai.left; // ao lado, só 6px de deslize: mais do que isso entrava por cima do cartão
   el.style.transformOrigin = aoLado ? 'right 32px' : 'top center';
