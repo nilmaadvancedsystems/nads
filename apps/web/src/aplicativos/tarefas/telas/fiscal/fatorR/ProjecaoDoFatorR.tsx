@@ -3,7 +3,7 @@
 //   - a barra: a empresa, o ano da projeção e as ações (PDF do PGDAS-D, Excel, Imprimir);
 //   - a evolução do Fator R em linha (as faixas dos anexos ao fundo, a linha dos 28%, a projeção sombreada e a dica);
 //   - a tabela mês a mês, uma só (o ano anterior e o da projeção seguidos): a receita e a folha pela competência (digitadas
-//     na célula quando não vêm do PGDAS-D), o fator do mês, a RBT12, o FS12, os meses da folha somada, o Fator R, o Anexo e
+//     na célula quando não vêm do PGDAS-D), a receita por anexo (28/12/2026, pelo extrato do mês), o fator do mês, a RBT12, o FS12, os meses da folha somada, o Fator R, o Anexo e
 //     a folha que falta.
 // Só peças do catálogo por fora (EmpresaDaBarra, Alerta, Dica, Vazio, Esqueleto, Icone); o desenho é o desta tela.
 import { Alerta, Dica, Esqueleto, Icone, LogoExcel, LogoSimplesNacional, useCarregando, Vazio } from '@nads/ui';
@@ -149,17 +149,21 @@ function Evolucao({ vm }: { vm: VmProjecaoDoFatorR }) {
 
 /** a tabela mês a mês: uma só, o ano anterior e o da projeção seguidos */
 function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
+  const semExtrato = 'Falta o extrato do PGDAS-D deste mês: é ele que diz quais serviços são do Fator R.';
+  const porAnexo = (v: number | null | undefined, dica?: string) => (
+    <td className={'num' + (v ? '' : ' frx-fraco')} title={v == null ? semExtrato : dica || undefined}>{v == null ? '—' : num(v)}</td>
+  );
   return (
     <section className="frx-cartao">
       <header className="frx-cartao-topo">
-        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. Todo número se digita e é salvo ao sair do campo: apagar tira (no do PGDAS-D do robô, apagar volta ao dele)." /></h3>
+        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). Com Fator R, III sem Fator R e Anexo IV são a receita do mês separada como o extrato do PGDAS-D daquele mês detalha (a conta do Fator R usa a receita toda); sem o extrato, fica o traço (suba o PDF do mês). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. Todo número se digita e é salvo ao sair do campo: apagar tira (no do PGDAS-D do robô, apagar volta ao dele)." /></h3>
         {vm.gravando && <span className="frx-gravando">Salvando…</span>}
       </header>
       <div className="frx-tabela-caixa">
         <table className="frx-tabela">
           <thead>
             <tr>
-              <th>PA</th><th className="num">Receita do mês</th><th className="num">Folha</th><th className="frx-col-usada">Folha usada no Fator R</th>
+              <th>PA</th><th className="num">Receita do mês</th><th className="num">Com Fator R</th><th className="num">III sem Fator R</th><th className="num">Anexo IV</th>{vm.comOutrosAnexos && <th className="num">Outros anexos</th>}<th className="num">Folha</th><th className="frx-col-usada">Folha usada no Fator R</th>
               <th className="num">Fator R</th><th className="num">Falta p/ {pctCurto(vm.minimo)}</th>
             </tr>
           </thead>
@@ -170,10 +174,14 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
               const novoAno = i === 0 || vm.linhas[i - 1].competencia.slice(0, 4) !== l.competencia.slice(0, 4);
               return (
                 <Fragment key={l.competencia}>
-                  {novoAno && <tr className="frx-ano-linha"><td colSpan={6}>{l.competencia.slice(0, 4)} <span>{vm.daProjecao(l.competencia) ? 'projeção' : 'o ano anterior'}</span></td></tr>}
+                  {novoAno && <tr className="frx-ano-linha"><td colSpan={vm.comOutrosAnexos ? 10 : 9}>{l.competencia.slice(0, 4)} <span>{vm.daProjecao(l.competencia) ? 'projeção' : 'o ano anterior'}</span></td></tr>}
                   <tr className={atual ? 'frx-atual' : undefined} title={'RBT12 ' + num(l.rbt12) + ' (receita ' + vm.mesAno(l.de) + ' a ' + vm.mesAno(l.ate) + ')  ·  FS12 ' + num(l.fs12) + (incompleto ? '  ·  só ' + l.mesesComReceita + ' de 12 meses com receita e ' + l.mesesComFolha + ' com folha' : '')}>
                     <td className="frx-pa">{vm.mesAno(l.competencia)}{atual && <small>hoje</small>}</td>
                     <td className="num"><Valor vm={vm} competencia={l.competencia} campo="receita" valor={l.receita} /></td>
+                    {porAnexo(l.porAnexo?.fatorR, vm.dicaDoFatorR(l))}
+                    {porAnexo(l.porAnexo?.III)}
+                    {porAnexo(l.porAnexo?.IV)}
+                    {vm.comOutrosAnexos && porAnexo(vm.totalDosOutros(l.porAnexo), vm.dicaDosOutros(l))}
                     <td className="num">{l.folhaCompetencia
                       ? <Valor vm={vm} competencia={l.folhaCompetencia} campo="folha" valor={l.folha} sobre={'A folha de ' + vm.mesAno(l.folhaCompetencia) + ', que entra neste PA.'} />
                       : (v => <Valor vm={vm} competencia={v.competencia} campo="folha" valor={v.valor}

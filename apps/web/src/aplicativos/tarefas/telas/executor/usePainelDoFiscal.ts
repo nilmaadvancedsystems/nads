@@ -5,6 +5,7 @@ import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNotasDaConferencia } from '../../etapas/conferencia/importadosNaEtapa';
+import { zipNoFormato } from '../../dados/siegZip';
 import { useExecucoes, useExecucoesDoPeriodo, useRegimesDoEntregas, useSieg } from '../../dados/repo';
 
 const VAZIO: t.painel.NotasDoPainel = { entradas: [], saidas: [], tomados: [], prestados: [] };
@@ -35,7 +36,7 @@ export function usePainelDoFiscal(empresa: string, codigo: string, competencia: 
     if (!zipFaltam || baixouFaltam.current === zipFaltam.id) return;
     baixouFaltam.current = zipFaltam.id!;
     setPediuFaltam(null);
-    sieg.baixarZip(zipFaltam.zip!).then(b => baixarBytes(b, zipFaltam.zip!.nome, 'application/zip'))
+    sieg.baixarZip(zipFaltam.zip!).then(b => baixarBytes(zipNoFormato(b, 'ambos').bytes, zipFaltam.zip!.nome, 'application/zip'))
       .catch(err => toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))));
   }, [zipFaltam, sieg, toast]);
   useEffect(() => {

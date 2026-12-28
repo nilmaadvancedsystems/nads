@@ -195,9 +195,8 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     // ---------- as alíquotas de cada atividade (sem título: a tabela fala por si) ----------
     const colunas = [
       { titulo: 'Atividade (Anexo)', w: 0, alinha: 'e' as const },
-      { titulo: 'Receita no mês', w: 86, alinha: 'd' as const },
-      { titulo: 'Alíquota efetiva total no DAS', w: 86, alinha: 'd' as const },
-      { titulo: 'Destaque de IBS/CBS na NF', w: 120, alinha: 'c' as const },
+      { titulo: 'Receita no mês', w: 110, alinha: 'd' as const },
+      { titulo: 'Alíquota efetiva total no DAS', w: 110, alinha: 'd' as const },
     ];
     // (18/12/2026) as parcelas equivalentes à CBS e ao IBS saíram da tabela: o ISS, o ICMS, o PIS e a COFINS têm a parte deles
     colunas[0].w = L - colunas.slice(1).reduce((s, c) => s + c.w, 0);
@@ -209,14 +208,12 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     colunas.forEach((c, i) => titulos[i].forEach((l, k) => {
       const yy = y + 13 + k * 8;
       if (c.alinha === 'e') texto(l, xCol[i] + 6, yy, 6.8, negrito, branco);
-      else if (c.alinha === 'c') textoCentro(l, xCol[i] + c.w / 2, yy, 6.8, negrito, branco);
       else textoADireita(l, xCol[i] + c.w - 6, yy, 6.8, negrito, branco);
     }));
     y += hCab;
     r.aliquotas.forEach((a, i) => {
       const nome = quebrarTexto(a.atividade, fonte, compacto ? 7.8 : 8.5, colunas[0].w - 12);
-      const dest = quebrarTexto(a.destaque, fonte, 7.5, colunas[3].w - 10);
-      const n = Math.max(nome.length, dest.length);
+      const n = nome.length;
       const h = compacto ? Math.max(18, 9.5 * n + 6) : Math.max(26, 11 * n + 10);
       const meio = y + h / 2 + 3;
       if (i % 2 === 1) caixa(MARGEM, y, L, h, fundo);
@@ -224,7 +221,6 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
       textoADireita(dinheiro(a.receita), xCol[1] + colunas[1].w - 6, meio, 8.5, fonte, grafite);
       caixa(xCol[2] + 8, meio - 9, colunas[2].w - 12, 14, vermelhoClaro);
       textoADireita(porcento(a.aliquotaEfetiva), xCol[2] + colunas[2].w - 6, meio, 9.5, negrito, vermelho);
-      dest.forEach((l, k) => textoCentro(l, xCol[3] + colunas[3].w / 2, meio - ((dest.length - 1) * 11) / 2 + k * 11, 7.5, fonte, grafite));
       y += h;
     });
     traco(MARGEM, y, MARGEM + L, y, 0.6, linha);

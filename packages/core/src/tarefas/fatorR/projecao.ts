@@ -11,14 +11,38 @@
 // Na virada de 2026 para 2027 a janela da folha fica parada um mês (12/2026 e 01/2027 usam a mesma).
 // Acrescentados a pedido do dono (26/11/2026): o Anexo de cada PA (III a partir de 28%, senão V) e a folha que falta nos
 // 12 meses para chegar a 28%.
+// A receita do mês por anexo (o dono, 28/12/2026: "separando os valores tributados no anexo IV e no anexo III" e
+// "tem serviço que tributa em fator r e tem uns que não, no extrato detalha isso"): o serviço sujeito ao fator r à parte do
+// que é sempre do Anexo III e do Anexo IV. Só mostra: a RBT12 do Fator R segue com a receita toda. Vem das atividades do extrato do PRÓPRIO mês; os meses que um extrato só lista como anteriores não têm a divisão.
 import { FATOR_R_MINIMO } from '../sieg/calculadora';
+import { anexoDaAtividade, sujeitaAoFatorR } from '../sieg/extratoPgdas';
+import type { Anexo } from '../sieg/simples';
+import type { AtividadeDoExtrato } from '../pgdas/extrato';
 
 /** de onde veio o número do mês: o PGDAS-D do robô, o PDF do extrato subido na tela ou digitado */
 export type FonteDoValor = 'pgdas' | 'pdf' | 'digitado';
 /** doPgdas: o valor do PGDAS-D do robô, quando o digitado está por cima dele (03/12/2026) */
 export interface ValorDoMes { valor: number; fonte: FonteDoValor; doPgdas?: number }
 /** o mês como a projeção usa: a receita bruta e a folha (salários, pró-labore, FGTS e CPP); null = sem o número */
-export interface MesDoFatorR { receita: ValorDoMes | null; folha: ValorDoMes | null }
+export interface MesDoFatorR {
+  receita: ValorDoMes | null;
+  folha: ValorDoMes | null;
+  /** as atividades do extrato do próprio mês e a receita declarada nele; sem = o mês não tem o extrato dele */
+  declarado?: { receita: number; atividades: readonly AtividadeDoExtrato[] };
+}
+
+/** a receita declarada do mês, separada pelo anexo em que cada atividade foi tributada */
+export interface ReceitaPorAnexo {
+  /** a dos serviços sujeitos ao fator r (no III ou no V, conforme ele) */
+  fatorR: number;
+  /** o anexo em que a do fator r foi tributada; null = sem receita dela ou o extrato não deixa saber */
+  anexoDoFatorR: Anexo | null;
+  /** Anexo III sem depender do fator r */
+  III: number;
+  IV: number;
+  /** o que não é nenhum dos três: o anexo (ou null, quando o extrato não deixa saber) e o valor */
+  outros: { anexo: Anexo | null; valor: number }[];
+}
 export type MesesDoFatorR = Readonly<Record<string, MesDoFatorR>>;
 
 export interface FatorRDoPa {
@@ -54,6 +78,8 @@ export interface LinhaDoFatorR extends FatorRDoPa {
   folha: ValorDoMes | null;
   /** a competência da folha da linha; null na virada (o PA 01/2027 não ganha folha nova: a de 11/2026 entrou em 12/2026) */
   folhaCompetencia: string | null;
+  /** a receita do mês por anexo, pelo extrato do próprio mês; null = sem o extrato dele */
+  porAnexo: ReceitaPorAnexo | null;
   /** a linha "Fator R:" da planilha: a folha da linha ÷ a receita do mês, em % (truncado em 2 casas) */
   fatorDoMes: number | null;
 }
@@ -116,14 +142,36 @@ export function folhaQueEntraNoPa(pa: string): string | null {
   return c === doAnterior ? null : c;
 }
 
+/**
+ * A receita do mês por anexo. O anexo é o que o extrato indica na atividade; na sujeita ao fator r sem ele, vale o Anexo do
+ * PA pela conta (`doPa`). O que as atividades não cobrem da receita declarada fica em outros, sem anexo: a soma fecha sempre.
+ */
+export function receitaPorAnexo(declarado: MesDoFatorR['declarado'], doPa: 'III' | 'V' | null): ReceitaPorAnexo | null {
+  if (!declarado?.atividades.length) return null;
+  const soma = new Map<Anexo | null, number>();
+  const por = (a: Anexo | null, v: number) => soma.set(a, centavos((soma.get(a) ?? 0) + v));
+  let total = 0, fatorR = 0;
+  let anexoDoFatorR: Anexo | null = null;
+  for (const a of declarado.atividades) {
+    const anexo = a.anexo ?? anexoDaAtividade(a.descricao, null, doPa);
+    if (sujeitaAoFatorR(a.descricao)) { fatorR = centavos(fatorR + a.receita); anexoDoFatorR = anexo; } else por(anexo, a.receita);
+    total += a.receita;
+  }
+  const resto = centavos(declarado.receita - total);
+  if (resto > 0.02) por(null, resto);
+  const outros = (['I', 'II', 'V', null] as const).flatMap(anexo => (soma.get(anexo) ? [{ anexo, valor: soma.get(anexo) as number }] : []));
+  return { fatorR, anexoDoFatorR, III: soma.get('III') ?? 0, IV: soma.get('IV') ?? 0, outros };
+}
+
 /** As linhas da projeção, de 'de' até 'ate': a receita do mês, a folha que entra no PA, o fator do mês e o Fator R do PA. */
 export function linhasDoFatorR(meses: MesesDoFatorR, de: string, ate: string): LinhaDoFatorR[] {
   return competenciasEntre(de, ate).map(c => {
     const receita = meses[c]?.receita ?? null;
     const folhaCompetencia = folhaQueEntraNoPa(c);
     const folha = folhaCompetencia ? meses[folhaCompetencia]?.folha ?? null : null;
+    const doPa = fatorRDoPa(meses, c);
     return {
-      ...fatorRDoPa(meses, c), competencia: c, receita, folha, folhaCompetencia,
+      ...doPa, competencia: c, receita, folha, folhaCompetencia, porAnexo: receitaPorAnexo(meses[c]?.declarado, doPa.anexo),
       fatorDoMes: receita && receita.valor > 0 && folha ? truncar((folha.valor / receita.valor) * 100, 2) : null,
     };
   });

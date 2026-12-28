@@ -234,13 +234,22 @@ const perto = (a: number, b: number, tolerancia = 0.01) => Math.abs(a - b) <= to
 const reais = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const somaDos = (t: Tributos) => centavos(TRIBUTOS.reduce((s, k) => s + t[k], 0));
 
+/** A atividade é das sujeitas ao fator r? ("Sujeitos ao fator r"; não "Não sujeitos ao fator r e tributados pelo Anexo III") */
+export function sujeitaAoFatorR(descricao: string): boolean {
+  const d = descricao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /sujeit[oa]s? ao fator/.test(d) && !/nao sujeit[oa]s? ao fator/.test(d);
+}
+
 /**
- * O anexo da atividade, pelo texto que o extrato escreve (ele não diz o anexo): a revenda de mercadorias é o I, a venda
- * de produtos industrializados o II, a locação de bens móveis o III e os serviços "sujeitos ao fator r" o III ou o V
- * (o fator r do extrato, 28%). null = não reconheceu (a conferência da alíquota fica de fora, sem chutar).
+ * O anexo da atividade, pelo texto que o extrato escreve. Quando ele diz o anexo, vale o dele (28/12/2026): "Não sujeitos
+ * ao fator r e tributados pelo Anexo III", "Sujeitos ao Anexo IV". Senão: a revenda de mercadorias é o I, a venda de
+ * produtos industrializados o II, a locação de bens móveis o III e os serviços "sujeitos ao fator r" o III ou o V (o
+ * fator r do extrato, 28%). null = não reconheceu (a conferência da alíquota fica de fora, sem chutar).
  */
 export function anexoDaAtividade(descricao: string, fatorR: number | null, anexoDoFatorR: Anexo | null = null): Anexo | null {
   const d = descricao.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const escrito = /(?:tributad[oa]s? pelo|sujeit[oa]s? ao) anexo (iii|ii|iv|i|v)\b/.exec(d);
+  if (escrito) return escrito[1].toUpperCase() as Anexo;
   if (/revenda de mercadorias/.test(d)) return 'I';
   if (/venda de mercadorias industrializadas/.test(d)) return 'II';
   if (/locacao de bens moveis/.test(d)) return 'III';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipNoFormato, zipSoTomados } from './siegZip';
+import { nomeDoZip, pastaDoArquivo, rotuloDoBotao, zipDoPeriodo, zipNoFormato, zipSoTomados } from './siegZip';
 
 // um .zip "guardado" (sem compressão), como o robô monta (robo/sieg-xmls.js zipDe), para conferir o que sai
 function crc32(b: Uint8Array) {
@@ -46,24 +46,33 @@ const ORIGINAL = zip([
 ]);
 
 describe('o .zip do Baixar do SIEG no formato escolhido', () => {
-  it('XML: sem a pasta PDF/', () => {
+  it('XML: sem os PDFs', () => {
     const r = zipNoFormato(ORIGINAL, 'xml');
     expect(r.arquivos).toBe(2);
-    expect(abrir(r.bytes)).toEqual([['3126-nfe.xml', '<nfeProc/>', true], ['3126-evento-110111-1.xml', '<procEventoNFe/>', true]]);
+    expect(abrir(r.bytes)).toEqual([['NF-e/XML/3126-nfe.xml', '<nfeProc/>', true], ['Outros/3126-evento-110111-1.xml', '<procEventoNFe/>', true]]);
   });
-  it('PDF: só os PDFs, soltos (sem o "PDF/" no nome), com acento', () => {
+  it('PDF: só os PDFs, na pasta do tipo (sem o "PDF/" no nome), com acento', () => {
     const r = zipNoFormato(ORIGINAL, 'pdf');
     expect(r.arquivos).toBe(2);
-    expect(abrir(r.bytes)).toEqual([['3126 - FORNECEDOR ÁGUA.pdf', '%PDF-1.4 a', true], ['nfse-1-9.pdf', '%PDF-1.4 b', true]]);
+    expect(abrir(r.bytes)).toEqual([['Outros/3126 - FORNECEDOR ÁGUA.pdf', '%PDF-1.4 a', true], ['NFS-e/DANFSe/nfse-1-9.pdf', '%PDF-1.4 b', true]]);
   });
   it('o .zip refeito é lido de novo pelo índice (outro filtro em cima dele)', () => {
     const so = zipNoFormato(zipNoFormato(ORIGINAL, 'xml').bytes, 'ambos');
     expect(so.arquivos).toBe(2);
   });
-  it('XML e PDF: os bytes como vieram', () => {
+  it('XML e PDF: tudo, com o conteúdo inteiro', () => {
     const r = zipNoFormato(ORIGINAL, 'ambos');
-    expect(r.bytes).toBe(ORIGINAL);
     expect(r.arquivos).toBe(4);
+    expect(abrir(r.bytes).every(x => x[2])).toBe(true);
+  });
+  it('as pastas pelo tipo da nota (28/12/2026)', () => {
+    const chave = (modelo: string) => '31261211222333000181' + modelo + '001' + '000000001' + '1' + '12345678' + '0';
+    const n50 = '3143302' + '2' + '2' + '11222333000181' + '0'.repeat(27);
+    expect(n50).toHaveLength(50);
+    expect([chave('55') + '-nfe.xml', chave('65') + '-nfe.xml', chave('57') + '-cte.xml', chave('55') + '-evento-110111-1.xml', chave('57') + '-evento-110111-1.xml',
+      n50 + '-evento-e101101-1.xml', 'nfse-11222333000181-7.xml', 'PDF/' + chave('55') + ' - FORNECEDOR.pdf', 'PDF/' + chave('65') + '.pdf', 'PDF/nfse-11222333000181-7.pdf',
+      'xml-0a1b2c3d4e.xml', 'PDF/LEIA - faltam 3 PDFs.txt'].map(pastaDoArquivo)).toEqual(['NF-e/XML/', 'NFC-e/XML/', 'CT-e/XML/', 'NF-e/Eventos/', 'CT-e/Eventos/',
+      'NFS-e/Eventos/', 'NFS-e/XML/', 'NF-e/DANFE/', 'NFC-e/DANFE/', 'NFS-e/DANFSe/', 'Outros/', '']);
   });
   it('sem PDF no .zip (pedido antigo): nenhum arquivo', () => {
     expect(zipNoFormato(zip([['a-nfe.xml', '<x/>']]), 'pdf').arquivos).toBe(0);
@@ -92,12 +101,12 @@ describe('o .zip do período', () => {
   it('junta os meses, só as notas das datas, com o PDF e o evento de cada uma, sem repetir', async () => {
     const r = await nomes('ambos');
     expect(r.every(x => x[2])).toBe(true);
-    expect(r.map(x => x[0])).toEqual([b + '-nfe.xml', b + '-evento-110111-1.xml', 'PDF/' + b + ' - X.pdf', c + '-nfe.xml', 'xml-sem.xml']);
+    expect(r.map(x => x[0])).toEqual(['NF-e/XML/' + b + '-nfe.xml', 'Outros/' + b + '-evento-110111-1.xml', 'Outros/' + b + ' - X.pdf', 'NF-e/XML/' + c + '-nfe.xml', 'Outros/xml-sem.xml']);
   });
 
   it('só XML e só PDF', async () => {
-    expect((await nomes('xml')).map(x => x[0])).toEqual([b + '-nfe.xml', b + '-evento-110111-1.xml', c + '-nfe.xml', 'xml-sem.xml']);
-    expect((await nomes('pdf')).map(x => x[0])).toEqual([b + ' - X.pdf']);
+    expect((await nomes('xml')).map(x => x[0])).toEqual(['NF-e/XML/' + b + '-nfe.xml', 'Outros/' + b + '-evento-110111-1.xml', 'NF-e/XML/' + c + '-nfe.xml', 'Outros/xml-sem.xml']);
+    expect((await nomes('pdf')).map(x => x[0])).toEqual(['Outros/' + b + ' - X.pdf']);
   });
 });
 
@@ -107,7 +116,7 @@ describe('chave com letras no .zip do período', () => {
     const z = zip([['nota-nfe.xml', '<NFe><infNFe Id="NFe' + chave + '"><ide><dhEmi>2026-12-10T10:00:00-03:00</dhEmi></ide></infNFe></NFe>'], ['PDF/' + chave + ' - X.pdf', 'p'],
       ['fora-nfe.xml', '<NFe><infNFe Id="NFe' + '1'.repeat(44) + '"><ide><dhEmi>2026-01-10T10:00:00-03:00</dhEmi></ide></infNFe></NFe>'], ['PDF/' + '1'.repeat(44) + ' - X.pdf', 'q']]);
     const r = abrir((await zipDoPeriodo([z], '2026-12-01', '2026-12-31', 'ambos')).bytes);
-    expect(r.map(x => x[0])).toEqual(['nota-nfe.xml', 'PDF/' + chave + ' - X.pdf']);
+    expect(r.map(x => x[0])).toEqual(['NF-e/XML/nota-nfe.xml', 'NF-e/DANFE/' + chave + ' - X.pdf']);
   });
 });
 
@@ -139,7 +148,7 @@ describe('o .zip só com os tomados', () => {
       'nfse-' + OUTRO + '-7.xml', 'PDF/nfse-' + OUTRO + '-7.pdf', 'nfse-' + OUTRO + '-9.xml', 'nfse-' + OUTRO + '-10.xml']);
   });
   it('o formato em cima dos tomados e o nome do arquivo', async () => {
-    expect(abrir(zipNoFormato(await zipSoTomados(mes, EU), 'pdf').bytes).map(x => x[0])).toEqual(['nfse-' + OUTRO + '-7.pdf']);
+    expect(abrir(zipNoFormato(await zipSoTomados(mes, EU), 'pdf').bytes).map(x => x[0])).toEqual(['NFS-e/DANFSe/nfse-' + OUTRO + '-7.pdf']);
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'xml', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados (XMLs).zip');
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'ambos', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados.zip');
   });

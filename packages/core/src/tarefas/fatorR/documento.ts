@@ -2,7 +2,7 @@
 // folha digitadas (ou lidas do PDF do extrato do PGDAS-D subido na tela) de cada mês do ano. A tela de um ano de projeção lê
 // três documentos (o ano, o anterior e o antes dele, para o Fator R dos meses do ano anterior) e o pgdas/{código} da empresa.
 // O que o robô do e-CAC já trouxe (pgdas/{código}) vale mais que o digitado: no Simples o faturamento é o do PGDAS-D.
-import { extratoDaEmpresa, type ExtratoDoPgdas } from '../pgdas/extrato';
+import { extratoDaEmpresa, type AtividadeDoExtrato, type ExtratoDoPgdas } from '../pgdas/extrato';
 import { competenciasEntre, defasagemDaFolha, somarMeses, type FonteDoValor, type MesDoFatorR } from './projecao';
 
 /** 'MM' → valor */
@@ -98,7 +98,7 @@ export function comValorDoMes(doc: FatorRDoAno, competencia: string, campo: Camp
 
 /** o pedaço do PGDAS-D do robô que a projeção usa (o pgdas/{código}) */
 export interface PgdasParaOFatorR {
-  meses: Readonly<Record<string, { receita: number }>>;
+  meses: Readonly<Record<string, { receita: number; atividades?: readonly AtividadeDoExtrato[] }>>;
   folhas?: Readonly<Record<string, { valor: number }>>;
 }
 
@@ -119,6 +119,7 @@ export function mesesDaEmpresa(docs: readonly FatorRDoAno[], pgdas: PgdasParaOFa
     for (const [mm, v] of Object.entries(d.folha)) mes(d.ano + '-' + mm).folha = { valor: v, fonte: fonte('f' + mm) };
   }
   for (const [c, m] of Object.entries(pgdas?.meses || {})) {
+    if (m.atividades?.length) mes(c).declarado = { receita: m.receita, atividades: m.atividades };
     const atual = mes(c).receita;
     mes(c).receita = acima.has(c + 'r') && atual ? { ...atual, fonte: 'digitado', doPgdas: m.receita } : { valor: m.receita, fonte: 'pgdas' };
   }

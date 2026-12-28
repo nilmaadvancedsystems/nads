@@ -79,6 +79,9 @@ describe('o anexo da atividade', () => {
     expect(anexoDaAtividade(SERVICO, 0.28, null)).toBe('III');
     expect(anexoDaAtividade(SERVICO, null, null)).toBeNull();
     expect(anexoDaAtividade('Atividade que eu não conheço', 0.4)).toBeNull();
+    // o anexo escrito no extrato vale mais que o fator r do cabeçalho (28/12/2026)
+    expect(anexoDaAtividade('Prestação de Serviços, exceto para o exterior - Não sujeitos ao fator “r” e tributados pelo Anexo III, sem retenção', 0.1, 'V')).toBe('III');
+    expect(anexoDaAtividade('Prestação de Serviços, exceto para o exterior - Sujeitos ao Anexo IV, com retenção/substituição tributária de ISS', 0.59, 'III')).toBe('IV');
   });
 });
 

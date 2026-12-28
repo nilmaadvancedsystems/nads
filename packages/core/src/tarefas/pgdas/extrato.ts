@@ -20,6 +20,8 @@
 // pares ("01/2025 93.292,63 02/2025 …"), desde janeiro do ano anterior.
 
 import { cnpjsComLetrasNoTexto } from '../../formatos/documento';
+import { anexoDaAtividade } from '../sieg/extratoPgdas';
+import type { Anexo } from '../sieg/simples';
 
 /** 'aaaa-mm' */
 export type Competencia = string;
@@ -37,7 +39,8 @@ export interface DasDoExtrato {
   pagamento: { data: string; valor: number } | null;
 }
 
-export interface AtividadeDoExtrato { descricao: string; receita: number }
+/** anexo: o que tributou a atividade no mês, como o extrato indica (28/12/2026); sem = o extrato não deixa saber */
+export interface AtividadeDoExtrato { descricao: string; receita: number; anexo?: Anexo }
 /** a folha de salários de um mês antes do PA, como o extrato traz (a do Fator R: salários, pró-labore, FGTS e CPP) */
 export interface FolhaAnteriorDoExtrato { competencia: Competencia; valor: number }
 
@@ -212,8 +215,14 @@ function dasDe(u: string): DasDoExtrato | null {
 /** a receita de cada atividade ("Valor do Débito por Tributo para a Atividade (R$): <atividade> Receita Bruta Informada: R$ <valor>") */
 function atividadesDe(texto: string): AtividadeDoExtrato[] {
   const t = String(texto ?? '').replace(/\s+/g, ' ');
+  // o "2.4) Fator r": "Fator r = 0,40 - Anexo III"; vale para as atividades sujeitas ao fator r
+  const doFatorR = (/Fator r = [\d.,]+ - Anexo (III|V)\b/i.exec(t)?.[1].toUpperCase() ?? null) as Anexo | null;
   return [...t.matchAll(/para a Atividade \(R\$\):\s*(.+?)\s*Receita Bruta Informada:\s*R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})/gi)]
-    .map(m => ({ descricao: m[1].trim().slice(0, 300), receita: valorDoTexto(m[2]) }));
+    .map(m => {
+      const descricao = m[1].trim().slice(0, 300);
+      const anexo = anexoDaAtividade(descricao, null, doFatorR);
+      return { descricao, receita: valorDoTexto(m[2]), ...(anexo ? { anexo } : {}) };
+    });
 }
 
 /** o extrato é desta empresa? (pelo CNPJ básico: os 8 primeiros números). Sem CNPJ no extrato, não dá para dizer: false. */

@@ -9,23 +9,21 @@ import type { Anexo } from './simples';
 
 /**
  * A regra do IBS/CBS que o relatório mostra. Não é inferida: quem valida é o Fiscal (a Reforma Tributária muda por ano).
- * `destaque` é o texto da coluna "Destaque de IBS/CBS na NF"; `baseLegal` são as linhas do rodapé sobre a Reforma.
+ * A coluna "Destaque de IBS/CBS na NF" saiu em 28/12/2026 (pedido do dono). `baseLegal` são as linhas do rodapé sobre a Reforma.
  */
 export interface RegraIbsCbs {
   ano: number;
   validada: boolean;
-  destaque: string;
   baseLegal: string[];
 }
 
 /**
  * A regra de 2026. Validada pelo dono em 18/12/2026 ("libera o extrato do PGDAS envio para clientes para enviar mesmo fora de
- * teste"; escolheu "validar como está"): o destaque e o art. 348 vão ao cliente como estão aqui.
+ * teste"; escolheu "validar como está"): o art. 348 vai ao cliente como está aqui.
  */
 export const REGRA_IBS_CBS_2026: RegraIbsCbs = {
   ano: 2026,
   validada: true,
-  destaque: 'CBS 0,9% e IBS 0,1% (teste)',
   baseLegal: [
     'Emenda Constitucional nº 132/2023 (Reforma Tributária).',
     'Lei Complementar nº 214/2025, art. 348: transição e dispensa de recolhimento e destaque de IBS e CBS para optantes pelo Simples Nacional em 2026.',
@@ -41,7 +39,6 @@ export interface LinhaDeAliquota {
   receita: number;
   /** % do DAS sobre a receita da atividade (o total de tributos do extrato ÷ a receita) */
   aliquotaEfetiva: number;
-  destaque: string;
 }
 
 /** Os tributos que o relatório mostra numa parte só deles (18/12/2026: "separe o ISS e ICMS e PIS e COFINS"). */
@@ -115,7 +112,7 @@ function textoDaFaixa(faixa: number): string {
   return faixa === 1 ? faixa + 'ª faixa: até ' + reais(ate) : faixa + 'ª faixa: de ' + reais(de + 0.01) + ' a ' + reais(ate);
 }
 
-const NOME_DO_ANEXO: Record<Anexo, string> = { I: 'Revenda de mercadorias', II: 'Venda de produtos industrializados', III: 'Serviços', IV: 'Serviços (Anexo IV)', V: 'Serviços' };
+const NOME_DO_ANEXO: Record<Anexo, string> = { I: 'Revenda de mercadorias', II: 'Venda de produtos industrializados', III: 'Serviços', IV: 'Serviços', V: 'Serviços' };
 
 /** "Serviços (Anexo III) · ISS retido": o nome curto da atividade, com o anexo e o que muda o DAS */
 export function rotuloDaAtividade(a: AtividadeDoExtrato, e: Pick<ExtratoPgdas, 'fatorR' | 'anexoDoFatorR'>): string {
@@ -162,7 +159,6 @@ export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): Relator
       atividade: rotulos[i],
       receita: a.receita,
       aliquotaEfetiva: pct(a.tributos.total, a.receita),
-      destaque: regra.destaque,
     })),
     ibsCbs: (() => {
       const receita = e.atividades.reduce((t, a) => t + a.receita, 0);
