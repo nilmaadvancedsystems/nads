@@ -43,9 +43,11 @@ import { dataBR } from './texto';
  * laranja; o 29 olhava o cabeçalho, que é o mesmo nos dois, e o 30 olha o movimento (09/12/2026, na 49); 31 = no BB "Consultas", o saldo
  * do dia impresso acima da última linha do dia não vira lançamento "(sem histórico)" (18/12/2026, na 408); 32 = no BB "Consultas", a linha que fica na Dt. balancete guarda também a
  * Dt. movimento, para a conferência usar a data do razão (chamado YKMHGN, 28/12/2026, na 174); 33 = no BB "Consultas", o detalhe
- * embaixo do lançamento fica nele quando a linha de baixo está quase à mesma distância ("Pix Recebido Qtd 6"; 28/12/2026, na 174).
+ * embaixo do lançamento fica nele quando a linha de baixo está quase à mesma distância ("Pix Recebido Qtd 6"; 28/12/2026, na 174);
+ * 34 = o extrato mensal do BB sem as linhas do Rende Fácil fica marcado, e o mês laranja; a última
+ * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429).
  */
-export const VERSAO_DO_LEITOR = 33;
+export const VERSAO_DO_LEITOR = 34;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -178,7 +180,7 @@ export function importar(e: EmpresaExtrator, lado: Lado, lidos: ArquivoLido[], m
       lanc = nv;
     }
     if (!lanc.length) continue;
-    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}), ...(l.modeloDoBradesco ? { modeloDoBradesco: l.modeloDoBradesco } : {}) };
+    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}), ...(l.modeloDoBradesco ? { modeloDoBradesco: l.modeloDoBradesco } : {}), ...(l.semRendeFacil ? { semRendeFacil: true } : {}) };
     arquivos.push(...caberNoBanco(a));
     gravados += lanc.length;
     novosArquivos++;
@@ -269,11 +271,20 @@ export function tirarSobreposicaoDosExtratos(e: EmpresaExtrator, bancoDe: (a: Ar
   // o lançamento do BB "Consultas" que foi pela Dt. movimento e que outro extrato do mesmo banco já traz na Dt. balancete
   // dele, com o mesmo valor: é o mesmo, do mês do balancete (Vitor, 27/10/2026: a devolução de juros de 30/04 que o PDF de
   // abril traz em 30/04 e o de maio, pela Dt. movimento, em 04/05 — "é do mês 04, também não entra")
-  for (const arqs of porBanco.values()) {
+  // (também no importado com "apenas novas", que os de cima pulam; e cada linha do outro extrato vale por uma só: 28/12/2026)
+  for (const arqs of doBanco.values()) {
+    const usados = new Set<Lancamento>();
     for (const a of arqs) {
       const atuais = novos.get(a.id) || a.lancamentos;
-      const fica = atuais.filter(l => !(l.balancete && l.balancete.slice(0, 7) !== l.data.slice(0, 7) && arqs.some(b => b !== a
-        && (novos.get(b.id) || b.lancamentos).some(m => m.data === l.balancete && m.valor === l.valor && !m.balancete))));
+      const fica = atuais.filter(l => {
+        if (!l.balancete || l.balancete.slice(0, 7) === l.data.slice(0, 7)) return true;
+        for (const b of arqs) {
+          if (b === a) continue;
+          const m = (novos.get(b.id) || b.lancamentos).find(x => !usados.has(x) && x.data === l.balancete && x.valor === l.valor && !x.balancete && (!x.movimento || x.movimento === l.data));
+          if (m) { usados.add(m); return false; }
+        }
+        return true;
+      });
       if (fica.length !== atuais.length) { novos.set(a.id, fica); tirados += atuais.length - fica.length; }
     }
   }
@@ -301,19 +312,20 @@ export function extratosParaRelerPeloDrive(e: EmpresaExtrator): ArquivoImportado
 /**
  * O PDF lido é de outra conta (28/12/2026, na 174: o setembro da conta do BB guardado, e o Drive achava o "09-2026.pdf" da outra
  * conta do BB da empresa, que não diz o número no nome; o olhinho abria ele, e a releitura parava nele)? Quase nenhum lançamento do
- * mesmo dia e valor dos guardados. O de poucos lançamentos ou com o ano errado não dá para dizer.
+ * mesmo dia e valor dos guardados (no PDF de menos de 10, nenhum). O de pouquíssimos ou com o ano errado não dá para dizer.
  */
 export function pareceDeOutraConta(lancamentos: readonly Lancamento[], importadoEm: string | undefined, lido: ArquivoLido): boolean {
-  if (lido.erro || lido.lancamentos.length < 10) return false;
+  if (lido.erro || lido.lancamentos.length < 3) return false;
   const meses = new Set(lido.lancamentos.map(l => l.data.slice(0, 7)));
   const guardados = lancamentos.filter(l => meses.has(l.data.slice(0, 7)) && !(importadoEm && l.data.slice(0, 7) > importadoEm.slice(0, 7)));
   if (guardados.length < 10) return false;
   const lidos = new Set(lido.lancamentos.map(l => l.data + '|' + Math.abs(l.valor)));
-  return guardados.filter(l => lidos.has(l.data + '|' + Math.abs(l.valor))).length < guardados.length * 0.1;
+  const iguais = guardados.filter(l => lidos.has(l.data + '|' + Math.abs(l.valor))).length;
+  return lido.lancamentos.length < 10 ? iguais === 0 : iguais < guardados.length * 0.1;
 }
 
 export function leituraCobreOArquivo(a: ArquivoImportado, lido: ArquivoLido): boolean {
-  if (lido.erro || !lido.lancamentos.length) return false;
+  if (lido.erro || !lido.lancamentos.length || perderiaAsAplicacoes(a, lido) || pareceDeOutraConta(a.lancamentos, a.importadoEm, lido)) return false;
   const lidos = new Set(lido.lancamentos.map(l => l.data.slice(0, 7)));
   const porMes = new Map<string, number>();
   for (const l of a.lancamentos) if (!mesImpossivel(a, l.data.slice(0, 7))) porMes.set(l.data.slice(0, 7), (porMes.get(l.data.slice(0, 7)) || 0) + 1);
@@ -379,10 +391,37 @@ export function semOConsolidadoNoMes(arquivos: readonly ArquivoImportado[], mes:
   return doMes.some(a => a.modeloDoBradesco === 'simples') && !doMes.some(a => a.modeloDoBradesco === 'consolidado');
 }
 
-/** O modelo do extrato do Bradesco da leitura nova (o consolidado ou o simples), no arquivo guardado. */
+const RE_BB_RENDE_FACIL = /\bbb rende f[aá]cil/i;
+/** O arquivo guardado que traz as linhas do Rende Fácil do BB. */
+const temRendeFacil = (a: Pick<ArquivoImportado, 'lancamentos'>) => a.lancamentos.some(l => RE_BB_RENDE_FACIL.test(l.historico));
+
+/**
+ * O mês só com extrato que não lista as aplicações da conta: o Bradesco simples (Invest Fácil) ou o mensal do BB (Rende Fácil;
+ * 28/12/2026, na 174). null = completo. A célula fica laranja e a dica diz qual extrato puxar.
+ */
+export function extratoSemAplicacoesNoMes(arquivos: readonly ArquivoImportado[], mes: string): 'bradesco' | 'bb' | null {
+  if (semOConsolidadoNoMes(arquivos, mes)) return 'bradesco';
+  const doMes = arquivos.filter(a => a.lado === 'banco' && a.lancamentos.some(l => l.data.startsWith(mes)));
+  return doMes.some(a => a.semRendeFacil) && !doMes.some(temRendeFacil) ? 'bb' : null;
+}
+
+/** A leitura é a do extrato sem as aplicações, e o guardado as tem? Então ela não serve no lugar dele. */
+function perderiaAsAplicacoes(a: ArquivoImportado, lido: ArquivoLido): boolean {
+  return (!!lido.semRendeFacil && temRendeFacil(a)) || (lido.modeloDoBradesco === 'simples' && a.modeloDoBradesco === 'consolidado');
+}
+
+/** Dos PDFs do mesmo mês, os que listam as aplicações (quando algum lista). */
+export function osCompletos<T>(arquivos: readonly T[], lidoDe: (a: T) => Pick<ArquivoLido, 'semRendeFacil' | 'modeloDoBradesco'>): T[] {
+  const completos = arquivos.filter(a => { const l = lidoDe(a); return !l.semRendeFacil && l.modeloDoBradesco !== 'simples'; });
+  return completos.length ? completos : arquivos.slice();
+}
+
+/** O modelo do extrato da leitura nova (o Bradesco consolidado ou simples; o BB sem o Rende Fácil), no arquivo guardado. */
 function comOModelo(a: ArquivoImportado, lido: ArquivoLido): ArquivoImportado {
   if (lido.modeloDoBradesco) a.modeloDoBradesco = lido.modeloDoBradesco;
   else delete a.modeloDoBradesco;
+  if (lido.semRendeFacil) a.semRendeFacil = true;
+  else delete a.semRendeFacil;
   return a;
 }
 
@@ -405,9 +444,10 @@ export function relerExtrato(e: EmpresaExtrator, arquivoId: string, lido: Arquiv
   const outros = e.arquivos.filter(x => x.id !== arquivoId && x.lado === a.lado && (x.banco || '') === (a.banco || '')).flatMap(x => x.lancamentos);
   const anoErrado = [...meses].some(m => mesImpossivel(a, m));
   const doArquivo = (d: { data: string }) => anoErrado || !meses.size || meses.has(d.data.slice(0, 7));
-  // com o ano errado, a mesma data e o mesmo valor bastam: o outro extrato leu o mesmo movimento, com outro histórico
+  // com o ano errado, a mesma data e o mesmo valor bastam: o outro extrato leu o mesmo movimento, com outro histórico. O importado com
+  // "apenas novas" também: o leitor novo muda o histórico, e o que ele não tinha guardado entrava de novo (28/12/2026)
   const lidosDoArquivo = lido.erro ? [] : lido.lancamentos.filter(doArquivo);
-  const novos = lido.erro ? [] : soNovos(outros, lidosDoArquivo, anoErrado && a.lado === 'banco');
+  const novos = lido.erro ? [] : soNovos(outros, lidosDoArquivo, (anoErrado || a.modo === 'novas') && a.lado === 'banco');
   // o pedaço com o ano errado cujo movimento quase todo já está em outro extrato do banco (o mesmo mês em PDF com texto; o Volponi
   // de janeiro e fevereiro): o que sobra é o que o OCR leu com outro dia ou outro valor, e não movimento novo. Cada um desses deixa
   // um lançamento do outro extrato sem par; sem par nenhum, o que sobra é movimento que só este arquivo tem, e ele fica

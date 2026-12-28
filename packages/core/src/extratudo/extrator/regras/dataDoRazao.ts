@@ -8,7 +8,8 @@
 // - o razão do mês da Dt. movimento ainda não foi importado e o desta data não tem o valor (balancete 30/10, movimento 03/11): espera
 //   aquele mês, que é onde o extrato dele traz a linha de novo; com o razão de lá importado, se faltar, vira pendência;
 // - a devolução lida sem a Dt. movimento (o extrato do computador, de leitor antigo, sem o PDF para reler: 30/09 no extrato e 01/10
-//   no razão): vale o dia dos primeiros do mês seguinte em que o razão tem o mesmo valor sobrando.
+//   no razão): vale o dia dos primeiros do mês seguinte em que o razão tem o mesmo valor sobrando. Só a do leitor de antes do 32: dele em
+//   diante, a linha sem a outra data é do próprio mês. E sem o valor no razão ela não espera: a devolução que ninguém lançou é pendência.
 import type { ArquivoImportado, EmpresaExtrator, Lancamento, LancamentoDoArquivo } from '../tipos';
 import { bancoDoArquivo } from './bancos';
 import { conferir } from './conferencia';
@@ -24,8 +25,11 @@ const RE_DEVOLUCAO_DOS_JUROS = /\bdevolu[cç][aã]o juros-?\s?lim\b/i;
 const DIA_DO_FIM_DO_MES = 25;
 const DIAS_DO_COMECO_DO_MES = 7;
 
-function devolucaoSemMovimento(l: Lancamento): boolean {
-  return !l.movimento && !l.balancete && l.valor > 0 && Number(l.data.slice(8, 10)) >= DIA_DO_FIM_DO_MES && RE_DEVOLUCAO_DOS_JUROS.test(l.historico);
+/** o leitor que passou a guardar a Dt. movimento */
+const LEITOR_COM_AS_DUAS_DATAS = 32;
+
+function devolucaoSemMovimento(l: Lancamento, a: ArquivoImportado): boolean {
+  return (a.leitor ?? 1) < LEITOR_COM_AS_DUAS_DATAS && !l.movimento && !l.balancete && l.valor > 0 && Number(l.data.slice(8, 10)) >= DIA_DO_FIM_DO_MES && RE_DEVOLUCAO_DOS_JUROS.test(l.historico);
 }
 
 /** Os primeiros dias do mês seguinte ao da data. */
@@ -39,7 +43,7 @@ function comecoDoMesSeguinte(data: string): string[] {
 export function naDataDoRazao(e: EmpresaExtrator, banco: string, primeiro: string): EmpresaExtrator {
   const doBanco = (lado: 'banco' | 'sistema') => e.arquivos.filter(a => a.lado === lado && bancoDoArquivo(a, primeiro) === banco);
   const extratos = doBanco('banco');
-  if (!extratos.some(a => a.lancamentos.some(l => outraData(l) || devolucaoSemMovimento(l)))) return e;
+  if (!extratos.some(a => a.lancamentos.some(l => outraData(l) || devolucaoSemMovimento(l, a)))) return e;
   const comId = (as: ArquivoImportado[], lado: 'banco' | 'sistema'): LancamentoDoArquivo[] =>
     as.flatMap(a => a.lancamentos.map((l, i) => ({ ...l, id: a.id + ':' + i, idArquivo: a.id, lado })));
   const extrato = comId(extratos, 'banco'), razao = comId(doBanco('sistema'), 'sistema');
@@ -68,11 +72,12 @@ export function naDataDoRazao(e: EmpresaExtrator, banco: string, primeiro: strin
     const lancamentos = a.lancamentos.map(l => {
       const noRazaoDe = (d: string) => quantos(noRazao, d, l.valor) || quantos(noRazao, d, -l.valor);
       const sobraEm = (d: string) => !!noRazaoDe(d) && quantos(noRazao, d, l.valor * sentido(d.slice(0, 7))) > quantos(noExtrato, d, l.valor);
-      const candidatas = devolucaoSemMovimento(l) ? comecoDoMesSeguinte(l.data) : [];
-      const outra = outraData(l) ?? candidatas.find(sobraEm) ?? candidatas[0];
+      const candidatas = devolucaoSemMovimento(l, a) ? comecoDoMesSeguinte(l.data) : [];
+      const lida = outraData(l);
+      const outra = lida ?? candidatas.find(sobraEm);
       if (!outra) return l;
       // o razão do mês seguinte ainda não veio (e o deste mês, sim): a linha espera por ele
-      const esperaOMes = outra > l.data && mesesDoRazao.has(l.data.slice(0, 7)) && !mesesDoRazao.has(outra.slice(0, 7));
+      const esperaOMes = !!lida && outra > l.data && mesesDoRazao.has(l.data.slice(0, 7)) && !mesesDoRazao.has(outra.slice(0, 7));
       const sobraNaOutra = esperaOMes || sobraEm(outra);
       if (!sobraNaOutra) return l;
       const faltaNesta = quantos(noRazao, l.data, l.valor * sentido(l.data.slice(0, 7))) < quantos(noExtrato, l.data, l.valor);

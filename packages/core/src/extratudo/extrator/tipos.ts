@@ -71,6 +71,11 @@ export interface ArquivoImportado {
    * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
    */
   modeloDoBradesco?: 'consolidado' | 'simples';
+  /**
+   * O extrato mensal do BB, que soma "Conta corrente + Rende Fácil" num saldo só e não lista as aplicações nem os resgates
+   * (28/12/2026, na 174: o outubro veio nele, e cada Rende Fácil do razão ficou "não aparece no extrato do banco")
+   */
+  semRendeFacil?: true;
 }
 
 /**
@@ -158,6 +163,11 @@ export interface ArquivoLido {
    * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
    */
   modeloDoBradesco?: 'consolidado' | 'simples';
+  /**
+   * O extrato mensal do BB, que soma "Conta corrente + Rende Fácil" num saldo só e não lista as aplicações nem os resgates
+   * (28/12/2026, na 174: o outubro veio nele, e cada Rende Fácil do razão ficou "não aparece no extrato do banco")
+   */
+  semRendeFacil?: true;
   /** preenchido quando não deu para aproveitar o arquivo */
   erro: string | null;
 }

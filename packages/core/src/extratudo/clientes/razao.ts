@@ -57,20 +57,26 @@ function nfDoHistorico(h: string): string | null {
   return n ? n.replace(/^0+(?=\d)/, '') : null;
 }
 
+/** A nota de 1 ou 2 números logo depois de "clientes" ou "fornecedor" ("… 45 - ACME", "… 45 -DUP.001"); a data "12/2026" não é (28/12/2026). */
+const NOTA_CURTA = String.raw`\s+(\d{1,2})(?=\s*(?:-(?!\d{1,2}-\d{2,4})|$)|\/\d{1,3}(?![\d/]))`;
+const notaCurta = (antes: string, h: string) => new RegExp(antes + NOTA_CURTA, 'i').exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? null;
+
 /** O número da nota no recebimento: "Recebimento de clientes 9078 -DUP.001", "… 9242/002 - NOME". */
 function nfDoRecebimento(h: string): string | null {
   // com os zeros na frente, como a nota de serviço: tem de dar o mesmo número que o da venda
-  return /receb\w*\s+de\s+clientes?\D*?(\d{3,15})/i.exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? null;
+  return notaCurta(String.raw`receb\w*\s+de\s+clientes?`, h) ?? /receb\w*\s+de\s+clientes?\D*?(\d{3,15})/i.exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? null;
 }
 
 /** O número da nota no pagamento ao fornecedor: "Pagamento a fornecedores 9078 …", "Pagto fornecedor 9242/002"; senão, o do histórico da nota. */
 function nfDoPagamento(h: string): string | null {
-  return /pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*\D*?(\d{3,15})/i.exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? nfDoHistorico(h);
+  return notaCurta(String.raw`pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*`, h) ?? /pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*\D*?(\d{3,15})/i.exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? nfDoHistorico(h);
 }
 
 /** A duplicata do recebimento: "… -DUP.002", "… 9242/002"; '' = o histórico não diz. */
 function parcelaDoRecebimento(h: string): string {
-  const p = /\bdup(?:licata)?\D{0,3}(\d+)/i.exec(h)?.[1] ?? /\d{3,15}\s*\/\s*(\d{1,3})\b/.exec(h)?.[1] ?? '';
+  const p = /\bdup(?:licata)?\D{0,3}(\d+)/i.exec(h)?.[1] ?? /\d{3,15}\s*\/\s*(\d{1,3})\b/.exec(h)?.[1]
+    // a nota de 1 ou 2 números ("… clientes 45/002"), não a data
+    ?? /(?:clientes?|fornecedor\w*)\s+\d{1,2}\/(\d{1,3})(?![\d/])/i.exec(h)?.[1] ?? '';
   return p.replace(/^0+(?=\d)/, '');
 }
 

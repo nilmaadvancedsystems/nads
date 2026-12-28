@@ -324,7 +324,7 @@ function montarResultado(e: c.Empresa, p: c.FiltroMovimento, v: EstadoVerificar,
     const rc = c.resultadoDaConta(r, aba);
     return {
       ...base,
-      porConta: { conta, somaConta: rc.somaConta, pendencias: rc.pendencias, pendZero: c.diferencaZerada(rc.pendencias), dups: rc.dups, somaDups: soma(rc.dups), mais: rc.mais, somaMais: soma(rc.mais), incorretas: rc.incorretas, somaIncorretas: soma(rc.incorretas), operacoesDaConta: r.operacoesDaConta || [] },
+      porConta: { conta, somaConta: rc.somaConta, pendencias: rc.pendencias, pendZero: c.diferencaZerada(rc.pendencias), dups: rc.dups, somaDups: soma(rc.dups), porMenos: rc.porMenos, mais: rc.mais, somaMais: soma(rc.mais), incorretas: rc.incorretas, somaIncorretas: soma(rc.incorretas), operacoesDaConta: r.operacoesDaConta || [] },
       todas: null,
     };
   }
@@ -339,6 +339,9 @@ function montarResultado(e: c.Empresa, p: c.FiltroMovimento, v: EstadoVerificar,
       soNotas: r.soNotas || null,
       composicao: zero || r.soNotas ? null : c.composicaoDiferenca(r),
       faltando: c.linhasFaltando(r), somaFaltando: t.faltando,
+      /** lançadas por menos (o número está na conta, o valor não chega no da nota) */
+      porMenos: c.valorMenorDe(r),
+      semExplicacao: c.temDiferencaSemExplicacao(r) ? t.semExplicacao : 0,
       duplicadas: c.linhasDuplicadas(r), qtdDuplicadas: r.duplicada.length, somaDuplicadas: t.duplicadas,
       aMais: r.aMais.map(c.linhaDaTabela), somaAMais: t.aMais,
       incorretas: c.operacaoIncorretaDe(r).map(c.linhaDaTabela), somaIncorretas: t.operacaoIncorreta, operacoesDaConta: r.operacoesDaConta || [],

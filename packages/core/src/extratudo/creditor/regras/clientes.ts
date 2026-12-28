@@ -7,7 +7,7 @@
 //   3. sem nenhuma: a pessoa informa a conta (e ela fica aprendida quando o arquivo é baixado).
 import { nomeNorm } from '../../../formatos';
 import type { Titulo } from '../tipos';
-import { contaAprendida, type ClientesAprendidos } from './aprendizado';
+import { chaveDoCliente, contaAprendida, type ClientesAprendidos } from './aprendizado';
 import type { BalanceteDaEmpresa, ContaDoBalancete } from './balancete';
 import type { Cruzamento } from './cruzamento';
 import { chaveNf } from './numeros';
@@ -39,6 +39,14 @@ const palavrasDoNome = (n: string) => semVazias(n).split(' ').filter(Boolean);
 const ehFilial = (p: string) => /^[a-z]{1,4}\d{1,2}$/.test(p);
 /** Mesma palavra, ou uma é o começo da outra (o banco corta: "TAIOB" = "TAIOBEIRAS", "PA" = "PALM"). */
 const mesmaPalavra = (a: string, b: string) => a === b || (!ehFilial(a) && !ehFilial(b) && Math.min(a.length, b.length) >= 2 && (a.startsWith(b) || b.startsWith(a)));
+
+/** O mesmo nome, palavra por palavra (fora o LTDA, o ME…); a filial só conta quando os dois lados dizem. */
+function nomeExato(a: string, b: string): boolean {
+  const x = palavrasDoNome(a), y = palavrasDoNome(b);
+  const semFilial = !x.some(ehFilial) || !y.some(ehFilial);
+  const junto = (l: string[]) => (semFilial ? l.filter(p => !ehFilial(p)) : l).join(' ');
+  return !!junto(x) && junto(x) === junto(y);
+}
 
 /**
  * Quanto o nome do sacado parece o nome da conta (0 a 1): as palavras que batem sobre as do nome mais
@@ -86,7 +94,10 @@ export function cruzarPeloBalancete(titulos: Titulo[], clientes: readonly ContaD
     const topo = Math.max(0, ...notas.map(x => x.n));
     const parecidas = notas.filter(x => x.n === topo).map(x => x.c);
     const codigos = [...new Set(parecidas.map(c => c.codigo))];
-    const aprendida = contaAprendida(aprendidos, t.sacado);
+    // a aprendida de um nome só parecido (ANA MARIA SILVA para MARIA SILVA) não vence a conta com o nome exato do cliente no
+    // balancete: o recebimento ia para outro cliente, e a conta errada ficava aprendida (28/12/2026)
+    const achada = contaAprendida(aprendidos, t.sacado);
+    const aprendida = achada && codigos.length === 1 && nomeExato(t.sacado, parecidas[0].nome) && !Object.prototype.hasOwnProperty.call(aprendidos, chaveDoCliente(t.sacado)) ? null : achada;
     // Cliente com várias filiais de nome igual (no 292: MEDEIROS E MOURA em 4 contas): a conta
     // aprendida é guardada pelo nome, então não decide sozinha — vira a sugestão.
     if (codigos.length > 1) {

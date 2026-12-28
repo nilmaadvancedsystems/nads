@@ -134,3 +134,20 @@ describe('extrato → SCI', () => {
     expect(saldoDoExtrato({ lancamentos: [] }).fecha).toBeNull();
   });
 });
+
+describe('as regras no histórico com o nome da própria empresa (28/12/2026)', () => {
+  it('a regra criada da linha vale para a própria linha', () => {
+    const propria = { cnpjDaEmpresa: '11222333000181', razaoDaEmpresa: 'EMPRESA TESTE LTDA' };
+    const base = { ...entrada([{ data: '2026-08-05', valor: -100, historico: 'PIX EMIT Transferência Pix EMPRESA TESTE LTDA 11.222.333/0001-81 FAVORECIDO FULANO' }]), ...propria, regrasDoMinimum: [], regrasDoLancatudo: [] };
+    const criada = regraDoMinimumDaLinha(linhasDoExtratoSci(base)[0], '614', 'teste', new Date(2026, 11, 28), '', propria.cnpjDaEmpresa, propria.razaoDaEmpresa);
+    expect(criada.expressao).not.toContain('EMPRESA TESTE');
+    expect(linhasDoExtratoSci({ ...base, regrasDoMinimum: [criada] })[0].origem).toBe('minimum');
+  });
+  it('a regra sem par no SCI guarda o texto dela quando a pessoa preenche a conta', () => {
+    const base = { ...entrada([{ data: '2026-08-05', valor: -200, historico: 'ENERGIA ELETRICA' }]), regrasDoLancatudo: [regra({ expressao: 'ENERGIA', sentido: 'saida', conta: '999', historico: 'Conta de luz', comHistoricoDoExtrato: false })] };
+    const [antes] = linhasDoExtratoSci(base);
+    const [depois] = linhasDoExtratoSci({ ...base, decisoes: { [antes.chave]: { conta: '565' } } });
+    expect(antes.complemento).toBe('Conta de luz');
+    expect(depois).toMatchObject({ contrapartida: '565', complemento: 'Conta de luz' });
+  });
+});

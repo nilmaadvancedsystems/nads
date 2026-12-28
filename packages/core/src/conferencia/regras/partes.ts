@@ -40,6 +40,27 @@ export function dividirEmPartes<T>(lista: readonly T[], tamanho = TAMANHO_DO_PED
 /** O id do pedaço n da lista na versão. */
 export const idDoPedaco = (lista: ListaGrande, versao: string, n: number) => lista + '-' + versao + '-' + String(n).padStart(4, '0');
 
+/** Por quanto tempo o pedaço que nenhum documento aponta fica guardado: pode ser de uma gravação de outra pessoa ainda no meio. */
+export const CARENCIA_DO_PEDACO = 60 * 60 * 1000;
+
+/** Uma versão nova: a hora (8 letras) e um sorteio. */
+export const novaVersao = (agora: number) => agora.toString(36).padStart(8, '0') + Math.random().toString(36).slice(2, 6);
+
+/**
+ * Os pedaços que dá para apagar: os que o documento principal que está no banco não aponta e que já passaram da carência. Antes,
+ * cada gravação apagava tudo o que não era dela: com duas pessoas gravando a mesma empresa grande, uma apagava os pedaços que a
+ * outra acabava de subir, e a empresa não abria mais (28/12/2026, a procura geral).
+ */
+export function pedacosParaApagar(ids: readonly string[], noBanco: NotasEmPartes | readonly NotasEmPartes[], agora: number): string[] {
+  const apontam: readonly NotasEmPartes[] = Array.isArray(noBanco) ? noBanco : [noBanco as NotasEmPartes];
+  const valem = new Set(apontam.flatMap(x => Object.entries(x)).flatMap(([lista, info]) => (info ? Array.from({ length: info.partes }, (_, n) => idDoPedaco(lista as ListaGrande, info.versao, n)) : [])));
+  return ids.filter(id => {
+    if (valem.has(id)) return false;
+    const hora = parseInt(id.split('-')[1]?.slice(0, 8) || '', 36);
+    return !(hora > agora - CARENCIA_DO_PEDACO);
+  });
+}
+
 /** Junta os pedaços (os documentos de notas/, em qualquer ordem) de volta na lista, só os da versão; null = falta pedaço. */
 export function juntarPartes<T>(docs: readonly { id: string; itens: T[] }[], lista: ListaGrande, info: { versao: string; partes: number }): T[] | null {
   const meus = docs.filter(d => d.id.startsWith(lista + '-' + info.versao + '-')).sort((a, b) => a.id.localeCompare(b.id));

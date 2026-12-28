@@ -550,7 +550,9 @@ export function razaoComPendencia(razao?: RazaoDaMarca, baixas?: Readonly<Record
 /** O razão importado fecha em zero, sem nota em aberto. */
 export function zeradoNoRazao(marca?: MarcaDoCliente): boolean {
   // a relação só de digitados não diz que a conta zerou
-  return !!marca?.razao && !marca.razao.manual && zero(marca.razao.saldo) && !marca.razao.notas.length;
+  return !!marca?.razao && !marca.razao.manual && zero(marca.razao.saldo) && !marca.razao.notas.length
+    // o digitado sem número de nota não entra nas notas, mas está em aberto (28/12/2026)
+    && !marca.razao.itens.some(i => i.digitado && !i.interno && i.status === 'aberto');
 }
 
 /** O documento guardado conferido (o que não for de cliente, fora). */
@@ -669,7 +671,7 @@ export function textoDaMensagem(modelo: string, empresa: string, mes: string, li
   // com função: o "$" do nome, da empresa ou da observação ("R$&…") não é padrão do replace
   return (modelo || MENSAGEM_PADRAO).replace(/\{empresa\}/g, () => empresa).replace(/\{mes\}/g, () => mes).replace(/\{lista\}/g, () => lista);
 }
-export { sugestoesDeBaixa, selosDaSugestao, palavrasDoNome, mesmoLancamento, comBaixa, faltaDaNota, baixasGuardadas, type LancamentoDoBanco, type SugestaoDeBaixa, type BaixaAceita, type ComoBate, type SeloDaSugestao } from './sugestaoDeBaixa';
+export { sugestoesDeBaixa, selosDaSugestao, palavrasDoNome, mesmoLancamento, lancamentosLivres, comBaixa, faltaDaNota, baixasGuardadas, type LancamentoDoBanco, type SugestaoDeBaixa, type BaixaAceita, type ComoBate, type SeloDaSugestao } from './sugestaoDeBaixa';
 export { conferirFechamento, type PendenciaDoFechamento, type ContaNoFechamento } from './fechamento';
 export { dinamicoCompletoDeTeste } from './deTeste';
 export * from './envioDoMes';

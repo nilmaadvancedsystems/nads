@@ -31,5 +31,5 @@ export function razaoDaContaDoServidor(lancamentos: readonly LancamentoDoRobo[],
  */
 export function comRazaoDoServidor(d: DadosDoBanco, razao: readonly Lancamento[]): DadosDoBanco {
   const doExtrator = d.razaoInvertido ? d.modelos : d.modelos.map(l => ({ ...l, valor: -l.valor }));
-  return { extrato: d.extrato, razaoDoMes: [...razao], modelos: [...razao.filter(l => !!l.conta), ...doExtrator], razaoInvertido: true };
+  return { extrato: d.extrato, razaoDoMes: [...razao], modelos: [...razao.filter(l => !!l.conta), ...doExtrator], razaoInvertido: true, razaoDoRobo: true };
 }

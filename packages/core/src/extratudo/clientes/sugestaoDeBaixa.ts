@@ -149,13 +149,30 @@ export function mesmoLancamento(a: LancamentoDoBanco, b: LancamentoDoBanco): boo
 }
 
 /**
+ * Os lançamentos do banco que ainda não são baixa de nenhuma nota. Um a um: de dois Pix iguais no mesmo dia, com um aceito, o
+ * outro continua livre (28/12/2026: os dois sumiam, e a nota ficava "faltando" metade).
+ */
+export function lancamentosLivres<T extends LancamentoDoBanco>(lancamentos: readonly T[], aceitas: readonly LancamentoDoBanco[]): T[] {
+  const resta = [...aceitas];
+  return lancamentos.filter(l => {
+    const i = resta.findIndex(a => mesmoLancamento(a, l));
+    if (i < 0) return true;
+    resta.splice(i, 1);
+    return false;
+  });
+}
+
+/**
  * Aceita (sim) ou desfaz (não) um lançamento do banco como baixa de um item. A nota pode ter mais de uma (Vitor, 15/10/2026:
  * "se tiver saldo ainda, não mude para Ok, apenas diminua aquele valor aceito"). Sem nenhuma, undefined.
+ * iguais = quantos lançamentos iguais a este o extrato tem livres para a nota: o clique repetido não passa disso.
  */
-export function comBaixa(baixas: Readonly<Record<string, readonly BaixaAceita[]>> | undefined, chave: string, l: LancamentoDoBanco, sim: boolean): Record<string, BaixaAceita[]> | undefined {
+export function comBaixa(baixas: Readonly<Record<string, readonly BaixaAceita[]>> | undefined, chave: string, l: LancamentoDoBanco, sim: boolean, iguais = 1): Record<string, BaixaAceita[]> | undefined {
   const n: Record<string, BaixaAceita[]> = Object.fromEntries(Object.entries(baixas || {}).map(([k, v]) => [k, [...v]]));
-  const daNota = (n[chave] || []).filter(b => !mesmoLancamento(b, l));
-  if (sim) daNota.push({ data: l.data, valor: l.valor, historico: l.historico, banco: l.banco, ...(l.marca ? { marca: l.marca } : {}) });
+  const daNota = n[chave] || [];
+  const ja = daNota.filter(b => mesmoLancamento(b, l)).length;
+  if (!sim && ja) daNota.splice(daNota.findIndex(b => mesmoLancamento(b, l)), 1);
+  if (sim && ja < Math.max(1, iguais)) daNota.push({ data: l.data, valor: l.valor, historico: l.historico, banco: l.banco, ...(l.marca ? { marca: l.marca } : {}) });
   if (daNota.length) n[chave] = daNota; else delete n[chave];
   return Object.keys(n).length ? n : undefined;
 }

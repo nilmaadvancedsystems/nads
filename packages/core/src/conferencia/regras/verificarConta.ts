@@ -259,9 +259,16 @@ export const DIAS_PELO_VALOR = 5;
 /** O dia, de 'dd/mm/aaaa' e das outras máscaras que o Excel dá ('05/07/26', '05-07-2026', com a hora): pelo dataOrdem, como o resto. */
 const diaDe = (d: string) => { const o = dataOrdem(d); return o ? Date.UTC(Math.floor(o / 10000), (Math.floor(o / 100) % 100) - 1, o % 100) / 86400000 : NaN; };
 
+/** A nota lançada por menos: o número está na conta, mas o lançado não chega no valor dela (28/12/2026). */
+export interface ValorMenor { /** as contas em que está lançada (várias contas) */ contas: string[]; numero: string; notas: NotaAlvo[]; lancado: number; falta: number }
+
 export interface ResultadoVerificacao {
   faltando: NotaAlvo[];
   duplicada: Duplicada[];
+  /** as notas lançadas por menos (o valor digitado errado, ou o mesmo número de outro participante sem lançamento) */
+  valorMenor?: ValorMenor[];
+  /** quanto do ICMS lançado na conta é parte do valor das notas (o ICMS-ST em linha própria) */
+  icmsNaNota?: number;
   aMais: LinhaRazao[];
   /** a mais que é nota de outra operação (o serviço prestado na conta de tomados, a saída na de entradas…) */
   operacaoIncorreta: LinhaRazao[];
@@ -445,6 +452,24 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     return { numero: k, vezes: ls.length, valor: extra, linhas: resto };
   }).filter((d): d is Duplicada => d !== null);
 
+  // a nota de 100,00 lançada por 10,00 saía "sem pendências", e a conta ficava Ok sozinha com a diferença (28/12/2026)
+  // a parte lançada como ICMS-ST na mesma conta e do mesmo lado, citando a nota, é da nota: a linha de ICMS já aparece à parte
+  let icmsNaNota = 0;
+  const icmsDaNota = (k: string) => {
+    const ls = linhasPorNumero[k];
+    const lado = ls.filter(l => l.sinal < 0).length > ls.length / 2 ? -1 : 1;
+    return emCentavos(icmsLinhas.filter(l => (l.sinal < 0 ? -1 : 1) === lado && numerosDoHistorico(l.txt, serv).some(t => semZeros(t) === k)).reduce((s, l) => s + l.valor, 0));
+  };
+  const lancadaPorMenos: ValorMenor[] = Object.keys(linhasPorNumero).filter(k => numerosAlvo[k]).map(k => {
+    const notas = itensPorNumero[k] || [];
+    const lancado = emCentavos(linhasPorNumero[k].reduce((s, l) => s + l.valor, 0));
+    const falta = emCentavos(notas.reduce((s, n) => s + n.valor, 0) - lancado);
+    const icms = falta >= IGUAL ? Math.min(falta, icmsDaNota(k)) : 0;
+    icmsNaNota += icms;
+    const contas = [...new Set(linhasPorNumero[k].map(l => l.conta || ''))].filter(Boolean);
+    return { contas, numero: k, notas, lancado: emCentavos(lancado + icms), falta: emCentavos(falta - icms) };
+  }).filter(v => v.falta >= IGUAL);
+
   // as linhas sem o número de nenhuma nota: a que falta pelo número pode estar aqui pelo valor (a mais perto na data)
   const semNumero = linhasConf.filter((_, i) => !numerosPorLinha[i].some(t => numerosAlvo[semZeros(t)]));
   const usadas = new Set<LinhaRazao>();
@@ -541,7 +566,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     : { codigo: comRel.map(a => a.codigo).join(' + '), nome: nomeComumContas(comRel.map(a => a.nome)) || rot.slice(rot.indexOf(' — ') + 3) };
 
   return {
-    faltando, duplicada: semDuplicadas ? [] : duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
+    faltando, duplicada: semDuplicadas ? [] : duplicada, valorMenor: soNotas ? [] : lancadaPorMenos, icmsNaNota: emCentavos(icmsNaNota), aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
     serv: x.servTipo, conta,
     contas: comRel.length > 1 ? comRel.map(a => ({ codigo: a.codigo, nome: a.nome })) : null,
     fonte, linhas: razao.filter(l => !doMesSeguinte.has(l) && !(ehLinhaIcms(l) && depoisDoPeriodo(l))),
@@ -561,8 +586,14 @@ export const operacaoIncorretaDe = (r: ResultadoVerificacao): LinhaRazao[] => r.
 /** O honorário sem nota (o resultado de antes não tem a lista). */
 export const honorarioSemNotaDe = (r: ResultadoVerificacao): LinhaRazao[] => r.honorarioSemNota || [];
 
+/** As notas lançadas por menos (o resultado de antes não tem a lista). */
+export const valorMenorDe = (r: ResultadoVerificacao): ValorMenor[] => r.valorMenor || [];
+
+/** Sobrou diferença que nenhuma lista explica? (só as notas: a diferença dos totais não conta) */
+export const temDiferencaSemExplicacao = (r: ResultadoVerificacao): boolean => !r.soNotas && Math.abs(totaisVerificacao(r).semExplicacao) >= IGUAL;
+
 export function semPendencias(r: ResultadoVerificacao): boolean {
-  return !r.faltando.length && !r.duplicada.length && !r.aMais.length && !operacaoIncorretaDe(r).length;
+  return !r.faltando.length && !r.duplicada.length && !r.aMais.length && !operacaoIncorretaDe(r).length && !valorMenorDe(r).length && !temDiferencaSemExplicacao(r);
 }
 
 /**
@@ -571,7 +602,7 @@ export function semPendencias(r: ResultadoVerificacao): boolean {
  * mas a conta fica Ok ("Conferir mais adiante...").
  */
 export function soPendenciasQuePassam(r: ResultadoVerificacao): boolean {
-  return !semPendencias(r) && !r.duplicada.length && !r.aMais.length && !operacaoIncorretaDe(r).length && r.faltando.every(n => !!tipoDoCfopDeBem(n.cfop || ''));
+  return !semPendencias(r) && !r.duplicada.length && !r.aMais.length && !operacaoIncorretaDe(r).length && !valorMenorDe(r).length && !temDiferencaSemExplicacao(r) && r.faltando.every(n => !!tipoDoCfopDeBem(n.cfop || ''));
 }
 
 /** Linhas "a mais" por repetição (as que sobram de cada número duplicado). */
@@ -595,9 +626,9 @@ export function linhasForaDoContabil(r: ResultadoVerificacao): LinhaTabela[] {
   return (r.foraDoContabil || []).map(n => linhaDaNota(n, ''));
 }
 
-export interface Totais { faltando: number; duplicadas: number; aMais: number; operacaoIncorreta: number; icms: number; honorarioSemNota: number; diferenca: number; semExplicacao: number }
+export interface Totais { faltando: number; valorMenor: number; duplicadas: number; aMais: number; operacaoIncorreta: number; icms: number; honorarioSemNota: number; diferenca: number; semExplicacao: number }
 
-/** Diferença = Faltando − Duplicadas − A mais − Operação incorreta − ICMS − Honorário sem nota; o que sobrar é "Sem explicação". */
+/** Diferença = Faltando + Valor menor − Duplicadas − A mais − Operação incorreta − ICMS − Honorário sem nota; o que sobrar é "Sem explicação". */
 export function totaisVerificacao(r: ResultadoVerificacao): Totais {
   const faltando = emCentavos(r.faltando.reduce((s, n) => s + n.valor, 0));
   const duplicadas = emCentavos(r.duplicada.reduce((s, d) => s + d.valor, 0));
@@ -605,8 +636,9 @@ export function totaisVerificacao(r: ResultadoVerificacao): Totais {
   const operacaoIncorreta = emCentavos(operacaoIncorretaDe(r).reduce((s, l) => s + l.valor, 0));
   const icms = emCentavos(r.icms.reduce((s, l) => s + l.valor, 0));
   const honorarioSemNota = emCentavos(honorarioSemNotaDe(r).reduce((s, l) => s + l.valor, 0));
+  const valorMenor = emCentavos(valorMenorDe(r).reduce((s, v) => s + v.falta, 0));
   const diferenca = emCentavos(r.somaFiscal - r.somaRazao);
-  return { faltando, duplicadas, aMais, operacaoIncorreta, icms, honorarioSemNota, diferenca, semExplicacao: emCentavos(diferenca - (faltando - duplicadas - aMais - operacaoIncorreta - icms - honorarioSemNota)) };
+  return { faltando, valorMenor, duplicadas, aMais, operacaoIncorreta, icms, honorarioSemNota, diferenca, semExplicacao: emCentavos(diferenca - (faltando + valorMenor - duplicadas - aMais - operacaoIncorreta - (icms - (r.icmsNaNota || 0)) - honorarioSemNota)) };
 }
 
 /** Aba de uma conta (várias contas): o relatório dela e o que sobrou nela. */
@@ -614,9 +646,10 @@ export function resultadoDaConta(r: ResultadoVerificacao, codigo: string) {
   const dups = linhasDuplicadas(r).filter(l => l.conta === codigo);
   const mais = r.aMais.filter(l => l.conta === codigo).map(linhaDaTabela);
   const incorretas = operacaoIncorretaDe(r).filter(l => l.conta === codigo).map(linhaDaTabela);
+  const porMenos = valorMenorDe(r).filter(v => v.contas.includes(codigo));
   const soma = (ls: { valor: number }[]) => ls.reduce((s, l) => s + l.valor, 0);
   const somaConta = soma(r.linhas.filter(l => l.conta === codigo && !ehLinhaIcms(l)));
-  return { dups, mais, incorretas, somaConta, pendencias: soma(dups) + soma(mais) + soma(incorretas) };
+  return { dups, mais, incorretas, porMenos, somaConta, pendencias: soma(dups) + soma(mais) + soma(incorretas) + porMenos.reduce((s, v) => s + v.falta, 0) };
 }
 
 /** CSV do resultado (mesmas colunas da tela + totalizador). */
@@ -639,9 +672,11 @@ export function csvVerificacao(r: ResultadoVerificacao): string[] {
   L.push(['Totalizador', ...vz, 'Duplicadas', menos(t.duplicadas)].join(';'));
   if (t.operacaoIncorreta) L.push(['Totalizador', ...vz, 'Operação incorreta', menos(t.operacaoIncorreta)].join(';'));
   L.push(['Totalizador', ...vz, 'A mais', menos(t.aMais)].join(';'));
-  if (t.icms) L.push(['Totalizador', ...vz, 'ICMS', menos(t.icms)].join(';'));
+  const icms = emCentavos(t.icms - (r.icmsNaNota || 0));
+  if (t.valorMenor) L.push(['Totalizador', ...vz, 'Lançadas por menos', brl(t.valorMenor)].join(';'));
+  if (icms) L.push(['Totalizador', ...vz, 'ICMS', menos(icms)].join(';'));
   if (t.honorarioSemNota) L.push(['Totalizador', ...vz, 'Honorário sem nota', menos(t.honorarioSemNota)].join(';'));
-  L.push(['Totalizador', ...vz, 'Diferença', brl(emCentavos(t.faltando - t.duplicadas - t.aMais - t.operacaoIncorreta - t.icms - t.honorarioSemNota))].join(';'));
+  L.push(['Totalizador', ...vz, 'Diferença', brl(emCentavos(t.faltando - t.duplicadas - t.aMais - t.operacaoIncorreta - icms - t.honorarioSemNota + t.valorMenor))].join(';'));
   return L;
 }
 

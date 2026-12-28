@@ -103,15 +103,19 @@ export function criarRepoExtratorFirestore(lista: readonly empresas.EmpresaDoEsc
       if (!carregada(c)) return; // antes de a empresa chegar do banco, nunca grava
       const g = x.gravacao(c.empresa, e, c.arquivos);
       if (x.semMudanca(g)) return;
-      c.empresa = e; // a tela já vê a mudança; o banco confirma pelo onSnapshot
-      avisarTodos();
       const id = formatos.slug(e.nome);
       // em lotes que o banco aceita (30/10/2026: o lote único falhava inteiro com um arquivo grande demais); o arquivo
       // maior que um documento não vai, e o aviso diz qual
       const { lotes, naoCabem } = x.lotesDaGravacao(g);
+      // e não aparece na tela: contava para o Ok do banco e sumia ao recarregar (28/12/2026); o de antes, se tinha, fica
+      const semLugar = new Set(naoCabem.map(a => a.id));
+      const guardados = new Map(c.arquivos.map(a => [a.id, a]));
+      if (naoCabem.length) e = { ...e, arquivos: e.arquivos.flatMap(a => (semLugar.has(a.id) ? guardados.get(a.id) || [] : a)) };
+      c.empresa = e; // a tela já vê a mudança; o banco confirma pelo onSnapshot
+      avisarTodos();
       if (naoCabem.length) {
         avisar('Não coube no banco ' + (naoCabem.length === 1 ? 'o arquivo ' : 'os arquivos ') + naoCabem.map(a => '"' + a.nome + '" (' + (x.bytesNoBanco(a) / 1_048_576).toFixed(1).replace('.', ',') + ' MB)').join(', ')
-          + ' de "' + e.nome + '": mais de 1 MB num documento. Ele aparece agora, mas some ao recarregar; divida o arquivo (um mês por vez) e importe de novo.');
+          + ' de "' + e.nome + '": mais de 1 MB num documento. Não foi importado: divida o arquivo (um mês por vez) e importe de novo.');
       }
       void (async () => {
         for (const l of lotes) {

@@ -9,7 +9,7 @@ import { useRetorno } from '@nads/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGuardado } from '../../../../../comum/guardado';
 import { useContasDaEmpresa, useDrive } from '../dados/repo';
-import { useCadastroDaEmpresa, useEmpresa } from '../../extrator/dados/repo';
+import { useCadastroDaEmpresa, useEmpresa, useRepo as useRepoDoExtrator } from '../../extrator/dados/repo';
 import { useSaidasDaConferencia } from '../../conferencia/importadosNaEtapa';
 import { useParametrosDaEtapa } from '../../../telas/executor/etapas/ponte';
 import { ETAPAS, indiceDaEtapa, type Etapa, type IdEtapa } from './navegacao';
@@ -130,6 +130,8 @@ interface Sessao {
     /** as contas de clientes do balancete (para a pessoa escolher quando não acha) */
     clientes: cr.ContaDoBalancete[];
     carregada: boolean;
+    /** os extratos do Extrator e o Cadastro já chegaram do banco (antes disso não dá para baixar) */
+    extratoChegou: boolean;
     escolher: (campo: keyof cr.ContasCreditor, valor: string) => void;
     /** esquece o que foi salvo: voltam as sugestões do balancete (e os históricos padrão) */
     esquecer: () => void;
@@ -202,6 +204,8 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
   // o extrato da conta banco (o banco do Cadastro ligado a ela, como na Exclusão), nos meses do período
   const emp = useEmpresa(empresa.nome);
   const { cadastro } = useCadastroDaEmpresa(empresa.nome, empresa.codigo);
+  // sem os extratos e o Cadastro, o arquivo sairia só pelo relatório, com o que o banco não creditou (28/12/2026)
+  const extratoChegou = useRepoDoExtrator().carregada(empresa.nome) && !!cadastro;
   const contaBanco = resolvidas.contas.banco;
   const extrato = useMemo<ExtratoDoCreditor | null>(() => {
     const meses = cr.mesesDaCompetencia(estado.competencia);
@@ -252,7 +256,7 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
   const s: Sessao = {
     empresa, rota, etapa, etapas, estado, d,
     contas: {
-      resolvidas, balancete, clientes: contasClientes, carregada: daEmpresa.carregada,
+      resolvidas, balancete, clientes: contasClientes, carregada: daEmpresa.carregada, extratoChegou,
       escolher: (campo, valor) => salvar(cr.escolherConta(config, campo, valor, balancete)),
       esquecer: () => salvar(cr.CONFIG_VAZIA),
     },

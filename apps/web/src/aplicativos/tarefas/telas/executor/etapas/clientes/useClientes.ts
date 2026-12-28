@@ -130,7 +130,7 @@ export function useClientes() {
   // os lançamentos do banco já aceitos como baixa de alguma nota não são sugeridos de novo
   const livres = useMemo(() => {
     const aceitas = linhas.flatMap(l => Object.values(l.baixas || {}).flat());
-    return aceitas.length ? lancsDoBanco.filter(x => !aceitas.some(a => cl.mesmoLancamento(a, x))) : lancsDoBanco;
+    return aceitas.length ? cl.lancamentosLivres(lancsDoBanco, aceitas) : lancsDoBanco;
   }, [linhas, lancsDoBanco]);
 
   const atualDe = (l: (typeof linhas)[number]): cl.MarcaDoCliente => ({ nome: l.nome, saldo: l.saldo, situacao: l.situacao, ...(l.obs ? { obs: l.obs } : {}), ...(l.razao ? { razao: l.razao } : {}), ...(l.perguntar ? { perguntar: l.perguntar } : {}), ...(l.baixas ? { baixas: l.baixas } : {}), ...(l.recusadas ? { recusadas: l.recusadas } : {}) });
@@ -143,11 +143,13 @@ export function useClientes() {
   // os razões da Importação (o upload único; 16/10/2026): cada conta sem razão recebe o dela, uma vez, todas de uma vez
   const aplicados = useRef(new Set<string>());
   useEffect(() => {
-    if (!marcas.carregado || !mes) return;
+    if (!marcas.carregado || !anterior.carregado || !mes) return;
     const novas: [string, cl.RazaoDaMarca][] = [];
     for (const l of linhas) {
       const g = contabil.razaoDaConta(l.codigo);
-      if (!g || l.razao) continue;
+      // o conferido que passou do mês anterior traz o razão de lá: o importado com movimento deste mês vale mais (28/12/2026)
+      const razaoVelho = l.doMesAnterior && !!g?.razao.lancamentos.some(x => x.data.startsWith(mes));
+      if (!g || (l.razao && !razaoVelho)) continue;
       const k = l.codigo + '|' + g.arquivo;
       if (aplicados.current.has(k)) continue;
       aplicados.current.add(k);
@@ -306,7 +308,7 @@ export function useClientes() {
     /** aceita a sugestão de baixa de uma nota em aberto (fica Ok; sai do que vai para o cliente) ou desfaz (null) */
     aceitarBaixa: (codigo: string, chave: string, l: cl.LancamentoDoBanco, sim: boolean) => marcar(codigo, m => {
       const n = { ...m };
-      const baixas = cl.comBaixa(m.baixas, chave, l, sim);
+      const baixas = cl.comBaixa(m.baixas, chave, l, sim, (m.baixas?.[chave] || []).filter(b => cl.mesmoLancamento(b, l)).length + livres.filter(b => cl.mesmoLancamento(b, l)).length);
       // quitada, sai do que vai para o cliente
       const item = m.razao?.itens.find(i => !i.interno && cl.chaveDoItem(i) === chave);
       const quitada = !!item && !!baixas?.[chave] && cl.faltaDaNota(item.valor, baixas[chave]) === 0;

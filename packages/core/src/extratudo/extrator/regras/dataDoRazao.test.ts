@@ -135,6 +135,17 @@ describe('BB "Consultas": a linha de balancete 31/07 e movimento 03/08 segue a d
       expect(correcoesDoRazao(e, 'bb', 'bb', ['2026-09', '2026-10']).map(c => [c.data, c.tipo])).toEqual([['2026-09-30', 'falta']]);
     });
 
+    // (achado do teste de 28/12/2026: a que ninguém lançou saía como "ok" enquanto o razão do mês seguinte não vinha)
+    it('sem ela no razão, e sem o razão de outubro, é pendência já', () => {
+      const e = empresa(setembro, arq('raz', 'sistema', doRazao.slice(0, 2)));
+      expect(correcoesDoRazao(e, 'bb', 'bb', ['2026-09']).map(c => [c.data, c.tipo, c.noBanco])).toEqual([['2026-09-30', 'falta', 881]]);
+    });
+
+    it('a lida pelo leitor que guarda as duas datas é do próprio mês', () => {
+      const e = empresa({ ...setembro, leitor: 32 }, extratoDeOutubro, arq('raz', 'sistema', [...doRazao, l('2026-10-05', 881, 'Cliente')]));
+      expect(naDataDoRazao(e, 'bb', 'bb')).toBe(e);
+    });
+
     it('outro histórico com o mesmo valor não muda de dia', () => {
       const pix = arq('set', 'banco', setembro.lancamentos.map((x, i) => (i === 2 ? { ...x, historico: 'Pix recebido' } : x)));
       const e = empresa(pix, extratoDeOutubro, arq('raz', 'sistema', [...doRazao, l('2026-10-01', 881, 'Caixa')]));

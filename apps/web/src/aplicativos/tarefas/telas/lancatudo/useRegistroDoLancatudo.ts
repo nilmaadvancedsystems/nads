@@ -369,7 +369,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     const base = { ...regraVazia(), banco: banco.id };
     if (!linha) { setRegra(base); return; }
     // o texto com o CPF/CNPJ do comprovante, quando tem (17/12/2026, R8): a sugestão sai por favorecido
-    setRegra({ ...base, ...lt.regraSugerida({ historico: linha.textoParaAprender || linha.historicoDoBanco, valor: linha.valor }, cnpjDaEmpresa), conta: linha.conta || '' });
+    setRegra({ ...base, ...lt.regraSugerida({ historico: linha.textoParaAprender || linha.historicoDoBanco, valor: linha.valor }, cnpjDaEmpresa, razaoDaEmpresa), conta: linha.conta || '' });
   }
   function editarRegra(id: string) {
     const r = cfg.config.regras.find(x => x.id === id);

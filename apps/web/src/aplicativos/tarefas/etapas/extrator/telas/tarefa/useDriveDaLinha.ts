@@ -215,7 +215,9 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     }
     // só os de outro mês: segue com eles, que o trazer procura o certo nos vizinhos
     if (!extratos.length && deOutroMes.length) return { ...r, situacao: 'achou', arquivo: deOutroMes[0] };
-    return extratos.length === 1 ? { ...r, situacao: 'achou', arquivo: extratos[0] } : r;
+    // (dois extratos do mês, e só um lista as aplicações da conta: é ele; 28/12/2026, na 174: o mensal do BB e o das Consultas)
+    const completos = x.osCompletos(extratos, a => lidosDoDrive.current.get(a.id)?.lido || {});
+    return completos.length === 1 ? { ...r, situacao: 'achou', arquivo: completos[0] } : r;
   }
 
   /** o achado primeiro, depois os outros do mesmo mês */

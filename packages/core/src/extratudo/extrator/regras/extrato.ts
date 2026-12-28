@@ -1158,7 +1158,9 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       // (e o "Detalhamento do Saldo" do BNB: saldo disponível, limite, Investimentos "BNB AUTOMATICO FIF"; Vitor, 14/10/2026; e o
       // quadro do limite do BB depois do 999 S A L D O: Limite Ouro Empresarial, Custo Efetivo Total, Valor total devido,
       // Valor liberado, IOF, Tarifa — a simulação do cheque especial, que entrava como lançamento do último dia; Vitor, 26/10/2026)
-      if (!data && /^(resumo|encargos vencidos|detalhamento do s|limite ouro|custo efetivo total|valor total devido|informacoes complementares)/.test(normalizarTexto(l.texto))) { juntarPerto(); noResumo = true; continue; }
+      // (e o quadro do fim do Santander, "A – Saldo de Conta Corrente", "C – Provisão de Encargos", "H – Limite Cheque Empresa", que na 429
+      // virou cinco lançamentos em 02/03/2026; e as "Informações Adicionais" do BB, os juros e o IOF a debitar; 28/12/2026)
+      if (!data && /^((?:a )?saldos? de conta corrente|informacoes adicionais|resumo|encargos vencidos|detalhamento do s|limite ouro|custo efetivo total|valor total devido|informacoes complementares)/.test(normalizarTexto(l.texto))) { juntarPerto(); noResumo = true; continue; }
       if (noResumo) continue;
 
       const valores: Token[] = [];
@@ -1369,6 +1371,9 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         if (saldoDaLinha == null) saldoCorrido = esperado;
         else if (ficouInseguro != null && !duvida) saldoCorrido = numerosQueOOcrEstraga(saldoDaLinha).reduce((m, x) => (Math.abs(x - esperado) < Math.abs(m - esperado) ? x : m));
       }
+      // o saldo impresso só na última linha do dia (o BB "Consultas"): as de antes andam a conta. Sem isso, a última era comparada com o
+      // movimento do dia inteiro: 2.000,00 C e 1.000,00 D davam +1.000,00, e a saída virava entrada (28/12/2026, a procura geral)
+      if (!entre && saldoDaLinha == null && saldoCorrido != null) saldoCorrido += c;
       // a conferência pelo saldo: o lançamento anda a conta; o saldo da linha, quando tem, confere
       if (conferePeloSaldo) {
         if (esperadoPeloSaldo != null) esperadoPeloSaldo += c;
