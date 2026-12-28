@@ -16,6 +16,7 @@ export * from './whatsappVisao';
 export * from './whatsappStatus';
 export * from './whatsappComQuem';
 export * from './whatsappPedidoDePessoa';
+export * from './whatsappPapo';
 export * from './whatsappSemCadastro';
 export * from './whatsappTransbordo';
 export * from './whatsappEnquete';

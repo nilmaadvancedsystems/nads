@@ -126,6 +126,7 @@ function iniciarAreaDoCliente(db, log) {
   // ---------- o que os ouvintes guardam ----------
   const links = new Map();            // token → { codigos, nome }
   const dpDoBackup = require('./dp-funcionarios').criarDpDoBackup({ log });   // os funcionários do DP, só na memória
+  const impostosAntigos = require('./impostos-antigos').criarImpostosAntigos(db, log);   // o valor das guias antigas que estão em Documentos
   const dpGuardado = new Map();       // token → quem veio do DP e já estava no espelho (para quando o backup não abre)
   // os comunicados do escritório aos clientes (22/11/2026, ficha comunicados; o dono: "pode fazer tudo"): id → comunicado
   const comunicados = new Map();
@@ -856,6 +857,7 @@ function iniciarAreaDoCliente(db, log) {
       if (ficha) { if (await gravar(token, 'resumo/ficha', Object.assign({}, ficha, { atualizadoEm: agora }), 'ficha')) gravados++; }
       else if (await hashAtual(ref, token + '/resumo/ficha')) { await ref.delete(); hashes.set(token + '/resumo/ficha', ''); }
     } catch (e) { log('Ficha: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
+    try { await impostosAntigos(token); } catch (e) { log('Impostos antigos: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     // os parcelamentos ativos (plano do Acessórias, 18/11/2026, ficha parcelamentos; frase do dono: "Serve, seguir"); sem nenhum, o resumo sai
     try {
       const lista = [];

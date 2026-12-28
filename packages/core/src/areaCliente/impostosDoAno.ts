@@ -5,7 +5,7 @@
 // quanto os impostos são do faturamento; e baixa a mesma conta em planilha. Sem robô novo: tudo vem do espelho que a Área
 // já tem (resumo/faturamento, resumo/pessoal e as guias). É o valor das guias EMITIDAS, nunca "quanto paguei". Só a lógica.
 import * as XLSX from 'xlsx';
-import type { GuiaDoCliente } from './guias';
+import { idDaGuiaNoEspelho, type GuiaDoCliente } from './guias';
 
 export const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const FORMATO_REAIS = '"R$" #,##0.00';
@@ -13,7 +13,31 @@ const FORMATO_PORCENTO = '0.0%';
 /** quantos impostos têm coluna própria (o resto soma em "Outras guias") */
 const COLUNAS_DE_IMPOSTO = 6;
 
-type GuiaDoQuadro = Pick<GuiaDoCliente, 'tipo' | 'tributo' | 'competencia' | 'valor'>;
+export type GuiaDoQuadro = Pick<GuiaDoCliente, 'tipo' | 'tributo' | 'competencia' | 'valor'> & { id?: string };
+
+/** A guia antiga que está só em Documentos (28/12/2026, robo/impostos-antigos.js): conta no mês a mês, nunca em "a pagar". */
+export interface ImpostoAntigo { codigo: number; tipo: 'DAS' | 'DARF' | 'DAE' | 'DAM'; tributo?: string; competencia: string; valor: number; enviadoEm: string }
+
+/**
+ * Tudo o que entra no mês a mês (o dono, 28/12/2026: "cade os das e tudo?"): as guias da Área; as antigas, que estão só em
+ * Documentos; e o DAS do PGDAS-D no mês sem nenhum dos dois. A mesma guia nunca conta duas vezes: a da Área vale mais que a
+ * antiga. O DAS e a DARF mandados de novo no mês são a guia refeita (vale a última); o DAE e o DAM de valores diferentes são
+ * guias diferentes (o ICMS normal, o ST, o DIFAL) e somam.
+ */
+export function guiasDoQuadro(guias: readonly (GuiaDoQuadro & { id: string })[], antigas: readonly ImpostoAntigo[],
+  faturamento: readonly { codigo: number; meses: readonly { competencia: string; das?: number }[] }[]): GuiaDoQuadro[] {
+  const naArea = new Set(guias.map(g => g.id));
+  const porChave = new Map<string, ImpostoAntigo>();
+  for (const a of [...antigas].sort((x, y) => x.enviadoEm.localeCompare(y.enviadoEm))) {
+    const id = idDaGuiaNoEspelho(a);
+    if (!naArea.has(id)) porChave.set(a.tipo === 'DAE' || a.tipo === 'DAM' ? id + '|' + a.valor : id, a);
+  }
+  const doPgdas = faturamento.flatMap(e => e.meses.flatMap((m): GuiaDoQuadro[] => {
+    const id = idDaGuiaNoEspelho({ tipo: 'DAS', competencia: m.competencia, codigo: e.codigo });
+    return m.das && !naArea.has(id) && !porChave.has(id) ? [{ tipo: 'DAS', competencia: m.competencia, valor: m.das }] : [];
+  }));
+  return [...guias, ...[...porChave.values()].map(({ tipo, tributo, competencia, valor }): GuiaDoQuadro => ({ tipo, competencia, valor, ...(tributo ? { tributo } : {}) })), ...doPgdas];
+}
 
 /** O nome do imposto da guia ("DAS", "DARF IRRF", "FGTS"). */
 export function impostoDaGuia(g: Pick<GuiaDoCliente, 'tipo' | 'tributo'>): string {
