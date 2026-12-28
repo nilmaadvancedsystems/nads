@@ -152,6 +152,11 @@ export function montarLinhas(itens: ItemDeTexto[]): Linha[] {
 
 /** a diferença de altura que ainda é empate: o PDF arredonda a altura no centésimo (17/12/2026) */
 const EMPATE_NA_ALTURA = 0.05;
+/**
+ * no BB "Consultas" impresso pelo navegador, as linhas têm alturas de 13,8 a 14,3: o detalhe ("Pix Recebido Qtd 6") a 14,2 do
+ * lançamento dele e a 13,8 do de baixo ia para o de baixo (28/12/2026, na 174). O detalhe ali vem sempre embaixo.
+ */
+const EMPATE_NO_BB_CONSULTAS = 1;
 /** o vão entre as linhas do histórico que separa dois lançamentos (o BNB "no período": 15,5 contra 12,1; 17/12/2026) */
 const VAO_BEM_MAIOR = 2;
 /** os pedaços soltos de um lançamento: só o valor, ou só a letra C/D do sinal */
@@ -1380,7 +1385,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       let corte = 0;
       if (ultimo && ultimaY != null) {
         let y = ultimaY;
-        while (corte < perto.length && Math.abs(y - perto[corte].y) <= longeDeste(perto[corte].y) + EMPATE_NA_ALTURA) y = perto[corte++].y;
+        while (corte < perto.length && Math.abs(y - perto[corte].y) <= longeDeste(perto[corte].y) + (pelaDtMovimento ? EMPATE_NO_BB_CONSULTAS : EMPATE_NA_ALTURA)) y = perto[corte++].y;
         const vaos = perto.map((p, i) => Math.abs((i ? perto[i - 1].y : ultimaY as number) - p.y));
         vaos.push(perto.length ? longeDeste(perto[perto.length - 1].y) : 0);
         for (let k = 0; k < corte; k++) if (vaos[k] > vaos[corte] + VAO_BEM_MAIOR && vaos[k] === Math.max(...vaos.slice(0, corte + 1))) { corte = k; break; }

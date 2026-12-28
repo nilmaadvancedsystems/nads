@@ -97,4 +97,65 @@ describe('BB "Consultas": a linha de balancete 31/07 e movimento 03/08 segue a d
     expect(r.arquivos[0].lancamentos[2]).toMatchObject({ data: '2026-08-03', balancete: '2026-07-31' });
     expect(naDataDoRazao(r, 'bb', 'bb')).toBe(r);
   });
+
+  // o print de 28/12/2026 ("ainda ficou errado"): a de 30/10 com movimento 03/11, e o razão só até outubro
+  const outubro = arq('out', 'banco', [l('2026-10-10', 7000, 'Pix recebido'), l('2026-10-30', -4222, 'Cobrança de Juros'), l('2026-10-30', 4222, '619 Devolução Juros-Lim Esp dias sem juros', { movimento: '2026-11-03' })]);
+  const razaoDeOutubro = arq('raz', 'sistema', [l('2026-10-10', 7000, 'Caixa'), l('2026-10-30', -4222, 'Juros')]);
+
+  it('com o razão do mês seguinte ainda por importar, a devolução espera por ele', () => {
+    const e = empresa(outubro, razaoDeOutubro);
+    expect(conferenciaDoBanco(e, 'bb', 'bb', ['2026-10']).pendencias).toEqual([]);
+    expect(correcoesDoRazao(e, 'bb', 'bb', ['2026-10'])).toEqual([]);
+    expect(saldoDoPeriodo(e, 'bb', 'bb', ['2026-10'])).toMatchObject({ bate: true });
+  });
+
+  it('com o razão do mês seguinte importado e sem ela, volta a ser pendência', () => {
+    const e = empresa(outubro, arq('raz', 'sistema', [...razaoDeOutubro.lancamentos, l('2026-11-10', 9000, 'Caixa')]));
+    expect(correcoesDoRazao(e, 'bb', 'bb', ['2026-10']).map(c => [c.data, c.tipo, c.noBanco])).toEqual([['2026-10-30', 'falta', 4222]]);
+  });
+
+  it('com ela lançada em 30/10 no razão, fica em 30/10', () => {
+    const e = empresa(outubro, arq('raz', 'sistema', [...razaoDeOutubro.lancamentos, l('2026-10-30', 4222, 'Juros')]));
+    expect(naDataDoRazao(e, 'bb', 'bb')).toBe(e);
+  });
+
+  describe('a devolução lida sem a Dt. movimento (30/09 no extrato, 01/10 no razão)', () => {
+    const setembro = arq('set', 'banco', [l('2026-09-10', 5000, 'Pix recebido'), l('2026-09-30', -881, 'Cobrança de Juros'), l('2026-09-30', 881, '0000 12378 619 Devolução Juros-Lim Esp 511 dias sem juros')]);
+    const extratoDeOutubro = arq('out', 'banco', [l('2026-10-10', 7000, 'Pix recebido')]);
+    const doRazao = [l('2026-09-10', 5000, 'Caixa'), l('2026-09-30', -881, 'Juros'), l('2026-10-10', 7000, 'Caixa')];
+
+    it('segue o dia do razão', () => {
+      const e = empresa(setembro, extratoDeOutubro, arq('raz', 'sistema', [...doRazao, l('2026-10-01', 881, 'Caixa')]));
+      expect(conferenciaDoBanco(e, 'bb', 'bb', ['2026-09', '2026-10']).pendencias).toEqual([]);
+      expect(saldoDoPeriodo(e, 'bb', 'bb', ['2026-09', '2026-10'])).toMatchObject({ bate: true });
+    });
+
+    it('sem ela no razão de outubro, continua pendência em 30/09', () => {
+      const e = empresa(setembro, extratoDeOutubro, arq('raz', 'sistema', doRazao));
+      expect(correcoesDoRazao(e, 'bb', 'bb', ['2026-09', '2026-10']).map(c => [c.data, c.tipo])).toEqual([['2026-09-30', 'falta']]);
+    });
+
+    it('outro histórico com o mesmo valor não muda de dia', () => {
+      const pix = arq('set', 'banco', setembro.lancamentos.map((x, i) => (i === 2 ? { ...x, historico: 'Pix recebido' } : x)));
+      const e = empresa(pix, extratoDeOutubro, arq('raz', 'sistema', [...doRazao, l('2026-10-01', 881, 'Caixa')]));
+      expect(naDataDoRazao(e, 'bb', 'bb')).toBe(e);
+    });
+  });
+
+  it('o detalhe quase à mesma distância das duas linhas fica no lançamento de cima; e o resgate do Rende Fácil é lido', () => {
+    const it_ = (texto: string, x: number, y: number): ItemDeTexto => ({ texto, x, y, largura: texto.length * 4 });
+    const linha = (y: number, data: string, hist: string, valor: string, mov?: string) => [it_(data, 48, y), ...(mov ? [it_(mov, 90, y)] : []), it_('0000', 141, y), it_('13105', 176, y), it_(hist, 204, y), it_('9.903', 402, y), it_(valor, 440, y)];
+    const pagina = [
+      it_('Consultas - Extrato de conta corrente', 114, 764.9), it_('Período do', 45, 691.8), it_('de 01 / 10 / 2026 até 31 / 10 / 2026', 105, 687.5), it_('extrato', 45, 683.7),
+      it_('Dt.', 61, 645.2), it_('Dt.', 103, 645.2), it_('Histórico', 201, 641), it_('Valor R$', 450, 641), it_('Saldo', 509, 641), it_('balancete', 48, 634), it_('movimento', 90, 634),
+      ...linha(117.3, '20/10/2026', '375 Impostos', '3.356,42 D'), it_('DAS - SIMPLES NACIONAL', 204, 103),
+      ...linha(89, '20/10/2026', '798 BB Rende Fácil', '2.756,42 C'), it_('Rende Facil', 204, 74.8),
+      ...linha(60, '30/10/2026', '821 Pix - Recebido - Agrupado', '53.057,00 C'), it_('Pix Recebido Qtd 6', 204, 45.8),
+      ...linha(32, '30/10/2026', '619 Devolução Juros-Lim Esp', '42,22 C', '03/11/2026'),
+    ];
+    const r = lancamentosDoPdf([pagina], 'banco', 2026);
+    expect(r.map(x => [x.data, x.valor, x.movimento])).toEqual([['2026-10-20', -335642, undefined], ['2026-10-20', 275642, undefined], ['2026-10-30', 5305700, undefined], ['2026-10-30', 4222, '2026-11-03']]);
+    expect(r.map(x => x.historico.replace(/^0000 13105 /, ''))).toEqual([
+      '375 Impostos 9.903 DAS - SIMPLES NACIONAL', '798 BB Rende Fácil 9.903 Rende Facil', '821 Pix - Recebido - Agrupado 9.903 Pix Recebido Qtd 6', '619 Devolução Juros-Lim Esp 9.903']);
+  });
 });

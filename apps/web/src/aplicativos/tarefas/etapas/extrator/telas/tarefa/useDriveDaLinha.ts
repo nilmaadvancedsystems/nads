@@ -534,10 +534,13 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
 
   /** o extrato do mês no mapa do Drive, sem pedir ao robô para reler (o olhinho do mês que veio do computador) */
   async function arquivoNoDrive(linha: Linha, mes: string): Promise<{ id: string; nome: string } | null> {
+    const guardados = vm.lancamentosImportados(linha.id, 'banco', mes);
     if (!acesso.entrou) return null;
     const pasta = await drive.pastaDoCliente(codigo);
     const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha));
-    return r.situacao === 'achou' && r.arquivo ? (await conferidoNoMes(linha, mes, [r.arquivo]))?.arquivo ?? null : null;
+    // (o da outra conta do mesmo banco não serve: tenta os outros arquivos do mês; 28/12/2026, na 174)
+    return r.situacao === 'achou' && r.arquivo
+      ? (await conferidoNoMes(linha, mes, doMes(r).slice(0, 6), l => !x.leituraDeOutroMes(l, mes) && !x.pareceDeOutraConta(guardados, undefined, l)))?.arquivo ?? null : null;
   }
 
   return {
