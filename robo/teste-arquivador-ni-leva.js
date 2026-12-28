@@ -117,6 +117,14 @@ igual('sem cadastro: o que vem depois do " - " não é nome', semCad(PR + 'SICRA
 igual('cliente (ativo ou não) e nome quase igual ao de um cliente: ficam', ['FULANO TESTE DA ROCHA', 'BELTRANO MODELLO SILVA', 'BELTRANO MODELO'].map(n => semCad(PR + n + '\\a.pdf')), [null, null, null]);
 igual('fazenda, uma palavra só, arquivo solto e fora de PRODUTOR RURAL: ficam', [PR + 'FAZENDA SOL - ZE\\a.pdf', PR + 'AURORA\\a.pdf', PR + 'a.pdf', 'D-NOVO\\SICRANO INVENTADO PEREIRA\\a.pdf'].map(r => semCad(r)), [null, null, null, null]);
 igual('o papel com o documento de um cliente, o que já tem cliente e o que fica por decisão: ficam', [semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', 'CNPJ 11.222.333/0001-81'), semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', '', { cliente: 10 }), semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', '', { ficaNi: true })], [null, null, null]);
+{
+  // (28/12/2026) o papel rural inteiro, pelas regras de verdade: decidir segura (o produtor não é cliente) e a pasta deles recebe, mesmo citando um cliente
+  const dois = (rel, texto) => { const e = { nome: path.win32.basename(rel), rel, texto: [texto] }, d = R.decidir(e, ctx), r = R.produtorSemCadastro(e, ctx, d); return [d.acao, !!d.produtorNaoECliente, r && r.destinoRelativo + '\\' + r.nomeFinal]; };
+  const nfa = 'SIARE\nConfirmação de Requerimento de NFA\nProtocolo 202.300.000.001-1 emitido em 10/01/2023', gta = 'REQUERIMENTO PARA EMISSÃO DE GUIA DE TRÂNSITO ANIMAL\nPRODUTOR DE ORIGEM\nNome: SICRANO INVENTADO PEREIRA\nDESTINATÁRIO\nCNPJ: 11.222.333/0001-81\nLOCAL: 10/01/2023';
+  igual('protocolo de NFA de quem não é cliente: a pasta dele', dois(PR + 'SICRANO INVENTADO PEREIRA\\2023\\PROTOCOLO REF. NFA-1.pdf', nfa), ['NAO_IDENTIFICADO', true, 'SICRANO INVENTADO PEREIRA\\2023\\PROTOCOLO REF. NFA-1.pdf']);
+  igual('requerimento de GTA com o destinatário cliente: a pasta do produtor', dois(PR + 'SICRANO INVENTADO PEREIRA\\2023\\REQUERIMENTO GTA.pdf', gta), ['NAO_IDENTIFICADO', true, 'SICRANO INVENTADO PEREIRA\\2023\\REQUERIMENTO GTA.pdf']);
+  igual('protocolo na pasta de nome quase igual ao de um cliente: fica', dois(PR + 'BELTRANO MODELLO SILVA\\2023\\PROTOCOLO REF. NFA-1.pdf', nfa)[2], null);
+}
 (async () => {
   // mover de verdade, numa pasta temporária: a simulação não mexe; a produção leva para o lado das pastas dos anos
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'teste-sem-cadastro-'));

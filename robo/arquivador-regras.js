@@ -5108,7 +5108,9 @@ function distancia(a, b) {
   return ant[b.length];
 }
 function produtorSemCadastro(entrada, ctx, d) {
-  if (!d || d.acao !== 'NAO_IDENTIFICADO' || d.ficaNi || d.contaAmbigua || d.cliente != null || (entrada.ocr && entrada.ocr.erro)) return null;
+  // o protocolo de NFA, o requerimento de GTA e a ficha sanitária em que papelRural já viu que o produtor não é cliente vão, mesmo citando um (o destinatário): decisão do dono, 28/12/2026
+  const visto = !!(d && d.produtorNaoECliente);
+  if (!d || d.acao !== 'NAO_IDENTIFICADO' || (d.ficaNi && !visto) || d.contaAmbigua || d.cliente != null || (entrada.ocr && entrada.ocr.erro)) return null;
   const partes = partesDoCaminho(entrada.rel || ''), i = partes.findIndex(p => norm(p).trim() === 'PRODUTOR RURAL');
   if (i < 0 || partes.length < i + 3) return null;
   const palavras = s => norm(String(s || '')).replace(/\s+-\s+.*$/, '').split(/[^A-Z]+/).filter(Boolean);
@@ -5122,7 +5124,7 @@ function produtorSemCadastro(entrada, ctx, d) {
     if ((qf[0] === fortes[0] && qf[1] === fortes[1]) || (Math.abs(q.join('').length - junto.length) <= 2 && distancia(q.join(''), junto) <= 2)) return null;
   }
   const bruto = Array.isArray(entrada.texto) ? entrada.texto.join('\n') : String(entrada.texto || entrada.txt || '');
-  if (documentosDoTexto(bruto).some(y => !ESCRITORIO.has(y.doc) && clientesDoDoc(y.doc, ctx.cadastro).length)) return null;
+  if (!visto && documentosDoTexto(bruto).some(y => !ESCRITORIO.has(y.doc) && clientesDoDoc(y.doc, ctx.cadastro).length)) return null;
   const limpa = p => String(p).replace(/[<>:"/|?*]/g, ' ').replace(/[. ]+$/, '').trim();
   const sub = [nome].concat(partes.slice(i + 2, -1)).map(limpa).filter(Boolean);
   return { acao: 'ARQUIVAR', foraDoCadastro: true, cliente: null, comoCliente: 'semCadastro', confianca: 0.9, tipo: 'PRODUTOR SEM CADASTRO', setor: null, pastaCliente: PASTA_SEM_CADASTRO + '\\' + sub[0], destinoRelativo: sub.join('\\'),
@@ -5158,7 +5160,7 @@ function papelRural(entrada, u, bruto, ctx, ev, porHash) {
   let p = porHash ? { cliente: porHash } : tipo === 'PROTOCOLO NFA' ? null : produtorDoDocumento(texto, cad);
   let como = porHash ? 'hash' : 'doc';
   if (!p) { p = produtorDaPasta(rel, tipo === 'PROTOCOLO NFA' ? '' : texto, cad); como = 'pastaConferida'; }
-  if (!p) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', ficaNi: true, confianca: 0.3, evidencias: ev.concat('o produtor não é cliente do cadastro (nem o CPF do documento nem o nome da pasta batem com um)') });
+  if (!p) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', ficaNi: true, produtorNaoECliente: true, confianca: 0.3, evidencias: ev.concat('o produtor não é cliente do cadastro (nem o CPF do documento nem o nome da pasta batem com um)') });
   if (p.ambiguos) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', ficaNi: true, confianca: 0.4, candidatos: p.ambiguos, evidencias: ev.concat('o produtor tem ' + p.ambiguos.length + ' códigos (' + p.ambiguos.join(', ') + '), o papel não diz a fazenda e nenhum deles é o único com o CPF') });
   const data = [...(tipo === 'PROTOCOLO NFA' ? topo : tipo === 'GTA' ? u.slice(Math.max(0, u.search(/\bLOCAL:/))) : topo).matchAll(/(?<!\d)\d{2}\/\d{2}\/(20\d{2})(?!\d)/g)].map(m => +m[1]).find(a => anoOk(a) && anoJaChegou(a));
   const ano = data || (anoDaPasta(rel) || {}).ano;
