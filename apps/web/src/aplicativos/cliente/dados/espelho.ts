@@ -522,7 +522,7 @@ export function estadoDoEspelho(p: PartesDoEspelho, novos: ChamadoPendente[] = [
     // a Central de documentos só aparece quando o escritório pôs algo na pasta (ficha documentos-do-escritorio)
     // a aba Pagas só aparece quando o robô achou alguma paga pelo extrato (ficha guia-paga-confirmada, 18/11/2026)
     secoes: { ...SECOES_DO_BANCO, documentos: (p.documentos ?? []).length > 0, pagas: impostos.some(g => g.pagoEm) },
-    documentos: (p.documentos ?? []).map(({ partes: _partes, imposto: _imposto, ...d }) => d),
+    documentos: (p.documentos ?? []).map(({ partes: _partes, imposto, ...d }) => (imposto ? { ...d, valor: imposto.valor } : d)),
     resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
     // a paga sai de "a pagar" e vai para Pagas (o comprovante para baixar ainda não tem fonte)
     guias: impostos.filter(g => !g.pagoEm),

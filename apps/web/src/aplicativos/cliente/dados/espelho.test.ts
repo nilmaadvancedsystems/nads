@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 // teste lê o que o robô grava e manda o que o robô confere, para a leitura e os pedidos não se afastarem dele
 // @ts-expect-error: o robô é CommonJS sem tipos (robo/ fica fora do app)
 import roboImportado from '../../../../../../robo/area-cliente-regras.js';
+import { bibliotecaDoCliente, detalheCurto } from './biblioteca';
 import { lerFaturamento,
   base64DosBytes, comPendentes, documentoFormatado, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerCertidao, lerCertificado, lerDocumentoDoEscritorio, setorPeloNome, lerEntregas, lerFicha, lerParcelamentos, lerPendencias, lerTickets, lerChamado, lerGuia, lerRecibo, lerResumo,
   nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou, lerExtratoDoMes,
@@ -319,6 +320,9 @@ describe('os documentos do escritório', () => {
     expect(e.emitidas).toEqual([{ tipo: 'DAS', competencia: '2026-10', valor: 75, documento: 'env-58-abc' }]);
     expect(e.guias).toEqual([]);
     expect(e.documentos[0]).not.toHaveProperty('imposto');
+    // o valor aparece na linha da Central (28/12/2026: "cade o valor do das")
+    expect(e.documentos[0].valor).toBe(75);
+    expect(detalheCurto(bibliotecaDoCliente({ guias: [], documentosDp: [], danfes: [], envios: [], documentos: e.documentos })[0])).toMatch(/^Fiscal · R\$\s75,00$/);
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, tipo: 'dp' })).toBeNull();
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, area: 'outra' })).toBeNull();

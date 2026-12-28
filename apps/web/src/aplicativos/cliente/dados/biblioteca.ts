@@ -82,7 +82,7 @@ export function bibliotecaDoCliente(e: {
       };
     }),
     ...e.documentos.map(d => ({
-      chave: 'esc-' + d.id, pasta: (d.pasta ?? 'escritorio') as PastaDaBiblioteca, nome: d.nome, detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : ''),
+      chave: 'esc-' + d.id, pasta: (d.pasta ?? 'escritorio') as PastaDaBiblioteca, nome: d.nome, detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia || d.enviadoEm.slice(0, 7), data: d.enviadoEm.slice(0, 10), formato: d.formato, novo: d.novo, abre: true,
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),

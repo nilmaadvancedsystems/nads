@@ -192,7 +192,7 @@ function documentosDeExemplo(hoje: Date): DocumentoDoCliente[] {
   const doc = (id: string, nome: string, descricao: string, area: DocumentoDoCliente['area'], competencia: string, dias: number, novo: boolean, formato: DocumentoDoCliente['formato']): DocumentoDoCliente =>
     ({ id, nome, descricao, area, competencia, enviadoEm: comHora(emDias(hoje, dias), 10, 0), novo, formato });
   return [
-    doc('d1', 'DAS do Simples Nacional', 'A guia do imposto do mês, com o extrato do cálculo', 'fiscal', passado, -6, true, 'PDF'),
+    { ...doc('d1', 'DAS do Simples Nacional', '', 'fiscal', passado, -6, true, 'PDF'), valor: 1284.37 },
     doc('d8', 'Notas fiscais de saída', 'Os XML das notas que a empresa emitiu no mês', 'fiscal', passado, -5, true, 'XML'),
     doc('d2', 'Folha de pagamento e recibos', 'O resumo da folha e um recibo para cada funcionário assinar', 'dp', passado, -13, true, 'PDF'),
     doc('d3', 'Recibo de férias do João Pereira', 'Para o João assinar antes de sair de férias', 'dp', passado, -9, false, 'PDF'),

@@ -29,6 +29,8 @@ export interface DocumentoDoCliente {
   formato: FormatoDoArquivo;
   /** o que o próprio cliente mandou por e-mail vai em Enviados por você (28/12/2026); a certidão vai na pasta Certidões da Central; o resto, em Do escritório (plano do Acessórias, 18/11/2026, ficha certidoes) */
   pasta?: 'certidoes' | 'enviados';
+  /** o valor da guia antiga que o robô leu no PDF (28/12/2026: "cade o valor do das") */
+  valor?: number;
   /** a validade da certidão ('aaaa-mm-dd'): o sino avisa perto de vencer */
   validoAte?: string;
 }
