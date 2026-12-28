@@ -127,8 +127,7 @@ const esperar = async (cond, oQue) => { for (let i = 0; i < 1000; i++) { if (con
   pediu.length = 0; pdfs.length = 0;
   r = await pedir('p2', { notas: 'tomados' });
   igual('tomados: só os dois tipos', [r.status, r.erro || '', r.notas, pediu, r.numeros.xmls], ['concluido', '', 'tomados', [['CT-e', 'NFS-e']], 4]);
-  igual('tomados: o PDF só do que o cliente recebeu (os 2 CT-e e a NFS-e tomada)', pdfs[0], 3);
-  igual('tomados: para o Drive não vai o PDF do CT-e (só as 2 NFS-e)', pdfs[1], 2);
+  igual('tomados: PDF só para o Drive, e sem o do CT-e (as 2 NFS-e)', pdfs, [2]);
   igual('tomados: o .zip foi entregue, com o documento da empresa', [r.zip.partes, r.zip.doc], [[ID + '~zip~p2~01'], EU]);
   const n = db.ver('siegNotas', ID);
   igual('tomados: o resumo ganha o CT-e e guarda as NF-e', notas(n), { emitidas: ['NFS-e 7'], recebidas: ['CT-e 3', 'CT-e 4', 'NF-e 1', 'NF-e 2', 'NFS-e 45'] });

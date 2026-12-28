@@ -23,14 +23,6 @@ export interface PedidoSieg {
   drive?: { total: number; feitos: number; pronto: boolean; erro?: string; /** ainda conferindo o que já está no Drive: o total não vale (31/10/2026) */ conferindo?: boolean };
 }
 
-/**
- * O .zip deste pedido ainda serve, sem ir de novo ao SIEG (28/12/2026: "se já tá no drive pq puxa 2 vezes?")? O robô guarda por 24
- * horas; o do mês todo serve para tudo, o dos tomados só para os tomados.
- */
-export function zipServe(p: PedidoSieg | null, notas: 'tudo' | 'tomados', agora = Date.now()): boolean {
-  return !!p?.zip && p.status === 'concluido' && agora - Date.parse(p.em) < 24 * 60 * 60 * 1000 && (p.notas !== 'tomados' || notas === 'tomados');
-}
-
 /** A situação das notas na SEFAZ (15/10/2026): o pedido e o que o robô da VM achou, nota a nota, pela chave. */
 export type SituacaoNaSefaz = 'autorizada' | 'cancelada' | 'denegada' | 'nao-encontrada' | 'erro' | 'outro-estado';
 export interface PedidoSituacao {

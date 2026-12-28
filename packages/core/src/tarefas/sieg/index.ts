@@ -240,4 +240,5 @@ export { danfeDoXml, chaveEmGrupos, docFormatado, type Danfe, type ItemDaDanfe, 
 export { dataIsoDoSieg, mesesDoPeriodo, notasDoPeriodo, problemaDoPeriodo, MESES_NO_PERIODO } from './periodo';
 export { ehTomado, eventoPodeSerDeTomado, mesmoDocumentoDoSieg } from './tomados';
 export { ehMultaJuros, multaPorNota, origemPelaChave } from './multaJuros';
-export { painelDoSieg, notaDaLinha, linhaCombina, ABAS_DO_SIEG, type AbaDoSieg, type PainelDoSieg, type ResumoDaAba, type LinhaDaNotaSieg, type GrupoDoSieg } from './painel';
+export { ladoDoCte, ladoDoXml, type EntradaOuSaida } from './lado';
+export { painelDoSieg, fraseDoPainel, notaDaLinha, linhaCombina, ABAS_DO_SIEG, type AbaDoSieg, type PainelDoSieg, type ResumoDaAba, type LinhaDaNotaSieg, type GrupoDoSieg } from './painel';

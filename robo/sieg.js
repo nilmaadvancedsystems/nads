@@ -1307,9 +1307,11 @@ function iniciarSieg({ db, log }) {
         async function peloDrive() {
           const ultimo = await ultimoResumo;
           const de = desdeOUltimo(ultimo, cont);
-          if (!de || portal404.recente(cnpj)) return null;
+          const naoDeu = porque => { log('SIEG: XMLs de', p.codigo, p.competencia, '- sem o Drive primeiro:', porque); return null; };
+          if (!de) return naoDeu(ultimo ? 'o último download não trouxe o mês todo pelo portal' : 'é o primeiro download do mês');
+          if (portal404.recente(cnpj)) return naoDeu('o portal não tem este cliente');
           const [xmls, entraram] = await Promise.all([oDrive(), require('./sieg-portal').xmlsQueEntraram(cnpj, p.competencia, { de, ate: new Date(Date.now() + 864e5).toISOString().slice(0, 10) }, lerZip, soTipos)]);
-          return montarPeloDrive({ cnpj, competencia: p.competencia, ultimo, drive: xmls, entraram, soTipos });
+          return montarPeloDrive({ cnpj, competencia: p.competencia, ultimo, drive: xmls, entraram, soTipos }) || naoDeu('o Drive ainda não tem tudo o que o último download tinha');
         }
         /** O mês todo do SIEG: o portal e, no que ele não der, a API. Depois de entregue pelo Drive, não mexe mais no andamento nem vai para a API (leva minutos). */
         async function baixarOMes() {
@@ -1355,8 +1357,8 @@ function iniciarSieg({ db, log }) {
         const { contagem } = baixado;
         numeros.xmls = arquivos.length;
         numeros.doDrive = baixado.doDrive || 0;
-        // os PDFs das notas (09/11/2026: "quero tambem que o sieg puxe as notas em pdf tambem", "2 c": no .zip entregue e no
-        // Drive). Saem do XML (sieg-pdfs.js); se falharem, o pedido segue só com os XMLs
+        // os PDFs das notas para o Drive (09/11/2026: "quero tambem que o sieg puxe as notas em pdf tambem"). Saem do XML
+        // (sieg-pdfs.js); se falharem, o pedido segue só com os XMLs
         const pdfsFeitos = new Map();
         const fazerPdfs = async (lista, aoAndar) => {
           const { pdfs, falhas } = await siegPdfs.pdfsDasNotas(lista.filter(a => !pdfsFeitos.has(a.nome)), aoAndar);
@@ -1364,19 +1366,8 @@ function iniciarSieg({ db, log }) {
           if (falhas.length) log('SIEG: PDFs de', p.codigo, p.competencia, '-', falhas.length, 'não saíram (ex.:', falhas[0].nome + ':', falhas[0].motivo + ')');
           return lista.map(a => pdfsFeitos.get(a.nome)).filter(Boolean);
         };
-        // só os tomados: o PDF das que o cliente recebeu
-        const paraOPdf = lista => (soTipos ? lista.filter(a => { const r = sx.resumoDaNota(a.xml); return !!r && !r.cancela && soDigitos(r.emitente && r.emitente.doc) !== cnpj; }) : lista);
-        let extrasDoZip = [];
-        if (arquivos.length && !doCliente && !p.madrugada) {
-          try {
-            const pdfs = await fazerPdfs(paraOPdf(arquivos), (i, n) => andar('entregando', 'Gerando os PDFs (' + i + ' de ' + n + ')', 0));
-            const { entram, fora } = siegPdfs.paraOZip(pdfs);
-            extrasDoZip = entram;
-            numeros.pdfs = pdfs.length;
-            if (fora) log('SIEG: PDFs de', p.codigo, p.competencia, '-', fora, 'de', pdfs.length, 'ficaram fora do .zip (limite de tamanho)');
-          } catch (err) { log('SIEG: não consegui fazer os PDFs de', p.codigo, p.competencia, '-', motivo(err)); }
-        }
-        const zip = arquivos.length ? sx.zipDe(arquivos.concat(extrasDoZip)) : null;
+        // o .zip entregue leva só os XMLs: os PDFs são feitos na tela (28/12/2026: mil CT-e levavam 80 s aqui; telas/fiscal/sieg/pdfsDoZip.ts)
+        const zip = arquivos.length ? sx.zipDe(arquivos) : null;
         // a ordem (Vitor, 08/10/2026: "seja entregue para a pessoa o zip dos XML, depois que ele introduza esses XML
         // no sistema (nads), depois que ele salve no drive"): 1) o .zip para quem pediu, que o nads baixa na hora
         if (zip && !doCliente && !p.madrugada) {
@@ -1436,8 +1427,8 @@ function iniciarSieg({ db, log }) {
           resultado: { arquivos: arquivos.length, novos: 0, jaSalvos: numeros.jaSalvos, ...comoFica(faltam), emitidas: resumo.emitidas.length, recebidas: resumo.recebidas.length },
         });
         // 3b) o Drive por trás, na fila do Drive (acima), e o robô segue para o próximo pedido
-        // o .zip da pasta fica só com os XMLs: os PDFs vão soltos ao lado, e o arquivador os arquivaria duas vezes
-        let zipDoDrive = extrasDoZip.length ? sx.zipDe(arquivos) : zip;
+        // o .zip da pasta fica só com os XMLs: os PDFs vão soltos ao lado
+        let zipDoDrive = zip;
         /** Entregue pelo Drive: o mês todo do SIEG chegou. O que ele tem a mais (o cancelamento de uma nota antiga, sobretudo) entra no nads e refaz o .zip guardado. */
         const conferirComOSieg = async () => {
           const doMes = await siegPorTras;
@@ -1453,11 +1444,10 @@ function iniciarSieg({ db, log }) {
           log('SIEG: XMLs de', p.codigo, p.competencia, '- o mês todo do SIEG trouxe a mais:', mudou.notas, 'nota(s) e', mudou.canceladas, 'cancelada(s)');
           if (soTipos) await gravarTomados(resumo);
           else { await gravarNotas(); await gravarSaidas(); }
-          const { entram } = siegPdfs.paraOZip(await fazerPdfs(paraOPdf(arquivos)));
-          const novoZip = sx.zipDe(arquivos.concat(entram));
+          const novoZip = sx.zipDe(arquivos);
           const partes = await entregarZip(d.ref.id, id, novoZip, null, '-2');
           await d.ref.update({ zipAntes: partesDoZip, zip: { nome: nomeDoZip, partes, bytes: novoZip.length, doc: cnpj }, ...(mudou.notas || mudou.canceladas ? { conferido: mudou } : {}) });
-          zipDoDrive = sx.zipDe(arquivos);
+          zipDoDrive = novoZip;
         };
         gravarNoDrivePorTras(pasta, async () => {
           // sem ter esperado o Drive: a leitura dele termina aqui; o que ele tem a mais entra no resumo e no .zip da pasta

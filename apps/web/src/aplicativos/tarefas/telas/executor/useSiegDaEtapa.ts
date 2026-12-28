@@ -6,10 +6,11 @@
 import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { zipServe, type PedidoSieg } from '../../dados/sieg';
+import type { PedidoSieg } from '../../dados/sieg';
 import { useNovidade } from '../../../../comum/novidades';
 import { FORMATOS_DO_SIEG, nomeDoZip, NOTAS_DO_ZIP, rotuloDoBotao, zipNoFormato, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../dados/siegZip';
 import { useSieg } from '../../dados/repo';
+import { avisoDasFalhas, comPdfs } from '../fiscal/sieg/pdfsDoZip';
 
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 const rodando = (p: PedidoSieg | null) => !!p && (p.status === 'pendente' || p.status === 'processando');
@@ -46,7 +47,7 @@ function passosDe(tipo: Janela, p: PedidoSieg | null, formato: FormatoDoSieg = '
   // a ordem (08/10/2026: "seja entregue para a pessoa o zip dos XML, depois que ele introduza esses XML no sistema (nads),
   // depois que ele salve no drive"): o .zip, as notas no nads, o Drive
   const a = p ? p.andamento : '';
-  const passos = ['Pedido enviado ao robô', 'O robô pegou o pedido', formato === 'xml' ? 'Baixando os XMLs do SIEG' : 'Baixando as notas do SIEG e fazendo os PDFs', 'O .zip no seu computador', 'Lendo as notas no nads', 'Salvando na pasta do cliente no Drive', 'Pronto'];
+  const passos = ['Pedido enviado ao robô', 'O robô pegou o pedido', 'Conferindo no SIEG e baixando as notas', formato === 'xml' ? 'O .zip no seu computador' : 'Os PDFs e o .zip no seu computador', 'Lendo as notas no nads', 'Salvando na pasta do cliente no Drive', 'Pronto'];
   // a fase que o robô grava (08/10/2026); sem ela (o robô antigo), pelo texto do andamento
   const PELA_FASE = { baixando: 2, entregando: 3, nads: 4, drive: 5, pronto: 6 } as const;
   const fase = p?.fase ? PELA_FASE[p.fase] : /^Salvando/.test(a) ? 5 : /^Lendo/.test(a) ? 4 : /^Entregando/.test(a) ? 3 : 2;
@@ -89,6 +90,8 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
   const conf = useMemo(() => (sai.dados ? t.sieg.conferirSaidas(sai.dados) : null), [sai.dados]);
   const linhas = (r: Record<t.sieg.TipoDeNota, number>) => t.sieg.TIPOS_DE_NOTA.filter(x => r[x.id] > 0).map(x => ({ rotulo: x.rotulo, n: r[x.id] }));
   const pedindo = rodando(pedido);
+  // com o documento da empresa, as notas por lado e tipo: "929 recebidas" juntava o frete da venda com a compra (28/12/2026)
+  const lados = useMemo(() => (notas.dados && documento ? t.sieg.fraseDoPainel(t.sieg.painelDoSieg(notas.dados, true, documento)) : ''), [notas.dados, documento]);
 
   const doTipo = janela === 'contagem' ? pedidoContagem : janela === 'xmls' ? pedidoXmls : null;
   const pJanela = doTipo && doTipo.id !== antesDoPedido ? doTipo : null;
@@ -135,7 +138,7 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
       resultado: !pronto ? '' : janela === 'contagem'
         ? (cont.dados ? t.sieg.totalDe(cont.dados.emitidas) + ' emitidas · ' + t.sieg.totalDe(cont.dados.recebidas) + ' recebidas' : '')
         // os números ficam nos painéis; aqui, as notas e onde estão
-        : (pJanela?.resultado ? pJanela.resultado.emitidas + ' notas emitidas e ' + pJanela.resultado.recebidas + ' recebidas · na pasta ' + pJanela.resultado.pasta
+        : (pJanela?.resultado ? (lados || pJanela.resultado.emitidas + ' notas emitidas e ' + pJanela.resultado.recebidas + ' recebidas') + ' · na pasta ' + pJanela.resultado.pasta
           + (pJanela.numeros ? '' : ' (' + pJanela.resultado.arquivos + ' XMLs, ' + pJanela.resultado.novos + ' novos)') : ''),
     };
   })() : null;
@@ -144,6 +147,8 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
   // fica o "Baixar o .zip" (o robô guarda por 1 dia)
   const zipBaixado = useRef('');
   const [baixandoZip, setBaixandoZip] = useState(false);
+  /** quantos PDFs a tela já fez ('' = não está fazendo) */
+  const [fazendoPdfs, setFazendoPdfs] = useState('');
   const [formato, setFormato] = useState<FormatoDoSieg>(formatoGuardado);
   const doZip = useNotasDoZip(documento);
   function escolherFormato(f: FormatoDoSieg) {
@@ -159,12 +164,18 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
       const veio = await repo.baixarZip(z);
       // o .zip pedido só com os tomados não vira "Tudo" se a escolha mudou no meio
       const soTomados = doZip.notas === 'tomados' || pedidoXmls.notas === 'tomados';
-      const r = zipNoFormato(soTomados ? await zipSoTomados(veio, documento) : veio, formato, documento || z.doc);
-      if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço nem de CT-e tomado neste mês.' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e, do CT-e e da NFS-e nacional. Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
+      let notas = soTomados ? await zipSoTomados(veio, documento) : veio;
+      if (formato !== 'xml') {
+        const c = await comPdfs(notas, (i, n) => setFazendoPdfs('Fazendo os PDFs (' + i + ' de ' + n + ')'));
+        notas = c.bytes;
+        if (c.falhas) toast(avisoDasFalhas(c.falhas));
+      }
+      const r = await zipNoFormato(notas, formato, documento || z.doc);
+      if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço nem de CT-e tomado neste mês.' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Nenhuma nota deste mês tem PDF no nads (a NFS-e da prefeitura só vem em XML). Escolha XML.' : 'Este .zip não tem XMLs.');
       else baixarBytes(r.bytes, nomeDoZip(z.nome, formato, soTomados ? 'tomados' : 'tudo'), 'application/zip');
     }
     catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }
-    finally { setBaixandoZip(false); }
+    finally { setBaixandoZip(false); setFazendoPdfs(''); }
   }
   const zipDaVez = janela === 'xmls' && pJanela?.zip && pJanela.id ? pJanela.id : '';
   useEffect(() => {
@@ -174,11 +185,9 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zipDaVez]);
 
-  // o .zip das últimas 24 horas é entregue na hora (28/12/2026); o "Buscar de novo no SIEG" traz as notas novas e os cancelamentos
-  const zipPronto = zipServe(pedidoXmls, doZip.notas);
-  async function pedir(qual: Janela, deNovo = false) {
+  // o "Baixar" sempre confere no SIEG (28/12/2026: "e quando tiver coisa nova?"): o robô junta o que já está no Drive com o que entrou
+  async function pedir(qual: Janela) {
     if (!codigo || (qual === 'contagem' ? contando : baixandoXmls)) return;
-    if (qual === 'xmls' && zipPronto && !deNovo) { await baixarZip(); return; }
     setAntesDoPedido((qual === 'contagem' ? pedidoContagem : pedidoXmls)?.id || '');
     setJanela(qual);
     if (qual === 'xmls') setFormatoDoPedido(formato);
@@ -205,7 +214,7 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     /** o último "Baixar XMLs": quantos, quando e em que pasta */
     xmls: notas.dados ? {
       arquivos: notas.dados.arquivos, quando: quando(notas.dados.em), pasta: notas.dados.pasta,
-      emitidas: notas.dados.emitidas.length, recebidas: notas.dados.recebidas.length,
+      notas: lados || notas.dados.emitidas.length + ' notas emitidas, ' + notas.dados.recebidas.length + ' recebidas',
     } : null,
     saidas: conf ? {
       ...conf,
@@ -227,12 +236,10 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     // o tamanho é o do .zip inteiro: só vale com os dois formatos e todas as notas
     zip: pedidoXmls?.zip ? { nome: pedidoXmls.zip.nome, tamanho: formato === 'ambos' && doZip.notas === 'tudo' && pedidoXmls.notas !== 'tomados' ? (pedidoXmls.zip.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '' } : null,
     baixandoZip,
+    fazendoPdfs,
     baixarZip,
-    /** quando foi baixado do SIEG o .zip que o botão entrega sem esperar ('' = o robô busca) */
-    zipProntoDe: zipPronto ? quando(pedidoXmls!.em) : '',
     /** o .zip mudou depois de entregue: o que o SIEG trouxe a mais ('' = nada) */
-    chegouDepois: zipPronto && pedidoXmls!.conferido ? fraseDoConferido(pedidoXmls!.conferido) : '',
-    buscarDeNovo: () => pedir('xmls', true),
+    chegouDepois: pedidoXmls?.zip && pedidoXmls.conferido ? fraseDoConferido(pedidoXmls.conferido) : '',
     /** o formato do .zip: XML, PDF ou os dois (o texto do botão acompanha) */
     formato,
     formatos: FORMATOS_DO_SIEG,

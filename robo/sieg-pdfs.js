@@ -1,13 +1,10 @@
 // Os PDFs das notas do SIEG (Vitor, 09/11/2026: "quero tambem que o sieg puxe as notas em pdf tambem"; os dois destinos: a
 // pasta do Drive, junto dos XMLs, e o .zip do "Baixar XMLs"). O PDF sai do próprio XML, sem navegador (robo/gerado/danfse.js):
 // a NF-e e a NFC-e pelo danfePdf.ts, a NFS-e do padrão nacional pela DANFSe do botão do nads.
-// O CT-e ganhou o DACTE em 28/12/2026 ("Cte nao vai pdf"), só no .zip que a pessoa baixa: para o Drive ele não vai (uma empresa tem mais
-// de mil por mês). CF-e, evento e NFS-e de layout municipal não têm desenho no nads: ficam só no XML.
+// O CT-e não vai em PDF para o Drive (uma empresa tem mais de mil por mês). CF-e, evento e NFS-e de layout municipal não têm desenho no
+// nads: ficam só no XML. Desde 28/12/2026 os PDFs do .zip que a pessoa baixa são feitos na tela (telas/fiscal/sieg/pdfsDoZip.ts).
 // O nome da NF-e é o que o arquivador já conhece do download do portal: "<chave> - <RAZÃO DO EMITENTE>.pdf".
 // Nunca derruba o pedido: nota que não deu entra em `falhas` e os XMLs seguem.
-
-// o .zip entregue vai em pedaços para o banco e fica 1 dia: o que passar disso fica só no Drive (o banco já chegou a 3 GB num laço)
-const LIMITE_NO_ZIP = 60 * 1024 * 1024;
 
 const limpo = t => String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
 
@@ -48,18 +45,4 @@ async function pdfsDasNotas(arquivos, aoAndar) {
   return { pdfs, falhas };
 }
 
-/** Os arquivos a mais do .zip entregue: os PDFs (pasta PDF/) até o limite e, se algum ficou de fora, um aviso dizendo quantos. Puro. */
-function paraOZip(pdfs, limite = LIMITE_NO_ZIP) {
-  const entram = [];
-  let soma = 0;
-  for (const p of pdfs) {
-    if (soma + p.dados.length > limite) continue;
-    soma += p.dados.length;
-    entram.push({ nome: 'PDF/' + p.nome, dados: p.dados });
-  }
-  const fora = pdfs.length - entram.length;
-  if (fora) entram.push({ nome: 'PDF/LEIA - faltam ' + fora + ' PDFs.txt', xml: 'O .zip tem limite de tamanho: ' + fora + ' de ' + pdfs.length + ' PDFs não couberam aqui. Eles ficam na pasta do cliente no Drive.\r\n' });
-  return { entram, fora };
-}
-
-module.exports = { ehCte, pdfsDasNotas, paraOZip, LIMITE_NO_ZIP };
+module.exports = { ehCte, pdfsDasNotas };

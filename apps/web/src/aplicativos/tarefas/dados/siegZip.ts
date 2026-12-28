@@ -6,6 +6,8 @@
 // danfe e afins"): NF-e/XML, NF-e/DANFE, NF-e/Eventos, CT-e/XML, CT-e/DACTE… e, no mesmo dia, "separar serviço tomado e prestado":
 // Serviços tomados/XML, Serviços prestados/DANFSe (NFS-e quando não dá para saber de quem é). O .zip do robô (e o do Drive, que o
 // arquivador lê) continua com tudo na raiz: a separação é a última coisa, na hora de baixar.
+// Ainda em 28/12/2026 ("ele tá somando entrada e saída"): NF-e e CT-e em pastas de entrada e de saída, pelo XML de cada um; e os
+// PDFs passaram a ser feitos na tela (telas/fiscal/sieg/pdfsDoZip.ts): entram aqui por comArquivos.
 
 import { tarefas as t } from '@nads/core';
 
@@ -35,7 +37,7 @@ export function nomeDoZip(nome: string, f: FormatoDoSieg, notas: NotasDoZip = 't
   return nome.replace(/(\.zip)?$/i, ' (' + (f === 'pdf' ? 'PDFs' : 'XMLs') + ').zip');
 }
 
-const PASTA_PDF = 'PDF/';
+export const PASTA_PDF = 'PDF/';
 /** a chave da nota no Id do XML (44, ou 50 na NFS-e nacional) */
 const CHAVE_NO_ID = /Id="(?:NFe|CTe|NFS)(\d{44,50}|\d{6}[A-Z\d]{12}\d{26}|\d{9}[A-Z\d]{12}\d{29})"/;
 
@@ -50,8 +52,9 @@ const prestadorDoArquivo = (base: string, chave: string) => (chave.length === 50
 /**
  * A pasta de um arquivo do .zip do robô, pelo nome dele (a chave, "nfse-…", "-evento-"); o que não se reconhece vai para Outros.
  * doc: o CNPJ ou CPF da empresa, para separar o serviço prestado do tomado (sem ele, os dois ficam em NFS-e).
+ * lados: a chave da NF-e e do CT-e → entrada ou saída (ladosDasNotas); sem ele, uma pasta só.
  */
-export function pastaDoArquivo(nome: string, doc = ''): string {
+export function pastaDoArquivo(nome: string, doc = '', lados?: ReadonlyMap<string, t.sieg.EntradaOuSaida>): string {
   const pdf = nome.startsWith(PASTA_PDF);
   const base = pdf ? nome.slice(PASTA_PDF.length) : nome;
   // o aviso do robô ("LEIA - faltam 3 PDFs.txt") fica à vista, na raiz
@@ -61,20 +64,23 @@ export function pastaDoArquivo(nome: string, doc = ''): string {
     : (chave.length === 44 && PASTA_DO_MODELO[chave.slice(20, 22)]) || (/-nfe\.xml$/i.test(base) ? 'NF-e' : /-cte\.xml$/i.test(base) ? 'CT-e' : '');
   if (!tipo) return 'Outros/';
   const prestador = tipo === 'NFS-e' && doc ? prestadorDoArquivo(base, chave) : '';
-  const pasta = !prestador ? tipo : t.sieg.mesmoDocumentoDoSieg(prestador, doc) ? 'Serviços prestados' : 'Serviços tomados';
+  const lado = lados?.get(chave);
+  const pasta = !prestador ? tipo + (lado ? ' de ' + (lado === 'saida' ? 'saída' : 'entrada') : '') : t.sieg.mesmoDocumentoDoSieg(prestador, doc) ? 'Serviços prestados' : 'Serviços tomados';
   return pasta + '/' + (pdf ? PASTA_DO_PDF[tipo] : /-evento-/.test(base) ? 'Eventos' : 'XML') + '/';
 }
 /** a entrada com o nome já na pasta do tipo (sem o "PDF/" do robô) */
-const naPasta = (e: Entrada, doc: string): Entrada => ({ ...e, nome: pastaDoArquivo(e.nome, doc) + (e.nome.startsWith(PASTA_PDF) ? e.nome.slice(PASTA_PDF.length) : e.nome) });
+const naPasta = (e: Entrada, doc: string, lados?: ReadonlyMap<string, t.sieg.EntradaOuSaida>): Entrada => ({ ...e, nome: pastaDoArquivo(e.nome, doc, lados) + (e.nome.startsWith(PASTA_PDF) ? e.nome.slice(PASTA_PDF.length) : e.nome) });
 
 /**
  * O .zip que a pessoa baixa, só com o formato escolhido ('xml' tira os PDFs, 'pdf' fica só com eles, 'ambos' leva tudo) e em
  * pastas pelo tipo da nota. Recebe o .zip como o robô montou. Devolve { bytes, arquivos } (arquivos: quantos ficaram).
  */
-export function zipNoFormato(bytes: Uint8Array, f: FormatoDoSieg, doc = ''): { bytes: Uint8Array; arquivos: number } {
-  const ficam = lerIndice(bytes)
+export async function zipNoFormato(bytes: Uint8Array, f: FormatoDoSieg, doc = ''): Promise<{ bytes: Uint8Array; arquivos: number }> {
+  const todas = lerIndice(bytes);
+  const lados = await ladosDasNotas(todas, doc);
+  const ficam = todas
     .filter(e => e.nome !== PASTA_PDF && (f === 'ambos' || e.nome.startsWith(PASTA_PDF) === (f === 'pdf')))
-    .map(e => naPasta(e, doc));
+    .map(e => naPasta(e, doc, lados));
   return { bytes: montar(ficam), arquivos: ficam.length };
 }
 
@@ -85,6 +91,54 @@ async function lerTexto(e: Entrada): Promise<string> {
   const dados = b.slice(ini, ini + e.tamanho);
   if (u16(b, e.central + 10) === 0) return new TextDecoder().decode(dados);
   return new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+
+const ehNota = (e: Entrada) => !e.nome.startsWith(PASTA_PDF) && /\.xml$/i.test(e.nome) && !/-evento-/.test(e.nome);
+
+/** a chave de cada NF-e, NFC-e e CT-e → entrada ou saída, pelo XML (vazio sem o documento da empresa) */
+async function ladosDasNotas(entradas: Entrada[], doc: string): Promise<Map<string, t.sieg.EntradaOuSaida>> {
+  const lados = new Map<string, t.sieg.EntradaOuSaida>();
+  if (!doc) return lados;
+  for (const e of entradas) {
+    if (!ehNota(e) || !/-(nfe|cte)\.xml$/i.test(e.nome)) continue;
+    const xml = await lerTexto(e);
+    const lado = t.sieg.ladoDoXml(xml, doc);
+    const chave = CHAVE_NO_ID.exec(xml)?.[1];
+    if (lado && chave) lados.set(chave, lado);
+  }
+  return lados;
+}
+
+/** As notas do .zip que não têm o PDF na pasta PDF/, com o texto do XML. */
+export async function notasSemPdf(bytes: Uint8Array): Promise<{ nome: string; xml: string }[]> {
+  const todas = lerIndice(bytes);
+  const comPdf = new Set(todas.filter(e => e.nome.startsWith(PASTA_PDF)).map(e => e.nome.slice(PASTA_PDF.length)).flatMap(n => [n.replace(/\.pdf$/i, ''), n.slice(0, 44)]));
+  const faltam: { nome: string; xml: string }[] = [];
+  for (const e of todas) if (ehNota(e) && !comPdf.has(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''))) faltam.push({ nome: e.nome, xml: await lerTexto(e) });
+  return faltam;
+}
+
+const TABELA_CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function crc32(b: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < b.length; i++) c = TABELA_CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** O .zip com estes arquivos a mais, guardados sem comprimir (o PDF já vem comprimido). */
+export function comArquivos(bytes: Uint8Array, novos: { nome: string; dados: Uint8Array }[]): Uint8Array {
+  if (!novos.length) return bytes;
+  const feitas = novos.map(({ nome, dados }): Entrada => {
+    // origem: o cabeçalho local (30 bytes, sem o nome), os dados e o do índice (46), só com o que o montar lê
+    const b = new Uint8Array(30 + dados.length + 46);
+    const central = 30 + dados.length;
+    p32(b, 0, 0x04034b50); p16(b, 4, 20); p16(b, 6, 0x0800); p16(b, 12, 0x21);
+    b.set(dados, 30);
+    p32(b, central, 0x02014b50); p16(b, central + 4, 20); p16(b, central + 6, 20); p16(b, central + 8, 0x0800); p16(b, central + 14, 0x21);
+    p32(b, central + 16, crc32(dados)); p32(b, central + 20, dados.length); p32(b, central + 24, dados.length);
+    return { nome, origem: b, central, local: 0, tamanho: dados.length };
+  });
+  return montar([...lerIndice(bytes), ...feitas]);
 }
 
 /** a data (aaaa-mm-dd) do primeiro destes campos que o XML tem; '' = não deu para ler */
@@ -127,6 +181,12 @@ export async function zipSoTomados(bytes: Uint8Array, doc: string): Promise<Uint
   return montar(todas.filter(e => ficam.has(e)));
 }
 
+/** A nota é de inicio a fim ('aaaa-mm-dd', inclusive)? A que não diz a data fica. */
+export function noPeriodo(xml: string, inicio: string, fim: string): boolean {
+  const d = dataDoXml(xml, ['dhEmi', 'dEmi', 'dhProc', 'DataEmissao', 'Competencia']);
+  return !d || (d >= inicio && d <= fim);
+}
+
 /**
  * O .zip do período (11/12/2026): os .zip dos meses num só, com as notas emitidas de inicio a fim ('aaaa-mm-dd', inclusive).
  * O PDF e o evento (cancelamento) acompanham a nota; o evento de nota que não está nos .zip vale pela data dele. O XML sem data
@@ -144,7 +204,7 @@ export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: stri
     const xml = await lerTexto(e);
     const evento = /^(.*)-evento-/.exec(e.nome);
     if (evento) { eventos.push({ e, chave: evento[1], data: dataDoXml(xml, ['dhEvento', 'dhRegEvento', 'dhProc']) }); continue; }
-    const ok = dentro(dataDoXml(xml, ['dhEmi', 'dEmi', 'dhProc', 'DataEmissao', 'Competencia']));
+    const ok = noPeriodo(xml, inicio, fim);
     notas.set(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''), ok);
     const chave = CHAVE_NO_ID.exec(xml)?.[1];
     if (chave) notas.set(chave, ok);
@@ -156,12 +216,13 @@ export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: stri
     const base = e.nome.slice(PASTA_PDF.length).replace(/\.pdf$/i, '');
     if (notas.get(base) ?? notas.get(base.slice(0, 44)) ?? true) ficam.add(e);
   }
+  const lados = await ladosDasNotas([...ficam], doc);
   // o mesmo arquivo em dois meses entra uma vez; outro arquivo com o mesmo nome ganha um número
   const usados = new Map<string, number>();
   const saida: Entrada[] = [];
   for (const e of todas) {
     if (!ficam.has(e) || (f === 'xml' && e.nome.startsWith(PASTA_PDF)) || (f === 'pdf' && !e.nome.startsWith(PASTA_PDF))) continue;
-    let { nome } = naPasta(e, doc);
+    let { nome } = naPasta(e, doc, lados);
     const crc = u32(e.origem, e.central + 16);
     const base = nome;
     let n = 1;
@@ -211,14 +272,14 @@ function montar(entradas: Entrada[]): Uint8Array {
     const dados = b.subarray(ini, ini + e.tamanho);
     const local = new Uint8Array(30 + nome.length);
     local.set(b.subarray(e.local, e.local + 30));
-    // o CRC e os tamanhos do índice (sem o "vem depois dos dados", o bit 3) e o nome novo, sem campo extra
-    p16(local, 6, u16(b, e.central + 8) & ~0x0008);
+    // o CRC e os tamanhos do índice (sem o "vem depois dos dados", o bit 3, e com o aviso de nome em UTF-8, o 11) e o nome novo, sem campo extra
+    p16(local, 6, (u16(b, e.central + 8) & ~0x0008) | 0x0800);
     p32(local, 14, u32(b, e.central + 16)); p32(local, 18, e.tamanho); p32(local, 22, u32(b, e.central + 24));
     p16(local, 26, nome.length); p16(local, 28, 0);
     local.set(nome, 30);
     const central = new Uint8Array(46 + nome.length);
     central.set(b.subarray(e.central, e.central + 46));
-    p16(central, 8, u16(b, e.central + 8) & ~0x0008);
+    p16(central, 8, (u16(b, e.central + 8) & ~0x0008) | 0x0800);
     p16(central, 28, nome.length); p16(central, 30, 0); p16(central, 32, 0);
     p32(central, 42, pos);
     central.set(nome, 46);

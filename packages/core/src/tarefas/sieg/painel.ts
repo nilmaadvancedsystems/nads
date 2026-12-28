@@ -1,8 +1,9 @@
 // O painel do que o SIEG traz para a empresa no mês (31/10/2026: "faz uma visualização mais completa, e também puxe entrada
 // saída etc, tudo que de para puxar do sieg"): as notas do resumo do "Baixar XMLs do SIEG" (siegNotas) separadas em saídas,
-// entradas, serviços prestados, serviços tomados e CT-e, cada lista com os totais (quantidade, valor, ICMS, ICMS-ST, IPI,
+// entradas, serviços prestados, serviços tomados e CT-e de saída e de entrada (28/12/2026: o frete da venda não soma com o da compra), cada lista com os totais (quantidade, valor, ICMS, ICMS-ST, IPI,
 // retenções) e o resumo por CFOP, por CST e por NBS. As canceladas aparecem na lista e não entram nas somas.
 import type { ItemDoXml, NotaDoSieg, NotasSieg } from './index';
+import { ladoDoCte, type EntradaOuSaida } from './lado';
 import { ehMultaJuros, multaPorNota } from './multaJuros';
 
 const centavos = (v: number) => Math.round((Number(v) || 0) * 100);
@@ -10,10 +11,10 @@ const reais = (c: number) => c / 100;
 /** dd/mm/aaaa → aaaammdd (para ordenar) */
 const ordemDaData = (d: string) => d.split('/').reverse().join('');
 
-export type AbaDoSieg = 'saidas' | 'entradas' | 'prestados' | 'tomados' | 'ctes' | 'multaJuros';
+export type AbaDoSieg = 'saidas' | 'entradas' | 'prestados' | 'tomados' | 'ctesSaida' | 'ctesEntrada' | 'multaJuros';
 export const ABAS_DO_SIEG: readonly { id: AbaDoSieg; rotulo: string }[] = [
   { id: 'saidas', rotulo: 'Saídas' }, { id: 'entradas', rotulo: 'Entradas' },
-  { id: 'prestados', rotulo: 'Serviços prestados' }, { id: 'tomados', rotulo: 'Serviços tomados' }, { id: 'ctes', rotulo: 'CT-e' },
+  { id: 'prestados', rotulo: 'Serviços prestados' }, { id: 'tomados', rotulo: 'Serviços tomados' }, { id: 'ctesSaida', rotulo: 'CT-e de saída' }, { id: 'ctesEntrada', rotulo: 'CT-e de entrada' },
   { id: 'multaJuros', rotulo: 'Multa e juros' },
 ];
 
@@ -132,15 +133,17 @@ function resumir(aba: AbaDoSieg, origem: { n: NotaDoSieg; id: string }[], lado: 
 
 /**
  * Tudo que o resumo dos XMLs do mês diz da empresa: saídas (NF-e e NFC-e emitidas), entradas (NF-e e NFC-e recebidas),
- * serviços prestados (NFS-e emitidas), serviços tomados (NFS-e recebidas) e CT-e (os recebidos e os emitidos).
+ * serviços prestados (NFS-e emitidas), serviços tomados (NFS-e recebidas) e CT-e, de saída e de entrada (ladoDoCte).
+ * doc: o CNPJ ou CPF da empresa, que separa os CT-e; sem ele, o emitido é saída e o recebido, entrada.
  * As notas de multa e juros saem das saídas e das entradas para a aba delas (22/12/2026); separarMulta false deixa onde estavam.
  */
-export function painelDoSieg(x: NotasSieg, separarMulta = true): PainelDoSieg {
+export function painelDoSieg(x: NotasSieg, separarMulta = true, doc = ''): PainelDoSieg {
   const emitidas = x.emitidas.map((n, i) => ({ n, id: 'e' + i }));
   const recebidas = x.recebidas.map((n, i) => ({ n, id: 'r' + i }));
   const multa = (n: NotaDoSieg) => separarMulta && ehMultaJuros(n);
   const mercadoria = (n: NotaDoSieg) => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !multa(n);
   const multas = multaPorNota(x);
+  const ctes = (lado: EntradaOuSaida) => [...recebidas, ...emitidas].filter(o => o.n.tipo === 'CT-e' && (doc ? ladoDoCte(o.n, doc) : o.id[0] === 'e' ? 'saida' : 'entrada') === lado);
   const abas: Record<AbaDoSieg, ResumoDaAba> = {
     // a nota de entrada que a própria empresa emite (compra do produtor, devolução) vai para Entradas (28/12/2026)
     saidas: resumir('saidas', emitidas.filter(o => mercadoria(o.n) && !o.n.entrada), 'emitidas', multas),
@@ -148,10 +151,21 @@ export function painelDoSieg(x: NotasSieg, separarMulta = true): PainelDoSieg {
     prestados: resumir('prestados', emitidas.filter(o => o.n.tipo === 'NFS-e'), 'emitidas', multas),
     tomados: resumir('tomados', recebidas.filter(o => o.n.tipo === 'NFS-e'), 'recebidas', multas),
     // o CT-e recebido mostra a transportadora (o emitente)
-    ctes: resumir('ctes', [...recebidas, ...emitidas].filter(o => o.n.tipo === 'CT-e'), 'recebidas', multas),
+    ctesSaida: resumir('ctesSaida', ctes('saida'), 'recebidas', multas),
+    ctesEntrada: resumir('ctesEntrada', ctes('entrada'), 'recebidas', multas),
     multaJuros: resumir('multaJuros', [...recebidas, ...emitidas].filter(o => multa(o.n)), 'cada', multas),
   };
   return { abas, total: Object.values(abas).reduce((s, a) => s + a.quantidade, 0) };
+}
+
+/** "29 entradas · 26 serviços prestados · 79 serviços tomados · 817 CT-e de saída": só as abas com nota. */
+export function fraseDoPainel(p: PainelDoSieg): string {
+  const NOMES: [AbaDoSieg, string, string][] = [
+    ['saidas', 'saída', 'saídas'], ['entradas', 'entrada', 'entradas'], ['prestados', 'serviço prestado', 'serviços prestados'],
+    ['tomados', 'serviço tomado', 'serviços tomados'], ['ctesSaida', 'CT-e de saída', 'CT-e de saída'], ['ctesEntrada', 'CT-e de entrada', 'CT-e de entrada'],
+    ['multaJuros', 'de multa e juros', 'de multa e juros'],
+  ];
+  return NOMES.map(([a, um, varios]) => [p.abas[a].quantidade, um, varios] as const).filter(([n]) => n > 0).map(([n, um, varios]) => n + ' ' + (n === 1 ? um : varios)).join(' · ');
 }
 
 /** A nota de volta, pelo id da linha (para abrir o espelho). */

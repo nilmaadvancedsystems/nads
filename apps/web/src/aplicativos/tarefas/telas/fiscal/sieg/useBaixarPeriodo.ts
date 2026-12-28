@@ -5,9 +5,10 @@ import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useSieg } from '../../../dados/repo';
-import { zipServe, type PedidoSieg } from '../../../dados/sieg';
-import { FORMATOS_DO_SIEG, nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../../dados/siegZip';
+import type { PedidoSieg } from '../../../dados/sieg';
+import { FORMATOS_DO_SIEG, nomeDoZip, noPeriodo, rotuloDoBotao, zipDoPeriodo, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../../dados/siegZip';
 import { CHAVE_FORMATO, formatoGuardado, useNotasDoZip } from '../../executor/useSiegDaEtapa';
+import { avisoDasFalhas, comPdfs } from './pdfsDoZip';
 
 interface Pedido { inicio: string; fim: string; formato: FormatoDoSieg; notas?: NotasDoZip; em: string; meses: { mes: string; id: string }[] }
 
@@ -39,6 +40,8 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
   const [pedido, setPedido] = useState<Pedido | null>(() => pedidoGuardado(codigo));
   const [pedindo, setPedindo] = useState(false);
   const [juntando, setJuntando] = useState(false);
+  /** quantos PDFs a tela já fez ('' = não está fazendo) */
+  const [fazendoPdfs, setFazendoPdfs] = useState('');
   const [formato, setFormato] = useState<FormatoDoSieg>(formatoGuardado);
   const doZip = useNotasDoZip(documento);
   const baixado = useRef('');
@@ -51,8 +54,6 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     const faltaNota = vale?.notas === 'tomados' && pedido?.notas !== 'tomados';
     return { mes: m.mes, rotulo: t.rotuloCompetencia(m.mes), pedido: vale, ...(faltaNota ? { estado: 'erro' as const, pct: 100, texto: 'entrou um pedido só dos tomados no lugar, baixe de novo' } : situacaoDoMes(vale)) };
   });
-  // os meses com o .zip das últimas 24 horas (28/12/2026): entram na hora, sem ir de novo ao SIEG
-  const jaBaixados = meses.map(mes => ({ mes, p: repo.pedido(codigo, mes, 'xmls') })).filter(x => zipServe(x.p, doZip.notas));
   const terminou = linhas.length > 0 && linhas.every(l => l.estado !== 'vindo');
   const comErro = linhas.some(l => l.estado === 'erro');
   const comZip = linhas.filter(l => l.estado === 'pronto');
@@ -65,14 +66,24 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     setJuntando(true);
     try {
       const zips = await Promise.all(comZip.map(async l => { const z = await repo.baixarZip(l.pedido!.zip!); return soTomados ? zipSoTomados(z, documento) : z; }));
-      const r = await zipDoPeriodo(zips, t.sieg.dataIsoDoSieg(pedido.inicio)!, t.sieg.dataIsoDoSieg(pedido.fim)!, pedido.formato, documento);
+      const de = t.sieg.dataIsoDoSieg(pedido.inicio)!, ate = t.sieg.dataIsoDoSieg(pedido.fim)!;
+      if (pedido.formato !== 'xml') {
+        let falhas = 0;
+        for (const [i, z] of zips.entries()) {
+          const c = await comPdfs(z, (x, n) => setFazendoPdfs('Fazendo os PDFs de ' + comZip[i].rotulo + ' (' + x + ' de ' + n + ')'), xml => noPeriodo(xml, de, ate));
+          zips[i] = c.bytes;
+          falhas += c.falhas;
+        }
+        if (falhas) toast(avisoDasFalhas(falhas));
+      }
+      const r = await zipDoPeriodo(zips, de, ate, pedido.formato, documento);
       if (!r.arquivos) { toast(soTomados ? 'Nenhum ' + (pedido.formato === 'pdf' ? 'PDF de serviço' : 'serviço nem CT-e') + ' tomado de ' + pedido.inicio + ' a ' + pedido.fim + '.' : pedido.formato === 'pdf' ? 'Nenhum PDF de ' + pedido.inicio + ' a ' + pedido.fim + '.' : 'Nenhuma nota de ' + pedido.inicio + ' a ' + pedido.fim + '.'); return; }
       const datas = pedido.inicio.replaceAll('/', '-') + ' a ' + pedido.fim.replaceAll('/', '-');
       const nome = comZip[0].pedido!.zip!.nome.replace(/^SIEG \d{4}-\d{2}/, 'SIEG ' + datas);
       baixarBytes(r.bytes, nomeDoZip(nome, pedido.formato, soTomados ? 'tomados' : 'tudo'), 'application/zip');
       toast('Baixado: ' + r.arquivos + (r.arquivos === 1 ? ' arquivo' : ' arquivos') + ' de ' + pedido.inicio + ' a ' + pedido.fim + '.');
     } catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }
-    finally { setJuntando(false); }
+    finally { setJuntando(false); setFazendoPdfs(''); }
   }
 
   // tudo pronto e sem erro: baixa sozinho, uma vez por pedido (com erro, a pessoa decide)
@@ -92,21 +103,20 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     /** todas as notas ou só os tomados */
     doZip,
     trabalhando: pedindo || juntando || (linhas.length > 0 && !terminou),
+    fazendoPdfs,
     linhas,
     pct: linhas.length ? Math.round(linhas.reduce((s, l) => s + l.pct, 0) / linhas.length) : 0,
     terminou, comErro,
     datas: pedido ? pedido.inicio + ' a ' + pedido.fim : '',
-    /** os meses que saem do arquivo já baixado */
-    jaBaixados: jaBaixados.map(x => t.rotuloCompetencia(x.mes)),
     podeBaixarZip: terminou && comZip.length > 0,
     baixarZip,
-    async pedir(deNovo = false) {
+    async pedir() {
       if (pedindo || (linhas.length > 0 && !terminou)) return;
       setPedindo(true);
       const em = new Date().toISOString();
       const feitos: Pedido['meses'] = [];
       try {
-        for (const mes of meses) feitos.push({ mes, id: (!deNovo && jaBaixados.find(x => x.mes === mes)?.p?.id) || await repo.pedirXmls(codigo, mes, doZip.notas) });
+        for (const mes of meses) feitos.push({ mes, id: await repo.pedirXmls(codigo, mes, doZip.notas) });
         const novo = { inicio, fim, formato, notas: doZip.notas, em, meses: feitos };
         guardarPedido(codigo, novo);
         setPedido(novo);

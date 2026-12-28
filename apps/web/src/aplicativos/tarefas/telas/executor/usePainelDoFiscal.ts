@@ -36,7 +36,7 @@ export function usePainelDoFiscal(empresa: string, codigo: string, competencia: 
     if (!zipFaltam || baixouFaltam.current === zipFaltam.id) return;
     baixouFaltam.current = zipFaltam.id!;
     setPediuFaltam(null);
-    sieg.baixarZip(zipFaltam.zip!).then(b => baixarBytes(zipNoFormato(b, 'ambos').bytes, zipFaltam.zip!.nome, 'application/zip'))
+    sieg.baixarZip(zipFaltam.zip!).then(async b => baixarBytes((await zipNoFormato(b, 'ambos')).bytes, zipFaltam.zip!.nome, 'application/zip'))
       .catch(err => toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))));
   }, [zipFaltam, sieg, toast]);
   useEffect(() => {

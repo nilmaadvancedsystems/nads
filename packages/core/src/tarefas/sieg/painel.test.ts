@@ -38,8 +38,8 @@ describe('o painel do SIEG', () => {
     expect(p.abas.entradas.st).toBe(3);
     expect(p.abas.prestados.quantidade).toBe(1);
     expect(p.abas.tomados.valor).toBe(4000);
-    expect(p.abas.ctes.quantidade).toBe(1);
-    expect(p.abas.ctes.icms).toBe(60);
+    expect(p.abas.ctesEntrada.quantidade).toBe(1);
+    expect(p.abas.ctesEntrada.icms).toBe(60);
     expect(p.total).toBe(7);
   });
 
@@ -55,7 +55,7 @@ describe('o painel do SIEG', () => {
     expect(cfop[0]).toMatchObject({ notas: 2, itens: 2, valor: 1800, icms: 324.1 });
     expect(p.abas.saidas.porCst.map(g => g.codigo)).toEqual(['000', '060']);
     expect(p.abas.entradas.semItens).toBe(1);
-    expect(p.abas.ctes.porCfop[0]).toMatchObject({ codigo: '2353', valor: 500, icms: 60 });
+    expect(p.abas.ctesEntrada.porCfop[0]).toMatchObject({ codigo: '2353', valor: 500, icms: 60 });
   });
 
   it('soma as retenções por imposto e agrupa os serviços por NBS', () => {

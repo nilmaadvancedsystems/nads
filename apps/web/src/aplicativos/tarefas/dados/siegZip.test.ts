@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nomeDoZip, pastaDoArquivo, rotuloDoBotao, zipDoPeriodo, zipNoFormato, zipSoTomados } from './siegZip';
+import { comPdfs } from '../telas/fiscal/sieg/pdfsDoZip';
+import { comArquivos, nomeDoZip, notasSemPdf, pastaDoArquivo, rotuloDoBotao, zipDoPeriodo, zipNoFormato, zipSoTomados } from './siegZip';
 
 // um .zip "guardado" (sem compressão), como o robô monta (robo/sieg-xmls.js zipDe), para conferir o que sai
 function crc32(b: Uint8Array) {
@@ -46,22 +47,22 @@ const ORIGINAL = zip([
 ]);
 
 describe('o .zip do Baixar do SIEG no formato escolhido', () => {
-  it('XML: sem os PDFs', () => {
-    const r = zipNoFormato(ORIGINAL, 'xml');
+  it('XML: sem os PDFs', async () => {
+    const r = await zipNoFormato(ORIGINAL, 'xml');
     expect(r.arquivos).toBe(2);
     expect(abrir(r.bytes)).toEqual([['NF-e/XML/3126-nfe.xml', '<nfeProc/>', true], ['Outros/3126-evento-110111-1.xml', '<procEventoNFe/>', true]]);
   });
-  it('PDF: só os PDFs, na pasta do tipo (sem o "PDF/" no nome), com acento', () => {
-    const r = zipNoFormato(ORIGINAL, 'pdf');
+  it('PDF: só os PDFs, na pasta do tipo (sem o "PDF/" no nome), com acento', async () => {
+    const r = await zipNoFormato(ORIGINAL, 'pdf');
     expect(r.arquivos).toBe(2);
     expect(abrir(r.bytes)).toEqual([['Outros/3126 - FORNECEDOR ÁGUA.pdf', '%PDF-1.4 a', true], ['NFS-e/DANFSe/nfse-1-9.pdf', '%PDF-1.4 b', true]]);
   });
-  it('o .zip refeito é lido de novo pelo índice (outro filtro em cima dele)', () => {
-    const so = zipNoFormato(zipNoFormato(ORIGINAL, 'xml').bytes, 'ambos');
+  it('o .zip refeito é lido de novo pelo índice (outro filtro em cima dele)', async () => {
+    const so = await zipNoFormato((await zipNoFormato(ORIGINAL, 'xml')).bytes, 'ambos');
     expect(so.arquivos).toBe(2);
   });
-  it('XML e PDF: tudo, com o conteúdo inteiro', () => {
-    const r = zipNoFormato(ORIGINAL, 'ambos');
+  it('XML e PDF: tudo, com o conteúdo inteiro', async () => {
+    const r = await zipNoFormato(ORIGINAL, 'ambos');
     expect(r.arquivos).toBe(4);
     expect(abrir(r.bytes).every(x => x[2])).toBe(true);
   });
@@ -74,21 +75,21 @@ describe('o .zip do Baixar do SIEG no formato escolhido', () => {
       'xml-0a1b2c3d4e.xml', 'PDF/LEIA - faltam 3 PDFs.txt'].map(n => pastaDoArquivo(n))).toEqual(['NF-e/XML/', 'NFC-e/XML/', 'CT-e/XML/', 'NF-e/Eventos/', 'CT-e/Eventos/',
       'NFS-e/Eventos/', 'NFS-e/XML/', 'NF-e/DANFE/', 'NFC-e/DANFE/', 'NFS-e/DANFSe/', 'Outros/', '']);
   });
-  it('com o documento da empresa, o serviço prestado sai separado do tomado (28/12/2026)', () => {
+  it('com o documento da empresa, o serviço prestado sai separado do tomado (28/12/2026)', async () => {
     const EU = '11222333000181', OUTRO = '12345678000195';
     const n50 = (doc: string) => '3143302' + '2' + '2' + doc + '0'.repeat(27);
     expect(['nfse-' + EU + '-7.xml', 'PDF/nfse-' + EU + '-7.pdf', 'nfse-' + OUTRO + '-8.xml', 'PDF/nfse-' + OUTRO + '-8.pdf', n50(EU) + '-evento-e101101-1.xml', n50(OUTRO) + '-evento-e101101-1.xml', 'nfse-9.xml'].map(n => pastaDoArquivo(n, EU)))
       .toEqual(['Serviços prestados/XML/', 'Serviços prestados/DANFSe/', 'Serviços tomados/XML/', 'Serviços tomados/DANFSe/', 'Serviços prestados/Eventos/', 'Serviços tomados/Eventos/', 'NFS-e/XML/']);
-    expect(abrir(zipNoFormato(zip([['nfse-' + EU + '-7.xml', '<x/>'], ['PDF/312612' + OUTRO + '57001' + '0'.repeat(19) + '.pdf', 'p']]), 'ambos', EU).bytes).map(x => x[0]))
+    expect(abrir((await zipNoFormato(zip([['nfse-' + EU + '-7.xml', '<x/>'], ['PDF/312612' + OUTRO + '57001' + '0'.repeat(19) + '.pdf', 'p']]), 'ambos', EU)).bytes).map(x => x[0]))
       .toEqual(['Serviços prestados/XML/nfse-' + EU + '-7.xml', 'CT-e/DACTE/312612' + OUTRO + '57001' + '0'.repeat(19) + '.pdf']);
   });
-  it('sem PDF no .zip (pedido antigo): nenhum arquivo', () => {
-    expect(zipNoFormato(zip([['a-nfe.xml', '<x/>']]), 'pdf').arquivos).toBe(0);
+  it('sem PDF no .zip (pedido antigo): nenhum arquivo', async () => {
+    expect((await zipNoFormato(zip([['a-nfe.xml', '<x/>']]), 'pdf')).arquivos).toBe(0);
   });
-  it('o que não é .zip dá erro', () => {
-    expect(() => zipNoFormato(new TextEncoder().encode('<html>login</html>'), 'xml')).toThrow('não é um .zip');
+  it('o que não é .zip dá erro', async () => {
+    await expect(zipNoFormato(new TextEncoder().encode('<html>login</html>'), 'xml')).rejects.toThrow('não é um .zip');
   });
-  it('o nome e o botão', () => {
+  it('o nome e o botão', async () => {
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'pdf')).toBe('SIEG 2026-10 - FITO (PDFs).zip');
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'xml')).toBe('SIEG 2026-10 - FITO (XMLs).zip');
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'ambos')).toBe('SIEG 2026-10 - FITO.zip');
@@ -156,11 +157,40 @@ describe('o .zip só com os tomados', () => {
       'nfse-' + OUTRO + '-7.xml', 'PDF/nfse-' + OUTRO + '-7.pdf', 'nfse-' + OUTRO + '-9.xml', 'nfse-' + OUTRO + '-10.xml']);
   });
   it('o formato em cima dos tomados e o nome do arquivo', async () => {
-    expect(abrir(zipNoFormato(await zipSoTomados(mes, EU), 'pdf').bytes).map(x => x[0])).toEqual(['NFS-e/DANFSe/nfse-' + OUTRO + '-7.pdf']);
+    expect(abrir((await zipNoFormato(await zipSoTomados(mes, EU), 'pdf')).bytes).map(x => x[0])).toEqual(['NFS-e/DANFSe/nfse-' + OUTRO + '-7.pdf']);
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'xml', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados (XMLs).zip');
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'ambos', 'tomados')).toBe('SIEG 2026-10 - FITO - Tomados.zip');
   });
   it('o mês sem nada tomado dá um .zip vazio, sem erro', async () => {
-    expect(zipNoFormato(await zipSoTomados(zip([[n1 + '-nfe.xml', '<infNFe Id="NFe' + n1 + '"/>']]), EU), 'ambos').arquivos).toBe(0);
+    expect((await zipNoFormato(await zipSoTomados(zip([[n1 + '-nfe.xml', '<infNFe Id="NFe' + n1 + '"/>']]), EU), 'ambos')).arquivos).toBe(0);
+  });
+});
+
+describe('entrada e saída no .zip, e os PDFs feitos na tela (28/12/2026)', () => {
+  const EU = '11222333000181', OUTRO = '12345678000195', TRANSP = '11444777000161';
+  const ch = (doc: string, modelo: string, n: string) => '312612' + doc + modelo + '001' + n.padStart(9, '0') + '1' + '12345678' + '0';
+  const cte = (k: string, rem: string, dest: string) => `<CTe><infCte Id="CTe${k}"><emit><CNPJ>${TRANSP}</CNPJ></emit><rem><CNPJ>${rem}</CNPJ></rem><dest><CNPJ>${dest}</CNPJ></dest></infCte></CTe>`;
+  const nfe = (k: string, emit: string, tpNF: string) => `<NFe><infNFe Id="NFe${k}"><ide><tpNF>${tpNF}</tpNF></ide><emit><CNPJ>${emit}</CNPJ></emit></infNFe></NFe>`;
+  const venda = ch(TRANSP, '57', '1'), compra = ch(TRANSP, '57', '2'), saida = ch(EU, '55', '3'), entrada = ch(OUTRO, '55', '4'), propria = ch(EU, '55', '5');
+  const mes = zip([
+    [venda + '-cte.xml', cte(venda, EU, OUTRO)], [compra + '-cte.xml', cte(compra, OUTRO, EU)], [venda + '-evento-110111-1.xml', '<evento/>'], ['PDF/' + venda + '.pdf', 'p'],
+    [saida + '-nfe.xml', nfe(saida, EU, '1')], [entrada + '-nfe.xml', nfe(entrada, OUTRO, '1')], [propria + '-nfe.xml', nfe(propria, EU, '0')],
+  ]);
+  it('o CT-e da venda, o da compra e as NF-e de cada lado em pastas separadas', async () => {
+    expect(abrir((await zipNoFormato(mes, 'ambos', EU)).bytes).map(x => x[0])).toEqual([
+      'CT-e de saída/XML/' + venda + '-cte.xml', 'CT-e de entrada/XML/' + compra + '-cte.xml', 'CT-e de saída/Eventos/' + venda + '-evento-110111-1.xml', 'CT-e de saída/DACTE/' + venda + '.pdf',
+      'NF-e de saída/XML/' + saida + '-nfe.xml', 'NF-e de entrada/XML/' + entrada + '-nfe.xml', 'NF-e de entrada/XML/' + propria + '-nfe.xml']);
+  });
+  it('acha as notas sem PDF e junta os que a tela fez', async () => {
+    expect((await notasSemPdf(mes)).map(n => n.nome)).toEqual([compra + '-cte.xml', saida + '-nfe.xml', entrada + '-nfe.xml', propria + '-nfe.xml']);
+    const r = abrir(comArquivos(mes, [{ nome: 'PDF/' + compra + '.pdf', dados: new TextEncoder().encode('novo') }]));
+    expect(r.length).toBe(8);
+    expect(r.at(-1)).toEqual(['PDF/' + compra + '.pdf', 'novo', true]);
+  });
+  it('completa o .zip com o DACTE de verdade, só das notas aceitas', async () => {
+    const r = await comPdfs(mes, () => {}, xml => xml.includes(compra));
+    expect(r.falhas).toBe(0);
+    expect(abrir(r.bytes).at(-1)!.slice(0, 1)).toEqual(['PDF/' + compra + '.pdf']);
+    expect(abrir(r.bytes).at(-1)![1]).toMatch(/^%PDF-/);
   });
 });
