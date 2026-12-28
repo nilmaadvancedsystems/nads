@@ -3,7 +3,7 @@
 // 12/11/2026 ("melhorar o visual e as funcionalidades"): o arquivo entra arrastando; as páginas em miniatura à
 // esquerda e as opções com o botão à direita; o Juntar arrasta para mudar a ordem; e as novas (Comprimir, Numerar,
 // Imagem → PDF, o OCR).
-import { BlocosDeEscolha, BotaoAcao, BotaoIcone, CampoArquivo, Icone, IconeDeArquivo, Segmentado, SoltarArquivos, Vazio, formatoPeloNome } from '@nads/ui';
+import { BlocosDeEscolha, BotaoAcao, BotaoIcone, CampoArquivo, Icone, IconeDeArquivo, Interruptor, Segmentado, SoltarArquivos, Vazio, formatoPeloNome } from '@nads/ui';
 import { ferramentas } from '@nads/core';
 import type { ReactNode } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
@@ -377,7 +377,7 @@ function ListaArrastavel({ lista }: { lista: Lista }) {
           <span className="lista-arrastavel-mini">{item.miniatura ? <img src={item.miniatura} alt="" /> : <IconeDeArquivo formato="PDF" tamanho={24} />}</span>
           <span className="lista-arrastavel-nome">
             <b title={item.arquivo.name}>{item.arquivo.name}</b>
-            <span className="hint">{item.tipo === 'imagem' ? 'imagem' : item.paginas === null ? 'contando as páginas…' : plural(item.paginas, 'página', 'páginas')} · {ferramentas.arquivos.tamanhoLegivel(item.arquivo.size)}</span>
+            <span className="hint">{item.relatorio ? ferramentas.relatorios.ROTULO_DO_RELATORIO[item.relatorio] + ' · ' : ''}{item.tipo === 'imagem' ? 'imagem' : item.paginas === null ? 'contando as páginas…' : plural(item.paginas, 'página', 'páginas')} · {ferramentas.arquivos.tamanhoLegivel(item.arquivo.size)}</span>
           </span>
           <span className="lista-arrastavel-botoes">
             <BotaoIcone icone="arrowUp" titulo="Subir" pequeno disabled={i === 0} onClick={() => lista.mover(i, i - 1)} />
@@ -442,6 +442,7 @@ function Juntar({ vm }: { vm: Vm }) {
           <li><span>Tamanho somado</span><span>{l.itens.length ? ferramentas.arquivos.tamanhoLegivel(l.tamanho) : '—'}</span></li>
         </ul>
         {temImagem && <OpcaoDaPaginaDaImagem vm={vm} />}
+        {l.itens.some(i => i.relatorio) && <span className="toggle-row">Pôr CRC/MG na assinatura<Interruptor ligado={vm.crcComMg} onMudar={() => vm.setCrcComMg(!vm.crcComMg)} rotulo="Pôr CRC/MG na assinatura" /></span>}
         <div className="ferramentas-acoes">
           <BotaoAcao className="btn btn-primary" carregando={vm.ocupado} disabled={l.itens.length < 2} onClick={vm.juntarEBaixar}><Icone nome="download" />Juntar e baixar</BotaoAcao>
           {l.itens.length === 1 && <p className="hint">Escolha mais um arquivo para juntar.</p>}
