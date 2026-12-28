@@ -11,8 +11,11 @@ import '../estantes.css';
 
 /** cada prateleira é a junção de três, lado a lado */
 const PARTES = [0, 1, 2];
-/** o cadastro diz a fileira, e não a parte: as caixas enchem da esquerda para a direita, pelo menos estas em cada uma */
-const POR_PARTE = 7;
+/** quantas caixas cabem em cada parte (o dono, 28/12/2026). O cadastro diz a fileira, e não a parte: elas enchem da esquerda para
+    a direita */
+const POR_PARTE = 6;
+/** as caixas de uma parte; a última fica também com as que passam das 18, para nenhuma sumir */
+const daParte = (marcas: readonly af.MarcaDaCaixa[], k: number) => marcas.slice(k * POR_PARTE, k === PARTES.length - 1 ? undefined : (k + 1) * POR_PARTE);
 
 /** `quais`: só estas prateleiras (a da fileira aberta, em cima da lista); sem ele, todas (no celular, a escolhida), uma embaixo
     da outra. Na busca, só as que têm caixa acesa: assim ela aparece sem rolar. */
@@ -39,7 +42,8 @@ function Estante({ vm, coluna, sozinha }: { vm: ArquivoNovo; coluna: number; soz
   const tabela = useRef<HTMLTableElement>(null);
   useFocoNaAberta(tabela, sozinha);
   const { prateleira, anoDaPlaca } = mapa.resumoDasPrateleiras[coluna];
-  const porParte = Math.max(POR_PARTE, ...mapa.linhas.map(l => Math.ceil(l[coluna].marcas.length / PARTES.length)));
+  // a parte mais cheia, para a largura mínima
+  const porParte = Math.max(POR_PARTE, ...mapa.linhas.map(l => daParte(l[coluna].marcas, PARTES.length - 1).length));
   return (
     <div className="afn-estante">
       <table ref={tabela} data-por-tabela={1} style={{ '--por-parte': porParte } as CSSProperties} className={'afn-estantes' + (vm.acesas ? ' buscando' : '')} onKeyDown={sozinha ? andarComAsSetas : undefined}>
@@ -55,7 +59,7 @@ function Estante({ vm, coluna, sozinha }: { vm: ArquivoNovo; coluna: number; soz
           {mapa.linhas.map((celulas, i) => (
             <tr key={mapa.fileiras[i]}>
               <th scope="row" className={'afn-num' + (ehAAberta(vm, celulas[coluna]) ? ' aberta' : '')}>{mapa.fileiras[i]}</th>
-              <td><Tabua vm={vm} c={celulas[coluna]} celula={i + '-' + coluna} porParte={porParte} /></td>
+              <td><Tabua vm={vm} c={celulas[coluna]} celula={i + '-' + coluna} /></td>
             </tr>
           ))}
         </tbody>
@@ -75,9 +79,9 @@ function emDuasLinhas(texto: string) {
   return texto.replace(/ /g, (_, i: number) => (i === quebra ? ' ' : '\u00a0'));
 }
 
-function Tabua({ vm, c, celula, porParte }: { vm: ArquivoNovo; c: af.CelulaDoMapa; celula: string; porParte: number }) {
+function Tabua({ vm, c, celula }: { vm: ArquivoNovo; c: af.CelulaDoMapa; celula: string }) {
   // o aviso fica junto da última caixa
-  const ultima = Math.max(0, Math.ceil(c.marcas.length / porParte) - 1);
+  const ultima = Math.min(PARTES.length, Math.max(1, Math.ceil(c.marcas.length / POR_PARTE))) - 1;
   const achada = !!vm.acesas?.locais.has(c.local);
   const abrir = (e: MouseEvent<HTMLButtonElement>) => {
     const caixa = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-caixa]')?.dataset.caixa : undefined;
@@ -91,8 +95,8 @@ function Tabua({ vm, c, celula, porParte }: { vm: ArquivoNovo; c: af.CelulaDoMap
       aria-label={c.nome + (achada ? ', está aqui' : '')} aria-current={ehAAberta(vm, c) || undefined} title={c.titulo || undefined} onClick={abrir}>
       {PARTES.map(k => (
         <span key={k} className="afn-parte">
-          <span className="afn-caixas">
-            {c.marcas.slice(k * porParte, (k + 1) * porParte).map(m => <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id), m.id === vm.caixaApontada)} data-caixa={m.id} title={m.nome}>{m.codigo}</span>)}
+          <span className="afn-caixas" style={{ '--quantas': Math.min(POR_PARTE, daParte(c.marcas, k).length) } as CSSProperties}>
+            {daParte(c.marcas, k).map(m => <span key={m.id} className={classeDaCaixa(m, !!vm.acesas?.ids.has(m.id), m.id === vm.caixaApontada)} data-caixa={m.id} title={m.nome}>{m.codigo}</span>)}
           </span>
           {k === ultima && (c.outrosAnos || c.retiradoCurto) && (
             <span className="afn-excecao">

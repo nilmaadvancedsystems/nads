@@ -73,14 +73,14 @@ it('as três formas da caixa, o código comprido e o nome na dica', () => {
 
 it('a prateleira são três juntas: as caixas na ordem em que estão, numa linha só', () => {
   sala();
-  expect(partes(tabua(1, 1))).toEqual(['14 27 33 41 901 902 903', '9101', '']);
+  expect(partes(tabua(1, 1))).toEqual(['14 27 33 41 901 902', '903 9101', '']);
   expect(partes(tabua(2, 1))).toEqual(['33', '', '']);
   for (const el of document.querySelectorAll('.afn-caixas > *')) expect(el.matches('.afn-caixa')).toBe(true);
   expect(regra('.afn-caixas')).toContain('display:flex');
   expect(regra('.afn-caixas')).not.toContain('wrap');
 });
 
-it.each([[19, [7, 7, 5]], [21, [7, 7, 7]], [40, [14, 14, 12]]])('com %i caixas na fileira, todas aparecem', (quantas, emCada) => {
+it.each([[18, [6, 6, 6]], [19, [6, 6, 7]], [40, [6, 6, 28]]])('com %i caixas na fileira, todas aparecem: 6 por parte, e o que passa fica na última', (quantas, emCada) => {
   prepararTeste({ caixas: [...muitas(quantas), caixa(14, 2024, 'Prateleira 1 · Fileira 2')] });
   sala();
   expect(partes(tabua(1, 1)).map(p => p.split(' ').length)).toEqual(emCada);

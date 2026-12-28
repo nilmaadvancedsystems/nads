@@ -42,16 +42,17 @@
 /* no tema claro, sobre o fundo da fileira aberta, o --warn fica claro demais para ler; no escuro o retirado continua âmbar */
 .afn-tabua[aria-current] .afn-retirado{color:light-dark(var(--ink),var(--warn));}
 
-/* as caixas: têm a largura folgada onde sobra lugar e cedem até a de --caixa */
-.afn-caixas{display:flex;gap:2px;min-width:0;}
-.afn-caixas > *{display:flex;align-items:center;justify-content:center;flex:0 1 auto;width:36px;min-width:var(--caixa);height:26px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* as caixas: seis enchem a parte de ponta a ponta, como na sala; cada uma tem 1/6 dela (na que passa das seis, elas apertam) */
+.afn-caixas{display:flex;gap:2px;flex:none;width:calc((100% + 2px) / 6 * var(--quantas) - 2px);}
+.afn-caixas:empty{display:none;}
+.afn-caixas > *{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:var(--caixa);height:26px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .afn-caixa{border:0 solid var(--warn);border-radius:2px 2px 0 0;padding-bottom:2px;background:color-mix(in srgb,var(--border-strong) 36%,var(--border));font-size:var(--fs-13);font-weight:600;color:var(--ink);}
 /* fora do lugar, a caixa perde o cheio: contorno grosso, falta um envelope; tracejado, saiu inteira */
 .afn-caixa.falta-envelope{border-width:2px;padding-bottom:0;font-size:var(--fs-12);background:var(--bg);color:var(--warn);}
 .afn-caixa.retirada{border:1px dashed var(--warn);background:none;color:var(--warn);}
 .afn-tabua[aria-current] .afn-caixa.retirada{color:light-dark(var(--ink),var(--warn));}
-/* o código de quatro dígitos: as outras da linha cedem o que falta */
-.afn-caixa.comprido{flex:none;padding-bottom:0;font-size:var(--fs-11);}
+/* o código de quatro dígitos */
+.afn-caixa.comprido{padding-bottom:0;font-size:var(--fs-11);}
 
 /* a busca: a achada fica cheia; as outras ficam só no contorno, cada uma com o seu, e continuam legíveis */
 .afn-estantes.buscando .afn-retirado{color:var(--ink-muted);}
