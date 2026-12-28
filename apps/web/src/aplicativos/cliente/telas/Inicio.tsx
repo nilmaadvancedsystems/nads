@@ -21,7 +21,7 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
       <div className="cli-ini-cabeca"><div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">Início</h1><AjudaDaTela /></div></div>
       <Pilulas itens={[{ id: 'enviar', rotulo: 'Enviar documento', icone: 'upload', onClick: enviar, classe: 'cli-ini-enviar' }, ...acoes]} /></div>
 
-      <div className="cli-ini"><div className={'cli-ini-grade' + (limite ? '' : ' sem-limite') + (equipe ? '' : ' sem-equipe')}>
+      <div className="cli-ini"><div className={'cli-ini-grade' + (limite || !vendas && impostos ? '' : ' sem-limite') + (equipe ? '' : ' sem-equipe')}>
         {vendas && (
           <Quadro titulo={vendas.titulo} onAbrir={() => abrir('faturamento')} className={'cli-ini-vendas' + (impostos ? '' : ' inteiro')}>
             <Valor v={vendas.valor} grande />
@@ -34,11 +34,11 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
         )}
 
         {impostos && (
-          <Quadro titulo={impostos.titulo} onAbrir={() => abrir('faturamento')} className={vendas ? '' : 'inteiro'}>
+          <Quadro titulo={impostos.titulo} onAbrir={() => abrir('faturamento')}>
             <Valor v={impostos.valor} />
-            <ListaDoQuadro className="cli-ini-impostos">
+            {impostos.itens.length === 1 ? <p className="cli-q-sub"><SiglaDaGuia tipo={impostos.itens[0].tipo} tamanho={24} />{impostos.itens[0].nome}</p> : <ListaDoQuadro className="cli-ini-impostos">
               {impostos.itens.map(x => <LinhaDoQuadro key={x.nome} marca={x.tipo === 'outra' ? <Icone nome="recibo" width={18} height={18} /> : <SiglaDaGuia tipo={x.tipo} tamanho={28} />} nome={x.nome} valor={<Reais v={x.valor} />} />)}
-            </ListaDoQuadro>
+            </ListaDoQuadro>}
           </Quadro>
         )}
 

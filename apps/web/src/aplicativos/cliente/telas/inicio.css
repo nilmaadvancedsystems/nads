@@ -2,6 +2,7 @@
 /* a grade pela largura do conteúdo (o menu do lado muda essa largura): três colunas, duas ou uma. Os quadros com pouca coisa ficam
    estreitos ("quadrado mto grande, informacao pequena") */
 .cli-app .cli-ini{container-type:inline-size;}
+.cli-app .cli-ini-cabeca .cli-titulo{margin-bottom:14px;}
 .cli-app .cli-ini-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 .cli-app .cli-ini-grade .inteiro{grid-column:1 / -1;}
 @container (min-width:500px){
