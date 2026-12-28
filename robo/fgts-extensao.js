@@ -242,8 +242,10 @@ const pedeLogin = t => /acesso\.gov\.br/.test(t.url) || /Entrar com gov\.?br/i.t
 // o gov.br avisa que o hCaptcha invisível (que roda ao clicar no certificado) não validou: o botão volta e dá para clicar de novo
 const erroHcaptcha = t => /hCaptcha/i.test((t.avisos || []).join(' ')) || /N[ãa]o foi poss[íi]vel validar o hCaptcha/i.test(t.texto || '');
 
+const { cnpjsComLetrasNoTexto } = require('./gerado/documento');
+const semCnpjComLetras = t => cnpjsComLetrasNoTexto(t).reduceRight((r, c) => r.slice(0, c.inicio) + '…' + r.slice(c.fim), t);
 /** Tira CPF, CNPJ e números longos de um texto que vai para o log e para o pedido. */
-const semDocumentos = s => String(s || '').replace(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{8,}/g, '…');
+const semDocumentos = s => semCnpjComLetras(String(s || '')).replace(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{8,}/g, '…');
 
 /**
  * O que a página mostrava, em uma linha sem dados sensíveis (08/11/2026: "o login não foi" não dizia nada). Ex.:
@@ -341,7 +343,7 @@ async function rodarPelaExtensao(itens, roteiros, aoPasso, aoResultado, log, ehE
     if (it.fim) continue;
     const doc = it.portal || it.cnpj;
     const [ano, mes] = it.competencia.split('-');
-    const mascara = doc.length === 11 ? doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    const mascara = doc.length === 11 ? doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : doc.replace(/^([A-Z\d]{2})([A-Z\d]{3})([A-Z\d]{3})([A-Z\d]{4})(\d{2})$/, '$1.$2.$3/$4-$5');
     let res = null;
     for (let tentativa = 0; tentativa < 2 && !res; tentativa++) {
       if (it.fim) break;

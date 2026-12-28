@@ -10,6 +10,7 @@
 // Os DADOS não são copiados: a lista de empresas (regime) e a planilha do DP (obrigações) são lidas dos arquivos do core
 // (lerListaDoCore, lerDpDoCore). O robô roda dentro do repositório (robo/ ao lado de packages/).
 const crypto = require('crypto');
+const { limparDocumento } = require('./gerado/documento');
 
 const dois = n => String(n).padStart(2, '0');
 const texto = v => (typeof v === 'string' ? v : '');
@@ -453,7 +454,7 @@ function resumoDoCliente(empresas, escritorio, atualizadoEm) {
   const contato = {};
   for (const k of ['telefone', 'email', 'whatsapp']) if (texto(escritorio && escritorio[k]).trim()) contato[k] = escritorio[k].trim();
   return {
-    empresas: empresas.map(e => ({ codigo: Number(e.codigo), nome: String(e.nome || ''), cnpj: String(e.cnpj || '').replace(/\D/g, '') })),
+    empresas: empresas.map(e => ({ codigo: Number(e.codigo), nome: String(e.nome || ''), cnpj: limparDocumento(e.cnpj) })),
     escritorio: contato,
     atualizadoEm,
   };

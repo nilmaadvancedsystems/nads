@@ -91,3 +91,9 @@ describe('o relatório do dia', () => {
     expect(relatorioDoDia(lista?.notas ?? [], 20).notas).toEqual([]);
   });
 });
+
+it('a chave e o comprador de CNPJ com letras', () => {
+  const CHAVE_COM_LETRAS = '31261212ABC34501DE35550010000001231123456782';
+  const m = mes([nota({ chave: CHAVE_COM_LETRAS, valor: 10, destinatario: { doc: '12ABC34501DE35', nome: '' } })]);
+  expect(listaDeNotasDoMes(m)?.notas[0]).toMatchObject({ chave: CHAVE_COM_LETRAS, cliente: 'Cliente sem nome' });
+});

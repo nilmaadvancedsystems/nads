@@ -3,7 +3,7 @@
 // recusaria e as conferências com o SIEG (as notas do "Baixar XMLs") e com o Alterdata (as Entradas e Saídas importadas
 // na Conferência, ou os relatórios de Entradas e Saídas que a pessoa sobe aqui mesmo; 29/10/2026). Na rotina, a empresa e o mês vêm da etapa; na página, do próprio arquivo (o CNPJ e o período do
 // registro 10). O arquivo não é guardado: fica só na tela.
-import { conferencia, tarefas as t } from '@nads/core';
+import { conferencia, tarefas as t, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useMemo, useState } from 'react';
 import { useNotasDaConferencia } from '../../../etapas/conferencia/importadosNaEtapa';
@@ -35,7 +35,7 @@ export function useLeitorSintegra(daEtapa?: { codigo: string; competencia: strin
   const clientes = gmail.clientes().lista;
   const codigoDoArquivo = useMemo(() => {
     if (!cab) return '';
-    const c = clientes.find(x => (x.documento || '').replace(/\D/g, '') === cab.cnpj);
+    const c = clientes.find(x => formatos.limparDocumento(x.documento) === cab.cnpj);
     return c ? String(c.codigo) : '';
   }, [cab, clientes]);
   const codigo = daEtapa?.codigo || codigoDoArquivo;

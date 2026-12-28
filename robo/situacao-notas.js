@@ -14,6 +14,7 @@
 // ~300 ms; parar no 656 (consumo indevido: a SEFAZ bloqueia por uma hora quem consulta demais). Um pedido por vez.
 const https = require('https');
 const { ouvir } = require('./ouvinte');
+const { ehChave } = require('./gerado/documento');
 // o painel do robô (21/10/2026): a consulta que está rodando, as prontas e os erros
 const painel = require('./painel');
 const { lerCertificadoComChave } = require('./nfse');
@@ -141,7 +142,7 @@ function iniciarSituacaoDasNotas(db, log) {
     const codigo = String(p.codigo || '').replace(/\D/g, '');
     if (!codigo || !/^\d{4}-\d{2}$/.test(String(p.competencia || ''))) { await doc.ref.update({ status: 'erro', erro: 'pedido sem empresa ou competência', fimEm: agora() }); return; }
     const notasDoc = await db.collection('siegNotas').doc(codigo + '_' + p.competencia).get();
-    const emitidas = ((notasDoc.data() || {}).emitidas || []).filter(n => /^\d{44}$/.test(String(n.chave || '')) && tipoDaChave(n.chave));
+    const emitidas = ((notasDoc.data() || {}).emitidas || []).filter(n => ehChave(String(n.chave || '')) && tipoDaChave(n.chave));
     if (!emitidas.length) {
       await doc.ref.update({ status: 'erro', erro: 'não há NF-e, NFC-e ou CT-e do mês no nads: baixe os XMLs do SIEG (ou solte os XMLs de saída) e peça de novo', fimEm: agora() });
       return;

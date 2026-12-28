@@ -1,7 +1,7 @@
 // 28/12/2026: o nome que só começa igual levava a nota para a conta de outro CNPJ. Nomes e documentos inventados.
 import { describe, expect, it } from 'vitest';
 import { lancamentosFaltando } from './lancamentosFaltando';
-import type { LinhaRazao, NotaAlvo, ResultadoVerificacao } from './verificarConta';
+import { numerosDoHistorico, partesDoHistorico, type LinhaRazao, type NotaAlvo, type ResultadoVerificacao } from './verificarConta';
 
 const linha = (txt: string, contra: string): LinhaRazao => ({ txt, contra, data: '05/07/2026', valor: 100, sinal: -1 });
 const DE_OUTRO = 'CASA NOVA 00012 Pela compra conf. Nota Fiscal nº - 15-11222333000144-CASA NOVA';
@@ -26,5 +26,18 @@ describe('a conta do participante com nome parecido', () => {
   });
   it('o documento zerado no histórico é "sem documento"', () => {
     expect(rodar(nota('11222333000181'), [linha(DE_OUTRO.replace('11222333000144', '000000000000000'), '21101')]).lancamentos[0]?.credito).toBe('21101');
+  });
+});
+
+describe('CNPJ com letras (desde 31/07/2026)', () => {
+  const COM_LETRAS = 'CASA NOVA 00012 Pela compra conf. Nota Fiscal nº - 15-12.ABC.345/01DE-35-CASA NOVA';
+  it('o documento do histórico sai inteiro e os pedaços dele não são nota', () => {
+    expect(partesDoHistorico(COM_LETRAS)).toMatchObject({ nota: '15', doc: '12ABC34501DE35', nome: 'CASA NOVA' });
+    expect(numerosDoHistorico(COM_LETRAS, false)).toEqual(['15']);
+  });
+  it('o lançamento sai com o CNPJ da nota, sem trocar número dentro do modelo', () => {
+    const r = rodar(nota('12ABC34501DE35'), [linha(COM_LETRAS, '21101')]).lancamentos[0];
+    expect(r?.credito).toBe('21101');
+    expect(r?.historico).toContain('88-12ABC34501DE35-CASA NOVA MATERIAIS');
   });
 });

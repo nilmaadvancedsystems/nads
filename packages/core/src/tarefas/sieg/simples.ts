@@ -7,6 +7,7 @@
 //   - avisoDeLimite: o RBT12 perto do sublimite (R$ 3,6 mi), do teto (R$ 4,8 mi) ou do limite do MEI (R$ 81 mil).
 //   - reinfDasNotas: as retenções das NFS-e do mês, como entram na REINF (R-2010 INSS dos tomados, R-2020 INSS dos
 //     prestados, R-4020 IRRF e CSRF dos tomados).
+import { limparDocumento } from '../../formatos/documento';
 import type { NotaDoSieg, NotasSieg } from './index';
 
 // o meio centavo sobe, como o ARRED da planilha (o número limpo a 15 dígitos antes, como em calculadora.ts)
@@ -210,8 +211,8 @@ export function reinfDasNotas(x: NotasSieg | null): LinhaDaReinf[] {
   if (!x) return [];
   const por = new Map<string, LinhaDaReinf>();
   const somar = (evento: LinhaDaReinf['evento'], p: { doc: string; nome: string }, n: NotaDoSieg, campos: Partial<Record<'inss' | 'irrf' | 'pis' | 'cofins' | 'csll', number>>) => {
-    const k = evento + '|' + so(p.doc);
-    const l = por.get(k) || { evento, doc: so(p.doc), nome: p.nome, notas: 0, base: 0, inss: 0, irrf: 0, pis: 0, cofins: 0, csll: 0 };
+    const k = evento + '|' + limparDocumento(p.doc);
+    const l = por.get(k) || { evento, doc: limparDocumento(p.doc), nome: p.nome, notas: 0, base: 0, inss: 0, irrf: 0, pis: 0, cofins: 0, csll: 0 };
     l.notas++; l.base = centavos(l.base + (Number(n.valor) || 0));
     for (const [c, v] of Object.entries(campos)) l[c as 'inss'] = centavos(l[c as 'inss'] + (v || 0));
     por.set(k, l);

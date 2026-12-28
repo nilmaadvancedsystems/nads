@@ -33,6 +33,7 @@ import { Inicio } from './Inicio';
 import { useJanelaDeEnvio, useJanelaDeEnvioDoTipo, useJanelaDaPendencia } from './JanelaDeEnvio';
 import { useAreaCliente } from './useAreaCliente';
 import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
+import { formatos } from '@nads/core';
 import '../cliente.css';
 
 // a Área inteira com os ícones dela (15/11/2026: "podia melhorar os icones"), até o que abre por cima (janelas, menus)
@@ -188,7 +189,7 @@ function Area() {
                                 <span className="cli-troca-marca">{p.logo ? <LogoDaEmpresa src={p.logo} alt="" /> : p.iniciais}</span>
                                 <span className="cli-troca-txt">
                                   <b className="cli-troca-um" title={p.nome}>{p.nome}</b>
-                                  {p.documento && <small>{(p.documento.replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + p.documento}</small>}
+                                  {p.documento && <small>{(formatos.limparDocumento(p.documento).length === 11 ? 'CPF ' : 'CNPJ ') + p.documento}</small>}
                                 </span>
                                 {p.quando && <span className="cli-troca-quando">{p.quando}</span>}
                               </button>

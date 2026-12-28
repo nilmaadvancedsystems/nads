@@ -1,7 +1,7 @@
 // A seção Documentos da Área do Cliente refeita (26/11/2026: "quero que esse modulo seja completamente refeito… o mais
 // bonito e de facil entendimento possivel"): o que os clientes mandaram (Recebidos) e o que a equipe mandou ao cliente pela
 // tela (Enviados). Funções puras, testadas em documentosDaArea.test.ts.
-import { areaCliente as ac, type entregas as e } from '@nads/core';
+import { areaCliente as ac, type entregas as e, formatos } from '@nads/core';
 import type { RecebidoDoCliente } from './areaCliente';
 
 export type FiltroDosRecebidos = 'novos' | 'todos' | ac.TipoDeEnvio | 'aprovados' | 'recusados';
@@ -91,10 +91,11 @@ export function areaPeloNome(nome: string): ac.AreaDoEscritorio | null {
   return AREAS_PELO_NOME.find(([, re]) => re.test(n))?.[0] ?? null;
 }
 
-/** Os CNPJs (só números) que aparecem no texto. */
+/** Os CNPJs (sem pontuação) que aparecem no texto, na ordem; os com letras entram junto. */
 export function cnpjsDoTexto(texto: string): string[] {
-  const achados = texto.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g) ?? [];
-  return [...new Set(achados.map(c => c.replace(/\D/g, '')).filter(c => c.length === 14))];
+  const numericos = [...texto.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].map(m => ({ cnpj: m[0].replace(/\D/g, ''), inicio: m.index }));
+  const achados = [...numericos, ...formatos.cnpjsComLetrasNoTexto(texto)].sort((a, b) => a.inicio - b.inicio);
+  return [...new Set(achados.map(a => a.cnpj).filter(formatos.ehCnpj))];
 }
 
 /**
@@ -105,11 +106,11 @@ export function cnpjsDoTexto(texto: string): string[] {
 export function empresaDoArquivo<T extends { codigo: number; nome: string }>(
   empresas: readonly T[], nomeDoArquivo: string, cnpjs: readonly string[], cnpjDoCodigo: ReadonlyMap<number, string>,
 ): T | null {
-  const doc = (e: T) => (cnpjDoCodigo.get(e.codigo) || '').replace(/\D/g, '');
+  const doc = (e: T) => formatos.limparDocumento(cnpjDoCodigo.get(e.codigo));
   for (const c of cnpjs) {
     const exata = empresas.find(e => doc(e) === c);
     if (exata) return exata;
-    const basico = empresas.filter(e => doc(e).length === 14 && doc(e).slice(0, 8) === c.slice(0, 8));
+    const basico = empresas.filter(e => formatos.ehCnpj(doc(e)) && doc(e).slice(0, 8) === c.slice(0, 8));
     if (basico.length === 1) return basico[0];
   }
   const n = semAcento(nomeDoArquivo);

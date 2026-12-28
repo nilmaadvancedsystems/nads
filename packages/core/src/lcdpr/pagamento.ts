@@ -3,6 +3,7 @@
 // a pessoa bipa o código de barras (ou digita o número), o nads acha a nota puxada do SIEG e ela diz o dia e o banco. O
 // lançamento fica com a data do pagamento (a da nota fica guardada em `emissao`) e vai para o mês em que foi pago. Puro:
 // quem grava os dois meses de uma vez é o repositório (dados/lcdpr.firestore.ts).
+import { limparDocumento } from '../formatos';
 import { soDigitos } from './classificar';
 import { baseDoMes, chaveDoLancamento, contasDePagamento, marcaDaConta, proximoIdDoMes, type MesDoLcdpr } from './mes';
 import { dataBr, dataDaCelula, numeroDoDocumento } from './relatorios';
@@ -39,7 +40,7 @@ export function lancamentoDaChave(chave: string, lancs: readonly Lancamento[]): 
   const direto = lancs.find(l => l.chave === chave);
   if (direto) return direto;
   const p = partesDaChave(chave);
-  return lancs.find(l => !l.chave && l.origem === (p.cte ? 'CTe' : 'NF') && soDigitos(l.cnpj) === p.cnpj && l.documento === p.documento) || null;
+  return lancs.find(l => !l.chave && l.origem === (p.cte ? 'CTe' : 'NF') && limparDocumento(l.cnpj) === p.cnpj && l.documento === p.documento) || null;
 }
 
 /** Os lançamentos com este número de nota (sem a série e os zeros da frente). */
@@ -118,7 +119,7 @@ export interface PagamentoDaNota {
 }
 
 /** Dá para saber que é o mesmo documento? (o lançamento à mão sem número e sem CNPJ, não) */
-const temIdentidade = (l: Lancamento) => !!String(l.documento || '').trim() && !!soDigitos(l.cnpj);
+const temIdentidade = (l: Lancamento) => !!String(l.documento || '').trim() && !!limparDocumento(l.cnpj);
 
 /**
  * Marca o pagamento de um lançamento. No mesmo mês, só mudam a data e a conta. Em outro, ele sai de `origem` (que guarda

@@ -3,7 +3,7 @@
 // Cada nota: o que foi vendido (as linhas de venda com o número dela) menos o que foi recebido (os recebimentos que
 // citam o número). O mesmo recebimento lançado em duas contas no mesmo dia (Caixa e Banco) conta uma vez só e aparece
 // como duplicidade. As devoluções abatem o saldo, mas não dizem de qual nota são. Vale o que foi lançado até o fim do mês.
-import { reais } from '../../formatos';
+import { cnpjsComLetrasNoTexto, reais } from '../../formatos';
 import { naOrdemDasDatas, type LancamentoDoRazao, type RazaoDaConta } from '../../tarefas/regras/razao';
 import { mesmoNomeDeCliente } from '../creditor/regras/clientes';
 
@@ -45,6 +45,9 @@ export interface RazaoConferido {
 const centavos = (n: number) => Math.round(n * 100) / 100 || 0;
 const zero = (n: number) => Math.abs(n) < 0.005;
 
+/** O CNPJ com letras vira 14 zeros: aqui ele é só o separador entre a nota e o nome, e as expressões abaixo leem número. */
+const cnpjComoNumero = (h: string) => cnpjsComLetrasNoTexto(h).reverse().reduce((t, c) => t.slice(0, c.inicio) + '0'.repeat(14) + t.slice(c.fim), h);
+
 /**
  * O número da nota no histórico do Alterdata: "… - 9078-05455270000100-NOME" (venda e devolução). A nota de serviço vem
  * com os zeros na frente ("Nota Fiscal nº - 000000000000123-11222333000144-…"): fica "123" (Vitor, 15/10/2026: o razão do
@@ -53,7 +56,7 @@ const zero = (n: number) => Math.abs(n) < 0.005;
 function nfDoHistorico(h: string): string | null {
   // o CNPJ depois da nota vem só com os números ("…-11222333000144") ou com a barra e o traço ("…-11222333/0001-44");
   // o CPF, só com os números ou pontuado ("…-123.456.789-09")
-  const n = /-\s*(\d{1,15})-(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)/.exec(h)?.[1];
+  const n = /-\s*(\d{1,15})-(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)/.exec(cnpjComoNumero(h))?.[1];
   return n ? n.replace(/^0+(?=\d)/, '') : null;
 }
 
@@ -131,7 +134,7 @@ export function participanteDoHistorico(h: string): string | null {
     const n = (s || '').replace(/\s+/g, ' ').trim();
     return /[a-z]{3}/i.test(n) && !/^dup\b/i.test(n) ? n : null;
   };
-  const doc = /(?:^|[\s-])\d{1,15}-(?:\d{11,14}|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-\d{2})-\s*(.+)$/.exec(h)?.[1];
+  const doc = /(?:^|[\s-])\d{1,15}-(?:\d{11,14}|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-\d{2})-\s*(.+)$/.exec(cnpjComoNumero(h))?.[1];
   if (limpo(doc)) return limpo(doc);
   const rec = /receb\w*\s+de\s+clientes?\s+[\w/.]+\s*-\s*(.+)$/i.exec(h)?.[1];
   if (limpo(rec)) return limpo(rec);

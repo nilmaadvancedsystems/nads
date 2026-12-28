@@ -46,9 +46,10 @@ const PORTAL = 'https://fgtsdigital.sistema.gov.br/portal/servicos';
 // o atalho da Emissão de Guia Rápida (o endereço da tela, visto em 09/10/2026): pula os dois cliques do menu
 const GUIA_RAPIDA = 'https://fgtsdigital.sistema.gov.br/cobranca/#/gestao-guias/emissao-guia-rapida';
 
+const { limparDocumento, ehCnpj } = require('./gerado/documento');
 const cnpjComPontos = c => String(c).length === 11
   ? String(c).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-  : String(c).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  : String(c).replace(/^([A-Z\d]{2})([A-Z\d]{3})([A-Z\d]{3})([A-Z\d]{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 /**
  * O CNPJ da matriz (a raiz com 0001 e os dígitos). O portal só aceita o perfil de procurador na matriz ("Só é permitida a
  * troca de perfil para estabelecimento matriz…", 10/10/2026), e o FGTS da filial vai na guia da matriz (13/10/2026).
@@ -57,14 +58,14 @@ function matrizDe(cnpj) {
   const c = String(cnpj);
   if (c.length !== 14 || c.slice(8, 12) === '0001') return c;
   const base = c.slice(0, 8) + '0001';
-  const dv = b => { let soma = 0, peso = b.length - 7; for (const d of b) { soma += Number(d) * peso; peso = peso === 2 ? 9 : peso - 1; } const r = soma % 11; return r < 2 ? 0 : 11 - r; };
+  const dv = b => { let soma = 0, peso = b.length - 7; for (const d of b) { soma += (d.charCodeAt(0) - 48) * peso; peso = peso === 2 ? 9 : peso - 1; } const r = soma % 11; return r < 2 ? 0 : 11 - r; };
   const d1 = dv(base);
   return base + d1 + dv(base + d1);
 }
 const agora = () => new Date().toISOString();
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 // o empregador pessoa física (CPF/CAEPF, ex. produtor rural) também entra pelo procurador (13/10/2026)
-const cnpjValido = c => /^(\d{11}|\d{14})$/.test(String(c || ''));
+const cnpjValido = c => /^\d{11}$/.test(String(c || '')) || ehCnpj(String(c || ''));
 const competenciaValida = c => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''));
 const semProibidos = t => String(t || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -231,7 +232,7 @@ const nomeNoTexto = s => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/[^\
 function instrucoesDoLote(itens) {
   const lista = itens.map((p, i) => {
     const [ano, mes] = p.competencia.split('-');
-    return (i + 1) + '. ' + nomeNoTexto(p.empresa) + ' — ' + (String(p.cnpj).length === 11 ? 'CPF ' : 'CNPJ ') + String(p.cnpj).replace(/\D/g, '').slice(0, 14) + ' — competência ' + mes + '/' + ano + ' — ' + (p.modo === 'emitir' ? 'EMITIR' : 'ENSAIO (não emitir)');
+    return (i + 1) + '. ' + nomeNoTexto(p.empresa) + ' — ' + (String(p.cnpj).length === 11 ? 'CPF ' : 'CNPJ ') + limparDocumento(p.cnpj).slice(0, 14) + ' — competência ' + mes + '/' + ano + ' — ' + (p.modo === 'emitir' ? 'EMITIR' : 'ENSAIO (não emitir)');
   });
   return [
     'Você vai emitir guias mensais do FGTS no portal FGTS Digital, usando as ferramentas do Claude in Chrome, para estes clientes,',
@@ -252,7 +253,7 @@ function instrucoesDoLote(itens) {
     '  a) abra ' + PORTAL + ' na aba e rode o ROTEIRO PERFIL, trocando só a linha "const DADOS = {…}" pela do cliente (abaixo);',
     '     ele responde "OK: …" e a página troca sozinha (se a ferramenta reclamar que a página navegou, é o esperado). Espere 2 s.',
     '  b) abra ' + GUIA_RAPIDA + ' e rode o ROTEIRO GUIA, trocando só a linha "const DADOS = {…}" pela do cliente; ele responde um',
-    '     JSON, que é o resultado do cliente: escreva RESULTADO [<cnpj>]: <o JSON> (cnpj só em números).',
+    '     JSON, que é o resultado do cliente: escreva RESULTADO [<cnpj>]: <o JSON> (cnpj sem pontos, barra nem traço).',
     '  Se o ROTEIRO PERFIL responder "ERRO_PORTAL: <mensagem>", o portal recusou o perfil: o resultado dele é',
     '  RESULTADO [<cnpj>]: {"erro":"<a mensagem>"} e siga para o próximo (não tente o caminho manual).',
     '  Se um roteiro responder começando com "ERRO" ou com {"erro":"roteiro: …"}, faça aquele cliente pelo caminho manual abaixo',
@@ -288,7 +289,7 @@ function instrucoesDoLote(itens) {
     '   vencimento. Se é ENSAIO: NÃO clique em "Emitir guia".',
     '6. Escreva a linha do resultado dele e siga para o próximo cliente (um erro num cliente não para os outros).',
     '',
-    'Escreva, sempre numa linha só e com o CNPJ só em números entre colchetes:',
+    'Escreva, sempre numa linha só e com o CNPJ sem pontos, barra nem traço entre colchetes:',
     '  a cada etapa: PASSO [<cnpj>]: <o que fez>          (ex.: PASSO [27361015000131]: perfil do cliente definido)',
     '  no fim de cada cliente que EMITIR: RESULTADO [<cnpj>]: {"numero":"<número da guia>","valor":"<total, ex. 917,42>","vencimento":"<dd/mm/aaaa>"}',
     '  no fim de cada cliente ENSAIO: RESULTADO [<cnpj>]: {"ensaio":true,"valor":"<total>","vencimento":"<dd/mm/aaaa>"}',
@@ -841,9 +842,9 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
         lerTexto: t => {
           for (const linha of String(t).split('\n')) {
             const l = linha.trim();
-            const m = l.match(/^PASSO\s*(?:\[(\d{14}|\d{11})\])?\s*:\s*(.+)$/);
+            const m = l.match(/^PASSO\s*(?:\[([A-Z\d]{12}\d{2}|\d{11})\])?\s*:\s*(.+)$/);
             if (m && !vistos.has(l)) { vistos.add(l); aoPasso(m[1] || '', m[2]); }
-            const r = l.match(/^RESULTADO\s*(?:\[(\d{14}|\d{11})\])?\s*:\s*(\{.*\})\s*$/);
+            const r = l.match(/^RESULTADO\s*(?:\[([A-Z\d]{12}\d{2}|\d{11})\])?\s*:\s*(\{.*\})\s*$/);
             if (r && !vistos.has(l)) {
               vistos.add(l);
               try { const res = JSON.parse(r[2]); algum = res; aoResultado(r[1] || '', res); } catch (_) { /* resultado mal escrito */ }

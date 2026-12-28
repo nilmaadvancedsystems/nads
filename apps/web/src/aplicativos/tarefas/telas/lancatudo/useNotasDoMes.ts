@@ -8,6 +8,7 @@ import { useSieg } from '../../dados/repo';
 import { notasImportadas } from './notasDoXml';
 import { notasDeTeste, type NotaDeTeste, type ParcelaDeTeste } from './SecoesDoExtratudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { formatos } from '@nads/core';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type NotaDoSieg = tarefas.sieg.NotaDoSieg;
@@ -31,7 +32,7 @@ export function daNotaDoSieg(n: NotaDoSieg, emitida: boolean): NotaDeTeste {
   const servico = n.tipo === 'NFS-e';
   const venda = emitida !== !!n.entrada;
   return {
-    numero: n.numero, chave: n.chave, modelo: MODELO[n.tipo], empresa: outro.nome || '—', cnpj: (outro.doc || '').replace(/\D/g, ''),
+    numero: n.numero, chave: n.chave, modelo: MODELO[n.tipo], empresa: outro.nome || '—', cnpj: formatos.limparDocumento(outro.doc),
     tipo: servico ? (emitida ? 'Serviço prestado' : 'Serviço tomado') : venda ? 'Venda' : 'Compra',
     emissao, total, parcelas: [{ n: 1, vencimento: emissao, valor: total, casa: null }],
     ...(n.retencoes?.length ? { retencoes: n.retencoes.map(r => ({ imposto: r.imposto, valor: centavos(r.valor) })) } : {}),
@@ -50,10 +51,10 @@ export const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnp
  * número sem os zeros à esquerda e o CNPJ (a do XML sem a chave, a associação gravada como número|CNPJ).
  */
 export function mesmaNota(a: { chave?: string; numero: string; cnpj: string }, b: { chave?: string; numero: string; cnpj: string }): boolean {
-  const de44 = (c?: string) => !!c && /^\d{44}$/.test(c);
+  const de44 = (c?: string) => !!c && formatos.ehChave(c);
   if (de44(a.chave) && de44(b.chave)) return a.chave === b.chave;
   const num = (n: string) => n.trim().replace(/^0+(?=.)/, '');
-  return num(a.numero) === num(b.numero) && a.cnpj.replace(/\D/g, '') === b.cnpj.replace(/\D/g, '');
+  return num(a.numero) === num(b.numero) && formatos.limparDocumento(a.cnpj) === formatos.limparDocumento(b.cnpj);
 }
 
 /**

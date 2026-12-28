@@ -3,7 +3,7 @@
 // descartado em vez de quebrar a tela. Também os pedidos que o cliente manda (as caixas areaClienteChamados e
 // areaClienteEnvios, com as chaves exatas das regras do banco) e o que ele mandou e ainda não voltou pelo espelho (o robô
 // do PC processa a caixa). Funções puras, sem Firebase: o repositório (areaCliente.firestore.ts) só lê e grava.
-import { areaCliente as ac, conversor, empresas, lcdpr, type mandei } from '@nads/core';
+import { areaCliente as ac, conversor, empresas, lcdpr, type mandei, formatos } from '@nads/core';
 import { formatoPeloNome } from '@nads/ui';
 import { AREA_VAZIA, SECOES_DO_BANCO, type AvisoDoEscritorio, type CertificadoDigital, type DocumentoDoCliente, type EstadoDaArea, type FichaDaEmpresa, type GuiaPaga } from './areaCliente';
 import type { DanfeNoEspelho } from './biblioteca';
@@ -28,10 +28,8 @@ export function instante(v: unknown): string {
 
 /** O robô grava o CNPJ (ou o CPF) só com os dígitos: a tela mostra com a máscara, como no exemplo. */
 export function documentoFormatado(doc: string): string {
-  const d = doc.replace(/\D/g, '');
-  if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return doc.trim();
+  const d = formatos.limparDocumento(doc);
+  return formatos.ehCnpj(d) || d.length === 11 ? formatos.documentoComPontuacao(d) : doc.trim();
 }
 
 // ---------------------------------- o espelho (o que o robô grava) ----------------------------------
@@ -248,11 +246,11 @@ export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: Reado
 export function lerFicha(x: unknown): FichaDaEmpresa | null {
   const f = objeto(x);
   if (!f) return null;
-  const razaoSocial = texto(f.razaoSocial).trim(), cnpj = texto(f.cnpj).replace(/\D/g, '');
-  if (!razaoSocial || cnpj.length !== 14) return null;
+  const razaoSocial = texto(f.razaoSocial).trim(), cnpj = formatos.limparDocumento(texto(f.cnpj));
+  if (!razaoSocial || !formatos.ehCnpj(cnpj)) return null;
   const op = (k: string, max = 200) => { const v = texto(f[k]).trim().slice(0, max); return v ? { [k]: v } : {}; };
   return {
-    razaoSocial: razaoSocial.slice(0, 200), ...op('nomeFantasia'), cnpj: cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'),
+    razaoSocial: razaoSocial.slice(0, 200), ...op('nomeFantasia'), cnpj: formatos.documentoComPontuacao(cnpj),
     ...op('inscricaoEstadual', 30), regime: texto(f.regime).slice(0, 60), cnae: texto(f.cnae).slice(0, 250),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(texto(f.abertura)) ? { abertura: texto(f.abertura) } : {}), endereco: texto(f.endereco).slice(0, 300),
     socios: (Array.isArray(f.socios) ? f.socios : []).map(objeto).filter((s): s is Record<string, unknown> => !!s && typeof s.nome === 'string' && s.nome.trim() !== '').map(s => ({ nome: (s.nome as string).trim().slice(0, 120) })).slice(0, 20),
@@ -300,6 +298,11 @@ export function lerMarca(x: unknown): string | null {
 }
 
 const TIPOS_DE_NOTA = new Set(['NF-e', 'NFC-e', 'NFS-e']);
+/** a chave de 44 (NF-e, NFC-e) ou a de 50 (NFS-e nacional), inteira mesmo com letras no CNPJ */
+function chaveDaLista(v: unknown): string {
+  const c = texto(v).trim().toUpperCase();
+  return /^\d{9}[A-Z\d]{12}\d{29}$/.test(c) ? c : formatos.limparChave(c);
+}
 
 /** documentos/danfe-<chave> (12/11/2026): { tipo: 'danfe', id, nome, chave, partes, erro?, atualizadoEm }; só a pronta (sem erro, com pedaços). */
 export function lerDanfe(id: string, x: unknown): DanfeNoEspelho | null {
@@ -327,7 +330,7 @@ export function lerListaDeNotas(x: unknown): ac.NotaDoRelatorio[] | null {
   return lista(r.notas).map(objeto).filter((n): n is Solto => !!n && TIPOS_DE_NOTA.has(texto(n.tipo)) && typeof n.dia === 'number').map(n => ({
     dia: n.dia as number, tipo: texto(n.tipo) as ac.NotaDoRelatorio['tipo'], numero: texto(n.numero), serie: texto(n.serie),
     cliente: nomeDaNota(n.cliente) || ac.CONSUMIDOR_FINAL, cfop: texto(n.cfop), valor: numeroOuNulo(n.valor) ?? 0,
-    ...(n.cancelada === true ? { cancelada: true } : {}), chave: texto(n.chave).replace(/\D/g, ''),
+    ...(n.cancelada === true ? { cancelada: true } : {}), chave: chaveDaLista(n.chave),
   }));
 }
 

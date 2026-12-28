@@ -46,7 +46,7 @@ const LIMITE_MS = 4 * 60 * 1000;      // o prazo de uma query (uma leitura é r�
 
 const agora = () => new Date().toISOString();
 const competenciaValida = c => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''));
-const soDigitos = s => String(s || '').replace(/\D/g, '');
+const { limparDocumento } = require('./gerado/documento');
 
 // ---------- o Firebird pelo isql (só leitura) ----------
 
@@ -184,7 +184,7 @@ const CAB = 'SET HEADING OFF;\nSET NAMES UTF8;\n';
 
 /** A empresa do SCI pelo CNPJ (TEMPRESAS + o nome atual de TEMPRESAS_REF, o maior BDREFEMP). */
 function sqlEmpresaPorCnpj(cnpj) {
-  const d = soDigitos(cnpj);
+  const d = limparDocumento(cnpj || '');
   return CAB +
     "SELECT TRIM(CAST(e.BDCODEMP AS VARCHAR(12))) || '" + SENT + "' || COALESCE(r.BDNOMEMP,'') || '" + SENT + "' || TRIM(CAST(COALESCE(r.BDCODPLAPADRAO,0) AS VARCHAR(12)))\n" +
     "FROM TEMPRESAS e\n" +
@@ -376,7 +376,7 @@ function iniciarSciBanco(db, log) {
     const erro = msg => fim({ status: 'erro', erro: String(msg).slice(0, 500), andamento: { pct: 100, etapa: 'erro', em: agora() } });
     if (tipo !== 'mensal') return erro('tipo de pedido desconhecido no SCI: ' + tipo);
     if (!competenciaValida(p.competencia)) return erro('competência inválida');
-    const cnpj = soDigitos(p.cnpj);
+    const cnpj = limparDocumento(p.cnpj || '');
     const codigo = Number(p.codigo) || 0;
     if (!cnpj && !codigo) return erro('sem o CNPJ nem o código da empresa');
 

@@ -11,6 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { ligarAvisoDeCertificados, ouvirAvisoDeCertificadosLigado } from '../../dados/fonte';
 import { useGmailDoEntregas } from '../../dados/repo';
 import { useCofre } from './useCofre';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 export type FiltroDeCertificados = 'vence' | 'vencido' | 'ok' | 'sem';
 
@@ -48,14 +49,13 @@ export function useCertificados() {
   });
 
   const porDias = (a: Linha, b: Linha) => (a.dias ?? 0) - (b.dias ?? 0) || a.nome.localeCompare(b.nome, 'pt-BR');
-  // o CNPJ de cada empresa vem do cadastro do Entregas (cliente com o mesmo código do ERP), só números
+  // o CNPJ de cada empresa vem do cadastro do Entregas (cliente com o mesmo código do ERP), sem pontuação
   const cnpjDoCodigo = new Map<number, string>();
-  for (const k of clientes) { const cod = Number(k.codigo); if (k.codigo && Number.isFinite(cod) && k.documento) cnpjDoCodigo.set(cod, String(k.documento).replace(/\D/g, '')); }
+  for (const k of clientes) { const cod = Number(k.codigo); if (k.codigo && Number.isFinite(cod) && k.documento) cnpjDoCodigo.set(cod, formatos.limparDocumento(k.documento)); }
   const q = formatos.normalizarTexto(busca);
-  const qNumeros = busca.replace(/\D/g, '');
   const bate = (l: Linha) => !q || formatos.normalizarTexto(l.nome).includes(q)
     || (l.codigo != null && String(l.codigo).includes(q))
-    || (qNumeros.length > 0 && (cnpjDoCodigo.get(l.codigo ?? -1) || '').includes(qNumeros));
+    || documentoCombina(cnpjDoCodigo.get(l.codigo ?? -1), busca, 1);
   const daLista = (mes ? todas.filter(l => l.situacao !== 'sem' && l.validade.startsWith(mes)) : todas.filter(l => l.situacao === filtro)).filter(bate);
   const linhas = daLista.sort(!mes && filtro === 'vencido' ? (a, b) => porDias(b, a) : porDias);
   return {

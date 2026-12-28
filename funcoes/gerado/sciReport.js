@@ -1,5 +1,51 @@
 // GERADO — NÃO EDITE. Feito por scripts/funcoes-sci.mjs a partir de packages/core/src/areaCliente/sciReport*.ts.
 // Mudou alguma dessas fontes? Rode `node scripts/funcoes-sci.mjs` e commite este arquivo junto.
+//#region packages/core/src/formatos/documento.ts
+const valorDe = (c) => c.charCodeAt(0) - 48;
+const texto$1 = (v) => String(v ?? "");
+const soNumeros = (v) => texto$1(v).replace(/\D/g, "");
+const semPontuacao = (v) => texto$1(v).toUpperCase().replace(/^\s*(CNPJ|CPF)\b[\s:.]*/, "").replace(/[\s./\\\-‐‑‒–—−]/g, "");
+const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
+const TEM_LETRA = /[A-Z]/;
+const PESOS = [
+	6,
+	5,
+	4,
+	3,
+	2,
+	9,
+	8,
+	7,
+	6,
+	5,
+	4,
+	3,
+	2
+];
+function verificadorDoCnpj(base) {
+	const pesos = PESOS.slice(PESOS.length - base.length);
+	const r = [...base].reduce((s, c, i) => s + valorDe(c) * pesos[i], 0) % 11;
+	return r < 2 ? 0 : 11 - r;
+}
+function cnpjLimpoConfere(d) {
+	if (!FORMA_DO_CNPJ.test(d) || /^(\d)\1{13}$/.test(d)) return false;
+	return verificadorDoCnpj(d.slice(0, 12)) === Number(d[12]) && verificadorDoCnpj(d.slice(0, 13)) === Number(d[13]);
+}
+function cnpjComLetras(v) {
+	const d = semPontuacao(v);
+	return TEM_LETRA.test(d) && cnpjLimpoConfere(d) ? d : "";
+}
+function limparDocumento(v) {
+	return cnpjComLetras(v) || soNumeros(v);
+}
+const ehCnpj = (limpo) => FORMA_DO_CNPJ.test(limpo);
+function documentoComPontuacao(v) {
+	const d = limparDocumento(v);
+	if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+	return ehCnpj(d) ? d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5") : d;
+}
+
+//#endregion
 //#region packages/core/src/areaCliente/guias.ts
 const ROTULO_DA_SITUACAO_DA_GUIA = {
 	"a vencer": "A vencer",
@@ -37,7 +83,6 @@ const inteiro = (v) => {
 	return Number.isInteger(n) ? n : NaN;
 };
 const sim = (v) => v === true || v === 1 || v === "1" || v === "true";
-const digitos = (v) => texto(v).replace(/\D/g, "");
 function dataDoSci(v) {
 	const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(texto(v));
 	if (!m) return "";
@@ -68,7 +113,7 @@ function lerEmpresasDoSci(resposta) {
 	for (const x of lista) {
 		const e = objeto(x);
 		const empresaId = inteiro(e?.empresaId);
-		const cnpj = digitos(e?.numeroDocumento);
+		const cnpj = limparDocumento(texto(e?.numeroDocumento));
 		if (Number.isInteger(empresaId) && empresaId > 0 && cnpj) saida.push({
 			empresaId,
 			nome: texto(e?.nome),
@@ -78,8 +123,8 @@ function lerEmpresasDoSci(resposta) {
 	return saida;
 }
 function empresaDoSciPeloDocumento(empresas, documento) {
-	const d = digitos(documento);
-	if (d.length !== 14 && d.length !== 11) return null;
+	const d = limparDocumento(documento);
+	if (!ehCnpj(d) && d.length !== 11) return null;
 	const iguais = [...new Set(empresas.filter((e) => e.cnpj === d).map((e) => e.empresaId))];
 	return iguais.length === 1 ? iguais[0] : null;
 }
@@ -310,10 +355,10 @@ function criarClienteSciReport(deps) {
 	}
 	return {
 		async empresaPeloDocumento(documento) {
-			const d = documento.replace(/\D/g, "");
+			const d = limparDocumento(documento);
 			if (empresas.has(d)) return empresas.get(d) ?? null;
-			if (d.length !== 14 && d.length !== 11) return null;
-			const formatado = d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+			if (!ehCnpj(d) && d.length !== 11) return null;
+			const formatado = documentoComPontuacao(d);
 			const id = empresaDoSciPeloDocumento(lerEmpresasDoSci(await chamar("GET", "/api/v1/empresa/busca/?" + new URLSearchParams({ numeroDocumento: formatado }).toString())), d);
 			empresas.set(d, id);
 			return id;
@@ -387,7 +432,7 @@ function criarAtendimentoDaArea(deps) {
 		if (cfg && !cfg.ligado) return null;
 		const ligadas = cfg ? new Set(cfg.empresas) : null;
 		const empresas = (await deps.lerEmpresas(token)).filter((e) => !ligadas || ligadas.has(Number(e.codigo)));
-		const documentos = [...new Set(empresas.map((e) => String(e.cnpj ?? "").replace(/\D/g, "")).filter(Boolean))];
+		const documentos = [...new Set(empresas.map((e) => limparDocumento(e.cnpj)).filter(Boolean))];
 		const ids = [];
 		let semEmpresaNoSci = 0;
 		for (const d of documentos) {

@@ -1,6 +1,6 @@
 // As contas da saída do Infinitus (17/12/2026), fora do hook para dar para testar: o motivo de nada sair, o recorte das linhas
 // que ainda não foram para o sistema e o participante (CPF/CNPJ) de cada lançamento da planilha do SCI.
-import { extrator, lancatudo as lt } from '@nads/core';
+import { extrator, lancatudo as lt, formatos } from '@nads/core';
 
 const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 /**
@@ -174,7 +174,7 @@ export const datasDoLote = (linhasParaExportar: readonly lt.LinhaDoRegistro[]) =
  */
 export function participantesDosLancamentos(linhas: readonly lt.LinhaDoRegistro[], cnpjDaEmpresa: string): string[] {
   return linhas.flatMap(l => {
-    const doc = (l.comprovante?.documento || '').replace(/\D/g, '') || lt.documentoNoHistorico(l.historicoDoBanco, cnpjDaEmpresa) || '';
+    const doc = formatos.limparDocumento(l.comprovante?.documento) || lt.documentoNoHistorico(l.historicoDoBanco, cnpjDaEmpresa) || '';
     return lt.lancamentosDaLinha(l).map(() => doc);
   });
 }

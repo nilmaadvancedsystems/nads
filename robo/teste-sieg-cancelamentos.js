@@ -175,6 +175,23 @@ igual('as canceladas de um resumo do nads', S.canceladasDoResumo({ emitidas: [{ 
   const g2 = await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', db);
   igual('Drive pelo mapa: as canceladas contam como já salvas', [...g2.nomes].sort(), [sx.nomeDoArquivo(canc1), sx.nomeDoArquivo(canc2)].sort());
 
+  // ---------- o CNPJ com letras (28/12/2026): a chave e o documento inteiros ----------
+  {
+    const CNPJ = '12ABC34501DE35', CH = '31261212ABC34501DE35550010000001231123456782';
+    const nota = '<NFe><infNFe Id="NFe' + CH + '"><ide><mod>55</mod><nNF>123</nNF></ide><emit><CNPJ>' + CNPJ + '</CNPJ></emit><dest><CNPJ>11222333000181</CNPJ></dest></infNFe></NFe>';
+    igual('letras: é NF-e', sx.tipoDoXml(nota), 'nfe');
+    igual('letras: o modelo pela chave', sx.tipoDeNota(nota), 'NF-e');
+    igual('letras: o nome do arquivo', sx.nomeDoArquivo(nota), CH + '-nfe.xml');
+    igual('letras: a chave no resumo', sx.resumoDaNota(nota).chave, CH);
+    const j = sp.montarXmls(CNPJ, [nota]);
+    igual('letras: o emitente é o cliente', [j.resumo.emitidas.length, j.resumo.recebidas.length], [1, 0]);
+    igual('letras: só os do cliente', sp.soDoCliente('12.ABC.345/01DE-35', [nota]).length, 1);
+    const nfseCh = '3168002' + '1' + '2' + CNPJ + '0000000000007' + '2612' + '123456789' + '1';
+    const canc = '<evento><infEvento><pedRegEvento><infPedReg><chNFSe>' + nfseCh + '</chNFSe><e101101><xDesc>Cancelamento de NFS-e</xDesc></e101101></infPedReg></pedRegEvento></infEvento></evento>';
+    igual('letras: a NFS-e cancelada', sx.chaveCancelada(canc), 'NFSE:' + CNPJ + ':7');
+    igual('letras: casa com o resumo', sx.idParaCancelamento({ tipo: 'NFS-e', numero: '7', emitente: { doc: CNPJ } }), 'NFSE:' + CNPJ + ':7');
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(falhas ? falhas + ' FALHA(S) em ' + total + ' verificações' : 'OK - ' + total + ' verificações');
   process.exit(falhas ? 1 : 0);

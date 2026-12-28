@@ -21,7 +21,7 @@ export function useConfiguracaoLcdpr() {
   const c = r.config;
   const definir = (campo: CampoGeral, valor: string) => {
     const atual = r.atual();
-    const v = campo === 'cpfProdutor' ? lcdpr.soDigitos(valor) : valor.trim();
+    const v = campo === 'cpfProdutor' ? formatos.documentoDigitado(valor) : valor.trim();
     if (atual.config[campo] === v) return;
     void r.gravar({ ...atual, config: { ...atual.config, [campo]: v } });
   };

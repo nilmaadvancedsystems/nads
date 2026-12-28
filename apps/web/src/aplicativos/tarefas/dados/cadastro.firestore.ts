@@ -52,7 +52,7 @@ export function portaCadastroFirestore(): empresas.cadastro.PortaCadastro {
 export async function cnpjNoCadastro(nome: string): Promise<string> {
   const s = await getDoc(doc(bancoDoEntregas(), 'cadastro', formatos.slug(nome)));
   const d = s.exists() ? (s.data() as { cnpj?: unknown; receita?: { cnpj?: unknown } }) : null;
-  return String(d?.cnpj || d?.receita?.cnpj || '').replace(/\D/g, '');
+  return formatos.limparDocumento(d?.cnpj || d?.receita?.cnpj);
 }
 
 // ---------- o CCMEI do MEI (Vitor, 01/12/2026: "ter um botão de upar o CCMEI, e deixar ele armazenado no banco") ----------
@@ -69,7 +69,7 @@ export async function guardarCcmeiNoBanco(nome: string, a: { nome: string; bytes
   const ref = doc(db, 'cadastro', formatos.slug(nome), 'documentos', 'ccmei');
   const partes = entregas.partesDoArquivo(a.bytes);
   for (let i = 0; i < partes.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: Bytes.fromUint8Array(partes[i]) });
-  await setDoc(ref, { arquivo: entregas.nomeParaEnviar(a.nome), tamanho: a.bytes.length, partes: partes.length, cnpj: cnpj.replace(/\D/g, ''), enviadoEm: new Date().toISOString(), enviadoPor: por.slice(0, 100) });
+  await setDoc(ref, { arquivo: entregas.nomeParaEnviar(a.nome), tamanho: a.bytes.length, partes: partes.length, cnpj: formatos.limparDocumento(cnpj), enviadoEm: new Date().toISOString(), enviadoPor: por.slice(0, 100) });
 }
 
 /** O CCMEI da empresa (sem os bytes); null se não tiver. */

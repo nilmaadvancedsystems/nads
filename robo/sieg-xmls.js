@@ -7,6 +7,7 @@
 //   NFS-e (o padrão nacional e o ABRASF): o número, a data, o prestador, o tomador, o valor, o NBS, a descrição e as retenções
 //   evento de cancelamento (110111 da NF-e, NFC-e e CT-e; o da NFS-e nacional): { cancela: chave }; os outros eventos: só o arquivo
 const crypto = require('crypto');
+const { limparDocumento, ehChave } = require('./gerado/documento');
 
 const re = (nome, g) => new RegExp('<(?:\\w+:)?' + nome + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?' + nome + '>', g);
 /** O conteúdo da primeira tag com este nome (sem prefixo), ou ''. */
@@ -24,8 +25,8 @@ const pessoa = bloco => ({ doc: primeira(bloco, 'CNPJ', 'CPF', 'Cnpj', 'Cpf'), n
 function tipoDoXml(xml) {
   // o evento da NFS-e nacional (11/11/2026) não tem tpEvento: <evento><infEvento><pedRegEvento><infPedReg> com a chave de 50 dígitos
   if (/<(?:\w+:)?tpEvento>/.test(xml) || /<(?:\w+:)?infPedReg[\s>]/.test(xml)) return 'evento';
-  if (/Id="NFe\d{44}"/.test(xml)) return 'nfe';
-  if (/Id="CTe\d{44}"/.test(xml)) return 'cte';
+  if (/Id="NFe\d{6}[A-Z\d]{12}\d{26}"/.test(xml)) return 'nfe';
+  if (/Id="CTe\d{6}[A-Z\d]{12}\d{26}"/.test(xml)) return 'cte';
   if (/<(?:\w+:)?(?:NFSe|CompNfse|Nfse|InfNfse|infNFSe)[\s>]/.test(xml)) return 'nfse';
   return null;
 }
@@ -33,7 +34,7 @@ function tipoDoXml(xml) {
 /** O tipo de nota de qualquer XML do mês, a nota ou um evento dela (pelo modelo na chave: 55, 65, 57, 59); '' se não sabe. */
 function tipoDeNota(xml) {
   if (tipoDoXml(xml) === 'nfse' || /<(?:\w+:)?chNFSe>/.test(xml)) return 'NFS-e';
-  const m = /Id="(?:NFe|CTe)(\d{44})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe)>(\d{44})</.exec(xml);
+  const m = /Id="(?:NFe|CTe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(xml);
   return m ? ({ 55: 'NF-e', 65: 'NFC-e', 57: 'CT-e', 67: 'CT-e', 59: 'CF-e' }[m[1].slice(20, 22)] || '') : '';
 }
 
@@ -56,7 +57,7 @@ function tomadorDoCte(xml) {
 }
 /** O CT-e é do cliente: ele é o tomador ou quem emitiu. O XML que não diz o tomador fica (melhor sobrar que sumir). */
 function cteDoCliente(xml, doc) {
-  const so = v => String(v || '').replace(/\D/g, '');
+  const so = v => limparDocumento(v || '');
   const tomador = tomadorDoCte(xml);
   return !tomador || !so(tomador.doc) || so(tomador.doc) === so(doc) || so(pessoa(tag(xml, 'emit')).doc) === so(doc);
 }
@@ -65,7 +66,7 @@ function cteQueEntram(doc, xmls) {
   const fora = new Set();
   const ficam = xmls.filter(x => {
     if (tipoDoXml(x) !== 'cte' || cteDoCliente(x, doc)) return true;
-    fora.add(/Id="CTe(\d{44})"/.exec(x)[1]);
+    fora.add(/Id="CTe(\d{6}[A-Z\d]{12}\d{26})"/.exec(x)[1]);
     return false;
   });
   return fora.size ? ficam.filter(x => !(tipoDoXml(x) === 'evento' && fora.has(tag(x, 'chCTe')))) : ficam;
@@ -75,8 +76,8 @@ function cteQueEntram(doc, xmls) {
 function nomeDoArquivo(xml) {
   const t = tipoDoXml(xml);
   const hash = crypto.createHash('md5').update(xml).digest('hex').slice(0, 10);
-  if (t === 'nfe') return /Id="NFe(\d{44})"/.exec(xml)[1] + '-nfe.xml';
-  if (t === 'cte') return /Id="CTe(\d{44})"/.exec(xml)[1] + '-cte.xml';
+  if (t === 'nfe') return /Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml)[1] + '-nfe.xml';
+  if (t === 'cte') return /Id="CTe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml)[1] + '-cte.xml';
   if (t === 'evento') return (primeira(xml, 'chNFe', 'chCTe', 'chNFSe') || hash) + '-evento-' + (tag(xml, 'tpEvento') || codigoDoEventoNfse(xml) || 'x') + '-' + (tag(xml, 'nSeqEvento') || '1') + '.xml';
   if (t === 'nfse') {
     const n = primeira(xml, 'nNFSe', 'Numero');
@@ -90,6 +91,8 @@ function nomeDoArquivo(xml) {
 /** O código do evento da NFS-e nacional, pelo nome do grupo dentro do infPedReg (<e101101>: 101101), ou ''. */
 const codigoDoEventoNfse = xml => { const m = /<(?:\w+:)?e(\d{6})[\s>]/.exec(tag(xml, 'infPedReg')); return m ? m[1] : ''; };
 const semZeros = v => String(v || '').replace(/\D/g, '').replace(/^0+/, '');
+/** O mesmo para o CNPJ/CPF do prestador: o CNPJ com letras fica inteiro. */
+const semZerosDoc = v => limparDocumento(v || '').replace(/^0+/, '');
 /**
  * O XML é o evento de cancelamento de uma nota: o 110111 da NF-e, da NFC-e e do CT-e, ou o cancelamento da NFS-e nacional
  * (o grupo e101101, "Cancelamento de NFS-e", e os outros "Cancelamento de NFS-e…" pela descrição, menos o indeferido). Só o cancelamento: a carta
@@ -110,10 +113,10 @@ function chaveCancelada(xml) {
   const ch = primeira(xml, 'chNFe', 'chCTe');
   if (ch) return ch;
   const n = tag(xml, 'chNFSe');
-  return /^\d{50}$/.test(n) ? 'NFSE:' + semZeros(n.slice(9, 23)) + ':' + semZeros(n.slice(23, 36)) : '';
+  return /^\d{6}[A-Z\d]{17}\d{27}$/.test(n) ? 'NFSE:' + semZerosDoc(n.slice(9, 23)) + ':' + semZeros(n.slice(23, 36)) : '';
 }
 /** A identidade de uma nota do resumo para casar com o cancelamento (chaveCancelada). */
-const idParaCancelamento = n => (n && n.chave) || (n && n.tipo === 'NFS-e' && n.numero ? 'NFSE:' + semZeros(n.emitente && n.emitente.doc) + ':' + semZeros(n.numero) : '');
+const idParaCancelamento = n => (n && n.chave) || (n && n.tipo === 'NFS-e' && n.numero ? 'NFSE:' + semZerosDoc(n.emitente && n.emitente.doc) + ':' + semZeros(n.numero) : '');
 /** Marca n.cancelada nas notas do resumo ({ emitidas, recebidas }) que estão em `canceladas` (as chaveCancelada). */
 function marcarCanceladas(resumo, canceladas) {
   for (const g of ['emitidas', 'recebidas']) for (const n of resumo[g] || []) { const id = idParaCancelamento(n); if (id && canceladas.has(id)) n.cancelada = true; }
@@ -168,7 +171,7 @@ function multaJurosDaNota(ide) {
 /** As chaves das notas de origem: a do item (DFeReferenciado/chaveAcesso) e a do cabeçalho (NFref/refNFe), sem repetir. */
 function notasDeOrigem(xml) {
   const chaves = [...blocos(xml, 'DFeReferenciado').map(b => tag(b, 'chaveAcesso')), ...blocos(tag(xml, 'ide'), 'NFref').map(b => tag(b, 'refNFe'))];
-  return [...new Set(chaves.filter(c => /^\d{44}$/.test(c)))];
+  return [...new Set(chaves.filter(ehChave))];
 }
 
 /** O resumo de uma nota (o que vai para o banco), { cancela } para o cancelamento, ou null (outro evento, XML desconhecido). */
@@ -179,7 +182,7 @@ function resumoDaNota(xml) {
     const ide = tag(xml, 'ide');
     const r = {
       tipo: tag(ide, 'mod') === '65' ? 'NFC-e' : 'NF-e',
-      chave: /Id="NFe(\d{44})"/.exec(xml)[1], numero: tag(ide, 'nNF'), serie: tag(ide, 'serie'), data: data(primeira(ide, 'dhEmi', 'dEmi')),
+      chave: /Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml)[1], numero: tag(ide, 'nNF'), serie: tag(ide, 'serie'), data: data(primeira(ide, 'dhEmi', 'dEmi')),
       emitente: pessoa(tag(xml, 'emit')), destinatario: pessoa(tag(xml, 'dest')), valor: num(tag(tag(xml, 'ICMSTot'), 'vNF')),
       itens: blocos(xml, 'det').map(itemDoXml),
     };
@@ -208,7 +211,7 @@ function resumoDaNota(xml) {
   if (t === 'cte') {
     const ide = tag(xml, 'ide');
     const r = {
-      tipo: 'CT-e', chave: /Id="CTe(\d{44})"/.exec(xml)[1], numero: tag(ide, 'nCT'), serie: tag(ide, 'serie'), data: data(tag(ide, 'dhEmi')),
+      tipo: 'CT-e', chave: /Id="CTe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml)[1], numero: tag(ide, 'nCT'), serie: tag(ide, 'serie'), data: data(tag(ide, 'dhEmi')),
       emitente: pessoa(tag(xml, 'emit')), destinatario: pessoa(primeira(xml, 'dest', 'rem')), valor: num(primeira(xml, 'vTPrest', 'vRec')), cfop: tag(ide, 'CFOP'),
     };
     // as NF-e que o CT-e transporta (infDoc/infNFe/chave) e o ICMS do CT-e (23/10/2026: o Rateio de frete pelo CT-e), só quando têm

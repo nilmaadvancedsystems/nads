@@ -1,7 +1,7 @@
 // ViewModel de Cadastro › Empresa: as regras da empresa que os aplicativos seguem. Hoje, "presta serviços?"
 // (Vitor, 30/09/2026: a regra fica no Cadastro): decide a aba Prestados na Importação e os serviços prestados
 // na Conferência. Grava na hora, com o registro no histórico.
-import { empresas, robos, sci, tarefas } from '@nads/core';
+import { empresas, robos, sci, tarefas, formatos } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
@@ -120,7 +120,7 @@ export function useDadosDaEmpresa(rota: string) {
     gravarDadosManuais(t: { cnpj: string; fantasia: string; inscricaoEstadual: string; endereco: string }): string | null {
       if (c.carregando) return null;
       let novo = c.cadastro;
-      if (t.cnpj.replace(/\D/g, '') !== (c.cadastro.cnpj || '') && t.cnpj.replace(/\D/g, '') !== cnpj.replace(/\D/g, '')) {
+      if (formatos.limparDocumento(t.cnpj) !== (c.cadastro.cnpj || '') && formatos.limparDocumento(t.cnpj) !== formatos.limparDocumento(cnpj)) {
         const r = empresas.cadastro.definirDocumento(novo, t.cnpj, c.por, new Date());
         if ('erro' in r) return r.erro;
         novo = r;

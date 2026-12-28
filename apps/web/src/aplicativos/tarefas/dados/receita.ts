@@ -3,7 +3,7 @@
 // mesmas do Entregas. Só o CNPJ sai daqui. Nos exemplos, a resposta é inventada (nada sai do navegador).
 // 17/11/2026: a mesma consulta traz a situação inteira (o botão Consultar na Receita do Cadastro › Empresa), e as falhas
 // ficam separadas: CNPJ inválido, não encontrado, limite de pedidos ou fora do ar.
-import { empresas } from '@nads/core';
+import { empresas, formatos } from '@nads/core';
 import { noBanco } from './fonte';
 
 const FONTES = ['https://brasilapi.com.br/api/cnpj/v1/', 'https://minhareceita.org/'] as const;
@@ -20,7 +20,7 @@ export class ErroDaReceita extends Error {
 
 /** Pede às fontes, uma depois da outra, até uma responder com a empresa (`ler` confere a resposta). */
 async function buscar<T>(cnpj: string, ler: (resposta: unknown, digitos: string) => T | null): Promise<T> {
-  const digitos = cnpj.replace(/\D/g, '');
+  const digitos = formatos.limparDocumento(cnpj);
   if (!empresas.cadastro.cnpjValido(digitos)) throw new ErroDaReceita('invalido');
   const falhas: empresas.cadastro.FalhaDaReceita[] = [];
   for (const fonte of FONTES) {
@@ -39,7 +39,7 @@ async function buscar<T>(cnpj: string, ler: (resposta: unknown, digitos: string)
 /** O que a Receita diz do CNPJ (para o cadastro de empresa nova e as notas); erro com a mensagem para a pessoa. */
 export async function consultarCnpj(cnpj: string): Promise<empresas.cadastro.DadosDaReceita> {
   if (!noBanco) {
-    const digitos = cnpj.replace(/\D/g, '');
+    const digitos = formatos.limparDocumento(cnpj);
     if (!empresas.cadastro.cnpjValido(digitos)) throw new ErroDaReceita('invalido');
     return { cnpj: digitos, razaoSocial: 'EMPRESA EXEMPLO (TESTE) LTDA', fantasia: 'EXEMPLO', situacao: 'ATIVA', regime: 'Simples',
       cnae: '4711-3/02', cnaeDescricao: 'Comércio varejista de mercadorias em geral', municipio: 'MONTES CLAROS', uf: 'MG', abertura: '2020-01-02',
@@ -54,7 +54,7 @@ export async function consultarCnpj(cnpj: string): Promise<empresas.cadastro.Dad
  */
 export async function consultarSituacaoNaReceita(cnpj: string, agora = new Date()): Promise<empresas.cadastro.RetratoDaReceita> {
   if (!noBanco) {
-    const digitos = cnpj.replace(/\D/g, '');
+    const digitos = formatos.limparDocumento(cnpj);
     if (!empresas.cadastro.cnpjValido(digitos)) throw new ErroDaReceita('invalido');
     // nos exemplos, uma resposta inventada para o mesmo CNPJ (com mudanças, para a tela ter o que mostrar)
     const r = empresas.cadastro.retratoDaReceita({

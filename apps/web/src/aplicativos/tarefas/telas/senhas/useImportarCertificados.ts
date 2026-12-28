@@ -2,7 +2,7 @@
 // na empresa correta"): solta vários .pfx; de cada um, o CNPJ (no nome do arquivo e, com a senha, no próprio
 // certificado) acha a empresa pelo cadastro do Entregas (clientes.documento → o código do ERP); a senha de cada um lê a
 // validade e o titular; Guardar põe cada certificado na empresa dele (embaralhado; a senha gov.br da empresa fica).
-import { cofre as c, empresas } from '@nads/core';
+import { cofre as c, empresas, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useGmailDoEntregas } from '../../dados/repo';
@@ -40,7 +40,7 @@ export function useImportarCertificados(cofre: VmCofre) {
     return e ? { nome: e.nome, codigo: e.codigo } : null;
   }
   function empresaDoCnpj(cnpj: string): EmpresaDoCertificado | null {
-    if (cnpj.length !== 14) return null;
+    if (!formatos.ehCnpj(cnpj)) return null;
     const cli = clientes.find(k => k.documento === cnpj);
     if (!cli) return null;
     const cod = Number(cli.codigo);
@@ -66,7 +66,7 @@ export function useImportarCertificados(cofre: VmCofre) {
         setFila(f => f.map(x => {
           if (x.id !== item.id || x.senha !== senha) return x;
           if (!r.ok) return { ...x, lendo: false, erro: r.erro, validade: '', titular: '' };
-          const cnpj = r.documento.length === 14 ? r.documento : x.cnpj;
+          const cnpj = formatos.ehCnpj(r.documento) ? r.documento : x.cnpj;
           return { ...x, lendo: false, erro: '', validade: r.validade, titular: r.titular + (r.documento ? ':' + r.documento : ''), cnpj,
             empresa: x.escolhida ? x.empresa : empresaDoCnpj(cnpj) || x.empresa };
         }));
@@ -90,7 +90,7 @@ export function useImportarCertificados(cofre: VmCofre) {
             const pacote = JSON.parse(await f.text()) as { certificados?: { nome?: string; codigo?: string | number; cnpj?: string; nomeArquivo?: string; arquivo?: string; senha?: string }[] };
             for (const k of pacote.certificados || []) {
               if (!k.arquivo) continue;
-              const cnpj = String(k.cnpj || '').replace(/\D/g, '');
+              const cnpj = formatos.limparDocumento(k.cnpj);
               const codigo = k.codigo != null && String(k.codigo).trim() !== '' && Number.isFinite(Number(k.codigo)) ? Number(k.codigo) : null;
               novos.push({ id: 'toriba|' + (k.nomeArquivo || cnpj) + '|' + Math.random().toString(36).slice(2, 8), nomeArquivo: k.nomeArquivo || ((k.nome || 'certificado') + '_' + cnpj + '.pfx'),
                 arquivo: k.arquivo, senha: k.senha || '', cnpj, lendo: false, erro: '', validade: '', titular: '', empresa: empresaDoCnpj(cnpj) || empresaDoCodigo(codigo), escolhida: false });

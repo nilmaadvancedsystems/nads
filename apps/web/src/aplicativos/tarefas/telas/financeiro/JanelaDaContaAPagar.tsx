@@ -34,7 +34,7 @@ function TopicoConta({ vm }: { vm: VmJanelaDaContaAPagar }) {
           <div className="cp-novo-fornecedor">
             <Linha rotulo="Razão social"><input className="usuario-campo cp-campo" type="text" value={vm.novoRazao} onChange={e => vm.setNovoRazao(e.target.value)} aria-label="Razão social do fornecedor novo" autoFocus /></Linha>
             <Linha rotulo="Nome fantasia"><input className="usuario-campo cp-campo" type="text" value={vm.novoFantasia} onChange={e => vm.setNovoFantasia(e.target.value)} aria-label="Nome fantasia do fornecedor novo" /></Linha>
-            <Linha rotulo="CNPJ ou CPF"><input className="usuario-campo cp-campo" type="text" inputMode="numeric" value={vm.novoDocumento} onChange={e => vm.setNovoDocumento(e.target.value)} placeholder="Opcional" aria-label="CNPJ ou CPF do fornecedor novo" /></Linha>
+            <Linha rotulo="CNPJ ou CPF"><input className="usuario-campo cp-campo" type="text" value={vm.novoDocumento} onChange={e => vm.setNovoDocumento(e.target.value)} placeholder="Opcional" aria-label="CNPJ ou CPF do fornecedor novo" /></Linha>
             <Linha rotulo="">
               <button type="button" className="btn btn-outline" onClick={() => vm.setCadastrando(false)}>Cancelar</button>
               <BotaoAcao className="btn btn-primary" carregando={vm.fazendo === 'fornecedor'} textoCarregando="Cadastrando…" onClick={() => void vm.cadastrarFornecedor()}><Icone nome="check" />Cadastrar</BotaoAcao>

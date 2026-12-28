@@ -196,6 +196,8 @@ const filial = { id: 'b', documento: '12.345.678/0002-76' };
 igual('CNPJ da filial no texto decide', (r.desempatarPorDocumento([matriz, filial], 'extrato filial 12.345.678/0002-76 agosto') || {}).id, 'b');
 igual('sem CNPJ no texto, não decide', r.desempatarPorDocumento([matriz, filial], 'extrato agosto'), null);
 igual('os dois CNPJs no texto, não decide', r.desempatarPorDocumento([matriz, filial], '12345678000195 e 12345678000276'), null);
+const comLetra = { id: 'l', documento: '12.ABC.345/01DE-35' };
+igual('CNPJ com letras no texto decide', [(r.desempatarPorDocumento([matriz, comLetra], 'extrato 12ABC34501DE35') || {}).id, r.desempatarPorDocumento([matriz, comLetra], 'extrato 12.345.012/0001-35')], ['l', null]);
 const a7 = { id: 'a7', nome: 'A7 COMERCIO DE VEICULOS LTDA' }, pecas = { id: 'pc', nome: 'A7 AUTO PECAS LTDA' }, dono = { id: 'pf', nome: 'ALISSON RODRIGUES' };
 const porNome = (c, t) => (r.desempatarPorNome(c, t) || {}).id || null;
 igual('nome da empresa no assunto decide', porNome([a7, pecas], 'NOTAS FISCAIS ENTRADA - A7 COMÉRCIO DE VEÍCULOS LTDA (MÊS: AGOSTO/2026)'), 'a7');

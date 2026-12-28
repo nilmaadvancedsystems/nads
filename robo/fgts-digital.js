@@ -72,7 +72,8 @@ const PASSOS_DO_PORTAL = {
 const agora = () => new Date().toISOString();
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const cnpjValido = c => /^\d{14}$/.test(String(c || ''));
+const { limparDocumento, ehCnpj } = require('./gerado/documento');
+const cnpjValido = c => ehCnpj(String(c || ''));
 const competenciaValida = c => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''));
 
 /** O titular e a validade do certificado do escritório (para a tela do nads mostrar), sem expor nada dele. */
@@ -86,7 +87,7 @@ function lerCertificado() {
     const c = (daEmpresa.length ? daEmpresa : certs).sort((a, b) => a.validity.notAfter - b.validity.notAfter)[0];
     if (!c) return { erro: 'o arquivo não tem certificado' };
     const cn = String((c.subject.getField('CN') || {}).value || '');
-    return { titular: cn.split(':')[0].trim(), documento: (cn.split(':')[1] || '').replace(/\D/g, ''), validade: c.validity.notAfter.toISOString().slice(0, 10) };
+    return { titular: cn.split(':')[0].trim(), documento: limparDocumento(cn.split(':')[1] || ''), validade: c.validity.notAfter.toISOString().slice(0, 10) };
   } catch (err) {
     return { erro: /password|mac|invalid/i.test(err.message) ? 'a senha não abre o certificado' : 'não consegui ler o certificado (' + err.message + ')' };
   }

@@ -2,7 +2,7 @@
 // (financeiroFornecedores) e as contas (financeiroContasPagar, com os anexos em pedaços), no banco do Entregas. Só o
 // admin e o diretor. O pagamento cria a saída no Caixa (pela tela, como o Receber dos Honorários). Interface + a versão
 // de exemplo; a do banco é contasPagar.firestore.ts.
-import { financeiro } from '@nads/core';
+import { financeiro, formatos } from '@nads/core';
 import type { ListaAoVivo } from './agentes';
 
 /** o que a tela manda gravar de um fornecedor: sem id é novo */
@@ -93,7 +93,7 @@ export function criarContasPagarMemoria(): RepoContasPagar {
       const id = r.id || 'ex-f' + Date.now();
       const antes = fornecedores.find(x => x.id === id);
       const novo: financeiro.Fornecedor = {
-        id, razaoSocial: r.razaoSocial.trim(), nomeFantasia: r.nomeFantasia.trim(), documento: r.documento.replace(/\D/g, ''), contaPadrao: r.contaPadrao || undefined, ativo: r.ativo,
+        id, razaoSocial: r.razaoSocial.trim(), nomeFantasia: r.nomeFantasia.trim(), documento: formatos.limparDocumento(r.documento), contaPadrao: r.contaPadrao || undefined, ativo: r.ativo,
         criadoEm: antes?.criadoEm ?? AGORA(), criadoPor: antes?.criadoPor ?? quem, ...(antes ? { atualizadoEm: AGORA(), atualizadoPor: quem } : {}),
       };
       fornecedores = antes ? fornecedores.map(x => (x.id === id ? novo : x)) : [...fornecedores, novo];

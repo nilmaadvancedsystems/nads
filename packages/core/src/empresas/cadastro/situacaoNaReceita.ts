@@ -4,6 +4,7 @@
 // que o nads já tem (antes × depois) e a gravação só do que a pessoa escolheu — nada é sobrescrito sozinho.
 // Quem consulta é tarefas/dados/receita.ts (a BrasilAPI e, se ela falhar, a minhareceita.org: públicas, sem chave, o
 // mesmo formato); o cadastro pelo CNPJ (receita.ts) lê a mesma resposta, só o que a empresa nova precisa.
+import { ehCnpj, limparDocumento } from '../../formatos';
 import { trocarRazaoSocial, razaoSocialDoCadastro, type OutraEmpresa } from './razaoSocial';
 import { definirRegime, definirSocios } from './regras';
 import type { DadosDaEmpresaNoEntregas, RegimeDoEntregas } from './entregas';
@@ -44,8 +45,8 @@ function enderecoEmTexto(d: Record<string, unknown>): string {
 export function retratoDaReceita(j: unknown, cnpjPedido: string, agora: Date): RetratoDaReceita | null {
   if (!j || typeof j !== 'object') return null;
   const d = j as Record<string, unknown>;
-  const cnpj = so(d.cnpj);
-  if (cnpj.length !== 14 || cnpj !== so(cnpjPedido)) return null;
+  const cnpj = limparDocumento(d.cnpj);
+  if (!ehCnpj(cnpj) || cnpj !== limparDocumento(cnpjPedido)) return null;
   const situacao = texto(d.descricao_situacao_cadastral).toUpperCase();
   const razaoSocial = texto(d.razao_social).toUpperCase();
   if (!situacao || !razaoSocial) return null;
@@ -83,7 +84,7 @@ export function retratoDaReceita(j: unknown, cnpjPedido: string, agora: Date): R
 export type FalhaDaReceita = 'invalido' | 'nao-encontrado' | 'limite' | 'fora-do-ar';
 
 export const MENSAGEM_DA_FALHA: Readonly<Record<FalhaDaReceita, string>> = {
-  'invalido': 'CNPJ inválido: confira os 14 números.',
+  'invalido': 'CNPJ inválido: confira os 14 caracteres.',
   'nao-encontrado': 'CNPJ não encontrado na Receita.',
   'limite': 'A consulta da Receita chegou ao limite de pedidos. Espere um minuto e tente de novo.',
   'fora-do-ar': 'A consulta da Receita não respondeu agora. Tente de novo daqui a pouco.',

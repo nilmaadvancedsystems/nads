@@ -2,6 +2,7 @@
 // Origem: conciliadorZINHO.html helpers (~L816-869): MONTHS, monthLabel, fmtBR, fmtBRL, pad2,
 // fmtDate, csvField, excelSerialToDate, parseDateFlexible, parseNumberFlexible;
 // cleanHistorico (~L906) e extractNfFromHistorico (~L916).
+import { cnpjsComLetrasNoTexto } from '../../formatos';
 import { brl as numeroBR } from '../../formatos';
 import type { Mes } from '../tipos';
 
@@ -106,8 +107,10 @@ export function lerNumeroFlexivel(v: unknown): number | null {
 export function limparHistorico(bruto: unknown): string {
   const s = String(bruto == null ? '' : bruto).trim();
   if (!s) return '';
-  const m = s.match(/(\d+\s*-\s*\d+\s*-\s*.+)$/);
-  return (m ? m[1] : s).replace(/\s*-\s*/g, '-').trim();
+  // o CNPJ com letras vira zeros do mesmo tamanho só para achar o começo; o texto que sai é o de verdade
+  const comoNumero = cnpjsComLetrasNoTexto(s).reduce((t, c) => t.slice(0, c.inicio) + '0'.repeat(c.fim - c.inicio) + t.slice(c.fim), s);
+  const m = comoNumero.match(/(\d+\s*-\s*\d+\s*-\s*.+)$/);
+  return (m ? s.slice(m.index) : s).replace(/\s*-\s*/g, '-').trim();
 }
 
 /** A NF é o primeiro trecho antes do '-' do histórico limpo (extractNfFromHistorico). */

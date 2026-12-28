@@ -122,3 +122,15 @@ describe('o mês', () => {
     expect(mes([nota({})], p).soNaPlanilha.map(s => s.situacao)).toEqual(['Não está no Fiscal', 'Sem número de nota', 'A Zelo não está no Alterdata']);
   });
 });
+
+describe('fornecedor com CNPJ com letras (desde 31/07/2026)', () => {
+  it('a nota acha a linha do extrato pelo CNPJ, e o histórico sai com a máscara', () => {
+    const f = '12ABC34501DE35';
+    const bytes = planilha([], [['POSTO D', 'NF 10', PECAS, 100, '', '', '12.ABC.345/01DE-35']]);
+    const linhas = lerPlanilhaDoAegro(bytes).linhas;
+    expect(linhas[0].cnpjs).toEqual([f]);
+    const n = nota({ f });
+    expect([...cruzar([n], linhas).values()][0].como).toBe('numero');
+    expect(mes([n], bytes).compras[0].historico).toContain('12.ABC.345/01DE-35');
+  });
+});

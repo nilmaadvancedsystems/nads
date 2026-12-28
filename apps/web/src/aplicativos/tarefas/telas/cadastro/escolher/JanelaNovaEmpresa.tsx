@@ -5,6 +5,7 @@
 import { BotaoAcao, BotaoFechar, Icone, Interruptor, MenuSuspenso, useJanela, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNovaEmpresa } from './useNovaEmpresa';
+import { formatos } from '@nads/core';
 
 const dataBr = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : iso; };
 
@@ -46,9 +47,9 @@ export function JanelaNovaEmpresa({ fechar }: { fechar: () => void }) {
           {/* o CNPJ em destaque: a Receita preenche o nome e, no Simples ou no MEI, o regime */}
           <div className={'registro-busca' + (vm.avisoReceita ? ' com-erro' : '')}>
             <Icone nome="search" />
-            <input type="text" inputMode="numeric" value={vm.cnpj} onChange={e => vm.setCnpj(e.target.value)} placeholder="CNPJ da empresa" autoFocus aria-label="CNPJ"
+            <input type="text" value={vm.cnpj} onChange={e => vm.setCnpj(e.target.value)} placeholder="CNPJ da empresa" autoFocus aria-label="CNPJ"
               onKeyDown={e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) void vm.buscar(); }} />
-            <BotaoAcao className="btn btn-ghost" carregando={vm.consultando} textoCarregando="Buscando…" disabled={vm.cnpj.replace(/\D/g, '').length !== 14} onClick={() => { void vm.buscar(); }}>
+            <BotaoAcao className="btn btn-ghost" carregando={vm.consultando} textoCarregando="Buscando…" disabled={!formatos.ehCnpj(formatos.documentoDigitado(vm.cnpj))} onClick={() => { void vm.buscar(); }}>
               Buscar na Receita
             </BotaoAcao>
           </div>

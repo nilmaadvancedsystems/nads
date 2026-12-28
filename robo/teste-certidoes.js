@@ -246,6 +246,11 @@ function contexto(pedidos, emitir) {
     igual('aviso: sem cadastro', R.uidDoResponsavelFiscal(null, equipe, chave), '');
   }
 
+  // o CNPJ com letras (28/12/2026)
+  verdade('CNPJ com letras é válido', R.cnpjValido('12.ABC.345/01DE-35'));
+  verdade('CNPJ com letras e dígito errado não é', !R.cnpjValido('12ABC34501DE36'));
+  igual('pedido com CNPJ com letras', R.motivoDoPedidoRuim(base({ cnpj: '12ABC34501DE35' })), '');
+
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô das certidões'));
   process.exit(falhas ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });

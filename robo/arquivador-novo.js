@@ -484,7 +484,7 @@ function conteudoXml(buf) {
   const g = re => (re.exec(t) || [])[1] || '';
   const prot = g(/<nProt>(\d{10,20})</);
   const ev = g(/<tpEvento>(\d{6})</);
-  const ch = ev ? g(/<ch(?:NFe|CTe|MDFe)>(\d{44})</) : g(/Id="(?:NFe|CTe|MDFe)(\d{44})"/);
+  const ch = ev ? g(/<ch(?:NFe|CTe|MDFe)>(\d{6}[A-Z\d]{12}\d{26})</) : g(/Id="(?:NFe|CTe|MDFe)(\d{6}[A-Z\d]{12}\d{26})"/);
   if (ch && prot) return 'XML:' + ch + ':' + (ev ? ev + ':' + g(/<nSeqEvento>(\d+)</) + ':' : '') + prot;
   return sha(Buffer.from(t, 'utf8'));
 }

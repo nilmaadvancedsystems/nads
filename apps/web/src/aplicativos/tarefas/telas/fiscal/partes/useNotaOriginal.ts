@@ -5,7 +5,7 @@
 // nesta aba. Nos exemplos, um XML montado do resumo (com descrições inventadas), só para ver a tela. Enquanto o pedido
 // espera, a tela diz o que o robô está fazendo e quantos pedidos há na fila, ou que ele está fora do ar (26/10/2026: "ta
 // bugado ou demora muito para puxar a nota"; a nota passa na frente da fila no robô).
-import { tarefas as t } from '@nads/core';
+import { tarefas as t, formatos } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { lerXmlsDosArquivos } from '../../../dados/arquivosXml';
 import { useSieg } from '../../../dados/repo';
@@ -65,7 +65,7 @@ export function useNotaOriginal(nota: t.sieg.NotaDoSieg, codigo: string | number
 
   return {
     /** dá para pedir: tem a empresa, a competência e a chave da NF-e/NFC-e */
-    pode: !!cod && !!comp && (sieg.exemplos || /^\d{44}$/.test(nota.chave)) && (nota.tipo === 'NF-e' || nota.tipo === 'NFC-e'),
+    pode: !!cod && !!comp && (sieg.exemplos || formatos.ehChave(nota.chave)) && (nota.tipo === 'NF-e' || nota.tipo === 'NFC-e'),
     fase: estado.fase,
     erro: estado.erro || '',
     andamento: meu?.andamento || (estado.fase === 'pedindo' ? esperandoORobo(sieg.robo()) : ''),

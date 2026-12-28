@@ -4,8 +4,8 @@
 // ou os dígitos do CPF/CNPJ (com ou sem pontuação). Entre várias que casam, vale a da conta bancária antes da de todas,
 // depois a do favorecido (CPF/CNPJ antes do nome) antes da de texto, e depois a mais específica: a que casa menos linhas do
 // mês, e então a de expressão mais longa. As duas da aplicação automática ficam abaixo de todas (17/12/2026).
-import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
-import { normalizarTexto } from '../../formatos';
+import { cpfValido } from '../../empresas/cadastro/receita';
+import { cnpjValido, cnpjsComLetrasNoTexto, ehCnpj, limparDocumento, normalizarTexto } from '../../formatos';
 import type { RegraDoLancatudo, SentidoDaRegra } from '../tipos';
 
 /** O histórico do extrato como vai no lançamento: sem o "0" solto do documento e sem espaço repetido (até 250 letras). */
@@ -15,7 +15,24 @@ export function historicoLimpo(h: string): string {
 
 /** Os dígitos do histórico, com a pontuação de CPF/CNPJ tirada ("12.345.678/0001-90" → "12345678000190"). */
 function digitosDoTexto(h: string): string {
-  return h.replace(/(\d)[./-](?=\d)/g, '$1');
+  // o CNPJ com letras vira a forma limpa antes, senão a pontuação dele ficaria pela metade
+  let t = h;
+  for (const c of cnpjsComLetrasNoTexto(h).reverse()) t = t.slice(0, c.inicio) + c.cnpj + t.slice(c.fim);
+  return t.replace(/(\d)[./-](?=\d)/g, '$1');
+}
+
+/** O texto sem os CNPJs com letras (os pedaços deles não são palavras do nome). */
+function semCnpjComLetras(h: string): string {
+  let t = h;
+  for (const c of cnpjsComLetrasNoTexto(h).reverse()) t = t.slice(0, c.inicio) + ' ' + t.slice(c.fim);
+  return t;
+}
+
+/** O CNPJ/CPF quando a expressão é só ele ('' = expressão de números sem número nenhum); null = não é um documento. */
+export function documentoDaExpressao(exp: string): string | null {
+  if (/^[\d\s./-]+$/.test(exp)) return exp.replace(/\D/g, '');
+  const d = limparDocumento(exp);
+  return /[A-Z]/.test(d) ? d : null;
 }
 
 /**
@@ -24,12 +41,14 @@ function digitosDoTexto(h: string): string {
  * própria empresa (que o leitor junta da linha de cima) nunca é o favorecido: passa para o próximo (17/12/2026).
  */
 export function documentoNoHistorico(h: string, cnpjDaEmpresa?: string): string | null {
-  const propria = semZerosDoCpf((cnpjDaEmpresa || '').replace(/\D/g, ''));
-  for (const m of digitosDoTexto(h).matchAll(/(?<!\d)(\d{14}|\d{11})(?!\d)/g)) {
-    const d = m[1];
+  const propria = semZerosDoCpf(limparDocumento(cnpjDaEmpresa));
+  const t = digitosDoTexto(h);
+  // os de número e os CNPJs com letras (só os que conferem: "PIX" colado ao CPF também tem 14 posições), na ordem do texto
+  const achados = [...[...t.matchAll(/(?<!\d)(?:\d{14}|\d{11})(?!\d)/g)].map(m => ({ d: m[0], i: m.index })), ...cnpjsComLetrasNoTexto(t).map(c => ({ d: c.cnpj, i: c.inicio }))];
+  for (const { d } of achados.sort((a, b) => a.i - b.i)) {
     if (propria && semZerosDoCpf(d) === propria) continue;
     // o BB imprime o CPF com 14 dígitos ("00052998224725"): vale como está, para não mudar a chave já gravada (17/12/2026)
-    if (d.length === 14 ? cnpjValido(d) || (d.startsWith('000') && cpfValido(d.slice(3))) : cpfValido(d)) return d;
+    if (ehCnpj(d) ? cnpjValido(d) || (d.startsWith('000') && cpfValido(d.slice(3))) : cpfValido(d)) return d;
   }
   return null;
 }
@@ -59,7 +78,7 @@ const GENERICAS = new Set(['boleto', 'boletos', 'titulo', 'titulos', 'tit', 'com
 export function chaveDoFavorecido(historico: string, cnpjDaEmpresa?: string): string | null {
   const doc = documentoNoHistorico(historico, cnpjDaEmpresa);
   if (doc) return 'doc:' + doc;
-  const palavras = normalizarTexto(historico).split(' ').filter(p => p && !/\d/.test(p));
+  const palavras = normalizarTexto(semCnpjComLetras(historico)).split(' ').filter(p => p && !/\d/.test(p));
   const nome = palavras.filter(p => !DA_TRANSACAO.has(p) && p.length > 1);
   if (!nome.some(p => !GENERICAS.has(p))) return null;
   return 'nome:' + nome.join(' ');
@@ -97,6 +116,8 @@ export function expressaoLimpa(exp: string): string {
 
 /** O CPF/CNPJ (válido) colado ao nome na regra de favorecido ("FULANO DE TAL" + os 11 dígitos do CPF): os dígitos e o nome sem ele. */
 function documentoColado(exp: string): { doc: string; nome: string } | null {
+  const c = cnpjsComLetrasNoTexto(exp)[0];
+  if (c) return { doc: c.cnpj, nome: (exp.slice(0, c.inicio) + ' ' + exp.slice(c.fim)).trim() };
   const m = /(?<!\d)(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/.exec(exp);
   if (!m) return null;
   const doc = m[1].replace(/\D/g, '');
@@ -131,7 +152,7 @@ const palavrasDoHistorico = guardado(h => {
   const lista = normalGuardado(h).split(' ');
   return { lista, todas: new Set(lista) };
 });
-const numerosDoHistorico = guardado(h => new Set(digitosDoTexto(h).match(/\d+/g) ?? []));
+const numerosDoHistorico = guardado(h => new Set([...(digitosDoTexto(h).match(/\d+/g) ?? []), ...cnpjsComLetrasNoTexto(h).map(c => c.cnpj)]));
 
 /** O nome da regra só vale com 2 palavras ou mais depois de tirar o número ("FULANO 987654321" não vira "FULANO", 17/12/2026). */
 const nomeQueServe = (n: string) => (normalizarTexto(n).split(' ').filter(Boolean).length >= 2 ? n : null);
@@ -150,7 +171,8 @@ const lerRegra = guardado((chave: string): RegraLida | null => {
   if (!exp) return null;
   if (tipo === 'favorecido') {
     // só dígitos (o CPF/CNPJ, com ou sem pontuação): o mesmo número inteiro no histórico
-    if (/^[\d\s./-]+$/.test(exp)) return { tipo: 'documento', doc: exp.replace(/\D/g, '') };
+    const so = documentoDaExpressao(exp);
+    if (so !== null) return { tipo: 'documento', doc: so };
     const palavras = (n: string) => normalizarTexto(n).split(' ').filter(Boolean);
     // o nome com o CPF/CNPJ colado (o Mister): casa pelo documento ou pelo nome sem ele; o número que não é documento (a raiz
     // do CNPJ "99.888.777 NOME", o CPF cortado "NOME 987654321") fica fora do nome (17/12/2026)
@@ -326,7 +348,7 @@ export function contarLinhasDasRegras(regras: readonly RegraDoLancatudo[], linha
   return vezes;
 }
 
-export const ehDocumento = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>) => r.tipo === 'favorecido' && /^[\d\s./-]+$/.test(r.expressao.trim());
+export const ehDocumento = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>) => r.tipo === 'favorecido' && documentoDaExpressao(r.expressao.trim()) !== null;
 
 /**
  * As palavras de rótulo do extrato (tipo de operação, tarifa, imposto, nome de banco). A regra de favorecido feita só delas
@@ -365,7 +387,7 @@ const ehGenerica = (c: Candidata) => regraGenerica(c.r);
 const nivel = (r: RegraDoLancatudo, propria?: EmpresaDasRegras) => (ehDaAplicacaoAutomatica(r) ? -1 : propria && ehDaPropriaEmpresa(r, propria) ? 0 : 1);
 const classe = (c: Candidata) => (ehDocumento(c.r) ? 2 : c.r.tipo === 'favorecido' && !ehRotuloDoBanco(c.r) && !c.cortada ? 1 : 0);
 // o documento mede só os dígitos (a pontuação digitada mudava o peso)
-const tamanho = (r: RegraDoLancatudo) => (ehDocumento(r) ? r.expressao.replace(/\D/g, '').length : normalGuardado(limpaGuardada(r.expressao)).length);
+const tamanho = (r: RegraDoLancatudo) => (ehDocumento(r) ? documentoDaExpressao(r.expressao.trim())!.length : normalGuardado(limpaGuardada(r.expressao)).length);
 // (a casada pelo nome cortado perde da que casa por inteiro, antes do tamanho)
 const mais = (ca: Candidata, cb: Candidata, propria?: EmpresaDasRegras, vezes?: ReadonlyMap<string, number>) => {
   const a = ca.r, b = cb.r;
@@ -390,18 +412,20 @@ const mais = (ca: Candidata, cb: Candidata, propria?: EmpresaDasRegras, vezes?: 
  * ALFA E BETA", "ALFA FLORESTAL"); com outro nome junto ("... LOJA GAMA NF 123 ALFA E BETA") não.
  */
 export function ehDaPropriaEmpresa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, propria: EmpresaDasRegras): boolean {
-  const cnpj = semZerosDoCpf((propria.cnpj || '').replace(/\D/g, ''));
+  const cnpj = semZerosDoCpf(limparDocumento(propria.cnpj));
   const razao = normalizarTexto(propria.razaoSocial || '').split(' ').filter(Boolean);
   const exp = expressaoLimpa(r.expressao);
   const eNome = (nome: string[]) => !!razao.length && nome.length > 0 && nome[0] === razao[0]
     && nome.every((p, i) => razao.includes(p) || (i === nome.length - 1 && razao.some(x => x.startsWith(p))));
   if (r.tipo === 'favorecido') {
-    if (/^[\d\s./-]+$/.test(exp)) return !!cnpj && semZerosDoCpf(exp.replace(/\D/g, '')) === cnpj;
-    return eNome(normalizarTexto(exp).split(' ').filter(p => p && !/\d/.test(p)));
+    const so = documentoDaExpressao(exp);
+    if (so !== null) return !!cnpj && semZerosDoCpf(so) === cnpj;
+    return eNome(normalizarTexto(semCnpjComLetras(exp)).split(' ').filter(p => p && !/\d/.test(p)));
   }
   if (cnpj && digitosDoTexto(exp).match(/\d+/g)?.some(d => semZerosDoCpf(d) === cnpj)) return true;
+  if (cnpj && cnpjsComLetrasNoTexto(exp).some(c => c.cnpj === cnpj)) return true;
   if (!razao.length) return false;
-  const palavras = normalizarTexto(exp.replace(/\*/g, ' ')).split(' ').filter(p => p && !/\d/.test(p));
+  const palavras = normalizarTexto(semCnpjComLetras(exp).replace(/\*/g, ' ')).split(' ').filter(p => p && !/\d/.test(p));
   const i = palavras.indexOf(razao[0]);
   if (i < 0) return false;
   // o trecho do nome: a partir da primeira palavra da razão, enquanto as palavras estão nela (a última pode vir cortada)
@@ -421,7 +445,7 @@ export function ehDaPropriaEmpresa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao
  * começo da razão social; com o CNPJ e sem a razão nem a marca, sai só o CNPJ. O histórico do lançamento não muda.
  */
 export function semOPagador(h: string, cnpjDaEmpresa?: string, razaoSocial?: string): string {
-  const d = (cnpjDaEmpresa || '').replace(/\D/g, '');
+  const d = limparDocumento(cnpjDaEmpresa);
   const razao = normalizarTexto(razaoSocial || '');
   // quantas palavras do fim do texto são o começo da razão social (0 = nenhuma)
   const nomeNoFim = (texto: string, minimo: number) => {
@@ -435,10 +459,12 @@ export function semOPagador(h: string, cnpjDaEmpresa?: string, razaoSocial?: str
     return k >= minimo ? k : 0;
   };
   let m: RegExpExecArray | null = null;
-  if (d.length === 14 || d.length === 11) m = new RegExp('(?<!\\d)' + d.split('').join('[\\s./-]?') + '(?!\\d)').exec(h);
+  if (ehCnpj(d) || d.length === 11) m = new RegExp('(?<!\\d)' + d.split('').join('[\\s./-]?') + '(?!\\d)', 'i').exec(h);
   else if (razao) {
     // sem o CNPJ: o número com cara de CNPJ logo depois de pelo menos duas palavras da razão social
-    for (const x of h.matchAll(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}[\s/]?\d{4}-?\d{2}(?!\d)/g)) if (nomeNoFim(h.slice(0, x.index), 2)) { m = x; break; }
+    const comLetras = cnpjsComLetrasNoTexto(h).map(c => Object.assign([h.slice(c.inicio, c.fim)], { index: c.inicio, input: h }) as RegExpExecArray);
+    const candidatos = [...h.matchAll(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}[\s/]?\d{4}-?\d{2}(?!\d)/g), ...comLetras].sort((a, b) => a.index - b.index);
+    for (const x of candidatos) if (nomeNoFim(h.slice(0, x.index), 2)) { m = x; break; }
   }
   if (!m) return h;
   let antes = h.slice(0, m.index);

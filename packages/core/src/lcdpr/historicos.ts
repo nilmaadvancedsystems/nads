@@ -5,7 +5,8 @@
 // mais o número e o fornecedor) e a conta em que ele costuma cair; e as contas usadas, com o nome. Guardado por empresa
 // (lcdprEmpresas/{empresa}/cadastros/alterdata), vai para a lupa do histórico padrão e das contas da janela do lançamento.
 import * as XLSX from 'xlsx';
-import { aplicarModelo, categoriaDaConta, soDigitos } from './classificar';
+import { cnpjValido as cnpjConfere, cnpjsComLetrasNoTexto, ehCnpj, limparDocumento } from '../formatos';
+import { aplicarModelo, categoriaDaConta } from './classificar';
 import { MODELOS } from './padrao';
 import type { Categoria, Lancamento } from './tipos';
 
@@ -102,14 +103,7 @@ export const FORNECEDOR_PARCELA = 0.75;
 
 /** O CNPJ é válido? (14 dígitos, os dois verificadores certos, sem ser tudo o mesmo dígito) */
 export function cnpjValido(v: string): boolean {
-  const d = soDigitos(v);
-  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
-  const dv = (n: number) => {
-    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const r = pesos.reduce((t, p, i) => t + p * Number(d[i]), 0) % 11;
-    return r < 2 ? 0 : 11 - r;
-  };
-  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+  return cnpjConfere(v);
 }
 
 /**
@@ -117,11 +111,14 @@ export function cnpjValido(v: string): boolean {
  * Só CNPJ: o CPF de quem é pessoa física não é guardado (LGPD).
  */
 export function cnpjDoTexto(texto: string): string {
+  // o primeiro que aparece no texto, de número ou com letras
+  const comLetras = cnpjsComLetrasNoTexto(String(texto || ''))[0];
   for (const m of String(texto || '').matchAll(/(?<!\d)(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/g)) {
-    const d = soDigitos(m[1]);
+    const d = limparDocumento(m[1]);
+    if (comLetras && comLetras.inicio < m.index) break;
     if (cnpjValido(d)) return d;
   }
-  return '';
+  return comLetras?.cnpj || '';
 }
 
 /** Uma linha lançada antes: o CNPJ do fornecedor, a conta, o código do histórico (se houver) e o texto (se houver). */
@@ -134,8 +131,8 @@ export interface LinhaDoFornecedor { cnpj: string; conta: string; codHist?: stri
 export function fornecedoresDasLinhas(linhas: readonly LinhaDoFornecedor[]): FornecedorAprendido[] {
   const porCnpj = new Map<string, Map<string, { codigos: string[]; textos: string[] }>>();
   for (const l of linhas) {
-    const cnpj = soDigitos(l.cnpj), conta = limpa(l.conta);
-    if (cnpj.length !== 14 || !conta) continue;
+    const cnpj = limparDocumento(l.cnpj), conta = limpa(l.conta);
+    if (!ehCnpj(cnpj) || !conta) continue;
     const contas = porCnpj.get(cnpj) || new Map<string, { codigos: string[]; textos: string[] }>();
     const g = contas.get(conta) || { codigos: [], textos: [] };
     g.codigos.push(limpa(l.codHist));
@@ -169,7 +166,7 @@ export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: { f
   let mudou = false;
   const novos = lancs.map(l => {
     if (l.origem === 'Manual' || l.origemRegra === 'Manual') return l;
-    const f = porCnpj.get(soDigitos(l.cnpj));
+    const f = porCnpj.get(limparDocumento(l.cnpj));
     if (!f || (!l.revisar && l.contaDeved === f.conta)) return l;
     const categoria = categoriaDaConta(categorias, f.conta, f.codHist);
     // o texto: o que esse fornecedor teve antes; sem ele, o do código do histórico; sem ele, o da categoria; sem ela, o da NF
@@ -182,7 +179,7 @@ export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: { f
 
 /** O fornecedor do lançamento nos anos anteriores (para a tela dizer "14 de 15 vezes na 875"), ou null. */
 export function fornecedorDosAnosAnteriores(l: Pick<Lancamento, 'cnpj'>, cad: { fornecedores: readonly FornecedorAprendido[] }): FornecedorAprendido | null {
-  const d = soDigitos(l.cnpj);
+  const d = limparDocumento(l.cnpj);
   return (d && cad.fornecedores.find(f => f.cnpj === d)) || null;
 }
 
@@ -245,8 +242,8 @@ export function cadastrosDoDocumento(d: unknown): CadastrosDoAlterdata {
   return {
     historicos: lista(o.historicos).map(h => ({ codigo: texto(h.codigo, 20), modelo: texto(h.modelo), conta: texto(h.conta, 20), contaNome: texto(h.contaNome, 200), usos: numero(h.usos) })).filter(h => h.codigo && h.modelo),
     contas: lista(o.contas).map(c => ({ codigo: texto(c.codigo, 20), nome: texto(c.nome, 200), usos: numero(c.usos) })).filter(c => c.codigo),
-    fornecedores: lista(o.fornecedores).map(f => ({ cnpj: soDigitos(texto(f.cnpj, 20)), conta: texto(f.conta, 20), codHist: texto(f.codHist, 20), usos: numero(f.usos), total: numero(f.total), ...(texto(f.modelo) ? { modelo: texto(f.modelo) } : {}) }))
-      .filter(f => f.cnpj.length === 14 && f.conta),
+    fornecedores: lista(o.fornecedores).map(f => ({ cnpj: limparDocumento(texto(f.cnpj, 20)), conta: texto(f.conta, 20), codHist: texto(f.codHist, 20), usos: numero(f.usos), total: numero(f.total), ...(texto(f.modelo) ? { modelo: texto(f.modelo) } : {}) }))
+      .filter(f => ehCnpj(f.cnpj) && f.conta),
     arquivo: texto(o.arquivo, 200), em: texto(o.em, 40), lancamentos: numero(o.lancamentos), de: texto(o.de, 7), ate: texto(o.ate, 7),
   };
 }

@@ -5,11 +5,13 @@
 // CNPJ é o da própria empresa e os sócios vão só pelo nome, nunca o CPF (R5). Cliente pessoa física (CPF) não tem ficha.
 // O robô do PC grava resumo/ficha. Só a lógica (sem tela e sem banco).
 
+import { ehCnpj, limparDocumento } from '../formatos/documento';
+
 /** O que vai para o espelho (resumo/ficha). */
 export interface FichaDoEspelho {
   razaoSocial: string;
   nomeFantasia?: string;
-  /** só os 14 números */
+  /** as 14 posições, sem a pontuação */
   cnpj: string;
   inscricaoEstadual?: string;
   regime: string;
@@ -40,10 +42,10 @@ function cnaeEscrito(c: string): string {
 /** A ficha do cliente para o espelho; null quando não há o retrato da Receita ou o cliente não é empresa (CPF). */
 export function fichaDoCliente(cliente: ClienteParaFicha | null | undefined, regime: string): FichaDoEspelho | null {
   if (!cliente) return null;
-  const cnpj = String(cliente.documento ?? '').replace(/\D/g, '');
+  const cnpj = limparDocumento(cliente.documento);
   const r = cliente.receita;
   const razaoSocial = texto(r?.razaoSocial);
-  if (cnpj.length !== 14 || !r || !razaoSocial) return null;
+  if (!ehCnpj(cnpj) || !r || !razaoSocial) return null;
   const nomeFantasia = texto(cliente.nomeFantasia);
   const ie = texto(cliente.inscricaoEstadual, 30);
   const cod = texto(r.cnae, 20);

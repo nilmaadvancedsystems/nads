@@ -12,6 +12,7 @@ import { useCategoriasDp, useEnviosDp } from '../../dados/repo';
 import { useClientesDoDp } from './useClientesDoDp';
 import { useDocumentosDoDp } from './useDocumentosDoDp';
 import { documentoFormatado } from '../financeiro/formatosDaNota';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 export type TopicoDoClienteDp = 'identificacao' | 'obrigacoes' | 'entrega';
 
@@ -52,12 +53,11 @@ export function useConfiguracoesDoDp() {
   const [soMudados, setSoMudados] = useState(false);
   const [aberto, setAberto] = useState<number | null>(null);
   const [topico, setTopico] = useState<TopicoDoClienteDp>('obrigacoes');
-  const buscaDigitos = busca.replace(/\D/g, '');
   const achadas = busca.trim()
     ? new Set([
       ...empresas.buscarEmpresas(dp.clientes.map(c => ({ codigo: c.codigo, nome: c.nomeNaTela, regime: c.enquadramento })), busca).map(e => e.codigo),
       // a busca pelo CNPJ/CPF (com ou sem pontos)
-      ...(buscaDigitos.length >= 5 ? dp.clientes.filter(c => (documentoDoCodigo.get(c.codigo) || '').includes(buscaDigitos)).map(c => c.codigo) : []),
+      ...dp.clientes.filter(c => documentoCombina(documentoDoCodigo.get(c.codigo), busca, 5)).map(c => c.codigo),
     ])
     : null;
   const rotuloDe = (id: string) => empresas.OBRIGACOES_DP.find(o => o.id === id)?.rotulo || categorias.find(c => c.id === id)?.rotulo || id;

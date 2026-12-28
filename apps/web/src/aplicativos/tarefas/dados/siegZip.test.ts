@@ -100,3 +100,13 @@ describe('o .zip do período', () => {
     expect((await nomes('pdf')).map(x => x[0])).toEqual([b + ' - X.pdf']);
   });
 });
+
+describe('chave com letras no .zip do período', () => {
+  it('o PDF acompanha a nota pela chave do Id', async () => {
+    const chave = '31261212ABC34501DE35550010000001231123456782';
+    const z = zip([['nota-nfe.xml', '<NFe><infNFe Id="NFe' + chave + '"><ide><dhEmi>2026-12-10T10:00:00-03:00</dhEmi></ide></infNFe></NFe>'], ['PDF/' + chave + ' - X.pdf', 'p'],
+      ['fora-nfe.xml', '<NFe><infNFe Id="NFe' + '1'.repeat(44) + '"><ide><dhEmi>2026-01-10T10:00:00-03:00</dhEmi></ide></infNFe></NFe>'], ['PDF/' + '1'.repeat(44) + ' - X.pdf', 'q']]);
+    const r = abrir((await zipDoPeriodo([z], '2026-12-01', '2026-12-31', 'ambos')).bytes);
+    expect(r.map(x => x[0])).toEqual(['nota-nfe.xml', 'PDF/' + chave + ' - X.pdf']);
+  });
+});

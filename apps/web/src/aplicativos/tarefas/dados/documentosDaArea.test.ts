@@ -82,3 +82,13 @@ describe('o aprovado (27/11/2026: "nao tem botao de aprovar")', () => {
     expect(recebidosDoFiltro([r], 'aprovados', agora, new Set()).map(x => x.id)).toEqual(['a']);
   });
 });
+
+describe('CNPJ com letras nos documentos', () => {
+  it('acha no texto na ordem em que aparece, junto com os de números', () => {
+    expect(cnpjsDoTexto('A 12.ABC.345/01DE-35 e B 12.345.678/0001-90')).toEqual(['12ABC34501DE35', '12345678000190']);
+  });
+  it('a empresa do arquivo pelo CNPJ com letras', () => {
+    const empresas = [{ codigo: 1, nome: 'UM' }, { codigo: 2, nome: 'DOIS' }];
+    expect(empresaDoArquivo(empresas, 'x.pdf', ['12ABC34501DE35'], new Map([[1, '12345678000190'], [2, '12.ABC.345/01DE-35']]))?.codigo).toBe(2);
+  });
+});

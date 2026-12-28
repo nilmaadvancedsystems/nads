@@ -230,3 +230,13 @@ describe('janela do e-CAC (23h às 8h, Brasília)', () => {
     expect(esperaAteAJanela(as('23:30'))).toBe(0);
   });
 });
+
+describe('o extrato com o CNPJ com letras', () => {
+  it('lê o CNPJ e o número da declaração inteiros e casa com a empresa', () => {
+    const e = extratoDoPgdas(EXTRATO.replace('99.888.777/0001-66', '12.ABC.345/01DE-35').replace('99888777202610002', '12ABC345202610002'))!;
+    expect(e.cnpj).toBe('12ABC34501DE35');
+    expect(e.declaracao).toBe('12ABC345202610002');
+    expect(extratoDaEmpresa(e, '12.ABC.345/01DE-35')).toBe(true);
+    expect(extratoDaEmpresa(e, '12345000000100')).toBe(false);
+  });
+});

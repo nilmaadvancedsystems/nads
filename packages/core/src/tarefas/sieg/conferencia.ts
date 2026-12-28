@@ -6,6 +6,7 @@
 //   - conferirValores: nota a nota, o XML x o relatório do Alterdata — valor diferente, cancelada que foi lançada e
 //     lançada que não está nos XMLs.
 import type { Nota } from '../../conferencia/tipos';
+import { limparDocumento } from '../../formatos/documento';
 import type { NotaDoSieg, NotasSieg } from './index';
 
 /** Um item que precisa de revisão. */
@@ -86,7 +87,7 @@ export interface ConferenciaDeValores {
  */
 export function conferirValores(doXml: NotaDoSieg[], doAlterdata: readonly Nota[], lado: 'emitidas' | 'recebidas'): ConferenciaDeValores {
   const outra = (n: NotaDoSieg) => (lado === 'emitidas' ? n.destinatario : n.emitente);
-  const docDe = (v: unknown) => String(v || '').replace(/\D/g, '');
+  const docDe = (v: unknown) => limparDocumento(v || '');
   // o Alterdata: uma nota pode vir em várias linhas (uma por CFOP): soma
   const lancadas = new Map<string, { numero: string; nome: string; data: string; doc: string; valor: number }>();
   for (const a of doAlterdata) {

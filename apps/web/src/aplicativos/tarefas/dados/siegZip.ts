@@ -75,7 +75,7 @@ export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: stri
     if (evento) { eventos.push({ e, chave: evento[1], data: dataDoXml(xml, ['dhEvento', 'dhRegEvento', 'dhProc']) }); continue; }
     const ok = dentro(dataDoXml(xml, ['dhEmi', 'dEmi', 'dhProc', 'DataEmissao', 'Competencia']));
     notas.set(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''), ok);
-    const chave = /Id="(?:NFe|CTe|NFS)(\d{44,50})"/.exec(xml)?.[1];
+    const chave = /Id="(?:NFe|CTe|NFS)(\d{44,50}|\d{6}[A-Z\d]{12}\d{26}|\d{9}[A-Z\d]{12}\d{29})"/.exec(xml)?.[1];
     if (chave) notas.set(chave, ok);
     if (ok) ficam.add(e);
   }

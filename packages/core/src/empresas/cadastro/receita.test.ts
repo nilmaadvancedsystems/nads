@@ -33,3 +33,11 @@ describe('o cadastro pelo CNPJ (13/10/2026)', () => {
     expect(dadosDaReceita({ message: 'CNPJ não encontrado' })).toBeNull();
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('valida, formata e lê da Receita com as letras', () => {
+    expect([cnpjValido('12.ABC.345/01DE-35'), documentoValido('12abc34501de35'), cnpjValido('12ABC34501DE36')]).toEqual([true, true, false]);
+    expect(cnpjFormatado('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+    expect(dadosDaReceita({ cnpj: '12ABC34501DE35', razao_social: 'Empresa Inventada' })?.cnpj).toBe('12ABC34501DE35');
+  });
+});

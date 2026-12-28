@@ -4,6 +4,7 @@
 import { financeiro } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useCaixa, useContasPagar } from '../../dados/repo';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 /** vazio = todos (o MenuDeFiltro do DP volta ao vazio no Todos) */
 export type FiltroDeFornecedores = '' | 'ativos' | 'inativos';
@@ -30,9 +31,8 @@ export function useFornecedores() {
   }, [contas.lista]);
 
   const q = busca.trim().toLowerCase();
-  const qd = busca.replace(/\D/g, '');
   const linhas = fornecedores.lista
-    .filter(f => (!filtro || (filtro === 'ativos') === f.ativo) && (!q || (f.razaoSocial + ' ' + f.nomeFantasia).toLowerCase().includes(q) || (qd.length >= 3 && f.documento.includes(qd))))
+    .filter(f => (!filtro || (filtro === 'ativos') === f.ativo) && (!q || (f.razaoSocial + ' ' + f.nomeFantasia).toLowerCase().includes(q) || documentoCombina(f.documento, busca, 3)))
     .map(f => {
       const conta = plano.lista.find(c => c.id === financeiro.contaPadraoDoFornecedor(f, plano.lista));
       return { fornecedor: f, nome: financeiro.nomeDoFornecedor(f), conta, contas: quantas.get(f.id) || 0 };

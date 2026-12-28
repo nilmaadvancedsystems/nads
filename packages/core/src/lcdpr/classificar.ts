@@ -2,16 +2,14 @@
 // maior parte do valor dela (o item principal manda, não o primeiro da lista); o CT-e é sempre frete (a categoria
 // escolhida na Configuração geral); sem regra, o lançamento vai para REVISAR. Aqui também: o histórico pelo modelo, a
 // categoria escolhida à mão, os grupos do que falta revisar, a busca e a regra nova sugerida depois de classificar à mão.
+import { documentoComPontuacao, limparDocumento } from '../formatos';
 import type { Categoria, ConfigLcdpr, Lancamento, OrigemDaRegra, OrigemDoDocumento, RegraNcm } from './tipos';
 
 export const soDigitos = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 
 /** CPF (11) ou CNPJ (14) com a máscara; o resto como veio. */
 export function cpfCnpjFormatado(v: string): string {
-  const d = soDigitos(v);
-  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-  return d;
+  return documentoComPontuacao(v);
 }
 
 /** O histórico pelo modelo: {{doc}}, {{fornecedor}} e {{cnpj}} (com a máscara). */
@@ -84,7 +82,7 @@ export function lancamentoDoDocumento(doc: DocumentoDoSieg, origem: OrigemDoDocu
   const ie = (s: string) => soDigitos(s).replace(/^0+/, '');
   const vinculo = doc.ieDest ? c.ieDest.find(x => ie(x.ie) && ie(x.ie) === ie(doc.ieDest)) : undefined;
   return {
-    id, origem, data: doc.data, documento: doc.documento, cnpj: soDigitos(doc.cnpj), fornecedor: doc.fornecedor,
+    id, origem, data: doc.data, documento: doc.documento, cnpj: limparDocumento(doc.cnpj), fornecedor: doc.fornecedor,
     categoria: m ? categoriaDaConta(c.categorias, m.conta, m.codHist) : '',
     contaDeved: m ? m.conta : '', contaCred: c.config.contaCredoraPadrao, codHist: m ? m.codHist || '' : '',
     historico: m ? aplicarModelo(m.historico, doc) : HISTORICO_SEM_REGRA,

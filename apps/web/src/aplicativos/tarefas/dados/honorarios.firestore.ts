@@ -5,7 +5,7 @@
 //     observacoes?, por, em}; ao vivo.
 // O boleto pelo Efí (19/11/2026): no contrato, diaVencimento? e boletosEfi.{AAAA-MM} (o pedido da tela; o robô
 // robo/boletos-efi.js emite e grava o resultado); a multa, os juros e o dia padrão em config/boletoEfi (só o admin grava).
-import { financeiro } from '@nads/core';
+import { financeiro, formatos } from '@nads/core';
 import { addDoc, collection, deleteDoc as deleteDocBruto, deleteField, doc, onSnapshot, setDoc as setDocBruto, updateDoc as updateDocBruto } from 'firebase/firestore';
 import { travar } from '../../../comum/disjuntorDeGravacao';
 import { guardar } from '../../../comum/modoDesenvolvedor';
@@ -39,7 +39,7 @@ function cobrancasDoBanco(v: unknown): Record<string, { em: string; por: string 
 function contratoDoBanco(id: string, d: Record<string, unknown>): financeiro.ContratoDeHonorario {
   const boletosEfi = financeiro.boletosEfiDoBanco(d.boletosEfi);
   return {
-    id, clienteId: texto(d.clienteId), codigo: texto(d.codigo), nome: texto(d.nome), cnpj: texto(d.cnpj).replace(/\D/g, ''),
+    id, clienteId: texto(d.clienteId), codigo: texto(d.codigo), nome: texto(d.nome), cnpj: formatos.limparDocumento(texto(d.cnpj)),
     valor: Number(d.valor) || 0, ativo: d.ativo !== false, observacoes: texto(d.observacoes) || undefined, cobrancas: cobrancasDoBanco(d.cobrancas),
     ...(financeiro.diaDeVencimentoValido(d.diaVencimento) ? { diaVencimento: d.diaVencimento } : {}),
     ...(boletosEfi ? { boletosEfi } : {}),
@@ -91,7 +91,7 @@ export function criarHonorariosFirestore(): RepoHonorarios {
     async salvarContrato(d, quem) {
       const agora = new Date().toISOString();
       const base = {
-        clienteId: d.clienteId, codigo: d.codigo.trim(), nome: d.nome.trim(), cnpj: d.cnpj.replace(/\D/g, ''),
+        clienteId: d.clienteId, codigo: d.codigo.trim(), nome: d.nome.trim(), cnpj: formatos.limparDocumento(d.cnpj),
         valor: Math.round(d.valor * 100) / 100, ativo: d.ativo, ...(d.observacoes?.trim() ? { observacoes: d.observacoes.trim() } : {}),
       };
       const antes = d.id ? contratos?.lista.find(x => x.id === d.id) : undefined;

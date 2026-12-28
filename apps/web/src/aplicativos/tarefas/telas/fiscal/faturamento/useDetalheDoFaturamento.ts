@@ -7,6 +7,7 @@ import { formatos, tarefas as t } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useContabilDaEmpresa } from '../../../../../comum/contabilDaEmpresa';
 import { useFgts, useSieg } from '../../../dados/repo';
+import { documentoCombina } from '../../../../../comum/documentoNaBusca';
 
 const f = t.sieg;
 
@@ -99,7 +100,7 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
   const q = normal(busca.trim());
   const soDigitos = busca.replace(/\D/g, '');
   const achados = q ? grupos.flatMap(g => {
-    if (normal(g.rotulo).includes(q) || (soDigitos.length >= 3 && g.doc.includes(soDigitos))) return [g];
+    if (normal(g.rotulo).includes(q) || documentoCombina(g.doc, busca, 3)) return [g];
     const notasAchadas = soDigitos ? g.notas.filter(x => x.nota.numero.includes(soDigitos)) : [];
     return notasAchadas.length ? [{ ...g, notas: notasAchadas }] : [];
   }) : grupos;

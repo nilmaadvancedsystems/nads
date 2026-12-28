@@ -3,9 +3,10 @@
 // armazenado no banco"). Recebe o texto do PDF, uma linha por linha da página (o rótulo numa linha e o valor na de baixo, às
 // vezes dois campos na mesma linha), e devolve o que a consulta à Receita devolveria, com o regime MEI. Diferente do cartão
 // CNPJ, o PDF é guardado (cadastro/{empresa}/documentos/ccmei).
+import { documentoDigitado } from '../../formatos';
 import type { DadosDaReceita } from './receita';
 
-const CNPJ = /\b(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\b/;
+const CNPJ = /\b([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})\b/;
 const CPF = /\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b/;
 const DATA = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -49,7 +50,7 @@ export function lerCcmei(texto: string): DadosDoCcmei | null {
   const atividade = abaixo(linhas, 'ATIVIDADE PRINCIPAL (CNAE)');
   const ma = atividade.match(/^(\d{4}-\d\/\d{2})\s*-\s*(.+)$/);
   return {
-    cnpj: cnpj.replace(/\D/g, ''),
+    cnpj: documentoDigitado(cnpj),
     razaoSocial,
     fantasia: '',
     situacao,

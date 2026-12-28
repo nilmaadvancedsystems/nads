@@ -189,3 +189,11 @@ describe('o resumo do mês no siegNotas', () => {
     expect(lerConferenciaIbsCbs({ em: 'x', notas: 'lixo' })).toMatchObject({ notas: [], emitidas: { conferidas: 0 } });
   });
 });
+
+describe('a NF-e com o CNPJ com letras', () => {
+  const CHAVE_COM_LETRAS = '31261212ABC34501DE35550010000001231123456782';
+  it('é do cliente e a chave vai inteira', () => {
+    const n = notaParaConferir(nfe({ chave: CHAVE_COM_LETRAS, emit: '12ABC34501DE35' }), '12.ABC.345/01DE-35');
+    expect(n).toMatchObject({ lado: 'emitida' });
+  });
+});

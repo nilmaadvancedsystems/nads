@@ -14,6 +14,9 @@
 // documento sem título conhecido) aqui não é adivinhado: vai para NÃO IDENTIFICADOS com o motivo, ou fica na origem.
 'use strict';
 
+// o CNPJ e a chave com letras (desde 2026): a base é packages/core/src/formatos/documento.ts
+const { limparDocumento, limparChave, ehCnpj, ehChave, cnpjValido: cnpjConfere, cnpjsComLetrasNoTexto } = require('./gerado/documento');
+
 const LIMIAR = 0.85;                       // Dicionário §3: confiança mínima do Roteador
 const OCR_TETO = 0.9;                      // texto lido por OCR nunca passa disso (pedido de 21/10/2026)
 const ESCRITORIO = new Set(['27872981000113', '03231837600']);   // 03: CNPJ da Nilma e CPF da contadora nunca são o cliente
@@ -38,6 +41,14 @@ const CONTEINER = /\.(zip|rar|7z)$/i;                            // Dicionário 
 const semAcento = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const so = s => String(s == null ? '' : s).replace(/\D/g, '');
 const dois = n => String(n).padStart(2, '0');
+/** A chave de 44 com letras no CNPJ do emitente escrita no texto (corrida, em blocos ou pontuada); só a que confere. */
+function chaveComLetrasNoTexto(u) {
+  for (const m of String(u || '').matchAll(/(?<![\d.\/-])\d(?:[ .\/-]?\d){5}(?:[ .\/-]?[A-Z\d]){12}(?:[ .\/-]?\d){26}(?![ .\/-]?\d)/g)) {
+    const d = limparChave(m[0]);
+    if (/[A-Z]/.test(d) && ehChave(d) && require('./arquivador-chaves').chaveValida(d)) return d;
+  }
+  return null;
+}
 /** Maiúsculas, sem acento, espaços colapsados: é nisso que as regras procuram. */
 const norm = s => semAcento(s).toUpperCase().replace(/[ \t\u00a0]+/g, ' ').replace(/(\d) ?\/ ?(?=\d)/g, '$1/');   // "01 / 01 / 2026" (BB) = "01/01/2026"
 /** Só letras e números (para comparar nomes de empresa: "A7 COMÉRCIO DE VEÍCULOS LTDA." = "A7COMERCIODEVEICULOSLTDA"). */
@@ -186,9 +197,7 @@ function anoDaPasta(rel) {
 // CNPJ / CPF
 // ---------------------------------------------------------------------------------------------------------------------
 function cnpjValido(d) {
-  if (!/^\d{14}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
-  const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += +d[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
-  return calc(12) === +d[12] && calc(13) === +d[13];
+  return ehCnpj(String(d)) && cnpjConfere(d);
 }
 function cpfValido(d) {
   if (!/^\d{11}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
@@ -203,27 +212,34 @@ function cpfValido(d) {
 function documentosDoTexto(t, grudados) {
   // B9b (Vitor, 29/10/2026): o OCR lê o ponto do CNPJ como vírgula ("51.159,571/0001-04", "17,713.597/0001-14"): a máscara com vírgula vale (o tamanho do texto não muda;
   // o dígito verificador continua conferindo)
-  const s = String(t || '').replace(/(?<!\d)(\d{2})[.,](\d{3})[.,](\d{3}\/\d{4}-\d{2})/g, '$1.$2.$3');
+  const s = String(t || '').replace(/(?<!\d)([A-Z\d]{2})[.,]([A-Z\d]{3})[.,]([A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/g, '$1.$2.$3');
   const achados = [];
   const re = /(?<![\d./-])(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{14})(?![\d])/g;
   let m;
   while ((m = re.exec(s))) {
-    const d = so(m[1]);
+    const d = limparDocumento(m[1]);
     if ((d.length === 14 && cnpjValido(d)) || (d.length === 11 && cpfValido(d))) achados.push({ doc: d, pos: m.index });
   }
   // "053.997.059/0001-62": o Bradesco imprime o CNPJ com um zero à frente (15 dígitos)
-  const re15 = /(?<![\d])0(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})-(\d{2})(?![\d])/g;
+  const re15 = /(?<![\d])0([A-Z\d]{2})\.([A-Z\d]{3})\.([A-Z\d]{3})\/([A-Z\d]{4})-(\d{2})(?![\d])/g;
   while ((m = re15.exec(s))) {
-    const d = m.slice(1, 6).join('');
+    const d = limparDocumento(m.slice(1, 6).join(''));
     if (cnpjValido(d)) achados.push({ doc: d, pos: m.index });
   }
   // o CNPJ formatado grudado no número de antes (27/10/2026: o recibo do SEDIF da DeSTDA imprime a inscrição estadual e o
   // CNPJ colados, "680737193000101.884.649/0001-85"): a máscara já diz onde ele começa. Só com `grudados` (o documento sem
   // título conhecido e a pasta de origem da migração): o DANFE da HELLO também cola, e lá vale a decisão do 2º lote do Vitor
-  const reGrudado = grudados ? /(?<=\d)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})(?![\d])/g : null;
+  const reGrudado = grudados ? /(?<=\d)([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})(?![\d])/g : null;
   while (reGrudado && (m = reGrudado.exec(s))) {
-    const d = so(m[1]);
+    const d = limparDocumento(m[1]);
     if (cnpjValido(d) && !achados.some(a => a.doc === d && Math.abs(a.pos - m.index) <= 1)) achados.push({ doc: d, pos: m.index });
+  }
+  // os CNPJs com letras (desde 2026), já com os verificadores conferidos
+  for (const x of cnpjsComLetrasNoTexto(s)) if (!achados.some(a => a.doc === x.cnpj && Math.abs(a.pos - x.inicio) <= 1)) achados.push({ doc: x.cnpj, pos: x.inicio });
+  // e o formatado colado numa palavra ("CNPJ 12.ABC.345/01DE-35CENTRO", o extrato do Sicredi), como o de número já era lido
+  for (const x of s.matchAll(/(?<![\d./-])([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})(?!\d)/g)) {
+    const d = limparDocumento(x[1]);
+    if (/[A-Z]/.test(d) && !achados.some(a => a.doc === d && Math.abs(a.pos - x.index) <= 1)) achados.push({ doc: d, pos: x.index });
   }
   return achados.sort((a, b) => a.pos - b.pos);
 }
@@ -233,12 +249,14 @@ function raizesDoTexto(t) {
   const re = /(?<![\d./-])(\d{2}\.\d{3}\.\d{3})(?![\d./-])/g;
   let m;
   while ((m = re.exec(String(t || '')))) out.push(so(m[1]));
+  // a raiz com letras (não tem verificador: quem usa só aceita a que é de cliente)
+  for (const x of String(t || '').matchAll(/(?<![A-Z\d./-])([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3})(?![A-Z\d./-])/g)) if (/[A-Z]/.test(x[1])) out.push(x[1].replace(/\./g, ''));
   return out;
 }
 /** CNPJ mascarado "22.***.579/****-**" (guia estadual da internet): dígitos visíveis por posição. */
 function mascarasDoTexto(t) {
   const out = [];
-  const re = /(\d{2}|\*\*)\.(\d{3}|\*{3})\.(\d{3}|\*{3})\/(\d{4}|\*{4})-(\d{2}|\*\*)/g;
+  const re = /([A-Z\d]{2}|\*\*)\.([A-Z\d]{3}|\*{3})\.([A-Z\d]{3}|\*{3})\/([A-Z\d]{4}|\*{4})-(\d{2}|\*\*)/g;
   let m;
   while ((m = re.exec(String(t || '')))) { if (m[0].includes('*')) out.push(m.slice(1, 6).join('')); }
   return out;
@@ -325,13 +343,13 @@ function montarCadastro(linhas, pastas) {
   for (const l of linhas || []) {
     const codigo = Number(l.codigo);
     if (!Number.isInteger(codigo) || codigo <= 1) continue;   // a linha 1 da planilha é a "Empresa EXEMPLO"
-    const doc = so(l.doc);
+    const doc = limparDocumento(l.doc);
     const reg = regimeCanonico(l.regime);
     const outrosNomes = (l.outrosNomes || []).map(n => String(n).trim()).filter(Boolean);
     // nomesAnteriores: as razões de antes da troca no nads (13/11/2026); também estão em outrosNomes
     const nomesAnteriores = (l.nomesAnteriores || []).map(n => String(n).trim()).filter(Boolean);
     porCod.set(codigo, { codigo, razao: String(l.razao || '').trim(), outrosNomes, nomesAnteriores, fantasia: String(l.fantasia || '').trim(), doc, ie: so(l.ie), regime: reg === undefined ? undefined : reg, regimeTexto: l.regime || null, ativo: l.ativo !== false });
-    for (const d of [doc].concat((l.outrosDocs || []).map(so))) {   // CPF e CNPJ do mesmo cliente (fontes diferentes)
+    for (const d of [doc].concat((l.outrosDocs || []).map(limparDocumento))) {   // CPF e CNPJ do mesmo cliente (fontes diferentes)
       if (d.length === 14 || d.length === 11) add(porDoc, d, codigo);
       if (d.length === 14) add(porRaiz, d.slice(0, 8), codigo);
     }
@@ -573,7 +591,7 @@ const LAYOUTS = [   // cabeçalho/título próprio do layout: vale no texto todo
   ['ITAU', /\bAPLIC\s+AUT\s+MAIS|SALDO DISPONIVEL SEM INVESTIMENTOS AUTOMATICOS/],
   // o Sicredi ("AGENCIA 3155CONTA0099034-8 CNPJ … / SALDO TOTALLIMITE DA CONTA"), o BTG ("CONTA CORRENTE - PJ / PDF GERADO EM") e o
   // Santander ("INTERNET BANKING EMPRESARIAL / <titular>AGENCIA: 3504 CONTA: 130098175")
-  ['SICREDI', /^\s*AGENCIA \d{4}\s*CONTA\s*\d{5,}-\d\s*CNPJ [\d./-]+[\s\S]{0,300}SALDO TOTAL\s*LIMITE DA CONTA/m],
+  ['SICREDI', /^\s*AGENCIA \d{4}\s*CONTA\s*\d{5,}-\d\s*CNPJ (?:[\d./-]+|[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})[\s\S]{0,300}SALDO TOTAL\s*LIMITE DA CONTA/m],
   // o extrato do Sicredi com "SALDO TOTAL / LIMITE (DA CONTA) / UTILIZADO / DISPONÍVEL" no topo (Vitor, 28/10/2026), com ou sem a linha
   // da agência e da conta (o "SALDO TOTAL DISPONÍVEL DIA" do Itaú e do Inter não tem o LIMITE logo depois)
   ['SICREDI', /^[\s\S]{0,600}\bSALDO TOTAL\s*LIMITE( DA CONTA)?\s*UTILIZADO\s*DISPONIVEL/],
@@ -704,8 +722,8 @@ function docsDe(no) {
   if (!no) return [];
   const out = [];
   // ABRASF (NFS-e municipal) usa <Cnpj>/<Cpf>
-  for (const t of ['CNPJ', 'CPF', 'Cnpj', 'Cpf']) for (const x of todos(no, t)) { const d = so(x.texto); if (d) out.push(d); }
-  if (/^(CNPJ|CPF)$/i.test(no.tag)) out.unshift(so(no.texto));
+  for (const t of ['CNPJ', 'CPF', 'Cnpj', 'Cpf']) for (const x of todos(no, t)) { const d = limparDocumento(x.texto); if (d) out.push(d); }
+  if (/^(CNPJ|CPF)$/i.test(no.tag)) out.unshift(limparDocumento(no.texto));
   return out;
 }
 function nomesDe(raiz) {
@@ -723,7 +741,7 @@ function nomesDe(raiz) {
 const mesAnoIso = d => { const m = /^(\d{4})-(\d{2})/.exec(d || ''); return m ? m[2] + '-' + m[1] : null; };
 const diaIso = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : null; };
 const nomeEvento = d => semAcento(d || '').toUpperCase().replace(/\s+/g, ' ').trim();
-const numChave = ch => (ch && /^\d{44}$/.test(ch) ? String(+ch.slice(25, 34)) : null);
+const numChave = ch => (ch && ehChave(ch) ? String(+ch.slice(25, 34)) : null);
 /** A "chave" da NFS-e no índice de chaves (23/10/2026): prestador + número — o SIEG grava "nfse-<prestador>-<número>.xml". */
 const chaveDaNfse = (prestador, n) => (prestador && n != null && String(n) !== '' ? 'NFSE:' + prestador + ':' + (/^\d+$/.test(String(n)) ? String(+n) : String(n)) : null);
 
@@ -761,7 +779,7 @@ function classificarXml(textoXml) {
   if (!r) return { erro: 'TIPO_XML_NAO_TRATADO', tag: raiz.tag };
   r.nomes = nomesDe(raiz);
   // a chave de acesso (índice de chaves, 23/10/2026): do evento, a do documento a que ele se refere; da nota, a dela
-  if (!r.chave) r.chave = ((/Id="(?:NFe|CTe|MDFe)(\d{44})"/.exec(String(textoXml))) || [])[1] || txt(raiz, 'protNFe/infProt/chNFe', 'protCTe/infProt/chCTe', 'protMDFe/infProt/chMDFe') || null;
+  if (!r.chave) r.chave = ((/Id="(?:NFe|CTe|MDFe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(String(textoXml))) || [])[1] || txt(raiz, 'protNFe/infProt/chNFe', 'protCTe/infProt/chCTe', 'protMDFe/infProt/chMDFe') || null;
   return r;
 }
 const ENVELOPES_NFE = ['NFeDFe', 'ListaGeralSCI'];
@@ -775,7 +793,7 @@ function classificarRetEventoQuebrado(texto) {
   if (!/^\s*(<\?xml[^>]*\?>\s*)?<retEvento\b/.test(t)) return null;
   const g = n => { const m = new RegExp('<' + n + '>([^<]+)</' + n + '>').exec(t); return m ? m[1].trim() : null; };
   const ch = g('chNFe') || g('chCTe'), desc = g('xEvento'), d = g('dhRegEvento'), cStat = g('cStat');
-  if (!(ch && /^\d{44}$/.test(ch) && desc && diaIso(d) && /^13[5-6]$/.test(String(cStat)))) return null;
+  if (!(ch && ehChave(ch) && desc && diaIso(d) && /^13[5-6]$/.test(String(cStat)))) return null;
   const modelo = ch.slice(20, 22);
   const tipo = modelo === '57' || modelo === '67' ? 'CT-e' : modelo === '58' ? 'MDF-e' : 'NF-e';
   const emitChave = [ch.slice(6, 20)];
@@ -788,9 +806,9 @@ function classificarNotasNfse(raiz) {
   const itens = [];
   for (const n of lista) {
     const num = txt(n, 'numero'), d = txt(n, 'dataEmissao');
-    const prest = so(txt(n, 'prestadorServico/cnpj', 'prestadorServico/cpfCnpj') || '');
+    const prest = limparDocumento(txt(n, 'prestadorServico/cnpj', 'prestadorServico/cpfCnpj') || '');
     if (!num || !/^\d+$/.test(num) || !mesAnoIso(d) || !(prest.length === 14 || prest.length === 11)) return null;
-    itens.push({ num: +num, data: d, prest, toma: so(txt(n, 'tomadorServico/cpfCnpj', 'tomadorServico/cnpj', 'tomadorServico/cpf') || '') });
+    itens.push({ num: +num, data: d, prest, toma: limparDocumento(txt(n, 'tomadorServico/cpfCnpj', 'tomadorServico/cnpj', 'tomadorServico/cpf') || '') });
   }
   // um prestador só e um mês só; senão não é a exportação de um cliente num mês, e fica para olhar
   if (new Set(itens.map(i => i.prest)).size !== 1 || new Set(itens.map(i => mesAnoIso(i.data))).size !== 1) return null;
@@ -814,7 +832,7 @@ function _classificarXml(raiz) {
     const tipo = { 55: 'NF-e', 65: 'NFC-e', 57: 'CT-e' }[mod];
     const ini = txt(de, 'nNFIni', 'nCTIni'), fim = txt(de, 'nNFFin', 'nCTFin'), ano = txt(de, 'ano');
     const quando = (infRet && txt(infRet, 'dhRecbto')) || null;
-    const cnpj = so(txt(de, 'CNPJ') || txt(infRet, 'CNPJ') || '');
+    const cnpj = limparDocumento(txt(de, 'CNPJ') || txt(infRet, 'CNPJ') || '');
     if (!tipo || !ini || !cnpj) return null;
     const faixa = ini === fim || !fim ? String(+ini) : (+ini) + ' A ' + (+fim);
     const data = quando && mesAnoIso(quando) ? quando : ano ? '20' + String(ano).slice(-2) + '-01-01' : null;
@@ -859,10 +877,10 @@ function _classificarXml(raiz) {
     const ch = txt(ped, 'chNFSe');
     const d = txt(ped, 'dhEvento') || txt(raiz, '//dhProc');
     const desc = txt(ped, '//xDesc');
-    const n = /^\d{50}$/.test(ch) ? String(+ch.slice(23, 36)) : null;   // cLocEmi(7) ambGer(1) tpInsc(1) inscrição(14) nNFSe(13)…
+    const n = /^\d{9}[A-Z\d]{12}\d{29}$/.test(ch) ? String(+ch.slice(23, 36)) : null;   // cLocEmi(7) ambGer(1) tpInsc(1) inscrição(14) nNFSe(13)…
     if (!(n && desc && diaIso(d))) return null;
     const emit = [ch.slice(9, 23)];
-    const autor = [txt(ped, 'CNPJAutor'), txt(ped, 'CPFAutor')].filter(Boolean).map(so);
+    const autor = [txt(ped, 'CNPJAutor'), txt(ped, 'CPFAutor')].filter(Boolean).map(limparDocumento);
     // (11/11/2026) o cancelamento (o grupo e101101, ou "Cancelamento de NFS-e…" que não seja o indeferido) vai para CANCELADAS
     const cancelamento = !!primeiro(ped, 'e101101') || (/^CANCELAMENTO DE NFS-?E\b/.test(nomeEvento(desc)) && !/INDEFERID/.test(nomeEvento(desc)));
     return { tipo: 'NFS-e', sub: 'EVENTOS', nome: diaIso(d) + ' - ' + nomeEvento(desc) + ' NFS-e ' + n + '.xml', emit, partes: autor.concat(emit), evento: true, data: d, chave: ch, cancelamento };
@@ -872,14 +890,14 @@ function _classificarXml(raiz) {
     if (!inf) return null;
     const ch = txt(inf, 'chNFe', 'chCTe', 'chMDFe');
     // o tipo do documento a que o evento se refere: pelo modelo da chave (58 = MDF-e, 57/67 = CT-e); NFC-e fica com NF-e (xml_lote)
-    const modelo = ch && /^\d{44}$/.test(ch) ? ch.slice(20, 22) : '';
+    const modelo = ch && ehChave(ch) ? ch.slice(20, 22) : '';
     const tipo = modelo === '58' || tag.endsWith('MDFe') ? 'MDF-e' : (modelo === '57' || modelo === '67' || tag.endsWith('CTe') || achar(inf, 'chCTe')) ? 'CT-e' : 'NF-e';
     const desc = txt(inf, 'detEvento/descEvento', '//descEvento');
     const d = txt(inf, 'dhEvento');
     const n = numChave(ch);
     if (!(n && desc && diaIso(d))) return null;
     const emitChave = [ch.slice(6, 20)];
-    const autor = [txt(inf, 'CNPJ'), txt(inf, 'CPF')].filter(Boolean).map(so);
+    const autor = [txt(inf, 'CNPJ'), txt(inf, 'CPF')].filter(Boolean).map(limparDocumento);
     // (11/11/2026) o cancelamento (110111; sem o código, a descrição "Cancelamento") vai para CANCELADAS (cancelamentoParaCanceladas)
     const cancelamento = txt(inf, 'tpEvento') ? txt(inf, 'tpEvento') === '110111' : nomeEvento(desc) === 'CANCELAMENTO';
     return { tipo, sub: 'EVENTOS', nome: diaIso(d) + ' - ' + nomeEvento(desc) + ' ' + tipo + ' ' + n + '.xml', emit: emitChave, partes: autor.concat(emitChave, docsDe(achar(inf, 'detEvento'))), evento: true, data: d, chave: ch, cancelamento };
@@ -984,7 +1002,7 @@ function fimDaCedula(paginas) {
   const u = norm((paginas || []).join('\n')), datas = new Set(), docs = new Set();
   for (const m of u.matchAll(/-\s*[A-Z]{2}\s*,\s*(\d{1,2})\s+DE\s+(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s+DE\s+(20\d{2})/g))
     if (+m[1] >= 1 && +m[1] <= 31) datas.add(dois(+m[1]) + '/' + dois(mesDoNome(m[2])) + '/' + m[3]);
-  for (const m of u.matchAll(/(?<!\bAO\s)EMITENTE\s*(?:\(S\))?\s*:([\s\S]{3,500}?)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})/g)) docs.add(m[2]);
+  for (const m of u.matchAll(/(?<!\bAO\s)EMITENTE\s*(?:\(S\))?\s*:([\s\S]{3,500}?)([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})/g)) docs.add(m[2]);
   return [docs.size === 1 && 'EMITENTE: ' + [...docs][0], datas.size === 1 && 'DATA EMISSAO: ' + [...datas][0]].filter(Boolean).join('\n');
 }
 function linhaApos(u, rotulo, distancia) {
@@ -1071,8 +1089,8 @@ const REGRAS_PDF = [
   { tipo: 'DEFIS ALTERDATA', setor: 'FISCAL', re: /DECLARACAO ANUAL DO SIMPLES NACIONAL\s*-\s*DASN\b(?!\s*-?\s*SIMEI)[\s\S]{0,400}ALTERDATA/, fonte: 'relatório da DEFIS do Alterdata (Vitor, 27/10/2026)',
     campos: u => {
       const a = /ANO[- ]CALENDARIO[^0-9]{0,80}?(20\d{2})/.exec(u), em = /EMISSAO:?\s*\d{2}\/\d{2}\/(20\d{2})/.exec(u);
-      const m = /CNPJ MATRIZ:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/.exec(u);
-      return { ano: a ? +a[1] : null, anoEmissao: em ? +em[1] : null, cnpjMatriz: m ? so(m[1]) : null };
+      const m = /CNPJ MATRIZ:?\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|[A-Z\d]{12}\d{2})/.exec(u);
+      return { ano: a ? +a[1] : null, anoEmissao: em ? +em[1] : null, cnpjMatriz: m ? limparDocumento(m[1]) : null };
     } },
   // o PGDAS-D (declaração, recibo e extrato): 01. DAS com o período de apuração. A guia do DAS traz "Pagar este documento
   // até" e o PGDAS-D não: com ele, é DAS; a DEFIS (que pode citar o PGDAS-D) também fica de fora
@@ -1080,7 +1098,7 @@ const REGRAS_PDF = [
     campos: u => {
       // o recibo de 2021 traz o PA numa tabela, grudado no número da apuração: "06/2021" + CNPJ básico + "2021" "06" + seq
       const pa = /PERIODO DE APURACAO\s*(?:\(PA\))?\s*:?\s*(?:\d{2}\/)?(0[1-9]|1[0-2])\/(20\d{2})/.exec(u) || /\bPA\)?\s*:\s*(0[1-9]|1[0-2])\/(20\d{2})/.exec(u)
-        || /(0[1-9]|1[0-2])\/(20\d{2})\d{8}\2\1\d{3}/.exec(u);
+        || /(0[1-9]|1[0-2])\/(20\d{2})[A-Z\d]{8}\2\1\d{3}/.exec(u);
       // o documento pelo conteúdo: o recibo e o extrato têm título próprio; sem nenhum dos dois, é a declaração
       const docs = [/RECIBO DE ENTREGA DA APURACAO/.test(u) && 'RECIBO', /EXTRATO DO SIMPLES NACIONAL/.test(u) && 'EXTRATO'].filter(Boolean);
       return { competencia: pa ? { mes: +pa[1], ano: +pa[2] } : null, docs: docs.length ? docs : ['DECLARACAO'] };
@@ -1193,9 +1211,9 @@ const REGRAS_PDF = [
   { tipo: 'DMED', setor: 'FISCAL', re: /^[\s\S]{0,700}(DECLARACAO DE SERVICOS MEDICOS E DE SAUDE|RECEITA FEDERAL\s*\n?\s*DMED\s+20\d{2})[\s\S]{0,400}ANO-?CALENDARIO|^[\s\S]{0,300}ANO-?CALENDARIO[\s\S]{0,300}DECLARACAO DE SERVICOS MEDICOS E DE SAUDE/, fonte: 'DMED em PDF: o recibo e a declaração impressa (07/11/2026; o destino do .DEC, Vitor, 29/10/2026)',
     campos: u => {
       const a = /ANO-?CALENDARIO\s*:?\s*(20\d{2})/.exec(u), ex = /EXERCICIO\s*:?\s*(20\d{2})/.exec(u.slice(0, 600)) || /\bDMED\s+(20\d{2})\b/.exec(u.slice(0, 600));
-      const d = /CNPJ DO DECLARANTE\s*:?\s*(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/.exec(u) || /\bDECLARANTE\s*:\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/.exec(u)
-        || /\bDECLARANTE\b[\s\S]{0,120}?\bCNPJ\b[\s\S]{0,40}?(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/.exec(u.slice(0, 900));
-      return { ano: a ? +a[1] : null, exercicio: ex ? +ex[1] : null, cnpj: d ? so(d[1]) : null };
+      const d = /CNPJ DO DECLARANTE\s*:?\s*([A-Z\d]{2}\.?[A-Z\d]{3}\.?[A-Z\d]{3}\/?[A-Z\d]{4}-?\d{2})/.exec(u) || /\bDECLARANTE\s*:\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/.exec(u)
+        || /\bDECLARANTE\b[\s\S]{0,120}?\bCNPJ\b[\s\S]{0,40}?([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/.exec(u.slice(0, 900));
+      return { ano: a ? +a[1] : null, exercicio: ex ? +ex[1] : null, cnpj: d ? limparDocumento(d[1]) : null };
     } },
   { tipo: 'DEFIS', setor: 'FISCAL', re: /DECLARACAO DE INFORMACOES SOCIOECONOMICAS E FISCAIS|\bDEFIS\b/, fonte: '05a + 05 (DEFIS)',
     campos: u => ({ ano: anoCalendario(u), recibo: /RECIBO/.test(u.slice(0, 600)) }) },
@@ -1238,7 +1256,7 @@ const REGRAS_PDF = [
   { tipo: 'NF-e PDF', setor: 'FISCAL', re: /^[\s\S]{0,200}CANCELAMENTO DE NF-E\s*\n\s*NAO POSSUI VALOR FISCAL(?:[\s\S]{0,300}EVENTO DE CANCELAMENTO DE NF-E|[\s\S]{0,1500}\n\s*110111\s*CANCELAMENTO)/, fonte: 'evento de cancelamento de NF-e em PDF (29/10/2026; destino das canceladas, 05d §1)', campos: u => Object.assign(camposDeNota(u), { cancelada: true }) },
   // (01/11/2026) e o mesmo evento impresso pela consulta do Portal da NF-e ("Cancelamento / Orgão Recepção do Evento / … / Id do Evento ID110111…", os
   // "Evento cancelamento NF 241.pdf" da 443): também, pela chave e pela data do evento
-  { tipo: 'NF-e PDF', setor: 'FISCAL', re: /^\s*CANCELAMENTO\s*\n\s*ORGAO RECEPCAO DO EVENTO\b[\s\S]{0,600}\bID110111\d{44}/, fonte: 'evento de cancelamento de NF-e em PDF, consulta do Portal da NF-e (01/11/2026; destino das canceladas, 05d §1)', campos: u => Object.assign(camposDeNota(u), { cancelada: true }) },
+  { tipo: 'NF-e PDF', setor: 'FISCAL', re: /^\s*CANCELAMENTO\s*\n\s*ORGAO RECEPCAO DO EVENTO\b[\s\S]{0,600}\bID110111\d{6}[A-Z\d]{12}\d{26}/, fonte: 'evento de cancelamento de NF-e em PDF, consulta do Portal da NF-e (01/11/2026; destino das canceladas, 05d §1)', campos: u => Object.assign(camposDeNota(u), { cancelada: true }) },
   // (Vitor, 29/10/2026, 3ª rodada, decisão 7) a carta de correção da NF-e em PDF ("CARTA DE CORREÇÃO ELETRÔNICA / Não possui valor fiscal…", o evento 110110): junto das canceladas, em
   // <EMITIDOS|RECEBIDOS>\CANCELADAS (o lado pelo emitente da chave), com o nome original
   { tipo: 'NF-e PDF', setor: 'FISCAL', re: /^[\s\S]{0,200}CARTA DE CORRECAO ELETRONICA\s*\n\s*NAO POSSUI VALOR FISCAL[\s\S]{0,1500}\n\s*110110\s*CARTA DE CORRECAO/, fonte: 'carta de correção de NF-e em PDF (Vitor, 29/10/2026); destino das canceladas, 05d §1', campos: u => Object.assign(camposDeNota(u), { cancelada: false, cartaCorrecao: true }) },
@@ -1463,13 +1481,14 @@ function camposDeNota(u) {
   if (!ch || ch.length !== 44) {
     const K = require('./arquivador-chaves');
     for (const m of u.matchAll(/(?<![\d.\/-])\d(?:[ .\/-]?\d){43}(?![ .\/-]?\d)/g)) { const d = so(m[0]); if (d.length === 44 && K.chaveValida(d)) { ch = d; break; } }
+    if (!ch || ch.length !== 44) ch = chaveComLetrasNoTexto(u) || ch;
   }
   const emissao = dataBr(linhaApos(u, /DATA (DA |DE )?EMISSAO|\bEMISSAO\b/, 80)) || dataBr(u.slice(0, 1500));
   return { chave: ch && ch.length === 44 ? ch : null, emissao, cancelada: /CANCELAD[AO]/.test(u.slice(0, 1500)) };
 }
 /** A chave de acesso (50 dígitos) da NFS-e nacional escrita no texto: "Chave de Acesso da NFS-e Nacional: …", "Chave de acesso Ambiente de Dados Nacional: …". */
 function chaveNfseDoTexto(u) {
-  const m = /CHAVE DE ACESSO(?: DA NFS-E(?: NACIONAL)?| AMBIENTE DE DADOS NACIONAL)?\s*:?\s*(\d{50})(?!\d)/.exec(u);
+  const m = /CHAVE DE ACESSO(?: DA NFS-E(?: NACIONAL)?| AMBIENTE DE DADOS NACIONAL)?\s*:?\s*(\d{9}[A-Z\d]{12}\d{29})(?!\d)/.exec(u);
   return m ? m[1] : null;
 }
 /** Taiobeiras ("Razão Social:" … "Número RPS\n132"): o número da nota é o do RPS, desde que feche com o fim do nNFSe da chave (… "2600000000132" = 26 + 132). */
@@ -1482,7 +1501,7 @@ function numeroPeloRps(u) {
 }
 /** O DANFSe de prefeitura que só traz a chave (Extrema): o número é o nNFSe da chave (13 dígitos depois dos 23 do local, ambiente, tipo e CNPJ do emitente). */
 function numeroPelaChave(u) {
-  if (!/CHAVE DE ACESSO DA NFS-E NACIONAL\s*:?\s*\d{50}/.test(u)) return null;
+  if (!/CHAVE DE ACESSO DA NFS-E NACIONAL\s*:?\s*\d{9}[A-Z\d]{12}\d{29}/.test(u)) return null;
   const ch = chaveNfseDoTexto(u);
   return ch && +ch.slice(23, 36) > 0 ? [null, String(+ch.slice(23, 36))] : null;
 }
@@ -1578,7 +1597,7 @@ function decidir0(entrada, ctx) {
     // ao nads antes (o robô do nads guarda os certificados) e nada fica solto no Drive dos clientes. CERTIFICADO_ARQUIVA = true devolve a regra de antes (04b)
     if (!CERTIFICADO_ARQUIVA) return { acao: 'DESCARTAR', motivo: 'DESCARTE_CONFIRMADO', confianca: 1, tipo: 'DESCARTE', setor: 'FOLHA_SOCIETARIO', evidencias: ev.concat('certificado digital (' + nome + '): quarentena, nunca apagado; o certificado e a senha do nome sobem ao nads (Vitor, 29/10/2026)') };
     // 04b: certificado digital — cliente pelo CNPJ no nome do arquivo; nunca abrir a chave
-    const docs = documentosDoTexto(nome.replace(/_/g, ' ')).map(d => d.doc).concat((nome.match(/\d{14}|\d{11}/g) || []).filter(d => cnpjValido(d) || cpfValido(d)));
+    const docs = documentosDoTexto(nome.replace(/_/g, ' ')).map(d => d.doc).concat((nome.match(/\d{14}|\d{11}/g) || []).filter(d => cnpjValido(d) || cpfValido(d)), cnpjsComLetrasNoTexto(nome).map(x => x.cnpj));
     let cli = unico(docs.flatMap(d => clientesDoDoc(d, cad)));
     if (cli) ev.push('CNPJ no nome do certificado');
     // (Vitor, 28/10/2026, lote 8, item 12) sem o CNPJ: o nome no arquivo ("PJ - ASSOCIACAO COMERCIAL E EMPRESARIAL DE TAIOBEIRAS 2026 -
@@ -1661,11 +1680,11 @@ function decidir0(entrada, ctx) {
 function decidirDmed(entrada, ctx, ev, porHash) {
   const nome = String(entrada.nome || '');
   const dec = String(entrada.dec || '');
-  const mNome = /^(\d{14})-DMED-(20\d{2})-(20\d{2})(?:-|\.)/i.exec(nome);
+  const mNome = /^([A-Z\d]{12}\d{2})-DMED-(20\d{2})-(20\d{2})(?:-|\.)/i.exec(nome);
   const mDec = /^DMED\|(20\d{2})\|(20\d{2})\|/.exec(dec);
   if (!mNome && !mDec) return null;
   const base = { tipo: 'DMED', setor: 'FISCAL', fonte: 'DMED gerada: .DEC e recibo .REC (Vitor, 29/10/2026)' };
-  const cnpj = mNome ? mNome[1] : ((/\bDECPJ\|(\d{14})\|/.exec(dec) || [])[1] || null);
+  const cnpj = mNome ? limparDocumento(mNome[1]) : ((d => d ? limparDocumento(d) : null)((/\bDECPJ\|([A-Z\d]{12}\d{2})\|/.exec(dec) || [])[1]));
   const exercicio = +(mNome ? mNome[2] : mDec[1]), anoCal = +(mNome ? mNome[3] : mDec[2]);
   if (mNome && mDec && (+mDec[1] !== exercicio || +mDec[2] !== anoCal)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'ANO_INDETERMINADO', confianca: 0.5, evidencias: ev.concat('os anos do nome (' + exercicio + '/' + anoCal + ') não são os do conteúdo (' + mDec[1] + '/' + mDec[2] + ')') });
   if (exercicio !== anoCal + 1 || !anoOk(anoCal)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'ANO_INDETERMINADO', confianca: 0.5, evidencias: ev.concat('DMED com exercício ' + exercicio + ' e ano-calendário ' + anoCal + ' (o exercício é o ano-calendário + 1)') });
@@ -1702,8 +1721,8 @@ function decidirSpedAnual(entrada, ctx, ev, porHash) {
   const ecf = !ecd && (/SPED ?ECF/.test(n) || (l0 && l0[1] === 'LECF'));
   if (!ecd && !ecf) return null;
   const campos = l0 ? l0[2].split('|') : [];
-  const cnpjConteudo = l0 ? so(l0[1] === 'LECD' ? campos[3] : campos[1]) : null;
-  const cnpjNome = (nome.match(/\d{14}/g) || []).find(cnpjValido) || null;
+  const cnpjConteudo = l0 ? limparDocumento(l0[1] === 'LECD' ? campos[3] : campos[1]) : null;
+  const cnpjNome = (nome.match(/\d{14}/g) || []).find(cnpjValido) || (cnpjsComLetrasNoTexto(nome)[0] || {}).cnpj || null;
   if (cnpjConteudo && cnpjNome && cnpjConteudo !== cnpjNome) return null;
   const cnpj = cnpjConteudo || cnpjNome;
   const tipo = ecd ? 'BALANCETE' : 'ECF';
@@ -2043,7 +2062,7 @@ function clienteCertoDaOrigem(entrada, cad, bruto, ev) {
   const pv = [];
   const p = clientePelaPastaOuGrupo(rel, entrada.nome || '', cad, pv);
   if (p && p.como === 'pastaConferida') { ev.push(...pv); return p; }
-  const nu = s => norm(String(s || '')).replace(/\s+-\s+.*$/, '').replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+(LTDA|ME|EPP|EIRELI|S A|SA|\d{11,14})(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+  const nu = s => norm(String(s || '')).replace(/\s+-\s+.*$/, '').replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+(LTDA|ME|EPP|EIRELI|S A|SA|\d{11,14}|[A-Z\d]{12}\d{2})(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
   const rural = /(?:^|\\)PRODUTOR RURAL\\/i.test(rel);
   for (const parte of partesDoCaminho(rel).slice(0, -1).reverse()) {
     if (/^\d{1,4}\s*-?\s*[A-Z]/i.test(parte) && cad.porCod.has(+/^\d+/.exec(parte)[0])) return null;
@@ -2152,7 +2171,7 @@ function decidir2(entrada, ctx) {
   const cad = ctx.cadastro;
   const t = Array.isArray(entrada.texto) ? entrada.texto.join('\n') : String(entrada.texto || entrada.txt || '');
   const cpfsSocios = new Set([...cad.porCod.values()].flatMap(c => (c.socios || []).map(s => s.cpf)));
-  const docs = documentosDoTexto(t + '\n' + String(entrada.nome || '').replace(/[-_]/g, ' ')).map(x => x.doc).concat((String(entrada.nome || '').match(/\d{11}|\d{14}/g) || []));
+  const docs = documentosDoTexto(t + '\n' + String(entrada.nome || '').replace(/[-_]/g, ' ')).map(x => x.doc).concat((String(entrada.nome || '').match(/\d{11}|\d{14}/g) || []), cnpjsComLetrasNoTexto(entrada.nome).map(x => x.cnpj));
   const deCliente = docs.some(x => clientesDoDoc(x, cad).length || cpfsSocios.has(x)) || clientesPeloNomeNoTexto(t.slice(0, 1500), cad).length;
   if (deCliente) return d;
   return { acao: 'DESCARTAR', motivo: 'DESCARTE_CONFIRMADO', confianca: 1, tipo: 'DESCARTE', evidencias: (d.evidencias || []).concat('documento pessoal de quem não é cliente nem sócio, na pasta de downloads do Fernando: vai para a quarentena, nunca é apagado (Vitor, 28/10/2026)') };
@@ -2218,12 +2237,12 @@ function damDoIssSemRegra(u, cad) {
   if (/PREFEITURA MUNICIPAL DE\s*\n?\s*CANDIDO SA/.test(u) && /DAM DE RECEITAS DIVERSAS/.test(u) && (/\d*ISS(?: TOMADOR)?\s*\n\s*\d{2}\/\d{2}\/20\d{2}/.test(u) || /\bISS(QN)? (REF|RETIDO|HOMOLOGADO|SUBSTITUCAO|TOMADOR)/.test(u))) {
     modelo = 'Cândido Sales';
     nomeContrib = (/DADOS PARA PAGAMENTO\s*\n(?:\s*[\d.]+,\d{2}\s*\n){1,4}\s*([^\n]+?)\d*\s*\n/.exec(u) || [])[1] || null;   // o valor (e, vencido, os juros e a multa) antes do nome
-    doc = (/PRECO PUBLICO\s*\n\s*[\d.]+,\d{2}\s*\n\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})\s*\n/.exec(u) || [])[1] || null;
+    doc = (/PRECO PUBLICO\s*\n\s*[\d.]+,\d{2}\s*\n\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})\s*\n/.exec(u) || [])[1] || null;
     venc = data(/VIA BANCO\s*\n\s*VENCIMENTO\s*\n\s*[\d.]+\s*\n\s*(\d{2})\/(\d{2})\/(20\d{2})/.exec(u));
     conf = data(/\d*ISS(?: TOMADOR)?\s*\n\s*(\d{2})\/(\d{2})\/(20\d{2})\s*\n/.exec(u));
   } else if (/DOCUMENTO DE\s*\n?\s*ARRECADACAO\s*\n?\s*MUNICIPAL/.test(u) && /PREFEITURA MUNICIPAL DE TAIOBEIRAS/.test(u) && /ISSQN MENSAL|AGRUPAMENTO\s*:\s*\d+\s*-\s*ISS MENSAL/.test(u)) {
     modelo = 'Taiobeiras, englobamento do ISS mensal';
-    const m = /IDENTIFICACAO DO CONTRIBUINTE:\s*INSCRICAO MUNICIPAL\s*:[^|\n]*\|\s*NOME\/RAZAO SOCIAL\s*:\s*([^|\n]+?)\s*\|\s*CPF\/CNPJ\s*:\s*([\d./-]{14,18})/.exec(u);
+    const m = /IDENTIFICACAO DO CONTRIBUINTE:\s*INSCRICAO MUNICIPAL\s*:[^|\n]*\|\s*NOME\/RAZAO SOCIAL\s*:\s*([^|\n]+?)\s*\|\s*CPF\/CNPJ\s*:\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|(?=\d{0,11}[A-Z])[A-Z\d]{12}\d{2}|[\d./-]{14,18})/.exec(u);
     if (m) { nomeContrib = m[1]; doc = m[2]; }
     venc = data(/R\$\s*[\d.]+,\d{2}\s*\n\s*(\d{2})\/(\d{2})\/(20\d{2})\s*\n\s*PAGAVEL EM/.exec(u));
     conf = data(/CONTROLE PARCELA:\s*\n?\s*(\d{2})\/(\d{2})\/(20\d{2})/.exec(u));
@@ -2232,7 +2251,7 @@ function damDoIssSemRegra(u, cad) {
   if (!venc) return Object.assign(r, { porque: 'o vencimento não foi lido' });
   if (!igual(venc, conf)) return Object.assign(r, { porque: 'duas datas de vencimento diferentes' });
   if (!doc || !nomeContrib) return Object.assign(r, { porque: 'o CNPJ ou o nome do contribuinte não foram lidos' });
-  const cli = unico(clientesDoDoc(so(doc), cad));
+  const cli = unico(clientesDoDoc(limparDocumento(doc), cad));
   if (cli == null) return Object.assign(r, { porque: 'o CNPJ/CPF ' + doc + ' do contribuinte não é de um cliente só do cadastro' });
   const c = cad.porCod.get(cli);
   const duas = s => textoDeNome(s).trim().split(' ').filter(w => w.length >= 3 && !/^(LTDA|EIRELI|FILIAL|MATRIZ|ME|EPP)$/.test(w)).slice(0, 2).join(' ');
@@ -2384,10 +2403,10 @@ function pelaPastaENome(entrada, ctx, d) {
     // (4) a consulta de inutilização de numeração da NF-e/NFC-e: <regime>\03. DOCUMENTOS FISCAIS\EMITIDOS\CANCELADAS; o evento de recusa da nota (desconhecimento da
     // operação, operação não realizada): RECEBIDOS\CANCELADAS; nome original. O cliente é o emitente (o CNPJ da consulta) ou o autor do evento (o destinatário que recusou)
     const inut = /^[\s\S]{0,300}(CONSULTAR? INUTILIZACAO|INUTILIZACAO DE NUMERACAO)/.test(u);
-    const recusa = /^\s*(DESCONHECIMENTO DA OPERACAO|OPERACAO NAO REALIZADA)\s*\n\s*ORGAO RECEPCAO DO EVENTO/.test(u) && /\bID2102(20|40)\d{44}/.test(u);
+    const recusa = /^\s*(DESCONHECIMENTO DA OPERACAO|OPERACAO NAO REALIZADA)\s*\n\s*ORGAO RECEPCAO DO EVENTO/.test(u) && /\bID2102(20|40)\d{6}[A-Z\d]{12}\d{26}/.test(u);
     if (inut || recusa) {
-      const autor = recusa ? (/AUTOR EVENTO \(CNPJ \/ CPF\)\s*\n?\s*([\d./-]{14,18})/.exec(u) || [])[1] : null;
-      const cli = autor ? unico(clientesDoDoc(so(autor), cad)) : umEscrito(bruto);
+      const autor = recusa ? (/AUTOR EVENTO \(CNPJ \/ CPF\)\s*\n?\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|(?=\d{0,11}[A-Z])[A-Z\d]{12}\d{2}|[\d./-]{14,18})/.exec(u) || [])[1] : null;
+      const cli = autor ? unico(clientesDoDoc(limparDocumento(autor), cad)) : umEscrito(bruto);
       const a = ano((primeiraData() || {}).ano, anoNome, pastaAno && pastaAno.ano);
       if (cli != null && a) return fim({ cliente: cli, comoCliente: 'doc', tipo: inut ? 'INUTILIZACAO' : 'EVENTO DE RECUSA', setor: 'FISCAL', fiscal: ['DOCS', inut ? 'EMITIDOS' : 'RECEBIDOS', 'CANCELADAS'], competencia: { ano: a } },
         (inut ? 'inutilização de numeração (EMITIDOS\\CANCELADAS)' : 'evento de recusa da nota (RECEBIDOS\\CANCELADAS)') + ', nome original§01');
@@ -2760,7 +2779,7 @@ function pelaPastaENome(entrada, ctx, d) {
   // linha (seguido do CNPJ/CPF do tomador); o tomador que também é cliente (a 277) não o faz ambíguo. Um prestador só, cliente do cadastro, com a razão escrita: FISCAL\<regime>\
   // RELATÓRIOS ALTERDATA\ANO dele (a regra do relatório fiscal do sistema), esteja na pasta de quem estiver; mais de um prestador ou nenhum: NÃO IDENTIFICADO
   if (extNome === 'pdf' && /^[\s\S]{0,300}RELATORIO DE NOTAS FISCAIS LANCADAS[\s\S]{0,300}MUNICIPIO DE/.test(u)) {
-    const prest = new Set([...bruto.matchAll(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})[ \t]*\n[ \t]*(?:\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})[ \t]*\n/g)].map(m => so(m[1])));
+    const prest = new Set([...bruto.matchAll(/([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})[ \t]*\n[ \t]*(?:[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})[ \t]*\n/g)].map(m => limparDocumento(m[1])));
     const cods = prest.size === 1 ? clientesDoDoc([...prest][0], cad) : [];
     const cli = cods.length === 1 ? cad.porCod.get(cods[0]) : null;
     const semPont = s => ' ' + s.replace(/[^A-Z0-9]+/g, ' ').trim() + ' ';   // "G.A.S SAUDE" = "G A S SAUDE"
@@ -2794,8 +2813,8 @@ function pelaPastaENome(entrada, ctx, d) {
   // COMPLEMENTAR Nº 116/2003"), esteja na pasta do emitente ou na do tomador: FISCAL\<regime>\03. DOCUMENTOS FISCAIS\EMITIDOS\RELATÓRIO MENSAL\ANO do EMITENTE, nome original. O
   // emitente é o CNPJ do cabeçalho; o ano pelo número da fatura ("006/2026"), senão pelo nome ou pela pasta de origem
   if (extNome === 'pdf' && /^[\s\S]{0,3000}FATURA DE LOCACAO/.test(u) && /CONFORME LEI COMPLEMENTAR|ATIVIDADE (SEM INCIDENCIA|NAO SUJEITA)/.test(u)) {
-    const mEmit = /\bCNPJ:\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s*INS\.?\s*EST/.exec(u);
-    const emit = mEmit ? unico(clientesDoDoc(so(mEmit[1]), cad)) : null;
+    const mEmit = /\bCNPJ:\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})\s*INS\.?\s*EST/.exec(u);
+    const emit = mEmit ? unico(clientesDoDoc(limparDocumento(mEmit[1]), cad)) : null;
     if (emit != null && FATURA_LOCACAO_EMITIDA_CLIENTES.has(emit)) {
       const reg = (cad.porCod.get(emit) || {}).regime;
       const nf = /\b\d{1,4}\/(20\d{2})\s*EMITIDA EM/.exec(u);
@@ -2895,7 +2914,7 @@ function pelaPastaENome(entrada, ctx, d) {
     const barueri = /PREFEITURA MUNICIPAL DE BARUERI[\s\S]{0,300}NOTA FISCAL ELETRONICA DE SERVICOS/.test(topo);
     const light = /\bLIGHT\b/.test(u.slice(0, 400)) && /60\.?\s?444\.?\s?437/.test(topo);
     if (orgao || comunicacao || barueri || light) {
-      const limpa = t => { const s = nomeSeguro(semAcento(nomeNormalizado(String(t || '').replace(/\(?\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\)?/g, ' ').trim()))).toUpperCase(); return /[A-Z]{3}/.test(s) ? s : null; };
+      const limpa = t => { const s = nomeSeguro(semAcento(nomeNormalizado(String(t || '').replace(/\(?[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}\)?/g, ' ').trim()))).toUpperCase(); return /[A-Z]{3}/.test(s) ? s : null; };
       const fornecedor = orgao || (light ? 'LIGHT' : null)
         || (barueri ? limpa((/PRESTADOR DE SERVICOS\s*\n\s*([^\n]{3,80})\n/.exec(topo) || [])[1]) : null)
         || limpa((/RAZAO SOCIAL:\s*([^\n]{3,80})/.exec(topo) || [])[1]) || limpa((/(?:^|\n)\s*([A-Z0-9][A-Z0-9 .&-]{2,60}?)\s*NOTA FISCAL DE SERVICO DE COMUNICACAO/.exec(topo) || [])[1])
@@ -3007,7 +3026,7 @@ function decidirXml(entrada, ctx, ev) {
   // o CPF de um sócio não vence o CNPJ (29/10/2026): se o emitente ou o destinatário com CNPJ é cliente, o CPF de um sócio dele que aparece na
   // nota (o destinatário pessoa física, o produtor) não puxa a nota para a pasta do sócio nem a leva para uma segunda pasta
   const cpfsDosSocios = new Set();
-  for (const d of info.partes) if (d.length === 14) for (const c of clientesDoDoc(d, cad)) for (const so of ((cad.porCod.get(c) || {}).socios || [])) if (so && so.cpf) cpfsDosSocios.add(String(so.cpf).replace(/D/g, ''));
+  for (const d of info.partes) if (d.length === 14) for (const c of clientesDoDoc(d, cad)) for (const so of ((cad.porCod.get(c) || {}).socios || [])) if (so && so.cpf) cpfsDosSocios.add(String(so.cpf).replace(/\D/g, ''));
   if (cpfsDosSocios.size && info.partes.some(d => d.length === 14 && clientesDoDoc(d, cad).length)) info = Object.assign({}, info, { partes: info.partes.filter(d => d.length === 14 || !cpfsDosSocios.has(d)) });
   let cand = [];
   for (const d of info.partes) for (const c of clientesDoDoc(d, cad)) if (!cand.includes(c)) cand.push(c);
@@ -3244,8 +3263,8 @@ function decidirTxt(entrada, ctx, ev) {
     const c = l0[1].split('|');
     // EFD ICMS/IPI: COD_VER|COD_FIN|DT_INI|DT_FIN|NOME|CNPJ ; EFD Contribuições: COD_VER|TIPO_ESCRIT|IND_SIT_ESP|NUM_REC|DT_INI|DT_FIN|NOME|CNPJ
     let tipo, ini, cnpj;
-    if (/^\d{8}$/.test(c[2]) && /^\d{8}$/.test(c[3])) { tipo = 'SPEDF'; ini = c[2]; cnpj = so(c[5]) || so(c[6]); }
-    else if (/^\d{8}$/.test(c[4]) && /^\d{8}$/.test(c[5])) { tipo = 'SPEDC'; ini = c[4]; cnpj = so(c[7]); }
+    if (/^\d{8}$/.test(c[2]) && /^\d{8}$/.test(c[3])) { tipo = 'SPEDF'; ini = c[2]; cnpj = limparDocumento(c[5]) || limparDocumento(c[6]); }
+    else if (/^\d{8}$/.test(c[4]) && /^\d{8}$/.test(c[5])) { tipo = 'SPEDC'; ini = c[4]; cnpj = limparDocumento(c[7]); }
     if (tipo) {
       const cli = unico(clientesDoDoc(cnpj, cad));
       const comp = { mes: +ini.slice(2, 4), ano: +ini.slice(4, 8) };
@@ -3254,7 +3273,7 @@ function decidirTxt(entrada, ctx, ev) {
       return { acao: 'ARQUIVAR', cliente: cli, comoCliente: 'doc', confianca: 0.98, tipo: tipo === 'SPEDF' ? 'SPED FISCAL' : 'SPED CONTRIBUIÇÕES', setor: 'FISCAL', fiscal: [tipo], nomeFinal: mesAno(comp) + '.txt', competencia: comp, fonte: '05b/05c (SPED)' };
     }
   }
-  const r10 = /^10(\d{14})(.{14})(.{35}).{30}.{2}.{10}(\d{8})(\d{8})/m.exec(t);
+  const r10 = /^10([A-Z\d]{12}\d{2})(.{14})(.{35}).{30}.{2}.{10}(\d{8})(\d{8})/m.exec(t);
   if (r10) {
     const cli = unico(clientesDoDoc(r10[1], cad));
     const comp = { mes: +r10[5].slice(4, 6), ano: +r10[5].slice(0, 4) };
@@ -3283,9 +3302,9 @@ function clientePeloNomeCurto(resto, cad) {
 /** O nome curto que casa com a matriz e as filiais do mesmo CNPJ-raiz: o cliente é a matriz (ordem 0001). Qualquer outra dúvida: null. */
 function matrizPeloNomeCurto(resto, cad) {
   const achados = clientesPeloNomeCurto(resto, cad).map(c => cad.porCod.get(c)).filter(c => c && c.ativo !== false);
-  if (achados.length < 2 || achados.some(c => !c.doc || String(c.doc).replace(/D/g, '').length !== 14)) return null;
-  const raizes = new Set(achados.map(c => String(c.doc).replace(/D/g, '').slice(0, 8)));
-  const matrizes = achados.filter(c => String(c.doc).replace(/D/g, '').slice(8, 12) === '0001');
+  if (achados.length < 2 || achados.some(c => !c.doc || String(c.doc).length !== 14)) return null;
+  const raizes = new Set(achados.map(c => String(c.doc).slice(0, 8)));
+  const matrizes = achados.filter(c => String(c.doc).slice(8, 12) === '0001');
   return raizes.size === 1 && matrizes.length === 1 ? matrizes[0].codigo : null;
 }
 function clientesPeloNomeCurto(resto, cad) {
@@ -3838,7 +3857,7 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
   const docs = documentosDoTexto(bruto, regra.tipo === '?').filter(d => !ESCRITORIO.has(d.doc) && (d.pos <= limite || (CONTA && docNoBlocoDoTitular(bruto, d.pos))) && !(CONTA && LINHA_DE_LANCAMENTO.test(linhaDe(d.pos))));
   const sub = clienteDaPasta(entrada.rel, cad);
   // Guia de DCTFWeb/FGTS: o CNPJ/CPF do contribuinte vem no nome do arquivo ("GuiaPagamento_<CNPJ>_<MMAAAA>_…").
-  const docNome = (/(?:^|_)(\d{14}|\d{11})_/.exec(entrada.nome) || [])[1];
+  const docNome = (/(?:^|_)(\d{14}|\d{11})_/.exec(entrada.nome) || [])[1] || [...String(entrada.nome || '').matchAll(/(?<=^|_)([A-Z\d]{12}\d{2})(?=_)/g)].map(m => m[1]).find(cnpjValido);
   let candidatos = [];
   const porDoc = new Map();
   for (const d of docs) for (const c of clientesDoDoc(d.doc, cad)) { if (!porDoc.has(c)) { porDoc.set(c, d.pos); candidatos.push(c); } }
@@ -3864,7 +3883,7 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
     // (28/10/2026) e os titulares grudados: o Santander "INTERNET BANKING EMPRESARIAL / A7 COMERCIO DE VEICULOS LTDAAGENCIA: 3504", o
     // Sicredi "CONTA0099034-8 CNPJ 45.430.981/0001-45CENTRO DE …", o Itaú do aplicativo "NOME / G.A.S SERVICOS … / AGENCIA/CONTA"
     const tit = /\b(?:CLIENTE|TITULAR|CORRENTISTA|NOME DO PAGADOR|NOME)\s*:\s*([A-Z0-9&. -]{6,})/.exec(u) || /\bCONTA(?: CORRENTE)?\s*:?\s*[\d.]+-[\dX]\s*\/?\s*([A-Z][A-Z0-9&. -]{5,})/.exec(u)
-      || /^\s*INTERNET BANKING EMPRESARIAL\s*\n\s*([A-Z0-9][A-Z0-9&. -]{4,}?)AGENCIA:/m.exec(u) || /CONTA\s*\d{5,}-\d\s*CNPJ [\d./-]{14,18}([A-Z][A-Z0-9&. -]{5,})/.exec(u)
+      || /^\s*INTERNET BANKING EMPRESARIAL\s*\n\s*([A-Z0-9][A-Z0-9&. -]{4,}?)AGENCIA:/m.exec(u) || /CONTA\s*\d{5,}-\d\s*CNPJ (?:[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|[\d./-]{14,18})([A-Z][A-Z0-9&. -]{5,})/.exec(u)
       || /^\s*NOME\s*\n\s*([A-Z0-9][A-Z0-9&. -]{5,})\s*\n\s*AGENCIA\/CONTA/m.exec(u)
       || (TITULOS_POR_PERIODO_SICOOB.test(u) ? /\bCEDENTE:\s*\d+\s*-\s*([A-Z0-9][A-Z0-9&. -]{5,})/.exec(u) : null);   // 22/12/2026
     if (tit) titularLido = tit[1].trim();
@@ -3986,13 +4005,13 @@ function clienteDoPdf0(u, bruto, entrada, ctx, ev, regra, campos) {
  */
 function clienteDoRelatorio(u, entrada, ctx, ev) {
   const cad = ctx.cadastro;
-  const doNome = unico((String(entrada.nome || '').match(/\d{14}/g) || []).filter(cnpjValido).flatMap(d => clientesDoDoc(d, cad)));
+  const doNome = unico((String(entrada.nome || '').match(/\d{14}/g) || []).filter(cnpjValido).concat(cnpjsComLetrasNoTexto(entrada.nome).map(x => x.cnpj)).flatMap(d => clientesDoDoc(d, cad)));
   if (doNome) { ev.push('CNPJ do emitente no nome do arquivo do relatório'); return { cliente: doNome, conf: 0.95, como: 'doc' }; }
   const cab = u.slice(0, 600);
   const doCab = unico(documentosDoTexto(cab).map(d => d.doc).flatMap(d => clientesDoDoc(d, cad)));
   if (doCab) { ev.push('CNPJ do cabeçalho do relatório'); return { cliente: doCab, conf: 0.95, como: 'doc' }; }
   // o emitente das chaves listadas (27/10/2026: o GDOOR não imprime o CNPJ no cabeçalho): todas do mesmo CNPJ, de um cliente
-  const emits = [...new Set([...u.matchAll(/(?<!\d)\d{6}(\d{14})(?:55|65|57)\d{23}(?!\d)/g)].map(m => m[1]).filter(cnpjValido))];
+  const emits = [...new Set([...u.matchAll(/(?<!\d)\d{6}([A-Z\d]{12}\d{2})(?:55|65|57)\d{23}(?!\d)/g)].map(m => m[1]).filter(cnpjValido))];
   if (emits.length === 1 && !/^[\s\S]{0,300}(ENTRADA|RECEBIDAS|COMPRAS)/.test(u)) { const c = unico(clientesDoDoc(emits[0], cad)); if (c) { ev.push('o emitente das chaves listadas no relatório'); return { cliente: c, conf: 0.93, como: 'doc' }; } }
   const sub = clienteDaPasta(entrada.rel, cad);
   const cli = sub && cad.porCod.get(sub.codigo);
@@ -4339,7 +4358,7 @@ function nomeDeBeneficiarioValido(t) {
 function beneficiariosDoBoleto(u) {
   u = String(u || '').replace(/(?<!\d)(\d{2})[.,](\d{3})[.,](\d{3}\/\d{4}-\d{2})/g, '$1.$2.$3');   // o OCR lê a vírgula no lugar do ponto do CNPJ (B9b, 29/10/2026)
   const out = [];
-  for (const m of u.matchAll(/(?:^|\n)([^\n]*?)\s*-?\s*\b(?:CPF\s*\/\s*CNPJ|CNPJ\s*\/\s*CPF|CNPJ|CPF)\s*:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})/g)) {
+  for (const m of u.matchAll(/(?:^|\n)([^\n]*?)\s*-?\s*\b(?:CPF\s*\/\s*CNPJ|CNPJ\s*\/\s*CPF|CNPJ|CPF)\s*:?\s*([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})/g)) {
     let bruto1 = m[1];
     // o nome quebrado em duas linhas ("CONSELHO REGIONAL DE ENGENHARIA E\nAGRONOMIA DE MINAS GERAIS\nCNPJ: …")
     const antesDaLinha = m.index > 0 && m[0][0] === '\n' ? u.slice(0, m.index).split('\n').pop() : null;
@@ -4348,7 +4367,7 @@ function beneficiariosDoBoleto(u) {
     // o rótulo mais próximo antes (na mesma linha ou logo acima): "PAGADOR\nJANICELME DA SILVEIRA - CPF: …" é o pagador
     const rots = [...u.slice(Math.max(0, m.index - 80), m.index + m[0].length).matchAll(/\b(SACADOR|AVALISTA|PAGADOR|SACADO|BENEFICIARIO|CEDENTE)\b/g)];
     const rotulo = rots.length && /^(SACADOR|AVALISTA|PAGADOR|SACADO)$/.test(rots[rots.length - 1][1]) ? 'pagador' : null;
-    if (nome) out.push({ nome, rotulo, doc: so(m[2]) });
+    if (nome) out.push({ nome, rotulo, doc: limparDocumento(m[2]) });
   }
   for (const m of u.matchAll(/(?:^|\n)[^\n]{0,20}(?:BENEFICIARIO|CEDENTE)[^\n]{0,60}\n([^\n]+)/g)) {
     const corte = /^(.*?\b(?:LTDA|EIRELI|S\.?\/?A|EPP|ME))(?![A-Z])/.exec(m[1].replace(/\s*(?:R\$|\d).*$/, '').trim()) || /^(.*?\b(?:LTDA|EIRELI|EPP))/.exec(m[1]);
@@ -4361,21 +4380,21 @@ function beneficiariosDoBoleto(u) {
     const nome = nomeDeBeneficiarioValido(m[1]);
     if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario' });
   }
-  for (const m of u.matchAll(/\bBENEFICIARIO\b\s*[—–-]?\s*\(\s*(?:\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|[\dS]{2}[.,]\d{3}[.,]\d{3}\/\d{4}-\d{2})\s*\)\s*-\s*([^\n]{4,90})/g)) {
+  for (const m of u.matchAll(/\bBENEFICIARIO\b\s*[—–-]?\s*\(\s*(?:[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|[\dS]{2}[.,]\d{3}[.,]\d{3}\/\d{4}-\d{2})\s*\)\s*-\s*([^\n]{4,90})/g)) {
     const nome = nomeDeBeneficiarioValido(m[1].replace(/\s+(?:AG\.?\/|AGENCIA|CODIGO|NOSSO)\b.*$/, '').replace(/\s*\|.*$/, ''));
     if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario' });
   }
   // (25/11/2026) o nome na MESMA linha do rótulo, com o CNPJ depois do hífen ("Beneficiário    SERVICOS ALFA DE RESIDUOS LTDA - 12.345.678/0003-51") e o
   // "Beneficiário final: SINDICATO EXEMPLO. 12.345.678/0001-90" (o boleto do sindicato)
-  for (const m of u.matchAll(/(?:^|\n)\s*(?:BENEFICIARIO|CEDENTE)(?: FINAL:)?\s+(?!FINAL\b)([A-Z][^\n]{2,90}?)\s*(?:\s-\s|\.\s+|\s)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/g)) {
+  for (const m of u.matchAll(/(?:^|\n)\s*(?:BENEFICIARIO|CEDENTE)(?: FINAL:)?\s+(?!FINAL\b)([A-Z][^\n]{2,90}?)\s*(?:\s-\s|\.\s+|\s)([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/g)) {
     const nome = nomeDeBeneficiarioValido(m[1]);
-    if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario', doc: so(m[2]) });
+    if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario', doc: limparDocumento(m[2]) });
   }
   // B8 (29/10/2026): o nome logo abaixo do rótulo, com o CNPJ depois do hífen ("LONAX PAY - 06.951.711/0001-28", "Operador Nacional do Registro - 37.318.313/0001-00")
   // ou na linha seguinte ("Aegro\n23.706.398/0001-81"); o CNPJ formatado é o que garante que a linha é o beneficiário e não outro campo da ficha
-  for (const m of u.matchAll(/(?:^|\n)[^\n]{0,30}\b(?:BENEFICIARIO|CEDENTE)\b[^\n]{0,60}\n\s*([^\n]{3,90}?)(?:\s+-\s+|\s*\n\s*)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/g)) {
+  for (const m of u.matchAll(/(?:^|\n)[^\n]{0,30}\b(?:BENEFICIARIO|CEDENTE)\b[^\n]{0,60}\n\s*([^\n]{3,90}?)(?:\s+-\s+|\s*\n\s*)([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/g)) {
     const nome = nomeDeBeneficiarioValido(m[1]);
-    if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario', doc: so(m[2]) });
+    if (nome && !out.some(o => o.nome === nome)) out.push({ nome, rotulo: 'beneficiario', doc: limparDocumento(m[2]) });
   }
   return out;
 }
@@ -4439,7 +4458,7 @@ function decidirBoleto(campos, entrada, u, bruto, ctx, ev, porHash) {
 /** O beneficiário de um comprovante de pagamento (o "Nome/Razão Social" depois de Beneficiário/Cedente, o Favorecido, o Convênio), como nome de pasta. */
 function beneficiarioDoComprovante(u) {
   const limpa = s => {
-    const t = String(s || '').replace(/\(?\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\)?/g, ' ').replace(/^[\s:—–-]+|[\s:—–-]+$/g, '').trim();
+    const t = String(s || '').replace(/\(?[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}\)?/g, ' ').replace(/^[\s:—–-]+|[\s:—–-]+$/g, '').trim();
     return /[A-Z]{3}/.test(t) ? nomeSeguro(semAcento(nomeNormalizado(t))).toUpperCase() || null : null;
   };
   const i = u.search(/BENEFICIARIO|CEDENTE/);
@@ -4587,17 +4606,19 @@ function decidirPagamentoPdf(entrada, u, bruto, ctx, ev, porHash) {
  * modelo e o número estão na chave). O evento ("…-procEventoNFe.pdf") não entra: o índice não guarda o nome do XML do evento.
  */
 function nfseNacionalValida(ch) {
-  if (!/^\d{50}$/.test(ch) || !/^(0[1-9]|1[0-2])$/.test(ch.slice(38, 40))) return false;
+  if (!/^\d{9}[A-Z\d]{12}\d{29}$/.test(ch) || !/^(0[1-9]|1[0-2])$/.test(ch.slice(38, 40))) return false;
   return ch[8] === '2' ? cnpjValido(ch.slice(9, 23)) : ch[8] === '1' ? cpfValido(ch.slice(12, 23)) : false;
 }
 function chavesDoPdf(nome, u) {
   const K = require('./arquivador-chaves');
   const out = [];
-  for (const m of String(nome || '').matchAll(/(?<!\d)(\d{44})(?!\d)/g)) if (K.chaveValida(m[1])) out.push(m[1]);
-  for (const m of String(nome || '').matchAll(/(?<!\d)(\d{50})(?!\d)/g)) if (nfseNacionalValida(m[1])) out.push(m[1]);
+  for (const m of String(nome || '').matchAll(/(?<!\d)(\d{6}[A-Z\d]{12}\d{26})(?!\d)/g)) if (K.chaveValida(m[1])) out.push(m[1]);
+  for (const m of String(nome || '').matchAll(/(?<!\d)(\d{9}[A-Z\d]{12}\d{29})(?!\d)/g)) if (nfseNacionalValida(m[1])) out.push(m[1]);
   const ch = (/(?<!\d)(\d{4}(?: ?\d{4}){10})(?!\d)/.exec(u) || [])[1];
   if (ch && K.chaveValida(so(ch))) out.push(so(ch));
-  const n50 = /CHAVE\s*DE\s*ACESSO\s*DA\s*NFS-?E\s*(\d{50})/.exec(u);
+  const comLetra = chaveComLetrasNoTexto(u);
+  if (comLetra && K.chaveValida(comLetra)) out.push(comLetra);
+  const n50 = /CHAVE\s*DE\s*ACESSO\s*DA\s*NFS-?E\s*(\d{9}[A-Z\d]{12}\d{29})/.exec(u);
   if (n50 && nfseNacionalValida(n50[1])) out.push(n50[1]);
   return [...new Set(out)];
 }
@@ -4611,7 +4632,7 @@ function xmlDaChave(ch) {
 function pdfPeloXmlDaChave(entrada, u, ctx, ev) {
   if (!ctx.chaves || typeof ctx.chaves.achar !== 'function') return null;
   const nome = String(entrada.nome || '');
-  if (/EVENTO/i.test(nome) || /(?<!\d)\d{52}(?!\d)/.test(nome) || /\bEVENTO\b|CANCELAMENTO DE NF-?E|CARTA DE CORRECAO/.test(u.slice(0, 400))) return null;
+  if (/EVENTO/i.test(nome) || /(?<!\d)\d{12}[A-Z\d]{12}\d{28}(?!\d)/.test(nome) || /\bEVENTO\b|CANCELAMENTO DE NF-?E|CARTA DE CORRECAO/.test(u.slice(0, 400))) return null;
   const cad = ctx.cadastro;
   for (const ch of chavesDoPdf(nome, u)) {
     const x = xmlDaChave(ch);
@@ -4697,7 +4718,7 @@ function decidirTedSintegra(entrada, ctx, ev) {
 function decidirProtocoloSintegra(entrada, u, ctx, ev, porHash) {
   const base = { tipo: 'SINTEGRA', setor: 'FISCAL', fonte: 'protocolo de entrega do Sintegra (01/11/2026); 05a (Sintegra)' };
   ev.push('protocolo de entrega do Sintegra ("Protocolo Sintegra" e o período de referência)');
-  const docs = [...new Set([...u.matchAll(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/g)].map(m => so(m[1])).filter(d => cnpjValido(d) && !ESCRITORIO.has(d)))];
+  const docs = [...new Set([...u.matchAll(/([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/g)].map(m => limparDocumento(m[1])).filter(d => cnpjValido(d) && !ESCRITORIO.has(d)))];
   const clis = [...new Set(docs.flatMap(d => clientesDoDoc(d, ctx.cadastro)))];
   const cli = porHash || (clis.length === 1 ? clis[0] : null);
   if (cli == null) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: clis.length > 1 ? 'CLIENTE_AMBIGUO' : 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, evidencias: ev.concat(clis.length > 1 ? 'candidatos ' + clis.join(', ') : 'o CNPJ do informante (' + (docs.join(', ') || 'não lido') + ') não é de um cliente do cadastro') });
@@ -4965,7 +4986,7 @@ function produtorDoDocumento(bruto, cad) {
   const u = textoDeNome(bruto);   // sem pontuação, com um espaço em volta ("FAZENDA RIO CLARO, S/N" = " FAZENDA RIO CLARO S N ")
   const docs = documentosDoTexto(bruto, true).filter(d => !ESCRITORIO.has(d.doc));
   // o DAE estadual escreve o CPF/CNPJ do contribuinte sem pontuação ("Número Identificação\n 36932930668")
-  for (const m of u.matchAll(/NUMERO IDENTIFICACAO\s*\n?\s*(\d{11}|\d{14})(?!\d)/g)) { const doc = m[1]; if (((doc.length === 11 && cpfValido(doc)) || (doc.length === 14 && cnpjValido(doc))) && !ESCRITORIO.has(doc) && !docs.some(d => d.doc === doc)) docs.unshift({ doc, pos: 0 }); }
+  for (const m of u.matchAll(/NUMERO IDENTIFICACAO\s*\n?\s*([A-Z\d]{12}\d{2}|\d{11})(?!\d)/g)) { const doc = m[1]; if (((doc.length === 11 && cpfValido(doc)) || (doc.length === 14 && cnpjValido(doc))) && !ESCRITORIO.has(doc) && !docs.some(d => d.doc === doc)) docs.unshift({ doc, pos: 0 }); }
   for (let ordem = 0; ordem < docs.length; ordem++) {
     const d = docs[ordem];
     let cand = d.doc.length === 11
@@ -5369,7 +5390,7 @@ function decidirPdf(entrada, ctx, ev, porHash) {
       // seq; ou "REF. 10.2024", "02-2023")
       if (!campos.competencia) {
         const n = String(nomeOrig || '');
-        const m = /(?<!\d)\d{8}(20\d{2})(0[1-9]|1[0-2])\d{3}(?!\d)/.exec(n), r = /(?:REF\.?\s*|\b)(0[1-9]|1[0-2])[.\-\/](20\d{2})\b/i.exec(n);
+        const m = /(?<!\d)[A-Z\d]{8}(20\d{2})(0[1-9]|1[0-2])\d{3}(?!\d)/.exec(n), r = /(?:REF\.?\s*|\b)(0[1-9]|1[0-2])[.\-\/](20\d{2})\b/i.exec(n);
         if (m) campos.competencia = { mes: +m[2], ano: +m[1] }; else if (r) campos.competencia = { mes: +r[1], ano: +r[2] };
         if (campos.competencia) ev.push('período de apuração pelo nome do arquivo');
       }
@@ -5599,7 +5620,7 @@ function ehGadoVivo(u) {
  */
 function emitenteDaAvulsa(ch, nome, bruto, cad) {
   if (!/^89\d$/.test(String(ch || '').slice(22, 25))) return [];
-  const m = /^(\d{44}) - (.+)\.pdf$/i.exec(String(nome || ''));
+  const m = /^(\d{6}[A-Z\d]{12}\d{26}) - (.+)\.pdf$/i.exec(String(nome || ''));
   if (m && m[1] === ch) { const pelo = clientesPeloNomeNoTexto(m[2], cad); if (pelo.length) return pelo; }
   const quadro = bruto.search(/DESTINAT[ÁA]RIO\s*\/\s*REMETENTE/i);
   const docs = documentosDoTexto(bruto).filter(x => x.doc !== ch.slice(6, 20));
@@ -5627,7 +5648,7 @@ function montarNotaPdf(regra, campos, u, bruto, base, c, ctx, ev) {
   }
   let emissor = ehEmitente ? (cad.porCod.get(c.cliente) || {}).razao : null;
   // o download do SIEG/portal nomeia "<chave> - <RAZÃO SOCIAL DO EMITENTE>.pdf": a razão vem do nome quando a chave confere
-  const peloNome = /^(\d{44}) - (.+)\.pdf$/i.exec(base.nomeArquivo || '');
+  const peloNome = /^(\d{6}[A-Z\d]{12}\d{26}) - (.+)\.pdf$/i.exec(base.nomeArquivo || '');
   if (!emissor && peloNome && peloNome[1] === ch) emissor = peloNome[2];
   // o DACTE (B7, 29/10/2026): o nome do emitente é a linha depois de "Nº. DOCUMENTO n / SÉRIE n"; a leitura genérica pegaria a linha do endereço antes do CNPJ
   if (!emissor && tipo === 'CT-e') { const m = /N[º°]\.? DOCUMENTO\s+\d+\s*\n+\s*S[ÉE]RIE\s+\d+\s*\n+\s*([^\n]{4,})\n/i.exec(bruto); if (m) emissor = m[1].trim(); }
@@ -5698,8 +5719,8 @@ function montarNfsePdf(campos, u, bruto, base, c, ctx, ev) {
   }
   // Extrema: o CNPJ do prestador vem colado na inscrição municipal ("53.129.610/0001-560021825"), a leitura por máscara não o vê
   if (!prestador) {
-    const m = /PRESTADOR DE SERVI[ÇC]OS[\s\S]{0,400}?CPF\/CNPJ[^\n]*\n(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/.exec(bruto);
-    if (m && cnpjValido(so(m[1]))) { prestador = so(m[1]); docs.push({ doc: prestador, pos: bruto.indexOf(m[1]) }); }
+    const m = /PRESTADOR DE SERVI[ÇC]OS[\s\S]{0,400}?CPF\/CNPJ[^\n]*\n([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})/.exec(bruto);
+    if (m && cnpjValido(limparDocumento(m[1]))) { prestador = limparDocumento(m[1]); docs.push({ doc: prestador, pos: bruto.indexOf(m[1]) }); }
   }
   let numeroPeloNome = false, emissorTaio = null;
   // (Vitor, 30/10/2026, 5ª rodada, decisão 4) a NFS-e escaneada de Taiobeiras (a data pela "Data Fato Gerador"): os rótulos de cima ficam numa linha só, então o "Nº da Nota
@@ -5746,7 +5767,7 @@ function montarNfsePdf(campos, u, bruto, base, c, ctx, ev) {
   // da do CNPJ do prestador
   // B6 (29/10/2026): o nome do prestador num lugar fixo nos layouts de Brasília/Campinas/Taiobeiras (palavras coladas), Extrema e Janaúba/Coração de Jesus/Águas Vermelhas
   if (!emissor && prestador) emissor = emissorDoLayout(bruto, docs.find(x => x.doc === prestador));
-  if (!emissor && prestador) { const m = /PRESTADOR DE SERVI[ÇC]OS\s*\n(?:[^\n]*\n){1,3}?\s*ENDERE[ÇC]O:\s*\n\s*[\d./-]{11,}[^\n]*\n\s*([^\n]{4,})/i.exec(bruto); if (m && !/^(NOME|RAZ|ENDERE|CPF|INSCRI|C[OÓ]DIGO)/i.test(m[1].trim())) emissor = m[1].trim(); }
+  if (!emissor && prestador) { const m = /PRESTADOR DE SERVI[ÇC]OS\s*\n(?:[^\n]*\n){1,3}?\s*ENDERE[ÇC]O:\s*\n\s*(?:[\d./-]{11,}|[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})[^\n]*\n\s*([^\n]{4,})/i.exec(bruto); if (m && !/^(NOME|RAZ|ENDERE|CPF|INSCRI|C[OÓ]DIGO)/i.test(m[1].trim())) emissor = m[1].trim(); }
   if (!emissor && prestador) {
     const d = docs.find(x => x.doc === prestador);
     const depois = bruto.slice(d.pos, d.pos + 400).split('\n').map(s => s.trim());

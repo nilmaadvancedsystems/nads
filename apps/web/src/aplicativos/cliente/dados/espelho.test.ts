@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error: o robô é CommonJS sem tipos (robo/ fica fora do app)
 import roboImportado from '../../../../../../robo/area-cliente-regras.js';
 import { bibliotecaDoCliente, detalheCurto } from './biblioteca';
-import { lerFaturamento,
+import { lerListaDeNotas, lerFaturamento,
   base64DosBytes, comPendentes, documentoFormatado, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerCertidao, lerCertificado, lerDocumentoDoEscritorio, setorPeloNome, lerEntregas, lerFicha, lerParcelamentos, lerPendencias, lerTickets, lerChamado, lerGuia, lerRecibo, lerResumo,
   nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou, lerExtratoDoMes,
 } from './espelho';
@@ -438,5 +438,16 @@ describe('o Faturamento: o nome da nota e o logo do banco (28/12/2026)', () => {
   it('a marca vem do nome da conta quando falta ou não é de um banco conhecido', () => {
     const marcas = ler([{ id: 'a', nome: 'Sicoob', entradas: 1 }, { id: 'b', nome: 'SICOOB 4027', marca: 'credisal', entradas: 1 }, { id: 'c', nome: 'Conta', marca: 'itau', entradas: 1 }, { id: 'd', nome: 'Outro', entradas: 1 }]).banco?.porBanco?.map(b => b.marca);
     expect(marcas).toEqual(['sicoob', 'sicoob', 'itau', undefined]);
+  });
+});
+
+describe('CNPJ com letras no espelho', () => {
+  it('a máscara, a ficha e a chave das notas não perdem as letras; o de números não muda', () => {
+    expect(documentoFormatado('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+    expect(documentoFormatado('12345678000190')).toBe('12.345.678/0001-90');
+    expect(lerFicha({ razaoSocial: 'EXEMPLO LTDA', cnpj: '12ABC34501DE35' })?.cnpj).toBe('12.ABC.345/01DE-35');
+    const nota = (chave: string) => ({ dia: 1, tipo: 'NF-e', chave });
+    const nfse = '313520122' + '12ABC34501DE35'.slice(0, 12) + '1'.repeat(29);
+    expect(lerListaDeNotas({ notas: [nota('31261212ABC34501DE35550010000001231123456782'), nota('1'.repeat(44)), nota(nfse)] })?.map(n => n.chave)).toEqual(['31261212ABC34501DE35550010000001231123456782', '1'.repeat(44), nfse]);
   });
 });

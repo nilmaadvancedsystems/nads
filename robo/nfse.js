@@ -94,6 +94,7 @@ const ALG = {
 
 const agora = () => new Date().toISOString();
 const digitos = v => String(v == null ? '' : v).replace(/\D/g, '');
+const { limparDocumento, documentoDigitado, cnpjValido: cnpjConfere } = require('./gerado/documento');
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- texto e formatos ----------
@@ -148,18 +149,7 @@ function cpfValido(c) {
   return true;
 }
 
-function cnpjValido(c) {
-  c = digitos(c);
-  if (!/^\d{14}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false;
-  for (const n of [12, 13]) {
-    let s = 0;
-    let p = n - 7;
-    for (let i = 0; i < n; i++) { s += Number(c[i]) * p; p = p === 2 ? 9 : p - 1; }
-    const dv = s % 11 < 2 ? 0 : 11 - (s % 11);
-    if (dv !== Number(c[n])) return false;
-  }
-  return true;
-}
+const cnpjValido = c => cnpjConfere(c);
 
 // ---------- conferência do que veio do nads ----------
 
@@ -203,10 +193,10 @@ function problemasDaConfig(config, ambiente) {
 function problemasDoPedido(pedido) {
   const p = [];
   const t = (pedido && pedido.tomador) || {};
-  const doc = digitos(t.documento);
+  const doc = documentoDigitado(t.documento);
   if (doc.length === 11) { if (!cpfValido(doc)) p.push('o CPF do tomador é inválido'); }
   else if (doc.length === 14) { if (!cnpjValido(doc)) p.push('o CNPJ do tomador é inválido'); }
-  else p.push('o documento do tomador precisa ser um CPF (11 dígitos) ou CNPJ (14 dígitos)');
+  else p.push('o documento do tomador precisa ser um CPF (11 dígitos) ou CNPJ (14 posições)');
   if (!textoLimpo(t.nome)) p.push('falta o nome do tomador');
   if (t.email && textoLimpo(t.email).length > 80) p.push('o e-mail do tomador passa de 80 caracteres');
   if (t.fone && !/^\d{6,20}$/.test(digitos(t.fone))) p.push('o telefone do tomador precisa ter de 6 a 20 dígitos');
@@ -231,7 +221,7 @@ function problemasDoPedido(pedido) {
 
 /** O Id do infDPS: "DPS" + município (7) + tipo de inscrição (2 = CNPJ) + CNPJ (14) + série (5) + número (15). */
 function idDps(cLocEmi, cnpj, serie, numero) {
-  return 'DPS' + digitos(cLocEmi).padStart(7, '0') + '2' + digitos(cnpj).padStart(14, '0') +
+  return 'DPS' + digitos(cLocEmi).padStart(7, '0') + '2' + limparDocumento(cnpj).padStart(14, '0') +
     String(serie).padStart(5, '0') + String(numero).padStart(15, '0');
 }
 
@@ -260,10 +250,10 @@ function montarDps(config, pedido, numero, opcoes = {}) {
   const regTrib = '<regTrib>' + el('opSimpNac', op) +
     (op === 3 ? el('regApTribSN', Number(pr.regApTribSN)) : '') +
     el('regEspTrib', Number(pr.regEspTrib)) + '</regTrib>';
-  const prest = '<prest>' + el('CNPJ', digitos(pr.cnpj)) + regTrib + '</prest>';
+  const prest = '<prest>' + el('CNPJ', limparDocumento(pr.cnpj)) + regTrib + '</prest>';
 
   // tomador: CPF ou CNPJ pelo tamanho, nome, endereço nacional (completo, se vier), fone e e-mail
-  const doc = digitos(t.documento);
+  const doc = documentoDigitado(t.documento);
   let toma = '<toma>' + el(doc.length === 14 ? 'CNPJ' : 'CPF', doc) + el('xNome', textoLimpo(t.nome, { max: 300 }));
   const e = t.endereco;
   if (e && digitos(e.cMun)) {
@@ -332,7 +322,7 @@ function montarCancelamento({ ambiente, cnpjAutor, chaveAcesso, cMotivo, motivo,
     el('tpAmb', ambiente === 'producao' ? 1 : 2) +
     el('verAplic', VER_APLIC) +
     el('dhEvento', dataHoraBrasilia(quando ? new Date(quando) : new Date(Date.now() - FOLGA_DHEMI_MS))) +
-    el('CNPJAutor', digitos(cnpjAutor)) +
+    el('CNPJAutor', limparDocumento(cnpjAutor)) +
     el('chNFSe', chaveAcesso) +
     '<e101101>' + el('xDesc', 'Cancelamento de NFS-e') + el('cMotivo', String(cMotivo)) + el('xMotivo', textoLimpo(motivo, { max: 255 })) + '</e101101>' +
     '</infPedReg></pedRegEvento>';
@@ -384,7 +374,7 @@ function lerCertificadoComChave(caminhoPfx = CERTIFICADO, caminhoSenha = SENHA) 
       // a cadeia (as autoridades certificadoras que vêm no .pfx): a assinatura do PDF da Carta de balanço leva junto
       cadeiaPem: certs.filter(x => x !== par.c).map(x => forge.pki.certificateToPem(x)),
       titular: cn.split(':')[0].trim(),
-      documento: (cn.split(':')[1] || '').replace(/\D/g, ''),
+      documento: limparDocumento(cn.split(':')[1] || ''),
       validade: validade.toISOString().slice(0, 10),
     };
   } catch (err) {
@@ -430,7 +420,7 @@ function errosDaResposta(corpo) {
 }
 
 const numeroDaNota = xml => { const m = /<nNFSe>(\d+)<\/nNFSe>/.exec(xml || ''); return m ? m[1] : null; };
-const chaveDaNota = xml => { const m = /Id="NFS(\d{50})"/.exec(xml || ''); return m ? m[1] : null; };
+const chaveDaNota = xml => { const m = /Id="NFS(\d{6}[A-Z\d]{17}\d{27})"/.exec(xml || ''); return m ? m[1] : null; };
 
 class ErroHttp extends Error {
   constructor(status, corpo, msg) { super(msg); this.status = status; this.corpo = corpo; }
@@ -551,7 +541,7 @@ function iniciarNfse(db, log, opcoes = {}) {
     const r = await chamarEmissor(prov, 'GET', 'consultaDps', amb, id);
     if (prov !== 'nacional' || r.status !== 200 || !r.json || desgzipB64(r.json.nfseXmlGZipB64)) return r;
     const chave = String(r.json.chaveAcesso || r.json.ChaveAcesso || '');
-    if (!/^\d{50}$/.test(chave)) return r;
+    if (!/^\d{6}[A-Z\d]{17}\d{27}$/.test(chave)) return r;
     const r2 = await chamarEmissor(prov, 'GET', 'nota', amb, chave);
     return r2.status === 200 && r2.json ? Object.assign({}, r2, { json: Object.assign({ chaveAcesso: chave }, r2.json) }) : r2;
   }
@@ -562,7 +552,7 @@ function iniciarNfse(db, log, opcoes = {}) {
     if (c.erro) return c.erro;
     const probl = problemasDaConfig(config, amb);
     if (probl.length) return probl.join('; ');
-    const cnpj = digitos(config.prestador.cnpj);
+    const cnpj = limparDocumento(config.prestador.cnpj);
     if (c.documento && c.documento.slice(0, 8) !== cnpj.slice(0, 8)) return 'o certificado do robô é do CNPJ ' + c.documento + ', mas o prestador em config/nfse é ' + cnpj;
     if ((prov || provedorDe(config)) === 'nacional') return '';
     if (!tokenPara(amb || config.ambiente)) return 'falta o token da prefeitura (' + ((amb || config.ambiente) === 'homologacao' ? 'homologação' : 'produção') + ') — grave no nads';
@@ -820,7 +810,7 @@ function iniciarNfse(db, log, opcoes = {}) {
       return ref.update(Object.assign({ status: 'erro-cancelamento', erros, 'cancelamento.enviandoEm': FieldValue.delete(), atualizadoEm: agora() }, extra || {}));
     };
     const probl = [];
-    if (!/^\d{50}$/.test(String(p.chaveAcesso || ''))) probl.push('a nota não tem chave de acesso (só dá para cancelar nota autorizada)');
+    if (!/^\d{6}[A-Z\d]{17}\d{27}$/.test(String(p.chaveAcesso || ''))) probl.push('a nota não tem chave de acesso (só dá para cancelar nota autorizada)');
     if (!['1', '2', '9'].includes(String(c.cMotivo))) probl.push('o código do motivo precisa ser 1 (erro na emissão), 2 (serviço não prestado) ou 9 (outros)');
     const motivoTexto = textoLimpo(c.motivo, { max: 255 });
     if (motivoTexto.length < 15) probl.push('a justificativa do cancelamento precisa ter pelo menos 15 caracteres');

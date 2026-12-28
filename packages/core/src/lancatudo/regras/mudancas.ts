@@ -2,6 +2,7 @@
 // numa linha (e o que o nads aprende com isso) e o registro das exportações.
 import type { ComprovanteDoLancatudo } from './comprovantes';
 import type { ConfigDoLancatudo, DecisaoDaLinha, PartidaDaLinha, ExportacaoFeita, LinhaDoRegistro, MesDoLancatudo, NotaAssociada, RegraDoLancatudo } from '../tipos';
+import { ehChave, limparDocumento } from '../../formatos';
 import { chaveLembrada, historicoLimpo } from './motor';
 
 /** A decisão ainda diz alguma coisa? (senão sai do documento) */
@@ -318,14 +319,14 @@ export function notaDaLinha(m: MesDoLancatudo, banco: string, chave: string): No
 }
 
 /**
- * A mesma nota (17/12/2026, NB-03): pela chave de acesso quando as duas têm a de 44 dígitos; senão pelo número (sem os zeros à
+ * A mesma nota (17/12/2026, NB-03): pela chave de acesso quando as duas têm a de 44 posições; senão pelo número (sem os zeros à
  * esquerda) e o CNPJ/CPF. A nota do XML pode vir sem a chave e a gravada antes pode ser 'número|CNPJ': as duas são a mesma.
  */
 export function mesmaNota(a: { chave?: string; numero: string; cnpj: string }, b: { chave?: string; numero: string; cnpj: string }): boolean {
-  const de44 = (c?: string) => !!c && /^\d{44}$/.test(c);
+  const de44 = (c?: string) => !!c && ehChave(c);
   if (de44(a.chave) && de44(b.chave)) return a.chave === b.chave;
   const num = (n: string) => n.trim().replace(/^0+(?=.)/, '');
-  return num(a.numero) === num(b.numero) && a.cnpj.replace(/\D/g, '') === b.cnpj.replace(/\D/g, '');
+  return num(a.numero) === num(b.numero) && limparDocumento(a.cnpj) === limparDocumento(b.cnpj);
 }
 
 /**

@@ -37,7 +37,7 @@ export interface CompraForestry {
   decisao: DecisaoDaNota;
 }
 
-const cnpjFormatado = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const cnpjFormatado = (c: string) => c.replace(/^(.{2})(.{3})(.{3})(.{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 /**
  * O texto automático do histórico, como o escritório lança: o número, o CNPJ, a razão social e a placa do veículo. Com o
  * histórico padrão, é só isto que vai na planilha: o Alterdata põe o texto do padrão na frente (repetir sairia em dobro).

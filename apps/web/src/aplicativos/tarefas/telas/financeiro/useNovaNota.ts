@@ -75,7 +75,7 @@ export function useNovaNota(fechar: () => void, nota?: nfse.NotaFiscal, inicial?
   const [buscandoEndereco, setBuscandoEndereco] = useState(false);
   const [erroDoEndereco, setErroDoEndereco] = useState('');
   // o CNPJ cujo endereço já foi buscado (uma vez por CNPJ); a nota que já tem endereço não precisa buscar
-  const buscado = useRef(e0 && nota ? nfse.soDigitos(nota.tomador.documento) : '');
+  const buscado = useRef(e0 && nota ? formatos.limparDocumento(nota.tomador.documento) : '');
   const buscaDoEndereco = useRef(0);
 
   async function buscarEndereco(cnpj: string) {
@@ -98,10 +98,10 @@ export function useNovaNota(fechar: () => void, nota?: nfse.NotaFiscal, inicial?
       if (minha === buscaDoEndereco.current) setBuscandoEndereco(false);
     }
   }
-  /** o CPF/CNPJ mudou: CNPJ de 14 dígitos que confere busca o endereço */
+  /** o CPF/CNPJ mudou: CNPJ que confere busca o endereço */
   function aoMudarDocumento(v: string) {
-    const d = nfse.soDigitos(v);
-    if (d.length === 14 && nfse.documentoValido(d)) void buscarEndereco(d);
+    const d = formatos.limparDocumento(v);
+    if (formatos.ehCnpj(d) && nfse.documentoValido(d)) void buscarEndereco(d);
   }
   // corrigir uma recusada de CNPJ que não tem endereço: busca na Receita, como ao criar
   useEffect(() => {
@@ -161,7 +161,7 @@ export function useNovaNota(fechar: () => void, nota?: nfse.NotaFiscal, inicial?
   const previa = previaDoIss(valorNumero, config);
 
   function pedido(): { tomador: nfse.TomadorNfse; servico: nfse.ServicoNfse; empresaCodigo: number | null } {
-    const tomador: nfse.TomadorNfse = { documento: nfse.soDigitos(documento), nome: nome.trim() };
+    const tomador: nfse.TomadorNfse = { documento: formatos.limparDocumento(documento), nome: nome.trim() };
     if (email.trim()) tomador.email = email.trim();
     if (nfse.soDigitos(fone)) tomador.fone = nfse.soDigitos(fone);
     // sem nada preenchido, o endereço não vai (o conferidor pede quando o tomador é CNPJ)
@@ -188,7 +188,7 @@ export function useNovaNota(fechar: () => void, nota?: nfse.NotaFiscal, inicial?
     }
   }
 
-  const ehCnpj = nfse.soDigitos(documento).length === 14;
+  const ehCnpj = formatos.ehCnpj(formatos.limparDocumento(documento));
   const temEndereco = [cep, rua, numero, bairro, cMun].some(x => x.trim());
 
   return {

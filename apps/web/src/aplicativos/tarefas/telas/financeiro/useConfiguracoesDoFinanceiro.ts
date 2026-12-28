@@ -4,7 +4,7 @@
 // configuração no banco, começa da CONFIG_PADRAO (os dados da nota real do escritório). O token só entra: não se lê de volta.
 // E-mail ao cliente (15/10/2026): ligar o envio automático da nota autorizada ao tomador e o assunto e o texto do e-mail.
 // A descrição automática das notas (23/10/2026): o modelo com a competência entrando sozinha, com a prévia enquanto digita.
-import { nfse } from '@nads/core';
+import { nfse, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useOperador } from '../../casca/operador';
@@ -103,8 +103,8 @@ export function useConfiguracoesDoFinanceiro() {
       gravar('numero-' + ambiente, Number.isInteger(n) && n >= 1 ? { ...config, proximoNumero: { ...config.proximoNumero, [ambiente]: n } } : 'O próximo número precisa ser um inteiro a partir de 1.');
     },
     definirCnpj(v: string) {
-      const d = nfse.soDigitos(v);
-      if (d.length !== 14 || !nfse.documentoValido(d)) { gravar('cnpj', 'O CNPJ não confere.'); return; }
+      const d = formatos.limparDocumento(v);
+      if (!formatos.ehCnpj(d) || !nfse.documentoValido(d)) { gravar('cnpj', 'O CNPJ não confere.'); return; }
       prestador('cnpj', { cnpj: d });
     },
     definirIm(v: string) {

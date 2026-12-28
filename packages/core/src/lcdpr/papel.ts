@@ -6,6 +6,7 @@
 // a página ao lado), a que já foi marcada, a que só está no papel (NFS-e, nota avulsa, boleto sem nota: lançar à mão) e
 // as do SIEG que não vieram no papel. O boleto vai junto da nota dele (o mesmo CNPJ e o mesmo valor, ou o número da nota
 // no boleto): o "PG Sicoob" às vezes está só nele. Puro: o desenho da página, o código de barras e o OCR são da tela.
+import { cnpjsComLetrasNoTexto, ehCnpj, limparChave, limparDocumento } from '../formatos';
 import { soDigitos } from './classificar';
 import { cnpjValido } from './historicos';
 import { chaveValida, dataDaNota, lancamentoDaChave, partesDaChave } from './pagamento';
@@ -135,7 +136,8 @@ function numeroDepois(t: string, rotulos: readonly string[], alcance = 120): str
   for (const r of rotulos) {
     const i = t.indexOf(r);
     if (i < 0) continue;
-    const resto = t.slice(i + r.length, i + r.length + alcance).replace(DATA, ' ').replace(/\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}/g, ' ');
+    let resto = t.slice(i + r.length, i + r.length + alcance).replace(DATA, ' ').replace(/\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}/g, ' ');
+    for (const c of cnpjsComLetrasNoTexto(resto).reverse()) resto = resto.slice(0, c.inicio) + ' ' + resto.slice(c.fim);
     // o da DANFE vem com os pontos ("000.001.490")
     const m = /(?<![\d,.])(\d{1,3}(?:\.\d{3})+|\d{1,15})(\/\d{4})?(?![\d,.])/.exec(resto);
     if (m) return m[1].replace(/\./g, '') + (m[2] || '');
@@ -154,10 +156,13 @@ export function cpfValido(v: string): boolean {
 export function documentosDoTexto(texto: string): string[] {
   const saida: string[] = [];
   const por = (d: string) => { if (!saida.includes(d)) saida.push(d); };
+  // os de número e os com letras, na ordem em que aparecem (o primeiro é o candidato a emitente)
+  const achados = cnpjsComLetrasNoTexto(String(texto || '')).map(c => ({ d: c.cnpj, inicio: c.inicio }));
   for (const m of String(texto || '').matchAll(/(?<![\d])(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{14})(?![\d])/g)) {
     const d = soDigitos(m[1]);
-    if (d.length === 14 ? cnpjValido(d) : cpfValido(d)) por(d);
+    if (d.length === 14 ? cnpjValido(d) : cpfValido(d)) achados.push({ d, inicio: m.index });
   }
+  for (const a of achados.sort((x, y) => x.inicio - y.inicio)) por(a.d);
   // o OCR troca o ponto pela vírgula e gruda o que vem depois ("18,460.972/0008-091E:"): o dígito verificador decide
   for (const m of String(texto || '').matchAll(/(?<![\d])(\d{2}[.,]\s?\d{3}[.,]\s?\d{3}\s?\/\s?\d{4}\s?-\s?\d{2})/g)) {
     const d = soDigitos(m[1]);
@@ -191,6 +196,12 @@ export function chavesDoTexto(texto: string): string[] {
   const linhas = String(texto || '').split('\n').map(l => [...l.matchAll(SEQUENCIA)].map(m => m[0].replace(/\D/g, '')).filter(d => d.length >= 12));
   for (let i = 0; i + 1 < linhas.length; i++) {
     for (const a of linhas[i]) for (const b of linhas[i + 1]) { procurar(a + b); procurar(b + a); }
+  }
+  // a chave com letras no CNPJ do emissor (posições 7 a 18), inteira ou em grupos
+  const COM_LETRAS = /(?<![A-Z\d])(?=(\d(?:[\s.\-/]*\d){5}(?:[\s.\-/]*[A-Z\d]){12}(?:[\s.\-/]*\d){26}))/g;
+  for (const m of String(texto || '').toUpperCase().matchAll(COM_LETRAS)) {
+    const k = m[1].replace(/[^A-Z\d]/g, '');
+    if (/[A-Z]/.test(k)) procurar(k);
   }
   return saida;
 }
@@ -237,7 +248,7 @@ const ROTULOS_DO_VALOR: Record<TipoDoPapel, readonly string[]> = {
 export function lerPagina(texto: string, o: { arquivo: string; pagina: number; produtor?: string; codigos?: readonly string[] }): PaginaLida {
   const t = normal(texto);
   const modelo = (k: string) => k.slice(20, 22);
-  const lidas = [...new Set([...(o.codigos || []).map(c => soDigitos(c)).filter(c => c.length === 44 && chaveValida(c)), ...chavesDoTexto(texto)])];
+  const lidas = [...new Set([...(o.codigos || []).map(c => limparChave(c)).filter(c => c.length === 44 && chaveValida(c)), ...chavesDoTexto(texto)])];
   // a chave da própria página: o modelo do papel (o DACTE também escreve a chave da NF-e de origem; o DAMDFE, a do CT-e)
   const preferidos = /\bDAMDFE\b|MANIFESTO ELETRONICO/.test(t) ? ['58'] : /\bDACTE\b|CONHECIMENTO DE TRANSPORTE/.test(t) ? ['57', '67'] : ['55', '65', '57', '67'];
   // o DACTE sem a chave do próprio CT-e lida não pega a chave da NF-e de origem (ela também está no texto): a página fica sem
@@ -245,7 +256,7 @@ export function lerPagina(texto: string, o: { arquivo: string; pagina: number; p
   const ehDacte = /\bDACTE\b|CONHECIMENTO DE TRANSPORTE/.test(t);
   const chave = lidas.find(k => preferidos.includes(modelo(k))) || (ehDacte ? '' : lidas.find(k => modelo(k) !== '58') || lidas[0] || '');
   const referencias = lidas.filter(k => k !== chave);
-  const produtor = soDigitos(o.produtor || '');
+  const produtor = limparDocumento(o.produtor || '');
   const documentos = documentosDoTexto(texto).filter(d => d !== produtor);
   const boleto = linhaDoBoleto(texto);
   const conta = linhaDaConta(texto);
@@ -357,13 +368,13 @@ const mesmoValor = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a - b) <
 function lancamentoDoNumero(docs: readonly string[], numero: string, lancs: readonly Lancamento[]): Lancamento | null {
   const n = numeroCurto(numero);
   if (!docs.length || !n) return null;
-  return lancs.find(l => docs.includes(soDigitos(l.cnpj)) && numeroCurto(l.documento) === n) || null;
+  return lancs.find(l => docs.includes(limparDocumento(l.cnpj)) && numeroCurto(l.documento) === n) || null;
 }
 
 /** A nota com chave lançada à mão: o lançamento à mão não leva a chave, só o CNPJ de quem emitiu e o número (11/12/2026: a nota lançada à mão continuava em "Só no papel" quando a página não tinha o valor lido). */
 function lancamentoAMaoDaChave(chave: string, lancs: readonly Lancamento[]): Lancamento | null {
   const p = partesDaChave(chave);
-  return lancs.find(l => l.origem === 'Manual' && !l.chave && soDigitos(l.cnpj) === p.cnpj && numeroCurto(l.documento) === numeroCurto(p.documento)) || null;
+  return lancs.find(l => l.origem === 'Manual' && !l.chave && limparDocumento(l.cnpj) === p.cnpj && numeroCurto(l.documento) === numeroCurto(p.documento)) || null;
 }
 
 /** Todos os CNPJs/CPFs das folhas do documento (o primeiro pode ser o do destinatário, não o do emitente). */
@@ -444,16 +455,16 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
       const ehNota = d.tipo === 'NF-e' || d.tipo === 'CT-e';
       // a nota sem a chave e sem o número lidos: o CNPJ e o valor (uma só)
       if (!d.lancamento && ehNota && cnpjs.length && d.valor) {
-        const mesmos = lancs.filter(l => cnpjs.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, d.valor));
+        const mesmos = lancs.filter(l => cnpjs.includes(limparDocumento(l.cnpj)) && mesmoValor(l.valor, d.valor));
         if (mesmos.length === 1) d.lancamento = mesmos[0];
       }
       // a conta de consumo já lançada: o CNPJ, o valor e o mês de referência (o lançamento vai no último dia dele)
       if (!d.lancamento && d.tipo === 'Conta' && cnpjs.length && d.valor) {
         const ref = d.paginas.map(p => p.referencia).find(Boolean) || '';
-        d.lancamento = lancs.find(l => cnpjs.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, d.valor) && (!ref || (l.data || '').startsWith(ref))) || null;
+        d.lancamento = lancs.find(l => cnpjs.includes(limparDocumento(l.cnpj)) && mesmoValor(l.valor, d.valor) && (!ref || (l.data || '').startsWith(ref))) || null;
       }
       // o emitente é o do lançamento achado (o primeiro CNPJ da folha pode ser o do destinatário)
-      if (d.lancamento && soDigitos(d.lancamento.cnpj)) d.documento = soDigitos(d.lancamento.cnpj);
+      if (d.lancamento && limparDocumento(d.lancamento.cnpj)) d.documento = limparDocumento(d.lancamento.cnpj);
       // a NF-e/CT-e sem a chave, de um mês que não foi puxado (ou sem a data lida): puxar o mês. A NF-e e o CT-e vêm do SIEG
       const mes = (d.emissao || '').slice(0, 7);
       d.situacao = situacaoDe(d.lancamento, ehNota && (!mes || !mesesAbertos.includes(mes)) ? 'foraDoSieg' : 'soNoPapel');
@@ -473,7 +484,7 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     // o boleto que não deu para ler (sem linha, sem CNPJ e sem valor): passar de novo
     if (!b.linha && !b.documentos.length && !b.valor) { vazias.push(b); continue; }
     // o mesmo fornecedor: a raiz do CNPJ (a nota da filial 0002 e o boleto da matriz 0001 são da mesma empresa)
-    const raiz = (x: string) => (x.length === 14 ? x.slice(0, 8) : x);
+    const raiz = (x: string) => (ehCnpj(x) ? x.slice(0, 8) : x);
     const raizes = b.documentos.map(raiz);
     const doMesmo = (d: DocumentoDoPapel) => d.tipo !== 'Boleto' && documentosDe(d).some(x => raizes.includes(raiz(x)));
     const doFornecedor = docs.filter(doMesmo);
@@ -503,7 +514,7 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     // o boleto sem a nota no papel: talvez a nota esteja no SIEG (o mesmo CNPJ e o mesmo valor)
     const d = novo(b, b.linha || b.arquivo + '#' + b.pagina);
     d.vencimento = b.vencimento;
-    const doValorNoSieg = lancs.filter(l => !!soDigitos(l.cnpj) && b.documentos.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, b.valor));
+    const doValorNoSieg = lancs.filter(l => !!limparDocumento(l.cnpj) && b.documentos.includes(limparDocumento(l.cnpj)) && mesmoValor(l.valor, b.valor));
     // primeiro a nota sem pagamento, emitida até o vencimento e de nenhum outro papel: a do dia do boleto, ou a mais próxima
     // do vencimento; sem ela, a já paga continua valendo (28/12/2026)
     const deOutroPapel = new Set(docs.map(x => x.lancamento?.id));
@@ -538,18 +549,18 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     const boletosDela = d.parcelas.length ? d.parcelas.map(p => p.valor) : d.boletos.filter(b => b.tipo === 'Boleto').map(b => b.valor);
     const soma = Math.round(boletosDela.reduce((t, v) => t + v, 0) * 100) / 100;
     const cnpjs = documentosDe(d);
-    const doCnpj = lancs.filter(l => !usadosAgora.has(l.id) && cnpjs.includes(soDigitos(l.cnpj)));
+    const doCnpj = lancs.filter(l => !usadosAgora.has(l.id) && cnpjs.includes(limparDocumento(l.cnpj)));
     // ou o número da nota dentro do número de um boleto dela ("F59985/1" → 9985), quando o OCR não leu os valores
     const numerosDosBoletos = d.boletos.filter(b => b.tipo === 'Boleto').map(b => soDigitos(b.numero)).filter(Boolean);
     const peloValor = doCnpj.filter(l => mesmoValor(l.valor, soma) || mesmoValor(l.valor, d.valor));
     const peloNumero = doCnpj.filter(l => { const n = numeroCurto(l.documento); return n.length >= 3 && numerosDosBoletos.some(x => x.includes(n)); });
     // as parcelas da mesma nota (já dividida) contam como uma
-    const umaNota = (ls: Lancamento[]) => (ls.length && new Set(ls.map(l => l.origem + '|' + numeroCurto(l.documento) + '|' + soDigitos(l.cnpj))).size === 1 ? [ls[0]] : ls);
+    const umaNota = (ls: Lancamento[]) => (ls.length && new Set(ls.map(l => l.origem + '|' + numeroCurto(l.documento) + '|' + limparDocumento(l.cnpj))).size === 1 ? [ls[0]] : ls);
     const iguais = umaNota(peloValor).length === 1 ? umaNota(peloValor) : umaNota(peloNumero);
     if (iguais.length !== 1) continue;
     d.lancamento = iguais[0];
     usadosAgora.add(iguais[0].id);
-    d.documento = soDigitos(iguais[0].cnpj);
+    d.documento = limparDocumento(iguais[0].cnpj);
     d.valor = iguais[0].valor;
     if (!d.emissao) d.emissao = dataDaNota(iguais[0]);
     d.situacao = situacaoDe(d.lancamento, 'soNoPapel');

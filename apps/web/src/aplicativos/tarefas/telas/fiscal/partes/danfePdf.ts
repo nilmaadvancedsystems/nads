@@ -4,6 +4,8 @@
 // Tudo é medido do alto da folha, em pontos; as larguras são frações da área útil, como na original.
 // A nota de consumidor (NFC-e) não tem exemplar: sai neste mesmo desenho A4.
 
+import { documentoComPontuacao, ehChave, ehCnpj, limparDocumento } from '@nads/core/formatos';
+
 const decodificar = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => (e[0] === '#'
   ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
   : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e] ?? m));
@@ -21,12 +23,10 @@ const numero = (x: string, nome: string): number | null => {
 
 const decimais = (n: number | null, min: number, max: number) => (n === null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max }));
 const rs = (n: number | null) => decimais(n, 2, 2);
-const chaveEmGrupos = (ch: string) => ch.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+const chaveEmGrupos = (ch: string) => ch.replace(/[^A-Z\d]/g, '').replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 ');
 function documento(d: string): string {
-  const s = d.replace(/\D/g, '');
-  if (s.length === 14) return s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (s.length === 11) return s.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return d;
+  const s = limparDocumento(d);
+  return ehCnpj(s) || s.length === 11 ? documentoComPontuacao(s) : d;
 }
 const cepFormatado = (c: string) => (/^\d{8}$/.test(c) ? c.slice(0, 5) + '-' + c.slice(5) : c);
 function foneFormatado(f: string): string {
@@ -118,7 +118,7 @@ export function modeloDaDanfe(xml: string) {
   ];
 
   return {
-    chave: ((/Id="NFe(\d{44})"/.exec(inf[1])) || [])[1] || '',
+    chave: ((/Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(inf[1])) || [])[1] || '',
     nfce: texto(ide, 'mod') === '65', paisagem: texto(ide, 'tpImp') === '2',
     numero: numeroDaNota(texto(ide, 'nNF')), serie: texto(ide, 'serie'), tipo: texto(ide, 'tpNF') === '0' ? '0' : '1',
     natureza: texto(ide, 'natOp'), emissao: emissao.data, saida: saida.data, horaSaida,
@@ -151,10 +151,21 @@ export const CODE128 = ('212222 222122 222221 121223 121322 131222 122213 122312
   + '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 '
   + '114131 311141 411131 211412 211214 211232 2331112').split(' ');
 
-/** os valores do Code 128 C (pares de dígitos) da chave, com o início, o dígito verificador e o fim */
-export function valoresDoCodigo(digitos: string): number[] {
-  const pares = digitos.match(/\d\d/g) || [];
-  const v = pares.map(Number);
+/**
+ * Os valores do Code 128 da chave, com o início, o dígito verificador e o fim. A de números vai toda no conjunto C (pares);
+ * a com letras no CNPJ troca para o B (um símbolo por posição: 100 entra no B, 99 volta ao C).
+ */
+export function valoresDoCodigo(chave: string): number[] {
+  const v: number[] = [];
+  let noC = true;
+  for (let i = 0; i < chave.length;) {
+    const seguidos = /^\d*/.exec(chave.slice(i))![0].length;
+    if (noC) {
+      if (seguidos >= 2) { v.push(Number(chave.slice(i, i + 2))); i += 2; }
+      else { v.push(100); noC = false; }
+    } else if (seguidos >= 4 && seguidos % 2 === 0) { v.push(99); noC = true; }
+    else { v.push(chave.charCodeAt(i) - 32); i++; }
+  }
   const soma = v.reduce((s, x, i) => s + x * (i + 1), 105);
   return [105, ...v, soma % 103, 106];
 }
@@ -292,11 +303,11 @@ export async function desenharDanfe(xml: string): Promise<Uint8Array> {
     retangulo(b, t, c, t + 43.3);
     retangulo(b, t + 43.3, c, t + 62.43);
     retangulo(b, t + 62.43, c, t + ALTURA_TOPO);
-    const digitos = d!.chave.replace(/\D/g, '');
-    if (digitos.length === 44) {
-      const barras = valoresDoCodigo(digitos).map(v => CODE128[v]).join('');
+    if (ehChave(d!.chave)) {
+      const barras = valoresDoCodigo(d!.chave).map(v => CODE128[v]).join('');
       const modulos = Array.from(barras).reduce((s, n) => s + Number(n), 0);
-      const larguraTotal = 212.6;
+      // com letras são mais símbolos (a de números tem 277 módulos): o código alarga, até o quadro, para a barra não afinar
+      const larguraTotal = /[A-Z]/.test(d!.chave) ? Math.min(c - b - 16, (212.6 * modulos) / 277) : 212.6;
       const passo = larguraTotal / modulos;
       let x = (b + c - larguraTotal) / 2;
       Array.from(barras).forEach((n, i) => {

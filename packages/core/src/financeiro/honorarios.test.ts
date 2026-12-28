@@ -86,3 +86,10 @@ describe('a cobrança', () => {
     expect(linkDoWhatsapp('', 'x')).toBe('');
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o selo da NFS-e casa pelo CNPJ inteiro', () => {
+    expect(seloDaNfse([nota('autorizada', '12ABC34501DE35', '2026-10-31', '5')], '12.ABC.345/01DE-35', '2026-10')?.rotulo).toBe('NFS-e 5');
+    expect(seloDaNfse([nota('autorizada', '12345013500000', '2026-10-31')], '12ABC34501DE35', '2026-10')).toBeNull();
+  });
+});

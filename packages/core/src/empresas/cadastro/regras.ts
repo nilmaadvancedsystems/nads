@@ -2,7 +2,7 @@
 // encerrar), as contas padrão e o que os aplicativos leem daqui (o Extrator, os bancos da competência).
 // Nada é apagado de onde já estava: enquanto a empresa não tem os bancos cadastrados, vale o que o Extrator
 // usava (a lista provisória de empresas/bancos.ts e os bancos adicionados na tela dele).
-import { nomeNorm } from '../../formatos';
+import { documentoDigitado, ehCnpj, limparDocumento, nomeNorm } from '../../formatos';
 import { cnpjFormatado, documentoValido } from './receita';
 import { razaoSocialDoDocumento } from './razaoSocial';
 import { receitaDoDocumento } from './receitaNoCadastro';
@@ -327,7 +327,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...(REGIMES.includes(texto(doc.regime) as Regime) ? { regime: texto(doc.regime) } : {}),
     ...regimesDoDocumento(doc.regimes),
     ...ajustesDoDocumento(doc.etapas),
-    ...(/^(\d{11}|\d{14})$/.test(texto(doc.cnpj)) ? { cnpj: texto(doc.cnpj) } : {}),
+    ...(/^\d{11}$/.test(texto(doc.cnpj)) || ehCnpj(texto(doc.cnpj)) ? { cnpj: texto(doc.cnpj) } : {}),
     ...contatoDoDocumento(doc.contato),
     ...(Array.isArray(doc.emprestimos) ? { emprestimos: (doc.emprestimos as Record<string, unknown>[]).map(e => ({ numero: texto(e?.numero), banco: texto(e?.banco), desde: texto(e?.desde), ...(texto(e?.ate) ? { ate: texto(e?.ate) } : {}) })).filter(e => e.numero && e.banco) } : {}),
     ...(Array.isArray(doc.socios) ? { socios: (doc.socios as Record<string, unknown>[]).map(s => ({ nome: texto(s?.nome), cpf: texto(s?.cpf) })).filter(s => s.nome || s.cpf) } : {}), atualizadoEm: opcional(doc.atualizadoEm),
@@ -449,14 +449,14 @@ function registrar(c: CadastroDaEmpresa, por: string, agora: Date, acao: string,
 }
 
 /**
- * O CNPJ ou o CPF da empresa (Sávio, 20/10/2026: "alguns clientes estão sem CNPJ/CPF e não tem como cadastrar"): só os
- * números; vazio tira. Fica no histórico; sem mudança, devolve o mesmo; número que não confere, o erro.
+ * O CNPJ ou o CPF da empresa (Sávio, 20/10/2026: "alguns clientes estão sem CNPJ/CPF e não tem como cadastrar"): sem
+ * pontuação; vazio tira. Fica no histórico; sem mudança, devolve o mesmo; número que não confere, o erro.
  */
 export function definirDocumento(c: CadastroDaEmpresa, documento: string, por: string, agora: Date): CadastroDaEmpresa | { erro: string } {
-  const d = String(documento ?? '').replace(/\D/g, '');
+  const d = documentoDigitado(documento);
   if ((c.cnpj || '') === d) return c;
   if (d && !documentoValido(d)) {
-    return { erro: d.length === 14 ? 'CNPJ inválido: confira os números.' : d.length === 11 ? 'CPF inválido: confira os números.' : 'Digite os 14 números do CNPJ ou os 11 do CPF.' };
+    return { erro: d.length === 14 ? 'CNPJ inválido: confira os ' + (/[A-Z]/.test(d) ? 'caracteres.' : 'números.') : d.length === 11 ? 'CPF inválido: confira os números.' : 'Digite os 14 caracteres do CNPJ ou os 11 números do CPF.' };
   }
   const resto: CadastroDaEmpresa = { ...c };
   delete resto.cnpj;
@@ -500,7 +500,7 @@ export function definirPrestaServico(c: CadastroDaEmpresa, sim: boolean | null, 
  * histórico; sem mudança, devolve o mesmo.
  */
 export function definirSocios(c: CadastroDaEmpresa, socios: readonly Socio[], por: string, agora: Date): CadastroDaEmpresa {
-  const novos = socios.map(s => ({ nome: s.nome.trim().replace(/\s+/g, ' '), cpf: s.cpf.replace(/\D/g, '') })).filter(s => s.nome || s.cpf);
+  const novos = socios.map(s => ({ nome: s.nome.trim().replace(/\s+/g, ' '), cpf: limparDocumento(s.cpf) })).filter(s => s.nome || s.cpf);
   const chave = (l: readonly Socio[]) => l.map(s => s.nome + '#' + s.cpf).join('|');
   if (chave(novos) === chave(c.socios || [])) return c;
   const resto: CadastroDaEmpresa = { ...c };
@@ -757,9 +757,9 @@ export function transferenciasParaResponder(cadastros: Iterable<CadastroDaEmpres
 /** A empresa nova, cadastrada pelo nads: o código do ERP (se tiver), o nome e o regime. */
 export function cadastrarEmpresa(nome: string, codigo: number | null, regime: string, por: string, agora: Date, cnpj = ''): CadastroDaEmpresa {
   const n = texto(nome).toUpperCase();
-  const doc = String(cnpj).replace(/\D/g, '');
-  return registrar({ ...cadastroVazio(n, codigo), nova: { regime: texto(regime), criadaEm: agora.toISOString() }, ...(doc.length === 14 ? { cnpj: doc } : {}) }, por, agora,
-    'Cadastrou a empresa', (codigo != null ? codigo + ' · ' : '') + n + ' · ' + texto(regime) + (doc.length === 14 ? ' · CNPJ ' + doc : ''));
+  const doc = limparDocumento(cnpj);
+  return registrar({ ...cadastroVazio(n, codigo), nova: { regime: texto(regime), criadaEm: agora.toISOString() }, ...(ehCnpj(doc) ? { cnpj: doc } : {}) }, por, agora,
+    'Cadastrou a empresa', (codigo != null ? codigo + ' · ' : '') + n + ' · ' + texto(regime) + (ehCnpj(doc) ? ' · CNPJ ' + doc : ''));
 }
 
 /** As empresas cadastradas pelo nads (para juntar à lista do escritório). */

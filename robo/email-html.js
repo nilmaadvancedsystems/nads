@@ -324,8 +324,13 @@ function mesPorExtenso(c) {
   if (m) { mes = Number(m[1]); ano = m[2]; } else if ((m = s.match(/^(\d{4})-(\d{1,2})$/))) { mes = Number(m[2]); ano = m[1]; }
   return mes >= 1 && mes <= 12 ? MESES[mes - 1] + ' de ' + ano : s;
 }
-// a chave de 50 dígitos em grupos de 4 (quebra bonita e dá pra conferir de olho)
-const chaveEmGrupos = c => String(c || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+// a chave de 50 posições limpa: o CNPJ dentro dela (posições 10 a 23) pode ter letras
+const chaveDaNota = c => {
+  const s = String(c || '').toUpperCase().replace(/^\s*NFSE?/, '').replace(/[^A-Z\d]/g, '');
+  return /^\d{9}[A-Z\d]{12}\d{29}$/.test(s) ? s : String(c || '').replace(/\D/g, '');
+};
+// em grupos de 4 (quebra bonita e dá pra conferir de olho)
+const chaveEmGrupos = c => chaveDaNota(c).replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 ');
 
 function seloRecibo(texto, tipo) {
   const c = tipo === 'ok' ? [COR.okClaro, COR.ok] : tipo === 'falta' ? [COR.faltaClaro, COR.falta] : [COR.faixa, COR.suave];
@@ -446,7 +451,7 @@ function htmlDaNfse(o) {
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:20px;border-collapse:separate"><tr><td class="texto" style="padding:24px 28px 10px">' + textoRecibo(texto) + '</td></tr></table></td></tr>' : '') +
       // o botão da consulta pública e a chave
       (chave ? '<tr><td class="px" style="padding:18px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="' + VINHO_FUNDO + '" style="background:' + VINHO_FUNDO + ';border-radius:99px">' +
-        '<a href="' + esc(PORTAL_NFSE + String(o.chave).replace(/\D/g, '')) + '" style="display:block;padding:15px 20px;font:700 15px/20px ' + FONTE + ';color:#FFFFFF;text-decoration:none;border-radius:99px">Ver a nota no portal &rarr;</a></td></tr></table></td></tr>' +
+        '<a href="' + esc(PORTAL_NFSE + chaveDaNota(o.chave)) + '" style="display:block;padding:15px 20px;font:700 15px/20px ' + FONTE + ';color:#FFFFFF;text-decoration:none;border-radius:99px">Ver a nota no portal &rarr;</a></td></tr></table></td></tr>' +
         '<tr><td align="center" class="px" style="padding:16px 28px 0;font:12px/18px ' + FONTE + ';color:#8C7A7B">Chave de acesso: ' + esc(chave) + '</td></tr>' : '') +
       // o rodapé
       '<tr><td align="center" class="px" style="padding:16px 28px 0;font:12px/18px ' + FONTE + ';color:#8C7A7B">' +

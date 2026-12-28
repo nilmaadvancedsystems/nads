@@ -46,3 +46,14 @@ describe('notaDoXml', () => {
     expect(notaDoXml(xml({ emitNome: 'LOJA EXEMPLO' }), 'Loja Exemplo', '')?.tipo).toBe('Venda');
   });
 });
+
+describe('CNPJ com letras no XML', () => {
+  it('a empresa de letras é reconhecida e a chave vem inteira', () => {
+    const chave = '31261212ABC34501DE35550010000001231123456782';
+    const x = xml({ emit: '12ABC34501DE35' }).replaceAll(CHAVE, chave);
+    const n = notaDoXml(x, EMPRESA.nome, '12.ABC.345/01DE-35');
+    expect(n?.tipo).toBe('Venda');
+    expect(n?.chave).toBe(chave);
+    expect(notaDoXml(x, EMPRESA.nome, '12345010000135')).toBeNull();
+  });
+});

@@ -5,7 +5,8 @@
 // credora (pesquisadas no plano de contas da empresa que veio do Alterdata/balancete; sem ele, no plano do LCDPR),
 // histórico padrão, documento, imóvel, tipo de documento, tipo de lançamento e CPF/CNPJ. A mesma janela corrige o
 // lançamento que veio do SIEG.
-import { HISTORICO_SEM_REGRA, aplicarModelo, categoriaDaConta, soDigitos, umaLinha } from './classificar';
+import { cnpjValido, documentoDigitado, limparDocumento } from '../formatos';
+import { HISTORICO_SEM_REGRA, aplicarModelo, categoriaDaConta, umaLinha } from './classificar';
 import { dataBr, dataDaCelula, valorDigitado } from './relatorios';
 import type { ContaAprendida, HistoricoAprendido } from './historicos';
 import type { ConfigLcdpr, Lancamento } from './tipos';
@@ -151,8 +152,10 @@ export function problemasDoRascunho(r: RascunhoDoLancamento, meses: string | rea
   if (!r.contaDeved.trim()) p.push('a conta devedora');
   if (!r.contaCred.trim()) p.push('a conta credora');
   if (!r.historico.trim() || r.historico.trim() === HISTORICO_SEM_REGRA) p.push('o histórico');
-  const doc = soDigitos(r.cnpj);
-  if (doc && doc.length !== 11 && doc.length !== 14) p.push('o CPF/CNPJ com 11 ou 14 dígitos');
+  const doc = documentoDigitado(r.cnpj);
+  // com letra, só o CNPJ que confere (senão o que sobra dos números pode parecer um CPF)
+  const serve = /[A-Z]/.test(doc) ? cnpjValido(doc) : doc.length === 11 || doc.length === 14;
+  if (doc && !serve) p.push('o CPF/CNPJ com 11 ou 14 posições');
   return p;
 }
 
@@ -165,7 +168,7 @@ export function lancamentoDoRascunho(r: RascunhoDoLancamento, c: Pick<ConfigLcdp
   const contaDeved = r.contaDeved.trim(), codHist = r.codHist.trim();
   const mudouAConta = !antes || antes.contaDeved !== contaDeved || antes.codHist !== codHist;
   return {
-    id: base.id, origem: antes ? antes.origem : 'Manual', data: dataDaCelula(r.data), documento: r.documento.trim(), cnpj: soDigitos(r.cnpj), fornecedor: umaLinha(r.fornecedor).trim(),
+    id: base.id, origem: antes ? antes.origem : 'Manual', data: dataDaCelula(r.data), documento: r.documento.trim(), cnpj: limparDocumento(r.cnpj), fornecedor: umaLinha(r.fornecedor).trim(),
     categoria: categoriaDaConta(c.categorias, contaDeved, codHist), contaDeved, contaCred: r.contaCred.trim(), codHist, historico: umaLinha(r.historico).trim(),
     valor: valorDigitado(r.valor), imovel: r.imovel.trim(), tipoDoc: r.tipoDoc.trim(), tipoLanc: r.tipoLanc.trim(), produto: umaLinha(r.produto).trim(),
     ncm: antes ? antes.ncm : '', revisar: !contaDeved,

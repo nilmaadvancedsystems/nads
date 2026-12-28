@@ -9,6 +9,7 @@
 //
 // conferirExtrato não decide nada: lista o que não fecha, para a tela travar o envio e mostrar a diferença. Os valores
 // que valem são os do extrato; o código só confere (a conta da alíquota usa a mesma tabela da prévia do DAS).
+import { limparDocumento } from '../../formatos/documento';
 import { aliquotaEfetiva, type Anexo } from './simples';
 
 export const TRIBUTOS = ['IRPJ', 'CSLL', 'COFINS', 'PIS', 'CPP', 'ICMS', 'IPI', 'ISS'] as const;
@@ -142,7 +143,7 @@ const anexoDoTexto = (s: string): Anexo | null => {
 export function lerExtratoPgdas(texto: string): ExtratoPgdas | null {
   const t = limpo(texto);
   if (!/Extrato do Simples Nacional/i.test(t)) return null;
-  const cab = /CNPJ Básico: ([\d.]+) Nome Empresarial: (.+?) Data de Abertura: (\d{2}\/\d{2}\/\d{4}) Regime de Apuração: (.+?) Optante pelo Simples Nacional: (Sim|Não)/.exec(t);
+  const cab = /CNPJ Básico: ([A-Z\d.]+) Nome Empresarial: (.+?) Data de Abertura: (\d{2}\/\d{2}\/\d{4}) Regime de Apuração: (.+?) Optante pelo Simples Nacional: (Sim|Não)/.exec(t);
   const pa = /Período de Apuração \(PA\): (\d{2})\/(\d{4})/.exec(t);
   const rbt12 = valores3(t, '\\(RBT12\\)', true);
   if (!cab || !pa || !rbt12) return null;
@@ -163,8 +164,8 @@ export function lerExtratoPgdas(texto: string): ExtratoPgdas | null {
   const totalDaFolha = /2\.3\.1\) Total de Folhas de Salários Anteriores \(R\$\) R\$ ([\d.]+,\d{2})/.exec(t);
   const fator = /2\.4\) Fator r Fator r = ([\d,]+|Não se aplica)(?: - (Anexo [IV]+))?/.exec(t);
 
-  const estabelecimentos = [...t.matchAll(/CNPJ Estabelecimento: ([\d./-]+) Município: (.+?) UF: (\w{2}) Sublimite de Receita Anual \(R\$\): ([\d.]+,\d{2}) Impedido de recolher ICMS\/ISS no DAS: (Sim|Não)/g)]
-    .map(m => ({ cnpj: m[1].replace(/\D/g, ''), municipio: m[2], uf: m[3], sublimite: num(m[4]), impedidoDeRecolherIcmsIss: m[5] === 'Sim' }));
+  const estabelecimentos = [...t.matchAll(/CNPJ Estabelecimento: ([A-Z\d./-]+) Município: (.+?) UF: (\w{2}) Sublimite de Receita Anual \(R\$\): ([\d.]+,\d{2}) Impedido de recolher ICMS\/ISS no DAS: (Sim|Não)/g)]
+    .map(m => ({ cnpj: limparDocumento(m[1]), municipio: m[2], uf: m[3], sublimite: num(m[4]), impedidoDeRecolherIcmsIss: m[5] === 'Sim' }));
 
   const atividades = [...t.matchAll(new RegExp('Valor do Débito por Tributo para a Atividade \\(R\\$\\): (.+?) Receita Bruta Informada: R\\$ ' + DIN + ' IRPJ CSLL COFINS PIS/Pasep INSS/CPP ICMS IPI ISS Total ' + NOVE, 'g'))]
     .map((m): AtividadeDoExtrato => {
@@ -180,17 +181,17 @@ export function lerExtratoPgdas(texto: string): ExtratoPgdas | null {
     });
 
   const total = new RegExp('4\\) Total Geral da Empresa Total do Débito Declarado \\(exigível \\+ suspenso\\) \\(R\\$\\):? IRPJ CSLL COFINS PIS/Pasep INSS/CPP ICMS IPI ISS Total ' + NOVE).exec(t);
-  const dasM = new RegExp('6\\) Informações sobre DAS Gerado na apuração: (\\d{17}) Número: (\\d+) Data de Vencimento: (\\d{2}/\\d{2}/\\d{4}) Data limite para acolhimento: (\\d{2}/\\d{2}/\\d{4}) IRPJ ' + DIN + ' CSLL ' + DIN + ' COFINS ' + DIN + ' PIS/PASEP ' + DIN + ' INSS/CPP ' + DIN + ' ICMS ' + DIN + ' IPI ' + DIN + ' ISS ' + DIN + ' Principal ' + DIN + ' Multa ' + DIN + ' Juros ' + DIN + ' Total ' + DIN).exec(t);
+  const dasM = new RegExp('6\\) Informações sobre DAS Gerado na apuração: ([A-Z\\d]{8}\\d{9}) Número: (\\d+) Data de Vencimento: (\\d{2}/\\d{2}/\\d{4}) Data limite para acolhimento: (\\d{2}/\\d{2}/\\d{4}) IRPJ ' + DIN + ' CSLL ' + DIN + ' COFINS ' + DIN + ' PIS/PASEP ' + DIN + ' INSS/CPP ' + DIN + ' ICMS ' + DIN + ' IPI ' + DIN + ' ISS ' + DIN + ' Principal ' + DIN + ' Multa ' + DIN + ' Juros ' + DIN + ' Total ' + DIN).exec(t);
   const fatorR = fator && fator[1] !== 'Não se aplica' ? num(fator[1]) : null;
 
   return {
     tipoDaApuracao: /Apuração (Original|Retificadora)/i.exec(t)?.[1] ?? '',
-    cnpjBasico: cab[1].replace(/\D/g, ''),
+    cnpjBasico: cab[1].replace(/[^A-Z\d]/g, ''),
     nome: cab[2].trim(),
     abertura: cab[3],
     regimeDeApuracao: cab[4].trim(),
     optante: cab[5] === 'Sim',
-    apuracao: /Informações da Apuração (\d{17})/.exec(t)?.[1] ?? '',
+    apuracao: /Informações da Apuração ([A-Z\d]{8}\d{9})/.exec(t)?.[1] ?? '',
     periodo: pa[2] + '-' + pa[1],
     receitaDoPeriodo: valores3(t, '\\(RPA\\)') as ValoresDoExtrato,
     rbt12,

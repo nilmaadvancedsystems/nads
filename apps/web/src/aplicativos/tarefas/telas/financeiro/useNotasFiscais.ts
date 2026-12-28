@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router';
 import { caminhoDaPagina } from '../../casca/navegacao';
 import { useNfse } from '../../dados/repo';
 import { hoje } from './formatosDaNota';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 export type FiltroDeNotas = 'todas' | 'andamento' | 'autorizadas' | 'recusadas' | 'canceladas';
 export const FILTROS_DE_NOTAS: { valor: FiltroDeNotas; rotulo: string }[] = [
@@ -50,10 +51,9 @@ export function useNotasFiscais() {
   const [corrigindo, setCorrigindo] = useState<nfse.NotaFiscal | null>(null);
 
   const q = busca.trim().toLowerCase();
-  const qd = nfse.soDigitos(busca);
   const prefixo = prefixoDoPeriodo(periodo, hoje());
   const doPeriodo = lista.lista.filter(n => dataDaNota(n).startsWith(prefixo));
-  const linhas = doPeriodo.filter(n => noFiltro(filtro, n.status) && (!q || nfse.textoDaNota(n).includes(q) || (qd.length >= 3 && n.tomador.documento.includes(qd))));
+  const linhas = doPeriodo.filter(n => noFiltro(filtro, n.status) && (!q || nfse.textoDaNota(n).includes(q) || documentoCombina(n.tomador.documento, busca, 3)));
   const faltas = cfg.carregada ? nfse.faltasNaConfig(cfg.config, !!cfg.tokenGravadoEm) : [];
 
   return {

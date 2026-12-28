@@ -8,6 +8,7 @@
 // A baixa (fase 3, decisão do dono: "consulta a cada hora", sem webhook): o robô pergunta ao Efí pelos boletos emitidos;
 // o pago vira 'pago' e, em produção, o recebimento do honorário (financeiroRecebimentos) com a forma e o dia do pagamento;
 // o cancelado no Efí vira 'cancelado' (pode pedir outro).
+import { ehCnpj } from '../formatos';
 import type { ContratoDeHonorario, RecebimentoDeHonorario } from './honorarios';
 import { competenciaBr, competenciaValida } from './honorarios';
 
@@ -96,7 +97,7 @@ export function porQueNaoEmitir(c: ContratoDeHonorario, competencia: string, rec
   if (!c.ativo) return 'O honorário deste cliente está parado.';
   if (!(c.valor > 0)) return 'Defina o valor do honorário primeiro.';
   if (recebimento) return 'Este honorário já está pago.';
-  if (!/^(\d{11}|\d{14})$/.test(c.cnpj)) return 'O cliente está sem CNPJ/CPF no contrato.';
+  if (!/^\d{11}$/.test(c.cnpj) && !ehCnpj(c.cnpj)) return 'O cliente está sem CNPJ/CPF no contrato.';
   const b = boletoQueVale(c, competencia);
   if (b) return b.status === 'pago' ? 'Este boleto já foi pago.' : 'O boleto deste mês já foi pedido.';
   return '';

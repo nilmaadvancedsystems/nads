@@ -1,7 +1,7 @@
 // As notas do mês e a escolha da nota na janela do lançamento (17/12/2026, revisão: NB-01, 02, 03, 04, 06 e 07). Dados de mentira.
 import { describe, expect, it } from 'vitest';
 import type { NotaDeTeste } from './SecoesDoExtratudo';
-import { daNotaDoSieg, escolhasDaLinha, juntarNotas, problemasDaEscolha, type PagamentoDaParcela } from './useNotasDoMes';
+import { daNotaDoSieg, escolhasDaLinha, juntarNotas, mesmaNota, problemasDaEscolha, type PagamentoDaParcela } from './useNotasDoMes';
 
 const CHAVE = '31261211222333000181550010000001231000001234';
 const parcelas = (n: number, valor: number) => Array.from({ length: n }, (_, i) => ({ n: i + 1, vencimento: '2026-11-' + String(5 + i * 10).padStart(2, '0'), valor, casa: null }));
@@ -73,5 +73,16 @@ describe('a escolha da nota na linha', () => {
     expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: -90000 }, 5, [], AQUI, fmt).join(' ')).toMatch(/a mais/);
     // com juros dentro da folga, nada
     expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: -51000 }, 5, [], AQUI, fmt)).toEqual([]);
+  });
+});
+
+describe('chave e CNPJ com letras', () => {
+  const chave = '31261212ABC34501DE35550010000001231123456782';
+  const nota = (mais: { chave?: string; cnpj?: string }) => ({ numero: '123', cnpj: '12ABC34501DE35', ...mais });
+  it('mesma nota pela chave com letras; sem ela, pelo número e o CNPJ inteiro', () => {
+    expect(mesmaNota(nota({ chave }), nota({ chave }))).toBe(true);
+    expect(mesmaNota(nota({ chave }), nota({ chave: CHAVE }))).toBe(false);
+    expect(mesmaNota(nota({}), nota({ cnpj: '12.ABC.345/01DE-35' }))).toBe(true);
+    expect(mesmaNota(nota({}), nota({ cnpj: '12345010000135' }))).toBe(false);
   });
 });

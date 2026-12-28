@@ -31,3 +31,7 @@ describe('a ficha da empresa', () => {
     expect(f.inscricaoEstadual).toBe('Isento');
   });
 });
+
+it('a ficha da empresa de CNPJ com letras', () => {
+  expect(fichaDoCliente({ ...CLIENTE, documento: '12.ABC.345/01DE-35' }, 'Simples')?.cnpj).toBe('12ABC34501DE35');
+});

@@ -31,19 +31,13 @@ const POR_DIA = 15;
 const ESPERA_ENTRE_MS = 20000;
 const dormirPadrao = ms => new Promise(r => setTimeout(r, ms));
 const core = () => require('./gerado/danfse');
+const { limparDocumento, ehCnpj, cnpjValido: cnpjConfere } = require('./gerado/documento');
 
 // ---------- funções puras (o teste-certidoes.js roda sem banco e sem portal) ----------
 
-/** O CNPJ tem 14 números e os dígitos verificadores batem? (o mesmo do core, empresas/cadastro/receita.ts) */
+/** O CNPJ tem 14 posições e os dígitos verificadores batem? (a regra de formatos/documento.ts, com as letras) */
 function cnpjValido(cnpj) {
-  const d = String(cnpj || '').replace(/\D/g, '');
-  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
-  const dv = b => {
-    const pesos = b.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const r = b.split('').reduce((s, c, i) => s + Number(c) * pesos[i], 0) % 11;
-    return r < 2 ? 0 : 11 - r;
-  };
-  return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
+  return cnpjConfere(cnpj || '');
 }
 
 /**
@@ -61,7 +55,7 @@ function uidDoResponsavelFiscal(cadastro, equipe, chave) {
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!ORGAOS[p.orgao]) return 'órgão que o robô ainda não emite (' + String(p.orgao) + ')';
-  if (!/^\d{14}$/.test(String(p.cnpj || ''))) return 'sem o CNPJ da empresa (14 números)';
+  if (!ehCnpj(String(p.cnpj || ''))) return 'sem o CNPJ da empresa (14 posições)';
   // 30/11/2026: 3 empresas com o dígito errado no cadastro davam erro em todo portal ("informar o CNPJ correto", na Caixa)
   if (!cnpjValido(p.cnpj)) return 'o CNPJ do cadastro está com o dígito errado; corrija o cadastro da empresa e peça de novo';
   if (!Number.isInteger(Number(p.codigo)) || Number(p.codigo) <= 0) return 'sem o código da empresa';
@@ -298,7 +292,7 @@ function criarPortalDeTaiobeiras(log) {
         await page.keyboard.press('Home');
         await page.keyboard.type(cnpj, { delay: 90 });
         await dormirPadrao(1000);
-        const digitado = String(await page.$eval('[data-nads-cnpj="1"]', e => e.value).catch(() => '')).replace(/\D/g, '');
+        const digitado = limparDocumento(await page.$eval('[data-nads-cnpj="1"]', e => e.value).catch(() => ''));
         if (digitado !== cnpj) return { erro: 'o campo do CNPJ não aceitou o número (ficou "' + digitado + '")' };
         // a certidão abre numa janela nova: o robô pega o endereço em vez de abrir a janela
         await esperarLivre();
@@ -802,7 +796,7 @@ function iniciarCertidoes(db, log) {
       loteFeitoEm = dia;
       const empresas = (await require('./clientes-cache').clientesAtivos(db)).docs.map(d => {
         const x = d.data() || {};
-        return { codigo: Number(String(x.codigo != null && x.codigo !== '' ? x.codigo : x.codigoOrigem || '').replace(/\D/g, '')), nome: String(x.nome || x.razaoSocial || ''), cnpj: String(x.documento || '').replace(/\D/g, '') };
+        return { codigo: Number(String(x.codigo != null && x.codigo !== '' ? x.codigo : x.codigoOrigem || '').replace(/\D/g, '')), nome: String(x.nome || x.razaoSocial || ''), cnpj: limparDocumento(x.documento || '') };
       });
       const limite = Number(cfg.porDia) > 0 ? Math.min(60, Number(cfg.porDia)) : POR_DIA;
       const plano = [];

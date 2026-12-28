@@ -8,7 +8,7 @@ import { normalizarTexto } from '../../formatos';
 import type { ConfigDoLancatudo, RegraDoLancatudo } from '../tipos';
 import { textoParaAsRegras, type ComprovanteDoLancatudo } from './comprovantes';
 import {
-  ABREVIADAS, contarLinhasDasRegras, ehCurta, ehDaAplicacaoAutomatica, ehDaPropriaEmpresa, ehDocumento, ehRotuloDoBanco, expressaoCasa, expressaoLimpa,
+  ABREVIADAS, contarLinhasDasRegras, documentoDaExpressao, ehCurta, ehDaAplicacaoAutomatica, ehDaPropriaEmpresa, ehDocumento, ehRotuloDoBanco, expressaoCasa, expressaoLimpa,
   regraCasa, regraDaLinha, regraGenerica, semOPagador, type EmpresaDasRegras,
 } from './motor';
 import { problemaDaConta } from './registro';
@@ -64,7 +64,7 @@ export const cruzam = (a: RegraDoLancatudo, b: RegraDoLancatudo) =>
 
 /** A expressão como o motor lê, para comparar ("Tarifa" = "TARIFA"; o * separa as partes). */
 const chaveDaExpressao = (r: RegraDoLancatudo) =>
-  ehDocumento(r) ? r.expressao.replace(/\D/g, '') : expressaoLimpa(r.expressao).split('*').map(p => normalizarTexto(p)).filter(Boolean).join('*');
+  ehDocumento(r) ? documentoDaExpressao(r.expressao.trim())! : expressaoLimpa(r.expressao).split('*').map(p => normalizarTexto(p)).filter(Boolean).join('*');
 
 /** O que a regra põe no lançamento além da conta (o histórico e o código dele): duas regras só são a mesma coisa com tudo igual. */
 export const lancamentoDa = (r: RegraDoLancatudo) =>

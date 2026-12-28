@@ -84,7 +84,7 @@ export function useLoteDeBoletos() {
     const lista = new Map<number, financeiro.ClienteParaOBoleto>();
     for (const e of [...empresas.EMPRESAS_COM_DP, ...empresasNovas()]) {
       if (e.codigo == null || lista.has(e.codigo)) continue;
-      lista.set(e.codigo, { codigo: e.codigo, nome: e.nome, documento: (cad.get(formatos.slug(e.nome))?.cnpj || doEntregas.get(e.codigo)?.documento || '').replace(/\D/g, '') });
+      lista.set(e.codigo, { codigo: e.codigo, nome: e.nome, documento: formatos.limparDocumento(cad.get(formatos.slug(e.nome))?.cnpj || doEntregas.get(e.codigo)?.documento) });
     }
     return [...lista.values()];
   }

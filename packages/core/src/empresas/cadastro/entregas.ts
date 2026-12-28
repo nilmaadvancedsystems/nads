@@ -2,6 +2,7 @@
 // chegam por e-mail. No Entregas: clientes/{id}.bancos (ids como 'sicoob', 'bb') e, desde 30/09/2026,
 // clientes/{id}.contasBancarias ([{ banco, agencia, conta }], lidas do cabeçalho dos extratos). O cliente é
 // achado pelo código do ERP (codigoOrigem). Aqui: traduzir para as contas do Cadastro e comparar.
+import { limparDocumento } from '../../formatos';
 import { idDaConta } from '../bancos';
 import { chaveDoBanco, nomeDoBanco, REGIMES, type Regime } from './regras';
 import type { CadastroDaEmpresa, ContaBancaria } from './tipos';
@@ -192,7 +193,7 @@ export function dadosDaEmpresaNoEntregasPorCodigo(docs: readonly Record<string, 
     if (!Number.isInteger(codigo) || codigo <= 0) continue;
     const r = d.receita && typeof d.receita === 'object' ? (d.receita as Record<string, unknown>) : null;
     const dados: DadosDaEmpresaNoEntregas = {
-      documento: texto(d.documento).replace(/\D/g, ''), nomeFantasia: texto(d.nomeFantasia), inscricaoEstadual: texto(d.inscricaoEstadual),
+      documento: limparDocumento(d.documento), nomeFantasia: texto(d.nomeFantasia), inscricaoEstadual: texto(d.inscricaoEstadual),
       endereco: texto(d.endereco), cidade: texto(d.cidade),
       receita: r ? {
         razaoSocial: texto(r.razaoSocial), situacao: texto(r.situacao).toUpperCase(), situacaoDesde: texto(r.situacaoDesde),

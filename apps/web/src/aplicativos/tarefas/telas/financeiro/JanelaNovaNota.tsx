@@ -86,7 +86,7 @@ export function JanelaNovaNota({ fechar, nota, inicial }: { fechar: () => void; 
 
           <div className="registro-props">
             <Propriedade icone="hash" rotulo="CPF ou CNPJ">
-              <input type="text" inputMode="numeric" value={vm.documento} onChange={e => vm.setDocumento(e.target.value)} onBlur={() => { vm.formatarDocumento(); vm.aoSairDoDocumento(); }} placeholder="Do tomador" aria-label="CPF ou CNPJ do tomador" />
+              <input type="text" value={vm.documento} onChange={e => vm.setDocumento(e.target.value)} onBlur={() => { vm.formatarDocumento(); vm.aoSairDoDocumento(); }} placeholder="Do tomador" aria-label="CPF ou CNPJ do tomador" />
             </Propriedade>
             <Propriedade icone="usuario" rotulo="Nome">
               <input type="text" value={vm.nome} onChange={e => vm.setNome(e.target.value)} placeholder="Nome ou razão social" autoComplete="off" aria-label="Nome do tomador" />

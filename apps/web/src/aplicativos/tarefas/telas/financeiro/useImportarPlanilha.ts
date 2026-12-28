@@ -61,8 +61,8 @@ export function useImportarPlanilha() {
   const rodada = useRef(0);
   useEffect(() => () => { rodada.current++; }, []);
 
-  const doc = (b: Base) => nfse.soDigitos(b.documento);
-  const ehCnpj = (b: Base) => !!b.empresa && doc(b).length === 14 && nfse.documentoValido(doc(b));
+  const doc = (b: Base) => formatos.limparDocumento(b.documento);
+  const ehCnpj = (b: Base) => !!b.empresa && formatos.ehCnpj(doc(b)) && nfse.documentoValido(doc(b));
   const cnpjs = [...new Set(base.filter(ehCnpj).map(doc))];
 
   async function buscarEnderecos(lista: string[], minha: number) {
@@ -104,13 +104,13 @@ export function useImportarPlanilha() {
         const c = contatos.get(rec.codigo);
         return {
           rec, empresa, nome: empresa ? d?.receita?.razaoSocial || empresa.nome : rec.nome,
-          documento: nfse.soDigitos(cad?.cnpj || d?.documento || ''),
+          documento: formatos.limparDocumento(cad?.cnpj || d?.documento),
           email: cad?.contato?.email || c?.email || '',
           fone: foneSoDigitos(cad?.contato?.whatsapp || c?.whatsapp || ''),
         };
       });
       setBase(novo);
-      void buscarEnderecos([...new Set(novo.filter(b => b.empresa && b.documento.length === 14 && nfse.documentoValido(b.documento)).map(b => b.documento))], minha);
+      void buscarEnderecos([...new Set(novo.filter(b => b.empresa && formatos.ehCnpj(b.documento) && nfse.documentoValido(b.documento)).map(b => b.documento))], minha);
     } catch (err) {
       setErro('Não consegui ler o arquivo: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -140,8 +140,8 @@ export function useImportarPlanilha() {
     else if (!b.empresa) problema = 'Código não está na lista do escritório';
     else if (!b.documento) problema = 'Sem CPF/CNPJ';
     else if (!nfse.documentoValido(b.documento)) problema = 'CPF/CNPJ não confere';
-    else if (doc(b).length === 14 && (!e || e.estado === 'buscando')) { problema = 'Buscando endereço…'; tom = 'warn'; buscando = true; }
-    else if (doc(b).length === 14 && !e?.endereco) problema = 'Sem endereço na Receita';
+    else if (formatos.ehCnpj(doc(b)) && (!e || e.estado === 'buscando')) { problema = 'Buscando endereço…'; tom = 'warn'; buscando = true; }
+    else if (formatos.ehCnpj(doc(b)) && !e?.endereco) problema = 'Sem endereço na Receita';
     else if (existentes.some(n => n.empresaCodigo === b.rec.codigo && n.servico.competencia.slice(0, 7) === mes)) { problema = 'Já tem nota deste cliente em ' + mes.slice(5) + '/' + mes.slice(0, 4); tom = 'warn'; }
     else if (pedidas[indice]) problema = 'Não pediu: ' + pedidas[indice];
     else {

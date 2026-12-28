@@ -4,6 +4,7 @@
 // lançamentos num texto JSON. Daqui saem: a leitura desse documento, os lançamentos de um mês, a conferência com o que o
 // nads leu no mesmo mês (o que está igual, em outra conta, com outro valor, só num dos lados) e a conta de cada
 // fornecedor (o participante do LCDPR) pelo que o escritório lançou.
+import { ehCnpj, limparDocumento } from '../formatos';
 import { soDigitos, umaLinha } from './classificar';
 import { fornecedoresDasLinhas, type FornecedorAprendido } from './historicos';
 import type { Lancamento } from './tipos';
@@ -48,11 +49,11 @@ function lancamentoDoAlterdata(v: unknown): LancamentoDoAlterdata | null {
   const data = txt(o.data, 10);
   const conta = txt(o.conta, 30);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !conta) return null;
-  const cnpj = soDigitos(o.cnpj);
+  const cnpj = limparDocumento(o.cnpj);
   return {
     data, conta, contaNome: txt(o.contaNome, 200), contrapartida: txt(o.contrapartida, 30), contrapartidaNome: txt(o.contrapartidaNome, 200),
     valor: Math.abs(num(o.valor)), historico: txt(o.historico), documento: txt(o.documento, 60), imovel: txt(o.imovel, 30),
-    tipoLanc: txt(o.tipoLanc, 5), tipoDoc: txt(o.tipoDoc, 5), cnpj: cnpj.length === 14 ? cnpj : '',
+    tipoLanc: txt(o.tipoLanc, 5), tipoDoc: txt(o.tipoDoc, 5), cnpj: ehCnpj(cnpj) ? cnpj : '',
   };
 }
 
@@ -116,7 +117,7 @@ export function conferirComOAlterdata(nads: readonly Lancamento[], alterdata: re
   vizinhos: { alterdata?: readonly LancamentoDoAlterdata[]; nads?: readonly Lancamento[] } = {}): ConferenciaComOAlterdata {
   /** a mesma nota, com certeza: o CNPJ e o número, ou o número e o valor (o lado do Alterdata sem CNPJ) */
   const mesmaNota = (l: Lancamento) => {
-    const cnpj = soDigitos(l.cnpj), nota = numeroDaNota(l.documento);
+    const cnpj = limparDocumento(l.cnpj), nota = numeroDaNota(l.documento);
     const noTexto = nota ? new RegExp('(?<!\\d)0*' + nota + '(?!\\d)') : null;
     return (a: LancamentoDoAlterdata) => !!noTexto && (a.cnpj ? a.cnpj === cnpj : mesmoValor(a.valor, l.valor))
       && (numeroDaNota(a.documento) === nota || noTexto.test(umaLinha(a.historico)));
@@ -136,7 +137,7 @@ export function conferirComOAlterdata(nads: readonly Lancamento[], alterdata: re
     if (a) achados[i] = { resultado: 'outroMes', nads: l, alterdata: a };
   });
   nads.forEach((l, i) => {
-    const cnpj = soDigitos(l.cnpj);
+    const cnpj = limparDocumento(l.cnpj);
     if (achados[i] || !cnpj) return;
     const a = periodo.acha(x => x.cnpj === cnpj && mesmoValor(x.valor, l.valor));
     if (a) achados[i] = doPeriodo(l, a);

@@ -31,6 +31,9 @@ export function linhaCasaComABusca(l: LinhaDaBusca, busca: string): boolean {
   const textos = [l.historicoDoBanco, l.historico, l.conta || '', l.nomeDaConta, extrator.valorBR(Math.abs(l.valor)),
     ...comprovantes.flatMap(c => [c.favorecido || '', c.documento ? formatos.mascaraDocumento(c.documento) : ''])];
   if (textos.some(t => t.toLowerCase().includes(b))) return true;
+  // o CNPJ com letras procurado sem pontuação
+  const comLetras = b.replace(/[\s./-]/g, '').toUpperCase();
+  if (/[A-Z]/.test(comLetras) && /\d/.test(comLetras) && comLetras.length >= 3 && comprovantes.some(c => (c.documento || '').includes(comLetras))) return true;
   if (valorCasaComABusca(l.valor, b)) return true;
   // o CPF/CNPJ sem pontuação (o com barra já casa pela máscara, acima)
   if (!soNumero(b) || b.includes('/')) return false;

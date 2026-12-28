@@ -2,6 +2,9 @@
 // Origem: helpers da Conferência (conferencia.html ~L1451-1478, 1546, 2576, 2659, 2791-2797).
 // Regra de ouro: mesma entrada, mesma saída — nada aqui olha a tela ou o banco.
 
+// o CNPJ (com letras desde 31/07/2026), o CPF e a chave de acesso: limpar, conferir, mostrar, achar no texto
+export * from './documento';
+
 export const MES = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** 1234.5 → "R$ 1.234,50" (com o espaço que não quebra; negativo com o − na frente): todo valor em dinheiro na tela (Vitor, 05/10/2026) */
@@ -139,18 +142,6 @@ export function mascaraData(v: string): string {
   if (s.length > 4) s = s.slice(0, 2) + '/' + s.slice(2, 4) + '/' + s.slice(4);
   else if (s.length > 2) s = s.slice(0, 2) + '/' + s.slice(2);
   return s;
-}
-
-/**
- * Máscara do CNPJ ou do CPF enquanto digita (Sávio, 20/10/2026: cadastrar o CNPJ/CPF nas Configurações do DP): até 11
- * números, 000.000.000-00; de 12 a 14, 00.000.000/0000-00.
- */
-export function mascaraDocumento(v: string): string {
-  const s = v.replace(/\D/g, '').slice(0, 14);
-  if (s.length <= 11) {
-    return s.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
-  }
-  return s.slice(0, 2) + '.' + s.slice(2, 5) + '.' + s.slice(5, 8) + '/' + s.slice(8, 12) + (s.length > 12 ? '-' + s.slice(12) : '');
 }
 
 /** "28/09/2026 às 10:22" */

@@ -134,6 +134,13 @@ describe('SCI (o gerador nads, código 13)', () => {
     expect(r.naoImportados).toBeNull();
   });
 
+  it('participante com CNPJ com letras que confere é aceito', () => {
+    const r = sci().importar({ ...tela, planilha: planilhaSci([
+      [serial('2026-11-05'), '301', '12', 10, 1, 'letras', '', 'L', CNPJ, '12.ABC.345/01DE-35', ''],
+    ]) });
+    expect(r.recusados).toEqual([]);
+  });
+
   it('sem a linha Total, o último lançamento some (o "descartar 1" do gerador)', () => {
     const r = sci().importar({ ...tela, planilha: planilhaSci([
       [serial('2026-11-05'), '702', '12', 10, 1, 'A', '', 'L', CNPJ, '', ''],

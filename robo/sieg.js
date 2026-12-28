@@ -55,6 +55,7 @@ const cancelamentosVistos = est.criarMemoriaDeCancelamentos(path.join(require('.
 // os PDFs já gravados no Drive, por empresa e mês (11/11/2026: "baixei umas 3 vezes e continua mesma coisa"): o PDF saía só das
 // notas novas, e a nota que já estava arquivada nunca ganhava o dela. Agora toda nota sem PDF ganha um, uma vez (a memória é no PC)
 const pdfsGravados = est.criarMemoriaDeCancelamentos(path.join(require('./pastas-locais').ROBO, 'sieg-pdfs.json'));
+const { limparDocumento, documentoDigitado, cnpjValido } = require('./gerado/documento');
 const soDigitos = v => String(v || '').replace(/\D/g, '');
 // o documento do cliente: CNPJ (14) ou CPF (11, o produtor rural; o SIEG conta pelos dois, 07/10/2026)
 // (23/10/2026: a contagem da madrugada mandava ao SIEG qualquer número de 11 ou 14 dígitos e ele devolvia HTTP 400 "CNPJ/CPF
@@ -68,23 +69,14 @@ function cpfOk(d) {
   }
   return true;
 }
-function cnpjOk(d) {
-  if (!/^\d{14}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
-  for (const t of [12, 13]) {
-    const pesos = t === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    let soma = 0;
-    for (let i = 0; i < t; i++) soma += Number(d[i]) * pesos[i];
-    if ((soma % 11 < 2 ? 0 : 11 - soma % 11) !== Number(d[t])) return false;
-  }
-  return true;
-}
+const cnpjOk = d => cnpjValido(d);
 /**
  * O documento do cadastro pronto para o SIEG: só os dígitos, com os zeros à esquerda que um número no lugar de texto perde
  * (CPF de 10 dígitos vira 11, CNPJ de 13 vira 14), e só se o dígito verificador bate. Devolve '' quando não serve.
  * CPF vai com 11 dígitos no CnpjEmit/CnpjDest (a própria mensagem do SIEG diz que aceita).
  */
 function normalizarDocumento(valor, enquadramento) {
-  const d = soDigitos(typeof valor === 'number' ? Math.trunc(valor) : valor);
+  const d = documentoDigitado(typeof valor === 'number' ? Math.trunc(valor) : valor);
   if (!d) return '';
   if (d.length === 14 && cnpjOk(d)) return d;
   if (d.length === 11 && cpfOk(d)) return d;
@@ -94,7 +86,7 @@ function normalizarDocumento(valor, enquadramento) {
   // CPF + 3 de sequência + 2 dígitos) e o SIEG só aceita CPF ou CNPJ. Sem ser CNPJ válido, o CPF sai da base (23/10/2026, o Vitor
   // aprovou). Não consegui validar o dígito do CAEPF (as fórmulas de CNPJ e de CPF não fecham nos 6 casos do cadastro), então
   // a regra é só o enquadramento. O robô avisa no painel (soComDocumento) para gravar o CPF no Cadastro.
-  if (d.length === 14 && /^f[ií]sica$/i.test(String(enquadramento || '').trim())) return cpfDaBase(d.slice(0, 9));
+  if (/^\d{14}$/.test(d) && /^f[ií]sica$/i.test(String(enquadramento || '').trim())) return cpfDaBase(d.slice(0, 9));
   return '';
 }
 /** O CPF de 11 dígitos a partir dos 9 primeiros (a base), com os dois dígitos verificadores calculados. */
@@ -288,7 +280,7 @@ const tag = (xml, nome) => { const m = new RegExp('<(?:\\w+:)?' + nome + '>([^<]
 /** Uma NF-e/NFC-e ({ chave, modelo, serie, numero, valor }) ou um evento de cancelamento ({ cancela: chave }). */
 function lerXml(xml) {
   if (/<(?:\w+:)?tpEvento>110111</.test(xml)) return { cancela: tag(xml, 'chNFe') };
-  const id = /Id="NFe(\d{44})"/.exec(xml);
+  const id = /Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml);
   if (!id) return null;
   const multaJuros = sx.multaJurosDaNota(xml);
   // a nota de entrada (tpNF 0) não é venda (28/12/2026)
@@ -359,9 +351,9 @@ async function xmlsDoMes(c, doc, competencia, aoAndar, soTipos) {
               if (!r) continue;
               if (r.cancela) { canceladas.add(r.cancela); continue; }
               // o CT-e que o próprio cliente emitiu e tomou já entrou nas emitidas
-              if (campoDoTipo && soDigitos(r.emitente && r.emitente.doc) === soDigitos(doc)) continue;
+              if (campoDoTipo && limparDocumento(r.emitente && r.emitente.doc) === limparDocumento(doc)) continue;
               // pelo tomador, só a NFS-e que o cliente recebeu (a que ele mesmo emitiu já está nas emitidas)
-              if (campoDaVez === campoExtra && soDigitos(r.emitente && r.emitente.doc) === soDigitos(doc)) continue;
+              if (campoDaVez === campoExtra && limparDocumento(r.emitente && r.emitente.doc) === limparDocumento(doc)) continue;
               resumo[grupo].push(r);
             }
             if (xmls.length < 50) break; // a página vem com 50 XMLs, contando os eventos (08/10/2026: parar pelas notas perdia metade)
@@ -510,7 +502,7 @@ async function xmlsJaNoDrive(codigo, nomeDaPasta, competencia, db) {
   // os eventos de outro mês (a pasta EVENTOS junta todos) ficam de fora: o AAMM da chave
   const doMes = x => {
     if (sx.tipoDoXml(x) !== 'evento') return true;
-    const ch = /<(?:\w+:)?ch(?:NFe|CTe)>(\d{44})</.exec(x);
+    const ch = /<(?:\w+:)?ch(?:NFe|CTe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(x);
     return !ch || ch[1].slice(2, 6) === ano.slice(2) + mes;
   };
   // para reaproveitar, só os do mês; para "já está salvo", todos os que estão lá (o evento de setembro de uma nota de
@@ -718,7 +710,7 @@ function tudoDoPortal(r) {
 }
 
 // a NFS-e não tem chave: vale o tipo, o número, o prestador e a data
-const idDaNota = n => n.chave || [n.tipo, n.numero, soDigitos(n.emitente && n.emitente.doc), n.data].join('|');
+const idDaNota = n => n.chave || [n.tipo, n.numero, limparDocumento(n.emitente && n.emitente.doc), n.data].join('|');
 /**
  * O que o último download do mês tinha (siegNotas: as notas do resumo) está todo no que o portal trouxe agora? Então não há
  * nota que só o Drive tenha (a NFC-e que o SIEG não captura em MG, os XMLs que o cliente mandou: essas entraram no resumo
@@ -1398,11 +1390,11 @@ function iniciarSieg({ db, log }) {
       // entregue como o do "Baixar XMLs" (o nads baixa na hora)
       if (p.tipo === 'zipFaltam') {
         ponha('montando o .zip das que faltam de ' + p.codigo);
-        const chaves = (Array.isArray(p.chaves) ? p.chaves : []).map(String).filter(ch => /^\d{44}$/.test(ch));
+        const chaves = (Array.isArray(p.chaves) ? p.chaves : []).map(String).filter(ch => /^\d{6}[A-Z\d]{12}\d{26}$/.test(ch));
         if (!chaves.length) throw new Error('nenhuma chave de nota no pedido');
         await d.ref.update({ andamento: 'Pegando ' + chaves.length + ' notas no SIEG', pct: 20, fase: 'baixando' });
         const quero = new Set(chaves);
-        const daChave = x => ((/Id="(?:NFe|CTe)(\d{44})"/.exec(x)) || [])[1] || '';
+        const daChave = x => ((/Id="(?:NFe|CTe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(x)) || [])[1] || '';
         let xmls = [];
         try { xmls = await require('./sieg-portal').xmlsPorChaves(cnpj, chaves, lerZip); }
         catch (err) { log('SIEG: portal não deu nas chaves (' + motivo(err) + '), tentando o .zip do Drive'); }
@@ -1492,7 +1484,7 @@ function iniciarSieg({ db, log }) {
           try {
             await db.collection('siegAvisos').doc(cod + '_' + dia).create({ codigo: cod, dia, em: new Date().toISOString(), cpfCalculado: true });
             painel.atividade('sieg', 'Cliente ' + cod + ': usei o CPF ' + comMascaraCpf(doc) + ' calculado do número de produtor rural — confira e grave o CPF no Cadastro', 'documento no cadastro: ' + String(x.documento), { aviso: true });
-            log('SIEG: cliente', cod, '- CPF', doc, 'calculado do número de produtor rural', soDigitos(x.documento));
+            log('SIEG: cliente', cod, '- CPF', doc, 'calculado do número de produtor rural', limparDocumento(x.documento));
           } catch (err) { /* já avisou hoje */ }
         }
         continue;

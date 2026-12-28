@@ -141,3 +141,11 @@ describe('as conferências do extrato', () => {
     expect(codigos(vazio, 'erro')).toEqual(expect.arrayContaining(['SEM_ATIVIDADES', 'SEM_TOTAL']));
   });
 });
+
+describe('o extrato detalhado com o CNPJ com letras', () => {
+  it('o básico e o estabelecimento ficam inteiros', () => {
+    const e = lerExtratoPgdas(extrato(A).replaceAll('11.222.333/0001-81', '12.ABC.345/01DE-35').replace('CNPJ Básico: 11.222.333', 'CNPJ Básico: 12.ABC.345'))!;
+    expect(e.cnpjBasico).toBe('12ABC345');
+    expect(e.estabelecimentos[0].cnpj).toBe('12ABC34501DE35');
+  });
+});

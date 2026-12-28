@@ -5,10 +5,11 @@ import { CampoArquivo, Icone } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { Senha } from './SegredosDaEmpresa';
 import type { useSegredos } from './useSegredos';
+import { formatos } from '@nads/core';
 
 type Vm = ReturnType<typeof useSegredos>;
 
-const cnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const cnpj = (d: string) => (formatos.ehCnpj(d) ? formatos.documentoComPontuacao(d) : d);
 
 export function CertificadoA1({ vm, ocupado, baixar }: { vm: Vm; ocupado: boolean; baixar: () => void }) {
   const input = useRef<HTMLInputElement>(null);

@@ -4,7 +4,8 @@
 // conta de pagamento (a Conta Credora da planilha: o Caixa ou um banco do produtor) escolhidas. A conta escolhida fica
 // lembrada por fornecedor: o próximo lançamento dele já vem com ela.
 import { bancosCitados, marcaDoBanco } from '../extratudo/conversor/regras/arquivo';
-import { semEntidades, soDigitos } from './classificar';
+import { limparDocumento } from '../formatos';
+import { semEntidades } from './classificar';
 import type { ConfigLcdpr, ContaDoPlano, Lancamento, OrigemDaRegra, OrigemDoDocumento } from './tipos';
 
 /** Um arquivo (ou um "Puxar do SIEG") lido no mês: quantos entraram, o que deu errado e quais lançamentos vieram dele (o Desfazer). */
@@ -75,7 +76,7 @@ export function lancamentoGuardado(v: unknown, competencia = ''): Lancamento | n
   const origem: OrigemDoDocumento = o.origem === 'CTe' || o.origem === 'Manual' ? o.origem : 'NF';
   const origemRegra = REGRAS.includes(o.origemRegra as OrigemDaRegra) ? (o.origemRegra as OrigemDaRegra) : 'Nenhuma';
   return {
-    id, origem, data: texto(o.data, 10), documento: texto(o.documento, 60), cnpj: soDigitos(o.cnpj), fornecedor: semEntidades(texto(o.fornecedor, 200)),
+    id, origem, data: texto(o.data, 10), documento: texto(o.documento, 60), cnpj: limparDocumento(o.cnpj), fornecedor: semEntidades(texto(o.fornecedor, 200)),
     categoria: texto(o.categoria, 200), contaDeved: texto(o.contaDeved, 30), contaCred: texto(o.contaCred, 30), codHist: texto(o.codHist, 30),
     historico: semEntidades(texto(o.historico, 600)), valor: numero(o.valor), imovel: texto(o.imovel, 30), tipoDoc: texto(o.tipoDoc, 30), tipoLanc: texto(o.tipoLanc, 30),
     produto: semEntidades(texto(o.produto, 600)), ncm: texto(o.ncm, 300), revisar: o.revisar === true, origemRegra,
@@ -147,7 +148,7 @@ export function mesesAte(ate: string, quantos: number): string[] {
 /** O mesmo documento do mesmo fornecedor (a nota do relatório e a do SIEG são a mesma). */
 /** A identidade do lançamento no mês: a origem, o número e o CNPJ (e a parcela, na nota paga em vários boletos). */
 export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'> & { parcela?: string }) =>
-  l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj) + (l.parcela ? '|' + l.parcela : '');
+  l.origem + '|' + String(l.documento || '').trim() + '|' + limparDocumento(l.cnpj) + (l.parcela ? '|' + l.parcela : '');
 
 /**
  * Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não
@@ -155,7 +156,7 @@ export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | '
  */
 export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = [], noutrosMeses: readonly Lancamento[] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
   // (sem o número ou sem o CNPJ não dá para saber que é o mesmo documento)
-  const deFora = noutrosMeses.filter(l => String(l.documento || '').trim() && soDigitos(l.cnpj));
+  const deFora = noutrosMeses.filter(l => String(l.documento || '').trim() && limparDocumento(l.cnpj));
   const tem = new Set([...atuais.map(chaveDoLancamento), ...movidos.map(x => x.chave), ...deFora.map(chaveDoLancamento)]);
   const entraram: Lancamento[] = [];
   for (const l of novos) {
@@ -216,7 +217,7 @@ export type ContasDosFornecedores = Readonly<Record<string, string>>;
 /** Os lançamentos novos com a conta lembrada do fornecedor (sem lembrança, a padrão que já vem neles). */
 export function comContaDosFornecedores(lancs: readonly Lancamento[], contas: ContasDosFornecedores): Lancamento[] {
   return lancs.map(l => {
-    const conta = contas[soDigitos(l.cnpj)];
+    const conta = contas[limparDocumento(l.cnpj)];
     return conta && conta !== l.contaCred ? { ...l, contaCred: conta } : l;
   });
 }
@@ -229,7 +230,7 @@ export function lembrarContas(contas: ContasDosFornecedores, lancs: readonly Pic
   const novas: Record<string, string> = { ...contas };
   let mudou = false;
   for (const l of lancs) {
-    const doc = soDigitos(l.cnpj);
+    const doc = limparDocumento(l.cnpj);
     if (!doc) continue;
     if (!l.contaCred || l.contaCred === padrao) { if (doc in novas) { delete novas[doc]; mudou = true; } continue; }
     if (novas[doc] !== l.contaCred) { novas[doc] = l.contaCred; mudou = true; }
@@ -240,6 +241,6 @@ export function lembrarContas(contas: ContasDosFornecedores, lancs: readonly Pic
 /** A lembrança lida do banco (só texto). */
 export function contasDoDocumento(d: unknown): ContasDosFornecedores {
   const o = obj(obj(d).contas);
-  return Object.fromEntries(Object.entries(o).filter(([k, v]) => soDigitos(k) === k && k && typeof v === 'string' && v).map(([k, v]) => [k, String(v).slice(0, 30)]));
+  return Object.fromEntries(Object.entries(o).filter(([k, v]) => limparDocumento(k) === k && k && typeof v === 'string' && v).map(([k, v]) => [k, String(v).slice(0, 30)]));
 }
 

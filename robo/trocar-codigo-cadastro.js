@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('./arquivador-regras');
+const { limparDocumento } = require('./gerado/documento');
 
 const DIARIOS = path.join(require('./pastas-locais').CONTROLE, 'correcao');   // fora do AppData (26/10/2026)
 const DEPENDENTES = [
@@ -30,14 +31,13 @@ const DEPENDENTES = [
   { col: 'siegContagens', campo: 'codigo', soRelatar: 'contagem refeita pelo robô do SIEG (o id leva o código)' },
   { col: 'driveIndice', campo: 'codigo', soRelatar: 'índice refeito pelo robô a partir do nome da pasta' },
 ];
-const so = s => String(s == null ? '' : s).replace(/\D/g, '');
 const slug = s => R.semAcento(String(s || '')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** O mesmo tipo do valor de antes (número ou texto). */
 const comoAntes = (antes, novo) => (typeof antes === 'number' ? Number(novo) : String(novo));
 
 /** É da empresa? Pelo CNPJ (raiz igual não basta: matriz e filiais têm códigos próprios), pelo nome inteiro ou pelo id do Cadastro. */
 function daEmpresa(id, x, emp) {
-  const docs = [x.cnpj, x.documento, x.cpfCnpj, x.tomador && (x.tomador.cnpj || x.tomador.documento || x.tomador.cpfCnpj || x.tomador.doc)].map(so).filter(Boolean);
+  const docs = [x.cnpj, x.documento, x.cpfCnpj, x.tomador && (x.tomador.cnpj || x.tomador.documento || x.tomador.cpfCnpj || x.tomador.doc)].map(limparDocumento).filter(Boolean);
   if (docs.includes(emp.cnpj)) return 'CNPJ';
   if (docs.length && docs.some(d => d.length === 14)) return null;   // tem CNPJ e é de outro
   const nomes = [x.nome, x.empresa, x.razao, x.cliente].filter(v => typeof v === 'string').map(R.chaveNome);
@@ -50,7 +50,7 @@ async function levantar(db, trocas) {
   const [cli, cad] = await Promise.all([db.collection('clientes').get(), db.collection('cadastro').get()]);
   const emps = [];
   for (const t of trocas) {
-    const cs = cli.docs.filter(d => so(d.data().documento) === t.cnpj);
+    const cs = cli.docs.filter(d => limparDocumento(d.data().documento) === t.cnpj);
     if (cs.length !== 1) throw new Error('CNPJ ' + t.cnpj + ': ' + cs.length + ' clientes no Entregas (esperava 1)');
     const c = cs[0], antigo = String(c.data().codigoOrigem);
     const ns = cad.docs.filter(d => String(d.data().codigo) === antigo);
@@ -123,7 +123,7 @@ if (require.main === module) {
       console.log(erros.length ? 'ERROS: ' + erros.join('; ') : 'desfeito e conferido');
       process.exit(erros.length ? 1 : 0);
     }
-    const trocas = valores('--troca').map(t => { const [cnpj, novo] = t.split('='); return { cnpj: so(cnpj), novo: String(+novo) }; });
+    const trocas = valores('--troca').map(t => { const [cnpj, novo] = t.split('='); return { cnpj: limparDocumento(cnpj), novo: String(+novo) }; });
     if (!trocas.length) throw new Error('uso: --troca <CNPJ>=<código novo> (uma por empresa)');
     const lev = await levantar(db, trocas);
     console.log('empresas:'); for (const e of lev.emps) console.log('  ' + e.nome + ' (' + e.cnpj + '): ' + e.antigo + ' → ' + e.novo + '  [clientes/' + e.cliente + ', cadastro/' + e.cadastro + ']');

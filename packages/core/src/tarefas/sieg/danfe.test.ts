@@ -35,3 +35,12 @@ describe('a nota original pelo XML (23/10/2026)', () => {
     expect(docFormatado('21012190001613')).toBe('21.012.190/0016-13');
   });
 });
+
+describe('o CNPJ e a chave com letras', () => {
+  const CHAVE_COM_LETRAS = '31261212ABC34501DE35550010000001231123456782';
+  it('a chave do XML, os grupos de 4 e a máscara', () => {
+    expect(danfeDoXml(XML.replaceAll(CHAVE, CHAVE_COM_LETRAS))!.chave).toBe(CHAVE_COM_LETRAS);
+    expect(chaveEmGrupos(CHAVE_COM_LETRAS)).toBe('3126 1212 ABC3 4501 DE35 5500 1000 0001 2311 2345 6782');
+    expect(docFormatado('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+  });
+});

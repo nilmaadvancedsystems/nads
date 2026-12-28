@@ -14,6 +14,7 @@
 // A empresa tem de ser certa: com mais de uma possível (o mesmo e-mail ou número em várias), só vai se o PDF trouxer o CNPJ
 // de uma só. Na dúvida não vai, e o log diz. Nada daqui derruba o envio.
 const { createHash } = require('crypto');
+const { limparDocumento, cnpjsComLetrasNoTexto } = require('./gerado/documento');
 
 const AREAS = ['fiscal', 'dp', 'contabil', 'societario'];
 const MAIOR = 5 * 1024 * 1024;
@@ -22,7 +23,6 @@ const EXTENSOES = /\.(pdf|xlsx?|csv|docx?|pptx?|txt|xml|zip|rar|ofx)$/i;
 // o e-mail que saiu pelo robô leva esta marca: a leitura dos Enviados não o publica de novo
 const CABECALHO_DO_ROBO = 'X-Nilma-Robo';
 
-const soDigitos = s => String(s || '').replace(/\D/g, '');
 const ehDocumento = nome => EXTENSOES.test(String(nome || '').trim());
 
 /** A empresa do arquivo: a única possível, ou a única cujo CNPJ está escrito nele. null = não dá para saber. */
@@ -30,8 +30,9 @@ function empresaCerta(empresas, texto) {
   const unicas = [...new Map((empresas || []).filter(e => e && /^\d+$/.test(String(e.codigo || ''))).map(e => [String(e.codigo), e])).values()];
   if (unicas.length < 2) return unicas[0] || null;
   // "26.124.295/0001-00" ou só os dígitos; o número maior que contém o CNPJ (um código de barras) não vale
-  const achados = new Set((String(texto || '').match(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/g) || []).map(soDigitos));
-  const batem = unicas.filter(e => soDigitos(e.cnpj).length === 14 && achados.has(soDigitos(e.cnpj)));
+  const achados = new Set((String(texto || '').match(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/g) || []).map(limparDocumento));
+  for (const x of cnpjsComLetrasNoTexto(texto)) achados.add(x.cnpj);
+  const batem = unicas.filter(e => limparDocumento(e.cnpj).length === 14 && achados.has(limparDocumento(e.cnpj)));
   return batem.length === 1 ? batem[0] : null;
 }
 

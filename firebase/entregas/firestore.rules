@@ -2236,7 +2236,7 @@ service cloud.firestore {
       // do PC entra com o certificado da Nilma e lê Meus Pagamentos; só consulta, não grava nada
       function cria6(d) { return d.tipo == 'pagamentosReceita' && adminOu('contabil')
         && noPc(d, ['cnpj', 'competencia', 'ate'])
-        && casa(d.cnpj, '^[0-9./-]{14,18}$')
+        && casa(d.cnpj, '^[0-9A-Z./-]{14,18}$')
         && periodo(d); }
       allow create: if cria6(request.resource.data);
       // substituir contas pela Manutenção do Contábil (03/12/2026, a rotina que o Vitor gravou): a troca em massa de uma conta por
@@ -2372,7 +2372,7 @@ service cloud.firestore {
         && d.codigo is int && d.codigo > 0
         && texto(d.empresa, 200)
         // o CNPJ (ou o CPF do produtor rural etc.) só com dígitos; pode vir vazio (o robô cai para o código)
-        && casa(d.cnpj, '^([0-9]{11}|[0-9]{14})?$')
+        && casa(d.cnpj, '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})?$')
         && ehMes(d.competencia)
         && texto(d.criadoEm, 40)
         && texto(d.criadoPor, 200); }
@@ -2399,7 +2399,7 @@ service cloud.firestore {
           && !d.empresa.matches('(?s).*[\n\r].*')))
         && d.modo in ['ensaio', 'emitir']
         // o CNPJ, ou o CPF do empregador pessoa física (produtor rural etc., 13/10/2026)
-        && casa(d.cnpj, '^([0-9]{11}|[0-9]{14})$')
+        && casa(d.cnpj, '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$')
         && ehMes(d.competencia); }
       allow create: if cria1(request.resource.data);
       // cancelar o pedido (09/10/2026): o DP ou o admin, enquanto está na fila ou com o robô; só o status e quem/quando
@@ -2952,7 +2952,7 @@ service cloud.firestore {
     }
     function pedidoDeNotaOk(d) {
       return d.tomador is map && d.tomador.keys().hasOnly(['documento', 'nome', 'email', 'fone', 'endereco'])
-        && casa(d.tomador.documento, '^([0-9]{11}|[0-9]{14})$')
+        && casa(d.tomador.documento, '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$')
         && d.tomador.nome is string && d.tomador.nome.size() >= 2 && d.tomador.nome.size() <= 150
         && d.servico is map && d.servico.keys().hasOnly(['descricao', 'valor', 'competencia'])
         && d.servico.descricao is string && d.servico.descricao.size() >= 5 && d.servico.descricao.size() <= 2000

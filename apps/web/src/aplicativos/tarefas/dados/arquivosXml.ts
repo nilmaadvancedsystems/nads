@@ -11,7 +11,7 @@ export function manifestacaoSemNota(x: string): string | null {
   if (/<(?:\w+:)?(?:infNFe|nfeProc)[\s>]/.test(x)) return null;
   const tipo = /<(?:\w+:)?tpEvento>\s*(\d+)/.exec(x)?.[1] || '';
   if (!/^2102[0-4]0$/.test(tipo)) return null;
-  return /<(?:\w+:)?chNFe>\s*(\d{44})/.exec(x)?.[1] || '';
+  return /<(?:\w+:)?chNFe>\s*(\d{6}[A-Z\d]{12}\d{26})/.exec(x)?.[1] || '';
 }
 
 /** Um XML de nota (NF-e, NFC-e, CT-e, NFS-e) ou de evento? (o robô confere de novo e fica só com os do cliente) */

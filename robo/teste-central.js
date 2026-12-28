@@ -347,6 +347,7 @@ const msgDe = (db, id) => (db.dados('robosComandos').get(id) || {}).mensagem || 
 
     db.dados('clientes').set('cli1', { ativo: true, codigoOrigem: '486', nome: 'VS MEDICINA', documento: '12.345.678/0001-90' });
     db.dados('clientes').set('cli2', { ativo: true, codigoOrigem: '487', nome: 'SEM DOC', documento: '' });
+    db.dados('clientes').set('cli3', { ativo: true, codigoOrigem: '488', nome: 'LETRAS LTDA', documento: '12.ABC.345/01DE-35' });
     const antes = fgts.size;
     await bater('q1', { acao: 'pedir-cliente', tarefa: 'guia', cliente: '486', competencia: '2026-10' });
     igual('pedir: feito', statusDe(db, 'q1'), 'feito');
@@ -367,6 +368,8 @@ const msgDe = (db, id) => (db.dados('robosComandos').get(id) || {}).mensagem || 
     verdade('pedir: FGTS sem CNPJ → recusado', statusDe(db, 'q5') === 'recusado' && /CNPJ/.test(msgDe(db, 'q5')));
     await bater('q6', { acao: 'pedir-cliente', tarefa: 'guia', cliente: '999', competencia: '2026-10' });
     verdade('pedir: cliente que não existe → recusado', statusDe(db, 'q6') === 'recusado' && /Não achei/.test(msgDe(db, 'q6')));
+    await bater('q9', { acao: 'pedir-cliente', tarefa: 'guia', cliente: '488', competencia: '2026-10' });
+    igual('pedir: o CNPJ com letras vai inteiro para a fila', [statusDe(db, 'q9'), Array.from(fgts.values()).pop().cnpj], ['feito', '12ABC34501DE35']);
     await bater('q7', { robo: 'alterdata', acao: 'pedir-cliente', tarefa: 'mensal', cliente: '486', competencia: '2026-10' });
     const alt = Array.from(db.dados('pedidosAlterdata').values()).pop();
     igual('pedir: Alterdata com o código em número, como a tela', [statusDe(db, 'q7'), alt.tipo, alt.codigo], ['feito', 'mensal', 486]);

@@ -24,7 +24,9 @@ const TIPOS = [['NF-e', 10], ['NFC-e', 30], ['CT-e', 20], ['NFS-e', 60], ['CF-e'
 const SEM_LOGIN = 'o portal do SIEG pediu login de novo';
 const SEM_NADA = 'o portal do SIEG não mandou um .zip';
 
-const soDigitos = v => String(v || '').replace(/\D/g, '');
+const { limparDocumento } = require('./gerado/documento');
+/** o CNPJ/CPF limpo (só é usado em documento); o CNPJ com letras fica inteiro */
+const soDigitos = v => limparDocumento(v || '');
 // o log do SIEG (a marca [sieg] é a que o espelho do painel reconhece)
 const registrar = (...a) => console.log(new Date().toLocaleString('pt-BR'), '[sieg]', ...a);
 /** 75 -> '75 s'; 200 -> '3 min 20 s'; 0,4 -> '0,4 s' */
@@ -405,7 +407,7 @@ function soDoCliente(doc, xmls) {
     if (!sx.tipoDoXml(x)) continue;
     const r = sx.resumoDaNota(x);
     if (r && r.cancela) { eventos.push([x, r.cancela]); continue; }
-    if (!r) { eventos.push([x, ((/<(?:\w+:)?ch(?:NFe|CTe)>(\d{44})</.exec(x)) || [])[1] || '']); continue; }
+    if (!r) { eventos.push([x, ((/<(?:\w+:)?ch(?:NFe|CTe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(x)) || [])[1] || '']); continue; }
     const dele = [r.emitente, r.destinatario].some(p => p && soDigitos(p.doc) === doc);
     if (!dele) continue;
     notas.push(x);

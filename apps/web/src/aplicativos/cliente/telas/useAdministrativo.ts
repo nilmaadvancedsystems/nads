@@ -116,7 +116,7 @@ export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas:
     notas: r.notas.map(n => ({
       chave: chaveDe(n) || n.chave || n.tipo + n.numero, temDanfe: !!chaveDe(n) && !n.cancelada, rotuloDanfe: n.tipo === 'NFS-e' ? 'DANFSe' : 'DANFE', numero: n.numero, serie: n.serie, tipo: n.tipo, cliente: n.cliente,
       cfop: n.cfop || '—', valor: formatos.reais(n.valor), cancelada: !!n.cancelada,
-      chaveCurta: n.chave ? n.chave.slice(0, 4) + '…' + n.chave.slice(-6) : '', chaveInteira: n.chave.replace(/(\d{4})(?=\d)/g, '$1 '),
+      chaveCurta: n.chave ? n.chave.slice(0, 4) + '…' + n.chave.slice(-6) : '', chaveInteira: n.chave.replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 '),
     })),
     vazio: !r.notas.length,
     aviso: cortadas ? 'O mês tem notas demais para a lista: algumas podem faltar aqui.' : '',
@@ -348,7 +348,7 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
       if (!notas) { toast('As notas deste mês ainda não chegaram. Tente mais tarde.'); return null; }
       return vistaDoRelatorio(ac.relatorioDoDia(notas, i + 1), formatos.capital(dataDoDia(i)), false, { codigo: e.codigo, competencia: mes });
     },
-    copiarChave: (chave: string) => copiar(chave.replace(/\D/g, ''), 'Chave de acesso'),
+    copiarChave: (chave: string) => copiar(chave.replace(/[^A-Z\d]/g, ''), 'Chave de acesso'),
     /** a DANFE da nota (12/11/2026: "quero poder clicar e ver a danfe da nota"): pede ao robô e devolve o PDF */
     pegarDanfe: (chave: string) => repoAreaCliente.pedirDanfe(token, chave),
     painel,

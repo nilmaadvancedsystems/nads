@@ -1,6 +1,46 @@
 // GERADO — NÃO EDITE. Feito por scripts/robo-ibscbs.mjs a partir de packages/core/src/tarefas/sieg/ibsCbs.ts. Mudou a
 // fonte? Rode `node scripts/robo-ibscbs.mjs` e commite este arquivo junto.
 Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+//#region packages/core/src/formatos/documento.ts
+const valorDe = (c) => c.charCodeAt(0) - 48;
+const texto$1 = (v) => String(v ?? "");
+const soNumeros = (v) => texto$1(v).replace(/\D/g, "");
+const semPontuacao = (v) => texto$1(v).toUpperCase().replace(/^\s*(CNPJ|CPF)\b[\s:.]*/, "").replace(/[\s./\\\-‐‑‒–—−]/g, "");
+const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
+const TEM_LETRA = /[A-Z]/;
+const PESOS = [
+	6,
+	5,
+	4,
+	3,
+	2,
+	9,
+	8,
+	7,
+	6,
+	5,
+	4,
+	3,
+	2
+];
+function verificadorDoCnpj(base) {
+	const pesos = PESOS.slice(PESOS.length - base.length);
+	const r = [...base].reduce((s, c, i) => s + valorDe(c) * pesos[i], 0) % 11;
+	return r < 2 ? 0 : 11 - r;
+}
+function cnpjLimpoConfere(d) {
+	if (!FORMA_DO_CNPJ.test(d) || /^(\d)\1{13}$/.test(d)) return false;
+	return verificadorDoCnpj(d.slice(0, 12)) === Number(d[12]) && verificadorDoCnpj(d.slice(0, 13)) === Number(d[13]);
+}
+function cnpjComLetras(v) {
+	const d = semPontuacao(v);
+	return TEM_LETRA.test(d) && cnpjLimpoConfere(d) ? d : "";
+}
+function limparDocumento(v) {
+	return cnpjComLetras(v) || soNumeros(v);
+}
+
+//#endregion
 //#region packages/core/src/tarefas/sieg/ibsCbs.ts
 const NUMERO_DA_BASE = 1e3;
 const ENTIDADES = {
@@ -63,7 +103,6 @@ const UF_DO_CODIGO = {
 	53: "DF"
 };
 const ufDoMunicipio = (codigo) => UF_DO_CODIGO[String(codigo).slice(0, 2)] || "";
-const soDigitos = (v) => String(v || "").replace(/\D/g, "");
 function dataBr(s) {
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.trim());
 	return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
@@ -119,7 +158,7 @@ function componentesDaBase(det) {
 	return Object.fromEntries(Object.entries(c).filter(([, v]) => v > 0));
 }
 function notaParaConferir(xml, cnpj) {
-	const m = /Id="NFe(\d{44})"/.exec(xml || "");
+	const m = /Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml || "");
 	if (!m) return null;
 	const chave = m[1];
 	const modelo = chave.slice(20, 22);
@@ -128,9 +167,9 @@ function notaParaConferir(xml, cnpj) {
 	const ide = tag(inf, "ide"), emit = tag(inf, "emit"), dest = tag(inf, "dest");
 	const dhEmi = texto(ide, "dhEmi") || texto(ide, "dEmi");
 	if (!/^\d{4}/.test(dhEmi) || Number(dhEmi.slice(0, 4)) < 2026) return null;
-	const doc = soDigitos(cnpj);
-	const docEmit = soDigitos(texto(emit, "CNPJ") || texto(emit, "CPF"));
-	const docDest = soDigitos(texto(dest, "CNPJ") || texto(dest, "CPF"));
+	const doc = limparDocumento(cnpj);
+	const docEmit = limparDocumento(texto(emit, "CNPJ") || texto(emit, "CPF"));
+	const docDest = limparDocumento(texto(dest, "CNPJ") || texto(dest, "CPF"));
 	const lado = doc && docEmit === doc ? "emitida" : doc && docDest === doc ? "recebida" : null;
 	if (!lado) return null;
 	const ano = Number(dhEmi.slice(0, 4));

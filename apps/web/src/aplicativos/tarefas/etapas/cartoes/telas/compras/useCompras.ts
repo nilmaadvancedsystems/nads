@@ -68,7 +68,7 @@ export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
   const notas = useMemo(() => {
     const m = new Map<string, cartoes.NotaDeEntrada>();
     for (const n of entradas || []) {
-      const doc = (n.doc || '').replace(/\D/g, '');
+      const doc = formatos.limparDocumento(n.doc);
       const k = n.numero + '|' + doc;
       const iso = n.data.slice(6, 10) + '-' + n.data.slice(3, 5) + '-' + n.data.slice(0, 2);
       const a = m.get(k);

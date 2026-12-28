@@ -165,7 +165,7 @@ async function extrair({ pgRestore, arquivo, itens, querem }) {
 const verdade = v => v === true || v === 't' || v === 'true' || v === '1';
 const numero = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const centavos = n => Math.round(n * 100) / 100 || 0;
-const soDigitos = v => String(v || '').replace(/\D/g, '');
+const { limparDocumento } = require('./gerado/documento');
 /** o CPF escrito no texto sai mascarado (o histórico às vezes traz o de quem recebeu) */
 const semCpf = t => String(t || '').replace(/(?<![\d./-])\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?![\d/])/g, '***.***.***-**');
 const umaLinha = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -203,7 +203,7 @@ function lancamentosDoLcdpr(codigo, { movimentos, razao, contas, imoveis, doLcdp
     if (!partidas) { semRazao++; continue; }
     const doLivro = partidas.filter(p => doLcdpr.has(String(p.idconta)));
     if (!doLivro.length) { foraDoLcdpr++; continue; }
-    const participante = soDigitos(m.cpf_cnpj);
+    const participante = limparDocumento(m.cpf_cnpj || '');
     for (const p of doLivro) {
       const c = conta(p.idconta), cp = conta(p.idcontrapartida);
       lancamentos.push({

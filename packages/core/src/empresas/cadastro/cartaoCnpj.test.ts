@@ -44,3 +44,10 @@ describe('cartão CNPJ', () => {
     expect(lerCartaoCnpj('qualquer coisa')).toBeNull();
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o cartão com letras', () => {
+    const texto = 'COMPROVANTE DE INSCRIÇÃO E DE SITUAÇÃO CADASTRAL\nCADASTRO NACIONAL DA PESSOA JURÍDICA\n12.ABC.345/01DE-35 MATRIZ 02/08/2026';
+    expect(lerCartaoCnpj(texto)?.cnpj).toBe('12ABC34501DE35');
+  });
+});

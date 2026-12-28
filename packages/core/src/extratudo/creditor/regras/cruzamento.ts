@@ -4,7 +4,7 @@
 // conta é a daquela linha, mesmo com valor ou nome diferente (no 292 o sistema tem a razão social ou o
 // dono, "CIRO VERNER DE PAULA NUNES EIRELI", e o banco o fantasia, "SUPERMERCADOS BOA COMPRA"). NF que
 // não está no sistema: a conta vem de uma linha do mesmo cliente do banco. Só pede decisão sem conta.
-import { brl, nomeNorm } from '../../../formatos';
+import { brl, cnpjsComLetrasNoTexto, nomeNorm } from '../../../formatos';
 import type { LinhaSistema, Titulo } from '../tipos';
 import { chaveNf, igual, r2, somar } from './numeros';
 
@@ -88,7 +88,9 @@ function linhaDoCliente(sacado: string, sistema: LinhaSistema[]): LinhaSistema |
 
 /** Os números do histórico, sem zeros à esquerda ("Recebimento DUP.009897/1/1" → 9897, 1, 1), com 3+ dígitos. */
 function numerosDoHistorico(h: string): string[] {
-  return [...new Set((h.match(/\d+/g) || []).map(n => n.replace(/^0+(?=\d)/, '')).filter(n => n.length >= 3))];
+  // os pedaços do CNPJ com letras não são nota
+  const sem = cnpjsComLetrasNoTexto(h).reverse().reduce((t, c) => t.slice(0, c.inicio) + ' ' + t.slice(c.fim), h);
+  return [...new Set((sem.match(/\d+/g) || []).map(n => n.replace(/^0+(?=\d)/, '')).filter(n => n.length >= 3))];
 }
 
 export function cruzar(titulos: Titulo[], sistema: LinhaSistema[]): Cruzamento[] {

@@ -1,6 +1,67 @@
 // GERADO — NÃO EDITE. Feito por scripts/robo-sci.mjs a partir de packages/core/src/sci/integracao e areaCliente/sciReport*.ts.
 // Mudou alguma dessas fontes? Rode `node scripts/robo-sci.mjs` e commite este arquivo junto.
 Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+//#region packages/core/src/formatos/documento.ts
+const valorDe = (c) => c.charCodeAt(0) - 48;
+const texto$2 = (v) => String(v ?? "");
+const soNumeros = (v) => texto$2(v).replace(/\D/g, "");
+const semPontuacao = (v) => texto$2(v).toUpperCase().replace(/^\s*(CNPJ|CPF)\b[\s:.]*/, "").replace(/[\s./\\\-‐‑‒–—−]/g, "");
+const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
+const TEM_LETRA = /[A-Z]/;
+const PESOS = [
+	6,
+	5,
+	4,
+	3,
+	2,
+	9,
+	8,
+	7,
+	6,
+	5,
+	4,
+	3,
+	2
+];
+function verificadorDoCnpj(base) {
+	const pesos = PESOS.slice(PESOS.length - base.length);
+	const r = [...base].reduce((s, c, i) => s + valorDe(c) * pesos[i], 0) % 11;
+	return r < 2 ? 0 : 11 - r;
+}
+function cnpjLimpoConfere(d) {
+	if (!FORMA_DO_CNPJ.test(d) || /^(\d)\1{13}$/.test(d)) return false;
+	return verificadorDoCnpj(d.slice(0, 12)) === Number(d[12]) && verificadorDoCnpj(d.slice(0, 13)) === Number(d[13]);
+}
+function cnpjComLetras(v) {
+	const d = semPontuacao(v);
+	return TEM_LETRA.test(d) && cnpjLimpoConfere(d) ? d : "";
+}
+function limparDocumento(v) {
+	return cnpjComLetras(v) || soNumeros(v);
+}
+function documentoDigitado(v) {
+	const d = semPontuacao(v);
+	return TEM_LETRA.test(d) && FORMA_DO_CNPJ.test(d) ? d : soNumeros(v);
+}
+const ehCnpj = (limpo) => FORMA_DO_CNPJ.test(limpo);
+function cpfValido(v) {
+	const d = documentoDigitado(v);
+	if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+	const dv = (n) => {
+		const r = [...d.slice(0, n)].reduce((s, c, i) => s + Number(c) * (n + 1 - i), 0) % 11;
+		return r < 2 ? 0 : 11 - r;
+	};
+	return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+function documentoComPontuacao(v) {
+	const d = limparDocumento(v);
+	if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+	return ehCnpj(d) ? d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5") : d;
+}
+const FORMA_DA_CHAVE = /^\d{6}[A-Z\d]{12}\d{26}$/;
+const ehChave = (limpa) => FORMA_DA_CHAVE.test(limpa);
+
+//#endregion
 //#region packages/core/src/areaCliente/guias.ts
 const ROTULO_DA_SITUACAO_DA_GUIA = {
 	"a vencer": "A vencer",
@@ -26,7 +87,6 @@ const inteiro$1 = (v) => {
 	return Number.isInteger(n) ? n : NaN;
 };
 const sim = (v) => v === true || v === 1 || v === "1" || v === "true";
-const digitos = (v) => texto$1(v).replace(/\D/g, "");
 function dataDoSci(v) {
 	const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(texto$1(v));
 	if (!m) return "";
@@ -57,7 +117,7 @@ function lerEmpresasDoSci(resposta) {
 	for (const x of lista) {
 		const e = objeto$2(x);
 		const empresaId = inteiro$1(e?.empresaId);
-		const cnpj = digitos(e?.numeroDocumento);
+		const cnpj = limparDocumento(texto$1(e?.numeroDocumento));
 		if (Number.isInteger(empresaId) && empresaId > 0 && cnpj) saida.push({
 			empresaId,
 			nome: texto$1(e?.nome),
@@ -67,8 +127,8 @@ function lerEmpresasDoSci(resposta) {
 	return saida;
 }
 function empresaDoSciPeloDocumento(empresas, documento) {
-	const d = digitos(documento);
-	if (d.length !== 14 && d.length !== 11) return null;
+	const d = limparDocumento(documento);
+	if (!ehCnpj(d) && d.length !== 11) return null;
 	const iguais = [...new Set(empresas.filter((e) => e.cnpj === d).map((e) => e.empresaId))];
 	return iguais.length === 1 ? iguais[0] : null;
 }
@@ -239,10 +299,10 @@ function criarClienteSciReport(deps) {
 	}
 	return {
 		async empresaPeloDocumento(documento) {
-			const d = documento.replace(/\D/g, "");
+			const d = limparDocumento(documento);
 			if (empresas.has(d)) return empresas.get(d) ?? null;
-			if (d.length !== 14 && d.length !== 11) return null;
-			const formatado = d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+			if (!ehCnpj(d) && d.length !== 11) return null;
+			const formatado = documentoComPontuacao(d);
 			const id = empresaDoSciPeloDocumento(lerEmpresasDoSci(await chamar("GET", "/api/v1/empresa/busca/?" + new URLSearchParams({ numeroDocumento: formatado }).toString())), d);
 			empresas.set(d, id);
 			return id;
@@ -475,6 +535,19 @@ function relatorioDaGuia(c, tipo, tributo, coluna = "") {
 }
 
 //#endregion
+//#region packages/core/src/formatos/index.ts
+const DUAS_CASAS = new Intl.NumberFormat("pt-BR", {
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2
+});
+const DIA_EM_BRASILIA = new Intl.DateTimeFormat("pt-BR", {
+	timeZone: "America/Sao_Paulo",
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit"
+});
+
+//#endregion
 //#region packages/core/src/sci/integracao/integraNet.ts
 const INTEGRA_NET = "https://api-integranet.sci.com.br/api";
 const INTEGRA_POR_LOTE = 50;
@@ -486,7 +559,7 @@ const TIPOS_NO_INTEGRA = [
 	"nfse"
 ];
 function chaveDoXml(xml) {
-	const m = /Id="(?:NFe|CTe|CFe)(\d{44})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe|CFe)>(\d{44})</.exec(xml);
+	const m = /Id="(?:NFe|CTe|CFe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe|CFe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(xml);
 	return m ? m[1] : "";
 }
 function tipoNoIntegra(xml) {
@@ -560,15 +633,15 @@ function chavesDasUrls(resposta) {
 	const lista = Array.isArray(resposta) ? resposta : [];
 	const chaves = /* @__PURE__ */ new Set();
 	for (const u of lista) {
-		const m = /(\d{44})\.xml(?:[?#]|$)/i.exec(String(u ?? ""));
-		if (m) chaves.add(m[1]);
+		const m = /(\d{6}[A-Z\d]{12}\d{26})\.xml(?:[?#]|$)/i.exec(String(u ?? ""));
+		if (m) chaves.add(m[1].toUpperCase());
 	}
 	return [...chaves];
 }
 function conferirComOSci(chavesDoSieg, chavesDoSci, canceladas = []) {
 	const fora = new Set(canceladas);
-	const sieg = new Set([...chavesDoSieg].filter((c) => /^\d{44}$/.test(c) && !fora.has(c)));
-	const sci = new Set([...chavesDoSci].filter((c) => /^\d{44}$/.test(c)));
+	const sieg = new Set([...chavesDoSieg].filter((c) => ehChave(c) && !fora.has(c)));
+	const sci = new Set([...chavesDoSci].filter((c) => ehChave(c)));
 	return {
 		noSieg: sieg.size,
 		noSci: sci.size,
@@ -594,7 +667,7 @@ function lerResumoDoIntegra(v) {
 	const o = v && typeof v === "object" && !Array.isArray(v) ? v : null;
 	if (!o || typeof o.em !== "string") return null;
 	const n = (k) => Number.isFinite(Number(o[k])) ? Math.max(0, Math.trunc(Number(o[k]))) : 0;
-	const chaves = (k) => Array.isArray(o[k]) ? o[k].map(String).filter((c) => /^\d{44}$/.test(c)).slice(0, 50) : [];
+	const chaves = (k) => Array.isArray(o[k]) ? o[k].map(String).filter((c) => ehChave(c)).slice(0, 50) : [];
 	return {
 		em: o.em,
 		enviadas: n("enviadas"),
@@ -642,14 +715,14 @@ function criarClienteIntegraNet(deps) {
 	};
 	return {
 		async enviar(cnpj, lotes) {
-			const doc = String(cnpj ?? "").replace(/\D/g, "");
+			const doc = limparDocumento(cnpj);
 			const r = {
 				enviadas: [],
 				falhas: 0,
 				erro: "",
 				semLicenca: false
 			};
-			if (doc.length !== 14 && doc.length !== 11) return {
+			if (!ehCnpj(doc) && doc.length !== 11) return {
 				...r,
 				falhas: lotes.reduce((s, l) => s + l.itens.length, 0),
 				erro: "a empresa está sem CNPJ"
@@ -819,19 +892,6 @@ function fraseDaPublicacao(p) {
 	if (p.pagamentoEm) return "pagamento informado " + p.pagamentoEm.slice(0, 5);
 	if (p.vistoEm) return p.vistoEm === "?" ? "vista" : "vista " + p.vistoEm.slice(0, 5);
 	return "ainda não vista";
-}
-
-//#endregion
-//#region packages/core/src/empresas/cadastro/receita.ts
-const so = (v) => String(v ?? "").replace(/\D/g, "");
-function cpfValido(cpf) {
-	const d = so(cpf);
-	if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
-	const dv = (n) => {
-		const r = d.slice(0, n).split("").reduce((s, c, i) => s + Number(c) * (n + 1 - i), 0) % 11;
-		return r < 2 ? 0 : 11 - r;
-	};
-	return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
 }
 
 //#endregion

@@ -305,6 +305,11 @@ function fecharImportacao(imp, jaGravadas) {
 }
 
 //#endregion
+//#region packages/core/src/formatos/documento.ts
+const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
+const ehCnpj = (limpo) => FORMA_DO_CNPJ.test(limpo);
+
+//#endregion
 //#region packages/core/src/formatos/index.ts
 const DUAS_CASAS = new Intl.NumberFormat("pt-BR", {
 	minimumFractionDigits: 2,
@@ -377,7 +382,7 @@ function porQueNaoEmitir(c, competencia, recebimento) {
 	if (!c.ativo) return "O honorário deste cliente está parado.";
 	if (!(c.valor > 0)) return "Defina o valor do honorário primeiro.";
 	if (recebimento) return "Este honorário já está pago.";
-	if (!/^(\d{11}|\d{14})$/.test(c.cnpj)) return "O cliente está sem CNPJ/CPF no contrato.";
+	if (!/^\d{11}$/.test(c.cnpj) && !ehCnpj(c.cnpj)) return "O cliente está sem CNPJ/CPF no contrato.";
 	const b = boletoQueVale(c, competencia);
 	if (b) return b.status === "pago" ? "Este boleto já foi pago." : "O boleto deste mês já foi pedido.";
 	return "";

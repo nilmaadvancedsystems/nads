@@ -13,7 +13,7 @@
 //     duas pessoas lançando juntas pegavam o mesmo). Fica na mesma coleção (as mesmas regras) e não entra na lista.
 // O número sai numa transação com o contador; a lista de anexos muda no banco (arrayUnion ao anexar; ao tirar, numa
 // transação que tira pelo id), não a partir da lista desta tela, para um anexo não apagar o outro.
-import { entregas as e, financeiro } from '@nads/core';
+import { entregas as e, financeiro, formatos } from '@nads/core';
 import {
   arrayUnion, Bytes, collection, deleteDoc as deleteDocBruto, deleteField, doc, getDocs, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto,
   updateDoc as updateDocBruto, writeBatch as writeBatchBruto,
@@ -38,7 +38,7 @@ const objeto = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string
 
 function fornecedorDoBanco(id: string, d: Record<string, unknown>): financeiro.Fornecedor {
   return {
-    id, razaoSocial: texto(d.razaoSocial), nomeFantasia: texto(d.nomeFantasia), documento: texto(d.documento).replace(/\D/g, ''),
+    id, razaoSocial: texto(d.razaoSocial), nomeFantasia: texto(d.nomeFantasia), documento: formatos.limparDocumento(texto(d.documento)),
     contaPadrao: texto(d.contaPadrao) || undefined, ativo: d.ativo !== false,
     criadoEm: texto(d.criadoEm) || undefined, criadoPor: texto(d.criadoPor) || undefined, atualizadoEm: texto(d.atualizadoEm) || undefined, atualizadoPor: texto(d.atualizadoPor) || undefined,
   };
@@ -121,7 +121,7 @@ export function criarContasPagarFirestore(): RepoContasPagar {
     async salvarFornecedor(r, quem) {
       const agora = new Date().toISOString();
       const base = {
-        razaoSocial: r.razaoSocial.trim(), nomeFantasia: r.nomeFantasia.trim(), documento: r.documento.replace(/\D/g, ''), ativo: r.ativo,
+        razaoSocial: r.razaoSocial.trim(), nomeFantasia: r.nomeFantasia.trim(), documento: formatos.limparDocumento(r.documento), ativo: r.ativo,
         ...(r.contaPadrao ? { contaPadrao: r.contaPadrao } : {}),
       };
       if (r.id) {

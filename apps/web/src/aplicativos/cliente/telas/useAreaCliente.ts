@@ -3,7 +3,7 @@
 // Documentos (com o Enviar), Guias e obrigações (com a Agenda), Departamento pessoal e Solicitações. Os links antigos
 // (/agenda e /enviar) continuam abrindo a aba nova certa. Com o banco (17/10/2026), as abas sem fonte (Central de
 // documentos e Departamento pessoal) somem do menu, e o link antigo delas cai numa aba que existe.
-import { areaCliente as ac } from '@nads/core';
+import { areaCliente as ac, formatos } from '@nads/core';
 import { definirLateralOculta, lerLateralOculta, useRetorno, type NomeIcone } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCelular } from '../partes/useCelular';
@@ -110,7 +110,7 @@ export function useAreaCliente() {
   const empresa = empresas.length > 1 ? empresas[0].nome + ' e mais ' + (empresas.length - 1) : empresas[0]?.nome ?? '';
   const cnpj = empresas.length === 1 ? empresas[0].cnpj : '';
   // o link de uma pessoa física (o robô grava o CPF no mesmo campo)
-  const rotuloDoDocumento = cnpj.replace(/\D/g, '').length === 11 ? 'CPF' : 'CNPJ';
+  const rotuloDoDocumento = formatos.limparDocumento(cnpj).length === 11 ? 'CPF' : 'CNPJ';
 
   const guias = guiasDoMomento(area.guias, hoje);
   // o lido do sino (guardado neste aparelho); também guarda os documentos novos já vistos ('dv-<id>')

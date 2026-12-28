@@ -11,6 +11,7 @@ import { guardar } from '../../../comum/modoDesenvolvedor';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 import { bancoDoEntregas } from './entregas.firestore';
 import { pedidoDoSciAndando, type ArquivoDoSci, type ContaDoBalancete, type LancamentoDoRazao, type PedidoDoSci, type RelatorioDoSci, type RepoSci, type RoboDoSci } from './sci';
+import { formatos } from '@nads/core';
 
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
@@ -95,7 +96,7 @@ export function criarSciFirestore(quem: () => Quem): RepoSci {
       if (!q) throw new Error('Sem login.');
       const ja = daEmpresa.get(codigo);
       if (ja?.carregados && pedidoDoSciAndando(ja.lista, competencia)) return;
-      await addDoc(collection(db, 'pedidosSci'), { status: 'pendente', tipo: 'mensal', codigo, empresa: empresa.slice(0, 200), cnpj: cnpj.replace(/\D/g, ''), competencia, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid });
+      await addDoc(collection(db, 'pedidosSci'), { status: 'pendente', tipo: 'mensal', codigo, empresa: empresa.slice(0, 200), cnpj: formatos.limparDocumento(cnpj), competencia, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid });
     },
     async cancelar(id) {
       const q = quem();

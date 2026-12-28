@@ -5,17 +5,19 @@
 // XML da nota no Drive, desenha a DANFE (o mesmo desenho do nads) e grava o PDF em pedaços no espelho
 // (documentos/danfe-<chave>), como os documentos do DP. Robô antigo: o pedido vira um chamado "DANFE" para a equipe.
 
+import { ehChave, limparChave } from '../formatos/documento';
+
 export const TITULO_DO_PEDIDO_DE_DANFE = 'DANFE';
 const PREFIXO = 'danfe:';
 
-/** A chave de acesso da NF-e (55) ou da NFC-e (65): 44 números. */
+/** A chave de acesso da NF-e (55) ou da NFC-e (65): 44 posições. */
 export function chaveDeNota(chave: unknown): string {
-  const c = String(chave ?? '').replace(/\D/g, '');
-  return c.length === 44 && (c.slice(20, 22) === '55' || c.slice(20, 22) === '65') ? c : '';
+  const c = limparChave(chave);
+  return ehChave(c) && (c.slice(20, 22) === '55' || c.slice(20, 22) === '65') ? c : '';
 }
 
 /**
- * A nota de serviço (30/11/2026: "cade a opcao de ver danfe aqui no faturamento"): a NFS-e não tem a chave de 44 números;
+ * A nota de serviço (30/11/2026: "cade a opcao de ver danfe aqui no faturamento"): a NFS-e não tem a chave de 44 posições;
  * o pedido leva a empresa, o mês e o número ('NFSE-<código>-<AAAA-MM>-<número>'), e o robô acha o XML na pasta do mês e
  * desenha a DANFSe (só a NFS-e nacional; a da prefeitura no padrão antigo não tem o desenho).
  */
@@ -30,7 +32,7 @@ export function nfseDaChave(chave: unknown): { codigo: number; competencia: stri
   return m ? { codigo: Number(m[1]), competencia: m[2], numero: m[3] } : null;
 }
 
-/** A chave que serve para pedir o desenho: a da NF-e/NFC-e (44 números) ou a da NFS-e; '' quando não serve. */
+/** A chave que serve para pedir o desenho: a da NF-e/NFC-e (44 posições) ou a da NFS-e; '' quando não serve. */
 export function chaveDoDocumentoFiscal(chave: unknown): string {
   return chaveDeNota(chave) || (nfseDaChave(chave) ? String(chave).trim() : '');
 }

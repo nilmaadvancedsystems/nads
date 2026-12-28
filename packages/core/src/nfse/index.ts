@@ -3,6 +3,7 @@
 // DPS da NFS-e Nacional. O nads grava o pedido (nfseEmissoes, banco do Entregas); o robô da nuvem monta a DPS, assina com
 // o certificado do escritório, envia com o token da prefeitura, consulta até sair a nota e cancela quando pedem.
 // Aqui: os tipos, os nomes das situações e o que confere o pedido e a configuração (puro, sem banco).
+import { cnpjValido, documentoValido, ehCnpj, limparDocumento } from '../formatos';
 import { DESCRICAO_PADRAO } from './descricao';
 import { EMAIL_PADRAO, type ConfigEmailNfse, type EmailDaNota, type PedidoDeEmail } from './email';
 
@@ -14,7 +15,7 @@ export type ProvedorNfse = 'el' | 'nacional';
 export type StatusNfse = 'pedida' | 'enviando' | 'processando' | 'autorizada' | 'erro' | 'cancelamento-pedido' | 'cancelada' | 'erro-cancelamento';
 
 export interface TomadorNfse {
-  /** só os dígitos: 11 (CPF) ou 14 (CNPJ) */
+  /** sem pontuação: 11 (CPF) ou 14 (CNPJ, que pode ter letras) */
   documento: string;
   nome: string;
   email?: string;
@@ -141,21 +142,8 @@ export function competenciaDaNota(mes: string): string {
   return m[1] + '-' + m[2] + '-' + String(ultimo).padStart(2, '0');
 }
 
-/** O CPF ou o CNPJ confere (os dígitos verificadores). */
-export function documentoValido(doc: string): boolean {
-  const d = soDigitos(doc);
-  if (d.length === 11) {
-    if (/^(\d)\1{10}$/.test(d)) return false;
-    const dv = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
-    return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
-  }
-  if (d.length === 14) {
-    if (/^(\d)\1{13}$/.test(d)) return false;
-    const dv = (n: number) => { const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * pesos[i]; const r = s % 11; return r < 2 ? 0 : 11 - r; };
-    return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
-  }
-  return false;
-}
+/** O CPF ou o CNPJ confere (os dígitos verificadores): a conta de formatos/documento.ts. */
+export { documentoValido };
 
 /** O que falta ou está errado no pedido de uma nota (vazio: pode pedir). */
 export function conferirPedido(p: { tomador: TomadorNfse; servico: ServicoNfse }): string[] {
@@ -169,7 +157,7 @@ export function conferirPedido(p: { tomador: TomadorNfse; servico: ServicoNfse }
   if (p.tomador.fone && !/^\d{10,11}$/.test(soDigitos(p.tomador.fone))) erros.push('O telefone do tomador precisa do DDD (10 ou 11 dígitos).');
   const e = p.tomador.endereco;
   // tomador CNPJ: a NFS-e Nacional exige o endereço (15/10/2026: a primeira nota em produção voltou com o E1358)
-  if (soDigitos(p.tomador.documento).length === 14 && !e) erros.push('Falta o endereço do tomador (obrigatório quando é CNPJ).');
+  if (ehCnpj(limparDocumento(p.tomador.documento)) && !e) erros.push('Falta o endereço do tomador (obrigatório quando é CNPJ).');
   if (e && !(/^\d{7}$/.test(e.cMun) && /^\d{8}$/.test(soDigitos(e.cep)) && e.logradouro.trim() && e.numero.trim() && e.bairro.trim())) erros.push('O endereço do tomador está incompleto (município, CEP, rua, número e bairro).');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.servico.competencia)) erros.push('Escolha a competência.');
   return erros;
@@ -179,7 +167,7 @@ export function conferirPedido(p: { tomador: TomadorNfse; servico: ServicoNfse }
 export function faltasNaConfig(c: ConfigNfse | null, temToken: boolean): string[] {
   if (!c) return ['a configuração do emissor'];
   const f: string[] = [];
-  if (soDigitos(c.prestador.cnpj).length !== 14 || !documentoValido(c.prestador.cnpj)) f.push('o CNPJ do escritório');
+  if (!cnpjValido(c.prestador.cnpj)) f.push('o CNPJ do escritório');
   if (!c.prestador.im.trim()) f.push('a inscrição municipal');
   if (!/^\d{6}$/.test(c.servico.cTribNac)) f.push('o código de tributação nacional (6 dígitos)');
   const nacional = c.provedor === 'nacional';

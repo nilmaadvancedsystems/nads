@@ -9,6 +9,7 @@ import { Cartao, JanelaLateral, Linha, type TopicoDaJanela } from '../janela/Jan
 import { copiarTexto } from './copiarTexto';
 import { MenuDeFiltro } from './MenuDeFiltro';
 import { useConfiguracoesDoDp, type TopicoDoClienteDp } from './useConfiguracoesDoDp';
+import { formatos } from '@nads/core';
 
 const TOPICOS: TopicoDaJanela<TopicoDoClienteDp>[] = [
   { id: 'identificacao', rotulo: 'Identificação', icone: 'cartao' },
@@ -82,7 +83,7 @@ export function ConfiguracoesDoDp() {
                         // sem CNPJ/CPF em lugar nenhum (nem no Cadastro, nem no Entregas): digita-se aqui mesmo, com a máscara,
                         // e grava no Cadastro da empresa (Sávio, 20/10/2026: "não tem como cadastrar")
                         <span className="dp-documento-novo">
-                          <input type="text" inputMode="numeric" className="pessoal-select num" value={vm.naLinha(l.codigo).texto} placeholder="Digite o CNPJ ou CPF"
+                          <input type="text" className="pessoal-select num" value={vm.naLinha(l.codigo).texto} placeholder="Digite o CNPJ ou CPF"
                             aria-label={'CNPJ ou CPF de ' + l.nomeNaTela} aria-invalid={!!vm.naLinha(l.codigo).erro || undefined} title={vm.naLinha(l.codigo).erro || 'Sem CNPJ/CPF no Cadastro e no Entregas: digite e tecle Enter'}
                             onChange={e => vm.mudarNaLinha(l.codigo, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') vm.gravarNaLinha(l.codigo); }} />
                           {vm.naLinha(l.codigo).texto && <BotaoIcone icone="check" pequeno titulo="Salvar o CNPJ/CPF" onClick={() => vm.gravarNaLinha(l.codigo)} />}
@@ -119,13 +120,13 @@ export function ConfiguracoesDoDp() {
               {vm.identificacao.origem === 'entregas' ? (
                 // o do Entregas vale e não se muda daqui
                 <Linha rotulo="CNPJ/CPF" dica="Do cadastro do Entregas">
-                  <button type="button" className="texto-copiavel num" title="Clique para copiar" onClick={() => copiar(vm.identificacao!.documento.replace(/\D/g, ''))}>{vm.identificacao.documento}</button>
+                  <button type="button" className="texto-copiavel num" title="Clique para copiar" onClick={() => copiar(formatos.limparDocumento(vm.identificacao!.documento))}>{vm.identificacao.documento}</button>
                 </Linha>
               ) : (
                 <>
                   <Linha rotulo="CNPJ/CPF" dica={vm.identificacao.origem === 'cadastro' ? 'Do Cadastro do nads' : vm.identificacao.origem === 'exemplo' ? 'Inventado (dados de exemplo)' : 'O Entregas não tem: cadastre aqui (vai para o Cadastro da empresa)'}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <input type="text" inputMode="numeric" className="pessoal-select num" value={vm.documentoNovo.texto} placeholder="CNPJ ou CPF" aria-label="CNPJ ou CPF"
+                      <input type="text" className="pessoal-select num" value={vm.documentoNovo.texto} placeholder="CNPJ ou CPF" aria-label="CNPJ ou CPF"
                         onChange={e => vm.mudarDocumentoNovo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') vm.gravarDocumento(); }} />
                       <BotaoIcone icone="check" titulo="Salvar o CNPJ/CPF" onClick={vm.gravarDocumento} />
                     </span>

@@ -1429,7 +1429,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       return;
     }
     const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
-    const cnpj = String(p.cnpj || '').replace(/\D/g, '');
+    const cnpj = require('./gerado/documento').limparDocumento(p.cnpj || '');
     if (!ok.test(p.competencia || '') || !ok.test(p.ate || '') || cnpj.length !== 14) {
       await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (período ou CNPJ)', andamento: fimSt('erro'), fimEm: agora() });
       return;

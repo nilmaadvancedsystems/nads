@@ -4,7 +4,7 @@
 // repositório. Imprime só CONTAGENS — nenhum valor de cliente vai para a tela/log. Depois rode conferir-sci-oficial.js.
 //
 //   node ler-sci-uma-vez.js --empresa 11222333000181 --de 2026-02-01 --ate 2026-10-31 --saida D:\nads-dados\sci\bal66.json
-//   (--empresa aceita CNPJ (11/14 dígitos) ou o BDCODEMP; --sem-copia pula a cópia se você já copiou à mão)
+//   (--empresa aceita CNPJ ou CPF (14/11 posições) ou o BDCODEMP; --sem-copia pula a cópia se você já copiou à mão)
 const fs = require('fs');
 const s = require('./sci-banco');
 
@@ -33,8 +33,8 @@ const temFlag = nome => process.argv.includes('--' + nome);
     if (!p.ok) { console.error('não deu para preparar a cópia: ' + p.erro); process.exit(1); }
   }
 
-  // a empresa: por CNPJ (11/14 dígitos) ou pelo próprio BDCODEMP
-  const digitos = String(empresa).replace(/\D/g, '');
+  // a empresa: por CNPJ ou CPF (14/11 posições) ou pelo próprio BDCODEMP
+  const digitos = require('./gerado/documento').limparDocumento(empresa);
   const ehCnpj = digitos.length === 11 || digitos.length === 14;
   const re = await s.rodarSql(ehCnpj ? s.sqlEmpresaPorCnpj(digitos) : s.sqlEmpresaPorCodigo(Number(empresa) || 0));
   if (!re.ok) { console.error('não li a empresa: ' + re.erro); process.exit(1); }

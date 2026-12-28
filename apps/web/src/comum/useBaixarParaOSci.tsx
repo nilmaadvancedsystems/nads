@@ -2,7 +2,7 @@
 // desenvolvedor desde 25/11/2026: "libera a planilha para fora do dev"). Pega a mesma planilha do Baixar (a do Alterdata), pede o CNPJ (o do Cadastro, ou
 // o último usado para a empresa neste navegador) e o histórico das linhas sem código, e baixa a planilha que o gerador
 // do SCI importa. Nada é gravado no banco: só o CNPJ e o histórico ficam lembrados neste navegador, por conveniência.
-import { sci } from '@nads/core';
+import { sci, formatos } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { cnpjNoCadastro } from '../aplicativos/tarefas/dados/cadastro.firestore';
@@ -52,7 +52,7 @@ export function useBaixarParaOSci(empresa: string, origem: string, planilha: () 
         corpo: (
           <div className="sci-janela">
             <label className="hint" htmlFor="sci-janela-cnpj">CNPJ da empresa no SCI</label>
-            <input id="sci-janela-cnpj" type="text" inputMode="numeric" defaultValue={valores.cnpj} placeholder="00.000.000/0000-00" onChange={e => { valores.cnpj = e.target.value; }} />
+            <input id="sci-janela-cnpj" type="text" defaultValue={valores.cnpj} placeholder="00.000.000/0000-00" onChange={e => { valores.cnpj = e.target.value; }} />
             <label className="hint" htmlFor="sci-janela-historico">Histórico para as linhas sem código</label>
             <input id="sci-janela-historico" type="text" inputMode="numeric" defaultValue={valores.historico} placeholder="ex.: 116" onChange={e => { valores.historico = e.target.value.replace(/\D/g, ''); }} />
           </div>
@@ -68,7 +68,7 @@ export function useBaixarParaOSci(empresa: string, origem: string, planilha: () 
           .flatMap(l => l.problemas);
         return aviso({ tom: 'erro', titulo: 'Nenhum lançamento pronto para o SCI', texto: [...new Set(motivo)].slice(0, 3).join('; ') + '.' });
       }
-      lembrar(CHAVE_DO_CNPJ(empresa), valores.cnpj.replace(/\D/g, ''));
+      lembrar(CHAVE_DO_CNPJ(empresa), formatos.limparDocumento(valores.cnpj));
       if (valores.historico) lembrar(CHAVE_DO_HISTORICO, valores.historico);
       baixarBytes(r.bytes, r.nome, sci.TIPO_XLSX_SCI);
       aoConcluir?.(r.resumo.prontos, r.indicesProntos);

@@ -7,6 +7,8 @@
 //     tem a chave de acesso no nome); 404 = nada no filtro;
 //   - 403 "A empresa informada não possui licença do Integra NET vinculada": a licença é por empresa.
 
+import { ehChave } from '../../formatos';
+
 export const INTEGRA_NET = 'https://api-integranet.sci.com.br/api';
 /** quantos nomes por pedido de URLs (a API não diz o limite; lotes pequenos não perdem tudo num erro) */
 export const INTEGRA_POR_LOTE = 50;
@@ -16,7 +18,7 @@ export const TIPOS_NO_INTEGRA: TipoNoIntegra[] = ['nfe', 'nfce', 'cfe', 'cte', '
 
 /** A chave de acesso de 44 dígitos de uma NF-e, NFC-e, CT-e ou CF-e (do Id, ou do chNFe/chCTe do evento); '' se não tem. */
 export function chaveDoXml(xml: string): string {
-  const m = /Id="(?:NFe|CTe|CFe)(\d{44})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe|CFe)>(\d{44})</.exec(xml);
+  const m = /Id="(?:NFe|CTe|CFe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml) || /<(?:\w+:)?ch(?:NFe|CTe|CFe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(xml);
   return m ? m[1] : '';
 }
 
@@ -86,8 +88,8 @@ export function chavesDasUrls(resposta: unknown): string[] {
   const lista = Array.isArray(resposta) ? resposta : [];
   const chaves = new Set<string>();
   for (const u of lista) {
-    const m = /(\d{44})\.xml(?:[?#]|$)/i.exec(String(u ?? ''));
-    if (m) chaves.add(m[1]);
+    const m = /(\d{6}[A-Z\d]{12}\d{26})\.xml(?:[?#]|$)/i.exec(String(u ?? ''));
+    if (m) chaves.add(m[1].toUpperCase());
   }
   return [...chaves];
 }
@@ -97,8 +99,8 @@ export interface ConferenciaDoIntegra { noSieg: number; noSci: number; faltamNoS
 
 export function conferirComOSci(chavesDoSieg: Iterable<string>, chavesDoSci: Iterable<string>, canceladas: Iterable<string> = []): ConferenciaDoIntegra {
   const fora = new Set(canceladas);
-  const sieg = new Set([...chavesDoSieg].filter(c => /^\d{44}$/.test(c) && !fora.has(c)));
-  const sci = new Set([...chavesDoSci].filter(c => /^\d{44}$/.test(c)));
+  const sieg = new Set([...chavesDoSieg].filter(c => ehChave(c) && !fora.has(c)));
+  const sci = new Set([...chavesDoSci].filter(c => ehChave(c)));
   return {
     noSieg: sieg.size, noSci: sci.size,
     faltamNoSci: [...sieg].filter(c => !sci.has(c)).sort(),
@@ -134,7 +136,7 @@ export function lerResumoDoIntegra(v: unknown): ResumoDoIntegra | null {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   if (!o || typeof o.em !== 'string') return null;
   const n = (k: string) => (Number.isFinite(Number(o[k])) ? Math.max(0, Math.trunc(Number(o[k]))) : 0);
-  const chaves = (k: string) => (Array.isArray(o[k]) ? (o[k] as unknown[]).map(String).filter(c => /^\d{44}$/.test(c)).slice(0, 50) : []);
+  const chaves = (k: string) => (Array.isArray(o[k]) ? (o[k] as unknown[]).map(String).filter(c => ehChave(c)).slice(0, 50) : []);
   return {
     em: o.em, enviadas: n('enviadas'), falhas: n('falhas'), erro: typeof o.erro === 'string' ? o.erro.slice(0, 200) : '', conferido: o.conferido === true,
     faltamNoSci: n('faltamNoSci'), soNoSci: n('soNoSci'), chavesFaltam: chaves('chavesFaltam'), chavesSobram: chaves('chavesSobram'),

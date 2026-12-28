@@ -1,5 +1,6 @@
 // Quem fala com o Integra NET (24/11/2026). Sem rede própria: o "buscar" vem de fora (no robô, o fetch do Node), e os
 // tokens também (segredos()). Os tokens vão só para a SCI: o PUT do arquivo na URL pré-assinada (S3) vai SEM eles.
+import { ehCnpj, limparDocumento } from '../../formatos';
 import { ErroDoSci, type BuscarNoSci, type SegredosDoSci } from '../../areaCliente/sciReportCliente';
 import { INTEGRA_NET, chavesDasUrls, marcaDoEnviado, periodoNoIntegra, type TipoNoIntegra, type XmlParaEnviar } from './integraNet';
 
@@ -39,9 +40,9 @@ export function criarClienteIntegraNet(deps: { buscar: BuscarNoSci; segredos: ()
 
   return {
     async enviar(cnpj, lotes) {
-      const doc = String(cnpj ?? '').replace(/\D/g, '');
+      const doc = limparDocumento(cnpj);
       const r: ResultadoDoEnvio = { enviadas: [], falhas: 0, erro: '', semLicenca: false };
-      if (doc.length !== 14 && doc.length !== 11) return { ...r, falhas: lotes.reduce((s, l) => s + l.itens.length, 0), erro: 'a empresa está sem CNPJ' };
+      if (!ehCnpj(doc) && doc.length !== 11) return { ...r, falhas: lotes.reduce((s, l) => s + l.itens.length, 0), erro: 'a empresa está sem CNPJ' };
       const h = await cabecalhos();
       for (let k = 0; k < lotes.length; k++) {
         const lote = lotes[k];

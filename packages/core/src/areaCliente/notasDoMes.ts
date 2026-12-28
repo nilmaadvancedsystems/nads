@@ -4,6 +4,8 @@
 // a chave ou o documento (CPF/CNPJ) de quem comprou. A venda é a NF-e e a NFC-e emitidas, sem as canceladas e sem as
 // notas de entrada; a NFS-e (o serviço) fica à parte.
 import type { NotasSieg, NotaDoSieg } from '../tarefas/sieg';
+import { limparChaveDaNota } from '../tarefas/sieg/espelhoDoServico';
+import { limparDocumento } from '../formatos/documento';
 
 export interface ClienteDoMes { nome: string; valor: number; notas: number }
 export interface CfopDoMes { cfop: string; descricao: string; valor: number }
@@ -90,7 +92,7 @@ export function notasDoMes(n: NotasSieg | null | undefined): NotasDoMes | null {
     const valor = Number(x.valor) || 0;
     const dia = diaDaNota(x, n.competencia);
     if (dia) porDia[dia - 1] += valor;
-    const doc = String(x.destinatario?.doc || '').replace(/\D/g, '');
+    const doc = limparDocumento(x.destinatario?.doc || '');
     const nome = String(x.destinatario?.nome || '').trim();
     // o cliente é o documento (ou o nome, sem documento); a venda sem nome nem CNPJ (a NFC-e do balcão, o CPF na nota)
     // vira "Consumidor final", uma linha só
@@ -138,7 +140,7 @@ export interface NotaDoRelatorio {
   cfop: string;
   valor: number;
   cancelada?: boolean;
-  /** a chave de acesso (44 números; a NFS-e pode não ter) */
+  /** a chave de acesso (44 posições; a NFS-e pode não ter) */
   chave: string;
 }
 
@@ -153,13 +155,13 @@ export function listaDeNotasDoMes(n: NotasSieg | null | undefined): { notas: Not
     if (x.entrada || !(x.tipo === 'NF-e' || x.tipo === 'NFC-e' || x.tipo === 'NFS-e')) continue;
     const dia = diaDaNota(x, n.competencia);
     if (!dia) continue;
-    const doc = String(x.destinatario?.doc || '').replace(/\D/g, '');
+    const doc = limparDocumento(x.destinatario?.doc || '');
     const nome = String(x.destinatario?.nome || '').trim();
     lista.push({
       dia, tipo: x.tipo, numero: String(x.numero || ''), serie: String(x.serie || ''),
       cliente: nome || (doc.length === 14 ? 'Cliente sem nome' : CONSUMIDOR_FINAL),
       cfop: String(x.cfop || x.itens?.[0]?.cfop || ''), valor: centavos(Number(x.valor) || 0),
-      ...(x.cancelada ? { cancelada: true } : {}), chave: String(x.chave || '').replace(/\D/g, ''),
+      ...(x.cancelada ? { cancelada: true } : {}), chave: limparChaveDaNota(x.chave || ''),
     });
   }
   if (!lista.length) return null;

@@ -6,12 +6,11 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DadosDeTesteDaCarteira, SeletorDoMes, type useMes, SeloDaComissao } from './comum';
 import { JanelaDaComissao } from './JanelaDaComissao';
+import { semCnpjNoNome } from './nomeDoCliente';
 import { useMinhasComissoes } from './useCarteiraDaPessoa';
 
 /** a data completa DD/MM/AAAA (Vitor, 17/12/2026: "deixa essa data mais aparente") */
 const ddmmaaaa = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
-/** o nome do cliente sem o começo do CNPJ que o MEI leva no nome ("70.162.470 FELIPE…" → "FELIPE…") */
-const nomeDoCliente = (n: string) => n.replace(/^[\d./-]{6,}\s+/, '').trim() || n;
 
 /**
  * O Seu Financeiro no jeito de app de banco (Vitor, 19/11/2026: "fazer algo mais diferente, parecendo um app de banco", com o exemplo do
@@ -54,7 +53,7 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
   type Item = { chave: string; data: string; icone: NomeIcone; tom: string; titulo: string; sub: string; valor: string; riscado?: boolean; status: ReactNode; abrir?: () => void; mais?: ReactNode };
   const itens: Item[] = [
     ...lista.map(c => ({
-      chave: 'c' + c.id, data: c.data, icone: 'dinheiro' as NomeIcone, tom: 'comissao', titulo: nomeDoCliente(c.cliente),
+      chave: 'c' + c.id, data: c.data, icone: 'dinheiro' as NomeIcone, tom: 'comissao', titulo: semCnpjNoNome(c.cliente),
       sub: 'Comissão · ' + c.descricao + (c.porte ? ' · ' + c.porte : '') , valor: c.oculta ? '—' : valor(c.valor), riscado: c.situacao === 'recusada',
       status: <SeloDaComissao s={c.situacao} semAprovacao />, abrir: () => setAberta(c),
       mais: (

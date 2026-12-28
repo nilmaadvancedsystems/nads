@@ -3,7 +3,7 @@
 // Entregas mês a mês (o Protocolo e o Extrato de cada mês; a entrega feita abre o detalhe, a da rota abre a parada), o
 // Cadastro, a Receita, os Contatos, os Documentos e as Ações. `consulta` (como o Painel abre): só ler — sem WhatsApp,
 // Ligar, link, lembrete novo e sem a aba Ações.
-import { entregas, tarefas as t } from '@nads/core';
+import { entregas, tarefas as t, formatos } from '@nads/core';
 import { baixarArquivo, baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { abrirWhatsapp } from '../../../../comum/abrirWhatsapp';
@@ -153,7 +153,7 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     // ---- o Cadastro ----
     cadastro: entregas.dadosComValor([
       ['Código', cliente.codigoOrigem], ['Nome', cliente.nome], ['Nome fantasia', cliente.nomeFantasia],
-      [cliente.documento.replace(/\D/g, '').length === 11 ? 'CPF' : 'CNPJ', entregas.documentoFormatado(cliente.documento)],
+      [formatos.limparDocumento(cliente.documento).length === 11 ? 'CPF' : 'CNPJ', entregas.documentoFormatado(cliente.documento)],
       ['Inscrição estadual', cliente.inscricaoEstadual], ['Enquadramento', cliente.enquadramento], ['Endereço', cliente.endereco], ['Bairro', cliente.bairro],
       ['Cidade', cliente.cidade], ['CEP', cliente.cep], ['Telefone', cliente.telefone], ['E-mail', entregas.emailsDoCliente(cliente).join(', ')], ['Cliente desde', entregas.dataBr(cliente.criadoEm)],
     ]),

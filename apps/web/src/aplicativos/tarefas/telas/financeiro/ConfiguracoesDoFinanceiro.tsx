@@ -69,7 +69,7 @@ export function ConfiguracoesDoFinanceiro() {
 
       <ConfigSecao titulo="O prestador">
         <ConfigLinha titulo="CNPJ" aviso={vm.avisos.cnpj}>
-          {campo('cnpj', vm.cnpjFormatado, 'CNPJ do prestador', vm.definirCnpj, { modo: 'numeric', placeholder: '00.000.000/0000-00' })}
+          {campo('cnpj', vm.cnpjFormatado, 'CNPJ do prestador', vm.definirCnpj, { placeholder: '00.000.000/0000-00' })}
         </ConfigLinha>
         <ConfigLinha titulo="Inscrição municipal" descricao="Como está no cadastro da prefeitura, com os zeros." aviso={vm.avisos.im}>
           {campo('im', c.prestador.im, 'Inscrição municipal', vm.definirIm)}

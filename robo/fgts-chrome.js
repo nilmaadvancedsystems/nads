@@ -148,7 +148,7 @@ async function rodarNoChrome(itens, roteiros, aoPasso, aoResultado, log, ehEscri
       if (it.fim) continue;
       const doc = it.portal || it.cnpj;
       const [ano, mes] = it.competencia.split('-');
-      const cnpjMascara = doc.length === 11 ? doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+      const cnpjMascara = doc.length === 11 ? doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : doc.replace(/^([A-Z\d]{2})([A-Z\d]{3})([A-Z\d]{3})([A-Z\d]{4})(\d{2})$/, '$1.$2.$3/$4-$5');
       let res = null;
       for (let tentativa = 0; tentativa < 2 && !res; tentativa++) {
         if (it.fim) break;

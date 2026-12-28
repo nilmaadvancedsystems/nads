@@ -1,6 +1,7 @@
 // O lote de boletos de honorários (10/11/2026): os PDFs prontos sobem na tela, o nads lê cada um (financeiro.lerBoleto), acha o
 // cliente pelo CNPJ/CPF que está no PDF e diz, linha a linha, o que libera ou trava o disparo. O valor e o vencimento são os
 // impressos no boleto (10/11/2026: "puxe a data do vencimento do pdf como base, não ligando pro cadastro"). Puro: sem tela.
+import { cnpjsComLetrasNoTexto, limparDocumento } from '../formatos';
 import { competenciaBr, type ContratoDeHonorario, type RecebimentoDeHonorario } from './honorarios';
 
 export type StatusDoEnvio = 'fila' | 'enviando' | 'enviado' | 'erro';
@@ -86,7 +87,7 @@ function temDocumento(texto: string, doc: string): boolean {
 }
 
 /**
- * Os CNPJs e CPFs escritos no boleto (10/11/2026: "puxa pelo cnpj"), só os números, sem repetir: os que vêm depois de
+ * Os CNPJs e CPFs escritos no boleto (10/11/2026: "puxa pelo cnpj"), sem pontuação, sem repetir: os que vêm depois de
  * "CNPJ" ou "CPF" (o "CNPJ/CPF:" do sacado), com ou sem a pontuação. O número inteiro, nunca um pedaço da linha digitável.
  */
 /** a raiz do CNPJ da Nilma Contabilidade: o documento do beneficiário não é o do cliente */
@@ -94,9 +95,15 @@ export const CNPJ_RAIZ_DO_ESCRITORIO = '27872981';
 
 export function documentosDoBoleto(texto: string): string[] {
   const achados = new Set<string>();
+  // os CNPJs com letras saem primeiro, e o trecho deles não entra na leitura numérica (um pedaço viraria um CPF)
+  let numerico = texto || '';
+  for (const a of cnpjsComLetrasNoTexto(numerico)) {
+    achados.add(a.cnpj);
+    numerico = numerico.slice(0, a.inicio) + 'X'.repeat(a.fim - a.inicio) + numerico.slice(a.fim);
+  }
   // a palavra, até 12 caracteres que não são número ("/CPF: ", " Nº "), e o número com a pontuação
   const re = /(?:CNPJ|CPF)[^0-9]{0,12}([0-9][0-9./\s-]{9,22}[0-9])/gi;
-  for (const m of (texto || '').matchAll(re)) {
+  for (const m of numerico.matchAll(re)) {
     const d = soDigitos(m[1]);
     // o número seguido de outro (o CEP depois do CPF): fica o CNPJ ou o CPF da frente
     const cnpjNaFrente = /^\d{2}\.?\d{3}\.?\d{3}\s*\/\s*\d{4}/.test(m[1]);
@@ -145,7 +152,7 @@ export interface ClienteParaOBoleto { codigo: number; nome: string; documento: s
 export function acharClienteDoBoleto(texto: string, arquivo: string, clientes: readonly ClienteParaOBoleto[]): { codigo: number; achadoPor: 'documento' | 'nome' } | null {
   const unico = (xs: readonly ClienteParaOBoleto[]) => { const cs = [...new Set(xs.map(c => c.codigo))]; return cs.length === 1 ? cs[0] : cs.length > 1 ? -1 : 0; };
   const docs = documentosDoBoleto(texto).filter(d => !d.startsWith(CNPJ_RAIZ_DO_ESCRITORIO));
-  const porDocumento = unico(clientes.filter(c => { const d = soDigitos(c.documento); return d.length >= 11 && docs.includes(d); }));
+  const porDocumento = unico(clientes.filter(c => { const d = limparDocumento(c.documento); return d.length >= 11 && docs.includes(d); }));
   if (porDocumento > 0) return { codigo: porDocumento, achadoPor: 'documento' };
   if (porDocumento < 0) return null;
   const sacados = sacadosDoBoleto(texto).map(norm);
@@ -162,8 +169,14 @@ export function acharClienteDoBoleto(texto: string, arquivo: string, clientes: r
 export function acharContratoDoBoleto(texto: string, arquivo: string, contratos: readonly ContratoDeHonorario[]): { contratoId: string; achadoPor: 'documento' | 'nome' } | null {
   const ativos = contratos.filter(c => c.ativo);
   // tira a pontuação só entre dígitos: 11.222.333/0001-81 vira 11222333000181, e o espaço continua separando os números
-  const semPontuacao = (texto || '').replace(/(\d)[./-](?=\d)/g, '$1');
-  const porDocumento = ativos.filter(c => { const d = soDigitos(c.cnpj); return d.length >= 11 && temDocumento(semPontuacao, d); });
+  let semPontuacao = texto || '';
+  const comLetras = cnpjsComLetrasNoTexto(semPontuacao);
+  for (const a of comLetras) semPontuacao = semPontuacao.slice(0, a.inicio) + 'X'.repeat(a.fim - a.inicio) + semPontuacao.slice(a.fim);
+  semPontuacao = semPontuacao.replace(/(\d)[./-](?=\d)/g, '$1');
+  const porDocumento = ativos.filter(c => {
+    const d = limparDocumento(c.cnpj);
+    return d.length >= 11 && (/[A-Z]/.test(d) ? comLetras.some(a => a.cnpj === d) : temDocumento(semPontuacao, d));
+  });
   if (porDocumento.length === 1) return { contratoId: porDocumento[0].id, achadoPor: 'documento' };
   if (porDocumento.length > 1) return null;
   const onde = ` ${norm(texto || '')} ${norm(arquivo || '')} `;
@@ -177,7 +190,7 @@ export function acharContratoDoBoleto(texto: string, arquivo: string, contratos:
   const porNome = ativos.filter(c => {
     const n = norm(c.nome);
     if (n.length < 5 || !onde.includes(` ${n} `)) return false;
-    if (temOutroDocumento && soDigitos(c.cnpj).length >= 11) return false;
+    if (temOutroDocumento && limparDocumento(c.cnpj).length >= 11) return false;
     if (sacados.length) return sacados.some(s => semSufixo(s) === semSufixo(n));
     return codigo == null || !/^\d+$/.test(c.codigo) || Number(c.codigo) === codigo;
   });
