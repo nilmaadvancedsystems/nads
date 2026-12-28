@@ -38,6 +38,7 @@ import { Inicio } from './Inicio';
 import { useJanelaDeEnvio, useJanelaDeEnvioDoTipo, useJanelaDaPendencia } from './JanelaDeEnvio';
 import { useAreaCliente } from './useAreaCliente';
 import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
+import { formatos } from '@nads/core';
 import '../cliente.css';
 
 // a Área inteira com os ícones dela (15/11/2026: "podia melhorar os icones"), até o que abre por cima (janelas, menus)
@@ -52,7 +53,7 @@ function Area() {
   const { area } = vm;
   // a tela recriada a cada navegação: o que a busca geral pede (a busca preenchida, a solicitação) vale de novo
   const { key: chaveDaTela } = useLocation();
-  const daCasca = { token: vm.token, area, hoje: vm.hoje, irPara: vm.irPara, copiar: vm.copiar, exemplos: vm.exemplos, marcarLida: vm.marcarLida, marcarGuiaPaga: vm.marcarGuiaPaga };
+  const daCasca = { token: vm.token, area, hoje: vm.hoje, irPara: vm.irPara, copiar: vm.copiar, exemplos: vm.exemplos, marcarLida: vm.marcarLida, marcarGuiaPaga: vm.marcarGuiaPaga, todasAsGuias: vm.todasAsGuias };
   // o link que pede senha e ninguém entrou: a tela de entrar no lugar da área (18/11/2026: "a area de cliente vai ter senha de acesso")
   const valido = area.carregado && area.valido && !area.pedeLogin;
   const c = vm.contato;
@@ -220,7 +221,7 @@ function Area() {
                                 <span className="cli-troca-marca">{p.logo ? <LogoDaEmpresa src={p.logo} alt="" /> : p.iniciais}</span>
                                 <span className="cli-troca-txt">
                                   <b className="cli-troca-um" title={p.nome}>{p.nome}</b>
-                                  {p.documento && <small>{(p.documento.replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + p.documento}</small>}
+                                  {p.documento && <small>{(formatos.limparDocumento(p.documento).length === 11 ? 'CPF ' : 'CNPJ ') + p.documento}</small>}
                                 </span>
                                 {p.quando && <span className="cli-troca-quando">{p.quando}</span>}
                               </button>

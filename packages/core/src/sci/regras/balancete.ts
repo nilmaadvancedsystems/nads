@@ -8,6 +8,7 @@
 // Curta + Longa"; sem ela não vem a classificação. Os saldos vêm SEM D/C, com o sinal natural do grupo: positivo = do
 // lado da natureza, "(4.692,44)" entre parênteses = ao contrário. Sem linha de totais. O leitor aceita também D/C no fim.
 import { lerPlanilhaDoPlano } from '../../empresas/cadastro/plano';
+import { cnpjsComLetrasNoTexto } from '../../formatos';
 import type { LancamentoSci } from '../tipos';
 import { classificacaoNormal } from './dePara';
 import { semAcento, type ContaDoPlanoSci, type PlanoSci } from './plano';
@@ -101,7 +102,11 @@ export function lerBalanceteDoSci(bytes: Uint8Array, nome = 'balancete.csv'): Le
   }
   const col = colunasDoTitulo(linhas[iTitulo])!;
   const cabeca = linhas.slice(0, iTitulo).flat().map(s => String(s).trim()).filter(Boolean);
-  const cnpj = cabeca.join(' ').match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/)?.[0] || '';
+  // o primeiro CNPJ do cabeçalho, de número ou com letras, como está escrito
+  const noCabecalho = cabeca.join(' ');
+  const comLetras = cnpjsComLetrasNoTexto(noCabecalho)[0];
+  const soNumeros = noCabecalho.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/);
+  const cnpj = comLetras && !(soNumeros && soNumeros.index! < comLetras.inicio) ? noCabecalho.slice(comLetras.inicio, comLetras.fim) : soNumeros?.[0] || '';
   const empresa = (cabeca.find(s => /[a-z]/i.test(s) && !/\d{2}\/\d{2}\/\d{4}/.test(s) && !s.includes(cnpj || '§')) || '')
     .replace(/^empresa:\s*/i, '').replace(/^\d+\s*-\s*/, '').trim();
   const datas = cabeca.join(' ').match(/(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2})\/(\d{2})\/(\d{4})/);

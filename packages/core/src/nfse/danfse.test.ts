@@ -49,3 +49,11 @@ describe('os dados da DANFSe (15/10/2026: "faz o danf poder ser baixado")', () =
     expect(() => dadosDaDanfse('<html></html>')).toThrow(/infNFSe/);
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('a chave de 50 com letras no CNPJ fica inteira', () => {
+    const chave = '316800221' + '2ABC34501DE35' + '0'.repeat(28);
+    const xml = XML_DA_NOTA_AUTORIZADA.replace(/Id="NFS\d+"/, 'Id="NFS' + chave + '"');
+    expect(dadosDaDanfse(xml).chave).toBe(chave);
+  });
+});

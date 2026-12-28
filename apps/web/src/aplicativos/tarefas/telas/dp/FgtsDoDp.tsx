@@ -8,10 +8,9 @@ import { useEffect, useState } from 'react';
 import { JanelaLateral } from '../janela/JanelaLateral';
 import { MenuDeFiltro } from './MenuDeFiltro';
 import { useFgtsDoDp, type FiltroFgts, type SituacaoFgts } from './useFgtsDoDp';
+import { formatos } from '@nads/core';
 
-const cnpjFormatado = (d: string) => (d.length === 11
-  ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-  : d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'));
+const cnpjFormatado = (d: string) => (formatos.ehCnpj(d) || d.length === 11 ? formatos.documentoComPontuacao(d) : d);
 const data = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 const hora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 

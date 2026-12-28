@@ -76,7 +76,7 @@ export function pastaDoDocumento(d: Pick<DocumentoDoCliente, 'nome' | 'pasta' | 
 export function nomeParaLer(nome: string): string {
   const base = nome.replace(/\.(pdf|xlsx?|csv|xml|zip|rar|docx?|jpe?g|png|txt|ofx)$/i, '').trim();
   if (/^PGDASD-EXTRATO-\d+$/i.test(base)) return 'Extrato do Simples Nacional';
-  const dec = /^PGDASD-DECLARACAO-\d{8}(\d{4})(\d{2})\d{3}$/i.exec(base);
+  const dec = /^PGDASD-DECLARACAO-[A-Z\d]{8}(\d{4})(\d{2})\d{3}$/i.exec(base);
   if (dec) return 'Declaração do Simples Nacional ' + dec[2] + '/' + dec[1];
   const limpo = base.replace(/ - [^-]*\b(LTDA|EIRELI|EPP|ME|S\/?A)\.?$/i, '').replace(/^PGDAS-?D\b/i, 'Extrato do Simples Nacional')
     .replace(/(?<![\d-])(0[1-9]|1[0-2])[-.](20\d{2})(?!\d)/g, '$1/$2').trim();

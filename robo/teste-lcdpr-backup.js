@@ -99,4 +99,7 @@ assert.deepStrictEqual(o.empresas, [62, 226]);
 assert.strictEqual(o.seco, true);
 assert.throws(() => opcoes(['--empresas', 'x'], __dirname), /empresas inválida/);
 
+// CPF escrito no texto continua mascarado e o CNPJ com letras fica
+assert.strictEqual(semCpf('12ABC34501DE35'), '12ABC34501DE35');
+
 console.log('teste-lcdpr-backup: ok');

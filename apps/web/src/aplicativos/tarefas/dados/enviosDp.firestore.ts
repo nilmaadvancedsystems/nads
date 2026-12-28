@@ -22,7 +22,9 @@ const textos = (v: unknown) => (Array.isArray(v) ? v.map(texto) : []);
 function envioDoBanco(id: string, d: Record<string, unknown>): EnvioDoDp {
   return {
     id, codigo: texto(d.codigo), empresa: texto(d.empresa), competencia: texto(d.competencia), status: texto(d.status), erro: texto(d.erro),
-    para: textos(d.para), enviados: textos(d.enviados), arquivos: textos(d.arquivos), criadoEm: texto(d.criadoEm), criadoPor: texto(d.criadoPor), enviadoEm: texto(d.enviadoEm),
+    para: textos(d.para), enviados: textos(d.enviados), arquivos: textos(d.arquivosDoLote ?? d.arquivos),
+    // o registro do lote (28/12/2026): para não contar como enviado o que não foi nele
+    origem: texto(d.origem), salvosNoDrive: typeof d.salvosNoDrive === 'number' ? d.salvosNoDrive : undefined, criadoEm: texto(d.criadoEm), criadoPor: texto(d.criadoPor), enviadoEm: texto(d.enviadoEm),
   };
 }
 

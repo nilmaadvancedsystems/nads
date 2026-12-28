@@ -3,7 +3,7 @@
 // Cada nota: o que foi vendido (as linhas de venda com o número dela) menos o que foi recebido (os recebimentos que
 // citam o número). O mesmo recebimento lançado em duas contas no mesmo dia (Caixa e Banco) conta uma vez só e aparece
 // como duplicidade. As devoluções abatem o saldo, mas não dizem de qual nota são. Vale o que foi lançado até o fim do mês.
-import { reais } from '../../formatos';
+import { cnpjsComLetrasNoTexto, reais } from '../../formatos';
 import { naOrdemDasDatas, type LancamentoDoRazao, type RazaoDaConta } from '../../tarefas/regras/razao';
 import { mesmoNomeDeCliente } from '../creditor/regras/clientes';
 
@@ -45,6 +45,9 @@ export interface RazaoConferido {
 const centavos = (n: number) => Math.round(n * 100) / 100 || 0;
 const zero = (n: number) => Math.abs(n) < 0.005;
 
+/** O CNPJ com letras vira 14 zeros: aqui ele é só o separador entre a nota e o nome, e as expressões abaixo leem número. */
+const cnpjComoNumero = (h: string) => cnpjsComLetrasNoTexto(h).reverse().reduce((t, c) => t.slice(0, c.inicio) + '0'.repeat(14) + t.slice(c.fim), h);
+
 /**
  * O número da nota no histórico do Alterdata: "… - 9078-05455270000100-NOME" (venda e devolução). A nota de serviço vem
  * com os zeros na frente ("Nota Fiscal nº - 000000000000123-11222333000144-…"): fica "123" (Vitor, 15/10/2026: o razão do
@@ -53,7 +56,7 @@ const zero = (n: number) => Math.abs(n) < 0.005;
 function nfDoHistorico(h: string): string | null {
   // o CNPJ depois da nota vem só com os números ("…-11222333000144") ou com a barra e o traço ("…-11222333/0001-44");
   // o CPF, só com os números ou pontuado ("…-123.456.789-09")
-  const n = /-\s*(\d{1,15})-(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)/.exec(h)?.[1];
+  const n = /-\s*(\d{1,15})-(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)/.exec(cnpjComoNumero(h))?.[1];
   return n ? n.replace(/^0+(?=\d)/, '') : null;
 }
 
@@ -98,6 +101,16 @@ function notasCitadas(h: string): string[] {
 
 type Tipo = 'venda' | 'recebimento' | 'devolucao' | 'outro';
 
+/**
+ * O débito que desfaz um recebimento (cheque devolvido, estorno) e a nota que ele cita ('' = nenhuma ou não é desses). Juros,
+ * ajuste e despesa do banco não desfazem (28/12/2026).
+ */
+function notaDoDesfeito(h: string, lado: LadoDaConta): string {
+  if (!/estorn|cheques?\s+(?:\S+\s+){0,2}?(?:devolvid|sem\s+(?:fundo|provis))/i.test(h) || /juros|multa|desconto|tarifa|taxa|despesa|ajuste/i.test(h)) return '';
+  const citada = /\b(?:nf(?:-?e)?|nota(?:\s+fiscal)?)\b\s*(?:n[º°o]?\.?\s*)?[:.]?\s*(\d{1,15})\b/i.exec(h)?.[1].replace(/^0+(?=\d)/, '');
+  return citada ?? (lado === 'clientes' ? nfDoRecebimento(h) : nfDoPagamento(h)) ?? '';
+}
+
 function tipoDe(l: LancamentoDoRazao, lado: LadoDaConta): Tipo {
   if (/devolu/i.test(l.historico)) return 'devolucao';
   // no fornecedor: todo débito é pagamento; o crédito com o número da nota é a compra
@@ -121,7 +134,7 @@ export function participanteDoHistorico(h: string): string | null {
     const n = (s || '').replace(/\s+/g, ' ').trim();
     return /[a-z]{3}/i.test(n) && !/^dup\b/i.test(n) ? n : null;
   };
-  const doc = /(?:^|[\s-])\d{1,15}-(?:\d{11,14}|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-\d{2})-\s*(.+)$/.exec(h)?.[1];
+  const doc = /(?:^|[\s-])\d{1,15}-(?:\d{11,14}|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-\d{2})-\s*(.+)$/.exec(cnpjComoNumero(h))?.[1];
   if (limpo(doc)) return limpo(doc);
   const rec = /receb\w*\s+de\s+clientes?\s+[\w/.]+\s*-\s*(.+)$/i.exec(h)?.[1];
   if (limpo(rec)) return limpo(rec);
@@ -187,6 +200,7 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
   let restante = Math.max(0, anterior);
   const pagaAnterior: RazaoConferido['pagaAnterior'] = [];
   let saldo = anterior;
+  const desfeitos: { nf: string; valor: number }[] = [];
   const nota = (nf: string, data: string) => {
     let n = notas.get(nf);
     if (!n) { n = { nf, data, vendido: 0, recebido: 0, aberto: 0 }; notas.set(nf, n); }
@@ -242,6 +256,15 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
     const nf = nfDoHistorico(l.historico);
     if (tipo === 'venda' && nf) nota(nf, l.data).vendido = centavos(nota(nf, l.data).vendido - valor);
     else if (tipo === 'devolucao') devolucoes.push({ nf: nf || '', data: l.data, valor: centavos(valor), notas: notasCitadas(l.historico) });
+    else if (tipo === 'outro' && valor < 0) desfeitos.push({ nf: notaDoDesfeito(l.historico, lado), valor: -valor });
+  }
+  // depois de todos os recebimentos (no mesmo dia, o débito pode vir antes na grade): a nota volta a ficar em aberto
+  for (const d of desfeitos) {
+    const n = notas.get(d.nf);
+    if (!n || n.recebido <= 0) continue;
+    n.recebido = centavos(n.recebido - Math.min(d.valor, n.recebido));
+    const i = n.pagos?.findIndex(p => p.valor === centavos(d.valor)) ?? -1;
+    if (i >= 0) n.pagos!.splice(i, 1);
   }
   const todas = [...notas.values()].map(n => ({ ...n, aberto: centavos(n.vendido - n.recebido) }));
   // a coluna Saldo como veio, se o corte do mês é o começo da grade (mesmo fora de ordem, a soma até ali é a do fim do mês);
@@ -282,7 +305,7 @@ export interface ItemDoRazao {
   /** a nota fiscal da linha ('' = sem nota: o pagamento solto) — Vitor, 07/10/2026: "Data, nota fiscal, descrição, valor" */
   nf: string;
   descricao: string; valor: number; status: StatusDoItem;
-  /** só para o escritório (a duplicidade de recebimento): não vai para o cliente */
+  /** só para o escritório (a duplicidade de recebimento e o saldo anterior credor): não vai para o cliente */
   interno?: boolean;
   /** a conta do lançamento solto (o banco ou o caixa por onde o pagamento passou) — Vitor, 07/10/2026 */
   conta?: string;
@@ -314,6 +337,8 @@ function itensDoRazao(r: RazaoConferido, lado: LadoDaConta): ItemDoRazao[] {
     // o recebimento que zerou o saldo anterior: conciliado, nem aparece (Vitor, 15/10/2026)
     // o saldo anterior que nenhum recebimento pagou: em aberto, de antes do razão
     ...(saldoAnteriorEmAberto(r) > 0.005 ? [item('', '', 'Saldo anterior (antes do primeiro lançamento do razão)', saldoAnteriorEmAberto(r), 'aberto')] : []),
+    // o saldo anterior credor abate, para a relação somar o saldo; só do escritório: não é pergunta para o cliente (28/12/2026)
+    ...(r.anterior < -0.005 ? [item('', '', (lado === 'clientes' ? 'Saldo anterior credor' : 'Saldo anterior devedor (pago adiantado)') + ' (antes do primeiro lançamento do razão)', r.anterior, 'pagamento', true)] : []),
     ...r.devolucoes.map(d => item(d.data, d.nf, 'Devolução' + (d.notas.length ? ' (cita NF ' + d.notas.join(', ') + ')' : ''), centavos(-d.valor), 'devolucao')),
     ...r.duplicados.map(d => item(d.data, d.nf, recebimento + ' em duplicidade: ' + d.contas.join(' e '), centavos(d.valor), 'pagamento', true)),
   ].sort((a, b) => a.data.localeCompare(b.data));

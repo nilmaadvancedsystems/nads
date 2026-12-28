@@ -44,6 +44,7 @@ const tick = () => new Promise(r => setImmediate(r));
   igual('já avisado: nada', avisoDoPedidoFgts(Object.assign({}, base, { avisadoErroEm: 'x' })), null);
   igual('sem débito é resposta normal: nada', avisoDoPedidoFgts(Object.assign({}, base, { erro: 'sem débito em aberto na competência' })), null);
   igual('sem empresa usa o CNPJ', /^12\.345/.test(avisoDoPedidoFgts({ status: 'erro', cnpj: '12345678000195', erro: 'x' }).corpo), true);
+  igual('CNPJ com letras sai pontuado', /^12\.ABC\.345\/01DE-35/.test(avisoDoPedidoFgts({ status: 'erro', cnpj: '12ABC34501DE35', erro: 'x' }).corpo), true);
 
   const chamadas = [];
   const envio = (chegaAoUsuario) => ({

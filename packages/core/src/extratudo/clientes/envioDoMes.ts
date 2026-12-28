@@ -4,19 +4,32 @@
 // Cada lado guarda no mês o que já foi mandado (DocClientes.enviado, a assinatura): mudou depois, manda de novo, e só o
 // lado que mudou vai no ticket novo (o que já foi não se repete).
 import { OPCOES_PADRAO, type ItemDoTicket } from '../../mandei';
-import { assinaturaDoEnvio, conferidosQuePassam, razaoComPendencia, type DocClientes, type MarcaDoCliente } from './index';
+import { assinaturaDoEnvio, clientesDoDinamico, conferidosQuePassam, razaoComPendencia, type BalanceteDinamico, type DocClientes, type MarcaDoCliente } from './index';
 import { chaveDoItem, itensEscolhidos, linhasParaOTicket, rotuloDoItem, type LadoDaConta } from './razao';
 import { reais } from '../../formatos';
 
 /** Um lado do mês: as marcas deste mês e as do anterior (os conferidos que passam). */
-export interface LadoDoMes { lado: LadoDaConta; doc: DocClientes; anterior: DocClientes | null }
+export interface LadoDoMes {
+  lado: LadoDaConta; doc: DocClientes; anterior: DocClientes | null;
+  /** as contas zeradas no dinâmico do mês (zeradasNoDinamico): o conferido do mês anterior delas não vai (28/12/2026) */
+  zeradas?: readonly string[];
+}
+
+/** As contas que o dinâmico mostra com saldo 0 no mês; sem o dinâmico, ou sem o mês nele, nenhuma. */
+export function zeradasNoDinamico(d: BalanceteDinamico | null | undefined, mes: string, lado: LadoDaConta): string[] {
+  if (!d?.meses.includes(mes)) return [];
+  return clientesDoDinamico(d, mes, lado).filter(c => Math.abs(c.saldo) < 0.005).map(c => c.codigo);
+}
 
 /** Uma conta que vai ser questionada: conferida pelo razão, com pendência e com linha marcada no "+". */
 export interface QuestaoDoMes { lado: LadoDaConta; codigo: string; marca: MarcaDoCliente }
 
 /** O que vai ser questionado de um lado: as contas conferidas (as deste mês e as que passaram do anterior) com linha no "+". */
 export function questoesDoLado(l: LadoDoMes): QuestaoDoMes[] {
-  const contas = { ...conferidosQuePassam(l.anterior, l.doc), ...l.doc.contas };
+  const passam = conferidosQuePassam(l.anterior, l.doc);
+  // quem zerou no mês não é cobrado de novo (28/12/2026)
+  for (const codigo of l.zeradas || []) delete passam[codigo];
+  const contas = { ...passam, ...l.doc.contas };
   return Object.entries(contas)
     .filter(([, m]) => !!m.razao && razaoComPendencia(m.razao, m.baixas) && itensEscolhidos(m.razao, m.perguntar).length > 0)
     .map(([codigo, marca]) => ({ lado: l.lado, codigo, marca }));
@@ -37,8 +50,10 @@ export function envioDoMes(lados: readonly LadoDoMes[]): EnvioDoMes {
   for (const l of lados) {
     const q = questoesDoLado(l);
     questoes.push(...q);
-    assinaturas[l.lado] = assinaturaDoEnvio(q.map(x => ({ codigo: x.codigo, perguntar: itensEscolhidos(x.marca.razao, x.marca.perguntar).map(chaveDoItem) })));
-    if (assinaturas[l.lado] && l.doc.enviado !== assinaturas[l.lado]) faltam.push(l.lado);
+    const assinar = (qs: readonly QuestaoDoMes[]) => assinaturaDoEnvio(qs.map(x => ({ codigo: x.codigo, perguntar: itensEscolhidos(x.marca.razao, x.marca.perguntar).map(chaveDoItem) })));
+    assinaturas[l.lado] = assinar(q);
+    // já mandado com a conta que depois zerou: ela sair não é motivo para mandar as outras de novo (28/12/2026)
+    if (assinaturas[l.lado] && l.doc.enviado !== assinaturas[l.lado] && l.doc.enviado !== assinar(questoesDoLado({ ...l, zeradas: [] }))) faltam.push(l.lado);
   }
   return { questoes, assinaturas, faltam };
 }

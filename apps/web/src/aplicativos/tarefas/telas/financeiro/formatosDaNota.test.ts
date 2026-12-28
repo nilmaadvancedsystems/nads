@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { valorDigitado } from './formatosDaNota';
+import { documentoFormatado, valorDigitado } from './formatosDaNota';
 
 describe('o valor digitado no Financeiro', () => {
   it('com vírgula: a vírgula é o decimal e os pontos são do milhar', () => {
@@ -13,5 +13,15 @@ describe('o valor digitado no Financeiro', () => {
   });
   it('mais de um ponto, sem número, ou só o inteiro', () => {
     expect(['1.234.567', 'R$ 420', '', 'abc'].map(valorDigitado)).toEqual([1234567, 420, 0, 0]);
+  });
+});
+
+describe('documentoFormatado', () => {
+  it('CNPJ com letras inteiro; o de números e o CPF como antes', () => {
+    expect(documentoFormatado('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+    expect(documentoFormatado('12345678000190')).toBe('12.345.678/0001-90');
+    expect(documentoFormatado('12345678901')).toBe('123.456.789-01');
+    expect(documentoFormatado('123')).toBe('123');
+    expect(documentoFormatado('12.ABC.345/0123-00')).toBe('12.ABC.345/0123-00');
   });
 });

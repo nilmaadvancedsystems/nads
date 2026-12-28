@@ -15,6 +15,8 @@
 //   config/rotaPadrao  { zonas: {clienteId: zona}, ordem: {clienteId: n} } (a ordem fixa do escritório)
 // O resto (a rota, as guias do PDF, o painel, o cliente e o link dele) fica nos arquivos vizinhos.
 
+import { documentoComPontuacao, ehCnpj, limparDocumento } from '../formatos';
+
 export type StatusDaEntrega = 'pendente' | 'link' | 'confirmada' | 'falha';
 export type Zona = 'superior' | 'central' | 'inferior';
 
@@ -113,6 +115,9 @@ export interface Entrega {
   observacao: string;
   /** o comprovante foi mandado por e-mail ao cliente (comprovanteEmail.para) */
   comprovantePorEmail: boolean;
+  /** a tarefa do office boy que criou a parada (28/12/2026: "tentar de novo" leva junto) */
+  tarefaId?: string;
+  tarefaNumero?: number;
 }
 
 export interface ContatoDoCliente { nome: string; papel: string; telefone: string }
@@ -233,6 +238,7 @@ export function entregaDoDocumento(id: string, d: Record<string, unknown>): Entr
     motivoTentativaAnterior: texto(d.motivoTentativaAnterior),
     observacao: texto(d.observacao),
     comprovantePorEmail: !!objeto(d.comprovanteEmail).para,
+    ...(d.tarefaId ? { tarefaId: texto(d.tarefaId), ...(typeof d.tarefaNumero === 'number' ? { tarefaNumero: d.tarefaNumero } : {}) } : {}),
   };
 }
 
@@ -323,10 +329,8 @@ export function dinheiro(n: number | null | undefined): string {
 }
 /** '11.222.333/0001-81' ou '123.456.789-01' (fmtDocumento_). */
 export function documentoFormatado(d: string): string {
-  const n = String(d || '').replace(/\D/g, '');
-  if (n.length === 14) return n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (n.length === 11) return n.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return String(d || '');
+  const n = limparDocumento(d);
+  return ehCnpj(n) || n.length === 11 ? documentoComPontuacao(n) : String(d || '');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -341,9 +345,11 @@ export const semAcento = (s: string) => String(s || '').normalize('NFD').replace
 export function clienteCombina(c: Pick<ClienteDaRota, 'nome' | 'codigoOrigem' | 'documento'>, busca: string): boolean {
   const q = semAcento(busca.trim());
   if (!q) return true;
-  const digitos = q.replace(/\D/g, '');
+  const doc = limparDocumento(c.documento);
+  // no CNPJ com letras, o pedaço procurado também leva as letras (e pelo menos um número, para um nome não virar documento)
+  const pedaco = /[A-Z]/.test(doc) ? q.replace(/[\s./-]/g, '').toUpperCase() : q.replace(/\D/g, '');
   return semAcento(c.nome).includes(q) || semAcento(c.codigoOrigem).includes(q)
-    || (digitos.length >= 3 && c.documento.replace(/\D/g, '').includes(digitos));
+    || (pedaco.length >= 3 && /\d/.test(pedaco) && doc.includes(pedaco));
 }
 
 /**

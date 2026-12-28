@@ -22,8 +22,10 @@ export function dataHoraBr(iso: string): string {
 
 /** 11 dígitos: 000.000.000-00; 14: 00.000.000/0000-00; outro tamanho: como veio */
 export function documentoFormatado(doc: string): string {
-  const d = nfse.soDigitos(doc);
-  if (d.length === 14) return empresas.cadastro.cnpjFormatado(d);
+  const d = formatos.limparDocumento(doc);
+  // o CNPJ com letras que não confere fica como a pessoa digitou (os números que sobram podem ter o tamanho de um CPF)
+  if (formatos.documentoDigitado(doc) !== d) return doc;
+  if (formatos.ehCnpj(d)) return empresas.cadastro.cnpjFormatado(d);
   if (d.length === 11) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9);
   return doc;
 }

@@ -9,6 +9,7 @@ import { competenciasDoDp, guardarCompetenciaDoDp } from '../../casca/navegacao'
 import { useFgts, useGmailDoEntregas } from '../../dados/repo';
 import type { ModoFgts, PedidoFgts } from '../../dados/fgts';
 import { useClientesDoDp } from './useClientesDoDp';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 export type SituacaoFgts = 'sem-cnpj' | 'nada' | 'fila' | 'trabalhando' | 'verificacao' | 'emitida' | 'ensaio-ok' | 'erro' | 'captcha' | 'cancelada';
 export type FiltroFgts = 'todos' | 'faltam' | 'emitidas' | 'problemas';
@@ -71,9 +72,8 @@ export function useFgtsDoDp() {
     })
     .sort((a, b) => a.codigo - b.codigo);
   const q = busca.trim().toLowerCase();
-  const qDigitos = q.replace(/\D/g, '');
   const doResponsavel = responsavel ? todas.filter(l => l.responsavel === responsavel) : todas;
-  const linhas = doResponsavel.filter(l => (!q || l.nome.toLowerCase().includes(q) || String(l.codigo).includes(q) || (!!qDigitos && l.cnpj.includes(qDigitos)))
+  const linhas = doResponsavel.filter(l => (!q || l.nome.toLowerCase().includes(q) || String(l.codigo).includes(q) || documentoCombina(l.cnpj, q, 1))
     && (filtro === 'todos' || (filtro === 'emitidas' ? l.situacao === 'emitida' : filtro === 'problemas' ? ['erro', 'captcha', 'sem-cnpj'].includes(l.situacao) : !['emitida', 'sem-cnpj'].includes(l.situacao))));
   const faltam = doResponsavel.filter(l => l.cnpj && ['nada', 'erro', 'ensaio-ok', 'cancelada'].includes(l.situacao));
 

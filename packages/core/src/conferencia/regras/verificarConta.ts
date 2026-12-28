@@ -4,7 +4,7 @@
 // (~L3980-4108); vcNumerosDoHistorico/vcPartesHistorico/ehLinhaIcms (~L3754-3792),
 // vcLinhasDuplicadas/vcLinhasFaltando/vcLinhaRazao (~L3785-3806), vcComposicao (~L4110),
 // vcNotasServ (~L3735), vcBtCsv (~L4225). O relatório nunca é salvo: só memória.
-import { brl, compararNumerico, dataOrdem, docLimpo, nomeNorm } from '../../formatos';
+import { brl, cnpjsComLetrasNoTexto, compararNumerico, dataOrdem, docLimpo, limparDocumento, nomeNorm } from '../../formatos';
 import { SV } from '../tabelas/servicos';
 import type { Conta, Empresa, FiltroMovimento, NotaComTipo, NotaServico, TipoServico } from '../tipos';
 import { agruparTotaisPorNatureza, chaveNaturezaNota, chaveNota, emCentavos } from './cfop';
@@ -66,6 +66,8 @@ function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
   // o nome da contrapartida vem antes desse código, e o código do cliente no nome não é nota (Vitor, 07/12/2026: na 237, o "135 JOAO
   // MOURA ROCHA 00194 Pelas vendas … nº 2343-CPF-…" virava a NF 135, "Duplicadas na conta" sem nada duplicado). Só sai quando o resto
   // do histórico traz a nota com o documento
+  // o CNPJ com letras vira 14 noves: daqui para baixo ele só conta como "o documento", e os pedaços dele não são nota
+  txt = cnpjsComLetrasNoTexto(txt).reverse().reduce((t, c) => t.slice(0, c.inicio) + '9'.repeat(14) + t.slice(c.fim), txt);
   const semContra = /^.*?\s0\d{4}\s+(?=\p{L})(.+)$/su.exec(txt);
   if (semContra && NOTA_DOC_NOME.test(semContra[1])) txt = semContra[1];
   txt = txt.replace(/(^|\s)0\d{4}(?=\s+\p{L})/gu, '$1');
@@ -96,7 +98,7 @@ function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
 const NOTA_DOC_NOME = /(\d{1,15})\s*-\s*(\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14}|0{15,16})\s*-\s*(.+)$/;
 
 function docDoHistorico(bruto: string): string {
-  const d = bruto.replace(/\D/g, '');
+  const d = limparDocumento(bruto);
   return d.length > 11 ? d.padStart(14, '0') : d;
 }
 
@@ -112,10 +114,14 @@ export function partesDoHistorico(txt: string): { nota: string; doc: string; nom
 function partesDoHistoricoSemLembrar(txt: string): { nota: string; doc: string; nome: string; contra: string; lanc: string } {
   const t = String(txt || '').replace(/\s+/g, ' ').trim();
   const p = { nota: '', doc: '', nome: '', contra: '', lanc: '' };
-  const m = t.match(NOTA_DOC_NOME);
-  if (m) { p.nota = m[1].replace(/^0+(?=\d)/, ''); p.doc = docDoHistorico(m[2]); p.nome = m[3].trim(); }
-  const c = t.match(/^(.*?)\s(\d{4,6})\s+pelo valor/i);
-  if (c) { p.contra = c[1].trim(); p.lanc = c[2]; }
+  // o CNPJ com letras entra nas expressões como um número marcado (9999999999999 + a ordem) e volta depois
+  const letras = cnpjsComLetrasNoTexto(t);
+  const marcado = [...letras.keys()].reverse().reduce((s, i) => s.slice(0, letras[i].inicio) + '9999999999999' + i + s.slice(letras[i].fim), t);
+  const volta = (s: string) => letras.reduce((x, c, i) => x.replace('9999999999999' + i, () => t.slice(c.inicio, c.fim)), s);
+  const m = marcado.match(NOTA_DOC_NOME);
+  if (m) { p.nota = m[1].replace(/^0+(?=\d)/, ''); p.doc = docDoHistorico(volta(m[2])); p.nome = volta(m[3]).trim(); }
+  const c = marcado.match(/^(.*?)\s(\d{4,6})\s+pelo valor/i);
+  if (c) { p.contra = volta(c[1]).trim(); p.lanc = c[2]; }
   return p;
 }
 
@@ -146,9 +152,9 @@ interface NotaDaOperacao { op: Operacao; nome: string; doc: string; valor: numbe
 function notasPorNumero(e: Empresa): Record<string, NotaDaOperacao[]> {
   const m: Record<string, NotaDaOperacao[]> = {};
   const add = (numero: string, n: NotaDaOperacao) => { const k = semZeros(String(numero || '').trim()); if (k) (m[k] = m[k] || []).push(n); };
-  for (const n of todasNotasComTipo(e)) add(n.numero, { op: n.tipo, nome: n.nome, doc: String(n.doc || '').replace(/\D/g, ''), valor: n.valor, cfop: String(n.cfop || '') });
+  for (const n of todasNotasComTipo(e)) add(n.numero, { op: n.tipo, nome: n.nome, doc: limparDocumento(n.doc), valor: n.valor, cfop: String(n.cfop || '') });
   for (const t of ['tomados', 'prestados'] as const) {
-    for (const n of listaTipo(e, t)) add(n.numero, { op: OPERACAO_DO_SERVICO[t], nome: n.nome, doc: String(n.cnpj || '').replace(/\D/g, ''), valor: n.valor, cfop: '' });
+    for (const n of listaTipo(e, t)) add(n.numero, { op: OPERACAO_DO_SERVICO[t], nome: n.nome, doc: limparDocumento(n.cnpj), valor: n.valor, cfop: '' });
   }
   return m;
 }

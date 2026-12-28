@@ -10,6 +10,7 @@
 import { brl } from '../../formatos';
 import { mesmoNomeDeCliente } from '../../extratudo/creditor/regras/clientes';
 import { linhasDasPaginas, type LinhaDoAlterdata, type PedacoDoPdf } from './inss';
+import { guiasDoMes } from './guiasDoMes';
 import { naOrdemDasDatas, type LancamentoDoRazao, type RazaoDaConta } from './razao';
 import { preencherHistorico, type ModelosDoHistorico } from './historicosDoContabil';
 
@@ -113,7 +114,10 @@ export interface MesDoFgts {
   mes: string;
   /** o razão não alcança o mês (começa depois): não é conferido */
   foraDoRazao: boolean;
+  /** a guia do mês; com mais de uma (mensal e rescisória), a soma delas (28/12/2026) */
   guia: GuiaDoFgts | null;
+  /** guia repetida ou que não dá para somar ('' = nada a avisar) */
+  avisoDasGuias: string;
   /** a provisão do mês (os créditos com data no mês) */
   provisao: number;
   /** a guia − a provisão */
@@ -197,9 +201,22 @@ export function conferirFgts(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   const sugestoes: SugestaoDoFgts[] = [];
   const usados = new Set<LancamentoDoRazao>();
   const usadosNoExtrato = new Set<LancamentoDoBanco>();
+  /** o total das guias que vencem depois do período */
+  let aVencer = 0;
 
   const conferidos: MesDoFgts[] = meses.map(mes => {
-    const guia = guias.find(g => g.competencia === mes) || null;
+    // mais de uma guia no mês (28/12/2026): as de pessoas diferentes somam; a emitida por último vem primeiro
+    const recentes = guias.filter(g => g.competencia === mes).sort((a, b) => b.emissao.localeCompare(a.emissao));
+    const { somam, emDuvida, aviso: avisoDasGuias } = guiasDoMes(mes, recentes,
+      g => g.trabalhadores.map(t => t.cpf),
+      g => g.total + '|' + g.trabalhadores.map(t => t.cpf + ':' + t.valor).sort().join(';'));
+    // em dúvida, mostra a que tem o pagamento no razão; sem isso, a mais recente
+    const partes = (emDuvida ? [recentes.find(g => pagamentos.some(l => Math.abs(centavos(-l.valor - g.total)) <= TOLERANCIA)) || somam[0]] : [...somam])
+      .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    const guia: GuiaDoFgts | null = partes.length < 2 ? partes[0] || null : {
+      ...partes[0], numero: partes.map(g => g.numero).join(', '), total: centavos(partes.reduce((s, g) => s + g.total, 0)),
+      trabalhadores: partes.flatMap(g => g.trabalhadores),
+    };
     const foraDoRazao = mes < inicioDoRazao;
     const doMes = provisoes.filter(l => l.data.slice(0, 7) === mes);
     const provisao = centavos(doMes.reduce((s, l) => s + l.valor, 0));
@@ -224,7 +241,7 @@ export function conferirFgts(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
     const ref = rotuloMes(mes);
 
     // a provisão que não bate com a guia: o ajuste de cada trabalhador
-    if (guia && !foraDoRazao && Math.abs(diferenca) > TOLERANCIA) {
+    if (guia && !foraDoRazao && !emDuvida && Math.abs(diferenca) > TOLERANCIA) {
       for (const t of trabalhadores.filter(x => Math.abs(x.diferenca) > TOLERANCIA)) {
         const sobra = t.diferenca < 0;
         sugestoes.push({
@@ -235,38 +252,52 @@ export function conferirFgts(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
       }
     }
 
-    // o pagamento da guia: no razão; sem ele, no extrato
-    let pagamento: PagamentoDoFgts | null = null;
-    let situacao: MesDoFgts['situacao'] = 'sem-guia';
-    if (guia) {
-      const doRazao = pagamentos.filter(l => !usados.has(l) && Math.abs(centavos(-l.valor - guia.total)) <= TOLERANCIA)
-        .sort((a, b) => (competenciaDoHistorico(b.historico) === mes ? 1 : 0) - (competenciaDoHistorico(a.historico) === mes ? 1 : 0) || dias(a.data, guia.vencimento) - dias(b.data, guia.vencimento))[0];
+    // o pagamento de cada guia: no razão; sem ele, no extrato
+    const achar = (g: GuiaDoFgts): PagamentoDoFgts | null => {
+      const doRazao = pagamentos.filter(l => !usados.has(l) && Math.abs(centavos(-l.valor - g.total)) <= TOLERANCIA)
+        .sort((a, b) => (competenciaDoHistorico(b.historico) === mes ? 1 : 0) - (competenciaDoHistorico(a.historico) === mes ? 1 : 0) || dias(a.data, g.vencimento) - dias(b.data, g.vencimento))[0];
       if (doRazao) {
         usados.add(doRazao);
-        pagamento = { onde: 'razao', data: doRazao.data, valor: -doRazao.valor, historico: doRazao.historico };
-        situacao = 'ok';
-      } else {
-        const alvo = Math.round(guia.total * 100);
-        const doExtrato = extrato.filter(e => !usadosNoExtrato.has(e) && e.valor === -alvo && dias(e.data, guia.vencimento) <= 10)
-          .sort((a, b) => dias(a.data, guia.vencimento) - dias(b.data, guia.vencimento))[0];
-        if (doExtrato) {
-          usadosNoExtrato.add(doExtrato);
-          pagamento = { onde: 'extrato', data: doExtrato.data, valor: guia.total, historico: doExtrato.historico, banco: doExtrato.banco };
-        }
-        const pagaNoPeriodo = pagamento ? pagamento.data <= ultimoDia : guia.vencimento <= ultimoDia;
-        situacao = pagaNoPeriodo ? 'falta' : 'depois';
-        if (pagaNoPeriodo && !foraDoRazao) {
-          sugestoes.push({
-            mes, data: pagamento?.data || guia.vencimento, tipo: 'pagamento', debito: FGTS_A_RECOLHER, credito: banco, valor: guia.total,
-            historico: preencherHistorico('fgts.pagamento', { ref: rotuloMes(mes) }, modelos),
-            motivo: 'Guia de ' + rotuloMes(mes) + (pagamento
-              ? ' paga em ' + pagamento.data.split('-').reverse().join('/') + (pagamento.banco ? ' (' + pagamento.banco + ')' : '') + ' sem a baixa no razão'
-              : ' vencida em ' + guia.vencimento.split('-').reverse().join('/') + ' sem a baixa no razão (o pagamento não está no extrato)'),
-          });
-        }
+        return { onde: 'razao', data: doRazao.data, valor: -doRazao.valor, historico: doRazao.historico };
       }
+      const alvo = Math.round(g.total * 100);
+      const doExtrato = extrato.filter(e => !usadosNoExtrato.has(e) && e.valor === -alvo && dias(e.data, g.vencimento) <= 10)
+        .sort((a, b) => dias(a.data, g.vencimento) - dias(b.data, g.vencimento))[0];
+      if (!doExtrato) return null;
+      usadosNoExtrato.add(doExtrato);
+      return { onde: 'extrato', data: doExtrato.data, valor: g.total, historico: doExtrato.historico, banco: doExtrato.banco };
+    };
+    let pagas = partes;
+    let pagamentosDoMes = pagas.map(achar);
+    // as duas pagas num débito só, com a soma
+    if (guia && partes.length > 1 && pagamentosDoMes.every(p => !p)) {
+      const junto = achar(guia);
+      if (junto) { pagas = [guia]; pagamentosDoMes = [junto]; }
     }
-    return { mes, foraDoRazao, guia, provisao, diferenca, trabalhadores, pagamento, situacao, competenciaTrocada };
+    const situacoes = pagas.map((g, k): MesDoFgts['situacao'] => {
+      const p = pagamentosDoMes[k];
+      if (p?.onde === 'razao') return 'ok';
+      const pagaNoPeriodo = p ? p.data <= ultimoDia : g.vencimento <= ultimoDia;
+      if (!pagaNoPeriodo) { aVencer += g.total; return 'depois'; }
+      if (!foraDoRazao && !emDuvida) {
+        sugestoes.push({
+          mes, data: p?.data || g.vencimento, tipo: 'pagamento', debito: FGTS_A_RECOLHER, credito: banco, valor: g.total,
+          historico: preencherHistorico('fgts.pagamento', { ref: rotuloMes(mes) }, modelos),
+          motivo: 'Guia de ' + rotuloMes(mes) + (p
+            ? ' paga em ' + p.data.split('-').reverse().join('/') + (p.banco ? ' (' + p.banco + ')' : '') + ' sem a baixa no razão'
+            : ' vencida em ' + g.vencimento.split('-').reverse().join('/') + ' sem a baixa no razão (o pagamento não está no extrato)'),
+        });
+      }
+      return 'falta';
+    });
+    const situacao: MesDoFgts['situacao'] = !guia ? 'sem-guia' : situacoes.includes('falta') ? 'falta' : situacoes.includes('depois') ? 'depois' : 'ok';
+    const feitos = pagamentosDoMes.filter((p): p is PagamentoDoFgts => !!p);
+    // com mais de uma guia, o pagamento do mês só quando todas foram achadas
+    const pagamento: PagamentoDoFgts | null = !feitos.length || feitos.length < pagas.length ? null : feitos.length === 1 ? feitos[0] : {
+      onde: feitos.some(p => p.onde === 'extrato') ? 'extrato' : 'razao', data: feitos.map(p => p.data).sort().pop()!,
+      valor: centavos(feitos.reduce((s, p) => s + p.valor, 0)), historico: feitos.map(p => p.historico).join(' · '), banco: feitos.find(p => p.banco)?.banco,
+    };
+    return { mes, foraDoRazao, guia, avisoDasGuias, provisao, diferenca, trabalhadores, pagamento, situacao, competenciaTrocada };
   });
 
   const primeiro = meses[0] + '-01';
@@ -276,7 +307,7 @@ export function conferirFgts(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   // o saldo do razão no fim do período e o que devia sobrar (as guias do período que vencem depois dele)
   const ateOFim = ls.filter(l => l.data <= ultimoDia);
   const saldoDoRazao = centavos(ateOFim.length ? ateOFim[ateOFim.length - 1].saldo : razao.saldoInicial);
-  const saldoEsperado = centavos(conferidos.filter(m => m.situacao === 'depois').reduce((s, m) => s + (m.guia?.total || 0), 0));
+  const saldoEsperado = centavos(aVencer);
   const ajuste = sugestoes.reduce((s, x) => s + (x.credito === FGTS_A_RECOLHER ? x.valor : -x.valor), 0);
   const saldoAjustado = centavos(saldoDoRazao + ajuste);
   return { meses: conferidos, sugestoes, pagamentosSemGuia, saldoDoRazao, saldoEsperado, saldoAjustado, antesDoPeriodo: centavos(saldoEsperado - saldoAjustado) };

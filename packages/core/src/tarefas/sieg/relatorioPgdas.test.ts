@@ -80,3 +80,7 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     expect(r.rodape[0]).toBe('Fontes: Extrato do PGDAS-D, apuração nº 11222333202609001.');
   });
 });
+
+it('o CNPJ com letras formatado', () => {
+  expect(cnpjFormatado('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+});

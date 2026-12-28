@@ -277,3 +277,9 @@ describe('SCI Report: os recibos (pró-labore e folha) na Área (27/11/2026)', (
     expect([q.get('tipoDocumento'), q.get('individual')]).toEqual(['relatorio', 'true']);
   });
 });
+
+it('a empresa da SCI pelo CNPJ com letras', () => {
+  const lista = lerEmpresasDoSci({ empresas: [{ empresaId: 7, nome: 'EMPRESA INVENTADA', numeroDocumento: '12.ABC.345/01DE-35' }] });
+  expect(lista[0].cnpj).toBe('12ABC34501DE35');
+  expect(empresaDoSciPeloDocumento(lista, '12ABC34501DE35')).toBe(7);
+});

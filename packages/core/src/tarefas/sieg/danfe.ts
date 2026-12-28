@@ -5,6 +5,8 @@
 // pagamento, as informações complementares e o protocolo. O desenho da DANFE é um só, o PDF idêntico ao do portal do SIEG
 // (apps/web .../fiscal/partes/danfePdf.ts; 11/11/2026: o HTML de imprimir saiu, "quero que todas as maneiras de puxar danfe saia igual").
 
+import { documentoComPontuacao, ehCnpj, limparChave, limparDocumento } from '../../formatos/documento';
+
 export interface PessoaDaDanfe { nome: string; fantasia: string; doc: string; ie: string; endereco: string; municipio: string; uf: string; cep: string; fone: string }
 export interface ItemDaDanfe {
   n: number; codigo: string; descricao: string; ncm: string; cest: string; cst: string; cfop: string; unidade: string;
@@ -89,7 +91,7 @@ export function danfeDoXml(xml: string): Danfe | null {
     };
   });
   return {
-    chave: ((/Id="NFe(\d{44})"/.exec(inf[1])) || [])[1] || '',
+    chave: ((/Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(inf[1])) || [])[1] || '',
     modelo: texto(ide, 'mod'), numero: texto(ide, 'nNF'), serie: texto(ide, 'serie'),
     emissao: data(texto(ide, 'dhEmi') || texto(ide, 'dEmi')), saidaEntrada: data(texto(ide, 'dhSaiEnt') || texto(ide, 'dSaiEnt')),
     tipo: texto(ide, 'tpNF') === '0' ? 'entrada' : 'saida',
@@ -115,11 +117,9 @@ export function danfeDoXml(xml: string): Danfe | null {
 }
 
 /** a chave em grupos de 4 (como na DANFE) */
-export const chaveEmGrupos = (ch: string) => ch.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+export const chaveEmGrupos = (ch: string) => limparChave(ch).replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 ');
 /** o CNPJ ou o CPF com a máscara */
 export function docFormatado(d: string): string {
-  const s = d.replace(/\D/g, '');
-  if (s.length === 14) return s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (s.length === 11) return s.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return d;
+  const s = limparDocumento(d);
+  return ehCnpj(s) || s.length === 11 ? documentoComPontuacao(s) : d;
 }

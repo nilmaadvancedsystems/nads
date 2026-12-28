@@ -2,7 +2,7 @@
 // (a busca da barra, a mesma do Lançatudo), o plano padrão do SCI (90113 ou 90011), o CNPJ que vai na planilha, o formulário do
 // lançamento (novo ou editando), a tabela com a seleção, o copiar e colar (botão direito, Ctrl+C e Ctrl+V), o desfazer e a
 // planilha do gerador do SCI. Tudo fica só neste navegador, por empresa (o dono: "Só no navegador"): nada vai para o banco.
-import { sci } from '@nads/core';
+import { sci, formatos } from '@nads/core';
 import { baixarBytes, useCarregando, useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
@@ -273,7 +273,7 @@ export function useShadersCi() {
   // os meses que têm lançamento, do mais novo ao mais antigo
   const mesesDasDatas = useMemo(() => [...new Set(linhas.map(l => l.data.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().reverse(), [linhas]);
   const resumo = useMemo(() => sci.resumoDosLancamentos(guardado.lancamentos, plano), [guardado.lancamentos, plano]);
-  const cnpjOk = (() => { const d = cnpj.replace(/\D/g, ''); return d.length === 14 || d.length === 11; })();
+  const cnpjOk = (() => { const d = formatos.limparDocumento(cnpj); return formatos.ehCnpj(d) || d.length === 11; })();
 
   // o formulário lido: o lançamento e o que falta nele. O participante só vale onde a conta pede (24/11/2026: "Voce disponibiliza
   // os inputs de acordo com o que a pessoa selecionar"): o que ficou escondido não vai

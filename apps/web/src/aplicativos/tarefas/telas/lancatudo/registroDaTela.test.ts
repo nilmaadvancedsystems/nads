@@ -97,3 +97,13 @@ describe('as perguntas antes de apagar (TELA-7)', () => {
     expect(perguntaParaTirarComprovante('a.pdf', false)).not.toContain('perde');
   });
 });
+
+describe('busca pelo CNPJ com letras', () => {
+  const l = linha({ comprovante: comp('FORNECEDOR', '12ABC34501DE35') });
+  it('com e sem pontuação', () => {
+    expect(linhaCasaComABusca(l, '12ABC34501DE35')).toBe(true);
+    expect(linhaCasaComABusca(l, '12.abc.345')).toBe(true);
+    expect(linhaCasaComABusca(l, '12abc345 01')).toBe(true);
+    expect(linhaCasaComABusca(l, '12ABD345')).toBe(false);
+  });
+});

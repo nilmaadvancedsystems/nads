@@ -89,13 +89,16 @@ export function Lancamentos() {
             <h3>Sem crédito no extrato{vm.extrato ? ' do ' + vm.extrato.banco : ''}</h3>
             <span className="badge badge-neutral">{vm.semCredito.length} {vm.semCredito.length === 1 ? 'título' : 'títulos'} · {cr.reais(cr.somar(vm.semCredito.map(t => t.valor)))}</span>
           </div>
-          <p className="hint" style={{ margin: '0 0 8px' }}>O banco não creditou estes títulos na conta (nenhum CRÉD.LIQ.COBRANÇA soma o valor, e não vieram de um TD): ficam fora do arquivo. Confira no extrato.</p>
+          {/* o do fim do último mês não dá para dizer que o banco não creditou (28/12/2026) */}
+          <p className="hint" style={{ margin: '0 0 8px' }}>{vm.semCredito.some(t => t.noFimDoMes)
+            ? 'Não achei crédito (CRÉD.LIQ.COBRANÇA) para estes títulos nos meses escolhidos, e não vieram de um TD: ficam fora do arquivo. Os marcados com * são dos últimos 7 dias de ' + vm.ultimoMes + ' e podem ter sido creditados no começo do mês seguinte: fazendo os dois meses juntos, ele casa. Confira no extrato.'
+            : 'O banco não creditou estes títulos na conta (nenhum CRÉD.LIQ.COBRANÇA soma o valor, e não vieram de um TD): ficam fora do arquivo. Confira no extrato.'}</p>
           <div className="table-wrap" style={{ maxHeight: 'none' }}>
             <table className="table-compact">
               <thead><tr><th>Liquidação</th><th>NF</th><th>Cliente</th><th className="num">Valor</th></tr></thead>
               <tbody>
                 {vm.semCredito.map(t => (
-                  <tr key={t.id}><td>{t.liquidacao}</td><td>{t.nf}</td><td className="wrap">{t.sacado}</td><td className="num">{cr.reais(t.valor)}</td></tr>
+                  <tr key={t.id}><td>{t.liquidacao}{t.noFimDoMes ? ' *' : ''}</td><td>{t.nf}</td><td className="wrap">{t.sacado}</td><td className="num">{cr.reais(t.valor)}</td></tr>
                 ))}
               </tbody>
             </table>

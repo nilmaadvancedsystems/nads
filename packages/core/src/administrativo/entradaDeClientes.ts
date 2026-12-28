@@ -5,6 +5,8 @@
 // Drive, a da empresa e a de cada sócio do quadro societário); no fim, o cadastro, com os responsáveis do Fiscal e do Contábil.
 // Só as regras: quem guarda é o repositório (dados/administrativo).
 
+import { cnpjValido, documentoDigitado, ehCnpj } from '../formatos';
+
 export type Motivo = 'orcamento' | 'enquadramento' | 'troca' | 'abertura' | 'outro';
 export const MOTIVOS: readonly { valor: Motivo; rotulo: string }[] = [
   { valor: 'orcamento', rotulo: 'Orçamento' },
@@ -226,7 +228,9 @@ export function problemaDoCadastro(c: Cadastro, codigosUsados: readonly number[]
   if (!(c.codigo > 0) || !Number.isInteger(c.codigo)) return 'O código precisa ser um número.';
   if (codigosUsados.includes(c.codigo)) return 'O código ' + c.codigo + ' já é de outra empresa.';
   if (!c.razaoSocial.trim()) return 'Escreva a razão social.';
-  if (c.cnpj.replace(/\D/g, '') && c.cnpj.replace(/\D/g, '').length !== 14) return 'O CNPJ precisa ter 14 números.';
+  const cnpj = documentoDigitado(c.cnpj);
+  if (cnpj && !ehCnpj(cnpj)) return 'O CNPJ precisa ter 14 caracteres.';
+  if (/[A-Z]/.test(cnpj) && !cnpjValido(cnpj)) return 'O CNPJ não confere.';
   if (!c.fiscal) return 'Escolha o responsável do Fiscal.';
   if (!c.contabil) return 'Escolha o responsável do Contábil.';
   if (temFuncionarios && !c.dp) return 'A empresa tem funcionários: escolha o responsável do Departamento Pessoal.';

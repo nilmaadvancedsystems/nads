@@ -32,9 +32,9 @@ export function useSalariosNoCaixa(fechar: () => void) {
     [carregada, contas.lista, lancamentos.lista, versao],
   );
   const contaDosSalarios = carteira.contaDosSalarios(plano.lista);
-  // marcados: todos, menos os que parecem já estar no Caixa (até a pessoa mexer)
+  // marcados: todos, menos os que parecem já estar no Caixa ou repetir outro da lista (até a pessoa mexer)
   const [escolha, setEscolha] = useState<Record<string, boolean>>({});
-  const marcado = (id: string) => escolha[id] ?? !itens.find(x => x.id === id)?.parecido;
+  const marcado = (id: string) => escolha[id] ?? !itens.some(x => x.id === id && (x.parecido || x.motivo));
   const marcados = itens.filter(x => marcado(x.id));
   const [lancando, setLancando] = useState(false);
   const [feitos, setFeitos] = useState<Record<string, string>>({});

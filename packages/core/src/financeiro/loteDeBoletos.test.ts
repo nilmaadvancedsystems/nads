@@ -155,3 +155,12 @@ describe('resumoDoLote', () => {
 describe('separarEmails', () => {
   it('separa, junta iguais e põe em minúsculas', () => expect(separarEmails(' A@b.com; c@d.com,a@B.com ')).toEqual(['a@b.com', 'c@d.com']));
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o sacado com CNPJ com letras', () => {
+    const texto = BOLETO + 'CNPJ/CPF: 12.ABC.345/01DE-35';
+    expect(documentosDoBoleto(texto)).toEqual(['12ABC34501DE35', '11222333000181']);
+    expect(acharClienteDoBoleto(texto, 'x.pdf', [{ codigo: 7, nome: 'INVENTADA', documento: '12ABC34501DE35' }])).toEqual({ codigo: 7, achadoPor: 'documento' });
+    expect(acharContratoDoBoleto(texto, 'x.pdf', [contrato('l', 'INVENTADA LTDA', '12ABC34501DE35')])).toEqual({ contratoId: 'l', achadoPor: 'documento' });
+  });
+});

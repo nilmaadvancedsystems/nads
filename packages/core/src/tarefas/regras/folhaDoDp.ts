@@ -29,7 +29,11 @@ const cent = (v: number) => Math.round(v * 100) / 100;
 const ehInss = (t: string) => /\binss\b|previd/.test(t);
 const ehIrrf = (t: string) => /\birrf\b|i\.?\s?r\.?\s?r\.?\s?f|imposto de renda/.test(t);
 /** o nome do funcionário: letras maiúsculas, duas palavras ou mais, sem dígito */
-const ehNomeMaiusculo = (c: string) => c.length >= 5 && /^[A-ZÀ-Ý][A-ZÀ-Ý.' ]+ [A-ZÀ-Ý.' ]+$/.test(c) && c === c.toUpperCase();
+const ehNomeMaiusculo = (c: string) => {
+  // o sobrenome com hífen (só entre letras) e o apóstrofo tipográfico também são nome (28/12/2026)
+  const n = c.replace(/(?<=[A-ZÀ-Ý])-(?=[A-ZÀ-Ý])/g, ' ').replace(/[’‘´`]/g, "'");
+  return c.length >= 5 && /^[A-ZÀ-Ý][A-ZÀ-Ý.' ]+ [A-ZÀ-Ý.' ]+$/.test(n) && c === c.toUpperCase();
+};
 const ROTULOS: [keyof Pick<FuncionarioNaFolha, 'proventos' | 'baseInss' | 'liquido'>, RegExp][] = [
   ['proventos', /^total (de |dos )?(proventos|vencimentos)|^(proventos|vencimentos):?$/],
   ['baseInss', /(base|sal\.? contr\.?|salario de contribuicao).*inss|^base inss|^b\.? ?inss|^sal(ario)? contribuicao/],

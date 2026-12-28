@@ -2501,6 +2501,21 @@ igual('a agência e a conta no nome do arquivo ("Entradas_Saidas_ag3155cc990348_
     igual('25/11 seguro: a apólice sem o valor no nome continua fora dos pagamentos (a regra de SEGUROS\\ANO do Vitor)', /PAGAMENTOS DE FORNECEDORES/.test(String(R.decidir({ nome: 'APOLICE SEGURO ABC1D23.pdf', rel: C38.seguroValor.rel.replace('SEGURO 76,44.pdf', 'APOLICE SEGURO ABC1D23.pdf'), texto: C38.seguroValor.texto.slice() }, ctx38).destinoRelativo || '')), false);
   }
 
+  // (28/12/2026) o CNPJ e a chave com letras (dados inventados)
+  {
+    const L = '12ABC34501DE35', CHL = '31261212ABC34501DE35550010000001231123456782';
+    const cadL = R.montarCadastro([{ codigo: 70, razao: 'LETRAS COMERCIO LTDA', doc: '12.ABC.345/01DE-35', regime: 'Simples' }], ['70 - LETRAS COMERCIO LTDA']);
+    igual('letras: o cadastro guarda o CNPJ inteiro', [cadL.porCod.get(70).doc, R.clientesDoDoc(L, cadL), [...cadL.porRaiz.keys()]], [L, [70], ['12ABC345']]);
+    igual('letras: válido, e o de número continua', [R.cnpjValido(L), R.cnpjValido('12ABC34501DE36'), R.cnpjValido('11222333000181'), R.cnpjValido('11.222.333/0001-81')], [true, false, true, false]);
+    igual('letras: no texto, na ordem, com os de número', R.documentosDoTexto('CNPJ 11.222.333/0001-81 e 12.ABC.345/01DE-35, de novo ' + L).map(d => d.doc), ['11222333000181', L, L]);
+    igual('letras: o formatado colado numa palavra, como o de número', [R.documentosDoTexto('CNPJ12.ABC.345/01DE-35CENTRO').map(d => d.doc), R.documentosDoTexto('CNPJ11.222.333/0001-81CENTRO').map(d => d.doc), R.documentosDoTexto('CNPJ 12.ABC.345/01DE-36CENTRO')], [[L], ['11222333000181'], []]);
+    igual('letras: o extrato do Sicredi com a agência, a conta e o nome colados', R.bancoDoTexto('Agência   3155Conta0099034-8 CNPJ 12.ABC.345/01DE-35LETRAS COMERCIO LTDA\nSaldo totalLimite da contaUtilizadoDisponível\nR$ 80,49', true), 'SICREDI');
+    igual('letras: a raiz sozinha e a máscara', [R.raizesDoTexto('Empregador 12.ABC.345\n'), R.mascarasDoTexto('12.***.345/****-**')], [['12ABC345'], ['12***345******']]);
+    const x = '<nfeProc><NFe><infNFe Id="NFe' + CHL + '"><ide><mod>55</mod><nNF>123</nNF><dhEmi>2026-12-05T10:00:00-03:00</dhEmi></ide><emit><CNPJ>' + L + '</CNPJ></emit><dest><CNPJ>11222333000181</CNPJ></dest></infNFe></NFe></nfeProc>';
+    const r = R.classificarXml(x);
+    igual('letras: o XML traz o emitente e a chave inteiros', [r.emit, r.partes, r.chave], [[L], [L, '11222333000181'], CHL]);
+  }
+
   console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
   process.exit(falhas ? 1 : 0);
 })().catch(e => { console.log('FALHOU com erro:', e.stack); process.exit(1); });

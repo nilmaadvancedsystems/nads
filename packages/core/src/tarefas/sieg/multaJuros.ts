@@ -2,6 +2,7 @@
 // reforma tributária, a multa e os juros do atraso vêm numa NF-e própria, que aponta para a nota de origem. O robô marca
 // (robo/sieg-xmls.js, multaJurosDaNota); aqui, o que as telas precisam: se é, e quanto de multa e juros cada nota teve.
 // Não é venda nem compra: fica fora do faturamento, da receita do Simples e do Lucro, dos créditos e da antecipação.
+import { ehChave } from '../../formatos/documento';
 import type { NotaDoSieg, NotasSieg } from './index';
 
 export const ehMultaJuros = (n: Pick<NotaDoSieg, 'multaJuros'>): boolean => !!n.multaJuros;
@@ -25,5 +26,5 @@ export function multaPorNota(x: Pick<NotasSieg, 'emitidas' | 'recebidas'>): Map<
 
 /** A nota de origem para ler: o número e o mês, que estão na chave ("1234 de 10/2026"). */
 export function origemPelaChave(chave: string): string {
-  return /^\d{44}$/.test(chave) ? Number(chave.slice(25, 34)) + ' de ' + chave.slice(4, 6) + '/20' + chave.slice(2, 4) : chave;
+  return ehChave(chave) ? Number(chave.slice(25, 34)) + ' de ' + chave.slice(4, 6) + '/20' + chave.slice(2, 4) : chave;
 }

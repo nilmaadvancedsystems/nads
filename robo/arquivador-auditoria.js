@@ -787,7 +787,7 @@ async function auditar(opcoes) {
       const docs = R.documentosDoTexto(nomesTexto.replace(/_/g, ' ')).map(d => d.doc).concat((nomesTexto.match(/(?<!\d)\d{14}(?!\d)/g) || []).filter(R.cnpjValido));
       const doNome = new Set(docs.flatMap(d => R.clientesDoDoc(d, cad)));
       // chave de acesso no nome (o SIEG grava "<chave>-nfe.xml"): o CNPJ do emitente está nela
-      for (const ch of K.chavesDoTexto(nomesTexto)) if (/^\d{44}$/.test(ch)) { reg.chave = ch; for (const c of R.clientesDoDoc(ch.slice(6, 20), cad)) reg.emitente = c; }
+      for (const ch of K.chavesDoTexto(nomesTexto)) if (K.chaveValida(ch)) { reg.chave = ch; for (const c of R.clientesDoDoc(ch.slice(6, 20), cad)) reg.emitente = c; }
       if (doNome.size && !doNome.has(X)) { reg.suspeito = 'o nome' + (ix && ix.nomeOriginal ? ' (ou o original "' + ix.nomeOriginal + '")' : '') + ' traz o CNPJ de ' + [...doNome].join(', '); }
       // a razão social de OUTRO cliente no nome de uma subpasta ou do arquivo ("356 - A7 COMERCIO\…\EXTRATOS\2026\A7 MOBILE\…")
       if (!reg.suspeito && !pc.outro) {
@@ -1043,7 +1043,7 @@ function causaDe(a, pa, pastasDeOutro) {
   if (/regime da pasta/.test(a.problema)) return 'REGIME';
   if (a.g === 'DUPLICADO' || /possível duplicado/.test(a.problema)) return 'DUPLICADO';
   if (/suspeita de outro cliente/.test(a.problema)) return 'OUTRO_CLIENTE_NOME';
-  if (a.g === 'NOME-FORA-DO-PADRAO' && /\.xml$/i.test(a.p) && /\d{44}/.test(a.p)) return 'NOME_CRU_XML';
+  if (a.g === 'NOME-FORA-DO-PADRAO' && /\.xml$/i.test(a.p) && /\d{6}[A-Z\d]{12}\d{26}/.test(a.p)) return 'NOME_CRU_XML';
   if ((a.g === 'ERRADO-PASTA' || a.g === 'PASTA-FORA-DO-PADRAO' || a.g === 'NOME-FORA-DO-PADRAO') && quem.startsWith('sem rastro') && !/pasta vazia/.test(a.problema)) return 'MANUAL';
   return 'OUTRAS';
 }

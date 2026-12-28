@@ -2,6 +2,8 @@
 // O navegador nunca fala com o Gmail: lê o que o robô projeta em robo/estado e põe pedidos na fila dele
 // (solicitacoesEmail: verificar, salvar no Drive, responder, cancelar; leiturasGmail: o texto inteiro de um e-mail).
 
+import { ehCnpj, limparDocumento } from '../formatos';
+
 export const CAIXA_DO_ESCRITORIO = 'nilmacontabilidade@gmail.com';
 
 /** Um e-mail que o robô viu (robo/estado.caixa, naoReconhecidos, spam). */
@@ -156,7 +158,7 @@ export function clientesDoEntregas(docs: readonly { id: string; dados: Record<st
       id: d.id, nome: texto(d.dados.nome), codigo: texto(d.dados.codigoOrigem).trim(),
       email: texto(d.dados.email).trim().toLowerCase(),
       emails: (Array.isArray(d.dados.emails) ? d.dados.emails : []).map(e => texto(e).trim().toLowerCase()).filter(Boolean),
-      documento: texto(d.dados.documento).replace(/\D/g, ''),
+      documento: limparDocumento(d.dados.documento),
       fantasia: texto(d.dados.nomeFantasia).trim(),
     }))
     .sort((a, b) => (Number(a.codigo) || 1e9) - (Number(b.codigo) || 1e9) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -172,8 +174,8 @@ export function documentosDoEntregas(docs: readonly { id: string; dados: Record<
   const ordenados = [...docs].sort((a, b) => Number(a.dados.ativo === false) - Number(b.dados.ativo === false));
   for (const d of ordenados) {
     const codigo = Number(texto(d.dados.codigoOrigem).trim());
-    const documento = texto(d.dados.documento).replace(/\D/g, '');
-    if (!codigo || (documento.length !== 11 && documento.length !== 14) || r.has(codigo)) continue;
+    const documento = limparDocumento(d.dados.documento);
+    if (!codigo || (documento.length !== 11 && !ehCnpj(documento)) || r.has(codigo)) continue;
     r.set(codigo, documento);
   }
   return r;

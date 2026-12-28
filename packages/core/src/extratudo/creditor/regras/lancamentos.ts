@@ -13,7 +13,9 @@ export function historicoSemPrefixo(h: string): string {
 
 /** "[NF] - [Nome do Cliente]" dos lançamentos de mora e de desconto. */
 export function historicoNfCliente(t: Titulo): string {
-  return (chaveNf(t.nf) || t.nf) + ' - ' + t.sacado.trim();
+  // título sem número: só o cliente (28/12/2026)
+  const nf = chaveNf(t.nf) || t.nf;
+  return (nf ? nf + ' - ' : '') + t.sacado.trim();
 }
 
 /** Contrapartida e histórico do título, ou null quando ele fica fora do arquivo. */

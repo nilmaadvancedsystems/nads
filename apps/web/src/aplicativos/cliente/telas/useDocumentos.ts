@@ -22,7 +22,7 @@ const PASTA = new Map(PASTAS_DA_BIBLIOTECA.map(p => [p.id, p]));
 /** a linha de baixo na Central: sem o valor (tem a coluna dele) e sem o que o bloco já diz (a área da nota e da declaração, o "Enviado por e-mail") */
 const linhaDeBaixo = (i: ItemDaBiblioteca) => (i.origem.tipo === 'escritorio' && (i.pasta === 'notas' || i.pasta === 'declaracoes') ? '' : detalheCurto(i).split(' · ').filter(s => !s.startsWith('R$') && s !== 'Enviado por e-mail').join(' · '));
 
-export function useDocumentos({ token, area, hoje }: DaCasca) {
+export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
   const { toast } = useRetorno();
   // nenhuma = tudo; dá para juntar mais de uma (28/12/2026)
   const [pastas, setPastas] = useState<readonly PastaDaBiblioteca[]>([]);
@@ -37,7 +37,7 @@ export function useDocumentos({ token, area, hoje }: DaCasca) {
   const vista = useVisualizar();
 
   const itens = bibliotecaDoCliente({
-    guias: area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
+    guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
   });
   const n = contagemDasPastas(itens);

@@ -7,13 +7,14 @@
 // e a tabela das entradas e saídas do ano. Lê só os parágrafos do word/document.xml (o .docx é um zip). Nada sai daqui às
 // claras: quem chama embaralha antes de gravar (o código vai para o cofre, como a senha gov.br).
 import * as XLSX from 'xlsx';
+import { cnpjsComLetrasNoTexto, ehCnpj } from '../formatos';
 
 export interface CodigoDoSimplesDoRelatorio {
   /** o nome como está no relatório */
   empresa: string;
   /** o "Código:" do relatório (nem sempre é o do ERP: confira pelo CNPJ) */
   codigo: number | null;
-  /** só os números */
+  /** sem pontuação */
   cnpj: string;
   /** o CPF do responsável, só os números */
   cpf: string;
@@ -52,9 +53,12 @@ export function codigosDosParagrafos(paragrafos: readonly string[]): { itens: Co
     const texto = b.join('\n');
     const acesso = /C[oó]digo\s+de\s+Acesso\s*:\s*([\d.\s-]+)/i.exec(texto)?.[1].replace(/\D/g, '') || '';
     if (!/^\d{12}$/.test(acesso)) { if (empresa) semCodigo.push(empresa); continue; }
-    const cnpj = (/CNPJ\s*:\s*([\d./\s-]+)/i.exec(texto)?.[1] || '').replace(/\D/g, '');
+    // o CNPJ com letras: o que vem logo depois do rótulo
+    const rotulo = /CNPJ\s*:\s*/i.exec(texto);
+    const comLetras = rotulo ? cnpjsComLetrasNoTexto(texto.slice(rotulo.index + rotulo[0].length)).find(a => a.inicio === 0) : undefined;
+    const cnpj = comLetras?.cnpj || (/CNPJ\s*:\s*([\d./\s-]+)/i.exec(texto)?.[1] || '').replace(/\D/g, '');
     const cpf = (/CPF\s+do\s+respons[aá]vel\s*:\s*([\d.\s-]+)/i.exec(texto)?.[1] || '').replace(/\D/g, '');
-    const item = { empresa, codigo: cab?.[2] ? Number(cab[2]) : null, cnpj: cnpj.length === 14 ? cnpj : '', cpf: cpf.length === 11 ? cpf : '', acesso };
+    const item = { empresa, codigo: cab?.[2] ? Number(cab[2]) : null, cnpj: ehCnpj(cnpj) ? cnpj : '', cpf: cpf.length === 11 ? cpf : '', acesso };
     itens.set(item.cnpj || 'nome:' + empresa.toLowerCase(), item);
   }
   return { itens: [...itens.values()], semCodigo };

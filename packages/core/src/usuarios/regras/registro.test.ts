@@ -17,3 +17,9 @@ describe('o registro das alterações sensíveis (E20)', () => {
     expect(linhaDaAuditoria('3', { detalhe: 'x' })).toBeNull();
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o registro também esconde o CNPJ com letras', () => {
+    expect(semDadoSensivel('empresa 12.ABC.345/01DE-35 ok')).toBe('empresa [CNPJ] ok');
+  });
+});

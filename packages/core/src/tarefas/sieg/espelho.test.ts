@@ -32,3 +32,13 @@ describe('como a nota abre no "Ver" (11/11/2026: todas as DANFEs iguais)', () =>
     expect(comoVerANota({ tipo: 'CT-e', chave: 'T3' }, true)).toBe('espelho');
   });
 });
+
+describe('o espelho com a chave com letras', () => {
+  const CHAVE_COM_LETRAS = '31261212ABC34501DE35550010000001231123456782';
+  it('mantém as letras e abre a DANFE', () => {
+    const n: NotaDoSieg = { tipo: 'NF-e', chave: CHAVE_COM_LETRAS, numero: '123', serie: '1', data: '01/12/2026', emitente: { doc: '12ABC34501DE35', nome: 'X' }, destinatario: { doc: '', nome: '' }, valor: 1 };
+    expect(espelhoDaNota(n).chave.replaceAll(' ', '')).toBe(CHAVE_COM_LETRAS);
+    expect(espelhoDaNota(n).daChave).toEqual({ uf: '31', anoMes: '12/2026', modelo: '55' });
+    expect(comoVerANota(n)).toBe('danfe');
+  });
+});

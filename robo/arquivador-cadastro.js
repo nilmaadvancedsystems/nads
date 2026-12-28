@@ -17,10 +17,10 @@
 const fs = require('fs');
 const path = require('path');
 const R = require('./arquivador-regras');
+const { limparDocumento } = require('./gerado/documento');
 
-const so = s => String(s == null ? '' : s).replace(/\D/g, '');
 // o Entregas perdeu o zero à esquerda de alguns CPF/CNPJ ("5108042680"): completa para 11 ou 14 dígitos
-const doc = s => { const d = so(s); return d.length === 10 ? '0' + d : d.length === 13 ? '0' + d : d; };
+const doc = s => { const d = limparDocumento(s); return d.length === 10 ? '0' + d : d.length === 13 ? '0' + d : d; };
 const texto = v => (v == null ? '' : String(v).trim());
 
 /**

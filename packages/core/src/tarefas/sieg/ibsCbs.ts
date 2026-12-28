@@ -13,6 +13,8 @@
 //   - resumoDaConferencia: as contagens e só as notas com divergência, cabendo no documento.
 // Só NF-e e NFC-e emitidas a partir de 2026 (o ano de teste da CBS e do IBS). A NFS-e fica para depois.
 
+import { limparDocumento } from '../../formatos/documento';
+
 export type LadoDaNota = 'emitida' | 'recebida';
 
 /** Os valores do grupo IBSCBS de um item, como estão na nota (ou como a calculadora devolveu). */
@@ -95,7 +97,6 @@ const UF_DO_CODIGO: Record<string, string> = {
 };
 export const ufDoMunicipio = (codigo: string): string => UF_DO_CODIGO[String(codigo).slice(0, 2)] || '';
 
-const soDigitos = (v: string) => String(v || '').replace(/\D/g, '');
 function dataBr(s: string): string { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.trim()); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
 
 /** o efetivo da redução (gRed/pAliqEfet) de um subgrupo, ou null sem redução */
@@ -133,10 +134,10 @@ function componentesDaBase(det: string): Record<string, number> {
 
 /**
  * Lê uma NF-e/NFC-e para a conferência. null quando não é NF-e/NFC-e, é de antes de 2026 ou não é do cliente (nem
- * emitida nem recebida por ele). cnpj: o documento do cliente (só os dígitos).
+ * emitida nem recebida por ele). cnpj: o documento do cliente (sem pontuação).
  */
 export function notaParaConferir(xml: string, cnpj: string): NotaParaConferir | null {
-  const m = /Id="NFe(\d{44})"/.exec(xml || '');
+  const m = /Id="NFe(\d{6}[A-Z\d]{12}\d{26})"/.exec(xml || '');
   if (!m) return null;
   const chave = m[1];
   const modelo = chave.slice(20, 22);
@@ -145,9 +146,9 @@ export function notaParaConferir(xml: string, cnpj: string): NotaParaConferir | 
   const ide = tag(inf, 'ide'), emit = tag(inf, 'emit'), dest = tag(inf, 'dest');
   const dhEmi = texto(ide, 'dhEmi') || texto(ide, 'dEmi');
   if (!/^\d{4}/.test(dhEmi) || Number(dhEmi.slice(0, 4)) < 2026) return null;
-  const doc = soDigitos(cnpj);
-  const docEmit = soDigitos(texto(emit, 'CNPJ') || texto(emit, 'CPF'));
-  const docDest = soDigitos(texto(dest, 'CNPJ') || texto(dest, 'CPF'));
+  const doc = limparDocumento(cnpj);
+  const docEmit = limparDocumento(texto(emit, 'CNPJ') || texto(emit, 'CPF'));
+  const docDest = limparDocumento(texto(dest, 'CNPJ') || texto(dest, 'CPF'));
   const lado: LadoDaNota | null = doc && docEmit === doc ? 'emitida' : doc && docDest === doc ? 'recebida' : null;
   if (!lado) return null;
   const ano = Number(dhEmi.slice(0, 4));

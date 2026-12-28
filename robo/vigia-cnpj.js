@@ -21,7 +21,8 @@ const PAUSA_MS = 1500;          // a API é de graça: um pedido a cada 1,5s
 const DIAS_ENTRE_RODADAS = 7;
 const MAX_MUDANCAS = 12;        // por cliente, as mais novas
 
-const soDigitos = v => String(v || '').replace(/\D/g, '');
+const { limparDocumento } = require('./gerado/documento');
+const soDigitos = v => limparDocumento(v || '');   // só é usada em CNPJ; com letras fica inteiro
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 function buscar(cnpj) {

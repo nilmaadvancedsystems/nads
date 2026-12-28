@@ -3,7 +3,8 @@
 // os autorizados; da nota, só as de Saída do fornecedor (as compras do produtor; as de Entrada são venda, fora do
 // LCDPR); do CT-e, só os que têm o produtor como destinatário (o frete pago pela trading fica de fora).
 import * as XLSX from 'xlsx';
-import { lancamentoDoDocumento, ncmCompleto, soDigitos, type DocumentoDoSieg } from './classificar';
+import { limparDocumento } from '../formatos';
+import { lancamentoDoDocumento, ncmCompleto, type DocumentoDoSieg } from './classificar';
 import type { ConfigLcdpr, Lancamento, OrigemDoDocumento } from './tipos';
 
 type Linha = Record<string, unknown>;
@@ -16,6 +17,12 @@ export function numeroDaCelula(v: unknown): number {
   if (!s) return 0;
   const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** O valor digitado num campo: sem os centavos, o ponto é o de milhar ("1.500" é 1500, não 1,50; 28/12/2026). A célula da planilha não passa por aqui. */
+export function valorDigitado(t: string): number {
+  const s = texto(t).replace(/^R\$\s*/, '');
+  return /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : numeroDaCelula(s);
 }
 
 /**
@@ -75,11 +82,11 @@ export function notasDoDetalhamento(linhas: readonly Linha[]): DocumentoDoSieg[]
     const tp = texto(r.Tp_NF);
     if (tp !== 'Saída' && tp !== 'Saida') continue;
     // o emitente entra na chave: na página antiga, a nota 123 de dois fornecedores virava um lançamento só
-    const chave = texto(r.Numero) + '|' + serieNormal(r.Serie) + '|' + soDigitos(r.CNPJ_CPF_Emit);
+    const chave = texto(r.Numero) + '|' + serieNormal(r.Serie) + '|' + limparDocumento(r.CNPJ_CPF_Emit);
     let g = grupos.get(chave);
     if (!g) {
       g = {
-        documento: numeroDoDocumento(r.Numero, r.Serie), fornecedor: texto(r.Rz_Emit), cnpj: soDigitos(r.CNPJ_CPF_Emit),
+        documento: numeroDoDocumento(r.Numero, r.Serie), fornecedor: texto(r.Rz_Emit), cnpj: limparDocumento(r.CNPJ_CPF_Emit),
         valor: numeroDaCelula(r.Valor_Total_Nota), data: dataDaCelula(r.Dt_Emissao), ieDest: texto(r.IE_Dest),
         produto: '', ncm: '', linhas: [], produtos: [],
       };
@@ -97,7 +104,7 @@ export function notasDoDetalhamento(linhas: readonly Linha[]): DocumentoDoSieg[]
 /** Os fretes do relatório de CT-e (só os do produtor, quando o CPF/CNPJ dele está na Configuração geral). */
 export function fretesDoCte(linhas: readonly Linha[], cpfProdutor: string): DocumentoDoSieg[] {
   // o CPF guardado como número na planilha perde os zeros da frente: compara sem eles
-  const semZeros = (s: unknown) => soDigitos(s).replace(/^0+/, '');
+  const semZeros = (s: unknown) => limparDocumento(s).replace(/^0+/, '');
   const produtor = semZeros(cpfProdutor);
   const fretes: DocumentoDoSieg[] = [];
   for (const r of linhas) {
@@ -105,7 +112,7 @@ export function fretesDoCte(linhas: readonly Linha[], cpfProdutor: string): Docu
     if (!autorizado(r)) continue;
     if (produtor && semZeros(r.CNPJ_CPF_Dest) !== produtor) continue;
     fretes.push({
-      documento: numeroDoDocumento(r.Numero, r.Serie), fornecedor: texto(r.Rz_Emit), cnpj: soDigitos(r.CNPJ_CPF_Emitente),
+      documento: numeroDoDocumento(r.Numero, r.Serie), fornecedor: texto(r.Rz_Emit), cnpj: limparDocumento(r.CNPJ_CPF_Emitente),
       valor: numeroDaCelula(r.Valor_Transporte), data: dataDaCelula(r.Dt_Emissao), ieDest: '', produto: texto(r.Prod_Predominante), ncm: '', linhas: [],
     });
   }

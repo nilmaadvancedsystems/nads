@@ -11,6 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { useAcesso, useCarteira, useInsumos as useRepoDosInsumos, useTesteDaCarteira, useTodosOsCadastros } from '../../dados/repo';
 import { dataBr, hoje, isoDaData, valorDigitado, valorNoCampo } from '../financeiro/formatosDaNota';
 import { abrirBytes, baixarDaCarteira, imprimirBytes, mensagem, useMes } from './comum';
+import { semCnpjNoNome } from './nomeDoCliente';
 
 /**
  * Imprimir o holerite e tirar da tela (Fernando, 17/12/2026: "poderia apagar a informação do contracheque quando imprimir"):
@@ -93,9 +94,8 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
      *  tela; os materiais sem o valor (que fica no Financeiro) */
     exportar() {
       const br = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
-      const semCnpj = (n: string) => n.replace(/^[\d./-]{6,}\s+/, '').trim() || n;
       const linhas: { data: string; l: (string | number)[] }[] = [
-        ...lista.map(c => ({ data: c.data, l: [br(c.data), semCnpj(c.cliente), c.porte || '', 'Comissão · ' + c.descricao, c.oculta ? '' : c.valor,
+        ...lista.map(c => ({ data: c.data, l: [br(c.data), semCnpjNoNome(c.cliente), c.porte || '', 'Comissão · ' + c.descricao, c.oculta ? '' : c.valor,
           c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(c.pagoEm) : '') : c.situacao === 'recusada' ? 'Recusada' + (c.motivo ? ': ' + c.motivo : '') : 'A receber'] })),
         ...docsNaLista.map(d => ({ data: d.enviadoEm.slice(0, 10), l: [br(d.enviadoEm), '', '', d.tipo === 'holerite' ? 'Salário · holerite' : carteira.rotuloDoDocumento(d.tipo), d.valor ?? '',
           comBaixa && d.tipo === 'holerite' ? (baixa.pago ? 'Pago' + (baixa.como === 'caixa' ? ' pelo Caixa' : '') + (baixa.pagoEm ? ' em ' + br(baixa.pagoEm) : '') : 'A receber') : 'Anexo: ' + d.arquivo] })),
@@ -108,8 +108,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
     /** o Extrato de comissões do mês em planilha (a caixa dos anexos; 19/11/2026) */
     extratoDeComissoes() {
       const br = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
-      const semCnpj = (n: string) => n.replace(/^[\d./-]{6,}\s+/, '').trim() || n;
-      const linhas = [...lista].sort((a, b) => a.data.localeCompare(b.data)).map(c => [br(c.data), semCnpj(c.cliente), c.porte || '', c.descricao, c.oculta ? '' : c.valor,
+      const linhas = [...lista].sort((a, b) => a.data.localeCompare(b.data)).map(c => [br(c.data), semCnpjNoNome(c.cliente), c.porte || '', c.descricao, c.oculta ? '' : c.valor,
         c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(c.pagoEm) : '') : c.situacao === 'recusada' ? 'Recusada' : 'A receber']);
       return { bytes: tf.planilhaXlsx('Comissões', ['Data', 'Cliente', 'Porte', 'Serviço', 'Comissão', 'Status'], linhas), nome: 'Extrato de comissões ' + carteira.mesPorExtenso(m.mes) + '.xlsx' };
     },
@@ -231,7 +230,7 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
     marcarAvulso: () => { setAvulso(true); setClienteCodigo(null); },
     clientesSemCodigo,
     /** a empresa do Cadastro sem código (ou a do cartão CNPJ do MEI): avulsa, com o nome e o porte dela */
-    escolherSemCodigo: (nome: string, porteDela: carteira.Porte | null) => { setAvulso(true); setClienteCodigo(null); setNomeAvulso(porteDela === 'MEI' ? nome.replace(/^[\d./-]+\s+/, '').trim() || nome : nome); if (porteDela) setPorte(porteDela); },
+    escolherSemCodigo: (nome: string, porteDela: carteira.Porte | null) => { setAvulso(true); setClienteCodigo(null); setNomeAvulso(porteDela === 'MEI' ? semCnpjNoNome(nome, /^[\d./-]+\s+/) : nome); if (porteDela) setPorte(porteDela); },
     servicos: servicos.lista, servico, setServico, percentual, oculta,
     /** só o Diretor e o Dono definem a % no lançamento; o texto digitado ('' = a do serviço) e a do serviço, para o lugar vazio */
     podeDefinirPercentual: diretor && !oculta, pctDoDiretor, setPctDoDiretor: (v: string) => setPctDoDiretor(v.replace(/[^\d,.]/g, '').slice(0, 6)),

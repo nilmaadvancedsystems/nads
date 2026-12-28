@@ -57,3 +57,10 @@ describe('o emissor de NFS-e', () => {
     expect(andamentoDaNota({ ...base, status: 'erro' }, agora)).toBe('');
   });
 });
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o tomador e o prestador com letras', () => {
+    expect([documentoValido('12.ABC.345/01DE-35'), documentoValido('12ABC34501DE36')]).toEqual([true, false]);
+    const erros = conferirPedido({ tomador: { documento: '12ABC34501DE35', nome: 'Inventada' }, servico: { descricao: 'Honorários', valor: 1, competencia: '2026-12-31' } });
+    expect(erros).toEqual(['Falta o endereço do tomador (obrigatório quando é CNPJ).']);
+  });
+});

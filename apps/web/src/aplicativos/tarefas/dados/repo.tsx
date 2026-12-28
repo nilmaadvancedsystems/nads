@@ -95,6 +95,8 @@ export interface CadastroAoVivo {
   exemplos: boolean;
   /** grava; a promessa diz se o banco aceitou (o erro já vira aviso na tela) */
   salvar: (c: empresas.cadastro.CadastroDaEmpresa) => Promise<boolean>;
+  /** o cadastro de agora: depois de uma pergunta na tela, o desenhado antes já pode estar velho (28/12/2026) */
+  obter: () => Promise<empresas.cadastro.CadastroDaEmpresa>;
   salvarPlano: (p: empresas.cadastro.PlanoDeContas, c: empresas.cadastro.CadastroDaEmpresa) => Promise<boolean>;
 }
 
@@ -106,7 +108,8 @@ export function useCadastro(nome: string, codigo: number | null): CadastroAoVivo
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   const salvar = useCallback((c: empresas.cadastro.CadastroDaEmpresa) => repo.salvar(nome, c), [repo, nome]);
   const salvarPlano = useCallback((p: empresas.cadastro.PlanoDeContas, c: empresas.cadastro.CadastroDaEmpresa) => repo.salvarPlano(nome, p, c), [repo, nome]);
-  return { cadastro: repo.cadastro(nome, codigo), plano: repo.plano(nome), carregada: repo.carregada(nome), exemplos: repo.exemplos, salvar, salvarPlano };
+  const obter = useCallback(() => repo.obter(nome, codigo), [repo, nome, codigo]);
+  return { cadastro: repo.cadastro(nome, codigo), plano: repo.plano(nome), carregada: repo.carregada(nome), exemplos: repo.exemplos, salvar, obter, salvarPlano };
 }
 
 /**

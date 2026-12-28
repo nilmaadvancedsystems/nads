@@ -19,6 +19,8 @@
 // RBAA vêm DEPOIS dos valores ("…anteriores ao PA 2.635.748,20 0,00 2.635.748,20 (RBT12)") e os meses anteriores vêm aos
 // pares ("01/2025 93.292,63 02/2025 …"), desde janeiro do ano anterior.
 
+import { cnpjsComLetrasNoTexto } from '../../formatos/documento';
+
 /** 'aaaa-mm' */
 export type Competencia = string;
 
@@ -158,19 +160,23 @@ export function extratoDoPgdas(texto: string): ExtratoDoPgdas | null {
   if (!receita) return null;
   // o número da declaração (com rótulo) ou o da apuração (o extrato de 2018 traz sem rótulo, depois de "Informações da
   // Apuração"): o CNPJ básico, o ano e o mês do PA e a sequência
-  const decl = /(?:N[OUº°]\.?|NUMERO)\s*DA DECLARACAO\s*:?\s*(\d{17})/.exec(u)
-    || new RegExp('INFORMACOES DA APURACAO\\s*:?\\s*(\\d{8}' + pa[2] + pa[1] + '\\d{3})\\b').exec(u);
+  const decl = /(?:N[OUº°]\.?|NUMERO)\s*DA DECLARACAO\s*:?\s*([A-Z\d]{8}\d{9})/.exec(u)
+    || new RegExp('INFORMACOES DA APURACAO\\s*:?\\s*([A-Z\\d]{8}' + pa[2] + pa[1] + '\\d{3})\\b').exec(u);
   const seq = decl ? Number(decl[1].slice(14)) : NaN;
   const retificadora = /APURACAO RETIFICADORA|DECLARACAO RETIFICADORA/.test(u) ? true : /APURACAO ORIGINAL/.test(u) ? false : Number.isFinite(seq) ? seq > 1 : null;
   const quando = /(?:(?:DATA\s*(?:E|\/)\s*HORA|DATA)\s*DA TRANSMISSAO|APURADO EM)\s*:?\s*(\d{2})\/(\d{2})\/(20\d{2})(?:\s*(?:AS\s*)?(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(u);
-  const cnpj = /CNPJ\s*(?:MATRIZ|ESTABELECIMENTO)?\s*:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/.exec(u) || /CNPJ\s*BASICO\s*:?\s*(\d{2}\.\d{3}\.\d{3}|\d{8})\b/.exec(u);
+  // o CNPJ com letras completo só o que confere; o básico (8) não tem verificador e precisa ter ao menos um número
+  const rotuloDoCnpj = /CNPJ\s*(?:MATRIZ|ESTABELECIMENTO)?\s*:?\s*$/;
+  const comLetras = cnpjsComLetrasNoTexto(u).find(c => rotuloDoCnpj.test(u.slice(0, c.inicio)))?.cnpj;
+  const cnpj = /CNPJ\s*(?:MATRIZ|ESTABELECIMENTO)?\s*:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/.exec(u)
+    || /CNPJ\s*BASICO\s*:?\s*((?=[A-Z.]*\d)(?:[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}|[A-Z\d]{8}))\b/.exec(u);
   const nome = /NOME EMPRESARIAL\s*:?\s*(.+?)\s+(?:DATA DE ABERTURA|OPTANTE|REGIME DE APURACAO|CNPJ|PERIODO DE APURACAO|2\))/.exec(u);
   return {
     competencia,
     declaracao: decl ? decl[1] : null,
     retificadora,
     transmitidaEm: quando ? quando[3] + '-' + quando[2] + '-' + quando[1] + (quando[4] ? 'T' + quando[4] + ':' + quando[5] + ':' + (quando[6] || '00') : '') : null,
-    cnpj: cnpj ? cnpj[1].replace(/\D/g, '') : null,
+    cnpj: comLetras || (cnpj ? cnpj[1].replace(/[^A-Z\d]/g, '') : null),
     nome: nome ? nome[1].slice(0, 200) : null,
     receita,
     // o rótulo entre parênteses vem antes ou depois dos valores, conforme a versão do extrato
@@ -212,7 +218,8 @@ function atividadesDe(texto: string): AtividadeDoExtrato[] {
 
 /** o extrato é desta empresa? (pelo CNPJ básico: os 8 primeiros números). Sem CNPJ no extrato, não dá para dizer: false. */
 export function extratoDaEmpresa(e: ExtratoDoPgdas, cnpjDaEmpresa: string): boolean {
-  const a = String(e.cnpj || '').replace(/\D/g, '').slice(0, 8);
-  const b = String(cnpjDaEmpresa || '').replace(/\D/g, '').slice(0, 8);
+  const basico = (v: string) => String(v || '').toUpperCase().replace(/[^A-Z\d]/g, '').slice(0, 8);
+  const a = basico(e.cnpj || '');
+  const b = basico(cnpjDaEmpresa);
   return a.length === 8 && a === b;
 }

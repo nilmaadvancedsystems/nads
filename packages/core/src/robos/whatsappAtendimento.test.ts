@@ -1218,3 +1218,8 @@ describe('semOutraEmpresa (22/12/2026)', () => {
     expect(semOutraEmpresa(null, ['456'])).toBeNull();
   });
 });
+
+it('o CNPJ com letras também não vai ao Claude', () => {
+  const p = W.perguntaAoClaude('meu cnpj é 12abc34501de35 e 11222333000181', 'EMPRESA INVENTADA');
+  expect(p).toContain('meu cnpj é [número] e [número]');
+});

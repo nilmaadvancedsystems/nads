@@ -47,5 +47,10 @@ igual('dígitos repetidos', n('11111111111111'), '');
 igual('tamanho 12', n('123456789012'), '');
 igual('tamanho 15', n('112223330001811'), '');
 
+// o CNPJ com letras (28/12/2026) fica inteiro; com o dígito errado não vai ao SIEG, nem vira CPF
+igual('CNPJ com letras', n('12.ABC.345/01DE-35'), '12ABC34501DE35');
+igual('CNPJ com letras, DV errado', n('12ABC34501DE36'), '');
+igual('letras com DV errado em Física não derivam CPF', n('424607276ABC69', 'Física'), '');
+
 console.log(total - falhas + '/' + total + ' ok' + (falhas ? ' - ' + falhas + ' falharam' : ''));
 process.exit(falhas ? 1 : 0);

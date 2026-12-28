@@ -163,7 +163,8 @@ export function useLancamentosLcdpr() {
         const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
         // o combustível, no Banco do Brasil (vale antes da conta lembrada do posto)
         const novos = lcdpr.comContaDeCostume(lcdpr.comContaDosFornecedores(comAConta, contasLembradas()), r.atual()).map(l => ({ ...l, id: proximo++ }));
-        const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos);
+        const noutrosMeses = lerSessao().porMes.filter(x => x.competencia !== mes).flatMap(x => x.lancamentos);
+        const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos, noutrosMeses);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
         const imp: lcdpr.ImportacaoDoMes = { id: novoId(), arquivo, bytes, em: new Date().toISOString(), quantos: j.entraram.length, repetidos: j.repetidos, erro: '', ids: j.entraram.map(l => l.id), desfeita: '', por: '' };
@@ -183,7 +184,7 @@ export function useLancamentosLcdpr() {
     const lido = lcdpr.lerDoSieg(n, r.atual(), (() => { let i = 1; return () => i++; })());
     const { entraram, repetidos } = juntar('SIEG (' + lido.notas + ' nota(s) e ' + lido.fretes + ' CT-e)', 0, lido.lancamentos, mes);
     const fora = [lido.canceladas ? lido.canceladas + ' cancelada(s)' : '', lido.entradas ? lido.entradas + ' nota(s) de entrada (venda)' : ''].filter(Boolean).join(' e ');
-    toast((varios ? formatos.mesCurto(mes) + ': ' : '') + entraram + ' lançamento(s) do SIEG' + (repetidos ? '; ' + repetidos + ' já estavam no mês' : '') + (fora ? '; ficaram de fora ' + fora : '') + '.');
+    toast((varios ? formatos.mesCurto(mes) + ': ' : '') + entraram + ' lançamento(s) do SIEG' + (repetidos ? '; ' + repetidos + (varios ? ' já estavam nos meses abertos' : ' já estavam no mês') : '') + (fora ? '; ficaram de fora ' + fora : '') + '.');
     if (lido.semItens) aviso({ tom: 'info', titulo: 'O SIEG veio sem os itens das notas', texto: 'O mês tem notas demais para o resumo guardar os itens: as notas entraram em REVISAR (sem o NCM para classificar).' });
   };
 

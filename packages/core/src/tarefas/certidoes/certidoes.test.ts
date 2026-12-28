@@ -1,6 +1,6 @@
 // A certidão municipal de Taiobeiras e o lote do dia (27/11/2026). Dados inventados, no desenho da certidão real.
 import { describe, expect, it } from 'vitest';
-import { certidaoFgtsDoTexto, certidaoMunicipalDoTexto, certidoesParaPedir, nomeDoPdfDaCertidao, somarDias, type CertidoesDaEmpresa } from './index';
+import { certidaoFgtsDoTexto, certidaoMunicipalDoTexto, certidaoTrabalhistaDoTexto, certidoesParaPedir, nomeDoPdfDaCertidao, somarDias, type CertidoesDaEmpresa } from './index';
 
 /** um CNPJ inventado com os dígitos verificadores certos (a base de 12 números) */
 function comDv(base: string): string {
@@ -122,5 +122,15 @@ describe('as pendências na tela do responsável (01/12/2026)', () => {
     const fgts = pendenciasDoResumo({ codigo: 9002, fgtsImpedimento: { texto: 'Constam impedimentos na CAIXA.', em: '2026-12-01T12:00:00Z' } });
     expect(fgts[0]).toMatchObject({ codigo: 9002, orgao: 'fgts', empresa: '' });
     expect(ordenarPendencias([...lidas, ...fgts]).map(p => p.codigo)).toEqual([9002, 9001]);
+  });
+});
+
+describe('a certidão com o CNPJ com letras', () => {
+  it('lê o CNPJ depois do rótulo, com e sem pontuação; o que não confere não entra mutilado', () => {
+    const texto = (doc: string) => 'CERTIDÃO NEGATIVA DE DÉBITOS TRABALHISTAS Nome: EMPRESA INVENTADA LTDA CNPJ: ' + doc + ' Certidão nº: 1/2026 Validade: 26/05/2027';
+    expect(certidaoTrabalhistaDoTexto(texto('12.ABC.345/01DE-35'))?.cnpj).toBe('12ABC34501DE35');
+    expect(certidaoTrabalhistaDoTexto(texto('12ABC34501DE35'))?.cnpj).toBe('12ABC34501DE35');
+    expect(certidaoTrabalhistaDoTexto(texto('99.888.777/0001-66'))?.cnpj).toBe('99888777000166');
+    expect(certidaoTrabalhistaDoTexto(texto('12.ABC.345/01DE-00'))?.cnpj).toBeNull();
   });
 });

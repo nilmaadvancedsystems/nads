@@ -6,9 +6,10 @@ import { useRef, useState } from 'react';
 import { Senha } from './SegredosDaEmpresa';
 import type { VmCofre } from './useCofre';
 import { useImportarCertificados, type EmpresaDoCertificado } from './useImportarCertificados';
+import { formatos } from '@nads/core';
 
 const data = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
-const cnpj = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const cnpj = (d: string) => (formatos.ehCnpj(d) ? formatos.documentoComPontuacao(d) : d);
 
 export function EscolherEmpresa({ lista, achada, onEscolher }: { lista: readonly EmpresaDoCertificado[]; achada: boolean; onEscolher: (e: EmpresaDoCertificado) => void }) {
   const [q, setQ] = useState('');

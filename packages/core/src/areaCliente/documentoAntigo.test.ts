@@ -43,3 +43,12 @@ describe('o documento antigo do RH sob pedido (ficha 37)', () => {
     expect(mesComArquivoDp('2025-12', '2026-01')).toBe(true);
   });
 });
+
+describe('o informe com o CNPJ com letras', () => {
+  it('lê a fonte pagadora e confere a empresa', () => {
+    const t = 'Fonte Pagadora Pessoa Jurídica CNPJ/CPF 12.ABC.345/01DE-35 Nome EMPRESA INVENTADA';
+    expect(cnpjDaFontePagadora(t)).toBe('12ABC34501DE35');
+    expect(informeDaEmpresa(t, '12.ABC.345/01DE-35')).toBe(true);
+    expect(informeDaEmpresa(t, '12345000000100')).toBe(false);
+  });
+});

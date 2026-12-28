@@ -64,6 +64,8 @@ export function useChequeEspecial() {
       pendencias: ch.pendencias,
       /** os meses sem o razão (16/11/2026): os dias negativos deles saem todos do extrato */
       semRazao: ch.semRazao.map(m => tarefas.rotuloNumericoCompetencia(m)),
+      /** o extrato veio sem o saldo anterior (28/12/2026): só avisa */
+      semAbertura: ch.semAbertura,
     };
   });
 

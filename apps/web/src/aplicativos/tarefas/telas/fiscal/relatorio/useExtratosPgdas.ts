@@ -85,19 +85,19 @@ export function useExtratosPgdas() {
   useEffect(() => {
     let vale = true;
     void dadosDaEmpresaNoEntregas().then(m => {
-      if (vale) setDocumentos(new Map([...m].map(([codigo, d]) => [codigo, String(d.documento || '').replace(/\D/g, '')] as const)));
+      if (vale) setDocumentos(new Map([...m].map(([codigo, d]) => [codigo, formatos.limparDocumento(d.documento)] as const)));
     });
     return () => { vale = false; };
   }, []);
 
-  // o CNPJ (14 dígitos, e o básico de 8 como segunda chance: o extrato traz o do estabelecimento) → o cliente do escritório
+  // o CNPJ (14 posições, e o básico de 8 como segunda chance: o extrato traz o do estabelecimento) → o cliente do escritório
   const porCnpj = new Map<string, { codigo: number; nome: string; email: string }>();
   const porBasico = new Map<string, { codigo: number; nome: string; email: string }[]>();
   for (const emp of tarefas.listarEmpresas()) {
     if (emp.codigo == null) continue;
     const c = cadastros.porId.get(formatos.slug(emp.nome));
     const item = { codigo: emp.codigo, nome: emp.nome, email: (c?.contato?.email || '').trim().toLowerCase() };
-    const cnpjs = new Set([documentos.get(emp.codigo) || '', (c?.cnpj || '').replace(/\D/g, '')].filter(x => x.length === 14));
+    const cnpjs = new Set([documentos.get(emp.codigo) || '', formatos.limparDocumento(c?.cnpj)].filter(formatos.ehCnpj));
     for (const cnpj of cnpjs) {
       porCnpj.set(cnpj, item);
       const base = porBasico.get(cnpj.slice(0, 8)) || [];
@@ -105,7 +105,7 @@ export function useExtratosPgdas() {
     }
   }
   const clienteDoCnpj = (cnpj: string) => {
-    const d = cnpj.replace(/\D/g, '');
+    const d = formatos.limparDocumento(cnpj);
     const exato = porCnpj.get(d);
     if (exato) return exato;
     const mesmaBase = porBasico.get(d.slice(0, 8)) || [];

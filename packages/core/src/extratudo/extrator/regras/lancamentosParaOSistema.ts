@@ -9,6 +9,7 @@ import type { EmpresaExtrator, Lado, Lancamento, LancamentoDoArquivo } from '../
 import { bancoDoArquivo } from './bancos';
 import { conferir } from './conferencia';
 import type { CorrecaoDoRazao } from './correcoes';
+import { cnpjsComLetrasNoTexto } from '../../../formatos';
 import { palavras } from './texto';
 
 /** O lançamento do banco que falta no razão (o dia, o valor com sinal e o histórico do extrato). */
@@ -29,7 +30,8 @@ const PARECIDO_MINIMO = 0.5;
 
 /** As palavras que dizem o tipo do lançamento: sem as que têm número (o documento, o NSU, a data). */
 function chave(historico: string): Set<string> {
-  return new Set(palavras(historico).filter(p => !/\d/.test(p)));
+  const sem = cnpjsComLetrasNoTexto(historico).reverse().reduce((t, c) => t.slice(0, c.inicio) + ' ' + t.slice(c.fim), historico);
+  return new Set(palavras(sem).filter(p => !/\d/.test(p)));
 }
 
 function semelhanca(a: Set<string>, b: Set<string>): number {

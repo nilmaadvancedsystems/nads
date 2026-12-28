@@ -49,14 +49,23 @@ function candidatas(g: { valor: number; vencimento: string }, saidas: readonly S
 
 /**
  * As guias pagas pelo extrato: id -> 'dd/mm/aaaa' (a data da saída). Só a guia com UMA candidata, e só se essa saída
- * não for candidata de outra guia. A guia que já tem `pagoEm` fica como está (não entra nem disputa).
+ * não for candidata de outra guia. A guia que já tem `pagoEm` fica como está (não entra nem disputa), mas a saída que a
+ * pagou (a data e o valor) não serve a outra, nem numa volta seguinte do robô (28/12/2026).
  */
 export function guiasPagasPeloExtrato(
   guias: readonly { id: string; valor: number; vencimento: string; pagoEm?: string }[],
   saidas: readonly SaidaDoExtrato[],
 ): Map<string, string> {
   const abertas = guias.filter(g => !g.pagoEm);
-  const porGuia = abertas.map(g => ({ id: g.id, c: candidatas(g, saidas) }));
+  const usadas = new Set<SaidaDoExtrato>();
+  for (const g of guias) {
+    if (!g.pagoEm) continue;
+    const doDia = saidas.filter(s => !usadas.has(s) && s.valor < 0 && centavos(s.valor) === centavos(g.valor) && brDe(s.data) === g.pagoEm);
+    const usada = doDia.find(s => DE_GUIA.test(s.historico)) ?? doDia[0];
+    if (usada) usadas.add(usada);
+  }
+  // tira a usada DEPOIS de escolher as candidatas: sem a de cara de guia, a sobra sem cara de guia não passa a valer
+  const porGuia = abertas.map(g => ({ id: g.id, c: candidatas(g, saidas).filter(s => !usadas.has(s)) }));
   const usos = new Map<SaidaDoExtrato, number>();
   for (const { c } of porGuia) for (const s of c) usos.set(s, (usos.get(s) ?? 0) + 1);
   const pagas = new Map<string, string>();

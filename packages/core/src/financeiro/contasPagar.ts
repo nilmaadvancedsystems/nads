@@ -4,6 +4,7 @@
 // mesmo dia), os anexos (o boleto e o comprovante), a situação (Em aberto, Vencida, Paga, pelas datas), o aviso de
 // vencimento do Painel e o relatório em planilha. Puro: sem banco e sem tela.
 // O banco é financeiroFornecedores/{id} e financeiroContasPagar/{id} (apps/web/.../dados/contasPagar.firestore.ts).
+import { cnpjValido, documentoDigitado, ehCnpj } from '../formatos';
 import { dataValida, type ContaDoPlano } from './index';
 import { xlsxDeLinhas, type CelulaDoDemonstrativo } from './demonstrativo';
 
@@ -168,12 +169,14 @@ export function conferirPagamento(p: Pick<PagamentoDaConta, 'data' | 'valorPago'
   return erros;
 }
 
-/** O que está errado no fornecedor (o CNPJ/CPF é opcional, mas com 11 ou 14 dígitos). */
+/** O que está errado no fornecedor (o CNPJ/CPF é opcional, mas com 11 ou 14 posições). */
 export function conferirFornecedor(f: Pick<Fornecedor, 'razaoSocial' | 'nomeFantasia' | 'documento'>): string[] {
   const erros: string[] = [];
   if ((f.razaoSocial || f.nomeFantasia || '').trim().length < 2) erros.push('Informe a razão social ou o nome fantasia.');
-  const d = (f.documento || '').replace(/\D/g, '');
-  if (d && d.length !== 11 && d.length !== 14) erros.push('O CNPJ tem 14 dígitos e o CPF, 11.');
+  const d = documentoDigitado(f.documento);
+  if (d && d.length !== 11 && !ehCnpj(d)) erros.push('O CNPJ tem 14 caracteres e o CPF, 11 números.');
+  // o CNPJ com letras só passa se confere: com o verificador errado, as letras se perderiam ao gravar
+  else if (/[A-Z]/.test(d) && !cnpjValido(d)) erros.push('O CNPJ não confere.');
   return erros;
 }
 

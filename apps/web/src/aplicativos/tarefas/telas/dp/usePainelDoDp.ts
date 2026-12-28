@@ -27,6 +27,7 @@ export type Agrupar = 'nenhum' | 'responsavel' | 'agrupamento';
 
 // as abas do DP: em abasDoPainel.ts (a rota lê sem baixar este painel)
 import { ABAS_DO_PAINEL, type AbaDoPainel } from './abasDoPainel';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 export { ABAS_DO_PAINEL, type AbaDoPainel };
 /** a cor do painel do número (DP › Resumo) */
 export type TomDoNumero = 'info' | 'ok' | 'aviso' | 'marca' | 'laranja' | 'roxo' | 'ciano' | 'neutro';
@@ -180,10 +181,9 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   });
 
   // a busca pelo nome, pelo código e, como nas Configurações, pelo CNPJ/CPF (com ou sem pontos)
-  const buscaDigitos = busca.replace(/\D/g, '');
   const achadas = busca.trim() ? new Set([
     ...empresas.buscarEmpresas(todas.map(c => ({ codigo: c.codigo, nome: c.nomeNaTela, regime: c.enquadramento })), busca).map(e => e.codigo),
-    ...(buscaDigitos.length >= 5 ? todas.filter(c => c.documento.includes(buscaDigitos)).map(c => c.codigo) : []),
+    ...todas.filter(c => documentoCombina(c.documento, busca, 5)).map(c => c.codigo),
   ]) : null;
   // o filtro Pendente em saiu (12/11/2026: "quando eu marco filtros do dp ele buga a reinf"; "volta com o da reinf e remove esse")
   const filtradas = todas.filter(c => (!achadas || achadas.has(c.codigo)) && (!responsavel.length || responsavel.includes(c.responsavelNome)) && (!entrega.length || entrega.includes(c.entrega)) && (!filtroReinf.length || filtroReinf.includes(rotuloDaReinf(c) ?? ''))

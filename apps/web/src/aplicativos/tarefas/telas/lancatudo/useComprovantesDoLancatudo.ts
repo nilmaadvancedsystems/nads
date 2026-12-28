@@ -51,6 +51,19 @@ export function porQueNaoLeu(texto: string): string {
 }
 
 /**
+ * As páginas de um PDF de vários que parecem comprovante e não foram lidas (28/12/2026: sumiam sem aviso). Só a que tem
+ * palavra de pagamento e um valor com cara de dinheiro; verso, termos e página em branco não avisam.
+ */
+export function paginasNaoLidas(textos: readonly string[], lidas: ReadonlySet<number>): { pagina: number; erro: string }[] {
+  return textos.flatMap((texto, i) => {
+    const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (lidas.has(i) || !/comprovante|\bpix\b|transferencia|pagamento|\bted\b|boleto/.test(t) || !/(r\$|\bvalor\b)[^\d\n]{0,25}\d[\do.]*,[\do]{2}/.test(t)) return [];
+    const porque = porQueNaoLeu(texto);
+    return [{ pagina: i + 1, erro: 'Página ' + (i + 1) + ' não foi lida: ' + (porque.startsWith('Não achei o valor') ? 'não achei o valor. Confira o papel e importe de novo.' : porque) }];
+  });
+}
+
+/**
  * Os comprovantes de fora do mês aberto (17/12/2026, o laboratório: 36 PDFs de janeiro e fevereiro entraram em março sem aviso,
  * e a tela só dizia "36 sem linha no extrato"). Só avisa: o casamento aceita até 3 dias de distância, então os do começo e do
  * fim da folga ficam de fora do aviso. Agrupa por arquivo, com as datas.
@@ -163,7 +176,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
    * o Sicoob imprime dois boletos pagos na mesma página, e só o 1º era lido), a página com mais de um comprovante vira um por
    * pedaço (repartirComprovantes), com a parte. O identificador (código de barras, ID do Pix, autenticação...) é o do texto lido.
    */
-  async function ler(nome: string, bytes: Uint8Array, driveId?: string): Promise<lt.ComprovanteDoLancatudo[]> {
+  async function ler(nome: string, bytes: Uint8Array, erros: ResumoDaLeitura['erros'], driveId?: string): Promise<lt.ComprovanteDoLancatudo[]> {
     const base = { ...(driveId ? { driveId } : {}), em: new Date().toISOString(), por: vm.quem };
     const paginas = await paginasDoArquivo(nome, bytes);
     const ehPdf = /\.pdf$/i.test(nome);
@@ -172,6 +185,8 @@ export function useComprovantesDoLancatudo(vm: Vm) {
       const pedacos = lt.repartirComprovantes(texto);
       return pedacos.flatMap((s, j) => { const lido = lt.lerComprovante(s); return lido ? [{ i, j, varios: pedacos.length > 1, s, lido }] : []; });
     });
+    // com vários no arquivo, a página que não deu comprovante entra no aviso; os lidos gravam igual (28/12/2026)
+    if (achados.length > 1) for (const p of paginasNaoLidas(textos, new Set(achados.map(a => a.i)))) erros.push({ nome, erro: p.erro });
     // duas ou mais páginas (ou pedaços) com valor: um comprovante para cada; senão, o arquivo inteiro como sempre
     if (achados.length > 1) {
       return achados.map(a => ({
@@ -196,7 +211,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
       setLendo('Lendo ' + (i + 1) + ' de ' + arquivos.length + ': ' + f.name);
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
-        const cs = await ler(f.name, bytes);
+        const cs = await ler(f.name, bytes, r.erros);
         const url = URL.createObjectURL(new Blob([bytes.slice()], { type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + (/png$/i.test(f.name) ? 'png' : 'jpeg') }));
         for (const c of cs) locais.current.set(c.id, url);
         lote.juntar(cs);
@@ -265,7 +280,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
       try {
         const bytes = new Uint8Array(await drive.baixar(c.id, c.nome, t => setLendo(t + ' (' + (i + 1) + ' de ' + escolhidos.length + ')')));
         setLendo('Lendo ' + (i + 1) + ' de ' + escolhidos.length + ': ' + c.nome);
-        lote.juntar(await ler(c.nome, bytes, c.id));
+        lote.juntar(await ler(c.nome, bytes, r.erros, c.id));
       } catch (e) { r.erros.push({ nome: c.nome, erro: mensagem(e) }); }
     }
     await lote.fim();

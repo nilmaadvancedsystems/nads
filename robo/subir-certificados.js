@@ -39,7 +39,8 @@ const POR = 'Robô (subir-certificados)';
 const pad2 = n => String(n).padStart(2, '0');
 const dataLocal = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 const hoje = dataLocal(new Date());
-const so = s => String(s == null ? '' : s).replace(/\D/g, '');
+const { limparDocumento, documentoComPontuacao } = require('./gerado/documento');
+const so = s => limparDocumento(s);   // só é usada em CNPJ/CPF; o CNPJ com letras fica inteiro
 // o Entregas perdeu o zero à esquerda de alguns CPF/CNPJ (igual ao arquivador-cadastro)
 const doc = s => { const d = so(s); return d.length === 10 || d.length === 13 ? '0' + d : d; };
 // o mesmo slug do @nads/core/formatos
@@ -172,7 +173,7 @@ function semSenha(i) {
 }
 const csvCel = v => { const s = String(v == null ? '' : v); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const dataBr = iso => (iso ? iso.split('-').reverse().join('/') : '');
-const docFmt = d => (d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : d);
+const docFmt = d => documentoComPontuacao(d);
 
 async function main() {
   const lista = arg('--lista', null);

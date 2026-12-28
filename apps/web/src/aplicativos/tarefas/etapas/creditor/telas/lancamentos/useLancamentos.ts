@@ -55,7 +55,11 @@ export function useLancamentos() {
       return { id: t.id, nf: t.nf, sacado: t.sacado, liquidacao: t.liquidacao, valor: cr.liquidoDoTitulo(t), td: td.data + ' · ' + cr.reais(td.valor) };
     }),
     /** os sem crédito que nenhum TD explica */
-    semCredito: s.d.semCredito.filter(t => !s.d.descontados.has(t.id)).map(t => ({ id: t.id, nf: t.nf, sacado: t.sacado, liquidacao: t.liquidacao, valor: cr.liquidoDoTitulo(t) })),
+    semCredito: s.d.semCredito.filter(t => !s.d.descontados.has(t.id)).map(t => ({ id: t.id, nf: t.nf, sacado: t.sacado, liquidacao: t.liquidacao, valor: cr.liquidoDoTitulo(t),
+      /** dos últimos dias do último mês: pode ter sido creditado no seguinte (28/12/2026) */
+      noFimDoMes: cr.noFimDoUltimoMes(t.liquidacao, s.estado.competencia) })),
+    /** o último mês da competência ('MM/AAAA'), para o texto dos sem crédito */
+    ultimoMes: cr.rotuloCompetencia(cr.mesesDaCompetencia(s.estado.competencia).pop() || ''),
     creditosSemTitulo: s.d.creditosSemTitulo.map(c => ({ data: c.data, valor: c.valor, historico: c.historico })),
     divergentes: divergentes.map(f => f.data + ': diferença de ' + cr.reais(f.diferenca)),
     podeBaixar: lancamentos.length > 0 && divergentes.length === 0 && contasOk && s.contas.extratoChegou,

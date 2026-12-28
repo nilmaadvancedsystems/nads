@@ -9,7 +9,8 @@ import type { LancamentoSci, LinhaDoNads, OpcoesDoSci, ResumoDoSci } from '../ti
 import { lerPlanilhaDoNads } from './leitura';
 import { classificacaoNormal } from './dePara';
 import { contaDoPlano, type ContaDoPlanoSci, type PlanoSci } from './plano';
-import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
+import { cpfValido } from '../../empresas/cadastro/receita';
+import { cnpjValido, ehCnpj, limparDocumento } from '../../formatos';
 
 /**
  * As 11 colunas da planilha do SCI, as do modelo "nads" do Gerador de integração de lançamentos contábeis por planilha, na
@@ -37,12 +38,13 @@ export const COLUNAS_DA_CONFERENCIA = [...COLUNAS_DO_SCI, 'Nome da conta D', 'No
 /** O lote cabe em 10 letras no SCI. */
 export const TAMANHO_DO_LOTE = 10;
 
-const so = (s: string) => s.replace(/\D/g, '');
+// só entra CNPJ/CPF aqui: o CNPJ com letras fica inteiro
+const so = (s: string) => limparDocumento(s);
 
-/** O CNPJ (ou CPF) com a máscara de sempre; como veio, se não tiver 14 nem 11 números. */
+/** O CNPJ (ou CPF) com a máscara de sempre; como veio, se não tiver 14 posições nem 11 números. */
 export function documentoComMascara(doc: string): string {
   const d = so(doc);
-  if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  if (ehCnpj(d)) return d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
   if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
   return doc.trim();
 }
@@ -172,7 +174,7 @@ function problemasNoPlano(plano: PlanoSci, lado: 'débito' | 'crédito', codigo:
 export function participanteValido(doc: string | null | undefined, cnpjDaEmpresa = ''): string {
   let d = so(doc || '');
   // o BB imprime o CPF com 14 dígitos ("000" + CPF): vai o CPF
-  if (d.length === 14 && d.startsWith('000') && !cnpjValido(d) && cpfValido(d.slice(3))) d = d.slice(3);
+  if (ehCnpj(d) && d.startsWith('000') && !cnpjValido(d) && cpfValido(d.slice(3))) d = d.slice(3);
   if (!(cnpjValido(d) || cpfValido(d))) return '';
   return d === so(cnpjDaEmpresa) ? '' : d;
 }

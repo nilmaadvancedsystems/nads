@@ -3,6 +3,7 @@
 // duplicatas, uma parcela só, no valor da nota, vencendo na emissão. As lidas ficam na memória da aba, por empresa e mês, e
 // entram na lista das Notas fiscais e nas sugestões da janela do lançamento, junto das de teste.
 import type { NotaDeTeste } from './SecoesDoExtratudo';
+import { formatos } from '@nads/core';
 
 const importadas = new Map<string, NotaDeTeste[]>();
 const ouvintes = new Set<() => void>();
@@ -40,7 +41,7 @@ export function lerNotaDoXml(xml: string, nomeDaEmpresa: string, cnpjDaEmpresa =
   const ide = um('ide');
   if (!ide) return { erro: 'sem-nota' };
   const emit = um('emit'), dest = um('dest');
-  const so = (s: string) => s.replace(/\D/g, '');
+  const so = formatos.limparDocumento;
   const cnpjEmit = so((emit && (texto('CNPJ', emit) || texto('CPF', emit))) || '');
   const cnpjDest = so((dest && (texto('CNPJ', dest) || texto('CPF', dest))) || '');
   const empresa = so(cnpjDaEmpresa);
@@ -58,7 +59,7 @@ export function lerNotaDoXml(xml: string, nomeDaEmpresa: string, cnpjDaEmpresa =
     ? dups.map((d, i) => ({ n: i + 1, vencimento: texto('dVenc', d) || emissao, valor: centavos(texto('vDup', d)), casa: null }))
     : [{ n: 1, vencimento: emissao, valor: total, casa: null }];
   const modelo = texto('mod', ide) === '65' ? 'NFC-e 65' : 'NF-e 55';
-  const chaveDeAcesso = [(um('infNFe')?.getAttribute('Id') || '').replace(/^NFe/, ''), texto('chNFe')].find(c => /^\d{44}$/.test(c));
+  const chaveDeAcesso = [(um('infNFe')?.getAttribute('Id') || '').replace(/^NFe/, ''), texto('chNFe')].find(formatos.ehChave);
   return { nota: {
     numero: texto('nNF', ide), tipo: venda ? 'Venda' : 'Compra', modelo, empresa: (outro && texto('xNome', outro)) || '—',
     cnpj: ehEmitente ? cnpjDest : cnpjEmit, emissao, total, parcelas, ...(chaveDeAcesso ? { chave: chaveDeAcesso } : {}),

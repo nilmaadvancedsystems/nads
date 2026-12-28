@@ -57,8 +57,14 @@ export function useVendasPorSegmento() {
     setFalhas(erros);
     if (!lidas.length) { andamento.desistir(); return; }
     s.mudar(e => {
+      // a do mês também tira as vendas daquele mês da planilha do período todo, para não contar em dobro (28/12/2026)
       const ficam = mes
-        ? e.planilhas.filter(p => !(p.segmento === seg && p.mes === mes))
+        ? e.planilhas.flatMap(p => {
+          if (p.segmento !== seg) return [p];
+          if (p.mes) return p.mes === mes ? [] : [p];
+          const vendas = p.vendas.filter(v => mesDaChave(v.chaveData) !== mes);
+          return vendas.length ? [{ ...p, vendas }] : [];
+        })
         : e.planilhas.filter(p => p.segmento !== seg);
       return comPlanilhas(e, [...ficam, ...lidas]);
     });

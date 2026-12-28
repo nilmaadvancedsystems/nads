@@ -4,8 +4,8 @@
 // casa com a linha do extrato pelo valor e pela data (até 3 dias), e o CPF/CNPJ e o nome dele ajudam a achar a conta: as
 // regras de favorecido e as contas aprendidas olham também o comprovante. Do PDF só ficam esses dados; o arquivo fica no Drive
 // (ou no computador de quem enviou).
-import { normalizarTexto } from '../../formatos';
-import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
+import { cnpjValido, cnpjsComLetrasNoTexto, ehCnpj, normalizarTexto } from '../../formatos';
+import { cpfValido } from '../../empresas/cadastro/receita';
 import type { ItemDeTexto } from '../../extratudo/extrator/regras/extrato';
 
 export type TipoDeComprovante = 'pix' | 'transferencia' | 'boleto' | 'guia' | 'outro';
@@ -181,7 +181,10 @@ function documentoDaLinha(linha: string, norm: string, b: string, miolo = ''): s
   let l = linha;
   for (const m of b.matchAll(TELEFONE)) l = l.slice(0, m.index) + ' '.repeat(m[0].length) + l.slice((m.index ?? 0) + m[0].length);
   const chave = /\bchave\b/.test(norm);
+  // o CNPJ com letras da linha; vale o que aparecer primeiro
+  const comLetras = cnpjsComLetrasNoTexto(l)[0];
   for (const m of l.matchAll(DOC)) {
+    if (comLetras && comLetras.inicio < m.index) break;
     // na chave Pix, 11 dígitos soltos tanto são CPF quanto celular (DDD + 9 dígitos): não servem. O CNPJ e o CPF com os
     // pontos servem: a chave é de quem recebe. 17/12/2026 (rodada 6, o Pix do BB): servem quando o miolo bate com o do CPF
     // mascarado logo acima ("CPF: ***.456.789-**") e os dígitos verificadores fecham; o celular não fecha as duas coisas
@@ -192,7 +195,7 @@ function documentoDaLinha(linha: string, norm: string, b: string, miolo = ''): s
     const d = soDigitos(m[0]);
     if (d) return d;
   }
-  return cnpjDoOcr(l);
+  return comLetras?.cnpj || cnpjDoOcr(l);
 }
 
 /** os centavos do número; no milhar com vírgula do OCR ("5,894,49", 17/12/2026) só a última vírgula é a dos centavos */
@@ -438,15 +441,31 @@ function anoDasDatas(linhas: readonly string[]): string {
   return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 }
 
+/**
+ * A data com o mês por extenso ("03 NOV 2026", "3 de novembro de 2026", "03/nov/2026") ou o ano com 2 dígitos ("03/11/26"),
+ * que saíam vazias (28/12/2026). Só com o dia; a linha de emissão, vencimento, referência ou competência não vale.
+ */
+const MESES = ['jan(?:eiro)?', 'fev(?:ereiro)?', 'mar(?:co)?', 'abr(?:il)?', 'mai(?:o)?', 'jun(?:ho)?', 'jul(?:ho)?', 'ago(?:sto)?', 'set(?:embro)?', 'out(?:ubro)?', 'nov(?:embro)?', 'dez(?:embro)?'];
+const SEPARA = String.raw`(?:\s+de\s+|\s*[/.-]\s*|\s+)`;
+const DATA_POR_EXTENSO = new RegExp(String.raw`(?<![\d/.,])(\d{1,2})\s*[º°]?${SEPARA}(${MESES.join('|')})(?![a-z])\.?${SEPARA}(\d{4})(?!\d)`, 'g');
+const DATA_DE_ANO_CURTO = /(?<![\d/.,])(\d{2})\/(\d{2})\/(\d{2})(?![\d/]|[.,]\d)/g;
+function outrasDatas(l: string): string[] {
+  const t = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/vencimento|emissao|emitid|gerad|referen|competencia|nascimento/.test(t)) return [];
+  const extenso = [...t.matchAll(DATA_POR_EXTENSO)].map(m => dataQueExiste(m[1].padStart(2, '0'), String(MESES.findIndex(x => x.startsWith(m[2].slice(0, 3))) + 1).padStart(2, '0'), m[3]));
+  const curtas = [...t.matchAll(DATA_DE_ANO_CURTO)].map(m => dataQueExiste(m[1], m[2], '20' + m[3]));
+  return [...extenso, ...curtas].filter(Boolean);
+}
+
 /** a primeira data que existe na linha, dd/mm/aaaa ou aaaa-mm-dd, em 'aaaa-mm-dd' (a que não existe é pulada) */
-function dataDaLinha(l: string | undefined, anoDoTexto = ''): string {
+function dataDaLinha(l: string | undefined, anoDoTexto = '', comOutras = true): string {
   if (!l) return '';
   for (const m of l.matchAll(DATA_G)) { const d = dataQueExiste(m[1] || m[4], m[2] || m[5], m[3] || m[6], anoDoTexto); if (d) return d; }
   for (const m of l.matchAll(DATA_ISO_G)) { const d = dataQueExiste(m[3], m[2], m[1], anoDoTexto); if (d) return d; }
-  return '';
+  return comOutras ? outrasDatas(l)[0] ?? '' : '';
 }
 /** a linha tem alguma coisa com cara de data, mesmo que não exista */
-const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test(l));
+const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test(l) || outrasDatas(l).length > 0);
 
 /**
  * A data do pagamento (não o vencimento nem a emissão), senão a primeira do comprovante. 17/12/2026: "Pagamento : dd/mm"
@@ -482,10 +501,12 @@ function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: bool
   for (const pulaCabecalho of [true, false]) {
     for (let i = 0; i < linhas.length; i++) {
       if (/vencimento/.test(norm[i]) || (pulaCabecalho && cabecalho(i))) continue;
-      const d = dataDaLinha(linhas[i], ano);
+      const d = dataDaLinha(linhas[i], ano, false);
       if (d) return d;
     }
   }
+  // sem data numérica nenhuma, a por extenso ou de ano curto (28/12/2026)
+  for (const l of linhas) { const d = outrasDatas(l)[0]; if (d) return d; }
   return '';
 }
 
@@ -526,7 +547,8 @@ const PALAVRA_SOLTA = new Set(['ltda', 'eireli', 'epp', 'original', 'federal', '
 function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): string {
   // 17/12/2026 (o laboratório): sai o número no fim do nome (o MEI "Fulano de Tal 123456789", o CPF colado) e o número da nota
   // ("FORNECEDOR NF123456"); a "/" solta nas pontas ("Beneficiário original /" partido pelo OCR)
-  const limpa = (s: string) => s.replace(DOC, ' ').replace(/\b(cpf|cnpj)\b.*$/i, '').replace(/\s+nf\.?\s*[\d.\-/]+\s*$/i, '')
+  const semComLetras = (s: string) => cnpjsComLetrasNoTexto(s).reverse().reduce((t, c) => t.slice(0, c.inicio) + ' ' + t.slice(c.fim), s);
+  const limpa = (s: string) => semComLetras(s).replace(DOC, ' ').replace(/\b(cpf|cnpj)\b.*$/i, '').replace(/\s+nf\.?\s*[\d.\-/]+\s*$/i, '')
     .replace(/(\p{L}[\s.]*)\s\d[\d.\-/]{5,}\s*$/u, '$1').replace(/^[\s:.\-–/]+|[\s:.\-–/]+$/g, '').replace(/\s+/g, ' ').trim();
   // 17/12/2026 (o laboratório): o número curto no nome vale ("POSTO E A 116 LTDA - ME" ficava sem nome); a conta, a agência, a
   // data e o valor não (4+ dígitos seguidos, número com pontuação no meio ou mais dígitos que letras/2). Também não é nome o
@@ -676,7 +698,8 @@ function beneficiarioFinal(linhas: string[], norm: string[], bx: string[]): { no
   if (!nome && !documento) return null;
   // 17/12/2026 (o laboratório): o banco cobrador como final ("BANCO ITAU S/A", com a raiz do CNPJ da "Instituição emissora")
   // não é o fornecedor; tomava o lugar dele e o nome, recusado como rótulo, virava "DATAS". Fica o beneficiário
-  const emissora = norm.find(l => /^instituicao emissora\b/.test(l))?.replace(/\D/g, '') ?? '';
+  const iEmissora = norm.findIndex(l => /^instituicao emissora\b/.test(l));
+  const emissora = iEmissora < 0 ? '' : cnpjsComLetrasNoTexto(linhas[iEmissora])[0]?.cnpj ?? norm[iEmissora].replace(/\D/g, '');
   if (documento && emissora.length >= 8 && documento.slice(0, 8) === emissora.slice(0, 8)) return null;
   for (let j = i + 1; j < fim; j++) if (/^(?:(?:nome )?razao social |nome fantasia |nome )?(?:banco|bco)\b/.test(norm[j])) return null;
   // quem pagou: cada pedaço do pagador ("Pagador Final / Efetivo", "Pagador Sacado"…) e o "CLIENTE:" da conta
@@ -708,7 +731,7 @@ function ltdaDoOcr(nome: string, documento: string): string {
   const m = /\s(LIDA|LTOA)\.?((?:\s+(?:ME|EPP|EIRELI))?)$/i.exec(nome);
   if (!m || documento.length === 11) return nome;
   const antes = normalizarTexto(nome.slice(0, m.index));
-  const empresa = documento.length === 14 || !!m[2] || PALAVRA_DE_EMPRESA.test(antes) || /\b(me|epp|eireli|sa|s a)$/.test(antes);
+  const empresa = ehCnpj(documento) || !!m[2] || PALAVRA_DE_EMPRESA.test(antes) || /\b(me|epp|eireli|sa|s a)$/.test(antes);
   return empresa ? nome.slice(0, m.index) + ' LTDA' + m[2].toUpperCase() : nome;
 }
 
@@ -847,7 +870,7 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
     const nome = i < 0 ? '' : naLinha || (linhas[i + 1] && !/:/.test(linhas[i + 1]) ? linhas[i + 1] : '');
     // 18/12/2026: com o CNPJ na linha de baixo do nome, a "Empresa:" também é a de quem paga
     const depois = bx[i + (naLinha ? 1 : 2)] || '';
-    const cnpjEmbaixo = /^cnpj\b/.test(depois) || /^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.test(depois);
+    const cnpjEmbaixo = /^cnpj\b/.test(depois) || /^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.test(depois) || cnpjsComLetrasNoTexto(depois)[0]?.inicio === 0;
     if (/\p{L}{3}/u.test(nome) && !cnpjEmbaixo) favorecido = nome;
   }
   // sem os rótulos: o CPF/CNPJ que não está do lado de quem paga. Na guia, não (17/12/2026): sem rótulo, o número que
@@ -1006,7 +1029,8 @@ const NOME_VAZIO = new Set(['ltda', 'eireli', 'epp', 'me', 'sa', 'de', 'da', 'do
  */
 function distanciaDoNome(c: ComprovanteDoLancatudo, historico: string | undefined): number {
   if (!historico) return 100;
-  if (c.documento.length >= 11 && historico.replace(/\D/g, '').includes(c.documento)) return 0;
+  const doHistorico = /[A-Z]/.test(c.documento) ? historico.toUpperCase().replace(/[^A-Z\d]/g, '') : historico.replace(/\D/g, '');
+  if (c.documento.length >= 11 && doHistorico.includes(c.documento)) return 0;
   const doBanco = normalizarTexto(historico).split(' ');
   const nome = normalizarTexto(c.favorecido).split(' ').filter(p => p.length >= 2 && !NOME_VAZIO.has(p));
   if (!nome.length) return 100;

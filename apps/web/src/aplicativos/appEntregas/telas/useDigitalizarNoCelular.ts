@@ -11,6 +11,7 @@ import { useDriveDoEntregas, useEntregasDeDocumentos } from '../../tarefas/dados
 import { textoDoErro } from '../../tarefas/telas/entregas/useJanelaDaParada';
 import { vibrar } from '../dados/aparelho';
 import { prepararFoto, textoDaFoto } from '../dados/folhaFotografada';
+import { documentoCombina } from '../../../comum/documentoNaBusca';
 
 interface Folha {
   id: string;
@@ -173,7 +174,6 @@ export function useDigitalizarNoCelular() {
   const lendo = folhas.filter(f => f.lendo).length;
   const semCliente = folhas.filter(f => !f.lendo && !f.dados.clienteId).length;
   const q = entregas.textoNormalizado(busca.trim());
-  const digitos = busca.replace(/\D/g, '');
 
   return {
     exemplos: repo.exemplos,
@@ -208,7 +208,7 @@ export function useDigitalizarNoCelular() {
     abrirClientes: (id: string) => { setBusca(''); setEscolhendo(id); },
     fecharClientes: () => setEscolhendo(null),
     achados: escolhendo
-      ? clientes.filter(c => c.ativo && (!q || entregas.textoNormalizado(c.nome).includes(q) || c.codigoOrigem === busca.trim() || (digitos.length >= 3 && (c.documento || '').replace(/\D/g, '').includes(digitos))))
+      ? clientes.filter(c => c.ativo && (!q || entregas.textoNormalizado(c.nome).includes(q) || c.codigoOrigem === busca.trim() || documentoCombina(c.documento, busca, 3)))
         .sort((a, b) => Number(b.codigoOrigem === busca.trim()) - Number(a.codigoOrigem === busca.trim()) || a.nome.localeCompare(b.nome)).slice(0, 40)
       : [],
     escolherCliente: (clienteId: string | null) => { if (escolhendo) mudarDados(escolhendo, { clienteId }); setEscolhendo(null); },

@@ -125,7 +125,8 @@ export function useContasBancarias(rota: string) {
         texto: cad.descreverConta(l) + '. Excluir é para conta cadastrada por engano: a conta que existiu e fechou deve ser encerrada (os meses dela continuam no Extrator).',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
       });
-      if (ok) aplicar(cad.excluirConta(c.cadastro, l.id, c.partida, c.por, new Date()), 'Conta excluída.');
+      // o cadastro de agora, não o de antes da pergunta (28/12/2026)
+      if (ok) aplicar(cad.excluirConta(await c.obter(), l.id, c.partida, c.por, new Date()), 'Conta excluída.');
     },
     sugestoes,
     incluirSugestao: (l: LinhaSugestao) =>
@@ -142,7 +143,7 @@ export function useContasBancarias(rota: string) {
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir todas', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;
-      c.salvar(cad.excluirSugestoes(c.cadastro, sugestoes.map(l => l.sugestao.conta), c.por, new Date()));
+      c.salvar(cad.excluirSugestoes(await c.obter(), sugestoes.map(l => l.sugestao.conta), c.por, new Date()));
       toast(n + ' contas excluídas da lista.');
     },
     /** Inclui de uma vez as sugestões com agência e conta. */

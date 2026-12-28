@@ -76,6 +76,32 @@ function livroDoCsv(texto: string): XLSX.WorkBook {
   return livro;
 }
 
+/** um pedaço da máscara: a casa de um dígito (0 ou #), o texto entre aspas, o caractere com barra ou o literal solto */
+const PEDACO_DA_MASCARA = /[0#]|"[^"]*"|\\.|[-() ]/g;
+
+/**
+ * O número num formato de máscara, como o de CPF e CNPJ (000"."000"."000"-"00): só dígitos e texto fixo, sem ponto nem
+ * vírgula de número. O SheetJS lê a barra como fração, e a troca de . e , mexia no texto fixo (28/12/2026). null = não é.
+ */
+function numeroNaMascara(v: number, formato: string): string | null {
+  const pedacos: string[] = formato.match(PEDACO_DA_MASCARA) || [];
+  if (pedacos.join('') !== formato || !pedacos.some(p => p.length > 1) || !pedacos.some(p => p === '0' || p === '#')) return null;
+  const inteiro = Math.round(Math.abs(v));
+  let resto = String(inteiro);
+  const primeira = pedacos.findIndex(p => p === '0' || p === '#');
+  let saida = '';
+  for (let i = pedacos.length - 1; i >= 0; i--) {
+    const p = pedacos[i];
+    if (p === '0' || p === '#') {
+      // a primeira casa leva os dígitos que sobrarem
+      const d = i === primeira ? resto : resto.slice(-1);
+      resto = resto.slice(0, resto.length - d.length);
+      saida = (d || (p === '0' ? '0' : '')) + saida;
+    } else saida = (p[0] === '"' ? p.slice(1, -1) : p.slice(-1)) + saida;
+  }
+  return (v < 0 && inteiro ? '-' : '') + saida;
+}
+
 /**
  * A aba pronta para o csv do Excel em português: a data em dd/mm/aaaa (o formato curto do Excel sai m/d/yy no SheetJS) e
  * o número com a vírgula no decimal e o ponto no milhar (o SheetJS escreve 1,234.56, que o Excel em português lê como texto).
@@ -87,8 +113,10 @@ function abaEmPortugues(aba: XLSX.WorkSheet): XLSX.WorkSheet {
     const c = aba[ref] as XLSX.CellObject;
     if (c.t !== 'n' || typeof c.v !== 'number') continue;
     const formato = typeof c.z === 'string' ? c.z : typeof c.z === 'number' ? XLSX.SSF.get_table()[c.z] : undefined;
+    const mascarado = formato ? numeroNaMascara(c.v, formato) : null;
     let w: string;
-    if (formato && XLSX.SSF.is_date(formato)) w = XLSX.SSF.format(c.v % 1 ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy', c.v);
+    if (mascarado != null) w = mascarado;
+    else if (formato && XLSX.SSF.is_date(formato)) w = XLSX.SSF.format(c.v % 1 ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy', c.v);
     else {
       // no formato Geral, o número inteiro (sem o 1,23E+12 que o SheetJS escreve); nos outros, o texto dele com . e , trocados
       const geral = !formato || formato === 'General';

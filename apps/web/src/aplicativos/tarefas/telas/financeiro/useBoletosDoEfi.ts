@@ -28,6 +28,9 @@ export function useBoletosDoEfi(competencia: string, noLote: ReadonlySet<string>
     .map(x => ({ nome: x.contrato.nome, erro: x.boleto.erro || 'erro sem descrição' }));
   const testes = doMes.filter(x => x.boleto.status === 'emitido' && x.boleto.ambiente === 'homologacao').length;
 
+  // pagos no Efí num mês que já estava recebido (28/12/2026): aparece para todos, fora do modo desenvolvedor
+  const emDobro = doMes.filter(x => x.boleto.status === 'pago' && x.boleto.aviso).map(x => ({ nome: x.contrato.nome, aviso: x.boleto.aviso! }));
+
   async function emitir() {
     if (!podem.length || pedindo) return;
     const dia = hoje();
@@ -61,6 +64,7 @@ export function useBoletosDoEfi(competencia: string, noLote: ReadonlySet<string>
     /** quantos clientes do mês podem ter o boleto emitido (ativos, com valor e documento, em aberto, sem boleto no Efí nem no lote) */
     podem: podem.length,
     pedindo, emitir: () => void emitir(),
+    emDobro,
     /** a faixa da situação (null = nada a dizer) */
     situacao: andando || erros.length || testes ? { andando, erros, testes } : null,
   };

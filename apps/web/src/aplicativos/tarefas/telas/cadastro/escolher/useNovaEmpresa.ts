@@ -113,18 +113,21 @@ export function useNovaEmpresa(fechar: () => void) {
     const n = nome.trim().toUpperCase();
     const cod = codigo.trim() ? Number(codigo.trim()) : null;
     const lista = [...empresas.EMPRESAS_COM_DP, ...empresasNovas()];
+    // sem a Receita (fora do ar, CNPJ novo ou sem clicar em Buscar), vale o CNPJ digitado, se os dígitos conferem (28/12/2026)
+    const documento = receita?.cnpj || (empresas.cadastro.cnpjValido(cnpj) ? cnpj : '');
     const problemas = [
       !n ? 'Falta o nome.' : '',
       cod != null && lista.some(e => e.codigo === cod) ? 'Já tem empresa com o código ' + cod + '.' : '',
       // o nome da lista e a razão social trocada no Cadastro › Empresa (13/11/2026)
       n && lista.some(e => formatos.slug(e.nome) === formatos.slug(n) || formatos.slug(empresas.nomeParaMostrar(e)) === formatos.slug(n)) ? 'Já tem empresa com esse nome.' : '',
       !regime ? 'Escolha o regime.' : '',
+      cnpj.trim() && !documento ? 'O CNPJ digitado não confere. Corrija ou apague o campo.' : '',
     ].filter(Boolean);
     setErros(problemas);
     if (problemas.length) return;
     setSalvando(true);
     try {
-      await gravar(n, cod, () => empresas.cadastro.cadastrarEmpresa(n, cod, regime, por, new Date(), receita?.cnpj || ''));
+      await gravar(n, cod, () => empresas.cadastro.cadastrarEmpresa(n, cod, regime, por, new Date(), documento));
       // o CCMEI fica guardado com o cadastro; se não subir, a empresa já está cadastrada e o aviso diz o que faltou
       if (ccmei) {
         try { await guardarCcmei(n, ccmei, receita?.cnpj || '', por); }

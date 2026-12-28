@@ -1,6 +1,7 @@
 // A leitura da planilha do Aegro que o grupo manda todo mês: a aba das contas (o que foi lançado no mês) e a do extrato (o
 // que foi pago). As colunas são achadas pelo nome; a empresa, o centro, a unidade e o local saem dos Agrupadores.
 import * as XLSX from 'xlsx';
+import { ehCnpj, limparDocumento } from '../formatos';
 import type { LinhaDoAegro } from './tipos';
 
 /** As categorias do Aegro que são compra ou serviço; salário, imposto, banco, empréstimo e receita ficam de fora. */
@@ -9,7 +10,6 @@ export const ehCompra = (categoria: string) => COMPRA.test(categoria.trim());
 
 const limpo = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 export const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
-const digitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 /** "POSTO X - COD: 4894" → "POSTO X" */
 export const nomeDoFornecedor = (v: unknown) => semAcento(limpo(v).replace(/\s*-\s*COD\b.*$/i, ''));
 
@@ -80,8 +80,8 @@ export function lerPlanilhaDoAegro(bytes: ArrayBuffer | Uint8Array): PlanilhaDoA
   const cnpjs = new Map<string, Set<string>>();
   const cnpjDoExtrato = extrato.coluna('DOCUMENTO FORNECEDOR(CNPJ/CPF)');
   for (const l of extrato.linhas) {
-    const doc = digitos(l[cnpjDoExtrato]);
-    if (doc.length !== 14) continue;
+    const doc = limparDocumento(l[cnpjDoExtrato]);
+    if (!ehCnpj(doc)) continue;
     const n = nomeDoFornecedor(l[extrato.coluna('FORNECEDOR')]);
     (cnpjs.get(n) || cnpjs.set(n, new Set()).get(n)!).add(doc);
   }
@@ -97,12 +97,12 @@ export function lerPlanilhaDoAegro(bytes: ArrayBuffer | Uint8Array): PlanilhaDoA
       const fornecedor = nomeDoFornecedor(l[c.forn]);
       // o funcionário cadastrado como fornecedor ("FULANO - func.") e o benefício pago a ele, sem nota
       if (/(^|[^A-Z])FUNC([^A-Z]|$)/.test(fornecedor) || (!numeroDaNota(l[c.nota]) && /^4\.(1\.8|2\.1|2\.11)\./.test(categorias[0].nome))) return;
-      const doc = base === 'extrato' ? digitos(l[cnpjDoExtrato]) : '';
+      const doc = base === 'extrato' ? limparDocumento(l[cnpjDoExtrato]) : '';
       const agr = limpo(l[c.agr]);
       const documento = limpo(l[c.nota]).slice(0, 60);
       const placas = placasDe(String(l[c.desc] ?? ''));
       linhas.push({
-        id: base[0] + i, base, fornecedor, cnpjs: doc.length === 14 ? [doc] : base === 'conta' ? [...(cnpjs.get(fornecedor) || [])] : [],
+        id: base[0] + i, base, fornecedor, cnpjs: ehCnpj(doc) ? [doc] : base === 'conta' ? [...(cnpjs.get(fornecedor) || [])] : [],
         nota: numeroDaNota(l[c.nota]), documento, numeros: numerosDe(documento, limpo(l[c.desc])), valor, data: dataIso(l[c.data]), categorias,
         empresa: agrupador(agr, 'EM'), centro: agrupador(agr, 'CC'), unidade: agrupador(agr, 'BU'), local: agrupador(agr, 'LC'), item: limpo(l[c.item]).slice(0, 120), ...(placas.length ? { placas } : {}),
       });

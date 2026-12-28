@@ -1,39 +1,17 @@
 // O cadastro pelo CNPJ (Vitor, 13/10/2026: "coloca o cadastro por CNPJ via Receita"): a resposta da consulta pública
 // (BrasilAPI ou minhareceita.org, o mesmo formato; o Entregas usa as duas) lida em puro. Quem consulta é
 // tarefas/dados/receita.ts; aqui só se confere o CNPJ e se tira o que o cadastro usa.
+import { cnpjValido, cpfValido, documentoComPontuacao, documentoValido, ehCnpj, limparDocumento } from '../../formatos';
 import type { Regime } from './regras';
 
 const so = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 const texto = (v: unknown) => (v == null ? '' : String(v).trim());
 
-/** O CNPJ tem 14 números e os dígitos verificadores batem? */
-export function cnpjValido(cnpj: string): boolean {
-  const d = so(cnpj);
-  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
-  const dv = (base: string) => {
-    const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const r = base.split('').reduce((s, c, i) => s + Number(c) * pesos[i], 0) % 11;
-    return r < 2 ? 0 : 11 - r;
-  };
-  return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
-}
+// as contas moram em formatos/documento.ts (CNPJ com letras desde 31/07/2026); os nomes daqui continuam
+export { cnpjValido, cpfValido, documentoValido };
 
-/** O CPF tem 11 números e os dígitos verificadores batem? (o cliente pessoa física) */
-export function cpfValido(cpf: string): boolean {
-  const d = so(cpf);
-  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
-  const dv = (n: number) => { const r = d.slice(0, n).split('').reduce((s, c, i) => s + Number(c) * (n + 1 - i), 0) % 11; return r < 2 ? 0 : 11 - r; };
-  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
-}
-
-/** CNPJ ou CPF válido (o cadastro guarda os dois no mesmo campo) */
-export const documentoValido = (d: string): boolean => cnpjValido(d) || cpfValido(d);
-
-/** 00.000.000/0000-00; com 11 números, o CPF: 000.000.000-00 */
-export const cnpjFormatado = (cnpj: string) => {
-  const d = so(cnpj);
-  return d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-};
+/** 00.000.000/0000-00 (com letras também); com 11 números, o CPF: 000.000.000-00 */
+export const cnpjFormatado = (cnpj: string) => documentoComPontuacao(cnpj);
 
 export interface DadosDaReceita {
   cnpj: string;
@@ -70,9 +48,9 @@ function enderecoDaReceita(d: Record<string, unknown>): DadosDaReceita['endereco
 export function dadosDaReceita(j: unknown): DadosDaReceita | null {
   if (!j || typeof j !== 'object') return null;
   const d = j as Record<string, unknown>;
-  const cnpj = so(d.cnpj);
+  const cnpj = limparDocumento(d.cnpj);
   const razaoSocial = texto(d.razao_social).toUpperCase();
-  if (cnpj.length !== 14 || !razaoSocial) return null;
+  if (!ehCnpj(cnpj) || !razaoSocial) return null;
   const cnae = so(d.cnae_fiscal);
   return {
     cnpj, razaoSocial, fantasia: texto(d.nome_fantasia),

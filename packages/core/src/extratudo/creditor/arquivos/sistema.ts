@@ -1,7 +1,7 @@
 // Leitura do arquivo do sistema (.xls, .xlsx ou .csv): de cada recebimento, a NF, o cliente, a
 // Contrapartida, o Histórico e o valor. Sem coluna de NF (ou de cliente), tira do histórico
 // ("Recebimento de clientes NF 4521 - MERCADO X").
-import { normalizarTexto } from '../../../formatos';
+import { cnpjsComLetrasNoTexto, normalizarTexto } from '../../../formatos';
 import { dinheiro } from '../regras/numeros';
 import type { LinhaSistema } from '../tipos';
 import { linhasDaPlanilha, textoDaCelula, type Linha } from './planilha';
@@ -39,7 +39,9 @@ export function nfDoHistorico(h: string): string {
  * Com CPF/CNPJ no meio (Alterdata: "... -DUP.001 -04352355000109 -ARAUJO E SA LTDA"), o nome vem depois dele.
  */
 export function clienteDoHistorico(h: string): string {
-  const depoisDoDoc = h.match(/\d{11,14}\s*[-–:]\s*(.+)$/);
+  // o CNPJ com letras vira 14 zeros: aqui ele só separa o nome
+  const comoNumero = cnpjsComLetrasNoTexto(h).reverse().reduce((t, c) => t.slice(0, c.inicio) + '0'.repeat(14) + t.slice(c.fim), h);
+  const depoisDoDoc = comoNumero.match(/\d{11,14}\s*[-–:]\s*(.+)$/);
   if (depoisDoDoc) return depoisDoDoc[1].trim();
   const m = h.match(/\d+\s*[-–:]\s*(.+)$/);
   return m ? m[1].trim() : '';

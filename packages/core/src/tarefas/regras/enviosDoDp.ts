@@ -5,7 +5,14 @@ import { estadoDa } from './execucao';
 import type { Execucao } from '../tipos';
 
 /** um pedido de envio do DP como a regra precisa: a situação e os arquivos pedidos (os ids da lista do mês) */
-export interface PedidoDeEnvioDoDp { status: string; arquivos: readonly string[] }
+export interface PedidoDeEnvioDoDp {
+  status: string;
+  arquivos: readonly string[];
+  /** 'lote' = o disparo do lote do DP; enviados = os nomes que foram; salvosNoDrive = quantos o robô gravou no Drive */
+  origem?: string;
+  enviados?: readonly string[];
+  salvosNoDrive?: number;
+}
 
 /**
  * Quantos dos arquivos do mês (os ids da lista que o robô achou na pasta) já foram num e-mail enviado, somando todos os
@@ -15,8 +22,10 @@ export interface PedidoDeEnvioDoDp { status: string; arquivos: readonly string[]
 export function arquivosJaEnviados(arquivos: readonly string[], pedidos: readonly PedidoDeEnvioDoDp[]): { enviados: number; total: number; completo: boolean } {
   const enviados = pedidos.filter(p => p.status === 'enviado');
   const foram = new Set(enviados.flatMap(p => p.arquivos));
-  const todosDeUmaVez = enviados.some(p => !p.arquivos.length);
-  const n = todosDeUmaVez ? arquivos.length : arquivos.filter(a => foram.has(a)).length;
+  // o lote nunca "leva todos" (28/12/2026): o registro dele sem os ids (o antigo) só diz quantos foram, não quais
+  const todosDeUmaVez = enviados.some(p => !p.arquivos.length && p.origem !== 'lote');
+  const doLoteSemIds = new Set(enviados.filter(p => p.origem === 'lote' && !p.arquivos.length && p.salvosNoDrive !== 0).flatMap(p => p.enviados || []));
+  const n = todosDeUmaVez ? arquivos.length : Math.min(arquivos.length, Math.max(doLoteSemIds.size, arquivos.filter(a => foram.has(a)).length));
   return { enviados: n, total: arquivos.length, completo: n === arquivos.length };
 }
 

@@ -29,6 +29,7 @@ const ROBO = 'pgdas';
 const NOME = 'Simples na Receita (e-CAC)';
 const ENTRADA = process.env.PGDAS_ENTRADA || 'G:\\Meu Drive\\Claudio Secretario';
 const MAX_TENTATIVAS = 3;
+const { limparDocumento, ehCnpj, documentoComPontuacao } = require('./gerado/documento');
 const COMPETENCIA_OK = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const dormirPadrao = ms => new Promise(r => setTimeout(r, ms));
 // a tela do Chrome do robô (a tela ao vivo e os cliques da pessoa usam estas medidas)
@@ -43,7 +44,7 @@ const core = () => require('./gerado/danfse');
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!['extrato', 'ensaio'].includes(p.modo)) return 'modo desconhecido (' + String(p.modo) + ')';
-  if (!/^\d{14}$/.test(String(p.cnpj || ''))) return 'sem o CNPJ da empresa (14 números)';
+  if (!ehCnpj(String(p.cnpj || ''))) return 'sem o CNPJ da empresa (14 posições)';
   if (!Number.isInteger(Number(p.codigo)) || Number(p.codigo) <= 0) return 'sem o código da empresa';
   if (!COMPETENCIA_OK.test(String(p.competencia || ''))) return 'competência inválida (' + String(p.competencia) + ')';
   return '';
@@ -384,7 +385,7 @@ function criarPortalNoChrome(log) {
       await dormirPadrao(4000);
       const t = await textoDaPagina();
       if (/n[aã]o (possui|h[aá]) procura[cç][aã]o|procura[cç][aã]o (n[aã]o encontrada|inexistente|vencida)/i.test(t)) return 'sem procuração no e-CAC para ' + cnpj;
-      const comMascara = cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+      const comMascara = documentoComPontuacao(cnpj);
       if (!t.includes(comMascara) && !t.includes(cnpj)) return 'o perfil não mudou para ' + comMascara;
       return '';
     },
@@ -477,7 +478,7 @@ function competenciaAlvo(ms) {
  */
 function planoDaNoite({ empresas, resumos, naFila, competencia, limite = LOTE_POR_NOITE }) {
   return empresas
-    .filter(e => e.regime === 'Simples' && /^\d{14}$/.test(String(e.cnpj || '')) && Number(e.codigo) > 0 && !naFila.has(Number(e.codigo)))
+    .filter(e => e.regime === 'Simples' && ehCnpj(String(e.cnpj || '')) && Number(e.codigo) > 0 && !naFila.has(Number(e.codigo)))
     .filter(e => { const r = resumos.get(Number(e.codigo)); const m = r && r.meses && r.meses[competencia]; return !(m && m.origem === 'extrato'); })
     .map(e => ({ e, consultado: String((resumos.get(Number(e.codigo)) || {}).consultadoEm || '') }))
     .sort((a, b) => a.consultado.localeCompare(b.consultado) || Number(a.e.codigo) - Number(b.e.codigo))
@@ -587,7 +588,7 @@ function iniciarPgdas(db, log) {
       const empresas = (await require('./clientes-cache').clientesAtivos(db)).docs.map(d => {
         const x = d.data() || {};
         const codigo = Number(String(x.codigo != null && x.codigo !== '' ? x.codigo : x.codigoOrigem || '').replace(/\D/g, ''));
-        return { codigo, nome: String(x.nome || x.razaoSocial || ''), cnpj: String(x.documento || '').replace(/\D/g, ''), regime: R.regimeQueVale({ cadastro: cadastro.get(codigo) || null, entregas: x, lista: null }) };
+        return { codigo, nome: String(x.nome || x.razaoSocial || ''), cnpj: limparDocumento(x.documento || ''), regime: R.regimeQueVale({ cadastro: cadastro.get(codigo) || null, entregas: x, lista: null }) };
       });
       // fora do lote: quem já está na fila e quem já deu erro nesta competência (sem procuração, portal que recusou): esse
       // volta só pelo "Refazer" da Central, para não ocupar a vaga de outra empresa toda noite

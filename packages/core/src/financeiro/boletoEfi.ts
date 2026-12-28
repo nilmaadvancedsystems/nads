@@ -8,6 +8,7 @@
 // A baixa (fase 3, decisão do dono: "consulta a cada hora", sem webhook): o robô pergunta ao Efí pelos boletos emitidos;
 // o pago vira 'pago' e, em produção, o recebimento do honorário (financeiroRecebimentos) com a forma e o dia do pagamento;
 // o cancelado no Efí vira 'cancelado' (pode pedir outro).
+import { ehCnpj } from '../formatos';
 import type { ContratoDeHonorario, RecebimentoDeHonorario } from './honorarios';
 import { competenciaBr, competenciaValida } from './honorarios';
 
@@ -37,6 +38,8 @@ export interface BoletoEfiDoMes {
   emitidoEm?: string;
   erro?: string;
   pagoEm?: string;
+  /** pago no Efí num mês que já constava como recebido (possível pagamento em dobro, 28/12/2026); o robô grava */
+  aviso?: string;
 }
 
 /** a configuração do boleto (config/boletoEfi): multa em % (2 = 2%), juros em % ao mês, o dia de vencimento padrão */
@@ -94,7 +97,7 @@ export function porQueNaoEmitir(c: ContratoDeHonorario, competencia: string, rec
   if (!c.ativo) return 'O honorário deste cliente está parado.';
   if (!(c.valor > 0)) return 'Defina o valor do honorário primeiro.';
   if (recebimento) return 'Este honorário já está pago.';
-  if (!/^(\d{11}|\d{14})$/.test(c.cnpj)) return 'O cliente está sem CNPJ/CPF no contrato.';
+  if (!/^\d{11}$/.test(c.cnpj) && !ehCnpj(c.cnpj)) return 'O cliente está sem CNPJ/CPF no contrato.';
   const b = boletoQueVale(c, competencia);
   if (b) return b.status === 'pago' ? 'Este boleto já foi pago.' : 'O boleto deste mês já foi pedido.';
   return '';
@@ -155,6 +158,7 @@ export function seloDoBoletoEfi(b: BoletoEfiDoMes | null | undefined): { rotulo:
   if (b.status === 'pedido') return { rotulo: 'Boleto pedido', tom: 'info', dica: 'O robô emite no Efí em instantes.' };
   if (b.status === 'emitindo') return { rotulo: 'Emitindo boleto', tom: 'info' };
   if (b.status === 'erro') return { rotulo: 'Boleto com erro', tom: 'bad', dica: b.erro };
+  if (b.status === 'pago' && b.aviso) return { rotulo: 'Pago em dobro? Conferir', tom: 'aviso', dica: b.aviso };
   if (b.status === 'pago') return { rotulo: 'Boleto pago' + (b.pagoEm ? ' em ' + b.pagoEm.slice(8, 10) + '/' + b.pagoEm.slice(5, 7) : ''), tom: 'ok' };
   if (b.status === 'cancelado') return { rotulo: 'Boleto cancelado', tom: 'aviso', dica: 'Cancelado no Efí: dá para pedir outro.' };
   return b.ambiente === 'homologacao'
@@ -179,6 +183,7 @@ export function boletosEfiDoBanco(v: unknown): Record<string, BoletoEfiDoMes> | 
       ...(o.linha ? { linha: t(o.linha) } : {}), ...(o.pix ? { pix: t(o.pix) } : {}), ...(o.link ? { link: t(o.link) } : {}),
       ...(o.boletoId ? { boletoId: t(o.boletoId) } : {}), ...(o.emitidoEm ? { emitidoEm: t(o.emitidoEm) } : {}),
       ...(o.erro ? { erro: t(o.erro) } : {}), ...(o.pagoEm ? { pagoEm: t(o.pagoEm) } : {}),
+      ...(o.aviso ? { aviso: t(o.aviso) } : {}),
     };
   }
   return Object.keys(out).length ? out : undefined;

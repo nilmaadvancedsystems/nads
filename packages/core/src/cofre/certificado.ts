@@ -1,16 +1,20 @@
 // Ler o certificado A1 (Vitor, 07/10/2026: "não tem como o sistema ler o certificado e saber a data de vencimento?"): o
 // .pfx é trancado com a senha do certificado; com ela, abre (node-forge, no navegador) e devolve a validade e o titular
 // (o nome e o CPF/CNPJ que vêm no "CN", ex.: "EMPRESA LTDA:12345678000190"). A biblioteca só carrega quando é usada.
+import { cnpjsComLetrasNoTexto, limparDocumento } from '../formatos';
+
 export type LeituraDoCertificado =
   | { ok: true; validade: string; titular: string; documento: string }
   | { ok: false; erro: string };
 
 type Cert = import('node-forge').pki.Certificate;
 
-/** O CNPJ no nome do arquivo (ex.: "EMPRESA LTDA_27872981000113.pfx" ou com pontos e barra), só os dígitos; '' se não tem. */
+/** O CNPJ no nome do arquivo (ex.: "EMPRESA LTDA_27872981000113.pfx" ou com pontos e barra), sem pontuação; '' se não tem. */
 export function cnpjDoNomeDoArquivo(nome: string): string {
+  const comLetras = cnpjsComLetrasNoTexto(nome)[0];
+  if (comLetras) return comLetras.cnpj;
   const m = nome.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/);
-  return m ? m[0].replace(/\D/g, '') : '';
+  return m ? limparDocumento(m[0]) : '';
 }
 
 const dataLocal = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -31,5 +35,5 @@ export async function lerCertificado(arquivoBase64: string, senha: string): Prom
   const cert = (daPessoa.length ? daPessoa : certs).sort((a: Cert, b: Cert) => a.validity.notAfter.getTime() - b.validity.notAfter.getTime())[0];
   const cn = String(cert.subject.getField('CN')?.value || '');
   const [nome, doc] = cn.includes(':') ? [cn.slice(0, cn.lastIndexOf(':')), cn.slice(cn.lastIndexOf(':') + 1)] : [cn, ''];
-  return { ok: true, validade: dataLocal(cert.validity.notAfter), titular: nome.trim(), documento: doc.replace(/\D/g, '') };
+  return { ok: true, validade: dataLocal(cert.validity.notAfter), titular: nome.trim(), documento: limparDocumento(doc) };
 }

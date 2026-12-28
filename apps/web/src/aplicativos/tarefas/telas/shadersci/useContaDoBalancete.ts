@@ -42,7 +42,7 @@ export function useContaDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci, conta:
   const codigo = vm.empresa?.codigo ?? null;
   const { aviso, toast } = useRetorno();
   const todos = useMemo(() => sci.consultaNoBalancete(b, lancamentosDaContabilizacao(codigo)), [codigo, b]);
-  const provisoes = useMemo(() => sci.provisoesDaConta(todos, conta.codigo, conta.classificacao), [todos, conta]);
+  const provisoes = useMemo(() => sci.provisoesDaConta(todos, conta.codigo, conta.classificacao, conta.nome), [todos, conta]);
   const lancamentos = useMemo(() => todos.filter(l => l.debito === conta.codigo || l.credito === conta.codigo).sort((x, y) => x.data.localeCompare(y.data)), [todos, conta]);
   const extrato = useMemo(() => extratoDaEmpresa(codigo), [codigo]);
   // o caixa e o banco pelo próprio balancete do SCI: a analítica "Caixa" e, se houver uma só, a do banco
@@ -51,7 +51,7 @@ export function useContaDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci, conta:
   const bancosDoBalancete = doDisponivel(b, /^(?!caixa)/);
   const [caixa, setCaixa] = useState(guardadas.caixa || caixaDoBalancete);
   const [banco, setBanco] = useState(guardadas.banco || extrato?.contaDoBanco || (bancosDoBalancete.length === 1 ? bancosDoBalancete[0].codigo : ''));
-  const lado = sci.ladoDaProvisao(conta.classificacao);
+  const lado = sci.ladoDaProvisao(conta.classificacao, conta.nome);
   const [historico, setHistorico] = useState(lado === 'debito' ? guardadas.historicoRecebimento || sci.HISTORICO_DO_RECEBIMENTO : guardadas.historico || sci.HISTORICO_DO_PAGAMENTO);
   const [juros, setJuros] = useState(guardadas.juros || contaDeJuros(b));
   const guardar = (e: Partial<Escolhas>) => {
@@ -63,7 +63,9 @@ export function useContaDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci, conta:
   const abertas = useMemo(() => provisoes?.meses.flatMap(m => m.provisoes.filter(x => x.aberto > 0)) || [], [provisoes]);
   const previa = useMemo(() => (provisoes && caixa ? sci.pagamentosDasProvisoes(abertas, {
     conta: conta.codigo, lado: provisoes.lado, caixa, banco: banco || undefined, extrato: extrato?.linhas, historico, juros,
-  }) : []), [provisoes, abertas, conta, caixa, banco, extrato, historico, juros]);
+    // a linha do extrato que o SCI já tem não paga de novo (28/12/2026)
+    usadas: sci.linhasJaLancadas(todos, banco || undefined, extrato?.linhas || [], juros),
+  }) : []), [todos, provisoes, abertas, conta, caixa, banco, extrato, historico, juros]);
   const [gerando, setGerando] = useState(false);
 
   /** os pagamentos desta conta, os da planilha e os do Importar no SCI (07/12/2026) */

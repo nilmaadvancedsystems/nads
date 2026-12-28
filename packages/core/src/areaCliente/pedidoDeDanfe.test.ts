@@ -48,3 +48,9 @@ describe('a DANFSe da nota de serviço (30/11/2026)', () => {
     expect(idDaDanfe('NFSE-481-2026-10-87')).toBe('danfe-NFSE-481-2026-10-87');
   });
 });
+
+it('a chave com letras no CNPJ', () => {
+  const CHAVE_COM_LETRAS = '31261212ABC34501DE35550010000001231123456782';
+  expect(chaveDeNota(CHAVE_COM_LETRAS)).toBe(CHAVE_COM_LETRAS);
+  expect(partesDaChave(CHAVE_COM_LETRAS).cnpj).toBe('12ABC34501DE35');
+});

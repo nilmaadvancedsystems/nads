@@ -64,7 +64,7 @@ export function useProjecaoDoFatorR() {
   const paraEscolher = [...empresas].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b))) || Number(a.codigo) - Number(b.codigo)).map(e => ({ ...e, regime: regimeDe(e) }));
   const regime = empresa ? regimeDe(empresa) : '';
   const doEntregas = useDadosDaEmpresaNoEntregas(codigo);
-  const cnpj = (doEntregas.dados?.documento || '').replace(/\D/g, '');
+  const cnpj = formatos.limparDocumento(doEntregas.dados?.documento);
 
   // (2) os documentos dos três anos e o PGDAS-D da empresa (lidos uma vez)
   const anos = f.anosDaProjecao(ano);

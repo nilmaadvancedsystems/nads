@@ -6,6 +6,7 @@
 // dele e o Carlos paga no BB).
 import { bancosCitados, marcaDoBanco } from '../extratudo/conversor/regras/arquivo';
 import { normalizarTexto } from '../formatos';
+import { ehCnpj, limparChave, limparDocumento } from '../formatos';
 import { soDigitos } from './classificar';
 import { cnpjValido } from './historicos';
 import { marcaDaConta } from './mes';
@@ -117,16 +118,16 @@ export function impressoDaResposta(saida: string): ImpressoDoPapel | null {
   const tipo = TIPOS.find(t => t === o.tipo);
   if (!tipo) return null;
   const txt = (v: unknown) => texto(typeof v === 'number' ? String(v) : v);
-  const chave = soDigitos(txt(o.chave));
+  const chave = limparChave(txt(o.chave));
   const linha = soDigitos(txt(o.linha));
-  const doc = soDigitos(txt(o.cnpj));
+  const doc = limparDocumento(txt(o.cnpj));
   const valor = typeof o.valor === 'number' ? o.valor : 0;
   const referencia = txt(o.referencia);
   return {
     tipo,
     chave: chave.length === 44 && MODELOS.includes(chave.slice(20, 22)) && chaveValida(chave) ? chave : '',
     linha: linhaCerta(linha) ? linha : '',
-    cnpj: (doc.length === 14 && cnpjValido(doc)) || (doc.length === 11 && cpfValido(doc)) ? doc : '',
+    cnpj: (ehCnpj(doc) && cnpjValido(doc)) || (doc.length === 11 && cpfValido(doc)) ? doc : '',
     emitente: txt(o.emitente).slice(0, 80),
     numero: txt(o.numero).slice(0, 30),
     valor: valor > 0 ? Math.round(valor * 100) / 100 : 0,
@@ -143,7 +144,7 @@ export function completarPagina<P extends PaginaLida>(p: P, i: ImpressoDoPapel |
   const modelo = chave.slice(20, 22);
   const tipo: TipoDoPapel = !chave ? i.tipo : modelo === '58' ? 'MDF-e' : ['62', '66'].includes(modelo) ? 'Conta' : partesDaChave(chave).cte ? 'CT-e' : 'NF-e';
   const daChave = chave ? partesDaChave(chave).cnpj : '';
-  const doLido = i.cnpj && i.cnpj !== soDigitos(produtor) ? i.cnpj : '';
+  const doLido = i.cnpj && i.cnpj !== limparDocumento(produtor) ? i.cnpj : '';
   const linha = i.linha || p.linha;
   const doBoleto = linha.length === 47;
   return {

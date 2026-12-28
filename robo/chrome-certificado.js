@@ -52,12 +52,12 @@ function cnDe(dn) {
 
 /**
  * O certificado e-CNPJ do escritório pela saída do PowerShell (uma linha por certificado: "titular|emissor|aaaa-mm-dd"):
- * o titular com ":<14 números>" no CN, o que vence por último. null = nenhum.
+ * o titular com ":<CNPJ de 14 posições>" no CN, o que vence por último. null = nenhum.
  */
 function certificadoECnpj(saida) {
   const certs = String(saida || '').split(/\r?\n/).map(l => l.split('|')).filter(p => p.length >= 3)
     .map(([titular, emissor, vence]) => ({ titular: cnDe(titular), emissor: cnDe(emissor), vence: String(vence).trim() }))
-    .filter(c => /:\d{14}$/.test(c.titular) && c.emissor);
+    .filter(c => /:[A-Z\d]{12}\d{2}$/.test(c.titular) && c.emissor);
   if (!certs.length) return null;
   certs.sort((a, b) => b.vence.localeCompare(a.vence));
   return certs[0];
@@ -95,7 +95,7 @@ function garantirRegra(pattern, host, rodar = (cmd, args) => execFileSync(cmd, a
   const valor = JSON.stringify({ pattern, filter: { ISSUER: { CN: cert.emissor }, SUBJECT: { CN: cert.titular } } });
   try {
     rodar('reg', ['add', destino, '/v', nome, '/t', 'REG_SZ', '/d', valor, '/f']);
-    return 'regra do certificado para ' + host + ' gravada em ' + destino.slice(0, 4) + ' (número ' + nome + ', pelo certificado ' + cert.titular.replace(/:\d{14}$/, '') + ', vence ' + cert.vence + ')';
+    return 'regra do certificado para ' + host + ' gravada em ' + destino.slice(0, 4) + ' (número ' + nome + ', pelo certificado ' + cert.titular.replace(/:[A-Z\d]{12}\d{2}$/, '') + ', vence ' + cert.vence + ')';
   } catch (err) {
     return 'não consegui gravar a regra do certificado para ' + host + ' em ' + destino.slice(0, 4) + ': ' + String(err.message || err).slice(0, 160) + ' (' + visto.join('; ') + ')';
   }

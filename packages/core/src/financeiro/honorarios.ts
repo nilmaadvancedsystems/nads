@@ -2,7 +2,7 @@
 // valor mensal (digitado no nads) e, por competência, está pago ou em aberto. Não há vencimento: não existe "atrasado". O
 // recebimento é marcado à mão (depois virá do extrato do banco). Puro: sem banco e sem tela.
 // O banco é financeiroHonorarios/{id} e financeiroRecebimentos/{contratoId}_{AAAA-MM} (dados/honorarios.firestore.ts).
-import { brl } from '../formatos';
+import { brl, limparDocumento } from '../formatos';
 import type { BoletoEfiDoMes } from './boletoEfi';
 import { dataValida } from './index';
 import { xlsxDeLinhas, type CelulaDoDemonstrativo } from './demonstrativo';
@@ -158,9 +158,9 @@ export interface NotaResumida { status: string; numeroNfse: string; tomador: { d
  * mais ("NFS-e 123"), depois a que está andando ("NFS-e pedida"), depois a recusada; a cancelada não conta. null = sem nota.
  */
 export function seloDaNfse(notas: readonly NotaResumida[], cnpj: string, competencia: string): { rotulo: string; tom: 'ok' | 'info' | 'bad' } | null {
-  const doc = cnpj.replace(/\D/g, '');
+  const doc = limparDocumento(cnpj);
   if (!doc) return null;
-  const dele = notas.filter(n => n.tomador.documento.replace(/\D/g, '') === doc && n.servico.competencia.startsWith(competencia) && n.status !== 'cancelada');
+  const dele = notas.filter(n => limparDocumento(n.tomador.documento) === doc && n.servico.competencia.startsWith(competencia) && n.status !== 'cancelada');
   const autorizada = dele.find(n => n.status === 'autorizada' || n.status === 'cancelamento-pedido' || n.status === 'erro-cancelamento');
   if (autorizada) return { rotulo: autorizada.numeroNfse ? `NFS-e ${autorizada.numeroNfse}` : 'NFS-e emitida', tom: 'ok' };
   const andando = dele.find(n => n.status !== 'erro');

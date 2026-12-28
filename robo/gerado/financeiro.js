@@ -305,6 +305,11 @@ function fecharImportacao(imp, jaGravadas) {
 }
 
 //#endregion
+//#region packages/core/src/formatos/documento.ts
+const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
+const ehCnpj = (limpo) => FORMA_DO_CNPJ.test(limpo);
+
+//#endregion
 //#region packages/core/src/formatos/index.ts
 const DUAS_CASAS = new Intl.NumberFormat("pt-BR", {
 	minimumFractionDigits: 2,
@@ -377,7 +382,7 @@ function porQueNaoEmitir(c, competencia, recebimento) {
 	if (!c.ativo) return "O honorário deste cliente está parado.";
 	if (!(c.valor > 0)) return "Defina o valor do honorário primeiro.";
 	if (recebimento) return "Este honorário já está pago.";
-	if (!/^(\d{11}|\d{14})$/.test(c.cnpj)) return "O cliente está sem CNPJ/CPF no contrato.";
+	if (!/^\d{11}$/.test(c.cnpj) && !ehCnpj(c.cnpj)) return "O cliente está sem CNPJ/CPF no contrato.";
 	const b = boletoQueVale(c, competencia);
 	if (b) return b.status === "pago" ? "Este boleto já foi pago." : "O boleto deste mês já foi pedido.";
 	return "";
@@ -459,6 +464,11 @@ function seloDoBoletoEfi(b) {
 		tom: "bad",
 		dica: b.erro
 	};
+	if (b.status === "pago" && b.aviso) return {
+		rotulo: "Pago em dobro? Conferir",
+		tom: "aviso",
+		dica: b.aviso
+	};
 	if (b.status === "pago") return {
 		rotulo: "Boleto pago" + (b.pagoEm ? " em " + b.pagoEm.slice(8, 10) + "/" + b.pagoEm.slice(5, 7) : ""),
 		tom: "ok"
@@ -507,7 +517,8 @@ function boletosEfiDoBanco(v) {
 			...o.boletoId ? { boletoId: t(o.boletoId) } : {},
 			...o.emitidoEm ? { emitidoEm: t(o.emitidoEm) } : {},
 			...o.erro ? { erro: t(o.erro) } : {},
-			...o.pagoEm ? { pagoEm: t(o.pagoEm) } : {}
+			...o.pagoEm ? { pagoEm: t(o.pagoEm) } : {},
+			...o.aviso ? { aviso: t(o.aviso) } : {}
 		};
 	}
 	return Object.keys(out).length ? out : void 0;

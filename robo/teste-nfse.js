@@ -551,6 +551,17 @@ async function testarEmail({ pfx, arqSenha, cert }) {
   confere('assinatura do cancelamento valida', verificar(cancAss, cert.certPem));
   confere('xDesc "Cancelamento de NFS-e"', cancAss.includes('<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo><xMotivo>Erro na emissão: valor errado</xMotivo></e101101>'));
 
+  // o CNPJ com letras (28/12/2026): no Id da DPS, no tomador e na chave da nota
+  {
+    const L = '12ABC34501DE35';
+    confere('Id da DPS com o CNPJ com letras inteiro', nfse.idDps('3168002', '12.ABC.345/01DE-35', '1', 1) === 'DPS31680022' + L + '00001000000000000001');
+    const comLetras = Object.assign({}, pedido, { tomador: Object.assign({}, pedido.tomador, { documento: '12.ABC.345/01DE-35' }) });
+    confere('pedido com tomador de CNPJ com letras passa', nfse.problemasDoPedido(comLetras).length === 0, nfse.problemasDoPedido(comLetras).join('; '));
+    confere('tomador com letras na DPS', nfse.montarDps(config, comLetras, 1).includes('<toma><CNPJ>' + L + '</CNPJ>'));
+    const chaveL = '3168002' + '1' + '2' + L + '0000000000007' + '2612' + '123456789' + '1';
+    confere('chave da NFS-e com letras lida do XML', nfse.chaveDaNota('<infNFSe Id="NFS' + chaveL + '">') === chaveL);
+  }
+
   // 7. o XSD oficial
   console.log('\nXSD oficial (xmllint-wasm)');
   const comuns = ['tiposComplexos_v1.01.xsd', 'tiposSimples_v1.01.xsd', 'xmldsig-core-schema.xsd'];

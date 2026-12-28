@@ -38,11 +38,12 @@ export interface Estado {
 const INICIAL: Estado = { competencia: '', relatorio: null, porMes: {}, origemBanco: '', decisoes: {}, passosFiscal: [], baixado: false, bancoConferido: false, alcancada: 0 };
 
 /** Os relatórios dos meses da competência, juntos (relatório novo: descarta as decisões e trava as etapas seguintes). */
-function comOsMeses(e: Estado, porMes: Estado['porMes']): Estado {
+export function comOsMeses(e: Estado, porMes: Estado['porMes']): Estado {
   const meses = cr.mesesDaCompetencia(e.competencia).filter(m => porMes[m]);
   return {
     ...e, porMes,
-    relatorio: meses.length ? cr.juntarRelatorios(meses.map(m => porMes[m].relatorio)) : null,
+    // sem repetir o título que veio nos relatórios de dois meses (28/12/2026)
+    relatorio: meses.length ? cr.juntarSemRepetir(meses.map(m => porMes[m].relatorio)).relatorio : null,
     origemBanco: meses.map(m => porMes[m].origem).join(' · '),
     decisoes: {}, passosFiscal: [], baixado: false, bancoConferido: false, razaoDaExclusao: undefined, alcancada: Math.min(e.alcancada, indiceDaEtapa('competencia')),
   };

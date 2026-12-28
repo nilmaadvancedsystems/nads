@@ -89,3 +89,34 @@ describe('a DANFE igual à do portal do SIEG (10/11/2026)', () => {
     expect(valoresDoCodigo('1234')).toEqual([105, 12, 34, 82, 106]);
   });
 });
+
+describe('chave com letras no CNPJ', () => {
+  const chave = '31261212ABC34501DE35550010000001231123456782';
+  /** desfaz o Code 128 (conjuntos B e C), para conferir que as barras dizem a chave */
+  const ler = (v: number[]) => {
+    let noC = v[0] === 105, t = '';
+    for (const x of v.slice(1, -2)) {
+      if (noC && x === 100) noC = false;
+      else if (!noC && x === 99) noC = true;
+      else t += noC ? String(x).padStart(2, '0') : String.fromCharCode(x + 32);
+    }
+    return t;
+  };
+  it('o código troca de conjunto, com o verificador módulo 103', () => {
+    const v = valoresDoCodigo(chave);
+    expect(v.slice(0, 11)).toEqual([105, 31, 26, 12, 12, 100, 33, 34, 35, 19, 99]);
+    expect(ler(v)).toBe(chave);
+    expect(v.at(-2)).toBe(v.slice(1, -2).reduce((s, x, i) => s + x * (i + 1), v[0]) % 103);
+    expect(v.at(-1)).toBe(106);
+  });
+  it('a de números segue toda no conjunto C, como antes', () => {
+    const pares = CHAVE.match(/\d\d/g)!.map(Number);
+    expect(valoresDoCodigo(CHAVE)).toEqual([105, ...pares, pares.reduce((s, x, i) => s + x * (i + 1), 105) % 103, 106]);
+  });
+  it('a DANFE lê a chave, mascara o CNPJ e desenha', async () => {
+    const x = nota(item(1)).replaceAll(CHAVE, chave).replaceAll('40470754000120</CNPJ>', '12ABC34501DE35</CNPJ>');
+    const m = modeloDaDanfe(x)!;
+    expect(m.chave).toBe(chave);
+    expect(await paginas(await desenharDanfe(x))).toBe(1);
+  });
+});

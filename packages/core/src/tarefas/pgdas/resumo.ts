@@ -10,6 +10,7 @@
 // A folha de salários (26/11/2026, a Projeção do Fator R): o "2.3) Folha de Salários Anteriores" de cada extrato vai para
 // folhas, por mês, à parte dos meses da receita (a folha de um mês só vem no extrato dos meses seguintes, nunca no do próprio
 // mês). Entre dois extratos com a folha do mesmo mês, vale a da declaração transmitida depois; sem data, a do PA mais novo.
+import { limparDocumento } from '../../formatos/documento';
 import { extratoDaEmpresa, type AtividadeDoExtrato, type DasDoExtrato, type ExtratoDoPgdas } from './extrato';
 
 export const FONTE_RECEITA = 'Receita (PGDAS-D)';
@@ -102,7 +103,7 @@ export function juntarExtrato(atual: PgdasDaEmpresa | null, extrato: ExtratoDoPg
   }
   const guardarFolhas = Object.keys(folhas).sort().slice(-MESES_GUARDADOS);
   return {
-    codigo: empresa.codigo, cnpj: String(empresa.cnpj).replace(/\D/g, ''), nome: String(empresa.nome || atual?.nome || '').slice(0, 200),
+    codigo: empresa.codigo, cnpj: limparDocumento(empresa.cnpj), nome: String(empresa.nome || atual?.nome || '').slice(0, 200),
     fonte: FONTE_RECEITA, consultadoEm: em,
     meses: Object.fromEntries(guardar.map(c => [c, meses[c]])),
     ...(guardarFolhas.length ? { folhas: Object.fromEntries(guardarFolhas.map(c => [c, folhas[c]])) } : {}),

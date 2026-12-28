@@ -142,7 +142,7 @@ function Lado({ vm }: { vm: Vm }) {
     <>
       <h3>Para o SCI</h3>
       <label className="hint" htmlFor="sci-cnpj">CNPJ da empresa no SCI (matriz ou filial)</label>
-      <input id="sci-cnpj" type="text" inputMode="numeric" value={vm.cnpj} placeholder="00.000.000/0000-00" onChange={e => vm.setCnpj(formatos.mascaraDocumento(e.target.value))} />
+      <input id="sci-cnpj" type="text" value={vm.cnpj} placeholder="00.000.000/0000-00" onChange={e => vm.setCnpj(formatos.mascaraDocumento(e.target.value))} />
       <label className="hint" htmlFor="sci-lote">Lote (para excluir e refazer pelo filtro no SCI)</label>
       <input id="sci-lote" type="text" maxLength={10} value={vm.lote} placeholder={vm.lotePadrao} onChange={e => vm.setLote(e.target.value.toUpperCase())} />
       <label className="hint" htmlFor="sci-historico">Histórico para as linhas sem código</label>
@@ -203,7 +203,7 @@ function Lado({ vm }: { vm: Vm }) {
       )}
       <div className="ferramentas-acoes">
         <BotaoAcao className="btn btn-primary" carregando={vm.ocupado} disabled={!r.prontos} onClick={vm.baixar}><Icone nome="download" />Baixar planilha do SCI</BotaoAcao>
-        <p className="hint">Aba Importar: só os prontos, com títulos na linha 1 e o total no fim (no gerador do SCI: linha inicial 2, descartar 1). Aba Conferir: os que têm problema.</p>
+        <p className="hint">Aba Importar: só os prontos, com títulos na linha 1 (no gerador do SCI: linha inicial 2, descartar 0). Aba Conferir: os que têm problema.</p>
       </div>
     </>
   );

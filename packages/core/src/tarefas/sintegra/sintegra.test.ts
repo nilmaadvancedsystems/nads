@@ -145,3 +145,13 @@ describe('notasDosRelatorios', () => {
     expect(notasDosRelatorios([[n({ comp: '2026-08' })]], '')).toHaveLength(1);
   });
 });
+
+describe('o CNPJ com letras no SINTEGRA', () => {
+  it('confere e não perde as letras na chave da nota', () => {
+    expect(documentoValido('12ABC34501DE35')).toBe(true);
+    expect(documentoValido('12ABC34501DE00')).toBe(false);
+    expect(documentoValido('12.ABC.345/01DE-35')).toBe(false);
+    expect(chaveDaNota('12ABC34501DE35', '55', '1', '000123')).toBe('12ABC34501DE35|55|1|123');
+    expect(chaveDaNota('11222333000181', '55', '1', '000123')).toBe('11222333000181|55|1|123');
+  });
+});

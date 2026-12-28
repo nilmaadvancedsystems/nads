@@ -14,7 +14,8 @@ type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 export const ROTULO_DA_PARTIDA: Record<lt.TipoDaPartida, string> = { juros: 'Juros', multa: 'Multa', desconto: 'Desconto', tarifa: 'Tarifa' };
 /** a partida no formulário: o valor como a pessoa digita ("140,00") */
 export interface PartidaNoFormulario { tipo: lt.TipoDaPartida; conta: string; valor: string }
-const centavos = (v: string) => Math.round((Number(v.replace(/\./g, '').replace(',', '.')) || 0) * 100);
+// sem vírgula, o ponto seguido de 1 ou 2 números no fim é o decimal: "10.50" virava 1.050,00 (28/12/2026)
+const centavos = (v: string) => Math.round((Number((v.includes(',') ? v : v.trim().replace(/\.(\d{1,2})$/, ',$1')).replace(/\./g, '').replace(',', '.')) || 0) * 100);
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**

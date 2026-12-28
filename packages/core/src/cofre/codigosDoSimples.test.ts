@@ -29,3 +29,10 @@ describe('os códigos de acesso do Simples dos relatórios em Word', () => {
     expect(codigosDosParagrafos([...ps, ...ps]).itens).toHaveLength(1);
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o bloco do relatório com CNPJ com letras', () => {
+    const r = codigosDosParagrafos(['Empresa: INVENTADA Código: 9', 'CNPJ: 12.ABC.345/01DE-35 · I.E.: 1', 'Código de Acesso: 123456789012']);
+    expect(r.itens[0].cnpj).toBe('12ABC34501DE35');
+  });
+});

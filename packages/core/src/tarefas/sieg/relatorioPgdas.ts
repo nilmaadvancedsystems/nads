@@ -3,6 +3,7 @@
 // Puro: sem PDF, sem banco, sem data do relógio. Os valores que valem são os do extrato; o que não vem dele (a regra
 // do IBS/CBS do ano e o texto da base legal) entra pelo parâmetro `regra`, e enquanto o Fiscal não a validar o relatório
 // sai marcado como RASCUNHO (nunca vai ao cliente como definitivo).
+import { documentoComPontuacao, ehCnpj, limparDocumento } from '../../formatos/documento';
 import { anexoDaAtividade, type AtividadeDoExtrato, type ExtratoPgdas } from './extratoPgdas';
 import type { Anexo } from './simples';
 
@@ -98,8 +99,8 @@ const pct = (parte: number, todo: number) => (todo > 0 ? Math.round((parte / tod
 
 /** 11.222.333/0001-81 a partir de 14 dígitos; o que não tiver 14 dígitos vai como veio */
 export function cnpjFormatado(digitos: string): string {
-  const d = String(digitos || '').replace(/\D/g, '');
-  return d.length === 14 ? d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12) : digitos;
+  const d = limparDocumento(digitos);
+  return ehCnpj(d) ? documentoComPontuacao(d) : digitos;
 }
 
 /** 1 a 6, pelo RBT12 (acima de 4,8 milhões fica na 6ª) */

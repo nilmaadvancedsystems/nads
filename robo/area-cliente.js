@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { ouvir } = require('./ouvinte');
 const R = require('./area-cliente-regras');
+const { limparDocumento, ehCnpj } = require('./gerado/documento');
 // o painel do robô (21/10/2026): os chamados abertos e os arquivos recebidos pela Área do Cliente
 const painel = require('./painel');
 
@@ -197,7 +198,7 @@ function iniciarAreaDoCliente(db, log) {
     return {
       codigo: cod,
       nome: (cl && cl.nome) || (cad && cad.nome) || (li && li.nome) || (link && link.codigos.length === 1 && link.nome) || 'Empresa ' + cod,
-      cnpj: String((cl && cl.documento) || (cad && cad.cnpj) || '').replace(/\D/g, ''),
+      cnpj: limparDocumento((cl && cl.documento) || (cad && cad.cnpj) || ''),
       regime: R.regimeQueVale({ cadastro: cad, entregas: cl, lista: li }),
       dp: core.dp.get(cod) || null,
     };
@@ -684,7 +685,7 @@ function iniciarAreaDoCliente(db, log) {
     // pasta CONTÁBIL/INFORME DE RENDIMENTOS dos dois últimos anos-base, só os em que a fonte pagadora é a própria empresa
     // (o CNPJ escrito no PDF; os dos bancos ficam de fora). Cada PDF é lido uma vez (pelo caminho, tamanho e data)
     for (const e of empresas) {
-      if (!P.informeDaEmpresa || !/^\d{14}$/.test(e.cnpj || '')) continue;
+      if (!P.informeDaEmpresa || !ehCnpj(e.cnpj || '')) continue;
       for (const ano of [hoje.getFullYear() - 1, hoje.getFullYear()]) {
         const raiz = path.join(DRIVE, String(ano));
         let cliente = null;

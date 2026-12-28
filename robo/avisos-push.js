@@ -125,8 +125,8 @@ function iniciarAvisos(db, log) {
     snap.docChanges().forEach(m => {
       if (m.type !== 'added' || jaAvisadas.has(m.doc.id)) return;
       const e = m.doc.data();
-      // a parada de uma tarefa (tarefaId) já avisa pela tarefa nova: um aviso só
-      if (e.status !== 'pendente' || e.tarefaId) return;
+      // a parada de uma tarefa (tarefaId) já avisa pela tarefa nova: um aviso só. A tentativa seguinte não tem tarefa nova: avisa
+      if (e.status !== 'pendente' || (e.tarefaId && !(e.tentativa > 1))) return;
       jaAvisadas.add(m.doc.id);
       novaParada(e.entregadoPor || '', e);
     });

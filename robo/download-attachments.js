@@ -30,6 +30,7 @@ const { getDb } = require('./firestore-client');
 // dono, anexo que não baixa) — hoje no banco, não mais em arquivo. Ver lá.
 const estadoRobo = require('./estado-robo.js');
 const { consertarAcentos } = require('./acentos');
+const { limparDocumento, cnpjsComLetrasNoTexto } = require('./gerado/documento');
 const { textoDoEmail } = require('./leituras-gmail');
 
 const PASTA_DESTINO = 'G:\\Meu Drive\\Claudio Secretario';
@@ -325,8 +326,10 @@ async function textoDosPdfs(anexos) {
 // marcado — marcar a filial errada é pior que não marcar.
 function desempatarPorDocumento(candidatos, texto) {
   const digitos = String(texto || '').replace(/\D/g, '');
+  const comLetras = cnpjsComLetrasNoTexto(texto).map(x => x.cnpj);
   const achados = candidatos.filter(c => {
-    const doc = String(c.documento || '').replace(/\D/g, '');
+    const doc = limparDocumento(c.documento);
+    if (/[A-Z]/.test(doc)) return comLetras.includes(doc);
     return doc.length >= 11 && digitos.includes(doc);
   });
   return achados.length === 1 ? achados[0] : null;
@@ -392,7 +395,7 @@ function frequenciaDePalavras(clientes) {
   return freq;
 }
 function empresasIrmas(cliente, clientes, freq) {
-  const raiz = c => { const d = String(c.documento || '').replace(/\D/g, ''); return d.length === 14 ? d.slice(0, 8) : ''; };
+  const raiz = c => { const d = limparDocumento(c.documento); return d.length === 14 ? d.slice(0, 8) : ''; };
   const minhas = Array.from(palavrasDoCliente(cliente)).filter(w => (freq.get(w) || 0) <= 3);
   return clientes.filter(x => {
     if (x.id === cliente.id) return false;

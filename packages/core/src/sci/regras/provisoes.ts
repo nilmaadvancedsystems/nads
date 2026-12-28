@@ -19,10 +19,13 @@ import type { CamposDoLancamento } from './lancamentos';
  * estoques, o imobilizado, o patrimônio líquido (02.3: o capital social não é conta a pagar) e o resultado (03 e 04) (27/11/2026, a 590:
  * o "Capital Social Integralizado" aparecia em aberto).
  */
-export function ladoDaProvisao(classificacao: string): 'credito' | 'debito' | null {
+export function ladoDaProvisao(classificacao: string, nome = ''): 'credito' | 'debito' | null {
+  // a redutora "(-)" não é dinheiro a pagar nem a receber: a apropriação de encargos não vira pagamento (28/12/2026)
+  if (/^\s*\(\s*-\s*\)/.test(nome)) return null;
   const p = classificacao.replace(/\s/g, '').split('.').map(x => String(Number(x)));
   if (p[0] === '2' && (p[1] === '1' || p[1] === '2')) return 'credito';
-  if (p[0] === '1' && p[1] === '1' && p[2] === '2') return 'debito';
+  // fora as aplicações (.05 a .07), os tributos a compensar (.09) e os estoques (.11): não se recebem no caixa (28/12/2026)
+  if (p[0] === '1' && p[1] === '1' && p[2] === '2') return ['5', '6', '7', '9', '11'].includes(p[3]) ? null : 'debito';
   return null;
 }
 
@@ -59,8 +62,8 @@ export interface ProvisoesDaConta {
 const ladoDe = (l: LancamentoDaConsulta, conta: string): 'debito' | 'credito' | null => (l.debito === conta ? 'debito' : l.credito === conta ? 'credito' : null);
 
 /** As provisões da conta (o código reduzido no SCI) e o que cada mês tem de pagamento. null = a conta não provisiona. */
-export function provisoesDaConta(todos: readonly LancamentoDaConsulta[], conta: string, classificacao: string): ProvisoesDaConta | null {
-  const lado = ladoDaProvisao(classificacao);
+export function provisoesDaConta(todos: readonly LancamentoDaConsulta[], conta: string, classificacao: string, nome = ''): ProvisoesDaConta | null {
+  const lado = ladoDaProvisao(classificacao, nome);
   if (!lado || !conta) return null;
   const daConta = todos.filter(l => l.debito === conta || l.credito === conta).sort((a, b) => a.data.localeCompare(b.data));
   const provisoes = daConta.filter(l => ladoDe(l, conta) === lado).map(l => ({ lancamento: l, aberto: l.valor }));
@@ -68,10 +71,15 @@ export function provisoesDaConta(todos: readonly LancamentoDaConsulta[], conta: 
   let pagoSemProvisao = 0;
   for (const p of pagamentos) {
     let resta = p.valor;
+    // o mesmo participante e o mesmo documento na frente, quando os dois lados os têm; no empate, a mais antiga (28/12/2026)
+    const afim = (a: string, b: string) => (!a || !b ? 1 : a === b ? 2 : 0);
+    const doPagamento = lado === 'credito' ? p.participanteD : p.participanteC;
+    const nota = (l: LancamentoDaConsulta) => 3 * afim(doPagamento, lado === 'credito' ? l.participanteC : l.participanteD) + afim(p.documento, l.documento);
+    const emOrdem = [...provisoes].sort((a, b) => nota(b.lancamento) - nota(a.lancamento));
     // o mesmo valor primeiro (o pagamento daquela provisão), a mais antiga aberta
-    const igual = provisoes.find(x => x.aberto === resta && x.lancamento.data <= (p.data || '9999'));
+    const igual = emOrdem.find(x => x.aberto === resta && x.lancamento.data <= (p.data || '9999'));
     if (igual) { igual.aberto = 0; continue; }
-    for (const x of provisoes) {
+    for (const x of emOrdem) {
       if (!resta) break;
       if (!x.aberto || x.lancamento.data > (p.data || '9999')) continue;
       const usa = Math.min(x.aberto, resta);
@@ -121,6 +129,57 @@ export interface OpcoesDoPagamento {
   historico: string;
   /** as linhas do extrato já usadas (o fechamento passa a mesma para todas as contas: cada linha paga uma provisão só) */
   usadas?: Set<number>;
+  /** as linhas já casadas com as provisões (o fechamento casa todas as contas antes): não casa de novo (28/12/2026) */
+  linhas?: ReadonlyMap<ProvisaoAberta, number>;
+}
+
+/** Casa as provisões com as linhas livres do extrato: a passagem dos valores iguais ou a com acréscimo (só no passivo). */
+function casarComOExtrato(lista: readonly ProvisaoAberta[], lado: 'credito' | 'debito', extrato: readonly LinhaDoExtratoParaPagar[], usadas: Set<number>, linha: Map<ProvisaoAberta, number>, passagem: 'iguais' | 'acrescimo') {
+  const sinal = lado === 'credito' ? -1 : 1;
+  if (passagem === 'iguais') {
+    for (const x of lista) {
+      if (linha.has(x)) continue;
+      const i = extrato.findIndex((e, k) => !usadas.has(k) && e.valor === sinal * x.aberto && e.data >= x.lancamento.data);
+      if (i >= 0) { usadas.add(i); linha.set(x, i); }
+    }
+  } else if (lado === 'credito') {
+    for (const x of lista) {
+      if (linha.has(x)) continue;
+      let melhor = -1;
+      extrato.forEach((e, k) => {
+        const pago = -e.valor;
+        if (usadas.has(k) || pago <= x.aberto || pago > Math.round(x.aberto * (1 + ACRESCIMO_MAXIMO)) || e.data < x.lancamento.data || diasEntre(x.lancamento.data, e.data) > DIAS_DO_ACRESCIMO) return;
+        if (melhor < 0 || e.data < extrato[melhor].data) melhor = k;
+      });
+      if (melhor >= 0) { usadas.add(melhor); linha.set(x, melhor); }
+    }
+  }
+}
+
+/**
+ * As linhas do extrato que já estão lançadas no SCI (a mesma data, o mesmo valor e o mesmo sentido na conta do banco), uma para um:
+ * não pagam outra provisão nem aparecem como sem conta. O principal e os juros separados (o mesmo documento, ou a conta de juros)
+ * somam a linha (28/12/2026).
+ */
+export function linhasJaLancadas(todos: readonly LancamentoDaConsulta[], banco: string | undefined, extrato: readonly LinhaDoExtratoParaPagar[], juros?: string): Set<number> {
+  const usadas = new Set<number>();
+  if (!banco) return usadas;
+  let livres = todos.filter(l => (l.debito === banco) !== (l.credito === banco));
+  const valorNoBanco = (l: LancamentoDaConsulta) => (l.debito === banco ? l.valor : -l.valor);
+  extrato.forEach((e, k) => {
+    const l = livres.find(x => x.data === e.data && valorNoBanco(x) === e.valor);
+    if (l) { usadas.add(k); livres = livres.filter(x => x !== l); }
+  });
+  extrato.forEach((e, k) => {
+    if (usadas.has(k)) return;
+    const doDia = livres.filter(x => x.data === e.data && Math.sign(valorNoBanco(x)) === Math.sign(e.valor));
+    for (const a of doDia) {
+      const b = doDia.find(x => x !== a && valorNoBanco(a) + valorNoBanco(x) === e.valor
+        && ((!!a.documento && a.documento === x.documento) || (!!juros && (a.debito === juros || x.debito === juros))));
+      if (b) { usadas.add(k); livres = livres.filter(x => x !== a && x !== b); return; }
+    }
+  });
+  return usadas;
 }
 
 /** O último dia útil do mês (aaaa-mm → aaaa-mm-dd): o SCI não aceita lançamento no fim de semana nem no feriado nacional. */
@@ -162,24 +221,11 @@ const diasEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.par
 export function pagamentosDasProvisoes(abertas: readonly ProvisaoAberta[], o: OpcoesDoPagamento): PagamentoGerado[] {
   const usadas = o.usadas || new Set<number>();
   const extrato = o.banco ? o.extrato || [] : [];
-  const sinal = o.lado === 'credito' ? -1 : 1;
   const lista = abertas.filter(x => x.aberto > 0);
-  const linha = new Map<ProvisaoAberta, number>();
-  for (const x of lista) {
-    const i = extrato.findIndex((e, k) => !usadas.has(k) && e.valor === sinal * x.aberto && e.data >= x.lancamento.data);
-    if (i >= 0) { usadas.add(i); linha.set(x, i); }
-  }
-  if (o.lado === 'credito') {
-    for (const x of lista) {
-      if (linha.has(x)) continue;
-      let melhor = -1;
-      extrato.forEach((e, k) => {
-        const pago = -e.valor;
-        if (usadas.has(k) || pago <= x.aberto || pago > Math.round(x.aberto * (1 + ACRESCIMO_MAXIMO)) || e.data < x.lancamento.data || diasEntre(x.lancamento.data, e.data) > DIAS_DO_ACRESCIMO) return;
-        if (melhor < 0 || e.data < extrato[melhor].data) melhor = k;
-      });
-      if (melhor >= 0) { usadas.add(melhor); linha.set(x, melhor); }
-    }
+  const linha = new Map<ProvisaoAberta, number>(o.linhas);
+  if (!o.linhas) {
+    casarComOExtrato(lista, o.lado, extrato, usadas, linha, 'iguais');
+    casarComOExtrato(lista, o.lado, extrato, usadas, linha, 'acrescimo');
   }
   return lista.map(x => {
     const p = x.lancamento;
@@ -269,21 +315,38 @@ export interface Fechamento {
 /**
  * O fechamento do período (27/11/2026, o Vitor: "Exportar uma planilha com tudo pago, conciliacao bancaria com o extrato batendo e o
  * que nao tem no banco jogar caixa com os pespectivos historicos"): as provisões abertas de todas as contas no período viram os
- * pagamentos, uma linha do extrato paga uma provisão só (entre todas as contas), e diz o que sobrou do extrato.
+ * pagamentos, uma linha do extrato paga uma provisão só (entre todas as contas), e diz o que sobrou do extrato. A linha já lançada no
+ * SCI não entra (28/12/2026).
  */
 export function fechamentoDoPeriodo(todos: readonly LancamentoDaConsulta[], contas: readonly ContaParaFechar[], o: OpcoesDoFechamento): Fechamento {
-  const usadas = new Set<number>();
+  const extrato = o.banco ? o.extrato || [] : [];
+  const usadas = linhasJaLancadas(todos, o.banco, extrato, o.juros);
   const pagamentos: PagamentoDoFechamento[] = [];
   const deixadas: PagamentoDoFechamento[] = [];
   const porConta: Fechamento['porConta'] = [];
   const noPeriodo = (data: string) => data.slice(0, 7) >= o.de && data.slice(0, 7) <= o.ate;
-  for (const conta of contas) {
-    const p = provisoesDaConta(todos, conta.codigo, conta.classificacao);
-    if (!p || !p.aberto) continue;
+  const aPagar = contas.flatMap(conta => {
+    const p = provisoesDaConta(todos, conta.codigo, conta.classificacao, conta.nome);
+    if (!p || !p.aberto) return [];
     const abertas = p.meses.flatMap(m => m.provisoes).filter(x => x.aberto > 0 && noPeriodo(x.lancamento.data));
-    if (!abertas.length) continue;
+    return abertas.length ? [{ conta, p, abertas }] : [];
+  });
+  // os valores iguais de todas as contas antes dos com acréscimo: a multa de uma não toma a saída exata de outra (28/12/2026)
+  const linhas = new Map<ProvisaoAberta, number>();
+  const deixada = (conta: ContaParaFechar, x: ProvisaoAberta) => !!o.deixarAbertas?.has(chaveDaProvisao(conta.codigo, x.lancamento));
+  for (const passagem of ['iguais', 'acrescimo'] as const) {
+    for (const { conta, p, abertas } of aPagar) casarComOExtrato(abertas.filter(x => !deixada(conta, x)), p.lado, extrato, usadas, linhas, passagem);
+  }
+  // as deixadas em aberto mostram o pagamento que teriam, sem segurar a linha
+  for (const { conta, p, abertas } of aPagar) {
+    const soDeixadas = abertas.filter(x => deixada(conta, x));
+    const copia = new Set(usadas);
+    casarComOExtrato(soDeixadas, p.lado, extrato, copia, linhas, 'iguais');
+    casarComOExtrato(soDeixadas, p.lado, extrato, copia, linhas, 'acrescimo');
+  }
+  for (const { conta, p, abertas } of aPagar) {
     const todas = pagamentosDasProvisoes(abertas, {
-      conta: conta.codigo, lado: p.lado, caixa: o.caixa, banco: o.banco, extrato: o.extrato, usadas, juros: o.juros,
+      conta: conta.codigo, lado: p.lado, caixa: o.caixa, banco: o.banco, extrato: o.extrato, linhas, juros: o.juros,
       historico: p.lado === 'credito' ? o.historicoPagamento : o.historicoRecebimento,
     });
     const g: PagamentoDoFechamento[] = [];
@@ -297,9 +360,8 @@ export function fechamentoDoPeriodo(todos: readonly LancamentoDaConsulta[], cont
         ...(x0.acrescimo ? { acrescimo: { ...x0.acrescimo, credito: troca } } : {}),
       } : x0;
       const comConta = { ...x, conta, chave };
-      // deixada em aberto: a linha do extrato que ela usaria volta a ficar livre
+      // deixada em aberto: a linha do extrato que ela usaria fica livre (a do caixa desligado não tem linha)
       if (o.deixarAbertas?.has(comConta.chave) || (o.semCaixa && x.pelo === 'caixa')) {
-        if (x.linhaDoExtrato != null) usadas.delete(x.linhaDoExtrato);
         deixadas.push(comConta);
       } else g.push(comConta);
     }
@@ -312,7 +374,6 @@ export function fechamentoDoPeriodo(todos: readonly LancamentoDaConsulta[], cont
     });
   }
   // as linhas do extrato sem provisão: com a conta escolhida viram lançamento; sem, ficam para a pessoa
-  const extrato = o.banco ? o.extrato || [] : [];
   const chaves = chavesDoExtrato(extrato);
   const extratoSemProvisao: Fechamento['extratoSemProvisao'] = [];
   const doExtrato: LinhaDoExtratoLancada[] = [];

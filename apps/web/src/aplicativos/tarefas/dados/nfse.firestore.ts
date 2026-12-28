@@ -8,7 +8,7 @@
 //   - config/nfse.descricao: o modelo da descrição automática das notas ({competencia}, {mes}, {ano});
 //   - segredos/nfse: o token da prefeitura (o admin grava e não lê; só o robô lê);
 //   - robo/nfse (só leitura): o robô ligado (com o certificado do escritório) ou o motivo.
-import { nfse } from '@nads/core';
+import { nfse, formatos } from '@nads/core';
 import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc as setDocBruto, updateDoc as updateDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import type { ListaAoVivo } from './agentes';
@@ -53,7 +53,7 @@ function enderecoDoBanco(e: Record<string, unknown>) {
 function tomadorParaOBanco(t: nfse.TomadorNfse) {
   const e = t.endereco;
   return {
-    documento: nfse.soDigitos(t.documento), nome: t.nome.trim(),
+    documento: formatos.limparDocumento(t.documento), nome: t.nome.trim(),
     ...(t.email ? { email: t.email.trim() } : {}),
     ...(t.fone ? { fone: nfse.soDigitos(t.fone) } : {}),
     ...(e ? { endereco: { cMun: e.cMun, cep: nfse.soDigitos(e.cep), logradouro: e.logradouro.trim(), numero: e.numero.trim(), bairro: e.bairro.trim() } } : {}),
@@ -154,7 +154,7 @@ export function criarNfseFirestore(quem: () => Quem): RepoNfse {
       await updateDoc(doc(db, 'nfseEmissoes', id), { envioEmail: { para: para.trim(), pedidoPor: nome, pedidoEm: new Date().toISOString() } });
     },
     async salvarConfig(c) {
-      await setDoc(doc(db, 'config', 'nfse'), { ambiente: c.ambiente, provedor: c.provedor, prestador: { ...c.prestador, cnpj: nfse.soDigitos(c.prestador.cnpj), fone: nfse.soDigitos(c.prestador.fone) }, servico: { ...c.servico, cNBS: nfse.soDigitos(c.servico.cNBS) }, serie: c.serie, proximoNumero: c.proximoNumero, email: { automatico: c.email.automatico, assunto: c.email.assunto.trim(), texto: c.email.texto.trim() }, descricao: c.descricao.trim() }, { merge: true });
+      await setDoc(doc(db, 'config', 'nfse'), { ambiente: c.ambiente, provedor: c.provedor, prestador: { ...c.prestador, cnpj: formatos.limparDocumento(c.prestador.cnpj), fone: nfse.soDigitos(c.prestador.fone) }, servico: { ...c.servico, cNBS: nfse.soDigitos(c.servico.cNBS) }, serie: c.serie, proximoNumero: c.proximoNumero, email: { automatico: c.email.automatico, assunto: c.email.assunto.trim(), texto: c.email.texto.trim() }, descricao: c.descricao.trim() }, { merge: true });
     },
     async salvarToken(token, nome) {
       const agora = new Date().toISOString();

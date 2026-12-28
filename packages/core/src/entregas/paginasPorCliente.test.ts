@@ -45,3 +45,10 @@ describe('as páginas por cliente', () => {
     expect(r.grupos).toEqual([{ codigo: 10, paginas: [0, 2] }, { codigo: 20, paginas: [1] }]);
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('acha o cliente e não lê um pedaço do CNPJ como CPF', () => {
+    expect(documentosDoTexto('CNPJ 12.ABC.345/01DE-35 CPF 529.982.247-25')).toEqual(['12ABC34501DE35', '52998224725']);
+    expect(paginasPorCliente([guia('12.ABC.345/01DE-35')], [{ codigo: 7, documento: '12ABC34501DE35' }]).grupos).toEqual([{ codigo: 7, paginas: [0] }]);
+  });
+});

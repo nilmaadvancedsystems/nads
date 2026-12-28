@@ -3,6 +3,8 @@
 // pagar — a linha digitável ou o PIX copia e cola, só quando o dígito/CRC confere), o vencimento automático (dia 20 do mês
 // seguinte, com fim de semana e feriado nacional), o PIX do escritório (BR Code com o valor) e as guias que já estão na
 // pasta do cliente no Drive (FGTS, DARF e DAS do mês da guia). Tudo puro: o PDF é lido pela tela (pdf.js), o texto vem aqui.
+import { limparDocumento } from '../formatos';
+import { documentosEscritos } from './paginasPorCliente';
 import { tipoPeloRotulo, type ClienteDaRota, type CodigoPagamento, type ItemDaEntrega } from './documentos';
 import type { ItemDoDrive } from './drive';
 
@@ -108,11 +110,8 @@ export function valorDoPdf(bruto: string): string | null {
 /** O cliente citado no PDF: pelo CNPJ/CPF completo; senão, pelo nome (8 letras ou mais) escrito no texto. */
 export function clienteDoPdf<C extends Pick<ClienteDaRota, 'documento' | 'nome'>>(bruto: string, clientes: readonly C[]): C | null {
   const t = textoNormalizado(bruto);
-  const docs = t.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g) || [];
-  for (const d of docs) {
-    const dig = d.replace(/\D/g, '');
-    if (dig.length < 11) continue;
-    const c = clientes.find(x => (x.documento || '').replace(/\D/g, '') === dig);
+  for (const dig of documentosEscritos(t)) {
+    const c = clientes.find(x => limparDocumento(x.documento) === dig);
     if (c) return c;
   }
   return clientes.find(c => { const n = textoNormalizado(c.nome || ''); return n.length >= 8 && t.includes(n); }) || null;
@@ -120,8 +119,7 @@ export function clienteDoPdf<C extends Pick<ClienteDaRota, 'documento' | 'nome'>
 
 /** O PDF cita um CNPJ/CPF de algum destes clientes? (senão, a tela busca a base inteira antes de ler) */
 export function pdfCitaAlgum(bruto: string, clientes: readonly Pick<ClienteDaRota, 'documento'>[]): boolean {
-  const docs = String(bruto).match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g) || [];
-  return docs.some(d => { const dig = d.replace(/\D/g, ''); return clientes.some(c => (c.documento || '').replace(/\D/g, '') === dig); });
+  return documentosEscritos(String(bruto)).some(dig => clientes.some(c => limparDocumento(c.documento) === dig));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -211,12 +209,15 @@ export function paradaDoCodigo<E extends { codigoPagamento: CodigoPagamento | nu
 // ---------------------------------------------------------------------------------------------------------------------
 // o PIX do escritório (BR Code estático; com o valor, o app do banco já abre com o total)
 // ---------------------------------------------------------------------------------------------------------------------
-/** A chave do jeito que o Banco Central pede: CPF/CNPJ só dígitos, telefone com +55, e-mail e aleatória em minúscula. */
+/** A chave do jeito que o Banco Central pede: CPF/CNPJ sem pontuação, telefone com +55, e-mail e aleatória em minúscula. */
 export function chavePixNormalizada(chave: string): string {
   const t = String(chave || '').trim();
   if (!t) return '';
   if (t.includes('@')) return t.toLowerCase();
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return t.toLowerCase();
+  // o CNPJ com letras (só o que confere) vai inteiro
+  const doc = limparDocumento(t);
+  if (/[A-Z]/.test(doc)) return doc;
   const digitos = t.replace(/\D/g, '');
   if (!digitos) return t;
   if (t.charAt(0) === '+' || /\(\s*\d{2}\s*\)/.test(t)) return '+55' + digitos.replace(/^55/, '');

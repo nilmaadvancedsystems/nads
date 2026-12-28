@@ -24,19 +24,16 @@
 const fs = require('fs');
 const path = require('path');
 const R = require('./arquivador-regras');
+const { ehChave, chaveValida: chaveConfere } = require('./gerado/documento');
 
-const RE_CHAVE = /(?<!\d)(\d{44})(?!\d)/g;
+// com letras no CNPJ do emitente (posições 7 a 18) também
+const RE_CHAVE = /(?<!\d)(\d{6}[A-Z\d]{12}\d{26})(?!\d)/g;
 const MODELOS = new Set(['55', '57', '58', '59', '65', '67']);
 
 /** Dígito verificador da chave (módulo 11, pesos 2..9 da direita para a esquerda) e modelo conhecido. */
 function chaveValida(ch) {
   ch = String(ch || '');
-  if (!/^\d{44}$/.test(ch) || !MODELOS.has(ch.slice(20, 22))) return false;
-  let soma = 0, peso = 2;
-  for (let i = 42; i >= 0; i--) { soma += +ch[i] * peso; peso = peso === 9 ? 2 : peso + 1; }
-  const resto = soma % 11;
-  const dv = resto < 2 ? 0 : 11 - resto;
-  return dv === +ch[43];
+  return ehChave(ch) && MODELOS.has(ch.slice(20, 22)) && chaveConfere(ch);
 }
 /**
  * As chaves válidas num texto (nome de arquivo). Também a da NFS-e (23/10/2026): o SIEG grava "nfse-<prestador>-<número>.xml",
@@ -45,12 +42,12 @@ function chaveValida(ch) {
 function chavesDoTexto(t) {
   const s = String(t || '');
   const out = [...String(s).matchAll(RE_CHAVE)].map(m => m[1]).filter(chaveValida);
-  for (const m of s.matchAll(/(?:^|\s|\\)nfse-(\d{11,14})-(\d+)\.xml/gi)) out.push('NFSE:' + m[1] + ':' + String(+m[2]));
+  for (const m of s.matchAll(/(?:^|\s|\\)nfse-(\d{11,14}|[A-Z\d]{12}\d{2})-(\d+)\.xml/gi)) out.push('NFSE:' + m[1].toUpperCase() + ':' + String(+m[2]));
   return [...new Set(out)];
 }
 /** A chave de 50 dígitos da NFS-e nacional → "NFSE:<prestador>:<número>" (inscrição nas posições 10–23, número 24–36). */
-const chaveDoIndice = ch => { ch = String(ch || ''); return /^\d{50}$/.test(ch) ? 'NFSE:' + ch.slice(9, 23) + ':' + String(+ch.slice(23, 36)) : ch; };
-const valeNoIndice = k => chaveValida(k) || /^NFSE:\d{11,14}:\d+$/.test(String(k || ''));
+const chaveDoIndice = ch => { ch = String(ch || ''); return /^\d{9}[A-Z\d]{12}\d{29}$/.test(ch) ? 'NFSE:' + ch.slice(9, 23) + ':' + String(+ch.slice(23, 36)) : ch; };
+const valeNoIndice = k => chaveValida(k) || /^NFSE:(?:\d{11,14}|[A-Z\d]{12}\d{2}):\d+$/.test(String(k || ''));
 
 /**
  * Onde o arquivo está → { cliente, sub, de }: sub são as pastas entre a do cliente e o arquivo, sem o "EVENTOS" do fim;
@@ -215,7 +212,7 @@ function criarBuscaSieg(opcoes) {
   const cred = o.sieg ? o.sieg.lerCredenciais() : { c: null, faltam: ['módulo do SIEG'] };
   const ligado = !!(cred.c && !cred.faltam.length);
   const guardado = ch => { const p = path.join(pastaXml, ch + '.xml'); try { return fs.readFileSync(p, 'utf8'); } catch (e) { return null; } };
-  const chaveDoXml = x => ((/Id="(?:NFe|CTe)(\d{44})"/.exec(x)) || (/<ch(?:NFe|CTe)>(\d{44})</.exec(x)) || [])[1] || '';
+  const chaveDoXml = x => ((/Id="(?:NFe|CTe)(\d{6}[A-Z\d]{12}\d{26})"/.exec(x)) || (/<ch(?:NFe|CTe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(x)) || [])[1] || '';
 
   /** Só o que já se sabe (sem chamar): Map chave → xml | null (perguntada e não achada) | undefined (nunca perguntada). */
   function jaSabido(ch) { const s = st.chaves[ch]; if (!s) return undefined; return s.achou ? guardado(ch) : null; }

@@ -2,6 +2,7 @@
 // exatamente naquele lancamento e pronto"; "voce ir no lancamento e filtrar, depois gerar um lancamento e importar de novo"): cada
 // linha que o nads mandou tem a sua chave na coluna Lote do SCI. A conferência acha a linha pela chave e compara; a correção exclui
 // pela chave e importa a certa numa planilha nova, com outro lote.
+import { limparDocumento } from '../../formatos';
 import type { LancamentoSci } from '../tipos';
 import type { LancamentoDaConsulta } from './consulta';
 import { semAcento } from './plano';
@@ -33,6 +34,9 @@ export interface LinhaImportada {
 
 const numero = (s: string) => s.trim().replace(/^0+(?=\d)/, '');
 const ehNumero = (s: string) => /^\d+$/.test(s.trim());
+/** o participante vai pelo CNPJ/CPF: o CNPJ com letras também se compara */
+const ehParticipante = (s: string) => ehNumero(s) || /[A-Z]/.test(limparDocumento(s));
+const participante = (s: string) => numero(limparDocumento(s));
 const texto = (s: string) => semAcento(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dataBR = (d: string) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : 'sem data');
@@ -48,8 +52,8 @@ export function diferencasNoSci(l: LancamentoSci, s: LancamentoDaConsulta): stri
   if (numero(l.credito) !== numero(s.credito)) d.push('crédito: no SCI ' + (s.credito || 'vazio'));
   if (l.valor !== s.valor) d.push('valor: no SCI ' + reais(s.valor));
   if (ehNumero(s.historico) && ehNumero(l.historico) && numero(l.historico) !== numero(s.historico)) d.push('histórico: no SCI ' + s.historico);
-  if (ehNumero(s.participanteD) && ehNumero(l.participanteD) && numero(l.participanteD) !== numero(s.participanteD)) d.push('participante a débito: no SCI ' + s.participanteD);
-  if (ehNumero(s.participanteC) && ehNumero(l.participanteC) && numero(l.participanteC) !== numero(s.participanteC)) d.push('participante a crédito: no SCI ' + s.participanteC);
+  if (ehParticipante(s.participanteD) && ehParticipante(l.participanteD) && participante(l.participanteD) !== participante(s.participanteD)) d.push('participante a débito: no SCI ' + s.participanteD);
+  if (ehParticipante(s.participanteC) && ehParticipante(l.participanteC) && participante(l.participanteC) !== participante(s.participanteC)) d.push('participante a crédito: no SCI ' + s.participanteC);
   const [a, b] = [texto(l.complemento), texto(s.complemento)];
   if (a && !b.includes(a) && !(b && a.includes(b))) d.push('complemento: no SCI ' + (s.complemento || 'vazio'));
   return d;

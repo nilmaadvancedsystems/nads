@@ -5,6 +5,7 @@
 // Alterdata (as Entradas e Saídas importadas, por CFOP e por nota). TypeScript puro: quem chama lê o arquivo.
 import type { Nota } from '../../conferencia/tipos';
 import type { NotaDoSieg } from '../sieg';
+import { cnpjValido as cnpjConfere, ehChave, ehCnpj, limparDocumento } from '../../formatos/documento';
 
 export interface CabecalhoSintegra {
   cnpj: string; ie: string; razao: string; municipio: string; uf: string;
@@ -12,6 +13,8 @@ export interface CabecalhoSintegra {
   inicio: string; fim: string;
   convenio: string; natureza: string; finalidade: string;
 }
+
+export interface ValoresDoCfop { valor: number; base: number; icms: number; isenta: number; outras: number }
 
 /** Uma nota do SINTEGRA: as linhas 50 dela somadas (e o IPI e a ST, quando há). */
 export interface NotaSintegra {
@@ -27,6 +30,8 @@ export interface NotaSintegra {
   situacao: string;
   cfops: string[];
   valor: number; base: number; icms: number; isenta: number; outras: number;
+  /** os valores de cada CFOP, pela própria linha (28/12/2026) */
+  valoresPorCfop: Record<string, ValoresDoCfop>;
   ipi: number; baseSt: number; icmsSt: number;
   /** quantas linhas 50 */
   linhas: number;
@@ -68,9 +73,7 @@ export function documentoValido(d: string): boolean {
   return cnpjValido(d);
 }
 function cnpjValido(c: string): boolean {
-  if (!/^\d{14}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false;
-  const dv = (base: string) => { let s = 0, p = base.length - 7; for (const x of base) { s += Number(x) * p; p = p === 2 ? 9 : p - 1; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
-  return dv(c.slice(0, 12)) === Number(c[12]) && dv(c.slice(0, 13)) === Number(c[13]);
+  return ehCnpj(c) && cnpjConfere(c);
 }
 function cpfValido(c: string): boolean {
   if (!/^\d{11}$/.test(c) || /^(\d)\1{10}$/.test(c)) return false;
@@ -80,7 +83,7 @@ function cpfValido(c: string): boolean {
 
 /** A chave que casa a mesma nota em outro lugar: quem emitiu + modelo + série + número (sem zeros). */
 export function chaveDaNota(emissor: string, modelo: string, serie: string, numero: string): string {
-  return [emissor.replace(/\D/g, '').padStart(14, '0'), String(Number(modelo) || 0).padStart(2, '0'), semZeros(serie.trim() || '0'), semZeros(numero)].join('|');
+  return [limparDocumento(emissor).padStart(14, '0'), String(Number(modelo) || 0).padStart(2, '0'), semZeros(serie.trim() || '0'), semZeros(numero)].join('|');
 }
 
 const TIPOS_CONHECIDOS = new Set(['10', '11', '50', '51', '53', '54', '55', '56', '57', '60', '61', '70', '71', '74', '75', '76', '77', '85', '86', '88', '90']);
@@ -134,7 +137,7 @@ export function lerSintegra(texto: string): ArquivoSintegra {
       const nota: NotaSintegra = {
         cnpj, ie: txt(l, 17, 30), data: dt, uf: txt(l, 39, 40), modelo: txt(l, 41, 42), serie: txt(l, 43, 45), numero: txt(l, 46, 51),
         emitente: emitente === 'P' ? 'P' : 'T', entrada: /^[123]/.test(cfop), situacao: txt(l, 126, 126) || 'N', cfops: [cfop],
-        valor: 0, base: 0, icms: 0, isenta: 0, outras: 0, ipi: 0, baseSt: 0, icmsSt: 0, linhas: 0,
+        valor: 0, base: 0, icms: 0, isenta: 0, outras: 0, valoresPorCfop: {}, ipi: 0, baseSt: 0, icmsSt: 0, linhas: 0,
       };
       const k = [nota.cnpj, nota.modelo, semZeros(nota.serie || '0'), semZeros(nota.numero), nota.emitente, nota.entrada ? 'E' : 'S'].join('|');
       const ja = porChave.get(k);
@@ -142,6 +145,8 @@ export function lerSintegra(texto: string): ArquivoSintegra {
       if (!ja) { porChave.set(k, nota); ordem.push(nota); } else if (!alvo.cfops.includes(cfop)) alvo.cfops.push(cfop);
       alvo.valor = r2(alvo.valor + (valores.valor || 0)); alvo.base = r2(alvo.base + (valores.base || 0)); alvo.icms = r2(alvo.icms + (valores.icms || 0));
       alvo.isenta = r2(alvo.isenta + (valores.isenta || 0)); alvo.outras = r2(alvo.outras + (valores.outras || 0));
+      const doCfop = alvo.valoresPorCfop[cfop] || (alvo.valoresPorCfop[cfop] = { valor: 0, base: 0, icms: 0, isenta: 0, outras: 0 });
+      for (const c of ['valor', 'base', 'icms', 'isenta', 'outras'] as const) doCfop[c] = r2(doCfop[c] + (valores[c] || 0));
       alvo.linhas++;
       return;
     }
@@ -153,10 +158,12 @@ export function lerSintegra(texto: string): ArquivoSintegra {
       const cnpj = txt(l, 3, 16), dt = data(pos(l, 31, 38)), cfop = txt(l, 52, 55);
       if (!documentoValido(cnpj)) p('o CNPJ/CPF ' + cnpj + ' não confere');
       if (!dataValida(dt)) p('a data ' + pos(l, 31, 38) + ' é inválida');
+      const valores = { valor: num(l, 56, 68) || 0, base: num(l, 69, 82) || 0, icms: num(l, 83, 96) || 0, isenta: num(l, 97, 110) || 0, outras: num(l, 111, 124) || 0 };
       ordem.push({
         cnpj, ie: txt(l, 17, 30), data: dt, uf: txt(l, 39, 40), modelo: txt(l, 41, 42), serie: txt(l, 43, 43), numero: txt(l, 46, 51),
-        emitente: 'T', entrada: /^[123]/.test(cfop), situacao: txt(l, 126, 126) || 'N', cfops: [cfop],
-        valor: num(l, 56, 68) || 0, base: num(l, 69, 82) || 0, icms: num(l, 83, 96) || 0, isenta: num(l, 97, 110) || 0, outras: num(l, 111, 124) || 0,
+        // na saída (CFOP 5, 6 ou 7) quem emitiu o conhecimento é a própria empresa, e a chave leva o CNPJ dela (28/12/2026)
+        emitente: /^[567]/.test(cfop) ? 'P' : 'T', entrada: /^[123]/.test(cfop), situacao: txt(l, 126, 126) || 'N', cfops: [cfop],
+        ...valores, valoresPorCfop: { [cfop]: valores },
         ipi: 0, baseSt: 0, icmsSt: 0, linhas: 1,
       });
       return;
@@ -209,11 +216,12 @@ export function resumirSintegra(arq: ArquivoSintegra): ResumoSintegra {
     const notas = arq.notas.filter(n => n.entrada === entrada && valeNoValor(n));
     const porCfop = new Map<string, LinhaDoResumo>();
     for (const n of notas) {
-      // a nota com mais de um CFOP conta no primeiro (o valor vem somado da nota inteira)
-      const c = n.cfops[0];
-      const x = porCfop.get(c) || { cfop: c, notas: 0, valor: 0, base: 0, icms: 0, isenta: 0, outras: 0 };
-      x.notas++; x.valor = r2(x.valor + n.valor); x.base = r2(x.base + n.base); x.icms = r2(x.icms + n.icms); x.isenta = r2(x.isenta + n.isenta); x.outras = r2(x.outras + n.outras);
-      porCfop.set(c, x);
+      // a nota com mais de um CFOP conta em cada um deles, com o valor da própria linha (28/12/2026)
+      for (const [c, v] of Object.entries(n.valoresPorCfop)) {
+        const x = porCfop.get(c) || { cfop: c, notas: 0, valor: 0, base: 0, icms: 0, isenta: 0, outras: 0 };
+        x.notas++; x.valor = r2(x.valor + v.valor); x.base = r2(x.base + v.base); x.icms = r2(x.icms + v.icms); x.isenta = r2(x.isenta + v.isenta); x.outras = r2(x.outras + v.outras);
+        porCfop.set(c, x);
+      }
     }
     return {
       notas: notas.length, valor: r2(notas.reduce((s, n) => s + n.valor, 0)), base: r2(notas.reduce((s, n) => s + n.base, 0)), icms: r2(notas.reduce((s, n) => s + n.icms, 0)),
@@ -257,7 +265,7 @@ export function conferirComSieg(arq: ArquivoSintegra, sieg: { emitidas: readonly
       const modelo = modeloDoTipo[s.tipo];
       if (!modelo) continue;
       // o emitente, o modelo, a série e o número de verdade estão na chave de acesso (7-20, 21-22, 23-25, 26-34)
-      const k = /^\d{44}$/.test(s.chave)
+      const k = ehChave(s.chave)
         ? chaveDaNota(s.chave.slice(6, 20), s.chave.slice(20, 22), s.chave.slice(22, 25), s.chave.slice(25, 34))
         : chaveDaNota(s.emitente.doc, modelo, s.serie, s.numero);
       if (vistas.has(k)) continue;
@@ -289,11 +297,11 @@ export interface ConferenciaComAlterdata {
  * nota (pelo número sem zeros e o CNPJ/CPF; sem documento num lado, só pelo número). O Alterdata não traz base nem ICMS.
  */
 export function conferirComAlterdata(arq: ArquivoSintegra, entradas: readonly Nota[], saidas: readonly Nota[]): ConferenciaComAlterdata {
-  const doc = (d?: string) => (d || '').replace(/\D/g, '').replace(/^0+(?=\d{11}$)/, '').replace(/^0+$/, '');
+  const doc = (d?: string) => limparDocumento(d).replace(/^0+(?=\d{11}$)/, '').replace(/^0+$/, '');
   const notas = arq.notas.filter(valeNoValor);
   const porCfop = new Map<string, CfopComparado>();
   const linha = (c: string) => porCfop.get(c) || { cfop: c, notasSintegra: 0, notasAlterdata: 0, valorSintegra: 0, valorAlterdata: 0 };
-  for (const n of notas) { const x = linha(n.cfops[0]); x.notasSintegra++; x.valorSintegra = r2(x.valorSintegra + n.valor); porCfop.set(x.cfop, x); }
+  for (const n of notas) for (const [c, v] of Object.entries(n.valoresPorCfop)) { const x = linha(c); x.notasSintegra++; x.valorSintegra = r2(x.valorSintegra + v.valor); porCfop.set(c, x); }
   const doAlterdata = [...entradas, ...saidas];
   for (const a of doAlterdata) { const c = (a.cfop || '').replace(/\D/g, '').slice(0, 4); if (!c) continue; const x = linha(c); x.notasAlterdata++; x.valorAlterdata = r2(x.valorAlterdata + (Number(a.valor) || 0)); porCfop.set(c, x); }
 

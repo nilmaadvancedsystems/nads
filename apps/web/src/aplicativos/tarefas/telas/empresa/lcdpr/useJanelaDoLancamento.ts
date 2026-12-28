@@ -154,7 +154,7 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
     pagamentoFora: !!rascunho.contaCred && !lcdpr.contasDePagamento(r.config).some(c => c.codigo === rascunho.contaCred),
     /** o resumo ao lado: como o lançamento vai para a planilha do LCDPR */
     resumo: {
-      valor: formatos.reais(lcdpr.numeroDaCelula(rascunho.valor)),
+      valor: formatos.reais(lcdpr.valorDigitado(rascunho.valor)),
       data: lcdpr.dataDaCelula(rascunho.data) ? rascunho.data : '',
       debito: rascunho.contaDeved ? rascunho.contaDeved + ' · ' + (lcdpr.nomeNaPesquisa(contas, rascunho.contaDeved) || 'conta fora da lista') : '',
       credito: rascunho.contaCred ? rascunho.contaCred + ' · ' + (lcdpr.nomeNaPesquisa(contas, rascunho.contaCred) || 'conta fora da lista') : '',

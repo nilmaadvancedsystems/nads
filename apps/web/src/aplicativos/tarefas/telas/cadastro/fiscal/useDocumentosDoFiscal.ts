@@ -22,11 +22,11 @@ export function useDocumentosDoFiscal(rota: string) {
   const [novo, setNovo] = useState({ nome: '', link: '' });
   const mapa = drive.mapa();
   const pasta = c.empresa.codigo != null ? mapa.clientes.find(p => p.codigo === String(c.empresa.codigo)) || null : null;
-  function gravar(mudar: () => empresas.cadastro.CadastroDaEmpresa | { erro: string }, chave: string, ok: string): boolean {
+  function gravar(mudar: () => empresas.cadastro.CadastroDaEmpresa | { erro: string }, chave: string, ok: string, base = c.cadastro): boolean {
     const r = mudar();
     if ('erro' in r) { setErro(e => ({ ...e, [chave]: r.erro })); return false; }
     setErro(e => ({ ...e, [chave]: '' }));
-    if (r !== c.cadastro) { c.salvar(r); toast(ok); }
+    if (r !== base) { c.salvar(r); toast(ok); }
     return true;
   }
   return {
@@ -46,7 +46,10 @@ export function useDocumentosDoFiscal(rota: string) {
       if (c.carregando) return;
       const ok = await modal({ icone: 'alert', titulo: 'Tirar o link?', texto: 'O arquivo continua no Drive; só o link sai do cadastro.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-primary' }] });
-      if (ok) gravar(() => cad.definirPlanilhaDoFiscal(c.cadastro, id, '', c.por, new Date()), id, 'Link tirado.');
+      if (!ok) return;
+      // o cadastro de agora, não o de antes da pergunta (28/12/2026)
+      const atual = await c.obter();
+      gravar(() => cad.definirPlanilhaDoFiscal(atual, id, '', c.por, new Date()), id, 'Link tirado.', atual);
     },
     /** os outros documentos da empresa */
     outros: (docs.outros || []).map((a, i) => ({ indice: i, nome: a.nome, link: a.link, atualizado: quando(a.atualizadoEm) + (a.por ? ' por ' + a.por : '') })),
@@ -62,7 +65,12 @@ export function useDocumentosDoFiscal(rota: string) {
       const a = docs.outros?.[indice];
       const ok = await modal({ icone: 'alert', titulo: 'Tirar ' + (a?.nome || 'o documento') + '?', texto: 'O arquivo continua no Drive; só o link sai do cadastro.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar', valor: true, variante: 'btn-primary' }] });
-      if (ok) gravar(() => cad.tirarDocumentoDoFiscal(c.cadastro, indice, c.por, new Date()), 'novo', 'Documento tirado.');
+      if (!ok || !a) return;
+      // o cadastro de agora (28/12/2026): a posição pode ter mudado, então o documento é achado pelo que ele é
+      const atual = await c.obter();
+      const onde = (atual.documentosFiscais?.outros || []).findIndex(x => x.nome === a.nome && x.link === a.link && x.atualizadoEm === a.atualizadoEm);
+      if (onde < 0) { toast('Esse documento não está mais no cadastro.'); return; }
+      gravar(() => cad.tirarDocumentoDoFiscal(atual, onde, c.por, new Date()), 'novo', 'Documento tirado.', atual);
     },
     /** a pasta da empresa no Drive (o mapa do robô; sem permissão ou sem pasta, null) */
     pasta: pasta ? { nome: pasta.nomePasta || pasta.nome, noNads: '/tarefas/drive/pastas?c=' + encodeURIComponent(pasta.id), noGoogle: 'https://drive.google.com/drive/folders/' + encodeURIComponent(pasta.id), mod: pasta.mod ? quando(pasta.mod) : '' } : null,

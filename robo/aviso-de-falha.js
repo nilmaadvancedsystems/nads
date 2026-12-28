@@ -50,7 +50,7 @@ function vigiaDeLogin({ avisar, log = () => {}, agora = Date.now }) {
 const ERRO_NORMAL = /sem débito em aberto|já existem guias aguardando/i;
 const cnpjComPontos = c => String(c).length === 11
   ? String(c).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-  : String(c).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  : String(c).replace(/^([A-Z\d]{2})([A-Z\d]{3})([A-Z\d]{3})([A-Z\d]{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 
 /** O aviso de um pedido do FGTS que terminou em erro (ou null: não é erro, já avisou, ou é resposta normal do portal). */
 function avisoDoPedidoFgts(p) {

@@ -22,7 +22,8 @@ const SERVICO = 'https://servicos.receitafederal.gov.br/servico/pagamentos';
 const LOGIN = 'https://servicos.receitafederal.gov.br/login/?redirectUrl=' + SERVICO;
 const ESCRITORIO = process.env.RECEITA_ESCRITORIO || '27.872.981/0001-13';   // a Nilma Contabilidade, o procurador
 const dormir = ms => new Promise(r => setTimeout(r, ms));
-const digitos = s => String(s || '').replace(/\D/g, '');
+const { limparDocumento, ehCnpj } = require('./gerado/documento');
+const digitos = s => limparDocumento(s || '');   // só é usada em CNPJ; com letras fica inteiro
 const cnpjFormatado = c => { const d = digitos(c).padStart(14, '0'); return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12); };
 
 function chromeNoAr() {
@@ -141,7 +142,7 @@ async function logado(page) {
   // o botão da conta com o CNPJ, no alto (03/12/2026: a página logada também tem um "Entrar com gov.br" escondido fora da tela;
   // ele não diz nada)
   return !!(await avaliar(page, `return fundo('button').some(e => {
-    if (!visivel(e) || !/\\d{2}\\.\\d{3}\\.\\d{3}\\/\\d{4}-\\d{2}/.test(rotulo(e))) return false;
+    if (!visivel(e) || !/[A-Z\\d]{2}\\.[A-Z\\d]{3}\\.[A-Z\\d]{3}\\/[A-Z\\d]{4}-\\d{2}/.test(rotulo(e))) return false;
     const r = e.getBoundingClientRect();
     return r.top < 200 && r.bottom > 0;
   });`));
@@ -210,7 +211,7 @@ async function representar(page, cnpj, passo) {
   if (await representando(page, cnpj)) { passo('já representando ' + cnpjFormatado(cnpj)); return; }
   passo('representando ' + cnpjFormatado(cnpj) + ' como procurador');
   // o botão da conta, no alto (mostra o CNPJ do escritório ou da empresa representada)
-  const abriu = await avaliar(page, `const b = fundo('button').find(e => visivel(e) && /\\d{2}\\.\\d{3}\\.\\d{3}\\/\\d{4}-\\d{2}/.test(rotulo(e)) && e.getBoundingClientRect().top < 200);
+  const abriu = await avaliar(page, `const b = fundo('button').find(e => visivel(e) && /[A-Z\\d]{2}\\.[A-Z\\d]{3}\\.[A-Z\\d]{3}\\/[A-Z\\d]{4}-\\d{2}/.test(rotulo(e)) && e.getBoundingClientRect().top < 200);
     if (!b) return false;
     b.click();
     return true;`);
@@ -277,7 +278,7 @@ async function lerPagamentos(page, ini, fim) {
  * juros), numeroDocumento, tipo (DAS/DARF), banco.
  */
 async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () => {}) {
-  if (digitos(cnpj).length !== 14) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
+  if (!ehCnpj(digitos(cnpj))) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
   let page;
   try { ({ page } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
   try {

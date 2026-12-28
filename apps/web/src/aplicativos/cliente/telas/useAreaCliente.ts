@@ -3,7 +3,7 @@
 // Documentos (com o Enviar), Guias e obrigações (com a Agenda), Departamento pessoal e Solicitações. Os links antigos
 // (/agenda e /enviar) continuam abrindo a aba nova certa. Com o banco (17/10/2026), as abas sem fonte (Central de
 // documentos e Departamento pessoal) somem do menu, e o link antigo delas cai numa aba que existe.
-import { areaCliente as ac } from '@nads/core';
+import { areaCliente as ac, formatos } from '@nads/core';
 import { definirLateralOculta, lerLateralOculta, useRetorno, type NomeIcone } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCelular } from '../partes/useCelular';
@@ -12,7 +12,7 @@ import { AREA_VAZIA, type ContaDoCliente, type EstadoDaArea } from '../dados/are
 import { repoAreaCliente } from '../dados/repo';
 import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, WHATSAPP_DO_ESCRITORIO, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
 import { esquecerAsDaConta, guardarPerfis, lerPerfis } from '../dados/perfis';
-import { guardarGuiaPaga, guiasPagasAqui } from '../dados/guiasPagas';
+import { adotarMarcasAntigas, guardarGuiaPaga, guiasPagasAqui, semAsPagasAqui } from '../dados/guiasPagas';
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
 import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
 import { guiasDoMomento } from '../dados/visaoGeral';
@@ -47,10 +47,6 @@ export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo
 export interface PedidoDaTela { chamado?: string; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string; /** qual documento, já escolhido (a certidão que vence) */ documento?: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
 const APELIDOS: Record<string, IdAba> = { agenda: 'guias', vencimentos: 'guias', enviar: 'documentos', falar: 'contato', impostos: 'faturamento' };
 
-/** a guia marcada "Já paguei" leva o vencimento e o valor: a nova que o escritório emitir no lugar aparece (as marcadas
- *  antes de 28/12/2026 têm só o id e continuam valendo) */
-const chaveDaPaga = (g: { id: string; vencimento: string; valor: number }) => g.id + '|' + g.vencimento + '|' + g.valor;
-
 export function useAreaCliente() {
   const { token = '', aba } = useParams();
   const navegar = useNavigate();
@@ -72,7 +68,10 @@ export function useAreaCliente() {
   // que o cliente marcou "Já paguei" neste aparelho saem do "A pagar" em todas as abas
   const [pagasAqui, setPagasAqui] = useState(() => guiasPagasAqui(token));
   useEffect(() => { setPagasAqui(guiasPagasAqui(token)); }, [token]);
-  const area = useMemo(() => (pagasAqui.size ? { ...areaBruta, guias: areaBruta.guias.filter(g => !pagasAqui.has(chaveDaPaga(g)) && !pagasAqui.has(g.id)) } : areaBruta), [areaBruta, pagasAqui]);
+  useEffect(() => { const novas = adotarMarcasAntigas(token, areaBruta.guias); if (novas) setPagasAqui(novas); }, [token, areaBruta.guias]);
+  const area = useMemo(() => (pagasAqui.size ? { ...areaBruta, guias: semAsPagasAqui(areaBruta.guias, pagasAqui) } : areaBruta), [areaBruta, pagasAqui]);
+  // (28/12/2026) a Central de documentos (e a busca por documento) continua com todas: o "Já paguei" tira só do "A pagar"
+  const todasAsGuias = areaBruta.guias;
   // o dia de hoje fixo enquanto a página está aberta (a situação das guias vem dele)
   const [hoje] = useState(() => new Date());
 
@@ -111,7 +110,7 @@ export function useAreaCliente() {
   const empresa = empresas.length > 1 ? empresas[0].nome + ' e mais ' + (empresas.length - 1) : empresas[0]?.nome ?? '';
   const cnpj = empresas.length === 1 ? empresas[0].cnpj : '';
   // o link de uma pessoa física (o robô grava o CPF no mesmo campo)
-  const rotuloDoDocumento = cnpj.replace(/\D/g, '').length === 11 ? 'CPF' : 'CNPJ';
+  const rotuloDoDocumento = formatos.limparDocumento(cnpj).length === 11 ? 'CPF' : 'CNPJ';
 
   const guias = guiasDoMomento(area.guias, hoje);
   // o lido do sino (guardado neste aparelho); também guarda os documentos novos já vistos ('dv-<id>')
@@ -238,13 +237,13 @@ export function useAreaCliente() {
   const indiceDaArea = useMemo(() => indiceDaBusca({
     abas: abas.map(a => ({ id: a.id, rotulo: a.rotulo, icone: a.icone })),
     guias: guias.map(g => ({ id: g.id, nome: ac.rotuloDaGuia(g), competencia: g.competencia, vencimento: g.vencimento, situacao: ac.ROTULO_DA_SITUACAO_DA_GUIA[g.situacao].toLowerCase() })),
-    documentos: area.secoes.documentos || area.documentosDp.length || area.guias.length
-      ? bibliotecaDoCliente({ guias: area.guias, documentosDp: area.documentosDp, danfes: area.danfes, documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios })
+    documentos: area.secoes.documentos || area.documentosDp.length || todasAsGuias.length
+      ? bibliotecaDoCliente({ guias: todasAsGuias, documentosDp: area.documentosDp, danfes: area.danfes, documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios })
         .map(i => ({ chave: i.chave, nome: i.nome, detalhe: i.detalhe, pasta: PASTAS_DA_BIBLIOTECA.find(p => p.id === i.pasta)?.rotulo ?? '' }))
       : [],
     chamados: area.chamados.map(ch => ({ id: ch.id, titulo: ch.titulo, situacao: ac.ROTULO_DA_SITUACAO_DO_CHAMADO[ch.situacao] })),
     funcionarios: (area.pessoal?.funcionarios ?? []).map(f => ({ id: f.id, nome: nomeDaPessoa(f.nome), ativo: f.ativo })),
-  }), [abas, guias, area]);
+  }), [abas, guias, area, todasAsGuias]);
   useEffect(() => {
     if (!area.valido) return;
     const tecla = (ev: KeyboardEvent) => {
@@ -312,9 +311,9 @@ export function useAreaCliente() {
   }, [atual, chaveDosNaoVistos, area.carregado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    token, area, hoje, logo: area.logo, aba: atual, abas,
+    token, area, todasAsGuias, hoje, logo: area.logo, aba: atual, abas,
     /** "Já paguei": a guia sai do "A pagar" neste aparelho */
-    marcarGuiaPaga: (id: string) => { const g = areaBruta.guias.find(x => x.id === id); if (g) setPagasAqui(guardarGuiaPaga(token, chaveDaPaga(g))); },
+    marcarGuiaPaga: (id: string) => { const g = areaBruta.guias.find(x => x.id === id); if (g) setPagasAqui(guardarGuiaPaga(token, g)); },
     // a barra de baixo do celular (13/11/2026): as abas principais e o "Mais", aceso quando a aba aberta não está nela
     abasDeBaixo: abasDoCelular(abas.map(a => a.id)).map(id => {
       const a = abas.find(x => x.id === id)!;
@@ -395,4 +394,6 @@ export type DaCasca = Pick<AreaCliente, 'token' | 'area' | 'hoje' | 'irPara' | '
   marcarLida?: AreaCliente['marcarLida'];
   /** "Já paguei" (26/11/2026): tira a guia do "A pagar" neste aparelho */
   marcarGuiaPaga?: AreaCliente['marcarGuiaPaga'];
+  /** as guias com as do "Já paguei", para a Central de documentos (28/12/2026); sem = as de area.guias */
+  todasAsGuias?: AreaCliente['todasAsGuias'];
 };

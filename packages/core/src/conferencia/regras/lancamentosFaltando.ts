@@ -7,7 +7,7 @@
 //   - o lado sai da operação: a conta de saída/prestado é creditada (o participante é o débito) e a de entrada/tomado,
 //     debitada.
 // A nota de participante que ainda não tem lançamento na conta não entra: fica na lista "sem conta", para lançar à mão.
-import { dataOrdem } from '../../formatos';
+import { cnpjsComLetrasNoTexto, dataOrdem, limparDocumento } from '../../formatos';
 import { planilhaDeImportacao, TIPO_XLS, type LinhaDeImportacao } from '../../extratudo/creditor/arquivos/gerar';
 import { slugArquivoLegado } from './consultaCsv';
 import { ehLinhaIcms, mesmoNome, partesDoHistorico, type LinhaRazao, type NotaAlvo, type ResultadoVerificacao } from './verificarConta';
@@ -26,7 +26,7 @@ export function historicoDaLinha(txt: string): { codigo: string; texto: string }
 /** O documento da nota (CNPJ com 14 dígitos, CPF com 11). */
 function docDaNota(n: NotaAlvo): string {
   const x = n as { doc?: string; cnpj?: string };
-  const d = soDigitos(x.doc || x.cnpj);
+  const d = limparDocumento(x.doc || x.cnpj);
   return d.length > 11 ? d.padStart(14, '0') : d;
 }
 
@@ -56,7 +56,11 @@ export function historicoDaNota(modelo: string, n: { numero: string; doc: string
   if (!p.nota || !p.nome) return generico;
   let t = modelo;
   // a nota: cada número do modelo que é a nota dele, no mesmo tamanho (000000000000190 → 000000000000246)
-  t = t.replace(/\d+/g, s => (s.length !== 11 && s.length !== 14 && semZeros(s) === p.nota ? semZeros(n.numero).padStart(s.length, '0') : s));
+  const comANota = (x: string) => x.replace(/\d+/g, s => (s.length !== 11 && s.length !== 14 && semZeros(s) === p.nota ? semZeros(n.numero).padStart(s.length, '0') : s));
+  // os números de dentro de um CNPJ com letras não são a nota: ficam como estão
+  let trocado = '', de = 0;
+  for (const c of cnpjsComLetrasNoTexto(t)) { trocado += comANota(t.slice(de, c.inicio)) + t.slice(c.inicio, c.fim); de = c.fim; }
+  t = trocado + comANota(t.slice(de));
   if (p.doc) {
     // o documento como está no texto: com ou sem os zeros da frente e a pontuação (08.760.011/0001-81)
     const docModelo = new RegExp('0*' + semZeros(p.doc).split('').join('[./-]?'));
@@ -71,7 +75,13 @@ export function historicoDaNota(modelo: string, n: { numero: string; doc: string
 function doParticipante(linhas: readonly LinhaRazao[], n: NotaAlvo, doc: string): { conta: string; doc: string } {
   const com = linhas.filter(l => soDigitos(l.contra)).map(l => ({ l, p: partesDoHistorico(l.txt) }));
   const d = doc ? semZeros(doc) : '';
-  const x = (d && com.find(({ p }) => !!p.doc && semZeros(p.doc) === d)) || com.find(({ l, p }) => (!!p.nome && mesmoNome(p.nome, n.nome)) || mesmoNome(l.txt, n.nome));
+  // pelo nome, nunca o lançamento de outro documento: nome que começa igual levava a conta de outra empresa. Filial (a
+  // mesma raiz do CNPJ) vale (28/12/2026)
+  const raiz = (s: string, outro: string) => (s.length > 11 || outro.length > 11 ? s.padStart(14, '0').slice(0, 8) : s);
+  // o documento zerado no histórico é "sem documento"
+  const deOutro = (s: string) => !!doc && /[1-9]/.test(s) && raiz(s, doc) !== raiz(doc, s);
+  const x = (d && com.find(({ p }) => !!p.doc && semZeros(p.doc) === d))
+    || com.find(({ l, p }) => !deOutro(p.doc) && ((!!p.nome && mesmoNome(p.nome, n.nome)) || mesmoNome(l.txt, n.nome)));
   return x ? { conta: soDigitos(x.l.contra), doc: x.p.doc } : { conta: '', doc: '' };
 }
 

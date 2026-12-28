@@ -41,7 +41,7 @@ export function useFolhaDoLcdpr() {
   const hoje = hojeIso();
   const data = lcdpr.dataDoPagamento(texto, '', hoje);
   const completo = lcdpr.soDigitos(texto).length >= 4;
-  const valorDe = (i: lcdpr.ItemDaFolha) => (i.id in valores ? lcdpr.numeroDaCelula(valores[i.id]) : i.valor);
+  const valorDe = (i: lcdpr.ItemDaFolha) => (i.id in valores ? lcdpr.valorDigitado(valores[i.id]) : i.valor);
   const fazenda = (i: lcdpr.ItemDaFolha) => (lcdpr.TIPOS_DA_FOLHA[i.tipo].guia && i.tipo !== 'multa' ? 'As quatro fazendas' : r.config.imoveis.find(x => x.codigo === i.imovel)?.descricao || 'Imóvel ' + i.imovel);
   const linha = (i: lcdpr.ItemDaFolha) => {
     const t = lcdpr.TIPOS_DA_FOLHA[i.tipo];

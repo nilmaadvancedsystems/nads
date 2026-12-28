@@ -3,9 +3,10 @@
 // a pessoa bipa o código de barras (ou digita o número), o nads acha a nota puxada do SIEG e ela diz o dia e o banco. O
 // lançamento fica com a data do pagamento (a da nota fica guardada em `emissao`) e vai para o mês em que foi pago. Puro:
 // quem grava os dois meses de uma vez é o repositório (dados/lcdpr.firestore.ts).
+import { limparDocumento } from '../formatos';
 import { soDigitos } from './classificar';
 import { baseDoMes, chaveDoLancamento, contasDePagamento, marcaDaConta, proximoIdDoMes, type MesDoLcdpr } from './mes';
-import { dataDaCelula, numeroDoDocumento } from './relatorios';
+import { dataBr, dataDaCelula, numeroDoDocumento } from './relatorios';
 import type { ConfigLcdpr, Lancamento } from './tipos';
 
 // ---------- a chave do código de barras ----------
@@ -39,7 +40,7 @@ export function lancamentoDaChave(chave: string, lancs: readonly Lancamento[]): 
   const direto = lancs.find(l => l.chave === chave);
   if (direto) return direto;
   const p = partesDaChave(chave);
-  return lancs.find(l => !l.chave && l.origem === (p.cte ? 'CTe' : 'NF') && soDigitos(l.cnpj) === p.cnpj && l.documento === p.documento) || null;
+  return lancs.find(l => !l.chave && l.origem === (p.cte ? 'CTe' : 'NF') && limparDocumento(l.cnpj) === p.cnpj && l.documento === p.documento) || null;
 }
 
 /** Os lançamentos com este número de nota (sem a série e os zeros da frente). */
@@ -118,7 +119,7 @@ export interface PagamentoDaNota {
 }
 
 /** Dá para saber que é o mesmo documento? (o lançamento à mão sem número e sem CNPJ, não) */
-const temIdentidade = (l: Lancamento) => !!String(l.documento || '').trim() && !!soDigitos(l.cnpj);
+const temIdentidade = (l: Lancamento) => !!String(l.documento || '').trim() && !!limparDocumento(l.cnpj);
 
 /**
  * Marca o pagamento de um lançamento. No mesmo mês, só mudam a data e a conta. Em outro, ele sai de `origem` (que guarda
@@ -158,9 +159,9 @@ export function mesParaOndeFoi(chave: string, mes: Pick<MesDoLcdpr, 'movidos'>):
   return (mes.movidos || []).find(x => x.chave === k)?.para || '';
 }
 
-/** Limpar o mês: ficam as notas de outros meses pagas neste (o "Puxar do SIEG" do mês delas não as traria de volta). */
+/** Limpar o mês: ficam as notas de outros meses pagas neste e as parcelas (o "Puxar do SIEG" não as traria de volta; a parcela, 28/12/2026). */
 export const vieramDeOutroMes = (m: Pick<MesDoLcdpr, 'competencia' | 'lancamentos'>): Lancamento[] =>
-  m.lancamentos.filter(l => !!l.emissao && l.emissao.slice(0, 7) !== m.competencia);
+  m.lancamentos.filter(l => !!l.parcela || (!!l.emissao && l.emissao.slice(0, 7) !== m.competencia));
 
 // ---------- a nota paga em parcelas ----------
 
@@ -172,13 +173,15 @@ export interface ParcelaPaga { valor: number; data: string; conta: string }
  * em que cada um foi pago): a nota sai do mês dela, que guarda que ela foi tratada (o "Puxar do SIEG" não a traz de
  * volta), e cada parcela entra no mês em que foi paga, com o valor dela, a conta e a marca "1/3" (a identidade da parcela
  * no mês). `meses`: o mês da nota e os meses dos pagamentos, já lidos do banco. Devolve os meses que mudaram (para gravar),
- * ou o problema.
+ * ou o problema. Com `hoje` (aaaa-mm-dd), o dia que ainda não chegou é recusado, como no pagamento único (28/12/2026).
  */
-export function dividirEmParcelas(meses: readonly MesDoLcdpr[], id: number, parcelas: readonly ParcelaPaga[]): { meses: MesDoLcdpr[]; parcelas: Lancamento[] } | { erro: string } {
+export function dividirEmParcelas(meses: readonly MesDoLcdpr[], id: number, parcelas: readonly ParcelaPaga[], hoje = ''): { meses: MesDoLcdpr[]; parcelas: Lancamento[] } | { erro: string } {
   const origem = meses.find(m => m.lancamentos.some(l => l.id === id));
   if (!origem) return { erro: 'A nota não está mais no mês. Feche e abra de novo.' };
   if (parcelas.length < 2) return { erro: 'Uma parcela só: marque o pagamento da nota.' };
   if (parcelas.some(p => !(p.valor > 0) || !p.data || !p.conta)) return { erro: 'Cada parcela precisa do valor, do dia e do banco.' };
+  const futura = hoje ? parcelas.find(p => p.data > hoje) : undefined;
+  if (futura) return { erro: 'O dia ' + dataBr(futura.data) + ' ainda não chegou: o livro caixa vale pelo dia em que pagou.' };
   const l = origem.lancamentos.find(x => x.id === id) as Lancamento;
   if (l.parcela) return { erro: 'Esta já é uma parcela.' };
   const k = chaveDoLancamento(l);

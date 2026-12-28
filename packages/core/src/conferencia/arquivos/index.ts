@@ -2,7 +2,7 @@
 // Origem: conferencia.html sheet/acha/col (~L1533-1563), lerNotas (~L1564),
 // classificarGrupo/lerBalancete (~L1585-1617), lerServicos (~L4275), vcLerRazao (~L3901).
 import * as XLSX from 'xlsx';
-import { comp, normExportado, num } from '../../formatos';
+import { comp, limparDocumento, normExportado, num } from '../../formatos';
 import { sinalDoDinamico } from '../../formatos/sinalDoDinamico';
 import type { Conta, Grupo, Nota, NotaServico, TipoServico } from '../tipos';
 import type { LinhaRazao } from '../regras/verificarConta';
@@ -130,7 +130,7 @@ function colunaDoValor(head: unknown[], exatos: string[], contendo: string[]): n
 
 /** A coluna em que quase tudo tem 11 ou 14 dígitos: o CPF ou o CNPJ do participante ("Documento"), não o número da nota (que vai até 9). */
 function soCpfOuCnpj(corpo: Linhas, i: number): boolean {
-  const digitos = corpo.map(r => String(r[i] ?? '').replace(/\D/g, '')).filter(Boolean);
+  const digitos = corpo.map(r => limparDocumento(r[i])).filter(Boolean);
   return digitos.filter(d => d.length === 11 || d.length === 14).length > digitos.length / 2;
 }
 

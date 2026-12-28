@@ -25,7 +25,7 @@ export function ConfiguracaoLcdpr() {
 
       <ConfigSecao titulo="Produtor">
         <ConfigLinha titulo="CPF/CNPJ do produtor">
-          {campo('cpfProdutor', vm.cpf, 'CPF/CNPJ do produtor', 'numeric')}
+          {campo('cpfProdutor', vm.cpf, 'CPF/CNPJ do produtor')}
         </ConfigLinha>
       </ConfigSecao>
 

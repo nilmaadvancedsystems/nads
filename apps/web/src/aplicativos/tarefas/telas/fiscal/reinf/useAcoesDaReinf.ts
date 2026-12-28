@@ -13,6 +13,17 @@ import { useLevarDoNavegador } from './useLevarDoNavegador';
 
 export const quandoDaReinf = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 export const mmaaaa = (c: string) => c.slice(5) + '/' + c.slice(0, 4);
+/** As competências depois desta, até a transmitida (o Desfazer volta todas a pendente; 28/12/2026). */
+function mesesDepois(competencia: string, ate: string): string[] {
+  const meses: string[] = [];
+  let [a, m] = competencia.split('-').map(Number);
+  for (;;) {
+    if (m === 12) { a++; m = 1; } else m++;
+    const c = a + '-' + String(m).padStart(2, '0');
+    if (!(c <= ate)) return meses;
+    meses.push(c);
+  }
+}
 /** O nome do responsável como a tela mostra (a planilha do DP vem em maiúsculas: HEVERTON → Heverton, GUSTAVO.P → Gustavo.P). */
 const nomeDaPessoa = (s: string) => s.toLowerCase().replace(/(^|[\s.])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
 
@@ -22,7 +33,7 @@ export function useAcoesDaReinf(competencia: string) {
   const reinf = useReinfDoFiscal();
   const { estados, carregada, falhou } = reinf.andamento();
   const op = useOperador().operador as Operador;
-  const { aviso } = useRetorno();
+  const { aviso, modal } = useRetorno();
   useLevarDoNavegador();
   // a REINF do DP do mesmo mês (a aba REINF do Painel do DP lê a etapa dp-reinf da execução do DP)
   const dp = useExecucoes(competencia, 'dp');
@@ -79,7 +90,15 @@ export function useAcoesDaReinf(competencia: string) {
         t.situacaoReinf(e, competencia) === 'transmitida' ? [...t.seriesDaReinf(e, competencia), ...series] : series, op.nome, new Date()));
       if (r) transmitida(codigo, t.rotuloDasSeries(t.SERIES_REINF.map(s => s.id).filter(id => series.includes(id))));
     },
-    async desfazer(codigo: number) { if (await mudar(codigo, e => t.desfazerReinf(e, competencia))) marcarNoDp(codigo, true); },
+    async desfazer(codigo: number) {
+      // mês antigo: os mais novos também voltam a pendente, então pergunta antes (28/12/2026)
+      const depois = mesesDepois(competencia, estados[codigo]?.transmitidoAte || '');
+      if (depois.length && !(await modal<boolean>({
+        icone: 'alert', titulo: 'Desfazer ' + mmaaaa(competencia) + '?', texto: 'Os meses seguintes também voltam a ficar pendentes: ' + depois.map(mmaaaa).join(', ') + '.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desfazer', valor: true, variante: 'btn-danger' }],
+      }))) return;
+      if (await mudar(codigo, e => t.desfazerReinf(e, competencia))) marcarNoDp(codigo, true);
+    },
     /** liga ou desliga a retificada conforme a tela mostrava: se um colega já fez o mesmo, nada muda */
     async retificar(codigo: number) {
       const tem = (e: t.EstadoReinf | undefined) => !!e?.retificadas.includes(competencia);

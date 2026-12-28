@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useOperador, type Operador } from '../../casca/operador';
 import { useExecucoes, useRepo } from '../../dados/repo';
 import { useClientesDoDp } from './useClientesDoDp';
+import { documentoCombina } from '../../../../comum/documentoNaBusca';
 
 export type EstadoDoDecimo = 'a-fazer' | 'feita' | 'parada';
 export type FiltroDeParcela = 'todas' | '1' | '2';
@@ -67,10 +68,9 @@ export function useDecimoTerceiro(fora?: DeFora) {
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
   // a busca pelo nome, pelo código e pelo CNPJ/CPF, como na lista do mês
-  const digitos = busca.replace(/\D/g, '');
   const achadas = busca.trim() ? new Set([
     ...empresas.buscarEmpresas(todas.map(c => ({ codigo: c.codigo, nome: c.nome, regime: c.enquadramento })), busca).map(e => e.codigo),
-    ...(fora && digitos.length >= 5 ? todas.filter(c => fora.documentoDe(c.codigo).includes(digitos)).map(c => c.codigo) : []),
+    ...(fora ? todas.filter(c => documentoCombina(fora.documentoDe(c.codigo), busca, 5)).map(c => c.codigo) : []),
   ]) : null;
   // "concluída" olhando só a parcela escolhida (ou as duas)
   const pronta = (c: (typeof todas)[number]) => (parcela === '1' ? c.primeira : parcela === '2' ? c.segunda : c.concluida);

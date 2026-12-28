@@ -4,6 +4,8 @@ import {
   buscarClientes, buscarNaPasta, caminhoAte, clienteParecido, clientesDoEntregas, documentosDoEntregas, entradaDoCliente, entradaDoItem, estadoDoRobo,
   filhosDe, itensDasPartes, linhasDaArvore, mapaDaRaiz, ordenarEntradas, tipoDoItem, mensagemIdValido, pedidoDaPasta, pedidoDeZip, quantosDentro, semCliente, tamanhoLegivel, type ItemDoDrive,
 } from '.';
+import { clienteCombina, documentoFormatado } from './documentos';
+import { chavePixNormalizada, clienteDoPdf, pdfCitaAlgum } from './guiasDoPdf';
 
 const ITENS: ItemDoDrive[] = [
   { i: 'a', n: 'CONTÁBIL', p: 'raiz', t: 'd' },
@@ -148,5 +150,16 @@ describe('de qual Gmail sai o pedido', () => {
     expect(remetenteDoPedido({ departamento: 'fiscal' }, caixas).email).toBe('setorfiscalnilma@gmail.com');
     expect(remetenteDoPedido({ departamento: 'contabil' }, { ...caixas, contabil: { autorizada: false } })).toEqual({ setor: 'contabil', caixa: 'robo', email: 'nilmacontabilidade@gmail.com', respostas: '' });
     expect(remetenteDoPedido({ departamento: 'fiscal' }, { robo: caixas.robo }).email).toBe('');
+  });
+});
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('formata, busca, acha no PDF e monta a chave PIX', () => {
+    const c = { nome: 'Inventada', codigoOrigem: '9', documento: '12ABC34501DE35' };
+    expect(documentoFormatado(c.documento)).toBe('12.ABC.345/01DE-35');
+    expect([clienteCombina(c, '12.abc'), clienteCombina(c, '01de-35'), clienteCombina(c, '123450135')]).toEqual([true, true, false]);
+    expect(clienteDoPdf('CNPJ 12.ABC.345/01DE-35', [c])).toBe(c);
+    expect(pdfCitaAlgum('CNPJ 12.ABC.345/01DE-35', [c])).toBe(true);
+    expect(chavePixNormalizada('12.ABC.345/01DE-35')).toBe('12ABC34501DE35');
   });
 });

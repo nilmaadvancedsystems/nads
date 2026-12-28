@@ -3,6 +3,8 @@
 // na coleção auditoria, que o nads e os robôs já usam (sem regra nova); ninguém edita nem apaga. A tela fica nas
 // Configurações › Admin › Registro de alterações. O detalhe nunca leva senha, código nem CPF/CNPJ. Só a lógica.
 
+import { cnpjsComLetrasNoTexto } from '../../formatos';
+
 export type AcaoDoRegistro =
   | 'usuario-criado' | 'usuario-cargo' | 'usuario-papeis' | 'usuario-ativado' | 'usuario-desativado' | 'usuario-excluido' | 'usuario-email'
   | 'acesso-liberado' | 'acesso-recusado' | 'acesso-revogado'
@@ -22,7 +24,10 @@ export const MAIOR_DETALHE = 300;
 
 /** Tira do texto as sequências de 11 ou 14 dígitos (CPF e CNPJ, com ou sem pontuação) e os códigos de 6 dígitos. */
 export function semDadoSensivel(texto: string): string {
-  return String(texto || '')
+  let t = String(texto || '');
+  // o CNPJ com letras, do fim para o começo (as posições continuam valendo)
+  for (const a of cnpjsComLetrasNoTexto(t).reverse()) t = t.slice(0, a.inicio) + '[CNPJ]' + t.slice(a.fim);
+  return t
     .replace(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g, '[CNPJ]')
     .replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g, '[CPF]')
     .replace(/(?<!\d)\d{6}(?!\d)/g, '[código]');

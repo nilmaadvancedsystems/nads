@@ -255,6 +255,9 @@ function contexto(pedidos, portal, extra = {}) {
   igual('o pedido da central sai no formato do robô', R.motivoDoPedidoRuim(central.PEDIDOS_POR_CLIENTE['pgdas:extrato'].modelo({ codigo: '9001', nome: 'X', documento: CNPJ }, { competencia: '2026-10' })), '');
   verdade('a fila do painel é a do catálogo', painel.FILAS.pc.some(f => f.id === 'pgdas' && f.colecao === R.COLECAO));
 
+  // o CNPJ com letras (28/12/2026)
+  igual('pedido com CNPJ com letras', R.motivoDoPedidoRuim(base({ cnpj: '12ABC34501DE35' })), '');
+
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô do PGDAS-D'));
   process.exit(falhas ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });

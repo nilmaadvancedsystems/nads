@@ -56,7 +56,9 @@ const pool = async (lista, n, f) => { let i = 0; await Promise.all(Array.from({ 
     const entrada = await A.montarEntrada(path.basename(g.atual), rel, buf);
     const d = R.decidir(entrada, ctx);
     const texto = (Array.isArray(entrada.texto) ? entrada.texto : [String(entrada.texto || '')]).join('\n');
-    const raizNoTexto = so((/CPF\/CNPJ do Empregador\s*([\d./-]{8,18})/i.exec(texto) || [])[1]);
+    // a raiz (ou o CNPJ) com letras vem inteira; a de número, como era
+    const achada = (/CPF\/CNPJ do Empregador\s*((?=[\d./-]{0,9}[A-Z])[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}(?:\/[A-Z\d]{4}-\d{2})?|[\d./-]{8,18})/i.exec(texto) || [])[1];
+    const raizNoTexto = /[a-z]/i.test(achada || '') ? achada.toUpperCase().replace(/[./-]/g, '') : so(achada);
     x.tipo = d.tipo; x.clienteDaGuia = d.cliente || null; x.raizNoTexto = raizNoTexto;
     if (d.tipo !== 'FGTS') { x.situacao = 'FICA'; x.motivo = 'as regras não dizem FGTS (' + (d.tipo || d.motivo || d.acao) + ')'; continue; }
     if (!cli || (raizNoTexto && cli.doc && !cli.doc.startsWith(raizNoTexto.slice(0, 8)))) { x.situacao = 'FICA_OUTRO_CLIENTE'; x.motivo = 'o empregador da guia (' + raizNoTexto + ') não é o cliente da pasta (' + g.pasta + ')'; continue; }

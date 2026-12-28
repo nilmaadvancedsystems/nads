@@ -33,8 +33,8 @@ export function valorDaCelula(celula: string, texto: string): number | string | 
   if (!t) return null;
   const tipo = defis.tipoDaCelula(celula);
   if (tipo === 'texto') return t.slice(0, 120);
-  // "50" ou "50%" é 50%; "0,5" também vale como 50%
-  if (tipo === 'percentual') { const n = valorDigitado(t); return n > 1 ? Math.round(n * 1e4) / 1e6 : n; }
+  // "50" ou "50%" é 50%; "0,5" também vale como 50%. Com o sinal %, sempre divide por 100: "1%" é 1% (28/12/2026)
+  if (tipo === 'percentual') { const n = valorDigitado(t); return n > 1 || t.includes('%') ? Math.round(n * 1e4) / 1e6 : n; }
   return (t.startsWith('-') || t.startsWith('(') ? -1 : 1) * valorDigitado(t);
 }
 

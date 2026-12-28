@@ -39,12 +39,14 @@ export function mesComArquivoDp(competencia: string, hoje: string, meses = MESES
 // Na pasta CONTÁBIL/INFORME DE RENDIMENTOS/<ano-base> ficam juntos os informes que a empresa EMITE aos funcionários e os
 // que ela RECEBE dos bancos. O cliente vê só os dela: o CNPJ da fonte pagadora escrito no PDF é o CNPJ da empresa.
 
+import { cnpjsComLetrasNoTexto, ehCnpj, limparDocumento } from '../formatos/documento';
+
 /** O texto das páginas do PDF, linha a linha (os itens do pdf.js: { texto, x, y }). */
 export function textoDoPdf(paginas: readonly (readonly { texto: string; x: number; y: number }[])[]): string {
   return paginas.map(p => [...p].sort((a, b) => b.y - a.y || a.x - b.x).map(i => i.texto).join(' ')).join(String.fromCharCode(10));
 }
 
-/** O CNPJ (só os números) que vem logo depois de "Fonte pagadora" no texto; '' quando não tem. */
+/** O CNPJ (sem a pontuação) que vem logo depois de "Fonte pagadora" no texto; '' quando não tem. */
 export function cnpjDaFontePagadora(texto: string): string {
   const t = String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
   const i = t.search(/FONTE\s+PAGADORA/i);
@@ -54,13 +56,15 @@ export function cnpjDaFontePagadora(texto: string): string {
   const b = trecho.search(/BENEFICI[AÁ]RI/i);
   if (b > 0) trecho = trecho.slice(0, b);
   const m = /(\d{2}\s?\.?\s?\d{3}\s?\.?\s?\d{3}\s?\/?\s?\d{4}\s?-?\s?\d{2})/.exec(trecho);
+  const comLetras = cnpjsComLetrasNoTexto(trecho)[0];
+  if (comLetras && (!m || comLetras.inicio < m.index)) return comLetras.cnpj;
   return m ? m[1].replace(/\D/g, '') : '';
 }
 
 /** O informe é da empresa (ela é a fonte pagadora)? cnpj: o da empresa, com ou sem pontos. */
 export function informeDaEmpresa(texto: string, cnpj: string): boolean {
-  const c = String(cnpj ?? '').replace(/\D/g, '');
-  return c.length === 14 && cnpjDaFontePagadora(texto) === c;
+  const c = limparDocumento(cnpj);
+  return ehCnpj(c) && cnpjDaFontePagadora(texto) === c;
 }
 
 /** O ano-base do informe pelo nome do arquivo do arquivador ("2025 - INFORME DE RENDIMENTOS X.pdf"); null sem ele. */

@@ -10,6 +10,7 @@
 // inconsistências e deixa as outras numa planilha naoimportados_, que aqui sai no mesmo layout com o motivo.
 // O SCI não barra a mesma planilha duas vezes: entra em dobro e se corrige pelo balancete (excluirLote).
 import * as XLSX from 'xlsx';
+import { documentoValido, limparDocumento } from '../../formatos';
 import {
   SIMULADO, acharConta, centavosDaCelula, dataDaCelula, lerLivro, linhaVazia, linhasDaPrimeiraAba, somarNosSaldos,
   textoDaCelula, type ContaSimulada, type LancamentoLido, type LinhaRecusada, type Saldos,
@@ -27,6 +28,8 @@ export interface GeradorSci {
   descartarNoFim: number;
 }
 export const GERADOR_NADS: GeradorSci = { linhaInicial: 2, descartarNoFim: 1 };
+/** O gerador para a planilha que o nads gera hoje, sem a linha Total (docs/sci/02, 26/11/2026): não descarta nada (28/12/2026). */
+export const GERADOR_NADS_SEM_TOTAL: GeradorSci = { linhaInicial: 2, descartarNoFim: 0 };
 
 /** O lote cabe em 10 letras no SCI. */
 export const TAMANHO_DO_LOTE_SCI = 10;
@@ -66,32 +69,11 @@ export interface ImportacaoNoSciSimulada {
   descartadas: { linha: number; texto: string }[];
 }
 
-const so = (s: string) => s.replace(/\D/g, '');
+// só entra CNPJ/CPF aqui: o CNPJ com letras fica inteiro
+const so = (s: string) => limparDocumento(s);
 const br = (iso: string) => iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 /** O texto da linha como a pessoa vê no Excel (a data em dd/mm/aaaa, não o número de série). */
 const textoDaLinha = (l: readonly unknown[]) => l.map((c, i) => (i === 0 && dataDaCelula(c) ? br(dataDaCelula(c)) : textoDaCelula(c))).filter(Boolean).join(' | ');
-
-function documentoValido(doc: string): boolean {
-  const d = so(doc);
-  if (d.length === 14) {
-    if (/^(\d)\1+$/.test(d)) return false;
-    const dv = (n: number) => {
-      const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-      const r = pesos.reduce((s, p, i) => s + p * +d[i], 0) % 11;
-      return r < 2 ? 0 : 11 - r;
-    };
-    return dv(12) === +d[12] && dv(13) === +d[13];
-  }
-  if (d.length === 11) {
-    if (/^(\d)\1+$/.test(d)) return false;
-    const dv = (n: number) => {
-      const r = (Array.from({ length: n }, (_, i) => +d[i] * (n + 1 - i)).reduce((a, b) => a + b, 0) * 10) % 11;
-      return r === 10 ? 0 : r;
-    };
-    return dv(9) === +d[9] && dv(10) === +d[10];
-  }
-  return false;
-}
 
 /** Lê a planilha pelo gerador e confere cada linha contra a empresa e o período informados na tela. */
 export function lerPlanilhaDoSci(
@@ -141,8 +123,8 @@ export function lerPlanilhaDoSci(
     if (!lido.historico) motivos.push('sem histórico');
     else if (emp.historicos && !emp.historicos.includes(lido.historico)) motivos.push('o histórico ' + lido.historico + ' não existe no plano de históricos');
     if (lote.length > TAMANHO_DO_LOTE_SCI) motivos.push('o lote "' + lote + '" passa de ' + TAMANHO_DO_LOTE_SCI + ' letras');
-    if (!cnpjFilial) motivos.push('sem o CNPJ da filial');
-    else if (!cnpjs.has(so(cnpjFilial))) motivos.push('o CNPJ ' + cnpjFilial + ' não é da empresa nem de uma filial dela');
+    // a coluna I pode vir vazia (o nads não manda o CNPJ desde 27/11/2026); preenchida, tem de ser da empresa (28/12/2026)
+    if (cnpjFilial && !cnpjs.has(so(cnpjFilial))) motivos.push('o CNPJ ' + cnpjFilial + ' não é da empresa nem de uma filial dela');
     for (const [lado, p] of [['débito', partD], ['crédito', partC]] as const) {
       if (p && !documentoValido(p)) motivos.push('o participante a ' + lado + ' ' + p + ' não é CNPJ nem CPF válido');
     }

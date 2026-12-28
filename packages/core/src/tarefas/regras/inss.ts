@@ -7,6 +7,7 @@
 // - o saldo que devia sobrar (as guias pagas depois do período) × o saldo do razão: o que não se explica vem de antes.
 // O resultado vem com o lançamento sugerido de cada diferença. Tudo no navegador; nada é gravado.
 import { brl } from '../../formatos';
+import { guiasDoMes } from './guiasDoMes';
 import { naOrdemDasDatas, type LancamentoDoRazao, type RazaoDaConta } from './razao';
 import { preencherHistorico, type ModelosDoHistorico } from './historicosDoContabil';
 
@@ -195,7 +196,12 @@ export interface MesDoInss {
   mes: string;
   /** o razão não alcança o mês (começa depois): o mês não é conferido */
   foraDoRazao: boolean;
+  /** a guia do mês; com mais de um DARF de códigos diferentes, a soma deles (28/12/2026) */
   guia: GuiaDoInss | null;
+  /** todos os DARFs do mês (cada um com a sua baixa); vazio sem guia */
+  partes: GuiaDoInss[];
+  /** guia repetida ou que não dá para somar ('' = nada a avisar) */
+  avisoDasGuias: string;
   provisao: number;
   /** a guia (principal) − a provisão do razão */
   diferenca: number;
@@ -283,7 +289,19 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   const sugestoes: SugestaoDoInss[] = [];
 
   const mesesConferidos: MesDoInss[] = meses.map(mes => {
-    const guia = guias.find(g => g.competencia === mes) || null;
+    // mais de um DARF no mês (28/12/2026): os de códigos diferentes somam
+    const partes = guias.filter(g => g.competencia === mes);
+    const { somam, emDuvida, aviso: avisoDasGuias } = guiasDoMes(mes, partes,
+      g => g.itens.map(i => i.codigo + '-' + i.variacao),
+      g => g.principal + '|' + g.itens.map(i => i.codigo + '-' + i.variacao + ':' + i.principal).sort().join(';'));
+    const soma = (v: (g: GuiaDoInss) => number) => centavos(somam.reduce((s, g) => s + v(g), 0));
+    const guia: GuiaDoInss | null = somam.length < 2 ? somam[0] || null : {
+      ...somam[0], numero: somam.map(g => g.numero).join(', '),
+      pagaEm: somam.every(g => g.pagaEm) ? somam.map(g => g.pagaEm).sort().pop()! : '', banco: somam.find(g => g.banco)?.banco || '',
+      itens: somam.flatMap(g => g.itens), principal: soma(g => g.principal), total: soma(g => g.total),
+      // sem o total do documento em alguma (lida antes de 15/10/2026), fica sem o total
+      documento: somam.every(g => g.documento != null) ? soma(g => g.documento!) : undefined,
+    };
     const doMes = provisoes.filter(l => competenciaDoLancamento(l) === mes);
     const foraDoRazao = mes < inicioDoRazao;
     const provisao = centavos(doMes.reduce((s, l) => s + l.valor, 0));
@@ -299,7 +317,7 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
     const arredondamento = centavos(grupos.filter(g => Math.abs(g.diferenca) <= TOLERANCIA).reduce((s, g) => s + g.diferenca, 0));
     const diferenca = guia ? centavos(guia.principal - provisao) : 0;
 
-    if (guia && !foraDoRazao) {
+    if (guia && !foraDoRazao && !emDuvida) {
       const ref = rotuloMes(mes);
       for (const g of grupos.filter(x => Math.abs(x.diferenca) > TOLERANCIA && (!opcoes.soExatas || (!x.razao && x.guia > 0)))) {
         const despesa = contraDoGrupo(g.grupo) || despesaPatronal;
@@ -328,7 +346,7 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
     }
     const pagoPeloRef = pagamentos.some(l => referenciaDoPagamento(l.historico) === mes);
     const emAberto = !guia && !foraDoRazao && provisao > TOLERANCIA;
-    return { mes, foraDoRazao, guia, provisao, diferenca, grupos, naoProvisionadas, arredondamento, emAberto, pagoPeloRef };
+    return { mes, foraDoRazao, guia, partes, avisoDasGuias, provisao, diferenca, grupos, naoProvisionadas, arredondamento, emAberto, pagoPeloRef };
   });
 
   // as baixas: cada guia paga dentro do período (e dentro do que o razão alcança) tem que ter o pagamento no razão (o
@@ -421,7 +439,7 @@ const COMPETENCIA_NO_HISTORICO = /<(\d{2})\/(\d{4})>/;
  */
 export function competenciasTrocadasNoHistorico(razao: RazaoDaConta, guias: readonly GuiaDoInss[], meses: readonly string[], naoPagas: readonly string[] = []): CompetenciaTrocada[] {
   const c = conferirInss(razao, guias, meses, undefined, naoPagas, { soExatas: true });
-  const diferenca = new Map(c.meses.filter(m => m.guia && !m.foraDoRazao).map(m => [m.mes, m.diferenca]));
+  const diferenca = new Map(c.meses.filter(m => m.guia && !m.foraDoRazao && !m.avisoDasGuias).map(m => [m.mes, m.diferenca]));
   const grupos = new Map<string, CompetenciaTrocada[]>();
   for (const l of razao.lancamentos) {
     const m = COMPETENCIA_NO_HISTORICO.exec(l.historico);

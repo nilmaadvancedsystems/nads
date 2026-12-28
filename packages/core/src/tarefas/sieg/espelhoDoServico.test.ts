@@ -25,3 +25,12 @@ describe('o espelho da NFS-e do SIEG', () => {
     expect([e.chave, e.retido, e.liquido, e.nbs, e.descricao]).toEqual(['', 0, 1000, '', '']);
   });
 });
+
+describe('a NFS-e de CNPJ com letras', () => {
+  it('a chave de 50 fica inteira; a de número não muda', () => {
+    const chave = '31701062' + '2' + '12ABC34501DE35' + '0'.repeat(23) + '1306';
+    expect(chave).toHaveLength(50);
+    expect(espelhoDoServico({ ...nfse, chave }).chave.replaceAll(' ', '')).toBe(chave);
+    expect(espelhoDoServico(nfse).chave.replaceAll(' ', '')).toBe(nfse.chave);
+  });
+});

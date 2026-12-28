@@ -80,7 +80,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
     const chave = lcdpr.chaveDaNota(texto);
     setStatus('');
     if (chave) { ultima.current = chave; setBusca({ chave }); return; }
-    if (lcdpr.soDigitos(texto).length > 9) { setBusca(null); setStatus('Esse código não é a chave de uma nota. Digite o número da nota ou os 44 números da chave.'); return; }
+    if (lcdpr.soDigitos(texto).length > 9) { setBusca(null); setStatus('Esse código não é a chave de uma nota. Digite o número da nota ou as 44 posições da chave.'); return; }
     if (lcdpr.soDigitos(texto)) setBusca({ numero: texto.trim() });
   };
 

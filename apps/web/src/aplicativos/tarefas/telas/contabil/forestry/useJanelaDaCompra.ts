@@ -2,7 +2,7 @@
 // opcao de digitar, assim como lcdpr, bebe bastante dele"): a data, o documento, as duas contas e o histórico padrão com a lupa,
 // e o texto do histórico. O histórico vem sozinho (o de costume do fornecedor naquela conta) e acompanha a conta e o documento,
 // até a pessoa digitar o dela. O valor é o da nota no Fiscal: não muda aqui. O selo abre a nota por cima.
-import { forestry as f, type tarefas } from '@nads/core';
+import { forestry as f, type tarefas, formatos } from '@nads/core';
 import { useState } from 'react';
 import { useSieg } from '../../../dados/repo';
 import { nomeDaEmpresa, type VmComprasForestry } from './useComprasForestry';
@@ -24,7 +24,7 @@ interface Rascunho { data: string; documento: string; debito: string; credito: s
 /** A nota no resumo do SIEG do mês da emissão: pelo CNPJ e o número. */
 export function notaDaCompra(n: f.NotaDoAlterdata, dados: Pick<tarefas.sieg.NotasSieg, 'recebidas'> | null): tarefas.sieg.NotaDoSieg | null {
   const numeros = f.numerosDaNota(n.n);
-  return dados?.recebidas?.find(x => x.emitente.doc.replace(/\D/g, '') === n.f && (x.tipo === 'NFS-e') === (n.t === 'SERV') && f.numerosDaNota(x.numero.replace(/\D/g, '')).some(y => numeros.includes(y))) || null;
+  return dados?.recebidas?.find(x => formatos.limparDocumento(x.emitente.doc) === n.f && (x.tipo === 'NFS-e') === (n.t === 'SERV') && f.numerosDaNota(x.numero.replace(/\D/g, '')).some(y => numeros.includes(y))) || null;
 }
 
 export function useJanelaDaCompra(compra: f.CompraForestry, lista: VmComprasForestry) {

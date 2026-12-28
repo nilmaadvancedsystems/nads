@@ -35,7 +35,7 @@ function mesDaNota(x, padrao) {
   const r = sx.resumoDaNota(x);
   const m = r && r.data && /^\d{2}\/(\d{2})\/(\d{4})$/.exec(r.data);
   if (m) return m[2] + '-' + m[1];
-  const ch = /<(?:\w+:)?ch(?:NFe|CTe)>(\d{44})</.exec(x);
+  const ch = /<(?:\w+:)?ch(?:NFe|CTe)>(\d{6}[A-Z\d]{12}\d{26})</.exec(x);
   return ch ? '20' + ch[1].slice(2, 4) + '-' + ch[1].slice(4, 6) : padrao;
 }
 

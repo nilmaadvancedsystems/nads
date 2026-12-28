@@ -2,6 +2,8 @@
 // <NFSe><infNFSe>…<DPS>) e monta, já em texto, cada campo do documento auxiliar. Campo sem valor sai com "-", como no modelo
 // do portal. Puro: o desenho do PDF fica no app.
 
+import { documentoComPontuacao, ehCnpj, limparDocumento } from '../formatos';
+
 /** A consulta pública da NFS-e Nacional: o QR code do documento aponta para ela com a chave de acesso. */
 export const URL_CONSULTA_NFSE = 'https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=';
 
@@ -126,10 +128,8 @@ const dia = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); retur
 const diaHora = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})/.exec(v); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] : dia(v); };
 
 function documento(d: string): string {
-  const n = so(d);
-  if (n.length === 14) return n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (n.length === 11) return n.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return ou(d);
+  const n = limparDocumento(d);
+  return ehCnpj(n) || n.length === 11 ? documentoComPontuacao(n) : ou(d);
 }
 function fone(f: string): string {
   const n = so(f);
@@ -195,8 +195,8 @@ export function dadosDaDanfse(xml: string, municipios: Record<string, string> = 
   const tribMun = achar(trib, 'tribMun');
   const ibs = achar(dps, 'IBSCBS') || achar(inf, 'IBSCBS');
 
-  // a chave de acesso é o Id do infNFSe sem o prefixo "NFS" (50 dígitos)
-  const id = /<infNFSe\b[^>]*\sId="NFS(\d+)"/.exec(xml)?.[1] || '';
+  // a chave de acesso é o Id do infNFSe sem o prefixo "NFS" (50 posições; o CNPJ dentro dela pode ter letras)
+  const id = /<infNFSe\b[^>]*\sId="NFS([0-9A-Z]+)"/.exec(xml)?.[1] || '';
 
   const cMunEmit = texto(emit, 'enderNac', 'cMun');
   const ufEmit = texto(emit, 'enderNac', 'UF') || ufDoIbge(cMunEmit);

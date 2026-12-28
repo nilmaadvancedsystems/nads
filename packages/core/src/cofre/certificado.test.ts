@@ -39,3 +39,9 @@ describe('ler o certificado A1', () => {
     expect((await lerCertificado(btoa('não é pfx'), '1234')).ok).toBe(false);
   });
 }, 30000);
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o CNPJ no nome do arquivo sai inteiro', () => {
+    expect(cnpjDoNomeDoArquivo('EMPRESA INVENTADA_12ABC34501DE35.pfx')).toBe('12ABC34501DE35');
+  });
+});

@@ -219,7 +219,7 @@ describe('o lançamento à mão (a janela do Alterdata)', () => {
     const c = configPadrao();
     expect(problemasDoRascunho(rascunhoNovo(c), '2026-10')).toEqual(['a data (dd/mm/aaaa)', 'o valor', 'a conta devedora', 'o histórico']);
     const ok = { ...rascunhoNovo(c), data: '05/10/2026', valor: '1.234,56', contaDeved: '966', historico: 'Energia', cnpj: '123' };
-    expect(problemasDoRascunho(ok, '2026-10')).toEqual(['o CPF/CNPJ com 11 ou 14 dígitos']);
+    expect(problemasDoRascunho(ok, '2026-10')).toEqual(['o CPF/CNPJ com 11 ou 14 posições']);
     expect(problemasDoRascunho({ ...ok, cnpj: '', data: '05/11/2026' }, '2026-10')).toEqual(['a data dentro de 10/2026']);
     expect(problemasDoRascunho({ ...ok, cnpj: '', data: '05/11/2026' }, ['2026-10', '2026-11'])).toEqual([]);
     expect(problemasDoRascunho({ ...ok, cnpj: '', data: '05/12/2026' }, ['2026-10', '2026-11'])).toEqual(['a data dentro de 10/2026 ou 11/2026']);

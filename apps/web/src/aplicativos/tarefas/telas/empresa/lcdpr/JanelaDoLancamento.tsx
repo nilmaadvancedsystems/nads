@@ -157,7 +157,7 @@ export function JanelaDoLancamento({ id, fechar, inicial, rascunhoDe }: { id: nu
                   <input id="lcdpr-fornecedor" type="text" value={r.fornecedor} autoComplete="off" onChange={e => vm.mudar('fornecedor', e.target.value)} />
                 </Campo>
                 <Campo rotulo="CPF/CNPJ" para="lcdpr-cnpj" className="c-3">
-                  <input id="lcdpr-cnpj" type="text" value={r.cnpj} inputMode="numeric" autoComplete="off" onChange={e => vm.mudar('cnpj', e.target.value)} />
+                  <input id="lcdpr-cnpj" type="text" value={r.cnpj} autoComplete="off" onChange={e => vm.mudar('cnpj', e.target.value)} />
                 </Campo>
                 <Campo rotulo="Produto(s)" para="lcdpr-produto" className="c-4">
                   <input id="lcdpr-produto" type="text" value={r.produto} autoComplete="off" onChange={e => vm.mudar('produto', e.target.value)} />

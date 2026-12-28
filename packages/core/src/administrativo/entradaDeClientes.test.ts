@@ -69,3 +69,11 @@ describe('entrada de clientes', () => {
     expect(e.proximoCodigo([10, 412, 3])).toBe(413);
   });
 });
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('o cadastro aceita o CNPJ com letras', () => {
+    const c: e.Cadastro = { codigo: 9, razaoSocial: 'Inventada', cnpj: '12.ABC.345/01DE-35', regime: 'simples', fiscal: { uid: 'h', nome: 'H' }, contabil: { uid: 'v', nome: 'V' }, dp: null };
+    expect(e.problemaDoCadastro(c, [], false)).toBeFalsy();
+    expect(e.problemaDoCadastro({ ...c, cnpj: '12ABC34501DE36' }, [], false)).toBe('O CNPJ não confere.');
+  });
+});

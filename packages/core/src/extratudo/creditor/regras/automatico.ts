@@ -111,7 +111,7 @@ const chaveDoTitulo = (t: Titulo) => (t.nossoNumero || 'nf:' + chaveNf(t.nf)) + 
 export function juntarSemRepetir(rels: readonly RelatorioBanco[]): { relatorio: RelatorioBanco; usados: number[] } {
   const ordem = rels.map((r, i) => ({ r, i, n: r.grupos.reduce((t, g) => t + g.titulos.length, 0) })).sort((a, b) => b.n - a.n);
   const vistos = new Set<string>();
-  const partes: RelatorioBanco[] = [];
+  const partes: { i: number; r: RelatorioBanco }[] = [];
   const usados: number[] = [];
   for (const { r, i } of ordem) {
     let cortado = false;
@@ -123,8 +123,10 @@ export function juntarSemRepetir(rels: readonly RelatorioBanco[]): { relatorio: 
     }).filter(g => g.titulos.length);
     grupos.forEach(g => g.titulos.forEach(t => vistos.add(chaveDoTitulo(t))));
     if (!grupos.length) continue;
-    partes.push(cortado ? { ...r, grupos, totalGeral: { ...TOTAIS_VAZIOS }, registrosGeral: null } : r);
+    partes.push({ i, r: cortado ? { ...r, grupos, totalGeral: { ...TOTAIS_VAZIOS }, registrosGeral: null } : r });
     usados.push(i);
   }
-  return { relatorio: partes.length ? juntarRelatorios(partes) : rels[0], usados: usados.sort((a, b) => a - b) };
+  // na ordem em que vieram (a dos meses), não na do tamanho (28/12/2026)
+  partes.sort((a, b) => a.i - b.i);
+  return { relatorio: partes.length ? juntarRelatorios(partes.map(p => p.r)) : rels[0], usados: usados.sort((a, b) => a - b) };
 }

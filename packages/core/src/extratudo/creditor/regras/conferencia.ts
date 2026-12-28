@@ -1,6 +1,7 @@
 // Conferência dos grupos do relatório do banco (passo 2 do fluxo): a soma do que foi extraído
 // tem que bater, centavo a centavo, com o total impresso no próprio relatório. É a proteção contra
 // dígito lido errado. Também confere, linha a linha, cobrado = valor + mora + outros − desconto, e a quantidade de registros impressa.
+import { brl } from '../../../formatos';
 import type { ColunaValor, Grupo, RelatorioBanco, Titulo, TotaisImpressos } from '../tipos';
 import { igual, liquidoDoTitulo, ordemData, r2, somar } from './numeros';
 
@@ -81,6 +82,23 @@ export function conferirTotalGeral(r: RelatorioBanco): ConferenciaGeral {
   const registros = { impresso: r.registrosGeral ?? null, lidos: titulos.length };
   const ok = colunas.every(c => c.diferenca == null || igual(c.diferenca, 0)) && (registros.impresso == null || registros.impresso === registros.lidos);
   return { colunas, registros, ok };
+}
+
+/**
+ * Aviso quando a quantidade ou o total lido não bate com o impresso (28/12/2026: um título podia sumir calado). Pelos grupos;
+ * sem diferença neles, pelo total geral. Sem total impresso (ou zerado no corte por mês) não há aviso.
+ */
+export function avisosDoImpresso(r: RelatorioBanco): string[] {
+  const aviso = (onde: string, c: { colunas: ConferenciaColuna[]; registros: { impresso: number | null; lidos: number } }) => {
+    const partes: string[] = [];
+    if (c.registros.impresso != null && c.registros.impresso !== c.registros.lidos) partes.push('li ' + c.registros.lidos + ' de ' + c.registros.impresso + ' título(s)');
+    for (const col of c.colunas) {
+      if (col.impresso != null && !igual(col.diferenca || 0, 0)) partes.push('somei ' + brl(col.soma) + ' e o impresso é ' + brl(col.impresso));
+    }
+    return partes.length ? [onde + ' não bate com o relatório: ' + partes.join('; ') + '. Confira no PDF.'] : [];
+  };
+  const dosGrupos = r.grupos.flatMap(g => aviso('O grupo de ' + datasDoGrupo(g).join(', '), conferirGrupo(g)));
+  return dosGrupos.length ? dosGrupos : aviso('O total', conferirTotalGeral(r));
 }
 
 /**

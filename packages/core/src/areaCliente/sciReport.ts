@@ -10,6 +10,7 @@
 //   - PUT /api/v1/publicados/visualiza?publicadoId=: a URL TEMPORÁRIA do PDF. Com o token da contabilidade não marca como
 //     visto no SCI. O "visualiza/{hash}" (sem login, hash = base64 de usuarioId:publicadosId) NÃO é usado.
 // "Pagamento informado" é o que o cliente (ou o escritório) registrou no SCI Report, não a confirmação do banco.
+import { ehCnpj, limparDocumento } from '../formatos/documento';
 import { situacaoDaGuia, ROTULO_DA_SITUACAO_DA_GUIA, type GuiaDoCliente, type SituacaoDaGuia, type TipoDeGuia } from './guias';
 
 export const SCI_AUTH = 'https://api-auth.sci.com.br';
@@ -30,7 +31,6 @@ const numero = (v: unknown) => {
 };
 const inteiro = (v: unknown) => { const n = numero(v); return Number.isInteger(n) ? n : NaN; };
 const sim = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
-const digitos = (v: unknown) => texto(v).replace(/\D/g, '');
 
 /** 'aaaa-mm-dd' ou 'aaaa-mm-dd hh:mm:ss' (como a SCI manda) → 'dd/mm/aaaa'; '' se não for data. */
 export function dataDoSci(v: unknown): string {
@@ -77,7 +77,7 @@ export function lerEmpresasDoSci(resposta: unknown): EmpresaDoSci[] {
   for (const x of lista) {
     const e = objeto(x);
     const empresaId = inteiro(e?.empresaId);
-    const cnpj = digitos(e?.numeroDocumento);
+    const cnpj = limparDocumento(texto(e?.numeroDocumento));
     if (Number.isInteger(empresaId) && empresaId > 0 && cnpj) saida.push({ empresaId, nome: texto(e?.nome), cnpj });
   }
   return saida;
@@ -88,8 +88,8 @@ export function lerEmpresasDoSci(resposta: unknown): EmpresaDoSci[] {
  * inteiro e igual. Mais de uma empresa com o mesmo documento é dúvida: null (melhor não mostrar a guia de outra).
  */
 export function empresaDoSciPeloDocumento(empresas: EmpresaDoSci[], documento: string): number | null {
-  const d = digitos(documento);
-  if (d.length !== 14 && d.length !== 11) return null;
+  const d = limparDocumento(documento);
+  if (!ehCnpj(d) && d.length !== 11) return null;
   const iguais = [...new Set(empresas.filter(e => e.cnpj === d).map(e => e.empresaId))];
   return iguais.length === 1 ? iguais[0] : null;
 }

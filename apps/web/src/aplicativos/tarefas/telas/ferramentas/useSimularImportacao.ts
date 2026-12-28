@@ -111,7 +111,9 @@ export function useSimularImportacao() {
   function simularSci(bytes: Uint8Array): ResultadoDaSimulacao {
     const daPlanilha = cnpj.trim() ? '' : cnpjDaPrimeiraLinha(bytes);
     const sci = new importacao.SimuladorSci({ '1': { cnpj: cnpj.trim() || daPlanilha, plano: plano ?? undefined } });
-    const r = sci.importar({ empresa: '1', dataInicial: dataInicial || '1900-01-01', dataFinal: dataFinal || '2100-12-31', planilha: bytes });
+    const r = sci.importar({ empresa: '1', dataInicial: dataInicial || '1900-01-01', dataFinal: dataFinal || '2100-12-31', planilha: bytes,
+      // a planilha de hoje vai sem a linha Total (28/12/2026)
+      gerador: importacao.GERADOR_NADS_SEM_TOTAL });
     return {
       sistema: 'sci', ok: r.ok, mensagens: r.ok ? [] : ['Nenhuma linha entraria.'],
       importados: r.importados.map(linhaSimulada), recusados: r.recusados,

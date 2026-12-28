@@ -2,6 +2,7 @@
 // empresa e a URL do PDF; e o atendimento da Área do Cliente, que confere o link (e a senha) antes de perguntar à SCI.
 // Sem rede própria: o "buscar" vem de fora (na função do Firebase, o fetch do Node), e os tokens também (segredos()).
 // Os tokens nunca vão para o navegador, para o banco nem para o log: só o JWT de 1 hora fica na memória.
+import { documentoComPontuacao, ehCnpj, limparDocumento } from '../formatos/documento';
 import {
   acessoDaArea, consultaDePublicados, empresaDoSciPeloDocumento, guiasDoSciReport, janelaDoSci, lerEmpresasDoSci, lerLoginDoSci,
   recibosDoSciReport, SCI_MESES_DE_RECIBO, type ReciboDoSci,
@@ -101,12 +102,12 @@ export function criarClienteSciReport(deps: { buscar: BuscarNoSci; segredos: () 
 
   return {
     async empresaPeloDocumento(documento) {
-      const d = documento.replace(/\D/g, '');
+      const d = limparDocumento(documento);
       if (empresas.has(d)) return empresas.get(d) ?? null;
-      if (d.length !== 14 && d.length !== 11) return null;
+      if (!ehCnpj(d) && d.length !== 11) return null;
       // (26/11/2026, o primeiro DAS de teste da 590) a busca da SCI só acha o documento FORMATADO: com só os números ela
       // responde 204 (vazio) e a guia não era publicada ("a empresa não foi achada no SCI Report pelo CNPJ")
-      const formatado = d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+      const formatado = documentoComPontuacao(d);
       const id = empresaDoSciPeloDocumento(lerEmpresasDoSci(await chamar('GET', '/api/v1/empresa/busca/?' + new URLSearchParams({ numeroDocumento: formatado }).toString())), d);
       empresas.set(d, id);
       return id;
@@ -202,7 +203,7 @@ export function criarAtendimentoDaArea(deps: DepsDaArea): AtendimentoDaArea {
     if (cfg && !cfg.ligado) return null;
     const ligadas = cfg ? new Set(cfg.empresas) : null;
     const empresas = (await deps.lerEmpresas(token)).filter(e => !ligadas || ligadas.has(Number(e.codigo)));
-    const documentos = [...new Set(empresas.map(e => String(e.cnpj ?? '').replace(/\D/g, '')).filter(Boolean))];
+    const documentos = [...new Set(empresas.map(e => limparDocumento(e.cnpj)).filter(Boolean))];
     const ids: number[] = [];
     let semEmpresaNoSci = 0;
     for (const d of documentos) {

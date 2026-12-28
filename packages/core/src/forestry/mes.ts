@@ -1,6 +1,6 @@
 // O mês das compras Forestry pronto para a tela: cada nota do Alterdata com a conta (a escolhida ou a sugerida), o porquê de
 // conferir e a situação; e as compras da planilha que não estão no Fiscal do mês.
-import { cruzar, idDaNota, mesmaEmpresa, numerosDaNota, somaDe, type ComoAchou } from './cruzar';
+import { cruzar, idDaNota, idsDasNotas, mesmaEmpresa, numerosDaNota, somaDe, type ComoAchou } from './cruzar';
 import { categoriasDaNota, criarMemoria, type Memoria, type Sugestao } from './destino';
 import type { BaseDoAlterdata, DecisaoDaNota, LinhaDoAegro, NotaDoAlterdata } from './tipos';
 
@@ -37,7 +37,7 @@ export interface CompraForestry {
   decisao: DecisaoDaNota;
 }
 
-const cnpjFormatado = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const cnpjFormatado = (c: string) => c.replace(/^(.{2})(.{3})(.{3})(.{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 /**
  * O texto automático do histórico, como o escritório lança: o número, o CNPJ, a razão social e a placa do veículo. Com o
  * histórico padrão, é só isto que vai na planilha: o Alterdata põe o texto do padrão na frente (repetir sairia em dobro).
@@ -61,14 +61,17 @@ export function montarMes(x: {
   const cruzadas = cruzar(x.notas, x.planilha);
   const razao = new Map(x.base.nomes);
   const usadas = new Set<string>();
+  const ids = idsDasNotas(x.notas);
   const compras = x.notas.map((n): CompraForestry => {
-    const id = idDaNota(n);
+    const id = ids.get(n)!;
     const { como, linhas } = cruzadas.get(id) || { como: 'fora' as const, linhas: [] };
     for (const l of linhas) usadas.add(l.id);
     const categorias = categoriasDaNota(linhas);
     const sugestao = memoria.sugerir(n, categorias[0]?.nome || '');
     const forn = memoria.contaDoFornecedor(n.e, n.f);
-    const decisao = x.decisoes[id] || {};
+    // a repetida que já tinha saído junto com a primeira continua enviada, para não sair de novo (28/12/2026)
+    const saiuJunto = id !== idDaNota(n) ? x.decisoes[idDaNota(n)]?.saiu : undefined;
+    const decisao: DecisaoDaNota = x.decisoes[id] || (saiuJunto && n.en <= saiuJunto.slice(0, 10) ? { saiu: saiuJunto } : {});
     const debito = decisao.d ?? (n.d || sugestao.conta);
     const credito = decisao.c ?? (n.c || forn.conta);
     const alterada = decisao.d !== undefined && decisao.d !== sugestao.conta;
@@ -103,7 +106,8 @@ export function montarMes(x: {
   // as linhas do mês que não são de nenhuma nota dele: de outro mês já escriturado, sem número ou fora do Fiscal
   const outras = cruzar(x.anteriores, x.planilha.filter(l => !usadas.has(l.id)));
   const mesDaLinha = new Map<string, string>();
-  for (const n of x.anteriores) { const c = outras.get(idDaNota(n)); if (c?.como === 'numero') for (const l of c.linhas) mesDaLinha.set(l.id, n.en.slice(5, 7) + '/' + n.en.slice(0, 4)); }
+  const idsDeAntes = idsDasNotas(x.anteriores);
+  for (const n of x.anteriores) { const c = outras.get(idsDeAntes.get(n)!); if (c?.como === 'numero') for (const l of c.linhas) mesDaLinha.set(l.id, n.en.slice(5, 7) + '/' + n.en.slice(0, 4)); }
   const soNaPlanilha = x.planilha.filter(l => l.base === 'conta' && !usadas.has(l.id)).map(linha => ({
     linha,
     situacao: linha.empresa.startsWith('Zelo') ? 'A Zelo não está no Alterdata' : mesDaLinha.has(linha.id) ? 'Escriturada em ' + mesDaLinha.get(linha.id) : linha.nota ? 'Não está no Fiscal' : 'Sem número de nota',

@@ -48,6 +48,12 @@ igual('chave: número qualquer de 44 dígitos não vale', K.chavesDoTexto('1'.re
 igual('chave: a do CT-e (Id) e a do evento (chCTe)', [R.classificarXml(cte(CH1, 1234, '06934601000158')).chave, R.classificarXml(evCte(CH1)).chave], [CH1, CH1]);
 igual('evento do MDF-e: tipo MDF-e', [R.classificarXml(evMdfe(CHM)).tipo, R.classificarXml(evMdfe(CHM)).nome], ['MDF-e', '07-10-2026 - ENCERRAMENTO MDF-e 77.xml']);
 
+{ // o CNPJ do emitente com letras (posições 7 a 18 da chave; dados inventados)
+  const CHL = '31261212ABC34501DE35550010000001231123456782';
+  igual('letras: a chave confere e sai do nome do arquivo', [K.chaveValida(CHL), K.chavesDoTexto(CHL + '-nfe.xml'), K.chaveValida(CHL.slice(0, 43) + '3')], [true, [CHL], false]);
+  igual('letras: a NFS-e municipal e a nacional', [K.chavesDoTexto('nfse-12ABC34501DE35-9.xml'), K.chaveDoIndice('3143302' + '22' + '12ABC34501DE35' + '0000000000009' + '26120000000001'), K.valeNoIndice('NFSE:12ABC34501DE35:9')], [['NFSE:12ABC34501DE35:9'], 'NFSE:12ABC34501DE35:9', true]);
+}
+
 // ---------- 2. onde o original está ----------
 igual('destino: cliente, pasta do documento e de onde veio', K.lerDestino('G:\\Meu Drive\\2026\\152 - JANIO JOSE DE ALMEIDA\\FISCAL\\SIMPLES NACIONAL\\12. XML\\CT-e\\10-2026_CT-e_1234.xml'), { cliente: 152, sub: ['FISCAL', 'SIMPLES NACIONAL', '12. XML', 'CT-e'], de: 'doc' });
 igual('destino: o evento já arquivado aponta a pasta do documento', K.lerDestino('G:\\Meu Drive\\2026\\152 - JANIO\\FISCAL\\SIMPLES NACIONAL\\12. XML\\CT-e\\EVENTOS\\06-10-2026 - X.xml').sub, ['FISCAL', 'SIMPLES NACIONAL', '12. XML', 'CT-e']);

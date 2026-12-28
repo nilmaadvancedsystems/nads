@@ -10,7 +10,7 @@ import type { AbaDoSintegra, VmLeitorSintegra } from './useLeitorSintegra';
 
 const reais = (n: number) => 'R$ ' + formatos.brl(n);
 const dataBr = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
-const cnpjBr = (c: string) => (c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : c);
+const cnpjBr = (c: string) => (formatos.ehCnpj(c) ? formatos.documentoComPontuacao(c) : c);
 const notas = (n: number) => n + (n === 1 ? ' nota' : ' notas');
 
 export function LeitorSintegra({ vm, id }: { vm: VmLeitorSintegra; id: string }) {
@@ -237,7 +237,7 @@ function Tabela({ titulo, cab, linhas }: { titulo: string; cab: string[]; linhas
       <div className="table-wrap">
         <table className="table-compact">
           <thead><tr>{cab.map((c, j) => <th key={c} className={emReais[j] ? 'num' : ''}>{c}</th>)}</tr></thead>
-          <tbody>{linhas.map((l, i) => <tr key={i}>{l.map((c, j) => <td key={j} className={emReais[j] ? 'num' : /^[\d/.-]+$/.test(c) ? 'fs-cfop' : 'fs-texto'}>{c}</td>)}</tr>)}</tbody>
+          <tbody>{linhas.map((l, i) => <tr key={i}>{l.map((c, j) => <td key={j} className={emReais[j] ? 'num' : /^[\d/.-]+$/.test(c) || formatos.ehCnpj(c) ? 'fs-cfop' : 'fs-texto'}>{c}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </section>

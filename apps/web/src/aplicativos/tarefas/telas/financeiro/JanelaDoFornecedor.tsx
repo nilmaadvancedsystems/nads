@@ -32,7 +32,7 @@ export function JanelaDoFornecedor({ id, fechar }: { id?: string; fechar: () => 
               <input type="text" value={vm.nomeFantasia} onChange={e => vm.setNomeFantasia(e.target.value)} placeholder="Como aparece nas contas" aria-label="Nome fantasia" />
             </Propriedade>
             <Propriedade icone="hash" rotulo="CNPJ ou CPF">
-              <input type="text" inputMode="numeric" value={vm.documento} onChange={e => vm.setDocumento(e.target.value)} onBlur={vm.formatarDocumento} placeholder="Opcional" aria-label="CNPJ ou CPF" />
+              <input type="text" value={vm.documento} onChange={e => vm.setDocumento(e.target.value)} onBlur={vm.formatarDocumento} placeholder="Opcional" aria-label="CNPJ ou CPF" />
             </Propriedade>
             <Propriedade icone="list" rotulo="Conta contábil">
               <EscolherConta valor={vm.contaPadrao} contas={vm.contas} onEscolher={vm.setContaPadrao} titulo="Conta contábil padrão" />

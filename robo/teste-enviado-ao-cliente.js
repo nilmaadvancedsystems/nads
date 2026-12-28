@@ -41,6 +41,9 @@ const semGuia = { lerGuia: async () => null, lerTexto: async (n, b) => String(b)
   igual('duas, os dois CNPJs', E.empresaCerta([A, B], '26124295000100 e 26.124.295/0002-82'), null);
   igual('o CNPJ dentro de um número maior não vale', E.empresaCerta([A, B], '99926124295000100123'), null);
   igual('sem código não vale', E.empresaCerta([{ codigo: '' }], ''), null);
+  const L = { codigo: '12', cnpj: '12.ABC.345/01DE-35' };
+  igual('duas, o CNPJ com letras decide', [E.empresaCerta([A, L], 'CNPJ 12.ABC.345/01DE-35 fim'), E.empresaCerta([A, L], '12ABC34501DE35')], [L, L]);
+  igual('com letras e de número: dois, não vai', E.empresaCerta([A, L], '12ABC34501DE35 e 26124295000100'), null);
   igual('documento sim, foto e áudio não', ['a.pdf', 'b.XLSX', 'c.jpg', 'image001.png', 'd.ogg', 'e.mp4', ''].map(E.ehDocumento), [true, true, false, false, false, false, false]);
 
   // grava o documento e os pedaços; o mesmo arquivo de novo é um só

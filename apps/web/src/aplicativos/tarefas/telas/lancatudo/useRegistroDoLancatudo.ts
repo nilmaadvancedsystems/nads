@@ -97,7 +97,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // F1 (17/12/2026): o código do banco fora do plano ou sintético saía e o Alterdata recusava o mês inteiro
   const problemaDoBanco = contaDoBanco ? lt.problemaDaConta(contaDoBanco, plano) : null;
   // o CNPJ da própria empresa (17/12/2026): no histórico, nunca é o favorecido (a chave aprendida, a regra, o participante)
-  const cnpjDaEmpresa = (cad.cadastro.cnpj || cad.cadastro.receita?.cnpj || '').replace(/\D/g, '');
+  const cnpjDaEmpresa = formatos.limparDocumento(cad.cadastro.cnpj || cad.cadastro.receita?.cnpj);
   // 309-S1 (17/12/2026): a razão social também sai do histórico (o Pix a terceiros com o nome da empresa no meio deixava de conciliar)
   const razaoDaEmpresa = cad.cadastro.razaoSocial?.atual || cad.cadastro.receita?.razaoSocial || nome;
   // F3 (17/12/2026): o plano do SCI da empresa (o do minimum; fora dele, o do Cadastro), para o participante ir no lado certo

@@ -7,6 +7,7 @@ import {
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
 } from '.';
+import { cadastrarEmpresa } from './regras';
 import { linhasDoPlano } from '../../lancatudo/regras/plano';
 
 const AGORA = new Date('2026-09-30T12:00:00Z');
@@ -142,7 +143,7 @@ describe('o CNPJ/CPF da empresa (20/10/2026)', () => {
     expect([c.cnpj, c.historico[0].acao, c.historico[0].detalhe]).toEqual(['11222333000181', 'Identificação', 'CNPJ 11.222.333/0001-81']);
     expect(definirDocumento(c, '11222333000181', 'Savio', AGORA)).toBe(c);
     expect(definirDocumento(vazio(), '11222333000182', 'Savio', AGORA)).toEqual({ erro: 'CNPJ inválido: confira os números.' });
-    expect(definirDocumento(vazio(), '123', 'Savio', AGORA)).toEqual({ erro: 'Digite os 14 números do CNPJ ou os 11 do CPF.' });
+    expect(definirDocumento(vazio(), '123', 'Savio', AGORA)).toEqual({ erro: 'Digite os 14 caracteres do CNPJ ou os 11 números do CPF.' });
     const cpf = definirDocumento(vazio(), '529.982.247-25', 'Savio', AGORA);
     if ('erro' in cpf) throw new Error(cpf.erro);
     expect(cadastroDoDocumento('FITO', 292, documentoDoCadastro(cpf)).cnpj).toBe('52998224725');
@@ -733,5 +734,15 @@ describe('o lembrete de vencimento da empresa', () => {
     const padrao = definirLembreteDeVencimento(nao, null, 'Vitor', AGORA);
     expect('lembreteVencimento' in documentoDoCadastro(padrao)).toBe(false);
     expect(cadastroDoDocumento('FITO', 292, { ...documentoDoCadastro(padrao), lembreteVencimento: { modo: 'talvez' } }).lembreteVencimento).toBeUndefined();
+  });
+});
+
+describe('CNPJ com letras (28/12/2026)', () => {
+  it('grava, relê do banco e diz o erro certo', () => {
+    const c = definirDocumento(vazio(), '12.abc.345/01de-35', 'Savio', AGORA);
+    expect('erro' in c ? c.erro : c.cnpj).toBe('12ABC34501DE35');
+    expect(definirDocumento(vazio(), '12ABC34501DE36', 'Savio', AGORA)).toEqual({ erro: 'CNPJ inválido: confira os caracteres.' });
+    expect(cadastroDoDocumento('FITO', 292, { cnpj: '12ABC34501DE35' }).cnpj).toBe('12ABC34501DE35');
+    expect(cadastrarEmpresa('Inventada', 9, 'Simples', 'Savio', AGORA, '12ABC34501DE35').cnpj).toBe('12ABC34501DE35');
   });
 });

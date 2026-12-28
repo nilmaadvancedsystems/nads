@@ -3,9 +3,10 @@
 // armazenar) apenas pegue os dados e deixe digitado"). Recebe o texto do PDF, uma linha por linha da página (o rótulo numa linha
 // e o valor na de baixo, às vezes dois campos na mesma linha), e devolve o que a consulta à Receita devolveria. O regime não
 // está no cartão: fica '' (a pessoa escolhe, ou a consulta à Receita diz se é Simples ou MEI).
+import { documentoDigitado } from '../../formatos';
 import type { DadosDaReceita } from './receita';
 
-const CNPJ = /\b(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\b/;
+const CNPJ = /\b([A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})\b/;
 const DATA = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const vazio = (t: string) => (/^\*+$/.test(t.trim()) ? '' : t.trim());
@@ -46,7 +47,7 @@ export function lerCartaoCnpj(texto: string): DadosDaReceita | null {
   const ml = local.match(/^(\d{2}\.?\d{3}-\d{3})\s+(.*)\s+([A-Z]{2})$/);
   const situacao = (abaixo(linhas, 'SITUACAO CADASTRAL DATA DA SITUACAO', pular).replace(/\s*\d{2}\/\d{2}\/\d{4}\s*$/, '').trim() || '').toUpperCase();
   return {
-    cnpj: cnpj.replace(/\D/g, ''),
+    cnpj: documentoDigitado(cnpj),
     razaoSocial,
     fantasia,
     situacao,

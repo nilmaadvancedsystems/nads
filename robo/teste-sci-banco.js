@@ -113,6 +113,10 @@ const grande = 'x'.repeat(700 * 1000 * 2 + 5);
 igual('texto grande: três pedaços', s.emPedacos(grande).length, 3);
 igual('os pedaços remontam o texto', s.emPedacos(grande).join(''), grande);
 
+// ---------- o CNPJ com letras (28/12/2026) ----------
+certo('o SQL leva o CNPJ com letras inteiro', s.sqlEmpresaPorCnpj('12.ABC.345/01DE-35').includes("= '12ABC34501DE35';"));
+certo('o numérico continua só com os números', s.sqlEmpresaPorCnpj('11.222.333/0001-81').includes("= '11222333000181';"));
+
 // ---------- fim ----------
 console.log('\n' + (total - falhas) + '/' + total + ' ok' + (falhas ? ' — ' + falhas + ' FALHOU' : ''));
 process.exit(falhas ? 1 : 0);

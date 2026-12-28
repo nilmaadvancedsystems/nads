@@ -4,11 +4,22 @@
 // vêm de lá. tarefas.certidoes.*
 
 import { cnpjValido } from '../../empresas/cadastro/receita';
+import { cnpjsComLetrasNoTexto } from '../../formatos/documento';
 
 const MESES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 const DIA_MS = 86_400_000;
 
 const normal = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/�/g, '?').replace(/\s+/g, ' ').toUpperCase().trim();
+
+/** O documento logo depois do rótulo, sem a pontuação. O CNPJ com letras só o que confere; o de número, como sempre. */
+function documentoApos(u: string, rotulo: string, numeros: string): string | null {
+  const antes = new RegExp('(?:' + rotulo + ')$');
+  const comLetras = cnpjsComLetrasNoTexto(u).find(c => antes.test(u.slice(0, c.inicio)));
+  if (comLetras) return comLetras.cnpj;
+  const m = new RegExp(rotulo + '(' + numeros + ')').exec(u);
+  return m ? m[1].replace(/\D/g, '') : null;
+}
+
 const dois = (n: number) => String(n).padStart(2, '0');
 const iso = (d: number, m: number, a: number) => a + '-' + dois(m) + '-' + dois(d);
 
@@ -53,14 +64,14 @@ export function certidaoMunicipalDoTexto(texto: string): CertidaoLida | null {
   const ate = /VALID[AO]\s*AT[E?]\s*:?\s*(\d{2})\/(\d{2})\/(20\d{2})/.exec(u);
   const validadeDias = validade ? Number(validade[1]) : null;
   const numero = /CERTID.O[A-Z ]*?N.?\s*:?\s*(\d+\/20\d{2})/.exec(u);
-  const doc = /CPF\/CNPJ:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14})/.exec(u);
+  const doc = documentoApos(u, String.raw`CPF\/CNPJ:?\s*`, String.raw`\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14}`);
   const nome = /(?:QUE|CERTIFICO, PARA OS DEVIDOS? FINS QUE):?\s*(.+?)\s+CPF\/CNPJ/.exec(u);
   const chave = /CHAVE DE VALIDA..O(?: WEB)?:?\s*([A-Z0-9]{6,12})/.exec(u);
   const positiva = /CERTID.O POSITIVA|CONSTA(M)? (DEBITO|DIVIDA)|EXISTE(M)? (O|OS)? ?(SEGUINTE|DEBITO)/.test(u) && !/NAO EXISTE NESTA REPARTI..O QUALQUER DIVIDA/.test(u);
   return {
     orgao: 'municipal',
     numero: numero ? numero[1] : null,
-    cnpj: doc ? doc[1].replace(/\D/g, '') : null,
+    cnpj: doc,
     nome: nome ? nome[1].slice(0, 200) : null,
     emitidaEm,
     validadeDias,
@@ -91,13 +102,13 @@ export function certidaoFgtsDoTexto(texto: string): (Omit<CertidaoLida, 'orgao'>
   if (!/CERTIFICADO DE REGULARIDADE DO FGTS/.test(u)) return null;
   const val = /VALIDADE:?\s*(\d{2})\/(\d{2})\/(20\d{2})\s*A\s*(\d{2})\/(\d{2})\/(20\d{2})/.exec(u);
   if (!val) return null;
-  const doc = /INSCRI..O:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14})/.exec(u);
+  const doc = documentoApos(u, String.raw`INSCRI..O:?\s*`, String.raw`\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14}`);
   const nome = /RAZ.O SOCIAL:?\s*(.+?)\s+(?:ENDERE.O|A CAIXA)/.exec(u);
   const numero = /CERTIFICADO N.MERO:?\s*(\d{10,30})/.exec(u);
   return {
     orgao: 'fgts',
     numero: numero ? numero[1] : null,
-    cnpj: doc ? doc[1].replace(/\D/g, '') : null,
+    cnpj: doc,
     nome: nome ? nome[1].slice(0, 200) : null,
     emitidaEm: iso(Number(val[1]), Number(val[2]), Number(val[3])),
     validadeDias: null,
@@ -121,12 +132,12 @@ export function certidaoEstadualDoTexto(texto: string): (Omit<CertidaoLida, 'org
     || data(/VALIDADE:?\s*\d{2}\/\d{2}\/20\d{2}\s*A\s*(\d{2})\/(\d{2})\/(20\d{2})/);
   if (!vence) return null;
   const emitidaEm = data(/(?:EMITIDA EM|DATA DE EMISS.O|EMISS.O:?|EXPEDIDA EM)\s*:?\s*(\d{2})\/(\d{2})\/(20\d{2})/) || vence;
-  const doc = /CNPJ(?:\/CPF)?:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/.exec(u);
+  const doc = documentoApos(u, String.raw`CNPJ(?:\/CPF)?:?\s*`, String.raw`\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14}`);
   const numero = /(?:N.MERO|CERTID.O N.?)\s*:?\s*([0-9./-]{5,30})/.exec(u);
   return {
     orgao: 'estadual',
     numero: numero ? numero[1] : null,
-    cnpj: doc ? doc[1].replace(/\D/g, '') : null,
+    cnpj: doc,
     nome: null,
     emitidaEm,
     validadeDias: null,
@@ -148,13 +159,13 @@ export function certidaoTrabalhistaDoTexto(texto: string): (Omit<CertidaoLida, '
   const data = (re: RegExp) => { const m = re.exec(u); return m ? iso(Number(m[1]), Number(m[2]), Number(m[3])) : null; };
   const vence = data(/VALIDADE:?\s*(\d{2})\/(\d{2})\/(20\d{2})/);
   if (!vence) return null;
-  const doc = /CNPJ:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/.exec(u);
+  const doc = documentoApos(u, String.raw`CNPJ:?\s*`, String.raw`\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14}`);
   const numero = /CERTID.O N.?\s*:?\s*(\d+\/20\d{2})/.exec(u);
   const nome = /NOME:?\s*(.+?)\s+(?:\(MATRIZ|CNPJ)/.exec(u);
   return {
     orgao: 'trabalhista',
     numero: numero ? numero[1] : null,
-    cnpj: doc ? doc[1].replace(/\D/g, '') : null,
+    cnpj: doc,
     nome: nome ? nome[1].slice(0, 200) : null,
     emitidaEm: data(/EXPEDI..O:?\s*(\d{2})\/(\d{2})\/(20\d{2})/) || vence,
     validadeDias: null,

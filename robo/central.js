@@ -29,6 +29,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const horarios = require('./horarios');
+const { limparDocumento } = require('./gerado/documento');
 
 let catalogo = { maquinas: [], robos: [] };
 try { catalogo = require('../packages/core/src/robos/catalogo.json'); } catch (e) { /* sem o catálogo (cópia só do robo/): nenhum robô conhecido, tudo é recusado */ }
@@ -382,7 +383,7 @@ async function clienteDoCadastro(codigo) {
     if (!achou && soDigitos(x.codigo != null && x.codigo !== '' ? x.codigo : x.codigoOrigem) === codigo) achou = x;
   });
   if (!achou) throw new Recusa('Não achei o cliente ' + codigo + ' entre os ativos do cadastro.');
-  return { codigo, nome: String(achou.nome || achou.razaoSocial || ''), documento: soDigitos(achou.documento) };
+  return { codigo, nome: String(achou.nome || achou.razaoSocial || ''), documento: limparDocumento(achou.documento) };
 }
 
 /** Procura o pedido igual já na fila (ou a guia que já saiu); ignorar: o próprio pedido, no refazer. null = pode. */
@@ -458,7 +459,7 @@ async function pedirCliente(c) {
   const receita = PEDIDOS_POR_CLIENTE[r.id + ':' + c.tarefa];
   if (!receita) throw new Error('Esta máquina ainda não sabe fazer esse pedido.');
   const cli = await clienteDoCadastro(String(c.cliente));
-  if (receita.precisaDocumento && !/^(\d{11}|\d{14})$/.test(cli.documento)) throw new Recusa('O cliente ' + cli.codigo + ' está sem CNPJ ou CPF válido no cadastro.');
+  if (receita.precisaDocumento && !/^(\d{11}|[A-Z\d]{12}\d{2})$/.test(cli.documento)) throw new Recusa('O cliente ' + cli.codigo + ' está sem CNPJ ou CPF válido no cadastro.');
   const modelo = receita.modelo(cli, c);
   const igual = await pedidoIgual(r, modelo, '');
   if (igual) throw new Recusa(igual);
