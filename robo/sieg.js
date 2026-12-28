@@ -1285,7 +1285,7 @@ function iniciarSieg({ db, log }) {
         if (zip && !doCliente && !p.madrugada) {
           await andar('entregando', 'Entregando o .zip (' + arquivos.length + ' XMLs)', 0, true);
           const partes = await entregarZip(d.ref.id, id, zip, (i, n) => andar('entregando', 'Entregando o .zip (parte ' + i + ' de ' + n + ')', i / n));
-          await d.ref.update({ zip: { nome: nomeDoZip, partes, bytes: zip.length }, zipApagarEm: new Date(Date.now() + ZIP_GUARDADO_MS).toISOString() });
+          await d.ref.update({ zip: { nome: nomeDoZip, partes, bytes: zip.length, doc: cnpj }, zipApagarEm: new Date(Date.now() + ZIP_GUARDADO_MS).toISOString() });
         }
         // 2) as notas no nads (o resumo e a contagem)
         await andar('nads', 'Lendo as notas no nads', 0, true);
@@ -1394,7 +1394,8 @@ function iniciarSieg({ db, log }) {
           if (driveOk) {
             const novasAgora = new Set(faltam.map(a => a.nome));
             const cli = +soDigitos(p.codigo);
-            const semPdf = arquivos.filter(a => novasAgora.has(a.nome) || (pdfsGravados.novas(p.codigo, p.competencia, [a.nome]).length && !jaArquivados.pdfArquivado(cli, a.nome)));
+            // (o DACTE do CT-e fica só no .zip de quem baixou: sieg-pdfs.js)
+            const semPdf = arquivos.filter(a => !siegPdfs.ehCte(a.nome)).filter(a => novasAgora.has(a.nome) || (pdfsGravados.novas(p.codigo, p.competencia, [a.nome]).length && !jaArquivados.pdfArquivado(cli, a.nome)));
             try {
               const pdfs = semPdf.length ? await fazerPdfs(semPdf) : [];
               if (pdfs.length) await fs.promises.mkdir(pasta, { recursive: true });

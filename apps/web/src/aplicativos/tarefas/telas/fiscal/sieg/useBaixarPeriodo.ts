@@ -65,7 +65,7 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     setJuntando(true);
     try {
       const zips = await Promise.all(comZip.map(async l => { const z = await repo.baixarZip(l.pedido!.zip!); return soTomados ? zipSoTomados(z, documento) : z; }));
-      const r = await zipDoPeriodo(zips, t.sieg.dataIsoDoSieg(pedido.inicio)!, t.sieg.dataIsoDoSieg(pedido.fim)!, pedido.formato);
+      const r = await zipDoPeriodo(zips, t.sieg.dataIsoDoSieg(pedido.inicio)!, t.sieg.dataIsoDoSieg(pedido.fim)!, pedido.formato, documento);
       if (!r.arquivos) { toast(soTomados ? 'Nenhum ' + (pedido.formato === 'pdf' ? 'PDF de serviço' : 'serviço nem CT-e') + ' tomado de ' + pedido.inicio + ' a ' + pedido.fim + '.' : pedido.formato === 'pdf' ? 'Nenhum PDF de ' + pedido.inicio + ' a ' + pedido.fim + '.' : 'Nenhuma nota de ' + pedido.inicio + ' a ' + pedido.fim + '.'); return; }
       const datas = pedido.inicio.replaceAll('/', '-') + ' a ' + pedido.fim.replaceAll('/', '-');
       const nome = comZip[0].pedido!.zip!.nome.replace(/^SIEG \d{4}-\d{2}/, 'SIEG ' + datas);

@@ -94,6 +94,9 @@ const esperar = async (cond, oQue) => { for (let i = 0; i < 1000; i++) { if (con
     pediu.push(soTipos || 'tudo');
     return { ...sp.montarXmls(doc, Object.entries(DO_MES).filter(([k]) => !soTipos || soTipos.includes(k)).flatMap(([, x]) => x)), doDrive: 0, tiposDoDrive: [], tiposQueFalharam: [], falhasDoPortal: [] };
   };
+  // o CT-e ganha o DACTE, com a chave no nome
+  const doCte = await require('./sieg-pdfs').pdfsDasNotas([{ nome: chave('57', 3, OUTRO) + '-cte.xml', xml: cte(3) }]);
+  igual('o PDF do CT-e', [doCte.falhas, doCte.pdfs.map(x => [x.nome, x.dados.subarray(0, 5).toString()])], [[], [[chave('57', 3, OUTRO) + '.pdf', '%PDF-']]]);
   require('./sieg-pdfs').pdfsDasNotas = async lista => { pdfs.push(lista.length); return { pdfs: [], falhas: [] }; };
   const db = banco();
   const log = [];
@@ -124,7 +127,8 @@ const esperar = async (cond, oQue) => { for (let i = 0; i < 1000; i++) { if (con
   r = await pedir('p2', { notas: 'tomados' });
   igual('tomados: só os dois tipos', [r.status, r.erro || '', r.notas, pediu, r.numeros.xmls], ['concluido', '', 'tomados', [['CT-e', 'NFS-e']], 4]);
   igual('tomados: o PDF só do que o cliente recebeu (os 2 CT-e e a NFS-e tomada)', pdfs[0], 3);
-  igual('tomados: o .zip foi entregue', r.zip.partes, [ID + '~zip~01']);
+  igual('tomados: para o Drive não vai o PDF do CT-e (só as 2 NFS-e)', pdfs[1], 2);
+  igual('tomados: o .zip foi entregue, com o documento da empresa', [r.zip.partes, r.zip.doc], [[ID + '~zip~01'], EU]);
   const n = db.ver('siegNotas', ID);
   igual('tomados: o resumo ganha o CT-e e guarda as NF-e', notas(n), { emitidas: ['NFS-e 7'], recebidas: ['CT-e 3', 'CT-e 4', 'NF-e 1', 'NF-e 2', 'NFS-e 45'] });
   igual('tomados: o resto do documento fica', [n.sci, n.em, n.resumo], [{ marca: 1 }, '2026-11-30T00:00:00.000Z', v]);

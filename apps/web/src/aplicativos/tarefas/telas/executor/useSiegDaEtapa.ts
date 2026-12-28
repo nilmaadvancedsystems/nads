@@ -154,8 +154,8 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
       const veio = await repo.baixarZip(z);
       // o .zip pedido só com os tomados não vira "Tudo" se a escolha mudou no meio
       const soTomados = doZip.notas === 'tomados' || pedidoXmls.notas === 'tomados';
-      const r = zipNoFormato(soTomados ? await zipSoTomados(veio, documento) : veio, formato);
-      if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço tomado neste mês (o CT-e fica só no XML).' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e e da NFS-e nacional (o CT-e fica só no XML). Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
+      const r = zipNoFormato(soTomados ? await zipSoTomados(veio, documento) : veio, formato, documento || z.doc);
+      if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço nem de CT-e tomado neste mês.' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e, do CT-e e da NFS-e nacional. Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
       else baixarBytes(r.bytes, nomeDoZip(z.nome, formato, soTomados ? 'tomados' : 'tudo'), 'application/zip');
     }
     catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }

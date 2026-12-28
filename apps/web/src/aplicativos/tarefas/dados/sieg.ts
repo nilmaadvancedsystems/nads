@@ -8,7 +8,7 @@ export interface PedidoSieg {
   /** o "Baixar XMLs" pronto: quantos arquivos, quantos novos, onde, e quantas notas */
   resultado?: { arquivos: number; novos: number; pasta: string; emitidas: number; recebidas: number; zip?: string; jaSalvos?: number };
   /** o .zip dos XMLs para quem pediu (08/10/2026): o robô entrega antes de ler as notas e salvar no Drive; fica 1 dia */
-  zip?: { nome: string; partes: string[]; bytes: number };
+  zip?: { nome: string; partes: string[]; bytes: number; /** o CNPJ ou CPF da empresa: separa o serviço prestado do tomado (28/12/2026) */ doc?: string };
   /** 'tomados' = o .zip só tem os CT-e e as NFS-e (28/12/2026); sem ele, tem o mês todo */
   notas?: 'tomados';
   /** o id do pedido (para baixar o .zip uma vez só) */

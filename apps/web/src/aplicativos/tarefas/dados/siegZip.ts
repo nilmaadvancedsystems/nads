@@ -3,7 +3,8 @@
 // feita aqui, na hora de baixar: o pedido ao robô não muda (as chaves do pedidosSieg são as das regras do banco do Entregas).
 // Os arquivos são copiados como vieram (já comprimidos): só o índice do .zip é refeito, sem biblioteca.
 // O que a pessoa baixa sai em pastas pelo tipo da nota (o dono, 28/12/2026: "ele já saia organizada por pasta o tipo de notas
-// danfe e afins"): NF-e/XML, NF-e/DANFE, NF-e/Eventos, NFS-e/XML, NFS-e/DANFSe, CT-e/XML… O .zip do robô (e o do Drive, que o
+// danfe e afins"): NF-e/XML, NF-e/DANFE, NF-e/Eventos, CT-e/XML, CT-e/DACTE… e, no mesmo dia, "separar serviço tomado e prestado":
+// Serviços tomados/XML, Serviços prestados/DANFSe (NFS-e quando não dá para saber de quem é). O .zip do robô (e o do Drive, que o
 // arquivador lê) continua com tudo na raiz: a separação é a última coisa, na hora de baixar.
 
 import { tarefas as t } from '@nads/core';
@@ -43,8 +44,14 @@ const PASTA_DO_MODELO: Record<string, string> = { 55: 'NF-e', 65: 'NFC-e', 57: '
 /** o nome dos PDFs de cada tipo */
 const PASTA_DO_PDF: Record<string, string> = { 'NF-e': 'DANFE', 'NFC-e': 'DANFE', 'CT-e': 'DACTE', 'NFS-e': 'DANFSe' };
 
-/** A pasta de um arquivo do .zip do robô, pelo nome dele (a chave, "nfse-…", "-evento-"); o que não se reconhece vai para Outros. */
-export function pastaDoArquivo(nome: string): string {
+/** quem prestou o serviço: está no nome do arquivo ("nfse-<prestador>-<número>") ou na chave de 50 (os eventos); '' = não diz */
+const prestadorDoArquivo = (base: string, chave: string) => (chave.length === 50 ? chave.slice(9, 23) : /^nfse-([A-Z\d]{11,14})-/i.exec(base)?.[1] ?? '');
+
+/**
+ * A pasta de um arquivo do .zip do robô, pelo nome dele (a chave, "nfse-…", "-evento-"); o que não se reconhece vai para Outros.
+ * doc: o CNPJ ou CPF da empresa, para separar o serviço prestado do tomado (sem ele, os dois ficam em NFS-e).
+ */
+export function pastaDoArquivo(nome: string, doc = ''): string {
   const pdf = nome.startsWith(PASTA_PDF);
   const base = pdf ? nome.slice(PASTA_PDF.length) : nome;
   // o aviso do robô ("LEIA - faltam 3 PDFs.txt") fica à vista, na raiz
@@ -53,19 +60,21 @@ export function pastaDoArquivo(nome: string): string {
   const tipo = /^nfse-/i.test(base) || chave.length === 50 ? 'NFS-e'
     : (chave.length === 44 && PASTA_DO_MODELO[chave.slice(20, 22)]) || (/-nfe\.xml$/i.test(base) ? 'NF-e' : /-cte\.xml$/i.test(base) ? 'CT-e' : '');
   if (!tipo) return 'Outros/';
-  return tipo + '/' + (pdf ? PASTA_DO_PDF[tipo] : /-evento-/.test(base) ? 'Eventos' : 'XML') + '/';
+  const prestador = tipo === 'NFS-e' && doc ? prestadorDoArquivo(base, chave) : '';
+  const pasta = !prestador ? tipo : t.sieg.mesmoDocumentoDoSieg(prestador, doc) ? 'Serviços prestados' : 'Serviços tomados';
+  return pasta + '/' + (pdf ? PASTA_DO_PDF[tipo] : /-evento-/.test(base) ? 'Eventos' : 'XML') + '/';
 }
 /** a entrada com o nome já na pasta do tipo (sem o "PDF/" do robô) */
-const naPasta = (e: Entrada): Entrada => ({ ...e, nome: pastaDoArquivo(e.nome) + (e.nome.startsWith(PASTA_PDF) ? e.nome.slice(PASTA_PDF.length) : e.nome) });
+const naPasta = (e: Entrada, doc: string): Entrada => ({ ...e, nome: pastaDoArquivo(e.nome, doc) + (e.nome.startsWith(PASTA_PDF) ? e.nome.slice(PASTA_PDF.length) : e.nome) });
 
 /**
  * O .zip que a pessoa baixa, só com o formato escolhido ('xml' tira os PDFs, 'pdf' fica só com eles, 'ambos' leva tudo) e em
  * pastas pelo tipo da nota. Recebe o .zip como o robô montou. Devolve { bytes, arquivos } (arquivos: quantos ficaram).
  */
-export function zipNoFormato(bytes: Uint8Array, f: FormatoDoSieg): { bytes: Uint8Array; arquivos: number } {
+export function zipNoFormato(bytes: Uint8Array, f: FormatoDoSieg, doc = ''): { bytes: Uint8Array; arquivos: number } {
   const ficam = lerIndice(bytes)
     .filter(e => e.nome !== PASTA_PDF && (f === 'ambos' || e.nome.startsWith(PASTA_PDF) === (f === 'pdf')))
-    .map(naPasta);
+    .map(e => naPasta(e, doc));
   return { bytes: montar(ficam), arquivos: ficam.length };
 }
 
@@ -123,7 +132,7 @@ export async function zipSoTomados(bytes: Uint8Array, doc: string): Promise<Uint
  * O PDF e o evento (cancelamento) acompanham a nota; o evento de nota que não está nos .zip vale pela data dele. O XML sem data
  * que dê para ler fica, para nenhuma nota sumir calada.
  */
-export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: string, f: FormatoDoSieg): Promise<{ bytes: Uint8Array; arquivos: number }> {
+export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: string, f: FormatoDoSieg, doc = ''): Promise<{ bytes: Uint8Array; arquivos: number }> {
   const todas = zips.flatMap(lerIndice);
   const dentro = (d: string) => !d || (d >= inicio && d <= fim);
   const ficam = new Set<Entrada>();
@@ -152,7 +161,7 @@ export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: stri
   const saida: Entrada[] = [];
   for (const e of todas) {
     if (!ficam.has(e) || (f === 'xml' && e.nome.startsWith(PASTA_PDF)) || (f === 'pdf' && !e.nome.startsWith(PASTA_PDF))) continue;
-    let { nome } = naPasta(e);
+    let { nome } = naPasta(e, doc);
     const crc = u32(e.origem, e.central + 16);
     const base = nome;
     let n = 1;

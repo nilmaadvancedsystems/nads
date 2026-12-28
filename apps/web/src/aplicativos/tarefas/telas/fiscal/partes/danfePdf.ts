@@ -9,27 +9,27 @@ import { documentoComPontuacao, ehChave, ehCnpj, limparDocumento } from '@nads/c
 const decodificar = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => (e[0] === '#'
   ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
   : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e] ?? m));
-function tag(x: string, nome: string): string {
+export function tag(x: string, nome: string): string {
   const m = new RegExp('<(?:\\w+:)?' + nome + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?' + nome + '>').exec(x);
   return m ? m[1] : '';
 }
-const texto = (x: string, nome: string) => decodificar(tag(x, nome).trim());
-const blocos = (x: string, nome: string) => [...x.matchAll(new RegExp('<(?:\\w+:)?' + nome + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?' + nome + '>', 'g'))].map(m => m[1]);
+export const texto = (x: string, nome: string) => decodificar(tag(x, nome).trim());
+export const blocos = (x: string, nome: string) => [...x.matchAll(new RegExp('<(?:\\w+:)?' + nome + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?' + nome + '>', 'g'))].map(m => m[1]);
 /** o número da tag, ou null quando a tag não veio: na original o campo sem tag fica em branco e o zero que veio sai "0,00" */
-const numero = (x: string, nome: string): number | null => {
+export const numero = (x: string, nome: string): number | null => {
   const t = tag(x, nome).trim();
   return t === '' || !Number.isFinite(Number(t)) ? null : Number(t);
 };
 
-const decimais = (n: number | null, min: number, max: number) => (n === null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max }));
-const rs = (n: number | null) => decimais(n, 2, 2);
+export const decimais = (n: number | null, min: number, max: number) => (n === null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max }));
+export const rs = (n: number | null) => decimais(n, 2, 2);
 const chaveEmGrupos = (ch: string) => ch.replace(/[^A-Z\d]/g, '').replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 ');
-function documento(d: string): string {
+export function documento(d: string): string {
   const s = limparDocumento(d);
   return ehCnpj(s) || s.length === 11 ? documentoComPontuacao(s) : d;
 }
-const cepFormatado = (c: string) => (/^\d{8}$/.test(c) ? c.slice(0, 5) + '-' + c.slice(5) : c);
-function foneFormatado(f: string): string {
+export const cepFormatado = (c: string) => (/^\d{8}$/.test(c) ? c.slice(0, 5) + '-' + c.slice(5) : c);
+export function foneFormatado(f: string): string {
   const s = f.replace(/\D/g, '');
   if (s.length === 10) return s.replace(/^(\d{2})(\d{4})(\d{4})$/, '($1) $2-$3');
   if (s.length === 11) return s.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
@@ -38,7 +38,7 @@ function foneFormatado(f: string): string {
 const numeroDaNota = (n: string) => n.padStart(9, '0').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1.$2.$3');
 const cfopFormatado = (c: string) => (/^\d{4}$/.test(c) ? c[0] + '.' + c.slice(1) : c);
 /** dd/mm/aaaa e hh:mm:ss como vieram no XML (sem converter o fuso) */
-function dataEHora(s: string): { data: string; hora: string } {
+export function dataEHora(s: string): { data: string; hora: string } {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}:\d{2}))?/.exec(s.trim());
   return m ? { data: m[3] + '/' + m[2] + '/' + m[1], hora: m[4] || '' } : { data: s.trim(), hora: '' };
 }
