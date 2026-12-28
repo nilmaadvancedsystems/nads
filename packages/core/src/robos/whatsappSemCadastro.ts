@@ -25,6 +25,7 @@ import { comecarAConsultoria, convidarParaAConsultoria, ENQUETES_DA_CONSULTORIA,
 import { comecarADuvida, comecarAReforma, ENQUETES_DA_DUVIDA, falaDaReforma, respondeDaDuvida, temasDaReforma, type DaDuvida } from './whatsappDuvida';
 import type { ItemDoSaber } from './whatsappSaber';
 import { dizer, noMeioDaFrase, vozDaSona, type Voz } from './whatsappJeitoDaSona';
+import { FRASES_DO_QUE_ELE_CONTOU, papoDoCliente, responderAoPapo, soPapo } from './whatsappPapo';
 import { SELECIONEI_ERRADO, type EnqueteDoRobo, type TipoDaEnquete } from './whatsappEnquete';
 import { MAX_OPCOES_DA_ENQUETE } from './whatsappEspecial';
 import { acolher, acolherAflicao, emocaoDoCliente, precisaDeAcolhimento, type Acolhimento, type Emocao } from './whatsappEmocao';
@@ -108,8 +109,6 @@ const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
 const SO_RESPONDEU = /^((sim|s|ss|aham|uhum|claro|opa|oi|ola|e voce|e vc|e ai|e por ai|gracas a deus|melhor agora|obrigad[oa]|obg) ?)+$/;
 const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao|nao muito|nao (esta |estou |to |tou |vou |ta )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor|na luta|na correria|na batalha|cansad[oa]|levando|ta dificil|dificil|complicado|ruim)( (e voce|e vc|obrigad[oa]))?$/;
 const POXA = 'Poxa, espero que melhore logo, vou te ajudar no que eu puder';
-/** para o que ela não reconheceu: sem "claro" e sem carinha (pode ser um desabafo) */
-const ENTENDI = ['Entendi', 'Certo'];
 /** a resposta ao "tudo bem?" quando a pergunta seguinte foi junto */
 /** depois do "tudo bem?" ele já pede algo ("queria uma informação"): aí cabe o "claro" */
 const PEDE_ALGO = /\b(quer(o|ia)|preciso|precisava|gostaria|pode(ria)?|consegue|tenho uma|duvida|informacao|ajuda|me ajuda)\b/;
@@ -666,20 +665,24 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   // a resposta ao "tudo bem?" (23/12/2026, o Vitor: "espera o cliente responder o tudo bem"): só agora vai a enquete. Quem já diz o
   // assunto, a pessoa ou reclama segue adiante, sem ela
-  if (cumprimentou && !pedido && !(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length) {
-    const dito = simples(texto), perguntaram = E_VOCE.test(dito);
+  if (cumprimentou && !pedido && (soPapo(texto) || (!(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length))) {
+    const dito = simples(texto), perguntaram = E_VOCE.test(dito), pede = PEDE_ALGO.test(dito), papo = pede ? null : papoDoCliente(texto, true);
     const responder = NAO_VAI_BEM.test(dito) ? POXA
-      : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
+      : papo && soPapo(texto) ? responderAoPapo(papo, voz) : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
         : ehSoCumprimento(texto) ? dizer(voz, PRAZER)
-          : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? dizer(voz, FRASES_DO_BEM) : PEDE_ALGO.test(dito) ? dizer(voz, PODE, {}, true) : dizer(voz, ENTENDI, {}, true);
+          : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? (papo && papo !== 'pergunta' ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_BEM))
+            : pede ? dizer(voz, PODE, {}, true) : papo ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_QUE_ELE_CONTOU);
     // o que ele escreveu e ela não reconheceu segue para quem atender
-    const escreveu = dito && !TUDO_BEM.test(dito) && !SO_RESPONDEU.test(dito) && !NAO_VAI_BEM.test(dito) && !ehSoCumprimento(texto) && !ehOkOuObrigado(texto) ? disse : g.disse;
+    const escreveu = dito && !TUDO_BEM.test(dito) && !SO_RESPONDEU.test(dito) && !NAO_VAI_BEM.test(dito) && !ehSoCumprimento(texto) && !ehOkOuObrigado(texto) && (!papo || papo === 'pergunta') ? disse : g.disse;
     return { responder, enquete: daEnquete(), alvo: null, guardar: guardar('perguntou', { disse: escreveu }) };
   }
   if (esperando && !pedido && !(ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) >= REPETIR_DEPOIS_DE_MS)) {
     const dito = simples(texto), vaiBem = TUDO_BEM.test(dito);
     if (vaiBem || NAO_VAI_BEM.test(dito))
       return { responder: vaiBem ? dizer(voz, E_VOCE.test(dito) || /\?/.test(texto) ? FRASES_DO_BEM_E_EU : FRASES_DO_BEM) : POXA, depois: dizer(voz, ESCOLHA), alvo: null, guardar: guardar('perguntou', { assunto: g.assunto || '', disse: g.disse }) };
+    // o papo leve com o menu já na tela (28/12/2026): ela responde a ele, em vez de "não entendi"
+    const papo = !soPapo(texto) && (PEDE_ALGO.test(dito) || setorDeQuemNaoTemCadastro(texto) || documentosDitos(texto).length) ? null : papoDoCliente(texto);
+    if (papo) return { responder: responderAoPapo(papo, voz), depois: dizer(voz, ESCOLHA), alvo: null, guardar: guardar('perguntou', { assunto: g.assunto || '', disse: g.disse, naoEntendi: g.naoEntendi }) };
   }
   // o assunto só escolhe o setor de quem não está com ninguém: quem falou com a equipe nestes dias segue com ela
   const comAEquipe = !esperando && !escolhendo && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS;

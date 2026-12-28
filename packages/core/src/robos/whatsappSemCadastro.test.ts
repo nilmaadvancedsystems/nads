@@ -142,7 +142,7 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
     expect(diz('mais ou menos')).toMatchObject({ responder: expect.stringMatching(/^Poxa/), enquete: { tipo: 'assunto' } });
     // o pedido que ela não reconhece segue para quem atender (23/12/2026); o desabafo não leva "claro" nem carinha
     expect(diz('queria uma informação')).toMatchObject({ responder: 'Claro! 😊', enquete: { tipo: 'assunto' }, guardar: { semCadastro: 'perguntou', disse: 'queria uma informação' } });
-    expect(diz('hoje o dia tá puxado demais')).toMatchObject({ responder: 'Entendi', enquete: { tipo: 'assunto' } });
+    expect(diz('hoje o dia tá puxado demais')).toMatchObject({ responder: expect.stringMatching(/^(Imagino|Nossa|Poxa)/), enquete: { tipo: 'assunto' } });
     expect(diz('na luta')).toMatchObject({ responder: expect.stringMatching(/^Poxa/) });
     expect(diz('você é um robô?')).toMatchObject({ responder: 'Sou a assistente virtual do escritório 😊', enquete: { tipo: 'assunto' }, guardar: { semCadastro: 'perguntou' } });
     // quem já diz o que quer, com quem, ou reclama, segue sem a enquete dos assuntos
