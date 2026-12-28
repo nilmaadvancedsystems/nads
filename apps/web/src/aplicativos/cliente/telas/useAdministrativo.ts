@@ -6,7 +6,7 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
-import { dadosParaCopiar, dataBr, iniciaisDaEmpresa, linkDoWhatsapp, seloDoRegime, tempoDeEmpresa } from '../dados/regras';
+import { dadosParaCopiar, dataBr, iniciaisDaEmpresa, seloDoRegime, tempoDeEmpresa } from '../dados/regras';
 import { dicaDasNotas, leituraDoBanco, semAno, textoDoDia } from '../dados/faturamentoEnxuto';
 import type { DaCasca } from './useAreaCliente';
 
@@ -33,35 +33,6 @@ export function useEmpresa({ area, copiar, hoje }: DaCasca) {
     socios: (f?.socios ?? []).map(s => ({ nome: s.nome, participacao: s.participacao ?? '', largura: Math.max(0, Math.min(100, Number((s.participacao ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0)) })),
     copiar: (valor: string, rotulo: string) => copiar(valor, rotulo),
     copiarTudo: () => { if (f) copiar(dadosParaCopiar(f), 'Dados da empresa'); },
-  };
-}
-
-/**
- * O Fale com o escritório (13/11/2026: "remove esse telefone e coloca o número dos setores do WhatsApp"): o WhatsApp do
- * escritório em destaque; o WhatsApp de cada setor (conversar e copiar) e os e-mails (escrever e copiar), com as logos.
- */
-const CUIDA_DO_SETOR: Record<string, string> = {
-  atendimento: 'Dúvidas em geral', fiscal: 'Notas e impostos', pessoal: 'Folha, férias e admissões', 'departamento pessoal': 'Folha, férias e admissões',
-  contábil: 'Balanço e livros', contabil: 'Balanço e livros', societário: 'Contrato e alterações', financeiro: 'Honorários e boletos',
-};
-
-export function useContato({ copiar, irPara }: DaCasca, contato: { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string; whatsapp?: string }[] }) {
-  // por setor (13/11/2026: "tem que ficar alinhado; por setor fica melhor"): cada linha com o WhatsApp e o e-mail do setor;
-  // o Atendimento leva o WhatsApp e o e-mail gerais do escritório
-  // (o atendimento geral fica no cartão do alto: o WhatsApp e o e-mail do escritório)
-  const setores = contato.setores.filter(s => s.email || linkDoWhatsapp(s.whatsapp));
-  return {
-    whatsapp: contato.whatsapp ?? '', horario: contato.horario, emailGeral: contato.email ?? '',
-    setores: setores.map(s => ({
-      setor: s.nome,
-      // o que o setor cuida, numa linha (13/11/2026: "muita informação": no lugar do número e do e-mail à mostra)
-      cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
-      whatsapp: linkDoWhatsapp(s.whatsapp) ? { numero: s.whatsapp ?? '', link: linkDoWhatsapp(s.whatsapp) } : null,
-      // o e-mail quebra só antes do @ (12/11/2026: "o gmail tá clipando": quebrava no meio do domínio)
-      email: s.email ? { email: s.email, usuario: s.email.split('@')[0], dominio: s.email.includes('@') ? '@' + s.email.split('@').slice(1).join('@') : '', mailto: 'mailto:' + s.email } : null,
-    })),
-    copiar: (valor: string, rotulo: string) => copiar(valor, rotulo),
-    novaSolicitacao: () => irPara('chamados'),
   };
 }
 

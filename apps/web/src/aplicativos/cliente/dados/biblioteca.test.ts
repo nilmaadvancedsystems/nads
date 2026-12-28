@@ -1,7 +1,7 @@
 // A Central de documentos como biblioteca (12/11/2026).
 import { describe, expect, it } from 'vitest';
 import type { areaCliente as ac } from '@nads/core';
-import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, formatoPeloNome, nomeDoZip, nomesParaOZip, porMesDaBiblioteca } from './biblioteca';
+import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, formatoPeloNome, nomeDoZip, nomeParaLer, nomesParaOZip, pastaDoDocumento, porMesDaBiblioteca, porPastaDaBiblioteca } from './biblioteca';
 
 const guia = (id: string, competencia: string, vencimento: string, temPdf = true): ac.GuiaDoCliente =>
   ({ id, tipo: 'FGTS', competencia, vencimento, valor: 917.42, situacao: 'a vencer', temPdf });
@@ -38,15 +38,36 @@ describe('a biblioteca da Central de documentos', () => {
   });
 
   it('as pastas contam; o filtro por pasta, mês e busca (sem acento)', () => {
-    expect(contagemDasPastas(itens)).toEqual({ tudo: 5, guias: 1, dp: 2, notas: 1, escritorio: 0, certidoes: 0, enviados: 1 });
-    expect(filtrarBiblioteca(itens, { pasta: 'dp', mes: '', busca: '' }).length).toBe(2);
-    expect(filtrarBiblioteca(itens, { pasta: '', mes: '2026-10', busca: '' }).length).toBe(3);
-    expect(filtrarBiblioteca(itens, { pasta: '', mes: '', busca: 'FOLHA' }).map(i => i.nome)).toEqual(['Folha de pagamento 10-2026', 'Ponto setembro']);
+    expect(contagemDasPastas(itens)).toEqual({ tudo: 5, guias: 1, declaracoes: 0, dp: 2, notas: 1, escritorio: 0, certidoes: 0, enviados: 1 });
+    expect(filtrarBiblioteca(itens, { pastas: ['dp'], mes: '', busca: '' }).length).toBe(2);
+    expect(new Set(filtrarBiblioteca(itens, { pastas: ['dp', 'guias'], mes: '', busca: '' }).map(i => i.pasta))).toEqual(new Set(['dp', 'guias']));
+    expect(filtrarBiblioteca(itens, { pastas: [], mes: '2026-10', busca: '' }).length).toBe(3);
+    expect(filtrarBiblioteca(itens, { pastas: [], mes: '', busca: 'FOLHA' }).map(i => i.nome)).toEqual(['Folha de pagamento 10-2026', 'Ponto setembro']);
   });
 
   it('os grupos por mês e o formato pelo nome', () => {
     expect(porMesDaBiblioteca(itens).map(g => [g.mes, g.itens.length])).toEqual([['2026-11', 1], ['2026-10', 3], ['2026-09', 1]]);
     expect([formatoPeloNome('a.PDF'), formatoPeloNome('b.xls'), formatoPeloNome('c')]).toEqual(['PDF', 'XLSX', 'PDF']);
+  });
+});
+
+describe('os documentos do escritório separados pelo que são (28/12/2026: "mais bem separado")', () => {
+  it('a guia, o extrato do Simples e a nota de honorários saem de "Do escritório"', () => {
+    const p = (nome: string, valor?: number) => pastaDoDocumento({ nome, valor });
+    expect([p('DAS 11-2026.pdf', 10919.18), p('DAE ICMS ANTEC. 11-2025 LANC. 12.pdf'), p('FITO ALIMENTOS LTDA.pdf', 8164.05)]).toEqual(['guias', 'guias', 'guias']);
+    expect([p('PGDASD-EXTRATO-07202635183067078.pdf'), p('PGDAS-D 10-2026 - FITO ALIMENTOS LTDA.pdf')]).toEqual(['declaracoes', 'declaracoes']);
+    expect(p('NFS-e 207 - honorários de dezembro de 2026.pdf')).toBe('notas');
+    expect([p('Checklist mensal de documentos.pdf'), p('FITO ALIMENTOS LTDA - E.pdf'), p('Das contas a pagar.pdf')]).toEqual(['escritorio', 'escritorio', 'escritorio']);
+    expect(pastaDoDocumento({ nome: 'DAS 11-2026.pdf', pasta: 'enviados' })).toBe('enviados');
+  });
+  it('o nome para ler', () => {
+    expect(['DAS 11-2026.pdf', 'DAS 10-2026 - FITO ALIMENTOS LTDA.pdf', 'PGDASD-EXTRATO-07202635183067078.pdf', 'PGDASD-DECLARACAO-26124295202512001.pdf',
+      'PGDAS-D 10-2026 - FITO ALIMENTOS LTDA.pdf', 'FITO ALIMENTOS LTDA - E.pdf', 'Relatorio Antecipação - 05.2026.pdf', 'recibo 02-09-2026.pdf'].map(nomeParaLer)).toEqual(
+      ['DAS 11/2026', 'DAS 10/2026', 'Extrato do Simples Nacional', 'Declaração do Simples Nacional 12/2025',
+        'Extrato do Simples Nacional 10/2026', 'FITO ALIMENTOS LTDA - E', 'Relatorio Antecipação - 05/2026', 'recibo 02-09-2026']);
+  });
+  it('os blocos de um mês na ordem das pastas', () => {
+    expect(porPastaDaBiblioteca(itens.filter(i => i.mes === '2026-10')).map(b => [b.pasta, b.itens.length])).toEqual([['guias', 1], ['dp', 1], ['notas', 1]]);
   });
 });
 

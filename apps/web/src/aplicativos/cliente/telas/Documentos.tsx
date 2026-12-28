@@ -8,6 +8,8 @@
 // sem o que já está na linha (o vencimento, o "recebido pelo escritório em", o mês), e o selo da pasta só no "Tudo";
 // numa pasta escolhida a coluna do selo some (documentos.css). Na revisão de consistência (16/11/2026, "muita
 // informação"): a linha tem uma ação, o Baixar; o Ver (o mesmo do clique no nome) foi para o "⋯", como nas Guias e no Registro.
+// 28/12/2026 ("mais bem separado", "visualmente mais agradável"): cada mês num cartão, com os documentos em blocos por tipo (o nome
+// do tipo ao lado da lista); o valor numa coluna; a caixinha de marcar aparece ao passar o mouse.
 import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
@@ -36,14 +38,14 @@ export function Documentos(props: DaCasca) {
       {/* as pastas em cartões */}
       <nav className="cli-pastas-cartoes" aria-label="Pastas">
         {vm.pastas.map(p => (
-          <button key={p.id || 'tudo'} type="button" className={'cli-pasta-cartao t-' + p.tom + (p.ativa ? ' ativa' : '') + (!p.n && !p.ativa && p.id ? ' vazia' : '')} aria-current={p.ativa ? 'true' : undefined} onClick={() => vm.escolherPasta(p.id)}>
+          <button key={p.id || 'tudo'} type="button" className={'cli-pasta-cartao t-' + p.tom + (p.ativa ? ' ativa' : '') + (!p.n && !p.ativa && p.id ? ' vazia' : '')} aria-pressed={p.ativa} title={p.id ? undefined : 'Mostrar todas as pastas'} onClick={() => vm.escolherPasta(p.id)}>
             <span className="cli-pasta-cartao-ico" aria-hidden="true"><Icone nome={p.icone} width={17} height={17} /></span>
             <span className="cli-pasta-cartao-txt"><b>{p.n}</b><span>{p.rotulo}</span></span>
           </button>
         ))}
       </nav>
 
-      <section className={'card cli-biblioteca-lista' + (vm.comPasta ? '' : ' cli-doc-sem-pasta')}>
+      <section className={'cli-biblioteca-lista cli-doc-lista' + (vm.marcadosN ? ' marcando' : '')}>
         <div className="cli-biblioteca-filtros">
           <label className="cli-marcar-todos" title="Marcar todos os que abrem">
             <input type="checkbox" checked={vm.todosMarcados} onChange={vm.marcarTodos} aria-label="Marcar todos" />
@@ -58,18 +60,27 @@ export function Documentos(props: DaCasca) {
         </div>
 
         {vm.grupos.length ? vm.grupos.map(g => (
-          <div key={g.mes} className="cli-biblioteca-mes">
+          <div key={g.mes} className="card cli-biblioteca-mes cli-doc-mes">
             <div className="cli-biblioteca-mes-topo">
               <p className="cli-biblioteca-mes-titulo">{g.titulo}</p>
               {g.abrem > 1 && <button type="button" className="cli-baixar-tudo" disabled={!!vm.juntando} onClick={g.baixarMes} title={vm.separados ? 'Baixar os documentos do mês, um por um' : 'Baixar os documentos do mês num .zip'}><Icone nome="download" width={15} height={15} />Baixar o mês<span className="cli-baixar-n">{g.abrem}</span></button>}
             </div>
+            {g.blocos.map(b => (
+            <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? '' : ' so-lista')}>
+              {vm.comPasta && (
+                <div className={'cli-doc-tipo t-' + b.tom}>
+                  <Icone nome={b.icone} width={16} height={16} />
+                  <h3>{b.rotulo}</h3>
+                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}><Icone nome="download" width={14} height={14} />{b.abrem}</button>}
+                </div>
+              )}
             <ul>
-              {g.itens.map(i => (
+              {b.itens.map(i => (
                 <li key={i.chave} className={'cli-biblioteca-item' + (i.marcado ? ' marcado' : '') + (i.novo ? ' novo' : '')}>
                   {i.abre
                     ? <input type="checkbox" className="cli-biblioteca-marca" checked={i.marcado} onChange={() => vm.marcar(i.chave)} aria-label={'Marcar ' + i.nome} />
                     : <span className="cli-biblioteca-marca" aria-hidden="true" />}
-                  <IconeDoArquivo formato={i.formato} tamanho={34} />
+                  <IconeDoArquivo formato={i.formato} tamanho={30} />
                   {i.abre ? (
                     <button type="button" className="cli-biblioteca-txt cli-biblioteca-abrir" disabled={vm.vista.abrindo === i.chave} onClick={() => vm.ver(i)} title={'Ver ' + i.nome}>
                       <b>{i.nome}{i.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</b>
@@ -81,7 +92,7 @@ export function Documentos(props: DaCasca) {
                       {i.linha && <span className="hint">{i.linha}</span>}
                     </span>
                   )}
-                  {vm.comPasta && <span className="cli-biblioteca-pasta cli-so-largo"><span className={'cli-selo-pasta t-' + i.tomDaPasta}>{i.rotuloDaPasta}</span></span>}
+                  <span className="cli-doc-valor">{i.valorNaTela}</span>
                   <span className="cli-biblioteca-data cli-so-largo">{i.quando}</span>
                   <span className="cli-biblioteca-acoes">
                     {i.abre ? (
@@ -95,12 +106,14 @@ export function Documentos(props: DaCasca) {
                 </li>
               ))}
             </ul>
+            </div>
+            ))}
           </div>
-        )) : vm.total ? (
+        )) : <div className="card">{vm.total ? (
           <Vazio icone="search" titulo="Nada com esse filtro" acao={{ rotulo: 'Limpar os filtros', onClick: vm.limpar }} />
         ) : (
           <Vazio icone="pastaAberta" titulo="Nenhum documento ainda" texto="As guias, a folha e o que você enviar ao escritório aparecem aqui." />
-        )}
+        )}</div>}
       </section>
 
       {/* a barra dos marcados: baixar todos num .zip */}

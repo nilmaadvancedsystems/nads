@@ -10,7 +10,7 @@ import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
-import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
+import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
 import { repoAreaCliente } from '../dados/repo';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -18,9 +18,13 @@ import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 
 const PASTA = new Map(PASTAS_DA_BIBLIOTECA.map(p => [p.id, p]));
 
+/** a linha de baixo na Central: sem o valor (tem a coluna dele) e sem o que o bloco já diz (a área da nota e da declaração, o "Enviado por e-mail") */
+const linhaDeBaixo = (i: ItemDaBiblioteca) => (i.origem.tipo === 'escritorio' && (i.pasta === 'notas' || i.pasta === 'declaracoes') ? '' : detalheCurto(i).split(' · ').filter(s => !s.startsWith('R$') && s !== 'Enviado por e-mail').join(' · '));
+
 export function useDocumentos({ token, area }: DaCasca) {
   const { toast } = useRetorno();
-  const [pasta, setPasta] = useState<PastaDaBiblioteca | ''>('');
+  // nenhuma = tudo; dá para juntar mais de uma (28/12/2026)
+  const [pastas, setPastas] = useState<readonly PastaDaBiblioteca[]>([]);
   // a busca geral abre esta tela com a busca já preenchida (13/11/2026)
   const { state } = useLocation();
   const [busca, setBusca] = useState(() => ((state ?? {}) as PedidoDaTela).busca ?? '');
@@ -34,7 +38,7 @@ export function useDocumentos({ token, area }: DaCasca) {
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
   });
   const n = contagemDasPastas(itens);
-  const filtrados = filtrarBiblioteca(itens, { pasta, mes, busca });
+  const filtrados = filtrarBiblioteca(itens, { pastas, mes, busca });
 
   /** o arquivo do item, pelo repositório da origem (a guia, o documento do DP, a DANFE, o do escritório) */
   function pegar(i: ItemDaBiblioteca): Promise<{ nome: string; arquivo: Blob } | { erro: string } | null> {
@@ -57,34 +61,40 @@ export function useDocumentos({ token, area }: DaCasca) {
   }
 
   // a ordem da lista na tela: as setas da janela de visualização andam por ela (só os que abrem)
-  const grupos = porMesDaBiblioteca(filtrados);
-  const naOrdem = grupos.flatMap(g => g.itens).filter(i => i.abre);
+  const grupos = porMesDaBiblioteca(filtrados).map(g => ({ ...g, blocos: porPastaDaBiblioteca(g.itens) }));
+  const naOrdem = grupos.flatMap(g => g.blocos.flatMap(b => b.itens)).filter(i => i.abre);
   const porChave = new Map(naOrdem.map(i => [i.chave, i]));
   const setas = vista.setas(naOrdem.map(i => i.chave), chave => pegar(porChave.get(chave)!));
   const marcadosNaTela = naOrdem.filter(i => marcados.has(i.chave));
   const zip = useBaixarVarios();
-  const baixarVarios = async (lista: readonly ItemDaBiblioteca[], mes?: string) => {
-    if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes))) setMarcados(new Set());
+  const baixarVarios = async (lista: readonly ItemDaBiblioteca[], mes?: string, oQue?: string) => {
+    if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue))) setMarcados(new Set());
   };
 
   const meses = [...new Set(itens.map(i => i.mes))];
   return {
     total: itens.length,
-    // a pasta "Do escritório" só quando o escritório tem documentos para o cliente (o banco ainda não tem)
+    // só as pastas com algum documento (28/12/2026)
     pastas: [{ id: '' as const, rotulo: 'Tudo', icone: 'pastaAberta' as const, tom: 'neutro' as const, n: n.tudo },
-      ...PASTAS_DA_BIBLIOTECA.filter(p => p.id !== 'escritorio' || n.escritorio > 0).map(p => ({ id: p.id, rotulo: p.curto ?? p.rotulo, icone: p.icone, tom: p.tom, n: n[p.id] }))]
-      .map(p => ({ ...p, ativa: p.id === pasta })),
-    escolherPasta: (p: PastaDaBiblioteca | '') => setPasta(p),
+      ...PASTAS_DA_BIBLIOTECA.filter(p => n[p.id] > 0 || pastas.includes(p.id)).map(p => ({ id: p.id, rotulo: p.curto ?? p.rotulo, icone: p.icone, tom: p.tom, n: n[p.id] }))]
+      .map(p => ({ ...p, ativa: p.id === '' ? !pastas.length : pastas.includes(p.id) })),
+    escolherPasta: (p: PastaDaBiblioteca | '') => setPastas(a => (p === '' ? [] : a.includes(p) ? a.filter(x => x !== p) : [...a, p])),
     busca, mudarBusca: setBusca, mes, mudarMes: setMes,
-    /** o selo da pasta em cada linha só no "Tudo" (16/11/2026) */
-    comPasta: pasta === '',
+    /** no "Tudo", cada mês em blocos por pasta, com o nome dela ao lado (28/12/2026); com uma pasta só, apenas a lista */
+    comPasta: pastas.length !== 1,
     meses: meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
     grupos: grupos.map(g => ({
-      mes: g.mes, titulo: formatos.rot(g.mes).toUpperCase(),
+      mes: g.mes, titulo: formatos.capital(formatos.rot(g.mes).toLowerCase()),
       // o mês inteiro num .zip (os que abrem)
       abrem: g.itens.filter(i => i.abre).length,
       baixarMes: () => { void baixarVarios(g.itens, g.mes); },
-      itens: g.itens.map(i => ({ ...i, linha: detalheCurto(i), rotuloDaPasta: PASTA.get(i.pasta)?.rotulo ?? '', tomDaPasta: PASTA.get(i.pasta)?.tom ?? 'neutro', quando: i.data.slice(8, 10) + '/' + i.data.slice(5, 7), marcado: marcados.has(i.chave) })),
+      blocos: g.blocos.map(b => ({
+        pasta: b.pasta, rotulo: PASTA.get(b.pasta)?.rotulo ?? '', tom: PASTA.get(b.pasta)?.tom ?? 'neutro', icone: PASTA.get(b.pasta)?.icone ?? ('arquivo' as const),
+        // a categoria do mês num .zip (28/12/2026: "opcao de baixar a categoria")
+        abrem: b.itens.filter(i => i.abre).length,
+        baixarBloco: () => { void baixarVarios(b.itens, g.mes, PASTA.get(b.pasta)?.rotulo); },
+        itens: b.itens.map(i => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data.slice(8, 10) + '/' + i.data.slice(5, 7), marcado: marcados.has(i.chave) })),
+      })),
     })),
     // marcar vários e baixar num .zip
     marcar: (chave: string) => setMarcados(m => { const n2 = new Set(m); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; }),
@@ -98,7 +108,7 @@ export function useDocumentos({ token, area }: DaCasca) {
     separados: zip.separados,
     // as setas da janela de visualização
     ...setas,
-    limpar: () => { setPasta(''); setMes(''); setBusca(''); },
+    limpar: () => { setPastas([]); setMes(''); setBusca(''); },
     vista, baixando,
     ver: (i: ItemDaBiblioteca) => vista.ver(i.chave, () => pegar(i)),
     baixar: (i: ItemDaBiblioteca) => { void baixar(i); },

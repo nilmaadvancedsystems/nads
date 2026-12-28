@@ -1,0 +1,26 @@
+/* a conversinha com o escritório (28/12/2026: "podia abrir um chatzin"), no canto da tela */
+.cli-app .cli-cv{position:fixed;right:24px;bottom:24px;z-index:60;display:flex;flex-direction:column;width:360px;max-width:calc(100vw - 24px);height:460px;max-height:calc(100vh - 110px);border:1px solid var(--cli-linha);border-radius:18px;background:var(--cli-cartao);box-shadow:var(--shadow-lg);overflow:hidden;animation:cli-cv-entra .2s cubic-bezier(.2,.8,.2,1);}
+@keyframes cli-cv-entra{from{opacity:0;transform:translateY(12px);}}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-cv{animation:none;}}
+.cli-app .cli-cv-topo{display:flex;align-items:center;gap:11px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--cli-fio);}
+.cli-app .cli-cv-quem{display:flex;flex:1;flex-direction:column;min-width:0;line-height:1.35;}
+.cli-app .cli-cv-quem b{font-size:14px;font-weight:600;}
+.cli-app .cli-cv-quem span{font-size:12.5px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cli-app .cli-cv-lista{display:flex;flex:1;flex-direction:column;gap:10px;min-height:0;padding:16px;overflow-y:auto;}
+.cli-app .cli-cv-vazio{margin:auto;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-cv-msg{align-self:flex-start;max-width:84%;padding:9px 13px 7px;border-radius:16px 16px 16px 5px;background:var(--surface-3);}
+.cli-app .cli-cv-msg.minha{align-self:flex-end;border-radius:16px 16px 5px 16px;background:color-mix(in srgb,var(--accent) 22%,var(--cli-cartao));}
+.cli-app .cli-cv-msg p{margin:0;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}
+.cli-app .cli-cv-hora{display:block;margin-top:3px;font-size:11px;color:var(--ink-muted);}
+.cli-app .cli-cv-msg.minha .cli-cv-hora{text-align:right;}
+.cli-app .cli-cv-anexo{appearance:none;display:flex;align-items:center;gap:6px;max-width:100%;margin:4px 0 2px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer;}
+.cli-app .cli-cv-aviso{margin:2px 0 0;font-size:12px;text-align:center;color:var(--ink-muted);}
+.cli-app .cli-cv-aviso button{appearance:none;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.cli-app .cli-cv-erro{margin:0;padding:0 16px 8px;font-size:12.5px;color:var(--danger);}
+.cli-app .cli-cv-escrever{display:flex;align-items:flex-end;gap:8px;margin:0 12px 12px;padding:5px 5px 5px 14px;border:1px solid var(--cli-linha);border-radius:22px;background:var(--input-bg);}
+.cli-app .cli-cv-escrever:focus-within{border-color:var(--border);}
+.cli-app .cli-cv-escrever textarea{flex:1;min-width:0;min-height:34px;max-height:110px;field-sizing:content;padding:7px 0;border:0;outline:none;box-shadow:none;background:none;color:var(--ink);font:inherit;font-size:14px;line-height:20px;resize:none;}
+.cli-app .cli-cv-enviar{appearance:none;display:flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:var(--accent);color:#fff;cursor:pointer;}
+.cli-app .cli-cv-enviar:disabled{background:var(--surface-3);color:var(--ink-muted);cursor:default;}
+@media (max-width:767px){.cli-app .cli-cv{right:12px;bottom:calc(88px + env(safe-area-inset-bottom));}.cli-app .cli-cv-escrever textarea{font-size:16px;}}
+.cli-app .cli-cv .cli-cv-escrever textarea:is(:focus,:focus-visible){border:0 !important;outline:none !important;box-shadow:none !important;}

@@ -1,14 +1,12 @@
 // As telas do Administrativo da Área do Cliente (12/11/2026): os Dados cadastrais e o Fale com o escritório (antes,
 // janelas; "quero uma tela melhor disso aqui") e o Faturamento ("quero o faturamento do cliente aqui via fiscal"). Só
 // desenham: os dados vêm de useAdministrativo.ts.
-import { Icone, LogoBanco, LogoExcel, LogoGmail, MenuSuspenso, SeletorMes, useRetorno } from '@nads/ui';
-import { WhatsAppContorno } from '../partes/WhatsAppContorno';
+import { Icone, LogoBanco, LogoExcel, MenuSuspenso, SeletorMes, useRetorno } from '@nads/ui';
 import { useRef, type ReactNode } from 'react';
-import { MarcaDoEscritorio } from '../partes/MarcaDoEscritorio';
 import { Avatar } from '../partes/Avatar';
 import { Vazio } from '../partes/Vazio';
 import type { DaCasca } from './useAreaCliente';
-import { useContato, useEmpresa, useFaturamento, type ColunaDoGrafico, type VistaDoRelatorio } from './useAdministrativo';
+import { useEmpresa, useFaturamento, type ColunaDoGrafico, type VistaDoRelatorio } from './useAdministrativo';
 import { useVisualizar } from './useVisualizar';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
@@ -141,7 +139,7 @@ export function Empresa(props: DaCasca) {
       <dt>{rotulo}</dt>
       <dd>
         <span className="cli-fl-valor">{valor}</span>
-        {copiavel && <button type="button" className="cli-fi-copiar" title={'Copiar ' + rotulo.toLowerCase()} aria-label={'Copiar ' + rotulo.toLowerCase()} onClick={() => vm.copiar(valor, rotulo)}><Icone nome="copiar" width={14} height={14} /></button>}
+        {copiavel && <button type="button" className="cli-fi-copiar" title={'Copiar ' + (rotulo === 'CNPJ' ? rotulo : rotulo.toLowerCase())} aria-label={'Copiar ' + (rotulo === 'CNPJ' ? rotulo : rotulo.toLowerCase())} onClick={() => vm.copiar(valor, rotulo)}><Icone nome="copiar" width={14} height={14} /></button>}
         {extra}
       </dd>
     </div>
@@ -188,51 +186,6 @@ export function Empresa(props: DaCasca) {
         </dl>
         <p className="cli-fi-pe">Algum dado mudou? <button type="button" className="cli-link-mini" onClick={() => props.irPara('chamados')}>Avise o escritório</button></p>
       </section>
-    </>
-  );
-}
-
-export function Contato(props: DaCasca & { contato: Parameters<typeof useContato>[1]; onWhatsapp?: () => void }) {
-  const vm = useContato(props, props.contato);
-  return (
-    <>
-      <div className="cli-titulo">
-        <div><MarcaDaTela /><h1 className="page-title">Fale com o escritório</h1><AjudaDaTela /></div>
-      </div>
-      {/* o WhatsApp em destaque: é por onde o escritório conversa (12/11/2026: sem chat no site) */}
-      {vm.whatsapp && (
-        <section className="card cli-contato-destaque">
-          <MarcaDoEscritorio tamanho={48} />
-          <div className="cli-contato-txt">
-            <span className="cli-sobre">WhatsApp do escritório</span>
-            <b className="cli-contato-numero">{vm.whatsapp}</b>
-            {vm.horario && <span className="hint">{vm.horario}</span>}
-          </div>
-          <span className="cli-acoes">
-            {vm.emailGeral && <a className="btn" href={'mailto:' + vm.emailGeral} title={vm.emailGeral}><span className="cli-st-logo" aria-hidden="true"><LogoGmail /></span>E-mail</a>}
-            {props.onWhatsapp && <button type="button" className="btn cli-sc-whats" onClick={props.onWhatsapp}><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>Abrir conversa</button>}
-          </span>
-        </section>
-      )}
-      {/* os setores em cartões pequenos (13/11/2026: "muita informação para o cliente"): o nome, o que cuida e dois
-          botões; o número e o e-mail ficam no passar do mouse */}
-      {vm.setores.length > 0 && (
-        <>
-          <h2 className="cli-st-titulo">Fale direto com o setor</h2>
-          <ul className="cli-st-grade">
-            {vm.setores.map(x => (
-              <li key={x.setor} className="card cli-st-cartao">
-                <b>{x.setor}</b>
-                {x.cuida && <span className="hint">{x.cuida}</span>}
-                <span className="cli-st-botoes">
-                  {x.whatsapp && <a className="btn btn-sm" href={x.whatsapp.link} target="_blank" rel="noreferrer" title={'WhatsApp ' + x.whatsapp.numero}><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>WhatsApp</a>}
-                  {x.email && <a className="btn btn-sm" href={x.email.mailto} title={x.email.email}><span className="cli-st-logo" aria-hidden="true"><LogoGmail /></span>E-mail</a>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </>
   );
 }

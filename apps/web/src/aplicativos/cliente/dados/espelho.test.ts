@@ -322,7 +322,7 @@ describe('os documentos do escritório', () => {
     expect(e.documentos[0]).not.toHaveProperty('imposto');
     // o valor aparece na linha da Central (28/12/2026: "cade o valor do das")
     expect(e.documentos[0].valor).toBe(75);
-    expect(detalheCurto(bibliotecaDoCliente({ guias: [], documentosDp: [], danfes: [], envios: [], documentos: e.documentos })[0])).toMatch(/^Fiscal · R\$\s75,00$/);
+    expect(detalheCurto(bibliotecaDoCliente({ guias: [], documentosDp: [], danfes: [], envios: [], documentos: e.documentos })[0])).toMatch(/^R\$\s75,00$/);
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, tipo: 'dp' })).toBeNull();
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, area: 'outra' })).toBeNull();
