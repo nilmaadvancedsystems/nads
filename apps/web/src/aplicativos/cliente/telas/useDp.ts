@@ -146,11 +146,23 @@ export function useDp({ token, area, hoje }: DaCasca) {
   }));
   const TOM_DAS_FERIAS: Record<ac.SituacaoDasFerias, string> = { vencida: 'ruim', 'vence-logo': 'atencao', tem: 'bom', 'a-adquirir': 'neutro' };
   const ROTULO_DAS_FERIAS: Record<ac.SituacaoDasFerias, string> = { vencida: 'Venceu', 'vence-logo': 'Vence logo', tem: 'Pode tirar', 'a-adquirir': 'Em dia' };
+  const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+  // o prazo (28/12/2026): quantos meses faltam para o limite (ou para as próximas férias) e quanto do ano dele já passou
+  const prazoDasFerias = (x: ac.FeriasDoFuncionario) => {
+    const alvo = x.limite ?? x.aPartirDe ?? mesDeHoje;
+    const n = (Number(alvo.slice(0, 4)) - Number(mesDeHoje.slice(0, 4))) * 12 + Number(alvo.slice(5, 7)) - Number(mesDeHoje.slice(5, 7));
+    const meses = (k: number) => k + (k === 1 ? ' mês' : ' meses');
+    return {
+      falta: x.situacao === 'a-adquirir' ? 'Em dia' : x.situacao === 'vencida' ? (n < 0 ? 'Venceu há ' + meses(-n) : n ? 'Vencida' : 'Venceu este mês') : n > 0 ? (n === 1 ? 'Falta ' : 'Faltam ') + meses(n) : 'Vence este mês',
+      passou: x.situacao === 'vencida' ? 100 : Math.min(97, Math.max(4, Math.round(((12 - n) / 12) * 100))),
+    };
+  };
   const ferias = ativos.map(f => ({ f, x: feriasDe.get(f.id)! }))
-    .sort((a, b) => ac.ORDEM_DAS_FERIAS[a.x.situacao] - ac.ORDEM_DAS_FERIAS[b.x.situacao] || a.f.nome.localeCompare(b.f.nome))
-    .map(({ f, x }) => ({ id: f.id, nome: nomeDaPessoa(f.nome), tom: TOM_DAS_FERIAS[x.situacao], rotulo: ROTULO_DAS_FERIAS[x.situacao], texto: x.texto, podeProgramar: x.situacao !== 'a-adquirir', pelaFolha: x.pelaFolha,
-      // (16/11/2026: "muita informação") a linha da lista só com a data; o período aquisitivo fica com o escritório
-      frase: fraseCurtaDasFerias(x.texto) }));
+    .sort((a, b) => ac.ORDEM_DAS_FERIAS[a.x.situacao] - ac.ORDEM_DAS_FERIAS[b.x.situacao] || (a.x.limite ?? a.x.aPartirDe ?? '').localeCompare(b.x.limite ?? b.x.aPartirDe ?? '') || a.f.nome.localeCompare(b.f.nome))
+    .map(({ f, x }) => ({ id: f.id, nome: nomeDaPessoa(f.nome), tom: TOM_DAS_FERIAS[x.situacao], rotulo: ROTULO_DAS_FERIAS[x.situacao], texto: x.texto, podeProgramar: x.situacao !== 'a-adquirir', pelaFolha: x.pelaFolha, ...prazoDasFerias(x),
+      // (16/11/2026: "muita informação") a linha da lista só com a data; os dias e o período aquisitivo vão na ficha
+      frase: /^Férias em dia/.test(x.texto) && x.aPartirDe ? 'Próximas a partir de ' + mesBr(x.aPartirDe) : fraseCurtaDasFerias(x.texto),
+      resto: x.texto.split(' · ').filter(p => /(a tirar|^período)/.test(p)).join(' · ') }));
   const feriasUrgentes = ferias.filter(x => x.tom === 'ruim' || x.tom === 'atencao').length;
   const doSistema = doRh.filter(c => c.naFolha && !c.socio).length, socios = doRh.filter(c => c.naFolha && c.socio).length;
   const feriasParaTirar = ferias.filter(x => x.podeProgramar).length;
@@ -172,12 +184,12 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // o calendário do DP do mês escolhido
   const doCalendario = funcionarios.map(f => ({ nome: nomeDaPessoa(f.nome).split(' ')[0], desde: f.admissao?.slice(0, 7) || f.desde, ativo: f.ativo, ferias: feriasDe.get(f.id) }));
   const mesMais = (m: string, n: number) => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
-  const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
   // abre no mês de hoje; no fim do mês, sem mais nada por vir, já abre no próximo (28/12/2026)
   const datasDeHoje = ac.calendarioDoDp(mesDeHoje, doCalendario);
   const mesDoCalendario = mesQueAbriu || (datasDeHoje.length && datasDeHoje.every(d => d.dia && d.dia < hoje.getDate()) ? mesMais(mesDeHoje, 1) : mesDeHoje);
   const calendario = mesDoCalendario === mesDeHoje ? datasDeHoje : ac.calendarioDoDp(mesDoCalendario, doCalendario);
-  const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
 
   return {
     aba: abaDoRegistro, escolherAba: setAbaDoRegistro,
@@ -189,8 +201,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
     ],
     // as férias (13/11/2026: os avisos de férias)
     ferias,
-    // os fatos do alto da equipe (28/12/2026)
-    numeros: { ativos: funcionarios.filter(f => f.ativo).length + doSistema, vencendo: feriasUrgentes, podem: feriasParaTirar - feriasUrgentes, socios },
+    // os números do alto da equipe (28/12/2026)
+    numeros: { ativos: funcionarios.filter(f => f.ativo).length + doSistema, vencendo: feriasUrgentes, socios },
     // quem vem primeiro para programar (a lista já vem pela urgência): o link "com férias para tirar" abre o pedido dela
     // (23/11/2026: "quando eu clicar aqui quero que abra a requisiçao de ferias")
     primeiraParaTirar: ferias.find(x => x.podeProgramar)?.nome,
@@ -225,8 +237,10 @@ export function useDp({ token, area, hoje }: DaCasca) {
       datas: calendario.map((d, k) => {
         const data = d.dia ? new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)) - 1, d.dia) : null;
         // a data sem dia (o aniversário de empresa) passa com o mês
-        const passou = !data ? mesDoCalendario < mesDeHoje : data < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-        return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()] : 'no mês', titulo: d.titulo, detalhe: d.detalhe, passou };
+        const passou = !data ? mesDoCalendario < mesDeHoje : data < inicioDeHoje;
+        const faltam = data ? Math.round((data.getTime() - inicioDeHoje.getTime()) / 86400000) : 0;
+        return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()].slice(0, 3) : 'no mês', diaDaSemana: data ? DIAS_DA_SEMANA[data.getDay()] : '',
+          quando: !data ? '' : faltam === 0 ? 'hoje' : faltam === 1 ? 'amanhã' : 'em ' + faltam + ' dias', titulo: d.titulo, detalhe: d.detalhe, passou };
       }),
     },
     competencia: mesBr(area.pessoal?.competencia ?? ''),
@@ -250,11 +264,11 @@ export function useDp({ token, area, hoje }: DaCasca) {
       selo: c.naFolha ? null : c.situacao === 'Recusado' ? { rotulo: 'Recusada', tom: 'ruim' } : c.situacao === 'Indo para a folha' ? { rotulo: 'Liberada', tom: 'neutro' } : { rotulo: 'Em admissão', tom: 'atencao' },
       pe: {
         entrada: c.entrada ? dataBr(c.entrada) : '—',
-        rotulo: c.naFolha ? 'Na empresa há' : 'CPF',
+        rotulo: c.naFolha ? 'Registrado há' : 'CPF',
         valor: c.naFolha ? (c.entrada ? tempoDeEmpresa(c.entrada, hoje).replace(/^há /, '') : '—') : c.cpf || '—',
       },
     })),
-    // devolve a Promise: a janela da ficha guarda o próprio "Abrindo…" (o corpo do modal não acompanha o vm)
+    // devolve a Promise: a ficha guarda o próprio "Abrindo…"
     abrirRecibo,
     funcionarios: visiveis.map(f => ({
       recibos: recibosDe(f.nome),
@@ -276,7 +290,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       cargoOuFuncao: f.cargo || 'Funcionário',
       // o que veio só do cadastro do DP não traz salário: no lugar, a admissão
       pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { rotulo: 'Admissão', salario: f.admissao ? dataBr(f.admissao) : '—' } : { rotulo: 'Salário', salario: f.salarioBase ?? f.remuneracao }),
-        rotuloDoTempo: f.ativo ? 'Na empresa há' : 'Saiu em',
+        rotuloDoTempo: f.ativo ? 'Registrado há' : 'Saiu em',
         tempo: !f.ativo ? mesBr(f.ultimo) : f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '—' },
       selo: f.ativo && f.afastadoDe ? { rotulo: 'Afastado', tom: 'neutro' }
         : f.ativo ? (() => { const x = feriasDe.get(f.id); return x && (x.situacao === 'vencida' || x.situacao === 'vence-logo') ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao] } : null; })() : null,
@@ -287,9 +301,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
     saidas: funcionarios.filter(f => !f.ativo).length,
     mostrarSaidas, verAtivos: () => setMostrarSaidas(false), verSaidas: () => setMostrarSaidas(true),
     vista, verDoc: (id: string) => vista.ver(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
-    // os da ficha, que devolvem a Promise (a janela guarda o próprio andamento)
-    verDocDaFicha: (id: string) => vista.verEsperando(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
-    baixarDaFicha: baixar,
     // o mesmo padrão da Central (13/11/2026): as setas andam pelos documentos do mês; a folha do mês num .zip
     setas: vista.setas(docsDoMes.map(d => d.id), id => repoAreaCliente.baixarDocumentoDp(token, id)),
     docsDoMesN: docsDoMes.length, juntando: zip.juntando, separados: zip.separados,

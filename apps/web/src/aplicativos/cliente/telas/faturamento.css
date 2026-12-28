@@ -1,13 +1,17 @@
-/* Faturamento e impostos (prefixo cli-fat-), 28/12/2026: nos quadros do Início (partes/quadro.css), com os números e o gráfico no
-   mesmo quadro. O gráfico de colunas parte das regras .cli-grafico do cliente.css. */
+/* Faturamento e impostos (prefixo cli-fat-), 28/12/2026, pela visão geral da Stripe: um controle só no alto, o número do período com o
+   da comparação ao lado, o gráfico e uma coluna estreita de números com o fio entre eles. As peças vêm de partes/quadro.css. */
 
-/* ---------- o alto: o mês e a planilha discretos, na mesma altura ---------- */
+/* ---------- o alto: o período e a planilha na linha do título; embaixo, as abas ---------- */
+.cli-app .cli-titulo-fat{align-items:center;}
 .cli-app .cli-titulo-fat .cli-acoes{gap:8px;}
-.cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){min-width:0;height:36px;min-height:0;padding:0 14px;border:0;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);box-shadow:none;font-size:13.5px;font-weight:500;white-space:nowrap;}
+.cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){min-width:0;height:38px;min-height:0;padding:0 16px;border:0;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);box-shadow:none;font-size:14.5px;font-weight:500;white-space:nowrap;}
 .cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel):hover:not(:disabled){background:color-mix(in srgb,var(--ink) 14%,transparent);}
+.cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel):focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .cli-app .cli-titulo-fat .seletor-mes-atual span{font-weight:500;}
-.cli-app .cli-botao-excel.cli-q-pilula svg{width:16px;height:16px;}
-.cli-app .cli-fat-partes .cli-fat-aba{font-weight:500;}
+.cli-app .cli-fat-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;}
+.cli-app .cli-fat-partes .cli-fat-aba{height:34px;padding:0 16px;font-size:14.5px;font-weight:500;}
+.cli-app .cli-fat-partes .cli-fat-aba:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+.cli-app .cli-fat-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 
 /* a escolha em pílulas pequenas: só a escolhida tem fundo */
 .cli-app .cli-fat-escolha{display:flex;flex-wrap:wrap;gap:4px;min-width:0;}
@@ -17,77 +21,148 @@
 .cli-app .cli-fat-quebra .cli-q-topo{flex-wrap:wrap;gap:6px 12px;}
 .cli-app .cli-fat-quebra .cli-q-acoes{flex-wrap:wrap;min-width:0;}
 
-/* ---------- os números no alto do quadro ---------- */
-.cli-app .cli-fat-numeros{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:20px;}
+/* ---------- a grade: o quadro da comparação inteiro; embaixo, o ano e o limite ---------- */
+.cli-app .cli-fat{container-type:inline-size;min-width:0;}
+.cli-app .cli-fat-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
+.cli-app .cli-fat-corpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0;}
+.cli-app .cli-fat-principal{display:flex;flex-direction:column;min-width:0;}
+@container (min-width:860px){
+  .cli-app .cli-fat-grade{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);}
+  .cli-app .cli-fat-grade > .inteiro{grid-column:1 / -1;}
+  .cli-app .cli-fat-corpo:not(.sozinho){grid-template-columns:minmax(0,1fr) 236px;gap:32px;}
+}
+
+/* o número e o da comparação; o nome embaixo de cada um é a legenda do gráfico */
+.cli-app .cli-fat-numeros{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 36px;}
+.cli-app .cli-fat-numeros .cli-q-valor.grande{font-size:44px;line-height:1.1;}
+.cli-app .cli-fat-numeros .antes .cli-q-valor{margin-bottom:3px;font-size:26px;color:var(--ink-muted);}
+.cli-app .cli-fat-rotulo{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:15px;line-height:20px;color:var(--ink-muted);}
+.cli-app .cli-fat-traco{display:inline-block;flex:none;width:16px;height:3px;border-radius:2px;background:var(--accent);}
+.cli-app .cli-fat-traco.antes{background:color-mix(in srgb,var(--ink) 45%,transparent);}
+.cli-app .cli-fat-traco.entrou{background:var(--success);}
+.cli-app .cli-fat-variacao{font-weight:400;}
+.cli-app .cli-q-topo h2 .cli-fat-variacao{margin-left:10px;font-size:15px;}
 .cli-app .cli-fat-variou{display:inline-flex;align-items:center;gap:3px;}
 .cli-app .cli-fat-variou svg{transform:rotate(-45deg);}
 .cli-app .cli-fat-variou.caiu svg{transform:rotate(45deg);}
 .cli-app :is(.cli-fat-variou.subiu,.cli-fat-tom.t-bom){color:var(--success-ink);}
 .cli-app :is(.cli-fat-variou.caiu,.cli-fat-tom.t-ruim){color:var(--danger-ink);}
 .cli-app .cli-fat-tom.t-atencao{color:var(--warn);}
-.cli-app .cli-q-fatos.cli-fat-embaixo{margin:16px 0 20px;}
-.cli-app .cli-fat-foco{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding-top:14px;border-top:1px solid var(--cli-fio);font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-fat-foco span + span{color:var(--ink);font-variant-numeric:tabular-nums;}
-.cli-app .cli-fat-rotulo{display:flex;align-items:center;font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-fat-ponto{display:inline-block;flex:none;width:7px;height:7px;margin-right:8px;border-radius:50%;vertical-align:1px;}
-.cli-app .cli-fat-ponto.entrou{background:var(--success);}
-.cli-app .cli-fat-dois{display:flex;flex-wrap:wrap;gap:14px 48px;}
-.cli-app .cli-fat-dois .cli-q-valor{margin-top:4px;}
+.cli-app .cli-q-acoes .cli-fat-tom{font-size:15px;}
 
-/* ---------- as colunas: finas, cinza suave, a em foco em carmim ---------- */
-.cli-app .cli-grafico.cli-fat-grafico{grid-template-rows:190px auto;margin-top:auto;padding-top:16px;}
-.cli-app .cli-grafico.cli-fat-grafico.meses{grid-template-columns:40px minmax(0,1fr);grid-template-rows:120px auto;}
-.cli-app .cli-fat-grafico .cli-grade.base{background:var(--cli-fio);}
+/* a coluna estreita: números empilhados, com o fio entre eles; sem largura, eles passam para baixo, lado a lado */
+.cli-app .cli-fat-lado{min-width:0;padding-top:16px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-fat-lado h3{margin:0 0 12px;font-size:16px;font-weight:500;letter-spacing:0;color:var(--ink);}
+.cli-app .cli-fat-lado dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:16px 24px;margin:0;}
+.cli-app .cli-fat-lado .cli-q-faixa + dl{margin-top:16px;}
+.cli-app .cli-fat-lado dt{display:flex;align-items:center;font-size:15px;line-height:20px;color:var(--ink-muted);}
+.cli-app .cli-fat-lado dd{margin:2px 0 0;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .cli-fat-lado dd:not(.cli-fat-tom){color:var(--ink);}
+.cli-app .cli-fat-lado dd.sub{font-size:14px;line-height:20px;white-space:normal;color:var(--ink-muted);}
+.cli-app .cli-fat-lado dd.sub > span{display:block;}
+@container (min-width:860px){
+  .cli-app .cli-fat-lado{padding:0 0 0 28px;border-top:0;border-left:1px solid var(--cli-fio);}
+  .cli-app .cli-fat-lado dl{grid-template-columns:minmax(0,1fr);gap:0;}
+  .cli-app .cli-fat-lado dl > div{padding:12px 0;border-top:1px solid var(--cli-fio);}
+  .cli-app .cli-fat-lado dl > div:first-child{padding-top:0;border-top:0;}
+  .cli-app .cli-fat-lado .cli-q-faixa + dl{margin-top:18px;}
+}
+.cli-app .cli-fat-ponto{display:inline-block;flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%;}
+
+/* ---------- o mês, somando dia a dia: a linha viva e a do mês anterior em cinza ---------- */
+.cli-app .cli-fat-dias{flex:1;display:flex;flex-direction:column;justify-content:center;margin-top:18px;}
+.cli-app .cli-fat-linha{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(168px,1fr) 28px;column-gap:12px;}
+.cli-app .cli-fat-eixo{display:grid;justify-items:end;position:relative;min-width:50px;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
+.cli-app .cli-fat-eixo span{position:absolute;right:0;line-height:1;white-space:nowrap;transform:translateY(50%);}
+.cli-app .cli-fat-plot{position:relative;}
+.cli-app .cli-fat-risco{position:absolute;left:0;right:0;height:1px;background:var(--cli-fio);}
+.cli-app .cli-fat-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+.cli-app .cli-fat-plot path{fill:none;stroke:var(--accent);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
+.cli-app .cli-fat-plot path.antes{stroke:color-mix(in srgb,var(--ink) 45%,transparent);}
+.cli-app .cli-fat-guia{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-muted);opacity:.5;}
+.cli-app .cli-fat-bola{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--cli-cartao);}
+.cli-app .cli-fat-bola.antes{background:color-mix(in srgb,var(--ink) 55%,var(--cli-cartao));}
+.cli-app .cli-fat-fileira{position:absolute;inset:0;display:grid;}
+.cli-app .cli-fat-fileira button{min-width:0;padding:0;border:0;border-radius:4px;background:none;cursor:pointer;}
+.cli-app .cli-fat-fileira button:focus-visible{outline:2px solid var(--accent);outline-offset:-1px;}
+.cli-app .cli-fat-dica{--larga:264px;position:absolute;z-index:2;top:0;left:min(calc(var(--x) + 14px),calc(100% - var(--larga)));display:grid;gap:4px;width:var(--larga);padding:10px 14px;border:1px solid var(--cli-linha);border-radius:12px;background:var(--cli-cartao);box-shadow:var(--cli-sombra-alta);font-size:14px;color:var(--ink-muted);pointer-events:none;}
+.cli-app .cli-fat-dica.antes-da-guia{left:max(0px,calc(var(--x) - var(--larga) - 14px));}
+.cli-app .cli-fat-dica small{font-size:14px;font-weight:500;color:var(--ink);}
+.cli-app .cli-fat-dica > span{display:flex;align-items:center;justify-content:space-between;gap:10px;white-space:nowrap;}
+.cli-app .cli-fat-dica > span > span{display:inline-flex;align-items:center;gap:7px;}
+.cli-app .cli-fat-dica b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink);}
+.cli-app .cli-fat-dica .cli-fat-traco{width:10px;}
+.cli-app .cli-fat-marcas{grid-column:2;position:relative;font-size:13.5px;color:var(--ink-muted);}
+.cli-app .cli-fat-marcas span{position:absolute;bottom:0;line-height:1;transform:translateX(-50%);}
+/* no toque: a pessoa escolhe o dia no gráfico e abre as notas por aqui */
+.cli-app .cli-q-pilula.cli-fat-ver-dia{display:none;grid-column:1 / -1;justify-content:center;height:44px;margin-top:16px;}
+.cli-app .com-toque .cli-q-pilula.cli-fat-ver-dia{display:inline-flex;}
+@media (pointer:coarse){.cli-app .cli-q-pilula.cli-fat-ver-dia{display:inline-flex;}}
+@container (max-width:560px){
+  .cli-app .cli-fat-marcas .so-largo{display:none;}
+  .cli-app .cli-fat-linha{column-gap:8px;}
+  .cli-app .cli-fat-dica{--larga:min(264px,100%);padding:9px 11px;}
+}
+
+/* ---------- as colunas: os 12 meses e os pares do banco ---------- */
+.cli-app .cli-grafico.cli-fat-grafico{padding-top:0;}
+.cli-app .cli-fat-grafico .cli-eixo > span,.cli-app .cli-fat-grafico .cli-meses > span{font-size:13.5px;}
 .cli-app .cli-fat-grafico .cli-coluna-mes{gap:3px;}
-.cli-app .cli-fat-grafico .cli-col-fat{width:min(18px,56%);border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--ink) 16%,transparent);}
-.cli-app .cli-fat-grafico.dias .cli-col-fat{width:min(10px,64%);border-radius:4px 4px 0 0;}
-.cli-app .cli-fat-grafico .cli-coluna-mes:hover .cli-col-fat{background:color-mix(in srgb,var(--ink) 28%,transparent);}
-.cli-app .cli-fat-grafico .cli-coluna-mes.andamento .cli-col-fat{background:color-mix(in srgb,var(--ink) 9%,transparent);}
-.cli-app .cli-fat-grafico .cli-coluna-mes.escolhida .cli-col-fat{background:var(--accent);}
 .cli-app .cli-fat-grafico .cli-meses > span.escolhida{font-weight:500;}
+.cli-app .cli-grafico.cli-fat-grafico.meses{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(96px,1fr) auto;}
+.cli-app .cli-fat-grafico.meses .cli-meses{grid-column:1;}
+.cli-app .cli-fat-grafico.meses .cli-col-fat{width:min(18px,56%);border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--ink) 16%,transparent);}
+.cli-app .cli-fat-grafico.meses .cli-coluna-mes:hover .cli-col-fat{background:color-mix(in srgb,var(--ink) 28%,transparent);}
+.cli-app .cli-fat-grafico.meses .cli-coluna-mes.andamento .cli-col-fat{background:color-mix(in srgb,var(--ink) 9%,transparent);}
+.cli-app .cli-fat-grafico.meses .cli-coluna-mes.escolhida .cli-col-fat{background:var(--accent);}
+@container (max-width:340px){.cli-app .cli-fat-grafico.meses .cli-meses > span:nth-child(even){visibility:hidden;}}
 /* os pares do banco: o faturado em cinza, o que entrou em verde; o mês aberto ganha o fundo */
-.cli-app .cli-fat-grafico.pares .cli-coluna-mes .cli-col-fat{width:min(14px,34%);background:color-mix(in srgb,var(--ink) 34%,transparent);}
+.cli-app .cli-grafico.cli-fat-grafico.pares{grid-template-columns:50px minmax(0,1fr);grid-template-rows:200px auto;margin-top:26px;}
+.cli-app .cli-fat-grafico.pares .cli-coluna-mes .cli-col-fat{width:min(18px,34%);border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--ink) 34%,transparent);}
 .cli-app .cli-fat-grafico.pares .cli-coluna-mes.escolhida{background:var(--cli-passa);}
-.cli-app .cli-fat-entrou{display:block;width:min(14px,34%);border-radius:5px 5px 0 0;background:var(--success);}
+.cli-app .cli-fat-entrou{display:block;width:min(18px,34%);border-radius:5px 5px 0 0;background:var(--success);}
 .cli-app .cli-fat-entrou.vazio{border:1px dashed var(--cli-linha);border-bottom:0;background:none;}
 
-/* ---------- o limite do regime ---------- */
-.cli-app .cli-fat-limite{margin-top:auto;}
+/* ---------- o ano e o limite do regime ---------- */
+.cli-app .cli-fat-ano{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
+.cli-app .cli-fat-ano .cli-q-sub{margin-top:2px;}
+.cli-app .cli-fat-ano .cli-q-fatos{margin-top:14px;}
+@container (min-width:600px){.cli-app .cli-fat-ano{grid-template-columns:auto minmax(0,1fr);gap:40px;}}
+.cli-app .cli-fat-limite{margin-top:auto;padding-top:20px;}
 .cli-app .cli-fat-limite [role="progressbar"]{position:relative;}
-.cli-app .cli-fat-marca{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink-muted);}
-.cli-app .cli-fat-sublimite{margin-top:7px;font-size:12px;text-align:right;white-space:nowrap;color:var(--ink-muted);}
-.cli-app .cli-fat-limite .cli-q-sub{margin-top:10px;}
+.cli-app :is(.cli-fat-marca,.cli-fat-marquinha){width:2px;border-radius:1px;background:var(--ink-muted);}
+.cli-app .cli-fat-marca{position:absolute;top:-4px;bottom:-4px;}
+.cli-app .cli-fat-marquinha{display:inline-block;height:12px;margin-right:7px;vertical-align:-1px;}
+.cli-app .cli-fat-limite .cli-q-sub{justify-content:space-between;margin-top:10px;}
 
-/* ---------- as listas: as contas, como vendeu e os clientes ---------- */
+/* ---------- a lista dos clientes ---------- */
 .cli-app .cli-fat-logo{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;}
 .cli-app .cli-fat-logo :is(svg,img){display:block;width:100%;height:100%;border-radius:0;object-fit:contain;}
-.cli-app .cli-q-marca:has(.cli-fat-logo){background:none;}
-.cli-app .cli-fat-saldo{display:block;text-align:right;}
-.cli-app .cli-fat-saldo > small:last-child{display:block;font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-q-lista.cli-fat-lista{container-type:inline-size;}
-.cli-app .cli-q-faixa + .cli-fat-lista{margin-top:12px;}
-.cli-app .cli-fat-parte{font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
-.cli-app .cli-fat-curta{flex:none;width:72px;}
-@container (max-width:380px){.cli-app .cli-fat-curta{display:none;}}
+.cli-app .cli-q-lista.cli-fat-lista{container-type:inline-size;margin-top:14px;}
+.cli-app .cli-fat-lista .cli-q-linha{min-height:54px;font-size:17px;}
+.cli-app .cli-fat-resto{color:var(--ink-muted);}
+.cli-app .cli-fat-curta{flex:none;width:120px;}
+@container (max-width:460px){.cli-app .cli-fat-curta{display:none;}}
 
 /* ---------- as tabelas leves: os lançamentos, os impostos e as notas do dia ---------- */
-.cli-app .cli-fat-tabela{width:100%;font-size:14px;}
-.cli-app .cli-fat-tabela thead th{position:static;padding:6px 10px;border:0;border-bottom:1px solid var(--cli-fio);background:none;color:var(--ink-muted);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;white-space:nowrap;}
-.cli-app .cli-fat-tabela :is(tbody,tfoot) td{padding:10px;border:0;border-top:1px solid var(--cli-fio);background:none;font-size:14px;font-weight:400;}
+.cli-app .cli-fat-tabela{width:100%;font-size:16px;}
+.cli-app .cli-fat-tabela thead th{position:static;padding:8px 10px;border:0;border-bottom:1px solid var(--cli-fio);background:none;color:var(--ink-muted);font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;white-space:nowrap;}
+.cli-app .cli-fat-tabela :is(tbody,tfoot) td{height:48px;padding:6px 10px;border:0;border-top:1px solid var(--cli-fio);background:none;font-size:16px;font-weight:400;}
 .cli-app .cli-fat-tabela tbody tr:first-child td{border-top:0;}
 .cli-app .cli-fat-tabela tbody tr:hover{background:var(--cli-passa);}
-.cli-app .cli-fat-tabela small{margin-left:8px;font-size:12.5px;color:var(--ink-muted);}
+.cli-app .cli-fat-tabela small{margin-left:8px;font-size:14px;color:var(--ink-muted);}
 
 .cli-app .cli-fat-lanc{width:calc(100% + 20px);margin:0 -10px;table-layout:fixed;}
 .cli-app .cli-fat-lanc td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-fat-lanc th.data{width:70px;}
+.cli-app .cli-fat-lanc th.data{width:80px;}
 .cli-app .cli-fat-lanc td.data{color:var(--ink-muted);}
-.cli-app .cli-fat-lanc th.conta{width:190px;}
-.cli-app .cli-fat-lanc th.num{width:140px;}
+.cli-app .cli-fat-lanc th.conta{width:210px;}
+.cli-app .cli-fat-lanc th.num{width:170px;}
 .cli-app .cli-fat-lanc td.entra{color:var(--success-ink);}
-.cli-app .cli-fat-marca-da-conta{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;vertical-align:-5px;color:var(--ink-muted);}
+.cli-app .cli-fat-marca-da-conta{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;margin-right:8px;vertical-align:-5px;color:var(--ink-muted);}
 .cli-app .cli-q-pilula.cli-fat-mais{align-self:flex-start;margin-top:12px;}
 
+.cli-app .cli-fat-alto{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 40px;margin-bottom:16px;}
 .cli-app .cli-fat-larga{margin:0 -10px;overflow-x:auto;}
 .cli-app .cli-fat-larga:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px;}
 .cli-app .cli-fat-impostos td{white-space:nowrap;}
@@ -95,22 +170,22 @@
 .cli-app .cli-fat-impostos :is(.total,tfoot td){font-weight:500;}
 .cli-app .cli-fat-impostos tfoot td{border-top-color:var(--cli-linha);font-variant-numeric:tabular-nums;}
 .cli-app .cli-fat-vazia{color:var(--ink-muted);opacity:.5;}
-.cli-app .cli-q-sub.cli-fat-nota{margin-top:14px;font-size:12.5px;}
+.cli-app .cli-q-sub.cli-fat-nota{margin-top:14px;font-size:14px;}
 
 /* os impostos no celular: um mês por linha, o detalhe abre embaixo */
-.cli-app .cli-fat-meses{display:none;font-size:14px;}
+.cli-app .cli-fat-meses{display:none;font-size:16px;}
 .cli-app .cli-fat-meses > li{border-top:1px solid var(--cli-fio);}
-.cli-app .cli-fat-meses :is(summary,.soma){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;}
+.cli-app .cli-fat-meses :is(summary,.soma){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;}
 .cli-app .cli-fat-meses summary{list-style:none;cursor:pointer;}
 .cli-app .cli-fat-meses summary::-webkit-details-marker{display:none;}
 .cli-app .cli-fat-meses summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px;}
 .cli-app .cli-fat-meses summary > span:first-child{flex:1;}
-.cli-app .cli-fat-meses summary::after{content:'';flex:none;width:6px;height:6px;margin-right:2px;border-right:1.5px solid var(--ink-muted);border-bottom:1.5px solid var(--ink-muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s;}
+.cli-app .cli-fat-meses summary::after{content:'';flex:none;width:7px;height:7px;margin-right:2px;border-right:1.5px solid var(--ink-muted);border-bottom:1.5px solid var(--ink-muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s;}
 .cli-app .cli-fat-meses details[open] summary::after{transform:rotate(225deg) translateY(-2px);}
-.cli-app .cli-fat-meses small{margin:0 8px;font-size:12.5px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-fat-meses small{margin:0 8px;font-size:14px;font-weight:400;color:var(--ink-muted);}
 .cli-app .cli-fat-meses .num{white-space:nowrap;}
 .cli-app .cli-fat-meses .soma{border-top-color:var(--cli-linha);font-weight:500;}
-.cli-app .cli-fat-meses dl{display:grid;gap:6px;padding:2px 0 12px;font-size:13px;}
+.cli-app .cli-fat-meses dl{display:grid;gap:8px;padding:2px 0 14px;font-size:15px;}
 .cli-app .cli-fat-meses dl > div{display:flex;justify-content:space-between;gap:12px;}
 .cli-app .cli-fat-meses dt{color:var(--ink-muted);}
 .cli-app .cli-fat-meses dd{font-variant-numeric:tabular-nums;}
@@ -131,25 +206,45 @@
 .cli-app .cli-fat-vaga{width:36px;}
 .cli-app .cli-q-sub.cli-fat-sem-nota{margin-top:16px;}
 
+/* no computador, a tela ocupa a janela sem rolar: a altura que sobra vai para a linha do mês, com o respiro embaixo. A página é
+   desenhada a 90%, daí a divisão; 72px é a barra do alto */
+@media (min-width:1180px){
+  .cli-app .cli-main:has(.cli-fat){padding-bottom:40px;}
+  .cli-app .cli-main:has(.cli-fat-mes){min-height:calc(100dvh / .9 - 72px);}
+  .cli-app .cli-fat-mes{flex:1;display:grid;}
+  .cli-app .cli-fat-mes .cli-fat-grade{grid-template-rows:minmax(auto,1fr) auto;}
+}
+@media (min-width:1180px) and (max-height:980px){
+  .cli-app .cli-main:has(.cli-fat){gap:14px;padding-top:12px;}
+  .cli-app .cli-titulo-fat{padding-bottom:0;}
+  .cli-app .cli-fat-grade{gap:12px;}
+  .cli-app .cli-fat-grade > .card.cli-q{padding:16px 22px;}
+  .cli-app .cli-fat-grade .cli-q-topo{min-height:28px;margin-bottom:4px;}
+  .cli-app .cli-fat-ano .cli-q-fatos{margin-top:10px;}
+  .cli-app .cli-fat-limite{padding-top:12px;}
+}
+
 @media (max-width:767px){
-  /* os dois dividem a linha; a empresa, quando há mais de uma, fica em cima */
+  /* os dois dividem a linha do período */
   .cli-app .cli-titulo.cli-titulo-fat .cli-acoes > *{flex:1 1 auto;}
-  .cli-app .cli-titulo.cli-titulo-fat .cli-acoes > .cli-fat-escolha{flex-basis:100%;}
-  .cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){height:40px;padding:0 12px;}
+  .cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){height:44px;padding:0 12px;}
   .cli-app .cli-titulo-fat .seletor-mes-atual{width:100%;}
   .cli-app .cli-titulo-fat .seletor-mes-atual > svg:first-child{display:none;}
-  .cli-app .cli-fat-partes .cli-fat-aba{height:40px;}
-  .cli-app :is(.cli-fat-escolha,.cli-fat-quebra .cli-q-topo,.cli-fat-notas) .cli-q-pilula.pequena,.cli-app .cli-q-pilula.pequena.cli-fat-mais{height:40px;}
-  .cli-app .cli-grafico.cli-fat-grafico{grid-template-rows:160px auto;}
+  .cli-app .cli-fat-barra .cli-fat-abas{flex:1 1 100%;}
+  .cli-app .cli-fat-partes .cli-fat-aba{flex:1 1 auto;justify-content:center;height:44px;padding:0 6px;}
+  .cli-app :is(.cli-fat-escolha,.cli-fat-notas) .cli-q-pilula.pequena,.cli-app .cli-q-pilula.pequena.cli-fat-mais{height:44px;}
+  .cli-app .cli-fat-grade{gap:12px;}
+  .cli-app .cli-fat-numeros{gap:10px 24px;}
+  .cli-app .cli-fat-numeros .cli-q-valor.grande{font-size:38px;}
+  .cli-app .cli-fat-numeros .antes .cli-q-valor{font-size:22px;}
   .cli-app .cli-fat-meses{display:block;}
   .cli-app .cli-fat-larga{display:none;}
-  .cli-app .cli-fat-numeros .cli-q-valor.grande{font-size:30px;}
 
   /* a conta só pela logo (o nome fica para o leitor de tela) */
   .cli-app .cli-fat-lanc :is(th,td){padding-inline:6px;}
-  .cli-app .cli-fat-lanc th.data{width:54px;}
-  .cli-app .cli-fat-lanc th.conta{width:32px;}
-  .cli-app .cli-fat-lanc th.num{width:118px;}
+  .cli-app .cli-fat-lanc th.data{width:58px;}
+  .cli-app .cli-fat-lanc th.conta{width:34px;}
+  .cli-app .cli-fat-lanc th.num{width:134px;}
   .cli-app .cli-fat-lanc .conta > span:not(.cli-fat-marca-da-conta){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   .cli-app .cli-fat-lanc .cli-fat-marca-da-conta{margin:0;}
 
@@ -157,7 +252,7 @@
   .cli-app .cli-fat-notas thead{display:none;}
   .cli-app .cli-fat-notas tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 10px;border-top:1px solid var(--cli-fio);}
   .cli-app .cli-fat-notas tbody tr:first-child{border-top:0;}
-  .cli-app .cli-fat-notas tbody td{padding:0;border:0;}
+  .cli-app .cli-fat-notas tbody td{height:auto;padding:0;border:0;}
   .cli-app .cli-fat-notas .cliente{max-width:none;grid-area:1 / 1;}
   .cli-app .cli-fat-notas .num{grid-area:1 / 2;}
   .cli-app .cli-fat-notas .numero{grid-area:2 / 1;align-self:center;color:var(--ink-muted);}

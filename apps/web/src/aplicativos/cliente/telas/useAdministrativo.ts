@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { dadosParaCopiar, dataBr, iniciaisDaEmpresa, seloDoRegime, tempoDeEmpresa } from '../dados/regras';
-import { leituraDoBanco, semAno, textoDoDia } from '../dados/faturamentoEnxuto';
+import { leituraDoBanco, semAno } from '../dados/faturamentoEnxuto';
+import { caminhoSuave } from '../dados/painelDoInicio';
 import type { DaCasca } from './useAreaCliente';
 
 /** Os Dados cadastrais: a ficha da empresa em blocos (a identificação, a tributação, o endereço e os sócios). */
@@ -62,11 +63,43 @@ const pctTexto = (n: number) => String(n).replace('.', ',') + '%';
 /** A subida ou a queda contra outro período: a seta já diz o lado, o texto vai sem sinal. */
 const variacaoDe = (v: number, sobre: string) => ({ texto: pctTexto(Math.abs(v)), subiu: v >= 0, sobre: 'sobre ' + sobre });
 
-/** As colunas de um gráfico (os meses do ano, os dias do mês): a altura em % do topo redondo do eixo. No do banco, a segunda
+/** As colunas de um gráfico (os meses do ano, os do banco): a altura em % do topo redondo do eixo. No do banco, a segunda
  *  coluna do par é o que entrou (null: o mês sem extrato). */
 export interface ColunaDoGrafico { chave: string; altura: number; banco?: number | null; foco: boolean; apagada?: boolean; aria: string; rotulo: string; rotuloCurto: string }
 const alturaNo = (topo: number) => (v: number | null) => (v ? Math.max(1, Math.round((v / topo) * 1000) / 10) : 0);
 const eixoAte = (topo: number) => [0, topo / 2, topo].map(v => ({ valor: v ? curto(v) : '0', posicao: Math.round((v / topo) * 1000) / 10 }));
+
+/** A soma dia a dia: o dia 3 leva os dias 1, 2 e 3. */
+const somandoDias = (dias: readonly number[]) => { let t = 0; return dias.map(v => (t = Math.round((t + v) * 100) / 100)); };
+
+/** O gráfico do mês: a venda somada dia a dia, com o mês anterior por trás (sem as notas dele, só a linha do mês). O mês em andamento
+ *  para no último dia lido. x e y vão de 0 a 100 (y = 0 no alto); cada dia fica no meio da faixa dele. */
+export function graficoDoMes(o: { nome: string; nomeAntes: string; dias: readonly number[]; ate: number; diasAntes: readonly number[]; dataDoDia: (i: number) => string }) {
+  const soma = somandoDias(o.dias).slice(0, o.ate), somaAntes = somandoDias(o.diasAntes);
+  const total = Math.max(o.dias.length, somaAntes.length), topo = topoDoEixo(Math.max(0, ...soma, ...somaAntes));
+  const x = (i: number) => Math.round(((i + 0.5) / total) * 10000) / 100, y = (v: number) => Math.round((1 - v / topo) * 10000) / 100;
+  const linha = (vs: readonly number[]) => caminhoSuave(vs.map((v, i) => ({ x: x(i), y: y(v) })));
+  const dias = soma.map((v, i) => {
+    // o mês anterior mais curto: no dia 31 vale o mês inteiro dele
+    const antes = somaAntes.length ? somaAntes[Math.min(i, somaAntes.length - 1)] : null;
+    const valor = o.dias[i] ? formatos.reais(o.dias[i]) : 'Sem venda';
+    return {
+      x: x(i), y: y(v), yAntes: antes == null || i >= somaAntes.length ? null : y(antes), data: formatos.capital(o.dataDoDia(i)), curta: (i + 1) + ' de ' + o.nome,
+      valor, soma: formatos.reais(v), somaAntes: antes == null ? '' : formatos.reais(antes),
+      aria: 'Dia ' + (i + 1) + ': ' + (o.dias[i] ? valor : 'sem venda') + '. ' + formatos.capital(o.nome) + ' até aqui: ' + formatos.reais(v) + (antes == null ? '' : '; ' + o.nomeAntes + ' até aqui: ' + formatos.reais(antes)) + '. Ver as notas',
+    };
+  });
+  const ultimo = dias.length - 1;
+  return {
+    nome: o.nome, nomeAntes: o.nomeAntes, total, dias, agora: linha(soma), antes: linha(somaAntes), eixo: eixoAte(topo),
+    /** onde a linha do mês termina */
+    fim: { x: dias[ultimo].x, y: dias[ultimo].y },
+    /** o dia que o teclado e o toque pegam primeiro: o de maior venda */
+    inicial: Math.max(0, o.dias.slice(0, o.ate).indexOf(Math.max(...o.dias.slice(0, o.ate)))),
+    marcas: [1, 5, 10, 15, 20, 25, total].map(d => ({ dia: d, x: x(d - 1), soNoLargo: [5, 15, 25].includes(d) })),
+  };
+}
+export type GraficoDoMes = ReturnType<typeof graficoDoMes>;
 
 /** O relatório do dia já em texto (a janela que abre no clique do dia; no estilo da lista do portal do SIEG). */
 export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas: boolean, nota?: { codigo: number; competencia: string }) {
@@ -97,7 +130,6 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const empresas = area.faturamento?.empresas ?? [];
   const [escolhida, setEscolhida] = useState(0);
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
-  const [diaEmFoco, setDiaEmFoco] = useState<number | null>(null);
   // as abas do Faturamento (13/11/2026: "muita informação aqui"; a escolhida: abas dentro da tela)
   const [secaoEscolhida, setSecao] = useState<'mes' | 'banco' | 'clientes' | 'impostos'>('mes');
   // a escolha do banco na aba Banco (13/11/2026: "quero uma subseleção por banco"); '' = todas as contas
@@ -118,23 +150,18 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
 
   // ---------- o mês ----------
   const antes = d?.anterior;
-  // a venda por dia: o dia em foco (o mouse, o toque) no texto de cima; sem foco, o melhor dia
+  const nomeDoMes = semAno(mesPorExtenso(mes)), nomeAntes = antes ? semAno(mesPorExtenso(antes.competencia)) : '';
   const porDia = n?.porDia ?? [];
-  const topoDias = topoDoEixo(Math.max(0, ...porDia));
   const melhor = porDia.length ? porDia.indexOf(Math.max(...porDia)) : -1;
   const ano = Number(mes.slice(0, 4)), numMes = Number(mes.slice(5, 7));
-  const semanaDe = (i: number) => new Date(ano, numMes - 1, i + 1).getDay();
-  const ateHoje = d?.emAndamento ? hoje.getDate() : porDia.length;
-  const foco = diaEmFoco != null && diaEmFoco < porDia.length ? diaEmFoco : melhor;
-  const ultimoDia = porDia.length;
-  const alturaDoDia = alturaNo(topoDias);
-  const dias: ColunaDoGrafico[] = porDia.map((v, i) => ({
-    chave: String(i + 1), altura: alturaDoDia(v), foco: i === foco, apagada: i >= ateHoje,
-    aria: 'Dia ' + (i + 1) + ': ' + (v ? formatos.reais(v) : 'sem venda'),
-    rotulo: [1, 5, 10, 15, 20, 25].includes(i + 1) || i + 1 === ultimoDia ? String(i + 1) : '', rotuloCurto: [1, 10, 20].includes(i + 1) || i + 1 === ultimoDia ? String(i + 1) : '',
-  }));
-  const nomeDoMes = semAno(mesPorExtenso(mes));
-  const dataDoDia = (i: number) => DIAS_DA_SEMANA[semanaDe(i)] + ', ' + (i + 1) + ' de ' + nomeDoMes;
+  const dataDoDia = (i: number) => DIAS_DA_SEMANA[new Date(ano, numMes - 1, i + 1).getDay()] + ', ' + (i + 1) + ' de ' + nomeDoMes;
+  // o mês em andamento vai até o dia em que as notas foram lidas, e a comparação é com o mesmo pedaço do mês anterior
+  const lidasEm = new Date(n?.em ?? ''), lidasNoMes = lidasEm.getFullYear() === ano && lidasEm.getMonth() === numMes - 1;
+  const ateHoje = !d?.emAndamento ? porDia.length : Math.min(porDia.length, hoje.getDate(), lidasNoMes ? lidasEm.getDate() : 31);
+  const notasAntes = antes ? todos.find(x => x.competencia === antes.competencia)?.notasDoMes : null;
+  const diasAntes = notasAntes?.porDia ?? [];
+  const pedacoAntes = d?.emAndamento && ateHoje && diasAntes.length ? somandoDias(diasAntes.slice(0, ateHoje)).at(-1) ?? null : null;
+  const variacao = !antes || m?.total == null ? null : !d?.emAndamento ? antes.variacao : pedacoAntes ? Math.round(((m.total - pedacoAntes) / pedacoAntes) * 1000) / 10 : null;
 
   const maiorCliente = n?.clientes[0]?.valor ?? 0;
   // como vendeu: a nota de venda, o cupom e o serviço, cada um com a parte dele
@@ -143,17 +170,19 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const somaDasFormas = formas.reduce((t, x) => t + x.valor, 0);
 
   const painel = !m ? null : {
-    titulo: 'Faturado em ' + nomeDoMes + (d?.emAndamento ? ', em andamento' : ''), temNotas: !!n,
+    nome: nomeDoMes, rotulo: nomeDoMes + (!d?.emAndamento ? '' : ateHoje ? ' até o dia ' + ateHoje : ', em andamento'),
     total: m.total ?? 'Sem nota',
-    variacao: antes?.variacao ? variacaoDe(antes.variacao, semAno(mesPorExtenso(antes.competencia))) : null,
+    antes: antes ? { valor: pedacoAntes ?? antes.total, rotulo: nomeAntes + (!d?.emAndamento ? '' : pedacoAntes != null ? ' até o dia ' + ateHoje : ' inteiro') } : null,
+    variacao: variacao == null ? null : variacaoDe(variacao, nomeAntes),
     // o mês que veio do PGDAS-D (25/11/2026: "um relatório fiel"): o que a empresa declarou à Receita, e quando o escritório consultou
-    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') : '',
+    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + (n ? '. A linha soma as notas emitidas' : '') : '',
     notas: m.total == null ? '—' : numero(m.notas), canceladas: m.canceladas ?? 0, media: d?.ticketMedio ?? null,
     melhorDia: porDia[melhor] > 0 ? (melhor + 1) + ' de ' + nomeDoMes : '',
-    dias: {
-      colunas: dias, eixo: eixoAte(topoDias),
-      foco: foco >= 0 ? { texto: textoDoDia(dataDoDia(foco), false), valor: porDia[foco] ? formatos.reais(porDia[foco]) : 'Sem venda' } : null,
-    },
+    grafico: porDia.slice(0, ateHoje).some(v => v > 0) ? graficoDoMes({ nome: nomeDoMes, nomeAntes, dias: porDia, ate: ateHoje, diasAntes, dataDoDia }) : null,
+    quantosClientes: n?.totalClientes ? {
+      agora: { valor: numero(n.totalClientes), rotulo: 'em ' + nomeDoMes },
+      antes: notasAntes?.totalClientes ? { valor: numero(notasAntes.totalClientes), rotulo: 'em ' + nomeAntes } : null,
+    } : null,
     formas: formas.map(x => { const parte = fracao(x.valor, somaDasFormas); return { ...x, parte, texto: pctTexto(parte) }; }),
     clientes: (n?.clientes ?? []).map((c, i) => ({ chave: i + c.nome, nome: c.nome, valor: c.valor, notas: plural(c.notas, 'nota', 'notas'), largura: fracao(c.valor, maiorCliente) })),
     outrosClientes: n?.outrosClientes ? { texto: 'Mais ' + plural(n.outrosClientes.clientes, 'cliente', 'clientes'), valor: n.outrosClientes.valor } : null,
@@ -238,11 +267,10 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
     secao, secoes: secoes.map(x => ({ ...x, ativa: x.id === secao })), escolherSecao: setSecao,
     lancamentos,
     empresas: empresas.map((x, i) => ({ id: i, nome: x.nome })), empresa: e ? empresas.indexOf(e) : 0,
-    escolher: (i: number) => { setEscolhida(i); setMesEscolhido(null); setDiaEmFoco(null); },
+    escolher: (i: number) => { setEscolhida(i); setMesEscolhido(null); },
     mes, maxMes: p.emAndamento,
     /** troca o mês do painel (o seletor, a coluna do ano ou do banco) */
-    abrirMes: (c: string) => { setMesEscolhido(c); setDiaEmFoco(null); },
-    focarDia: (i: number | null) => setDiaEmFoco(i),
+    abrirMes: (c: string) => setMesEscolhido(c),
     /** o relatório do dia (12/11/2026: "quando eu clico no dia, um relatório do dia com as notas no estilo do SIEG") */
     async relatorioDoDia(i: number): Promise<VistaDoRelatorio | null> {
       if (!e) return null;
@@ -259,16 +287,14 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
       periodo: p.ano ? (p.ano.ate.endsWith('-01') ? 'em janeiro' : 'de janeiro a ' + semAno(mesPorExtenso(p.ano.ate))) : 'nos últimos 12 meses',
       variacao: p.ano?.variacao ? variacaoDe(p.ano.variacao, String(p.ano.ano - 1)) : null,
       fatos: p.doze.mesesComDado ? [{ rotulo: 'Últimos 12 meses', valor: reaisCurto(p.doze.total) }, { rotulo: 'Média por mês', valor: reaisCurto(p.doze.media) }] : [],
-      colunas: meses, eixo: eixoAte(topo),
+      colunas: meses,
     },
     limite: lim ? {
-      titulo: 'Limite do ' + lim.nome + ' em ' + hoje.getFullYear(), usado: lim.usado, situacao: SITUACAO_DO_LIMITE[lim.situacao],
+      titulo: 'Limite do ' + lim.nome + ' em ' + hoje.getFullYear(), situacao: SITUACAO_DO_LIMITE[lim.situacao],
       fracao: Math.min(100, Math.round(lim.fracao * 1000) / 10), texto: pctTexto(Math.round(lim.fracao * 1000) / 10) + ' do limite',
-      fatos: [
-        { rotulo: 'Limite', valor: reaisCurto(lim.teto) },
-        { rotulo: 'Parte usada', valor: pctTexto(Math.round(lim.fracao * 1000) / 10), tom: SITUACAO_DO_LIMITE[lim.situacao].tom },
-        lim.usado < lim.teto ? { rotulo: 'Ainda cabem', valor: reaisCurto(lim.teto - lim.usado) } : { rotulo: 'Passou em', valor: reaisCurto(lim.usado - lim.teto) },
-      ],
+      // o que importa é quanto ainda cabe; o usado vai embaixo da faixa
+      numero: lim.usado < lim.teto ? { valor: reaisCurto(lim.teto - lim.usado), unidade: 'ainda cabem' } : { valor: reaisCurto(lim.usado - lim.teto), unidade: 'acima do limite' },
+      usado: formatos.reais(lim.usado) + ' de ' + reaisCurto(lim.teto) + ' (' + pctTexto(Math.round(lim.fracao * 1000) / 10) + ')',
       sublimite: lim.sublimite ? { posicao: Math.round((lim.sublimite / lim.teto) * 1000) / 10, rotulo: 'sublimite ' + reaisCurto(lim.sublimite) } : null,
     } : null,
     baixarPlanilha: () => {

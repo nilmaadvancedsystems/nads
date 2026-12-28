@@ -4,11 +4,12 @@
 // mascarado; quem saiu, no interruptor) com a ficha de cada um e os documentos dele; e os documentos do DP mês a mês, por
 // categoria (a folha, os recibos, o pró-labore, as férias, as rescisões, o ponto, o FGTS e o INSS), para baixar. Os
 // pedidos abrem em janela, como no protótipo, e viram uma solicitação do tipo certo.
-// 28/12/2026 (os quadros no jeito da Mercury, como o Início): as ações em pílulas, os fatos no alto, a equipe numa tabela leve que
-// abre a ficha em janela, e o custo da folha na curva dos meses. As janelas dos pedidos não mudaram.
-import { CampoData, CampoEscolha, Icone, MenuSuspenso, useRetorno } from '@nads/ui';
+// 28/12/2026 (pela referência da Attio): a equipe é uma tabela de borda a borda e a ficha entra pela direita, por cima dela; as férias
+// são a linha do tempo do prazo; a folha, um número e a curva; o calendário, o próximo compromisso. As janelas dos pedidos não mudaram.
+import { animacoesPedidas, BotaoFechar, CampoData, CampoEscolha, Icone, useJanela, useRetorno } from '@nads/ui';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Avatar } from '../partes/Avatar';
 import { CurvaDoMes } from '../partes/CurvaDoMes';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
@@ -19,7 +20,7 @@ import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
-import { Fatos, ListaDoQuadro, Pilulas, Quadro, Reais, Valor, type Fato } from '../partes/Quadro';
+import { Fatos, ListaDoQuadro, Pilulas, Quadro, Reais, Valor } from '../partes/Quadro';
 import './registro.css';
 
 const CONTRATOS = ['Prazo indeterminado', 'Experiência (45 + 45 dias)', 'Estágio', 'Aprendiz'];
@@ -106,8 +107,7 @@ function CalendarioDasFerias({ pedido, hoje, aoMarcar }: { pedido: PedidoDeFeria
  *  (13/11/2026: "melhore visualmente esses dois, principalmente a parte de programar férias"): as férias escolhem a pessoa
  *  por cartões (com o selo das férias de cada um), os dias em botões e mostram a conta (o pagamento, de quando a quando e a
  *  volta); a admissão tem a foto no alto, os campos em dois blocos e o prazo do eSocial pela data. */
-/** o que está em andamento dentro da janela da ficha: o corpo do modal é o do momento em que abriu e não acompanha o vm, por
- *  isso o estado mora aqui. O segundo clique no mesmo item não faz nada; fechar a janela não interrompe o que já começou. */
+/** o que está em andamento na ficha: o segundo clique no mesmo item não faz nada; fechar não interrompe o que já começou */
 function useAndamento() {
   const emCurso = useRef(new Set<string>());
   const [ids, setIds] = useState<string[]>([]);
@@ -119,27 +119,6 @@ function useAndamento() {
     try { await acao(); } finally { emCurso.current.delete(id); setIds([...emCurso.current]); }
   };
   return { emAndamento: (id: string) => ids.includes(id), fazer };
-}
-
-/** (27/11/2026: "faz puxar o recibo de pró-labore pelo sci report") os recibos da pessoa (pró-labore, salário, férias, 13º) */
-function RecibosDaPessoa({ recibos, onAbrir }: { recibos: { id: string; nome: string; quando: string }[]; onAbrir: (id: string) => Promise<void> }) {
-  const { emAndamento, fazer } = useAndamento();
-  if (!recibos.length) return null;
-  return (
-    <div className="cli-ficha-docs">
-      <p className="cli-ficha-sub">Recibos · {recibos.length}</p>
-      <ul className="cli-reg-docs">
-        {recibos.slice(0, 12).map(r => (
-          <li key={r.id} className="cli-recibo">
-            <span className="cli-recibo-nome"><b>{r.nome}</b><span className="hint">{r.quando}</span></span>
-            <button type="button" className="cli-q-pilula pequena cli-rg-pilula" disabled={emAndamento(r.id)} onClick={() => void fazer(r.id, () => onAbrir(r.id))}>
-              {emAndamento(r.id) ? 'Abrindo…' : 'Ver'}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 /**
@@ -382,48 +361,16 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
 type VM = ReturnType<typeof useDp>;
 type Doc = VM['funcionarios'][number]['docs'][number];
 
-/** Uma linha de documento: o ícone pelo tipo, o nome, de quem e o mês, e o Ver e o Baixar (o grande demais, pedir ao escritório). */
-function LinhaDoDocumento({ d, vm }: { d: Doc; vm: VM }) {
-  // só na ficha (janela): o andamento é da linha, não do vm
-  const { emAndamento, fazer } = useAndamento();
-  const abrindo = emAndamento('ver'), baixando = emAndamento('baixar');
-  const ver = () => void fazer('ver', () => vm.verDocDaFicha(d.id));
-  return (
-    <li className="cli-reg-doc">
-      <IconeDoArquivo formato={d.formato} tamanho={30} />
-      {/* clicar no nome abre a visualização (13/11/2026: o mesmo padrão da Central) */}
-      {d.podeBaixar ? (
-        <button type="button" className="cli-reg-doc-txt cli-biblioteca-abrir" disabled={abrindo} onClick={ver} title={'Ver ' + d.nome}>
-          <b>{d.nome}</b>
-          <span className="hint">{abrindo ? 'Abrindo…' : baixando ? 'Baixando…' : [d.dono, d.detalhe].filter(Boolean).join(' · ')}</span>
-        </button>
-      ) : (
-        <span className="cli-reg-doc-txt">
-          <b>{d.nome}</b>
-          <span className="hint">{[d.dono, d.detalhe].filter(Boolean).join(' · ')}</span>
-        </span>
-      )}
-      {d.podeBaixar ? (
-        <span className="cli-reg-doc-acoes">
-          <button type="button" className="icon-btn" title="Ver" aria-label={'Ver ' + d.nome} disabled={abrindo} onClick={ver}><Icone nome="olho" width={16} height={16} /></button>
-          <button type="button" className="icon-btn" title="Baixar" aria-label={'Baixar ' + d.nome} disabled={baixando} onClick={() => void fazer('baixar', () => vm.baixarDaFicha(d.id))}><Icone nome="download" width={16} height={16} /></button>
-        </span>
-      ) : <span className="hint">Grande demais: peça ao escritório</span>}
-    </li>
-  );
-}
-
-/** Uma linha dos documentos da folha (16/11/2026: "muita informação"): o ícone, o nome (abre a visualização) e de quem é,
- *  sem o mês e o tamanho (o mês já está no alto do cartão); a ação principal é o Baixar, o Ver vai no "⋯". A ficha
- *  continua com a LinhaDoDocumento (a janela foi aprovada). */
-function LinhaDaFolha({ d, vm }: { d: Doc & { quem: string }; vm: VM }) {
+/** Uma linha de documento, na folha e na ficha: o ícone pelo tipo, o nome (tocar abre a visualização) e o Baixar. */
+function LinhaDoDocumento({ d, sub, vm }: { d: Doc; sub: string; vm: VM }) {
+  const abrindo = vm.vista.abrindo === d.id;
   return (
     <li className="cli-reg-doc cli-rg-doc">
-      <IconeDoArquivo formato={d.formato} tamanho={30} />
+      <IconeDoArquivo formato={d.formato} tamanho={32} />
       {d.podeBaixar ? (
-        <button type="button" className="cli-reg-doc-txt cli-biblioteca-abrir" disabled={vm.vista.abrindo === d.id} onClick={() => vm.verDoc(d.id)} title={'Ver ' + d.nome}>
+        <button type="button" className="cli-reg-doc-txt cli-biblioteca-abrir" disabled={abrindo} onClick={() => vm.verDoc(d.id)} title={'Ver ' + d.nome}>
           <b>{d.nome}</b>
-          {d.quem && <span className="hint">{d.quem}</span>}
+          {(abrindo || sub) && <span className="hint">{abrindo ? 'Abrindo…' : sub}</span>}
         </button>
       ) : (
         <span className="cli-reg-doc-txt">
@@ -431,16 +378,100 @@ function LinhaDaFolha({ d, vm }: { d: Doc & { quem: string }; vm: VM }) {
           <span className="hint">Grande demais: peça ao escritório</span>
         </span>
       )}
-      {d.podeBaixar && (
-        <span className="cli-rg-doc-acoes">
-          <button type="button" className="btn btn-ghost btn-sm cli-rg-baixar" aria-label={'Baixar ' + d.nome} disabled={vm.baixando === d.id} onClick={() => vm.baixar(d.id)}><Icone nome="download" width={14} height={14} /><span className="cli-rg-baixar-txt">Baixar</span></button>
-          <MenuSuspenso rotulo="" icone="mais" semSeta direita flutuante compacto className="icon-btn cli-rg-mais" titulo={'Mais ações: ' + d.nome} dica="Mais ações"
-            itens={[{ rotulo: 'Ver', icone: 'olho', onClick: () => vm.verDoc(d.id) }]} />
-        </span>
-      )}
+      {d.podeBaixar && <button type="button" className="icon-btn cli-rg-baixar" title="Baixar" aria-label={'Baixar ' + d.nome} disabled={vm.baixando === d.id} onClick={() => vm.baixar(d.id)}><Icone nome="download" width={17} height={17} /></button>}
     </li>
   );
 }
+
+/** a situação: a bolinha na cor do aviso e o texto, sem fundo */
+const Situacao = ({ tom, children }: { tom: string; children: ReactNode }) => <span className={'cli-eq-ferias cli-rg-ponto t-' + tom}>{children}</span>;
+
+/** a linha da equipe: o rosto, o nome e as colunas. O rótulo do dado só aparece quando não é o do cabeçalho da coluna */
+function LinhaDaPessoa({ nome, sub, selo, tempo, coluna, valor, onAbrir }: { nome: string; sub: string; selo?: { rotulo: string; tom: string } | null; tempo: { rotulo: string; valor: string }; coluna: string; valor: { rotulo: string; valor: string | number }; onAbrir: () => void }) {
+  const dado = (d: { rotulo: string; valor: string | number }, daColuna: string, classe: string) => (
+    <span className={'cli-rg-dado ' + classe}><small className={d.rotulo === daColuna ? 'sr-only' : undefined}>{d.rotulo} </small>{typeof d.valor === 'number' ? <span><Reais v={d.valor} /></span> : <span>{d.valor}</span>}</span>
+  );
+  return (
+    <li>
+      <button type="button" className="cli-q-linha cli-eq-cartao cli-rg-pessoa" aria-haspopup="dialog" onClick={onAbrir}>
+        <Avatar nome={nome} tamanho={36} />
+        <span className="cli-q-nome"><b>{nome}</b><small>{sub}</small></span>
+        <span className="cli-rg-selo">{selo && <Situacao tom={selo.tom}>{selo.rotulo}</Situacao>}</span>
+        {dado(tempo, coluna, 'tempo')}
+        {dado(valor, 'Salário', 'valor')}
+      </button>
+    </li>
+  );
+}
+
+interface AcaoDaFicha { rotulo: string; classe?: string; fazer: () => void }
+
+/** A ficha (28/12/2026, pela referência da Attio): entra pela direita por cima da lista, com o nome e as ações no alto e os dados em
+ *  linhas. Fecha no ×, no Esc e fora dela, e o foco volta para a linha (useJanela). A ação roda depois que ela saiu. */
+function PainelDaPessoa({ nome, cargo, acoes, aoFechar, children }: { nome: string; cargo: string; acoes: AcaoDaFicha[]; aoFechar: () => void; children: ReactNode }) {
+  const fundo = useRef<HTMLDivElement>(null), painel = useRef<HTMLDivElement>(null), saindo = useRef(false);
+  const sair = (depois?: () => void) => {
+    if (saindo.current) return;
+    saindo.current = true;
+    const fim = () => { aoFechar(); depois?.(); };
+    if (!animacoesPedidas() || !fundo.current || !painel.current) { fim(); return; }
+    const jeito = { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' as const };
+    fundo.current.animate([{ opacity: 1 }, { opacity: 0 }], jeito);
+    void painel.current.animate([{ translate: '0 0' }, { translate: '100% 0' }], jeito).finished.catch(() => undefined).then(fim);
+  };
+  useJanela(painel, () => sair());
+  useLayoutEffect(() => {
+    if (!animacoesPedidas()) return;
+    const a = painel.current?.animate([{ translate: '100% 0' }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    return () => a?.cancel();
+  }, []);
+  return createPortal(
+    <div ref={fundo} className="modal-overlay cli-fp-fundo" data-entrada-propria="" data-saida-propria="" data-fecha-fora="" onMouseDown={e => { if (e.target === e.currentTarget) sair(); }}>
+      <div ref={painel} className="cli-app cli-fp" role="dialog" aria-modal="true" aria-labelledby="cli-fp-nome">
+        <header className="cli-fp-topo">
+          <div className="cli-fp-quem">
+            <Avatar nome={nome} tamanho={52} />
+            <div><h2 id="cli-fp-nome">{nome}</h2><p>{cargo}</p></div>
+            <BotaoFechar className="cli-fp-fechar" onClick={() => sair()} />
+          </div>
+          {acoes.length > 0 && <div className="cli-fp-acoes">{acoes.map(a => <button key={a.rotulo} type="button" className={'cli-q-pilula ' + (a.classe ?? '')} onClick={() => sair(a.fazer)}>{a.rotulo}</button>)}</div>}
+        </header>
+        <div className="cli-fp-corpo">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** um grupo da ficha; com muita coisa, recolhido */
+function Grupo({ titulo, n, children }: { titulo: string; n: number; children: ReactNode }) {
+  if (!n) return null;
+  return n > 5
+    ? <details className="cli-fp-grupo cli-rg-detalhes"><summary><Icone nome="chevronRight" width={15} height={15} />{titulo}<small>{n}</small></summary>{children}</details>
+    : <section className="cli-fp-grupo"><h3>{titulo}</h3>{children}</section>;
+}
+
+/** (27/11/2026: "faz puxar o recibo de pró-labore pelo sci report") os recibos da pessoa (pró-labore, salário, férias, 13º) */
+function RecibosDaPessoa({ recibos, onAbrir }: { recibos: { id: string; nome: string; quando: string }[]; onAbrir: (id: string) => Promise<void> }) {
+  const { emAndamento, fazer } = useAndamento();
+  return (
+    <Grupo titulo="Recibos" n={recibos.length}>
+      <ul className="cli-reg-docs">
+        {recibos.map(r => (
+          <li key={r.id} className="cli-recibo">
+            <span className="cli-recibo-nome"><b>{r.nome}</b><span className="hint">{r.quando}</span></span>
+            <button type="button" className="cli-q-pilula pequena" aria-label={'Ver ' + r.nome + ' de ' + r.quando} disabled={emAndamento(r.id)} onClick={() => void fazer(r.id, () => onAbrir(r.id))}>{emAndamento(r.id) ? 'Abrindo…' : 'Ver'}</button>
+          </li>
+        ))}
+      </ul>
+    </Grupo>
+  );
+}
+
+/** um dado da ficha: o rótulo à esquerda, o valor à direita */
+const Dado = ({ rotulo, sub, children }: { rotulo: string; sub?: string; children: ReactNode }) => <div><dt>{rotulo}</dt><dd>{children}{sub && <small>{sub}</small>}</dd></div>;
+/** "há 5 anos"; quem entrou agora, "este mês" */
+const haQuanto = (tempo: string) => (!tempo || tempo === 'este mês' ? tempo : 'há ' + tempo);
 
 function DataDoDp({ d }: { d: VM['calendario']['datas'][number] }) {
   return (
@@ -451,114 +482,11 @@ function DataDoDp({ d }: { d: VM['calendario']['datas'][number] }) {
   );
 }
 
-/** a situação: a bolinha na cor do aviso e o texto, sem fundo */
-const Situacao = ({ tom, dica, children }: { tom: string; dica?: string; children: ReactNode }) => <span className={'cli-eq-ferias cli-rg-ponto t-' + tom} title={dica || undefined}>{children}</span>;
-
-/** a linha da equipe: o rosto, o nome e as três colunas. O rótulo do dado só aparece quando não é o do cabeçalho da coluna */
-function LinhaDaPessoa({ nome, sub, situacao, tempo, valor, onAbrir }: { nome: string; sub: string; situacao: ReactNode; tempo: { rotulo: string; valor: string }; valor: { rotulo: string; valor: string | number }; onAbrir: () => void }) {
-  const dado = (d: { rotulo: string; valor: string | number }, coluna: string, classe: string) => (
-    <span className={'cli-rg-dado ' + classe}><small className={d.rotulo === coluna ? 'sr-only' : undefined}>{d.rotulo} </small>{typeof d.valor === 'number' ? <span><Reais v={d.valor} /></span> : <span>{d.valor}</span>}</span>
-  );
-  return (
-    <li>
-      <button type="button" className="cli-q-linha cli-eq-cartao cli-rg-pessoa" onClick={onAbrir}>
-        <Avatar nome={nome} tamanho={30} />
-        <span className="cli-q-nome"><b>{nome}</b><small>{sub}</small></span>
-        {situacao}
-        {dado(tempo, tempo.rotulo === 'Saiu em' ? 'Saiu em' : 'Na empresa há', 'tempo')}
-        {dado(valor, 'Salário', 'valor')}
-      </button>
-    </li>
-  );
-}
-
 export function DepartamentoPessoal(props: DaCasca) {
   const vm = useDp(props);
   const { modal } = useRetorno();
-
-  /** a ficha numa janela flutuante: a situação e a matrícula, os dados em blocos, os documentos dela (ver e baixar) e as ações */
-  const ficha = async (f: VM['funcionarios'][number]) => {
-    const ferias = f.ativo ? vm.ferias.find(x => x.id === f.id) : undefined;
-    const recebe: Fato[] = [
-      ...(f.salarioBase != null ? [{ rotulo: 'Salário', valor: <Reais v={f.salarioBase} /> }]
-        : f.remuneracao != null ? [{ rotulo: 'Remuneração' + (vm.competencia && f.ativo ? ' de ' + vm.competencia : ''), valor: <Reais v={f.remuneracao} /> }] : []),
-      ...(f.liquido != null ? [{ rotulo: 'Último líquido', valor: <Reais v={f.liquido} /> }] : []),
-    ];
-    const escolha = await modal<'ferias' | 'demissao' | 'solicitacao' | null>({
-      titulo: f.nome,
-      corpo: (
-        <div className="cli-app cli-janela cli-ficha cli-fp">
-          {/* (28/12/2026: "melhora isso") a pessoa, o que ela recebe em destaque e o resto numa lista só, com as férias; o selo só
-              quando há o que dizer (afastado, saiu); sem documento, a parte deles não aparece */}
-          <header className="cli-ficha-cabeca">
-            <Avatar nome={f.nome} tamanho={52} />
-            <div className="cli-ficha-quem">
-              <b className="cli-ficha-nome">{f.nome}</b>
-              <span className="cli-fp-cargo">{[f.cargo, f.tempo && f.tempo + ' na empresa'].filter(Boolean).join(' · ') || 'Funcionário'}</span>
-            </div>
-          </header>
-          {!f.ativo && <p className="cli-ficha-afastado"><Icone nome="clock" width={14} height={14} />{f.situacao}</p>}
-          {f.afastado && <p className="cli-ficha-afastado"><Icone nome="clock" width={14} height={14} />{f.afastado}</p>}
-          {recebe.length > 0 && <Fatos itens={recebe} className="cli-fp-valores" />}
-          <dl className="cli-fp-dados">
-            {ferias && <div><dt>Férias</dt><dd title={ferias.texto}>{ferias.frase}{!ferias.frase.startsWith(ferias.rotulo) && <Situacao tom={ferias.tom}>{ferias.rotulo}</Situacao>}</dd></div>}
-            <div><dt>{f.admissao ? 'Admissão' : 'No registro desde'}</dt><dd>{f.admissao || f.desde || '—'}</dd></div>
-            {f.matricula && <div><dt>Matrícula</dt><dd>{f.matricula}</dd></div>}
-            <div><dt>CPF</dt><dd>{f.cpf || '—'}</dd></div>
-          </dl>
-          <RecibosDaPessoa recibos={f.recibos} onAbrir={vm.abrirRecibo} />
-          {f.docs.length > 0 && (
-            <div className="cli-ficha-docs">
-              <p className="cli-ficha-sub">Documentos · {f.docs.length}</p>
-              <ul className="cli-reg-docs">{f.docs.map(d => <LinhaDoDocumento key={d.id} d={d} vm={vm} />)}</ul>
-            </div>
-          )}
-        </div>
-      ),
-      // a ordem do teclado é a da tela (da direita para a esquerda); o Demitir fica à esquerda, longe dos outros; a solicitação já vai com o nome da pessoa (atestado, mudança de dado)
-      botoes: [
-        { rotulo: 'Voltar', valor: null, variante: 'btn-outline' },
-        ...(f.ativo ? [{ rotulo: 'Programar férias', valor: 'ferias' as const, variante: 'btn-primary' as const }] : []),
-        { rotulo: 'Abrir solicitação', valor: 'solicitacao' as const, variante: 'btn-outline' as const, classe: 'cli-fp-solicitar' },
-        ...(f.ativo ? [{ rotulo: 'Demitir', valor: 'demissao' as const, variante: 'btn-outline' as const, classe: 'cli-fp-demitir' }] : []),
-      ],
-    });
-    if (escolha === 'solicitacao') props.irPara('chamados', { novoChamado: { tipo: 'outro', titulo: 'Sobre ' + f.nome } });
-    if (escolha === 'ferias') await abrirPedido('ferias', vm.novasFerias(f.nome));
-    if (escolha === 'demissao') await abrirPedido('demissao', vm.novaDemissao(f.nome));
-  };
-
-  /** (26/11/2026: "nao tem como abrir o funcionario com click") a ficha de quem veio do sistema de folha (RH NET): só o
-   *  que o escritório mostra, sem salário */
-  const fichaDoRh = async (c: VM['rhnet'][number]) => {
-    const escolha = await modal<'completar' | null>({
-      titulo: c.nome,
-      corpo: (
-        <div className="cli-app cli-janela cli-ficha cli-fp">
-          <header className="cli-ficha-cabeca">
-            <Avatar nome={c.nome} tamanho={52} />
-            <div className="cli-ficha-quem">
-              <b className="cli-ficha-nome">{c.nome}</b>
-              <span className="cli-fp-cargo">{[c.tipo, c.tempo && c.tempo + ' na empresa'].filter(Boolean).join(' · ')}</span>
-            </div>
-          </header>
-          <dl className="cli-fp-dados">
-            {c.selo && <div><dt>Situação</dt><dd><Situacao tom={c.selo.tom}>{c.situacao}</Situacao></dd></div>}
-            <div><dt>Entrada</dt><dd>{c.pe.entrada}</dd></div>
-            <div><dt>CPF</dt><dd>{c.cpf}</dd></div>
-          </dl>
-          <p className="hint cli-ficha-sem">{c.explica}</p>
-          <RecibosDaPessoa recibos={c.recibos} onAbrir={vm.abrirRecibo} />
-          {c.podeCompletar && <p className="hint cli-ficha-sem">Falta completar o cadastro. Preencha tudo e libere.</p>}
-        </div>
-      ),
-      // (26/11/2026: "coloca aqui para a pessoa mesmo liberar") a admissão não liberada: a própria empresa completa e libera
-      botoes: c.podeCompletar
-        ? [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }, { rotulo: 'Completar e liberar', valor: 'completar', variante: 'btn-primary' }]
-        : [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }],
-    });
-    if (escolha === 'completar') await abrirPedido('admissao', vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada }));
-  };
+  const [aberta, setAberta] = useState('');
+  const [detalhes, setDetalhes] = useState(false);
 
   const rascunho = useRef<PedidoDeAdmissao | null>(null);
   /** abre a janela do pedido; se faltar algo, abre de novo com o que já foi preenchido e o aviso */
@@ -582,38 +510,88 @@ export function DepartamentoPessoal(props: DaCasca) {
     }
   };
 
-  // o número das férias leva à aba Férias e já abre o pedido de quem tem mais pressa (23/11/2026)
-  const irParaFerias = (n: number, rotulo: string) => (
-    <button type="button" className="cli-rg-fato" aria-label={n + ' · ' + rotulo + ': programar'} onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{n}</button>
+  const fechar = () => setAberta('');
+  /** a ficha de quem está nas guias do FGTS */
+  const ficha = (f: VM['funcionarios'][number]) => {
+    const ferias = f.ativo ? vm.ferias.find(x => x.id === f.id) : undefined;
+    const fora = f.ativo ? f.afastado : f.situacao;
+    return (
+      <PainelDaPessoa nome={f.nome} cargo={f.cargoOuFuncao} aoFechar={fechar} acoes={[
+        ...(f.ativo ? [{ rotulo: 'Programar férias', classe: 'principal', fazer: () => void abrirPedido('ferias', vm.novasFerias(f.nome)) }] : []),
+        // a solicitação já vai com o nome da pessoa (atestado, mudança de dado)
+        { rotulo: 'Abrir solicitação', fazer: () => props.irPara('chamados', { novoChamado: { tipo: 'outro', titulo: 'Sobre ' + f.nome } }) },
+        ...(f.ativo ? [{ rotulo: 'Demitir', classe: 'cli-fp-demitir', fazer: () => void abrirPedido('demissao', vm.novaDemissao(f.nome)) }] : []),
+      ]}>
+        <dl className="cli-fp-dados">
+          {fora && <Dado rotulo="Situação"><Situacao tom="neutro">{fora}</Situacao></Dado>}
+          {f.salarioBase != null ? <Dado rotulo="Salário"><span><Reais v={f.salarioBase} /></span></Dado>
+            : f.remuneracao != null && <Dado rotulo={'Remuneração' + (vm.competencia && f.ativo ? ' de ' + vm.competencia : '')}><span><Reais v={f.remuneracao} /></span></Dado>}
+          {f.liquido != null && <Dado rotulo="Último líquido"><span><Reais v={f.liquido} /></span></Dado>}
+          {ferias && <Dado rotulo="Férias" sub={ferias.resto}><Situacao tom={ferias.tom}>{ferias.frase}</Situacao></Dado>}
+          <Dado rotulo={f.admissao ? 'Admissão' : 'No registro desde'} sub={haQuanto(f.tempo)}>{f.admissao || f.desde || '—'}</Dado>
+          {f.matricula && <Dado rotulo="Matrícula">{f.matricula}</Dado>}
+          <Dado rotulo="CPF">{f.cpf || '—'}</Dado>
+        </dl>
+        <RecibosDaPessoa recibos={f.recibos} onAbrir={vm.abrirRecibo} />
+        <Grupo titulo="Documentos" n={f.docs.length}><ul className="cli-reg-docs">{f.docs.map(d => <LinhaDoDocumento key={d.id} d={d} sub={d.detalhe} vm={vm} />)}</ul></Grupo>
+      </PainelDaPessoa>
+    );
+  };
+  /** (26/11/2026: "nao tem como abrir o funcionario com click") a ficha de quem veio do sistema de folha (RH NET), sem salário; na
+   *  admissão não liberada, a própria empresa completa e libera */
+  const fichaDoRh = (c: VM['rhnet'][number]) => (
+    <PainelDaPessoa nome={c.nome} cargo={c.tipo} aoFechar={fechar}
+      acoes={c.podeCompletar ? [{ rotulo: 'Completar e liberar', classe: 'principal', fazer: () => void abrirPedido('admissao', vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada })) }] : []}>
+      <dl className="cli-fp-dados">
+        {c.selo && <Dado rotulo="Situação"><Situacao tom={c.selo.tom}>{c.situacao}</Situacao></Dado>}
+        <Dado rotulo="Entrada" sub={haQuanto(c.tempo)}>{c.pe.entrada}</Dado>
+        <Dado rotulo="CPF">{c.cpf}</Dado>
+      </dl>
+      <p className="cli-fp-nota">{c.explica}{c.podeCompletar && ' Falta completar o cadastro: preencha tudo e libere.'}</p>
+      <RecibosDaPessoa recibos={c.recibos} onAbrir={vm.abrirRecibo} />
+    </PainelDaPessoa>
   );
-  const { ativos, vencendo, podem, socios } = vm.numeros;
-  const fatosDaEquipe: Fato[] = [
-    ...(ativos || !socios ? [{ rotulo: 'Ativos', valor: ativos }] : []),
-    ...(socios ? [{ rotulo: 'Sócios no pró-labore', valor: socios }] : []),
-    ...(ativos ? [
-      { rotulo: 'Férias vencendo', valor: vencendo ? irParaFerias(vencendo, 'Férias vencendo') : 0, ...(vencendo ? { tom: 'atencao' as const } : {}) },
-      { rotulo: 'Podem tirar férias', valor: podem && !vencendo ? irParaFerias(podem, 'Podem tirar férias') : podem },
-    ] : []),
-    ...(vm.saidas ? [{ rotulo: 'Inativos', valor: vm.saidas }] : []),
-  ];
+  const pessoaAberta = vm.funcionarios.find(f => f.id === aberta), doRhAberto = vm.rhnet.find(c => c.id === aberta);
+
+  /** ← e → andam pelas abas */
+  const andarNasAbas = (e: KeyboardEvent<HTMLElement>) => {
+    const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!passo) return;
+    e.preventDefault();
+    const ids = vm.abas.map(x => x.id), nova = ids[(ids.indexOf(vm.aba) + passo + ids.length) % ids.length];
+    vm.escolherAba(nova);
+    e.currentTarget.querySelector<HTMLElement>('[data-aba="' + nova + '"]')?.focus();
+  };
+
+  const { ativos, vencendo, socios } = vm.numeros;
+  // um número só: quem está na lista (só com o sócio do RH NET, ele)
+  const [quantos, unidade]: [number, string] = vm.mostrarSaidas ? [vm.saidas, vm.saidas === 1 ? 'inativo' : 'inativos']
+    : ativos || !socios ? [ativos, ativos === 1 ? 'ativo' : 'ativos'] : [socios, socios === 1 ? 'sócio no pró-labore' : 'sócios no pró-labore'];
+  const colunaDoTempo = vm.mostrarSaidas ? 'Saiu em' : 'Registrado há';
+  const temSelo = [...vm.funcionarios, ...vm.rhnet].some(x => x.selo);
   const custo = vm.custoDoMes, h = custo?.holerite;
-  const porFuncionario: Fato = { rotulo: 'Por funcionário', valor: custo?.porFuncionario == null ? '—' : <Reais v={custo.porFuncionario} /> };
   const datasQueVem = vm.calendario.datas.filter(d => !d.passou), datasQuePassaram = vm.calendario.datas.filter(d => d.passou);
+  // o próximo compromisso (o dia inteiro: o FGTS e o INSS vencem juntos)
+  const proximo = datasQueVem[0]?.dia ? datasQueVem[0] : null;
+  const doProximo = proximo ? datasQueVem.filter(d => d.dia === proximo.dia) : [], depois = datasQueVem.slice(doProximo.length);
   return (
     <>
-      <div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">RH</h1><AjudaDaTela /></div></div>
-      <div className="cli-rh-barra">
-        <Pilulas itens={[
-          { id: 'admissao', rotulo: 'Solicitar admissão', icone: 'plus', classe: 'btn-primary', onClick: () => void abrirPedido('admissao', rascunho.current ?? vm.novaAdmissao()) },
-          { id: 'ferias', rotulo: 'Programar férias', icone: 'calendar', onClick: () => void abrirPedido('ferias', vm.novasFerias()) },
-        ]} />
+      <div className="cli-rg-cabeca">
+        <div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">RH</h1><AjudaDaTela /></div></div>
+        <div className="cli-rh-barra">
+          <Pilulas itens={[
+            { id: 'admissao', rotulo: 'Solicitar admissão', icone: 'plus', classe: 'btn-primary', onClick: () => void abrirPedido('admissao', rascunho.current ?? vm.novaAdmissao()) },
+            // na aba Férias, cada pessoa já tem o Programar
+            ...(vm.aba === 'ferias' && vm.ferias.length ? [] : [{ id: 'ferias', rotulo: 'Programar férias', icone: 'calendar' as const, onClick: () => void abrirPedido('ferias', vm.novasFerias()) }]),
+          ]} />
+        </div>
       </div>
 
       <div className="cli-rg-barra">
-        <nav className="cli-fat-abas cli-rg-abas" role="tablist" aria-label="Partes do RH">
+        <nav className="cli-fat-abas cli-rg-abas" role="tablist" aria-label="Partes do RH" onKeyDown={andarNasAbas}>
           {vm.abas.map(x => (
-            <button key={x.id} type="button" role="tab" data-aba={x.id} aria-selected={vm.aba === x.id} className={'cli-fat-aba' + (vm.aba === x.id ? ' ativa' : '')} onClick={() => vm.escolherAba(x.id)}>
-              {x.rotulo}{x.conta > 0 && <span className="cli-aba-conta">{x.conta}</span>}
+            <button key={x.id} id={'cli-rg-aba-' + x.id} type="button" role="tab" data-aba={x.id} aria-selected={vm.aba === x.id} aria-controls="cli-rg-painel" tabIndex={vm.aba === x.id ? 0 : -1} className={'cli-fat-aba' + (vm.aba === x.id ? ' ativa' : '')} onClick={() => vm.escolherAba(x.id)}>
+              {x.rotulo}{x.conta > 0 && <span className="cli-aba-conta" title="Férias vencendo">{x.conta}</span>}
             </button>
           ))}
         </nav>
@@ -621,75 +599,76 @@ export function DepartamentoPessoal(props: DaCasca) {
         {vm.aba === 'folha' && vm.meses.length > 1 && <span className="cli-biblioteca-mes-campo cli-rg-mes"><CampoEscolha rotulo="Mês da folha" valor={vm.mes} opcoes={vm.meses} onMudar={vm.mudarMes} /></span>}
       </div>
 
-      <div className="cli-q-grade">
+      <div id="cli-rg-painel" className="cli-q-grade cli-rg-painel" role="tabpanel" aria-labelledby={'cli-rg-aba-' + vm.aba}>
+        {/* a equipe (28/12/2026, pela referência da Attio): a tabela de borda a borda; tocar na pessoa abre a ficha por cima */}
         {vm.aba === 'equipe' && <Quadro className="largo cli-reg-equipe">
           {vm.temFuncionarios || vm.temRhNet ? (
             <>
               <div className="cli-rg-alto">
-                <Fatos itens={fatosDaEquipe} />
+                <Valor v={String(quantos)} unidade={unidade} />
+                {/* o número das férias leva à aba Férias e já abre o pedido de quem tem mais pressa (23/11/2026) */}
+                {vencendo > 0 && !vm.mostrarSaidas && <button type="button" className="cli-rg-vencendo" onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{vencendo} com férias vencendo<Icone nome="chevronRight" width={14} height={14} /></button>}
                 {/* a busca e o filtro só com funcionário pelas guias (só com o sócio do RH NET, não há o que filtrar) */}
-                {vm.temFuncionarios && <label className="cli-busca cli-reg-busca">
-                  <Icone nome="search" width={16} height={16} />
-                  <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Nome, CPF ou matrícula" aria-label="Buscar funcionário" />
-                </label>}
+                {vm.temFuncionarios && <div className="cli-rg-procurar">
+                  {vm.saidas > 0 && <div className="cli-rg-filtro" role="group" aria-label="Quem mostrar">
+                    <button type="button" aria-pressed={!vm.mostrarSaidas} onClick={vm.verAtivos}>Ativos</button>
+                    <button type="button" aria-pressed={vm.mostrarSaidas} onClick={vm.verSaidas}>Inativos</button>
+                  </div>}
+                  <label className="cli-busca cli-reg-busca">
+                    <Icone nome="search" width={17} height={17} />
+                    <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Nome, CPF ou matrícula" aria-label="Buscar funcionário" />
+                  </label>
+                </div>}
               </div>
-              {vm.temFuncionarios && <div className="cli-rg-filtro" role="tablist" aria-label="Equipe">
-                <button type="button" role="tab" aria-selected={!vm.mostrarSaidas} className="cli-q-pilula pequena cli-rg-pilula" onClick={vm.verAtivos}>Ativos</button>
-                <button type="button" role="tab" aria-selected={vm.mostrarSaidas} className="cli-q-pilula pequena cli-rg-pilula" onClick={vm.verSaidas}>Inativos</button>
-              </div>}
-              {vm.funcionarios.length || vm.rhnet.length ? <>
-                <div className="cli-rg-cabecalho" aria-hidden="true"><span>Pessoa</span><span>Situação</span><span>{vm.mostrarSaidas ? 'Saiu em' : 'Na empresa há'}</span><span>Salário</span></div>
+              {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo')}>
+                <div className="cli-rg-cabecalho" aria-hidden="true"><span>Pessoa</span><span className="cli-rg-selo">Situação</span><span>{colunaDoTempo}</span><span>Salário</span></div>
                 <ListaDoQuadro>
-                  {vm.funcionarios.map(f => (
-                    <LinhaDaPessoa key={f.id} nome={f.nome} sub={f.cargoOuFuncao} onAbrir={() => void ficha(f)}
-                      situacao={f.selo ? <Situacao tom={f.selo.tom} dica={f.afastado}>{f.selo.rotulo}</Situacao> : <span className="cli-rg-calmo">{f.ativo ? 'Ativo' : 'Inativo'}</span>}
-                      tempo={{ rotulo: f.pe.rotuloDoTempo, valor: f.pe.tempo }} valor={{ rotulo: f.pe.rotulo, valor: f.pe.salario }} />
-                  ))}
+                  {vm.funcionarios.map(f => <LinhaDaPessoa key={f.id} nome={f.nome} sub={f.cargoOuFuncao} selo={f.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(f.id)}
+                    tempo={{ rotulo: f.pe.rotuloDoTempo, valor: f.pe.tempo }} valor={{ rotulo: f.pe.rotulo, valor: f.pe.salario }} />)}
                   {/* (25/11/2026) quem está no sistema de folha da SCI (RH NET): a mesma linha, sem o salário */}
-                  {vm.rhnet.map(c => (
-                    <LinhaDaPessoa key={c.id} nome={c.nome} sub={c.tipo} onAbrir={() => void fichaDoRh(c)}
-                      situacao={c.selo ? <Situacao tom={c.selo.tom}>{c.selo.rotulo}</Situacao> : <span className="cli-rg-calmo">Ativo</span>}
-                      tempo={{ rotulo: c.pe.rotulo, valor: c.pe.valor }} valor={{ rotulo: 'Entrada', valor: c.pe.entrada }} />
-                  ))}
+                  {vm.rhnet.map(c => <LinhaDaPessoa key={c.id} nome={c.nome} sub={c.tipo} selo={c.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(c.id)}
+                    tempo={{ rotulo: c.pe.rotulo, valor: c.pe.valor }} valor={{ rotulo: 'Entrada', valor: c.pe.entrada }} />)}
                 </ListaDoQuadro>
-              </> : <p className="cli-q-sub cli-rg-nota">{vm.busca ? <>Ninguém com esse nome. <button type="button" className="cli-link-mini" onClick={() => vm.mudarBusca('')}>Limpar a busca</button></>
+              </div> : <p className="cli-rg-ninguem">{vm.busca ? <>Ninguém com esse nome. <button type="button" className="cli-link-mini" onClick={() => vm.mudarBusca('')}>Limpar a busca</button></>
                 : vm.mostrarSaidas ? 'Nenhum funcionário inativo.' : 'Nenhum funcionário ativo.'}</p>}
             </>
           ) : <Vazio icone="equipe" titulo="Nenhum funcionário no registro" texto="Os funcionários aparecem aqui quando o escritório faz o registro deles." />}
         </Quadro>}
 
-        {/* as férias de cada um (13/11/2026): a vencida primeiro */}
-        {vm.aba === 'ferias' && <Quadro titulo="Férias da equipe" className="largo cli-fe">
+        {/* as férias de cada um (13/11/2026): a mais urgente primeiro, com o prazo enchendo até o limite */}
+        {vm.aba === 'ferias' && <Quadro className="largo cli-fe">
           {vm.ferias.length ? (
             <ListaDoQuadro>
               {vm.ferias.map(x => (
                 <li key={x.id} className="cli-q-linha cli-fe-linha">
-                  <Avatar nome={x.nome} tamanho={30} />
-                  <span className="cli-q-nome"><b>{x.nome}</b><small title={x.texto}>{x.frase}</small></span>
-                  <Situacao tom={x.tom}>{x.rotulo}</Situacao>
-                  <span className="cli-rg-acao">{x.podeProgramar && <button type="button" className="btn cli-q-pilula pequena cli-rg-pilula" aria-label={'Programar férias de ' + x.nome} onClick={() => void abrirPedido('ferias', vm.novasFerias(x.nome))}>Programar</button>}</span>
+                  <Avatar nome={x.nome} tamanho={38} />
+                  <span className="cli-q-nome"><b>{x.nome}</b><small>{x.frase}</small></span>
+                  <span className={'cli-rg-prazo t-' + x.tom} aria-hidden="true"><i style={{ width: x.passou + '%' }} /></span>
+                  <Situacao tom={x.tom}>{x.falta}</Situacao>
+                  <span className="cli-rg-acao">{x.podeProgramar && <button type="button" className="btn cli-q-pilula pequena" aria-label={'Programar férias de ' + x.nome} onClick={() => void abrirPedido('ferias', vm.novasFerias(x.nome))}>Programar</button>}</span>
                 </li>
               ))}
             </ListaDoQuadro>
           ) : <Vazio icone="calendar" titulo={vm.ativosN ? 'As férias ainda não estão aqui' : 'Nenhum funcionário ativo'} texto={vm.ativosN ? 'Os períodos aparecem quando o escritório salva a previsão de férias.' : 'As férias aparecem aqui pelo tempo de cada um no registro.'} />}
-          <p className="cli-q-sub cli-rg-nota">{vm.notaDasFerias}</p>
+          {vm.ferias.length > 0 && <p className="cli-rg-nota">{vm.notaDasFerias}</p>}
         </Quadro>}
 
-        {/* o custo da folha (13/11/2026): o total e três números à vista, o resto dos holerites no "Ver detalhes" */}
-        {vm.aba === 'folha' && custo && <Quadro titulo={'Custo da folha em ' + custo.mes} className={'largo cli-cf' + (vm.folhaCurva.length ? ' com-curva' : '')}>
-          <div className="cli-rg-alto">
+        {/* o custo da folha (13/11/2026): o total, a comparação e a curva; o resto, no Ver detalhes */}
+        {vm.aba === 'folha' && custo && <Quadro titulo={'Custo da folha em ' + custo.mes} className={'largo cli-cf' + (vm.folhaCurva.length ? ' com-curva' : '')}
+          acoes={<button type="button" className="cli-q-pilula pequena" aria-expanded={detalhes} aria-controls="cli-cf-detalhes" onClick={() => setDetalhes(!detalhes)}>{detalhes ? 'Esconder detalhes' : 'Ver detalhes'}</button>}>
+          <div className="cli-cf-alto">
             <div>
               <Valor v={custo.total} grande />
               {custo.variacao != null && <p className="cli-q-sub"><span><span className={'cli-variacao' + (custo.variacao > 0 ? ' desce' : custo.variacao < 0 ? ' sobe' : '')}>{(custo.variacao > 0 ? '+' : '') + String(custo.variacao).replace('.', ',')}%</span> sobre o mês anterior</span></p>}
             </div>
-            <Fatos itens={[{ rotulo: 'Salários', valor: <Reais v={custo.salarios} /> }, { rotulo: 'FGTS', valor: <Reais v={custo.fgts} /> }, h ? { rotulo: 'Líquido pago', valor: <Reais v={h.liquido} /> } : porFuncionario]} />
+            <div id="cli-cf-detalhes" hidden={!detalhes}>
+              <Fatos itens={[
+                { rotulo: 'Salários', valor: <Reais v={custo.salarios} /> }, { rotulo: 'FGTS', valor: <Reais v={custo.fgts} /> },
+                { rotulo: 'Por funcionário', valor: custo.porFuncionario == null ? '—' : <Reais v={custo.porFuncionario} /> },
+                ...(h ? [{ rotulo: 'Líquido pago', valor: <Reais v={h.liquido} /> }, { rotulo: 'INSS descontado', valor: <Reais v={h.inss} /> }, { rotulo: 'IRRF descontado', valor: <Reais v={h.irrf} /> }, { rotulo: 'Todos os descontos', valor: <Reais v={h.descontos} /> }] : []),
+              ]} />
+            </div>
           </div>
-          {h && (
-            <details className="cli-rg-detalhes">
-              <summary><Icone nome="chevronRight" width={14} height={14} />Ver detalhes</summary>
-              <Fatos itens={[porFuncionario, { rotulo: 'INSS descontado', valor: <Reais v={h.inss} /> }, { rotulo: 'IRRF descontado', valor: <Reais v={h.irrf} /> }, { rotulo: 'Todos os descontos', valor: <Reais v={h.descontos} /> }]} />
-            </details>
-          )}
           {vm.folhaCurva.length ? <CurvaDoMes pontos={vm.folhaCurva} rotulo="Custo da folha mês a mês" /> : (
             <div className="cli-cf-lista" role="group" aria-label="O custo da folha nos últimos meses">
               {vm.folhaLista.map(m => (
@@ -701,37 +680,45 @@ export function DepartamentoPessoal(props: DaCasca) {
           )}
         </Quadro>}
 
-        {/* os documentos do DP no mês, por categoria */}
+        {/* os documentos do DP no mês, por categoria, em colunas */}
         {vm.aba === 'folha' && <Quadro className="largo cli-reg-folha" titulo={'Documentos ' + (vm.meses.length ? 'de ' + (vm.meses.find(m => m.valor === vm.mes)?.rotulo.toLowerCase() ?? '') : 'do mês')}
-          acoes={vm.docsDoMesN > 1 && <button type="button" className="cli-q-pilula pequena cli-rg-pilula" disabled={!!vm.juntando} onClick={vm.baixarFolha} title={vm.separados ? 'Baixar todos os documentos do mês, um por um' : 'Baixar todos os documentos do mês num .zip'}>{vm.juntando || <>Baixar a folha<small>{vm.docsDoMesN}</small></>}</button>}>
-          {vm.grupos.length ? vm.grupos.map(g => (
-            <div key={g.categoria} className="cli-rg-grupo">
+          acoes={vm.docsDoMesN > 1 && <button type="button" className="cli-q-pilula pequena" disabled={!!vm.juntando} onClick={vm.baixarFolha} title={vm.separados ? 'Baixar todos os documentos do mês, um por um' : 'Baixar todos os documentos do mês num .zip'}>{vm.juntando || 'Baixar todos'}</button>}>
+          {vm.grupos.length ? <div className="cli-rg-grupos">{vm.grupos.map(g => (
+            <div key={g.categoria} className={'cli-rg-grupo' + (g.docs.length > 6 ? ' comprido' : '')}>
               <h3>{g.rotulo}</h3>
-              <ul className="cli-reg-docs">{g.docs.map(d => <LinhaDaFolha key={d.id} d={d} vm={vm} />)}</ul>
+              <ul className="cli-reg-docs">{g.docs.map(d => <LinhaDoDocumento key={d.id} d={d} sub={d.quem} vm={vm} />)}</ul>
             </div>
-          )) : <Vazio icone="pastaAberta" titulo="Nenhum documento ainda" texto="A folha, os recibos e as guias deste mês aparecem aqui quando o escritório salva na pasta da empresa." />}
+          ))}</div> : <Vazio icone="pastaAberta" titulo="Nenhum documento ainda" texto="A folha, os recibos e as guias deste mês aparecem aqui quando o escritório salva na pasta da empresa." />}
         </Quadro>}
 
-        {/* o calendário do DP do mês (13/11/2026): o que ainda vem primeiro; o que já passou fica recolhido */}
-        {vm.aba === 'calendario' && <Quadro titulo="Datas do DP" className="largo cli-cd" acoes={<span className="cli-rg-troca">
-          <button type="button" className="icon-btn" onClick={vm.calendario.anterior} aria-label="Mês anterior"><Icone nome="chevronLeft" width={15} height={15} /></button>
-          <span aria-live="polite">{vm.calendario.titulo}</span>
-          <button type="button" className="icon-btn" onClick={vm.calendario.proximo} aria-label="Próximo mês"><Icone nome="chevronRight" width={15} height={15} /></button>
+        {/* o calendário do DP do mês (13/11/2026): o próximo em destaque, os outros ao lado; o que já passou fica recolhido */}
+        {vm.aba === 'calendario' && <Quadro titulo={<span aria-live="polite">{vm.calendario.titulo}</span>} className="largo cli-cd" acoes={<span className="cli-rg-troca">
+          <button type="button" className="icon-btn" onClick={vm.calendario.anterior} aria-label="Mês anterior"><Icone nome="chevronLeft" width={17} height={17} /></button>
+          <button type="button" className="icon-btn" onClick={vm.calendario.proximo} aria-label="Próximo mês"><Icone nome="chevronRight" width={17} height={17} /></button>
         </span>}>
           {vm.calendario.datas.length ? (
-            <>
-              {datasQueVem.length > 0 && <ListaDoQuadro>{datasQueVem.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>}
-              {datasQuePassaram.length > 0 && (datasQueVem.length > 0 ? (
-                <details className="cli-rg-detalhes">
-                  <summary><Icone nome="chevronRight" width={14} height={14} />Já {datasQuePassaram.length === 1 ? 'passou' : 'passaram'} ({datasQuePassaram.length})</summary>
-                  <ListaDoQuadro>{datasQuePassaram.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>
-                </details>
-              ) : <ListaDoQuadro>{datasQuePassaram.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>)}
-            </>
+            <div className={'cli-rg-datas' + (proximo ? '' : ' sem-proximo')}>
+              {proximo && <div className="cli-rg-proximo">
+                <p>{formatos.capital(proximo.quando)}</p>
+                <strong>{proximo.dia}</strong>
+                <p>{proximo.diaDaSemana}</p>
+                <ul>{doProximo.map(d => <li key={d.chave}><b>{d.titulo}</b><small>{d.detalhe}</small></li>)}</ul>
+              </div>}
+              <div className="cli-rg-outras">
+                {depois.length > 0 && <ListaDoQuadro>{depois.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>}
+                {datasQuePassaram.length > 0 && (datasQueVem.length > 0 ? (
+                  <details className="cli-rg-detalhes">
+                    <summary><Icone nome="chevronRight" width={15} height={15} />Já {datasQuePassaram.length === 1 ? 'passou' : 'passaram'}<small>{datasQuePassaram.length}</small></summary>
+                    <ListaDoQuadro>{datasQuePassaram.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>
+                  </details>
+                ) : <ListaDoQuadro>{datasQuePassaram.map(d => <DataDoDp key={d.chave} d={d} />)}</ListaDoQuadro>)}
+              </div>
+            </div>
           ) : <Vazio icone="calendar" titulo="Nada neste mês" texto="Sem funcionário ativo, o DP não tem datas." />}
-          <p className="cli-q-sub cli-rg-nota">Os dias úteis sem os feriados: quando cai num feriado, o escritório avisa.</p>
+          {vm.calendario.datas.length > 0 && <p className="cli-rg-nota">As datas não contam os feriados: quando cai num deles, o escritório avisa.</p>}
         </Quadro>}
       </div>
+      {pessoaAberta ? ficha(pessoaAberta) : doRhAberto && fichaDoRh(doRhAberto)}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar}
         onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} />}
     </>

@@ -1,31 +1,33 @@
 // A parte Impostos do Faturamento e impostos da Área do Cliente (23/11/2026; o dono: "a planilha da defis so que em dados
-// para o cliente"; "impostos entram dentro do faturamento"), num quadro só desde 28/12/2026: os números do ano no alto e, embaixo,
-// o mês a mês (o faturamento, a folha e cada imposto das guias). Só desenha: useImpostos.ts.
+// para o cliente"; "impostos entram dentro do faturamento"): o total em guias ao lado do faturado e, embaixo, o mês a mês (o
+// faturamento, a folha e cada imposto das guias). O ano e a planilha ficam no alto da tela. Só desenha: useImpostos.ts.
 import { LogoExcel } from '@nads/ui';
-import { Escolha } from '../partes/Escolha';
-import { Fatos, Quadro, Reais, Valor } from '../partes/Quadro';
+import { Comparacao, Escolha } from '../partes/Escolha';
+import { Fatos, Quadro, Reais } from '../partes/Quadro';
 import { Vazio } from '../partes/Vazio';
-import type { DaCasca } from './useAreaCliente';
-import { useImpostos } from './useImpostos';
+import type { useImpostos } from './useImpostos';
 
+type Impostos = ReturnType<typeof useImpostos>;
 const vazia = <span className="cli-fat-vazia" aria-label="sem valor">·</span>;
-const emReais = (v: number | null) => (v ? <Reais v={v} /> : '—');
 
-export function ImpostosDoAno(props: DaCasca) {
-  const vm = useImpostos(props);
+/** O ano e a planilha, no lugar do mês e da planilha do faturamento. */
+export const ControlesDosImpostos = ({ vm }: { vm: Impostos }) => (
+  <>
+    <Escolha rotulo="Ano" itens={vm.anos.map(a => ({ id: a, nome: String(a) }))} valor={vm.ano} onEscolher={vm.setAno} />
+    {vm.temDado && <button type="button" className="btn cli-botao-excel" onClick={vm.baixar}><LogoExcel />Baixar planilha</button>}
+  </>
+);
+
+export function ImpostosDoAno({ vm }: { vm: Impostos }) {
   return (
-    <Quadro titulo={'Impostos em ' + vm.ano} className="cli-fat-quebra" acoes={<>
-      <Escolha rotulo="Ano" itens={vm.anos.map(a => ({ id: a, nome: String(a) }))} valor={vm.ano} onEscolher={vm.setAno} />
-      {vm.temDado && <button type="button" className="cli-q-pilula pequena cli-botao-excel" onClick={vm.baixar}><LogoExcel />Baixar impostos do ano</button>}
-    </>}>
+    <Quadro titulo={'Impostos em ' + vm.ano} className="inteiro">
       {!vm.temDado ? <Vazio icone="recibo" titulo={'Nada de ' + vm.ano + ' ainda'} texto="Quando o escritório enviar as guias, a folha e as notas do ano, o quadro aparece aqui." /> : (
         <>
-          <div className="cli-fat-numeros">
-            <div><Valor v={vm.numeros.impostos || '—'} grande /><p className="cli-q-sub">em guias emitidas</p></div>
+          <div className="cli-fat-alto">
+            <Comparacao agora={{ valor: vm.numeros.impostos || '—', rotulo: 'em guias emitidas' }} antes={vm.numeros.faturamento ? { valor: vm.numeros.faturamento, rotulo: 'faturado' } : null} />
             <Fatos itens={[
               { rotulo: 'Parte do faturado' + (vm.parteDe && ' (' + vm.parteDe + ')'), valor: vm.totais.porcento },
-              { rotulo: 'Faturamento', valor: emReais(vm.numeros.faturamento) },
-              { rotulo: 'Folha' + (vm.folhaDe && ' (' + vm.folhaDe + ')'), valor: emReais(vm.numeros.folha) },
+              { rotulo: 'Folha' + (vm.folhaDe && ' (' + vm.folhaDe + ')'), valor: vm.numeros.folha ? <Reais v={vm.numeros.folha} /> : '—' },
             ]} />
           </div>
 
@@ -79,7 +81,7 @@ export function ImpostosDoAno(props: DaCasca) {
               </tfoot>
             </table>
           </div>
-          <p className="cli-q-sub cli-fat-nota">O valor das guias que o escritório emitiu (pela competência), não o que foi pago. O faturamento é o das notas emitidas e a folha, a base do FGTS.{vm.variasEmpresas ? ' As empresas deste acesso somadas.' : ''}</p>
+          <p className="cli-q-sub cli-fat-nota">As guias que o escritório emitiu, não o que foi pago. A folha é a base do FGTS.{vm.variasEmpresas ? ' As empresas deste acesso somadas.' : ''}</p>
         </>
       )}
     </Quadro>
