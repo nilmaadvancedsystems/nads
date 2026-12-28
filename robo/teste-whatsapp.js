@@ -1399,7 +1399,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       await Z.receber(texto(DE_FORA, 'alguém?'));
       await pronto();
-      igual('sem assunto que o robô conheça: ela pede uma vez para contar de novo (23/12/2026), e a conversa segue com a equipe toda', [textos(sock), c().esperaDe], [[SAUDACAO, 'Entendi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Desculpa, me perdi um pouquinho', 'Pode me contar com outras palavras o que você precisa?'], ['u1', 'u2', 'u5', 'u6']]);
+      igual('sem assunto que o robô conheça: ela pede uma vez para contar de novo (23/12/2026), e a conversa segue com a equipe toda', [textos(sock).map(f => (W.FRASES_DO_QUE_ELE_CONTOU.includes(f) ? W.FRASES_DO_QUE_ELE_CONTOU[0] : f.replace('Desculpa, não entendi direitinho', 'Desculpa, me perdi um pouquinho'))), c().esperaDe], [[SAUDACAO, W.FRASES_DO_QUE_ELE_CONTOU[0], W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Desculpa, me perdi um pouquinho', 'Pode me contar com outras palavras o que você precisa?'], ['u1', 'u2', 'u5', 'u6']]);
     }
     {
       const { db, sock } = monta();
@@ -1478,7 +1478,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       // sem empresa, a Sona responde mesmo assim, e qualquer assunto chega só a ele
       const dono = require('../packages/core/src/robos/robosDePc.json').find(x => x.maquina === 'pc-vitor').uid;
       const N = W.NUMERO_QUE_REINICIA, v = d => d._docs.get('solicitacoesEmail/' + W.idDaConversa(N));
-      for (const [assunto, resposta] of [['é sobre uma nota fiscal', ['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência\n• Selecionei errado 😢']], ['não sei explicar direito', ['Entendi', W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]]]) {
+      for (const [assunto, resposta] of [['é sobre uma nota fiscal', ['Claro! 😊', 'a pergunta da pessoa\n\n• Ana\n• Bia\n• Sem preferência\n• Selecionei errado 😢']], ['não sei explicar direito', [W.FRASES_DO_QUE_ELE_CONTOU[0], W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO]]]) {
         const outro = monta();
         outro.db._docs.set('usuarios/' + dono, { nome: 'Vitor', departamento: 'contabil', nivel: 'diretor', ativo: true, roles: ['staff', 'admin'] });
         Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: N, nome: 'Vitor Dias', empresas: [] }] });
@@ -1487,7 +1487,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
         igual('o celular de teste registrado: a Sona pergunta o assunto, e a conversa já é do dono', [outro.sock.mandadas.map(m => m.text), v(outro.db).esperaDe], [[SAUDACAO], [dono]]);
         await Z.receber(texto(N, assunto));
         await pronto();
-        igual('e "' + assunto + '" também chega só ao dono', [textos(outro.sock).slice(1).map(f => W.PERGUNTAS_DA_PESSOA.reduce((x, q) => x.replace(q, 'a pergunta da pessoa'), f)), v(outro.db).esperaDe], [resposta, [dono]]);
+        igual('e "' + assunto + '" também chega só ao dono', [textos(outro.sock).slice(1).map(f => W.PERGUNTAS_DA_PESSOA.reduce((x, q) => x.replace(q, 'a pergunta da pessoa'), W.FRASES_DO_QUE_ELE_CONTOU.includes(f) ? W.FRASES_DO_QUE_ELE_CONTOU[0] : f)), v(outro.db).esperaDe], [resposta, [dono]]);
       }
       {
         // 22/12/2026: o Gustavo escreveu ao celular de teste, e o "Oi" seguinte ficou sem resposta. Só o dono cala a Sona ali
