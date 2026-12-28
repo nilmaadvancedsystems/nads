@@ -66,3 +66,47 @@ describe('o "Importar apenas novas" que repete igualzinho um Pix de outro extrat
     expect(tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos: [a, b] }, bancoDe, agora).tirados).toBe(0);
   });
 });
+
+describe('o lançamento do domingo que o mês seguinte traz no dia útil (28/12/2026, na 40: a Caixa)', () => {
+  const doMes = (id: string, saldoAnterior: number, ls: Lancamento[]) => ({ ...arq(id, 'caixa', ls), saldoAnterior });
+  const deposito = l('2026-03-01', 1300, 'DEPOSITO');
+  const fev = doMes('fev', 1000, [l('2026-02-10', -200), deposito, l('2026-03-02', -50)]);
+  const mar = doMes('mar', 800, [l('2026-03-02', 1300, '010917 DEPOSITO'), l('2026-03-02', -50), l('2026-03-20', -10)]);
+  const tirar = (...arquivos: ArquivoImportado[]) => tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos }, bancoDe, agora);
+  const de = (r: ReturnType<typeof tirar>, id: string) => r.empresa.arquivos.find(a => a.id === id)!.lancamentos;
+  it('sai do mês de antes, e rodar de novo não tira mais nada', () => {
+    for (const r of [tirar(fev, mar), tirar(mar, fev)]) {
+      expect(de(r, 'fev')).toEqual([l('2026-02-10', -200)]);
+      expect(de(r, 'mar')).toEqual(mar.lancamentos);
+      expect(tirarSobreposicaoDosExtratos(r.empresa, bancoDe, agora).tirados).toBe(0);
+    }
+  });
+  it('sem a prova do saldo, fica', () => {
+    expect(de(tirar(fev, { ...mar, saldoAnterior: 801 }), 'fev')).toContain(deposito);
+    expect(de(tirar(fev, { ...mar, saldoAnterior: undefined }), 'fev')).toContain(deposito);
+  });
+  it('com outro valor, longe demais, ou o domingo também mostrado no outro, fica', () => {
+    expect(de(tirar(fev, doMes('mar', 800, [l('2026-03-02', 1301)])), 'fev')).toContain(deposito);
+    expect(de(tirar(fev, doMes('mar', 800, [l('2026-03-09', 1300)])), 'fev')).toContain(deposito);
+    expect(de(tirar(fev, doMes('mar', 800, [l('2026-03-01', 7), l('2026-03-02', 1300)])), 'fev')).toContain(deposito);
+  });
+  it('dois iguais, no domingo e na segunda: cada linha do outro vale por uma só', () => {
+    const f = doMes('fev', 1000, [l('2026-02-10', -200), l('2026-03-01', 1300), l('2026-03-02', 1300)]);
+    const quantos = (r: ReturnType<typeof tirar>) => r.empresa.arquivos.flatMap(a => a.lancamentos).filter(x => x.valor === 1300).length;
+    expect(quantos(tirar(f, doMes('mar', 800, [l('2026-03-02', 1300), l('2026-03-05', 1)])))).toBe(2);
+    expect(quantos(tirar(f, doMes('mar', 800, [l('2026-03-02', 1300), l('2026-03-02', 1300)])))).toBe(2);
+  });
+  it('dia útil não anda: os dois Pix iguais, de segunda e de terça, são dois (a 237)', () => {
+    const maio = doMes('mai', 0, [l('2026-05-28', 100), l('2026-06-01', -750, '010628 DEB PIX'), l('2026-06-01', 3281)]);
+    expect(tirar(maio, doMes('jun', 100, [l('2026-06-02', -750, '020823 DEB PIX')])).tirados).toBe(0);
+  });
+  it('o outro não tem tudo o que este traz do mês dele, ou o Nr. Doc é de outro dia: fica', () => {
+    const f = doMes('fev', 1000, [l('2026-02-10', -200), deposito, l('2026-03-01', 77)]);
+    expect(tirar(f, doMes('mar', 800, [l('2026-03-02', 1300)])).tirados).toBe(0);
+    expect(de(tirar(fev, doMes('mar', 800, [l('2026-03-02', 1300, '021530 DEPOSITO'), l('2026-03-02', -50), l('2026-03-02', 4)])), 'fev')).toContain(deposito);
+  });
+  it('vira o ano', () => {
+    const dez = doMes('dez', 0, [l('2026-12-10', 5), l('2027-01-01', 9)]);
+    expect(de(tirar(dez, doMes('jan', 5, [l('2027-01-04', 9)])), 'dez')).toHaveLength(1);
+  });
+});

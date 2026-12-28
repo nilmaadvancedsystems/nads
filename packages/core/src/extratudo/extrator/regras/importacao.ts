@@ -3,6 +3,7 @@
 import { normalizarTexto } from '../../../formatos';
 import type { ArquivoImportado, ArquivoLido, EmpresaExtrator, Lado, LancamentoDoArquivo, Lancamento, ModoImportacao, RegistroAuditoria } from '../tipos';
 import { falaDaCompetencia } from '../../creditor/regras/drive';
+import { ehDiaUtil } from '../../../tarefas/regras/diasUteis';
 import { semNumeroDaCopia } from './drive';
 import { dataBR } from './texto';
 
@@ -194,6 +195,50 @@ export function importar(e: EmpresaExtrator, lado: Lado, lidos: ArquivoLido[], m
   return { empresa: { ...e, arquivos, auditoria: [reg, ...e.auditoria] }, gravados, jaExistiam, substituidos, arquivos: novosArquivos };
 }
 
+/** o dia útil para onde o banco passa o lançamento deste dia; null = ele já é útil */
+function diaUtilDepois(iso: string): string | null {
+  if (ehDiaUtil(iso, 'federal')) return null;
+  const [a, m, d] = iso.split('-').map(Number);
+  let dia = iso;
+  for (let n = 1; !ehDiaUtil(dia, 'federal'); n++) dia = new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
+  return dia;
+}
+/** o dia no Nr. Doc da Caixa ("010917 DEPOSITO": o dia 01, às 09:17), quando o histórico traz */
+const diaDoDocumento = (h: string): string | null => h.match(/^([0-3]\d)(?:[01]\d|2[0-3])[0-5]\d\b/)?.[1] ?? null;
+
+/**
+ * Os lançamentos do começo do mês seguinte que o extrato do mês seguinte traz com a data do próximo dia útil (28/12/2026, na 40: o
+ * depósito na lotérica do domingo 01/03 vem em 01/03 no PDF de fevereiro da Caixa e em 02/03 no de março, e contava duas vezes).
+ * Só com a prova: o dia não é útil; o saldo do fim do mês deste extrato é a abertura do outro; e o outro tem tudo o que este traz do mês
+ * dele. Faltando alguma linha, o outro já perdeu o dia repetido para este, e a parecida é outro lançamento (medido em 28/12/2026, na 237:
+ * dois Pix de R$ 750,00, um no dia 1º, segunda-feira, e outro no dia 2). Cada linha do outro vale por uma só.
+ */
+function repetidosNaViradaDoMes(a: ArquivoImportado, atuais: readonly Lancamento[], arqs: readonly ArquivoImportado[]): Set<Lancamento> {
+  const saem = new Set<Lancamento>();
+  const mes = a.lancamentos.reduce((m, l) => (l.data < m ? l.data : m), '9999').slice(0, 7);
+  const fora = a.lancamentos.filter(l => l.data.slice(0, 7) > mes);
+  if (a.modo === 'novas' || a.saldoAnterior == null || !fora.length) return saem;
+  const fim = a.saldoAnterior + a.lancamentos.reduce((s, l) => s + (l.data.slice(0, 7) === mes ? l.valor : 0), 0);
+  const seguinte = proximoMes(mes);
+  const b = arqs.find(x => x !== a && x.modo !== 'novas' && x.saldoAnterior === fim && x.lancamentos.length > 0 && x.lancamentos.every(l => l.data.slice(0, 7) >= seguinte) && x.lancamentos.some(l => l.data.startsWith(seguinte)));
+  if (!b) return saem;
+  const livres = b.lancamentos.slice();
+  const usar = (serve: (x: Lancamento) => boolean) => { const i = livres.findIndex(serve); if (i >= 0) livres.splice(i, 1); return i >= 0; };
+  const soNeste = fora.filter(l => !usar(x => x.data === l.data && x.valor === l.valor));
+  for (const l of soNeste) {
+    const util = diaUtilDepois(l.data);
+    const mesmoDia = (x: Lancamento) => { const d = diaDoDocumento(x.historico); return d == null || d === l.data.slice(8); };
+    if (!util || b.lancamentos.some(x => x.data === l.data) || !usar(x => x.valor === l.valor && x.data === util && mesmoDia(x))) return new Set();
+    if (atuais.includes(l)) saem.add(l);
+  }
+  return saem;
+}
+
+const proximoMes = (mes: string): string => {
+  const [a, m] = mes.split('-').map(Number);
+  return m === 12 ? (a + 1) + '-01' : a + '-' + String(m + 1).padStart(2, '0');
+};
+
 /** Os extratos do Drive lidos por um leitor mais velho (o PDF ou a imagem; o OFX e a planilha não mudam): para reler. */
 export function extratosParaReler(e: EmpresaExtrator): ArquivoImportado[] {
   return e.arquivos.filter(a => a.lado === 'banco' && !!a.drive && (a.leitor ?? 1) < VERSAO_DO_LEITOR && /\.(pdf|jpe?g|png)$/i.test(a.drive.nome || a.nome));
@@ -289,6 +334,11 @@ export function tirarSobreposicaoDosExtratos(e: EmpresaExtrator, bancoDe: (a: Ar
       });
       if (fica.length !== atuais.length) { novos.set(a.id, fica); tirados += atuais.length - fica.length; }
     }
+  }
+  for (const arqs of doBanco.values()) for (const a of arqs) {
+    const atuais = novos.get(a.id) || a.lancamentos;
+    const saem = repetidosNaViradaDoMes(a, atuais, arqs);
+    if (saem.size) { novos.set(a.id, atuais.filter(l => !saem.has(l))); tirados += saem.size; }
   }
   if (!tirados) return { empresa: e, tirados: 0 };
   const arquivos = e.arquivos.map(a => (novos.has(a.id) ? { ...a, lancamentos: novos.get(a.id) as Lancamento[] } : a)).filter(a => a.lancamentos.length);
