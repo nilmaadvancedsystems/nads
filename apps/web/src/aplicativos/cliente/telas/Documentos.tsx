@@ -47,9 +47,6 @@ export function Documentos(props: DaCasca) {
 
       <section className={'cli-biblioteca-lista cli-doc-lista' + (vm.marcadosN ? ' marcando' : '')}>
         <div className="cli-biblioteca-filtros">
-          <label className="cli-marcar-todos" title="Marcar todos os que abrem">
-            <input type="checkbox" checked={vm.todosMarcados} onChange={vm.marcarTodos} aria-label="Marcar todos" />
-          </label>
           <label className="cli-busca">
             <Icone nome="search" width={16} height={16} />
             <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Buscar pelo nome" aria-label="Buscar documento" />
@@ -57,6 +54,9 @@ export function Documentos(props: DaCasca) {
           <span className="cli-biblioteca-mes-campo">
             <CampoEscolha rotulo="Mês de referência" valor={vm.mes} opcoes={[{ valor: '', rotulo: 'Todos os meses' }, ...vm.meses]} onMudar={vm.mudarMes} />
           </span>
+          <label className="cli-marcar-todos" title="Marcar todos os que abrem">
+            <input type="checkbox" checked={vm.todosMarcados} onChange={vm.marcarTodos} />Marcar todos
+          </label>
         </div>
 
         {vm.grupos.length ? vm.grupos.map(g => (

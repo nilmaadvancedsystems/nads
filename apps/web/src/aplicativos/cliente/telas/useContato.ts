@@ -1,7 +1,8 @@
 // ViewModel do Fale com o escritório (28/12/2026: a parede de cartões "ficou uma bosta"): escrever e mandar. O assunto começa a
 // mensagem; ela sai pelo WhatsApp do escritório ou por aqui mesmo, como uma solicitação. Ao lado, os dados do escritório.
 import { areaCliente as ac } from '@nads/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { HORARIOS, situacaoDoEscritorio } from '../dados/expediente';
 import { repoAreaCliente } from '../dados/repo';
 import type { DaCasca } from './useAreaCliente';
 
@@ -17,20 +18,23 @@ const ASSUNTOS = [
   { titulo: 'Contrato social', frase: 'Quero falar sobre o contrato social da empresa.' },
   { titulo: 'Honorários', frase: 'Quero falar sobre os honorários.' },
 ];
-/** onde fica e quando abre: o mesmo do site da contabilidade (sites/contabilidade/index.html) */
+/** onde fica: o mesmo do site da contabilidade (sites/contabilidade/index.html) */
 const ESCRITORIO = {
   rua: 'Travessa Martinho Rêgo, 30', cidade: 'Centro, Taiobeiras, MG',
   mapa: 'https://www.google.com/maps/search/?api=1&query=Nilma+Contabilidade+Travessa+Martinho+R%C3%AAgo+30+Taiobeiras+MG',
-  horarios: [{ dias: 'Segunda a quinta', horas: '7h às 11h e 13h às 18h' }, { dias: 'Sexta', horas: '7h às 11h e 13h às 17h' }],
 };
 
 export interface DadosDoContato { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string }[] }
 
-export function useContato({ token, irPara, area }: DaCasca, contato: DadosDoContato) {
+export function useContato({ token, irPara, area, copiar }: DaCasca, contato: DadosDoContato) {
   const [assunto, setAssunto] = useState('');
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // aberto ou fechado: confere de novo a cada meio minuto
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 30000); return () => clearInterval(t); }, []);
+  const situacao = situacaoDoEscritorio(agora);
   const empresa = area.resumo?.empresas?.[0]?.nome ?? '';
 
   async function enviarPorAqui() {
@@ -48,7 +52,11 @@ export function useContato({ token, irPara, area }: DaCasca, contato: DadosDoCon
   }
 
   return {
-    whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO,
+    whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO, situacao,
+    horarios: HORARIOS.map((x, i) => ({ dias: x.dias, horas: x.horas, hoje: i === situacao.linha })),
+    copiarWhatsapp: () => { void copiar(contato.whatsapp ?? '', 'WhatsApp'); },
+    copiarEmail: () => { void copiar(contato.email ?? '', 'E-mail'); },
+    copiarEndereco: () => { void copiar(ESCRITORIO.rua + ', ' + ESCRITORIO.cidade, 'Endereço'); },
     setores: contato.setores.map(s => ({
       nome: s.nome, cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
       email: s.email,

@@ -36,11 +36,27 @@ export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?:
         </section>
 
         <aside className="card cli-fo-dados" aria-label="Dados do escritório">
+          <h2 className={'cli-fo-situacao' + (vm.situacao.aberto ? ' aberto' : '')}><i aria-hidden="true" />{vm.situacao.titulo}{vm.situacao.depois && <span>{vm.situacao.depois}</span>}</h2>
+          <ul className="cli-fo-meios">
+            {vm.whatsapp && (
+              <li>
+                <button type="button" className="cli-fo-meio" onClick={() => whats?.()} title="Abrir a conversa"><span className="cli-fo-meio-ico" aria-hidden="true"><WhatsAppContorno /></span><span><b>{vm.whatsapp}</b><small>WhatsApp</small></span></button>
+                <button type="button" className="icon-btn" onClick={vm.copiarWhatsapp} title="Copiar o número" aria-label="Copiar o número do WhatsApp"><Icone nome="copiar" width={16} height={16} /></button>
+              </li>
+            )}
+            {vm.email && (
+              <li>
+                <a className="cli-fo-meio" href={'mailto:' + vm.email} title="Escrever um e-mail"><span className="cli-fo-meio-ico" aria-hidden="true"><LogoGmail /></span><span><b>{vm.email}</b><small>E-mail</small></span></a>
+                <button type="button" className="icon-btn" onClick={vm.copiarEmail} title="Copiar o e-mail" aria-label="Copiar o e-mail"><Icone nome="copiar" width={16} height={16} /></button>
+              </li>
+            )}
+            <li>
+              <a className="cli-fo-meio" href={vm.onde.mapa} target="_blank" rel="noreferrer" title="Ver no mapa"><span className="cli-fo-meio-ico" aria-hidden="true"><Icone nome="mapaPin" width={20} height={20} /></span><span><b>{vm.onde.rua}</b><small>{vm.onde.cidade}</small></span></a>
+              <button type="button" className="icon-btn" onClick={vm.copiarEndereco} title="Copiar o endereço" aria-label="Copiar o endereço"><Icone nome="copiar" width={16} height={16} /></button>
+            </li>
+          </ul>
           <dl>
-            {vm.whatsapp && <div><dt>WhatsApp</dt><dd>{vm.whatsapp}</dd></div>}
-            {vm.email && <div><dt>E-mail</dt><dd><a href={'mailto:' + vm.email}>{vm.email}</a></dd></div>}
-            {vm.onde.horarios.map(h => <div key={h.dias}><dt>{h.dias}</dt><dd>{h.horas}</dd></div>)}
-            <div><dt>Endereço</dt><dd>{vm.onde.rua}<br />{vm.onde.cidade}<br /><a href={vm.onde.mapa} target="_blank" rel="noreferrer">Ver no mapa</a></dd></div>
+            {vm.horarios.map(h => <div key={h.dias} className={h.hoje ? 'hoje' : undefined}><dt>{h.dias}</dt><dd>{h.horas}</dd></div>)}
           </dl>
         </aside>
 

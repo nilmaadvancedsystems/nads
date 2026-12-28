@@ -900,13 +900,12 @@ a.dado:focus-visible { border-radius: 32px; }
 .sem-l i { font-style: normal; font-weight: 600; color: var(--apoio); }
 .faixa { position: relative; height: 16px; border-radius: 999px; background: var(--cinza); }
 .barra { position: absolute; inset-block: 0; border-radius: 999px; background: var(--carmim); }
-.b-m { left: 0; width: 36.36%; }
-.b-t { left: 54.55%; width: 45.45%; background: var(--vinho); }
-.sexta .b-t { width: 36.36%; }
+.b-m { left: 0; width: 33.33%; }
+.b-t { left: 52.38%; width: 47.62%; background: var(--vinho); }
 .sem-h .faixa { height: 20px; background: none; }
 .sem-h em { position: absolute; left: 0; top: 0; font-style: normal; font-size: .9375rem; line-height: 20px; color: var(--apoio); }
-.sem-h em:nth-child(2) { left: 36.36%; transform: translateX(-100%); }
-.sem-h em:nth-child(3) { left: 54.55%; }
+.sem-h em:nth-child(2) { left: 33.33%; transform: translateX(-100%); }
+.sem-h em:nth-child(3) { left: 52.38%; }
 .sem-h em:nth-child(4) { left: auto; right: 0; }
 @media (min-width: 640px) { .dados { grid-template-columns: minmax(0, 1fr) auto; } .dado-hora { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 28px; padding: 26px 28px; } .dado-end { grid-column: 1 / -1; padding: 24px 40px 24px 28px; } .pino { width: 132px; } }
 @media (min-width: 1024px) {

@@ -7,23 +7,37 @@
 .cli-app .cli-fo-assunto{appearance:none;height:34px;padding:0 14px;border:1px solid var(--cli-linha);border-radius:999px;background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:500;cursor:pointer;}
 .cli-app .cli-fo-assunto:hover{border-color:var(--border);color:var(--ink);}
 .cli-app .cli-fo-assunto.ativo{border-color:var(--ink);color:var(--ink);font-weight:600;}
-.cli-app .cli-fo-escrever textarea{display:block;width:100%;height:112px;min-height:112px;max-height:360px;padding:14px 16px;border:1px solid var(--cli-linha);border-radius:12px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:15px;line-height:1.55;resize:vertical;}
+.cli-app .cli-fo-escrever textarea{flex:1 1 auto;width:100%;min-height:112px;padding:14px 16px;border:1px solid var(--cli-linha);border-radius:12px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:15px;line-height:1.55;resize:none;}
 .cli-app .cli-fo-escrever textarea::placeholder{color:var(--ink-muted);}
 .cli-app .cli-fo-erro{margin:0;font-size:13px;color:var(--danger);}
 .cli-app .cli-fo-pe{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;}
 .cli-app .cli-fo-logo{display:inline-flex;flex:none;width:17px;height:17px;}
 .cli-app .cli-fo-logo :is(svg,img){width:100%;height:100%;object-fit:contain;}
-.cli-app .cli-fo-dados dl{display:flex;flex-direction:column;gap:12px;margin:0;}
-.cli-app .cli-fo-dados dl > div{display:grid;grid-template-columns:116px minmax(0,1fr);gap:12px;font-size:13.5px;line-height:1.5;}
-.cli-app .cli-fo-dados dt{color:var(--ink-muted);}
-.cli-app .cli-fo-dados dd{margin:0;font-weight:500;overflow-wrap:anywhere;}
-.cli-app .cli-fo-dados dd a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px;}
 .cli-app .cli-fo-setores{grid-column:1 / -1;}
 .cli-app .cli-fo-setores ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none;}
 .cli-app .cli-fo-setores li{display:flex;align-items:center;gap:6px;padding:12px 12px 12px 16px;border:1px solid var(--cli-linha);border-radius:12px;}
 .cli-app .cli-fo-setores li > span{display:flex;flex:1;flex-direction:column;min-width:0;}
 .cli-app .cli-fo-setores li b{font-size:13.5px;font-weight:600;}
 .cli-app .cli-fo-setores li .hint{margin:0;font-size:12.5px;}
+/* os dados: aberto ou fechado agora, os três jeitos de falar (a linha abre, o botão copia) e o horário com o dia de hoje em destaque */
+.cli-app .cli-fo-dados{display:flex;flex-direction:column;gap:12px;}
+.cli-app .cli-fo .cli-fo-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;}
+.cli-app .cli-fo-situacao i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink-muted);}
+.cli-app .cli-fo-situacao.aberto i{background:var(--success);}
+.cli-app .cli-fo-situacao span{font-size:13.5px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-fo-meios{margin:0 -10px;padding:0;list-style:none;}
+.cli-app .cli-fo-meios li{display:flex;align-items:center;gap:6px;padding-right:10px;}
+.cli-app .cli-fo-meio{appearance:none;display:flex;flex:1;align-items:center;gap:14px;min-width:0;padding:9px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer;}
+.cli-app .cli-fo-meio:hover{background:var(--cli-passa);}
+.cli-app .cli-fo-meio-ico{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;color:var(--accent-ink);}
+.cli-app .cli-fo-meio-ico :is(svg,img){width:100%;height:100%;object-fit:contain;}
+.cli-app .cli-fo-meio > span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.35;}
+.cli-app .cli-fo-meio b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;}
+.cli-app .cli-fo-meio small{font-size:12.5px;color:var(--ink-muted);}
+.cli-app .cli-fo-dados dl{display:flex;flex-direction:column;gap:6px;margin:auto 0 0;padding-top:14px;border-top:1px solid var(--cli-fio);font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-fo-dados dl > div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;}
+.cli-app .cli-fo-dados dd{margin:0;}
+.cli-app .cli-fo-dados .hoje{color:var(--ink);font-weight:600;}
 @media (max-width:1000px){.cli-app .cli-fo{grid-template-columns:minmax(0,1fr);}}
 @media (max-width:767px){
   .cli-app .cli-fo{gap:12px;}

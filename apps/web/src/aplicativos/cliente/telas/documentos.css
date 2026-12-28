@@ -44,3 +44,23 @@
   .cli-app .cli-doc-lista .cli-biblioteca-acoes:not(:has(.cli-biblioteca-recebido)){display:none;}
   .cli-app .cli-doc-valor{font-size:13px;}
 }
+
+/* a barra da busca (28/12/2026): busca, mês e "Marcar todos" da mesma altura e do mesmo canto; a caixinha não fica mais solta */
+.cli-app .cli-doc-lista .cli-biblioteca-filtros{align-items:stretch;}
+.cli-app .cli-doc-lista .cli-biblioteca-filtros :is(.cli-busca input[type="text"],.campo-escolha){height:42px;min-height:42px;border:1px solid var(--cli-linha);border-radius:12px;}
+.cli-app .cli-doc-lista .cli-marcar-todos{gap:8px;width:auto;height:42px;margin:0;padding:0 14px;border:1px solid var(--cli-linha);border-radius:12px;background:var(--cli-cartao);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;}
+.cli-app .cli-doc-lista .cli-marcar-todos:hover{border-color:var(--border);}
+/* a pasta escolhida: o ícone sem o quadrado cinza por cima do rosa */
+.cli-app .cli-pasta-cartao.t-neutro.ativa .cli-pasta-cartao-ico{background:var(--accent-soft);color:var(--accent-ink);}
+@media (max-width:560px){
+  .cli-app .cli-doc-lista .cli-biblioteca-filtros .cli-busca{flex:1 1 100%;}
+  .cli-app .cli-doc-lista .cli-biblioteca-mes-campo{flex:1 1 0;min-width:0;}
+}
+
+/* todas as linhas da mesma altura (28/12/2026: "alguns destoam por conta do tamanho"): com espaço, o detalhe vai ao lado do nome */
+@media (min-width:768px){
+  .cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;}
+  .cli-app .cli-doc-lista .cli-biblioteca-txt b{flex:0 1 auto;}
+  .cli-app .cli-doc-lista .cli-biblioteca-txt .hint{flex:0 1000 auto;min-width:0;margin:0;}
+}
+@media (max-width:767px){.cli-app .cli-doc-lista .cli-biblioteca-item .cli-biblioteca-txt{min-height:46px;}}

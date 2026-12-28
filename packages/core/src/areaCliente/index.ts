@@ -64,3 +64,6 @@ export * from './pedidoDeDanfe';
 export * from './documentoAntigo';
 export * from './acessoPorPessoa';
 export * from './emailDeSenha';
+// os feriados (nacionais e de Taiobeiras) para o "aberto agora" do Fale com o escritório
+export { ehFeriado } from '../tarefas/regras/diasUteis';
+export { feriadoDoDia } from '../tarefas/regras/feriados';
