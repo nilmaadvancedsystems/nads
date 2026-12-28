@@ -10,7 +10,9 @@
 //   - o que a empresa mandou leva doCliente (a tela põe em "Enviados por você"); tudo leva antigo (não conta como novo).
 const E = require('./enviado-ao-cliente');
 
-const PEDIDOS = [{ id: 'fito-309-2026', codigo: '309', desde: '2026-01-01' }];
+// dominio: a equipe da FITO escreve de fiscal@, financeiro@ e marcos@, e o cadastro só tem contato@ (a primeira busca, de
+// 28/12/2026, achou 7 e-mails); no domínio há duas empresas, e o nome no assunto (ou o CNPJ no PDF) diz de qual é
+const PEDIDOS = [{ id: 'fito-309-2026-dominio', codigo: '309', desde: '2026-01-01', dominio: 'fitoalimentos.ind.br' }];
 const JA_TEM_LUGAR = /boleto|^fatura_|honor[aá]rio|^nfs-?e\b|danfs-?e/i;
 // a foto de papel que o cliente mandou vale; a imagem pequena é logo ou assinatura
 const FOTO = /\.(jpe?g|png)$/i;
@@ -69,7 +71,22 @@ function publicadorDoPedido(codigo, tem, conta, doCliente, partes = {}) {
 async function doGmail(db, gmail, caixa, pedido, clientes, publicar, comRetentativa, recebidos) {
   const B = require('./download-attachments');
   const { porEmail } = B.montarIndices(clientes);
-  const enderecos = [...porEmail].filter(([, cs]) => cs.some(c => String(c.codigoOrigem || '').trim() === pedido.codigo)).map(([e]) => e);
+  const doPedido = c => String(c.codigoOrigem || '').trim() === pedido.codigo;
+  let porAssunto = null;
+  if (pedido.dominio) {
+    // as empresas possíveis: as do domínio e as de mesmo primeiro nome (a irmã pode não ter e-mail no cadastro)
+    const todos = [];
+    clientes.forEach(d => todos.push(Object.assign({ id: d.id }, d.data())));
+    const primeiro = c => String(c.nome || '').trim().toUpperCase().split(/\s+/)[0];
+    const alvo = todos.find(doPedido);
+    if (!alvo) throw new Error('a empresa ' + pedido.codigo + ' não está no cadastro');
+    const possiveis = todos.filter(c => primeiro(c) === primeiro(alvo) || [c.email].concat(c.emails || []).some(e => String(e || '').trim().toLowerCase().endsWith('@' + pedido.dominio)));
+    porAssunto = (m, assunto) => {
+      const certa = B.desempatarPorNome(possiveis, assunto) || B.desempatarPorNome(possiveis, assunto + ' ' + (m.snippet || ''));
+      return certa ? [certa] : possiveis.length > 1 ? possiveis : [];   // sem o nome, só o CNPJ no PDF decide
+    };
+  }
+  const enderecos = pedido.dominio ? [pedido.dominio] : [...porEmail].filter(([, cs]) => cs.some(doPedido)).map(([e]) => e);
   let vistos = 0;
   for (const e of enderecos) {
     let pageToken;
@@ -79,7 +96,7 @@ async function doGmail(db, gmail, caixa, pedido, clientes, publicar, comRetentat
       for (const { id } of r.messages || []) {
         const m = (await comRetentativa(() => gmail.users.messages.get({ userId: 'me', id, format: 'full' }))).data;
         vistos++;
-        await B.enviadosNaArea(db, [m], porEmail, async (mensagemId, anexo) => Buffer.from((await comRetentativa(() => gmail.users.messages.attachments.get({ userId: 'me', messageId: mensagemId, id: anexo }))).data.data, 'base64'), caixa, publicar, recebidos ? { recebidos: true, aceita: aceitaDoCliente } : {});
+        await B.enviadosNaArea(db, [m], porEmail, async (mensagemId, anexo) => Buffer.from((await comRetentativa(() => gmail.users.messages.attachments.get({ userId: 'me', messageId: mensagemId, id: anexo }))).data.data, 'base64'), caixa, publicar, { ...(recebidos ? { recebidos: true, aceita: aceitaDoCliente } : {}), ...(porAssunto ? { empresas: porAssunto } : {}) });
       }
       pageToken = r.nextPageToken;
     } while (pageToken);

@@ -553,6 +553,7 @@ function montarEnviados(mensagens, porEmail, porDominio) {
  * O arquivo que a equipe mandou à mão pelo Gmail também na Área do Cliente (28/12/2026; enviado-ao-cliente.js). O que saiu
  * pelo robô fica de fora: ele mesmo publica. Só pelo e-mail do cadastro (o domínio não basta: pode ser de outra pessoa de
  * lá). baixar(mensagemId, anexoId) -> Buffer. op.recebidos: os que o cliente mandou (a empresa é a do remetente; area-retroativo.js);
+ * op.empresas(mensagem, assunto): as empresas possíveis, no lugar das do endereço;
  * op.aceita(anexo): quais anexos (sem ela, só documento).
  */
 async function enviadosNaArea(db, mensagens, porEmail, baixar, caixa, publicar, op = {}) {
@@ -561,7 +562,7 @@ async function enviadosNaArea(db, mensagens, porEmail, baixar, caixa, publicar, 
     const headers = (m && m.payload && m.payload.headers) || [];
     if (!headers.length || cabecalho(headers, E.CABECALHO_DO_ROBO)) continue;
     const destinos = (op.recebidos ? ['From'] : ['To', 'Cc', 'Bcc']).map(h => cabecalho(headers, h)).join(',').split(',').map(extrairEmail).filter(Boolean);
-    const empresas = [].concat(...destinos.map(d => porEmail.get(d) || [])).map(c => ({ codigo: String(c.codigoOrigem || '').trim(), cnpj: String(c.documento || c.cnpj || '') }));
+    const empresas = (op.empresas ? op.empresas(m, cabecalho(headers, 'Subject') || '') : [].concat(...destinos.map(d => porEmail.get(d) || []))).map(c => ({ codigo: String(c.codigoOrigem || '').trim(), cnpj: String(c.documento || c.cnpj || '') }));
     const anexos = coletarAnexos(m.payload, []).filter(a => (op.aceita ? op.aceita(a) : E.ehDocumento(a.filename)) && !(a.tamanho > E.MAIOR));
     if (!empresas.length || !anexos.length) continue;
     const arquivos = [];

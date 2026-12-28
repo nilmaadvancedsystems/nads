@@ -120,6 +120,17 @@ const semGuia = { lerGuia: async () => null, lerTexto: async (n, b) => String(b)
     igual('o anexo com a empresa', vindos, [['309', 'doc.pdf']]);
     gmail.users.messages.get = async () => ({ data: { id: 'm2', internalDate: '1', payload: { headers: [{ name: 'From', value: 'Dono <dono@fito.com>' }, { name: 'To', value: 'x@y.com' }], parts: [{ filename: 'extrato.pdf', body: { attachmentId: 'x', size: 5 } }] } } });
     await RT.doGmail(null, gmail, 'robo', { codigo: '309', desde: '2026-01-01' }, clientes, async (d, p) => { vindos.push([p.empresas.map(e => e.codigo).join(), p.arquivos[0].nome]); }, f => f(), true);
+    // pelo domínio: o nome no assunto separa a 309 da irmã; sem nome, vão as duas e o CNPJ decide
+    const duas = [{ id: 'a', data: () => ({ codigoOrigem: '309', nome: 'FITO ALIMENTOS LTDA', email: 'contato@fito.com', documento: '26124295000100' }) },
+      { id: 'b', data: () => ({ codigoOrigem: '292', nome: 'FITO INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', nomeFantasia: 'FITO ALIMENTOS', documento: '11111111000111' }) }];
+    const deQuem = async (assunto, snippet = '') => {
+      const saiu = [];
+      const g = { users: { messages: { list: async ({ q }) => { deQuem.q = q; return { data: { messages: [{ id: 'm' }] } }; }, get: async () => ({ data: { id: 'm', internalDate: '1', snippet, payload: { headers: [{ name: 'From', value: 'x@fito.com' }, { name: 'Subject', value: assunto }], parts: [{ filename: 'a.rar', body: { attachmentId: 'x', size: 5 } }] } } }), attachments: { get: async () => ({ data: { data: 'AAAA' } }) } } } };
+      await RT.doGmail(null, g, 'robo', { codigo: '309', desde: '2026-01-01', dominio: 'fito.com' }, duas, async (d, p) => { saiu.push(p.empresas.map(e => e.codigo).join()); }, f => f(), true);
+      return saiu.join('|');
+    };
+    igual('pelo domínio, a empresa do assunto', [await deQuem('Arquivos 10/2026 - Fito Alimentos LTDA'), await deQuem('Arquivos 10/2026 - Fito Indústria e Comércio de Alimentos LTDA'), await deQuem('Arquivos 07/2026', 'Segue da Fito Alimentos LTDA'), await deQuem('Checklist Mensal')], ['309', '292', '309', '309,292']);
+    igual('a busca pelo domínio', deQuem.q, '-in:sent has:attachment after:2026/01/01 from:fito.com');
     igual('os recebidos: pelo remetente', [buscas[1], vindos[1]], ['-in:sent has:attachment after:2026/01/01 from:dono@fito.com', ['309', 'extrato.pdf']]);
   }
 
