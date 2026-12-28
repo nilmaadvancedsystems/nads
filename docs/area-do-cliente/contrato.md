@@ -38,7 +38,7 @@ O robô da Área do Cliente ouve essa coleção, confere de novo (`erroDaLogo`: 
 espelho de cada link da empresa `areasCliente/{token}/resumo/marca { logo, atualizadoEm }` (o cliente já lê `resumo/*`).
 Sem logo, a marca sai e o topo volta ao ícone do prédio.
 
-**Regra nova que falta publicar no banco do Entregas (o Vitor publica):**
+**A regra (em firebase/entregas/firestore.rules desde 28/12/2026):**
 
     match /logosDasEmpresas/{codigo} {
       allow read: if membroNoNads();
@@ -53,7 +53,7 @@ Sem logo, a marca sai e o topo volta ao ícone do prédio.
       allow delete: if ehDiretorNads();
     }
 
-Até a regra sair, o "Enviar logo" avisa que o banco ainda não aceita.
+Sem a regra no ar, o "Enviar logo" avisa que o banco ainda não aceita.
 
 ## O painel do mês do Faturamento e o relatório do dia (12/11/2026)
 
