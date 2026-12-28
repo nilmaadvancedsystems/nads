@@ -13,7 +13,7 @@ import { useLocation } from 'react-router';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
-import { DOCUMENTOS_PARA_PEDIR, erroDoPedidoDeDocumento, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao } from '../dados/regras';
+import { DOCUMENTOS_PARA_PEDIR, erroDoPedidoDeDocumento, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
 import { resumoDasSolicitacoes } from '../dados/solicitacoes';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { comMime } from './useEnviar';
@@ -81,7 +81,6 @@ export function useChamados(casca: DaCasca) {
   const [escritos, setEscritos] = useState<Record<string, string>>({});
   const [escrevendo, setEscrevendo] = useState('');
   const [erroDoAnexo, setErroDoAnexo] = useState<{ id: string; texto: string }>({ id: '', texto: '' });
-  const whatsapp = area.resumo?.escritorio.whatsapp;
   // a avaliação da concluída (plano do Acessórias, 18/11/2026, ficha avaliacao-do-atendimento; frase do dono: "Seguir")
   const [notas, setNotas] = useState<Record<string, number>>(() => notasDadas(token));
   const [nota, setNota] = useState(0);
@@ -139,7 +138,7 @@ export function useChamados(casca: DaCasca) {
       escolhida: c.id === atualId,
       // o passo atual do pedido do DP (23/11/2026, ficha processos-visiveis)
       passo: c.passo ?? null,
-      whatsapp: whatsappDaSolicitacao(whatsapp, c.titulo),
+      whatsapp: whatsappDaSolicitacao(WHATSAPP_DO_ESCRITORIO, c.titulo),
       aceitaArquivo: c.situacao !== 'concluido',
       // só a concluída pede a nota; a já avaliada neste aparelho mostra o obrigado
       avaliar: c.situacao === 'concluido',

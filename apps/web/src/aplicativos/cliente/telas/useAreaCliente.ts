@@ -10,7 +10,7 @@ import { useCelular } from '../partes/useCelular';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { AREA_VAZIA, type ContaDoCliente, type EstadoDaArea } from '../dados/areaCliente';
 import { repoAreaCliente } from '../dados/repo';
-import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
+import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpresa, linkDoWhatsapp, WHATSAPP_DO_ESCRITORIO, nomeDaPessoa, notificacoes, perfisComEste, ultimaEmpresa, comAsDaConta, type PerfilGuardado } from '../dados/regras';
 import { esquecerAsDaConta, guardarPerfis, lerPerfis } from '../dados/perfis';
 import { guardarGuiaPaga, guiasPagasAqui } from '../dados/guiasPagas';
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
@@ -377,7 +377,7 @@ export function useAreaCliente() {
       aberta: buscaAberta, abrir: () => setBuscaAberta(true), fechar: () => setBuscaAberta(false), indice: indiceDaArea,
       escolher: (i: ItemDaBusca) => { setBuscaAberta(false); irPara(i.ir as IdAba, i.pedido); },
     },
-    contato: { ...escritorio, whatsappLink: linkDoWhatsapp(escritorio.whatsapp), equipe: area.atendimento?.equipe ?? 'Nilma Contabilidade', horario: area.atendimento?.horario ?? '', setores: area.atendimento?.setores ?? [] },
+    contato: { ...escritorio, whatsapp: WHATSAPP_DO_ESCRITORIO, whatsappLink: linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO), equipe: area.atendimento?.equipe ?? 'Nilma Contabilidade', horario: area.atendimento?.horario ?? '', setores: area.atendimento?.setores ?? [] },
   };
 }
 

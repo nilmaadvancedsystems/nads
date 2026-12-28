@@ -1,5 +1,5 @@
-// O Fale com o escritório (28/12/2026): escrever e mandar, com o assunto a um toque; ao lado, num quadro só, o telefone, o e-mail,
-// o horário, o endereço e os setores. Só desenha: o estado vem de useContato.ts.
+// O Fale com o escritório (28/12/2026): escrever e mandar, com o assunto a um toque; ao lado, o telefone, o e-mail, o
+// horário e o endereço; embaixo, os setores. Só desenha: o estado vem de useContato.ts.
 import { Icone, LogoGmail } from '@nads/ui';
 import { useRef } from 'react';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
@@ -42,21 +42,22 @@ export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?:
             {vm.onde.horarios.map(h => <div key={h.dias}><dt>{h.dias}</dt><dd>{h.horas}</dd></div>)}
             <div><dt>Endereço</dt><dd>{vm.onde.rua}<br />{vm.onde.cidade}<br /><a href={vm.onde.mapa} target="_blank" rel="noreferrer">Ver no mapa</a></dd></div>
           </dl>
-          {vm.setores.length > 0 && (
-            <>
-              <h2>Setores</h2>
-              <ul>
-                {vm.setores.map(s => (
-                  <li key={s.nome}>
-                    <span><b>{s.nome}</b>{s.cuida && <span className="hint">{s.cuida}</span>}</span>
-                    {s.whatsapp && <a className="icon-btn" href={s.whatsapp} target="_blank" rel="noreferrer" title={'WhatsApp ' + s.numero} aria-label={'WhatsApp do ' + s.nome}><span className="cli-fo-logo"><WhatsAppContorno /></span></a>}
-                    {s.email && <a className="icon-btn" href={'mailto:' + s.email} title={s.email} aria-label={'E-mail do ' + s.nome}><span className="cli-fo-logo"><LogoGmail /></span></a>}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </aside>
+
+        {vm.setores.length > 0 && (
+          <section className="card cli-fo-setores">
+            <h2>Setores</h2>
+            <ul>
+              {vm.setores.map(s => (
+                <li key={s.nome}>
+                  <span><b>{s.nome}</b>{s.cuida && <span className="hint">{s.cuida}</span>}</span>
+                  {whats && <button type="button" className="icon-btn" onClick={() => whats(s.mensagem)} title={'WhatsApp ' + vm.whatsapp} aria-label={'WhatsApp do ' + s.nome}><span className="cli-fo-logo"><WhatsAppContorno /></span></button>}
+                  {s.email && <a className="icon-btn" href={'mailto:' + s.email} title={s.email} aria-label={'E-mail do ' + s.nome}><span className="cli-fo-logo"><LogoGmail /></span></a>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

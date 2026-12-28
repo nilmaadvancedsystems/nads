@@ -12,6 +12,9 @@ const deIso = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); r
 export const dataBr = (iso: string) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
 export const chaveDoMes = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 
+/** O WhatsApp do escritório, um só para tudo: quem atende é a Sona (28/12/2026: "tudo vai ser o mesmo numero por conta da sona"). */
+export const WHATSAPP_DO_ESCRITORIO = '(38) 98422-1364';
+
 /** O link do WhatsApp do escritório (wa.me com o 55 do Brasil na frente); '' quando não tem número que sirva. */
 export function linkDoWhatsapp(numero: string | undefined): string {
   const d = String(numero ?? '').replace(/\D/g, '');

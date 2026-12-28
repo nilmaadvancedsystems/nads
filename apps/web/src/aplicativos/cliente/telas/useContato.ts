@@ -2,7 +2,6 @@
 // mensagem; ela sai pelo WhatsApp do escritório ou por aqui mesmo, como uma solicitação. Ao lado, os dados do escritório.
 import { areaCliente as ac } from '@nads/core';
 import { useState } from 'react';
-import { linkDoWhatsapp } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import type { DaCasca } from './useAreaCliente';
 
@@ -25,7 +24,7 @@ const ESCRITORIO = {
   horarios: [{ dias: 'Segunda a quinta', horas: '7h às 11h e 13h às 18h' }, { dias: 'Sexta', horas: '7h às 11h e 13h às 17h' }],
 };
 
-export interface DadosDoContato { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string; whatsapp?: string }[] }
+export interface DadosDoContato { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string }[] }
 
 export function useContato({ token, irPara, area }: DaCasca, contato: DadosDoContato) {
   const [assunto, setAssunto] = useState('');
@@ -50,9 +49,11 @@ export function useContato({ token, irPara, area }: DaCasca, contato: DadosDoCon
 
   return {
     whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO,
-    setores: contato.setores.filter(s => s.email || linkDoWhatsapp(s.whatsapp)).map(s => ({
+    setores: contato.setores.map(s => ({
       nome: s.nome, cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
-      whatsapp: linkDoWhatsapp(s.whatsapp), numero: s.whatsapp ?? '', email: s.email,
+      email: s.email,
+      /** o mesmo número para todos (a Sona atende): a mensagem já diz o setor */
+      mensagem: 'Olá! ' + (empresa ? 'Sou da ' + empresa + '. ' : '') + 'Quero falar com o setor ' + s.nome + '.',
     })),
     assuntos: ASSUNTOS.map(a => ({ titulo: a.titulo, ativo: a.titulo === assunto })),
     /** o assunto começa a mensagem, sem apagar o que a pessoa já escreveu */

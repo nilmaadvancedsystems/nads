@@ -165,8 +165,8 @@
 
 /* ------------------------------ a página ------------------------------ */
 /* a página ocupa a largura disponível, como no app (Vitor, 17/10/2026: "resolva o tamanho das telas"): só o padding do nads,
-   e um teto alto (1600 px) alinhado à esquerda, junto da lateral; com a lateral recolhida, o conteúdo ganha o espaço */
-.cli-app .cli-main{flex:1;display:flex;flex-direction:column;gap:20px;width:100%;max-width:1600px;min-width:0;margin:0;padding:20px 16px 56px;}
+   sem teto (28/12/2026: "canto sobrado"), para acabar junto com o topo; com a lateral recolhida, o conteúdo ganha o espaço */
+.cli-app .cli-main{flex:1;display:flex;flex-direction:column;gap:20px;width:100%;min-width:0;margin:0;padding:20px 16px 56px;}
 .cli-app .cli-exemplo{display:flex;align-items:center;gap:8px;align-self:flex-start;padding:4px 12px 4px 10px;border:1px solid var(--cli-linha);border-radius:999px;background:var(--cli-cartao);
   font-size:12px;color:var(--ink-muted);}
 .cli-app .cli-exemplo::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--warn);}

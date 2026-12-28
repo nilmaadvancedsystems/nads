@@ -6,12 +6,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { repoAreaCliente } from '../dados/repo';
 import type { ContaDoCliente } from '../dados/areaCliente';
+import { linkDoWhatsapp, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
 import { esquecerAsDaConta } from '../dados/perfis';
 import { anotarQueMexeu, esquecerQueMexeu, marcarSoNestaVisita, mexeuEm, soNestaVisita } from '../dados/visita';
 import { ehDeToque } from '../partes/useCelular';
 
-/** o WhatsApp do escritório no site institucional (23/12/2026: "o numero novo e unico 38 8422-1364") */
-const PEDIR_SENHA = 'https://wa.me/5538984221364?text=' + encodeURIComponent('Olá! Sou cliente e preciso criar ou trocar a minha senha da Área do Cliente. A minha empresa é: ');
+const PEDIR_SENHA = linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent('Olá! Sou cliente e preciso criar ou trocar a minha senha da Área do Cliente. A minha empresa é: ');
 /** quanto a tela espera o login responder antes de mostrar o formulário */
 const ESPERA_MS = 4000;
 

@@ -93,7 +93,7 @@ const PASSOS: Base[] = [
     texto: 'CNPJ, inscrições, endereço e sócios, prontos para copiar.',
     marcas: [{ alvo: '.cli-fl-lista', texto: 'Passe o mouse (ou toque) num dado para copiar' }, { alvo: '.cli-fl .cli-fi-pe .cli-link-mini', texto: 'Algum dado mudou? Avise aqui' }] },
   { id: 'contato', capitulo: 'Administrativo', aba: 'contato', alvo: '.cli-fo-escrever', titulo: 'Fale com o escritório', icone: 'atendimento',
-    texto: 'Escolha o assunto, escreva e mande. Ao lado, o telefone, o horário e os setores.',
+    texto: 'Escolha o assunto, escreva e mande. Na mesma tela, o telefone, o horário e os setores.',
     marcas: [{ alvo: '.cli-fo-escrever .cli-sc-whats', texto: 'Abre a conversa no WhatsApp' }] },
   { id: 'busca', capitulo: 'Atalhos', aba: 'inicio', alvo: '[data-tutorial="busca"]', titulo: 'Ache qualquer coisa', icone: 'search',
     texto: 'Uma guia, um documento, um pedido ou um funcionário, de qualquer tela. No computador, Ctrl+K.' },

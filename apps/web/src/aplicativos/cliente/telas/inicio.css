@@ -199,7 +199,7 @@
 /* No computador (17/11/2026: "no pc ficou no layout errado"): a coluna única de 820px deixava metade da tela vazia e as
    linhas compridas demais. Duas colunas: as guias com o total à esquerda; os documentos e o enviar à direita. */
 @media (min-width:1024px){
-  .cli-app .cli-vg.cli-ini{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);grid-template-areas:"guias docs" "guias enviar";grid-template-rows:auto 1fr;align-items:start;gap:20px;max-width:1240px;}
+  .cli-app .cli-vg.cli-ini{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);grid-template-areas:"guias docs" "guias enviar";grid-template-rows:auto 1fr;align-items:start;gap:20px;max-width:none;}
   .cli-app .cli-ini .cli-ini-guias{grid-area:guias;}
   .cli-app .cli-ini .cli-ini-docs{grid-area:docs;}
   .cli-app .cli-ini .cli-ini-enviar{grid-area:enviar;}
