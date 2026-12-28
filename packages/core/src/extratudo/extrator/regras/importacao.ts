@@ -48,9 +48,10 @@ import { dataBR } from './texto';
  * 34 = o extrato mensal do BB sem as linhas do Rende Fácil fica marcado, e o mês laranja; a última
  * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429);
  * 35 = o "R$ 100,00" do motivo do cheque devolvido não é lançamento; na Caixa escaneada, o valor errado atrás de linhas sem saldo e a
- * linha sem a data voltam pelo saldo (28/12/2026, na 40).
+ * linha sem a data voltam pelo saldo (28/12/2026, na 40);
+ * 36 = o último lançamento do BNB, antes do aviso do fim, não some; os lançamentos futuros do Sicoob não entram (28/12/2026, na 54).
  */
-export const VERSAO_DO_LEITOR = 35;
+export const VERSAO_DO_LEITOR = 36;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };

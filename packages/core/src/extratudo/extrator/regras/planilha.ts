@@ -31,13 +31,30 @@ function achaCabecalho(linha: Celula[]): Colunas {
   return c;
 }
 
+/**
+ * A data da célula. O número solto só é data num ano que faz sentido: o código da conta do balancete (64998) virava 12/2077 e o
+ * balancete inteiro entrava como razão (28/12/2026, na 444).
+ */
+function dataDaCelula(v: Celula, ano: number): string | null {
+  const d = lerData(v, ano);
+  if (d && typeof v === 'number' && (+d.slice(0, 4) < 2000 || +d.slice(0, 4) > ano + 1)) return null;
+  return d;
+}
+
+/** É o balancete (as contas com o saldo de cada uma), e não o razão da conta do banco? O título diz, ou o nome do arquivo. */
+export function ehBalancete(nome: string, topo: string): boolean {
+  const t = normalizarTexto(topo.replace(/(dt|data)\W*balancete/gi, ' ')), n = normalizarTexto(nome);
+  const temRazao = /\brazao\b(?! social)/;
+  return (/\bbalancete\b/.test(t) && !temRazao.test(t)) || (/\bbalancete\b/.test(n) && !temRazao.test(n + ' ' + t));
+}
+
 function adivinhar(linhas: Celula[][], ano: number): Colunas | null {
   let n = 0;
   for (const l of linhas) if (l.length > n) n = l.length;
   const sc = Array.from({ length: n }, () => ({ d: 0, v: 0, t: 0, c: 0, neg: 0 }));
   for (const l of linhas.slice(0, 300)) {
     l.forEach((v, k) => {
-      if (lerData(v, ano)) sc[k].d++;
+      if (dataDaCelula(v, ano)) sc[k].d++;
       else if (centavos(v) != null) { sc[k].v++; if (temCentavos(v)) sc[k].c++; if ((centavos(v) as number) < 0) sc[k].neg++; }
       else if (String(v ?? '').trim().length > 3) sc[k].t += String(v).length;
     });
@@ -92,7 +109,7 @@ export function lancamentosDaPlanilha(linhas: Celula[][], lado: Lado, anoPadrao 
   const saida: Lancamento[] = [];
   let ultimo: Lancamento | null = null;
   for (const l of linhas.slice(inicio)) {
-    const data = k.data != null ? lerData(l[k.data], anoPadrao) : null;
+    const data = k.data != null ? dataDaCelula(l[k.data], anoPadrao) : null;
     const hist = k.hist != null ? texto(l[k.hist]) : '';
     if (!data) {
       // linha de continuação do histórico

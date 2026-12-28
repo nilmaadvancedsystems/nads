@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { ehFaturaDeCartao, ehRelatorioDeTitulos, extratoDoPdf, mesesDoExtratoVazio, mesesSemMovimento, saldoAnteriorDoPdf } from '../regras/extrato';
 import { ehOfx, identificacaoDoOfx, lancamentosDoOfx, mesesDoOfxVazio, saldoAnteriorDoOfx } from '../regras/ofx';
 import { bancoDoTexto, contasDoConsolidado, contasDoTexto, preVerificarExtrato, preVerificarOfx } from '../regras/preVerificacao';
-import { lancamentosDaPlanilha, type Celula } from '../regras/planilha';
+import { ehBalancete, lancamentosDaPlanilha, type Celula } from '../regras/planilha';
 import type { ArquivoLido, Lado } from '../tipos';
 import type { ItemDeTexto } from '../regras/extrato';
 import { ehPdf, itensDoPdf, ocrDefinido } from './pdf';
@@ -134,11 +134,13 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
       return { nome, lancamentos: l, erro: l.length ? null : 'Não achei lançamentos neste OFX.', ...(saldo != null ? { saldoAnterior: saldo } : {}), ...comBancoOfx };
     }
     let melhor: { lancamentos: ArquivoLido['lancamentos']; erro: string | null } = { lancamentos: [], erro: 'Não achei as colunas de data, histórico e valor.' };
-    let topoDaPlanilha = '';
+    let topoDaPlanilha = '', primeiraAba = '';
     for (const aba of abasDaPlanilha(bytes, ext === '.csv' || ext === '.txt')) {
+      primeiraAba ||= aba.slice(0, 12).map(c => c.join(' ')).join('\n');
       const r = lancamentosDaPlanilha(aba, lado, anoPadrao);
       if (r.lancamentos.length > melhor.lancamentos.length) { melhor = r; topoDaPlanilha = aba.slice(0, 30).map(c => c.join(' ')).join('\n'); }
     }
+    if (lado === 'sistema' && ehBalancete(nome, primeiraAba)) return { nome, lancamentos: [], erro: 'É o balancete, não o razão da conta do banco: importe o razão.' };
     // na planilha, só o título barra: muita exportação de banco vem sem a coluna do saldo
     const outraPlanilha = lado === 'banco' && melhor.lancamentos.length ? preVerificarExtrato(topoDaPlanilha, melhor.lancamentos, true) : null;
     if (outraPlanilha) return { nome, lancamentos: [], erro: outraPlanilha.motivo, naoEExtrato: true };

@@ -132,3 +132,22 @@ describe('repositório em memória', () => {
     expect(repo.obter('EXEMPLO COMERCIO DE ALIMENTOS LTDA')).toBeNull();
   });
 });
+
+describe('o balancete no lugar do razão (28/12/2026, na 444: os códigos das contas viravam datas de 1997 a 2077)', () => {
+  const contas = [['20901', 'ESTOQUES', 65000, 0], ['64998', 'MERCADORIAS P/ REVENDA', 65000.5, 0], ['42571', 'PASSIVO CIRCULANTE', 0, 41773.51]].map(([c, ...r]) => [+(c as string), ...r]);
+  it('pelo título ou pelo nome do arquivo, diz que é o balancete', async () => {
+    for (const [nome, linhas] of [['contas.xlsx', [['Balancete de verificação'], ...contas]], ['BALANCETE 01.xlsx', contas]] as [string, unknown[][]][]) {
+      const r = await lerArquivo(nome, xlsx(linhas), 'sistema');
+      expect(r.lancamentos).toEqual([]);
+      expect(r.erro).toContain('É o balancete');
+    }
+  });
+  it('sem título nem nome, o código da conta não vira data', async () => {
+    expect((await lerArquivo('contas.xlsx', xlsx([contas[1], [64999, 'OUTRA', 10.5, 0]]), 'sistema')).lancamentos).toEqual([]);
+  });
+  it('o razão continua entrando, com a Dt. balancete ou o balancete no nome', async () => {
+    const razao = [['Data', 'Histórico', 'Débito', 'Crédito'], ['03/08/2026', 'Recebimento', '4.500,00', '']];
+    expect((await lerArquivo('razao do balancete.xlsx', xlsx(razao), 'sistema')).lancamentos).toHaveLength(1);
+    expect((await lerArquivo('r.xlsx', xlsx([['Dt. balancete e movimento'], ...razao]), 'sistema')).lancamentos).toHaveLength(1);
+  });
+});
