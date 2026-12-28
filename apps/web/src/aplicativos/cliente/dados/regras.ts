@@ -534,9 +534,10 @@ export function diaRelativo(iso: string, hoje: Date): string {
   return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
 }
 
-/** O selo do regime (13/11/2026: "simples nacional verde"): o Simples e o MEI em verde; os outros, neutros. */
+/** O selo do regime (13/11/2026: "simples nacional verde"): o Simples e o MEI em verde; o Presumido em azul (28/12/2026); os outros, neutros. */
 export function seloDoRegime(regime: string): string {
-  return /simples|mei\b|microempreendedor/i.test(regime) ? 'badge badge-ok' : 'badge badge-neutral';
+  if (/simples|mei\b|microempreendedor/i.test(regime)) return 'badge badge-ok';
+  return /presumido/i.test(regime) ? 'badge badge-info' : 'badge badge-neutral';
 }
 
 /** As iniciais do nome para o quadradinho da empresa sem logo ("Personaly Company Ltda" → "PC"). */

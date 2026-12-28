@@ -231,7 +231,9 @@ describe('o selo do regime (13/11/2026)', () => {
   it('o Simples e o MEI em verde; o resto neutro', () => {
     expect(seloDoRegime('Simples Nacional')).toBe('badge badge-ok');
     expect(seloDoRegime('MEI')).toBe('badge badge-ok');
-    expect(seloDoRegime('Lucro Presumido')).toBe('badge badge-neutral');
+    expect(seloDoRegime('Lucro Presumido')).toBe('badge badge-info');
+    expect(seloDoRegime('Presumido')).toBe('badge badge-info');
+    expect(seloDoRegime('Lucro Real')).toBe('badge badge-neutral');
   });
 });
 
