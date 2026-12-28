@@ -97,7 +97,7 @@ export function MeuStatus({ vm, nome, foto }: { vm: VmStatus; nome: string; foto
   return (
     <>
       <header className="perfil-popup-topo">{foto}<div><b>{nome}</b>{vm.cargo && <small>{vm.cargo}</small>}</div></header>
-      <section className="status-meu" aria-label="Status">
+      <section className="status-meu" aria-label="Status" data-menu-ao-lado="">
         <MenuSuspenso className="status-item status-escolha" titulo="Escolher o status" semSeta
           rotulo={<><span className="status-casa"><BolinhaDoStatus status={status} /></span>
             <span className="status-item-texto"><b>{status.rotulo}</b>{!marcando && vm.marcada && <small>{resumo(vm.marcada, vm.nomeDe)}</small>}</span>
