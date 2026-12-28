@@ -13,7 +13,7 @@ import { baixarArquivo } from '../dados/baixar';
 import { bibliotecaDoCliente, detalheCurto, type ItemDaBiblioteca } from '../dados/biblioteca';
 import { documentosRecentes, guiasDoInicio } from '../dados/inicioSimples';
 import { ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
-import { chaveDoMes } from '../dados/regras';
+import { chaveDoMes, assuntoDaGuia, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
 import { usePixDaGuia } from './usePixDaGuia';
@@ -109,8 +109,12 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga, t
   const codigoDaAberta = aberta && aberta.tom !== 'vencida' ? area.codigos[aberta.id] ?? '' : '';
 
   const pix = usePixDaGuia({ token, hoje, aberta: area.guias.find(x => x.id === vista.aberto?.id), arquivo: vista.aberto?.arquivo });
+  /** a conversa com a Sona sobre o que está aberto (28/12/2026) */
+  const guiaNaJanela = area.guias.find(g => g.id === vista.aberto?.id);
+  const mensagemDaAberta = guiaNaJanela ? mensagemParaSona(assuntoDaGuia(guiaNaJanela), empresaDaMensagem(area.resumo?.empresas, guiaNaJanela.id)) : '';
 
   return {
+    mensagemDaAberta,
     copiarPixDaAberta: pix.copiarDaAberta,
     /** com a guia aberta, o código de barras para pagar (a vencida não passa mais no banco) */
     copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,

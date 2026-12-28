@@ -571,7 +571,9 @@ function validarPedidoDeChamado(p) {
   if (e) return { erro: e };
   if (p.titulo != null && (typeof p.titulo !== 'string' || p.titulo.length > 120)) return { erro: 'título inválido' };
   if (p.chamadoId != null && (typeof p.chamadoId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(p.chamadoId))) return { erro: 'chamado inválido' };
-  return { pedido: { token: p.token, tipo: p.tipo, texto: p.texto.trim(), titulo: texto(p.titulo).trim(), chamadoId: p.chamadoId || '' } };
+  // o pedido que a Sona abriu leva o número de quem pediu (28/12/2026, aviso-de-resposta.js); só dígitos, e o aviso confere a empresa
+  const whatsapp = typeof p.whatsapp === 'string' && /^\d{12,13}$/.test(p.whatsapp) ? { whatsapp: p.whatsapp } : {};
+  return { pedido: Object.assign({ token: p.token, tipo: p.tipo, texto: p.texto.trim(), titulo: texto(p.titulo).trim(), chamadoId: p.chamadoId || '' }, whatsapp) };
 }
 
 /** O limite por token por dia: { dia, porToken } (outro dia = zera). */
@@ -616,6 +618,7 @@ function chamadoNovo(pedido, link, empresa, agora) {
     mensagens: [mensagemDoCliente(pedido.texto, agora)],
     criadoEm: agora,
     atualizadoEm: agora,
+    ...(pedido.whatsapp ? { whatsapp: pedido.whatsapp } : {}),
   };
 }
 
@@ -809,10 +812,13 @@ const CAMPOS_DO_ESPELHO = {
   comunicados: ['itens', 'atualizadoEm'],
   itemComunicado: ['id', 'titulo', 'texto', 'ate'],
   tickets: ['tickets', 'atualizadoEm'],
+  // os atendimentos do WhatsApp (28/12/2026, whatsapp.js › publicarAtendimento): sem nada do que foi escrito
+  atendimentos: ['itens', 'atualizadoEm'],
+  itemAtendimento: ['protocolo', 'codigo', 'empresa', 'setor', 'quem', 'situacao', 'abertoEm', 'atualizadoEm', 'encerradoEm'],
   ticketNaArea: ['codigo', 'numero', 'assunto', 'validoAte', 'total', 'faltam', 'refazer'],
   serieFat: ['modelo', 'serie', 'primeira', 'ultima', 'notas', 'canceladas', 'valor'],
 };
-const DENTRO = { recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
+const DENTRO = { atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
 
 /** Joga erro se o documento tiver um campo fora da lista branca (em qualquer nível). Devolve o próprio documento. */
 /** Onde está no Drive o arquivo que o cliente mandou (areaClienteRecebidos); '' quando o registro é de outro link ou o caminho sai do Drive. */

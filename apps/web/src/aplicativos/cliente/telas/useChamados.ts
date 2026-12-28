@@ -13,7 +13,7 @@ import { useLocation } from 'react-router';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
-import { DOCUMENTOS_PARA_PEDIR, erroDoPedidoDeDocumento, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
+import { DOCUMENTOS_PARA_PEDIR, empresaDaMensagem, erroDoPedidoDeDocumento, linkDoWhatsapp, mensagemParaSona, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
 import { resumoDasSolicitacoes } from '../dados/solicitacoes';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { comMime } from './useEnviar';
@@ -103,9 +103,26 @@ export function useChamados(casca: DaCasca) {
   const todas = [...area.chamados].sort((a, b) => peso(a.situacao) - peso(b.situacao));
   const contagem = { abertas: 0, respondidas: 0, concluidas: 0, todas: todas.length };
   for (const c of todas) for (const f of ['abertas', 'respondidas', 'concluidas'] as const) if (DO_FILTRO[f](c.situacao)) contagem[f]++;
+  // os atendimentos do WhatsApp (28/12/2026) na mesma lista, depois dos pedidos da mesma situação: só para acompanhar
+  const variasEmpresas = (area.resumo?.empresas?.length ?? 0) > 1;
+  const doWhatsapp = area.atendimentosDoWhatsapp.map(a => {
+    const aberto = ac.atendimentoAberto(a.situacao);
+    return {
+      id: 'wa-' + a.protocolo, situacao: (a.situacao === 'recebido' ? 'aberto' : aberto ? 'em andamento' : 'concluido') as ac.SituacaoDoChamado,
+      titulo: ac.assuntoDoAtendimento(a.setor), rotulo: ac.ROTULO_DO_ATENDIMENTO[a.situacao], atualizada: dia(a.atualizadoEm),
+      previa: [a.quem ? 'com ' + a.quem : ac.setorDoAtendimento(a.setor), variasEmpresas ? a.empresa : ''].filter(Boolean).join(' · '),
+      dados: [
+        ['Protocolo', a.protocolo], ['Setor', ac.setorDoAtendimento(a.setor)], ['Quem atende', a.quem || (aberto ? 'Esperando alguém da equipe' : '')],
+        ['Empresa', variasEmpresas ? a.empresa : ''], ['Aberto em', quando(a.abertoEm)], ['Encerrado em', a.encerradoEm ? quando(a.encerradoEm) : ''],
+      ].filter(([, v]) => v),
+      whatsapp: linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent(mensagemParaSona('do atendimento ' + a.protocolo, a.empresa || empresaDaMensagem(area.resumo?.empresas))),
+    };
+  });
+  for (const a of doWhatsapp) { contagem.todas++; contagem[a.situacao === 'concluido' ? 'concluidas' : 'abertas']++; }
   const visiveis = todas.filter(c => DO_FILTRO[filtro](c.situacao));
+  const noWhatsapp = doWhatsapp.filter(a => DO_FILTRO[filtro](a.situacao));
   // a escolhida: a pedida, ou a primeira da lista
-  const atualId = modo === 'ver' ? (todas.some(c => c.id === escolhida) ? escolhida : visiveis[0]?.id ?? '') : '';
+  const atualId = modo === 'ver' ? (todas.some(c => c.id === escolhida) || doWhatsapp.some(a => a.id === escolhida) ? escolhida : visiveis[0]?.id ?? noWhatsapp[0]?.id ?? '') : '';
 
   const vista = (c: ac.ChamadoDoCliente) => {
     const partes = partesDaSolicitacao(c);
@@ -138,7 +155,7 @@ export function useChamados(casca: DaCasca) {
       escolhida: c.id === atualId,
       // o passo atual do pedido do DP (23/11/2026, ficha processos-visiveis)
       passo: c.passo ?? null,
-      whatsapp: whatsappDaSolicitacao(WHATSAPP_DO_ESCRITORIO, c.titulo),
+      whatsapp: whatsappDaSolicitacao(WHATSAPP_DO_ESCRITORIO, c.titulo, empresaDaMensagem(area.resumo?.empresas)),
       aceitaArquivo: c.situacao !== 'concluido',
       // só a concluída pede a nota; a já avaliada neste aparelho mostra o obrigado
       avaliar: c.situacao === 'concluido',
@@ -256,10 +273,14 @@ export function useChamados(casca: DaCasca) {
       id: f, rotulo: { todas: 'Todas', abertas: 'Abertas', respondidas: 'Respondidas', concluidas: 'Concluídas' }[f], n: contagem[f], ativo: filtro === f,
     })),
     escolherFiltro: setFiltro,
-    lista: visiveis.map(vista), total: todas.length,
+    lista: [...visiveis.map(c => ({ ...vista(c), noWhatsapp: false })), ...noWhatsapp.map(a => ({ ...a, noWhatsapp: true, previaDoEscritorio: false, quemRespondeu: '', escolhida: a.id === atualId }))]
+      .sort((a, b) => peso(a.situacao) - peso(b.situacao)),
+    total: contagem.todas,
+    /** o atendimento do WhatsApp aberto no painel: só de leitura */
+    atendimento: doWhatsapp.find(a => a.id === atualId) ?? null,
     // a linha embaixo do título (13/11/2026: "essa tem que ficar impecável"); 16/11/2026 ("muita informação"): no
     // máximo dois fatos, sem o total (já está na aba Todas)
-    resumo: resumoDasSolicitacoes({ total: todas.length, respondidas: contagem.respondidas, abertas: contagem.abertas }),
+    resumo: resumoDasSolicitacoes({ total: contagem.todas, respondidas: contagem.respondidas, abertas: contagem.abertas }),
     // quem fala na conversa: a empresa (o "Você") com a logo ou as iniciais
     empresa: { nome: area.ficha?.nomeFantasia || area.ficha?.razaoSocial || area.resumo?.empresas?.[0]?.nome || 'Você', logo: area.logo },
     // os passos Recebida › Em andamento › Respondida saíram do painel (16/11/2026: "muita informação"): repetiam o selo

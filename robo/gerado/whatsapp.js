@@ -4,9 +4,9 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 //#region packages/core/src/formatos/documento.ts
 const valorDe = (c) => c.charCodeAt(0) - 48;
-const texto$3 = (v) => String(v ?? "");
-const soNumeros = (v) => texto$3(v).replace(/\D/g, "");
-const semPontuacao = (v) => texto$3(v).toUpperCase().replace(/^\s*(CNPJ|CPF)\b[\s:.]*/, "").replace(/[\s./\\\-‐‑‒–—−]/g, "");
+const texto$4 = (v) => String(v ?? "");
+const soNumeros = (v) => texto$4(v).replace(/\D/g, "");
+const semPontuacao = (v) => texto$4(v).toUpperCase().replace(/^\s*(CNPJ|CPF)\b[\s:.]*/, "").replace(/[\s./\\\-‐‑‒–—−]/g, "");
 const FORMA_DO_CNPJ = /^[A-Z\d]{12}\d{2}$/;
 const TEM_LETRA = /[A-Z]/;
 const PESOS = [
@@ -815,8 +815,8 @@ const TIPOS_DO_PASSO = [
 	"chamado"
 ];
 const MAX_NOTA_DE_PASSAGEM = 500;
-const texto$2 = (v) => typeof v === "string" ? v.trim() : "";
-const uids = (v) => [...new Set((Array.isArray(v) ? v : []).map(texto$2).filter(Boolean))];
+const texto$3 = (v) => typeof v === "string" ? v.trim() : "";
+const uids = (v) => [...new Set((Array.isArray(v) ? v : []).map(texto$3).filter(Boolean))];
 const protocoloFormatado = (ano, n) => ano + "-" + String(Math.max(0, Math.trunc(n))).padStart(6, "0");
 function proximoProtocolo(contador, agora) {
 	const c = contador && typeof contador === "object" ? contador : {};
@@ -849,20 +849,20 @@ function lerFrequente(v) {
 	if (!f || !ehSetor(f.setor)) return null;
 	return {
 		setor: f.setor,
-		...texto$2(f.pessoa) ? { pessoa: texto$2(f.pessoa) } : {},
-		por: texto$2(f.por).slice(0, 80),
-		em: texto$2(f.em)
+		...texto$3(f.pessoa) ? { pessoa: texto$3(f.pessoa) } : {},
+		por: texto$3(f.por).slice(0, 80),
+		em: texto$3(f.em)
 	};
 }
 function lerRedirecionada(v) {
 	const r = v && typeof v === "object" ? v : null;
-	if (!r || !uids(r.para).length || !texto$2(r.em)) return null;
+	if (!r || !uids(r.para).length || !texto$3(r.em)) return null;
 	return {
-		por: texto$2(r.por).slice(0, 80),
-		porUid: texto$2(r.porUid),
+		por: texto$3(r.por).slice(0, 80),
+		porUid: texto$3(r.porUid),
 		para: uids(r.para),
-		nota: texto$2(r.nota).slice(0, 500),
-		em: texto$2(r.em),
+		nota: texto$3(r.nota).slice(0, 500),
+		em: texto$3(r.em),
 		...ehSetor(r.setor) ? { setor: r.setor } : {}
 	};
 }
@@ -872,57 +872,61 @@ function redirecionadaNaTela(marca, mensagens, uid, veTodas) {
 }
 function lerAtendimento(v) {
 	const a = v && typeof v === "object" ? v : null;
-	if (!a || !/^\d{4}-\d{6}$/.test(texto$2(a.protocolo)) || !ehSetor(a.setor)) return null;
+	if (!a || !/^\d{4}-\d{6}$/.test(texto$3(a.protocolo)) || !ehSetor(a.setor)) return null;
 	const passos = (Array.isArray(a.passos) ? a.passos : []).map((p) => p && typeof p === "object" ? p : null).filter((p) => !!p && ehSetor(p.setor) && TIPOS_DO_PASSO.includes(p.tipo)).map((p) => ({
-		em: texto$2(p.em),
+		em: texto$3(p.em),
 		tipo: p.tipo,
 		setor: p.setor,
-		por: texto$2(p.por),
+		por: texto$3(p.por),
 		...uids(p.para).length ? { para: uids(p.para) } : {},
-		...texto$2(p.nota) ? { nota: texto$2(p.nota).slice(0, 500) } : {},
-		...texto$2(p.porUid) ? { porUid: texto$2(p.porUid) } : {},
+		...texto$3(p.nota) ? { nota: texto$3(p.nota).slice(0, 500) } : {},
+		...texto$3(p.porUid) ? { porUid: texto$3(p.porUid) } : {},
 		...p.fila === true ? { fila: true } : {}
 	}));
 	const aceito = a.aceitoPor && typeof a.aceitoPor === "object" ? a.aceitoPor : {};
 	const passagem = a.passagem && typeof a.passagem === "object" ? a.passagem : {};
 	return {
-		protocolo: texto$2(a.protocolo),
+		protocolo: texto$3(a.protocolo),
 		setor: a.setor,
 		status: a.status === "encerrado" ? "encerrado" : "aberto",
-		abertoEm: texto$2(a.abertoEm),
+		abertoEm: texto$3(a.abertoEm),
 		responsaveis: uids(a.responsaveis),
 		passos,
-		...texto$2(aceito.uid) ? { aceitoPor: {
-			uid: texto$2(aceito.uid),
-			nome: texto$2(aceito.nome),
-			em: texto$2(aceito.em)
+		.../^\d{1,8}$/.test(texto$3(a.codigo)) ? {
+			codigo: texto$3(a.codigo),
+			empresa: texto$3(a.empresa).slice(0, 120)
+		} : {},
+		...texto$3(aceito.uid) ? { aceitoPor: {
+			uid: texto$3(aceito.uid),
+			nome: texto$3(aceito.nome),
+			em: texto$3(aceito.em)
 		} } : {},
-		...texto$2(passagem.nota) ? { passagem: {
-			nota: texto$2(passagem.nota).slice(0, 500),
-			por: texto$2(passagem.por),
-			em: texto$2(passagem.em),
+		...texto$3(passagem.nota) ? { passagem: {
+			nota: texto$3(passagem.nota).slice(0, 500),
+			por: texto$3(passagem.por),
+			em: texto$3(passagem.em),
 			...passagem.devolvido === true ? { devolvido: true } : {}
 		} } : {},
 		...itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {},
 		...palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {},
-		...texto$2(a.encerradoEm) ? { encerradoEm: texto$2(a.encerradoEm) } : {},
-		...texto$2(a.encerradoPor) ? { encerradoPor: texto$2(a.encerradoPor) } : {},
+		...texto$3(a.encerradoEm) ? { encerradoEm: texto$3(a.encerradoEm) } : {},
+		...texto$3(a.encerradoPor) ? { encerradoPor: texto$3(a.encerradoPor) } : {},
 		...a.motivo === "equipe" || a.motivo === "sem-resposta" || a.motivo === "troca" ? { motivo: a.motivo } : {},
 		...a.resultado === "nao-concluido" ? {
 			resultado: "nao-concluido",
 			...ehPorQue(a.porQue) ? { porQue: a.porQue } : {},
-			...texto$2(a.explicacao) ? { explicacao: texto$2(a.explicacao).slice(0, 300) } : {},
-			...texto$2(a.motivoDaEquipe) ? { motivoDaEquipe: texto$2(a.motivoDaEquipe).slice(0, 200) } : {}
+			...texto$3(a.explicacao) ? { explicacao: texto$3(a.explicacao).slice(0, 300) } : {},
+			...texto$3(a.motivoDaEquipe) ? { motivoDaEquipe: texto$3(a.motivoDaEquipe).slice(0, 200) } : {}
 		} : {},
 		...Number(a.nota) >= 1 && Number(a.nota) <= 5 ? { nota: Math.trunc(Number(a.nota)) } : {},
-		...texto$2(a.comentario) ? { comentario: texto$2(a.comentario).slice(0, 300) } : {}
+		...texto$3(a.comentario) ? { comentario: texto$3(a.comentario).slice(0, 300) } : {}
 	};
 }
 const comPasso = (a, p) => [...a.passos, p].slice(-30);
 const MAX_ITENS_DO_PEDIDO = 8;
 function itensDoPedido(v) {
 	const vistos = /* @__PURE__ */ new Set();
-	return (Array.isArray(v) ? v : []).map((x) => texto$2(x).replace(/\s+/g, " ").slice(0, 200)).filter((x) => {
+	return (Array.isArray(v) ? v : []).map((x) => texto$3(x).replace(/\s+/g, " ").slice(0, 200)).filter((x) => {
 		const k = x.toLowerCase();
 		if (!x || vistos.has(k)) return false;
 		vistos.add(k);
@@ -957,7 +961,7 @@ function oQueOPedidoNaoDiz(disse, itens, em) {
 }
 const MAX_PALAVRAS_DO_CLIENTE = 300;
 function palavrasDoCliente(v) {
-	const t = texto$2(v).replace(/[ ]+/g, " ");
+	const t = texto$3(v).replace(/[ ]+/g, " ");
 	const letras = t.replace(/[^a-zA-Z]/g, "");
 	return letras.length < 3 || /^(menu|inicio|opcoes|voltar)$/i.test(letras) ? "" : t.slice(0, 300);
 }
@@ -984,7 +988,7 @@ function atendimentoEncaminhado(a, setor, responsaveis, agora, por, extra = {}) 
 	const resto = { ...a };
 	delete resto.aceitoPor;
 	delete resto.passagem;
-	const nota = texto$2(extra.nota).slice(0, 500);
+	const nota = texto$3(extra.nota).slice(0, 500);
 	const dono = extra.dono && para.includes(extra.dono.uid) ? { aceitoPor: {
 		uid: extra.dono.uid,
 		nome: extra.dono.nome,
@@ -997,7 +1001,7 @@ function atendimentoEncaminhado(a, setor, responsaveis, agora, por, extra = {}) 
 		por,
 		para,
 		...nota ? { nota } : {},
-		...texto$2(extra.porUid) ? { porUid: texto$2(extra.porUid) } : {},
+		...texto$3(extra.porUid) ? { porUid: texto$3(extra.porUid) } : {},
 		...nota && !extra.dono ? { fila: true } : {}
 	};
 	return {
@@ -1127,8 +1131,8 @@ function atendimentoEncerrado(a, agora, por, motivo, fim) {
 	delete resto.porQue;
 	delete resto.explicacao;
 	delete resto.motivoDaEquipe;
-	const explicacao = texto$2(fim?.explicacao).slice(0, 300);
-	const livre = texto$2(fim?.motivoDaEquipe).slice(0, 200);
+	const explicacao = texto$3(fim?.explicacao).slice(0, 300);
+	const livre = texto$3(fim?.motivoDaEquipe).slice(0, 200);
 	const semConcluir = fim?.resultado === "nao-concluido" ? {
 		resultado: "nao-concluido",
 		...ehPorQue(fim.porQue) ? { porQue: fim.porQue } : {},
@@ -1322,7 +1326,7 @@ const COMENTARIO_VALE_MS = 6e5;
 const comPonto = (t) => /[.!?…)]$/.test(t) ? t : t + ".";
 function textoDoEncerrado(protocolo, motivo, resultado = "concluido", semConcluir) {
 	const m = MOTIVOS_SEM_CONCLUIR.find((x) => x.valor === semConcluir?.porQue);
-	const explicacao = texto$2(semConcluir?.explicacao).slice(0, 300);
+	const explicacao = texto$3(semConcluir?.explicacao).slice(0, 300);
 	if (resultado === "nao-concluido" && motivo === "equipe" && m && (m.cliente || explicacao)) {
 		const inicio = "Encerramos o atendimento *nº " + protocolo + "* sem concluir";
 		return (m.cliente ? inicio + ": *" + m.cliente + "*." + (explicacao ? " " + comPonto(explicacao) : "") : inicio + ". " + comPonto(explicacao)) + " " + m.fim;
@@ -1365,7 +1369,7 @@ function setorQueResponde(origem) {
 	return origem === "lote-fiscal" || origem === "avisoGuias" ? "fiscal" : "contabil";
 }
 const chave$2 = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-const SETORES$1 = [
+const SETORES$2 = [
 	"dp",
 	"fiscal",
 	"contabil"
@@ -1380,7 +1384,7 @@ function quemResponde(equipe, setor, responsavel) {
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
 }
-const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && (SETORES$1.some((s) => doSetor$2(p, s)) || p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
+const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && !!p.nome && (SETORES$2.some((s) => doSetor$2(p, s)) || p.nivel === "diretor" || p.nivel === "dono")).map((p) => p.uid);
 const FICA_COM_A_PESSOA_MS = 144e5;
 const pediuOMenu = (recebido) => chave$2(recebido) === "menu" || VOLTAR_AO_MENU.test(recebido.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
 const VOLTAR_AO_MENU = /^(?:[a-z0-9]+ ){0,6}?(?:volt\w*|ir) (?:tudo )?(?:pro|pra|para|ao|no|a)(?: o)? (?:menu|inicio|comeco)(?: (?:inicial|principal|por favor|sona+))*$|^menu(?: (?:inicial|principal|por favor|sona+))+$/;
@@ -1424,7 +1428,7 @@ function quemVeONadszap(equipe, uids, setor) {
 	const ficam = uids.filter((u) => abrem.some((p) => p.uid === u && fica(p)) || !equipe.some((p) => p.uid === u));
 	if (ficam.length) return ficam;
 	const antes = equipe.find((p) => p.uid === uids[0]);
-	const s = setor || SETORES$1.find((x) => antes?.departamento === x) || SETORES$1.find((x) => !!antes && doSetor$2(antes, x));
+	const s = setor || SETORES$2.find((x) => antes?.departamento === x) || SETORES$2.find((x) => !!antes && doSetor$2(antes, x));
 	const doDepartamento = abrem.filter((p) => !!s && p.departamento === s);
 	const daRole = veem.filter((p) => !!s && doSetor$2(p, s));
 	return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem.length ? veem : abrem).map((p) => p.uid);
@@ -1733,8 +1737,8 @@ const MAX_RESPOSTA_DO_SABER = 1200;
 const MAX_TRECHOS_DO_SABER = 8;
 const MAX_LETRAS_DO_SABER = 4e3;
 const MAX_LETRAS_DA_LEGISLACAO = 1200;
-const texto$1 = (v) => typeof v === "string" ? v.trim() : "";
-const SETORES = [
+const texto$2 = (v) => typeof v === "string" ? v.trim() : "";
+const SETORES$1 = [
 	"fiscal",
 	"contabil",
 	"dp"
@@ -1742,17 +1746,17 @@ const SETORES = [
 function lerItemDoSaber(v, i = 0) {
 	if (!v || typeof v !== "object") return null;
 	const x = v;
-	const pergunta = texto$1(x.pergunta).slice(0, 400);
-	const resposta = texto$1(x.resposta).slice(0, MAX_RESPOSTA_DO_SABER);
+	const pergunta = texto$2(x.pergunta).slice(0, 400);
+	const resposta = texto$2(x.resposta).slice(0, MAX_RESPOSTA_DO_SABER);
 	if (!pergunta || !resposta) return null;
 	return {
-		id: texto$1(x.id).slice(0, 60) || "item-" + (i + 1),
+		id: texto$2(x.id).slice(0, 60) || "item-" + (i + 1),
 		pergunta,
 		resposta,
-		setor: SETORES.includes(texto$1(x.setor)) ? texto$1(x.setor) : "",
+		setor: SETORES$1.includes(texto$2(x.setor)) ? texto$2(x.setor) : "",
 		aprovado: x.aprovado === true,
-		por: texto$1(x.por).slice(0, 80),
-		em: texto$1(x.em).slice(0, 30)
+		por: texto$2(x.por).slice(0, 80),
+		em: texto$2(x.em).slice(0, 30)
 	};
 }
 function lerSaber(doc) {
@@ -1791,11 +1795,11 @@ function legislacaoDoDp(doBanco) {
 		texto: [l.texto, l.observacoes].filter(Boolean).join("\n\n")
 	});
 	for (const l of doBanco) {
-		if (!l || !texto$1(l.id)) continue;
+		if (!l || !texto$2(l.id)) continue;
 		porId.set(l.id, {
 			id: l.id,
-			assunto: texto$1(l.assunto),
-			texto: [texto$1(l.texto), texto$1(l.observacoes)].filter(Boolean).join("\n\n"),
+			assunto: texto$2(l.assunto),
+			texto: [texto$2(l.texto), texto$2(l.observacoes)].filter(Boolean).join("\n\n"),
 			excluida: l.excluida === true
 		});
 	}
@@ -1948,7 +1952,7 @@ const SABER_INICIAL = [
 	R("informe-de-rendimentos", "contabil", "informe de rendimentos, comprovante de rendimentos, pró-labore no imposto de renda", "O informe de rendimentos da empresa (pró-labore, lucros e salários) sai pelo escritório no começo do ano. Peça por aqui dizendo de qual pessoa e de qual ano."),
 	R("pro-labore", "contabil", "pró-labore, retirada do sócio, distribuição de lucros, quanto posso retirar", "Pró-labore é o pagamento do sócio que trabalha na empresa: tem desconto de INSS e, conforme o valor, de imposto de renda. A distribuição de lucros é a parte do lucro que a empresa apurou, e tem regras próprias. Para saber quanto dá para retirar, ou para mudar o valor do pró-labore, diga por aqui o que precisa, que o Contábil avalia a sua empresa. Evite retirar valor alto sem falar antes com o Contábil."),
 	R("honorarios", "", "honorários, mensalidade do escritório, boleto do escritório, segunda via do boleto", "O boleto dos honorários vem por aqui e fica na Área do Cliente. Para a 2ª via, digite *menu* e escolha Boleto de honorários."),
-	R("area-do-cliente", "", "área do cliente, site do escritório, senha, acessar documentos, login", "Na Área do Cliente ficam as guias, as certidões, os documentos e os boletos da empresa. Se não tem acesso ou esqueceu a senha, peça por aqui que a equipe ajuda."),
+	R("area-do-cliente", "", "área do cliente, site do escritório, senha, acessar documentos, login", "Na Área do Cliente ficam as guias, as certidões, os documentos e os boletos da empresa. Ela fica em https://nilmacontabilidade.com/cliente e abre com o e-mail e a senha. Para criar ou trocar a senha, digite o e-mail e toque em Primeiro acesso ou esqueceu a senha: o link chega no e-mail. Se não chegar, a equipe ajuda."),
 	R("fim-de-ano", "", "fim de ano, fechamento do ano, recesso do escritório, o que mandar no fim do ano", "No fim do ano, além do de sempre, o escritório pede o inventário do estoque em 31/12 (a carta de balanço), até 10/01. No dia 24 de dezembro o atendimento vai até as 11h, no dia 31 até as 13h, e nos dias 25 de dezembro e 1º de janeiro não há expediente."),
 	R("endereco-e-horario", "", "endereço do escritório, onde fica o escritório, localização, horário de atendimento, que horas abre, que horas fecha", "O escritório atende de segunda a quinta, das 7h30 às 18h, e na sexta, das 7h30 às 17h30. Não abre em fim de semana nem feriado. O endereço: confirmar com a equipe."),
 	R("dp-admissao", "dp", "contratar funcionário, admissão, registrar empregado, documentos do funcionário novo", "Fale com o DP antes do primeiro dia de trabalho: o registro precisa estar enviado até o dia anterior ao início. Mande nome, cargo, salário, horário e data de início, e a foto ou o PDF de: RG e CPF, comprovante de endereço, título de eleitor, certidão de nascimento ou casamento, certidão e CPF dos filhos, se tiver, e dados da carteira de trabalho digital. O exame admissional é feito antes de começar. Se faltar algum documento, o DP avisa."),
@@ -2147,20 +2151,22 @@ const pessoasDaTarefa = (t) => [.../* @__PURE__ */ new Set([t.criadaPor.uid, t.r
 //#endregion
 //#region packages/core/src/robos/whatsappAtendimento.ts
 const NUMERO_DO_ESCRITORIO = "553891383638";
-const texto = (v) => typeof v === "string" ? v : v == null ? "" : String(v);
+const texto$1 = (v) => typeof v === "string" ? v : v == null ? "" : String(v);
 function numeroDoWhatsapp(telefone) {
-	const d = texto(telefone).replace(/\D/g, "").replace(/^0+/, "");
+	const d = texto$1(telefone).replace(/\D/g, "").replace(/^0+/, "");
 	if (d.length === 10 || d.length === 11) return "55" + d;
 	if (d.startsWith("55") && (d.length === 12 || d.length === 13)) return d;
 	return "";
 }
 function numeroFormatado(numero) {
-	const d = texto(numero).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+	const d = texto$1(numero).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
 	if (d.length === 11) return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
 	if (d.length === 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
 	return d;
 }
 const CHAVES_DESLIGADAS = {
+	avisoPedidos: false,
+	pixNasGuias: false,
 	guias: false,
 	boletos: false,
 	mandei: false,
@@ -2300,6 +2306,16 @@ const CHAVES_DO_WHATSAPP = [
 		explica: "Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia."
 	},
 	{
+		chave: "avisoPedidos",
+		rotulo: "Aviso de pedido respondido",
+		explica: "Quando a equipe responde ou conclui um pedido da Área do Cliente, a Sona avisa no WhatsApp de quem pediu (ou no do cadastro), só no horário do escritório. Vai o assunto e o link, nunca a resposta."
+	},
+	{
+		chave: "pixNasGuias",
+		rotulo: "Pix junto com a guia",
+		explica: "Depois do PDF de uma guia que ainda não venceu, a Sona manda o Pix copia e cola lido na própria guia, sozinho numa mensagem. Se o código não estiver na guia, ou não conferir com o valor, não manda nada."
+	},
+	{
 		chave: "liberado",
 		rotulo: "Liberar para clientes",
 		explica: "Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE)."
@@ -2309,8 +2325,10 @@ const CODIGO_DE_EMPRESA = /^\d{1,8}$/;
 function lerChaves(bruto) {
 	if (!bruto || typeof bruto !== "object") return { ...CHAVES_DESLIGADAS };
 	const d = bruto;
-	const empresa = texto(d.empresaDeTeste).trim();
+	const empresa = texto$1(d.empresaDeTeste).trim();
 	return {
+		avisoPedidos: d.avisoPedidos === true,
+		pixNasGuias: d.pixNasGuias === true,
 		guias: d.guias === true,
 		boletos: d.boletos === true,
 		mandei: d.mandei === true,
@@ -2335,8 +2353,8 @@ function lerChaves(bruto) {
 		liberado: d.liberado === true,
 		empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : "",
 		numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
-		atualizadoEm: texto(d.atualizadoEm),
-		atualizadoPor: texto(d.atualizadoPor)
+		atualizadoEm: texto$1(d.atualizadoEm),
+		atualizadoPor: texto$1(d.atualizadoPor)
 	};
 }
 function chavesParaGravar(c, quem, agoraIso) {
@@ -2345,6 +2363,8 @@ function chavesParaGravar(c, quem, agoraIso) {
 	const ruins = c.numerosDeTeste.filter((n) => n.trim() && !numeroDoWhatsapp(n));
 	if (ruins.length) throw new Error("Número de teste inválido: " + ruins.join(", ") + " (use DDD + número).");
 	return {
+		avisoPedidos: c.avisoPedidos,
+		pixNasGuias: c.pixNasGuias,
 		guias: c.guias,
 		boletos: c.boletos,
 		mandei: c.mandei,
@@ -2571,18 +2591,18 @@ function mensagemDoMandei(d, atende) {
 }
 const obj = (v) => v && typeof v === "object" ? v : null;
 function numeroDoJid(jid) {
-	const j = texto(jid);
+	const j = texto$1(jid);
 	if (!j.endsWith("@s.whatsapp.net")) return "";
 	return j.split("@")[0].split(":")[0].replace(/\D/g, "");
 }
 function textoDoResto(c) {
 	if (obj(c.stickerMessage)) return "Figurinha";
 	const l = obj(c.locationMessage) || obj(c.liveLocationMessage);
-	if (l) return "📍 " + [texto(l.name), "https://maps.google.com/?q=" + Number(l.degreesLatitude) + "," + Number(l.degreesLongitude)].filter(Boolean).join(" ");
+	if (l) return "📍 " + [texto$1(l.name), "https://maps.google.com/?q=" + Number(l.degreesLatitude) + "," + Number(l.degreesLongitude)].filter(Boolean).join(" ");
 	const contato = obj(c.contactMessage);
-	if (contato) return "👤 " + texto(contato.displayName) + " " + (/waid=(\d+)/.exec(texto(contato.vcard))?.[1] || "");
+	if (contato) return "👤 " + texto$1(contato.displayName) + " " + (/waid=(\d+)/.exec(texto$1(contato.vcard))?.[1] || "");
 	const enquete = obj(c.pollCreationMessage) || obj(c.pollCreationMessageV2) || obj(c.pollCreationMessageV3);
-	return enquete ? "📊 " + texto(enquete.name) : "";
+	return enquete ? "📊 " + texto$1(enquete.name) : "";
 }
 const textoNaConversa = (r) => (r.tipo === "outro" ? r.texto : textoDaResposta(respostaParaGravar(r, r.em))).trim();
 const SO_O_CONTEUDO = {
@@ -2606,14 +2626,14 @@ function citacaoDa(m) {
 function previaDoLink(m) {
 	const msg = obj(m), c = msg && conteudoDaMensagem(msg), ext = c && obj(c.extendedTextMessage);
 	if (!ext) return void 0;
-	const url = texto(ext.matchedText) || texto(ext.canonicalUrl);
-	const titulo = texto(ext.title).slice(0, 120);
+	const url = texto$1(ext.matchedText) || texto$1(ext.canonicalUrl);
+	const titulo = texto$1(ext.title).slice(0, 120);
 	if (!/^https?:\/\//.test(url) || !titulo) return void 0;
 	const t = ext.jpegThumbnail, b = typeof t === "string" ? t : t instanceof Uint8Array ? paraBase64(t) : "";
 	return {
 		url: url.slice(0, 500),
 		titulo,
-		...texto(ext.description) ? { descricao: texto(ext.description).slice(0, 160) } : {},
+		...texto$1(ext.description) ? { descricao: texto$1(ext.description).slice(0, 160) } : {},
 		...b && b.length <= 16e3 ? { foto: "data:image/jpeg;base64," + b } : {}
 	};
 }
@@ -2624,20 +2644,20 @@ function foiEncaminhada(m) {
 function eventoDaMensagem(m) {
 	const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
 	if (!msg || !c || !key) return null;
-	const jid = texto(key.remoteJid);
+	const jid = texto$1(key.remoteJid);
 	const base = {
-		jid: ehGrupo(jid) ? jid : texto(key.remoteJidAlt) || jid,
+		jid: ehGrupo(jid) ? jid : texto$1(key.remoteJidAlt) || jid,
 		minha: key.fromMe === true,
-		quem: texto(msg.pushName) || "cliente"
+		quem: texto$1(msg.pushName) || "cliente"
 	};
 	const reacao = obj(c.reactionMessage);
 	if (reacao) return {
 		...base,
-		alvo: texto(obj(reacao.key)?.id),
-		mudar: { reacao: texto(reacao.text) }
+		alvo: texto$1(obj(reacao.key)?.id),
+		mudar: { reacao: texto$1(reacao.text) }
 	};
 	const p = obj(c.protocolMessage) || obj(obj(obj(c.editedMessage)?.message)?.protocolMessage);
-	const alvo = texto(obj(p?.key)?.id);
+	const alvo = texto$1(obj(p?.key)?.id);
 	if (!p || !alvo) return null;
 	const editada = obj(p.editedMessage);
 	if (editada) {
@@ -2735,17 +2755,17 @@ function midiaDaMensagem(m) {
 	]) {
 		const d = obj(c[tipo + "Message"]);
 		if (!d) continue;
-		const caminho = texto(d.directPath), chave = base64(d.mediaKey), id = texto(key.id);
+		const caminho = texto$1(d.directPath), chave = base64(d.mediaKey), id = texto$1(key.id);
 		if (!caminho || !chave || !id) return void 0;
 		const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
 		const tamanho = Number(typeof d.fileLength === "object" && d.fileLength ? d.fileLength.low : d.fileLength) || 0;
 		return {
 			id,
-			jid: texto(key.remoteJid),
+			jid: texto$1(key.remoteJid),
 			minha: key.fromMe === true,
 			tipo,
-			nome: (texto(d.fileName) || nome + extensao).slice(0, 120),
-			mime: texto(d.mimetype),
+			nome: (texto$1(d.fileName) || nome + extensao).slice(0, 120),
+			mime: texto$1(d.mimetype),
 			tamanho,
 			caminho,
 			chave,
@@ -2786,7 +2806,7 @@ function lerMensagemRecebida(m) {
 	const msg = obj(m);
 	const key = obj(msg?.key);
 	if (!msg || !key || key.fromMe === true) return null;
-	const remoto = texto(key.remoteJid);
+	const remoto = texto$1(key.remoteJid);
 	if (!remoto || remoto.endsWith("@g.us") || remoto.endsWith("@broadcast") || remoto === "status@broadcast" || remoto.endsWith("@newsletter")) return null;
 	const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
 	if (!numero) return null;
@@ -2795,7 +2815,7 @@ function lerMensagemRecebida(m) {
 	const segundos = Number(typeof msg.messageTimestamp === "object" && msg.messageTimestamp ? msg.messageTimestamp.low : msg.messageTimestamp);
 	const em = Number.isFinite(segundos) && segundos > 0 ? (/* @__PURE__ */ new Date(segundos * 1e3)).toISOString() : "";
 	const base = {
-		id: texto(key.id),
+		id: texto$1(key.id),
 		numero,
 		em
 	};
@@ -2814,35 +2834,35 @@ function lerMensagemRecebida(m) {
 		arquivo: ""
 	};
 	if (doc) {
-		const nome = texto(doc.fileName).slice(0, 120);
-		const pdf = texto(doc.mimetype) === "application/pdf" || /\.pdf$/i.test(nome);
+		const nome = texto$1(doc.fileName).slice(0, 120);
+		const pdf = texto$1(doc.mimetype) === "application/pdf" || /\.pdf$/i.test(nome);
 		return {
 			...base,
 			tipo: pdf ? "pdf" : "documento",
-			texto: texto(doc.caption),
+			texto: texto$1(doc.caption),
 			arquivo: nome,
-			mime: texto(doc.mimetype) || (pdf ? "application/pdf" : "")
+			mime: texto$1(doc.mimetype) || (pdf ? "application/pdf" : "")
 		};
 	}
 	if (obj(c.imageMessage)) return {
 		...base,
 		tipo: "imagem",
-		texto: texto(obj(c.imageMessage)?.caption),
+		texto: texto$1(obj(c.imageMessage)?.caption),
 		arquivo: "",
-		mime: texto(obj(c.imageMessage)?.mimetype) || "image/jpeg"
+		mime: texto$1(obj(c.imageMessage)?.mimetype) || "image/jpeg"
 	};
 	if (obj(c.audioMessage)) return {
 		...base,
 		tipo: "audio",
 		texto: "",
 		arquivo: "",
-		mime: texto(obj(c.audioMessage)?.mimetype) || "audio/ogg",
+		mime: texto$1(obj(c.audioMessage)?.mimetype) || "audio/ogg",
 		duracao: Number(obj(c.audioMessage)?.seconds) || 0
 	};
 	if (obj(c.videoMessage)) return {
 		...base,
 		tipo: "video",
-		texto: texto(obj(c.videoMessage)?.caption),
+		texto: texto$1(obj(c.videoMessage)?.caption),
 		arquivo: ""
 	};
 	if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage || c.editedMessage || c.albumMessage || c.pinInChatMessage || c.keepInChatMessage || c.encReactionMessage || c.encEventResponseMessage || c.messageHistoryNotice) return null;
@@ -2857,12 +2877,12 @@ function lerVotoRecebido(m) {
 	const msg = obj(m);
 	const key = obj(msg?.key);
 	if (!msg || !key || key.fromMe === true) return null;
-	const remoto = texto(key.remoteJid);
+	const remoto = texto$1(key.remoteJid);
 	if (!remoto || remoto.endsWith("@g.us") || remoto.endsWith("@broadcast") || remoto.endsWith("@newsletter")) return null;
 	const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
 	const p = obj(conteudoDaMensagem(msg)?.pollUpdateMessage);
 	const voto = obj(p?.vote);
-	const enquete = texto(obj(p?.pollCreationMessageKey)?.id);
+	const enquete = texto$1(obj(p?.pollCreationMessageKey)?.id);
 	if (!numero || !p || !voto || !enquete || !voto.encPayload || !voto.encIv) return null;
 	const segundos = Number(typeof msg.messageTimestamp === "object" && msg.messageTimestamp ? msg.messageTimestamp.low : msg.messageTimestamp);
 	const votantes = [...new Set([
@@ -2871,9 +2891,9 @@ function lerVotoRecebido(m) {
 		key.participant,
 		key.senderPn,
 		remoto
-	].map(texto).filter(Boolean))];
+	].map(texto$1).filter(Boolean))];
 	return {
-		id: texto(key.id),
+		id: texto$1(key.id),
 		numero,
 		em: Number.isFinite(segundos) && segundos > 0 ? (/* @__PURE__ */ new Date(segundos * 1e3)).toISOString() : "",
 		enquete,
@@ -2894,7 +2914,7 @@ function respostaParaGravar(r, agoraIso) {
 	};
 }
 function textoDaResposta(r) {
-	const t = texto(r.texto).trim();
+	const t = texto$1(r.texto).trim();
 	const oque = {
 		pdf: "mandou um PDF",
 		documento: "mandou um arquivo",
@@ -3301,8 +3321,8 @@ function registrosDaPasta(meses, codigo) {
 		};
 		const tirados = new Set(Array.isArray(fora?.arquivos) ? fora.arquivos.map(String) : []);
 		const arquivos = (Array.isArray(cli?.arquivos) ? cli.arquivos : []).map((a) => obj(a)).filter((a) => !!a && typeof a.i === "string" && !!a.i && !tirados.has(a.i)).map((a) => ({
-			nome: texto(a.n) || "documento",
-			id: texto(a.i)
+			nome: texto$1(a.n) || "documento",
+			id: texto$1(a.i)
 		}));
 		return {
 			competencia: m.competencia,
@@ -3366,27 +3386,27 @@ function respostasDoPedido(bruto) {
 			"outro"
 		].includes(x.tipo) ? x.tipo : "outro";
 		return {
-			em: texto(x.em),
+			em: texto$1(x.em),
 			tipo,
-			texto: texto(x.texto),
-			...texto(x.arquivo) ? { arquivo: texto(x.arquivo) } : {}
+			texto: texto$1(x.texto),
+			...texto$1(x.arquivo) ? { arquivo: texto$1(x.arquivo) } : {}
 		};
 	});
 }
 function lerRespostaRecebida(id, bruto) {
 	const d = obj(bruto) || {};
 	const respostas = respostasDoPedido(d.respostas);
-	const origem = texto(d.origem);
+	const origem = texto$1(d.origem);
 	return {
 		id,
-		empresa: texto(d.empresa) || texto(d.clienteNome) || "Cliente",
-		origem: ORIGENS_DO_PEDIDO[origem] || (texto(d.tipo) === "whatsapp" ? "Pedir extratos" : "WhatsApp"),
+		empresa: texto$1(d.empresa) || texto$1(d.clienteNome) || "Cliente",
+		origem: ORIGENS_DO_PEDIDO[origem] || (texto$1(d.tipo) === "whatsapp" ? "Pedir extratos" : "WhatsApp"),
 		numero: d.tipo === "whatsapp-recebida" ? numeroFormatado(d.numero) : "",
-		quando: texto(d.respondidoEm),
+		quando: texto$1(d.respondidoEm),
 		pedeEscritorio: d.pedeEscritorio === true,
 		teste: d.teste === true,
 		respostas,
-		ultima: texto(d.ultimaResposta) || (respostas.length ? textoDaResposta(respostas[respostas.length - 1]) : "")
+		ultima: texto$1(d.ultimaResposta) || (respostas.length ? textoDaResposta(respostas[respostas.length - 1]) : "")
 	};
 }
 function desdeDasRespostas(agora) {
@@ -3458,7 +3478,7 @@ function perguntaAoClaude(recebido, empresa) {
 	return "Empresa: " + nomeDaEmpresa(empresa).slice(0, 120) + "\nMensagem do cliente (entre as marcas):\n<<<\n" + semNumerosLongos(recebido).slice(0, MAX_LETRAS_PARA_O_CLAUDE) + "\n>>>";
 }
 function opcaoDoClaude(saida) {
-	const m = texto(saida).match(/\{[^{}]*"opcao"\s*:\s*(null|\d)[^{}]*\}/);
+	const m = texto$1(saida).match(/\{[^{}]*"opcao"\s*:\s*(null|\d)[^{}]*\}/);
 	if (!m || m[1] === "null") return null;
 	const n = Number(m[1]);
 	return n === 0 || n >= 1 && n <= OPCOES.length ? n : null;
@@ -3609,7 +3629,8 @@ const REGRAS_DA_CONVERSA = [
 	"- Se o cliente pedir uma pessoa, um humano, o responsável ou uma ligação: ponha em \"equipe\" e responda \"Certo, vou chamar alguém para falar com você.\"; nunca o dispense. Reunião ou visita: pergunte o assunto e o dia, sem oferecer nem confirmar horário, e ponha em \"equipe\".",
 	"- Propaganda ou oferta: diga só que este número é para assuntos da contabilidade, sem aceitar nem recusar, sem \"equipe\".",
 	"- Se o SABER DO ESCRITÓRIO já responde, não ponha em \"equipe\": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em \"equipe\".",
-	"- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado (\"Aproveitando: ainda falta o extrato de <mês>\")."
+	"- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado (\"Aproveitando: ainda falta o extrato de <mês>\").",
+	"- \"Como está meu pedido?\": responda pelas linhas \"Pedido na Área do Cliente\" das INFORMAÇÕES (a situação e o passo), sem prometer prazo e sem abrir outro \"chamado\" do mesmo assunto. Se ele estiver cobrando, ponha também em \"equipe\". Pix de uma guia: escolha a guia da LISTA; nunca escreva um código nem garanta que ela tem Pix."
 ].join("\n");
 const A_IA_CUIDA = "VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em \"equipe\" ou \"chamado\") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só \"em que posso ajudar?\" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.";
 const INSTRUCOES_DO_ESCRITOR = [
@@ -3653,7 +3674,7 @@ function conversaParaOClaude(d) {
 				"INFORMAÇÕES DA EMPRESA:",
 				...d.informacoes.slice(0, o.infos),
 				""
-			] : ["INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão as certidões e os honorários)", ""],
+			] : ["INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão os pedidos, as certidões e os honorários)", ""],
 			...saberNaPergunta(d.saber || []),
 			"",
 			"CONVERSA ATÉ AGORA (o que a equipe falou por telefone ou por outro meio não aparece aqui):",
@@ -3733,7 +3754,7 @@ const TIPOS_DE_CHAMADO = [
 const MAX_ITENS_PARA_A_EQUIPE = 5;
 const avisoDosQueFicaram = (ficaram) => ficaram ? "Mando 5 arquivos por vez, e " + (ficaram === 1 ? "ficou 1" : "ficaram " + ficaram) + " para depois. Quer que eu mande o restante?" : "";
 function respostaDoEscritor(saida, documentos) {
-	const s = texto(saida);
+	const s = texto$1(saida);
 	const ini = s.indexOf("{");
 	const fim = s.lastIndexOf("}");
 	if (ini < 0 || fim <= ini) return null;
@@ -3743,21 +3764,21 @@ function respostaDoEscritor(saida, documentos) {
 	} catch {
 		return null;
 	}
-	const resposta = texto(j?.resposta).trim().slice(0, MAX_LETRAS_DA_RESPOSTA_DO_CLAUDE);
+	const resposta = texto$1(j?.resposta).trim().slice(0, MAX_LETRAS_DA_RESPOSTA_DO_CLAUDE);
 	if (!j || !resposta) return null;
 	const porCodigo = new Map(documentos.map((d) => [d.codigo, d]));
-	const escolhidos = (Array.isArray(j.documentos) ? j.documentos : []).map((c) => porCodigo.get(texto(c).trim().toUpperCase())).filter((d) => !!d);
+	const escolhidos = (Array.isArray(j.documentos) ? j.documentos : []).map((c) => porCodigo.get(texto$1(c).trim().toUpperCase())).filter((d) => !!d);
 	const ch = obj(j.chamado);
-	const tipo = texto(ch?.tipo);
-	const textoDoChamado = texto(ch?.texto).trim().slice(0, 3500);
+	const tipo = texto$1(ch?.tipo);
+	const textoDoChamado = texto$1(ch?.texto).trim().slice(0, 3500);
 	const chamado = ch && TIPOS_DE_CHAMADO.includes(tipo) && textoDoChamado ? {
 		tipo,
-		titulo: texto(ch.titulo).trim().slice(0, 100),
+		titulo: texto$1(ch.titulo).trim().slice(0, 100),
 		texto: textoDoChamado
 	} : null;
 	const eq = j.equipe;
-	const paraAEquipe = (Array.isArray(eq) ? eq : typeof eq === "string" ? [eq] : []).map((x) => texto(x).replace(/\s+/g, " ").trim().slice(0, 160)).filter(Boolean).slice(0, 5);
-	const dito = texto(j.setor).trim().toLowerCase();
+	const paraAEquipe = (Array.isArray(eq) ? eq : typeof eq === "string" ? [eq] : []).map((x) => texto$1(x).replace(/\s+/g, " ").trim().slice(0, 160)).filter(Boolean).slice(0, 5);
+	const dito = texto$1(j.setor).trim().toLowerCase();
 	const setor = ehSetor(dito) ? dito : chamado && [
 		"admissao",
 		"ferias",
@@ -3911,14 +3932,14 @@ const ORGAOS_DA_CERTIDAO = [
 ];
 const dataDoIso = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
 function informacoesDaEmpresa(d) {
-	const linhas = [];
+	const linhas = [...d.pedidos || []];
 	const cert = obj(d.certidoes);
 	if (cert) {
 		const hoje = (/* @__PURE__ */ new Date(d.agora - 108e5)).toISOString().slice(0, 10);
 		for (const [k, rotulo] of ORGAOS_DA_CERTIDAO) {
 			const c = obj(cert[k]);
 			if (!c) continue;
-			const vence = texto(c.vence);
+			const vence = texto$1(c.vence);
 			const situacao = c.negativa === false ? "positiva (com pendência)" : "negativa (sem pendência)";
 			linhas.push("Certidão " + rotulo + ": " + situacao + (vence ? (vence < hoje ? ", VENCIDA em " : ", válida até ") + dataDoIso(vence) : ""));
 		}
@@ -4117,7 +4138,7 @@ function motivoParaNaoTranscrever(duracao, tamanho) {
 	return "";
 }
 function transcricaoLimpa(t) {
-	return texto(t).trim().replace(/^["'“”]+|["'“”]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 1e3);
+	return texto$1(t).trim().replace(/^["'“”]+|["'“”]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 1e3);
 }
 const MAX_MENSAGENS_DA_CONVERSA = 100;
 const DIAS_DAS_CONVERSAS = 30;
@@ -4151,13 +4172,13 @@ function idDaConversa(numero) {
 }
 const fotoDe = (a) => ({
 	...a.fotoEm ? {
-		foto: texto(a.foto),
-		fotoEm: texto(a.fotoEm)
+		foto: texto$1(a.foto),
+		fotoEm: texto$1(a.fotoEm)
 	} : {},
-	...a.jid ? { jid: texto(a.jid) } : {},
+	...a.jid ? { jid: texto$1(a.jid) } : {},
 	...Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}
 });
-const fotoVelha = (a, agora) => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < (texto(obj(a)?.foto) ? 6048e5 : 36e5));
+const fotoVelha = (a, agora) => !(agora - Date.parse(texto$1(obj(a)?.fotoEm)) < (texto$1(obj(a)?.foto) ? 6048e5 : 36e5));
 const espera = (uids) => ({
 	esperaDe: uids,
 	espera: uids.length > 0
@@ -4219,7 +4240,7 @@ function mensagemDoHistorico(m) {
 	};
 }
 function mensagemDoGrupo(m) {
-	const msg = obj(m), key = obj(msg?.key), jid = texto(key?.remoteJid);
+	const msg = obj(m), key = obj(msg?.key), jid = texto$1(key?.remoteJid);
 	if (!msg || !key || !ehGrupo(jid)) return null;
 	const x = mensagemDoHistorico({
 		...msg,
@@ -4230,7 +4251,7 @@ function mensagemDoGrupo(m) {
 		}
 	});
 	if (!x) return null;
-	const quem = texto(key.participantAlt) || texto(key.participant) || texto(msg.participant);
+	const quem = texto$1(key.participantAlt) || texto$1(key.participant) || texto$1(msg.participant);
 	const midia = midiaDaMensagem(m);
 	return {
 		jid,
@@ -4238,8 +4259,8 @@ function mensagemDoGrupo(m) {
 			...x.mensagem,
 			...midia ? { midia } : {},
 			...x.mensagem.de === "cliente" ? {
-				por: texto(msg.pushName) || numeroFormatado(quem.split("@")[0]),
-				participante: texto(key.participant) || texto(msg.participant)
+				por: texto$1(msg.pushName) || numeroFormatado(quem.split("@")[0]),
+				participante: texto$1(key.participant) || texto$1(msg.participant)
 			} : {}
 		}
 	};
@@ -4291,11 +4312,11 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 	return {
 		tipo: "whatsapp-conversa",
 		status: "conversa",
-		numero: texto(a.numero) || numero,
-		empresa: texto(a.empresa) || empresa?.nome || "",
-		codigo: texto(a.codigo) || empresa?.codigo || "",
-		clienteId: texto(a.clienteId) || empresa?.clienteId || "",
-		nome: (nome || texto(a.nome)).slice(0, 80),
+		numero: texto$1(a.numero) || numero,
+		empresa: texto$1(a.empresa) || empresa?.nome || "",
+		codigo: texto$1(a.codigo) || empresa?.codigo || "",
+		clienteId: texto$1(a.clienteId) || empresa?.clienteId || "",
+		nome: (nome || texto$1(a.nome)).slice(0, 80),
 		ultimaEm: ultima.em,
 		ultimaDe: ultima.de,
 		ultimaTexto: ultima.texto.slice(0, 200),
@@ -4328,11 +4349,11 @@ function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 	return {
 		tipo: "whatsapp-conversa",
 		status: "conversa",
-		numero: texto(a.numero) || numero,
-		empresa: empresa ? empresa.nome : texto(a.empresa),
-		codigo: empresa ? empresa.codigo : texto(a.codigo),
-		clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
-		nome: (nome || texto(a.nome)).slice(0, 80),
+		numero: texto$1(a.numero) || numero,
+		empresa: empresa ? empresa.nome : texto$1(a.empresa),
+		codigo: empresa ? empresa.codigo : texto$1(a.codigo),
+		clienteId: empresa ? empresa.clienteId : texto$1(a.clienteId),
+		nome: (nome || texto$1(a.nome)).slice(0, 80),
 		ultimaEm: m.em,
 		ultimaDe: m.de,
 		ultimaTexto: nova.texto.slice(0, 200),
@@ -4354,30 +4375,30 @@ function lerConversa(id, bruto) {
 	const quem = (v) => v === "cliente" || v === "equipe" ? v : "robo";
 	const mensagens = (Array.isArray(d.mensagens) ? d.mensagens : []).map(obj).filter((x) => !!x).map((x) => ({
 		de: quem(x.de),
-		texto: texto(x.texto),
-		em: texto(x.em),
-		...texto(x.por) ? { por: texto(x.por) } : {},
+		texto: texto$1(x.texto),
+		em: texto$1(x.em),
+		...texto$1(x.por) ? { por: texto$1(x.por) } : {},
 		...extrasDe(x)
 	}));
 	return {
 		id,
-		numero: texto(d.numero),
-		numeroFormatado: ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero),
+		numero: texto$1(d.numero),
+		numeroFormatado: ehGrupo(texto$1(d.numero)) ? "Grupo" : numeroFormatado(d.numero),
 		outras: empresasDe(d.outras),
-		empresa: empresasDe(d.outras).length && texto(d.nome) || texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero)),
-		nome: texto(d.nome),
-		codigo: texto(d.codigo),
-		clienteId: texto(d.clienteId),
-		ultimaEm: texto(d.ultimaEm),
+		empresa: empresasDe(d.outras).length && texto$1(d.nome) || texto$1(d.empresa) || texto$1(d.nome) || (ehGrupo(texto$1(d.numero)) ? "Grupo" : numeroFormatado(d.numero)),
+		nome: texto$1(d.nome),
+		codigo: texto$1(d.codigo),
+		clienteId: texto$1(d.clienteId),
+		ultimaEm: texto$1(d.ultimaEm),
 		ultimaDe: quem(d.ultimaDe),
-		ultimaTexto: texto(d.ultimaTexto),
+		ultimaTexto: texto$1(d.ultimaTexto),
 		mensagens,
-		razao: texto(d.empresa),
+		razao: texto$1(d.empresa),
 		naoLidas: Number(d.naoLidas) || 0,
-		grupo: ehGrupo(texto(d.numero)),
+		grupo: ehGrupo(texto$1(d.numero)),
 		esperaDe: pessoasDaConversa(d.esperaDe),
 		pessoas: pessoasDaConversa(d.pessoas),
-		foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : "",
+		foto: /^data:image\//.test(texto$1(d.foto)) ? texto$1(d.foto) : "",
 		atendimento: lerAtendimento(d.atendimento),
 		atendimentos: (Array.isArray(d.atendimentos) ? d.atendimentos : []).map(lerAtendimento).filter((x) => !!x).slice(0, 20),
 		chips: lerChips(d.chips),
@@ -4410,15 +4431,15 @@ function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
 }
 const TIPO_DO_CONTATO = "whatsapp-contato";
 const empresasDe = (v) => (Array.isArray(v) ? v : []).map(obj).filter((x) => !!x).map((x) => ({
-	codigo: texto(x.codigo),
-	nome: texto(x.nome)
+	codigo: texto$1(x.codigo),
+	nome: texto$1(x.nome)
 })).filter((x) => x.codigo);
 const idDoContato = (numero) => idDaConversa(numero).replace("whatsapp-conversa-", "whatsapp-contato-");
 function lerContato(bruto) {
 	const d = obj(bruto) || {};
 	return {
 		numero: numeroDoWhatsapp(d.numero),
-		nome: texto(d.nome),
+		nome: texto$1(d.nome),
 		empresas: empresasDe(d.empresas)
 	};
 }
@@ -4451,8 +4472,9 @@ function conversaNova(d) {
 function desdeDasConversas(agora) {
 	return (/* @__PURE__ */ new Date(agora.getTime() - 30 * 864e5)).toISOString();
 }
-function pedidoDeChamadoDoWhatsapp(token, c) {
+function pedidoDeChamadoDoWhatsapp(token, c, numero = "") {
 	return {
+		.../^\d{12,13}$/.test(numero) ? { whatsapp: numero } : {},
 		token,
 		tipo: c.tipo,
 		...c.titulo ? { titulo: c.titulo } : {},
@@ -4586,7 +4608,8 @@ const GRUPOS_DAS_CHAVES = [
 			"tarefaDaEquipe",
 			"audio",
 			"avaliacao",
-			"enquetes"
+			"enquetes",
+			"pixNasGuias"
 		]
 	},
 	{
@@ -4609,6 +4632,7 @@ const GRUPOS_DAS_CHAVES = [
 			"avisoGuias",
 			"avisoCertificado",
 			"avisoBoleto",
+			"avisoPedidos",
 			"resumoDoDia"
 		]
 	},
@@ -4627,7 +4651,8 @@ const PAI_DA_CHAVE = {
 	tarefaDaEquipe: "equipe",
 	chamados: "ia",
 	iaCuida: "ia",
-	enquetes: "autoatendimento"
+	enquetes: "autoatendimento",
+	pixNasGuias: "autoatendimento"
 };
 function chaveAparece(chave, c) {
 	const pai = PAI_DA_CHAVE[chave];
@@ -4656,6 +4681,8 @@ const CURTO_DA_CHAVE = {
 	avisoGuias: "Lembra a guia 2 dias antes de vencer",
 	avisoCertificado: "Avisa o certificado a 15, 5 e 1 dia",
 	avisoBoleto: "Manda a 2ª via do boleto vencido",
+	avisoPedidos: "Avisa que o pedido da Área foi respondido",
+	pixNasGuias: "Manda o Pix copia e cola com a guia",
 	resumoDoDia: "Resumo às 18h no WhatsApp do escritório",
 	enquetes: "O menu e a nota como enquete (em teste)",
 	iaCuida: "A IA atende tudo e só chama a equipe se precisar",
@@ -4823,19 +4850,19 @@ function respostaAoClienteDaTarefa(pareceres, desde = "") {
 	const lista = Array.isArray(pareceres) ? pareceres : [];
 	for (let i = lista.length - 1; i >= 0; i--) {
 		const p = lista[i] && typeof lista[i] === "object" ? lista[i] : {};
-		const t = texto(p.texto);
+		const t = texto$1(p.texto);
 		if (!t.startsWith("Resposta ao cliente pelo WhatsApp: ")) continue;
-		if (desde && texto(p.em) < desde) return null;
+		if (desde && texto$1(p.em) < desde) return null;
 		const resposta = t.slice(35).trim();
 		if (resposta) return {
 			texto: resposta.slice(0, 3e3),
-			por: texto(p.por)
+			por: texto$1(p.por)
 		};
 	}
 	return null;
 }
 function textoDaRespostaDaTarefa(resposta, por) {
-	const nome = texto(por).trim().split(/[\s.]+/)[0];
+	const nome = texto$1(por).trim().split(/[\s.]+/)[0];
 	return [
 		"📌 *Resposta da equipe do escritório*",
 		"",
@@ -6250,7 +6277,7 @@ function queixaDita(t) {
 	if (q.length) return "reclama " + (q.length > 1 ? q.slice(0, -1).join(", ") + " e " + q[q.length - 1] : q[0]);
 	return /\b(insatisfeit[oa]s?|nao (estou|to|tou|estamos) (nada )?(satisfeit[oa]s?|content[ea]s?)|pessim[oa]|descaso|decepcionad[oa]s?)\b/.test(t) ? "reclama do serviço" : "";
 }
-function empresaDita(acao, t, respondendo = false) {
+function empresaDita$1(acao, t, respondendo = false) {
 	const porte = acao === "abrir" ? porteDito(t, respondendo) : void 0, contador = acao === "contador" ? casoDito(t) : void 0, queixa = contador === "sair" ? queixaDita(t) : "";
 	return {
 		acao,
@@ -6270,7 +6297,7 @@ const SIM_NO_COMECO = /^(s+i+m+|s|ss+|sip|yes|yep|yeah|isso( (mesmo|ai|dai))?|ah
 const SIM_SOZINHO = /^(si|e|eh|e sim|eh sim|sou|somos|certeza)$/;
 const ACEITA = /^(pode( ser| sim)?|ok|okay|oks|blz|beleza|bora|por favor|show|joia|ta (bom|otimo|certo)|fechado|combinado|perfeito|otimo|topo|demorou)\b/;
 const VERBO = /\b(sou|quero|queria|gostaria|tenho( muito)? interesse|me interess\w+|aceito|desejo|marcar?|agendar?|bora|vamos|com certeza|claro)\b/;
-const OUTRA_COISA = /\b(quero|queria|gostaria( de)?|desejo|preciso) ((so|somente|apenas|tao somente|primeiro|antes|mesmo e) )*(saber|entender|ver|perguntar|o valor|o preco|um orcamento|o orcamento|orcamento|informac\w+)\b|\bquanto (custa|fica|e|sai|cobra\w*|voces|vcs|seria)\b|\bqual (e )?(o )?(valor|preco)\b/;
+const OUTRA_COISA$1 = /\b(quero|queria|gostaria( de)?|desejo|preciso) ((so|somente|apenas|tao somente|primeiro|antes|mesmo e) )*(saber|entender|ver|perguntar|o valor|o preco|um orcamento|o orcamento|orcamento|informac\w+)\b|\bquanto (custa|fica|e|sai|cobra\w*|voces|vcs|seria)\b|\bqual (e )?(o )?(valor|preco)\b/;
 const DESISTE = /^((entao|ah|a|ok|bom|nao|n) )*(deixa( (pra|para) (la|depois)| quieto| assim| isso)?|esquece|esqueca|desisto|desisti)$|\b(deixa (pra|para) la|deixa quieto|nao precisa|fica (pra|para) (a )?proxima|outra hora|outro dia|depois eu (vejo|falo|volto|chamo))\b/;
 const DE_OUTRO = /\boutr[oa]s? (escritorio|contador\w*|contabilidade)\b|\b(quero|queria|gostaria de|pretendo|vou|penso em|pensando em) (ser|virar|me tornar)\b|\bquero contratar\b|\b(futur[oa]|nov[oa]) cliente\b|\bprimeira vez\b|\bnunca fui\b|\b(nao|n) (sou|somos|e|eh|era|integr\w+|faco parte|fazemos parte|tenho contrato|temos contrato)\b|\b(sou|somos) (nao|n)\b|\bclientes? (ainda )?(nao|n)$/;
 const QUER_SER = /\b(quero|queria|gostaria de|pretendo) (ser|virar|me tornar)\b|\bquero contratar\b/;
@@ -6304,7 +6331,7 @@ function lerSimOuNao(texto, pergunta = "geral") {
 	if (pergunta === "certeza") return daCerteza(cru, n);
 	if (pergunta === "cliente") return DE_OUTRO.test(n) ? "nao" : E_CLIENTE.test(n) ? "sim" : nega$1(n) ? "nao" : afirma(n) ? "sim" : null;
 	if (DESISTE.test(n) || nega$1(n)) return "nao";
-	if (pergunta !== "geral" && OUTRA_COISA.test(n)) return null;
+	if (pergunta !== "geral" && OUTRA_COISA$1.test(n)) return null;
 	if (pergunta === "interesse" && /^(sim )?(tenho|temos|interessa)( sim| muito| bastante)?$/.test(n)) return "sim";
 	return afirma(n) || ACEITA.test(n) || VERBO.test(n) ? "sim" : null;
 }
@@ -6382,7 +6409,7 @@ function comecarAEmpresa(responder, texto, voz, doMenu = false) {
 	return seguinte$2({
 		etapa: "empresa",
 		...doMenu ? { doMenu } : {}
-	}, acao ? empresaDita(acao, limpo$4(texto)) : {}, responder, voz);
+	}, acao ? empresaDita$1(acao, limpo$4(texto)) : {}, responder, voz);
 }
 const repetirAEmpresa = (d, responder, voz) => seguinte$2(d, d.empresa, responder, voz);
 const voltarNaEmpresa = (d, responder, voz) => d.etapa === "empresa" ? null : seguinte$2(d, {}, responder, voz, "empresaDeNovo");
@@ -6431,7 +6458,7 @@ function passoDaEmpresa(d, texto, voz, voto) {
 	if (ehSoCumprimento(texto)) return null;
 	const t = limpo$4(texto), acao = acaoDaEmpresa(texto, d.etapa === "empresa" || CORRIGE.test(t));
 	const soResponde = ehPergunta(d.etapa) && acao === "contador" && !TROCA.test(t);
-	if (acao && acao !== e.acao && !soResponde) return seguinte$2(d, empresaDita(acao, t), frase$3(acao, voz), voz);
+	if (acao && acao !== e.acao && !soResponde) return seguinte$2(d, empresaDita$1(acao, t), frase$3(acao, voz), voz);
 	if (entraNoImposto(texto) && !respondeDaEmpresa(d, texto)) return comecarOImposto(frase$3("outroAssunto", voz), texto, voz);
 	const perdida = (como = "naoEntendi") => {
 		if (e.tentou) return {
@@ -9569,6 +9596,308 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	}
 }
 const doSetorSemEmpresa = (equipe, setor) => !setor ? [] : equipe.filter((p) => p.ativo !== false && !!p.nome && p.departamento === setor).map((p) => p.uid);
+
+//#endregion
+//#region packages/core/src/areaCliente/chamados.ts
+const TIPOS_DE_CHAMADO$1 = [
+	{
+		valor: "admissao",
+		rotulo: "Contratar um funcionário",
+		dica: "Admissão"
+	},
+	{
+		valor: "ferias",
+		rotulo: "Férias",
+		dica: "Marcar ou tirar uma dúvida sobre férias"
+	},
+	{
+		valor: "demissao",
+		rotulo: "Demitir um funcionário",
+		dica: "Demissão"
+	},
+	{
+		valor: "duvida",
+		rotulo: "Tirar uma dúvida",
+		dica: "Qualquer pergunta para o escritório"
+	},
+	{
+		valor: "documento",
+		rotulo: "Pedir um documento",
+		dica: "Certidão, declaração, segunda via…"
+	},
+	{
+		valor: "outro",
+		rotulo: "Outro assunto",
+		dica: "O que não se encaixa nos outros"
+	}
+];
+const ROTULO_DA_SITUACAO_DO_CHAMADO = {
+	aberto: "Aberto",
+	"em andamento": "Em andamento",
+	respondido: "Respondido",
+	concluido: "Concluído"
+};
+const TIPOS = new Set(TIPOS_DE_CHAMADO$1.map((t) => t.valor));
+function autorDoEscritorio(autor) {
+	const primeiro = (autor ?? "").trim().split(/\s+/)[0] ?? "";
+	if (!primeiro || primeiro.includes("@") || /^escrit[oó]rio$/i.test(primeiro)) return "Escritório";
+	return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
+}
+const PASSOS_POR_TIPO = {
+	admissao: [
+		"Pedido recebido",
+		"Documentos conferidos",
+		"eSocial enviado",
+		"Contrato pronto"
+	],
+	demissao: [
+		"Pedido recebido",
+		"Cálculo da rescisão",
+		"Guias geradas",
+		"Rescisão pronta"
+	],
+	ferias: [
+		"Pedido recebido",
+		"Férias calculadas",
+		"Recibo pronto"
+	]
+};
+const passosDoTipo = (tipo) => PASSOS_POR_TIPO[tipo] ?? [];
+function lerPassos(tipo, x) {
+	const o = x && typeof x === "object" ? x : {};
+	const nomes = passosDoTipo(tipo);
+	const r = {};
+	for (const n of nomes) if (typeof o[n] === "string" && o[n]) r[n] = o[n].slice(0, 40);
+	return r;
+}
+function passoAtual(tipo, passos) {
+	const nomes = passosDoTipo(tipo);
+	let atual = -1;
+	nomes.forEach((nome, i) => {
+		if (passos[nome]) atual = i;
+	});
+	return atual < 0 ? null : {
+		nome: nomes[atual],
+		n: atual + 1,
+		total: nomes.length
+	};
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappArea.ts
+const MAX_PEDIDOS = 5;
+const CONCLUIDO_VALE_MS = 2592e6;
+const dia = (iso) => {
+	const t = Date.parse(String(iso || ""));
+	if (!Number.isFinite(t)) return "";
+	const d = (/* @__PURE__ */ new Date(t - 108e5)).toISOString();
+	return d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4);
+};
+function linhasDosPedidos(chamados, codigo, agora) {
+	const lista = chamados.flatMap((x) => {
+		const c = x && typeof x === "object" ? x : {};
+		const codigos = [...new Set((Array.isArray(c.codigos) ? c.codigos : []).map(Number))];
+		const situacao = String(c.situacao);
+		if (codigos.length !== 1 || codigos[0] !== Number(codigo) || !(situacao in ROTULO_DA_SITUACAO_DO_CHAMADO)) return [];
+		const em = Date.parse(String(c.atualizadoEm || c.criadoEm || "")) || 0;
+		if (situacao === "concluido" && agora - em > CONCLUIDO_VALE_MS) return [];
+		return [{
+			c,
+			situacao,
+			em
+		}];
+	}).sort((a, b) => Number(a.situacao === "concluido") - Number(b.situacao === "concluido") || b.em - a.em).slice(0, MAX_PEDIDOS);
+	if (!lista.length) return ["Pedidos na Área do Cliente: nenhum em aberto."];
+	return lista.map(({ c, situacao }) => {
+		const passo = passoAtual(String(c.tipo), lerPassos(String(c.tipo), c.passos));
+		return "Pedido na Área do Cliente \"" + semNumerosLongos(String(c.titulo || "sem assunto")).replace(/\s+/g, " ").trim().slice(0, 80) + "\"" + (dia(c.criadoEm) ? ", aberto em " + dia(c.criadoEm) : "") + ": " + ROTULO_DA_SITUACAO_DO_CHAMADO[situacao].toLowerCase() + (situacao === "respondido" ? " em " + dia(c.atualizadoEm) + " (a resposta está na Área do Cliente)" : situacao === "concluido" ? " em " + dia(c.atualizadoEm) : passo ? ", passo " + passo.n + " de " + passo.total + " (" + passo.nome + ")" : "");
+	});
+}
+function mensagemDoPedidoDaArea(d, atende) {
+	const sem = "pedido|" + d.cliente + "|" + d.titulo + (d.sal || "");
+	const t = "\"" + (d.titulo.replace(/\s+/g, " ").trim().slice(0, 120) || "o seu pedido") + "\"";
+	const meio = umaDas(sem + "|meio-pedido", d.tipo === "resposta" ? [
+		"O seu pedido " + t + " foi respondido. A resposta está na Área do Cliente:",
+		"Respondemos o seu pedido " + t + ". Dá para ver na Área do Cliente:",
+		"Chegou a resposta do seu pedido " + t + ", na Área do Cliente:",
+		"Já tem resposta no seu pedido " + t + ". Ela está na Área do Cliente:"
+	] : [
+		"O seu pedido " + t + " foi concluído. Os detalhes estão na Área do Cliente:",
+		"Concluímos o seu pedido " + t + ". Dá para conferir na Área do Cliente:",
+		"O pedido " + t + " está pronto. Veja na Área do Cliente:",
+		"Terminamos o seu pedido " + t + ". Está na Área do Cliente:"
+	]);
+	return aberturaCom(d.cliente, sem) + " " + meio + " " + d.link + "\n\n" + rodapeDasMensagens(atende, sem);
+}
+const ENTRADA_DA_AREA = "https://nilmacontabilidade.com/cliente";
+const linkDaArea = (token, aba = "") => /^[0-9a-f]{40}$/.test(String(token || "")) ? "https://cliente.nilmacontabilidade.com/cliente/" + String(token) + (aba ? "/" + aba : "") : "";
+const DA_AREA = /\b(area (d[oe]s? )?clientes?|portal (d[oe]s? )?clientes?)\b/;
+const OUTRA_COISA = /\b(gov|e ?cac|certificado|certidao|banco|boleto|guias?|pix|mandei|wi ?fi|computador|e ?mails?|sieg|nota|notas|nf ?s?e|emissor|documentos?|folha|holerites?|das|darf|fgts|conectividade|esocial|prefeitura|receita)\b/;
+const NAO_DEU = /\bnao (chegou|chega|recebi|veio|apareceu|aparece|achei|acho|funciona|funcionou|deu certo)\b|\bsumiu\b|\berro\b/;
+function pedidoDaArea(texto) {
+	const t = semAcento(texto).replace(/[^a-z0-9]+/g, " ").trim();
+	if (!t || t.split(" ").length > 25 || OUTRA_COISA.test(t) || NAO_DEU.test(t)) return null;
+	const senhaDe = /\bsenha (?:d[aoe]s?|para|pra) (?:o |a |meu |minha |entrar (?:n[ao] |em )?|acessar (?:o |a )?)?(\w+)/.exec(t);
+	if (/\bsenha\b/.test(t)) {
+		if (senhaDe && !/^(area|portal|site|clientes?|login|acesso|entrar|acessar|app|aplicativo|nilma|contabilidade|escritorio|voces)$/.test(senhaDe[1])) return null;
+		return /\b(esqueci|esqueceu|perdi|trocar|mudar|criar|cadastrar|redefinir|resetar|recuperar|alterar|nova|primeir[ao]|nao (lembro|sei|tenho)|qual|cade)\b/.test(t) ? "senha" : null;
+	}
+	if (/\bnao (consigo|consegui|estou conseguindo|to conseguindo) (entrar|acessar|logar|abrir)( n[oa]| o| a| em)? (area|portal|site|app|aplicativo)\b/.test(t)) return "senha";
+	return DA_AREA.test(t) && /\b(link|endereco|site|acesso|acessar|acesso|acessa|entrar|entro|entra|abrir|abro|onde|como)\b/.test(t) ? "link" : null;
+}
+const respostaDaArea = (qual) => qual === "link" ? ["A Área do Cliente fica neste endereço\n\n" + ENTRADA_DA_AREA + "\n\nÉ só entrar com o seu e-mail e a sua senha", "Se for a primeira vez, toque em *Primeiro acesso ou esqueceu a senha* para criar a sua"] : ["Dá para criar uma senha nova por aqui\n\n" + ENTRADA_DA_AREA + "\n\nColoque o seu e-mail e toque em *Primeiro acesso ou esqueceu a senha*, o link chega no seu e-mail", "Se não chegar, olhe o spam ou me avise que eu chamo a equipe"];
+const AREA_DE_NOVO_MS = 216e5;
+const rotuloDoPix = (d) => "Pix copia e cola de " + (d.guia.replace(/\.pdf$/i, "").split(" - ")[0].trim() || "pagamento da guia") + ", R$ " + d.valor.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ", vence em " + d.vencimento + ". O código está na próxima mensagem, é só copiar";
+const valorEmNumero = (v) => typeof v === "number" ? v : Number(String(v || "").replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+const vencimentoComBarra = (v) => String(v || "").trim().replace(/^(\d{2})[-.](\d{2})[-.](\d{4})$/, "$1/$2/$3");
+const FIM_DO_NOME = /\s(ltda|me|mei|epp|eireli|s a|sa|ss|unipessoal|limitada)$/;
+function nomeParaComparar(nome) {
+	let n = semAcento(nome).replace(/[^a-z0-9]+/g, " ").trim();
+	while (FIM_DO_NOME.test(n)) n = n.replace(FIM_DO_NOME, "");
+	return n;
+}
+const soONomeDaEmpresa = (texto, nome) => semAcento(texto).split(/[^a-z0-9]+/).filter(Boolean).length <= nomeParaComparar(nome).split(" ").length + 5;
+function empresaDita(texto, empresas) {
+	const t = " " + semAcento(texto).replace(/[^a-z0-9]+/g, " ").trim() + " ";
+	const achadas = empresas.map((e) => ({
+		e,
+		n: nomeParaComparar(e.nome)
+	})).filter((x) => x.n.length >= 4 && t.includes(" " + x.n + " "));
+	const certas = achadas.filter((x) => !achadas.some((y) => y.n !== x.n && (" " + y.n + " ").includes(" " + x.n + " ")));
+	return certas.length === 1 ? certas[0].e : null;
+}
+
+//#endregion
+//#region packages/core/src/areaCliente/atendimentosDoWhatsapp.ts
+const MAX_ATENDIMENTOS_NA_AREA = 30;
+const SETORES = {
+	fiscal: ["Guias e impostos", "Fiscal"],
+	contabil: ["Contabilidade", "Contábil"],
+	dp: ["Funcionários", "Departamento pessoal"]
+};
+const ROTULO_DO_ATENDIMENTO = {
+	recebido: "Recebido",
+	"em andamento": "Em andamento",
+	concluido: "Concluído",
+	"sem resposta": "Encerrado sem resposta sua",
+	"nao concluido": "Encerrado sem concluir",
+	trocado: "Passou para outro atendimento"
+};
+function atendimentoNaArea(a) {
+	if (!a || !a.codigo || !/^\d{1,8}$/.test(a.codigo)) return null;
+	const situacao = a.status === "aberto" ? a.aceitoPor ? "em andamento" : "recebido" : a.resultado === "nao-concluido" ? "nao concluido" : a.motivo === "sem-resposta" ? "sem resposta" : a.motivo === "troca" ? "trocado" : "concluido";
+	const ultimo = a.passos[a.passos.length - 1];
+	return {
+		protocolo: a.protocolo,
+		codigo: Number(a.codigo),
+		empresa: (a.empresa || "").slice(0, 120),
+		setor: a.setor,
+		quem: a.aceitoPor && a.aceitoPor.nome ? autorDoEscritorio(a.aceitoPor.nome) : "",
+		situacao,
+		abertoEm: a.abertoEm,
+		atualizadoEm: a.encerradoEm || ultimo && ultimo.em || a.abertoEm,
+		...a.encerradoEm ? { encerradoEm: a.encerradoEm } : {}
+	};
+}
+function comAtendimento(itens, novo, tirar = false) {
+	const lista = lerAtendimentosNaArea(itens).filter((x) => x.protocolo !== novo.protocolo);
+	return (tirar ? lista : [novo, ...lista]).sort((x, y) => y.abertoEm.localeCompare(x.abertoEm)).slice(0, 30);
+}
+const texto = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+function lerAtendimentosNaArea(v) {
+	return (Array.isArray(v) ? v : []).flatMap((x) => {
+		if (!x || typeof x !== "object") return [];
+		const o = x;
+		if (!/^\d{4}-\d{6}$/.test(texto(o.protocolo, 20)) || !(texto(o.setor, 20) in SETORES) || !(texto(o.situacao, 20) in ROTULO_DO_ATENDIMENTO) || !texto(o.abertoEm, 40)) return [];
+		return [{
+			protocolo: texto(o.protocolo, 20),
+			codigo: Number(o.codigo) || 0,
+			empresa: texto(o.empresa, 120),
+			setor: o.setor,
+			quem: texto(o.quem, 40),
+			situacao: o.situacao,
+			abertoEm: texto(o.abertoEm, 40),
+			atualizadoEm: texto(o.atualizadoEm, 40) || texto(o.abertoEm, 40),
+			...texto(o.encerradoEm, 40) ? { encerradoEm: texto(o.encerradoEm, 40) } : {}
+		}];
+	}).slice(0, 30);
+}
+
+//#endregion
+//#region packages/core/src/areaCliente/guias.ts
+function pixValido(t) {
+	const s = String(t ?? "").trim();
+	return /^000201[\x20-\x7E]{20,506}$/.test(s) ? s : "";
+}
+
+//#endregion
+//#region packages/core/src/areaCliente/pixDaGuia.ts
+function crcDoPix(texto) {
+	let crc = 65535;
+	for (let i = 0; i < texto.length; i++) {
+		crc ^= texto.charCodeAt(i) << 8;
+		for (let b = 0; b < 8; b++) crc = (crc & 32768 ? crc << 1 ^ 4129 : crc << 1) & 65535;
+	}
+	return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+function camposDoPix(texto) {
+	const campos = /* @__PURE__ */ new Map();
+	let i = 0;
+	while (i < texto.length) {
+		const m = /^(\d{2})(\d{2})$/.exec(texto.slice(i, i + 4));
+		if (!m) return null;
+		const fim = i + 4 + Number(m[2]);
+		if (fim > texto.length) return null;
+		campos.set(m[1], texto.slice(i + 4, fim));
+		i = fim;
+	}
+	return campos;
+}
+const SEM_PIX = {
+	pix: "",
+	falta: "sem"
+};
+function pixQueVale(lido, valorDaGuia) {
+	const pix = pixValido(lido);
+	if (!pix) return SEM_PIX;
+	const campos = camposDoPix(pix);
+	if (!campos || !/6304[0-9A-Fa-f]{4}$/.test(pix) || campos.get("63")?.toUpperCase() !== crcDoPix(pix.slice(0, -4))) return SEM_PIX;
+	if (campos.get("53") !== "986" || ![...campos].some(([n, v]) => Number(n) >= 26 && Number(n) <= 51 && /br\.gov\.bcb\.pix/i.test(v))) return SEM_PIX;
+	const valor = campos.get("54");
+	if (valor !== void 0 && valorDaGuia > 0 && Math.round(Number(valor) * 100) !== Math.round(valorDaGuia * 100)) return {
+		pix: "",
+		falta: "valor"
+	};
+	return { pix };
+}
+function pixDoTexto(texto, valorDaGuia) {
+	const achados = /* @__PURE__ */ new Set();
+	for (const t of [
+		texto,
+		texto.replace(/[\r\n]+/g, ""),
+		texto.replace(/\s+/g, "")
+	]) {
+		for (let i = t.indexOf("000201"); i >= 0; i = t.indexOf("000201", i + 1)) {
+			let fim = i;
+			for (let n = 0; n < 40; n++) {
+				const m = /^(\d{2})(\d{2})$/.exec(t.slice(fim, fim + 4));
+				if (!m) break;
+				fim += 4 + Number(m[2]);
+				if (m[1] !== "63") continue;
+				const { pix } = pixQueVale(t.slice(i, fim), valorDaGuia);
+				if (pix) achados.add(pix);
+				break;
+			}
+		}
+		if (achados.size) break;
+	}
+	return achados.size === 1 ? [...achados][0] : "";
+}
+function podeMandarPix(g, agora) {
+	const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(g.vencimento);
+	if (!m || !(g.valor > 0)) return false;
+	return m[3] + "-" + m[2] + "-" + m[1] >= (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10);
+}
 
 //#endregion
 //#region packages/core/src/robos/whatsappRepasse.ts
@@ -14604,6 +14933,7 @@ function chaveDoNome(nome) {
 exports.ADIA_O_PEDIDO_MS = ADIA_O_PEDIDO_MS;
 exports.AFUNILA_PARA_TODOS = AFUNILA_PARA_TODOS;
 exports.AGUARDO_A_EQUIPE = AGUARDO_A_EQUIPE;
+exports.AREA_DE_NOVO_MS = AREA_DE_NOVO_MS;
 exports.ARQUIVOS_DA_CONVERSA = ARQUIVOS_DA_CONVERSA;
 exports.ASSINATURAS_LEMBRADAS = ASSINATURAS_LEMBRADAS;
 exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
@@ -14638,6 +14968,7 @@ exports.ENQUETES_DO_IMPOSTO = ENQUETES_DO_IMPOSTO;
 exports.ENQUETE_DA_NOTA = ENQUETE_DA_NOTA;
 exports.ENQUETE_DO_ASSUNTO = ENQUETE_DO_ASSUNTO;
 exports.ENQUETE_VALE_MS = ENQUETE_VALE_MS;
+exports.ENTRADA_DA_AREA = ENTRADA_DA_AREA;
 exports.ESCRITORIO_NA_ASSINATURA = ESCRITORIO_NA_ASSINATURA;
 exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
@@ -14831,6 +15162,7 @@ exports.atendimentoCobrado = atendimentoCobrado;
 exports.atendimentoDevolvido = atendimentoDevolvido;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
+exports.atendimentoNaArea = atendimentoNaArea;
 exports.ausenciaDe = ausenciaDe;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEmocao = avisoDaEmocao;
@@ -14854,6 +15186,7 @@ exports.chavesParaGravar = chavesParaGravar;
 exports.chefesDoSetor = chefesDoSetor;
 exports.citacaoDa = citacaoDa;
 exports.citouUrgencia = citouUrgencia;
+exports.comAtendimento = comAtendimento;
 exports.comCabecalho = comCabecalho;
 exports.comEvento = comEvento;
 exports.comHistorico = comHistorico;
@@ -14902,6 +15235,7 @@ exports.ehSoCumprimento = ehSoCumprimento;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.emMensagens = emMensagens;
 exports.emocaoDoCliente = emocaoDoCliente;
+exports.empresaDita = empresaDita;
 exports.empresaEscolhida = empresaEscolhida;
 exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.enqueteDaEspera = enqueteDaEspera;
@@ -14972,6 +15306,8 @@ exports.lerVotoRecebido = lerVotoRecebido;
 exports.linhaComChaves = linhaComChaves;
 exports.linhaDoProtocolo = linhaDoProtocolo;
 exports.linhasDoTransbordo = linhasDoTransbordo;
+exports.linhasDosPedidos = linhasDosPedidos;
+exports.linkDaArea = linkDaArea;
 exports.marcaComoLida = marcaComoLida;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
@@ -14979,6 +15315,7 @@ exports.mensagemDoDp = mensagemDoDp;
 exports.mensagemDoGrupo = mensagemDoGrupo;
 exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
+exports.mensagemDoPedidoDaArea = mensagemDoPedidoDaArea;
 exports.mensagemDoProtocolo = mensagemDoProtocolo;
 exports.mensagensDaPessoa = mensagensDaPessoa;
 exports.mesPorExtenso = mesPorExtenso;
@@ -15047,6 +15384,7 @@ exports.passoSemCadastro = passoSemCadastro;
 exports.pausaDoLote = pausaDoLote;
 exports.pedeUmaPessoa = pedeUmaPessoa;
 exports.pedidoAdiado = pedidoAdiado;
+exports.pedidoDaArea = pedidoDaArea;
 exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;
@@ -15064,9 +15402,12 @@ exports.perguntaEmTexto = perguntaEmTexto;
 exports.perguntouDaConsultoria = perguntouDaConsultoria;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
+exports.pixDoTexto = pixDoTexto;
 exports.pixParaCopiar = pixParaCopiar;
+exports.pixQueVale = pixQueVale;
 exports.podeAprovarOSaber = podeAprovarOSaber;
 exports.podeAvisarQuedaDoChip = podeAvisarQuedaDoChip;
+exports.podeMandarPix = podeMandarPix;
 exports.podeRepassar = podeRepassar;
 exports.porQueParaAEquipe = porQueParaAEquipe;
 exports.posicaoDita = posicaoDita;
@@ -15102,6 +15443,7 @@ exports.respondeDaEmpresa = respondeDaEmpresa;
 exports.respondeTodos = respondeTodos;
 exports.responderAoPapo = responderAoPapo;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
+exports.respostaDaArea = respostaDaArea;
 exports.respostaDaEspera = respostaDaEspera;
 exports.respostaDoEscritor = respostaDoEscritor;
 exports.respostaParaGravar = respostaParaGravar;
@@ -15114,6 +15456,7 @@ exports.resumoDoDetalhe = resumoDoDetalhe;
 exports.resumoDoImposto = resumoDoImposto;
 exports.resumoDosAtendimentos = resumoDosAtendimentos;
 exports.rodapeDasMensagens = rodapeDasMensagens;
+exports.rotuloDoPix = rotuloDoPix;
 exports.saberDaConversa = saberDaConversa;
 exports.saberNaPergunta = saberNaPergunta;
 exports.saberParaGravar = saberParaGravar;
@@ -15126,6 +15469,7 @@ exports.semCumprimentarDeNovo = semCumprimentarDeNovo;
 exports.semDarPorFeito = semDarPorFeito;
 exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
+exports.semNumerosLongos = semNumerosLongos;
 exports.semOutraEmpresa = semOutraEmpresa;
 exports.semPontoFinal = semPontoFinal;
 exports.setorDaPessoa = setorDaPessoa;
@@ -15134,6 +15478,7 @@ exports.setorDoAssunto = setorDoAssunto;
 exports.setorDoDocumento = setorDoDocumento;
 exports.setorQueResponde = setorQueResponde;
 exports.simOuNao = simOuNao;
+exports.soONomeDaEmpresa = soONomeDaEmpresa;
 exports.soPapo = soPapo;
 exports.soSeDespediu = soSeDespediu;
 exports.statusDosCitados = statusDosCitados;
@@ -15180,7 +15525,9 @@ exports.unicaDoSetor = unicaDoSetor;
 exports.usaOWhatsapp = usaOWhatsapp;
 exports.vaiAIaQueCuida = vaiAIaQueCuida;
 exports.vaiAoClaude = vaiAoClaude;
+exports.valorEmNumero = valorEmNumero;
 exports.veAMensagem = veAMensagem;
+exports.vencimentoComBarra = vencimentoComBarra;
 exports.vencimentoDoNome = vencimentoDoNome;
 exports.voltaPara = voltaPara;
 exports.voltarAFinalidade = voltarAFinalidade;

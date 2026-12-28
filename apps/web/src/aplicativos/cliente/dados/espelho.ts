@@ -239,7 +239,7 @@ export function lerDocumentoDoEscritorio(id: string, x: unknown, baixados: Reado
   if (!nome || !['fiscal', 'dp', 'contabil', 'societario'].includes(area) || partes < 0) return null;
   const imposto = lerImpostoAntigo(id, d);
   const setor = imposto ? 'fiscal' : d.tipo === 'enviado' && area === 'contabil' ? setorPeloNome(nome) ?? area : area;
-  return { id, nome: nome.slice(0, 200), descricao: '', area: setor as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const } : {}), partes, ...(imposto ? { imposto } : {}) };
+  return { id, nome: nome.slice(0, 200), descricao: '', area: setor as DocumentoDoCliente['area'], competencia: '', enviadoEm: texto(d.enviadoEm), novo: d.antigo !== true && d.doCliente !== true && !baixados.has(id), formato: formatoPeloNome(nome), ...(d.doCliente === true ? { pasta: 'enviados' as const, ...(d.canal === 'whatsapp' ? { canal: 'whatsapp' as const } : {}) } : {}), partes, ...(imposto ? { imposto } : {}) };
 }
 
 /** resumo/ficha (plano do Acessórias, 18/11/2026, ficha dados-cadastrais; frase do dono: "Sim, comece assim"): a ficha cadastral, conferida campo a campo; sem razão social ou CNPJ, null. */
@@ -498,6 +498,8 @@ export interface PartesDoEspelho {
   /** os comunicados do escritório (22/11/2026, ficha comunicados) */
   comunicados?: ac.ComunicadoNaArea[];
   tickets?: mandei.TicketNaArea[];
+  /** resumo/atendimentos (28/12/2026) */
+  atendimentosDoWhatsapp?: ac.AtendimentoNaArea[];
   /** as DANFEs prontas (documentos com tipo 'danfe') */
   danfes?: DanfeNoEspelho[];
   /** o nome do link (o documento areasCliente/{token}): só para o topo enquanto o robô não gravou o resumo */
@@ -527,7 +529,7 @@ export function estadoDoEspelho(p: PartesDoEspelho, novos: ChamadoPendente[] = [
     // a aba Pagas só aparece quando o robô achou alguma paga pelo extrato (ficha guia-paga-confirmada, 18/11/2026)
     secoes: { ...SECOES_DO_BANCO, documentos: (p.documentos ?? []).length > 0, pagas: impostos.some(g => g.pagoEm) },
     documentos: (p.documentos ?? []).map(({ partes: _partes, imposto, ...d }) => (imposto ? { ...d, valor: imposto.valor } : d)),
-    resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
+    resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], atendimentosDoWhatsapp: p.atendimentosDoWhatsapp ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
     // a paga sai de "a pagar" e vai para Pagas (o comprovante para baixar ainda não tem fonte)
     guias: impostos.filter(g => !g.pagoEm),
     pagas: impostos.filter(g => g.pagoEm).map(guiaPaga),

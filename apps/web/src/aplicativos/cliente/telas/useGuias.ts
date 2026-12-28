@@ -14,7 +14,7 @@ import { nomeDoZip } from '../dados/biblioteca';
 import { useBaixarVarios } from './useBaixarVarios';
 import { usePixDaGuia } from './usePixDaGuia';
 import { useVisualizar } from './useVisualizar';
-import { abaDoDia, chaveDoMes, painelDasGuias, legendaDoCalendario, type MarcaDoMes } from '../dados/regras';
+import { abaDoDia, chaveDoMes, painelDasGuias, legendaDoCalendario, type MarcaDoMes, assuntoDaGuia, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { quandoVence, resumoCurtoDasGuias, ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
 import type { DaCasca } from './useAreaCliente';
@@ -108,8 +108,12 @@ export function useGuias(props: DaCasca) {
   const codigoDaAberta = (area.honorarios.find(h => h.id === aberta)?.linha || (guias.some(g => g.id === aberta && g.situacao !== 'vencida') ? area.codigos[aberta] : '')) ?? '';
 
   const pix = usePixDaGuia({ token, hoje, aberta: [...area.guias, ...area.honorarios].find(g => g.id === aberta), arquivo: vista.aberto?.arquivo });
+  /** a conversa com a Sona sobre o que está aberto (28/12/2026) */
+  const guiaNaJanela = area.guias.find(g => g.id === aberta);
+  const mensagemDaAberta = guiaNaJanela ? mensagemParaSona(assuntoDaGuia(guiaNaJanela), empresaDaMensagem(area.resumo?.empresas, guiaNaJanela.id)) : '';
 
   return {
+    mensagemDaAberta,
     copiarPixDaAberta: pix.copiarDaAberta, copiarPixDaGuia: pix.copiar, podeCopiarPix: pix.podeCopiar, lendoPix: pix.lendo,
     copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     /** abre a janela do comprovante desta guia (o tipo e o prefixo já marcados) */

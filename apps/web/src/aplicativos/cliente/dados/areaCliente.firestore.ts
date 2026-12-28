@@ -228,7 +228,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       let nomeDoLink = '';
       // undefined = ainda não chegou
       const partes: { resumo?: ac.ResumoDoCliente | null; guias?: ac.GuiaDoCliente[]; agenda?: ac.AgendaDoMes[]; envios?: ac.ReciboDeEnvio[]; chamados?: ac.ChamadoDoCliente[];
-        pessoal?: ac.ResumoDoPessoal | null; documentosDp?: ac.DocumentoDoDp[]; faturamento?: ac.ResumoDoFaturamento | null; logo?: string | null; danfes?: DanfeNoEspelho[]; certificado?: CertificadoDigital | null; avisos?: AvisoDoEscritorio[]; comunicados?: ac.ComunicadoNaArea[]; tickets?: mandei.TicketNaArea[]; documentos?: PartesDoEspelho['documentos']; certidoes?: PartesDoEspelho['documentos']; ficha?: FichaDaEmpresa | null; entregas?: ac.EntregaParaConfirmar[]; parcelamentos?: ac.ParcelamentoNaArea[] } = {};
+        pessoal?: ac.ResumoDoPessoal | null; documentosDp?: ac.DocumentoDoDp[]; faturamento?: ac.ResumoDoFaturamento | null; logo?: string | null; danfes?: DanfeNoEspelho[]; certificado?: CertificadoDigital | null; avisos?: AvisoDoEscritorio[]; comunicados?: ac.ComunicadoNaArea[]; tickets?: mandei.TicketNaArea[]; atendimentosDoWhatsapp?: ac.AtendimentoNaArea[]; documentos?: PartesDoEspelho['documentos']; certidoes?: PartesDoEspelho['documentos']; ficha?: FichaDaEmpresa | null; entregas?: ac.EntregaParaConfirmar[]; parcelamentos?: ac.ParcelamentoNaArea[] } = {};
 
       const parar = () => { parado = true; paradas.splice(0).forEach(f => f()); redesenhar.get(token)?.delete(desenhar); };
       const mostrar = (e: EstadoDaArea) => { if (!parado) aoMudar(e); };
@@ -246,7 +246,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         // (17/11/2026) as partes que não seguram a tela vão junto: o certificado, o que falta mandar, os pedidos do Mandei e o
         // acervo do escritório (antes ficavam lidas e não chegavam à tela)
         const p: PartesDoEspelho = { resumo, nomeDoLink, guias, agenda, envios, chamados, pessoal, documentosDp, faturamento, logo, danfes: partes.danfes ?? [],
-          certificado: partes.certificado ?? null, avisos: partes.avisos ?? [], comunicados: partes.comunicados ?? [], tickets: partes.tickets ?? [], documentos: [...(partes.documentos ?? []), ...(partes.certidoes ?? [])], ficha: partes.ficha ?? null, entregas: partes.entregas ?? [], parcelamentos: partes.parcelamentos ?? [] };
+          certificado: partes.certificado ?? null, avisos: partes.avisos ?? [], comunicados: partes.comunicados ?? [], tickets: partes.tickets ?? [], atendimentosDoWhatsapp: partes.atendimentosDoWhatsapp ?? [], documentos: [...(partes.documentos ?? []), ...(partes.certidoes ?? [])], ficha: partes.ficha ?? null, entregas: partes.entregas ?? [], parcelamentos: partes.parcelamentos ?? [] };
         ultimo.set(token, p);
         // o que já voltou pelo espelho sai da lista dos pendentes
         novos.set(token, (novos.get(token) ?? []).filter(n => !chamados.some(c => c.id === n.id)));
@@ -337,6 +337,8 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         // os comunicados do escritório (22/11/2026, ficha comunicados): sem eles, a tela segue
         paradas.push(onSnapshot(doc(espelho, 'resumo', 'comunicados'), r => { partes.comunicados = r.exists() ? lerComunicados(r.data()) : []; desenhar(); }, () => { partes.comunicados = []; desenhar(); }));
         paradas.push(onSnapshot(doc(espelho, 'resumo', 'tickets'), r => { partes.tickets = r.exists() ? lerTickets(r.data()) : []; desenhar(); }, () => { partes.tickets = []; desenhar(); }));
+        // os atendimentos do WhatsApp (28/12/2026): sem eles, Solicitações fica como sempre
+        paradas.push(onSnapshot(doc(espelho, 'resumo', 'atendimentos'), r => { partes.atendimentosDoWhatsapp = r.exists() ? ac.lerAtendimentosNaArea(r.data().itens) : []; desenhar(); }, () => { partes.atendimentosDoWhatsapp = []; desenhar(); }));
         // o certificado A1 do cofre (17/11/2026, ficha certificado-digital): não segura a tela
         paradas.push(onSnapshot(doc(espelho, 'resumo', 'certificado'), r => { partes.certificado = r.exists() ? lerCertificado(r.data()) : null; desenhar(); }, () => { partes.certificado = null; desenhar(); }));
         paradas.push(onSnapshot(query(collection(espelho, 'documentos'), where('tipo', '==', 'dp')), s => {

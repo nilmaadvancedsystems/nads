@@ -55,5 +55,25 @@ const i = vigia.indexOf("require('./aviso-de-resposta').iniciarAvisoDeResposta")
 igual('o vigia inicia o aviso', i > 0, true);
 igual('só na nuvem', /if \(process\.env\.ROBO_NA_NUVEM\) \{\s*try \{ require\('\.\/aviso-de-resposta'\)/.test(vigia), true);
 
+(async () => {
+  // ---------- 5. o aviso pelo WhatsApp (28/12/2026) ----------
+  if (temPacote) {
+    const roda = async (situacao, chamado, em = '2026-11-18T11:30:00.000Z') => {
+      const marcas = [], avisos = [], chamados = new Map([['p1', Object.assign({ atualizadoEm: '2026-11-18T11:05:00.000Z', titulo: 'x' }, c, chamado)]]);
+      const db = { collection: () => ({ doc: () => ({ update: async m => { marcas.push(m); } }) }) };
+      const zap = { situacaoDoAvisoDePedidos: () => situacao, avisarPedidoDaArea: async (_, x, tipo) => { avisos.push([tipo, marcas.length]); return 'na fila'; } };
+      const volta = () => A.avisarPeloWhatsapp({ db, log: () => {}, chamados, agora: new Date(em), zap });
+      await volta(); await volta();
+      return [marcas, avisos];
+    };
+    const MARCA = { avisoZapEm: '2026-11-18T11:00:00.000Z' };
+    igual('pronto: marca antes e avisa uma vez', await roda('pronto', {}), [[MARCA], [['resposta', 1]]]);
+    igual('desligado: só marca', await roda('desligado', {}), [[MARCA], []]);
+    igual('fora do expediente: nem marca', await roda('espera', {}), [[], []]);
+    igual('o aviso do e-mail não conta como o do WhatsApp', (await roda('pronto', { avisoEnviadoEm: '2026-11-18T11:00:00.000Z' }))[1].length, 1);
+    igual('mexido há mais de 7 dias: não', await roda('pronto', {}, '2026-11-26T11:30:00.000Z'), [[], []]);
+  }
+
 console.log(falhas ? falhas + ' de ' + total + ' testes FALHARAM' : total + ' testes, todos passaram');
 process.exitCode = falhas ? 1 : 0;
+})();

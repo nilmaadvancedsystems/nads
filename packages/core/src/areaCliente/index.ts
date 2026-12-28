@@ -1,6 +1,9 @@
 // @nads/core/areaCliente — Model da Área do Cliente (Vitor, 16/10/2026): o que o cliente vê (guias, agenda, recibos de envio,
 // chamados) e as projeções com LISTA BRANCA de campos que o robô grava no espelho areasCliente/{token}. TypeScript puro.
 export * from './guias';
+// a regra do Pix copia e cola da guia e os atendimentos do WhatsApp (28/12/2026)
+export * from './pixDaGuia';
+export * from './atendimentosDoWhatsapp';
 export * from './leitorDeGuia';
 export * from './agenda';
 export * from './chamados';

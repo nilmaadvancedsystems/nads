@@ -99,6 +99,9 @@ export interface AtendimentoComProtocolo {
   abertoEm: string;
   /** os uids de quem cuida agora */
   responsaveis: string[];
+  /** a empresa, só quando é certa (28/12/2026): é por ela que o atendimento aparece na Área do Cliente */
+  codigo?: string;
+  empresa?: string;
   /**
    * quem aceitou o pedido na tela (10/12/2026, o dono: "quero que encaminhe para a pessoa com um pedido na tela dela"; "pra
    * realmente ter o feedback"). Sem ele, o pedido continua na tela de quem recebeu; a transferência tira (quem recebe aceita de novo)
@@ -225,6 +228,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
   return {
     protocolo: texto(a.protocolo), setor: a.setor, status: a.status === 'encerrado' ? 'encerrado' : 'aberto', abertoEm: texto(a.abertoEm),
     responsaveis: uids(a.responsaveis), passos,
+    ...(/^\d{1,8}$/.test(texto(a.codigo)) ? { codigo: texto(a.codigo), empresa: texto(a.empresa).slice(0, 120) } : {}),
     ...(texto(aceito.uid) ? { aceitoPor: { uid: texto(aceito.uid), nome: texto(aceito.nome), em: texto(aceito.em) } } : {}),
     ...(texto(passagem.nota) ? { passagem: { nota: texto(passagem.nota).slice(0, MAX_NOTA_DE_PASSAGEM), por: texto(passagem.por), em: texto(passagem.em), ...(passagem.devolvido === true ? { devolvido: true } : {}) } } : {}),
     ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),

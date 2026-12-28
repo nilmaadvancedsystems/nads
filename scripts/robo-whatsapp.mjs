@@ -42,6 +42,10 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappEmpresa.ts') + ';',
   'export * from ' + caminho('packages/core/src/robos/whatsappConsultoria.ts') + ';',
   'export * from ' + caminho('packages/core/src/robos/whatsappDuvida.ts') + ';',
+  // a Sona com a Área do Cliente (28/12/2026): os pedidos, o link, a empresa escrita, os atendimentos e o Pix da guia
+  'export * from ' + caminho('packages/core/src/robos/whatsappArea.ts') + ';',
+  'export { atendimentoNaArea, comAtendimento } from ' + caminho('packages/core/src/areaCliente/atendimentosDoWhatsapp.ts') + ';',
+  'export { pixDoTexto, pixQueVale, podeMandarPix } from ' + caminho('packages/core/src/areaCliente/pixDaGuia.ts') + ';',
   // o jeito de falar da Sona: não repetir palavra, vírgula e ponto (23/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappJeitoDaSona.ts') + ';',
   // a emoção do cliente: com raiva ou reclamando, vai logo a uma pessoa (23/12/2026)

@@ -120,6 +120,11 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
 
   return {
     carregado: true, valido: true, pedeLogin: null, erro: '', exemplos: true, secoes: TODAS_AS_SECOES, tickets: [],
+    // os atendimentos do WhatsApp (28/12/2026): um em andamento e um concluído
+    atendimentosDoWhatsapp: [
+      { protocolo: hoje.getFullYear() + '-000482', codigo: 0, empresa: '', setor: 'fiscal', quem: 'Ana', situacao: 'em andamento', abertoEm: comHora(emDias(hoje, -1), 14, 20), atualizadoEm: comHora(emDias(hoje, -1), 14, 32) },
+      { protocolo: hoje.getFullYear() + '-000431', codigo: 0, empresa: '', setor: 'dp', quem: 'Carla', situacao: 'concluido', abertoEm: comHora(emDias(hoje, -12), 9, 5), atualizadoEm: comHora(emDias(hoje, -12), 10, 41), encerradoEm: comHora(emDias(hoje, -12), 10, 41) },
+    ],
     // uma entrega pelo link esperando a confirmação (18/11/2026, ficha confirmar-entrega)
     // um parcelamento de exemplo (plano do Acessórias, 18/11/2026, ficha parcelamentos; frase do dono: "Serve, seguir")
     parcelamentos: [{ id: 'pgfn-1', orgao: 'PGFN · Dívida ativa', modalidade: 'Transação tributária', parcela: 12, parcelas: 60, valorParcela: 350.5, vencimento: br(new Date(hoje.getFullYear(), hoje.getMonth() + (hoje.getDate() > 20 ? 1 : 0), 20)) }],

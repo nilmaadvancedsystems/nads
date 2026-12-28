@@ -23,7 +23,7 @@ import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import './documentos.css';
 
-export function Documentos(props: DaCasca) {
+export function Documentos(props: DaCasca & { onWhatsapp?: (mensagem: string) => void }) {
   const vm = useDocumentos(props);
   const enviar = useJanelaDeEnvio(props);
   return (
@@ -147,7 +147,8 @@ export function Documentos(props: DaCasca) {
       )}
 
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarPix={vm.copiarPixDaAberta}
-        onAnterior={vm.anterior} onProximo={vm.proximo} posicao={vm.posicao} abrindo={!!vm.vista.abrindo} />}
+        onAnterior={vm.anterior} onProximo={vm.proximo} posicao={vm.posicao} abrindo={!!vm.vista.abrindo}
+        falar={props.onWhatsapp && vm.mensagemDaAberta ? { rotulo: 'Falar com a Sona sobre ' + (vm.guiaAberta ? 'esta guia' : 'este documento'), abrir: () => props.onWhatsapp!(vm.mensagemDaAberta) } : undefined} />}
     </>
   );
 }

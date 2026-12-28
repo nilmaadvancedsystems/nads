@@ -69,7 +69,7 @@ export function Chamados(props: DaCasca) {
                   <button type="button" className={'cli-sc-item s-' + c.situacao.replace(' ', '-') + (c.escolhida ? ' escolhida' : '')} aria-current={c.escolhida ? 'true' : undefined} onClick={() => vm.abrir(c.id)}>
                     <span className="cli-sc-ponto" aria-hidden="true" />
                     <span className="cli-sc-item-txt">
-                      <span className="cli-sc-item-topo"><b>{c.titulo}</b><span className="cli-sc-data">{c.atualizada}</span></span>
+                      <span className="cli-sc-item-topo"><b>{c.titulo}</b>{c.noWhatsapp && <span className="cli-sc-do-whats">WhatsApp</span>}<span className="cli-sc-data">{c.atualizada}</span></span>
                       {/* 16/11/2026 ("muita informação"): a situação e a prévia numa linha só; o assunto saiu da linha
                           (repetia o título e continua no painel) */}
                       <span className="cli-sc-linha-previa"><span className="cli-sc-situacao">{c.rotulo}</span><span aria-hidden="true">·</span><span className="cli-sc-previa">{c.previaDoEscritorio && <b>{c.quemRespondeu}: </b>}{c.previa}</span></span>
@@ -175,6 +175,20 @@ export function Chamados(props: DaCasca) {
                 </div>
               </>
             )
+          ) : vm.atendimento ? (
+            <>
+              {/* o atendimento do WhatsApp (28/12/2026): só para acompanhar; a conversa continua lá */}
+              <div className="cli-sol-cabeca">
+                <h2>{vm.atendimento.titulo}</h2>
+                <p className="cli-sol-meta"><span className={SELO[vm.atendimento.situacao]}>{vm.atendimento.rotulo}</span><span className="hint">Atendimento pelo WhatsApp</span></p>
+              </div>
+              <dl className="cli-sc-dados">
+                {vm.atendimento.dados.map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor}</dd></div>)}
+              </dl>
+              <div className="cli-sol-fim">
+                <a className="btn cli-sc-whats" href={vm.atendimento.whatsapp} target="_blank" rel="noreferrer"><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>Falar no WhatsApp</a>
+              </div>
+            </>
           ) : s ? (
             <>
               {/* a solicitação como linha do tempo (12/11/2026: "refaz essa"): o título com a situação, as etapas numa

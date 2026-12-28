@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crcDoPix, pixQueVale } from './pixDaGuia';
+import { crcDoPix, pixDoTexto, pixQueVale, podeMandarPix } from './pixDaGuia';
 
 const campo = (n: string, v: string) => n + String(v.length).padStart(2, '0') + v;
 const montar = ({ valor = '', moeda = '986', gui = 'br.gov.bcb.pix' } = {}) => {
@@ -24,5 +24,25 @@ describe('o Pix da guia', () => {
     expect(pixQueVale(montar({ gui: 'com.outro.cartao' }), 10)).toEqual({ pix: '', falta: 'sem' });
     expect(pixQueVale('https://www.exemplo.invalid/consulta?chave=123', 10)).toEqual({ pix: '', falta: 'sem' });
     expect(pixQueVale(undefined, 10)).toEqual({ pix: '', falta: 'sem' });
+  });
+});
+
+describe('o Pix no robô', () => {
+  it('acha o código no texto do PDF, inteiro ou quebrado em linhas', () => {
+    const pix = montar({ valor: '1102.94' });
+    expect(pixDoTexto('Pague com Pix\n' + pix + '\nAutenticação', 1102.94)).toBe(pix);
+    expect(pixDoTexto('x ' + pix.slice(0, 60) + '\n' + pix.slice(60) + '\nfim', 1102.94)).toBe(pix);
+    expect(pixDoTexto('sem código nenhum 000201', 1102.94)).toBe('');
+    expect(pixDoTexto(pix, 10)).toBe('');
+  });
+  it('dois códigos diferentes: nenhum', () => {
+    expect(pixDoTexto(montar({ valor: '10.00' }) + '\n' + montar(), 10)).toBe('');
+  });
+  it('só antes de vencer, contando o dia de Brasília', () => {
+    const noite = Date.parse('2026-12-29T01:00:00Z'); // 28/12, 22h em Brasília
+    expect(podeMandarPix({ valor: 10, vencimento: '28/12/2026' }, noite)).toBe(true);
+    expect(podeMandarPix({ valor: 10, vencimento: '27/12/2026' }, noite)).toBe(false);
+    expect(podeMandarPix({ valor: 0, vencimento: '30/12/2026' }, noite)).toBe(false);
+    expect(podeMandarPix({ valor: 10, vencimento: '' }, noite)).toBe(false);
   });
 });

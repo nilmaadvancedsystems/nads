@@ -21,7 +21,7 @@ import { MarcaDaTela } from '../partes/MarcaDaTela';
 
 const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
-export function Guias(props: DaCasca) {
+export function Guias(props: DaCasca & { onWhatsapp?: (mensagem: string) => void }) {
   const vm = useGuias(props);
   const raiz = useRef<HTMLDivElement>(null);
   // o clique no dia destaca o que vence nele e, se estiver fora da vista, leva até lá
@@ -173,7 +173,8 @@ export function Guias(props: DaCasca) {
 
       {/* a pré-visualização da guia (12/11/2026) */}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar}
-        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta} />}
+        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta}
+        falar={props.onWhatsapp && vm.mensagemDaAberta ? { rotulo: 'Falar com a Sona sobre esta guia', abrir: () => props.onWhatsapp!(vm.mensagemDaAberta) } : undefined} />}
     </>
   );
 }

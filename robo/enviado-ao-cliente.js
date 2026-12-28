@@ -24,6 +24,8 @@ const EXTENSOES = /\.(pdf|xlsx?|csv|docx?|pptx?|txt|xml|zip|rar|ofx)$/i;
 const CABECALHO_DO_ROBO = 'X-Nilma-Robo';
 
 const ehDocumento = nome => EXTENSOES.test(String(nome || '').trim());
+// o que o cliente manda pelo WhatsApp (28/12/2026): a foto do papel também conta
+const ehDocumentoOuFoto = nome => ehDocumento(nome) || /\.(jpe?g|png|webp)$/i.test(String(nome || '').trim());
 
 /** A empresa do arquivo: a única possível, ou a única cujo CNPJ está escrito nele. null = não dá para saber. */
 function empresaCerta(empresas, texto) {
@@ -44,7 +46,7 @@ async function textoDoArquivo(nome, buffer) {
   try { return ((await require('./arquivador-novo').montarEntrada(nome, nome, buffer)).texto || []).join('\n'); } catch (e) { return ''; }
 }
 
-/** extra: { doCliente?, antigo? } (area-retroativo.js). Devolve se gravou em algum link. */
+/** extra: { doCliente?, antigo?, canal? } (area-retroativo.js; canal 'whatsapp': o que o cliente mandou por lá). Devolve se gravou em algum link. */
 async function gravarDocumento(db, tokens, codigo, area, nome, buffer, em, extra) {
   let gravou = false;
   const N = require('./envios-do-nads');
@@ -95,4 +97,4 @@ async function publicarEnviado(db, { empresas, arquivos, area, em, canal }, log 
   return r;
 }
 
-module.exports = { publicarEnviado, empresaCerta, ehDocumento, idDoEnviado, CABECALHO_DO_ROBO, MAIOR };
+module.exports = { publicarEnviado, empresaCerta, ehDocumento, ehDocumentoOuFoto, idDoEnviado, CABECALHO_DO_ROBO, MAIOR };

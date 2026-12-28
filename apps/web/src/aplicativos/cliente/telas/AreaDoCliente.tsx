@@ -284,8 +284,8 @@ function Area() {
             <TelaAbertaContexto.Provider value={vm.abas.find(a => a.id === vm.aba) ?? null}>
             <AjudaDaTelaContexto.Provider value={vm.tutorial.modo || !vm.tutorial.daTela ? null : () => vm.tutorial.daTela?.()}>
               {vm.aba === 'inicio' && <Inicio key={chaveDaTela} {...daCasca} primeiros={vm.primeiros} empresa={vm.empresa} contato={c} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
-              {vm.aba === 'documentos' && <Documentos key={chaveDaTela} {...daCasca} />}
-              {vm.aba === 'guias' && <Guias key={chaveDaTela} {...daCasca} />}
+              {vm.aba === 'documentos' && <Documentos key={chaveDaTela} {...daCasca} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
+              {vm.aba === 'guias' && <Guias key={chaveDaTela} {...daCasca} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
               {vm.aba === 'dp' && <DepartamentoPessoal key={chaveDaTela} {...daCasca} />}
               {/* não é recriada a cada navegação (o rascunho de uma nova solicitação se perderia): só ao trocar de empresa; a
                   solicitação pedida abre dentro dela (useChamados) */}

@@ -287,6 +287,13 @@ describe('o que o escritório espera do cliente', () => {
     expect(lerTickets({ tickets: [{ ...tick.tickets[0], codigo: 'a/b' }] })).toEqual([]);
     expect(lerTickets({ tickets: [{ ...tick.tickets[0], faltam: -1 }] })).toEqual([]);
   });
+  it('os atendimentos do WhatsApp e o arquivo mandado por lá (28/12/2026)', () => {
+    const itens = [{ protocolo: '2026-000123', codigo: 58, empresa: 'Mercado Sul', setor: 'fiscal', quem: 'Ana', situacao: 'em andamento', abertoEm: '2026-12-28T12:00:00.000Z', atualizadoEm: '2026-12-28T12:00:00.000Z' }];
+    expect(() => R.conferirListaBranca('atendimentos', { itens, atualizadoEm: '' })).not.toThrow();
+    expect(() => R.conferirListaBranca('atendimentos', { itens: [{ ...itens[0], disse: 'x' }] })).toThrow(/disse/);
+    const doc = { tipo: 'enviado', nome: 'extrato.pdf', area: 'contabil', partes: 1, enviadoEm: '2026-12-28T12:00:00.000Z', doCliente: true, canal: 'whatsapp' };
+    expect(lerDocumentoDoEscritorio('env-58-a', doc)).toMatchObject({ pasta: 'enviados', canal: 'whatsapp', novo: false });
+  });
   it('o estado leva os avisos e os tickets', () => {
     const base = { resumo: null, nomeDoLink: 'Padaria', guias: [], agenda: [], envios: [], chamados: [] };
     const e = estadoDoEspelho({ ...base, avisos: lerPendencias(pend), tickets: lerTickets(tick) });

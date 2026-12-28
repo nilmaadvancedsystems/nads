@@ -49,7 +49,7 @@ export interface ItemDaBiblioteca {
   origem: { tipo: 'guia' | 'dp' | 'danfe' | 'escritorio' | 'envio'; id: string; chave?: string };
 }
 
-const EXTENSOES: Record<string, FormatoDoArquivo> = { pdf: 'PDF', xlsx: 'XLSX', xls: 'XLSX', csv: 'XLSX', xml: 'XML', zip: 'ZIP', doc: 'DOCX', docx: 'DOCX', jpg: 'JPG', jpeg: 'JPG', png: 'PNG', txt: 'TXT', ofx: 'OFX' };
+const EXTENSOES: Record<string, FormatoDoArquivo> = { pdf: 'PDF', xlsx: 'XLSX', xls: 'XLSX', csv: 'XLSX', xml: 'XML', zip: 'ZIP', doc: 'DOCX', docx: 'DOCX', jpg: 'JPG', jpeg: 'JPG', png: 'PNG', webp: 'JPG', txt: 'TXT', ofx: 'OFX' };
 /** O formato pelo nome do arquivo (o ícone); sem extensão conhecida, PDF. */
 export function formatoPeloNome(nome: string): FormatoDoArquivo {
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(nome)?.[1] || '').toLowerCase();
@@ -112,7 +112,7 @@ export function bibliotecaDoCliente(e: {
       };
     }),
     ...e.documentos.map(d => ({
-      chave: 'esc-' + d.id, pasta: pastaDoDocumento(d), nome: d.pasta === 'enviados' ? nomeDoEnviado(d.nome) : nomeParaLer(d.nome), arquivo: d.nome, ...(d.valor ? { valor: d.valor } : {}), detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
+      chave: 'esc-' + d.id, pasta: pastaDoDocumento(d), nome: d.pasta === 'enviados' ? nomeDoEnviado(d.nome) : nomeParaLer(d.nome), arquivo: d.nome, ...(d.valor ? { valor: d.valor } : {}), detalhe: (d.pasta === 'enviados' ? (d.canal === 'whatsapp' ? 'Enviado pelo WhatsApp' : 'Enviado por e-mail') : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia || d.enviadoEm.slice(0, 7), data: d.enviadoEm.slice(0, 10), formato: d.formato, novo: d.novo, abre: true,
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),

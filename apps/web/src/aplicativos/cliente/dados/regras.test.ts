@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { areaCliente as ac } from '@nads/core';
 import type { DocumentoDoCliente } from './areaCliente';
-import { linkDoWhatsapp, mimeDoArquivo, nomeDaPessoa, partesDaSolicitacao, passoDaSolicitacao, whatsappDaSolicitacao, erroDaAdmissao, erroDaDemissao, erroDasFerias, filtrarDocumentos, juntarPedacosDoPdf, mesesDosDocumentos, notificacoes, resumoDoPessoal, situacaoDoCertificado, textoDaAdmissao, textoDoChamado, textoDosAnexos, painelDasGuias, perfisComEste, comAsDaConta, iniciaisDaEmpresa, MAIS_PERFIS, ultimaEmpresa, abasDoCelular, seloDoRegime, tempoDeEmpresa, dadosParaCopiar, tokenDoLink, diaRelativo, contaDasFerias, contaDaAdmissao, primeiraDataDasFerias, mesDasFerias, marcarNoCalendario, textoDosDias, resumoDasGuias, abaDoDia, vencimentoDaGuia, legendaDoCalendario } from './regras';
+import { assuntoDaGuia, assuntoDoDocumento, empresaDaMensagem, linkDoWhatsapp, mensagemParaSona, mimeDoArquivo, nomeDaPessoa, partesDaSolicitacao, passoDaSolicitacao, whatsappDaSolicitacao, erroDaAdmissao, erroDaDemissao, erroDasFerias, filtrarDocumentos, juntarPedacosDoPdf, mesesDosDocumentos, notificacoes, resumoDoPessoal, situacaoDoCertificado, textoDaAdmissao, textoDoChamado, textoDosAnexos, painelDasGuias, perfisComEste, comAsDaConta, iniciaisDaEmpresa, MAIS_PERFIS, ultimaEmpresa, abasDoCelular, seloDoRegime, tempoDeEmpresa, dadosParaCopiar, tokenDoLink, diaRelativo, contaDasFerias, contaDaAdmissao, primeiraDataDasFerias, mesDasFerias, marcarNoCalendario, textoDosDias, resumoDasGuias, abaDoDia, vencimentoDaGuia, legendaDoCalendario } from './regras';
 
 const hoje = new Date(2026, 9, 16, 9, 0);
 
@@ -164,8 +164,13 @@ describe('as solicitações sem chat (11/11/2026)', () => {
     expect(partesDaSolicitacao({ mensagens: [{ de: 'escritorio', autor: 'Carla', texto: 'Ok', em: '2026-10-02T10:00:00Z' }] }).respostas[0].autor).toBe('Carla');
   });
   it('o WhatsApp com o assunto; sem número, nada', () => {
-    expect(whatsappDaSolicitacao('(31) 99999-0000', 'Certidão & CND')).toBe('https://wa.me/5531999990000?text=' + encodeURIComponent('Olá! Sobre a solicitação "Certidão & CND":'));
+    expect(whatsappDaSolicitacao('(31) 99999-0000', 'Certidão & CND')).toBe('https://wa.me/5531999990000?text=' + encodeURIComponent('Olá! Quero falar do pedido "Certidão & CND".'));
     expect(whatsappDaSolicitacao('', 'x')).toBe('');
+    // a mensagem para a Sona (28/12/2026)
+    expect(mensagemParaSona(assuntoDaGuia({ tipo: 'DAS', competencia: '2026-11' }), 'Mercado Sul')).toBe('Olá! Quero falar da guia DAS de novembro de 2026, da empresa Mercado Sul.');
+    expect(assuntoDoDocumento({ nome: 'Holerite - Joana.pdf', doRh: true, mes: '2026-11' })).toBe('de um documento do RH de novembro de 2026');
+    const duas = [{ codigo: 58, nome: 'A' }, { codigo: 309, nome: 'B' }];
+    expect([empresaDaMensagem(duas), empresaDaMensagem(duas, 'das-2026-11-309'), empresaDaMensagem([duas[0]])]).toEqual(['', 'B', 'A']);
   });
 });
 

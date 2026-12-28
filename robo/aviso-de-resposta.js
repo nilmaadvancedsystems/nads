@@ -23,6 +23,33 @@ function recente(c, agora = Date.now()) {
   const t = Date.parse(String((c && c.atualizadoEm) || ''));
   return Number.isFinite(t) && agora - t <= RECENTE_MS;
 }
+
+// ---------- o aviso pelo WhatsApp (28/12/2026, a chave avisoPedidos de config/whatsapp) ----------
+// Volta separada da do e-mail, com as marcas dela (avisoZapEm, avisoZapConclusaoEm). Vale por 7 dias: fora do expediente
+// espera o próximo dia útil. Com a chave desligada só marca, para ligar depois não soltar os avisos do passado.
+const ZAP_VALE_MS = 7 * 864e5;
+const marcasDoZap = c => Object.assign({}, c, { avisoEnviadoEm: c.avisoZapEm, avisoConclusaoEm: c.avisoZapConclusaoEm });
+function marcaDoZap(c, tipo, agora) {
+  const m = marcaDoAviso(c, tipo, agora);
+  return Object.assign({}, m.avisoEnviadoEm ? { avisoZapEm: m.avisoEnviadoEm } : {}, m.avisoConclusaoEm ? { avisoZapConclusaoEm: m.avisoConclusaoEm } : {});
+}
+async function avisarPeloWhatsapp({ db, log, chamados, agora, zap = require('./whatsapp'), P = pacote() }) {
+  const situacao = zap.situacaoDoAvisoDePedidos(agora.getTime());
+  if (situacao === 'espera') return;
+  for (const [id, c] of chamados) {
+    const em = Date.parse(String((c && c.atualizadoEm) || ''));
+    if (!(agora.getTime() - em <= ZAP_VALE_MS)) continue;
+    const tipo = P.precisaAvisar(marcasDoZap(c), agora);
+    if (!tipo) continue;
+    try {
+      // a marca antes: se cair no meio, o cliente fica sem o aviso, e nunca com dois
+      const marca = marcaDoZap(c, tipo, agora.toISOString());
+      await db.collection('chamados').doc(id).update(marca);
+      chamados.set(id, Object.assign({}, c, marca));
+      if (situacao === 'pronto') log('aviso de pedido pelo WhatsApp: ' + (c.empresa || '') + ' - ' + c.titulo + ': ' + await zap.avisarPedidoDaArea(db, c, tipo));
+    } catch (err) { log('aviso de pedido pelo WhatsApp: não saiu -', err.message); }
+  }
+}
 const SITE = 'https://cliente.nilmacontabilidade.com/cliente/';
 
 const pacote = () => require('./gerado/danfse');
@@ -56,6 +83,7 @@ function iniciarAvisoDeResposta({ db, log, correio }) {
       const agora = new Date();
       const dia = diaIso(agora);
       if (hoje.dia !== dia) { hoje.dia = dia; hoje.n = 0; }
+      await avisarPeloWhatsapp({ db, log, chamados, agora, P }).catch(err => log('aviso de pedido pelo WhatsApp falhou:', err.message));
       let ativos = null;
       for (const [id, c] of chamados) {
         if (!recente(c, agora.getTime())) continue;
@@ -101,4 +129,4 @@ function iniciarAvisoDeResposta({ db, log, correio }) {
   log('aviso de resposta pronto' + (LIBERADO_PARA_CLIENTES ? '' : ' (travado: só para o escritório)'));
 }
 
-module.exports = { iniciarAvisoDeResposta, destinoComTrava, marcaDoAviso, recente, LIBERADO_PARA_CLIENTES, INTERNOS, MAX_POR_DIA };
+module.exports = { avisarPeloWhatsapp, marcaDoZap, iniciarAvisoDeResposta, destinoComTrava, marcaDoAviso, recente, LIBERADO_PARA_CLIENTES, INTERNOS, MAX_POR_DIA };

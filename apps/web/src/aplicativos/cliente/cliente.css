@@ -685,6 +685,9 @@ button.cli-numero:hover{border-color:var(--border);box-shadow:var(--cli-sombra-a
 .cli-arquivo-topo{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);}
 .cli-arquivo-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
 .cli-arquivo-corpo{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--surface-2);}
+.cli-arquivo-pe{flex:none;display:flex;justify-content:center;padding:4px 16px;border-top:1px solid var(--border);background:var(--surface);}
+.cli-arquivo-pe button{min-height:36px;padding:0 12px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-muted);cursor:pointer;}
+.cli-arquivo-pe button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
 .cli-arquivo-corpo iframe{width:100%;height:100%;border:0;background:#fff;}
 .cli-arquivo-corpo img{max-width:100%;max-height:100%;object-fit:contain;}
 @media (max-width:640px){.cli-arquivo-fundo{padding:0;}.cli-arquivo-janela{width:100%;height:100%;border-radius:0;border:0;}}

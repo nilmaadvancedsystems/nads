@@ -89,6 +89,10 @@ export interface ChavesDoWhatsapp {
   cobranca: boolean;
   /** depois do e-mail dos documentos do DP (Envios e Lote), o aviso pelo WhatsApp com o link da Área do Cliente (30/11/2026) */
   documentosDp: boolean;
+  /** avisar quando a equipe responde ou conclui o pedido da Área do Cliente (28/12/2026) */
+  avisoPedidos: boolean;
+  /** o Pix copia e cola logo depois do PDF da guia que a Sona manda (28/12/2026) */
+  pixNasGuias: boolean;
   /** o resumo do dia, às 18h, no WhatsApp do escritório (28/11/2026) */
   resumoDoDia: boolean;
   /** o menu e a nota como enquete (21/12/2026, em teste) */
@@ -109,10 +113,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'iaCuida' | 'liberado';
+export type ChaveDoWhatsapp = 'avisoPedidos' | 'pixNasGuias' | 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'iaCuida' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, iaCuida: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  avisoPedidos: false, pixNasGuias: false, guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, iaCuida: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -147,6 +151,8 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   // 21/12/2026 (o dono: "vamos tentar"): botão de verdade não existe pelo QR code; a enquete aparece e o cliente só toca
   { chave: 'enquetes', rotulo: 'Menu em enquete', explica: 'Mandar o menu e as perguntas como enquete (o cliente toca na opção); em teste' },
   { chave: 'resumoDoDia', rotulo: 'Resumo do dia', explica: 'Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia.' },
+  { chave: 'avisoPedidos', rotulo: 'Aviso de pedido respondido', explica: 'Quando a equipe responde ou conclui um pedido da Área do Cliente, a Sona avisa no WhatsApp de quem pediu (ou no do cadastro), só no horário do escritório. Vai o assunto e o link, nunca a resposta.' },
+  { chave: 'pixNasGuias', rotulo: 'Pix junto com a guia', explica: 'Depois do PDF de uma guia que ainda não venceu, a Sona manda o Pix copia e cola lido na própria guia, sozinho numa mensagem. Se o código não estiver na guia, ou não conferir com o valor, não manda nada.' },
   { chave: 'liberado', rotulo: 'Liberar para clientes', explica: 'Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE).' },
 ];
 
@@ -158,6 +164,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const d = bruto as Record<string, unknown>;
   const empresa = texto(d.empresaDeTeste).trim();
   return {
+    avisoPedidos: d.avisoPedidos === true, pixNasGuias: d.pixNasGuias === true,
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
     autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, enquetes: d.enquetes === true, iaCuida: d.iaCuida === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
@@ -173,6 +180,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
+    avisoPedidos: c.avisoPedidos, pixNasGuias: c.pixNasGuias,
     guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, enquetes: c.enquetes, iaCuida: c.iaCuida, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
@@ -1272,7 +1280,7 @@ export const INSTRUCOES_DO_CLAUDE = [
 ].join('\n');
 
 /** O que vai ao Claude não leva número longo (telefone, CPF, CNPJ) nem o CNPJ com letras escrito junto. */
-const semNumerosLongos = (s: string) => s
+export const semNumerosLongos = (s: string) => s
   .replace(/\b[A-Z\d]{12}\d{2}\b/gi, m => (limparDocumento(m) === m.toUpperCase() ? '[número]' : m))
   .replace(/\d{8,}/g, '[número]');
 
@@ -1491,6 +1499,8 @@ export const REGRAS_DA_CONVERSA = [
   '- Propaganda ou oferta: diga só que este número é para assuntos da contabilidade, sem aceitar nem recusar, sem "equipe".',
   '- Se o SABER DO ESCRITÓRIO já responde, não ponha em "equipe": quando o cliente disser que ouviu outra coisa (um amigo, a internet), mantenha com gentileza o que está no SABER, sem abrir exceção. Só se ele insistir vai em "equipe".',
   '- Fale do mês de que o cliente está falando. Se for lembrar o que falta de outro mês, só no fim e separado ("Aproveitando: ainda falta o extrato de <mês>").',
+  // 28/12/2026, a Sona com a Área do Cliente
+  '- "Como está meu pedido?": responda pelas linhas "Pedido na Área do Cliente" das INFORMAÇÕES (a situação e o passo), sem prometer prazo e sem abrir outro "chamado" do mesmo assunto. Se ele estiver cobrando, ponha também em "equipe". Pix de uma guia: escolha a guia da LISTA; nunca escreva um código nem garanta que ela tem Pix.',
 ].join('\n');
 
 export const A_IA_CUIDA ='VOCÊ CUIDA DESTE ATENDIMENTO SOZINHA: o cliente não vê menu, então não mande digitar *menu*. Leia a CONVERSA ATÉ AGORA para entender o pedido (o mês, a guia, a empresa já ditos valem). Resolva o que puder com a LISTA DE DOCUMENTOS, as INFORMAÇÕES DA EMPRESA e o SABER DO ESCRITÓRIO. Pedido vago: UMA pergunta curta antes de chamar alguém. Chame a equipe (em "equipe" ou "chamado") só quando o cliente pedir uma pessoa, reclamar, ou o pedido precisar de alguém do escritório (um documento que não está na lista, uma dúvida fora do SABER, algo para fazer). Nunca responda só "em que posso ajudar?" a um pedido: ou resolve, ou pergunta o que falta, ou chama a equipe.';
@@ -1557,7 +1567,7 @@ export function conversaParaOClaude(d: { empresa: string; agora: number; documen
       'LISTA DE DOCUMENTOS (código | tipo | mês | arquivo | o valor e o vencimento lidos na guia, quando houver):',
       docs,
       '',
-      ...(d.informacoes && d.informacoes.length && o.infos ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, o.infos), ''] : ['INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão as certidões e os honorários)', '']),
+      ...(d.informacoes && d.informacoes.length && o.infos ? ['INFORMAÇÕES DA EMPRESA:', ...d.informacoes.slice(0, o.infos), ''] : ['INFORMAÇÕES DA EMPRESA: (nenhuma agora: você não sabe o que falta mandar nem como estão os pedidos, as certidões e os honorários)', '']),
       ...saberNaPergunta(d.saber || []),
       '',
       'CONVERSA ATÉ AGORA (o que a equipe falou por telefone ou por outro meio não aparece aqui):',
@@ -1784,8 +1794,10 @@ const dataDoIso = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8
 export function informacoesDaEmpresa(d: {
   certidoes?: unknown; faltando?: { label: string }[]; competenciaDasPendencias?: string;
   honorarios?: { competencia: string; status?: string; valor?: number; vencimento?: string; pagoEm?: string; link?: string }[]; agora: number;
+  /** as linhas dos pedidos da Área (whatsappArea.ts › linhasDosPedidos); vêm primeiro: a lista é cortada pelo fim */
+  pedidos?: readonly string[];
 }): string[] {
-  const linhas: string[] = [];
+  const linhas: string[] = [...(d.pedidos || [])];
   const cert = obj(d.certidoes);
   if (cert) {
     const hoje = new Date(d.agora - 3 * 3600000).toISOString().slice(0, 10);
@@ -2277,8 +2289,9 @@ export function desdeDasConversas(agora: Date): string {
 // ---------- o chamado na Área do Cliente (28/11/2026, item 6) ----------
 
 /** O pedido para a caixa areaClienteChamados (o robô da Área confere e cria o chamado da equipe), com a marca do WhatsApp. */
-export function pedidoDeChamadoDoWhatsapp(token: string, c: ChamadoDoWhatsapp): Record<string, unknown> {
-  return { token, tipo: c.tipo, ...(c.titulo ? { titulo: c.titulo } : {}), texto: (c.texto + '\n\n(pedido pelo WhatsApp)').slice(0, 4000) };
+export function pedidoDeChamadoDoWhatsapp(token: string, c: ChamadoDoWhatsapp, numero = ''): Record<string, unknown> {
+  // o número de quem pediu (28/12/2026): é para ele o aviso de que a equipe respondeu
+  return { ...(/^\d{12,13}$/.test(numero) ? { whatsapp: numero } : {}), token, tipo: c.tipo, ...(c.titulo ? { titulo: c.titulo } : {}), texto: (c.texto + '\n\n(pedido pelo WhatsApp)').slice(0, 4000) };
 }
 
 // ---------- a pesquisa de satisfação (28/11/2026, item 8) ----------
@@ -2408,9 +2421,9 @@ export function textoDoResumo(c: ContagemDoDia): string {
 export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
-  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'iaCuida', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes'] },
+  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'iaCuida', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes', 'pixNasGuias'] },
   { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'documentosDp', 'mandei', 'cobranca'] },
-  { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
+  { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'avisoPedidos', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
 ];
 
@@ -2419,7 +2432,7 @@ export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string
  * ligada, recuada embaixo dela. O robô já não usa a dependente sem a de cima (o Claude e o áudio só no autoatendimento; o
  * chamado só pelo Claude; a nota só nas tarefas que o autoatendimento abre).
  */
-export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia', iaCuida: 'ia', enquetes: 'autoatendimento' };
+export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia', iaCuida: 'ia', enquetes: 'autoatendimento', pixNasGuias: 'autoatendimento' };
 
 /** Se a chave aparece na tela: todas as de cima ligadas. */
 export function chaveAparece(chave: ChaveDoWhatsapp, c: Pick<ChavesDoWhatsapp, ChaveDoWhatsapp>): boolean {
@@ -2440,6 +2453,7 @@ export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Os PDFs do DP para quem tem Entrega = WhatsApp', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
+  avisoPedidos: 'Avisa que o pedido da Área foi respondido', pixNasGuias: 'Manda o Pix copia e cola com a guia',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', enquetes: 'O menu e a nota como enquete (em teste)', iaCuida: 'A IA atende tudo e só chama a equipe se precisar', liberado: 'Desligada, só os números de teste recebem',
 };
 

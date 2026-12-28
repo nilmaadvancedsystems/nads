@@ -4,6 +4,7 @@ import { areaCliente as ac } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { HORARIOS, situacaoDoEscritorio } from '../dados/expediente';
 import { repoAreaCliente } from '../dados/repo';
+import { empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
 
 const CUIDA_DO_SETOR: Record<string, string> = {
@@ -35,7 +36,7 @@ export function useContato({ token, irPara, area, copiar }: DaCasca, contato: Da
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 30000); return () => clearInterval(t); }, []);
   const situacao = situacaoDoEscritorio(agora);
-  const empresa = area.resumo?.empresas?.[0]?.nome ?? '';
+  const empresa = empresaDaMensagem(area.resumo?.empresas);
 
   async function enviarPorAqui() {
     if (enviando) return;
@@ -61,7 +62,7 @@ export function useContato({ token, irPara, area, copiar }: DaCasca, contato: Da
       nome: s.nome, cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
       email: s.email,
       /** o mesmo número para todos (a Sona atende): a mensagem já diz o setor */
-      mensagem: 'Olá! ' + (empresa ? 'Sou da ' + empresa + '. ' : '') + 'Quero falar com o setor ' + s.nome + '.',
+      mensagem: mensagemParaSona('com o ' + (s.nome === 'Pessoal' ? 'Departamento Pessoal' : s.nome), empresa),
     })),
     assuntos: ASSUNTOS.map(a => ({ titulo: a.titulo, ativo: a.titulo === assunto })),
     /** o assunto começa a mensagem, sem apagar o que a pessoa já escreveu */
@@ -73,7 +74,7 @@ export function useContato({ token, irPara, area, copiar }: DaCasca, contato: Da
     },
     texto, mudarTexto: (t: string) => { setTexto(t); setErro(''); },
     /** a mensagem do WhatsApp, com o nome da empresa */
-    mensagem: ('Olá! ' + (empresa ? 'Sou da ' + empresa + '. ' : '') + texto.trim()).trim(),
+    mensagem: ('Olá! ' + (empresa ? 'Sou da empresa ' + empresa + '. ' : '') + texto.trim()).trim(),
     enviarPorAqui: () => { void enviarPorAqui(); }, enviando, erro,
   };
 }

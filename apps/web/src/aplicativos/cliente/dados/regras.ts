@@ -50,7 +50,7 @@ export function resumoDoPessoal(p: ac.ResumoDoPessoal | null, hoje: Date) {
 export function mimeDoArquivo(nome: string): string {
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(nome)?.[1] || '').toLowerCase();
   return ({ pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel',
-    doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain' } as Record<string, string>)[ext] || 'application/octet-stream';
+    doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain' } as Record<string, string>)[ext] || 'application/octet-stream';
 }
 
 const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -399,10 +399,29 @@ export function partesDaSolicitacao(c: Pick<ac.ChamadoDoCliente, 'mensagens'>): 
   };
 }
 
+/**
+ * A mensagem que abre a conversa com a Sona já no assunto (28/12/2026): "Olá! Quero falar da guia DAS de novembro de 2026, da
+ * empresa Mercado Sul." Ela lê o mês e o nome da empresa; com várias empresas no link, só vai o nome quando se sabe qual é.
+ */
+export const mensagemParaSona = (assunto: string, empresa = ''): string => 'Olá! Quero falar ' + assunto + (empresa ? ', da empresa ' + empresa : '') + '.';
+export const assuntoDaGuia = (g: Pick<ac.GuiaDoCliente, 'tipo' | 'competencia'> & { tributo?: string }): string =>
+  'da guia ' + g.tipo + (g.tributo ? ' (' + g.tributo + ')' : '') + deMes(g.competencia);
+/** o documento do RH vai sem o nome do arquivo, que costuma ter o nome do funcionário */
+export const assuntoDoDocumento = (d: { nome: string; doRh: boolean; mes: string }): string =>
+  (d.doRh ? 'de um documento do RH' + deMes(d.mes) : 'do documento "' + d.nome + '"');
+const deMes = (c: string) => (/^\d{4}-\d{2}$/.test(c) ? ' de ' + mesPorExtenso(c) + ' de ' + c.slice(0, 4) : '');
+/** a empresa para a mensagem: a do código no fim do id da guia, ou a única do link */
+export function empresaDaMensagem(empresas: readonly { codigo?: number | string; nome: string }[] | undefined, idDaGuia = ''): string {
+  const lista = empresas ?? [];
+  if (lista.length === 1) return lista[0].nome;
+  const codigo = /-(\d+)$/.exec(idDaGuia)?.[1];
+  return (codigo && lista.find(e => String(e.codigo) === codigo)?.nome) || '';
+}
+
 /** O WhatsApp do escritório já com o assunto da solicitação; '' sem número que sirva. */
-export function whatsappDaSolicitacao(numero: string | undefined, titulo: string): string {
+export function whatsappDaSolicitacao(numero: string | undefined, titulo: string, empresa = ''): string {
   const link = linkDoWhatsapp(numero);
-  return link ? link + '?text=' + encodeURIComponent('Olá! Sobre a solicitação "' + titulo + '":') : '';
+  return link ? link + '?text=' + encodeURIComponent(mensagemParaSona('do pedido "' + titulo + '"', empresa)) : '';
 }
 
 /**

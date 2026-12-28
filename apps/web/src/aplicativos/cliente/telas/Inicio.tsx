@@ -16,7 +16,7 @@ import { useInicio } from './useInicio';
 import { useJanelaDeEnvio } from './JanelaDeEnvio';
 import type { AreaCliente, DaCasca } from './useAreaCliente';
 
-export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente['contato']; onWhatsapp?: () => void; primeiros?: AreaCliente['primeiros'] }) {
+export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente['contato']; onWhatsapp?: (mensagem?: unknown) => void; primeiros?: AreaCliente['primeiros'] }) {
   const abrirEnvio = useJanelaDeEnvio(props);
   const vm = useInicio(props, abrirEnvio);
   return (
@@ -118,7 +118,8 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
         </button>
       </div>
 
-      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta} />}
+      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta}
+        falar={props.onWhatsapp && vm.mensagemDaAberta ? { rotulo: 'Falar com a Sona sobre esta guia', abrir: () => props.onWhatsapp!(vm.mensagemDaAberta) } : undefined} />}
     </>
   );
 }

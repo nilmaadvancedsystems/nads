@@ -11,7 +11,7 @@ import { esquecerAsDaConta } from '../dados/perfis';
 import { anotarQueMexeu, esquecerQueMexeu, marcarSoNestaVisita, mexeuEm, soNestaVisita } from '../dados/visita';
 import { ehDeToque } from '../partes/useCelular';
 
-const PEDIR_SENHA = linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent('Olá! Sou cliente e preciso criar ou trocar a minha senha da Área do Cliente. A minha empresa é: ');
+const PEDIR_SENHA = linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent('Olá! Sou cliente e não consigo entrar na Área do Cliente. A minha empresa é: ');
 /** quanto a tela espera o login responder antes de mostrar o formulário */
 const ESPERA_MS = 4000;
 

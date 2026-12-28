@@ -13,10 +13,12 @@ export interface ArquivoAberto { nome: string; url: string; tipo: string; /** as
   /** o .zip ou o .rar: o que tem dentro (28/12/2026) */ zip?: { itens: ArquivoDoZip[]; abrir: (a: ArquivoDoZip) => void; baixar: (a: ArquivoDoZip) => void };
   /** aberto de dentro de um .zip: volta para a lista dele */ voltar?: () => void }
 
-export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo, onCopiarPix }: {
+export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo, onCopiarPix, falar }: {
   arquivo: ArquivoAberto; onBaixar: () => void; onFechar: () => void;
   /** o Compartilhar do celular e o código de barras da guia aberta (28/12/2026), quando houver */
   onCompartilhar?: () => void; onCopiarCodigo?: () => void; /** o Pix lido do QR da guia */ onCopiarPix?: () => void;
+  /** falar com a Sona sobre o que está aberto (28/12/2026): abre o WhatsApp já com o assunto; a equipe usa a janela sem ele */
+  falar?: { rotulo: string; abrir: () => void };
   /** a linha de apoio embaixo do nome e os botões antes do Baixar (26/11/2026: a equipe usa a mesma janela nos Recebidos,
       com "código · empresa · tipo" e o Recusar) */
   sub?: string; acoes?: ReactNode;
@@ -68,6 +70,7 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
             : imagem ? <img src={arquivo.url} alt={arquivo.nome} />
             : <p className="hint">Este arquivo não abre aqui. Use o Baixar.</p>}
         </div>
+        {falar && <footer className="cli-arquivo-pe"><button type="button" onClick={falar.abrir}>{falar.rotulo}</button></footer>}
       </div>
     </div>,
     document.body,

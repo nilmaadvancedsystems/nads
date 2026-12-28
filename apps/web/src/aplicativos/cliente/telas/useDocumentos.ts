@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
 import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, juntarIguais, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
+import { assuntoDaGuia, empresaDaMensagem, mensagemParaSona, assuntoDoDocumento } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { useBaixarVarios } from './useBaixarVarios';
 import { usePixDaGuia } from './usePixDaGuia';
@@ -73,6 +74,12 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
   const setas = vista.setas(naOrdem.map(i => i.chave), chave => pegar(porChave.get(chave)!));
   const naJanela = porChave.get(vista.aberto?.id ?? '')?.origem;
   const pix = usePixDaGuia({ token, hoje, aberta: naJanela?.tipo === 'guia' ? area.guias.find(g => g.id === naJanela.id) : undefined, arquivo: vista.aberto?.arquivo });
+  /** a conversa com a Sona sobre o que está aberto (28/12/2026) */
+  const itemNaJanela = porChave.get(vista.aberto?.id ?? '');
+  const guiaDaJanela = naJanela?.tipo === 'guia' ? area.guias.find(g => g.id === naJanela.id) : undefined;
+  const doRh = naJanela?.tipo === 'dp' || (naJanela?.tipo === 'escritorio' && area.documentos.find(d => d.id === naJanela.id)?.area === 'dp');
+  const mensagemDaAberta = guiaDaJanela ? mensagemParaSona(assuntoDaGuia(guiaDaJanela), empresaDaMensagem(area.resumo?.empresas, guiaDaJanela.id))
+    : itemNaJanela ? mensagemParaSona(assuntoDoDocumento({ nome: itemNaJanela.nome, doRh, mes: itemNaJanela.mes }), empresaDaMensagem(area.resumo?.empresas)) : '';
   const marcadosNaTela = naOrdem.filter(i => marcados.has(i.chave));
   const zip = useBaixarVarios();
   const baixarVarios = async (lista: readonly ItemDaBiblioteca[], mes?: string, oQue?: string) => {
@@ -83,6 +90,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
   const trocar = (s: ReadonlySet<string>, chave: string) => { const n2 = new Set(s); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; };
   const meses = [...new Set(itens.map(i => i.mes))];
   return {
+    mensagemDaAberta, guiaAberta: !!guiaDaJanela,
     total: itens.length,
     // só as pastas com algum documento (28/12/2026)
     pastas: [{ id: '' as const, rotulo: 'Tudo', icone: 'pastaAberta' as const, tom: 'neutro' as const, n: n.tudo },

@@ -29,6 +29,8 @@ export interface DocumentoDoCliente {
   formato: FormatoDoArquivo;
   /** o que o próprio cliente mandou por e-mail vai em Enviados por você (28/12/2026); a certidão vai na pasta Certidões da Central; o resto, em Do escritório (plano do Acessórias, 18/11/2026, ficha certidoes) */
   pasta?: 'certidoes' | 'enviados';
+  /** por onde o cliente mandou, quando não foi por e-mail (28/12/2026) */
+  canal?: 'whatsapp';
   /** o valor da guia antiga que o robô leu no PDF (28/12/2026: "cade o valor do das") */
   valor?: number;
   /** a validade da certidão ('aaaa-mm-dd'): o sino avisa perto de vencer */
@@ -151,6 +153,8 @@ export interface EstadoDaArea {
    * da Omie). Por enquanto só nos dados de exemplo: o banco ainda não liga o Mandei (o robô não espelha os tickets).
    */
   tickets: mandei.TicketNaArea[];
+  /** os atendimentos do WhatsApp, em Solicitações (28/12/2026): só o assunto e a situação; a conversa fica lá */
+  atendimentosDoWhatsapp: ac.AtendimentoNaArea[];
   /** as entregas que esperam o cliente confirmar que recebeu (plano do Acessórias, 18/11/2026, ficha confirmar-entrega) */
   entregas: ac.EntregaParaConfirmar[];
   /** os parcelamentos ativos, com a parcela e o próximo vencimento (plano do Acessórias, 18/11/2026, ficha parcelamentos; frase do dono: "Serve, seguir") */
@@ -159,7 +163,7 @@ export interface EstadoDaArea {
 
 export const AREA_VAZIA: EstadoDaArea = {
   carregado: false, valido: false, pedeLogin: null, erro: '', exemplos: false, secoes: SECOES_DO_BANCO, resumo: null, guias: [], codigos: {}, pagas: [], emitidas: [], honorarios: [], agenda: [], envios: [], chamados: [],
-  documentos: [], certificado: null, pessoal: null, documentosDp: [], faturamento: null, logo: null, danfes: [], ficha: null, atendimento: null, avisos: [], comunicados: [], tickets: [], entregas: [], parcelamentos: [],
+  documentos: [], certificado: null, pessoal: null, documentosDp: [], faturamento: null, logo: null, danfes: [], ficha: null, atendimento: null, avisos: [], comunicados: [], tickets: [], atendimentosDoWhatsapp: [], entregas: [], parcelamentos: [],
 };
 
 /** Quem entrou com a senha (19/11/2026, senha parte 2): o e-mail e as empresas que o login abre */

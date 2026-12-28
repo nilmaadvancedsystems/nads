@@ -56,12 +56,12 @@ function bancoFalso(inicial) {
     return {
       doc: id => refDoc(c + '/' + id),
       add: async d => { const id = 'novo' + (++seq); docs.set(c + '/' + id, d); return refDoc(c + '/' + id); },
-      where: (campo, op, valor) => colecao(c, f.concat([[campo, valor]]), ordem, limite),
+      where: (campo, op, valor) => colecao(c, f.concat([[campo, valor, op]]), ordem, limite),
       orderBy: (campo, dir) => colecao(c, f, [campo, dir], limite),
       limit: n => colecao(c, f, ordem, n),
       get: async () => {
         let chaves = [...docs.keys()].filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/'))
-          .filter(k => f.every(([campo, valor]) => campo.split('.').reduce((o, x) => (o == null ? undefined : o[x]), docs.get(k)) === valor)).sort();
+          .filter(k => f.every(([campo, valor, op]) => { const v = campo.split('.').reduce((o, x) => (o == null ? undefined : o[x]), docs.get(k)); return op === 'array-contains' ? Array.isArray(v) && v.includes(valor) : v === valor; })).sort();
         if (ordem) chaves.sort((a, b) => (Number(docs.get(a)[ordem[0]]) - Number(docs.get(b)[ordem[0]])) * (ordem[1] === 'desc' ? -1 : 1));
         if (limite) chaves = chaves.slice(0, limite);
         const lista = chaves.map(snapDoc);
@@ -3274,6 +3274,148 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('pediu na conversa de outra pessoa: lê as férias e quem cobre, sem o "já avisei Vitor": ' + x.textos(), x.textos().includes('Quem te atende enquanto isso é *Nilma*') && !/avisei \*Vitor/.test(x.textos()));
     igual('e a conversa espera quem cobre', x.doc().esperaDe, ['u2']);
     Z.statusParaOTeste({});
+  }
+
+
+  // ---------- a Sona com a Área do Cliente (28/12/2026) ----------
+  {
+    const TOKEN = 'a'.repeat(40);
+    const espera = (ms = 60) => new Promise(ok => setTimeout(ok, ms));
+    const comArea = (chaves, extras) => {
+      const x = cenario(Object.assign({ autoatendimento: true, ia: true, liberado: true, conversas: true }, chaves), extras);
+      x.db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+      x.db._docs.set('areasClientePorEmpresa/123', { token: TOKEN });
+      return x;
+    };
+    // as duas empresas no mesmo número
+    const comDuas = (chaves, extras) => { const x = comArea(chaves, extras); x.db._docs.set('clientes/c2', { ativo: true, codigoOrigem: '456', nome: 'Mercado Bom LTDA', telefone: '(38) 99999-1234' }); x.db._docs.set('areasClientePorEmpresa/456', { token: 'b'.repeat(40) }); return x; };
+    const RESPOSTA = '{"resposta": "Aqui está.", "documentos": [], "equipe": [], "chamado": null}';
+
+    // 1. a situação do pedido
+    {
+      const { db } = comArea();
+      db._docs.set('chamados/p1', { token: TOKEN, codigos: [123], tipo: 'ferias', titulo: 'Férias da Joana', situacao: 'respondido', criadoEm: new Date(Date.now() - 5 * 864e5).toISOString(), atualizadoEm: new Date().toISOString(), mensagens: [{ de: 'escritorio', texto: 'segredo da resposta', em: '2026-12-27T12:00:00.000Z' }] });
+      db._docs.set('chamados/p2', { token: TOKEN, codigos: [123, 456], tipo: 'outro', titulo: 'Pedido do grupo', situacao: 'aberto', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), mensagens: [] });
+      saidaDoClaude = () => RESPOSTA;
+      await Z.receber(texto(CLIENTE_FONE, 'como está o meu pedido das férias?'));
+      const p = String(perguntasAoClaude[0]);
+      verdade('a IA recebe a situação do pedido', p.includes('Pedido na Área do Cliente "Férias da Joana"') && p.includes('a resposta está na Área do Cliente'));
+      igual('sem o texto da resposta nem o pedido do link de várias empresas', [p.includes('segredo da resposta'), p.includes('Pedido do grupo')], [false, false]);
+    }
+
+    // 1b. o aviso de pedido respondido
+    {
+      const pedido = x => Object.assign({ token: TOKEN, codigos: [123], titulo: 'Férias da Joana', whatsapp: CLIENTE_FONE }, x);
+      const { db } = comArea({ avisoPedidos: true });
+      igual('vai para a fila', await Z.avisarPedidoDaArea(db, pedido(), 'resposta'), 'na fila');
+      const [caminho, w] = pendentes(db)[0];
+      igual('para quem pediu, com o link da empresa (é o número do cadastro)', [w.para, w.origem, w.texto.includes(TOKEN + '/chamados'), w.texto.includes('"Férias da Joana"')], [CLIENTE_FONE, 'pedidoDaArea', true, true]);
+      igual('e sai', (await Z.atenderPedido(w, db.doc(caminho), null)).status, 'enviado');
+      verdade('link de várias empresas: não avisa', /várias empresas/.test(await Z.avisarPedidoDaArea(db, pedido({ codigos: [123, 456] }), 'resposta')));
+      igual('número que não é mais da empresa: vai ao do cadastro', [await Z.avisarPedidoDaArea(db, pedido({ whatsapp: '5531988887777' }), 'conclusao'), pendentes(db).pop()[1].para], ['na fila', CLIENTE_FONE]);
+      // outra pessoa da empresa (um contato registrado)
+      Z.trocarContatos([{ numero: '5531977776666', nome: 'Rita', empresas: [{ codigo: '123', nome: 'Padaria Boa' }] }]);
+      await Z.avisarPedidoDaArea(db, pedido({ whatsapp: '5531977776666' }), 'resposta');
+      const [cr, rita] = pendentes(db).pop();
+      igual('a outra pessoa recebe a entrada, sem o código', [rita.para, rita.texto.includes(TOKEN), rita.texto.includes('https://nilmacontabilidade.com/cliente')], ['5531977776666', false, true]);
+      igual('e o envio a ela é aceito', (await Z.atenderPedido(rita, db.doc(cr), null)).status, 'enviado');
+      Z.trocarContatos([]);
+      const fechada = comArea({ avisoPedidos: true, liberado: false });
+      igual('trava fechada: vai ao escritório como teste', [await Z.avisarPedidoDaArea(fechada.db, pedido(), 'resposta'), pendentes(fechada.db)[0][1].para], ['na fila, como teste', ESCRITORIO]);
+      comArea({});
+      const util = Date.parse('2026-12-28T17:00:00.000Z'), domingo = Date.parse('2026-12-27T17:00:00.000Z');
+      igual('a chave desligada', Z.situacaoDoAvisoDePedidos(util), 'desligado');
+      comArea({ avisoPedidos: true });
+      igual('no expediente sai, no domingo espera', [Z.situacaoDoAvisoDePedidos(util), Z.situacaoDoAvisoDePedidos(domingo)], ['pronto', 'espera']);
+    }
+    // o chamado aberto pela Sona leva o número
+    {
+      const { db } = comArea({ chamados: true });
+      saidaDoClaude = () => '{"resposta": "Pedido registrado.", "documentos": [], "equipe": [], "chamado": {"tipo": "ferias", "titulo": "Férias do João", "texto": "Férias do João de 05/01 a 03/02"}}';
+      await Z.receber(texto(CLIENTE_FONE, 'quero marcar as férias do João de 05/01 a 03/02'));
+      igual('o pedido leva o número de quem pediu', [...db._docs.entries()].filter(([k]) => k.startsWith('areaClienteChamados/')).map(([, v]) => v.whatsapp), [CLIENTE_FONE]);
+    }
+
+    // 2. o Pix da guia
+    {
+      const futuro = new Date(Date.now() + 5 * 864e5), passado = new Date(Date.now() - 5 * 864e5);
+      const br = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+      const guia = (chaves, venc, pix = '00020101PIX.', extra = {}) => { const lidos = []; const x = comArea(chaves, Object.assign({ leitorFalso: async () => ({ valor: 'R$1.102,94', vencimento: venc.replace(/\//g, '-') }), pixFalso: async (id, buffer, valor) => { lidos.push([id, valor]); return { pix }; } }, extra)); x.lidos = lidos; return x; };
+      const mandaADas = async x => { const n = () => x.sock.mandadas.map(m => (m.document ? 'PDF' : m.text)); await Z.receber(texto(CLIENTE_FONE, 'menu')); const antes = n().length; await Z.receber(texto(CLIENTE_FONE, '1')); return n().slice(antes); };
+      let x = guia({ pixNasGuias: true, ia: false }, br(futuro));
+      const saiu = await mandaADas(x);
+      igual('o PDF, a frase e só o código, nesta ordem (o ponto do fim fica): ' + saiu[1], [saiu.length, saiu[0], /Pix copia e cola de .*R\$ 1\.102,94, vence em/.test(saiu[1]), saiu[2]], [3, 'PDF', true, '00020101PIX.']);
+      igual('o leitor recebe o valor da guia', x.lidos, [['drv1', 1102.94]]);
+      igual('a conversa guarda a frase, não o código', (x.db._docs.get('solicitacoesEmail/' + W.idDaConversa(CLIENTE_FONE)).mensagens || []).filter(m => m.texto.includes('00020101')).length, 0);
+      for (const [nome, y] of [['chave desligada', () => guia({ ia: false }, br(futuro))], ['vencida', () => guia({ pixNasGuias: true, ia: false }, br(passado))], ['guia sem Pix', () => guia({ pixNasGuias: true, ia: false }, br(futuro), '')],
+        ['leitor com erro', () => guia({ pixNasGuias: true, ia: false }, br(futuro), '', { pixFalso: async () => { throw new Error('x'); } })]]) igual(nome + ': só o PDF', await mandaADas(y()), ['PDF']);
+      x = guia({ pixNasGuias: true, ia: false }, br(futuro));
+      x.db._docs.set('areasCliente/' + TOKEN + '/guias/das', { valor: '1.102,94', vencimento: br(futuro), pagoEm: '2026-12-20' });
+      igual('já paga: só o PDF', await mandaADas(x), ['PDF']);
+    }
+
+    // 3. o atendimento em Solicitações
+    {
+      const naArea = (db, t = TOKEN) => ((db._docs.get('areasCliente/' + t + '/resumo/atendimentos') || {}).itens || []);
+      let x = comArea({ ia: false });
+      x.db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'], nivel: 'senior' });
+      await Z.receber(texto(CLIENTE_FONE, 'Queria falar com o Vitor sobre um segredo meu')); await espera();
+      igual('o atendimento aparece na Área da empresa', naArea(x.db).map(i => [i.codigo, i.empresa, i.situacao, i.quem]), [[123, 'Padaria Boa', 'recebido', '']]);
+      igual('sem nada do que foi escrito', /segredo|999991234/.test(JSON.stringify(naArea(x.db))), false);
+      const conversa = W.idDaConversa(CLIENTE_FONE), quem = { conversa, criadoPor: 'Vitor Souza', criadoPorUid: 'u1' };
+      await Z.atenderAcao(Object.assign({ acao: 'aceitar' }, quem)); await espera();
+      igual('aceito: em andamento, com o primeiro nome', naArea(x.db).map(i => [i.situacao, i.quem]), [['em andamento', 'Vitor']]);
+      await Z.atenderAcao(Object.assign({ acao: 'encerrar' }, quem)); await espera();
+      igual('encerrado: concluído, um item só', naArea(x.db).map(i => i.situacao), ['concluido']);
+      x = comDuas({ ia: false });
+      await Z.receber(texto(CLIENTE_FONE, 'isso é um absurdo, vocês são uns incompetentes')); await espera();
+      igual('duas empresas e nenhuma escolhida: não vai para a Área de ninguém', [naArea(x.db), naArea(x.db, 'b'.repeat(40))], [[], []]);
+      x = comArea({ ia: false, liberado: false });
+      await Z.receber(texto(CELULAR_DO_TESTE, 'Queria falar com o Vitor')); await espera();
+      igual('o celular de teste não entra na Área', naArea(x.db), []);
+    }
+
+    // 4. o arquivo do cliente em Enviados, e o link
+    {
+      const enviados = (db, t = TOKEN) => [...db._docs.entries()].filter(([k, v]) => k.startsWith('areasCliente/' + t + '/documentos/') && v.tipo === 'enviado').map(([, v]) => [v.nome, v.doCliente, v.canal]);
+      const manda = m => Z.receber(chega(CLIENTE_FONE, m));
+      let x = comArea({ arquivos: true, ia: false });
+      await manda({ documentMessage: { fileName: 'extrato.pdf', mimetype: 'application/pdf' } }); await espera(250);
+      igual('o PDF do cliente vai para Enviados', enviados(x.db).map(e => e.slice(1)), [[true, 'whatsapp']]);
+      igual('e não vira guia', [...x.db._docs.keys()].filter(k => k.includes('/guias/')).length, 0);
+      await manda({ imageMessage: { mimetype: 'image/jpeg' } }); await espera(250);
+      igual('a foto também', enviados(x.db).length, 2);
+      x = comDuas({ arquivos: true, ia: false });
+      await manda({ documentMessage: { fileName: 'extrato.pdf', mimetype: 'application/pdf' } }); await espera(250);
+      igual('duas empresas sem escolha: em nenhuma', [enviados(x.db), enviados(x.db, 'b'.repeat(40))], [[], []]);
+
+      x = comArea();
+      await Z.receber(texto(CLIENTE_FONE, 'esqueci a senha da área do cliente'));
+      const ditas = x.sock.mandadas.map(m => m.text).join('\n');
+      igual('a senha: o endereço certo, sem o código e sem a IA', [ditas.includes('https://nilmacontabilidade.com/cliente'), /[0-9a-f]{40}/.test(ditas), perguntasAoClaude.length], [true, false, 0]);
+      saidaDoClaude = () => RESPOSTA;
+      await Z.receber(texto(CLIENTE_FONE, 'esqueci a senha da área do cliente'));
+      igual('perguntou de novo: segue para a IA', perguntasAoClaude.length, 1);
+      x = comArea();
+      await Z.receber(texto('5531900001111', 'esqueci a senha da área do cliente'));
+      igual('número sem cadastro: nenhum código nem nome de empresa', /[0-9a-f]{40}|Padaria/.test(x.sock.mandadas.map(m => m.text || (m.poll || {}).name).join('\n')), false);
+    }
+
+    // 5. a empresa escrita na mensagem
+    {
+      let x = comDuas();
+      saidaDoClaude = () => RESPOSTA;
+      await Z.receber(texto(CLIENTE_FONE, 'Olá! Quero falar da guia do DAS de novembro de 2026, da empresa Mercado Bom LTDA.'));
+      verdade('responde direto pela empresa escrita', perguntasAoClaude.length === 1 && /Mercado Bom/.test(perguntasAoClaude[0]) && !/Padaria Boa/.test(perguntasAoClaude[0]));
+      await Z.receber(texto(CLIENTE_FONE, 'e agora quero o balanço, da empresa Padaria Boa'));
+      verdade('trocou de empresa: sem as falas da outra', /Padaria Boa/.test(perguntasAoClaude[1]) && !/Mercado Bom/.test(perguntasAoClaude[1]));
+      x = comDuas({ iaCuida: true });
+      saidaDoClaude = () => RESPOSTA;
+      await Z.receber(texto(CLIENTE_FONE, 'me manda o balanço'));
+      igual('sem dizer a empresa, pergunta', perguntasAoClaude.length, 0);
+      await Z.receber(texto(CLIENTE_FONE, 'é da Padaria Boa'));
+      verdade('o nome vale como resposta, e o pedido guardado segue', perguntasAoClaude.length === 1 && /Padaria Boa/.test(perguntasAoClaude[0]) && /me manda o balanço/.test(perguntasAoClaude[0]));
+    }
   }
 
 
