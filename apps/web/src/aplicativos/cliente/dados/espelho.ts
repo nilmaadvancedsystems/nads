@@ -3,7 +3,7 @@
 // descartado em vez de quebrar a tela. Também os pedidos que o cliente manda (as caixas areaClienteChamados e
 // areaClienteEnvios, com as chaves exatas das regras do banco) e o que ele mandou e ainda não voltou pelo espelho (o robô
 // do PC processa a caixa). Funções puras, sem Firebase: o repositório (areaCliente.firestore.ts) só lê e grava.
-import { areaCliente as ac, type mandei } from '@nads/core';
+import { areaCliente as ac, conversor, empresas, lcdpr, type mandei } from '@nads/core';
 import { formatoPeloNome } from '@nads/ui';
 import { AREA_VAZIA, SECOES_DO_BANCO, type AvisoDoEscritorio, type CertificadoDigital, type DocumentoDoCliente, type EstadoDaArea, type FichaDaEmpresa, type GuiaPaga } from './areaCliente';
 import type { DanfeNoEspelho } from './biblioteca';
@@ -101,6 +101,11 @@ export function lerPessoal(x: unknown): ac.ResumoDoPessoal | null {
 const numeroOuNulo = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const numeroOuZero = (v: unknown) => numeroOuNulo(v) ?? 0;
 
+/** O nome que veio da nota: sem as entidades do XML ("GUEDES &amp; PAIXAO" → "GUEDES & PAIXAO"; 28/12/2026). */
+const nomeDaNota = (v: unknown) => lcdpr.semEntidades(texto(v)).trim();
+/** A marca do banco (o logo): a gravada, quando é de um banco conhecido; senão, a do nome da conta (28/12/2026: "sicoob sem logo"). */
+const marcaDaConta = (marca: string, nome: string) => (empresas.BANCOS_CONHECIDOS.some(b => b.id === marca) ? marca : conversor.marcaDoBanco(conversor.bancoDoTexto(nome)) || marca);
+
 /** o painel do mês dentro de cada mês do resumo/faturamento (12/11/2026): { porDia, clientes, totalClientes, outrosClientes?, cfops, servicos?, maiorVenda?, em } */
 function lerNotasDoMes(x: unknown): ac.NotasDoMes | null {
   const n = objeto(x);
@@ -108,12 +113,12 @@ function lerNotasDoMes(x: unknown): ac.NotasDoMes | null {
   const outros = objeto(n.outrosClientes), servicos = objeto(n.servicos), maior = objeto(n.maiorVenda);
   return {
     porDia: lista(n.porDia).map(numeroOuZero),
-    clientes: lista(n.clientes).map(objeto).filter((c): c is Solto => !!c).map(c => ({ nome: texto(c.nome).trim() || 'Cliente sem nome', valor: numeroOuZero(c.valor), notas: numeroOuZero(c.notas) })),
+    clientes: lista(n.clientes).map(objeto).filter((c): c is Solto => !!c).map(c => ({ nome: nomeDaNota(c.nome) || 'Cliente sem nome', valor: numeroOuZero(c.valor), notas: numeroOuZero(c.notas) })),
     totalClientes: numeroOuZero(n.totalClientes),
     ...(outros ? { outrosClientes: { clientes: numeroOuZero(outros.clientes), valor: numeroOuZero(outros.valor) } } : {}),
     cfops: lista(n.cfops).map(objeto).filter((c): c is Solto => !!c).map(c => ({ cfop: texto(c.cfop), descricao: texto(c.descricao), valor: numeroOuZero(c.valor) })),
     ...(servicos ? { servicos: { notas: numeroOuZero(servicos.notas), valor: numeroOuZero(servicos.valor) } } : {}),
-    ...(maior ? { maiorVenda: { valor: numeroOuZero(maior.valor), dia: numeroOuZero(maior.dia), cliente: texto(maior.cliente) } } : {}),
+    ...(maior ? { maiorVenda: { valor: numeroOuZero(maior.valor), dia: numeroOuZero(maior.dia), cliente: nomeDaNota(maior.cliente) } } : {}),
     em: texto(n.em),
   };
 }
@@ -148,7 +153,7 @@ export function lerFaturamento(x: unknown): ac.ResumoDoFaturamento | null {
         const b = objeto(m.banco);
         if (!b || typeof b.entradas !== 'number') return {};
         const porBanco = lista(b.porBanco).map(objeto).filter((x): x is Solto => !!x && !!texto(x.id) && typeof x.entradas === 'number')
-          .map(x => ({ id: texto(x.id), nome: texto(x.nome) || texto(x.id), ...(texto(x.marca) ? { marca: texto(x.marca) } : {}), entradas: x.entradas as number,
+          .map(x => ({ id: texto(x.id), nome: texto(x.nome) || texto(x.id), ...(() => { const m = marcaDaConta(texto(x.marca), texto(x.nome) || texto(x.id)); return m ? { marca: m } : {}; })(), entradas: x.entradas as number,
             ...(typeof x.saidas === 'number' ? { saidas: x.saidas } : {}), ...(() => { const sd = lerSaldo(x.saldo); return sd ? { saldo: sd } : {}; })() }));
         const saldo = lerSaldo(b.saldo);
         return { banco: { entradas: b.entradas, ...(typeof b.saidas === 'number' ? { saidas: b.saidas } : {}), contas: typeof b.contas === 'number' ? b.contas : 0, ...(saldo ? { saldo } : {}), ...(porBanco.length ? { porBanco } : {}) } };
@@ -299,7 +304,7 @@ export function lerListaDeNotas(x: unknown): ac.NotaDoRelatorio[] | null {
   if (!r || !Array.isArray(r.notas)) return null;
   return lista(r.notas).map(objeto).filter((n): n is Solto => !!n && TIPOS_DE_NOTA.has(texto(n.tipo)) && typeof n.dia === 'number').map(n => ({
     dia: n.dia as number, tipo: texto(n.tipo) as ac.NotaDoRelatorio['tipo'], numero: texto(n.numero), serie: texto(n.serie),
-    cliente: texto(n.cliente) || ac.CONSUMIDOR_FINAL, cfop: texto(n.cfop), valor: numeroOuNulo(n.valor) ?? 0,
+    cliente: nomeDaNota(n.cliente) || ac.CONSUMIDOR_FINAL, cfop: texto(n.cfop), valor: numeroOuNulo(n.valor) ?? 0,
     ...(n.cancelada === true ? { cancelada: true } : {}), chave: texto(n.chave).replace(/\D/g, ''),
   }));
 }

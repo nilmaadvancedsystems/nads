@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // teste lê o que o robô grava e manda o que o robô confere, para a leitura e os pedidos não se afastarem dele
 // @ts-expect-error: o robô é CommonJS sem tipos (robo/ fica fora do app)
 import roboImportado from '../../../../../../robo/area-cliente-regras.js';
-import {
+import { lerFaturamento,
   base64DosBytes, comPendentes, documentoFormatado, ehTokenDoLink, estadoDoEspelho, lerAgenda, lerCertidao, lerCertificado, lerDocumentoDoEscritorio, lerEntregas, lerFicha, lerParcelamentos, lerPendencias, lerTickets, lerChamado, lerGuia, lerRecibo, lerResumo,
   nomeDoPdfDaGuia, pedidoDeChamado, pedidoDeEnvio, respostaVoltou, lerExtratoDoMes,
 } from './espelho';
@@ -408,5 +408,19 @@ describe('os parcelamentos no espelho', () => {
     expect(lerParcelamentos({ itens: [item] })).toEqual([item]);
     expect(lerParcelamentos({ itens: [{ ...item, parcela: 61 }, { ...item, vencimento: 'x' }, { ...item, valorParcela: 0 }] })).toEqual([]);
     expect(lerParcelamentos(null)).toEqual([]);
+  });
+});
+
+describe('o Faturamento: o nome da nota e o logo do banco (28/12/2026)', () => {
+  const ler = (porBanco: unknown[]) => lerFaturamento({ empresas: [{ codigo: 309, nome: 'X', meses: [{ competencia: '2026-11', notas: 2,
+    notasDoMes: { porDia: [1], clientes: [{ nome: 'GUEDES &amp; PAIXAO LTDA', valor: 1, notas: 2 }], maiorVenda: { valor: 1, dia: 2, cliente: 'A &amp; B' } },
+    banco: { entradas: 1, porBanco } }] }] })!.empresas[0]!.meses[0]!;
+  it('o nome sai sem as entidades do XML', () => {
+    expect(ler([]).notasDoMes?.clientes[0]?.nome).toBe('GUEDES & PAIXAO LTDA');
+    expect(ler([]).notasDoMes?.maiorVenda?.cliente).toBe('A & B');
+  });
+  it('a marca vem do nome da conta quando falta ou não é de um banco conhecido', () => {
+    const marcas = ler([{ id: 'a', nome: 'Sicoob', entradas: 1 }, { id: 'b', nome: 'SICOOB 4027', marca: 'credisal', entradas: 1 }, { id: 'c', nome: 'Conta', marca: 'itau', entradas: 1 }, { id: 'd', nome: 'Outro', entradas: 1 }]).banco?.porBanco?.map(b => b.marca);
+    expect(marcas).toEqual(['sicoob', 'sicoob', 'itau', undefined]);
   });
 });
