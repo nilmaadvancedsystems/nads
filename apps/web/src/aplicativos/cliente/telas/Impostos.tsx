@@ -1,88 +1,87 @@
 // A parte Impostos do Faturamento e impostos da Área do Cliente (23/11/2026; o dono: "a planilha da defis so que em dados
-// para o cliente"; "impostos entram dentro do faturamento"; "consegue melhorar isso?"): os números do ano, o quadro mês
-// a mês (o faturamento, a folha e cada imposto das guias, com as células vazias apagadas, o total em destaque e o mês em andamento) e a planilha. Só desenha.
+// para o cliente"; "impostos entram dentro do faturamento"), num quadro só desde 28/12/2026: os números do ano no alto e, embaixo,
+// o mês a mês (o faturamento, a folha e cada imposto das guias). Só desenha: useImpostos.ts.
 import { LogoExcel } from '@nads/ui';
+import { Escolha } from '../partes/Escolha';
+import { Fatos, Quadro, Reais, Valor } from '../partes/Quadro';
 import { Vazio } from '../partes/Vazio';
-import { useImpostos } from './useImpostos';
 import type { DaCasca } from './useAreaCliente';
+import { useImpostos } from './useImpostos';
 
-const Valor = ({ v, forte }: { v: string | null; forte?: boolean }) => (v ? (forte ? <b>{v}</b> : <>{v}</>) : <span className="cli-imp-vazio" aria-label="sem valor">·</span>);
+const vazia = <span className="cli-fat-vazia" aria-label="sem valor">·</span>;
+const emReais = (v: number | null) => (v ? <Reais v={v} /> : '—');
 
 export function ImpostosDoAno(props: DaCasca) {
   const vm = useImpostos(props);
   return (
-    <>
-      <div className="cli-impostos-topo">
-        <span className="chip-row" role="radiogroup" aria-label="Ano" style={{ margin: 0 }}>
-          {vm.anos.map(a => <button key={a} type="button" role="radio" aria-checked={a === vm.ano} className={'chip-f' + (a === vm.ano ? ' on' : '')} onClick={() => vm.setAno(a)}>{a}</button>)}
-        </span>
-        <span className="cli-imp-espaco" />
-        {vm.temDado && <button type="button" className="btn cli-botao-excel" onClick={vm.baixar}><LogoExcel />Baixar impostos do ano</button>}
-      </div>
-      {!vm.temDado ? <section className="card"><Vazio icone="recibo" titulo={'Nada de ' + vm.ano + ' ainda'} texto="Quando o escritório enviar as guias, a folha e as notas do ano, o quadro aparece aqui." /></section> : (
+    <Quadro titulo={'Impostos em ' + vm.ano} className="cli-fat-quebra" acoes={<>
+      <Escolha rotulo="Ano" itens={vm.anos.map(a => ({ id: a, nome: String(a) }))} valor={vm.ano} onEscolher={vm.setAno} />
+      {vm.temDado && <button type="button" className="cli-q-pilula pequena cli-botao-excel" onClick={vm.baixar}><LogoExcel />Baixar impostos do ano</button>}
+    </>}>
+      {!vm.temDado ? <Vazio icone="recibo" titulo={'Nada de ' + vm.ano + ' ainda'} texto="Quando o escritório enviar as guias, a folha e as notas do ano, o quadro aparece aqui." /> : (
         <>
-          <div className="cli-numeros cli-numeros-fat cli-imp-numeros">
-            <div className="cli-numero cli-numero-principal"><span className="cli-sobre">Impostos das guias no ano</span><span className="cli-numero-valor menor">{vm.numeros.impostos}</span><span className="hint"><b>{vm.numeros.porcento}</b> do faturamento</span></div>
-            <div className="cli-numero"><span className="cli-sobre">Faturamento no ano</span><span className="cli-numero-valor menor">{vm.numeros.faturamento}</span><span className="hint">pelas notas emitidas</span></div>
-            <div className="cli-numero"><span className="cli-sobre">Folha no ano</span><span className="cli-numero-valor menor">{vm.numeros.folha}</span><span className="hint">{vm.folhaDica}</span></div>
+          <div className="cli-fat-numeros">
+            <div><Valor v={vm.numeros.impostos || '—'} grande /><p className="cli-q-sub">em guias emitidas</p></div>
+            <Fatos itens={[
+              { rotulo: 'Parte do faturado' + (vm.parteDe && ' (' + vm.parteDe + ')'), valor: vm.totais.porcento },
+              { rotulo: 'Faturamento', valor: emReais(vm.numeros.faturamento) },
+              { rotulo: 'Folha' + (vm.folhaDe && ' (' + vm.folhaDe + ')'), valor: emReais(vm.numeros.folha) },
+            ]} />
           </div>
 
-          <section className="card">
-            <div className="card-head"><h3>Mês a mês</h3><span className="hint cli-imp-aviso">O valor das guias que o escritório emitiu (pela competência), não o que foi pago.{vm.variasEmpresas ? ' As empresas deste acesso somadas.' : ''}</span></div>
-            {/* no celular, um mês por linha: só o total e o %; tocar abre o detalhe (a tabela larga não cabe) */}
-            <ul className="cli-imp-lista">
-              {vm.linhas.map(l => (
-                <li key={l.competencia} className={l.emAndamento ? 'cli-imp-agora' : undefined}>
-                  <details>
-                    <summary className="cli-imp-lista-topo">
-                      <span className="cli-imp-mes">{l.mes}{l.emAndamento && <span className="cli-imp-tag">em andamento</span>}</span>
-                      <span className="cli-imp-lista-total">{l.total ?? <span className="cli-imp-vazio">sem guias</span>}{l.porcento && <span className="cli-imp-lista-pct">{l.porcento}</span>}</span>
-                    </summary>
-                    <dl className="cli-imp-lista-detalhe">
-                      <dt>Faturamento</dt><dd>{l.faturamento ?? '—'}</dd>
-                      <dt>Folha</dt><dd>{l.folha ?? '—'}</dd>
-                      {vm.colunas.map((c, i) => l.impostos[i] && <div key={c} className="cli-imp-par"><dt>{c}</dt><dd>{l.impostos[i]}</dd></div>)}
-                    </dl>
-                  </details>
-                </li>
-              ))}
-              <li className="cli-imp-lista-soma">
-                <div className="cli-imp-lista-topo"><span>Total {vm.ano}</span><span className="cli-imp-lista-total">{vm.totais.total}<span className="cli-imp-lista-pct">{vm.totais.porcento}</span></span></div>
+          {/* no celular, um mês por linha: só o total e o %; tocar abre o detalhe (a tabela larga não cabe) */}
+          <ul className="cli-fat-meses">
+            {vm.linhas.map(l => (
+              <li key={l.competencia}>
+                <details>
+                  <summary>
+                    <span>{l.mes}{l.emAndamento && <small>em andamento</small>}</span>
+                    <span className="num">{l.porcento && <small>{l.porcento}</small>}{l.total ?? <small>sem guias</small>}</span>
+                  </summary>
+                  <dl>
+                    <div><dt>Faturamento</dt><dd>{l.faturamento ?? '—'}</dd></div>
+                    <div><dt>Folha</dt><dd>{l.folha ?? '—'}</dd></div>
+                    {vm.colunas.map((c, i) => l.impostos[i] && <div key={c}><dt>{c}</dt><dd>{l.impostos[i]}</dd></div>)}
+                  </dl>
+                </details>
               </li>
-            </ul>
-            <div className="table-wrap cli-imp-tabela">
-              <table className="table-compact cli-impostos">
-                <thead>
-                  <tr>
-                    <th>Mês</th><th className="num">Faturamento</th><th className="num cli-imp-divisa">Folha</th>
-                    {vm.colunas.map(c => <th key={c} className="num">{c}</th>)}
-                    <th className="num cli-imp-total">Total</th><th className="num">% do fat.</th>
+            ))}
+            <li className="soma"><span>Total {vm.ano}</span><span className="num"><small>{vm.totais.porcento}</small>{vm.totais.total}</span></li>
+          </ul>
+
+          <div className="cli-fat-larga" role="region" aria-label="Impostos mês a mês" tabIndex={0}>
+            <table className="cli-fat-tabela cli-fat-impostos">
+              <thead>
+                <tr>
+                  <th>Mês</th><th className="num">Faturamento</th><th className="num">Folha</th>
+                  {vm.colunas.map(c => <th key={c} className="num">{c}</th>)}
+                  <th className="num">Total</th><th className="num">% do fat.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vm.linhas.map(l => (
+                  <tr key={l.competencia}>
+                    <td>{l.mes}{l.emAndamento && <small>em andamento</small>}</td>
+                    <td className="num">{l.faturamento ?? vazia}</td>
+                    <td className="num">{l.folha ?? vazia}</td>
+                    {l.impostos.map((v, i) => <td key={vm.colunas[i]} className="num">{v ?? vazia}</td>)}
+                    <td className="num total">{l.total ?? vazia}</td>
+                    <td className="num parte">{l.porcento ?? vazia}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {vm.linhas.map(l => (
-                    <tr key={l.competencia} className={l.emAndamento ? 'cli-imp-agora' : undefined}>
-                      <td className="cli-imp-mes">{l.mes}{l.emAndamento && <span className="cli-imp-tag">em andamento</span>}</td>
-                      <td className="num"><Valor v={l.faturamento} /></td>
-                      <td className="num cli-imp-divisa"><Valor v={l.folha} /></td>
-                      {l.impostos.map((v, i) => <td key={i} className="num"><Valor v={v} /></td>)}
-                      <td className="num cli-imp-total"><Valor v={l.total} forte /></td>
-                      <td className="num cli-imp-pct">{l.porcento ?? <span className="cli-imp-vazio">·</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td>Total {vm.ano}</td><td className="num">{vm.totais.faturamento}</td><td className="num cli-imp-divisa">{vm.totais.folha}</td>
-                    {vm.totais.impostos.map((v, i) => <td key={i} className="num">{v}</td>)}
-                    <td className="num cli-imp-total">{vm.totais.total}</td><td className="num">{vm.totais.porcento}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </section>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total {vm.ano}</td><td className="num">{vm.totais.faturamento}</td><td className="num">{vm.totais.folha}</td>
+                  {vm.totais.impostos.map((v, i) => <td key={vm.colunas[i]} className="num">{v}</td>)}
+                  <td className="num">{vm.totais.total}</td><td className="num">{vm.totais.porcento}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p className="cli-q-sub cli-fat-nota">O valor das guias que o escritório emitiu (pela competência), não o que foi pago. O faturamento é o das notas emitidas e a folha, a base do FGTS.{vm.variasEmpresas ? ' As empresas deste acesso somadas.' : ''}</p>
         </>
       )}
-    </>
+    </Quadro>
   );
 }

@@ -1,24 +1,23 @@
-// As telas do Administrativo da Área do Cliente (12/11/2026): os Dados cadastrais e o Fale com o escritório (antes,
-// janelas; "quero uma tela melhor disso aqui") e o Faturamento ("quero o faturamento do cliente aqui via fiscal"). Só
-// desenham: os dados vêm de useAdministrativo.ts.
+// O Faturamento da Área do Cliente (12/11/2026: "quero o faturamento do cliente aqui via fiscal"), nos quadros do Início desde
+// 28/12/2026 (a referência: o Insights da Mercury): os números no alto e o gráfico no mesmo quadro. Só desenha: useAdministrativo.ts.
 import { Icone, LogoBanco, LogoExcel, MenuSuspenso, SeletorMes, useRetorno } from '@nads/ui';
-import { useRef, type ReactNode } from 'react';
-import { Avatar } from '../partes/Avatar';
-import { Vazio } from '../partes/Vazio';
-import type { DaCasca } from './useAreaCliente';
-import { useEmpresa, useFaturamento, type ColunaDoGrafico, type VistaDoRelatorio } from './useAdministrativo';
-import { useVisualizar } from './useVisualizar';
-import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
+import { useRef } from 'react';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
+import { Avatar } from '../partes/Avatar';
+import { Escolha } from '../partes/Escolha';
+import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
+import { Faixa, Fatos, LinhaDoQuadro, ListaDoQuadro, Quadro, Reais, Valor } from '../partes/Quadro';
+import { Vazio } from '../partes/Vazio';
 import { ImpostosDoAno } from './Impostos';
-import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
+import { useFaturamento, type ColunaDoGrafico, type VistaDoRelatorio } from './useAdministrativo';
+import type { DaCasca } from './useAreaCliente';
+import { useVisualizar } from './useVisualizar';
 import './faturamento.css';
 
 /**
- * O relatório do dia, no estilo da lista do portal do SIEG: os totais no alto e uma linha por nota. Enxuto em 16/11/2026
- * ("muita informação"): cada nota só com o número, o destinatário, o valor e a DANFE; a série, o CFOP e a situação
- * "Autorizada" saíram (a cancelada continua marcada) e a chave de acesso foi para o menu "⋯".
+ * O relatório do dia: os totais no alto e uma linha por nota. Enxuto em 16/11/2026 ("muita informação"): cada nota só com o
+ * número, o destinatário, o valor e a DANFE (a cancelada continua marcada); a chave de acesso fica no menu "⋯".
  */
 function RelatorioDoDia({ r, onCopiar, pegarDanfe }: { r: VistaDoRelatorio; onCopiar: (chave: string) => void; pegarDanfe: (chave: string) => Promise<{ nome: string; arquivo: Blob } | { erro: string }> }) {
   // a DANFE abre na janela de visualização (a mesma da guia), por cima do relatório
@@ -26,31 +25,29 @@ function RelatorioDoDia({ r, onCopiar, pegarDanfe }: { r: VistaDoRelatorio; onCo
   const verDanfe = (chave: string) => { if (!vista.abrindo) vista.ver(chave, () => pegarDanfe(chave)); };
   return (
     <div className="cli-app cli-janela cli-relatorio-dia">
-      <div className="cli-relatorio-resumo">
-        {r.resumo.map(x => <div key={x.rotulo}><span className="cli-sobre">{x.rotulo}</span><b>{x.valor}</b></div>)}
-      </div>
-      {r.aviso && <p className="hint">{r.aviso}</p>}
-      {r.vazio ? <p className="hint cli-ficha-dica">Nenhuma nota emitida neste dia.</p> : (
-        <div className="cli-relatorio-rolo">
-          <table className="cli-tabela cli-tabela-sieg cli-fat-notas">
+      <Fatos itens={r.resumo} />
+      {r.aviso && <p className="cli-q-sub">{r.aviso}</p>}
+      {r.vazio ? <p className="cli-q-sub cli-fat-sem-nota">Nenhuma nota emitida neste dia.</p> : (
+        <div className="cli-fat-rolo">
+          <table className="cli-fat-tabela cli-fat-notas">
             <thead><tr><th>Número</th><th>Destinatário</th><th className="num">Valor</th><th aria-label="Ações" /></tr></thead>
             <tbody>
               {r.notas.map(n => (
-                <tr key={n.chave} className={(n.cancelada ? 'cancelada' : '') + (n.temDanfe ? ' cli-linha-clica' : '')} onClick={n.temDanfe ? () => verDanfe(n.chave) : undefined}>
-                  <td className="num-esq"><span className="cli-fat-nota-num"><b>{n.numero}</b><span className={'cli-modelo m-' + n.tipo.replace(/\W/g, '').toLowerCase()}>{n.tipo}</span></span></td>
-                  <td className="cli-relatorio-cliente" title={n.cliente}>{n.cliente}{n.cancelada && <span className="badge badge-bad cli-fat-cancelada">Cancelada</span>}</td>
-                  <td className="num"><span className="cli-valor">{n.valor}</span></td>
-                  <td className="cli-relatorio-danfe">
-                    <span className="cli-fat-acoes" onClick={ev => ev.stopPropagation()}>
-                      {n.temDanfe ? (
-                        <button type="button" className="btn btn-sm" disabled={!!vista.abrindo} aria-label={'Ver a ' + n.rotuloDanfe + ' da nota ' + n.numero} onClick={() => verDanfe(n.chave)}>
-                          <Icone nome="olho" width={14} height={14} />{vista.abrindo === n.chave ? 'Abrindo…' : n.rotuloDanfe}
+                <tr key={n.chave} className={(n.cancelada ? 'cancelada' : '') + (n.temDanfe ? ' clica' : '')} onClick={n.temDanfe ? () => verDanfe(n.chave) : undefined}>
+                  <td className="numero">{n.numero}<small>{n.tipo}</small></td>
+                  <td className="cliente" title={n.cliente}>{n.cliente}{n.cancelada && <small>Cancelada</small>}</td>
+                  <td className="num">{n.valor}</td>
+                  <td className="acoes">
+                    <span onClick={ev => ev.stopPropagation()}>
+                      {n.temDanfe && (
+                        <button type="button" className="cli-q-pilula pequena" disabled={!!vista.abrindo} aria-label={'Ver a ' + n.rotuloDanfe + ' da nota ' + n.numero} onClick={() => verDanfe(n.chave)}>
+                          {vista.abrindo === n.chave ? 'Abrindo…' : n.rotuloDanfe}
                         </button>
-                      ) : <span className="cli-fat-vaga" aria-hidden="true" />}
+                      )}
                       {n.chaveCurta ? (
                         <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: nota ' + n.numero}
                           itens={[{ rotulo: 'Copiar a chave de acesso', icone: 'copiar', onClick: () => onCopiar(n.chaveInteira) }]} />
-                      ) : <span className="cli-fat-vaga-menu" aria-hidden="true" />}
+                      ) : <span className="cli-fat-vaga" aria-hidden="true" />}
                     </span>
                   </td>
                 </tr>
@@ -59,37 +56,31 @@ function RelatorioDoDia({ r, onCopiar, pegarDanfe }: { r: VistaDoRelatorio; onCo
           </table>
         </div>
       )}
-      {vista.abrindo && <p className="hint cli-relatorio-espera">Pedindo o PDF da nota ao escritório… o primeiro de cada mês pode levar um minuto.</p>}
+      {vista.abrindo && <p className="cli-q-sub">Pedindo o PDF da nota ao escritório… o primeiro de cada mês pode levar um minuto.</p>}
       {vista.aberto && <JanelaDoArquivo arquivo={vista.aberto} onBaixar={vista.baixar} onFechar={vista.fechar} />}
     </div>
   );
 }
 
-/**
- * O gráfico de colunas do Faturamento (os 12 meses, os dias do mês): colunas finas com a ponta arredondada, cinza; a
- * coluna em foco em carmim com o valor no topo; a grade em linha fina; o eixo numa coluna própria.
- */
-export function Colunas({ colunas, eixo, rotulo, onFoco, onClique, compacto }: {
-  colunas: ColunaDoGrafico[]; eixo: { valor: string; posicao: number }[]; rotulo: string;
-  onFoco?: (i: number | null) => void; onClique?: (chave: string) => void; compacto?: boolean;
+/** O gráfico de colunas: os dias do mês, os 12 meses ou os pares do banco (faturado e entrou). A em foco fica em carmim. */
+function Colunas({ tipo, colunas, eixo, rotulo, onFoco, onClique }: {
+  tipo: 'dias' | 'meses' | 'pares'; colunas: ColunaDoGrafico[]; eixo: { valor: string; posicao: number }[]; rotulo: string;
+  onFoco?: (i: number | null) => void; onClique: (chave: string) => void;
 }) {
   return (
-    <div className={'cli-grafico' + (compacto ? ' compacto' : '')} style={{ ['--cli-n' as string]: colunas.length }} onMouseLeave={() => onFoco?.(null)}>
+    <div className={'cli-grafico cli-fat-grafico ' + tipo} style={{ ['--cli-n' as string]: colunas.length }} onMouseLeave={() => onFoco?.(null)}>
       <div className="cli-eixo" aria-hidden="true">
-        {eixo.map(l => <span key={l.valor} style={{ bottom: l.posicao + '%' }}>{l.valor}</span>)}
+        {eixo.map(l => <span key={l.posicao} style={{ bottom: l.posicao + '%' }}>{l.valor}</span>)}
       </div>
       <div className="cli-plot">
-        {eixo.map(l => <span key={l.valor} className={'cli-grade' + (l.posicao ? '' : ' base')} style={{ bottom: l.posicao + '%' }} aria-hidden="true" />)}
+        {eixo.map(l => <span key={l.posicao} className={'cli-grade' + (l.posicao ? '' : ' base')} style={{ bottom: l.posicao + '%' }} aria-hidden="true" />)}
         <div className="cli-colunas" role="group" aria-label={rotulo}>
           {colunas.map((c, i) => (
-            <button key={c.chave} type="button" aria-label={c.aria} aria-pressed={c.foco}
-              className={'cli-coluna-mes' + (c.foco ? ' escolhida' : '') + (c.destaque ? ' destaque' : '') + (c.apagada ? ' andamento' : '')}
-              onClick={() => { onFoco?.(i); onClique?.(c.chave); }} onMouseEnter={() => onFoco?.(i)} onFocus={() => onFoco?.(i)}>
-              {c.vazia ? <span className="cli-col-fat vazia" /> : (
-                <span className="cli-col-fat" style={{ height: c.altura + '%' }}>
-                  {c.foco && <span className="cli-coluna-valor">{c.valor}</span>}
-                </span>
-              )}
+            <button key={c.chave} type="button" aria-label={c.aria} title={tipo === 'dias' ? undefined : c.aria} aria-pressed={c.foco}
+              className={'cli-coluna-mes' + (c.foco ? ' escolhida' : '') + (c.apagada ? ' andamento' : '')}
+              onClick={() => { onFoco?.(i); onClique(c.chave); }} onMouseEnter={() => onFoco?.(i)} onFocus={() => onFoco?.(i)}>
+              <span className="cli-col-fat" style={{ height: c.altura + '%' }} />
+              {c.banco !== undefined && <span className={'cli-fat-entrou' + (c.banco == null ? ' vazio' : '')} style={{ height: (c.banco ?? 30) + '%' }} />}
             </button>
           ))}
         </div>
@@ -101,112 +92,23 @@ export function Colunas({ colunas, eixo, rotulo, onFoco, onClique, compacto }: {
   );
 }
 
-/**
- * Os maiores clientes em ranking: o nome, as notas, a barra e o valor (16/11/2026, "muita informação": sem a % ao lado
- * do valor, que a barra já mostra).
- */
-function Ranking({ itens, fim }: { itens: { chave: string; nome: string; detalhe?: string; valor: string; largura: number }[]; fim?: { texto: string; valor: string } | null }) {
-  return (
-    <ol className="cli-ranking cli-fat-ranking">
-      {itens.map(x => (
-        <li key={x.chave}>
-          <span className="cli-ranking-topo">
-            <span className="cli-ranking-nome"><b>{x.nome}</b>{x.detalhe && <span className="hint">{x.detalhe}</span>}</span>
-            <span className="cli-ranking-num"><b>{x.valor}</b></span>
-          </span>
-          <span className="cli-ranking-barra" aria-hidden="true"><span style={{ width: x.largura + '%' }} /></span>
-        </li>
-      ))}
-      {fim && (
-        <li className="cli-ranking-fim">
-          <span className="cli-ranking-topo">
-            <span className="cli-ranking-nome"><span className="hint">{fim.texto}</span></span>
-            <span className="cli-ranking-num"><b>{fim.valor}</b></span>
-          </span>
-        </li>
-      )}
-    </ol>
-  );
-}
+const Variou = ({ v }: { v: { texto: string; subiu: boolean; sobre: string } }) => (
+  <span><span className={'cli-fat-variou ' + (v.subiu ? 'subiu' : 'caiu')}><Icone nome="seta" width={13} height={13} />{v.texto}</span> {v.sobre}</span>
+);
 
-export function Empresa(props: DaCasca) {
-  const vm = useEmpresa(props);
-  if (!vm.tem) return <Vazio icone="predio" titulo="Os dados da empresa ainda não chegaram" texto="Quando o escritório completar o cadastro, eles aparecem aqui." />;
-  // (13/11/2026: "não gostei" dos blocos; escolhida a "lista simples alinhada") uma coluna só: o rótulo à esquerda, o valor
-  // à direita, todos na mesma linha de partida, sem caixas; o copiar logo depois do valor (ao passar o mouse; no toque, sempre)
-  const linha = (rotulo: string, valor: string, extra?: ReactNode, copiavel = true) => (
-    <div className="cli-fl-linha">
-      <dt>{rotulo}</dt>
-      <dd>
-        <span className="cli-fl-valor">{valor}</span>
-        {copiavel && <button type="button" className="cli-fi-copiar" title={'Copiar ' + (rotulo === 'CNPJ' ? rotulo : rotulo.toLowerCase())} aria-label={'Copiar ' + (rotulo === 'CNPJ' ? rotulo : rotulo.toLowerCase())} onClick={() => vm.copiar(valor, rotulo)}><Icone nome="copiar" width={14} height={14} /></button>}
-        {extra}
-      </dd>
-    </div>
-  );
-  return (
-    <>
-      <div className="cli-titulo">
-        <div><MarcaDaTela /><h1 className="page-title">Dados cadastrais</h1><AjudaDaTela /></div>
-        <div className="cli-acoes"><button type="button" className="btn" onClick={vm.copiarTudo}><Icone nome="copiar" width={16} height={16} />Copiar todos os dados</button></div>
-      </div>
-      <section className="card cli-fi cli-fl">
-        <header className="cli-fi-topo">
-          <span className="cli-fi-marca">{vm.logo ? <LogoDaEmpresa src={vm.logo} alt={'Logo de ' + vm.razaoSocial} /> : vm.iniciais}</span>
-          <div className="cli-fi-nome">
-            <h2>{vm.razaoSocial}</h2>
-            <p>{[vm.nomeFantasia && 'Nome fantasia: ' + vm.nomeFantasia, vm.abertura && 'aberta em ' + vm.abertura + (vm.tempo ? ' (' + vm.tempo + ')' : '')].filter(Boolean).join(' · ')}</p>
-          </div>
-          {vm.regime && <span className={'cli-fi-regime ' + vm.seloDoRegime}>{vm.regime}</span>}
-        </header>
+const MarcaDoBanco = ({ marca }: { marca?: string }) => (marca ? <span className="cli-fat-logo"><LogoBanco banco={marca} cor /></span> : <Icone nome="landmark" width={15} height={15} />);
 
-        <dl className="cli-fl-lista">
-          {linha('CNPJ', vm.cnpj)}
-          {vm.inscricaoEstadual && linha('Inscrição estadual', vm.inscricaoEstadual)}
-          {vm.inscricaoMunicipal && linha('Inscrição municipal', vm.inscricaoMunicipal)}
-          {(vm.cnaeCodigo || vm.cnaeTexto) && (
-            <div className="cli-fl-linha">
-              <dt>Atividade principal</dt>
-              <dd>{vm.cnaeCodigo && <code className="cli-fi-cnae">{vm.cnaeCodigo}</code>}<span className="cli-fl-valor">{vm.cnaeTexto}</span></dd>
-            </div>
-          )}
-          {vm.endereco && linha('Endereço', vm.endereco, <a className="cli-fi-mapa" href={vm.mapa} target="_blank" rel="noreferrer"><Icone nome="mapaPin" width={14} height={14} />Ver no mapa</a>)}
-          {vm.socios.length > 0 && (
-            <div className="cli-fl-linha cli-fl-socios">
-              <dt>{vm.socios.length === 1 ? 'Sócio' : 'Sócios'}</dt>
-              <dd>
-                <ul>
-                  {vm.socios.map(s => (
-                    <li key={s.nome}><Avatar nome={s.nome} tamanho={24} /><span className="cli-fl-valor">{s.nome}</span><span className="cli-fl-pct">{s.participacao}</span></li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )}
-        </dl>
-        <p className="cli-fi-pe">Algum dado mudou? <button type="button" className="cli-link-mini" onClick={() => props.irPara('chamados')}>Avise o escritório</button></p>
-      </section>
-    </>
-  );
-}
-
-/**
- * O Faturamento. Enxuto em 16/11/2026 (o dono apresentou a área e ouviu "tinha muita informação"): o mês com dois
- * números e o gráfico da venda por dia (o dia em foco numa linha só); o Banco sem os números repetidos; os Clientes sem
- * as porcentagens; o ano, recolhido, sem os três cartões que repetiam o resumo e o gráfico. O estilo novo fica em
- * faturamento.css.
- */
 export function Faturamento(props: DaCasca) {
   const vm = useFaturamento(props);
-  const p = vm.painel;
+  const { painel: p, banco, lancamentos, ano, limite } = vm;
   const topo = useRef<HTMLDivElement>(null);
   const { modal } = useRetorno();
-  // o clique no dia abre o relatório do dia (as notas, no estilo do SIEG)
+  // o clique no dia abre o relatório do dia (as notas)
   const abrirDia = async (i: number) => {
     const r = await vm.relatorioDoDia(i);
     if (r) void modal<null>({ titulo: 'Notas de ' + r.titulo.toLowerCase(), corpo: <RelatorioDoDia r={r} onCopiar={vm.copiarChave} pegarDanfe={vm.pegarDanfe} />, botoes: [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }] });
   };
-  // a coluna do ano e a linha da tabela trocam o mês do painel e sobem até ele
+  // a coluna do ano troca o mês do painel e sobe até ele
   const abrir = (c: string) => { vm.abrirMes(c); topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   return (
     <>
@@ -214,11 +116,7 @@ export function Faturamento(props: DaCasca) {
         <div><MarcaDaTela /><h1 className="page-title">Faturamento e impostos</h1><AjudaDaTela /></div>
         {vm.tem && (
           <span className="cli-acoes">
-            {vm.empresas.length > 1 && (
-              <span className="chip-row" role="radiogroup" aria-label="Empresa" style={{ margin: 0 }}>
-                {vm.empresas.map(x => <button key={x.i} type="button" role="radio" aria-checked={x.ativa} className={'chip-f' + (x.ativa ? ' on' : '')} onClick={() => vm.escolher(x.i)}>{x.nome}</button>)}
-              </span>
-            )}
+            {vm.empresas.length > 1 && <Escolha rotulo="Empresa" itens={vm.empresas} valor={vm.empresa} onEscolher={vm.escolher} />}
             <SeletorMes valor={vm.mes} onMudar={vm.abrirMes} rotulo="Mês do painel" max={vm.maxMes} />
             <button type="button" className="btn cli-botao-excel" onClick={vm.baixarPlanilha}><LogoExcel />Baixar planilha</button>
           </span>
@@ -226,221 +124,142 @@ export function Faturamento(props: DaCasca) {
       </div>
       {!vm.tem ? (
         <>
-          <section className="card"><Vazio icone="barChart" titulo="O faturamento ainda não chegou" texto="Ele aparece aqui quando o escritório puxa as notas emitidas do mês." /></section>
+          <Quadro><Vazio icone="barChart" titulo="O faturamento ainda não chegou" texto="Ele aparece aqui quando o escritório puxa as notas emitidas do mês." /></Quadro>
           {(props.area.emitidas.length > 0 || (props.area.pessoal?.historico ?? []).length > 0) && <ImpostosDoAno {...props} />}
         </>
       ) : !p ? (
-        <section className="card"><Vazio icone="calendar" titulo="Sem dados deste mês" texto="Escolha um mês dos últimos dois anos." /></section>
+        <Quadro><Vazio icone="calendar" titulo="Sem dados deste mês" texto="Escolha um mês dos últimos dois anos." /></Quadro>
       ) : (
         <>
-          {/* as abas (13/11/2026: "muita informação aqui"): o mês, o banco e os clientes, uma parte por vez */}
-          {vm.secoes.length > 1 && (
-            <nav className="cli-fat-abas" role="tablist" aria-label="Partes do faturamento">
-              {vm.secoes.map(x => (
-                <button key={x.id} type="button" role="tab" data-aba={x.id} aria-selected={x.ativa} className={'cli-fat-aba' + (x.ativa ? ' ativa' : '')} onClick={() => vm.escolherSecao(x.id)}>
-                  <Icone nome={x.icone} width={17} height={17} />{x.rotulo}
-                </button>
-              ))}
-            </nav>
-          )}
+          {/* as abas (13/11/2026: "muita informação aqui"): uma parte por vez */}
+          <nav className="cli-fat-abas cli-fat-partes" role="tablist" aria-label="Partes do faturamento">
+            {vm.secoes.map(x => (
+              <button key={x.id} type="button" role="tab" data-aba={x.id} aria-selected={x.ativa} className={'cli-fat-aba' + (x.ativa ? ' ativa' : '')} onClick={() => vm.escolherSecao(x.id)}>{x.rotulo}</button>
+            ))}
+          </nav>
 
-          {/* ---------- o mês ----------
-              (16/11/2026, "muita informação") dois números: o faturado e as notas (a média por nota foi para a frase das
-              notas; os clientes do mês estão na aba Clientes); o dia em foco numa linha só no topo do gráfico */}
-          {vm.secao === 'mes' && <>
-          <div className="cli-numeros cli-numeros-fat cli-fat-numeros">
-            <div className="cli-numero cli-numero-principal">
-              <span className="cli-sobre">{p.emAndamento && <span className="cli-ponto-vivo" aria-hidden="true" />}Faturado no mês</span>
-              <span className="cli-numero-valor menor">{p.numeros.total}</span>
-              {p.numeros.anterior ? <span className="hint"><span className={'cli-variacao ' + (p.numeros.anterior.subiu ? 'sobe' : 'desce')}>{p.numeros.anterior.variacao || p.numeros.anterior.diferenca}</span> {p.numeros.sobre}</span>
-                : <span className="hint">{p.emAndamento ? 'em andamento' : ' '}</span>}
-              {p.numeros.fonte && <span className="hint cli-fat-fonte">{p.numeros.fonte}</span>}
-            </div>
-            <div className="cli-numero">
-              <span className="cli-sobre">Notas emitidas</span>
-              <span className="cli-numero-valor menor">{p.numeros.notas}</span>
-              <span className="hint">{p.numeros.notasDica || ' '}</span>
-            </div>
-          </div>
+          {/* ---------- o mês e o ano ---------- */}
+          {vm.secao === 'mes' && (
+            <div className="cli-q-grade">
+              <Quadro titulo={p.titulo} className="largo">
+                <div className="cli-fat-numeros">
+                  <div>
+                    <Valor v={p.total} grande />
+                    {(p.variacao || p.fonte) && <p className="cli-q-sub">{p.variacao && <Variou v={p.variacao} />}{p.fonte && <span>{p.fonte}</span>}</p>}
+                  </div>
+                  <Fatos itens={[
+                    { rotulo: 'Notas emitidas', valor: p.notas },
+                    ...(p.canceladas ? [{ rotulo: 'Canceladas', valor: p.canceladas }] : []),
+                    ...(p.media != null ? [{ rotulo: 'Média por nota', valor: <Reais v={p.media} /> }] : []),
+                    ...(p.melhorDia ? [{ rotulo: 'Melhor dia', valor: p.melhorDia }] : []),
+                  ]} />
+                </div>
+                <div className="cli-fat-dias">
+                  {p.temNotas ? <>
+                    {p.dias.foco && <p className="cli-fat-foco" aria-live="polite"><span>{p.dias.foco.texto}</span><span>{p.dias.foco.valor}</span></p>}
+                    <Colunas tipo="dias" colunas={p.dias.colunas} eixo={p.dias.eixo} rotulo="A venda de cada dia do mês. Clique num dia para ver as notas dele" onFoco={vm.focarDia} onClique={c => void abrirDia(Number(c) - 1)} />
+                  </> : <Vazio icone="barChart" titulo="Ainda sem a venda por dia" texto="Aparece quando as notas do mês chegam ao escritório." />}
+                </div>
+              </Quadro>
 
-          <section className="card cli-painel-dias cli-fat-dias">
-            <div className="card-head">
-              <h3>Venda por dia</h3>
-              {p.temNotas && p.dias.foco && (
-                <span className="cli-fat-foco" aria-live="polite"><span>{p.dias.foco.texto}</span><b>{p.dias.foco.valor}</b></span>
-              )}
-            </div>
-            {p.temNotas
-              ? <Colunas colunas={p.dias.colunas} eixo={p.dias.eixo} rotulo="A venda de cada dia do mês. Clique num dia para ver as notas dele" onFoco={vm.focarDia} onClique={c => void abrirDia(Number(c) - 1)} compacto />
-              : <Vazio icone="barChart" titulo="Ainda sem a venda por dia" texto="Aparece quando as notas do mês chegam ao escritório." />}
-          </section>
-          </>}
+              <Quadro titulo="O ano" className={limite ? '' : 'largo'}>
+                <Valor v={ano.total} />
+                <p className="cli-q-sub"><span>{ano.periodo}</span>{ano.variacao && <Variou v={ano.variacao} />}</p>
+                {ano.fatos.length > 0 && <Fatos itens={ano.fatos} className="cli-fat-embaixo" />}
+                <Colunas tipo="meses" colunas={ano.colunas} eixo={ano.eixo} rotulo="O faturamento de cada mês. Clique num mês para abri-lo" onClique={abrir} />
+              </Quadro>
 
-          {/* ---------- o banco ----------
-              (16/11/2026, "muita informação") os dois valores e a leitura curta; o gráfico dos meses; uma linha por conta
-              com o que saiu e o saldo (sem os três cartões que repetiam o "entrou"); os lançamentos sem o resumo */}
-          {vm.banco && vm.secao === 'banco' && (
-            <section className="card cli-fb cli-fat-banco">
-              <div className="card-head"><h3>Faturado × entrou no banco</h3></div>
-              {vm.banco.contasDaEmpresa.length > 0 && (
-                <div className="cli-fb-contas" role="radiogroup" aria-label="Conta">
-                  {vm.banco.contasDaEmpresa.map(b => (
-                    <button key={b.id || 'todas'} type="button" role="radio" aria-checked={b.ativo} className={'cli-fb-conta' + (b.ativo ? ' ativa' : '')} onClick={() => vm.banco!.escolherBanco(b.id)}>
-                      <span className="cli-fb-conta-logo" aria-hidden="true">{b.marca ? <LogoBanco banco={b.marca} cor /> : <Icone nome="landmark" width={15} height={15} />}</span>
-                      {b.nome}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="cli-fb-corpo">
-                <div className="cli-fb-mes">
-                  <div className="cli-fb-dois">
-                    <div><span className="cli-fb-rotulo"><span className="cli-fb-ponto fat" />Faturado</span><b className="cli-valor">{vm.banco.faturado}</b></div>
-                    <div><span className="cli-fb-rotulo" title="Todos os créditos dos extratos: entram também transferências entre as suas contas e empréstimos"><span className="cli-fb-ponto banco" />{vm.banco.rotuloEntradas}</span><b className="cli-valor">{vm.banco.entradas}</b></div>
-                  </div>
-                  <div className={'cli-fb-leitura t-' + vm.banco.tom}>
-                    <Icone nome={vm.banco.tom === 'bom' ? 'checkCircle' : vm.banco.tom === 'atencao' ? 'ajuda' : 'clock'} width={16} height={16} />
-                    <span>{vm.banco.leituraCurta.forte && <b>{vm.banco.leituraCurta.forte}</b>}{vm.banco.leituraCurta.forte && vm.banco.leituraCurta.resto && ' '}{vm.banco.leituraCurta.resto}</span>
-                  </div>
-                </div>
-                <div className="cli-fb-grafico">
-                  <p className="cli-fb-legenda"><span><span className="cli-fb-ponto fat" />Faturado</span><span><span className="cli-fb-ponto banco" />{vm.banco.rotuloEntradas}</span></p>
-                  <div className="cli-fb-meses" role="img" aria-label="Os últimos meses: o faturado e o que entrou no banco, lado a lado. Toque num mês para abri-lo">
-                    {vm.banco.serie.map(x => (
-                      <button key={x.chave} type="button" className={'cli-fb-col' + (x.escolhido ? ' escolhido' : '')} title={x.aria} aria-label={x.aria} onClick={() => vm.abrirMes(x.chave)}>
-                        <span className="cli-fb-par">
-                          <span className="fat" style={{ height: x.faturado + '%' }} />
-                          <span className={'banco' + (x.semBanco ? ' vazio' : '')} style={{ height: (x.semBanco ? 100 : x.entradas) + '%' }} />
-                        </span>
-                        <span className="cli-fb-mes-rot">{x.rotulo}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {vm.banco.movimento && vm.banco.movimento.contas.length > 0 && (
-                <div className="cli-fat-contas" role="table" aria-label="O que saiu de cada conta no mês e o saldo">
-                  <div className="cli-fat-conta cli-fat-conta-cabeca" role="row"><span role="columnheader">Conta</span><span role="columnheader">Saiu no mês</span><span role="columnheader">Saldo</span></div>
-                  {vm.banco.movimento.contas.map(x => (
-                    <div key={x.id} className="cli-fat-conta" role="row">
-                      <span className="cli-mv-conta" role="cell"><span className="cli-fb-conta-logo" aria-hidden="true">{x.marca ? <LogoBanco banco={x.marca} cor /> : <Icone nome="landmark" width={15} height={15} />}</span>{x.nome}</span>
-                      <span className="cli-valor cli-mv-fraco" role="cell"><span className="cli-fat-rot-cel">Saiu </span>{x.saiu}</span>
-                      <span className={'cli-valor cli-variacao ' + x.saldoTom} role="cell" title={x.saldoEm}><span className="cli-fat-rot-cel">Saldo </span>{x.saldo}</span>
+              {limite && (
+                <Quadro titulo={limite.titulo}>
+                  <Valor v={limite.usado} />
+                  <p className="cli-q-sub"><span className={limite.situacao.tom && 'cli-fat-tom t-' + limite.situacao.tom}>{limite.situacao.rotulo}</span></p>
+                  <Fatos itens={limite.fatos} className="colunas cli-fat-embaixo" />
+                  <div className="cli-fat-limite">
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={limite.fracao} aria-label={limite.texto}>
+                      <Faixa partes={[{ id: limite.situacao.tom ? 'perto' : 'principal', parte: limite.fracao }]} />
+                      {limite.sublimite && <span className="cli-fat-marca" style={{ left: limite.sublimite.posicao + '%' }} aria-hidden="true" />}
                     </div>
-                  ))}
-                </div>
-              )}
-              {vm.lancamentos && (vm.lancamentos.carregando || vm.lancamentos.tem) && (
-                <div className="cli-lc">
-                  <div className="cli-lc-topo">
-                    <h4>Lançamentos do mês</h4>
-                    <span className="cli-lc-filtros" role="radiogroup" aria-label="Mostrar">
-                      {(['todos', 'entradas', 'saidas'] as const).map(f => (
-                        <button key={f} type="button" role="radio" aria-checked={vm.lancamentos!.filtro === f} className={'cli-lc-filtro' + (vm.lancamentos!.filtro === f ? ' ativo' : '')} onClick={() => vm.lancamentos!.filtrar(f)}>
-                          {{ todos: 'Todos', entradas: 'Entradas', saidas: 'Saídas' }[f]}
-                        </button>
-                      ))}
-                    </span>
+                    {limite.sublimite && <p className="cli-fat-sublimite" style={{ width: limite.sublimite.posicao + '%' }}>{limite.sublimite.rotulo}</p>}
+                    <p className="cli-q-sub">Conta as notas emitidas (NF-e, NFC-e e NFS-e).</p>
                   </div>
-                  {vm.lancamentos.carregando ? <p className="hint">Carregando os lançamentos…</p> : (
-                    <>
-                      {/* a conta só pela logo (o nome no passar do mouse) */}
-                      <ul className={'cli-lc-lista cli-fat-lc' + (vm.lancamentos.linhas.some(l => l.conta) ? ' com-conta' : '')}>
-                        {vm.lancamentos.linhas.map(l => (
-                          <li key={l.chave} className="cli-lc-linha">
-                            <span className="cli-lc-data">{l.data}</span>
-                            <span className="cli-lc-hist" title={l.historico}>{l.historico}</span>
-                            {l.conta && <span className="cli-fb-conta-logo" role="img" title={l.conta.nome} aria-label={l.conta.nome}>{l.conta.marca ? <LogoBanco banco={l.conta.marca} cor /> : <Icone nome="landmark" width={14} height={14} />}</span>}
-                            <span className={'cli-valor cli-lc-valor' + (l.entrada ? ' entra' : ' sai')}>{l.valor}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      {vm.lancamentos.mais > 0 && <button type="button" className="btn btn-sm cli-lc-mais" onClick={vm.lancamentos.verMais}>Mostrar mais ({vm.lancamentos.mais})</button>}
-                      {vm.lancamentos.cortados > 0 && <p className="hint">Mais {vm.lancamentos.cortados} lançamentos no extrato: peça o extrato completo ao escritório.</p>}
-                    </>
-                  )}
-                </div>
+                </Quadro>
               )}
-            </section>
+            </div>
           )}
 
-          {/* ---------- os clientes ----------
-              (16/11/2026, "muita informação") como vendeu numa faixa só (a barra e os três valores lado a lado) e os
-              maiores clientes sem a % e sem o "23 no mês" (o "Mais 18 clientes" já fecha a conta) */}
+          {/* ---------- o banco: o faturado contra o que entrou, as contas e os lançamentos ---------- */}
+          {banco && vm.secao === 'banco' && (
+            <div className="cli-q-grade">
+              <Quadro titulo="Faturado e banco" className="largo cli-fat-quebra" acoes={banco.escolhas.length > 0 && <Escolha rotulo="Conta" itens={banco.escolhas} valor={banco.escolhida} onEscolher={banco.escolher} />}>
+                <div className="cli-fat-dois">
+                  <div><span className="cli-fat-rotulo"><i className="cli-fat-ponto cor-depois" />Faturado</span><Valor v={banco.faturado} /></div>
+                  <div title="Todos os créditos dos extratos: entram também transferências entre as suas contas e empréstimos"><span className="cli-fat-rotulo"><i className="cli-fat-ponto entrou" />{banco.rotuloEntradas}</span><Valor v={banco.entradas} /></div>
+                </div>
+                <p className="cli-q-sub">{banco.leitura.forte && <span className={'cli-fat-tom t-' + banco.tom}>{banco.leitura.forte}</span>}{banco.leitura.resto && <span>{banco.leitura.resto}</span>}</p>
+                <Colunas tipo="pares" colunas={banco.colunas} eixo={banco.eixo} rotulo="Os últimos meses: o faturado e o que entrou no banco, lado a lado. Clique num mês para abri-lo" onClique={vm.abrirMes} />
+              </Quadro>
+
+              {banco.contas.length > 0 && (
+                <Quadro titulo="Contas" className="largo">
+                  <ListaDoQuadro>
+                    {banco.contas.map(x => (
+                      <LinhaDoQuadro key={x.id} marca={<MarcaDoBanco marca={x.marca} />} nome={x.nome} sub={x.saiu}
+                        valor={<span className="cli-fat-saldo">{x.saldo == null ? '—' : <Reais v={x.saldo} />}<small>{x.saldoEm}</small></span>} tom={x.saldo != null && x.saldo < 0 ? 'ruim' : undefined} />
+                    ))}
+                  </ListaDoQuadro>
+                </Quadro>
+              )}
+
+              {lancamentos && (lancamentos.carregando || lancamentos.tem) && (
+                <Quadro titulo="Lançamentos do mês" className="largo cli-fat-quebra" acoes={<Escolha rotulo="Mostrar" itens={[{ id: 'todos', nome: 'Todos' }, { id: 'entradas', nome: 'Entradas' }, { id: 'saidas', nome: 'Saídas' }]} valor={lancamentos.filtro} onEscolher={lancamentos.filtrar} />}>
+                  {lancamentos.carregando ? <p className="cli-q-sub">Carregando os lançamentos…</p> : <>
+                    {lancamentos.linhas.length > 0 ? (
+                      <table className={'cli-fat-tabela cli-fat-lanc' + (lancamentos.linhas.some(l => l.conta) ? ' com-conta' : '')}>
+                        <thead><tr><th className="data">Data</th><th>Histórico</th>{lancamentos.linhas.some(l => l.conta) && <th className="conta"><span>Conta</span></th>}<th className="num">Valor</th></tr></thead>
+                        <tbody>
+                          {lancamentos.linhas.map(l => (
+                            <tr key={l.chave}>
+                              <td className="data">{l.data}</td>
+                              <td title={l.historico}>{l.historico}</td>
+                              {l.conta && <td className="conta" title={l.conta.nome}><span className="cli-fat-marca-da-conta" aria-hidden="true"><MarcaDoBanco marca={l.conta.marca} /></span><span>{l.conta.nome}</span></td>}
+                              <td className={'num' + (l.entrada ? ' entra' : '')}>{l.valor}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : <p className="cli-q-sub">Nenhum lançamento deste tipo no mês.</p>}
+                    {lancamentos.mais > 0 && <button type="button" className="cli-q-pilula pequena cli-fat-mais" onClick={lancamentos.verMais}>Mostrar mais ({lancamentos.mais})</button>}
+                    {lancamentos.cortados > 0 && <p className="cli-q-sub">Mais {lancamentos.cortados} lançamentos no extrato: peça o extrato completo ao escritório.</p>}
+                  </>}
+                </Quadro>
+              )}
+            </div>
+          )}
+
+          {/* ---------- os clientes: como vendeu e para quem ---------- */}
+          {vm.secao === 'clientes' && (
+            <div className="cli-q-grade">
+              <Quadro titulo="Como vendeu" className={p.clientes.length ? '' : 'largo'}>
+                {p.formas.length ? <>
+                  <Faixa partes={p.formas} />
+                  <ListaDoQuadro className="cli-fat-lista">
+                    {p.formas.map(x => <LinhaDoQuadro key={x.id} nome={<><i className={'cli-fat-ponto cor-' + x.id} />{x.nome}</>} sub={x.sub} meio={<span className="cli-fat-parte">{x.texto}</span>} valor={<Reais v={x.valor} />} />)}
+                  </ListaDoQuadro>
+                </> : <Vazio icone="recibo" titulo="Nenhuma nota no mês" texto="Sem venda neste mês." />}
+              </Quadro>
+              {p.clientes.length > 0 && (
+                <Quadro titulo="Maiores clientes">
+                  <ListaDoQuadro className="cli-fat-lista">
+                    {p.clientes.map((c, i) => <LinhaDoQuadro key={c.chave} marca={<Avatar nome={c.nome} tamanho={30} />} nome={c.nome} sub={c.notas} dica={c.nome} meio={<span className="cli-fat-curta"><Faixa partes={[{ id: i ? 'depois' : 'principal', parte: c.largura }]} /></span>} valor={<Reais v={c.valor} />} />)}
+                    {p.outrosClientes && <LinhaDoQuadro nome={<span className="cli-fat-rotulo">{p.outrosClientes.texto}</span>} valor={<Reais v={p.outrosClientes.valor} />} />}
+                  </ListaDoQuadro>
+                </Quadro>
+              )}
+            </div>
+          )}
+
           {/* os impostos do ano (23/11/2026: "impostos entram dentro do faturamento") */}
           {vm.secao === 'impostos' && <ImpostosDoAno {...props} />}
-
-          {vm.secao === 'clientes' && <>
-            <section className="card cli-painel-como cli-fat-como">
-              <div className="card-head"><h3>Como vendeu</h3></div>
-              {p.composicao.partes ? (
-                <>
-                  <div className="cli-partes" role="img" aria-label={'NF-e ' + p.composicao.textoNfe + ', NFC-e ' + p.composicao.textoNfce}>
-                    {p.composicao.partes.nfe > 0 && <span className="cli-parte-nfe" style={{ width: p.composicao.partes.nfe + '%' }} />}
-                    {p.composicao.partes.nfce > 0 && <span className="cli-parte-nfce" style={{ width: p.composicao.partes.nfce + '%' }} />}
-                  </div>
-                  <ul className="cli-fat-como-lista">
-                    <li><span><i className="cli-chave cli-parte-nfe" />NF-e <span className="hint">nota de venda</span></span><b>{p.composicao.nfe}</b></li>
-                    <li><span><i className="cli-chave cli-parte-nfce" />NFC-e <span className="hint">cupom do balcão</span></span><b>{p.composicao.nfce}</b></li>
-                    {p.composicao.servicos && <li><span><i className="cli-chave cli-parte-servico" />Serviços</span><b>{p.composicao.servicos.valor}</b></li>}
-                  </ul>
-                </>
-              ) : <Vazio icone="recibo" titulo="Nenhuma nota no mês" texto="Sem venda de produto neste mês." />}
-            </section>
-            {p.temNotas && p.clientes.length > 0 && (
-              <section className="card">
-                <div className="card-head"><h3>Maiores clientes</h3></div>
-                <Ranking itens={p.clientes.map(c => ({ chave: c.chave, nome: c.nome, detalhe: c.notas, valor: c.valor, largura: c.largura }))} fim={p.outrosClientes} />
-              </section>
-            )}
-          </>}
-
-          {/* ---------- o ano: recolhido (12/11/2026: "ficou muita informação") ----------
-              (16/11/2026, "muita informação") sem os três números (o acumulado já está na linha do botão; o mês em
-              andamento, no gráfico e na tabela; os 12 meses foram para o topo do gráfico) e a tabela só com o total e
-              a variação (a NF-e, a NFC-e e as notas de cada mês estão na planilha) */}
-          {vm.secao === 'mes' && <button type="button" className="cli-ver-ano" aria-expanded={vm.anoAberto} onClick={vm.alternarAno}>
-            <span><b>O ano</b><span className="hint">{vm.anoResumo}</span></span>
-            <Icone nome="chevronDown" width={16} height={16} className={vm.anoAberto ? 'aberta' : ''} />
-          </button>}
-          {vm.secao === 'mes' && vm.anoAberto && <>
-          {vm.ano.limite && (
-            <section className={'card cli-limite' + (vm.ano.limite.alerta ? ' alerta' : '')}>
-              <div className="card-head"><h3>{vm.ano.limite.titulo}</h3><span className={'badge ' + vm.ano.limite.situacao.tom}>{vm.ano.limite.situacao.rotulo}</span></div>
-              <div className="cli-limite-numeros">
-                <span><b className="cli-limite-usado">{vm.ano.limite.usado}</b> <span className="cli-suave">de {vm.ano.limite.teto}</span></span>
-                <span className="cli-suave">{vm.ano.limite.texto}</span>
-              </div>
-              <div className="cli-limite-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={vm.ano.limite.fracao} aria-label={vm.ano.limite.texto}>
-                <span className="cli-limite-uso" style={{ width: vm.ano.limite.fracao + '%' }} />
-                {vm.ano.limite.sublimite && <span className="cli-limite-marca" style={{ left: vm.ano.limite.sublimite.posicao + '%' }} title={vm.ano.limite.sublimite.rotulo} />}
-              </div>
-              {vm.ano.limite.sublimite && (
-                <div className="cli-limite-regua cli-fat-regua"><span className="cli-limite-sub" style={{ left: vm.ano.limite.sublimite.posicao + '%' }}>{vm.ano.limite.sublimite.rotulo}</span></div>
-              )}
-              <p className="hint cli-fat-limite-nota">Conta as notas emitidas (NF-e, NFC-e e NFS-e).</p>
-            </section>
-          )}
-
-          <section className="card">
-            <div className="card-head"><h3>Mês a mês</h3><span className="card-head-ctl hint">{vm.ano.doze.valor} nos últimos 12 meses</span></div>
-            <Colunas colunas={vm.ano.colunas} eixo={vm.ano.eixo} rotulo="O faturamento de cada mês" onClique={abrir} />
-            {/* a tabela no mesmo cartão do gráfico (16/11/2026: um cartão a menos) */}
-            <table className="cli-tabela cli-fat-tabela">
-              <thead><tr><th>Mês</th><th className="num">Total</th><th className="num">Variação</th><th aria-label="Abrir o mês" /></tr></thead>
-              <tbody>
-                {vm.ano.linhas.map(l => (
-                  <tr key={l.mes} className={'cli-linha-clica' + (l.escolhida ? ' escolhida' : '')} onClick={() => abrir(l.competencia)}>
-                    <td><button type="button" className="cli-mes-botao" onClick={ev => { ev.stopPropagation(); abrir(l.competencia); }} aria-label={'Abrir o painel de ' + l.mes}>{l.mes}</button>{l.emAndamento && <span className="badge badge-neutral cli-badge-andamento">em andamento</span>}</td>
-                    <td className="num"><span className="cli-valor">{l.total}</span></td>
-                    <td className="num">{l.variacao && <span className={'cli-variacao ' + (l.subiu ? 'sobe' : 'desce')}>{l.variacao}</span>}</td>
-                    <td className="cli-seta" aria-hidden="true"><Icone nome="chevronRight" width={16} height={16} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-          </>}
         </>
       )}
     </>

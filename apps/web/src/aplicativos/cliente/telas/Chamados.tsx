@@ -1,33 +1,67 @@
-// As Solicitações da Área do Cliente como lista + painel (12/11/2026: "refaz essa parte inteira"; a escolhida: "lista +
-// painel ao lado"). À esquerda os filtros e a lista (o título, a data, a situação e a prévia da última
-// resposta); à direita o painel: a solicitação escolhida (a situação, o pedido, a resposta do escritório, enviar arquivos
-// e o WhatsApp) ou a nova (o assunto em cartões, depois o formulário). No celular, um de cada vez. Só desenha: o estado e
-// as ações vêm de useChamados.ts.
+// As Solicitações da Área do Cliente como uma caixa de entrada (28/12/2026, pelo jeito do Front e do Intercom): um quadro só, a
+// lista à esquerda e a conversa (ou a nova solicitação) à direita, separadas por um fio. No celular, uma de cada vez. Só desenha: useChamados.ts.
+import './solicitacoes.css';
 import { CampoData, CampoEscolha, Icone, MenuSuspenso, formatoPeloNome, type NomeIcone } from '@nads/ui';
-import { IconeDoArquivo } from '../partes/IconeDoArquivo';
-import { useEffect, useId, useRef } from 'react';
 import type { areaCliente as ac } from '@nads/core';
-import { AreaDeSoltar } from '../partes/AreaDeSoltar';
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { Avatar } from '../partes/Avatar';
-import { WhatsAppContorno } from '../partes/WhatsAppContorno';
+import { IconeDoArquivo } from '../partes/IconeDoArquivo';
+import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
+import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { MarcaDoEscritorio } from '../partes/MarcaDoEscritorio';
+import { Fatos, LinhaDoQuadro, ListaDoQuadro, Quadro } from '../partes/Quadro';
 import { Vazio } from '../partes/Vazio';
-import { useChamados } from './useChamados';
+import { WhatsAppContorno } from '../partes/WhatsAppContorno';
 import { FormDoPedido } from './DepartamentoPessoal';
 import type { DaCasca } from './useAreaCliente';
-import { AjudaDaTela } from '../partes/AjudaDaTela';
-import { MarcaDaTela } from '../partes/MarcaDaTela';
-import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
-import './solicitacoes.css';
+import { useChamados } from './useChamados';
 
-const SELO: Record<string, string> = { respondido: 'badge badge-ok', concluido: 'badge badge-neutral', aberto: 'badge badge-warn', 'em andamento': 'badge badge-warn' };
 const VAZIO_DO_FILTRO: Record<string, string> = { todas: 'Nenhuma solicitação.', abertas: 'Nada em andamento no escritório.', respondidas: 'Nenhuma resposta esperando você.', concluidas: 'Nenhuma solicitação concluída.' };
 const ICONE_DO_ASSUNTO: Record<ac.TipoDeChamado, NomeIcone> = { admissao: 'usuario', ferias: 'calendar', demissao: 'logOut', duvida: 'ajuda', documento: 'arquivo', outro: 'mensagem' };
+/** os assuntos mais comuns, nas pílulas do alto */
+const ATALHOS: { tipo: ac.TipoDeChamado; rotulo: string }[] = [{ tipo: 'documento', rotulo: 'Pedir documento' }, { tipo: 'duvida', rotulo: 'Tirar dúvida' }, { tipo: 'admissao', rotulo: 'Contratar' }, { tipo: 'ferias', rotulo: 'Férias' }];
+
+/** O alto da conversa: o título, a situação (o ponto e o texto) com o assunto, e o WhatsApp à direita. */
+const Cabeca = ({ titulo, situacao, rotulo, detalhes, whatsapp }: { titulo: string; situacao: string; rotulo: string; detalhes: ReactNode; whatsapp: string }) => (
+  <header className="cli-cx-cabeca">
+    <div>
+      <h2>{titulo}</h2>
+      <p className="cli-q-sub"><span className={'cli-cx-sit s-' + situacao.replace(' ', '-')}>{rotulo}</span>{detalhes}</p>
+    </div>
+    {whatsapp && <a className="cli-q-pilula pequena" href={whatsapp} target="_blank" rel="noreferrer"><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>Falar no WhatsApp</a>}
+  </header>
+);
+
+/** A caixa de escrever: o clipe, o texto e o enviar. Os arquivos também entram soltos em cima dela. */
+function Escrever({ texto, onTexto, onEnviar, enviando, anexando, onArquivos, aceitar, limite, erro }: { texto: string; onTexto: (t: string) => void; onEnviar: () => void; enviando: boolean; anexando: boolean; onArquivos: (fs: File[]) => void; aceitar: string; limite: string; erro: string }) {
+  const [sobre, setSobre] = useState(false);
+  const soltou = (ev: DragEvent) => { ev.preventDefault(); setSobre(false); if (!anexando) onArquivos(Array.from(ev.dataTransfer.files)); };
+  return (
+    <footer className="cli-cx-pe">
+      <div className={'cli-cx-escrever' + (sobre ? ' sobre' : '')} onDrop={soltou}
+        onDragOver={ev => { ev.preventDefault(); if (!anexando) setSobre(true); }} onDragLeave={ev => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setSobre(false); }}>
+        <label className={'cli-cx-clipe' + (anexando ? ' is-locked' : '')} title="Anexar arquivos">
+          <Icone nome="clipe" width={18} height={18} />
+          <input type="file" className="sr-only" multiple accept={aceitar} disabled={anexando} aria-label="Anexar arquivos"
+            onChange={ev => { const fs = Array.from(ev.target.files ?? []); ev.target.value = ''; if (fs.length) onArquivos(fs); }} />
+        </label>
+        <textarea rows={1} maxLength={2000} aria-label="Escrever para o escritório" placeholder="Escreva para o escritório…" value={texto} disabled={enviando} onChange={e => onTexto(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onEnviar(); } }} />
+        <button type="button" className="cli-cx-enviar" aria-label="Enviar" title="Enviar (Ctrl+Enter)" disabled={enviando || !texto.trim()} onClick={onEnviar}><Icone nome="seta" width={17} height={17} /></button>
+      </div>
+      <p className="cli-cx-dica" role="status">{anexando ? 'Enviando o arquivo…' : enviando ? 'Enviando…' : <>Arquivos de até {limite} cada<span className="cli-so-pc">, no clipe ou arrastados para a caixa</span></>}</p>
+      {erro && <p className="cli-erro" role="alert">{erro}</p>}
+    </footer>
+  );
+}
 
 export function Chamados(props: DaCasca) {
   const vm = useChamados(props);
-  const idAnexo = useId();
+  const idPrioridade = useId();
   const s = vm.atual;
+  // sem nenhuma solicitação, o lado direito já traz os assuntos
+  const escolhendo = !vm.tipo && (vm.modo === 'nova' || !vm.total);
   // como num chat (23/11/2026: "deve descer para baixo assim que eu enviar um documento"): quando a conversa aberta ganha
   // uma mensagem, a tela desce até o fim dela; abrir outra solicitação não mexe
   const fim = useRef<HTMLDivElement>(null);
@@ -41,24 +75,19 @@ export function Chamados(props: DaCasca) {
   }, [idAberta, nMensagens]);
   return (
     <>
-      <div className="cli-titulo">
-        <div>
-          <MarcaDaTela /><h1 className="page-title">Solicitações</h1><AjudaDaTela />
-          {vm.resumo && <p className="cli-subtitulo">{vm.resumo}</p>}
-        </div>
-        <div className="cli-acoes">
-          <button type="button" className="btn btn-primary" data-tutorial="nova-solicitacao" onClick={vm.nova}><Icone nome="plus" width={16} height={16} />Nova solicitação</button>
-        </div>
+      <div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">Solicitações</h1><AjudaDaTela /></div></div>
+      {/* com a nova aberta, a cor fica no Enviar dela */}
+      <div className="cli-q-pilulas" role="group" aria-label="Ações">
+        <button type="button" className={'cli-q-pilula' + (vm.modo === 'nova' ? '' : ' principal')} data-tutorial="nova-solicitacao" onClick={() => vm.nova()}><Icone nome="plus" width={15} height={15} />Nova solicitação</button>
+        {ATALHOS.map(a => <button key={a.tipo} type="button" className="cli-q-pilula" onClick={() => vm.nova(a.tipo)}><Icone nome={ICONE_DO_ASSUNTO[a.tipo]} width={15} height={15} />{a.rotulo}</button>)}
       </div>
 
-      {/* (13/11/2026: "essa tem que ficar impecável") os filtros viraram abas dentro da lista; cada item com o ponto da
-          situação, o título, o assunto e a prévia de quem falou por último; a respondida (que espera você) em destaque */}
-      <div className={'cli-sol cli-sc' + (vm.painelNoCelular ? ' painel-aberto' : '')}>
-        <section className="card cli-sol-lista cli-sc-lista">
+      <Quadro className={'cli-cx' + (vm.painelNoCelular ? ' painel-aberto' : '')}>
+        <div className="cli-sc-lista">
           <div className="cli-sc-filtros" role="tablist" aria-label="Filtrar as solicitações">
             {vm.filtros.map(f => (
-              <button key={f.id} type="button" role="tab" aria-selected={f.ativo} className={'cli-sc-filtro' + (f.ativo ? ' ativo' : '')} onClick={() => vm.escolherFiltro(f.id)}>
-                {f.rotulo}<span className={'cli-sc-conta' + (f.id === 'respondidas' && f.n ? ' alerta' : '') + (f.n ? '' : ' zero')}>{f.n}</span>
+              <button key={f.id} type="button" role="tab" aria-selected={f.ativo} className="cli-cx-filtro" onClick={() => vm.escolherFiltro(f.id)}>
+                {f.rotulo}{f.n > 0 && <span className={f.id === 'respondidas' ? 'espera' : undefined}>{f.n}</span>}
               </button>
             ))}
           </div>
@@ -66,55 +95,45 @@ export function Chamados(props: DaCasca) {
             <ul className="cli-sc-itens">
               {vm.lista.map(c => (
                 <li key={c.id}>
-                  <button type="button" className={'cli-sc-item s-' + c.situacao.replace(' ', '-') + (c.escolhida ? ' escolhida' : '')} aria-current={c.escolhida ? 'true' : undefined} onClick={() => vm.abrir(c.id)}>
-                    <span className="cli-sc-ponto" aria-hidden="true" />
-                    <span className="cli-sc-item-txt">
-                      <span className="cli-sc-item-topo"><b>{c.titulo}</b>{c.noWhatsapp && <span className="cli-sc-do-whats">WhatsApp</span>}<span className="cli-sc-data">{c.atualizada}</span></span>
-                      {/* 16/11/2026 ("muita informação"): a situação e a prévia numa linha só; o assunto saiu da linha
-                          (repetia o título e continua no painel) */}
-                      <span className="cli-sc-linha-previa"><span className="cli-sc-situacao">{c.rotulo}</span><span aria-hidden="true">·</span><span className="cli-sc-previa">{c.previaDoEscritorio && <b>{c.quemRespondeu}: </b>}{c.previa}</span></span>
-                    </span>
+                  {/* o ponto só na respondida, que espera a pessoa; a situação de todas vai para o leitor de tela */}
+                  <button type="button" className={'cli-cx-item' + (c.situacao === 'respondido' ? ' espera' : '')} aria-current={c.escolhida ? 'true' : undefined} onClick={() => vm.abrir(c.id)}>
+                    <span><b>{c.titulo}</b><small>{c.atualizada}</small></span>
+                    <span><span className="cli-cx-previa"><span className="sr-only">{c.rotulo}. </span>{c.noWhatsapp ? 'WhatsApp · ' : c.previaDoEscritorio ? c.quemRespondeu + ': ' : ''}{c.previa}</span>{c.situacao === 'respondido' && <i aria-hidden="true" />}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : vm.total ? (
-            <div className="cli-sc-vazio"><Icone nome="check" width={18} height={18} /><span>{VAZIO_DO_FILTRO[vm.filtros.find(f => f.ativo)?.id ?? 'todas']}</span><button type="button" className="cli-link-mini" onClick={() => vm.escolherFiltro('todas')}>Ver todas</button></div>
+            <p className="cli-cx-vazio">{VAZIO_DO_FILTRO[vm.filtros.find(f => f.ativo)?.id ?? 'todas']} <button type="button" className="cli-link-mini" onClick={() => vm.escolherFiltro('todas')}>Ver todas</button></p>
           ) : <Vazio icone="mensagem" titulo="Nenhuma solicitação ainda" texto="Use a Nova solicitação para pedir o que precisar ao escritório." />}
-        </section>
+        </div>
 
-        {/* o painel */}
-        <section className="card cli-sol-painel" aria-live="polite">
-          <button type="button" className="cli-sc-voltar cli-sol-voltar" onClick={vm.voltar}><Icone nome="chevronLeft" width={16} height={16} />Solicitações</button>
+        <div className="cli-cx-painel" aria-live="polite">
+          <button type="button" className="cli-cx-voltar" onClick={vm.voltar}><Icone nome="chevronLeft" width={16} height={16} />Solicitações</button>
 
-          {vm.modo === 'nova' ? (
-            !vm.tipo ? (
+          {escolhendo ? (
               <>
-                <div className="cli-sol-cabeca"><h2>Nova solicitação</h2><p className="hint">Sobre o que é?</p></div>
-                <div className="cli-sol-assuntos">
-                  {vm.tipos.map(t => (
-                    <button key={t.valor} type="button" className="cli-sol-assunto" onClick={() => vm.escolherTipo(t.valor)}>
-                      <span className="cli-sol-assunto-ico"><Icone nome={ICONE_DO_ASSUNTO[t.valor]} width={18} height={18} /></span>
-                      <b>{t.rotulo}</b>
-                      <span className="hint">{t.dica}</span>
-                    </button>
-                  ))}
+                <header className="cli-cx-cabeca"><div><h2>Nova solicitação</h2><p className="cli-q-sub">Sobre o que é?</p></div></header>
+                <div className="cli-cx-rolo">
+                  <ListaDoQuadro>
+                    {vm.tipos.map(t => <LinhaDoQuadro key={t.valor} marca={<Icone nome={ICONE_DO_ASSUNTO[t.valor]} width={15} height={15} />} nome={t.rotulo} sub={t.dica} onAbrir={() => vm.nova(t.valor)} />)}
+                  </ListaDoQuadro>
                 </div>
-                <div className="cli-sol-rodape"><button type="button" className="btn btn-ghost" onClick={vm.cancelarNova}>Cancelar</button></div>
+                {vm.modo === 'nova' && <footer className="cli-cx-pe cli-cx-botoes"><button type="button" className="cli-q-pilula" onClick={vm.cancelarNova}>Cancelar</button></footer>}
               </>
-            ) : (
+          ) : vm.modo === 'nova' && vm.tipo ? (
               <>
-                <div className="cli-sol-cabeca cli-sol-cabeca-nova">
-                  <h2>Nova solicitação</h2>
-                  {/* o assunto escolhido num selo, com o trocar ao lado (12/11/2026: "melhora isso também") */}
-                  <span className="cli-sol-assunto-selo">
-                    <span className="cli-sol-assunto-ico"><Icone nome={ICONE_DO_ASSUNTO[vm.tipo]} width={15} height={15} /></span>
-                    {vm.rotuloDoTipo}
+                <header className="cli-cx-cabeca">
+                  <div>
+                    <h2>Nova solicitação</h2>
                     {/* (23/11/2026: "ao apertar em trocar aparece um dropdown") */}
-                    <MenuSuspenso className="cli-link-mini cli-sol-trocar" rotulo="Trocar" semSeta direita flutuante titulo="Trocar o assunto"
-                      itens={vm.tipos.map(t => ({ rotulo: t.rotulo, icone: ICONE_DO_ASSUNTO[t.valor], marcado: t.valor === vm.tipo, onClick: () => vm.escolherTipo(t.valor) }))} />
-                  </span>
-                </div>
+                    <div className="cli-q-sub">{vm.rotuloDoTipo}
+                      <MenuSuspenso className="cli-q-ver" rotulo="Trocar" semSeta flutuante titulo="Trocar o assunto"
+                        itens={vm.tipos.map(t => ({ rotulo: t.rotulo, icone: ICONE_DO_ASSUNTO[t.valor], marcado: t.valor === vm.tipo, onClick: () => vm.escolherTipo(t.valor) }))} />
+                    </div>
+                  </div>
+                </header>
+                <div className="cli-cx-rolo" key={vm.tipo}>
                 {/* cada assunto com a sua tela (23/11/2026: "cada solicitacao tenha uma tela diferente"): os do DP com o
                     formulário do RH; o documento com a lista; a dúvida e o outro assunto com o texto livre */}
                 {vm.doDp && vm.dadosDp ? (
@@ -136,14 +155,14 @@ export function Chamados(props: DaCasca) {
                         </div>
                       )}
                       <div className="field">
-                        <span className="cli-sol-form-rotulo" id="cli-prioridade">Prioridade</span>
-                        <span className="cli-sol-prioridade" role="radiogroup" aria-labelledby="cli-prioridade">
+                        <span className="cli-sol-form-rotulo" id={idPrioridade}>Prioridade</span>
+                        <span className="cli-sol-prioridade" role="radiogroup" aria-labelledby={idPrioridade}>
                           {vm.prioridades.map(p => <button key={p} type="button" role="radio" aria-checked={vm.prioridade === p} className={'p-' + p.toLowerCase() + (vm.prioridade === p ? ' on' : '')} onClick={() => vm.mudarPrioridade(p)}>{p}</button>)}
                         </span>
                       </div>
                     </div>
                     {vm.tipo === 'documento' && (
-                      <div className="field cli-sol-prazo">
+                      <div className="field">
                         <label htmlFor="cli-prazo">Preciso até <span className="cli-pf-opc">opcional</span></label>
                         <CampoData id="cli-prazo" rotulo="Preciso até" valor={vm.prazo} onMudar={vm.mudarPrazo} />
                       </div>
@@ -154,149 +173,103 @@ export function Chamados(props: DaCasca) {
                         placeholder={vm.tipo === 'documento' ? 'Ex.: para a licitação da prefeitura; a guia do DAS de outubro' : vm.tipo === 'duvida' ? 'Escreva a pergunta do jeito que vier. O escritório responde aqui.' : 'Os dados, os nomes, os prazos ou o que mais for importante.'} />
                     </div>
                     {vm.anexo ? (
-                      <div className="cli-sol-anexo tem">
+                      <div className="cli-cx-anexo">
                         <Icone nome="clipe" width={16} height={16} />
-                        <span className="cli-sol-anexo-txt"><b>{vm.anexo.name}</b><span className="hint">anexado</span></span>
+                        <span title={vm.anexo.name}>{vm.anexo.name}</span>
                         <button type="button" className="icon-btn" title="Tirar o anexo" aria-label="Tirar o anexo" onClick={() => vm.mudarAnexo(null)}><Icone nome="x" width={16} height={16} /></button>
                       </div>
                     ) : (
-                      <label className="cli-sol-anexo" htmlFor={idAnexo}>
+                      <label className="cli-cx-anexo">
                         <Icone nome="clipe" width={16} height={16} />
-                        <span className="cli-sol-anexo-txt"><b>Anexar um arquivo</b><span className="hint">opcional · PDF, imagem, XML ou ZIP até {vm.limite}</span></span>
+                        <span>Anexar um arquivo <small>opcional · PDF, imagem, XML ou ZIP até {vm.limite}</small></span>
+                        <input type="file" className="sr-only" accept={vm.aceitar} onChange={e => { vm.mudarAnexo(e.target.files?.[0] ?? null); e.target.value = ''; }} />
                       </label>
                     )}
-                    <input id={idAnexo} type="file" className="sr-only" accept={vm.aceitar} onChange={e => { vm.mudarAnexo(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                    {vm.erro && <p className="cli-erro" role="alert">{vm.erro}</p>}
                   </div>
                 )}
-                <div className="cli-sol-rodape">
-                  <button type="button" className="btn btn-ghost" onClick={vm.cancelarNova}>Cancelar</button>
-                  <button type="button" className="btn btn-primary" disabled={vm.enviando} onClick={vm.criar}><Icone nome="seta" width={16} height={16} />{vm.enviando ? 'Enviando…' : vm.tipo === 'admissao' ? 'Liberar admissão preliminar' : 'Enviar solicitação'}</button>
                 </div>
+                <footer className="cli-cx-pe">
+                  {/* o erro perto do Enviar, sempre à vista (o do DP sai dentro do formulário dele) */}
+                  {vm.erro && !vm.doDp && <p className="cli-erro" role="alert">{vm.erro}</p>}
+                  <div className="cli-cx-botoes">
+                    <button type="button" className="cli-q-pilula" onClick={vm.cancelarNova}>Cancelar</button>
+                    <button type="button" className="cli-q-pilula principal" disabled={vm.enviando} onClick={vm.criar}>{vm.enviando ? 'Enviando…' : vm.tipo === 'admissao' ? 'Liberar admissão preliminar' : 'Enviar solicitação'}</button>
+                  </div>
+                </footer>
               </>
-            )
           ) : vm.atendimento ? (
             <>
               {/* o atendimento do WhatsApp (28/12/2026): só para acompanhar; a conversa continua lá */}
-              <div className="cli-sol-cabeca">
-                <h2>{vm.atendimento.titulo}</h2>
-                <p className="cli-sol-meta"><span className={SELO[vm.atendimento.situacao]}>{vm.atendimento.rotulo}</span><span className="hint">Atendimento pelo WhatsApp</span></p>
-              </div>
-              <dl className="cli-sc-dados">
-                {vm.atendimento.dados.map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor}</dd></div>)}
-              </dl>
-              <div className="cli-sol-fim">
-                <a className="btn cli-sc-whats" href={vm.atendimento.whatsapp} target="_blank" rel="noreferrer"><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>Falar no WhatsApp</a>
-              </div>
+              <Cabeca {...vm.atendimento} detalhes={<span>Atendimento pelo WhatsApp</span>} />
+              <div className="cli-cx-rolo"><Fatos className="cli-cx-dados" itens={vm.atendimento.dados.map(([rotulo, valor]) => ({ rotulo, valor }))} /></div>
             </>
           ) : s ? (
             <>
-              {/* a solicitação como linha do tempo (12/11/2026: "refaz essa"): o título com a situação, as etapas numa
-                  linha fina, o pedido e as respostas do escritório em ordem, e embaixo enviar arquivos e o WhatsApp */}
-              <div className="cli-sol-cabeca">
-                <h2>{s.titulo}</h2>
-                {/* 16/11/2026 ("muita informação"): só o selo e o assunto; os passos Recebida › Em andamento ›
-                    Respondida repetiam o selo e a data de abertura já está no "Você" logo abaixo */}
-                <p className="cli-sol-meta"><span className={SELO[s.situacao]}>{s.rotulo}</span><span className="hint">{s.assunto}</span></p>
-                {/* o passo atual do pedido do DP (23/11/2026: "Faz, só o passo atual"): um só, dentro da solicitação aberta */}
-                {s.passo && <p className="cli-sol-passo"><span className="hint">Passo {s.passo.n} de {s.passo.total}:</span> <b>{s.passo.nome}</b></p>}
-              </div>
-              <ol className="cli-sol-tempo">
-                <li className="cli-sol-evento voce">
-                  <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <LogoDaEmpresa src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
-                  <div className="cli-sol-fala">
-                    <p className="cli-sol-fala-topo"><b>Você</b><span className="hint">{s.abertaEm}</span></p>
-                    <p className="cli-sol-texto">{s.pedido}</p>
-                  </div>
-                </li>
-                {s.conversa.map(m => m.deVoce ? (
-                  <li key={m.chave} className="cli-sol-evento voce">
-                    <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <LogoDaEmpresa src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
-                    <div className="cli-sol-fala">
-                      <p className="cli-sol-fala-topo"><b>Você</b><span className="hint">{m.quando}</span></p>
-                      <p className="cli-sol-texto">{m.texto}</p>
-                    </div>
-                  </li>
-                ) : (
-                  <li key={m.chave} className="cli-sol-evento escritorio">
-                    <span className="cli-sol-quem" aria-hidden="true"><MarcaDoEscritorio tamanho={30} /></span>
-                    <div className="cli-sol-fala">
-                      <p className="cli-sol-fala-topo"><b>{m.autor || 'Escritório'}</b>{m.autor && <span className="cli-sol-do-escritorio">Escritório</span>}<span className="hint">{m.quando}</span></p>
-                      {m.texto && <p className="cli-sol-texto">{m.texto}</p>}
-                      {/* o arquivo que o escritório mandou na resposta, com o Baixar (26/11/2026) */}
-                      {m.anexo && (
-                        <div className="cli-sol-anexo">
-                          <IconeDoArquivo formato={formatoPeloNome(m.anexo.nome)} tamanho={28} />
-                          <span className="cli-sol-anexo-nome" title={m.anexo.nome}>{m.anexo.nome}</span>
-                          <button type="button" className="btn btn-sm" disabled={m.anexo.baixando} onClick={m.anexo.baixar}><Icone nome="download" width={15} height={15} />{m.anexo.baixando ? 'Baixando…' : 'Baixar'}</button>
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
-                {!s.respostas.length && (
-                  <li className="cli-sol-evento esperando">
-                    <span className="cli-sol-quem" aria-hidden="true"><Icone nome="clock" width={15} height={15} /></span>
-                    <div className="cli-sol-fala"><p className="hint">Aguardando a resposta do escritório.</p></div>
-                  </li>
-                )}
-              </ol>
-              {/* a avaliação da concluída (ficha avaliacao-do-atendimento, 18/11/2026): só o escritório vê; não é conversa */}
-              {s.avaliar && (
-                <div className="cli-sol-avaliar">
-                  {s.notaDada && !vm.reavaliar ? (
-                    <p className="cli-sol-avaliar-feito">
-                      <span className="cli-sol-estrelas-fixas" aria-label={s.notaDada + ' de 5'}>{'★'.repeat(s.notaDada)}<span className="apagada">{'★'.repeat(5 - s.notaDada)}</span></span>
-                      Obrigado pela avaliação.
-                      <button type="button" className="cli-link-mini" onClick={vm.mudarNota}>Mudar</button>
-                    </p>
-                  ) : (
-                    <>
-                      <p className="cli-sol-avaliar-titulo"><b>Como foi o atendimento?</b>{vm.nota > 0 && <span className="hint">{vm.rotuloDaNota(vm.nota)}</span>}</p>
-                      <div className="cli-sol-estrelas" role="radiogroup" aria-label="Nota de 1 a 5">
-                        {[1, 2, 3, 4, 5].map(n => (
-                          <button key={n} type="button" role="radio" aria-checked={vm.nota === n} aria-label={n + ' de 5'} className={n <= vm.nota ? 'on' : ''} onClick={() => vm.escolherNota(n)}>★</button>
-                        ))}
-                      </div>
-                      {vm.nota > 0 && (
-                        <>
-                          <textarea className="cli-sol-comentario" rows={2} maxLength={vm.maiorComentario} aria-label="Comentário (opcional)" value={vm.comentario} onChange={e => vm.mudarComentario(e.target.value)} placeholder="Quer contar mais alguma coisa? (opcional, só o escritório vê)" />
-                          <div className="cli-sol-rodape">
-                            <button type="button" className="btn btn-primary" disabled={vm.avaliando} onClick={() => vm.avaliar(s.id)}>{vm.avaliando ? 'Enviando…' : 'Enviar avaliação'}</button>
+              <Cabeca {...s} detalhes={<><span>{s.assunto}</span>{s.passo && <span>Passo {s.passo.n} de {s.passo.total}: {s.passo.nome}</span>}</>} />
+              {/* a chave: cada conversa abre do começo */}
+              <div className="cli-cx-rolo" key={s.id}>
+                <ol className="cli-sol-tempo">
+                  {[{ chave: 'pedido', deVoce: true, texto: s.pedido, quando: s.abertaEm, autor: '', anexo: null }, ...s.conversa].map(m => (
+                    <li key={m.chave} className={'cli-cx-fala' + (m.deVoce ? '' : ' escritorio')}>
+                      {m.deVoce
+                        ? <span className="cli-sol-quem cli-sc-voce" aria-hidden="true">{vm.empresa.logo ? <LogoDaEmpresa src={vm.empresa.logo} alt="" /> : <Avatar nome={vm.empresa.nome} tamanho={30} />}</span>
+                        : <MarcaDoEscritorio tamanho={30} />}
+                      <div>
+                        <p className="cli-cx-quem"><b>{m.deVoce ? 'Você' : m.autor || 'Escritório'}</b><small>{!m.deVoce && m.autor && 'Escritório · '}{m.quando}</small></p>
+                        {m.texto && <p className="cli-cx-texto">{m.texto}</p>}
+                        {/* o arquivo que o escritório mandou na resposta, com o Baixar (26/11/2026) */}
+                        {m.anexo && (
+                          <div className="cli-cx-anexo">
+                            <IconeDoArquivo formato={formatoPeloNome(m.anexo.nome)} tamanho={24} />
+                            <span title={m.anexo.nome}>{m.anexo.nome}</span>
+                            <button type="button" className="cli-q-ver" disabled={m.anexo.baixando} onClick={m.anexo.baixar}><Icone nome="download" width={15} height={15} />{m.anexo.baixando ? 'Baixando…' : 'Baixar'}</button>
                           </div>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-              <div ref={fim} aria-hidden="true" />
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                  {!s.respostas.length && <li className="cli-cx-espera">Aguardando a resposta do escritório.</li>}
+                </ol>
+                {/* a avaliação da concluída (18/11/2026): só o escritório vê; não é conversa */}
+                {s.avaliar && (
+                  <div className="cli-cx-avaliar">
+                    {s.notaDada && !vm.reavaliar ? (
+                      <p>
+                        <span className="cli-cx-nota" aria-label={s.notaDada + ' de 5'}>{'★'.repeat(s.notaDada)}<span>{'★'.repeat(5 - s.notaDada)}</span></span>
+                        Obrigado pela avaliação.
+                        <button type="button" className="cli-q-ver" onClick={vm.mudarNota}>Mudar</button>
+                      </p>
+                    ) : (
+                      <>
+                        <p>Como foi o atendimento?{vm.nota > 0 && <small>{vm.rotuloDaNota(vm.nota)}</small>}</p>
+                        <div className="cli-cx-estrelas" role="radiogroup" aria-label="Nota de 1 a 5">
+                          {[1, 2, 3, 4, 5].map(n => (
+                            <button key={n} type="button" role="radio" aria-checked={vm.nota === n} aria-label={n + ' de 5'} className={n <= vm.nota ? 'on' : ''} onClick={() => vm.escolherNota(n)}>★</button>
+                          ))}
+                        </div>
+                        {vm.nota > 0 && (
+                          <>
+                            <div className="field"><textarea rows={2} maxLength={vm.maiorComentario} aria-label="Comentário (opcional)" value={vm.comentario} onChange={e => vm.mudarComentario(e.target.value)} placeholder="Quer contar mais alguma coisa? (opcional, só o escritório vê)" /></div>
+                            <button type="button" className="cli-q-pilula" disabled={vm.avaliando} onClick={() => vm.avaliar(s.id)}>{vm.avaliando ? 'Enviando…' : 'Enviar avaliação'}</button>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+                <div ref={fim} aria-hidden="true" />
+              </div>
               {/* (26/11/2026: "libera o cliente para digitar o que quer") o cliente escreve na própria solicitação */}
               {s.aceitaArquivo && (
-                <div className="cli-sol-escrever">
-                  <textarea rows={2} maxLength={2000} aria-label="Escrever para o escritório" placeholder="Escreva para o escritório…" value={s.escrito}
-                    disabled={s.escrevendo} onChange={e => vm.mudarEscrito(s.id, e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); vm.escrever(s.id); } }} />
-                  <button type="button" className="btn btn-primary" disabled={s.escrevendo || !s.escrito.trim()} onClick={() => vm.escrever(s.id)}>{s.escrevendo ? 'Enviando…' : 'Enviar'}</button>
-                </div>
-              )}
-              {(s.aceitaArquivo || s.whatsapp) && (
-                <div className="cli-sol-fim">
-                  {s.aceitaArquivo && (
-                    <div className="cli-sol-fim-envio">
-                      <AreaDeSoltar compacta titulo={s.anexando ? 'Enviando…' : 'Enviar arquivos para esta solicitação'} aceitar={vm.aceitar} dica={'até ' + vm.limite + ' cada'} desabilitada={s.anexando} onArquivos={fs => vm.anexar(s.id, fs)} />
-                      {s.erroDoAnexo && <p className="cli-erro" role="alert">{s.erroDoAnexo}</p>}
-                    </div>
-                  )}
-                  {s.whatsapp && <a className="btn cli-sc-whats" href={s.whatsapp} target="_blank" rel="noreferrer"><span className="cli-st-logo" aria-hidden="true"><WhatsAppContorno /></span>Falar no WhatsApp</a>}
-                </div>
+                <Escrever key={'escrever-' + s.id} texto={s.escrito} onTexto={t => vm.mudarEscrito(s.id, t)} onEnviar={() => vm.escrever(s.id)} enviando={s.escrevendo}
+                  anexando={s.anexando} onArquivos={fs => vm.anexar(s.id, fs)} aceitar={vm.aceitar} limite={vm.limite} erro={s.erroDoAnexo} />
               )}
             </>
           ) : (
             <Vazio icone="mensagem" titulo="Escolha uma solicitação" texto="Ou use a Nova solicitação para pedir algo ao escritório." />
           )}
-        </section>
-      </div>
+        </div>
+      </Quadro>
     </>
   );
 }

@@ -4,8 +4,7 @@
 //   - os documentos do DP dos últimos meses (a folha, os recibos, o pró-labore, as férias, as rescisões, o FGTS, o INSS e o
 //     cartão de ponto), da pasta da empresa no Drive, mês a mês e por categoria; o de um funcionário vai na ficha dele.
 // E os pedidos de admissão, férias e desligamento (Vitor, 16/10/2026), que viram uma solicitação do tipo certo.
-// Refeito (12/11/2026): a equipe (ativos ou quem saiu, com a busca) na largura toda e a ficha numa janela flutuante;
-// embaixo, a folha do mês por categoria.
+// 28/12/2026 (os quadros no jeito da Mercury): os valores vão como número, e a tela põe os centavos no alto.
 import { areaCliente as ac, formatos } from '@nads/core';
 import { formatoPeloNome, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
@@ -15,6 +14,7 @@ import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
 import { tempoDeEmpresa } from '../dados/regras';
+import { curvaDoInicio } from '../dados/painelDoInicio';
 import { donoQueNaoRepete, fraseCurtaDasFerias, notaDasFerias, resumoDoRegistro } from '../dados/registroEnxuto';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -152,6 +152,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // (16/11/2026: "muita informação") a linha da lista só com a data; o período aquisitivo fica com o escritório
       frase: fraseCurtaDasFerias(x.texto) }));
   const feriasUrgentes = ferias.filter(x => x.tom === 'ruim' || x.tom === 'atencao').length;
+  const doSistema = doRh.filter(c => c.naFolha && !c.socio).length, socios = doRh.filter(c => c.naFolha && c.socio).length;
   const feriasParaTirar = ferias.filter(x => x.podeProgramar).length;
   // de onde vieram as férias: todas pela previsão do DP, algumas, ou nenhuma (a estimativa)
   const feriasFonte: 'folha' | 'misto' | 'guias' = !ferias.length || !ferias.some(x => x.pelaFolha) ? 'guias' : ferias.every(x => x.pelaFolha) ? 'folha' : 'misto';
@@ -181,24 +182,25 @@ export function useDp({ token, area, hoje }: DaCasca) {
   return {
     aba: abaDoRegistro, escolherAba: setAbaDoRegistro,
     abas: [
-      { id: 'equipe' as const, rotulo: 'Equipe', icone: 'equipe' as const, conta: 0 },
-      { id: 'ferias' as const, rotulo: 'Férias', icone: 'calendar' as const, conta: feriasUrgentes },
-      { id: 'folha' as const, rotulo: 'Folha', icone: 'barChart' as const, conta: 0 },
-      { id: 'calendario' as const, rotulo: 'Calendário', icone: 'clock' as const, conta: 0 },
+      { id: 'equipe' as const, rotulo: 'Equipe', conta: 0 },
+      { id: 'ferias' as const, rotulo: 'Férias', conta: feriasUrgentes },
+      { id: 'folha' as const, rotulo: 'Folha', conta: 0 },
+      { id: 'calendario' as const, rotulo: 'Calendário', conta: 0 },
     ],
     // as férias (13/11/2026: os avisos de férias)
-    ferias, feriasParaTirar, feriasUrgentes,
+    ferias,
+    // os fatos do alto da equipe (28/12/2026)
+    numeros: { ativos: funcionarios.filter(f => f.ativo).length + doSistema, vencendo: feriasUrgentes, podem: feriasParaTirar - feriasUrgentes, socios },
     // quem vem primeiro para programar (a lista já vem pela urgência): o link "com férias para tirar" abre o pedido dela
     // (23/11/2026: "quando eu clicar aqui quero que abra a requisiçao de ferias")
     primeiraParaTirar: ferias.find(x => x.podeProgramar)?.nome,
-    feriasFonte,
-    // (16/11/2026: "muita informação") a nota do pé das férias numa frase; os três cartões de número viram dois fatos
-    // curtos embaixo do título
+    // (16/11/2026: "muita informação") a nota do pé das férias numa frase; o resumo é do quadro da equipe no Início
     notaDasFerias: notaDasFerias(feriasFonte),
-    resumo: resumoDoRegistro({ ativos: funcionarios.filter(f => f.ativo).length + doRh.filter(c => c.naFolha && !c.socio).length, paraTirar: feriasParaTirar, urgentes: feriasUrgentes, socios: doRh.filter(c => c.naFolha && c.socio).length }),
+    resumo: resumoDoRegistro({ ativos: funcionarios.filter(f => f.ativo).length + doSistema, paraTirar: feriasParaTirar, urgentes: feriasUrgentes, socios }),
     feriasDoFuncionario: (id: string) => { const x = feriasDe.get(id); return x ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao], texto: x.texto } : null; },
     // o custo da folha
-    // as colunas do custo, no mesmo gráfico do Faturamento
+    // a curva dos meses (a folha que está aqui já fechou: nenhum mês fica de fora); com menos de 3, a lista em barras
+    folhaCurva: curvaDoInicio(historico.map(m => ({ competencia: m.competencia, total: m.base + m.fgts })), '9999'),
     folhaLista: mesesDaFolha.map((m, i) => ({
       chave: m.competencia, foco: historico.length - 1 - i === iFoco, largura: Math.max(2, Math.round(((m.base + m.fgts) / maiorFolha) * 1000) / 10),
       mes: m.competencia.slice(0, 4) === mesesDaFolha[0].competencia.slice(0, 4) ? formatos.mesCurto(m.competencia).split('/')[0] : formatos.mesCurto(m.competencia),
@@ -207,18 +209,14 @@ export function useDp({ token, area, hoje }: DaCasca) {
       escolher: () => setMes(m.competencia),
     })),
     custoDoMes: ultimoDaFolha ? {
-      mes: formatos.capital(formatos.rot(ultimoDaFolha.competencia).toLowerCase()),
-      salarios: formatos.reais(ultimoDaFolha.base), fgts: formatos.reais(ultimoDaFolha.fgts), total: formatos.reais(ultimoDaFolha.base + ultimoDaFolha.fgts),
+      mes: formatos.rot(ultimoDaFolha.competencia).toLowerCase(),
+      salarios: ultimoDaFolha.base, fgts: ultimoDaFolha.fgts, total: ultimoDaFolha.base + ultimoDaFolha.fgts,
       variacao: anteriorDaFolha && anteriorDaFolha.base + anteriorDaFolha.fgts > 0
         ? Math.round((((ultimoDaFolha.base + ultimoDaFolha.fgts) / (anteriorDaFolha.base + anteriorDaFolha.fgts)) - 1) * 1000) / 10 : null,
-      porFuncionario: ultimoDaFolha.funcionarios ? formatos.reais((ultimoDaFolha.base + ultimoDaFolha.fgts) / ultimoDaFolha.funcionarios) : '—',
+      porFuncionario: ultimoDaFolha.funcionarios ? (ultimoDaFolha.base + ultimoDaFolha.fgts) / ultimoDaFolha.funcionarios : null,
       // (13/11/2026) pelos holerites do mês, quando o DP salvou a folha: o que foi descontado e o que foi pago
-      holerite: ultimoDaFolha.holerites ? {
-        quantos: ultimoDaFolha.holerites, proventos: formatos.reais(ultimoDaFolha.proventos ?? 0), descontos: formatos.reais(ultimoDaFolha.descontos ?? 0),
-        inss: formatos.reais(ultimoDaFolha.inss ?? 0), irrf: formatos.reais(ultimoDaFolha.irrf ?? 0), liquido: formatos.reais(ultimoDaFolha.liquido ?? 0),
-      } : null,
+      holerite: ultimoDaFolha.holerites ? { descontos: ultimoDaFolha.descontos ?? 0, inss: ultimoDaFolha.inss ?? 0, irrf: ultimoDaFolha.irrf ?? 0, liquido: ultimoDaFolha.liquido ?? 0 } : null,
     } : null,
-    temHolerites: historico.some(m => !!m.holerites),
     // o calendário
     calendario: {
       titulo: formatos.capital(formatos.rot(mesDoCalendario).toLowerCase()),
@@ -228,7 +226,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
         const data = d.dia ? new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)) - 1, d.dia) : null;
         // a data sem dia (o aniversário de empresa) passa com o mês
         const passou = !data ? mesDoCalendario < mesDeHoje : data < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-        return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()] : 'no mês', titulo: d.titulo, detalhe: d.detalhe, tipo: d.tipo, passou };
+        return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()] : 'no mês', titulo: d.titulo, detalhe: d.detalhe, passou };
       }),
     },
     competencia: mesBr(area.pessoal?.competencia ?? ''),
@@ -260,13 +258,13 @@ export function useDp({ token, area, hoje }: DaCasca) {
     abrirRecibo,
     funcionarios: visiveis.map(f => ({
       recibos: recibosDe(f.nome),
-      id: f.id, nome: nomeDaPessoa(f.nome), iniciais: iniciais(nomeDaPessoa(f.nome)), cpf: f.cpf, matricula: f.matricula, desde: mesBr(f.desde), remuneracao: f.fonte === 'dp' && !f.remuneracao ? '' : formatos.reais(f.remuneracao),
+      id: f.id, nome: nomeDaPessoa(f.nome), iniciais: iniciais(nomeDaPessoa(f.nome)), cpf: f.cpf, matricula: f.matricula, desde: mesBr(f.desde), remuneracao: f.fonte === 'dp' && !f.remuneracao ? null : f.remuneracao,
       ativo: f.ativo, situacao: f.ativo ? 'Ativo' : 'Saiu em ' + mesBr(f.ultimo), documentos: docsDe(f.id).length,
       // há quanto tempo está no registro (13/11/2026: a ficha refeita)
       tempo: f.ativo && (f.admissao || f.desde) ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '',
       // (13/11/2026) do holerite, quando veio: o cargo, a admissão de verdade, o salário, o líquido e o afastamento (sem o motivo)
       cargo: f.cargo ?? '', admissao: f.admissao ? dataBr(f.admissao) : '',
-      salarioBase: f.salarioBase != null ? formatos.reais(f.salarioBase) : '', liquido: f.liquido != null ? formatos.reais(f.liquido) : '',
+      salarioBase: f.salarioBase ?? null, liquido: f.liquido ?? null,
       afastado: f.ativo && f.afastadoDe ? 'Afastado ' + (f.afastadoAte ? 'de ' + dataBr(f.afastadoDe) + ' a ' + dataBr(f.afastadoAte) : 'desde ' + dataBr(f.afastadoDe)) : '',
       pelaFolha: f.fonte === 'folha',
       ferias: f.ativo ? (() => { const x = feriasDe.get(f.id); return x ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao] } : null; })() : null,
@@ -274,12 +272,11 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // quem saiu, quando saiu) e um selo só quando pede atenção (afastado, férias vencidas ou vencendo); "Em dia" e
       // "Pode tirar" ficam na aba Férias
       linha: !f.ativo ? 'Saiu em ' + mesBr(f.ultimo) : f.cargo || (f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') + ' na empresa' : ''),
-      // o cartão refeito (23/11/2026: "queria melhorar esse visual aqui"): embaixo do nome só o cargo; no pé, o salário e
-      // há quanto tempo está registrado (23/11/2026: "troca de na empresa para registrado há"; ou quando saiu), cada um com o seu rótulo
+      // embaixo do nome só o cargo; o tempo na empresa (ou quando saiu) e o salário vão nas colunas da tabela
       cargoOuFuncao: f.cargo || 'Funcionário',
       // o que veio só do cadastro do DP não traz salário: no lugar, a admissão
-      pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { rotulo: 'Admissão', salario: f.admissao ? dataBr(f.admissao) : '—' } : { rotulo: 'Salário', salario: formatos.reais(f.salarioBase ?? f.remuneracao) }),
-        rotuloDoTempo: f.ativo ? 'Registrado há' : 'Saiu em',
+      pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { rotulo: 'Admissão', salario: f.admissao ? dataBr(f.admissao) : '—' } : { rotulo: 'Salário', salario: f.salarioBase ?? f.remuneracao }),
+        rotuloDoTempo: f.ativo ? 'Na empresa há' : 'Saiu em',
         tempo: !f.ativo ? mesBr(f.ultimo) : f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '—' },
       selo: f.ativo && f.afastadoDe ? { rotulo: 'Afastado', tom: 'neutro' }
         : f.ativo ? (() => { const x = feriasDe.get(f.id); return x && (x.situacao === 'vencida' || x.situacao === 'vence-logo') ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao] } : null; })() : null,

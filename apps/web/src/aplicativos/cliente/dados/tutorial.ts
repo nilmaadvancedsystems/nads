@@ -106,7 +106,7 @@ const PASSOS: Base[] = [
     texto: 'Troque o mês do painel ou baixe tudo numa planilha do Excel.' },
   { id: 'cadastro', capitulo: 'Administrativo', aba: 'empresa', alvo: '.cli-fl', titulo: 'Os dados da empresa', icone: 'predio',
     texto: 'CNPJ, inscrições, endereço e sócios, prontos para copiar.',
-    marcas: [{ alvo: '.cli-fl-lista', so: 'pc', texto: 'Clique num dado para copiar' }, { alvo: '.cli-fl-lista', so: 'celular', texto: 'Toque num dado para copiar' }, { alvo: '.cli-fl .cli-fi-pe .cli-link-mini', texto: 'Algum dado mudou? Avise aqui' }] },
+    marcas: [{ alvo: '.cli-fl-lista', so: 'pc', texto: 'Clique num dado para copiar' }, { alvo: '.cli-fl-lista', so: 'celular', texto: 'Toque num dado para copiar' }, { alvo: '.cli-emp-avisar', texto: 'Algum dado mudou? Avise aqui' }] },
   { id: 'contato', capitulo: 'Administrativo', aba: 'contato', alvo: '.cli-fo-escrever', titulo: 'Fale com o escritório', icone: 'atendimento',
     texto: 'Escolha o assunto e escreva.',
     marcas: [{ alvo: '.cli-fo-pe .btn:not(.cli-sc-whats)', texto: 'Por aqui, a resposta chega em Solicitações' }, { alvo: '.cli-fo-escrever .cli-sc-whats', texto: 'Ou continue a conversa no WhatsApp' }] },

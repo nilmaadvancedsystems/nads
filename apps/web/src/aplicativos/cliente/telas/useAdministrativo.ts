@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { dadosParaCopiar, dataBr, iniciaisDaEmpresa, seloDoRegime, tempoDeEmpresa } from '../dados/regras';
-import { dicaDasNotas, leituraDoBanco, semAno, textoDoDia } from '../dados/faturamentoEnxuto';
+import { leituraDoBanco, semAno, textoDoDia } from '../dados/faturamentoEnxuto';
 import type { DaCasca } from './useAreaCliente';
 
 /** Os Dados cadastrais: a ficha da empresa em blocos (a identificação, a tributação, o endereço e os sócios). */
@@ -36,9 +36,7 @@ export function useEmpresa({ area, copiar, hoje }: DaCasca) {
   };
 }
 
-const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 const mesPorExtenso = (c: string) => formatos.capital(formatos.rot(c).toLowerCase());
-const porcento = (v: number) => (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%';
 
 /** O valor curto do eixo, do topo da barra e do limite: 120 mil, 4,8 mi (com o R$ fora do eixo). Vive no core desde 30/11/2026. */
 export const curto = formatos.valorCurto;
@@ -49,28 +47,27 @@ export const topoDoEixo = formatos.topoDoEixo;
 
 const numero = (n: number) => n.toLocaleString('pt-BR');
 const plural = (n: number, um: string, varios: string) => numero(n) + ' ' + (n === 1 ? um : varios);
-const reaisComSinal = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + formatos.reais(Math.abs(n));
 
-const SITUACAO_DO_LIMITE: Record<ac.LimiteDoRegime['situacao'], { rotulo: string; tom: string }> = {
-  ok: { rotulo: 'Dentro do limite', tom: 'badge-ok' },
-  perto: { rotulo: 'Perto do limite', tom: 'badge-warn' },
-  sublimite: { rotulo: 'Passou do sublimite', tom: 'badge-warn' },
-  passou: { rotulo: 'Passou do limite', tom: 'badge-bad' },
+const SITUACAO_DO_LIMITE: Record<ac.LimiteDoRegime['situacao'], { rotulo: string; tom?: 'atencao' | 'ruim' }> = {
+  ok: { rotulo: 'Dentro do limite' },
+  perto: { rotulo: 'Perto do limite', tom: 'atencao' },
+  sublimite: { rotulo: 'Passou do sublimite', tom: 'atencao' },
+  passou: { rotulo: 'Passou do limite', tom: 'ruim' },
 };
 
 const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const fracao = (parte: number, todo: number) => (todo > 0 ? Math.round((parte / todo) * 1000) / 10 : 0);
 const pctTexto = (n: number) => String(n).replace('.', ',') + '%';
 
-/** As colunas de um gráfico (os meses do ano, os dias do mês): a altura em % do topo redondo do eixo. */
-export interface ColunaDoGrafico { chave: string; altura: number; vazia: boolean; foco: boolean; destaque: boolean; apagada: boolean; valor: string; aria: string; rotulo: string; rotuloCurto: string }
+/** A subida ou a queda contra outro período: a seta já diz o lado, o texto vai sem sinal. */
+const variacaoDe = (v: number, sobre: string) => ({ texto: pctTexto(Math.abs(v)), subiu: v >= 0, sobre: 'sobre ' + sobre });
 
-/**
- * O Faturamento como painel do mês (12/11/2026: "quero algo mais bonito e completo, realmente um dashboard mensal"): o
- * mês escolhido (no seletor, na coluna do gráfico do ano ou na linha da tabela) mostra os números dele, a venda por dia,
- * como vendeu (NF-e, NFC-e, serviço, a maior venda), os maiores clientes e as operações; embaixo, o ano (o acumulado, os
- * 12 meses, o limite do Simples/MEI, o gráfico e a tabela, com a planilha do Excel).
- */
+/** As colunas de um gráfico (os meses do ano, os dias do mês): a altura em % do topo redondo do eixo. No do banco, a segunda
+ *  coluna do par é o que entrou (null: o mês sem extrato). */
+export interface ColunaDoGrafico { chave: string; altura: number; banco?: number | null; foco: boolean; apagada?: boolean; aria: string; rotulo: string; rotuloCurto: string }
+const alturaNo = (topo: number) => (v: number | null) => (v ? Math.max(1, Math.round((v / topo) * 1000) / 10) : 0);
+const eixoAte = (topo: number) => [0, topo / 2, topo].map(v => ({ valor: v ? curto(v) : '0', posicao: Math.round((v / topo) * 1000) / 10 }));
+
 /** O relatório do dia já em texto (a janela que abre no clique do dia; no estilo da lista do portal do SIEG). */
 export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas: boolean, nota?: { codigo: number; competencia: string }) {
   // a NFS-e (30/11/2026): o pedido leva a empresa, o mês e o número
@@ -101,7 +98,6 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const [escolhida, setEscolhida] = useState(0);
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [diaEmFoco, setDiaEmFoco] = useState<number | null>(null);
-  const [anoAberto, setAnoAberto] = useState(false);
   // as abas do Faturamento (13/11/2026: "muita informação aqui"; a escolhida: abas dentro da tela)
   const [secaoEscolhida, setSecao] = useState<'mes' | 'banco' | 'clientes' | 'impostos'>('mes');
   // a escolha do banco na aba Banco (13/11/2026: "quero uma subseleção por banco"); '' = todas as contas
@@ -119,150 +115,92 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const d = ac.detalheDoMes(todos, mes, hoje);
   const m = d?.mes;
   const n = m?.notasDoMes;
-  const totalDoMes = m?.total ?? 0;
 
   // ---------- o mês ----------
-  const comparacao = (c: ac.ComparacaoDoMes | null) => c && { mes: mesPorExtenso(c.competencia), valor: formatos.reais(c.total), diferenca: reaisComSinal(c.diferenca), variacao: c.variacao == null ? '' : porcento(c.variacao), subiu: c.diferenca >= 0 };
-  const anterior = d ? comparacao(d.anterior) : null;
-  const anoPassado = d ? comparacao(d.anoPassado) : null;
-
-  // a venda por dia: o melhor dia em destaque; o dia em foco (o mouse, o toque) no texto de cima
+  const antes = d?.anterior;
+  // a venda por dia: o dia em foco (o mouse, o toque) no texto de cima; sem foco, o melhor dia
   const porDia = n?.porDia ?? [];
   const topoDias = topoDoEixo(Math.max(0, ...porDia));
   const melhor = porDia.length ? porDia.indexOf(Math.max(...porDia)) : -1;
   const ano = Number(mes.slice(0, 4)), numMes = Number(mes.slice(5, 7));
   const semanaDe = (i: number) => new Date(ano, numMes - 1, i + 1).getDay();
   const ateHoje = d?.emAndamento ? hoje.getDate() : porDia.length;
-  const diasComVenda = porDia.filter(v => v > 0).length;
   const foco = diaEmFoco != null && diaEmFoco < porDia.length ? diaEmFoco : melhor;
   const ultimoDia = porDia.length;
+  const alturaDoDia = alturaNo(topoDias);
   const dias: ColunaDoGrafico[] = porDia.map((v, i) => ({
-    chave: String(i + 1), altura: v ? Math.max(1, Math.round((v / topoDias) * 1000) / 10) : 0, vazia: !v,
-    foco: i === foco, destaque: i === melhor, apagada: i >= ateHoje, valor: v ? curto(v) : '',
+    chave: String(i + 1), altura: alturaDoDia(v), foco: i === foco, apagada: i >= ateHoje,
     aria: 'Dia ' + (i + 1) + ': ' + (v ? formatos.reais(v) : 'sem venda'),
     rotulo: [1, 5, 10, 15, 20, 25].includes(i + 1) || i + 1 === ultimoDia ? String(i + 1) : '', rotuloCurto: [1, 10, 20].includes(i + 1) || i + 1 === ultimoDia ? String(i + 1) : '',
   }));
-  const dataDoDia = (i: number) => DIAS_DA_SEMANA[semanaDe(i)] + ', ' + (i + 1) + ' de ' + formatos.rot(mes).toLowerCase().replace(/ de \d{4}$/, '');
+  const nomeDoMes = semAno(mesPorExtenso(mes));
+  const dataDoDia = (i: number) => DIAS_DA_SEMANA[semanaDe(i)] + ', ' + (i + 1) + ' de ' + nomeDoMes;
 
   const maiorCliente = n?.clientes[0]?.valor ?? 0;
-  const maiorCfop = n?.cfops[0]?.valor ?? 0;
-  const vendas = n ? n.clientes.reduce((t, c) => t + c.valor, 0) + (n.outrosClientes?.valor ?? 0) : 0;
-  // a NF-e e a NFC-e dividem só as notas de produto (desde 27/11/2026 o total tem também a NFS-e)
-  const produtos = (m?.nfe ?? 0) + (m?.nfce ?? 0);
-  const parteNfe = produtos ? fracao(m?.nfe ?? 0, produtos) : 0;
+  // como vendeu: a nota de venda, o cupom e o serviço, cada um com a parte dele
+  const formas = ([['principal', 'NF-e', 'Nota de venda', m?.nfe], ['segunda', 'NFC-e', 'Cupom do balcão', m?.nfce], ['depois', 'Serviços', n?.servicos ? plural(n.servicos.notas, 'nota de serviço', 'notas de serviço') : '', n?.servicos?.valor]] as const)
+    .flatMap(([id, nome, sub, valor]) => (valor ? [{ id, nome, sub, valor }] : []));
+  const somaDasFormas = formas.reduce((t, x) => t + x.valor, 0);
 
   const painel = !m ? null : {
-    titulo: mesPorExtenso(mes), emAndamento: !!d?.emAndamento, tem: m.total != null, temNotas: !!n,
-    numeros: {
-      total: m.total == null ? 'Sem nota' : formatos.reais(totalDoMes),
-      // o mês que veio do PGDAS-D (25/11/2026: "um relatório fiel"): o que a empresa declarou à Receita, e quando o escritório consultou
-      fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') : '',
-      anterior, anoPassado,
-      // (16/11/2026, "muita informação") "sobre setembro", sem o ano que o seletor já mostra
-      sobre: anterior ? 'sobre ' + semAno(anterior.mes) : '',
-      notas: m.total == null ? '—' : numero(m.notas), canceladas: m.canceladas ? plural(m.canceladas, 'cancelada', 'canceladas') : 'nenhuma cancelada',
-      // a média por nota foi para a frase das notas (era um cartão à parte)
-      notasDica: dicaDasNotas(d?.ticketMedio == null ? null : formatos.reais(d.ticketMedio), m.canceladas ?? 0),
-      ticket: d?.ticketMedio == null ? '—' : formatos.reais(d.ticketMedio),
-      clientes: n ? numero(n.totalClientes) : '—', clientesDica: n ? 'compraram no mês' : 'chega com os XMLs do mês',
-    },
+    titulo: 'Faturado em ' + nomeDoMes + (d?.emAndamento ? ', em andamento' : ''), temNotas: !!n,
+    total: m.total ?? 'Sem nota',
+    variacao: antes?.variacao ? variacaoDe(antes.variacao, semAno(mesPorExtenso(antes.competencia))) : null,
+    // o mês que veio do PGDAS-D (25/11/2026: "um relatório fiel"): o que a empresa declarou à Receita, e quando o escritório consultou
+    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') : '',
+    notas: m.total == null ? '—' : numero(m.notas), canceladas: m.canceladas ?? 0, media: d?.ticketMedio ?? null,
+    melhorDia: porDia[melhor] > 0 ? (melhor + 1) + ' de ' + nomeDoMes : '',
     dias: {
-      colunas: dias, eixo: [0, topoDias / 2, topoDias].map(v => ({ valor: v ? curto(v) : '0', posicao: Math.round((v / topoDias) * 1000) / 10 })),
-      foco: foco >= 0 ? { data: formatos.capital(dataDoDia(foco)), valor: porDia[foco] ? formatos.reais(porDia[foco]) : 'Sem venda', melhor: foco === melhor && porDia[foco] > 0,
-        // (16/11/2026, "muita informação") o dia numa frase só, no topo do cartão
-        texto: textoDoDia(dataDoDia(foco), foco === melhor && porDia[foco] > 0) } : null,
-      media: diasComVenda ? formatos.reais(Math.round((porDia.reduce((t, v) => t + v, 0) / diasComVenda) * 100) / 100) : '—',
-      diasComVenda: plural(diasComVenda, 'dia com venda', 'dias com venda'),
+      colunas: dias, eixo: eixoAte(topoDias),
+      foco: foco >= 0 ? { texto: textoDoDia(dataDoDia(foco), false), valor: porDia[foco] ? formatos.reais(porDia[foco]) : 'Sem venda' } : null,
     },
-    composicao: {
-      partes: produtos ? { nfe: parteNfe, nfce: Math.round((100 - parteNfe) * 10) / 10 } : null,
-      nfe: m.nfe == null ? '—' : formatos.reais(m.nfe), nfce: m.nfce == null ? '—' : formatos.reais(m.nfce),
-      textoNfe: pctTexto(parteNfe), textoNfce: pctTexto(Math.round((100 - parteNfe) * 10) / 10),
-      servicos: n?.servicos ? { valor: formatos.reais(n.servicos.valor), notas: plural(n.servicos.notas, 'nota de serviço', 'notas de serviço') } : null,
-      maiorVenda: n?.maiorVenda ? { valor: formatos.reais(n.maiorVenda.valor), quando: 'dia ' + n.maiorVenda.dia + ' · ' + n.maiorVenda.cliente } : null,
-      series: (m.series ?? []).map(x => ({
-        chave: x.modelo + '-' + x.serie, nome: (x.modelo === '65' ? 'NFC-e' : x.modelo === '55' ? 'NF-e' : 'Modelo ' + x.modelo) + ' · série ' + x.serie,
-        faixa: x.primeira == null ? '' : x.primeira === x.ultima ? 'nº ' + numero(x.primeira) : 'nº ' + numero(x.primeira) + ' a ' + numero(x.ultima ?? x.primeira),
-        notas: plural(x.notas, 'nota', 'notas'), valor: formatos.reais(x.valor),
-      })),
-    },
-    // (16/11/2026, "muita informação") sem a % ao lado do valor: a barra já mostra o tamanho de cada cliente
-    clientes: (n?.clientes ?? []).map((c, i) => ({ chave: i + c.nome, nome: c.nome, valor: formatos.reais(c.valor), notas: plural(c.notas, 'nota', 'notas'), largura: fracao(c.valor, maiorCliente) })),
-    outrosClientes: n?.outrosClientes ? { texto: 'Mais ' + plural(n.outrosClientes.clientes, 'cliente', 'clientes'), valor: formatos.reais(n.outrosClientes.valor) } : null,
-    cfops: (n?.cfops ?? []).map(c => ({ chave: c.cfop || c.descricao, cfop: c.cfop, descricao: c.descricao, valor: formatos.reais(c.valor), parte: pctTexto(fracao(c.valor, vendas)), largura: fracao(c.valor, maiorCfop) })),
+    formas: formas.map(x => { const parte = fracao(x.valor, somaDasFormas); return { ...x, parte, texto: pctTexto(parte) }; }),
+    clientes: (n?.clientes ?? []).map((c, i) => ({ chave: i + c.nome, nome: c.nome, valor: c.valor, notas: plural(c.notas, 'nota', 'notas'), largura: fracao(c.valor, maiorCliente) })),
+    outrosClientes: n?.outrosClientes ? { texto: 'Mais ' + plural(n.outrosClientes.clientes, 'cliente', 'clientes'), valor: n.outrosClientes.valor } : null,
   };
 
   // ---------- o ano ----------
   const topo = topoDoEixo(Math.max(0, ...p.meses.map(x => x.total ?? 0)));
   const lim = p.limite;
+  const alturaDoMes = alturaNo(topo);
+  const mesesNoEixo = (c: string) => ({ rotulo: formatos.mesCurto(c), rotuloCurto: formatos.mesCurto(c).split('/')[0] });
   const meses: ColunaDoGrafico[] = p.meses.map(x => ({
-    chave: x.competencia, altura: x.total ? Math.max(1, Math.round((x.total / topo) * 1000) / 10) : 0, vazia: x.total == null,
-    foco: x.competencia === mes, destaque: false, apagada: x.competencia === p.emAndamento, valor: x.total == null ? '' : curto(x.total),
-    aria: mesPorExtenso(x.competencia) + ': ' + (x.total == null ? 'sem nota' : formatos.reais(x.total)) + '. Abrir o mês',
-    rotulo: formatos.mesCurto(x.competencia), rotuloCurto: formatos.mesCurto(x.competencia).split('/')[0],
+    chave: x.competencia, altura: alturaDoMes(x.total), foco: x.competencia === mes, apagada: x.competencia === p.emAndamento,
+    aria: mesPorExtenso(x.competencia) + ': ' + (x.total == null ? 'sem nota' : formatos.reais(x.total)) + '. Abrir o mês', ...mesesNoEixo(x.competencia),
   }));
 
   // o faturado contra o que entrou no banco (13/11/2026: "comparação com os extratos bancários")
   const bancosDaEmpresa = ac.bancosDoFaturamento(todos);
   const bancoAtual = bancosDaEmpresa.some(b => b.id === bancoEscolhido) ? bancoEscolhido : '';
   const fb = ac.faturadoXBanco(todos, mes, bancoAtual || undefined);
-  const topoBanco = Math.max(1, ...fb.serie.flatMap(x => [x.faturado ?? 0, x.entradas ?? 0]));
+  const topoBanco = topoDoEixo(Math.max(0, ...fb.serie.flatMap(x => [x.faturado ?? 0, x.entradas ?? 0])));
+  const alturaNoBanco = alturaNo(topoBanco);
+  // o movimento de cada conta no mês (escolhida uma, só a linha dela)
+  const contasDoMes = (ac.movimentoDasContas(todos, mes)?.contas ?? []).filter((x, _, l) => !l.some(y => y.id === bancoAtual) || x.id === bancoAtual);
   const banco = fb.temBanco ? {
-    faturado: fb.mes.faturado != null ? formatos.reais(fb.mes.faturado) : '—',
-    entradas: fb.mes.entradas != null ? formatos.reais(fb.mes.entradas) : '—',
-    contas: fb.mes.contas ? fb.mes.contas + (fb.mes.contas === 1 ? ' conta' : ' contas') : '',
-    diferenca: fb.mes.diferenca != null ? reaisComSinal(fb.mes.diferenca) : '',
-    cobertura: fb.mes.cobertura != null ? pctTexto(fb.mes.cobertura) : '',
-    // as duas barras do mês, na mesma escala
-    larguraFaturado: fb.mes.faturado != null ? Math.round((fb.mes.faturado / Math.max(fb.mes.faturado, fb.mes.entradas ?? 0, 1)) * 100) : 0,
-    larguraEntradas: fb.mes.entradas != null ? Math.round((fb.mes.entradas / Math.max(fb.mes.faturado ?? 0, fb.mes.entradas, 1)) * 100) : 0,
-    leitura: fb.mes.leitura, tom: fb.mes.tom,
+    faturado: fb.mes.faturado ?? '—', entradas: fb.mes.entradas ?? '—', tom: fb.mes.tom,
     // (16/11/2026, "muita informação") a leitura curta: a parte que entrou e a explicação só quando pede atenção
-    leituraCurta: leituraDoBanco({ cobertura: fb.mes.cobertura != null ? pctTexto(fb.mes.cobertura) : '', leitura: fb.mes.leitura, tom: fb.mes.tom }),
+    leitura: leituraDoBanco({ cobertura: fb.mes.cobertura != null ? pctTexto(fb.mes.cobertura) : '', leitura: fb.mes.leitura, tom: fb.mes.tom }),
     // a escolha do banco: todas as contas ou uma
-    contasDaEmpresa: bancosDaEmpresa.length > 1 ? [{ id: '', nome: 'Todas as contas', marca: undefined as string | undefined, ativo: bancoAtual === '' },
-      ...bancosDaEmpresa.map(b => ({ id: b.id, nome: b.nome, marca: b.marca, ativo: bancoAtual === b.id }))] : [],
-    escolherBanco: (id: string) => setBancoEscolhido(id),
-    // o movimento das contas no mês: entrou, saiu e ficou, no total (ou da conta escolhida) e por conta
-    movimento: (() => {
-      const mv = ac.movimentoDasContas(todos, mes);
-      if (!mv) return null;
-      const daConta = bancoAtual ? mv.contas.find(x => x.id === bancoAtual) : null;
-      const base = daConta ?? mv;
-      const r = (v: number | null) => (v == null ? '—' : formatos.reais(v));
-      // o saldo de verdade (13/11/2026: "muda o nome para saldo atual"): o último que o extrato imprime no mês
-      const dataCurta = (d: string) => d.slice(8, 10) + '/' + d.slice(5, 7);
-      // (16/11/2026, "muita informação") uma linha por conta, só com o que saiu e o saldo (o que entrou já está no alto,
-      // no total ou na conta escolhida); escolhida uma conta, só a linha dela
-      const linhas = daConta ? [daConta] : mv.contas;
-      return {
-        entrou: r(base.entradas), saiu: r(base.saidas),
-        saldo: base.saldo ? formatos.reais(base.saldo.valor) : '', saldoEm: base.saldo ? 'no extrato de ' + dataCurta(base.saldo.data) : '',
-        saldoTom: base.saldo ? (base.saldo.valor >= 0 ? '' : 'desce') : '',
-        contas: linhas.map(x => ({
-          id: x.id, nome: x.nome, marca: x.marca, entrou: r(x.entradas), saiu: r(x.saidas),
-          saldo: x.saldo ? formatos.reais(x.saldo.valor) : '—', saldoTom: x.saldo && x.saldo.valor < 0 ? 'desce' : '',
-          saldoEm: x.saldo ? 'Saldo no extrato de ' + dataCurta(x.saldo.data) : '',
-        })),
-      };
-    })(),
+    escolhas: bancosDaEmpresa.length > 1 ? [{ id: '', nome: 'Todas as contas' }, ...bancosDaEmpresa] : [], escolhida: bancoAtual,
+    escolher: (id: string) => setBancoEscolhido(id),
+    // o saldo de verdade (13/11/2026: "muda o nome para saldo atual"): o último que o extrato imprime no mês
+    contas: contasDoMes.map(x => ({ id: x.id, nome: x.nome, marca: x.marca, saiu: x.saidas == null ? '' : 'Saiu ' + formatos.reais(x.saidas), saldo: x.saldo?.valor ?? null, saldoEm: x.saldo ? 'saldo em ' + x.saldo.data.slice(8, 10) + '/' + x.saldo.data.slice(5, 7) : 'sem saldo no extrato' })),
     rotuloEntradas: bancoAtual ? 'Entrou no ' + (bancosDaEmpresa.find(b => b.id === bancoAtual)?.nome ?? 'banco') : 'Entrou no banco',
     // os 6 meses lado a lado
-    serie: fb.serie.map(x => ({
-      chave: x.competencia, rotulo: formatos.mesCurto(x.competencia).split('/')[0], escolhido: x.competencia === mes,
-      faturado: x.faturado != null ? Math.max(2, Math.round((x.faturado / topoBanco) * 100)) : 0,
-      entradas: x.entradas != null ? Math.max(2, Math.round((x.entradas / topoBanco) * 100)) : 0,
-      semBanco: x.entradas == null,
-      aria: mesPorExtenso(x.competencia) + ': faturado ' + (x.faturado != null ? formatos.reais(x.faturado) : 'sem nota') + ', entrou no banco ' + (x.entradas != null ? formatos.reais(x.entradas) : 'sem extrato'),
+    eixo: eixoAte(topoBanco),
+    colunas: fb.serie.map((x): ColunaDoGrafico => ({
+      chave: x.competencia, foco: x.competencia === mes, altura: alturaNoBanco(x.faturado), banco: x.entradas == null ? null : alturaNoBanco(x.entradas), ...mesesNoEixo(x.competencia),
+      aria: mesPorExtenso(x.competencia) + ': faturado ' + (x.faturado != null ? formatos.reais(x.faturado) : 'sem nota') + ', entrou no banco ' + (x.entradas != null ? formatos.reais(x.entradas) : 'sem extrato') + '. Abrir o mês',
     })),
   } : null;
 
   const secoes = [
-    { id: 'mes' as const, rotulo: 'O mês', icone: 'barChart' as const },
-    ...(banco ? [{ id: 'banco' as const, rotulo: 'Banco', icone: 'landmark' as const }] : []),
-    ...(n ? [{ id: 'clientes' as const, rotulo: 'Clientes', icone: 'equipe' as const }] : []),
+    { id: 'mes' as const, rotulo: 'O mês' },
+    ...(banco ? [{ id: 'banco' as const, rotulo: 'Banco' }] : []),
+    ...(n ? [{ id: 'clientes' as const, rotulo: 'Clientes' }] : []),
     // os impostos do ano (23/11/2026: "impostos entram dentro do faturamento")
-    { id: 'impostos' as const, rotulo: 'Impostos', icone: 'recibo' as const },
+    { id: 'impostos' as const, rotulo: 'Impostos' },
   ];
   const secao = secoes.some(x => x.id === secaoEscolhida) ? secaoEscolhida : 'mes';
 
@@ -279,12 +217,10 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const lancs = extrato?.chave === chaveDoExtrato ? extrato.dados : null;
   const filtrados = (lancs?.lancamentos ?? []).filter(l => (!bancoAtual || l.conta === bancoAtual)
     && (filtroDoExtrato === 'todos' || (filtroDoExtrato === 'entradas' ? l.valor > 0 : l.valor < 0)));
-  const somaDe = (f: (v: number) => boolean) => Math.round(filtrados.filter(l => f(l.valor)).reduce((t, l) => t + l.valor * 100, 0)) / 100;
   const lancamentos = chaveDoExtrato ? {
     carregando: !lancs && extrato?.chave !== chaveDoExtrato,
     tem: !!lancs && lancs.lancamentos.length > 0,
     filtro: filtroDoExtrato, filtrar: (f: 'todos' | 'entradas' | 'saidas') => { setFiltroDoExtrato(f); setQuantosLancamentos(10); },
-    quantos: filtrados.length, entrou: formatos.reais(somaDe(v => v > 0)), saiu: formatos.reais(-somaDe(v => v < 0)),
     linhas: filtrados.slice(0, quantosLancamentos).map((l, k) => {
       const conta = contaPorId.get(l.conta);
       return { chave: k + '-' + l.dia + '-' + l.valor, data: String(l.dia).padStart(2, '0') + '/' + mes.slice(5, 7), historico: l.historico || 'Lançamento',
@@ -301,17 +237,12 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
     banco,
     secao, secoes: secoes.map(x => ({ ...x, ativa: x.id === secao })), escolherSecao: setSecao,
     lancamentos,
-    empresas: empresas.map((x, i) => ({ i, nome: x.nome, ativa: x === e })),
+    empresas: empresas.map((x, i) => ({ id: i, nome: x.nome })), empresa: e ? empresas.indexOf(e) : 0,
     escolher: (i: number) => { setEscolhida(i); setMesEscolhido(null); setDiaEmFoco(null); },
-    fonte,
     mes, maxMes: p.emAndamento,
-    /** troca o mês do painel (o seletor, a coluna do ano, a linha da tabela) */
+    /** troca o mês do painel (o seletor, a coluna do ano ou do banco) */
     abrirMes: (c: string) => { setMesEscolhido(c); setDiaEmFoco(null); },
     focarDia: (i: number | null) => setDiaEmFoco(i),
-    // o ano fica recolhido (12/11/2026: "ficou muita informação"); a linha do botão já diz o acumulado
-    anoAberto, alternarAno: () => setAnoAberto(v => !v),
-    anoResumo: (p.ano ? 'acumulado de ' + formatos.reais(p.ano.total) + (p.ano.variacao != null ? ' · ' + porcento(p.ano.variacao) + ' sobre ' + (p.ano.ano - 1) : '') : 'os 12 meses')
-      + (p.limite && p.limite.situacao !== 'ok' ? ' · atenção ao limite do ' + p.limite.nome : ''),
     /** o relatório do dia (12/11/2026: "quando eu clico no dia, um relatório do dia com as notas no estilo do SIEG") */
     async relatorioDoDia(i: number): Promise<VistaDoRelatorio | null> {
       if (!e) return null;
@@ -324,26 +255,22 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
     pegarDanfe: (chave: string) => repoAreaCliente.pedirDanfe(token, chave),
     painel,
     ano: {
-      acumulado: p.ano ? { titulo: 'Acumulado de ' + p.ano.ano, valor: formatos.reais(p.ano.total), periodo: p.ano.ate.endsWith('-01') ? 'janeiro' : 'jan a ' + formatos.mesCurto(p.ano.ate).split('/')[0], comparacao: p.ano.variacao == null ? '' : porcento(p.ano.variacao) + ' sobre ' + (p.ano.ano - 1), subiu: (p.ano.variacao ?? 0) >= 0 } : null,
-      doze: { valor: formatos.reais(p.doze.total), media: 'média de ' + formatos.reais(p.doze.media) + ' por mês' },
-      andamento: { mes: mesPorExtenso(p.emAndamento), valor: (() => { const a = p.meses.find(x => x.competencia === p.emAndamento); return a?.total == null ? 'Sem nota ainda' : formatos.reais(a.total); })() },
-      limite: lim ? {
-        titulo: 'Limite do ' + lim.nome + ' em ' + hoje.getFullYear(),
-        usado: formatos.reais(lim.usado), teto: formatos.reais(lim.teto), tetoCurto: reaisCurto(lim.teto),
-        fracao: Math.min(100, Math.round(lim.fracao * 1000) / 10), texto: pctTexto(Math.round(lim.fracao * 1000) / 10) + ' do limite',
-        resta: lim.usado < lim.teto ? 'faltam ' + formatos.reais(Math.round((lim.teto - lim.usado) * 100) / 100) : '',
-        sublimite: lim.sublimite ? { posicao: Math.round((lim.sublimite / lim.teto) * 1000) / 10, rotulo: 'sublimite ' + reaisCurto(lim.sublimite) } : null,
-        situacao: SITUACAO_DO_LIMITE[lim.situacao], alerta: lim.situacao !== 'ok',
-      } : null,
-      colunas: meses,
-      eixo: [0, topo / 2, topo].map(v => ({ valor: v ? curto(v) : '0', posicao: Math.round((v / topo) * 1000) / 10 })),
-      linhas: [...p.meses].reverse().map(x => ({
-        competencia: x.competencia, mes: mesBr(x.competencia), emAndamento: x.competencia === p.emAndamento, escolhida: x.competencia === mes,
-        nfe: x.nfe == null ? '—' : formatos.reais(x.nfe), nfce: x.nfce == null ? '—' : formatos.reais(x.nfce),
-        notas: x.total == null ? '—' : String(x.notas), total: x.total == null ? '—' : formatos.reais(x.total),
-        variacao: x.variacao == null || x.competencia === p.emAndamento ? '' : porcento(x.variacao), subiu: (x.variacao ?? 0) >= 0,
-      })),
+      total: p.ano?.total ?? p.doze.total,
+      periodo: p.ano ? (p.ano.ate.endsWith('-01') ? 'em janeiro' : 'de janeiro a ' + semAno(mesPorExtenso(p.ano.ate))) : 'nos últimos 12 meses',
+      variacao: p.ano?.variacao ? variacaoDe(p.ano.variacao, String(p.ano.ano - 1)) : null,
+      fatos: p.doze.mesesComDado ? [{ rotulo: 'Últimos 12 meses', valor: reaisCurto(p.doze.total) }, { rotulo: 'Média por mês', valor: reaisCurto(p.doze.media) }] : [],
+      colunas: meses, eixo: eixoAte(topo),
     },
+    limite: lim ? {
+      titulo: 'Limite do ' + lim.nome + ' em ' + hoje.getFullYear(), usado: lim.usado, situacao: SITUACAO_DO_LIMITE[lim.situacao],
+      fracao: Math.min(100, Math.round(lim.fracao * 1000) / 10), texto: pctTexto(Math.round(lim.fracao * 1000) / 10) + ' do limite',
+      fatos: [
+        { rotulo: 'Limite', valor: reaisCurto(lim.teto) },
+        { rotulo: 'Parte usada', valor: pctTexto(Math.round(lim.fracao * 1000) / 10), tom: SITUACAO_DO_LIMITE[lim.situacao].tom },
+        lim.usado < lim.teto ? { rotulo: 'Ainda cabem', valor: reaisCurto(lim.teto - lim.usado) } : { rotulo: 'Passou em', valor: reaisCurto(lim.usado - lim.teto) },
+      ],
+      sublimite: lim.sublimite ? { posicao: Math.round((lim.sublimite / lim.teto) * 1000) / 10, rotulo: 'sublimite ' + reaisCurto(lim.sublimite) } : null,
+    } : null,
     baixarPlanilha: () => {
       if (!e) return;
       baixarArquivo('faturamento-' + formatos.slug(e.nome) + '.xlsx', new Blob([ac.planilhaDoFaturamento(e, fonte)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

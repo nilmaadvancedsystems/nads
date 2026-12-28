@@ -1,8 +1,5 @@
-// ViewModel das Solicitações da Área do Cliente, refeitas como lista + painel (12/11/2026: "refaz essa parte inteira"; a
-// escolhida: "lista + painel ao lado", como um e-mail ou um helpdesk). À esquerda a lista com os filtros (Abertas,
-// Respondidas, Concluídas, Todas) e a prévia da última resposta; à direita a solicitação escolhida (as etapas, o pedido, a
-// resposta, enviar arquivos e o WhatsApp) ou a nova (o assunto em cartões e, depois, o formulário). No celular, um de cada
-// vez (a lista; o painel com o "voltar").
+// ViewModel das Solicitações da Área do Cliente (a caixa de entrada de 28/12/2026): a lista com os filtros e a prévia, a
+// conversa escolhida (escrever, anexar, avaliar) e a nova (o assunto e, depois, o formulário). No celular, uma de cada vez.
 // Sem chat (11/11/2026): para conversar, o WhatsApp do escritório já com o assunto; o cliente não responde por aqui, só
 // manda os arquivos que o escritório pediu (vão pela caixa de envios e a solicitação ganha "Enviei os arquivos: …").
 // Vindo da Visão geral: a solicitação pedida já abre, ou a nova já com o assunto e o título ("Pedir guia nova").
@@ -14,7 +11,6 @@ import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { DOCUMENTOS_PARA_PEDIR, empresaDaMensagem, erroDoPedidoDeDocumento, linkDoWhatsapp, mensagemParaSona, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
-import { resumoDasSolicitacoes } from '../dados/solicitacoes';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { comMime } from './useEnviar';
 import { caberNoEnvio, precisaDiminuir } from '../partes/fotoDoEnvio';
@@ -28,6 +24,8 @@ export type FiltroDasSolicitacoes = 'abertas' | 'respondidas' | 'concluidas' | '
 
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+/** na lista: a hora do que mudou hoje; o resto, o dia */
+const naLista = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : dia(iso));
 const DO_FILTRO: Record<FiltroDasSolicitacoes, (s: ac.SituacaoDoChamado) => boolean> = {
   abertas: s => s === 'aberto' || s === 'em andamento', respondidas: s => s === 'respondido', concluidas: s => s === 'concluido', todas: () => true,
 };
@@ -109,7 +107,7 @@ export function useChamados(casca: DaCasca) {
     const aberto = ac.atendimentoAberto(a.situacao);
     return {
       id: 'wa-' + a.protocolo, situacao: (a.situacao === 'recebido' ? 'aberto' : aberto ? 'em andamento' : 'concluido') as ac.SituacaoDoChamado,
-      titulo: ac.assuntoDoAtendimento(a.setor), rotulo: ac.ROTULO_DO_ATENDIMENTO[a.situacao], atualizada: dia(a.atualizadoEm),
+      titulo: ac.assuntoDoAtendimento(a.setor), rotulo: ac.ROTULO_DO_ATENDIMENTO[a.situacao], atualizada: naLista(a.atualizadoEm),
       previa: [a.quem ? 'com ' + a.quem : ac.setorDoAtendimento(a.setor), variasEmpresas ? a.empresa : ''].filter(Boolean).join(' · '),
       dados: [
         ['Protocolo', a.protocolo], ['Setor', ac.setorDoAtendimento(a.setor)], ['Quem atende', a.quem || (aberto ? 'Esperando alguém da equipe' : '')],
@@ -134,7 +132,7 @@ export function useChamados(casca: DaCasca) {
       id: c.id, titulo: c.titulo, situacao: c.situacao, rotulo,
       assunto: ac.TIPOS_DE_CHAMADO.find(x => x.valor === c.tipo)?.rotulo ?? 'Outro assunto',
       abertaEm: primeira ? new Date(primeira.em).toLocaleDateString('pt-BR') : '',
-      atualizada: ultima ? dia(ultima.em) : '',
+      atualizada: ultima ? naLista(ultima.em) : '',
       previa: resposta ? resposta.texto : partes.pedido,
       previaDoEscritorio: !!resposta,
       // quem respondeu por último, na prévia da lista: o primeiro nome (ou "Escritório")
@@ -278,12 +276,8 @@ export function useChamados(casca: DaCasca) {
     total: contagem.todas,
     /** o atendimento do WhatsApp aberto no painel: só de leitura */
     atendimento: doWhatsapp.find(a => a.id === atualId) ?? null,
-    // a linha embaixo do título (13/11/2026: "essa tem que ficar impecável"); 16/11/2026 ("muita informação"): no
-    // máximo dois fatos, sem o total (já está na aba Todas)
-    resumo: resumoDasSolicitacoes({ total: contagem.todas, respondidas: contagem.respondidas, abertas: contagem.abertas }),
     // quem fala na conversa: a empresa (o "Você") com a logo ou as iniciais
     empresa: { nome: area.ficha?.nomeFantasia || area.ficha?.razaoSocial || area.resumo?.empresas?.[0]?.nome || 'Você', logo: area.logo },
-    // os passos Recebida › Em andamento › Respondida saíram do painel (16/11/2026: "muita informação"): repetiam o selo
     modo, atual: atual ? vista(atual) : null, painelNoCelular,
     abrir: (id: string) => {
       setEscolhida(id); setModo('ver'); setPainelNoCelular(true);
@@ -292,9 +286,10 @@ export function useChamados(casca: DaCasca) {
       const c = area.chamados.find(x => x.id === id);
       if (c?.situacao === 'respondido') marcarLida?.('c-' + c.id + '-' + c.mensagens.length);
     },
-    nova: () => { setModo('nova'); setErro(''); setPainelNoCelular(true); },
+    /** com o assunto (os atalhos), já no formulário dele; o mesmo assunto de novo não apaga o que foi preenchido */
+    nova: (t?: ac.TipoDeChamado) => { if (t && t !== tipo) escolherTipo(t); setModo('nova'); setErro(''); setPainelNoCelular(true); },
     voltar: () => setPainelNoCelular(false),
-    // a nova: primeiro o assunto (os cartões), depois o formulário
+    // a nova: primeiro o assunto (a lista), depois o formulário
     tipos: ac.TIPOS_DE_CHAMADO, tipo, rotuloDoTipo: ac.TIPOS_DE_CHAMADO.find(t => t.valor === tipo)?.rotulo ?? '',
     escolherTipo,
     // o formulário de cada assunto (23/11/2026: "cada solicitacao tenha uma tela diferente")

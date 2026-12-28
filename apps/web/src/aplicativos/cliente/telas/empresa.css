@@ -1,0 +1,32 @@
+/* Dados cadastrais (prefixo cli-emp-), 28/12/2026. O resto do desenho vem das peças de partes/quadro.css. */
+.cli-app .card.cli-q.cli-emp-ficha{flex-direction:row;flex-wrap:wrap;align-items:center;gap:16px;}
+.cli-app .cli-emp-marca{display:grid;flex:none;place-items:center;width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink-muted);font-size:15px;font-weight:500;overflow:hidden;}
+.cli-app .cli-emp-marca img{width:100%;height:100%;padding:5px;background:#fff;object-fit:contain;}
+.cli-app .cli-emp-marca:has(> img[data-solta]){border-radius:0;background:none;overflow:visible;}
+.cli-app .cli-emp-marca > img[data-solta]{padding:0;background:none;}
+.cli-app .cli-emp-nome{flex:1 1 220px;min-width:0;}
+.cli-app .cli-emp-nome h2{margin:0;font-size:19px;font-weight:500;letter-spacing:-.01em;overflow-wrap:anywhere;}
+.cli-app .cli-emp-nome p{margin:2px 0 0;font-size:13.5px;color:var(--ink-muted);}
+
+/* o registro: o rótulo à esquerda, o valor à direita (o texto comprido quebra) e o copiar logo depois */
+.cli-app .cli-q-lista.cli-emp-reg{margin:0 -10px;padding:0;}
+.cli-app .cli-emp-reg .cli-q-nome{flex:1 0 auto;color:var(--ink-muted);}
+.cli-app .cli-emp-reg .cli-q-num{flex:0 1 auto;min-width:0;white-space:normal;text-align:right;overflow-wrap:anywhere;}
+.cli-app .cli-emp-reg .cli-q-linha:hover{background:var(--cli-passa);}
+.cli-app .cli-emp-copiar{display:inline-grid;place-items:center;width:26px;height:26px;margin:-4px -4px -4px 6px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);vertical-align:middle;cursor:pointer;}
+.cli-app .cli-emp-copiar:hover{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);}
+.cli-app .cli-emp-copiar:focus-visible,.cli-app .cli-emp-pe a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media (hover:hover){
+  .cli-app .cli-emp-copiar{opacity:0;transition:opacity .12s ease;}
+  .cli-app :is(.cli-emp-reg li,.cli-emp-endereco):is(:hover,:focus-within) .cli-emp-copiar{opacity:1;}
+}
+
+.cli-app .cli-emp-endereco{margin:0 0 16px;font-size:15.5px;line-height:1.55;overflow-wrap:anywhere;}
+.cli-app .cli-q-pe.cli-emp-pe{justify-content:flex-end;}
+.cli-app .cli-emp-pe a{text-decoration:none;}
+
+.cli-app .cli-emp-socios .cli-q-faixa{flex:none;width:clamp(48px,18%,160px);}
+
+@media (max-width:767px){
+  .cli-app .cli-emp-copiar{width:40px;height:40px;margin:-10px -10px -10px 0;}
+}

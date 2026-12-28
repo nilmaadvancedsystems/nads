@@ -22,25 +22,24 @@ export function useImpostos({ area, hoje }: DaCasca) {
   // o mês em andamento ainda não tem folha: não conta como falta
   const fechados = q.meses.filter(m => m.competencia !== mesDeHoje);
   const comFolha = fechados.filter(m => m.folha != null).length;
+  // a parte do faturado só nos meses com guia e nota (a mesma conta do Início): com a guia de um mês e a nota de onze, sairia baixa demais
+  const comOsDois = q.meses.filter(m => m.total > 0 && m.faturamento), fechaAConta = comOsDois.length === q.meses.filter(m => m.faturamento).length;
+  const parte = comOsDois.length ? porcento(comOsDois.reduce((s, m) => s + m.total, 0) / comOsDois.reduce((s, m) => s + (m.faturamento ?? 0), 0)) ?? '—' : '—';
   return {
+    parteDe: comOsDois.length && !fechaAConta ? comOsDois.length + (comOsDois.length === 1 ? ' mês' : ' meses') : '',
     /** a folha de poucos meses não passa por ano inteiro */
-    folhaDica: comFolha > 0 && comFolha < fechados.length ? 'só ' + comFolha + (comFolha === 1 ? ' mês' : ' meses') + ' com dado' : 'a base do FGTS',
+    folhaDe: comFolha > 0 && comFolha < fechados.length ? comFolha + (comFolha === 1 ? ' mês' : ' meses') : '',
     ano, anos, setAno,
     temDado: q.temDado,
     variasEmpresas: (area.resumo?.empresas.length ?? 0) > 1,
-    numeros: {
-      faturamento: reais(q.totais.faturamento) ?? '—',
-      folha: reais(q.totais.folha) ?? '—',
-      impostos: reais(q.totais.total) ?? '—',
-      porcento: porcento(q.totais.porcento) ?? '—',
-    },
+    numeros: { impostos: q.totais.total, faturamento: q.totais.faturamento, folha: q.totais.folha },
     colunas: q.colunas,
     linhas: q.meses.map(m => ({
       competencia: m.competencia, mes: m.rotulo + '/' + String(ano).slice(2), emAndamento: m.competencia === mesDeHoje,
       faturamento: reais(m.faturamento), folha: reais(m.folha), impostos: m.impostos.map(v => reais(v)), total: reais(m.total),
       porcento: m.total ? porcento(m.porcento) : null,
     })).reverse(),
-    totais: { faturamento: reais(q.totais.faturamento) ?? '—', folha: reais(q.totais.folha) ?? '—', impostos: q.totais.impostos.map(v => reais(v) ?? '—'), total: reais(q.totais.total) ?? '—', porcento: porcento(q.totais.porcento) ?? '—' },
+    totais: { faturamento: reais(q.totais.faturamento) ?? '—', folha: reais(q.totais.folha) ?? '—', impostos: q.totais.impostos.map(v => reais(v) ?? '—'), total: reais(q.totais.total) ?? '—', porcento: parte },
     baixar: () => {
       baixarArquivo('impostos-' + ano + '-' + formatos.slug(nome) + '.xlsx', new Blob([ac.planilhaDosImpostos(nome, q)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       toast('Planilha dos impostos de ' + ano + ' baixada.');

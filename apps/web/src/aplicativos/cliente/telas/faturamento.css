@@ -1,93 +1,166 @@
-/* O Faturamento enxuto (16/11/2026: o dono apresentou a Área do Cliente e ouviu "tinha muita informação"). Dois
-   números no mês (lado a lado também no celular), o dia em foco do gráfico numa linha só no topo do cartão, o Banco com
-   uma linha por conta (o que saiu e o saldo), os Clientes sem as porcentagens e o ano com o gráfico e a tabela no mesmo
-   cartão. Só a tela de Faturamento usa (prefixo cli-fat-). Os seletores pesam mais que as regras do cliente.css que
-   tocam nas mesmas peças, porque a ordem de carga dos CSS não é garantida. */
+/* Faturamento e impostos (prefixo cli-fat-), 28/12/2026: nos quadros do Início (partes/quadro.css), com os números e o gráfico no
+   mesmo quadro. O gráfico de colunas parte das regras .cli-grafico do cliente.css. */
 
-/* ---------- o mês ---------- */
-/* os dois números lado a lado (no celular, antes uma faixa que deslizava e cortava o segundo cartão) */
-.cli-app .cli-numeros.cli-fat-numeros{grid-template-columns:repeat(2,minmax(0,1fr));}
-@media (max-width:767px){
-  .cli-app .cli-numeros.cli-fat-numeros{overflow:visible;}
-  .cli-app .cli-numeros.cli-fat-numeros > .cli-numero{flex:1 1 0;min-width:0;}
-  .cli-app .cli-numeros.cli-fat-numeros .cli-numero-valor{font-size:19px;}
-}
+/* ---------- o alto: o mês e a planilha discretos, na mesma altura ---------- */
+.cli-app .cli-titulo-fat .cli-acoes{gap:8px;}
+.cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){min-width:0;height:36px;min-height:0;padding:0 14px;border:0;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);box-shadow:none;font-size:13.5px;font-weight:500;white-space:nowrap;}
+.cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel):hover:not(:disabled){background:color-mix(in srgb,var(--ink) 14%,transparent);}
+.cli-app .cli-titulo-fat .seletor-mes-atual span{font-weight:500;}
+.cli-app .cli-botao-excel.cli-q-pilula svg{width:16px;height:16px;}
+.cli-app .cli-fat-partes .cli-fat-aba{font-weight:500;}
 
-/* a venda por dia: o dia em foco na linha do título, no lugar do bloco de três linhas e do valor em cima da coluna */
-.cli-app .cli-fat-dias > .card-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;}
-.cli-app .cli-fat-foco{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:13px;color:var(--ink-muted);}
-.cli-app .cli-fat-foco b{font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;}
-.cli-app .cli-fat-dias .cli-coluna-valor{display:none;}
-.cli-app .cli-fat-dias .cli-grafico{padding-top:6px;}
+/* a escolha em pílulas pequenas: só a escolhida tem fundo */
+.cli-app .cli-fat-escolha{display:flex;flex-wrap:wrap;gap:4px;min-width:0;}
+.cli-app .cli-fat-escolha .cli-q-pilula.pequena{background:none;color:var(--ink-muted);}
+.cli-app .cli-fat-escolha .cli-q-pilula.pequena:hover{background:var(--cli-passa);color:var(--ink);}
+.cli-app .cli-fat-escolha .cli-q-pilula.pequena[aria-checked="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);}
+.cli-app .cli-fat-quebra .cli-q-topo{flex-wrap:wrap;gap:6px 12px;}
+.cli-app .cli-fat-quebra .cli-q-acoes{flex-wrap:wrap;min-width:0;}
 
-/* ---------- o banco ---------- */
-/* uma linha por conta: a conta, o que saiu e o saldo */
-.cli-app .cli-fat-contas{margin-top:26px;padding-top:4px;border-top:1px solid var(--cli-fio);}
-.cli-app .cli-fat-conta{display:grid;grid-template-columns:minmax(0,1fr) 170px 170px;align-items:center;gap:16px;padding:11px 2px;border-top:1px solid var(--cli-fio);font-variant-numeric:tabular-nums;}
-.cli-app .cli-fat-conta > :nth-child(n+2){text-align:right;}
-.cli-app .cli-fat-conta-cabeca{padding:8px 2px 4px;border-top:0;font-size:12px;color:var(--ink-muted);}
-.cli-app .cli-fat-rot-cel{display:none;}
-.cli-app .cli-fat-conta .cli-variacao{font-size:inherit;}
-@media (max-width:600px){
-  .cli-app .cli-fat-conta-cabeca{display:none;}
-  .cli-app .cli-fat-conta{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;}
-  .cli-app .cli-fat-conta:nth-child(2){border-top:0;}
-  .cli-app .cli-fat-conta > .cli-mv-conta{grid-row:1 / span 2;}
-  .cli-app .cli-fat-conta > :nth-child(3){grid-column:2;grid-row:1;font-weight:600;}
-  .cli-app .cli-fat-conta > :nth-child(2){grid-column:2;grid-row:2;font-size:12.5px;}
-  .cli-app .cli-fat-rot-cel{display:inline;font-weight:400;color:var(--ink-muted);}
-}
+/* ---------- os números no alto do quadro ---------- */
+.cli-app .cli-fat-numeros{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:20px;}
+.cli-app .cli-fat-variou{display:inline-flex;align-items:center;gap:3px;}
+.cli-app .cli-fat-variou svg{transform:rotate(-45deg);}
+.cli-app .cli-fat-variou.caiu svg{transform:rotate(45deg);}
+.cli-app :is(.cli-fat-variou.subiu,.cli-fat-tom.t-bom){color:var(--success-ink);}
+.cli-app :is(.cli-fat-variou.caiu,.cli-fat-tom.t-ruim){color:var(--danger-ink);}
+.cli-app .cli-fat-tom.t-atencao{color:var(--warn);}
+.cli-app .cli-q-fatos.cli-fat-embaixo{margin:16px 0 20px;}
+.cli-app .cli-fat-foco{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding-top:14px;border-top:1px solid var(--cli-fio);font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-fat-foco span + span{color:var(--ink);font-variant-numeric:tabular-nums;}
+.cli-app .cli-fat-rotulo{display:flex;align-items:center;font-size:12.5px;color:var(--ink-muted);}
+.cli-app .cli-fat-ponto{display:inline-block;flex:none;width:7px;height:7px;margin-right:8px;border-radius:50%;vertical-align:1px;}
+.cli-app .cli-fat-ponto.entrou{background:var(--success);}
+.cli-app .cli-fat-dois{display:flex;flex-wrap:wrap;gap:14px 48px;}
+.cli-app .cli-fat-dois .cli-q-valor{margin-top:4px;}
 
-/* os lançamentos: a data, o histórico, a logo da conta e o valor, nas mesmas colunas no PC e no celular */
-.cli-app .cli-lc-lista.cli-fat-lc .cli-lc-linha{grid-template-columns:52px minmax(0,1fr) auto;}
-.cli-app .cli-lc-lista.cli-fat-lc.com-conta .cli-lc-linha{grid-template-columns:52px minmax(0,1fr) 20px 130px;}
-.cli-app .cli-lc-lista.cli-fat-lc .cli-lc-valor{grid-row:auto;grid-column:auto;min-width:0;font-variant-numeric:tabular-nums;}
-.cli-app .cli-lc-topo + .cli-fat-lc{margin-top:10px;}
-@media (max-width:600px){
-  .cli-app .cli-lc-lista.cli-fat-lc .cli-lc-linha{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;}
-  .cli-app .cli-lc-lista.cli-fat-lc.com-conta .cli-lc-linha{grid-template-columns:40px minmax(0,1fr) 18px auto;gap:8px;}
-  .cli-app .cli-fat-lc .cli-fb-conta-logo{width:18px;height:18px;}
-}
+/* ---------- as colunas: finas, cinza suave, a em foco em carmim ---------- */
+.cli-app .cli-grafico.cli-fat-grafico{grid-template-rows:190px auto;margin-top:auto;padding-top:16px;}
+.cli-app .cli-grafico.cli-fat-grafico.meses{grid-template-columns:40px minmax(0,1fr);grid-template-rows:120px auto;}
+.cli-app .cli-fat-grafico .cli-grade.base{background:var(--cli-fio);}
+.cli-app .cli-fat-grafico .cli-coluna-mes{gap:3px;}
+.cli-app .cli-fat-grafico .cli-col-fat{width:min(18px,56%);border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--ink) 16%,transparent);}
+.cli-app .cli-fat-grafico.dias .cli-col-fat{width:min(10px,64%);border-radius:4px 4px 0 0;}
+.cli-app .cli-fat-grafico .cli-coluna-mes:hover .cli-col-fat{background:color-mix(in srgb,var(--ink) 28%,transparent);}
+.cli-app .cli-fat-grafico .cli-coluna-mes.andamento .cli-col-fat{background:color-mix(in srgb,var(--ink) 9%,transparent);}
+.cli-app .cli-fat-grafico .cli-coluna-mes.escolhida .cli-col-fat{background:var(--accent);}
+.cli-app .cli-fat-grafico .cli-meses > span.escolhida{font-weight:500;}
+/* os pares do banco: o faturado em cinza, o que entrou em verde; o mês aberto ganha o fundo */
+.cli-app .cli-fat-grafico.pares .cli-coluna-mes .cli-col-fat{width:min(14px,34%);background:color-mix(in srgb,var(--ink) 34%,transparent);}
+.cli-app .cli-fat-grafico.pares .cli-coluna-mes.escolhida{background:var(--cli-passa);}
+.cli-app .cli-fat-entrou{display:block;width:min(14px,34%);border-radius:5px 5px 0 0;background:var(--success);}
+.cli-app .cli-fat-entrou.vazio{border:1px dashed var(--cli-linha);border-bottom:0;background:none;}
 
-/* ---------- os clientes ---------- */
-/* como vendeu: a barra fina e os três valores numa faixa só */
-.cli-app .cli-fat-como .cli-partes{height:8px;margin-bottom:14px;}
-.cli-app .cli-fat-como-lista{display:flex;flex-wrap:wrap;gap:8px 36px;margin:0;padding:0;list-style:none;}
-.cli-app .cli-fat-como-lista li{display:inline-flex;align-items:baseline;gap:10px;}
-.cli-app .cli-fat-como-lista li > span{display:inline-flex;align-items:baseline;gap:6px;}
-.cli-app .cli-fat-como-lista b{font-variant-numeric:tabular-nums;white-space:nowrap;}
-@media (max-width:560px){
-  .cli-app .cli-fat-como-lista{flex-direction:column;gap:0;}
-  .cli-app .cli-fat-como-lista li{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--cli-fio);}
-  .cli-app .cli-fat-como-lista li:first-child{border-top:0;padding-top:0;}
-}
-/* os maiores clientes: o valor encostado à direita, sem a coluna da % */
-@container (min-width:640px){
-  .cli-app .cli-ranking.cli-fat-ranking li{grid-template-columns:minmax(0,260px) minmax(0,1fr) 140px;}
-}
+/* ---------- o limite do regime ---------- */
+.cli-app .cli-fat-limite{margin-top:auto;}
+.cli-app .cli-fat-limite [role="progressbar"]{position:relative;}
+.cli-app .cli-fat-marca{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink-muted);}
+.cli-app .cli-fat-sublimite{margin-top:7px;font-size:12px;text-align:right;white-space:nowrap;color:var(--ink-muted);}
+.cli-app .cli-fat-limite .cli-q-sub{margin-top:10px;}
 
-/* ---------- o ano ---------- */
-/* o limite: só a marca do sublimite embaixo da barra (o R$ 0 e o teto repetiam o "de R$ 4.800.000,00") */
-.cli-app .cli-fat-regua{display:block;min-height:16px;margin:6px 0 8px;}
-.cli-app .cli-fat-limite-nota{margin:4px 0 0;font-size:12.5px;}
-/* a tabela dos meses no mesmo cartão do gráfico, logo embaixo dele */
-.cli-app .cli-fat-tabela{width:100%;margin-top:20px;}
-.cli-app .cli-fat-tabela th:first-child,.cli-app .cli-fat-tabela td:first-child{padding-left:2px;}
-/* o total e a variação juntos à direita (antes, o total boiava no meio da linha) */
-.cli-app .cli-fat-tabela th.num{width:170px;}
-@media (max-width:600px){
-  .cli-app .cli-fat-tabela th.num{width:auto;}
-  .cli-app .cli-fat-tabela :is(th,td){padding-left:8px;padding-right:8px;}
-  .cli-app .cli-fat-tabela td.cli-seta{width:20px;padding-right:0;}
-  .cli-app .cli-fat-tabela .cli-badge-andamento{display:none;}
-}
+/* ---------- as listas: as contas, como vendeu e os clientes ---------- */
+.cli-app .cli-fat-logo{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;}
+.cli-app .cli-fat-logo :is(svg,img){display:block;width:100%;height:100%;border-radius:0;object-fit:contain;}
+.cli-app .cli-q-marca:has(.cli-fat-logo){background:none;}
+.cli-app .cli-fat-saldo{display:block;text-align:right;}
+.cli-app .cli-fat-saldo > small:last-child{display:block;font-size:12.5px;color:var(--ink-muted);}
+.cli-app .cli-q-lista.cli-fat-lista{container-type:inline-size;}
+.cli-app .cli-q-faixa + .cli-fat-lista{margin-top:12px;}
+.cli-app .cli-fat-parte{font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
+.cli-app .cli-fat-curta{flex:none;width:72px;}
+@container (max-width:380px){.cli-app .cli-fat-curta{display:none;}}
+
+/* ---------- as tabelas leves: os lançamentos, os impostos e as notas do dia ---------- */
+.cli-app .cli-fat-tabela{width:100%;font-size:14px;}
+.cli-app .cli-fat-tabela thead th{position:static;padding:6px 10px;border:0;border-bottom:1px solid var(--cli-fio);background:none;color:var(--ink-muted);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;white-space:nowrap;}
+.cli-app .cli-fat-tabela :is(tbody,tfoot) td{padding:10px;border:0;border-top:1px solid var(--cli-fio);background:none;font-size:14px;font-weight:400;}
+.cli-app .cli-fat-tabela tbody tr:first-child td{border-top:0;}
+.cli-app .cli-fat-tabela tbody tr:hover{background:var(--cli-passa);}
+.cli-app .cli-fat-tabela small{margin-left:8px;font-size:12.5px;color:var(--ink-muted);}
+
+.cli-app .cli-fat-lanc{width:calc(100% + 20px);margin:0 -10px;table-layout:fixed;}
+.cli-app .cli-fat-lanc td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-fat-lanc th.data{width:70px;}
+.cli-app .cli-fat-lanc td.data{color:var(--ink-muted);}
+.cli-app .cli-fat-lanc th.conta{width:190px;}
+.cli-app .cli-fat-lanc th.num{width:140px;}
+.cli-app .cli-fat-lanc td.entra{color:var(--success-ink);}
+.cli-app .cli-fat-marca-da-conta{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;vertical-align:-5px;color:var(--ink-muted);}
+.cli-app .cli-q-pilula.cli-fat-mais{align-self:flex-start;margin-top:12px;}
+
+.cli-app .cli-fat-larga{margin:0 -10px;overflow-x:auto;}
+.cli-app .cli-fat-larga:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px;}
+.cli-app .cli-fat-impostos td{white-space:nowrap;}
+.cli-app .cli-fat-impostos .parte{color:var(--ink-muted);}
+.cli-app .cli-fat-impostos :is(.total,tfoot td){font-weight:500;}
+.cli-app .cli-fat-impostos tfoot td{border-top-color:var(--cli-linha);font-variant-numeric:tabular-nums;}
+.cli-app .cli-fat-vazia{color:var(--ink-muted);opacity:.5;}
+.cli-app .cli-q-sub.cli-fat-nota{margin-top:14px;font-size:12.5px;}
+
+/* os impostos no celular: um mês por linha, o detalhe abre embaixo */
+.cli-app .cli-fat-meses{display:none;font-size:14px;}
+.cli-app .cli-fat-meses > li{border-top:1px solid var(--cli-fio);}
+.cli-app .cli-fat-meses :is(summary,.soma){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;}
+.cli-app .cli-fat-meses summary{list-style:none;cursor:pointer;}
+.cli-app .cli-fat-meses summary::-webkit-details-marker{display:none;}
+.cli-app .cli-fat-meses summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px;}
+.cli-app .cli-fat-meses summary > span:first-child{flex:1;}
+.cli-app .cli-fat-meses summary::after{content:'';flex:none;width:6px;height:6px;margin-right:2px;border-right:1.5px solid var(--ink-muted);border-bottom:1.5px solid var(--ink-muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s;}
+.cli-app .cli-fat-meses details[open] summary::after{transform:rotate(225deg) translateY(-2px);}
+.cli-app .cli-fat-meses small{margin:0 8px;font-size:12.5px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-fat-meses .num{white-space:nowrap;}
+.cli-app .cli-fat-meses .soma{border-top-color:var(--cli-linha);font-weight:500;}
+.cli-app .cli-fat-meses dl{display:grid;gap:6px;padding:2px 0 12px;font-size:13px;}
+.cli-app .cli-fat-meses dl > div{display:flex;justify-content:space-between;gap:12px;}
+.cli-app .cli-fat-meses dt{color:var(--ink-muted);}
+.cli-app .cli-fat-meses dd{font-variant-numeric:tabular-nums;}
 
 /* ---------- o relatório do dia (a janela das notas) ---------- */
-.cli-app .cli-fat-notas .cli-fat-nota-num{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
-.cli-app .cli-fat-notas .cli-fat-cancelada{margin-left:8px;}
-.cli-app .cli-fat-acoes{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;}
-.cli-app .cli-fat-acoes > .popover-wrap{display:flex;}
-.cli-app .cli-fat-acoes .icon-btn{color:var(--ink-muted);}
-.cli-app .cli-fat-acoes .icon-btn[aria-expanded="true"]{color:var(--ink);background:var(--cli-passa);}
-.cli-app .cli-fat-vaga{display:inline-block;width:78px;}
-.cli-app .cli-fat-vaga-menu{display:inline-block;width:32px;}
+.cli-app .cli-fat-rolo{max-height:min(56vh,560px);margin:16px -10px 0;overflow:auto;}
+.cli-app .cli-fat-notas thead th{position:sticky;top:0;z-index:1;background:var(--surface);}
+.cli-app .cli-fat-notas td{white-space:nowrap;}
+.cli-app .cli-fat-notas .cliente{max-width:300px;overflow:hidden;text-overflow:ellipsis;}
+.cli-app .cli-fat-notas .acoes{width:1%;}
+.cli-app .cli-fat-notas .acoes > span{display:flex;align-items:center;justify-content:flex-end;gap:4px;}
+.cli-app .cli-fat-notas tr.clica{cursor:pointer;}
+.cli-app .cli-fat-notas tr.cancelada td{color:var(--ink-muted);}
+.cli-app .cli-fat-notas tr.cancelada .num{text-decoration:line-through;}
+.cli-app .cli-fat-notas .cliente small{color:var(--danger-ink);}
+.cli-app .cli-fat-notas .icon-btn{border-color:transparent;background:none;color:var(--ink-muted);}
+.cli-app .cli-fat-notas .cli-q-pilula:disabled{opacity:.5;cursor:default;}
+.cli-app .cli-fat-vaga{width:36px;}
+.cli-app .cli-q-sub.cli-fat-sem-nota{margin-top:16px;}
+
+@media (max-width:767px){
+  /* os dois dividem a linha; a empresa, quando há mais de uma, fica em cima */
+  .cli-app .cli-titulo.cli-titulo-fat .cli-acoes > *{flex:1 1 auto;}
+  .cli-app .cli-titulo.cli-titulo-fat .cli-acoes > .cli-fat-escolha{flex-basis:100%;}
+  .cli-app .cli-titulo-fat .cli-acoes .btn:is(.seletor-mes-atual,.cli-botao-excel){height:40px;padding:0 12px;}
+  .cli-app .cli-titulo-fat .seletor-mes-atual{width:100%;}
+  .cli-app .cli-titulo-fat .seletor-mes-atual > svg:first-child{display:none;}
+  .cli-app .cli-fat-partes .cli-fat-aba{height:40px;}
+  .cli-app :is(.cli-fat-escolha,.cli-fat-quebra .cli-q-topo,.cli-fat-notas) .cli-q-pilula.pequena,.cli-app .cli-q-pilula.pequena.cli-fat-mais{height:40px;}
+  .cli-app .cli-grafico.cli-fat-grafico{grid-template-rows:160px auto;}
+  .cli-app .cli-fat-meses{display:block;}
+  .cli-app .cli-fat-larga{display:none;}
+  .cli-app .cli-fat-numeros .cli-q-valor.grande{font-size:30px;}
+
+  /* a conta só pela logo (o nome fica para o leitor de tela) */
+  .cli-app .cli-fat-lanc :is(th,td){padding-inline:6px;}
+  .cli-app .cli-fat-lanc th.data{width:54px;}
+  .cli-app .cli-fat-lanc th.conta{width:32px;}
+  .cli-app .cli-fat-lanc th.num{width:118px;}
+  .cli-app .cli-fat-lanc .conta > span:not(.cli-fat-marca-da-conta){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .cli-app .cli-fat-lanc .cli-fat-marca-da-conta{margin:0;}
+
+  /* cada nota em duas linhas: o cliente e o valor; o número e as ações */
+  .cli-app .cli-fat-notas thead{display:none;}
+  .cli-app .cli-fat-notas tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 10px;border-top:1px solid var(--cli-fio);}
+  .cli-app .cli-fat-notas tbody tr:first-child{border-top:0;}
+  .cli-app .cli-fat-notas tbody td{padding:0;border:0;}
+  .cli-app .cli-fat-notas .cliente{max-width:none;grid-area:1 / 1;}
+  .cli-app .cli-fat-notas .num{grid-area:1 / 2;}
+  .cli-app .cli-fat-notas .numero{grid-area:2 / 1;align-self:center;color:var(--ink-muted);}
+  .cli-app .cli-fat-notas .acoes{grid-area:2 / 2;width:auto;}
+}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-fat-meses summary::after{transition:none;}}
