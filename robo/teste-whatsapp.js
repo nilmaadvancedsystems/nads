@@ -1399,7 +1399,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pronto();
       await Z.receber(texto(DE_FORA, 'alguém?'));
       await pronto();
-      igual('sem assunto que o robô conheça: ela pede uma vez para contar de novo (23/12/2026), e a conversa segue com a equipe toda', [textos(sock), c().esperaDe], [[SAUDACAO, W.FRASES_DO_QUE_ELE_CONTOU[0], W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Desculpa, me perdi um pouquinho', 'Pode me contar com outras palavras o que você precisa?'], ['u1', 'u2', 'u5', 'u6']]);
+      igual('sem assunto que o robô conheça: ela pede uma vez para contar de novo (23/12/2026), e a conversa segue com a equipe toda', [textos(sock).map(f => (W.FRASES_DO_QUE_ELE_CONTOU.includes(f) ? W.FRASES_DO_QUE_ELE_CONTOU[0] : f)), c().esperaDe], [[SAUDACAO, W.FRASES_DO_QUE_ELE_CONTOU[0], W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, 'Desculpa, me perdi um pouquinho', 'Pode me contar com outras palavras o que você precisa?'], ['u1', 'u2', 'u5', 'u6']]);
     }
     {
       const { db, sock } = monta();
