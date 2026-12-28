@@ -91,25 +91,32 @@ const conhecidos = (t: string): string[] => CONHECIDOS.filter(([r]) => r.test(t)
 // "quero abrir um MEI", "fechar a empresa do simples": o assunto é a empresa, e não a guia
 const DA_EMPRESA = /\b(abrir|abertura|constituir|fechar|encerrar|baixar|dar baixa|virar|me tornar|ser)\b/;
 const DE_PAGAR = /\b(guias?|das|boletos?|pag\w+|i[mn]postos?|venc\w+|atras\w+|esquec\w+|parcel\w+)\b/;
-/** o imposto de que o texto fala ('' = nenhum, ou mais de um) */
+const E = ' e ';
+/** o imposto de que o texto fala, ou os impostos ("DAS e ICMS"); '' = nenhum, ou um que não está na lista junto com outro */
 export function impostoDito(texto: string): string {
   const t = limpo(texto), daEmpresa = DA_EMPRESA.test(t) && !DE_PAGAR.test(t);
   if (DITO_TODAS.test(t)) return TODAS;
-  const achou = IMPOSTOS.filter(i => i.dito.test(t) || (i.rotulo === 'DAS' && /\bDAS\b/.test(texto)) || (i.rotulo === OUTROS && conhecidos(t).length > 0)).map(i => i.rotulo)
+  const achou = IMPOSTOS.filter(i => i.dito.test(t) || (i.rotulo === 'DAS' && (/\bDAS\b/.test(texto) || /\be das$|^das e\b/.test(t))) || (i.rotulo === OUTROS && conhecidos(t).length > 0)).map(i => i.rotulo)
     .filter(x => !daEmpresa || (x !== 'Guias do MEI' && (x !== 'DAS' || /\bDAS\b/.test(texto))));
   // "o DAS do MEI" é a guia do MEI
   const certos = achou.includes('Guias do MEI') ? achou.filter(x => x !== 'DAS') : achou;
-  return certos.length === 1 ? certos[0]! : '';
+  // "a guia do icms e do das" (28/12/2026): os dois ficam no pedido (antes a pergunta voltava, e um se perdia)
+  return certos.length === 1 || (certos.length > 1 && !certos.includes(OUTROS)) ? certos.join(E) : '';
 }
 /** "todas as guias", "todos os meus impostos" (28/12/2026): o pedido é de todas, e não de um imposto da lista */
 const TODAS = 'Todas as guias';
+/** só "todas", "todas elas", respondendo a "qual dos impostos" */
+const SO_TODAS = /^(quero |preciso de |de )?(tod[ao]s?|tudo)( el[ae]s| mesmo| as guias)?$/;
+/** pagou o que não devia: não é a guia que veio errada */
+const PAGOU_ERRADO = /\bpag(uei|amos|ou)\b.*\b(errad[oa]|em dobro|duas vezes|duplicad[oa]|a mais)\b/;
 const DITO_TODAS = /\btod[ao]s?( as| os| minhas| meus)* (guias?|i[mn]postos?|boletos?)\b/;
-const ESQUECEU = /\b(esquec\w*|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
+// "esquece, já achei" é desistir, e não esquecer
+const ESQUECEU = /\b(esquec(i|eu|emos|eram|ido|o)|atras(ei|ad[oa]s?)|venceu|vencid[oa]s?|nao paguei|deixei de pagar)\b/;
 // "a guia não veio" é pedir a guia; "veio errado" é dúvida
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
 const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
-const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
+const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : PAGOU_ERRADO.test(t) ? 'duvida' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
 /** "esqueci de pagar o DAS", sem ter tocado em nada: já entra no fluxo */
 export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;
@@ -184,9 +191,15 @@ const E_CONVERSA = /\b(quero|queria|preciso|nao|sei|como|qual|quando|quanto|pode
 
 // ---------- a conversa ----------
 const enquete = (tipo: TipoDaEnquete, pergunta: string, opcoes: readonly string[]): EnqueteDoRobo => ({ tipo, pergunta, opcoes: opcoes.map(rotulo => ({ rotulo, digita: rotulo })) });
-const doImposto = (i: Pick<Imposto, 'qual'>) => (i.qual === TODAS ? { rotulo: TODAS, o: 'todas as guias', destino: 'fiscal' as const } : IMPOSTOS.find(x => x.rotulo === i.qual));
+const doImposto = (i: Pick<Imposto, 'qual'>): { rotulo: string; o: string; destino: Destino } | undefined => {
+  if (i.qual === TODAS) return { rotulo: TODAS, o: 'todas as guias', destino: 'fiscal' };
+  // mais de um: para quem cuida de todos eles; de setores diferentes ("o das e o inss"), o Fiscal
+  const cada = (i.qual || '').split(E).map(r => IMPOSTOS.find(x => x.rotulo === r)).filter(x => !!x);
+  if (cada.length < 2) return cada[0];
+  return { rotulo: i.qual!, o: cada.map(x => x.o).join(E), destino: cada.every(x => x.destino === cada[0]!.destino) ? cada[0]!.destino : 'fiscal' };
+};
 /** a opção da dúvida que o texto já diz ("veio errado" = o valor incorreto); a "Outra dúvida" só pelo toque */
-const duvidaDita = (qual: string | undefined, t: string): string | undefined => (qual ? DUVIDAS[qual]?.find(x => x.rotulo !== OUTRA_DUVIDA && x.dita.test(t))?.rotulo : undefined);
+const duvidaDita = (qual: string | undefined, t: string): string | undefined => (qual && !PAGOU_ERRADO.test(t) ? DUVIDAS[qual]?.find(x => x.rotulo !== OUTRA_DUVIDA && x.dita.test(t))?.rotulo : undefined);
 
 /** A próxima pergunta que falta, com `responder` antes; sem nenhuma, para quem encaminhar. */
 function seguinte(d: Detalhe, i: Imposto, responder: string, voz: Voz, pergunta: 'ajuda' | 'ajudaDeNovo' = 'ajuda', deNovo = false): PassoDoDetalhe {
@@ -217,7 +230,7 @@ function ditoNoTexto(texto: string, motivo: Imposto['motivo'], qual: string | un
   const t = limpo(texto), nomes = qual === OUTROS ? conhecidos(t) : [], duvida = motivo === 'duvida' ? duvidaDita(qual, t) : undefined;
   // a pergunta inteira, ou o que já aponta uma das opções ("quero simular meu imposto", antes de dizer qual)
   const aponta = !qual && Object.values(DUVIDAS).flat().some(x => x.rotulo !== OUTRA_DUVIDA && x.dita.test(t));
-  const dito = motivo === 'duvida' && !duvida && (aponta || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras(t) >= 6) ? organizarOPedido(texto) : '';
+  const dito = motivo === 'duvida' && !duvida && (aponta || PAGOU_ERRADO.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras(t) >= 6) ? organizarOPedido(texto) : '';
   return { ...(motivo ? { motivo } : {}), ...(qual ? { qual } : {}), ...(nomes.length ? { outro: nomes.join(' e ') } : {}), ...(duvida ? { duvida } : {}), ...(dito ? { dito } : {}) };
 }
 
@@ -281,10 +294,14 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
   if (k !== null && ehDaqui(d.etapa)) return passoDoImposto(d, opcoes[k]!, voz, d.etapa);
   // "todas as guias" diz quais, e não troca o motivo que ele já deu ("esqueci de pagar")
   const novoMotivo = i.motivo && DITO_TODAS.test(t) && !GUIA.test(t) && motivoDito(t) === 'guia' ? undefined : motivoDito(t), dito = impostoDito(texto), corrige = CORRIGE.test(t);
+  // "todas": respondeu a "qual dos impostos" (ou a "como podemos ajudar", falando de guia)
+  if (!dito && SO_TODAS.test(t) && (d.etapa === 'imposto' || (d.etapa === 'ajuda' && t !== 'tudo'))) return seguinte(d, { ...i, motivo: i.motivo || 'guia', qual: TODAS, tentou: undefined }, '', voz);
   if (!dito && !novoMotivo && NAO_ESCOLHEU.test(t)) return null;
   // "errei, queria a guia": o motivo muda na enquete dos impostos, ou quando ele diz que errou
   const trocou = !!i.motivo && !!novoMotivo && novoMotivo !== i.motivo && (d.etapa === 'imposto' || corrige);
-  const motivo = trocou ? novoMotivo : i.motivo || novoMotivo, qual = dito || i.qual;
+  const motivo = trocou ? novoMotivo : i.motivo || novoMotivo, soma = !!dito && !!i.qual && /\btambem\b/.test(t) && [dito, i.qual].every(x => x !== TODAS && x !== OUTROS) && !i.qual.split(E).includes(dito);
+  // "e também o fgts": soma ao que ele já disse, em vez de trocar
+  const qual = soma ? i.qual + E + dito : dito || i.qual;
   if (d.etapa === 'imposto' && !dito) {
     // o motivo certo, e a pergunta do imposto outra vez, com outras palavras (antes abria o atendimento com "outro imposto, errei...")
     if (trocou) return seguinte(d, ditoNoTexto(texto, motivo, undefined), frase(motivo!, voz), voz, 'ajuda', true);
@@ -307,17 +324,22 @@ export function passoDoImposto(d: Detalhe, texto: string, voz: Voz, voto?: TipoD
     return encaminha(d, { ...i, duvida: '', ...(escrito ? { dito: escrito } : {}) });
   }
   // não é nenhuma das opções: segue para quem atende com o que já se sabe
-  if (motivo === i.motivo && qual === i.qual && !duvida) return encaminha(d, i);
+  if (motivo === i.motivo && qual === i.qual && !duvida) {
+    // sem o motivo, o que ele escreveu é o pedido ("quero parcelar em 10 vezes")
+    const escrito = motivo || NAO_QUIS_DIZER.test(t) || NENHUM_DESSES.test(t) ? '' : organizarOPedido(texto);
+    return encaminha(d, escrito ? { ...i, dito: escrito } : i);
+  }
   const novo: Imposto = { ...ditoNoTexto(texto, motivo, qual), ...(qual === OUTROS && i.outro && qual === i.qual ? { outro: i.outro } : {}), ...(duvida ? { duvida } : {}) };
   return seguinte(d, novo, fala(novo, qual && qual !== i.qual ? 'qual' : 'motivo'), voz);
 }
 
 /** O pedido numa frase, para quem atende: "Esqueceu de pagar o DAS". '' = ele não chegou a dizer. */
 export function resumoDoImposto(i: Imposto): string {
-  if (!i.motivo) return '';
+  if (!i.motivo) return i.qual || i.dito ? 'Quer falar sobre ' + (i.outro || doImposto(i)?.o || 'guias e impostos') + (i.dito ? ', ' + i.dito : '') : '';
   if (i.qual === TODAS) return (i.motivo === 'esqueceu' ? 'Esqueceu de pagar todas as guias' : i.motivo === 'guia' ? 'Quer todas as guias do mês' : 'Tem uma dúvida sobre todas as guias') + (i.dito ? ', ' + i.dito : '');
   const o = i.outro ? 'outro imposto, ' + i.outro : doImposto(i)?.o || 'um imposto', mais = i.dito ? ', ' + i.dito : '';
   if (i.motivo === 'esqueceu') return 'Esqueceu de pagar ' + o + mais;
+  if (i.motivo === 'guia' && i.qual?.includes(E)) return 'Quer as guias do mês de ' + i.qual + mais;
   if (i.motivo === 'guia') return 'Quer a guia do mês' + (i.outro ? ' de outro imposto, ' + i.outro : i.qual === 'Guias do MEI' ? ' do MEI' : i.qual === OUTROS ? ' de outro imposto' : i.qual ? ' do ' + i.qual : '') + mais;
   // a opção tocada já é o pedido; a "Outra dúvida" e a dúvida sem opção levam o que ele escreveu
   const pedido = i.qual ? DUVIDAS[i.qual]?.find(x => x.rotulo === i.duvida)?.pedido : undefined;

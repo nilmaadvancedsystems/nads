@@ -173,8 +173,8 @@ const CONTE_O_ASSUNTO = 'Me conta em poucas palavras o que você precisa?';
 // IA. A divisão é a da base de conhecimento do escritório (config/whatsappSaber). Sem acento, como o texto abaixo
 const DO_DIA_A_DIA: readonly [SetorQueResponde, RegExp][] = [
   ['dp', /\b(contratar|carteira assinada|registrar (um |uma )?(pessoa|menin[oa]|moc[oa])|horas? extras?)\b/],
-  ['fiscal', /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar)\b/],
-  ['contabil', /\b((abrir|abertura|fechar|baixar|baixa|encerrar|encerramento)( de| da| do| a| o| uma| um| minha| meu| na| no)* (empresas?|cnpjs?|firmas?)|socios?|alvaras?|licitac(ao|oes)|(declaracao|relacao) de faturamento|informe de rendimentos|contabilidade)\b/],
+  ['fiscal', /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar|malha fina|divida ativa|notificac(ao|oes) d[ao] (receita|sefaz|fisco)|receita federal)\b/],
+  ['contabil', /\b((abrir|abertura|fechar|baixar|baixa|encerrar|encerramento)( de| da| do| a| o| uma| um| minha| meu| na| no)* (empresas?|cnpjs?|firmas?)|socios?|alvaras?|licitac(ao|oes)|(declaracao|relacao) de faturamento|faturamento d[oe]s? ([a-z0-9]+ )*(mes|meses|ano|anos)|informe de rendimentos|contabilidade)\b/],
 ];
 /** O setor de quem não tem cadastro, pelo assunto (null = não dá para saber, ou fala de mais de um: fica com a equipe). */
 export function setorDeQuemNaoTemCadastro(texto: string): SetorQueResponde | null {
@@ -339,6 +339,9 @@ const cobraResposta = (texto: string): boolean => {
 };
 const ESTOU_AQUI = ['Estou por aqui, o seu pedido já está com {nome}', 'Oi, estou aqui com você, {nome} já recebeu o seu pedido', 'Estou acompanhando por aqui, o seu pedido já chegou para {nome}'];
 const ESTOU_AQUI_FECHADO = ['O escritório está fechado agora, o seu pedido já está guardado para {nome}', 'Agora o escritório está fechado, mas o seu pedido já ficou com {nome} para quando abrir'];
+/** desistiu, resolveu sozinho ou errou o número: a mensagem inteira diz isso, sem outro pedido junto */
+const DESISTIU = /^((oi|opa|ah|desculp[ae]|nao|pode|ok|entao) )*(deixa( (pra|para) la| quieto)?|esquec[ea]( isso)?|(foi|era) (so |sem )?(engano|querer)|(mandei |numero )?errad[oa] (o )?numero|numero errado|ja (achei|resolvi|consegui|encontrei|deu certo)|nao precis[ao] mais|nao quero (mais )?nada)( (ja (achei|resolvi|consegui|encontrei|deu certo)|obrigad[oa]|obg|valeu|desculp[ae]|nao precis[ao] mais|a guia|aqui))*$/;
+export const FRASES_DE_QUEM_DESISTIU = ['Tudo bem, quando precisar é só me chamar 😊', 'Sem problema, estou por aqui se precisar', 'Combinado, qualquer coisa é só me escrever 😊'];
 const AQUI_NO_MENU = ['Estou por aqui 😊', 'Oi, estou aqui 😊', 'Estou aqui com você 😊'];
 const ORDINAIS = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav', 'non'];
 /** "1", "opção 2", "numero 3", "a segunda": o número da opção (0 = não é isso) */
@@ -464,7 +467,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // conversa nova: o "tudo bem?" vem sempre na frente, também quando ela já resolve o assunto na primeira mensagem (23/12/2026, o
   // Vitor: a saudação sumia na guia e na consultoria). Menos para quem chega bravo ou abalado, que ela já acolhe
   const comAEquipeAgora = !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS;
-  if (p && !vale && !comAEquipeAgora && !p.urgente && !p.acolhimento && !p.bloqueou && p.responder && p.responder !== ola(agora)) {
+  if (p && !vale && !comAEquipeAgora && !p.urgente && !p.acolhimento && !p.bloqueou && !p.encerrou && p.responder && p.responder !== ola(agora)) {
     const resto = [p.responder, ...(p.mais || [])];
     const depois = p.depois || resto.pop();
     p = { ...p, responder: ola(agora), ...(resto.length ? { mais: resto } : { mais: undefined }), depois };
@@ -586,7 +589,9 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     return p && p !== 'outro' ? detalhou(p, { assunto: g.assunto || '', setor: g.setor, disse: g.disse }) : null;
   }
   // o "tudo bem?" saiu junto com outra pergunta: ela responde a ele e a pergunta continua valendo
-  if (vale && g.saudou && !voto && respondeAoTudoBem(texto) && (g.semCadastro === 'detalhando' || g.semCadastro === 'escolhendo') && g.setor) {
+  // "não" a "você já é cliente?" responde a ela, e não ao "tudo bem?" (28/12/2026)
+  const naoDaPergunta = g.detalhe?.etapa === 'cliente' && /^(ainda )?(nao|n)$/.test(simples(texto));
+  if (vale && g.saudou && !naoDaPergunta && !voto && respondeAoTudoBem(texto) && (g.semCadastro === 'detalhando' || g.semCadastro === 'escolhendo') && g.setor) {
     const dito = simples(texto);
     const responder = NAO_VAI_BEM.test(dito) ? POXA : dizer(voz, E_VOCE.test(dito) ? FRASES_DO_BEM_E_EU : FRASES_DO_BEM);
     const de = g.semCadastro === 'detalhando' && g.detalhe ? repetirAPergunta(g.detalhe, responder, agora, voz, k) : null;
@@ -602,8 +607,13 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (vale && g.semCadastro === 'encerrou' && !voto) {
     if (g.detalhe?.consultoria && mudouDeIdeia(texto)) return detalhou(comecarAConsultoria('', g.detalhe.consultoria.tema || '', voz, k, false, g.detalhe.consultoria.de), { assunto: g.assunto || '', setor: g.setor || 'fiscal', disse: g.disse });
     if (g.detalhe?.empresa && mudouDeIdeia(texto)) return encaminhou({ responder: '', detalhe: { ...g.detalhe, empresa: { ...g.detalhe.empresa, quer: true } } }, 'dona', { assunto: g.assunto || '', disse: g.disse });
-    if (ehOkOuObrigado(texto) || soSeDespediu(texto) || !/[\p{L}\p{N}]/u.test(texto) || (ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS)) return null;
+    if (ehOkOuObrigado(texto) || soSeDespediu(texto) || /^desculp[ae]\b/.test(simples(texto)) && simples(texto).split(' ').length < 4 || !/[\p{L}\p{N}]/u.test(texto) || (ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS)) return null;
   }
+  // "esquece, já achei", "foi engano" (28/12/2026): ela se despede, e ninguém é chamado à toa
+  // (a empresa, a consultoria e a dúvida têm a despedida delas)
+  const comDespedida = vale && !!(g.detalhe?.empresa || g.detalhe?.consultoria || g.detalhe?.duvida);
+  if (!voto && !comDespedida && !(vale && g.semCadastro === 'passou') && DESISTIU.test(simples(texto)) && !(!vale && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS))
+    return vale && g.semCadastro === 'encerrou' ? null : { responder: dizer(voz, FRASES_DE_QUEM_DESISTIU), alvo: null, encerrou: true, guardar: guardar('encerrou', { assunto: g.assunto || '' }) };
   const trocou = trocouOAssunto(g, voto);
   if (vale && g.semCadastro === 'passou' && !trocou) {
     return null;
@@ -667,7 +677,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // assunto, a pessoa ou reclama segue adiante, sem ela
   if (cumprimentou && !pedido && (soPapo(texto) || (!(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length))) {
     const dito = simples(texto), perguntaram = E_VOCE.test(dito), pede = PEDE_ALGO.test(dito), papo = pede ? null : papoDoCliente(texto, true);
-    const responder = NAO_VAI_BEM.test(dito) ? POXA
+    // só "?": ele está chamando, e não dizendo que vai bem
+    const responder = !dito && /\?/.test(texto) ? dizer(voz, AQUI_NO_MENU) : NAO_VAI_BEM.test(dito) ? POXA
       : papo && soPapo(texto) ? responderAoPapo(papo, voz) : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
         : ehSoCumprimento(texto) ? dizer(voz, PRAZER)
           : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? (papo && papo !== 'pergunta' ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_BEM))
