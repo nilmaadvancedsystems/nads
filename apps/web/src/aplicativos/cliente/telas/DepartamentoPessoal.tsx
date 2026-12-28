@@ -687,7 +687,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                 </li>
               ))}
             </ul>
-          ) : <Vazio icone="calendar" titulo="Nenhum funcionário ativo" texto="As férias aparecem aqui pelo tempo de cada um no registro." />}
+          ) : <Vazio icone="calendar" titulo={vm.ativosN ? 'As férias ainda não estão aqui' : 'Nenhum funcionário ativo'} texto={vm.ativosN ? 'Os períodos aparecem quando o escritório salva a previsão de férias.' : 'As férias aparecem aqui pelo tempo de cada um no registro.'} />}
           {/* a nota numa frase (16/11/2026: "muita informação") */}
           <p className="hint cli-fe-nota">{vm.notaDasFerias}</p>
         </section>
