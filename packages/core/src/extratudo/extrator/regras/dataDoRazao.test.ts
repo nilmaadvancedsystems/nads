@@ -48,6 +48,24 @@ describe('BB "Consultas": a linha de balancete 31/07 e movimento 03/08 segue a d
     });
   }
 
+  // a linha do print do dono (28/12/2026), com o complemento da de cima e o dela embaixo
+  for (const dia of ['2026-05-04', '2026-04-30']) {
+    it('a de 30/04 com movimento 04/05, 13,21, lida do PDF e com o razão em ' + dia + ': nenhuma pendência', () => {
+      const linhas: [string, number][][] = [
+        [['Consultas - Extrato de conta corrente', 120]], [['Período do', 40], ['04 / 2026', 160]],
+        [['Dt.', 7], ['Dt.', 55], ['Ag. origem', 105], ['Lote', 157], ['Histórico', 190], ['Documento', 400], ['Valor R$', 480], ['Saldo', 540]], [['balancete', 7], ['movimento', 55]],
+        [['30/04/2026', 7], ['0000', 115], ['00000', 157], ['345 BB RF CP Automático', 190], ['351', 420], ['500,00 D', 480]], [['Rende Facil', 190]],
+        [['30/04/2026', 7], ['04/05/2026', 55], ['0000', 115], ['12378', 157], ['619 Devolução Juros-Lim Esp', 190], ['511.057.727', 400], ['13,21 C', 480]], [['dias sem juros', 190]],
+      ];
+      const pagina: ItemDeTexto[] = linhas.flatMap((x, i) => x.map(([texto, px]) => ({ texto, x: px, y: 800 - i * 14, largura: texto.length * 5 })));
+      const lidos = lancamentosDoPdf([pagina], 'banco', 2026);
+      expect(lidos.map(x => [x.data, x.valor, x.movimento])).toEqual([['2026-04-30', -50000, undefined], ['2026-04-30', 1321, '2026-05-04']]);
+      const e = empresa(arq('abr', 'banco', lidos), arq('mai', 'banco', [l('2026-05-10', 7000, 'Pix recebido')]),
+        arq('raz', 'sistema', [l('2026-04-30', -50000, 'Aplicação'), l(dia, 1321, 'Juros'), l('2026-05-10', 7000, 'Caixa')]));
+      for (const meses of [['2026-04', '2026-05'], ['2026-04'], ['2026-05']]) expect(conferenciaDoBanco(e, 'bb', 'bb', meses).pendencias).toEqual([]);
+    });
+  }
+
   it('um mês de cada vez também não acusa', () => {
     const e = empresa(julho, agosto, razao('2026-08-03'));
     for (const m of MESES) expect(conferenciaDoBanco(e, 'bb', 'bb', [m]).pendencias).toEqual([]);
