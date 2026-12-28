@@ -7,7 +7,8 @@
 //   1. SÓ REINICIA SE MUDOU ALGO QUE ESTE ROBÔ USA: cada processo do robô grava robo/robo-vivo-<nome>.json (ocupado.js)
 //      com os arquivos do robô que carregou. Mudou só o app, um teste, um .md, o código da outra máquina: o código novo
 //      entra sem reiniciar. Sem a lista (robô antigo), tudo o que é do robô conta.
-//   2. NO MÁXIMO UM REINÍCIO A CADA 30 MIN: o que chegar nesse meio-tempo vai junto no próximo. Commit com [urgente] na
+//   2. NO MÁXIMO UM REINÍCIO A CADA 2 HORAS (30 min até 28/12/2026: num dia de 30 publicações eram 12 reinícios, e cada um
+//      relê milhares de documentos do banco): o que chegar nesse meio-tempo vai junto no próximo. Commit com [urgente] na
 //      mensagem (ou, no servidor, o arquivo D:\nads-dados\atualizar-urgente; na nuvem, "urgente" no robo-versao) passa
 //      na frente. Também espera as janelas da madrugada (a releitura do Drive da nuvem, 03:00) e, por até 30 min, o robô
 //      ocupado com algo longo (o backup, um lote, a contagem da madrugada do SIEG).
@@ -30,7 +31,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const RAMO = 'desenvolvimento';
-const INTERVALO_MS = 30 * 60 * 1000;          // no máximo um reinício a cada 30 min
+const INTERVALO_MS = 2 * 36e5;                 // no máximo um reinício a cada 2 h
 const ESPERA_OCUPADO_MAX_MS = 30 * 60 * 1000;  // robô ocupado: espera até 30 min antes de pedir para sair
 const SAIDA_LIMITE_MS = 12 * 60 * 1000;        // o robô sai sozinho em até 10 min; 12 e o atualizador força
 const DURACAO_MAX_MS = 4 * 36e5;               // um atualizador esperando não fica para sempre
@@ -57,7 +58,7 @@ function importa(arquivo, carregados) {
 }
 const arquivosQueImportam = (arquivos, carregados) => (arquivos || []).filter(f => importa(f, carregados));
 
-/** Pedido urgente na mensagem de algum commit. */
+/** Pedido urgente no TÍTULO de algum commit (%s): em 28/12/2026 um texto que só explicava a marca, no corpo, reiniciou o robô. */
 const temUrgente = mensagens => /\[urgente\]/i.test(String(mensagens || ''));
 
 /** Está numa das janelas ('03:00-03:15', pode virar a meia-noite)? Devolve { texto, ateMs } ou null. */
@@ -144,6 +145,7 @@ async function servidor(o, dep) {
     let motivoAnterior = '';
     for (;;) {
       if (dep.agora() - inicio > DURACAO_MAX_MS) { log('esperando há 4 h: paro aqui; a próxima publicação chama de novo'); return 0; }
+      const urgente = dep.existe(arqUrgente);   // antes de buscar: o pedido que chegar depois da busca fica para a próxima volta
       if (!dep.git(['fetch', '-q', 'origin', RAMO]).ok) {
         if (++falhasDoFetch >= 3) { log('FALHOU: não busquei o ' + RAMO + ' (sem rede?)'); return 1; }
         await dep.dormir(60 * 1000);
@@ -153,14 +155,20 @@ async function servidor(o, dep) {
       const de = dep.git(['rev-parse', 'HEAD']).saida.trim();
       const para = dep.git(['rev-parse', 'origin/' + RAMO]).saida.trim();
       if (!para) { log('FALHOU: sem origin/' + RAMO); return 1; }
-      if (de === para) { log('em dia (' + curto(para) + ')'); return 0; }
+      if (de === para) {
+        // já está em dia: o pedido urgente foi atendido. Sem apagar, ele ficava para a publicação seguinte, que passava na
+        // frente do intervalo (28/12/2026: dois reinícios em 13 min)
+        if (urgente) dep.apagar(arqUrgente);
+        log('em dia (' + curto(para) + ')');
+        return 0;
+      }
       const arquivos = dep.git(['diff', '--name-only', '--no-renames', de, para]).saida.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const mensagens = dep.git(['log', '--format=%B', de + '..' + para]).saida;
+      const mensagens = dep.git(['log', '--format=%s', de + '..' + para]).saida;
       const vivos = lerVivos(pastaRobo, 'arquivador', dep);
       let estado = {};
       try { estado = JSON.parse(dep.ler(arqEstado)) || {}; } catch (e) { estado = {}; }
       const d = decidir({
-        arquivos, carregados: vivos.carregados, urgente: temUrgente(mensagens) || dep.existe(arqUrgente), agoraMs: dep.agora(),
+        arquivos, carregados: vivos.carregados, urgente: temUrgente(mensagens) || urgente, agoraMs: dep.agora(),
         ultimoReinicioMs: Date.parse(estado.ultimoReinicioEm) || 0, janelas: o.janelas, ocupados: vivos.ocupados,
         esperandoOcupadoDesdeMs: Date.parse(estado.esperandoOcupadoDesde) || 0,
       });
@@ -239,7 +247,7 @@ function nuvemDecidir(o, dep) {
   if (!para) return 'reiniciar sem origin/' + RAMO + ' (como antes)';
   if (de === para) return 'nada já em ' + curto(para);
   const arquivos = dep.git(['diff', '--name-only', '--no-renames', de, para]).saida.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const mensagens = dep.git(['log', '--format=%B', de + '..' + para]).saida;
+  const mensagens = dep.git(['log', '--format=%s', de + '..' + para]).saida;
   const vivos = lerVivos(path.join(o.repo, 'robo'), 'vigia', dep);
   let estado = {};
   try { estado = JSON.parse(dep.ler(o.estado)) || {}; } catch (e) { estado = {}; }

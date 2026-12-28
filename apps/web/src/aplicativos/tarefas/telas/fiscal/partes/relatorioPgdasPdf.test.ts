@@ -16,8 +16,8 @@ const base: Relatorio = {
   meses,
   totalDosMeses: 540000,
   aliquotas: [
-    { atividade: 'Serviços (Anexo III)', receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)' },
-    { atividade: 'Serviços (Anexo III) · ISS retido', receita: 10000, aliquotaEfetiva: 6.9075, destaque: 'CBS 0,9% e IBS 0,1% (teste)' },
+    { atividade: 'Serviços (Anexo III)', receita: 40000, aliquotaEfetiva: 10.2333 },
+    { atividade: 'Serviços (Anexo III) · ISS retido', receita: 10000, aliquotaEfetiva: 6.9075 },
   ],
   tributosSeparados: [
     { tributo: 'ISS', valor: 1330.33, percentualDaReceita: 2.6607 },

@@ -44,9 +44,12 @@ function manterNaMemoria(db, log) {
   const v = { db, snap: null, primeira: null };
   let chegou;
   v.primeira = new Promise(r => { chegou = r; });
-  // ao religar o ouvinte a lista pode estar velha: volta a ler do banco até a resposta nova
-  const parar = require('./ouvinte').ouvir('clientes ativos', () => { v.snap = null; return db.collection('clientes').where('ativo', '==', true); },
-    snap => { v.snap = snap; chegou(); }, log || (() => {}));
+  // a lista inteira, dividida com o arquivador e guardada em disco entre as partidas (listas-do-banco.js); aqui, só os ativos
+  const parar = require('./listas-do-banco').ouvirLista(db, 'clientes', snap => {
+    const docs = snap.docs.filter(d => d.data().ativo === true);
+    v.snap = { size: docs.length, empty: !docs.length, docs, forEach: fn => docs.forEach(d => fn(d)) };
+    chegou();
+  }, log || (() => {}), () => { v.snap = null; });   // caiu: volta a ler do banco até a resposta nova
   vivo = v;
   return () => { parar(); if (vivo === v) vivo = null; };
 }

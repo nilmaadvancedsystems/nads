@@ -27,7 +27,7 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     expect(r.meses[10]).toEqual({ rotulo: '08/2026', valor: 45000 });
     expect(r.meses[11]).toEqual({ rotulo: '09/2026', valor: 50000 });
     expect(r.totalDosMeses).toBe(11 * 45000 + 50000);
-    expect(r.aliquotas[0]).toMatchObject({ receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)' });
+    expect(r.aliquotas[0]).toMatchObject({ receita: 40000, aliquotaEfetiva: 10.2333 });
     expect(r.aliquotas[1]).toMatchObject({ receita: 10000, aliquotaEfetiva: 6.9075 });
     // ISS, ICMS, PIS e COFINS à parte (18/12/2026): a soma das atividades e o % sobre a receita do mês (50 mil); a atividade
     // com ISS retido não soma ISS

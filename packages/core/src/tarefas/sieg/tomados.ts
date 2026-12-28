@@ -1,5 +1,5 @@
 // Só os tomados no .zip do SIEG (28/12/2026: "no sieg, quero que so venha notas de servicos tomados e ctes tomadas"): a NFS-e em
-// que o cliente é o tomador e o CT-e em que ele paga o frete. O robô continua baixando tudo (o faturamento, a antecipação, o
+// que o cliente é o tomador e o CT-e em que ele paga o frete. Com o mês já lido no nads, o robô baixa só estes (28/12/2026); senão, baixa tudo (o faturamento, a antecipação, o
 // LCDPR e o Drive usam o resto); a escolha vale só para o .zip que a pessoa baixa. O XML que não diz o tomador fica, se não foi
 // o cliente que emitiu: melhor sobrar que sumir (a mesma regra do CT-e no robô/sieg-xmls.js).
 import { cnpjValido, limparDocumento } from '../../formatos/documento';

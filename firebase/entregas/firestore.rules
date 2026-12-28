@@ -2030,7 +2030,9 @@ service cloud.firestore {
       function vale49(d) { return (ehAdmin() || temPapel('fiscal'))
         && d.status == 'pendente'
         && d.criadoPorUid == request.auth.uid
-        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'cnpj', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid', 'partes', 'chaves'])
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'cnpj', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid', 'partes', 'chaves', 'notas'])
+        // notas (28/12/2026): 'tomados' = o "Baixar XMLs" só dos serviços e CT-e tomados; sem ele, o mês todo
+        && (!('notas' in d) || d.notas in ['tudo', 'tomados'])
         // o tipo (07/10/2026): sem ele, baixar as saídas; 'contagem' = o "Contar agora"; 'xmlsCliente' (08/10/2026) = os
         // XMLs que o cliente mandou, em pedaços na subcoleção xmls (partes = quantos); 'zipFaltam' (08/10/2026) = o .zip
         // das notas que faltam no Alterdata (chaves = as chaves de 44 dígitos, até 2000)

@@ -115,6 +115,11 @@ export function useProjecaoDoFatorR() {
     // o Fator R de hoje e a projeção
     minimo: f.FATOR_R_EM_PCT,
     linhas,
+    /** a receita por anexo (28/12/2026): a coluna dos outros anexos só com algum mês fora do fator r, do III e do IV */
+    dicaDoFatorR: (l: t.fatorR.LinhaDoFatorR) => (l.porAnexo?.fatorR && l.porAnexo.anexoDoFatorR ? 'Tributada no Anexo ' + l.porAnexo.anexoDoFatorR + ' neste mês' : ''),
+    comOutrosAnexos: f.temOutrosAnexos(linhas),
+    totalDosOutros: f.totalDosOutros,
+    dicaDosOutros: (l: t.fatorR.LinhaDoFatorR) => (l.porAnexo?.outros || []).map(o => (o.anexo ? 'Anexo ' + o.anexo : 'Anexo não indicado no extrato') + ': ' + brl(o.valor)).join(' · '),
     /** o gráfico: uma barra por PA com o Fator R (sem receita na janela, sem barra) e a escala em % (no mínimo 40%) */
     grafico: {
       barras: linhas.map(l => ({

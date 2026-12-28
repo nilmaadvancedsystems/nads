@@ -11,6 +11,7 @@
 // folhas, por mês, à parte dos meses da receita (a folha de um mês só vem no extrato dos meses seguintes, nunca no do próprio
 // mês). Entre dois extratos com a folha do mesmo mês, vale a da declaração transmitida depois; sem data, a do PA mais novo.
 import { limparDocumento } from '../../formatos/documento';
+import type { Anexo } from '../sieg/simples';
 import { extratoDaEmpresa, type AtividadeDoExtrato, type DasDoExtrato, type ExtratoDoPgdas } from './extrato';
 
 export const FONTE_RECEITA = 'Receita (PGDAS-D)';
@@ -114,6 +115,7 @@ const numero = (v: unknown): number | null => (typeof v === 'number' && Number.i
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const anexoLido = (v: unknown): Anexo | null => (/^(I|II|III|IV|V)$/.test(texto(v)) ? texto(v) as Anexo : null);
 function lerDas(v: unknown): DasDoExtrato | null {
   if (!v || typeof v !== 'object') return null;
   const d = v as Record<string, unknown>;
@@ -148,7 +150,7 @@ export function lerPgdasDaEmpresa(dados: unknown): PgdasDaEmpresa | null {
       ...(Array.isArray(m.atividades) ? { atividades: (m.atividades as unknown[]).flatMap(x => {
         const a = x && typeof x === 'object' ? x as Record<string, unknown> : null;
         const r = a ? numero(a.receita) : null;
-        return a && r != null ? [{ descricao: texto(a.descricao).slice(0, 300), receita: r }] : [];
+        return a && r != null ? [{ descricao: texto(a.descricao).slice(0, 300), receita: r, ...(anexoLido(a.anexo) ? { anexo: anexoLido(a.anexo) as Anexo } : {}) }] : [];
       }) } : {}),
     };
   }

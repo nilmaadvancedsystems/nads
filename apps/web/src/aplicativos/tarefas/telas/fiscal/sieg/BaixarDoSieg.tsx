@@ -25,8 +25,8 @@ const textoDasCanceladas = (n: number, valor: number) => (n ? quantas(n, 'cancel
 const ouTraco = (n: number) => (n ? brl(n) : <span className="fraco">—</span>);
 const peloTeclado = (fazer: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fazer(); } };
 
-const ROTULO_DA_ABA = { saidas: 'Saídas', entradas: 'Entradas', prestados: 'Serviços prestados', tomados: 'Serviços tomados', ctes: 'CT-e', multaJuros: 'Multa e juros' } as const;
-const ABAS_DE_NOTAS = ['saidas', 'entradas', 'prestados', 'tomados', 'ctes', 'multaJuros'] as const;
+const ROTULO_DA_ABA = { saidas: 'Saídas', entradas: 'Entradas', prestados: 'Serviços prestados', tomados: 'Serviços tomados', ctesSaida: 'CT-e de saída', ctesEntrada: 'CT-e de entrada', multaJuros: 'Multa e juros' } as const;
+const ABAS_DE_NOTAS = ['saidas', 'entradas', 'prestados', 'tomados', 'ctesSaida', 'ctesEntrada', 'multaJuros'] as const;
 
 export function BaixarDoSieg() {
   const vm = useBaixarDoSieg();
@@ -110,7 +110,7 @@ function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
       <div className="sieg-acoes">
         {b.doZip.podeEscolher && <Segmentado valor={b.doZip.notas} onMudar={b.doZip.escolher} opcoes={b.doZip.opcoes} />}
         <Segmentado valor={b.formato} onMudar={b.escolherFormato} opcoes={b.formatos} />
-        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || !vm.roboLigado}
+        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando={b.fazendoPdfs || 'Baixando…'} disabled={!!vm.problema || !vm.roboLigado}
           title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void b.pedir(); }}>
           <Icone nome="download" />{b.rotuloDoBotao}
         </BotaoAcao>
@@ -142,13 +142,14 @@ function Numeros({ vm }: { vm: VmBaixarDoSieg }) {
         <Stat grande={false} rotulo="Entradas" valor={reais(a.entradas.valor)} sub={quantas(a.entradas.quantidade, 'nota', 'notas') + canceladas(a.entradas.canceladas, a.entradas.valorCanceladas)} />
         <Stat grande={false} rotulo="Serviços prestados" valor={reais(a.prestados.valor)} sub={quantas(a.prestados.quantidade, 'nota', 'notas') + canceladas(a.prestados.canceladas, a.prestados.valorCanceladas)} />
         <Stat grande={false} rotulo="Serviços tomados" valor={reais(a.tomados.valor)} sub={quantas(a.tomados.quantidade, 'nota', 'notas') + canceladas(a.tomados.canceladas, a.tomados.valorCanceladas)} />
-        <Stat grande={false} rotulo="CT-e" valor={reais(a.ctes.valor)} sub={quantas(a.ctes.quantidade, 'conhecimento', 'conhecimentos') + canceladas(a.ctes.canceladas, a.ctes.valorCanceladas)} />
+        <Stat grande={false} rotulo="CT-e de saída" valor={reais(a.ctesSaida.valor)} sub={quantas(a.ctesSaida.quantidade, 'conhecimento', 'conhecimentos') + canceladas(a.ctesSaida.canceladas, a.ctesSaida.valorCanceladas)} />
+        <Stat grande={false} rotulo="CT-e de entrada" valor={reais(a.ctesEntrada.valor)} sub={quantas(a.ctesEntrada.quantidade, 'conhecimento', 'conhecimentos') + canceladas(a.ctesEntrada.canceladas, a.ctesEntrada.valorCanceladas)} />
       </div>
       <div className="stat-grid fin-numeros sieg-numeros">
         <Stat grande={false} rotulo="ICMS das saídas" valor={reais(a.saidas.icms)} sub={'Nas entradas ' + reais(a.entradas.icms)} />
         <Stat grande={false} rotulo="ICMS-ST das entradas" valor={reais(a.entradas.st)} sub={'Nas saídas ' + reais(a.saidas.st)} />
         <Stat grande={false} rotulo="IPI das entradas" valor={reais(a.entradas.ipi)} sub={'Nas saídas ' + reais(a.saidas.ipi)} />
-        <Stat grande={false} rotulo="ICMS dos CT-e" valor={reais(a.ctes.icms)} />
+        <Stat grande={false} rotulo="ICMS dos CT-e de entrada" valor={reais(a.ctesEntrada.icms)} sub={'Nos de saída ' + reais(a.ctesSaida.icms)} />
         <Stat grande={false} rotulo="Retenções nos serviços" valor={reais(a.prestados.retido + a.tomados.retido)} sub={'Prestados ' + reais(a.prestados.retido) + ' · tomados ' + reais(a.tomados.retido)} />
       </div>
     </>
@@ -158,7 +159,7 @@ function Numeros({ vm }: { vm: VmBaixarDoSieg }) {
 /** uma aba: o resumo por CFOP/CST/NBS (e as retenções dos serviços) e a tabela das notas */
 function DaAba({ vm }: { vm: VmBaixarDoSieg }) {
   const r = vm.resumo!;
-  const mercadoria = !vm.servico && vm.aba !== 'ctes';
+  const mercadoria = !vm.servico && !vm.frete;
   const rotuloDoCodigo = vm.resumoPor === 'nbs' ? 'NBS' : vm.resumoPor === 'cst' ? 'CST' : 'CFOP';
   if (!r.linhas.length) {
     return <div className="card fc-cartao"><Vazio icone="recibo" titulo={'Nenhuma nota em ' + vm.rotuloCompetencia} texto={vm.aba === 'multaJuros' ? 'Nenhuma nota de débito ou de crédito de multa e juros nos XMLs baixados.' : 'Nesta aba o SIEG não trouxe nada no mês.'} /></div>;
@@ -261,8 +262,8 @@ function NotasDeMulta({ vm }: { vm: VmBaixarDoSieg }) {
 /** a tabela das notas da aba, com a busca; clicar abre o espelho (a NFS-e, o espelho do serviço; 11/11/2026) */
 function Notas({ vm }: { vm: VmBaixarDoSieg }) {
   const r = vm.resumo!;
-  const mercadoria = !vm.servico && vm.aba !== 'ctes';
-  const parte = vm.aba === 'saidas' || vm.aba === 'prestados' ? 'Cliente' : vm.aba === 'ctes' ? 'Transportadora' : 'Fornecedor';
+  const mercadoria = !vm.servico && !vm.frete;
+  const parte = vm.aba === 'saidas' || vm.aba === 'prestados' ? 'Cliente' : vm.frete ? 'Transportadora' : 'Fornecedor';
   // a multa e os juros que cada nota teve, pela nota de débito ou de crédito que aponta para ela (22/12/2026)
   const comMulta = mercadoria && vm.comMulta;
   const colunas = 6 + (mercadoria ? 3 : 0) + (comMulta ? 1 : 0);

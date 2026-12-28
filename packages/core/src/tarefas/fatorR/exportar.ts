@@ -3,7 +3,7 @@
 // mês, com a receita, a folha, de onde veio cada uma, o fator do mês, a RBT12, a FS12, o Fator R do PA, o Anexo e a folha que
 // falta para 28%. Puro: a tela manda o que mostra.
 import * as XLSX from 'xlsx';
-import { FATOR_R_EM_PCT, type FatorRDoPa, type FonteDoValor, type LinhaDoFatorR } from './projecao';
+import { FATOR_R_EM_PCT, type FatorRDoPa, type FonteDoValor, type LinhaDoFatorR, type ReceitaPorAnexo } from './projecao';
 
 export type CelulaDoFatorR = string | number;
 export type FormatoDaColunaDoFatorR = 'texto' | 'valor' | 'pct';
@@ -22,6 +22,10 @@ export interface RelatorioDoFatorR {
 export const ROTULO_DA_FONTE: Record<FonteDoValor, string> = { pgdas: 'PGDAS-D', pdf: 'PDF do PGDAS-D', digitado: 'Digitado' };
 /** 'aaaa-mm' → 'mm/aaaa' */
 export const mesAno = (c: string) => (/^\d{4}-\d{2}$/.test(c) ? c.slice(5) + '/' + c.slice(0, 4) : c);
+/** os outros anexos do mês somados (null = sem o extrato do mês) */
+export const totalDosOutros = (p: ReceitaPorAnexo | null): number | null => (p ? Math.round(p.outros.reduce((s, o) => s + o.valor, 0) * 100) / 100 : null);
+/** a coluna "Outros anexos" só aparece quando algum mês tem receita fora do fator r, do III e do IV */
+export const temOutrosAnexos = (linhas: readonly LinhaDoFatorR[]) => linhas.some(l => !!l.porAnexo?.outros.length);
 const paraArquivo = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
 const num = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -40,18 +44,22 @@ export function relatorioDoFatorR(e: EntradaDoRelatorioDoFatorR): RelatorioDoFat
   if (e.hoje && e.hoje.fator != null) {
     cabecalho.push(['Fator R do PA ' + mesAno(e.hoje.pa), num(e.hoje.fator) + '% · Anexo ' + e.hoje.anexo + ' (receita de ' + mesAno(e.hoje.de) + ' a ' + mesAno(e.hoje.ate) + '; folha de ' + mesAno(e.hoje.folhaDe) + ' a ' + mesAno(e.hoje.folhaAte) + ')']);
   }
+  const comOutros = temOutrosAnexos(e.linhas);
   const vazio = (v: number | null | undefined): CelulaDoFatorR => (v == null ? '' : v);
   return {
     titulo: 'Projeção do Fator R ' + e.ano,
     cabecalho,
     colunas: [
       { rotulo: 'PA', formato: 'texto' }, { rotulo: 'Receita do mês', formato: 'valor' }, { rotulo: 'Origem', formato: 'texto' },
+      { rotulo: 'Receita com Fator R', formato: 'valor' }, { rotulo: 'Anexo III sem Fator R', formato: 'valor' }, { rotulo: 'Receita Anexo IV', formato: 'valor' },
+      ...(comOutros ? [{ rotulo: 'Outros anexos', formato: 'valor' as const }] : []),
       { rotulo: 'Folha que entra no PA', formato: 'valor' }, { rotulo: 'Competência da folha', formato: 'texto' }, { rotulo: 'Fator do mês', formato: 'pct' },
       { rotulo: 'RBT12', formato: 'valor' }, { rotulo: 'FS12', formato: 'valor' }, { rotulo: 'Folha somada no FS12', formato: 'texto' }, { rotulo: 'Fator R', formato: 'pct' },
       { rotulo: 'Anexo', formato: 'texto' }, { rotulo: 'Folha que falta (' + num(FATOR_R_EM_PCT).replace(',00', '') + '%)', formato: 'valor' },
     ],
     linhas: e.linhas.map(l => [
       mesAno(l.competencia), vazio(l.receita?.valor), l.receita ? ROTULO_DA_FONTE[l.receita.fonte] : '',
+      vazio(l.porAnexo?.fatorR), vazio(l.porAnexo?.III), vazio(l.porAnexo?.IV), ...(comOutros ? [vazio(totalDosOutros(l.porAnexo))] : []),
       vazio(l.folha?.valor), l.folhaCompetencia ? mesAno(l.folhaCompetencia) + (l.folha ? ' (' + ROTULO_DA_FONTE[l.folha.fonte] + ')' : '') : '', vazio(l.fatorDoMes),
       l.rbt12, l.fs12, mesAno(l.folhaDe) + ' a ' + mesAno(l.folhaAte), vazio(l.fator), l.anexo || '', vazio(l.folhaQueFalta),
     ]),
@@ -77,7 +85,7 @@ export function planilhaDoFatorR(rel: RelatorioDoFatorR): Uint8Array {
     const cel = ws[XLSX.utils.encode_cell({ r: inicio + i, c })] as XLSX.CellObject | undefined;
     if (typeof v === 'number' && f && f !== 'texto' && cel && cel.t === 'n') cel.z = FORMATO_DO_XLSX[f];
   }));
-  ws['!cols'] = rel.colunas.map((_, i) => ({ wch: i === 0 ? 22 : i === 2 || i === 4 ? 15 : 14 }));
+  ws['!cols'] = rel.colunas.map((_, i) => ({ wch: i === 0 ? 22 : rel.colunas[i].rotulo.length > 14 ? Math.min(24, rel.colunas[i].rotulo.length + 1) : 14 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Fator R');
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
@@ -129,6 +137,6 @@ ${opcoes.logo ? opcoes.logo.definicao : ''}<div class="topo"><h1>${esc(rel.titul
 <div class="dados">${rel.cabecalho.map(([r, v]) => `<div><span>${esc(r)}</span><b>${esc(v)}</b></div>`).join('')}</div>
 <table><thead><tr>${rel.colunas.map((c, i) => `<th${rel.colunas[i].formato === 'texto' ? ' class="t"' : ''}>${esc(c.rotulo)}</th>`).join('')}</tr></thead>
 <tbody>${rel.linhas.map((l, j) => `<tr>${l.map((v, i) => td(v, i, rel.anexos[j])).join('')}</tr>`).join('\n')}</tbody></table>
-<div class="pe"><span>Fator R = FS12 ÷ RBT12. RBT12: a receita dos 12 meses antes do PA. FS12: a folha de 12 meses, pela competência, com a defasagem (no PA de 2026, até o mês antes do PA; de 2027 em diante, até 2 meses antes). De ${num(FATOR_R_EM_PCT)}% para cima, Anexo III; abaixo, Anexo V.</span>${opcoes.emitidoEm ? `<span>Emitido em ${opcoes.emitidoEm.toLocaleDateString('pt-BR')}</span>` : ''}</div>
+<div class="pe"><span>Fator R = FS12 ÷ RBT12. RBT12: a receita dos 12 meses antes do PA. FS12: a folha de 12 meses, pela competência, com a defasagem (no PA de 2026, até o mês antes do PA; de 2027 em diante, até 2 meses antes). De ${num(FATOR_R_EM_PCT)}% para cima, Anexo III; abaixo, Anexo V. A receita por anexo vem do extrato do PGDAS-D do próprio mês; em branco, o mês não tem o extrato.</span>${opcoes.emitidoEm ? `<span>Emitido em ${opcoes.emitidoEm.toLocaleDateString('pt-BR')}</span>` : ''}</div>
 </body></html>`;
 }

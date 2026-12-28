@@ -8,7 +8,11 @@ export interface PedidoSieg {
   /** o "Baixar XMLs" pronto: quantos arquivos, quantos novos, onde, e quantas notas */
   resultado?: { arquivos: number; novos: number; pasta: string; emitidas: number; recebidas: number; zip?: string; jaSalvos?: number };
   /** o .zip dos XMLs para quem pediu (08/10/2026): o robô entrega antes de ler as notas e salvar no Drive; fica 1 dia */
-  zip?: { nome: string; partes: string[]; bytes: number };
+  zip?: { nome: string; partes: string[]; bytes: number; /** o CNPJ ou CPF da empresa: separa o serviço prestado do tomado (28/12/2026) */ doc?: string };
+  /** entregue pelo Drive (28/12/2026): o que o mês todo do SIEG trouxe a mais depois, por trás (o .zip guardado já foi refeito) */
+  conferido?: { notas: number; canceladas: number };
+  /** 'tomados' = o .zip só tem os CT-e e as NFS-e (28/12/2026); sem ele, tem o mês todo */
+  notas?: 'tomados';
   /** o id do pedido (para baixar o .zip uma vez só) */
   id?: string;
   /** o andamento de verdade (08/10/2026): a porcentagem, a fase e os números que o robô grava enquanto trabalha */
@@ -59,7 +63,8 @@ export interface RepoSieg {
   /** o "Contar agora" (07/10/2026: "tem como ter um botão para puxar na hora?"): o robô conta as notas desta empresa no mês */
   pedirContagem(codigo: string, competencia: string): Promise<void>;
   /** o "Baixar XMLs do SIEG" (07/10/2026): o robô baixa todos os XMLs do mês para a pasta do cliente e grava o resumo */
-  pedirXmls(codigo: string, competencia: string): Promise</** o id do pedido */ string>;
+  /** notas 'tomados' (28/12/2026): só os CT-e e as NFS-e, se o nads já tem o resumo do mês (senão o robô baixa tudo) */
+  pedirXmls(codigo: string, competencia: string, notas?: 'tudo' | 'tomados'): Promise</** o id do pedido */ string>;
   /** o resumo das notas do último "Baixar XMLs" (siegNotas) */
   notas(codigo: string, competencia: string): { carregadas: boolean; dados: t.sieg.NotasSieg | null };
   /**
@@ -276,19 +281,20 @@ export function criarSiegMemoria(): RepoSieg {
     },
     // nos exemplos o .zip vem vazio (um zip sem arquivos)
     baixarZip: async () => new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-    async pedirXmls(codigo, competencia) {
+    async pedirXmls(codigo, competencia, notas) {
       const k = codigo + '_' + competencia;
       const em = agora();
       // o .zip entra junto com o "Lendo as notas" (o robô entrega antes), e o pedido novo tem outro id (baixa de novo)
       const id = 'exemplo-' + em;
       const zip = { nome: 'SIEG ' + competencia + ' - EMPRESA ' + codigo + '.zip', partes: ['exemplo'], bytes: 22 };
+      const so = notas === 'tomados' ? { notas } : {};
       // como o robô: a porcentagem, a fase e os números, de segundo em segundo (60 do Drive, 44 novos)
       type Fase = NonNullable<PedidoSieg['fase']>;
       const passo = (ms: number, fase: Fase, pct: number, andamento: string, numeros = { xmls: 0, novos: 0, jaSalvos: 0, doDrive: 0 }) => setTimeout(() => {
-        pedidos.set('xmls|' + k, { id, status: 'processando', andamento, erro: '', em, fase, pct, numeros, ...(pct >= 80 ? { zip } : {}) });
+        pedidos.set('xmls|' + k, { id, ...so, status: 'processando', andamento, erro: '', em, fase, pct, numeros, ...(pct >= 80 ? { zip } : {}) });
         mudou();
       }, ms);
-      pedidos.set('xmls|' + k, { id, status: 'pendente', andamento: '', erro: '', em });
+      pedidos.set('xmls|' + k, { id, ...so, status: 'pendente', andamento: '', erro: '', em });
       mudou();
       passo(500, 'baixando', 3, 'Conferindo o que já está no Drive');
       passo(1200, 'baixando', 12, 'Já no Drive: 60 XMLs · baixando NF-e', { xmls: 0, novos: 0, jaSalvos: 0, doDrive: 60 });
@@ -299,7 +305,7 @@ export function criarSiegMemoria(): RepoSieg {
       setTimeout(() => {
         const pasta = 'Claudio Secretario/' + competencia + '/EMPRESA ' + codigo;
         notasBaixadas.set(k, { codigo, competencia, em: agora(), pasta, arquivos: 104, novos: 104, ...(lcdpr.temLcdpr(Number(codigo)) ? xmlsDoProdutorDeExemplo(competencia) : xmlsDeExemplo(competencia)) });
-        pedidos.set('xmls|' + k, { id, status: 'concluido', andamento: '', erro: '', em, zip, fase: 'pronto', pct: 100, numeros: { xmls: 104, novos: 44, jaSalvos: 60, doDrive: 60 }, resultado: { arquivos: 104, novos: 44, jaSalvos: 60, pasta, zip: zip.nome, emitidas: 62, recebidas: 38 } });
+        pedidos.set('xmls|' + k, { id, ...so, status: 'concluido', andamento: '', erro: '', em, zip, fase: 'pronto', pct: 100, numeros: { xmls: 104, novos: 44, jaSalvos: 60, doDrive: 60 }, resultado: { arquivos: 104, novos: 44, jaSalvos: 60, pasta, zip: zip.nome, emitidas: 62, recebidas: 38 } });
         mudou();
       }, 6200);
       return id;

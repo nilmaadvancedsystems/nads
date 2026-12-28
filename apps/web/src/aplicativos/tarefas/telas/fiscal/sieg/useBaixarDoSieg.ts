@@ -62,12 +62,13 @@ export function useBaixarDoSieg() {
   const doSieg = modo === 'competencia' ? doMes[0] || null : null;
   const juntos = useJuntar(modo === 'periodo' && !!empresa && meses.length > 0 ? doMes.map(x => x.dados) : null, iniIso, fimIso, empresa ? String(empresa.codigo) : '');
   const dados = modo === 'periodo' ? juntos : doSieg?.dados || null;
-  const painel = useMemo(() => (dados ? t.sieg.painelDoSieg(dados, comMulta) : null), [dados, comMulta]);
+  const painel = useMemo(() => (dados ? t.sieg.painelDoSieg(dados, comMulta, documento) : null), [dados, comMulta, documento]);
 
   const resumo = painel && aba !== 'sequencia' && aba !== 'ibscbs' ? painel.abas[aba] : null;
   const servico = aba === 'prestados' || aba === 'tomados';
+  const frete = aba === 'ctesSaida' || aba === 'ctesEntrada';
   // o resumo escolhido vale para a aba (serviço só tem NBS; CT-e só CFOP)
-  const por: ResumoPor = servico ? 'nbs' : aba === 'ctes' ? 'cfop' : resumoPor === 'nbs' ? 'cfop' : resumoPor;
+  const por: ResumoPor = servico ? 'nbs' : frete ? 'cfop' : resumoPor === 'nbs' ? 'cfop' : resumoPor;
   const achadasDaTabela = resumo ? resumo.linhas.filter(l => (!soCanceladas || l.cancelada) && t.sieg.linhaCombina(l, buscaDaNota)) : [];
 
   const mudarAba = (a: AbaDaTela) => { setAba(a); setBuscaDaNota(''); setSoCanceladas(false); };
@@ -107,6 +108,8 @@ export function useBaixarDoSieg() {
     aba, mudarAba,
     resumo,
     servico,
+    /** a aba é de CT-e */
+    frete,
     resumoPor: por, setResumoPor,
     grupos: resumo ? (por === 'cst' ? resumo.porCst : por === 'nbs' ? resumo.porNbs : resumo.porCfop) : [],
     buscaDaNota, setBuscaDaNota,

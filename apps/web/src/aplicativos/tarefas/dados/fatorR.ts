@@ -39,13 +39,21 @@ const chave = (codigo: number, anos: readonly number[]) => codigo + ':' + anos.j
 export function exemploDoFatorR(codigo: number, hoje: Date): { docs: t.fatorR.FatorRDoAno[]; pgdas: t.fatorR.PgdasParaOFatorR } {
   const base = 30000 + (codigo % 7) * 5000;
   const docs = new Map<number, t.fatorR.FatorRDoAno>();
-  const pgdas: { meses: Record<string, { receita: number }>; folhas: Record<string, { valor: number }> } = { meses: {}, folhas: {} };
+  const pgdas: { meses: Record<string, { receita: number; atividades?: t.pgdas.AtividadeDoExtrato[] }>; folhas: Record<string, { valor: number }> } = { meses: {}, folhas: {} };
   const atual = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
   const ultimoFechado = f.somarMeses(atual, -1);
   f.competenciasEntre(f.somarMeses(atual, -24), ultimoFechado).forEach((c, i) => {
     const receita = Math.round((base + ((i * 3917) % 9000)) * 100) / 100;
     const folha = Math.round((base * 0.27 + ((i * 1733) % 1500)) * 100) / 100;
-    if (c >= hoje.getFullYear() + '-01') { pgdas.meses[c] = { receita }; if (c < ultimoFechado) pgdas.folhas[c] = { valor: folha }; return; }
+    if (c >= hoje.getFullYear() + '-01') {
+      // o extrato do próprio mês: serviço com fator r, serviço do Anexo III sem ele e a obra no Anexo IV
+      const noIV = Math.round(receita * 30) / 100, noIII = Math.round(receita * 20) / 100;
+      pgdas.meses[c] = { receita, atividades: [
+        { descricao: 'Prestação de Serviços, exceto para o exterior - Não sujeitos ao fator “r” e tributados pelo Anexo III', receita: noIII, anexo: 'III' },
+        { descricao: 'Prestação de Serviços, exceto para o exterior - Sujeitos ao fator “r”', receita: Math.round((receita - noIV - noIII) * 100) / 100 },
+        { descricao: 'Prestação de Serviços, exceto para o exterior - Sujeitos ao Anexo IV', receita: noIV, anexo: 'IV' },
+      ] };
+      if (c < ultimoFechado) pgdas.folhas[c] = { valor: folha }; return; }
     const ano = Number(c.slice(0, 4));
     let d = docs.get(ano) ?? f.fatorRVazio(ano, codigo);
     d = f.comValorDoMes(f.comValorDoMes(d, c, 'receita', receita), c, 'folha', folha);

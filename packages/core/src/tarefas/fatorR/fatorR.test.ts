@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 import { extratoDoPgdas } from '../pgdas/extrato';
 import {
   anoPadraoDaProjecao, anosDaProjecao, defasagemDaFolha, folhaQueEntraNoPa, comOExtrato, competenciasDaProjecao, competenciasEntre, comValorDoMes, fatorRDoPa, fatorRVazio,
-  htmlDoFatorR, idDoFatorR, lerFatorRDoAno, linhasDoFatorR, mesesDaEmpresa, planilhaDoFatorR, relatorioDoFatorR, somarMeses,
+  htmlDoFatorR, receitaPorAnexo, idDoFatorR, lerFatorRDoAno, linhasDoFatorR, mesesDaEmpresa, planilhaDoFatorR, relatorioDoFatorR, somarMeses,
   type FatorRDoAno, type MesDoFatorR,
 } from './index';
 
@@ -216,7 +216,7 @@ describe('Exportar Excel e Imprimir', () => {
     // o PA 01/2027 não ganha folha nova
     expect(rel.linhas[2].slice(0, 6)).toEqual(['01/2027', 50000, 'Digitado', '', '', '']);
     // o PA 11/2026 ganha a folha de 10/2026
-    expect(rel.linhas[0].slice(3, 5)).toEqual([12100, '10/2026 (Digitado)']);
+    expect(rel.linhas[0].slice(6, 8)).toEqual([12100, '10/2026 (Digitado)']);
   });
 
   it('a planilha abre com os números como número', () => {
@@ -226,9 +226,9 @@ describe('Exportar Excel e Imprimir', () => {
     const jan = aoa.find(l => l[0] === '01/2027') as unknown[];
     expect(jan[1]).toBe(50000);
     // a folha somada no FS12 de 01/2027 (até 2 meses antes do PA) e o Anexo
-    expect(jan[8]).toBe('12/2025 a 11/2026');
+    expect(jan[11]).toBe('12/2025 a 11/2026');
     // 127.600 (12/2025 a 10/2026; 11/2026 em branco) ÷ 465.000 (2026) = 27,44%
-    expect(jan[10]).toBe('V');
+    expect(jan[13]).toBe('V');
   });
 
   it('a folha A4 colore o Anexo e escapa o texto', () => {
@@ -236,5 +236,47 @@ describe('Exportar Excel e Imprimir', () => {
     expect(html).toContain('class="t aV"');
     expect(html).toContain('&lt;b&gt;X&lt;/b&gt;');
     expect(html).toContain('size:A4 landscape');
+  });
+});
+
+describe('a receita por anexo, pelo extrato do mês (28/12/2026)', () => {
+  const ativ = (onde: string, receita: string) => 'Valor do Débito por Tributo para a Atividade (R$): Prestação de Serviços, exceto para o exterior - ' + onde + ' Receita Bruta Informada: R$ ' + receita + ' IRPJ CSLL ';
+  const texto = 'Extrato do Simples Nacional CNPJ Básico: 11.222.333 Nome Empresarial: EMPRESA FICTICIA LTDA Data de Abertura: 01/01/2020 Período de Apuração (PA): 11/2026 '
+    + 'Receita Bruta do PA (RPA) - Competência 10.000,00 0,00 10.000,00 2.4) Fator r Fator r = 0,53 - Anexo III '
+    + ativ('Não sujeitos ao fator “r” e tributados pelo Anexo III, sem retenção', '5.000,00') + ativ('Sujeitos ao Anexo IV, com retenção/substituição tributária de ISS', '3.000,00')
+    + ativ('Sujeitos ao fator “r”, com retenção/substituição tributária de ISS', '2.000,00');
+  const extrato = extratoDoPgdas(texto)!;
+
+  it('o extrato guarda o anexo de cada atividade; a do fator r segue o Anexo do item 2.4', () => {
+    expect(extrato.atividades.map(a => [a.anexo, a.receita])).toEqual([['III', 5000], ['IV', 3000], ['III', 2000]]);
+    expect(extratoDoPgdas(texto.replace('0,53 - Anexo III', '0,20 - Anexo V'))!.atividades.map(a => a.anexo)).toEqual(['III', 'IV', 'V']);
+  });
+
+  it('só o mês do próprio extrato tem a divisão, e ela não muda o Fator R', () => {
+    const pgdas = { meses: { '2026-10': { receita: 8000 }, '2026-11': { receita: 10000, atividades: extrato.atividades } } };
+    const l = linhasDoFatorR(mesesDaEmpresa([], pgdas), '2026-10', '2026-12');
+    expect(l.map(x => x.porAnexo)).toEqual([null, { fatorR: 2000, anexoDoFatorR: 'III', III: 5000, IV: 3000, outros: [] }, null]);
+    expect(l[2].rbt12).toBe(18000);
+  });
+
+  it('o extrato já guardado sem o anexo usa o texto e o Anexo do PA; o que sobra vai para outros, e a soma fecha', () => {
+    const atividades = [{ descricao: 'Serviços - Sujeitos ao fator “r”, sem retenção', receita: 100 }, { descricao: 'Revenda de mercadorias, exceto para o exterior', receita: 50 }];
+    expect(receitaPorAnexo({ receita: 160, atividades }, 'III')).toEqual({ fatorR: 100, anexoDoFatorR: 'III', III: 0, IV: 0, outros: [{ anexo: 'I', valor: 50 }, { anexo: null, valor: 10 }] });
+    expect(receitaPorAnexo({ receita: 160, atividades }, 'V')).toMatchObject({ fatorR: 100, anexoDoFatorR: 'V', III: 0 });
+    expect(receitaPorAnexo({ receita: 160, atividades: [] }, 'III')).toBeNull();
+  });
+
+  it('a planilha tem as colunas do fator r, do Anexo III sem ele e do IV; a dos outros só quando há', () => {
+    const rel = (atividades: { descricao: string; receita: number }[]) => {
+      const linhas = linhasDoFatorR(mesesDaEmpresa([], { meses: { '2026-11': { receita: 10000, atividades } } }), '2026-10', '2026-11');
+      return relatorioDoFatorR({ empresa: { codigo: 1, nome: 'X' }, ano: 2026, linhas });
+    };
+    const r = rel(extrato.atividades);
+    const col = (n: string) => r.colunas.findIndex(c => c.rotulo === n);
+    expect([r.linhas[1][col('Receita com Fator R')], r.linhas[1][col('Anexo III sem Fator R')], r.linhas[1][col('Receita Anexo IV')], r.linhas[0][col('Receita com Fator R')], col('Outros anexos')]).toEqual([2000, 5000, 3000, '', -1]);
+    expect(rel([{ descricao: 'Revenda de mercadorias', receita: 10000 }]).colunas.map(c => c.rotulo)).toContain('Outros anexos');
+    for (const l of r.linhas) expect(l).toHaveLength(r.colunas.length);
+    const aba = XLSX.utils.sheet_to_json<unknown[]>(XLSX.read(planilhaDoFatorR(r)).Sheets['Fator R'], { header: 1 });
+    expect(aba.find(x => x[0] === 'PA')).toContain('Receita Anexo IV');
   });
 });

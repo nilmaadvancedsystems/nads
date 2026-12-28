@@ -529,7 +529,7 @@ function atualizarAgora(maquina, motivo) {
 // ---------- o servidor se atualiza sozinho (17/11/2026) ----------
 // A cada 10 min, olha o ramo desenvolvimento no GitHub; se chegou commit novo, roda a tarefa do atualizador
 // (nads-atualizar-robo, a mesma do schtasks), que decide se e quando reiniciar: só se mudou algo que o robô usa, no máximo 1
-// vez a cada 30 min, esperando o trabalho do meio terminar ([urgente] passa na frente). Nada de reiniciar daqui.
+// vez a cada 2 h, esperando o trabalho do meio terminar ([urgente] passa na frente). Nada de reiniciar daqui.
 const GIT_DO_SERVIDOR = ['D:\\Programas\\Git\\cmd\\git.exe'].find(p => { try { return fs.existsSync(p); } catch (e) { return false; } }) || 'git';
 let ultimoDisparo = 0;
 function dispararAtualizador(porque) {
