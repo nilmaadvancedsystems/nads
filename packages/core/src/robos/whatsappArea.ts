@@ -76,10 +76,23 @@ const SO_DA_AREA = new Set(('oi ola bom boa dia tarde noite tudo bem td blz por 
   + 'entro entrar entra acesso acessar acessa acesse abro abrir logar logo link endereco site area portal app aplicativo login nilma contabilidade escritorio '
   + 'senha esqueci esqueceu perdi trocar mudar criar crio cadastrar redefinir resetar recuperar alterar nova novo primeira primeiro vez nao lembro sei tenho consigo consegui conseguindo').split(' '));
 
-/** "Qual o link da área do cliente?" → 'link'; "esqueci a senha", "não consigo entrar no site" → 'senha'; o resto, null (segue como sempre). */
-export function pedidoDaArea(texto: string): 'link' | 'senha' | null {
-  // o texto pronto da tela de entrar termina com "A minha empresa é: ..."
-  const t = texto.split('\n').map(l => semAcento(l).replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(a )?minha empresa e\b.*$/, '')).join(' ').replace(/\s+/g, ' ').trim();
+const palavras = (x: string) => semAcento(x).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** "Qual o link da área do cliente?" → 'link'; "esqueci a senha", "não consigo entrar no site" → 'senha'; o resto, null (segue como sempre). `nomes`: os das empresas do número. */
+export function pedidoDaArea(texto: string, nomes: readonly string[] = []): 'link' | 'senha' | null {
+  const t = texto.split('\n').map(l => {
+    // o texto pronto da tela de entrar termina com "A minha empresa é: ...": sai o nome, e o que ele escreveu depois conta
+    const m = /^(.*?)(?:\ba )?\bminha empresa e\b:?(.*)$/.exec(semAcento(l));
+    if (!m) return palavras(l);
+    let resto = palavras(m[2]);
+    const nome = nomes.map(nomeParaComparar).sort((a, b) => b.length - a.length).find(n => n && (' ' + resto + ' ').includes(' ' + n + ' '));
+    if (nome) resto = (' ' + resto + ' ').replace(new RegExp(' ' + nome + '( (ltda|me|mei|epp|eireli|s a|sa|ss|unipessoal|limitada))* '), ' ').trim();
+    else {
+      const [primeiro, ...mais] = m[2].split(/[.,;!?]+/);
+      resto = (palavras(primeiro).split(' ').length <= 3 ? '' : palavras(primeiro) + ' ') + palavras(mais.join(' '));
+    }
+    return palavras(m[1]) + ' ' + resto;
+  }).join(' ').replace(/\s+/g, ' ').trim();
   if (!t || t.split(' ').some(p => !SO_DA_AREA.has(p))) return null;
   if (/\bsenha\b/.test(t)) return /\b(esqueci|esqueceu|perdi|trocar|mudar|criar|crio|cadastrar|redefinir|resetar|recuperar|alterar|nova|primeir[ao]|nao (lembro|sei|tenho)|qual|cade)\b/.test(t) ? 'senha' : null;
   if (/\bnao (consigo|consegui|estou conseguindo|to conseguindo) (entrar|acessar|logar|abrir)( n[oa]| o| a| em)? (area|portal|site|app|aplicativo)\b/.test(t)) return 'senha';
@@ -128,30 +141,54 @@ export const soONomeDaEmpresa = (texto: string, nome: string): boolean => {
 const NEGADA = /\b(nao|nem|sem ser|exceto|menos)( (e|eh|era|foi|seria|a|o|da|do|de|pra|para|na|no|empresa|quero|mais|com))* $/;
 // a empresa como outra parte do negócio: "vendi para a Mercado Sul", "comprei da Mercado Sul", "o cliente Mercado Sul"
 const DE_FORA = /\b(compr(ei|amos|ou|ar)|vend(i|emos|eu|er)|receb(i|emos|eu)|pagu?(ei|amos|ou|ar)|cobr(ei|amos|ou|ar)|devo|devemos|clientes?|fornecedor(a|es)?|contra)( (d?[ao]|de|para|pra|pro|com|n[ao]|empresa))* $/;
-const NEGOCIO = /\b(vend\w*|compr\w*|notas?|nf ?s?e|emit\w*|receb\w*|clientes?|fornecedor\w*|contratos?|boletos?|cobr\w*|prest\w*|servicos?)\b/;
-const PARA_ELA = /\b(para|pra|pro|com|na|no)( [ao])?( empresa)? $/;
+// "uma venda para a", "emitir a nota para a": pode ser a dele ou a de quem comprou
+const NEGOCIO = /\b(vend\w*|compr\w*|notas?|nf ?s?e|emit\w*|cobr(ar|ei|amos|anca)|prest\w*)\b.*\b(para|pra|pro|com|na|no)( [ao])?( empresa)? $/;
 
-/** As empresas do número citadas no texto, com o jeito da citação: `clara` = é dela que se fala, não uma parte do negócio. */
-function citadas<T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): { e: T; clara: boolean }[] {
-  const t = limpo(texto);
-  const achadas = empresas.map(e => ({ e, n: nomeParaComparar(e.nome) })).filter(x => x.n.length >= 4 && t.includes(' ' + x.n + ' '));
+/** `clara`: é dela que se fala; `negada`: "não é a Mercado Sul"; `fora`: é outra parte do negócio; nada disso: não dá para saber. */
+export interface EmpresaNoTexto<T> { e: T; clara: boolean; negada: boolean; fora: boolean }
+
+/** As empresas do número que aparecem no texto. A negação e o jeito de citar valem só no trecho, até a vírgula ou o ponto: "Não, é a Mercado Sul". */
+export function empresasNoTexto<T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): EmpresaNoTexto<T>[] {
+  const p: string[] = [], comeca: boolean[] = [];
+  for (const trecho of semAcento(texto).split(/[,.;:!?|()\n]+/)) trecho.split(/[^a-z0-9]+/).filter(Boolean).forEach((x, k) => { p.push(x); comeca.push(k === 0); });
+  const nomes = empresas.map(e => ({ e, n: nomeParaComparar(e.nome) })).filter(x => x.n.length >= 4);
+  const achadas = nomes.flatMap(({ e, n }) => {
+    const q = n.split(' '), onde = p.map((_, i) => i).filter(i => q.every((x, k) => p[i + k] === x));
+    return onde.length ? [{ e, n, tam: q.length, onde }] : [];
+  });
   // "Fito Alimentos" também contém "Fito": vale o nome mais completo
-  return achadas.filter(x => !achadas.some(y => y.n !== x.n && (' ' + y.n + ' ').includes(' ' + x.n + ' '))).flatMap(({ e, n }) => {
-    const antes: string[] = [];
-    for (let i = t.indexOf(' ' + n + ' '); i >= 0; i = t.indexOf(' ' + n + ' ', i + 1)) if (!NEGADA.test(t.slice(0, i + 1)) && t.slice(i + n.length + 2) !== 'nao ') antes.push(t.slice(0, i + 1));
-    return antes.length ? [{ e, clara: antes.some(a => !DE_FORA.test(a) && !(PARA_ELA.test(a) && NEGOCIO.test(a))) }] : [];
+  return achadas.filter(x => !achadas.some(y => y.n !== x.n && (' ' + y.n + ' ').includes(' ' + x.n + ' '))).map(({ e, tam, onde }) => {
+    const vezes = onde.map(i => {
+      let de = i, ate = i + tam;
+      while (de > 0 && !comeca[de]) de--;
+      while (ate < p.length && !comeca[ate]) ate++;
+      const antes = ' ' + p.slice(de, i).map(x => x + ' ').join('');
+      const depois = p.slice(i + tam, ate).join(' ').replace(/^((ltda|me|mei|epp|eireli|s a|sa|ss)( |$))+/, '');
+      // "Padaria Boa não, da Mercado Sul"; sem a vírgula, o "não" fica entre as duas e nega as duas: a Sona pergunta
+      const naoDepois = depois === 'nao' || (/^nao( (e|eh|a|o|da|do|de|pra|para|sim))* /.test(depois + ' ') && nomes.some(y => y.e !== e && depois.replace(/^nao( (e|eh|a|o|da|do|de|pra|para|sim))* /, '').startsWith(y.n)));
+      const negada = NEGADA.test(antes) || naoDepois, fora = DE_FORA.test(antes);
+      return { negada, fora, clara: !negada && !fora && !NEGOCIO.test(antes) };
+    });
+    const valem = vezes.filter(v => !v.negada);
+    return { e, negada: !valem.length, fora: valem.length > 0 && valem.every(v => v.fora), clara: valem.some(v => v.clara) };
   });
 }
 
-/** As empresas do número que aparecem no texto (a legenda, o nome do arquivo), claras ou não; as negadas ficam de fora. */
-export const empresasCitadas = <T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): T[] => citadas(texto, empresas).map(x => x.e);
-
 /**
  * A empresa escrita na mensagem ("..., da empresa Mercado Sul LTDA"), só entre as do número. Duas com o mesmo nome (matriz e
- * filial), duas citadas, a negada ("não é a Mercado Sul") ou a que é parte do negócio ("vendi para a Mercado Sul"): null, e a
- * conversa segue como estava (ou a Sona pergunta).
+ * filial), duas citadas, a negada ou a que é parte do negócio: null, e a conversa segue como estava (ou a Sona pergunta).
  */
 export function empresaDita<T extends Pick<EmpresaDoAtendimento, 'nome'>>(texto: string, empresas: readonly T[]): T | null {
-  const c = citadas(texto, empresas);
+  const c = empresasNoTexto(texto, empresas).filter(x => !x.negada);
   return c.length === 1 && (c[0].clara || soONomeDaEmpresa(texto, c[0].e.nome)) ? c[0].e : null;
 }
+
+/** O texto põe em dúvida a empresa da conversa (negou-a, ou citou só outra sem deixar claro)? Então é melhor perguntar. */
+export function duvidaDaEmpresa<T extends Pick<EmpresaDoAtendimento, 'nome' | 'codigo'>>(texto: string, empresas: readonly T[], atual: string): boolean {
+  if (empresaDita(texto, empresas)) return false;
+  const c = empresasNoTexto(texto, empresas), dela = c.find(x => x.e.codigo === atual);
+  return dela ? dela.negada : c.some(x => !x.negada && !x.fora);
+}
+
+/** O pedido escrito antes da pergunta "Qual delas?" ainda vale por meio dia; depois, é assunto velho. */
+export const PENDENTE_VALE_MS = 12 * 3600000;

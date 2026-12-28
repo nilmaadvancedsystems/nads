@@ -5758,7 +5758,7 @@ const FRASES_DO_IMPOSTO = {
 };
 const frase$4 = (qual, voz, trocas = {}) => dizer(voz, FRASES_DO_IMPOSTO[qual], trocas);
 const limpo$6 = (t) => t.replace(/%/g, " por cento ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const palavras$2 = (t) => t.split(" ").filter(Boolean).length;
+const palavras$3 = (t) => t.split(" ").filter(Boolean).length;
 const conhecidos = (t) => CONHECIDOS.filter(([r]) => r.test(t)).map(([, nome]) => nome);
 const DA_EMPRESA = /\b(abrir|abertura|constituir|fechar|encerrar|baixar|dar baixa|virar|me tornar|ser)\b/;
 const DE_PAGAR = /\b(guias?|das|boletos?|pag\w+|i[mn]postos?|venc\w+|atras\w+|esquec\w+|parcel\w+)\b/;
@@ -5941,7 +5941,7 @@ const encaminha = (d, i) => ({
 function ditoNoTexto(texto, motivo, qual) {
 	const t = limpo$6(texto), nomes = qual === OUTROS ? conhecidos(t) : [], duvida = motivo === "duvida" ? duvidaDita(qual, t) : void 0;
 	const aponta = !qual && Object.values(DUVIDAS).flat().some((x) => x.rotulo !== OUTRA_DUVIDA$1 && x.dita.test(t));
-	const dito = motivo === "duvida" && !duvida && (aponta || PAGOU_ERRADO.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras$2(t) >= 6) ? organizarOPedido(texto) : "";
+	const dito = motivo === "duvida" && !duvida && (aponta || PAGOU_ERRADO.test(t) || /\?/.test(texto) || E_PERGUNTA.test(t) || palavras$3(t) >= 6) ? organizarOPedido(texto) : "";
 	return {
 		...motivo ? { motivo } : {},
 		...qual ? { qual } : {},
@@ -6004,7 +6004,7 @@ function passoDoImposto(d, texto, voz, voto) {
 		return seguinte$3(d, novo, voto === "duvida" ? novo.duvida === OUTRA_DUVIDA$1 ? frase$4("outros", voz) : "" : fala(novo, voto === "ajuda" ? "motivo" : "qual"), voz);
 	}
 	if (ehSoCumprimento(texto) || ehOkOuObrigado(texto) || !/[\p{L}\p{N}]/u.test(texto)) return null;
-	const t = limpo$6(texto), curto = palavras$2(t) <= 3 && !/\?/.test(texto);
+	const t = limpo$6(texto), curto = palavras$3(t) <= 3 && !/\?/.test(texto);
 	if (d.etapa === "outro") {
 		if (i.qual !== OUTROS || i.outro) {
 			const dito = NAO_QUIS_DIZER.test(t) ? "" : organizarOPedido(texto);
@@ -6014,7 +6014,7 @@ function passoDoImposto(d, texto, voz, voto) {
 			});
 		}
 		const dito = impostoDito(texto), nomes = conhecidos(t);
-		if (dito && dito !== OUTROS && palavras$2(t) <= 2) return seguinte$3(d, {
+		if (dito && dito !== OUTROS && palavras$3(t) <= 2) return seguinte$3(d, {
 			...i,
 			qual: dito
 		}, frase$4("li", voz, { o: doImposto({ qual: dito }).o }), voz);
@@ -6050,7 +6050,7 @@ function passoDoImposto(d, texto, voz, voto) {
 			...i,
 			dito: "não sabe qual é o imposto"
 		});
-		if (palavras$2(t) <= 4 && !/\?/.test(texto) && !E_CONVERSA.test(t) && /[a-z]{2}/.test(t)) return encaminha(d, {
+		if (palavras$3(t) <= 4 && !/\?/.test(texto) && !E_CONVERSA.test(t) && /[a-z]{2}/.test(t)) return encaminha(d, {
 			...i,
 			qual: OUTROS,
 			outro: organizarOPedido(texto) || texto.trim().slice(0, 80)
@@ -7239,7 +7239,7 @@ const ehPedido = (texto) => {
 };
 const podeIr = (i) => i.aprovado && !!i.resposta.trim() && !/\*menu\*|digite|responda menu|confirmar com (a equipe|o dp|o fiscal|o cont[aá]bil)/i.test(i.resposta);
 const jeitos = (i) => i.pergunta.split(",").map((x) => x.trim()).filter(Boolean);
-function palavras$1(t) {
+function palavras$2(t) {
 	const saida = [];
 	for (const inteira of t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/)) {
 		const raiz = palavrasDoSaber(inteira)[0];
@@ -7264,7 +7264,7 @@ const DUAS_PERGUNTAS = /\?.*[a-z0-9].*\?|[a-z0-9] (e|tambem|alem disso|outra coi
 const MAX_SOBRAS = 3;
 const respostaPronta = (texto, itens) => achar(texto, itens, "");
 function achar(texto, itens, assunto) {
-	const dele = palavras$1(texto), doAssunto = palavras$1(assunto), ws = [...dele, ...doAssunto.filter((a) => !dele.some((w) => mesma(w, a)))];
+	const dele = palavras$2(texto), doAssunto = palavras$2(assunto), ws = [...dele, ...doAssunto.filter((a) => !dele.some((w) => mesma(w, a)))];
 	if (!dele.length || dele.length > 40 || ehPedido(texto) || DUAS_PERGUNTAS.test(limpo$3(texto.replace(/(^|\s)[éÉ](?=\s|$)/g, "$1eh")))) return null;
 	const negou = nega(texto);
 	const soReforma = palavrasDoSaber("reforma tributária");
@@ -7274,7 +7274,7 @@ function achar(texto, itens, assunto) {
 		let nota = 0;
 		const usadas = [];
 		for (const j of jeitos(item)) {
-			const p = palavras$1(j);
+			const p = palavras$2(j);
 			if (!p.length || DA_REFORMA.test(item.id) && p.every((w) => soReforma.includes(w.raiz)) || negou && !nega(j)) continue;
 			const certas = p.filter((w) => ws.some((x) => mesma(x, w)));
 			const erradas = p.filter((w) => !certas.includes(w));
@@ -9739,8 +9739,20 @@ const ENTRADA_DA_AREA = "https://nilmacontabilidade.com/cliente";
 const linkDaArea = (token, aba = "") => /^[0-9a-f]{40}$/.test(String(token || "")) ? "https://cliente.nilmacontabilidade.com/cliente/" + String(token) + (aba ? "/" + aba : "") : "";
 const DA_AREA = /\b(area (d[oe]s? )?clientes?|portal (d[oe]s? )?clientes?)\b/;
 const SO_DA_AREA = new Set("oi ola bom boa dia tarde noite tudo bem td blz por favor pf pfv gentileza obrigado obrigada ajuda ajudar eu me a o as os um uma e de do da dos das no na em ao pra para pro que qual quais cade eh ta esta estou to aqui ai la minha meu voces vcs voce vc sou cliente clientes quero queria preciso gostaria pode podem poderia manda mande mandar passa passe passar envia enviar enviem informa sabe dizer como onde fica faco faz fazer entro entrar entra acesso acessar acessa acesse abro abrir logar logo link endereco site area portal app aplicativo login nilma contabilidade escritorio senha esqueci esqueceu perdi trocar mudar criar crio cadastrar redefinir resetar recuperar alterar nova novo primeira primeiro vez nao lembro sei tenho consigo consegui conseguindo".split(" "));
-function pedidoDaArea(texto) {
-	const t = texto.split("\n").map((l) => semAcento(l).replace(/[^a-z0-9]+/g, " ").trim().replace(/\b(a )?minha empresa e\b.*$/, "")).join(" ").replace(/\s+/g, " ").trim();
+const palavras$1 = (x) => semAcento(x).replace(/[^a-z0-9]+/g, " ").trim();
+function pedidoDaArea(texto, nomes = []) {
+	const t = texto.split("\n").map((l) => {
+		const m = /^(.*?)(?:\ba )?\bminha empresa e\b:?(.*)$/.exec(semAcento(l));
+		if (!m) return palavras$1(l);
+		let resto = palavras$1(m[2]);
+		const nome = nomes.map(nomeParaComparar).sort((a, b) => b.length - a.length).find((n) => n && (" " + resto + " ").includes(" " + n + " "));
+		if (nome) resto = (" " + resto + " ").replace(new RegExp(" " + nome + "( (ltda|me|mei|epp|eireli|s a|sa|ss|unipessoal|limitada))* "), " ").trim();
+		else {
+			const [primeiro, ...mais] = m[2].split(/[.,;!?]+/);
+			resto = (palavras$1(primeiro).split(" ").length <= 3 ? "" : palavras$1(primeiro) + " ") + palavras$1(mais.join(" "));
+		}
+		return palavras$1(m[1]) + " " + resto;
+	}).join(" ").replace(/\s+/g, " ").trim();
 	if (!t || t.split(" ").some((p) => !SO_DA_AREA.has(p))) return null;
 	if (/\bsenha\b/.test(t)) return /\b(esqueci|esqueceu|perdi|trocar|mudar|criar|crio|cadastrar|redefinir|resetar|recuperar|alterar|nova|primeir[ao]|nao (lembro|sei|tenho)|qual|cade)\b/.test(t) ? "senha" : null;
 	if (/\bnao (consigo|consegui|estou conseguindo|to conseguindo) (entrar|acessar|logar|abrir)( n[oa]| o| a| em)? (area|portal|site|app|aplicativo)\b/.test(t)) return "senha";
@@ -9765,28 +9777,59 @@ const soONomeDaEmpresa = (texto, nome) => {
 };
 const NEGADA = /\b(nao|nem|sem ser|exceto|menos)( (e|eh|era|foi|seria|a|o|da|do|de|pra|para|na|no|empresa|quero|mais|com))* $/;
 const DE_FORA = /\b(compr(ei|amos|ou|ar)|vend(i|emos|eu|er)|receb(i|emos|eu)|pagu?(ei|amos|ou|ar)|cobr(ei|amos|ou|ar)|devo|devemos|clientes?|fornecedor(a|es)?|contra)( (d?[ao]|de|para|pra|pro|com|n[ao]|empresa))* $/;
-const NEGOCIO = /\b(vend\w*|compr\w*|notas?|nf ?s?e|emit\w*|receb\w*|clientes?|fornecedor\w*|contratos?|boletos?|cobr\w*|prest\w*|servicos?)\b/;
-const PARA_ELA = /\b(para|pra|pro|com|na|no)( [ao])?( empresa)? $/;
-function citadas(texto, empresas) {
-	const t = limpo(texto);
-	const achadas = empresas.map((e) => ({
+const NEGOCIO = /\b(vend\w*|compr\w*|notas?|nf ?s?e|emit\w*|cobr(ar|ei|amos|anca)|prest\w*)\b.*\b(para|pra|pro|com|na|no)( [ao])?( empresa)? $/;
+function empresasNoTexto(texto, empresas) {
+	const p = [], comeca = [];
+	for (const trecho of semAcento(texto).split(/[,.;:!?|()\n]+/)) trecho.split(/[^a-z0-9]+/).filter(Boolean).forEach((x, k) => {
+		p.push(x);
+		comeca.push(k === 0);
+	});
+	const nomes = empresas.map((e) => ({
 		e,
 		n: nomeParaComparar(e.nome)
-	})).filter((x) => x.n.length >= 4 && t.includes(" " + x.n + " "));
-	return achadas.filter((x) => !achadas.some((y) => y.n !== x.n && (" " + y.n + " ").includes(" " + x.n + " "))).flatMap(({ e, n }) => {
-		const antes = [];
-		for (let i = t.indexOf(" " + n + " "); i >= 0; i = t.indexOf(" " + n + " ", i + 1)) if (!NEGADA.test(t.slice(0, i + 1)) && t.slice(i + n.length + 2) !== "nao ") antes.push(t.slice(0, i + 1));
-		return antes.length ? [{
+	})).filter((x) => x.n.length >= 4);
+	const achadas = nomes.flatMap(({ e, n }) => {
+		const q = n.split(" "), onde = p.map((_, i) => i).filter((i) => q.every((x, k) => p[i + k] === x));
+		return onde.length ? [{
 			e,
-			clara: antes.some((a) => !DE_FORA.test(a) && !(PARA_ELA.test(a) && NEGOCIO.test(a)))
+			n,
+			tam: q.length,
+			onde
 		}] : [];
 	});
+	return achadas.filter((x) => !achadas.some((y) => y.n !== x.n && (" " + y.n + " ").includes(" " + x.n + " "))).map(({ e, tam, onde }) => {
+		const valem = onde.map((i) => {
+			let de = i, ate = i + tam;
+			while (de > 0 && !comeca[de]) de--;
+			while (ate < p.length && !comeca[ate]) ate++;
+			const antes = " " + p.slice(de, i).map((x) => x + " ").join("");
+			const depois = p.slice(i + tam, ate).join(" ").replace(/^((ltda|me|mei|epp|eireli|s a|sa|ss)( |$))+/, "");
+			const naoDepois = depois === "nao" || /^nao( (e|eh|a|o|da|do|de|pra|para|sim))* /.test(depois + " ") && nomes.some((y) => y.e !== e && depois.replace(/^nao( (e|eh|a|o|da|do|de|pra|para|sim))* /, "").startsWith(y.n));
+			const negada = NEGADA.test(antes) || naoDepois, fora = DE_FORA.test(antes);
+			return {
+				negada,
+				fora,
+				clara: !negada && !fora && !NEGOCIO.test(antes)
+			};
+		}).filter((v) => !v.negada);
+		return {
+			e,
+			negada: !valem.length,
+			fora: valem.length > 0 && valem.every((v) => v.fora),
+			clara: valem.some((v) => v.clara)
+		};
+	});
 }
-const empresasCitadas = (texto, empresas) => citadas(texto, empresas).map((x) => x.e);
 function empresaDita(texto, empresas) {
-	const c = citadas(texto, empresas);
+	const c = empresasNoTexto(texto, empresas).filter((x) => !x.negada);
 	return c.length === 1 && (c[0].clara || soONomeDaEmpresa(texto, c[0].e.nome)) ? c[0].e : null;
 }
+function duvidaDaEmpresa(texto, empresas, atual) {
+	if (empresaDita(texto, empresas)) return false;
+	const c = empresasNoTexto(texto, empresas), dela = c.find((x) => x.e.codigo === atual);
+	return dela ? dela.negada : c.some((x) => !x.negada && !x.fora);
+}
+const PENDENTE_VALE_MS = 432e5;
 
 //#endregion
 //#region packages/core/src/areaCliente/atendimentosDoWhatsapp.ts
@@ -15102,6 +15145,7 @@ exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
+exports.PENDENTE_VALE_MS = PENDENTE_VALE_MS;
 exports.PERGUNTAS_DA_ESPERA = PERGUNTAS_DA_ESPERA;
 exports.PERGUNTAS_DA_ESPERA_NA_FILA = PERGUNTAS_DA_ESPERA_NA_FILA;
 exports.PERGUNTAS_DA_PESSOA = PERGUNTAS_DA_PESSOA;
@@ -15243,6 +15287,7 @@ exports.dizer = dizer;
 exports.doSetorSemEmpresa = doSetorSemEmpresa;
 exports.documentosDitos = documentosDitos;
 exports.documentosParaOClaude = documentosParaOClaude;
+exports.duvidaDaEmpresa = duvidaDaEmpresa;
 exports.duvidaEscolhida = duvidaEscolhida;
 exports.ehFreioDoChip = ehFreioDoChip;
 exports.ehGrupo = ehGrupo;
@@ -15255,7 +15300,7 @@ exports.emMensagens = emMensagens;
 exports.emocaoDoCliente = emocaoDoCliente;
 exports.empresaDita = empresaDita;
 exports.empresaEscolhida = empresaEscolhida;
-exports.empresasCitadas = empresasCitadas;
+exports.empresasNoTexto = empresasNoTexto;
 exports.encerraSozinhoEm = encerraSozinhoEm;
 exports.enqueteDaEspera = enqueteDaEspera;
 exports.enqueteDaPessoa = enqueteDaPessoa;

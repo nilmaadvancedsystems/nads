@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { empresaDita, empresasCitadas, linhasDosPedidos, linkDaArea, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea, soONomeDaEmpresa } from './whatsappArea';
+import { duvidaDaEmpresa, empresaDita, empresasNoTexto, linhasDosPedidos, linkDaArea, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea, soONomeDaEmpresa } from './whatsappArea';
 import { informacoesDaEmpresa, REGRAS_DA_CONVERSA } from './whatsappAtendimento';
 import { errosDaFrase } from './whatsappJeitoDaSona';
 
@@ -41,6 +41,11 @@ describe('o link e a senha da Área', () => {
   it.each(['não consigo acessar o site do Simples Nacional', 'não consigo entrar no portal do contribuinte', 'não consigo acessar o site da Sefaz', 'não consigo abrir o aplicativo do ponto', 'esqueci a senha do site da Caixa',
     'Onde vejo minha rescisão na área do cliente?', 'onde assino as férias na área do cliente', 'já olhei na área do cliente e não entendi como lançar o prolabore, onde fica?',
     'Bom dia\nqual o link da área do cliente?\nquero demitir a Joana hoje', 'me manda o link da área do cliente e o balanço de novembro'])('tem outro assunto, segue como sempre: %s', t => expect(pedidoDaArea(t)).toBeNull());
+  it('o que vem depois do nome da empresa conta', () => {
+    const tela = 'Olá! Sou cliente e não consigo entrar na Área do Cliente. A minha empresa é: ', nomes = ['MERCADO SUL LTDA', 'PADARIA BOA LTDA'];
+    for (const t of ['Mercado Sul', 'Mercado Sul LTDA.', 'Mercado Sul\nobrigada', 'Mercadinho']) expect(pedidoDaArea(tela + t, nomes)).toBe('senha');
+    for (const t of ['Mercado Sul. Preciso também da guia do DAS que vence hoje', 'Mercado Sul, já criei a senha e o e-mail não chegou', 'Mercado Sul preciso da guia', 'Mercadinho. Preciso da guia do DAS']) expect(pedidoDaArea(tela + t, nomes)).toBeNull();
+  });
   it('o cumprimento em outra mensagem não atrapalha', () => expect(pedidoDaArea('Bom dia\ntudo bem?\nqual o link da área do cliente?')).toBe('link'));
   it('as respostas têm o jeito da Sona e nunca o link com código', () => {
     for (const f of [...respostaDaArea('link'), ...respostaDaArea('senha')]) {
@@ -69,10 +74,15 @@ describe('a empresa escrita na mensagem', () => {
   const DUAS = [E('1', 'MERCADO SUL LTDA'), E('2', 'PADARIA BOA LTDA')];
   it.each([['não é a Mercado Sul', null], ['não é da Mercado Sul, é da Padaria Boa', '2'], ['a Mercado Sul não', null], ['fiz uma venda para a Mercado Sul, preciso emitir a nota', null], ['comprei da Mercado Sul', null],
     ['chegou nota do fornecedor Mercado Sul', null], ['não recebi a guia do DAS da Mercado Sul', '1'], ['paguei o DAS da Mercado Sul', '1'], ['extrato da Padaria Boa', '2'], ['me manda o DAS mercado sul', '1'], ['para a Mercado Sul', '1'],
-    ['quero o balanço para a Mercado Sul', '1'], ['Mercado Sul ou Padaria Boa', null]] as const)('%s → %s', (t, quem) => expect(empresaDita(t, DUAS)?.codigo ?? null).toBe(quem));
+    ['quero o balanço para a Mercado Sul', '1'], ['Mercado Sul ou Padaria Boa', null],
+    // o "não" vale só no trecho dele
+    ['a guia da Padaria Boa não, da Mercado Sul', '1'], ['Padaria Boa não, Mercado Sul', '1'], ['Não, é a Mercado Sul', '1'], ['não, da Mercado Sul', '1'], ['Não\nMercado Sul', '1'], ['Padaria Boa não Mercado Sul', null],
+    ['Padaria Boa LTDA não, é da Mercado Sul', '1'], ['me manda os boletos pra Mercado Sul', '1'], ['cadê o contrato social? é pra Mercado Sul', '1'], ['preciso da nota da compra. manda o DAS pra Mercado Sul', '1']] as const)('%s → %s', (t, quem) => expect(empresaDita(t, DUAS)?.codigo ?? null).toBe(quem));
+  it.each([['não é da Padaria Boa', '2', true], ['essa guia não é da Padaria Boa, é da outra', '2', true], ['preciso emitir a nota para a Mercado Sul', '2', true], ['comprei da Mercado Sul', '2', false], ['não é da Mercado Sul', '2', false],
+    ['me manda o DAS', '2', false], ['o DAS da Mercado Sul', '2', false], ['vendi da Padaria Boa para a Mercado Sul', '2', false]] as const)('%s, na conversa da %s: pergunta = %s', (t, atual, sim) => expect(duvidaDaEmpresa(t, DUAS, atual)).toBe(sim));
   it('só o nome é só o nome: com um pedido ou uma reclamação junto, não', () => {
     for (const t of ['a Mercado Sul', 'é da Mercado Sul mesmo', 'Bom dia, Mercado Sul LTDA por favor']) expect(soONomeDaEmpresa(t, DUAS[0].nome)).toBe(true);
     for (const t of ['guia do DAS da Mercado Sul', 'que absurdo, é a Mercado Sul', 'oi']) expect(soONomeDaEmpresa(t, DUAS[0].nome)).toBe(false);
   });
-  it('as citadas no nome do arquivo', () => expect(empresasCitadas(' | NF_Mercado-Sul 12.pdf', DUAS).map(e => e.codigo)).toEqual(['1']));
+  it('as citadas no nome do arquivo', () => expect(empresasNoTexto(' | NF_Mercado-Sul 12.pdf', DUAS).map(x => x.e.codigo)).toEqual(['1']));
 });

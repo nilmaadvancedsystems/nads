@@ -3421,6 +3421,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(CLIENTE_FONE, 'é da Padaria Boa'));
       await manda(pdf('extrato.pdf', 'extrato da Mercado Bom')); await espera(250);
       igual('a legenda vale mais que a empresa escolhida antes', [enviados(x.db).length, enviados(x.db, B).length], [0, 1]);
+      const naPasta = () => [...x.db._docs.keys()].filter(k => /^enviosSecretario\/[^/]+$/.test(k)).length;
+      const antesDeNegar = naPasta();
+      await manda(pdf('extrato.pdf', 'esse não é da Mercado Bom')); await espera(250);
+      igual('a legenda nega a empresa da conversa: nem pasta nem Área', [naPasta() - antesDeNegar, enviados(x.db).length, enviados(x.db, B).length], [0, 0, 1]);
       await manda(pdf('NF Padaria Boa 12.pdf')); await espera(250);
       igual('o nome do arquivo cita a outra: não vai para a Área de nenhuma', [enviados(x.db).length, enviados(x.db, B).length], [0, 1]);
       x = comDuas({ arquivos: true, ia: false });
@@ -3472,6 +3476,15 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       verdade('a resposta mais longa leva junto o pedido de antes', /me manda o balanço/.test(longa) && /até amanhã/.test(longa));
       const [comPedido] = await pergunta('a guia do DAS da Padaria Boa');
       verdade('o nome com outro pedido: o pedido não se perde', /guia do DAS/.test(comPedido) && /me manda o balanço/.test(comPedido));
+      const [velho] = await pergunta('preciso da folha de dezembro da Padaria Boa', 10 * 24 * 60);
+      verdade('dez dias depois, o pedido velho não volta', /folha de dezembro/.test(velho) && !/me manda o balanço/.test(velho));
+      x = comDuas({ iaCuida: true });
+      saidaDoClaude = () => RESPOSTA;
+      await Z.receber(texto(CLIENTE_FONE, 'me manda o balanço da Padaria Boa'));
+      await Z.receber(texto(CLIENTE_FONE, 'preciso emitir uma nota para a Mercado Bom'));
+      igual('citou a outra sem deixar claro: pergunta, sem passar pela IA', [perguntasAoClaude.length, /Qual delas/.test(JSON.stringify(x.sock.mandadas.slice(-2)))], [1, true]);
+      await Z.receber(texto(CLIENTE_FONE, 'Padaria Boa'));
+      verdade('e o pedido segue pela escolhida', perguntasAoClaude.length === 2 && /emitir uma nota/.test(perguntasAoClaude[1]) && /Padaria Boa/.test(perguntasAoClaude[1]));
       const [tarde] = await pergunta('a Padaria Boa', 40);
       verdade('o nome 40 minutos depois ainda vale', /me manda o balanço/.test(tarde));
     }

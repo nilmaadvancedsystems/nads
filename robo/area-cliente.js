@@ -108,7 +108,8 @@ async function levarAtendimentos(db, ref, log) {
         });
       }
     }
-  } catch (e) { log('Área do Cliente: os atendimentos do WhatsApp não foram para o link novo -', e.message); }
+    return true;
+  } catch (e) { log('Área do Cliente: os atendimentos do WhatsApp não foram para o link novo -', e.message); return false; }
 }
 
 /**
@@ -126,7 +127,8 @@ async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, paus
   for (let i = 0; i < candidatos.length; i += lote) {
     for (const ref of candidatos.slice(i, i + lote)) {
       if ((await ref.get()).exists) continue;
-      await levarAtendimentos(db, ref, log);
+      // sem a cópia, o antigo fica para a varredura do dia seguinte (sem o documento do link, o cliente já não o lê)
+      if (!(await levarAtendimentos(db, ref, log))) continue;
       await db.recursiveDelete(ref);
       apagados.push(ref.id);
     }

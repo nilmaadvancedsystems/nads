@@ -320,7 +320,7 @@ if (modulo) igual('o area-cliente.js carrega e exporta o iniciar', typeof modulo
 // um banco de mentira: listDocuments traz os links vivos e os tokens sem documento que ainda têm subcoleções
 function bancoDeMentira(existem, faltam) {
   const apagados = [];
-  const ref = id => ({ id, get: async () => ({ exists: existem.includes(id) }) });
+  const ref = id => ({ id, get: async () => ({ exists: existem.includes(id) }), collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }) }) });
   return {
     apagados,
     collection: nome => ({ listDocuments: async () => (nome === 'areasCliente' ? [...existem, ...faltam].map(ref) : []), doc: ref }),
@@ -352,6 +352,13 @@ if (modulo) {
     esperar.push(modulo.limparEspelhosOrfaos(db, new Set([NOVO]), (...m) => erros.push(m.join(' ')), { so: [TROCADO], pausaMs: 0 }).then(() => {
       igual('troca de link: os atendimentos da empresa vão para o novo, sem voltar a situação', docs.get('areasCliente/' + NOVO + '/resumo/atendimentos').itens.map(i => [i.protocolo, i.situacao]), [['2026-000003', 'concluido'], ['2026-000001', 'recebido']]);
       igual('troca de link: e o antigo sai', [sairam, erros.filter(e => /não foram/.test(e))], [[TROCADO], []]);
+    }));
+  }
+  {
+    const db = bancoDeMentira([VIVO], [REVOGADO]), semBanco = db.collection('areasCliente').doc(REVOGADO);
+    semBanco.collection = () => ({ doc: () => ({ get: async () => { throw new Error('UNAVAILABLE'); } }) });
+    esperar.push(modulo.limparEspelhosOrfaos({ collection: () => ({ doc: () => semBanco }), recursiveDelete: db.recursiveDelete }, new Set([VIVO]), () => {}, { so: [REVOGADO], pausaMs: 0 }).then(apagados => {
+      igual('a cópia dos atendimentos falhou: o antigo não é apagado, fica para o dia seguinte', [apagados, db.apagados], [[], []]);
     }));
   }
   const db2 = bancoDeMentira([VIVO], [REVOGADO]);

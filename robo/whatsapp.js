@@ -810,7 +810,14 @@ async function anotarEmpresaDita(r, agora) {
   if (r.tipo !== 'texto' || r.voto) return;
   const empresas = await empresasDoNumero(r.numero, deTeste(r.numero));
   const dita = empresas.length > 1 ? W.empresaDita(r.texto, empresas) : null;
-  if (dita) gravarAtendimento(r.numero, comEmpresaDita(lerAtendimento(r.numero), dita, agora));
+  const g = lerAtendimento(r.numero);
+  if (dita) gravarAtendimento(r.numero, comEmpresaDita(g, dita, agora));
+  else if (empresas.length > 1 && g && g.empresa && W.duvidaDaEmpresa(r.texto, empresas, g.empresa.codigo)) {
+    // "esses não são da Padaria": os próximos arquivos não vão para a pasta dela sem alguém conferir
+    const semCerteza = Object.assign({}, g, { menuEm: 0 });
+    delete semCerteza.empresaCerta;
+    gravarAtendimento(r.numero, semCerteza);
+  }
 }
 
 /**
@@ -1902,7 +1909,9 @@ async function guardarArquivo(m, r, agora, quieto) {
   if (dita) { conversa = comEmpresaDita(conversa, dita, agora); gravarAtendimento(r.numero, conversa); }
   // com mais de uma empresa no número, a escolhida no menu só vale por um dia (09/12/2026): depois, a equipe confere
   const escolhida = conversa && conversa.empresa && (empresas.length === 1 || agora - (conversa.menuEm || 0) < 864e5 || empresaEhCerta(r.numero, conversa.empresa.codigo, empresas)) ? empresas.find(e => e.codigo === conversa.empresa.codigo) : null;
-  const empresa = escolhida || (empresas.length === 1 ? empresas[0] : null);
+  // "esse não é da Padaria Boa": a guardada não serve, e a equipe confere
+  const negou = !!escolhida && empresas.length > 1 && W.empresasNoTexto(r.texto || '', empresas).some(x => x.negada && x.e.codigo === escolhida.codigo);
+  const empresa = negou ? null : escolhida || (empresas.length === 1 ? empresas[0] : null);
   if (!empresa) {
     // número fora do cadastro (fica só no celular) ou em mais de uma empresa (a equipe confere: o arquivo não vai para a pasta errada)
     if (empresas.length > 1) await avisarAEquipe(empresas[0], r, 'mandou um arquivo (' + (r.arquivo || r.tipo) + ') e o número está em mais de uma empresa');
@@ -1926,7 +1935,7 @@ async function guardarArquivo(m, r, agora, quieto) {
   await ref.update({ status: 'pendente' });
   // também em Documentos › Enviados da Área (28/12/2026): só com a empresa certa. Um DAS que ele mande não vira guia a pagar
   // a legenda ou o nome do arquivo citam outra empresa dele: na dúvida, fica só na pasta
-  const duvida = empresas.length > 1 && W.empresasCitadas((r.texto || '') + ' | ' + (r.arquivo || ''), empresas).some(e => e.codigo !== empresa.codigo);
+  const duvida = empresas.length > 1 && W.empresasNoTexto((r.texto || '') + ' | ' + (r.arquivo || ''), empresas).some(x => !x.negada && x.e.codigo !== empresa.codigo);
   if (!duvida && podeIrParaAArea(r.numero) && empresaEhCerta(r.numero, empresa.codigo, empresas)) {
     void ENVIADO.publicarEnviado(st.db, { empresas: [{ codigo: empresa.codigo }], arquivos: [{ nome, buffer }], area: 'contabil', em: new Date(agora).toISOString(), canal: 'WhatsApp (do cliente)' }, st.log,
       { lerGuia: async () => null, aceita: ENVIADO.ehDocumentoOuFoto, extra: { doCliente: true, canal: 'whatsapp' } }).catch(err => st.log('whatsapp: o arquivo do cliente não foi para a Área:', err.message));
@@ -3378,6 +3387,7 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   // que a guardada, e só entre as deste número
   const dita = !r.voto && empresas.length > 1 ? W.empresaDita(r.texto, empresas) : null;
   const naPergunta = !!guardada && guardada.etapa === 'empresa';
+  if (naPergunta && guardada.pendente && agora - Number(guardada.menuEm || 0) > W.PENDENTE_VALE_MS) { guardada = Object.assign({}, guardada, { historico: [] }); delete guardada.pendente; }
   if (dita && naPergunta && W.soONomeDaEmpresa(r.texto, dita.nome)) {
     // só o nome: a escolha na pergunta "Qual delas?", mesmo depois da meia hora em que o número vale
     r = Object.assign({}, r, { texto: String(empresas.indexOf(dita) + 1) });
@@ -3433,8 +3443,16 @@ async function atender(r, agora, opcoes = {}) {   // devolve true se o Claude re
   }
   // com o protocolo aberto (19/12/2026), o texto solto é de quem cuida dele: nem o "não entendi" nem o Claude; quem cuida responde pelo nads
   if (W.textoSoltoDoProtocolo(guardada, r.texto, agora, !!chaves.iaCuida)) { await esperarResposta(r, ''); return; }
-  // "qual o link da área?", "esqueci a senha" (28/12/2026): a resposta pronta, sem a IA; a segunda vez segue o caminho de sempre
-  const daArea = !opcoes.soClaude && !r.voto && empresas.length ? W.pedidoDaArea(r.texto) : null;
+  // citou outra empresa dele sem deixar claro, ou disse que não é a da conversa (28/12/2026): pergunta, com o pedido guardado
+  if (chaves.iaCuida && chaves.ia && !opcoes.soClaude && !r.voto && daConversa && empresas.length > 1 && W.duvidaDaEmpresa(r.texto, empresas, daConversa.codigo)) {
+    const conv = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'empresa', empresa: null, empresas: [], menuEm: agora, aguardando: true, invalidas: 0, historico: [], iaEm: 0, pendente: r.texto });
+    delete conv.empresaCerta;
+    gravarAtendimento(r.numero, conv);
+    await responderComEnquete(r.numero, W.textoDasEmpresas(empresas, agora));
+    return true;
+  }
+  // "qual o link da área?", "esqueci a senha (28/12/2026): a resposta pronta, sem a IA; a segunda vez segue o caminho de sempre
+  const daArea = !opcoes.soClaude && !r.voto && empresas.length ? W.pedidoDaArea(r.texto, empresas.map(e => e.nome)) : null;
   if (daArea && agora - Number((guardada && guardada.areaEm) || 0) > W.AREA_DE_NOVO_MS) {
     const [primeira, segunda] = W.respostaDaArea(daArea);
     const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: primeira + '\n' + segunda });
