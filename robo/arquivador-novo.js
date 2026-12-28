@@ -860,10 +860,13 @@ async function decidirUm(nome, rel, buffer, ctx, pronta) {
   if (!(ctx.manual && ctx.manual[rel]) && d.acao === 'NAO_IDENTIFICADO') { try { const m = require('./arquivador-migracao').decidir(entrada, ctx, d); if (m) d = m; } catch (e) { d.evidencias = (d.evidencias || []).concat('mapa da migração: ' + e.message); } }
   // a leva única dos NÃO IDENTIFICADOS (22/12/2026): sem tipo e com o cliente certo, CONTÁBIL\OUTROS DOCUMENTOS\ANO
   if (ctx.ultimoRecurso && d.acao === 'NAO_IDENTIFICADO' && !(ctx.manual && ctx.manual[rel])) d = R.ultimoRecurso(entrada, ctx, d) || d;
+  // (28/12/2026) o produtor rural que não está no Cadastro: a pasta só deles, fora das pastas de cliente
+  if (d.acao === 'NAO_IDENTIFICADO' && !(ctx.manual && ctx.manual[rel])) d = R.produtorSemCadastro(entrada, ctx, d) || d;
   // a imagem que nem as regras nem o mapa decidiram, depois do OCR: DESCARTAR (Vitor, 28/10/2026)
   if (!(ctx.manual && ctx.manual[rel])) d = R.descarteDaImagem(entrada, d);
   if (!(ctx.manual && ctx.manual[rel])) d = fotoRepetida(entrada, d, ctx, rel);
-  if (d.acao === 'ARQUIVAR') { d.raiz = raizDoAno(ctx.clientes, d.anoRaiz); for (const cp of d.copias || []) cp.raiz = raizDoAno(ctx.clientes, cp.anoRaiz || d.anoRaiz); }
+  if (d.acao === 'ARQUIVAR' && d.foraDoCadastro) d.raiz = path.join(path.dirname(ctx.clientes), R.PASTA_SEM_CADASTRO);
+  else if (d.acao === 'ARQUIVAR') { d.raiz = raizDoAno(ctx.clientes, d.anoRaiz); for (const cp of d.copias || []) cp.raiz = raizDoAno(ctx.clientes, cp.anoRaiz || d.anoRaiz); }
   if (d.acao === 'ARQUIVAR') pastaDoFornecedorQueJaExiste(d, ctx);
   if (d.acao === 'ARQUIVAR' && d.documentoPessoal) pastaDeDocumentosQueJaExiste(d, ctx);
   const item = { rel, nome, hash: entrada.hash, decididoPor: d.decididoPor || null, acao: d.acao, motivo: d.motivo || null, codigo: d.codigo || null, confianca: d.confianca, tipo: d.tipo || null, setor: d.setor || null,

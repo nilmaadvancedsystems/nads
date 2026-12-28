@@ -5097,6 +5097,39 @@ function produtorDaPasta(rel, texto, cad) {
   return !cand.length ? null : cand.length === 1 ? { cliente: cand[0].codigo } : { ambiguos: cand.map(c => c.codigo) };
 }
 /**
+ * (28/12/2026, decisão do dono: "Criar uma pasta") o produtor rural que não está no Cadastro: os papéis da pasta dele saem de NÃO IDENTIFICADOS para
+ * G:\\Meu Drive\\PRODUTORES SEM CADASTRO\\<NOME>\\<as mesmas subpastas de origem>, com o nome original. Quem for cadastrado depois volta sozinho à regra normal.
+ * Fica para uma pessoa: o nome igual ou parecido com o de um cliente (até inativo), o papel com o CPF/CNPJ de um cliente, o que já tem cliente e o que fica por decisão.
+ */
+const PASTA_SEM_CADASTRO = 'PRODUTORES SEM CADASTRO';
+function distancia(a, b) {
+  let ant = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const l = [i]; for (let j = 1; j <= b.length; j++) l[j] = Math.min(ant[j] + 1, l[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = l; }
+  return ant[b.length];
+}
+function produtorSemCadastro(entrada, ctx, d) {
+  if (!d || d.acao !== 'NAO_IDENTIFICADO' || d.ficaNi || d.contaAmbigua || d.cliente != null || (entrada.ocr && entrada.ocr.erro)) return null;
+  const partes = partesDoCaminho(entrada.rel || ''), i = partes.findIndex(p => norm(p).trim() === 'PRODUTOR RURAL');
+  if (i < 0 || partes.length < i + 3) return null;
+  const palavras = s => norm(String(s || '')).replace(/\s+-\s+.*$/, '').split(/[^A-Z]+/).filter(Boolean);
+  const nome = String(partes[i + 1]).replace(/\s+-\s+.*$/, '').trim(), w = palavras(nome);
+  // só nome de gente, com sobrenome: "FAZENDA COMADANTE", "AURORA" e a pasta de um mês não dizem quem é o produtor
+  if (w.filter(x => x.length > 2).length < 2 || /\d/.test(nome) || /^(FAZENDA|FAZ|SITIO|CHACARA|NOTAS?|DOCUMENTOS?|GTAS?|PRODUTOR)$/.test(w[0])) return null;
+  const junto = w.join(''), fortes = w.filter(x => x.length > 2);
+  for (const c of ctx.cadastro.porCod.values()) for (const r of [c.razao, c.fantasia].concat(c.outrosNomes || [])) {
+    const q = palavras(r), qf = q.filter(x => x.length > 2);
+    if (qf.length < 2) continue;
+    if ((qf[0] === fortes[0] && qf[1] === fortes[1]) || (Math.abs(q.join('').length - junto.length) <= 2 && distancia(q.join(''), junto) <= 2)) return null;
+  }
+  const bruto = Array.isArray(entrada.texto) ? entrada.texto.join('\n') : String(entrada.texto || entrada.txt || '');
+  if (documentosDoTexto(bruto).some(y => !ESCRITORIO.has(y.doc) && clientesDoDoc(y.doc, ctx.cadastro).length)) return null;
+  const limpa = p => String(p).replace(/[<>:"/|?*]/g, ' ').replace(/[. ]+$/, '').trim();
+  const sub = [nome].concat(partes.slice(i + 2, -1)).map(limpa).filter(Boolean);
+  return { acao: 'ARQUIVAR', foraDoCadastro: true, cliente: null, comoCliente: 'semCadastro', confianca: 0.9, tipo: 'PRODUTOR SEM CADASTRO', setor: null, pastaCliente: PASTA_SEM_CADASTRO + '\\' + sub[0], destinoRelativo: sub.join('\\'),
+    nomeOriginal: entrada.nome, nomeFinal: nomeSeguro(entrada.nome), ocr: entrada.ocr || null, fonte: 'produtor rural sem cadastro (28/12/2026)',
+    evidencias: ['o produtor "' + nome + '" (pasta de origem) não está no Cadastro: ' + PASTA_SEM_CADASTRO + ' (decisão do dono, 28/12/2026)'] };
+}
+/**
  * Entre os candidatos do documento, o da pasta do produtor (produtorDaPasta). Pelo CPF/CNPJ, só quando todos são o mesmo CPF: o CPF do produtor e o CNPJ da empresa dele no mesmo
  * documento são duas partes, e continuam para uma pessoa. Pelo nome, só quando todos os candidatos têm o nome do produtor.
  */
@@ -6253,5 +6286,5 @@ module.exports = {
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
   finalizar,
-  ehGadoVivo, ncmsDaNota, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, comprovanteDaTaxaRural, clienteDoTextoENaPasta, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
+  ehGadoVivo, ncmsDaNota, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, comprovanteDaTaxaRural, clienteDoTextoENaPasta, produtorSemCadastro, PASTA_SEM_CADASTRO, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };
