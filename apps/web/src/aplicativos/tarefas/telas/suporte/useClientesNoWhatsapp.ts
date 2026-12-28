@@ -108,7 +108,9 @@ export function useChaveDoWhatsapp() {
   const pessoal = useRepoPessoal();
   const ligado = pessoal.preferencia(PREFERENCIA_ZAP_NO_BALAO) !== 'nao';
   return {
-    ve: emTeste || robos.usaOWhatsapp(nome, operador?.nivel),
+    ve: emTeste || robos.abreASona(operador),
+    /** começa conversa por conta própria (28/12/2026): o Fiscal só atende o que chega a ele */
+    podeIniciar: emTeste || robos.usaOWhatsapp(nome, operador?.nivel),
     ligado,
     mudar: () => { pessoal.guardarPreferencia(PREFERENCIA_ZAP_NO_BALAO, ligado ? 'nao' : 'sim').catch(() => { /* sem internet: fica como estava */ }); },
   };
@@ -134,11 +136,12 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026, e quem é Diretor, 18/12/2026): para os outros, nada é lido
   const emTeste = useNovidade('whatsapp');
   const desligadoNoBalao = useRepoPessoal().preferencia(PREFERENCIA_ZAP_NO_BALAO) === 'nao';
-  const disponivel = (emTeste || robos.usaOWhatsapp(operador?.nome, operador?.nivel)) && !(noBalao && desligadoNoBalao);
+  const podeIniciar = emTeste || robos.usaOWhatsapp(operador?.nome, operador?.nivel);
+  const disponivel = (podeIniciar || robos.abreASona(operador)) && !(noBalao && desligadoNoBalao);
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   // o setor de quem escreve, para a assinatura no WhatsApp do cliente (21/12/2026)
-  const abrem = new Set(acesso.equipe().lista.filter(u => robos.usaOWhatsapp(u.nome, u.nivel)).map(u => u.uid));
+  const abrem = new Set(acesso.equipe().lista.filter(u => robos.abreASona(u)).map(u => u.uid));
   const meuSetor = equipe.find(u => u.nome === nome)?.setor || '';
   // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos
   const so = deTodos ? null : nome;
@@ -477,6 +480,8 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const qe = contato?.busca.trim().toLowerCase() || '';
   return {
     disponivel,
+    /** Nova conversa e Novo contato: só o Diretor, o Dono e quem já usava; o Fiscal abre só as conversas em que está (28/12/2026) */
+    podeIniciar,
     quantos: disponivel ? porVer.length : 0,
     carregando: recentes === null && !esperando.length,
     filtro, setFiltro, quantasNaoLidas: todas.filter(c => visivel(c) && naoVista(c)).length, quantosAtendimentos: todas.filter(meuAtendimento).length,
@@ -574,7 +579,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     },
     naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
     /** fixar no alto da conversa (para os dois lados) */
-    /** quem pode receber a transferência: a equipe ativa, com o setor; com a Sona só dos Diretores, só eles (23/12/2026) */
+    /** quem pode receber a transferência: a equipe ativa, com o setor; só quem abre a Sona: os Diretores (23/12/2026) e o Fiscal (28/12/2026) */
     equipe: robos.NADSZAP_PARA_A_EQUIPE ? equipe : equipe.filter(p => abrem.has(p.uid)),
     /** 21/12/2026: com a nota de passagem (obrigatória, só a equipe vê); sem a pessoa, a fila do setor */
     transferirAtendimento: (setor: robos.SetorQueResponde, pessoa: string, nota: string) => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, nota: nota.trim(), ...(pessoa ? { pessoa } : {}) }, nome).then(avisarDaAcao('A transferência', 'Transferindo o atendimento para ' + (pessoa ? robos.nomeCurto(nomeDe(pessoa)) || 'a pessoa' : 'todos do ' + robos.NOME_DO_SETOR[setor]) + '…')).catch(naoConsegui('transferir')); },

@@ -288,7 +288,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     caminhoDaEtapa,
     /** abrir a conversa do cliente no WhatsApp do nads, uma por número de quem pediu ([] = sem o botão). Fecha a tarefa antes (perguntando se mudou), senão a
      *  janela do WhatsApp abre escondida atrás dela (19/12/2026) */
-    conversasNoZap: zap.ve && zap.ligado ? numerosDoZap.map(numero => ({
+    conversasNoZap: zap.podeIniciar && zap.ligado ? numerosDoZap.map(numero => ({
       numero, formatado: robos.numeroFormatado(numero),
       abrir: () => { void largar(() => { voltar(); abrirWhatsapp(numero, { empresa: empresaDoZap?.nome || '', codigo: empresaDoZap?.codigo == null ? '' : String(empresaDoZap.codigo) }); }); },
     })) : [],

@@ -106,6 +106,15 @@ export const usaOWhatsapp = (nome: string | null | undefined, nivel?: string | n
   nivelDeDiretor(nivel) || (!!chave(nome) && QUEM_USA_O_WHATSAPP.some(n => chave(n) === chave(nome)));
 
 /**
+ * Os setores que também atendem pela Sona, mesmo sem ser Diretor (28/12/2026, o dono: "deveria jogar pro fiscal inteiro por não ter
+ * empresa registrada"): recebem os pedidos do setor e abrem só as conversas em que estão. As outras continuam com o Diretor e o Dono.
+ */
+export const SETORES_NA_SONA: readonly SetorQueResponde[] = ['fiscal'];
+/** Quem abre o Nadszap: usaOWhatsapp, ou a pessoa de um desses setores (o departamento da conta). */
+export const abreASona = (p: { nome?: unknown; nivel?: unknown; departamento?: unknown } | null | undefined): boolean =>
+  !!p && !!p.nome && (usaOWhatsapp(String(p.nome), typeof p.nivel === 'string' ? p.nivel : null) || SETORES_NA_SONA.some(s => s === p.departamento));
+
+/**
  * O Nadszap está aberto para a equipe toda? Fechado em 22/12/2026 às 17h ("desativa pra quem não é diretor"). Anda junto com a
  * chave `whatsapp` do site (apps/web/src/comum/novidades.ts; o novidades.test.ts confere): ao abrir de novo, mudar as duas e
  * atualizar o robô da nuvem.
@@ -118,19 +127,25 @@ export const NADSZAP_PARA_A_EQUIPE: boolean = false;
  * dito); sem ninguém do setor, todos os que veem. O uid que não é da equipe (PELO_CELULAR) fica como está.
  */
 export function quemVeONadszap(equipe: readonly PessoaDaEquipe[], uids: readonly string[], setor?: SetorQueResponde | null): string[] {
-  const veem = equipe.filter(p => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === 'string' ? p.nivel : null));
-  if (!uids.length || !veem.length) return [...uids];
-  const ficam = uids.filter(u => veem.some(p => p.uid === u) || !equipe.some(p => p.uid === u));
+  const abrem = equipe.filter(p => p.ativo !== false && abreASona(p)), chefia = quemMandaNaSona(equipe), veem = abrem.filter(p => chefia.includes(p.uid));
+  if (!uids.length || !abrem.length) return [...uids];
+  // numa lista do setor, quem não é Diretor só fica se for daquele setor; sozinho, foi escolhido pelo nome
+  // sem o setor dito, vale o da lista inteira (o Fiscal que já espera a conversa); a equipe misturada, sem assunto, fica com a chefia
+  const deles = new Set(uids.map(u => equipe.find(p => p.uid === u)?.departamento)), daLista = setor || (deles.size === 1 ? [...deles][0] : undefined);
+  const fica = (p: PessoaDaEquipe): boolean => chefia.includes(p.uid) || uids.length === 1 || (!!daLista && p.departamento === daLista);
+  const ficam = uids.filter(u => abrem.some(p => p.uid === u && fica(p)) || !equipe.some(p => p.uid === u));
   if (ficam.length) return ficam;
   const antes = equipe.find(p => p.uid === uids[0]);
   const s = setor || SETORES.find(x => antes?.departamento === x) || SETORES.find(x => !!antes && doSetor(antes, x));
-  const doDepartamento = veem.filter(p => !!s && p.departamento === s);
+  const doDepartamento = abrem.filter(p => !!s && p.departamento === s);
   const daRole = veem.filter(p => !!s && doSetor(p, s));
-  return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem).map(p => p.uid);
+  return (doDepartamento.length ? doDepartamento : daRole.length ? daRole : veem.length ? veem : abrem).map(p => p.uid);
 }
 
-/** Quem abre o Nadszap com ele fechado: o Diretor, o Dono e quem está em QUEM_USA_O_WHATSAPP. */
-export const quemAbreONadszap = (equipe: readonly PessoaDaEquipe[]): string[] =>
+/** Quem abre o Nadszap com ele fechado: o Diretor, o Dono, quem está em QUEM_USA_O_WHATSAPP e os SETORES_NA_SONA. */
+export const quemAbreONadszap = (equipe: readonly PessoaDaEquipe[]): string[] => equipe.filter(p => p.ativo !== false && abreASona(p)).map(p => p.uid);
+/** Só o Diretor, o Dono e quem está em QUEM_USA_O_WHATSAPP: quem recebe o que é de outro setor, quando não há ninguém dele. */
+export const quemMandaNaSona = (equipe: readonly PessoaDaEquipe[]): string[] =>
   equipe.filter(p => p.ativo !== false && !!p.nome && usaOWhatsapp(String(p.nome), typeof p.nivel === 'string' ? p.nivel : null)).map(p => p.uid);
 
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */

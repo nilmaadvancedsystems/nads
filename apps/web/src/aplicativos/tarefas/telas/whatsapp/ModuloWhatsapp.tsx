@@ -49,7 +49,7 @@ function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void, voltarNaConfig: ()
   if (e.ctrlKey && e.altKey && e.shiftKey) return ({ BracketRight: ir(1), BracketLeft: ir(-1), ...(id ? { KeyE: () => zap.arquivar(id), KeyP: () => zap.fixar(id), KeyM: () => zap.silenciar(id), KeyU: () => zap.marcarNaoLida(id) } : {}) } as Record<string, () => void>)[e.code];
   if (e.ctrlKey && e.altKey) {
     if (e.key === '/') return buscar;
-    return ({ KeyN: vm.novaConversa, Comma: () => vm.setConfigurando(true), KeyP: () => vm.setConfigurando(true), ...(id ? { KeyD: doCliente(zap.encaminhar) } : {}) } as Record<string, () => void>)[e.code];
+    return ({ ...(zap.podeIniciar ? { KeyN: vm.novaConversa } : {}), Comma: () => vm.setConfigurando(true), KeyP: () => vm.setConfigurando(true), ...(id ? { KeyD: doCliente(zap.encaminhar) } : {}) } as Record<string, () => void>)[e.code];
   }
   if (e.ctrlKey && e.shiftKey && e.code === 'KeyF' && id) return () => zap.setPainel('pesquisa');
   if (e.altKey && !e.ctrlKey && !e.shiftKey && id) return ({ KeyI: () => zap.setPainel('dados'), KeyR: doCliente(zap.citar), Digit8: doCliente(zap.estrelar) } as Record<string, () => void>)[e.code];
@@ -127,13 +127,13 @@ export function ModuloWhatsapp({ zap: conversas, busca: buscaDaJanela, setBusca 
             <BotaoDoZap icone="midia" rotulo="Mídia de todas as conversas" onClick={() => setMidia(true)} />
             <BotaoDoZap icone="engrenagem" rotulo="Configurações" onClick={() => vm.setConfigurando(true)} />
             <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
-              <ItemDoMenu icone="novoContato" onClick={fazer(zap.novoContato)}>Novo contato</ItemDoMenu>
+              {zap.podeIniciar && <ItemDoMenu icone="novoContato" onClick={fazer(zap.novoContato)}>Novo contato</ItemDoMenu>}
               <ItemDoMenu icone="midia" onClick={fazer(() => setMidia(true))}>Mídia de todas as conversas</ItemDoMenu>
               <ItemDoMenu icone="arquivar" onClick={fazer(() => zap.setFiltro('arquivadas'))}>Arquivadas</ItemDoMenu>
               <ItemDoMenu icone="estrela" onClick={fazer(() => setFavoritas(true))}>Mensagens favoritas</ItemDoMenu>
               <ItemDoMenu icone="selecionar" onClick={fazer(zap.selecionarConversas)}>Selecionar conversas</ItemDoMenu>
             </>)}</MenuDoZap>
-            <BotaoDoZap icone="novaConversa" rotulo="Nova conversa" classe="verde" onClick={vm.novaConversa} />
+            {zap.podeIniciar && <BotaoDoZap icone="novaConversa" rotulo="Nova conversa" classe="verde" onClick={vm.novaConversa} />}
           </>}
         </header>
         {!vm.escolhendo && vm.avisoDoRobo && <p className="zap-dica" role="status">{vm.avisoDoRobo}</p>}

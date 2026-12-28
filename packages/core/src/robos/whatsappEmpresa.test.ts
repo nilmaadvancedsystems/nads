@@ -91,7 +91,7 @@ describe('falar sobre minha empresa: o fluxo que o Vitor montou (23/12/2026)', (
     expect(conversa([MENU, '@Selecionei errado 😢']).fim.enquete!.tipo).toBe('assunto');
     expect(conversa([MENU, FECHAR, 'selecionei errado']).fim.enquete!.tipo).toBe('empresa');
     // a guia no meio das perguntas da empresa: segue pelas perguntas de guias e impostos, com o pedido pronto
-    expect(conversa([MENU, FECHAR, 'preciso da guia do icms'])).toMatchObject({ resumo: 'Quer a guia do mês do ICMS', fim: { alvo: { uids: ['dona'] }, indicou: true } });
+    expect(conversa([MENU, FECHAR, 'preciso da guia do icms'])).toMatchObject({ resumo: 'Quer a guia do mês do ICMS', fim: { alvo: { uids: [], setor: 'fiscal' }, indicou: true } });
     expect(conversa([MENU, FECHAR, 'isso é uma palhaçada']).fim.urgente).toBeTruthy();
   });
   it('entende o sim e o não do jeito que se fala', () => {

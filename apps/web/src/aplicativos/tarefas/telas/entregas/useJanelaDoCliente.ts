@@ -184,7 +184,7 @@ export function useJanelaDoCliente(clienteId: string, consulta: boolean, abaInic
     ocorrencias: entregas.ocorrenciasDoCliente(cliente),
     // ---- as ações ----
     // quem usa o WhatsApp do nads (19/12/2026) fala na janela do canto (fecha esta antes: o modal ficava por cima dela); os outros seguem pelo wa.me
-    whatsapp(tel?: string) { if (zap.ve && zap.ligado && !consulta) { janelas.fechar(); abrirWhatsapp(tel || cliente.telefone); return; } window.open(entregas.linkDoWhatsApp('Olá! Aqui é da Nilma Contabilidade.', tel || cliente.telefone), '_blank'); },
+    whatsapp(tel?: string) { if (zap.podeIniciar && zap.ligado && !consulta) { janelas.fechar(); abrirWhatsapp(tel || cliente.telefone); return; } window.open(entregas.linkDoWhatsApp('Olá! Aqui é da Nilma Contabilidade.', tel || cliente.telefone), '_blank'); },
     corrigirLocal: () => janelas.abrir({ tipo: 'corrigirLocal', clienteId: cliente.id, voltar: { tipo: 'cliente', clienteId: cliente.id, consulta, aba: 'acoes' } }),
     aglutinar: () => janelas.abrir({ tipo: 'aglutinar', clienteId: cliente.id, voltar: { tipo: 'cliente', clienteId: cliente.id, consulta, aba: 'acoes' } }),
     async copiarDados() {

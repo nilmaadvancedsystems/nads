@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quemVeONadszap, usaOWhatsapp, comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { abreASona, quemAbreONadszap, quemMandaNaSona, quemVeONadszap, usaOWhatsapp, comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -60,7 +60,7 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
   });
 });
 
-describe('quemVeONadszap (22/12/2026: só os Diretores e o Gustavo.S)', () => {
+describe('quemVeONadszap (22/12/2026: só os Diretores e o Gustavo.S; 28/12/2026: e o Fiscal)', () => {
   const E = [
     { uid: 'fe', nome: 'Felipe', departamento: 'contabil', nivel: 'pleno' }, { uid: 'vi', nome: 'Vitor', departamento: 'contabil', nivel: 'diretor' },
     { uid: 'he', nome: 'Heverton', departamento: 'fiscal', nivel: 'senior' }, { uid: 'ni', nome: 'Nilma', departamento: 'fiscal', nivel: 'dono' },
@@ -69,14 +69,23 @@ describe('quemVeONadszap (22/12/2026: só os Diretores e o Gustavo.S)', () => {
   ];
   it('quem não vê é trocado por quem vê no mesmo setor', () => {
     expect(quemVeONadszap(E, ['fe'])).toEqual(['vi']);
-    expect(quemVeONadszap(E, ['he'])).toEqual(['ni']);
-    expect(quemVeONadszap(E, ['fe'], 'fiscal')).toEqual(['ni']);
+    expect(quemVeONadszap(E, ['he'])).toEqual(['he']);
+    expect(quemVeONadszap(E, ['fe'], 'fiscal')).toEqual(['he', 'ni']);
     expect(quemVeONadszap(E, ['fe'], 'dp')).toEqual(['sa']);
   });
   it('quem vê fica; da lista grande saem os outros; sem setor, todos os que veem', () => {
     expect(quemVeONadszap(E, ['sa'])).toEqual(['sa']);
     expect(quemVeONadszap(E, ['fe', 'vi', 'he', 'gu'])).toEqual(['vi', 'gu']);
     expect(quemVeONadszap(E, ['of'])).toEqual(['vi', 'ni', 'sa', 'gu']);
+  });
+  it('o Fiscal inteiro recebe o que é do Fiscal; o que é de outro setor, ou sem assunto, não', () => {
+    expect(quemVeONadszap(E, ['he', 'ni'], 'fiscal')).toEqual(['he', 'ni']);
+    expect(quemVeONadszap(E, ['he', 'ni'])).toEqual(['he', 'ni']);
+    expect(quemVeONadszap(E, ['fe', 'vi', 'he'], 'contabil')).toEqual(['vi']);
+    expect(quemVeONadszap(E, E.map(p => p.uid))).toEqual(['vi', 'ni', 'sa', 'gu']);
+    expect(quemAbreONadszap(E)).toEqual(['vi', 'he', 'ni', 'sa', 'gu']);
+    expect(quemMandaNaSona(E)).toEqual(['vi', 'ni', 'sa', 'gu']);
+    expect([abreASona(E[0]), abreASona(E[2]), abreASona(null)]).toEqual([false, true, false]);
   });
   it('lista vazia, o celular e a equipe sem ninguém que veja ficam como estão', () => {
     expect(quemVeONadszap(E, [])).toEqual([]);
