@@ -193,6 +193,8 @@ function documentosDeExemplo(hoje: Date): DocumentoDoCliente[] {
     ({ id, nome, descricao, area, competencia, enviadoEm: comHora(emDias(hoje, dias), 10, 0), novo, formato });
   return [
     { ...doc('d1', 'DAS do Simples Nacional', '', 'fiscal', passado, -6, true, 'PDF'), valor: 1284.37 },
+    doc('d10', 'PGDASD-EXTRATO-07202635183067078.pdf', '', 'fiscal', passado, -6, false, 'PDF'),
+    doc('d11', 'NFS-e 207 - honorários do mês.pdf', '', 'contabil', passado, -4, false, 'PDF'),
     doc('d8', 'Notas fiscais de saída', 'Os XML das notas que a empresa emitiu no mês', 'fiscal', passado, -5, true, 'XML'),
     doc('d2', 'Folha de pagamento e recibos', 'O resumo da folha e um recibo para cada funcionário assinar', 'dp', passado, -13, true, 'PDF'),
     doc('d3', 'Recibo de férias do João Pereira', 'Para o João assinar antes de sair de férias', 'dp', passado, -9, false, 'PDF'),

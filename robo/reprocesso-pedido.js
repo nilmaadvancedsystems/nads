@@ -28,6 +28,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'todos-2026-12-28', filtro: '*' },
   // (28/12/2026) os produtores que não estão no Cadastro, para a pasta deles
   { id: 'produtor-sem-cadastro-2026-12-28', filtro: 'PRODUTOR RURAL' },
+  // (28/12/2026) os protocolos de NFA e requerimentos de GTA desses produtores, que a regra de 22/12 segurava
+  { id: 'protocolo-sem-cadastro-2026-12-28', filtro: 'PRODUTOR RURAL' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {

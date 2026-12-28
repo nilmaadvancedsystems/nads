@@ -28,6 +28,9 @@ describe('o comprovante da guia', () => {
     ];
     expect(comprovanteDaGuia({ tipo: 'FGTS', competencia: '2026-10' }, envios)?.id).toBe('2');
     expect(comprovanteDaGuia({ tipo: 'DAS', competencia: '2026-10' }, envios)).toBeNull();
+    // o recusado pelo escritório não conta como enviado (28/12/2026)
+    const recusado = envios.map(e => (e.id === '2' ? { ...e, recusa: { motivo: 'ilegível', em: '2026-11-17T10:00:00Z' } } : e));
+    expect(comprovanteDaGuia({ tipo: 'FGTS', competencia: '2026-10' }, recusado)?.id).not.toBe('2');
   });
 });
 

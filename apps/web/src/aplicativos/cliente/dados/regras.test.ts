@@ -93,6 +93,10 @@ describe('pedidos do pessoal', () => {
     expect(erroDaAdmissao({ ...p, horasSemana: '60' })).toMatch(/até 44/);
     expect(erroDaAdmissao(p)).toBe('');
     const t = textoDaAdmissao(p);
+    // o ponto nos centavos ia para a folha como 250 mil (28/12/2026)
+    expect(textoDaAdmissao({ ...p, salario: '2500.00' })).toContain('Salário: 2500,00');
+    expect(textoDaAdmissao({ ...p, salario: '2.500' })).toContain('Salário: 2.500');
+    expect(textoDaAdmissao({ ...p, salario: 'R$ 2.500,00' })).toContain('Salário: R$ 2.500,00');
     expect(t).toContain('Nascimento: 15/03/1995');
     expect(t).toContain('Recebe por: Por mês (mensalista)');
     expect(t).not.toContain('PIS');

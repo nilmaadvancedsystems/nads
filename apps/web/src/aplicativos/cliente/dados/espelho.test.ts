@@ -322,7 +322,7 @@ describe('os documentos do escritório', () => {
     expect(e.documentos[0]).not.toHaveProperty('imposto');
     // o valor aparece na linha da Central (28/12/2026: "cade o valor do das")
     expect(e.documentos[0].valor).toBe(75);
-    expect(detalheCurto(bibliotecaDoCliente({ guias: [], documentosDp: [], danfes: [], envios: [], documentos: e.documentos })[0])).toMatch(/^Fiscal · R\$\s75,00$/);
+    expect(detalheCurto(bibliotecaDoCliente({ guias: [], documentosDp: [], danfes: [], envios: [], documentos: e.documentos })[0])).toMatch(/^R\$\s75,00$/);
     expect(lerDocumentoDoEscritorio('env-58-abc', { ...bom, id: 'env-58-abc', tipo: 'enviado', doCliente: true })).toMatchObject({ novo: false, pasta: 'enviados' });
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, tipo: 'dp' })).toBeNull();
     expect(lerDocumentoDoEscritorio(bom.id, { ...bom, area: 'outra' })).toBeNull();
@@ -368,6 +368,8 @@ describe('as certidões no espelho', () => {
   it('lerCertidao: na pasta Certidões, com a validade; o torto fica de fora', () => {
     expect(lerCertidao(bom.id, bom)).toMatchObject({ nome: 'Certidão Federal', descricao: 'válida até 15/12/2026', pasta: 'certidoes', validoAte: '2026-12-15', novo: true });
     expect(lerCertidao(bom.id, { ...bom, validoAte: '' })?.descricao).toBe('sem a validade no nome do arquivo');
+    // sem a validade ela fica no mês de hoje: sem mês nenhum, sumia da Central (28/12/2026)
+    expect(lerCertidao(bom.id, { ...bom, validoAte: '' })?.competencia).toMatch(/^\d{4}-\d{2}$/);
     expect(lerCertidao(bom.id, { ...bom, tipo: 'escritorio' })).toBeNull();
     expect(lerCertidao(bom.id, { ...bom, orgao: '' })).toBeNull();
   });
@@ -406,7 +408,7 @@ describe('a guia paga no espelho', () => {
     const aberta = lerGuia('fgts-2026-10-58', { ...guia, tipo: 'FGTS' })!;
     const e = estadoDoEspelho({ ...base, guias: [paga, aberta] });
     expect(e.guias.map(g => g.id)).toEqual(['fgts-2026-10-58']);
-    expect(e.pagas).toEqual([{ id: 'das-2026-10-58', tipo: 'DAS', nome: 'DAS (Simples Nacional)', competencia: '2026-10', valor: 917.42, pagoEm: '18/11/2026', temComprovante: false }]);
+    expect(e.pagas).toEqual([{ id: 'das-2026-10-58', tipo: 'DAS', nome: 'DAS (Simples Nacional)', competencia: '2026-10', valor: 917.42, pagoEm: '18/11/2026', vencimento: guia.vencimento, temComprovante: false }]);
     expect(e.secoes.pagas).toBe(true);
     expect(estadoDoEspelho({ ...base, guias: [aberta] }).secoes.pagas).toBe(false);
   });

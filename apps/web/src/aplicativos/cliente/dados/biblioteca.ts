@@ -7,13 +7,15 @@ import { areaCliente as ac, formatos } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { ROTULO_DA_AREA, type DocumentoDoCliente, type FormatoDoArquivo } from './areaCliente';
 
-export type PastaDaBiblioteca = 'guias' | 'dp' | 'notas' | 'escritorio' | 'certidoes' | 'enviados';
+export type PastaDaBiblioteca = 'guias' | 'declaracoes' | 'dp' | 'notas' | 'escritorio' | 'certidoes' | 'enviados';
 
 /** As pastas, com o ícone e o tom do cartão e do selo da linha (13/11/2026: as pastas em cartões no alto). */
-export const PASTAS_DA_BIBLIOTECA: { id: PastaDaBiblioteca; rotulo: string; icone: NomeIcone; tom: 'ambar' | 'azul' | 'verde' | 'carmim' | 'neutro'; /** no cartão, quando o rótulo não cabe */ curto?: string }[] = [
+export const PASTAS_DA_BIBLIOTECA: { id: PastaDaBiblioteca; rotulo: string; icone: NomeIcone; tom: 'ambar' | 'azul' | 'verde' | 'roxo' | 'carmim' | 'neutro'; /** no cartão, quando o rótulo não cabe */ curto?: string }[] = [
   { id: 'guias', rotulo: 'Guias', icone: 'recibo', tom: 'ambar' },
+  // o extrato e a declaração do Simples (28/12/2026: "isso podia ficar mais bem separado")
+  { id: 'declaracoes', rotulo: 'Declarações', icone: 'relatorio', tom: 'roxo' },
   { id: 'dp', rotulo: 'Folha e DP', icone: 'usuario', tom: 'azul' },
-  { id: 'notas', rotulo: 'Notas (DANFE)', icone: 'arquivo', tom: 'verde' },
+  { id: 'notas', rotulo: 'Notas fiscais', icone: 'arquivo', tom: 'verde' },
   { id: 'escritorio', rotulo: 'Do escritório', icone: 'pastaAberta', tom: 'carmim' },
   // as certidões da empresa (plano do Acessórias, 18/11/2026, ficha certidoes): a pasta só aparece com certidão
   { id: 'certidoes', rotulo: 'Certidões', icone: 'escudo', tom: 'verde' },
@@ -28,6 +30,10 @@ export interface ItemDaBiblioteca {
   chave: string;
   pasta: PastaDaBiblioteca;
   nome: string;
+  /** o nome do arquivo como veio (a busca acha por ele também) */
+  arquivo?: string;
+  /** o valor da guia, para a coluna da direita */
+  valor?: number;
   /** a linha de baixo, em português simples */
   detalhe: string;
   /** 'aaaa-mm': o mês de referência (o agrupamento) */
@@ -53,6 +59,29 @@ const isoDaData = (br: string) => (/^\d{2}\/\d{2}\/\d{4}$/.test(br) ? br.slice(6
 const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 const ROTULO_DO_ENVIO = new Map(ac.TIPOS_DE_ENVIO.map(t => [t.valor as string, t.rotulo]));
 
+const DECLARACAO = /pgdas|\bdefis\b|\bdasn\b|extrato do simples|declara[cç][aã]o do simples/i;
+/** A pasta do documento que o escritório mandou, pelo que ele é (antes, tudo caía em "Do escritório"): o extrato do Simples,
+ *  a guia (a que tem valor lido ou o nome de guia) e a nota de honorários vão para as pastas delas. */
+export function pastaDoDocumento(d: Pick<DocumentoDoCliente, 'nome' | 'pasta' | 'valor'>): PastaDaBiblioteca {
+  if (d.pasta) return d.pasta;
+  if (DECLARACAO.test(d.nome)) return 'declaracoes';
+  if (d.valor || /^(guia|das|dae|darf|dam|gps|gnre)\b.*\d/i.test(d.nome)) return 'guias';
+  if (/^(nfs-?e|nf-?e|nfc-?e|danfe)\b/i.test(d.nome)) return 'notas';
+  return 'escritorio';
+}
+
+/** O nome do arquivo para ler: sem a extensão, sem o nome da empresa no fim, o mês como "11/2026", e o do portal do Simples
+ *  ("PGDASD-EXTRATO-0720…") em português. */
+export function nomeParaLer(nome: string): string {
+  const base = nome.replace(/\.(pdf|xlsx?|csv|xml|zip|rar|docx?|jpe?g|png|txt|ofx)$/i, '').trim();
+  if (/^PGDASD-EXTRATO-\d+$/i.test(base)) return 'Extrato do Simples Nacional';
+  const dec = /^PGDASD-DECLARACAO-[A-Z\d]{8}(\d{4})(\d{2})\d{3}$/i.exec(base);
+  if (dec) return 'Declaração do Simples Nacional ' + dec[2] + '/' + dec[1];
+  const limpo = base.replace(/ - [^-]*\b(LTDA|EIRELI|EPP|ME|S\/?A)\.?$/i, '').replace(/^PGDAS-?D\b/i, 'Extrato do Simples Nacional')
+    .replace(/(?<![\d-])(0[1-9]|1[0-2])[-.](20\d{2})(?!\d)/g, '$1/$2').trim();
+  return limpo || base || nome;
+}
+
 /** Tudo o que a Central mostra, do mais novo ao mais antigo (pelo mês de referência e, dentro dele, pela data). */
 export function bibliotecaDoCliente(e: {
   guias: readonly ac.GuiaDoCliente[]; documentosDp: readonly ac.DocumentoDoDp[]; danfes: readonly DanfeNoEspelho[];
@@ -61,13 +90,13 @@ export function bibliotecaDoCliente(e: {
   const itens: ItemDaBiblioteca[] = [
     ...e.guias.filter(g => g.temPdf).map(g => ({
       chave: 'guia-' + g.id, pasta: 'guias' as const, nome: 'Guia ' + (g.tipo === 'outra' ? '' : g.tipo + ' ') + mesBr(g.competencia),
-      detalhe: ac.rotuloDaGuia(g) + ' · vence em ' + g.vencimento.slice(0, 5) + ' · ' + formatos.reais(g.valor),
+      valor: g.valor, detalhe: ac.rotuloDaGuia(g) + ' · vence em ' + g.vencimento.slice(0, 5) + ' · ' + formatos.reais(g.valor),
       mes: g.competencia, data: isoDaData(g.vencimento) || g.competencia + '-01', formato: 'PDF' as const, novo: false, abre: true,
       origem: { tipo: 'guia' as const, id: g.id },
     })),
     ...e.documentosDp.map(d => ({
       chave: 'dp-' + d.id, pasta: 'dp' as const, nome: d.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
-      detalhe: ac.ROTULO_DA_CATEGORIA_DP[d.categoria] + (d.funcionario ? ' · ' + d.funcionario : '') + ' · referente a ' + mesBr(d.competencia)
+      ...(d.valor ? { valor: d.valor } : {}), detalhe: ac.ROTULO_DA_CATEGORIA_DP[d.categoria] + (d.funcionario ? ' · ' + d.funcionario : '') + ' · referente a ' + mesBr(d.competencia)
         + (d.vencimento ? ' · vence em ' + d.vencimento.slice(0, 5) : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia, data: isoDaData(d.vencimento ?? '') || d.competencia + '-01', formato: formatoPeloNome(d.nome), novo: false, abre: d.partes > 0,
       origem: { tipo: 'dp' as const, id: d.id },
@@ -82,7 +111,7 @@ export function bibliotecaDoCliente(e: {
       };
     }),
     ...e.documentos.map(d => ({
-      chave: 'esc-' + d.id, pasta: (d.pasta ?? 'escritorio') as PastaDaBiblioteca, nome: d.nome, detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
+      chave: 'esc-' + d.id, pasta: pastaDoDocumento(d), nome: d.pasta === 'enviados' ? d.nome.replace(/\.[a-z0-9]{2,5}$/i, '') : nomeParaLer(d.nome), arquivo: d.nome, ...(d.valor ? { valor: d.valor } : {}), detalhe: (d.pasta === 'enviados' ? 'Enviado por e-mail' : ROTULO_DA_AREA[d.area]) + (d.descricao ? ' · ' + d.descricao : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia || d.enviadoEm.slice(0, 7), data: d.enviadoEm.slice(0, 10), formato: d.formato, novo: d.novo, abre: true,
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),
@@ -93,7 +122,7 @@ export function bibliotecaDoCliente(e: {
       detalhe: (ROTULO_DO_ENVIO.get(x.tipo) ?? 'Documento') + (x.recusa ? ' · recusado pelo escritório: ' + x.recusa.motivo
         : x.aprovado ? ' · aprovado pelo escritório em ' + new Date(x.aprovado.em).toLocaleDateString('pt-BR')
         : ' · recebido pelo escritório em ' + new Date(x.recebidoEm).toLocaleDateString('pt-BR')),
-      mes: x.recebidoEm.slice(0, 7), data: x.recebidoEm.slice(0, 10), formato: formatoPeloNome(x.nome), novo: false, abre: false,
+      mes: formatos.diaEmBrasilia(x.recebidoEm).slice(0, 7), data: formatos.diaEmBrasilia(x.recebidoEm), formato: formatoPeloNome(x.nome), novo: false, abre: false,
       origem: { tipo: 'envio' as const, id: x.id },
     })),
   ];
@@ -102,17 +131,17 @@ export function bibliotecaDoCliente(e: {
 
 /** Quantos em cada pasta (e no "Tudo"). */
 export function contagemDasPastas(itens: readonly ItemDaBiblioteca[]): Record<PastaDaBiblioteca | 'tudo', number> {
-  const n = { tudo: itens.length, guias: 0, dp: 0, notas: 0, escritorio: 0, certidoes: 0, enviados: 0 };
+  const n = { tudo: itens.length, guias: 0, declaracoes: 0, dp: 0, notas: 0, escritorio: 0, certidoes: 0, enviados: 0 };
   for (const i of itens) n[i.pasta]++;
   return n;
 }
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** O filtro da Central: a pasta, o mês de referência e a busca (no nome e no detalhe, sem acento). */
-export function filtrarBiblioteca(itens: readonly ItemDaBiblioteca[], f: { pasta: PastaDaBiblioteca | ''; mes: string; busca: string }): ItemDaBiblioteca[] {
+/** O filtro da Central: as pastas (nenhuma = todas; 28/12/2026: "filtrar mais de uma ao mesmo tempo"), o mês de referência e a busca (no nome e no detalhe, sem acento). */
+export function filtrarBiblioteca(itens: readonly ItemDaBiblioteca[], f: { pastas: readonly PastaDaBiblioteca[]; mes: string; busca: string }): ItemDaBiblioteca[] {
   const b = semAcento(f.busca.trim());
-  return itens.filter(i => (!f.pasta || i.pasta === f.pasta) && (!f.mes || i.mes === f.mes) && (!b || semAcento(i.nome + ' ' + i.detalhe).includes(b)));
+  return itens.filter(i => (!f.pastas.length || f.pastas.includes(i.pasta)) && (!f.mes || i.mes === f.mes) && (!b || semAcento(i.nome + ' ' + (i.arquivo ?? '') + ' ' + i.detalhe).includes(b)));
 }
 
 /** A lista em grupos por mês (a ordem dos itens é mantida). */
@@ -123,6 +152,11 @@ export function porMesDaBiblioteca(itens: readonly ItemDaBiblioteca[]): { mes: s
     if (g && g.mes === i.mes) g.itens.push(i); else grupos.push({ mes: i.mes, itens: [i] });
   }
   return grupos;
+}
+
+/** Os itens de um mês em blocos por pasta, na ordem das pastas do alto (a ordem dentro do bloco é mantida). */
+export function porPastaDaBiblioteca(itens: readonly ItemDaBiblioteca[]): { pasta: PastaDaBiblioteca; itens: ItemDaBiblioteca[] }[] {
+  return PASTAS_DA_BIBLIOTECA.map(p => ({ pasta: p.id, itens: itens.filter(i => i.pasta === p.id) })).filter(b => b.itens.length);
 }
 
 /**

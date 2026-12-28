@@ -10,6 +10,7 @@
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
 import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
+import { MenuDaPagina } from '../partes/MenuDaPagina';
 import { semNatal } from '../dados/aparencia';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
@@ -27,7 +28,10 @@ import { PortaDaArea } from './PortaDaArea';
 import { LinkQueNaoAbre } from './LinkQueNaoAbre';
 import { DepartamentoPessoal } from './DepartamentoPessoal';
 import { Documentos } from './Documentos';
-import { Contato, Empresa, Faturamento } from './Administrativo';
+import { Empresa, Faturamento } from './Administrativo';
+import { Contato } from './Contato';
+import { Conversinha } from './Conversinha';
+import { useConversinha } from './useConversinha';
 import { Guias } from './Guias';
 import { Inicio } from './Inicio';
 import { useJanelaDeEnvio, useJanelaDeEnvioDoTipo, useJanelaDaPendencia } from './JanelaDeEnvio';
@@ -53,6 +57,10 @@ function Area() {
   const valido = area.carregado && area.valido && !area.pedeLogin;
   const c = vm.contato;
   const abrirEnvio = useJanelaDeEnvio(daCasca);
+  const conversa = useConversinha(daCasca);
+  const raiz = useRef<HTMLDivElement>(null);
+  /** a dica do menu com o atalho: "RH (Alt+4)" */
+  const dicaDaAba = (a: { id: string; rotulo: string }) => a.rotulo + ' (Alt+' + (vm.abas.findIndex(x => x.id === a.id) + 1) + ')';
   // o aviso "Falta mandar" do sino abre o envio já no tipo (17/11/2026, ficha o-que-falta-mandar)
   const abrirEnvioDoTipo = useJanelaDeEnvioDoTipo(daCasca);
   const abrirPendencia = useJanelaDaPendencia(daCasca);
@@ -68,20 +76,21 @@ function Area() {
   }, [vm.menuAberto]);
 
 
-  const abrirWhatsapp = () => {
+  /** com o assunto (Fale com o escritório), a mensagem já vai começada; sem ele, só abre a conversa */
+  const abrirWhatsapp = (assunto?: unknown) => {
     if (vm.exemplos) { toast('Na versão de exemplo o WhatsApp não abre.'); return; }
-    window.open(c.whatsappLink, '_blank', 'noopener');
+    window.open(c.whatsappLink + (typeof assunto === 'string' ? '?text=' + encodeURIComponent(assunto) : ''), '_blank', 'noopener');
   };
 
   // sem empresa, ou com o link pedindo a senha: a tela de entrar inteira, com a cara do site (23/12/2026)
   if (!vm.token) return <PortaDaArea veio={vm.veio} />;
-  if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={vm.irParaAPorta} />;
-  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={vm.irParaAPorta && (() => vm.irParaAPorta?.())} />;
+  if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={() => vm.irParaAPorta()} tentar={vm.reabrir} noApp={vm.noApp} />;
+  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={() => vm.irParaAPorta()} />;
   if (!area.carregado && !area.abrindo) return <ConferindoOLink />;
 
   return (
     // durante o tutorial a tela não faz a entrada animada a cada troca de aba (13/11/2026: "toda vez que clico no próximo roda a animação de carregando")
-    <div className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
+    <div ref={raiz} className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
       {valido && (
         <>
           <aside className={'cli-lateral' + (vm.menuAberto ? ' aberta' : '')} id="cli-lateral" aria-label="Menu">
@@ -95,7 +104,7 @@ function Area() {
                 {vm.abas.filter(a => !a.administrativo).map(a => {
                   const conta = vm.contadores[a.id];
                   return (
-                    <button key={a.id} type="button" title={a.rotulo} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                    <button key={a.id} type="button" title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
                       <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                       {!!conta && <span className={'subnav-count' + (a.id === 'guias' ? ' cli-conta-ruim' : '')} title={a.id === 'guias' ? 'Guias vencidas' : 'Documentos novos'}>{conta}</span>}
                     </button>
@@ -104,7 +113,7 @@ function Area() {
                 <p className="subnav-title">Administrativo</p>
                 {/* o Faturamento, os Dados cadastrais e o Fale com o escritório viraram telas (12/11/2026) */}
                 {vm.abas.filter(a => a.administrativo).map(a => (
-                  <button key={a.id} type="button" title={a.rotulo} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                  <button key={a.id} type="button" title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
                     <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                   </button>
                 ))}
@@ -219,7 +228,7 @@ function Area() {
             <div className="cli-topo-dir">
               {/* a busca geral (13/11/2026): no computador, o campo com o Ctrl K; no celular, só a lupa */}
               <button type="button" className="cli-busca-topo" data-tutorial="busca" onClick={vm.busca.abrir} aria-label="Buscar na área (Ctrl+K)" title="Buscar (Ctrl+K)">
-                <Icone nome="search" width={16} height={16} /><span className="cli-so-largo">Buscar</span><kbd className="cli-tecla cli-so-largo">Ctrl K</kbd>
+                <Icone nome="search" width={18} height={18} /><span className="cli-so-largo cli-busca-topo-txt">Buscar guia, documento, pedido…</span><kbd className="cli-tecla cli-so-largo">Ctrl K</kbd>
               </button>
               <MenuSuspenso className="icon-btn cli-sino" icone="sino" semSeta direita dica="Notificações" titulo="Notificações"
                 rotulo={vm.naoLidas > 0 ? <span className="cli-sino-conta" aria-label={vm.naoLidas + ' notificação(ões) nova(s)'}>{vm.naoLidas}</span> : null}
@@ -240,7 +249,8 @@ function Area() {
                 )} />
               {/* em Solicitações o Enviar documento já está no título da página, e na Visão geral no cartão do envio rápido */}
               {!vm.secoes.documentos && vm.aba !== 'chamados' && vm.aba !== 'inicio' && <button type="button" className="btn cli-so-largo" onClick={abrirEnvio}><Icone nome="upload" width={16} height={16} />Enviar documento</button>}
-              {vm.aba !== 'chamados' && <button type="button" className="btn btn-primary cli-so-largo" onClick={() => vm.irPara('chamados')}><Icone nome="plus" width={16} height={16} />Nova solicitação</button>}
+              {/* neutro (28/12/2026: "dois botoes disputando atencao"): o vermelho fica para a ação da página */}
+              {vm.aba !== 'chamados' && <button type="button" className="btn cli-so-largo" onClick={() => vm.irPara('chamados')}><Icone nome="plus" width={16} height={16} />Nova solicitação</button>}
             </div>
           )}
         </header>
@@ -265,6 +275,14 @@ function Area() {
           )}
         </main>
       </div>
+      {/* o botão direito com as opções da página e os atalhos do teclado (28/12/2026) */}
+      {valido && <MenuDaPagina raiz={raiz} perguntar={conversa.abrir}
+        atalhos={[
+          ...vm.abas.map((a, i) => ({ rotulo: a.rotulo, atalho: 'Alt+' + (i + 1), fazer: () => vm.irPara(a.id) })),
+          { rotulo: 'Nova solicitação', atalho: 'Alt+N', fazer: () => vm.irPara('chamados') },
+          { rotulo: 'Enviar documento', atalho: 'Alt+U', fazer: () => void abrirEnvio() },
+        ]} />}
+      {valido && <Conversinha vm={conversa} />}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
       {vm.busca.aberta && <BuscaGeral indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}

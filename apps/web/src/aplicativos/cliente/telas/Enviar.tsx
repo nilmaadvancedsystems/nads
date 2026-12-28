@@ -21,6 +21,7 @@ export function Enviar({ inicial, ...props }: DaCasca & { inicial?: InicialDoEnv
         ))}
       </div>
       <AreaDeSoltar aceitar={vm.aceitar} desabilitada={vm.enviando} dica={'PDF, JPG, PNG, XML ou ZIP, até ' + vm.limite + ' cada'} onArquivos={arqs => void vm.enviar(arqs)} />
+      {vm.enviando && <p className="hint" role="status" style={{ marginTop: 12 }}>Enviando…</p>}
       {vm.erros.length > 0 && <ul className="cli-erros" role="alert">{vm.erros.map(e => <li key={e} className="cli-erro">{e}</li>)}</ul>}
       {vm.enviados.length > 0 && <p className="hint" style={{ marginTop: 12 }}>Enviados agora: {vm.enviados.join(', ')}.</p>}
     </>

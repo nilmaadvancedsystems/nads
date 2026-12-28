@@ -42,7 +42,7 @@ export function porToken(escolher: (token: string) => RepoAreaCliente): RepoArea
 /** O estado da Área com as guias do SCI Report juntas às outras, como guias normais (26/11/2026). */
 export function juntarGuiasDoSci(area: EstadoDaArea, sci: readonly ac.GuiaDoSciReport[]): EstadoDaArea {
   if (!area.valido || !sci.length) return area;
-  const { aPagar, pagas } = ac.guiasDoSciNaArea(sci, area.guias);
+  const { aPagar, pagas } = ac.guiasDoSciNaArea(sci, [...area.guias, ...area.pagas.flatMap(p => (p.vencimento ? [{ vencimento: p.vencimento, valor: p.valor }] : []))]);
   if (!aPagar.length && !pagas.length) return area;
   return {
     ...area, guias: [...area.guias, ...aPagar],

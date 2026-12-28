@@ -576,6 +576,8 @@ export function SoltarArquivos({ aceitar, multiplo, titulo, dica, icone = 'uploa
 
 /** A altura máxima do menu flutuante e o mínimo que ele precisa embaixo do botão (três itens) para não subir. */
 const MENU_ALTURA = 420;
+/** o do campo de escolha: cabe um ano de meses sem rolar (28/12/2026: a barra aparecia para rolar um item só) */
+const MENU_ALTURA_DO_CAMPO = 560;
 const MENU_ALTURA_MINIMA = 120;
 
 /** Um item do MenuSuspenso. `marcado` (true/false) mostra a coluna do ✓, como os menus do GitHub. */
@@ -587,6 +589,10 @@ export type ItemMenu = { rotulo: ReactNode; icone?: NomeIcone; marcado?: boolean
  * fora e no Esc. Em vez de `itens`, pode receber `conteudo` (ex.: uma lista com busca), que ganha o `fechar`.
  * Pelo teclado (22/12/2026): Enter, Espaço e as setas abrem e levam o foco para dentro; o resto está no menuTeclado.ts.
  */
+const ITENS_DO_BOTAO = new WeakMap<Element, () => (ItemMenu | 'separador')[]>();
+/** Os itens do MenuSuspenso deste botão, sem abrir o menu (o botão direito da Área do Cliente mostra os do "⋯" da linha). */
+export function itensDoMenuDoBotao(botao: Element): (ItemMenu | 'separador')[] | null { return ITENS_DO_BOTAO.get(botao)?.() ?? null; }
+
 export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn-outline', classeAberto, itens, conteudo, direita, acima, largura, setaAntes, semSeta, animado, flutuante, compacto, larguraDoBotao }: {
   rotulo: ReactNode;
   icone?: NomeIcone;
@@ -643,7 +649,8 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
       const emCima = b.top - 12;
       const sobe = acima || (embaixo < MENU_ALTURA_MINIMA && emCima > embaixo);
       const larg = larguraDoBotao ? { largura: w } : {};
-      const novo: NonNullable<typeof lugar> = sobe ? { left, bottom: window.innerHeight - b.top + 4, alto: Math.min(MENU_ALTURA, emCima), ...larg } : { left, top: b.bottom + 4, alto: Math.min(MENU_ALTURA, embaixo), ...larg };
+      const teto = larguraDoBotao ? MENU_ALTURA_DO_CAMPO : MENU_ALTURA;
+      const novo: NonNullable<typeof lugar> = sobe ? { left, bottom: window.innerHeight - b.top + 4, alto: Math.min(teto, emCima), ...larg } : { left, top: b.bottom + 4, alto: Math.min(teto, embaixo), ...larg };
       // no mesmo lugar, não redesenha: andar pelo teclado rola a lista, e o redesenho devolvia o foco à busca (22/12/2026)
       setLugar(l => (l && l.left === novo.left && l.top === novo.top && l.bottom === novo.bottom && l.alto === novo.alto && l.largura === novo.largura ? l : novo));
     };
@@ -706,6 +713,12 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
       else setAberto(false);
     }
   };
+  useEffect(() => {
+    const b = botao.current;
+    if (!b || !itens || larguraDoBotao) return;
+    ITENS_DO_BOTAO.set(b, () => itens as (ItemMenu | 'separador')[]);
+    return () => { ITENS_DO_BOTAO.delete(b); };
+  }, [itens, larguraDoBotao]);
   const comMarca = itens?.some(i => i !== 'separador' && i.marcado !== undefined);
   return (
     <div className="popover-wrap" ref={ref}>

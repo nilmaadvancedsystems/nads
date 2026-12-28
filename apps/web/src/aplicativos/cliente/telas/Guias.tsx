@@ -69,14 +69,14 @@ export function Guias(props: DaCasca) {
             {naPagas ? (
               vm.pagas.length ? (
                 <ul className="cli-gu-itens">
-                  {vm.pagas.map(x => <LinhaPagaDoMes key={x.paga.id} paga={x.paga} dia={x.dia} escolhida={x.escolhida} ocupado={vm.baixando === x.paga.id} onComprovante={id => void vm.comprovante(id)} />)}
+                  {vm.pagas.map(x => <LinhaPagaDoMes key={x.paga.id} paga={x.paga} dia={x.dia} escolhida={x.escolhida} ocupado={vm.baixando.has(x.paga.id)} onComprovante={id => void vm.comprovante(id)} />)}
                 </ul>
               ) : <p className="cli-gu-vazio"><Icone nome="recibo" width={18} height={18} />{vm.vazio}</p>
             ) : vm.guias.length ? (
               <ul className="cli-gu-itens">
                 {vm.guias.map(x => (
                   <LinhaGuiaDoMes key={x.guia.id} guia={x.guia} codigo={x.codigo} quando={x.quando} destaque={x.destaque} escolhida={x.escolhida} dia={x.dia}
-                    ocupado={vm.baixando === x.guia.id || vm.vista.abrindo === x.guia.id} onVer={vm.verGuia} onBaixar={id => void vm.baixar(id)} onCopiar={vm.copiarCodigo} onPedirNova={vm.pedirGuiaNova} onJaPaguei={vm.jaPaguei}
+                    ocupado={vm.baixando.has(x.guia.id) || vm.vista.abrindo === x.guia.id} onVer={vm.verGuia} onBaixar={id => void vm.baixar(id)} onCopiar={vm.copiarCodigo} onPedirNova={vm.pedirGuiaNova} onJaPaguei={vm.jaPaguei}
                     onComprovante={vm.mandarComprovante} comprovanteEm={vm.comprovanteEm(x.guia)} />
                 ))}
               </ul>
@@ -87,7 +87,7 @@ export function Guias(props: DaCasca) {
                 <h4 className="cli-gu-sobre">Últimas guias enviadas</h4>
                 <ul className="cli-gu-itens">
                   {vm.enviadas.map(g => (
-                    <li key={g.id} className="cli-gu-linha cli-gu-enviada">
+                    <li key={g.id} data-ref={g.mes} className="cli-gu-linha cli-gu-enviada">
                       <span className="cli-gu-logo"><SiglaDaGuia tipo={g.tipo} tamanho={34} /></span>
                       <span className="cli-gu-txt"><b className="cli-gu-nome">{g.nome}</b><span className="cli-gu-sub">{g.mes}</span></span>
                       <span className="cli-gu-valor">{g.valor}</span>
@@ -105,7 +105,7 @@ export function Guias(props: DaCasca) {
               <div className="cli-gu-cabeca"><h3>Outros pagamentos</h3></div>
               <ul className="cli-gu-itens">
                 {vm.honorarios.map(h => (
-                  <li key={h.id} className="cli-gu-linha">
+                  <li key={h.id} data-ref={h.ref} className="cli-gu-linha">
                     <span className="cli-gu-logo"><SiglaDaGuia tipo="HON" tamanho={34} /></span>
                     <span className="cli-gu-txt"><b className="cli-gu-nome">{h.nome}</b><span className="cli-gu-sub"><span className="cli-gu-junto">{h.sub}</span></span></span>
                     <span className="cli-gu-valor">{h.valor}</span>
@@ -113,7 +113,7 @@ export function Guias(props: DaCasca) {
                         boleto abre a pré-visualização; no "⋯", baixar, o código de barras e o Pix copia e cola */}
                     <span className="cli-gu-acoes cli-g-acoes">
                       {h.temPdf ? (
-                        <button type="button" className="btn cli-gu-principal" disabled={vm.baixando === h.id || vm.vista.abrindo === h.id} onClick={() => vm.verGuia(h.id)}><Icone nome="olho" width={15} height={15} />Ver boleto</button>
+                        <button type="button" className="btn cli-gu-principal" disabled={vm.baixando.has(h.id) || vm.vista.abrindo === h.id} onClick={() => vm.verGuia(h.id)}><Icone nome="olho" width={15} height={15} />Ver boleto</button>
                       ) : h.pix ? (
                         <button type="button" className="btn cli-gu-principal" onClick={() => vm.copiarPix(h.pix)}><Icone nome="copiar" width={15} height={15} />Copiar Pix</button>
                       ) : h.linha ? (
@@ -122,7 +122,7 @@ export function Guias(props: DaCasca) {
                       {h.temPdf || h.pix || h.linha ? (
                         <span className="cli-gu-mais">
                           <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo="Mais ações: honorários do escritório" itens={[
-                            ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, desabilitado: vm.baixando === h.id, onClick: () => void vm.baixar(h.id) }] : []),
+                            ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, desabilitado: vm.baixando.has(h.id), onClick: () => void vm.baixar(h.id) }] : []),
                             ...(h.pix ? [{ rotulo: 'Copiar o Pix copia e cola', icone: 'copiar' as const, onClick: () => vm.copiarPix(h.pix) }] : []),
                             ...(h.linha ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, onClick: () => vm.copiarCodigo(h.linha) }] : []),
                           ]} />
@@ -132,7 +132,7 @@ export function Guias(props: DaCasca) {
                   </li>
                 ))}
                 {vm.parcelamentos.map(p => (
-                  <li key={p.id} className="cli-gu-linha">
+                  <li key={p.id} data-ref={p.sub} className="cli-gu-linha">
                     <span className="cli-gu-logo"><span className="cli-sigla cli-gu-sigla-icone" style={{ width: 34, height: 34 }} aria-hidden="true"><Icone nome="calendar" width={18} height={18} /></span></span>
                     <span className="cli-gu-txt"><b className="cli-gu-nome">{p.nome}</b><span className="cli-gu-sub"><span className="cli-gu-junto">{p.sub}</span></span></span>
                     <span className="cli-gu-valor">{p.valor}</span>
@@ -173,7 +173,7 @@ export function Guias(props: DaCasca) {
 
       {/* a pré-visualização da guia (12/11/2026) */}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar}
-        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} />}
+        onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} />}
     </>
   );
 }

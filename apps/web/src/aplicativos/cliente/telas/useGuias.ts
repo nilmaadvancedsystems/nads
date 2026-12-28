@@ -31,7 +31,10 @@ export function useGuias(props: DaCasca) {
   const { toast, modal } = useRetorno();
   // o "Já paguei: mandar o comprovante" (plano do Acessórias, 17/11/2026, ficha comprovante-da-guia, parte A)
   const abrirComprovante = useJanelaDoComprovante(props);
-  const [baixando, setBaixando] = useState('');
+  // cada arquivo com o seu andamento: baixar o segundo não solta o botão do primeiro (28/12/2026)
+  const [baixando, setBaixando] = useState<ReadonlySet<string>>(new Set());
+  const comecou = (id: string) => setBaixando(s => new Set(s).add(id));
+  const acabou = (id: string) => setBaixando(s => { const n = new Set(s); n.delete(id); return n; });
   const [mes, setMesBruto] = useState(chaveDoMes(hoje));
   const [abaBruta, setAba] = useState<AbaDasGuias>('apagar');
   const [diaEscolhido, setDiaEscolhido] = useState<number | null>(null);
@@ -51,19 +54,19 @@ export function useGuias(props: DaCasca) {
   const zip = useBaixarVarios();
 
   async function baixar(id: string) {
-    setBaixando(id);
+    comecou(id);
     try {
       const pdf = await repoAreaCliente.baixarGuia(token, id);
       if (pdf) baixarArquivo(pdf.nome, pdf.arquivo); else toast('Não achamos o arquivo desta guia. Fale com o escritório.');
-    } finally { setBaixando(''); }
+    } finally { acabou(id); }
   }
 
   async function comprovante(id: string) {
-    setBaixando(id);
+    comecou(id);
     try {
       const pdf = await repoAreaCliente.baixarComprovante(token, id);
       if (pdf) baixarArquivo(pdf.nome, pdf.arquivo); else toast('O comprovante ainda não chegou. Fale com o escritório.');
-    } finally { setBaixando(''); }
+    } finally { acabou(id); }
   }
 
   // a próxima a pagar leva o único Baixar carmim da tela ("melhora mais" de 17/10/2026: a vencida leva o "Pedir nova")
@@ -99,7 +102,12 @@ export function useGuias(props: DaCasca) {
   const linhasDasPagas = pagas.map(x => ({ paga: x, dia: diaDaData(x.pagoEm), escolhida: escolhido != null && diaDaData(x.pagoEm) === escolhido }));
   const comPdf = guias.filter(g => g.temPdf);
 
+  // a guia (ou o boleto) aberta na janela: o código para pagar, sem voltar à lista; a vencida não passa mais no banco
+  const aberta = vista.aberto?.id ?? '';
+  const codigoDaAberta = (area.honorarios.find(h => h.id === aberta)?.linha || (guias.some(g => g.id === aberta && g.situacao !== 'vencida') ? area.codigos[aberta] : '')) ?? '';
+
   return {
+    copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     /** abre a janela do comprovante desta guia (o tipo e o prefixo já marcados) */
     mandarComprovante: abrirComprovante,
     /** 'dd/mm' do comprovante mais novo que o cliente mandou para a guia, ou '' */
@@ -116,7 +124,7 @@ export function useGuias(props: DaCasca) {
     // os boletos dos honorários do escritório (24/11/2026, ficha 50; o dono: "Só o boleto, sem 'pago'"): os três mais
     // novos, com o vencimento e sem situação (nem "vencida", nem "pago")
     honorarios: area.honorarios.slice(0, 3).map(h => ({
-      id: h.id, nome: 'Honorários do escritório',
+      id: h.id, nome: 'Honorários do escritório', ref: h.competencia.slice(5, 7) + '/' + h.competencia.slice(0, 4),
       sub: formatos.rot(h.competencia).replace(/^./, c => c.toUpperCase()) + ' · vence ' + h.vencimento.slice(0, 5),
       valor: formatos.reais(h.valor), linha: h.linha ?? '', pix: h.pix ?? '', temPdf: h.temPdf,
     })),

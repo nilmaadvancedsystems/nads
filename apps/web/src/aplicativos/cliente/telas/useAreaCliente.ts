@@ -44,7 +44,7 @@ export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo
   { id: 'contato', rotulo: 'Fale com o escritório', icone: 'atendimento', administrativo: true },
 ];
 /** O que a aba aberta pelo irPara já faz ao abrir: abrir a conversa de um chamado, ou o formulário com o assunto e o título. */
-export interface PedidoDaTela { chamado?: string; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
+export interface PedidoDaTela { chamado?: string; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string; /** qual documento, já escolhido (a certidão que vence) */ documento?: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
 const APELIDOS: Record<string, IdAba> = { agenda: 'guias', vencimentos: 'guias', enviar: 'documentos', falar: 'contato', impostos: 'faturamento' };
 
 export function useAreaCliente() {
@@ -155,10 +155,19 @@ export function useAreaCliente() {
   // quem entrou com a senha (19/11/2026, senha parte 2; o dono: "as 3"): o Sair e as empresas que o login abre no menu de troca
   const [conta, setConta] = useState<ContaDoCliente | null>(null);
   useEffect(() => repoAreaCliente.acompanharConta(setConta), []);
+  // no app do Android, o arquivo que o celular não abriu (dados/baixar.ts)
+  useEffect(() => {
+    const falhou = () => toastDoRetorno('Não deu para abrir o arquivo neste celular. Veja se há espaço livre e tente de novo.');
+    window.addEventListener('cli-falhou-abrir', falhou);
+    return () => window.removeEventListener('cli-falhou-abrir', falhou);
+  }, [toastDoRetorno]);
   const [saindo, setSaindo] = useState(false);
   // sair: o aparelho esquece as empresas desta pessoa e a entrada volta (23/12/2026)
   // no app do Android a entrada é outra (colar o link ou ler o QR): lá o Sair só sai, como antes
-  const irParaAPorta = useCallback((motivo?: VeioParaAPorta['motivo']) => { navegar('/cliente', { replace: true, state: { porta: true, motivo } satisfies VeioParaAPorta }); window.scrollTo(0, 0); }, [navegar]);
+  const irParaAPorta = useCallback((motivo?: VeioParaAPorta['motivo']) => {
+    if (NO_APP) navegar('/?nova', { replace: true });
+    else navegar('/cliente', { replace: true, state: { porta: true, motivo } satisfies VeioParaAPorta });
+    window.scrollTo(0, 0); }, [navegar]);
   const sair = useCallback(async (motivo: VeioParaAPorta['motivo'] = 'saiu') => {
     setSaindo(true);
     try {
@@ -310,7 +319,7 @@ export function useAreaCliente() {
       return { id, icone: a.icone, rotulo: ROTULO_CURTO[id] ?? a.rotulo, ativa: atual === id, conta: contadores[id] ?? 0 };
     }),
     maisAtivo: !abasDoCelular(abas.map(a => a.id)).includes(atual),
-    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta: NO_APP ? null : irParaAPorta, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
+    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta, noApp: NO_APP, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
     secoes: area.secoes, temFicha: !!area.ficha,
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
@@ -336,10 +345,12 @@ export function useAreaCliente() {
     },
     /** o comunicado do escritório inteiro (22/11/2026, ficha comunicados) */
     abrirComunicado: (c: { titulo: string; texto: string }) => void modal({ titulo: c.titulo, texto: c.texto, botoes: [{ rotulo: 'Entendi', valor: null, variante: 'btn-primary' }] }),
-    abrirAviso: (n: { ir: string; codigo?: string; chamado?: string; id: string }) => {
+    abrirAviso: (n: { ir: string; codigo?: string; chamado?: string; pedir?: { documento: string; detalhe: string }; id: string }) => {
       if (n.ir === 'mandei' && n.codigo) { setMenuAberto(false); navegar('/mandei/' + encodeURIComponent(n.codigo)); return; }
       // a resposta do escritório: abre aquela solicitação (a tela é recriada, mesmo já estando nela) e o aviso fica lido
       if (n.chamado) { if (!lidas.has(n.id)) guardar(new Set([...lidas, n.id])); irPara('chamados', { chamado: n.chamado }); return; }
+      // a certidão ou o certificado que vence: o pedido já preenchido
+      if (n.pedir) { irPara('chamados', { novoChamado: { tipo: 'documento', documento: n.pedir.documento, titulo: n.pedir.detalhe } }); return; }
       if (n.ir !== 'mandei') irPara(n.ir as IdAba);
     },
     marcarLida: (id: string) => { if (!lidas.has(id)) guardar(new Set([...lidas, id])); },

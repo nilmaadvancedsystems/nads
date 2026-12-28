@@ -75,7 +75,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const [baixando, setBaixando] = useState('');
 
   /** confere e manda o pedido como solicitação; devolve o erro em português, ou '' quando foi */
-  async function pedir(pedido: Pedido, dados: DadosDoPedido, avisarEnvio = false): Promise<string> {
+  async function pedir(pedido: Pedido, dados: DadosDoPedido, avisarEnvio = false, aoCriar?: (id: string) => void): Promise<string> {
     const problema = pedido === 'admissao' ? erroDaAdmissao(dados as PedidoDeAdmissao) : pedido === 'ferias' ? erroDasFerias(dados as PedidoDeFerias) : erroDaDemissao(dados as PedidoDeDemissao);
     if (problema) return problema;
     // a janela já fechou: sem este aviso, nada aparece enquanto o pedido vai
@@ -85,6 +85,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     try {
       const id = await repoAreaCliente.abrirChamado(token, { tipo: pedido, texto, ...(foto ? { foto } : {}) });
       if (!id) return 'Não deu para enviar o pedido. Tente de novo.';
+      aoCriar?.(id);
     } catch (e) {
       // o banco recusou (link revogado) ou caiu a internet: a frase vem pronta do repositório
       return e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.';
@@ -119,6 +120,9 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // o RH NET da SCI (25/11/2026): quem não está já pelas guias do FGTS (o mesmo CPF mascarado)
   const doRh = (area.pessoal?.rhnet ?? []).filter(c => !c.cpf || !funcionarios.some(f => f.cpf === c.cpf))
     .map(c => ({ ...c, naFolha: c.situacao === 'Na folha', socio: /^Sócio/.test(c.tipo) }));
+  // quem está só no sistema de folha também pode ter férias e demissão pedidas (28/12/2026)
+  const nomesAtivos = funcionarios.filter(f => f.ativo).map(f => nomeDaPessoa(f.nome));
+  const soNaFolha = [...new Set(doRh.filter(c => c.naFolha && !c.socio).map(c => nomeDaPessoa(c.nome)))].filter(n => !nomesAtivos.some(a => sem(a) === sem(n)));
   // a equipe: os ativos ou quem saiu (um ou outro), com a busca
   const visiveis = funcionarios.filter(f => (mostrarSaidas ? !f.ativo : f.ativo) && (!b || sem(f.nome + ' ' + f.cpf + ' ' + f.matricula).includes(b)))
     .sort((x, y) => nomeDaPessoa(x.nome).localeCompare(nomeDaPessoa(y.nome)));
@@ -127,7 +131,9 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // as férias de cada ativo pelo tempo no registro, descontando os recibos de férias dele (os meses distintos)
   const recibosDeFerias = (id: string) => area.documentosDp.filter(d => d.categoria === 'ferias' && d.funcionario === id).map(d => d.competencia);
   // quem veio só do cadastro do DP (28/12/2026) não tem os recibos aqui: estimar diria "venceu" para quem já tirou as férias
-  const ativos = funcionarios.filter(f => f.ativo && f.desde && (f.fonte !== 'dp' || !!f.periodosDeFerias?.length));
+  // e quem foi admitido antes da primeira guia lida: a conta sairia do mês da guia, não da admissão (28/12/2026)
+  const estimaBem = (f: ac.FuncionarioDoRegistro) => f.fonte !== 'dp' && (!f.admissao || f.admissao.slice(0, 7) >= f.desde);
+  const ativos = funcionarios.filter(f => f.ativo && f.desde && (!!f.periodosDeFerias?.length || !!f.feriasVencidas || estimaBem(f)));
   // as férias de cada um (13/11/2026: a folha de verdade): pela previsão de férias do DP quando veio; senão, a estimativa
   // pelas guias, que o holerite corrige quando marca "Férias Vencidas"
   const feriasDe = new Map(ativos.map(f => {
@@ -160,7 +166,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const anteriorDaFolha = historico[iFoco - 1];
 
   // o calendário do DP do mês escolhido
-  const calendario = ac.calendarioDoDp(mesDoCalendario, funcionarios.map(f => ({ nome: nomeDaPessoa(f.nome).split(' ')[0], desde: f.desde, ativo: f.ativo, ferias: feriasDe.get(f.id) })));
+  const calendario = ac.calendarioDoDp(mesDoCalendario, funcionarios.map(f => ({ nome: nomeDaPessoa(f.nome).split(' ')[0], desde: f.admissao?.slice(0, 7) || f.desde, ativo: f.ativo, ferias: feriasDe.get(f.id) })));
   const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
   return {
@@ -289,13 +295,14 @@ export function useDp({ token, area, hoje }: DaCasca) {
     grupos: gruposDoMes.map(g => ({ categoria: g.categoria, rotulo: g.rotulo, docs: g.documentos.map(d => { const l = linhaDoDoc(d); return { ...l, quem: donoQueNaoRepete(l.nome, l.dono) }; }) })),
     baixar: (id: string) => { void baixar(id); }, baixando,
     // os pedidos
-    pedir, nomes: funcionarios.filter(f => f.ativo).map(f => nomeDaPessoa(f.nome)).sort(),
+    pedir, nomes: [...nomesAtivos, ...soNaFolha].sort(),
     // (26/11/2026: "funcao selecionavel puxando do rh net") os cargos da empresa no RH NET, para o Cargo da admissão
     cargos: area.pessoal?.rhnetCargos ?? [],
     // quem pode sair de férias, para a janela (13/11/2026): a que vence primeiro no alto, com o selo de cada um
     equipeDasFerias: funcionarios.filter(f => f.ativo).map(f => ({ f, x: feriasDe.get(f.id) }))
       .sort((a, b) => (a.x ? ac.ORDEM_DAS_FERIAS[a.x.situacao] : 9) - (b.x ? ac.ORDEM_DAS_FERIAS[b.x.situacao] : 9) || a.f.nome.localeCompare(b.f.nome))
-      .map(({ f, x }) => ({ nome: nomeDaPessoa(f.nome), rotulo: x ? ROTULO_DAS_FERIAS[x.situacao] : '', tom: x ? TOM_DAS_FERIAS[x.situacao] : 'neutro', texto: x?.texto ?? '', limite: x?.limite ?? '' })),
+      .map(({ f, x }) => ({ nome: nomeDaPessoa(f.nome), rotulo: x ? ROTULO_DAS_FERIAS[x.situacao] : '', tom: x ? TOM_DAS_FERIAS[x.situacao] : 'neutro', texto: x?.texto ?? '', limite: x?.limite ?? '' }))
+      .concat(soNaFolha.map(nome => ({ nome, rotulo: '', tom: 'neutro', texto: '', limite: '' }))),
     hoje,
     /** (26/11/2026: "coloca aqui para a pessoa mesmo liberar") completar a admissão que está no sistema de folha: o nome e o
      *  primeiro dia já vêm; o resto a pessoa preenche (o RH NET troca o cadastro inteiro) e vai liberado para o DP importar */

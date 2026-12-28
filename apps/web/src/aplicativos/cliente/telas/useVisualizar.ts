@@ -1,9 +1,10 @@
 // A pré-visualização (12/11/2026): pega o arquivo (a guia, o documento do DP) pelo repositório, abre na JanelaDoArquivo
 // (o PDF desenhado em imagens, página por página) e, no Baixar, salva o mesmo arquivo (sem buscar de novo). O endereço temporário do arquivo é solto quando fecha.
 import { useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { baixarArquivo } from '../dados/baixar';
 import { paginasDoPdf } from '../dados/paginasDoPdf';
+import { ehDeToque } from '../partes/useCelular';
 import type { ArquivoAberto } from '../partes/JanelaDoArquivo';
 
 export function useVisualizar() {
@@ -12,10 +13,16 @@ export function useVisualizar() {
   const [abrindo, setAbrindo] = useState('');
   useEffect(() => () => { if (aberto) URL.revokeObjectURL(aberto.url); }, [aberto]);
 
+  // só o último pedido abre: fechou ou trocou de arquivo no meio, o que chega depois é ignorado (28/12/2026)
+  const vez = useRef(0);
+  useEffect(() => () => { vez.current++; }, []);
+
   async function ver(id: string, pegar: () => Promise<{ nome: string; arquivo: Blob } | { erro: string } | null>) {
+    const minha = ++vez.current;
     setAbrindo(id);
     try {
       const r = await pegar();
+      if (minha !== vez.current) return;
       if (!r) { toast('Não achamos este arquivo agora. Fale com o escritório.'); return; }
       if ('erro' in r) { toast(r.erro); return; }
       // o PDF vira imagens (o celular não mostra PDF na página); se o pdf.js falhar, fica o visualizador do navegador
@@ -23,8 +30,9 @@ export function useVisualizar() {
       const paginas = r.arquivo.type === 'application/pdf'
         ? await Promise.race([paginasDoPdf(r.arquivo).catch(() => undefined), new Promise<undefined>(ok => setTimeout(() => ok(undefined), 8000))])
         : undefined;
+      if (minha !== vez.current) return;
       setAberto({ id, nome: r.nome, arquivo: r.arquivo, tipo: r.arquivo.type, url: URL.createObjectURL(r.arquivo), paginas });
-    } finally { setAbrindo(''); }
+    } finally { if (minha === vez.current) setAbrindo(''); }
   }
 
   type Pegar = (id: string) => Promise<{ nome: string; arquivo: Blob } | { erro: string } | null>;
@@ -39,12 +47,17 @@ export function useVisualizar() {
     };
   }
 
+  const paraMandar = aberto ? new File([aberto.arquivo], aberto.nome, { type: aberto.tipo }) : null;
+
   return {
     aberto, abrindo, setas,
     ver: (id: string, pegar: () => Promise<{ nome: string; arquivo: Blob } | { erro: string } | null>) => { void ver(id, pegar); },
     /** o mesmo ver, mas quem chama sabe quando terminou (a ficha do funcionário, que guarda o próprio "Abrindo…") */
     verEsperando: ver,
     baixar: () => { if (aberto) baixarArquivo(aberto.nome, aberto.arquivo); },
-    fechar: () => setAberto(null),
+    fechar: () => { vez.current++; setAbrindo(''); setAberto(null); },
+    /** no celular que aceita: manda o arquivo aberto pelo Compartilhar do aparelho (28/12/2026) */
+    compartilhar: paraMandar && ehDeToque() && typeof navigator.canShare === 'function' && navigator.canShare({ files: [paraMandar] })
+      ? () => { void navigator.share({ files: [paraMandar] }).catch(() => undefined); } : undefined,
   };
 }

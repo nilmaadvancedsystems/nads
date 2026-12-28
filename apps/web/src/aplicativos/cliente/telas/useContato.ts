@@ -1,0 +1,70 @@
+// ViewModel do Fale com o escritório (28/12/2026: a parede de cartões "ficou uma bosta"): escrever e mandar. O assunto começa a
+// mensagem; ela sai pelo WhatsApp do escritório ou por aqui mesmo, como uma solicitação. Ao lado, os dados do escritório.
+import { areaCliente as ac } from '@nads/core';
+import { useState } from 'react';
+import { linkDoWhatsapp } from '../dados/regras';
+import { repoAreaCliente } from '../dados/repo';
+import type { DaCasca } from './useAreaCliente';
+
+const CUIDA_DO_SETOR: Record<string, string> = {
+  atendimento: 'Dúvidas em geral', fiscal: 'Notas e impostos', pessoal: 'Folha, férias e admissões', 'departamento pessoal': 'Folha, férias e admissões',
+  contábil: 'Balanço e livros', contabil: 'Balanço e livros', societário: 'Contrato e alterações', financeiro: 'Honorários e boletos',
+};
+const ASSUNTOS = [
+  { titulo: 'Guias e impostos', frase: 'Quero falar sobre uma guia.' },
+  { titulo: 'Folha e funcionários', frase: 'Quero falar sobre a folha ou um funcionário.' },
+  { titulo: 'Notas fiscais', frase: 'Quero falar sobre uma nota fiscal.' },
+  { titulo: 'Certidões', frase: 'Preciso de uma certidão.' },
+  { titulo: 'Contrato social', frase: 'Quero falar sobre o contrato social da empresa.' },
+  { titulo: 'Honorários', frase: 'Quero falar sobre os honorários.' },
+];
+/** onde fica e quando abre: o mesmo do site da contabilidade (sites/contabilidade/index.html) */
+const ESCRITORIO = {
+  rua: 'Travessa Martinho Rêgo, 30', cidade: 'Centro, Taiobeiras, MG',
+  mapa: 'https://www.google.com/maps/search/?api=1&query=Nilma+Contabilidade+Travessa+Martinho+R%C3%AAgo+30+Taiobeiras+MG',
+  horarios: [{ dias: 'Segunda a quinta', horas: '7h às 11h e 13h às 18h' }, { dias: 'Sexta', horas: '7h às 11h e 13h às 17h' }],
+};
+
+export interface DadosDoContato { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string; whatsapp?: string }[] }
+
+export function useContato({ token, irPara, area }: DaCasca, contato: DadosDoContato) {
+  const [assunto, setAssunto] = useState('');
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const empresa = area.resumo?.empresas?.[0]?.nome ?? '';
+
+  async function enviarPorAqui() {
+    if (enviando) return;
+    const corpo = assunto ? assunto + '\n\n' + texto.trim() : texto.trim();
+    const problema = texto.trim() ? ac.erroDoNovoChamado('duvida', corpo) : 'Escreva o que você precisa.';
+    setErro(problema);
+    if (problema) return;
+    setEnviando(true);
+    try {
+      const id = await repoAreaCliente.abrirChamado(token, { tipo: 'duvida', texto: corpo });
+      if (id) irPara('chamados', { chamado: id });
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para enviar. Tente de novo.'); }
+    finally { setEnviando(false); }
+  }
+
+  return {
+    whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO,
+    setores: contato.setores.filter(s => s.email || linkDoWhatsapp(s.whatsapp)).map(s => ({
+      nome: s.nome, cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
+      whatsapp: linkDoWhatsapp(s.whatsapp), numero: s.whatsapp ?? '', email: s.email,
+    })),
+    assuntos: ASSUNTOS.map(a => ({ titulo: a.titulo, ativo: a.titulo === assunto })),
+    /** o assunto começa a mensagem, sem apagar o que a pessoa já escreveu */
+    escolherAssunto: (titulo: string) => {
+      const novo = titulo === assunto ? '' : titulo;
+      const intocado = !texto.trim() || ASSUNTOS.some(a => a.frase === texto.trim());
+      setAssunto(novo); setErro('');
+      if (intocado) setTexto(novo ? ASSUNTOS.find(a => a.titulo === novo)!.frase + ' ' : '');
+    },
+    texto, mudarTexto: (t: string) => { setTexto(t); setErro(''); },
+    /** a mensagem do WhatsApp, com o nome da empresa */
+    mensagem: ('Olá! ' + (empresa ? 'Sou da ' + empresa + '. ' : '') + texto.trim()).trim(),
+    enviarPorAqui: () => { void enviarPorAqui(); }, enviando, erro,
+  };
+}

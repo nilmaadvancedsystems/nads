@@ -41,7 +41,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
           {vm.guias.length ? (
             <ul className="cli-ini-guias-lista">
               {vm.guias.map(g => (
-                <li key={g.id} className={'cli-ini-guia tipo-' + g.curto.toLowerCase() + (g.tom ? ' tom-' + g.tom : '')}>
+                <li key={g.id} data-ref={g.ref} className={'cli-ini-guia tipo-' + g.curto.toLowerCase() + (g.tom ? ' tom-' + g.tom : '')}>
                   {/* tocar na guia abre a prévia (só a que tem o PDF) */}
                   <button type="button" className="cli-ini-guia-abre" disabled={!g.abrir || g.abrindo} onClick={g.abrir ?? undefined} aria-label={g.abrir ? 'Ver a guia: ' + g.nome : g.nome}>
                     {/* a logo do órgão, a mesma das Guias e obrigações (17/11/2026: "coloque as logos assim como no guias e obrigacoes") */}
@@ -53,7 +53,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
                     <span className="cli-ini-valor">{g.valor}</span>
                   </button>
                   {g.acao && (
-                    <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando === g.id} onClick={g.acao.fazer} aria-label={g.acao.rotulo + ': ' + g.nome} title={g.acao.rotulo}>
+                    <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando.has(g.id)} onClick={g.acao.fazer} aria-label={g.acao.rotulo + ': ' + g.nome} title={g.acao.rotulo}>
                       <Icone nome={g.acao.icone} width={18} height={18} />
                     </button>
                   )}
@@ -73,7 +73,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
               <h4 className="cli-ini-sobre">Últimas guias enviadas</h4>
               <ul className="cli-ini-guias-lista">
                 {vm.enviadas.map(g => (
-                  <li key={g.id} className="cli-ini-guia enviada">
+                  <li key={g.id} data-ref={g.mes} className="cli-ini-guia enviada">
                     <button type="button" className="cli-ini-guia-abre" disabled={vm.vista.abrindo === g.id} onClick={() => vm.verEnviada(g)} aria-label={'Ver a guia ' + g.nome + ' de ' + g.mes}>
                       <span className="cli-ini-sigla" aria-hidden="true"><SiglaDaGuia tipo={g.tipo} tamanho={40} /></span>
                       <span className="cli-ini-guia-txt"><b>{g.nome}</b><span className="cli-ini-quando">{g.mes}</span></span>
@@ -103,7 +103,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
                     {(d.novo || d.detalhe) && <span className="cli-vg-quando">{d.novo && <span className="cli-ini-novo">Novo</span>}{d.detalhe}</span>}
                   </span>
                   {/* o mesmo botão redondo das guias (17/11/2026, "deixa mais bonito") */}
-                  <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando === d.chave} onClick={d.baixar} aria-label={'Baixar: ' + d.nome} title="Baixar">
+                  <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando.has(d.chave)} onClick={d.baixar} aria-label={'Baixar: ' + d.nome} title="Baixar">
                     <Icone nome="download" width={18} height={18} />
                   </button>
                 </li>
@@ -118,7 +118,7 @@ export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente[
         </button>
       </div>
 
-      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} />}
+      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} />}
     </>
   );
 }

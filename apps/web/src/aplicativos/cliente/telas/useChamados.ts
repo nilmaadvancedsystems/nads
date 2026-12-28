@@ -17,6 +17,7 @@ import { DOCUMENTOS_PARA_PEDIR, erroDoPedidoDeDocumento, partesDaSolicitacao, pa
 import { resumoDasSolicitacoes } from '../dados/solicitacoes';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { comMime } from './useEnviar';
+import { caberNoEnvio, precisaDiminuir } from '../partes/fotoDoEnvio';
 import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 
 export const PRIORIDADES = ['Normal', 'Alta', 'Urgente'];
@@ -62,7 +63,7 @@ export function useChamados(casca: DaCasca) {
   const [titulo, setTitulo] = useState(pedido.novoChamado?.tipo === 'documento' ? '' : pedido.novoChamado?.titulo ?? '');
   const [texto, setTexto] = useState(pedido.novoChamado?.tipo === 'documento' ? pedido.novoChamado.titulo : '');
   // o pedido de documento: qual, para quando e os detalhes (a guia nova da Visão geral já vem escolhida)
-  const [documento, setDocumento] = useState(pedido.novoChamado?.tipo === 'documento' && pedido.novoChamado.titulo ? 'Guia nova (segunda via)' : '');
+  const [documento, setDocumento] = useState(pedido.novoChamado?.tipo === 'documento' && pedido.novoChamado.titulo ? pedido.novoChamado.documento ?? 'Guia nova (segunda via)' : '');
   const [prazo, setPrazo] = useState('');
   // os dados do pedido do DP (o formulário avisa a cada mudança)
   const [dadosDp, setDadosDp] = useState<DadosDoPedido | null>(() => {
@@ -71,12 +72,13 @@ export function useChamados(casca: DaCasca) {
   });
   const [anexo, setAnexo] = useState<File | null>(null);
   /** o anexo que já chegou ao escritório: se abrir o pedido falhar, a nova tentativa não manda o arquivo de novo */
-  const anexoEnviado = useRef<File | null>(null);
+  const anexoEnviado = useRef<{ de: File; nome: string } | null>(null);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [anexando, setAnexando] = useState('');
   // (26/11/2026: "libera o cliente para digitar o que quer") a resposta escrita do cliente dentro da solicitação
-  const [escrito, setEscrito] = useState<{ id: string; texto: string }>({ id: '', texto: '' });
+  // o rascunho é de cada solicitação: escrever numa não apaga o da outra (28/12/2026)
+  const [escritos, setEscritos] = useState<Record<string, string>>({});
   const [escrevendo, setEscrevendo] = useState('');
   const [erroDoAnexo, setErroDoAnexo] = useState<{ id: string; texto: string }>({ id: '', texto: '' });
   const whatsapp = area.resumo?.escritorio.whatsapp;
@@ -88,6 +90,9 @@ export function useChamados(casca: DaCasca) {
   const [reavaliar, setReavaliar] = useState(false);
   // já nesta tela (o sino, a busca geral): abre a solicitação pedida sem recriar a tela, o rascunho da nova continua
   useEffect(() => {
+    // o aviso da certidão, com esta tela já aberta: o pedido entra preenchido
+    const novo = (state as PedidoDaTela | null)?.novoChamado;
+    if (novo?.tipo === 'documento' && novo.documento) { setTipo('documento'); setDadosDp(null); setDocumento(novo.documento); setTexto(novo.titulo); setErro(''); setModo('nova'); setPainelNoCelular(true); return; }
     const chamado = (state as PedidoDaTela | null)?.chamado;
     if (!chamado) return;
     setEscolhida(chamado); setModo('ver'); setPainelNoCelular(true);
@@ -140,7 +145,7 @@ export function useChamados(casca: DaCasca) {
       avaliar: c.situacao === 'concluido',
       notaDada: notas[c.id] ?? 0,
       anexando: anexando === c.id,
-      escrito: escrito.id === c.id ? escrito.texto : '', escrevendo: escrevendo === c.id,
+      escrito: escritos[c.id] ?? '', escrevendo: escrevendo === c.id,
       erroDoAnexo: erroDoAnexo.id === c.id ? erroDoAnexo.texto : '',
     };
   };
@@ -160,21 +165,31 @@ export function useChamados(casca: DaCasca) {
       if (!dadosDp) return;
       setEnviando(true);
       try {
-        const problema = await dp.pedir(tipo, dadosDp);
+        let novo = '';
+        const problema = await dp.pedir(tipo, dadosDp, false, id => { novo = id; });
         setErro(problema);
-        if (!problema) { limpar(); setFiltro('todas'); setEscolhida(''); setModo('ver'); }
+        if (!problema) { limpar(); setFiltro('todas'); setEscolhida(novo); setModo('ver'); }
       } finally { setEnviando(false); }
       return;
     }
     const doDocumento = tipo === 'documento';
     const problema = (doDocumento ? erroDoPedidoDeDocumento(documento, texto) : !titulo.trim() ? (tipo === 'duvida' ? 'Diga sobre o que é a dúvida.' : 'Dê um assunto à solicitação.') : ac.erroDoNovoChamado(tipo, texto))
-      || (anexo ? ac.erroDoEnvio({ nome: anexo.name, tamanho: anexo.size }) : '');
+      // a foto grande diminui na hora de enviar: o tamanho dela é conferido lá
+      || (anexo && !precisaDiminuir(anexo) ? ac.erroDoEnvio({ nome: anexo.name, tamanho: anexo.size }) : '');
     setErro(problema);
     if (problema) return;
     setEnviando(true);
     try {
-      if (anexo && anexoEnviado.current !== anexo) { await repoAreaCliente.enviar(token, 'outro', [comMime(anexo)]); anexoEnviado.current = anexo; }
-      const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, anexo?.name ?? '') : textoDoChamado(titulo, texto, prioridade, anexo?.name ?? '');
+      const pronto = anexo && anexoEnviado.current?.de !== anexo ? await caberNoEnvio(anexo) : null;
+      if (anexo && pronto) {
+        const grande = ac.erroDoEnvio({ nome: pronto.name, tamanho: pronto.size });
+        if (grande) { setErro(grande); return; }
+        await repoAreaCliente.enviar(token, 'outro', [comMime(pronto)]);
+        anexoEnviado.current = { de: anexo, nome: pronto.name };
+      }
+      // o nome que chegou ao escritório (a foto diminuída vira .jpg)
+      const nomeDoAnexo = anexo ? anexoEnviado.current?.nome ?? anexo.name : '';
+      const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, nomeDoAnexo) : textoDoChamado(titulo, texto, prioridade, nomeDoAnexo);
       const id = await repoAreaCliente.abrirChamado(token, { tipo, texto: corpo });
       if (id) {
         limpar();
@@ -203,12 +218,12 @@ export function useChamados(casca: DaCasca) {
 
   /** o que o cliente escreveu na solicitação vai como uma resposta dele (a mesma fila dos anexos) */
   async function escrever(id: string) {
-    const texto = escrito.id === id ? escrito.texto.trim() : '';
+    const texto = (escritos[id] ?? '').trim();
     if (!texto) return;
     setEscrevendo(id);
     try {
       await repoAreaCliente.responderChamado(token, id, texto);
-      setEscrito({ id: '', texto: '' });
+      setEscritos(e => ({ ...e, [id]: '' }));
       toast('Mensagem enviada ao escritório.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Não deu para enviar. Tente de novo.');
@@ -216,16 +231,19 @@ export function useChamados(casca: DaCasca) {
   }
 
   /** os arquivos da solicitação: confere todos, manda pela caixa de envios e avisa na própria solicitação */
-  async function anexar(id: string, arquivos: File[]) {
+  async function anexar(id: string, escolhidos: File[]) {
     const c = area.chamados.find(x => x.id === id);
-    if (!c || !arquivos.length) return;
+    if (!c || !escolhidos.length) return;
+    const arquivos: File[] = [];
+    for (const a of escolhidos) arquivos.push(await caberNoEnvio(a));
     const problema = arquivos.map(a => ac.erroDoEnvio({ nome: a.name, tamanho: a.size })).find(Boolean) || '';
     setErroDoAnexo({ id, texto: problema });
     if (problema) return;
     setAnexando(id);
     try {
       await repoAreaCliente.enviar(token, 'outro', arquivos.map(comMime));
-      await repoAreaCliente.responderChamado(token, id, textoDosAnexos(arquivos.map(a => a.name)));
+      // o arquivo já chegou: se só o aviso na conversa falhar (a solicitação ainda não voltou do robô), não pede para mandar de novo
+      await repoAreaCliente.responderChamado(token, id, textoDosAnexos(arquivos.map(a => a.name))).catch(() => undefined);
       toast(arquivos.length === 1 ? 'Arquivo enviado ao escritório.' : arquivos.length + ' arquivos enviados ao escritório.');
     } catch (e) {
       setErroDoAnexo({ id, texto: e instanceof Error ? e.message : 'Não deu para enviar. Tente de novo.' });
@@ -233,7 +251,7 @@ export function useChamados(casca: DaCasca) {
   }
 
   return {
-    mudarEscrito: (id: string, texto: string) => setEscrito({ id, texto }),
+    mudarEscrito: (id: string, texto: string) => setEscritos(e => ({ ...e, [id]: texto })),
     escrever: (id: string) => void escrever(id),
     filtros: (['todas', 'abertas', 'respondidas', 'concluidas'] as const).map(f => ({
       id: f, rotulo: { todas: 'Todas', abertas: 'Abertas', respondidas: 'Respondidas', concluidas: 'Concluídas' }[f], n: contagem[f], ativo: filtro === f,
