@@ -148,10 +148,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
   igual('decidir: só o app e teste mudaram: código sem reiniciar', A.decidir(Object.assign({}, base, { arquivos: ['apps/x.html', 'robo/teste-robo.js', 'robo/nfse.js'] })).acao, 'codigo');
   igual('decidir: mudou o SIEG: reinicia', A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'] })).acao, 'reiniciar');
   let d = A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ultimoReinicioMs: T - 10 * 60000 }));
-  igual('decidir: reiniciou há 10 min: espera até completar 30', [d.acao, (d.ateMs - T) / 60000], ['esperar', 20]);
-  igual('decidir: urgente passa na frente dos 30 min', A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ultimoReinicioMs: T - 60000, urgente: true })).acao, 'reiniciar');
+  igual('decidir: reiniciou há 10 min: espera até completar 2 h', [d.acao, (d.ateMs - T) / 60000], ['esperar', 110]);
+  igual('decidir: urgente passa na frente das 2 h', A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ultimoReinicioMs: T - 60000, urgente: true })).acao, 'reiniciar');
   igual('decidir: urgente não reinicia se nada que importa mudou', A.decidir(Object.assign({}, base, { arquivos: ['robo/teste-robo.js'], urgente: true })).acao, 'codigo');
-  igual('decidir: reiniciou há 31 min: reinicia', A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ultimoReinicioMs: T - 31 * 60000 })).acao, 'reiniciar');
+  igual('decidir: reiniciou há 31 min: ainda espera; há 121 min: reinicia', [31, 121].map(n => A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ultimoReinicioMs: T - n * 60000 })).acao), ['esperar', 'reiniciar']);
   d = A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ocupados: ['Backup do dia'] }));
   igual('decidir: ocupado com o backup: espera', [d.acao, d.ocupado, /Backup do dia/.test(d.motivo)], ['esperar', true, true]);
   igual('decidir: ocupado há 30 min: pede para sair assim mesmo', A.decidir(Object.assign({}, base, { arquivos: ['robo/sieg.js'], ocupados: ['Backup do dia'], esperandoOcupadoDesdeMs: T - 30 * 60000 })).acao, 'reiniciar');
@@ -204,6 +204,34 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
     igual('servidor: em dia, não mexe em nada', [await roda(m), m.t.eventos], [0, []]);
   }
   {
+    // o "Atualizar" da Central com o robô já em dia: o pedido não pode sobrar para a publicação seguinte (28/12/2026)
+    const URG = path.join(D, 'atualizar-urgente');
+    let voltas = 0;
+    const m = mundo({
+      de: 'aaa', para: 'aaa', diff: { 'aaa..bbb': ['robo/sieg.js'] }, vivos: [4242],
+      arquivos: [vivoNovo(), [URG, 'pedido'], [EST, JSON.stringify({ ultimoReinicioEm: new Date(T - 10 * 60000).toISOString() })]],
+      aoDormir: (t, vivos) => { if (t.arquivos.has(PED) && ++voltas === 1) vivos.delete(4242); },
+    });
+    await roda(m);
+    verdade('servidor: em dia apaga o pedido urgente', !m.t.arquivos.has(URG));
+    m.refs.origin = 'bbb';   // 13 min depois, outra publicação qualquer
+    const t0 = m.t.agora;
+    await roda(m);
+    verdade('servidor: a publicação seguinte espera o intervalo', m.t.agora - t0 >= 110 * 60000);
+  }
+  {
+    // o pedido urgente que chega no meio da espera passa na frente
+    const URG = path.join(D, 'atualizar-urgente');
+    const m = mundo({
+      de: 'aaa', para: 'bbb', diff: { 'aaa..bbb': ['robo/sieg.js'] }, vivos: [4242],
+      arquivos: [vivoNovo(), [EST, JSON.stringify({ ultimoReinicioEm: new Date(T - 10 * 60000).toISOString() })]],
+      aoDormir: (t, vivos) => { if (t.arquivos.has(PED)) vivos.delete(4242); else if (t.agora - T >= 10 * 60000) t.arquivos.set(URG, 'pedido'); },
+    });
+    await roda(m);
+    verdade('servidor: "Atualizar" durante a espera: atende em até 5 min', m.t.agora - T >= 10 * 60000 && m.t.agora - T <= 16 * 60000);
+    verdade('servidor: e o pedido some depois', !m.t.arquivos.has(URG));
+  }
+  {
     const m = mundo({ de: 'aaa', para: 'bbb', diff: { 'aaa..bbb': ['apps/x.html', 'robo/teste-robo.js', 'robo/nfse.js'] }, vivos: [4242], arquivos: [vivoNovo()] });
     igual('servidor: nada que o robô usa: só o código, sem pedido e sem forçar', [await roda(m), m.t.eventos], [0, ['reset bbb (robô vivo)']]);
   }
@@ -241,8 +269,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
       aoDormir: (t, vivos) => { if (t.arquivos.has(PED) && ++voltas === 2) vivos.delete(4242); },
     });
     await roda(m);
-    igual('servidor: 30 min entre reinícios: espera e junta as publicações num reinício só', m.t.eventos, ['pedido', 'reset ccc (com o sinal)', 'tirou o pedido']);
-    verdade('servidor: o reinício saiu depois dos 30 min do anterior', m.t.agora - T >= 20 * 60000);
+    igual('servidor: 2 h entre reinícios: espera e junta as publicações num reinício só', m.t.eventos, ['pedido', 'reset ccc (com o sinal)', 'tirou o pedido']);
+    verdade('servidor: o reinício saiu depois das 2 h do anterior', m.t.agora - T >= 110 * 60000 && m.t.agora - T < 125 * 60000);
     verdade('servidor: avisa a espera uma vez', m.t.linhas.filter(l => /espero; o último reinício/.test(l)).length === 1);
   }
   {
@@ -253,7 +281,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
       aoDormir: (t, vivos) => { if (++voltas === 1) vivos.delete(4242); },
     });
     await roda(m);
-    igual('servidor: [urgente] no commit não espera os 30 min', [m.t.eventos, m.t.agora - T], [['pedido', 'reset bbb (com o sinal)', 'tirou o pedido'], 5000]);
+    igual('servidor: [urgente] no commit não espera as 2 h', [m.t.eventos, m.t.agora - T], [['pedido', 'reset bbb (com o sinal)', 'tirou o pedido'], 5000]);
   }
   {
     let voltas = 0;
@@ -285,7 +313,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
     verdade('nuvem: "urgente" no robo-versao: reiniciar', /^reiniciar /.test(linha));
     A.registrar(est, m.dep);
     linha = A.nuvemDecidir({ repo: R, estado: est, versao: '2026-11-07-b', janelas: [] }, m.dep);
-    verdade('nuvem: logo depois de reiniciar: esperar os 30 min', /^esperar .*último reinício/.test(linha));
+    verdade('nuvem: logo depois de reiniciar: esperar as 2 h', /^esperar .*último reinício/.test(linha));
     m.refs.origin = 'aaa';
     verdade('nuvem: nada novo', /^nada /.test(A.nuvemDecidir({ repo: R, estado: est, versao: 'x', janelas: [] }, m.dep)));
   }

@@ -419,7 +419,7 @@ Arquivos: `{W}/robos/casca/Central.tsx`, `useCentral.ts`, `useAcesso.ts`; `{W}/r
 | **PC do escritório** | `claude-do-pc.js` | Só o que precisa do Claude instalado: atendente de IA, suporte (investigação de bug), FGTS pelo Claude in Chrome; o Alterdata só se `ALTERDATA_NO_PC=1` | **Não tem painel**: não escreve `robo/painelPC` (comentário no topo de `robo/claude-do-pc.js`); dá sinal só pelo estado da máquina em `robosMaquinas` a cada 5 min (`robo/central.js`, linhas 63–67) | (a confirmar) |
 | **Qualquer PC Windows com Alterdata** (opcional) | `alterdata-no-pc.js` | O mesmo robô do Alterdata, disputando a mesma fila por transação; aparece como `pc-<computador>` | (a confirmar) | Sozinho pelo GitHub a cada 5 min (`robo/pc-alterdata/LEIAME.md`, `instalar.ps1`) |
 
-Peças comuns: `robo/atualizar-robo.js` (só reinicia se mudou arquivo carregado, no máximo 1 vez a cada 30 min, fora da
+Peças comuns: `robo/atualizar-robo.js` (só reinicia se mudou arquivo carregado, no máximo 1 vez a cada 2 h, fora da
 janela das 3h, com saída educada em até 10 min) e `robo/ocupado.js`; `robo/partida.js` (espera o banco quando falta
 rede); `robo/lideranca.js` (a "vez" em `robo/lider`: só um vigia atende, o reserva assume quando o prazo vence);
 `robo/consumo.js` (passou de ~20 mil leituras ou 5 mil gravações em 10 min, pausa por 15 min a tarefa que mais gastou e
