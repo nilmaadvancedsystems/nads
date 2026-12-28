@@ -162,6 +162,53 @@ function recolherOCalendario(f: HTMLElement): Promise<unknown> | null {
     { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }).finished.catch(() => undefined);
 }
 
+/**
+ * O movimento leve (28/12/2026, a Área do Cliente: "revisa as animacoes tambem", no menu da empresa): onde a tela tem
+ * [data-movimento-leve], o que abre por cima sobe uns pixels enquanto aparece e some no mesmo lugar, mais rápido. Nada cresce
+ * do botão nem encolhe até ele: o menu e a janela saíam amassados, em mais de meio segundo.
+ */
+const leve = () => !!document.querySelector('[data-movimento-leve]') && animacoesPedidas();
+const DE_LONGE = (y: number, scale: string) => ({ opacity: 0, translate: '0 ' + y + 'px', scale });
+const DE_PERTO = { opacity: 1, translate: '0 0', scale: '1' };
+function chegarLeve(el: HTMLElement, y: number, scale: string, duration: number): void {
+  el.animate([DE_LONGE(y, scale), DE_PERTO], { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
+function sairLeve(el: HTMLElement, y: number, scale: string, duration = 140): Promise<unknown> {
+  return el.animate([DE_PERTO, DE_LONGE(y, scale)], { duration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.catch(() => undefined);
+}
+const caixaDaJanela = (fundo: HTMLElement) => (fundo.querySelector<HTMLElement>('.modal') || fundo.firstElementChild) as HTMLElement | null;
+/** De que lado do botão o menu abriu: acima dele, vem de baixo. */
+function ladoDoMenu(el: HTMLElement): number {
+  const pai = el.parentElement?.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const acima = !!pai && r.bottom <= pai.top + 1;
+  el.style.transformOrigin = (acima ? 'bottom ' : 'top ') + (pai && Math.abs(r.right - pai.right) < Math.abs(r.left - pai.left) ? 'right' : 'left');
+  return acima ? 6 : -6;
+}
+/** Chegou no movimento leve? (false: segue a entrada de sempre) */
+function entrouLeve(el: HTMLElement, seletor: string): boolean {
+  if (!leve() || el.hasAttribute('data-entrada-propria') || el.closest('[data-menu-ao-lado]')) return false;
+  if (seletor === '.popover') chegarLeve(el, ladoDoMenu(el), '0.98', 200);
+  else if (seletor === '.ctx-menu') { el.style.transformOrigin = 'top left'; chegarLeve(el, 0, '0.97', 120); }
+  else if (seletor === '.modal-overlay') {
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    const caixa = caixaDaJanela(el);
+    if (caixa) chegarLeve(caixa, 10, '0.985', 260);
+  } else return false;
+  return true;
+}
+/** A saída leve do que abre por cima (null: a tela não usa o movimento leve). A janela do retorno chama direto. */
+export function saiuLeve(f: HTMLElement): Promise<unknown> | null {
+  if (!leve() || f.closest('[data-menu-ao-lado]')) return null;
+  if (f.matches('.popover')) return sairLeve(f, ladoDoMenu(f) / 2, '0.985');
+  if (f.matches('.ctx-menu')) return sairLeve(f, 0, '0.98', 90);
+  if (f.matches('.modal-overlay')) {
+    const caixa = caixaDaJanela(f);
+    if (caixa) void sairLeve(caixa, 6, '0.99', 160);
+    return f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => undefined);
+  }
+  return null;
+}
+
 const vistos = new WeakSet<Element>();
 // todos os seletores numa busca só: o que entrou sem nada animável sai na hora (Vitor, 19/10/2026: "o nads está lerdo em
 // outras máquinas" — eram 22 buscas por pedaço que entra na tela, e uma tabela de milhares de linhas travava)
@@ -176,7 +223,7 @@ function animarSeEntrou(no: Node) {
     for (const el of achados) {
       if (vistos.has(el)) continue;
       vistos.add(el);
-      chegar(el);
+      if (!entrouLeve(el, seletor)) chegar(el);
     }
   }
 }
@@ -252,7 +299,7 @@ function animarSeSaiu(no: Node, pai: Node, depois: Node | null) {
       } else {
         document.body.appendChild(f);
       }
-      void sair(f, el).then(() => f.remove());
+      void (saiuLeve(f) || sair(f, el)).then(() => f.remove());
     }
   }
 }

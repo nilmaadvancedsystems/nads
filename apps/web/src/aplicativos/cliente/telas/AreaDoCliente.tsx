@@ -113,7 +113,7 @@ function Area() {
 
   return (
     // durante o tutorial a tela não faz a entrada animada a cada troca de aba (13/11/2026: "toda vez que clico no próximo roda a animação de carregando")
-    <div ref={raiz} className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
+    <div ref={raiz} data-movimento-leve="" className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
       {valido && (
         <>
           <aside className={'cli-lateral' + (vm.menuAberto ? ' aberta' : '')} id="cli-lateral" aria-label="Menu">

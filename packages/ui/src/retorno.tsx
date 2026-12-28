@@ -5,6 +5,7 @@
 // quem desenha é daqui.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { animar, apagarFundo, ENTRAR, origemDe, paramsDaPilha, paramsDoAvisoQueChega, sairComo, semMovimento, voltarParaOrigem } from './animacao';
+import { saiuLeve } from './animador';
 import { Icone, type NomeIcone } from './icones';
 import { BotaoFechar } from './componentes';
 import { useJanela } from './janela';
@@ -232,6 +233,8 @@ function Modal({ aberto, escolher, fechar }: {
     escolher(aberto, v);
     const el = raiz.current;
     if (!el) { fechar(aberto, v); return; }
+    const leve = saiuLeve(el);
+    if (leve) { void leve.then(() => fechar(aberto, v)); return; }
     const janela = el.querySelector<HTMLElement>('.modal');
     // volta para o botão que a abriu (se ele ainda estiver na tela); senão, sai do jeito do app
     const volta = janela ? voltarParaOrigem(janela, origemDe(el)) : null;
