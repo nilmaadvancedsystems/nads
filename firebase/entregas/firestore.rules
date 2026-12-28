@@ -3346,6 +3346,21 @@ service cloud.firestore {
       return v == request.time || (texto(v, 40));
     }
 
+    // A logo da empresa no topo da Área do Cliente (12/11/2026; publicada em 28/12/2026 com o ok do dono): só o Diretor e o
+    // admin gravam, só imagem PNG, JPG ou WebP pequena; o robô confere de novo e leva para o espelho do link.
+    match /logosDasEmpresas/{codigo} {
+      allow read: if membroNoNads();
+      allow create, update: if ehDiretorNads()
+        && codigo.matches('^[0-9]{1,10}$')
+        && request.resource.data.keys().hasOnly(['logo', 'atualizadoEm', 'por'])
+        && request.resource.data.logo is string
+        && request.resource.data.logo.size() <= 150000
+        && request.resource.data.logo.matches('^data:image/(png|jpeg|webp);base64,.*')
+        && request.resource.data.atualizadoEm is string
+        && request.resource.data.por is string && request.resource.data.por.size() <= 120;
+      allow delete: if ehDiretorNads();
+    }
+
     // O link. Gerar, trocar (criar outro e apagar o antigo) e revogar: só o admin e os diretores do nads.
     // Sem `list` pra quem não tem login: com ele, um estranho varria a coleção e ficava com todos os links.
     match /areasCliente/{token} {

@@ -209,6 +209,16 @@ describe('os chamados', () => {
     expect(autorDoEscritorio('Escritório')).toBe('Escritório');
     expect(autorDoEscritorio('fulano@nilma.com.br')).toBe('Escritório');
   });
+  it('o pedido aberto pelo WhatsApp não mostra ao cliente o resumo que a Sona escreve para a equipe', () => {
+    const c = chamadoDoCliente({ ...INTERNO, titulo: 'Abertura de MEI', mensagens: [
+      { de: 'cliente', autor: 'Cliente', em: '2026-12-23T12:00:00.000Z', texto: 'O cliente quer abrir um MEI. Não informou nome.\n\n(pedido pelo WhatsApp)' },
+      { de: 'cliente', autor: 'Cliente', em: '2026-12-23T12:05:00.000Z', texto: 'Meu nome é Ana' },
+    ] });
+    expect(c.titulo).toBe('Abertura de MEI');
+    expect(c.mensagens.map(m => m.texto)).toEqual(['Pedido feito pelo WhatsApp.', 'Meu nome é Ana']);
+    expect(chamadoDoCliente({ ...INTERNO, mensagens: c.mensagens }).mensagens[0].texto).toBe('Pedido feito pelo WhatsApp.');
+  });
+
   it('tipo e situação desconhecidos viram "outro" e "aberto"', () => {
     const c = chamadoDoCliente({ ...INTERNO, tipo: 'secreto', situacao: 'sei-la' });
     expect([c.tipo, c.situacao]).toEqual(['outro', 'aberto']);

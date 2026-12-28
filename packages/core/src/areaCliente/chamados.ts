@@ -63,6 +63,14 @@ export function autorDoEscritorio(autor?: string): string {
   return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
 }
 
+/**
+ * O pedido que a Sona abriu pela conversa do WhatsApp (28/12/2026, no print do dono): o texto é o resumo dela para a equipe ("O
+ * cliente quer abrir um MEI… Não informou nome") e aparecia ao cliente como fala dele. O cliente vê o assunto e só isto; a
+ * equipe continua lendo o resumo.
+ */
+const DO_WHATSAPP = /\(pedido pelo WhatsApp\)\s*$/;
+export const TEXTO_DO_PEDIDO_PELO_WHATSAPP = 'Pedido feito pelo WhatsApp.';
+
 /** O chamado que o cliente vê: lista branca; do escritório, só o primeiro nome de quem respondeu; nota interna não sai. */
 export function chamadoDoCliente(c: ChamadoInterno): ChamadoDoCliente {
   return {
@@ -72,7 +80,7 @@ export function chamadoDoCliente(c: ChamadoInterno): ChamadoDoCliente {
     situacao: (SITUACOES.has(c.situacao) ? c.situacao : 'aberto') as SituacaoDoChamado,
     mensagens: c.mensagens.filter(m => !m.interna).map(m => {
       const doCliente = m.de === 'cliente';
-      return { de: doCliente ? 'cliente' as const : 'escritorio' as const, autor: doCliente ? 'Você' : autorDoEscritorio(m.autor), texto: m.texto, em: m.em };
+      return { de: doCliente ? 'cliente' as const : 'escritorio' as const, autor: doCliente ? 'Você' : autorDoEscritorio(m.autor), texto: doCliente && DO_WHATSAPP.test(m.texto) ? TEXTO_DO_PEDIDO_PELO_WHATSAPP : m.texto, em: m.em };
     }),
     ...(passoDoInterno(c) ? { passo: passoDoInterno(c)! } : {}),
   };
