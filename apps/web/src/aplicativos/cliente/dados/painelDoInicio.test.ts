@@ -39,12 +39,11 @@ describe('os números do painel', () => {
 
 describe('situacaoDosPedidos', () => {
   const c = (situacao: 'respondido' | 'aberto' | 'em andamento' | 'concluido', titulo: string) => ({ situacao, titulo });
-  it('a resposta primeiro; o atendimento do WhatsApp conta como em andamento', () => {
-    const q = situacaoDosPedidos([c('aberto', 'A'), c('respondido', 'B'), c('concluido', 'C')], 1);
-    expect(q.fatos.map(f => f.valor)).toEqual(['1', '2', '1']);
-    expect(q.pe).toEqual({ rotulo: 'O escritório respondeu', valor: 'B' });
-    expect(situacaoDosPedidos([c('em andamento', 'A')], 0).pe.valor).toBe('A');
-    expect(situacaoDosPedidos([c('concluido', 'C')], 0).pe.valor).toBe('Nenhuma aberta');
+  it('a resposta primeiro; sem ela, o que está com o escritório, com o atendimento do WhatsApp', () => {
+    expect(situacaoDosPedidos([c('aberto', 'A'), c('respondido', 'B'), c('concluido', 'C')], 1)).toEqual({ valor: '1', unidade: 'respondida', sub: 'B', tom: 'atencao' });
+    expect(situacaoDosPedidos([c('em andamento', 'A')], 1)).toEqual({ valor: '2', unidade: 'em andamento', sub: 'A' });
+    expect(situacaoDosPedidos([], 1).sub).toBe('Pelo WhatsApp');
+    expect(situacaoDosPedidos([c('concluido', 'C')], 0)).toEqual({ valor: 'Nenhuma', unidade: 'aberta', sub: '' });
   });
 });
 
@@ -52,9 +51,9 @@ describe('situacaoDosDocumentos', () => {
   const doc = (nome: string, pasta: ItemDaBiblioteca['pasta'], data: string, novo = false): ItemDaBiblioteca =>
     ({ chave: nome, pasta, nome, detalhe: '', mes: data.slice(0, 7), data, formato: 'PDF', novo, abre: true, origem: { tipo: 'escritorio', id: nome } });
   it('conta sem as guias e sem o que o cliente enviou', () => {
-    const q = situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20', true), doc('Folha', 'dp', '2026-11-05', true), doc('Contrato', 'escritorio', '2026-10-08'), doc('Extrato', 'enviados', '2026-11-22')]);
-    expect(q.fatos.map(f => [f.rotulo, f.valor])).toEqual([['Novos', '1'], ['Guardados', '2'], ['Em novembro', '1']]);
-    expect(q.pe.valor).toBe('Folha');
-    expect(situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20')]).pe.valor).toBe('Nenhum ainda');
+    const itens = (novo: boolean) => [doc('DAS', 'guias', '2026-11-20', true), doc('Folha', 'dp', '2026-11-05', novo), doc('Contrato', 'escritorio', '2026-10-08'), doc('Extrato', 'enviados', '2026-11-22')];
+    expect(situacaoDosDocumentos(itens(true))).toEqual({ valor: '1', unidade: 'novo', sub: 'Folha', tom: 'atencao' });
+    expect(situacaoDosDocumentos(itens(false))).toEqual({ valor: '1', unidade: 'em novembro', sub: 'Folha' });
+    expect(situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20')]).valor).toBe('Nenhum');
   });
 });

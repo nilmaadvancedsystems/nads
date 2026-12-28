@@ -4,7 +4,8 @@ import { areaCliente as ac, formatos } from '@nads/core';
 import type { ItemDaBiblioteca } from './biblioteca';
 
 /** Um quadro pequeno: os fatos lado a lado e o mais recente no pé. */
-export interface QuadroDoInicio { fatos: { rotulo: string; valor: string; tom?: 'atencao' }[]; pe: { rotulo: string; valor: string } }
+/** O quadro pequeno: um número, o que ele conta e uma linha embaixo. */
+export interface QuadroDoInicio { valor: string; unidade: string; sub: string; tom?: 'atencao' }
 
 /** Um ponto da curva: x e y de 0 a 100 (y = 0 no alto). */
 export interface PontoDaCurva { mes: string; rotulo: string; dica: string; valor: string; x: number; y: number }
@@ -50,29 +51,20 @@ export function impostosDoInicio(colunas: readonly string[], totais: readonly nu
   return todos.length > quantos ? [...todos.slice(0, quantos - 1), { nome: 'Outros', valor: todos.slice(quantos - 1).reduce((s, x) => s + x.valor, 0), tipo: 'outra' }] : todos;
 }
 
-/** As solicitações: quantas esperam a pessoa, quantas estão com o escritório, e a mais importante no pé. */
+/** As solicitações: as respondidas (é a vez da pessoa) ou, sem nenhuma, as que estão com o escritório; embaixo, a mais importante. */
 export function situacaoDosPedidos(chamados: readonly Pick<ac.ChamadoDoCliente, 'situacao' | 'titulo'>[], noWhatsapp: number): QuadroDoInicio {
   const respondidas = chamados.filter(c => c.situacao === 'respondido'), abertas = chamados.filter(c => c.situacao === 'aberto' || c.situacao === 'em andamento');
-  const pe = respondidas[0] ? { rotulo: 'O escritório respondeu', valor: respondidas[0].titulo } : abertas[0] ? { rotulo: 'Com o escritório', valor: abertas[0].titulo } : { rotulo: 'Agora', valor: 'Nenhuma aberta' };
-  return {
-    fatos: [
-      { rotulo: 'Respondidas', valor: String(respondidas.length), ...(respondidas.length ? { tom: 'atencao' as const } : {}) },
-      { rotulo: 'Em andamento', valor: String(abertas.length + noWhatsapp) },
-      { rotulo: 'Concluídas', valor: String(chamados.filter(c => c.situacao === 'concluido').length) },
-    ], pe,
-  };
+  if (respondidas[0]) return { valor: String(respondidas.length), unidade: respondidas.length === 1 ? 'respondida' : 'respondidas', sub: respondidas[0].titulo, tom: 'atencao' };
+  const n = abertas.length + noWhatsapp;
+  return n ? { valor: String(n), unidade: 'em andamento', sub: abertas[0]?.titulo ?? 'Pelo WhatsApp' } : { valor: 'Nenhuma', unidade: 'aberta', sub: '' };
 }
 
-/** Os documentos (sem as guias): os novos, os guardados e o mais recente que o escritório mandou. */
+/** Os documentos (sem as guias): os novos ou, sem nenhum, os do último mês; embaixo, o mais recente que o escritório mandou. */
 export function situacaoDosDocumentos(itens: readonly ItemDaBiblioteca[]): QuadroDoInicio {
-  const docs = itens.filter(i => i.pasta !== 'guias' && i.pasta !== 'enviados' && i.abre);
-  const novos = docs.filter(i => i.novo), ultimo = [...docs].sort((a, b) => b.data.localeCompare(a.data))[0], mes = ultimo?.data.slice(0, 7);
-  return {
-    fatos: [
-      { rotulo: 'Novos', valor: String(novos.length), ...(novos.length ? { tom: 'atencao' as const } : {}) },
-      { rotulo: 'Guardados', valor: String(docs.length) },
-      ...(ultimo ? [{ rotulo: 'Em ' + formatos.rot(mes).toLowerCase().replace(/ de \d{4}$/, ''), valor: String(docs.filter(d => d.data.startsWith(mes)).length) }] : []),
-    ],
-    pe: { rotulo: 'Mais recente', valor: ultimo?.nome ?? 'Nenhum ainda' },
-  };
+  const docs = itens.filter(i => i.pasta !== 'guias' && i.pasta !== 'enviados' && i.abre).sort((a, b) => b.data.localeCompare(a.data));
+  const novos = docs.filter(i => i.novo), ultimo = docs[0];
+  if (!ultimo) return { valor: 'Nenhum', unidade: 'ainda', sub: '' };
+  if (novos[0]) return { valor: String(novos.length), unidade: novos.length === 1 ? 'novo' : 'novos', sub: novos[0].nome, tom: 'atencao' };
+  const mes = ultimo.data.slice(0, 7);
+  return { valor: String(docs.filter(d => d.data.startsWith(mes)).length), unidade: 'em ' + formatos.rot(mes).toLowerCase().replace(/ de \d{4}$/, ''), sub: ultimo.nome };
 }

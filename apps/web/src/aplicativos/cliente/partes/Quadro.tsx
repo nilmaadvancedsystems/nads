@@ -9,10 +9,11 @@ import { partesDoValor } from '../dados/painelDoInicio';
 /** Os reais já escritos ("R$ 1.284,37") também se partem nos centavos. */
 const partes = (v: number | string) => { if (typeof v === 'number') return partesDoValor(v); const m = /^(.*\d)(,\d\d)$/.exec(v); return { inteiro: m?.[1] ?? v, centavos: m?.[2] ?? '' }; };
 
-/** O número do quadro. Um valor em reais leva os centavos pequenos no alto; qualquer outro texto sai como veio. */
-export function Valor({ v, grande, className = '' }: { v: number | string; grande?: boolean; className?: string }) {
+/** O número do quadro. Um valor em reais leva os centavos pequenos no alto; qualquer outro texto sai como veio. `unidade` diz o que
+ *  ele conta ("5 ativos"). */
+export function Valor({ v, grande, unidade, className = '' }: { v: number | string; grande?: boolean; unidade?: string; className?: string }) {
   const p = partes(v);
-  return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{p.inteiro}{p.centavos && <small>{p.centavos}</small>}</strong>;
+  return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{p.inteiro}{p.centavos && <small>{p.centavos}</small>}{unidade && <span className="cli-q-unidade"> {unidade}</span>}</strong>;
 }
 
 /** O quadro. Com `onAbrir`, o nome vira o botão que abre a tela dele. */

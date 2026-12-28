@@ -24,14 +24,9 @@
 .cli-app .cli-ini-grade .cli-q-marca{width:42px;height:42px;}
 .cli-app .cli-ini-grade .cli-q-sub{font-size:16px;}
 .cli-app .cli-ini-grade .cli-q-fatos dd{font-size:20px;}
-.cli-app .cli-ini-grade .cli-q-valor.t-atencao{color:var(--warn);}
-.cli-app .cli-ini-grade .cli-q-fatos.linhas{display:grid;gap:10px;margin-bottom:18px;}
-.cli-app .cli-q-fatos.linhas > div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
-.cli-app .cli-q-fatos.linhas dt{font-size:16px;}
-.cli-app .cli-q-fatos.linhas dd{margin:0;}
+.cli-app .cli-ini-pequeno .cli-q-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cli-app .card.cli-ini-vendas{padding-bottom:0;}
-.cli-app .cli-ini-linha .cli-ini-lado{margin-left:14px;}
-.cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:auto;}
+.cli-app .cli-ini-linha .cli-ini-lado{margin-left:auto;}
 .cli-app .cli-ini-linha b{font-weight:400;color:var(--ink);}
 .cli-app .cli-ini-variou{display:inline-flex;align-items:center;gap:3px;}
 .cli-app .cli-ini-variou svg{transform:rotate(-45deg);}
@@ -41,8 +36,6 @@
 .cli-app .cli-q-lista.cli-ini-impostos{margin-top:16px;}
 
 .cli-app .cli-ini-total{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:16px;}
-.cli-app .cli-ini-proxima{display:flex;align-items:center;gap:12px;margin:18px 0 0;font-size:16px;}
-.cli-app .cli-ini-proxima > span:nth-child(2){flex:1;min-width:0;}
 .cli-app .cli-ini-limite{margin-top:auto;padding-top:20px;}
 .cli-app .cli-ini-limite .cli-q-sub{margin-top:10px;}
 
@@ -66,6 +59,41 @@
 .cli-app .cli-curva-meses .aqui{font-weight:600;color:var(--ink);}
 
 
+/* janela baixa ("tinha que caber essas infos aqui sem precisar scrollar"): os botões vão para a linha do título e quem encolhe é o
+   espaço, não a letra */
+@media (min-width:1180px) and (max-height:980px){
+  .cli-app .cli-main:has(.cli-ini){gap:14px;padding-top:12px;padding-bottom:40px;}
+  .cli-app .cli-ini-grade{gap:12px;}
+  .cli-app .cli-ini-grade .card.cli-q{padding:16px 22px;}
+  .cli-app .cli-ini-grade .card.cli-ini-vendas{padding-bottom:0;}
+  .cli-app .cli-ini-grade .cli-q-topo{min-height:28px;margin-bottom:4px;}
+  .cli-app .cli-ini-grade .cli-q-valor{font-size:32px;line-height:1.15;}
+  .cli-app .cli-ini-grade .cli-q-valor.grande{font-size:44px;line-height:1.1;}
+  .cli-app .cli-ini-grade .cli-q-sub{margin-top:2px;}
+  .cli-app .cli-ini-grade .cli-q-linha{min-height:44px;padding-block:2px;}
+  .cli-app .cli-ini-grade .cli-q-marca{width:32px;height:32px;}
+  .cli-app .cli-q-lista.cli-ini-impostos{margin-top:6px;}
+  .cli-app .cli-curva{margin:10px -22px 0;}
+  .cli-app .cli-curva-area{min-height:130px;}
+  .cli-app .cli-curva-meses{height:28px;}
+  .cli-app .cli-curva-meses span{top:2px;}
+  .cli-app .cli-ini-total{margin-bottom:14px;}
+  .cli-app .cli-ini-limite{padding-top:8px;}
+  .cli-app .cli-ini-limite .cli-q-sub{margin-top:6px;}
+}
+
+/* o painel ocupa a janela: o que sobra de altura vai para a linha do gráfico, não para uma margem vazia embaixo ("tem margem em baixo").
+   A página da Área é desenhada a 90%, daí a divisão; 72px é a barra do alto */
+@media (min-width:1180px){
+  .cli-app .cli-ini-cabeca{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .cli-app .cli-ini-cabeca :is(.cli-titulo,.cli-q-pilulas){margin:0;padding:0;}
+  .cli-app .cli-ini-cabeca .cli-q-pilulas{justify-content:flex-end;}
+  .cli-app .cli-main:has(.cli-ini-vendas){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
+  .cli-app .cli-ini:has(.cli-ini-vendas){flex:1;display:grid;}
+  .cli-app .cli-ini-grade:has(.cli-ini-vendas){grid-template-rows:minmax(auto,1fr) auto auto;}
+  .cli-app .cli-q-lista.cli-ini-impostos{flex:1;align-content:space-evenly;}
+}
+
 @media (max-width:767px){
   .cli-app .cli-ini-grade .cli-q-valor{font-size:32px;}
   .cli-app .cli-ini-grade .cli-q-valor.grande{font-size:40px;}
@@ -73,8 +101,6 @@
   .cli-app .cli-ini-total .cli-q-fatos{justify-content:space-between;gap:12px;width:100%;}
   .cli-app .cli-ini-grade .cli-ini-total dt{gap:5px;font-size:13px;}
   .cli-app .cli-ini-grade .cli-ini-total dd{font-size:16px;}
-  .cli-app .cli-ini-proxima{font-size:15px;}
-  .cli-app .cli-ini-linha .cli-ini-lado,.cli-app .cli-ini-linha .cli-ini-lado:nth-child(2){margin-left:0;margin-right:8px;}
   .cli-app .cli-curva{margin-inline:-18px;}
   .cli-app .cli-curva-area{min-height:140px;}
   .cli-app .cli-curva-meses{font-size:12.5px;}
