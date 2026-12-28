@@ -42,9 +42,10 @@ import { dataBR } from './texto';
  * extrato do Bradesco com o Invest Fácil guarda se traz as aplicações e os resgates (o consolidado) ou não, para o mês sem elas ficar
  * laranja; o 29 olhava o cabeçalho, que é o mesmo nos dois, e o 30 olha o movimento (09/12/2026, na 49); 31 = no BB "Consultas", o saldo
  * do dia impresso acima da última linha do dia não vira lançamento "(sem histórico)" (18/12/2026, na 408); 32 = no BB "Consultas", a linha que fica na Dt. balancete guarda também a
- * Dt. movimento, para a conferência usar a data do razão (chamado YKMHGN, 28/12/2026, na 174).
+ * Dt. movimento, para a conferência usar a data do razão (chamado YKMHGN, 28/12/2026, na 174); 33 = no BB "Consultas", o detalhe
+ * embaixo do lançamento fica nele quando a linha de baixo está quase à mesma distância ("Pix Recebido Qtd 6"; 28/12/2026, na 174).
  */
-export const VERSAO_DO_LEITOR = 32;
+export const VERSAO_DO_LEITOR = 33;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -297,6 +298,20 @@ export function extratosParaRelerPeloDrive(e: EmpresaExtrator): ArquivoImportado
  * com o saldo anterior); os meses com 3 ou mais têm de estar todos. O mês depois da importação não aconteceu (o OCR leu
  * 2026 como 2028): não precisa estar na leitura nova, é justamente o que ela conserta.
  */
+/**
+ * O PDF lido é de outra conta (28/12/2026, na 174: o setembro da conta do BB guardado, e o Drive achava o "09-2026.pdf" da outra
+ * conta do BB da empresa, que não diz o número no nome; o olhinho abria ele, e a releitura parava nele)? Quase nenhum lançamento do
+ * mesmo dia e valor dos guardados. O de poucos lançamentos ou com o ano errado não dá para dizer.
+ */
+export function pareceDeOutraConta(lancamentos: readonly Lancamento[], importadoEm: string | undefined, lido: ArquivoLido): boolean {
+  if (lido.erro || lido.lancamentos.length < 10) return false;
+  const meses = new Set(lido.lancamentos.map(l => l.data.slice(0, 7)));
+  const guardados = lancamentos.filter(l => meses.has(l.data.slice(0, 7)) && !(importadoEm && l.data.slice(0, 7) > importadoEm.slice(0, 7)));
+  if (guardados.length < 10) return false;
+  const lidos = new Set(lido.lancamentos.map(l => l.data + '|' + Math.abs(l.valor)));
+  return guardados.filter(l => lidos.has(l.data + '|' + Math.abs(l.valor))).length < guardados.length * 0.1;
+}
+
 export function leituraCobreOArquivo(a: ArquivoImportado, lido: ArquivoLido): boolean {
   if (lido.erro || !lido.lancamentos.length) return false;
   const lidos = new Set(lido.lancamentos.map(l => l.data.slice(0, 7)));
