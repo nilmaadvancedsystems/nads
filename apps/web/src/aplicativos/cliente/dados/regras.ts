@@ -4,6 +4,7 @@
 import type { areaCliente as ac } from '@nads/core';
 import { areaCliente as acValor, empresas } from '@nads/core';
 const certidaoParaAvisar = acValor.certidaoParaAvisar;
+import { pastaDoDocumento } from './biblioteca';
 import type { CertificadoDigital, DocumentoDoCliente, EstadoDaArea } from './areaCliente';
 
 const DIA = 86_400_000;
@@ -99,8 +100,11 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
     if (g.situacao === 'vencida') lista.push({ id: 'g-' + g.id, titulo: rotuloDaGuia(g) + ' vencida', texto: 'Venceu em ' + g.vencimento, ir: 'guias' });
     else if (g.situacao === 'vence hoje') lista.push({ id: 'g-' + g.id, titulo: rotuloDaGuia(g) + ' vence hoje', texto: 'Vencimento ' + g.vencimento, ir: 'guias' });
   }
-  const novos = e.documentos.filter(d => d.novo);
-  if (novos.length) lista.push({ id: 'docs-' + novos.map(d => d.id).join('.'), titulo: novos.length === 1 ? 'Documento novo' : novos.length + ' documentos novos', texto: novos.map(d => d.nome).slice(0, 2).join(', ') + (novos.length > 2 ? ' e mais ' + (novos.length - 2) : ''), ir: 'documentos' });
+  for (const tela of ['documentos', 'guias'] as const) {
+    const novos = e.documentos.filter(d => d.novo && (pastaDoDocumento(d) === 'guias') === (tela === 'guias'));
+    const [um, varios] = tela === 'guias' ? ['Guia nova', ' guias novas'] : ['Documento novo', ' documentos novos'];
+    if (novos.length) lista.push({ id: 'docs-' + novos.map(d => d.id).join('.'), titulo: novos.length === 1 ? um : novos.length + varios, texto: novos.map(d => d.nome).slice(0, 2).join(', ') + (novos.length > 2 ? ' e mais ' + (novos.length - 2) : ''), ir: tela });
+  }
   for (const c of e.chamados) {
     if (c.situacao === 'respondido') lista.push({ id: 'c-' + c.id + '-' + c.mensagens.length, titulo: 'O escritório respondeu', texto: c.titulo, ir: 'chamados', chamado: c.id });
   }
@@ -440,45 +444,6 @@ export function textoDosAnexos(nomes: readonly string[]): string {
   return (lista.length === 1 ? 'Enviei o arquivo: ' : 'Enviei os arquivos: ') + lista.join(', ') + '.';
 }
 
-// ---------- o painel das guias do mês (12/11/2026: "quero melhora nessa aba também") ----------
-
-/** Uma marca na linha do tempo do mês: a guia (pelo vencimento) ou a entrega do escritório (a agenda). */
-/** rotulo: o texto inteiro (a dica); curto: o que cabe na etiqueta do dia no calendário (DAS, FGTS, o nome da entrega) */
-export interface MarcaDoMes { dia: number; tipo: 'guia' | 'paga' | 'entrega'; tom: 'vencida' | 'hoje' | 'aberta' | 'feita'; rotulo: string; curto: string; /** o nome inteiro (a lista da agenda) */ nome: string; /** a guia e a paga */ valor?: number }
-
-export interface PainelDasGuias {
-  aPagar: { valor: number; guias: number };
-  vencidas: { valor: number; guias: number };
-  pagas: { valor: number; guias: number };
-  /** o calendário do mês: os dias, o dia da semana do dia 1 (0 = domingo), o dia de hoje (só no mês de hoje) e as marcas */
-  linha: { dias: number; primeiroDia: number; hoje: number | null; marcas: MarcaDoMes[] };
-}
-
-const centavosDe = (n: number) => Math.round(n * 100) / 100;
-const diaDe = (br: string) => Number(br.slice(0, 2)) || 0;
-
-/** Os números do mês das guias e o calendário do mês (as guias, as pagas e as entregas do escritório). */
-export function painelDasGuias(guias: readonly ac.GuiaDoCliente[], pagas: readonly { nome: string; valor: number; pagoEm: string }[],
-  agenda: readonly ac.ItemDaAgenda[], mes: string, hoje: Date, rotulo: (g: ac.GuiaDoCliente) => string): PainelDasGuias {
-  const soma = (xs: readonly { valor: number }[]) => centavosDe(xs.reduce((t, x) => t + x.valor, 0));
-  const vencidas = guias.filter(g => g.situacao === 'vencida');
-  const aPagar = soma(guias), pago = soma(pagas);
-  const vVencidas = soma(vencidas);
-  const ano = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
-  const ehHoje = hoje.getFullYear() === ano && hoje.getMonth() + 1 === m;
-  const marcas: MarcaDoMes[] = [
-    ...guias.map(g => ({ dia: diaDe(g.vencimento), tipo: 'guia' as const, tom: (g.situacao === 'vencida' ? 'vencida' : g.situacao === 'vence hoje' ? 'hoje' : 'aberta') as MarcaDoMes['tom'], rotulo: rotulo(g) + ' · ' + g.vencimento.slice(0, 5), curto: g.tipo === 'outra' ? 'Guia' : g.tipo, nome: rotulo(g), valor: g.valor })),
-    ...pagas.map(p => ({ dia: diaDe(p.pagoEm), tipo: 'paga' as const, tom: 'feita' as const, rotulo: p.nome + ' · pago em ' + p.pagoEm.slice(0, 5), curto: p.nome, nome: p.nome, valor: p.valor })),
-    ...agenda.filter(i => i.vence.startsWith(mes)).map(i => ({ dia: Number(i.vence.slice(8, 10)) || 0, tipo: 'entrega' as const, tom: (i.situacao === 'feito' ? 'feita' : 'aberta') as MarcaDoMes['tom'], rotulo: i.nome + ' · ' + i.vence.slice(8, 10) + '/' + i.vence.slice(5, 7), curto: i.nome.replace(/\s*\(.*\)$/, ''), nome: i.nome })),
-  ].filter(x => x.dia >= 1).sort((a, b) => a.dia - b.dia || a.tipo.localeCompare(b.tipo));
-  return {
-    aPagar: { valor: aPagar, guias: guias.length },
-    vencidas: { valor: vVencidas, guias: vencidas.length },
-    pagas: { valor: pago, guias: pagas.length },
-    linha: { dias: new Date(ano, m, 0).getDate(), primeiroDia: new Date(ano, m - 1, 1).getDay(), hoje: ehHoje ? hoje.getDate() : null, marcas },
-  };
-}
-
 // ---------- a troca de empresa (12/11/2026: "uma troca de perfil para pessoas que tenham mais de uma empresa") ----------
 
 /** Uma empresa que a pessoa já abriu neste aparelho: o link (o token), o nome e o documento, e quando abriu por último. */
@@ -515,12 +480,11 @@ export function ultimaEmpresa(lista: readonly PerfilGuardado[]): string {
 }
 
 /**
- * As abas da barra de baixo do celular (13/11/2026: "cara de app no celular"): a Visão geral, as Guias, os Documentos (se a
- * área tem) e as Solicitações; o resto fica no "Mais", que abre o menu inteiro.
+ * As abas da barra de baixo do celular (13/11/2026: "cara de app no celular"): o Início, os Documentos (se a área tem), as
+ * Guias e as Solicitações; o resto fica no "Mais", que abre o menu inteiro.
  */
 export function abasDoCelular<T extends string>(abas: readonly T[]): T[] {
-  // (17/11/2026: a tela inicial virou "Guias e documentos") Guias e Documentos saíram da barra: ficam no Mais
-  const fixas = ['inicio', 'chamados'] as const;
+  const fixas = ['inicio', 'documentos', 'guias', 'chamados'] as const;
   return fixas.filter(f => abas.includes(f as T)) as T[];
 }
 
@@ -634,64 +598,4 @@ export function marcarNoCalendario(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, c
   if (!c) return { inicio: p.inicio, dias: p.dias, fase };
   if (fase === 'inicio' || !ini || meioDia(c) <= meioDia(ini)) return { inicio: clicado, dias: p.dias, fase: 'fim' };
   return { inicio: p.inicio, dias: textoDosDias(Math.round((meioDia(c) - meioDia(ini)) / DIA) + 1), fase: 'inicio' };
-}
-
-// ---------- Guias e obrigações refeita (13/11/2026: "refaça esses 3") ----------
-
-/** Um pedaço da linha de resumo embaixo do título das Guias: [antes] <b>valor</b> [depois]; o tom pinta o valor. */
-export interface TrechoDoResumo { antes?: string; valor: string; depois?: string; tom?: 'perigo' }
-
-/**
- * A linha de resumo das Guias (13/11/2026: no lugar dos três cartões grandes do alto): quanto há a pagar no mês e em
- * quantas guias, as vencidas (o valor) e o próximo vencimento. Sem nada a pagar, diz isso (e quantas foram pagas).
- * Os valores já chegam formatados (R$).
- */
-export function resumoDasGuias(r: {
-  nomeDoMes: string; aPagar: { valor: string; guias: number }; vencidas: { valor: string; guias: number };
-  proxima: { data: string; nome: string; faltam: string } | null; pagas: number;
-}): TrechoDoResumo[] {
-  const qtas = (n: number, um: string, varios: string) => n + ' ' + (n === 1 ? um : varios);
-  if (!r.aPagar.guias) {
-    return [{ valor: 'Nada a pagar', depois: 'em ' + r.nomeDoMes }, ...(r.pagas ? [{ valor: qtas(r.pagas, 'guia paga', 'guias pagas'), depois: 'no mês' }] : [])];
-  }
-  return [
-    { valor: r.aPagar.valor, depois: 'a pagar em ' + r.nomeDoMes + ' (' + qtas(r.aPagar.guias, 'guia', 'guias') + ')' },
-    ...(r.vencidas.guias ? [{ valor: qtas(r.vencidas.guias, 'vencida', 'vencidas'), depois: '(' + r.vencidas.valor + ')', tom: 'perigo' as const }] : []),
-    ...(r.proxima ? [{ antes: 'próximo vencimento', valor: r.proxima.data, depois: '(' + r.proxima.nome + ', ' + (r.proxima.faltam || 'hoje') + ')' }] : []),
-  ];
-}
-
-/**
- * A aba que o clique num dia da agenda abre (13/11/2026): a das guias a pagar se o dia tem uma; senão a das pagas se o dia
- * tem uma paga; senão fica a aba de agora (o dia só tem entregas do escritório).
- */
-export function abaDoDia<A extends string>(dia: number, diasAPagar: readonly number[], diasPagos: readonly number[], atual: A, aPagar: A, pagas: A): A {
-  if (diasAPagar.includes(dia)) return aPagar;
-  if (diasPagos.includes(dia)) return pagas;
-  return atual;
-}
-
-/**
- * A linha menor de cada guia a pagar (13/11/2026, revisão: "A pagar" se repetia em todas as linhas da aba A pagar e a
- * vencida dizia "Vencida · venceu em"): a palavra em cor só quando a guia pede atenção (Vencida, Vence hoje) e o
- * vencimento numa frase só. `dias` é quantos dias faltam (negativo: já venceu; null: data que não deu para ler).
- */
-export function vencimentoDaGuia(situacao: string, vencimento: string, dias: number | null): { palavra: string; texto: string } {
-  const data = vencimento.slice(0, 5);
-  const plural = (n: number) => n + (n === 1 ? ' dia' : ' dias');
-  if (!/^\d\d\/\d\d$/.test(data)) return situacao === 'vencida' ? { palavra: 'Vencida', texto: '' } : situacao === 'vence hoje' ? { palavra: 'Vence hoje', texto: '' } : { palavra: '', texto: 'A pagar' };
-  if (situacao === 'vencida') return { palavra: 'Vencida', texto: 'em ' + data + (dias != null && dias < 0 ? ', há ' + plural(-dias) : '') };
-  if (situacao === 'vence hoje') return { palavra: 'Vence hoje', texto: '' };
-  if (dias === 1) return { palavra: '', texto: 'Vence amanhã, ' + data };
-  return { palavra: '', texto: 'Vence em ' + data + (dias != null && dias > 1 ? ', daqui a ' + plural(dias) : '') };
-}
-
-/**
- * A legenda do calendário das Guias (13/11/2026, revisão): só as cores que aparecem no mês, na ordem fixa (a legenda
- * mostrava "a pagar" num mês só com a vencida, e o ponto de "vence hoje" ficava sem legenda). `classe` é a do ponto.
- */
-export function legendaDoCalendario(marcas: readonly Pick<MarcaDoMes, 'tipo' | 'tom'>[]): { classe: string; rotulo: string }[] {
-  const tem = new Set(marcas.map(m => m.tipo === 'entrega' ? 'entrega-aberta' : m.tipo + '-' + m.tom));
-  return ([['guia-aberta', 'a pagar'], ['guia-hoje', 'vence hoje'], ['guia-vencida', 'vencida'], ['paga-feita', 'paga'], ['entrega-aberta', 'do escritório']] as const)
-    .filter(([c]) => tem.has(c)).map(([classe, rotulo]) => ({ classe, rotulo }));
 }

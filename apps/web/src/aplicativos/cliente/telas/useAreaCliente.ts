@@ -16,7 +16,7 @@ import { adotarMarcasAntigas, guardarGuiaPaga, guiasPagasAqui, semAsPagasAqui } 
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
 import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
 import { guiasDoMomento } from '../dados/visaoGeral';
-import { bibliotecaDoCliente, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
+import { bibliotecaDoCliente, pastaDoDocumento, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
 import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
@@ -44,7 +44,7 @@ export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo
   { id: 'contato', rotulo: 'Fale com o escritório', icone: 'atendimento', administrativo: true },
 ];
 /** O que a aba aberta pelo irPara já faz ao abrir: abrir a conversa de um chamado, ou o formulário com o assunto e o título. */
-export interface PedidoDaTela { chamado?: string; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string; /** qual documento, já escolhido (a certidão que vence) */ documento?: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
+export interface PedidoDaTela { chamado?: string; /** Guias já em "Todas" (o aviso de guia nova) */ todas?: true; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string; /** qual documento, já escolhido (a certidão que vence) */ documento?: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
 const APELIDOS: Record<string, IdAba> = { agenda: 'guias', vencimentos: 'guias', enviar: 'documentos', falar: 'contato', impostos: 'faturamento' };
 
 export function useAreaCliente() {
@@ -122,12 +122,9 @@ export function useAreaCliente() {
   const docsNaoVistos = docsNovos.filter(d => !lidas.has('dv-' + d.id));
   // o número ao lado do item do menu, como no protótipo: os documentos novos e as guias vencidas
   const contadores: Partial<Record<IdAba, number>> = {
-    documentos: docsNaoVistos.length,
+    documentos: docsNaoVistos.filter(d => pastaDoDocumento(d) !== 'guias').length,
     guias: guias.filter(g => g.situacao === 'vencida').length,
   };
-  // (17/11/2026) a tela inicial agora tem as guias e os documentos: o número dela soma os dois (no celular, as abas
-  // Guias e Documentos saíram da barra de baixo)
-  contadores.inicio = (contadores.documentos ?? 0) + (contadores.guias ?? 0);
   const escritorio = area.resumo?.escritorio ?? {};
 
   // a troca de empresa (12/11/2026): esta empresa entra na lista do aparelho; as outras aparecem no menu do topo
@@ -239,7 +236,8 @@ export function useAreaCliente() {
     guias: guias.map(g => ({ id: g.id, nome: ac.rotuloDaGuia(g), competencia: g.competencia, vencimento: g.vencimento, situacao: ac.ROTULO_DA_SITUACAO_DA_GUIA[g.situacao].toLowerCase() })),
     documentos: area.secoes.documentos || area.documentosDp.length || todasAsGuias.length
       ? bibliotecaDoCliente({ guias: todasAsGuias, documentosDp: area.documentosDp, danfes: area.danfes, documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios })
-        .map(i => ({ chave: i.chave, nome: i.nome, detalhe: i.detalhe, pasta: PASTAS_DA_BIBLIOTECA.find(p => p.id === i.pasta)?.rotulo ?? '' }))
+        .filter(i => i.origem.tipo !== 'guia' || !guias.some(g => g.id === i.origem.id)) // a que está a pagar já entra acima
+        .map(i => ({ chave: i.chave, nome: i.nome, detalhe: i.detalhe, pasta: PASTAS_DA_BIBLIOTECA.find(p => p.id === i.pasta)?.rotulo ?? '', guia: i.pasta === 'guias' }))
       : [],
     chamados: area.chamados.map(ch => ({ id: ch.id, titulo: ch.titulo, situacao: ac.ROTULO_DA_SITUACAO_DO_CHAMADO[ch.situacao] })),
     funcionarios: (area.pessoal?.funcionarios ?? []).map(f => ({ id: f.id, nome: nomeDaPessoa(f.nome), ativo: f.ativo })),
@@ -331,11 +329,12 @@ export function useAreaCliente() {
     const vistos = docsNovos.map(d => 'dv-' + d.id).filter(id => novas.has(id));
     guardarLidas(token, [...soAsQueAindaExistem(novas, avisos), ...vistos]);
   };
-  // abriu a Central de documentos: os novos ficam vistos e o aviso dos documentos sai do sino
-  const chaveDosNaoVistos = docsNaoVistos.map(d => d.id).join(',');
+  // abriu Documentos (ou Guias): os novos daquela tela ficam vistos e o aviso deles sai do sino
+  const novosDaqui = docsNaoVistos.filter(d => (pastaDoDocumento(d) === 'guias' ? 'guias' : 'documentos') === atual);
+  const chaveDosNaoVistos = novosDaqui.map(d => d.id).join(',');
   useEffect(() => {
-    if (atual !== 'documentos' || !chaveDosNaoVistos || !area.carregado) return;
-    guardar(new Set([...lidas, ...docsNovos.map(d => 'dv-' + d.id), ...avisos.filter(n => n.id.startsWith('docs-')).map(n => n.id)]));
+    if (!chaveDosNaoVistos || !area.carregado) return;
+    guardar(new Set([...lidas, ...novosDaqui.map(d => 'dv-' + d.id), ...avisos.filter(n => n.id.startsWith('docs-') && n.ir === atual).map(n => n.id)]));
   }, [atual, chaveDosNaoVistos, area.carregado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
@@ -353,6 +352,8 @@ export function useAreaCliente() {
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
     // os documentos novos também ficam vistos um a um, para não voltarem ao destaque quando um deles é baixado
+    /** os documentos do escritório que a pessoa ainda não abriu (o Início conta estes) */
+    naoVistos: docsNaoVistos.map(d => d.id),
     marcarLidas: () => guardar(new Set([...lidas, ...avisos.filter(n => !pedeAcao(n.id)).map(n => n.id), ...docsNovos.map(d => 'dv-' + d.id)])),
     /** um aviso lido (o cliente abriu a solicitação respondida) */
     /** abre o que o aviso pede: o formulário do Mandei, ou a aba (o envio do tipo certo a tela abre) (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino") */
@@ -380,7 +381,7 @@ export function useAreaCliente() {
       if (n.chamado) { if (!lidas.has(n.id)) guardar(new Set([...lidas, n.id])); irPara('chamados', { chamado: n.chamado }); return; }
       // a certidão ou o certificado que vence: o pedido já preenchido
       if (n.pedir) { irPara('chamados', { novoChamado: { tipo: 'documento', documento: n.pedir.documento, titulo: n.pedir.detalhe } }); return; }
-      if (n.ir !== 'mandei') irPara(n.ir as IdAba);
+      if (n.ir !== 'mandei') irPara(n.ir as IdAba, n.id.startsWith('docs-') && n.ir === 'guias' ? { todas: true } : undefined);
     },
     marcarLida: (id: string) => { if (!lidas.has(id)) guardar(new Set([...lidas, id])); },
     copiar,
@@ -413,7 +414,7 @@ export function useAreaCliente() {
 }
 
 /** o rótulo na barra de baixo do celular, onde cabe pouco */
-const ROTULO_CURTO: Partial<Record<IdAba, string>> = { inicio: 'Guias e docs', documentos: 'Documentos', guias: 'Guias', chamados: 'Solicitações' };
+const ROTULO_CURTO: Partial<Record<IdAba, string>> = { chamados: 'Pedidos' };
 
 export type AreaCliente = ReturnType<typeof useAreaCliente>;
 /** o que cada aba recebe da casca */

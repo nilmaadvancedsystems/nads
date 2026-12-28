@@ -1,125 +1,98 @@
-// A tela inicial da Área do Cliente. Refeita em 17/11/2026 ("remove esse boa tarde e esse inicio precisamos montar de
-// maneira mais simples possivel o inicio, onde precisamos ter uma tela de guias e documentos la"; escolhida "Guias e
-// documentos juntos", no celular e no computador): sem a saudação, sem o resumo e sem os primeiros passos. Só três
-// coisas: as guias a pagar, os documentos mais recentes (o nome e Baixar) e o botão de enviar. (17/11/2026: "remove
-// isso") sem a lista da resposta, do certificado e do pedido do escritório: ficam no sino.
-// (17/11/2026: "deixa mais bonito", escolhido o "Cartãozinho por guia") cada guia com a sigla num quadradinho da cor do
-// tipo, o nome, quando vence, o valor e UM botão redondo (sem o "⋯"); tocar na guia abre a prévia. A vencida vira um
-// cartão com a faixa vermelha e o "Pedir guia nova" embaixo.
-// Só desenha: o estado e as ações vêm de useInicio.ts.
+// O Início: "como está a minha empresa?". O painel de 28/12/2026 ("dashboard tem que ser lindo"; a referência é a tela inicial da
+// Mercury): as vendas numa curva, quanto tem a pagar pela pressa, os impostos do ano, o limite do regime e a equipe, cada quadro com
+// o seu desenho. O nome do quadro abre a tela dele. Sem saudação e sem lista de guias ou de documentos. Só desenha: useInicio.ts.
 import './inicio.css';
 import { Icone } from '@nads/ui';
-import { IconeDoArquivo } from '../partes/IconeDoArquivo';
+import type { ReactNode } from 'react';
+import { AjudaDaTela } from '../partes/AjudaDaTela';
+import { Avatar } from '../partes/Avatar';
+import { CurvaDoMes } from '../partes/CurvaDoMes';
+import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { SiglaDaGuia } from '../partes/SiglaDaGuia';
-import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
-import { useInicio } from './useInicio';
 import { useJanelaDeEnvio } from './JanelaDeEnvio';
-import type { AreaCliente, DaCasca } from './useAreaCliente';
+import type { DaCasca, IdAba } from './useAreaCliente';
+import { useInicio } from './useInicio';
 
-export function Inicio(props: DaCasca & { empresa: string; contato: AreaCliente['contato']; onWhatsapp?: (mensagem?: unknown) => void; primeiros?: AreaCliente['primeiros'] }) {
-  const abrirEnvio = useJanelaDeEnvio(props);
-  const vm = useInicio(props, abrirEnvio);
+const Valor = ({ v }: { v: { inteiro: string; centavos: string } }) => <strong className="cli-ini-valor">{v.inteiro}<small>{v.centavos}</small></strong>;
+
+export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
+  const enviar = useJanelaDeEnvio(props);
+  const { vendas, aPagar, impostos, limite, equipe, atalhos, abrir } = useInicio(props);
+  // o nome do quadro é o botão, e a área dele cobre o quadro inteiro (menos o gráfico, que tem o seu toque)
+  const quadro = (classe: string, titulo: string, aba: IdAba, dentro: ReactNode) => (
+    <section className={'card cli-ini-quadro ' + classe}>
+      <h2><button type="button" onClick={() => abrir(aba)}>{titulo}<Icone nome="chevronRight" width={15} height={15} /></button></h2>
+      {dentro}
+    </section>
+  );
   return (
     <>
-      {/* o título só para o leitor de tela: na tela, as duas listas já dizem o que é */}
-      <h1 className="page-title cli-so-leitor">Início</h1>
-
-      <div className="cli-vg cli-ini">
-        {/* as guias a pagar: a vencida primeiro (pede uma nova) */}
-        <section className="card cli-vg-cartao cli-vg-proximos cli-ini-guias" aria-label="Guias a pagar">
-          <div className="card-head">
-            <h3>Guias a pagar</h3>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={vm.verGuias}>Ver todas<Icone nome="chevronRight" width={16} height={16} /></button>
-          </div>
-          {/* o total a pagar, grande, como o saldo no app do banco (17/11/2026: "quero um numero grande de quanto ele tem para
-              pagar no estilo saldo de banco") */}
-          <div className={'cli-ini-saldo' + (vm.guias.length || vm.enviadas.length ? '' : ' so')}>
-            <span className="cli-ini-saldo-rot">Total a pagar</span>
-            <strong className="cli-ini-saldo-valor">{vm.total}</strong>
-            <span className={'cli-ini-saldo-sub' + (vm.temVencida ? ' tem-vencida' : '')}>{vm.totalSub}</span>
-          </div>
-          {vm.guias.length ? (
-            <ul className="cli-ini-guias-lista">
-              {vm.guias.map(g => (
-                <li key={g.id} data-ref={g.ref} className={'cli-ini-guia tipo-' + g.curto.toLowerCase() + (g.tom ? ' tom-' + g.tom : '')}>
-                  {/* tocar na guia abre a prévia (só a que tem o PDF) */}
-                  <button type="button" className="cli-ini-guia-abre" disabled={!g.abrir || g.abrindo} onClick={g.abrir ?? undefined} aria-label={g.abrir ? 'Ver a guia: ' + g.nome : g.nome}>
-                    {/* a logo do órgão, a mesma das Guias e obrigações (17/11/2026: "coloque as logos assim como no guias e obrigacoes") */}
-                    <span className="cli-ini-sigla" aria-hidden="true"><SiglaDaGuia tipo={g.tipo} tamanho={40} /></span>
-                    <span className="cli-ini-guia-txt">
-                      <b><span className="cli-ini-longo">{g.nome}</span><span className="cli-ini-curto">{g.curto}</span></b>
-                      <span className="cli-ini-quando">{g.quando}</span>
-                    </span>
-                    <span className="cli-ini-valor">{g.valor}</span>
-                  </button>
-                  {g.acao && (
-                    <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando.has(g.id)} onClick={g.acao.fazer} aria-label={g.acao.rotulo + ': ' + g.nome} title={g.acao.rotulo}>
-                      <Icone nome={g.acao.icone} width={18} height={18} />
-                    </button>
-                  )}
-                  {(g.pedirNova || g.jaPaguei) && (
-                    <span className="cli-ini-depois">
-                      {g.pedirNova && <button type="button" className="cli-ini-pedir-nova" onClick={g.pedirNova}>Pedir guia nova<Icone nome="chevronRight" width={15} height={15} /></button>}
-                      {/* (26/11/2026: "remover isso da tela em algum botao? caso a pessoa ja tenha pago") */}
-                      {g.jaPaguei && g.tom === 'vencida' && <button type="button" className="cli-ini-ja-paguei" onClick={g.jaPaguei}><Icone nome="check" width={15} height={15} />Já paguei</button>}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : vm.enviadas.length > 0 && (
-            // (28/12/2026: "melhora isso") sem nada a pagar, as últimas guias enviadas; tocar abre a prévia
-            <>
-              <h4 className="cli-ini-sobre">Últimas guias enviadas</h4>
-              <ul className="cli-ini-guias-lista">
-                {vm.enviadas.map(g => (
-                  <li key={g.id} data-ref={g.mes} className="cli-ini-guia enviada">
-                    <button type="button" className="cli-ini-guia-abre" disabled={vm.vista.abrindo === g.id} onClick={() => vm.verEnviada(g)} aria-label={'Ver a guia ' + g.nome + ' de ' + g.mes}>
-                      <span className="cli-ini-sigla" aria-hidden="true"><SiglaDaGuia tipo={g.tipo} tamanho={40} /></span>
-                      <span className="cli-ini-guia-txt"><b>{g.nome}</b><span className="cli-ini-quando">{g.mes}</span></span>
-                      <span className="cli-ini-valor">{g.valor}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {vm.maisGuias > 0 && <button type="button" className="cli-ini-mais" onClick={vm.verGuias}>Mais {vm.maisGuias} {vm.maisGuias === 1 ? 'guia' : 'guias'}</button>}
-        </section>
-
-        {/* os documentos mais recentes: o novo (ainda não baixado) primeiro */}
-        <section className="card cli-vg-cartao cli-ini-docs" aria-label="Documentos">
-          <div className="card-head">
-            <h3>Documentos{vm.documentosNovos > 0 && <span className="cli-ini-conta">{vm.documentosNovos} {vm.documentosNovos === 1 ? 'novo' : 'novos'}</span>}</h3>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={vm.verDocumentos}>Ver todos<Icone nome="chevronRight" width={16} height={16} /></button>
-          </div>
-          {vm.documentos.length ? (
-            <ul className="cli-ini-lista">
-              {vm.documentos.map(d => (
-                <li key={d.chave} className="cli-ini-doc">
-                  <IconeDoArquivo formato={d.formato} tamanho={28} />
-                  <span className="cli-vg-guia-txt">
-                    <b className="cli-vg-nome">{d.nome}</b>
-                    {(d.novo || d.detalhe) && <span className="cli-vg-quando">{d.novo && <span className="cli-ini-novo">Novo</span>}{d.detalhe}</span>}
-                  </span>
-                  {/* o mesmo botão redondo das guias (17/11/2026, "deixa mais bonito") */}
-                  <button type="button" className="icon-btn cli-ini-acao" disabled={vm.baixando.has(d.chave)} onClick={d.baixar} aria-label={'Baixar: ' + d.nome} title="Baixar">
-                    <Icone nome="download" width={18} height={18} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="cli-ini-vazio">Nenhum documento por enquanto.</p>}
-        </section>
-
-        {/* o enviar: um botão só; abre a janela de envio */}
-        <button type="button" className="btn btn-primary cli-ini-enviar" onClick={vm.enviar}>
-          <Icone nome="upload" width={17} height={17} />Enviar documento
-        </button>
+      <div className="cli-titulo">
+        <div><MarcaDaTela /><h1 className="page-title">Início</h1><AjudaDaTela /></div>
+        <div className="cli-acoes">
+          <button type="button" className="btn btn-primary cli-ini-enviar" onClick={enviar}><Icone nome="upload" width={16} height={16} />Enviar documento</button>
+        </div>
       </div>
 
-      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar} onCopiarCodigo={vm.copiarDaAberta} onCopiarPix={vm.copiarPixDaAberta}
-        falar={props.onWhatsapp && vm.mensagemDaAberta ? { rotulo: 'Falar com a Sona sobre esta guia', abrir: () => props.onWhatsapp!(vm.mensagemDaAberta) } : undefined} />}
+      <div className="cli-ini">
+        <div className={'cli-ini-alto' + (vendas ? '' : ' so-um')}>
+          {vendas && quadro('cli-ini-vendas', vendas.titulo, 'faturamento', <>
+            <div className="cli-ini-cabeca">
+              <div>
+                <Valor v={vendas.valor} />
+                {vendas.variacao && <p className="cli-ini-sub"><span className={'cli-ini-variou ' + (vendas.variacao.subiu ? 'subiu' : 'caiu')}><Icone nome="chevronDown" width={13} height={13} />{vendas.variacao.texto}</span>{vendas.variacao.sobre}</p>}
+              </div>
+              {vendas.lado.length > 0 && <dl>{vendas.lado.map(x => <div key={x.rotulo}><dt>{x.rotulo}</dt><dd>{x.valor}</dd></div>)}</dl>}
+            </div>
+            {vendas.curva.length > 0 && <CurvaDoMes pontos={vendas.curva} rotulo="Faturado mês a mês" />}
+          </>)}
+
+          {quadro('cli-ini-pagar', 'Guias a pagar', 'guias', aPagar.valor ? <>
+            <Valor v={aPagar.valor} />
+            <p className="cli-ini-sub">{aPagar.quantas}</p>
+            <div className="cli-ini-faixa" aria-hidden="true">{aPagar.partes.map(p => <i key={p.id} className={'p-' + p.id} style={{ flexGrow: p.parte }} />)}</div>
+            <ul className="cli-ini-partes">{aPagar.partes.map(p => <li key={p.id}><i className={'p-' + p.id} aria-hidden="true" /><span>{p.rotulo}</span><b>{p.valor}</b></li>)}</ul>
+            {aPagar.proxima && <div className="cli-ini-proxima"><SiglaDaGuia tipo={aPagar.proxima.tipo} tamanho={34} /><span><small>Próxima: {aPagar.proxima.nome}</small><b>{aPagar.proxima.quando}</b></span><b>{aPagar.proxima.valor}</b></div>}
+          </> : <><strong className="cli-ini-valor nada">Nada a pagar</strong><p className="cli-ini-sub">Quando uma guia chegar, o total aparece aqui.</p></>)}
+        </div>
+
+        {(impostos || limite || equipe) && (
+          <div className="cli-ini-meio">
+            {impostos && quadro('', impostos.titulo, 'faturamento', <>
+              <Valor v={impostos.valor} />
+              <p className="cli-ini-sub">{impostos.sub}</p>
+              <ul className="cli-ini-impostos">{impostos.itens.map(x => <li key={x.nome}><span>{x.nome}</span><b>{x.valor}</b><i aria-hidden="true"><i style={{ width: x.largura + '%' }} /></i></li>)}</ul>
+            </>)}
+            {limite && quadro('cli-ini-limite', limite.titulo, 'faturamento', <>
+              <div className={'cli-ini-arco l-' + limite.tom}>
+                <svg viewBox="0 0 200 108" aria-hidden="true">
+                  <path d="M12 100a88 88 0 0 1 176 0" pathLength={100} />
+                  <path className="cheio" d="M12 100a88 88 0 0 1 176 0" pathLength={100} strokeDasharray={limite.largura + ' 200'} />
+                </svg>
+                <strong className="cli-ini-valor">{limite.porcento}</strong>
+                <p className="cli-ini-pontas"><span>{limite.usado}</span><span>{limite.teto}</span></p>
+              </div>
+              <p className="cli-ini-sub">{limite.sub}</p>
+            </>)}
+            {equipe && quadro('cli-ini-equipe', 'Equipe', 'dp', <>
+              <strong className="cli-ini-valor">{equipe.valor}</strong>
+              <p className="cli-ini-sub">{equipe.rotulo}</p>
+              <ul className="cli-ini-pessoas">{equipe.pessoas.map(p => <li key={p.nome}><Avatar nome={p.nome} tamanho={34} /><span>{p.nome}</span>{p.rotulo && <small className={'t-' + p.tom}>{p.rotulo}</small>}</li>)}</ul>
+              {equipe.mais > 0 && <p className="cli-ini-sub">e mais {equipe.mais}</p>}
+            </>)}
+          </div>
+        )}
+
+        <div className="cli-ini-atalhos">
+          {atalhos.map(a => (
+            <button key={a.id} type="button" className="card cli-ini-atalho" onClick={() => abrir(a.id)}>
+              <span><small>{a.titulo}</small><b>{a.tom && <i aria-hidden="true" />}{a.valor}</b></span>
+              <span className="cli-ini-atalho-sub">{a.sub}</span>
+              <Icone nome="chevronRight" width={16} height={16} />
+            </button>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

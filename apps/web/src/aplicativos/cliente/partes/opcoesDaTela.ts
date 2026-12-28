@@ -74,7 +74,7 @@ const vistaAberta = (b: Element) => ['aria-current', 'aria-selected', 'aria-pres
 export function opcoesDaPagina(alvo: Element): OpcaoDaTela[] {
   const bloco = alvo.closest('main .card'), categoria = alvo.closest('.cli-doc-bloco');
   const botoes = [...document.querySelectorAll<HTMLElement>('main button, main a[href]')]
-    .filter(b => !b.matches(NA_LINHA) && naTela(b) && (!b.dataset.menu || !!categoria?.contains(b)) && !b.closest('.popover, .cli-tut, .cli-ajuda-tela, .cli-grafico, .cli-gu-agenda') && !itensDoMenuDoBotao(b) && b.getAttribute('aria-haspopup') == null)
+    .filter(b => !b.matches(NA_LINHA) && naTela(b) && (!b.dataset.menu || !!categoria?.contains(b)) && !b.closest('.popover, .cli-tut, .cli-ajuda-tela, .cli-grafico') && !itensDoMenuDoBotao(b) && b.getAttribute('aria-haspopup') == null)
     .map(b => ({ b, rotulo: textoDoBotao(b) })).filter(x => /[a-zà-ú]{2}/i.test(x.rotulo));
   const vezes = new Map<string, number>();
   for (const x of botoes) vezes.set(x.rotulo, (vezes.get(x.rotulo) ?? 0) + 1);

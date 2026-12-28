@@ -1,25 +1,30 @@
 // Testes das regras curtas das Guias (16/11/2026: "muita informação").
+import type { areaCliente as ac } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { quandoVence, resumoCurtoDasGuias, ultimasGuias } from './guiasDoMes';
+import { grupoAPagar, guiasAPagar, quandoVence, tituloDasGuiasNovas, ultimasGuias } from './guiasDoMes';
 
-describe('resumoCurtoDasGuias (no máximo dois fatos embaixo do título)', () => {
-  const base = { nomeDoMes: 'novembro', aPagar: { valor: 'R$ 2.633,89', guias: 3 }, vencidas: 1, proxima: '19/11', pagas: 1 };
-  it('com vencida: o total a pagar e quantas venceram', () => {
-    expect(resumoCurtoDasGuias(base)).toEqual([{ valor: 'R$ 2.633,89', depois: 'a pagar' }, { valor: '1 vencida', tom: 'perigo' }]);
-    expect(resumoCurtoDasGuias({ ...base, vencidas: 2 })[1]).toEqual({ valor: '2 vencidas', tom: 'perigo' });
+const hoje = new Date(2026, 10, 17, 10, 0);
+const guia = (id: string, vencimento: string): ac.GuiaDoCliente =>
+  ({ id, tipo: 'FGTS', competencia: '2026-10', vencimento, valor: 100, situacao: 'a vencer', temPdf: true });
+
+describe('guiasAPagar', () => {
+  it('a vencida primeiro, depois a de hoje, depois as outras pela data; os meses passados ficam de fora', () => {
+    const r = guiasAPagar([guia('dez', '20/12/2026'), guia('nov', '20/11/2026'), guia('hoje', '17/11/2026'), guia('venc', '12/11/2026'), guia('out', '20/10/2026')], hoje);
+    expect(r.guias.map(g => g.id)).toEqual(['venc', 'hoje', 'nov', 'dez']);
+    expect([r.total, r.vencidas]).toEqual([400, 1]);
+    expect(guiasAPagar([], hoje)).toEqual({ guias: [], total: 0, vencidas: 0 });
   });
-  it('sem vencida: o total e o próximo vencimento', () => {
-    expect(resumoCurtoDasGuias({ ...base, vencidas: 0 })).toEqual([{ valor: 'R$ 2.633,89', depois: 'a pagar' }, { antes: 'próximo vencimento', valor: '19/11' }]);
-    expect(resumoCurtoDasGuias({ ...base, vencidas: 0, proxima: null })).toEqual([{ valor: 'R$ 2.633,89', depois: 'a pagar' }]);
+});
+
+describe('grupoAPagar (a lista por urgência, 28/12/2026)', () => {
+  it('a guia: vencida, nos próximos 7 dias, depois', () => {
+    expect(['16/11/2026', '17/11/2026', '24/11/2026', '25/11/2026', ''].map(d => grupoAPagar(d, hoje, true))).toEqual(['vencidas', 'semana', 'semana', 'depois', 'depois']);
   });
-  it('nada a pagar: diz isso e, se houver, quantas foram pagas', () => {
-    const nada = { ...base, aPagar: { valor: 'R$ 0,00', guias: 0 }, vencidas: 0, proxima: null };
-    expect(resumoCurtoDasGuias(nada)).toEqual([{ valor: 'Nada a pagar', depois: 'em novembro' }, { valor: '1 guia paga' }]);
-    expect(resumoCurtoDasGuias({ ...nada, pagas: 3 })[1]).toEqual({ valor: '3 guias pagas' });
-    expect(resumoCurtoDasGuias({ ...nada, pagas: 0 })).toEqual([{ valor: 'Nada a pagar', depois: 'em novembro' }]);
+  it('o honorário e o parcelamento nunca aparecem como vencidos', () => {
+    expect(['16/11/2026', '24/11/2026', ''].map(d => grupoAPagar(d, hoje, false))).toEqual(['outros', 'semana', 'outros']);
   });
-  it('nunca passa de dois fatos', () => {
-    for (const vencidas of [0, 1, 4]) for (const pagas of [0, 2]) expect(resumoCurtoDasGuias({ ...base, vencidas, pagas }).length).toBeLessThanOrEqual(2);
+  it('o pedido das novas diz quais são', () => {
+    expect(tituloDasGuiasNovas([guia('a', '12/11/2026'), { ...guia('b', '12/11/2026'), tipo: 'DAE' }])).toMatch(/^Guias novas: FGTS \(competência 10\/2026\); DAE.*\(competência 10\/2026\)$/);
   });
 });
 

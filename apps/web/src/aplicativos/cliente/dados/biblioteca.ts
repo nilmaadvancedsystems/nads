@@ -71,6 +71,9 @@ export function pastaDoDocumento(d: Pick<DocumentoDoCliente, 'nome' | 'pasta' | 
   return 'escritorio';
 }
 
+/** Cada coisa num lugar só (28/12/2026: "o que aparece em guias nao aparece em documentos"): a guia fica em Guias, o resto em Documentos. */
+export const daTela = (itens: readonly ItemDaBiblioteca[], tela: 'guias' | 'documentos') => itens.filter(i => (i.pasta === 'guias') === (tela === 'guias'));
+
 /** O nome do arquivo para ler: sem a extensão, sem o nome da empresa no fim, o mês como "11/2026", e o do portal do Simples
  *  ("PGDASD-EXTRATO-0720…") em português. */
 export function nomeParaLer(nome: string): string {
@@ -96,7 +99,7 @@ export function bibliotecaDoCliente(e: {
       origem: { tipo: 'guia' as const, id: g.id },
     })),
     ...e.documentosDp.map(d => ({
-      chave: 'dp-' + d.id, pasta: 'dp' as const, nome: d.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
+      chave: 'dp-' + d.id, pasta: d.categoria === 'fgts' || d.categoria === 'inss' ? 'guias' as const : 'dp' as const, nome: d.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
       ...(d.valor ? { valor: d.valor } : {}), detalhe: ac.ROTULO_DA_CATEGORIA_DP[d.categoria] + (d.funcionario ? ' · ' + d.funcionario : '') + ' · referente a ' + mesBr(d.competencia)
         + (d.vencimento ? ' · vence em ' + d.vencimento.slice(0, 5) : '') + (d.valor ? ' · ' + formatos.reais(d.valor) : ''),
       mes: d.competencia, data: isoDaData(d.vencimento ?? '') || d.competencia + '-01', formato: formatoPeloNome(d.nome), novo: false, abre: d.partes > 0,

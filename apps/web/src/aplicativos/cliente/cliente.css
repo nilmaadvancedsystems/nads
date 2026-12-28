@@ -1446,19 +1446,9 @@ button.cli-numero:hover{border-color:var(--border);box-shadow:var(--cli-sombra-a
    o esqueleto no formato da Visão geral de hoje; as boas-vindas da primeira vez (três dicas com o ícone no tom e o
    "Entendi"); o link inválido com as empresas já abertas neste aparelho */
 .cli-app .cli-esq-titulo{display:flex;flex-direction:column;gap:10px;}
-.cli-app .cli-esq-linha{display:grid;grid-template-columns:34px minmax(0,1fr) 110px;align-items:center;gap:12px;padding:6px 0;}
-.cli-app :is(.cli-esq-bola,.cli-esq-botao,.cli-esq-tipo,.cli-esq-soltar){display:block;background:var(--surface-3);animation:cli-esq-pulsa 1.4s ease-in-out infinite;}
-.cli-app .cli-esq-bola{width:34px;height:34px;border-radius:50%;}
-.cli-app .cli-esq-botao{height:34px;border-radius:var(--cli-raio-p);}
-.cli-app .cli-esq-txt{display:flex;flex-direction:column;gap:8px;}
 .cli-app .cli-esq-duas{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
 @media (min-width:1000px){.cli-app .cli-esq-duas{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);}}
-.cli-app .cli-esq-tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.cli-app .cli-esq-tipo{height:40px;border-radius:10px;}
-.cli-app .cli-esq-soltar{height:110px;border-radius:var(--cli-raio);}
 .cli-app .cli-esq-texto{margin:0;text-align:center;font-size:13px;color:var(--ink-muted);}
-@keyframes cli-esq-pulsa{50%{opacity:.55;}}
-@media (prefers-reduced-motion:reduce){.cli-app :is(.cli-esq-bola,.cli-esq-botao,.cli-esq-tipo,.cli-esq-soltar){animation:none;}}
 
 .cli-app .cli-link-ruim-empresas{display:flex;flex-direction:column;gap:4px;margin-top:18px;padding-top:16px;border-top:1px solid var(--cli-fio);text-align:left;}
 .cli-app .cli-link-ruim-empresas .cli-troca-item{width:100%;}

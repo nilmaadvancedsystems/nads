@@ -1,21 +1,35 @@
-// As regras curtas da tela de Guias e obrigações (16/11/2026: o dono apresentou a Área do Cliente e ouviu "tinha muita
-// informação"). O resumo embaixo do título fica com no máximo dois fatos e cada guia diz só quando vence, numa frase
-// curta ("Vence 19/11", "Venceu 11/11"), sem o "daqui a N dias" e sem a competência. Só a tela de Guias usa.
+// As regras curtas das guias a pagar (a tela de Guias e o total do Início). 16/11/2026 ("muita informação"): cada guia diz só
+// quando vence, numa frase curta. 28/12/2026 (as três telas repensadas): uma lista só, por urgência, em vez do mês.
 import { areaCliente as ac, formatos } from '@nads/core';
-import type { TrechoDoResumo } from './regras';
+import { guiasDoMomento } from './visaoGeral';
 
-/**
- * O resumo embaixo do título (16/11/2026, "muita informação"): no máximo dois fatos. Com guia a pagar: quanto há a pagar
- * e, ao lado, quantas venceram (ou, sem vencida, o próximo vencimento). Sem guia a pagar: "Nada a pagar em novembro" e,
- * se houver, quantas foram pagas no mês.
- */
-export function resumoCurtoDasGuias(r: { nomeDoMes: string; aPagar: { valor: string; guias: number }; vencidas: number; proxima: string | null; pagas: number }): TrechoDoResumo[] {
-  const qtas = (n: number, um: string, varios: string) => n + ' ' + (n === 1 ? um : varios);
-  if (!r.aPagar.guias) return [{ valor: 'Nada a pagar', depois: 'em ' + r.nomeDoMes }, ...(r.pagas ? [{ valor: qtas(r.pagas, 'guia paga', 'guias pagas') }] : [])];
-  const segundo: TrechoDoResumo[] = r.vencidas ? [{ valor: qtas(r.vencidas, 'vencida', 'vencidas'), tom: 'perigo' }]
-    : r.proxima ? [{ antes: 'próximo vencimento', valor: r.proxima }] : [];
-  return [{ valor: r.aPagar.valor, depois: 'a pagar' }, ...segundo];
+const ORDEM: Record<string, number> = { vencida: 0, 'vence hoje': 1, 'a vencer': 2 };
+
+/** As guias a pagar: as que vencem deste mês em diante, a vencida primeiro e depois pela data; com o total e quantas venceram. */
+export function guiasAPagar(guias: readonly ac.GuiaDoCliente[], hoje: Date): { guias: ac.GuiaDoCliente[]; total: number; vencidas: number } {
+  const todas = guiasDoMomento([...guias], hoje).filter(g => g.situacao in ORDEM)
+    .map(g => ({ g, v: ac.dataDoVencimento(g.vencimento)?.getTime() ?? Infinity }))
+    .sort((a, b) => ORDEM[a.g.situacao] - ORDEM[b.g.situacao] || a.v - b.v).map(x => x.g);
+  return { guias: todas, total: todas.reduce((s, g) => s + g.valor, 0), vencidas: todas.filter(g => g.situacao === 'vencida').length };
 }
+
+export type GrupoAPagar = 'vencidas' | 'semana' | 'depois' | 'outros';
+export const GRUPOS_A_PAGAR: { id: GrupoAPagar; rotulo: string }[] = [
+  { id: 'vencidas', rotulo: 'Vencidas' }, { id: 'semana', rotulo: 'Próximos 7 dias' }, { id: 'depois', rotulo: 'Depois' }, { id: 'outros', rotulo: 'Outros pagamentos' },
+];
+
+/** Em que grupo da lista entra, pelo vencimento ('dd/mm/aaaa'). O honorário e o parcelamento nunca aparecem como vencidos (a Área
+ *  não sabe se foram pagos): com a data passada, ficam em "Outros pagamentos". */
+export function grupoAPagar(vencimento: string, hoje: Date, ehGuia: boolean): GrupoAPagar {
+  const v = ac.dataDoVencimento(vencimento);
+  if (!v) return ehGuia ? 'depois' : 'outros';
+  const dias = Math.round((new Date(v.getFullYear(), v.getMonth(), v.getDate()).getTime() - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime()) / 864e5);
+  return dias < 0 ? (ehGuia ? 'vencidas' : 'outros') : dias <= 7 ? 'semana' : 'depois';
+}
+
+/** O pedido de uma vez das guias novas de todas as vencidas. */
+export const tituloDasGuiasNovas = (guias: readonly ac.GuiaDoCliente[]) =>
+  'Guias novas: ' + guias.map(g => ac.rotuloDaGuia(g) + ' (competência ' + g.competencia.slice(5, 7) + '/' + g.competencia.slice(0, 4) + ')').join('; ');
 
 /**
  * A frase de cada guia a pagar (16/11/2026, "muita informação"): só a data, sem o "daqui a N dias". `tom` pinta a frase

@@ -29,7 +29,7 @@ export function normalizar(t: string): string {
 export function indiceDaBusca(e: {
   abas: readonly { id: string; rotulo: string; icone: NomeIcone }[];
   guias: readonly { id: string; nome: string; competencia: string; vencimento: string; situacao: string }[];
-  documentos: readonly { chave: string; nome: string; detalhe: string; pasta: string }[];
+  documentos: readonly { chave: string; nome: string; detalhe: string; pasta: string; /** a guia guardada abre em Guias */ guia?: boolean }[];
   chamados: readonly { id: string; titulo: string; situacao: string }[];
   funcionarios: readonly { id: string; nome: string; ativo: boolean }[];
 }): ItemDaBusca[] {
@@ -37,7 +37,7 @@ export function indiceDaBusca(e: {
   return [
     ...e.abas.map(a => ({ chave: 'aba-' + a.id, grupo: 'Telas' as const, titulo: a.rotulo, detalhe: 'Abrir a tela', icone: a.icone, ir: a.id })),
     ...e.guias.map(g => ({ chave: 'guia-' + g.id, grupo: 'Guias' as const, titulo: g.nome, detalhe: 'competência ' + mes(g.competencia) + ' · vence ' + g.vencimento.slice(0, 5) + ' · ' + g.situacao, icone: 'recibo' as const, ir: 'guias' })),
-    ...e.documentos.map(d => ({ chave: 'doc-' + d.chave, grupo: 'Documentos' as const, titulo: d.nome, detalhe: [d.pasta, d.detalhe].filter(Boolean).join(' · '), icone: 'arquivo' as const, ir: 'documentos', pedido: { busca: d.nome } })),
+    ...e.documentos.map(d => ({ chave: 'doc-' + d.chave, grupo: d.guia ? 'Guias' as const : 'Documentos' as const, titulo: d.nome, detalhe: [d.pasta, d.detalhe].filter(Boolean).join(' · '), icone: d.guia ? 'recibo' as const : 'arquivo' as const, ir: d.guia ? 'guias' : 'documentos', pedido: { busca: d.nome } })),
     ...e.chamados.map(c => ({ chave: 'ch-' + c.id, grupo: 'Solicitações' as const, titulo: c.titulo, detalhe: c.situacao, icone: 'mensagem' as const, ir: 'chamados', pedido: { chamado: c.id } })),
     ...e.funcionarios.map(f => ({ chave: 'f-' + f.id, grupo: 'Funcionários' as const, titulo: f.nome, detalhe: f.ativo ? 'no registro' : 'saiu do registro', icone: 'usuario' as const, ir: 'dp', pedido: { busca: f.nome } })),
   ];

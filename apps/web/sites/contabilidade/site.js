@@ -1503,7 +1503,7 @@ function maqueteViva() {
   const LIGAR = [
     ...['geral', 'docs', 'guias', 'dp', 'pedidos'].map(p => ['.mi-' + p, 'ir', p]),
     ['.solto-c', 'ir', 'guias'], ['.solto-d', 'ir', 'docs'], ['.solto-e', 'ir', 'pedidos'],
-    ['.t-geral .m-veredito .m-bt-c', 'ir', 'guias'], ['.ma-geral', 'ir', 'geral'], ['.ma-pedidos', 'ir', 'pedidos'], ['.ma-mais', 'menu'],
+    ['.t-geral .m-veredito .m-bt-c', 'ir', 'guias'], ['.ma-geral', 'ir', 'geral'], ['.ma-docs', 'ir', 'docs'], ['.ma-guias', 'ir', 'guias'], ['.ma-pedidos', 'ir', 'pedidos'], ['.ma-mais', 'menu'],
     ['.m-topo .so-cel, .m-topo .so-largo, .m-topo .m-t', 'empresas'], ['.m-lupa', 'buscar'], ['.m-sino', 'sino'], ['.m-bt-zap', 'zap'],
     ['.t-geral .m-soltar, .m-enviar, .t-docs .m-titulo .m-bt', 'enviar'], ['.t-docs .m-doc', 'doc'],
     ['.t-geral .m-cabeca .m-todas', 'ir', 'guias'], ['.m-recentes .m-todas', 'ir', 'docs'], ['.m-recentes .m-doc', 'recente'], ['.m-bt-ferias', 'ferias'], ['.t-guias .m-titulo .m-bt', 'mes'],

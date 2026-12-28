@@ -10,7 +10,7 @@ import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
-import { bibliotecaDoCliente, contagemDasPastas, detalheCurto, filtrarBiblioteca, juntarIguais, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
+import { bibliotecaDoCliente, contagemDasPastas, daTela, detalheCurto, filtrarBiblioteca, juntarIguais, nomeDoZip, PASTAS_DA_BIBLIOTECA, porMesDaBiblioteca, porPastaDaBiblioteca, type ItemDaBiblioteca, type PastaDaBiblioteca } from '../dados/biblioteca';
 import { assuntoDaGuia, empresaDaMensagem, mensagemParaSona, assuntoDoDocumento } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { useBaixarVarios } from './useBaixarVarios';
@@ -23,7 +23,8 @@ const PASTA = new Map(PASTAS_DA_BIBLIOTECA.map(p => [p.id, p]));
 /** a linha de baixo na Central: sem o valor (tem a coluna dele) e sem o que o bloco já diz (a área da nota e da declaração, o "Enviado por e-mail") */
 const linhaDeBaixo = (i: ItemDaBiblioteca) => (i.origem.tipo === 'escritorio' && (i.pasta === 'notas' || i.pasta === 'declaracoes') ? '' : detalheCurto(i).split(' · ').filter(s => !s.startsWith('R$') && s !== 'Enviado por e-mail').join(' · '));
 
-export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
+/** `tela` (28/12/2026: "o que aparece em guias nao aparece em documentos"): os documentos, ou só as guias guardadas (Guias › Todas). */
+export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela: 'documentos' | 'guias' = 'documentos') {
   const { toast } = useRetorno();
   // nenhuma = tudo; dá para juntar mais de uma (28/12/2026)
   const [pastas, setPastas] = useState<readonly PastaDaBiblioteca[]>([]);
@@ -37,10 +38,10 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
   const [gruposAbertos, setGruposAbertos] = useState<ReadonlySet<string>>(new Set());
   const vista = useVisualizar();
 
-  const itens = bibliotecaDoCliente({
+  const itens = daTela(bibliotecaDoCliente({
     guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
-  });
+  }), tela);
   const n = contagemDasPastas(itens);
   const filtrados = filtrarBiblioteca(itens, { pastas, mes, busca });
 
@@ -83,7 +84,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
   const marcadosNaTela = naOrdem.filter(i => marcados.has(i.chave));
   const zip = useBaixarVarios();
   const baixarVarios = async (lista: readonly ItemDaBiblioteca[], mes?: string, oQue?: string) => {
-    if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue))) setMarcados(new Set());
+    if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue ?? (tela === 'guias' ? 'Guias' : undefined)))) setMarcados(new Set());
   };
 
   const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i) + (i.origem.tipo === 'envio' && !i.recusado && !i.detalhe.includes('aprovado pelo') ? ' · recebido' : ''), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
@@ -99,7 +100,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca) {
     escolherPasta: (p: PastaDaBiblioteca | '') => setPastas(a => (p === '' ? [] : a.includes(p) ? a.filter(x => x !== p) : [...a, p])),
     busca, mudarBusca: setBusca, mes, mudarMes: setMes,
     /** no "Tudo", cada mês em blocos por pasta, com o nome dela ao lado (28/12/2026); com uma pasta só, apenas a lista */
-    comPasta: pastas.length !== 1,
+    comPasta: tela === 'documentos' && pastas.length !== 1,
     meses: meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
     grupos: grupos.map(g => ({
       mes: g.mes, titulo: formatos.capital(formatos.rot(g.mes).toLowerCase()),

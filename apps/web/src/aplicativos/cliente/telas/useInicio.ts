@@ -1,133 +1,86 @@
-// ViewModel da tela inicial da Área do Cliente (Vitor, 16/10/2026; refeita em 13/11 e enxugada em 16/11/2026).
-// Refeita de novo em 17/11/2026 ("remove esse boa tarde e esse inicio precisamos montar de maneira mais simples possivel o
-// inicio, onde precisamos ter uma tela de guias e documentos la"; escolhida "Guias e documentos juntos", no celular e no
-// computador): sem saudação e sem resumo; as guias a pagar (a vencida pede uma nova, as outras baixam), os documentos mais
-// recentes (baixar) e o enviar. (17/11/2026: "remove isso") sem a lista da resposta, do certificado e do pedido do
-// escritório: ficam no sino. (17/11/2026: "deixa mais bonito", escolhido o "Cartãozinho por guia") cada guia com a
-// sigla colorida, o valor e UM botão; tocar na guia abre a prévia; a vencida pede uma nova. As regras ficam em
-// dados/inicioSimples.ts.
+// ViewModel do Início, o painel da empresa. 28/12/2026: "dashboard tem que ser lindo, procura exemplos na internet"; a referência
+// que o dono aprovou é a tela inicial da Mercury. Cada quadro resume uma tela e abre ela; pagar é em Guias, achar arquivo, em
+// Documentos. O que a empresa não tem (faturamento, limite, equipe) não aparece. As regras ficam em dados/painelDoInicio.ts.
 import { areaCliente as ac, formatos } from '@nads/core';
-import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
-import { baixarArquivo } from '../dados/baixar';
-import { bibliotecaDoCliente, detalheCurto, type ItemDaBiblioteca } from '../dados/biblioteca';
-import { documentosRecentes, guiasDoInicio } from '../dados/inicioSimples';
-import { ultimasGuias, type GuiaEnviada } from '../dados/guiasDoMes';
-import { chaveDoMes, assuntoDaGuia, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
-import { repoAreaCliente } from '../dados/repo';
-import { tituloDaGuiaNova } from '../dados/visaoGeral';
-import { usePixDaGuia } from './usePixDaGuia';
-import { useVisualizar } from './useVisualizar';
+import { bibliotecaDoCliente } from '../dados/biblioteca';
+import { grupoAPagar, guiasAPagar, quandoVence } from '../dados/guiasDoMes';
+import { curvaDoInicio, impostosDoInicio, partesDoValor, quadroDasSolicitacoes, quadroDosDocumentos } from '../dados/painelDoInicio';
+import { chaveDoMes } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
+import { useDp } from './useDp';
 
-/** quantas guias e quantos documentos a tela inicial mostra; o resto fica no "Ver todas" e no "Ver todos" */
-const GUIAS = 5;
-const DOCUMENTOS = 3;
+const nomeDoMes = (c: string) => formatos.rot(c).toLowerCase().replace(/ de \d{4}$/, '');
+const pct = (n: number, casas = 1) => n.toFixed(casas).replace('.', ',') + '%';
 
-export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga, todasAsGuias }: DaCasca, abrirEnvio: () => void) {
-  const { toast, modal } = useRetorno();
-  /** "Já paguei" (26/11/2026): confirma e tira a guia do "A pagar" neste aparelho */
-  const jaPaguei = async (id: string, nome: string, valor: string) => {
-    if (!marcarGuiaPaga) return;
-    const sim = await modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + valor + ' sai da lista de guias a pagar neste aparelho. Se quiser, envie o comprovante pelo botão "Enviar documento".',
-      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] });
-    if (sim) { marcarGuiaPaga(id); toast(nome + ' saiu das guias a pagar.'); }
+export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
+  const { area, hoje, irPara, naoVistos } = casca;
+  const dp = useDp(casca);
+
+  // ---------- quanto vendeu: o último mês fechado com nota ----------
+  const empresas = area.faturamento?.empresas ?? [], e = empresas[0];
+  const painel = e ? ac.painelDoFaturamento(e.meses, e.regime, hoje) : null;
+  const ultimo = painel?.ultimo ?? null;
+  const anterior = ultimo ? ac.detalheDoMes(e.meses, ultimo.competencia, hoje)?.anterior : null;
+  const vendas = !painel || ultimo?.total == null ? null : {
+    titulo: 'Faturado em ' + nomeDoMes(ultimo.competencia) + (empresas.length > 1 ? ' · ' + e.nome : ''),
+    valor: partesDoValor(ultimo.total),
+    variacao: anterior?.variacao ? { texto: pct(Math.abs(anterior.variacao)), subiu: anterior.variacao > 0, sobre: 'sobre ' + nomeDoMes(anterior.competencia) } : null,
+    lado: [
+      ...(painel.ano ? [{ rotulo: 'No ano', valor: 'R$ ' + formatos.valorCurto(painel.ano.total) }] : []),
+      ...(painel.doze.mesesComDado > 2 ? [{ rotulo: 'Média por mês', valor: 'R$ ' + formatos.valorCurto(painel.doze.media) }] : []),
+    ],
+    curva: curvaDoInicio(e.meses, chaveDoMes(hoje)),
   };
-  // cada arquivo com o seu andamento: baixar o segundo não solta o botão do primeiro (28/12/2026)
-  const [baixando, setBaixando] = useState<ReadonlySet<string>>(new Set());
-  const comecou = (id: string) => setBaixando(s => new Set(s).add(id));
-  const acabou = (id: string) => setBaixando(s => { const n = new Set(s); n.delete(id); return n; });
 
-  // a pré-visualização da guia (12/11/2026: "quero que a pessoa tenha uma pré-visualização")
-  const vista = useVisualizar();
-  const verGuia = (id: string) => vista.ver(id, () => repoAreaCliente.baixarGuia(token, id));
-
-  // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso")
-  const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
-
-  async function baixarGuia(id: string) {
-    comecou(id);
-    try {
-      const pdf = await repoAreaCliente.baixarGuia(token, id);
-      if (pdf) baixarArquivo(pdf.nome, pdf.arquivo); else toast('Não achamos o arquivo desta guia. Fale com o escritório.');
-    } finally { acabou(id); }
-  }
-
-  /** a guia vencida não passa no banco: o pedido "Pedir um documento" já com o título */
-  const pedirGuiaNova = (titulo: string) => irPara('chamados', { novoChamado: { tipo: 'documento', titulo } });
-
-  // ---------- as guias a pagar ----------
-  const g = guiasDoInicio(area.guias, hoje, GUIAS);
-  const guias = g.itens.map(({ guia, quando, tom }) => {
-    const id = guia.id, codigo = area.codigos[id] ?? '', nome = ac.rotuloDaGuia(guia);
-    // a vencida pede uma nova (o link embaixo); as outras: baixar (sem o PDF, copiar o código; sem os dois, nada)
-    const pedirNova = tom === 'vencida' ? () => pedirGuiaNova(tituloDaGuiaNova(guia)) : null;
-    const acao = pedirNova ? null
-      : guia.temPdf ? { rotulo: 'Baixar', icone: 'download' as const, fazer: () => void baixarGuia(id) }
-      : codigo ? { rotulo: 'Copiar código', icone: 'copiar' as const, fazer: () => copiar(codigo, 'Código') } : null;
-    // a sigla do quadradinho e o nome curto do celular ("DAS", não "DAS (Simples Nacional)")
-    const curto = guia.tipo === 'outra' ? 'Guia' : guia.tipo;
-    return {
-      id, nome, ref: guia.competencia.slice(5, 7) + '/' + guia.competencia.slice(0, 4), curto, tipo: guia.tipo, quando, tom, valor: formatos.reais(guia.valor), acao, pedirNova,
-      jaPaguei: marcarGuiaPaga ? () => void jaPaguei(id, nome, formatos.reais(guia.valor)) : null,
-      /** tocar na guia abre a prévia (só a que tem o PDF) */
-      abrir: guia.temPdf ? () => verGuia(id) : null, abrindo: vista.abrindo === id,
-    };
-  });
-
-  // ---------- os documentos mais recentes (o do DP, a DANFE, o do escritório; sem as guias e sem o que o cliente mandou) ----------
-  const biblioteca = bibliotecaDoCliente({
-    guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
-    documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
-  });
-  const d = documentosRecentes(biblioteca, DOCUMENTOS);
-  function pegar(i: ItemDaBiblioteca): Promise<{ nome: string; arquivo: Blob } | { erro: string } | null> {
-    switch (i.origem.tipo) {
-      case 'dp': return repoAreaCliente.baixarDocumentoDp(token, i.origem.id);
-      case 'danfe': return repoAreaCliente.pedirDanfe(token, i.origem.chave ?? '');
-      case 'escritorio': return repoAreaCliente.baixarDocumento(token, i.origem.id);
-      default: return Promise.resolve(null);
-    }
-  }
-  async function baixarDocumento(i: ItemDaBiblioteca) {
-    comecou(i.chave);
-    try {
-      const r = await pegar(i);
-      if (!r) toast('Não achamos este arquivo agora. Fale com o escritório.');
-      else if ('erro' in r) toast(r.erro);
-      else baixarArquivo(r.nome, r.arquivo);
-    } finally { acabou(i.chave); }
-  }
-  const documentos = d.itens.map(i => ({
-    chave: i.chave, nome: i.nome, formato: i.formato, novo: i.novo,
-    // só a data (ou, sem ela, a pasta): a descrição longa fica na Central de documentos
-    detalhe: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : detalheCurto(i).split(' · ')[0] ?? '',
-    baixar: () => void baixarDocumento(i),
-  }));
-
-  const aberta = guias.find(x => x.id === vista.aberto?.id);
-  const codigoDaAberta = aberta && aberta.tom !== 'vencida' ? area.codigos[aberta.id] ?? '' : '';
-
-  const pix = usePixDaGuia({ token, hoje, aberta: area.guias.find(x => x.id === vista.aberto?.id), arquivo: vista.aberto?.arquivo });
-  /** a conversa com a Sona sobre o que está aberto (28/12/2026) */
-  const guiaNaJanela = area.guias.find(g => g.id === vista.aberto?.id);
-  const mensagemDaAberta = guiaNaJanela ? mensagemParaSona(assuntoDaGuia(guiaNaJanela), empresaDaMensagem(area.resumo?.empresas, guiaNaJanela.id)) : '';
-
-  return {
-    mensagemDaAberta,
-    copiarPixDaAberta: pix.copiarDaAberta,
-    /** com a guia aberta, o código de barras para pagar (a vencida não passa mais no banco) */
-    copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
-    enviadas: g.quantas ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 3), verEnviada,
-    guias, maisGuias: g.quantas - guias.length,
-    // o número grande, estilo saldo de banco (17/11/2026): o total e a linha de baixo ("3 guias · 1 vencida")
-    total: formatos.reais(g.total),
-    totalSub: !g.quantas ? 'Nenhuma guia a pagar agora' : g.quantas + (g.quantas === 1 ? ' guia' : ' guias') + (g.vencidas ? ' · ' + g.vencidas + (g.vencidas === 1 ? ' vencida' : ' vencidas') : ''),
-    temVencida: g.vencidas > 0,
-    documentos, documentosNovos: d.novos,
-    enviar: abrirEnvio,
-    verGuias: () => irPara('guias'),
-    verDocumentos: () => irPara('documentos'),
-    vista, baixando,
+  // ---------- quanto tem a pagar, pela pressa ----------
+  const r = guiasAPagar(area.guias, hoje);
+  const partes = ([['vencidas', 'Vencidas'], ['semana', 'Próximos 7 dias'], ['depois', 'Depois']] as const).map(([id, rotulo]) => {
+    const gs = r.guias.filter(g => (g.situacao === 'vencida' ? 'vencidas' : grupoAPagar(g.vencimento, hoje, true)) === id);
+    const v = gs.reduce((s, g) => s + g.valor, 0);
+    return { id, rotulo, n: gs.length, valor: formatos.reais(v), parte: r.total ? (v / r.total) * 100 : 0 };
+  }).filter(p => p.n);
+  const proxima = r.guias.find(g => g.situacao !== 'vencida');
+  const aPagar = {
+    valor: r.guias.length ? partesDoValor(r.total) : null, quantas: r.guias.length + (r.guias.length === 1 ? ' guia' : ' guias'), partes,
+    proxima: proxima ? { nome: ac.rotuloDaGuia(proxima), quando: quandoVence(proxima.situacao, proxima.vencimento).texto, valor: formatos.reais(proxima.valor), tipo: proxima.tipo } : null,
   };
+
+  // ---------- os impostos do ano (as guias emitidas) ----------
+  const ano = hoje.getFullYear();
+  const q = ac.quadroDosImpostos({ ano, hoje, faturamento: empresas, folha: [], guias: area.emitidas });
+  // a parte do faturado só vale nos meses que têm as duas coisas: com guia de um mês e nota de onze, sairia um número baixo demais
+  const comOsDois = q.meses.filter(m => m.total > 0 && m.faturamento);
+  const somaDe = (f: (m: ac.MesDoQuadro) => number) => comOsDois.reduce((s, m) => s + f(m), 0);
+  const parteDoFaturado = comOsDois.length ? pct((somaDe(m => m.total) / somaDe(m => m.faturamento ?? 0)) * 100) : '';
+  const impostos = q.totais.total > 0 ? {
+    titulo: 'Impostos em ' + ano, valor: partesDoValor(q.totais.total),
+    sub: !parteDoFaturado ? 'em guias emitidas' : parteDoFaturado + ' do faturado' + (comOsDois.length === 1 ? ' em ' + nomeDoMes(comOsDois[0].competencia) : comOsDois.length < q.meses.filter(m => m.faturamento).length ? ' em ' + comOsDois.length + ' meses' : ''),
+    itens: impostosDoInicio(q.colunas, q.totais.impostos),
+  } : null;
+
+  // ---------- o limite do regime ----------
+  const l = painel?.limite;
+  const limite = l ? {
+    titulo: 'Limite do ' + l.nome, porcento: pct(l.fracao * 100, 0), largura: Math.min(100, Math.max(1, l.fracao * 100)), tom: l.situacao,
+    usado: 'R$ ' + formatos.valorCurto(l.usado), teto: 'R$ ' + formatos.valorCurto(l.teto),
+    sub: l.situacao === 'passou' ? 'Passou do limite do ano' : l.situacao === 'sublimite' ? 'Passou do sublimite' : 'Ainda cabem R$ ' + formatos.valorCurto(Math.max(0, l.teto - l.usado)) + ' neste ano',
+  } : null;
+
+  // ---------- a equipe ----------
+  const [pessoas] = dp.resumo;
+  const equipe = area.secoes.dp && pessoas && pessoas.valor !== '0' ? {
+    valor: pessoas.valor, rotulo: pessoas.depois ?? '',
+    // as férias que vencem primeiro no alto; só três, o resto está no RH
+    pessoas: dp.equipeDasFerias.slice(0, 3).map(p => ({ nome: p.nome, tom: p.tom, rotulo: p.tom === 'ruim' ? 'Férias vencidas' : p.tom === 'atencao' ? 'Férias vencendo' : p.tom === 'bom' ? 'Pode tirar férias' : '' })), mais: Math.max(0, dp.equipeDasFerias.length - 3),
+
+  } : null;
+
+  // novo é o que a pessoa ainda não abriu, como o número do menu
+  const documentos = bibliotecaDoCliente({ guias: [], documentosDp: area.documentosDp, danfes: area.danfes, documentos: area.secoes.documentos ? area.documentos : [], envios: [] })
+    .map(i => ({ ...i, novo: i.novo && naoVistos.includes(i.origem.id) }));
+  const atalhos = [
+    { id: 'chamados' as const, titulo: 'Solicitações', ...quadroDasSolicitacoes(area.chamados.map(c => c.situacao), area.atendimentosDoWhatsapp.filter(a => ac.atendimentoAberto(a.situacao)).length) },
+    { id: 'documentos' as const, titulo: 'Documentos', ...quadroDosDocumentos(documentos) },
+  ];
+  return { vendas, aPagar, impostos, limite, equipe, atalhos, abrir: irPara };
 }

@@ -926,7 +926,7 @@ export const PECAS_BASE: Peca[] = [
       <div className="cli-app cli-demo" style={{ width: 256, border: '1px solid var(--border)', borderRadius: 6 }}>
         <div className="cli-marca"><span className="brand-mark" aria-hidden="true"><MarcaN /></span><span className="cli-marca-nome"><b>Nilma</b><small>Contabilidade</small></span></div>
         <nav className="cli-menu">
-          <button className="subnav-item active" type="button"><Icone nome="home" width={16} height={16} /><span>Visão geral</span></button>
+          <button className="subnav-item active" type="button"><Icone nome="home" width={16} height={16} /><span>Início</span></button>
           <button className="subnav-item" type="button"><Icone nome="pastaAberta" width={16} height={16} /><span>Documentos</span><span className="subnav-count">3</span></button>
           <button className="subnav-item" type="button"><Icone nome="recibo" width={16} height={16} /><span>Guias</span><span className="subnav-count cli-conta-ruim">1</span></button>
           <button className="subnav-item" type="button"><Icone nome="usuario" width={16} height={16} /><span>Departamento pessoal</span></button>

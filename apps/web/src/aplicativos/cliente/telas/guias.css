@@ -1,148 +1,75 @@
-/* Guias e obrigações refeita (13/11/2026: "refaça esses 3"; "muita informação", "desalinhado"), na linguagem da tela de
-   Solicitações: o resumo numa linha embaixo do título, as abas dentro do cartão da lista, as linhas limpas (a situação
-   só como palavra em cor), o calendário discreto e listas finas alinhadas. Só a tela de Guias usa (prefixo cli-gu-). Os
-   seletores pesam mais que as regras antigas do cliente.css que tocam nas classes guardadas para o tutorial
-   (cli-g-acoes, cli-legenda-cal, cli-calendario), porque a ordem de carga dos CSS não é garantida.
-   Enxugada em 16/11/2026 (o dono apresentou a área e ouviu "tinha muita informação"): sem as entregas do escritório e
-   sem os avisos; a lista e o calendário lado a lado; cada guia com duas casas de ação (o botão e o "⋯"). */
+/* Guias (prefixo cli-gu-), repensada em 28/12/2026: a lista por urgência, na largura toda; a escolhida abre embaixo da linha. */
+.cli-app .cli-gu-abas{align-self:center;margin:0;}
+.cli-app .card.cli-gu-lista{padding:0;overflow:hidden;}
 
-/* o resumo embaixo do título */
-.cli-app .cli-gu-resumo{display:flex;flex-wrap:wrap;row-gap:2px;line-height:1.5;}
-.cli-app .cli-gu-trecho b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;}
-.cli-app .cli-gu-trecho.t-perigo b{color:var(--danger-ink);}
-.cli-app .cli-gu-trecho + .cli-gu-trecho::before{content:"·";margin:0 7px;color:var(--ink-muted);}
+.cli-app .cli-gu-topo{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 20px 18px;border-bottom:1px solid var(--cli-fio);}
+.cli-app .cli-gu-total{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.cli-app .cli-gu-total strong{font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.cli-app .cli-gu-total strong.nada{font-size:18px;letter-spacing:-.01em;}
+.cli-app .cli-gu-total span{font-size:13.5px;color:var(--ink-muted);}
+.cli-app .cli-gu-total em{font-style:normal;font-weight:600;color:var(--danger-ink);}
 
-/* (16/11/2026) duas colunas: as guias à esquerda e o calendário à direita, os dois a partir do mesmo topo (cada um na
-   altura que tem: esticar a lista curta deixava um vão em branco no pé). No celular, uma coluna: as guias primeiro. */
-.cli-app .cli-gu{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;}
-.cli-app .cli-gu-col{display:flex;flex-direction:column;gap:20px;min-width:0;}
-@media (min-width:1000px){
-  .cli-app .cli-gu.com-lado{grid-template-columns:minmax(0,1fr) 336px;}
+.cli-app .cli-gu-grupo{padding:14px 10px 8px;}
+.cli-app .cli-gu-grupo + .cli-gu-grupo{border-top:1px solid var(--cli-fio);}
+.cli-app .cli-gu-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding:0 10px 4px;}
+.cli-app .cli-gu-grupo-topo h2{margin:0;font-size:13px;font-weight:600;letter-spacing:0;color:var(--ink-muted);}
+.cli-app .g-vencidas .cli-gu-grupo-topo h2{color:var(--danger-ink);}
+.cli-app .cli-gu-pedir{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--cli-linha);border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
+.cli-app .cli-gu-pedir:hover{background:var(--cli-passa);}
+
+.cli-app .cli-gu-itens{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;}
+.cli-app .cli-gu-lista > .cli-gu-itens{padding:10px;}
+.cli-app .cli-gu-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-right:8px;border-radius:12px;transition:background-color .14s ease;}
+.cli-app .cli-gu-linha:hover{background:var(--cli-passa);}
+.cli-app .cli-gu-linha.escolhida{background:color-mix(in srgb,var(--accent) 9%,transparent);}
+.cli-app .cli-gu-abre,.cli-app .cli-gu-linha:not(:has(.cli-gu-abre)){display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:14px;min-width:0;padding:10px;}
+.cli-app .cli-gu-linha:not(:has(.cli-gu-abre)){grid-template-columns:36px minmax(0,1fr) auto 36px;}
+.cli-app .cli-gu-abre{border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-gu-abre:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cli-app .cli-gu-logo{display:flex;}
+.cli-app .cli-gu-sigla-icone{border-radius:10px;background:var(--surface-3);color:var(--ink-muted);}
+.cli-app .cli-gu-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.cli-app .cli-gu-txt b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;}
+.cli-app .cli-gu-txt span{font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-gu-quando{font-size:13.5px;color:var(--ink-muted);white-space:nowrap;}
+.cli-app .s-vencida .cli-gu-quando{color:var(--danger-ink);}
+.cli-app .s-hoje .cli-gu-quando{color:var(--warn);font-weight:600;}
+.cli-app .cli-gu-valor{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .cli-gu-mais{display:flex;align-items:center;gap:6px;color:var(--ink-muted);}
+.cli-app .cli-gu-mais .icon-btn{border-color:transparent;background:none;color:var(--ink-muted);opacity:0;}
+.cli-app .cli-gu-linha:is(:hover,:focus-within) .cli-gu-mais .icon-btn{opacity:1;}
+.cli-app .cli-gu-seta{transition:transform .15s ease;}
+.cli-app .cli-gu-linha.escolhida .cli-gu-seta{transform:rotate(180deg);}
+.cli-app .cli-gu-vazio{margin:0;padding:40px 16px;font-size:13.5px;color:var(--ink-muted);text-align:center;}
+
+/* a escolhida: as ações embaixo da linha, alinhadas com o nome */
+.cli-app .cli-gu-aberta{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:4px 10px 16px 60px;}
+.cli-app .cli-gu-nota{flex-basis:100%;margin:0;font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-gu-botoes{display:flex;flex-wrap:wrap;gap:8px;}
+.cli-app .cli-gu-leves{display:flex;flex-wrap:wrap;gap:2px;}
+.cli-app .cli-gu-leves button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;}
+.cli-app .cli-gu-leves button:hover{background:var(--cli-passa);color:var(--ink);}
+
+@media (min-width:768px){
+  .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,1fr) minmax(110px,170px) minmax(100px,130px);}
+  .cli-app .cli-gu-abre .cli-gu-valor{text-align:right;}
+  .cli-app .cli-gu-mais{justify-content:flex-end;min-width:58px;}
 }
-
-/* o cabeçalho do calendário */
-.cli-app .cli-gu .card.cli-gu-agenda{padding:18px 20px;}
-.cli-app .cli-gu-cabeca{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;}
-.cli-app .cli-gu-cabeca h3{margin:0;}
-
-/* ---------- as guias do mês ---------- */
-.cli-app .cli-gu .card.cli-gu-lista{display:flex;flex-direction:column;padding:0;overflow:hidden;}
-.cli-app .cli-gu-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px 0 6px;border-bottom:1px solid var(--cli-fio);}
-.cli-app .cli-gu-abas{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;}
-.cli-app .cli-gu-aba{position:relative;display:inline-flex;flex:none;align-items:center;gap:6px;padding:8px 8px 11px;border:0;background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
-.cli-app .cli-gu-aba:hover,.cli-app .cli-gu-aba.ativa{color:var(--ink);}
-.cli-app .cli-gu-aba.ativa::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--accent);}
-.cli-app .cli-gu-aba:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px;}
-.cli-app .cli-gu-conta{min-width:18px;padding:0 6px;border-radius:99px;background:var(--surface-3);font-size:11px;line-height:18px;text-align:center;color:var(--ink-muted);font-variant-numeric:tabular-nums;}
-.cli-app .cli-gu-todas{display:inline-flex;flex:none;align-items:center;gap:6px;height:30px;margin-bottom:6px;padding:0 10px;border:1px solid var(--cli-linha);border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
-.cli-app .cli-gu-todas svg{color:var(--ink-muted);}
-.cli-app .cli-gu-todas:hover:not(:disabled){background:var(--cli-passa);}
-.cli-app .cli-gu-todas:disabled{cursor:progress;opacity:.75;}
-
-.cli-app .cli-gu-itens{margin:0;padding:6px;list-style:none;}
-/* a linha fina entre as guias (um traço por cima, sem curvar nos cantos arredondados do destaque) */
-.cli-app .cli-gu-itens > li{position:relative;}
-.cli-app .cli-gu-itens > li + li::before{content:"";position:absolute;top:0;left:10px;right:10px;border-top:1px solid var(--cli-fio);}
-.cli-app .cli-gu-itens > li.escolhida::before,.cli-app .cli-gu-itens > li.escolhida + li::before{display:none;}
-.cli-app .cli-gu-itens .cli-gu-linha{display:grid;grid-template-columns:34px minmax(0,1fr) 116px auto;grid-template-areas:"logo txt valor acoes";align-items:center;column-gap:14px;padding:12px 10px;border-radius:10px;transition:background .12s;}
-.cli-app .cli-gu-itens .cli-gu-linha.escolhida{background:color-mix(in srgb,var(--accent) 9%,transparent);}
-.cli-app .cli-gu-logo{grid-area:logo;display:flex;}
-.cli-app .cli-gu-txt{grid-area:txt;display:flex;flex-direction:column;gap:3px;min-width:0;}
-.cli-app .cli-gu-txt b{font-size:14px;font-weight:600;overflow-wrap:anywhere;}
-.cli-app .cli-gu-sub{display:flex;align-items:baseline;min-width:0;font-size:12.5px;color:var(--ink-muted);}
-.cli-app .cli-gu-junto{white-space:nowrap;}
-.cli-app .cli-gu-sit{font-weight:600;}
-.cli-app .cli-gu-linha.s-vencida .cli-gu-sit{color:var(--danger-ink);}
-.cli-app .cli-gu-linha.s-hoje .cli-gu-sit{color:var(--warn);}
-.cli-app .cli-gu-valor{grid-area:valor;text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.cli-app .cli-gu-linha.s-paga .cli-gu-valor{font-weight:500;color:var(--ink-muted);}
-/* as duas casas das ações, sempre no mesmo lugar (16/11/2026): o botão principal e o "⋯" */
-.cli-app .cli-gu-itens .cli-gu-linha .cli-g-acoes{grid-area:acoes;display:grid;grid-template-columns:128px 34px;gap:6px;align-items:center;justify-content:end;}
-.cli-app .cli-gu-itens .cli-gu-acoes .icon-btn{width:34px;height:34px;min-height:34px;}
-.cli-app .cli-gu-mais,.cli-app .cli-gu-mais > .popover-wrap{display:flex;}
-.cli-app .cli-gu-itens .cli-gu-mais .icon-btn{color:var(--ink-muted);}
-.cli-app .cli-gu-itens .cli-gu-mais .icon-btn[aria-expanded="true"]{color:var(--ink);background:var(--cli-passa);}
-.cli-app .cli-gu-itens .cli-gu-acoes .cli-gu-principal{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;height:34px;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;}
-/* (13/11/2026, revisão) o "Pedir nova" neutro: a vencida já diz "Vencida" em cor e o único botão em cor é o Baixar da
-   próxima guia (eram dois vermelhos um embaixo do outro) */
-.cli-app .cli-gu-vaga{display:block;}
-.cli-app .cli-gu-vazio{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:40px 16px;font-size:13.5px;color:var(--ink-muted);text-align:center;}
-.cli-app .cli-gu-vazio svg{flex:none;}
-/* sem nada a pagar: a frase e as últimas guias enviadas (28/12/2026) */
-.cli-app .cli-gu-nada{margin:0;padding:16px 16px 14px;font-size:13.5px;color:var(--ink-muted);}
-.cli-app .cli-gu-sobre{margin:0 16px;padding:14px 0 2px;border-top:1px solid var(--cli-fio);font-size:13px;font-weight:600;color:var(--ink);}
-.cli-app .cli-gu-ver{grid-area:acoes;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-height:34px;padding:0 12px;font-size:13px;white-space:nowrap;}
-
-/* ---------- o calendário ---------- */
-/* (13/11/2026, revisão) a legenda logo embaixo dos dias: quando o cartão estica para acompanhar a outra coluna, a sobra
-   fica no pé (antes a legenda descia e ficava solta, longe do calendário) */
-.cli-app .cli-gu .card.cli-gu-agenda{display:flex;flex-direction:column;}
-.cli-app .cli-gu-semana,.cli-app .cli-gu-agenda .cli-gu-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));}
-.cli-app .cli-gu-semana{margin:2px 0 4px;}
-.cli-app .cli-gu-semana span{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--ink-muted);text-align:center;}
-.cli-app .cli-gu-agenda .cli-gu-cal{row-gap:1px;width:100%;margin-bottom:12px;}
-.cli-app .cli-gu-cal .cli-gu-dia{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:2px 0 3px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;opacity:1;cursor:default;}
-.cli-app .cli-gu-cal .cli-gu-dia.tem{cursor:pointer;}
-.cli-app .cli-gu-cal .cli-gu-dia:focus-visible{outline:none;}
-.cli-app .cli-gu-cal .cli-gu-dia:focus-visible .cli-gu-num{box-shadow:0 0 0 2px var(--accent);}
-.cli-app .cli-gu-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink-muted);transition:background .12s;}
-.cli-app .cli-gu-dia.tem .cli-gu-num{font-weight:700;color:var(--ink);}
-.cli-app .cli-gu-dia.tem:hover .cli-gu-num{background:var(--cli-passa);}
-.cli-app .cli-gu-dia.passou .cli-gu-num{color:var(--ink-muted);}
-.cli-app .cli-gu-dia.escolhido .cli-gu-num{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink);}
-.cli-app .cli-gu-dia.hoje .cli-gu-num,.cli-app .cli-gu-dia.hoje.tem:hover .cli-gu-num{background:var(--accent);color:#fff;font-weight:700;}
-.cli-app .cli-gu-dia.hoje.escolhido .cli-gu-num{box-shadow:0 0 0 2px var(--cli-cartao),0 0 0 4px var(--accent);}
-.cli-app .cli-gu-pontos{display:flex;justify-content:center;gap:3px;height:5px;}
-/* as cores dos pontos (no calendário e na legenda): a pagar cinza, vencida laranja, paga verde, do escritório um anel */
-.cli-app .cli-gu-agenda :is(.cli-gu-pontos,.cli-gu-legenda) i{display:block;flex:none;width:5px;height:5px;border-radius:50%;background:var(--ink-muted);}
-.cli-app .cli-gu-agenda .cli-gu-legenda i{width:7px;height:7px;}
-.cli-app .cli-gu-agenda :is(.cli-gu-pontos,.cli-gu-legenda) i.guia-hoje{background:var(--warn);}
-.cli-app .cli-gu-agenda :is(.cli-gu-pontos,.cli-gu-legenda) i.guia-vencida{background:var(--danger);}
-.cli-app .cli-gu-agenda :is(.cli-gu-pontos,.cli-gu-legenda) i.paga-feita{background:var(--success);}
-.cli-app .cli-gu-agenda :is(.cli-gu-pontos,.cli-gu-legenda) i:is(.entrega-aberta,.entrega-feita){background:none;box-shadow:inset 0 0 0 1.5px var(--ink-muted);}
-.cli-app .cli-gu-agenda .cli-gu-pontos i:is(.entrega-aberta,.entrega-feita){box-shadow:inset 0 0 0 1.2px var(--ink-muted);}
-.cli-app .cli-gu-agenda .cli-gu-legenda{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 14px;margin:0;padding:12px 0 0;border-top:1px solid var(--cli-fio);font-size:12px;color:var(--ink-muted);}
-.cli-app .cli-gu-agenda .cli-gu-legenda > span{display:inline-flex;align-items:center;gap:6px;}
-
-/* ---------- lista estreita (celular e tablet): pela largura da lista, não da tela ---------- */
-.cli-app .cli-gu-itens{container:gu-itens / inline-size;}
-@container gu-itens (max-width:720px){
-  /* (16/11/2026) a logo, o nome e o valor na primeira linha; embaixo, a data; depois o botão principal ocupando o resto
-     e o "⋯" na ponta */
-  .cli-app .cli-gu-itens .cli-gu-linha{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"logo nome valor" "logo sub sub" ". acoes acoes";column-gap:12px;row-gap:0;align-items:start;}
-  .cli-app .cli-gu-itens .cli-gu-txt{display:contents;}
-  .cli-app .cli-gu-itens .cli-gu-logo{align-self:start;}
-  .cli-app .cli-gu-itens .cli-gu-nome{grid-area:nome;align-self:center;}
-  .cli-app .cli-gu-itens .cli-gu-sub{grid-area:sub;margin-top:3px;}
-  .cli-app .cli-gu-itens .cli-gu-valor{align-self:start;padding-top:1px;}
-  .cli-app .cli-gu-itens .cli-gu-linha .cli-g-acoes{grid-template-columns:minmax(0,1fr) 34px;justify-content:stretch;margin-top:10px;}
-}
-
-/* ---------- celular ---------- */
 @media (max-width:767px){
-  .cli-app .cli-gu .card.cli-gu-agenda{padding:16px;}
-  .cli-app .cli-gu-barra{padding:6px 8px 0 4px;}
-  .cli-app .cli-gu-itens{padding:4px;}
-  .cli-app .cli-gu-itens .cli-gu-acoes .icon-btn{width:40px;height:40px;min-height:40px;}
-  .cli-app .cli-gu-itens .cli-gu-linha .cli-g-acoes{grid-template-columns:minmax(0,1fr) 40px;}
-  .cli-app .cli-gu-itens .cli-gu-acoes .cli-gu-principal{height:40px;min-height:40px;}
-  .cli-app .cli-gu-cal .cli-gu-dia{padding:3px 0 4px;}
-  .cli-app .cli-gu-num{width:34px;height:34px;font-size:14px;}
+  .cli-app .cli-gu-topo{padding:16px;}
+  .cli-app .cli-gu-total strong{font-size:26px;}
+  .cli-app .cli-gu-grupo{padding:12px 6px 6px;}
+  .cli-app .cli-gu-abre{gap:2px 12px;}
+  /* o vencimento embaixo do nome, no lugar da competência (que aparece ao abrir) */
+  .cli-app .cli-gu-abre .cli-gu-logo{grid-row:1 / 3;}
+  .cli-app .cli-gu-abre .cli-gu-sub{display:none;}
+  .cli-app .cli-gu-abre .cli-gu-quando{grid-row:2;grid-column:2;}
+  .cli-app .cli-gu-abre .cli-gu-valor{grid-row:1 / 3;grid-column:3;}
+  .cli-app .cli-gu-aberta{padding:4px 4px 12px 10px;}
+  .cli-app .cli-gu-botoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;}
+  .cli-app .cli-gu-botoes .btn{justify-content:center;width:100%;min-height:44px;padding-inline:8px;}
+  .cli-app .cli-gu-botoes .btn:is(:first-child,:last-child:nth-child(even)){grid-column:1 / -1;}
+  .cli-app .cli-gu-leves button{min-height:44px;}
+  .cli-app .cli-gu-abas{width:100%;}
 }
-
-/* outros pagamentos (24/11/2026: "essas 2"): os parcelamentos e os honorários num cartão só, no desenho das guias */
-.cli-app .cli-gu .card.cli-gu-outros{margin-top:12px;}
-.cli-app .cli-gu-outros .cli-gu-cabeca{margin:0;padding:14px 16px 4px;}
-.cli-app .cli-gu-outros .cli-gu-cabeca h3{font-size:14px;}
-.cli-app .cli-gu-outros .cli-gu-sub,.cli-app .cli-gu-outros .cli-gu-junto{white-space:normal;flex-wrap:wrap;}
-.cli-app .cli-gu-sigla-icone{border-radius:9px;background:var(--surface-3);color:var(--ink-muted);}
-@container gu-itens (max-width:720px){
-  .cli-app .cli-gu-itens .cli-gu-linha .cli-gu-sem-acao{display:none;}
-}
-/* a guia enviada no estreito: uma linha só, com o botão redondo (o nome dele fica para o leitor de tela) */
-@container gu-itens (max-width:720px){
-  .cli-app .cli-gu-itens .cli-gu-linha.cli-gu-enviada{grid-template-columns:32px minmax(0,1fr) auto 40px;grid-template-areas:"logo nome valor acoes" "logo sub valor acoes";align-items:center;}
-  .cli-app .cli-gu-itens .cli-gu-enviada .cli-gu-valor{align-self:center;padding-top:0;}
-  .cli-app .cli-gu-enviada .cli-gu-ver{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;}
-  .cli-app .cli-gu-enviada .cli-gu-ver > span{display:none;}
-}
+@media (prefers-reduced-motion:reduce){.cli-app :is(.cli-gu-linha,.cli-gu-seta){transition:none;}}
