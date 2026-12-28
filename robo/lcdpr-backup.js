@@ -119,7 +119,8 @@ function leitorDoCopy(querem) {
       const destino = querem[m[1]];
       if (!destino) { atual = { indices: [], destino: { linha() {} } }; return; }
       const colunas = m[2].split(', ').map(c => c.replace(/^"|"$/g, ''));
-      const indices = destino.colunas.map(c => {
+      // as colunas também podem ser escolhidas pelo que a tabela tem (28/12/2026, dp-funcionarios.js)
+      const indices = (typeof destino.colunas === 'function' ? destino.colunas(colunas) : destino.colunas).map(c => {
         const i = colunas.indexOf(c);
         if (i < 0) throw new Error('a tabela ' + m[1] + ' do backup não tem a coluna ' + c);
         return [c, i];

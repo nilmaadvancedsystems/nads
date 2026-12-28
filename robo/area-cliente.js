@@ -125,6 +125,8 @@ function iniciarAreaDoCliente(db, log) {
 
   // ---------- o que os ouvintes guardam ----------
   const links = new Map();            // token → { codigos, nome }
+  const dpDoBackup = require('./dp-funcionarios').criarDpDoBackup({ log });   // os funcionários do DP, só na memória
+  const dpGuardado = new Map();       // token → quem veio do DP e já estava no espelho (para quando o backup não abre)
   // os comunicados do escritório aos clientes (22/11/2026, ficha comunicados; o dono: "pode fazer tudo"): id → comunicado
   const comunicados = new Map();
   const pedidosFgts = new Map();      // id → pedido pronto
@@ -734,7 +736,15 @@ function iniciarAreaDoCliente(db, log) {
       if (d.categoria !== 'ferias') holerites.push(...lido.holerites);
       if (lido.ferias) feriasDaFolha.push(lido.ferias);
     }
-    const reg = P.registroComAFolha(P.registroDasGuias(guias), holerites, feriasDaFolha);
+    let reg = P.registroComAFolha(P.registroDasGuias(guias), holerites, feriasDaFolha);
+    // o cadastro do DP no backup do Alterdata (28/12/2026, dp-funcionarios.js). Sem o backup à mão, quem já tinha vindo dele fica
+    const doDp = dpDoBackup.pessoas(link.codigos);
+    if (doDp.lista) reg = P.registroComODp(reg, doDp.lista, R.isoDaData(hoje));
+    else if (!doDp.lendo) {
+      if (!dpGuardado.has(token)) dpGuardado.set(token, ((await espelhoDe(token).collection('resumo').doc('pessoal').get()).get('funcionarios') || []).filter(f => f && f.fonte === 'dp'));
+      const tem = new Set(reg.funcionarios.map(f => f.id));
+      reg = { ...reg, funcionarios: reg.funcionarios.concat(dpGuardado.get(token).filter(f => !tem.has(f.id))) };
+    }
     // o que já está no espelho (uma leitura depois de religar): os que têm o PDF lá ficam como estão quando o mês fica
     // antigo, e os antigos já entregues sob pedido também (ficha 37, 24/11/2026)
     let antes = dpNoEspelho.get(token);
@@ -787,6 +797,8 @@ function iniciarAreaDoCliente(db, log) {
     const rhnet = await require('./rhnet').cadastrosParaArea(db, link.codigos, log).catch(() => null);
     // os cargos da empresa no RH NET, para o Cargo da admissão (26/11/2026)
     const rhnetCargos = rhnet ? require('./rhnet').cargosParaArea(link.codigos) : [];
+    // o backup ainda está sendo lido (o robô acabou de ligar): o resumo fica como está; quando terminar, este link volta à fila
+    if (doDp.lendo) return gravados;
     // o resumo do pessoal: só quando tem funcionário, documento ou alguém no RH NET (sem nada, a aba nem aparece para o cliente)
     if (reg.funcionarios.length || vivos.size || (rhnet && rhnet.length)) {
       // (13/11/2026) e a folha mês a mês pelas mesmas guias: o custo da folha no Registro
@@ -1277,6 +1289,15 @@ function iniciarAreaDoCliente(db, log) {
 
   // a volta completa a cada 30 min (a situação das guias muda com o dia; o que os ouvintes perderam entra aqui)
   setInterval(() => { links.forEach((_, t) => fila.add(t)); agendar(); }, A_CADA_MS);
+
+  // os funcionários do DP (28/12/2026): lê o backup do Alterdata quando há um novo (de madrugada) e refaz o RH de cada link
+  async function lerODp() {
+    if (!links.size) { setTimeout(lerODp, 5000); return; }
+    const leu = await dpDoBackup.atualizar([...links.values()].flatMap(l => l.codigos || []));
+    if (leu) { links.forEach((_, t) => fila.add(t)); agendar(); }
+    setTimeout(lerODp, 36e5);
+  }
+  lerODp();
 
   // ---------- os limites por link por dia (guardados no banco: religar o robô não zera) ----------
   const limitesRef = db.collection('robo').doc('areaCliente');

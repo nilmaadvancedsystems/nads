@@ -14,6 +14,7 @@ import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { ImpostosDoAno } from './Impostos';
+import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
 import './faturamento.css';
 
 /**
@@ -153,7 +154,7 @@ export function Empresa(props: DaCasca) {
       </div>
       <section className="card cli-fi cli-fl">
         <header className="cli-fi-topo">
-          <span className="cli-fi-marca">{vm.logo ? <img src={vm.logo} alt={'Logo de ' + vm.razaoSocial} /> : vm.iniciais}</span>
+          <span className="cli-fi-marca">{vm.logo ? <LogoDaEmpresa src={vm.logo} alt={'Logo de ' + vm.razaoSocial} /> : vm.iniciais}</span>
           <div className="cli-fi-nome">
             <h2>{vm.razaoSocial}</h2>
             <p>{[vm.nomeFantasia && 'Nome fantasia: ' + vm.nomeFantasia, vm.abertura && 'aberta em ' + vm.abertura + (vm.tempo ? ' (' + vm.tempo + ')' : '')].filter(Boolean).join(' · ')}</p>

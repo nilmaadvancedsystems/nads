@@ -2641,3 +2641,8 @@ html[data-visual="cristal"]{
   .cli-app .cli-pa-passos button span{display:none;}
   .cli-app .cli-pa-passos li.agora button span{display:inline;}
 }
+
+/* a logo que já traz a própria forma (28/12/2026, a da FITO: "upei sem fundo e ficou com fundo"): sem o quadrado branco, sem
+   borda e sem cortar os cantos (partes/logoSolta.ts diz quais) */
+:is(.cli-app .cli-empresa-ico.cli-empresa-logo,.cli-troca-marca,.cli-app .cli-fi-marca,.cli-app .cli-sol-evento .cli-sol-quem.cli-sc-voce,.cli-app .cli-sol-quem.cli-sc-voce,.porta-empresas i):has(> img[data-solta]){padding:0;border-color:transparent;border-radius:0;background:none;box-shadow:none;overflow:visible;}
+:is(.cli-app .cli-empresa-logo,.cli-troca-marca,.cli-app .cli-fi-marca,.cli-app .cli-sc-voce,.porta-empresas i) > img[data-solta]{padding:0;border-radius:0;background:none;object-fit:contain;}
