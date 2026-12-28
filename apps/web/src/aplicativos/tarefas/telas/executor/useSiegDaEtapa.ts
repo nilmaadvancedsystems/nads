@@ -6,7 +6,7 @@
 import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PedidoSieg } from '../../dados/sieg';
+import { zipServe, type PedidoSieg } from '../../dados/sieg';
 import { useNovidade } from '../../../../comum/novidades';
 import { FORMATOS_DO_SIEG, nomeDoZip, NOTAS_DO_ZIP, rotuloDoBotao, zipNoFormato, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../dados/siegZip';
 import { useSieg } from '../../dados/repo';
@@ -152,10 +152,11 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     setBaixandoZip(true);
     try {
       const veio = await repo.baixarZip(z);
-      const soTomados = doZip.notas === 'tomados';
+      // o .zip pedido só com os tomados não vira "Tudo" se a escolha mudou no meio
+      const soTomados = doZip.notas === 'tomados' || pedidoXmls.notas === 'tomados';
       const r = zipNoFormato(soTomados ? await zipSoTomados(veio, documento) : veio, formato);
       if (!r.arquivos) toast(soTomados ? (formato === 'pdf' ? 'Nenhum PDF de serviço tomado neste mês (o CT-e fica só no XML).' : 'Nenhum serviço nem CT-e tomado neste mês.') : formato === 'pdf' ? 'Este .zip não tem PDFs: o robô faz o PDF da NF-e, da NFC-e e da NFS-e nacional (o CT-e fica só no XML). Baixe de novo do SIEG ou escolha XML.' : 'Este .zip não tem XMLs.');
-      else baixarBytes(r.bytes, nomeDoZip(z.nome, formato, doZip.notas), 'application/zip');
+      else baixarBytes(r.bytes, nomeDoZip(z.nome, formato, soTomados ? 'tomados' : 'tudo'), 'application/zip');
     }
     catch (err) { toast('Não consegui baixar o .zip: ' + (err instanceof Error ? err.message : String(err))); }
     finally { setBaixandoZip(false); }
@@ -168,12 +169,15 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zipDaVez]);
 
-  async function pedir(qual: Janela) {
+  // o .zip das últimas 24 horas é entregue na hora (28/12/2026); o "Buscar de novo no SIEG" traz as notas novas e os cancelamentos
+  const zipPronto = zipServe(pedidoXmls, doZip.notas);
+  async function pedir(qual: Janela, deNovo = false) {
     if (!codigo || (qual === 'contagem' ? contando : baixandoXmls)) return;
+    if (qual === 'xmls' && zipPronto && !deNovo) { await baixarZip(); return; }
     setAntesDoPedido((qual === 'contagem' ? pedidoContagem : pedidoXmls)?.id || '');
     setJanela(qual);
     if (qual === 'xmls') setFormatoDoPedido(formato);
-    try { await (qual === 'contagem' ? repo.pedirContagem(codigo, competencia) : repo.pedirXmls(codigo, competencia)); }
+    try { await (qual === 'contagem' ? repo.pedirContagem(codigo, competencia) : repo.pedirXmls(codigo, competencia, doZip.notas)); }
     catch (err) { setJanela(null); toast('Não consegui pedir ao SIEG: ' + (err instanceof Error ? err.message : String(err))); }
   }
 
@@ -216,9 +220,12 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     fecharAndamento: () => setJanela(null),
     /** o .zip do último "Baixar XMLs" (enquanto o robô guarda) */
     // o tamanho é o do .zip inteiro: só vale com os dois formatos e todas as notas
-    zip: pedidoXmls?.zip ? { nome: pedidoXmls.zip.nome, tamanho: formato === 'ambos' && doZip.notas === 'tudo' ? (pedidoXmls.zip.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '' } : null,
+    zip: pedidoXmls?.zip ? { nome: pedidoXmls.zip.nome, tamanho: formato === 'ambos' && doZip.notas === 'tudo' && pedidoXmls.notas !== 'tomados' ? (pedidoXmls.zip.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '' } : null,
     baixandoZip,
     baixarZip,
+    /** quando foi baixado do SIEG o .zip que o botão entrega sem esperar ('' = o robô busca) */
+    zipProntoDe: zipPronto ? quando(pedidoXmls!.em) : '',
+    buscarDeNovo: () => pedir('xmls', true),
     /** o formato do .zip: XML, PDF ou os dois (o texto do botão acompanha) */
     formato,
     formatos: FORMATOS_DO_SIEG,

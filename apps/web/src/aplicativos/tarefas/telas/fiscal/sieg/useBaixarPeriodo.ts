@@ -5,7 +5,7 @@ import { tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useSieg } from '../../../dados/repo';
-import type { PedidoSieg } from '../../../dados/sieg';
+import { zipServe, type PedidoSieg } from '../../../dados/sieg';
 import { FORMATOS_DO_SIEG, nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipSoTomados, type FormatoDoSieg, type NotasDoZip } from '../../../dados/siegZip';
 import { CHAVE_FORMATO, formatoGuardado, useNotasDoZip } from '../../executor/useSiegDaEtapa';
 
@@ -47,8 +47,12 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     const p = repo.pedido(codigo, m.mes, 'xmls');
     // o pedido deste clique (ou um mais novo, com que o robô junta); o de antes não vale
     const vale = p && pedido && (p.id === m.id || p.em > pedido.em) ? p : null;
-    return { mes: m.mes, rotulo: t.rotuloCompetencia(m.mes), pedido: vale, ...situacaoDoMes(vale) };
+    // outra pessoa pediu este mês só com os tomados: o .zip do mês todo foi trocado pelo dela
+    const faltaNota = vale?.notas === 'tomados' && pedido?.notas !== 'tomados';
+    return { mes: m.mes, rotulo: t.rotuloCompetencia(m.mes), pedido: vale, ...(faltaNota ? { estado: 'erro' as const, pct: 100, texto: 'entrou um pedido só dos tomados no lugar, baixe de novo' } : situacaoDoMes(vale)) };
   });
+  // os meses com o .zip das últimas 24 horas (28/12/2026): entram na hora, sem ir de novo ao SIEG
+  const jaBaixados = meses.map(mes => ({ mes, p: repo.pedido(codigo, mes, 'xmls') })).filter(x => zipServe(x.p, doZip.notas));
   const terminou = linhas.length > 0 && linhas.every(l => l.estado !== 'vindo');
   const comErro = linhas.some(l => l.estado === 'erro');
   const comZip = linhas.filter(l => l.estado === 'pronto');
@@ -92,15 +96,17 @@ export function useBaixarPeriodo(codigo: string, meses: string[], inicio: string
     pct: linhas.length ? Math.round(linhas.reduce((s, l) => s + l.pct, 0) / linhas.length) : 0,
     terminou, comErro,
     datas: pedido ? pedido.inicio + ' a ' + pedido.fim : '',
+    /** os meses que saem do arquivo já baixado */
+    jaBaixados: jaBaixados.map(x => t.rotuloCompetencia(x.mes)),
     podeBaixarZip: terminou && comZip.length > 0,
     baixarZip,
-    async pedir() {
+    async pedir(deNovo = false) {
       if (pedindo || (linhas.length > 0 && !terminou)) return;
       setPedindo(true);
       const em = new Date().toISOString();
       const feitos: Pedido['meses'] = [];
       try {
-        for (const mes of meses) feitos.push({ mes, id: await repo.pedirXmls(codigo, mes) });
+        for (const mes of meses) feitos.push({ mes, id: (!deNovo && jaBaixados.find(x => x.mes === mes)?.p?.id) || await repo.pedirXmls(codigo, mes, doZip.notas) });
         const novo = { inicio, fim, formato, notas: doZip.notas, em, meses: feitos };
         guardarPedido(codigo, novo);
         setPedido(novo);

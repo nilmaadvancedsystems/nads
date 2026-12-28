@@ -709,6 +709,23 @@ function tudoDoPortal(r) {
   return r;
 }
 
+// ---------- só os tomados (28/12/2026: "Pode fazer") ----------
+// O "Só tomados" do Fiscal › SIEG pedia o mês inteiro (NF-e, NFC-e…) e os PDFs de tudo, para jogar quase tudo fora no .zip. O pedido
+// com notas: 'tomados' baixa só os CT-e e as NFS-e. O resumo do mês no nads não perde o resto: só esses dois tipos são
+// trocados pelo que veio agora. Sem um resumo do mês (ou feito por uma versão antiga), baixa tudo, como antes.
+const TIPOS_DOS_TOMADOS = ['CT-e', 'NFS-e'];
+const dosTomados = n => TIPOS_DOS_TOMADOS.includes(n.tipo);
+/** Dá para baixar só os tomados? O nads já tem o mês inteiro, na versão de agora. */
+const podeSoTomados = (p, anterior) => !!p && p.tipo === 'xmls' && p.notas === 'tomados' && !p.madrugada && !!anterior && anterior.resumo === sx.VERSAO_DO_RESUMO
+  && Array.isArray(anterior.emitidas) && Array.isArray(anterior.recebidas);
+/** O resumo do mês com os CT-e e as NFS-e de agora no lugar dos de antes. */
+function trocarTomados(anterior, resumo) {
+  const lado = k => [...anterior[k].filter(n => !dosTomados(n)), ...resumo[k].filter(dosTomados)];
+  return { emitidas: lado('emitidas'), recebidas: lado('recebidas') };
+}
+/** Os repetidos da fila que vão juntos: um deles quer o mês todo? Então o que fica baixa tudo. */
+const algumQuerTudo = pedidos => pedidos.some(p => p.notas !== 'tomados');
+
 // a NFS-e não tem chave: vale o tipo, o número, o prestador e a data
 const idDaNota = n => n.chave || [n.tipo, n.numero, limparDocumento(n.emitente && n.emitente.doc), n.data].join('|');
 /**
@@ -1071,7 +1088,7 @@ function iniciarSieg({ db, log }) {
         terminados.set(d.id, Date.now());
         juntados++;
       }
-      candidatos.push({ d: fica, p: fica.data(), u: Math.min(...g.map(x => urgencia(x.data()))) });
+      candidatos.push({ d: fica, p: fica.data(), u: Math.min(...g.map(x => urgencia(x.data()))), tudo: algumQuerTudo(g.map(x => x.data())) });
     }
     if (juntados) log('SIEG: ' + juntados + ' pedidos repetidos (mesmo tipo, empresa e mês) foram juntos com o mais novo');
     const fila = ordemDaFila(candidatos, ultimaVez);
@@ -1080,7 +1097,7 @@ function iniciarSieg({ db, log }) {
     ponto();
     if (!vez) return null;
     ultimaVez.set(quemPediu(vez.p), ++vezes);
-    return { d: vez.d, id: vez.d.id, chave: chaveDaPasta(vez.p) };
+    return { d: vez.d, id: vez.d.id, chave: chaveDaPasta(vez.p), tudo: vez.tudo };
   }
 
   // a fila é relida antes de cada pedido (26/10/2026: "ta bugado ou demora muito para puxar a nota": a nota de uma tela
@@ -1089,7 +1106,7 @@ function iniciarSieg({ db, log }) {
     paralelo: PARALELO,
     escolher: proximoPedido,
     atender: async (x, n) => {
-      try { await atenderUm(x.d, t => { if (t) fazendo.set(n, t); else fazendo.delete(n); }); }
+      try { await atenderUm(x.d, t => { if (t) fazendo.set(n, t); else fazendo.delete(n); }, x.tudo); }
       finally { fazendo.delete(n); terminados.set(x.id, Date.now()); ponto(); }
     },
     preparar: async () => {
@@ -1106,9 +1123,9 @@ function iniciarSieg({ db, log }) {
     return trabalhadores.acordar();
   }
 
-  /** Um pedido, do começo ao fim (o status no banco: processando → concluido ou erro). ponha(texto): o que está fazendo. */
-  async function atenderUm(d, ponha) {
-    const p = d.data();
+  /** Um pedido, do começo ao fim (o status no banco: processando → concluido ou erro). ponha(texto): o que está fazendo. querTudo: um repetido que foi junto pediu o mês todo. */
+  async function atenderUm(d, ponha, querTudo) {
+    const p = querTudo ? Object.assign({}, d.data(), { notas: 'tudo' }) : d.data();
     const id = soDigitos(p.codigo) + '_' + p.competencia;
     ponha('baixando as saídas de ' + p.codigo);
     // de uma vez só (10/11/2026): o pedido cancelado pela Central dos robôs enquanto esperava não roda, mesmo com a fila viva atrasada
@@ -1172,6 +1189,11 @@ function iniciarSieg({ db, log }) {
         const noDrive = xmlsJaNoDrive(soDigitos(p.codigo), nomeDaPasta, p.competencia, db).catch(() => ({ xmls: [], nomes: new Set() }));
         // e o resumo do último download do mês (para saber se dá para não esperar o Drive: ESPERAR_O_DRIVE, acima)
         const ultimoResumo = !doCliente ? db.collection('siegNotas').doc(id).get().then(s => (s.exists ? s.data() : null)).catch(() => null) : null;
+        // só os tomados (TIPOS_DOS_TOMADOS, acima); sem poder, o pedido vira o do mês todo (a tela sabe que o .zip tem tudo)
+        const anterior = p.notas === 'tomados' ? await ultimoResumo : null;
+        const soTipos = podeSoTomados(p, anterior) ? TIPOS_DOS_TOMADOS : null;
+        if (!soTipos && d.data().notas === 'tomados') await d.ref.update({ notas: 'tudo' });
+        const oDrive = async () => ((await noDrive).xmls).filter(x => !soTipos || soTipos.includes(sx.tipoDeNota(x)));
         let peloPortal = false;
         // (11/11/2026: "preciso que ele puxe evento de cancelamento") o portal baixa sempre todos os tipos. Antes, o tipo que tinha a
         // mesma quantidade de notas que o Drive (a conferência "reaproveitar", 08/10/2026) tinha o download cancelado e saía do
@@ -1204,9 +1226,9 @@ function iniciarSieg({ db, log }) {
           // o portal respondeu 404 para este cliente há pouco (até 3 dias): nem tenta, vai pela API
           log('SIEG: XMLs de', p.codigo, '- o portal deu 404 para este cliente há pouco: direto pela API');
           await andar('baixando', 'Baixando pela API (o portal deu 404 há pouco)', null, true);
-          baixado = await xmlsDoMes(c, cnpj, p.competencia, t => andar('baixando', t, null));
+          baixado = await xmlsDoMes(c, cnpj, p.competencia, t => andar('baixando', t, null), soTipos);
         } else try {
-          baixado = await require('./sieg-portal').xmlsPeloPortal(cnpj, p.competencia, (t, f) => andar('baixando', t, f), lerZip, null, esperado);
+          baixado = await require('./sieg-portal').xmlsPeloPortal(cnpj, p.competencia, (t, f) => andar('baixando', t, f), lerZip, soTipos, esperado);
           peloPortal = true;
           portal404.limpar(cnpj);
           log('SIEG: XMLs de', p.codigo, 'pelo portal' + (baixado.tiposDoDrive.length ? ' (do Drive: ' + baixado.tiposDoDrive.join(', ') + ')' : ''));
@@ -1221,13 +1243,13 @@ function iniciarSieg({ db, log }) {
           if (est.ehPortal404(err)) portal404.anotar(cnpj);
           log('SIEG: portal não deu (' + motivo(err) + '), XMLs de', p.codigo, 'pela API');
           await andar('baixando', 'O portal não deu (' + motivo(err) + '): baixando pela API', null, true);
-          baixado = await xmlsDoMes(c, cnpj, p.competencia, t => andar('baixando', t, null));
+          baixado = await xmlsDoMes(c, cnpj, p.competencia, t => andar('baixando', t, null), soTipos);
         }
         // o que está no Drive e o SIEG não trouxe entra junto (juntarOsDoDrive); quando o portal trouxe tudo o que o último
         // download tinha, isso fica para depois, por trás (ESPERAR_O_DRIVE, acima)
-        const semEsperarODrive = !doCliente && !ESPERAR_O_DRIVE && peloPortal && !baixado.tiposDoDrive.length && cobreOUltimo(await ultimoResumo, baixado.resumo);
+        const semEsperarODrive = !doCliente && !ESPERAR_O_DRIVE && peloPortal && !baixado.tiposDoDrive.length && cobreOUltimo(soTipos ? { emitidas: anterior.emitidas.filter(dosTomados), recebidas: anterior.recebidas.filter(dosTomados) } : await ultimoResumo, baixado.resumo);
         if (!doCliente && !semEsperarODrive) {
-          const j = juntarOsDoDrive(cnpj, baixado, (await noDrive).xmls);
+          const j = juntarOsDoDrive(cnpj, baixado, await oDrive());
           baixado = j.baixado;
           if (j.extras) log('SIEG: XMLs de', p.codigo, '-', j.extras, 'que estavam só no Drive entraram no resumo');
         }
@@ -1248,7 +1270,9 @@ function iniciarSieg({ db, log }) {
         let extrasDoZip = [];
         if (arquivos.length && !doCliente && !p.madrugada) {
           try {
-            const pdfs = await fazerPdfs(arquivos, (i, n) => andar('entregando', 'Gerando os PDFs (' + i + ' de ' + n + ')', 0));
+            // só os tomados: o PDF das que o cliente recebeu
+            const comPdf = soTipos ? arquivos.filter(a => { const r = sx.resumoDaNota(a.xml); return !!r && !r.cancela && soDigitos(r.emitente && r.emitente.doc) !== cnpj; }) : arquivos;
+            const pdfs = await fazerPdfs(comPdf, (i, n) => andar('entregando', 'Gerando os PDFs (' + i + ' de ' + n + ')', 0));
             const { entram, fora } = siegPdfs.paraOZip(pdfs);
             extrasDoZip = entram;
             numeros.pdfs = pdfs.length;
@@ -1265,18 +1289,24 @@ function iniciarSieg({ db, log }) {
         }
         // 2) as notas no nads (o resumo e a contagem)
         await andar('nads', 'Lendo as notas no nads', 0, true);
-        if (!doCliente) await db.collection('siegContagens').doc(id).set({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString(), ...contagem });
+        if (!doCliente && !soTipos) await db.collection('siegContagens').doc(id).set({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString(), ...contagem });
         const onde = 'Claudio Secretario/' + p.competencia + '/' + nomeDaPasta;
         // a contagem do SIEG de antes do download (a madrugada compara com ela: semMudancaNoSieg). Só vale a de antes: uma
         // contagem feita depois de começar a baixar poderia contar uma nota que o download não pegou. A API conta logo
         // antes de baixar; no portal vale a da madrugada que criou o pedido, ou a que estava gravada quando o pedido começou
         const contagemSieg = soAContagem(peloPortal || doCliente ? (p.contagemSieg || cont) : contagem);
-        await db.collection('siegNotas').doc(id).set(resumoQueCabe({
+        // só os tomados: troca os CT-e e as NFS-e e deixa o resto do documento (a data e a contagem do mês todo, o IBS/CBS) como está
+        const gravarTomados = r => {
+          const cabe = resumoQueCabe(Object.assign({}, anterior, trocarTomados(anterior, r)));
+          return db.collection('siegNotas').doc(id).update({ emitidas: cabe.emitidas, recebidas: cabe.recebidas, ...(cabe.itensCortados ? { itensCortados: true } : {}) });
+        };
+        if (soTipos) await gravarTomados(resumo);
+        else await db.collection('siegNotas').doc(id).set(resumoQueCabe({
           codigo: soDigitos(p.codigo), competencia: p.competencia, em: new Date().toISOString(), pasta: onde, zip: zip ? nomeDoZip : '', arquivos: arquivos.length, novos: arquivos.length,
           emitidas: resumo.emitidas, recebidas: resumo.recebidas, resumo: sx.VERSAO_DO_RESUMO, ...(contagemSieg ? { contagemSieg } : {}),
         }));
         // e a sequência das saídas (a Conferência de Saídas lê daqui, sem outro pedido)
-        await db.collection('siegSaidas').doc(id).set(saidasParaGravar({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString() }, resumo.emitidas));
+        if (!soTipos) await db.collection('siegSaidas').doc(id).set(saidasParaGravar({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString() }, resumo.emitidas));
         // 3) a pasta do cliente no Drive: só os XMLs que ainda não estão lá (08/10/2026: "se já foi salvo uma vez, só
         // sobreponha os a mais e não salve no drive o que já foi salvo"). O nome do arquivo é a chave da nota: o mesmo
         // nome é a mesma nota. O .zip só é refeito quando entrou XML novo (ou quando ainda não existe)
@@ -1294,7 +1324,7 @@ function iniciarSieg({ db, log }) {
         // fica com drive.conferindo (31/10/2026: a tela mostrava "Salvando no Drive por trás (0 de 747)" e depois "de 175")
         let faltam = semEsperarODrive ? null : await faltamNoDrive(arquivos);
         numeros.jaSalvos = faltam ? arquivos.length - faltam.length : 0;
-        const comoFica = f => ({ pasta: !f || f.length ? onde : 'o Drive do cliente (já estava tudo lá)', zip: !f || f.length ? nomeDoZip : '' });
+        const comoFica = f => ({ pasta: !f || f.length ? onde : 'o Drive do cliente (já estava tudo lá)', zip: !soTipos && (!f || f.length) ? nomeDoZip : '' });
         // a pessoa já está livre (09/10/2026: "sim" — liberar quando o .zip e as notas estão no nads): o pedido fica
         // concluído agora e o Drive termina por trás, contando em drive { total, feitos, pronto }
         await d.ref.update({
@@ -1309,16 +1339,17 @@ function iniciarSieg({ db, log }) {
         gravarNoDrivePorTras(pasta, async () => {
           // sem ter esperado o Drive: a leitura dele termina aqui; o que ele tem a mais entra no resumo e no .zip da pasta
           if (!faltam) {
-            const j = juntarOsDoDrive(cnpj, { arquivos, resumo }, (await noDrive).xmls);
+            const j = juntarOsDoDrive(cnpj, { arquivos, resumo }, await oDrive());
             if (j.extras) {
               ({ arquivos, resumo } = j.baixado);
               zipDoDrive = sx.zipDe(arquivos);
               log('SIEG: XMLs de', p.codigo, '-', j.extras, 'que estavam só no Drive entraram no resumo (depois de entregar o .zip)');
-              await db.collection('siegNotas').doc(id).set(resumoQueCabe({
+              if (soTipos) await gravarTomados(resumo).catch(err => log('SIEG: não consegui juntar ao resumo de', p.codigo, 'o que só o Drive tinha -', motivo(err)));
+              else await db.collection('siegNotas').doc(id).set(resumoQueCabe({
                 codigo: soDigitos(p.codigo), competencia: p.competencia, em: new Date().toISOString(), pasta: onde, zip: nomeDoZip, arquivos: arquivos.length, novos: arquivos.length,
                 emitidas: resumo.emitidas, recebidas: resumo.recebidas, resumo: sx.VERSAO_DO_RESUMO, ...(contagemSieg ? { contagemSieg } : {}),
               })).catch(err => log('SIEG: não consegui juntar ao resumo de', p.codigo, 'o que só o Drive tinha -', motivo(err)));
-              await db.collection('siegSaidas').doc(id).set(saidasParaGravar({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString() }, resumo.emitidas)).catch(err => log('SIEG: não consegui gravar as saídas de', p.codigo, '(' + motivo(err) + ')'));
+              if (!soTipos) await db.collection('siegSaidas').doc(id).set(saidasParaGravar({ codigo: soDigitos(p.codigo), cnpj, competencia: p.competencia, em: new Date().toISOString() }, resumo.emitidas)).catch(err => log('SIEG: não consegui gravar as saídas de', p.codigo, '(' + motivo(err) + ')'));
             }
             faltam = await faltamNoDrive(arquivos);
             numeros.jaSalvos = arquivos.length - faltam.length;
@@ -1347,7 +1378,8 @@ function iniciarSieg({ db, log }) {
                 }
               }));
               // e o .zip com todos, na mesma pasta (07/10/2026: "quero que ele também salve um arquivo .zip na hora")
-              if (zipDoDrive && novos) await fs.promises.writeFile(path.join(pasta, nomeDoZip), zipDoDrive);
+              // o dos tomados não toma o lugar do .zip do mês todo
+              if (zipDoDrive && novos && !soTipos) await fs.promises.writeFile(path.join(pasta, nomeDoZip), zipDoDrive);
               await d.ref.update({ drive: { total: faltam.length, feitos: novos, pronto: true, em: new Date().toISOString() }, 'numeros.novos': novos, 'resultado.novos': novos }).catch(err => log('SIEG: o Drive de', p.codigo, 'gravou, mas não consegui marcar o pedido como pronto (' + motivo(err) + ')'));
             } catch (err) {
               driveOk = false;
@@ -1371,13 +1403,15 @@ function iniciarSieg({ db, log }) {
             } catch (err) { log('SIEG: não consegui salvar os PDFs de', p.codigo, p.competencia, 'no Drive -', motivo(err)); }
           }
           // os cancelamentos deste mês já estão no Drive: a madrugada só pede o mês de novo se aparecer outro (procurarCancelamentos)
-          if (driveOk) cancelamentosVistos.anotar(p.codigo, p.competencia, cancelamentosDe(arquivos));
-          await db.collection('siegNotas').doc(id).update({ novos }).catch(err => log('SIEG: não consegui gravar os novos em siegNotas de', p.codigo, '(' + motivo(err) + ')'));
+          if (driveOk && !soTipos) cancelamentosVistos.anotar(p.codigo, p.competencia, cancelamentosDe(arquivos));
+          if (!soTipos) await db.collection('siegNotas').doc(id).update({ novos }).catch(err => log('SIEG: não consegui gravar os novos em siegNotas de', p.codigo, '(' + motivo(err) + ')'));
           log('SIEG: XMLs de', p.codigo, p.competencia, '-', arquivos.length, 'arquivos (' + novos + ' novos' + (pulados ? ', ' + pulados + ' pulados: já arquivados' : '') + (pdfsNovos ? ', ' + pdfsNovos + ' PDFs' : '') + ') em', onde);
-          painel.atividade('sieg', (doCliente ? 'Juntou os XMLs que o cliente mandou de ' : 'Baixou os XMLs do SIEG de ') + p.codigo + ' (' + p.competencia.slice(5) + '/' + p.competencia.slice(0, 4) + ')',
+          painel.atividade('sieg', (doCliente ? 'Juntou os XMLs que o cliente mandou de ' : soTipos ? 'Baixou os tomados do SIEG de ' : 'Baixou os XMLs do SIEG de ') + p.codigo + ' (' + p.competencia.slice(5) + '/' + p.competencia.slice(0, 4) + ')',
             arquivos.length + ' arquivo(s), ' + novos + ' novo(s) no Drive' + (p.madrugada ? ' · madrugada' : p.criadoPor ? ' · pedido de ' + p.criadoPor : ''));
           // o IBS/CBS pela calculadora da Receita (21/11/2026, robo/sieg-ibscbs.js), com os XMLs já definitivos do mês: numa
           // fila só dela, para não segurar o Drive; sem a calculadora no ar neste PC, só uma linha no registro
+          // (só os tomados: fica para o próximo download do mês todo, que a madrugada faz quando a contagem muda)
+          if (soTipos) return;
           const doMes = arquivos;
           filaIbsCbs = filaIbsCbs.then(() => ibsCbs.conferirEGravar({ db, id, arquivos: doMes, cnpj, canceladas: cancelamentosDe(doMes), log }));
           // e o Integra NET da SCI (24/11/2026, sci.js; desligado por padrão em config/sci): as notas do mês que ainda não foram
@@ -1650,4 +1684,4 @@ function iniciarSieg({ db, log }) {
   return () => { clearInterval(relogio); clearInterval(relogioNoite); clearInterval(relogioDaFila); pararPedidos(); };
 }
 
-module.exports = { procurarCancelamentos, tiposComNotas, cancelamentosDe, canceladasDoResumo, eventoDeAntes, ordemDaFila, urgenciaDoPedido, criarTrabalhadores, chaveDaPasta, cobreOUltimo, juntarOsDoDrive, juntarComApi, tudoDoPortal, mesmaContagem, completoNoNads, contagemDoUltimoDownload, semMudancaNoSieg, PARALELO, normalizarDocumento, xmlsJaNoDrive, seriesDasNotas, saidasDoResumo, servicosDoResumo, saidasParaGravar, iniciarSieg, lerXml, xmlsDaResposta, lerZip, periodo, contagemDoMes, saidasDoMes, xmlsDoMes, resumoQueCabe, chamar, lerCredenciais };
+module.exports = { podeSoTomados, trocarTomados, algumQuerTudo, procurarCancelamentos, tiposComNotas, cancelamentosDe, canceladasDoResumo, eventoDeAntes, ordemDaFila, urgenciaDoPedido, criarTrabalhadores, chaveDaPasta, cobreOUltimo, juntarOsDoDrive, juntarComApi, tudoDoPortal, mesmaContagem, completoNoNads, contagemDoUltimoDownload, semMudancaNoSieg, PARALELO, normalizarDocumento, xmlsJaNoDrive, seriesDasNotas, saidasDoResumo, servicosDoResumo, saidasParaGravar, iniciarSieg, lerXml, xmlsDaResposta, lerZip, periodo, contagemDoMes, saidasDoMes, xmlsDoMes, resumoQueCabe, chamar, lerCredenciais };
