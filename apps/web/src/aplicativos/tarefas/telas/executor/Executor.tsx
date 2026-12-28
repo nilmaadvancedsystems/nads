@@ -15,6 +15,7 @@ import { useGuardado } from '../../../../comum/guardado';
 import { implantarNotasFiscaisDeTeste } from '../../etapas/conferencia/importadosNaEtapa';
 import { BASE } from '../../casca/navegacao';
 import { useCascaTarefas } from '../../casca/useCascaTarefas';
+import { abrirFeedbacks, fecharFeedbacks, useFeedbacksAbertos } from '../../casca/mesa/estadoDoPopup';
 import { peDaGaveta } from '../../casca/PeDaGaveta';
 import { JanelaDosFeedbacks } from '../feedback/FeedbacksDoNads';
 import { useDepartamentoDaTela } from '../../casca/departamento';
@@ -67,7 +68,7 @@ export function Executor() {
   const conjunto = useDelegarEmConjunto({ codigo: vm.empresa?.codigo ?? null, nome: vm.empresa?.nome || '', meses: vm.meses, etapas: vm.etapas, emConjunto: vm.emConjunto });
   const casca = useCascaTarefas('minhas-empresas', 'empresas');
   // os Feedbacks do pé da gaveta, também dentro da Tarefa (Vitor, 11/11/2026)
-  const [feedbacks, setFeedbacks] = useState(false);
+  const feedbacks = useFeedbacksAbertos();
   // o modo desenvolvedor: o aviso quando uma gravação é barrada
   useAvisoDeBloqueio();
   // as telas das outras etapas, baixadas em segundo plano (só quando a etapa aberta tem tela própria)
@@ -410,8 +411,8 @@ export function Executor() {
       versao={casca.versao} secoes={checklist} paginas={vm.tela && abasDaTela ? abasDaTela.paginas : []} titulo=""
       onSecao={abrirEtapa} onPagina={vm.tela && abasDaTela ? abasDaTela.abrir : () => {}} onInicio={vm.sair} onAplicativos={casca.inicio}
       onEmpresa={vm.abrirEmpresa} aplicativos={casca.aplicacoes} onAplicativo={casca.onAplicacao}
-      peDaGaveta={peDaGaveta(casca, () => setFeedbacks(true))}>
-      {feedbacks && <JanelaDosFeedbacks fechar={() => setFeedbacks(false)} />}
+      peDaGaveta={peDaGaveta(casca, abrirFeedbacks)}>
+      {feedbacks && <JanelaDosFeedbacks fechar={fecharFeedbacks} />}
       {conjunto.aberta && <JanelaEmConjunto vm={conjunto} />}
       {/* a cobrança de quem delegou, por cima de tudo até responder (16/11/2026; só no modo desenvolvedor) */}
       <JanelaDaCobranca />

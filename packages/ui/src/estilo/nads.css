@@ -3827,6 +3827,13 @@ button.dp-marca:disabled{cursor:default;opacity:.6;}
 /* o pé da gaveta da Tarefas (28/10/2026): os Feedbacks e as Configurações só com o ícone, lado a lado */
 .drawer-icones{display:flex;gap:4px;margin:0 0 8px;}
 .drawer-icones .icon-btn[aria-pressed="true"]{background:var(--hover-bg);}
+/* o envelope com pedido ainda não visto: o ponto e o piscar (28/12/2026). Pisca também no Normal, que não anima o resto: é aviso, não enfeite */
+.drawer-icones .icon-btn.tem-novo{position:relative;color:var(--accent);}
+.drawer-icones .icon-btn.tem-novo svg{animation:tem-novo-pisca 1.4s ease-in-out infinite !important;}
+.drawer-icones .icon-btn.tem-novo::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--danger);}
+@keyframes tem-novo-pisca{50%{opacity:.25;}}
+html[data-animacoes=nenhuma] .drawer-icones .icon-btn.tem-novo svg{animation:none !important;}
+@media (prefers-reduced-motion: reduce){.drawer-icones .icon-btn.tem-novo svg{animation:none !important;}}
 /* clicar no feedback abre a solicitação numa janela (07/10/2026); na lista, o texto em duas linhas */
 .feedback-abre{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;}
 .feedback-abre:hover{border-color:var(--border-strong);}

@@ -18,7 +18,8 @@ import { CorujaDoAviso } from './CorujaDoAviso';
 import { OQueCriar } from './OQueCriar';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
 import { CHAVES_NOVAS_EM, chavesEmUso, guardarCaixa, linhaLida, reuniaoAntiga, textoDaCaixa, useTextoDaCaixa, type EstadoDaCaixa, type LinhaDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
-import { fecharCentralDeNotificacoes } from '../../../casca/mesa/estadoDoPopup';
+import { acaoDoFeedback, chaveDoFeedback, useNovidadesDosFeedbacks } from '../../../casca/feedbacksNasNotificacoes';
+import { abrirFeedbacks, fecharCentralDeNotificacoes } from '../../../casca/mesa/estadoDoPopup';
 import { idsAntigosDaReinf, useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
 import { abrirLembreteDaFoto, useFaltaFoto } from '../../../casca/faltaFoto';
@@ -277,7 +278,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
   );
 }
 
-type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'lembretes' | 'documentos' | 'certificados';
+type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'lembretes' | 'documentos' | 'certificados' | 'feedbacks';
 interface LinhaDaLista extends LinhaDaCaixa { id: string; cobranca?: string;
   /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
@@ -316,6 +317,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   // a REINF (14/12/2026, só no dev): a cobrança do DP, a transmitida que eu cobrei e o lembrete do prazo, no filtro Cobranças
   // e as de exemplo do ⚡ Dados de teste da central (14/12/2026)
   const reinf = [...useReinfNasNotificacoes(), ...useReinfDeTeste()];
+  const feedbacks = useNovidadesDosFeedbacks().lista;
   const quandoDa = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   // as notificações ditas com clareza (só no dev, 14/12/2026): o verbo de verdade e a 2ª linha com o detalhe útil
   const claras = useNovidade('notificacoes-claras');
@@ -338,6 +340,9 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       // o lembrete com o N do nads; a cobrança e a transmitida com a foto da pessoa (pelo uid)
       geral: x.tipo === 'lembrete', pessoa: x.tipo === 'lembrete' ? null : x.pessoa, em: x.em, empresas: x.empresas,
       trecho: x.linha2, linha2: x.linha2 })),
+    // o que chegou nos Feedbacks (só o admin; 28/12/2026): abre a janela deles
+    ...feedbacks.map(n => ({ chave: chaveDoFeedback(n), id: n.id, tipo: 'feedbacks' as const, icone: 'envelope' as NomeIcone, titulo: n.nome + ' ' + acaoDoFeedback(n), completo: n.texto, rotulo: 'Feedbacks', quem: n.nome, quando: quandoDa(n.em), pendente: false,
+      selo: null, abrir: abrirFeedbacks, pessoa: n.uid ? { uid: n.uid, nome: n.nome } : null, em: n.em, autor: n.nome, acao: acaoDoFeedback(n), trecho: n.texto, linha2: n.texto.replace(/\s+/g, ' ').trim() })),
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       // a que já respondi não volta como nova; e o que voltou antes de o sino mostrar as cobranças entra como lido
       vista: x.icone === 'sino' ? !x.aberta : x.em < CHAVES_NOVAS_EM,
@@ -400,7 +405,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
-  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, ...(vm.atualizacoes.length ? [{ id: 'atualizacoes' as const, rotulo: 'Atualizações' }] : []), { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : [])];
+  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, ...(vm.atualizacoes.length ? [{ id: 'atualizacoes' as const, rotulo: 'Atualizações' }] : []), { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(feedbacks.length ? [{ id: 'feedbacks' as const, rotulo: 'Feedbacks' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
       <Icone nome="funil" width={16} height={16} />

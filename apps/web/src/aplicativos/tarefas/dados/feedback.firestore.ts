@@ -7,7 +7,7 @@ import { Bytes, collection, doc, getDocs, increment, limit, onSnapshot, orderBy,
 import { entregas, suporte } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
 import { onSnapshotNaHora } from './ouvirSemDadoVelho.firestore';
-import { ehPrioridade, type Feedback, type MeuFeedback, type RepoFeedback, type SituacaoDoFeedback } from './feedback';
+import { DIAS_DA_NOVIDADE, ehPrioridade, novidadesDosFeedbacks, type Feedback, type MeuFeedback, type NovidadeDoFeedback, type RepoFeedback, type SituacaoDoFeedback } from './feedback';
 import { guardar, guardarLote, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 
@@ -26,6 +26,7 @@ export function criarFeedbackFirestore(quem: () => Quem): RepoFeedback {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   let todos: { carregados: boolean; lista: Feedback[] } | null = null;
+  let novidades: { uid: string; carregadas: boolean; lista: NovidadeDoFeedback[] } | null = null;
   let meus: { uid: string; lista: MeuFeedback[] } | null = null;
   return {
     exemplos: false,
@@ -114,6 +115,35 @@ export function criarFeedbackFirestore(quem: () => Quem): RepoFeedback {
         }, () => { todos = { carregados: true, lista: [] }; mudou(); });
       }
       return todos;
+    },
+    // duas consultas curtas, só dos últimos dias (cada documento leva o print junto): os criados e os respondidos por quem mandou
+    novidades() {
+      const uid = quem()?.uid || '';
+      if (!uid) return { carregadas: false, lista: [] };
+      if (novidades?.uid !== uid) {
+        const estas: NonNullable<typeof novidades> = { uid, carregadas: false, lista: [] };
+        novidades = estas;
+        const desde = new Date(Date.now() - DIAS_DA_NOVIDADE * 864e5).toISOString();
+        type Doc = Parameters<typeof novidadesDosFeedbacks>[0][number];
+        const partes: (Doc[] | null)[] = [null, null];
+        ['criadoEm', 'conversa.ultimaEm'].forEach((campo, i) => {
+          const chegou = (docs: Doc[]) => {
+            partes[i] = docs;
+            // o que está nas duas consultas conta uma vez
+            estas.lista = novidadesDosFeedbacks([...new Map(partes.flatMap(p => p || []).map(d => [d.id, d])).values()], uid);
+            estas.carregadas = partes.every(p => p !== null);
+            mudou();
+          };
+          onSnapshot(query(collection(db, 'feedbacks'), where(campo, '>=', desde), orderBy(campo, 'desc'), limit(30)), s => chegou(s.docs.map(d => {
+            const x = d.data();
+            return {
+              id: d.id, uid: texto(x.uid), nome: texto(x.nome), texto: texto(x.texto), criadoEm: texto(x.criadoEm), status: (STATUS.includes(x.status) ? x.status : 'novo') as SituacaoDoFeedback,
+              tipo: x.tipo === 'bug' ? 'bug' as const : 'feedback' as const, conversa: suporte.lerResumoDaConversa(x.conversa),
+            };
+          })), () => chegou([]));
+        });
+      }
+      return novidades;
     },
     async marcar(id, status) { await updateDoc(doc(db, 'feedbacks', id), { status, ...(status === 'feito' ? { resolvidoEm: new Date().toISOString() } : {}) }); },
     // a quem foi delegada (16/11/2026): o mapa delegacao { uid, nome, por, em }; a regra deixa só o admin gravar
