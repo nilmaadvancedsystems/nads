@@ -318,6 +318,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         }
         if (ouvindoEspelho) { desenhar(); return; }
         ouvindoEspelho = true;
+        mostrar({ ...AREA_VAZIA, abrindo: true });
         paradas.push(onSnapshot(doc(espelho, 'resumo', 'atual'), r => { partes.resumo = r.exists() ? lerResumo(r.data()) : null; desenhar(); }, falhou));
         ouvirColecao('guias', lerGuia, l => { partes.guias = l; });
         ouvirColecao('agenda', lerAgenda, l => { partes.agenda = l; });

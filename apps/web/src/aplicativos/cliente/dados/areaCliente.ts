@@ -96,6 +96,9 @@ export const SECOES_DO_BANCO: SecoesDaArea = { documentos: false, dp: true, paga
 /** Tudo o que o link mostra, já filtrado pelo robô. */
 export interface EstadoDaArea {
   carregado: boolean;
+  /** ainda carregando, mas já se sabe que o link abre: a tela mostra o esqueleto da Área. Antes disso, uma tela lisa: o link
+   *  que pede senha mostrava a moldura da empresa e só depois a tela de entrar (28/12/2026, o dono: "ainda pisca o fundo da empresa") */
+  abrindo?: boolean;
   /** false = o link não existe ou foi trocado: a tela não mostra dado nenhum */
   valido: boolean;
   /** o link pede senha e ninguém com acesso entrou: a tela de entrar (o nome do link para o topo) (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa") */

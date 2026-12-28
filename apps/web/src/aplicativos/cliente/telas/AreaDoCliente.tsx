@@ -18,7 +18,7 @@ import { BuscaGeral } from '../partes/BuscaGeral';
 import { Tutorial } from '../partes/Tutorial';
 import { AjudaDaTelaContexto } from '../partes/AjudaDaTela';
 import { TelaAbertaContexto } from '../partes/MarcaDaTela';
-import { EsqueletoDaArea } from '../partes/EsqueletoDaArea';
+import { ConferindoOLink, EsqueletoDaArea } from '../partes/EsqueletoDaArea';
 import { ICONES_DO_CLIENTE } from '../partes/iconesDoCliente';
 import { Vazio } from '../partes/Vazio';
 import { Chamados } from './Chamados';
@@ -75,6 +75,7 @@ function Area() {
   if (!vm.token) return <PortaDaArea veio={vm.veio} />;
   if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={vm.irParaAPorta} />;
   if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={vm.irParaAPorta && (() => vm.irParaAPorta?.())} />;
+  if (!area.carregado && !area.abrindo) return <ConferindoOLink />;
 
   return (
     // durante o tutorial a tela não faz a entrada animada a cada troca de aba (13/11/2026: "toda vez que clico no próximo roda a animação de carregando")
