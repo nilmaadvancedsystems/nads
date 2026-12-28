@@ -137,6 +137,8 @@ function autorDoEscritorio(autor) {
 }
 
 /** O chamado que o cliente vê: lista branca; do escritório, só o primeiro nome de quem respondeu; nota interna não sai. */
+// o pedido aberto pela Sona (28/12/2026): o texto é o resumo dela para a equipe; o cliente vê o assunto e só que veio do WhatsApp
+const DO_WHATSAPP = /\(pedido pelo WhatsApp\)\s*$/;
 function chamadoDoCliente(c) {
   return {
     id: c.id,
@@ -145,7 +147,7 @@ function chamadoDoCliente(c) {
     situacao: SITUACOES_CH.has(c.situacao) ? c.situacao : 'aberto',
     mensagens: c.mensagens.filter(m => !m.interna).map(m => {
       const doCliente = m.de === 'cliente';
-      return { de: doCliente ? 'cliente' : 'escritorio', autor: doCliente ? 'Você' : autorDoEscritorio(m.autor), texto: m.texto, em: m.em };
+      return { de: doCliente ? 'cliente' : 'escritorio', autor: doCliente ? 'Você' : autorDoEscritorio(m.autor), texto: doCliente && DO_WHATSAPP.test(m.texto) ? 'Pedido feito pelo WhatsApp.' : m.texto, em: m.em };
     }),
     ...(passoDoChamado(c) ? { passo: passoDoChamado(c) } : {}),
   };

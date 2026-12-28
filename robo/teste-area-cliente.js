@@ -274,6 +274,9 @@ if (C) {
   igual('o boleto dos honorários é o do core', boletos.map(b => R.guiaDoHonorario(b, 58, HOJE, PIX)), boletos.map(b => C.g.guiaDoHonorario(b, 58, HOJE, PIX)));
   igual('o Pix que vale é o do core', [PIX, 'x', '', '000201' + 'é'.repeat(30), PIX + ' '].map(R.pixValido), [PIX, 'x', '', '000201' + 'é'.repeat(30), PIX + ' '].map(C.g.pixValido));
   igual('a situação da guia é a do core', ['15/10/2026', '16/10/2026', '17/10/2026', 'x'].map(v => R.situacaoDaGuia(v, HOJE)), ['15/10/2026', '16/10/2026', '17/10/2026', 'x'].map(v => C.g.situacaoDaGuia(v, HOJE)));
+  const doZap = Object.assign({}, interno, { mensagens: [{ de: 'cliente', autor: 'Cliente', em: '2026-12-23T12:00:00.000Z', texto: 'O cliente quer abrir um MEI.\n\n(pedido pelo WhatsApp)' }] });
+  igual('o pedido pelo WhatsApp sai sem o resumo da equipe, igual ao core', R.chamadoDoCliente(R.chamadoInterno('c1', doZap)), C.c.chamadoDoCliente(R.chamadoInterno('c1', doZap)));
+  igual('e o texto é só o aviso', R.chamadoDoCliente(R.chamadoInterno('c1', doZap)).mensagens[0].texto, 'Pedido feito pelo WhatsApp.');
   igual('o chamado do cliente é o do core', R.chamadoDoCliente(R.chamadoInterno('c1', interno)), C.c.chamadoDoCliente(R.chamadoInterno('c1', interno)));
   igual('os tipos de chamado são os do core', R.TIPOS_DE_CHAMADO, C.c.TIPOS_DE_CHAMADO);
   const textos = [['duvida', ''], ['x', 'a'], ['outro', 'y'.repeat(4001)], ['ferias', 'Quero marcar\nas férias'], ['admissao', 'z'.repeat(80)]];
