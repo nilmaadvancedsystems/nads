@@ -778,7 +778,7 @@ const DICA_DO_CLAUDE = '✍️ Se preferir, escreva o que precisa, como _"me man
 /** o fim de cada atendimento (os documentos, o "não achei" e o falar com a equipe) */
 // 30/11/2026 ("o cliente nao vai finalizar"): sem pedir o 0; o atendimento se encerra sozinho (passoDoOk e os 30 min)
 export const TEXTO_DE_MAIS_ALGUMA = 'Precisa de mais alguma coisa? É só responder com outro número do menu.';
-export const TEXTO_DE_ENCERRAR = 'Atendimento encerrado. Obrigado! Quando precisar, é só mandar *menu*. 👋';
+export const TEXTO_DE_ENCERRAR = 'Atendimento encerrado. Obrigada! Quando precisar, é só mandar *menu*. 👋';
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const PEDE_MENU = /^(menu|oi|oie|ola|bom dia|boa tarde|boa noite|inicio|opcoes|ajuda|voltar)$/;
@@ -1223,7 +1223,7 @@ export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento,
  * Só um cumprimento, sem pedido nenhum (22/12/2026, "eu mandei um oi e abriu um trem pro contabil"): a IA responde, mas isso
  * nunca chama a equipe nem abre atendimento, mesmo que ela leia um pedido antigo na conversa.
  */
-const SO_CUMPRIMENTO = /^(?:(?:oi+e?|ola+|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo|joia)|td bem|como vai|como (?:voce |vc )?esta|pessoal|gente)\s*)+$/;
+const SO_CUMPRIMENTO = /^(?:(?:oi+e?|ola+|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo|joia)|td bem|sona+|opa+|como vai|como (?:voce |vc )?esta|pessoal|gente)\s*)+$/;
 export const ehSoCumprimento = (recebido: string): boolean =>
   SO_CUMPRIMENTO.test(recebido.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
 
@@ -1602,6 +1602,8 @@ export interface RespostaDoEscritor {
   resposta: string; documentos: DocumentoParaOClaude[];
   /** chamar a equipe (a lista abaixo ou o true de antes) */
   equipe: boolean;
+  /** quantos arquivos pedidos não cabem nesta resposta (28/12/2026: ela dizia "seguem todos" e mandava 5) */
+  ficaram?: number;
   /** o que a equipe precisa ver, um item por assunto (30/11/2026) */
   paraAEquipe: string[];
   chamado: ChamadoDoWhatsapp | null;
@@ -1611,6 +1613,9 @@ export interface RespostaDoEscritor {
   transbordo?: Transbordo;
 }
 export const MAX_ITENS_PARA_A_EQUIPE = 5;
+/** O que o cliente lê quando pediu mais arquivos do que ela manda de uma vez ('' = foram todos). */
+export const avisoDosQueFicaram = (ficaram: number | undefined): string =>
+  (ficaram ? 'Mando ' + MAX_DOCUMENTOS_POR_RESPOSTA + ' arquivos por vez, e ' + (ficaram === 1 ? 'ficou 1' : 'ficaram ' + ficaram) + ' para depois. Quer que eu mande o restante?' : '');
 
 /** A saída do Claude → o texto e os documentos que existem na lista (os códigos inventados ficam de fora); null = inválida. */
 export function respostaDoEscritor(saida: unknown, documentos: DocumentoParaOClaude[]): RespostaDoEscritor | null {
@@ -1639,7 +1644,8 @@ export function respostaDoEscritor(saida: unknown, documentos: DocumentoParaOCla
   const dito = texto(j.setor).trim().toLowerCase();
   const setor: SetorQueResponde | null = ehSetor(dito) ? dito : chamado && ['admissao', 'ferias', 'demissao'].includes(chamado.tipo) ? 'dp' : null;
   const transbordo = lerTransbordo(j.transbordo);
-  return { resposta, documentos: [...new Set(escolhidos)].slice(0, MAX_DOCUMENTOS_POR_RESPOSTA), equipe: eq === true || paraAEquipe.length > 0, paraAEquipe, chamado, ...(setor ? { setor } : {}), ...(transbordo ? { transbordo } : {}) };
+  const unicos = [...new Set(escolhidos)], ficaram = Math.max(0, unicos.length - MAX_DOCUMENTOS_POR_RESPOSTA);
+  return { resposta, ...(ficaram ? { ficaram } : {}), documentos: unicos.slice(0, MAX_DOCUMENTOS_POR_RESPOSTA), equipe: eq === true || paraAEquipe.length > 0, paraAEquipe, chamado, ...(setor ? { setor } : {}), ...(transbordo ? { transbordo } : {}) };
 }
 
 /** A conversa guardada com mais uma fala (só as últimas MAX_HISTORICO, cada uma curta). */
@@ -1760,7 +1766,7 @@ export function motivoParaNaoGuardar(tipo: TipoDaMensagem, tamanho: number): str
 
 /** A confirmação ao cliente. */
 export function textoDoArquivoRecebido(nome: string, doMandei: boolean): string {
-  return 'Recebemos o arquivo *' + nome + '*, obrigado! ' + (doMandei ? 'Ele já entrou no seu pedido.' : 'Ele já foi para a equipe do escritório.') +
+  return 'Recebemos o arquivo *' + nome + '*, obrigada! ' + (doMandei ? 'Ele já entrou no seu pedido.' : 'Ele já foi para a equipe do escritório.') +
     ' Se for mandar mais, pode mandar em seguida.';
 }
 
@@ -2342,7 +2348,7 @@ export function notaDaAvaliacao(recebido: string): { nota: number; comentario: s
 }
 
 export function obrigadoPelaNota(nota: number): string {
-  return nota >= 4 ? 'Muito obrigado pela nota ' + nota + '! 😊' : 'Obrigado pela nota ' + nota + '. Vamos melhorar: a equipe vai ver o seu comentário.';
+  return nota >= 4 ? 'Muito obrigada pela nota ' + nota + '! 😊' : 'Obrigada pela nota ' + nota + '. Vamos melhorar: a equipe vai ver o seu comentário.';
 }
 
 // ---------- o resumo do dia (28/11/2026, item 7) ----------

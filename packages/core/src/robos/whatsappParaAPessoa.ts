@@ -42,7 +42,9 @@ export const quemCuidaDosSemCadastro = (equipe: readonly PessoaDaEquipe[]): stri
 export const FICA_COM_A_PESSOA_MS = 4 * 3600000;
 
 /** O cliente pediu o menu: a conversa volta para o robô. */
-export const pediuOMenu = (recebido: string): boolean => chave(recebido) === 'menu';
+export const pediuOMenu = (recebido: string): boolean => chave(recebido) === 'menu' || VOLTAR_AO_MENU.test(recebido.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+/** "eu marquei errado volta pro menu inicial", "menu inicial", "voltar ao início" (28/12/2026, a conversa do dono) */
+const VOLTAR_AO_MENU = /^(?:[a-z0-9]+ ){0,6}?(?:volt\w*|ir) (?:tudo )?(?:pro|pra|para|ao|no|a)(?: o)? (?:menu|inicio|comeco)(?: (?:inicial|principal|por favor|sona+))*$|^menu(?: (?:inicial|principal|por favor|sona+))+$/;
 
 /** quem respondeu pelo celular, fora do nads: o robô fica quieto do mesmo jeito, mas a conversa não é de ninguém do nads */
 export const PELO_CELULAR = 'celular';

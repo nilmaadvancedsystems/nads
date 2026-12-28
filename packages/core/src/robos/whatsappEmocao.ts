@@ -92,6 +92,8 @@ const SAIR_DAQUI = new RegExp('\\b' + QUER + ' ((trocar|mudar|sair) (de|da|do) (
 const QUER_SER_CLIENTE = /\bquanto (voces |vcs |vc |ces )?(cobra\w*|custa|fica|sai)\b|\bqual (e )?(o )?(valor|preco|honorario)\b|\b(orcamento|proposta|mensalidade|honorarios?)\b|\bquero (contratar|ser cliente)\b|\b(vir|ir|passar|mudar|trocar) (pra|para|com) (voces|vcs|ca|ai)\b|\b(sou|somos) cliente de outr[oa]\b|\bnao (sou|somos) cliente\b/;
 const INSATISFEITO = /\bnao (estou|to|tou|fiquei|estamos|ficamos|ando) (nada |muito |nem um pouco |mais )?(satisfeit[oa]s?|content[ea]s?|feliz|felizes)\b|\binsatisf\w+\b/;
 const RECLAMOU = [
+  // "te mandei uma mensagem e você ignorou" (28/12/2026)
+  /\b(voces?|vcs?|me|sona) (me |nem |so )?ignor(ou|aram|ando)\b|\bignor(ou|aram) (a )?minhas?\b/,
   /\b(absurdo|vergonha|vergonhoso|descaso|falta de (respeito|consideracao|profissionalismo|compromisso|educacao)|desrespeito|ridicul[oa]s?|pessim[oa]s?|horrivel|horriveis|lamentavel|inadmissivel|inaceitavel|revoltante|decepcao|decepcionad[oa]|decepcionante|sacanagem)\b/,
   /\b(estou|to|tou|fiquei|ando|ja estou|ja to|bem|muito) (muito |bem |super |ja |ficando |mega )?(irritad[oa]|estressad[oa]|nervos[oa]|revoltad[oa]|indignad[oa]|put[oa]|bravo|brava|chatead[oa]|insatisfeit[oa]|com raiva|com odio|de saco cheio|cansad[oa] (disso|de esperar|de pedir|de falar|de cobrar|de voces|de vcs))\b|\b(com raiva|saco cheio|me irrita|me estressa|paciencia (acabou|esgotou)|perdi a paciencia|perdendo a paciencia|sem paciencia|haja paciencia)\b/,
   /\b(nao aguento mais|cansei (disso|de|dessa|desse|ja)|cansei$|ja deu$|chega disso|assim nao da|desse jeito nao da|nao da mais)\b/,

@@ -2976,6 +2976,8 @@ async function escreverComOClaudeMesmo(r, empresa, guardada, agora, daEquipe) {
   resp.resposta = W.semCumprimentarDeNovo(resp.resposta, r.texto, agora, guardada && guardada.iaEm);
   const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
   const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
+  const ficaram = W.avisoDosQueFicaram(resp.ficaram);
+  if (ficaram) resp.resposta += '\n' + ficaram;
   // a resposta sem as frases da equipe (o aviso com a lista vai embaixo e diz isso de um jeito só)
   // o chamado que abriu na Área sai sem o aviso da lista: a resposta diz que ficou registrado (22/12/2026)
   if (chamado === 'aberto' && !chamaAEquipe && !/registrad|anotad|registrei|anotei/i.test(resp.resposta)) resp.resposta += ' O pedido já está registrado.';
