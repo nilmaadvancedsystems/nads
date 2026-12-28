@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 
 export function baixarArquivo(nome: string, arquivo: Blob): void {
   if (Capacitor.isNativePlatform()) {
-    void import('../../appCliente/dados/aparelhoDoCliente').then(m => m.abrirArquivoNoAparelho(nome, arquivo)).catch(() => undefined);
+    void import('../../appCliente/dados/aparelhoDoCliente').then(m => m.abrirArquivoNoAparelho(nome, arquivo)).catch(e => { if (!/cancel/i.test(String((e as Error)?.message))) window.dispatchEvent(new CustomEvent('cli-falhou-abrir')); });
     return;
   }
   const url = URL.createObjectURL(arquivo);

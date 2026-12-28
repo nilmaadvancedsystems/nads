@@ -32,7 +32,10 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] });
     if (sim) { marcarGuiaPaga(id); toast(nome + ' saiu das guias a pagar.'); }
   };
-  const [baixando, setBaixando] = useState('');
+  // cada arquivo com o seu andamento: baixar o segundo não solta o botão do primeiro (28/12/2026)
+  const [baixando, setBaixando] = useState<ReadonlySet<string>>(new Set());
+  const comecou = (id: string) => setBaixando(s => new Set(s).add(id));
+  const acabou = (id: string) => setBaixando(s => { const n = new Set(s); n.delete(id); return n; });
 
   // a pré-visualização da guia (12/11/2026: "quero que a pessoa tenha uma pré-visualização")
   const vista = useVisualizar();
@@ -42,11 +45,11 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
   const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
 
   async function baixarGuia(id: string) {
-    setBaixando(id);
+    comecou(id);
     try {
       const pdf = await repoAreaCliente.baixarGuia(token, id);
       if (pdf) baixarArquivo(pdf.nome, pdf.arquivo); else toast('Não achamos o arquivo desta guia. Fale com o escritório.');
-    } finally { setBaixando(''); }
+    } finally { acabou(id); }
   }
 
   /** a guia vencida não passa no banco: o pedido "Pedir um documento" já com o título */
@@ -64,7 +67,7 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
     // a sigla do quadradinho e o nome curto do celular ("DAS", não "DAS (Simples Nacional)")
     const curto = guia.tipo === 'outra' ? 'Guia' : guia.tipo;
     return {
-      id, nome, curto, tipo: guia.tipo, quando, tom, valor: formatos.reais(guia.valor), acao, pedirNova,
+      id, nome, ref: guia.competencia.slice(5, 7) + '/' + guia.competencia.slice(0, 4), curto, tipo: guia.tipo, quando, tom, valor: formatos.reais(guia.valor), acao, pedirNova,
       jaPaguei: marcarGuiaPaga ? () => void jaPaguei(id, nome, formatos.reais(guia.valor)) : null,
       /** tocar na guia abre a prévia (só a que tem o PDF) */
       abrir: guia.temPdf ? () => verGuia(id) : null, abrindo: vista.abrindo === id,
@@ -86,13 +89,13 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
     }
   }
   async function baixarDocumento(i: ItemDaBiblioteca) {
-    setBaixando(i.chave);
+    comecou(i.chave);
     try {
       const r = await pegar(i);
       if (!r) toast('Não achamos este arquivo agora. Fale com o escritório.');
       else if ('erro' in r) toast(r.erro);
       else baixarArquivo(r.nome, r.arquivo);
-    } finally { setBaixando(''); }
+    } finally { acabou(i.chave); }
   }
   const documentos = d.itens.map(i => ({
     chave: i.chave, nome: i.nome, formato: i.formato, novo: i.novo,
@@ -101,7 +104,12 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
     baixar: () => void baixarDocumento(i),
   }));
 
+  const aberta = guias.find(x => x.id === vista.aberto?.id);
+  const codigoDaAberta = aberta && aberta.tom !== 'vencida' ? area.codigos[aberta.id] ?? '' : '';
+
   return {
+    /** com a guia aberta, o código de barras para pagar (a vencida não passa mais no banco) */
+    copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     enviadas: g.quantas ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 3), verEnviada,
     guias, maisGuias: g.quantas - guias.length,
     // o número grande, estilo saldo de banco (17/11/2026): o total e a linha de baixo ("3 guias · 1 vencida")

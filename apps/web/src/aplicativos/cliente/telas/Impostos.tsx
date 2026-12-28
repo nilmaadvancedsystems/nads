@@ -24,7 +24,7 @@ export function ImpostosDoAno(props: DaCasca) {
           <div className="cli-numeros cli-numeros-fat cli-imp-numeros">
             <div className="cli-numero cli-numero-principal"><span className="cli-sobre">Impostos das guias no ano</span><span className="cli-numero-valor menor">{vm.numeros.impostos}</span><span className="hint"><b>{vm.numeros.porcento}</b> do faturamento</span></div>
             <div className="cli-numero"><span className="cli-sobre">Faturamento no ano</span><span className="cli-numero-valor menor">{vm.numeros.faturamento}</span><span className="hint">pelas notas emitidas</span></div>
-            <div className="cli-numero"><span className="cli-sobre">Folha no ano</span><span className="cli-numero-valor menor">{vm.numeros.folha}</span><span className="hint">a base do FGTS</span></div>
+            <div className="cli-numero"><span className="cli-sobre">Folha no ano</span><span className="cli-numero-valor menor">{vm.numeros.folha}</span><span className="hint">{vm.folhaDica}</span></div>
           </div>
 
           <section className="card">

@@ -271,7 +271,8 @@ export function lerCertidao(id: string, x: unknown, baixados: ReadonlySet<string
   if (!orgao || partes < 0) return null;
   const validoAte = /^\d{4}-\d{2}-\d{2}$/.test(texto(d.validoAte)) ? texto(d.validoAte) : '';
   const br = validoAte ? validoAte.slice(8, 10) + '/' + validoAte.slice(5, 7) + '/' + validoAte.slice(0, 4) : '';
-  return { id, nome: 'Certidão ' + orgao, descricao: br ? 'válida até ' + br : 'sem a validade no nome do arquivo', area: 'societario', competencia: validoAte ? validoAte.slice(0, 7) : '',
+  return { id, nome: 'Certidão ' + orgao, descricao: br ? 'válida até ' + br : 'sem a validade no nome do arquivo', area: 'societario', // sem a validade no nome do arquivo, fica no mês de hoje: sem mês ela sumia da Central
+    competencia: (validoAte || new Date().toISOString()).slice(0, 7),
     enviadoEm: validoAte || '', novo: !baixados.has(id), formato: 'PDF', pasta: 'certidoes', ...(validoAte ? { validoAte } : {}), partes };
 }
 
@@ -506,7 +507,7 @@ export interface PartesDoEspelho {
 
 /** A guia paga pelo extrato como a aba Pagas mostra (plano do Acessórias, 18/11/2026, ficha guia-paga-confirmada; frase do dono: "Seguir"). */
 function guiaPaga(g: ac.GuiaDoCliente): GuiaPaga {
-  return { id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), competencia: g.competencia, valor: g.valor, pagoEm: g.pagoEm ?? '', temComprovante: false };
+  return { id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), competencia: g.competencia, valor: g.valor, pagoEm: g.pagoEm ?? '', vencimento: g.vencimento, temComprovante: false };
 }
 
 /** O que a tela recebe de um link do banco: o que o espelho tem; as seções sem fonte ficam vazias e escondidas. */

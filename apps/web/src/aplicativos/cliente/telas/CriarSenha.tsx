@@ -27,8 +27,8 @@ export function CriarSenha() {
           </>
         ) : (
           <>
-            <p className="porta-texto">Pronto, a senha foi trocada. Se você é do escritório, volte ao nads e entre com ela.</p>
-            {import.meta.env.VITE_APLICATIVO !== 'app-cliente' && <a className="porta-bt" href="/cliente">Entrar na Área do Cliente</a>}
+            <p className="porta-texto">Pronto, a senha foi trocada. Agora entre com o seu e-mail e a senha nova.</p>
+            <a className="porta-bt" href={import.meta.env.VITE_APLICATIVO === 'app-cliente' ? '/' : '/cliente'}>Entrar</a>
           </>
         )}
       </MolduraDaEntrada>

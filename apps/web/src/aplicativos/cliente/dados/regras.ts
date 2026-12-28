@@ -70,6 +70,8 @@ const MESES_POR_EXTENSO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'j
 export const mesPorExtenso = (competencia: string) => MESES_POR_EXTENSO[Number(competencia.slice(5, 7)) - 1] ?? competencia;
 
 export interface Notificacao {
+  /** o pedido de documento que o aviso já abre preenchido (28/12/2026) */
+  pedir?: { documento: string; detalhe: string };
   id: string; titulo: string; texto: string; ir: 'documentos' | 'guias' | 'chamados' | 'mandei';
   /** o pedido do Mandei: o código do link do formulário (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino") */
   codigo?: string;
@@ -127,11 +129,11 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
   const hojeIso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
   for (const d of e.documentos) {
     const s = d.pasta === 'certidoes' ? certidaoParaAvisar(d.validoAte, hojeIso) : null;
-    if (s) lista.push({ id: 'cnd-' + d.id + '-' + d.validoAte, titulo: d.nome + (s === 'vencida' ? ' vencida' : ' perto de vencer'), texto: (s === 'vencida' ? 'Venceu em ' : 'Vale até ') + (d.validoAte ?? '').split('-').reverse().join('/') + '. Peça uma nova ao escritório.', ir: 'chamados' });
+    if (s) lista.push({ id: 'cnd-' + d.id + '-' + d.validoAte, titulo: d.nome + (s === 'vencida' ? ' vencida' : ' perto de vencer'), texto: (s === 'vencida' ? 'Venceu em ' : 'Vale até ') + (d.validoAte ?? '').split('-').reverse().join('/') + '. Peça uma nova ao escritório.', ir: 'chamados', pedir: { documento: documentoDaCertidao(d.nome), detalhe: d.nome + ' nova.' } });
   }
   if (e.certificado) {
     const s = situacaoDoCertificado(e.certificado, hoje);
-    if (s.tom !== 'ok') lista.push({ id: 'cert-' + e.certificado.validoAte, titulo: 'Certificado digital ' + (s.tom === 'bad' ? 'vencido' : 'perto de vencer'), texto: s.texto, ir: 'guias' });
+    if (s.tom !== 'ok') lista.push({ id: 'cert-' + e.certificado.validoAte, titulo: 'Certificado digital ' + (s.tom === 'bad' ? 'vencido' : 'perto de vencer'), texto: s.texto, ir: 'chamados', pedir: { documento: 'Outro documento', detalhe: 'Quero renovar o certificado digital.' } });
   }
   return lista;
 }
@@ -196,8 +198,10 @@ export function erroDaAdmissao(p: PedidoDeAdmissao): string {
   if (!(horas > 0 && horas <= 44)) return 'Escreva as horas por semana (até 44).';
   return '';
 }
+/** '2500.00' vira '2500,00' (o ponto nos centavos ia como 250 mil para a folha); '2.500' continua dois mil e quinhentos */
+const comVirgula = (t: string) => { const s = String(t ?? ''); return s.includes(',') ? s : s.replace(/\.(\d{1,2})(?!\d)/, ',$1'); };
 /** '2.000,50' ou 'R$ 2000' em número (0 quando não dá) */
-const valorDoSalario = (t: string) => { const n = Number(String(t ?? '').replace(/[^\d,]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const valorDoSalario = (t: string) => { const n = Number(comVirgula(t).replace(/[^\d,]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 export function textoDaAdmissao(p: PedidoDeAdmissao): string {
   return linhas((p.idNoRhNet ? 'Completar admissão: ' : 'Admissão: ') + p.nome.trim() + ' (' + p.cargo.trim() + ')', [
     ['ID no RH NET', p.idNoRhNet ?? ''],
@@ -207,9 +211,8 @@ export function textoDaAdmissao(p: PedidoDeAdmissao): string {
     ['RG', p.rg ?? ''], ['Órgão emissor', p.rgOrgao ?? ''], ['UF do RG', p.rgUf ?? ''], ['Emissão do RG', p.rgEmissao ?? ''], ['PIS', p.pis ?? ''],
     ['Celular', p.celular ?? ''], ['CEP', p.cep ?? ''], ['Tipo de logradouro', p.logradouroTipo ?? ''], ['Logradouro', p.logradouro ?? ''],
     ['Número', p.numero ?? ''], ['Complemento', p.complemento ?? ''], ['Bairro', p.bairro ?? ''], ['Cidade', p.cidade && p.uf ? p.cidade.trim() + '/' + p.uf : ''],
-    ['Cargo', p.cargo], ['Salário', p.salario], ['Recebe por', p.recebePor ?? ''], ['Início', p.inicio], ['Contrato', p.contrato],
+    ['Cargo', p.cargo], ['Salário', comVirgula(p.salario)], ['Recebe por', p.recebePor ?? ''], ['Início', p.inicio], ['Contrato', p.contrato],
     ['Horas por semana', p.horasSemana ?? ''], ['Trabalha à noite', p.noturno ?? ''], ['Observações', p.observacoes],
-    ['Foto', p.foto ? 'enviada junto com o pedido' : ''],
   ]);
 }
 
@@ -324,6 +327,12 @@ export const DOCUMENTOS_PARA_PEDIR = [
   'Certidão negativa federal', 'Certidão negativa estadual', 'Certidão negativa municipal', 'Certidão do FGTS', 'Certidão trabalhista',
   'Guia nova (segunda via)', 'Declaração de faturamento', 'Outro documento',
 ] as const;
+
+/** "Certidão Federal" -> o item da lista de documentos para pedir. */
+export function documentoDaCertidao(nome: string): (typeof DOCUMENTOS_PARA_PEDIR)[number] {
+  return /fgts|crf/i.test(nome) ? 'Certidão do FGTS' : /trabalh|cndt/i.test(nome) ? 'Certidão trabalhista' : /estadual/i.test(nome) ? 'Certidão negativa estadual'
+    : /municipal/i.test(nome) ? 'Certidão negativa municipal' : /federal/i.test(nome) ? 'Certidão negativa federal' : 'Outro documento';
+}
 
 /** O texto do pedido de documento: o documento na primeira linha (vira o título), o prazo e os detalhes. */
 export function textoDoPedidoDeDocumento(documento: string, prazo: string, detalhes: string, prioridade: string, anexo: string): string {

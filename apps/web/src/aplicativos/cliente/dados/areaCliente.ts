@@ -73,7 +73,7 @@ export interface AvisoDoEscritorio { id: string; titulo: string; texto: string; 
 export type TipoDoQuadradinho = ac.TipoDeGuia | 'DARF' | 'INSS' | 'DCTFWeb' | 'HON';
 
 /** Uma guia já paga no mês, com o comprovante. */
-export interface GuiaPaga { id: string; /** de que é (a logo do órgão no quadradinho); sem ele, o ✓ */ tipo?: TipoDoQuadradinho; nome: string; competencia: string; valor: number; /** 'dd/mm/aaaa' */ pagoEm: string; temComprovante: boolean }
+export interface GuiaPaga { id: string; /** de que é (a logo do órgão no quadradinho); sem ele, o ✓ */ tipo?: TipoDoQuadradinho; nome: string; competencia: string; valor: number; /** 'dd/mm/aaaa' */ pagoEm: string; /** a paga do espelho: para a mesma guia não voltar pelo SCI Report */ vencimento?: string; temComprovante: boolean }
 
 /**
  * As seções que o repositório consegue preencher. false = não tem fonte (o banco, por enquanto): a tela esconde o item do

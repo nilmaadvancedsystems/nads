@@ -27,7 +27,7 @@ export function nomeComPrefixo(prefixo: string, nomeDoArquivo: string): string {
 /** O comprovante mais novo que o cliente mandou para esta guia (pelo prefixo), ou null. */
 export function comprovanteDaGuia(g: Pick<GuiaDoCliente, 'tipo' | 'competencia' | 'tributo'>, envios: readonly ReciboDeEnvio[]): ReciboDeEnvio | null {
   const prefixo = prefixoDoComprovante(g);
-  const deles = envios.filter(e => e.tipo === 'comprovante' && e.nome.startsWith(prefixo));
+  const deles = envios.filter(e => e.tipo === 'comprovante' && !e.recusa && e.nome.startsWith(prefixo));
   return deles.reduce<ReciboDeEnvio | null>((mais, e) => (!mais || e.recebidoEm > mais.recebidoEm ? e : mais), null);
 }
 

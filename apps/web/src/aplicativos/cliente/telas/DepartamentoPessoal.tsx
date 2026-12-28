@@ -15,7 +15,6 @@ import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { useRef, useState } from 'react';
 import { Avatar } from '../partes/Avatar';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
-import { ACEITA_FOTO, fotoQuadrada, urlDaFoto } from '../partes/foto';
 import { Vazio } from '../partes/Vazio';
 import { AVISOS_DA_DEMISSAO, MOTIVOS_DA_DEMISSAO, avisosDoMotivo, contaDaAdmissao, contaDasFerias, marcarNoCalendario, mesDasFerias, primeiraDataDasFerias, type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias } from '../dados/regras';
 import { formatos, sci } from '@nads/core';
@@ -40,30 +39,6 @@ const TITULO: Record<Pedido, string> = { admissao: 'Solicitar admissão', ferias
 const nomeCurto = (n: string) => { const p = n.split(' ').filter(Boolean); return p.length > 2 ? p[0] + ' ' + p[p.length - 1] : n; };
 
 type PessoaDasFerias = { nome: string; rotulo: string; tom: string; texto: string; limite: string };
-
-/** a foto da admissão no alto da janela: o rosto (toque para escolher), o nome que vai sendo escrito e o Tirar */
-function TopoDaAdmissao({ nome, foto, aoMudar }: { nome: string; foto?: string; aoMudar: (b64: string | undefined) => void }) {
-  const [erro, setErro] = useState('');
-  const escolheu = async (f: File) => {
-    try { aoMudar(await fotoQuadrada(f)); setErro(''); } catch (x) { setErro(x instanceof Error ? x.message : 'Não deu para usar esta imagem.'); }
-  };
-  return (
-    <div className="cli-pa-topo cli-largo">
-      {foto ? <Avatar nome={nome.trim() || '?'} foto={urlDaFoto(foto)} tamanho={60} onFoto={f => void escolheu(f)} /> : (
-        <label className="cli-pa-sem-foto" title="Pôr uma foto">
-          <Icone nome="camera" width={22} height={22} />
-          <input type="file" className="sr-only" accept={ACEITA_FOTO} aria-label="Pôr uma foto do novo funcionário" onChange={ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void escolheu(f); }} />
-        </label>
-      )}
-      <span className="cli-pa-quem">
-        <b>{nome.trim() || 'Novo funcionário'}</b>
-        <span className="hint">{foto ? 'Toque na foto para trocar' : 'Uma foto para o crachá e a ficha · opcional'}</span>
-        {erro && <span className="cli-erro" role="alert">{erro}</span>}
-      </span>
-      {foto && <button type="button" className="btn btn-ghost btn-sm" onClick={() => aoMudar(undefined)}>Tirar foto</button>}
-    </div>
-  );
-}
 
 /** uma linha do resumo que a janela monta enquanto preenche (o pagamento, as férias, a volta, o prazo do eSocial) */
 function PassoDoResumo({ icone, rotulo, valor, detalhe }: { icone: 'dinheiro' | 'calendar' | 'checkCircle' | 'clock'; rotulo: string; valor: string; detalhe?: string }) {
@@ -225,7 +200,6 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
     <div className={'cli-app cli-janela cli-pedido' + (pedido === 'ferias' ? ' cli-pf' : pedido === 'admissao' ? ' cli-pa' : ' cli-pd')}>
       {pedido === 'admissao' && (
         <>
-          <TopoDaAdmissao nome={a.nome} foto={a.foto} aoMudar={foto => mudar({ foto })} />
           <BarraDosPassos passo={passo} prontos={PASSOS_DA_ADMISSAO.map((_, i) => passoPronto(a, i))} aoIr={irAoPasso} />
           {passo === 0 && <>
           <div className="field cli-pa-dois"><label htmlFor="cli-nome">Nome completo</label><input id="cli-nome" type="text" value={a.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Como está no documento" /></div>
@@ -559,6 +533,7 @@ export function DepartamentoPessoal(props: DaCasca) {
     if (escolha === 'completar') await abrirPedido('admissao', vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada }));
   };
 
+  const rascunho = useRef<PedidoDeAdmissao | null>(null);
   const abrirPedido = async (pedido: Pedido, dados: DadosDoPedido, erro = '', passoInicial = 0): Promise<void> => {
     let atual = dados;
     let passo = passoInicial;
@@ -567,8 +542,11 @@ export function DepartamentoPessoal(props: DaCasca) {
       corpo: <FormDoPedido pedido={pedido} inicial={dados} erro={erro} nomes={vm.nomes} equipe={vm.equipeDasFerias} hoje={vm.hoje} cargos={vm.cargos} aoMudar={d => { atual = d; }} passoInicial={passoInicial} aoMudarPasso={i => { passo = i; }} />,
       botoes: [{ rotulo: pedido === 'admissao' ? ((dados as PedidoDeAdmissao).idNoRhNet ? 'Liberar admissão completa' : 'Liberar admissão preliminar') : 'Enviar ao escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
-    if (!enviar) return;
+    // fechou sem enviar (um toque fora da janela): a admissão nova volta preenchida; só na memória, por ter o CPF (28/12/2026)
+    const admissaoNova = pedido === 'admissao' && !(atual as PedidoDeAdmissao).idNoRhNet;
+    if (!enviar) { if (admissaoNova) rascunho.current = atual as PedidoDeAdmissao; return; }
     const problema = await vm.pedir(pedido, atual, true);
+    if (!problema && admissaoNova) rascunho.current = null;
     // abre de novo no primeiro passo sem ✓; com todos prontos, no passo em que estava
     if (problema) {
       const falta = pedido === 'admissao' ? PASSOS_DA_ADMISSAO.findIndex((_, i) => !passoPronto(atual as PedidoDeAdmissao, i)) : -1;
@@ -592,7 +570,7 @@ export function DepartamentoPessoal(props: DaCasca) {
           </p>
         </div>
         <div className="cli-acoes">
-          <button type="button" className="btn btn-primary" onClick={() => void abrirPedido('admissao', vm.novaAdmissao())}><Icone nome="plus" width={16} height={16} />Solicitar admissão</button>
+          <button type="button" className="btn btn-primary" onClick={() => void abrirPedido('admissao', rascunho.current ?? vm.novaAdmissao())}><Icone nome="plus" width={16} height={16} />Solicitar admissão</button>
           <button type="button" className="btn" onClick={() => void abrirPedido('ferias', vm.novasFerias())}><Icone nome="calendar" width={16} height={16} />Programar férias</button>
         </div>
       </div>
@@ -776,7 +754,7 @@ export function DepartamentoPessoal(props: DaCasca) {
           </div>
         )) : <Vazio icone="pastaAberta" titulo="Nenhum documento ainda" texto="A folha, os recibos e as guias do mês aparecem aqui quando o escritório salva na pasta da empresa." />}
       </section>}
-      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar}
+      {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar}
         onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} />}
     </>
   );

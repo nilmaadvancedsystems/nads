@@ -13,8 +13,13 @@ export function Conversinha({ vm }: { vm: VmDaConversinha }) {
   // depois do menu do botão direito devolver o foco, ele vem para o campo
   useEffect(() => {
     if (!vm.sobre) return;
+    const antes = document.activeElement as HTMLElement | null;
     const t = setTimeout(() => campo.current?.focus({ preventScroll: true }), 30);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      // fechou: o foco volta para onde estava, se ninguém clicou noutro lugar
+      setTimeout(() => { if (antes?.isConnected && document.activeElement === document.body) antes.focus({ preventScroll: true }); });
+    };
   }, [vm.sobre]);
   useEffect(() => { if (fim.current) fim.current.scrollTop = fim.current.scrollHeight; }, [n, vm.sobre]);
   if (!vm.sobre) return null;

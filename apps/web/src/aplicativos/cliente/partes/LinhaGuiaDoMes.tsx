@@ -9,6 +9,9 @@ import { Icone, MenuSuspenso, type ItemMenu } from '@nads/ui';
 import type { GuiaPaga } from '../dados/areaCliente';
 import { SiglaDaGuia } from './SiglaDaGuia';
 
+/** 'mm/aaaa': o botão direito leva o mês para a conversa com o escritório */
+const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
+
 export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia, ocupado, onVer, onBaixar, onCopiar, onPedirNova, onComprovante, comprovanteEm, onJaPaguei }: {
   /** "Já paguei: tirar da lista" (26/11/2026) */
   onJaPaguei?: (guia: ac.GuiaDoCliente) => void;
@@ -33,7 +36,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
   // Próximas guias da Visão geral (antes ficava um Baixar apagado e o código só no "⋯")
   const soCodigo = !vencida && !guia.temPdf && !!codigo;
   return (
-    <li data-dia={dia} className={'cli-gu-linha cli-linha-guia' + (quando.tom ? ' s-' + quando.tom : '') + (escolhida ? ' escolhida' : '')}>
+    <li data-dia={dia} data-ref={mesBr(guia.competencia)} className={'cli-gu-linha cli-linha-guia' + (quando.tom ? ' s-' + quando.tom : '') + (escolhida ? ' escolhida' : '')}>
       <span className="cli-gu-logo"><SiglaDaGuia tipo={guia.tipo} tamanho={34} /></span>
       <span className="cli-gu-txt">
         <b className="cli-gu-nome">{nome}</b>
@@ -61,7 +64,7 @@ export function LinhaGuiaDoMes({ guia, codigo, quando, destaque, escolhida, dia,
 
 export function LinhaPagaDoMes({ paga, escolhida, dia, ocupado, onComprovante }: { paga: GuiaPaga; escolhida: boolean; dia: number; ocupado: boolean; onComprovante: (id: string) => void }) {
   return (
-    <li data-dia={dia} className={'cli-gu-linha cli-linha-guia s-paga' + (escolhida ? ' escolhida' : '')}>
+    <li data-dia={dia} data-ref={mesBr(paga.competencia)} className={'cli-gu-linha cli-linha-guia s-paga' + (escolhida ? ' escolhida' : '')}>
       <span className="cli-gu-logo">
         {paga.tipo ? <SiglaDaGuia tipo={paga.tipo} tamanho={34} /> : <span className="cli-sigla pago" style={{ width: 34, height: 34 }} aria-hidden="true"><Icone nome="check" width={16} height={16} /></span>}
       </span>

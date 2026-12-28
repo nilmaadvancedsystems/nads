@@ -93,7 +93,7 @@ export function useDocumentos({ token, area }: DaCasca) {
         // a categoria do mês num .zip (28/12/2026: "opcao de baixar a categoria")
         abrem: b.itens.filter(i => i.abre).length,
         baixarBloco: () => { void baixarVarios(b.itens, g.mes, PASTA.get(b.pasta)?.rotulo); },
-        itens: b.itens.map(i => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data.slice(8, 10) + '/' + i.data.slice(5, 7), marcado: marcados.has(i.chave) })),
+        itens: b.itens.map(i => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) })),
       })),
     })),
     // marcar vários e baixar num .zip

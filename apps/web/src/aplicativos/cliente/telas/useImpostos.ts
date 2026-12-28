@@ -19,7 +19,10 @@ export function useImpostos({ area, hoje }: DaCasca) {
   const q = ac.quadroDosImpostos({ ano, hoje, faturamento: area.faturamento?.empresas ?? [], folha: area.pessoal?.historico ?? [], guias: area.emitidas });
   const nome = area.resumo?.empresas.map(e => e.nome).join(' · ') || 'Empresa';
   const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+  const comFolha = q.meses.filter(m => m.folha != null).length;
   return {
+    /** a folha de poucos meses não passa por ano inteiro */
+    folhaDica: comFolha > 0 && comFolha < q.meses.length ? 'só ' + comFolha + (comFolha === 1 ? ' mês' : ' meses') + ' com dado' : 'a base do FGTS',
     ano, anos, setAno,
     temDado: q.temDado,
     variasEmpresas: (area.resumo?.empresas.length ?? 0) > 1,

@@ -32,10 +32,11 @@ function textoDoBotao(b: HTMLElement): string {
 export const nomeDaLinha = (linha: Element) => limpar([...linha.querySelectorAll('b')].map(b => (b.firstChild ?? b).textContent).find(t => /[a-zà-ú]/i.test(t ?? '')));
 
 /** as opções da linha clicada: os botões dela (sem repetir o nome da linha no rótulo) e os itens do "⋯" */
-export function opcoesDaLinha(alvo: Element): { titulo: string; /** o nome com o valor, para não misturar duas guias de mesmo nome na conversa */ assunto: string; opcoes: OpcaoDaTela[] } | null {
+export function opcoesDaLinha(alvo: Element): { titulo: string; /** o nome com o mês (data-ref da linha) e o valor, para não misturar duas guias de mesmo nome na conversa */ assunto: string; opcoes: OpcaoDaTela[] } | null {
   const linha = alvo.closest(LINHA);
   if (!linha || !linha.closest('main')) return null;
-  const titulo = nomeDaLinha(linha);
+  // a mensagem de uma conversa não é um item: sem nome, não tem o que perguntar
+  const titulo = linha.closest('.cli-sol-tempo') ? '' : nomeDaLinha(linha);
   const opcoes: OpcaoDaTela[] = [];
   const por = (rotulo: string, fazer: () => void) => { if (rotulo && !opcoes.some(o => o.rotulo === rotulo)) opcoes.push({ rotulo, icone: iconeDe(rotulo), fazer }); };
   linha.querySelectorAll<HTMLElement>('button, a[href]').forEach(b => {
@@ -52,8 +53,9 @@ export function opcoesDaLinha(alvo: Element): { titulo: string; /** o nome com o
   // a caixinha da linha (a Central): marcar para baixar vários
   const caixa = linha.querySelector<HTMLInputElement>('input[type="checkbox"]');
   if (caixa && !caixa.disabled) opcoes.push({ rotulo: caixa.checked ? 'Desmarcar' : 'Marcar para baixar junto', icone: 'checkCircle', fazer: () => caixa.click() });
+  const ref = linha.getAttribute('data-ref') ?? '';
   const valor = limpar(linha.textContent).match(/R\$ ?[\d.]+,\d{2}/)?.[0];
-  return titulo || opcoes.length ? { titulo, assunto: titulo && valor ? titulo + ' · ' + valor : titulo, opcoes } : null;
+  return titulo || opcoes.length ? { titulo, assunto: titulo && [titulo, ref, valor].filter(Boolean).join(' · '), opcoes } : null;
 }
 
 /** o ícone que o botão já mostra (a setinha do fim não conta) */

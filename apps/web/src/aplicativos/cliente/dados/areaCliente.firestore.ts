@@ -299,6 +299,8 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       const pedirSenha = () => { if (!ouvindoEspelho && !pararTeste) mostrar({ ...AREA_VAZIA, carregado: true, valido: true, pedeLogin: { nome: nomeDoLink } }); };
       const aoLink = (s: DocumentSnapshot) => {
         ultimaFoto = s;
+        // sem internet e sem nada guardado, o banco também diz "não existe": não é o link
+        if (!s.exists() && s.metadata?.fromCache) { mostrar({ ...AREA_VAZIA, carregado: true, erro: 'Sem internet agora. Assim que a conexão voltar, a sua área abre.' }); return; }
         if (!s.exists()) { invalido(); return; }
         const nome = s.get('nome');
         nomeDoLink = typeof nome === 'string' ? nome.trim() : '';
@@ -412,6 +414,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     async criarSenha(token, email) {
       const e = email.trim().toLowerCase();
       if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sem internet agora. Confira a conexão e tente de novo.');
       // primeiro pelo robô (19/11/2026; o dono: "Sim, pelo robô"): o e-mail da Nilma, em português, com o link da página
       // própria. O robô só manda se este e-mail tem acesso a este link. Se a caixa ainda não aceitar (a regra), o e-mail do Firebase
       const pedido = ac.pedidoDeSenha(token, e);
@@ -427,6 +430,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     async criarSenhaSemLink(email) {
       const e = email.trim().toLowerCase();
       if (!EMAIL_CERTO.test(e)) throw new Error('Este e-mail não parece certo.');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sem internet agora. Confira a conexão e tente de novo.');
       const pedido = ac.pedidoDeSenhaSemLink(e);
       if (pedido) {
         try { await addDoc(collection(abrir(), 'areaClienteSenhas'), { ...pedido, criadoEm: serverTimestamp() }); return; }
@@ -555,7 +559,11 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
           .map(x => ({ base64: x.base64 as string, n: x.n as number, total: x.total as number }));
         const nome = ultimo.get(token)?.documentos?.find(d => d.id === id)?.nome || 'documento';
         const arquivo = juntarPedacosDoPdf(pedacos, mimeDoArquivo(nome));
-        if (arquivo) marcarBaixado(token, id);
+        if (arquivo) {
+          marcarBaixado(token, id);
+          const d = ultimo.get(token)?.documentos?.find(x => x.id === id);
+          if (d?.novo) { d.novo = false; avisarToken(token); }
+        }
         return arquivo ? { nome, arquivo } : null;
       } catch {
         return null;

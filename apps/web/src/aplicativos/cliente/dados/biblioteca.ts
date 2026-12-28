@@ -122,7 +122,7 @@ export function bibliotecaDoCliente(e: {
       detalhe: (ROTULO_DO_ENVIO.get(x.tipo) ?? 'Documento') + (x.recusa ? ' · recusado pelo escritório: ' + x.recusa.motivo
         : x.aprovado ? ' · aprovado pelo escritório em ' + new Date(x.aprovado.em).toLocaleDateString('pt-BR')
         : ' · recebido pelo escritório em ' + new Date(x.recebidoEm).toLocaleDateString('pt-BR')),
-      mes: x.recebidoEm.slice(0, 7), data: x.recebidoEm.slice(0, 10), formato: formatoPeloNome(x.nome), novo: false, abre: false,
+      mes: formatos.diaEmBrasilia(x.recebidoEm).slice(0, 7), data: formatos.diaEmBrasilia(x.recebidoEm), formato: formatoPeloNome(x.nome), novo: false, abre: false,
       origem: { tipo: 'envio' as const, id: x.id },
     })),
   ];

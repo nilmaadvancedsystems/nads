@@ -83,8 +83,8 @@ function Area() {
 
   // sem empresa, ou com o link pedindo a senha: a tela de entrar inteira, com a cara do site (23/12/2026)
   if (!vm.token) return <PortaDaArea veio={vm.veio} />;
-  if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={vm.irParaAPorta} />;
-  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={vm.irParaAPorta && (() => vm.irParaAPorta?.())} />;
+  if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={() => vm.irParaAPorta()} tentar={vm.reabrir} noApp={vm.noApp} />;
+  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={() => vm.irParaAPorta()} />;
   if (!area.carregado && !area.abrindo) return <ConferindoOLink />;
 
   return (

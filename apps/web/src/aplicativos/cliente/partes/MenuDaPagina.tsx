@@ -51,7 +51,9 @@ export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
       const alvo = ev.target as HTMLElement;
       if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || temJanela()) return;
       if (ev.altKey && !ev.shiftKey) {
-        const nome = 'Alt+' + (/^Digit\d$/.test(ev.code) ? ev.code.slice(5) : ev.key.toUpperCase());
+        // o Alt com o teclado numérico digita símbolo; no Mac, o Option muda a letra (por isso o code)
+        if (ev.code.startsWith('Numpad')) return;
+        const nome = 'Alt+' + (/^(Digit\d|Key[A-Z])$/.test(ev.code) ? ev.code.slice(-1) : ev.key.toUpperCase());
         const o = atalhos.current.find(x => x.atalho === nome);
         if (o) { ev.preventDefault(); setMenu(null); o.fazer(); }
         return;
@@ -69,7 +71,9 @@ export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!menu || !el) return;
-    setPos({ x: Math.max(8, Math.min(menu.x, window.innerWidth - el.offsetWidth - 8)), y: Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight - 8)) });
+    // a Área fica a 90% no computador: a posição do mouse vem na conta da janela
+    const z = (raiz.current && Number(getComputedStyle(raiz.current).zoom)) || 1;
+    setPos({ x: Math.max(8, Math.min(menu.x, window.innerWidth - el.offsetWidth * z - 8)) / z, y: Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight * z - 8)) / z });
     // pelo mouse, nada começa marcado; pelo teclado, a primeira opção
     (menu.peloTeclado ? el.querySelector<HTMLElement>('button') ?? el : el).focus({ preventScroll: true });
     const fora = (ev: Event) => { if (!el.contains(ev.target as Node)) setMenu(null); };
@@ -84,7 +88,7 @@ export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
       window.removeEventListener('resize', fechar);
       window.removeEventListener('blur', fechar);
     };
-  }, [menu]);
+  }, [menu, raiz]);
 
   if (!menu) return null;
   const fechar = () => { setMenu(null); if (menu.antes?.isConnected) menu.antes.focus({ preventScroll: true }); };

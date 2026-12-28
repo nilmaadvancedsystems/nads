@@ -8,6 +8,9 @@ import type { DaCasca } from './useAreaCliente';
 
 const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+/** a solicitação deste assunto: a primeira linha do pedido, inteira (o título é cortado e confunde dois nomes longos) */
+const ehDoAssunto = (c: ac.ChamadoDoCliente, nome: string) => c.mensagens[0]?.texto.trim().split(/\r?\n/)[0] === nome;
+
 export function useConversinha({ token, area, irPara, marcarLida }: DaCasca) {
   const [aberta, setAberta] = useState<{ token: string; sobre: string } | null>(null);
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
@@ -18,9 +21,8 @@ export function useConversinha({ token, area, irPara, marcarLida }: DaCasca) {
   // trocou de empresa: a conversa da outra não fica na tela
   const sobre = aberta && aberta.token === token ? aberta.sobre : '';
   const chave = token + '|' + sobre;
-  const titulo = sobre ? ac.tituloDoChamado('duvida', sobre) : '';
   const chamado = sobre
-    ? area.chamados.find(c => c.id === abertos[chave]) ?? area.chamados.find(c => c.titulo === titulo && ac.chamadoAceitaResposta(c)) ?? null
+    ? area.chamados.find(c => c.id === abertos[chave]) ?? area.chamados.find(c => ehDoAssunto(c, sobre) && ac.chamadoAceitaResposta(c)) ?? null
     : null;
   const texto = rascunhos[chave] ?? '';
 
@@ -47,7 +49,7 @@ export function useConversinha({ token, area, irPara, marcarLida }: DaCasca) {
     sobre, titulo: sobre,
     abrir: (nome: string) => {
       setAberta({ token, sobre: nome }); setErro('');
-      const c = area.chamados.find(x => x.titulo === ac.tituloDoChamado('duvida', nome) && x.situacao === 'respondido');
+      const c = area.chamados.find(x => ehDoAssunto(x, nome) && x.situacao === 'respondido');
       if (c) marcarLida?.('c-' + c.id + '-' + c.mensagens.length);
     },
     fechar: () => setAberta(null),

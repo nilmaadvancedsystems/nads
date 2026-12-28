@@ -2088,10 +2088,6 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 .cli-app .cli-pf-chave-txt b{font-size:13.5px;font-weight:600;}
 .cli-app .cli-pf-chave-txt .hint{margin:0;font-size:12px;}
 /* a admissão: a foto e o nome no alto */
-.cli-app .cli-pa-topo{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--cli-fio);}
-.cli-app .cli-pa-quem{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
-.cli-app .cli-pa-quem b{font-size:15.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-pa-quem .hint{margin:0;font-size:12px;}
 @media (max-width:560px){
   .cli-app .cli-pf-pessoas{grid-template-columns:minmax(0,1fr);max-height:200px;}
   .cli-app .cli-pf-dias{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -2104,9 +2100,6 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 .cli-app.cli-pedido .cli-largo{margin-top:0;}
 .cli-app.cli-pedido p.cli-pf-vazio{padding:13px 16px;margin:2px 0 0;}
 .cli-app.cli-pedido p.cli-pf-aviso{padding:9px 12px;margin:-4px 0 0;}
-.cli-app .cli-pa-sem-foto{display:grid;place-items:center;flex:none;width:60px;height:60px;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,var(--cli-linha));background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--accent);cursor:pointer;transition:background .15s,transform .15s;}
-.cli-app .cli-pa-sem-foto:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface));transform:scale(1.03);}
-.cli-app .cli-pa-sem-foto:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
 .cli-app.cli-pedido.cli-pf,.cli-app.cli-pedido.cli-pa{margin-top:16px;}
 .cli-app .cli-pf-pessoas{padding:4px;margin:-4px;}
 
@@ -2329,7 +2322,7 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 .cli-app .cli-sc-filtro.ativo{color:var(--ink);}
 .cli-app .cli-sc-filtro.ativo::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--accent);}
 .cli-app .cli-sc-conta{min-width:18px;padding:0 6px;border-radius:99px;background:var(--surface-3);font-size:11px;line-height:18px;text-align:center;color:var(--ink-muted);}
-.cli-app .cli-sc-conta.alerta{background:var(--success);color:#fff;}
+.cli-app .cli-sc-conta.alerta{background:var(--success);color:light-dark(#fff,#0E0E10);}
 .cli-app .cli-sc-itens{display:flex;flex-direction:column;margin:0;padding:6px;list-style:none;overflow-y:auto;}
 .cli-app .cli-sc-item{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;width:100%;padding:12px 12px 12px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .12s;}
 .cli-app .cli-sc-itens li + li{border-top:1px solid var(--cli-fio);}
@@ -2691,3 +2684,9 @@ html[data-visual="cristal"]{
 .cli-app .cli-menu-pagina [aria-checked="true"] .cli-mp-rotulo{font-weight:600;}
 .cli-app .cli-menu-pagina [aria-checked="true"] .cli-mp-fim{color:var(--accent-ink);}
 .cli-app .cli-menu-pagina.cli-menu-pagina:is(:focus,:focus-visible){outline:none;}
+/* (28/12/2026, revisão) a troca de empresa cabe na tela do celular; sem o zoom do iPhone ao tocar para escrever */
+.cli-app .menu-pop:has(> .cli-troca){max-width:calc(100vw - 32px);}
+@media (max-width:767px){
+  .cli-app .field textarea{font-size:16px;}
+  .cli-arquivo-codigo > span{display:none;}
+}

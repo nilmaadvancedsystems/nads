@@ -7,8 +7,10 @@ import { createPortal } from 'react-dom';
 
 export interface ArquivoAberto { nome: string; url: string; tipo: string; /** as páginas do PDF já desenhadas (paginasDoPdf) */ paginas?: string[] }
 
-export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes }: {
+export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo }: {
   arquivo: ArquivoAberto; onBaixar: () => void; onFechar: () => void;
+  /** o Compartilhar do celular e o código de barras da guia aberta (28/12/2026), quando houver */
+  onCompartilhar?: () => void; onCopiarCodigo?: () => void;
   /** a linha de apoio embaixo do nome e os botões antes do Baixar (26/11/2026: a equipe usa a mesma janela nos Recebidos,
       com "código · empresa · tipo" e o Recusar) */
   sub?: string; acoes?: ReactNode;
@@ -44,6 +46,8 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
           {sub ? <span className="cli-arquivo-nome"><b title={arquivo.nome}>{arquivo.nome}</b><span className="hint" style={{ display: 'block', margin: 0 }}>{sub}</span></span>
             : <b className="cli-arquivo-nome" title={arquivo.nome}>{arquivo.nome}</b>}
           {acoes}
+          {onCopiarCodigo && <button type="button" className="btn cli-arquivo-codigo" onClick={onCopiarCodigo} title="Copiar o código de barras" aria-label="Copiar o código de barras"><Icone nome="copiar" width={16} height={16} /><span>Copiar código</span></button>}
+          {onCompartilhar && <button type="button" className="icon-btn" onClick={onCompartilhar} aria-label="Compartilhar" title="Compartilhar"><Icone nome="aviao" width={16} height={16} /></button>}
           <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>
           <button type="button" className="icon-btn" onClick={onFechar} aria-label="Fechar" title="Fechar"><Icone nome="x" width={16} height={16} /></button>
         </header>
