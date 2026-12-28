@@ -3,6 +3,8 @@
 // feita aqui, na hora de baixar: o pedido ao robô não muda (as chaves do pedidosSieg são as das regras do banco do Entregas).
 // Os arquivos são copiados como vieram (já comprimidos): só o índice do .zip é refeito, sem biblioteca.
 
+import { tarefas as t } from '@nads/core';
+
 export type FormatoDoSieg = 'xml' | 'pdf' | 'ambos';
 
 export const FORMATOS_DO_SIEG: { valor: FormatoDoSieg; rotulo: string }[] = [
@@ -11,16 +13,27 @@ export const FORMATOS_DO_SIEG: { valor: FormatoDoSieg; rotulo: string }[] = [
   { valor: 'ambos', rotulo: 'XML e PDF' },
 ];
 
+/** quais notas vão no .zip (28/12/2026): todas, ou só os serviços e os CT-e tomados */
+export type NotasDoZip = 'tudo' | 'tomados';
+export const NOTAS_DO_ZIP: { valor: NotasDoZip; rotulo: string }[] = [
+  { valor: 'tudo', rotulo: 'Tudo' },
+  { valor: 'tomados', rotulo: 'Só tomados' },
+];
+
 /** O texto do botão: "Baixar XMLs do SIEG", "Baixar PDFs do SIEG" ou "Baixar XMLs e PDFs do SIEG". */
 export const rotuloDoBotao = (f: FormatoDoSieg) => 'Baixar ' + (f === 'xml' ? 'XMLs' : f === 'pdf' ? 'PDFs' : 'XMLs e PDFs') + ' do SIEG';
 
-/** O nome do arquivo baixado: "SIEG 2026-10 - X.zip" vira "SIEG 2026-10 - X (PDFs).zip" e "… (XMLs).zip"; com os dois, o mesmo. */
-export function nomeDoZip(nome: string, f: FormatoDoSieg): string {
+/** O nome do arquivo baixado: "SIEG 2026-10 - X.zip" vira "SIEG 2026-10 - X (PDFs).zip" e "… (XMLs).zip"; com os dois, o mesmo.
+ * Só com os tomados, "… - X - Tomados". */
+export function nomeDoZip(nome: string, f: FormatoDoSieg, notas: NotasDoZip = 'tudo'): string {
+  if (notas === 'tomados') nome = nome.replace(/(\.zip)?$/i, ' - Tomados.zip');
   if (f === 'ambos') return nome;
   return nome.replace(/(\.zip)?$/i, ' (' + (f === 'pdf' ? 'PDFs' : 'XMLs') + ').zip');
 }
 
 const PASTA_PDF = 'PDF/';
+/** a chave da nota no Id do XML (44, ou 50 na NFS-e nacional) */
+const CHAVE_NO_ID = /Id="(?:NFe|CTe|NFS)(\d{44,50}|\d{6}[A-Z\d]{12}\d{26}|\d{9}[A-Z\d]{12}\d{29})"/;
 
 /**
  * O .zip só com o formato escolhido: 'xml' tira a pasta PDF/; 'pdf' fica só com ela, sem o "PDF/" no nome (os PDFs soltos no
@@ -57,6 +70,34 @@ function dataDoXml(xml: string, campos: string[]): string {
 }
 
 /**
+ * O .zip só com os serviços e os CT-e tomados pelo cliente (doc: o CNPJ ou CPF do cadastro; 28/12/2026), com o PDF e os eventos
+ * de cada nota. A regra: core tarefas.sieg.ehTomado. O formato (XML, PDF) é escolhido depois, em cima deste.
+ */
+export async function zipSoTomados(bytes: Uint8Array, doc: string): Promise<Uint8Array> {
+  const todas = lerIndice(bytes);
+  /** a nota (o nome do XML sem a extensão ou a chave) → é tomada? */
+  const notas = new Map<string, boolean>();
+  const ficam = new Set<Entrada>();
+  for (const e of todas) {
+    if (e.nome.startsWith(PASTA_PDF) || !/\.xml$/i.test(e.nome) || /-evento-/.test(e.nome)) continue;
+    const xml = await lerTexto(e);
+    const ok = t.sieg.ehTomado(xml, doc);
+    notas.set(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''), ok);
+    const chave = CHAVE_NO_ID.exec(xml)?.[1];
+    if (chave) notas.set(chave, ok);
+    if (ok) ficam.add(e);
+  }
+  for (const e of todas) {
+    const evento = /^(.*)-evento-/.exec(e.nome);
+    if (e.nome.startsWith(PASTA_PDF)) {
+      const base = e.nome.slice(PASTA_PDF.length).replace(/\.pdf$/i, '');
+      if (notas.get(base) ?? notas.get(base.slice(0, 44))) ficam.add(e);
+    } else if (evento && (notas.get(evento[1]) ?? t.sieg.eventoPodeSerDeTomado(evento[1], doc))) ficam.add(e);
+  }
+  return montar(todas.filter(e => ficam.has(e)));
+}
+
+/**
  * O .zip do período (11/12/2026): os .zip dos meses num só, com as notas emitidas de inicio a fim ('aaaa-mm-dd', inclusive).
  * O PDF e o evento (cancelamento) acompanham a nota; o evento de nota que não está nos .zip vale pela data dele. O XML sem data
  * que dê para ler fica, para nenhuma nota sumir calada.
@@ -75,7 +116,7 @@ export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: stri
     if (evento) { eventos.push({ e, chave: evento[1], data: dataDoXml(xml, ['dhEvento', 'dhRegEvento', 'dhProc']) }); continue; }
     const ok = dentro(dataDoXml(xml, ['dhEmi', 'dEmi', 'dhProc', 'DataEmissao', 'Competencia']));
     notas.set(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''), ok);
-    const chave = /Id="(?:NFe|CTe|NFS)(\d{44,50}|\d{6}[A-Z\d]{12}\d{26}|\d{9}[A-Z\d]{12}\d{29})"/.exec(xml)?.[1];
+    const chave = CHAVE_NO_ID.exec(xml)?.[1];
     if (chave) notas.set(chave, ok);
     if (ok) ficam.add(e);
   }

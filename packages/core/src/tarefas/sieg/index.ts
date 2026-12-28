@@ -238,5 +238,6 @@ export { relatorioDoRateio, planilhaDoRateio, htmlDoRateio, textoDaCelula, type 
 export { linhasDaAntecipacao, calcularAntecipacao, contaDaAntecipacao, totaisDaAntecipacao, linhasQueCobram, resumoDaAntecipacao, filtrarAntecipacao, htmlDaAntecipacao, cfopDeEntrada, rotuloDaSituacao, mesDaLinha, arred, SITUACOES_DA_ANTECIPACAO, ALIQUOTA_INTERNA_ES, type SituacaoDaAntecipacao, type LinhaDaAntecipacao, type LinhaCalculada, type MarcaDaAntecipacao, type AliquotaCorrigida, type TotaisDaAntecipacao, type ResumoDaAntecipacao, type EmpresaDoRelatorio } from './antecipacao';
 export { danfeDoXml, chaveEmGrupos, docFormatado, type Danfe, type ItemDaDanfe, type PessoaDaDanfe } from './danfe';
 export { dataIsoDoSieg, mesesDoPeriodo, notasDoPeriodo, problemaDoPeriodo, MESES_NO_PERIODO } from './periodo';
+export { ehTomado, eventoPodeSerDeTomado, mesmoDocumentoDoSieg } from './tomados';
 export { ehMultaJuros, multaPorNota, origemPelaChave } from './multaJuros';
 export { painelDoSieg, notaDaLinha, linhaCombina, ABAS_DO_SIEG, type AbaDoSieg, type PainelDoSieg, type ResumoDaAba, type LinhaDaNotaSieg, type GrupoDoSieg } from './painel';

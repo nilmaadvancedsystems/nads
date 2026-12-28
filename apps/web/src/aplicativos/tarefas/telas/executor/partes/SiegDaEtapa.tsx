@@ -6,8 +6,9 @@ import { createPortal } from 'react-dom';
 import { VerANota } from '../../fiscal/partes/VerANota';
 import { useSiegDaEtapa } from '../useSiegDaEtapa';
 
-export function SiegDaEtapa({ tipo, codigo, competencia }: { tipo: 'contagem' | 'saidas'; codigo: string; competencia: string }) {
-  const vm = useSiegDaEtapa(tipo, codigo, competencia);
+/** documento: o CNPJ ou CPF da empresa, para a escolha Tudo | Só tomados (só o Fiscal › SIEG passa) */
+export function SiegDaEtapa({ tipo, codigo, competencia, documento }: { tipo: 'contagem' | 'saidas'; codigo: string; competencia: string; documento?: string }) {
+  const vm = useSiegDaEtapa(tipo, codigo, competencia, documento);
   return (
     <section className="sieg-painel">
       {vm.vendo && <VerANota nota={vm.vendo} codigo={codigo} competencia={competencia} fechar={vm.fecharNota} />}
@@ -81,6 +82,7 @@ export function SiegDaEtapa({ tipo, codigo, competencia }: { tipo: 'contagem' | 
             <div className="sieg-acoes">
               <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar de novo</BotaoAcao>
               {/* o formato do .zip (11/11/2026): XML, PDF ou os dois */}
+              {vm.doZip.podeEscolher && <Segmentado valor={vm.doZip.notas} onMudar={vm.doZip.escolher} opcoes={vm.doZip.opcoes} />}
               <Segmentado valor={vm.formato} onMudar={vm.escolherFormato} opcoes={vm.formatos} />
               <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
             </div>
@@ -90,6 +92,7 @@ export function SiegDaEtapa({ tipo, codigo, competencia }: { tipo: 'contagem' | 
             <p className="fraco" style={{ margin: 0, flex: 1 }}>O SIEG ainda não contou as notas deste mês (a contagem roda de madrugada).</p>
             <BotaoAcao className="btn btn-outline" carregando={vm.contando} textoCarregando="Contando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.contar(); }}><Icone nome="girar" />Contar agora</BotaoAcao>
             {/* o formato do .zip (11/11/2026): XML, PDF ou os dois */}
+              {vm.doZip.podeEscolher && <Segmentado valor={vm.doZip.notas} onMudar={vm.doZip.escolher} opcoes={vm.doZip.opcoes} />}
               <Segmentado valor={vm.formato} onMudar={vm.escolherFormato} opcoes={vm.formatos} />
               <BotaoAcao className="btn btn-primary" carregando={vm.baixandoXmls} textoCarregando="Baixando…" disabled={!!vm.desligado} title={vm.desligado || undefined} onClick={() => { void vm.baixarXmls(); }}><Icone nome="download" />{vm.rotuloDoBotao}</BotaoAcao>
           </div>
