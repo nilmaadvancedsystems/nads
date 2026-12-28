@@ -45,6 +45,10 @@ export function separar(descricao: string): DescricaoComChecklist {
   return { texto: itens.length ? texto.join('\n') : descricao || '', itens };
 }
 
+/** a mesma descrição com todos os itens desmarcados, sem mexer no resto (a próxima da recorrente; 28/12/2026) */
+export const desmarcarTudo = (descricao: string): string =>
+  descricao.split('\n').map(l => (LINHA.test(l) ? l.replace(/\[[xX]\]/, '[ ]') : l)).join('\n');
+
 /** o texto livre e os itens → a descrição gravada (o texto primeiro, depois os itens, cada um na sua linha) */
 export function juntar(texto: string, itens: readonly ItemDoChecklist[]): string {
   if (!itens.length) return texto;

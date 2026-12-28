@@ -151,6 +151,13 @@ async function atenderPedidos({ db, conta, docs, pedir = api.pedirHttps, baixar 
   return feitos;
 }
 
+/** O aviso de que o boleto foi pago num mês que já constava como recebido. */
+function avisoEmDobro(competencia, recebido, pago) {
+  const dia = iso => String(iso || '').slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+  return 'Pago no Efí (R$ ' + Number(pago.valor).toFixed(2).replace('.', ',') + ' em ' + dia(pago.recebidoEm) + '), mas ' + competencia.slice(5) + '/' + competencia.slice(0, 4)
+    + ' já constava como recebido em ' + dia(recebido.recebidoEm) + ': possível pagamento em dobro, a devolver ou abater.';
+}
+
 /**
  * A baixa (uma rodada): pergunta ao Efí por cada boleto emitido e grava o que mudou. Um que falha não para os outros.
  * -> [{ contratoId, competencia, situacao, erro? }]
@@ -166,6 +173,7 @@ async function consultarPagamentos({ db, conta, docs, pedir = api.pedirHttps, le
   const feitos = [];
   for (const x of lista) {
     const r = { contratoId: x.contratoId, competencia: x.competencia };
+    let aviso = '';
     try {
       const c = f.lerCobrancaDoEfi(api.jsonDe(await pedir({ metodo: 'GET', url: conta.urlCobrancas + '/v1/charge/' + x.boleto.chargeId, cabecalhos: { Authorization: 'Bearer ' + token }, ...cert }), 'cobrança ' + x.boleto.chargeId + ' no Efí'));
       r.situacao = c.situacao;
@@ -182,10 +190,17 @@ async function consultarPagamentos({ db, conta, docs, pedir = api.pedirHttps, le
         const id = x.contratoId + '_' + x.competencia;
         const recRef = db.collection('financeiroRecebimentos').doc(id);
         // o recebimento já marcado à mão fica como está
-        if (!(await recRef.get()).exists) await recRef.set(f.recebimentoDaBaixa(x.contratoId, x.competencia, x.boleto, c, hoje, QUEM, agora()));
-        else r.jaEstava = true;
+        const antes = await recRef.get();
+        const daBaixa = f.recebimentoDaBaixa(x.contratoId, x.competencia, x.boleto, c, hoje, QUEM, agora());
+        if (!antes.exists) await recRef.set(daBaixa);
+        else {
+          r.jaEstava = true;
+          // o que não é desta própria baixa: o cliente pode ter pago duas vezes (28/12/2026). Só o aviso, sem mexer no dinheiro
+          if ((antes.data() || {}).observacoes !== daBaixa.observacoes) aviso = avisoEmDobro(x.competencia, antes.data() || {}, daBaixa);
+        }
       }
-      await ref.update({ [campo]: Object.assign({}, x.boleto, { status: 'pago', pagoEm: c.pagoEm || hoje }) });
+      await ref.update({ [campo]: Object.assign({}, x.boleto, { status: 'pago', pagoEm: c.pagoEm || hoje }, aviso ? { aviso } : {}) });
+      if (aviso) log('boleto do Efí ' + x.contratoId + ' ' + x.competencia + ': ' + aviso);
       log('boleto do Efí pago' + (conta.ambiente === 'producao' ? '' : ' (homologação)') + ': ' + x.contratoId + ' ' + x.competencia + (c.valor != null ? ' R$ ' + c.valor.toFixed(2) : ''));
     } catch (err) {
       r.erro = err.message;

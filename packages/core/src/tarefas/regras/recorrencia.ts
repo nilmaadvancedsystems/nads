@@ -3,6 +3,7 @@
 // prazo é a âncora levada ao próximo dia útil (sábado, domingo, feriado e ponto facultativo de Taiobeiras não são úteis; o meio
 // expediente é). Concluída, nasce a próxima: a âncora anda um período (no mês e no ano, o mesmo dia do mês da primeira, ou o
 // último dia do mês quando ele não tem esse dia) e o prazo vai de novo para o dia útil. Só a lógica (sem tela e sem banco).
+import { ehFeriado } from './diasUteis';
 import { feriadoDoDia } from './feriados';
 
 export type Repeticao = 'diaria' | 'semanal' | 'quinzenal' | 'mensal' | 'anual';
@@ -17,6 +18,8 @@ export interface Recorrencia {
   vezes?: number;
   /** qual vez é esta (a primeira é 1); só com vezes */
   n?: number;
+  /** o id da primeira tarefa da série (28/12/2026); as de antes e a primeira não têm */
+  serie?: string;
 }
 
 /** o maior número de vezes que dá para escolher */
@@ -48,6 +51,8 @@ export function ehDiaUtil(iso: string): boolean {
   const d = deIso(iso);
   if (!d) return false;
   if (d.getDay() === 0 || d.getDay() === 6) return false;
+  // o feriado nacional vale todo ano, com ou sem o decreto da cidade (28/12/2026)
+  if (ehFeriado(iso, 'federal')) return false;
   const f = feriadoDoDia(iso);
   return !f || f.tipo === 'meio-expediente';
 }

@@ -467,6 +467,8 @@ export interface SalarioParaOCaixa {
   origem: string;
   /** um lançamento do Caixa que pode já ser este (saída do mesmo valor no mesmo mês): fica desmarcado */
   parecido: LancamentoDeCaixa | null;
+  /** por que parece ser o mesmo salário de outro item (fica desmarcado) */
+  motivo?: string;
 }
 
 const mesmoValor = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
@@ -498,7 +500,12 @@ export function salariosParaOCaixa(contas: readonly ContaAPagar[], docs: readonl
     const comprovantes = docs.filter(x => x.tipo === 'comprovante' && x.uid === d.uid && x.competencia === d.competencia);
     const valor = d.valor ?? (holerites.length === 1 && comprovantes.length === 1 ? holerites[0].valor : null);
     if (!valor || !(valor > 0)) continue;
-    itens.push({ id, uid: d.uid, nome: d.nome, competencia: d.competencia, data: d.enviadoEm.slice(0, 10), valor, origem: 'Ihul!, comprovante ' + d.arquivo, parecido: null });
+    // o salário do mês pago no começo do mês seguinte (28/12/2026): a conta daquele mês, do mesmo valor, é o mesmo dinheiro
+    const [ano, mes] = d.competencia.split('-').map(Number);
+    const seguinte = mes === 12 ? (ano + 1) + '-01' : ano + '-' + String(mes + 1).padStart(2, '0');
+    const daConta = salarios.find(c => c.funcionario!.uid === d.uid && c.pagamento && mesmoValor(c.pagamento.valorPago, valor) && (c.vencimento.startsWith(seguinte) || c.pagamento.data.startsWith(seguinte)));
+    const motivo = daConta ? 'Parece ser o da conta a pagar ID ' + daConta.numero + ', paga no mês seguinte' : '';
+    itens.push({ id, uid: d.uid, nome: d.nome, competencia: d.competencia, data: d.enviadoEm.slice(0, 10), valor, origem: 'Ihul!, comprovante ' + d.arquivo, parecido: null, ...(motivo ? { motivo } : {}) });
   }
   // a saída parecida (o mesmo valor no mesmo mês), uma para cada: primeiro a que tem o nome da pessoa, depois qualquer uma
   const usados = new Set<string>();

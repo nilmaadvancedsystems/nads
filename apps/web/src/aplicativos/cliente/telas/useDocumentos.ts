@@ -18,7 +18,7 @@ import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 
 const PASTA = new Map(PASTAS_DA_BIBLIOTECA.map(p => [p.id, p]));
 
-export function useDocumentos({ token, area }: DaCasca) {
+export function useDocumentos({ token, area, todasAsGuias }: DaCasca) {
   const { toast } = useRetorno();
   const [pasta, setPasta] = useState<PastaDaBiblioteca | ''>('');
   // a busca geral abre esta tela com a busca já preenchida (13/11/2026)
@@ -30,7 +30,7 @@ export function useDocumentos({ token, area }: DaCasca) {
   const vista = useVisualizar();
 
   const itens = bibliotecaDoCliente({
-    guias: area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
+    guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
   });
   const n = contagemDasPastas(itens);

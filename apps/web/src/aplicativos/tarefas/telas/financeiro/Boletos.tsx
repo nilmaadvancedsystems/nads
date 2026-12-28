@@ -100,6 +100,9 @@ export function Boletos() {
         </span>
       </div>
       {vm.erro && <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{vm.erro}</p>}
+      {efi.emDobro.map(x => (
+        <p key={x.nome} className="registro-dica registro-dica-erro"><Icone nome="alert" />{x.nome}: {x.aviso}</p>
+      ))}
       {dev && efi.situacao && (
         <p className={'registro-dica' + (efi.situacao.erros.length ? ' registro-dica-erro' : '')} title={efi.situacao.erros.map(e => e.nome + ': ' + e.erro).join('\n')}>
           <Icone nome={efi.situacao.erros.length ? 'alert' : 'clock'} />

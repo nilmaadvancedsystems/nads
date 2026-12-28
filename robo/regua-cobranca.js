@@ -22,6 +22,7 @@ const { htmlDaCobranca } = require('./email-html');
 const HORA_MINIMA = 9;
 const MAX_POR_DIA = 40;
 const INTERVALO_ENTRE_COBRANCAS_MS = 3 * 864e5;
+const MAX_ATRASO_DO_MES_ANTERIOR_MS = 7 * 864e5;
 const CAIXA = 'nilmacontabilidade@gmail.com';
 const BASE = 'https://nilmaadvancedsystems.github.io/Entregas/cliente.html';
 const TIPOS = [
@@ -55,14 +56,23 @@ function diasDaRegua(bruto) {
 // Hoje é dia de régua? Se o dia marcado caiu num fim de semana (ou com o PC
 // desligado), vale o primeiro dia útil seguinte em que o vigia estiver ligado,
 // desde que ainda não tenha rodado depois daquele dia marcado.
+
+// O dia marcado que vale hoje: o último do mês corrente até hoje; sem nenhum ainda, o último do mês anterior
+// (28/12/2026: o dia 28 num domingo no fim do mês não saía).
+function diaMarcado(agora, dias) {
+  const marcado = dias.filter(d => d <= agora.getDate()).pop();
+  if (marcado) return new Date(agora.getFullYear(), agora.getMonth(), marcado);
+  return dias.length ? new Date(agora.getFullYear(), agora.getMonth() - 1, dias[dias.length - 1]) : null;
+}
+
 function diaDeRodar(agora, dias, ultimaRodada) {
   if (!dias.length || agora.getHours() < HORA_MINIMA) return false;
   const fds = agora.getDay() === 0 || agora.getDay() === 6;
   if (fds) return false;
-  const hoje = agora.getDate();
-  const marcado = dias.filter(d => d <= hoje).pop();
-  if (!marcado) return false;
-  const dataMarcada = diaIso(new Date(agora.getFullYear(), agora.getMonth(), marcado));
+  const data = diaMarcado(agora, dias);
+  // o que ficou do mês anterior só vale para régua que já rodava e por poucos dias: ligar no começo do mês não dispara
+  if (data.getMonth() !== agora.getMonth() && (!ultimaRodada || agora - data > MAX_ATRASO_DO_MES_ANTERIOR_MS)) return false;
+  const dataMarcada = diaIso(data);
   return !ultimaRodada || ultimaRodada < dataMarcada;
 }
 
@@ -130,7 +140,8 @@ function iniciarReguaDeCobranca({ db, log, correio }) {
       await estadoRef.set({ reguaRodouEm: hoje }, { merge: true });
       feitoHoje = hoje;
 
-      const comp = competenciaAnterior(agora);
+      // a competência é a do dia marcado: a rodada de 28/02 feita em 01/03 cobra janeiro, não fevereiro
+      const comp = competenciaAnterior(diaMarcado(agora, dias));
       const docs = new Map();
       (await db.collection('documentosMensal').where('competencia', '==', comp).get())
         .forEach(d => docs.set(d.data().clienteId || d.id.split('_')[0], d.data()));
@@ -174,4 +185,4 @@ function iniciarReguaDeCobranca({ db, log, correio }) {
   log('régua de cobrança pronta (só age se estiver ligada em Pendências › Configurações)');
 }
 
-module.exports = { diasDaRegua, diaDeRodar, faltandoDo, cobrancaDo, competenciaAnterior, iniciarReguaDeCobranca };
+module.exports = { diasDaRegua, diaMarcado, diaDeRodar, faltandoDo, cobrancaDo, competenciaAnterior, iniciarReguaDeCobranca };

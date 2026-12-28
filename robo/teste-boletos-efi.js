@@ -172,6 +172,18 @@ const inicial = () => ({
   const b7 = await consultarPagamentos({ db: db7, conta: contaDeCobranca(config('producao')), docs: db7.lista('financeiroHonorarios'), pedir: pedirCobranca([]), lerSegredo, hoje: '2026-11-20' });
   igual('baixa: o marcado à mão fica', [db7.docs.get('financeiroRecebimentos/h1_2026-10').por, b7[0].jaEstava, db7.docs.get('financeiroHonorarios/h1').boletosEfi['2026-10'].status], ['Vitor', true, 'pago']);
 
+  // pago no Efí num mês que já constava como recebido à mão: fica o aviso de pagamento em dobro (28/12/2026)
+  const aviso = db7.docs.get('financeiroHonorarios/h1').boletosEfi['2026-10'].aviso || '';
+  igual('em dobro: o aviso no boleto do contrato', [/10\/2026 já constava como recebido em 11\/11/.test(aviso), /pagamento em dobro/.test(aviso), aviso.includes('867,00')], [true, true, true]);
+  igual('em dobro: o recebimento continua um só, o de quem marcou', [[...db7.docs.keys()].filter(k => k.startsWith('financeiroRecebimentos/')).length, db7.docs.get('financeiroRecebimentos/h1_2026-10').valor], [1, 850]);
+  igual('em dobro: a baixa normal não tem aviso', 'aviso' in pago, false);
+  // o recebimento que a própria baixa gravou (o robô caiu antes de marcar o boleto) não é em dobro
+  const base7b = baseDaBaixa();
+  base7b['financeiroRecebimentos/h1_2026-10'] = { contratoId: 'h1', competencia: '2026-10', valor: 867, recebidoEm: '2026-11-12', forma: 'boleto', observacoes: 'Baixa automática pelo Efí (cobrança 4321)', por: 'Robô (Efí)', em: 'x' };
+  const db7b = bancoFalso(base7b);
+  await consultarPagamentos({ db: db7b, conta: contaDeCobranca(config('producao')), docs: db7b.lista('financeiroHonorarios'), pedir: pedirCobranca([]), lerSegredo, hoje: '2026-11-20' });
+  igual('em dobro: o da própria baixa não avisa', 'aviso' in db7b.docs.get('financeiroHonorarios/h1').boletosEfi['2026-10'], false);
+
   // cancelado no Efí; e um que o Efí não acha não para os outros
   const db8 = bancoFalso(baseDaBaixa());
   const b8 = await consultarPagamentos({ db: db8, conta: contaDeCobranca(config('producao')), docs: db8.lista('financeiroHonorarios'),

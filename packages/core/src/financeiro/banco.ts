@@ -94,16 +94,30 @@ export function linhasDoExtrato(lidas: readonly LinhaLida[], banco: string, impo
 /**
  * As linhas que já estão gravadas (repetidas) e as que faltam (novas). Já está: o mesmo id, ou o id antigo (pelo nome do
  * banco, de antes de 30/10/2026) gravado na mesma conta bancária — ou numa linha de antes de guardar a conta. O id antigo
- * gravado na outra conta do mesmo banco não conta: era a colisão da PJ com a PF.
+ * gravado na outra conta do mesmo banco não conta: era a colisão da PJ com a PF. E a linha que a API do banco já trouxe
+ * (importação api_…, com outro histórico): a mesma conta, data, valor e sentido, uma para uma (28/12/2026).
  */
-export function separarJaImportadas(linhas: readonly LancamentoDoBanco[], gravadas: readonly Pick<LancamentoDoBanco, 'id' | 'contaBancaria'>[]): { novas: LancamentoDoBanco[]; repetidas: LancamentoDoBanco[] } {
+export function separarJaImportadas(linhas: readonly LancamentoDoBanco[], gravadas: readonly (Pick<LancamentoDoBanco, 'id' | 'contaBancaria'> & Partial<Pick<LancamentoDoBanco, 'data' | 'valor' | 'tipo' | 'importacao'>>)[]): { novas: LancamentoDoBanco[]; repetidas: LancamentoDoBanco[] } {
   const porId = new Map(gravadas.map(g => [g.id, g]));
   const novas: LancamentoDoBanco[] = [], repetidas: LancamentoDoBanco[] = [];
-  for (const l of linhas) {
+  const chave = (g: { contaBancaria?: string; data?: string; valor?: number; tipo?: string }) => g.contaBancaria + '|' + g.data + '|' + Math.round((g.valor ?? 0) * 100) + '|' + g.tipo;
+  // as que batem pelo id primeiro: a linha da API que já valeu por uma não vale por outra
+  const usadas = new Set<string>();
+  const jaPeloId = linhas.map(l => {
+    if (porId.has(l.id)) { usadas.add(l.id); return true; }
     const antiga = l.idAntigo ? porId.get(l.idAntigo) : undefined;
-    const ja = porId.has(l.id) || (!!antiga && (!antiga.contaBancaria || antiga.contaBancaria === l.contaBancaria));
+    if (!antiga || (antiga.contaBancaria && antiga.contaBancaria !== l.contaBancaria)) return false;
+    usadas.add(antiga.id);
+    return true;
+  });
+  const daApi = new Map<string, number>();
+  for (const g of porId.values()) if (g.contaBancaria && g.importacao?.startsWith('api_') && !usadas.has(g.id)) daApi.set(chave(g), (daApi.get(chave(g)) || 0) + 1);
+  linhas.forEach((l, i) => {
+    let ja = jaPeloId[i];
+    const n = ja || l.importacao.startsWith('api_') ? 0 : daApi.get(chave(l)) || 0;
+    if (n) { daApi.set(chave(l), n - 1); ja = true; }
     (ja ? repetidas : novas).push(l);
-  }
+  });
   return { novas, repetidas };
 }
 

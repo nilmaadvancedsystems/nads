@@ -12,6 +12,8 @@
 //
 // As contas de mês e vencimento são as mesmas da tela (tarefas.html).
 
+const crypto = require('crypto');
+
 const pad2 = n => String(n).padStart(2, '0');
 const isoDe = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -69,7 +71,7 @@ function lerGuiaPaga(texto) {
     t.match(/TOTAL\s*:?\s*R\$\s*(\d{1,3}(\.\d{3})*,\d{2})/) || t.match(/R\$\s*(\d{1,3}(\.\d{3})*,\d{2})/);
   if (v) valor = numeroBR(v[3] || v[1]);
   let parcela = null, de = null;
-  const p = t.match(/PARCELA(?!MENTO|S)\s*(?:N[O°º.]*\s*)?:?\s*(\d{1,3})(?:\s*(?:\/|DE)\s*(\d{1,3}))?/);
+  const p = t.match(/PARCELA(?!MENTO|S)\s*(?:N[O°º.]*\s*)?:?\s*(\d{1,3})(?![.,]?\d)(?:\s*(?:\/|DE)\s*(\d{1,3}))?/);
   if (p) { parcela = Number(p[1]) || null; de = p[2] ? Number(p[2]) : null; }
   let numero = null;
   const n = t.match(/(?:N(?:UMERO|O|º|°)\.?\s*(?:D[OA]\s*)?)?(?:PARCELAMENTO|NEGOCIACAO|ACORDO|INSCRICAO|CONTA DO PARCELAMENTO|PEDIDO|REFERENCIA)\s*(?:N(?:UMERO|O|º|°)\.?)?\s*:?\s*(\d[\d.\/-]{4,})/);
@@ -78,7 +80,35 @@ function lerGuiaPaga(texto) {
   let pagoEm = null;
   const d = t.match(/(?:DATA D[OE] PAGAMENTO|PAGO EM|PAGAMENTO EM|DATA DA TRANSACAO|DATA DA OPERACAO|DATA DO DEBITO|DEBITADO EM|DATA DE ARRECADACAO)\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/);
   if (d) pagoEm = d[3] + '-' + d[2] + '-' + d[1];
-  return { orgao, valor, parcela, de, numero, pagoEm, soPeloNumero };
+  const autenticacao = autenticacaoDe(t);
+  return { orgao, valor, parcela, de, numero, pagoEm, soPeloNumero, ...(autenticacao ? { autenticacao } : {}) };
+}
+
+// A identificação do pagamento no comprovante (autenticação, nº de controle, ID da transação): é o que separa dois
+// pagamentos de mesmo valor no mesmo dia (28/12/2026). Sem letras soltas nem data: ao menos 8 caracteres e 4 números.
+const IDENTIFICACAO = /(?:AUTENTICACAO(?: MECANICA| ELETRONICA| BANCARIA| DIGITAL)?|(?:NUMERO|N[Oº°]\.?|CODIGO) DE CONTROLE|ID (?:DA )?TRANSACAO|\bNSU\b)\s*[:.]?\s*([A-Z0-9][A-Z0-9.\-]*(?: [A-Z0-9.\-]*\d[A-Z0-9.\-]*(?![A-Z0-9.\-\/:]))*)/g;
+function autenticacaoDe(t) {
+  for (const m of t.matchAll(IDENTIFICACAO)) {
+    const x = m[1].replace(/[^A-Z0-9]/g, '');
+    if (x.length >= 8 && digitos(x).length >= 4) return x;
+  }
+  return null;
+}
+
+// Este pagamento já deu baixa em alguma parcela? (28/12/2026: o mesmo comprovante reenviado marcava a do mês seguinte.)
+// O mesmo arquivo ou a mesma autenticação: sim. O mesmo valor e dia: sim na dúvida, a não ser que os dois tenham
+// autenticação (e diferentes) ou o comprovante diga o número da parcela. -> o mês já marcado, ou null
+function jaDeuBaixa(parcs, guia, { hash, arquivo, mensagemId, dizAParcela }) {
+  for (const p of parcs) {
+    for (const [ym, m] of Object.entries(p.pagas || {})) {
+      if (!m) continue;
+      if (m.hash === hash || (mensagemId && m.mensagemId === mensagemId && m.arquivo === arquivo && !m.hash)) return ym;
+      if (guia.autenticacao && m.autenticacao === guia.autenticacao) return ym;
+      if (dizAParcela || (guia.autenticacao && m.autenticacao)) continue;
+      if (guia.valor && guia.pagoEm && m.pagoEm === guia.pagoEm && Math.round(Number(m.valor) * 100) === Math.round(guia.valor * 100)) return ym;
+    }
+  }
+  return null;
 }
 
 // Qual parcelamento e qual mês. -> { p, ym } ou { motivo } (não marca)
@@ -147,7 +177,11 @@ async function conferirGuias({ db, FV, cliente, anexos, textoDe, dicas, tipos, m
     const r = acharParcela(parcs, guia, dia);
     if (!r.p) { log('comprovante de parcela (' + a.filename + '), não marcado: ' + r.motivo); continue; }
     const p = r.p, agora = new Date().toISOString();
-    const marca = { em: agora, por: 'Robô (e-mail)', auto: true, arquivo: a.filename, mensagemId: mensagemId || null };
+    const hash = crypto.createHash('sha256').update(a.buffer).digest('hex');
+    const repetido = jaDeuBaixa(parcs, guia, { hash, arquivo: a.filename, mensagemId, dizAParcela: !!guia.parcela && r.n === guia.parcela });
+    if (repetido) { log('comprovante de parcela (' + a.filename + '), não marcado: esse pagamento já deu baixa na parcela de ' + repetido + ' (se for outro, marque na mão)'); continue; }
+    const marca = { em: agora, por: 'Robô (e-mail)', auto: true, arquivo: a.filename, mensagemId: mensagemId || null, hash };
+    if (guia.autenticacao) marca.autenticacao = guia.autenticacao;
     if (guia.valor) marca.valor = guia.valor;
     if (guia.pagoEm) marca.pagoEm = guia.pagoEm;
     const campos = { ['pagas.' + r.ym]: marca, atualizadoEm: agora, atualizadoPor: 'Robô' };

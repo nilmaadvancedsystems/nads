@@ -37,6 +37,8 @@ export interface BoletoEfiDoMes {
   emitidoEm?: string;
   erro?: string;
   pagoEm?: string;
+  /** pago no Efí num mês que já constava como recebido (possível pagamento em dobro, 28/12/2026); o robô grava */
+  aviso?: string;
 }
 
 /** a configuração do boleto (config/boletoEfi): multa em % (2 = 2%), juros em % ao mês, o dia de vencimento padrão */
@@ -155,6 +157,7 @@ export function seloDoBoletoEfi(b: BoletoEfiDoMes | null | undefined): { rotulo:
   if (b.status === 'pedido') return { rotulo: 'Boleto pedido', tom: 'info', dica: 'O robô emite no Efí em instantes.' };
   if (b.status === 'emitindo') return { rotulo: 'Emitindo boleto', tom: 'info' };
   if (b.status === 'erro') return { rotulo: 'Boleto com erro', tom: 'bad', dica: b.erro };
+  if (b.status === 'pago' && b.aviso) return { rotulo: 'Pago em dobro? Conferir', tom: 'aviso', dica: b.aviso };
   if (b.status === 'pago') return { rotulo: 'Boleto pago' + (b.pagoEm ? ' em ' + b.pagoEm.slice(8, 10) + '/' + b.pagoEm.slice(5, 7) : ''), tom: 'ok' };
   if (b.status === 'cancelado') return { rotulo: 'Boleto cancelado', tom: 'aviso', dica: 'Cancelado no Efí: dá para pedir outro.' };
   return b.ambiente === 'homologacao'
@@ -179,6 +182,7 @@ export function boletosEfiDoBanco(v: unknown): Record<string, BoletoEfiDoMes> | 
       ...(o.linha ? { linha: t(o.linha) } : {}), ...(o.pix ? { pix: t(o.pix) } : {}), ...(o.link ? { link: t(o.link) } : {}),
       ...(o.boletoId ? { boletoId: t(o.boletoId) } : {}), ...(o.emitidoEm ? { emitidoEm: t(o.emitidoEm) } : {}),
       ...(o.erro ? { erro: t(o.erro) } : {}), ...(o.pagoEm ? { pagoEm: t(o.pagoEm) } : {}),
+      ...(o.aviso ? { aviso: t(o.aviso) } : {}),
     };
   }
   return Object.keys(out).length ? out : undefined;

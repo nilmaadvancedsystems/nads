@@ -167,7 +167,18 @@ export function acharContratoDoBoleto(texto: string, arquivo: string, contratos:
   if (porDocumento.length === 1) return { contratoId: porDocumento[0].id, achadoPor: 'documento' };
   if (porDocumento.length > 1) return null;
   const onde = ` ${norm(texto || '')} ${norm(arquivo || '')} `;
-  const porNome = ativos.filter(c => { const n = norm(c.nome); return n.length >= 5 && onde.includes(` ${n} `); });
+  // o nome de um dentro do nome de outro (28/12/2026: JOSE DA SILVA dentro de MARIA JOSE DA SILVA): o nome solto não vale
+  // se o boleto traz o CNPJ/CPF de outra pessoa, se o sacado impresso é outro nome ou se o arquivo é de outro código
+  const temOutroDocumento = documentosDoBoleto(texto || '').some(d => !d.startsWith(CNPJ_RAIZ_DO_ESCRITORIO));
+  const sacados = sacadosDoBoleto(texto || '').map(norm);
+  const codigo = codigoDoArquivoDoBoleto(arquivo);
+  const porNome = ativos.filter(c => {
+    const n = norm(c.nome);
+    if (n.length < 5 || !onde.includes(` ${n} `)) return false;
+    if (temOutroDocumento && soDigitos(c.cnpj).length >= 11) return false;
+    if (sacados.length) return sacados.includes(n);
+    return codigo == null || !/^\d+$/.test(c.codigo) || Number(c.codigo) === codigo;
+  });
   return porNome.length === 1 ? { contratoId: porNome[0].id, achadoPor: 'nome' } : null;
 }
 

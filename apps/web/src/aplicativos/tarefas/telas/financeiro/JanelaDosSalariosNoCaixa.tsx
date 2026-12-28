@@ -32,7 +32,7 @@ export function JanelaDosSalariosNoCaixa({ fechar }: { fechar: () => void }) {
                   </thead>
                   <tbody>
                     {vm.itens.map(x => (
-                      <tr key={x.id} className={vm.feitos[x.id] === 'ok' ? 'cart-lote-enviado' : x.parecido ? 'cart-lote-sem-pessoa' : ''}>
+                      <tr key={x.id} className={vm.feitos[x.id] === 'ok' ? 'cart-lote-enviado' : x.parecido || x.motivo ? 'cart-lote-sem-pessoa' : ''}>
                         <td><input type="checkbox" aria-label={'Lançar o salário de ' + x.nome} checked={vm.marcado(x.id)} onChange={() => vm.alternar(x.id)} disabled={vm.lancando || vm.feitos[x.id] === 'ok'} /></td>
                         <td><b>{x.nome}</b></td>
                         <td className="vc-nw">{carteira.mesPorExtenso(x.competencia)}</td>
@@ -42,7 +42,8 @@ export function JanelaDosSalariosNoCaixa({ fechar }: { fechar: () => void }) {
                         <td>
                           {vm.feitos[x.id] === 'ok' ? <span className="cart-lote-ok"><Icone nome="checkCircle" />Lançado</span>
                             : vm.feitos[x.id] ? <span className="cart-lote-erro" title={vm.feitos[x.id]}><Icone nome="alert" />Erro</span>
-                              : x.parecido ? <span className="cart-lote-erro" title={x.parecido.descricao}><Icone nome="alert" />Já no Caixa? {dataBr(x.parecido.data)}</span> : null}
+                              : x.parecido ? <span className="cart-lote-erro" title={x.parecido.descricao}><Icone nome="alert" />Já no Caixa? {dataBr(x.parecido.data)}</span>
+                              : x.motivo ? <span className="cart-lote-erro" title={x.motivo}><Icone nome="alert" />{x.motivo}</span> : null}
                         </td>
                       </tr>
                     ))}
@@ -51,6 +52,7 @@ export function JanelaDosSalariosNoCaixa({ fechar }: { fechar: () => void }) {
               </div>
             )}
           {vm.carregada && vm.itens.length > 0 && !vm.contaDosSalarios && <p className="registro-dica"><Icone nome="alert" />O plano de contas não tem uma conta de despesa de salários: a saída vai sem a conta contábil (a da conta a pagar, quando tem).</p>}
+          {vm.itens.some(x => x.motivo) && <p className="registro-dica"><Icone nome="alert" />Há salário desmarcado por parecer repetido (pago no mês seguinte): confira antes de marcar.</p>}
           {vm.itens.some(x => x.parecido) && <p className="registro-dica"><Icone nome="alert" />Os desmarcados têm uma saída do mesmo valor no mesmo mês no Caixa: confira antes de marcar.</p>}
         </div>
         <footer className="registro-pe">

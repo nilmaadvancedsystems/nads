@@ -8,6 +8,7 @@ import { diaEmBrasilia, nomeNorm } from '../../formatos';
 import { feriadoDoDia } from './feriados';
 import { mesmoPeriodoDaTarefa } from './competencias';
 import { proximaOcorrencia, type Recorrencia } from './recorrencia';
+import { desmarcarTudo } from './checklist';
 import { mudancasDoChecklist, separar as separarChecklist } from './checklist';
 
 export type Prioridade = 'baixa' | 'normal' | 'alta' | 'urgente';
@@ -1453,7 +1454,8 @@ function lerRecorrencia(v: unknown): Recorrencia | null {
   if (!r || !REPETE.includes(String(r.repete)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.ancora)) || !(Number(r.dia) >= 1 && Number(r.dia) <= 31)) return null;
   const vezes = Number(r.vezes), n = Number(r.n);
   const conta = Number.isInteger(vezes) && vezes >= 1 ? { vezes, n: Number.isInteger(n) && n >= 1 ? n : 1 } : {};
-  return { repete: r.repete as Recorrencia['repete'], ancora: String(r.ancora), dia: Number(r.dia), ...conta };
+  const serie = typeof r.serie === 'string' && r.serie ? { serie: r.serie } : {};
+  return { repete: r.repete as Recorrencia['repete'], ancora: String(r.ancora), dia: Number(r.dia), ...conta, ...serie };
 }
 
 export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegada {
@@ -1531,8 +1533,11 @@ export function rascunhoDaProxima(t: TarefaDelegada): Rascunho | null {
   const p = proximaOcorrencia(t.recorrencia);
   if (!p) return null;
   return {
-    titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: p.prazo, prazoHora: t.prazoHora,
-    status: 'pendente', responsavel: t.responsavel, recorrencia: p.recorrencia,
+    // o checklist volta desmarcado (28/12/2026)
+    titulo: t.titulo, descricao: desmarcarTudo(t.descricao), clientes: t.clientes, prioridade: t.prioridade, prazo: p.prazo, prazoHora: t.prazoHora,
+    // a série (a primeira tarefa dela) é o que reconhece a próxima, mesmo renomeada (28/12/2026)
+    status: 'pendente', responsavel: t.responsavel, recorrencia: { ...p.recorrencia, serie: t.recorrencia.serie || t.id },
+    ...(t.lembreteMin ? { lembreteMin: t.lembreteMin } : {}),
     // a próxima continua em conjunto com os mesmos
     ...(t.participantes?.length ? { participantes: t.participantes } : {}),
   };

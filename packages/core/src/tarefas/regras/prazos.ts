@@ -94,7 +94,9 @@ export function prazoLegal(p: Pick<PrazoDaEtapa, 'dia' | 'mesesDepois' | 'ajuste
   const [ano, mes0] = mes;
   if (p.dia === 'quinto-dia-util') return enesimoDiaUtil(ano, mes0, 5, p.esfera, !!p.sabadoUtil);
   if (p.dia === 'ultimo-util') return ultimoDiaUtil(ano, mes0, p.esfera, !!p.sabadoUtil);
-  return ajustar(isoDe(new Date(ano, mes0, p.dia)), p.ajuste, p.esfera, !!p.sabadoUtil);
+  // o dia 29 a 31 do Cadastro num mês curto fica no último dia dele, sem pular de mês (28/12/2026)
+  const dia = Math.min(p.dia, new Date(ano, mes0 + 1, 0).getDate());
+  return ajustar(isoDe(new Date(ano, mes0, dia)), p.ajuste, p.esfera, !!p.sabadoUtil);
 }
 
 /** `n` dias úteis antes do dia 'aaaa-mm-dd', na esfera. */

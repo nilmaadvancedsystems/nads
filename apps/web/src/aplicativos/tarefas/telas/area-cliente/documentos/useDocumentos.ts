@@ -76,7 +76,14 @@ export function useDocumentos() {
   // ---------- o enviar ao cliente ----------
   const envio = useEnviarAoCliente();
   const [enviando, setEnviando] = useState(false);
-  const [empresa, setEmpresa] = useState<EmpresaParaEnviar | null>(null);
+  // a empresa escolhida à mão fica; a adivinhada pelo arquivo é refeita a cada mudança da lista (28/12/2026: ela ficava
+  // no arquivo seguinte, que ia para o cliente errado)
+  const [escolhida, setEscolhida] = useState<EmpresaParaEnviar | null>(null);
+  const [palpite, setPalpite] = useState<EmpresaParaEnviar | null>(null);
+  const empresa = escolhida ?? palpite;
+  // a leitura que ainda corre de uma lista antiga não vale
+  const leitura = useRef(0);
+  const esquecerPalpite = () => { leitura.current++; setPalpite(null); setAdivinhado(''); };
   const [area, setArea] = useState<ac.AreaDoEscritorio>('societario');
   // a empresa e a área pelo próprio arquivo (26/11/2026, o dono: "ele tem que detectar isso automatico, cliente e setor"):
   // a área pelo nome; a empresa pelo CNPJ do PDF (ou o código/nome no nome do arquivo), só entre as que têm Área do Cliente.
@@ -102,6 +109,7 @@ export function useDocumentos() {
   // (26/11/2026: "tenho que poder selecionar mais de um arquivo") olha todos; (26/11/2026: "ele tem que ler automatico e
   // descobrir empresa e setor") a área pelo nome ou, sem ele dizer, pelo texto do PDF; a empresa pelo CNPJ do nome ou do PDF
   async function adivinhar(fs: readonly File[], cnpjs: ReadonlyMap<number, string>) {
+    const vezDaLeitura = ++leitura.current;
     let a: ac.AreaDoEscritorio | null = fs.map(f => areaPeloNome(f.name)).find(Boolean) ?? null;
     let e: EmpresaParaEnviar | null = null;
     for (const f of fs) {
@@ -111,8 +119,9 @@ export function useDocumentos() {
       e = e ?? empresaDoArquivo(empresas, f.name, achados, cnpjs);
       if (e && a) break;
     }
+    if (vezDaLeitura !== leitura.current) return;
     if (a) setArea(a);
-    setEmpresa(atual => atual ?? e);
+    setPalpite(e);
     setAdivinhado([e ? 'a empresa' : '', a ? 'a área' : ''].filter(Boolean).join(' e '));
   }
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -219,19 +228,25 @@ export function useDocumentos() {
     // o enviar ao cliente
     enviar: {
       aberta: enviando,
-      abrir(paraEmpresa?: EmpresaParaEnviar) { setEnviando(true); setEmpresa(paraEmpresa ?? null); setArquivos([]); setArea('societario'); setAdivinhado(''); setVez(null); setEnviadosAgora([]); envio.limpar(); },
+      abrir(paraEmpresa?: EmpresaParaEnviar) { setEnviando(true); setEscolhida(paraEmpresa ?? null); esquecerPalpite(); setArquivos([]); setArea('societario'); setVez(null); setEnviadosAgora([]); envio.limpar(); },
       fechar() { if (!envio.ocupado) { setEnviando(false); envio.limpar(); } },
-      empresas, empresa, setEmpresa,
+      empresas, empresa,
+      setEmpresa(x: EmpresaParaEnviar | null) { setEscolhida(x); if (!x) esquecerPalpite(); },
       area, setArea, areas: ac.AREAS_DO_ESCRITORIO,
       /** os arquivos escolhidos (mais um lote junta aos que já estão; o mesmo nome não repete) */
       arquivos: arquivos.map(f => ({ nome: f.name, tamanho: ac.tamanhoLegivel(f.size), erro: erroDe(f) })),
       escolher(fs: readonly File[]) {
         if (!fs.length) return;
+        if (!arquivos.length) esquecerPalpite();
         const juntos = [...arquivos, ...fs.filter(f => !arquivos.some(x => x.name === f.name && x.size === f.size))];
         setArquivos(juntos); envio.limpar(); setEnviadosAgora([]);
         void adivinhar(juntos, cnpjDoCodigo);
       },
-      tirar(nome: string) { setArquivos(l => l.filter(f => f.name !== nome)); },
+      tirar(nome: string) {
+        const ficam = arquivos.filter(f => f.name !== nome);
+        setArquivos(ficam); esquecerPalpite();
+        if (ficam.length) void adivinhar(ficam, cnpjDoCodigo);
+      },
       /** o que foi adivinhado pelo arquivo ("Empresa e área pelo arquivo; confira") */
       adivinhado,
       andamento: envio.andamento,
@@ -254,7 +269,7 @@ export function useDocumentos() {
         } catch { /* o andamento já diz o motivo; os que foram ficam em Enviados por mim */ }
         finally { setVez(null); setArquivos(l => l.filter(f => !feitos.includes(f.name))); }
       },
-      outro() { setArquivos([]); setEnviadosAgora([]); envio.limpar(); },
+      outro() { esquecerPalpite(); setArquivos([]); setEnviadosAgora([]); envio.limpar(); },
     },
 
     // os enviados por mim

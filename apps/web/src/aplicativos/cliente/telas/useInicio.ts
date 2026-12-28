@@ -23,7 +23,7 @@ import type { DaCasca } from './useAreaCliente';
 const GUIAS = 5;
 const DOCUMENTOS = 3;
 
-export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }: DaCasca, abrirEnvio: () => void) {
+export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga, todasAsGuias }: DaCasca, abrirEnvio: () => void) {
   const { toast, modal } = useRetorno();
   /** "Já paguei" (26/11/2026): confirma e tira a guia do "A pagar" neste aparelho */
   const jaPaguei = async (id: string, nome: string, valor: string) => {
@@ -73,7 +73,7 @@ export function useInicio({ token, area, hoje, irPara, copiar, marcarGuiaPaga }:
 
   // ---------- os documentos mais recentes (o do DP, a DANFE, o do escritório; sem as guias e sem o que o cliente mandou) ----------
   const biblioteca = bibliotecaDoCliente({
-    guias: area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
+    guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
   });
   const d = documentosRecentes(biblioteca, DOCUMENTOS);
