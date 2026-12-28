@@ -109,6 +109,34 @@ export async function textoPorPagina(bytes: Uint8Array): Promise<string[]> {
   return paginas;
 }
 
+/** O texto da primeira página (para saber se é o balanço, a DRE ou o termo). */
+export async function textoDaPrimeiraPagina(bytes: Uint8Array): Promise<string> {
+  let texto = '';
+  await cadaPagina(bytes, async pagina => {
+    const tc = await pagina.getTextContent();
+    texto = tc.items.map(i => ('str' in i ? i.str : '')).join(' ');
+  }, undefined, [0]);
+  return texto;
+}
+
+/** Onde a assinatura traz o CRC sem o estado, em todas as páginas. */
+export async function crcSemEstadoNoPdf(bytes: Uint8Array): Promise<ferramentas.relatorios.TrocaDoCrc[]> {
+  const trocas: ferramentas.relatorios.TrocaDoCrc[] = [];
+  await cadaPagina(bytes, async (pagina, n) => {
+    const tc = await pagina.getTextContent();
+    const pedacos = tc.items.flatMap(i => ('str' in i ? [{ texto: i.str, matriz: i.transform as number[], largura: i.width, fonte: i.fontName }] : []));
+    const daPagina = ferramentas.relatorios.crcSemEstado(pedacos, n - 1);
+    if (!daPagina.length) return;
+    // o nome de verdade da fonte (com o negrito) só existe depois de o pdf.js preparar a página
+    await pagina.getOperatorList();
+    for (const t of daPagina) {
+      const nome = pagina.commonObjs.has(t.fonte) ? (pagina.commonObjs.get(t.fonte) as { name?: string } | null)?.name : '';
+      trocas.push({ ...t, fonte: nome || tc.styles[t.fonte]?.fontFamily || '' });
+    }
+  });
+  return trocas;
+}
+
 /** O texto pelo OCR (o PDF digitalizado): o mesmo OCR do extrato, aqui no navegador. */
 export async function textoPorOcr(bytes: Uint8Array, aoAndar?: (feitas: number, total: number) => void): Promise<string> {
   const paginas = await ocrDoArquivo(bytes, 'pdf', aoAndar);

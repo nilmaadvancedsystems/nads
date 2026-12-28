@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { FotoDaPessoa } from '../cadastro/responsaveis/FotoDaPessoa';
 import { JanelaLateral, type TopicoDaJanela } from '../janela/JanelaLateral';
 import { PRIORIDADES, type PrioridadeDoFeedback, type SituacaoDoFeedback } from '../../dados/feedback';
+import { useFeedbacksVistos, useNovidadesDosFeedbacks } from '../../casca/feedbacksNasNotificacoes';
 import { useFeedbacks } from './useFeedbacks';
 import { ConversaDoFeedback } from './ConversaDoFeedback';
 import { useConversaDoFeedback } from './useConversaDoFeedback';
@@ -75,6 +76,7 @@ export function JanelaDosFeedbacks({ fechar }: { fechar: () => void }) {
  * Na janela ☰ da Tarefas (acima) e na página Feedbacks do site do admin (21/10/2026), com o mesmo ViewModel.
  */
 export function ListaDosFeedbacks({ vm }: { vm: ReturnType<typeof useFeedbacks> }) {
+  useFeedbacksVistos();
   return (
     <>
       <div className="feedback-filtros">
@@ -234,6 +236,6 @@ function JanelaDoFeedback({ f, fechar, ampliar, marcar, baixar, baixarTudo, copi
 
 /** Os Feedbacks no pé da gaveta ☰ (só o admin): só o ícone do envelope (28/10/2026), com quantos novos no título. */
 export function ItemDosFeedbacks({ abrir }: { abrir: () => void }) {
-  const novos = useFeedbacks().filtros[0].qtd;
-  return <BotaoIcone icone="envelope" titulo={'Feedbacks' + (novos > 0 ? ' (' + novos + (novos === 1 ? ' novo)' : ' novos)') : '')} onClick={abrir} />;
+  const novos = useNovidadesDosFeedbacks().naoVistas;
+  return <BotaoIcone icone="envelope" className={novos > 0 ? 'tem-novo' : undefined} titulo={'Feedbacks' + (novos > 0 ? ' (' + novos + (novos === 1 ? ' novo)' : ' novos)') : '')} onClick={abrir} />;
 }

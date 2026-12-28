@@ -12,12 +12,12 @@ import { useReunioes, useTarefasDelegadas } from '../dados/repo';
 import { notificar } from './mesa/alertaDaMesa';
 import { agoraLocal, useRelogioDosLembretes } from './relogioDosLembretes';
 import { useNivelDoInicio } from '../telas/inicio/useReunioesDoInicio';
-import { abrirCentralDeNotificacoes, abrirTarefaDaNotificacao } from './mesa/estadoDoPopup';
+import { abrirCentralDeNotificacoes, abrirFeedbacks, abrirTarefaDaNotificacao } from './mesa/estadoDoPopup';
 
 const d = tarefas.delegadas;
 const r = tarefas.reunioes;
 
-export interface EventoDoAviso { id: string; icone: NomeIcone; titulo: string; texto: string; /** a tarefa que o clique abre; sem ela, a central */ tarefa?: string }
+export interface EventoDoAviso { id: string; icone: NomeIcone; titulo: string; texto: string; /** a tarefa que o clique abre; sem ela, a central */ tarefa?: string; /** o clique abre os Feedbacks */ feedback?: boolean }
 
 const curto = (s: string) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > 100 ? t.slice(0, 100) + '…' : t; };
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -77,7 +77,7 @@ function anunciar(assunto: string, aviso: ReturnType<typeof useRetorno>['aviso']
   const titulo = um ? um.titulo : novos.length + ' ' + varios;
   const texto = um ? um.texto : novos.slice(0, 3).map(e => e.titulo).join(' · ') + '. Veja nas Notificações.';
   aviso({ tom: 'info', icone: um ? um.icone : 'sino', titulo, texto });
-  notificar(um ? um.id : assunto, titulo, texto, () => (um?.tarefa ? abrirTarefaDaNotificacao(um.tarefa) : abrirCentralDeNotificacoes()), fica);
+  notificar(um ? um.id : assunto, titulo, texto, () => (um?.tarefa ? abrirTarefaDaNotificacao(um.tarefa) : um?.feedback ? abrirFeedbacks() : abrirCentralDeNotificacoes()), fica);
 }
 const chaveDo = (assunto: string, uid: string) => 'nads-' + assunto + '-avisadas:' + uid;
 

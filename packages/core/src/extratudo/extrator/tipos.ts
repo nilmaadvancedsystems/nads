@@ -21,11 +21,16 @@ export interface Lancamento {
   /**
    * Só no extrato do BB "Consultas": a Dt. balancete, quando o lançamento vai pela Dt. movimento e as duas são diferentes
    * (desde o leitor 25, no extrato do mês da Dt. balancete, a linha com a Dt. movimento no mês seguinte fica na Dt.
-   * balancete, sem este campo; a do extrato do mês seguinte segue com ele, extrato.ts)
+   * balancete, com o `movimento` no lugar deste campo; a do extrato do mês seguinte segue com ele, extrato.ts)
    * (Vitor, 27/10/2026: a "Devolução Juros-Lim Esp" de 30/04 com movimento em 04/05 "é do mês 04" — o extrato de abril já
    * traz ela em 30/04, e a de maio sai como repetida: importacao.ts, tirarSobreposicaoDosExtratos).
    */
   balancete?: string;
+  /**
+   * O contrário: a Dt. movimento (no mês seguinte), quando o lançamento ficou na Dt. balancete. A conferência usa a data que o
+   * razão usou (regras/dataDoRazao.ts; chamado YKMHGN, 23/12/2026, na 174). Desde o leitor 32.
+   */
+  movimento?: string;
 }
 
 /** Um lançamento com endereço: qual arquivo e qual posição dentro dele. */

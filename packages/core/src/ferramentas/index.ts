@@ -5,3 +5,4 @@ export * as arquivos from './arquivos';
 export * as imagens from './imagens';
 export * as pdf from './pdf';
 export * as planilha from './planilha';
+export * as relatorios from './relatoriosContabeis';

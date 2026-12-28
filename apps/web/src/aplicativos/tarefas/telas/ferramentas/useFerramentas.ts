@@ -6,9 +6,9 @@
 import { ferramentas } from '@nads/core';
 import { baixarArquivo, baixarBytes, useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { imagemParaPdf, imagensDoPdf, miniaturasDoPdf, paginasEmJpg, textoDoPdf, textoPorOcr, type FormatoDaImagem } from './pdfParaArquivos';
+import { crcSemEstadoNoPdf, imagemParaPdf, imagensDoPdf, miniaturasDoPdf, paginasEmJpg, textoDaPrimeiraPagina, textoDoPdf, textoPorOcr, type FormatoDaImagem } from './pdfParaArquivos';
 
-const { arquivos: arq, pdf: regras } = ferramentas;
+const { arquivos: arq, pdf: regras, relatorios } = ferramentas;
 
 export type Ferramenta = 'separar' | 'juntar' | 'paginas' | 'comprimir' | 'numerar' | 'imagens' | 'texto' | 'imagem-pdf' | 'planilha' | 'sci' | 'importacao';
 
@@ -18,7 +18,7 @@ export type GrupoDaFerramenta = 'Organizar' | 'Otimizar' | 'Converter';
 /** As ferramentas, com o grupo, o ícone e a frase do que cada uma faz (a primeira coisa que a pessoa lê). */
 export const FERRAMENTAS: { valor: Ferramenta; rotulo: string; grupo: GrupoDaFerramenta; icone: NomeIcone; descricao: string }[] = [
   { valor: 'separar', rotulo: 'Separar', grupo: 'Organizar', icone: 'tesoura', descricao: 'Divida um PDF em vários arquivos: clique na página que começa cada arquivo novo.' },
-  { valor: 'juntar', rotulo: 'Juntar', grupo: 'Organizar', icone: 'folhas', descricao: 'Junte PDFs e imagens num arquivo só, na ordem que você arrastar.' },
+  { valor: 'juntar', rotulo: 'Juntar', grupo: 'Organizar', icone: 'folhas', descricao: 'Junte PDFs e imagens num arquivo só, na ordem que você arrastar. O balanço, a DRE e os termos já entram na ordem.' },
   { valor: 'paginas', rotulo: 'Girar e tirar', grupo: 'Organizar', icone: 'girar', descricao: 'Gire ou tire páginas pelas miniaturas e baixe o PDF arrumado.' },
   { valor: 'comprimir', rotulo: 'Comprimir', grupo: 'Otimizar', icone: 'minimizar', descricao: 'Diminua o tamanho do PDF para enviar por e-mail ou subir em portal.' },
   { valor: 'numerar', rotulo: 'Numerar', grupo: 'Otimizar', icone: 'hash', descricao: 'Coloque o número das páginas no rodapé, como "Página 1 de 10".' },
@@ -47,7 +47,7 @@ export const COM_UM_PDF: readonly Ferramenta[] = ['separar', 'paginas', 'comprim
 interface PdfEscolhido { arquivo: File; bytes: Uint8Array; total: number }
 
 /** Um arquivo das listas (Juntar e Imagem → PDF). */
-export interface ItemDaLista { id: number; arquivo: File; tipo: 'pdf' | 'imagem'; paginas: number | null; miniatura: string | null }
+export interface ItemDaLista { id: number; arquivo: File; tipo: 'pdf' | 'imagem'; paginas: number | null; miniatura: string | null; /** o balanço, a DRE ou o termo de um deles */ relatorio?: ferramentas.relatorios.RelatorioContabil | null }
 
 /** A miniatura de uma página do PDF. */
 export interface MiniaturaDaPagina { url: string; proporcao: number }
@@ -71,6 +71,8 @@ function useLista(aceita: (f: File) => boolean, recusado: string, aviso: ReturnT
   const [itens, setItens] = useState<ItemDaLista[]>([]);
   const [arrastando, setArrastando] = useState<number | null>(null);
   const urls = useRef(new Set<string>());
+  // a pessoa mudou a ordem: os relatórios não se arrumam mais sozinhos
+  const ordemDaPessoa = useRef(false);
   useEffect(() => () => { urls.current.forEach(u => URL.revokeObjectURL(u)); }, []);
 
   function guardarUrl(b: Blob) {
@@ -99,6 +101,11 @@ function useLista(aceita: (f: File) => boolean, recusado: string, aviso: ReturnT
         try {
           const bytes = await bytesDo(item.arquivo);
           mudar(item.id, { paginas: await regras.contarPaginas(bytes) });
+          const relatorio = relatorios.relatorioDoTexto(await textoDaPrimeiraPagina(bytes).catch(() => ''));
+          if (relatorio) setItens(atual => {
+            const novos = atual.map(i => (i.id === item.id ? { ...i, relatorio } : i));
+            return ordemDaPessoa.current ? novos : relatorios.naOrdemDosRelatorios(novos);
+          });
           await miniaturasDoPdf(bytes, 64, (_i, img) => mudar(item.id, { miniatura: guardarUrl(img) }), () => false, [0]);
         } catch {
           aviso({ tom: 'erro', titulo: 'Não consegui abrir ' + item.arquivo.name, texto: 'Ele saiu da lista: confira se o PDF abre no computador.' });
@@ -109,6 +116,7 @@ function useLista(aceita: (f: File) => boolean, recusado: string, aviso: ReturnT
   }
 
   function mover(de: number, para: number) {
+    ordemDaPessoa.current = true;
     setItens(atual => arq.moverItem(atual, de, para));
   }
   function tirar(id: number) {
@@ -119,6 +127,7 @@ function useLista(aceita: (f: File) => boolean, recusado: string, aviso: ReturnT
   }
   function limpar() {
     itens.forEach(i => soltarUrl(i.miniatura));
+    ordemDaPessoa.current = false;
     setItens([]);
   }
   /** Soltou o item que estava sendo arrastado em cima do item `para`. */
@@ -171,6 +180,8 @@ export function useFerramentas() {
   const juntar = useLista(f => ehNomeDePdf(f.name) || ferramentas.imagens.ehNomeDeImagem(f.name), 'Só entram PDF e imagem (JPG, PNG, WEBP, GIF ou BMP).', aviso);
   const fotos = useLista(f => ferramentas.imagens.ehNomeDeImagem(f.name), 'Só entram imagens (JPG, PNG, WEBP, GIF ou BMP).', aviso);
   const [paginaDaImagem, setPaginaDaImagem] = useState<ferramentas.pdf.PaginaDaImagem>('a4');
+  // a assinatura dos relatórios contábeis: "CRC: …" sai "CRC/MG: …" (chamado HXFCRM, 09/12/2026)
+  const [crcComMg, setCrcComMg] = useState(true);
   // a planilha
   const [planilha, setPlanilha] = useState<File | null>(null);
   const [destino, setDestino] = useState<ferramentas.planilha.FormatoDeSaida>('xlsx');
@@ -393,8 +404,23 @@ export function useFerramentas() {
   function juntarEBaixar() {
     if (juntar.itens.length < 2) return aviso({ tom: 'info', titulo: 'Escolha ao menos dois arquivos' });
     void fazer(async () => {
-      const bytes = await regras.juntarArquivos(await bytesDaLista(juntar.itens), paginaDaImagem);
+      const arquivos = await bytesDaLista(juntar.itens);
+      let trocados = 0;
+      const assinados: string[] = [];
+      if (crcComMg) {
+        for (const [i, item] of juntar.itens.entries()) {
+          if (!item.relatorio) continue;
+          const trocas = await crcSemEstadoNoPdf(arquivos[i]);
+          if (!trocas.length) continue;
+          if (relatorios.temAssinaturaDigital(arquivos[i])) { assinados.push(item.arquivo.name); continue; }
+          arquivos[i] = await relatorios.trocarCrc(arquivos[i], trocas);
+          trocados += trocas.length;
+        }
+      }
+      const bytes = await regras.juntarArquivos(arquivos, paginaDaImagem);
       baixarBytes(bytes, `${arq.semExtensao(juntar.itens[0].arquivo.name)} - juntado.pdf`, PDF);
+      if (assinados.length) aviso({ tom: 'info', titulo: 'CRC sem o /MG em ' + assinados.join(', '), texto: 'Esse PDF tem assinatura digital, e não mexi nele. Junte o PDF de antes de assinar.' });
+      else if (trocados) aviso({ tom: 'ok', titulo: 'CRC/MG na assinatura', texto: trocados === 1 ? 'Troquei em 1 lugar.' : 'Troquei em ' + trocados + ' lugares.' });
     }, 'Não consegui juntar os arquivos.');
   }
   function imagensEmPdf() {
@@ -433,7 +459,7 @@ export function useFerramentas() {
     modelo, setModelo, lugar, setLugar, primeiro, setPrimeiro, numeroDaPagina, numerar,
     formato, setFormato, resolucao, setResolucao, baixarImagem, baixarTodasAsImagens,
     texto, textoDoOcr, gerarTexto, lerComOcr, baixarTexto, copiarTexto,
-    juntar, fotos, paginaDaImagem, setPaginaDaImagem, juntarEBaixar, imagensEmPdf,
+    juntar, fotos, paginaDaImagem, setPaginaDaImagem, crcComMg, setCrcComMg, juntarEBaixar, imagensEmPdf,
     planilha, escolherPlanilha, limparPlanilha: () => setPlanilha(null), destino, setDestino, converterPlanilhaEscolhida,
   };
 }

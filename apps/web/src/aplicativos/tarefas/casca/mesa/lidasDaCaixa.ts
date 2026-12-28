@@ -83,6 +83,17 @@ export function guardarCaixa(uid: string, texto: string) {
   avisarQueLeu();
 }
 
+/** Marca como lidas fora da central (o pedido visto na janela dos Feedbacks); sem nada novo, não mexe no guardado. */
+export function lerNaCaixa(uid: string, chaves: readonly string[]) {
+  const texto = textoDaCaixa(uid);
+  let v: Partial<EstadoDaCaixa> | null = null;
+  try { v = JSON.parse(texto || 'null') as Partial<EstadoDaCaixa> | null; } catch { /* começa do zero */ }
+  const ja = lidasDoTexto(texto);
+  const novas = chaves.filter(c => !ja.has(c));
+  if (!novas.length) return;
+  guardarCaixa(uid, JSON.stringify({ ...v, lidas: [...new Set([...(v?.lidas || []), ...novas])].slice(-2000), naoLidas: (v?.naoLidas || []).filter(c => !novas.includes(c)) }));
+}
+
 /** As lidas desta pessoa, sempre em dia. */
 export function useLidasDaCaixa(uid: string): ReadonlySet<string> {
   return lidasDoTexto(useTextoDaCaixa(uid));

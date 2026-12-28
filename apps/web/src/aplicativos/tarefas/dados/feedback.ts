@@ -92,6 +92,33 @@ export interface BugDoSuporte {
 /** as mensagens da conversa aberta: carregadas, a lista e, se o banco recusou, o aviso */
 export interface LeituraDaConversa { carregadas: boolean; lista: suporte.MensagemDoFeedback[]; erro?: string }
 
+/** O que chegou para o admin (28/12/2026: o envelope "tem q ficar piscando quando tiver algo novo"): o pedido novo ou a resposta na conversa. */
+export interface NovidadeDoFeedback {
+  /** o pedido, ou o pedido e a hora da resposta */
+  id: string;
+  de: 'pedido' | 'resposta';
+  uid: string; nome: string; texto: string; em: string;
+  bug: boolean;
+}
+
+/** Quantos dias o que chegou fica como novidade (o resto segue na lista dos Feedbacks). */
+export const DIAS_DA_NOVIDADE = 7;
+
+/** As novidades, da mais nova para a mais velha: o pedido ainda em Novo e a conversa que quem mandou respondeu por último; nunca o próprio admin. */
+export function novidadesDosFeedbacks(
+  lista: readonly (Pick<Feedback, 'id' | 'texto' | 'nome' | 'criadoEm' | 'status' | 'tipo' | 'conversa'> & { uid: string })[], eu: string, agora = new Date(),
+): NovidadeDoFeedback[] {
+  const desde = new Date(agora.getTime() - DIAS_DA_NOVIDADE * 864e5).toISOString();
+  return lista.filter(f => !eu || f.uid !== eu).flatMap((f): NovidadeDoFeedback[] => {
+    const base = { uid: f.uid, nome: f.nome || 'Alguém', bug: f.tipo === 'bug' };
+    const c = f.conversa;
+    return [
+      ...(f.status === 'novo' && f.criadoEm >= desde ? [{ ...base, id: f.id, de: 'pedido' as const, texto: f.texto, em: f.criadoEm }] : []),
+      ...(f.status !== 'feito' && c?.ultimaDe === 'autor' && c.ultimaEm >= desde ? [{ ...base, id: f.id + '|' + c.ultimaEm, de: 'resposta' as const, texto: c.ultimoTexto, em: c.ultimaEm }] : []),
+    ];
+  }).sort((a, b) => b.em.localeCompare(a.em));
+}
+
 export interface RepoFeedback {
   exemplos: boolean;
   /** arquivos: os anexos além do print (Vitor, 26/10/2026: "deixa o usuário anexar mais de um arquivo, para enviar junto") */
@@ -102,6 +129,8 @@ export interface RepoFeedback {
   arquivoDoBug(id: string, i?: number): Promise<{ nome: string; bytes: Uint8Array } | null>;
   /** todos os feedbacks (só o admin lê); pedir já começa a ouvir */
   todos(): { carregados: boolean; lista: Feedback[] };
+  /** o que chegou nos últimos dias (só o admin lê), sem carregar a lista toda, que leva os prints; pedir já começa a ouvir */
+  novidades(): { carregadas: boolean; lista: NovidadeDoFeedback[] };
   marcar(id: string, status: SituacaoDoFeedback): Promise<void>;
   /** só o admin: passa a solicitação a quem tem a função de desenvolvedor (o core monta: suporte.delegacaoNova) */
   delegar(id: string, d: suporte.DelegacaoDoFeedback): Promise<void>;
@@ -187,6 +216,7 @@ export function criarFeedbackMemoria(quem: () => string): RepoFeedback {
       lista = lista.map(x => (x.id === id ? { ...x, conversa: resumo } : x));
       mudou();
     },
+    novidades: () => ({ carregadas: true, lista: novidadesDosFeedbacks(lista.filter(x => x.nome !== quem()).map(x => ({ ...x, uid: '' })), '') }),
     meus: () => lista.filter(x => x.nome === quem()).map(x => ({ id: x.id, texto: x.texto, status: x.status, criadoEm: x.criadoEm, tipo: x.tipo, caminho: x.caminho, resolvidoEm: x.resolvidoEm, conversa: x.conversa })),
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

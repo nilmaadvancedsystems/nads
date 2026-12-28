@@ -8,6 +8,7 @@ import { arquivosDoBanco } from './bancos';
 import { conferenciaDoBanco } from './situacaoDoBanco';
 import { conferir } from './conferencia';
 import { movimentoDoExtrato } from './movimento';
+import { naDataDoRazao } from './dataDoRazao';
 
 /** Um dia em que o saldo do razão não bate com o do extrato. */
 export interface DiaDoSaldo { data: string; extrato: number; razao: number; diferenca: number }
@@ -24,7 +25,8 @@ export interface SaldoDoPeriodo {
   dias: DiaDoSaldo[];
 }
 
-export function saldoDoPeriodo(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): SaldoDoPeriodo {
+export function saldoDoPeriodo(empresa: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): SaldoDoPeriodo {
+  const e = naDataDoRazao(empresa, banco, primeiro);
   const ms = [...new Set(meses)].sort();
   const vazio = { completo: false, extrato: 0, razao: 0, bate: false, dias: [] };
   if (!ms.length) return vazio;
