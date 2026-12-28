@@ -33,7 +33,7 @@ describe('a biblioteca da Central de documentos', () => {
       ['dp', 'Ponto setembro', '2026-09'],
     ]);
     // o enviado pelo cliente não volta (não abre); o resto abre
-    expect(itens.map(i => i.abre)).toEqual([false, true, true, true, true]);
+    expect(itens.map(i => i.abre)).toEqual([true, true, true, true, true]);
     expect(itens.find(i => i.pasta === 'dp' && i.nome.startsWith('Ponto'))?.formato).toBe('XLSX');
   });
 

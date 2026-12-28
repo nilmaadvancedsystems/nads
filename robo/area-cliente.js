@@ -1546,7 +1546,9 @@ function iniciarAreaDoCliente(db, log) {
       await doc.ref.delete();
       log('Área do Cliente: documento do RH sob pedido -', id, motivo);
     };
-    if (!snap.exists || snap.get('tipo') !== 'dp' || snap.get('sobPedido') !== true) { await falhar('Este documento não pode ser pedido.'); return; }
+    // o que o próprio cliente mandou pela Área: vem pelo mesmo pedido, com o id do recibo (28/12/2026)
+    if (!snap.exists || snap.get('tipo') === 'mandado') { await tratarMandado(doc, token, id); return; }
+    if (snap.get('tipo') !== 'dp' || snap.get('sobPedido') !== true) { await falhar('Este documento não pode ser pedido.'); return; }
     if (Number(snap.get('partes')) > 0) { await doc.ref.delete(); return; }
     const onde = caminhosDp.get(token + '/' + id);
     if (!onde) { await falhar('O escritório ainda está organizando este documento. Tente de novo em alguns minutos.'); return; }
@@ -1560,6 +1562,36 @@ function iniciarAreaDoCliente(db, log) {
     hashes.delete(token + '/documentos/' + id);
     await doc.ref.delete();
     log('Área do Cliente: documento do RH entregue sob pedido -', onde.nome);
+  }
+
+  // ---------- o que o cliente mandou pela Área (28/12/2026: "o cliente nao pode ver oque ele enviou pq?") ----------
+  // documentos/{id do recibo} com o tipo 'mandado' e os pedaços em {id}~{n}: gravado ao receber; os de antes, quando o
+  // cliente pede (o arquivo do Drive, e só o deste link).
+  async function guardarMandado(token, id, nome, bytes) {
+    const col = espelhoDe(token).collection('documentos');
+    const pedacos = R.pedacosDoPdf(bytes.toString('base64'));
+    // os pedaços primeiro; o documento por último (a tela espera por ele)
+    for (const pd of pedacos) await col.doc(id + '~' + pd.n).set(R.conferirListaBranca('pedacoDp', { base64: pd.base64, n: pd.n, total: pd.total, de: id }));
+    await col.doc(id).set(R.conferirListaBranca('documentoMandado', { tipo: 'mandado', id, nome, tamanho: bytes.length, partes: pedacos.length, atualizadoEm: new Date().toISOString() }));
+  }
+  async function tratarMandado(doc, token, id) {
+    const rec = await db.collection('areaClienteRecebidos').doc(id).get();
+    // de outro link, ou de ninguém: descarta sem dizer nada
+    if (!rec.exists || rec.get('token') !== token) { await doc.ref.delete(); return; }
+    const nome = String(rec.get('nome') || 'documento');
+    const falhar = async erro => {
+      await espelhoDe(token).collection('documentos').doc(id).set(R.conferirListaBranca('documentoMandado', { tipo: 'mandado', id, nome, partes: 0, erro, atualizadoEm: new Date().toISOString() }));
+      await doc.ref.delete();
+      log('Área do Cliente: o que o cliente mandou, sob pedido -', id, erro);
+    };
+    if (!fs.existsSync(DRIVE)) { await falhar('O computador do escritório está sem o Drive agora. Tente mais tarde.'); return; }
+    let bytes;
+    try { bytes = fs.readFileSync(R.caminhoDoRecebido(DRIVE, token, rec.data())); }
+    catch (e) { await falhar('O escritório já guardou este arquivo em outra pasta. Peça pelas Solicitações.'); return; }
+    if (bytes.length > MAIOR_ARQUIVO_DP) { await falhar('Este arquivo é grande demais para abrir por aqui. Peça ao escritório.'); return; }
+    await guardarMandado(token, id, nome, bytes);
+    await doc.ref.delete();
+    log('Área do Cliente: o que o cliente mandou, entregue sob pedido -', id);
   }
 
   async function tratarDanfe(doc, p, chave) {
@@ -1672,6 +1704,8 @@ function iniciarAreaDoCliente(db, log) {
         ...(guiaDoEnvio ? { guiaTipo: guiaDoEnvio.tipo, guiaCompetencia: guiaDoEnvio.competencia, ...(guiaDoEnvio.tributo ? { guiaTributo: guiaDoEnvio.tributo } : {}) } : {}),
       });
       await gravar(token, 'envios/' + doc.id, R.reciboDoEnvio({ id: doc.id, nome: v.envio.nome, tipo: v.envio.tipo, tamanho: v.envio.tamanho, recebidoEm }), 'recibo');
+      // o cliente abre o que mandou; um erro aqui não impede o recibo (sem isto, o pedido dele busca no Drive)
+      try { await guardarMandado(token, doc.id, v.envio.nome, v.envio.buffer); } catch (e) { log('Área do Cliente: o arquivo recebido não ficou para o cliente abrir -', e.message); }
       // o extrato mandado pela Área baixa a pendência do mês (documentosMensal, origem areaCliente), como fazia o portal
       // antigo: a tela de Pendências mostra recebido e a régua para de cobrar (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino").
       // Um erro aqui não impede o recibo.

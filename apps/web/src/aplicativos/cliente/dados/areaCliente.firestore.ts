@@ -569,6 +569,39 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
         return null;
       }
     },
+    // o que o cliente mandou (28/12/2026): os pedaços em documentos/{id do recibo}~{n}. O mandado antes disso não está lá: pede
+    // pela caixa dos chamados, com a marca do documento do RH (o robô que ainda não conhece descarta, sem virar solicitação)
+    async baixarEnviado(token, id) {
+      const pedido = ac.pedidoDeDocumentoDp(id);
+      if (!ehTokenDoLink(token) || !pedido) return { erro: 'Não achamos este arquivo.' };
+      try {
+        const banco = abrir();
+        const nome = ultimo.get(token)?.envios?.find(e => e.id === id)?.nome || 'documento';
+        const juntar = async () => {
+          const s = await getDocs(query(collection(banco, 'areasCliente', token, 'documentos'), where('de', '==', id)));
+          return juntarPedacosDoPdf(s.docs.map(d => d.data()).filter(x => typeof x.base64 === 'string' && typeof x.n === 'number' && typeof x.total === 'number')
+            .map(x => ({ base64: x.base64 as string, n: x.n as number, total: x.total as number })), mimeDoArquivo(nome));
+        };
+        let arquivo = await juntar();
+        if (arquivo) return { nome, arquivo };
+        const inicio = new Date(Date.now() - 60_000).toISOString();
+        await addDoc(collection(banco, 'areaClienteChamados'), { token, ...pedido, criadoEm: serverTimestamp() });
+        const erro = await new Promise<string>(ok => {
+          const acabar = (r: string) => { clearTimeout(fim); parar(); ok(r); };
+          const fim = setTimeout(() => acabar('O escritório não respondeu a tempo. Tente de novo em alguns minutos.'), 60_000);
+          const parar = onSnapshot(doc(banco, 'areasCliente', token, 'documentos', id), s => {
+            const x = s.data();
+            if (x && Number(x.partes) > 0) acabar('');
+            else if (x && x.erro && String(x.atualizadoEm || '') >= inicio) acabar(String(x.erro));
+          }, e => acabar(mensagemDoErro(e)));
+        });
+        if (erro) return { erro };
+        arquivo = await juntar();
+        return arquivo ? { nome, arquivo } : { erro: 'O arquivo chegou incompleto. Tente de novo.' };
+      } catch (e) {
+        return { erro: mensagemDoErro(e) };
+      }
+    },
     async baixarComprovante() { return null; },
 
     // a DANFE (12/11/2026): se já está no espelho (documentos/danfe-<chave>), baixa; senão pede pela caixa dos chamados
@@ -699,6 +732,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     responderChamado: (token, id, texto) => de(token).responderChamado(tk(token), id, texto),
     baixarGuia: (token, id) => de(token).baixarGuia(tk(token), id),
     baixarDocumento: (token, id) => de(token).baixarDocumento(tk(token), id),
+    baixarEnviado: (token, id) => de(token).baixarEnviado(tk(token), id),
     baixarComprovante: (token, id) => de(token).baixarComprovante(tk(token), id),
     baixarDocumentoDp: (token, id) => de(token).baixarDocumentoDp(tk(token), id),
     notasDoMes: (token, codigo, mes) => de(token).notasDoMes(tk(token), codigo, mes),

@@ -49,7 +49,7 @@ export function useDocumentos({ token, area }: DaCasca) {
       case 'dp': return repoAreaCliente.baixarDocumentoDp(token, i.origem.id);
       case 'danfe': return repoAreaCliente.pedirDanfe(token, i.origem.chave ?? '');
       case 'escritorio': return repoAreaCliente.baixarDocumento(token, i.origem.id);
-      default: return Promise.resolve({ erro: 'O que você enviou fica com o escritório.' });
+      case 'envio': return repoAreaCliente.baixarEnviado(token, i.origem.id);
     }
   }
   async function baixar(i: ItemDaBiblioteca) {
@@ -76,7 +76,7 @@ export function useDocumentos({ token, area }: DaCasca) {
     if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue))) setMarcados(new Set());
   };
 
-  const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
+  const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i) + (i.origem.tipo === 'envio' && !i.recusado && !i.detalhe.includes('aprovado pelo') ? ' · recebido' : ''), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
   const trocar = (s: ReadonlySet<string>, chave: string) => { const n2 = new Set(s); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; };
   const meses = [...new Set(itens.map(i => i.mes))];
   return {

@@ -180,6 +180,8 @@ export interface RepoAreaCliente {
   baixarGuia(token: string, id: string): Promise<{ nome: string; arquivo: Blob } | null>;
   /** o arquivo de um documento do escritório (deixa de ser "novo"); null quando não tem */
   baixarDocumento(token: string, id: string): Promise<{ nome: string; arquivo: Blob } | null>;
+  /** o que o cliente mandou pela Área, pelo id do recibo (28/12/2026); o que ainda não está no espelho, o robô busca no Drive */
+  baixarEnviado(token: string, id: string): Promise<{ nome: string; arquivo: Blob } | { erro: string }>;
   /** o comprovante de uma guia paga; null quando não tem */
   baixarComprovante(token: string, id: string): Promise<{ nome: string; arquivo: Blob } | null>;
   /** um documento do DP do Registro (a folha, o recibo, as férias…); null quando não tem */

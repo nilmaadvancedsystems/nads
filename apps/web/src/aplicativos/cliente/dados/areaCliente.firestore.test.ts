@@ -273,6 +273,40 @@ describe('o Registro (12/11/2026)', () => {
   });
 });
 
+describe('o que o cliente mandou (28/12/2026)', () => {
+  const PEDACO = { base64: btoa('abc'), n: 0, total: 1, de: 'e1' };
+  const espera = () => new Promise(r => setTimeout(r, 0));
+  it('já no espelho: abre direto, com o nome do recibo, sem pedir ao robô', async () => {
+    const repo = criarRepoAreaClienteFirestore();
+    abrirComEspelho(repo);
+    falso.pdf.push(PEDACO);
+    const r = await repo.baixarEnviado(TOKEN, 'e1');
+    expect(r).toMatchObject({ nome: 'extrato.pdf' });
+    expect('arquivo' in r && await r.arquivo.text()).toBe('abc');
+    expect(falso.gravados).toEqual([]);
+  });
+  it('mandado antes: pede ao robô, com a marca que não vira solicitação, e abre quando chega', async () => {
+    const repo = criarRepoAreaClienteFirestore();
+    abrirComEspelho(repo);
+    const indo = repo.baixarEnviado(TOKEN, 'e1');
+    await espera();
+    expect(falso.gravados).toEqual([{ caminho: 'areaClienteChamados', dados: { token: TOKEN, tipo: 'documento', titulo: 'DOCUMENTO DO DP', texto: 'docdp:e1', criadoEm: 'HORA-DO-SERVIDOR' } }]);
+    falso.pdf.push(PEDACO);
+    ouvinte(RAIZ + '/documentos/e1').proximo(docSnap(null));
+    ouvinte(RAIZ + '/documentos/e1').proximo(docSnap({ tipo: 'mandado', partes: 1 }));
+    expect(await indo).toMatchObject({ nome: 'extrato.pdf' });
+  });
+  it('o erro do robô chega à tela; o erro velho não conta', async () => {
+    const repo = criarRepoAreaClienteFirestore();
+    abrirComEspelho(repo);
+    const indo = repo.baixarEnviado(TOKEN, 'e1');
+    await espera();
+    ouvinte(RAIZ + '/documentos/e1').proximo(docSnap({ partes: 0, erro: 'velho', atualizadoEm: '2026-01-01T00:00:00.000Z' }));
+    ouvinte(RAIZ + '/documentos/e1').proximo(docSnap({ partes: 0, erro: 'Em outra pasta.', atualizadoEm: new Date().toISOString() }));
+    expect(await indo).toEqual({ erro: 'Em outra pasta.' });
+  });
+});
+
 // o modo desenvolvedor do nads (13/11/2026): a Área do Cliente aberta dentro da Tarefas lê o banco, mas nada sai dela
 describe('no modo desenvolvedor', () => {
   beforeEach(() => {

@@ -12,6 +12,17 @@ import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
 import { documentoFormatado, estadoDoEspelho } from './espelho';
 
+/** um .zip de verdade, para a prévia do que tem dentro */
+async function zipDeExemplo(nomeDoZip: string): Promise<{ nome: string; arquivo: Blob }> {
+  const pdf = async (nome: string) => new Uint8Array(await pdfDeExemplo(['DOCUMENTO DE EXEMPLO', nome, 'Nilma Contabilidade']).arrayBuffer());
+  const bytes = tarefas.zipSemCompressao([
+    { nome: 'Extratos/Extrato do banco 10-2026.pdf', bytes: await pdf('Extrato do banco') }, { nome: 'Extratos/Extrato do banco 11-2026.pdf', bytes: await pdf('Extrato do banco') },
+    { nome: 'Recibo de aluguel.pdf', bytes: await pdf('Recibo de aluguel') }, { nome: 'Contas a pagar.xlsx', bytes: new Uint8Array(2048) },
+    { nome: 'Nota 1842.xml', bytes: new TextEncoder().encode('<nota><numero>1842</numero><cliente>Exemplo Comércio Ltda</cliente><valor>350.00</valor></nota>') },
+  ]);
+  return { nome: formatos.slug(nomeDoZip.replace(/\.zip$/i, '')) + '.zip', arquivo: new Blob([bytes as BlobPart], { type: 'application/zip' }) };
+}
+
 export const TOKEN_DE_EXEMPLO = 'exemplo';
 export const TOKEN_COMO_NO_BANCO = 'exemplo-real';
 /** o link de exemplo que pede senha (18/11/2026: "a area de cliente vai ter senha de acesso"): só a tela de entrar */
@@ -531,19 +542,17 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
       const d = de(token)?.documentos.find(x => x.id === id);
       if (!d) return null;
       if (d.novo) mudar(token, e => ({ ...e, documentos: e.documentos.map(x => x.id === id ? { ...x, novo: false } : x) }));
-      if (d.formato === 'ZIP') {
-        const pdf = async (nome: string) => new Uint8Array(await pdfDeExemplo(['DOCUMENTO DE EXEMPLO', nome, 'Nilma Contabilidade']).arrayBuffer());
-        const bytes = tarefas.zipSemCompressao([
-          { nome: 'Extratos/Extrato do banco 10-2026.pdf', bytes: await pdf('Extrato do banco') }, { nome: 'Extratos/Extrato do banco 11-2026.pdf', bytes: await pdf('Extrato do banco') },
-          { nome: 'Recibo de aluguel.pdf', bytes: await pdf('Recibo de aluguel') }, { nome: 'Contas a pagar.xlsx', bytes: new Uint8Array(2048) },
-          { nome: 'Nota 1842.xml', bytes: new TextEncoder().encode('<nota><numero>1842</numero><cliente>Exemplo Comércio Ltda</cliente><valor>350.00</valor></nota>') },
-        ]);
-        return { nome: formatos.slug(d.nome.replace(/\.zip$/i, '')) + '.zip', arquivo: new Blob([bytes as BlobPart], { type: 'application/zip' }) };
-      }
+      if (d.formato === 'ZIP') return zipDeExemplo(d.nome);
       return {
         nome: formatos.slug(d.nome) + (d.competencia ? '-' + d.competencia : '') + '.pdf',
         arquivo: pdfDeExemplo(['DOCUMENTO DE EXEMPLO', d.nome, d.competencia ? 'Referente a ' + formatos.rot(d.competencia) : '', 'Nilma Contabilidade']),
       };
+    },
+    async baixarEnviado(token, id) {
+      const e = de(token)?.envios.find(x => x.id === id);
+      if (!e) return { erro: 'Não achamos este arquivo.' };
+      if (/\.zip$/i.test(e.nome)) return zipDeExemplo(e.nome);
+      return { nome: e.nome.replace(/\.[a-z0-9]{2,5}$/i, '') + '.pdf', arquivo: pdfDeExemplo(['DOCUMENTO DE EXEMPLO', e.nome, 'Enviado por você', 'Nilma Contabilidade']) };
     },
     async baixarComprovante(token, id) {
       const p = de(token)?.pagas.find(x => x.id === id);

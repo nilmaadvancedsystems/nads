@@ -11,9 +11,10 @@
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
 import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
 import { MenuDaPagina } from '../partes/MenuDaPagina';
+import type { OpcaoDaTela } from '../partes/opcoesDaTela';
 import { semNatal } from '../dados/aparencia';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useLocation } from 'react-router';
+import { useHref, useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
 import { BuscaGeral } from '../partes/BuscaGeral';
 import { Tutorial } from '../partes/Tutorial';
@@ -58,6 +59,7 @@ function Area() {
   const abrirEnvio = useJanelaDeEnvio(daCasca);
   const conversa = useConversinha(daCasca);
   const raiz = useRef<HTMLDivElement>(null);
+  const enderecoDaArea = useHref('/cliente/' + encodeURIComponent(vm.token));
   /** a dica do menu com o atalho: "RH (Alt+4)" */
   const dicaDaAba = (a: { id: string; rotulo: string }) => a.rotulo + ' (Alt+' + (vm.abas.findIndex(x => x.id === a.id) + 1) + ')';
   // o aviso "Falta mandar" do sino abre o envio já no tipo (17/11/2026, ficha o-que-falta-mandar)
@@ -79,6 +81,27 @@ function Area() {
   const abrirWhatsapp = (assunto?: unknown) => {
     if (vm.exemplos) { toast('Na versão de exemplo o WhatsApp não abre.'); return; }
     window.open(c.whatsappLink + (typeof assunto === 'string' ? '?text=' + encodeURIComponent(assunto) : ''), '_blank', 'noopener');
+  };
+
+  /** o botão direito fora da página (28/12/2026: "botao direito na pesquisa" e "sidebar"): a busca, a seção da lateral, e o resto */
+  const opcoesDaCasca = ({ busca, secao }: { busca: boolean; secao: string }): { titulo: string; opcoes: OpcaoDaTela[] } => {
+    const paginas = vm.abas.map((a): OpcaoDaTela => ({ rotulo: a.rotulo, icone: a.icone, vista: vm.aba === a.id, fazer: () => vm.irPara(a.id) }));
+    if (busca) return { titulo: '', opcoes: [{ rotulo: 'Buscar', icone: 'search', fazer: vm.busca.abrir }, { rotulo: 'Colar e buscar', icone: 'copiar', fazer: () => void vm.busca.colar() }, ...paginas] };
+    const a = vm.abas.find(x => x.id === secao);
+    if (a) return { titulo: a.rotulo, opcoes: [
+      { rotulo: 'Abrir', icone: a.icone, fazer: () => vm.irPara(a.id) },
+      ...(vm.noApp ? [] : [{ rotulo: 'Abrir em outra aba', icone: 'link' as const, fazer: () => { window.open(enderecoDaArea + '/' + a.id, '_blank'); } }]),
+    ] };
+    const escuro = raiz.current?.querySelector<HTMLElement>('.cli-aparencia-opcao.ativa')?.title !== 'Claro';
+    return { titulo: '', opcoes: [
+      { rotulo: 'Nova solicitação', icone: 'plus', fazer: () => vm.irPara('chamados') },
+      { rotulo: 'Enviar documento', icone: 'upload', fazer: () => void abrirEnvio() },
+      { rotulo: vm.recolhida ? 'Mostrar barra lateral' : 'Ocultar barra lateral', icone: 'painel', fazer: vm.alternarLateral },
+      // pelo botão da Aparência, que também cuida do OLED
+      { rotulo: escuro ? 'Modo claro' : 'Modo escuro', icone: escuro ? 'sun' : 'moon', fazer: () => raiz.current?.querySelector<HTMLElement>('.cli-aparencia-opcao[title="' + (escuro ? 'Claro' : 'Escuro') + '"]')?.click() },
+      { rotulo: 'Ver o tutorial', icone: 'ajuda', fazer: vm.tutorial.abrir },
+      ...paginas,
+    ] };
   };
 
   // sem empresa, ou com o link pedindo a senha: a tela de entrar inteira, com a cara do site (23/12/2026)
@@ -103,7 +126,7 @@ function Area() {
                 {vm.abas.filter(a => !a.administrativo).map(a => {
                   const conta = vm.contadores[a.id];
                   return (
-                    <button key={a.id} type="button" title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                    <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
                       <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                       {!!conta && <span className={'subnav-count' + (a.id === 'guias' ? ' cli-conta-ruim' : '')} title={a.id === 'guias' ? 'Guias vencidas' : 'Documentos novos'}>{conta}</span>}
                     </button>
@@ -112,7 +135,7 @@ function Area() {
                 <p className="subnav-title">Administrativo</p>
                 {/* o Faturamento, os Dados cadastrais e o Fale com o escritório viraram telas (12/11/2026) */}
                 {vm.abas.filter(a => a.administrativo).map(a => (
-                  <button key={a.id} type="button" title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                  <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
                     <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                   </button>
                 ))}
@@ -276,11 +299,7 @@ function Area() {
       </div>
       {/* o botão direito com as opções da página e os atalhos do teclado (28/12/2026) */}
       {valido && <MenuDaPagina raiz={raiz} perguntar={conversa.abrir}
-        daBusca={[
-          { rotulo: 'Buscar', icone: 'search', fazer: vm.busca.abrir },
-          { rotulo: 'Colar e buscar', icone: 'copiar', fazer: () => void vm.busca.colar() },
-          ...vm.abas.map(a => ({ rotulo: a.rotulo, icone: a.icone, vista: vm.aba === a.id, fazer: () => vm.irPara(a.id) })),
-        ]}
+        daCasca={opcoesDaCasca}
         atalhos={[
           ...vm.abas.map((a, i) => ({ rotulo: a.rotulo, atalho: 'Alt+' + (i + 1), fazer: () => vm.irPara(a.id) })),
           { rotulo: 'Nova solicitação', atalho: 'Alt+N', fazer: () => vm.irPara('chamados') },

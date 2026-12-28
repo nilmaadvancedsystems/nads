@@ -32,6 +32,15 @@ igual('chamado: chamadoId com barra (caminho) não passa', R.validarPedidoDeCham
 igual('chamado: resposta com chamadoId bom', R.validarPedidoDeChamado(Object.assign({}, chamadoOk, { chamadoId: 'Abc_12-3' })).pedido.chamadoId, 'Abc_12-3');
 igual('chamado: pedido vazio', R.validarPedidoDeChamado(null).erro, 'pedido vazio');
 
+// ---------- 1b. o cliente abre o que mandou (28/12/2026) ----------
+const recebido = { token: TOKEN, pastaDrive: path.join('2026', '309 - X', 'ÁREA DO CLIENTE', '12'), arquivoDrive: 'nota.zip' };
+const DRIVE_T = path.resolve('drive-de-teste');
+igual('o recebido deste link: o caminho dentro do Drive', R.caminhoDoRecebido(DRIVE_T, TOKEN, recebido), path.join(DRIVE_T, recebido.pastaDrive, 'nota.zip'));
+igual('o recebido de outro link não abre', R.caminhoDoRecebido(DRIVE_T, OUTRO, recebido), '');
+igual('o caminho que sai do Drive não abre', R.caminhoDoRecebido(DRIVE_T, TOKEN, Object.assign({}, recebido, { pastaDrive: '..', arquivoDrive: 'x.pdf' })), '');
+igual('sem registro, nada', R.caminhoDoRecebido(DRIVE_T, TOKEN, null), '');
+igual('o documento mandado passa na lista branca', joga(() => R.conferirListaBranca('documentoMandado', { tipo: 'mandado', id: 'a', nome: 'n', tamanho: 1, partes: 1, atualizadoEm: 'x' })), '');
+
 // ---------- 2. token inexistente: descartado ----------
 const vCh = R.validarPedidoDeChamado(chamadoOk);
 const ctxCh = { linkExiste: true, contagem: null, dia: '2026-10-16', espelhoExiste: false, chamado: null };

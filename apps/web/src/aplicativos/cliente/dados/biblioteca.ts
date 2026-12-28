@@ -2,7 +2,7 @@
 // entre as propostas: "biblioteca com pastas"). Junta o que a área já tem, em vez de ficar vazia até o robô mandar os
 // documentos do escritório: as guias (o PDF), os documentos do DP (a folha, os recibos, as férias…), as DANFEs que o
 // cliente pediu, os documentos do escritório (quando houver) e o que o cliente enviou (o recibo: o arquivo fica no
-// Drive do escritório, não volta). Cada item com a pasta, o mês de referência (o agrupamento da lista) e se abre.
+// Drive do escritório, e uma cópia volta para ele abrir). Cada item com a pasta, o mês de referência (o agrupamento da lista) e se abre.
 import { areaCliente as ac, formatos } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { ROTULO_DA_AREA, type DocumentoDoCliente, type FormatoDoArquivo } from './areaCliente';
@@ -45,6 +45,7 @@ export interface ItemDaBiblioteca {
   novo: boolean;
   /** dá para ver e baixar (o enviado pelo cliente não volta) */
   abre: boolean;
+  /** o cliente mandou e o escritório recusou: o motivo fica à vista, fora do grupo dos iguais */ recusado?: boolean;
   origem: { tipo: 'guia' | 'dp' | 'danfe' | 'escritorio' | 'envio'; id: string; chave?: string };
 }
 
@@ -122,7 +123,7 @@ export function bibliotecaDoCliente(e: {
       detalhe: (ROTULO_DO_ENVIO.get(x.tipo) ?? 'Documento') + (x.recusa ? ' · recusado pelo escritório: ' + x.recusa.motivo
         : x.aprovado ? ' · aprovado pelo escritório em ' + new Date(x.aprovado.em).toLocaleDateString('pt-BR')
         : ' · recebido pelo escritório em ' + new Date(x.recebidoEm).toLocaleDateString('pt-BR')),
-      mes: formatos.diaEmBrasilia(x.recebidoEm).slice(0, 7), data: formatos.diaEmBrasilia(x.recebidoEm), formato: formatoPeloNome(x.nome), novo: false, abre: false,
+      mes: formatos.diaEmBrasilia(x.recebidoEm).slice(0, 7), data: formatos.diaEmBrasilia(x.recebidoEm), formato: formatoPeloNome(x.nome), novo: false, abre: true, ...(x.recusa ? { recusado: true } : {}),
       origem: { tipo: 'envio' as const, id: x.id },
     })),
   ];
@@ -175,7 +176,7 @@ export function juntarIguais(itens: readonly ItemDaBiblioteca[]): ({ nome: strin
   const por = new Map<string, ItemDaBiblioteca[]>();
   const chaveDe = (i: ItemDaBiblioteca) => {
     const base = semNumeros(i.nome);
-    return i.pasta === 'guias' || !i.abre || base === i.nome || base.replace(/[^\p{L}]/gu, '').length < 3 ? '' : semAcento(base) + '|' + i.formato;
+    return i.pasta === 'guias' || !i.abre || i.recusado || base === i.nome || base.replace(/[^\p{L}]/gu, '').length < 3 ? '' : semAcento(base) + '|' + i.formato;
   };
   for (const i of itens) { const k = chaveDe(i); if (k) por.set(k, [...(por.get(k) ?? []), i]); }
   const saida: ReturnType<typeof juntarIguais> = [];
@@ -219,7 +220,7 @@ export function nomeDoZip(empresa: string, mes?: string, oQue = 'Documentos'): s
 /**
  * A linha de baixo enxuta da Central (16/11/2026: o dono apresentou a área e ouviu "muita informação"). Tira da linha
  * de baixo o que já está na mesma linha ou no título do mês: o vencimento ("vence em 24/11" — a data já está na coluna),
- * o "referente a 10/2026" (é o mês do grupo), o "recebido pelo escritório em …" (já tem o Recebido no fim), o número e a
+ * o "referente a 10/2026" (é o mês do grupo), o "recebido pelo escritório em …" (a Central põe só "recebido"), o número e a
  * série da nota (o número já está no nome), o código interno do funcionário no DP ("f2") e o que repete o nome
  * ("Folha de pagamento" em "Folha de pagamento 10-2026"). Da guia fica só o valor. O detalhe completo continua no item (a busca usa ele); vazio = sem linha de baixo.
  */

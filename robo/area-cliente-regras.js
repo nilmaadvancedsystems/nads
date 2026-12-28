@@ -770,6 +770,8 @@ const CAMPOS_DO_ESPELHO = {
   entregas: ['itens', 'atualizadoEm'],
   itemEntrega: ['id', 'titulo', 'competencia'],
   // a DANFE pedida pelo relatório do dia (12/11/2026): documentos/danfe-<chave> (os pedaços como os do DP)
+  // o que o cliente mandou pela Área, para ele abrir de novo (28/12/2026: "o cliente nao pode ver oque ele enviou pq?")
+  documentoMandado: ['tipo', 'id', 'nome', 'tamanho', 'partes', 'erro', 'atualizadoEm'],
   documentoDanfe: ['tipo', 'id', 'nome', 'chave', 'partes', 'erro', 'atualizadoEm'],
   // o Faturamento (12/11/2026): resumo/faturamento, os meses de cada empresa pelas notas emitidas no SIEG
   // a receita do PGDAS-D no mês e a data da consulta no e-CAC (25/11/2026)
@@ -812,6 +814,14 @@ const CAMPOS_DO_ESPELHO = {
 const DENTRO = { recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
 
 /** Joga erro se o documento tiver um campo fora da lista branca (em qualquer nível). Devolve o próprio documento. */
+/** Onde está no Drive o arquivo que o cliente mandou (areaClienteRecebidos); '' quando o registro é de outro link ou o caminho sai do Drive. */
+function caminhoDoRecebido(drive, token, rec) {
+  const caminho = require('path');
+  if (!rec || rec.token !== token || !rec.pastaDrive || !rec.arquivoDrive) return '';
+  const raiz = caminho.resolve(drive), arquivo = caminho.resolve(raiz, String(rec.pastaDrive), String(rec.arquivoDrive));
+  return arquivo.startsWith(raiz.endsWith(caminho.sep) ? raiz : raiz + caminho.sep) ? arquivo : '';
+}
+
 function conferirListaBranca(tipo, doc) {
   const permitidos = CAMPOS_DO_ESPELHO[tipo];
   if (!permitidos) throw new Error('espelho: tipo desconhecido ' + tipo);
@@ -856,5 +866,5 @@ module.exports = {
   validarPedidoDeChamado, cabeNoLimite, contarNoLimite, decidirChamado, mensagemDoCliente, chamadoNovo, situacaoDepoisDoCliente,
   chamadoInterno, mesmoConjunto, linksDoChamado,
   MIMES_ACEITOS, tipoPelosBytes, validarPedidoDeEnvio, decidirEnvio, nomeNoDrive,
-  CAMPOS_DO_ESPELHO, conferirListaBranca, estavel, hashDoEspelho,
+  CAMPOS_DO_ESPELHO, caminhoDoRecebido, conferirListaBranca, estavel, hashDoEspelho,
 };

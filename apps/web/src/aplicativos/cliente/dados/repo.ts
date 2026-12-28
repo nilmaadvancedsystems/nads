@@ -19,6 +19,7 @@ export function porToken(escolher: (token: string) => RepoAreaCliente): RepoArea
     avaliarChamado: (token, id, nota, comentario) => escolher(token).avaliarChamado(token, id, nota, comentario),
     baixarGuia: (token, id) => escolher(token).baixarGuia(token, id),
     baixarDocumento: (token, id) => escolher(token).baixarDocumento(token, id),
+    baixarEnviado: (token, id) => escolher(token).baixarEnviado(token, id),
     baixarComprovante: (token, id) => escolher(token).baixarComprovante(token, id),
     baixarDocumentoDp: (token, id) => escolher(token).baixarDocumentoDp(token, id),
     notasDoMes: (token, codigo, mes) => escolher(token).notasDoMes(token, codigo, mes),
