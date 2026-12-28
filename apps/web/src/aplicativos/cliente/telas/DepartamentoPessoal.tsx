@@ -19,7 +19,6 @@ import { ACEITA_FOTO, fotoQuadrada, urlDaFoto } from '../partes/foto';
 import { Vazio } from '../partes/Vazio';
 import { AVISOS_DA_DEMISSAO, MOTIVOS_DA_DEMISSAO, avisosDoMotivo, contaDaAdmissao, contaDasFerias, marcarNoCalendario, mesDasFerias, primeiraDataDasFerias, type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias } from '../dados/regras';
 import { formatos, sci } from '@nads/core';
-import { Colunas } from './Administrativo';
 import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
@@ -721,8 +720,12 @@ export function DepartamentoPessoal(props: DaCasca) {
                 </details>
               )}
             </div>
-            <div className="cli-cf-grafico">
-              <Colunas colunas={vm.folhaColunas} eixo={vm.folhaEixo} rotulo="O custo da folha mês a mês. Passe o mouse ou toque num mês para ver o custo dele" onFoco={vm.focarFolha} compacto />
+            <div className="cli-cf-lista" role="group" aria-label="O custo da folha nos últimos meses">
+              {vm.folhaLista.map(m => (
+                <button key={m.chave} type="button" className={m.foco ? 'escolhido' : ''} aria-pressed={m.foco} aria-label={m.aria} onClick={m.escolher}>
+                  <span>{m.mes}</span><span className="cli-cf-barra"><span style={{ width: m.largura + '%' }} /></span><b className="cli-valor">{m.valor}</b>
+                </button>
+              ))}
             </div>
           </div>
         </section>

@@ -784,6 +784,9 @@ button.cli-numero:hover{border-color:var(--border);box-shadow:var(--cli-sombra-a
 .cli-app .cli-coluna-mes.destaque:not(.escolhida) .cli-col-fat{background:color-mix(in srgb,var(--ink) 48%,transparent);}
 .cli-app .cli-so-estreito-in{display:none;}
 @media (max-width:560px){.cli-app .cli-so-largo-in{display:none;}.cli-app .cli-so-estreito-in{display:inline;}}
+/* o gráfico estreito numa tela larga (28/12/2026: na folha, os meses ficavam um por cima do outro): só "jan", "fev" */
+.cli-app .cli-grafico{container-type:inline-size;}
+@container (max-width:600px){.cli-app .cli-meses .cli-so-largo-in{display:none;}.cli-app .cli-meses .cli-so-estreito-in{display:inline;}}
 .cli-app .cli-partes.alta{height:30px;gap:2px;margin-bottom:14px;}
 .cli-app .cli-partes.alta > span{display:flex;align-items:center;padding:0 10px;border-radius:4px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;}
 .cli-app .cli-partes.alta > .cli-parte-nfe{color:#fff;}
@@ -2015,6 +2018,22 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 .cli-app .cli-cf-grafico{display:block;height:auto;padding:0;border:0;}
 .cli-app .cli-cf-corpo{align-items:center;}
 .cli-app .cli-cf-partes{padding-top:12px;border-top:1px solid var(--cli-fio);}
+/* 28/12/2026 (o dono escolheu entre três desenhos): os 6 últimos meses em lista, a barra e o valor; o mês escolhido no azul do RH */
+.cli-app .cli-cf-corpo{gap:44px;}
+.cli-app .cli-cf-lista{display:grid;gap:2px;margin:0 -10px;}
+.cli-app .cli-cf-lista button{display:grid;grid-template-columns:44px minmax(0,1fr) 104px;align-items:center;gap:12px;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--ink-muted);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;}
+.cli-app .cli-cf-lista button:hover{background:var(--cli-passa);}
+.cli-app .cli-cf-lista button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cli-app .cli-cf-lista b{font-weight:500;text-align:right;white-space:nowrap;}
+.cli-app .cli-cf-barra{height:12px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);overflow:hidden;}
+.cli-app .cli-cf-barra > span{display:block;height:100%;border-radius:99px;background:color-mix(in srgb,var(--ink) 26%,transparent);transition:background .2s;transform-origin:left;animation:cli-cf-cresce .5s cubic-bezier(.2,.7,.2,1) backwards;}
+.cli-app .cli-cf-lista .escolhido{color:var(--ink);font-weight:700;}
+.cli-app .cli-cf-lista .escolhido b{font-weight:700;}
+.cli-app .cli-cf-lista .escolhido .cli-cf-barra > span{background:var(--cli-cf-azul);}
+.cli-app .cli-cf-lista{--cli-cf-azul:light-dark(#2563eb,#60a5fa);}
+@keyframes cli-cf-cresce{from{transform:scaleX(0);}}
+@media (max-width:767px){.cli-app .cli-cf-corpo{gap:20px;}}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-cf-barra > span{transition:none;animation:none;}}
 
 /* as janelas de férias e de admissão refeitas (13/11/2026: "melhore visualmente esses dois, principalmente a parte de
    programar férias"): o título à esquerda, os botões à direita; a pessoa por cartões, os dias em botões e a conta */

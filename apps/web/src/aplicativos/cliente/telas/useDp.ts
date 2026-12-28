@@ -23,7 +23,6 @@ import {
   type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias,
 } from '../dados/regras';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
-import { curto, topoDoEixo, type ColunaDoGrafico } from './useAdministrativo';
 
 export type Pedido = 'admissao' | 'ferias' | 'demissao';
 /** a admissão em branco (com os padrões: SSP, Rua, 44 horas, não trabalha à noite) */
@@ -152,7 +151,9 @@ export function useDp({ token, area, hoje }: DaCasca) {
 
   // o custo da folha mês a mês (as guias do FGTS): os salários (a base) e o FGTS, empilhados
   const historico = area.pessoal?.historico ?? [];
-  const topoDaFolha = topoDoEixo(Math.max(1, ...historico.map(m => m.base + m.fgts)));
+  // (28/12/2026) em lista, os 6 últimos meses com o valor de cada um; o ano só aparece no mês de outro ano
+  const mesesDaFolha = historico.slice(-6).reverse();
+  const maiorFolha = Math.max(1, ...mesesDaFolha.map(m => m.base + m.fgts));
   // o mês em foco no gráfico (13/11/2026: o gráfico do Faturamento): o último, até passar o mouse ou clicar noutro
   const iFoco = focoDaFolha != null && focoDaFolha < historico.length ? focoDaFolha : historico.length - 1;
   const ultimoDaFolha = historico[iFoco];
@@ -183,14 +184,13 @@ export function useDp({ token, area, hoje }: DaCasca) {
     feriasDoFuncionario: (id: string) => { const x = feriasDe.get(id); return x ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao], texto: x.texto } : null; },
     // o custo da folha
     // as colunas do custo, no mesmo gráfico do Faturamento
-    folhaColunas: historico.map((m, i): ColunaDoGrafico => ({
-      chave: m.competencia, altura: Math.max(1, Math.round(((m.base + m.fgts) / topoDaFolha) * 1000) / 10), vazia: false,
-      foco: i === iFoco, destaque: false, apagada: false, valor: curto(m.base + m.fgts),
+    folhaLista: mesesDaFolha.map((m, i) => ({
+      chave: m.competencia, foco: historico.length - 1 - i === iFoco, largura: Math.max(2, Math.round(((m.base + m.fgts) / maiorFolha) * 1000) / 10),
+      mes: m.competencia.slice(0, 4) === mesesDaFolha[0].competencia.slice(0, 4) ? formatos.mesCurto(m.competencia).split('/')[0] : formatos.mesCurto(m.competencia),
+      valor: formatos.reais(m.base + m.fgts),
       aria: formatos.capital(formatos.rot(m.competencia).toLowerCase()) + ': ' + formatos.reais(m.base + m.fgts) + ' (salários ' + formatos.reais(m.base) + ' + FGTS ' + formatos.reais(m.fgts) + ')',
-      rotulo: formatos.mesCurto(m.competencia), rotuloCurto: formatos.mesCurto(m.competencia).split('/')[0],
+      escolher: () => setFocoDaFolha(historico.length - 1 - i),
     })),
-    folhaEixo: [0, topoDaFolha / 2, topoDaFolha].map(v => ({ valor: v ? curto(v) : '0', posicao: Math.round((v / topoDaFolha) * 1000) / 10 })),
-    focarFolha: (i: number | null) => { if (i != null) setFocoDaFolha(i); },
     custoDoMes: ultimoDaFolha ? {
       mes: formatos.capital(formatos.rot(ultimoDaFolha.competencia).toLowerCase()),
       salarios: formatos.reais(ultimoDaFolha.base), fgts: formatos.reais(ultimoDaFolha.fgts), total: formatos.reais(ultimoDaFolha.base + ultimoDaFolha.fgts),

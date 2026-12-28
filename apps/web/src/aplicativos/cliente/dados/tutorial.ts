@@ -79,7 +79,7 @@ const PASSOS: Base[] = [
     texto: 'Quem precisa tirar férias, a vencida primeiro.',
     marcas: [{ alvo: '.cli-fe-linha .cli-eq-ferias', texto: 'Em dia, vence logo ou vencida' }, { alvo: '.cli-fe-linha .btn', texto: 'Marque os dias no calendário e envie ao escritório' }] },
   { id: 'custo', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="folha"]', alvo: '.cli-cf', titulo: 'Quanto custa a folha', icone: 'barChart',
-    texto: 'O total do mês, os salários, o FGTS e o líquido pago; os descontos em Ver detalhes. Toque num mês do gráfico para comparar.' },
+    texto: 'O total do mês, os salários, o FGTS e o líquido pago; os descontos em Ver detalhes. Toque num mês da lista para comparar.' },
   { id: 'folha', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="folha"]', alvo: '.cli-reg-folha', titulo: 'Os documentos da folha', icone: 'arquivo',
     texto: 'A folha, os recibos, as férias e as guias do mês, por tipo.',
     marcas: [{ alvo: '.cli-reg-folha .cli-baixar-tudo', texto: 'O mês inteiro num .zip' }, { alvo: '.cli-reg-folha .chip-f', texto: 'Troque o mês' }] },
