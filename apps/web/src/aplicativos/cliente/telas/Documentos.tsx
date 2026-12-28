@@ -14,6 +14,7 @@ import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
 import { Fragment } from 'react';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
+import { Laco } from '../partes/Laco';
 import { Vazio } from '../partes/Vazio';
 import { useJanelaDeEnvio } from './JanelaDeEnvio';
 import { useDocumentos } from './useDocumentos';
@@ -55,7 +56,7 @@ export function Documentos(props: DaCasca) {
           <span className="cli-biblioteca-mes-campo">
             <CampoEscolha rotulo="Mês de referência" valor={vm.mes} opcoes={[{ valor: '', rotulo: 'Todos os meses' }, ...vm.meses]} onMudar={vm.mudarMes} />
           </span>
-          <label className="cli-marcar-todos" title="Marcar todos os que abrem">
+          <label className="cli-marcar-todos" title="Para marcar alguns, arraste o mouse por cima deles">
             <input type="checkbox" checked={vm.todosMarcados} onChange={vm.marcarTodos} />Marcar todos
           </label>
         </div>
@@ -79,7 +80,7 @@ export function Documentos(props: DaCasca) {
               {b.partes.map(p => (
                 <Fragment key={p.grupo?.chave ?? p.itens[0].chave}>
                 {p.grupo && (
-                  <li className={'cli-biblioteca-item cli-doc-iguais' + (p.grupo.marcado ? ' marcado' : '')}>
+                  <li data-laco={p.grupo.aberto ? undefined : p.grupo.chaves.join('\n')} className={'cli-biblioteca-item cli-doc-iguais' + (p.grupo.marcado ? ' marcado' : '')}>
                     <input type="checkbox" className="cli-biblioteca-marca" checked={p.grupo.marcado} onChange={p.grupo.marcar} aria-label={'Marcar os ' + p.grupo.n + ' de ' + p.grupo.nome} />
                     <IconeDoArquivo formato={p.grupo.formato} tamanho={30} />
                     <button type="button" className="cli-biblioteca-txt cli-biblioteca-abrir" onClick={p.grupo.abrir} aria-expanded={p.grupo.aberto} aria-label={(p.grupo.aberto ? 'Recolher' : 'Mostrar os ' + p.grupo.n) + ': ' + p.grupo.nome}>
@@ -92,7 +93,7 @@ export function Documentos(props: DaCasca) {
                   </li>
                 )}
                 {p.itens.map(i => (
-                <li key={i.chave} className={'cli-biblioteca-item' + (p.grupo ? ' de-grupo' : '') + (i.marcado ? ' marcado' : '') + (i.novo ? ' novo' : '')}>
+                <li key={i.chave} data-laco={i.abre ? i.chave : undefined} className={'cli-biblioteca-item' + (p.grupo ? ' de-grupo' : '') + (i.marcado ? ' marcado' : '') + (i.novo ? ' novo' : '')}>
                   {i.abre
                     ? <input type="checkbox" className="cli-biblioteca-marca" checked={i.marcado} onChange={() => vm.marcar(i.chave)} aria-label={'Marcar ' + i.nome} />
                     : <span className="cli-biblioteca-marca" aria-hidden="true" />}
@@ -133,6 +134,8 @@ export function Documentos(props: DaCasca) {
           <Vazio icone="pastaAberta" titulo="Nenhum documento ainda" texto="As guias, a folha e o que você enviar ao escritório aparecem aqui." />
         )}</div>}
       </section>
+
+      <Laco marcados={vm.marcados} onMarcar={vm.marcarSo} />
 
       {/* a barra dos marcados: baixar todos num .zip */}
       {(vm.marcadosN > 0 || vm.juntando) && (

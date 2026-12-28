@@ -2,12 +2,12 @@
 // afins"): no arquivo, na guia ou no funcionário, só o que dá para fazer com ele; no fundo, as opções daquela página. Pelo
 // teclado ("coloca navegacao por teclado tambem"): Shift+F10 (ou a tecla de menu) abre; ↑ ↓ andam, Home e End vão às pontas, a
 // letra vai à opção, Enter escolhe e Esc fecha. Fica o menu do navegador nos campos de texto, com um texto selecionado, com o
-// Shift apertado, no toque e fora da página (a lateral e o alto). Os atalhos (Alt+1 a Alt+9, Alt+N, Alt+U) valem na tela toda.
+// Shift apertado, no toque e fora da página (a lateral e o alto, menos a busca: "botao direito na pesquisa"). Os atalhos (Alt+1 a Alt+9, Alt+N, Alt+U) valem na tela toda.
 import { Icone } from '@nads/ui';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { botaoDaLinhaVizinha, opcoesDaLinha, opcoesDaPagina, type OpcaoDaTela } from './opcoesDaTela';
 
-interface Aberto { peloTeclado: boolean; x: number; y: number; linha: ReturnType<typeof opcoesDaLinha>; pagina: OpcaoDaTela[]; antes: HTMLElement | null }
+interface Aberto { peloTeclado: boolean; x: number; y: number; linha: ReturnType<typeof opcoesDaLinha>; pagina: OpcaoDaTela[]; daBusca: boolean; antes: HTMLElement | null }
 const CAMPO = 'input:not([type="checkbox"]), textarea, select, [contenteditable="true"]';
 const temJanela = () => !!document.querySelector('.modal-overlay:not([data-fantasma]), .cad-janela-fundo:not([data-fantasma]), .cli-tut');
 
@@ -22,8 +22,10 @@ function DesenhoDoBotao({ de }: { de: NonNullable<OpcaoDaTela['desenho']> }) {
   return <span ref={ref} style={{ display: 'inline-flex', color: de.cor }} />;
 }
 
-export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
+export function MenuDaPagina({ raiz, atalhos: osAtalhos, daBusca: asDaBusca, perguntar }: {
   raiz: RefObject<HTMLElement | null>; atalhos: OpcaoDaTela[];
+  /** as opções do campo de busca do topo */
+  daBusca: OpcaoDaTela[];
   /** abre a conversinha com o escritório sobre o item */
   perguntar: (sobre: string) => void;
 }) {
@@ -32,20 +34,21 @@ export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
   const [pos, setPos] = useState({ x: 0, y: 0 });
   // os atalhos de agora, sem religar o ouvinte a cada desenho
   const atalhos = useRef<OpcaoDaTela[]>([]);
-  useEffect(() => { atalhos.current = osAtalhos; });
+  const daBusca = useRef<OpcaoDaTela[]>([]);
+  useEffect(() => { atalhos.current = osAtalhos; daBusca.current = asDaBusca; });
 
   useEffect(() => {
     const abrir = (ev: MouseEvent) => {
       const alvo = ev.target as HTMLElement;
-      if (!raiz.current?.contains(alvo) || !alvo.closest('main, .cli-menu-pagina') || ev.shiftKey && ev.button === 2 || alvo.closest(CAMPO) || (ev as PointerEvent).pointerType === 'touch' || temJanela()) return;
+      if (!raiz.current?.contains(alvo) || !alvo.closest('main, .cli-menu-pagina, .cli-busca-topo') || ev.shiftKey && ev.button === 2 || alvo.closest(CAMPO) || (ev as PointerEvent).pointerType === 'touch' || temJanela()) return;
       if (alvo.closest('.cli-menu-pagina')) { ev.preventDefault(); return; }
       if (window.getSelection()?.toString().trim()) return;
       ev.preventDefault();
       // pelo teclado, o menu nasce no botão com o foco
       const r = ev.button === 2 ? null : alvo.getBoundingClientRect();
-      const linha = opcoesDaLinha(alvo), pagina = linha ? [] : opcoesDaPagina(alvo);
+      const linha = opcoesDaLinha(alvo), pagina = linha ? [] : alvo.closest('.cli-busca-topo') ? daBusca.current : opcoesDaPagina(alvo);
       if (!linha && !pagina.length) return;
-      setMenu({ peloTeclado: !!r, x: r ? r.left + 12 : ev.clientX, y: r ? Math.min(r.bottom, window.innerHeight - 60) : ev.clientY, linha, pagina, antes: document.activeElement as HTMLElement | null });
+      setMenu({ peloTeclado: !!r, x: r ? r.left + 12 : ev.clientX, y: r ? Math.min(r.bottom, window.innerHeight - 60) : ev.clientY, linha, pagina, daBusca: !linha && !!alvo.closest('.cli-busca-topo'), antes: document.activeElement as HTMLElement | null });
     };
     const tecla = (ev: globalThis.KeyboardEvent) => {
       const alvo = ev.target as HTMLElement;
@@ -111,7 +114,7 @@ export function MenuDaPagina({ raiz, atalhos: osAtalhos, perguntar }: {
   const item = (o: OpcaoDaTela) => (
     <button key={o.rotulo} type="button" role={o.vista === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={o.vista} tabIndex={-1} title={o.rotulo}
       onPointerMove={ev => { if (document.activeElement !== ev.currentTarget) ev.currentTarget.focus({ preventScroll: true }); }} onClick={() => { fechar(); o.fazer(); }}>
-      {(o.vista === undefined || o.desenho) && <span className="cli-mp-ico" aria-hidden="true">{o.vista !== undefined && o.desenho ? <DesenhoDoBotao de={o.desenho} /> : o.icone ? <Icone nome={o.icone} width={16} height={16} /> : o.desenho ? <DesenhoDoBotao de={{ ...o.desenho, cor: 'inherit' }} /> : <Icone nome="chevronRight" width={16} height={16} />}</span>}
+      {(o.vista === undefined || o.desenho || o.icone && menu.daBusca) && <span className="cli-mp-ico" aria-hidden="true">{o.vista !== undefined && o.desenho ? <DesenhoDoBotao de={o.desenho} /> : o.icone ? <Icone nome={o.icone} width={16} height={16} /> : o.desenho ? <DesenhoDoBotao de={{ ...o.desenho, cor: 'inherit' }} /> : <Icone nome="chevronRight" width={16} height={16} />}</span>}
       <span className="cli-mp-rotulo">{o.rotulo}</span>
       {o.vista ? <span className="cli-mp-fim" aria-hidden="true"><Icone nome="check" width={15} height={15} /></span> : o.conta && <span className="cli-mp-fim" aria-hidden="true">{o.conta}</span>}
     </button>

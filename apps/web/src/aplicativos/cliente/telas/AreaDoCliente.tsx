@@ -276,6 +276,11 @@ function Area() {
       </div>
       {/* o botão direito com as opções da página e os atalhos do teclado (28/12/2026) */}
       {valido && <MenuDaPagina raiz={raiz} perguntar={conversa.abrir}
+        daBusca={[
+          { rotulo: 'Buscar', icone: 'search', fazer: vm.busca.abrir },
+          { rotulo: 'Colar e buscar', icone: 'copiar', fazer: () => void vm.busca.colar() },
+          ...vm.abas.map(a => ({ rotulo: a.rotulo, icone: a.icone, vista: vm.aba === a.id, fazer: () => vm.irPara(a.id) })),
+        ]}
         atalhos={[
           ...vm.abas.map((a, i) => ({ rotulo: a.rotulo, atalho: 'Alt+' + (i + 1), fazer: () => vm.irPara(a.id) })),
           { rotulo: 'Nova solicitação', atalho: 'Alt+N', fazer: () => vm.irPara('chamados') },
@@ -283,7 +288,7 @@ function Area() {
         ]} />}
       {valido && <Conversinha vm={conversa} />}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
-      {vm.busca.aberta && <BuscaGeral indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
+      {vm.busca.aberta && <BuscaGeral inicial={vm.busca.inicial} indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}
       {valido && (
         <nav className="cli-abas-baixo" aria-label="Seções principais">

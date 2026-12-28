@@ -6,10 +6,10 @@ import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { buscarNaArea, type ItemDaBusca } from '../dados/busca';
 
-export function BuscaGeral({ indice, onEscolher, onFechar }: { indice: readonly ItemDaBusca[]; onEscolher: (i: ItemDaBusca) => void; onFechar: () => void }) {
+export function BuscaGeral({ indice, inicial, onEscolher, onFechar }: { /** já aberta com um texto (o "Colar e buscar") */ inicial: string; indice: readonly ItemDaBusca[]; onEscolher: (i: ItemDaBusca) => void; onFechar: () => void }) {
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, onFechar);
-  const [termo, setTermo] = useState('');
+  const [termo, setTermo] = useState(inicial);
   const [foco, setFoco] = useState(0);
   const grupos = useMemo(() => buscarNaArea(indice, termo), [indice, termo]);
   const lista = grupos.flatMap(g => g.itens);

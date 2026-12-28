@@ -106,7 +106,7 @@ export function useDocumentos({ token, area }: DaCasca) {
           const todos = p.itens.every(i => marcados.has(i.chave)), aberto = !!busca.trim() || gruposAbertos.has(p.chave);
           return {
             grupo: {
-              chave: p.chave, nome: p.nome, n: p.itens.length, formato: p.itens[0].formato, novo: p.itens.some(i => i.novo), aberto, marcado: todos,
+              chave: p.chave, nome: p.nome, n: p.itens.length, chaves: p.itens.map(i => i.chave), formato: p.itens[0].formato, novo: p.itens.some(i => i.novo), aberto, marcado: todos,
               abrir: () => setGruposAbertos(s => trocar(s, p.chave)),
               marcar: () => setMarcados(m => { const n2 = new Set(m); for (const i of p.itens) if (todos) n2.delete(i.chave); else n2.add(i.chave); return n2; }),
               baixar: () => { void baixarVarios(p.itens, g.mes, p.nome); },
@@ -118,6 +118,8 @@ export function useDocumentos({ token, area }: DaCasca) {
     })),
     // marcar vários e baixar num .zip
     marcar: (chave: string) => setMarcados(m => trocar(m, chave)),
+    /** arrastando o mouse (Laco): fica marcado o que o quadro pegou */
+    marcados, marcarSo: setMarcados as (chaves: ReadonlySet<string>) => void,
     marcadosN: marcadosNaTela.length,
     todosMarcados: naOrdem.length > 0 && marcadosNaTela.length === naOrdem.length,
     marcarTodos: () => setMarcados(m => (naOrdem.every(i => m.has(i.chave)) ? new Set() : new Set(naOrdem.map(i => i.chave)))),

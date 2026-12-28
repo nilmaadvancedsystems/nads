@@ -234,6 +234,7 @@ export function useAreaCliente() {
 
   // a busca geral (13/11/2026): o índice do que a área tem; o Ctrl+K (ou a barra "/", fora de um campo) abre
   const [buscaAberta, setBuscaAberta] = useState(false);
+  const [termoDaBusca, setTermoDaBusca] = useState('');
   const indiceDaArea = useMemo(() => indiceDaBusca({
     abas: abas.map(a => ({ id: a.id, rotulo: a.rotulo, icone: a.icone })),
     guias: guias.map(g => ({ id: g.id, nome: ac.rotuloDaGuia(g), competencia: g.competencia, vencimento: g.vencimento, situacao: ac.ROTULO_DA_SITUACAO_DA_GUIA[g.situacao].toLowerCase() })),
@@ -374,8 +375,11 @@ export function useAreaCliente() {
       abrirTutorial,
     },
     busca: {
-      aberta: buscaAberta, abrir: () => setBuscaAberta(true), fechar: () => setBuscaAberta(false), indice: indiceDaArea,
-      escolher: (i: ItemDaBusca) => { setBuscaAberta(false); irPara(i.ir as IdAba, i.pedido); },
+      aberta: buscaAberta, abrir: () => setBuscaAberta(true), fechar: () => { setBuscaAberta(false); setTermoDaBusca(''); }, inicial: termoDaBusca,
+      // sem licença para ler o que foi copiado, abre a busca vazia, para colar com o Ctrl+V
+      colar: async () => { setTermoDaBusca((await navigator.clipboard?.readText().catch(() => '') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)); setBuscaAberta(true); },
+      indice: indiceDaArea,
+      escolher: (i: ItemDaBusca) => { setBuscaAberta(false); setTermoDaBusca(''); irPara(i.ir as IdAba, i.pedido); },
     },
     contato: { ...escritorio, whatsapp: WHATSAPP_DO_ESCRITORIO, whatsappLink: linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO), equipe: area.atendimento?.equipe ?? 'Nilma Contabilidade', horario: area.atendimento?.horario ?? '', setores: area.atendimento?.setores ?? [] },
   };
