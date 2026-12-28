@@ -156,9 +156,10 @@ function ouvir(db, cacheArq, log) {
     } catch (e) { if (log) log('cadastro: não gravei o cache (' + e.message + ')'); }
     avisar(dados);
   };
-  const { ouvir: ouvirBanco } = require('./ouvinte');
-  ouvirBanco('arquivador: clientes', () => db.collection('clientes'), s => { st.entregas = s.docs.map(d => soOsCampos(d.data(), CAMPOS_CLIENTES)); gravar(); }, log || (() => {}));
-  ouvirBanco('arquivador: cadastro', () => db.collection('cadastro'), s => { st.nads = s.docs.map(d => soOsCampos(d.data(), CAMPOS_CADASTRO)); gravar(); }, log || (() => {}));
+  // a mesma lista da Área do Cliente e do Insights, guardada em disco entre as partidas (28/12/2026, listas-do-banco.js)
+  const { ouvirLista } = require('./listas-do-banco');
+  ouvirLista(db, 'clientes', s => { st.entregas = s.docs.map(d => soOsCampos(d.data(), CAMPOS_CLIENTES)); gravar(); }, log || (() => {}));
+  ouvirLista(db, 'cadastro', s => { st.nads = s.docs.map(d => soOsCampos(d.data(), CAMPOS_CADASTRO)); gravar(); }, log || (() => {}));
   ouvindo.set(cacheArq, pronto);
   return pronto;
 }

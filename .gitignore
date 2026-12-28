@@ -22,6 +22,8 @@ robo/robo-vivo-*.json.tmp
 robo/arquivador-partidas.json
 robo/avisos-vencimento-feitos.json
 robo/clientes-cache.json
+# as listas do banco guardadas entre as partidas (robo/listas-do-banco.js): dado de cliente
+robo/listas/
 robo/mapa-drive-memoria.json
 robo/gemini_key.json
 # o WhatsApp do robô (12/11/2026, robo/whatsapp.js): a sessão do chip (a "senha" da conexão) e o freio do dia

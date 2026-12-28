@@ -370,6 +370,8 @@ function _reiniciar() { st = null; tetosAntes.clear(); }
 
 module.exports = {
   instalar, tarefa, tarefaAtual, criarContador, textoDoAviso, leiturasDe, embrulharSdk, classesDo,
+  /** Leituras feitas por fora dos métodos embrulhados (as listas-do-banco.js). */
+  contarLeituras: (t, n) => contar(t, n, 0),
   porMinuto: () => (st ? st.contador.porMinuto() : []),
   TETO_LEITURAS, TETO_GRAVACOES, JANELA_MS, PAUSA_MS, AVISO_A_CADA_MS, GERAL, _reiniciar,
 };

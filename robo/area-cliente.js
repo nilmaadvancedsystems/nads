@@ -1258,7 +1258,7 @@ function iniciarAreaDoCliente(db, log) {
   }, log);
 
   let primeiroCadastro = true;
-  ouvir('Área do Cliente: cadastro', () => db.collection('cadastro'), snap => {
+  require('./listas-do-banco').ouvirLista(db, 'cadastro', snap => {
     cadastroPorCodigo.clear(); cadastroPorSlug.clear();
     for (const d of snap.docs) {
       const x = d.data();
