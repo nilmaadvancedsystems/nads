@@ -146,7 +146,7 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     const ok = P.atendimentoEncerrado(a, agora, 'Ana', 'equipe');
     expect([ok.resultado, P.lerAtendimento(JSON.parse(JSON.stringify(ok)))?.resultado]).toEqual([undefined, undefined]);
     expect(P.textoDoEncerrado('2026-000124', 'equipe', 'nao-concluido')).toBe('Encerramos o atendimento *nº 2026-000124* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.');
-    expect(P.textoDoEncerrado('2026-000124', 'equipe')).toContain('foi encerrado. Obrigado pelo contato!');
+    expect(P.textoDoEncerrado('2026-000124', 'equipe')).toContain('foi encerrado. Obrigada pelo contato!');
     expect(P.avisosDoProtocolo([fim], () => '').map(x => x.texto)).toEqual(['11:00 · ✕ Ana encerrou o atendimento nº 2026-000124 sem concluir: falta a senha do portal']);
     expect(P.avisosDoProtocolo([ok], () => '')).toEqual([]);
   });

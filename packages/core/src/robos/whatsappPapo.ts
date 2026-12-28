@@ -34,7 +34,7 @@ const PAPOS: readonly [Papo, RegExp][] = [
   ['elogio', so('(?:voce |vc |tu )?(?:e |eh |esta |ta )?(?:muito |uma |tao )?(?:linda|fofa|querida|maravilhosa|gente boa|simpatica|gentil|um amor|amor|demais|top|show|a melhor|inteligente|esperta|engracada)|te (?:amo|adoro)|adoro (?:voce|vc)|gost(?:o|ei) (?:muito )?(?:de |da )?(?:voce|vc|sona)')],
   ['saudade', so('(?:que |to com |estou com |estava com |tava com )?saudades?(?: (?:de|da) (?:voce|vc|sona))?|sumida|sumiu|lembra de mim|voltei|cheguei')],
   ['puxado', /^(?:[a-z]+ ){0,5}?(?:puxad[oa]|corrid[oa]|correria|cansativ[oa]|pesad[oa]|(?:to|estou|tou) (?:morto|morta|exaust[oa]|cansad[oa]|sem tempo))(?: (?:demais|hoje|viu|aqui|muito|por aqui|ne))*$/],
-  ['riso', /^(?:(?:k{2,}|(?:ha|he|hi|rs|ah)+(?:h|s)?|rsrs+|risos|hu(?:hu)+e?) ?)+$/],
+  ['riso', /^(?!(?:ah|he|hi)$)(?:(?:k{2,}|(?:ha|he|hi|rs|ah)+(?:h|s)?|rsrs+|risos|hu(?:hu)+e?) ?)+$/],
 ];
 const limpo = (t: string): string => semAcento(t).replace(/[^a-z0-9]+/g, ' ').trim();
 const PALAVRAS = 9;

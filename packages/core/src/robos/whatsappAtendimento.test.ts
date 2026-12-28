@@ -703,7 +703,7 @@ describe('a pesquisa de satisfação (28/11/2026)', () => {
       expect(notaDaAvaliacao(t)?.nota).toBe(n);
   });
   it('o obrigado muda com a nota', () => {
-    expect(obrigadoPelaNota(5)).toMatch(/Muito obrigado/);
+    expect(obrigadoPelaNota(5)).toMatch(/Muito obrigada/);
     expect(obrigadoPelaNota(2)).toMatch(/Vamos melhorar/);
   });
 });

@@ -116,7 +116,10 @@ const ESQUECEU = /\b(esquec(i|eu|emos|eram|ido|o)|atras(ei|ad[oa]s?)|venceu|venc
 const NAO_VEIO = /\bnao (veio|chegou|recebi|recebemos|mandaram|enviaram)\b/;
 const DUVIDA = /\b(duvidas?|saber|percentual|porcentagem|por cento|aliquotas?|simula\w*|entender|explica\w*|como (funciona|faco|faz|calcul\w+)|por ?que|pq|veio|vieram|subiu|aumentou|incorret[oa]|errad[oa]|alto|car[oa]|diferente|anexo)\b/;
 const GUIA = /\bguias? (do|deste|desse) mes\b|\b(segunda|2a?) via\b|\b(quer(o|ia)|precis(o|ava)|mand\w*|envi\w*|cade|emitir|gerar|tirar|baixar)\b.*\b(guias?|boletos?)\b/;
-const motivoDito = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : PAGOU_ERRADO.test(t) ? 'duvida' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
+// "marquei errado" é da enquete, e não do imposto
+const DA_ENQUETE = /\b(marqu|cliqu|escolh|selecion|toqu|apert)ei( [a-z]+){0,4}? errad[oa]\b/g;
+const motivoDito = (t0: string): Imposto['motivo'] => motivoSemAEnquete(t0.replace(DA_ENQUETE, ' '));
+const motivoSemAEnquete = (t: string): Imposto['motivo'] => (ESQUECEU.test(t) ? 'esqueceu' : PAGOU_ERRADO.test(t) ? 'duvida' : NAO_VEIO.test(t) ? 'guia' : DUVIDA.test(t) ? 'duvida' : GUIA.test(t) || DITO_TODAS.test(t) ? 'guia' : undefined);
 /** "esqueci de pagar o DAS", sem ter tocado em nada: já entra no fluxo */
 export const esqueceuDePagar = (texto: string): boolean => ESQUECEU.test(limpo(texto)) && (!!impostoDito(texto) || /\b(impostos?|guias?)\b/.test(limpo(texto)));
 const DE_NOTA = /\b(notas?|nfe|nfse|nfs|nf|danfe|cupo(m|ns)|xml)\b/;

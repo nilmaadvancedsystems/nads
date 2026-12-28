@@ -699,5 +699,5 @@ export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento
   }
   return motivo === 'sem-resposta'
     ? 'Encerramos o atendimento *nº ' + protocolo + '* porque ficou 3 dias úteis sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂'
-    : 'O atendimento *nº ' + protocolo + '* foi encerrado. Obrigado pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂';
+    : 'O atendimento *nº ' + protocolo + '* foi encerrado. Obrigada pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂';
 }

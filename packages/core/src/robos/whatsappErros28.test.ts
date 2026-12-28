@@ -1,7 +1,9 @@
 // Os erros achados nas conversas simuladas de 28/12/2026 ("procura erros na sona").
 import { describe, expect, it } from 'vitest';
 import { errosDaFrase } from './whatsappJeitoDaSona';
-import { FRASES_DE_QUEM_DESISTIU, passoSemCadastro, pedidoDeQuemNaoTemCadastro, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
+import { avisoDosQueFicaram, ehSoCumprimento, respostaDoEscritor } from './whatsappAtendimento';
+import { pediuOMenu } from './whatsappParaAPessoa';
+import { FRASES_DA_VAGA, FRASES_DE_QUEM_DESISTIU, passoSemCadastro, pedidoDeQuemNaoTemCadastro, type GuardadoSemCadastro, type PassoSemCadastro } from './whatsappSemCadastro';
 
 const AGORA = Date.parse('2026-12-28T13:30:00Z');
 const EQUIPE = [
@@ -55,5 +57,42 @@ describe('Sona: os erros de 28/12/2026', () => {
   it('malha fina, dívida ativa e notificação são do Fiscal; faturamento, do Contábil', () => {
     for (const t of ['caiu na malha fina', 'dívida ativa', 'recebi uma notificação da receita']) expect([t, conversa(t).fim!.escolher]).toEqual([t, 'fiscal']);
     expect(conversa('preciso do faturamento dos últimos 12 meses').fim!.escolher).toBe('contabil');
+  });
+
+  // a conversa do celular de teste, de 22 a 28/12, que o dono mandou
+  it('"marquei errado" volta um passo, e "volta pro menu inicial" volta ao menu', () => {
+    const ATE = ['oi', 'guias e impostos', 'quero minha guia do mês'];
+    for (const t of ['marquei errado sona', 'marquei a parte de imposto errado', 'cliquei errado']) expect([t, conversa(...ATE, t).fim!.enquete?.tipo]).toEqual([t, 'ajuda']);
+    for (const t of ['eu marquei errado volta pro menu inicial', 'volta pro início', 'menu inicial', 'quero voltar ao menu']) expect([t, conversa(...ATE, t).fim!.enquete?.tipo]).toEqual([t, 'assunto']);
+    expect(conversa(...ATE, 'volta pro menu inicial').fim!.responder).not.toMatch(/tudo bem/);
+    expect(['quero voltar a guia', 'do começo do mês', 'volta pro simples'].filter(pediuOMenu)).toEqual([]);
+    // errou, mas já disse o certo
+    expect(conversa(...ATE, 'marquei errado, quero o icms').resumo).toBe('Quer a guia do mês do ICMS');
+  });
+  it('"quem é você?" e "o que você faz?": ela se apresenta', () => {
+    for (const t of ['quem é você?', 'quem são vocês', 'o que você pode fazer?']) for (const falas of [[t], ['oi', t]]) expect([falas, conversa(...falas).fim!.responder + conversa(...falas).fim!.mais?.join()]).toEqual([falas, expect.stringMatching(/assistente virtual/)]);
+    expect(conversa('oi', 'tudo bem, e você?').fim!.responder).not.toMatch(/assistente/);
+  });
+  it('"você ignorou" é reclamação, e "ah?" não é risada', () => {
+    expect(conversa('oi', 'te mandei uma mensagem e você ignorou').fim!.urgente).toBe('reclamou');
+    expect(conversa('oi', 'pode ignorar a mensagem').fim!.urgente).toBeUndefined();
+    expect(conversa('oi', 'ah?').fim!.responder).toMatch(/aqui/);
+  });
+  it('quem vem pelo site: o nome do escritório não é o assunto', () => {
+    expect(conversa('Olá! Vim pelo site da Nilma Contabilidade.').fim).toMatchObject({ alvo: null, guardar: { semCadastro: 'cumprimentou', disse: 'Olá! Vim pelo site do escritório.' } });
+    const vaga = conversa('Olá. Quero trabalhar na Nilma Contabilidade e vou enviar o meu currículo por aqui.');
+    expect(vaga).toMatchObject({ resumo: 'Quer falar de vaga de trabalho', fim: { alvo: { uids: [], setor: 'contabil' }, guardar: { semCadastro: 'passou' } } });
+    expect(FRASES_DA_VAGA).toContain(vaga.fim!.mais![0]);
+    for (const f of FRASES_DA_VAGA) expect([f, errosDaFrase(f)]).toEqual([f, '']);
+  });
+  it('"opa sonaaa" é só um cumprimento', () => {
+    expect(['Opa sonaaa', 'Oi sona bom dia', 'sona'].map(ehSoCumprimento)).toEqual([true, true, true]);
+    expect(conversa('Oi sona bom dia').fim!.guardar.disse).toBeUndefined();
+  });
+  it('pediu tudo: ela conta quantos arquivos ficaram para depois', () => {
+    const docs = Array.from({ length: 7 }, (_, k) => ({ codigo: 'D' + (k + 1), id: 'x' + k, nome: 'g' + k, tipo: 'guia', competencia: '2026-11' })) as unknown as Parameters<typeof respostaDoEscritor>[1];
+    const r = (n: number) => respostaDoEscritor(JSON.stringify({ resposta: 'Seguem', documentos: docs.slice(0, n).map(d => d.codigo) }), docs)!;
+    expect([r(7).documentos.length, r(7).ficaram, r(5).ficaram]).toEqual([5, 2, undefined]);
+    expect([avisoDosQueFicaram(2), avisoDosQueFicaram(undefined)]).toEqual(['Mando 5 arquivos por vez, e ficaram 2 para depois. Quer que eu mande o restante?', '']);
   });
 });

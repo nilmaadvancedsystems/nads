@@ -104,7 +104,8 @@ export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
 };
 // a Sona pergunta "tudo bem?", e o cliente responde: é conversa, não é o assunto (sem acento nem pontuação)
 const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|tud|muito)? ?(bem|bm|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo|td|tdb)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
-const E_VOCE = /\b(e|com) (voce|vc|ai|por ai|ctg|contigo)\b|\be ctg\b/;
+// (no fim da frase: em "quem é você" e "e você ignorou" ninguém perguntou como ela está; 28/12/2026)
+const E_VOCE = /(?<!\b(quem|que) )\b(e|com) (voce|vc|ai|por ai|ctg|contigo)( (sona+|ai|hoje|tudo|bem|bom|como|vai|ta|esta|por ai))*$/;
 // a resposta curta ao "tudo bem?" que fora dali não diria nada ("sim", "e você?", "graças a Deus")
 const SO_RESPONDEU = /^((sim|s|ss|aham|uhum|claro|opa|oi|ola|e voce|e vc|e ai|e por ai|gracas a deus|melhor agora|obrigad[oa]|obg) ?)+$/;
 const NAO_VAI_BEM = /^((oi|ola) )?(mais ou menos|nao|nao muito|nao (esta |estou |to |tou |vou |ta )?(muito |nada )?bem|nada bem|indo|vou indo|ja estive melhor|na luta|na correria|na batalha|cansad[oa]|levando|ta dificil|dificil|complicado|ruim)( (e voce|e vc|obrigad[oa]))?$/;
@@ -113,7 +114,7 @@ const POXA = 'Poxa, espero que melhore logo, vou te ajudar no que eu puder';
 /** depois do "tudo bem?" ele já pede algo ("queria uma informação"): aí cabe o "claro" */
 const PEDE_ALGO = /\b(quer(o|ia)|preciso|precisava|gostaria|pode(ria)?|consegue|tenho uma|duvida|informacao|ajuda|me ajuda)\b/;
 const respondeAoTudoBem = (texto: string): boolean => { const d = simples(texto); return TUDO_BEM.test(d) || NAO_VAI_BEM.test(d) || (/^((eu )?(vou|estou|to|tou) |tudo )?(muito )?(bem|otimo|tranquilo)\b/.test(d) && d.split(' ').length <= 7); };
-const E_ROBO = /\b(voce|vc|tu|isso|aqui|sona) (e|eh) (um |uma )?(robo|bot|ia|maquina|inteligencia artificial|gente|humano|humana|pessoa( de verdade)?|atendente virtual|automatic[oa])\b|^(e|eh) (um |uma )?(robo|bot|ia)$|\bfalando com (um |uma )?(robo|bot|maquina|ia|pessoa|humano|gente)\b|\batendimento (e |eh )?automatico\b/;
+const E_ROBO = /\b(voce|vc|tu|isso|aqui|sona) (e|eh) (um |uma )?(robo|bot|ia|maquina|inteligencia artificial|gente|humano|humana|pessoa( de verdade)?|atendente virtual|automatic[oa])\b|^(e|eh) (um |uma )?(robo|bot|ia)$|\bfalando com (um |uma )?(robo|bot|maquina|ia|pessoa|humano|gente)\b|\batendimento (e |eh )?automatico\b|\bquem (e|eh|sao) (voce|vc|voces|vcs|tu)\b|^(com )?quem (eu )?(estou |to )?fal(o|a|ando)( comigo)?$|\bo que (e que )?(voce|vc) (pode fazer|faz|sabe fazer|consegue fazer)\b/;
 const SOU_ASSISTENTE = ['Sou a assistente virtual do escritório 😊', 'Quando precisar, eu chamo uma pessoa da equipe para você'] as const;
 /** quando ela não entende o assunto, uma vez */
 const NAO_ENTENDI = ['Desculpa, não entendi direitinho', 'Desculpa, me perdi um pouquinho'];
@@ -173,7 +174,7 @@ const CONTE_O_ASSUNTO = 'Me conta em poucas palavras o que você precisa?';
 // IA. A divisão é a da base de conhecimento do escritório (config/whatsappSaber). Sem acento, como o texto abaixo
 const DO_DIA_A_DIA: readonly [SetorQueResponde, RegExp][] = [
   ['dp', /\b(contratar|carteira assinada|registrar (um |uma )?(pessoa|menin[oa]|moc[oa])|horas? extras?)\b/],
-  ['fiscal', /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|intimac(ao|oes)|parcelar|malha fina|divida ativa|notificac(ao|oes) d[ao] (receita|sefaz|fisco)|receita federal)\b/],
+  ['fiscal', /\b(guias?|das|impostos?|notas?|xmls?|cfops?|ncm|simples|mei|certificados?|taxas?|estoque|inventario|intimac(ao|oes)|parcelar|malha fina|divida ativa|notificac(ao|oes) d[ao] (receita|sefaz|fisco)|receita federal)\b/],
   ['contabil', /\b((abrir|abertura|fechar|baixar|baixa|encerrar|encerramento)( de| da| do| a| o| uma| um| minha| meu| na| no)* (empresas?|cnpjs?|firmas?)|socios?|alvaras?|licitac(ao|oes)|(declaracao|relacao) de faturamento|faturamento d[oe]s? ([a-z0-9]+ )*(mes|meses|ano|anos)|informe de rendimentos|contabilidade)\b/],
 ];
 /** O setor de quem não tem cadastro, pelo assunto (null = não dá para saber, ou fala de mais de um: fica com a equipe). */
@@ -342,6 +343,8 @@ const ESTOU_AQUI_FECHADO = ['O escritório está fechado agora, o seu pedido já
 /** desistiu, resolveu sozinho ou errou o número: a mensagem inteira diz isso, sem outro pedido junto */
 const DESISTIU = /^((oi|opa|ah|desculp[ae]|nao|pode|ok|entao) )*(deixa( (pra|para) la| quieto)?|esquec[ea]( isso)?|(foi|era) (so |sem )?(engano|querer)|(mandei |numero )?errad[oa] (o )?numero|numero errado|ja (achei|resolvi|consegui|encontrei|deu certo)|nao precis[ao] mais|nao quero (mais )?nada)( (ja (achei|resolvi|consegui|encontrei|deu certo)|obrigad[oa]|obg|valeu|desculp[ae]|nao precis[ao] mais|a guia|aqui))*$/;
 export const FRASES_DE_QUEM_DESISTIU = ['Tudo bem, quando precisar é só me chamar 😊', 'Sem problema, estou por aqui se precisar', 'Combinado, qualquer coisa é só me escrever 😊'];
+const QUER_VAGA = /\b(meu curriculo|(enviar|mandar|deixar|entregar) (o |um )?curriculo|trabalhar (no escritorio|com voces|com vcs|ai com voces|na nilma)|(voces|vcs) (estao |tao )?contratando|vagas? (de emprego |de estagio )?(no escritorio|com voces|ai))\b/;
+export const FRASES_DA_VAGA = ['Que bom que você quer trabalhar com a gente, pode mandar o currículo por aqui 😊', 'Fico feliz com o seu interesse, pode enviar o currículo por aqui mesmo 😊'];
 const AQUI_NO_MENU = ['Estou por aqui 😊', 'Oi, estou aqui 😊', 'Estou aqui com você 😊'];
 const ORDINAIS = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav', 'non'];
 /** "1", "opção 2", "numero 3", "a segunda": o número da opção (0 = não é isso) */
@@ -356,7 +359,7 @@ const TANTO_FAZ = /^(sem preferencia|tanto faz|qualquer (um|uma|pessoa)|nao tenh
 const simples = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** o mesmo, escrito: "selecionei errado", "cliquei na opção errada", "errei a opção", "quero voltar" */
-const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
+const ERROU_AO_ESCOLHER = /^((ops|opa|ai|ah|desculpa?|perdao|nao|eu|acho que) )*((selecion|cliqu|marqu|escolh|toqu|apert|vot)(ei|i) (na |a |o )?(opcao |lugar )?errad[oa]|(marqu|cliqu|escolh|selecion|toqu|apert)ei (a |na |o |no )?(parte |assunto |opcao )?(de |do |da )?[a-z]+ errad[oa]|errei( (a|na) (opcao|escolha|enquete))?|foi engano|foi sem querer|(quero |pode )?voltar?)( (desculpa?|perdao|sem querer|a pergunta|por favor))*$/;
 
 /** Escolhida a pessoa (`nome` vazio = sem preferência: o setor inteiro). `antes` = a frase que já vai na frente. */
 export function escolheuAPessoa(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, nome: string, agora: number, { assunto = '', disse, detalhe, sorteio = 0, ditas }: { assunto?: string; disse?: string; detalhe?: Detalhe; sorteio?: number; ditas?: readonly string[] } = {}): PassoSemCadastro {
@@ -391,6 +394,8 @@ export function mexeNaEspera(g: GuardadoSemCadastro | null | undefined, r: { enq
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */
 export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [] }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number; /** a oferta do escritório (config/whatsapp › consultoria) */ consultoria?: OfertaDeConsultoria; /** a base do escritório (só os aprovados respondem) */ saber?: readonly ItemDoSaber[] } = {}): PassoSemCadastro | null {
   const g = guardada || {};
+  // o nome do escritório não é o assunto nem a pessoa (28/12/2026: "vim pelo site da Nilma Contabilidade" ia para o Contábil)
+  texto = texto.replace(/(?:\b([dn])a |\ba )?\bnilma\s+contabilidade\b/gi, (_, d?: string) => (d || '') + 'o escritório');
   const voz = vozDaSona(sorteio, g.ditas);
   // quem faz a consultoria: a Dona, com o artigo do cadastro ("a Nilma")
   const dona = quemCuidaDoImposto(equipe, 'dona');
@@ -486,7 +491,9 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // (o "menu" sem parar conta como o "selecionei errado")
   if (pediuOMenu(texto)) {
     const erros = vale && g.semCadastro !== 'passou' ? (g.mexeu?.errado || 0) + 1 : 0;
-    return erros > 3 ? insistiu(erros) : Object.assign(perguntar(), { guardar: guardar('perguntou', { mexeu: { errado: erros } }) });
+    // no meio da conversa ela não cumprimenta de novo
+    const denovo = vale && simples(texto) !== 'menu' ? { responder: dizer(voz, PODE, {}, true) } : {};
+    return erros > 3 ? insistiu(erros) : Object.assign(perguntar(), denovo, { guardar: guardar('perguntou', { mexeu: { errado: erros } }) });
   }
   // antes de chamar alguém, cada enquete muda uma vez; daí em diante ela segue com a escolha feita e ele pode escrever
   const naEnquete = voto ? 'assunto' as const : ehDoDetalhe(votoDoDetalhe) ? votoDoDetalhe : null;
@@ -531,7 +538,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // "Selecionei errado" (23/12/2026): acolhe e devolve a pergunta de antes. Da primeira enquete depois do menu, volta ao menu; do
   // período em diante, à finalidade. Depois de já ter passado a uma pessoa, devolve os nomes
   const tocouErrado = (!!votoDaPessoa || !!votoDoDetalhe) && texto.trim() === SELECIONEI_ERRADO;
-  if (tocouErrado || (!voto && !votoDaPessoa && !votoDoDetalhe && vale && g.semCadastro !== 'passou' && g.semCadastro !== 'cumprimentou' && (texto.trim() === SELECIONEI_ERRADO || ERROU_AO_ESCOLHER.test(simples(texto))))) {
+  if (tocouErrado || (!voto && !votoDaPessoa && !votoDoDetalhe && vale && g.semCadastro !== 'passou' && g.semCadastro !== 'cumprimentou' && (texto.trim() === SELECIONEI_ERRADO || ERROU_AO_ESCOLHER.test(simples(texto).replace(/ sona+$/, ''))))) {
     const erros = (g.mexeu?.errado || 0) + 1;
     if (tocouErrado && g.semCadastro !== 'passou' && erros > 2 && !(votoDaPessoa && g.semCadastro !== 'escolhendo'))
       return erros > 3 ? insistiu(erros) : { responder: dizer(voz, FRASES_DE_ESCREVER), alvo: null, guardar: guardar('perguntou', { disse: g.disse, mexeu: { errado: erros } }) };
@@ -599,6 +606,12 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     return { responder, ...(de && !de.enquete && de.depois ? { depois: de.depois } : {}), alvo: null, guardar: guardar(g.semCadastro, { assunto: g.assunto || '', setor: g.setor, disse: g.disse, detalhe: g.detalhe, mexeu: g.mexeu }) };
   }
   // "você é um robô?": a verdade, e a pergunta de antes continua valendo
+  const semNinguem = !vale && !(g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS);
+  if (semNinguem && !voto && E_ROBO.test(simples(texto)))
+    return { responder: SOU_ASSISTENTE[0], depois: SOU_ASSISTENTE[1], enquete: daEnquete(), alvo: null, guardar: guardar('perguntou') };
+  // quem quer trabalhar aqui (28/12/2026, o botão do site): recebe a resposta certa e vai para a equipe, sem a pergunta dos nomes
+  if (!voto && (semNinguem || (vale && (g.semCadastro === 'cumprimentou' || g.semCadastro === 'perguntou'))) && QUER_VAGA.test(simples(texto)))
+    return { responder: dizer(voz, FRASES_DA_VAGA), depois: agradecimento('', voz, agora), alvo: { uids: [], setor: 'contabil', nome: '' }, guardar: guardar('passou', { assunto: 'Vaga de trabalho', setor: 'contabil', quem: '', disse: [g.disse, texto.trim()].filter(Boolean).join('\n').slice(0, 600) }) };
   if (vale && !voto && E_ROBO.test(simples(texto)) && g.semCadastro && g.semCadastro !== 'passou' && g.semCadastro !== 'encerrou') {
     const fica = guardar(g.semCadastro === 'cumprimentou' ? 'perguntou' : g.semCadastro, { assunto: g.assunto || '', setor: g.setor, disse: g.disse, detalhe: g.detalhe, mexeu: g.mexeu, naoEntendi: g.naoEntendi });
     return { responder: SOU_ASSISTENTE[0], depois: SOU_ASSISTENTE[1], ...(g.semCadastro === 'cumprimentou' ? { enquete: daEnquete() } : {}), alvo: null, guardar: fica };
@@ -678,7 +691,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (cumprimentou && !pedido && (soPapo(texto) || (!(afunila && acaoDaEmpresa(texto)) && !setorDeQuemNaoTemCadastro(texto) && !documentosDitos(texto).length))) {
     const dito = simples(texto), perguntaram = E_VOCE.test(dito), pede = PEDE_ALGO.test(dito), papo = pede ? null : papoDoCliente(texto, true);
     // só "?": ele está chamando, e não dizendo que vai bem
-    const responder = !dito && /\?/.test(texto) ? dizer(voz, AQUI_NO_MENU) : NAO_VAI_BEM.test(dito) ? POXA
+    const responder = (!dito || /^(ah|ahn?|han|hein|oi|que|como|como assim)$/.test(dito)) && /\?/.test(texto) ? dizer(voz, AQUI_NO_MENU) : NAO_VAI_BEM.test(dito) ? POXA
       : papo && soPapo(texto) ? responderAoPapo(papo, voz) : perguntaram ? dizer(voz, FRASES_DO_BEM_E_EU)
         : ehSoCumprimento(texto) ? dizer(voz, PRAZER)
           : !dito || TUDO_BEM.test(dito) || SO_RESPONDEU.test(dito) || ehOkOuObrigado(texto) ? (papo && papo !== 'pergunta' ? responderAoPapo(papo, voz) : dizer(voz, FRASES_DO_BEM))
