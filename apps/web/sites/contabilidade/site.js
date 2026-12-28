@@ -749,7 +749,9 @@ function areaDoCliente() {
       mostrar(e, escolhas.indexOf(e) < escolhas.indexOf(atual) ? -1 : 1);
     });
   }
-  onScroll({ target: '.ac', enter: 'bottom-=35% top', leave: 'top+=25% bottom', onEnter: () => { naTela = true; conferir(); }, onLeave: () => { naTela = false; conferir(); } });
+  // quem diz se a área está à vista é o navegador: com o onScroll, um salto direto até aqui (link, voltar) às vezes não
+  // disparava a entrada e o passeio ficava parado na Visão geral (27/12/2026)
+  new IntersectionObserver(entradas => { naTela = entradas.at(-1).isIntersecting; conferir(); }, { rootMargin: '-25% 0px -35% 0px' }).observe(ac);
   // o mouse só segura o passeio em cima da lista: a maquete ocupa quase a tela inteira, e quem rola com o mouse parado no
   // meio da página ficaria sem ver a guia ser paga
   const lista = um('.ac-lista', ac);
@@ -1258,115 +1260,280 @@ function pilula() {
   conferir();
 }
 
-/** A maquete da Área do Cliente responde ao toque (27/12/2026, o dono: "deixe os botoes da tela interativos"). É uma
-    demonstração: nada é enviado nem baixado, e recarregar a página volta tudo. Só o WhatsApp abre de verdade. Trocar de parte
-    é marcar o botão de escolha dela, o mesmo da lista; a troca animada é da areaDoCliente(). Quem usa o teclado ou o leitor
-    de tela tem a lista ao lado (a maquete é aria-hidden). */
+/** A maquete da Área do Cliente funciona de verdade, como demonstração (27/12/2026, o dono: "quero que tenha realmente as
+    funcoes da area do cliente, mostrando as funcoes"). Os nomes e os passos são os da Área (apps/web/src/aplicativos/cliente):
+    ver a guia, copiar o código, "Já paguei" com o comprovante; ver, baixar e enviar documento; a admissão em passos, as férias
+    e a ficha; a solicitação por assunto, com a conversa; os avisos do sino e a troca de empresa. Nada é enviado nem baixado, os
+    campos já vêm preenchidos (não há campo de verdade: a maquete é aria-hidden) e recarregar a página volta tudo. Só o
+    WhatsApp abre de verdade. Trocar de parte é marcar o botão de escolha dela; a troca animada é da areaDoCliente(). */
 function maqueteViva() {
-  const palco = um('.ac .ac-palco');
+  const ac = um('.ac');
+  const palco = um('.ac-palco', ac);
   if (!palco) return;
   const apar = um('.apar', palco);
+  const visor = um('.apar-tela', palco);
   const icone = nome => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-' + nome + '"/></svg>';
-  const ir = parte => { apar.classList.remove('com-menu'); document.getElementById('p-' + parte).click(); };
-  /** O botão mostra o recado por um instante e volta ao que era. */
-  const recado = (el, html, volta = 1600) => {
-    if (el.dataset.ocupado) return;
-    const antes = el.innerHTML;
-    el.dataset.ocupado = '1';
-    el.innerHTML = html;
-    window.setTimeout(() => { el.innerHTML = antes; delete el.dataset.ocupado; }, volta);
+  const logo = nome => '<span class="m-sigla"><svg aria-hidden="true" focusable="false"><use href="#logo-' + nome + '"/></svg></span>';
+  const botao = (acao, texto, { forte = false, valor = '', desenho = '' } = {}) => '<span class="m-bt' + (forte ? ' m-bt-c' : '') + '" data-f="' + acao + '" data-v="' + valor + '">' + (desenho ? icone(desenho) : '') + texto + '</span>';
+  const campo = (rotulo, valor) => '<span class="m-campo"><small>' + rotulo + '</small><b>' + valor + '</b></span>';
+  const opcoes = (acao, lista, escolhida) => '<span class="m-opcoes">' + lista.map(o => '<span class="m-opcao' + (o === escolhida ? ' on' : '') + '" data-f="' + acao + '" data-v="' + o + '">' + o + '</span>').join('') + '</span>';
+  const linhas = pares => '<div class="m-dl">' + pares.map(([a, b]) => '<span>' + a + '<b>' + b + '</b></span>').join('') + '</div>';
+  const ir = parte => { fechar(); apar.classList.remove('com-menu'); document.getElementById('p-' + parte).click(); };
+
+  // ---- a janela e o recado curto, os dois dentro da tela do aparelho
+  const janela = document.createElement('div');
+  janela.className = 'm-janela';
+  janela.hidden = true;
+  const recado = document.createElement('div');
+  recado.className = 'm-recado';
+  recado.hidden = true;
+  visor.append(janela, recado);
+  function fechar() { janela.hidden = true; palco.classList.remove('com-janela'); }
+  /** Abre a janela; se já há uma aberta, só troca o miolo (sem subir de novo). */
+  function abrir(titulo, corpo, botoes = '') {
+    janela.innerHTML = '<div class="m-jan"><div class="m-jan-alto"><b class="m-h">' + titulo + '</b><span class="m-x" data-f="fechar">' + icone('mais') + '</span></div>' + corpo + (botoes ? '<div class="m-jan-pe">' + botoes + '</div>' : '') + '</div>';
+    if (janela.hidden) recado.hidden = true;
+    janela.classList.toggle('ja', !janela.hidden);
+    janela.hidden = false;
+    palco.classList.add('com-janela');
+  }
+  let some = 0;
+  const avisar = texto => {
+    window.clearTimeout(some);
+    recado.innerHTML = icone('visto') + texto;
+    recado.hidden = false;
+    some = window.setTimeout(() => { recado.hidden = true; }, 2400);
   };
-  const linha = html => {
-    const el = document.createElement('div');
-    el.className = 'm-doc m-novo';
-    el.innerHTML = html;
-    return el;
+
+  // ---- as guias
+  const GUIAS = { das: { nome: 'DAS do Simples', logo: 'simples', valor: 100 }, fgts: { nome: 'FGTS', logo: 'fgts', valor: 200 } };
+  const pagas = new Set();
+  let novembro = false;
+  const reais = n => 'R$&nbsp;' + n + ',00';
+  const linhaDaGuia = (id, passada) => {
+    const g = GUIAS[id];
+    const paga = passada || pagas.has(id);
+    return '<div class="m-guia" data-f="guia" data-v="' + id + '">' + logo(g.logo) + '<span class="m-t"><b>' + g.nome + '</b><small>' + (passada ? 'Venceu em 20/12' : 'Vence em 20/01') + '</small></span>'
+      + '<span class="m-selo ' + (paga ? 'bom">Pago' : 'aviso">A vencer') + '</span><span class="m-valor">' + reais(g.valor) + '</span><span class="m-bt m-bt-p" data-f="baixar-guia" data-v="' + id + '">' + icone('baixar') + '</span></div>';
   };
-  /** Um chamado novo entra no alto da lista (um por vez: o seguinte toma o lugar). */
-  const pedir = (nome, desenho) => {
-    const lista = um('.t-pedidos .m-tabela', palco);
-    um('.m-novo', lista)?.remove();
-    lista.prepend(linha('<span class="m-tom">' + icone(desenho) + '</span><span class="m-t"><b>' + nome + '</b><small>Aberto por você agora</small></span><span class="m-selo aviso">Enviado</span>'));
+  const porGuias = (cartao, ids, passada) => {
+    for (const g of todos('.m-guia, .m-nada', cartao)) g.remove();
+    cartao.insertAdjacentHTML('beforeend', ids.map(id => linhaDaGuia(id, passada)).join('') || '<p class="m-nada">Nenhuma guia a pagar agora.</p>');
   };
-  const enviar = botao => {
-    const lista = um('.t-docs .m-tabela', palco);
-    if (!um('.m-novo', lista)) {
-      um('.so-nota', lista)?.remove();
-      lista.prepend(linha('<span class="m-arq">' + icone('papel') + '</span><span class="m-t"><b>Documento enviado</b><small>Por você, agora</small></span><span class="m-selo bom">Enviado</span>'));
-    }
-    recado(botao, icone('visto') + 'Enviado');
+  function pintarGuias() {
+    const falta = Object.keys(GUIAS).filter(id => !pagas.has(id));
+    const soma = falta.reduce((s, id) => s + GUIAS[id].valor, 0);
+    const geral = um('.t-geral', palco);
+    um('.m-veredito .m-h', geral).textContent = falta.length ? 'Você tem ' + falta.length + (falta.length > 1 ? ' guias' : ' guia') + ' a pagar' : 'Tudo em dia';
+    todos('.m-veredito small', geral).at(-1).textContent = falta.length ? 'A próxima vence em 20/01' : 'Nenhuma guia a pagar';
+    const resumo = todos('.m-resumo b', geral);
+    resumo[0].innerHTML = reais(soma);
+    resumo[1].textContent = falta.length ? '20/01' : 'Nenhum';
+    porGuias(um('.m-duas > .m-card', geral), falta, false);
+    const tela = um('.t-guias', palco);
+    um('.m-titulo .m-bt', tela).textContent = novembro ? 'Novembro' : 'Dezembro';
+    um('.m-duas > .m-card .m-h3', tela).textContent = novembro ? 'Pagas' : 'Guias do mês';
+    porGuias(um('.m-duas > .m-card', tela), Object.keys(GUIAS), novembro);
+    um('.m-dl', tela).innerHTML = [['Total a pagar', reais(novembro ? 0 : soma)], ['Total pago', reais(novembro ? 300 : 300 - soma)], ['Situação', novembro || !falta.length ? 'Em dia' : 'A vencer']].map(([a, b]) => '<span>' + a + '<b>' + b + '</b></span>').join('');
+  }
+  let guiaAberta = 'das';
+  const verGuia = id => {
+    guiaAberta = id;
+    const g = GUIAS[id];
+    const doMesPassado = novembro && um('#p-guias').checked;
+    const paga = doMesPassado || pagas.has(id);
+    abrir(g.nome, '<div class="m-papel"><div class="m-papel-alto">' + logo(g.logo) + '<span class="m-t"><small>Competência</small><b>' + (doMesPassado ? '11/2026' : '12/2026') + '</b></span><span class="m-selo ' + (paga ? 'bom">Pago' : 'aviso">A vencer') + '</span></div>'
+      + linhas([['Vencimento', doMesPassado ? '20/12/2026' : '20/01/2027'], ['Valor', reais(g.valor)]]) + '<span class="m-barras"></span></div>',
+    (paga ? '' : botao('ja-paguei', 'Já paguei')) + botao('copiar', 'Copiar código') + botao('baixar-guia', 'Baixar', { forte: true, valor: id, desenho: 'baixar' }));
   };
-  const baixar = doc => {
-    const selo = um('.m-selo', doc);
-    if (doc.classList.contains('m-novo')) return;
-    selo.classList.remove('aviso');
-    selo.textContent = 'Baixado';
-    recado(um('.m-ic', doc), icone('visto'));
+
+  // ---- enviar arquivo (documento ou comprovante)
+  const TIPOS = { 'Extrato do banco': ['grafico', 'extrato-dezembro.pdf'], 'Nota fiscal': ['guia', 'nota-fiscal.xml'], 'Comprovante': ['visto', 'comprovante.pdf'], 'Outro documento': ['papel', 'documento.pdf'] };
+  let tipo = 'Extrato do banco';
+  const zona = texto => '<div class="m-soltar" data-f="escolher">' + icone('enviar') + '<b>' + texto + '</b><small>PDF, JPG, PNG, XML ou ZIP</small></div>';
+  const janelaDeEnvio = () => abrir('Enviar documento', '<div class="m-tipos">' + Object.keys(TIPOS).map(t => '<span class="m-opcao' + (t === tipo ? ' on' : '') + '" data-f="tipo" data-v="' + t + '">' + icone(TIPOS[t][0]) + t + '</span>').join('') + '</div>' + zona('Toque para escolher o arquivo'));
+  let pagando = '';
+  const janelaDoComprovante = () => abrir('Já pagou esta guia?', '<p>' + GUIAS[pagando].nome + ' de ' + reais(GUIAS[pagando].valor) + ' sai da lista a pagar. Se quiser, mande o comprovante.</p>' + zona('Anexar o comprovante'), botao('guia', 'Voltar', { valor: pagando }) + botao('pagou', 'Só avisar que paguei', { forte: true }));
+  const quitar = (id, texto) => { pagas.add(id); pintarGuias(); fechar(); avisar(texto); };
+  const escolher = el => {
+    const guia = pagando;
+    const nome = guia ? 'comprovante-' + guia + '.pdf' : TIPOS[tipo][1];
+    const doTipo = tipo;
+    const enchendo = document.createElement('div');
+    enchendo.className = 'm-subindo';
+    enchendo.innerHTML = '<span class="m-arq">' + icone('papel') + '</span><span class="m-t"><b>' + nome + '</b><span class="m-barra"><i></i></span></span>';
+    el.replaceWith(enchendo);
+    window.setTimeout(() => {
+      if (guia) { quitar(guia, 'Comprovante enviado ao escritório'); return; }
+      const lista = um('.t-docs .m-tabela', palco);
+      (um('.m-novo', lista) || um('.so-nota', lista))?.remove();
+      lista.insertAdjacentHTML('afterbegin', '<div class="m-doc m-novo" data-f="doc"><span class="m-arq">' + icone(TIPOS[doTipo][0]) + '</span><span class="m-t"><b>' + doTipo + '</b><small>Enviado por você agora</small></span><span class="m-selo bom">Enviado</span></div>');
+      if (enchendo.isConnected) ir('docs');
+      avisar('Documento enviado ao escritório');
+    }, 1300);
   };
-  /** O mês anterior é uma cópia da tela de dezembro com tudo pago. */
-  const trocarMes = botao => {
-    const dezembro = um('.t-guias .m-duas', palco);
-    let novembro = um('.t-guias .m-mes-antes', palco);
-    if (!novembro) {
-      novembro = dezembro.cloneNode(true);
-      novembro.classList.add('m-mes-antes');
-      novembro.hidden = true;
-      for (const troca of todos('.m-troca', novembro)) troca.classList.remove('m-troca');
-      for (const de of todos('.de', novembro)) de.remove();
-      for (const el of todos('[style]', novembro)) el.removeAttribute('style');
-      for (const selo of todos('.m-guia .m-selo', novembro)) { selo.className = 'm-selo bom'; selo.textContent = 'Pago'; }
-      for (const vence of todos('.m-guia small', novembro)) vence.textContent = 'Venceu em 20/12';
-      um('.m-h3', novembro).textContent = 'Pagas';
-      const total = todos('.m-dl > span', novembro);
-      total[0].innerHTML = 'Total a pagar<b>R$&nbsp;0,00</b>';
-      total[1].innerHTML = 'Total pago<b>R$&nbsp;300,00</b>';
-      total[2].innerHTML = 'Situação<b>Em dia</b>';
-      dezembro.after(novembro);
-    }
-    const volta = !novembro.hidden;
-    novembro.hidden = volta;
-    dezembro.hidden = !volta;
-    botao.textContent = volta ? 'Dezembro' : 'Novembro';
+
+  // ---- ver um documento
+  let docAberto = null;
+  const verDoc = doc => {
+    docAberto = doc;
+    const enviado = doc.classList.contains('m-novo');
+    abrir(um('.m-t b', doc).textContent, '<div class="m-papel m-folha"><div class="m-papel-alto"><span class="m-arq">' + um('.m-arq', doc).innerHTML + '</span><span class="m-t"><b>Empresa Exemplo Ltda</b><small>' + um('.m-t small', doc).textContent + '</small></span></div>'
+      + '<i style="width:46%"></i><i></i><i style="width:88%"></i><i style="width:94%"></i><i style="width:62%"></i></div>', enviado ? '' : botao('pedir-sobre', 'Tirar uma dúvida') + botao('baixar-doc', 'Baixar', { forte: true, desenho: 'baixar' }));
   };
-  const detalhar = pessoa => {
-    const aberto = um('.t-dp .m-mais', palco);
-    const era = aberto?.previousElementSibling === pessoa;
-    if (aberto) {
-      um('.m-bt', aberto.previousElementSibling).textContent = 'Detalhes';
-      aberto.remove();
-    }
-    if (era) return;
-    const mais = document.createElement('div');
-    mais.className = 'm-mais';
-    mais.textContent = um('.m-selo.aviso', pessoa) ? 'Volta das férias em 12/01. Recibo nos documentos.' : 'Cadastro completo. Próximas férias a programar.';
-    pessoa.after(mais);
-    um('.m-bt', pessoa).textContent = 'Fechar';
+
+  const filtrar = (nome, el) => {
+    FAZER.prioridade('', el);
+    const area = nome === 'DP' ? 'Departamento Pessoal' : nome;
+    for (const d of todos('.t-docs .m-doc', palco)) d.hidden = nome !== 'Tudo' && um('.m-t small', d).textContent !== area;
   };
-  // a ordem importa: vale o primeiro que servir
-  const TOQUES = [
-    ...['geral', 'docs', 'guias', 'dp', 'pedidos'].map(p => ['.mi-' + p, () => ir(p)]),
-    ['.solto-c, .t-geral .m-bt-c, .m-sino', () => ir('guias')],
-    ['.solto-d', () => ir('docs')],
-    ['.solto-e', () => ir('pedidos')],
-    ['.m-topo .so-cel', () => apar.classList.toggle('com-menu')],
-    ['.m-bt-zap', () => window.open(um('.hero-acoes a').href, '_blank', 'noopener')],
-    ['.m-soltar', el => recado(el, icone('visto') + '<small>Documento enviado</small>', 2200)],
-    ['.m-guia .m-bt-p', el => recado(el, icone('visto'))],
-    ['.t-docs .m-bt-c', enviar],
-    ['.t-docs .m-doc', baixar],
-    ['.t-guias .m-titulo .m-bt', trocarMes],
-    ['.t-dp .m-bt-c', () => { pedir('Admissão de colaborador', 'gente'); ir('pedidos'); }],
-    ['.t-dp .m-doc', detalhar],
-    ['.t-pedidos .m-titulo .m-bt', () => pedir('Falar com o escritório', 'balao')],
+
+  // ---- departamento pessoal
+  const PASSOS = [
+    ['A pessoa', [['Nome completo', 'Colaborador 4'], ['CPF', '000.000.000-00'], ['Nascimento', '10/05/1998'], ['Estado civil', 'Solteiro(a)']]],
+    ['Documento', [['RG', '00.000.000'], ['Órgão', 'SSP'], ['UF', 'MG'], ['Emissão', '02/03/2015']]],
+    ['Contato e endereço', [['Celular', '(38) 90000-0000'], ['CEP', '39550-000'], ['Cidade', 'Taiobeiras'], ['UF', 'MG']]],
+    ['O trabalho', [['Cargo', 'Atendente'], ['Salário', 'R$&nbsp;2.000,00'], ['Início', '18/01/2027'], ['Contrato', 'Experiência']]],
   ];
+  const admissao = passo => abrir('Solicitar admissão', '<div class="m-passos">' + PASSOS.map(([nome], k) => '<span class="' + (k < passo ? 'feito' : k === passo ? 'on' : '') + '" data-f="admissao" data-v="' + k + '"><i>' + (k < passo ? icone('visto') : k + 1) + '</i></span>').join('') + '</div><b class="m-h3">' + PASSOS[passo][0] + '</b><div class="m-campos">' + PASSOS[passo][1].map(c => campo(...c)).join('') + '</div>',
+    (passo ? botao('admissao', 'Voltar', { valor: passo - 1 }) : '') + (passo < 3 ? botao('admissao', 'Continuar', { forte: true, valor: passo + 1 }) : botao('admitir', 'Enviar ao escritório', { forte: true })));
+  const PESSOAS = { 'Colaborador 1': ['Atendente', '03/02/2025', 'Pode tirar'], 'Colaborador 2': ['Vendas', '12/08/2024', 'Volta em 12/01'], 'Colaborador 3': ['Caixa', '01/10/2025', 'Pode tirar'] };
+  const ferias = { quem: 'Colaborador 1', dias: '30', inicio: '01/02' };
+  const fimDasFerias = () => {
+    const [d, m] = ferias.inicio.split('/').map(Number);
+    const fim = new Date(2027, m - 1, d + Number(ferias.dias) - 1);
+    return String(fim.getDate()).padStart(2, '0') + '/' + String(fim.getMonth() + 1).padStart(2, '0');
+  };
+  const programarFerias = () => abrir('Programar férias', '<small>Quem vai tirar</small>' + opcoes('f-quem', ['Colaborador 1', 'Colaborador 3'], ferias.quem) + '<small>Quantos dias</small>' + opcoes('f-dias', ['30', '20', '15'], ferias.dias) + '<small>Começa em</small>' + opcoes('f-inicio', ['01/02', '15/02', '01/03'], ferias.inicio)
+    + '<div class="m-mais">' + ferias.dias + ' dias, de ' + ferias.inicio + ' a ' + fimDasFerias() + '</div>', botao('fechar', 'Cancelar') + botao('marcar', 'Enviar ao escritório', { forte: true }));
+  const ficha = nome => {
+    const [cargo, entrada, situacao] = PESSOAS[nome];
+    abrir(nome, linhas([['Cargo', cargo], ['Admissão', entrada], ['Contrato', 'CLT'], ['Férias', situacao]]), nome === 'Colaborador 2' ? '' : botao('ferias', 'Programar férias', { forte: true, valor: nome, desenho: 'calendario' }));
+  };
+
+  // ---- as solicitações: a lista, a conversa da aberta e a nova
+  const ASSUNTOS = [
+    ['Contratar um funcionário', 'gente'], ['Férias', 'calendario'], ['Demitir um funcionário', 'papel'],
+    ['Tirar uma dúvida', 'balao'], ['Pedir um documento', 'pasta'], ['Outro assunto', 'caneta'],
+  ];
+  const FORMAS = {
+    'Demitir um funcionário': ['Preciso desligar um colaborador. Como fazemos?', 'Vamos calcular a rescisão e já falamos com você.'],
+    'Tirar uma dúvida': ['Como funciona o pró-labore?', 'É a retirada mensal do sócio. Podemos definir o valor juntos.'],
+    'Pedir um documento': ['Preciso da declaração de faturamento.', 'A declaração já está nos seus documentos.'],
+    'Outro assunto': ['A empresa vai mudar de endereço.', 'Certo. Mande o endereço novo e cuidamos da alteração.'],
+  };
+  let chamados = [
+    { nome: 'Certidão negativa', desenho: 'papel', situacao: 'Respondido', falas: [['voce', 'Preciso da certidão para um cadastro.'], ['casa', 'A certidão já está nos seus documentos.']] },
+    { nome: 'Programar férias', desenho: 'calendario', situacao: 'Em andamento', falas: [['voce', 'Quero marcar as férias de um colaborador.']] },
+  ];
+  let aberto = chamados[0];
+  function pintarChamados() {
+    um('.t-pedidos .m-tabela', palco).innerHTML = chamados.map((c, k) => '<div class="m-doc" data-f="chamado" data-v="' + k + '"><span class="m-tom">' + icone(c.desenho) + '</span><span class="m-t"><b>' + c.nome + '</b><small>Aberto por você</small></span><span class="m-selo ' + (c.situacao === 'Respondido' ? 'bom' : 'aviso') + '">' + c.situacao + '</span></div>'
+      + (c === aberto ? '<div class="m-conversa">' + c.falas.slice(-3).map(([quem, texto]) => '<span class="m-fala ' + quem + '">' + (quem === 'casa' ? '<small>Escritório</small>' : '') + texto + '</span>').join('')
+        + (c.situacao === 'Respondido' && c.falas.at(-1)[0] === 'casa' ? '<span class="m-escreve" data-f="responder"><span>Obrigado!</span>' + '<span class="m-bt m-bt-c">Enviar</span></span>' : '') + '</div>' : '')).join('');
+  }
+  /** A solicitação nova abre no alto da lista e o escritório responde logo depois, para a pessoa ver o caminho inteiro. */
+  const pedir = (nome, desenho, fala, resposta) => {
+    const c = { nome, desenho, situacao: 'Aberto', falas: [['voce', fala]] };
+    chamados = [c, ...chamados].slice(0, 3);
+    aberto = c;
+    pintarChamados();
+    ir('pedidos');
+    avisar('Solicitação enviada');
+    window.setTimeout(() => { c.situacao = 'Em andamento'; pintarChamados(); }, 2200);
+    window.setTimeout(() => { c.situacao = 'Respondido'; c.falas.push(['casa', resposta]); pintarChamados(); avisar('O escritório respondeu'); }, 4600);
+  };
+  let assunto = '';
+  const nova = () => abrir('Nova solicitação', '<p>Sobre o que é?</p><div class="m-assuntos">' + ASSUNTOS.map(([nome, desenho]) => '<span class="m-opcao" data-f="assunto" data-v="' + nome + '">' + icone(desenho) + nome + '</span>').join('') + '</div>');
+  const escrever = nome => {
+    assunto = nome;
+    abrir(nome, campo('Mensagem', FORMAS[nome][0]) + '<small>Prioridade</small>' + opcoes('prioridade', ['Baixa', 'Normal', 'Alta'], 'Normal'), botao('nova', 'Voltar') + botao('enviar-pedido', 'Enviar', { forte: true }));
+  };
+
+  // ---- os avisos e a empresa
+  const avisos = () => abrir('Notificações', [['guias', 'guia', 'Guia nova na área', 'DAS do Simples, vence em 20/01'], ['docs', 'papel', 'Documento novo', 'Balancete do mês'], ['pedidos', 'balao', 'Solicitação respondida', 'Certidão negativa']]
+    .map(([parte, desenho, nome, texto]) => '<div class="m-doc" data-f="ir" data-v="' + parte + '"><span class="m-tom">' + icone(desenho) + '</span><span class="m-t"><b>' + nome + '</b><small>' + texto + '</small></span></div>').join(''));
+  const EMPRESAS = { 'Empresa Exemplo Ltda': 'CNPJ 00.000.000/0000-00', 'Filial Exemplo Ltda': 'CNPJ 00.000.000/0001-00' };
+  const nomeNoTopo = () => um('.m-topo .m-t b', palco);
+  const empresas = () => abrir('Trocar de empresa', Object.entries(EMPRESAS).map(([nome, cnpj]) => '<div class="m-doc" data-f="empresa" data-v="' + nome + '"><span class="m-tom">' + icone('predio') + '</span><span class="m-t"><b>' + nome + '</b><small>' + cnpj + '</small></span>' + (nome === nomeNoTopo().textContent ? '<span class="m-selo bom">Aberta</span>' : '') + '</div>').join(''));
+
+  const buscar = () => abrir('Buscar', '<span class="m-campo m-procura">' + icone('lupa') + '<b>Guia, documento, solicitação ou funcionário</b></span>'
+    + [['guias', 'guia', 'DAS do Simples', 'Guias e obrigações'], ['docs', 'grafico', 'Balancete do mês', 'Central de documentos'], ['dp', 'gente', 'Colaborador 1', 'Departamento pessoal']]
+      .map(([parte, desenho, nome, texto]) => '<div class="m-doc" data-f="ir" data-v="' + parte + '"><span class="m-tom">' + icone(desenho) + '</span><span class="m-t"><b>' + nome + '</b><small>' + texto + '</small></span></div>').join(''));
+
+  const FAZER = {
+    fechar, ir, nova, admissao: v => admissao(Number(v)), guia: verGuia,
+    zap: () => window.open(um('.hero-acoes a').href, '_blank', 'noopener'),
+    menu: () => apar.classList.toggle('com-menu'),
+    sino: () => { um('.m-sino > i', palco)?.remove(); avisos(); }, empresas, buscar, filtrar,
+    recente: () => verDoc(um('.t-docs .m-doc:not(.m-novo)', palco)),
+    empresa: v => { nomeNoTopo().textContent = v; um('.m-topo .m-t small', palco).textContent = EMPRESAS[v]; fechar(); avisar(v); },
+    'baixar-guia': v => { fechar(); avisar(GUIAS[v].nome + ' baixado'); },
+    copiar: () => avisar('Código de barras copiado'),
+    'ja-paguei': () => { pagando = guiaAberta; janelaDoComprovante(); },
+    pagou: () => quitar(pagando, 'Guia marcada como paga'),
+    mes: () => { novembro = !novembro; pintarGuias(); },
+    enviar: () => { pagando = ''; janelaDeEnvio(); },
+    tipo: v => { tipo = v; janelaDeEnvio(); },
+    escolher: (v, el) => escolher(el),
+    doc: (v, el) => verDoc(el),
+    'baixar-doc': () => {
+      const selo = um('.m-selo', docAberto);
+      selo.classList.remove('aviso');
+      selo.textContent = 'Baixado';
+      um('.m-ic', docAberto).innerHTML = icone('visto');
+      fechar();
+      avisar(um('.m-t b', docAberto).textContent + ' baixado');
+    },
+    'pedir-sobre': () => pedir('Dúvida: ' + um('.m-t b', docAberto).textContent, 'balao', 'Podem me explicar este documento?', 'Claro! Vamos te chamar para olhar juntos.'),
+    admitir: () => pedir('Admissão: Colaborador 4', 'gente', 'Atendente, início em 18/01/2027.', 'Recebemos os dados. A admissão está sendo preparada.'),
+    pessoa: (v, el) => ficha(um('.m-t b', el).textContent),
+    ferias: v => { if (v) ferias.quem = v; programarFerias(); },
+    'f-quem': v => { ferias.quem = v; programarFerias(); },
+    'f-dias': v => { ferias.dias = v; programarFerias(); },
+    'f-inicio': v => { ferias.inicio = v; programarFerias(); },
+    marcar: () => pedir('Férias: ' + ferias.quem, 'calendario', ferias.dias + ' dias, de ' + ferias.inicio + ' a ' + fimDasFerias() + '.', 'Férias programadas. O recibo vai para os documentos.'),
+    chamado: v => { aberto = aberto === chamados[v] ? null : chamados[v]; pintarChamados(); },
+    responder: () => { aberto.falas.push(['voce', 'Obrigado!']); pintarChamados(); },
+    assunto: v => { if (v === 'Contratar um funcionário') admissao(0); else if (v === 'Férias') programarFerias(); else escrever(v); },
+    prioridade: (v, el) => { for (const o of el.parentElement.children) o.classList.toggle('on', o === el); },
+    'enviar-pedido': () => pedir(assunto, ASSUNTOS.find(a => a[0] === assunto)[1], ...FORMAS[assunto]),
+  };
+  // as peças que já estão no HTML ganham a sua ação aqui; as que nascem depois já trazem a delas
+  const LIGAR = [
+    ...['geral', 'docs', 'guias', 'dp', 'pedidos'].map(p => ['.mi-' + p, 'ir', p]),
+    ['.solto-c', 'ir', 'guias'], ['.solto-d', 'ir', 'docs'], ['.solto-e', 'ir', 'pedidos'],
+    ['.t-geral .m-veredito .m-bt-c', 'ir', 'guias'], ['.ma-geral', 'ir', 'geral'], ['.ma-pedidos', 'ir', 'pedidos'], ['.ma-mais', 'menu'],
+    ['.m-topo .so-cel, .m-topo .so-largo, .m-topo .m-t', 'empresas'], ['.m-lupa', 'buscar'], ['.m-sino', 'sino'], ['.m-bt-zap', 'zap'],
+    ['.t-geral .m-soltar, .m-enviar, .t-docs .m-titulo .m-bt', 'enviar'], ['.t-docs .m-doc', 'doc'],
+    ['.t-geral .m-cabeca .m-todas', 'ir', 'guias'], ['.m-recentes .m-todas', 'ir', 'docs'], ['.m-recentes .m-doc', 'recente'], ['.m-bt-ferias', 'ferias'], ['.t-guias .m-titulo .m-bt', 'mes'],
+    ['.t-dp .m-titulo .m-bt-c', 'admissao', '0'], ['.t-dp .m-doc', 'pessoa'], ['.t-pedidos .m-titulo .m-bt', 'nova'],
+  ];
+  for (const [seletor, acao, valor = ''] of LIGAR) {
+    for (const el of todos(seletor, palco)) { el.dataset.f = acao; el.dataset.v = valor; }
+  }
+  for (const el of todos('.t-docs .m-filtros .m-opcao', palco)) { el.dataset.f = 'filtrar'; el.dataset.v = el.textContent; }
+  todos('.t-geral .m-guia, .t-guias .m-guia', palco).forEach((el, k) => { el.dataset.f = 'guia'; el.dataset.v = k % 2 ? 'fgts' : 'das'; });
   palco.classList.add('viva');
+
+  let mexeu = false;
   palco.addEventListener('click', evento => {
-    for (const [seletor, fazer] of TOQUES) {
-      const el = evento.target.closest(seletor);
-      // o cartão solto do canto cobre os botões de baixo: sai quando a pessoa mexe na tela
-      if (el) { if (apar.contains(el)) palco.classList.add('mexida'); fazer(el); return; }
+    const el = evento.target.closest('[data-f]');
+    if (!mexeu && (el || visor.contains(evento.target))) {
+      // no primeiro toque a guia deixa de ser paga sozinha pelo passeio: daqui em diante quem paga é a pessoa
+      mexeu = true;
+      if (!ac.classList.contains('antes')) pagas.add('das');
+      ac.classList.remove('antes');
+      palco.classList.add('mexida');
+      const acao = el && [el.dataset.f, el.dataset.v, el];
+      pintarGuias();
+      pintarChamados();
+      if (acao) FAZER[acao[0]](acao[1], acao[2]);
+      return;
     }
-    apar.classList.remove('com-menu');
+    if (el) FAZER[el.dataset.f](el.dataset.v, el);
+    else if (evento.target === janela) fechar();
+    else if (!janela.contains(evento.target)) apar.classList.remove('com-menu');
   });
 }
 
