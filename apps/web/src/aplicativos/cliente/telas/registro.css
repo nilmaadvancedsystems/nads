@@ -22,13 +22,13 @@
 .cli-app .cli-rg-lado .cli-eq-ferias{grid-row:2;grid-column:3;align-self:center;justify-self:end;height:20px;padding:0 8px;font-size:11px;}
 
 /* o custo da folha: o total, três números e o "Ver detalhes" dos holerites */
-.cli-app .cli-rg-cf .cli-rg-detalhes{margin-top:-6px;}
-.cli-app .cli-rg-cf .cli-rg-detalhes > summary{display:inline-flex;align-items:center;gap:6px;padding:2px 0;color:var(--ink-muted);font-size:13px;font-weight:600;list-style:none;cursor:pointer;}
-.cli-app .cli-rg-cf .cli-rg-detalhes > summary::-webkit-details-marker{display:none;}
-.cli-app .cli-rg-cf .cli-rg-detalhes > summary:hover{color:var(--ink);}
-.cli-app .cli-rg-cf .cli-rg-detalhes > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
-.cli-app .cli-rg-cf .cli-rg-detalhes > summary svg{transition:transform .15s ease;}
-.cli-app .cli-rg-cf .cli-rg-detalhes[open] > summary svg{transform:rotate(90deg);}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes{margin-top:-6px;}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes > summary{display:inline-flex;align-items:center;gap:6px;padding:2px 0;color:var(--ink-muted);font-size:13px;font-weight:600;list-style:none;cursor:pointer;}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes > summary::-webkit-details-marker{display:none;}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes > summary:hover{color:var(--ink);}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes > summary svg{transition:transform .15s ease;}
+.cli-app :is(.cli-rg-cf,.cli-cd) .cli-rg-detalhes[open] > summary svg{transform:rotate(90deg);}
 .cli-app .cli-rg-cf .cli-cf-partes.cli-rg-detalhes-corpo{margin-top:8px;padding-top:0;border-top:0;}
 
 /* os documentos da folha: o nome e, à direita, o Baixar e o "⋯" */
@@ -59,30 +59,42 @@
   .cli-app .cli-rg-doc-acoes .cli-rg-mais{width:36px;height:36px;}
 }
 
-/* o cartão do funcionário refeito (23/11/2026: "queria melhorar esse visual aqui"): dois andares (a pessoa em cima; o
-   salário e o tempo na empresa no pé, com rótulos pequenos), a seta que aparece ao passar o mouse e o cartão que sobe de
-   leve. O selo (Vence logo, Afastado) no lugar da seta, só quando pede atenção */
-.cli-app .cli-reg-equipe .cli-eq-grade{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;}
-.cli-app .cli-eq-cartao.cli-rg2{display:flex;flex-direction:column;gap:0;height:100%;padding:0;border-radius:14px;overflow:hidden;
-  transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;}
-.cli-app .cli-eq-cartao.cli-rg2:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--cli-linha));box-shadow:0 6px 18px -8px rgba(0,0,0,.18);transform:translateY(-1px);}
-.cli-app .cli-eq-cartao.cli-rg2:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.cli-app .cli-rg2-topo{display:flex;align-items:center;gap:12px;padding:14px 14px 12px;min-width:0;}
-.cli-app .cli-rg2-topo > :first-child{flex:none;}
-.cli-app .cli-rg2-quem{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;}
-.cli-app .cli-rg2-quem b{font-size:14.5px;font-weight:600;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-rg2-quem .hint{margin:0;font-size:12.5px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cli-app .cli-rg2-topo .cli-eq-ferias{flex:none;align-self:flex-start;height:20px;padding:0 8px;font-size:11px;}
-.cli-app .cli-rg2-seta{flex:none;color:var(--ink-muted);opacity:0;transform:translateX(-4px);transition:opacity .15s ease,transform .15s ease;}
-.cli-app .cli-eq-cartao.cli-rg2:hover .cli-rg2-seta{opacity:1;transform:none;}
-.cli-app .cli-rg2-pe{display:grid;grid-template-columns:1fr 1fr;margin-top:auto;border-top:1px solid var(--cli-fio);background:color-mix(in srgb,var(--ink) 2.5%,transparent);}
-.cli-app .cli-rg2-dado{display:flex;flex-direction:column;gap:1px;padding:9px 14px 10px;min-width:0;}
-.cli-app .cli-rg2-dado + .cli-rg2-dado{border-left:1px solid var(--cli-fio);}
-.cli-app .cli-rg2-dado small{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-muted);}
-.cli-app .cli-rg2-dado b{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.cli-app .cli-eq-cartao.cli-rg2.saiu{opacity:.75;}
-@media (prefers-reduced-motion:reduce){.cli-app .cli-eq-cartao.cli-rg2,.cli-app .cli-rg2-seta{transition:none;}.cli-app .cli-eq-cartao.cli-rg2:hover{transform:none;}}
-@media (max-width:560px){.cli-app .cli-reg-equipe .cli-eq-grade{grid-template-columns:minmax(0,1fr);}}
+/* (28/12/2026: "uma melhorada na estrutura do dp") a equipe em linhas */
+.cli-app .cli-reg-equipe .cli-eq-grade.cli-rh-lista{display:block;}
+.cli-app .cli-rh-lista li + li{border-top:1px solid var(--cli-fio);}
+.cli-app .cli-eq-cartao.cli-rh-linha{display:grid;grid-template-columns:38px minmax(0,1fr) auto 112px 118px 16px;align-items:center;gap:0 14px;padding:11px 10px;border:0;border-radius:10px;background:none;}
+.cli-app .cli-eq-cartao.cli-rh-linha:hover{background:var(--cli-passa);}
+.cli-app .cli-eq-cartao.cli-rh-linha:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cli-app .cli-rh-quem{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.cli-app .cli-rh-quem b{font-size:14.5px;font-weight:600;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-rh-quem .hint{margin:0;font-size:12.5px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-rh-selo{display:flex;}
+.cli-app .cli-rh-dado{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.cli-app .cli-rh-dado small{font-size:12px;line-height:16px;color:var(--ink-muted);}
+.cli-app .cli-rh-dado b{font-size:13.5px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .cli-rh-dado.valor{text-align:right;}
+.cli-app .cli-rh-seta{color:var(--ink-muted);}
+.cli-app .cli-rh-linha.saiu{opacity:.75;}
+.cli-app .cli-rh-passou{margin-top:6px;padding-top:12px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-rh-mes{min-width:210px;}
+/* as abas e a ação da aba na mesma linha; no celular, a ação embaixo (as abas não saem do lugar) */
+.cli-app .cli-rh-barra{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;margin-bottom:16px;}
+.cli-app .cli-rh-barra .cli-fat-abas{margin:0;}
+@media (max-width:767px){.cli-app .cli-rh-barra{flex-direction:column;align-items:stretch;}.cli-app .cli-rh-barra .cli-acoes{display:flex;}.cli-app .cli-rh-barra .cli-acoes:empty{display:none;}.cli-app .cli-rh-barra .cli-acoes > .btn{flex:1;}}
+/* no estreito: a pessoa e o salário; o tempo na empresa está na ficha */
+@media (max-width:1100px){
+  .cli-app .cli-eq-cartao.cli-rh-linha{grid-template-columns:38px minmax(0,1fr) auto auto 16px;}
+  .cli-app .cli-rh-dado:not(.valor){display:none;}
+}
+@media (max-width:560px){
+  .cli-app .cli-eq-cartao.cli-rh-linha{grid-template-columns:38px minmax(0,1fr) auto;gap:0 12px;padding:12px 2px;}
+  .cli-app .cli-rh-selo{grid-column:3;grid-row:2;justify-content:flex-end;}
+  .cli-app .cli-rh-linha > :first-child,.cli-app .cli-rh-quem{grid-row:1/span 2;}
+  .cli-app .cli-rh-dado.valor{grid-column:3;grid-row:1;}
+  .cli-app .cli-rh-dado.valor small,.cli-app .cli-rh-seta{display:none;}
+  .cli-app .cli-rh-linha:not(:has(.cli-rh-selo > *)) .cli-rh-dado.valor{grid-row:1/span 2;}
+  .cli-app .cli-rh-mes{width:100%;}
+}
 
 /* o pedido de demissão explicado (23/11/2026: "se a pessoa nao entender, como ela vai preencher isso?"): o motivo em
    cartões com a frase do que é, o escolhido com a borda e a bolinha na cor do escritório; a dica embaixo dos campos */
@@ -119,3 +131,27 @@
 .cli-app .cli-recibo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--cli-fio);}
 .cli-app .cli-recibo:last-child{border-bottom:0;}
 .cli-app .cli-recibo-nome{display:flex;flex-direction:column;gap:1px;min-width:0;}
+
+/* a ficha do funcionário (28/12/2026: "melhora isso"): sem caixas; o que recebe em destaque e uma linha por dado */
+.modal.modal-centro:has(.cli-fp){max-width:min(520px,calc(100vw - 32px));}
+.cli-app.cli-fp .cli-ficha-quem{gap:2px;}
+.cli-app.cli-fp .cli-fp-cargo{font-size:13.5px;line-height:1.4;color:var(--ink-muted);}
+.cli-app.cli-fp .cli-fp-valores{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0 0;}
+.cli-app.cli-fp .cli-fp-valores dt{font-size:12.5px;color:var(--ink-muted);}
+.cli-app.cli-fp .cli-fp-valores dd{margin:2px 0 0;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.25;font-variant-numeric:tabular-nums;}
+.cli-app.cli-fp .cli-ficha-sem{margin-top:8px;text-align:left;}
+.cli-app.cli-fp .cli-fp-dados{margin:18px 0 0;border-top:1px solid var(--cli-fio);}
+.cli-app.cli-fp .cli-fp-dados > div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;border-bottom:1px solid var(--cli-fio);font-size:14px;}
+.cli-app.cli-fp .cli-fp-dados > div:last-child{border-bottom:0;}
+.cli-app.cli-fp .cli-fp-dados dt{flex:none;color:var(--ink-muted);}
+.cli-app.cli-fp .cli-fp-dados dd{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 10px;margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;}
+.modal.modal-centro:has(.cli-fp) .modal-actions{flex-direction:row-reverse;justify-content:flex-start;}
+.modal.modal-centro:has(.cli-fp) .modal-actions .btn.cli-fp-demitir{min-width:0;padding-inline:14px;margin-right:auto;margin-left:-14px;border-color:transparent;background:none;box-shadow:none;color:var(--danger-ink);}
+.modal.modal-centro:has(.cli-fp) .modal-actions .btn.cli-fp-demitir:hover{background:var(--danger-soft);}
+@media (max-width:560px){
+  .cli-app.cli-fp .cli-fp-valores dd{font-size:19px;}
+  .modal.modal-centro:has(.cli-fp) .modal-actions{display:grid;grid-template-columns:1fr 1fr;}
+  .modal.modal-centro:has(.cli-fp) .modal-actions .btn{min-width:0;width:100%;padding-inline:8px;}
+  .modal.modal-centro:has(.cli-fp) .modal-actions .btn:only-child{grid-column:1 / -1;}
+  .modal.modal-centro:has(.cli-fp) .modal-actions .btn.cli-fp-demitir{margin:0;grid-column:1 / -1;}
+}

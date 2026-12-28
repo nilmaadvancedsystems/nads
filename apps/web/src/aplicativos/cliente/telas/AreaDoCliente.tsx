@@ -282,7 +282,7 @@ function Area() {
           {!area.carregado ? <EsqueletoDaArea /> : (
             // o "?" ao lado do título abre o tutorial só desta tela (15/11/2026); some durante o tutorial
             <TelaAbertaContexto.Provider value={vm.abas.find(a => a.id === vm.aba) ?? null}>
-            <AjudaDaTelaContexto.Provider value={vm.tutorial.modo || !vm.tutorial.daTela ? null : () => vm.tutorial.daTela?.(s => !!document.querySelector(s))}>
+            <AjudaDaTelaContexto.Provider value={vm.tutorial.modo || !vm.tutorial.daTela ? null : () => vm.tutorial.daTela?.()}>
               {vm.aba === 'inicio' && <Inicio key={chaveDaTela} {...daCasca} primeiros={vm.primeiros} empresa={vm.empresa} contato={c} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
               {vm.aba === 'documentos' && <Documentos key={chaveDaTela} {...daCasca} />}
               {vm.aba === 'guias' && <Guias key={chaveDaTela} {...daCasca} />}
@@ -307,7 +307,8 @@ function Area() {
           { rotulo: 'Enviar documento', atalho: 'Alt+U', fazer: () => void abrirEnvio() },
         ]} />}
       {valido && <Conversinha vm={conversa} />}
-      {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
+      {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar}
+        key={vm.tutorial.passos[0]?.id} telas={vm.tutorial.telas} jaViu={vm.tutorial.jaViu} abrirTela={vm.tutorial.abrirTela} />}
       {vm.busca.aberta && <BuscaGeral inicial={vm.busca.inicial} indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}
       {valido && (

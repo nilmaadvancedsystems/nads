@@ -23,11 +23,11 @@ export function formatoGuardado(): FormatoDoSieg {
 }
 
 /**
- * Quais notas vão no .zip (28/12/2026), lembrado neste navegador. Só com o documento da empresa (o Fiscal › SIEG passa; a rotina
+ * Quais notas vão no .zip (28/12/2026), lembrado neste navegador; sem escolha, só os tomados ("Deixar como padrão"). Só com o documento da empresa (o Fiscal › SIEG passa; a rotina
  * não): sem ele não dá para saber o que é tomado, e vem tudo.
  */
 export function useNotasDoZip(documento: string) {
-  const [escolha, setEscolha] = useState<NotasDoZip>(() => { try { return localStorage.getItem('nads-sieg-notas') === 'tomados' ? 'tomados' : 'tudo'; } catch { return 'tudo'; } });
+  const [escolha, setEscolha] = useState<NotasDoZip>(() => { try { return localStorage.getItem('nads-sieg-notas') === 'tudo' ? 'tudo' : 'tomados'; } catch { return 'tomados'; } });
   const podeEscolher = useNovidade('sieg-so-tomados') && !!documento;
   return {
     podeEscolher, opcoes: NOTAS_DO_ZIP,
