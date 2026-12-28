@@ -1,0 +1,55 @@
+/* Arquivo físico novo (23/12/2026): a barra e a página. O que as partes dividem está no comum.css; o de cada parte, na folha
+   dela. */
+
+/* a última linha não encosta no rodapé; com o botão do pé, a folga é a dele */
+.afn:not(.afn-com-pe){padding-bottom:20px;}
+
+/* recebem o foco só para o teclado não se perder */
+.afn-barra:focus,.afn-vista:focus{outline:none;}
+
+/* a barra: a busca com o × dentro do campo */
+.afn-barra .busca-curta.afn-busca{width:420px;max-width:100%;}
+.afn-busca > button{position:absolute;right:0;top:0;bottom:0;width:32px;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.afn-busca > button:hover{color:var(--ink);}
+.afn-busca > button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:6px;}
+.afn-busca > button svg{width:16px;height:16px;}
+/* sempre à direita, também quando os filtros da lista a empurram para a segunda linha */
+.afn-barra-acoes{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.afn-barra-acoes .popover-item{white-space:nowrap;}
+/* a busca cede lugar ao que vem ao lado (o Voltar, as setas, os filtros da lista) */
+@media (min-width:721px){
+  .afn-barra .busca-curta.afn-busca{flex:1 1 200px;width:auto;min-width:200px;max-width:420px;}
+}
+@media (max-width:720px){
+  .afn-barra .busca-curta.afn-busca{order:0;width:100%;}
+}
+
+/* a estante da prateleira ao lado da fileira aberta: a largura de 10 caixas numa linha */
+.afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
+/* a lista comprida rola e a estante fica: embaixo do topo da casca */
+.afn-lado > .afn-estantes{position:sticky;top:108px;}
+/* na grade as margens não se juntam: o respiro de baixo é o do que vem depois */
+.afn-lado :is(.dp-lista,.afn-estantes){margin-bottom:0;}
+@media (min-width:1600px) and (min-height:1000px){.afn-lado{grid-template-columns:376px minmax(0,1fr);}}
+
+/* os avisos em cima da página, com lugar para o fechar */
+.afn-aviso{margin-bottom:12px;}
+.afn .afn-aviso .alert{margin-top:0;padding-right:44px;}
+.afn .afn-aviso .alert-x{position:absolute;}
+.afn-exemplos{margin:16px 0 0;}
+
+/* no celular: a busca e o ⋯ na mesma linha; na fileira, as duas vizinhas e o ⋯ */
+@media (max-width:640px){
+  .afn-barra .busca-curta.afn-busca{flex:1 1 calc(100% - 48px);width:auto;min-width:0;}
+  .afn-busca > button{width:40px;}
+  .afn-barra .afn-busca input[type="text"]{min-height:40px;padding-right:40px;}
+  /* o tamanho do dedo */
+  .afn-barra :is(.btn,.icon-btn){min-width:40px;min-height:40px;}
+  /* o Voltar numa linha só dele, para as vizinhas e a busca não encolherem */
+  .afn-barra .afn-voltar{margin-right:calc(100% - 120px);}
+  .afn-barra .afn-vizinha{flex:1 1 0;min-width:0;min-height:44px;}
+  .afn .afn-ler{width:100%;min-height:48px;}
+  /* as quatro páginas cabem na tela sem o ícone. A tela de outra aba continua montada, escondida: ela não conta */
+  #app:has(.afn:not([data-aba-escondida] .afn)) .subnav-item > svg{display:none;}
+  #app:has(.afn:not([data-aba-escondida] .afn)) .subnav-item{padding-left:8px;padding-right:8px;}
+}

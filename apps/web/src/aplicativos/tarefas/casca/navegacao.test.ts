@@ -160,3 +160,22 @@ describe('o WhatsApp dos clientes saiu do menu (19/12/2026: "saia de um módulo 
     expect([tem({ ...op('pleno'), nome: 'Gustavo.S' }), tem(op('diretor')), tem(op('dono')), tem(op('pleno', true)), tem(op('senior'))]).toEqual([false, false, false, false, false]);
   });
 });
+
+describe('o Arquivo físico na tela nova (23/12/2026), pela novidade do modo desenvolvedor', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const paginas = (modoDev: boolean) => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (modoDev && k === 'nads-modo-desenvolvedor' ? '1' : null) });
+    return aplicacoesDe(op('pleno')).find(a => a.id === 'arquivo-fisico')?.paginas.map(p => [p.id, p.rotulo, p.titulo]);
+  };
+  it('com a novidade: Prateleiras, A arquivar, Retirados e Entrega, sem o Encontrar e com os mesmos endereços', () => {
+    expect(paginas(true)).toEqual([
+      ['caixas', 'Prateleiras', 'Prateleiras'], ['arquivar', 'A arquivar', 'A arquivar'], ['retirados', 'Retirados', 'Retirados'], ['devolucao', 'Entrega', 'Entrega ao cliente'],
+    ]);
+  });
+  it('sem a novidade, o menu de hoje', () => {
+    expect(paginas(false)).toEqual([
+      ['caixas', 'Caixas', 'Caixas do arquivo'], ['arquivar', 'A arquivar', 'Aguardando arquivamento'], ['encontrar', 'Encontrar', 'Encontrar um documento'],
+      ['retirados', 'Retirados', 'Retirados'], ['devolucao', 'Devolução', 'Volta para o cliente'],
+    ]);
+  });
+});

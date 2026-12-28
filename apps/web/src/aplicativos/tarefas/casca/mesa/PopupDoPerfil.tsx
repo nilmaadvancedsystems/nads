@@ -33,7 +33,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
       if (caixa.current?.contains(alvo) || alvo?.closest?.('.modal-overlay')) return;
       fechar();
     };
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-overlay')) fechar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-overlay') && !caixa.current?.querySelector('.status-meu .popover')) fechar(); };
     window.addEventListener('pointerdown', fora, { capture: true });
     window.addEventListener('keydown', tecla);
     return () => { window.removeEventListener('pointerdown', fora, { capture: true }); window.removeEventListener('keydown', tecla); };
@@ -80,7 +80,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
       </span>
       {aberto && (
         <div className={'perfil-popup' + (comStatus && meu.uid ? ' cartao' : '')} role="dialog" aria-label="Conta">
-          {/* a foto com o selo; ao lado, o nome e o status embaixo dele (23/12/2026, o dono: "tira esse banner vermelho") */}
+          {/* como o cartão do Discord, mas sem a faixa de cor em cima (23/12/2026, o dono: "tira esse banner vermelho") */}
           {comStatus && meu.uid ? <MeuStatus vm={meu} nome={nome} foto={fotoGrande} /> : <header className="perfil-popup-topo">{fotoGrande}<div><b>{nome}</b></div></header>}
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
           {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}

@@ -1,0 +1,71 @@
+/* Arquivo físico novo: as três filas (A arquivar, Retirados, Entrega ao cliente). O grupo é um tbody: entre grupos, o respiro
+   e a linha; dentro dele, nada, nem a faixa cinza alternada das tabelas do nads. */
+.afn .afn-fila.dp-tabela > tbody > tr > td{border-top:0;}
+/* com o peso para vencer a faixa do visual cristal; o destaque da linha em que se está é o fundo, e continua */
+.afn .dp-lista .afn-fila.dp-tabela > tbody > tr > td{box-shadow:none;}
+/* os títulos das colunas: só o texto fraco. Em Retirados, só para o leitor de tela, sem ocupar altura */
+.afn .dp-lista .afn-fila.dp-tabela > thead th{position:static;background:none;}
+.afn .dp-lista .afn-fila-sem-titulos.dp-tabela > thead th{position:relative;padding:0;border:0;}
+.afn .afn-fila.dp-tabela > tbody + tbody > tr:first-child > td{border-top:1px solid var(--border);}
+.afn .afn-fila.dp-tabela > tbody > tr:first-child > td{padding-top:12px;}
+.afn .afn-fila.dp-tabela > tbody > tr:last-child > td{padding-bottom:12px;}
+/* a mesma folga das outras células, para a caixinha ficar na altura do texto */
+.afn .afn-fila td.afn-col-marcar{padding-top:6px;padding-bottom:6px;}
+.afn .afn-fila .hint{margin-top:0;}
+/* o menu "..." fica ao lado do botão: embaixo, a linha ganhava dois andares e desalinhava das outras */
+.afn .afn-fila .afn-acoes{flex-wrap:nowrap;}
+@media (pointer:fine){.afn .afn-fila .afn-marcar{min-height:28px;}}
+
+.afn .afn-fila-nome{margin:0;font-size:var(--fs-16);font-weight:600;overflow-wrap:anywhere;}
+.afn .afn-fila-marcar{color:var(--ink);font-size:var(--fs-13);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;}
+/* Retirados: quem levou, na linha dele, alinhado com as caixinhas de baixo */
+.afn .afn-fila .afn-fila-cabeca > td{padding-left:12px;}
+.afn .afn-fila-pessoa{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;}
+.afn .afn-fila .afn-fila-tempo{width:1%;padding-right:16px;}
+/* a altura não pula ao começar a marcar, como nas listas de caixas */
+.afn .afn-fila-topo{min-height:53px;}
+/* a contagem das marcadas não se lê como o fim do título */
+.afn .afn-fila-topo > .afn-marcadas{margin-left:8px;}
+/* a caixinha de marcar todas, em cima das outras e sem esticar o alto */
+.afn .afn-fila-topo > .afn-marcar{margin:-8px 0 -8px -16px;}
+.afn .afn-fila-empresa{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.afn .afn-fila-empresa-acoes{display:flex;align-items:center;gap:12px;flex:none;}
+.afn .afn-fila-regra{margin-top:12px;}
+
+/* a entrega em preparo: embaixo das caixas da empresa ou, pelas marcadas, no alto da lista */
+.afn .afn-entrega{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;white-space:normal;}
+.afn .afn-entrega .field{margin-bottom:0;}
+.afn .afn-entrega-quem{flex:1 1 200px;max-width:320px;}
+.afn .afn-entrega .data-mask{width:112px;}
+.afn .afn-entrega-acoes{display:flex;flex-wrap:wrap;gap:8px;}
+.afn .afn-entrega-dica{flex:1 0 100%;margin:0;}
+/* vazia, continua na página (o leitor de tela só ouve o que muda numa região que já existia), sem ocupar o vão */
+.afn .afn-entrega-dica:empty{margin-top:-12px;}
+.afn .afn-entrega-no-alto{padding:12px 16px;border-bottom:1px solid var(--border);}
+.afn .afn-fila.dp-tabela > tbody > tr.afn-fila-form > td{padding-left:48px;}
+/* o formulário e o nome de quem levou não são linhas de abrir: sem o destaque ao passar o mouse */
+.afn .afn-fila.dp-tabela > tbody > tr:is(.afn-fila-form,.afn-fila-cabeca) > td,.afn .afn-fila tr:is(.afn-fila-form,.afn-fila-cabeca):hover{background:none;}
+
+/* no celular: o nome do grupo em cima e os cartões dele embaixo */
+.afn .afn-fila-grupo{padding:8px 0;}
+.afn .afn-fila-grupo + .afn-fila-grupo{border-top:1px solid var(--border);}
+.afn .afn-fila-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;padding:4px 12px;}
+.afn .afn-fila-grupo .afn-cartoes > li + li{border-top:0;}
+.afn .afn-fila-grupo .afn-cartao{padding-top:6px;padding-bottom:6px;}
+.afn .afn-fila-grupo .hint{margin-top:0;}
+.afn .afn-fila-grupo .afn-entrega{padding:8px 12px;}
+@media (max-width:640px){
+  .afn .afn-fila-topo .busca-curta{width:100%;}
+  .afn .afn-fila-topo > .afn-marcar{flex:none;margin:0 0 0 -12px;min-height:40px;}
+  /* o título comprido encolhe ao lado da caixinha, em vez de descer para baixo dela */
+  .afn .afn-fila-topo > .afn-marcar + .dp-titulo{flex:1 1 0;min-width:0;}
+  .afn .afn-fila-topo > .afn-marcadas{order:1;width:100%;margin-left:0;}
+  .afn .afn-fila-grupo-topo .afn-fila-marcar{min-height:40px;}
+  /* o alvo de 40 px sobe: a caixinha fica na altura da primeira linha do cartão */
+  .afn .afn-fila-grupo .afn-cartao .afn-marcar{margin-top:-9px;}
+  .afn .dp-lista .afn-entrega-quem{flex-basis:100%;max-width:none;}
+  .afn .dp-lista :is(.afn-fila-topo,.afn-fila-grupo,.afn-entrega) .btn{min-height:40px;}
+  .afn .dp-lista .afn-fila-grupo .afn-acoes .icon-btn{width:40px;height:40px;}
+}
+/* sem o espaço que empurra (o nads o tira até 720 px), o Atualizar vai sozinho para a direita */
+@media (max-width:720px){.afn .afn-fila-atualizar{margin-left:auto;}}

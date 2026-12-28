@@ -38,8 +38,8 @@ describe('os lugares do arquivo', () => {
   it('a busca pelo lugar exato (a Fileira 1 não pega a Fileira 10)', () => {
     const base = { codigo: 1, nome: 'A EXEMPLO', tipo: 'PJ-F', departamento: 'Fiscal' as const, ano: 2026, arquivadaEm: '2026-11-19', observacoes: '' };
     const em = (numero: number, local: string) => adicionarEnvelopes(montarCaixa({ ...base, numero, local }, 'x', 'agora'), ['2026-01'], 'Fiscal', '', 'x', 'agora').caixa;
-    const cs = [em(1, 'Prateleira 1 · Fileira 1'), em(2, 'Prateleira 1 · Fileira 10'), em(3, 'prateleira 1 · fileira 1')];
-    expect(buscar(cs, { ...FILTRO_VAZIO, local: 'Prateleira 1 · Fileira 1' }).map(a => a.caixa.numero)).toEqual([1, 3]);
+    const cs = [em(1, 'Prateleira 1 · Fileira 1'), em(2, 'Prateleira 1 · Fileira 10'), em(3, 'prateleira 1 · fileira 1'), em(4, 'P1-F1'), em(5, 'Prateleira 1, Fileira 1')];
+    expect(buscar(cs, { ...FILTRO_VAZIO, local: 'Prateleira 1 · Fileira 1' }).map(a => a.caixa.numero)).toEqual([1, 3, 4, 5]);
   });
 });
 
@@ -49,6 +49,10 @@ describe('a impressão das prateleiras', () => {
     expect(html.match(/<section class="pagina">/g)).toHaveLength(3);
     expect(html).toContain('<div class="pl-num">3</div>');
     expect(html).toContain('Fileiras 1 a 6');
+    // a folha em pé, com a placa girada nela (a impressora do escritório ignora a folha deitada)
+    expect(html).toContain('size:A4 portrait;margin:0');
+    expect(html).toContain('transform:rotate(90deg)');
+    expect(html).not.toContain('landscape');
   });
 
   it('oito fileiras por folha, com o QR de cada uma', () => {
@@ -59,6 +63,25 @@ describe('a impressão das prateleiras', () => {
     expect(html).toContain('<svg id="q24"></svg>');
     expect(html).toContain('PRATELEIRA 6');
     expect(html).toContain('P6-F6');
+  });
+
+  it('as fileiras sem margem no papel (senão o Chrome imprime a data e o endereço), com a grade no mesmo lugar', () => {
+    const html = htmlDasEtiquetasDasFileiras({ lugares: lugares(2, 8), qr: {} });
+    expect(html).toContain('@page{size:A4 portrait;margin:0}');
+    expect(html).toContain('*{box-sizing:border-box}');
+    const pagina = /\.pagina\{width:(\d+)mm;height:(\d+)mm;padding:(\d+)mm;overflow:hidden\}/.exec(html);
+    const grade = /\.grade\{display:grid;grid-template-columns:(\d+)mm (\d+)mm;grid-auto-rows:(\d+)mm;gap:(\d+)mm (\d+)mm\}/.exec(html);
+    const [largura, altura, beira] = (pagina || []).slice(1).map(Number);
+    const [col1, col2, linha, entreLinhas, entreColunas] = (grade || []).slice(1).map(Number);
+    // as medidas de antes: a 8 mm da beira, 2 colunas de 94 com 6 entre elas, linhas de 66 com 5 entre elas
+    expect([largura, altura, beira]).toEqual([210, 297, 8]);
+    expect([col1, col2, linha, entreLinhas, entreColunas]).toEqual([94, 94, 66, 5, 6]);
+    // a largura fecha certa e as 4 linhas cabem na folha
+    expect(col1 + entreColunas + col2).toBe(largura - 2 * beira);
+    expect(4 * linha + 3 * entreLinhas).toBeLessThanOrEqual(altura - 2 * beira);
+    // a última folha não quebra (não sai uma em branco)
+    expect(html.match(/<section class="pagina">/g)).toHaveLength(2);
+    expect(html).toContain('.pagina:last-child{break-after:auto;page-break-after:auto}');
   });
 });
 

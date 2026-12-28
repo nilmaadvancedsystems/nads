@@ -28,15 +28,19 @@ export function useStatus(uid: string, ligado = true) {
   const emVigor = usuarios.ausenciaDe(doc, agora);
   const marcada = usuarios.ausenciaMarcada(doc, agora);
   const status = usuarios.statusDaPessoa(doc, agora);
+  /** vale na hora; se a pessoa está de férias ou folga, ela acaba aqui (a marcada para depois continua) */
+  const escolher = (tipo: 'disponivel' | 'ausente') => (tipo === 'ausente' ? gravar(usuarios.ficarAusente(doc, Date.now()), 'Status: Ausente.') : gravar(usuarios.disponivelDeNovo(doc, Date.now()), 'Status: Disponível.'));
   const outros = repo.equipe().lista.filter(p => p.ativo && p.uid !== uid).sort((a, b) => a.nome.localeCompare(b.nome));
   return {
     uid, salvando, emVigor, marcada,
+    cargo: pessoa && (pessoa.departamento || pessoa.nivel) ? usuarios.rotuloDoCargo(pessoa) : '',
     status,
     colegas: outros.filter(p => !!pessoa?.departamento && p.departamento === pessoa.departamento),
     demais: outros.filter(p => !pessoa?.departamento || p.departamento !== pessoa.departamento),
     nomeDe: (u: string) => repo.equipe().lista.find(p => p.uid === u)?.nome || '',
     /** o clique no status: Disponível vira Ausente, e Ausente volta */
-    alternar: () => (status.tipo === 'disponivel' ? gravar(usuarios.ficarAusente(doc, Date.now()), 'Status: Ausente.') : gravar(usuarios.disponivelDeNovo(doc, Date.now()), 'Status: Disponível.')),
+    alternar: () => escolher(status.tipo === 'disponivel' ? 'ausente' : 'disponivel'),
+    escolher,
     marcarAusencia: (a: usuarios.Ausencia) => gravar({ agora: lido.agora, ausencia: a }, 'Status salvo: ' + usuarios.ROTULO_DO_STATUS[a.tipo] + '.'),
     tirarAusencia: () => gravar({ agora: lido.agora, ausencia: null }, 'Ausência retirada.'),
   };

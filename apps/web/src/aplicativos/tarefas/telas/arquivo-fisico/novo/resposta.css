@@ -1,0 +1,45 @@
+/* Arquivo físico novo: a resposta da busca (partes/RespostaDaBusca.tsx). O ano, o lugar, como está e o botão, numa linha só;
+   no celular, o lugar com o botão à direita e o resto embaixo. */
+.afn .afn-respostas{list-style:none;margin:0;padding:0;}
+.afn .afn-resposta-grupo + .afn-resposta-grupo{border-top:1px solid var(--border);}
+.afn .afn-resposta-grupo > .dp-titulo{margin:0;padding:12px 16px 4px;overflow-wrap:anywhere;}
+.afn .afn-resposta{display:grid;grid-template-columns:40px minmax(200px,auto) minmax(0,1fr) auto;grid-template-areas:"ano onde como botao" "form form form form";
+  grid-template-rows:minmax(32px,auto) auto;align-items:center;column-gap:16px;padding:6px 16px;}
+.afn .afn-resposta + .afn-resposta{border-top:1px solid var(--border-muted);}
+.afn .afn-resposta-sem-ano{grid-template-areas:"como como como botao" "form form form form";}
+.afn .afn-resposta-ano{grid-area:ano;font-weight:600;font-variant-numeric:tabular-nums;}
+.afn .afn-resposta-onde{grid-area:onde;max-width:340px;font-size:var(--fs-16);font-weight:600;overflow-wrap:anywhere;}
+.afn .afn-resposta-onde .link-btn{text-align:left;}
+.afn .afn-resposta-como{grid-area:como;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-width:0;overflow-wrap:anywhere;}
+/* na letra da resposta: o segundo retirado, que vem na lista, saía menor que o primeiro */
+.afn .afn-resposta-como .afn-coisas{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:inherit;}
+.afn .afn-resposta-como .afn-coisas li{padding:0;}
+/* dois retirados na linha: o segundo começa embaixo, para cada Devolver não se confundir com o outro */
+.afn .afn-resposta-como .afn-coisas + .afn-coisas{flex-basis:100%;}
+.afn .afn-resposta-botao{grid-area:botao;}
+.afn .afn-resposta-botao .btn{min-width:76px;}
+.afn .afn-resposta > .afn-retirada{grid-area:form;padding:6px 0;}
+.afn .afn-resposta > .afn-retirada label{margin-left:8px;}
+/* campos que começam menores (e crescem), para o formulário caber em menos linhas */
+.afn .afn-resposta > .afn-retirada input{flex-basis:120px;}
+.afn .afn-resposta-embaixo{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px;}
+.afn .afn-resposta-embaixo .link-btn{text-align:left;}
+.afn .afn-resposta-grupo ~ .afn-resposta-embaixo{border-top:1px solid var(--border);}
+@media (max-width:640px){
+  .afn .afn-resposta-grupo > .dp-titulo{padding:12px 12px 4px;}
+  .afn .afn-resposta{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"onde onde botao" "ano como como" "form form form";column-gap:12px;padding:8px 12px;}
+  .afn .afn-resposta-sem-ano{grid-template-areas:"como como botao" "form form form";}
+  /* o ano ao lado da primeira linha da resposta, e não no meio do bloco que quebrou */
+  .afn .afn-resposta :is(.afn-resposta-ano,.afn-resposta-como){align-self:baseline;}
+  .afn .afn-resposta-onde{max-width:none;font-size:var(--fs-20);line-height:1.3;}
+  .afn .afn-resposta > .afn-retirada label{flex-basis:100%;margin-left:0;}
+  /* o motivo numa linha só dele: Registrar e Cancelar ficam lado a lado embaixo */
+  .afn .afn-resposta > .afn-retirada input + input{flex-basis:100%;}
+  .afn .afn-resposta-embaixo{padding:4px 12px;}
+}
+/* o tamanho do dedo */
+@media (max-width:640px),(pointer:coarse){
+  .afn .afn-resposta .btn.btn-sm{min-height:40px;}
+  .afn :is(.afn-resposta-onde,.afn-resposta-embaixo,.afn-resposta-nada) .link-btn{min-height:40px;}
+  .afn .afn-resposta-nada .link-btn{min-width:40px;justify-content:center;}
+}

@@ -8,7 +8,9 @@
 //   - o descarte pelo prazo de guarda do departamento (prazos comuns, que o escritório ajusta).
 // No banco, uma caixa é um documento (arquivoFisico/{id}) com os envelopes dentro: abrir a lista lê as caixas uma vez.
 // Tudo puro: a tela e o banco ficam em apps/web.
+import { diaEmBrasilia } from '../formatos';
 import { DEPARTAMENTOS_DO_ENVELOPE, type DepartamentoDoEnvelope } from '../tarefas/regras/etiquetasDoEnvelope';
+import { lerLugar, type Lugar } from './locais';
 
 export type Departamento = DepartamentoDoEnvelope;
 export const DEPARTAMENTOS: readonly Departamento[] = DEPARTAMENTOS_DO_ENVELOPE;
@@ -131,12 +133,19 @@ export interface RascunhoDaCaixa {
   observacoes: string;
 }
 
+/** 'AAAA-MM-DD' de um dia que existe no calendário (23/12/2026: 31/02 e o mês 13 saíam impressos na etiqueta). */
+function dataExiste(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const t = Date.parse(iso + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso;
+}
+
 /** O que falta ou está errado no rascunho ('' quando dá para salvar). `idAtual`: a caixa que está sendo mudada. */
 export function problemaDaCaixa(r: RascunhoDaCaixa, caixas: readonly Caixa[], idAtual: string | null, anoDeHoje: number): string {
   if (r.codigo == null || !r.nome.trim()) return 'Escolha a empresa.';
   if (r.ano == null || !Number.isInteger(r.ano) || r.ano < 1950 || r.ano > anoDeHoje + 1) return 'O ano da caixa não vale.';
   if (r.numero == null || !Number.isInteger(r.numero) || r.numero < 1 || r.numero > 999) return 'O código da caixa vai de 001 a 999.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.arquivadaEm)) return 'A data do arquivamento não vale.';
+  if (!dataExiste(r.arquivadaEm)) return 'A data do arquivamento não vale.';
   const id = idDaCaixa({ codigo: r.codigo, ano: r.ano, departamento: r.departamento, numero: r.numero });
   if (id !== idAtual && caixas.some(c => c.id === id)) return 'Já existe a caixa ' + codigoDaCaixa(r.numero) + ' de ' + r.codigo + ' em ' + r.ano + ' (' + r.departamento + ').';
   return '';
@@ -152,6 +161,19 @@ export function montarCaixa(r: RascunhoDaCaixa, quem: string, agora: string, ant
     devolvidaEm: antes?.devolvidaEm || '', devolvidaPor: antes?.devolvidaPor || '', devolvidaPara: antes?.devolvidaPara || '',
     atualizadaEm: agora, atualizadaPor: quem,
   };
+}
+
+/** Os campos da caixa que a edição muda (o código, o ano, o departamento e o número são o id dela e não mudam). */
+export type CamposDaEdicao = Pick<RascunhoDaCaixa, 'tipo' | 'arquivadaEm' | 'local' | 'observacoes' | 'nome'>;
+
+/**
+ * A edição não desfaz o que outra pessoa mudou (23/12/2026: a lista é lida uma vez, e salvar só uma observação regravava o
+ * lugar antigo). `original` é o que o formulário tinha ao abrir, `formulario` o que tem ao salvar e `atual` a caixa lida
+ * na hora: vale o do formulário só no que a pessoa mudou; o resto fica como está no banco.
+ */
+export function camposDaEdicao(original: CamposDaEdicao, formulario: CamposDaEdicao, atual: CamposDaEdicao): CamposDaEdicao {
+  const campo = (k: keyof CamposDaEdicao) => (formulario[k].trim() === original[k].trim() ? atual[k] : formulario[k]);
+  return { tipo: campo('tipo'), arquivadaEm: campo('arquivadaEm'), local: campo('local'), observacoes: campo('observacoes'), nome: campo('nome') };
 }
 
 /** O próximo id numa lista ('e1', 'e2'… ou 'r1', 'r2'…), sem repetir um que já existe. */
@@ -201,18 +223,23 @@ export const retiradaAberta = (rs: readonly Retirada[]) => rs.find(r => !r.devol
 /** De quem é a retirada: a caixa inteira (envelope null) ou um envelope dela. */
 export interface Alvo { envelope: string | null }
 
-/** Registra que alguém levou a caixa (ou um envelope). Não deixa retirar o que já está fora, nem a caixa descartada. */
-export function retirar(c: Caixa, alvo: Alvo, quem: string, motivo: string, agora: string): { caixa: Caixa; problema: string } {
+/**
+ * Registra que alguém levou a caixa (ou um envelope). Não deixa retirar o que já está fora, nem a caixa descartada.
+ * `quem` é quem leva; `registradaPor`, quem está registrando, vai em atualizadaPor (23/12/2026: quem registrava a saída
+ * em nome de outro sumia do histórico). Sem ele, vale quem leva.
+ */
+export function retirar(c: Caixa, alvo: Alvo, quem: string, motivo: string, agora: string, registradaPor?: string): { caixa: Caixa; problema: string } {
   if (c.descartadaEm) return { caixa: c, problema: 'A caixa foi descartada.' };
   if (c.devolvidaEm) return { caixa: c, problema: 'A caixa já voltou para o cliente.' };
   if (!quem.trim()) return { caixa: c, problema: 'Diga quem está levando.' };
   if (retiradaAberta(c.retiradas)) return { caixa: c, problema: 'A caixa inteira já está retirada.' };
   const nova = (rs: readonly Retirada[]): Retirada[] => [...rs, { id: proximoId('r', rs.map(r => r.id)), quem: quem.trim(), motivo: motivo.trim(), em: agora, devolvidaEm: '', devolvidaPor: '' }];
-  if (alvo.envelope == null) return { caixa: { ...c, retiradas: nova(c.retiradas), atualizadaEm: agora, atualizadaPor: quem.trim() }, problema: '' };
+  const autor = registradaPor?.trim() || quem.trim();
+  if (alvo.envelope == null) return { caixa: { ...c, retiradas: nova(c.retiradas), atualizadaEm: agora, atualizadaPor: autor }, problema: '' };
   const e = c.envelopes.find(x => x.id === alvo.envelope);
   if (!e) return { caixa: c, problema: 'Esse envelope não está nesta caixa.' };
   if (retiradaAberta(e.retiradas)) return { caixa: c, problema: 'O envelope já está retirado.' };
-  return { caixa: { ...c, envelopes: c.envelopes.map(x => (x.id === e.id ? { ...x, retiradas: nova(x.retiradas) } : x)), atualizadaEm: agora, atualizadaPor: quem.trim() }, problema: '' };
+  return { caixa: { ...c, envelopes: c.envelopes.map(x => (x.id === e.id ? { ...x, retiradas: nova(x.retiradas) } : x)), atualizadaEm: agora, atualizadaPor: autor }, problema: '' };
 }
 
 /** Registra a volta da caixa (ou do envelope). */
@@ -241,15 +268,23 @@ export function situacaoDaCaixa(c: Caixa): SituacaoDaCaixa {
   return 'no-lugar';
 }
 
+/**
+ * Os dias de calendário de Brasília entre `iso` e `agora` (23/12/2026: contando de 24 em 24 horas, o que saiu ontem à
+ * tarde aparecia como de hoje). Nunca menor que 0; 0 quando não é data.
+ */
+export function diasDesde(iso: string, agora: Date | string): number {
+  const dias = (Date.parse(diaEmBrasilia(agora)) - Date.parse(diaEmBrasilia(iso))) / 86_400_000;
+  return Number.isFinite(dias) ? Math.max(0, Math.round(dias)) : 0;
+}
+
 /** O que está fora agora: a caixa (envelope null) ou o envelope, com a retirada e há quantos dias. O mais antigo primeiro. */
 export interface Emprestimo { caixa: Caixa; envelope: Envelope | null; retirada: Retirada; dias: number }
 export function emprestados(caixas: readonly Caixa[], agora: Date): Emprestimo[] {
-  const dias = (iso: string) => Math.max(0, Math.floor((agora.getTime() - new Date(iso).getTime()) / 86_400_000));
   const fora: Emprestimo[] = [];
   for (const c of caixas) {
     const r = retiradaAberta(c.retiradas);
-    if (r) fora.push({ caixa: c, envelope: null, retirada: r, dias: dias(r.em) });
-    for (const e of c.envelopes) { const re = retiradaAberta(e.retiradas); if (re) fora.push({ caixa: c, envelope: e, retirada: re, dias: dias(re.em) }); }
+    if (r) fora.push({ caixa: c, envelope: null, retirada: r, dias: diasDesde(r.em, agora) });
+    for (const e of c.envelopes) { const re = retiradaAberta(e.retiradas); if (re) fora.push({ caixa: c, envelope: e, retirada: re, dias: diasDesde(re.em, agora) }); }
   }
   return fora.sort((a, b) => a.retirada.em.localeCompare(b.retirada.em));
 }
@@ -276,6 +311,12 @@ export const FILTRO_VAZIO: FiltroDoArquivo = { texto: '', departamento: '', ano:
 /** Uma caixa achada e os envelopes dela que batem (todos, quando o filtro não fala de envelope). */
 export interface Achado { caixa: Caixa; envelopes: Envelope[]; situacao: SituacaoDaCaixa }
 
+/** A caixa está nessa prateleira e fileira, escrito de um jeito ou de outro. */
+function estaNoLugar(c: Pick<Caixa, 'local'>, lugar: Lugar): boolean {
+  const l = lerLugar(c.local);
+  return !!l && l.prateleira === lugar.prateleira && l.fileira === lugar.fileira;
+}
+
 /**
  * A busca rápida: empresa, departamento, ano e mês. O texto em números é o código da empresa (exato); em letras procura no
  * nome, no local e nas observações da caixa e dos envelopes (os envelopes que batem pelo texto vêm marcados). Por padrão
@@ -284,6 +325,10 @@ export interface Achado { caixa: Caixa; envelopes: Envelope[]; situacao: Situaca
 export function buscar(caixas: readonly Caixa[], f: FiltroDoArquivo): Achado[] {
   const q = semAcento(f.texto.trim());
   const soCodigo = /^\d+$/.test(q);
+  // o lugar vale em qualquer forma que lerLugar aceita (23/12/2026: 'P1-F3' escrito na caixa não saía pelo QR da fileira, e
+  // buscar 'p4-f2' não achava a 'Prateleira 4 · Fileira 2')
+  const lugarDoFiltro = lerLugar(f.local || '');
+  const lugarBuscado = lerLugar(f.texto);
   const achados: Achado[] = [];
   for (const c of caixas) {
     const sit = situacaoDaCaixa(c);
@@ -291,7 +336,7 @@ export function buscar(caixas: readonly Caixa[], f: FiltroDoArquivo): Achado[] {
     if (f.departamento && c.departamento !== f.departamento) continue;
     if (f.ano != null && c.ano !== f.ano) continue;
     if (f.anos?.length && !f.anos.includes(c.ano)) continue;
-    if (f.local && semAcento(c.local.trim()) !== semAcento(f.local.trim())) continue;
+    if (f.local && (lugarDoFiltro ? !estaNoLugar(c, lugarDoFiltro) : semAcento(c.local.trim()) !== semAcento(f.local.trim()))) continue;
     let envs = c.envelopes;
     if (f.mes != null) {
       const comp = (f.ano ?? c.ano) + '-' + pad(f.mes);
@@ -301,7 +346,7 @@ export function buscar(caixas: readonly Caixa[], f: FiltroDoArquivo): Achado[] {
     if (q) {
       if (soCodigo) { if (String(c.codigo) !== q) continue; }
       else {
-        const naCaixa = semAcento(c.nome + ' ' + c.local + ' ' + c.observacoes).includes(q);
+        const naCaixa = semAcento(c.nome + ' ' + c.local + ' ' + c.observacoes).includes(q) || (!!lugarBuscado && estaNoLugar(c, lugarBuscado));
         const nosEnvelopes = envs.filter(e => semAcento(e.observacao).includes(q));
         if (!naCaixa && !nosEnvelopes.length) continue;
         if (!naCaixa) envs = nosEnvelopes;
@@ -333,13 +378,17 @@ export function paraDevolver(caixas: readonly Caixa[], hoje: string): Caixa[] {
     .sort((a, b) => a.ano - b.ano || a.codigo - b.codigo || a.numero - b.numero);
 }
 
-/** Registra que a caixa voltou para o cliente: quem entregou, quem recebeu e quando. Não entrega a caixa com coisa fora. */
-export function devolverAoCliente(c: Caixa, quem: string, para: string, hoje: string): { caixa: Caixa; problema: string } {
+/**
+ * Registra que a caixa voltou para o cliente: quem entregou, quem recebeu e quando. Não entrega a caixa com coisa fora.
+ * `hoje` ('AAAA-MM-DD') é o dia da entrega; `agora` (ISO), o instante da mudança (23/12/2026: a data pura em atualizadaEm
+ * aparecia no rodapé como a véspera, às 21h).
+ */
+export function devolverAoCliente(c: Caixa, quem: string, para: string, hoje: string, agora: string): { caixa: Caixa; problema: string } {
   if (c.devolvidaEm) return { caixa: c, problema: 'A caixa já voltou para o cliente.' };
   if (c.descartadaEm) return { caixa: c, problema: 'A caixa foi descartada.' };
   if (situacaoDaCaixa(c) !== 'no-lugar') return { caixa: c, problema: 'Há coisa retirada desta caixa: registre a devolução dela antes.' };
   if (!para.trim()) return { caixa: c, problema: 'Diga quem recebeu a caixa.' };
-  return { caixa: { ...c, devolvidaEm: hoje, devolvidaPor: quem, devolvidaPara: para.trim(), atualizadaEm: hoje, atualizadaPor: quem }, problema: '' };
+  return { caixa: { ...c, devolvidaEm: hoje, devolvidaPor: quem, devolvidaPara: para.trim(), atualizadaEm: agora, atualizadaPor: quem }, problema: '' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

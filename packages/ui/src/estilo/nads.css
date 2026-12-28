@@ -13122,24 +13122,36 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .status-atalho > .status-bolinha,.usuarios-avatar > .status-bolinha{box-shadow:0 0 0 3px var(--selo-fundo);}
 :is(.status-atalho,.usuarios-avatar) > .status-bolinha:is(.st-ferias,.st-folga){background:var(--selo-fundo);}
 :is(.status-atalho,.usuarios-avatar) > .status-bolinha.st-ausente{-webkit-mask:none;mask:none;background:radial-gradient(circle at 26% 26%,var(--selo-fundo) 43%,#f0b232 46%);}
-.perfil-popup.cartao{width:min(340px,calc(100vw - 24px));overflow-y:auto;}
-.cartao .perfil-popup-topo{flex:none;align-items:center;gap:14px;padding:16px;border-bottom:0;}
+.perfil-popup.cartao{width:min(320px,calc(100vw - 24px));overflow-y:auto;}
+.cartao .perfil-popup-topo{flex:none;flex-direction:column;align-items:flex-start;gap:10px;padding:16px 16px 12px;border-bottom:0;}
+.cartao .perfil-popup-topo small{margin-top:2px;font-size:var(--fs-13);color:var(--ink-muted);}
 .cartao .perfil-popup-topo b{font-size:20px;line-height:1.2;font-weight:700;}
-.cartao .gh-avatar.perfil-popup-foto{position:relative;width:64px;height:64px;border:0;overflow:visible;font-size:22px;background:var(--surface-3);}
+.cartao .gh-avatar.perfil-popup-foto{position:relative;width:80px;height:80px;border:0;overflow:visible;font-size:28px;background:var(--surface-3);}
 .cartao .perfil-popup-foto .gh-avatar-foto{width:100%;height:100%;border-radius:50%;object-fit:cover;}
-.cartao .perfil-popup-foto > .status-bolinha{right:0;bottom:0;width:18px;height:18px;}
-.cartao .perfil-popup-foto > .status-bolinha:is(.st-ferias,.st-folga){border-width:5px;}
-.cartao .perfil-popup-foto:has(> .status-bolinha)::after{content:"";position:absolute;right:-6px;bottom:-6px;width:30px;height:30px;border-radius:50%;background:var(--surface);}
+.cartao .perfil-popup-foto > .status-bolinha{right:4px;bottom:4px;width:16px;height:16px;}
+.cartao .perfil-popup-foto > .status-bolinha:is(.st-ferias,.st-folga){border-width:3px;}
+.cartao .perfil-popup-foto:has(> .status-bolinha)::after{content:"";position:absolute;right:-1px;bottom:-1px;width:26px;height:26px;border-radius:50%;background:var(--surface);}
 .cartao .perfil-popup-foto > .status-bolinha{z-index:1;}
 .cartao .status-meu,.cartao .perfil-popup-menu{flex:none;margin:0 12px 12px;padding:4px;border:0;border-radius:8px;background:var(--surface-2);}
-.cartao .perfil-popup-corpo{margin:0 0 8px;padding:0;min-height:150px;}
+.cartao .perfil-popup-corpo{flex:none;margin:0 0 12px;padding:0;}
+.cartao .perfil-popup-menu-item{gap:12px;}
+/* o Hoje nas mesmas colunas do resto do cartão: o ícone a 26px, o texto a 54px e o fim a 26px da direita (28/12/2026, o dono: "deixa as notify alinhadas"); o Ver todas na linha do título */
+.cartao .perfil-popup-hoje{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:4px 26px 0;}
+.cartao .perfil-popup-hoje > h4{gap:12px;}
+.cartao .perfil-popup-hoje > h4 svg{flex:none;width:16px;height:16px;}
+.cartao .perfil-popup-hoje-pe{grid-area:1/2;}
+.cartao .perfil-popup-hoje-pe .btn{margin-right:-9px;padding:3px 8px;}
+.cartao :is(.perfil-popup-hoje-lista,.perfil-popup-hoje > .perfil-popup-vazio){grid-column:1/-1;}
+.cartao .perfil-popup-hoje > .perfil-popup-vazio{margin:0;padding:0 0 4px 28px;}
+.cartao .perfil-popup-hoje-lista{margin:0 -14px;}
+.cartao .perfil-popup-hoje .perfil-popup-item{gap:6px;padding:7px 14px 7px 8px;}
+.cartao .perfil-popup-hoje .perfil-popup-item > svg{margin:0 6px;}
+.cartao .perfil-popup-hoje .perfil-popup-item :is(.notif-foto,.notif-foto img,.notif-foto-iniciais){width:28px;height:28px;font-size:11px;}
+.cartao .perfil-popup-hoje .perfil-popup-item .notif-foto-tipo{width:16px;height:16px;}
 /* escolhendo o status, o Hoje sai da frente: sem isso, ele ficava espremido entre a lista e o menu */
 .cartao:has(.status-opcoes) .perfil-popup-corpo{display:none;}
 .status-meu{display:flex;flex-direction:column;}
 .status-item{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
-.status-no-nome{display:flex;align-items:center;gap:8px;align-self:flex-start;margin:2px 0 0 -8px;padding:4px 8px;border:0;border-radius:4px;background:none;color:var(--ink);font:inherit;cursor:pointer;}
-.status-no-nome:hover{background:var(--hover-bg);}
-.status-no-nome:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .status-item:hover{background:var(--hover-bg);}
 .status-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .status-item > svg{flex:none;width:16px;height:16px;color:var(--ink-muted);}
@@ -13147,8 +13159,24 @@ html.no-desktop::-webkit-scrollbar-track{margin-top:54px;}
 .status-item-texto b{font-weight:500;}
 .status-item-texto small{font-size:var(--fs-12);color:var(--ink-muted);}
 .status-quando{flex:none;font-size:var(--fs-13);color:var(--ink-muted);}
-.status-seta{transition:transform .15s;}
-.status-item[aria-expanded="true"] .status-seta{transform:rotate(90deg);}
+/* a escolha do status: a bolinha pequena na coluna dos ícones (16px), o nome na dos textos e a seta no fim, no botão e no menu */
+.status-casa{display:grid;place-items:center;flex:none;width:16px;}
+.status-meu .status-bolinha{width:9px;height:9px;}
+.status-meu .status-bolinha:is(.st-ferias,.st-folga){border-width:2px;}
+.status-escolha[aria-expanded="true"]{background:var(--hover-bg);}
+.status-escolha > svg{transform:rotate(90deg);}
+.status-meu .popover{animation:none;left:-4px;right:-4px;top:calc(100% + 8px);width:auto;min-width:0;padding:8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+.status-meu .popover-item{gap:12px;min-height:36px;padding:8px 10px;border-radius:4px;}
+/* com espaço, o menu abre ao lado do cartão, como no Discord (enquanto ele está na tela, chegando ou saindo, o cartão não corta o que passa da borda) */
+@media (min-width:700px) and (min-height:720px){
+  .perfil-popup.cartao:has(.status-meu .popover){overflow:visible;}
+  .status-meu .popover{left:auto;right:calc(100% + 24px);top:-12px;width:280px;padding:8px;}
+  .status-escolha > svg{transform:rotate(180deg);}
+}
+.status-meu .popover-marca{order:1;}
+.status-meu .popover-sep{margin:4px 10px;}
+.status-opcao{display:flex;align-items:flex-start;gap:12px;}
+.status-opcao > .status-bolinha{margin:6px 3.5px 0;}
 .status-opcoes{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:1px solid var(--border);}
 .status-linha .fraco{color:var(--ink-muted);}
 .status-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:0;padding:8px 10px;border:0;min-width:0;}
