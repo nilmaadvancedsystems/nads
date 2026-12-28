@@ -36,7 +36,7 @@ export function opcoesDaLinha(alvo: Element): { titulo: string; /** o nome com o
   const linha = alvo.closest(LINHA);
   if (!linha || !linha.closest('main')) return null;
   // a mensagem de uma conversa não é um item: sem nome, não tem o que perguntar
-  const titulo = linha.closest('.cli-sol-tempo') ? '' : nomeDaLinha(linha);
+  const titulo = linha.closest('.cli-cx-dia') ? '' : nomeDaLinha(linha);
   const opcoes: OpcaoDaTela[] = [];
   const por = (rotulo: string, fazer: () => void) => { if (rotulo && !opcoes.some(o => o.rotulo === rotulo)) opcoes.push({ rotulo, icone: iconeDe(rotulo), fazer }); };
   linha.querySelectorAll<HTMLElement>('button, a[href]').forEach(b => {
@@ -74,7 +74,7 @@ const vistaAberta = (b: Element) => ['aria-current', 'aria-selected', 'aria-pres
 export function opcoesDaPagina(alvo: Element): OpcaoDaTela[] {
   const bloco = alvo.closest('main .card'), categoria = alvo.closest('.cli-doc-bloco');
   const botoes = [...document.querySelectorAll<HTMLElement>('main button, main a[href]')]
-    .filter(b => !b.matches(NA_LINHA) && naTela(b) && (!b.dataset.menu || !!categoria?.contains(b)) && !b.closest('.popover, .cli-tut, .cli-ajuda-tela, .cli-grafico') && !itensDoMenuDoBotao(b) && b.getAttribute('aria-haspopup') == null)
+    .filter(b => !b.matches(NA_LINHA) && naTela(b) && (!b.dataset.menu || !!categoria?.contains(b)) && !b.closest('.popover, .cli-tut, .cli-ajuda-tela, .cli-grafico, .cli-fat-fileira') && !itensDoMenuDoBotao(b) && b.getAttribute('aria-haspopup') == null)
     .map(b => ({ b, rotulo: textoDoBotao(b) })).filter(x => /[a-zà-ú]{2}/i.test(x.rotulo));
   const vezes = new Map<string, number>();
   for (const x of botoes) vezes.set(x.rotulo, (vezes.get(x.rotulo) ?? 0) + 1);

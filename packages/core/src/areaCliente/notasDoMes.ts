@@ -181,8 +181,11 @@ export interface RelatorioDoDia {
 }
 
 /** O relatório de um dia: as notas dele, na ordem do número, com os totais (as canceladas não somam). */
-export function relatorioDoDia(notas: readonly NotaDoRelatorio[], dia: number): RelatorioDoDia {
-  const doDia = notas.filter(x => x.dia === dia).sort((a, b) => a.tipo.localeCompare(b.tipo) || Number(a.numero) - Number(b.numero));
+export const relatorioDoDia = (notas: readonly NotaDoRelatorio[], dia: number): RelatorioDoDia => relatorioDasNotas(notas.filter(x => x.dia === dia), dia);
+
+/** O relatório de uma parte das notas do mês (28/12/2026: as de um cliente ou de um tipo, com o dia 0), pelo dia e pelo número. */
+export function relatorioDasNotas(notas: readonly NotaDoRelatorio[], dia = 0): RelatorioDoDia {
+  const doDia = [...notas].sort((a, b) => a.dia - b.dia || a.tipo.localeCompare(b.tipo) || Number(a.numero) - Number(b.numero));
   const validas = doDia.filter(x => !x.cancelada);
   const soma = (xs: readonly NotaDoRelatorio[]) => centavos(xs.reduce((t, x) => t + x.valor, 0));
   const tipos = (['NF-e', 'NFC-e', 'NFS-e'] as const).map(tipo => ({ tipo, notas: validas.filter(x => x.tipo === tipo).length, valor: soma(validas.filter(x => x.tipo === tipo)) })).filter(t => t.notas);

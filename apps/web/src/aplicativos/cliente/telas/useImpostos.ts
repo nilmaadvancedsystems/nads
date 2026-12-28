@@ -18,28 +18,22 @@ export function useImpostos({ area, hoje }: DaCasca) {
   const [ano, setAno] = useState(anos[0]);
   const q = ac.quadroDosImpostos({ ano, hoje, faturamento: area.faturamento?.empresas ?? [], folha: area.pessoal?.historico ?? [], guias: area.emitidas });
   const nome = area.resumo?.empresas.map(e => e.nome).join(' · ') || 'Empresa';
-  const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
-  // o mês em andamento ainda não tem folha: não conta como falta
-  const fechados = q.meses.filter(m => m.competencia !== mesDeHoje);
-  const comFolha = fechados.filter(m => m.folha != null).length;
   // a parte do faturado só nos meses com guia e nota (a mesma conta do Início): com a guia de um mês e a nota de onze, sairia baixa demais
   const comOsDois = q.meses.filter(m => m.total > 0 && m.faturamento), fechaAConta = comOsDois.length === q.meses.filter(m => m.faturamento).length;
   const parte = comOsDois.length ? porcento(comOsDois.reduce((s, m) => s + m.total, 0) / comOsDois.reduce((s, m) => s + (m.faturamento ?? 0), 0)) ?? '—' : '—';
   return {
-    parteDe: comOsDois.length && !fechaAConta ? comOsDois.length + (comOsDois.length === 1 ? ' mês' : ' meses') : '',
-    /** a folha de poucos meses não passa por ano inteiro */
-    folhaDe: comFolha > 0 && comFolha < fechados.length ? comFolha + (comFolha === 1 ? ' mês' : ' meses') : '',
+    /** a frase embaixo do total: quanto isso é do faturado */
+    leitura: comOsDois.length ? parte + ' do que a empresa faturou' + (fechaAConta ? '' : comOsDois.length === 1 ? ' no mês com guia' : ' nos ' + comOsDois.length + ' meses com guia') : 'em guias emitidas',
     ano, anos, setAno,
     temDado: q.temDado,
     variasEmpresas: (area.resumo?.empresas.length ?? 0) > 1,
-    numeros: { impostos: q.totais.total, faturamento: q.totais.faturamento, folha: q.totais.folha },
+    numeros: { impostos: q.totais.total },
     colunas: q.colunas,
-    linhas: q.meses.map(m => ({
-      competencia: m.competencia, mes: m.rotulo + '/' + String(ano).slice(2), emAndamento: m.competencia === mesDeHoje,
-      faturamento: reais(m.faturamento), folha: reais(m.folha), impostos: m.impostos.map(v => reais(v)), total: reais(m.total),
-      porcento: m.total ? porcento(m.porcento) : null,
+    // só os meses com guia, o mais novo primeiro
+    linhas: q.meses.filter(m => m.total > 0).map(m => ({
+      competencia: m.competencia, mes: formatos.capital(formatos.rot(m.competencia).toLowerCase().split(' ')[0]), impostos: m.impostos.map(v => reais(v)), total: reais(m.total),
     })).reverse(),
-    totais: { faturamento: reais(q.totais.faturamento) ?? '—', folha: reais(q.totais.folha) ?? '—', impostos: q.totais.impostos.map(v => reais(v) ?? '—'), total: reais(q.totais.total) ?? '—', porcento: parte },
+    totais: { impostos: q.totais.impostos.map(v => reais(v) ?? '–'), total: reais(q.totais.total) ?? '–' },
     baixar: () => {
       baixarArquivo('impostos-' + ano + '-' + formatos.slug(nome) + '.xlsx', new Blob([ac.planilhaDosImpostos(nome, q)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       toast('Planilha dos impostos de ' + ano + ' baixada.');

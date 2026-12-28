@@ -64,6 +64,6 @@
   .cli-app .cli-fl-lista > li{min-height:clamp(52px,calc((100dvh / .9 - 384px) / var(--linhas,6)),76px);}
 }
 @media (min-width:1180px) and (max-height:980px){.cli-app .cli-main:has(.cli-emp){gap:14px;padding-top:12px;}}
-@media (max-width:1179px){.cli-app .cli-emp-cabeca .cli-q-pilulas{margin:14px 0 0;}}
+@media (max-width:1179px){.cli-app .cli-emp-cabeca .cli-q-pilulas{margin-top:14px;margin-bottom:0;}}
 @media (max-width:767px){.cli-app .cli-emp-cabeca .cli-q-pilula{height:44px;}}
 @media (prefers-reduced-motion:reduce){.cli-app .cli-emp-copia{transition:none;}}

@@ -8,7 +8,6 @@ import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { dadosParaCopiar, dataBr, iniciaisDaEmpresa, seloDoRegime, tempoDeEmpresa } from '../dados/regras';
 import { leituraDoBanco, semAno } from '../dados/faturamentoEnxuto';
-import { caminhoSuave } from '../dados/painelDoInicio';
 import type { DaCasca } from './useAreaCliente';
 
 /** Os Dados cadastrais: a ficha da empresa em blocos (a identificação, a tributação, o endereço e os sócios). */
@@ -72,31 +71,17 @@ const eixoAte = (topo: number) => [0, topo / 2, topo].map(v => ({ valor: v ? cur
 /** A soma dia a dia: o dia 3 leva os dias 1, 2 e 3. */
 const somandoDias = (dias: readonly number[]) => { let t = 0; return dias.map(v => (t = Math.round((t + v) * 100) / 100)); };
 
-/** O gráfico do mês: a venda somada dia a dia, com o mês anterior por trás (sem as notas dele, só a linha do mês). O mês em andamento
- *  para no último dia lido. x e y vão de 0 a 100 (y = 0 no alto); cada dia fica no meio da faixa dele. */
-export function graficoDoMes(o: { nome: string; nomeAntes: string; dias: readonly number[]; ate: number; diasAntes: readonly number[]; dataDoDia: (i: number) => string }) {
-  const soma = somandoDias(o.dias).slice(0, o.ate), somaAntes = somandoDias(o.diasAntes);
-  const total = Math.max(o.dias.length, somaAntes.length), topo = topoDoEixo(Math.max(0, ...soma, ...somaAntes));
-  const x = (i: number) => Math.round(((i + 0.5) / total) * 10000) / 100, y = (v: number) => Math.round((1 - v / topo) * 10000) / 100;
-  const linha = (vs: readonly number[]) => caminhoSuave(vs.map((v, i) => ({ x: x(i), y: y(v) })));
-  const dias = soma.map((v, i) => {
-    // o mês anterior mais curto: no dia 31 vale o mês inteiro dele
-    const antes = somaAntes.length ? somaAntes[Math.min(i, somaAntes.length - 1)] : null;
-    const valor = o.dias[i] ? formatos.reais(o.dias[i]) : 'Sem venda';
-    return {
-      x: x(i), y: y(v), yAntes: antes == null || i >= somaAntes.length ? null : y(antes), data: formatos.capital(o.dataDoDia(i)), curta: (i + 1) + ' de ' + o.nome,
-      valor, soma: formatos.reais(v), somaAntes: antes == null ? '' : formatos.reais(antes),
-      aria: 'Dia ' + (i + 1) + ': ' + (o.dias[i] ? valor : 'sem venda') + '. ' + formatos.capital(o.nome) + ' até aqui: ' + formatos.reais(v) + (antes == null ? '' : '; ' + o.nomeAntes + ' até aqui: ' + formatos.reais(antes)) + '. Ver as notas',
-    };
-  });
-  const ultimo = dias.length - 1;
+/** O gráfico do mês: uma coluna por dia (28/12/2026, o dono sobre as duas linhas somadas: "confuso"). O mês em andamento para no
+ *  último dia lido; o de maior venda sai na cor do escritório. */
+export function graficoDoMes(o: { dias: readonly number[]; ate: number; dataDoDia: (i: number) => string; nome: string }) {
+  const lidos = o.dias.slice(0, o.ate), topo = topoDoEixo(Math.max(0, ...lidos)), maior = Math.max(0, lidos.indexOf(Math.max(...lidos)));
   return {
-    nome: o.nome, nomeAntes: o.nomeAntes, total, dias, agora: linha(soma), antes: linha(somaAntes), eixo: eixoAte(topo),
-    /** onde a linha do mês termina */
-    fim: { x: dias[ultimo].x, y: dias[ultimo].y },
-    /** o dia que o teclado e o toque pegam primeiro: o de maior venda */
-    inicial: Math.max(0, o.dias.slice(0, o.ate).indexOf(Math.max(...o.dias.slice(0, o.ate)))),
-    marcas: [1, 5, 10, 15, 20, 25, total].map(d => ({ dia: d, x: x(d - 1), soNoLargo: [5, 15, 25].includes(d) })),
+    eixo: eixoAte(topo), inicial: maior,
+    dias: o.dias.map((v, i) => {
+      const valor = v ? formatos.reais(v) : 'Sem venda';
+      return { dia: i + 1, altura: i < o.ate ? alturaNo(topo)(v) : 0, lido: i < o.ate, maior: i === maior, data: formatos.capital(o.dataDoDia(i)), curta: (i + 1) + ' de ' + o.nome, valor,
+        marca: i === 0 || (i + 1) % 5 === 0, aria: formatos.capital(o.dataDoDia(i)) + ': ' + (v ? valor : 'sem venda') + '. Ver as notas' };
+    }),
   };
 }
 export type GraficoDoMes = ReturnType<typeof graficoDoMes>;
@@ -116,10 +101,13 @@ export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas:
     porTipo: r.porTipo.map(t => t.tipo + ': ' + plural(t.notas, 'nota', 'notas') + ', ' + formatos.reais(t.valor)).join('  ·  '),
     notas: r.notas.map(n => ({
       chave: chaveDe(n) || n.chave || n.tipo + n.numero, temDanfe: !!chaveDe(n) && !n.cancelada, rotuloDanfe: n.tipo === 'NFS-e' ? 'DANFSe' : 'DANFE', numero: n.numero, serie: n.serie, tipo: n.tipo, cliente: n.cliente,
+      // de um cliente ou de um tipo, as notas são de vários dias: cada uma leva o seu
+      dia: r.dia || !nota ? '' : String(n.dia).padStart(2, '0') + '/' + nota.competencia.slice(5, 7),
       cfop: n.cfop || '—', valor: formatos.reais(n.valor), cancelada: !!n.cancelada,
       chaveCurta: n.chave ? n.chave.slice(0, 4) + '…' + n.chave.slice(-6) : '', chaveInteira: n.chave.replace(/([A-Z\d]{4})(?=[A-Z\d])/g, '$1 '),
     })),
     vazio: !r.notas.length,
+    vazioTexto: r.dia ? 'Nenhuma nota emitida neste dia.' : 'As notas ainda não estão aqui.',
     aviso: cortadas ? 'O mês tem notas demais para a lista: algumas podem faltar aqui.' : '',
   };
 }
@@ -163,29 +151,26 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const pedacoAntes = d?.emAndamento && ateHoje && diasAntes.length ? somandoDias(diasAntes.slice(0, ateHoje)).at(-1) ?? null : null;
   const variacao = !antes || m?.total == null ? null : !d?.emAndamento ? antes.variacao : pedacoAntes ? Math.round(((m.total - pedacoAntes) / pedacoAntes) * 1000) / 10 : null;
 
-  const maiorCliente = n?.clientes[0]?.valor ?? 0;
+  const somaDosClientes = (n?.clientes ?? []).reduce((t, c) => t + c.valor, 0) + (n?.outrosClientes?.valor ?? 0);
   // como vendeu: a nota de venda, o cupom e o serviço, cada um com a parte dele
-  const formas = ([['principal', 'NF-e', 'Nota de venda', m?.nfe], ['segunda', 'NFC-e', 'Cupom do balcão', m?.nfce], ['depois', 'Serviços', n?.servicos ? plural(n.servicos.notas, 'nota de serviço', 'notas de serviço') : '', n?.servicos?.valor]] as const)
+  const formas = ([['NF-e', 'NF-e', 'Nota de venda', m?.nfe], ['NFC-e', 'NFC-e', 'Cupom do balcão', m?.nfce], ['NFS-e', 'Serviços', n?.servicos ? plural(n.servicos.notas, 'nota de serviço', 'notas de serviço') : '', n?.servicos?.valor]] as const)
     .flatMap(([id, nome, sub, valor]) => (valor ? [{ id, nome, sub, valor }] : []));
   const somaDasFormas = formas.reduce((t, x) => t + x.valor, 0);
 
   const painel = !m ? null : {
-    nome: nomeDoMes, rotulo: nomeDoMes + (!d?.emAndamento ? '' : ateHoje ? ' até o dia ' + ateHoje : ', em andamento'),
+    nome: nomeDoMes, titulo: 'Faturado em ' + nomeDoMes + (!d?.emAndamento ? '' : ateHoje ? ' até o dia ' + ateHoje : ', em andamento'),
     total: m.total ?? 'Sem nota',
-    antes: antes ? { valor: pedacoAntes ?? antes.total, rotulo: nomeAntes + (!d?.emAndamento ? '' : pedacoAntes != null ? ' até o dia ' + ateHoje : ' inteiro') } : null,
-    variacao: variacao == null ? null : variacaoDe(variacao, nomeAntes),
+    // a comparação numa frase: "5,8% a mais que outubro"
+    variacao: variacao == null ? null : { ...variacaoDe(variacao, nomeAntes), sobre: (variacao >= 0 ? 'a mais que ' : 'a menos que ') + nomeAntes + (d?.emAndamento ? ' até o dia ' + ateHoje : '') },
     // o mês que veio do PGDAS-D (25/11/2026: "um relatório fiel"): o que a empresa declarou à Receita, e quando o escritório consultou
-    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + (n ? '. A linha soma as notas emitidas' : '') : '',
-    notas: m.total == null ? '—' : numero(m.notas), canceladas: m.canceladas ?? 0, media: d?.ticketMedio ?? null,
+    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + (n ? '. As colunas são das notas emitidas' : '') : '',
+    notas: m.total == null ? '—' : numero(m.notas) + (m.canceladas ? ' (' + plural(m.canceladas, 'cancelada', 'canceladas') + ')' : ''), media: d?.ticketMedio ?? null,
     melhorDia: porDia[melhor] > 0 ? (melhor + 1) + ' de ' + nomeDoMes : '',
-    grafico: porDia.slice(0, ateHoje).some(v => v > 0) ? graficoDoMes({ nome: nomeDoMes, nomeAntes, dias: porDia, ate: ateHoje, diasAntes, dataDoDia }) : null,
-    quantosClientes: n?.totalClientes ? {
-      agora: { valor: numero(n.totalClientes), rotulo: 'em ' + nomeDoMes },
-      antes: notasAntes?.totalClientes ? { valor: numero(notasAntes.totalClientes), rotulo: 'em ' + nomeAntes } : null,
-    } : null,
+    grafico: porDia.slice(0, ateHoje).some(v => v > 0) ? graficoDoMes({ nome: nomeDoMes, dias: porDia, ate: ateHoje, dataDoDia }) : null,
+    quantosClientes: n?.totalClientes ? plural(n.totalClientes, 'cliente', 'clientes') : '',
     formas: formas.map(x => { const parte = fracao(x.valor, somaDasFormas); return { ...x, parte, texto: pctTexto(parte) }; }),
-    clientes: (n?.clientes ?? []).map((c, i) => ({ chave: i + c.nome, nome: c.nome, valor: c.valor, notas: plural(c.notas, 'nota', 'notas'), largura: fracao(c.valor, maiorCliente) })),
-    outrosClientes: n?.outrosClientes ? { texto: 'Mais ' + plural(n.outrosClientes.clientes, 'cliente', 'clientes'), valor: n.outrosClientes.valor } : null,
+    clientes: (n?.clientes ?? []).map((c, i) => ({ chave: i + c.nome, nome: c.nome, valor: c.valor, notas: numero(c.notas), parte: pctTexto(fracao(c.valor, somaDosClientes)) })),
+    outrosClientes: n?.outrosClientes ? { texto: 'Mais ' + plural(n.outrosClientes.clientes, 'cliente', 'clientes'), valor: n.outrosClientes.valor, parte: pctTexto(fracao(n.outrosClientes.valor, somaDosClientes)) } : null,
   };
 
   // ---------- o ano ----------
@@ -204,8 +189,8 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const fb = ac.faturadoXBanco(todos, mes, bancoAtual || undefined);
   const topoBanco = topoDoEixo(Math.max(0, ...fb.serie.flatMap(x => [x.faturado ?? 0, x.entradas ?? 0])));
   const alturaNoBanco = alturaNo(topoBanco);
-  // o movimento de cada conta no mês (escolhida uma, só a linha dela)
-  const contasDoMes = (ac.movimentoDasContas(todos, mes)?.contas ?? []).filter((x, _, l) => !l.some(y => y.id === bancoAtual) || x.id === bancoAtual);
+  // o movimento de cada conta no mês
+  const contasDoMes = ac.movimentoDasContas(todos, mes)?.contas ?? [];
   const banco = fb.temBanco ? {
     faturado: fb.mes.faturado ?? '—', entradas: fb.mes.entradas ?? '—', tom: fb.mes.tom,
     // (16/11/2026, "muita informação") a leitura curta: a parte que entrou e a explicação só quando pede atenção
@@ -214,7 +199,7 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
     escolhas: bancosDaEmpresa.length > 1 ? [{ id: '', nome: 'Todas as contas' }, ...bancosDaEmpresa] : [], escolhida: bancoAtual,
     escolher: (id: string) => setBancoEscolhido(id),
     // o saldo de verdade (13/11/2026: "muda o nome para saldo atual"): o último que o extrato imprime no mês
-    contas: contasDoMes.map(x => ({ id: x.id, nome: x.nome, marca: x.marca, saiu: x.saidas == null ? '' : 'Saiu ' + formatos.reais(x.saidas), saldo: x.saldo?.valor ?? null, saldoEm: x.saldo ? 'saldo em ' + x.saldo.data.slice(8, 10) + '/' + x.saldo.data.slice(5, 7) : 'sem saldo no extrato' })),
+    contas: contasDoMes.map(x => ({ id: x.id, nome: x.nome, marca: x.marca, fora: !!bancoAtual && x.id !== bancoAtual, saiu: x.saidas == null ? '' : 'Saiu ' + formatos.reais(x.saidas), saldo: x.saldo?.valor ?? null, saldoEm: x.saldo ? 'saldo em ' + x.saldo.data.slice(8, 10) + '/' + x.saldo.data.slice(5, 7) : 'sem saldo no extrato' })),
     rotuloEntradas: bancoAtual ? 'Entrou no ' + (bancosDaEmpresa.find(b => b.id === bancoAtual)?.nome ?? 'banco') : 'Entrou no banco',
     // os 6 meses lado a lado
     eixo: eixoAte(topoBanco),
@@ -278,6 +263,16 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
       if (!notas) { toast('As notas deste mês ainda não chegaram. Tente mais tarde.'); return null; }
       return vistaDoRelatorio(ac.relatorioDoDia(notas, i + 1), formatos.capital(dataDoDia(i)), false, { codigo: e.codigo, competencia: mes });
     },
+    /** as notas de um cliente, de um tipo ou dos clientes que ficaram fora da lista (28/12/2026: "não é nada clicável") */
+    async relatorioDe(q: { cliente: string } | { tipo: string } | 'outros'): Promise<VistaDoRelatorio | null> {
+      if (!e) return null;
+      const notas = await repoAreaCliente.notasDoMes(token, e.codigo, mes);
+      if (!notas) { toast('As notas deste mês ainda não chegaram. Tente mais tarde.'); return null; }
+      const naLista = new Set((n?.clientes ?? []).map(c => c.nome));
+      const dela = notas.filter(x => (q === 'outros' ? !naLista.has(x.cliente) : 'tipo' in q ? x.tipo === q.tipo : x.cliente === q.cliente));
+      const titulo = q === 'outros' ? 'Outros clientes' : 'cliente' in q ? q.cliente : q.tipo === 'NFS-e' ? 'Notas de serviço' : 'Notas ' + q.tipo;
+      return vistaDoRelatorio(ac.relatorioDasNotas(dela), titulo + ' em ' + nomeDoMes, false, { codigo: e.codigo, competencia: mes });
+    },
     copiarChave: (chave: string) => copiar(chave.replace(/[^A-Z\d]/g, ''), 'Chave de acesso'),
     /** a DANFE da nota (12/11/2026: "quero poder clicar e ver a danfe da nota"): pede ao robô e devolve o PDF */
     pegarDanfe: (chave: string) => repoAreaCliente.pedirDanfe(token, chave),
@@ -285,17 +280,15 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
     ano: {
       total: p.ano?.total ?? p.doze.total,
       periodo: p.ano ? (p.ano.ate.endsWith('-01') ? 'em janeiro' : 'de janeiro a ' + semAno(mesPorExtenso(p.ano.ate))) : 'nos últimos 12 meses',
-      variacao: p.ano?.variacao ? variacaoDe(p.ano.variacao, String(p.ano.ano - 1)) : null,
-      fatos: p.doze.mesesComDado ? [{ rotulo: 'Últimos 12 meses', valor: reaisCurto(p.doze.total) }, { rotulo: 'Média por mês', valor: reaisCurto(p.doze.media) }] : [],
+      variacao: p.ano?.variacao ? { ...variacaoDe(p.ano.variacao, ''), sobre: (p.ano.variacao >= 0 ? 'a mais que em ' : 'a menos que em ') + (p.ano.ano - 1) } : null,
       colunas: meses,
     },
     limite: lim ? {
       titulo: 'Limite do ' + lim.nome + ' em ' + hoje.getFullYear(), situacao: SITUACAO_DO_LIMITE[lim.situacao],
       fracao: Math.min(100, Math.round(lim.fracao * 1000) / 10), texto: pctTexto(Math.round(lim.fracao * 1000) / 10) + ' do limite',
-      // o que importa é quanto ainda cabe; o usado vai embaixo da faixa
-      numero: lim.usado < lim.teto ? { valor: reaisCurto(lim.teto - lim.usado), unidade: 'ainda cabem' } : { valor: reaisCurto(lim.usado - lim.teto), unidade: 'acima do limite' },
-      usado: formatos.reais(lim.usado) + ' de ' + reaisCurto(lim.teto) + ' (' + pctTexto(Math.round(lim.fracao * 1000) / 10) + ')',
-      sublimite: lim.sublimite ? { posicao: Math.round((lim.sublimite / lim.teto) * 1000) / 10, rotulo: 'sublimite ' + reaisCurto(lim.sublimite) } : null,
+      // como no Início: a parte usada e, embaixo da faixa, quanto ainda cabe
+      usado: pctTexto(Math.round(lim.fracao * 100)),
+      cabe: lim.usado < lim.teto ? 'Ainda cabem ' + reaisCurto(lim.teto - lim.usado) + ' de ' + reaisCurto(lim.teto) : reaisCurto(lim.usado - lim.teto) + ' acima do limite de ' + reaisCurto(lim.teto),
     } : null,
     baixarPlanilha: () => {
       if (!e) return;

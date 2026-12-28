@@ -274,7 +274,7 @@ const chaveDeExemplo = (modelo: string, numero: number) => '31' + '2610' + '0000
 function notasDoDiaDeExemplo(n: ac.NotasDoMes): ac.NotaDoRelatorio[] {
   const notas: ac.NotaDoRelatorio[] = [];
   let nfe = 1840, nfce = 23360;
-  const atacado = n.clientes.filter(c => c.nome !== ac.CONSUMIDOR_FINAL).map(c => c.nome);
+  const atacado = [...n.clientes.filter(c => c.nome !== ac.CONSUMIDOR_FINAL).map(c => c.nome), ...(n.outrosClientes ? ['Papelaria Central', 'Empório São João'] : [])];
   n.porDia.forEach((valor, i) => {
     if (!valor) return;
     const partes = 3 + (i % 5);

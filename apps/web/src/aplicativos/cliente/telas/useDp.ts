@@ -14,7 +14,6 @@ import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
 import { tempoDeEmpresa } from '../dados/regras';
-import { curvaDoInicio } from '../dados/painelDoInicio';
 import { donoQueNaoRepete, fraseCurtaDasFerias, notaDasFerias, resumoDoRegistro } from '../dados/registroEnxuto';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -147,19 +146,16 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const TOM_DAS_FERIAS: Record<ac.SituacaoDasFerias, string> = { vencida: 'ruim', 'vence-logo': 'atencao', tem: 'bom', 'a-adquirir': 'neutro' };
   const ROTULO_DAS_FERIAS: Record<ac.SituacaoDasFerias, string> = { vencida: 'Venceu', 'vence-logo': 'Vence logo', tem: 'Pode tirar', 'a-adquirir': 'Em dia' };
   const mesDeHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
-  // o prazo (28/12/2026): quantos meses faltam para o limite (ou para as próximas férias) e quanto do ano dele já passou
-  const prazoDasFerias = (x: ac.FeriasDoFuncionario) => {
-    const alvo = x.limite ?? x.aPartirDe ?? mesDeHoje;
+  // quantos meses faltam para o limite
+  const faltaPara = (x: ac.FeriasDoFuncionario) => {
+    const alvo = x.limite ?? mesDeHoje;
     const n = (Number(alvo.slice(0, 4)) - Number(mesDeHoje.slice(0, 4))) * 12 + Number(alvo.slice(5, 7)) - Number(mesDeHoje.slice(5, 7));
     const meses = (k: number) => k + (k === 1 ? ' mês' : ' meses');
-    return {
-      falta: x.situacao === 'a-adquirir' ? 'Em dia' : x.situacao === 'vencida' ? (n < 0 ? 'Venceu há ' + meses(-n) : n ? 'Vencida' : 'Venceu este mês') : n > 0 ? (n === 1 ? 'Falta ' : 'Faltam ') + meses(n) : 'Vence este mês',
-      passou: x.situacao === 'vencida' ? 100 : Math.min(97, Math.max(4, Math.round(((12 - n) / 12) * 100))),
-    };
+    return x.situacao === 'a-adquirir' ? 'Em dia' : x.situacao === 'vencida' ? (n < 0 ? 'Venceu há ' + meses(-n) : n ? 'Vencida' : 'Venceu este mês') : n > 0 ? (n === 1 ? 'Falta ' : 'Faltam ') + meses(n) : 'Vence este mês';
   };
   const ferias = ativos.map(f => ({ f, x: feriasDe.get(f.id)! }))
     .sort((a, b) => ac.ORDEM_DAS_FERIAS[a.x.situacao] - ac.ORDEM_DAS_FERIAS[b.x.situacao] || (a.x.limite ?? a.x.aPartirDe ?? '').localeCompare(b.x.limite ?? b.x.aPartirDe ?? '') || a.f.nome.localeCompare(b.f.nome))
-    .map(({ f, x }) => ({ id: f.id, nome: nomeDaPessoa(f.nome), tom: TOM_DAS_FERIAS[x.situacao], rotulo: ROTULO_DAS_FERIAS[x.situacao], texto: x.texto, podeProgramar: x.situacao !== 'a-adquirir', pelaFolha: x.pelaFolha, ...prazoDasFerias(x),
+    .map(({ f, x }) => ({ id: f.id, nome: nomeDaPessoa(f.nome), tom: TOM_DAS_FERIAS[x.situacao], rotulo: ROTULO_DAS_FERIAS[x.situacao], texto: x.texto, podeProgramar: x.situacao !== 'a-adquirir', pelaFolha: x.pelaFolha, falta: faltaPara(x),
       // (16/11/2026: "muita informação") a linha da lista só com a data; os dias e o período aquisitivo vão na ficha
       frase: /^Férias em dia/.test(x.texto) && x.aPartirDe ? 'Próximas a partir de ' + mesBr(x.aPartirDe) : fraseCurtaDasFerias(x.texto),
       resto: x.texto.split(' · ').filter(p => /(a tirar|^período)/.test(p)).join(' · ') }));
@@ -171,9 +167,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
 
   // o custo da folha mês a mês (as guias do FGTS): os salários (a base) e o FGTS, empilhados
   const historico = area.pessoal?.historico ?? [];
-  // (28/12/2026) em lista, os 6 últimos meses com o valor de cada um; o ano só aparece no mês de outro ano
-  const mesesDaFolha = historico.slice(-6).reverse();
-  const maiorFolha = Math.max(1, ...mesesDaFolha.map(m => m.base + m.fgts));
   // o custo do mês da aba; sem o custo dele, o mês anterior mais perto que tem (o cartão diz de que mês é); antes do primeiro
   // mês do histórico não há custo para mostrar
   const antes = historico.filter(m => m.competencia <= mes).length;
@@ -211,17 +204,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
     resumo: resumoDoRegistro({ ativos: funcionarios.filter(f => f.ativo).length + doSistema, paraTirar: feriasParaTirar, urgentes: feriasUrgentes, socios }),
     feriasDoFuncionario: (id: string) => { const x = feriasDe.get(id); return x ? { rotulo: ROTULO_DAS_FERIAS[x.situacao], tom: TOM_DAS_FERIAS[x.situacao], texto: x.texto } : null; },
     // o custo da folha
-    // a curva dos meses (a folha que está aqui já fechou: nenhum mês fica de fora); com menos de 3, a lista em barras
-    folhaCurva: curvaDoInicio(historico.map(m => ({ competencia: m.competencia, total: m.base + m.fgts })), '9999'),
-    folhaLista: mesesDaFolha.map((m, i) => ({
-      chave: m.competencia, foco: historico.length - 1 - i === iFoco, largura: Math.max(2, Math.round(((m.base + m.fgts) / maiorFolha) * 1000) / 10),
-      mes: m.competencia.slice(0, 4) === mesesDaFolha[0].competencia.slice(0, 4) ? formatos.mesCurto(m.competencia).split('/')[0] : formatos.mesCurto(m.competencia),
-      valor: formatos.reais(m.base + m.fgts),
-      aria: formatos.capital(formatos.rot(m.competencia).toLowerCase()) + ': ' + formatos.reais(m.base + m.fgts) + ' (salários ' + formatos.reais(m.base) + ' + FGTS ' + formatos.reais(m.fgts) + ')',
-      escolher: () => setMes(m.competencia),
-    })),
     custoDoMes: ultimoDaFolha ? {
-      mes: formatos.rot(ultimoDaFolha.competencia).toLowerCase(),
+      mes: formatos.rot(ultimoDaFolha.competencia).toLowerCase(), competencia: ultimoDaFolha.competencia,
       salarios: ultimoDaFolha.base, fgts: ultimoDaFolha.fgts, total: ultimoDaFolha.base + ultimoDaFolha.fgts,
       variacao: anteriorDaFolha && anteriorDaFolha.base + anteriorDaFolha.fgts > 0
         ? Math.round((((ultimoDaFolha.base + ultimoDaFolha.fgts) / (anteriorDaFolha.base + anteriorDaFolha.fgts)) - 1) * 1000) / 10 : null,
@@ -234,13 +218,16 @@ export function useDp({ token, area, hoje }: DaCasca) {
       titulo: formatos.capital(formatos.rot(mesDoCalendario).toLowerCase()),
       anterior: () => setMesDoCalendario(mesMais(mesDoCalendario, -1)),
       proximo: () => setMesDoCalendario(mesMais(mesDoCalendario, 1)),
+      // a folhinha: em que dia da semana o mês começa, quantos dias tem e qual é o de hoje
+      comeca: new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)) - 1, 1).getDay(),
+      dias: new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)), 0).getDate(),
+      hoje: mesDoCalendario === mesDeHoje ? hoje.getDate() : 0,
       datas: calendario.map((d, k) => {
         const data = d.dia ? new Date(Number(mesDoCalendario.slice(0, 4)), Number(mesDoCalendario.slice(5, 7)) - 1, d.dia) : null;
         // a data sem dia (o aniversário de empresa) passa com o mês
         const passou = !data ? mesDoCalendario < mesDeHoje : data < inicioDeHoje;
         const faltam = data ? Math.round((data.getTime() - inicioDeHoje.getTime()) / 86400000) : 0;
-        return { chave: k + d.tipo, dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()].slice(0, 3) : 'no mês', diaDaSemana: data ? DIAS_DA_SEMANA[data.getDay()] : '',
-          quando: !data ? '' : faltam === 0 ? 'hoje' : faltam === 1 ? 'amanhã' : 'em ' + faltam + ' dias', titulo: d.titulo, detalhe: d.detalhe, passou };
+        return { chave: k + d.tipo, quando: !data ? '' : passou ? 'já passou' : faltam === 0 ? 'hoje' : faltam === 1 ? 'amanhã' : 'em ' + faltam + ' dias', dia: d.dia ? String(d.dia).padStart(2, '0') : '', semana: data ? DIAS_DA_SEMANA[data.getDay()].slice(0, 3) : 'no mês', titulo: d.titulo, detalhe: d.detalhe, passou };
       }),
     },
     competencia: mesBr(area.pessoal?.competencia ?? ''),

@@ -61,7 +61,7 @@ export function Empresa(props: DaCasca) {
                 const feito = copiado === x.rotulo;
                 return (
                   <li key={x.rotulo}>
-                    <button type="button" className="cli-emp-dado" title="Clique para copiar" onClick={() => void copiar(x.rotulo, x.copia || x.valor)}>
+                    <button type="button" className="cli-emp-dado" title={'Copiar ' + x.rotulo} onClick={() => void copiar(x.rotulo, x.copia || x.valor)}>
                       <span className="cli-emp-rotulo">{x.rotulo}</span>
                       <span className="cli-emp-valor">
                         <span>{x.valor}</span>
