@@ -109,5 +109,29 @@ try {
   D.anotar(reg, doc, new Map([['a.pdf', st]]), undefined, true);
   igual('decidido na geral: as duas pulam', [ver(false), ver(true)], ['TIPO_NAO_RECONHECIDO', 'TIPO_NAO_RECONHECIDO']);
 }
-console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
-process.exit(falhas ? 1 : 0);
+// (28/12/2026) o produtor rural que não está no Cadastro: a pasta só deles, com as subpastas de origem
+const semCad = (rel, texto, x) => { const r = R.produtorSemCadastro({ nome: path.win32.basename(rel), rel, texto: [texto || 'nada'] }, ctx, Object.assign({ acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_NAO_LOCALIZADO', evidencias: [] }, x || {})); return r && r.destinoRelativo + '\\' + r.nomeFinal; };
+const PR = 'D-NOVO\\PRODUTOR RURAL\\';
+igual('sem cadastro: o nome dele e as mesmas subpastas', semCad(PR + 'SICRANO INVENTADO PEREIRA\\2024\\01-2024\\NFA-1.pdf'), 'SICRANO INVENTADO PEREIRA\\2024\\01-2024\\NFA-1.pdf');
+igual('sem cadastro: o que vem depois do " - " não é nome', semCad(PR + 'SICRANO INVENTADO PEREIRA - CLIENTE DO SINDICATO\\a.pdf'), 'SICRANO INVENTADO PEREIRA\\a.pdf');
+igual('cliente (ativo ou não) e nome quase igual ao de um cliente: ficam', ['FULANO TESTE DA ROCHA', 'BELTRANO MODELLO SILVA', 'BELTRANO MODELO'].map(n => semCad(PR + n + '\\a.pdf')), [null, null, null]);
+igual('fazenda, uma palavra só, arquivo solto e fora de PRODUTOR RURAL: ficam', [PR + 'FAZENDA SOL - ZE\\a.pdf', PR + 'AURORA\\a.pdf', PR + 'a.pdf', 'D-NOVO\\SICRANO INVENTADO PEREIRA\\a.pdf'].map(r => semCad(r)), [null, null, null, null]);
+igual('o papel com o documento de um cliente, o que já tem cliente e o que fica por decisão: ficam', [semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', 'CNPJ 11.222.333/0001-81'), semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', '', { cliente: 10 }), semCad(PR + 'SICRANO INVENTADO PEREIRA\\a.pdf', '', { ficaNi: true })], [null, null, null]);
+(async () => {
+  // mover de verdade, numa pasta temporária: a simulação não mexe; a produção leva para o lado das pastas dos anos
+  const tmp = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'teste-sem-cadastro-'));
+  try {
+    const A = require('./arquivador-novo'), K = require('./arquivador-chaves');
+    const pastaNi = path.join(tmp, 'origem', 'NÃO IDENTIFICADOS'), de = path.join(pastaNi, 'D-NOVO', 'PRODUTOR RURAL', 'SICRANO INVENTADO PEREIRA', '2024'), clientes = path.join(tmp, '2026');
+    fs.mkdirSync(de, { recursive: true }); fs.mkdirSync(clientes);
+    fs.writeFileSync(path.join(de, 'anotacao.txt'), 'texto sem nada conhecido');
+    const base = { pastaNi, clientes, controle: path.join(tmp, 'controle'), cadastro: cad, chaves: new K.Indice(path.join(tmp, 'controle', 'chaves.jsonl')), manifestoAntigo: path.join(tmp, 'nada.jsonl'), travaAntiga: path.join(tmp, 'nada.lock'), log: () => {} };
+    const alvo = path.join(tmp, 'PRODUTORES SEM CADASTRO', 'SICRANO INVENTADO PEREIRA', '2024', 'anotacao.txt');
+    await A.reprocessarNaoIdentificados(Object.assign({}, base, { modo: 'SIMULACAO' }));
+    igual('sem cadastro, simulação: nada muda', [fs.existsSync(alvo), fs.readdirSync(de)], [false, ['anotacao.txt']]);
+    await A.reprocessarNaoIdentificados(Object.assign({}, base, { modo: 'PRODUCAO', confirmo: true }));
+    igual('sem cadastro, produção: mudou de pasta, inteiro, e nada nas pastas de cliente', [fs.existsSync(alvo) && fs.readFileSync(alvo, 'utf8'), fs.existsSync(path.join(de, 'anotacao.txt')), fs.readdirSync(clientes)], ['texto sem nada conhecido', false, []]);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.log('FALHOU:', e.stack); process.exit(1); });
