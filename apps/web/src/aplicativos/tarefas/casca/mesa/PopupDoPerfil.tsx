@@ -33,7 +33,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
       if (caixa.current?.contains(alvo) || alvo?.closest?.('.modal-overlay')) return;
       fechar();
     };
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-overlay')) fechar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-overlay') && !caixa.current?.querySelector('.status-meu .popover')) fechar(); };
     window.addEventListener('pointerdown', fora, { capture: true });
     window.addEventListener('keydown', tecla);
     return () => { window.removeEventListener('pointerdown', fora, { capture: true }); window.removeEventListener('keydown', tecla); };
