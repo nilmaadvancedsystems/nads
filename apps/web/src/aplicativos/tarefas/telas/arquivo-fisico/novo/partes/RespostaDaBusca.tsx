@@ -127,8 +127,13 @@ function RespostaDoRetirado({ l }: { l: af.LinhaDaBusca }) {
 function OutrosFora({ vm, l }: DaLinha) {
   const fora = l.caixa ? af.linhaDaCaixa(l.caixa, vm.agora).fora : [];
   if (!fora.length) return null;
-  const mais = fora.length - 1;
-  return <span className="fraco">{fora[0].texto}{mais > 0 && (mais === 1 ? ' e mais 1 retirado' : ' e mais ' + mais + ' retirados')}</span>;
+  // a mesma caixa em duas linhas (dois envelopes do mês): a frase só na primeira, senão parecem dois retirados
+  const primeira = vm.gruposDaResposta.flatMap(g => g.linhas).find(x => x.caso === 'envelope-na-caixa' && x.caixa?.id === l.caixa?.id);
+  if (primeira && primeira.chave !== l.chave) return null;
+  const [x] = fora, mais = fora.length - 1;
+  // o prazo desce inteiro: "há 2" numa linha e "dias" na outra não se lê
+  const tempo = af.haQuantosDias(x.dias);
+  return <span className="fraco">{x.texto.replace(tempo, tempo.replace(/ /g, '\u00a0'))}{mais > 0 && (mais === 1 ? ' e mais 1 retirado' : ' e mais ' + mais + ' retirados')}</span>;
 }
 
 /** O botão da linha, à direita: guardar, criar a caixa ou retirar. */

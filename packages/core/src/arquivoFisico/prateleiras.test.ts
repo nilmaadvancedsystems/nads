@@ -472,12 +472,14 @@ describe('o que há no lugar escolhido', () => {
   const de2024 = (...codigos: number[]) => codigos.map(codigo => empresa(codigo, { ano: 2024 }));
 
   it('conta, diz o ano e os três primeiros códigos', () => {
-    expect(la(de2024(14, 27, 901, 902, 903))).toBe('Lá já tem 5 caixas de 2024: 14, 27, 901 e mais 2.');
+    expect(la(de2024(14, 27, 901, 902, 903))).toBe('Lá já tem 5 caixas de 2024: 14, 27, 901 e mais 2 empresas.');
     expect(la(de2024(14))).toBe('Lá já tem 1 caixa de 2024: 14.');
     expect(la(de2024(14, 27, 901))).toBe('Lá já tem 3 caixas de 2024: 14, 27 e 901.');
     // duas caixas da mesma empresa: o código uma vez
     expect(la([...de2024(14), empresa(14, { ano: 2024, numero: 2 })])).toBe('Lá já tem 2 caixas de 2024: 14.');
-    expect(la([...de2024(14, 27, 33), empresa(901, { ano: 2022 }), empresa(902, { ano: 2022 })])).toBe('Lá já tem 5 caixas de 2022 e 2024: 14, 27, 33 e mais 2.');
+    expect(la([...de2024(14, 27, 33), empresa(901, { ano: 2022 }), empresa(902, { ano: 2022 })])).toBe('Lá já tem 5 caixas de 2022 e 2024: 14, 27, 33 e mais 2 empresas.');
+    // quatro empresas e uma delas com três caixas: o resto em empresas, não nas 6 caixas
+    expect(la([...de2024(14, 27, 33, 901), empresa(901, { ano: 2024, numero: 2 }), empresa(901, { ano: 2024, numero: 3 })])).toBe('Lá já tem 6 caixas de 2024: 14, 27, 33 e mais 1 empresa.');
   });
 
   it('vazia, ou um lugar que o mapa não tem', () => {

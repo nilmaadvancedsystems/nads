@@ -291,8 +291,8 @@ describe('trazer do ano passado', () => {
 
   it('a que já tem caixa do ano novo no mesmo departamento fica de fora', () => {
     const cs = [de(14), de(27), de(33), de(14, { ano: 2027 }), de(27, { ano: 2027, departamento: 'Pessoal' })];
-    expect(empresasDoAno(cs, pedido)).toMatchObject({ codigos: [27, 33], jaTem: 1, aviso: '1 já tem caixa de 2027 e não entrou.' });
-    expect(empresasDoAno([...cs, de(27, { ano: 2027 })], pedido)).toMatchObject({ codigos: [33], jaTem: 2, rotuloDoBotao: 'Copiar 1 empresa', aviso: '2 já têm caixa de 2027 e não entraram.' });
+    expect(empresasDoAno(cs, pedido)).toMatchObject({ codigos: [27, 33], jaTem: 1, aviso: '1 já tem caixa de 2027 e não entra.' });
+    expect(empresasDoAno([...cs, de(27, { ano: 2027 })], pedido)).toMatchObject({ codigos: [33], jaTem: 2, rotuloDoBotao: 'Copiar 1 empresa', aviso: '2 já têm caixa de 2027 e não entram.' });
   });
 
   it('o lugar dado, escrito de um jeito ou de outro', () => {
@@ -305,10 +305,10 @@ describe('trazer do ano passado', () => {
     expect(empresasDoAno([], pedido)).toMatchObject({ codigos: [], rotuloDoBotao: 'Nada a copiar', aviso: '' });
     const muitas = (n: number) => Array.from({ length: n }, (_, i) => de(i + 1));
     expect(empresasDoAno(muitas(200), pedido)).toMatchObject({ rotuloDoBotao: 'Copiar 200 empresas', aviso: '' });
-    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ rotuloDoBotao: 'Copiar 200 empresas', aviso: 'Vieram as 200 primeiras; faltou 1.' });
+    expect(empresasDoAno(muitas(201), pedido)).toMatchObject({ rotuloDoBotao: 'Copiar 200 empresas', aviso: 'Vêm as 200 primeiras; falta 1.' });
     const r = empresasDoAno([...muitas(240), de(1, { ano: 2027 }), de(2, { ano: 2027 }), de(3, { ano: 2027 })], pedido);
     expect([r.codigos.length, r.codigos[0], r.codigos[199], r.jaTem]).toEqual([200, 4, 203, 3]);
-    expect(r.aviso).toBe('3 já têm caixa de 2027 e não entraram. Vieram as 200 primeiras; faltaram 37.');
+    expect(r.aviso).toBe('3 já têm caixa de 2027 e não entram. Vêm as 200 primeiras; faltam 37.');
   });
 
   it('o seletor: todas e, em ordem, só as fileiras com caixa daquele ano e departamento', () => {

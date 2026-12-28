@@ -5,10 +5,9 @@ import { CampoDataComCalendario, Vazio } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import { useDevolucao } from '../useFilas';
-import { fileiraInteira } from './AArquivar';
 import { AcoesDasMarcadas } from './AcoesDasMarcadas';
 import { BuscaDaPagina, MarcarOGrupo, TopoDaFila } from './BuscaDaPagina';
-import { Empresa } from './pecas';
+import { Empresa, fileiraInteira } from './pecas';
 import { Andamento, FalhasDoLote, MaisLinhas, Marcar, MarcarTodas } from './pecasDoLote';
 import '../filas.css';
 

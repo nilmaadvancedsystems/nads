@@ -595,7 +595,7 @@ export function useArquivoNovo(pagina: PaginaNova): ArquivoNovo {
       const r = await emLote(o => guardarVarios(repo, [{ caixa: opcao.id, rotulo: ref.codigo + ' · Caixa ' + opcao.numero, envelopes: [ref] }], o));
       if (r.problema) return false;
       if (r.falhas) { toast(r.itens.find(i => !i.feito)?.motivo || 'Não deu para guardar.'); return false; }
-      if (!r.aviso) toast('Envelope ' + af.rotuloDaCompetencia(ref.competencia) + ' guardado na Caixa ' + opcao.numero + '.');
+      if (!r.aviso) toast('Envelope ' + af.rotuloDaCompetencia(ref.competencia) + ' guardado na caixa ' + opcao.numero + '.');
       return true;
     },
     devolver: c => hoje.devolver(c.caixa, c.alvo.envelope),

@@ -22,6 +22,10 @@
 .afn .afn-fila .afn-fila-cabeca > td{padding-left:12px;}
 .afn .afn-fila-pessoa{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;}
 .afn .afn-fila .afn-fila-tempo{width:1%;padding-right:16px;}
+/* a altura não pula ao começar a marcar, como nas listas de caixas */
+.afn .afn-fila-topo{min-height:53px;}
+/* a contagem das marcadas não se lê como o fim do título */
+.afn .afn-fila-topo > .afn-marcadas{margin-left:8px;}
 /* a caixinha de marcar todas, em cima das outras e sem esticar o alto */
 .afn .afn-fila-topo > .afn-marcar{margin:-8px 0 -8px -16px;}
 .afn .afn-fila-empresa{display:flex;align-items:center;justify-content:space-between;gap:12px;}
@@ -38,7 +42,7 @@
 /* vazia, continua na página (o leitor de tela só ouve o que muda numa região que já existia), sem ocupar o vão */
 .afn .afn-entrega-dica:empty{margin-top:-12px;}
 .afn .afn-entrega-no-alto{padding:12px 16px;border-bottom:1px solid var(--border);}
-.afn .afn-fila.dp-tabela > tbody > tr.afn-fila-form > td{padding-left:40px;}
+.afn .afn-fila.dp-tabela > tbody > tr.afn-fila-form > td{padding-left:48px;}
 /* o formulário e o nome de quem levou não são linhas de abrir: sem o destaque ao passar o mouse */
 .afn .afn-fila.dp-tabela > tbody > tr:is(.afn-fila-form,.afn-fila-cabeca) > td,.afn .afn-fila tr:is(.afn-fila-form,.afn-fila-cabeca):hover{background:none;}
 
@@ -55,8 +59,10 @@
   .afn .afn-fila-topo > .afn-marcar{flex:none;margin:0 0 0 -12px;min-height:40px;}
   /* o título comprido encolhe ao lado da caixinha, em vez de descer para baixo dela */
   .afn .afn-fila-topo > .afn-marcar + .dp-titulo{flex:1 1 0;min-width:0;}
-  .afn .afn-fila-topo .afn-marcadas{order:1;width:100%;}
+  .afn .afn-fila-topo > .afn-marcadas{order:1;width:100%;margin-left:0;}
   .afn .afn-fila-grupo-topo .afn-fila-marcar{min-height:40px;}
+  /* o alvo de 40 px sobe: a caixinha fica na altura da primeira linha do cartão */
+  .afn .afn-fila-grupo .afn-cartao .afn-marcar{margin-top:-9px;}
   .afn .dp-lista .afn-entrega-quem{flex-basis:100%;max-width:none;}
   .afn .dp-lista :is(.afn-fila-topo,.afn-fila-grupo,.afn-entrega) .btn{min-height:40px;}
   .afn .dp-lista .afn-fila-grupo .afn-acoes .icon-btn{width:40px;height:40px;}

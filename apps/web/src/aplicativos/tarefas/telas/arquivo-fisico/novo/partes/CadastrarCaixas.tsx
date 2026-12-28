@@ -113,7 +113,7 @@ function CampoDasEmpresas({ c, campo }: { c: Cadastro; campo: RefObject<HTMLInpu
           ))}
         </ul>
       )}
-      <div id="afn-lote-dica" className="hint">Dá para colar vários códigos. Para outro ano, escreva junto: 565 2022.</div>
+      <div id="afn-lote-dica" className="hint">Dá para colar vários códigos. Para outro ano, escreva junto: 565&nbsp;2022.</div>
       <div role="status">{c.avisos.map(a => <p key={a} className="afn-perigo afn-lote-aviso">{a}</p>)}</div>
     </div>
   );

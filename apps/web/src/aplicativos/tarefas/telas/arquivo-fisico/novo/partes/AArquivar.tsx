@@ -6,7 +6,7 @@ import type { ArquivoNovo } from '../useArquivoNovo';
 import { useAArquivar } from '../useFilas';
 import { AcoesDasMarcadas } from './AcoesDasMarcadas';
 import { BuscaDaPagina, MarcarOGrupo, TopoDaFila } from './BuscaDaPagina';
-import { Empresa } from './pecas';
+import { Empresa, fileiraInteira } from './pecas';
 import { Andamento, FalhasDoLote, MaisLinhas, Marcar, MarcarTodas, seguirNaFila } from './pecasDoLote';
 import '../filas.css';
 
@@ -59,8 +59,6 @@ function MarcarOItem({ f, x }: Omit<DaLinha, 'vm'>) {
 
 const DoGrupo = ({ f, g }: { f: Fila; g: af.GrupoDaFila }) => <MarcarOGrupo ids={f.marcaveisDe(g.chave)} artigo="os" nome={g.rotulo} estaMarcado={f.estaMarcado} marcar={f.marcar} />;
 
-/** "Fileira 1" não se parte na coluna estreita */
-export const fileiraInteira = (lugar: string) => lugar.replace('Fileira ', 'Fileira\u00a0');
 const nomeDoGrupo = (g: af.GrupoDaFila) => fileiraInteira(g.rotulo);
 
 /** a caixa fora das prateleiras com o lugar escrito à mão ("Sala dos fundos"): o grupo diz só "Sem prateleira" */

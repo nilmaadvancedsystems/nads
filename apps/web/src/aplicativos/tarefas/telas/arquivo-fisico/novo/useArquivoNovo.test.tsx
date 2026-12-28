@@ -500,6 +500,14 @@ describe('a conferência', () => {
   });
 });
 
+it('guardar pela resposta da busca diz em que caixa ficou', async () => {
+  const { vm } = montar();
+  await agir(() => vm().mudarBusca('27 10/2026'));
+  const { ref, guardarEm } = vm().gruposDaResposta[0].linhas[0];
+  await agir(() => vm().guardarNaCaixa(ref!, guardarEm[0]));
+  expect(estado.toast.mock.calls).toEqual([['Envelope 10/2026 guardado na caixa 001.']]);
+});
+
 it('a entrega leva a data, e o filtro de texto vale na página dela', async () => {
   prepararTeste({ admin: true });
   const { vm } = montar('', 'devolucao');

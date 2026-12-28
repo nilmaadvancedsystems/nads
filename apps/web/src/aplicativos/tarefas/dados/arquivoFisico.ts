@@ -172,6 +172,9 @@ function mesesDoExemplo(codigo: number, letra: Letra, atras: number, numero: num
 
 const OBSERVACOES_DAS_CAIXAS: Record<string, string> = { '565-F-3': 'Contém o livro caixa', '27-P-1': 'Rescisões em pasta à parte', '565-F-5': 'Tampa solta' };
 
+/** Quem arquivou os exemplos: com nome de pessoa, senão a tela diria "Arquivado por exemplo". */
+const QUEM_ARQUIVOU = 'Bianca (exemplo)';
+
 function exemplos(): af.Caixa[] {
   const atual = mesPassado();
   const caixas: af.Caixa[] = [];
@@ -186,10 +189,10 @@ function exemplos(): af.Caixa[] {
     const base = af.montarCaixa({
       codigo, nome, tipo: pessoa + '-' + letra, departamento, ano, numero, arquivadaEm, local,
       observacoes: OBSERVACOES_DAS_CAIXAS[codigo + '-' + letra + '-' + atras] || '',
-    }, 'exemplo', agora);
+    }, QUEM_ARQUIVOU, agora);
     const [de, ate] = mesesDoExemplo(codigo, letra, atras, numero);
     const meses = Array.from({ length: ate - de + 1 }, (_, i) => ano + '-' + doisDigitos(de + i));
-    caixas.push(af.adicionarEnvelopes(base, meses, departamento, '', 'exemplo', agora).caixa);
+    caixas.push(af.adicionarEnvelopes(base, meses, departamento, '', QUEM_ARQUIVOU, agora).caixa);
   };
   const usadas = new Set<string>();
   const naFileira = (prateleira: number, fileira: number) => af.rotuloDoLugar({ prateleira, fileira });
@@ -224,7 +227,7 @@ function exemplos(): af.Caixa[] {
   const alvo = (c: af.Caixa, mes: number | null): af.Alvo => ({ envelope: mes == null ? null : c.envelopes[mes].id });
   const levar = (mes: number | null, quem: string, motivo: string, dias: number) => (c: af.Caixa) => af.retirar(c, alvo(c, mes), quem, motivo, haDias(dias)).caixa;
   const jaVoltou = (mes: number | null, quem: string, motivo: string, saiu: number, voltou: number) => (c: af.Caixa) =>
-    af.devolver(levar(mes, quem, motivo, saiu)(c), alvo(c, mes), 'exemplo', haDias(voltou)).caixa;
+    af.devolver(levar(mes, quem, motivo, saiu)(c), alvo(c, mes), QUEM_ARQUIVOU, haDias(voltou)).caixa;
 
   // três coisas retiradas: dois envelopes com a mesma pessoa, em fileiras diferentes, e uma caixa inteira atrasada
   mudar(565, 'F', 0, levar(0, 'Clara (exemplo)', 'Tirar cópia', 2));
@@ -236,14 +239,14 @@ function exemplos(): af.Caixa[] {
   mudar(292, 'F', 3, jaVoltou(5, 'Vitor (exemplo)', 'Segunda via de guia', 45, 43));
 
   // um ano antigo que já foi entregue ao cliente, e um descartado (de antes da entrega existir)
-  mudar(141, 'F', 5, c => af.devolverAoCliente(c, 'exemplo', 'Sócio da transportadora (exemplo)', formatos.diaEmBrasilia(haDias(60)), haDias(60)).caixa);
-  mudar(62, 'F', 5, c => ({ ...c, descartadaEm: formatos.diaEmBrasilia(haDias(25)), descartadaPor: 'exemplo', atualizadaEm: haDias(25) }));
+  mudar(141, 'F', 5, c => af.devolverAoCliente(c, QUEM_ARQUIVOU, 'Sócio da transportadora (exemplo)', formatos.diaEmBrasilia(haDias(60)), haDias(60)).caixa);
+  mudar(62, 'F', 5, c => ({ ...c, descartadaEm: formatos.diaEmBrasilia(haDias(25)), descartadaPor: QUEM_ARQUIVOU, atualizadaEm: haDias(25) }));
 
   // observações nos envelopes (o avulso de notas é um segundo envelope do mesmo mês)
   const notas = atual.ano + '-' + doisDigitos(Math.min(3, atual.mes));
-  mudar(565, 'F', 0, c => af.adicionarEnvelopes(c, [notas], 'Fiscal', 'Notas de entrada', 'exemplo', c.atualizadaEm).caixa);
-  mudar(141, 'F', 2, c => af.mudarEnvelope(c, c.envelopes[2].id, { observacao: 'Faltam duas notas' }, 'exemplo', c.atualizadaEm));
-  mudar(292, 'C', 1, c => af.mudarEnvelope(c, c.envelopes[0].id, { observacao: 'Extratos grampeados à parte' }, 'exemplo', c.atualizadaEm));
+  mudar(565, 'F', 0, c => af.adicionarEnvelopes(c, [notas], 'Fiscal', 'Notas de entrada', QUEM_ARQUIVOU, c.atualizadaEm).caixa);
+  mudar(141, 'F', 2, c => af.mudarEnvelope(c, c.envelopes[2].id, { observacao: 'Faltam duas notas' }, QUEM_ARQUIVOU, c.atualizadaEm));
+  mudar(292, 'C', 1, c => af.mudarEnvelope(c, c.envelopes[0].id, { observacao: 'Extratos grampeados à parte' }, QUEM_ARQUIVOU, c.atualizadaEm));
   return caixas;
 }
 

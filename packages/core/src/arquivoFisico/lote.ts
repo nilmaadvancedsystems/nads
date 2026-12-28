@@ -397,8 +397,8 @@ export function empresasDoAno(caixas: readonly Caixa[], { ano, departamento, lug
   const jaTem = todas.length - faltam.length;
   const ficaramDeFora = faltam.length - codigos.length;
   const aviso = [
-    jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e não entrou.' : ' já têm caixa de ' + anoNovo + ' e não entraram.') : '',
-    ficaramDeFora ? 'Vieram as ' + MAXIMO_DE_UMA_VEZ + ' primeiras; ' + (ficaramDeFora === 1 ? 'faltou 1.' : 'faltaram ' + ficaramDeFora + '.') : '',
+    jaTem ? jaTem + (jaTem === 1 ? ' já tem caixa de ' + anoNovo + ' e não entra.' : ' já têm caixa de ' + anoNovo + ' e não entram.') : '',
+    ficaramDeFora ? 'Vêm as ' + MAXIMO_DE_UMA_VEZ + ' primeiras; ' + (ficaramDeFora === 1 ? 'falta 1.' : 'faltam ' + ficaramDeFora + '.') : '',
   ].filter(Boolean).join(' ');
   return { codigos, jaTem, rotuloDoBotao: rotuloDeCopiar(codigos.length), aviso };
 }

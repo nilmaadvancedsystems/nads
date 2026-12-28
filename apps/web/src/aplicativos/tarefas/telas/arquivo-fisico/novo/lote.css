@@ -2,6 +2,8 @@
 /* a janela pequena abre também por cima da janela da caixa (.pessoal-fundo é 90; a pergunta do sistema, 95) */
 .afn > .modal-overlay.afn-por-cima{z-index:91;}
 .afn-janelinha{position:relative;max-height:100%;overflow:auto;}
+/* o título do tamanho das outras janelas do módulo; o recuo é para o comprido não passar por baixo do × */
+.afn .afn-janelinha > h3{font-size:var(--fs-18);padding-right:48px;text-wrap:balance;}
 .afn-janelinha-corpo{display:flex;flex-direction:column;gap:12px;padding:16px;}
 .afn-janelinha .afn-janelinha-corpo p{padding:0;margin:0;}
 .afn-janelinha .afn-janelinha-corpo p.hint{font-size:var(--fs-12);color:var(--ink-muted);}

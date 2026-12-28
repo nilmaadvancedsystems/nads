@@ -11,7 +11,8 @@
 .afn .afn-resposta-onde{grid-area:onde;max-width:340px;font-size:var(--fs-16);font-weight:600;overflow-wrap:anywhere;}
 .afn .afn-resposta-onde .link-btn{text-align:left;}
 .afn .afn-resposta-como{grid-area:como;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-width:0;overflow-wrap:anywhere;}
-.afn .afn-resposta-como .afn-coisas{display:flex;flex-wrap:wrap;gap:4px 12px;}
+/* na letra da resposta: o segundo retirado, que vem na lista, saía menor que o primeiro */
+.afn .afn-resposta-como .afn-coisas{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:inherit;}
 .afn .afn-resposta-como .afn-coisas li{padding:0;}
 /* dois retirados na linha: o segundo começa embaixo, para cada Devolver não se confundir com o outro */
 .afn .afn-resposta-como .afn-coisas + .afn-coisas{flex-basis:100%;}
@@ -21,7 +22,6 @@
 .afn .afn-resposta > .afn-retirada label{margin-left:8px;}
 /* campos que começam menores (e crescem), para o formulário caber em menos linhas */
 .afn .afn-resposta > .afn-retirada input{flex-basis:120px;}
-.afn .afn-resposta .afn-retirada-botoes{display:flex;gap:8px;}
 .afn .afn-resposta-embaixo{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px;}
 .afn .afn-resposta-embaixo .link-btn{text-align:left;}
 .afn .afn-resposta-grupo ~ .afn-resposta-embaixo{border-top:1px solid var(--border);}

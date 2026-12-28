@@ -35,8 +35,8 @@
 .afn-tabua:hover:not([aria-current]){border-bottom-color:var(--ink);}
 .afn-excecao{display:flex;flex:1 0 auto;flex-wrap:wrap;align-self:center;gap:0 10px;width:min-content;font-size:var(--fs-12);line-height:13px;color:var(--ink-muted);}
 .afn-excecao > :not(:only-child){white-space:nowrap;}
-/* sobre o fundo da fileira aberta, o --warn fica claro demais para ler */
-.afn-tabua[aria-current] .afn-retirado{color:var(--ink);}
+/* no tema claro, sobre o fundo da fileira aberta, o --warn fica claro demais para ler; no escuro o retirado continua âmbar */
+.afn-tabua[aria-current] .afn-retirado{color:light-dark(var(--ink),var(--warn));}
 
 /* as caixas; a largura e o vão são os que Estantes.tsx usa para saber quantas cabem */
 .afn-caixas{display:flex;gap:2px;min-width:0;}
@@ -46,7 +46,7 @@
 /* fora do lugar, a caixa perde o cheio: contorno grosso, falta um envelope; tracejado, saiu inteira */
 .afn-caixa.falta-envelope{border-width:2px;padding-bottom:0;font-size:var(--fs-12);background:var(--bg);color:var(--warn);}
 .afn-caixa.retirada{border:1px dashed var(--warn);background:none;color:var(--warn);}
-.afn-tabua[aria-current] .afn-caixa.retirada{color:var(--ink);}
+.afn-tabua[aria-current] .afn-caixa.retirada{color:light-dark(var(--ink),var(--warn));}
 /* o código de quatro dígitos: as outras da linha cedem os 4 px */
 .afn-caixa.comprido{flex:none;width:30px;padding-bottom:0;font-size:var(--fs-11);}
 

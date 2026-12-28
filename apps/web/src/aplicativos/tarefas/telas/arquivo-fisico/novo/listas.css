@@ -24,6 +24,9 @@
 
 /* a caixa clicada na estante ou na busca */
 .afn-lista tr.afn-apontada td,.afn-lista li.afn-apontada{background:var(--accent-soft);}
+/* no tema claro, sobre esse fundo, o âmbar e o laranja ficam claros demais para ler; no escuro as cores ficam */
+.afn-lista .afn-apontada .afn-retirado{color:light-dark(var(--ink),var(--warn));}
+.afn-lista .afn-apontada .afn-perigo{color:light-dark(var(--ink),var(--danger));}
 
 /* o botão da linha só aparece na linha em que se está; no toque, quem abre é a linha */
 .afn-lista .afn-lista-botao{opacity:0;}

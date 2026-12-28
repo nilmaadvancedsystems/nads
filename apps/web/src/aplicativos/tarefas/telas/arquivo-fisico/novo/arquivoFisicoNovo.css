@@ -28,6 +28,8 @@
 .afn-lado{display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;}
 /* a lista comprida rola e a estante fica: embaixo do topo da casca */
 .afn-lado > .afn-estantes{position:sticky;top:108px;}
+/* na grade as margens não se juntam: o respiro de baixo é o do que vem depois */
+.afn-lado :is(.dp-lista,.afn-estantes){margin-bottom:0;}
 @media (min-width:1600px) and (min-height:1000px){.afn-lado{grid-template-columns:376px minmax(0,1fr);}}
 
 /* os avisos em cima da página, com lugar para o fechar */
@@ -40,7 +42,9 @@
 @media (max-width:640px){
   .afn-barra .busca-curta.afn-busca{flex:1 1 calc(100% - 48px);width:auto;min-width:0;}
   .afn-busca > button{width:40px;}
-  .afn-barra .afn-busca input[type="text"]{padding-right:40px;}
+  .afn-barra .afn-busca input[type="text"]{min-height:40px;padding-right:40px;}
+  /* o tamanho do dedo */
+  .afn-barra :is(.btn,.icon-btn){min-width:40px;min-height:40px;}
   .afn-barra .afn-vizinha{flex:1 1 0;min-width:0;min-height:44px;}
   .afn .afn-ler{width:100%;min-height:48px;}
   /* as quatro páginas cabem na tela sem o ícone. A tela de outra aba continua montada, escondida: ela não conta */

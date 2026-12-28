@@ -75,7 +75,8 @@ it('o mês está na caixa e outro não: diz qual saiu, em fraco e sem botão', a
   const li = () => linhas()[0];
   const outros = () => li().querySelector('.afn-resposta-como > .fraco')?.textContent;
   expect(lido(li())[2]).toMatch(/^05\/2026 na caixa/);
-  expect(outros()).toBe('Envelope 03/2026 com Clara (teste) há 2 dias');
+  // o prazo vai com espaço que não quebra, para não se partir no celular
+  expect(outros()).toBe('Envelope 03/2026 com Clara (teste) há\u00a02\u00a0dias');
   expect(botoes(li())).toEqual([P1F1, 'Retirar']);
   unmount();
   const tirar = (mes: string) => estado.repo.mudar('14-2026-F-001', c => af.retirar(c, { envelope: c.envelopes.find(e => e.competencia === mes)!.id }, 'Vitor (teste)', '', new Date().toISOString(), 'Vitor (teste)'));
@@ -86,6 +87,17 @@ it('o mês está na caixa e outro não: diz qual saiu, em fraco e sem botão', a
   await tirar('2026-07');
   buscar('14 05/2026');
   expect(outros()).toMatch(/ e mais 2 retirados$/);
+});
+
+it('dois envelopes do mês na mesma caixa: o retirado dela é dito só na primeira linha', async () => {
+  await estado.repo.mudar('14-2026-F-001', c => {
+    const maio = c.envelopes.find(e => e.competencia === '2026-05')!;
+    return { caixa: { ...c, envelopes: [...c.envelopes, { ...maio, id: maio.id + '-notas', observacao: 'Notas de entrada' }] }, problema: '' };
+  });
+  buscar('14 05/2026');
+  const daCaixa = linhas().slice(0, 2).map(l => l.querySelector('.afn-resposta-como')!.textContent!);
+  expect(daCaixa.every(t => t.includes('na caixa'))).toBe(true);
+  expect(daCaixa.map(t => t.includes('Envelope 03/2026 com Clara'))).toEqual([true, false]);
 });
 
 it('o lugar leva à fileira, com a caixa apontada', async () => {

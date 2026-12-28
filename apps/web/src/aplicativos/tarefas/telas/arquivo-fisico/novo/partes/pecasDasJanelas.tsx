@@ -6,7 +6,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import type { ArquivoNovo } from '../useArquivoNovo';
 import '../janelas.css';
 
-export function Janela({ nome, titulo, sub, menu, baixa, fechar, children }: {
+export function Janela({ nome, titulo, sub, menu, baixa, semFocoInicial, fechar, children }: {
   /** o nome para o leitor de tela */
   nome: string;
   titulo: ReactNode;
@@ -14,6 +14,8 @@ export function Janela({ nome, titulo, sub, menu, baixa, fechar, children }: {
   menu?: ReactNode;
   /** a mais estreita (o envelope e o Editar) */
   baixa?: boolean;
+  /** ao abrir, o foco fica na própria janela: na da caixa ele iria para o ⋯, que parecia escolhido */
+  semFocoInicial?: boolean;
   fechar: () => void;
   children: ReactNode;
 }) {
@@ -21,7 +23,7 @@ export function Janela({ nome, titulo, sub, menu, baixa, fechar, children }: {
   useJanela(janela, fechar);
   return (
     <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
-      <div ref={janela} className={'pessoal-janela afn-janela' + (baixa ? ' afn-janela-baixa' : '')} role="dialog" aria-modal="true" aria-label={nome}>
+      <div ref={janela} className={'pessoal-janela afn-janela' + (baixa ? ' afn-janela-baixa' : '')} role="dialog" aria-modal="true" aria-label={nome} data-sem-foco-inicial={semFocoInicial || undefined}>
         <section className="pessoal-conteudo">
           <header className="pessoal-topo afn-topo">
             <div className="afn-topo-quem"><h2>{titulo}</h2>{sub && <div className="afn-topo-sub fraco">{sub}</div>}</div>

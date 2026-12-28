@@ -35,3 +35,6 @@ export function CoisasFora({ vm, fora, soBotao }: { vm: ArquivoNovo; fora: reado
 export const BotaoCadastrar = ({ vm, rotulo = 'Cadastrar' }: { vm: ArquivoNovo; rotulo?: string }) => (
   <button type="button" className="btn btn-primary" onClick={() => vm.abrirCadastro()}><Icone nome="plus" width={16} height={16} />{rotulo}</button>
 );
+
+/** "Fileira 1" não se parte na coluna estreita */
+export const fileiraInteira = (lugar: string) => lugar.replace('Fileira ', 'Fileira\u00a0');

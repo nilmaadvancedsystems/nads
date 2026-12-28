@@ -259,13 +259,28 @@ describe('a janela da caixa', () => {
     const cs = [c, alfa({ ano: 2025, numero: 2 }, [6, 7, 8, 9]), alfa({ ano: 2025, tipo: 'PJ-C', departamento: 'Contábil' }, [10]), { ...alfa({ ano: 2025, numero: 3 }, [11]), devolvidaEm: '2026-12-01' }];
     const g = gradeDaJanela(c, [impresso(14, '2025-07')], AGORA, cs);
     expect(g).toMatchObject({ faltam: ['2025-10', '2025-11', '2025-12'], botaoDosQueFaltam: 'Guardar os 3 que faltam', mesesQueFaltam: 'out, nov, dez' });
-    expect(g.meses[5]).toMatchObject({ situacao: 'falta', curto: 'na 002', nomeAcessivel: 'Junho, na Caixa 002', nome: 'Junho de 2025: na Caixa 002', outra: { caixa: '14-2025-F-002', numero: '002', envelope: 'e1' } });
+    expect(g.meses[5]).toMatchObject({ situacao: 'falta', curto: 'na 002', nomeAcessivel: 'Junho, na caixa 002', nome: 'Junho de 2025: na caixa 002', outra: { caixa: '14-2025-F-002', numero: '002', envelope: 'e1', observacao: '' } });
     // a etiqueta que ficou sem baixa não o faz esperar de novo
     expect(g.meses[6]).toMatchObject({ situacao: 'falta', curto: 'na 002', impresso: null });
     expect(g.meses[9]).toMatchObject({ situacao: 'falta', curto: 'falta', outra: null });
     expect(g.meses[0].outra).toBeNull();
     // sem as caixas, como era
     expect(gradeDaJanela(c, [], AGORA)).toMatchObject({ faltam: ['2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'], botaoDosQueFaltam: 'Guardar os 7 que faltam' });
+  });
+
+  it('com observação, o envelope diz o que é: o da outra caixa não tranca o mês, e o daqui não esconde o da outra', () => {
+    const mais = (c: Caixa, competencia: string, obs: string) => adicionarEnvelopes(c, [competencia], 'Fiscal', obs, 'Ana', CRIADA).caixa;
+    const c = mais(mais(alfa({ ano: 2025 }, [1]), '2025-07', 'Notas de entrada'), '2025-08', 'Notas de entrada');
+    const outra = mais(alfa({ ano: 2025, numero: 2 }, [1, 7]), '2025-12', 'Notas de saída');
+    const g = gradeDaJanela(c, [], AGORA, [c, outra]);
+    // na outra só há o avulso: a observação vai junto, e ele continua fora dos que se guardam de uma vez
+    expect(g.meses[11]).toMatchObject({ situacao: 'falta', curto: 'na 002', outra: { numero: '002', observacao: 'Notas de saída' } });
+    expect(g.faltam).toEqual(['2025-02', '2025-03', '2025-04', '2025-05', '2025-06', '2025-09', '2025-10', '2025-11']);
+    // aqui só há o avulso: o mês aparece como na caixa, e ainda diz que o normal está na outra
+    expect(g.meses[6]).toMatchObject({ situacao: 'na-caixa', curto: '', nomeAcessivel: 'Julho, na caixa', outra: { numero: '002', observacao: '' } });
+    expect(g.meses[7].outra).toBeNull();
+    // o normal daqui basta
+    expect(g.meses[0].outra).toBeNull();
   });
 
   it('o texto curto e o nome por extenso de cada mês', () => {

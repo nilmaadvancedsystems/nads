@@ -50,6 +50,11 @@ it('a caixa: o nome, a etiqueta e o lugar, sem selo nem botão a mais', () => {
   expect(botao('Fechar').parentElement).toBe(botao('Mais ações da caixa').closest('.afn-topo-botoes'));
 }, 15_000);
 
+it('a caixa abre com o foco nela mesma, e não no ⋯', async () => {
+  abrir('?caixa=' + ALFA);
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+});
+
 it('o próprio lugar abre a fileira, com a caixa apontada', async () => {
   const { endereco, vm } = abrir('?caixa=' + ALFA);
   await clicar(botao('Prateleira 1 · Fileira 1'));
@@ -107,7 +112,7 @@ it('guardar os dois que faltam: pergunta antes, e só grava os meses que já fec
 
 it('o mês que está em outra caixa da empresa diz em qual, e não entra nos que faltam', async () => {
   abrir('?caixa=14-2025-F-001');
-  expect(botao('Junho, na Caixa 002').textContent).toBe('Junna 002');
+  expect(botao('Junho, na caixa 002').textContent).toBe('Junna 002');
   await clicar(botao('Guardar os 3 que faltam'));
   expect(estado.modal.mock.calls[0][0].texto).toBe('De 2025: out, nov, dez.');
   expect(caixaGravada('14-2025-F-001').envelopes.map(e => e.competencia.slice(5))).toEqual(['01', '02', '03', '04', '05', '10', '11', '12']);
@@ -115,11 +120,11 @@ it('o mês que está em outra caixa da empresa diz em qual, e não entra nos que
 
 it('tocar no mês que está em outra caixa só oferece abrir essa caixa, no envelope dele', async () => {
   const { endereco } = abrir('?caixa=14-2025-F-001');
-  await clicar(botao('Junho, na Caixa 002'));
-  const painel = within(janela().getByRole('group', { name: 'Junho de 2025: na Caixa 002' }));
-  expect(painel.getAllByRole('button').map(b => b.textContent)).toEqual(['Abrir a Caixa 002']);
+  await clicar(botao('Junho, na caixa 002'));
+  const painel = within(janela().getByRole('group', { name: 'Junho de 2025: na caixa 002' }));
+  expect(painel.getAllByRole('button').map(b => b.textContent)).toEqual(['Abrir a caixa 002']);
   expect(painel.queryByRole('textbox')).toBeNull();
-  await clicar(botao('Abrir a Caixa 002'));
+  await clicar(botao('Abrir a caixa 002'));
   expect(endereco()).toContain('caixa=14-2025-F-002');
   expect(janela().getByText('Caixa 002 · 2025 · PJ-F')).toBeTruthy();
   expect(botao('Junho, na caixa').getAttribute('aria-pressed')).toBe('true');
@@ -130,7 +135,7 @@ it('Outro envelope: o mês que já está em outra caixa só se guarda com a obse
   abrir('?caixa=14-2025-F-001');
   const doMes = (mes: string) => caixaGravada('14-2025-F-001').envelopes.filter(e => e.competencia === mes).map(e => e.observacao);
   const escolher = async (mes: string) => { await clicar(janela().getByTitle('De quando é o envelope')); await clicar(screen.getByText(mes)); };
-  const aviso = 'Já está na Caixa 002. Para guardar outro envelope deste mês, escreva o que tem nele.';
+  const aviso = 'Já está na caixa 002. Para guardar outro envelope deste mês, escreva o que tem nele.';
   await clicar(botao('Outro envelope'));
   await escolher('10/2025');
   expect(janela().queryByText(aviso)).toBeNull();
@@ -146,6 +151,28 @@ it('Outro envelope: o mês que já está em outra caixa só se guarda com a obse
   expect(janela().queryByText(aviso)).toBeNull();
   await clicar(botao('Guardar o envelope'));
   expect(doMes('2025-06')).toEqual(['Notas de entrada']);
+  // o normal de junho continua na 002: a segunda tentativa, sem observação, também não guarda
+  await clicar(botao('Outro envelope'));
+  await escolher('06/2025');
+  expect(janela().getByText(aviso)).toBeTruthy();
+  expect(botao('Guardar o envelope').disabled).toBe(true);
+  await agir(() => { fireEvent.submit(campo('Observação do envelope')); });
+  expect(doMes('2025-06')).toEqual(['Notas de entrada']);
+});
+
+it('o mês que na outra caixa só tem um avulso: diz o que há lá e deixa guardar aqui', async () => {
+  const caixas = caixasDeTeste().map(c => (c.id === '14-2025-F-002' ? af.adicionarEnvelopes(c, ['2025-12'], 'Fiscal', 'Notas de entrada', 'Ana', '2026-11-18T15:00:00.000Z').caixa : c));
+  prepararTeste({ caixas });
+  abrir('?caixa=14-2025-F-001');
+  // pode ser o do mês com um recado: não entra nos que se guardam de uma vez
+  expect(botao('Guardar os 2 que faltam')).toBeTruthy();
+  await clicar(botao('Dezembro, na caixa 002'));
+  expect(janela().getByText('Na caixa 002 está “Notas de entrada”. Se este for outro envelope, guarde aqui.')).toBeTruthy();
+  expect(botao('Abrir a caixa 002')).toBeTruthy();
+  semBotao('Etiqueta');
+  await clicar(botao('Guardar o envelope'));
+  expect(caixaGravada('14-2025-F-001').envelopes.filter(e => e.competencia === '2025-12').map(e => e.observacao)).toEqual(['']);
+  expect(botao('Dezembro, na caixa')).toBeTruthy();
 });
 
 it('guardar o único que falta não pergunta, e não inventa novembro nem dezembro', async () => {

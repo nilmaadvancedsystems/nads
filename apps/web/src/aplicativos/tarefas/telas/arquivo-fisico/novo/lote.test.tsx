@@ -232,7 +232,7 @@ it('copia as empresas do ano passado, avisa as que já têm e fecha a linha', as
   await escrever(screen.getByRole('textbox', { name: 'Ano' }), '2027');
   await apertar('Copiar as empresas de 2026');
   expect(botao('Nada a copiar').disabled).toBe(true);
-  expect(screen.getByText('6 já têm caixa de 2027 e não entraram.')).toBeTruthy();
+  expect(screen.getByText('6 já têm caixa de 2027 e não entram.')).toBeTruthy();
 });
 
 // ----------------------------------------------------------------------------------------------- mover

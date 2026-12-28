@@ -5,6 +5,8 @@
 .afn > .modal-overlay{z-index:90;}
 
 .afn .afn-janela{--janela-l:min(640px,94vw);}
+/* com o foco na própria janela (semFocoInicial), o contorno seria em volta dela toda */
+.afn .afn-janela:focus{outline:none;}
 .afn .afn-janela-baixa{--janela-l:min(560px,94vw);}
 /* da altura do conteúdo; até 760px a janela ocupa a tela, como as outras do sistema */
 @media (min-width:761px){

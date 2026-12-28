@@ -423,11 +423,13 @@ export function opcoesDeFileira(mapa: MapaDoArquivo, prateleira: number): { file
     .map(c => ({ fileira: c.lugar.fileira, rotulo: 'Fileira ' + c.lugar.fileira + ' · ' + c.rotulo }));
 }
 
-/** O que já há no lugar escolhido, embaixo de Prateleira e Fileira: 'Lá já tem 5 caixas de 2024: 14, 27, 901 e mais 2.' */
+/** O que já há no lugar escolhido, embaixo de Prateleira e Fileira: 'Lá já tem 5 caixas de 2024: 14, 27, 901 e mais 2 empresas.' */
 export function oQueHaNoLugar(mapa: Pick<MapaDoArquivo, 'linhas'>, lugar: Lugar): string {
   const c = mapa.linhas.flat().find(x => mesmoLugar(x.lugar, lugar));
   if (!c?.caixas) return 'Essa fileira está vazia.';
-  const codigos = c.codigos.length > CODIGOS_NA_FRASE ? comOResto(c.codigos.map(String), CODIGOS_NA_FRASE, ', ') : listaEscrita(c.codigos);
+  // o resto é contado em empresas: uma pode ter várias caixas lá, e um número solto parecia não fechar com o total de caixas
+  const resto = c.codigos.length - CODIGOS_NA_FRASE;
+  const codigos = resto > 0 ? c.codigos.slice(0, CODIGOS_NA_FRASE).join(', ') + ' e mais ' + resto + (resto === 1 ? ' empresa' : ' empresas') : listaEscrita(c.codigos);
   return 'Lá já tem ' + c.rotulo + ' de ' + anosEscritos(c.anos) + ': ' + codigos + '.';
 }
 

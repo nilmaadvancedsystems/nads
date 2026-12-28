@@ -354,17 +354,17 @@ export interface MesDaJanela {
   /** 'Jan' */
   rotulo: string;
   situacao: SituacaoDoMes;
-  /** 'Março de 2026: com Clara há 4 dias' ou 'Junho de 2025: na Caixa 002' */
+  /** 'Março de 2026: com Clara há 4 dias' ou 'Junho de 2025: na caixa 002' */
   nome: string;
   /** embaixo do nome do mês, só o que foge do normal: '' (na caixa), 'Marina' (só o primeiro nome de quem levou), 'falta', 'na 002' (guardado em outra caixa) ou 'impresso' */
   curto: string;
-  /** por extenso, para o leitor de tela: 'Janeiro, na caixa', 'Janeiro, com Marina', 'Janeiro, falta', 'Junho, na Caixa 002' ou 'Janeiro, impresso, falta arquivar' */
+  /** por extenso, para o leitor de tela: 'Janeiro, na caixa', 'Janeiro, com Marina', 'Janeiro, falta', 'Junho, na caixa 002' ou 'Janeiro, impresso, falta arquivar' */
   nomeAcessivel: string;
   envelope: Envelope | null;
   impresso: EnvelopeImpresso | null;
   fora: CoisaFora | null;
-  /** a outra caixa da empresa em que o mês já está guardado: aqui não se guarda de novo, abre-se ela */
-  outra: { caixa: string; /** '002' */ numero: string; /** o id do envelope lá */ envelope: string } | null;
+  /** a outra caixa da empresa em que o mês já está guardado: aqui não se guarda de novo, abre-se ela. Com observação lá, pode ser um avulso (as notas de entrada) ou o do mês com um recado: quem está com o papel decide. Vem também quando o daqui tem observação. */
+  outra: { caixa: string; /** '002' */ numero: string; /** o id do envelope lá */ envelope: string; observacao: string } | null;
 }
 
 /** Um envelope fora da grade (o ano todo, os com observação, os de outro ano). */
@@ -387,11 +387,12 @@ export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], 
   const esperam = new Map(impressos.filter(x => !x.arquivadoEm).map(x => [x.id, x]));
   const grade = gradeDaCaixa(c);
   const mesDeHoje = diaEmBrasilia(agora).slice(0, 7);
-  const daEmpresa = caixas.filter(x => x.codigo === c.codigo);
+  const outrasDaEmpresa = caixas.filter(x => x.codigo === c.codigo && x.id !== c.id);
   const emOutraCaixa = new Map<string, NonNullable<MesDaJanela['outra']>>();
   for (const { competencia, envelope } of grade.meses) {
-    const achado = envelope ? null : procurarEnvelope(daEmpresa, { codigo: c.codigo, departamento: c.departamento, competencia });
-    if (achado?.situacao === 'guardado' && achado.caixa.id !== c.id) emOutraCaixa.set(competencia, { caixa: achado.caixa.id, numero: codigoDaCaixa(achado.caixa.numero), envelope: achado.envelope.id });
+    // o daqui com observação não é o do mês: o do mês pode estar na outra
+    const achado = envelope && !envelope.observacao ? null : procurarEnvelope(outrasDaEmpresa, { codigo: c.codigo, departamento: c.departamento, competencia });
+    if (achado?.situacao === 'guardado') emOutraCaixa.set(competencia, { caixa: achado.caixa.id, numero: codigoDaCaixa(achado.caixa.numero), envelope: achado.envelope.id, observacao: achado.envelope.observacao });
   }
   const meses = grade.meses.map(({ competencia, mes, envelope }): MesDaJanela => {
     const f = envelope ? fora.get(envelope.id) || null : null;
@@ -400,7 +401,7 @@ export function gradeDaJanela(c: Caixa, impressos: readonly EnvelopeImpresso[], 
     const impresso = envelope || outra ? null : esperam.get(codigoDoEnvelope({ codigo: c.codigo, departamento: c.departamento, competencia })) || null;
     const situacao: SituacaoDoMes = f ? 'fora' : envelope ? 'na-caixa' : impresso ? 'impresso' : 'falta';
     const nomeDoMes = NOMES_DOS_MESES[mes - 1];
-    const texto = envelope ? 'na caixa' : outra ? 'na Caixa ' + outra.numero : impresso ? 'impresso' : 'falta';
+    const texto = envelope ? 'na caixa' : outra ? 'na caixa ' + outra.numero : impresso ? 'impresso' : 'falta';
     return {
       competencia, rotulo: nomeDoMes.slice(0, 3), situacao, envelope, impresso, fora: f, outra,
       nome: nomeDoMes + ' de ' + c.ano + ': ' + (f ? comQuem(f.retirada, f.dias) : impresso ? 'impresso, falta arquivar' : texto),
