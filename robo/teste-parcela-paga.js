@@ -66,6 +66,9 @@ async function manda(db, texto, mensagemId, conteudo = texto) {
   await manda(num, comprovante('Parcela 3/10'), 'm1');
   igual('com o número da parcela: as duas', num.meses(), ['2026-09', '2026-10', '2026-11']);
 
+  // dois parcelamentos do cliente, mesmo valor e dia: cada um com a sua baixa
+  igual('não atrapalha a baixa de outro parcelamento', ppg.jaDeuBaixa([{ pagas: { '2026-10': { valor: 500, pagoEm: '2026-10-20', hash: 'a' } } }], { valor: 500, pagoEm: '2026-10-20' }, { hash: 'b', escolhido: {} }), null);
+
   // ── o valor não é número de parcela ──
   igual('"VALOR DA PARCELA 1.250,00" não é a parcela 1', ppg.lerGuiaPaga(comprovante('VALOR DA PARCELA 1.250,00')).parcela, null);
   igual('nem "VALOR DA PARCELA 850,00"', ppg.lerGuiaPaga(comprovante('VALOR DA PARCELA 850,00')).parcela, null);
@@ -80,6 +83,7 @@ async function manda(db, texto, mensagemId, conteudo = texto) {
   igual('já rodou em 01/03: não repete', rg.diaDeRodar(as10(2027, 3, 2), [28], '2027-03-01'), false);
   igual('dia marcado do mês anterior já rodado: não roda', rg.diaDeRodar(as10(2027, 3, 1), [28], '2027-02-28'), false);
   igual('muito depois do dia marcado: não roda', rg.diaDeRodar(as10(2027, 3, 15), [28], '2027-01-28'), false);
+  igual('religada depois de meses: não puxa o mês anterior', rg.diaDeRodar(as10(2027, 1, 4), [28], '2026-09-28'), false);
   igual('régua que nunca rodou: não puxa o mês anterior', rg.diaDeRodar(as10(2027, 3, 1), [28], ''), false);
   igual('dia marcado no mês corrente vale primeiro', rg.competenciaAnterior(rg.diaMarcado(as10(2027, 3, 1), [1, 28])), '2027-02');
   // os casos que já valiam

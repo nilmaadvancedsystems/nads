@@ -28,13 +28,19 @@ function pastasDeGuia(chaveDeNome) {
   return m;
 }
 
-/** O mês da guia pelo nome do arquivo ("10-2026.pdf", "10-2026 - DARF INSS - …"): 'AAAA-MM', ou null. */
+/** O mês da guia pelo nome do arquivo ("10-2026.pdf", "10-2026 (1).pdf", "10-2026 - DARF INSS - …"): 'AAAA-MM', ou null. */
 function competenciaDoNome(nome) {
   const n = String(nome || '').trim();
   if (!/\.pdf$/i.test(n) || /PGDAS/i.test(n)) return null;
-  const m = /^(0[1-9]|1[0-2])-(20\d{2})(\.pdf$|\s+-\s+)/i.exec(n);
+  // " (1)": o arquivador numera a guia refeita no mesmo mês (28/12/2026)
+  const m = /^(0[1-9]|1[0-2])-(20\d{2})(?: \(\d+\))?(\.pdf$|\s+-\s+)/i.exec(n);
   return m ? m[2] + '-' + m[1] : null;
 }
+
+const numeroDaCopia = n => Number((/ \((\d+)\)/.exec(n) || [])[1] || 0);
+const semNumero = n => String(n).replace(/ \(\d+\)/, '').toUpperCase();
+/** a que mudou por último no Drive; no empate, a do número maior */
+const maisNova = (a, b) => (String(a.m || '').localeCompare(String(b.m || '')) || numeroDaCopia(a.n) - numeroDaCopia(b.n)) > 0;
 
 /**
  * As guias do Fiscal na pasta de um cliente, por mês: Map('2026-10' -> [{ i, n, c, s }]); c é a pasta onde está
@@ -45,6 +51,7 @@ function guiasDoFiscalNaPasta(itens, raizId, caminhos, chaveDeNome) {
   const cam = caminhos(itens, raizId);
   const pastas = pastasDeGuia(chaveDeNome);
   const porMes = new Map();
+  const quando = new Map();
   itens.forEach(it => {
     if (it.t !== 'f') return;
     const original = cam.get(it.i);
@@ -56,7 +63,13 @@ function guiasDoFiscalNaPasta(itens, raizId, caminhos, chaveDeNome) {
     const comp = competenciaDoNome(it.n);
     if (!comp) return;
     if (!porMes.has(comp)) porMes.set(comp, []);
-    porMes.get(comp).push({ i: it.i, n: it.n, c: original.slice(0, -1).join('/'), s: it.s || 0 });
+    const nova = { i: it.i, n: it.n, c: original.slice(0, -1).join('/'), s: it.s || 0 };
+    // a guia refeita ("… (1).pdf", na mesma pasta) fica no lugar da antiga: a mais nova vale (28/12/2026)
+    const lista = porMes.get(comp);
+    const k = lista.findIndex(a => a.c === nova.c && semNumero(a.n) === semNumero(nova.n));
+    if (k < 0) lista.push(nova);
+    else if (maisNova(it, { n: lista[k].n, m: quando.get(lista[k].i) })) lista[k] = nova;
+    quando.set(it.i, it.m || '');
   });
   porMes.forEach((lista, comp) => porMes.set(comp, lista.sort((a, b) => a.c.localeCompare(b.c, 'pt-BR') || a.n.localeCompare(b.n, 'pt-BR')).slice(0, MAX_ARQUIVOS)));
   return porMes;

@@ -438,6 +438,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                   </tbody>
                 </table>
               </div>
+              {inss.avisos.map(a => <p key={a} className="ext-neg" style={{ margin: '8px 16px' }}>{a}</p>)}
               {inss.historicos.itens.length > 0 && <CompetenciaNoHistorico h={inss.historicos} />}
               <CorrigirPeloRobo c={inss.correcoes} contaInss={inss.contaInss.trim()} />
               <FaixaQueAbre titulo="Lançamentos sugeridos" qtd={inss.sugestoes.length} aviso={inss.sugestoes.length > 0}>
@@ -461,7 +462,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                       </>
                     )}
                   </div>
-                  {!inss.sugestoes.length ? <p className="hint">Nada a lançar: o razão bate com as guias.</p> : (
+                  {!inss.sugestoes.length ? <p className="hint">{inss.avisos.length ? 'Nada sugerido: veja o aviso das guias acima.' : 'Nada a lançar: o razão bate com as guias.'}</p> : (
                     <div className="imp-mov">
                       <table className="table-compact">
                         <thead><tr><th>Mês</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th><th><span className="sr-only">Lançar</span></th></tr></thead>

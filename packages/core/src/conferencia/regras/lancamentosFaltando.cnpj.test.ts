@@ -24,4 +24,7 @@ describe('a conta do participante com nome parecido', () => {
     expect(rodar(nota(''), [linha(DE_OUTRO, '21101')]).lancamentos[0]?.credito).toBe('21101');
     expect(rodar(nota('99888777000166'), [linha('CASA NOVA', '21101')]).lancamentos[0]?.credito).toBe('21101');
   });
+  it('o documento zerado no histórico é "sem documento"', () => {
+    expect(rodar(nota('11222333000181'), [linha(DE_OUTRO.replace('11222333000144', '000000000000000'), '21101')]).lancamentos[0]?.credito).toBe('21101');
+  });
 });

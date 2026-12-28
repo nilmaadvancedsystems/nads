@@ -113,6 +113,9 @@ export interface Entrega {
   observacao: string;
   /** o comprovante foi mandado por e-mail ao cliente (comprovanteEmail.para) */
   comprovantePorEmail: boolean;
+  /** a tarefa do office boy que criou a parada (28/12/2026: "tentar de novo" leva junto) */
+  tarefaId?: string;
+  tarefaNumero?: number;
 }
 
 export interface ContatoDoCliente { nome: string; papel: string; telefone: string }
@@ -233,6 +236,7 @@ export function entregaDoDocumento(id: string, d: Record<string, unknown>): Entr
     motivoTentativaAnterior: texto(d.motivoTentativaAnterior),
     observacao: texto(d.observacao),
     comprovantePorEmail: !!objeto(d.comprovanteEmail).para,
+    ...(d.tarefaId ? { tarefaId: texto(d.tarefaId), ...(typeof d.tarefaNumero === 'number' ? { tarefaNumero: d.tarefaNumero } : {}) } : {}),
   };
 }
 

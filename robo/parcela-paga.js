@@ -98,13 +98,14 @@ function autenticacaoDe(t) {
 // Este pagamento já deu baixa em alguma parcela? (28/12/2026: o mesmo comprovante reenviado marcava a do mês seguinte.)
 // O mesmo arquivo ou a mesma autenticação: sim. O mesmo valor e dia: sim na dúvida, a não ser que os dois tenham
 // autenticação (e diferentes) ou o comprovante diga o número da parcela. -> o mês já marcado, ou null
-function jaDeuBaixa(parcs, guia, { hash, arquivo, mensagemId, dizAParcela }) {
+function jaDeuBaixa(parcs, guia, { hash, arquivo, mensagemId, dizAParcela, escolhido }) {
   for (const p of parcs) {
     for (const [ym, m] of Object.entries(p.pagas || {})) {
       if (!m) continue;
       if (m.hash === hash || (mensagemId && m.mensagemId === mensagemId && m.arquivo === arquivo && !m.hash)) return ym;
       if (guia.autenticacao && m.autenticacao === guia.autenticacao) return ym;
-      if (dizAParcela || (guia.autenticacao && m.autenticacao)) continue;
+      // dois parcelamentos do cliente podem ter o mesmo valor e ser pagos no mesmo dia
+      if (p !== escolhido || dizAParcela || (guia.autenticacao && m.autenticacao)) continue;
       if (guia.valor && guia.pagoEm && m.pagoEm === guia.pagoEm && Math.round(Number(m.valor) * 100) === Math.round(guia.valor * 100)) return ym;
     }
   }
@@ -178,7 +179,7 @@ async function conferirGuias({ db, FV, cliente, anexos, textoDe, dicas, tipos, m
     if (!r.p) { log('comprovante de parcela (' + a.filename + '), não marcado: ' + r.motivo); continue; }
     const p = r.p, agora = new Date().toISOString();
     const hash = crypto.createHash('sha256').update(a.buffer).digest('hex');
-    const repetido = jaDeuBaixa(parcs, guia, { hash, arquivo: a.filename, mensagemId, dizAParcela: !!guia.parcela && r.n === guia.parcela });
+    const repetido = jaDeuBaixa(parcs, guia, { hash, arquivo: a.filename, mensagemId, dizAParcela: !!guia.parcela && r.n === guia.parcela, escolhido: r.p });
     if (repetido) { log('comprovante de parcela (' + a.filename + '), não marcado: esse pagamento já deu baixa na parcela de ' + repetido + ' (se for outro, marque na mão)'); continue; }
     const marca = { em: agora, por: 'Robô (e-mail)', auto: true, arquivo: a.filename, mensagemId: mensagemId || null, hash };
     if (guia.autenticacao) marca.autenticacao = guia.autenticacao;
@@ -196,4 +197,4 @@ async function conferirGuias({ db, FV, cliente, anexos, textoDe, dicas, tipos, m
   return feitos;
 }
 
-module.exports = { lerGuiaPaga, acharParcela, conferirGuias, situacao, vencimentoDe, mesMais, difMeses };
+module.exports = { lerGuiaPaga, acharParcela, jaDeuBaixa, conferirGuias, situacao, vencimentoDe, mesMais, difMeses };

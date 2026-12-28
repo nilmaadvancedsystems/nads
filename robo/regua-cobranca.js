@@ -22,6 +22,7 @@ const { htmlDaCobranca } = require('./email-html');
 const HORA_MINIMA = 9;
 const MAX_POR_DIA = 40;
 const INTERVALO_ENTRE_COBRANCAS_MS = 3 * 864e5;
+const MAX_SEM_RODAR_MS = 40 * 24 * 3600 * 1000;
 const MAX_ATRASO_DO_MES_ANTERIOR_MS = 7 * 864e5;
 const CAIXA = 'nilmacontabilidade@gmail.com';
 const BASE = 'https://nilmaadvancedsystems.github.io/Entregas/cliente.html';
@@ -71,7 +72,11 @@ function diaDeRodar(agora, dias, ultimaRodada) {
   if (fds) return false;
   const data = diaMarcado(agora, dias);
   // o que ficou do mês anterior só vale para régua que já rodava e por poucos dias: ligar no começo do mês não dispara
-  if (data.getMonth() !== agora.getMonth() && (!ultimaRodada || agora - data > MAX_ATRASO_DO_MES_ANTERIOR_MS)) return false;
+  if (data.getMonth() !== agora.getMonth()) {
+    if (!ultimaRodada || agora - data > MAX_ATRASO_DO_MES_ANTERIOR_MS) return false;
+    // desligada há meses e religada agora: também não
+    if (data - new Date(ultimaRodada + 'T12:00:00') > MAX_SEM_RODAR_MS) return false;
+  }
   const dataMarcada = diaIso(data);
   return !ultimaRodada || ultimaRodada < dataMarcada;
 }

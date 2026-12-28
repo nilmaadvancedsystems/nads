@@ -3456,8 +3456,8 @@ const ROTULO_DO_TIPO = {
 };
 function especieDaGuia(nome) {
 	const n = nome.trim();
-	if (/^\d{2}-\d{4}\.pdf$/i.test(n)) return "DAS";
-	const m = n.match(/^\d{2}-\d{4}\s*-\s*(.+?)(?:\s*-\s*VALOR\b.*)?(?:\.pdf)?$/i);
+	if (/^\d{2}-\d{4}(?: \(\d+\))?\.pdf$/i.test(n)) return "DAS";
+	const m = n.match(/^\d{2}-\d{4}(?: \(\d+\))?\s*-\s*(.+?)(?:\s*-\s*VALOR\b.*)?(?:\.pdf)?$/i);
 	return m ? m[1].trim().toUpperCase() : "";
 }
 const rotuloDoDocumento = (x) => {

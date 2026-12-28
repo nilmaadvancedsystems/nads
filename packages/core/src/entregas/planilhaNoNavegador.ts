@@ -263,7 +263,8 @@ function montarAba(nome: string, ws: XLSX.WorkSheet, estilos: Map<string, Estilo
 
 /** Lê o arquivo (xlsx, xlsm, xls, xlsb, ods, csv). As abas ocultas ficam de fora. */
 export async function lerPlanilhaNoNavegador(nome: string, bytes: Uint8Array): Promise<PlanilhaNoNavegador> {
-  const livro = XLSX.read(bytes, { type: 'array', cellNF: true, cellStyles: true });
+  // no CSV o texto fica como está no arquivo: o SheetJS leria 05/10 como 10 de maio e 1500,75 como 150075 (28/12/2026)
+  const livro = XLSX.read(bytes, { type: 'array', cellNF: true, cellStyles: true, raw: /\.csv$/i.test(nome) });
   const estilos = /\.(xlsx|xlsm)$/i.test(nome) ? await lerEstilos(bytes) : null;
   const visiveis = livro.SheetNames.filter((_, i) => !livro.Workbook?.Sheets?.[i]?.Hidden);
   return { abas: visiveis.map(n => montarAba(n, livro.Sheets[n], estilos?.get(n))), comFormatacao: !!estilos };

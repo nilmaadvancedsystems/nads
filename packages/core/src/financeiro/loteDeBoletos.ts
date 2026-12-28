@@ -171,12 +171,14 @@ export function acharContratoDoBoleto(texto: string, arquivo: string, contratos:
   // se o boleto traz o CNPJ/CPF de outra pessoa, se o sacado impresso é outro nome ou se o arquivo é de outro código
   const temOutroDocumento = documentosDoBoleto(texto || '').some(d => !d.startsWith(CNPJ_RAIZ_DO_ESCRITORIO));
   const sacados = sacadosDoBoleto(texto || '').map(norm);
+  // PADARIA CENTRAL e PADARIA CENTRAL LTDA são o mesmo sacado
+  const semSufixo = (s: string) => s.replace(/(?: (?:LTDA|ME|EPP|EIRELI|MEI|S ?A))+$/i, '');
   const codigo = codigoDoArquivoDoBoleto(arquivo);
   const porNome = ativos.filter(c => {
     const n = norm(c.nome);
     if (n.length < 5 || !onde.includes(` ${n} `)) return false;
     if (temOutroDocumento && soDigitos(c.cnpj).length >= 11) return false;
-    if (sacados.length) return sacados.includes(n);
+    if (sacados.length) return sacados.some(s => semSufixo(s) === semSufixo(n));
     return codigo == null || !/^\d+$/.test(c.codigo) || Number(c.codigo) === codigo;
   });
   return porNome.length === 1 ? { contratoId: porNome[0].id, achadoPor: 'nome' } : null;

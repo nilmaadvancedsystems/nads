@@ -35,6 +35,9 @@ export interface EnvioDoDp {
   para: string[];
   /** os nomes dos arquivos que foram */
   enviados: string[];
+  /** 'lote' = o disparo do lote; salvosNoDrive = quantos o robô gravou no Drive (28/12/2026) */
+  origem?: string;
+  salvosNoDrive?: number;
   /** os ids dos arquivos pedidos (da lista do mês; vazio = todos, como o robô faz) */
   arquivos: string[];
   criadoEm: string;

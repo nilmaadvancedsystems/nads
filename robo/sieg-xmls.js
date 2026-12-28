@@ -224,6 +224,8 @@ function resumoDaNota(xml) {
       IRRF: num(primeira(xml, 'vRetIRRF', 'ValorIr')), PIS: num(primeira(xml, 'vRetPIS', 'ValorPis')),
       COFINS: num(primeira(xml, 'vRetCOFINS', 'ValorCofins')), CSLL: num(primeira(xml, 'vRetCSLL', 'ValorCsll')),
     };
+    // no padrão nacional a retenção é o tpRetISSQN (2 = tomador, 3 = intermediário) e o valor, o vISSQN (28/12/2026)
+    if (!ret.ISS && /^[23]$/.test(tag(xml, 'tpRetISSQN'))) ret.ISS = num(tag(xml, 'vISSQN'));
     // o ISS do ABRASF só é retido com IssRetido = 1
     if (!tag(xml, 'vISSRet') && tag(xml, 'IssRetido') && tag(xml, 'IssRetido') !== '1') ret.ISS = 0;
     return {

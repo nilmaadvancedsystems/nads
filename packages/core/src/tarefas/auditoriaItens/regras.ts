@@ -113,6 +113,8 @@ const CSOSNS = new Set(['101', '102', '103', '201', '202', '203', '300', '400', 
 function situacao(item: ItemParaAuditar): { cst: string; csosn: string } {
   let csosn = digitos(item.csosn);
   let cst = digitos(item.cst);
+  // com o dígito da origem na frente: 0500 é o CSOSN 500 (28/12/2026)
+  if (csosn.length === 4 && CSOSNS.has(csosn.slice(1))) csosn = csosn.slice(1);
   // a coluna conjunta "CST/CSOSN" chega como CSOSN: o que não é CSOSN conhecido é CST (28/12/2026)
   if (!cst && csosn && !CSOSNS.has(csosn)) { cst = csosn; csosn = ''; }
   if (!csosn && cst.length === 3 && CSOSNS.has(cst)) { csosn = cst; cst = ''; }

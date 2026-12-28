@@ -142,8 +142,9 @@ export function painelDoSieg(x: NotasSieg, separarMulta = true): PainelDoSieg {
   const mercadoria = (n: NotaDoSieg) => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !multa(n);
   const multas = multaPorNota(x);
   const abas: Record<AbaDoSieg, ResumoDaAba> = {
-    saidas: resumir('saidas', emitidas.filter(o => mercadoria(o.n)), 'emitidas', multas),
-    entradas: resumir('entradas', recebidas.filter(o => mercadoria(o.n)), 'recebidas', multas),
+    // a nota de entrada que a própria empresa emite (compra do produtor, devolução) vai para Entradas (28/12/2026)
+    saidas: resumir('saidas', emitidas.filter(o => mercadoria(o.n) && !o.n.entrada), 'emitidas', multas),
+    entradas: resumir('entradas', [...recebidas.filter(o => mercadoria(o.n)), ...emitidas.filter(o => mercadoria(o.n) && o.n.entrada)], 'cada', multas),
     prestados: resumir('prestados', emitidas.filter(o => o.n.tipo === 'NFS-e'), 'emitidas', multas),
     tomados: resumir('tomados', recebidas.filter(o => o.n.tipo === 'NFS-e'), 'recebidas', multas),
     // o CT-e recebido mostra a transportadora (o emitente)

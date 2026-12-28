@@ -94,7 +94,7 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
   const [limite, setLimite] = useState(POR_VEZ);
   const emitidas = notas?.dados?.emitidas;
   // as notas de venda: NF-e, NFC-e e, desde 02/12/2026, a NFS-e (o tomador é o comprador; a Zelo só emite NFS-e)
-  const vendas = useMemo(() => (emitidas || []).filter(n => f.notaDeVenda(n) && !n.cancelada), [emitidas]);
+  const vendas = useMemo(() => (emitidas || []).filter(n => f.notaDeVenda(n) && !n.cancelada && !n.entrada), [emitidas]); // sem a nota de entrada (28/12/2026)
   const grupos = useMemo(() => agrupar(vendas, modo), [vendas, modo]);
   const q = normal(busca.trim());
   const soDigitos = busca.replace(/\D/g, '');

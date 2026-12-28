@@ -133,7 +133,8 @@ export const notaDeVenda = (x: Pick<NotasSieg['emitidas'][number], 'tipo'>): boo
 export const CFOP_DO_SERVICO = 'Serviços (NFS-e)';
 
 export function resumoDasEmitidas(n: NotasSieg): ResumoDasEmitidas {
-  const vendas = n.emitidas.filter(x => notaDeVenda(x) && !ehMultaJuros(x));
+  // a nota de entrada que a própria empresa emite é compra, não venda (28/12/2026)
+  const vendas = n.emitidas.filter(x => notaDeVenda(x) && !x.entrada && !ehMultaJuros(x));
   const validas = vendas.filter(x => !x.cancelada);
   const clientes = new Map<string, { nome: string; doc: string; valor: number; notas: number }>();
   const cfops = new Map<string, number>();

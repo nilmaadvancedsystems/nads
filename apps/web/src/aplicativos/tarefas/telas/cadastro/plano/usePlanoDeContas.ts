@@ -62,7 +62,8 @@ export function usePlanoDeContas(rota: string) {
     if (!ok) return;
     const agora = new Date();
     const p: empresas.cadastro.PlanoDeContas = { contas: novas, origem, importadoEm: agora.toISOString(), ...(arquivo ? { arquivo } : {}), ...(c.por ? { por: c.por } : {}) };
-    c.salvarPlano(p, cad.registrarPlano(c.cadastro, p, c.por, agora));
+    // o cadastro de agora: outra pessoa pode ter gravado com a pergunta na tela (28/12/2026)
+    c.salvarPlano(p, cad.registrarPlano(await c.obter(), p, c.por, agora));
     toast('Plano de contas ' + (c.plano ? 'trocado' : 'importado') + ': ' + n(r.total) + ' contas.');
   }
 

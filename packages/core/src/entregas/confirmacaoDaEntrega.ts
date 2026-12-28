@@ -195,6 +195,12 @@ export function dadosDaNovaTentativa(e: Entrega, motivo: string, quem: QuemEntre
     clienteId: e.clienteId || '',
     clienteNome: e.clienteNome || '',
     competencia: e.competencia || '',
+    // o que era da parada vai junto; temGuia não: a foto fica na parada antiga (28/12/2026)
+    avulso: !!e.avulso,
+    banco: e.banco || null,
+    vencimento: e.vencimento || '',
+    codigoPagamento: e.codigoPagamento || null,
+    ...(e.tarefaId ? { tarefaId: e.tarefaId, ...(e.tarefaNumero !== undefined ? { tarefaNumero: e.tarefaNumero } : {}) } : {}),
     itens: e.itens,
     zona: e.zona || '',
     observacao: e.observacao || '',

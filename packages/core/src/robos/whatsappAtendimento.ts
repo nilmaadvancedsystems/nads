@@ -1339,8 +1339,9 @@ const ROTULO_DO_TIPO: Record<TipoDoDocumento, string> = { guia: 'Guia (Fiscal)',
  */
 export function especieDaGuia(nome: string): string {
   const n = nome.trim();
-  if (/^\d{2}-\d{4}\.pdf$/i.test(n)) return 'DAS';
-  const m = n.match(/^\d{2}-\d{4}\s*-\s*(.+?)(?:\s*-\s*VALOR\b.*)?(?:\.pdf)?$/i);
+  // " (1)": a guia refeita no mês (28/12/2026)
+  if (/^\d{2}-\d{4}(?: \(\d+\))?\.pdf$/i.test(n)) return 'DAS';
+  const m = n.match(/^\d{2}-\d{4}(?: \(\d+\))?\s*-\s*(.+?)(?:\s*-\s*VALOR\b.*)?(?:\.pdf)?$/i);
   return m ? m[1].trim().toUpperCase() : '';
 }
 

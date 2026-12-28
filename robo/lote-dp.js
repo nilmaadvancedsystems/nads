@@ -150,6 +150,13 @@ function valoresDoGrupo(itens) {
   return v;
 }
 
+/** o registro do envio: os ids do Drive do que foi. Sem eles, o DP › Envios contava a pasta toda como enviada (28/12/2026).
+ * Em campo próprio: o `arquivos` com ids faria o WhatsApp mandar ao cliente só o último lote, no lugar da pasta do mês. */
+function noDriveDoRegistro(salvos) {
+  const arquivosDoLote = salvos.map(s => s.id).filter(Boolean);
+  return { arquivosDoLote, salvosNoDrive: arquivosDoLote.length };
+}
+
 // ---------- o banco e o Drive ----------
 
 // o cadastro do arquivador na máquina do Google: o banco (Entregas + nads) e as pastas do mapa do Drive
@@ -308,6 +315,7 @@ async function dispararLote(db, ref, lote, deps) {
           salvos.push({ nome: salvo.nome || noDrive[k].nome, pasta: itens[k].vai.destino.join('/'), jaEstava: salvo.jaEstava, id: salvo.id || '' });
         } catch (err) { salvos.push({ nome: itens[k].vai.nome, erro: String(err.message || err).slice(0, 200) }); }
       }
+      await registro.update(noDriveDoRegistro(salvos)).catch(err => log('lote do DP: não anotei os arquivos no registro:', err.message));
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
       if (ec.semEmail) resultado.via = 'econtador';
       // a Entrega = WhatsApp (30/11/2026): os PDFs (os que foram salvos no Drive) pela fila do WhatsApp, no lugar do e-mail
@@ -429,5 +437,5 @@ module.exports = {
   // puras, pro teste
   // o envio agendado (ficha E17), também para o lote do Fiscal
   agendadoNoFuturo, OLHAR_AGENDADOS_MS,
-  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, viaDoGrupo, valoresDoGrupo, PASTA_DO_TIPO, COLECAO,
+  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, viaDoGrupo, valoresDoGrupo, noDriveDoRegistro, PASTA_DO_TIPO, COLECAO,
 };

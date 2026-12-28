@@ -14,6 +14,8 @@ describe('o mesmo título anexado em dois meses (28/12/2026)', () => {
     const r = comOsMeses(e, { '2026-01': { relatorio: a, origem: 'a' }, '2026-02': { relatorio: b, origem: 'b' } }).relatorio!;
     const ts = r.grupos.flatMap(g => g.titulos);
     expect(ts.map(t => t.nossoNumero).sort()).toEqual(['1', '2', '3', '4']);
+    // na ordem dos meses, mesmo com o segundo relatório maior
+    expect(ts[0].nossoNumero).toBe('1');
     expect(new Set(ts.map(t => t.id)).size).toBe(4);
   });
 });

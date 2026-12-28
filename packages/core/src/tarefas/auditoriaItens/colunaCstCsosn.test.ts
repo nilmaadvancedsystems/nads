@@ -13,4 +13,8 @@ describe('a coluna conjunta CST/CSOSN (lida como CSOSN)', () => {
     expect(auditarItem({ ncm: '01012100', descricao: 'ITEM C', csosn: '500' }).st).toBe(true);
     expect(auditarItem({ ncm: '25232910', descricao: 'ITEM D', csosn: '102' }).st).toBe(false);
   });
+  it('com o dígito da origem na frente, 0500 é o CSOSN 500 e 0102 o 102', () => {
+    expect(auditarItem({ ncm: '01012100', descricao: 'ITEM E', csosn: '0500' }).st).toBe(true);
+    expect(auditarItem({ ncm: '25232910', descricao: 'ITEM F', csosn: '0102' }).st).toBe(false);
+  });
 });

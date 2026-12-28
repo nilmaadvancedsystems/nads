@@ -90,6 +90,8 @@ export function useFgtsDaEtapa(chave: string, meses: readonly string[], razao: t
       vencimento: m.guia ? dataBR(m.guia.vencimento) : '',
       trocada: m.competenciaTrocada.length,
     })),
+    /** mais de uma guia no mês que repete ou não dá para somar (28/12/2026) */
+    avisos: (c?.meses || []).map(m => m.avisoDasGuias).filter(Boolean),
     mesAberto,
     abrirMes: (m: string) => setMesAberto(a => (a === m ? null : m)),
     mostrando: mesAberto ? t.rotuloCompetencia(mesAberto) : t.rotuloDoPeriodo([...meses]),

@@ -20,4 +20,7 @@ describe('acharContratoDoBoleto: o nome de um dentro do nome de outro (28/12/202
     expect(acharContratoDoBoleto('MARIA JOSE DA SILVA', '00020_1_16-11-2026.PDF', [jose])).toBeNull();
     expect(acharContratoDoBoleto('JOSE DA SILVA', '00010_1_16-11-2026.PDF', [jose])).toEqual({ contratoId: 'c10', achadoPor: 'nome' });
   });
+  it('o LTDA a mais no sacado não atrapalha', () => {
+    expect(acharContratoDoBoleto('Pagador PADARIA INVENTADA LTDA CNPJ/CPF: 11.222.333/0001-81 Nosso Número 1', 'x.pdf', [contrato('11', 'Padaria Inventada', '')])).toEqual({ contratoId: 'c11', achadoPor: 'nome' });
+  });
 });

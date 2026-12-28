@@ -74,7 +74,8 @@ function doParticipante(linhas: readonly LinhaRazao[], n: NotaAlvo, doc: string)
   // pelo nome, nunca o lançamento de outro documento: nome que começa igual levava a conta de outra empresa. Filial (a
   // mesma raiz do CNPJ) vale (28/12/2026)
   const raiz = (s: string, outro: string) => (s.length > 11 || outro.length > 11 ? s.padStart(14, '0').slice(0, 8) : s);
-  const deOutro = (s: string) => !!doc && !!s && raiz(s, doc) !== raiz(doc, s);
+  // o documento zerado no histórico é "sem documento"
+  const deOutro = (s: string) => !!doc && /[1-9]/.test(s) && raiz(s, doc) !== raiz(doc, s);
   const x = (d && com.find(({ p }) => !!p.doc && semZeros(p.doc) === d))
     || com.find(({ l, p }) => !deOutro(p.doc) && ((!!p.nome && mesmoNome(p.nome, n.nome)) || mesmoNome(l.txt, n.nome)));
   return x ? { conta: soDigitos(x.l.contra), doc: x.p.doc } : { conta: '', doc: '' };

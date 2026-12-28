@@ -149,7 +149,9 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
     resumo: [r ? 'Razão: ' + r.razao.lancamentos.length.toLocaleString('pt-BR') + ' lançamentos' : '', g ? 'Guias: ' + g.guias.length : ''].filter(Boolean),
     /** a grade dos meses: saldo do razão, guia, diferença e a baixa da guia do mês */
     meses: (c?.meses || []).map(m => {
-      const baixa = m.guia ? c!.baixas.find(b => b.guia === m.guia) : undefined;
+      // com mais de um DARF no mês (28/12/2026), "baixada" só quando todos têm a baixa: vale o que falta
+      const doMes = c!.baixas.filter(b => m.partes.includes(b.guia));
+      const baixa = doMes.find(b => !b.lancamento) || (doMes.length === m.partes.length ? doMes[0] : undefined);
       // o saldo do mês vem sempre da coluna Saldo do razão (Vitor, 10/11/2026): a do último lançamento até o fim do mês; sem
       // lançamento até ali, o saldo inicial. No Alterdata, o devedor é negativo
       const ateOMes = r?.razao.lancamentos.filter(l => l.data.slice(0, 7) <= m.mes) || [];
@@ -172,6 +174,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
         banco: m.guia?.banco ? bancoDaGuia(m.guia.banco) : null,
       };
     }),
+    /** mais de uma guia no mês que repete ou não dá para somar (28/12/2026) */
+    avisos: (c?.meses || []).map(m => m.avisoDasGuias).filter(Boolean),
     mesAberto,
     abrirMes: (m: string) => setMesAberto(a => (a === m ? null : m)),
     /** marca a guia do mês como não paga, ou desfaz */

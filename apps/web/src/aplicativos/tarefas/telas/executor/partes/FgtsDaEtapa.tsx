@@ -59,6 +59,7 @@ export function FgtsDaEtapa({ vm }: { vm: Fgts }) {
               </div>
             </div>
           )}
+          {vm.avisos.map(a => <p key={a} className="ext-neg" style={{ margin: '8px 16px' }}>{a}</p>)}
           {vm.competenciaTrocada.length > 0 && (
             <p className="hint" style={{ margin: '8px 16px' }}>Histórico com a competência trocada (corrija no Alterdata): {vm.competenciaTrocada.join(' · ')}</p>
           )}
@@ -81,7 +82,7 @@ export function FgtsDaEtapa({ vm }: { vm: Fgts }) {
                   </>
                 )}
               </div>
-              {!vm.sugestoes.length ? <p className="hint">Nada a lançar: o razão bate com as guias.</p> : (
+              {!vm.sugestoes.length ? <p className="hint">{vm.avisos.length ? 'Nada sugerido: veja o aviso das guias acima.' : 'Nada a lançar: o razão bate com as guias.'}</p> : (
                 <div className="imp-mov">
                   <table className="table-compact">
                     <thead><tr><th>Data</th><th>Contrapartida</th><th className="num">Valor</th><th>Histórico</th></tr></thead>

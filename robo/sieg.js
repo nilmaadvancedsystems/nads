@@ -291,7 +291,8 @@ function lerXml(xml) {
   const id = /Id="NFe(\d{44})"/.exec(xml);
   if (!id) return null;
   const multaJuros = sx.multaJurosDaNota(xml);
-  return { chave: id[1], modelo: tag(xml, 'mod'), serie: tag(xml, 'serie'), numero: Number(tag(xml, 'nNF')) || 0, valor: Number(tag(xml, 'vNF')) || 0, ...(multaJuros ? { multaJuros } : {}) };
+  // a nota de entrada (tpNF 0) não é venda (28/12/2026)
+  return { chave: id[1], modelo: tag(xml, 'mod'), serie: tag(xml, 'serie'), numero: Number(tag(xml, 'nNF')) || 0, valor: Number(tag(xml, 'vNF')) || 0, ...(tag(xml, 'tpNF') === '0' ? { entrada: true } : {}), ...(multaJuros ? { multaJuros } : {}) };
 }
 
 function periodo(competencia) {
@@ -564,7 +565,8 @@ function seriesDasNotas(notas) {
     const s = series.get(k) || { modelo: n.modelo, serie: n.serie, numeros: [], canceladas: [], valor: 0 };
     s.numeros.push(n.numero);
     if (n.cancelada) s.canceladas.push(n.numero);
-    else if (!n.multaJuros) s.valor += n.valor;   // a nota de multa e juros está na sequência, mas não é venda (22/12/2026)
+    // a nota de multa e juros está na sequência, mas não é venda (22/12/2026); a de entrada também (28/12/2026)
+    else if (!n.multaJuros && !n.entrada) s.valor += n.valor;
     series.set(k, s);
   }
   return [...series.values()].map(s => ({ ...s, numeros: s.numeros.sort((a, b) => a - b), canceladas: s.canceladas.sort((a, b) => a - b), valor: Math.round(s.valor * 100) / 100 }));
@@ -587,7 +589,7 @@ function saidasParaGravar(base, emitidas) {
   return Object.assign({}, base, { series: seriesDasNotas(saidasDoResumo(emitidas)) }, servicos ? { servicos } : {});
 }
 const saidasDoResumo = emitidas => emitidas.filter(n => n.tipo === 'NF-e' || n.tipo === 'NFC-e')
-  .map(n => ({ chave: n.chave, modelo: n.tipo === 'NFC-e' ? '65' : '55', serie: String(n.serie || ''), numero: Number(n.numero) || 0, valor: Number(n.valor) || 0, cancelada: !!n.cancelada, ...(n.multaJuros ? { multaJuros: n.multaJuros } : {}) }));
+  .map(n => ({ chave: n.chave, modelo: n.tipo === 'NFC-e' ? '65' : '55', serie: String(n.serie || ''), numero: Number(n.numero) || 0, valor: Number(n.valor) || 0, cancelada: !!n.cancelada, ...(n.entrada ? { entrada: true } : {}), ...(n.multaJuros ? { multaJuros: n.multaJuros } : {}) }));
 
 const competenciaDe = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 

@@ -459,6 +459,11 @@ function seloDoBoletoEfi(b) {
 		tom: "bad",
 		dica: b.erro
 	};
+	if (b.status === "pago" && b.aviso) return {
+		rotulo: "Pago em dobro? Conferir",
+		tom: "aviso",
+		dica: b.aviso
+	};
 	if (b.status === "pago") return {
 		rotulo: "Boleto pago" + (b.pagoEm ? " em " + b.pagoEm.slice(8, 10) + "/" + b.pagoEm.slice(5, 7) : ""),
 		tom: "ok"
@@ -507,7 +512,8 @@ function boletosEfiDoBanco(v) {
 			...o.boletoId ? { boletoId: t(o.boletoId) } : {},
 			...o.emitidoEm ? { emitidoEm: t(o.emitidoEm) } : {},
 			...o.erro ? { erro: t(o.erro) } : {},
-			...o.pagoEm ? { pagoEm: t(o.pagoEm) } : {}
+			...o.pagoEm ? { pagoEm: t(o.pagoEm) } : {},
+			...o.aviso ? { aviso: t(o.aviso) } : {}
 		};
 	}
 	return Object.keys(out).length ? out : void 0;
