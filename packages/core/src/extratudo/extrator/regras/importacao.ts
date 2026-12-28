@@ -49,7 +49,8 @@ import { dataBR } from './texto';
  * linha do dia no BB não troca de sinal nem de valor; o quadro do saldo do Santander não vira lançamento (28/12/2026, na 174 e na 429);
  * 35 = o "R$ 100,00" do motivo do cheque devolvido não é lançamento; na Caixa escaneada, o valor errado atrás de linhas sem saldo e a
  * linha sem a data voltam pelo saldo (28/12/2026, na 40);
- * 36 = o último lançamento do BNB, antes do aviso do fim, não some; os lançamentos futuros do Sicoob não entram (28/12/2026, na 54).
+ * 36 = o último lançamento do BNB, antes do aviso do fim, não some; os lançamentos futuros do Sicoob não entram; o ano
+ * é o do período do cabeçalho (28/12/2026, na 54 e na 289).
  */
 export const VERSAO_DO_LEITOR = 36;
 
@@ -435,7 +436,13 @@ function leituraAcertaOAno(a: ArquivoImportado, lido: ArquivoLido): boolean {
 export function releituraPioraOSaldo(a: ArquivoImportado, lido: ArquivoLido): boolean {
   if (a.modeloDoBradesco === 'consolidado' && lido.modeloDoBradesco === 'simples') return true;
   const antes = a.conferenciaPeloSaldo, depois = lido.conferenciaPeloSaldo;
-  return !!antes && antes.naoFecham === 0 && !!depois && depois.naoFecham > 0;
+  if (!depois || depois.naoFecham === 0) return false;
+  if (antes) return antes.naoFecham === 0;
+  // o guardado de antes da conferência: os lançamentos dele dão o saldo impresso onde a leitura nova não fecha (28/12/2026, na 289: o
+  // Nubank escaneado, em que o OCR de agora perdia um Pix)
+  const abertura = a.saldoAnterior;
+  return abertura != null && depois.exemplos.length > 0
+    && depois.exemplos.every(x => a.lancamentos.reduce((s, l) => s + (l.data <= x.data ? l.valor : 0), abertura) === x.impresso);
 }
 
 /**

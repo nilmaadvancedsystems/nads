@@ -30,6 +30,13 @@ describe('a releitura automática', () => {
     // o arquivo de antes da conferência (sem ela) pode receber a leitura nova
     expect(releituraPioraOSaldo(doisMeses, { ...lido('a.pdf', [noDia('2026-01-05')]), conferenciaPeloSaldo: naoFecha })).toBe(false);
   });
+  it('o guardado sem a conferência, que dá o saldo impresso onde a leitura nova não fecha, fica', () => {
+    const guardado = (saldoAnterior?: number) => ({ lancamentos: [{ data: '2026-02-08', valor: -30, historico: 'PIX' }, { data: '2026-02-11', valor: -10, historico: 'COMPRA' }], saldoAnterior }) as unknown as ArquivoImportado;
+    const novo = { ...lido('a.pdf', [{ data: '2026-02-11', valor: -10, historico: 'COMPRA' }]), conferenciaPeloSaldo: { conferidos: 1, naoFecham: 1, exemplos: [{ data: '2026-02-11', impresso: 60, calculado: 90 }] } };
+    expect(releituraPioraOSaldo(guardado(100), novo)).toBe(true);
+    expect(releituraPioraOSaldo(guardado(101), novo)).toBe(false);
+    expect(releituraPioraOSaldo(guardado(), novo)).toBe(false);
+  });
   it('não troca o consolidado do Bradesco pelo simples; o contrário pode', () => {
     const guardado = (modeloDoBradesco: 'consolidado' | 'simples') => ({ ...doisMeses, modeloDoBradesco }) as ArquivoImportado;
     const novo = (modeloDoBradesco: 'consolidado' | 'simples') => ({ ...lido('a.pdf', [noDia('2026-01-05')]), modeloDoBradesco });

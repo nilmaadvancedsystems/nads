@@ -319,8 +319,12 @@ function colunas(linhas: Linha[]): Colunas | null {
  * O ano que mais aparece no texto (para datas "05/09" sem ano). O mês por extenso conta também com a barra ("junho/2026",
  * "MAIO / 2026"). A data do nome do modelo no rodapé ("Extrato_PJ_A4_Basico - 2/4/2024", em toda página do Extrato
  * Consolidado do Santander) não conta: é a versão do formulário, não o extrato (Vitor, 16/11/2026: o junho/2026 virava 06/2024).
+ * O "Período: 01/01/2026 - 31/01/2026" do cabeçalho, dentro de um ano só, vale mais que a contagem: os Pix "Pagto Fulano REF
+ * Dez2025" eram mais que as datas com ano, e o janeiro inteiro ia para 2025 (28/12/2026, na 289).
  */
 export function anoDoTexto(texto: string, padrao: number): number {
+  const periodo = texto.match(/\bper[ií]odo\s*:\s*(?:de\s+)?\d{2}\/\d{2}\/(20\d{2})\s*(?:-|–|at[eé]|a)\s*\d{2}\/\d{2}\/(20\d{2})\b/i);
+  if (periodo && periodo[1] === periodo[2]) return +periodo[1];
   const conta: Record<string, number> = {};
   const semModelo = texto.split('\n').filter(l => !/[a-z0-9]_[a-z0-9]+_/i.test(l)).join('\n');
   for (const m of semModelo.matchAll(/\b\d{1,2}[/.-]\d{1,2}[/.-](20\d{2})\b/g)) conta[m[1]] = (conta[m[1]] || 0) + 1;

@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { extratoDoPdf, type ItemDeTexto } from './extrato';
+import { anoDoTexto, extratoDoPdf, type ItemDeTexto } from './extrato';
 
 const t = (texto: string, x: number, y: number): ItemDeTexto => ({ texto, x, y, largura: texto.length * 4.6 });
 const ler = (...paginas: ItemDeTexto[][]) => extratoDoPdf(paginas, 'banco', 2026).lancamentos.map(l => [l.data, l.valor, l.historico]);
+
+describe('o ano do extrato (28/12/2026, na 289)', () => {
+  const pix = 'Pagto Fulano REF Dez2025\n'.repeat(9);
+  it('o período do cabeçalho vale mais que o "REF Dez2025" dos Pix', () => {
+    expect(anoDoTexto('Periodo: 01/01/2026 -31/01/2026\n' + pix, 2026)).toBe(2026);
+    expect(anoDoTexto('Período: 01/12/2025 até 31/12/2025\nemitido em 04/01/2026 04/01/2026', 2026)).toBe(2025);
+  });
+  it('o período que vira o ano, ou nenhum, segue pela contagem', () => {
+    expect(anoDoTexto('Período: 15/12/2025 a 15/01/2026\n' + pix, 2026)).toBe(2025);
+    expect(anoDoTexto(pix, 2026)).toBe(2025);
+  });
+});
 
 describe('o fim do extrato (28/12/2026)', () => {
   it('BNB "no período": o aviso do rodapé não é o título da tabela, e o lançamento sozinho na última página fica', () => {
