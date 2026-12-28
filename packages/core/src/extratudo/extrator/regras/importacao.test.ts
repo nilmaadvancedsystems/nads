@@ -30,6 +30,13 @@ describe('a releitura automática', () => {
     // o arquivo de antes da conferência (sem ela) pode receber a leitura nova
     expect(releituraPioraOSaldo(doisMeses, { ...lido('a.pdf', [noDia('2026-01-05')]), conferenciaPeloSaldo: naoFecha })).toBe(false);
   });
+  it('não troca o consolidado do Bradesco pelo simples; o contrário pode', () => {
+    const guardado = (modeloDoBradesco: 'consolidado' | 'simples') => ({ ...doisMeses, modeloDoBradesco }) as ArquivoImportado;
+    const novo = (modeloDoBradesco: 'consolidado' | 'simples') => ({ ...lido('a.pdf', [noDia('2026-01-05')]), modeloDoBradesco });
+    expect(releituraPioraOSaldo(guardado('consolidado'), novo('simples'))).toBe(true);
+    expect(releituraPioraOSaldo(guardado('simples'), novo('consolidado'))).toBe(false);
+    expect(releituraPioraOSaldo(guardado('consolidado'), novo('consolidado'))).toBe(false);
+  });
   it('a leitura com erro e a fatura do cartão seguem para o relerExtrato decidir', () => {
     expect(releituraPerderiaMes(doisMeses, lido('a.pdf', [], 'sem texto'))).toBe(false);
     expect(releituraPerderiaMes(doisMeses, { ...lido('a.pdf', [], 'É a fatura'), faturaDeCartao: true })).toBe(false);

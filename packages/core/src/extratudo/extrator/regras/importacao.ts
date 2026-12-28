@@ -429,8 +429,11 @@ function leituraAcertaOAno(a: ArquivoImportado, lido: ArquivoLido): boolean {
 /**
  * A releitura automática trocaria uma leitura que fechava com o saldo do banco por outra que não fecha? Então fica a de antes:
  * a correção feita para o extrato de uma empresa não pode estragar o de outra (10/11/2026).
+ * Nem o consolidado do Bradesco pelo simples: o PDF do mês no Drive pode ser o simples, e as aplicações e os resgates do Invest
+ * Fácil sumiam (28/12/2026, na 49: 170 lançamentos guardados, 131 no PDF do Drive).
  */
 export function releituraPioraOSaldo(a: ArquivoImportado, lido: ArquivoLido): boolean {
+  if (a.modeloDoBradesco === 'consolidado' && lido.modeloDoBradesco === 'simples') return true;
   const antes = a.conferenciaPeloSaldo, depois = lido.conferenciaPeloSaldo;
   return !!antes && antes.naoFecham === 0 && !!depois && depois.naoFecham > 0;
 }
