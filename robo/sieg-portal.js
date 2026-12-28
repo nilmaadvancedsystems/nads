@@ -124,13 +124,14 @@ async function abrirSessao() {
 }
 
 /** Um tipo de nota do mês, pelo "baixar período" do portal: o .zip, ou null sem documentos. */
-async function zipDoPeriodo(cookie, doc, tipo, competencia, sinal, tempos) {
+// entrada ({ de, ate }, opcional): pela data em que a nota ENTROU no SIEG (periodType 2), não pela emissão no mês
+async function zipDoPeriodo(cookie, doc, tipo, competencia, sinal, tempos, entrada) {
   const id = EMPRESA + '-' + doc;
   const t0 = Date.now();
   const r = await fetch(APP + '/api/v1/client-details/docs-fiscals/' + encodeURIComponent(id) + '/xmls/download/period', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: APP, Referer: APP + '/detalhes-do-cliente/docs-fiscais?id=' + id },
-    body: JSON.stringify({ clientId: id, fiscalDocumentType: tipo, cnpjRole: 1, periodType: 1, startDate: competencia + '-01', endDate: ultimoDia(competencia), includeEvents: true, folderStructure: 1, fileType: 1 }),
+    body: JSON.stringify({ clientId: id, fiscalDocumentType: tipo, cnpjRole: 1, periodType: entrada ? 2 : 1, startDate: entrada ? entrada.de : competencia + '-01', endDate: entrada ? entrada.ate : ultimoDia(competencia), includeEvents: true, folderStructure: 1, fileType: 1 }),
     signal: sinal ? AbortSignal.any([sinal, AbortSignal.timeout(10 * 60000)]) : AbortSignal.timeout(10 * 60000),
   });
   if (tempos) tempos.montou = (Date.now() - t0) / 1000;   // quanto o portal levou para responder (montar o .zip)
@@ -326,6 +327,19 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
 }
 
 /**
+ * O que entrou no SIEG de `de` até `ate` ('aaaa-mm-dd'), de qualquer mês de emissão (28/12/2026: "era pra puxar pelo drive e pegar o
+ * que nao tem la do sieg"): os XMLs, sem filtrar. Qualquer tipo que falhe é erro: quem chama fica com o download do mês todo. O
+ * cancelamento de uma nota antiga não vem aqui (o portal junta o evento à entrada da nota): ele vem no do mês todo.
+ */
+async function xmlsQueEntraram(doc, competencia, entrada, lerZip, soTipos, opcoes) {
+  doc = soDigitos(doc);
+  const buscar = (opcoes && opcoes.zipDoPeriodo) || zipDoPeriodo;
+  const cookie = await ((opcoes && opcoes.cookies) || cookiesDoPortal)();
+  const zips = await Promise.all(TIPOS.filter(([nome]) => !soTipos || soTipos.includes(nome)).map(([, tipo]) => buscar(cookie, doc, tipo, competencia, null, null, entrada)));
+  return zips.filter(Boolean).flatMap(z => lerZip(z));
+}
+
+/**
  * Só as notas destas chaves, pelo "baixar por chaves" do portal (o que a pessoa fez na gravação, 08/10/2026): para o .zip das
  * notas que faltam no Alterdata. Agrupa pelo modelo da chave (55 NF-e, 65 NFC-e, 57 CT-e) e pede de 500 em 500.
  */
@@ -475,4 +489,4 @@ async function testar() {
 if (require.main === module && process.argv[2] === 'entrar') entrar().catch(e => { console.error(e.message); process.exit(1); });
 if (require.main === module && process.argv[2] === 'testar') testar().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error(e.message); process.exit(1); });
 
-module.exports = { motivoDoPerfilSemLogin, motivoDoAppSemLogin, cookiesDoPortal, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
+module.exports = { motivoDoPerfilSemLogin, motivoDoAppSemLogin, cookiesDoPortal, xmlsPeloPortal, xmlsQueEntraram, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };

@@ -56,6 +56,11 @@ function passosDe(tipo: Janela, p: PedidoSieg | null, formato: FormatoDoSieg = '
   return { passos, atual, pct };
 }
 
+export function fraseDoConferido(c: { notas: number; canceladas: number }): string {
+  const partes = [c.notas ? c.notas + (c.notas === 1 ? ' nota nova' : ' notas novas') : '', c.canceladas ? c.canceladas + (c.canceladas === 1 ? ' cancelada' : ' canceladas') : ''].filter(Boolean);
+  return partes.length ? 'O SIEG trouxe depois ' + partes.join(' e ') + ': baixe de novo' : '';
+}
+
 export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, competencia: string, documento = '') {
   const repo = useSieg();
   const { toast } = useRetorno();
@@ -109,7 +114,7 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
       // o que o robô está fazendo agora (ex.: "Recebidas · NF-e (120 XMLs até agora)")
       // pronto para a pessoa e o Drive ainda gravando por trás (09/10/2026): o passo do Drive segue andando
       // (31/10/2026) sem ter esperado a leitura do Drive, o robô ainda não sabe quantos faltam: "0 de 747" e depois "de 175"
-      detalhe: driveAndando?.conferindo ? 'Conferindo o que já está no Drive (por trás): pode seguir'
+      detalhe: driveAndando?.conferindo ? 'Conferindo com o SIEG e o Drive por trás: pode seguir'
         : driveAndando ? 'Salvando no Drive por trás (' + driveAndando.feitos + ' de ' + driveAndando.total + '): pode seguir'
         : pJanela?.drive?.erro ? 'O Drive parou (' + pJanela.drive.erro + '): o próximo pedido salva o que faltou'
           : pJanela?.status === 'processando' && pJanela.andamento && !['emitidas', 'recebidas'].includes(pJanela.andamento) ? pJanela.andamento : '',
@@ -225,6 +230,8 @@ export function useSiegDaEtapa(tipo: 'contagem' | 'saidas', codigo: string, comp
     baixarZip,
     /** quando foi baixado do SIEG o .zip que o botão entrega sem esperar ('' = o robô busca) */
     zipProntoDe: zipPronto ? quando(pedidoXmls!.em) : '',
+    /** o .zip mudou depois de entregue: o que o SIEG trouxe a mais ('' = nada) */
+    chegouDepois: zipPronto && pedidoXmls!.conferido ? fraseDoConferido(pedidoXmls!.conferido) : '',
     buscarDeNovo: () => pedir('xmls', true),
     /** o formato do .zip: XML, PDF ou os dois (o texto do botão acompanha) */
     formato,

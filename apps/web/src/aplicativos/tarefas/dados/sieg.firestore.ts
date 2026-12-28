@@ -170,6 +170,7 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
             const nn = d?.numeros as Record<string, unknown> | undefined;
             pedidos.set(t + '|' + k, d ? {
               id: texto(d.id), status: texto(d.status), andamento: texto(d.andamento), erro: texto(d.erro), em: texto(d.criadoEm),
+              ...(d.conferido ? { conferido: { notas: Number((d.conferido as Record<string, unknown>).notas) || 0, canceladas: Number((d.conferido as Record<string, unknown>).canceladas) || 0 } } : {}),
               ...(d.notas === 'tomados' ? { notas: 'tomados' as const } : {}),
               ...(typeof d.pct === 'number' ? { pct: d.pct } : {}),
               ...(d.fase ? { fase: texto(d.fase) as PedidoSieg['fase'] } : {}),

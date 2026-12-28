@@ -191,7 +191,7 @@ function Baixar({ vm }: { vm: ReturnType<typeof useSiegDaEtapa> }) {
       {vm.zipProntoDe && (
         <>
           <BotaoAcao className="btn btn-outline" disabled={!!vm.desligado} title="Traz as notas novas e as canceladas desde então" onClick={() => { void vm.buscarDeNovo(); }}><Icone nome="girar" />Buscar de novo no SIEG</BotaoAcao>
-          <span className="hint">Arquivo de {vm.zipProntoDe}</span>
+          <span className="hint">{vm.chegouDepois || 'Arquivo de ' + vm.zipProntoDe}</span>
         </>
       )}
     </>
