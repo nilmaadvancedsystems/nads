@@ -38,8 +38,8 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
             <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? '' : ' so-lista')}>
               {vm.comPasta && (
                 <div className={'cli-doc-tipo t-' + b.tom + (b.aberto ? ' aberto' : '')}>
-                  <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-ico"><Icone nome={b.icone} width={18} height={18} /></span><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
-                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar</button>}
+                  <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
+                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar os {b.abrem}</button>}
                   <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={b.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>
                 </div>
               )}
@@ -56,7 +56,7 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                     </button>
                     <span className="cli-doc-valor" />
                     <span className="cli-biblioteca-data cli-so-largo" />
-                    <span className="cli-biblioteca-acoes"><button type="button" className="icon-btn" title={'Baixar os ' + p.grupo.n} aria-label={'Baixar os ' + p.grupo.n + ' de ' + p.grupo.nome} disabled={!!vm.juntando} onClick={p.grupo.baixar}><Icone nome="download" width={16} height={16} /></button></span>
+                    <span className="cli-biblioteca-acoes"><button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title={'Baixar os ' + p.grupo.n} aria-label={'Baixar os ' + p.grupo.n + ' de ' + p.grupo.nome} disabled={!!vm.juntando} onClick={p.grupo.baixar}>{vm.abre ? 'Baixar os ' + p.grupo.n : <Icone nome="download" width={16} height={16} />}</button></span>
                   </li>
                 )}
                 {p.itens.map(i => (
@@ -81,7 +81,7 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                   <span className="cli-biblioteca-acoes">
                     {i.abre ? (
                       <>
-                        <button type="button" className="icon-btn" title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} onClick={() => vm.baixar(i)}><Icone nome="download" width={16} height={16} /></button>
+                        <button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} onClick={() => vm.baixar(i)}>{vm.abre ? 'Baixar' : <Icone nome="download" width={16} height={16} />}</button>
                         <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: ' + i.nome}
                           itens={[{ rotulo: 'Ver', icone: 'olho', desabilitado: vm.vista.abrindo === i.chave, onClick: () => vm.ver(i) }]} />
                       </>
