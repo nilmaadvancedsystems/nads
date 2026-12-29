@@ -13,6 +13,7 @@ import { doisUltimosMeses, guiasAPagar, QUADROS_DA_LISTA, quandoVence, tituloDas
 import { assuntoDaGuia, chaveDoMes, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
+import { carimbarGuia } from '../partes/movimentosDaTela';
 import { useJanelaDoComprovante } from './JanelaDeEnvio';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { useBaixarVarios } from './useBaixarVarios';
@@ -22,7 +23,11 @@ import { useVisualizar } from './useVisualizar';
 export type AbaDasGuias = 'apagar' | 'pagas' | 'todas';
 
 /** Uma ação do que está aberto: a primeira é a principal; `leve` = as de menos uso, embaixo. */
-export interface AcaoDaGuia { rotulo: string; icone: NomeIcone; fazer: () => void; ocupado?: boolean; leve?: boolean }
+export interface AcaoDaGuia {
+  rotulo: string; icone: NomeIcone; fazer: () => void; ocupado?: boolean; leve?: boolean;
+  /** copiar e baixar: o próprio botão mostra que deu (29/12/2026) */ vivo?: { feito: string; fazer: () => Promise<boolean> };
+}
+const viva = (rotulo: string, icone: NomeIcone, feito: string, fazer: () => Promise<boolean>, resto: { ocupado?: boolean; leve?: boolean } = {}): AcaoDaGuia => ({ rotulo, icone, fazer: () => { void fazer(); }, vivo: { feito, fazer }, ...resto });
 export interface ItemAPagar {
   id: string; /** null = o parcelamento (sem logo de órgão) */ tipo: TipoDoQuadradinho | null; nome: string; /** 'mm/aaaa' */ ref: string; /** a segunda linha do parcelamento */ sub: string; valor: number;
   quando: { texto: string; tom: '' | 'vencida' | 'hoje' }; grupo: QuadroDaLista; vence: number; /** uma frase embaixo do valor */ nota: string; acoes: AcaoDaGuia[];
@@ -49,14 +54,15 @@ export function useGuias(props: DaCasca) {
   const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
   const zip = useBaixarVarios();
 
-  async function salvar(id: string, pegar: typeof repoAreaCliente.baixarGuia, semArquivo: string) {
+  async function salvar(id: string, pegar: typeof repoAreaCliente.baixarGuia, semArquivo: string): Promise<boolean> {
     setBaixando(s => new Set(s).add(id));
     try {
       const pdf = await pegar(token, id);
       if (pdf) baixarArquivo(pdf.nome, pdf.arquivo); else toast(semArquivo);
+      return !!pdf;
     } finally { setBaixando(s => { const n = new Set(s); n.delete(id); return n; }); }
   }
-  const baixar = (id: string) => { void salvar(id, repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'); };
+  const baixar = (id: string) => salvar(id, repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.');
 
   const pedirNova = (titulo: string) => irPara('chamados', { novoChamado: { tipo: 'documento', titulo } });
   /** "Já paguei" (26/11/2026): confirma e a guia sai do "A pagar" neste aparelho */
@@ -64,7 +70,12 @@ export function useGuias(props: DaCasca) {
     const nome = ac.rotuloDaGuia(g);
     void modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + formatos.reais(g.valor) + ' sai da lista de guias a pagar neste aparelho e continua em Todas. O escritório não é avisado: se quiser, envie o comprovante.',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] })
-      .then(sim => { if (sim) { marcarGuiaPaga?.(g.id); toast(nome + ' saiu das guias a pagar.'); } });
+      .then(sim => {
+        if (!sim) return;
+        const carimbou = carimbarGuia(g.id);
+        marcarGuiaPaga?.(g.id, carimbou);
+        void carimbou.then(() => toast(nome + ' saiu das guias a pagar.'));
+      });
   };
 
   // a guia aberta na janela: o Pix e o código para pagar, sem voltar à lista
@@ -79,8 +90,8 @@ export function useGuias(props: DaCasca) {
   const daGuia = (g: ac.GuiaDoCliente): ItemAPagar => {
     const vencida = g.situacao === 'vencida', codigo = vencida ? '' : area.codigos[g.id] ?? '';
     const enviado = ac.comprovanteDaGuia(g, area.envios), dia = enviado ? formatos.diaEmBrasilia(enviado.recebidoEm) : '';
-    const doPix: AcaoDaGuia[] = pix.podeCopiar(g) ? [{ rotulo: 'Copiar Pix', icone: 'copiar', fazer: () => pix.copiar(g), ocupado: !!pix.lendo }] : [];
-    const doPdf: AcaoDaGuia[] = g.temPdf ? [{ rotulo: vencida ? 'Baixar a vencida' : 'Baixar', icone: 'download', fazer: () => baixar(g.id), ocupado: baixando.has(g.id) }] : [];
+    const doPix: AcaoDaGuia[] = pix.podeCopiar(g) ? [viva('Copiar Pix', 'copiar', 'Copiado', () => pix.copiar(g), { ocupado: !!pix.lendo })] : [];
+    const doPdf: AcaoDaGuia[] = g.temPdf ? [viva(vencida ? 'Baixar a vencida' : 'Baixar', 'download', 'Baixado', () => baixar(g.id), { ocupado: baixando.has(g.id) })] : [];
     return {
       id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), sub: '', valor: g.valor,
       quando: quandoVence(g.situacao, g.vencimento), grupo: vencida ? 'vencidas' : 'avencer', vence: venceEm(g.vencimento),
@@ -88,7 +99,7 @@ export function useGuias(props: DaCasca) {
       acoes: [
         ...(vencida ? [{ rotulo: 'Pedir guia nova', icone: 'repeat' as const, fazer: () => pedirNova(tituloDaGuiaNova(g)) }] : []),
         ...(COM_PIX.has(g.tipo) ? [...doPix, ...doPdf] : [...doPdf, ...doPix]),
-        ...(codigo ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, fazer: () => copiar(codigo, 'Código'), leve: true }] : []),
+        ...(codigo ? [viva('Copiar o código de barras', 'copiar', 'Copiado', () => copiar(codigo, 'Código', true), { leve: true })] : []),
         ...(g.temPdf ? [ver(g.id)] : []),
         ...(marcarGuiaPaga ? [{ rotulo: 'Já paguei', icone: 'check' as const, fazer: () => jaPaguei(g), leve: true }] : []),
         { rotulo: 'Enviar o comprovante', icone: 'upload', fazer: () => abrirComprovante(g), leve: true },
@@ -101,9 +112,9 @@ export function useGuias(props: DaCasca) {
     id: h.id, tipo: 'HON', nome: 'Honorários do escritório', ref: mesBr(h.competencia), sub: '', valor: h.valor,
     quando: semSituacao(h.vencimento), grupo: 'outros', vence: venceEm(h.vencimento), nota: '',
     acoes: [
-      ...(h.pix ? [{ rotulo: 'Copiar Pix', icone: 'copiar' as const, fazer: () => copiar(h.pix!, 'Pix copia e cola') }] : []),
-      ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, fazer: () => baixar(h.id), ocupado: baixando.has(h.id) }] : []),
-      ...(h.linha ? [{ rotulo: 'Copiar o código de barras', icone: 'copiar' as const, fazer: () => copiar(h.linha!, 'Código'), leve: true }] : []),
+      ...(h.pix ? [viva('Copiar Pix', 'copiar', 'Copiado', () => copiar(h.pix!, 'Pix copia e cola', true))] : []),
+      ...(h.temPdf ? [viva('Baixar o boleto', 'download', 'Baixado', () => baixar(h.id), { ocupado: baixando.has(h.id) })] : []),
+      ...(h.linha ? [viva('Copiar o código de barras', 'copiar', 'Copiado', () => copiar(h.linha!, 'Código', true), { leve: true })] : []),
       ...(h.temPdf ? [{ ...ver(h.id), rotulo: 'Ver o boleto' }] : []),
     ],
   });
@@ -147,12 +158,12 @@ export function useGuias(props: DaCasca) {
     // só os dois últimos meses, um bloco por mês com o total, como as guias a pagar ("aqui tá separado", "não deixa tantas guias ali")
     enviadas: [...new Set(ultimas.map(g => g.ref))].map(ref => ({ ref, rotulo: 'Guias de ' + formatos.rot(ref.slice(3) + '-' + ref.slice(0, 2)).split(' ')[0], soma: formatos.reais(ultimas.reduce((s, g) => g.ref === ref ? s + g.valor : s, 0)), itens: ultimas.filter(g => g.ref === ref).map(g => ({
       ...g, vencimento: ultimas.every(vencimentoDe) ? vencimentoDe(g) : '', ocupado: baixando.has(g.id), ver: () => verEnviada(g),
-      baixar: () => { void salvar(g.id, g.origem === 'documento' ? repoAreaCliente.baixarDocumento : repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'); },
+      baixar: () => salvar(g.id, g.origem === 'documento' ? repoAreaCliente.baixarDocumento : repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'),
     })) })),
     // ---------- as pagas ----------
     pagas: [...area.pagas].sort((a, b) => venceEm(b.pagoEm) - venceEm(a.pagoEm)).map(p => ({
       id: p.id, tipo: p.tipo ?? null, nome: p.nome, ref: mesBr(p.competencia), sub: 'Paga em ' + p.pagoEm.slice(0, 5), valor: formatos.reais(p.valor), ocupado: baixando.has(p.id),
-      comprovante: p.temComprovante ? () => { void salvar(p.id, repoAreaCliente.baixarComprovante, 'O comprovante ainda não chegou. Fale com o escritório.'); } : null,
+      comprovante: p.temComprovante ? () => salvar(p.id, repoAreaCliente.baixarComprovante, 'O comprovante ainda não chegou. Fale com o escritório.') : null,
     })),
     // ---------- a janela ----------
     vista, setas: vista.setas(comPdf, id => repoAreaCliente.baixarGuia(token, id)),

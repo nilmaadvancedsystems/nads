@@ -11,6 +11,10 @@ const CAIXINHAS_MS = 1000;
 const CERTO_MS = 1300;
 const ERRADO_MS = 1560;
 
+/** as molas do WAAPI: a que passa do ponto e volta, e a que quase não passa */
+export const MOLA = 'linear(0, .009, .035, .141, .281, .723, .938, 1.017, 1.077, 1.108, 1.118, 1.111, 1.063, 1.031, 1.007, .993, .987, .986, .995, 1)';
+export const MOLA_CALMA = 'linear(0, .02, .075, .21, .37, .53, .67, .78, .87, .935, .98, 1.008, 1.022, 1.024, 1.02, 1.012, 1.005, 1.001, 1)';
+
 export const semMovimento = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esperar = (ms: number) => new Promise<void>(pronto => setTimeout(pronto, ms));
 

@@ -9,8 +9,6 @@ import { pixDoPdf, type PixLido } from '../dados/pixDaGuia';
 /** a guia que ainda se paga com o próprio PDF: a vencida precisa de outra e a paga não precisa de nada */
 const pagavel = (g: ac.GuiaDoCliente, hoje: Date) => !g.pagoEm && ac.situacaoDaGuia(g.vencimento, hoje) !== 'vencida';
 const chaveDe = (g: ac.GuiaDoCliente) => [g.id, g.numero ?? '', g.vencimento, g.valor].join('|');
-/** de qual guia é: quem copia dois seguidos não confunde */
-const copiado = (g: ac.GuiaDoCliente) => 'Pix copiado: ' + (g.tipo === 'HON' ? 'honorários' : ac.rotuloDaGuia(g)) + (g.valor > 0 ? ', ' + formatos.reais(g.valor) : '') + '.';
 const NAO_COPIOU = 'Não deu para copiar. Baixe a guia e use o QR Code dela.';
 const DEMORA_MS = 700;
 
@@ -54,8 +52,9 @@ export function usePixDaGuia({ token, hoje, aberta, arquivo }: {
     return lido;
   }
 
-  async function copiar(g: ac.GuiaDoCliente) {
-    if (lendo) return;
+  /** devolve se copiou: quem mostra o "Copiado" é o próprio botão, na linha da guia (29/12/2026) */
+  async function copiar(g: ac.GuiaDoCliente): Promise<boolean> {
+    if (lendo) return false;
     setLendo(g.id);
     const demora = setTimeout(() => toast('Lendo o Pix da guia…'), DEMORA_MS);
     try {
@@ -63,24 +62,27 @@ export function usePixDaGuia({ token, hoje, aberta, arquivo }: {
       // o iPhone só deixa copiar dentro do toque: a cópia começa já, com o texto prometido
       const copia = copiarPrometido(busca.then(l => l.pix));
       const { pix, falta } = await busca.finally(() => clearTimeout(demora));
-      if (falta === 'valor') { toast('O valor do Pix não confere com o desta guia. Fale com o escritório antes de pagar.'); return; }
-      if (!pix) { toast('Não achamos o Pix nesta guia. Abra a guia para ver como pagar.'); return; }
-      if (await copia || await copiarAgora(pix)) { toast(copiado(g)); return; }
+      if (falta === 'valor') { toast('O valor do Pix não confere com o desta guia. Fale com o escritório antes de pagar.'); return false; }
+      if (!pix) { toast('Não achamos o Pix nesta guia. Abra a guia para ver como pagar.'); return false; }
+      if (await copia || await copiarAgora(pix)) return true;
       // demorou e o navegador não deixou: mais um toque copia, no próprio toque
       let feito: Promise<boolean> | undefined;
       await modal<boolean>({ titulo: 'O Pix está pronto', corpo: ac.rotuloDaGuia(g) + ', ' + formatos.reais(g.valor) + '. Toque em Copiar e cole no aplicativo do banco, em Pix copia e cola.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Copiar', valor: true, variante: 'btn-primary', aoClicar: () => { feito = copiarAgora(pix); } }] });
-      if (feito) toast(await feito ? copiado(g) : NAO_COPIOU);
-    } catch (e) { toast((e as Error).message); } finally { setLendo(''); }
+      if (!feito) return false;
+      const deu = await feito;
+      if (!deu) toast(NAO_COPIOU);
+      return deu;
+    } catch (e) { toast((e as Error).message); return false; } finally { setLendo(''); }
   }
 
   const pixDaAberta = pronto || (chave && doAberto.chave === chave ? doAberto.pix : '');
   return {
     lendo,
     podeCopiar: (g: ac.GuiaDoCliente) => (!!g.pix || g.temPdf) && pagavel(g, hoje),
-    copiar: (g: ac.GuiaDoCliente) => { void copiar(g); },
+    copiar,
     /** na janela, só quando a guia aberta tem mesmo o Pix */
-    copiarDaAberta: guia && pixDaAberta ? () => { void copiarAgora(pixDaAberta).then(ok => toast(ok ? copiado(guia) : NAO_COPIOU)); } : undefined,
+    copiarDaAberta: guia && pixDaAberta ? () => copiarAgora(pixDaAberta).then(ok => { if (!ok) toast(NAO_COPIOU); return ok; }) : undefined,
   };
 }
 

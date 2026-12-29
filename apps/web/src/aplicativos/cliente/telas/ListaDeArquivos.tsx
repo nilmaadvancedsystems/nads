@@ -1,6 +1,7 @@
 // A lista de arquivos por mês: a busca, o mês, marcar vários, ver e baixar. É a de Documentos e a de Guias › Todas (28/12/2026).
 import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
 import { Fragment } from 'react';
+import { BotaoVivo } from '../partes/BotaoVivo';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { Laco } from '../partes/Laco';
@@ -81,7 +82,7 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                   <span className="cli-biblioteca-acoes">
                     {i.abre ? (
                       <>
-                        <button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} onClick={() => vm.baixar(i)}>{vm.abre ? 'Baixar' : <Icone nome="download" width={16} height={16} />}</button>
+                        <BotaoVivo className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} fazer={() => vm.baixar(i)} rotulo={vm.abre ? 'Baixar' : ''} icone={vm.abre ? undefined : 'download'} feito="Baixado" />
                         <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: ' + i.nome}
                           itens={[{ rotulo: 'Ver', icone: 'olho', desabilitado: vm.vista.abrindo === i.chave, onClick: () => vm.ver(i) }]} />
                       </>

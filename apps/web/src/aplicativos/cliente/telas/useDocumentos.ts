@@ -57,13 +57,14 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
       case 'envio': return repoAreaCliente.baixarEnviado(token, i.origem.id);
     }
   }
-  async function baixar(i: ItemDaBiblioteca) {
+  async function baixar(i: ItemDaBiblioteca): Promise<boolean> {
     setBaixando(i.chave);
     try {
       const r = await pegar(i);
       if (!r) toast('Não achamos este arquivo agora. Fale com o escritório.');
       else if ('erro' in r) toast(r.erro);
-      else baixarArquivo(r.nome, r.arquivo);
+      else { baixarArquivo(r.nome, r.arquivo); return true; }
+      return false;
     } finally { setBaixando(''); }
   }
 
@@ -157,6 +158,6 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     limpar: () => { setPastas([]); setMes(''); setBusca(''); },
     vista, baixando,
     ver: (i: ItemDaBiblioteca) => vista.ver(i.chave, () => pegar(i)),
-    baixar: (i: ItemDaBiblioteca) => { void baixar(i); },
+    baixar,
   };
 }

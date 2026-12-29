@@ -68,7 +68,8 @@ export function useAreaCliente() {
   // (26/11/2026: "tem como eu fazer um jeito de remover isso da tela em algum botao? caso a pessoa ja tenha pago") as guias
   // que o cliente marcou "Já paguei" neste aparelho saem do "A pagar" em todas as abas
   const [pagasAqui, setPagasAqui] = useState(() => guiasPagasAqui(token));
-  useEffect(() => { setPagasAqui(guiasPagasAqui(token)); }, [token]);
+  const tokenDaTela = useRef(token);
+  useEffect(() => { tokenDaTela.current = token; setPagasAqui(guiasPagasAqui(token)); }, [token]);
   useEffect(() => { const novas = adotarMarcasAntigas(token, areaBruta.guias); if (novas) setPagasAqui(novas); }, [token, areaBruta.guias]);
   const area = useMemo(() => (pagasAqui.size ? { ...areaBruta, guias: semAsPagasAqui(areaBruta.guias, pagasAqui) } : areaBruta), [areaBruta, pagasAqui]);
   // (28/12/2026) a Central de documentos (e a busca por documento) continua com todas: o "Já paguei" tira só do "A pagar"
@@ -341,7 +342,14 @@ export function useAreaCliente() {
   return {
     token, area, todasAsGuias, hoje, logo: area.logo, aba: atual, abas,
     /** "Já paguei": a guia sai do "A pagar" neste aparelho */
-    marcarGuiaPaga: (id: string) => { const g = areaBruta.guias.find(x => x.id === id); if (g) setPagasAqui(guardarGuiaPaga(token, g)); },
+    /** guarda na hora; a tela só tira a guia da lista depois do `antes` (o carimbo batendo nela, 29/12/2026) */
+    marcarGuiaPaga: (id: string, antes?: Promise<void>) => {
+      const g = areaBruta.guias.find(x => x.id === id);
+      if (!g) return;
+      const novas = guardarGuiaPaga(token, g);
+      // trocou de empresa no meio: a lista na tela já é outra
+      if (antes) void antes.then(() => { if (tokenDaTela.current === token) setPagasAqui(guiasPagasAqui(token)); }); else setPagasAqui(novas);
+    },
     // a barra de baixo do celular (13/11/2026): as abas principais e o "Mais", aceso quando a aba aberta não está nela
     abasDeBaixo: abasDoCelular(abas.map(a => a.id)).map(id => {
       const a = abas.find(x => x.id === id)!;

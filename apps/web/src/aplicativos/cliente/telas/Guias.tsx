@@ -3,6 +3,7 @@
 import './guias.css';
 import { Icone } from '@nads/ui';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
+import { BotaoVivo } from '../partes/BotaoVivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { Reais, Valor } from '../partes/Quadro';
@@ -10,7 +11,7 @@ import { SiglaDaGuia } from '../partes/SiglaDaGuia';
 import { ListaDeArquivos } from './ListaDeArquivos';
 import type { DaCasca } from './useAreaCliente';
 import { useDocumentos } from './useDocumentos';
-import { useGuias, type ItemAPagar } from './useGuias';
+import { useGuias, type AcaoDaGuia, type ItemAPagar } from './useGuias';
 
 type Props = DaCasca & { onWhatsapp?: (mensagem: string) => void };
 
@@ -19,13 +20,18 @@ const Logo = ({ tipo, tamanho }: { tipo: ItemAPagar['tipo']; tamanho: number }) 
     : <span className="cli-sigla cli-gu-sigla-icone" style={{ width: tamanho, height: tamanho }} aria-hidden="true"><Icone nome="calendar" width={18} height={18} /></span>}</span>
 );
 
+/** copiar e baixar respondem no próprio botão; os outros abrem alguma coisa */
+const Botao = ({ a, className }: { a: AcaoDaGuia; className?: string }) => (a.vivo
+  ? <BotaoVivo className={className} icone={a.icone} rotulo={a.rotulo} {...a.vivo} disabled={a.ocupado} />
+  : <button type="button" className={className} disabled={a.ocupado} onClick={a.fazer}><Icone nome={a.icone} width={16} height={16} />{a.rotulo}</button>);
+
 /** o que dá para fazer com a escolhida: a primeira em destaque, as de menos uso embaixo */
 function Acoes({ item }: { item: ItemAPagar }) {
   const botoes = item.acoes.filter(a => !a.leve), leves = item.acoes.filter(a => a.leve);
   return (
     <>
-      {botoes.length > 0 && <div className="cli-gu-botoes">{botoes.map((a, i) => <button key={a.rotulo} type="button" className={'btn' + (i ? '' : ' btn-primary')} disabled={a.ocupado} onClick={a.fazer}><Icone nome={a.icone} width={16} height={16} />{a.rotulo}</button>)}</div>}
-      {leves.length > 0 && <div className="cli-gu-leves">{leves.map(a => <button key={a.rotulo} type="button" onClick={a.fazer}><Icone nome={a.icone} width={15} height={15} />{a.rotulo}</button>)}</div>}
+      {botoes.length > 0 && <div className="cli-gu-botoes">{botoes.map((a, i) => <Botao key={a.rotulo} a={a} className={'btn' + (i ? '' : ' btn-primary')} />)}</div>}
+      {leves.length > 0 && <div className="cli-gu-leves">{leves.map(a => <Botao key={a.rotulo} a={a} />)}</div>}
       {!item.acoes.length && <p className="cli-gu-nota">O escritório acompanha este parcelamento.</p>}
     </>
   );
@@ -64,7 +70,7 @@ export function Guias(props: Props) {
                   <Logo tipo={p.tipo} tamanho={36} />
                   <span className="cli-gu-txt"><b>{p.nome}</b><span>{p.sub}</span></span>
                   <span className="cli-gu-valor"><Reais v={p.valor} /></span>
-                  {p.comprovante && <button type="button" className="icon-btn" disabled={p.ocupado} onClick={p.comprovante} title="Baixar o comprovante" aria-label={'Baixar o comprovante de ' + p.nome}><Icone nome="download" width={17} height={17} /></button>}
+                  {p.comprovante && <BotaoVivo className="icon-btn" disabled={p.ocupado} fazer={p.comprovante} rotulo="" icone="download" tamanho={17} feito="Baixado" title="Baixar o comprovante" aria-label={'Baixar o comprovante de ' + p.nome} />}
                 </li>
               ))}
             </ul>
@@ -76,7 +82,7 @@ export function Guias(props: Props) {
           <section className="card cli-gu-lista" data-tutorial="a-pagar" aria-label="A pagar">
             <div className="cli-gu-topo">
               <div className="cli-gu-total">
-                {vm.temGuia ? <><Valor v={vm.total} grande /><span>{vm.totalSub}{vm.vencidas && <> · <em>{vm.vencidas}</em></>}</span></>
+                {vm.temGuia ? <><Valor v={vm.total} grande rola="guias" /><span>{vm.totalSub}{vm.vencidas && <> · <em>{vm.vencidas}</em></>}</span></>
                   : <><strong className="nada">Nenhuma guia a pagar</strong><span>Quando o escritório enviar, ela aparece aqui.</span></>}
               </div>
               {vm.comPdf > 1 && <button type="button" className="cli-q-pilula pequena" disabled={!!vm.juntando} onClick={vm.baixarTodas} title={vm.separados ? 'Baixar as guias, uma por uma' : 'Baixar as guias num .zip'}><Icone nome="download" width={15} height={15} />{vm.juntando || 'Baixar todas'}</button>}
@@ -93,7 +99,7 @@ export function Guias(props: Props) {
                   {g.itens.map(i => {
                     const aberta = vm.aberto === i.id;
                     return (
-                      <li key={i.id} data-ref={i.ref || undefined} className={'cli-gu-linha' + (aberta ? ' escolhida' : '') + (i.quando.tom ? ' s-' + i.quando.tom : '')}>
+                      <li key={i.id} data-guia={i.id} data-ref={i.ref || undefined} className={'cli-gu-linha' + (aberta ? ' escolhida' : '') + (i.quando.tom ? ' s-' + i.quando.tom : '')}>
                         <button type="button" className="cli-gu-abre" aria-expanded={aberta} aria-label={'Abrir ' + i.nome} onClick={() => vm.escolher(i.id)}>
                           <Logo tipo={i.tipo} tamanho={36} />
                           <span className="cli-gu-txt"><b>{i.nome}</b>{i.sub && <span className="cli-gu-sub">{i.sub}</span>}</span>
@@ -101,7 +107,9 @@ export function Guias(props: Props) {
                           <span className="cli-gu-quando">{i.quando.texto}</span>
                           <span className="cli-gu-valor"><Reais v={i.valor} /></span>
                         </button>
-                        {i.botao && !aberta && <button type="button" className="cli-q-pilula pequena cli-gu-pagar" disabled={i.botao.ocupado} onClick={i.botao.fazer} aria-label={i.botao.rotulo + ': ' + i.nome}>{i.botao.rotulo}</button>}
+                        {i.botao && !aberta && (i.botao.vivo
+                          ? <BotaoVivo className="cli-q-pilula pequena cli-gu-pagar" rotulo={i.botao.rotulo} {...i.botao.vivo} disabled={i.botao.ocupado} aria-label={i.botao.rotulo + ': ' + i.nome} />
+                          : <button type="button" className="cli-q-pilula pequena cli-gu-pagar" disabled={i.botao.ocupado} onClick={i.botao.fazer} aria-label={i.botao.rotulo + ': ' + i.nome}>{i.botao.rotulo}</button>)}
                         {/* a seta também abre e fecha; quem usa o teclado já tem o botão da linha */}
                         <button type="button" className="cli-gu-mais" tabIndex={-1} aria-hidden="true" onClick={() => vm.escolher(i.id)}><Icone nome="chevronDown" width={17} height={17} className="cli-gu-seta" /></button>
                         {aberta && <div className="cli-gu-aberta" ref={trazerParaATela}>{i.nota && <p className="cli-gu-nota">{i.nota}</p>}<Acoes item={i} /></div>}
@@ -124,7 +132,7 @@ export function Guias(props: Props) {
                         <span className="cli-gu-quando">{g.vencimento || <span className="cli-gu-ref">{g.ref}</span>}</span>
                         <span className="cli-gu-valor"><Reais v={g.valor} /></span>
                       </button>
-                      <button type="button" className="cli-q-pilula pequena cli-gu-pagar" disabled={g.ocupado} onClick={g.baixar} aria-label={'Baixar ' + g.nome + ' de ' + g.ref}>Baixar</button>
+                      <BotaoVivo className="cli-q-pilula pequena cli-gu-pagar" disabled={g.ocupado} fazer={g.baixar} rotulo="Baixar" feito="Baixado" aria-label={'Baixar ' + g.nome + ' de ' + g.ref} />
                     </li>
                   ))}
                 </ul>

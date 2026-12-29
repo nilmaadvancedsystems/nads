@@ -6,24 +6,28 @@ import { formatos } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import type { ReactNode } from 'react';
 import { partesDoValor } from '../dados/painelDoInicio';
+import { useNumeroQueRola } from './numeroQueRola';
 
 /** Os reais já escritos ("R$ 1.284,37") também se partem nos centavos. */
 const partes = (v: number | string) => { if (typeof v === 'number') return partesDoValor(v); const m = /^(.*\d)(,\d\d)$/.exec(v); return { inteiro: m?.[1] ?? v, centavos: m?.[2] ?? '' }; };
 
 /** O número do quadro. Um valor em reais leva os centavos pequenos no alto; qualquer outro texto sai como veio. `unidade` diz o que
- *  ele conta ("5 ativos"). */
-export function Valor({ v, grande, unidade, className = '' }: { v: number | string; grande?: boolean; unidade?: string; className?: string }) {
+ *  ele conta ("5 ativos"). `rola`: o nome dele, para rolar do valor de antes até o novo (29/12/2026), também na troca de empresa. */
+export function Valor({ rola, ...x }: DoValor & { rola?: string }) { return rola ? <ValorQueRola {...x} nome={rola} /> : <ValorParado {...x} />; }
+interface DoValor { v: number | string; grande?: boolean; unidade?: string; className?: string }
+const ValorQueRola = ({ nome, ...x }: DoValor & { nome: string }) => <ValorParado {...x} v={useNumeroQueRola(x.v, nome)} />;
+function ValorParado({ v, grande, unidade, className = '' }: DoValor) {
   const p = partes(v);
   return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{p.inteiro}{p.centavos && <small>{p.centavos}</small>}{unidade && <span className="cli-q-unidade"> {unidade}</span>}</strong>;
 }
 
-/** O quadro. Com `onAbrir`, o nome vira o botão que abre a tela dele. */
-export function Quadro({ titulo, onAbrir, acoes, className = '', children }: { titulo?: ReactNode; onAbrir?: () => void; acoes?: ReactNode; className?: string; children: ReactNode }) {
+/** O quadro. Com `onAbrir`, o nome vira o botão que abre a tela dele (recebe o quadro, para ele crescer até ela). */
+export function Quadro({ titulo, onAbrir, acoes, className = '', children }: { titulo?: ReactNode; onAbrir?: (quadro: HTMLElement | null) => void; acoes?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className={'card cli-q ' + className}>
       {(titulo || acoes) && (
         <header className="cli-q-topo">
-          {titulo && <h2>{onAbrir ? <button type="button" onClick={onAbrir}>{titulo}<Icone nome="chevronRight" width={14} height={14} /></button> : titulo}</h2>}
+          {titulo && <h2>{onAbrir ? <button type="button" onClick={e => onAbrir(e.currentTarget.closest<HTMLElement>('.cli-q'))}>{titulo}<Icone nome="chevronRight" width={14} height={14} /></button> : titulo}</h2>}
           {acoes && <span className="cli-q-acoes">{acoes}</span>}
         </header>
       )}

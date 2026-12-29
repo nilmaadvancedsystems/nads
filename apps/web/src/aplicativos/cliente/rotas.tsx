@@ -10,7 +10,8 @@ export const rotasCliente: RouteObject[] = [
   // a revisão da UI (29/12/2026): só nos exemplos, o site de verdade não leva
   ...(import.meta.env.VITE_FONTE === 'banco' ? [] : [{ path: '/cliente/revisao', lazy: async () => ({ Component: (await import('./telas/Revisao')).Revisao }) },
     { path: '/cliente/ver-entrada', lazy: async () => ({ Component: (await import('./telas/VerEntrada')).VerEntrada }) },
-    { path: '/cliente/ver-envio', lazy: async () => ({ Component: (await import('./telas/VerEnvio')).VerEnvio }) }]),
+    { path: '/cliente/ver-envio', lazy: async () => ({ Component: (await import('./telas/VerEnvio')).VerEnvio }) },
+    { path: '/cliente/ver-animacoes', lazy: async () => ({ Component: (await import('./telas/VerAnimacoes')).VerAnimacoes }) }]),
   // a página própria de criar a senha (19/11/2026): o link do e-mail do Firebase cai aqui
   { path: '/cliente/senha', element: <CriarSenha /> },
   { path: '/cliente/:token/:aba?', element: <AreaDoCliente /> },

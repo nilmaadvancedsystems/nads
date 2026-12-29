@@ -41,6 +41,7 @@ import { Inicio } from './Inicio';
 import { useJanelaDeEnvio, useJanelaDeEnvioDoTipo, useJanelaDaPendencia } from './JanelaDeEnvio';
 import { useAreaCliente } from './useAreaCliente';
 import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
+import { esquecerQuadro, trocarDeMarca, voltarAoQuadro } from '../partes/movimentosDaTela';
 import { formatos } from '@nads/core';
 import '../cliente.css';
 
@@ -82,6 +83,9 @@ function Area() {
     gavetaAbriu.current = vm.menuAberto;
   }, [vm.menuAberto]);
 
+
+  /** de volta ao Início, a tela encolhe para dentro do quadro de onde saiu (29/12/2026) */
+  const irPeloMenu = (id: typeof vm.aba) => { if (id === 'inicio') voltarAoQuadro(() => vm.irPara(id)); else { esquecerQuadro(); vm.irPara(id); } };
 
   /** com o assunto (Fale com o escritório), a mensagem já vai começada; sem ele, só abre a conversa */
   const abrirWhatsapp = (assunto?: unknown) => {
@@ -135,7 +139,7 @@ function Area() {
                 {vm.abas.filter(a => !a.administrativo).map(a => {
                   const conta = vm.contadores[a.id];
                   return (
-                    <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                    <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => irPeloMenu(a.id)}>
                       <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                       {!!conta && <span className={'subnav-count' + (a.id === 'guias' ? ' cli-conta-ruim' : '')} title={a.id === 'guias' ? 'Guias vencidas' : 'Documentos novos'}>{conta}</span>}
                     </button>
@@ -144,7 +148,7 @@ function Area() {
                 <p className="subnav-title">Administrativo</p>
                 {/* o Faturamento, os Dados cadastrais e o Fale com o escritório viraram telas (12/11/2026) */}
                 {vm.abas.filter(a => a.administrativo).map(a => (
-                  <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+                  <button key={a.id} type="button" data-secao={a.id} title={dicaDaAba(a)} className={'subnav-item cli-sec sec-' + a.id + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => irPeloMenu(a.id)}>
                     <span className="cli-sec-ico" aria-hidden="true"><Icone nome={a.icone} width={17} height={17} /></span><span>{a.rotulo}</span>
                   </button>
                 ))}
@@ -225,7 +229,7 @@ function Area() {
                           <p className="cli-troca-titulo">Trocar para</p>
                           {vm.outrasEmpresas.map(p => (
                             <div key={p.token} className="cli-troca-linha">
-                              <button type="button" className="cli-troca-item" onClick={() => { fechar(); vm.trocarDeEmpresa(p.token); }}>
+                              <button type="button" className="cli-troca-item" onClick={e => trocarDeMarca(e.currentTarget.querySelector('.cli-troca-marca'), () => { fechar(); vm.trocarDeEmpresa(p.token); })}>
                                 <span className="cli-troca-marca">{p.logo ? <LogoDaEmpresa src={p.logo} alt="" /> : p.iniciais}</span>
                                 <span className="cli-troca-txt">
                                   <b className="cli-troca-um" title={p.nome}>{p.nome}</b>
@@ -323,7 +327,7 @@ function Area() {
       {valido && (
         <nav className="cli-abas-baixo" aria-label="Seções principais">
           {vm.abasDeBaixo.map(a => (
-            <button key={a.id} type="button" className={'cli-aba-baixo cli-sec sec-' + a.id + (a.ativa ? ' ativa' : '')} aria-current={a.ativa ? 'page' : undefined} onClick={() => vm.irPara(a.id)}>
+            <button key={a.id} type="button" className={'cli-aba-baixo cli-sec sec-' + a.id + (a.ativa ? ' ativa' : '')} aria-current={a.ativa ? 'page' : undefined} onClick={() => irPeloMenu(a.id)}>
               <span className="cli-aba-baixo-ico"><Icone nome={a.icone} width={20} height={20} />{a.conta > 0 && <span className="cli-aba-baixo-conta">{a.conta}</span>}</span>
               <span>{a.rotulo}</span>
             </button>
