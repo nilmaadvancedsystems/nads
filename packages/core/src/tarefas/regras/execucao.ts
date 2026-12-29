@@ -229,6 +229,15 @@ export function reaberturaEmAberto(ex: Execucao | null, rotina: Rotina): Reabert
 }
 
 /**
+ * A pessoa desmarcou a etapa (o Editar › Desmarcar, ou o Reabrir nesta etapa) e ela continua por fazer (Vitor, 29/12/2026:
+ * "eu clico em editar e desmarcar e ele fica bugado, nao deixa"): o que marca sozinho na tela (o check automático da barra
+ * lateral, com tudo ok) não pinta de novo o que a pessoa desfez. Concluída de novo, o check volta a valer.
+ */
+export function desfeitaPelaPessoa(ex: Execucao | null, etapa: string): boolean {
+  return !!ex?.reabertas?.[etapa] && !estadoDa(ex, etapa);
+}
+
+/**
  * O Fiscal transmitiu a REINF (Vitor, 07/10/2026: "quando transmitir a REINF, quero que apareça para o responsável do DP
  * na aba de REINF e o notifique"): a etapa REINF do DP fica feita "pelo Fiscal" e guarda quem avisar (o robô manda o
  * aviso no celular, o mesmo das entregas, e grava avisadoEm).

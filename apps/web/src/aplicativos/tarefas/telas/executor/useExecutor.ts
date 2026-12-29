@@ -565,7 +565,10 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
         || (e.id === 'pro-labore' && meses.length > 0 && meses.every(c => exDe[c]?.etapas[e.id]?.objecao === 'sem-pro-labore'))
         || (!!e.soQuandoAdicionada && !meses.some(c => t.etapaNoMes(exDe[c] || null, e.id)))
         || (!!e.meses && meses.length > 0 && !meses.some(c => t.etapaNoMesDoAno(e, c)));
-      return { id: e.id, n: i + 1, nome: e.nome, secao: e.secao, grupo, oculta, situacao: feitos === meses.length && meses.length ? 'feita' as const : parada ? 'interrompida' as const : 'pendente' as const, laranja, feitos, atual: e.id === vista?.id, daVez: e.id === etapa?.id };
+      // a que a pessoa desmarcou (o Editar › Desmarcar) e ainda não concluiu de novo em algum mês: a caixinha fica vazia, sem o
+      // check automático (Vitor, 29/12/2026: "eu clico em editar e desmarcar e ele fica bugado, nao deixa")
+      const desfeita = meses.some(c => t.desfeitaPelaPessoa(exDe[c] || null, e.id));
+      return { id: e.id, n: i + 1, nome: e.nome, secao: e.secao, grupo, oculta, situacao: feitos === meses.length && meses.length ? 'feita' as const : parada ? 'interrompida' as const : 'pendente' as const, laranja, desfeita, feitos, atual: e.id === vista?.id, daVez: e.id === etapa?.id };
     }),
     // a etapa na tela: a da vez ou, revendo, a concluída que a pessoa abriu
     etapa: vista, n: vista ? rotina.etapas.findIndex(e => e.id === vista.id) + 1 : 0, total: rotina.etapas.length,

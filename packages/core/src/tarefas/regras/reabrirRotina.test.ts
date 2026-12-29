@@ -2,7 +2,7 @@
 // reabriu e quando. Dados fictícios.
 import { describe, expect, it } from 'vitest';
 import type { Execucao, Rotina } from '../tipos';
-import { dispensar, execucaoNova, fazer, reaberturaEmAberto, reabrirRotina, ROTINA_REABERTA, situacaoDa, situacaoGeral } from './execucao';
+import { desfeitaPelaPessoa, dispensar, execucaoNova, fazer, reaberturaEmAberto, reabrirRotina, ROTINA_REABERTA, situacaoDa, situacaoGeral, voltarPara } from './execucao';
 import { aplicarDiferenca, diferencaDaExecucao } from './gravacaoDaExecucao';
 
 const agora = new Date('2026-11-10T12:00:00.000Z');
@@ -80,5 +80,47 @@ describe('reabrirRotina', () => {
     // alguém marcou outra coisa enquanto a janela estava aberta: continua lá
     const noBanco = { ...ex, valores: { folha: 10 } };
     expect(aplicarDiferenca(noBanco, mudancas)).toEqual({ ...r.execucao, valores: { folha: 10 } });
+  });
+});
+
+// O Editar › Desmarcar (Vitor, 29/12/2026: "eu clico em editar e desmarcar e ele fica bugado, nao deixa"): a etapa desmarcada
+// continuava com o check na barra lateral, porque, com tudo ok, o check automático pintava a caixinha de novo na hora.
+describe('desfeitaPelaPessoa', () => {
+  /** a, feita; b e c, por fazer */
+  const emAndamento = () => fazer(execucaoNova('Empresa Teste', 1, '2026-10', 'contabil'), 'a', 'Ana', agora).execucao;
+
+  it('a etapa desmarcada fica desfeita enquanto está pendente', () => {
+    const v = voltarPara(emAndamento(), 'a', 'Bia', depois).execucao;
+    expect(situacaoDa(v, 'a')).toBe('pendente');
+    expect(desfeitaPelaPessoa(v, 'a')).toBe(true);
+  });
+
+  it('a reaberta numa empresa concluída também (o Reabrir nesta etapa)', () => {
+    expect(desfeitaPelaPessoa(reabrirRotina(concluida(), R, 'c', 'Bia', depois)!.execucao, 'c')).toBe(true);
+  });
+
+  it('concluída de novo, deixa de ser desfeita (o check volta a valer)', () => {
+    const v = voltarPara(emAndamento(), 'a', 'Bia', depois).execucao;
+    expect(desfeitaPelaPessoa(fazer(v, 'a', 'Bia', depois).execucao, 'a')).toBe(false);
+    expect(desfeitaPelaPessoa(dispensar(v, 'a', 'sem-doc', '', 'Bia', depois).execucao, 'a')).toBe(false);
+  });
+
+  it('a que nunca foi desmarcada não é desfeita: feita, por fazer, ou sem execução', () => {
+    const ex = emAndamento();
+    expect(desfeitaPelaPessoa(ex, 'a')).toBe(false);
+    expect(desfeitaPelaPessoa(ex, 'b')).toBe(false);
+    expect(desfeitaPelaPessoa(null, 'a')).toBe(false);
+  });
+
+  it('só a etapa desmarcada: as outras do mês continuam como estavam', () => {
+    const v = voltarPara(concluida(), 'a', 'Bia', depois).execucao;
+    expect(desfeitaPelaPessoa(v, 'b')).toBe(false);
+    expect(desfeitaPelaPessoa(v, 'c')).toBe(false);
+  });
+
+  it('vale também no que o banco fica depois da gravação por diferença', () => {
+    const ex = emAndamento();
+    const noBanco = aplicarDiferenca({ ...ex, valores: { folha: 10 } }, diferencaDaExecucao(ex, voltarPara(ex, 'a', 'Bia', depois).execucao));
+    expect(desfeitaPelaPessoa(noBanco, 'a')).toBe(true);
   });
 });
