@@ -41,6 +41,14 @@
 .cli-app .cli-ini-limite{margin-top:auto;padding-top:20px;}
 .cli-app .cli-ini-limite .cli-q-sub{margin-top:10px;}
 
+/* o WhatsApp suspenso no canto: abre a conversa com a Sona */
+.cli-app .cli-ini-zap{position:fixed;right:28px;bottom:28px;z-index:25;display:grid;place-items:center;width:60px;height:60px;padding:0;border:0;border-radius:50%;background:#25D366;box-shadow:0 8px 24px rgba(0,0,0,.28);cursor:pointer;transition:background-color .15s ease;}
+.cli-app .cli-ini-zap:hover{background:#1fbd5a;}
+.cli-app .cli-ini-zap:focus-visible{outline:2px solid var(--ink);outline-offset:3px;}
+.cli-app .cli-ini-zap svg{width:32px;height:32px;}
+.cli-app .cli-ini-zap path{fill:#fff;}
+@media (max-width:767px){.cli-app .cli-ini-zap{right:16px;bottom:calc(96px + env(safe-area-inset-bottom));width:56px;height:56px;}}
+
 /* a curva: fina, de borda a borda do quadro */
 .cli-app .cli-curva{position:relative;flex:1;display:flex;flex-direction:column;margin:16px -24px 0;}
 .cli-app .cli-curva-area{position:relative;flex:1;min-height:210px;outline:none;touch-action:pan-y;cursor:crosshair;}
@@ -93,8 +101,8 @@
   .cli-app .cli-main:has(.cli-ini-vendas){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
   .cli-app .cli-ini:has(.cli-ini-vendas){flex:1;display:grid;}
   /* só até certo ponto (29/12/2026: "gosto do negócio reduzido"): passou disso, o quadro para de crescer e as linhas ficam juntas */
-  .cli-app .cli-ini-grade:has(.cli-ini-vendas){grid-template-rows:minmax(auto,max(324px,38dvh)) auto auto;align-content:start;}
-  .cli-app .cli-q-lista.cli-ini-impostos{grid-auto-rows:minmax(51px,64px);align-content:start;}
+  .cli-app .cli-ini-grade:has(.cli-ini-vendas){grid-template-rows:minmax(auto,max(324px,48dvh)) auto auto;align-content:start;}
+  .cli-app .cli-q-lista.cli-ini-impostos{grid-auto-rows:minmax(51px,72px);align-content:start;}
 }
 
 @media (max-width:767px){

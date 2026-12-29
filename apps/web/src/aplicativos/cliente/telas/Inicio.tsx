@@ -4,18 +4,20 @@
 // tela que o nome do quadro abre. Sem saudação e sem lista de guias. Só desenha: useInicio.ts.
 import './inicio.css';
 import { Icone } from '@nads/ui';
+import { oculto } from '../dados/ocultos';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { CurvaDoMes } from '../partes/CurvaDoMes';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { Faixa, Fatos, LinhaDoQuadro, ListaDoQuadro, Pilulas, Quadro, Reais, Valor } from '../partes/Quadro';
 import { SiglaDaGuia } from '../partes/SiglaDaGuia';
+import { WhatsAppContorno } from '../partes/WhatsAppContorno';
 import { useJanelaDeEnvio } from './JanelaDeEnvio';
 import type { DaCasca } from './useAreaCliente';
 import { useInicio } from './useInicio';
 
-export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
+export function Inicio(props: DaCasca & { naoVistos: readonly string[]; onWhatsapp?: (mensagem: string) => void }) {
   const enviar = useJanelaDeEnvio(props);
-  const { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, abrir } = useInicio(props);
+  const { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir } = useInicio(props);
   return (
     <>
       <div className="cli-ini-cabeca"><div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">Início</h1><AjudaDaTela /></div></div>
@@ -62,13 +64,14 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
           </Quadro>
         )}
 
-        {([['dp', 'Equipe', equipe], ['chamados', 'Solicitações', pedidos], ['documentos', 'Documentos', docs]] as const).map(([aba, titulo, q]) => q && (
+        {([['dp', 'Equipe', equipe], ['chamados', 'Solicitações', pedidos], ['documentos', 'Documentos', docs]] as const).map(([aba, titulo, q]) => q && !oculto('inicio.' + aba) && (
           <Quadro key={aba} titulo={titulo} onAbrir={() => abrir(aba)} className="cli-ini-pequeno">
             <Valor v={q.valor} unidade={q.unidade} className={'tom' in q && q.tom ? 't-' + q.tom : ''} />
             {q.sub && <p className={'cli-q-sub' + ('tomDaSub' in q && q.tomDaSub ? ' t-' + q.tomDaSub : '')}>{q.sub}</p>}
           </Quadro>
         ))}
       </div></div>
+      {duvida && <button type="button" className="cli-ini-zap" onClick={duvida} title="Tirar uma dúvida no WhatsApp" aria-label="Tirar uma dúvida no WhatsApp"><WhatsAppContorno /></button>}
     </>
   );
 }

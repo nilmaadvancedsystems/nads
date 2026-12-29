@@ -284,7 +284,7 @@ function Area() {
             // o "?" ao lado do título abre o tutorial só desta tela (15/11/2026); some durante o tutorial
             <TelaAbertaContexto.Provider value={vm.abas.find(a => a.id === vm.aba) ?? null}>
             <AjudaDaTelaContexto.Provider value={vm.tutorial.modo || !vm.tutorial.daTela ? null : () => vm.tutorial.daTela?.()}>
-              {vm.aba === 'inicio' && <Inicio key={chaveDaTela} {...daCasca} naoVistos={vm.naoVistos} />}
+              {vm.aba === 'inicio' && <Inicio key={chaveDaTela} {...daCasca} naoVistos={vm.naoVistos} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
               {vm.aba === 'documentos' && <Documentos key={chaveDaTela} {...daCasca} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
               {vm.aba === 'guias' && <Guias key={chaveDaTela} {...daCasca} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}
               {vm.aba === 'dp' && <DepartamentoPessoal key={chaveDaTela} {...daCasca} />}

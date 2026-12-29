@@ -5,15 +5,16 @@ import { areaCliente as ac, formatos } from '@nads/core';
 import { bibliotecaDoCliente } from '../dados/biblioteca';
 import { grupoAPagar, guiasAPagar, ultimasGuias } from '../dados/guiasDoMes';
 import { curvaDoInicio, impostosDoInicio, situacaoDosDocumentos, situacaoDosPedidos } from '../dados/painelDoInicio';
-import { chaveDoMes } from '../dados/regras';
+import { oculto } from '../dados/ocultos';
+import { chaveDoMes, empresaDaMensagem } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
 import { useDp } from './useDp';
 
 const nomeDoMes = (c: string) => formatos.rot(c).toLowerCase().replace(/ de \d{4}$/, '');
 const pct = (n: number, casas = 1) => n.toFixed(casas).replace('.', ',') + '%';
 
-export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
-  const { area, hoje, irPara, naoVistos } = casca;
+export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWhatsapp?: (mensagem: string) => void }) {
+  const { area, hoje, irPara, naoVistos, onWhatsapp } = casca;
   const dp = useDp(casca);
 
   // ---------- quanto vendeu: o último mês fechado com nota ----------
@@ -77,9 +78,9 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
 
   // o que mais se pede, a um toque (admissão e férias moram no RH); a primeira (enviar) abre a janela de envio
   const pedir = (tipo: ac.TipoDeChamado) => () => irPara('chamados', { novoChamado: { tipo, titulo: '' } });
-  const acoes = [
-    { id: 'documento', rotulo: 'Pedir documento', icone: 'arquivo' as const, onClick: pedir('documento') },
-    { id: 'duvida', rotulo: 'Tirar uma dúvida', icone: 'mensagem' as const, onClick: pedir('duvida') },
-  ];
-  return { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, abrir: irPara };
+  const acoes = [{ id: 'documento', rotulo: 'Pedir documento', icone: 'arquivo' as const, onClick: pedir('documento') }].filter(a => !oculto('inicio.acao-' + a.id));
+  // a dúvida vai direto para a Sona, pelo ícone do WhatsApp suspenso no canto (29/12/2026)
+  const empresa = empresaDaMensagem(area.resumo?.empresas);
+  const duvida = onWhatsapp && (() => onWhatsapp('Olá! Quero tirar uma dúvida' + (empresa ? ', da empresa ' + empresa : '') + '.'));
+  return { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir: irPara };
 }
