@@ -9,7 +9,7 @@ import type { ContaDoCliente } from '../dados/areaCliente';
 import { linkDoWhatsapp, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
 import { esquecerAsDaConta } from '../dados/perfis';
 import { anotarQueMexeu, esquecerQueMexeu, marcarSoNestaVisita, mexeuEm, soNestaVisita } from '../dados/visita';
-import { mostrarQueEntrou, type FaseDaSenha } from '../partes/movimento';
+import { mostrarQueEntrou, mostrarQueErrou, type FaseDaSenha } from '../partes/movimento';
 import { ehDeToque } from '../partes/useCelular';
 
 const PEDIR_SENHA = linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent('Olá! Sou cliente e não consigo entrar na Área do Cliente. A minha empresa é: ');
@@ -68,7 +68,10 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
       // não entrou: a aba volta a ser o que era, com a hora que tinha (ou sem hora: a parada só conta para quem entrou aqui)
       marcarSoNestaVisita(antes);
       if (horaAntes) anotarQueMexeu(horaAntes); else esquecerQueMexeu();
-      setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
+      // o aviso desce junto com o balanço, e fica
+      const porque = e instanceof Error ? e.message : 'Não deu para entrar agora.';
+      await mostrarQueErrou(desde, f => { setFase(f); setErro(porque); });
+      setErro(porque);
       setEntrando(false); setFase('parada');
     }
   }
@@ -97,7 +100,7 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
   return {
     conferindo: conta === undefined || !!direta,
     empresas: entrando ? [] : conta?.empresas ?? [], quem: conta?.email ?? '',
-    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, deToque, erro, entrando, fase,
+    email, mudarEmail: (v: string) => { setEmail(v); setErro(''); }, senha, mudarSenha: (v: string) => { setSenha(v); setErro(''); }, continuar, mudarContinuar: setMarcado, deToque, erro, entrando, fase,
     aviso: erro || pedidoPara ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
     entrar: () => void entrar(), sair: () => void sair(), abrir,
     criarSenha: () => void criarSenha(), mandando, pedidoPara, ocupado: entrando || mandando, falarComEscritorio: PEDIR_SENHA,

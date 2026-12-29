@@ -4,7 +4,7 @@
 // a senha, que volta para esta empresa. A tela nunca diz se o e-mail existe (ninguém descobre quem tem acesso por aqui).
 import { useState } from 'react';
 import { repoAreaCliente } from '../dados/repo';
-import { mostrarQueEntrou, type FaseDaSenha } from '../partes/movimento';
+import { mostrarQueEntrou, mostrarQueErrou, type FaseDaSenha } from '../partes/movimento';
 import { anotarQueMexeu, esquecerQueMexeu, mexeuEm } from '../dados/visita';
 
 /** `aoEntrar`: a Área assina o link de novo (useAreaCliente, reabrir): a tela troca mesmo quando ninguém mais ouvia o login.
@@ -34,7 +34,10 @@ export function useEntrarComSenha(token: string, aoEntrar: () => void, segurar?:
       segurar?.(false);
       // não entrou: a aba fica com a hora que tinha (ou sem hora: a parada só conta para quem entrou aqui)
       if (horaAntes) anotarQueMexeu(horaAntes); else esquecerQueMexeu();
-      setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
+      // o aviso desce junto com o balanço, e fica
+      const porque = e instanceof Error ? e.message : 'Não deu para entrar agora.';
+      await mostrarQueErrou(desde, f => { setFase(f); setErro(porque); });
+      setErro(porque);
     } finally { setFazendo(''); setFase('parada'); }
   }
 
@@ -49,7 +52,7 @@ export function useEntrarComSenha(token: string, aoEntrar: () => void, segurar?:
   }
 
   return {
-    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, erro, aviso, ocupado, fase,
+    email, mudarEmail: (v: string) => { setEmail(v); setErro(''); }, senha, mudarSenha: (v: string) => { setSenha(v); setErro(''); }, erro, aviso, ocupado, fase,
     entrando: fazendo === 'entrando', mandando: fazendo === 'mandando',
     entrar: () => void entrar(),
     criarSenha: () => void criarSenha(),

@@ -1,45 +1,33 @@
 // @vitest-environment jsdom
-// A chave do claro e escuro (29/12/2026): o tema troca uma vez só, no escuro do eclipse, e não se perde se a tela fechar antes.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+// A chave do claro e escuro (29/12/2026): o tema troca com ou sem o círculo, e a marca do movimento não fica presa na página.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ChaveClaroEscuro } from './ChaveClaroEscuro';
 
 const pedirMenosMovimento = (sim: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: sim }));
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+const comTroca = (f: unknown) => { Object.defineProperty(document, 'startViewTransition', { value: f, configurable: true }); };
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); });
 
-it('troca no meio do eclipse, uma vez, mesmo com dois toques', () => {
+it.each([['terminou', () => Promise.resolve()], ['foi pulado', () => Promise.reject(new Error('pulou'))]])('o círculo %s: troca uma vez e limpa a marca', async (_, fim) => {
   pedirMenosMovimento(false);
   const mudar = vi.fn();
-  render(<ChaveClaroEscuro escuro={false} mudar={mudar} />);
-  const chave = screen.getByRole('switch');
-  fireEvent.click(chave); fireEvent.click(chave);
-  expect(chave.getAttribute('aria-checked')).toBe('true');
-  expect(document.querySelector('.eclipse-ceu.vai')).not.toBeNull();
-  act(() => { vi.advanceTimersByTime(900); });
-  expect(mudar).not.toHaveBeenCalled();
-  act(() => { vi.advanceTimersByTime(3000); });
-  expect(mudar.mock.calls).toEqual([[true]]);
-  expect(document.querySelector('.eclipse-ceu')).toBeNull();
-  expect(document.documentElement.classList.contains('troca-seca')).toBe(false);
-});
-
-it('a tela fechou no meio: a troca pedida vale', () => {
-  pedirMenosMovimento(false);
-  const mudar = vi.fn();
-  const { unmount } = render(<ChaveClaroEscuro escuro mudar={mudar} />);
-  fireEvent.click(screen.getByRole('switch'));
-  unmount();
-  expect(mudar.mock.calls).toEqual([[false]]);
-  vi.advanceTimersByTime(3000);
-  expect(mudar).toHaveBeenCalledTimes(1);
-});
-
-it('quem pediu menos movimento troca na hora, sem eclipse', () => {
-  pedirMenosMovimento(true);
-  const mudar = vi.fn();
+  comTroca((f: () => void) => { f(); return { ready: fim(), finished: fim() }; });
   render(<ChaveClaroEscuro escuro={false} mudar={mudar} />);
   fireEvent.click(screen.getByRole('switch'));
   expect(mudar.mock.calls).toEqual([[true]]);
-  expect(document.querySelector('.eclipse-ceu')).toBeNull();
+  expect(document.documentElement.classList.contains('abrindo-tema')).toBe(true);
+  await new Promise(pronto => setTimeout(pronto, 0));
+  expect(document.documentElement.classList.contains('abrindo-tema')).toBe(false);
+});
+
+it('quem pediu menos movimento, ou navegador sem o círculo: troca na hora', () => {
+  const mudar = vi.fn();
+  const troca = vi.fn();
+  render(<ChaveClaroEscuro escuro mudar={mudar} />);
+  pedirMenosMovimento(true); comTroca(troca);
+  fireEvent.click(screen.getByRole('switch'));
+  pedirMenosMovimento(false); Reflect.deleteProperty(document, 'startViewTransition');
+  fireEvent.click(screen.getByRole('switch'));
+  expect(mudar.mock.calls).toEqual([[false], [false]]);
+  expect(troca).not.toHaveBeenCalled();
 });

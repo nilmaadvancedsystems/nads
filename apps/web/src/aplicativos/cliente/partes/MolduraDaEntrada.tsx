@@ -9,10 +9,11 @@
 // o título do passo dentro da folha e o título no vinho, ele ficou com o título no vinho). Na tela estreita, o vinho em
 // cima e a folha subindo por baixo. O visual é sempre este: não segue o claro/escuro da Área.
 import { Icone, MarcaN } from '@nads/ui';
-import { useId, useLayoutEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { semNatal } from '../dados/aparencia';
 import { LogoDaEmpresa } from './LogoDaEmpresa';
 import type { FaseDaSenha } from './movimento';
+import { mexerASenha } from './senhaQueSeMexe';
 import '../telas/entrar.css';
 
 export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe, voltar }: {
@@ -45,23 +46,37 @@ const caixinhas = (letras: number) => Math.min(8, Math.max(6, letras));
  *  com o olho dentro do <label>, o leitor de tela lia "Senha Mostrar a senha".
  *  Entrando (29/12/2026; o dono, com o vídeo da senha que vira código: "Quero na entrada"): as bolinhas se espalham e viram
  *  caixinhas; com a senha aceita, ficam verdes e se juntam no sinal de certo. */
-export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fase = 'parada' }: {
-  rotulo: string; valor: string; mudar: (v: string) => void; vendo: boolean; mudarVendo: (v: boolean) => void; /** a senha que a pessoa está criando */ nova?: boolean; fase?: FaseDaSenha;
+export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fase = 'parada', erro = '' }: {
+  rotulo: string; valor: string; mudar: (v: string) => void; vendo: boolean; mudarVendo: (v: boolean) => void; /** a senha que a pessoa está criando */ nova?: boolean; fase?: FaseDaSenha; /** o que não deu certo, escrito embaixo do campo */ erro?: string;
 }) {
   const id = useId();
+  const campo = useRef<HTMLInputElement>(null);
+  const raiz = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => { if (raiz.current) mexerASenha(raiz.current, fase); }, [fase]);
+  // não entrou: o cursor volta para o fim da senha (no celular não, para o teclado não subir sozinho). Nunca selecionada: a
+  // marca por cima das bolinhas ficava feia na volta e no meio do movimento (29/12/2026)
+  const errou = useRef(false);
+  useEffect(() => {
+    if (fase === 'parada' && errou.current && window.matchMedia?.('(hover: hover)').matches) campo.current?.focus();
+    const fim = campo.current?.value.length ?? 0;
+    if (fase !== 'parada' || errou.current) campo.current?.setSelectionRange(fim, fim);
+    errou.current = fase === 'errou';
+  }, [fase]);
   return (
-    <div className="porta-campo">
+    <div className={'porta-campo' + (erro ? ' com-erro' : '')}>
       <label htmlFor={id}>{rotulo}</label>
-      <span className={'porta-senha ' + fase}>
-        <input id={id} type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} readOnly={fase !== 'parada'} value={valor} onChange={e => mudar(e.target.value)} />
+      <span ref={raiz} className={'porta-senha ' + fase}>
+        <input ref={campo} id={id} aria-invalid={erro ? true : undefined} aria-describedby={erro ? id + 'e' : undefined} type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} readOnly={fase !== 'parada'} value={valor} onChange={e => mudar(e.target.value)} />
         <button type="button" aria-label="Mostrar a senha" aria-pressed={vendo} onClick={() => mudarVendo(!vendo)}><Icone nome="olho" width={20} height={20} /></button>
         {fase !== 'parada' && (
           <span className="porta-pontos" aria-hidden="true" style={{ '--n': caixinhas(valor.length) } as CSSProperties}>
-            {Array.from({ length: caixinhas(valor.length) }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties}><b /></i>)}
+            <s />
+            {Array.from({ length: caixinhas(valor.length) }, (_, i) => <i key={i}><b /><u /></i>)}
             <svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="11" /><path pathLength="1" d="m7 12.4 3.4 3.4 6.8-7.4" /></svg>
           </span>
         )}
       </span>
+      {erro && <p id={id + 'e'} className="porta-campo-erro" role="alert">{erro}</p>}
     </div>
   );
 }

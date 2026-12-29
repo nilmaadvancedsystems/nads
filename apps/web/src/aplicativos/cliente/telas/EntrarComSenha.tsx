@@ -17,10 +17,9 @@ export function EntrarComSenha({ token, nome, segurar, aoEntrar, onOutraEmpresa 
           <span>E-mail</span>
           <input type="email" autoComplete="username" value={vm.email} onChange={e => vm.mudarEmail(e.target.value)} placeholder="o que você deu ao escritório" />
         </label>
-        <CampoDaSenha rotulo="Senha" valor={vm.senha} mudar={vm.mudarSenha} vendo={vendo} mudarVendo={setVendo} fase={vm.fase} />
-        {vm.erro && <p className="porta-erro" role="alert">{vm.erro}</p>}
+        <CampoDaSenha rotulo="Senha" valor={vm.senha} mudar={vm.mudarSenha} vendo={vendo} mudarVendo={setVendo} fase={vm.fase} erro={vm.erro} />
         {vm.aviso && <p className="porta-aviso" role="status"><Icone nome="envelope" width={18} height={18} />{vm.aviso}</p>}
-        <button type="submit" className="porta-bt" disabled={vm.ocupado}>{vm.fase === 'entrou' ? 'Pronto' : vm.entrando ? 'Entrando…' : 'Entrar'}</button>
+        <button type="submit" className={'porta-bt' + (vm.fase === 'entrou' ? ' pronto' : '')} disabled={vm.ocupado}>{vm.fase === 'entrou' ? 'Pronto' : vm.entrando && vm.fase !== 'errou' ? 'Entrando…' : 'Entrar'}</button>
       </form>
       <button type="button" className="porta-bt calmo" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Enviando o e-mail…' : 'Primeiro acesso ou esqueceu a senha'}</button>
       {onOutraEmpresa && <button type="button" className="porta-liga" disabled={vm.ocupado} onClick={onOutraEmpresa}>Abrir outra empresa</button>}

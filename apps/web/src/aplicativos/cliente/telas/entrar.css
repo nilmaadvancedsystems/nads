@@ -63,38 +63,37 @@
 .porta-senha button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--apoio); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
 @media (hover: hover) { .porta-senha button:hover { background: var(--rose-2); color: var(--carmim-forte); } }
 .porta-senha button[aria-pressed=true] { background: var(--rose-2); color: var(--carmim-forte); }
-/* entrando (29/12/2026): as bolinhas da senha se espalham e viram caixinhas; aceita, elas ficam verdes, encolhem e se juntam
-   no sinal de certo. Tudo no próprio campo, para a pessoa não perder o lugar. Os keyframes levam !important porque o nível
-   de animação do nads desliga o resto; com "reduzir movimento" nada disto aparece e o campo fica como estava */
+/* não entrou: o campo da senha fica vermelho e o porquê vem logo embaixo dele (antes era um bloco rosa solto entre o
+   "Continuar conectado" e o botão; o dono, em 29/12/2026: "se ta errado ficou feio"). Some assim que a pessoa digita */
+.porta .com-erro .porta-senha input { border-color: var(--carmim); background: #fff; }
+.porta .porta-senha:is(.conferindo, .entrou, .errou) input::selection { background: transparent; color: transparent; }
+.porta-campo-erro { display: flex; align-items: center; gap: 7px; margin: 0; padding-left: 4px; font-size: .9375rem; font-weight: 600; line-height: 1.35; color: var(--carmim-forte); }
+.porta-campo-erro::before { content: '!'; flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--carmim); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; }
+
+/* entrando (29/12/2026): o próprio campo se divide em caixinhas, uma onda passa por elas enquanto confere, e no fim elas viram
+   o sinal de certo ou voltam a ser a senha. Aqui só as peças; quem mexe nelas é o partes/senhaQueSeMexe.ts. Com "reduzir
+   movimento" nada disto aparece e o campo fica como estava */
 .porta-pontos { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .porta .porta-senha:is(.conferindo, .entrou) input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; }
-  .porta-senha:is(.conferindo, .entrou) button { opacity: 0; pointer-events: none; }
-  .porta-pontos { --verde: #1A7F37; 
-    position: absolute; inset: 0 14px; display: block; container-type: inline-size; pointer-events: none; }
-  .porta-pontos i { --vaga: calc(100cqw / var(--n)); --lugar: calc(var(--vaga) * (var(--i) + .5) - 5px); --atraso: calc(var(--i) * 34ms); position: absolute; top: calc(50% - 5px); left: 0; display: grid; place-items: center; width: 10px; height: 10px; color: var(--tinta); translate: var(--lugar) 0; }
-  .porta-pontos i::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
-  .porta-pontos b { position: absolute; left: 50%; top: 50%; width: min(var(--vaga) - 8px, 44px); height: 42px; border: 1.5px solid var(--carmim); border-radius: 13px; background: rgb(176 38 45 / 7%); translate: -50% -50%; }
-  .porta-pontos svg { position: absolute; left: calc(50% - 15px); top: calc(50% - 15px); overflow: visible; fill: none; visibility: hidden; }
-  .porta-pontos circle { fill: var(--verde); transform-origin: 12px 12px; }
-  .porta-pontos path { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
-
-  .conferindo .porta-pontos i { animation: ponto-espalha .42s var(--atraso) var(--assentar) backwards !important; }
-  .conferindo .porta-pontos b { animation: caixinha-incha .4s calc(120ms + var(--atraso)) cubic-bezier(.3, 1.5, .5, 1) backwards, caixinha-espera 1.1s calc(700ms + var(--atraso) * 2.4) ease-in-out infinite !important; }
-
-  .entrou .porta-pontos i { color: var(--verde); animation: ponto-junta .34s .26s cubic-bezier(.6, 0, .8, .4) forwards !important; }
-  .entrou .porta-pontos b { border-color: var(--verde); background: rgb(26 127 55 / 12%); animation: caixinha-encolhe .3s calc(var(--i) * 14ms) var(--assentar) forwards !important; }
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; transition: none !important; }
+  .porta-senha:is(.conferindo, .entrou, .errou) button { visibility: hidden; }
+  .porta-pontos { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; pointer-events: none; }
+  .porta-pontos i { position: relative; display: grid; place-items: center; }
+  /* o fio: começa e termina com o tamanho e a cor do campo, que fica invisível enquanto isso */
+  .porta-pontos s { position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: 20px; }
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { border-color: transparent; background: transparent; box-shadow: none; }
+  .porta-pontos b { position: absolute; inset: 0; border: 1.5px solid #D9A3A8; border-radius: 16px; background: var(--rose); }
+  .porta-pontos u { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); }
+  .porta-pontos svg { position: absolute; left: calc(50% - 17px); top: calc(50% - 17px); width: 34px; height: 34px; overflow: visible; fill: none; visibility: hidden; }
   .entrou .porta-pontos svg { visibility: visible; }
-  .entrou .porta-pontos circle { animation: certo-abre .3s .56s cubic-bezier(.3, 1.6, .5, 1) backwards !important; }
-  .entrou .porta-pontos path { animation: certo-risca .22s .68s ease-out backwards !important; }
+  .porta-pontos circle { fill: #1A7F37; transform-origin: 12px 12px; }
+  .porta-pontos path { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+  /* o aviso abre o espaço dele aos poucos, sem empurrar o resto de uma vez */
+  .porta-campo-erro { animation: aviso-abre .42s var(--assentar) backwards !important; }
+  .porta .porta-bt { transition: background-color .25s ease, opacity .25s ease, box-shadow .25s ease !important; }
 }
-@keyframes ponto-espalha { from { translate: calc(4px + var(--i) * 10px) 0; } }
-@keyframes caixinha-incha { from { transform: scale(.15); opacity: 0; } }
-@keyframes caixinha-espera { 50% { transform: scale(.9); opacity: .55; } }
-@keyframes caixinha-encolhe { to { transform: scale(.15); opacity: 0; } }
-@keyframes ponto-junta { 99% { opacity: 1; } to { translate: calc(50cqw - 5px) 0; opacity: 0; } }
-@keyframes certo-abre { from { transform: scale(0); } }
-@keyframes certo-risca { from { stroke-dashoffset: 1; } }
+.porta .porta-bt.pronto:disabled { background: #1A7F37; box-shadow: 0 12px 24px -12px rgb(26 127 55 / 70%); opacity: 1; }
+@keyframes aviso-abre { from { max-height: 0; margin-top: -8px; opacity: 0; } to { max-height: 3em; } }
 
 /* a linha inteira é o alvo do toque (44 px), sem mudar o lugar de nada */
 .porta .porta-continuar { display: flex; align-items: flex-start; gap: 12px; margin-block: -8px; padding: 10px 4px; text-align: left; line-height: 1.35; cursor: pointer; }
