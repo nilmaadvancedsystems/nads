@@ -568,6 +568,8 @@ export function DepartamentoPessoal(props: DaCasca) {
   const tambem = vm.mostrarSaidas || !ativos ? '' : [socios > 0 && socios + (socios === 1 ? ' sócio' : ' sócios'), emAdmissao > 0 && emAdmissao + ' em admissão'].filter(Boolean).join(' e ');
   const colunaDoTempo = vm.mostrarSaidas ? 'Saiu em' : 'Registrado há';
   const temSelo = [...vm.funcionarios, ...vm.rhnet].some(x => x.selo);
+  // sem o salário de ninguém (o cadastro do DP não traz), a coluna sai: só com traços, não diz nada (29/12/2026)
+  const temSalario = vm.funcionarios.some(f => typeof f.pe.salario === 'number');
   const custo = vm.custoDoMes, h = custo?.holerite;
   const { datas, comeca, dias } = vm.calendario;
   const paraProgramar = vm.ferias.filter(x => x.podeProgramar), emDia = vm.ferias.filter(x => !x.podeProgramar);
@@ -618,7 +620,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                   </label>
                 </div>}
               </div>
-              {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo')} style={{ ['--pessoas' as string]: vm.funcionarios.length + vm.rhnet.length }}>
+              {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo') + (temSalario ? '' : ' sem-salario')} style={{ ['--pessoas' as string]: vm.funcionarios.length + vm.rhnet.length }}>
                 <div className="cli-rg-cabecalho" aria-hidden="true"><span>Pessoa</span><span className="cli-rg-selo">Situação</span><span>{colunaDoTempo}</span><span>Salário</span></div>
                 <ListaDoQuadro>
                   {vm.funcionarios.map(f => <LinhaDaPessoa key={f.id} nome={f.nome} sub={f.cargoOuFuncao} selo={f.selo} coluna={colunaDoTempo} onAbrir={() => setAberta(f.id)}

@@ -129,6 +129,8 @@ export function useGuias(props: DaCasca) {
   const codigoDaAberta = honorarioAberto?.linha || (r.guias.some(g => g.id === aberta && g.situacao !== 'vencida') ? area.codigos[aberta] : '') || '';
   const guiaNaJanela = area.guias.find(g => g.id === aberta);
 
+  const ultimas = r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 8);
+  const vencimentoDe = (g: { id: string }) => area.guias.find(x => x.id === g.id)?.vencimento.slice(0, 5) ?? '';
   return {
     aba, escolherAba: setAba,
     abas: [{ id: 'apagar' as const, rotulo: 'A pagar', icone: 'recibo' as const }, ...(area.secoes.pagas ? [{ id: 'pagas' as const, rotulo: 'Pagas', icone: 'check' as const }] : []), { id: 'todas' as const, rotulo: 'Todas', icone: 'pastaAberta' as const }],
@@ -141,9 +143,9 @@ export function useGuias(props: DaCasca) {
     comPdf: comPdf.length, juntando: zip.juntando, separados: zip.separados,
     baixarTodas: () => { void zip.baixarVarios(comPdf, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
     // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)
-    // nas mesmas colunas das guias a pagar; o vencimento só quando a Área tem a guia, sem dizer se foi paga (29/12/2026)
-    enviadas: r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 8).map(g => ({
-      ...g, vencimento: area.guias.find(x => x.id === g.id)?.vencimento.slice(0, 5) ?? '', ocupado: baixando.has(g.id), ver: () => verEnviada(g),
+    // nas mesmas colunas das guias a pagar; o vencimento só quando a Área tem o de todas (uma data solta deixava a coluna quase vazia), sem dizer se foi paga (29/12/2026)
+    enviadas: ultimas.map(g => ({
+      ...g, vencimento: ultimas.every(vencimentoDe) ? vencimentoDe(g) : '', ocupado: baixando.has(g.id), ver: () => verEnviada(g),
       baixar: () => { void salvar(g.id, g.origem === 'documento' ? repoAreaCliente.baixarDocumento : repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'); },
     })),
     // ---------- as pagas ----------

@@ -159,7 +159,10 @@ export default defineConfig({
   // o banco do Entregas com cache local, sem dado velho na tela: todo onSnapshot passa pelo filtro (ver o arquivo)
   resolve: { alias: [{ find: /^firebase\/firestore$/, replacement: path.resolve(__dirname, 'src/aplicativos/tarefas/dados/ouvirSemDadoVelho.firestore.ts') }] },
   plugins: [react(), versaoDoSite(), tituloDoSite(), ...(APP_DO_SITE ? [appInstalavel(APP_DO_SITE)] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr(), avisosDoNadszap()])],
-  build: { rolldownOptions: { treeshake: SEM_EFEITO_NO_CORE, output: { codeSplitting: { groups: BIBLIOTECAS } } } },
+  // o cssTarget (29/12/2026: as Guias saíam em colunas no localhost e tortas no ar): com o alvo de sempre (Firefox 114, sem o :has), o
+  // compactador junta "a, b:has(c)" num :is(...), e o seletor mais fraco passa a valer tanto quanto o mais forte. Com navegadores que
+  // já têm o :has, a lista fica como foi escrita e o ar sai igual ao localhost
+  build: { cssTarget: ['chrome111', 'edge111', 'firefox121', 'safari16.4'], rolldownOptions: { treeshake: SEM_EFEITO_NO_CORE, output: { codeSplitting: { groups: BIBLIOTECAS } } } },
   base: '/',
   // o nads no localhost (01/12/2026, Vitor, na 66: "Failed to fetch" ao trazer o extrato do Drive): o armazenamento do Entregas só
   // libera os sites publicados (CORS); aqui o servidor de desenvolvimento repassa a cópia do Drive (só no dev; o site não usa)

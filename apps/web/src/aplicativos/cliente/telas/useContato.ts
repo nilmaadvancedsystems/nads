@@ -4,13 +4,9 @@ import { areaCliente as ac } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { HORARIOS, situacaoDoEscritorio } from '../dados/expediente';
 import { repoAreaCliente } from '../dados/repo';
-import { empresaDaMensagem, mensagemParaSona } from '../dados/regras';
+import { empresaDaMensagem } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
 
-const CUIDA_DO_SETOR: Record<string, string> = {
-  atendimento: 'Dúvidas em geral', fiscal: 'Notas e impostos', pessoal: 'Folha, férias e admissões', 'departamento pessoal': 'Folha, férias e admissões',
-  contábil: 'Balanço e livros', contabil: 'Balanço e livros', societário: 'Contrato e alterações', financeiro: 'Honorários e boletos',
-};
 const ASSUNTOS = [
   { titulo: 'Guias e impostos', frase: 'Quero falar sobre uma guia.' },
   { titulo: 'Folha e funcionários', frase: 'Quero falar sobre a folha ou um funcionário.' },
@@ -25,7 +21,7 @@ const ESCRITORIO = {
   mapa: 'https://www.google.com/maps/search/?api=1&query=Nilma+Contabilidade+Travessa+Martinho+R%C3%AAgo+30+Taiobeiras+MG',
 };
 
-export interface DadosDoContato { whatsapp?: string; email?: string; horario: string; setores: { nome: string; email: string }[] }
+export interface DadosDoContato { whatsapp?: string; email?: string; horario: string }
 
 export function useContato({ token, irPara, area, copiar }: DaCasca, contato: DadosDoContato) {
   const [assunto, setAssunto] = useState('');
@@ -55,17 +51,9 @@ export function useContato({ token, irPara, area, copiar }: DaCasca, contato: Da
   return {
     whatsapp: contato.whatsapp ?? '', email: contato.email ?? '', onde: ESCRITORIO, situacao,
     horarios: HORARIOS.map(x => ({ dias: x.dias, horas: x.horas })),
-    /** quantas linhas a coluna do lado tem: elas dividem a altura da janela (contato.css) */
-    linhas: (contato.whatsapp ? 1 : 0) + (contato.email ? 1 : 0) + 1 + HORARIOS.length + contato.setores.length,
     copiarWhatsapp: () => { void copiar(contato.whatsapp ?? '', 'WhatsApp'); },
     copiarEmail: () => { void copiar(contato.email ?? '', 'E-mail'); },
     copiarEndereco: () => { void copiar(ESCRITORIO.rua + ', ' + ESCRITORIO.cidade, 'Endereço'); },
-    setores: contato.setores.map(s => ({
-      nome: s.nome, cuida: CUIDA_DO_SETOR[s.nome.toLowerCase()] ?? '',
-      email: s.email,
-      /** o mesmo número para todos (a Sona atende): a mensagem já diz o setor */
-      mensagem: mensagemParaSona('com o ' + (s.nome === 'Pessoal' ? 'Departamento Pessoal' : s.nome), empresa),
-    })),
     assuntos: ASSUNTOS.map(a => ({ titulo: a.titulo, ativo: a.titulo === assunto })),
     /** o assunto começa a mensagem, sem apagar o que a pessoa já escreveu */
     escolherAssunto: (titulo: string) => {

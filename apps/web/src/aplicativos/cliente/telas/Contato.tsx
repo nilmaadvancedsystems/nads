@@ -1,8 +1,8 @@
 // O Fale com o escritório (28/12/2026, pela janela de conversa da Intercom): a pergunta e a caixa de escrever são a tela, com o aberto
-// ou fechado junto dela e o assunto a um toque; ao lado, numa coluna solta, os contatos, o horário e os setores. Só desenha: o
+// ou fechado junto dela e o assunto a um toque; ao lado, numa coluna solta, os contatos e o horário (os setores saíram em 29/12/2026, a pedido do dono). Só desenha: o
 // estado vem de useContato.ts.
 import { Icone, LogoGmail } from '@nads/ui';
-import { useRef, type CSSProperties } from 'react';
+import { useRef } from 'react';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { LinhaDoQuadro, ListaDoQuadro, Quadro } from '../partes/Quadro';
@@ -40,7 +40,7 @@ export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?:
           </div>
         </Quadro>
 
-        <aside className="cli-fo-dados" aria-label="Dados do escritório" style={{ '--linhas': vm.linhas } as CSSProperties}>
+        <aside className="cli-fo-dados" aria-label="Dados do escritório">
           <ListaDoQuadro>
             {vm.whatsapp && (
               <li>
@@ -60,21 +60,6 @@ export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?:
             </li>
             {vm.horarios.map(h => <LinhaDoQuadro key={h.dias} marca={<Icone nome="clock" width={18} height={18} />} nome={h.horas} sub={h.dias} />)}
           </ListaDoQuadro>
-
-          {vm.setores.length > 0 && (
-            <section className="cli-fo-setores">
-              <h2>Setores</h2>
-              <ListaDoQuadro>
-                {vm.setores.map(s => (
-                  <li key={s.nome}>
-                    <div className="cli-q-linha"><span className="cli-q-nome"><b>{s.nome}</b>{s.cuida && <small>{s.cuida}</small>}</span></div>
-                    {whats && <button type="button" className="icon-btn" onClick={() => whats(s.mensagem)} title={'WhatsApp do ' + s.nome} aria-label={'WhatsApp do ' + s.nome}><span className="cli-fo-logo"><WhatsAppContorno /></span></button>}
-                    {s.email && <a className="icon-btn" href={'mailto:' + s.email} title={s.email} aria-label={'E-mail do ' + s.nome}><span className="cli-fo-logo"><LogoGmail /></span></a>}
-                  </li>
-                ))}
-              </ListaDoQuadro>
-            </section>
-          )}
         </aside>
       </div></div>
     </>

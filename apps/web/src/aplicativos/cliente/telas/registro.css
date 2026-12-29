@@ -41,6 +41,10 @@
 .cli-app .cli-rg-cabecalho > :last-child{text-align:right;}
 .cli-app .cli-rg-tabela.sem-selo :is(.cli-rg-cabecalho,.cli-q-linha.cli-rg-pessoa){grid-template-columns:44px minmax(0,2fr) minmax(110px,1fr) minmax(110px,1fr);}
 .cli-app .cli-rg-tabela.sem-selo .cli-rg-selo{display:none;}
+.cli-app .cli-rg-tabela.sem-salario :is(.cli-rg-cabecalho > :last-child,.cli-rg-dado.valor){display:none;}
+.cli-app .cli-rg-tabela.sem-salario :is(.cli-rg-cabecalho,.cli-q-linha.cli-rg-pessoa){grid-template-columns:44px minmax(0,2fr) minmax(170px,1.3fr) minmax(130px,auto);}
+.cli-app .cli-rg-tabela.sem-salario.sem-selo :is(.cli-rg-cabecalho,.cli-q-linha.cli-rg-pessoa){grid-template-columns:44px minmax(0,1fr) minmax(130px,auto);}
+.cli-app .cli-rg-tabela.sem-salario :is(.cli-rg-cabecalho > :nth-child(3),.cli-rg-dado.tempo){text-align:right;}
 .cli-app .cli-rg-tabela .cli-q-lista{gap:0;margin:0;}
 .cli-app .cli-rg-tabela .cli-q-lista > li + li{border-top:1px solid var(--cli-fio);}
 .cli-app .cli-q-linha.cli-rg-pessoa{min-height:clamp(60px,calc((100dvh / .9 - 392px) / var(--pessoas,8)),84px);padding:4px 24px;border:0;border-radius:0;background:none;font-size:17.5px;}

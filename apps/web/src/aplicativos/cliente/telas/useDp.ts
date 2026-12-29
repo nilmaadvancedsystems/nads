@@ -36,6 +36,9 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 /** 'aaaa-mm' → '10/2026' */
 const mesBr = (c: string) => (c ? c.slice(5, 7) + '/' + c.slice(0, 4) : '');
 
+/** o cargo que vem todo em maiúsculas do sistema de folha, escrito como os outros: "AUXILIAR DE LIMPEZA" -> "Auxiliar de limpeza" */
+export const cargoLegivel = (c = ''): string => (c.length > 3 && c === c.toUpperCase() ? formatos.capital(c.toLowerCase()) : c);
+
 export function useDp({ token, area, hoje }: DaCasca) {
   const { toast } = useRetorno();
   // a busca geral abre esta tela com a busca já preenchida (13/11/2026)
@@ -272,7 +275,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // "Pode tirar" ficam na aba Férias
       linha: !f.ativo ? 'Saiu em ' + mesBr(f.ultimo) : f.cargo || (f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') + ' na empresa' : ''),
       // embaixo do nome só o cargo; o tempo na empresa (ou quando saiu) e o salário vão nas colunas da tabela
-      cargoOuFuncao: f.cargo || 'Funcionário',
+      cargoOuFuncao: cargoLegivel(f.cargo) || 'Funcionário',
       // o que veio só do cadastro do DP não traz salário: vai o traço (a admissão fica na ficha)
       pe: { ...(f.fonte === 'dp' && f.salarioBase == null && !f.remuneracao ? { salario: '—' } : { salario: f.salarioBase ?? f.remuneracao }),
         tempo: !f.ativo ? mesBr(f.ultimo) : f.admissao || f.desde ? tempoDeEmpresa(f.admissao ?? f.desde + '-01', hoje).replace(/^há /, '') : '—' },
