@@ -34,8 +34,38 @@ function levar(peca: Element, ate: Estado, tempo: number, atraso = 0, ritmo = SU
   peca.animate([de, ate], { duration: tempo, delay: atraso, easing: ritmo, fill: 'both' });
 }
 
-/** o lugar das bolinhas que o navegador escreve: a primeira a 22,5 px da borda, uma a cada 7,4, com 5 de largura */
-const naSenha = (i: number, meio: number) => 'translateX(' + (22.5 + i * 7.4 - meio) + 'px) scale(.56)';
+/** onde o navegador escreve as bolinhas da senha: medido na letra do próprio campo, para as da animação saírem e pousarem
+ *  exatamente em cima delas (29/12/2026; o dono: "tem um frame da animacao que e cortada e deixa mto dura") */
+function letrasDoCampo(campo: HTMLInputElement): { x: (i: number) => number; y: number; tamanho: number } {
+  const e = getComputedStyle(campo);
+  const n = (v: string) => parseFloat(v) || 0;
+  const lapis = document.createElement('canvas').getContext('2d');
+  const corpo = n(e.fontSize);
+  if (lapis) lapis.font = e.fontStyle + ' ' + e.fontWeight + ' 1000px ' + e.fontFamily;
+  const m = lapis?.measureText('\u2022');
+  if (!m || !corpo) return { x: i => 22.5 + i * 7.4, y: 0, tamanho: 5 };
+  // medida numa letra de 1000 px: no tamanho do campo o navegador arredonda a bolinha para cima
+  const k = corpo / 1000;
+  const anda = m.width * k + n(e.letterSpacing);
+  const meio = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 * k;
+  return {
+    x: i => n(e.borderLeftWidth) + n(e.paddingLeft) + i * anda + meio - campo.scrollLeft,
+    // quanto a bolinha fica abaixo do meio do campo
+    y: ((m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent)) / 2 * k,
+    tamanho: (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) * k,
+  };
+}
+
+const preenchido = (campo: HTMLInputElement) => { try { return campo.matches(':autofill'); } catch { return false; } };
+
+/** depois do erro, o campo de verdade assume: o anel, o cursor e o olho chegam aos poucos, e não de uma vez */
+export function assentarOCampo(raiz: HTMLElement): void {
+  if (semMovimento()) return;
+  const campo = raiz.querySelector('input');
+  // preenchido pelo navegador, a sombra é o que cobre o azul dele: essa não se mexe
+  campo?.animate([{ ...(preenchido(campo) ? {} : { boxShadow: '0 0 0 0 rgb(176 38 45 / 0%)' }), outlineColor: 'transparent', caretColor: 'transparent' }, {}], { duration: 320, easing: 'ease-out' });
+  raiz.querySelector('button')?.animate([{ opacity: 0 }, {}], { duration: 320, easing: 'ease-out' });
+}
 
 export function mexerASenha(raiz: HTMLElement, fase: FaseDaSenha): void {
   if (semMovimento()) return;
@@ -46,25 +76,43 @@ export function mexerASenha(raiz: HTMLElement, fase: FaseDaSenha): void {
   if (fase === 'parada' || !palco || !fio) { campo.getAnimations().forEach(a => { a.cancel(); }); return; }
   const caixas = [...palco.querySelectorAll('b')];
   const pontos = [...palco.querySelectorAll('u')];
-  const n = pontos.length;
+  const n = caixas.length;
   const L = palco.offsetWidth;
   const meia = palco.offsetHeight / 2;
   const passo = (L + 8) / n;
-  const meioDe = (i: number) => passo * (i + .5) - 4;
+  // as letras que passam da conta das caixinhas entram na última (e saem dela)
+  const meioDe = (i: number) => passo * (Math.min(i, n - 1) + .5) - 4;
+  const letras = campo.value.length;
+  const escrita = letrasDoCampo(campo);
+  const aVista = campo.type === 'text';
+  /** a bolinha em cima da letra dela; a que sobra (senha curta) fica escondida embaixo da última */
+  const naSenha = (i: number) => 'translate(' + (escrita.x(Math.min(i, letras - 1)) - meioDe(i)).toFixed(2) + 'px, ' + escrita.y.toFixed(2) + 'px) scale(' + (escrita.tamanho / 9).toFixed(3) + ')';
   const murcha: Estado = { ...folga(meia - 2, (passo - 8) / 2 - 6), borderTopLeftRadius: '4px', borderTopRightRadius: '4px', borderBottomLeftRadius: '4px', borderBottomRightRadius: '4px' };
   const aberta: Estado = { ...folga(0, 0), borderTopLeftRadius: '16px', borderTopRightRadius: '16px', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px' };
   const esticado = folga(meia - 1.5, passo / 2 - 4);
 
   if (fase === 'conferindo') {
+    raiz.querySelector('button')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
+    // com a senha à vista, as letras se apagam enquanto as bolinhas chegam
+    if (aVista) {
+      campo.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 160 });
+      pontos.forEach(p => { p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); });
+    }
+    // o fio começa igual ao campo como ele está: com ou sem o cursor dentro, com ou sem o erro de antes
+    const era = getComputedStyle(campo);
+    const focado = document.activeElement === campo;
+    const fundo = preenchido(campo) ? (focado ? '#fff' : COR.rosa) : era.backgroundColor;
+    if (focado) fio.animate([{ boxShadow: '0 0 0 4px rgb(176 38 45 / 14%)' }, { boxShadow: '0 0 0 0 rgb(176 38 45 / 0%)' }], { duration: 200, easing: 'ease-out' });
     // o campo afina no fio
     fio.animate([folga(0, 0), esticado], { duration: 380, easing: 'cubic-bezier(.6, 0, .25, 1)', fill: 'both' });
     // a cor só muda quando ele já está fino: largo, virava uma tarja escura
-    fio.animate([{ backgroundColor: COR.rosa, ...borda('#EBD7D9') }, { backgroundColor: COR.fio, ...borda(COR.fio) }], { duration: 160, delay: 190, fill: 'both' });
+    fio.animate([{ backgroundColor: fundo, ...borda(era.borderTopColor) }, { backgroundColor: COR.fio, ...borda(COR.fio) }], { duration: 160, delay: 190, fill: 'both' });
     levar(fio, { opacity: '0' }, 320, 640 + n * 20);
+    if (aVista) fio.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
     pontos.forEach((p, i) => {
-      p.animate([{ transform: naSenha(i, meioDe(i)) }, { transform: 'none' }], { duration: 780, delay: i * 12, easing: MOLA_CALMA, fill: 'both' });
+      p.animate([{ transform: naSenha(i) }, { transform: 'none' }], { duration: 780, delay: Math.min(i, n) * 12, easing: MOLA_CALMA, fill: 'both' });
       // a onda soma por cima do lugar: quando a fase muda, o próximo movimento sai de onde ela estiver
-      p.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: .25 }, { transform: 'translateY(0)', offset: .55 }, { transform: 'translateY(0)' }], { duration: 1300, delay: 820 + i * 80, easing: 'ease-in-out', iterations: Infinity, composite: 'add' });
+      p.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: .25 }, { transform: 'translateY(0)', offset: .55 }, { transform: 'translateY(0)' }], { duration: 1300, delay: 820 + Math.min(i, n - 1) * 80, easing: 'ease-in-out', iterations: Infinity, composite: 'add' });
     });
     // e o fio incha nas caixinhas, da esquerda para a direita
     caixas.forEach((c, i) => {
@@ -107,8 +155,12 @@ export function mexerASenha(raiz: HTMLElement, fase: FaseDaSenha): void {
   fio.animate([{ backgroundColor: COR.vermelho, ...borda(COR.vermelho) }, { backgroundColor: '#fff', ...borda(COR.vermelho) }], { duration: 90, delay: 770, fill: 'both' });
   pontos.forEach((p, i) => {
     levar(p, { backgroundColor: COR.vermelho }, 200, i * 8);
-    levar(p, { transform: naSenha(i, meioDe(i)) }, 560, 700 + i * 12, 'cubic-bezier(.5, 0, .1, 1)');
-    p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 1290, fill: 'both' });
+    levar(p, { transform: naSenha(i) }, 560, 700 + Math.min(i, n) * 12, 'cubic-bezier(.5, 0, .1, 1)');
+    if (!aVista) p.animate([{ backgroundColor: COR.vermelho }, { backgroundColor: COR.tinta }], { duration: 220, delay: 1200, fill: 'forwards' });
+    p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1430, fill: 'forwards' });
   });
-  campo.animate([{ color: 'transparent', webkitTextFillColor: 'transparent' }, { color: COR.tinta, webkitTextFillColor: COR.tinta }], { duration: 160, delay: 1280, fill: 'both' });
+  // no fim o campo de verdade já está inteiro por baixo, e as peças se desfazem em cima dele: nada fica meio apagado nem
+  // troca de uma vez (as peças são desenhadas um fio diferente do campo, e a troca seca aparecia)
+  campo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: 1390, fill: 'forwards' });
+  fio.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, delay: 1395, fill: 'forwards' });
 }

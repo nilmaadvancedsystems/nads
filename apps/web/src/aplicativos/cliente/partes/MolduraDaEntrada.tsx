@@ -13,7 +13,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type Rea
 import { semNatal } from '../dados/aparencia';
 import { LogoDaEmpresa } from './LogoDaEmpresa';
 import type { FaseDaSenha } from './movimento';
-import { mexerASenha } from './senhaQueSeMexe';
+import { assentarOCampo, mexerASenha } from './senhaQueSeMexe';
 import '../telas/entrar.css';
 
 export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe, voltar }: {
@@ -60,6 +60,7 @@ export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fa
     if (fase === 'parada' && errou.current && window.matchMedia?.('(hover: hover)').matches) campo.current?.focus();
     const fim = campo.current?.value.length ?? 0;
     if (fase !== 'parada' || errou.current) campo.current?.setSelectionRange(fim, fim);
+    if (fase === 'parada' && errou.current && raiz.current) assentarOCampo(raiz.current);
     errou.current = fase === 'errou';
   }, [fase]);
   return (
@@ -71,7 +72,9 @@ export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fa
         {fase !== 'parada' && (
           <span className="porta-pontos" aria-hidden="true" style={{ '--n': caixinhas(valor.length) } as CSSProperties}>
             <s />
-            {Array.from({ length: caixinhas(valor.length) }, (_, i) => <i key={i}><b /><u /></i>)}
+            {Array.from({ length: caixinhas(valor.length) }, (_, i) => (
+              <i key={i}><b /><u />{i === caixinhas(valor.length) - 1 && Array.from({ length: Math.min(24, valor.length) - i - 1 }, (_, k) => <u key={k} />)}</i>
+            ))}
             <svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="11" /><path pathLength="1" d="m7 12.4 3.4 3.4 6.8-7.4" /></svg>
           </span>
         )}

@@ -75,15 +75,15 @@
    movimento" nada disto aparece e o campo fica como estava */
 .porta-pontos { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; transition: none !important; }
-  .porta-senha:is(.conferindo, .entrou, .errou) button { visibility: hidden; }
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { opacity: 0; caret-color: transparent; transition: none !important; }
+  .porta-senha:is(.conferindo, .entrou, .errou) button { opacity: 0; pointer-events: none; }
   .porta-pontos { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; pointer-events: none; }
   .porta-pontos i { position: relative; display: grid; place-items: center; }
   /* o fio: começa e termina com o tamanho e a cor do campo, que fica invisível enquanto isso */
-  .porta-pontos s { position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: 20px; }
-  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { border-color: transparent; background: transparent; box-shadow: none; }
+  .porta-pontos s { position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: 18px; }
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input:focus:not(:autofill) { box-shadow: none; }
   .porta-pontos b { position: absolute; inset: 0; border: 1.5px solid #D9A3A8; border-radius: 16px; background: var(--rose); }
-  .porta-pontos u { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); }
+  .porta-pontos u { position: absolute; left: calc(50% - 4.5px); top: calc(50% - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); }
   .porta-pontos svg { position: absolute; left: calc(50% - 17px); top: calc(50% - 17px); width: 34px; height: 34px; overflow: visible; fill: none; visibility: hidden; }
   .entrou .porta-pontos svg { visibility: visible; }
   .porta-pontos circle { fill: #1A7F37; transform-origin: 12px 12px; }
@@ -193,6 +193,7 @@
   .porta-cartao form { gap: 18px; }
   .porta .porta-campo > :first-child { font-size: 1rem; }
   .porta .porta-campo input { height: 60px; border-radius: 20px; font-size: 1.125rem; }
+  .porta-pontos s { border-radius: 20px; }
   .porta-senha button { top: 8px; right: 8px; }
   .porta .porta-continuar { font-size: 1.0625rem; }
   .porta .porta-bt { min-height: 60px; font-size: 1.1875rem; }

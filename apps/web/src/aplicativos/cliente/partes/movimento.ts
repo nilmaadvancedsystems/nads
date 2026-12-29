@@ -9,7 +9,7 @@ export type FaseDaSenha = 'parada' | 'conferindo' | 'entrou' | 'errou';
 /** o tempo mínimo das caixinhas na tela (o login rápido não corta o movimento no meio) e o do sinal de certo */
 const CAIXINHAS_MS = 1000;
 const CERTO_MS = 1300;
-const ERRADO_MS = 1470;
+const ERRADO_MS = 1560;
 
 export const semMovimento = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esperar = (ms: number) => new Promise<void>(pronto => setTimeout(pronto, ms));
