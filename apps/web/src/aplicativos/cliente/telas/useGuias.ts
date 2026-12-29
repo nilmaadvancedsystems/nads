@@ -9,7 +9,7 @@ import { useLocation } from 'react-router';
 import type { TipoDoQuadradinho } from '../dados/areaCliente';
 import { baixarArquivo } from '../dados/baixar';
 import { nomeDoZip } from '../dados/biblioteca';
-import { guiasAPagar, QUADROS_DA_LISTA, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada, type QuadroDaLista } from '../dados/guiasDoMes';
+import { doisUltimosMeses, guiasAPagar, QUADROS_DA_LISTA, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada, type QuadroDaLista } from '../dados/guiasDoMes';
 import { assuntoDaGuia, chaveDoMes, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
@@ -129,7 +129,7 @@ export function useGuias(props: DaCasca) {
   const codigoDaAberta = honorarioAberto?.linha || (r.guias.some(g => g.id === aberta && g.situacao !== 'vencida') ? area.codigos[aberta] : '') || '';
   const guiaNaJanela = area.guias.find(g => g.id === aberta);
 
-  const ultimas = r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 8);
+  const ultimas = r.guias.length ? [] : doisUltimosMeses(ultimasGuias(area.emitidas, chaveDoMes(hoje), 40));
   const vencimentoDe = (g: { id: string }) => area.guias.find(x => x.id === g.id)?.vencimento.slice(0, 5) ?? '';
   return {
     aba, escolherAba: setAba,
@@ -144,10 +144,11 @@ export function useGuias(props: DaCasca) {
     baixarTodas: () => { void zip.baixarVarios(comPdf, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
     // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)
     // nas mesmas colunas das guias a pagar; o vencimento só quando a Área tem o de todas (uma data solta deixava a coluna quase vazia), sem dizer se foi paga (29/12/2026)
-    enviadas: ultimas.map(g => ({
+    // só os dois últimos meses, um bloco por mês com o total, como as guias a pagar ("aqui tá separado", "não deixa tantas guias ali")
+    enviadas: [...new Set(ultimas.map(g => g.ref))].map(ref => ({ ref, rotulo: 'Guias de ' + formatos.rot(ref.slice(3) + '-' + ref.slice(0, 2)).split(' ')[0], soma: formatos.reais(ultimas.reduce((s, g) => g.ref === ref ? s + g.valor : s, 0)), itens: ultimas.filter(g => g.ref === ref).map(g => ({
       ...g, vencimento: ultimas.every(vencimentoDe) ? vencimentoDe(g) : '', ocupado: baixando.has(g.id), ver: () => verEnviada(g),
       baixar: () => { void salvar(g.id, g.origem === 'documento' ? repoAreaCliente.baixarDocumento : repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'); },
-    })),
+    })) })),
     // ---------- as pagas ----------
     pagas: [...area.pagas].sort((a, b) => venceEm(b.pagoEm) - venceEm(a.pagoEm)).map(p => ({
       id: p.id, tipo: p.tipo ?? null, nome: p.nome, ref: mesBr(p.competencia), sub: 'Paga em ' + p.pagoEm.slice(0, 5), valor: formatos.reais(p.valor), ocupado: baixando.has(p.id),

@@ -61,3 +61,10 @@ export function ultimasGuias(emitidas: readonly ac.GuiaDoQuadro[], ateOMes: stri
       ref: g.competencia.slice(5, 7) + '/' + g.competencia.slice(0, 4), valor: g.valor, origem: g.documento ? 'documento' : 'guia',
     }));
 }
+
+/** as dos dois meses mais novos; se juntas passam de 6, só as do mais novo, para a lista ficar curta (29/12/2026) */
+export function doisUltimosMeses(guias: GuiaEnviada[]): GuiaEnviada[] {
+  const refs = [...new Set(guias.map(g => g.ref))].slice(0, 2);
+  const duas = guias.filter(g => refs.includes(g.ref));
+  return duas.length > 6 ? duas.filter(g => g.ref === refs[0]) : duas;
+}

@@ -81,7 +81,7 @@ export function Guias(props: Props) {
               </div>
               {vm.comPdf > 1 && <button type="button" className="cli-q-pilula pequena" disabled={!!vm.juntando} onClick={vm.baixarTodas} title={vm.separados ? 'Baixar as guias, uma por uma' : 'Baixar as guias num .zip'}><Icone nome="download" width={15} height={15} />{vm.juntando || 'Baixar todas'}</button>}
             </div>
-            {vm.grupos.length + vm.enviadas.length > 0 && <div className="cli-gu-colunas" aria-hidden="true"><span>Guia</span><span>Competência</span><span>{(vm.grupos.length > 0 || vm.enviadas.some(g => g.vencimento)) && 'Vencimento'}</span><span className="valor">Valor</span></div>}
+            {vm.grupos.length + vm.enviadas.length > 0 && <div className="cli-gu-colunas" aria-hidden="true"><span>Guia</span><span>Competência</span><span>{(vm.grupos.length > 0 || vm.enviadas.some(m => m.itens.some(g => g.vencimento))) && 'Vencimento'}</span><span className="valor">Valor</span></div>}
             {vm.grupos.map(g => (
               <div key={g.id} className={'cli-gu-grupo g-' + g.id}>
                 <div className="cli-gu-grupo-topo">
@@ -111,11 +111,11 @@ export function Guias(props: Props) {
                 </ul>
               </div>
             ))}
-            {vm.enviadas.length > 0 && (
-              <div className="cli-gu-grupo">
-                <div className="cli-gu-grupo-topo"><h2>Últimas guias enviadas</h2></div>
+            {vm.enviadas.map(m => (
+              <div key={m.ref} className="cli-gu-grupo">
+                <div className="cli-gu-grupo-topo"><h2>{m.rotulo}</h2><span className="cli-gu-soma"><Reais v={m.soma} /></span></div>
                 <ul className="cli-gu-itens">
-                  {vm.enviadas.map(g => (
+                  {m.itens.map(g => (
                     <li key={g.id} data-ref={g.ref} className="cli-gu-linha">
                       <button type="button" className="cli-gu-abre" disabled={vm.vista.abrindo === g.id} onClick={g.ver} aria-label={'Ver a guia ' + g.nome + ' de ' + g.ref}>
                         <Logo tipo={g.tipo} tamanho={36} />
@@ -129,7 +129,7 @@ export function Guias(props: Props) {
                   ))}
                 </ul>
               </div>
-            )}
+            ))}
           </section>
       )}
 

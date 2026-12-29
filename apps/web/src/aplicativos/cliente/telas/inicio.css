@@ -91,8 +91,9 @@
   .cli-app .cli-ini-cabeca .cli-q-pilulas{justify-content:flex-end;}
   .cli-app .cli-main:has(.cli-ini-vendas){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
   .cli-app .cli-ini:has(.cli-ini-vendas){flex:1;display:grid;}
-  .cli-app .cli-ini-grade:has(.cli-ini-vendas){grid-template-rows:minmax(auto,1fr) auto auto;}
-  .cli-app .cli-q-lista.cli-ini-impostos{flex:1;align-content:space-evenly;}
+  /* só até certo ponto (29/12/2026: "gosto do negócio reduzido"): passou disso, o quadro para de crescer e as linhas ficam juntas */
+  .cli-app .cli-ini-grade:has(.cli-ini-vendas){grid-template-rows:minmax(auto,max(324px,38dvh)) auto auto;align-content:start;}
+  .cli-app .cli-q-lista.cli-ini-impostos{grid-auto-rows:51px;align-content:start;}
 }
 
 @media (max-width:767px){

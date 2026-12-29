@@ -1,7 +1,7 @@
 // Testes das regras curtas das Guias (16/11/2026: "muita informação").
 import type { areaCliente as ac } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { grupoAPagar, guiasAPagar, quandoVence, tituloDasGuiasNovas, ultimasGuias } from './guiasDoMes';
+import { doisUltimosMeses, grupoAPagar, guiasAPagar, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada } from './guiasDoMes';
 
 const hoje = new Date(2026, 10, 17, 10, 0);
 const guia = (id: string, vencimento: string): ac.GuiaDoCliente =>
@@ -54,5 +54,15 @@ describe('ultimasGuias (o cartão sem nada a pagar, 28/12/2026)', () => {
   it('respeita o limite e o mês escolhido', () => {
     expect(ultimasGuias(emitidas, '2026-12', 1)).toHaveLength(1);
     expect(ultimasGuias(emitidas, '2026-10', 5).map(g => g.id)).toEqual(['env-1']);
+  });
+});
+
+describe('doisUltimosMeses (29/12/2026: "não deixa tantas guias ali")', () => {
+  const g = (ref: string, n: number): GuiaEnviada[] => Array.from({ length: n }, (_, i) => ({ id: ref + i, tipo: 'das', nome: 'DAS', ref, valor: 1, origem: 'guia' }) as GuiaEnviada);
+  it('mostra os dois meses mais novos', () => {
+    expect(doisUltimosMeses([...g('11/2026', 2), ...g('10/2026', 3), ...g('09/2026', 2)]).map(x => x.ref)).toEqual(['11/2026', '11/2026', '10/2026', '10/2026', '10/2026']);
+  });
+  it('com guia demais, fica só o mês mais novo', () => {
+    expect(doisUltimosMeses([...g('11/2026', 5), ...g('10/2026', 4)])).toHaveLength(5);
   });
 });
