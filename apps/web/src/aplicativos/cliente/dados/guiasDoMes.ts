@@ -1,6 +1,6 @@
 // As regras curtas das guias a pagar (a tela de Guias e o total do Início). 16/11/2026 ("muita informação"): cada guia diz só
 // quando vence, numa frase curta. 28/12/2026 (as três telas repensadas): uma lista só, por urgência, em vez do mês.
-import { areaCliente as ac, formatos } from '@nads/core';
+import { areaCliente as ac } from '@nads/core';
 import { guiasDoMomento } from './visaoGeral';
 
 const ORDEM: Record<string, number> = { vencida: 0, 'vence hoje': 1, 'a vencer': 2 };
@@ -46,7 +46,7 @@ export function quandoVence(situacao: string, vencimento: string): { texto: stri
 }
 
 /** Uma guia que o escritório já enviou, para consultar quando não há nada a pagar. */
-export interface GuiaEnviada { id: string; tipo: ac.GuiaDoCliente['tipo']; nome: string; mes: string; valor: string; /** de onde sai o PDF */ origem: 'guia' | 'documento' }
+export interface GuiaEnviada { id: string; tipo: ac.GuiaDoCliente['tipo']; nome: string; /** 'mm/aaaa' */ ref: string; valor: number; /** de onde sai o PDF */ origem: 'guia' | 'documento' }
 
 /**
  * As últimas guias enviadas (28/12/2026; o dono, sobre o cartão vazio: "melhora isso"): as que têm PDF, da competência mais
@@ -57,7 +57,7 @@ export function ultimasGuias(emitidas: readonly ac.GuiaDoQuadro[], ateOMes: stri
     .sort((a, b) => b.competencia.localeCompare(a.competencia) || b.valor - a.valor)
     .slice(0, limite)
     .map(g => ({
-      id: (g.documento || g.id) as string, tipo: g.tipo, nome: ac.impostoDaGuia(g),
-      mes: formatos.rot(g.competencia).replace(/^./, c => c.toUpperCase()), valor: formatos.reais(g.valor), origem: g.documento ? 'documento' : 'guia',
+      id: (g.documento || g.id) as string, tipo: g.tipo, nome: ac.rotuloDaGuia(g),
+      ref: g.competencia.slice(5, 7) + '/' + g.competencia.slice(0, 4), valor: g.valor, origem: g.documento ? 'documento' : 'guia',
     }));
 }

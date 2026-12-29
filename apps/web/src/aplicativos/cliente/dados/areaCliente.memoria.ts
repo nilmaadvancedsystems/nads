@@ -29,6 +29,8 @@ export const TOKEN_COMO_NO_BANCO = 'exemplo-real';
 /** o link de exemplo que pede senha (18/11/2026: "a area de cliente vai ter senha de acesso"): só a tela de entrar */
 export const TOKEN_COM_SENHA = 'exemplo-senha';
 export const TOKEN_COMO_NO_BANCO_VAZIO = 'exemplo-real-vazio';
+/** o exemplo cheio com tudo já passado: nada a pagar, só as últimas guias enviadas (29/12/2026, como a tela saiu na empresa de verdade) */
+export const TOKEN_SEM_GUIA_A_PAGAR = 'exemplo-em-dia';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate());
@@ -434,6 +436,14 @@ function pdfDeExemplo(linhas: string[], desenho = ''): Blob {
   return new Blob([pdf], { type: 'application/pdf' });
 }
 
+/** A empresa sem nada a pagar: as guias antigas, que só estão em Documentos, sem o vencimento. */
+function areaEmDia(hoje: Date): EstadoDaArea {
+  const passado = ac.competenciaDoMesDeVencimento(mesDe(hoje)), retrasado = ac.competenciaDoMesDeVencimento(passado);
+  const guia = (tipo: 'DAS' | 'FGTS' | 'DAE', competencia: string, valor: number): ac.GuiaDoQuadro => ({ tipo, competencia, valor, documento: 'd1' });
+  return { ...areaDeExemplo(hoje), guias: [], honorarios: [], parcelamentos: [], codigos: {}, avisos: [],
+    emitidas: [guia('DAS', passado, 10919.18), guia('FGTS', passado, 3037.03), guia('DAS', retrasado, 9938.76), guia('FGTS', retrasado, 2193.77), guia('DAE', retrasado, 0.71)] };
+}
+
 /** O repositório de exemplo: guarda tudo na memória da página (recarregou, volta ao começo), um estado por token. */
 export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()): RepoAreaCliente {
   // quem "entrou" no exemplo (a entrada sem o link, 23/12/2026) e quem quer saber
@@ -442,6 +452,7 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
   const mudarConta = (c: ContaDoCliente | null) => { conta = c; daConta.forEach(f => f(c)); };
   const fabricas: Record<string, (hoje: Date) => EstadoDaArea> = {
     [TOKEN_DE_EXEMPLO]: areaDeExemplo,
+    [TOKEN_SEM_GUIA_A_PAGAR]: areaEmDia,
     [TOKEN_COMO_NO_BANCO]: h => areaComoNoBanco(h),
     [TOKEN_COMO_NO_BANCO_VAZIO]: h => areaComoNoBanco(h, true),
   };

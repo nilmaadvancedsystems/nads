@@ -180,7 +180,7 @@
 .cli-app .cli-q-linha.cli-rg-data{gap:20px;min-height:62px;}
 .cli-app .cli-rg-data.passou{color:var(--ink-muted);}
 .cli-app .cli-rg-data .cli-q-nome :is(b,small){white-space:normal;}
-.cli-app .cli-rg-dia{flex:none;width:44px;}
+.cli-app .cli-rg-dia{flex:none;width:52px;text-align:center;}
 .cli-app .cli-rg-dia b{display:block;font-size:24px;font-weight:400;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
 .cli-app .cli-rg-dia small{display:block;font-size:14px;color:var(--ink-muted);white-space:nowrap;}
 /* a tela ocupa a janela, com o respiro embaixo; A página é desenhada a 90%, daí a divisão; 72px é
