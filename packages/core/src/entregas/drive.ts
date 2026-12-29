@@ -54,6 +54,11 @@ export const MAPA_VAZIO: MapaDoDrive = { carregado: false, mapeado: false, pasta
 const texto = (v: unknown) => (v == null ? '' : String(v));
 const numero = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0);
 const ehAno = (s: string) => /^\d{4}$/.test(s);
+/** Os produtores rurais que não estão no Cadastro (29/12/2026): fora das pastas de ano, no fim do mesmo seletor. */
+export const PASTA_SEM_CADASTRO = 'PRODUTORES SEM CADASTRO';
+const noSeletor = (s: string) => ehAno(s) || s === PASTA_SEM_CADASTRO;
+/** O nome da pasta na tela: "2025", "Produtores sem cadastro". */
+export const rotuloDaPastaDoAno = (nome: string): string => (nome === PASTA_SEM_CADASTRO ? 'Produtores sem cadastro' : nome);
 
 /** O documento driveIndice/raiz (ou driveIndice/raiz-AAAA) conferido. */
 export function mapaDaRaiz(doc: Record<string, unknown> | null | undefined): MapaDoDrive {
@@ -65,7 +70,7 @@ export function mapaDaRaiz(doc: Record<string, unknown> | null | undefined): Map
     })).filter(c => c.id)
     : [];
   const anos = Array.isArray(doc.anos)
-    ? (doc.anos as Record<string, unknown>[]).map(a => ({ nome: texto(a?.nome).trim(), id: texto(a?.id) })).filter(a => ehAno(a.nome) && a.id)
+    ? (doc.anos as Record<string, unknown>[]).map(a => ({ nome: texto(a?.nome).trim(), id: texto(a?.id) })).filter(a => noSeletor(a.nome) && a.id)
     : [];
   return {
     carregado: true,
@@ -89,14 +94,14 @@ export function documentoDoAno(ano: string, anoCorrente: string): string {
 export function anosDoSeletor(raiz: Pick<MapaDoDrive, 'pastaAno' | 'anos'>): AnoDoDrive[] {
   const porNome = new Map<string, AnoDoDrive>();
   if (raiz.pastaAno) porNome.set(raiz.pastaAno.nome, { nome: raiz.pastaAno.nome, id: raiz.pastaAno.id });
-  for (const a of raiz.anos) if (ehAno(a.nome) && !porNome.has(a.nome)) porNome.set(a.nome, a);
-  return [...porNome.values()].sort((a, b) => b.nome.localeCompare(a.nome));
+  for (const a of raiz.anos) if (noSeletor(a.nome) && !porNome.has(a.nome)) porNome.set(a.nome, a);
+  return [...porNome.values()].sort((a, b) => Number(ehAno(b.nome)) - Number(ehAno(a.nome)) || b.nome.localeCompare(a.nome));
 }
 
 /** O ano pedido pelo endereço (?a=2025): vale se está no seletor e não é o corrente; senão, '' (o ano corrente). */
 export function anoEscolhido(pedido: string | null | undefined, raiz: Pick<MapaDoDrive, 'pastaAno' | 'anos'>): string {
   const a = (pedido || '').trim();
-  if (!ehAno(a) || a === raiz.pastaAno?.nome) return '';
+  if (!noSeletor(a) || a === raiz.pastaAno?.nome) return '';
   return anosDoSeletor(raiz).some(x => x.nome === a) ? a : '';
 }
 

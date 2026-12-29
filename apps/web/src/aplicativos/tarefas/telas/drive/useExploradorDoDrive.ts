@@ -78,14 +78,17 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
   const anos = useMemo(() => e.anosDoSeletor(raizToda), [raizToda]);
   const pastaDoAno = ano ? anos.find(x => x.nome === ano) || null : null;
   const mapaTodo = repo.mapa(ano || undefined);
-  const mapa = useMemo(() => soAsPermitidas(mapaTodo, permitidas.filtra, codigos), [mapaTodo, codigos, permitidas.filtra]);
+  // os produtores sem cadastro não são de nenhuma empresa, então não há por quem filtrar: toda a equipe vê (o dono, 29/12/2026)
+  const semCadastro = ano === e.PASTA_SEM_CADASTRO;
+  const filtra = permitidas.filtra && !semCadastro;
+  const mapa = useMemo(() => soAsPermitidas(mapaTodo, filtra, codigos), [mapaTodo, codigos, filtra]);
   const raiz = useMemo(() => soAsPermitidas(raizToda, permitidas.filtra, codigos), [raizToda, codigos, permitidas.filtra]);
   /** o ano escolhido ainda não tem mapa no banco (ninguém pediu ao robô) */
   const semMapa = !!ano && mapa.carregado && !mapa.mapeado && !mapa.erro;
-  const nomeDoAno = ano || raiz.pastaAno?.nome || 'Drive';
+  const nomeDoAno = e.rotuloDaPastaDoAno(ano || raiz.pastaAno?.nome || 'Drive');
   // a pasta de outra pessoa não abre nem pelo endereço (?c=)
   const pedido = params.get('c') || '';
-  const cliente = pedido && (!permitidas.filtra || mapa.clientes.some(x => x.id === pedido)) ? pedido : '';
+  const cliente = pedido && (!filtra || mapa.clientes.some(x => x.id === pedido)) ? pedido : '';
   const pastaCliente = mapa.clientes.find(x => x.id === cliente) || null;
   const pasta = params.get('p') || cliente;
   const conteudo = cliente ? repo.itens(cliente) : { carregados: true, itens: [] as e.ItemDoDrive[] };
@@ -99,11 +102,11 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
 
   const entradas = useMemo(() => {
     const lista = !cliente
-      ? e.buscarClientes(mapa.clientes, q).map(e.entradaDoCliente)
+      ? e.buscarClientes(mapa.clientes, q).map(c => ({ ...e.entradaDoCliente(c), ...(semCadastro ? { tipo: 'Pasta de produtor' } : {}) }))
       : buscando ? e.buscarNaPasta(itens, pasta, q).map(a => e.entradaDoItem(a.item, a.onde))
         : e.filhosDe(itens, pasta).map(x => e.entradaDoItem(x));
     return e.ordenarEntradas(lista, pref.coluna, pref.desc);
-  }, [cliente, mapa.clientes, q, buscando, itens, pasta, pref.coluna, pref.desc]);
+  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc]);
 
   // a árvore: o caminho da pasta aberta fica aberto (ela também, como no GitHub), a não ser que a pessoa feche
   const noCaminho = useMemo(() => new Set([cliente, ...caminho.map(x => x.i)].filter(Boolean)), [cliente, caminho]);
@@ -204,7 +207,9 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     erro: mapa.erro ? 'Não consegui ler o mapa do Drive (' + mapa.erro + '). Ele é do robô do Entregas; confira se sua conta é do contábil.' : '',
     ano: nomeDoAno,
     /** o seletor de ano: os anos (do mais novo ao mais velho) e qual está escolhido */
-    anos: anos.map(x => ({ nome: x.nome, marcado: x.nome === nomeDoAno })),
+    anos: anos.map(x => ({ nome: x.nome, rotulo: e.rotuloDaPastaDoAno(x.nome), marcado: x.nome === (ano || raiz.pastaAno?.nome) })),
+    /** a pasta aberta é a dos produtores que não estão no Cadastro */
+    semCadastro,
     /** troca de ano (dentro de um cliente, vai para a pasta dele no outro ano, se houver) */
     escolherAno(nome: string) {
       const novo = nome === raiz.pastaAno?.nome ? '' : nome;
@@ -267,7 +272,7 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
       if (atualizandoMapa) return;
       // num ano anterior, a pasta inteira é a pasta daquele ano (o robô reconhece pelo id dela)
       const alvo = cliente || (ano ? pastaDoAno?.id || '' : '');
-      if (ano && !alvo) { toast('Não achei a pasta ' + ano + ' no Drive.'); return; }
+      if (ano && !alvo) { toast('Não achei a pasta ' + nomeDoAno + ' no Drive.'); return; }
       const rotulo = pastaCliente ? 'a pasta ' + pastaCliente.nomePasta : 'a pasta ' + nomeDoAno + ' inteira';
       setAtualizandoMapa('Pedindo ao robô para reler ' + rotulo + '…');
       let parar = () => {};

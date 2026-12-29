@@ -195,10 +195,14 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
     igual('a raiz não foi regravada', docs.raiz.pageToken, 'velho');
     igual('ao religar, o marcador do documento vale mais que o da raiz', await di.lerMarcador(dbM, {}), 't1');
     igual('a raiz sem a lista de anos: o robô grava a lista uma vez', est.semAnos, true);
-    docs.raiz.anos = [];
+    docs.raiz.anos = [{ nome: '2025', id: 'a25' }];
+    const est1 = {};
+    await di.lerMarcador(dbM, est1);
+    igual('a lista sem os produtores sem cadastro: grava uma vez', est1.semAnos, true);
+    docs.raiz.anos.push({ nome: 'PRODUTORES SEM CADASTRO', id: 'psc' });
     const est2 = {};
     await di.lerMarcador(dbM, est2);
-    igual('a raiz com a lista (mesmo vazia): não grava de novo', est2.semAnos, false);
+    igual('a raiz com a lista completa: não grava de novo', est2.semAnos, false);
   }
 
   // o seletor de ano do Drive (12/11/2026): um ano anterior é mapeado só a pedido, só o mapa (nada de Pendências,
@@ -233,6 +237,19 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
     leu.length = 0; gravou.length = 0;
     const r2 = await di.atenderPedidoDoMapa(dbA, () => {}, { dono: new Map() }, { pastaId: 'c2', criadoPor: 'teste' });
     igual('o ⟳ numa pasta de cliente de um ano anterior relê só ela', [r2, gravou.sort()], [{ pastas: 1, arquivos: 1 }, ['c2', 'c2/partes/0', 'raiz-2025']]);
+    // os produtores sem cadastro (29/12/2026): no fim da lista, e o mapa deles no documento próprio
+    igual('a lista das pastas: os anos e, no fim, os produtores sem cadastro', di.pastasDeAno([{ i: 'x', n: 'Fotos', t: 'd' }, { i: 'psc', n: 'PRODUTORES SEM CADASTRO', t: 'd' }, { i: 'A24', n: '2024', t: 'd' }, { i: 'A25', n: '2025', t: 'd' }], '2026').map(a => a.id), ['A25', 'A24', 'psc']);
+    arvore.psc = [{ id: 'jo', name: 'JOAO DA SILVA', mimeType: 'application/vnd.google-apps.folder' }];
+    arvore.jo = [{ id: 'f9', name: 'ficha.pdf', mimeType: 'application/pdf', size: '9' }];
+    docs.raiz.anos.push({ nome: 'PRODUTORES SEM CADASTRO', id: 'psc' });
+    const r3 = await di.atenderPedidoDoMapa(dbA, () => {}, { dono: new Map() }, { pastaId: 'psc', criadoPor: 'teste' });
+    igual('produtores sem cadastro: uma pasta por produtor, sem código', [r3, docs['raiz-PRODUTORES SEM CADASTRO'].clientes.map(c => [c.nome, c.codigo])], [{ pastas: 1, arquivos: 1 }, [['JOAO DA SILVA', null]]]);
+    // a raiz ainda sem a pasta na lista: o robô acha no Drive, grava a lista e já mapeia
+    arvore.root = [{ id: 'A26', name: '2026', mimeType: 'application/vnd.google-apps.folder' }, { id: 'A25', name: '2025', mimeType: 'application/vnd.google-apps.folder' }, { id: 'psc', name: 'PRODUTORES SEM CADASTRO', mimeType: 'application/vnd.google-apps.folder' }];
+    docs.raiz.anos = [{ nome: '2025', id: 'A25' }]; delete docs['raiz-PRODUTORES SEM CADASTRO'];
+    const estN = { semAnos: true };
+    await di.gravarAnos(dbA, estN, () => {});
+    igual('ao ligar: a lista completa e os produtores já mapeados', [docs.raiz.anos.map(a => a.nome), docs['raiz-PRODUTORES SEM CADASTRO'].clientes.length, estN.semAnos], [['2025', 'PRODUTORES SEM CADASTRO'], 1, false]);
     let erro = '';
     await di.atenderPedidoDoMapa(dbA, () => {}, { dono: new Map() }, { pastaId: 'nenhuma' }).catch(e => { erro = e.message; });
     igual('pasta fora do mapa: recusa', erro, 'essa pasta de cliente não está no mapa');

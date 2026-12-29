@@ -2451,6 +2451,7 @@ main.main:has(> .content > .explorador){padding:0;}
 @media (min-width:769px){ .main:has(.drive-navegador){padding:0;} }
 .drive-painel .tarefas-barra-topo{margin-bottom:0;flex-wrap:nowrap;}
 .drive-painel .subnav-itens{margin-top:8px;}
+.drive-ano-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;}
 /* o + e a lupa juntos, como o grupo do GitHub */
 .drive-grupo{display:inline-flex;flex:none;}
 .drive-grupo .icon-btn{border-radius:0;}

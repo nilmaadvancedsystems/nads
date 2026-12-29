@@ -139,14 +139,20 @@ function documentosNaPasta(itens, raizId) {
   return achados;
 }
 
+// Os produtores rurais que não estão no Cadastro (arquivador-regras.js › PASTA_SEM_CADASTRO): a pasta fica fora das de ano, e a
+// tela a mostra no fim do seletor de ano (29/12/2026, o dono: "cadê no Drive?"). Vai em raiz.anos, como um ano anterior.
+const PASTA_SEM_CADASTRO = 'PRODUTORES SEM CADASTRO';
+
 // As pastas de ano na raiz do Meu Drive ("2025", "2024"...), menos o ano corrente: [{ nome, id }], do mais novo ao mais velho.
 function pastasDeAno(itens, anoCorrente) {
   const vistos = new Set();
+  const semCadastro = (itens || []).find(i => i.t === 'd' && chaveDeNome(i.n) === PASTA_SEM_CADASTRO);
   return (itens || [])
     .filter(i => i.t === 'd' && /^\d{4}$/.test(String(i.n || '').trim()) && String(i.n).trim() !== String(anoCorrente))
     .map(i => ({ nome: String(i.n).trim(), id: i.i }))
     .filter(a => (vistos.has(a.nome) ? false : vistos.add(a.nome)))
-    .sort((a, b) => b.nome.localeCompare(a.nome));
+    .sort((a, b) => b.nome.localeCompare(a.nome))
+    .concat(semCadastro ? [{ nome: PASTA_SEM_CADASTRO, id: semCadastro.i }] : []);
 }
 
 function totais(itens) {
@@ -677,6 +683,13 @@ async function relerClienteDeAnoAnterior(db, anos, pastaId) {
   return null;
 }
 
+// Os produtores sem cadastro são relidos sozinhos: na releitura da madrugada e quando a pasta entra na lista (os arquivos ainda
+// estão chegando). Um erro aqui não derruba o mapa do ano.
+async function mapearSemCadastro(db, log, anos) {
+  const pasta = (anos || []).find(a => a.nome === PASTA_SEM_CADASTRO);
+  if (pasta) await mapearAnoAnterior(db, log, pasta).catch(err => log('mapa do Drive: ' + PASTA_SEM_CADASTRO + ' não foi lida (' + err.message + ')'));
+}
+
 // A lista das pastas de ano vai para a raiz (que a tela já lê): na releitura completa e, uma vez, quando o robô liga e a
 // raiz ainda não tem a lista (1 gravação).
 async function gravarAnos(db, estado, log) {
@@ -684,6 +697,7 @@ async function gravarAnos(db, estado, log) {
   await db.collection(COLECAO).doc('raiz').set({ anos }, { merge: true });
   estado.semAnos = false;
   log('mapa do Drive: pastas de ano no Drive: ' + (anos.map(a => a.nome).join(', ') || 'nenhuma além de ' + PASTA_ANO));
+  await mapearSemCadastro(db, log, anos);
 }
 
 async function varreduraCompleta(db, log, estado) {
@@ -711,6 +725,7 @@ async function varreduraCompleta(db, log, estado) {
   });
   await atualizarRaiz(db, raizId, resumos, Object.assign({ pageToken: inicio.data.startPageToken, varreduraEm: new Date().toISOString() }, anos ? { anos } : {}));
   if (estado) { estado.pastaId = raizId; if (anos) estado.semAnos = false; await gravarMarcador(db, estado, inicio.data.startPageToken, true); }
+  await mapearSemCadastro(db, log, anos);
   const arquivos = resumos.reduce((s, r) => s + r.arquivos, 0);
   log('mapa do Drive: ' + resumos.length + ' pastas de cliente, ' + arquivos + ' arquivos, ' + marcados + ' documento(s) ' + (soEnsaio ? 'que seriam marcados (marcação automática desligada)' : 'marcado(s) pela pasta') + ', em ' + Math.round((Date.now() - t0) / 1000) + 's');
   return { raizId, resumos };
@@ -749,8 +764,8 @@ async function lerMarcador(db, estado) {
   const [m, r] = await Promise.all([db.collection(COLECAO).doc(MARCADOR).get(), db.collection(COLECAO).doc('raiz').get()]);
   const raiz = r.data() || {};
   estado.pastaId = raiz.pastaId || null;
-  // a raiz de antes do seletor de ano não tem a lista: o robô grava uma vez (gravarAnos)
-  estado.semAnos = !!raiz.pastaId && !Array.isArray(raiz.anos);
+  // a raiz de antes do seletor de ano (ou dos produtores sem cadastro) não tem a lista: o robô grava uma vez (gravarAnos)
+  estado.semAnos = !!raiz.pastaId && !(Array.isArray(raiz.anos) && raiz.anos.some(a => a && a.nome === PASTA_SEM_CADASTRO));
   estado.token = (m.data() || {}).pageToken || raiz.pageToken || null;
   return estado.token;
 }
@@ -993,7 +1008,7 @@ module.exports = {
   // puras, pro teste
   codigoDaPasta, chaveDeNome, caminhos, documentosNaPasta, totais, TIPO_POR_PASTA, bancoDaPasta, pastasDeAno,
   // os anos anteriores (seletor de ano), para o teste com o banco e o Drive imitados
-  mapearAnoAnterior, atenderPedidoDoMapa, usarDriveDeTeste,
+  mapearAnoAnterior, gravarAnos, atenderPedidoDoMapa, usarDriveDeTeste,
   // cadastro pela pasta (bancos, "não se aplica"): exposta pra aplicar/testar fora do robô
   ajustarCadastroPeloIndice, marcarPeloIndice,
   // a lista dos clientes em memória (teste-consumo.js)

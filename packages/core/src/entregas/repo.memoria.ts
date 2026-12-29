@@ -1,6 +1,6 @@
 // O Drive e o Gmail EM MEMÓRIA (modo exemplos): um mapa e uma caixa de exemplo, para as telas terem o que
 // mostrar. Nada vai para o banco, e nenhum arquivo de verdade abre.
-import { mapaDaRaiz, type AndamentoDoMapa, type AndamentoDoPedido, type ItemDoDrive } from './drive';
+import { mapaDaRaiz, PASTA_SEM_CADASTRO, type AndamentoDoMapa, type AndamentoDoPedido, type ItemDoDrive } from './drive';
 import { partesDoArquivo, PASTA_SEM_CLIENTE, type AndamentoDoEnvio, type EnvioFeito } from './secretario';
 import { estadoDoRobo, type CaixaDoGmail, type ClienteDoEntregas, type EmailLido, type RespostaPedida } from './gmail';
 import type { RepoDriveDoEntregas, RepoGmailDoEntregas } from './repo';
@@ -39,7 +39,9 @@ const ITENS: Record<string, ItemDoDrive[]> = {
 
 // os anos anteriores (o seletor de ano): 2025 já mapeado, com as mesmas pastas de exemplo; 2024 ainda sem mapa (o
 // "Mapear 2024" finge o robô e passa a mostrar as pastas)
-const ANOS_ANTERIORES = [{ nome: '2025', id: 'ano2025' }, { nome: '2024', id: 'ano2024' }];
+const ANOS_ANTERIORES = [{ nome: '2025', id: 'ano2025' }, { nome: '2024', id: 'ano2024' }, { nome: PASTA_SEM_CADASTRO, id: 'semCadastro' }];
+const PRODUTORES = ['ANTONIO PEREIRA', 'JOSE RIBEIRO', 'MARIA DAS DORES'].map((nome, k) => ({ id: 'produtor' + k, nome, nomePasta: nome, codigo: '', arquivos: 1, pastas: 1, bytes: 90_000, mod: '2026-12-28T12:00:00.000Z' }));
+const itensDoProdutor = (id: string): ItemDoDrive[] => [{ i: id + 'd', n: 'NOTAS', p: id, t: 'd' }, { i: id + 'f', n: 'nota-de-gado.pdf', p: id + 'd', t: 'f', s: 90_000, m: '2026-12-28T12:00:00.000Z', x: 'application/pdf' }];
 const SEM_MAPA = mapaDaRaiz(null);
 
 /** As pastas de exemplo como estariam num ano anterior (ids próprios, datas e nomes do ano). */
@@ -65,7 +67,8 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
   const o = ouvintes();
   const mapa = mapaDaRaiz({ pastaId: 'ano', pastaNome: '2026', atualizadoEm: agora(), clientes: PASTAS, anos: ANOS_ANTERIORES });
   const anteriores = new Map(['2025'].map(a => [a, mapaDaRaiz({ pastaId: 'ano' + a, pastaNome: a, atualizadoEm: agora(), clientes: pastasDoAno(a) })]));
-  const itensAnteriores: Record<string, ItemDoDrive[]> = { ...itensDoAno('2025'), ...itensDoAno('2024') };
+  anteriores.set(PASTA_SEM_CADASTRO, mapaDaRaiz({ pastaId: 'semCadastro', pastaNome: PASTA_SEM_CADASTRO, atualizadoEm: agora(), clientes: PRODUTORES }));
+  const itensAnteriores: Record<string, ItemDoDrive[]> = { ...itensDoAno('2025'), ...itensDoAno('2024'), ...Object.fromEntries(PRODUTORES.map(p => [p.id, itensDoProdutor(p.id)])) };
   const ha = (min: number) => new Date(Date.now() - min * 60000).toISOString();
   let envios: EnvioFeito[] = [
     { id: 'e2', nome: 'nota 553.xml', criadoEm: ha(20), status: 'pronto', pasta: '2026-10/Enviados pelo nads', erro: '', arquivamento: null },

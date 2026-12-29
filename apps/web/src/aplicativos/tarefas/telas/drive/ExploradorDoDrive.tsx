@@ -226,7 +226,7 @@ function Busca({ vm, campo, larga }: { vm: VmDrive; campo: RefObject<HTMLInputEl
   return (
     <label className={'busca-curta' + (larga ? ' larga' : '')}>
       <Icone nome="search" />
-      <input ref={campo} type="text" placeholder={vm.naRaiz ? 'Ir para o cliente' : 'Ir para arquivo'} aria-label={vm.placeholderBusca} value={vm.busca}
+      <input ref={campo} type="text" placeholder={vm.naRaiz ? (vm.semCadastro ? 'Ir para o produtor' : 'Ir para o cliente') : 'Ir para arquivo'} aria-label={vm.placeholderBusca} value={vm.busca}
         onChange={ev => vm.setBusca(ev.target.value)} onKeyDown={ev => { if (ev.key === 'Escape') { vm.setBusca(''); ev.currentTarget.blur(); } }} />
       {!vm.busca && <kbd>T</kbd>}
     </label>
@@ -235,14 +235,16 @@ function Busca({ vm, campo, larga }: { vm: VmDrive; campo: RefObject<HTMLInputEl
 
 /** O ano, como o "main ▾" do GitHub: o corrente e as outras pastas de ano do Drive (12/11/2026). */
 function Ano({ vm }: { vm: VmDrive }) {
-  const anos = vm.anos.length ? vm.anos : [{ nome: vm.ano, marcado: true }];
-  return <MenuSuspenso icone="calendar" rotulo={vm.ano} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
-    itens={anos.map(a => ({ rotulo: a.nome, marcado: a.marcado, onClick: () => vm.escolherAno(a.nome) }))} />;
+  const anos = vm.anos.length ? vm.anos : [{ nome: vm.ano, rotulo: vm.ano, marcado: true }];
+  return <MenuSuspenso icone="calendar" rotulo={<span className="drive-ano-nome">{vm.ano}</span>} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
+    itens={anos.map(a => ({ rotulo: a.rotulo, marcado: a.marcado, onClick: () => vm.escolherAno(a.nome) }))} />;
 }
+
+const contados = (vm: VmDrive) => (vm.semCadastro ? 'produtor' : 'cliente') + (vm.entradas.length === 1 ? '' : vm.semCadastro ? 'es' : 's');
 
 export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean } = {}) {
   const vm = useExploradorDoDrive({ naEmpresa });
-  const envio = useEnvioAoSecretario(vm.pastaCliente);
+  const envio = useEnvioAoSecretario(vm.semCadastro ? null : vm.pastaCliente);
   const { toast } = useRetorno();
   useCarregando(vm.carregando);
   // as opções do menu rodam depois de a seleção mudar: usam sempre o ViewModel mais novo
@@ -409,7 +411,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       <div className="tarefas-barra-topo drive-titulo">
         <Icone nome="pasta" className="drive-ico pasta" />
         <h2 className="page-title">{vm.ano}</h2>
-        <span className="badge badge-neutral">pasta do ano</span>
+        {!vm.semCadastro && <span className="badge badge-neutral">pasta do ano</span>}
         <span className="tarefas-barra-espaco" />
         {mais}
       </div>
@@ -417,7 +419,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
         <div>
           <div className="tarefas-barra-topo">
             <Ano vm={vm} />
-            <span className="tarefas-contador"><Icone nome="pasta" className="drive-ico pasta" /><b>{vm.entradas.length}</b> {vm.entradas.length === 1 ? 'cliente' : 'clientes'}</span>
+            <span className="tarefas-contador"><Icone nome="pasta" className="drive-ico pasta" /><b>{vm.entradas.length}</b> {contados(vm)}</span>
             <span className="tarefas-barra-espaco" />
             <Busca vm={vm} campo={busca} />
             {enviar}
@@ -437,7 +439,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
         <aside className="card drive-sobre">
           <div className="card-head"><h3>Sobre</h3></div>
           <ul className="drive-sobre-lista">
-            <li><Icone nome="pasta" /><span><b>{vm.entradas.length}</b> clientes</span></li>
+            <li><Icone nome="pasta" /><span><b>{vm.entradas.length}</b> {contados(vm)}</span></li>
             {vm.atualizado && <li><Icone nome="clock" /><span>Mapa do robô de {vm.atualizado}</span></li>}
             <li><Icone nome="upload" /><span>Arraste arquivos para cá para enviar ao Claudio Secretário</span></li>
           </ul>
