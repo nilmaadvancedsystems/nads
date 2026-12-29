@@ -372,7 +372,7 @@ function LinhaDaPessoa({ nome, sub, selo, tempo, coluna, salario, onAbrir }: { n
 
 interface AcaoDaFicha { rotulo: string; classe?: string; fazer: () => void }
 
-/** A ficha (28/12/2026, pela referência da Attio): entra pela direita por cima da lista, com o nome e as ações no alto e os dados em
+/** A ficha (28/12/2026, no meio da tela desde 29/12/2026): abre por cima da lista, com o nome e as ações no alto e os dados em
  *  linhas. Fecha no ×, no Esc e fora dela, e o foco volta para a linha (useJanela). A ação roda depois que ela saiu. */
 function PainelDaPessoa({ nome, cargo, acoes, aoFechar, children }: { nome: string; cargo: string; acoes: AcaoDaFicha[]; aoFechar: () => void; children: ReactNode }) {
   const fundo = useRef<HTMLDivElement>(null), painel = useRef<HTMLDivElement>(null), saindo = useRef(false);
@@ -383,12 +383,12 @@ function PainelDaPessoa({ nome, cargo, acoes, aoFechar, children }: { nome: stri
     if (!animacoesPedidas() || !fundo.current || !painel.current) { fim(); return; }
     const jeito = { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' as const };
     fundo.current.animate([{ opacity: 1 }, { opacity: 0 }], jeito);
-    void painel.current.animate([{ translate: '0 0' }, { translate: '100% 0' }], jeito).finished.catch(() => undefined).then(fim);
+    void painel.current.animate([{ scale: 1, translate: '0 0' }, { scale: .96, translate: '0 10px' }], jeito).finished.catch(() => undefined).then(fim);
   };
   useJanela(painel, () => sair());
   useLayoutEffect(() => {
     if (!animacoesPedidas()) return;
-    const a = painel.current?.animate([{ translate: '100% 0' }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    const a = painel.current?.animate([{ opacity: 0, scale: .94, translate: '0 14px' }, { opacity: 1, scale: 1, translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
     return () => a?.cancel();
   }, []);
   return createPortal(
@@ -484,8 +484,6 @@ export function DepartamentoPessoal(props: DaCasca) {
     return (
       <PainelDaPessoa nome={f.nome} cargo={f.cargoOuFuncao} aoFechar={fechar} acoes={[
         ...(f.ativo ? [{ rotulo: 'Programar férias', classe: 'principal', fazer: () => void abrirPedido('ferias', vm.novasFerias(f.nome)) }] : []),
-        // a solicitação já vai com o nome da pessoa (atestado, mudança de dado)
-        { rotulo: 'Abrir solicitação', fazer: () => props.irPara('chamados', { novoChamado: { tipo: 'outro', titulo: 'Sobre ' + f.nome } }) },
         ...(f.ativo ? [{ rotulo: 'Demitir', classe: 'cli-fp-demitir', fazer: () => void abrirPedido('demissao', vm.novaDemissao(f.nome)) }] : []),
       ]}>
         <dl className="cli-fp-dados">
@@ -531,11 +529,12 @@ export function DepartamentoPessoal(props: DaCasca) {
 
   const { ativos, vencendo, socios } = vm.numeros;
   // um número só: quem está na lista (só com o sócio do RH NET, ele)
-  const [quantos, unidade]: [number, string] = vm.mostrarSaidas ? [vm.saidas, vm.saidas === 1 ? 'inativo' : 'inativos']
+  const naLista = vm.funcionarios.length + vm.rhnet.length, soUma = vm.quem === 'contratados' || vm.quem === 'experiencia';
+  const [quantos, unidade]: [number, string] = soUma ? [naLista, vm.quem === 'experiencia' ? 'em experiência' : naLista === 1 ? 'contratado' : 'contratados'] : vm.mostrarSaidas ? [vm.saidas, vm.saidas === 1 ? 'inativo' : 'inativos']
     : ativos || !socios ? [ativos, ativos === 1 ? 'ativo' : 'ativos'] : [socios, socios === 1 ? 'sócio no pró-labore' : 'sócios no pró-labore'];
   // quem está na lista e não entra na conta dos ativos: sem dizer, "5 ativos" com 7 linhas não fecha
   const emAdmissao = vm.rhnet.filter(c => c.selo).length;
-  const tambem = vm.mostrarSaidas || !ativos ? '' : [socios > 0 && socios + (socios === 1 ? ' sócio' : ' sócios'), emAdmissao > 0 && emAdmissao + ' em admissão'].filter(Boolean).join(' e ');
+  const tambem = soUma || vm.mostrarSaidas || !ativos ? '' : [socios > 0 && socios + (socios === 1 ? ' sócio' : ' sócios'), emAdmissao > 0 && emAdmissao + ' em admissão'].filter(Boolean).join(' e ');
   const colunaDoTempo = vm.mostrarSaidas ? 'Saiu em' : 'Registrado há';
   const temSelo = [...vm.funcionarios, ...vm.rhnet].some(x => x.selo);
   // sem o salário de ninguém (o cadastro do DP não traz), a coluna sai: só com traços, não diz nada (29/12/2026)
@@ -577,13 +576,12 @@ export function DepartamentoPessoal(props: DaCasca) {
                 <Valor v={String(quantos)} unidade={unidade} />
                 {tambem && <span className="cli-rg-tambem">{tambem}</span>}
                 {/* o número das férias leva à aba Férias e já abre o pedido de quem tem mais pressa (23/11/2026) */}
-                {vencendo > 0 && !vm.mostrarSaidas && <button type="button" className="cli-rg-vencendo" onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{vencendo} com férias vencendo<Icone nome="chevronRight" width={14} height={14} /></button>}
+                {vencendo > 0 && vm.quem === 'ativos' && <button type="button" className="cli-rg-vencendo" onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{vencendo} com férias vencendo<Icone nome="chevronRight" width={14} height={14} /></button>}
                 {/* a busca e o filtro só com funcionário pelas guias (só com o sócio do RH NET, não há o que filtrar) */}
                 {vm.temFuncionarios && <div className="cli-rg-procurar">
-                  {vm.saidas > 0 && <div className="cli-rg-filtro" role="group" aria-label="Quem mostrar">
-                    <button type="button" aria-pressed={!vm.mostrarSaidas} onClick={vm.verAtivos}>Ativos</button>
-                    <button type="button" aria-pressed={vm.mostrarSaidas} onClick={vm.verSaidas}>Inativos</button>
-                  </div>}
+                  <div className="cli-rg-filtro" role="group" aria-label="Quem mostrar">
+                    {vm.filtros.map(x => <button key={x.id} type="button" aria-pressed={x.ativo} title={x.id === 'experiencia' ? 'Até 90 dias da admissão' : undefined} onClick={x.escolher}>{x.rotulo}</button>)}
+                  </div>
                   <label className="cli-busca cli-reg-busca">
                     <Icone nome="search" width={17} height={17} />
                     <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Nome, CPF ou matrícula" aria-label="Buscar funcionário" />
@@ -600,7 +598,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                     tempo={c.tempo || '—'} salario="—" />)}
                 </ListaDoQuadro>
               </div> : <p className="cli-rg-ninguem">{vm.busca ? <>Ninguém com esse nome. <button type="button" className="cli-link-mini" onClick={() => vm.mudarBusca('')}>Limpar a busca</button></>
-                : vm.mostrarSaidas ? 'Nenhum funcionário inativo.' : 'Nenhum funcionário ativo.'}</p>}
+                : vm.quem === 'experiencia' ? 'Ninguém em período de experiência.' : vm.mostrarSaidas ? 'Nenhum funcionário inativo.' : 'Nenhum funcionário ativo.'}</p>}
             </>
           ) : <Vazio icone="equipe" titulo="Nenhum funcionário no registro" texto="Os funcionários aparecem aqui quando o escritório faz o registro deles." />}
         </Quadro>

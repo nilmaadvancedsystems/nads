@@ -30,7 +30,7 @@
 .cli-app .cli-rg-vencendo:hover{background:color-mix(in srgb,var(--warn) 10%,transparent);}
 .cli-app .cli-rg-procurar{display:flex;align-items:center;gap:12px;margin-left:auto;}
 .cli-app .cli-rg-filtro{display:flex;flex:none;gap:4px;}
-.cli-app .cli-rg-filtro button{height:38px;padding:0 15px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:15px;cursor:pointer;}
+.cli-app .cli-rg-filtro button{height:38px;padding:0 15px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:15px;white-space:nowrap;cursor:pointer;}
 .cli-app .cli-rg-filtro button:hover{background:var(--cli-passa);color:var(--ink);}
 .cli-app .cli-rg-filtro button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font-weight:500;}
 .cli-app .cli-rg-procurar .cli-busca.cli-reg-busca{flex:0 1 270px;width:270px;margin:0;}
@@ -62,8 +62,8 @@
 @container (max-width:600px){
   .cli-app .cli-rg-alto{padding:14px 18px;}
   .cli-app .cli-rg-procurar{flex-wrap:wrap;}
-  .cli-app .cli-rg-filtro{flex:1 1 100%;}
-  .cli-app .cli-rg-filtro button{height:44px;}
+  .cli-app .cli-rg-filtro{flex:1 1 100%;flex-wrap:wrap;min-width:0;}
+  .cli-app .cli-rg-filtro button{flex:1 1 40%;height:44px;}
   .cli-app .cli-rg-procurar .cli-reg-busca input[type="text"]{min-height:44px;font-size:16px;}
   .cli-app .cli-rg-cabecalho,.cli-app .cli-rg-dado.tempo,.cli-app .cli-rg-selo:empty{display:none;}
   .cli-app .cli-rg-tabela{border-top:1px solid var(--cli-fio);}
@@ -76,9 +76,9 @@
   .cli-app .cli-rg-pessoa:has(> .cli-rg-selo:empty) > .cli-rg-dado.valor{grid-row:1 / span 2;}
 }
 
-/* a ficha: entra pela direita, solta da borda; o nome e as ações ficam parados e os dados rolam */
-.modal-overlay.cli-fp-fundo[data-saida-propria]{z-index:70;align-items:stretch;justify-content:flex-end;padding:10px;overflow:hidden;}
-.cli-app.cli-fp{display:flex;flex-direction:column;width:min(500px,100%);min-height:0;overflow:hidden;border:1px solid var(--cli-linha);border-radius:20px;background:var(--cli-cartao);box-shadow:var(--shadow-lg);}
+/* a ficha: uma janela no meio, da altura do que tem dentro; o nome e as ações ficam parados e os dados rolam */
+.modal-overlay.cli-fp-fundo[data-saida-propria]{z-index:70;align-items:center;justify-content:center;padding:20px;overflow:hidden;}
+.cli-app.cli-fp{display:flex;flex-direction:column;width:min(520px,100%);max-height:100%;min-height:0;overflow:hidden;border:1px solid var(--cli-linha);border-radius:20px;background:var(--cli-cartao);box-shadow:var(--shadow-lg);}
 .cli-app.cli-fp .cli-fp-topo{flex:none;padding:24px 28px 20px;border-bottom:1px solid var(--cli-fio);}
 .cli-app.cli-fp .cli-fp-quem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;}
 .cli-app.cli-fp .cli-fp-quem h2{font-size:21px;font-weight:500;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;}
@@ -102,12 +102,11 @@
 .cli-app .cli-recibo-nome b{font-size:16px;font-weight:400;}
 .cli-app .cli-recibo-nome .hint{font-size:14px;}
 @media (max-width:640px){
-  .modal-overlay.cli-fp-fundo[data-saida-propria]{padding:0;}
-  .cli-app.cli-fp{width:100%;border:0;border-radius:0;}
-  .cli-app.cli-fp .cli-fp-topo{padding:calc(18px + env(safe-area-inset-top)) 18px 16px;}
+  .modal-overlay.cli-fp-fundo[data-saida-propria]{padding:14px;}
+  .cli-app.cli-fp .cli-fp-topo{padding:18px 18px 16px;}
   .cli-app.cli-fp .cli-fp-fechar{width:44px;height:44px;margin:-6px -10px 0 0;}
   .cli-app.cli-fp .cli-fp-acoes .cli-q-pilula{flex:1 1 auto;justify-content:center;height:44px;}
-  .cli-app.cli-fp .cli-fp-corpo{padding:6px 18px calc(28px + env(safe-area-inset-bottom));}
+  .cli-app.cli-fp .cli-fp-corpo{padding:6px 18px 18px;}
   .cli-app .cli-recibo .cli-q-pilula{height:44px;}
 }
 

@@ -23,7 +23,7 @@ function Recorte({ item }: { item: Item }) {
     }, 250);
     return () => clearInterval(t);
   }, [tela, parte, nome, menu]);
-  const escala = caixa ? Math.min(1, 360 / caixa.w, 260 / caixa.h) : 1;
+  const escala = caixa ? Math.min(1, (caixa.w > caixa.h * 6 ? 900 : 360) / caixa.w, 260 / caixa.h) : 1;
   return (
     <span className={'rev-recorte' + (caixa ? ' pronto' : '')} style={caixa ? { width: caixa.w * escala, height: caixa.h * escala } : undefined}>
       <iframe ref={ref} tabIndex={-1} aria-hidden="true" title={nome} src={'/cliente/exemplo/' + tela + (id ? '?mostrar=' + id : '')}

@@ -599,3 +599,12 @@ export function marcarNoCalendario(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, c
   if (fase === 'inicio' || !ini || meioDia(c) <= meioDia(ini)) return { inicio: clicado, dias: p.dias, fase: 'fim' };
   return { inicio: p.inicio, dias: textoDosDias(Math.round((meioDia(c) - meioDia(ini)) / DIA) + 1), fase: 'inicio' };
 }
+
+/** Em período de experiência (29/12/2026): até 90 dias da admissão ('aaaa-mm-dd'), o máximo que a CLT deixa (45 + 45). O contrato em si
+ *  não vem para a Área; sem a data da admissão, não dá para saber, e a pessoa conta como contratada. */
+export function emExperiencia(admissao: string | undefined, hoje: Date): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(admissao ?? '');
+  if (!m) return false;
+  const dias = Math.round((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) / 86400000);
+  return dias >= 0 && dias < 90;
+}

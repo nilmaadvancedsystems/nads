@@ -13,7 +13,7 @@ import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
-import { tempoDeEmpresa } from '../dados/regras';
+import { tempoDeEmpresa, emExperiencia } from '../dados/regras';
 import { donoQueNaoRepete, fraseCurtaDasFerias, notaDasFerias, resumoDoRegistro } from '../dados/registroEnxuto';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -44,7 +44,10 @@ export function useDp({ token, area, hoje }: DaCasca) {
   // a busca geral abre esta tela com a busca já preenchida (13/11/2026)
   const { state } = useLocation();
   const [busca, setBusca] = useState(() => ((state ?? {}) as PedidoDaTela).busca ?? '');
-  const [mostrarSaidas, setMostrarSaidas] = useState(false);
+  // quem a lista mostra (29/12/2026: "filtrar periodo de experiencia e contratado")
+  const [quem, setQuem] = useState<'ativos' | 'contratados' | 'experiencia' | 'inativos'>('ativos');
+  const mostrarSaidas = quem === 'inativos';
+  const passa = (admissao: string | undefined) => quem === 'ativos' || emExperiencia(admissao, hoje) === (quem === 'experiencia');
   // (27/11/2026: "faz puxar o recibo de pró-labore pelo sci report") os recibos de cada pessoa, publicados no SCI Report
   const [recibos, setRecibos] = useState<ac.ReciboDoSci[]>([]);
   useEffect(() => {
@@ -127,7 +130,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
   const nomesAtivos = funcionarios.filter(f => f.ativo).map(f => nomeDaPessoa(f.nome));
   const soNaFolha = [...new Set(doRh.filter(c => c.naFolha && !c.socio).map(c => nomeDaPessoa(c.nome)))].filter(n => !nomesAtivos.some(a => sem(a) === sem(n)));
   // a equipe: os ativos ou quem saiu (um ou outro), com a busca
-  const visiveis = funcionarios.filter(f => (mostrarSaidas ? !f.ativo : f.ativo) && (!b || sem(f.nome + ' ' + f.cpf + ' ' + f.matricula).includes(b)))
+  const visiveis = funcionarios.filter(f => (mostrarSaidas ? !f.ativo : f.ativo && passa(f.admissao)) && (!b || sem(f.nome + ' ' + f.cpf + ' ' + f.matricula).includes(b)))
     .sort((x, y) => nomeDaPessoa(x.nome).localeCompare(nomeDaPessoa(y.nome)));
   const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
@@ -238,7 +241,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     // o cadastro no RH NET da SCI (25/11/2026; "integra isso mais bonito"): no mesmo cartão da equipe, sem salário. Quem
     // já está pelas guias do FGTS (o mesmo CPF mascarado) não aparece duas vezes
     temRhNet: doRh.length > 0,
-    rhnet: mostrarSaidas ? [] : doRh.filter(c => !b || sem(c.nome).includes(b) || c.cpf.includes(busca.trim())).map(c => ({
+    rhnet: mostrarSaidas ? [] : doRh.filter(c => quem === 'ativos' || (c.naFolha && !c.socio && passa(c.entrada))).filter(c => !b || sem(c.nome).includes(b) || c.cpf.includes(busca.trim())).map(c => ({
       id: c.id, nome: nomeDaPessoa(c.nome), tipo: c.tipo || 'Funcionário', sub: (c.tipo || 'Funcionário') + (!c.naFolha && c.entrada ? ' · entrada em ' + dataBr(c.entrada) : ''), cpf: c.cpf || '—', situacao: c.situacao || 'No sistema de folha',
       // (26/11/2026: "nao tem como abrir o funcionario com click") a ficha: o que a situação quer dizer
       explica: c.naFolha ? 'Está na folha do escritório (sistema de folha da SCI).'
@@ -285,7 +288,9 @@ export function useDp({ token, area, hoje }: DaCasca) {
     })),
     ativosN: funcionarios.filter(f => f.ativo).length,
     saidas: funcionarios.filter(f => !f.ativo).length,
-    mostrarSaidas, verAtivos: () => setMostrarSaidas(false), verSaidas: () => setMostrarSaidas(true),
+    mostrarSaidas, quem,
+    filtros: [{ id: 'ativos' as const, rotulo: 'Ativos' }, { id: 'contratados' as const, rotulo: 'Contratados' }, { id: 'experiencia' as const, rotulo: 'Em experiência' },
+      ...(funcionarios.some(f => !f.ativo) ? [{ id: 'inativos' as const, rotulo: 'Inativos' }] : [])].map(x => ({ ...x, ativo: x.id === quem, escolher: () => setQuem(x.id) })),
     vista, verDoc: (id: string) => vista.ver(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
     // o mesmo padrão da Central (13/11/2026): as setas andam pelos documentos do mês; a folha do mês num .zip
     setas: vista.setas(docsDoMes.map(d => d.id), id => repoAreaCliente.baixarDocumentoDp(token, id)),

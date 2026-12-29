@@ -2,6 +2,7 @@
 // neste navegador e sai em texto ("Copiar a lista"); quem tira ou devolve de verdade é dados/ocultos.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OCULTOS } from '../dados/ocultos';
+import { marcarTutorialVisto } from '../dados/tutorialVisto';
 
 export const LARGURA = 1430;
 export const ALTURA = 800;
@@ -41,6 +42,8 @@ function useGuardado(nome: string): [Item[], (f: (a: Item[]) => Item[]) => void]
 }
 
 export function useRevisao() {
+  // o convite do passeio não cobre a prévia, nem na primeira vez neste navegador
+  useState(() => marcarTutorialVisto('exemplo'));
   const [lado, setLado] = useState<'publicada' | 'ocultos'>('publicada');
   const [tela, setTela] = useState('inicio');
   const [mexer, setMexer] = useState(false);

@@ -244,7 +244,8 @@ function pessoalDeExemplo(hoje: Date): ac.ResumoDoPessoal {
     { id: 'f3', nome: 'JOAO PEREIRA', cpf: '***.774.105-**', matricula: '003', remuneracao: 2300, desde: '2022-06', ultimo, ativo: true,
       cargo: 'Vendedor', admissao: '2022-06-01', salarioBase: 2300, liquido: 2032.4, fonte: 'folha', afastadoDe: mesAtras(hoje, 1) + '-20', afastadoAte: mesAtras(hoje, 1) + '-24' },
     { id: 'f4', nome: 'MARIANA OLIVEIRA SILVA', cpf: '***.883.216-**', matricula: '007', remuneracao: 3800, desde: ano + '-01', ultimo, ativo: true },
-    { id: 'f5', nome: 'RODRIGO DE ALMEIDA', cpf: '***.554.906-**', matricula: '008', remuneracao: 1850, desde: ano + '-05', ultimo, ativo: true },
+    { id: 'f5', nome: 'RODRIGO DE ALMEIDA', cpf: '***.554.906-**', matricula: '008', remuneracao: 1850, desde: ultimo, ultimo, ativo: true,
+      cargo: 'Auxiliar de produção', admissao: ultimo + '-03', salarioBase: 1850, fonte: 'folha' },
     { id: 'f6', nome: 'PAULO HENRIQUE COSTA', cpf: '***.330.487-**', matricula: '005', remuneracao: 2100, desde: '2022-02', ultimo: mesAtras(hoje, 3), ativo: false },
   ];
   // a folha mês a mês (13/11/2026): 12 meses, crescendo com as admissões do ano
