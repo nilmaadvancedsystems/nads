@@ -663,8 +663,35 @@ function bancoDoTexto(texto, soConta) {
   }
   return melhor ? melhor.banco : null;
 }
+/**
+ * (29/12/2026) O cabeçalho do extrato: até a linha das colunas ("Data | Histórico | Valor") ou o primeiro lançamento (a linha que começa com a data e segue com texto).
+ * É ali que o banco se identifica; dos lançamentos para baixo, o nome de banco é o de quem recebeu ou pagou.
+ */
+function cabecalhoDoExtrato(texto) {
+  const linhas = norm(texto).slice(0, 2500).split('\n');
+  const fim = linhas.findIndex(l => (/\bDATA\b/.test(l) && /\b(HISTORICO|LANCAMENTO|DESCRICAO)\b/.test(l)) || /^\s*\d{2}\/\d{2}(\/\d{2,4})?\s+(?!\d{2}\/|A\b|ATE\b)[A-Z]{3,}/.test(l));
+  return (fim < 0 ? [] : linhas.slice(0, fim)).filter(l => !LINHA_DE_LANCAMENTO.test(l)).join('\n');
+}
+/**
+ * (29/12/2026: o "Extrato CAIXA 09-2026.pdf" que era do Bradesco) quem salvou errou o banco no nome: o cabeçalho do extrato diz o banco do conteúdo e não cita o do nome.
+ * Sem um cabeçalho que se reconheça, não decide.
+ */
+function cabecalhoDesmenteONome(texto, banco, doNome) {
+  const cab = cabecalhoDoExtrato(texto), reNome = (BANCOS.find(b => b[0] === doNome) || [])[1];
+  return !!cab && !!reNome && !reNome.test(cab) && bancoDoTexto(cab, true) === banco;
+}
+/** O nome do arquivo sem o nome do cliente (29/12/2026: em "Extrato CAIXA ESCOLAR EXEMPLO 09-2026.pdf", CAIXA é a empresa, não o banco): duas ou mais palavras seguidas dele. */
+function semONomeDoCliente(nome, cliente) {
+  let u = ' ' + norm(nome).replace(/[^A-Z0-9[\]]+/g, ' ') + ' ';
+  for (const n of cliente ? [cliente.razao, cliente.fantasia].concat(cliente.nomesAnteriores || []) : []) {
+    const p = norm(n || '').split(/[^A-Z0-9]+/).filter(Boolean);
+    for (let q = p.length; q >= 2; q--) for (let i = 0; i + q <= p.length; i++) u = u.replace(' ' + p.slice(i, i + q).join(' ') + ' ', ' ');
+  }
+  return u;
+}
 function bancoDoNome(nome) {
-  const u = ' ' + norm(nome).replace(/[^A-Z0-9]+/g, ' ') + ' ';
+  // CAIXA que não é o banco (29/12/2026): a caixa escolar, o livro, o fluxo e o fechamento de caixa
+  const u = (' ' + norm(nome).replace(/[^A-Z0-9]+/g, ' ') + ' ').replace(/ CAIXA ESCOLAR | (LIVRO|FLUXO|FECHAMENTO) (D[EO] )?CAIXA /g, ' ');
   // (25/11/2026) a transferência "X PARA Y" ("05-10 TRANSF. BB PARA ITAU R$32.000.pdf", "TRANSF. BB FILIAL PARA BNB"): o banco é o de onde saiu,
   // o de antes do "PARA" (o de depois é o do favorecido); sem banco antes do "PARA", o nome todo, como antes
   const i = u.indexOf(' PARA ');
@@ -3499,7 +3526,7 @@ function decidirPlanilha(entrada, ctx, ev, porHash) {
     const soCabecalho = norm((iCol >= 0 ? linhas.slice(0, iCol + 1) : linhas.slice(0, 4)).join('\n'));
     if (temColunas && !ehMaquininha(soCabecalho) && banco && !SO_MAQUININHA.has(banco) && (contasPl.length || bancoConteudo)) {
       const base = { tipo: 'EXTRATO', setor: 'CONTABIL', fonte: 'extrato do banco em planilha com o banco e a conta no cabeçalho (29/10/2026; 04, Bancários)' };
-      if (bancoConteudo && bancoNome && bancoConteudo !== bancoNome) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'BANCO_DIVERGENTE', confianca: 0.6, evidencias: ev.concat('conteúdo: ' + bancoConteudo + ' × nome do arquivo ou pasta: ' + bancoNome) });
+      if (bancoConteudo && bancoNome && bancoConteudo !== bancoNome && !cabecalhoDesmenteONome(textoPl, bancoConteudo, bancoNome)) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'BANCO_DIVERGENTE', confianca: 0.6, evidencias: ev.concat('conteúdo: ' + bancoConteudo + ' × nome do arquivo ou pasta: ' + bancoNome) });
       const pc = clientesPelasContas(contasPl, banco, cad);
       let cli = pc.clientes.length === 1 ? pc.clientes[0] : null, como = cli != null ? 'conta' : null, conf = cli != null ? 0.97 : 0;
       if (pc.clientes.length > 1) { const p = daPastaEntre(pc.clientes, entrada.rel, cad); if (p != null) { cli = p; como = 'conta'; conf = 0.95; } else return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'CLIENTE_AMBIGUO', confianca: 0.4, contaAmbigua: true, evidencias: ev.concat('a conta está em ' + pc.clientes.length + ' clientes do cadastro: ' + pc.contas.join('; ')) }); }
@@ -5916,16 +5943,17 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
   }
   // banco: cabeçalho fora dos lançamentos; senão o nome do arquivo (confiança menor)
   let banco = bancoDoTexto(bruto, regra.tipo !== 'MAQUININHAS');
-  let doNome = bancoDoNome(entrada.nome);
+  const nomeSemCliente = semONomeDoCliente(entrada.nome, ctx.cadastro && ctx.cadastro.porCod && ctx.cadastro.porCod.get(c.cliente));
+  let doNome = bancoDoNome(nomeSemCliente);
   // o código "[B0033]" do nome ("Extrato Mensal [B0033]_Janeiro2022.pdf") perde para o layout do conteúdo (28/10/2026: é o extrato
   // mensal do Itaú, "EXTRATOMENSAL / AG 5237 CC …")
   if (banco && doNome && banco !== doNome && !bancoDoNome(String(entrada.nome || '').replace(/\[B0?\d{3}\]/gi, ' '))) { ev.push('o banco pelo layout do conteúdo (' + banco + '), não pelo código do nome do arquivo'); doNome = banco; }
   // (29/12/2026: o "Extrato CAIXA 09-2026.pdf" que era do Bradesco) quem salvou errou o nome: vale o conteúdo quando ele não deixa dúvida, que é o cabeçalho próprio do
   // Bradesco ("Extrato de: Ag: 2557 | CC: … | Entre …") ou a conta escrita, que no cadastro é deste cliente no banco do conteúdo e não no do nome
-  if (regra.tipo === 'EXTRATO' && banco && doNome && banco !== doNome) {
+  if ((regra.tipo === 'EXTRATO' || regra.tipo === 'APLICACOES') && banco && doNome && banco !== doNome) {
     const escritas = contasDoDocumento(bruto, true);
     const temConta = b => ((ctx.cadastro && ctx.cadastro.contas) || []).some(x => x.codigo === c.cliente && x.banco === b && escritas.some(d => mesmaConta(d.conta, x.conta) && (!d.agencia || !x.agencia || d.agencia.base === x.agencia.base)));
-    if ((banco === 'BRADESCO' && /(^|\n)\s*EXTRATO DE: AG: \d{3,5} \| CC: [\d-]+ \| ENTRE /.test(u)) || (temConta(banco) && !temConta(doNome))) { ev.push('o nome do arquivo diz ' + doNome + ', mas o extrato é do ' + banco + ' (29/12/2026)'); doNome = banco; }
+    if ((banco === 'BRADESCO' && /(^|\n)\s*EXTRATO DE: AG: \d{3,5} \| CC: [\d-]+ \| ENTRE /.test(u)) || (temConta(banco) && !temConta(doNome)) || cabecalhoDesmenteONome(bruto, banco, doNome)) { ev.push('o nome do arquivo diz ' + doNome + ', mas o extrato é do ' + banco + ' (29/12/2026)'); doNome = banco; }
   }
   const reNome = doNome && (BANCOS.find(b => b[0] === doNome) || [])[1];
   if (banco && doNome && banco !== doNome && reNome && reNome.test(norm(bruto))) { ev.push('banco do nome do arquivo, também escrito no documento: ' + doNome); banco = doNome; }
@@ -5936,7 +5964,7 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
   let confBanco = 0.97, bancoUnico = false;
   // a trava do banco (Vitor, 28/10/2026): só o banco lido no conteúdo (ou o da conta lida no conteúdo) arquiva sozinho
   let bancoPeloConteudo = !!banco;
-  if (!banco) { banco = bancoDoNome(entrada.nome) || bancoDoNome(partesDoCaminho(entrada.rel).slice(-2, -1)[0] || ''); confBanco = 0.88; if (banco) ev.push('banco pelo nome do arquivo'); }
+  if (!banco) { banco = bancoDoNome(nomeSemCliente) || bancoDoNome(semONomeDoCliente(partesDoCaminho(entrada.rel).slice(-2, -1)[0] || '', ctx.cadastro && ctx.cadastro.porCod && ctx.cadastro.porCod.get(c.cliente))); confBanco = 0.88; if (banco) ev.push('banco pelo nome do arquivo'); }
   if (!banco && PELA_CONTA_DO_CADASTRO.includes(regra.tipo)) {
     // sem o nome do banco no texto nem no arquivo (28/10/2026: o extrato do BNB "bancodonordeste3.pdf"): o banco da conta do
     // cadastro que decidiu o cliente — a agência e a conta lidas batem com uma conta só dele, de um banco só

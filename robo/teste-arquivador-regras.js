@@ -134,6 +134,21 @@ igual('DARF de DCTFWeb no Simples: 16. DARF, INSS (05a, 05d §4)', [d.acao, d.de
   igual('duas guias "Diversos" no mesmo PDF: continua sem separar', decidir({ nome: 'DARF.pdf', texto: [p1, p1.replace('23/11/2026', '23/12/2026')] }).motivo, 'PDF_COMPOSTO_NAO_SEPARADO');
   igual('DARF de um período só: o da apuração, mesmo com "DIVERSOS" no texto', so(decidir({ nome: 'DARF.pdf', texto: [div(['PA:09/2026 Vencimento:20/10/2026'], 'setembro/2026\nServiços diversos')] })), ['ARQUIVAR', certo[1].replace(/11$/, '09'), certo[2].replace('11-2026', '09-2026'), false]);
 }
+// 29/12/2026 (o dono: "situações como a de hoje, onde um extrato do Bradesco não foi arquivado por ter caixa no nome"): o banco errado no nome, em qualquer banco (dados inventados)
+{
+  const cadB = R.montarCadastro([{ codigo: 54, razao: 'SERRALHERIA EXEMPLO LTDA', doc: '44.555.666/0001-81', regime: 'Simples' }, { codigo: 70, razao: 'CAIXA ESCOLAR EXEMPLO', doc: '22.333.444/0001-05', regime: 'Simples' }],
+    ['54 - SERRALHERIA EXEMPLO LTDA', '70 - CAIXA ESCOLAR EXEMPLO']);
+  const S = ['SERRALHERIA EXEMPLO LTDA', '44.555.666/0001-81'], E = ['CAIXA ESCOLAR EXEMPLO', '22.333.444/0001-05'];
+  const onde = (quem, nome, texto) => { const x = R.decidir({ nome, rel: '2026-09\\' + quem[0] + '\\' + nome, texto: [texto] }, { cadastro: cadB, hoje: new Date(2026, 11, 29) }); return x.acao === 'ARQUIVAR' ? x.destinoRelativo.split('\\').pop() : x.motivo; };
+  const SIC = (q, extra) => 'SICOOB - SISTEMA DE COOPERATIVAS DE CREDITO DO BRASIL\nPLATAFORMA DE SERVICOS FINANCEIROS DO SICOOB - SISBR\nEXTRATO CONTA CORRENTE\nCOOP.: 3144-1 / SICOOB EXEMPLO\nCONTA: 12.345-6 / ' + q[0] + '\nCNPJ: ' + q[1] + '\nPERIODO: 01/09/2026 - 30/09/2026\nDATA HISTORICO VALOR\n02/09 PIX RECEBIDO 100,00C\n' + (extra || '');
+  const BB = (q, extra) => 'BANCO DO BRASIL\nExtrato de conta corrente\nCliente ' + q[0] + '\nCNPJ ' + q[1] + '\nAgência 1111-1 Conta corrente 12345-6\nPeríodo do extrato 09 / 2026\nLançamentos\n02/09/2026 Pix - Recebido 100,00 C\n' + (extra || '');
+  const PAGO = '05/09/2026 PAGTO CAIXA ECONOMICA FEDERAL 50,00 D';
+  igual('nome com o banco errado: vale o cabeçalho do extrato', [onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S)), onde(S, 'Extrato ITAU 09-2026.pdf', SIC(S)), onde(S, 'Extrato CAIXA 09-2026.pdf', BB(S))], ['SICOOB', 'SICOOB', 'BANCO DO BRASIL']);
+  igual('o pagamento à Caixa no meio dos lançamentos não faz o extrato ser da Caixa', [onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S, PAGO)), onde(S, 'Extrato CAIXA 09-2026.pdf', BB(S, PAGO))], ['SICOOB', 'BANCO DO BRASIL']);
+  igual('CAIXA no nome da empresa não é o banco', onde(E, 'Extrato CAIXA ESCOLAR EXEMPLO 09-2026.pdf', SIC(E)), 'SICOOB');
+  igual('o cabeçalho cita os dois bancos: continua valendo o do nome, que também está escrito', onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S).replace('EXTRATO CONTA CORRENTE', 'CAIXA ECONOMICA FEDERAL\nEXTRATO CONTA CORRENTE')), 'CAIXA');
+  igual('sem cabeçalho que se reconheça: continua sem escolher', onde(S, 'Extrato CAIXA 09-2026.pdf', 'EXTRATO CONTA CORRENTE\n' + S[0] + '\nCNPJ: ' + S[1] + '\nPERIODO: 01/09/2026 - 30/09/2026\nSALDO 10,00\nSICOOB EXEMPLO\n'), 'BANCO_DIVERGENTE');
+}
 // 29/12/2026: os quatro que o dono mostrou em "Para resolver" (os layouts de verdade, com dados inventados)
 {
   const cadQ = R.montarCadastro([
