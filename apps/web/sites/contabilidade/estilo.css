@@ -148,11 +148,6 @@ section { position: relative; overflow-x: clip; }
 .titulo .cor { color: var(--rubor); }
 .hero-acoes { flex-direction: column; width: 100%; margin-top: 28px; }
 /* o que ficava no menu: o telefone e a Área do Cliente, logo abaixo dos botões */
-.hero-links { display: flex; align-items: center; justify-content: space-between; gap: 0 12px; width: 100%; margin-top: 6px; }
-.hero-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1.0625rem; font-weight: 600; white-space: nowrap; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; color: #FBE6E7; transition: text-decoration-color .25s ease; }
-.hero-links .links-area { font-weight: 700; color: #FFFFFF; }
-.hero-links .i { width: 19px; height: 19px; stroke-width: 2; transition: transform .4s var(--assentar); }
-@media (hover: hover) { .hero-links a:hover { text-decoration-color: currentColor; } .hero-links .links-area:hover .i { transform: translateX(4px); } }
 
 /* a cena: um ponto no eixo da página; as peças se medem a partir dele, em em, e passam do pé da primeira tela (quem corta é a .hero).
    1em acompanha a largura e, em tela alta, a altura que sobra embaixo do texto */
@@ -300,14 +295,11 @@ section { position: relative; overflow-x: clip; }
   .titulo { font-size: clamp(2rem, 9.6vw, 2.5rem); }
   .hero-acoes { gap: 8px; margin-top: 22px; }
   .hero-acoes .bt { min-height: 48px; padding-block: 8px; }
-  .hero-links { margin-top: 2px; }
   .cena { margin-top: 8px; }
 }
 @media (min-width: 600px) {
   .hero-grade { padding-top: 48px; }
   .hero-acoes { flex-direction: row; justify-content: center; }
-  .hero-links { justify-content: center; }
-  .hero-links a + a::before { content: ''; width: 5px; height: 5px; margin-inline: 2px 6px; border-radius: 50%; background: rgb(255 255 255 / 45%); }
   .cena { margin-top: 20px; }
 }
 /* tela deitada: o leque inteiro, com o celular no eixo, o cartão do N de um lado e a guia paga do outro */
@@ -331,8 +323,7 @@ section { position: relative; overflow-x: clip; }
   .hero-grade { min-height: calc(100svh + 96px); padding-top: clamp(26px, 4.6svh, 80px); }
   .titulo { font-size: clamp(2.75rem, min(4.4vw, 8svh), 5.25rem); line-height: 1.06; }
   .titulo .l { white-space: nowrap; }
-  .hero-acoes { margin-top: clamp(26px, 4.4svh, 52px); }
-  .hero-links { margin-top: clamp(0px, .7svh, 12px); }
+  .hero-acoes { margin-top: clamp(26px, 4.4svh, 52px); margin-bottom: clamp(14px, 2.6svh, 32px); }
   .cena { margin-top: clamp(10px, 2svh, 34px); }
 }
 /* tela grande: os botões e a linha do telefone sobem um degrau, para não sumirem embaixo do título */
@@ -340,8 +331,6 @@ section { position: relative; overflow-x: clip; }
   .hero-acoes { gap: 14px; }
   .hero-acoes .bt { min-height: 62px; padding: 14px 34px; font-size: 1.25rem; }
   .hero-acoes .bt .i { width: 27px; height: 27px; }
-  .hero-links a { gap: 10px; font-size: 1.25rem; }
-  .hero-links .i { width: 22px; height: 22px; }
 }
 /* notebook baixo: o bloco de texto se junta (menos espaço entre a linha de apoio, os botões e o telefone; botões e linha do
    telefone mais baixos; o título e o respiro de cima cedem um nada) e a altura que sobra vai para o leque, que encolhe um nada
@@ -349,10 +338,8 @@ section { position: relative; overflow-x: clip; }
 @media (min-width: 900px) and (max-height: 740px) {
   .hero-grade { padding-top: clamp(24px, 4.3svh, 40px); }
   .titulo { font-size: clamp(2.75rem, min(4.4vw, 7.6svh), 5.25rem); }
-  .hero-acoes { margin-top: clamp(24px, 3.8svh, 32px); }
+  .hero-acoes { margin-top: clamp(24px, 3.8svh, 32px); margin-bottom: clamp(14px, 2.6svh, 32px); }
   .hero-acoes .bt { min-height: 48px; padding-block: 8px; }
-  .hero-links { margin-top: clamp(4px, .9svh, 8px); }
-  .hero-links a { min-height: 32px; }
   .cena { margin-top: clamp(10px, 1.9svh, 16px); font-size: clamp(9px, min(100vw / 74, (100svh - 166px) / 46.6, max(.83vw, (100svh - 420px) / 30)), 17px); }
 }
 /* janela mais larga que o leque (sobra vinho dos dois lados): as lâminas fecham e passam a ser a espessura do leque, uma
@@ -731,28 +718,22 @@ section { position: relative; overflow-x: clip; }
 .esc-frase { font-size: clamp(2.6rem, 11.4vw, 3.6rem); line-height: 1.04; letter-spacing: -.03em; text-wrap: wrap; }
 .esc-frase .p { display: block; width: fit-content; }
 .esc-frase .cor { color: var(--rubor); }
-.mosaico { order: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 440px; margin-inline: auto; }
-.pc { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; aspect-ratio: 1; }
-.pc-f { position: absolute; inset: 0; }
-.pc .i { position: absolute; inset: 28%; width: 44%; height: 44%; stroke-width: 2.6; }
-.pc.disco .pc-f { border-radius: 50%; }
-.pc.petala .pc-f { border-radius: 50% 50% 22% 50%; }
-.pc.folha .pc-f { border-radius: 50% 22% 50% 22%; }
-.pc.arco .pc-f { border-radius: 50% 50% 22% 22%; }
-.g1 .pc-f { rotate: 90deg; }
-.g2 .pc-f { rotate: 180deg; }
-.g3 .pc-f { rotate: 270deg; }
-.c-carmim { color: #FFFFFF; } .c-carmim .pc-f { background: #C8323A; }
-.c-claro { color: var(--rubor); } .c-claro .pc-f { background: #953040; }
-.c-rose { color: var(--vinho); } .c-rose .pc-f { background: var(--rubor); }
-.c-prata { color: var(--vinho); } .c-prata .pc-f { background: var(--prata); }
-.pc-n { grid-column: span 2; grid-row: span 2; }
-.pc-n .pc-f { border-radius: 50%; background: #FFFFFF; }
-.pc-n > svg { position: absolute; left: 31%; top: 19%; width: 38%; height: 62%; overflow: visible; }
+/* o mapa: um pedaço do centro de Taiobeiras em volume, solto sobre o vinho, com o escritório e os vizinhos */
+.mapa { order: 2; width: 100%; max-width: 520px; margin-inline: auto; }
+.mapa-quadro { display: block; border-radius: 40px; }
+.mapa-quadro > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mapa text { font-family: var(--fonte); font-size: 23px; font-weight: 700; letter-spacing: -.01em; fill: var(--vinho-fundo); }
+.mapa-ponto rect, .mapa-placa path { filter: drop-shadow(0 6px 8px rgb(60 8 14 / 35%)); }
+.mapa-placa path { fill: #FFFFFF; }
+.mapa .placa-nome { font-size: 26px; }
+.mapa .placa-rua { font-size: 19.5px; font-weight: 600; letter-spacing: 0; fill: var(--apoio); }
+.mapa-ponto, .mapa-casa, .mapa-pino, .mapa-placa { transform-box: fill-box; transform-origin: 50% 100%; }
+.mapa .mapa-fonte { max-width: none; margin-top: 18px; text-align: right; font-size: .8125rem; color: #EFC6CA; }
+.mapa-fonte a { color: inherit; text-underline-offset: 3px; }
 @media (min-width: 900px) {
   .esc { margin-top: 84px; padding-block: 34px 128px; border-radius: 0 0 50% 50% / 0 0 84px 84px; }
   .esc-grade { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; }
-  .mosaico { max-width: 500px; gap: 12px; margin-right: 0; }
+  .mapa { max-width: 640px; margin-right: 0; } .mapa-quadro { margin-inline: -20px -64px; }
   .esc-frase { font-size: clamp(3.2rem, 5.5vw, 5rem); }
   .esc-texto .acende { font-size: clamp(1.5rem, 2.15vw, 1.875rem); }
 }
@@ -764,7 +745,6 @@ section { position: relative; overflow-x: clip; }
 .qc-t { display: contents; }
 .qc h3 { align-self: end; }
 .qc p { align-self: start; margin-top: 6px; color: var(--apoio); }
-.qc .bt { grid-column: 1 / -1; justify-self: start; margin-top: 18px; }
 .qc .cena-svg { grid-area: 1 / 2 / 3 / 3; width: 100%; height: auto; }
 .cena-svg g { transform-box: fill-box; transform-origin: 50% 50%; }
 /* o toldo desce e a placa endireita a partir de cima; a planta se firma a partir do pé */
@@ -795,7 +775,6 @@ section { position: relative; overflow-x: clip; }
   .qc-abrir, .qc-trocar { grid-column: span 7; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 272px); padding-left: 44px; padding-right: 30px; }
   .qc-abrir .qc-t, .qc-trocar .qc-t { display: block; }
   .qc-abrir .cena-svg, .qc-trocar .cena-svg { grid-area: 1 / 2; }
-  .qc-abrir .bt, .qc-trocar .bt { padding-inline: 24px; white-space: nowrap; }
   .qc-simples, .qc-rural { grid-column: span 5; }
   .campo { height: 172px; }
   .qc-rural { padding-top: 28px; }
@@ -821,10 +800,6 @@ section { position: relative; overflow-x: clip; }
 .passo-luz .i { width: 46px; height: 46px; }
 .passo-ico b { position: absolute; right: -2px; bottom: 0; display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid var(--carmim); border-radius: 50%; background: var(--vinho); color: #FFFFFF; font-size: 1.125rem; }
 .passo-t p { margin-top: 4px; text-wrap: balance; color: #FFEDEE; }
-.passos .acoes { margin-top: 40px; }
-.passos-fone { margin-top: 14px; text-align: center; color: #FFEDEE; }
-.passos-fone a { display: inline-flex; align-items: center; min-height: 44px; color: #FFFFFF; font-weight: 700; text-underline-offset: 4px; }
-@media (max-width: 599px) { .passos .bt { width: 100%; } }
 @media (min-width: 900px) {
   .caminho-v { display: none; }
   .caminho-h { display: block; left: 0; top: 0; width: 100%; height: 220px; overflow: visible; }
@@ -836,7 +811,6 @@ section { position: relative; overflow-x: clip; }
   .passo-ico b { width: 48px; height: 48px; border-width: 4px; font-size: 1.3125rem; }
   .passo-t { max-width: 300px; }
   .passo-t h3 { font-size: 1.5625rem; }
-  .passos .acoes { margin-top: 44px; }
 }
 
 /* ------------------------------------------------ dúvidas */
@@ -1120,15 +1094,8 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  /* sem as teclas: do mosaico fica só o N, grande e apagado, no fundo, como no rodapé */
-  .esc { overflow-x: clip; }
-  .esc-grade { position: static; }
-  .esc-texto { position: relative; z-index: 1; }
-  .mosaico { position: absolute; inset: 0; display: block; max-width: none; margin: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-  .mosaico .pc { display: none; }
-  .mosaico .pc-n { position: absolute; display: block; right: -70px; bottom: -40px; width: 250px; height: 408px; aspect-ratio: auto; opacity: .13; }
-  .pc-n .pc-f { display: none; }
-  .pc-n > svg { inset: 0; width: 100%; height: 100%; }
+  .mapa-quadro { margin-inline: -14px; }
+  .mapa .mapa-fonte { margin-top: 12px; text-align: center; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
   .quem { padding-bottom: calc(var(--secao) + 40px); }
@@ -1136,8 +1103,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .qc h3 { grid-area: 1 / 2; align-self: center; font-size: 1.25rem; }
   .qc .cena-svg { grid-area: 1 / 1; }
   .qc p { grid-column: 1 / -1; margin-top: 12px; }
-  .qc .bt { width: 100%; justify-self: stretch; margin-top: 16px; }
-  .qc-rural { min-height: 286px; }
+  .qc-rural { min-height: 232px; }
   .qc-rural p { margin-top: 6px; }
   .campo { height: 128px; }
 
@@ -1150,7 +1116,6 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .passo-luz .i { width: 32px; height: 32px; }
   .passo-ico b { width: 30px; height: 30px; font-size: .9375rem; }
   .caminho-v { left: 20px; top: 40px; width: 40px; height: calc(100% - 80px); }
-  .passos .acoes { margin-top: 32px; }
 
   /* dúvidas: as perguntas vêm logo depois do título */
   .baloes { display: none; }

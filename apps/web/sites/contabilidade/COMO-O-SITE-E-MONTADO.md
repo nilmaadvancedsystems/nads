@@ -23,7 +23,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 > É a tela que o dono escolheu, já na página definitiva. Os tempos da entrada animada foram mexidos depois deste texto: valem os do `site.js`.
 
 - **Onde:** `section.hero#topo`.
-- **Mostra:** o título "Os contadores que entendem do seu negócio", o nome do escritório e a cidade, dois botões (WhatsApp e "Quero abrir uma empresa"), o telefone e "Já sou cliente". Embaixo, três peças abertas em leque.
+- **Mostra:** o título "Os contadores que entendem do seu negócio", o nome do escritório e a cidade, dois botões (WhatsApp e "Já sou cliente", que leva à Área do Cliente). Embaixo, três peças abertas em leque.
 - **Peças:** `.hero-texto`; `.cena` (só enfeite) com o cartão do N (`.lq-n`, que traz "A gente cuida" e cinco serviços do escritório, em `.lq-nome` e `.lq-lista`), o celular da Área do Cliente (`.cel-hero`), a guia do mês (`.lq-guia`, com dados de exemplo) e duas lâminas cor de vinho atrás (`.lq-tom-a`, `.lq-tom-b`). O cartão, o celular e a guia têm três caixas cada um: `.camada` (rolagem), `.boia` (flutuar) e a peça em si (inclinação e entrada). As lâminas não flutuam.
 - **Movimento:** `abertura()` faz o texto entrar, o celular subir, o leque abrir, o N se desenhar e a guia passar de "A vencer" para "Pago". `boiar()` faz as três peças flutuarem. `profundidade()` move o leque na rolagem. Auxiliares: `abrirFolha()` e `soltarFolhas()`.
 - **CSS:** bloco "abertura". Há dois arranjos: deitado (leque inteiro) e em pé (celular no meio, os cartões aparecendo em fatia).
@@ -58,22 +58,22 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 - **Onde:** `section.esc#escritorio`.
 - **Mostra:** "Do imposto à folha, a gente faz", um parágrafo sobre o escritório e o botão "Como chegar".
-- **Peças:** a borda ondulada (`.onda`), o mosaico (`.mosaico`, um teclado de calculadora com o N) e o texto (`.esc-texto`).
-- **Movimento:** `escritorio()`: as teclas 7, ×, 3 e = afundam e o N responde. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
+- **Peças:** a borda ondulada (`.onda`), o mapa (`.mapa`, um SVG em volume com as ruas do OpenStreetMap de 29/12/2026, o escritório, a D'Farma, a Pink Bijoux e o Mercado; as outras casas são cenário; o crédito "© OpenStreetMap" é obrigatório) e o texto (`.esc-texto`).
+- **Movimento:** `escritorio()`: os vizinhos brotam do chão, o prédio do escritório sobe e a plaquinha pousa. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
 - **CSS:** bloco "o escritório".
 
 ### 6. Para quem
 
 - **Onde:** `section.quem#para-quem`.
 - **Mostra:** "Com quem a gente trabalha".
-- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional, Lucro Presumido e Lucro Real (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`).
+- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional, Lucro Presumido e Lucro Real (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`). Sem botões: a chamada é só a pílula do WhatsApp (o dono, 29/12/2026).
 - **Movimento:** `comQuem()`: a loja abre, a guia é conferida, o sol nasce, a pasta muda. Uma cena por vez.
 - **CSS:** bloco "com quem a gente trabalha".
 
 ### 7. Como começar
 
 - **Onde:** `section.passos#como-comecar`.
-- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento), dois botões e o telefone.
+- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento). Sem botões e sem telefone (o dono, 29/12/2026).
 - **Peças:** `.trilha`, o caminho desenhado (`.caminho-h` deitado, `.caminho-v` em pé) e `.passos-lista`.
 - **Movimento:** `comoComecar()`: o caminho se desenha com a rolagem, os círculos acendem e o botão chama no fim.
 - **CSS:** bloco "como começar".
@@ -130,11 +130,11 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 | Grupo de botões | `.acoes` (centralizado: `.acoes-meio`) | primeira tela, Área do Cliente, escritório, como começar |
 | Cartões | `.dep`, `.qc`, `.dado`, `.conversa`, `.trab-faixa`; na maquete, `.m-card` | cada um na sua seção |
 | Lista com vistos | `ul.vistos` | departamentos |
-| Formas dos números: pétala, disco, folha | `.f-petala`, `.f-disco`, `.f-folha` (sobre `.num`) | faixa dos números; o mosaico repete as formas (`.pc`) |
+| Formas dos números: pétala, disco, folha | `.f-petala`, `.f-disco`, `.f-folha` (sobre `.num`) | faixa dos números |
 | Medalhão do N | `.medalhao` | departamentos |
-| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, mosaico, maquete, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
+| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, mapa, maquete, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
 | Miniaturas (SVG, desenho em código dentro do HTML) | `.dep-cena`, `.cena-svg`, `.campo`, `.trab-cena`, `.baloes`, `.pino` | departamentos, para quem, currículo, perguntas, contato |
-| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. Os sinais das teclas do mosaico são desenhados no próprio lugar |
+| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. Os pontos do mapa são desenhados no próprio lugar |
 | Caixa que limita a largura | `.caixa` (até 1200 px de conteúdo) | todas as seções e o rodapé |
 | Título de seção | `.cabeca` (centralizado); somando `.cabeca-esq`, fica à esquerda | departamentos, Área e como começar; à esquerda, em "para quem" |
 | Palavra em destaque | `.cor` | nos títulos |
@@ -177,7 +177,7 @@ Ficam no começo do `estilo.css`, em `:root` (variáveis: o valor é escrito uma
 | 1024 px | medalhão no centro; Área com a lista ao lado; contato em dois blocos |
 | 1000, 1240 e 1600 px | ajustes da faixa do currículo, do contato e de telas grandes |
 
-**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, o escritório sem as teclas (só o N no fundo), departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
+**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
 
 A primeira tela nova tem as suas: **deitado** é a partir de 820 px e mais largo que alto; o resto é **em pé**. Há ainda ajustes para celular baixo, notebook baixo (até 740 px de altura) e tela grande.
 
@@ -227,7 +227,7 @@ Edite a `r3-vinho`. Depois de salvar, recarregue a página no servidor local. As
 |---|---|---|
 | WhatsApp (link) | `index.html`: procure `5538984221364` (17 links) | 55 + 38 + número, sem espaços. A mensagem pronta vem depois de `text=`, codificada (`%20` é espaço); há mensagens diferentes |
 | WhatsApp (escrito) | `index.html`: procure `98422-1364` (3: perguntas, contato, rodapé) | `&nbsp;` é um espaço que não quebra linha; mantenha |
-| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (6 links), `98838-4827` (5 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
+| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (4 links), `98838-4827` (3 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
 | E-mail | `index.html`: `nilmacontabilidade@gmail.com` (`ld+json`, perguntas, contato duas vezes, currículo) | no contato, trocar o link e o texto |
 | Endereço | `index.html`: procure `Martinho`: acha o texto (`ld+json`, perguntas, contato) e também os 4 links de mapa (`maps/search`; neles os espaços são `+` e `ê` é `%C3%AA`) | se mudarem o CEP, o bairro ou a cidade, procure também `39550-000`, `Centro` e `Taiobeiras` |
 | Horário | `index.html`: perguntas e `.dado-hora` | o desenho da semana é separado: larguras `.b-m`, `.b-t`, `.sexta .b-t` e posições `.sem-h em` no `estilo.css`, calculadas de 7h a 18h; os rótulos `7h`, `11h`, `13h`, `18h` estão no HTML |
@@ -274,6 +274,6 @@ O dono pediu que a Área do Cliente ficasse no mesmo endereço do site (`nilmaco
 - O dono conferir os textos (as regras de construção os tratam como provisórios).
 - Confirmar os números: o 300 foi ele que pediu; o "600 clientes atendidos" veio do site antigo (de 2023) e ele ainda não disse se muda.
 - CNPJ e CRC, para mostrar a linha escondida do rodapé.
-- Fotos do escritório e da equipe, se houver. O `index.html` tem comentários dizendo onde entrariam (primeira tela e mosaico).
+- Fotos do escritório e da equipe, se houver. O `index.html` tem comentários dizendo onde entrariam (primeira tela).
 - Apontar o domínio `nilmacontabilidade.com` para o site novo (o DNS fica na Hostinger; hoje ele ainda mostra o WordPress antigo).
 - Depois que o endereço novo firmar: os links que o escritório e os robôs mandam passam a sair com ele, e o app do Android passa a reconhecê-lo.

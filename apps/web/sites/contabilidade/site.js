@@ -7,7 +7,7 @@
 //   números          o contador gira e fecha no número: cada algarismo dá uma volta e para onde estava; a forma dá um pulso
 //   departamentos    cada miniatura faz o serviço do departamento, uma depois da outra: barras, visto, crachás, assinatura
 //   Área do Cliente  a maquete passeia pelas partes, na ordem da lista; nas guias, o DAS é carimbado "Pago"
-//   o escritório     a conta é feita: as teclas 7, ×, 3 e = afundam e o N responde; a frase e o parágrafo acendem na rolagem
+//   o escritório     os vizinhos brotam do chão no mapa e o prédio do escritório sobe; a frase e o parágrafo acendem na rolagem
 //   com quem         cada cartão conta a sua cena, uma por vez: a loja abre, a guia é conferida, o sol nasce, a pasta muda de mão
 //   como começar     o caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele; no fim, o botão chama
 //   dúvidas          a resposta abre macio e leva junto o que está embaixo; nos balões, um pergunta e o outro digita e responde
@@ -181,7 +181,7 @@ const linhaDoTempo = () => createTimeline({ autoplay: false, defaults: { duratio
 const rolando = (target, sync = COLA, enter = 'bottom top', leave = 'top bottom') => onScroll({ target, enter, leave, sync });
 
 /** As duas metades do N chegam pela diagonal e encaixam, a vermelha primeiro. A distância é em unidades do desenho do N
-    (720 de largura): 120 dá uns 40 px no notebook. É só da abertura: no medalhão e no mosaico o N já está fechado. */
+    (720 de largura): 120 dá uns 40 px no notebook. É só da abertura: no medalhão o N já está fechado. */
 function encaixarN(tl, base, quando) {
   const distancia = 120;
   tl.add(todos('.n-verm', base), { opacity: { from: 0, to: 1, duration: 240, ease: 'linear' }, x: [-distancia, 0], y: [-distancia, 0], duration: 800 }, quando)
@@ -285,7 +285,7 @@ function aoDesenhar(fazer) {
 /** A primeira tela, na ordem em que o olho anda: o texto; o aparelho, no eixo; o leque, que abre de trás dele; a marca, que
     se desenha no cartão branco; a prova, que é a guia paga. Uma coisa de cada vez, e nada some depois de aparecer.
     Os tempos contam de quando a tela começa a ser desenhada (aoDesenhar), não de quando o módulo roda:
-      0 a 1,1 s     o título, linha por linha; os dois botões; o telefone e "Já sou cliente"
+      0 a 1,1 s     o título, linha por linha; os dois botões (WhatsApp e "Já sou cliente")
       0,8 a 2 s     o aparelho da Área do Cliente sobe D.grande, no eixo
       0,94 a 2,14 s o leque abre de trás dele: o cartão do N, à esquerda
       1,08 a 2,28 s e a guia do mês, à direita (ainda "A vencer")
@@ -330,7 +330,6 @@ function entrar(comTitulo) {
   const cenaBox = um('.cena');
   const linhas = comTitulo ? todos('.titulo .l') : [];
   const acoes = comTitulo ? todos('.hero-acoes .bt') : [];
-  const links = comTitulo ? todos('.hero-links') : [];
   const celular = um('.cel-hero', cenaBox);
   const cartoes = [um('.lq-n', cenaBox), um('.lq-guia', cenaBox)];
   const laminas = [um('.lq-tom-a', cenaBox), um('.lq-tom-b', cenaBox)];
@@ -344,8 +343,7 @@ function entrar(comTitulo) {
   const tl = linhaDoTempo();
   if (comTitulo) {
     tl.add(linhas, { opacity: [0, 1], y: [14, 0], duration: 700, delay: stagger(120) }, 0)
-      .add(acoes, { opacity: [0, 1], y: [D.texto, 0], duration: 600, delay: stagger(100) }, 400)
-      .add(links, { opacity: [0, 1], duration: 500, ease: 'linear' }, 620);
+      .add(acoes, { opacity: [0, 1], y: [D.texto, 0], duration: 600, delay: stagger(100) }, 400);
   }
   // o leque: o aparelho primeiro (em pé, metade de cada cartão fica atrás dele, e sem ele haveria um vão no meio)
   const leque = comTitulo ? 800 : 100;
@@ -368,7 +366,7 @@ function entrar(comTitulo) {
   aoDesenhar(() => {
     const atraso = comTitulo ? Math.min(ADIANTA, window.performance.now() - NA_HORA) : 0;
     if (atraso > 0) tl.seek(atraso, true);
-    tocar(tl, [...linhas, ...acoes, ...links, celular, ...folhas, contorno, n, ...metades], () => {
+    tocar(tl, [...linhas, ...acoes, celular, ...folhas, contorno, n, ...metades], () => {
       soltarFolhas(folhas);
       for (const b of acoes) entrando.delete(b);
       // a prova, logo depois do encaixe do N: o carimbo da guia dá o pulso e vira "Pago", e a linha do DAS de dentro do aparelho
@@ -787,38 +785,23 @@ function areaDoCliente() {
   if (!armada) andar();
 }
 
-/** A conta é feita. O mosaico é um teclado de calculadora, que espera inteiro, em pé e parado: quando ele está à vista (o
-    meio dele no meio da janela, com as quatro fileiras na tela e a do "3" acima da pílula), as teclas 7, ×, 3 e = afundam
-    uma a uma, como se alguém fizesse a conta, e no "=" o N responde com um tranco. Uma vez só. Depois, cada tecla cede ao
-    mouse e ao dedo. */
+/** O pedaço da cidade. O mapa espera com as ruas e as casas prontas; quando ele está à vista, os vizinhos brotam do chão (a
+    D'Farma, a Pink Bijoux e o Mercado), as etiquetas deles aparecem, o prédio do escritório sobe por último e a plaquinha com o
+    nome pousa em cima dele. Uma vez só. */
 function escritorio() {
-  const mosaico = um('.mosaico');
-  const teclas = ['7', 'x', '3', '='].map(sinal => um(`[data-tecla="${sinal}"]`, mosaico));
-  cena('.mosaico', () => {
-    const n = um('.pc-n', mosaico);
+  cena('.mapa-quadro', quadro => {
+    const casas = todos('.mapa-casa', quadro);
+    const etiquetas = todos('.mapa-ponto', quadro);
+    const predio = um('.mapa-pino', quadro);
+    const placa = um('.mapa-placa', quadro);
+    const some = { from: 0, to: 1, duration: 180, ease: 'linear' };
     const tl = linhaDoTempo();
-    teclas.forEach((tecla, k) => {
-      entrando.add(tecla);
-      tl.add(tecla, { scale: [1, 0.9], duration: T.toque, ease: 'out(2)' }, k * 320)
-        .add(tecla, { scale: [0.9, 1], ease: viva() }, k * 320 + T.toque);
-    });
-    tl.add(n, { scale: [1, 1.05, 1], duration: 500, ease: TRACO }, (teclas.length - 1) * 320 + T.toque);
-    return { tl, elementos: [...teclas, n], aoFim: () => { for (const tecla of teclas) entrando.delete(tecla); } };
-  }, 'bottom-=50% center');
-
-  const cedendo = new WeakSet();
-  const ceder = tecla => {
-    if (cedendo.has(tecla) || entrando.has(tecla)) return;
-    cedendo.add(tecla);
-    createTimeline({ onComplete: () => { soltar([tecla]); cedendo.delete(tecla); } })
-      .add(tecla, { scale: 0.94, duration: T.toque, ease: 'out(2)' }, 0)
-      .add(tecla, { scale: 1, ease: viva() }, T.toque);
-  };
-  const comMouse = window.matchMedia('(hover: hover)').matches;
-  for (const tecla of todos('.pc:not(.pc-n)', mosaico)) {
-    tecla.addEventListener('pointerdown', () => ceder(tecla));
-    if (comMouse) tecla.addEventListener('pointerenter', evento => { if (evento.pointerType === 'mouse') ceder(tecla); });
-  }
+    tl.add(casas, { opacity: some, scaleY: [0.1, 1], duration: 520, ease: viva(), delay: stagger(140) }, 0)
+      .add(etiquetas, { opacity: { from: 0, to: 1, duration: 260, ease: 'linear' }, y: [14, 0], duration: 480, delay: stagger(140) }, 380)
+      .add(predio, { opacity: some, scaleY: [0.1, 1], duration: 640, ease: viva() }, 800)
+      .add(placa, { opacity: some, y: [-34, 0], duration: 600, ease: ASSENTAR }, 1150);
+    return { tl, elementos: [predio, placa, ...casas, ...etiquetas] };
+  }, 'bottom-=40% center');
 }
 
 /** A frase do escritório e o parágrafo dela acendem palavra por palavra, colados à rolagem, na altura em que se lê: cada
@@ -912,8 +895,7 @@ function comQuem() {
 
 /** O caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele: o disco apagado enche de branco, um
     anel se abre e some, o número assenta e o texto clareia. Há sempre pelo menos 350 ms entre um círculo e o seguinte,
-    mesmo na rolagem rápida. Meio segundo depois do terceiro, o botão "Falar no WhatsApp" dá um pulso e o ícone acena: é
-    para lá que o caminho leva.
+    mesmo na rolagem rápida.
     A rolagem do traço: no celular (os passos em pé), do topo da trilha a 85% da janela até o meio dela no meio da janela,
     e cada círculo acende ao entrar, no quarto de baixo da tela. De 900 px para cima (os passos lado a lado) o traço anda
     1,1 vez a altura da trilha, e o terceiro círculo acende quando o pé dela cruza a linha dos 84% da janela: os três
@@ -925,15 +907,7 @@ function comoComecar() {
   if (!trilha || trilha.getBoundingClientRect().top < window.innerHeight) return;
   const caminho = um((largo ? '.caminho-h' : '.caminho-v') + ' .cam-cor', trilha);
   const secao = trilha.closest('section') || trilha;
-  const botao = um('.passos .acoes .bt-branco');
   const fila = emFila();
-  const chamar = () => {
-    // quem já está com o mouse no botão não precisa ser chamado (e o botão tem um dono só)
-    if (!botao || entrando.has(botao) || botao.matches(':hover')) return;
-    entrando.add(botao);
-    animate(botao, { scale: PULSO, duration: 500, ease: TRACO, onComplete: () => { entrando.delete(botao); soltar([botao]); } });
-    acenar(um('.i', botao));
-  };
   const itens = todos('.passos-lista li', trilha);
   const passos = itens.map((li, k) => {
     const luz = um('.passo-luz', li);
@@ -960,7 +934,6 @@ function comoComecar() {
     const acender = uma(() => {
       tocar(tl, elementos);
       animate(anel, { scale: [1, 1.35], opacity: [0.7, 0], duration: 700, ease: 'out(2)', onComplete: () => soltar([anel]) });
-      if (k === itens.length - 1) window.setTimeout(chamar, 500);
     });
     // o dono da espera é a seção inteira: o Tab que chega aos botões de baixo não encontra passo apagado
     pendentes.set(pronto, secao);
@@ -1100,7 +1073,7 @@ function trabalheConosco(fila) {
     a pílula inteira (em pilula()). Apertar pelo teclado não encolhe nada: o gesto é do dedo e do mouse. */
 function botoes() {
   const mouse = evento => evento.pointerType === 'mouse';
-  for (const b of todos('.bt, .liga, a.fala, a.dado, .conversa-num, .ac-item, .hero-links a, .passos-fone a')) {
+  for (const b of todos('.bt, .liga, a.fala, a.dado, .conversa-num, .ac-item, .passos-fone a')) {
     const fundo = b.matches('.bt, .liga') ? 0.96 : 0.98;
     let apertado = false;
     b.addEventListener('pointerdown', () => {
