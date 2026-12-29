@@ -23,7 +23,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 > É a tela que o dono escolheu, já na página definitiva. Os tempos da entrada animada foram mexidos depois deste texto: valem os do `site.js`.
 
 - **Onde:** `section.hero#topo`.
-- **Mostra:** o título "Os contadores que entendem do seu negócio", o nome do escritório e a cidade, dois botões (WhatsApp e "Quero abrir uma empresa"), o telefone e "Já sou cliente". Embaixo, três peças abertas em leque.
+- **Mostra:** o título "Os contadores que entendem do seu negócio", o nome do escritório e a cidade, dois botões (WhatsApp e "Já sou cliente", que leva à Área do Cliente). Embaixo, três peças abertas em leque.
 - **Peças:** `.hero-texto`; `.cena` (só enfeite) com o cartão do N (`.lq-n`, que traz "A gente cuida" e cinco serviços do escritório, em `.lq-nome` e `.lq-lista`), o celular da Área do Cliente (`.cel-hero`), a guia do mês (`.lq-guia`, com dados de exemplo) e duas lâminas cor de vinho atrás (`.lq-tom-a`, `.lq-tom-b`). O cartão, o celular e a guia têm três caixas cada um: `.camada` (rolagem), `.boia` (flutuar) e a peça em si (inclinação e entrada). As lâminas não flutuam.
 - **Movimento:** `abertura()` faz o texto entrar, o celular subir, o leque abrir, o N se desenhar e a guia passar de "A vencer" para "Pago". `boiar()` faz as três peças flutuarem. `profundidade()` move o leque na rolagem. Auxiliares: `abrirFolha()` e `soltarFolhas()`.
 - **CSS:** bloco "abertura". Há dois arranjos: deitado (leque inteiro) e em pé (celular no meio, os cartões aparecendo em fatia).
@@ -227,7 +227,7 @@ Edite a `r3-vinho`. Depois de salvar, recarregue a página no servidor local. As
 |---|---|---|
 | WhatsApp (link) | `index.html`: procure `5538984221364` (17 links) | 55 + 38 + número, sem espaços. A mensagem pronta vem depois de `text=`, codificada (`%20` é espaço); há mensagens diferentes |
 | WhatsApp (escrito) | `index.html`: procure `98422-1364` (3: perguntas, contato, rodapé) | `&nbsp;` é um espaço que não quebra linha; mantenha |
-| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (6 links), `98838-4827` (5 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
+| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (5 links), `98838-4827` (4 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
 | E-mail | `index.html`: `nilmacontabilidade@gmail.com` (`ld+json`, perguntas, contato duas vezes, currículo) | no contato, trocar o link e o texto |
 | Endereço | `index.html`: procure `Martinho`: acha o texto (`ld+json`, perguntas, contato) e também os 4 links de mapa (`maps/search`; neles os espaços são `+` e `ê` é `%C3%AA`) | se mudarem o CEP, o bairro ou a cidade, procure também `39550-000`, `Centro` e `Taiobeiras` |
 | Horário | `index.html`: perguntas e `.dado-hora` | o desenho da semana é separado: larguras `.b-m`, `.b-t`, `.sexta .b-t` e posições `.sem-h em` no `estilo.css`, calculadas de 7h a 18h; os rótulos `7h`, `11h`, `13h`, `18h` estão no HTML |

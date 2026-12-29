@@ -285,7 +285,7 @@ function aoDesenhar(fazer) {
 /** A primeira tela, na ordem em que o olho anda: o texto; o aparelho, no eixo; o leque, que abre de trás dele; a marca, que
     se desenha no cartão branco; a prova, que é a guia paga. Uma coisa de cada vez, e nada some depois de aparecer.
     Os tempos contam de quando a tela começa a ser desenhada (aoDesenhar), não de quando o módulo roda:
-      0 a 1,1 s     o título, linha por linha; os dois botões; o telefone e "Já sou cliente"
+      0 a 1,1 s     o título, linha por linha; os dois botões (WhatsApp e "Já sou cliente")
       0,8 a 2 s     o aparelho da Área do Cliente sobe D.grande, no eixo
       0,94 a 2,14 s o leque abre de trás dele: o cartão do N, à esquerda
       1,08 a 2,28 s e a guia do mês, à direita (ainda "A vencer")
@@ -330,7 +330,6 @@ function entrar(comTitulo) {
   const cenaBox = um('.cena');
   const linhas = comTitulo ? todos('.titulo .l') : [];
   const acoes = comTitulo ? todos('.hero-acoes .bt') : [];
-  const links = comTitulo ? todos('.hero-links') : [];
   const celular = um('.cel-hero', cenaBox);
   const cartoes = [um('.lq-n', cenaBox), um('.lq-guia', cenaBox)];
   const laminas = [um('.lq-tom-a', cenaBox), um('.lq-tom-b', cenaBox)];
@@ -344,8 +343,7 @@ function entrar(comTitulo) {
   const tl = linhaDoTempo();
   if (comTitulo) {
     tl.add(linhas, { opacity: [0, 1], y: [14, 0], duration: 700, delay: stagger(120) }, 0)
-      .add(acoes, { opacity: [0, 1], y: [D.texto, 0], duration: 600, delay: stagger(100) }, 400)
-      .add(links, { opacity: [0, 1], duration: 500, ease: 'linear' }, 620);
+      .add(acoes, { opacity: [0, 1], y: [D.texto, 0], duration: 600, delay: stagger(100) }, 400);
   }
   // o leque: o aparelho primeiro (em pé, metade de cada cartão fica atrás dele, e sem ele haveria um vão no meio)
   const leque = comTitulo ? 800 : 100;
@@ -368,7 +366,7 @@ function entrar(comTitulo) {
   aoDesenhar(() => {
     const atraso = comTitulo ? Math.min(ADIANTA, window.performance.now() - NA_HORA) : 0;
     if (atraso > 0) tl.seek(atraso, true);
-    tocar(tl, [...linhas, ...acoes, ...links, celular, ...folhas, contorno, n, ...metades], () => {
+    tocar(tl, [...linhas, ...acoes, celular, ...folhas, contorno, n, ...metades], () => {
       soltarFolhas(folhas);
       for (const b of acoes) entrando.delete(b);
       // a prova, logo depois do encaixe do N: o carimbo da guia dá o pulso e vira "Pago", e a linha do DAS de dentro do aparelho
@@ -1100,7 +1098,7 @@ function trabalheConosco(fila) {
     a pílula inteira (em pilula()). Apertar pelo teclado não encolhe nada: o gesto é do dedo e do mouse. */
 function botoes() {
   const mouse = evento => evento.pointerType === 'mouse';
-  for (const b of todos('.bt, .liga, a.fala, a.dado, .conversa-num, .ac-item, .hero-links a, .passos-fone a')) {
+  for (const b of todos('.bt, .liga, a.fala, a.dado, .conversa-num, .ac-item, .passos-fone a')) {
     const fundo = b.matches('.bt, .liga') ? 0.96 : 0.98;
     let apertado = false;
     b.addEventListener('pointerdown', () => {
