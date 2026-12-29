@@ -58,22 +58,22 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 - **Onde:** `section.esc#escritorio`.
 - **Mostra:** "Do imposto à folha, a gente faz", um parágrafo sobre o escritório e o botão "Como chegar".
-- **Peças:** a borda ondulada (`.onda`), o mosaico (`.mosaico`, um teclado de calculadora com o N) e o texto (`.esc-texto`).
-- **Movimento:** `escritorio()`: as teclas 7, ×, 3 e = afundam e o N responde. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
+- **Peças:** a borda ondulada (`.onda`), o mapa do centro de Taiobeiras (`.mapa`, um SVG com as ruas do OpenStreetMap de 29/12/2026; o crédito "© OpenStreetMap" é obrigatório) e o texto (`.esc-texto`).
+- **Movimento:** `escritorio()`: o caminho desde a rodoviária se desenha, o pino cai e os pontos de referência aparecem. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
 - **CSS:** bloco "o escritório".
 
 ### 6. Para quem
 
 - **Onde:** `section.quem#para-quem`.
 - **Mostra:** "Com quem a gente trabalha".
-- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional, Lucro Presumido e Lucro Real (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`).
+- **Peças:** quatro cartões com desenho: quem vai abrir empresa (`.qc-abrir`), Simples Nacional, Lucro Presumido e Lucro Real (`.qc-simples`), produtor rural (`.qc-rural`), quem quer trocar de contador (`.qc-trocar`). Sem botões: a chamada é só a pílula do WhatsApp (o dono, 29/12/2026).
 - **Movimento:** `comQuem()`: a loja abre, a guia é conferida, o sol nasce, a pasta muda. Uma cena por vez.
 - **CSS:** bloco "com quem a gente trabalha".
 
 ### 7. Como começar
 
 - **Onde:** `section.passos#como-comecar`.
-- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento), dois botões e o telefone.
+- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento), o botão "Preencher formulário" e o telefone. O botão abre a janela `#formulario`; enviar abre o WhatsApp do escritório com as respostas escritas (`formulario()`), e nada fica guardado.
 - **Peças:** `.trilha`, o caminho desenhado (`.caminho-h` deitado, `.caminho-v` em pé) e `.passos-lista`.
 - **Movimento:** `comoComecar()`: o caminho se desenha com a rolagem, os círculos acendem e o botão chama no fim.
 - **CSS:** bloco "como começar".
@@ -130,11 +130,11 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 | Grupo de botões | `.acoes` (centralizado: `.acoes-meio`) | primeira tela, Área do Cliente, escritório, como começar |
 | Cartões | `.dep`, `.qc`, `.dado`, `.conversa`, `.trab-faixa`; na maquete, `.m-card` | cada um na sua seção |
 | Lista com vistos | `ul.vistos` | departamentos |
-| Formas dos números: pétala, disco, folha | `.f-petala`, `.f-disco`, `.f-folha` (sobre `.num`) | faixa dos números; o mosaico repete as formas (`.pc`) |
+| Formas dos números: pétala, disco, folha | `.f-petala`, `.f-disco`, `.f-folha` (sobre `.num`) | faixa dos números |
 | Medalhão do N | `.medalhao` | departamentos |
-| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, mosaico, maquete, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
+| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, mapa, maquete, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
 | Miniaturas (SVG, desenho em código dentro do HTML) | `.dep-cena`, `.cena-svg`, `.campo`, `.trab-cena`, `.baloes`, `.pino` | departamentos, para quem, currículo, perguntas, contato |
-| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. Os sinais das teclas do mosaico são desenhados no próprio lugar |
+| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. Os pontos do mapa são desenhados no próprio lugar |
 | Caixa que limita a largura | `.caixa` (até 1200 px de conteúdo) | todas as seções e o rodapé |
 | Título de seção | `.cabeca` (centralizado); somando `.cabeca-esq`, fica à esquerda | departamentos, Área e como começar; à esquerda, em "para quem" |
 | Palavra em destaque | `.cor` | nos títulos |
@@ -177,7 +177,7 @@ Ficam no começo do `estilo.css`, em `:root` (variáveis: o valor é escrito uma
 | 1024 px | medalhão no centro; Área com a lista ao lado; contato em dois blocos |
 | 1000, 1240 e 1600 px | ajustes da faixa do currículo, do contato e de telas grandes |
 
-**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, o escritório sem as teclas (só o N no fundo), departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
+**Celular (até 639 px):** desde 27/12/2026 tudo o que é só dele mora num bloco único, "CELULAR", no fim do `estilo.css`: abertura com duas peças (sem a guia solta), ícones da Área do Cliente em cima do aparelho, departamentos de lado, sem medalhão, balões das dúvidas nem barras do horário.
 
 A primeira tela nova tem as suas: **deitado** é a partir de 820 px e mais largo que alto; o resto é **em pé**. Há ainda ajustes para celular baixo, notebook baixo (até 740 px de altura) e tela grande.
 
@@ -274,6 +274,6 @@ O dono pediu que a Área do Cliente ficasse no mesmo endereço do site (`nilmaco
 - O dono conferir os textos (as regras de construção os tratam como provisórios).
 - Confirmar os números: o 300 foi ele que pediu; o "600 clientes atendidos" veio do site antigo (de 2023) e ele ainda não disse se muda.
 - CNPJ e CRC, para mostrar a linha escondida do rodapé.
-- Fotos do escritório e da equipe, se houver. O `index.html` tem comentários dizendo onde entrariam (primeira tela e mosaico).
+- Fotos do escritório e da equipe, se houver. O `index.html` tem comentários dizendo onde entrariam (primeira tela).
 - Apontar o domínio `nilmacontabilidade.com` para o site novo (o DNS fica na Hostinger; hoje ele ainda mostra o WordPress antigo).
 - Depois que o endereço novo firmar: os links que o escritório e os robôs mandam passam a sair com ele, e o app do Android passa a reconhecê-lo.

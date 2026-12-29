@@ -7,7 +7,7 @@
 //   números          o contador gira e fecha no número: cada algarismo dá uma volta e para onde estava; a forma dá um pulso
 //   departamentos    cada miniatura faz o serviço do departamento, uma depois da outra: barras, visto, crachás, assinatura
 //   Área do Cliente  a maquete passeia pelas partes, na ordem da lista; nas guias, o DAS é carimbado "Pago"
-//   o escritório     a conta é feita: as teclas 7, ×, 3 e = afundam e o N responde; a frase e o parágrafo acendem na rolagem
+//   o escritório     o caminho da rodoviária se desenha no mapa, o pino cai e os pontos aparecem; a frase e o parágrafo acendem na rolagem
 //   com quem         cada cartão conta a sua cena, uma por vez: a loja abre, a guia é conferida, o sol nasce, a pasta muda de mão
 //   como começar     o caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele; no fim, o botão chama
 //   dúvidas          a resposta abre macio e leva junto o que está embaixo; nos balões, um pergunta e o outro digita e responde
@@ -181,7 +181,7 @@ const linhaDoTempo = () => createTimeline({ autoplay: false, defaults: { duratio
 const rolando = (target, sync = COLA, enter = 'bottom top', leave = 'top bottom') => onScroll({ target, enter, leave, sync });
 
 /** As duas metades do N chegam pela diagonal e encaixam, a vermelha primeiro. A distância é em unidades do desenho do N
-    (720 de largura): 120 dá uns 40 px no notebook. É só da abertura: no medalhão e no mosaico o N já está fechado. */
+    (720 de largura): 120 dá uns 40 px no notebook. É só da abertura: no medalhão o N já está fechado. */
 function encaixarN(tl, base, quando) {
   const distancia = 120;
   tl.add(todos('.n-verm', base), { opacity: { from: 0, to: 1, duration: 240, ease: 'linear' }, x: [-distancia, 0], y: [-distancia, 0], duration: 800 }, quando)
@@ -785,38 +785,25 @@ function areaDoCliente() {
   if (!armada) andar();
 }
 
-/** A conta é feita. O mosaico é um teclado de calculadora, que espera inteiro, em pé e parado: quando ele está à vista (o
-    meio dele no meio da janela, com as quatro fileiras na tela e a do "3" acima da pílula), as teclas 7, ×, 3 e = afundam
-    uma a uma, como se alguém fizesse a conta, e no "=" o N responde com um tranco. Uma vez só. Depois, cada tecla cede ao
-    mouse e ao dedo. */
+/** O caminho até o escritório. O mapa espera com as ruas prontas; quando ele está à vista, o traço sai da rodoviária e segue
+    pelas ruas até a porta, o pino cai e assenta, a plaquinha com o nome sobe e os pontos de referência aparecem um a um. Uma
+    vez só. */
 function escritorio() {
-  const mosaico = um('.mosaico');
-  const teclas = ['7', 'x', '3', '='].map(sinal => um(`[data-tecla="${sinal}"]`, mosaico));
-  cena('.mosaico', () => {
-    const n = um('.pc-n', mosaico);
+  cena('.mapa-quadro', quadro => {
+    const rota = um('.mapa-rota', quadro);
+    const pino = um('.mapa-pino', quadro);
+    const onda = um('.mapa-onda', quadro);
+    const placa = um('.mapa-placa', quadro);
+    const pontos = todos('.mapa-ponto', quadro);
+    const some = { from: 0, to: 1, duration: 180, ease: 'linear' };
     const tl = linhaDoTempo();
-    teclas.forEach((tecla, k) => {
-      entrando.add(tecla);
-      tl.add(tecla, { scale: [1, 0.9], duration: T.toque, ease: 'out(2)' }, k * 320)
-        .add(tecla, { scale: [0.9, 1], ease: viva() }, k * 320 + T.toque);
-    });
-    tl.add(n, { scale: [1, 1.05, 1], duration: 500, ease: TRACO }, (teclas.length - 1) * 320 + T.toque);
-    return { tl, elementos: [...teclas, n], aoFim: () => { for (const tecla of teclas) entrando.delete(tecla); } };
-  }, 'bottom-=50% center');
-
-  const cedendo = new WeakSet();
-  const ceder = tecla => {
-    if (cedendo.has(tecla) || entrando.has(tecla)) return;
-    cedendo.add(tecla);
-    createTimeline({ onComplete: () => { soltar([tecla]); cedendo.delete(tecla); } })
-      .add(tecla, { scale: 0.94, duration: T.toque, ease: 'out(2)' }, 0)
-      .add(tecla, { scale: 1, ease: viva() }, T.toque);
-  };
-  const comMouse = window.matchMedia('(hover: hover)').matches;
-  for (const tecla of todos('.pc:not(.pc-n)', mosaico)) {
-    tecla.addEventListener('pointerdown', () => ceder(tecla));
-    if (comMouse) tecla.addEventListener('pointerenter', evento => { if (evento.pointerType === 'mouse') ceder(tecla); });
-  }
+    tl.add(createDrawable(rota), { draw: ['0 0', '0 1'], duration: 1300, ease: TRACO }, 0)
+      .add(pontos, { opacity: some, scale: [0.4, 1], ease: viva(), delay: stagger(110) }, 250)
+      .add(pino, { opacity: some, y: [-70, 0], duration: 620, ease: ASSENTAR }, 1050)
+      .add(onda, { opacity: { from: 0, to: 0.16, duration: 200, ease: 'linear' }, scale: [0.2, 1], duration: 700 }, 1450)
+      .add(placa, { opacity: some, y: [16, 0], scale: [0.9, 1], duration: 560 }, 1500);
+    return { tl, elementos: [rota, pino, onda, placa, ...pontos] };
+  }, 'bottom-=40% center');
 }
 
 /** A frase do escritório e o parágrafo dela acendem palavra por palavra, colados à rolagem, na altura em que se lê: cada
@@ -910,8 +897,8 @@ function comQuem() {
 
 /** O caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele: o disco apagado enche de branco, um
     anel se abre e some, o número assenta e o texto clareia. Há sempre pelo menos 350 ms entre um círculo e o seguinte,
-    mesmo na rolagem rápida. Meio segundo depois do terceiro, o botão "Falar no WhatsApp" dá um pulso e o ícone acena: é
-    para lá que o caminho leva.
+    mesmo na rolagem rápida. Meio segundo depois do terceiro, o botão "Preencher formulário" dá um pulso: é para lá que
+    o caminho leva.
     A rolagem do traço: no celular (os passos em pé), do topo da trilha a 85% da janela até o meio dela no meio da janela,
     e cada círculo acende ao entrar, no quarto de baixo da tela. De 900 px para cima (os passos lado a lado) o traço anda
     1,1 vez a altura da trilha, e o terceiro círculo acende quando o pé dela cruza a linha dos 84% da janela: os três
@@ -930,7 +917,6 @@ function comoComecar() {
     if (!botao || entrando.has(botao) || botao.matches(':hover')) return;
     entrando.add(botao);
     animate(botao, { scale: PULSO, duration: 500, ease: TRACO, onComplete: () => { entrando.delete(botao); soltar([botao]); } });
-    acenar(um('.i', botao));
   };
   const itens = todos('.passos-lista li', trilha);
   const passos = itens.map((li, k) => {
@@ -1535,6 +1521,43 @@ function maqueteViva() {
   });
 }
 
+/** O formulário de "Como começar": o botão abre a janela, e enviar abre o WhatsApp do escritório com as respostas já escritas.
+    Nada é guardado nem mandado a mais ninguém. Fecha no X, no Esc e clicando fora. Num navegador sem <dialog>, o botão continua
+    sendo o link do WhatsApp. */
+function formulario() {
+  const janela = um('#formulario');
+  if (!janela || !janela.showModal) return;
+  const form = um('form', janela);
+  const erro = um('.ficha-erro', janela);
+  const nome = form.elements.namedItem('nome');
+  const acusar = falta => {
+    erro.hidden = !falta;
+    nome.setAttribute('aria-invalid', String(falta));
+  };
+  for (const b of todos('[data-formulario]')) {
+    b.setAttribute('role', 'button');
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.addEventListener('click', evento => { evento.preventDefault(); acusar(false); janela.showModal(); });
+    b.addEventListener('keydown', evento => { if (evento.key === ' ') { evento.preventDefault(); b.click(); } });
+  }
+  um('.ficha-fechar', janela).addEventListener('click', () => janela.close());
+  // fora: só quando o dedo ou o mouse também desceu fora (selecionar um texto e soltar na borda não fecha)
+  let desceuFora = false;
+  janela.addEventListener('pointerdown', evento => { desceuFora = evento.target === janela; });
+  janela.addEventListener('click', evento => { if (desceuFora && evento.target === janela) janela.close(); });
+  nome.addEventListener('input', () => { if (nome.value.trim()) acusar(false); });
+  form.addEventListener('submit', evento => {
+    evento.preventDefault();
+    const campo = qual => form.elements.namedItem(qual).value.trim();
+    if (!campo('nome')) { acusar(true); nome.focus(); return; }
+    const linhas = ['Olá! Vim pelo site da Nilma Contabilidade.', '', 'Assunto: ' + campo('assunto'), 'Nome: ' + campo('nome')];
+    if (campo('cidade')) linhas.push('Cidade: ' + campo('cidade'));
+    if (campo('mensagem')) linhas.push('', campo('mensagem'));
+    window.open('https://wa.me/5538984221364?text=' + encodeURIComponent(linhas.join('\n')), '_blank', 'noopener');
+    janela.close();
+  });
+}
+
 // ------------------------------------------------------------------ começo
 
 pilula();
@@ -1542,6 +1565,7 @@ areaDoCliente();
 maqueteViva();
 respostas();
 passarDepartamentos();
+formulario();
 if (semMovimento) {
   raiz.classList.remove('abre', 'monta');
 } else {

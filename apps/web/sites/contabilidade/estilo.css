@@ -718,28 +718,30 @@ section { position: relative; overflow-x: clip; }
 .esc-frase { font-size: clamp(2.6rem, 11.4vw, 3.6rem); line-height: 1.04; letter-spacing: -.03em; text-wrap: wrap; }
 .esc-frase .p { display: block; width: fit-content; }
 .esc-frase .cor { color: var(--rubor); }
-.mosaico { order: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 440px; margin-inline: auto; }
-.pc { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; aspect-ratio: 1; }
-.pc-f { position: absolute; inset: 0; }
-.pc .i { position: absolute; inset: 28%; width: 44%; height: 44%; stroke-width: 2.6; }
-.pc.disco .pc-f { border-radius: 50%; }
-.pc.petala .pc-f { border-radius: 50% 50% 22% 50%; }
-.pc.folha .pc-f { border-radius: 50% 22% 50% 22%; }
-.pc.arco .pc-f { border-radius: 50% 50% 22% 22%; }
-.g1 .pc-f { rotate: 90deg; }
-.g2 .pc-f { rotate: 180deg; }
-.g3 .pc-f { rotate: 270deg; }
-.c-carmim { color: #FFFFFF; } .c-carmim .pc-f { background: #C8323A; }
-.c-claro { color: var(--rubor); } .c-claro .pc-f { background: #953040; }
-.c-rose { color: var(--vinho); } .c-rose .pc-f { background: var(--rubor); }
-.c-prata { color: var(--vinho); } .c-prata .pc-f { background: var(--prata); }
-.pc-n { grid-column: span 2; grid-row: span 2; }
-.pc-n .pc-f { border-radius: 50%; background: #FFFFFF; }
-.pc-n > svg { position: absolute; left: 31%; top: 19%; width: 38%; height: 62%; overflow: visible; }
+/* o mapa do centro de Taiobeiras: as ruas de verdade, os pontos de referência e o pino do escritório */
+.mapa { order: 2; width: 100%; max-width: 480px; margin-inline: auto; }
+.mapa-quadro { display: block; overflow: clip; border-radius: 44px; box-shadow: 0 0 0 8px rgb(255 255 255 / 14%), 0 30px 60px -20px rgb(0 0 0 / 45%); }
+.mapa-quadro > svg { display: block; width: 100%; height: auto; }
+.mapa-verde { fill: #CBE5CC; stroke: #CBE5CC; stroke-width: 6; stroke-linejoin: round; }
+.mapa-ruas { fill: none; stroke: #FFFFFF; stroke-linecap: round; stroke-linejoin: round; }
+.mapa-ruas .r-p { stroke-width: 9; } .mapa-ruas .r-m { stroke-width: 15; } .mapa-ruas .r-g { stroke-width: 20; }
+.mapa-ruas.borda { stroke: #EBCDD0; }
+.mapa-ruas.borda .r-p { stroke-width: 12; } .mapa-ruas.borda .r-m { stroke-width: 19; } .mapa-ruas.borda .r-g { stroke-width: 24; }
+.mapa-rota { fill: none; stroke: #C8323A; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mapa-ic { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mapa text { font-family: var(--fonte); font-size: 22px; font-weight: 700; letter-spacing: -.01em; fill: var(--vinho-fundo); paint-order: stroke; stroke: #FFFFFF; stroke-width: 6px; stroke-linejoin: round; }
+.mapa-onda { fill: var(--carmim); opacity: .16; }
+.mapa-placa rect { fill: #FFFFFF; filter: drop-shadow(0 6px 10px rgb(92 15 23 / 22%)); }
+.mapa .placa-nome { font-size: 23px; stroke: none; }
+.mapa .placa-rua { font-size: 18px; font-weight: 600; letter-spacing: 0; fill: var(--apoio); stroke: none; }
+.mapa-ponto, .mapa-placa, .mapa-onda { transform-box: fill-box; transform-origin: center; }
+.mapa-pino { transform-box: fill-box; transform-origin: 50% 100%; }
+.mapa .mapa-fonte { max-width: none; margin-top: 18px; text-align: right; font-size: .8125rem; color: #EFC6CA; }
+.mapa-fonte a { color: inherit; text-underline-offset: 3px; }
 @media (min-width: 900px) {
   .esc { margin-top: 84px; padding-block: 34px 128px; border-radius: 0 0 50% 50% / 0 0 84px 84px; }
   .esc-grade { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; }
-  .mosaico { max-width: 500px; gap: 12px; margin-right: 0; }
+  .mapa { max-width: 540px; margin-right: 0; }
   .esc-frase { font-size: clamp(3.2rem, 5.5vw, 5rem); }
   .esc-texto .acende { font-size: clamp(1.5rem, 2.15vw, 1.875rem); }
 }
@@ -751,7 +753,6 @@ section { position: relative; overflow-x: clip; }
 .qc-t { display: contents; }
 .qc h3 { align-self: end; }
 .qc p { align-self: start; margin-top: 6px; color: var(--apoio); }
-.qc .bt { grid-column: 1 / -1; justify-self: start; margin-top: 18px; }
 .qc .cena-svg { grid-area: 1 / 2 / 3 / 3; width: 100%; height: auto; }
 .cena-svg g { transform-box: fill-box; transform-origin: 50% 50%; }
 /* o toldo desce e a placa endireita a partir de cima; a planta se firma a partir do pé */
@@ -782,11 +783,37 @@ section { position: relative; overflow-x: clip; }
   .qc-abrir, .qc-trocar { grid-column: span 7; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 272px); padding-left: 44px; padding-right: 30px; }
   .qc-abrir .qc-t, .qc-trocar .qc-t { display: block; }
   .qc-abrir .cena-svg, .qc-trocar .cena-svg { grid-area: 1 / 2; }
-  .qc-abrir .bt, .qc-trocar .bt { padding-inline: 24px; white-space: nowrap; }
   .qc-simples, .qc-rural { grid-column: span 5; }
   .campo { height: 172px; }
   .qc-rural { padding-top: 28px; }
 }
+
+/* ------------------------------------------------ o formulário (janela) */
+.ficha { width: min(540px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 36px; background: #FFFFFF; color: var(--tinta); box-shadow: 0 40px 90px -30px rgb(30 3 7 / 75%); }
+.ficha::backdrop { background: rgb(60 8 14 / 62%); }
+.ficha[open] { animation: ficha-chega .38s var(--assentar); }
+@keyframes ficha-chega { from { opacity: 0; translate: 0 26px; } }
+.ficha-form { position: relative; display: grid; gap: 16px; padding: 30px; }
+.ficha h2 { padding-right: 52px; font-size: 1.75rem; line-height: 1.15; }
+.ficha-fechar { position: absolute; top: 22px; right: 22px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--rose-2); color: var(--vinho); cursor: pointer; }
+.ficha-fechar .i { width: 22px; height: 22px; stroke-width: 2.4; }
+.ficha fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ficha legend, .ficha-campo { font-weight: 700; }
+.ficha legend { margin-bottom: 8px; padding: 0; }
+.ficha-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ficha-opcoes label { position: relative; cursor: pointer; }
+.ficha-opcoes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ficha-opcoes span { display: grid; place-items: center; min-height: 50px; padding: 8px 12px; border-radius: 25px; background: var(--rose-2); color: var(--vinho); font-weight: 600; line-height: 1.2; text-align: center; }
+.ficha-opcoes input:checked + span { background: var(--carmim); color: #FFFFFF; }
+.ficha-opcoes input:focus-visible + span { outline: 3px solid var(--vinho); outline-offset: 2px; }
+.ficha-campo { display: grid; gap: 6px; }
+.ficha-campo input, .ficha-campo textarea { width: 100%; min-height: 52px; padding: 12px 18px; border: 1.5px solid #C9A9AD; border-radius: 22px; background: #FFFFFF; color: inherit; font: inherit; font-size: 1.0625rem; font-weight: 500; resize: none; }
+.ficha-campo input:focus, .ficha-campo textarea:focus { border-color: var(--carmim); outline: 2px solid var(--carmim); outline-offset: 0; }
+.ficha-erro { margin-top: -8px; color: var(--carmim-forte); font-weight: 600; }
+.ficha .bt { width: 100%; margin-top: 4px; border: 0; font-family: inherit; cursor: pointer; }
+.ficha-nota { text-align: center; font-size: .9375rem; color: var(--apoio); }
+@media (max-width: 639px) { .ficha { border-radius: 30px; } .ficha-form { gap: 13px; padding: 22px 18px; } .ficha-fechar { top: 14px; right: 14px; } .ficha h2 { font-size: 1.5rem; } .ficha-opcoes span { padding-inline: 6px; font-size: .9375rem; } }
+@media (prefers-reduced-motion: reduce) { .ficha[open] { animation: none; } }
 
 /* ------------------------------------------------ como começar */
 .passos { z-index: 1; margin-top: -48px; padding-block: var(--secao); background: var(--carmim); color: #FFFFFF; border-radius: 48px; }
@@ -1107,15 +1134,11 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  /* sem as teclas: do mosaico fica só o N, grande e apagado, no fundo, como no rodapé */
-  .esc { overflow-x: clip; }
-  .esc-grade { position: static; }
-  .esc-texto { position: relative; z-index: 1; }
-  .mosaico { position: absolute; inset: 0; display: block; max-width: none; margin: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-  .mosaico .pc { display: none; }
-  .mosaico .pc-n { position: absolute; display: block; right: -70px; bottom: -40px; width: 250px; height: 408px; aspect-ratio: auto; opacity: .13; }
-  .pc-n .pc-f { display: none; }
-  .pc-n > svg { inset: 0; width: 100%; height: 100%; }
+  /* o mapa ocupa a largura do cartão; a letra dele cresce, porque o desenho encolhe */
+  .mapa-quadro { border-radius: 30px; box-shadow: 0 0 0 5px rgb(255 255 255 / 14%); }
+  .mapa text { font-size: 24px; }
+  .mapa .placa-nome { font-size: 25px; } .mapa .placa-rua { font-size: 19.5px; }
+  .mapa .mapa-fonte { margin-top: 12px; text-align: center; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
   .quem { padding-bottom: calc(var(--secao) + 40px); }
@@ -1123,8 +1146,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .qc h3 { grid-area: 1 / 2; align-self: center; font-size: 1.25rem; }
   .qc .cena-svg { grid-area: 1 / 1; }
   .qc p { grid-column: 1 / -1; margin-top: 12px; }
-  .qc .bt { width: 100%; justify-self: stretch; margin-top: 16px; }
-  .qc-rural { min-height: 286px; }
+  .qc-rural { min-height: 232px; }
   .qc-rural p { margin-top: 6px; }
   .campo { height: 128px; }
 
