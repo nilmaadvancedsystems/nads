@@ -2,6 +2,7 @@
 // animacao de certo sem ter q ficar relogando direto"). Só na versão de exemplo: o site de verdade não leva.
 import { useEffect, useRef, useState } from 'react';
 import { CampoDaSenha, MolduraDaEntrada } from '../partes/MolduraDaEntrada';
+import { useDevagar } from '../partes/devagar';
 import { mostrarQueEntrou, mostrarQueErrou, type FaseDaSenha } from '../partes/movimento';
 
 const AVISO = 'E-mail ou senha não conferem.';
@@ -14,16 +15,7 @@ export function VerEntrada() {
   const [lento, setLento] = useState(false);
   const [repetir, setRepetir] = useState<'' | 'certo' | 'errado'>('');
   const andando = useRef(false);
-  // devagar: um quarto da velocidade, no relógio da animação e no da espera
-  useEffect(() => {
-    if (!lento) return;
-    const st = window.setTimeout;
-    window.setTimeout = ((f: () => void, ms?: number) => st(f, (ms ?? 0) * 4)) as typeof window.setTimeout;
-    let quadro = 0;
-    const frear = () => { document.getAnimations().forEach(a => { if (a.playbackRate === 1) a.playbackRate = .25; }); quadro = requestAnimationFrame(frear); };
-    frear();
-    return () => { window.setTimeout = st; cancelAnimationFrame(quadro); };
-  }, [lento]);
+  useDevagar(lento);
 
   async function tocar(como: 'certo' | 'errado') {
     if (andando.current) return;

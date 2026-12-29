@@ -2,17 +2,20 @@
 // escolher (no celular abre a galeria e os arquivos). Peça do catálogo (Campos).
 import { Icone } from '@nads/ui';
 import { useId, useState, type DragEvent } from 'react';
+import { PastaDoEnvio } from './PastaDoEnvio';
+import type { CenaDoEnvio, PontoSolto } from './usePastaDoEnvio';
 
-export function AreaDeSoltar({ aceitar, dica, desabilitada, onArquivos, compacta, titulo }: { aceitar: string; dica: string; desabilitada?: boolean; onArquivos: (fs: File[]) => void; /** numa linha só (12/11/2026: a solicitação) */ compacta?: boolean; titulo?: string }) {
+export function AreaDeSoltar({ aceitar, dica, desabilitada, onArquivos, compacta, titulo, cena }: { aceitar: string; dica: string; desabilitada?: boolean; onArquivos: (fs: File[], /** onde foram soltos, a partir do meio da caixa */ onde?: PontoSolto) => void; /** os arquivos indo para a pasta, no lugar do convite (29/12/2026) */ cena?: CenaDoEnvio | null; /** numa linha só (12/11/2026: a solicitação) */ compacta?: boolean; titulo?: string }) {
   const id = useId();
   const [sobre, setSobre] = useState(false);
   const soltou = (ev: DragEvent<HTMLLabelElement>) => {
     ev.preventDefault();
     setSobre(false);
-    if (!desabilitada) onArquivos(Array.from(ev.dataTransfer.files));
+    const r = ev.currentTarget.getBoundingClientRect();
+    if (!desabilitada) onArquivos(Array.from(ev.dataTransfer.files), { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 });
   };
   return (
-    <label htmlFor={id} className={'cli-soltar' + (compacta ? ' compacta' : '') + (sobre ? ' sobre' : '') + (desabilitada ? ' is-locked' : '')}
+    <label htmlFor={id} className={'cli-soltar' + (compacta ? ' compacta' : '') + (sobre ? ' sobre' : '') + (cena ? ' com-cena' + (cena.fase === 'saindo' ? ' volta' : '') : desabilitada ? ' is-locked' : '')}
       onDragOver={ev => { ev.preventDefault(); if (!desabilitada) setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltou}>
       {compacta ? (
         <>
@@ -32,6 +35,7 @@ export function AreaDeSoltar({ aceitar, dica, desabilitada, onArquivos, compacta
       )}
       <input id={id} type="file" className="sr-only" multiple accept={aceitar} disabled={desabilitada}
         onChange={ev => { const fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) onArquivos(fs); }} />
+      {cena && <PastaDoEnvio cena={cena} />}
     </label>
   );
 }
