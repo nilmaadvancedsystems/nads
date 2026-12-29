@@ -120,6 +120,8 @@ function periodoEscrito(t) {
   const res = [
     // "Movimentações desde o dia 01/01/2026 até o dia 31/07/2026" (Caixa)
     new RegExp('(?:PERIODO|EXTRATO\\s+(?:DE|DO\\s+PERIODO)|MOVIMENTACAO\\s+DE|MOVIMENTACOES\\s+DESDE|REFERENCIA)[^0-9\\n]{0,40}' + D + '[^0-9\\n]{1,25}?' + D),
+    // "Extrato de: Ag: 2557 | CC: 0001234-5 | Entre 01/11/2026 e 30/11/2026" (o consolidado do Bradesco, 29/12/2026)
+    new RegExp('\\|\\s*ENTRE\\s+' + D + '\\s+E\\s+' + D),
     new RegExp('DATA\\s+INICIAL[^0-9\\n]{0,10}' + D + '[\\s\\S]{0,60}?DATA\\s+FINAL[^0-9\\n]{0,10}' + D),
     // "Emitidos em: 01/02/2026 a 28/02/2026 - Não Canceladas" (o relatório "Notas Fiscais" do sistema do cliente; Vitor, 29/10/2026)
     new RegExp('EMITIDOS\\s+EM:?\\s*' + D + '\\s*(?:A|ATE)\\s*' + D),
@@ -609,6 +611,8 @@ const LAYOUTS = [   // cabeçalho/título próprio do layout: vale no texto todo
   // "Recebíveis Resumo / Data de pagamento …" e "Lista de Lançamentos / Totalizador / Filtros: / Data de pagamento: …" (o nome da operadora não está no texto)
   ['GETNET', /^\s*O QUE VENDI - DETALHAMENTO DAS VENDAS/m],
   ['CIELO', /^\s*RECEBIVEIS RESUMO\s*DATA DE PAGAMENTO|^\s*LISTA DE LANCAMENTOS\s*\n\s*TOTALIZADOR\s*\n\s*FILTROS:\s*\n\s*DATA DE PAGAMENTO:/m],
+  // o extrato da conta PJ do Nubank (29/12/2026: o nome do banco não está no texto; saía o banco do primeiro Pix)
+  ['NUBANK', /VALORES EM R\$\s*\n\s*SALDO FINAL DO PERIODO[\s\S]{0,200}RENDIMENTO LIQUIDO\s*\n\s*TOTAL DE ENTRADAS/],
   ['INFINITEPAY', /^INFINITE ID\b/m], ['REDE', /EXTRATO PARA SIMPLES CONFERENCIA|TOTAL BRUTO REDE|TAXAS REDE|^REDE CONSOLIDADO/m],
   ['BANCO DO BRASIL', /^[\s\S]{0,150}RENDE FACIL/],
   // a aplicação do BB (o fundo; 28/10/2026, a 174 ARMARINHO): "RESUMO DO MES - JULHO/2024 / SALDO BRUTO EM … / APLICACOES NO MES"
@@ -669,7 +673,7 @@ function bancoDoTexto(texto, soConta) {
  */
 function cabecalhoDoExtrato(texto) {
   const linhas = norm(texto).slice(0, 2500).split('\n');
-  const fim = linhas.findIndex(l => (/\bDATA\b/.test(l) && /\b(HISTORICO|LANCAMENTO|DESCRICAO)\b/.test(l)) || /^\s*\d{2}\/\d{2}(\/\d{2,4})?\s+(?!\d{2}\/|A\b|ATE\b)[A-Z]{3,}/.test(l));
+  const fim = linhas.findIndex(l => (/\bDATA\b/.test(l) && /\b(HISTORICO|LANCAMENTOS?|DESCRICAO)\b/.test(l)) || /^\s*\d{2}\/\d{2}(\/\d{2,4})?\s+(?!\d{2}\/|A\b|ATE\b)[A-Z]{3,}/.test(l));
   return (fim < 0 ? [] : linhas.slice(0, fim)).filter(l => !LINHA_DE_LANCAMENTO.test(l)).join('\n');
 }
 /**
@@ -679,6 +683,14 @@ function cabecalhoDoExtrato(texto) {
 function cabecalhoDesmenteONome(texto, banco, doNome) {
   const cab = cabecalhoDoExtrato(texto), reNome = (BANCOS.find(b => b[0] === doNome) || [])[1];
   return !!cab && !!reNome && !reNome.test(cab) && bancoDoTexto(cab, true) === banco;
+}
+/**
+ * (29/12/2026: o "Extrato_10.2026 itau.pdf" sem o nome do Itaú no papel, com um SICREDI num lançamento) o cabeçalho não diz banco nenhum: o banco lido veio dos lançamentos,
+ * que é o de quem recebeu ou pagou. Vale o do nome do arquivo.
+ */
+function bancoSoDosLancamentos(texto) {
+  const cab = cabecalhoDoExtrato(texto);
+  return cab.trim().length > 20 && !bancoDoTexto(cab, true);
 }
 /** O nome do arquivo sem o nome do cliente (29/12/2026: em "Extrato CAIXA ESCOLAR EXEMPLO 09-2026.pdf", CAIXA é a empresa, não o banco): duas ou mais palavras seguidas dele. */
 function semONomeDoCliente(nome, cliente) {
@@ -703,7 +715,7 @@ function bancoDoNome(nome) {
   const cod = /\[B0?(\d{3})\]/i.exec(String(nome || ''));
   return cod && BANCO_POR_CODIGO[cod[1]] ? BANCO_POR_CODIGO[cod[1]] : null;
 }
-const BANCO_POR_CODIGO = { '001': 'BANCO DO BRASIL', '004': 'BNB', '033': 'SANTANDER', '041': 'BANRISUL', '047': 'BANESE', '077': 'INTER', '104': 'CAIXA', '208': 'BTG PACTUAL', '237': 'BRADESCO', '260': 'NUBANK', '290': 'PAGBANK', '323': 'MERCADO PAGO', '336': 'C6', '341': 'ITAU', '403': 'CORA', '422': 'SAFRA', '748': 'SICREDI', '756': 'SICOOB', '136': 'UNICRED', '197': 'STONE' };
+const BANCO_POR_CODIGO = { '001': 'BANCO DO BRASIL', '004': 'BNB', '033': 'SANTANDER', '041': 'BANRISUL', '047': 'BANESE', '077': 'INTER', '104': 'CAIXA', '208': 'BTG PACTUAL', '237': 'BRADESCO', '260': 'NUBANK', '290': 'PAGBANK', '323': 'MERCADO PAGO', '336': 'C6', '341': 'ITAU', '403': 'CORA', '422': 'SAFRA', '748': 'SICREDI', '756': 'SICOOB', '136': 'UNICRED', '197': 'STONE', '542': 'INFINITEPAY' };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // XML (porte do ferramentas/xml_lote.py; 05d §1b)
@@ -1354,6 +1366,14 @@ const REGRAS_PDF = [
       // informe trimestral (Vitor, 23/10/2026: o Nubank da LC FLORESTAL, "Terceiro trimestre 2026"): o período vai no nome
       let trimestre = null;
       if (!ano) { const t = /\b(PRIMEIRO|SEGUNDO|TERCEIRO|QUARTO|[1-4]\s*[O°º]?)\s*TRIMESTRE\s*(?:DE\s*)?(20\d{2})/.exec(u.slice(0, 1500)); if (t) { trimestre = { PRIMEIRO: 1, SEGUNDO: 2, TERCEIRO: 3, QUARTO: 4 }[t[1]] || +t[1][0]; ano = +t[2]; } }
+      // o demonstrativo trimestral do BB (29/12/2026: "EXTRATO IRPJ BB 1º TRIMESTRE 2026 …"): os três meses escritos e o "Saldo em 31.03.2026"; sem o saldo, o último trimestre
+      // desses meses já fechado na data da emissão ("G335… 14/04/2026 13:08:15")
+      if (!ano && /DADOS TRIMESTRAIS/.test(u)) {
+        const q = [/JANEIRO\b/, /ABRIL\b/, /JULHO\b/, /OUTUBRO\b/].map((r, i) => (r.test(u) ? i + 1 : 0)).filter(Boolean);
+        const s = /SALDO EM \d{2}\.(\d{2})\.(20\d{2})/.exec(u), e = /\bG\d{15,20}\s+\d{2}\/(\d{2})\/(20\d{2})/.exec(u);
+        if (q.length === 1 && s && +s[1] === q[0] * 3) { trimestre = q[0]; ano = +s[2]; }
+        else if (q.length === 1 && !s && e) { trimestre = q[0]; ano = +e[1] > q[0] * 3 ? +e[2] : +e[2] - 1; }
+      }
       const fonte = (/FONTE PAGADORA[\s\S]{0,160}?NOME(?: EMPRESARIAL)?\s*:?\s*[—-]?\s*\|?\s*\[?([A-Z0-9&. /-]{4,})/.exec(u) || [])[1];
       return { ano, trimestre, fonte: fonte ? fonte.trim() : null };
     } },
@@ -1363,6 +1383,9 @@ const REGRAS_PDF = [
   // vendas com o título mal lido pelo OCR ficava em NÃO IDENTIFICADOS
   { tipo: 'MAQUININHAS', setor: 'CONTABIL', re: /^\s*REDE\s*\n?\s*CONSOLIDADO POR (MODALIDADE|BANCO)/, fonte: 'Dicionário §6.1; 04 (Maquininhas; a Rede em PDF, Vitor, 02/11/2026)', campos: u => camposDeExtrato(u) },
   { tipo: 'RECEBIMENTO DE CLIENTES', setor: 'CONTABIL', re: TITULOS_POR_PERIODO_SICOOB, fonte: 'Dicionário §6.1 (Títulos por Período do Sicoob, 22/12/2026)', campos: u => camposDosTitulosPorPeriodo(u) },
+  // (29/12/2026, o dono: "tem muita coisa que era para estar salva como extrato de maquininha") o "Relatório de pagamentos" da InfinitePay ("report_AAAAMMDD_….pdf"): os
+  // depósitos das vendas do cartão, com o "Infinite ID" e o NuLiquid
+  { tipo: 'MAQUININHAS', setor: 'CONTABIL', re: /^(?=[\s\S]{0,300}RELATORIO DE PAGAMENTOS)(?=[\s\S]{0,3000}(?:INFINITE ID|INFINITEPAY))(?=[\s\S]{0,3000}(?:NULIQUID|MAQUININHA))/, fonte: 'Dicionário §6.1; 04 (Maquininhas; a InfinitePay em PDF, 29/12/2026)', campos: u => camposDeExtrato(u) },
   { tipo: 'RECEBIMENTO DE CLIENTES', setor: 'CONTABIL', re: /RELATORIO DE RECEBIMENTOS|TITULOS LIQUIDADOS|TITULOS BAIXADOS|TITULOS PAGOS POR CONTA CREDITO|RELATORIO DE COBRANCA|CREDITOS? DE LIQUIDACAO|CRED\.? LIQUIDACAO/, fonte: 'Dicionário §6.1', campos: u => camposDeExtrato(u) },
   // os recebíveis de maquininha em PDF (Vitor, 29/10/2026, 3ª rodada, decisão 13; o layout no LAYOUTS diz a operadora): CONTÁBIL\EXTRATOS\ANO\MÊS\MAQUININHAS\<OPERADORA>, como os outros;
   // o mês pelo "Período:" (Getnet) ou pela "Data de pagamento: dd/mm/aaaa à dd/mm/aaaa" (Cielo)
@@ -1500,7 +1523,7 @@ function camposDeExtrato(u) {
 const COMPROVANTE_APP_BB = /^\s*[A-Z][A-Z .\/-]{1,40}\n\s*G\d{10,}\s*\n\s*(\d{2}\/\d{2}\/\d{4}) \d{2}:\d{2}:\d{2}\s*\n\s*DEBITADO\s*\n/;
 function camposDeComprovante(u) {
   // rótulos em ordem de preferência; nunca "a primeira data do papel" (costuma ser a da impressão do comprovante)
-  const ROTULOS = [/DATA DO PAGAMENTO/, /\bPAGAMENTO:\s*\d/, /DATA DE DEBITO/, /DATA DA TRANSFERENCIA/, /\bDATA TRANSFERENCIA/, /\bDATA AGENDAMENTO\s*:/, /DATA DO PIX/, /DATA DE EFETIVACAO/, /DATA\/HORA DA OPERACAO/, /DATA DA OPERACAO/, /REALIZADO:/, /DEBITADO EM/, /\bDATA:/];
+  const ROTULOS = [/DATA DO PAGAMENTO/, /\bPAGAMENTO:\s*\d/, /DATA DE DEBITO/, /DATA DA TRANSFERENCIA/, /\bDATA TRANSFERENCIA/, /\bDATA AGENDAMENTO\s*:/, /DATA DO PIX/, /DATA DE EFETIVACAO/, /DATA\/HORA DA OPERACAO/, /DATA DA OPERACAO/, /REALIZADO:/, /DEBITADO EM/, /\bDATA:/, /\bPIX ENVIADO(?= \d{2}\/)/];
   let d = null;
   for (const r of ROTULOS) { d = dataBr(linhaApos(u, r, 60)); if (d) break; }
   if (!d) { const m = /(\d{2}\/\d{2}\/\d{4})\s*\n?DATA DE DEBITO/.exec(u); if (m) d = dataBr(m[1]); }   // Bradesco: valor antes do rótulo
@@ -1934,16 +1957,27 @@ const raizDoCliente = (cad, codigo) => { const doc = String((cad.porCod.get(codi
 // são todas da filial 414; o que não fala de fazenda vai para a matriz 413. O filtro só vale entre os estabelecimentos do nome do zip (a 414 tem de estar entre eles)
 const FAZENDA_DO_ESTABELECIMENTO = [{ nome: 'CEDRO', re: /\bCEDRO\b/, codigo: 582 }, { nome: 'LIBERDADE', re: /\bLIBERDADE\b/, codigo: 572 },
   { nome: 'RENASCER', re: /\bRENASCER\b|\bBF RN\b/, codigo: 414 }, { nome: 'NOVE FIOS', re: /\bNOVE FIOS\b|\b9 ?F\b|\b9 FIOS\b/, codigo: 414 }, { nome: 'BOA VISTA II', re: /\bBOA VISTA ?II\b/, codigo: 414 }];
+/** (29/12/2026) a nota da NILMA com o nome todo colado ("NILMANF14BFRENASCERBA NF14 …", "NILMACONTNF5BOAVISTAIIMG …"): o mesmo nome com os espaços ("NILMA NF14 BF RENASCER BA"). */
+function descolarNotaDaNilma(n) {
+  return String(n).replace(/^NILMA(CONT)?(NF\d+)(BF)?(RENASCER|NOVE ?FIOS|BOA ?VISTA)(II)?(BA|MG)?(?= |$)/, (_, _c, nf, bf, faz, ii, uf) => ['NILMA', nf, bf, faz.replace(/^NOVE ?/, 'NOVE ').replace(/^BOA ?/, 'BOA '), ii, uf].filter(Boolean).join(' '));
+}
+/** (29/12/2026) O comprovante do banco de uma multa que ninguém arquivou, com o cliente já conhecido: os comprovantes do mês. → a decisão ou null. */
+function comprovanteDaMulta(entrada, d) {
+  const bruto = Array.isArray(entrada.texto) ? entrada.texto.join('\n') : String(entrada.texto || entrada.txt || ''), u = norm(bruto);
+  if (d.cliente == null || !/COMPROVANTE DE (PAGAMENTO|AGENDAMENTO)/.test(u.slice(0, 600))) return null;
+  return comprovanteSemFornecedor(entrada, Object.assign({}, d), u, bruto, Math.max(d.confianca || 0, 0.88), d.evidencias || [], 'comprovante de multa');
+}
 function pagamentoDoMovimento(entrada, ctx, d) {
   if (!d || d.acao !== 'NAO_IDENTIFICADO' || d.ficaNi || d.contaAmbigua) return null;
   // (Vitor, 09/11/2026) a multa e o parcelamento de multa ("PARC MULTA ADM AMB", "PARCE DE MULTA AMB") não viram "fornecedor" pelo nome: ficam para uma pessoa
-  if (/\bMULTAS?\b/.test(norm(String(entrada.nome || '')))) return null;
+  // (29/12/2026, o dono: "era para estar arquivada") menos o comprovante do banco, que vai para os comprovantes do mês
+  if (/\bMULTAS?\b/.test(norm(String(entrada.nome || '')))) return comprovanteDaMulta(entrada, d);
   const rel = entrada.rel || entrada.nome || '';
   const partes = partesDoCaminho(rel).slice(0, -1);
   if (!partes.some(p => /^MOVIMENTO[\s_-]/i.test(p))) return null;
   const nome = String(entrada.nome || '');
   if (!/\.(pdf|xlsx?|jpe?g|png)$/i.test(nome)) return null;
-  const n = norm(nome.replace(/\.[a-z0-9]+$/i, '')).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  const n = descolarNotaDaNilma(norm(nome.replace(/\.[a-z0-9]+$/i, '')).replace(/_/g, ' ').replace(/\s+/g, ' ').trim());
   if (/^(EXTRATO|MOVIMENTO BANCARIO|MOVIMENTO CONTABIL)/.test(n) || /^(EXTRATO|APLICACOES|MAQUININHAS|RECEBIMENTO DE CLIENTES)\b/.test(String(d.tipo || '')) || /^BANCO_/.test(d.motivo || '')) return null;
   const cad = ctx.cadastro;
   let cli = null, como = null;
@@ -4152,7 +4186,8 @@ function decidirFornecedor(pg, entrada, u, bruto, ctx, ev, porHash) {
   const c = r.c;
   Object.assign(base, { cliente: c.cliente, comoCliente: c.como });
   // (Vitor, 09/11/2026) no zip de movimento solto (o cliente pelo nome do zip), a multa e o parcelamento de multa ("PARC MULTA ADM AMB") não viram fornecedor: ficam para uma pessoa
-  if (c.semPasta && /\bMULTAS?\b/.test(norm(String(entrada.nome || '')))) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'TIPO_NAO_RECONHECIDO', confianca: 0.3, evidencias: ev.concat('multa no zip de movimento: fica em NÃO IDENTIFICADOS (Vitor, 09/11/2026)') });
+  // (29/12/2026, o dono) o comprovante do banco dessa multa vai para os comprovantes do mês; o resto continua com uma pessoa
+  if (c.semPasta && /\bMULTAS?\b/.test(norm(String(entrada.nome || '')))) return (/COMPROVANTE DE (PAGAMENTO|AGENDAMENTO)/.test(u) && comprovanteSemFornecedor(entrada, base, u, bruto, c.conf, ev, 'comprovante de multa')) || Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'TIPO_NAO_RECONHECIDO', confianca: 0.3, evidencias: ev.concat('multa no zip de movimento: fica em NÃO IDENTIFICADOS (Vitor, 09/11/2026)') });
   if (pg.semData) {
     // sem data no nome (27/10/2026): no boleto, o beneficiário lido no conteúdo vale antes do nome; no nome, as palavras do
     // nome do próprio cliente saem ("BOLETO TAXA 1° TRIM. IBAMA BRAZILIAN MATRIZ" = IBAMA)
@@ -4320,7 +4355,7 @@ function matrizDoConteiner(achados, porque, rel, cad) {
   const raizes = new Set(cs.map(c => String(c.doc || '').slice(0, 8)));
   const matriz = cs.filter(c => String(c.doc || '').length === 14 && String(c.doc).slice(8, 12) === '0001');
   if (raizes.size !== 1 || matriz.length !== 1 || ![...raizes][0] || [...raizes][0].length !== 8) return null;
-  const nomeArq = norm(partesDoCaminho(rel).slice(-1)[0] || '');
+  const nomeArq = descolarNotaDaNilma(norm(partesDoCaminho(rel).slice(-1)[0] || ''));
   // (Vitor, 05/11/2026) a fazenda do nome diz o estabelecimento: CEDRO = 582 (a filial na Fazenda Baixa do Cedro), LIBERDADE = 572 (a matriz)
   const faz = FAZENDA_DO_ESTABELECIMENTO.filter(f => f.re.test(nomeArq) && cs.some(c => c.codigo === f.codigo));
   if (faz.length && new Set(faz.map(f => f.codigo)).size === 1) return { codigo: faz[0].codigo, como: 'o nome do cliente no nome da pasta de origem (' + porque.join(', ') + ') e a fazenda no nome do arquivo (' + faz[0].nome + ' = ' + faz[0].codigo + '; Vitor, 05/11/2026)' };
@@ -4529,7 +4564,28 @@ function beneficiarioDoComprovante(u) {
 function dataDoPagamento(u) {
   // B9b (29/10/2026): o OCR erra a palavra ("Efetivaçcão") e o Gerenciador CAIXA traz "Data de débito" e "Data/hora da operação"
   for (const r of [/DATA DE EFETIVACAO/, /DATA DO PAGAMENTO/, /DATA DO DEBITO/, /DATA DA TRANSFERENCIA/, /DATA DE EFETIVA/, /DATA DE DEBITO/, /DATA\/HORA DA OPERACAO/]) { const d = dataBr(linhaApos(u, r, 60)); if (d) return d; }
+  // (29/12/2026) o OCR estragou o ano da data ("29/06/:026"): vale a data do alto do comprovante do BB quando o dia e o mês aparecem de novo, estragados, no corpo
+  const topo = /^[\s\S]{0,160}?(\d{2}\/\d{2})\/(20\d{2})[\s\S]{0,80}?COMPROVANTE DE PAGAMENTO/.exec(u);
+  if (topo && new RegExp('(?<!\\d)' + topo[1] + '\\/[^\\n]{0,3}\\d{2,3}(?!\\d)').test(u.slice(topo[0].length))) return dataBr(topo[1] + '/' + topo[2]);
   return null;
+}
+/**
+ * (29/12/2026, o dono: "tem muita coisa que era para estar arquivada") O comprovante do banco com o cliente, o banco e a data lidos, mas sem um fornecedor que dê nome à pasta
+ * (a foto em que o OCR não leu o beneficiário ou o valor; o comprovante da parcela de multa): CONTÁBIL\EXTRATOS\ANO\MÊS\COMPROVANTES\<BANCO>, com o nome original.
+ * → a decisão, ou null quando falta o banco ou a data.
+ */
+function comprovanteSemFornecedor(entrada, base, u, bruto, conf, ev, porque) {
+  const data = dataDoPagamento(u), banco = bancoDoComprovante(bruto);
+  if (!data || !banco) return null;
+  const comp = { mes: +data.slice(3, 5), ano: +data.slice(6) };
+  return Object.assign(base, { acao: 'ARQUIVAR', motivo: undefined, tipo: 'COMPROVANTE', setor: 'CONTABIL', confianca: conf, competencia: comp, bancoPeloConteudo: true, caminho: ['CONTÁBIL', 'EXTRATOS', String(comp.ano), dois(comp.mes), 'COMPROVANTES', banco],
+    nomeFinal: entrada.nome, evidencias: ev.concat(porque + ': comprovante do ' + banco + ' de ' + data + ', na pasta dos comprovantes do mês (29/12/2026)'), fonte: '04 (Comprovantes); 29/12/2026' });
+}
+/** O banco que emitiu o comprovante: o SISBB (Banco do Brasil) ou o Gerenciador CAIXA, pelo título; o banco do boleto pago não conta. */
+function bancoDoComprovante(texto) {
+  const u = norm(texto).slice(0, 1200);
+  if (/SISBB|SISTEMA DE INFORMACOES BANCO DO BRASIL|AUTOATENDIMENTO BB|BANCO DO BRASIL\s+\d{2}:\d{2}:\d{2}|\d{2}\/\d{2}\/20\d{2}\s+BANCO DO BRASIL/.test(u)) return 'BANCO DO BRASIL';
+  return /GERENCIADOR CAIXA|INTERNET BANKING CAIXA/.test(u) ? 'CAIXA' : null;
 }
 function valorPago(u) {
   // B9b (29/10/2026): o comprovante lido por OCR traz letra e ruído entre o rótulo e o número ("Valor Pago (R$): 4 | 514,70"): vale o valor que os campos do comprovante confirmam
@@ -4591,7 +4647,8 @@ function decidirImagem(entrada, ctx, ev, porHash) {
   if (r.erro) return Object.assign(base, r.erro);
   Object.assign(base, { cliente: r.c.cliente, comoCliente: r.c.como });
   const benef = beneficiarioDoComprovante(u), data = dataDoPagamento(u), valor = valorPago(u);
-  if (!benef) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, evidencias: ev.concat('o beneficiário do pagamento não foi lido') });
+  if (!benef) return comprovanteSemFornecedor(entrada, base, u, bruto, r.c.conf, ev, 'o beneficiário do pagamento não foi lido', ext)
+    || Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, evidencias: ev.concat('o beneficiário do pagamento não foi lido') });
   // (Vitor, 30/10/2026, 5ª rodada, decisão 3) o comprovante fotografado da 237 sem a data ou o valor lidos pelo OCR: o mês da pasta de origem, o nome sem o valor
   if (!data || !valor) {
     const f = fotoPelaPasta(entrada, r.c.cliente, r.c.como, ctx, data ? { mes: +data.slice(3, 5), ano: +data.slice(6) } : null);
@@ -4602,7 +4659,8 @@ function decidirImagem(entrada, ctx, ev, porHash) {
     }
   }
   if (!data) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, evidencias: ev.concat('a data de efetivação/pagamento não foi lida') });
-  if (!valor) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VALOR_AUSENTE', confianca: 0.5, evidencias: ev.concat('o valor pago não foi lido') });
+  if (!valor) return comprovanteSemFornecedor(entrada, base, u, bruto, r.c.conf, ev, 'o valor pago não foi lido', ext)
+    || Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VALOR_AUSENTE', confianca: 0.5, evidencias: ev.concat('o valor pago não foi lido') });
   const comp = { mes: +data.slice(3, 5), ano: +data.slice(6) };
   return Object.assign(base, { acao: 'ARQUIVAR', confianca: r.c.conf, competencia: comp, caminho: ['CONTÁBIL', 'PAGAMENTOS DE FORNECEDORES', String(comp.ano), dois(comp.mes), benef], nomeFinal: data + ' ' + benef + ' R$ ' + valor + ext });
 }
@@ -4827,7 +4885,9 @@ function relatorioAegro(u, nome) {
   const t = String(u || '');
   const pdf = /\bEXTRATO\s*\n[^\n]{2,80}\n\s*GERADO EM \d{2}\/\d{2}\/\d{4}[^\n]* POR /.test(t.slice(0, 600)) && /FILTROS APLICADOS/.test(t.slice(0, 1200));
   const planilha = /(?:^|[^A-Z])AEGRO(?![A-Z])/.test(norm(nome || '')) && /CONTA BANCARIA:/.test(t);
-  if (!pdf && !planilha) return null;
+  // (29/12/2026) o PDF de antes, com o nome da conta na linha do título ("Extrato ZELO … / gerado em 04/10/2026 às 22:58h por …") e sem "Filtros aplicados"
+  const pdfAntigo = /\bEXTRATO [^\n]{2,80}\n\s*GERADO EM \d{2}\/\d{2}\/\d{4} AS \d{2}:\d{2}H? POR /.test(t.slice(0, 600)) && /CONTA BANCARIA:/.test(t.slice(0, 1200));
+  if (!pdf && !pdfAntigo && !planilha) return null;
   const per = /PERIODO:\s*(\d{2})\/(\d{2})\/(20\d{2})\s*(?:A|AS|ATE)\s*(\d{2})\/(\d{2})\/(20\d{2})/.exec(t);
   const rot = /CONTA BANCARIA:\s*([^\n|]+)/.exec(t);
   const cc = rot && /\bCC:\s*([\d.]+(?:-[\dX])?)/.exec(rot[1]);
@@ -4846,12 +4906,24 @@ function clienteDoRotuloAegro(rotulo, banco, cad) {
   const x = comBanco.filter(c => { const k = cad.porCod.get(c) || {}; return [k.razao, k.fantasia].filter(Boolean).some(nm => sigla ? iniciais(nm).startsWith(p) : textoDeNome(nm).trim().split(' ')[0] === p); });
   return x.length === 1 ? x[0] : null;
 }
+/**
+ * (29/12/2026, a ZELO: "Conta bancária: ZELO AGRONEGÓCIO LTDA", sem o banco nem o número) a conta do Aegro com só o nome da empresa: entre os clientes com conta no Cadastro, o
+ * único cujo nome começa pela 1ª palavra do rótulo; e o banco, se ele só tem conta em um. A filial sem conta não concorre; com conta em dois bancos, fica para uma pessoa.
+ */
+function donoEBancoDoAegro(rotulo, cad) {
+  const p = textoDeNome(String(rotulo).split(/,\s*AGRUPADOR|\s-\s/)[0]).trim().split(' ')[0] || '';
+  if (p.length < 4) return null;
+  const x = [...cad.porCod.values()].filter(k => k.ativo !== false && k.bancos && k.bancos.size && [k.razao, k.fantasia].filter(Boolean).some(nm => textoDeNome(nm).trim().split(' ')[0] === p));
+  return x.length === 1 && x[0].bancos.size === 1 ? { codigo: x[0].codigo, banco: [...x[0].bancos][0] } : null;
+}
 function decidirAegro(ag, entrada, ctx, ev) {
   const base = { tipo: 'EXTRATO', setor: 'CONTABIL', fonte: 'extrato do Aegro (decisão do dono, 25/11/2026)' };
   ev.push('extrato do Aegro (o relatório do sistema de gestão; conta "' + ag.rotulo + '")');
+  const pelaEmpresa = !ag.banco && !ag.conta ? donoEBancoDoAegro(ag.rotulo, ctx.cadastro) : null;
+  if (pelaEmpresa) { ag = Object.assign({}, ag, { banco: pelaEmpresa.banco }); ev.push('a conta do Aegro só tem o nome da empresa: o cliente ' + pelaEmpresa.codigo + ' só tem conta no ' + pelaEmpresa.banco + ' no Cadastro (29/12/2026)'); }
   if (!ag.banco) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'BANCO_AUSENTE', confianca: 0.3, evidencias: ev.concat('o banco não foi lido no nome da conta do Aegro') });
   if (!ag.mes) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', confianca: 0.5, evidencias: ev.concat('o período do relatório não é de um mês só') });
-  const porRotulo = !ag.conta ? clienteDoRotuloAegro(ag.rotulo, ag.banco, ctx.cadastro) : null;
+  const porRotulo = pelaEmpresa ? pelaEmpresa.codigo : !ag.conta ? clienteDoRotuloAegro(ag.rotulo, ag.banco, ctx.cadastro) : null;
   const pc = ag.conta ? clientesPelasContas([{ conta: ag.conta }], ag.banco, ctx.cadastro)
     : porRotulo != null ? { clientes: [porRotulo], contas: ['sem o número da conta: o único cliente com conta no ' + ag.banco + ' no cadastro cujo nome começa por "' + ag.rotulo.split(' - ')[0].trim() + '"'] } : { clientes: [], contas: [] };
   if (pc.clientes.length !== 1) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: pc.clientes.length > 1 ? 'CLIENTE_AMBIGUO' : 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, candidatos: pc.clientes.length > 1 ? pc.clientes : undefined,
@@ -5886,6 +5958,9 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
     const tipoOp = /CONSORCIO/.test(u) ? 'CONSÓRCIO' : /FINANCIAMENTO|FINAME|\bFNE\b/.test(u) ? 'FINANCIAMENTO' : /EMPRESTIMO|GIRO|PRONAMPE/.test(u) ? 'EMPRÉSTIMO' : null;
     // o livro Diário que cita a cédula num lançamento não é contrato (01/11/2026: "174Diario2023.pdf")
     const livro = /^\s*DIARIO DE \d{2}\/\d{2}\/20\d{2}/.test(u) || ehLivroContabil(u);
+    // (29/12/2026) e tem o lugar dele: o Registro de Livros do ano, como o Diário que não cita empréstimo
+    const anoLivro = livro ? anoDoLivro(u) : null;
+    if (anoLivro) return Object.assign(base, { acao: 'ARQUIVAR', tipo: 'BALANCETE', confianca: c.conf, competencia: { ano: anoLivro }, caminho: ['CONTÁBIL', 'REGISTRO DE LIVROS', '(001) ' + anoLivro], nomeFinal: entrada.nome, fonte: '04 (Balancete e ECD)', evidencias: ev.concat('livro contábil que cita um empréstimo num lançamento: Registro de Livros de ' + anoLivro) });
     const ehContrato = !livro && /DADOS DA CONTRATACAO|DATA DE CONTRATACAO|CONTRATO DE (EMPRESTIMO|FINANCIAMENTO)|CEDULA DE CREDITO BANCARIO/.test(u) && !/EXTRATO|EVOLUCAO CONTRATUAL/.test(u.slice(0, 400));
     // (Vitor, 01/11/2026, decisão 11) e o extrato da operação de crédito (o extrato de empréstimos do BB, o do Sicoob, o demonstrativo de evolução contratual da Caixa):
     // a mesma pasta do contrato sem nº (OPERAÇÕES DE CRÉDITO\ANO\EMPRÉSTIMO), nunca "CONTRATO.pdf"
@@ -5950,10 +6025,15 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
   if (banco && doNome && banco !== doNome && !bancoDoNome(String(entrada.nome || '').replace(/\[B0?\d{3}\]/gi, ' '))) { ev.push('o banco pelo layout do conteúdo (' + banco + '), não pelo código do nome do arquivo'); doNome = banco; }
   // (29/12/2026: o "Extrato CAIXA 09-2026.pdf" que era do Bradesco) quem salvou errou o nome: vale o conteúdo quando ele não deixa dúvida, que é o cabeçalho próprio do
   // Bradesco ("Extrato de: Ag: 2557 | CC: … | Entre …") ou a conta escrita, que no cadastro é deste cliente no banco do conteúdo e não no do nome
+  // (29/12/2026) o layout "SALDO TOTAL / LIMITE DA CONTA / UTILIZADO / DISPONIVEL", que a regra de 28/10 chama de Sicredi, é também o do Itaú (a 429 e a 463 têm a mesma conta
+  // nos dois bancos): o nome do arquivo diz ITAU e o cliente tem o Itaú, e não o Sicredi, no cadastro
+  const bancosDoCliente = ((ctx.cadastro && ctx.cadastro.porCod && ctx.cadastro.porCod.get(c.cliente)) || {}).bancos || new Set();
+  if (regra.tipo === 'EXTRATO' && banco === 'SICREDI' && doNome === 'ITAU' && bancosDoCliente.has('ITAU') && !bancosDoCliente.has('SICREDI')) { ev.push('o layout serve ao Sicredi e ao Itaú: o nome do arquivo diz ITAU, e o cliente só tem o Itaú no cadastro (29/12/2026)'); banco = 'ITAU'; }
   if ((regra.tipo === 'EXTRATO' || regra.tipo === 'APLICACOES') && banco && doNome && banco !== doNome) {
     const escritas = contasDoDocumento(bruto, true);
     const temConta = b => ((ctx.cadastro && ctx.cadastro.contas) || []).some(x => x.codigo === c.cliente && x.banco === b && escritas.some(d => mesmaConta(d.conta, x.conta) && (!d.agencia || !x.agencia || d.agencia.base === x.agencia.base)));
     if ((banco === 'BRADESCO' && /(^|\n)\s*EXTRATO DE: AG: \d{3,5} \| CC: [\d-]+ \| ENTRE /.test(u)) || (temConta(banco) && !temConta(doNome)) || cabecalhoDesmenteONome(bruto, banco, doNome)) { ev.push('o nome do arquivo diz ' + doNome + ', mas o extrato é do ' + banco + ' (29/12/2026)'); doNome = banco; }
+    else if (!temConta(banco) && bancoSoDosLancamentos(bruto) && bancosDoCliente.has(doNome)) { ev.push('o cabeçalho não diz o banco (' + banco + ' só aparece nos lançamentos): vale o do nome do arquivo, que o cliente tem no cadastro (29/12/2026)'); banco = null; }
   }
   const reNome = doNome && (BANCOS.find(b => b[0] === doNome) || [])[1];
   if (banco && doNome && banco !== doNome && reNome && reNome.test(norm(bruto))) { ev.push('banco do nome do arquivo, também escrito no documento: ' + doNome); banco = doNome; }

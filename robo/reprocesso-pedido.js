@@ -32,6 +32,8 @@ const LEVAS_UNICAS = [{ id: 'produtor-rural-2026-11-26', filtro: 'PRODUTOR RURAL
   { id: 'protocolo-sem-cadastro-2026-12-28', filtro: 'PRODUTOR RURAL' },
   // (29/12/2026) os zips de movimento (o DARF de períodos diversos, a segunda palavra do nome, o DAE do parcelamento) e o extrato salvo com o nome de outro banco: fora dos 3 dias
   { id: 'zip-de-movimento-2026-12-29', filtro: 'MOVIMENTO_' }, { id: 'extrato-banco-trocado-2026-12-29', filtro: 'EXTRATO CAIXA' },
+  // (29/12/2026, o dono: "tem muita coisa que era para estar arquivada") todos os parados, uma vez, com as regras de hoje (a InfinitePay, o Aegro da ZELO, a multa, a foto do comprovante)
+  { id: 'todos-2026-12-29', filtro: '*' },
 ];
 /** Os filtros do reprocesso automático: as pastas-dia dos últimos 3 dias e as levas únicas que ainda não rodaram. → { dias, filtros, levas: [ids] } */
 function filtrosDoReprocessoAuto(agoraMs, jaFeitas) {
