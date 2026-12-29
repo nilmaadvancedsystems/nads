@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  remetenteDoPedido, setorDoUsuario, anoEscolhido, anosDoSeletor, documentoDoAno, MAPA_VAZIO,
+  remetenteDoPedido, setorDoUsuario, anoEscolhido, anosDoSeletor, documentoDoAno, MAPA_VAZIO, PASTA_SEM_CADASTRO, rotuloDaPastaDoAno,
   buscarClientes, buscarNaPasta, caminhoAte, clienteParecido, clientesDoEntregas, documentosDoEntregas, entradaDoCliente, entradaDoItem, estadoDoRobo,
   filhosDe, itensDasPartes, linhasDaArvore, mapaDaRaiz, ordenarEntradas, tipoDoItem, mensagemIdValido, pedidoDaPasta, pedidoDeZip, quantosDentro, semCliente, tamanhoLegivel, type ItemDoDrive,
 } from '.';
@@ -39,6 +39,10 @@ describe('mapa do Drive', () => {
     expect(anoEscolhido('2019', raiz)).toBe('');
     expect(anoEscolhido('abc', raiz)).toBe('');
     expect(anoEscolhido(null, raiz)).toBe('');
+    // os produtores sem cadastro (29/12/2026): depois do ano mais velho
+    const com = mapaDaRaiz({ pastaId: 'p26', pastaNome: '2026', anos: [{ nome: PASTA_SEM_CADASTRO, id: 'psc' }, { nome: '2015', id: 'p15' }] });
+    expect(anosDoSeletor(com).map(a => rotuloDaPastaDoAno(a.nome))).toEqual(['2026', '2015', 'Produtores sem cadastro']);
+    expect([anoEscolhido(PASTA_SEM_CADASTRO, com), anoEscolhido(PASTA_SEM_CADASTRO, raiz)]).toEqual([PASTA_SEM_CADASTRO, '']);
     // o ano que ainda não tem mapa: carregado, mas não mapeado
     expect(mapaDaRaiz(null)).toMatchObject({ carregado: true, mapeado: false, clientes: [] });
   });
