@@ -46,18 +46,26 @@ async function limparTelasDaCdt(drive, log, { ler, eTela }) {
 async function rodarUmaVez(db, drive, log, deps) {
   const ref = db.collection('robo').doc('telasDaCdt');
   const s = await ref.get();
-  if (s.exists && s.data().feitoEm) return null;
+  // a primeira rodada (29/12, 17h20) não leu os PDFs e deixou todos: sem nenhuma tela retirada, vale rodar de novo
+  if (s.exists && s.data().feitoEm && s.data().telas) return null;
   const conta = await limparTelasDaCdt(drive, log, deps);
   await ref.set(Object.assign({}, conta, { em: new Date().toISOString(), feitoEm: conta.erros ? '' : new Date().toISOString() }));
   log('telas da CDT na lixeira do Drive:', conta.telas, '· ficaram', conta.ficaram, '· pastas', conta.pastas, '· erros', conta.erros);
   return conta;
 }
 
+/** O texto do PDF inteiro (o textoDoPdf devolve as páginas, não o texto). */
+async function lerTexto(buffer) {
+  const r = await require('./arquivador-novo').textoDoPdf(buffer);
+  if (r.erro) throw new Error('PDF ilegível: ' + r.erro);
+  return r.paginas.join('\n');
+}
+
 function iniciarLimpezaDasTelasDaCdt(db, log) {
   setTimeout(() => {
-    const deps = { ler: b => require('./arquivador-novo').textoDoPdf(b), eTela: t => require('./certidoes').eTelaDaCdt(t) };
+    const deps = { ler: lerTexto, eTela: t => require('./certidoes').eTelaDaCdt(t) };
     rodarUmaVez(db, require('./drive-arquivos').getDrive(), log, deps).catch(err => log('telas da CDT:', err.message));
   }, 2 * 60 * 1000);
 }
 
-module.exports = { PASTA, limparTelasDaCdt, rodarUmaVez, iniciarLimpezaDasTelasDaCdt };
+module.exports = { PASTA, lerTexto, limparTelasDaCdt, rodarUmaVez, iniciarLimpezaDasTelasDaCdt };
