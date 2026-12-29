@@ -250,6 +250,13 @@ export interface CadastroDaEmpresa {
    */
   contasDeVendas?: Partial<Record<SegmentoFiscal, string>>;
   /**
+   * O que a empresa NÃO precisa mandar da relação de documentos (29/12/2026: "na empresa, vai existir uma configuracao de relacao
+   * de documentos. Por padrao vem marcado"): os ids dos itens desmarcados; sem o campo, vale a relação inteira do segmento.
+   */
+  relacaoDesmarcados?: string[];
+  /** o que a equipe conferiu na mão em Área do Cliente › Documentos (o documento pode ter chegado por fora): '2026-11:entradas' */
+  relacaoConferidos?: string[];
+  /**
    * A conta de taxas da maquininha e a conta do caixa das vendas no cartão (Vitor, 21/12/2026: "nessa tela inicial vc ja pede tudo
    * que precisa pra fazer as tarefas e dessa maneira o usuario so sai importando e fazendo o fluxo"): a etapa Vendas no cartão pede
    * na primeira vez, junto com as bandeiras, e grava aqui; sem a etapa Contas contábeis.

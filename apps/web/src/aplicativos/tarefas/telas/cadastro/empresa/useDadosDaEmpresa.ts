@@ -1,7 +1,7 @@
 // ViewModel de Cadastro › Empresa: as regras da empresa que os aplicativos seguem. Hoje, "presta serviços?"
 // (Vitor, 30/09/2026: a regra fica no Cadastro): decide a aba Prestados na Importação e os serviços prestados
 // na Conferência. Grava na hora, com o registro no histórico.
-import { empresas, robos, sci, tarefas, formatos } from '@nads/core';
+import { areaCliente, empresas, robos, sci, tarefas, formatos } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
@@ -21,6 +21,7 @@ export function useDadosDaEmpresa(rota: string) {
   const operador = useOperador().operador;
   const zap = useChaveDoWhatsapp();
   const comSci = useNovidade('sci-no-cadastro');
+  const comRelacao = useNovidade('relacao-de-documentos');
   // o regime com "a partir de" (plano do Acessórias, ficha E10; novidade em teste, junto com as Obrigações)
   const regimeComData = useNovidade('obrigacoes-por-empresa');
   const hoje = competenciaDeHoje();
@@ -247,6 +248,16 @@ export function useDadosDaEmpresa(rota: string) {
     segmentosFiscais: empresas.cadastro.SEGMENTOS_FISCAIS,
     maxTextoDoFiscal: empresas.cadastro.MAX_TEXTO_DO_FISCAL,
     definirFiscal,
+    /** o que o cliente manda por mês (só no modo dev): os itens pelo segmento e pelos bancos, marcados menos os tirados */
+    relacao: comRelacao
+      ? areaCliente.relacaoPadrao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [] }, competenciaDeHoje())
+        .map(i => ({ id: i.id, rotulo: i.rotulo, marcado: !(c.cadastro.relacaoDesmarcados || []).includes(i.id) }))
+      : null,
+    marcarNaRelacao(id: string, rotulo: string, marcado: boolean) {
+      if (c.carregando) return;
+      const novo = empresas.cadastro.marcarNaRelacao(c.cadastro, { id, rotulo }, marcado, c.por, new Date());
+      if (novo !== c.cadastro) c.salvar(novo);
+    },
     alternarSegmento(s: empresas.cadastro.SegmentoFiscal) {
       const atual = fiscal.valores.segmentos || [];
       definirFiscal('segmentos', atual.includes(s) ? atual.filter(x => x !== s) : [...atual, s]);

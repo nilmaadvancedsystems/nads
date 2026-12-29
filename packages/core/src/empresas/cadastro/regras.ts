@@ -317,6 +317,8 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...bandeirasDoDocumento(doc.bandeirasDoCartao),
     ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
+    ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
     ...contasDoCartaoDoDocumento(doc.contasDoCartao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
@@ -358,6 +360,8 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
     ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
+    ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
+    ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
     ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
@@ -1257,6 +1261,23 @@ export function definirContaDeVendas(c: CadastroDaEmpresa, segmento: SegmentoFis
   if (nova) contas[segmento] = nova; else delete contas[segmento];
   const nome = SEGMENTOS_FISCAIS.find(s => s.id === segmento)?.rotulo || segmento;
   return registrar({ ...c, contasDeVendas: contas }, por, agora, 'Conta de vendas', nome + ': ' + (nova || 'sem conta'));
+}
+
+/** Marca ou desmarca um item da relação de documentos da empresa. Registra no histórico. */
+export function marcarNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, marcado: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const fora = c.relacaoDesmarcados || [];
+  if (fora.includes(item.id) !== marcado) return c;
+  const novos = marcado ? fora.filter(x => x !== item.id) : [...fora, item.id];
+  return registrar({ ...c, relacaoDesmarcados: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+}
+
+/** O visto da equipe num item da relação, no mês (29/12/2026: "checar esses itens no nads"). */
+export function conferirNaRelacao(c: CadastroDaEmpresa, competencia: string, item: { id: string; rotulo: string }, conferido: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const chave = competencia + ':' + item.id;
+  const antes = c.relacaoConferidos || [];
+  if (antes.includes(chave) === conferido) return c;
+  const depois = conferido ? [...antes, chave] : antes.filter(x => x !== chave);
+  return registrar({ ...c, relacaoConferidos: depois }, por, agora, 'Relação de documentos', competencia.slice(5, 7) + '/' + competencia.slice(0, 4) + ' ' + item.rotulo + ': ' + (conferido ? 'conferido' : 'visto tirado'));
 }
 
 /** A conta de taxas e a do caixa do cartão, do documento (só código de conta). */

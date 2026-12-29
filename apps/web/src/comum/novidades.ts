@@ -241,6 +241,13 @@ export const NOVIDADES = {
    *  sem a tela Bandeiras, com a conta de cada bandeira puxada do balancete (Vitor, 21/12/2026: "bandeiras, eu acho que deveria estar
    *  no cadastro da empresa, pode tirar daqui"; "Conta contabil da bandeira, ja tem no balancete, ja puxa isso de uma vez"): só no dev */
   'bandeiras-no-cadastro': { desde: '21/12/2026', aprovada: false },
+  /** a relação de documentos por empresa: no cadastro (Área do Cliente) e a conferência da equipe (29/12/2026: "na empresa, vai existir
+   *  uma configuracao de relacao de documentos"; "vai ter uma tela pra quem for colaborador... checar esses itens"): só no dev */
+  'relacao-de-documentos': { desde: '29/12/2026', aprovada: false },
+  /** o que o cliente manda e pede na Área do Cliente chegando legível para a equipe (29/12/2026: "A interface e do nads, apenas faca
+   *  de como as informacoes chegam para o usuario da contabilidade"): no Hoje, os arquivos do mês juntos por empresa, o que é e o que
+   *  fazer; nas Solicitações, o pedido em campos e o recálculo guia a guia; nos Documentos, o documento, o mês e o banco: só no dev */
+  'chegada-da-area-do-cliente': { desde: '29/12/2026', aprovada: false },
   /** o pedido de admissão, férias ou demissão fica "Vista pelo DP" para o cliente quando alguém do DP abre a solicitação
    *  (29/12/2026: "deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp"): só no dev */
   'visto-pelo-dp': { desde: '29/12/2026', aprovada: false },

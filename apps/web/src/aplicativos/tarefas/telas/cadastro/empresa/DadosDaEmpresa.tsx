@@ -363,6 +363,15 @@ export function AreaDoClienteDaEmpresa({ rota }: { rota: string }) {
             ]} />
         </ConfigLinha>
       </ConfigSecao>
+      {vm.relacao && (
+        <ConfigSecao titulo="Relação de documentos">
+          {vm.relacao.map(i => (
+            <ConfigLinha key={i.id} titulo={i.rotulo}>
+              <Interruptor ligado={i.marcado} rotulo={i.rotulo} onMudar={() => vm.marcarNaRelacao(i.id, i.rotulo, !i.marcado)} />
+            </ConfigLinha>
+          ))}
+        </ConfigSecao>
+      )}
     </>
   );
 }

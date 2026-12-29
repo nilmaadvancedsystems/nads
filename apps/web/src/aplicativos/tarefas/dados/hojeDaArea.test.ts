@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChamadoNaEquipe, PessoaComSenha, RecebidoDoCliente } from './areaCliente';
-import { comunicadoNoAr, contarFila, filaDaSolicitacao, filaDoHoje, filaPorResponsavel, resumoDoHoje, solicitacoesQueEsperam, ultimosRecebidos } from './hojeDaArea';
+import { chegadaDaSolicitacao, comunicadoNoAr, contarFila, filaDaSolicitacao, filaDoHoje, filaPorResponsavel, resumoDoHoje, solicitacoesQueEsperam, ultimosRecebidos } from './hojeDaArea';
 
 const agora = new Date('2026-11-26T15:00:00Z');
 const cham = (id: string, situacao: ChamadoNaEquipe['situacao'], atualizadoEm: string, nota?: number): ChamadoNaEquipe => ({
@@ -63,5 +63,40 @@ describe('a fila do Hoje (27/11/2026)', () => {
       { nome: 'Ana', equipe: 0, cliente: 1, revisar: 0, atrasados: 0 },
       { nome: 'Savio', equipe: 1, cliente: 0, revisar: 0, atrasados: 1 },
     ]);
+  });
+});
+
+describe('a chegada legível no Hoje (29/12/2026: "como as informacoes chegam para o usuario da contabilidade")', () => {
+  const pedido = (tipo: string, texto: string, mais: Partial<ChamadoNaEquipe> = {}): ChamadoNaEquipe => ({
+    ...cham('p', 'aberto', '2026-11-26T10:00:00Z'), tipo: tipo as ChamadoNaEquipe['tipo'], titulo: texto.split('\n')[0],
+    mensagens: [{ de: 'cliente', autor: 'Você', texto, em: '2026-11-26T10:00:00Z' }], ...mais,
+  });
+  const relacao = (id: string, item: string, resto: string, recebidoEm = '2026-11-26T10:00:00Z'): RecebidoDoCliente => ({ ...rec(id, recebidoEm), nome: 'Relação 10-2026 ' + item + ' - ' + resto });
+
+  it('o pedido do RH diz o que falta decidir e o próximo passo', () => {
+    const admissao = pedido('admissao', 'Admissão: Fulano (vendedor)\n\nNome completo: Fulano\nCargo: vendedor\nSalário: 2.000,00\nInício: 05/01/2027\nContrato: Experiência');
+    expect(chegadaDaSolicitacao(admissao, 'equipe')).toEqual({ titulo: 'Admissão: Fulano (vendedor)', oQue: 'Admissão · começa em 05/01/2027 · salário 2.000,00 · Experiência', fazer: 'Abrir o pedido (o cliente ainda vê Enviada)' });
+    expect(chegadaDaSolicitacao({ ...admissao, passos: { 'Pedido recebido': '2026-11-26T11:00:00Z' } }, 'equipe').fazer).toBe('Próximo passo: Documentos conferidos');
+    const demissao = pedido('demissao', 'Demissão: Fulano (último dia 10/01/2027)\n\nFuncionário: Fulano\nÚltimo dia: 10/01/2027\nMotivo: Pedido de demissão\nAviso prévio: Trabalhado');
+    expect(chegadaDaSolicitacao(demissao, 'equipe').oQue).toBe('Demissão · Pedido de demissão · Trabalhado');
+    expect(chegadaDaSolicitacao(demissao, 'cliente').fazer).toBe('Esperando o cliente responder');
+  });
+  it('o pedido que não é do RH nem recálculo diz o tipo e pede a resposta', () => {
+    expect(chegadaDaSolicitacao(pedido('duvida', 'Como emito a nota?'), 'equipe')).toMatchObject({ titulo: 'Como emito a nota?', fazer: 'Responder o cliente' });
+  });
+  it('sem a novidade a fila continua igual; com ela, os arquivos do mês viram uma linha e os conferidos saem', () => {
+    const recebidos = [relacao('a', 'entradas', 'notas.xml'), relacao('b', 'extrato-sicoob', 'extrato.pdf'), relacao('c', 'saidas', '900 arquivos (1 de 2).zip'), relacao('d', 'saidas', '900 arquivos (2 de 2).zip'), rec('solto', '2026-11-26T09:00:00Z')];
+    const antes = filaDoHoje({ chamados: [], recebidos, agora });
+    expect(antes).toHaveLength(5);
+    expect(antes.every(i => i.oQue === undefined && i.fazer === undefined && i.relacao === undefined)).toBe(true);
+
+    const depois = filaDoHoje({ chamados: [], recebidos, agora, legivel: true, banco: (_c, id) => (id === 'sicoob' ? 'Sicoob' : '') });
+    expect(depois.map(i => [i.titulo, i.fazer])).toEqual([['solto', 'Conferir e aprovar ou recusar'], ['Documentos de 10/2026', 'Conferir 3 arquivos']]);
+    expect(depois[1].relacao).toMatchObject({ codigo: 1, competencia: '2026-10' });
+    expect(depois[1].oQue).toContain('Extrato Sicoob');
+
+    // a equipe deu o visto nas notas de entrada e no extrato: sobra o pacote das saídas
+    const comVisto = filaDoHoje({ chamados: [], recebidos, agora, legivel: true, conferido: (_r, competencia, item) => competencia === '2026-10' && item !== 'saidas' });
+    expect(comVisto.find(i => i.relacao)).toMatchObject({ fazer: 'Conferir 1 arquivo', oQue: 'Notas de saída' });
   });
 });

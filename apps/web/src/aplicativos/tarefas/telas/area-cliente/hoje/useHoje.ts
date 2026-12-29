@@ -6,10 +6,12 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAreaCliente } from '../../../dados/repo';
 import { contarFila, filaDoHoje, filaPorResponsavel, resumoDoHoje, SEM_RESPONSAVEL, type FilaDoHoje, type ItemDaFila } from '../../../dados/hojeDaArea';
+import { useNovidade } from '../../../../../comum/novidades';
 import { caminhoDaPagina } from '../../../casca/navegacao';
 import { useOperador } from '../../../casca/operador';
 import { useEmpresasDaPessoa as useResponsaveis } from '../../empresas/andamento';
 import { dataEHora } from '../base/comum';
+import { useCadastroDaRelacao } from '../base/useCadastroDaRelacao';
 import { useEmpresasDaPessoa } from '../base/useEmpresasDaPessoa';
 
 /** o que cada fila é, para o título das abas e o vazio */
@@ -31,6 +33,11 @@ export function useHoje() {
   // só as empresas da pessoa (26/11/2026: "a pessoa vai ver apenas as empresas dela")
   const daPessoa = useEmpresasDaPessoa();
   const responsaveis = useResponsaveis();
+  // (29/12/2026: "apenas faca de como as informacoes chegam para o usuario da contabilidade") o que é e o que fazer em cada
+  // linha, e os arquivos do mês de cada empresa juntos: só no dev
+  const legivel = useNovidade('chegada-da-area-do-cliente');
+  const comRelacao = useNovidade('relacao-de-documentos');
+  const daRelacao = useCadastroDaRelacao();
   const [fila, setFila] = useState<FilaDoHoje>('equipe');
   const [responsavel, setResponsavel] = useState('');
   const doBanco = { chamados: repo.chamados(), recebidos: repo.recebidos(), links: repo.links(), pessoas: repo.pessoas() };
@@ -40,8 +47,12 @@ export function useHoje() {
   const links = { ...doBanco.links, lista: doBanco.links.lista.filter(l => daPessoa.pode(l.codigo)) };
   const pessoas = { ...doBanco.pessoas, lista: doBanco.pessoas.lista.filter(x => daPessoa.pode(x.codigo)) };
   const ir = (pagina: string, abrir?: string) => navegar(caminhoDaPagina('area-cliente', pagina) + (abrir ? '?abrir=' + encodeURIComponent(abrir) : ''));
+  /** a Relação do mês já na empresa e no mês do lote */
+  const irParaARelacao = (r: { codigo: number; competencia: string; primeiro: string }) => !comRelacao ? ir('documentos', r.primeiro) : navegar(caminhoDaPagina('area-cliente', 'documentos') + '?relacao=' + r.competencia + '&empresa=' + r.codigo);
+  const nomeDe = (codigo: number) => recebidos.lista.find(r => r.codigo === codigo)?.empresa ?? '';
 
-  const itens = filaDoHoje({ chamados: chamados.lista, recebidos: recebidos.lista, agora });
+  const itens = filaDoHoje({ chamados: chamados.lista, recebidos: recebidos.lista, agora, legivel,
+    banco: (codigo, id) => daRelacao.banco({ codigo, nome: nomeDe(codigo) }, id), conferido: (r, competencia, item) => daRelacao.conferido(r.empresa, competencia, item) });
   // o responsável: o do DP nas solicitações do DP; nas outras, o do Fiscal da empresa no Cadastro
   // (o da planilha vem em maiúsculas, "HEVERTON": fica "Heverton", como nas outras telas)
   const nomeBonito = (n: string) => (n && n === n.toUpperCase() ? n.charAt(0) + n.slice(1).toLowerCase() : n);
@@ -69,7 +80,7 @@ export function useHoje() {
       desdeCompleto: dataEHora(i.desde),
       responsavel: responsavelDe(i),
     })),
-    abrir: (i: ItemDaFila) => (i.fila === 'revisar' ? ir('documentos', i.id) : ir('solicitacoes', i.id)),
+    abrir: (i: ItemDaFila) => (i.relacao ? irParaARelacao(i.relacao) : i.fila === 'revisar' ? ir('documentos', i.id) : ir('solicitacoes', i.id)),
     ir: {
       solicitacoes: () => ir('solicitacoes'), documentos: () => ir('documentos'),
       comunicados: () => ir('comunicados'), clientes: () => ir('clientes'),

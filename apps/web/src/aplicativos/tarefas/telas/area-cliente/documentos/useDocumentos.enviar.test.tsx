@@ -14,6 +14,7 @@ const { repo, gmail, drive, daPessoa, envio } = vi.hoisted(() => ({
 vi.mock('../../../dados/repo', () => ({ useAreaCliente: () => repo, useDriveDoEntregas: () => drive, useGmailDoEntregas: () => gmail }));
 vi.mock('../base/useEmpresasDaPessoa', () => ({ useEmpresasDaPessoa: () => daPessoa }));
 vi.mock('../base/useEnviarAoCliente', () => ({ useEnviarAoCliente: () => envio }));
+vi.mock('../base/useCadastroDaRelacao', () => ({ useCadastroDaRelacao: () => ({ banco: () => '', conferido: () => false }) }));
 vi.mock('./usePreviaDoRecebido', () => ({ usePreviaDoRecebido: () => ({ previa: null, ver: () => {}, fechar: () => {} }) }));
 vi.mock('@nads/ui', () => ({ useRetorno: () => ({ toast: () => {} }) }));
 vi.mock('react-router', () => { const p = new URLSearchParams(); return { useSearchParams: () => [p, () => {}] }; });
