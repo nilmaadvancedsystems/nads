@@ -119,6 +119,41 @@ igual('cliente sem pasta, identificado pelo CNPJ: cria a raiz com a razão da pl
 const DARF = 'Documento de Arrecadação\nde Receitas Federais\n06.934.601/0001-58\nJANIO JOSE DE ALMEIDA\nPeríodo de ApuraçãoData de VencimentoNúmero do Documento\n07.16.26283.1412914-5\nPagar este documento até\n20/10/2026\nValor Total do Documento\n286,00\nsetembro/202620/10/2026\nComposição do Documento de Arrecadação\n1099CP DESCONTADA SEGURADO - CONTRIB INDIVIDUAL\nPA:09/2026 Vencimento:20/10/2026';
 d = decidir({ nome: 'GuiaPagamento_06934601000158_092026_1.pdf', texto: [DARF] });
 igual('DARF de DCTFWeb no Simples: 16. DARF, INSS (05a, 05d §4)', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '152 - JANIO JOSE DE ALMEIDA\\FISCAL\\SIMPLES NACIONAL\\16. DARF\\09', '09-2026 - DARF INSS - VALOR R$286,00 - VENCIMENTO 20-10-2026.pdf']);
+// 29/12/2026 (o dono): períodos "Diversos" = o mês do "Pagar este documento até" (dados inventados)
+{
+  const div = (linhas, topo) => 'Documento de Arrecadação\nde Receitas Federais\n55.666.777/0001-81\nEMPRESA EXEMPLO LTDA\nPeríodo de ApuraçãoData de VencimentoNúmero do Documento\n07.16.26327.0000000-0\nPagar este documento até\n23/11/2026\nValor Total do Documento\n25,22\n' + (topo || 'Diversos') + '\nComposição do Documento de Arrecadação\n' + linhas.map(l => '2372CSLL - DEMAIS\n9,021,800,6921,62\n01 CSLL - LUCRO PRESUMIDO\n' + l).join('\n') + '\nTotais\n12,362,030,7225,22';
+  const cadD = R.montarCadastro([{ codigo: 900, razao: 'EMPRESA EXEMPLO LTDA', doc: '55.666.777/0001-81', regime: 'Simples' }], ['900 - EMPRESA EXEMPLO LTDA']);
+  const decidir = e => R.decidir(Object.assign({ rel: e.nome }, e), { cadastro: cadD, hoje: new Date(2026, 11, 29) });
+  const so = x => [x.acao, x.destinoRelativo, x.nomeFinal, !!x.periodosDiversos];
+  const certo = ['ARQUIVAR', '900 - EMPRESA EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\16. DARF\\11', '11-2026 - DARF CSLL - VALOR R$25,22 - VENCIMENTO 23-11-2026.pdf', true];
+  const p1 = div(['PA 01/01/2026 Vencimento 30/04/2026', 'PA 01/07/2026 Vencimento 30/10/2026']);
+  igual('DARF "Diversos" trimestral: o mês do pagamento', so(decidir({ nome: 'DARF.pdf', texto: [p1] })), certo);
+  igual('DARF "Diversos" mensal: o mês do pagamento, não o da 1ª linha', so(decidir({ nome: 'DARF.pdf', texto: [div(['PA:08/2026 Vencimento:18/09/2026', 'PA:10/2026 Vencimento:19/11/2026'])] })), certo);
+  const p2 = 'Documento de Arrecadação\nde Receitas Federais\nComposição do Documento de Arrecadação\n2372CSLL - DEMAIS\n01 CSLL\nPA 01/10/2025 Vencimento 30/01/2026';
+  igual('DARF "Diversos" de 2 e de 3 páginas: uma guia só', [so(decidir({ nome: 'DARF.pdf', texto: [p1, p2] })), so(decidir({ nome: 'DARF.pdf', texto: [p1, p2, p2] }))], [certo, certo]);
+  igual('duas guias "Diversos" no mesmo PDF: continua sem separar', decidir({ nome: 'DARF.pdf', texto: [p1, p1.replace('23/11/2026', '23/12/2026')] }).motivo, 'PDF_COMPOSTO_NAO_SEPARADO');
+  igual('DARF de um período só: o da apuração, mesmo com "DIVERSOS" no texto', so(decidir({ nome: 'DARF.pdf', texto: [div(['PA:09/2026 Vencimento:20/10/2026'], 'setembro/2026\nServiços diversos')] })), ['ARQUIVAR', certo[1].replace(/11$/, '09'), certo[2].replace('11-2026', '09-2026'), false]);
+}
+// 29/12/2026: os quatro que o dono mostrou em "Para resolver" (os layouts de verdade, com dados inventados)
+{
+  const cadQ = R.montarCadastro([
+    { codigo: 15, razao: 'CERAMICA EXEMPLO LTDA', doc: '11.222.333/0001-81', regime: 'Simples' }, { codigo: 568, razao: 'GRUPO PALAVRA LTDA', doc: '22.333.444/0001-05', regime: 'Presumido' },
+    { codigo: 413, razao: 'GRUPO FLORESTA LTDA', doc: '33.444.555/0001-81', regime: 'Presumido' }, { codigo: 414, razao: 'GRUPO FLORESTA LTDA FILIAL', doc: '33.444.555/0002-62', regime: 'Presumido' },
+    { codigo: 54, razao: 'SERRALHERIA EXEMPLO LTDA', doc: '44.555.666/0001-81', regime: 'Simples' }],
+  ['15 - CERAMICA EXEMPLO LTDA', '568 - GRUPO PALAVRA LTDA', '413 - GRUPO FLORESTA LTDA', '414 - GRUPO FLORESTA LTDA FILIAL', '54 - SERRALHERIA EXEMPLO LTDA']);
+  const dq = (pasta, nome, texto) => R.decidir({ nome, rel: pasta + nome, texto: [texto] }, { cadastro: cadQ, hoje: new Date(2026, 11, 29) });
+  const so = x => [x.acao, x.motivo || null, x.destinoRelativo || null, x.nomeFinal || null];
+  const ZC = 'MOVIMENTO_PALAVRA_NOVEMBRO-2026-EXTRATOS_BB_E_BNB_+_....zip\\- NOTAS E COMPROVANTES PAGTOS PALAVRA NOV-2026.zip\\';
+  const DANFE = 'CERAMICA EXEMPLO LTDA\nDANFE\nDOCUMENTO AUXILIAR DA NOTA FISCAL ELETRÔNICA\nTIPO: 1 - SAÍDA\nNº: 1234\nCHAVE DE ACESSO\n3126.1011.2223.3300.0181.5500.0000.0012.3415.1095.1990\nCNPJ/CPF\n11.222.333/0001-81\nDESTINATÁRIO/REMETENTE\nGRUPO PALAVRA LTDA.\n22.333.444/0001-05\nDATA DE EMISSÃO\n20/10/2026\nVALOR TOTAL DA NOTA\n100,00';
+  const nf = dq(ZC, 'CERAMICA EXEMPLO NF1234 R$100,00.pdf', DANFE), dam = dq(ZC, '09-11-2026 MARIA PAGO DAM ISS ref. NFSE10 R$1.234,56.pdf', 'Comprovante de pagamento com código de barras\nVia Internet Banking CAIXA\nNome: MARIA EXEMPLO\nConta de débito: 218 / 3701 / 000500000000-0\nConvênio: PM DE EXEMPLO-\nValor: 1.234,56\nData de vencimento: 09/11/2026\nIdentificação da operação: ISS PALAVRA\nData de débito: 09/11/2026');
+  igual('zip "MOVIMENTO_PALAVRA": a nota paga e o comprovante são da GRUPO PALAVRA', [nf.cliente, nf.acao, dam.cliente, dam.acao], [568, 'ARQUIVAR', 568, 'ARQUIVAR']);
+  igual('"MOVIMENTO_GRUPO": a palavra é de várias empresas, não escolhe', dq(ZC.replace(/PALAVRA/g, 'GRUPO'), '09-11-2026 PAGO DAM ISS R$1,00.pdf', 'Comprovante de pagamento\nValor: 1,00').cliente == null, true);
+  const DAE = 'SECRETARIA DE ESTADO DE FAZENDA DE MINAS GERAIS\nDOCUMENTO DE ARRECADAÇÃO ESTADUAL -\nVencimento\nTIPO DE IDENTIFICAÇÃO\n1 - INSCR. ESTADUAL\n2 - INSC. PROD. RURAL\n3 - CNPJ\n4 - CPF\nNúmero Identificação\n33.444555.0001/81\nNome:\nGRUPO FLORESTA LTDA\nMunicípio:\nEXEMPLO\nMês Ano de Referência\n********\nNº Documento (autuação, dívida ativa e\nHistórico\nPARCELAMENTO: 13.000000000.00\nPARCELA: 002/010 VENCIMENTO ORIGINAL: 30.11.2026\n80705 DA TAXA DE EXPEDIENTE SISEMA\nTOTAL\nR$ 500,00\nEstado de Minas Gerais – CNPJ:18.715615/0001-60';
+  igual('o DAE do parcelamento com o CNPJ "33.444555.0001/81": a matriz, em PARCELAMENTOS', so(dq('MOVIMENTO_GRUPO_FLORESTA_NOVEMBRO-2028-EXTRATOS....zip\\NOTAS GF 11-2026.zip\\', 'PARCE DE MULTA AMB PARC 2 de 10 R$500,00.pdf', DAE)), ['ARQUIVAR', null, '413 - GRUPO FLORESTA LTDA\\FISCAL\\LUCRO PRESUMIDO\\08. PARCELAMENTOS', 'PARCE DE MULTA AMB PARC 2 de 10 R$500,00.pdf']);
+  const BRAD = 'Extrato Consolidado / Por Período\nSERRALHERIA EXEMPLO LTDA | CNPJ: 044.555.666/0001-81\nNome do usuário: MARIA\nData da operação: 28/10/2026 - 13h26\nAgência | Conta\n01111 | 0001234-5\nExtrato de: Ag: 1111 | CC: 0001234-5 | Entre 01/09/2026 e 30/09/2026\nData Lançamento Dcto. Crédito (R$) Débito (R$) Saldo (R$)\n31/08/2026 SALDO ANTERIOR 1,00\nPIX QR CODE DINAMICO DES: CAIXA ECONOMICA FEDERAL 18/09\n01/09/2026 LIQUIDACAO DE COBRANCA 9000001 200,00 201,00';
+  const PB = '2026-09\\SERRALHERIA EXEMPLO LTDA\\';
+  igual('o extrato do Bradesco salvo como "Extrato CAIXA": vale o cabeçalho do Bradesco', so(dq(PB, 'Extrato CAIXA 09-2026.pdf', BRAD)), ['ARQUIVAR', null, '54 - SERRALHERIA EXEMPLO LTDA\\CONTÁBIL\\EXTRATOS\\2026\\09\\BANCÁRIOS\\BRADESCO', '09-2026.pdf']);
+}
 const COMP_ARREC = 'Data de Vencimento\n22.633.579/0001-62MITRA TRANSPORTE E SERVICOS LTDA\n30/04/202523/05/202507162514159199681\nComprovamos que consta nos sistemas da Receita Federal registro de arrecadação de DARF com os dados a seguir:\nComprovante de Arrecadação\nComposição do Documento de Arrecadação\n2172COFINS - Contribuição15.869,95--15.869,95\nTotais\n15.869,950,000,0015.869,95';
 d = decidir({ nome: 'MITRA.pdf', texto: [COMP_ARREC] });
 igual('comprovante de arrecadação de DARF no Presumido: 05. DARF, COFINS', [d.destinoRelativo, d.nomeFinal], ['358 - MITRA TRANSPORTE E SERVICOS LTDA\\FISCAL\\LUCRO PRESUMIDO\\05. DARF\\04', '04-2025 - DARF COFINS - VALOR R$15869,95 - VENCIMENTO 23-05-2025.pdf']);

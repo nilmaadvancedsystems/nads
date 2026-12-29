@@ -79,7 +79,8 @@ function leituraDe(d, guia, entrada) {
     clienteNome: d.clienteNome || '',
     tipo: d.tipo || '',
     tributo: d.tipo === 'DARF' ? tributoDoNome(d.nomeFinal) : '',
-    competencia: competenciaIso(d.competencia || (guia && guia.competencia)),
+    // o DARF de períodos "Diversos": o mês do arquivador é o do pagamento, não o da apuração (sem o da guia, a pessoa escolhe)
+    competencia: competenciaIso((!d.periodosDiversos && d.competencia) || (guia && guia.competencia)),
     valor: (guia && guia.valor) || '',
     vencimento: (guia && guia.vencimento) || '',
     nomeFinal: d.nomeFinal || '',

@@ -121,7 +121,7 @@ function camposDaGuiaFiscal(tipo, u) {
 function leituraDaGuia(d, guia, entrada, grupo) {
   const l = L.leituraDe(d, guia, entrada);
   if (!guia) return Object.assign(l, { tributo: '', coluna: '', competencia: d.tipo === 'DAM' ? '' : l.competencia });
-  const competencia = L.competenciaIso(guia.competencia) || (d.tipo === 'DAM' ? '' : L.competenciaIso(d.competencia));
+  const competencia = L.competenciaIso(guia.competencia) || (d.tipo === 'DAM' || d.periodosDiversos ? '' : L.competenciaIso(d.competencia));
   // o DARF com mais de um tributo (05/11/2026): cada parte na coluna dela; sem coluna para alguma, vale o total numa coluna só
   const partes = (guia.partes || []).map(p => ({ tributo: p.tributo, valor: p.valor, coluna: colunaDaGuia(grupo, d.tipo, p.tributo, guia.parcelamento, '') }));
   const divide = partes.length > 1 && partes.every(p => p.coluna);

@@ -1179,6 +1179,10 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
     // escolheu uma coluna só na revisão: vale o total nela
     const g3 = F.gruposFiscais([{ id: '0', nome: 'DARF.pdf', status: 'lido', leitura: lido, escolha: { cliente: 444, tipo: 'DARF', competencia: '2026-10', coluna: 'pis' } }], 'lp', () => null);
     igual('fiscal: o DARF de PIS e COFINS com uma coluna escolhida', F.valoresPorColuna(g3.porChave.get('444_2026-10')), { pis: 109.5 });
+    // o DARF de períodos "Diversos" (29/12/2026): o mês da pasta é o do pagamento e não entra no Relatório; a pessoa escolhe
+    const dDiv = { acao: 'ARQUIVAR', cliente: 444, tipo: 'DARF', competencia: { mes: 11, ano: 2026 }, periodosDiversos: true, nomeFinal: '11-2026 - DARF CSLL.pdf', anoRaiz: 2026, pastaCliente: '444 - EMPRESA EXEMPLO', caminho: ['FISCAL', 'LUCRO PRESUMIDO', '05. DARF', '11'] };
+    const semMes = { tributo: 'CSLL', valor: 'R$15,11', vencimento: '23-11-2026', competencia: null };
+    igual('fiscal e DP: o DARF "Diversos" fica sem a competência', [F.leituraDaGuia(dDiv, semMes, { texto: [] }, 'lp').competencia, require('./lote-dp').leituraDe(dDiv, semMes, { texto: [] }).competencia], ['', '']);
     // um DARF de um tributo só não tem partes
     igual('fiscal: o DARF de um tributo só', F.camposDaGuiaFiscal('DARF', darf.replace(/8109PIS - FATURAMENTO\n19,5019,50\n/, '')).partes, null);
     // o "0" do Relatório não segura a guia

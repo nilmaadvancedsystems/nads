@@ -226,6 +226,8 @@ function documentosDoTexto(t, grudados) {
     const d = limparDocumento(m.slice(1, 6).join(''));
     if (cnpjValido(d)) achados.push({ doc: d, pos: m.index });
   }
+  // (29/12/2026) o DAE do parcelamento da Fazenda de Minas pontua o CNPJ de outro jeito: "33.444555.0001/81" (o verificador continua conferindo)
+  for (const x of s.matchAll(/(?<![\d./-])(\d{2})\.(\d{6})\.(\d{4})\/(\d{2})(?!\d)/g)) { const d = x.slice(1, 5).join(''); if (cnpjValido(d)) achados.push({ doc: d, pos: x.index }); }
   // o CNPJ formatado grudado no número de antes (27/10/2026: o recibo do SEDIF da DeSTDA imprime a inscrição estadual e o
   // CNPJ colados, "680737193000101.884.649/0001-85"): a máscara já diz onde ele começa. Só com `grudados` (o documento sem
   // título conhecido e a pasta de origem da migração): o DANFE da HELLO também cola, e lá vale a decisão do 2º lote do Vitor
@@ -1031,6 +1033,14 @@ function partesDoDarf(u) {
   return partes.length > 1 && new Set(partes.map(p => p.tributo)).size > 1 ? partes : null;
 }
 
+/**
+ * O DARF que junta períodos diferentes (29/12/2026: duas CSLL atrasadas): o "Período de Apuração" vem "Diversos" e cada
+ * linha da composição traz o seu ("PA 01/01/2026", "PA:08/2026", "PA 2025" no 13º). Nenhum deles é o mês da guia.
+ */
+function darfDePeriodosDiversos(u) {
+  return /DIVERSOS/.test(u) && new Set([...u.matchAll(/\bPA\s*:?\s*((?:\d{2}\/){0,2}20\d{2})(?!\d)/g)].map(m => m[1])).size > 1;
+}
+
 /** Os campos de uma guia (DAS/DARF/DAE/DAM/FGTS): período, vencimento, valor. */
 function camposDaGuia(u) {
   let venc = dataBr(linhaApos(u, /PAGAR (ESTE DOCUMENTO )?ATE|VENCIMENTO:|DATA DE VENCIMENTO|VENCIMENTO|VALIDADE/, 120));
@@ -1158,6 +1168,8 @@ const REGRAS_PDF = [
       // (10/11/2026) a taxa do SIARE (a taxa de expediente e a da CND do IEF): o "Mês Ano de Referência" é a validade da guia ("30 a 30/12/2026"),
       // não o mês dela; 9 guias emitidas em 06/2026 e ao longo de 2025 foram para 12-2026 e 12-2025. Vale o mês do "Emitido em".
       if (trib === 'TAXA') { const em = /EMITIDO EM:?\s*\d{2}\/(0[1-9]|1[0-2])\/(20\d{2})/.exec(u); if (em) c.competencia = { mes: +em[1], ano: +em[2] }; }
+      // (29/12/2026) o DAE do parcelamento: o rótulo do alto fica longe da data, e a linha da parcela a repete ("PARCELA: 029/059 VENCIMENTO ORIGINAL: 30.11.2026")
+      if (!c.vencimento) { const m = /VENCIMENTO ORIGINAL:?\s*(\d{2}[./]\d{2}[./]20\d{2})/.exec(u); if (m) c.vencimento = dataBr(m[1]); }
       if (!c.competencia && trib === 'TFAMG') { const m = /TRIMESTRE\s+(20\d{2})/.exec(u); if (m) c.ano = +m[1]; }
       // (Vitor, 30/10/2026, 5ª rodada, decisão 1) a guia da parcela da multa ambiental (SEMAD/FEAM/IEF: "Auto de Infração Nº 297718", "Receita: MULTAS ADMINISTRATIVAS POR DANOS
       // AMBIENTAIS", "DAE : 10/60"), que não escreve "PARCELAMENTO": é parcelamento, como a D3 (a da 413 já ia para PARCELAMENTOS; a da Kopek, 412, ia para 06. DAE)
@@ -4263,7 +4275,14 @@ function clienteDoNomeDoConteiner(rel, cad) {
       porque.push('"' + w + '" em "' + parte + '"');
     }
   }
-  if (!achados.size) return null;
+  if (!achados.size) {
+    // (29/12/2026) o zip de movimento com só a segunda palavra do nome ("MOVIMENTO_SEGUNDA_NOVEMBRO-2026…zip" = a empresa "PRIMEIRA SEGUNDA LTDA"): a palavra logo depois de
+    // "MOVIMENTO", quando está no nome de UM cliente só
+    const depois = [...new Set(partes.map(p => (/^MOVIMENTOS?[^A-Z0-9]+(?:D[AEO]S?[^A-Z0-9]+)?([A-Z0-9]{5,})(?![A-Z0-9])/.exec(norm(p)) || [])[1]).filter(w => w && /[A-Z]/.test(w) && !PALAVRAS_DE_PASTA.has(w) && !PALAVRAS_DE_MOVIMENTO.has(w)))];
+    if (depois.length !== 1) return null;
+    const donos = [...cad.porCod.values()].filter(c => [c.razao, c.fantasia].concat(c.nomesAnteriores || []).filter(Boolean).some(n => norm(n).split(/[^A-Z0-9]+/).includes(depois[0]))).map(c => c.codigo);
+    return donos.length === 1 ? { codigo: donos[0], como: 'o zip de movimento "' + depois[0] + '": a palavra só está no nome do cliente ' + donos[0] + ' (29/12/2026)' } : null;
+  }
   if (achados.size === 1) { const codigo = [...achados][0]; return { codigo, como: 'o nome do cliente ' + codigo + ' no nome da pasta de origem: ' + porque.join(', ') }; }
   return matrizDoConteiner(achados, porque, rel, cad);
 }
@@ -5310,8 +5329,10 @@ function decidirPdf(entrada, ctx, ev, porHash) {
   // PDF com vários documentos: a rotina antiga separava (02-SEPARADOR). Aqui não se corta: se cada página traz outro
   // contribuinte ou outro período de guia, o arquivo fica na origem como PDF composto (Dicionário §4.1).
   if (paginas.length > 1 && ['DAS', 'DARF', 'DAE', 'DAM', 'FGTS', 'NF-e PDF', 'NFS-e PDF', 'CT-e PDF', 'NFC-e PDF', 'CERTIDAO'].includes(regra.tipo)) {
-    const titulos = paginas.filter(p => regra.re.test(norm(p))).length;
-    const venc = new Set(paginas.map(p => camposDaGuia(norm(p)).vencimento).filter(Boolean));
+    // o DARF "Diversos" comprido continua na página 2 com o mesmo título e só as linhas (os vencimentos dos atrasados): não é outra guia
+    const guias = regra.tipo === 'DARF' && darfDePeriodosDiversos(u) ? paginas.filter(p => /PAGAR ESTE DOCUMENTO ATE/.test(norm(p))) : paginas;
+    const titulos = guias.filter(p => regra.re.test(norm(p))).length;
+    const venc = new Set(guias.map(p => camposDaGuia(norm(p)).vencimento).filter(Boolean));
     // as notas juntas num PDF só (Vitor, 28/10/2026: os "00009250001-BRAZIL E AMORIM SUPERMERCADOS LTDA.pdf" da Fito): ARQUIVAR INTEIRO
     // na pasta das notas do mês (a da 1ª nota: EMITIDOS ou RECEBIDOS), nome original, sem separar as páginas
     if (titulos > 2 && /^(NF-e|NFC-e|CT-e|NFS-e) PDF$/.test(regra.tipo) && !entrada.primeiraDoComposto) {
@@ -5360,7 +5381,14 @@ function decidirPdf(entrada, ctx, ev, porHash) {
   const nomeOrig = entrada.nome;
   switch (regra.tipo) {
     case 'DAS': case 'DARF': case 'DAE': case 'DAM': {
-      const comp = campos.competencia || (campos.ano ? { ano: campos.ano } : null);
+      let comp = campos.competencia || (campos.ano ? { ano: campos.ano } : null);
+      // o DARF de períodos "Diversos" (29/12/2026, o dono): o mês do "Pagar este documento até", não o de uma das linhas. A marca
+      // periodosDiversos avisa os lotes (DP, Fiscal) e a Área do Cliente: esse mês é só o da pasta, não o da apuração
+      if (regra.tipo === 'DARF' && campos.vencimento && darfDePeriodosDiversos(u)) {
+        comp = { mes: +campos.vencimento.slice(3, 5), ano: +campos.vencimento.slice(6) };
+        base.periodosDiversos = true;
+        ev.push('DARF de períodos diversos: o mês do pagamento (29/12/2026)');
+      }
       // o parcelamento de DAE e de DAS (Vitor, 29/10/2026): FISCAL\<regime>\PARCELAMENTOS do cliente, nome original, sem exigir o nº da parcela nem a modalidade;
       // o ano é o do vencimento (a raiz do ano), senão o da competência. O DARF de parcelamento (PGFN) continua para conferência
       if (campos.parcelamento && (regra.tipo === 'DAE' || regra.tipo === 'DAS')) {
@@ -5892,6 +5920,13 @@ function montarContabil(regra, campos, u, bruto, entrada, ctx, ev, porHash) {
   // o código "[B0033]" do nome ("Extrato Mensal [B0033]_Janeiro2022.pdf") perde para o layout do conteúdo (28/10/2026: é o extrato
   // mensal do Itaú, "EXTRATOMENSAL / AG 5237 CC …")
   if (banco && doNome && banco !== doNome && !bancoDoNome(String(entrada.nome || '').replace(/\[B0?\d{3}\]/gi, ' '))) { ev.push('o banco pelo layout do conteúdo (' + banco + '), não pelo código do nome do arquivo'); doNome = banco; }
+  // (29/12/2026: o "Extrato CAIXA 09-2026.pdf" que era do Bradesco) quem salvou errou o nome: vale o conteúdo quando ele não deixa dúvida, que é o cabeçalho próprio do
+  // Bradesco ("Extrato de: Ag: 2557 | CC: … | Entre …") ou a conta escrita, que no cadastro é deste cliente no banco do conteúdo e não no do nome
+  if (regra.tipo === 'EXTRATO' && banco && doNome && banco !== doNome) {
+    const escritas = contasDoDocumento(bruto, true);
+    const temConta = b => ((ctx.cadastro && ctx.cadastro.contas) || []).some(x => x.codigo === c.cliente && x.banco === b && escritas.some(d => mesmaConta(d.conta, x.conta) && (!d.agencia || !x.agencia || d.agencia.base === x.agencia.base)));
+    if ((banco === 'BRADESCO' && /(^|\n)\s*EXTRATO DE: AG: \d{3,5} \| CC: [\d-]+ \| ENTRE /.test(u)) || (temConta(banco) && !temConta(doNome))) { ev.push('o nome do arquivo diz ' + doNome + ', mas o extrato é do ' + banco + ' (29/12/2026)'); doNome = banco; }
+  }
   const reNome = doNome && (BANCOS.find(b => b[0] === doNome) || [])[1];
   if (banco && doNome && banco !== doNome && reNome && reNome.test(norm(bruto))) { ev.push('banco do nome do arquivo, também escrito no documento: ' + doNome); banco = doNome; }
   if (banco && doNome && banco !== doNome) {

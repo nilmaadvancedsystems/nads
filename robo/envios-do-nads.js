@@ -356,7 +356,7 @@ async function guiaDoArquivoParaOCliente(db, nome, buffer, codigo) {
   if (!TIPOS_DOS_LOTES.includes(d.tipo)) return null;
   const c = F.camposDaGuiaFiscal(d.tipo, AR.norm((entrada.texto || []).slice(0, 3).join(String.fromCharCode(10))));
   if (!c) return null;
-  const competencia = L.competenciaIso(c.competencia) || (d.tipo === 'DAM' ? '' : L.competenciaIso(d.competencia));
+  const competencia = L.competenciaIso(c.competencia) || (d.tipo === 'DAM' || d.periodosDiversos ? '' : L.competenciaIso(d.competencia));
   // o leitor dá o vencimento como "20-04-2026" e o valor como "R$220,00": a guia da Área quer "20/04/2026" (o valor o
   // guiaDoLote já limpa)
   const vencimento = String(c.vencimento || '').trim().replace(/^(\d{2})[-.](\d{2})[-.](\d{4})$/, '$1/$2/$3');
