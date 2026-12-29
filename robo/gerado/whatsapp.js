@@ -8746,6 +8746,25 @@ const PERGUNTAS_DE_VOLTA = [
 ];
 const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0];
 const ola = (agora) => saudacaoDoAtendimento(agora) + ", tudo bem?";
+const ESPERA_O_TUDO_BEM_MS = 3e4;
+const TARDE_DEMAIS_PARA_SEGUIR_MS = 3e5;
+const FRASES_SEM_RESPOSTA = [
+	"Sem pressa, vou deixar aqui os principais assuntos para te ajudar",
+	"Para adiantar, já separei aqui os assuntos que mais me pedem",
+	"Fica à vontade, vou deixar as opções aqui para você",
+	"Para facilitar, deixo aqui embaixo os principais assuntos",
+	"Quando puder, é só escolher aqui embaixo o que você precisa",
+	"Enquanto isso, já vou deixando os assuntos aqui para facilitar",
+	"Não se preocupe, deixo as opções aqui e você responde com calma",
+	"Vou adiantar os assuntos por aqui, é só tocar no que precisar"
+];
+function ficouSemResposta(g, agora) {
+	if (g?.semCadastro !== "cumprimentou") return false;
+	const passou = agora - Number(g.avisoEm || 0);
+	if (g.pessoa && g.pessoa.em >= Number(g.avisoEm || 0)) return false;
+	if (Number(g.bloqueadoAte || 0) > agora) return false;
+	return passou >= 3e4 && passou < TARDE_DEMAIS_PARA_SEGUIR_MS;
+}
 const ASSUNTO_DOS_DOCUMENTOS = "Balancete, balanço e DRE";
 const ASSUNTO_DOS_IMPOSTOS = "Guias e impostos";
 const ASSUNTO_DA_EMPRESA = "Falar sobre minha empresa";
@@ -9024,7 +9043,7 @@ function mexeNaEspera(g, r, agora, equipe = []) {
 	if ((r.enquete === "pessoa" ? !trocouAPessoa(g, r.voto) : r.enquete === "assunto" ? !trocouOAssunto(g, r.voto) : !jaEscolheuOutra(g, r.enquete, r.texto) && r.texto.trim() !== "Selecionei errado 😢") && !g.avisos) return null;
 	return quandoInsiste(g, agora) === "cala" ? "cala" : "fala";
 }
-function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes } = {}) {
+function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, semResposta: calou = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes } = {}) {
 	const g = guardada || {};
 	texto = texto.replace(/(?:\b([dn])a |\ba )?\bnilma\s+contabilidade\b/gi, (_, d) => (d || "") + "o escritório");
 	const voz = vozDaSona(sorteio, g.ditas);
@@ -9078,6 +9097,15 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		opcoes: opcoesDoMenu(),
 		pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO)
 	});
+	if (calou) return ficouSemResposta(g, agora) ? {
+		responder: dizer(voz, FRASES_SEM_RESPOSTA),
+		enquete: daEnquete(),
+		alvo: null,
+		guardar: guardar("perguntou", {
+			disse: g.disse,
+			mexeu: g.mexeu
+		})
+	} : null;
 	const daPergunta = vale && g.semCadastro === "detalhando" && !!g.detalhe?.empresa && !!acaoDaEmpresa(texto, true);
 	const votou = !!(voto || votoDaPessoa || votoDoDetalhe);
 	const interessado = vale && (!!g.detalhe?.empresa || !!g.detalhe?.consultoria);
@@ -15313,6 +15341,7 @@ exports.ESPERA_A_IA_MS = ESPERA_A_IA_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_ENTRE_AVISOS_DE_QUEDA_MS = ESPERA_ENTRE_AVISOS_DE_QUEDA_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
+exports.ESPERA_O_TUDO_BEM_MS = ESPERA_O_TUDO_BEM_MS;
 exports.ESPERA_VALE_MS = ESPERA_VALE_MS;
 exports.FALOU_COM_A_EQUIPE_MS = FALOU_COM_A_EQUIPE_MS;
 exports.FAMILIAS = FAMILIAS;
@@ -15363,6 +15392,7 @@ exports.FRASES_DO_REPASSE = FRASES_DO_REPASSE;
 exports.FRASES_DO_REPASSE_DEPOIS = FRASES_DO_REPASSE_DEPOIS;
 exports.FRASES_DO_REPASSE_DE_ASSUNTO = FRASES_DO_REPASSE_DE_ASSUNTO;
 exports.FRASES_SEM_OUTRA_PESSOA = FRASES_SEM_OUTRA_PESSOA;
+exports.FRASES_SEM_RESPOSTA = FRASES_SEM_RESPOSTA;
 exports.FRASES_SEM_RESPOSTA_DA_SONA = FRASES_SEM_RESPOSTA_DA_SONA;
 exports.GRACA_DO_AVISO_MS = GRACA_DO_AVISO_MS;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
@@ -15614,6 +15644,7 @@ exports.falaDaEquipe = falaDaEquipe;
 exports.falaDaReforma = falaDaReforma;
 exports.falaDoCliente = falaDoCliente;
 exports.falandoComAPessoa = falandoComAPessoa;
+exports.ficouSemResposta = ficouSemResposta;
 exports.filaDoSetor = filaDoSetor;
 exports.foiEncaminhada = foiEncaminhada;
 exports.foraDoHorario = foraDoHorario;
