@@ -165,7 +165,7 @@
 .cli-app .cli-fat-larga:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px;}
 .cli-app .cli-fat-impostos td{white-space:nowrap;}
 .cli-app .cli-fat-tabela.cli-fat-impostos thead th{padding-block:12px;font-size:15px;}
-.cli-app .cli-fat-tabela.cli-fat-impostos :is(tbody,tfoot) td{height:clamp(46px,calc((100dvh / .9 - 540px) / (var(--meses,11) + 1)),110px);font-size:18px;}
+.cli-app .cli-fat-tabela.cli-fat-impostos :is(tbody,tfoot) td{height:clamp(38px,calc((100dvh / .9 - 540px) / (var(--meses,11) + 1)),72px);padding-block:4px;font-size:16.5px;}
 .cli-app .cli-fat-impostos td.fraco{color:var(--ink-muted);}
 .cli-app .cli-fat-medicao .cli-fat-nota{margin-top:auto;padding-top:14px;}
 .cli-app .cli-fat-impostos :is(.total,tfoot td){font-weight:500;}
@@ -184,6 +184,7 @@
 .cli-app .cli-fat-meses summary::after{content:'';flex:none;width:7px;height:7px;margin-right:2px;border-right:1.5px solid var(--ink-muted);border-bottom:1.5px solid var(--ink-muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s;}
 .cli-app .cli-fat-meses details[open] summary::after{transform:rotate(225deg) translateY(-2px);}
 .cli-app .cli-fat-meses .num{white-space:nowrap;}
+.cli-app .cli-fat-meses summary small{font-size:14px;color:var(--ink-muted);}
 .cli-app .cli-fat-meses dl{display:grid;gap:8px;padding:2px 0 14px;font-size:15px;}
 .cli-app .cli-fat-meses dl > div{display:flex;justify-content:space-between;gap:12px;}
 .cli-app .cli-fat-meses dt{color:var(--ink-muted);}
