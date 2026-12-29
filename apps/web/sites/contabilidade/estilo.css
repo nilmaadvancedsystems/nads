@@ -718,30 +718,22 @@ section { position: relative; overflow-x: clip; }
 .esc-frase { font-size: clamp(2.6rem, 11.4vw, 3.6rem); line-height: 1.04; letter-spacing: -.03em; text-wrap: wrap; }
 .esc-frase .p { display: block; width: fit-content; }
 .esc-frase .cor { color: var(--rubor); }
-/* o mapa do centro de Taiobeiras: as ruas de verdade, os pontos de referência e o pino do escritório */
-.mapa { order: 2; width: 100%; max-width: 480px; margin-inline: auto; }
-.mapa-quadro { display: block; overflow: clip; border-radius: 44px; box-shadow: 0 0 0 8px rgb(255 255 255 / 14%), 0 30px 60px -20px rgb(0 0 0 / 45%); }
-.mapa-quadro > svg { display: block; width: 100%; height: auto; }
-.mapa-verde { fill: #CBE5CC; stroke: #CBE5CC; stroke-width: 6; stroke-linejoin: round; }
-.mapa-ruas { fill: none; stroke: #FFFFFF; stroke-linecap: round; stroke-linejoin: round; }
-.mapa-ruas .r-p { stroke-width: 9; } .mapa-ruas .r-m { stroke-width: 15; } .mapa-ruas .r-g { stroke-width: 20; }
-.mapa-ruas.borda { stroke: #EBCDD0; }
-.mapa-ruas.borda .r-p { stroke-width: 12; } .mapa-ruas.borda .r-m { stroke-width: 19; } .mapa-ruas.borda .r-g { stroke-width: 24; }
-.mapa-rota { fill: none; stroke: #C8323A; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-.mapa-ic { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.mapa text { font-family: var(--fonte); font-size: 22px; font-weight: 700; letter-spacing: -.01em; fill: var(--vinho-fundo); paint-order: stroke; stroke: #FFFFFF; stroke-width: 6px; stroke-linejoin: round; }
-.mapa-onda { fill: var(--carmim); opacity: .16; }
-.mapa-placa rect { fill: #FFFFFF; filter: drop-shadow(0 6px 10px rgb(92 15 23 / 22%)); }
-.mapa .placa-nome { font-size: 23px; stroke: none; }
-.mapa .placa-rua { font-size: 18px; font-weight: 600; letter-spacing: 0; fill: var(--apoio); stroke: none; }
-.mapa-ponto, .mapa-placa, .mapa-onda { transform-box: fill-box; transform-origin: center; }
-.mapa-pino { transform-box: fill-box; transform-origin: 50% 100%; }
+/* o mapa: um pedaço do centro de Taiobeiras em volume, solto sobre o vinho, com o escritório e os vizinhos */
+.mapa { order: 2; width: 100%; max-width: 520px; margin-inline: auto; }
+.mapa-quadro { display: block; border-radius: 40px; }
+.mapa-quadro > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mapa text { font-family: var(--fonte); font-size: 23px; font-weight: 700; letter-spacing: -.01em; fill: var(--vinho-fundo); }
+.mapa-ponto rect, .mapa-placa path { filter: drop-shadow(0 6px 8px rgb(60 8 14 / 35%)); }
+.mapa-placa path { fill: #FFFFFF; }
+.mapa .placa-nome { font-size: 26px; }
+.mapa .placa-rua { font-size: 19.5px; font-weight: 600; letter-spacing: 0; fill: var(--apoio); }
+.mapa-ponto, .mapa-casa, .mapa-pino, .mapa-placa { transform-box: fill-box; transform-origin: 50% 100%; }
 .mapa .mapa-fonte { max-width: none; margin-top: 18px; text-align: right; font-size: .8125rem; color: #EFC6CA; }
 .mapa-fonte a { color: inherit; text-underline-offset: 3px; }
 @media (min-width: 900px) {
   .esc { margin-top: 84px; padding-block: 34px 128px; border-radius: 0 0 50% 50% / 0 0 84px 84px; }
   .esc-grade { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; }
-  .mapa { max-width: 540px; margin-right: 0; }
+  .mapa { max-width: 640px; margin-right: 0; } .mapa-quadro { margin-inline: -20px -64px; }
   .esc-frase { font-size: clamp(3.2rem, 5.5vw, 5rem); }
   .esc-texto .acende { font-size: clamp(1.5rem, 2.15vw, 1.875rem); }
 }
@@ -788,33 +780,6 @@ section { position: relative; overflow-x: clip; }
   .qc-rural { padding-top: 28px; }
 }
 
-/* ------------------------------------------------ o formulário (janela) */
-.ficha { width: min(540px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 36px; background: #FFFFFF; color: var(--tinta); box-shadow: 0 40px 90px -30px rgb(30 3 7 / 75%); }
-.ficha::backdrop { background: rgb(60 8 14 / 62%); }
-.ficha[open] { animation: ficha-chega .38s var(--assentar); }
-@keyframes ficha-chega { from { opacity: 0; translate: 0 26px; } }
-.ficha-form { position: relative; display: grid; gap: 16px; padding: 30px; }
-.ficha h2 { padding-right: 52px; font-size: 1.75rem; line-height: 1.15; }
-.ficha-fechar { position: absolute; top: 22px; right: 22px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--rose-2); color: var(--vinho); cursor: pointer; }
-.ficha-fechar .i { width: 22px; height: 22px; stroke-width: 2.4; }
-.ficha fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.ficha legend, .ficha-campo { font-weight: 700; }
-.ficha legend { margin-bottom: 8px; padding: 0; }
-.ficha-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ficha-opcoes label { position: relative; cursor: pointer; }
-.ficha-opcoes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ficha-opcoes span { display: grid; place-items: center; min-height: 50px; padding: 8px 12px; border-radius: 25px; background: var(--rose-2); color: var(--vinho); font-weight: 600; line-height: 1.2; text-align: center; }
-.ficha-opcoes input:checked + span { background: var(--carmim); color: #FFFFFF; }
-.ficha-opcoes input:focus-visible + span { outline: 3px solid var(--vinho); outline-offset: 2px; }
-.ficha-campo { display: grid; gap: 6px; }
-.ficha-campo input, .ficha-campo textarea { width: 100%; min-height: 52px; padding: 12px 18px; border: 1.5px solid #C9A9AD; border-radius: 22px; background: #FFFFFF; color: inherit; font: inherit; font-size: 1.0625rem; font-weight: 500; resize: none; }
-.ficha-campo input:focus, .ficha-campo textarea:focus { border-color: var(--carmim); outline: 2px solid var(--carmim); outline-offset: 0; }
-.ficha-erro { margin-top: -8px; color: var(--carmim-forte); font-weight: 600; }
-.ficha .bt { width: 100%; margin-top: 4px; border: 0; font-family: inherit; cursor: pointer; }
-.ficha-nota { text-align: center; font-size: .9375rem; color: var(--apoio); }
-@media (max-width: 639px) { .ficha { border-radius: 30px; } .ficha-form { gap: 13px; padding: 22px 18px; } .ficha-fechar { top: 14px; right: 14px; } .ficha h2 { font-size: 1.5rem; } .ficha-opcoes span { padding-inline: 6px; font-size: .9375rem; } }
-@media (prefers-reduced-motion: reduce) { .ficha[open] { animation: none; } }
-
 /* ------------------------------------------------ como começar */
 .passos { z-index: 1; margin-top: -48px; padding-block: var(--secao); background: var(--carmim); color: #FFFFFF; border-radius: 48px; }
 .passos .cor { color: var(--rubor); }
@@ -835,10 +800,6 @@ section { position: relative; overflow-x: clip; }
 .passo-luz .i { width: 46px; height: 46px; }
 .passo-ico b { position: absolute; right: -2px; bottom: 0; display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid var(--carmim); border-radius: 50%; background: var(--vinho); color: #FFFFFF; font-size: 1.125rem; }
 .passo-t p { margin-top: 4px; text-wrap: balance; color: #FFEDEE; }
-.passos .acoes { margin-top: 40px; }
-.passos-fone { margin-top: 14px; text-align: center; color: #FFEDEE; }
-.passos-fone a { display: inline-flex; align-items: center; min-height: 44px; color: #FFFFFF; font-weight: 700; text-underline-offset: 4px; }
-@media (max-width: 599px) { .passos .bt { width: 100%; } }
 @media (min-width: 900px) {
   .caminho-v { display: none; }
   .caminho-h { display: block; left: 0; top: 0; width: 100%; height: 220px; overflow: visible; }
@@ -850,7 +811,6 @@ section { position: relative; overflow-x: clip; }
   .passo-ico b { width: 48px; height: 48px; border-width: 4px; font-size: 1.3125rem; }
   .passo-t { max-width: 300px; }
   .passo-t h3 { font-size: 1.5625rem; }
-  .passos .acoes { margin-top: 44px; }
 }
 
 /* ------------------------------------------------ dúvidas */
@@ -1134,10 +1094,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  /* o mapa ocupa a largura do cartão; a letra dele cresce, porque o desenho encolhe */
-  .mapa-quadro { border-radius: 30px; box-shadow: 0 0 0 5px rgb(255 255 255 / 14%); }
-  .mapa text { font-size: 24px; }
-  .mapa .placa-nome { font-size: 25px; } .mapa .placa-rua { font-size: 19.5px; }
+  .mapa-quadro { margin-inline: -14px; }
   .mapa .mapa-fonte { margin-top: 12px; text-align: center; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
@@ -1159,7 +1116,6 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .passo-luz .i { width: 32px; height: 32px; }
   .passo-ico b { width: 30px; height: 30px; font-size: .9375rem; }
   .caminho-v { left: 20px; top: 40px; width: 40px; height: calc(100% - 80px); }
-  .passos .acoes { margin-top: 32px; }
 
   /* dúvidas: as perguntas vêm logo depois do título */
   .baloes { display: none; }

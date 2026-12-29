@@ -58,8 +58,8 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 - **Onde:** `section.esc#escritorio`.
 - **Mostra:** "Do imposto à folha, a gente faz", um parágrafo sobre o escritório e o botão "Como chegar".
-- **Peças:** a borda ondulada (`.onda`), o mapa do centro de Taiobeiras (`.mapa`, um SVG com as ruas do OpenStreetMap de 29/12/2026; o crédito "© OpenStreetMap" é obrigatório) e o texto (`.esc-texto`).
-- **Movimento:** `escritorio()`: o caminho desde a rodoviária se desenha, o pino cai e os pontos de referência aparecem. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
+- **Peças:** a borda ondulada (`.onda`), o mapa (`.mapa`, um SVG em volume com as ruas do OpenStreetMap de 29/12/2026, o escritório, a D'Farma, a Pink Bijoux e o Mercado; as outras casas são cenário; o crédito "© OpenStreetMap" é obrigatório) e o texto (`.esc-texto`).
+- **Movimento:** `escritorio()`: os vizinhos brotam do chão, o prédio do escritório sobe e a plaquinha pousa. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
 - **CSS:** bloco "o escritório".
 
 ### 6. Para quem
@@ -73,7 +73,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 ### 7. Como começar
 
 - **Onde:** `section.passos#como-comecar`.
-- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento), o botão "Preencher formulário" e o telefone. O botão abre a janela `#formulario`; enviar abre o WhatsApp do escritório com as respostas escritas (`formulario()`), e nada fica guardado.
+- **Mostra:** três passos (você chama, a gente conversa, começa o atendimento). Sem botões e sem telefone (o dono, 29/12/2026).
 - **Peças:** `.trilha`, o caminho desenhado (`.caminho-h` deitado, `.caminho-v` em pé) e `.passos-lista`.
 - **Movimento:** `comoComecar()`: o caminho se desenha com a rolagem, os círculos acendem e o botão chama no fim.
 - **CSS:** bloco "como começar".
@@ -227,7 +227,7 @@ Edite a `r3-vinho`. Depois de salvar, recarregue a página no servidor local. As
 |---|---|---|
 | WhatsApp (link) | `index.html`: procure `5538984221364` (17 links) | 55 + 38 + número, sem espaços. A mensagem pronta vem depois de `text=`, codificada (`%20` é espaço); há mensagens diferentes |
 | WhatsApp (escrito) | `index.html`: procure `98422-1364` (3: perguntas, contato, rodapé) | `&nbsp;` é um espaço que não quebra linha; mantenha |
-| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (5 links), `98838-4827` (4 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
+| Telefone (o celular da Nilma desde 24/12/2026) | `index.html`: `+5538988384827` (4 links), `98838-4827` (3 escritos, mais o `aria-label` da pílula) e `98838-4827` no bloco `ld+json` do alto | `ld+json` são os dados que o Google lê |
 | E-mail | `index.html`: `nilmacontabilidade@gmail.com` (`ld+json`, perguntas, contato duas vezes, currículo) | no contato, trocar o link e o texto |
 | Endereço | `index.html`: procure `Martinho`: acha o texto (`ld+json`, perguntas, contato) e também os 4 links de mapa (`maps/search`; neles os espaços são `+` e `ê` é `%C3%AA`) | se mudarem o CEP, o bairro ou a cidade, procure também `39550-000`, `Centro` e `Taiobeiras` |
 | Horário | `index.html`: perguntas e `.dado-hora` | o desenho da semana é separado: larguras `.b-m`, `.b-t`, `.sexta .b-t` e posições `.sem-h em` no `estilo.css`, calculadas de 7h a 18h; os rótulos `7h`, `11h`, `13h`, `18h` estão no HTML |

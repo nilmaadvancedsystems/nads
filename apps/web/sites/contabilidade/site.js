@@ -7,7 +7,7 @@
 //   números          o contador gira e fecha no número: cada algarismo dá uma volta e para onde estava; a forma dá um pulso
 //   departamentos    cada miniatura faz o serviço do departamento, uma depois da outra: barras, visto, crachás, assinatura
 //   Área do Cliente  a maquete passeia pelas partes, na ordem da lista; nas guias, o DAS é carimbado "Pago"
-//   o escritório     o caminho da rodoviária se desenha no mapa, o pino cai e os pontos aparecem; a frase e o parágrafo acendem na rolagem
+//   o escritório     os vizinhos brotam do chão no mapa e o prédio do escritório sobe; a frase e o parágrafo acendem na rolagem
 //   com quem         cada cartão conta a sua cena, uma por vez: a loja abre, a guia é conferida, o sol nasce, a pasta muda de mão
 //   como começar     o caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele; no fim, o botão chama
 //   dúvidas          a resposta abre macio e leva junto o que está embaixo; nos balões, um pergunta e o outro digita e responde
@@ -785,24 +785,22 @@ function areaDoCliente() {
   if (!armada) andar();
 }
 
-/** O caminho até o escritório. O mapa espera com as ruas prontas; quando ele está à vista, o traço sai da rodoviária e segue
-    pelas ruas até a porta, o pino cai e assenta, a plaquinha com o nome sobe e os pontos de referência aparecem um a um. Uma
-    vez só. */
+/** O pedaço da cidade. O mapa espera com as ruas e as casas prontas; quando ele está à vista, os vizinhos brotam do chão (a
+    D'Farma, a Pink Bijoux e o Mercado), as etiquetas deles aparecem, o prédio do escritório sobe por último e a plaquinha com o
+    nome pousa em cima dele. Uma vez só. */
 function escritorio() {
   cena('.mapa-quadro', quadro => {
-    const rota = um('.mapa-rota', quadro);
-    const pino = um('.mapa-pino', quadro);
-    const onda = um('.mapa-onda', quadro);
+    const casas = todos('.mapa-casa', quadro);
+    const etiquetas = todos('.mapa-ponto', quadro);
+    const predio = um('.mapa-pino', quadro);
     const placa = um('.mapa-placa', quadro);
-    const pontos = todos('.mapa-ponto', quadro);
     const some = { from: 0, to: 1, duration: 180, ease: 'linear' };
     const tl = linhaDoTempo();
-    tl.add(createDrawable(rota), { draw: ['0 0', '0 1'], duration: 1300, ease: TRACO }, 0)
-      .add(pontos, { opacity: some, scale: [0.4, 1], ease: viva(), delay: stagger(110) }, 250)
-      .add(pino, { opacity: some, y: [-70, 0], duration: 620, ease: ASSENTAR }, 1050)
-      .add(onda, { opacity: { from: 0, to: 0.16, duration: 200, ease: 'linear' }, scale: [0.2, 1], duration: 700 }, 1450)
-      .add(placa, { opacity: some, y: [16, 0], scale: [0.9, 1], duration: 560 }, 1500);
-    return { tl, elementos: [rota, pino, onda, placa, ...pontos] };
+    tl.add(casas, { opacity: some, scaleY: [0.1, 1], duration: 520, ease: viva(), delay: stagger(140) }, 0)
+      .add(etiquetas, { opacity: { from: 0, to: 1, duration: 260, ease: 'linear' }, y: [14, 0], duration: 480, delay: stagger(140) }, 380)
+      .add(predio, { opacity: some, scaleY: [0.1, 1], duration: 640, ease: viva() }, 800)
+      .add(placa, { opacity: some, y: [-34, 0], duration: 600, ease: ASSENTAR }, 1150);
+    return { tl, elementos: [predio, placa, ...casas, ...etiquetas] };
   }, 'bottom-=40% center');
 }
 
@@ -897,8 +895,7 @@ function comQuem() {
 
 /** O caminho se desenha com a rolagem e cada círculo acende quando o traço chega nele: o disco apagado enche de branco, um
     anel se abre e some, o número assenta e o texto clareia. Há sempre pelo menos 350 ms entre um círculo e o seguinte,
-    mesmo na rolagem rápida. Meio segundo depois do terceiro, o botão "Preencher formulário" dá um pulso: é para lá que
-    o caminho leva.
+    mesmo na rolagem rápida.
     A rolagem do traço: no celular (os passos em pé), do topo da trilha a 85% da janela até o meio dela no meio da janela,
     e cada círculo acende ao entrar, no quarto de baixo da tela. De 900 px para cima (os passos lado a lado) o traço anda
     1,1 vez a altura da trilha, e o terceiro círculo acende quando o pé dela cruza a linha dos 84% da janela: os três
@@ -910,14 +907,7 @@ function comoComecar() {
   if (!trilha || trilha.getBoundingClientRect().top < window.innerHeight) return;
   const caminho = um((largo ? '.caminho-h' : '.caminho-v') + ' .cam-cor', trilha);
   const secao = trilha.closest('section') || trilha;
-  const botao = um('.passos .acoes .bt-branco');
   const fila = emFila();
-  const chamar = () => {
-    // quem já está com o mouse no botão não precisa ser chamado (e o botão tem um dono só)
-    if (!botao || entrando.has(botao) || botao.matches(':hover')) return;
-    entrando.add(botao);
-    animate(botao, { scale: PULSO, duration: 500, ease: TRACO, onComplete: () => { entrando.delete(botao); soltar([botao]); } });
-  };
   const itens = todos('.passos-lista li', trilha);
   const passos = itens.map((li, k) => {
     const luz = um('.passo-luz', li);
@@ -944,7 +934,6 @@ function comoComecar() {
     const acender = uma(() => {
       tocar(tl, elementos);
       animate(anel, { scale: [1, 1.35], opacity: [0.7, 0], duration: 700, ease: 'out(2)', onComplete: () => soltar([anel]) });
-      if (k === itens.length - 1) window.setTimeout(chamar, 500);
     });
     // o dono da espera é a seção inteira: o Tab que chega aos botões de baixo não encontra passo apagado
     pendentes.set(pronto, secao);
@@ -1521,43 +1510,6 @@ function maqueteViva() {
   });
 }
 
-/** O formulário de "Como começar": o botão abre a janela, e enviar abre o WhatsApp do escritório com as respostas já escritas.
-    Nada é guardado nem mandado a mais ninguém. Fecha no X, no Esc e clicando fora. Num navegador sem <dialog>, o botão continua
-    sendo o link do WhatsApp. */
-function formulario() {
-  const janela = um('#formulario');
-  if (!janela || !janela.showModal) return;
-  const form = um('form', janela);
-  const erro = um('.ficha-erro', janela);
-  const nome = form.elements.namedItem('nome');
-  const acusar = falta => {
-    erro.hidden = !falta;
-    nome.setAttribute('aria-invalid', String(falta));
-  };
-  for (const b of todos('[data-formulario]')) {
-    b.setAttribute('role', 'button');
-    b.setAttribute('aria-haspopup', 'dialog');
-    b.addEventListener('click', evento => { evento.preventDefault(); acusar(false); janela.showModal(); });
-    b.addEventListener('keydown', evento => { if (evento.key === ' ') { evento.preventDefault(); b.click(); } });
-  }
-  um('.ficha-fechar', janela).addEventListener('click', () => janela.close());
-  // fora: só quando o dedo ou o mouse também desceu fora (selecionar um texto e soltar na borda não fecha)
-  let desceuFora = false;
-  janela.addEventListener('pointerdown', evento => { desceuFora = evento.target === janela; });
-  janela.addEventListener('click', evento => { if (desceuFora && evento.target === janela) janela.close(); });
-  nome.addEventListener('input', () => { if (nome.value.trim()) acusar(false); });
-  form.addEventListener('submit', evento => {
-    evento.preventDefault();
-    const campo = qual => form.elements.namedItem(qual).value.trim();
-    if (!campo('nome')) { acusar(true); nome.focus(); return; }
-    const linhas = ['Olá! Vim pelo site da Nilma Contabilidade.', '', 'Assunto: ' + campo('assunto'), 'Nome: ' + campo('nome')];
-    if (campo('cidade')) linhas.push('Cidade: ' + campo('cidade'));
-    if (campo('mensagem')) linhas.push('', campo('mensagem'));
-    window.open('https://wa.me/5538984221364?text=' + encodeURIComponent(linhas.join('\n')), '_blank', 'noopener');
-    janela.close();
-  });
-}
-
 // ------------------------------------------------------------------ começo
 
 pilula();
@@ -1565,7 +1517,6 @@ areaDoCliente();
 maqueteViva();
 respostas();
 passarDepartamentos();
-formulario();
 if (semMovimento) {
   raiz.classList.remove('abre', 'monta');
 } else {
