@@ -1,12 +1,10 @@
 // Os Dados cadastrais (28/12/2026, pela ficha de empresa da Attio): uma ficha só. No alto a logo, o nome e o regime; embaixo os dados
-// em quadros lado a lado (tocar copia; 29/12/2026) e, depois do fio, os sócios. O que a empresa não tem não aparece. Só desenha: os dados vêm de useEmpresa.
+// lado a lado, sem quadros (tocar copia; 29/12/2026: "melhora a aparencia disso") e, depois do fio, os sócios. Sem o título da tela ("tira esse titulo"). O que a empresa não tem não aparece. Só desenha: os dados vêm de useEmpresa.
 import { Icone } from '@nads/ui';
 import { formatos } from '@nads/core';
 import { useEffect, useState } from 'react';
-import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { Avatar } from '../partes/Avatar';
 import { LogoDaEmpresa } from '../partes/LogoDaEmpresa';
-import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { Quadro } from '../partes/Quadro';
 import { Vazio } from '../partes/Vazio';
 import { useEmpresa } from './useAdministrativo';
@@ -42,19 +40,16 @@ export function Empresa(props: DaCasca) {
   const sub = [vm.nomeFantasia === vm.razaoSocial ? '' : vm.nomeFantasia, vm.regime].filter(Boolean).join(' · ');
   return (
     <>
-      <div className="cli-emp-cabeca">
-        <div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">Dados cadastrais</h1><AjudaDaTela /></div></div>
-        <div className="cli-q-pilulas" role="group" aria-label="Ações">
-          <button type="button" className="cli-q-pilula" onClick={vm.copiarTudo}><Icone nome="copiar" width={15} height={15} />Copiar tudo</button>
-          <button type="button" className="cli-q-pilula cli-emp-avisar" onClick={() => props.irPara('chamados')}><Icone nome="mensagem" width={15} height={15} />Avisar uma mudança</button>
-        </div>
-      </div>
-
+      <h1 className="sr-only">Dados cadastrais</h1>
       <div className="cli-emp cli-fl">
         <Quadro className="cli-emp-ficha">
           <header className="cli-emp-alto">
             <span className="cli-emp-marca">{vm.logo ? <LogoDaEmpresa src={vm.logo} alt={'Logo de ' + vm.razaoSocial} /> : vm.iniciais}</span>
             <div className="cli-emp-nome"><h2>{vm.razaoSocial}</h2>{sub && <p>{sub}</p>}</div>
+            <div className="cli-q-pilulas" role="group" aria-label="Ações">
+              <button type="button" className="cli-q-pilula" onClick={vm.copiarTudo}><Icone nome="copiar" width={15} height={15} />Copiar tudo</button>
+              <button type="button" className="cli-q-pilula cli-emp-avisar" onClick={() => props.irPara('chamados')}><Icone nome="mensagem" width={15} height={15} />Avisar uma mudança</button>
+            </div>
           </header>
           <div className="cli-emp-corpo">
             <ul className="cli-fl-lista">
@@ -76,7 +71,7 @@ export function Empresa(props: DaCasca) {
               <section className="cli-emp-socios">
                 <h3>{vm.socios.length === 1 ? 'Sócio' : 'Sócios'}</h3>
                 <ul>
-                  {vm.socios.map(s => <li key={s.nome}><Avatar nome={s.nome} tamanho={44} /><b>{s.nome}</b>{s.participacao && <span>{s.participacao}</span>}</li>)}
+                  {vm.socios.map(s => <li key={s.nome}><Avatar nome={s.nome} tamanho={40} /><b>{s.nome}</b>{s.participacao && <span>{s.participacao}</span>}</li>)}
                 </ul>
               </section>
             )}

@@ -399,7 +399,6 @@ export function useAreaCliente() {
     seloDoRegime: seloDoRegime(area.ficha?.regime ?? area.faturamento?.empresas?.[0]?.regime ?? ''),
     /** abre outra empresa pelo link colado; devolve o erro em português, ou '' */
     abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório enviou.'; trocarDeEmpresa(t); return ''; },
-    copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
     tutorial: {
       modo: tutorial, abrir: abrirTutorial, daTela: temDaTela ? abrirDaTela : null,
       passos: passosDoTutorialMemo, jaViu, abrirTela: abrirTelaNoTutorial, telas: tutorial ? telasComTutorial(tutorial, abas).filter(a => passosDe(a.id).length > 0) : [],

@@ -19,3 +19,39 @@
 /* no toque, o dia não fica com a marca do mouse */
 @media (hover:none){.cli-app.cli-ferias-etapas .cli-pf-cal-dia:not(.ini,.fim):hover:not(:disabled) > span{background:none;}}
 .cli-app.cli-ferias-etapas .cli-rec-nome small:is(.t-ruim,.t-atencao){color:var(--warn);}
+
+/* no computador, tudo numa tela só (29/12/2026: "melhora isso tbm"): o calendário grande e sem moldura e, depois de um fio, o resumo que se
+   preenche ao marcar os dias */
+.cli-app.cli-pedido.cli-pf .cli-pf-quando{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;min-height:352px;margin-top:10px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal{padding:0 28px 0 0;border:0;border-radius:0;background:none;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-topo b{font-size:16px;font-weight:600;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-topo .icon-btn{width:36px;height:36px;border-color:transparent;background:none;box-shadow:none;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-topo .icon-btn:hover:not(:disabled){background:var(--cli-passa);}
+.cli-app.cli-pedido.cli-pf p.cli-pf-cal-passo{margin:0 0 6px;padding:0;background:none;font-size:13.5px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-etapa i{width:20px;height:20px;font-size:11.5px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-sem{height:28px;font-size:12.5px;font-weight:500;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-grade{row-gap:2px;margin:0;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-dia{height:42px;font-size:15px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-dia > span{width:38px;height:38px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-cal-legenda{display:none;}
+.cli-app.cli-pedido.cli-pf .cli-pf-lado{gap:0;padding-left:28px;border-left:1px solid var(--cli-fio);}
+.cli-app.cli-pedido p.cli-pf-titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:6px 0 8px;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-pf-titulo b{font-size:18px;font-weight:600;letter-spacing:-.01em;color:var(--ink);}
+.cli-app .cli-pf-conta{margin:0;}
+.cli-app .cli-pf-conta > div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;border-bottom:1px solid var(--cli-fio);}
+.cli-app .cli-pf-conta dt{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--ink-muted);}
+.cli-app .cli-pf-conta dt i{flex:none;box-sizing:border-box;width:12px;height:12px;border-radius:50%;}
+.cli-app .cli-pf-conta dt i.ferias{background:var(--accent);}
+.cli-app .cli-pf-conta dt i.pag{border:2px solid var(--warn);}
+.cli-app .cli-pf-conta dt i.volta{border:2px solid var(--success);}
+.cli-app .cli-pf-conta dd{margin:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);}
+.cli-app .cli-pf-conta dd.vazio{font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-pf-sugerir{align-self:flex-start;margin-top:16px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-lado div.cli-pf-aviso{margin-top:14px;padding:10px 12px;font-size:13px;}
+.cli-app.cli-pedido.cli-pf .cli-pf-lado > .cli-pf-chave{gap:14px;margin-top:auto;padding:16px 0 4px;border:0;border-radius:0;}
+.cli-app.cli-pedido.cli-pf .cli-pf-chave-txt b{font-size:14.5px;font-weight:500;}
+.cli-app.cli-pedido.cli-pf .cli-pf-chave-txt .hint{font-size:13px;}
+/* sem a pessoa escolhida, os dias esperam apagados; só a frase fica forte */
+.cli-app .cli-pf-quando > .cli-pf-cal,.cli-app .cli-pf-lado > :not(.cli-pf-titulo){transition:opacity .2s ease;}
+.cli-app .cli-pf-quando.travado > .cli-pf-cal,.cli-app .cli-pf-quando.travado .cli-pf-lado > :not(.cli-pf-titulo){opacity:.35;}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-pf-quando > .cli-pf-cal,.cli-app .cli-pf-lado > :not(.cli-pf-titulo){transition:none;}}

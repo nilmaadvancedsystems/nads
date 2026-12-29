@@ -16,7 +16,6 @@ import { CamposDaAdmissao } from '../partes/CamposDaAdmissao';
 import { JanelaDeAdmissao } from '../partes/JanelaDeAdmissao';
 import { JanelaDeFerias, type PessoaDasFerias } from '../partes/JanelaDeFerias';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
-import { PassoDoResumo } from '../partes/PassoDoResumo';
 import { useCelular } from '../partes/useCelular';
 import { Vazio } from '../partes/Vazio';
 import { AVISOS_DA_DEMISSAO, MOTIVOS_DA_DEMISSAO, avisosDoMotivo, contaDasFerias, erroDaAdmissao, erroDaEtapaDaAdmissao, ETAPAS_DA_ADMISSAO, primeiraDataDasFerias, type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias } from '../dados/regras';
@@ -104,23 +103,22 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
             ) : <p className="hint">Nenhum funcionário ativo no registro.</p>}
             {escolhida && <p className="cli-pf-sobre">{escolhida.rotulo && <span className={'cli-eq-ferias t-' + escolhida.tom}>{escolhida.rotulo}</span>}<span>{escolhida.texto || escolhida.nome}</span></p>}
           </div>
-          <div className="cli-pf-quando cli-largo">
+          {/* primeiro a pessoa, depois os dias (29/12/2026: "coloca pra ele colocar o usuario primeiro, antes de colocar os dias") */}
+          <div className={'cli-pf-quando cli-largo' + (f.empregado ? '' : ' travado')} inert={!f.empregado}>
             <CalendarioDasFerias pedido={f} hoje={hoje} aoMarcar={m => mudar(m)} />
             <div className="cli-pf-lado">
-              {/* os dias só pelo calendário (29/12/2026: "remove esses negocio de selecionar dias corridos") */}
-              {contaF ? (
-                <ul className="cli-pf-resumo">
-                  <PassoDoResumo icone="dinheiro" rotulo="Pagamento até" valor={contaF.pagarAte} />
-                  <PassoDoResumo icone="calendar" rotulo={'De férias · ' + contaF.dias + ' dias' + (contaF.vende ? ' (vende ' + contaF.vende + ')' : '')} valor={contaF.de + ' a ' + contaF.ate} />
-                  <PassoDoResumo icone="checkCircle" rotulo="Volta ao trabalho" valor={contaF.volta} />
-                </ul>
-              ) : (
-                <div className="cli-pf-vazio">
-                  <span>Marque no calendário o primeiro e o último dia, como numa reserva de hotel.</span>
-                  <button type="button" className="cli-pf-sugestao" onClick={() => mudar({ inicio: sugestao })}>
-                    <Icone nome="lampada" width={14} height={14} /><span>Sugestão: <b>{sugestao.slice(0, 5)}</b>, a primeira segunda com 30 dias de aviso</span>
-                  </button>
-                </div>
+              {/* os dias só pelo calendário (29/12/2026: "remove esses negocio de selecionar dias corridos"). O resumo está sempre aqui e se
+                  preenche ao marcar; a marca de cada linha é a mesma do dia no calendário, no lugar da legenda (29/12/2026: "melhora isso tbm") */}
+              <p className="cli-pf-titulo" aria-live="polite"><b>{!f.empregado ? 'Primeiro, escolha quem vai sair' : contaF ? contaF.dias + ' dias de férias' : 'Agora marque os dias'}</b>{!!contaF?.vende && <span>vende {contaF.vende} dias</span>}</p>
+              <dl className="cli-pf-conta">
+                {([['ferias', 'Primeiro dia', contaF && f.inicio], ['ferias', 'Último dia', contaF?.ate], ['pag', 'Pagamento até', contaF?.pagarAte], ['volta', 'Volta ao trabalho', contaF?.volta]] as const).map(([marca, rotulo, valor]) => (
+                  <div key={rotulo}><dt><i className={marca} aria-hidden="true" />{rotulo}</dt><dd className={valor ? undefined : 'vazio'}>{valor ?? '–'}</dd></div>
+                ))}
+              </dl>
+              {!!f.empregado && !contaF && (
+                <button type="button" className="cli-q-pilula cli-pf-sugerir" title="A primeira segunda com 30 dias de aviso" onClick={() => mudar({ inicio: sugestao })}>
+                  <Icone nome="lampada" width={15} height={15} />Começar em {sugestao}
+                </button>
               )}
               {!!contaF?.avisos.length && (
                 <div className="cli-pf-aviso" role="note">

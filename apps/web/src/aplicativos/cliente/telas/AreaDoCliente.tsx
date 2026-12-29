@@ -200,29 +200,26 @@ function Area() {
                 <MenuSuspenso className="cli-empresa cli-empresa-troca" titulo="Perfil e troca de empresa" dica="Perfil e troca de empresa" largura={380} rotulo={ficha}
                   conteudo={fechar => (
                     <div className="cli-troca">
-                      {/* a empresa aberta, com o regime e os atalhos (13/11/2026: "muito simples") */}
+                      {/* a empresa aberta no alto e, embaixo, uma linha para cada coisa (29/12/2026: "melhora esse menu"; antes, botões soltos) */}
                       <div className="cli-troca-aberta">
-                        <span className={'cli-troca-retrato' + (!perfil.foto && vm.logo ? ' so-logo' : '')}><Avatar nome={vm.empresa} foto={perfil.foto ?? vm.logo ?? undefined} tamanho={56} onFoto={a => void perfil.por(a)} ocupado={perfil.ocupado} /></span>
+                        <span className={'cli-troca-retrato' + (!perfil.foto && vm.logo ? ' so-logo' : '')}><Avatar nome={vm.empresa} foto={perfil.foto ?? vm.logo ?? undefined} tamanho={48} onFoto={a => void perfil.por(a)} ocupado={perfil.ocupado} /></span>
                         <span className="cli-troca-txt">
                           <b className="cli-troca-nome">{vm.empresa}</b>
-                          {vm.cnpj && <small>{vm.rotuloDoDocumento} {vm.cnpj}</small>}
+                          <small>{[vm.cnpj && vm.rotuloDoDocumento + ' ' + vm.cnpj, vm.regime].filter(Boolean).map(t => <span key={t}>{t}</span>)}</small>
                         </span>
                       </div>
-                      {/* o regime e os atalhos alinhados com a logo (24/11/2026: "joga a parte de dados cadastrais e simples para alinhar com a logo") */}
-                      {vm.regime && <div className="cli-troca-regime-linha"><span className={vm.seloDoRegime + ' cli-troca-regime'}>{vm.regime}</span></div>}
-                      <div className="cli-troca-atalhos">
+                      <div className="cli-troca-grupo">
+                        {vm.temFicha && <button type="button" className="cli-troca-opcao" onClick={() => { fechar(); vm.irPara('empresa'); }}><Icone nome="predio" width={18} height={18} />Dados cadastrais</button>}
                         {/* o perfil do cliente, com a foto de quem quiser (29/12/2026: "tem o perfil do cliente, a foto se quiser") */}
-                        <label className={'btn btn-sm' + (perfil.ocupado ? ' ocupado' : '')}>
-                          <Icone nome="camera" width={14} height={14} />{perfil.foto ? 'Trocar a foto' : 'Pôr uma foto'}
+                        <label className={'cli-troca-opcao' + (perfil.ocupado ? ' ocupado' : '')}>
+                          <Icone nome="camera" width={18} height={18} />Alterar foto
                           <input type="file" className="sr-only" accept={ACEITA_FOTO} disabled={perfil.ocupado} onChange={ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void perfil.por(f); }} />
                         </label>
-                        {perfil.foto && <button type="button" className="btn btn-sm" onClick={perfil.tirar}>Tirar a foto</button>}
-                        {vm.temFicha && <button type="button" className="btn btn-sm" onClick={() => { fechar(); vm.irPara('empresa'); }}><Icone nome="predio" width={14} height={14} />Dados cadastrais</button>}
-                        <button type="button" className="btn btn-sm" onClick={() => { fechar(); vm.copiarLink(); }}><Icone nome="link" width={14} height={14} />Copiar o link</button>
+                        {perfil.foto && <button type="button" className="cli-troca-opcao" onClick={perfil.tirar}><Icone nome="x" width={18} height={18} />Tirar a foto</button>}
                       </div>
                       {vm.outrasEmpresas.length > 0 && (
                         <>
-                          <p className="cli-troca-titulo">Trocar para</p>
+                          <p className="cli-troca-titulo">Trocar de empresa</p>
                           {/* sem tirar da lista (29/12/2026: "a empresa cadastrada ao usuario e permanente") */}
                           {vm.outrasEmpresas.map(p => (
                             <div key={p.token} className="cli-troca-linha">
@@ -242,16 +239,17 @@ function Area() {
                           login"); antes, um campo de colar o link */}
                       {/* o que ficava no pé do menu lateral, no computador (29/12/2026); no celular, no Mais */}
                       {!celular && (
-                        <div className="cli-troca-pe">
-                          <Aparencia />
-                          <button type="button" className="btn btn-sm" onClick={() => { fechar(); vm.tutorial.abrir(); }}><Icone nome="ajuda" width={14} height={14} />Ver o tutorial</button>
+                        <div className="cli-troca-grupo">
+                          <div className="cli-troca-aparencia"><Icone nome="moon" width={18} height={18} /><Aparencia /></div>
+                          <button type="button" className="cli-troca-opcao" onClick={() => { fechar(); vm.tutorial.abrir(); }}><Icone nome="ajuda" width={18} height={18} />Ver o tutorial</button>
                         </div>
                       )}
                       {/* quem entrou com a senha (19/11/2026, senha parte 2): o e-mail e o Sair deste aparelho */}
                       {vm.conta && (
-                        <div className="cli-troca-conta">
-                          <span className="cli-troca-conta-txt"><small>Entrou como</small><b title={vm.conta.email}>{vm.conta.email}</b></span>
-                          <button type="button" className="btn btn-sm" disabled={vm.saindo} onClick={() => { fechar(); void vm.sair(); }}><Icone nome="logOut" width={14} height={14} />{vm.saindo ? 'Saindo…' : 'Sair'}</button>
+                        <div className="cli-troca-grupo">
+                          <button type="button" className="cli-troca-opcao" disabled={vm.saindo} onClick={() => { fechar(); void vm.sair(); }}>
+                            <Icone nome="logOut" width={18} height={18} /><span className="cli-troca-txt"><span>{vm.saindo ? 'Saindo…' : 'Sair'}</span><small title={vm.conta.email}>{vm.conta.email}</small></span>
+                          </button>
                         </div>
                       )}
                     </div>
