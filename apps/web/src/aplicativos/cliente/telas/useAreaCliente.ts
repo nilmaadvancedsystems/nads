@@ -14,7 +14,7 @@ import { abasDoCelular, diaRelativo, seloDoRegime, tokenDoLink, iniciaisDaEmpres
 import { esquecerAsDaConta, guardarPerfis, lerPerfis } from '../dados/perfis';
 import { adotarMarcasAntigas, guardarGuiaPaga, guiasPagasAqui, semAsPagasAqui } from '../dados/guiasPagas';
 import { avisoLido, guardarLidas, lidasDoSino, pedeAcao, soAsQueAindaExistem } from '../dados/sinoLido';
-import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO } from '../dados/areaCliente.memoria';
+import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO, TOKEN_SEM_GUIA_A_PAGAR } from '../dados/areaCliente.memoria';
 import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, pastaDoDocumento, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
@@ -144,7 +144,7 @@ export function useAreaCliente() {
     setPerfis(lista);
   }, [token, area.carregado, area.valido, nomeDaEmpresa, cnpj, area.logo]);
   // nos exemplos, as duas versões entram na lista para dar para testar a troca sem abrir outro link
-  const ehExemplo = area.exemplos || token === TOKEN_DE_EXEMPLO || token.startsWith(TOKEN_COMO_NO_BANCO);
+  const ehExemplo = area.exemplos || token === TOKEN_DE_EXEMPLO || token.startsWith(TOKEN_COMO_NO_BANCO) || token === TOKEN_SEM_GUIA_A_PAGAR;
   const exemplos: PerfilGuardado[] = ehExemplo ? [
     { token: TOKEN_DE_EXEMPLO, nome: 'Personaly Company (exemplo completo)', documento: '00.000.000/0001-91', usadoEm: '' },
     { token: TOKEN_COMO_NO_BANCO, nome: 'Personaly Company (como no banco)', documento: '00.000.000/0001-91', usadoEm: '' },

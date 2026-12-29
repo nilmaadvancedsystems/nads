@@ -75,7 +75,6 @@
 .cli-app .cli-cx-anexo > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cli-app .cli-cx-anexo .cli-q-ver{margin:0 -8px 0 0;}
 .cli-app .cli-cx-balao > p + .cli-cx-anexo{margin:8px 0 -6px;border-top:1px solid var(--cli-linha);}
-.cli-app .cli-sol-form .cli-cx-anexo{border-block:1px solid var(--cli-fio);}
 .cli-app label.cli-cx-anexo{cursor:pointer;}
 .cli-app label.cli-cx-anexo:hover{color:var(--accent-ink);}
 .cli-app label.cli-cx-anexo > span{padding:8px 0;white-space:normal;}
@@ -113,16 +112,22 @@
 .cli-app .cli-cx-pe:is(.cli-cx-botoes,:has(.cli-cx-botoes)){padding-block:14px;border-top:1px solid var(--cli-fio);}
 .cli-app .cli-cx .cli-q-pilula:disabled{opacity:.5;cursor:default;}
 
-/* a nova: os assuntos, o formulário e os dados do atendimento */
-.cli-app .cli-cx .cli-q-linha{min-height:56px;}
-.cli-app .cli-cx .cli-q-marca{width:40px;height:40px;}
-.cli-app .cli-cx .cli-sol-form{max-width:720px;}
-.cli-app .cli-cx :is(.field label,.cli-sol-form-rotulo){font-size:14.5px;font-weight:500;}
-.cli-app .cli-cx .field :is(input,textarea,.campo-escolha){font-size:16px;}
-.cli-app .cli-cx .cli-pf-opc{font-size:14px;}
-.cli-app .cli-cx .cli-sol-prioridade button{height:36px;font-size:14.5px;}
-.cli-app .cli-cx .cli-sol-prioridade button.on{font-weight:500;}
-.cli-app .cli-cx .cli-sol-form-dp .cli-pedido{margin-top:0;}
+/* a nova: a de antes do redesenho (os cartões e o formulário vêm do cliente.css), só com a letra do tamanho das outras telas */
+.cli-app .cli-cx-nova{display:flex;flex-direction:column;flex:1;gap:18px;min-height:0;padding:20px 24px;}
+.cli-app .cli-cx-nova .cli-sol-cabeca .hint{font-size:15px;}
+.cli-app .cli-cx-nova .cli-sol-assunto b{font-size:16px;}
+.cli-app .cli-cx-nova .cli-sol-assunto .hint{margin:0;font-size:14px;}
+.cli-app .cli-cx-nova :is(.field label,.cli-sol-form-rotulo){font-size:14.5px;line-height:20px;}
+.cli-app .cli-cx-nova .field :is(input,textarea,.campo-escolha){font-size:16px;}
+.cli-app .cli-cx-nova .cli-sol-form-linha{align-items:start;}
+.cli-app .cli-cx-nova .field > :is(label,.cli-sol-form-rotulo){margin:0;}
+.cli-app .cli-cx-nova .cli-sol-form:not(.cli-sol-form-dp) :is(.field input,.campo-escolha,.cli-sol-prioridade){box-sizing:border-box;min-height:42px;}
+.cli-app .cli-cx-nova .cli-sol-anexo{border:1px dashed color-mix(in srgb,var(--ink) 24%,transparent);}
+.cli-app .cli-cx-nova .cli-sol-anexo.tem{border-style:solid;}
+.cli-app .cli-cx-nova .cli-pf-opc{font-size:14px;}
+.cli-app .cli-cx-nova .cli-sol-prioridade button{font-size:14.5px;}
+.cli-app .cli-cx-nova .cli-sol-assunto-selo .popover-wrap{display:inline-flex;}
+.cli-app .cli-cx-nova .cli-sol-form-dp .cli-pedido{margin-top:0;}
 .cli-app .cli-q-fatos.cli-cx-dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:24px;}
 .cli-app .cli-q-fatos.cli-cx-dados dd{font-size:17px;white-space:normal;overflow-wrap:anywhere;}
 
@@ -138,7 +143,7 @@
   .cli-app .cli-main:has(.cli-cx) > .cli-exemplo{flex:none;}
   .cli-app .card.cli-q.cli-cx{display:grid;flex:1 1 0;grid-template-columns:clamp(340px,33%,372px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;}
   .cli-app .cli-cx-painel{border-left:1px solid var(--cli-fio);}
-  .cli-app .cli-cx :is(.cli-sc-itens,.cli-cx-rolo){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+  .cli-app .cli-cx :is(.cli-sc-itens,.cli-cx-rolo,.cli-cx-nova){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
   .cli-app .cli-cx-voltar{display:none;}
   /* a admissão, em três colunas na janela larga dela, aqui fica em duas */
   .cli-app .cli-cx .cli-pedido.cli-pa{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -175,5 +180,7 @@
   .cli-app .cli-cx-escrever{border-radius:29px;}
   .cli-app :is(.cli-cx-clipe,.cli-cx-enviar){width:44px;height:44px;}
   .cli-app .cli-cx-escrever textarea{padding-block:10px;}
-  .cli-app .cli-cx .cli-sol-prioridade button{height:44px;}
+  .cli-app .cli-cx-nova{padding:16px;}
+  .cli-app .cli-cx-nova .cli-sol-prioridade{align-self:stretch;}
+  .cli-app .cli-cx-nova .cli-sol-prioridade button{flex:1;height:44px;}
 }

@@ -36,7 +36,8 @@
 .cli-app .s-vencida .cli-gu-quando{color:var(--danger-ink);}
 .cli-app .s-hoje .cli-gu-quando{color:var(--warn);}
 .cli-app .cli-gu-valor{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.cli-app .cli-gu-mais{display:flex;align-items:center;gap:6px;color:var(--ink-muted);}
+.cli-app .cli-gu-mais{display:flex;align-items:center;justify-content:center;align-self:stretch;min-width:32px;padding:0;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.cli-app .cli-gu-aberta{scroll-margin-bottom:28px;}
 .cli-app .cli-gu-seta{transition:transform .15s ease;}
 .cli-app .cli-gu-linha.escolhida .cli-gu-seta{transform:rotate(180deg);}
 .cli-app .cli-gu-vazio{margin:0;padding:40px 16px;font-size:13.5px;color:var(--ink-muted);text-align:center;}
@@ -58,6 +59,10 @@
   .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,calc((100% - 42px) * .378 - 50px)) minmax(90px,1fr) minmax(110px,1fr) minmax(110px,.8fr);min-height:56px;padding-block:6px;}
   .cli-app .cli-gu-abre .cli-gu-valor{text-align:right;}
   .cli-app .cli-gu-pagar{grid-column:2;justify-self:end;}
+  /* a guia já enviada não abre: sem a seta, o botão vai até a borda */
+  .cli-app .cli-gu-linha:not(:has(.cli-gu-mais)) > .cli-gu-pagar{grid-column:2 / -1;}
+  /* no celular, a competência entra no lugar do vencimento que a Área não tem; aqui ela já tem coluna */
+  .cli-app .cli-gu-ref{display:none;}
   .cli-app .cli-gu-mais{grid-column:3;justify-content:flex-end;}
   .cli-app .cli-gu-grupo-topo{display:grid;grid-template-columns:minmax(0,1fr) 140px 32px;gap:0;min-height:40px;padding:0 8px 2px 10px;}
   .cli-app .cli-gu-soma{grid-column:1;grid-row:1;justify-self:end;padding-right:10px;}
@@ -65,6 +70,7 @@
   .cli-app .cli-gu-pedir{grid-column:2 / 4;justify-self:end;}
 }
 @media (max-width:767px){
+  .cli-app .cli-gu-aberta{scroll-margin-bottom:110px;}
   .cli-app .cli-gu-topo{padding:16px;}
   .cli-app .cli-gu-total strong{font-size:34px;}
   .cli-app .cli-gu-grupo{padding:12px 6px 6px;}

@@ -6,7 +6,7 @@
 //   "exemplos" → as guias de exemplo, nada sai do navegador.
 import { areaCliente as ac } from '@nads/core';
 import { idTokenDoCliente } from './areaCliente.firestore';
-import { TOKEN_DE_EXEMPLO } from './areaCliente.memoria';
+import { TOKEN_DE_EXEMPLO, TOKEN_SEM_GUIA_A_PAGAR } from './areaCliente.memoria';
 
 const ENDERECO_DA_FUNCAO = 'https://southamerica-east1-entregas-2e5e2.cloudfunctions.net/guiasDoSciReport';
 
@@ -125,7 +125,7 @@ export function criarRepoSciReportExemplo(hoje = new Date()): RepoSciReport {
     { id: '900003', nome: 'DAM ISS', competencia, vencimento: br(mes(10)), valor: 640, situacao: 'pagamento informado', pagamentoEm: br(mes(9)), valorPago: 640 },
   ];
   return {
-    guias: async () => ({ estado: 'ok', guias }),
+    guias: async token => ({ estado: 'ok', guias: token === TOKEN_SEM_GUIA_A_PAGAR ? [] : guias }),
     urlDoPdf: async () => { throw new Error('No exemplo a guia não abre.'); },
     pdf: async () => null,
     // o recibo de pró-labore do sócio do exemplo (o RH NET de exemplo tem o ROBERTO EXEMPLO)

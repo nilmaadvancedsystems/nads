@@ -49,7 +49,7 @@ describe('ultimasGuias (o cartão sem nada a pagar, 28/12/2026)', () => {
     { tipo: 'DARF' as const, tributo: 'IRRF', competencia: '2026-12', valor: 60, id: 'g3', temPdf: false },
   ];
   it('da mais nova para a mais antiga, só as que abrem', () => {
-    expect(ultimasGuias(emitidas, '2026-12', 5).map(g => [g.id, g.nome, g.origem])).toEqual([['g2', 'DAS', 'guia'], ['g1', 'FGTS', 'guia'], ['env-1', 'DAS', 'documento']]);
+    expect(ultimasGuias(emitidas, '2026-12', 5).map(g => [g.id, g.nome, g.origem])).toEqual([['g2', 'DAS (Simples Nacional)', 'guia'], ['g1', 'FGTS', 'guia'], ['env-1', 'DAS (Simples Nacional)', 'documento']]);
   });
   it('respeita o limite e o mês escolhido', () => {
     expect(ultimasGuias(emitidas, '2026-12', 1)).toHaveLength(1);

@@ -32,8 +32,8 @@ const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 /** as que saem com QR do Pix; a do município quase nunca tem */
 const COM_PIX = new Set(['DAS', 'DARF', 'DAE', 'FGTS']);
 
-export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => void }) {
-  const { token, area, hoje, irPara, copiar, marcarGuiaPaga, onWhatsapp } = props;
+export function useGuias(props: DaCasca) {
+  const { token, area, hoje, irPara, copiar, marcarGuiaPaga } = props;
   const { toast, modal } = useRetorno();
   const abrirComprovante = useJanelaDoComprovante(props);
   const { state } = useLocation();
@@ -81,7 +81,6 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     const enviado = ac.comprovanteDaGuia(g, area.envios), dia = enviado ? formatos.diaEmBrasilia(enviado.recebidoEm) : '';
     const doPix: AcaoDaGuia[] = pix.podeCopiar(g) ? [{ rotulo: 'Copiar Pix', icone: 'copiar', fazer: () => pix.copiar(g), ocupado: !!pix.lendo }] : [];
     const doPdf: AcaoDaGuia[] = g.temPdf ? [{ rotulo: vencida ? 'Baixar a vencida' : 'Baixar', icone: 'download', fazer: () => baixar(g.id), ocupado: baixando.has(g.id) }] : [];
-    const onde = empresaDaMensagem(area.resumo?.empresas, g.id);
     return {
       id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), sub: '', valor: g.valor,
       quando: quandoVence(g.situacao, g.vencimento), grupo: vencida ? 'vencidas' : 'avencer', vence: venceEm(g.vencimento),
@@ -93,7 +92,6 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
         ...(g.temPdf ? [ver(g.id)] : []),
         ...(marcarGuiaPaga ? [{ rotulo: 'Já paguei', icone: 'check' as const, fazer: () => jaPaguei(g), leve: true }] : []),
         { rotulo: 'Enviar o comprovante', icone: 'upload', fazer: () => abrirComprovante(g), leve: true },
-        ...(onWhatsapp ? [{ rotulo: 'Falar com a Sona', icone: 'mensagem' as const, fazer: () => onWhatsapp(mensagemParaSona(assuntoDaGuia(g), onde)), leve: true }] : []),
       ],
     };
   };
@@ -143,7 +141,11 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     comPdf: comPdf.length, juntando: zip.juntando, separados: zip.separados,
     baixarTodas: () => { void zip.baixarVarios(comPdf, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
     // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)
-    enviadas: r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 5), verEnviada,
+    // nas mesmas colunas das guias a pagar; o vencimento só quando a Área tem a guia, sem dizer se foi paga (29/12/2026)
+    enviadas: r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 8).map(g => ({
+      ...g, vencimento: area.guias.find(x => x.id === g.id)?.vencimento.slice(0, 5) ?? '', ocupado: baixando.has(g.id), ver: () => verEnviada(g),
+      baixar: () => { void salvar(g.id, g.origem === 'documento' ? repoAreaCliente.baixarDocumento : repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.'); },
+    })),
     // ---------- as pagas ----------
     pagas: [...area.pagas].sort((a, b) => venceEm(b.pagoEm) - venceEm(a.pagoEm)).map(p => ({
       id: p.id, tipo: p.tipo ?? null, nome: p.nome, ref: mesBr(p.competencia), sub: 'Paga em ' + p.pagoEm.slice(0, 5), valor: formatos.reais(p.valor), ocupado: baixando.has(p.id),

@@ -8,7 +8,7 @@ import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { MarcaDoEscritorio } from '../partes/MarcaDoEscritorio';
-import { Fatos, LinhaDoQuadro, ListaDoQuadro, Quadro } from '../partes/Quadro';
+import { Fatos, Quadro } from '../partes/Quadro';
 import { Vazio } from '../partes/Vazio';
 import { WhatsAppContorno } from '../partes/WhatsAppContorno';
 import { FormDoPedido } from './DepartamentoPessoal';
@@ -56,7 +56,7 @@ function Escrever({ texto, onTexto, onEnviar, enviando, anexando, onArquivos, ac
 
 export function Chamados(props: DaCasca) {
   const vm = useChamados(props);
-  const idPrioridade = useId();
+  const idPrioridade = useId(), idAnexo = useId();
   const s = vm.atual;
   // sem nenhuma solicitação, o lado direito já traz os assuntos
   const escolhendo = !vm.tipo && (vm.modo === 'nova' || !vm.total);
@@ -112,29 +112,34 @@ export function Chamados(props: DaCasca) {
         <div className="cli-cx-painel" aria-live="polite">
           <button type="button" className="cli-cx-voltar" onClick={vm.voltar}><Icone nome="chevronLeft" width={16} height={16} />Solicitações</button>
 
+          {/* a nova é a de antes do redesenho (29/12/2026: "volta com a original"): o assunto em cartões e, depois, o formulário */}
           {escolhendo ? (
-              <>
-                <header className="cli-cx-cabeca"><div><h2>Nova solicitação</h2><p className="cli-q-sub">Sobre o que é?</p></div></header>
-                <div className="cli-cx-rolo">
-                  <ListaDoQuadro>
-                    {vm.tipos.map(t => <LinhaDoQuadro key={t.valor} marca={<Icone nome={ICONE_DO_ASSUNTO[t.valor]} width={18} height={18} />} nome={t.rotulo} sub={t.dica} onAbrir={() => vm.nova(t.valor)} />)}
-                  </ListaDoQuadro>
+              <div className="cli-cx-nova">
+                <div className="cli-sol-cabeca"><h2>Nova solicitação</h2><p className="hint">Sobre o que é?</p></div>
+                <div className="cli-sol-assuntos">
+                  {vm.tipos.map(t => (
+                    <button key={t.valor} type="button" className="cli-sol-assunto" onClick={() => vm.nova(t.valor)}>
+                      <span className="cli-sol-assunto-ico"><Icone nome={ICONE_DO_ASSUNTO[t.valor]} width={18} height={18} /></span>
+                      <b>{t.rotulo}</b>
+                      <span className="hint">{t.dica}</span>
+                    </button>
+                  ))}
                 </div>
-                {vm.modo === 'nova' && <footer className="cli-cx-pe cli-cx-botoes"><button type="button" className="cli-q-pilula" onClick={vm.cancelarNova}>Cancelar</button></footer>}
-              </>
+                {vm.modo === 'nova' && <div className="cli-sol-rodape"><button type="button" className="btn btn-ghost" onClick={vm.cancelarNova}>Cancelar</button></div>}
+              </div>
           ) : vm.modo === 'nova' && vm.tipo ? (
-              <>
-                <header className="cli-cx-cabeca">
-                  <div>
-                    <h2>Nova solicitação</h2>
+              <div className="cli-cx-nova" key={vm.tipo}>
+                <div className="cli-sol-cabeca cli-sol-cabeca-nova">
+                  <h2>Nova solicitação</h2>
+                  {/* o assunto escolhido num selo, com o trocar ao lado (12/11/2026: "melhora isso também") */}
+                  <span className="cli-sol-assunto-selo">
+                    <span className="cli-sol-assunto-ico"><Icone nome={ICONE_DO_ASSUNTO[vm.tipo]} width={15} height={15} /></span>
+                    {vm.rotuloDoTipo}
                     {/* (23/11/2026: "ao apertar em trocar aparece um dropdown") */}
-                    <div className="cli-q-sub">{vm.rotuloDoTipo}
-                      <MenuSuspenso className="cli-q-ver" rotulo="Trocar" semSeta flutuante titulo="Trocar o assunto"
-                        itens={vm.tipos.map(t => ({ rotulo: t.rotulo, icone: ICONE_DO_ASSUNTO[t.valor], marcado: t.valor === vm.tipo, onClick: () => vm.escolherTipo(t.valor) }))} />
-                    </div>
-                  </div>
-                </header>
-                <div className="cli-cx-rolo" key={vm.tipo}>
+                    <MenuSuspenso className="cli-link-mini cli-sol-trocar" rotulo="Trocar" semSeta direita flutuante titulo="Trocar o assunto"
+                      itens={vm.tipos.map(t => ({ rotulo: t.rotulo, icone: ICONE_DO_ASSUNTO[t.valor], marcado: t.valor === vm.tipo, onClick: () => vm.escolherTipo(t.valor) }))} />
+                  </span>
+                </div>
                 {/* cada assunto com a sua tela (23/11/2026: "cada solicitacao tenha uma tela diferente"): os do DP com o
                     formulário do RH; o documento com a lista; a dúvida e o outro assunto com o texto livre */}
                 {vm.doDp && vm.dadosDp ? (
@@ -163,7 +168,7 @@ export function Chamados(props: DaCasca) {
                       </div>
                     </div>
                     {vm.tipo === 'documento' && (
-                      <div className="field">
+                      <div className="field cli-sol-prazo">
                         <label htmlFor="cli-prazo">Preciso até <span className="cli-pf-opc">opcional</span></label>
                         <CampoData id="cli-prazo" rotulo="Preciso até" valor={vm.prazo} onMudar={vm.mudarPrazo} />
                       </div>
@@ -174,30 +179,26 @@ export function Chamados(props: DaCasca) {
                         placeholder={vm.tipo === 'documento' ? 'Ex.: para a licitação da prefeitura; a guia do DAS de outubro' : vm.tipo === 'duvida' ? 'Escreva a pergunta do jeito que vier. O escritório responde aqui.' : 'Os dados, os nomes, os prazos ou o que mais for importante.'} />
                     </div>
                     {vm.anexo ? (
-                      <div className="cli-cx-anexo">
+                      <div className="cli-sol-anexo tem">
                         <Icone nome="clipe" width={16} height={16} />
-                        <span title={vm.anexo.name}>{vm.anexo.name}</span>
+                        <span className="cli-sol-anexo-txt"><b>{vm.anexo.name}</b><span className="hint">anexado</span></span>
                         <button type="button" className="icon-btn" title="Tirar o anexo" aria-label="Tirar o anexo" onClick={() => vm.mudarAnexo(null)}><Icone nome="x" width={16} height={16} /></button>
                       </div>
                     ) : (
-                      <label className="cli-cx-anexo">
+                      <label className="cli-sol-anexo" htmlFor={idAnexo}>
                         <Icone nome="clipe" width={16} height={16} />
-                        <span>Anexar um arquivo <small>opcional · PDF, imagem, XML ou ZIP até {vm.limite}</small></span>
-                        <input type="file" className="sr-only" accept={vm.aceitar} onChange={e => { vm.mudarAnexo(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                        <span className="cli-sol-anexo-txt"><b>Anexar um arquivo</b><span className="hint">opcional · PDF, imagem, XML ou ZIP até {vm.limite}</span></span>
                       </label>
                     )}
+                    <input id={idAnexo} type="file" className="sr-only" accept={vm.aceitar} onChange={e => { vm.mudarAnexo(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                    {vm.erro && <p className="cli-erro" role="alert">{vm.erro}</p>}
                   </div>
                 )}
+                <div className="cli-sol-rodape">
+                  <button type="button" className="btn btn-ghost" onClick={vm.cancelarNova}>Cancelar</button>
+                  <button type="button" className="btn btn-primary" disabled={vm.enviando} onClick={vm.criar}><Icone nome="seta" width={16} height={16} />{vm.enviando ? 'Enviando…' : vm.tipo === 'admissao' ? 'Liberar admissão preliminar' : 'Enviar solicitação'}</button>
                 </div>
-                <footer className="cli-cx-pe">
-                  {/* o erro perto do Enviar, sempre à vista (o do DP sai dentro do formulário dele) */}
-                  {vm.erro && !vm.doDp && <p className="cli-erro" role="alert">{vm.erro}</p>}
-                  <div className="cli-cx-botoes">
-                    <button type="button" className="cli-q-pilula" onClick={vm.cancelarNova}>Cancelar</button>
-                    <button type="button" className="cli-q-pilula principal" disabled={vm.enviando} onClick={vm.criar}>{vm.enviando ? 'Enviando…' : vm.tipo === 'admissao' ? 'Liberar admissão preliminar' : 'Enviar solicitação'}</button>
-                  </div>
-                </footer>
-              </>
+              </div>
           ) : vm.atendimento ? (
             <>
               {/* o atendimento do WhatsApp (28/12/2026): só para acompanhar; a conversa continua lá */}

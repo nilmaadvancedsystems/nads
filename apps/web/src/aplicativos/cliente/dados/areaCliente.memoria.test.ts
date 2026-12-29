@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { areaCliente as ac } from '@nads/core';
 import { SECOES_DO_BANCO, TODAS_AS_SECOES, type EstadoDaArea } from './areaCliente';
-import { areaComoNoBanco, criarRepoAreaClienteMemoria, TOKEN_COMO_NO_BANCO, TOKEN_COMO_NO_BANCO_VAZIO, TOKEN_DE_EXEMPLO } from './areaCliente.memoria';
+import { areaComoNoBanco, criarRepoAreaClienteMemoria, TOKEN_COMO_NO_BANCO, TOKEN_COMO_NO_BANCO_VAZIO, TOKEN_SEM_GUIA_A_PAGAR, TOKEN_DE_EXEMPLO } from './areaCliente.memoria';
 
 const HOJE = new Date(2026, 9, 17, 10, 0, 0);
 
@@ -31,6 +31,8 @@ describe('a Área do Cliente como o cliente real vê (exemplo-real)', () => {
     expect(primeiro(TOKEN_DE_EXEMPLO).secoes).toEqual(TODAS_AS_SECOES);
     expect(primeiro(TOKEN_COMO_NO_BANCO).secoes).toEqual(SECOES_DO_BANCO);
     expect(primeiro(TOKEN_COMO_NO_BANCO_VAZIO).guias).toEqual([]);
+    expect(primeiro(TOKEN_SEM_GUIA_A_PAGAR).guias).toEqual([]);
+    expect(primeiro(TOKEN_SEM_GUIA_A_PAGAR).emitidas).toHaveLength(5);
     expect(primeiro('outro')).toMatchObject({ carregado: true, valido: false });
   });
 
