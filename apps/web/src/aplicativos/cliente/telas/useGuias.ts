@@ -9,11 +9,10 @@ import { useLocation } from 'react-router';
 import type { TipoDoQuadradinho } from '../dados/areaCliente';
 import { baixarArquivo } from '../dados/baixar';
 import { nomeDoZip } from '../dados/biblioteca';
-import { GRUPOS_A_PAGAR, grupoAPagar, guiasAPagar, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GrupoAPagar, type GuiaEnviada } from '../dados/guiasDoMes';
+import { guiasAPagar, QUADROS_DA_LISTA, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada, type QuadroDaLista } from '../dados/guiasDoMes';
 import { assuntoDaGuia, chaveDoMes, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
 import { tituloDaGuiaNova } from '../dados/visaoGeral';
-import { useCelular } from '../partes/useCelular';
 import { useJanelaDoComprovante } from './JanelaDeEnvio';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { useBaixarVarios } from './useBaixarVarios';
@@ -25,8 +24,8 @@ export type AbaDasGuias = 'apagar' | 'pagas' | 'todas';
 /** Uma ação do que está aberto: a primeira é a principal; `leve` = as de menos uso, embaixo. */
 export interface AcaoDaGuia { rotulo: string; icone: NomeIcone; fazer: () => void; ocupado?: boolean; leve?: boolean }
 export interface ItemAPagar {
-  id: string; /** null = o parcelamento (sem logo de órgão) */ tipo: TipoDoQuadradinho | null; nome: string; /** 'mm/aaaa' */ ref: string; sub: string; valor: string;
-  quando: { texto: string; tom: '' | 'vencida' | 'hoje' }; grupo: GrupoAPagar; vence: number; /** uma frase embaixo do valor */ nota: string; acoes: AcaoDaGuia[];
+  id: string; /** null = o parcelamento (sem logo de órgão) */ tipo: TipoDoQuadradinho | null; nome: string; /** 'mm/aaaa' */ ref: string; /** a segunda linha do parcelamento */ sub: string; valor: number;
+  quando: { texto: string; tom: '' | 'vencida' | 'hoje' }; grupo: QuadroDaLista; vence: number; /** uma frase embaixo do valor */ nota: string; acoes: AcaoDaGuia[];
 }
 
 const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
@@ -37,12 +36,10 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
   const { token, area, hoje, irPara, copiar, marcarGuiaPaga, onWhatsapp } = props;
   const { toast, modal } = useRetorno();
   const abrirComprovante = useJanelaDoComprovante(props);
-  const larga = !useCelular();
   const { state } = useLocation();
   const pedido = (state ?? {}) as PedidoDaTela;
   const [abaBruta, setAba] = useState<AbaDasGuias>(pedido.busca || pedido.todas ? 'todas' : 'apagar');
-  // no computador a tela já abre com a próxima a pagar aberta; null = a pessoa ainda não escolheu, '' = fechou
-  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [aberto, setAberto] = useState('');
   // cada arquivo com o seu andamento: baixar o segundo não solta o botão do primeiro (28/12/2026)
   const [baixando, setBaixando] = useState<ReadonlySet<string>>(new Set());
   const aba: AbaDasGuias = abaBruta === 'pagas' && !area.secoes.pagas ? 'apagar' : abaBruta;
@@ -86,8 +83,8 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     const doPdf: AcaoDaGuia[] = g.temPdf ? [{ rotulo: vencida ? 'Baixar a vencida' : 'Baixar', icone: 'download', fazer: () => baixar(g.id), ocupado: baixando.has(g.id) }] : [];
     const onde = empresaDaMensagem(area.resumo?.empresas, g.id);
     return {
-      id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), sub: 'Competência ' + mesBr(g.competencia), valor: formatos.reais(g.valor),
-      quando: quandoVence(g.situacao, g.vencimento), grupo: vencida ? 'vencidas' : grupoAPagar(g.vencimento, hoje, true), vence: venceEm(g.vencimento),
+      id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), sub: '', valor: g.valor,
+      quando: quandoVence(g.situacao, g.vencimento), grupo: vencida ? 'vencidas' : 'avencer', vence: venceEm(g.vencimento),
       nota: dia ? 'Comprovante enviado em ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : vencida ? 'A vencida não passa no banco.' : '',
       acoes: [
         ...(vencida ? [{ rotulo: 'Pedir guia nova', icone: 'repeat' as const, fazer: () => pedirNova(tituloDaGuiaNova(g)) }] : []),
@@ -101,9 +98,10 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     };
   };
   // os boletos dos honorários (24/11/2026: "Só o boleto, sem 'pago'"): os três mais novos, sem situação
+  const semSituacao = (br: string) => ({ texto: (venceEm(br) >= new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime() ? 'Vence ' : 'Vencimento ') + br.slice(0, 5), tom: '' as const });
   const doHonorario = (h: ac.GuiaDoCliente): ItemAPagar => ({
-    id: h.id, tipo: 'HON', nome: 'Honorários do escritório', ref: mesBr(h.competencia), sub: 'Competência ' + mesBr(h.competencia), valor: formatos.reais(h.valor),
-    quando: { texto: 'Vencimento ' + h.vencimento.slice(0, 5), tom: '' }, grupo: grupoAPagar(h.vencimento, hoje, false), vence: venceEm(h.vencimento), nota: '',
+    id: h.id, tipo: 'HON', nome: 'Honorários do escritório', ref: mesBr(h.competencia), sub: '', valor: h.valor,
+    quando: semSituacao(h.vencimento), grupo: 'outros', vence: venceEm(h.vencimento), nota: '',
     acoes: [
       ...(h.pix ? [{ rotulo: 'Copiar Pix', icone: 'copiar' as const, fazer: () => copiar(h.pix!, 'Pix copia e cola') }] : []),
       ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, fazer: () => baixar(h.id), ocupado: baixando.has(h.id) }] : []),
@@ -115,14 +113,18 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     ...r.guias.map(daGuia), ...area.honorarios.slice(0, 3).map(doHonorario),
     // os parcelamentos ativos (nunca "atrasado"): a Área só tem os números, sem a guia
     ...area.parcelamentos.map((x): ItemAPagar => ({
-      id: x.id, tipo: null, nome: 'Parcelamento ' + x.orgao, ref: '', sub: (x.modalidade ? x.modalidade + ' · ' : '') + 'parcela ' + x.parcela + ' de ' + x.parcelas, valor: formatos.reais(x.valorParcela),
-      quando: { texto: 'Vencimento ' + x.vencimento.slice(0, 5), tom: '' }, grupo: grupoAPagar(x.vencimento, hoje, false), vence: venceEm(x.vencimento), nota: '', acoes: [],
+      id: x.id, tipo: null, nome: 'Parcelamento ' + x.orgao, ref: '', sub: (x.modalidade ? x.modalidade + ' · ' : '') + 'parcela ' + x.parcela + ' de ' + x.parcelas, valor: x.valorParcela,
+      quando: semSituacao(x.vencimento), grupo: 'outros', vence: venceEm(x.vencimento), nota: '', acoes: [],
     })),
   ];
-  const grupos = GRUPOS_A_PAGAR.map(g => ({ ...g, itens: itens.filter(i => i.grupo === g.id).sort((a, b) => a.vence - b.vence) })).filter(g => g.itens.length);
-  const naOrdem = grupos.flatMap(g => g.itens);
-  const aberto = escolhida ?? (larga ? naOrdem.find(i => i.grupo !== 'vencidas' && i.grupo !== 'outros' && i.acoes.length)?.id ?? '' : '');
   const vencidas = r.guias.filter(g => g.situacao === 'vencida');
+  const pedirTodasNovas = vencidas.length > 1 ? { rotulo: 'Pedir as ' + vencidas.length + ' novas', fazer: () => pedirNova(tituloDasGuiasNovas(vencidas)) } : null;
+  // o botão da linha é a primeira ação; com mais de uma vencida, o pedido é um só, no alto do quadro
+  const grupos = QUADROS_DA_LISTA.map(g => {
+    const doQuadro = itens.filter(i => i.grupo === g.id).sort((a, b) => a.vence - b.vence);
+    return { ...g, soma: doQuadro.reduce((s, i) => s + i.valor, 0), pedir: g.id === 'vencidas' ? pedirTodasNovas : null,
+      itens: doQuadro.map(i => ({ ...i, botao: g.id === 'vencidas' && pedirTodasNovas ? null : i.acoes[0] ?? null })) };
+  }).filter(g => g.itens.length);
   const comPdf = r.guias.filter(g => g.temPdf).map(g => g.id);
 
   const honorarioAberto = area.honorarios.find(h => h.id === aberta);
@@ -136,9 +138,8 @@ export function useGuias(props: DaCasca & { onWhatsapp?: (mensagem: string) => v
     /** só as guias: o honorário e o parcelamento não têm o "pago", somar diria um total errado */
     total: formatos.reais(r.total), temGuia: r.guias.length > 0,
     totalSub: r.guias.length + (r.guias.length === 1 ? ' guia a pagar' : ' guias a pagar'), vencidas: vencidas.length ? vencidas.length + (vencidas.length === 1 ? ' vencida' : ' vencidas') : '',
-    grupos, larga, aberto,
-    escolher: (id: string) => setEscolhida(aberto === id ? '' : id),
-    pedirTodasNovas: vencidas.length > 1 ? { rotulo: 'Pedir as ' + vencidas.length + ' novas', fazer: () => pedirNova(tituloDasGuiasNovas(vencidas)) } : null,
+    grupos, aberto,
+    escolher: (id: string) => setAberto(aberto === id ? '' : id),
     comPdf: comPdf.length, juntando: zip.juntando, separados: zip.separados,
     baixarTodas: () => { void zip.baixarVarios(comPdf, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
     // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)

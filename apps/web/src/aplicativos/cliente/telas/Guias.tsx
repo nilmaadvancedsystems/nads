@@ -1,7 +1,7 @@
 // Guias: "o que eu tenho para pagar?". Repensada em 28/12/2026 ("precisamos refazer as 3, repensa-las"): uma lista só, por
 // urgência, com os honorários e os parcelamentos juntos; a escolhida abre embaixo da linha com o Pix, o Baixar e o Já paguei. As guias antigas moram aqui, em Todas, e não em Documentos. Só desenha: o estado e as contas vêm de useGuias.ts.
 import './guias.css';
-import { Icone, MenuSuspenso } from '@nads/ui';
+import { Icone } from '@nads/ui';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
@@ -78,11 +78,13 @@ export function Guias(props: Props) {
               </div>
               {vm.comPdf > 1 && <button type="button" className="cli-q-pilula pequena" disabled={!!vm.juntando} onClick={vm.baixarTodas} title={vm.separados ? 'Baixar as guias, uma por uma' : 'Baixar as guias num .zip'}><Icone nome="download" width={15} height={15} />{vm.juntando || 'Baixar todas'}</button>}
             </div>
+            {vm.grupos.length > 0 && <div className="cli-gu-colunas" aria-hidden="true"><span>Guia</span><span>Competência</span><span>Vencimento</span><span className="valor">Valor</span></div>}
             {vm.grupos.map(g => (
               <div key={g.id} className={'cli-gu-grupo g-' + g.id}>
                 <div className="cli-gu-grupo-topo">
                   <h2>{g.rotulo}</h2>
-                  {g.id === 'vencidas' && vm.pedirTodasNovas && <button type="button" className="cli-q-pilula pequena cli-gu-pedir" onClick={vm.pedirTodasNovas.fazer}><Icone nome="repeat" width={14} height={14} />{vm.pedirTodasNovas.rotulo}</button>}
+                  <span className="cli-gu-soma"><Reais v={g.soma} /></span>
+                  {g.pedir && <button type="button" className="cli-q-pilula pequena cli-gu-pedir" onClick={g.pedir.fazer}><Icone nome="repeat" width={14} height={14} />{g.pedir.rotulo}</button>}
                 </div>
                 <ul className="cli-gu-itens">
                   {g.itens.map(i => {
@@ -91,12 +93,13 @@ export function Guias(props: Props) {
                       <li key={i.id} data-ref={i.ref || undefined} className={'cli-gu-linha' + (aberta ? ' escolhida' : '') + (i.quando.tom ? ' s-' + i.quando.tom : '')}>
                         <button type="button" className="cli-gu-abre" aria-expanded={aberta} aria-label={'Abrir ' + i.nome} onClick={() => vm.escolher(i.id)}>
                           <Logo tipo={i.tipo} tamanho={36} />
-                          <span className="cli-gu-txt"><b>{i.nome}</b><span className="cli-gu-sub">{i.sub}</span></span>
+                          <span className="cli-gu-txt"><b>{i.nome}</b>{i.sub && <span className="cli-gu-sub">{i.sub}</span>}</span>
+                          <span className="cli-gu-comp">{i.ref}</span>
                           <span className="cli-gu-quando">{i.quando.texto}</span>
                           <span className="cli-gu-valor"><Reais v={i.valor} /></span>
                         </button>
+                        {i.botao && !aberta && <button type="button" className="cli-q-pilula pequena cli-gu-pagar" disabled={i.botao.ocupado} onClick={i.botao.fazer} aria-label={i.botao.rotulo + ': ' + i.nome}>{i.botao.rotulo}</button>}
                         <span className="cli-gu-mais">
-                          {vm.larga && i.acoes.length > 0 && <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: ' + i.nome} itens={i.acoes.map(a => ({ rotulo: a.rotulo, icone: a.icone, desabilitado: a.ocupado, onClick: a.fazer }))} />}
                           <Icone nome="chevronDown" width={17} height={17} className="cli-gu-seta" />
                         </span>
                         {aberta && <div className="cli-gu-aberta">{i.nota && <p className="cli-gu-nota">{i.nota}</p>}<Acoes item={i} /></div>}
@@ -114,7 +117,7 @@ export function Guias(props: Props) {
                     <li key={g.id} data-ref={g.mes} className="cli-gu-linha">
                       <button type="button" className="cli-gu-abre" disabled={vm.vista.abrindo === g.id} onClick={() => vm.verEnviada(g)} aria-label={'Ver a guia ' + g.nome}>
                         <Logo tipo={g.tipo} tamanho={36} />
-                        <span className="cli-gu-txt"><b>{g.nome}</b></span>
+                        <span className="cli-gu-txt"><b>{g.nome}</b></span><span className="cli-gu-comp" />
                         <span className="cli-gu-quando">{g.mes}</span>
                         <span className="cli-gu-valor"><Reais v={g.valor} /></span>
                       </button>

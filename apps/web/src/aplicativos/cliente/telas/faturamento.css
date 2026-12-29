@@ -55,7 +55,6 @@
 .cli-app .cli-fat-lado li.fora{opacity:.4;}
 .cli-app .cli-fat-lado .nome{display:flex;align-items:center;font-size:16px;color:var(--ink-muted);}
 .cli-app .cli-fat-lado .valor{margin:6px 0 2px;font-size:26px;line-height:1.25;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.cli-app .cli-fat-lado .cli-q-cent{top:-.4em;font-size:.6em;}
 .cli-app .cli-fat-lado small{font-size:15px;line-height:22px;color:var(--ink-muted);}
 @container (min-width:860px){
   .cli-app .cli-fat-corpo:not(.sozinho){grid-template-columns:minmax(0,1fr) 300px;gap:32px;}
@@ -160,7 +159,6 @@
 .cli-app .cli-fat-compras .ir{width:38px;text-align:right;color:var(--ink-muted);}
 .cli-app .cli-fat-compras .ir svg{display:inline-block;opacity:.5;vertical-align:middle;transition:transform .15s ease,opacity .15s ease;}
 .cli-app .cli-fat-compras tr:hover .ir svg{opacity:1;transform:translateX(2px);}
-.cli-app .cli-fat-compras td .cli-q-cent{margin-left:.08em;font-size:.76em;color:inherit;}
 .cli-app .cli-fat-compras .resto td{color:var(--ink-muted);}
 
 .cli-app .cli-fat-larga{margin:16px -10px 0;overflow-x:auto;}

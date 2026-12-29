@@ -14,12 +14,14 @@ export function guiasAPagar(guias: readonly ac.GuiaDoCliente[], hoje: Date): { g
 }
 
 export type GrupoAPagar = 'vencidas' | 'semana' | 'depois' | 'outros';
-export const GRUPOS_A_PAGAR: { id: GrupoAPagar; rotulo: string }[] = [
-  { id: 'vencidas', rotulo: 'Vencidas' }, { id: 'semana', rotulo: 'Próximos 7 dias' }, { id: 'depois', rotulo: 'Depois' }, { id: 'outros', rotulo: 'Outros pagamentos' },
+/** Os quadros da tela de Guias (29/12/2026, "ficou confuso"): os dois primeiros somam o total do alto; o honorário e o parcelamento ficam à parte. */
+export type QuadroDaLista = 'vencidas' | 'avencer' | 'outros';
+export const QUADROS_DA_LISTA: { id: QuadroDaLista; rotulo: string }[] = [
+  { id: 'vencidas', rotulo: 'Vencidas' }, { id: 'avencer', rotulo: 'A vencer' }, { id: 'outros', rotulo: 'Honorários e parcelamentos' },
 ];
 
 /** Em que grupo da lista entra, pelo vencimento ('dd/mm/aaaa'). O honorário e o parcelamento nunca aparecem como vencidos (a Área
- *  não sabe se foram pagos): com a data passada, ficam em "Outros pagamentos". */
+ *  não sabe se foram pagos): com a data passada, ficam em 'outros'. */
 export function grupoAPagar(vencimento: string, hoje: Date, ehGuia: boolean): GrupoAPagar {
   const v = ac.dataDoVencimento(vencimento);
   if (!v) return ehGuia ? 'depois' : 'outros';

@@ -2,6 +2,7 @@
 // em cima e as ações à direita, o número leve com os centavos no alto, os fatos lado a lado, a linha com a logo e o valor, a faixa
 // fina e as pílulas de ação. Todas as telas usam estas, para saírem iguais. O estilo fica em quadro.css.
 import './quadro.css';
+import { formatos } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import type { ReactNode } from 'react';
 import { partesDoValor } from '../dados/painelDoInicio';
@@ -66,8 +67,8 @@ export const Faixa = ({ partes }: { partes: readonly { id: string; parte: number
   <div className="cli-q-faixa" aria-hidden="true">{partes.map(p => <i key={p.id} className={'cor-' + p.id} style={{ width: p.parte + '%' }} />)}</div>
 );
 
-/** Um valor em reais dentro de um fato ou de uma linha, com os centavos no alto. */
-export const Reais = ({ v }: { v: number | string }) => { const p = partes(v); return <>{p.inteiro}<small className="cli-q-cent">{p.centavos}</small></>; };
+/** Um valor em reais dentro de um fato ou de uma linha: os centavos do mesmo tamanho (29/12/2026: "quando é pequeno não fica legal"); no alto, só no número grande (Valor). */
+export const Reais = ({ v }: { v: number | string }) => <>{typeof v === 'number' ? formatos.reais(v) : v}</>;
 
 /** As ações da tela, em pílulas, embaixo do nome dela: só a primeira tem cor. */
 export const Pilulas = ({ itens }: { itens: readonly { id: string; rotulo: string; icone: NomeIcone; onClick: () => void; classe?: string }[] }) => (

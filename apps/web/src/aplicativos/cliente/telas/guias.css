@@ -12,7 +12,7 @@
 .cli-app .cli-gu-grupo{padding:14px 10px 8px;}
 .cli-app .cli-gu-grupo + .cli-gu-grupo{border-top:1px solid var(--cli-fio);}
 .cli-app .cli-gu-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding:0 10px 4px;}
-.cli-app .cli-gu-grupo-topo h2{margin:0;font-size:14.5px;font-weight:500;letter-spacing:0;color:var(--ink-muted);}
+.cli-app .cli-gu-grupo-topo h2{margin:0;font-size:15px;font-weight:600;letter-spacing:0;color:var(--ink);}
 .cli-app .g-vencidas .cli-gu-grupo-topo h2{color:var(--danger-ink);}
 .cli-app .cli-gu-pedir{flex:none;}
 
@@ -30,13 +30,13 @@
 .cli-app .cli-gu-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .cli-app .cli-gu-txt b{font-size:16px;font-weight:500;overflow-wrap:anywhere;}
 .cli-app .cli-gu-txt span{font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-gu-soma{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .cli-gu-comp{font-size:15px;color:var(--ink-muted);}
 .cli-app .cli-gu-quando{font-size:15px;color:var(--ink-muted);white-space:nowrap;}
 .cli-app .s-vencida .cli-gu-quando{color:var(--danger-ink);}
 .cli-app .s-hoje .cli-gu-quando{color:var(--warn);}
 .cli-app .cli-gu-valor{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .cli-app .cli-gu-mais{display:flex;align-items:center;gap:6px;color:var(--ink-muted);}
-.cli-app .cli-gu-mais .icon-btn{border-color:transparent;background:none;color:var(--ink-muted);opacity:0;}
-.cli-app .cli-gu-linha:is(:hover,:focus-within) .cli-gu-mais .icon-btn{opacity:1;}
 .cli-app .cli-gu-seta{transition:transform .15s ease;}
 .cli-app .cli-gu-linha.escolhida .cli-gu-seta{transform:rotate(180deg);}
 .cli-app .cli-gu-vazio{margin:0;padding:40px 16px;font-size:13.5px;color:var(--ink-muted);text-align:center;}
@@ -50,9 +50,19 @@
 .cli-app .cli-gu-leves button:hover{background:var(--cli-passa);color:var(--ink);}
 
 @media (min-width:768px){
-  .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,1fr) minmax(120px,180px) minmax(110px,140px);}
+  /* a mesma régua no cabeçalho, no alto de cada quadro e nas linhas: guia, competência, vencimento, valor, o botão e a seta */
+  .cli-app .cli-gu-lista{--gu:minmax(0,1.7fr) minmax(90px,1fr) minmax(110px,1fr) minmax(110px,.8fr);--gu-fim:172px;}
+  .cli-app .cli-gu-colunas{display:grid;grid-template-columns:var(--gu);gap:14px;padding:12px calc(var(--gu-fim) + 28px) 12px 20px;border-bottom:1px solid var(--cli-fio);font-size:14px;color:var(--ink-muted);}
+  .cli-app .cli-gu-colunas .valor{text-align:right;}
+  .cli-app .cli-gu-linha:has(.cli-gu-abre){grid-template-columns:minmax(0,1fr) 140px 32px;}
+  .cli-app .cli-gu-abre{grid-template-columns:36px minmax(0,calc((100% - 42px) * .378 - 50px)) minmax(90px,1fr) minmax(110px,1fr) minmax(110px,.8fr);min-height:56px;padding-block:6px;}
   .cli-app .cli-gu-abre .cli-gu-valor{text-align:right;}
-  .cli-app .cli-gu-mais{justify-content:flex-end;min-width:58px;}
+  .cli-app .cli-gu-pagar{grid-column:2;justify-self:end;}
+  .cli-app .cli-gu-mais{grid-column:3;justify-content:flex-end;}
+  .cli-app .cli-gu-grupo-topo{display:grid;grid-template-columns:minmax(0,1fr) 140px 32px;gap:0;min-height:40px;padding:0 8px 2px 10px;}
+  .cli-app .cli-gu-soma{grid-column:1;grid-row:1;justify-self:end;padding-right:10px;}
+  .cli-app .cli-gu-grupo-topo h2{grid-column:1;grid-row:1;}
+  .cli-app .cli-gu-pedir{grid-column:2 / 4;justify-self:end;}
 }
 @media (max-width:767px){
   .cli-app .cli-gu-topo{padding:16px;}
@@ -61,7 +71,9 @@
   .cli-app .cli-gu-abre{gap:2px 12px;}
   /* o vencimento embaixo do nome, no lugar da competência (que aparece ao abrir) */
   .cli-app .cli-gu-abre .cli-gu-logo{grid-row:1 / 3;}
-  .cli-app .cli-gu-abre .cli-gu-sub{display:none;}
+  .cli-app :is(.cli-gu-colunas,.cli-gu-comp,.cli-gu-pagar,.cli-gu-abre .cli-gu-sub){display:none;}
+  .cli-app .cli-gu-grupo-topo{flex-wrap:wrap;gap:6px 12px;}
+  .cli-app .cli-gu-pedir{order:3;width:100%;justify-content:center;}
   .cli-app .cli-gu-abre .cli-gu-quando{grid-row:2;grid-column:2;}
   .cli-app .cli-gu-abre .cli-gu-valor{grid-row:1 / 3;grid-column:3;}
   .cli-app .cli-gu-aberta{padding:4px 4px 12px 10px;}
