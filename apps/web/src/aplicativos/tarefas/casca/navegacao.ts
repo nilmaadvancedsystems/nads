@@ -31,7 +31,7 @@ export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'carta
 export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
 
 export interface Pagina {
-  id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
+  id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg' | 'coruja';
   /** apagada na lateral; o clique avisa que está em desenvolvimento e não abre (Vitor, 21/10/2026) */
   emDesenvolvimento?: boolean;
   /** só o admin vê (as páginas do Admin nas Configurações; 28/10/2026) */
@@ -302,6 +302,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a Central dos robôs (Vitor, 09/12/2026: "a página central de robôs, deixa disponível apenas para desenvolvedores, em
     // configurações"): saiu do módulo Desenvolvedor; abre /robos dentro do nads (rotasDoModoDev.tsx)
     { id: 'robos', rotulo: 'Central dos robôs', icone: 'robo', titulo: 'Central dos robôs', secao: 'Desenvolvedor', soDesenvolvedor: true },
+    // os ajustes da Sona (29/12/2026: "nas configuracoes da sona, na aba desenvolvedor e o icone da corujinha"): novidade em teste
+    { id: 'sona', rotulo: 'Sona', icone: 'mensagem', titulo: 'Sona', secao: 'Desenvolvedor', soDesenvolvedor: true, marca: 'coruja' },
   ] },
   // as Ferramentas (30/10/2026: "um botão de Ferramentas ao lado da engrenagem"): utilitários de documentos que rodam no
   // navegador (PDF: separar, juntar, girar, tirar páginas, virar imagem ou texto; planilhas). Sem entrada na gaveta: o botão
@@ -448,6 +450,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // as páginas só do admin (as do Admin, nas Configurações) ficam de fora para os outros
     .map(a => (op.admin || !a.paginas.some(p => p.soAdmin) ? a : { ...a, paginas: a.paginas.filter(p => !p.soAdmin) }))
     .map(a => (op.desenvolvedor || !a.paginas.some(p => p.soDesenvolvedor) ? a : { ...a, paginas: a.paginas.filter(p => !p.soDesenvolvedor) }))
+    .map(a => (a.id !== 'cadastro' || novidadeLigada('ajustes-da-sona') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'sona') }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes

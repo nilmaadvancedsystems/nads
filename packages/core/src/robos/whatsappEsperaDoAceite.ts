@@ -24,11 +24,13 @@ export interface EsperaDoAceite {
 }
 
 /** O que fazer agora: 'chamar' (2 min), 'perguntar' (5 min), 'parar' (fechou o escritório, ou venceu) ou nada. */
-export function passoDaEspera(e: EsperaDoAceite, agora: number): 'chamar' | 'perguntar' | 'parar' | null {
+export function passoDaEspera(e: EsperaDoAceite, agora: number, tempos?: { chamarDeNovoMin: number; perguntarMin: number }): 'chamar' | 'perguntar' | 'parar' | null {
+  // os tempos que o dono ajusta na tela (whatsappAjustes.ts); sem eles, os de sempre
+  const chama = tempos ? tempos.chamarDeNovoMin * 60000 : CHAMA_DE_NOVO_MS, pergunta = tempos ? tempos.perguntarMin * 60000 : PERGUNTA_SE_ESPERA_MS;
   const ms = agora - e.desde;
   if (foraDoHorario(agora) || ms >= ESPERA_VALE_MS) return 'parar';
   if (e.perguntou) return null;
-  return ms >= PERGUNTA_SE_ESPERA_MS ? 'perguntar' : ms >= CHAMA_DE_NOVO_MS && !e.chamou ? 'chamar' : null;
+  return ms >= pergunta ? 'perguntar' : ms >= chama && !e.chamou ? 'chamar' : null;
 }
 /** Ainda é a mesma espera: o protocolo aberto, sem aceite, e ninguém da equipe escreveu desde então. */
 export const esperaOAceite = (a: AtendimentoComProtocolo | null, e: EsperaDoAceite, mensagens: readonly { de: string; em: string }[]): boolean =>
@@ -106,8 +108,8 @@ export const NAO_POSSO_AGORA = 'Não posso agora';
 const comMaiuscula = (t: string): string => t.replace(/^(\*?)(\p{Ll})/u, (_, a: string, l: string) => a + l.toUpperCase());
 /** a frase com o nome em negrito (sem nome, "a equipe") */
 export const fraseDaEspera = (frases: readonly string[], nome: string, voz: Voz = vozDaSona()): string => comMaiuscula(dizer(voz, frases, { nome: nome ? '*' + nome + '*' : 'a equipe' }));
-export function enqueteDaEspera(e: Pick<EsperaDoAceite, 'nome'>, naFila: boolean, voz: Voz = vozDaSona(), sexo?: SexoDeQuemAtende | null): EnqueteDoRobo {
-  const pergunta = comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || 'a equipe' }));
+export function enqueteDaEspera(e: Pick<EsperaDoAceite, 'nome'>, naFila: boolean, voz: Voz = vozDaSona(), sexo?: SexoDeQuemAtende | null, minutos = 5): EnqueteDoRobo {
+  const pergunta = comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || 'a equipe' })).replace('5 minutos', minutos + ' minutos');
   return { tipo: 'espera', pergunta, opcoes: (e.nome ? [euAguardo(e.nome, sexo), ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 

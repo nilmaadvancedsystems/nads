@@ -91,10 +91,10 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
       ...LISTAS_DAS_TAREFAS.map(l => ({ id: l.id as string, rotulo: l.rotulo, icone: l.icone as NomeIcone, grupo: 1, ativa: l.id === listaDoInicio, contador: quantas && quantas[l.id] ? String(quantas[l.id]) : undefined })),
       ...(comColaboradores ? [{ id: OUTROS_COLABORADORES.id as string, rotulo: OUTROS_COLABORADORES.rotulo, icone: OUTROS_COLABORADORES.icone as NomeIcone, grupo: 1, ativa: listaDoInicio === OUTROS_COLABORADORES.id, contador: undefined }] : []),
     ]
-      : comAbas && !emFerramentas ? [] : (a?.paginas || []).filter(p => !comAbas || grupoDa(p.id) === grupoAberto).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, marca: p.marca === 'fgts' ? p.marca : undefined, grupo: p.secao ? 1 + [...new Set(a?.paginas.map(x => x.secao))].indexOf(p.secao) : 1, titulo: p.secao, ativa: p.id === pagina, travada: !!p.emDesenvolvimento })),
+      : comAbas && !emFerramentas ? [] : (a?.paginas || []).filter(p => !comAbas || grupoDa(p.id) === grupoAberto).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, marca: p.marca === 'fgts' || p.marca === 'coruja' ? p.marca : undefined, grupo: p.secao ? 1 + [...new Set(a?.paginas.map(x => x.secao))].indexOf(p.secao) : 1, titulo: p.secao, ativa: p.id === pagina, travada: !!p.emDesenvolvimento })),
     // as Notificações saem das abas com o popup da foto de perfil (10/12/2026, a novidade 'chamar-na-mesa'); o Ver todas do popup ainda abre a página
     paginas: inicioNovo ? ABAS_DO_INICIO.filter(x => !popupDasNotificacoes || x.id !== 'notificacoes' || abaDoInicio === 'notificacoes').map(x => ({ id: x.id, rotulo: x.rotulo, icone: x.icone as NomeIcone, ativa: x.id === abaDoInicio })) : comAbas ? [
-      ...(a?.paginas || []).filter(p => !grupoDa(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone as NomeIcone, marca: p.marca === 'fgts' ? undefined : p.marca, ativa: p.id === pagina })),
+      ...(a?.paginas || []).filter(p => !grupoDa(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone as NomeIcone, marca: p.marca === 'fgts' || p.marca === 'coruja' ? undefined : p.marca, ativa: p.id === pagina })),
       ...(app === 'fiscal' ? [{ id: 'ferramentas', rotulo: 'Ferramentas', icone: 'wrench' as NomeIcone, ativa: grupoAberto === 'ferramentas' },
         // a aba Relatórios, ao lado da Ferramentas (02/12/2026): as cartas e os papéis para imprimir
         { id: 'relatorios', rotulo: 'Relatórios', icone: 'printer' as NomeIcone, ativa: grupoAberto === 'relatorios' }] : []),

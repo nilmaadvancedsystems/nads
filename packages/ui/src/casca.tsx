@@ -19,10 +19,23 @@ import { useJanela } from './janela';
 import { NeveDaGaveta, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
 import { sortearNeveDaGaveta } from './natalGaveta';
 
+/** a cabeça da corujinha do nads (o mascote da Sona), no menu (29/12/2026) */
+function LogoCoruja() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18">
+      <path d="M4 9 L5.5 2.5 L10 6 Z M20 9 L18.5 2.5 L14 6 Z" fill="#7E1B20" />
+      <ellipse cx="12" cy="13" rx="9.5" ry="9" fill="#B0262D" />
+      <circle cx="8.4" cy="11.4" r="3.6" fill="#E3E5E8" /><circle cx="15.6" cy="11.4" r="3.6" fill="#E3E5E8" />
+      <circle cx="8.6" cy="11.6" r="1.9" fill="#2B2B2F" /><circle cx="15.4" cy="11.6" r="1.9" fill="#2B2B2F" />
+      <path d="M10.6 14.6 h2.8 l-1.4 2.6 Z" fill="#E8A33D" />
+    </svg>
+  );
+}
+
 /** caixa: no lugar do ícone, uma caixinha de checklist (vazia, marcada ou parada) — as etapas de uma tarefa */
 /** titulo: o nome do grupo, em cima da primeira seção dele (Ativo, Passivo…) */
 /** foraDaEtapa: a seção some quando o aplicativo está inteiro dentro de uma etapa (ex.: a Importação da Conferência, que foi para a primeira etapa) */
-export interface SecaoCasca { id: string; rotulo: string; icone: NomeIcone; grupo: number; ativa?: boolean; travada?: boolean; caixa?: 'vazia' | 'marcada' | 'parada' | 'laranja' | 'delegada'; titulo?: string; foraDaEtapa?: boolean; apagada?: boolean; /** a logo da marca no lugar do ícone (o FGTS Digital no DP) */ marca?: 'fgts';
+export interface SecaoCasca { id: string; rotulo: string; icone: NomeIcone; grupo: number; ativa?: boolean; travada?: boolean; caixa?: 'vazia' | 'marcada' | 'parada' | 'laranja' | 'delegada'; titulo?: string; foraDaEtapa?: boolean; apagada?: boolean; /** a logo da marca no lugar do ícone (o FGTS Digital no DP) */ marca?: 'fgts' | 'coruja';
   /** o número ao lado do nome (as Tarefas do Início novo: quantas em cada lista; 13/11/2026) */ contador?: string }
 /** contador: o número ao lado do nome, como o "Issues 12" do GitHub (ex.: "2/7") */
 /** ponto: o pontinho vermelho de "falta configurar" ao lado do nome (Vitor, 08/10/2026); o texto vai na dica */
@@ -511,7 +524,7 @@ export function Casca(p: {
                   {comeca && s.titulo && <p className={'subnav-titulo' + (sep ? ' depois' : '')}>{s.titulo}</p>}
                   <button type="button" className={'subnav-item' + (s.ativa ? ' active' : '') + (s.travada ? ' is-locked' : '') + (s.apagada ? ' apagada' : '')}
                     aria-current={s.ativa ? 'page' : undefined} aria-disabled={s.travada ? 'true' : undefined} title={s.rotulo} onPointerEnter={() => p.aoPassarNaSecao?.(s.id)} onClick={() => p.onSecao(s.id)}>
-                    {s.caixa ? <span className={'subnav-caixa ' + s.caixa} aria-hidden="true">{(s.caixa === 'marcada' || s.caixa === 'laranja') ? <Icone nome="check" /> : s.caixa === 'delegada' ? <Icone nome="aviao" /> : null}</span> : s.marca === 'fgts' ? <span className="subnav-marca" aria-hidden="true"><LogoFgts cor /></span> : <Icone nome={s.icone} />}
+                    {s.caixa ? <span className={'subnav-caixa ' + s.caixa} aria-hidden="true">{(s.caixa === 'marcada' || s.caixa === 'laranja') ? <Icone nome="check" /> : s.caixa === 'delegada' ? <Icone nome="aviao" /> : null}</span> : s.marca === 'fgts' ? <span className="subnav-marca" aria-hidden="true"><LogoFgts cor /></span> : s.marca === 'coruja' ? <span className="subnav-marca" aria-hidden="true"><LogoCoruja /></span> : <Icone nome={s.icone} />}
                     <span>{s.rotulo}</span>
                     {s.contador && <span className="subnav-count">{s.contador}</span>}
                   </button>

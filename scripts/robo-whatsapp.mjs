@@ -32,6 +32,7 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappPedidoDePessoa.ts') + ';',
   // o número sem cadastro: "com quem você trata esse assunto?" (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappSemCadastro.ts') + ';',
+  'export * from ' + caminho('packages/core/src/robos/whatsappAjustes.ts') + ';',
   // o papo leve com a Sona (28/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappPapo.ts') + ';',
   // as perguntas do balancete, balanço e extratos (23/12/2026)

@@ -19,7 +19,8 @@ import { comQuemQuerFalar, quemFoiCitado, setorDoAssunto, type ComQuemQuerFalar 
 import { comQuemDoPedido, pedidoDePessoaOuSetor } from './whatsappPedidoDePessoa';
 import { ehOkOuObrigado, ehSoCumprimento, foraDoHorario, quandoAEquipeVolta, saudacaoDoAtendimento } from './whatsappAtendimento';
 import { comecarODetalhe, documentosDitos, mudaAFinalidade, oQueEscolheu, passoDoDetalhe, repetirAPergunta, resumoDoDetalhe, voltarAFinalidade, type Detalhe, type PassoDoDetalhe, correcaoDoPedido } from './whatsappDocumento';
-import { comecarOImposto, ENQUETES_DO_IMPOSTO, esqueceuDePagar, fraseDoEncaminho, impostoDito, mudaOImposto, quemCuidaDoImposto, entraNoImposto } from './whatsappImposto';
+import { comecarOImposto, ENQUETES_DO_IMPOSTO, esqueceuDePagar, fraseDoEncaminho, impostoDito, mudaOImposto, entraNoImposto } from './whatsappImposto';
+import { caminhoDoImposto, equipeDoAssunto, quemDoCaminho, type AjustesDaSona } from './whatsappAjustes';
 import { acaoDaEmpresa, comecarAEmpresa, ENQUETES_DA_EMPRESA, mudaAEmpresa, mudouDeIdeia, respondeDaEmpresa, soSeDespediu } from './whatsappEmpresa';
 import { comecarAConsultoria, convidarParaAConsultoria, ENQUETES_DA_CONSULTORIA, mudaAConsultoria, pediuConsultoria, respondeDaConsultoria, SEM_CONSULTORIA, type OfertaDeConsultoria } from './whatsappConsultoria';
 import { comecarADuvida, comecarAReforma, ENQUETES_DA_DUVIDA, falaDaReforma, respondeDaDuvida, temasDaReforma, type DaDuvida } from './whatsappDuvida';
@@ -405,13 +406,15 @@ export function mexeNaEspera(g: GuardadoSemCadastro | null | undefined, r: { enq
 }
 
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */
-export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [] }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number; /** a oferta do escritório (config/whatsapp › consultoria) */ consultoria?: OfertaDeConsultoria; /** a base do escritório (só os aprovados respondem) */ saber?: readonly ItemDoSaber[] } = {}): PassoSemCadastro | null {
+export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number; /** a oferta do escritório (config/whatsapp › consultoria) */ consultoria?: OfertaDeConsultoria; /** a base do escritório (só os aprovados respondem) */ ajustes?: AjustesDaSona; saber?: readonly ItemDoSaber[] } = {}): PassoSemCadastro | null {
   const g = guardada || {};
   // o nome do escritório não é o assunto nem a pessoa (28/12/2026: "vim pelo site da Nilma Contabilidade" ia para o Contábil)
   texto = texto.replace(/(?:\b([dn])a |\ba )?\bnilma\s+contabilidade\b/gi, (_, d?: string) => (d || '') + 'o escritório');
   const voz = vozDaSona(sorteio, g.ditas);
   // quem faz a consultoria: a Dona, com o artigo do cadastro ("a Nilma")
-  const dona = quemCuidaDoImposto(equipe, 'dona');
+  const dona = quemDoCaminho(equipe, ajustes, 'empresa', 'dona');
+  // no caminho em que o cliente escolhe o nome, a equipe "do setor" é a que o dono escolheu (whatsappAjustes.ts)
+  const vista = (assunto: string | undefined, docs: readonly string[] | undefined, setor: SetorQueResponde | null | undefined) => equipeDoAssunto(equipe, ajustes, assunto, docs, setor);
   const k: DaDuvida = { oferta: afunila ? consultoria : SEM_CONSULTORIA, itens: afunila ? saber : [], quem: dona.nome ? (dona.sexo === 'feminino' ? 'a ' : dona.sexo === 'masculino' ? 'o ' : '') + dona.nome : '' };
   // o menu de hoje: a reforma e a consultoria só entram quando há o que oferecer
   const opcoesDoMenu = (): EnqueteDoRobo['opcoes'] => ASSUNTOS.filter(([rotulo]) => (rotulo !== ASSUNTO_DA_REFORMA || temasDaReforma(k.itens).length > 0) && (rotulo !== ASSUNTO_DA_CONSULTORIA || k.oferta.ativa)).map(([rotulo]) => ({ rotulo, digita: rotulo }));
@@ -450,7 +453,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     if (vale && g.semCadastro === 'passou' && (!semResposta(g) || (g.irritado && !graveNaEspera))) return null;
     const dela = (uid: string | undefined): ComQuemQuerFalar | null => { const p = equipe.find(x => x.uid === uid && x.ativo !== false); return p ? { uids: [p.uid], setor: (p.departamento || null) as ComQuemQuerFalar['setor'], nome: String(p.nome || '') } : null; };
     const cuidou = g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS ? dela(g.pessoa.uid) : null;
-    const escolhida = vale && g.quem ? dela(equipe.find(x => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
+    const escolhida = vale && g.quem ? dela(vista(g.assunto, g.detalhe?.docs, g.setor).find(x => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
     const setor = (vale && g.setor) || setorDeQuemNaoTemCadastro(texto);
     // o assunto da empresa é da Dona; sem assunto nenhum, também é ela quem recebe (antes, ninguém era chamado e não havia protocolo)
     const daDona: ComQuemQuerFalar = dona.nome ? { uids: dona.uids, setor: dona.setor, nome: dona.nome } : { uids: [], setor: 'contabil', nome: '' };
@@ -577,7 +580,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   }
   /** os impostos (23/12/2026): a Sona já sabe de quem é, diz o nome e passa, sem a enquete da pessoa */
   function encaminhou(p: PassoDoDetalhe, destino: NonNullable<PassoDoDetalhe['encaminhar']>, mais: Partial<PassoSemCadastro['guardar']>): PassoSemCadastro {
-    const { uids, setor, nome, sexo } = quemCuidaDoImposto(equipe, destino);
+    const imposto = p.detalhe.imposto, caminho = destino !== 'dona' ? caminhoDoImposto(imposto?.qual) : imposto?.qual === 'Imposto de Renda' && !p.detalhe.empresa ? 'ir' : 'empresa';
+    const { uids, setor, nome, sexo } = quemDoCaminho(equipe, ajustes, caminho, destino);
     const encaminho = fraseDoEncaminho(destino, { nome, sexo }, voz, p.comoDizer);
     const responder = p.responder || encaminho;
     return { responder, ...(p.responder ? { mais: [encaminho] } : {}), ...(foraDoHorario(agora) ? { depois: agradecimento(nome, voz, agora) } : {}), alvo: { uids, setor, nome }, indicou: true, guardar: guardar('passou', { ...mais, setor, quem: nome, detalhe: p.detalhe }) };
@@ -586,7 +590,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // o nome tocado na enquete da pessoa (vale mesmo com a pergunta vencida: a enquete dura mais)
   if (votoDaPessoa && g.setor && g.semCadastro !== 'perguntou') {
     if (g.semCadastro === 'passou' && !trocouAPessoa(g, votoDaPessoa)) return null;
-    return escolheuAPessoa(equipe, g.setor, votoDaPessoa === SEM_PREFERENCIA ? '' : votoDaPessoa, agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio, ditas: g.ditas });
+    return escolheuAPessoa(vista(g.assunto, g.detalhe?.docs, g.setor), g.setor, votoDaPessoa === SEM_PREFERENCIA ? '' : votoDaPessoa, agora, { assunto: g.assunto, disse: g.disse, detalhe: g.detalhe, sorteio, ditas: g.ditas });
   }
   const noDetalhe = !!g.detalhe && !!g.setor && (g.semCadastro === 'detalhando' || g.semCadastro === 'escolhendo' || g.semCadastro === 'encerrou');
   const detalhou = (p0: PassoDoDetalhe, mais0: Partial<PassoSemCadastro['guardar']>): PassoSemCadastro => {
