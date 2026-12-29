@@ -1,0 +1,23 @@
+/* Configurações › Sona (29/12/2026): as- = a árvore dos caminhos, sem caixas, como no simulador */
+.as{display:flex;flex-direction:column;gap:22px;max-width:720px;}
+.as-topo{display:flex;align-items:center;gap:14px;}
+.as-coruja{width:60px;height:80px;flex:none;}
+.as-topo p{margin:2px 0 0;}
+.as-fraco{color:var(--ink-muted);font-size:13px;}
+.as-erro{color:var(--accent-ink);}
+.as-grupo h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--ink-muted);}
+.as-grupo ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--border);}
+.as-grupo li{border-bottom:1px solid var(--border-muted);}
+.as-grupo li:last-child{border-bottom:0;}
+.as-linha{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:46px;padding:6px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;}
+button.as-linha{cursor:pointer;}
+.as-quem{display:flex;align-items:center;gap:6px;color:var(--success-ink);font-weight:600;text-align:right;}
+.as-quem.mudou{color:var(--accent-ink);}
+.as-quem svg{width:14px;height:14px;flex:none;color:var(--ink-muted);transition:transform .15s;}
+.as-linha[aria-expanded="true"] .as-quem svg{transform:rotate(180deg);}
+.as-escolha{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0 0 12px;}
+.as-voltar{border:0;background:none;padding:0;color:var(--accent-ink);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;}
+.as-passos{display:flex;align-items:center;gap:8px;flex:none;}
+.as-passos b{min-width:52px;text-align:center;}
+.as-passos .chip-f{min-width:32px;justify-content:center;}
+.as-escolha .chip-f:disabled,.as-passos .chip-f:disabled{opacity:.55;cursor:default;}

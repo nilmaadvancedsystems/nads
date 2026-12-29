@@ -261,6 +261,10 @@ export const NOVIDADES = {
    *  chat em Central dos robôs › Ajustes › WhatsApp (o que a Sona oferece: valor, duração, formato e pagamento, em config/whatsapp ›
    *  consultoria), a etiqueta Consultoria marcada no atendimento e o filtro Consultorias do Nadszap: só no dev */
   'consultoria-pelo-chat': { desde: '23/12/2026', aprovada: false },
+  /** os ajustes da Sona numa tela (29/12/2026: "uma interface para que eu possa configurar e mudar os usuarios"): Configurações ›
+   *  Desenvolvedor › Sona, com quem ela chama em cada caminho e os tempos da espera (config/whatsappAjustes, grava de verdade). Na
+   *  final em 29/12/2026 ("ja publica na final a sona la"): a página continua só de quem é desenvolvedor */
+  'ajustes-da-sona': { desde: '29/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

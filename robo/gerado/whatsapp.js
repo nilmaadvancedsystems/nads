@@ -1255,7 +1255,7 @@ const mediana = (v) => {
 	const o = [...v].sort((a, b) => a - b), m = Math.floor(o.length / 2);
 	return Math.round(o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2);
 };
-const minutos = (de, ate) => {
+const minutos$1 = (de, ate) => {
 	const t = (Date.parse(ate) - Date.parse(de)) / 6e4;
 	return Number.isFinite(t) && t >= 0 ? t : null;
 };
@@ -1271,8 +1271,8 @@ function numerosDosAtendimentos(lista) {
 		semResposta: lista.filter((p) => p.fim === "sem-resposta").length,
 		avaliados: notas.length,
 		media: notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : 0,
-		minutosAteAceitar: mediana(so(lista.filter((p) => p.aceitoEm).map((p) => minutos(p.abertoEm, p.aceitoEm)))),
-		minutosAteEncerrar: mediana(so(lista.filter((p) => p.encerradoEm && p.fim !== "sem-resposta" && p.fim !== "troca").map((p) => minutos(p.abertoEm, p.encerradoEm)))),
+		minutosAteAceitar: mediana(so(lista.filter((p) => p.aceitoEm).map((p) => minutos$1(p.abertoEm, p.aceitoEm)))),
+		minutosAteEncerrar: mediana(so(lista.filter((p) => p.encerradoEm && p.fim !== "sem-resposta" && p.fim !== "troca").map((p) => minutos$1(p.abertoEm, p.encerradoEm)))),
 		passados: lista.filter((p) => p.notas.length > 0).length
 	};
 }
@@ -5328,7 +5328,7 @@ const SETOR_DA_PALAVRA$1 = {
 	rh: "dp"
 };
 const MAX_PALAVRAS$1 = 30;
-const ASSUNTOS$1 = [
+const ASSUNTOS$2 = [
 	["dp", /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|demitid[oa]s?|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
 	["fiscal", /\b(notas? fisca(l|is)|nfs? ?e|simples nacional|darfs?|dae|icms|iss|pis|cofins|certid(ao|oes)|cnds?|parcelamentos?)\b/],
 	["contabil", /\b(balancos?|balancetes?|dre|extratos?|imposto de renda|irpf|contrato social|alteracao contratual|lancamentos? contabe?i?s?|livro caixa|decore)\b/]
@@ -5336,7 +5336,7 @@ const ASSUNTOS$1 = [
 function setorDoAssunto(t) {
 	const limpo = chave$1(t).replace(/[^a-z0-9]+/g, " ");
 	if (/\bcartas? (de )?balancos?\b/.test(limpo)) return "fiscal";
-	const achou = ASSUNTOS$1.filter(([s, r]) => r.test(limpo) || s === "fiscal" && /\bDAS\b/.test(t)).map(([s]) => s);
+	const achou = ASSUNTOS$2.filter(([s, r]) => r.test(limpo) || s === "fiscal" && /\bDAS\b/.test(t)).map(([s]) => s);
 	return achou.length === 1 ? achou[0] : null;
 }
 const setorDe = (p) => ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : void 0) ?? null;
@@ -5597,7 +5597,7 @@ const MOTIVOS = [
 ];
 const OUTROS = "Outros impostos";
 const OUTRA_DUVIDA$1 = "Outra dúvida";
-const IMPOSTOS = [
+const IMPOSTOS$1 = [
 	{
 		rotulo: "DAS",
 		o: "o DAS",
@@ -5771,7 +5771,7 @@ const E = " e ";
 function impostoDito(texto) {
 	const t = limpo$6(texto), daEmpresa = DA_EMPRESA.test(t) && !DE_PAGAR.test(t);
 	if (DITO_TODAS.test(t)) return TODAS;
-	const achou = IMPOSTOS.filter((i) => i.dito.test(t) || i.rotulo === "DAS" && (/\bDAS\b/.test(texto) || /\be das$|^das e\b/.test(t)) || i.rotulo === OUTROS && conhecidos(t).length > 0).map((i) => i.rotulo).filter((x) => !daEmpresa || x !== "Guias do MEI" && (x !== "DAS" || /\bDAS\b/.test(texto)));
+	const achou = IMPOSTOS$1.filter((i) => i.dito.test(t) || i.rotulo === "DAS" && (/\bDAS\b/.test(texto) || /\be das$|^das e\b/.test(t)) || i.rotulo === OUTROS && conhecidos(t).length > 0).map((i) => i.rotulo).filter((x) => !daEmpresa || x !== "Guias do MEI" && (x !== "DAS" || /\bDAS\b/.test(texto)));
 	const certos = achou.includes("Guias do MEI") ? achou.filter((x) => x !== "DAS") : achou;
 	return certos.length === 1 || certos.length > 1 && !certos.includes(OUTROS) ? certos.join(E) : "";
 }
@@ -5879,7 +5879,7 @@ const doImposto = (i) => {
 		o: "todas as guias",
 		destino: "fiscal"
 	};
-	const cada = (i.qual || "").split(E).map((r) => IMPOSTOS.find((x) => x.rotulo === r)).filter((x) => !!x);
+	const cada = (i.qual || "").split(E).map((r) => IMPOSTOS$1.find((x) => x.rotulo === r)).filter((x) => !!x);
 	if (cada.length < 2) return cada[0];
 	return {
 		rotulo: i.qual,
@@ -5902,7 +5902,7 @@ function seguinte$3(d, i, responder, voz, pergunta = "ajuda", deNovo = false) {
 	if (!i.qual) return {
 		detalhe: com("imposto"),
 		responder,
-		enquete: enquete$4("imposto", frase$4(deNovo ? "impostoDeNovo" : "imposto", voz), IMPOSTOS.map((x) => x.rotulo))
+		enquete: enquete$4("imposto", frase$4(deNovo ? "impostoDeNovo" : "imposto", voz), IMPOSTOS$1.map((x) => x.rotulo))
 	};
 	if (i.qual === OUTROS && !i.outro) return {
 		detalhe: com("outro"),
@@ -6002,7 +6002,7 @@ function doToque$1(i, voto, texto) {
 		const m = MOTIVOS.find(([r]) => r === t);
 		return m ? { motivo: m[1] } : null;
 	}
-	if (voto === "imposto") return i.motivo && IMPOSTOS.some((x) => x.rotulo === t) ? {
+	if (voto === "imposto") return i.motivo && IMPOSTOS$1.some((x) => x.rotulo === t) ? {
 		motivo: i.motivo,
 		qual: t,
 		...i.motivo === "duvida" && i.dito ? { dito: i.dito } : {}
@@ -6021,7 +6021,7 @@ const CAMPO$1 = {
 	duvida: "duvida"
 };
 const ehDaqui$1 = (v) => v in CAMPO$1;
-const opcoesDe$1 = (d) => d.etapa === "ajuda" ? MOTIVOS.map(([r]) => r) : d.etapa === "imposto" ? IMPOSTOS.map((x) => x.rotulo) : d.etapa === "duvida" ? (DUVIDAS[d.imposto?.qual || ""] || []).map((x) => x.rotulo) : [];
+const opcoesDe$1 = (d) => d.etapa === "ajuda" ? MOTIVOS.map(([r]) => r) : d.etapa === "imposto" ? IMPOSTOS$1.map((x) => x.rotulo) : d.etapa === "duvida" ? (DUVIDAS[d.imposto?.qual || ""] || []).map((x) => x.rotulo) : [];
 function mudaOImposto(d, voto, texto) {
 	if (!d?.imposto || !ehDaqui$1(voto)) return false;
 	const novo = doToque$1(d.imposto, voto, texto), antes = d.imposto[CAMPO$1[voto]];
@@ -8171,6 +8171,186 @@ function correcaoDoPedido(d, texto, agora, voz = vozDaSona()) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappAjustes.ts
+const DOC_DOS_AJUSTES = "whatsappAjustes";
+const IMPOSTOS = "Guias e impostos";
+const ASSUNTOS$1 = "Outros assuntos";
+const CAMINHOS_DA_SONA = [
+	{
+		id: "das",
+		grupo: IMPOSTOS,
+		rotulo: "DAS",
+		como: "direto",
+		setor: "fiscal"
+	},
+	{
+		id: "icms",
+		grupo: IMPOSTOS,
+		rotulo: "ICMS",
+		como: "direto",
+		setor: "fiscal"
+	},
+	{
+		id: "fgts",
+		grupo: IMPOSTOS,
+		rotulo: "FGTS",
+		como: "direto",
+		setor: "dp"
+	},
+	{
+		id: "inss",
+		grupo: IMPOSTOS,
+		rotulo: "INSS",
+		como: "direto",
+		setor: "dp"
+	},
+	{
+		id: "ir",
+		grupo: IMPOSTOS,
+		rotulo: "Imposto de Renda",
+		como: "direto",
+		setor: "fiscal"
+	},
+	{
+		id: "mei",
+		grupo: IMPOSTOS,
+		rotulo: "Guias do MEI",
+		como: "direto",
+		setor: "fiscal"
+	},
+	{
+		id: "outroImposto",
+		grupo: IMPOSTOS,
+		rotulo: "Outros impostos",
+		como: "direto",
+		setor: "fiscal"
+	},
+	{
+		id: "notas",
+		grupo: ASSUNTOS$1,
+		rotulo: "Notas fiscais",
+		como: "escolha",
+		setor: "fiscal"
+	},
+	{
+		id: "funcionarios",
+		grupo: ASSUNTOS$1,
+		rotulo: "Funcionários",
+		como: "escolha",
+		setor: "dp"
+	},
+	{
+		id: "balancete",
+		grupo: ASSUNTOS$1,
+		rotulo: "Balancete, balanço e DRE",
+		como: "escolha",
+		setor: "contabil"
+	},
+	{
+		id: "extratos",
+		grupo: ASSUNTOS$1,
+		rotulo: "Extratos e comprovantes",
+		como: "escolha",
+		setor: "contabil"
+	},
+	{
+		id: "empresa",
+		grupo: ASSUNTOS$1,
+		rotulo: "Falar sobre minha empresa",
+		como: "uma",
+		setor: "fiscal"
+	}
+];
+const TEMPOS_PADRAO = {
+	chamarDeNovoMin: 2,
+	perguntarMin: 5
+};
+const LIMITE_DOS_TEMPOS = {
+	chamarDeNovoMin: [1, 30],
+	perguntarMin: [2, 60]
+};
+const SEM_AJUSTES = {
+	quem: {},
+	...TEMPOS_PADRAO
+};
+const minutos = (v, padrao, [min, max]) => typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : padrao;
+function lerAjustes(v) {
+	const d = v && typeof v === "object" ? v : {};
+	const q = d.quem && typeof d.quem === "object" ? d.quem : {};
+	const quem = {};
+	for (const c of CAMINHOS_DA_SONA) {
+		const l = Array.isArray(q[c.id]) ? q[c.id].filter((u) => typeof u === "string" && !!u) : [];
+		if (l.length) quem[c.id] = [...new Set(l)].slice(0, c.como === "uma" ? 1 : 20);
+	}
+	const chamarDeNovoMin = minutos(d.chamarDeNovoMin, TEMPOS_PADRAO.chamarDeNovoMin, LIMITE_DOS_TEMPOS.chamarDeNovoMin);
+	return {
+		quem,
+		chamarDeNovoMin,
+		perguntarMin: Math.max(chamarDeNovoMin + 1, minutos(d.perguntarMin, TEMPOS_PADRAO.perguntarMin, LIMITE_DOS_TEMPOS.perguntarMin))
+	};
+}
+const podeSerEscolhido = (p) => p.ativo !== false && !!p.nome && abreASona(p);
+function escolhidos(equipe, ajustes, id) {
+	const uids = ajustes?.quem[id];
+	if (!uids?.length) return null;
+	const l = uids.map((u) => equipe.find((p) => p.uid === u)).filter((p) => !!p && podeSerEscolhido(p));
+	return l.length ? l : null;
+}
+function deSempre(equipe, id) {
+	const c = CAMINHOS_DA_SONA.find((x) => x.id === id);
+	if (id === "ir" || id === "empresa") return quemCuidaDoImposto(equipe, "dona").uids;
+	if (id === "fgts" || id === "inss") return quemCuidaDoImposto(equipe, "dp").uids;
+	return equipe.filter((p) => p.departamento === c.setor && podeSerEscolhido(p)).map((p) => p.uid);
+}
+function setorDosEscolhidos(pessoas, padrao) {
+	const s = new Set(pessoas.map((p) => p.departamento)), unico = [...s][0];
+	if (s.size === 1 && (unico === "dp" || unico === "fiscal" || unico === "contabil")) return unico;
+	return s.has("fiscal") ? "fiscal" : padrao;
+}
+function quemDoCaminho(equipe, ajustes, id, destino) {
+	const padrao = quemCuidaDoImposto(equipe, destino);
+	const l = id ? escolhidos(equipe, ajustes, id) : null;
+	if (!l) return padrao;
+	const um = l.length === 1 ? l[0] : null;
+	return {
+		uids: l.map((p) => p.uid),
+		setor: setorDosEscolhidos(l, padrao.setor),
+		nome: um ? String(um.nome).trim() : "",
+		sexo: um ? String(um.sexo || "") : ""
+	};
+}
+const DO_ROTULO = {
+	DAS: "das",
+	ICMS: "icms",
+	FGTS: "fgts",
+	INSS: "inss",
+	"Imposto de Renda": "ir",
+	"Guias do MEI": "mei",
+	"Outros impostos": "outroImposto"
+};
+const caminhoDoImposto = (qual) => qual && DO_ROTULO[qual] || null;
+function caminhoDaEscolha(assunto, docs) {
+	if (assunto === "Notas fiscais") return "notas";
+	if (assunto === "Funcionários") return "funcionarios";
+	if (assunto === "Extratos e comprovantes" || !!docs?.length && docs.every((d) => d === "Extratos")) return "extratos";
+	if (assunto === "Balancete, balanço e DRE" || docs?.length) return "balancete";
+	return null;
+}
+function equipeDoAssunto(equipe, ajustes, assunto, docs, setor) {
+	const id = caminhoDaEscolha(assunto, docs);
+	const l = id && setor ? escolhidos(equipe, ajustes, id) : null;
+	if (!l) return equipe;
+	const uids = new Set(l.map((p) => p.uid));
+	return equipe.map((p) => uids.has(p.uid) ? {
+		...p,
+		departamento: setor
+	} : p.departamento === setor ? {
+		...p,
+		departamento: ""
+	} : p);
+}
+
+//#endregion
 //#region packages/core/src/robos/whatsappPapo.ts
 const FRASES_DO_PAPO = {
 	animada: [
@@ -8844,11 +9024,12 @@ function mexeNaEspera(g, r, agora, equipe = []) {
 	if ((r.enquete === "pessoa" ? !trocouAPessoa(g, r.voto) : r.enquete === "assunto" ? !trocouOAssunto(g, r.voto) : !jaEscolheuOutra(g, r.enquete, r.texto) && r.texto.trim() !== "Selecionei errado 😢") && !g.avisos) return null;
 	return quandoInsiste(g, agora) === "cala" ? "cala" : "fala";
 }
-function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [] } = {}) {
+function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes } = {}) {
 	const g = guardada || {};
 	texto = texto.replace(/(?:\b([dn])a |\ba )?\bnilma\s+contabilidade\b/gi, (_, d) => (d || "") + "o escritório");
 	const voz = vozDaSona(sorteio, g.ditas);
-	const dona = quemCuidaDoImposto(equipe, "dona");
+	const dona = quemDoCaminho(equipe, ajustes, "empresa", "dona");
+	const vista = (assunto, docs, setor) => equipeDoAssunto(equipe, ajustes, assunto, docs, setor);
 	const k = {
 		oferta: afunila ? consultoria : SEM_CONSULTORIA,
 		itens: afunila ? saber : [],
@@ -8916,7 +9097,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 			} : null;
 		};
 		const cuidou = g.pessoa && agora - g.pessoa.em < 6048e5 ? dela(g.pessoa.uid) : null;
-		const escolhida = vale && g.quem ? dela(equipe.find((x) => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
+		const escolhida = vale && g.quem ? dela(vista(g.assunto, g.detalhe?.docs, g.setor).find((x) => x.nome === g.quem && x.departamento === g.setor)?.uid) : null;
 		const setor = vale && g.setor || setorDeQuemNaoTemCadastro(texto);
 		const daDona = dona.nome ? {
 			uids: dona.uids,
@@ -9196,7 +9377,8 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 		};
 	}
 	function encaminhou(p, destino, mais) {
-		const { uids, setor, nome, sexo } = quemCuidaDoImposto(equipe, destino);
+		const imposto = p.detalhe.imposto, caminho = destino !== "dona" ? caminhoDoImposto(imposto?.qual) : imposto?.qual === "Imposto de Renda" && !p.detalhe.empresa ? "ir" : "empresa";
+		const { uids, setor, nome, sexo } = quemDoCaminho(equipe, ajustes, caminho, destino);
 		const encaminho = fraseDoEncaminho(destino, {
 			nome,
 			sexo
@@ -9222,7 +9404,7 @@ function passoSemCadastro(guardada, texto, agora, equipe, { voto, votoDaPessoa, 
 	function daquiEmDiante() {
 		if (votoDaPessoa && g.setor && g.semCadastro !== "perguntou") {
 			if (g.semCadastro === "passou" && !trocouAPessoa(g, votoDaPessoa)) return null;
-			return escolheuAPessoa(equipe, g.setor, votoDaPessoa === "Sem preferência" ? "" : votoDaPessoa, agora, {
+			return escolheuAPessoa(vista(g.assunto, g.detalhe?.docs, g.setor), g.setor, votoDaPessoa === "Sem preferência" ? "" : votoDaPessoa, agora, {
 				assunto: g.assunto,
 				disse: g.disse,
 				detalhe: g.detalhe,
@@ -10091,11 +10273,12 @@ function textoDoRepasse(d, voz = vozDaSona(), agora = 0) {
 const CHAMA_DE_NOVO_MS = 12e4;
 const PERGUNTA_SE_ESPERA_MS = 3e5;
 const ESPERA_VALE_MS = 72e5;
-function passoDaEspera(e, agora) {
+function passoDaEspera(e, agora, tempos) {
+	const chama = tempos ? tempos.chamarDeNovoMin * 6e4 : CHAMA_DE_NOVO_MS, pergunta = tempos ? tempos.perguntarMin * 6e4 : PERGUNTA_SE_ESPERA_MS;
 	const ms = agora - e.desde;
 	if (foraDoHorario(agora) || ms >= 72e5) return "parar";
 	if (e.perguntou) return null;
-	return ms >= 3e5 ? "perguntar" : ms >= 12e4 && !e.chamou ? "chamar" : null;
+	return ms >= pergunta ? "perguntar" : ms >= chama && !e.chamou ? "chamar" : null;
 }
 const esperaOAceite = (a, e, mensagens) => !!a && a.status === "aberto" && !a.aceitoPor && a.protocolo === e.protocolo && !mensagens.some((m) => m.de === "equipe" && Date.parse(m.em) > e.desde);
 const todosOcupados = (uids, outros) => uids.length > 0 && uids.every((u) => outros.some((a) => a?.status === "aberto" && a.aceitoPor?.uid === u));
@@ -10150,10 +10333,10 @@ const AGUARDO_A_EQUIPE = "Sim, eu aguardo";
 const NAO_POSSO_AGORA = "Não posso agora";
 const comMaiuscula = (t) => t.replace(/^(\*?)(\p{Ll})/u, (_, a, l) => a + l.toUpperCase());
 const fraseDaEspera = (frases, nome, voz = vozDaSona()) => comMaiuscula(dizer(voz, frases, { nome: nome ? "*" + nome + "*" : "a equipe" }));
-function enqueteDaEspera(e, naFila, voz = vozDaSona(), sexo) {
+function enqueteDaEspera(e, naFila, voz = vozDaSona(), sexo, minutos = 5) {
 	return {
 		tipo: "espera",
-		pergunta: comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || "a equipe" })),
+		pergunta: comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || "a equipe" })).replace("5 minutos", minutos + " minutos"),
 		opcoes: (e.nome ? [euAguardo(e.nome, sexo), ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map((rotulo) => ({
 			rotulo,
 			digita: rotulo
@@ -15098,6 +15281,7 @@ exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.A_EQUIPE_PEDIU = A_EQUIPE_PEDIU;
 exports.A_IA_CUIDA = A_IA_CUIDA;
 exports.BLOQUEIO_MS = BLOQUEIO_MS;
+exports.CAMINHOS_DA_SONA = CAMINHOS_DA_SONA;
 exports.CAMPOS_DAS_TROCAS = CAMPOS_DAS_TROCAS;
 exports.CHAMA_DE_NOVO_MS = CHAMA_DE_NOVO_MS;
 exports.CHAVES_DESLIGADAS = CHAVES_DESLIGADAS;
@@ -15111,6 +15295,7 @@ exports.CURTO_DA_CHAVE = CURTO_DA_CHAVE;
 exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.DIAS_UTEIS_PARA_ENCERRAR = DIAS_UTEIS_PARA_ENCERRAR;
+exports.DOC_DOS_AJUSTES = DOC_DOS_AJUSTES;
 exports.DOC_DO_SABER = DOC_DO_SABER;
 exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ENCERRA_SEM_RESPOSTA_MS = ENCERRA_SEM_RESPOSTA_MS;
@@ -15191,6 +15376,7 @@ exports.JEITO_QUE_O_VITOR_ENSINOU = JEITO_QUE_O_VITOR_ENSINOU;
 exports.LIMITE_DA_PERGUNTA = LIMITE_DA_PERGUNTA;
 exports.LIMITE_DE_AUDIOS_POR_DIA = LIMITE_DE_AUDIOS_POR_DIA;
 exports.LIMITE_DE_AUDIOS_POR_NUMERO = LIMITE_DE_AUDIOS_POR_NUMERO;
+exports.LIMITE_DOS_TEMPOS = LIMITE_DOS_TEMPOS;
 exports.MAQUINA_DO_TESTE = MAQUINA_DO_TESTE;
 exports.MAX_ARQUIVOS_DO_ATENDIMENTO = MAX_ARQUIVOS_DO_ATENDIMENTO;
 exports.MAX_ARQUIVO_RECEBIDO = MAX_ARQUIVO_RECEBIDO;
@@ -15266,6 +15452,7 @@ exports.SABER_DA_REFORMA = SABER_DA_REFORMA;
 exports.SABER_INICIAL = SABER_INICIAL;
 exports.SABER_SUGERIDO = SABER_SUGERIDO;
 exports.SELECIONEI_ERRADO = SELECIONEI_ERRADO;
+exports.SEM_AJUSTES = SEM_AJUSTES;
 exports.SEM_CONSULTORIA = SEM_CONSULTORIA;
 exports.SEM_FRASE = SEM_FRASE;
 exports.SEM_NADA_DE_FORA = SEM_NADA_DE_FORA;
@@ -15273,6 +15460,7 @@ exports.SEM_PREFERENCIA = SEM_PREFERENCIA;
 exports.SETORES_DO_ATENDIMENTO = SETORES_DO_ATENDIMENTO;
 exports.SETORES_NA_SONA = SETORES_NA_SONA;
 exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
+exports.TEMPOS_PADRAO = TEMPOS_PADRAO;
 exports.TENTATIVAS_SEM_REPETIR = TENTATIVAS_SEM_REPETIR;
 exports.TEXTO_AUDIO_DEMAIS = TEXTO_AUDIO_DEMAIS;
 exports.TEXTO_AUDIO_FALHOU = TEXTO_AUDIO_FALHOU;
@@ -15333,6 +15521,8 @@ exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
 exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
 exports.avisosDoProtocolo = avisosDoProtocolo;
+exports.caminhoDaEscolha = caminhoDaEscolha;
+exports.caminhoDoImposto = caminhoDoImposto;
 exports.casoDelicado = casoDelicado;
 exports.casosDelicados = casosDelicados;
 exports.chaveAparece = chaveAparece;
@@ -15372,6 +15562,7 @@ exports.conversouHaPouco = conversouHaPouco;
 exports.convidarParaAConsultoria = convidarParaAConsultoria;
 exports.correcaoDoPedido = correcaoDoPedido;
 exports.dataIso = dataIso;
+exports.deSempre = deSempre;
 exports.descricaoComAcrescimo = descricaoComAcrescimo;
 exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
@@ -15403,10 +15594,12 @@ exports.enquetesQueValem = enquetesQueValem;
 exports.entraNoImposto = entraNoImposto;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
+exports.equipeDoAssunto = equipeDoAssunto;
 exports.equipePresente = equipePresente;
 exports.errosDaFrase = errosDaFrase;
 exports.escolhaPor = escolhaPor;
 exports.escolheuAPessoa = escolheuAPessoa;
+exports.escolhidos = escolhidos;
 exports.especialDaEnquete = especialDaEnquete;
 exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
@@ -15442,6 +15635,7 @@ exports.informacoesDaEmpresa = informacoesDaEmpresa;
 exports.itemParaOCliente = itemParaOCliente;
 exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.legislacaoDoDp = legislacaoDoDp;
+exports.lerAjustes = lerAjustes;
 exports.lerAtendimento = lerAtendimento;
 exports.lerChaves = lerChaves;
 exports.lerConsultoria = lerConsultoria;
@@ -15569,6 +15763,7 @@ exports.podeAprovarOSaber = podeAprovarOSaber;
 exports.podeAvisarQuedaDoChip = podeAvisarQuedaDoChip;
 exports.podeMandarPix = podeMandarPix;
 exports.podeRepassar = podeRepassar;
+exports.podeSerEscolhido = podeSerEscolhido;
 exports.porQueParaAEquipe = porQueParaAEquipe;
 exports.posicaoDita = posicaoDita;
 exports.prazoDoAceite = prazoDoAceite;
@@ -15584,6 +15779,7 @@ exports.quemAbreONadszap = quemAbreONadszap;
 exports.quemCuidaDoImposto = quemCuidaDoImposto;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemCuidaSozinho = quemCuidaSozinho;
+exports.quemDoCaminho = quemDoCaminho;
 exports.quemFoiCitado = quemFoiCitado;
 exports.quemMandaNaSona = quemMandaNaSona;
 exports.quemRecebeOAtendimento = quemRecebeOAtendimento;
@@ -15636,6 +15832,7 @@ exports.setorDaPessoa = setorDaPessoa;
 exports.setorDeQuemNaoTemCadastro = setorDeQuemNaoTemCadastro;
 exports.setorDoAssunto = setorDoAssunto;
 exports.setorDoDocumento = setorDoDocumento;
+exports.setorDosEscolhidos = setorDosEscolhidos;
 exports.setorQueResponde = setorQueResponde;
 exports.simOuNao = simOuNao;
 exports.soONomeDaEmpresa = soONomeDaEmpresa;

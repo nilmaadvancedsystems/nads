@@ -56,9 +56,9 @@ let statusDaEquipe = {};
 let almocoSozinho = false;
 let pararStatus = null;
 // quem está de férias ou de folga dá lugar a quem cobre, antes e depois de ver quem abre o Nadszap
-const quemVe = async (uids, setor) => {
+const quemVe = async (uids, setor, comoAqui) => {
   if (!uids.length) return uids;
-  const equipe = await equipeDoNads(), agora = Date.now();
+  const equipe = comoAqui || await equipeDoNads(), agora = Date.now();
   const aqui = W.trocarAusentes(equipe, uids, setor, statusDaEquipe, agora);
   if (nadszapParaAEquipe) return aqui;
   // 23/12/2026 (as personas): com o Diretor do assunto de férias ou de folga, a troca caía nos colegas do setor, que não abrem a
@@ -142,6 +142,9 @@ let pararChaves = null;
 let saber = W.lerSaber(null);
 // a consultoria vendida pelo chat (23/12/2026): o valor, a duração, o formato e o pagamento são do escritório (config/whatsapp › consultoria)
 let consultoria = W.lerConsultoria(null);
+// quem ela chama em cada caminho e os tempos, ajustados na tela (29/12/2026: config/whatsappAjustes, ao vivo)
+let ajustes = W.lerAjustes(null);
+let pararAjustes = null;
 let legislacao = W.legislacaoDoDp([]);
 let pararSaber = null;
 let relogioDaLegislacao = null;
@@ -602,6 +605,11 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     if (antes !== JSON.stringify([chaves.liberado, chaves.numerosDeTeste])) gravarEstado(estado);
     zerarONumero(s.exists ? s.data().zerar : null).catch(err => log('whatsapp: não zerei o número:', err.message));
   }, err => log('whatsapp: não li as chaves (ficam como estavam):', err.message));
+  if (pararAjustes) { try { pararAjustes(); } catch (e) { /* segue */ } }
+  pararAjustes = db.collection('config').doc(W.DOC_DOS_AJUSTES).onSnapshot(s => {
+    ajustes = W.lerAjustes(s.exists ? s.data() : null);
+    log('whatsapp: ajustes da Sona - ' + (Object.keys(ajustes.quem).length || 'nenhum') + ' caminho(s) com escolha; chama de novo em ' + ajustes.chamarDeNovoMin + ' min e pergunta em ' + ajustes.perguntarMin);
+  }, err => log('whatsapp: não li os ajustes da Sona (ficam os de antes):', err.message));
   if (pararSaber) { try { pararSaber(); } catch (e) { /* segue */ } }
   pararSaber = db.collection('config').doc(W.DOC_DO_SABER).onSnapshot(s => {
     saber = W.lerSaber(s.exists ? s.data() : null);
@@ -625,6 +633,7 @@ function pararWhatsapp() {
   if (pararContatos) { try { pararContatos(); } catch (e) { /* segue */ } pararContatos = null; }
   if (pararChaves) { try { pararChaves(); } catch (e) { /* segue */ } pararChaves = null; }
   if (pararSaber) { try { pararSaber(); } catch (e) { /* segue */ } pararSaber = null; }
+  if (pararAjustes) { try { pararAjustes(); } catch (e) { /* segue */ } pararAjustes = null; }
   if (pararStatus) { try { pararStatus(); } catch (e) { /* segue */ } pararStatus = null; }
   clearInterval(relogioDaLegislacao); relogioDaLegislacao = null;
   clearInterval(relogioDosAvisos); relogioDosAvisos = null;
@@ -2541,13 +2550,13 @@ async function rodarEsperas(agora) {
   olhandoAsEsperas = true;
   try {
     for (const id of Object.keys(esperasDoAceite)) {
-      if (!W.passoDaEspera(esperasDoAceite[id], agora)) continue;
+      if (!W.passoDaEspera(esperasDoAceite[id], agora, ajustes)) continue;
       await emOrdem(() => cuidarDaEspera(id, agora)).catch(err => st.log('whatsapp: não falei com quem espera -', err.message));
     }
   } finally { olhandoAsEsperas = false; }
 }
 async function cuidarDaEspera(id, agora) {
-  const e = esperasDoAceite[id], passo = e ? W.passoDaEspera(e, agora) : null;
+  const e = esperasDoAceite[id], passo = e ? W.passoDaEspera(e, agora, ajustes) : null;
   if (!passo) return;
   const c = passo === 'parar' ? null : (await st.db.collection('solicitacoesEmail').doc(id).get()).data();
   const a = c ? W.lerAtendimento(c.atendimento) : null;
@@ -2563,7 +2572,7 @@ async function cuidarDaEspera(id, agora) {
     // na fila ela já disse o que há: não repete aos 2 minutos
     if (!naFila || !jaSabia) await dizerAQuemEspera(e.numero, naFila ? W.FRASES_DA_FILA : W.FRASES_DE_CHAMAR_DE_NOVO, e.nome);
   } else {
-    const g = lerAtendimento(e.numero), enquete = W.enqueteDaEspera(e, naFila, W.vozDaSona(Math.random(), g && g.ditas), await sexoDe(e.nome, a.responsaveis));
+    const g = lerAtendimento(e.numero), enquete = W.enqueteDaEspera(e, naFila, W.vozDaSona(Math.random(), g && g.ditas), await sexoDe(e.nome, a.responsaveis), ajustes.perguntarMin);
     lembrarOQueDisse(e.numero, enquete.pergunta);
     if (!await mandarEnquete(e.numero, enquete)) await enviar(e.numero, { text: W.perguntaEmTexto(enquete) }, true);
   }
@@ -3278,7 +3287,7 @@ async function atenderSemCadastro(r, guardada, agora) {
   const sorteio = Math.random();
   // as perguntas do balancete (23/12/2026): para todos; com a chave do core desligada, só no celular de teste do Vitor
   const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(r.numero);
-  let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
+  let passo = W.passoSemCadastro(guardada, r.texto, agora, equipe, { ajustes, voto: r.enquete === 'assunto' ? r.voto : '', votoDaPessoa: r.enquete === 'pessoa' ? r.voto : '',
     votoDoDetalhe: W.ENQUETES_DO_DETALHE.includes(r.enquete) ? r.enquete : undefined, afunila, sorteio, consultoria, saber });
   if (!passo) return;
   // a raiva ou o cliente abalado (23/12/2026): o aviso de urgência que vai no pedido, no motivo e no celular de quem atende
@@ -3287,12 +3296,14 @@ async function atenderSemCadastro(r, guardada, agora) {
   // só os nomes de quem está no escritório (23/12/2026)
   // 23/12/2026 (as personas): a enquete listava quem não abre a Sona, e ela dizia "já chamei Fabiana" chamando a Nilma
   const abrem = nadszapParaAEquipe ? null : W.quemAbreONadszap(equipe);
-  const todos = W.equipePresente(equipe, statusDaEquipe, agora);
+  // no caminho em que o cliente escolhe o nome, "o setor" é quem o dono escolheu na tela (whatsappAjustes.ts)
+  const equipeDela = W.equipeDoAssunto(equipe, ajustes, passo.guardar.assunto, passo.guardar.detalhe && passo.guardar.detalhe.docs, passo.escolher || (passo.alvo && passo.alvo.setor) || passo.guardar.setor);
+  const todos = W.equipePresente(equipeDela, statusDaEquipe, agora);
   const presentes = todos.filter(x => !abrem || abrem.includes(x.uid));
   const daPessoa = passo.escolher ? W.enqueteDaPessoa(presentes, passo.escolher, afunila ? Math.random() : 0, !passo.guardar.detalhe, todos) : null;
   if (passo.escolher && !daPessoa) {
     const { assunto, disse, detalhe } = passo.guardar;
-    const direto = W.escolheuAPessoa(equipe, passo.escolher, W.unicaDoSetor(presentes, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), ditas: W.ultimasDitas(guardada && guardada.ditas, [passo.responder]) });
+    const direto = W.escolheuAPessoa(equipeDela, passo.escolher, W.unicaDoSetor(presentes, passo.escolher), agora, { assunto, disse, detalhe, sorteio: Math.random(), ditas: W.ultimasDitas(guardada && guardada.ditas, [passo.responder]) });
     passo = Object.assign(direto, { responder: passo.responder, mais: [...(passo.mais || []), ...(passo.depois ? [passo.depois] : [])], depois: direto.responder });
   }
   const conversa = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, passo.guardar);
@@ -3313,8 +3324,8 @@ async function atenderSemCadastro(r, guardada, agora) {
       if (novo) passo = Object.assign({}, passo, saudou ? { mais: [porAqui, ...(passo.mais || [])] } : { mais: [passo.responder, ...(passo.mais || [])].filter(Boolean), responder: porAqui });
     }
   }
-  const pedidos = passo.alvo && passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipe, setor || null);
-  const doAssunto = await quemVe(pedidos, setor);
+  const pedidos = passo.alvo && passo.alvo.uids.length ? passo.alvo.uids : W.doSetorSemEmpresa(equipeDela, setor || null);
+  const doAssunto = await quemVe(pedidos, setor, equipeDela);
   const uids = setor || pedidos.length ? await quemCuida(r.numero, doAssunto) : [];
   // quem ele escolheu está fora ou ausente (23/12/2026): o porquê no lugar do "já chamei fulano"
   const avisoSemCadastro = passo.alvo && passo.alvo.uids.length ? await avisoDoStatus(pedidos, uids, setor) : null;

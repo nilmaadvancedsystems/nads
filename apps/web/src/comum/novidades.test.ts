@@ -16,6 +16,7 @@ describe('novidades em teste', () => {
   });
 
   it('a consultoria pelo chat fica só no modo desenvolvedor até o dono aprovar (23/12/2026)', () => {
+    expect(NOVIDADES['ajustes-da-sona'].aprovada).toBe(true);
     expect(NOVIDADES['consultoria-pelo-chat'].aprovada).toBe(false);
     expect(novidadeLigada('consultoria-pelo-chat', false)).toBe(false);
     expect(novidadeLigada('consultoria-pelo-chat', true)).toBe(true);
