@@ -13,7 +13,6 @@ import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type Rea
 import { semNatal } from '../dados/aparencia';
 import { LogoDaEmpresa } from './LogoDaEmpresa';
 import type { FaseDaSenha } from './movimento';
-import { OlhoDaSenha } from './OlhoDaSenha';
 import { mexerASenha } from './senhaQueSeMexe';
 import '../telas/entrar.css';
 
@@ -68,7 +67,7 @@ export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fa
       <label htmlFor={id}>{rotulo}</label>
       <span ref={raiz} className={'porta-senha ' + fase}>
         <input ref={campo} id={id} aria-invalid={erro ? true : undefined} aria-describedby={erro ? id + 'e' : undefined} type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} readOnly={fase !== 'parada'} value={valor} onChange={e => mudar(e.target.value)} />
-        <button type="button" aria-label="Mostrar a senha" aria-pressed={vendo} onClick={() => mudarVendo(!vendo)}><OlhoDaSenha aberto={vendo} letras={valor.length} /></button>
+        <button type="button" aria-label="Mostrar a senha" aria-pressed={vendo} onClick={() => mudarVendo(!vendo)}><Icone nome="olho" width={20} height={20} /></button>
         {fase !== 'parada' && (
           <span className="porta-pontos" aria-hidden="true" style={{ '--n': caixinhas(valor.length) } as CSSProperties}>
             <s />

@@ -76,9 +76,7 @@
 .porta-pontos { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .porta .porta-senha:is(.conferindo, .entrou, .errou) input { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; transition: none !important; }
-  .porta .porta-senha button { transition: opacity .22s ease, scale .22s ease, background-color .2s ease, color .2s ease !important; }
-  .porta-senha button:active { scale: .9; }
-  .porta-senha:is(.conferindo, .entrou, .errou) button { opacity: 0; scale: .6; pointer-events: none; }
+  .porta-senha:is(.conferindo, .entrou, .errou) button { visibility: hidden; }
   .porta-pontos { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; pointer-events: none; }
   .porta-pontos i { position: relative; display: grid; place-items: center; }
   /* o fio: começa e termina com o tamanho e a cor do campo, que fica invisível enquanto isso */
