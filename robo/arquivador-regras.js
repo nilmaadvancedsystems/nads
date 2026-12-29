@@ -1399,7 +1399,7 @@ const REGRAS_PDF = [
     } },
   { tipo: 'MAQUININHAS', setor: 'CONTABIL', re: /^[\s\S]{0,300}FILTROS SELECIONADOS[\s\S]{0,200}QUANTIDADE DE VENDAS|RELATORIO DE VENDAS(?! ?- ?NFC-?E| POR PERIODO| ?- ?PRODUTO)|LISTA DE VENDAS|EXTRATO DE VENDAS|EXTRATO DE LIQUIDACAO|EXTRATO DE RECEBIVEIS|RESUMO DE VENDAS|VENDAS POR BANDEIRA|CONCILIACAO DE (VENDAS|RECEBIVEIS)|RELATORIO DE CONCILIACAO/, fonte: 'Dicionário §6.1', campos: u => camposDeExtrato(u) },
   // (28/12/2026) o extrato da conta no SISBB ("Data Movim. Dep. Origem Histórico … Saldo Anterior") com um OUROCAP entre os lançamentos ia para APLICAÇÕES
-  { tipo: 'EXTRATO', setor: 'CONTABIL', re: /^\s*SISBB\b[\s\S]{0,250}\bAGENCIA\b[\s\S]{0,60}\bCONTA\b[\s\S]{0,250}\bHISTORICO\b[\s\S]{0,120}\bSALDO ANTERIOR\b/, fonte: 'Dicionário §6.1; 04 (Bancários; o SISBB, 28/12/2026)', campos: u => camposDeExtrato(u) },
+  { tipo: 'EXTRATO', setor: 'CONTABIL', re: /^\s*SISBB\b[\s\S]{0,250}\bAGENCIA\b[\s\S]{0,60}\bCONTA\b[\s\S]{0,250}\bHISTORICO\b[\s\S]{0,120}\bSALDO ANTERIOR\b/, fonte: 'Dicionário §6.1; 04 (Bancários; o SISBB, 28/12/2026)', campos: camposDoSisbb },
   { tipo: 'APLICACOES', setor: 'CONTABIL', re: /^[\s\S]{0,300}RESUMO DO MES - [A-Z]+\/\d{4}\s*\n\s*SALDO BRUTO EM[\s\S]{0,200}APLICACOES NO MES|EXTRATO DE APLICAC|EXTRATO DE INVESTIMENTO|EXTRATO INVESTIMENTOS FINANCEIROS|EXTRATO DE FUNDOS|POSICAO DE INVESTIMENTO|^[\s\S]{0,300}RENDIMENTOS DE APLICAC|INVESTIMENTOS BRADESCO|TOTAL APLICADO|^[\s\S]{0,150}RENDE FACIL|^[\s\S]{0,600}(OUROCAP|BRASILCAP|TITULO DE CAPITALIZACAO)/, fonte: 'Dicionário §6.1; 04 (capitalização)', campos: u => camposDeExtrato(u) },
   // os layouts de aplicação dos NÃO IDENTIFICADOS (28/10/2026): o fundo do BB ("EXTRATOS - INVESTIMENTOS FUNDOS", "EXTRATO UNIFICADO
   // DE FUNDOS"), o Rende Fácil ("EXTRATO DETALHADO POR APLICACAO", "RESUMO DO DIA* / SALDO BRUTO EM") e o RDC do Sicoob ("EXTRATO DE
@@ -1517,6 +1517,12 @@ function camposDeExtrato(u) {
     if (cab.length) c = cab.sort((a, b) => (b.ano * 12 + b.mes) - (a.ano * 12 + a.mes))[0];
   }
   return { competencia: c, variosMeses: false };
+}
+/** (29/12/2026) O extrato do SISBB não escreve o período: vale o mês dos lançamentos depois do saldo anterior. Sem isso, o "Clube de beneficios 02/2025" cobrado em abril virava fevereiro. */
+function camposDoSisbb(u) {
+  const i = u.indexOf('SALDO ANTERIOR');
+  const p = i >= 0 && !periodoEscrito(u) ? periodoPelasDatas(u.slice(i)) : null;
+  return p ? { periodo: p, competencia: { mes: p.ate.mes, ano: p.ate.ano }, variosMeses: false } : camposDeExtrato(u);
 }
 /** Comprovante: a data do pagamento decide o mês; titular da conta pelo cabeçalho (03). */
 /** O comprovante do aplicativo do BB (25/11/2026): o título ("Entre contas correntes BB", "TED"), a autenticação G…, a data e hora e "Debitado". */
@@ -4433,7 +4439,8 @@ function nomeDeBeneficiarioValido(t) {
   const n = String(t || '').replace(/[\s:—–-]+$/g, '').replace(/^[\s:—–-]+/g, '').trim();
   // "AGENCIA NACIONAL DE MINERACAO" (o boleto da CEFEM) é nome; "AGENCIA / CODIGO DO CEDENTE" é rótulo da ficha (29/10/2026)
   const semAgencia = n.replace(/^AGENCIA (?=(NACIONAL|REGULADORA|BRASILEIRA|ESTADUAL|MUNICIPAL|DE) [A-Z])/, 'AGENC. ');
-  if (!/^[A-Z][A-Z &.,'\/-]{3,90}$/.test(n) || !/[A-Z]{3}/.test(n) || ROTULO_DA_FICHA.test(semAgencia) || ENDERECO.test(n) || /\bNAO (DISPONIVEL|INFORMADO)\b/.test(n)) return null;
+  if (!/^[A-Z][A-Z &.,'\/-]{3,90}$/.test(n) || !/[A-Z]{3}/.test(n) || ROTULO_DA_FICHA.test(semAgencia) || ENDERECO.test(n) || /\bNAO (DISPONIVEL|INFORMADO)\b/.test(n)
+    || /^PAGAVEL (PREFERI|EM QUALQUER|ATE|NA|NO|EM)\w*\b/.test(n)) return null;   // o texto do local de pagamento (29/12/2026)
   return nomeSeguro(semAcento(nomeNormalizado(n))).toUpperCase() || null;
 }
 function beneficiariosDoBoleto(u) {
@@ -4487,6 +4494,11 @@ function beneficiariosDoBoleto(u) {
 function beneficiariosDaFoto(u, fortes) {
   const fracos = [];
   for (const m of u.matchAll(/(?:^|\n)[^\n]{0,40}\b(?:BENEFICIARIO|CEDENTE)\b[^\n]{0,60}\n\s*([A-Z][A-Z &.,'\/-]{3,60}?)(?=\s+[\d!|\[]|\s*$)/gm)) {
+    const nome = nomeDeBeneficiarioValido(m[1]);
+    if (nome && !fortes.some(f => f.nome === nome) && !fracos.some(f => f.nome === nome)) fracos.push({ nome, rotulo: 'beneficiario', fraco: true });
+  }
+  // (29/12/2026) "BENEFICIARIO: FULANO" na mesma linha, sem o CNPJ colado: também fraco, precisa aparecer 2 vezes
+  for (const m of u.matchAll(/\bBENEFICIARIO:[ \t]*([A-Z][A-Z &.,'\/-]{3,90}?)[ \t]*(?=\n|$)/g)) {
     const nome = nomeDeBeneficiarioValido(m[1]);
     if (nome && !fortes.some(f => f.nome === nome) && !fracos.some(f => f.nome === nome)) fracos.push({ nome, rotulo: 'beneficiario', fraco: true });
   }
@@ -6451,6 +6463,6 @@ module.exports = {
   confirmado, pastaParecida, bancoDoTexto, bancoDoNome, lerXml, classificarXml, camposDaGuia,
   contasDoTexto, clientePelaConta, numeroDeConta, mesmaConta, bancoDoCadastro, contasDoDocumento, contasDoNome, clientesPelasContas, decidir, decidir0, descarteDaImagem, pelaPastaENome, perfilDoDocumento, tipoDoDestino,
   // a decisão do admin no nads (arquivador-manual.js) passa pelo mesmo último passo: a árvore do regime e a pasta do cliente
-  finalizar,
+  finalizar, beneficiariosDoBoleto, beneficiariosDaFoto,
   ehGadoVivo, ncmsDaNota, emitenteDaAvulsa, paginasDoFimDaCedula, fimDaCedula, paginasDaCedulaDoCartorio, textoDaCedulaDoCartorio, comprovanteDaTaxaRural, clienteDoTextoENaPasta, produtorSemCadastro, PASTA_SEM_CADASTRO, ultimoRecurso, clienteCertoDaOrigem, mesDoNomeDaPasta, papelDaGtaPeloNome, papelDaGta, mesDoDaeDaGta,
 };
