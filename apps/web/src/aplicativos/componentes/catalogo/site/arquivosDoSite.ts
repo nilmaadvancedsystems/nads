@@ -12,6 +12,9 @@
 // Se a pasta não existir, a lista vem vazia e cada peça mostra um aviso no lugar do desenho: o catálogo não quebra.
 const ARQUIVOS = import.meta.glob<string>('../../../../../sites/contabilidade/{index.html,estilo.css,*.svg}', { eager: true, query: '?raw', import: 'default' });
 
+// As fotos (a maquete do centro e o recorte dos telhados dela, 29/12/2026) entram só pelo endereço: o navegador busca a imagem quando a peça aparece.
+const IMAGENS = import.meta.glob<string>('../../../../../sites/contabilidade/{mapa,mapa-telhados,mapa-telhados-celular}.webp', { eager: true, query: '?url', import: 'default' });
+
 const textos: Record<string, string> = {};
 let pasta = '';
 for (const [caminho, texto] of Object.entries(ARQUIVOS)) {
@@ -26,6 +29,9 @@ export const PASTA_DO_SITE = pasta;
 
 /** O texto de um arquivo do site pelo nome ('index.html', 'estilo.css', 'logo.svg'); '' = não existe. */
 export const arquivoDoSite = (nome: string): string => textos[nome] || '';
+
+/** O endereço de uma imagem do site pelo nome ('mapa.webp'); '' = não existe. */
+export const imagemDoSite = (nome: string): string => Object.entries(IMAGENS).find(([caminho]) => caminho.endsWith('/' + nome))?.[1] || '';
 
 /** Os desenhos soltos da pasta (as logos e o ícone da aba), pelo nome do arquivo. */
 export const SVGS_DO_SITE: string[] = Object.keys(textos).filter(n => n.endsWith('.svg')).sort();

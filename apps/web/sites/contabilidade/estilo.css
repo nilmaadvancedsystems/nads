@@ -708,34 +708,71 @@ section { position: relative; overflow-x: clip; }
 }
 
 /* ------------------------------------------------ o escritório */
-.esc { z-index: 1; margin-top: 72px; padding-block: 24px 84px; background: var(--vinho); color: #FFFFFF; border-radius: 0 0 50% 50% / 0 0 40px 40px; }
+.esc { --curva: 40px; z-index: 1; margin-top: 72px; padding: 24px 0 calc(var(--curva) + 10px); background: var(--vinho); color: #FFFFFF; border-radius: 0 0 50% 50% / 0 0 var(--curva) var(--curva); }
 .onda { position: absolute; left: 0; bottom: calc(100% - 2px); width: 100%; height: clamp(46px, 7vw, 110px); fill: var(--vinho); }
-.esc-grade { display: grid; gap: 44px; align-items: center; }
-.esc-texto p { margin-top: 20px; max-width: 34em; font-size: 1.1875rem; color: #FBE6E7; }
+.esc-texto { position: relative; z-index: 2; }
+.esc-fala > p { max-width: 34em; }
 /* o parágrafo que acende palavra por palavra com a rolagem (quem apaga e acende é o site.js) */
-.esc-texto .acende { font-size: 1.5rem; font-weight: 600; line-height: 1.36; letter-spacing: -.01em; color: #FFFFFF; text-wrap: pretty; }
+.esc-texto .acende { margin-top: 20px; font-size: 1.5rem; font-weight: 600; line-height: 1.36; letter-spacing: -.01em; color: #FFFFFF; text-wrap: pretty; }
 .esc-texto .acoes { margin-top: 28px; }
 .esc-frase { font-size: clamp(2.6rem, 11.4vw, 3.6rem); line-height: 1.04; letter-spacing: -.03em; text-wrap: wrap; }
 .esc-frase .p { display: block; width: fit-content; }
 .esc-frase .cor { color: var(--rubor); }
-/* o mapa: um pedaço do centro de Taiobeiras em volume, solto sobre o vinho, com o escritório e os vizinhos */
-.mapa { order: 2; width: 100%; max-width: 520px; margin-inline: auto; }
-.mapa-quadro { display: block; border-radius: 40px; }
-.mapa-quadro > svg { display: block; width: 100%; height: auto; overflow: visible; }
-.mapa text { font-family: var(--fonte); font-size: 23px; font-weight: 700; letter-spacing: -.01em; fill: var(--vinho-fundo); }
-.mapa-ponto rect, .mapa-placa path { filter: drop-shadow(0 6px 8px rgb(60 8 14 / 35%)); }
-.mapa-placa path { fill: #FFFFFF; }
-.mapa .placa-nome { font-size: 26px; }
-.mapa .placa-rua { font-size: 19.5px; font-weight: 600; letter-spacing: 0; fill: var(--apoio); }
-.mapa-ponto, .mapa-casa, .mapa-pino, .mapa-placa { transform-box: fill-box; transform-origin: 50% 100%; }
-.mapa .mapa-fonte { max-width: none; margin-top: 18px; text-align: right; font-size: .8125rem; color: #EFC6CA; }
+/* o mapa: a maquete do centro de Taiobeiras. Não tem emenda com o vinho: os telhados e as árvores de cima aparecem recortados contra
+   ele (o recorte é a máscara mapa-telhados.webp), e embaixo o mapa acaba em cantos redondos */
+.mapa { position: relative; width: calc(100% - 28px); margin: 6px auto 0; overflow: clip; border-radius: 0 0 36px 36px; }
+.mapa-quadro { position: relative; width: 100%; container-type: inline-size; }
+.mapa-cidade { position: relative; }
+/* o filme (os carros e as pessoas andando) cobre a imagem quando começa a tocar */
+.mapa-filme { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s; pointer-events: none; }
+.mapa-filme.toca { opacity: 1; }
+.mapa-cidade::after { content: ""; position: absolute; inset: 0; background: var(--vinho); mask: url(mapa-telhados-celular.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.mapa-marcas { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.mapa-cidade, .mapa-marcas { transform-origin: 40% 40%; }
+.mapa-imagem { display: block; width: 100%; height: auto; }
+/* as etiquetas: uma haste fincada no telhado e a plaquinha em cima. --x e --y são o pé da haste, em % da imagem; a letra (--letra) e a
+   haste (--haste) crescem junto com o mapa. A da Nilma fica no meio; as da esquerda abrem para a esquerda, e as da direita, para a direita */
+.mapa-marca { --letra: max(15px, 4.2cqw); position: absolute; z-index: 1; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: 0; height: 0; font-size: var(--letra); color: var(--vinho-fundo); text-decoration: none; transform-origin: 50% 100%; }
+.mapa-marca::before { content: ""; position: absolute; left: -.09em; bottom: 0; width: .18em; height: calc(var(--haste) + .5em); border-radius: .1em; background: #FFFFFF; box-shadow: 0 2px 6px rgb(60 8 14 / 45%); }
+.mapa-marca::after { content: ""; position: absolute; left: -.3em; bottom: -.3em; width: .6em; height: .6em; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 5px rgb(60 8 14 / 50%); }
+.mapa-marca b { position: absolute; bottom: var(--haste); left: calc(var(--abre, 1.2em) * -1); padding: .4em .9em .46em; border-radius: 99px; background: #FFFFFF; box-shadow: 0 8px 22px rgb(60 8 14 / 30%); font-size: 1em; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+.mm-tdeb b, .mm-farma b, .mm-mercado b { right: calc(var(--abre, 1.2em) * -1); left: auto; }
+.mm-nilma { --letra: max(18px, 5cqw); z-index: 2; pointer-events: auto; }
+.mm-nilma::before, .mm-nilma::after { background: var(--carmim); }
+.mm-nilma b { left: 0; padding: .55em 1.1em .62em; border-radius: 1.1em; background: var(--carmim); color: #FFFFFF; text-align: center; translate: -50% 0; transition: background-color .2s; }
+.mm-nilma small { display: block; margin-top: .2em; font-size: .74em; font-weight: 500; letter-spacing: 0; }
+.mm-nilma:hover b { background: var(--vinho); }
+.mm-nilma { --x: 34.6; --y: 25; --haste: 4cqw; }
+.mm-tdeb { --x: 20.6; --y: 37.7; --haste: 6cqw; }
+.mm-pink { --x: 47.4; --y: 36.6; --haste: 5cqw; }
+.mm-farma { --x: 25.4; --y: 51; --haste: 2.6cqw; --abre: 1.5em; }
+.mm-mercado { --x: 84.6; --y: 53.8; --haste: 6cqw; }
+.mapa .mapa-fonte { position: absolute; z-index: 1; right: 0; bottom: 14px; left: 0; width: fit-content; max-width: none; margin: 0 auto; padding: .25em .9em; border-radius: 99px; background: rgb(255 255 255 / 82%); font-size: .8125rem; color: var(--vinho-fundo); }
 .mapa-fonte a { color: inherit; text-underline-offset: 3px; }
+@media (min-width: 700px) {   /* a vista deitada, mais perto: sobram as beiradas da imagem */
+  .mapa { width: calc(100% - 2 * var(--m)); aspect-ratio: 1 / .695; border-radius: 0 0 56px 56px; }
+  .mapa-quadro { width: 126%; margin: -5% 0 0 -19%; }
+  .mapa-cidade::after { mask-image: url(mapa-telhados.webp); }
+  .mapa-marca { --letra: max(15px, 1.8cqw); } .mm-nilma { --letra: max(18px, 2.2cqw); }
+  .mm-nilma { --x: 37.4; --y: 26; --haste: 2.2cqw; }
+  .mm-tdeb { --x: 30; --y: 41.8; --haste: 3.9cqw; --abre: .5em; }
+  .mm-pink { --x: 43.6; --y: 39.4; --haste: 2.8cqw; }
+  .mm-farma { --x: 32.2; --y: 54.9; --haste: 1.1cqw; --abre: .6em; }
+  .mm-mercado { --x: 62.9; --y: 57.2; --haste: 2.8cqw; --abre: 5em; } .mm-mercado b { right: auto; left: calc(var(--abre) * -1); }
+}
 @media (min-width: 900px) {
-  .esc { margin-top: 84px; padding-block: 34px 128px; border-radius: 0 0 50% 50% / 0 0 84px 84px; }
-  .esc-grade { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; }
-  .mapa { max-width: 640px; margin-right: 0; } .mapa-quadro { margin-inline: -20px -64px; }
+  .esc { --curva: 84px; margin-top: 84px; padding-top: 34px; }
+  .esc-texto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: end; }
   .esc-frase { font-size: clamp(3.2rem, 5.5vw, 5rem); }
-  .esc-texto .acende { font-size: clamp(1.5rem, 2.15vw, 1.875rem); }
+  .esc-texto .acende { margin-top: 0; font-size: clamp(1.5rem, 2.15vw, 1.875rem); }
+}
+@media (min-width: 1000px) {   /* o texto de um lado e o mapa do outro, numa tela só */
+  .esc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); align-items: center; gap: clamp(32px, 3.6vw, 72px); padding: 20px clamp(32px, 5.4vw, 112px) 104px; }
+  .esc .caixa { width: auto; max-width: none; margin: 0; padding: 0; }
+  .esc-texto { display: block; }
+  .esc-frase { font-size: clamp(2.75rem, 4.4vw, 5.4rem); }
+  .esc-texto .acende { margin-top: 24px; font-size: clamp(1.25rem, 1.5vw, 1.75rem); }
+  .mapa { width: auto; margin: -30px 0 0; }
 }
 
 /* ------------------------------------------------ com quem a gente trabalha */
@@ -908,7 +945,7 @@ a.dado:focus-visible { border-radius: 32px; }
 
 /* ------------------------------------------------ quer trabalhar conosco: um convite baixo, que fecha o fundo do contato */
 /* a mesma pílula branca dos números, lá no começo da página; a miniatura é da família das dos departamentos */
-.trabalhe { padding-block: 28px calc(var(--secao) + 64px); background: var(--cinza); }
+.trabalhe { padding-block: 28px var(--secao); background: var(--cinza); }
 main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra a faixa, não o respiro de cima */
 .trab-faixa { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; gap: 4px 12px; padding: 20px 20px 22px 22px; border-radius: 36px; background: #FFFFFF; box-shadow: var(--sombra); }
 .trab-t { display: contents; }
@@ -961,7 +998,7 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
 }
 
 /* ------------------------------------------------ rodapé */
-.rodape { position: relative; z-index: 1; overflow: clip; margin-top: -44px; padding: 84px 0 28px; background: var(--vinho-fundo); color: #FFFFFF; border-radius: 50% 50% 0 0 / 44px 44px 0 0; }
+.rodape { position: relative; z-index: 1; overflow: clip; padding: 56px 0 28px; background: var(--vinho-fundo); color: #FFFFFF; }
 .rod-n { position: absolute; right: -34px; bottom: 26px; height: 250px; width: auto; color: #FFFFFF; opacity: .13; }
 .rod-grade { position: relative; display: grid; gap: 34px; }
 .rodape nav { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-content: start; }
@@ -978,9 +1015,9 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
 @media (hover: hover) { .rodape nav a:hover, .rod-falar a:hover { color: #FFFFFF; text-decoration-color: currentColor; } }
 .rod-pe { position: relative; margin-top: 40px; color: #F0CDD0; }
 @media (min-width: 768px) {
-  .rodape { margin-top: -84px; padding-top: 124px; border-radius: 50% 50% 0 0 / 84px 84px 0 0; }
+  .rodape { padding-top: 76px; }
   .rod-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 32px; }
-  .rod-n { right: -150px; top: 60px; bottom: auto; height: 520px; }
+  .rod-n { right: -150px; top: 40px; bottom: auto; height: 520px; }
 }
 /* no tablet em pé a lista de links fica com a largura dos nomes, para "Trabalhe conosco" e "Área do Cliente" caberem numa linha */
 @media (min-width: 768px) and (max-width: 879px) {
@@ -1088,14 +1125,11 @@ main #trabalhe-conosco { scroll-margin-top: -6px; }   /* o salto do link mostra 
   .ac-palco { margin-bottom: 0; }
 
   /* o escritório */
-  .esc { margin-top: 56px; padding-block: 16px 64px; }
-  .esc-grade { gap: 32px; }
+  .esc { margin-top: 56px; padding-top: 16px; }
   .esc-texto { text-align: center; }
   .esc-frase .p { margin-inline: auto; }
   .esc-texto .acende { font-size: 1.1875rem; line-height: 1.5; text-wrap: balance; }
   .esc-texto .acoes { justify-content: center; margin-top: 22px; }
-  .mapa-quadro { margin-inline: -14px; }
-  .mapa .mapa-fonte { margin-top: 12px; text-align: center; }
 
   /* com quem a gente trabalha: o desenho fica ao lado do nome, e o texto e o botão usam a largura toda */
   .quem { padding-bottom: calc(var(--secao) + 40px); }

@@ -2,7 +2,7 @@
 // O recorte do site para o catálogo (23/12/2026). A página daqui é inventada, de propósito: os arquivos do site de
 // verdade mudam (e a pasta pode mudar de nome), e este teste não pode quebrar por causa disso.
 import { describe, expect, it } from 'vitest';
-import { comAlturaFixa, depositoDeDesenhos, documentoDoQuadro, lerPagina, medidasDoQuadro, minimoDoQuadro, recortar, variaveisDoSite } from './recorte';
+import { comAlturaFixa, comImagensDoSite, depositoDeDesenhos, documentoDoQuadro, lerPagina, medidasDoQuadro, minimoDoQuadro, recortar, variaveisDoSite } from './recorte';
 
 const PAGINA = `<!doctype html><html><head><script>window.rodou = true</script></head><body>
 <svg class="sprite"><symbol id="i-whats" viewBox="0 0 24 24"><path d="M1 1"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="M2 2"/></symbol></svg>
@@ -59,6 +59,20 @@ describe('recortar', () => {
     const rodape = html(recortar(pagina, { seletor: 'footer.rodape', arranjo: 'secao' }, arquivos));
     expect(rodape).toContain('src="data:image/svg+xml;charset=utf-8,');
     expect(rodape).not.toContain('src="logo-branca.svg"');
+  });
+
+  it('a foto vai pelo endereço dela, sem os outros tamanhos nem o filme', () => {
+    const comFoto = lerPagina('<div class="mapa"><picture><source srcset="mapa-celular.webp"><img src="mapa.webp" srcset="mapa-media.webp 1440w" alt="Maquete"></picture><video data-larga="mapa.mp4"></video><b>Nilma</b></div>');
+    const imagem = (nome: string) => (nome === 'mapa.webp' ? '/assets/mapa-1.webp' : '');
+    const mapa = html(recortar(comFoto, { seletor: '.mapa', arranjo: 'bloco' }, { ...arquivos, imagem }));
+    expect(mapa).toContain('src="/assets/mapa-1.webp"');
+    expect(mapa).not.toMatch(/<source|<video|srcset/);
+    expect(mapa).toContain('<b>Nilma</b>');
+  });
+
+  it('a imagem que o estilo chama pelo nome ganha o endereço dela; a que falta fica como está', () => {
+    const css = comImagensDoSite('.a{mask:url(telhados.webp) 0 0}.b{background:url(falta.webp)}', nome => (nome === 'telhados.webp' ? '/assets/t-1.webp' : ''));
+    expect(css).toBe('.a{mask:url("/assets/t-1.webp") 0 0}.b{background:url(falta.webp)}');
   });
 
   it('monta as listas com o que o site tem: os ícones do depósito e os arquivos de logo', () => {

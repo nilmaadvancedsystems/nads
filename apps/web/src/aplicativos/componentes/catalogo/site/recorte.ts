@@ -76,12 +76,13 @@ const comoImagem = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encode
 const ehLink = (el: Element) => /^(a|area)$/i.test(el.tagName) && el.hasAttribute('href');
 
 /**
- * A cópia do pedaço, pronta para o quadro. Dois cuidados, e só eles:
+ * A cópia do pedaço, pronta para o quadro. Três cuidados, e só eles:
  * - os links não levam ninguém para fora (WhatsApp, telefone, e-mail, mapa, Área do Cliente): o endereço sai do href e
  *   fica guardado em data-destino; a peça continua com a mesma cara, mas o clique não faz nada;
- * - a imagem que o site busca pelo nome do arquivo (a logo do rodapé) vai embutida, porque o quadro não tem pasta.
+ * - a imagem que o site busca pelo nome do arquivo (a logo do rodapé) vai embutida, porque o quadro não tem pasta;
+ * - a foto (a maquete do centro) vai pelo endereço dela no nads, sem os outros tamanhos nem o filme, que o quadro não busca.
  */
-function copiar(el: Element, arquivo: (nome: string) => string): string {
+function copiar(el: Element, arquivo: (nome: string) => string, imagem: (nome: string) => string): string {
   const copia = el.cloneNode(true) as Element;
   for (const a of [copia, ...Array.from(copia.querySelectorAll('a[href], area[href]'))]) {
     if (!ehLink(a)) continue;
@@ -96,7 +97,13 @@ function copiar(el: Element, arquivo: (nome: string) => string): string {
     const nome = (img.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop() || '';
     const texto = nome.endsWith('.svg') ? arquivo(nome) : '';
     if (texto) img.setAttribute('src', comoImagem(texto));
+    const foto = texto ? '' : imagem(nome);
+    if (!foto) continue;
+    img.setAttribute('src', foto);
+    img.removeAttribute('srcset');
+    img.parentElement?.querySelectorAll('source').forEach(s => s.remove());
   }
+  copia.querySelectorAll('video').forEach(v => v.remove());
   return copia.outerHTML;
 }
 
@@ -120,7 +127,7 @@ function listaDeLogos(svgs: string[], arquivo: (nome: string) => string): string
  * Recorta do site o que a peça mostra. Se o seletor não achar nada (o site mudou), devolve a falta, com o seletor: o
  * catálogo mostra um aviso curto no lugar do desenho. Nunca um quadro em branco, nunca um erro que derrube a tela.
  */
-export function recortar(pagina: Document | null, r: Recorte, arquivos: { svgs: string[]; texto: (nome: string) => string }): Achado {
+export function recortar(pagina: Document | null, r: Recorte, arquivos: { svgs: string[]; texto: (nome: string) => string; imagem?: (nome: string) => string }): Achado {
   if (r.lista === 'logos') {
     const html = listaDeLogos(arquivos.svgs, arquivos.texto);
     return html ? { html } : { falta: 'pagina', seletor: '*.svg' };
@@ -137,7 +144,7 @@ export function recortar(pagina: Document | null, r: Recorte, arquivos: { svgs: 
   if (!achados.length) return { falta: 'seletor', seletor };
   const largura = r.arranjo === 'bloco' ? r.caixa : r.item;
   const dentro = (r.dentro || '').replace(/[^\w -]/g, '').trim();
-  return { html: achados.map(el => copiar(el, arquivos.texto))
+  return { html: achados.map(el => copiar(el, arquivos.texto, arquivos.imagem || (() => '')))
     .map(h => dentro ? '<div class="' + dentro + '" style="display:contents">' + h + '</div>' : h)
     .map(h => largura ? '<div class="cat-site-item" style="width:' + largura + 'px">' + h + '</div>' : h).join('') };
 }
@@ -145,6 +152,11 @@ export function recortar(pagina: Document | null, r: Recorte, arquivos: { svgs: 
 /** O depósito de desenhos do site (os ícones e as duas metades do N): vai junto em todo quadro, senão o <use> fica vazio. */
 export function depositoDeDesenhos(pagina: Document | null): string {
   return pagina?.querySelector('svg.sprite')?.outerHTML || '';
+}
+
+/** As imagens que o estilo chama pelo nome (o recorte dos telhados do mapa), com o endereço que elas têm no sistema. */
+export function comImagensDoSite(css: string, imagem: (nome: string) => string): string {
+  return css.replace(/url\(([\w-]+\.webp)\)/g, (tudo, nome: string) => { const endereco = imagem(nome); return endereco ? `url("${endereco}")` : tudo; });
 }
 
 /**
