@@ -1227,6 +1227,21 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   const depois = F.linhaDepoisDoEnvio(escrita, envio);
   igual('fiscal: o que já estava escrito à mão fica (o valor, a data, a entrega, as marcas e o grupo); só o em branco é preenchido', [depois.linha.valores, depois.linha.data, depois.linha.entregue, depois.linha.marcas, depois.linha.grupo, depois.preenchidos], [{ pis: '999,00', irpj: '—', cofins: '150,50' }, '2026-10-05', 'impresso', { dctf: 'ok' }, 'sn', ['cofins']]);
   igual('fiscal: tudo já preenchido, não grava de novo', F.linhaDepoisDoEnvio(depois.linha, envio).mudou, false);
+  // a guia de ICMS que chega num lote seguinte soma (29/12/2026); valores inventados
+  {
+    const item = (coluna, valor, vencimento) => ({ vai: { coluna, valor }, leitura: { vencimento } });
+    const lote = (atual, contadas, itens) => F.linhaDepoisDoEnvio(atual, { competencia: '2026-10', codigo: 58, grupo: 'sn', valores: F.valoresPorColuna(itens), guias: F.guiasQueSomam(itens), contadas, dia: '', entregue: 'impresso', agora: 'x', quem: 'robô' });
+    const a = item('icms-ant', 100.1, '21-12-2026'), b = item('icms-ant', 200.2, '21-12-2026'), das = item('das', 50, '20-12-2026');
+    const um = lote(null, {}, [a, das]);
+    const dois = lote(um.linha, um.contadas, [a, b, das]);
+    igual('fiscal soma: a guia nova soma, a reenviada não conta de novo e o DAS fica', [um.linha.valores, dois.linha.valores, dois.preenchidos], [{ 'icms-ant': '100,10', das: '50,00' }, { 'icms-ant': '300,30', das: '50,00' }, ['icms-ant']]);
+    igual('fiscal soma: o mesmo lote outra vez não muda nada', lote(dois.linha, dois.contadas, [a, b, das]).mudou, false);
+    igual('fiscal soma: duas guias iguais no mesmo lote são duas', lote(null, {}, [a, a]).linha.valores['icms-ant'], '200,20');
+    igual('fiscal soma: passa de mil', lote(dois.linha, dois.contadas, [item('icms-ant', 1000, '21-12-2026')]).linha.valores['icms-ant'], '1.300,30');
+    const mao = Object.assign({}, dois.linha, { valores: { 'icms-ant': '999,00' } });
+    igual('fiscal soma: o valor escrito à mão fica', lote(mao, dois.contadas, [item('icms-ant', 7, '21-12-2026')]).linha.valores['icms-ant'], '999,00');
+    igual('fiscal soma: sem saber o que o robô contou, fica', lote(dois.linha, {}, [item('icms-ant', 7, '21-12-2026')]).mudou, false);
+  }
   // o impresso (04/11/2026): a entrega na rota do Entregas e o Relatório com Entregue = Impresso, sem a data
   const imp = F.linhaDepoisDoEnvio(null, Object.assign({}, envio, { dia: '', entregue: 'impresso' }));
   igual('fiscal impresso: o Relatório fica com o valor e Entregue = Impresso, sem a data', [imp.linha.entregue, imp.linha.data, imp.linha.valores.pis], ['impresso', '', '1.234,56']);

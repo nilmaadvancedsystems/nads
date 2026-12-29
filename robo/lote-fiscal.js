@@ -192,6 +192,22 @@ function valoresPorColuna(itens) {
   return v;
 }
 
+// O ICMS vem em várias guias no mesmo mês (uma por nota): a que chega num lote seguinte soma na coluna (29/12/2026, Heverton:
+// "importação no enviar guias não soma mais"). Nas outras colunas (DAS, PIS…) uma segunda guia costuma ser a mesma refeita, e
+// somar dobraria o imposto: lá continua valendo só o que está em branco
+const SOMA_ENTRE_LOTES = new Set(['icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'icms']);
+
+/** As guias do grupo que somam entre lotes: { coluna: [{ chave, valor }] }; a chave (valor e vencimento) reconhece a reenviada */
+function guiasQueSomam(itens) {
+  const g = {};
+  for (const i of itens) {
+    const { coluna, valor } = i.vai;
+    if (!SOMA_ENTRE_LOTES.has(coluna) || typeof valor !== 'number' || !Number.isFinite(valor)) continue;
+    (g[coluna] = g[coluna] || []).push({ chave: valor.toFixed(2) + '|' + diaIso(i.leitura && i.leitura.vencimento), valor });
+  }
+  return g;
+}
+
 /** 1234.5 -> '1.234,50' (o texto do valor no Relatório, como o t.valorDoControle do nads) */
 function textoDoValor(n) {
   const [inteiro, centavos] = (Math.round(Number(n) * 100) / 100).toFixed(2).split('.');
@@ -207,18 +223,35 @@ function diaEmBrasilia(quando) {
  * A linha do Relatório depois do envio (controleTributos/{AAAA-MM}_{código}): só o que está em branco muda — o valor de
  * cada coluna, a data (o dia do envio) e o Entregue (o.entregue: 'email', o padrão, ou 'impresso', que vai sem o dia: a
  * data é a da entrega confirmada). atual: o documento no banco (null = não existe: nasce com o grupo do lote; existindo, o
- * grupo dela fica). Devolve { linha, preenchidos: [colunas], mudou }.
+ * grupo dela fica).
+ * o.guias (guiasQueSomam) e o.contadas ({ coluna: { valor, chaves } }: o que o robô pôs ali e com quais guias): se o valor da
+ * coluna ainda é o que o robô pôs, as guias que ele não contou somam; o escrito à mão fica.
+ * Devolve { linha, preenchidos: [colunas], mudou, contadas }.
  */
 function linhaDepoisDoEnvio(atual, o) {
   const a = atual && typeof atual === 'object' ? atual : null;
   const antes = { valores: (a && a.valores) || {}, data: (a && typeof a.data === 'string' && a.data) || '', marcas: (a && a.marcas) || {}, entregue: (a && typeof a.entregue === 'string' && a.entregue) || '' };
   const valores = Object.assign({}, antes.valores);
   const preenchidos = [];
+  const contadas = Object.assign({}, o.contadas);
   for (const [coluna, n] of Object.entries(o.valores || {})) {
     // o "0" (sem imposto) não segura: se veio guia, vale o valor dela (05/11/2026); o resto que já tem valor fica
     const tinha = String(valores[coluna] || '').trim();
-    if (typeof n !== 'number' || !Number.isFinite(n) || (tinha && !/^0(,00)?$/.test(tinha))) continue;
-    valores[coluna] = textoDoValor(n);
+    if (typeof n !== 'number' || !Number.isFinite(n)) continue;
+    const guias = (o.guias || {})[coluna] || [];
+    if (tinha && !/^0(,00)?$/.test(tinha)) {
+      const c = contadas[coluna];
+      if (!c || c.valor !== tinha) continue;
+      // cada guia já contada desconta uma: duas iguais no mesmo lote são duas guias
+      const sobra = c.chaves.slice();
+      const novas = guias.filter(g => { const k = sobra.indexOf(g.chave); if (k >= 0) sobra.splice(k, 1); return k < 0; });
+      if (!novas.length) continue;
+      valores[coluna] = textoDoValor(novas.reduce((s, g) => s + g.valor, L.valorNumero(tinha)));
+      contadas[coluna] = { valor: valores[coluna], chaves: c.chaves.concat(novas.map(g => g.chave)) };
+    } else {
+      valores[coluna] = textoDoValor(n);
+      if (guias.length) contadas[coluna] = { valor: valores[coluna], chaves: guias.map(g => g.chave) };
+    }
     preenchidos.push(coluna);
   }
   const data = antes.data || o.dia || '';
@@ -227,7 +260,7 @@ function linhaDepoisDoEnvio(atual, o) {
   const mudou = !a || preenchidos.length > 0 || data !== antes.data || entregue !== antes.entregue;
   return {
     linha: { competencia: o.competencia, codigo: Number(o.codigo), grupo, valores, data, marcas: antes.marcas, entregue, atualizadoEm: o.agora, atualizadoPor: String(o.quem || 'robô').slice(0, 100) },
-    preenchidos, mudou,
+    preenchidos, mudou, contadas,
   };
 }
 
@@ -308,10 +341,14 @@ function destinoPeloArquivador(ctx) {
 // a linha do Relatório, numa transação (a pessoa pode estar escrevendo na mesma linha)
 async function gravarNoRelatorio(db, o) {
   const ref = db.collection('controleTributos').doc(o.competencia + '_' + o.codigo);
+  // as guias já contadas em cada coluna: documento só do robô (a tela regrava a linha inteira e apagaria um campo a mais nela)
+  const refContadas = db.collection('controleTributosGuias').doc(o.competencia + '_' + o.codigo);
   return db.runTransaction(async tx => {
     const s = await tx.get(ref);
-    const r = linhaDepoisDoEnvio(s.exists ? s.data() : null, o);
+    const c = await tx.get(refContadas);
+    const r = linhaDepoisDoEnvio(s.exists ? s.data() : null, Object.assign({}, o, { contadas: (c.exists && c.data().colunas) || {} }));
     if (r.mudou) tx.set(ref, r.linha);
+    if (r.preenchidos.some(k => r.contadas[k])) tx.set(refContadas, { competencia: o.competencia, codigo: Number(o.codigo), colunas: r.contadas, atualizadoEm: o.agora });
     return r.preenchidos;
   });
 }
@@ -439,7 +476,7 @@ async function impresso(db, ref, lote, { codigo, competencia, itens, ativos, gru
     enviadoEm: agora, criadoEm: agora, criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(guiasDrive.length ? { guiasDrive } : {}),
   }).catch(() => {});
   try {
-    resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: valoresPorColuna(itens), dia: '', entregue: 'impresso', agora, quem: 'robô (impresso de ' + (lote.disparadoPor || 'guias') + ')' });
+    resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: valoresPorColuna(itens), guias: guiasQueSomam(itens), dia: '', entregue: 'impresso', agora, quem: 'robô (impresso de ' + (lote.disparadoPor || 'guias') + ')' });
   } catch (err) { resultado.erroNoRelatorio = String(err.message || err).slice(0, 200); }
   return resultado;
 }
@@ -503,7 +540,7 @@ async function econtador(db, ref, lote, { codigo, competencia, itens, ativos, gr
     } catch (err) { resultado.whatsapp = { erro: String(err.message || err).slice(0, 200) }; }
   }
   try {
-    resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: valoresPorColuna(itens), dia: diaEmBrasilia(new Date(agora)), entregue: via, agora, quem: 'robô (' + (via === 'scireport' ? 'SCI Report' : via === 'zap' ? 'WhatsApp' : 'eContador') + ' de ' + (lote.disparadoPor || 'guias') + ')' });
+    resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: valoresPorColuna(itens), guias: guiasQueSomam(itens), dia: diaEmBrasilia(new Date(agora)), entregue: via, agora, quem: 'robô (' + (via === 'scireport' ? 'SCI Report' : via === 'zap' ? 'WhatsApp' : 'eContador') + ' de ' + (lote.disparadoPor || 'guias') + ')' });
   } catch (err) { resultado.erroNoRelatorio = String(err.message || err).slice(0, 200); }
   return resultado;
 }
@@ -592,7 +629,7 @@ async function dispararLote(db, ref, lote, deps) {
       });
       // a linha do Relatório: o e-mail já foi, então o erro aqui não vira erro do envio (fica no resultado, para conferir à mão)
       try {
-        resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: resultado.valores, dia: diaEmBrasilia(new Date(agora)), agora, quem: 'robô (envio de ' + (lote.disparadoPor || 'guias') + ')' });
+        resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: resultado.valores, guias: guiasQueSomam(itens), dia: diaEmBrasilia(new Date(agora)), agora, quem: 'robô (envio de ' + (lote.disparadoPor || 'guias') + ')' });
       } catch (err) { resultado.erroNoRelatorio = String(err.message || err).slice(0, 200); }
       // e no Drive, na pasta FISCAL do cliente (sem sobrescrever: o mesmo arquivo de novo não duplica)
       const salvos = await salvarNoDrive(itens, anexos.map(a => a.buffer));
@@ -667,7 +704,7 @@ module.exports = {
   iniciarLoteFiscal,
   // puras, pro teste
   depoisDeReiniciar: L.depoisDeReiniciar,
-  grupoDoRegime, grupoDoClientePeloCadastro, colunaDaGuia, colunaDoIcmsDoSimples, camposDaGuiaFiscal, leituraDaGuia, doGuia, gruposFiscais, valoresPorColuna, textoDoValor, diaEmBrasilia, linhaDepoisDoEnvio,
+  grupoDoRegime, grupoDoClientePeloCadastro, colunaDaGuia, colunaDoIcmsDoSimples, camposDaGuiaFiscal, leituraDaGuia, doGuia, gruposFiscais, valoresPorColuna, guiasQueSomam, textoDoValor, diaEmBrasilia, linhaDepoisDoEnvio,
   diaIso, entregaDoImpresso, idsDosAnexos, jaNaRota, linhaComADataDaEntrega, dataDaEntregaDoImpresso,
   // a pasta da guia pela árvore do regime do cliente (o relatório do PGDAS-D, lote-pgdas.js, usa a mesma)
   destinoPeloArquivador,
