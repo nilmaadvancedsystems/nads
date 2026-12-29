@@ -297,12 +297,23 @@ const chaveDoDocumento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/
  * Quais guias do impresso já estão na rota (11/11/2026: "quero que o modulo não deixe eu colocar algo rota sendo que ja esteja
  * em rota"), a mesma regra do jaNaRota do nads: o mesmo documento ("DAE ICMS") numa parada do cliente, da mesma competência,
  * que ainda não foi entregue (na rota ou no link). rotulos: o documento de cada guia; -> [true/false] na mesma ordem.
+ * O DAE do ICMS vem em várias guias no mês, todas com o mesmo nome (29/12/2026): nele vale também o valor, e a de outro valor vai
+ * para a rota. No DAS e nos outros, o valor diferente costuma ser a mesma guia refeita: continua valendo só o documento.
  */
-function jaNaRota(rotulos, entregasDoCliente, competencia) {
-  const na = new Set((entregasDoCliente || [])
+function jaNaRota(rotulos, entregasDoCliente, competencia, valores = []) {
+  // cada item da rota segura uma guia só
+  const na = (entregasDoCliente || [])
     .filter(e => e && e.competencia === competencia && (e.status === 'pendente' || e.status === 'link'))
-    .reduce((l, e) => l.concat((Array.isArray(e.itens) ? e.itens : []).map(i => chaveDoDocumento(i && i.tipo))), []));
-  return rotulos.map(r => na.has(chaveDoDocumento(r)));
+    .reduce((l, e) => l.concat(Array.isArray(e.itens) ? e.itens : []), [])
+    .map(i => ({ doc: chaveDoDocumento(i && i.tipo), valor: i && i.valor, usado: false }));
+  const numero = v => typeof v === 'number' && Number.isFinite(v);
+  return rotulos.map((r, k) => {
+    const doc = chaveDoDocumento(r);
+    if (doc !== 'dae icms' || !numero(valores[k])) return na.some(x => x.doc === doc);
+    const x = na.find(y => !y.usado && y.doc === doc && (!numero(y.valor) || Math.abs(y.valor - valores[k]) < 0.005));
+    if (x) x.usado = true;
+    return !!x;
+  });
 }
 
 /** Os ids dos anexos das guias na entrega: 'guia-das', 'guia-darf-pis', e '-2' quando repete */
@@ -442,7 +453,7 @@ async function impresso(db, ref, lote, { codigo, competencia, itens, ativos, gru
   // o que já está na rota desse cliente nessa competência não vai de novo (a guia fica no Drive e no Relatório como sempre)
   const doCliente = (await db.collection('entregas').where('clienteId', '==', cliente.id).where('competencia', '==', competencia).get())
     .docs.map(d => Object.assign({ id: d.id }, d.data()));
-  const ja = jaNaRota(rotulos, doCliente, competencia);
+  const ja = jaNaRota(rotulos, doCliente, competencia, doGuia.map(g => g.valor));
   const vao = doGuia.map((g, k) => k).filter(k => !ja[k]);
   const jaEstavam = rotulos.filter((r, k) => ja[k]);
   let entregaId = '';

@@ -1255,6 +1255,13 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   ];
   igual('fiscal impresso: já na rota é o mesmo documento do mês, pendente ou no link (o entregue e o de outro mês podem)',
     F.jaNaRota(['dae  icms', 'DAS', 'DARF PIS', 'DARF COFINS', 'DAM ISS', 'DARF IRPJ'], doCliente, '2026-10'), [true, true, false, false, true, false]);
+  // o DAE do ICMS pelo valor (29/12/2026); valores inventados
+  const icms = [{ competencia: '2026-10', status: 'pendente', itens: [{ tipo: 'DAE ICMS', valor: 15.5 }, { tipo: 'DAE ICMS', valor: 600.1 }, { tipo: 'DAS', valor: 90 }] }];
+  igual('fiscal impresso: o DAE de ICMS de outro valor vai para a rota; o de mesmo valor e o DAS refeito, não',
+    F.jaNaRota(['DAE ICMS', 'DAE ICMS', 'DAE ICMS', 'DAS'], icms, '2026-10', [15.5, 600.1, 140.25, 95]), [true, true, false, true]);
+  igual('fiscal impresso: duas iguais, uma na rota: a segunda vai', F.jaNaRota(['DAE ICMS', 'DAE ICMS'], icms, '2026-10', [15.5, 15.5]), [true, false]);
+  igual('fiscal impresso: na rota sem o valor, ou a guia sem o valor lido, vale o documento', [
+    F.jaNaRota(['DAE ICMS'], [{ competencia: '2026-10', status: 'link', itens: [{ tipo: 'DAE ICMS', valor: null }] }], '2026-10', [7])[0], F.jaNaRota(['DAE ICMS'], icms, '2026-10', [null])[0]], [true, true]);
   igual('fiscal impresso: o dia da guia em ISO', [F.diaIso('20/10/2026'), F.diaIso('20-10-2026'), F.diaIso('2026-10-20'), F.diaIso('')], ['2026-10-20', '2026-10-20', '2026-10-20', '']);
   igual('fiscal impresso: os anexos, um por guia, sem repetir', F.idsDosAnexos([{ tipo: 'DARF', tributo: 'PIS' }, { tipo: 'DARF', tributo: 'PIS' }, { tipo: 'DAS', tributo: '' }, { tipo: '', tributo: '' }]), ['guia-darf-pis', 'guia-darf-pis-2', 'guia-das', 'guia-outra']);
   const ent = F.entregaDoImpresso({ id: 'c1', codigoOrigem: '58', nome: 'ACME ', zona: 'centro' }, '2026-09', [{ tipo: 'DARF PIS', valor: 10, vencimento: '25/10/2026' }, { tipo: 'DAS', valor: null, vencimento: '20/10/2026' }], { email: 'f@x', nome: 'Ana' }, 'T');
