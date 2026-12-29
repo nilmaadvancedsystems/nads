@@ -37,6 +37,7 @@
 .cli-app .cli-docs-corpo h3{display:flex;align-items:center;gap:14px;min-height:40px;margin:4px 0 -4px;padding-left:4px;font-size:19px;font-weight:600;outline:none;}
 .cli-app.cli-rec.cli-docs > footer{flex:none;padding:12px 20px 20px;border-top:1px solid var(--cli-linha);}
 .cli-app.cli-rec.cli-docs > footer .principal{min-width:132px;}
+.cli-app .cli-docs-corpo .cli-docs-opcional{margin:-4px 0 -2px;padding-left:4px;color:var(--ink-muted);font-size:14.5px;}
 /* a conferência, com uma linha por etapa */
 .cli-app .cli-docs-grupo{border-bottom:1px solid var(--cli-linha);}
 .cli-app .cli-docs-grupo:last-child{border-bottom:0;}

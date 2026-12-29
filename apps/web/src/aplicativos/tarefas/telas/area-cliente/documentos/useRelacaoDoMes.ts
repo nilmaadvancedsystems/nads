@@ -4,8 +4,9 @@
 import { areaCliente as ac, demo, empresas as em, formatos } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { ponteDaAreaDeExemplo, type RelacaoDeExemplo } from '../../../../../comum/ponteDaAreaDeExemplo';
+import { noBanco } from '../../../dados/fonte';
 import { useOperador } from '../../../casca/operador';
-import { useAreaCliente, useBancosDoEntregas, useGravarCadastro, useTodosOsCadastros } from '../../../dados/repo';
+import { useBancosDoEntregas, useGravarCadastro, useTodosOsCadastros } from '../../../dados/repo';
 import type { RecebidoDoCliente } from '../../../dados/areaCliente';
 import { bate } from '../base/comum';
 import type { EmpresaParaEnviar } from '../base/useEnviarAoCliente';
@@ -23,18 +24,15 @@ export function useRelacaoDoMes(recebidos: readonly RecebidoDoCliente[], empresa
   const doEntregas = useBancosDoEntregas();
   const gravar = useGravarCadastro();
   const por = useOperador().operador?.nome || '';
-  const exemplos = useAreaCliente().exemplos;
-  /** nos exemplos, a relação da empresa de teste como o cadastro diz: vai para a tela do cliente de exemplo (o papel do robô) */
-  let daDemo: RelacaoDeExemplo | null = null;
+  /** nos exemplos, a relação da empresa de teste como o cadastro diz: vai para a tela do cliente de exemplo (o papel do robô);
+   *  undefined = a empresa de teste não está na lista; null = o checklist está desligado nela */
+  let daDemo: RelacaoDeExemplo | null | undefined;
 
   const grupos = empresas.filter(e => bate(busca, e.codigo, e.nome)).map(e => {
     const c = cadastros.porId.get(formatos.slug(e.nome));
     const fiscal = em.parametrosFiscaisQueValem(e.codigo, c?.fiscal).valores;
     const bancos = c?.bancos ?? em.cadastro.juntarComEntregas(em.cadastro.pontoDePartida(e.codigo, []), doEntregas.porCodigo.get(e.codigo) ?? null);
-    if (exemplos && e.codigo === demo.EMPRESA_DEMO.codigo) {
-      daDemo = { segmentos: [...(fiscal.segmentos || [])], prestaServico: c?.prestaServico === true, bancos: bancos.map(b => ({ id: b.id, marca: b.marca, nome: b.nome })),
-        desmarcados: [...(c?.relacaoDesmarcados || [])], conferidos: [...(c?.relacaoConferidos || [])] };
-    }
+    if (!noBanco && cadastros.carregada && e.codigo === demo.EMPRESA_DEMO.codigo) daDemo = ac.relacaoDoCadastro(c ?? null, new Date());
     const itens = ac.relacaoDaEmpresa({ segmentos: fiscal.segmentos || [], prestaServico: c?.prestaServico === true, bancos }, c?.relacaoDesmarcados || [], competencia);
     const envios = recebidos.filter(r => r.codigo === e.codigo);
     const marcados = c?.relacaoConferidos || [];
@@ -66,17 +64,20 @@ export function useRelacaoDoMes(recebidos: readonly RecebidoDoCliente[], empresa
     const aConferir = conta('enviado');
     // o que ainda não chegou (o recusado volta a faltar): a equipe vê na linha da empresa, sem abrir
     const faltam = conta('falta') + conta('recusado');
+    // sem o checklist ligado no cadastro, o cliente manda pela janela de sempre e nada chega item a item: a linha diz isso, em
+    // vez de contar tudo como "falta"
+    const comChecklist = ac.relacaoPronta(c ?? null);
     return {
-      codigo: String(e.codigo), nome: e.nome, itens: linhas, aConferir,
+      codigo: String(e.codigo), nome: e.nome, itens: linhas, aConferir, comChecklist,
       completa: linhas.length > 0 && conferidos === linhas.length,
       resumo: conferidos + ' de ' + linhas.length + ' conferidos',
-      quando: [aConferir ? aConferir + ' para conferir' : '', faltam ? (faltam === 1 ? 'falta 1' : 'faltam ' + faltam) : ''].filter(Boolean).join(' · ') || (conferidos === linhas.length ? 'Tudo certo' : ''),
+      quando: [comChecklist ? '' : 'Checklist desligado', aConferir ? aConferir + ' para conferir' : '', comChecklist && faltam ? (faltam === 1 ? 'falta 1' : 'faltam ' + faltam) : ''].filter(Boolean).join(' · ') || (conferidos === linhas.length ? 'Tudo certo' : ''),
     };
   }).sort((a, b) => b.aConferir - a.aConferir || Number(a.completa) - Number(b.completa) || Number(a.codigo) - Number(b.codigo));
 
-  const paraOExemplo = daDemo ? JSON.stringify(daDemo) : '';
+  const paraOExemplo = daDemo === undefined ? '' : JSON.stringify(daDemo);
   useEffect(() => {
-    if (paraOExemplo) ponteDaAreaDeExemplo.mudar(p => ({ ...p, relacao: JSON.parse(paraOExemplo) as RelacaoDeExemplo }));
+    if (paraOExemplo) ponteDaAreaDeExemplo.levarRelacao(JSON.parse(paraOExemplo) as RelacaoDeExemplo | null);
   }, [paraOExemplo]);
 
   return {

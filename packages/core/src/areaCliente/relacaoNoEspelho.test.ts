@@ -1,0 +1,131 @@
+// A relação de documentos do cadastro do nads até a tela do cliente (29/12/2026): o que o robô grava no espelho e o que a tela
+// lê de lá, com as duas pontas vendo a mesma lista.
+import { describe, expect, it } from 'vitest';
+import { cadastroDoDocumento, cadastroVazio, conferirNaRelacao, documentoDoCadastro, gravacaoDoCadastro, ligarRelacaoNaArea, marcarNaRelacao } from '../empresas/cadastro/regras';
+import type { CadastroDaEmpresa, ContaBancaria } from '../empresas/cadastro/tipos';
+import { parametrosFiscaisQueValem } from '../empresas/fiscal';
+import { guiaDoComprovante } from './comprovanteDaGuia';
+import { competenciaDoEnvio, documentoDoEnvio } from './pendencias';
+import { andamentoDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
+import { lerRelacaoDoEspelho, relacaoDoCadastro, relacaoDoDocumentoDoCadastro, relacaoPronta } from './relacaoNoEspelho';
+
+const HOJE = new Date(2026, 11, 29);
+const AGORA = new Date('2026-12-29T15:00:00Z');
+const SICOOB: ContaBancaria = { id: 'sicoob-0001-123456', marca: 'sicoob', nome: 'Sicoob', agencia: '0001', conta: '123456', contaContabil: '10201' };
+const BB: ContaBancaria = { id: 'bb-1', marca: 'banco-do-brasil', nome: 'Banco do Brasil', conta: '777', desde: '2026-12' };
+/** uma empresa de comércio que também presta serviço, fora da planilha do Fiscal */
+const base = (): CadastroDaEmpresa => ({ ...cadastroVazio('EMPRESA DE TESTE', 999999), fiscal: { segmentos: ['comercio'] }, prestaServico: true });
+
+describe('ligar o checklist na Área do Cliente', () => {
+  it('sem ligar, ou sem os bancos gravados, a empresa não tem relação pronta: nada vai ao cliente', () => {
+    expect(relacaoDoCadastro(base(), HOJE)).toBeNull();
+    expect(relacaoDoCadastro({ ...base(), bancos: [SICOOB] }, HOJE)).toBeNull();
+    expect(relacaoDoCadastro({ ...base(), relacaoNaArea: true }, HOJE)).toBeNull();
+    expect(relacaoPronta({ ...base(), relacaoNaArea: true, bancos: [] })).toBe(true);
+    expect(relacaoDoCadastro(null, HOJE)).toBeNull();
+  });
+
+  it('ligar grava os bancos que a tela mostra e registra; quem já tinha os bancos fica com os dele', () => {
+    const ligado = ligarRelacaoNaArea(base(), true, [SICOOB], 'Fulano', AGORA);
+    expect(ligado).toMatchObject({ relacaoNaArea: true, bancos: [SICOOB] });
+    expect(ligado.historico[0]).toMatchObject({ por: 'Fulano', acao: 'Relação de documentos', detalhe: 'Checklist na Área do Cliente: ligado' });
+    expect(ligarRelacaoNaArea({ ...base(), bancos: [BB] }, true, [SICOOB], 'Fulano', AGORA).bancos).toEqual([BB]);
+    // ligar de novo não muda nada
+    expect(ligarRelacaoNaArea(ligado, true, [], 'Fulano', AGORA)).toBe(ligado);
+    const desligado = ligarRelacaoNaArea(ligado, false, [], 'Fulano', AGORA);
+    expect(desligado.relacaoNaArea).toBeUndefined();
+    expect(desligado.bancos).toEqual([SICOOB]);
+    expect(relacaoDoCadastro(desligado, HOJE)).toBeNull();
+  });
+
+  it('vai e volta do banco, e desligar apaga o campo', () => {
+    const ligado = ligarRelacaoNaArea(base(), true, [SICOOB], 'Fulano', AGORA);
+    expect(documentoDoCadastro(ligado).relacaoNaArea).toBe(true);
+    expect(cadastroDoDocumento('EMPRESA DE TESTE', 999999, documentoDoCadastro(ligado)).relacaoNaArea).toBe(true);
+    // só o true liga
+    expect(cadastroDoDocumento('X', 1, { relacaoNaArea: 'sim' }).relacaoNaArea).toBeUndefined();
+    const gravar = gravacaoDoCadastro(base(), ligado);
+    expect(gravar.campos).toMatchObject({ relacaoNaArea: true, bancos: [SICOOB] });
+    expect(gravacaoDoCadastro(ligado, ligarRelacaoNaArea(ligado, false, [], 'Fulano', AGORA)).apagar).toEqual(['relacaoNaArea']);
+  });
+});
+
+describe('do cadastro para o espelho (o que o robô grava em resumo/relacao)', () => {
+  const pronto = (): CadastroDaEmpresa => ({
+    ...ligarRelacaoNaArea(base(), true, [SICOOB, BB], 'Fulano', AGORA),
+    relacaoDesmarcados: ['saidas'], relacaoConferidos: ['2026-11:entradas', '2026-01:entradas', '2025-12:entradas', 'torto'],
+  });
+
+  it('sai só o que o checklist usa: nada de agência, conta contábil nem histórico', () => {
+    expect(relacaoDoCadastro(pronto(), HOJE)).toEqual({
+      segmentos: ['comercio'], prestaServico: true,
+      bancos: [{ id: 'sicoob-0001-123456', nome: 'Sicoob', marca: 'sicoob' }, { id: 'bb-1', nome: 'Banco do Brasil', marca: 'banco-do-brasil', desde: '2026-12' }],
+      desmarcados: ['saidas'],
+      // o visto só dos 12 meses que o cliente escolhe (de 01/2026 a 12/2026)
+      conferidos: ['2026-11:entradas', '2026-01:entradas'],
+    });
+  });
+
+  it('duas contas no mesmo banco levam o número, que é o que separa uma da outra', () => {
+    const duas = relacaoDoCadastro({ ...pronto(), bancos: [SICOOB, { ...SICOOB, id: 'sicoob-2', conta: '999' }] }, HOJE)!;
+    expect(duas.bancos.map(b => b.conta)).toEqual(['123456', '999']);
+    expect(relacaoDaEmpresa(duas, [], '2026-11').filter(i => i.id.startsWith('extrato')).map(i => i.rotulo)).toEqual(['Extrato Sicoob 123456', 'Extrato Sicoob 999']);
+  });
+
+  it('o cliente e a equipe veem a mesma lista, mês a mês', () => {
+    const c = pronto();
+    const noEspelho = lerRelacaoDoEspelho(JSON.parse(JSON.stringify(relacaoDoCadastro(c, HOJE))))!;
+    for (const competencia of ['2026-11', '2026-12']) {
+      // a conta da equipe (Tarefas › Área do Cliente › Documentos › Relação do mês)
+      const daEquipe = relacaoDaEmpresa({ segmentos: parametrosFiscaisQueValem(c.codigo, c.fiscal).valores.segmentos || [], prestaServico: c.prestaServico === true, bancos: c.bancos! }, c.relacaoDesmarcados || [], competencia);
+      expect(relacaoDaEmpresa(noEspelho, noEspelho.desmarcados, competencia)).toEqual(daEquipe);
+    }
+    // o Banco do Brasil só vale de 12/2026 em diante
+    expect(relacaoDaEmpresa(noEspelho, noEspelho.desmarcados, '2026-11').map(i => i.id)).toEqual(['entradas', 'nfse', 'extrato-sicoob-0001-123456', 'comprovantes-sicoob-0001-123456', 'distribuicao']);
+  });
+
+  it('o visto da equipe e o item desmarcado voltam para o cliente', () => {
+    let c = pronto();
+    const antes = lerRelacaoDoEspelho(relacaoDoCadastro(c, HOJE))!;
+    const itens = (r: typeof antes) => relacaoDaEmpresa(r, r.desmarcados, '2026-11');
+    expect(situacaoDoItem([], 'nfse', '2026-11', antes.conferidos.includes('2026-11:nfse'))).toBe('falta');
+    c = conferirNaRelacao(c, '2026-11', { id: 'nfse', rotulo: 'NFS-e emitidas' }, true, 'Fulano', AGORA);
+    c = marcarNaRelacao(c, { id: 'distribuicao', rotulo: 'Distribuição de lucro' }, false, 'Fulano', AGORA);
+    const depois = lerRelacaoDoEspelho(relacaoDoCadastro(c, HOJE))!;
+    expect(situacaoDoItem([], 'nfse', '2026-11', depois.conferidos.includes('2026-11:nfse'))).toBe('conferido');
+    expect(itens(depois).map(i => i.id)).not.toContain('distribuicao');
+    expect(andamentoDaRelacao(itens(depois), [], '2026-11', depois.conferidos).feitos).toBe(2);
+  });
+
+  it('do documento cru do banco (o que o robô lê) sai a mesma coisa', () => {
+    const c = pronto();
+    expect(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), HOJE)).toEqual(relacaoDoCadastro(c, HOJE));
+    expect(relacaoDoDocumentoDoCadastro(999999, null, HOJE)).toBeNull();
+    expect(relacaoDoDocumentoDoCadastro(999999, { nome: 'X', relacaoNaArea: true, bancos: null }, HOJE)).toBeNull();
+  });
+});
+
+describe('do espelho para a tela do cliente', () => {
+  it('o torto fica de fora, e sem a lista dos bancos não há relação', () => {
+    expect(lerRelacaoDoEspelho(null)).toBeNull();
+    expect(lerRelacaoDoEspelho({ segmentos: ['comercio'] })).toBeNull();
+    expect(lerRelacaoDoEspelho({ bancos: [] })).toBeNull();
+    expect(lerRelacaoDoEspelho({
+      segmentos: ['servico', 'inventado', 7], prestaServico: 'sim',
+      bancos: [{ id: 'a', nome: 'Banco A', desde: '2026-13', tipo: 'poupanca', contaContabil: '10201' }, { id: 'a', nome: 'repetido' }, { nome: 'sem id' }, 'x'],
+      desmarcados: ['saidas', '', 3, 'saidas'], conferidos: ['2026-11:entradas', 'torto', '2026-13:x'], historico: [{ por: 'Fulano' }],
+    })).toEqual({ segmentos: ['servico'], prestaServico: false, bancos: [{ id: 'a', nome: 'Banco A', marca: 'a', tipo: 'poupanca' }], desmarcados: ['saidas'], conferidos: ['2026-11:entradas'] });
+  });
+});
+
+describe('o arquivo do checklist no caminho que o robô já faz', () => {
+  it('o extrato e os comprovantes baixam a pendência do mês do checklist, não a do mês do envio', () => {
+    const extrato = prefixoDaRelacao('extrato-sicoob-0001-123456', '2026-10') + 'extrato.pdf';
+    expect(documentoDoEnvio('extrato', extrato)).toBe('extrato');
+    expect(competenciaDoEnvio('extrato', AGORA, extrato)).toBe('2026-10');
+    expect(competenciaDoEnvio('comprovante', AGORA, prefixoDaRelacao('comprovantes-sicoob-0001-123456', '2026-10') + '12 arquivos.zip')).toBe('2026-10');
+  });
+  it('o comprovante do checklist não é tomado por comprovante de guia', () => {
+    expect(guiaDoComprovante(prefixoDaRelacao('comprovantes-sicoob-0001-123456', '2026-11') + 'pix.pdf')).toBeNull();
+  });
+});

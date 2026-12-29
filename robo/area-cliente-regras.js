@@ -372,6 +372,9 @@ function agendaDoMes(mes, ...listas) {
 const tokenValido = t => typeof t === 'string' && /^[0-9a-f]{40}$/.test(t);
 const LIMITE_CHAMADOS_POR_DIA = 20;
 const LIMITE_ENVIOS_POR_DIA = 50;
+// a empresa com o checklist do mês ligado manda o mês inteiro de uma vez, em pacotes (29/12/2026: "se o cliente tiver 10k de
+// xmls? o programa tem que suportar isso"): o teto dela é maior, senão o robô jogava fora o que passasse de 50
+const LIMITE_ENVIOS_COM_RELACAO = 400;
 const PEDACO_PDF = 700 * 1024;
 const REGIMES = ['Simples', 'MEI', 'Presumido', 'Real', 'Isentas', 'Física', 'Domésticas'];
 const OBRIGACOES_DP = ['recibos', 'folha', 's1200', 's1210', 's1299', 'dctfweb', 'darf', 'fgts', 'econsignado'];
@@ -711,7 +714,8 @@ function validarPedidoDeEnvio(p) {
 function decidirEnvio(v, ctx) {
   if (v.erro) return { acao: 'descartar', motivo: v.erro };
   if (!ctx.linkExiste) return { acao: 'descartar', motivo: 'o link não existe mais' };
-  if (!cabeNoLimite(ctx.contagem, ctx.dia, v.envio.token, LIMITE_ENVIOS_POR_DIA)) return { acao: 'descartar', motivo: 'passou de ' + LIMITE_ENVIOS_POR_DIA + ' arquivos hoje' };
+  const limite = ctx.comRelacao ? LIMITE_ENVIOS_COM_RELACAO : LIMITE_ENVIOS_POR_DIA;
+  if (!cabeNoLimite(ctx.contagem, ctx.dia, v.envio.token, limite)) return { acao: 'descartar', motivo: 'passou de ' + limite + ' arquivos hoje' };
   return { acao: 'guardar' };
 }
 
@@ -805,6 +809,10 @@ const CAMPOS_DO_ESPELHO = {
   marca: ['logo', 'atualizadoEm'],
   // o certificado A1 do cofre (17/11/2026, ficha certificado-digital): só a validade e a razão social, nunca o .pfx
   certificado: ['tipo', 'titular', 'validoAte', 'atualizadoEm'],
+  // a relação de documentos do mês (29/12/2026): o segmento, os bancos (sem agência; a conta só quando há duas no mesmo banco),
+  // o que a empresa não manda e o visto da equipe. Nunca as contas contábeis nem o histórico do cadastro
+  relacao: ['segmentos', 'prestaServico', 'bancos', 'desmarcados', 'conferidos', 'atualizadoEm'],
+  bancoDaRelacao: ['id', 'nome', 'marca', 'tipo', 'desde', 'ate', 'conta'],
   // o que falta mandar e os pedidos do Mandei (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino"): sem quem cobrou nem quando
   pendencias: ['itens', 'competencia', 'atualizadoEm'],
   itemPendencia: ['id', 'titulo', 'tipo', 'competencia'],
@@ -818,7 +826,7 @@ const CAMPOS_DO_ESPELHO = {
   ticketNaArea: ['codigo', 'numero', 'assunto', 'validoAte', 'total', 'faltam', 'refazer'],
   serieFat: ['modelo', 'serie', 'primeira', 'ultima', 'notas', 'canceladas', 'valor'],
 };
-const DENTRO = { atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
+const DENTRO = { relacao: { bancos: 'bancoDaRelacao' }, atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
 
 /** Joga erro se o documento tiver um campo fora da lista branca (em qualquer nível). Devolve o próprio documento. */
 /** Onde está no Drive o arquivo que o cliente mandou (areaClienteRecebidos); '' quando o registro é de outro link ou o caminho sai do Drive. */
@@ -866,7 +874,7 @@ module.exports = {
   // core: execução e agenda
   ROTINAS_DA_AGENDA, etapaNoMesDoAno, etapaNoMes, execucaoNova, agendaDaExecucao, competenciaDoMesDeVencimento, agendaDoMes,
   // só do robô
-  tokenValido, LIMITE_CHAMADOS_POR_DIA, LIMITE_ENVIOS_POR_DIA, PEDACO_PDF, REGIMES, OBRIGACOES_DP,
+  tokenValido, LIMITE_CHAMADOS_POR_DIA, LIMITE_ENVIOS_POR_DIA, LIMITE_ENVIOS_COM_RELACAO, PEDACO_PDF, REGIMES, OBRIGACOES_DP,
   instante, competenciaDe, mesesDepois, competenciasDaAgenda, slug,
   lerListaDoCore, lerDpDoCore, regimeQueVale,
   resumoDoCliente, guiasDoFgtsDoLink, valorNaGuiaDoFgts, semValorDoFgts, assinaturaDoPdf, pedacosDoPdf, agendaDoLink,

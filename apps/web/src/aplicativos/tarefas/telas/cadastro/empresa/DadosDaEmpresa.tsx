@@ -365,6 +365,9 @@ export function AreaDoClienteDaEmpresa({ rota }: { rota: string }) {
       </ConfigSecao>
       {vm.relacao && (
         <ConfigSecao titulo="Relação de documentos">
+          <ConfigLinha titulo="Checklist na Área do Cliente" descricao="Ligado, o Enviar documento do cliente pede cada item desta relação, mês a mês. Desligado, ele manda os arquivos como sempre.">
+            <Interruptor ligado={vm.relacaoNaArea} rotulo="Checklist na Área do Cliente" onMudar={() => vm.ligarRelacaoNaArea(!vm.relacaoNaArea)} />
+          </ConfigLinha>
           {vm.relacao.map(i => (
             <ConfigLinha key={i.id} titulo={i.rotulo}>
               <Interruptor ligado={i.marcado} rotulo={i.rotulo} onMudar={() => vm.marcarNaRelacao(i.id, i.rotulo, !i.marcado)} />

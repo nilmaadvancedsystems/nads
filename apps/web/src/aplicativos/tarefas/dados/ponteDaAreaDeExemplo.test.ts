@@ -1,6 +1,6 @@
 // De ponta a ponta nos exemplos (29/12/2026: "toda integracao da area do cliente que fizemso hj com o nads"): o que o cliente
 // faz no exemplo da Área do Cliente chega ao exemplo da equipe, e o que a equipe faz volta. A ponte faz o papel dos robôs.
-import { areaCliente as ac } from '@nads/core';
+import { areaCliente as ac, empresas as em } from '@nads/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ponteDaAreaDeExemplo } from '../../../comum/ponteDaAreaDeExemplo';
 import type { EstadoDaArea } from '../../cliente/dados/areaCliente';
@@ -88,6 +88,33 @@ describe('a ponte dos exemplos da Área do Cliente', () => {
 
     await cliente.removerEnvios?.(TOKEN_DE_EXEMPLO, [entrada.id]);
     expect(doCliente().map(r => r.id).sort()).toEqual([saida.id, extrato.id].sort());
+    parar();
+  });
+
+  it('o checklist só chega ao cliente depois de ligado no cadastro da empresa, e o visto da equipe volta', () => {
+    const { tela, parar } = doisLados();
+    // o nads de exemplo ainda não disse nada: o exemplo do cliente segue com a relação que ele traz
+    expect(tela().relacao).not.toBeNull();
+    // o cadastro da empresa de teste com o checklist desligado: nada sai (o papel do robô), e o cliente volta para a janela de sempre
+    let cadastro: em.cadastro.CadastroDaEmpresa = { ...em.cadastro.cadastroVazio('EMPRESA DE TESTE', 999999), fiscal: { segmentos: ['servico'] } };
+    const levar = () => ponteDaAreaDeExemplo.levarRelacao(ac.relacaoDoCadastro(cadastro, AGORA));
+    levar();
+    expect(tela().relacao).toBeNull();
+    // ligou em Cadastro › Relação de documentos: o cliente passa a ver o checklist com os bancos do cadastro
+    cadastro = em.cadastro.ligarRelacaoNaArea(cadastro, true, [{ id: 'sicoob-1', marca: 'sicoob', nome: 'Sicoob', conta: '123' }], 'Savio', AGORA);
+    levar();
+    const itens = () => ac.relacaoDaEmpresa(tela().relacao!, tela().relacao!.desmarcados, '2026-11').map(i => i.id);
+    expect(itens()).toEqual(['entradas', 'saidas', 'nfse', 'extrato-sicoob-1', 'comprovantes-sicoob-1', 'distribuicao']);
+    // a equipe desmarca um item e dá o visto em outro: os dois voltam
+    cadastro = em.cadastro.marcarNaRelacao(cadastro, { id: 'saidas', rotulo: 'Notas de saída' }, false, 'Savio', AGORA);
+    cadastro = em.cadastro.conferirNaRelacao(cadastro, '2026-11', { id: 'nfse', rotulo: 'NFS-e emitidas' }, true, 'Savio', AGORA);
+    levar();
+    expect(itens()).not.toContain('saidas');
+    expect(tela().relacao!.conferidos).toEqual(['2026-11:nfse']);
+    // desligou de novo
+    cadastro = em.cadastro.ligarRelacaoNaArea(cadastro, false, [], 'Savio', AGORA);
+    levar();
+    expect(tela().relacao).toBeNull();
     parar();
   });
 

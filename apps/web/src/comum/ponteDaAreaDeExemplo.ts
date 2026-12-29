@@ -15,8 +15,14 @@ export interface PedidoDeExemplo {
   mensagens: { de: 'cliente' | 'escritorio'; autor: string; texto: string; em: string }[];
   criadoEm: string; atualizadoEm: string;
 }
-export interface RelacaoDeExemplo { segmentos: string[]; prestaServico: boolean; bancos: { id: string; marca: string; nome: string }[]; desmarcados: string[]; conferidos: string[] }
-export interface PonteDeExemplo { pedidos: PedidoDeExemplo[]; arquivos: ac.ReciboDeEnvio[]; relacao: RelacaoDeExemplo | null }
+/** o que o robô gravaria em resumo/relacao: a relação do cadastro da empresa de teste, pelas mesmas funções do core */
+export type RelacaoDeExemplo = ac.RelacaoNoEspelho;
+export interface PonteDeExemplo {
+  pedidos: PedidoDeExemplo[]; arquivos: ac.ReciboDeEnvio[]; relacao: RelacaoDeExemplo | null;
+  /** o cadastro de exemplo do nads já disse como está a relação: com isto e sem a relação (checklist desligado na empresa), o
+   *  cliente de exemplo volta para a janela de sempre, como no banco de verdade */
+  relacaoDoNads?: boolean;
+}
 
 /** o link de exemplo que está ligado ao exemplo da equipe (o TOKEN_DE_EXEMPLO da Área do Cliente) e a empresa dele no nads (a de teste) */
 export const TOKEN_DO_EXEMPLO_LIGADO = 'exemplo';
@@ -45,6 +51,7 @@ function ler(): PonteDeExemplo {
       pedidos: Array.isArray(lido?.pedidos) ? lido.pedidos.filter(c => novo(c.criadoEm)) : [],
       arquivos: Array.isArray(lido?.arquivos) ? lido.arquivos.filter(a => novo(a.recebidoEm)) : [],
       relacao: lido?.relacao ?? null,
+      relacaoDoNads: lido?.relacaoDoNads === true,
     };
   } catch { estado = { ...VAZIA }; }
   return estado;
@@ -64,6 +71,12 @@ export const ponteDaAreaDeExemplo = {
     estado = { ...novo, pedidos: novo.pedidos.slice(0, MAXIMO), arquivos: novo.arquivos.slice(0, MAXIMO) };
     try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch { /* sem armazenamento: vale só enquanto a página está aberta */ }
     avisar();
+  },
+  /** o papel do robô nos exemplos: a relação que sai do cadastro da empresa de teste (null = o checklist está desligado nela) */
+  levarRelacao(relacao: RelacaoDeExemplo | null) {
+    const p = ler();
+    if (!ligada() || (p.relacaoDoNads && JSON.stringify(p.relacao) === JSON.stringify(relacao))) return;
+    this.mudar(e => ({ ...e, relacao, relacaoDoNads: true }));
   },
   assinar(f: () => void) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
   /** os testes: liga ou desliga na mão (null volta a seguir o modo desenvolvedor) e começa do zero */

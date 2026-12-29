@@ -8,7 +8,7 @@
 //   "exemplo-real-vazio" → o mesmo, no começo: nenhuma guia, a agenda vazia, nenhum chamado e nenhum envio.
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
 import { textoDasFerias } from './regras';
-import { areaCliente as ac, demo, empresas as em, formatos, mandei, tarefas } from '@nads/core';
+import { areaCliente as ac, demo, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
 import { ponteDaAreaDeExemplo } from '../../../comum/ponteDaAreaDeExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
@@ -459,7 +459,7 @@ function areaEmDia(hoje: Date): EstadoDaArea {
  */
 function comAPonte(e: EstadoDaArea): EstadoDaArea {
   const p = ponteDaAreaDeExemplo.ler();
-  if (!p.pedidos.length && !p.arquivos.length && !p.relacao) return e;
+  if (!p.pedidos.length && !p.arquivos.length && !p.relacao && !p.relacaoDoNads) return e;
   const arquivos = new Map(p.arquivos.map(a => [a.id, a]));
   const pedidos = p.pedidos.map((c): ac.ChamadoDoCliente => {
     const passo = ac.passoAtual(c.tipo, c.passos);
@@ -475,7 +475,9 @@ function comAPonte(e: EstadoDaArea): EstadoDaArea {
     ...e,
     envios: [...p.arquivos.filter(a => !e.envios.some(x => x.id === a.id)), ...e.envios.map(x => arquivos.get(x.id) ?? x)],
     chamados: [...pedidos, ...e.chamados.filter(c => !dosPedidos.has(c.id))],
-    relacao: p.relacao ? { ...p.relacao, segmentos: p.relacao.segmentos as em.cadastro.SegmentoFiscal[] } : e.relacao,
+    // a relação chega como no banco: o que o cadastro do nads mandou, lido pela mesma função do espelho; com o checklist
+    // desligado na empresa de teste não há relação, e o Enviar documento volta a ser a janela de sempre
+    relacao: p.relacaoDoNads ? ac.lerRelacaoDoEspelho(p.relacao) : e.relacao,
   };
 }
 

@@ -9,6 +9,7 @@ export * from './agenda';
 export * from './chamados';
 export * from './envios';
 export * from './relacaoDeDocumentos';
+export * from './relacaoNoEspelho';
 // como o que o cliente manda chega à equipe: o arquivo da relação, o pedido em campos, o recálculo (29/12/2026)
 export * from './chegada';
 export * from './vencimentos';

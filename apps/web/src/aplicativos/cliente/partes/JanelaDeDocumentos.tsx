@@ -1,7 +1,7 @@
 // O checklist de envio de documentos (29/12/2026: "quando ele clica em enviar documentos, aparece para ele upar em cada local os
 // respectivos arquivos... um checklist, simples"): a competência em cima e um anexo para cada documento da relação da empresa;
 // a distribuição de lucro é um formulário (data, valor e banco, ou "não teve"). Uma etapa por tela (29/12/2026: "coloca por etapa...
-// fica menos confuso"): as notas, cada banco, a distribuição e, no fim, a conferência do que foi.
+// fica menos confuso"): as notas, cada banco, a distribuição, as situações especiais (opcionais) e, no fim, a conferência do que foi.
 import './caixaDeEnvio.css';
 import { areaCliente as ac } from '@nads/core';
 import { BotaoFechar, CampoDataComCalendario, CampoEscolha, CampoReais, Icone, IconeDeArquivo, LogoBanco, MenuSuspenso, formatoPeloNome, useJanela, useRetorno } from '@nads/ui';
@@ -22,14 +22,14 @@ export function mesAtras(hoje: Date, n: number): string {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 
-interface EtapaDoEnvio { id: string; nome: string; /** só nos bancos, para o logo */ marca?: string; itens: ac.ItemDaRelacao[] }
+interface EtapaDoEnvio { id: string; nome: string; /** só nos bancos, para o logo */ marca?: string; /** só manda se aconteceu: não conta na barra nem segura o "Tudo enviado" */ opcional?: boolean; itens: ac.ItemDaRelacao[] }
 /** As etapas da janela: cada bloco da relação (as notas, um banco) numa tela, e o que não tem bloco na sua própria. */
 export function etapasDoEnvio(itens: readonly ac.ItemDaRelacao[]): EtapaDoEnvio[] {
   const etapas: EtapaDoEnvio[] = [];
   for (const i of itens) {
     const igual = i.grupo && etapas.find(e => e.id === i.grupo!.id);
     if (igual) igual.itens.push(i);
-    else etapas.push(i.grupo ? { id: i.grupo.id, nome: i.grupo.nome, marca: i.grupo.id === 'notas' ? undefined : i.grupo.marca ?? '', itens: [i] } : { id: i.id, nome: i.rotulo, itens: [i] });
+    else etapas.push(i.grupo ? { id: i.grupo.id, nome: i.grupo.nome, marca: i.grupo.id.startsWith('banco') ? i.grupo.marca ?? '' : undefined, itens: [i] } : { id: i.id, nome: i.rotulo, itens: [i] });
   }
   return etapas;
 }
@@ -56,13 +56,16 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
   const situacao = (id: string) => ac.situacaoDoItem(envios, id, competencia, relacao.conferidos.includes(competencia + ':' + id));
   const { feitos } = ac.andamentoDaRelacao(itens, envios, competencia, relacao.conferidos);
   const meses = Array.from({ length: 12 }, (_, i) => mesAtras(hoje, i));
-  const etapas = etapasDoEnvio(itens);
-  const completa = (e: EtapaDoEnvio) => e.itens.every(i => ['enviado', 'conferido'].includes(situacao(i.id)));
+  const obrigatorias = etapasDoEnvio(itens);
+  const etapas = [...obrigatorias, ...etapasDoEnvio(ac.ESPECIAIS_DA_RELACAO).map(e => ({ ...e, opcional: true }))];
+  const foi = (i: ac.ItemDaRelacao) => ['enviado', 'conferido'].includes(situacao(i.id));
+  const recusada = (e: EtapaDoEnvio) => e.itens.some(i => situacao(i.id) === 'recusado');
+  const completa = (e: EtapaDoEnvio) => (e.opcional ? e.itens.some(foi) && !recusada(e) : e.itens.every(foi));
   /** a etapa na tela; a de número etapas.length é a conferência. null = a primeira que falta, até a pessoa andar */
   const [andou, setAndou] = useState<number | null>(null);
   const [inicial, setInicial] = useState({ competencia: '', n: 0 });
   if (inicial.competencia !== competencia) {
-    const n = etapas.findIndex(e => !completa(e));
+    const n = etapas.findIndex(e => (e.opcional ? recusada(e) : !completa(e)));
     setInicial({ competencia, n: n < 0 ? etapas.length : n });
   }
   const n = Math.min(andou ?? inicial.n, etapas.length);
@@ -214,10 +217,10 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
     );
   }
 
-  /** o logo da etapa: o mapa do Brasil nas notas, a marca do banco, as moedas na distribuição */
+  /** o logo da etapa: o mapa do Brasil nas notas, a marca do banco, as moedas na distribuição, a maleta nas situações especiais */
   const logo = (e: EtapaDoEnvio) => (
     <span className="cli-docs-logo" aria-hidden="true">
-      {e.id === 'notas' ? <Icone nome="brasil" width={26} height={26} /> : e.marca !== undefined ? <LogoBanco banco={e.marca} cor /> : <Icone nome="moedas" width={26} height={26} />}
+      {e.id === 'notas' ? <Icone nome="brasil" width={26} height={26} /> : e.opcional ? <Icone nome="briefcase" width={26} height={26} /> : e.marca !== undefined ? <LogoBanco banco={e.marca} cor /> : <Icone nome="moedas" width={26} height={26} />}
     </span>
   );
   const conferencia = (
@@ -226,7 +229,7 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
         <li key={e.id} className="cli-docs-grupo">
           <button type="button" className="cli-rec-linha" onClick={() => irPara(k)}>
             {logo(e)}
-            <span className="cli-rec-nome"><b>{e.nome}</b></span>
+            <span className="cli-rec-nome"><b>{e.nome}</b>{e.opcional && !completa(e) && <small>Opcional</small>}</span>
             {completa(e) && <span className="cli-docs-marca feita" role="img" aria-label="Tudo enviado"><Icone nome="check" width={14} height={14} /></span>}
             <Icone nome="chevronRight" width={18} height={18} className="cli-docs-seta" />
           </button>
@@ -255,12 +258,13 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
             <MenuSuspenso className="cli-q-pilula" icone="calendar" titulo="Competência" dica="Competência" flutuante
               rotulo={mmAaaa(competencia)}
               itens={meses.map(m => ({ rotulo: mmAaaa(m), marcado: m === competencia, focoInicial: m === competencia, onClick: () => { mudarCompetencia(m); setFormulario(false); setErro(null); setRascunho(null); setAndou(null); } }))} />
-            <span>{etapa ? 'Etapa ' + (n + 1) + ' de ' + etapas.length : feitos + ' de ' + itens.length + ' enviados'}</span>
+            <span>{etapa ? (etapa.opcional ? 'Opcional' : 'Etapa ' + (n + 1) + ' de ' + obrigatorias.length) : feitos + ' de ' + itens.length + ' enviados'}</span>
           </div>
-          <span className="cli-envio-passos" aria-hidden="true">{etapas.map((e, k) => <i key={e.id} className={(completa(e) ? 'feito' : '') + (k === n ? ' atual' : '')} />)}</span>
+          <span className="cli-envio-passos" aria-hidden="true">{obrigatorias.map((e, k) => <i key={e.id} className={(completa(e) ? 'feito' : '') + (k === n ? ' atual' : '')} />)}</span>
         </div>
         <div className="cli-docs-corpo">
           <h3 ref={titulo} tabIndex={-1}>{etapa ? <>{logo(etapa)}{etapa.nome}</> : feitos === itens.length ? 'Tudo enviado' : 'Confira o que foi enviado'}</h3>
+          {etapa?.opcional && <p className="cli-docs-opcional">Mande só o que aconteceu em {mmAaaa(competencia)}</p>}
           {etapa ? <ul key={etapa.id} className="cli-docs-etapa">{etapa.itens.map(i => linha(i, i.curto ?? i.rotulo))}</ul> : conferencia}
         </div>
         <footer>
