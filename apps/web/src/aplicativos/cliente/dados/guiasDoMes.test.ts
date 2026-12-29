@@ -58,7 +58,7 @@ describe('ultimasGuias (o cartão sem nada a pagar, 28/12/2026)', () => {
 });
 
 describe('doisUltimosMeses (29/12/2026: "não deixa tantas guias ali")', () => {
-  const g = (ref: string, n: number): GuiaEnviada[] => Array.from({ length: n }, (_, i) => ({ id: ref + i, tipo: 'das', nome: 'DAS', ref, valor: 1, origem: 'guia' }) as GuiaEnviada);
+  const g = (ref: string, n: number): GuiaEnviada[] => Array.from({ length: n }, (_, i) => ({ id: ref + i, tipo: 'DAS', nome: 'DAS', ref, valor: 1, origem: 'guia' }));
   it('mostra os dois meses mais novos', () => {
     expect(doisUltimosMeses([...g('11/2026', 2), ...g('10/2026', 3), ...g('09/2026', 2)]).map(x => x.ref)).toEqual(['11/2026', '11/2026', '10/2026', '10/2026', '10/2026']);
   });
