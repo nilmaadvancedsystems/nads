@@ -244,3 +244,15 @@
 /* (23/11/2026: "scroll desnecessario") na janela larga os motivos em três colunas: cabe tudo sem rolar */
 @media (min-width:760px){.modal.modal-centro .cli-pd .cli-dm-motivos{grid-template-columns:repeat(3,minmax(0,1fr));}}
 .modal.modal-centro > .cli-app.cli-pedido.cli-pd{scrollbar-gutter:auto;}
+
+/* a equipe e o calendário na mesma tela (29/12/2026): lado a lado no computador; no celular, o calendário embaixo */
+.cli-app .cli-rg-juntos{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;}
+.cli-app .cli-rg-juntos .cli-rg-mes-e-datas{grid-template-columns:minmax(0,1fr);gap:14px;}
+.cli-app .cli-rg-juntos .cli-rg-agenda{border-top:1px solid var(--cli-fio);}
+@media (min-width:1000px){
+  .cli-app .cli-rg-juntos{grid-template-columns:minmax(0,1fr) 400px;}
+  .cli-app .cli-rg-juntos .cli-rg-folhinha{gap:2px 0;}
+  .cli-app .cli-rg-juntos .cli-rg-folhinha > .dia{width:38px;height:38px;}
+}
+/* a pessoa das férias numa lista que abre */
+.cli-app .cli-pf-quem .campo-escolha{width:100%;min-height:48px;}

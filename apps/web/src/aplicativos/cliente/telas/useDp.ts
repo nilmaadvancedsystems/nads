@@ -62,7 +62,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     if (aba) aba.location.href = url; else baixarArquivo(pdf.nome, pdf.arquivo);
   }
   // as abas do Registro (13/11/2026: "quero trabalhar no DP"): a equipe, as férias, a folha e o calendário
-  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha' | 'calendario'>('equipe');
+  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha'>('equipe');
   // o mês do calendário do DP (o de hoje; as setas andam)
   const [mesQueAbriu, setMesDoCalendario] = useState('');
   const vista = useVisualizar();
@@ -193,7 +193,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
       { id: 'equipe' as const, rotulo: 'Equipe', conta: 0 },
       { id: 'ferias' as const, rotulo: 'Férias', conta: feriasUrgentes },
       { id: 'folha' as const, rotulo: 'Folha', conta: 0 },
-      { id: 'calendario' as const, rotulo: 'Calendário', conta: 0 },
     ],
     // as férias (13/11/2026: os avisos de férias)
     ferias,

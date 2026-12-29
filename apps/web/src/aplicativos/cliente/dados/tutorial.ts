@@ -94,7 +94,7 @@ const PASSOS: Base[] = [
     texto: 'Os salários, o FGTS e o líquido pago. Troque o mês no alto: o custo e os documentos mudam juntos.' },
   { id: 'folha', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="folha"]', alvo: '.cli-reg-folha', titulo: 'Os documentos da folha', icone: 'arquivo',
     texto: 'A folha, os recibos, as férias e as guias do mês. Baixe um ou todos de uma vez.' },
-  { id: 'datas', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="calendario"]', alvo: '.cli-cd', titulo: 'As datas do mês', icone: 'clock',
+  { id: 'datas', capitulo: 'RH', aba: 'dp', clicar: '.cli-fat-abas [data-aba="equipe"]', alvo: '.cli-cd', titulo: 'As datas do mês', icone: 'clock',
     texto: 'O dia do salário, do FGTS e do INSS, marcados no calendário.' },
   { id: 'fat-mes', capitulo: 'Administrativo', aba: 'faturamento', clicar: '.cli-fat-abas [data-aba="mes"]', alvo: '.cli-fat-numeros', titulo: 'O que você vendeu', icone: 'barChart',
     texto: 'O faturamento do mês pelas notas emitidas, comparado com o mês anterior.' },
