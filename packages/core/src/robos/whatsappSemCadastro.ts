@@ -77,6 +77,32 @@ export const PERGUNTA_A_QUEM_NAO_TEM_CADASTRO = PERGUNTAS_DO_ASSUNTO[0]!;
 /** a primeira mensagem, sempre igual (o Vitor, 23/12/2026: "deixa só o bom dia, boa tarde, boa noite e tudo bem, não faça variação") */
 const ola = (agora: number): string => saudacaoDoAtendimento(agora) + ', tudo bem?';
 
+/**
+ * Ninguém respondeu ao "tudo bem?" (29/12/2026, o dono: "coloca 30s de cooldown, se a pessoa nao responder, ela responde automatico
+ * gentilmente e vai as principais questoes"): em 30 segundos ela segue sozinha, com o menu. Passados uns minutos (o robô ficou fora),
+ * não manda mais.
+ */
+export const ESPERA_O_TUDO_BEM_MS = 30000;
+const TARDE_DEMAIS_PARA_SEGUIR_MS = 5 * 60000;
+export const FRASES_SEM_RESPOSTA: readonly string[] = [
+  'Sem pressa, vou deixar aqui os principais assuntos para te ajudar',
+  'Para adiantar, já separei aqui os assuntos que mais me pedem',
+  'Fica à vontade, vou deixar as opções aqui para você',
+  'Para facilitar, deixo aqui embaixo os principais assuntos',
+  'Quando puder, é só escolher aqui embaixo o que você precisa',
+  'Enquanto isso, já vou deixando os assuntos aqui para facilitar',
+  'Não se preocupe, deixo as opções aqui e você responde com calma',
+  'Vou adiantar os assuntos por aqui, é só tocar no que precisar',
+];
+export function ficouSemResposta(g: GuardadoSemCadastro | null | undefined, agora: number): boolean {
+  if (g?.semCadastro !== 'cumprimentou') return false;
+  const passou = agora - Number(g.avisoEm || 0);
+  // alguém da equipe escreveu depois do cumprimento, ou ele está bloqueado: ela fica quieta
+  if (g.pessoa && g.pessoa.em >= Number(g.avisoEm || 0)) return false;
+  if (Number(g.bloqueadoAte || 0) > agora) return false;
+  return passou >= ESPERA_O_TUDO_BEM_MS && passou < TARDE_DEMAIS_PARA_SEGUIR_MS;
+}
+
 const ASSUNTO_DOS_DOCUMENTOS = 'Balancete, balanço e DRE';
 const ASSUNTO_DOS_IMPOSTOS = 'Guias e impostos';
 const ASSUNTO_DA_EMPRESA = 'Falar sobre minha empresa';
@@ -406,7 +432,7 @@ export function mexeNaEspera(g: GuardadoSemCadastro | null | undefined, r: { enq
 }
 
 /** O que fazer com o texto de quem não tem cadastro; null = nada (o robô fica quieto e a equipe vê a mensagem). */
-export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number; /** a oferta do escritório (config/whatsapp › consultoria) */ consultoria?: OfertaDeConsultoria; /** a base do escritório (só os aprovados respondem) */ ajustes?: AjustesDaSona; saber?: readonly ItemDoSaber[] } = {}): PassoSemCadastro | null {
+export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefined, texto: string, agora: number, equipe: readonly PessoaDaEquipe[], { voto, votoDaPessoa, votoDoDetalhe, afunila = false, semResposta: calou = false, sorteio = 0, consultoria = SEM_CONSULTORIA, saber = [], ajustes }: { voto?: string; votoDaPessoa?: string; votoDoDetalhe?: TipoDaEnquete; afunila?: boolean; sorteio?: number; /** a oferta do escritório (config/whatsapp › consultoria) */ consultoria?: OfertaDeConsultoria; /** a base do escritório (só os aprovados respondem) */ ajustes?: AjustesDaSona; semResposta?: boolean; saber?: readonly ItemDoSaber[] } = {}): PassoSemCadastro | null {
   const g = guardada || {};
   // o nome do escritório não é o assunto nem a pessoa (28/12/2026: "vim pelo site da Nilma Contabilidade" ia para o Contábil)
   texto = texto.replace(/(?:\b([dn])a |\ba )?\bnilma\s+contabilidade\b/gi, (_, d?: string) => (d || '') + 'o escritório');
@@ -435,6 +461,8 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   // quem volta depois de um tempo e só cumprimenta: ela cumprimenta e espera a resposta, como no primeiro contato
   const cumprimentar = (): PassoSemCadastro => ({ responder: ola(agora), alvo: null, guardar: guardar('cumprimentou') });
   const daEnquete = (): EnqueteDoRobo => ({ ...ENQUETE_DO_ASSUNTO, opcoes: opcoesDoMenu(), pergunta: dizer(voz, PERGUNTAS_DO_ASSUNTO) });
+  // ninguém respondeu ao "tudo bem?": uma frase gentil e o menu; o que ele tinha escrito segue para quem atender
+  if (calou) return ficouSemResposta(g, agora) ? { responder: dizer(voz, FRASES_SEM_RESPOSTA), enquete: daEnquete(), alvo: null, guardar: guardar('perguntou', { disse: g.disse, mexeu: g.mexeu }) } : null;
   // a raiva, o xingamento e a reclamação (23/12/2026): em qualquer ponto da conversa ela para de perguntar, reconhece e passa a uma
   // pessoa. Quem já cuida dele (ou quem ele escolheu) recebe; senão o setor do assunto; sem assunto, a equipe toda
   // "quero trocar de contador" é reclamação, menos quando ela acabou de perguntar se é isso

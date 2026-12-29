@@ -2493,7 +2493,7 @@ function esquecerONumero(numero, apagar) {
 
 // ---------- o cliente esperando quem foi chamado (23/12/2026, core whatsappEsperaDoAceite.ts): 2 min, 5 min e a fila ----------
 
-const OLHA_A_ESPERA_MS = 10000;   // só a memória: o banco é lido quando chega a hora de falar
+const OLHA_A_ESPERA_MS = 5000;   // só a memória: o banco é lido quando chega a hora de falar
 const guardarEsperas = () => guardarJson(ARQUIVO_DAS_ESPERAS, esperasDoAceite, 'quem espera o aceite');
 function pararAEspera(id) { if (esperasDoAceite[id]) { delete esperasDoAceite[id]; guardarEsperas(); } }
 /** Sem ninguém ter aceitado, os 2 e os 5 minutos contam daqui. `nome`: quem o cliente ouviu que vem ('' = a equipe; null = quem recebe). */
@@ -2544,8 +2544,28 @@ async function chamarDeNovo(id, a) {
 }
 const podeFalarCom = numero => estado.situacao === 'conectado' && !!sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, numero)));
 let olhandoAsEsperas = false;
-/** De 10 em 10 s: quem passou dos 2 ou dos 5 minutos sem ninguém aceitar. */
+/** Só o "tudo bem?" no ar e 30 s sem resposta (29/12/2026): ela segue sozinha, com uma frase gentil e o menu. */
+async function seguirSemResposta(numero, agora) {
+  const g = atendimentos[numero];
+  if (!W.ficouSemResposta(g, agora) || !podeFalarCom(numero) || W.ehGrupo(String(numero)) || ehOEscritorio(numero)) return;
+  const afunila = W.AFUNILA_PARA_TODOS || ehODoTeste(numero);
+  const passo = W.passoSemCadastro(g, '', agora, await equipeDoNads(), { ajustes, semResposta: true, afunila, sorteio: Math.random(), consultoria, saber });
+  if (!passo) return;
+  gravarAtendimento(numero, Object.assign({}, g, passo.guardar, { ditas: W.ultimasDitas(g.ditas, [passo.responder, passo.enquete.pergunta]) }));
+  await enviar(numero, { text: passo.responder }, true);
+  if (!await mandarEnquete(numero, passo.enquete)) await enviar(numero, { text: passo.enquete.pergunta }, true);
+  st.log('whatsapp: número sem cadastro - não respondeu ao tudo bem, mandei o menu');
+}
+async function rodarOsCalados(agora) {
+  if (!st || !chaves.conversas || estado.situacao !== 'conectado') return;
+  for (const numero of Object.keys(atendimentos)) {
+    if (!W.ficouSemResposta(atendimentos[numero], agora)) continue;
+    await emOrdem(() => seguirSemResposta(numero, agora)).catch(err => st.log('whatsapp: não segui sem a resposta -', err.message));
+  }
+}
+/** De 5 em 5 s: quem não respondeu ao "tudo bem?" e quem passou dos 2 ou dos 5 minutos sem ninguém aceitar. */
 async function rodarEsperas(agora) {
+  await rodarOsCalados(agora);
   if (!st || olhandoAsEsperas || !chaves.conversas || !chaves.equipe || estado.situacao !== 'conectado') return;
   olhandoAsEsperas = true;
   try {
