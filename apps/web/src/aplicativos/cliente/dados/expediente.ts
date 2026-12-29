@@ -40,3 +40,9 @@ export function situacaoDoEscritorio(agora: Date): { aberto: boolean; titulo: st
   }
   return { aberto: false, titulo: 'Fechado agora', depois: '', linha };
 }
+
+/** onde fica: o mesmo do site da contabilidade (sites/contabilidade/index.html) */
+export const ESCRITORIO = {
+  rua: 'Travessa Martinho Rêgo, 30', cidade: 'Centro, Taiobeiras, MG',
+  mapa: 'https://www.google.com/maps/search/?api=1&query=Nilma+Contabilidade+Travessa+Martinho+R%C3%AAgo+30+Taiobeiras+MG',
+};

@@ -1,0 +1,15 @@
+/* o contato do escritório no pé de cada tela: uma linha discreta, no lugar da margem de baixo */
+.cli-app .cli-pe-escritorio{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:auto;padding-top:14px;border-top:1px solid var(--cli-fio);color:var(--ink-muted);font-size:14px;line-height:1.5;}
+.cli-app .cli-pe-escritorio b{font-weight:500;color:var(--ink);}
+.cli-app .cli-pe-escritorio :is(a,button){padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;}
+.cli-app .cli-pe-escritorio :is(a,button):hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+@media (min-width:768px){
+  .cli-app .cli-main.cli-main:has(> .cli-pe-escritorio){padding-bottom:16px;}
+  /* o WhatsApp suspenso do Início fica no canto: o texto não passa por baixo dele */
+  .cli-app .cli-main:has(.cli-ini-zap) > .cli-pe-escritorio{padding-right:76px;}
+}
+@media (max-width:767px){
+  .cli-app .cli-pe-escritorio{flex-direction:column;align-items:flex-start;gap:0;margin-top:12px;font-size:15px;}
+  .cli-app .cli-pe-escritorio :is(a,button,span,b){min-height:36px;display:flex;align-items:center;}
+  .cli-app .cli-main:has(.cli-ini-zap) > .cli-pe-escritorio{padding-right:72px;}
+}

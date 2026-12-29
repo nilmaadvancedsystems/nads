@@ -12,6 +12,7 @@
 import { oculto } from '../dados/ocultos';
 import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
 import { MenuDaPagina } from '../partes/MenuDaPagina';
+import { RodapeDoEscritorio } from '../partes/RodapeDoEscritorio';
 import type { OpcaoDaTela } from '../partes/opcoesDaTela';
 import { semNatal } from '../dados/aparencia';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -298,6 +299,7 @@ function Area() {
             </AjudaDaTelaContexto.Provider>
             </TelaAbertaContexto.Provider>
           )}
+          {area.carregado && valido && vm.aba !== 'contato' && <RodapeDoEscritorio whatsapp={c.whatsapp} email={c.email} onWhatsapp={c.whatsappLink ? () => abrirWhatsapp() : undefined} />}
         </main>
       </div>
       {/* o botão direito com as opções da página e os atalhos do teclado (28/12/2026) */}

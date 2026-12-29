@@ -2,7 +2,7 @@
 // mensagem; ela sai pelo WhatsApp do escritório ou por aqui mesmo, como uma solicitação. Ao lado, os dados do escritório.
 import { areaCliente as ac } from '@nads/core';
 import { useEffect, useState } from 'react';
-import { HORARIOS, situacaoDoEscritorio } from '../dados/expediente';
+import { ESCRITORIO, HORARIOS, situacaoDoEscritorio } from '../dados/expediente';
 import { repoAreaCliente } from '../dados/repo';
 import { empresaDaMensagem } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
@@ -15,11 +15,6 @@ const ASSUNTOS = [
   { titulo: 'Contrato social', frase: 'Quero falar sobre o contrato social da empresa.' },
   { titulo: 'Honorários', frase: 'Quero falar sobre os honorários.' },
 ];
-/** onde fica: o mesmo do site da contabilidade (sites/contabilidade/index.html) */
-const ESCRITORIO = {
-  rua: 'Travessa Martinho Rêgo, 30', cidade: 'Centro, Taiobeiras, MG',
-  mapa: 'https://www.google.com/maps/search/?api=1&query=Nilma+Contabilidade+Travessa+Martinho+R%C3%AAgo+30+Taiobeiras+MG',
-};
 
 export interface DadosDoContato { whatsapp?: string; email?: string; horario: string }
 
