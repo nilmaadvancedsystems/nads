@@ -38,7 +38,7 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
             <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? '' : ' so-lista')}>
               {vm.comPasta && (
                 <div className={'cli-doc-tipo t-' + b.tom + (b.aberto ? ' aberto' : '')}>
-                  <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
+                  <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-ico"><Icone nome={b.icone} width={18} height={18} /></span><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
                   {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar os {b.abrem}</button>}
                   <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={b.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>
                 </div>
