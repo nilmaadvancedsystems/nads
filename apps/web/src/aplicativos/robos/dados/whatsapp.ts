@@ -3,6 +3,7 @@
 // mostra um QR, "conecta" depois de uns segundos e responde ao teste (nada vai para o banco nem para o WhatsApp).
 // Desde 27/11/2026: as chaves do que o robô faz pelo WhatsApp (config/whatsapp) e as respostas dos clientes (últimos 7 dias).
 import { robos as r, usuarios } from '@nads/core';
+import { comAPessoa, semAsEmpresas, type PedidoDeTelefone, type TelefoneDaPessoa } from './telefoneConfiavel';
 import { consultoriaParaGravar, lerConsultoriaSalva, type ConsultoriaSalva, type OfertaDeConsultoria } from './consultoria';
 
 export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
@@ -58,6 +59,12 @@ export interface RepoWhatsapp {
   salvarContato(c: r.ContatoDoWhatsapp, conversa: string, por: string): Promise<void>;
   /** os contatos registrados no nads */
   contatos(): Promise<r.ContatoDoWhatsapp[]>;
+  /** os telefones confiáveis destas pessoas da Área do Cliente (29/12/2026), pelo e-mail: só os contatos delas são lidos */
+  telefonesDe(emails: readonly string[]): Promise<TelefoneDaPessoa[]>;
+  /** o número passa a ser da pessoa (o contato que a Sona reconhece); erro = o motivo. Devolve como ficou */
+  confiarNoTelefone(p: PedidoDeTelefone, por: string): Promise<TelefoneDaPessoa>;
+  /** tira estas empresas do número (a pessoa perdeu o acesso ou trocou de número) */
+  deixarDeConfiar(numero: string, codigos: readonly string[], por: string): Promise<void>;
   /**
    * o simulador (30/11/2026): o texto vai ao autoatendimento do robô da nuvem como se fosse de um cliente da empresa; nada
    * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
@@ -94,6 +101,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     for (const f of ouvintes) f();
   };
   const esperar = (ms: number) => new Promise(ok => setTimeout(ok, ms));
+  const telefones = new Map<string, TelefoneDaPessoa>();
   let chaves: r.ChavesDoWhatsapp = { ...r.CHAVES_DESLIGADAS };
   let saber: r.ItemDoSaber[] = r.lerSaber(null);
   let consultoria: ConsultoriaSalva = lerConsultoriaSalva(null);
@@ -210,6 +218,17 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       for (const g of ouvintesDasConversas) g();
     },
     contatos: () => Promise.resolve([]),
+    telefonesDe: emails => Promise.resolve([...telefones.values()].filter(t => !!t.email && emails.includes(t.email))),
+    async confiarNoTelefone(p) {
+      const id = r.idDoContato(r.numeroDoWhatsapp(p.numero));
+      const novo = comAPessoa(telefones.get(id) ?? null, p);
+      telefones.set(id, novo);
+      return novo;
+    },
+    async deixarDeConfiar(numero, codigos) {
+      const id = r.idDoContato(numero), atual = telefones.get(id);
+      if (atual) telefones.set(id, semAsEmpresas(atual, codigos));
+    },
     async excluirConversa(id) { conversas = conversas.filter(c => c.id !== id); tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async passarParaAIa(id) {
       await esperar(1500);

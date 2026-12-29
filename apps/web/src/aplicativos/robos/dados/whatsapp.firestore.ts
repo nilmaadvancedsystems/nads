@@ -21,6 +21,7 @@ import { addDoc as addDocBruto, collection, deleteDoc as deleteDocBruto, doc, ge
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
 import { consultoriaParaGravar, lerConsultoriaSalva } from './consultoria';
+import { comAPessoa, erroDoTelefone, lerTelefone, semAsEmpresas, type TelefoneDaPessoa } from './telefoneConfiavel';
 import type { RepoWhatsapp } from './whatsapp';
 import { imitacaoAtual } from '../../../comum/imitacao';
 
@@ -73,6 +74,18 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
   let parar: (() => void) | null = null;
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
+
+  // o telefone confiável: o contato do número (um documento por número), com o e-mail da pessoa da Área do Cliente
+  const contatoDo = (numero: string) => doc(db, 'solicitacoesEmail', r.idDoContato(r.numeroDoWhatsapp(numero)));
+  async function telefoneGuardado(numero: string): Promise<TelefoneDaPessoa | null> {
+    const s = await getDoc(contatoDo(numero));
+    return s.exists() ? lerTelefone(s.data()) : null;
+  }
+  async function gravarTelefone(t: TelefoneDaPessoa, por: string): Promise<void> {
+    const conta = contaDoEntregas();
+    if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+    await setDoc(contatoDo(t.numero), { ...r.contatoParaGravar(t, { nome: por, uid: conta.uid }, new Date().toISOString()), emailDaPessoa: t.email }, { merge: true });
+  }
 
   async function pedir(dados: Record<string, unknown>, por: string, espera?: number) {
     const conta = contaDoEntregas();
@@ -182,12 +195,28 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
       const d = r.contatoParaGravar(c, { nome: por, uid: conta.uid }, new Date().toISOString());
-      await setDoc(doc(db, 'solicitacoesEmail', r.idDoContato(String(d.numero))), d);
+      // merge: o e-mail da pessoa da Área do Cliente (o telefone confiável, 29/12/2026) fica
+      await setDoc(doc(db, 'solicitacoesEmail', r.idDoContato(String(d.numero))), d, { merge: true });
       // a conversa já aberta muda na hora; as próximas mensagens o robô grava com o contato
       if (conversa) await updateDoc(doc(db, 'solicitacoesEmail', conversa), { nome: d.nome, codigo: c.empresas[0]?.codigo || '', empresa: c.empresas[0]?.nome || '', outras: c.empresas.slice(1), clienteId: '' });
     },
     async contatos() {
       return (await getDocs(query(collection(db, 'solicitacoesEmail'), where('tipo', '==', r.TIPO_DO_CONTATO)))).docs.map(d => r.lerContato(d.data())).filter(c => c.numero);
+    },
+    async telefonesDe(emails) {
+      if (!emails.length) return [];
+      return (await getDocs(query(collection(db, 'solicitacoesEmail'), where('emailDaPessoa', 'in', emails.slice(0, 30))))).docs.map(d => lerTelefone(d.data())).filter(t => t.numero);
+    },
+    async confiarNoTelefone(p, por) {
+      const erro = erroDoTelefone(p.numero);
+      if (erro) throw new Error(erro);
+      const novo = comAPessoa(await telefoneGuardado(p.numero), p);
+      await gravarTelefone(novo, por);
+      return novo;
+    },
+    async deixarDeConfiar(numero, codigos, por) {
+      const atual = await telefoneGuardado(numero);
+      if (atual) await gravarTelefone(semAsEmpresas(atual, codigos), por);
     },
     async excluirConversa(id) {
       if (!id.startsWith('whatsapp-conversa-')) throw new Error('não é uma conversa');

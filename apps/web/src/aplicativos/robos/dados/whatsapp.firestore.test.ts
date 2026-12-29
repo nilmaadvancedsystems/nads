@@ -86,3 +86,31 @@ describe('config/whatsapp: as chaves e a consultoria no mesmo documento', () => 
     await expect(criarWhatsappFirestore().consultoria()).resolves.toMatchObject({ ativa: false, valor: '' });
   });
 });
+
+describe('o telefone confiável da pessoa da Área do Cliente', () => {
+  const pedido = { numero: '38999990000', nome: 'Maria', email: 'maria@x.com', empresas: [{ codigo: '1', nome: 'Padaria' }], doCadastro: [] };
+  const guardado = (d: Record<string, unknown> | null) => vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => !!d, data: () => d ?? undefined } as never);
+  beforeEach(() => { vi.mocked(setDoc).mockClear(); vi.mocked(doc).mockClear(); });
+
+  it('grava o contato que a Sona lê, no documento do número, com o e-mail da pessoa', async () => {
+    guardado(null);
+    await criarWhatsappFirestore().confiarNoTelefone(pedido, 'Dono');
+    expect(vi.mocked(doc).mock.calls.at(-1)!.slice(1)).toEqual(['solicitacoesEmail', 'whatsapp-contato-553899990000']);
+    const [, dados, opcoes] = vi.mocked(setDoc).mock.calls[0] as unknown as [unknown, Record<string, unknown>, unknown];
+    expect(dados).toMatchObject({ tipo: 'whatsapp-contato', numero: '5538999990000', emailDaPessoa: 'maria@x.com', empresas: pedido.empresas });
+    expect(opcoes).toEqual({ merge: true });
+  });
+
+  it('número de outra pessoa: não grava nada', async () => {
+    guardado({ numero: '5538999990000', nome: 'João', empresas: [], emailDaPessoa: 'joao@x.com' });
+    await expect(criarWhatsappFirestore().confiarNoTelefone(pedido, 'Dono')).rejects.toThrow('já é de João');
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it('editar o contato pela conversa não apaga de quem é o número', async () => {
+    await criarWhatsappFirestore().salvarContato({ numero: '38999990000', nome: 'Maria', empresas: [] }, '', 'Ana');
+    const [, dados, opcoes] = vi.mocked(setDoc).mock.calls[0] as unknown as [unknown, Record<string, unknown>, unknown];
+    expect(dados).not.toHaveProperty('emailDaPessoa');
+    expect(opcoes).toEqual({ merge: true });
+  });
+});
