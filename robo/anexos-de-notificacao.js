@@ -13,7 +13,7 @@
 //
 // A limpeza (a cada 6 h): o registro com mais de 30 dias vai para a LIXEIRA do Drive (o Google ainda guarda por 30 dias) e o
 // documento ganha a marca da remoção (anexo.removidoEm / imagemRemovidaEm): a tela mostra "Anexo removido depois de 30 dias".
-// É a ÚNICA coisa que este robô tira do Drive, e só se o arquivo estiver dentro da pasta "Anexos do nads" (conferido pelos pais).
+// Fora a limpeza única das telas da CDT (limpar-telas-cdt.js), é a única coisa que este robô tira do Drive, e só se o arquivo estiver dentro da pasta "Anexos do nads" (conferido pelos pais).
 const driveArquivos = require('./drive-arquivos.js');
 
 const PASTA_DOS_ANEXOS = 'Anexos do nads';
