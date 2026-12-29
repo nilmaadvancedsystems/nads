@@ -3,10 +3,12 @@
 import { useId, useState } from 'react';
 import { caminhoSuave, type PontoDaCurva } from '../dados/painelDoInicio';
 
-export function CurvaDoMes({ pontos, rotulo }: { pontos: readonly PontoDaCurva[]; rotulo: string }) {
+export function CurvaDoMes({ pontos, rotulo, marcado }: { pontos: readonly PontoDaCurva[]; rotulo: string; marcado?: string }) {
   const id = useId();
   const [foco, setFoco] = useState<number | null>(null);
-  const ultimo = pontos.length - 1, i = Math.min(foco ?? ultimo, ultimo), p = pontos[i];
+  // o mês escolhido no alto fica marcado na linha; passar o mouse continua mostrando os outros
+  const escolhido = pontos.findIndex(x => x.mes === marcado), aqui = foco ?? (escolhido < 0 ? null : escolhido);
+  const ultimo = pontos.length - 1, i = Math.min(aqui ?? ultimo, ultimo), p = pontos[i];
   const linha = caminhoSuave(pontos);
   const perto = (ev: React.PointerEvent<HTMLDivElement>) => {
     const c = ev.currentTarget.getBoundingClientRect();
@@ -25,11 +27,11 @@ export function CurvaDoMes({ pontos, rotulo }: { pontos: readonly PontoDaCurva[]
           <path d={linha + 'L100,100L0,100Z'} fill={'url(#' + id + ')'} />
         </svg>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className="cli-curva-linha" d={linha} /></svg>
-        {foco != null && <span className="cli-curva-guia" style={{ left: p.x + '%' }} aria-hidden="true" />}
-        {foco != null && <span className="cli-curva-ponto" style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true" />}
+        {aqui != null && <span className="cli-curva-guia" style={{ left: p.x + '%' }} aria-hidden="true" />}
+        {aqui != null && <span className="cli-curva-ponto" style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true" />}
         {foco != null && <span className={'cli-curva-dica' + (p.x < 15 ? ' esq' : p.x > 85 ? ' dir' : '')} style={{ left: p.x + '%', top: p.y + '%' }} aria-hidden="true"><small>{p.dica}</small><b>{p.valor}</b></span>}
       </div>
-      <div className="cli-curva-meses" aria-hidden="true">{pontos.map((x, k) => k > 0 && k < ultimo && (pontos.length < 7 || k % 2 === 1) && <span key={x.mes} className={k === foco ? 'aqui' : ''} style={{ left: x.x + '%' }}>{x.rotulo}</span>)}</div>
+      <div className="cli-curva-meses" aria-hidden="true">{pontos.map((x, k) => k > 0 && k < ultimo && (pontos.length < 7 || k % 2 === 1) && <span key={x.mes} className={k === aqui ? 'aqui' : ''} style={{ left: x.x + '%' }}>{x.rotulo}</span>)}</div>
     </div>
   );
 }

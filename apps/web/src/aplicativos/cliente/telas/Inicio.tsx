@@ -3,7 +3,7 @@
 // e os quadros pequenos embaixo. Um número por assunto ("da uma melhorada no excesso de informacao"): o detalhe está na
 // tela que o nome do quadro abre. Sem saudação e sem lista de guias. Só desenha: useInicio.ts.
 import './inicio.css';
-import { Icone } from '@nads/ui';
+import { CampoEscolha, Icone } from '@nads/ui';
 import { oculto } from '../dados/ocultos';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { CurvaDoMes } from '../partes/CurvaDoMes';
@@ -17,10 +17,11 @@ import { useInicio } from './useInicio';
 
 export function Inicio(props: DaCasca & { naoVistos: readonly string[]; onWhatsapp?: (mensagem: string) => void }) {
   const enviar = useJanelaDeEnvio(props);
-  const { vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir } = useInicio(props);
+  const { escolha, vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir } = useInicio(props);
   return (
     <>
       <div className="cli-ini-cabeca"><div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">Início</h1><AjudaDaTela /></div></div>
+      {escolha.opcoes.length > 0 && <div className="cli-ini-mes"><CampoEscolha rotulo="Mês do painel" valor={escolha.mes} opcoes={escolha.opcoes} onMudar={escolha.mudar} /></div>}
       <Pilulas itens={[{ id: 'enviar', rotulo: 'Enviar documento', icone: 'upload', onClick: enviar, classe: 'cli-ini-enviar' }, ...acoes]} /></div>
 
       <div className="cli-ini"><div className={'cli-ini-grade' + (limite || !vendas && impostos ? '' : ' sem-limite') + (equipe ? '' : ' sem-equipe')}>
@@ -31,14 +32,14 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[]; onWhatsa
               {vendas.variacao && <span><span className={'cli-ini-variou ' + (vendas.variacao.subiu ? 'subiu' : 'caiu')}><Icone nome="seta" width={13} height={13} />{vendas.variacao.texto}</span> {vendas.variacao.sobre}</span>}
               {vendas.noAno && <span className="cli-ini-lado">No ano <b>{vendas.noAno}</b></span>}
             </p>
-            {vendas.curva.length > 0 && <CurvaDoMes pontos={vendas.curva} rotulo="Faturado mês a mês" />}
+            {vendas.curva.length > 0 && <CurvaDoMes pontos={vendas.curva} marcado={escolha.mes} rotulo="Faturado mês a mês" />}
           </Quadro>
         )}
 
         {impostos && (
           <Quadro titulo={impostos.titulo} onAbrir={() => abrir('faturamento')}>
             <Valor v={impostos.valor} />
-            {impostos.itens.length === 1 ? <p className="cli-q-sub"><SiglaDaGuia tipo={impostos.itens[0].tipo} tamanho={24} />{impostos.itens[0].nome}</p> : <ListaDoQuadro className="cli-ini-impostos">
+            {!impostos.itens.length ? null : impostos.itens.length === 1 ? <p className="cli-q-sub"><SiglaDaGuia tipo={impostos.itens[0].tipo} tamanho={24} />{impostos.itens[0].nome}</p> : <ListaDoQuadro className="cli-ini-impostos">
               {impostos.itens.map(x => <LinhaDoQuadro key={x.nome} marca={x.tipo === 'outra' ? <Icone nome="recibo" width={18} height={18} /> : <SiglaDaGuia tipo={x.tipo} tamanho={28} />} nome={x.nome} valor={<Reais v={x.valor} />} />)}
             </ListaDoQuadro>}
           </Quadro>

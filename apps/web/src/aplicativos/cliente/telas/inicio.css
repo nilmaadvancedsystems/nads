@@ -3,6 +3,10 @@
    estreitos ("quadrado mto grande, informacao pequena") */
 .cli-app .cli-ini{container-type:inline-size;}
 .cli-app .cli-ini-cabeca .cli-titulo{margin-bottom:14px;}
+/* o mês do painel, antes das ações */
+.cli-app .cli-ini-mes{margin-bottom:12px;}
+.cli-app .cli-ini-mes .campo-escolha.campo-escolha{min-height:42px;padding-inline:18px 14px;border-color:transparent;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);font-size:15.5px;font-weight:500;}
+.cli-app .cli-ini-mes .campo-escolha.campo-escolha:hover{background:color-mix(in srgb,var(--ink) 13%,transparent);}
 .cli-app .cli-ini-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 .cli-app .cli-ini-grade .inteiro{grid-column:1 / -1;}
 @container (min-width:500px){
@@ -98,6 +102,7 @@
   .cli-app .cli-ini-cabeca{display:flex;align-items:center;justify-content:space-between;gap:16px;}
   .cli-app .cli-ini-cabeca :is(.cli-titulo,.cli-q-pilulas){margin:0;padding:0;}
   .cli-app .cli-ini-cabeca .cli-q-pilulas{justify-content:flex-end;}
+  .cli-app .cli-ini-mes{flex:none;width:210px;margin:0 -6px 0 auto;}
   .cli-app .cli-main:has(.cli-ini-vendas){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
   .cli-app .cli-ini:has(.cli-ini-vendas){flex:1;display:grid;}
   /* só até certo ponto (29/12/2026: "gosto do negócio reduzido"): passou disso, o quadro para de crescer e as linhas ficam juntas */

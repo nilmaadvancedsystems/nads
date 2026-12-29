@@ -22,6 +22,12 @@ export function curvaDoInicio(meses: readonly Pick<ac.MesDoFaturamento, 'compete
   }));
 }
 
+/** Os meses que dá para escolher no Início (29/12/2026: "selecao de mes aqui"): os fechados com nota ou com guia, o mais novo primeiro. */
+export function mesesDoInicio(faturados: readonly Pick<ac.MesDoFaturamento, 'competencia' | 'total'>[], comGuia: readonly Pick<ac.MesDoQuadro, 'competencia' | 'total'>[], mesDeHoje: string): string[] {
+  return [...new Set([...faturados.filter(m => m.total != null), ...comGuia.filter(m => m.total > 0)].map(m => m.competencia))]
+    .filter(c => c < mesDeHoje).sort().reverse().slice(0, 12);
+}
+
 /** A curva suave que passa por todos os pontos sem inventar pico (cúbica monotônica, Fritsch-Carlson), como caminho de SVG. */
 export function caminhoSuave(p: readonly { x: number; y: number }[]): string {
   const n = p.length;

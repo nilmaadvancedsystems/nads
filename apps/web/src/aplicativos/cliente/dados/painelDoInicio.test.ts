@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDaBiblioteca } from './biblioteca';
-import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, situacaoDosDocumentos, situacaoDosPedidos } from './painelDoInicio';
+import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, situacaoDosDocumentos, situacaoDosPedidos, mesesDoInicio } from './painelDoInicio';
 
 describe('curvaDoInicio', () => {
   const m = (competencia: string, total: number | null) => ({ competencia, total });
@@ -55,5 +55,13 @@ describe('situacaoDosDocumentos', () => {
     expect(situacaoDosDocumentos(itens(true))).toEqual({ valor: '1', unidade: 'novo', sub: 'Folha', tom: 'atencao' });
     expect(situacaoDosDocumentos(itens(false))).toEqual({ valor: '1', unidade: 'em novembro', sub: 'Folha' });
     expect(situacaoDosDocumentos([doc('DAS', 'guias', '2026-11-20')]).valor).toBe('Nenhum');
+  });
+});
+
+describe('a escolha do mês no Início (29/12/2026)', () => {
+  it('junta os meses com nota e com guia, sem o mês de hoje e sem repetir, do mais novo ao mais antigo', () => {
+    const fat = [{ competencia: '2026-10', total: 10 }, { competencia: '2026-11', total: null }, { competencia: '2026-12', total: 5 }];
+    const guias = [{ competencia: '2026-09', total: 3 }, { competencia: '2026-10', total: 2 }, { competencia: '2026-08', total: 0 }];
+    expect(mesesDoInicio(fat, guias, '2026-12')).toEqual(['2026-10', '2026-09']);
   });
 });
