@@ -441,7 +441,7 @@ function areaEmDia(hoje: Date): EstadoDaArea {
   const passado = ac.competenciaDoMesDeVencimento(mesDe(hoje)), retrasado = ac.competenciaDoMesDeVencimento(passado);
   const guia = (tipo: 'DAS' | 'FGTS' | 'DAE', competencia: string, valor: number): ac.GuiaDoQuadro => ({ tipo, competencia, valor, documento: 'd1' });
   return { ...areaDeExemplo(hoje), guias: [], honorarios: [], parcelamentos: [], codigos: {}, avisos: [],
-    emitidas: [guia('DAS', passado, 10919.18), guia('FGTS', passado, 3037.03), guia('DAS', retrasado, 9938.76), guia('FGTS', retrasado, 2193.77), guia('DAE', retrasado, 0.71)] };
+    emitidas: [guia('DAS', passado, 8412.60), guia('FGTS', passado, 2150.40), guia('DAS', retrasado, 7905.25), guia('FGTS', retrasado, 2098.10), guia('DAE', retrasado, 148.90)] };
 }
 
 /** O repositório de exemplo: guarda tudo na memória da página (recarregou, volta ao começo), um estado por token. */

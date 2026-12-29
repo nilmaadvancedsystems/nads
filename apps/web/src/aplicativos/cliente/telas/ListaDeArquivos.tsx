@@ -25,22 +25,25 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
           </label>
         </div>
 
-        {vm.grupos.length ? vm.grupos.map(g => (
-          <div key={g.mes} className="card cli-biblioteca-mes cli-doc-mes">
+        {vm.grupos.length ? <div className={vm.abre ? 'cli-doc-quadro' : 'cli-doc-soltos'}>{vm.grupos.map(g => (
+          <div key={g.mes} className={'card cli-biblioteca-mes cli-doc-mes' + (vm.abre ? ' dobra' : '') + (g.aberto ? '' : ' fechado')}>
             <div className="cli-biblioteca-mes-topo">
-              <p className="cli-biblioteca-mes-titulo">{g.titulo}</p>
+              {vm.abre
+                ? <h2 className="cli-biblioteca-mes-titulo"><button type="button" className="cli-doc-dobra" aria-expanded={g.aberto} onClick={g.abrir}>{g.titulo}{!g.aberto && g.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</button></h2>
+                : <p className="cli-biblioteca-mes-titulo">{g.titulo}</p>}
               {g.abrem > 1 && <button type="button" className="cli-baixar-tudo" disabled={!!vm.juntando} onClick={g.baixarMes} title={vm.separados ? 'Baixar os documentos do mês, um por um' : 'Baixar os documentos do mês num .zip'}><Icone nome="download" width={15} height={15} />Baixar o mês<span className="cli-baixar-n">{g.abrem}</span></button>}
+              {vm.abre && <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={g.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>}
             </div>
-            {g.blocos.map(b => (
+            {g.aberto && g.blocos.map(b => (
             <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? '' : ' so-lista')}>
               {vm.comPasta && (
-                <div className={'cli-doc-tipo t-' + b.tom}>
-                  <Icone nome={b.icone} width={16} height={16} />
-                  <h3>{b.rotulo}</h3>
-                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}><Icone nome="download" width={14} height={14} />{b.abrem}</button>}
+                <div className={'cli-doc-tipo t-' + b.tom + (b.aberto ? ' aberto' : '')}>
+                  <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-ico"><Icone nome={b.icone} width={18} height={18} /></span><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
+                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar</button>}
+                  <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={b.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>
                 </div>
               )}
-            <ul>
+            {(b.aberto || !vm.comPasta) && <ul>
               {b.partes.map(p => (
                 <Fragment key={p.grupo?.chave ?? p.itens[0].chave}>
                 {p.grupo && (
@@ -88,11 +91,11 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                 ))}
                 </Fragment>
               ))}
-            </ul>
+            </ul>}
             </div>
             ))}
           </div>
-        )) : <div className="card">{vm.total ? (
+        ))}</div> : <div className="card">{vm.total ? (
           <Vazio icone="search" titulo="Nada com esse filtro" acao={{ rotulo: 'Limpar os filtros', onClick: vm.limpar }} />
         ) : (
           <Vazio icone="pastaAberta" titulo={vazio.titulo} texto={vazio.texto} />

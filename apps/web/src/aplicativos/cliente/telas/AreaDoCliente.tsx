@@ -9,6 +9,7 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
+import { oculto } from '../dados/ocultos';
 import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
 import { MenuDaPagina } from '../partes/MenuDaPagina';
 import type { OpcaoDaTela } from '../partes/opcoesDaTela';
@@ -251,9 +252,9 @@ function Area() {
           {valido && (
             <div className="cli-topo-dir">
               {/* a busca geral (13/11/2026): no computador, o campo com o Ctrl K; no celular, só a lupa */}
-              <button type="button" className="cli-busca-topo" data-tutorial="busca" onClick={vm.busca.abrir} aria-label="Buscar na área (Ctrl+K)" title="Buscar (Ctrl+K)">
+              {!oculto('topo.busca') && <button type="button" className="cli-busca-topo" data-tutorial="busca" onClick={vm.busca.abrir} aria-label="Buscar na área (Ctrl+K)" title="Buscar (Ctrl+K)">
                 <Icone nome="search" width={18} height={18} /><span className="cli-so-largo cli-busca-topo-txt">Buscar guia, documento, pedido…</span><kbd className="cli-tecla cli-so-largo">Ctrl K</kbd>
-              </button>
+              </button>}
               <MenuSuspenso className="icon-btn cli-sino" icone="sino" semSeta direita dica="Notificações" titulo="Notificações"
                 rotulo={vm.naoLidas > 0 ? <span className="cli-sino-conta" aria-label={vm.naoLidas + ' notificação(ões) nova(s)'}>{vm.naoLidas}</span> : null}
                 conteudo={fecharMenu => (

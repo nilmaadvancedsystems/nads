@@ -92,3 +92,45 @@
 .cli-app .cli-doc-lista .cli-biblioteca-item.marcado:has(+ .marcado){border-bottom-left-radius:0;border-bottom-right-radius:0;}
 .cli-app .cli-doc-lista .cli-biblioteca-item.marcado + .marcado{border-top-left-radius:0;border-top-right-radius:0;}
 @media (prefers-reduced-motion:reduce){.cli-laco{animation:none;}.cli-laco.saindo,.cli-app .cli-doc-lista .cli-biblioteca-item{transition:none;}}
+
+/* em dropdown, no jeito das Guias (29/12/2026): um quadro só, o mês abre as categorias e a categoria abre os arquivos */
+.cli-app .cli-doc-soltos{display:flex;flex-direction:column;gap:16px;}
+.cli-app .cli-doc-quadro{border:1px solid var(--cli-linha);border-radius:16px;background:var(--cli-cartao);overflow:hidden;}
+.cli-app .cli-doc-lista .cli-doc-mes.dobra{padding:8px 10px;border:0;border-radius:0;background:none;}
+.cli-app .cli-doc-lista .cli-doc-mes.dobra + .dobra{border-top:1px solid var(--cli-fio);}
+.cli-app .cli-doc-lista .cli-doc-mes.dobra .cli-biblioteca-mes-topo{flex-wrap:nowrap;gap:12px;min-height:48px;padding:0 8px 0 10px;border:0;}
+.cli-app .cli-doc-mes.dobra .cli-biblioteca-mes-topo .cli-biblioteca-mes-titulo{flex:1;min-width:0;font-weight:600;}
+.cli-app .cli-doc-dobra{appearance:none;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-doc-dobra:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cli-app .cli-doc-seta{display:flex;align-items:center;justify-content:flex-end;align-self:stretch;flex:none;width:32px;padding:0;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.cli-app .cli-doc-seta svg{transition:transform .2s ease;}
+.cli-app .cli-doc-mes.dobra:not(.fechado) > .cli-biblioteca-mes-topo .cli-doc-seta svg,.cli-app .cli-doc-tipo.aberto .cli-doc-seta svg{transform:rotate(180deg);}
+.cli-app .dobra .cli-doc-bloco{display:block;padding:0;border:0;}
+.cli-app .dobra .cli-doc-tipo{gap:12px;padding:0 8px 0 10px;border-radius:12px;transition:background-color .14s ease;}
+.cli-app .dobra .cli-doc-tipo:hover{background:var(--cli-passa);}
+.cli-app .dobra .cli-doc-tipo h3{flex:1;min-width:0;font-size:16px;}
+.cli-app .dobra .cli-doc-tipo .cli-doc-dobra{display:grid;grid-template-columns:36px minmax(0,.62fr) minmax(0,1fr);gap:14px;min-height:56px;}
+.cli-app .dobra .cli-doc-tipo{display:grid;grid-template-columns:minmax(0,1fr) 82px 32px;}
+.cli-app .dobra .cli-doc-tipo .cli-doc-baixar{justify-self:end;}
+.cli-app .dobra .cli-doc-tipo .cli-doc-seta{grid-column:3;}
+.cli-app .cli-doc-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--tom) 14%,transparent);}
+.cli-app .cli-doc-nome{display:flex;align-items:center;gap:10px;min-width:0;}
+.cli-app .cli-doc-n{color:var(--ink-muted);font-size:15px;font-weight:400;font-variant-numeric:tabular-nums;}
+.cli-app .dobra .cli-doc-tipo .cli-doc-seta svg{color:var(--ink-muted);}
+.cli-app .dobra :is(.cli-doc-baixar,.cli-baixar-tudo){flex:none;height:34px;min-height:34px;margin:0;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-size:14px;font-weight:500;}
+.cli-app .dobra :is(.cli-doc-baixar,.cli-baixar-tudo):hover:not(:disabled){background:color-mix(in srgb,var(--ink) 14%,transparent);}
+.cli-app .dobra .cli-doc-bloco > ul{padding:2px 0 10px 50px;animation:cli-doc-desce .2s ease-out;}
+.cli-app .dobra > .cli-doc-bloco{animation:cli-doc-desce .2s ease-out;}
+@keyframes cli-doc-desce{from{opacity:0;transform:translateY(-6px);}}
+@media (max-width:767px){
+  .cli-app .cli-doc-lista .cli-doc-mes.dobra{padding:6px;}
+  .cli-app .cli-doc-lista .cli-doc-mes.dobra .cli-biblioteca-mes-topo{padding:0 4px 0 8px;}
+  .cli-app .dobra .cli-doc-tipo{padding:0 4px 0 8px;}
+  .cli-app .dobra .cli-doc-tipo .cli-doc-dobra{grid-template-columns:36px minmax(0,1fr);gap:0 12px;padding:6px 0;}
+  .cli-app .dobra .cli-doc-ico{grid-row:1 / 3;}
+  .cli-app .dobra .cli-doc-n{grid-column:2;font-size:14px;}
+  .cli-app .dobra .cli-baixar-tudo{font-size:0;gap:6px;padding:0 11px;}
+  .cli-app .dobra .cli-baixar-tudo .cli-baixar-n{font-size:13px;}
+  .cli-app .dobra .cli-doc-bloco > ul{padding:0 0 8px 6px;}
+}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-doc-seta svg{transition:none;}.cli-app .dobra .cli-doc-bloco,.cli-app .dobra .cli-doc-bloco > ul{animation:none;}}

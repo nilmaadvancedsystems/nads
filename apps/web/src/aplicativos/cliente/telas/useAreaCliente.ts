@@ -18,6 +18,7 @@ import { TOKEN_COMO_NO_BANCO, TOKEN_DE_EXEMPLO, TOKEN_SEM_GUIA_A_PAGAR } from '.
 import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, pastaDoDocumento, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
+import { oculto } from '../dados/ocultos';
 import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
@@ -243,7 +244,7 @@ export function useAreaCliente() {
     funcionarios: (area.pessoal?.funcionarios ?? []).map(f => ({ id: f.id, nome: nomeDaPessoa(f.nome), ativo: f.ativo })),
   }), [abas, guias, area, todasAsGuias]);
   useEffect(() => {
-    if (!area.valido) return;
+    if (!area.valido || oculto('topo.busca')) return;
     const tecla = (ev: KeyboardEvent) => {
       const noCampo = ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select, [contenteditable="true"]');
       if ((ev.key === 'k' || ev.key === 'K') && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); setBuscaAberta(true); }

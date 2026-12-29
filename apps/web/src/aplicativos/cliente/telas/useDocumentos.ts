@@ -36,6 +36,8 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   // os grupos de documentos iguais que a pessoa abriu
   const [gruposAbertos, setGruposAbertos] = useState<ReadonlySet<string>>(new Set());
+  // o mês e a categoria abrem e fecham (29/12/2026: "coloca em dropdown"); aqui só o que a pessoa mudou
+  const [mexidos, setMexidos] = useState<Readonly<Record<string, boolean>>>({});
   const vista = useVisualizar();
 
   const itens = daTela(bibliotecaDoCliente({
@@ -89,6 +91,12 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
 
   const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i) + (i.origem.tipo === 'envio' && !i.recusado && !i.detalhe.includes('aprovado pelo') ? ' · recebido' : ''), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
   const trocar = (s: ReadonlySet<string>, chave: string) => { const n2 = new Set(s); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; };
+  const abre = tela === 'documentos';
+  /** de começo, só o mês mais novo e a primeira categoria dele; com a busca, tudo aberto (senão o achado ficaria escondido) */
+  const dobra = (chave: string, deComeco: boolean) => {
+    const aberto = !abre || !!busca.trim() || (mexidos[chave] ?? deComeco);
+    return { aberto, abrir: () => setMexidos(m => ({ ...m, [chave]: !aberto })) };
+  };
   const meses = [...new Set(itens.map(i => i.mes))];
   return {
     mensagemDaAberta, guiaAberta: !!guiaDaJanela,
@@ -102,12 +110,15 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     /** no "Tudo", cada mês em blocos por pasta, com o nome dela ao lado (28/12/2026); com uma pasta só, apenas a lista */
     comPasta: tela === 'documentos' && pastas.length !== 1,
     meses: meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
-    grupos: grupos.map(g => ({
-      mes: g.mes, titulo: formatos.capital(formatos.rot(g.mes).toLowerCase()),
+    /** o mês e a categoria abrem ao tocar (as guias, não: a lista fica sempre à vista) */
+    abre,
+    grupos: grupos.map((g, k) => ({
+      mes: g.mes, ...dobra(g.mes, k === 0), n: g.itens.length, novo: g.itens.some(i => i.novo), titulo: formatos.capital(formatos.rot(g.mes).toLowerCase()),
       // o mês inteiro num .zip (os que abrem)
       abrem: g.itens.filter(i => i.abre).length,
       baixarMes: () => { void baixarVarios(g.itens, g.mes); },
-      blocos: g.blocos.map(b => ({
+      blocos: g.blocos.map((b, j) => ({
+        ...dobra(g.mes + '|' + b.pasta, k === 0 && j === 0), n: b.itens.length, novo: b.itens.some(i => i.novo),
         pasta: b.pasta, rotulo: PASTA.get(b.pasta)?.rotulo ?? '', tom: PASTA.get(b.pasta)?.tom ?? 'neutro', icone: PASTA.get(b.pasta)?.icone ?? ('arquivo' as const),
         // a categoria do mês num .zip (28/12/2026: "opcao de baixar a categoria")
         abrem: b.itens.filter(i => i.abre).length,

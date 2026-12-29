@@ -17,6 +17,7 @@ import { useJanelaDeEnvio } from './JanelaDeEnvio';
 import { ListaDeArquivos } from './ListaDeArquivos';
 import { useDocumentos } from './useDocumentos';
 import type { DaCasca } from './useAreaCliente';
+import { oculto } from '../dados/ocultos';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { MarcaDaTela } from '../partes/MarcaDaTela';
 import { Pilulas } from '../partes/Quadro';
@@ -36,15 +37,15 @@ export function Documentos(props: DaCasca & { onWhatsapp?: (mensagem: string) =>
         { id: 'pedir', rotulo: 'Pedir documento', icone: 'arquivo', onClick: () => props.irPara('chamados', { novoChamado: { tipo: 'documento', titulo: '' } }) },
       ]} />
 
-      {/* as pastas em cartões */}
-      <nav className="cli-pastas-cartoes" aria-label="Pastas">
+      {/* as pastas em cartões: ocultas em 29/12/2026, as categorias ficam dentro de cada mês */}
+      {!oculto('documentos.pastas') && <nav className="cli-pastas-cartoes" aria-label="Pastas">
         {vm.pastas.map(p => (
           <button key={p.id || 'tudo'} type="button" className={'cli-pasta-cartao t-' + p.tom + (p.ativa ? ' ativa' : '') + (!p.n && !p.ativa && p.id ? ' vazia' : '')} aria-pressed={p.ativa} title={p.id ? undefined : 'Mostrar todas as pastas'} onClick={() => vm.escolherPasta(p.id)}>
             <span className="cli-pasta-cartao-ico" aria-hidden="true"><Icone nome={p.icone} width={17} height={17} /></span>
             <span className="cli-pasta-cartao-txt"><b>{p.n}</b><span>{p.rotulo}</span></span>
           </button>
         ))}
-      </nav>
+      </nav>}
 
       <ListaDeArquivos vm={vm} onWhatsapp={props.onWhatsapp} vazio={{ titulo: 'Nenhum documento ainda', texto: 'A folha, as notas e o que você enviar ao escritório aparecem aqui.' }} />
     </>
