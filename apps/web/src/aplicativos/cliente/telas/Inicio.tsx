@@ -49,7 +49,10 @@ export function Inicio(props: DaCasca & { naoVistos: readonly string[] }) {
               <Fatos itens={aPagar.partes.map(p => ({ rotulo: p.rotulo, cor: p.id, valor: <Reais v={p.valor} /> }))} />
             </div>
             <Faixa partes={aPagar.partes} />
-          </> : <><Valor v="Nada a pagar" /><p className="cli-q-sub">Quando uma guia chegar, o total aparece aqui.</p></>}
+          </> : <div className="cli-ini-total em-dia">
+            <div><Valor v="Nada a pagar" /><p className="cli-q-sub">{aPagar.sub}</p></div>
+            {aPagar.enviadas.length > 0 && <Fatos itens={aPagar.enviadas.map(g => ({ rotulo: g.rotulo, valor: <Reais v={g.valor} /> }))} />}
+          </div>}
         </Quadro>
 
         {limite && (

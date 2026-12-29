@@ -3,7 +3,7 @@
 // Documentos. O que a empresa não tem (faturamento, limite, equipe) não aparece. As regras ficam em dados/painelDoInicio.ts.
 import { areaCliente as ac, formatos } from '@nads/core';
 import { bibliotecaDoCliente } from '../dados/biblioteca';
-import { grupoAPagar, guiasAPagar } from '../dados/guiasDoMes';
+import { grupoAPagar, guiasAPagar, ultimasGuias } from '../dados/guiasDoMes';
 import { curvaDoInicio, impostosDoInicio, situacaoDosDocumentos, situacaoDosPedidos } from '../dados/painelDoInicio';
 import { chaveDoMes } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
@@ -36,7 +36,14 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[] }) {
     const v = gs.reduce((s, g) => s + g.valor, 0);
     return { id, rotulo, n: gs.length, valor: v, parte: r.total ? (v / r.total) * 100 : 0 };
   }).filter(p => p.n);
-  const aPagar = { valor: r.guias.length ? r.total : null, partes };
+  // sem nada a pagar, as do último mês enviado ocupam o lugar das três contas (29/12/2026: o quadro ficava oco)
+  const enviadas = r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 40);
+  const doMes = enviadas.filter(g => g.ref === enviadas[0].ref).slice(0, 3);
+  const aPagar = {
+    valor: r.guias.length ? r.total : null, partes,
+    enviadas: doMes.map(g => ({ rotulo: g.nome.replace(/ \(.*\)$/, ''), valor: g.valor })),
+    sub: doMes.length ? 'Guias de ' + nomeDoMes(doMes[0].ref.slice(3) + '-' + doMes[0].ref.slice(0, 2)) + ' já enviadas' : 'Quando uma guia chegar, o total aparece aqui.',
+  };
 
   // ---------- os impostos do ano (as guias emitidas) ----------
   const ano = hoje.getFullYear();
