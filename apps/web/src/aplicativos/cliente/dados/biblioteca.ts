@@ -5,7 +5,7 @@
 // Drive do escritório, e uma cópia volta para ele abrir). Cada item com a pasta, o mês de referência (o agrupamento da lista) e se abre.
 import { areaCliente as ac, formatos } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
-import { ROTULO_DA_AREA, type DocumentoDoCliente, type FormatoDoArquivo } from './areaCliente';
+import { ROTULO_DA_AREA, type DocumentoDoCliente, type FormatoDoArquivo, type GuiaPaga } from './areaCliente';
 
 export type PastaDaBiblioteca = 'guias' | 'declaracoes' | 'dp' | 'notas' | 'escritorio' | 'certidoes' | 'enviados';
 
@@ -45,6 +45,7 @@ export interface ItemDaBiblioteca {
   novo: boolean;
   /** dá para ver e baixar (o enviado pelo cliente não volta) */
   abre: boolean;
+  /** a guia já paga: leva a cápsula */ paga?: boolean;
   /** o cliente mandou e o escritório recusou: o motivo fica à vista, fora do grupo dos iguais */ recusado?: boolean;
   origem: { tipo: 'guia' | 'dp' | 'danfe' | 'escritorio' | 'envio'; id: string; chave?: string };
 }
@@ -89,7 +90,7 @@ export function nomeParaLer(nome: string): string {
 /** Tudo o que a Central mostra, do mais novo ao mais antigo (pelo mês de referência e, dentro dele, pela data). */
 export function bibliotecaDoCliente(e: {
   guias: readonly ac.GuiaDoCliente[]; documentosDp: readonly ac.DocumentoDoDp[]; danfes: readonly DanfeNoEspelho[];
-  documentos: readonly DocumentoDoCliente[]; envios: readonly ac.ReciboDeEnvio[];
+  documentos: readonly DocumentoDoCliente[]; envios: readonly ac.ReciboDeEnvio[]; /** as já pagas, para as guias de todos os meses (29/12/2026) */ pagas?: readonly GuiaPaga[];
 }): ItemDaBiblioteca[] {
   const itens: ItemDaBiblioteca[] = [
     ...e.guias.filter(g => g.temPdf).map(g => ({
@@ -97,6 +98,11 @@ export function bibliotecaDoCliente(e: {
       valor: g.valor, detalhe: ac.rotuloDaGuia(g) + ' · vence em ' + g.vencimento.slice(0, 5) + ' · ' + formatos.reais(g.valor),
       mes: g.competencia, data: isoDaData(g.vencimento) || g.competencia + '-01', formato: 'PDF' as const, novo: false, abre: true,
       origem: { tipo: 'guia' as const, id: g.id },
+    })),
+    ...(e.pagas ?? []).filter(p => !e.guias.some(g => g.id === p.id)).map(p => ({
+      chave: 'guia-' + p.id, pasta: 'guias' as const, nome: p.nome.split(' (')[0] + ' ' + mesBr(p.competencia), valor: p.valor, detalhe: 'paga em ' + p.pagoEm,
+      mes: p.competencia, data: isoDaData(p.pagoEm) || p.competencia + '-01', formato: 'PDF' as const, novo: false, abre: !!p.temPdf, paga: true,
+      origem: { tipo: 'guia' as const, id: p.id },
     })),
     ...e.documentosDp.map(d => ({
       chave: 'dp-' + d.id, pasta: d.categoria === 'fgts' || d.categoria === 'inss' ? 'guias' as const : 'dp' as const, nome: d.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
@@ -120,7 +126,7 @@ export function bibliotecaDoCliente(e: {
       origem: { tipo: 'escritorio' as const, id: d.id },
     })),
     ...e.envios.map(x => ({
-      chave: 'env-' + x.id, pasta: 'enviados' as const, nome: x.nome.replace(/\.[a-z0-9]{2,5}$/i, ''),
+      chave: 'env-' + x.id, pasta: 'enviados' as const, nome: ac.nomeNaListaDaRelacao(x.nome).replace(/\.[a-z0-9]{2,5}$/i, ''),
       // recusado pelo escritório: o motivo no lugar do "recebido" (22/11/2026, Documentos do cliente)
       // aprovado pelo escritório (27/11/2026: "Conferido e cliente vê")
       detalhe: (ROTULO_DO_ENVIO.get(x.tipo) ?? 'Documento') + (x.recusa ? ' · recusado pelo escritório: ' + x.recusa.motivo

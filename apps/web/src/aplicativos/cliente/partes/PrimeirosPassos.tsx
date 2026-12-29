@@ -14,7 +14,7 @@ export function PrimeirosPassos({ lista, irPara, enviar }: {
   const fazer = (id: AcaoDoPrimeiroPasso) => {
     switch (id) {
       case 'tour': lista.abrirTutorial(); break;
-      case 'guias': irPara('guias'); break;
+      case 'guias': irPara('inicio'); break;
       case 'enviar': enviar(); break;
       case 'pedido': irPara('chamados'); break;
       case 'empresa': irPara('empresa'); break;

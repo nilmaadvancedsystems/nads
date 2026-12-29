@@ -82,10 +82,10 @@ function agendaDeExemplo(hoje: Date): ac.AgendaDoMes[] {
 export function areaDeExemplo(hoje: Date): EstadoDaArea {
   const guias = [
     guiaDeExemplo(hoje, 'g1', 'DAS', -5, 1284.37, '07.18.26277.1234567-8'),
-    guiaDeExemplo(hoje, 'g2', 'FGTS', 3, 917.42, '202609001234'),
+    guiaDeExemplo(hoje, 'g2', 'FGTS', 1, 917.42, '202609001234'),
     guiaDeExemplo(hoje, 'g3', 'DAE', 8, 432.1),
     // a DARF do INSS, que agora vem do lote do Fiscal e do DP (17/11/2026, ficha todas-as-guias)
-    darfDeExemplo(hoje, 'INSS', 6, 655.3),
+    darfDeExemplo(hoje, 'INSS', 0, 655.3),
   ];
   const meses = agendaDeExemplo(hoje);
 
@@ -147,6 +147,7 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
       { id: 'p2', tipo: 'DCTFWeb', nome: 'INSS da folha (DCTFWeb)', competencia: ac.competenciaDoMesDeVencimento(mesDe(emDias(hoje, -28))), valor: 1980.3, pagoEm: br(emDias(hoje, -28)), temComprovante: true },
     ],
     documentos: documentosDeExemplo(hoje),
+    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: 'sicoob', marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
     certificado: { tipo: 'A1', titular: 'PERSONALY COMPANY LTDA', validoAte: iso(emDias(hoje, 25)) },
     pessoal: pessoalDeExemplo(hoje), documentosDp: documentosDpDeExemplo(hoje), faturamento: faturamentoDeExemplo(hoje), logo: LOGO_DE_EXEMPLO,
     danfes: [
@@ -491,6 +492,10 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     async enviar(token, tipo, arquivos) {
       const recebidoEm = agora().toISOString();
       mudar(token, e => ({ ...e, envios: [...arquivos.map(a => ({ id: 'e' + proximo++, nome: a.name, tipo, tamanho: a.size, recebidoEm })), ...e.envios] }));
+    },
+    async removerEnvios(token, ids) {
+      const fora = new Set(ids);
+      mudar(token, e => ({ ...e, envios: e.envios.filter(x => !fora.has(x.id)) }));
     },
     async abrirChamado(token, { tipo, texto }) {
       // a foto da admissão (quando vem) fica só no pedido do banco; aqui o texto do pedido já diz que ela foi junto

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDaBiblioteca } from './biblioteca';
-import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, situacaoDosDocumentos, situacaoDosPedidos, mesesDoInicio } from './painelDoInicio';
+import { caminhoSuave, curvaDoInicio, impostosDoInicio, partesDoValor, situacaoDosDocumentos, situacaoDosPedidos, mesesDoInicio, prazoDaGuia } from './painelDoInicio';
 
 describe('curvaDoInicio', () => {
   const m = (competencia: string, total: number | null) => ({ competencia, total });
@@ -63,5 +63,15 @@ describe('a escolha do mês no Início (29/12/2026)', () => {
     const fat = [{ competencia: '2026-10', total: 10 }, { competencia: '2026-11', total: null }, { competencia: '2026-12', total: 5 }];
     const guias = [{ competencia: '2026-09', total: 3 }, { competencia: '2026-10', total: 2 }, { competencia: '2026-08', total: 0 }];
     expect(mesesDoInicio(fat, guias, '2026-12')).toEqual(['2026-10', '2026-09']);
+  });
+});
+
+describe('prazoDaGuia', () => {
+  it('a data escrita, quanto falta ou passou, e o tom', () => {
+    const hoje = new Date(2026, 11, 29), em = (a: number, m: number, d: number) => prazoDaGuia(new Date(a, m, d).getTime(), hoje);
+    expect(em(2026, 11, 24)).toEqual({ texto: 'Venceu 24/12/2026 · há 5 dias', tom: 'vencida' });
+    expect([em(2026, 11, 29).texto, em(2026, 11, 30).texto, em(2027, 0, 1).texto]).toEqual(['Vence 29/12/2026 · hoje', 'Vence 30/12/2026 · amanhã', 'Vence 01/01/2027 · em 3 dias']);
+    expect(em(2027, 0, 20).tom).toBe('');
+    expect(prazoDaGuia(Infinity, hoje).texto).toBe('Sem data');
   });
 });

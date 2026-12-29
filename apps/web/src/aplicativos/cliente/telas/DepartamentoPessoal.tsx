@@ -11,87 +11,22 @@ import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../partes/Avatar';
+import { CalendarioDasFerias } from '../partes/CalendarioDasFerias';
+import { CamposDaAdmissao } from '../partes/CamposDaAdmissao';
+import { JanelaDeAdmissao } from '../partes/JanelaDeAdmissao';
+import { JanelaDeFerias, type PessoaDasFerias } from '../partes/JanelaDeFerias';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
+import { PassoDoResumo } from '../partes/PassoDoResumo';
+import { useCelular } from '../partes/useCelular';
 import { Vazio } from '../partes/Vazio';
-import { AVISOS_DA_DEMISSAO, MOTIVOS_DA_DEMISSAO, avisosDoMotivo, contaDaAdmissao, contaDasFerias, marcarNoCalendario, mesDasFerias, primeiraDataDasFerias, type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias } from '../dados/regras';
-import { formatos, sci } from '@nads/core';
+import { AVISOS_DA_DEMISSAO, MOTIVOS_DA_DEMISSAO, avisosDoMotivo, contaDasFerias, erroDaAdmissao, erroDaEtapaDaAdmissao, ETAPAS_DA_ADMISSAO, primeiraDataDasFerias, type PedidoDeAdmissao, type PedidoDeDemissao, type PedidoDeFerias } from '../dados/regras';
 import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
-import { MarcaDaTela } from '../partes/MarcaDaTela';
-import { ListaDoQuadro, Pilulas, Quadro, Reais, Valor } from '../partes/Quadro';
+import { ListaDoQuadro, Quadro, Reais, Valor } from '../partes/Quadro';
 import './registro.css';
 
-const CONTRATOS = ['Prazo indeterminado', 'Experiência (45 + 45 dias)', 'Estágio', 'Aprendiz'];
-/** (26/11/2026) como recebe: o "Tipo de colaborador" da pré-admissão do SCI */
-const RECEBE_POR = ['Por mês (mensalista)', 'Por hora (horista)', 'Por dia (diarista)', 'Por comissão'];
-const TITULO: Record<Pedido, string> = { admissao: 'Solicitar admissão', ferias: 'Programar férias', demissao: 'Demitir um funcionário' };
-
-type PessoaDasFerias = { nome: string; rotulo: string; tom: string; texto: string; limite: string };
-
-/** uma linha do resumo que a janela monta enquanto preenche (o pagamento, as férias, a volta, o prazo do eSocial) */
-function PassoDoResumo({ icone, rotulo, valor, detalhe }: { icone: 'dinheiro' | 'calendar' | 'checkCircle' | 'clock'; rotulo: string; valor: string; detalhe?: string }) {
-  return (
-    <li className="cli-pf-passo">
-      <span className="cli-pf-passo-ico"><Icone nome={icone} width={16} height={16} /></span>
-      <span className="cli-pf-passo-txt"><span className="hint">{rotulo}</span><b>{valor}</b>{detalhe && <span className="hint">{detalhe}</span>}</span>
-    </li>
-  );
-}
-
-const LETRAS_DA_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const mesDoBr = (br: string) => br.slice(6, 10) + '-' + br.slice(3, 5);
-const andarMes = (mes: string, n: number) => { const d = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
-
-/** o calendário da janela de férias, como reserva de hotel (13/11/2026: "coloca para poder marcar no calendário para
- *  selecionar os dias, tipo de um hotel"): o primeiro toque marca o começo, o segundo o último dia (com a prévia ao passar o
- *  mouse); o pagamento e a volta aparecem pintados; sexta e sábado, apagados (não podem começar ali). */
-function CalendarioDasFerias({ pedido, hoje, aoMarcar }: { pedido: PedidoDeFerias; hoje: Date; aoMarcar: (m: { inicio: string; dias: string }) => void }) {
-  const valido = /^\d{2}\/\d{2}\/\d{4}$/.test(pedido.inicio);
-  const [visto, setVisto] = useState<string | null>(null);
-  const [fase, setFase] = useState<'inicio' | 'fim'>('inicio');
-  const [sobre, setSobre] = useState('');
-  const mes = visto ?? mesDoBr(valido ? pedido.inicio : primeiraDataDasFerias(hoje));
-  const deHoje = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
-  const escolhendoFim = fase === 'fim' && valido;
-  const dias = mesDasFerias(mes, pedido, hoje, escolhendoFim ? sobre : '');
-  const tocar = (br: string, doMes: boolean) => {
-    const m = marcarNoCalendario(pedido, br, fase);
-    setFase(m.fase); setSobre('');
-    if (!doMes) setVisto(mesDoBr(br));
-    aoMarcar({ inicio: m.inicio, dias: m.dias });
-  };
-  return (
-    <div className={'cli-pf-cal' + (escolhendoFim ? ' escolhendo' : '')} onMouseLeave={() => setSobre('')}>
-      <div className="cli-pf-cal-topo">
-        <button type="button" className="icon-btn" aria-label="Mês anterior" disabled={mes <= deHoje} onClick={() => setVisto(andarMes(mes, -1))}><Icone nome="chevronLeft" width={16} height={16} /></button>
-        <b>{formatos.capital(formatos.rot(mes).toLowerCase())}</b>
-        <button type="button" className="icon-btn" aria-label="Próximo mês" onClick={() => setVisto(andarMes(mes, 1))}><Icone nome="chevronRight" width={16} height={16} /></button>
-      </div>
-      {/* o passo da escolha, como no hotel */}
-      <p className="cli-pf-cal-passo" aria-live="polite">
-        <span className={'cli-pf-cal-etapa' + (!escolhendoFim ? ' agora' : ' feita')}><i>1</i>Primeiro dia</span>
-        <span className="cli-pf-cal-seta" aria-hidden="true" />
-        <span className={'cli-pf-cal-etapa' + (escolhendoFim ? ' agora' : '')}><i>2</i>Último dia</span>
-      </p>
-      <div className="cli-pf-cal-grade" role="grid" aria-label={escolhendoFim ? 'Escolha o último dia das férias' : 'Escolha o primeiro dia das férias'}>
-        {LETRAS_DA_SEMANA.map((l, k) => <span key={'s' + k} className="cli-pf-cal-sem" aria-hidden="true">{l}</span>)}
-        {dias.map(d => (
-          <button key={d.br} type="button" disabled={d.passou}
-            className={'cli-pf-cal-dia' + (d.doMes ? '' : ' fora') + (d.hoje ? ' hoje' : '') + (d.ferias ? ' ferias' : '') + (d.inicio ? ' ini' : '') + (d.fim ? ' fim' : '') + (d.volta ? ' volta' : '') + (d.pagamento ? ' pag' : '') + (d.evitar ? ' evitar' : '')}
-            aria-pressed={d.inicio || d.fim} aria-label={d.br + (d.pagamento ? ', pagamento' : d.inicio ? ', primeiro dia' : d.fim ? ', último dia' : d.volta ? ', volta' : '')}
-            onMouseEnter={() => { if (escolhendoFim) setSobre(d.br); }}
-            onClick={() => tocar(d.br, d.doMes)}>
-            <span>{d.dia}</span>
-          </button>
-        ))}
-      </div>
-      <div className="cli-pf-cal-legenda" aria-hidden="true">
-        <span><i className="pag" />Pagamento</span><span><i className="ferias" />Férias</span><span><i className="volta" />Volta</span>
-      </div>
-    </div>
-  );
-}
+const TITULO = { ferias: 'Programar férias', demissao: 'Demitir um funcionário' };
 
 /** o formulário de um pedido dentro da janela; cada mudança volta para quem abriu (que envia ao fechar com "Enviar")
  *  (13/11/2026: "melhore visualmente esses dois, principalmente a parte de programar férias"): as férias escolhem a pessoa
@@ -111,28 +46,15 @@ function useAndamento() {
   return { emAndamento: (id: string) => ids.includes(id), fazer };
 }
 
-/**
- * O registro em passos (02/12/2026: "nao gostei de como ficou a parte de registro"; escolhido "Em passos", como o Gusto e
- * o Deel): a pessoa, o documento, o contato e o endereço, e o trabalho, um de cada vez, com a barra no alto (o passo pronto
- * ganha o ✓). O que cada passo pede é só para o ✓; o Enviar continua conferindo tudo, como antes.
- */
-const PASSOS_DA_ADMISSAO: readonly { rotulo: string; pede: readonly (keyof PedidoDeAdmissao)[] }[] = [
-  { rotulo: 'A pessoa', pede: ['nome', 'cpf', 'nascimento', 'sexo', 'estadoCivil', 'racaCor', 'escolaridade', 'nascCidade', 'maeNome', 'nascUf'] },
-  { rotulo: 'Documento', pede: ['rg', 'rgEmissao', 'rgOrgao', 'rgUf'] },
-  { rotulo: 'Contato e endereço', pede: ['celular', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'uf'] },
-  { rotulo: 'O trabalho', pede: ['cargo', 'salario', 'inicio', 'contrato'] },
-];
-const passoPronto = (a: PedidoDeAdmissao, i: number) => PASSOS_DA_ADMISSAO[i].pede.every(k => String(a[k] ?? '').trim() !== '');
-
 /** a barra dos passos do registro: o número (ou o ✓ do passo pronto) e o nome; tocar leva ao passo */
 function BarraDosPassos({ passo, prontos, aoIr }: { passo: number; prontos: boolean[]; aoIr: (i: number) => void }) {
   return (
     <ol className="cli-pa-passos cli-largo" aria-label="Os passos do registro">
-      {PASSOS_DA_ADMISSAO.map((x, i) => (
-        <li key={x.rotulo} className={(i === passo ? 'agora' : '') + (prontos[i] ? ' pronto' : '')}>
+      {ETAPAS_DA_ADMISSAO.map((x, i) => (
+        <li key={x.id} className={(i === passo ? 'agora' : '') + (prontos[i] ? ' pronto' : '')}>
           <button type="button" aria-current={i === passo ? 'step' : undefined} onClick={() => aoIr(i)}>
             <i aria-hidden="true">{prontos[i] && i !== passo ? <Icone nome="check" width={12} height={12} /> : i + 1}</i>
-            <span>{x.rotulo}</span>
+            <span>{x.nome}</span>
           </button>
         </li>
       ))}
@@ -140,16 +62,9 @@ function BarraDosPassos({ passo, prontos, aoIr }: { passo: number; prontos: bool
   );
 }
 
-/** as opções do cadastro completo (26/11/2026), as mesmas que o robô lê para o RH NET */
-const OPC = sci.integracao.OPCOES_DA_ADMISSAO;
-const rotulos = (l: readonly (readonly [string, number])[]) => l.map(([r]) => r);
-const UFS = [...sci.integracao.UFS];
-
-
-export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMudar, cargos = [], passoInicial = 0, aoMudarPasso }: { pedido: Pedido; inicial: DadosDoPedido; erro: string; nomes: string[]; equipe: PessoaDasFerias[]; hoje: Date; aoMudar: (d: DadosDoPedido) => void; cargos?: string[]; passoInicial?: number; aoMudarPasso?: (i: number) => void }) {
+export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMudar, cargos = [] }: { pedido: Pedido; inicial: DadosDoPedido; erro: string; nomes: string[]; equipe: PessoaDasFerias[]; hoje: Date; aoMudar: (d: DadosDoPedido) => void; cargos?: string[] }) {
   const [d, setD] = useState(inicial);
-  const [passo, setPasso] = useState(passoInicial);
-  const irAoPasso = (i: number) => { setPasso(i); aoMudarPasso?.(i); };
+  const [passo, irAoPasso] = useState(0);
   // pelo valor de antes (duas mudanças seguidas não se atropelam)
   const mudar = (m: Partial<PedidoDeAdmissao & PedidoDeFerias & PedidoDeDemissao>) => setD(antes => { const novo = { ...antes, ...m } as DadosDoPedido; aoMudar(novo); return novo; });
   const a = d as PedidoDeAdmissao, f = d as PedidoDeFerias, x = d as PedidoDeDemissao;
@@ -162,85 +77,19 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
   const escolhida = pedido === 'ferias' ? equipe.find(p => p.nome === f.empregado) : undefined;
   const sugestao = primeiraDataDasFerias(hoje);
   const contaF = pedido === 'ferias' ? contaDasFerias(f, hoje, escolhida?.limite) : null;
-  const contaA = pedido === 'admissao' ? contaDaAdmissao(a, hoje) : null;
   return (
     <div className={'cli-app cli-janela cli-pedido' + (pedido === 'ferias' ? ' cli-pf' : pedido === 'admissao' ? ' cli-pa' : ' cli-pd')}>
       {pedido === 'admissao' && (
         <>
-          <BarraDosPassos passo={passo} prontos={PASSOS_DA_ADMISSAO.map((_, i) => passoPronto(a, i))} aoIr={irAoPasso} />
-          {passo === 0 && <>
-          <div className="field cli-pa-dois"><label htmlFor="cli-nome">Nome completo</label><input id="cli-nome" type="text" value={a.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Como está no documento" /></div>
-          <div className="field"><label htmlFor="cli-cpf">CPF</label><input id="cli-cpf" type="text" inputMode="numeric" value={a.cpf} onChange={e => mudar({ cpf: e.target.value })} placeholder="000.000.000-00" /></div>
-          {/* (26/11/2026: "aqui os campos necessarios para a pre admissao") o que a pré-admissão do SCI pede a mais */}
-          <div className="field"><label htmlFor="cli-nasc">Data de nascimento</label><CampoData id="cli-nasc" rotulo="Data de nascimento" valor={a.nascimento ?? ''} onMudar={v => mudar({ nascimento: v })} /></div>
-          {/* (26/11/2026: "quero verificacao na tela de registro, que nao deixa nem passar") o cadastro completo que o RH NET
-              exige para liberar; o Enviar só passa com tudo preenchido */}
-          <div className="field"><label>Sexo</label><CampoEscolha rotulo="Sexo" valor={a.sexo ?? ''} opcoes={rotulos(OPC.sexo)} onMudar={v => mudar({ sexo: v })} /></div>
-          <div className="field"><label>Estado civil</label><CampoEscolha rotulo="Estado civil" valor={a.estadoCivil ?? ''} opcoes={rotulos(OPC.estadoCivil)} onMudar={v => mudar({ estadoCivil: v })} /></div>
-          <div className="field"><label>Raça/cor</label><CampoEscolha rotulo="Raça/cor" valor={a.racaCor ?? ''} opcoes={rotulos(OPC.racaCor)} onMudar={v => mudar({ racaCor: v })} /></div>
-          <div className="field"><label>Escolaridade</label><CampoEscolha rotulo="Escolaridade" valor={a.escolaridade ?? ''} opcoes={rotulos(OPC.escolaridade)} onMudar={v => mudar({ escolaridade: v })} /></div>
-          <div className="field"><label htmlFor="cli-nasc-cid">Cidade de nascimento</label><input id="cli-nasc-cid" type="text" value={a.nascCidade ?? ''} onChange={e => mudar({ nascCidade: e.target.value })} placeholder="Ex.: Montes Claros" /></div>
-          <div className="field cli-pa-dois"><label htmlFor="cli-mae">Nome da mãe</label><input id="cli-mae" type="text" value={a.maeNome ?? ''} onChange={e => mudar({ maeNome: e.target.value })} placeholder="Como está no documento" /></div>
-          <div className="field"><label>UF de nascimento</label><CampoEscolha rotulo="UF de nascimento" valor={a.nascUf ?? ''} opcoes={UFS} onMudar={v => mudar({ nascUf: v })} /></div>
-          </>}
-          {passo === 1 && <>
-          <div className="field"><label htmlFor="cli-rg">RG</label><input id="cli-rg" type="text" value={a.rg ?? ''} onChange={e => mudar({ rg: e.target.value })} placeholder="Número do RG" /></div>
-          <div className="field"><label htmlFor="cli-rg-emi">Emissão do RG</label><CampoData id="cli-rg-emi" rotulo="Emissão do RG" valor={a.rgEmissao ?? ''} onMudar={v => mudar({ rgEmissao: v })} /></div>
-          <div className="field"><label htmlFor="cli-rg-org">Órgão emissor</label><input id="cli-rg-org" type="text" value={a.rgOrgao ?? ''} onChange={e => mudar({ rgOrgao: e.target.value.toUpperCase() })} placeholder="Ex.: SSP" /></div>
-          <div className="field"><label>UF do RG</label><CampoEscolha rotulo="UF do RG" valor={a.rgUf ?? ''} opcoes={UFS} onMudar={v => mudar({ rgUf: v })} /></div>
-          <div className="field"><label htmlFor="cli-pis">PIS <span className="cli-pf-opc">opcional</span></label><input id="cli-pis" type="text" inputMode="numeric" value={a.pis ?? ''} onChange={e => mudar({ pis: e.target.value })} placeholder="000.00000.00-0" /></div>
-          </>}
-          {passo === 2 && <>
-          <div className="field"><label htmlFor="cli-cel">Celular</label><input id="cli-cel" type="tel" inputMode="tel" value={a.celular ?? ''} onChange={e => mudar({ celular: e.target.value })} placeholder="(38) 99999-9999" /></div>
-          <div className="field"><label htmlFor="cli-cep">CEP</label><input id="cli-cep" type="text" inputMode="numeric" value={a.cep ?? ''} onChange={e => mudar({ cep: e.target.value })} placeholder="00000-000" /></div>
-          <div className="field"><label>Tipo</label><CampoEscolha rotulo="Tipo de logradouro" valor={a.logradouroTipo ?? 'Rua'} opcoes={rotulos(OPC.logradouro)} onMudar={v => mudar({ logradouroTipo: v })} /></div>
-          <div className="field cli-pa-dois"><label htmlFor="cli-log">Rua</label><input id="cli-log" type="text" value={a.logradouro ?? ''} onChange={e => mudar({ logradouro: e.target.value })} placeholder="Ex.: Doutor Santos" /></div>
-          <div className="field"><label htmlFor="cli-num">Número</label><input id="cli-num" type="text" value={a.numero ?? ''} onChange={e => mudar({ numero: e.target.value })} placeholder="Ex.: 100 ou S/N" /></div>
-          <div className="field"><label htmlFor="cli-comp">Complemento <span className="cli-pf-opc">opcional</span></label><input id="cli-comp" type="text" value={a.complemento ?? ''} onChange={e => mudar({ complemento: e.target.value })} placeholder="Apto, casa, fundos…" /></div>
-          <div className="field"><label htmlFor="cli-bairro">Bairro</label><input id="cli-bairro" type="text" value={a.bairro ?? ''} onChange={e => mudar({ bairro: e.target.value })} /></div>
-          <div className="field"><label htmlFor="cli-cid">Cidade</label><input id="cli-cid" type="text" value={a.cidade ?? ''} onChange={e => mudar({ cidade: e.target.value })} placeholder="Ex.: Montes Claros" /></div>
-          <div className="field"><label>UF</label><CampoEscolha rotulo="UF do endereço" valor={a.uf ?? ''} opcoes={UFS} onMudar={v => mudar({ uf: v })} /></div>
-          </>}
-          {passo === 3 && <>
-          {/* (26/11/2026: "funcao selecionavel puxando do rh net pois os cargos sao variaveis e criados por empresa") com os
-              cargos da empresa no sistema de folha, escolhe da lista (só os do SCI) */}
-          {cargos.length > 0 ? (
-            <div className="field">
-              <label>Cargo</label>
-              {/* (26/11/2026: "tira a parte de escrever", "e apenas para puxar o que ja foi cadastrado no sci") só os cargos do SCI */}
-              <CampoEscolha rotulo="Cargo" valor={cargos.includes(a.cargo) ? a.cargo : ''} opcoes={cargos} onMudar={v => mudar({ cargo: v })} />
-            </div>
-          ) : (
-            <div className="field"><label htmlFor="cli-cargo">Cargo</label><input id="cli-cargo" type="text" value={a.cargo} onChange={e => mudar({ cargo: e.target.value })} placeholder="Ex.: Auxiliar administrativo" /></div>
-          )}
-          <div className="field">
-            <label>Recebe</label>
-            <CampoEscolha rotulo="Recebe" valor={a.recebePor || RECEBE_POR[0]} opcoes={RECEBE_POR} onMudar={v => mudar({ recebePor: v })} />
-          </div>
-          <div className="field"><label htmlFor="cli-sal">Salário</label><input id="cli-sal" type="text" inputMode="decimal" value={a.salario} onChange={e => mudar({ salario: e.target.value })} placeholder="R$ 2.000,00" /></div>
-          <div className="field"><label htmlFor="cli-inicio">Primeiro dia</label><CampoData id="cli-inicio" rotulo="Primeiro dia" valor={a.inicio} onMudar={v => mudar({ inicio: v })} /></div>
-          <div className="field">
-            <label>Contrato</label>
-            <CampoEscolha rotulo="Contrato" valor={a.contrato} opcoes={CONTRATOS} onMudar={v => mudar({ contrato: v })} />
-          </div>
-          <div className="field"><label htmlFor="cli-horas">Horas por semana</label><input id="cli-horas" type="text" inputMode="numeric" value={a.horasSemana ?? '44'} onChange={e => mudar({ horasSemana: e.target.value.replace(/[^\d,]/g, '') })} placeholder="44" /></div>
-          <div className="field"><label>Trabalha à noite (22h às 5h)?</label><CampoEscolha rotulo="Trabalha à noite" valor={a.noturno ?? 'Não'} opcoes={['Não', 'Sim']} onMudar={v => mudar({ noturno: v })} /></div>
-          {contaA ? (
-            <ul className="cli-pf-resumo cli-largo">
-              <PassoDoResumo icone="clock" rotulo="Registro no eSocial até" valor={contaA.registrarAte} detalhe="um dia antes do primeiro dia" />
-              {contaA.experiencia && <PassoDoResumo icone="calendar" rotulo="Contrato de experiência" valor={contaA.experiencia} />}
-            </ul>
-          ) : <p className="cli-pf-vazio cli-largo"><Icone nome="ajuda" width={15} height={15} />O eSocial pede o registro até um dia antes do primeiro dia de trabalho.</p>}
-          {contaA?.aviso && <p className="cli-pf-aviso cli-largo"><Icone nome="alert" width={15} height={15} />{contaA.aviso}</p>}
-          <div className="field cli-largo"><label htmlFor="cli-obs">Horário, vale-transporte e outros detalhes <span className="cli-pf-opc">opcional</span></label><textarea id="cli-obs" rows={2} value={a.observacoes} onChange={e => mudar({ observacoes: e.target.value })} placeholder="Ex.: seg a sex, 8h às 17h; usa 2 conduções por dia" /></div>
-          </>}
+          <BarraDosPassos passo={passo} prontos={ETAPAS_DA_ADMISSAO.map(e => !erroDaEtapaDaAdmissao(a, e.id))} aoIr={irAoPasso} />
+          <CamposDaAdmissao etapa={ETAPAS_DA_ADMISSAO[passo].id} a={a} mudar={mudar} cargos={cargos} hoje={hoje} />
           {/* Voltar e Continuar; no último passo, o lembrete do Enviar */}
           <div className="cli-pa-navegar cli-largo">
             {passo > 0 ? <button type="button" className="btn btn-outline" onClick={() => irAoPasso(passo - 1)}><Icone nome="chevronLeft" width={16} height={16} />Voltar</button> : <span />}
-            <span className="hint">Passo {passo + 1} de {PASSOS_DA_ADMISSAO.length}</span>
-            {passo < PASSOS_DA_ADMISSAO.length - 1
+            <span className="hint">Passo {passo + 1} de {ETAPAS_DA_ADMISSAO.length}</span>
+            {passo < ETAPAS_DA_ADMISSAO.length - 1
               ? <button type="button" className="btn btn-primary" onClick={() => irAoPasso(passo + 1)}>Continuar<Icone nome="chevronRight" width={16} height={16} /></button>
-              : <span className="hint cli-pa-fim">{PASSOS_DA_ADMISSAO.every((_, i) => passoPronto(a, i)) ? 'Tudo pronto: é só enviar.' : 'Falta preencher os passos sem ✓.'}</span>}
+              : <span className="hint cli-pa-fim">{!erroDaAdmissao(a) ? 'Tudo pronto: é só enviar.' : 'Falta preencher os passos sem ✓.'}</span>}
           </div>
         </>
       )}
@@ -449,32 +298,34 @@ function DataDoDp({ d }: { d: VM['calendario']['datas'][number] }) {
   );
 }
 
-export function DepartamentoPessoal(props: DaCasca) {
+export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLElement | null }) {
   const vm = useDp(props);
   const { modal } = useRetorno();
   const [aberta, setAberta] = useState('');
 
+  /** a admissão aberta na janela de etapas */
+  const [admissao, setAdmissao] = useState<PedidoDeAdmissao | null>(null);
+  // fechou sem enviar: a admissão nova volta preenchida; só na memória, por ter o CPF (28/12/2026)
   const rascunho = useRef<PedidoDeAdmissao | null>(null);
   /** abre a janela do pedido; se faltar algo, abre de novo com o que já foi preenchido e o aviso */
-  const abrirPedido = async (pedido: Pedido, dados: DadosDoPedido, erro = '', passoInicial = 0): Promise<void> => {
+  const abrirPedido = async (pedido: Exclude<Pedido, 'admissao'>, dados: DadosDoPedido, erro = ''): Promise<void> => {
     let atual = dados;
-    let passo = passoInicial;
     const enviar = await modal<boolean>({
-      titulo: pedido === 'admissao' && (dados as PedidoDeAdmissao).idNoRhNet ? 'Completar o cadastro e liberar' : TITULO[pedido],
-      corpo: <FormDoPedido pedido={pedido} inicial={dados} erro={erro} nomes={vm.nomes} equipe={vm.equipeDasFerias} hoje={vm.hoje} cargos={vm.cargos} aoMudar={d => { atual = d; }} passoInicial={passoInicial} aoMudarPasso={i => { passo = i; }} />,
-      botoes: [{ rotulo: pedido === 'admissao' ? ((dados as PedidoDeAdmissao).idNoRhNet ? 'Liberar admissão completa' : 'Liberar admissão preliminar') : 'Enviar ao escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      titulo: TITULO[pedido],
+      corpo: <FormDoPedido pedido={pedido} inicial={dados} erro={erro} nomes={vm.nomes} equipe={vm.equipeDasFerias} hoje={vm.hoje} aoMudar={d => { atual = d; }} />,
+      botoes: [{ rotulo: 'Enviar ao escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
-    // fechou sem enviar (um toque fora da janela): a admissão nova volta preenchida; só na memória, por ter o CPF (28/12/2026)
-    const admissaoNova = pedido === 'admissao' && !(atual as PedidoDeAdmissao).idNoRhNet;
-    if (!enviar) { if (admissaoNova) rascunho.current = atual as PedidoDeAdmissao; return; }
+    if (!enviar) return;
     const problema = await vm.pedir(pedido, atual, true);
-    if (!problema && admissaoNova) rascunho.current = null;
-    // abre de novo no primeiro passo sem ✓; com todos prontos, no passo em que estava
-    if (problema) {
-      const falta = pedido === 'admissao' ? PASSOS_DA_ADMISSAO.findIndex((_, i) => !passoPronto(atual as PedidoDeAdmissao, i)) : -1;
-      await abrirPedido(pedido, atual, problema, falta >= 0 ? falta : passo);
-    }
+    if (problema) await abrirPedido(pedido, atual, problema);
   };
+
+  /** no celular as férias vão por etapas; no computador, numa tela só */
+  const celular = useCelular();
+  const [ferias, setFerias] = useState<PedidoDeFerias | null>(null);
+  const programarFerias = (f: PedidoDeFerias) => { if (celular) setFerias(f); else void abrirPedido('ferias', f); };
+
+  const pedirAdmissao = () => setAdmissao(rascunho.current ?? vm.novaAdmissao());
 
   const fechar = () => setAberta('');
   /** a ficha de quem está nas guias do FGTS */
@@ -483,7 +334,7 @@ export function DepartamentoPessoal(props: DaCasca) {
     const fora = f.ativo ? f.afastado : f.situacao;
     return (
       <PainelDaPessoa nome={f.nome} cargo={f.cargoOuFuncao} aoFechar={fechar} acoes={[
-        ...(f.ativo ? [{ rotulo: 'Programar férias', classe: 'principal', fazer: () => void abrirPedido('ferias', vm.novasFerias(f.nome)) }] : []),
+        ...(f.ativo ? [{ rotulo: 'Programar férias', classe: 'principal', fazer: () => programarFerias(vm.novasFerias(f.nome)) }] : []),
         ...(f.ativo ? [{ rotulo: 'Demitir', classe: 'cli-fp-demitir', fazer: () => void abrirPedido('demissao', vm.novaDemissao(f.nome)) }] : []),
       ]}>
         <dl className="cli-fp-dados">
@@ -505,7 +356,7 @@ export function DepartamentoPessoal(props: DaCasca) {
    *  admissão não liberada, a própria empresa completa e libera */
   const fichaDoRh = (c: VM['rhnet'][number]) => (
     <PainelDaPessoa nome={c.nome} cargo={c.tipo} aoFechar={fechar}
-      acoes={c.podeCompletar ? [{ rotulo: 'Completar e liberar', classe: 'principal', fazer: () => void abrirPedido('admissao', vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada })) }] : []}>
+      acoes={c.podeCompletar ? [{ rotulo: 'Completar e liberar', classe: 'principal', fazer: () => setAdmissao(vm.completarAdmissao({ id: c.id, nome: c.nome, entrada: c.pe.entrada })) }] : []}>
       <dl className="cli-fp-dados">
         {c.selo && <Dado rotulo="Situação"><Situacao tom={c.selo.tom}>{c.situacao}</Situacao></Dado>}
         <Dado rotulo="Entrada" sub={haQuanto(c.tempo)}>{c.pe.entrada}</Dado>
@@ -527,33 +378,30 @@ export function DepartamentoPessoal(props: DaCasca) {
     e.currentTarget.querySelector<HTMLElement>('[data-aba="' + nova + '"]')?.focus();
   };
 
-  const { ativos, vencendo, socios } = vm.numeros;
-  // um número só: quem está na lista (só com o sócio do RH NET, ele)
-  const naLista = vm.funcionarios.length + vm.rhnet.length, soUma = vm.quem === 'contratados' || vm.quem === 'experiencia';
-  const [quantos, unidade]: [number, string] = soUma ? [naLista, vm.quem === 'experiencia' ? 'em experiência' : naLista === 1 ? 'contratado' : 'contratados'] : vm.mostrarSaidas ? [vm.saidas, vm.saidas === 1 ? 'inativo' : 'inativos']
-    : ativos || !socios ? [ativos, ativos === 1 ? 'ativo' : 'ativos'] : [socios, socios === 1 ? 'sócio no pró-labore' : 'sócios no pró-labore'];
-  // quem está na lista e não entra na conta dos ativos: sem dizer, "5 ativos" com 7 linhas não fecha
-  const emAdmissao = vm.rhnet.filter(c => c.selo).length;
-  const tambem = soUma || vm.mostrarSaidas || !ativos ? '' : [socios > 0 && socios + (socios === 1 ? ' sócio' : ' sócios'), emAdmissao > 0 && emAdmissao + ' em admissão'].filter(Boolean).join(' e ');
   const colunaDoTempo = vm.mostrarSaidas ? 'Saiu em' : 'Registrado há';
   const temSelo = [...vm.funcionarios, ...vm.rhnet].some(x => x.selo);
   // sem o salário de ninguém (o cadastro do DP não traz), a coluna sai: só com traços, não diz nada (29/12/2026)
   const temSalario = vm.funcionarios.some(f => typeof f.pe.salario === 'number');
   const custo = vm.custoDoMes, h = custo?.holerite;
   const { datas, comeca, dias } = vm.calendario;
+  const pedidos = (
+    <div role="group" aria-label="Pedidos do RH">
+      <button type="button" className={celular ? undefined : 'btn btn-primary'} aria-label="Solicitar admissão" onClick={pedirAdmissao}>
+        <Icone nome="plus" width={17} height={17} /><span className="longo">Solicitar admissão</span><span className="curto">Admissão</span>
+      </button>
+      <button type="button" className={celular ? undefined : 'btn'} aria-label="Programar férias" onClick={() => programarFerias(vm.novasFerias())}>
+        <Icone nome="calendar" width={17} height={17} /><span className="longo">Programar férias</span><span className="curto">Férias</span>
+      </button>
+    </div>
+  );
   const paraProgramar = vm.ferias.filter(x => x.podeProgramar), emDia = vm.ferias.filter(x => !x.podeProgramar);
   return (
     <>
-      <div className="cli-rg-cabeca">
-        <div className="cli-titulo"><div><MarcaDaTela /><h1 className="page-title">RH</h1><AjudaDaTela /></div></div>
-        <div className="cli-rh-barra">
-          <Pilulas itens={[
-            { id: 'admissao', rotulo: 'Solicitar admissão', icone: 'plus', classe: 'btn-primary', onClick: () => void abrirPedido('admissao', rascunho.current ?? vm.novaAdmissao()) },
-            // na aba Férias, cada pessoa já tem o Programar
-            ...(vm.aba === 'ferias' && vm.ferias.length ? [] : [{ id: 'ferias', rotulo: 'Programar férias', icone: 'calendar' as const, onClick: () => void abrirPedido('ferias', vm.novasFerias()) }]),
-          ]} />
-        </div>
-      </div>
+      {/* sem título na tela: o menu já diz onde a pessoa está (29/12/2026: "tira esse titulo, para aproveitar espaco") */}
+      <h1 className="sr-only">RH</h1>
+      {/* os dois pedidos: no celular, na barrinha do alto com a empresa; no computador, na linha das abas (29/12/2026: "deixa esses
+          botoes na tela debaixo no pc") */}
+      {celular && topo && createPortal(<div className="cli-abas-topo cli-rh-topo">{pedidos}<AjudaDaTela /></div>, topo)}
 
       <div className="cli-rg-barra">
         <nav className="cli-fat-abas cli-rg-abas" role="tablist" aria-label="Partes do RH" onKeyDown={andarNasAbas}>
@@ -565,6 +413,7 @@ export function DepartamentoPessoal(props: DaCasca) {
         </nav>
         {/* um mês só para a aba Folha: o custo e os documentos mudam juntos */}
         {vm.aba === 'folha' && vm.meses.length > 1 && <span className="cli-biblioteca-mes-campo cli-rg-mes"><CampoEscolha rotulo="Mês da folha" valor={vm.mes} opcoes={vm.meses} onMudar={vm.mudarMes} /></span>}
+        {!celular && <div className="cli-rh-pedidos">{pedidos}<AjudaDaTela /></div>}
       </div>
 
       <div id="cli-rg-painel" className="cli-q-grade cli-rg-painel" role="tabpanel" aria-labelledby={'cli-rg-aba-' + vm.aba}>
@@ -572,22 +421,17 @@ export function DepartamentoPessoal(props: DaCasca) {
         {vm.aba === 'equipe' && <div className="largo cli-rg-juntos"><Quadro className="cli-reg-equipe">
           {vm.temFuncionarios || vm.temRhNet ? (
             <>
-              <div className="cli-rg-alto">
-                <Valor v={String(quantos)} unidade={unidade} />
-                {tambem && <span className="cli-rg-tambem">{tambem}</span>}
-                {/* o número das férias leva à aba Férias e já abre o pedido de quem tem mais pressa (23/11/2026) */}
-                {vencendo > 0 && vm.quem === 'ativos' && <button type="button" className="cli-rg-vencendo" onClick={() => { vm.escolherAba('ferias'); void abrirPedido('ferias', vm.novasFerias(vm.primeiraParaTirar)); }}>{vencendo} com férias vencendo<Icone nome="chevronRight" width={14} height={14} /></button>}
-                {/* a busca e o filtro só com funcionário pelas guias (só com o sócio do RH NET, não há o que filtrar) */}
-                {vm.temFuncionarios && <div className="cli-rg-procurar">
-                  <div className="cli-rg-filtro" role="group" aria-label="Quem mostrar">
-                    {vm.filtros.map(x => <button key={x.id} type="button" aria-pressed={x.ativo} title={x.id === 'experiencia' ? 'Até 90 dias da admissão' : undefined} onClick={x.escolher}>{x.rotulo}</button>)}
-                  </div>
-                  <label className="cli-busca cli-reg-busca">
-                    <Icone nome="search" width={17} height={17} />
-                    <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Nome, CPF ou matrícula" aria-label="Buscar funcionário" />
-                  </label>
-                </div>}
-              </div>
+              {/* só o filtro e a busca (29/12/2026: "tira esses 5 ativos, 1 socio e 1 em adimissao ... remove esse 1 com ferias vencendo tbm");
+                  sem funcionário pelas guias (só o sócio do RH NET), não há o que filtrar */}
+              {vm.temFuncionarios && <div className="cli-rg-procurar">
+                <div className="cli-rg-filtro" role="group" aria-label="Quem mostrar">
+                  {vm.filtros.map(x => <button key={x.id} type="button" aria-pressed={x.ativo} title={x.id === 'experiencia' ? 'Até 90 dias da admissão' : undefined} onClick={x.escolher}>{x.rotulo}</button>)}
+                </div>
+                <label className="cli-busca cli-reg-busca">
+                  <Icone nome="search" width={17} height={17} />
+                  <input type="text" value={vm.busca} onChange={e => vm.mudarBusca(e.target.value)} placeholder="Nome, CPF ou matrícula" aria-label="Buscar funcionário" />
+                </label>
+              </div>}
               {vm.funcionarios.length || vm.rhnet.length ? <div className={'cli-rg-tabela' + (temSelo ? '' : ' sem-selo') + (temSalario ? '' : ' sem-salario')} style={{ ['--pessoas' as string]: vm.funcionarios.length + vm.rhnet.length }}>
                 <div className="cli-rg-cabecalho" aria-hidden="true"><span>Pessoa</span><span className="cli-rg-selo">Situação</span><span>{colunaDoTempo}</span><span>Salário</span></div>
                 <ListaDoQuadro>
@@ -636,7 +480,7 @@ export function DepartamentoPessoal(props: DaCasca) {
                     <Avatar nome={x.nome} tamanho={38} />
                     <span className="cli-q-nome"><b>{x.nome}</b><small>{x.frase}</small></span>
                     {x.podeProgramar && <Situacao tom={x.tom}>{x.falta}</Situacao>}
-                    {x.podeProgramar && <button type="button" className="btn cli-q-pilula pequena" aria-label={'Programar férias de ' + x.nome} onClick={() => void abrirPedido('ferias', vm.novasFerias(x.nome))}>Programar</button>}
+                    {x.podeProgramar && <button type="button" className="btn cli-q-pilula pequena" aria-label={'Programar férias de ' + x.nome} onClick={() => programarFerias(vm.novasFerias(x.nome))}>Programar</button>}
                   </li>
                 ))}
               </ListaDoQuadro>
@@ -671,6 +515,11 @@ export function DepartamentoPessoal(props: DaCasca) {
 
       </div>
       {pessoaAberta ? ficha(pessoaAberta) : doRhAberto && fichaDoRh(doRhAberto)}
+      {ferias && <JanelaDeFerias inicial={ferias} equipe={vm.equipeDasFerias} hoje={vm.hoje} fechar={() => setFerias(null)}
+        enviar={async f => { const problema = await vm.pedir('ferias', f, true); if (!problema) setFerias(null); return problema; }} />}
+      {admissao && <JanelaDeAdmissao inicial={admissao} cargos={vm.cargos} hoje={vm.hoje}
+        enviar={async a => { const problema = await vm.pedir('admissao', a, true); if (!problema) { if (!a.idNoRhNet) rascunho.current = null; setAdmissao(null); } return problema; }}
+        fechar={a => { if (!a.idNoRhNet) rascunho.current = a; setAdmissao(null); }} />}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar}
         onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} />}
     </>

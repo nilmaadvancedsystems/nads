@@ -1,0 +1,21 @@
+/* o calendário das férias na largura toda da janela, com dias bons de tocar */
+.cli-app.cli-ferias-etapas .cli-pf-cal{padding:4px 0 0;border:0;border-radius:0;background:none;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-topo{margin-bottom:10px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-topo b{font-size:16px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-topo .icon-btn{width:44px;height:44px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-passo{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px;color:var(--ink-muted);font-size:13.5px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-etapa i{width:20px;height:20px;font-size:11.5px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-sem{height:26px;font-size:12px;font-weight:500;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-grade{row-gap:2px;margin:0;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-dia{height:44px;font-size:15.5px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-dia > span{width:40px;height:40px;}
+.cli-app.cli-ferias-etapas .cli-pf-cal-legenda{margin-top:8px;padding-top:10px;font-size:12.5px;}
+.cli-app.cli-ferias-etapas .cli-pf-sugestao{margin:0;padding:10px 12px;font-size:13.5px;}
+.cli-app .cli-ferias-periodo{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;padding:0 4px;font-size:15px;}
+.cli-app .cli-ferias-periodo span{color:var(--ink-muted);}
+.cli-app.cli-ferias-etapas :is(.cli-pf-aviso,.cli-pf-resumo){margin:0;}
+.cli-app.cli-rec.cli-ferias-etapas ul.cli-pf-resumo{padding:12px 14px;}
+.cli-app.cli-rec.cli-ferias-etapas .cli-pf-aviso ul{padding-left:16px;list-style:disc;}
+/* no toque, o dia não fica com a marca do mouse */
+@media (hover:none){.cli-app.cli-ferias-etapas .cli-pf-cal-dia:not(.ini,.fim):hover:not(:disabled) > span{background:none;}}
+.cli-app.cli-ferias-etapas .cli-rec-nome small:is(.t-ruim,.t-atencao){color:var(--warn);}

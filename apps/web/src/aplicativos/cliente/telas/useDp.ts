@@ -10,6 +10,7 @@ import { formatoPeloNome, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
+import { oculto } from '../dados/ocultos';
 import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
@@ -96,7 +97,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // o banco recusou (link revogado) ou caiu a internet: a frase vem pronta do repositório
       return e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.';
     }
-    toast('Pedido enviado ao escritório. Acompanhe em Solicitações.');
+    toast('Pedido enviado ao escritório.' + (oculto('chamados.tela') ? '' : ' Acompanhe em Solicitações.'));
     return '';
   }
 
@@ -107,7 +108,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     if (antigo?.sobPedido && !(antigo.partes > 0)) toast('Buscando o arquivo no escritório. Leva alguns segundos.');
     try {
       const r = await repoAreaCliente.baixarDocumentoDp(token, id);
-      if (r) baixarArquivo(r.nome, r.arquivo); else toast('Não achamos este arquivo agora. Tente de novo em alguns minutos ou peça ao escritório em Solicitações.');
+      if (r) baixarArquivo(r.nome, r.arquivo); else toast('Não achamos este arquivo agora. Tente de novo em alguns minutos ou peça ao escritório.');
     } finally { setBaixando(''); }
   }
 
@@ -199,11 +200,6 @@ export function useDp({ token, area, hoje }: DaCasca) {
     ],
     // as férias (13/11/2026: os avisos de férias)
     ferias,
-    // os números do alto da equipe (28/12/2026)
-    numeros: { ativos: funcionarios.filter(f => f.ativo).length + doSistema, vencendo: feriasUrgentes, socios },
-    // quem vem primeiro para programar (a lista já vem pela urgência): o link "com férias para tirar" abre o pedido dela
-    // (23/11/2026: "quando eu clicar aqui quero que abra a requisiçao de ferias")
-    primeiraParaTirar: ferias.find(x => x.podeProgramar)?.nome,
     // (16/11/2026: "muita informação") a nota do pé das férias numa frase; o resumo é do quadro da equipe no Início
     notaDasFerias: notaDasFerias(feriasFonte),
     resumo: resumoDoRegistro({ ativos: funcionarios.filter(f => f.ativo).length + doSistema, paraTirar: feriasParaTirar, urgentes: feriasUrgentes, socios }),
@@ -287,9 +283,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
       docs: docsDe(f.id).sort((x, y) => y.competencia.localeCompare(x.competencia)).map(d => linhaDoDoc(d, true)),
     })),
     ativosN: funcionarios.filter(f => f.ativo).length,
-    saidas: funcionarios.filter(f => !f.ativo).length,
     mostrarSaidas, quem,
-    filtros: [{ id: 'ativos' as const, rotulo: 'Ativos' }, { id: 'contratados' as const, rotulo: 'Contratados' }, { id: 'experiencia' as const, rotulo: 'Em experiência' },
+    filtros: [{ id: 'ativos' as const, rotulo: 'Ativos' }, { id: 'contratados' as const, rotulo: 'Contratados' }, { id: 'experiencia' as const, rotulo: 'Experiência' },
       ...(funcionarios.some(f => !f.ativo) ? [{ id: 'inativos' as const, rotulo: 'Inativos' }] : [])].map(x => ({ ...x, ativo: x.id === quem, escolher: () => setQuem(x.id) })),
     vista, verDoc: (id: string) => vista.ver(id, () => repoAreaCliente.baixarDocumentoDp(token, id)),
     // o mesmo padrão da Central (13/11/2026): as setas andam pelos documentos do mês; a folha do mês num .zip

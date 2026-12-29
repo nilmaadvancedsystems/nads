@@ -19,8 +19,8 @@ export function LinhaDePaga({ paga, ocupado, onComprovante }: { paga: GuiaPaga; 
       <span className="cli-g-valor cli-valor">{formatos.reais(paga.valor)}</span>
       <span className="cli-g-acoes">
         {paga.temComprovante && (
-          <button type="button" className="icon-btn" disabled={ocupado} title="Baixar o comprovante" aria-label={'Baixar o comprovante de ' + paga.nome} onClick={() => onComprovante(paga.id)}>
-            <Icone nome="fileDown" width={16} height={16} />
+          <button type="button" className="icon-btn" disabled={ocupado} title="Ver o comprovante" aria-label={'Ver o comprovante de ' + paga.nome} onClick={() => onComprovante(paga.id)}>
+            <Icone nome="olho" width={16} height={16} />
           </button>
         )}
       </span>

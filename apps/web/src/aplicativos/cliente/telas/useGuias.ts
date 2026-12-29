@@ -9,12 +9,11 @@ import { useLocation } from 'react-router';
 import type { TipoDoQuadradinho } from '../dados/areaCliente';
 import { baixarArquivo } from '../dados/baixar';
 import { nomeDoZip } from '../dados/biblioteca';
-import { doisUltimosMeses, guiasAPagar, QUADROS_DA_LISTA, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada, type QuadroDaLista } from '../dados/guiasDoMes';
+import { doisUltimosMeses, guiasAPagar, QUADROS_DA_LISTA, quandoVence, ultimasGuias, type GuiaEnviada, type QuadroDaLista } from '../dados/guiasDoMes';
 import { assuntoDaGuia, chaveDoMes, empresaDaMensagem, mensagemParaSona } from '../dados/regras';
 import { repoAreaCliente } from '../dados/repo';
-import { tituloDaGuiaNova } from '../dados/visaoGeral';
+import { textoDoRecalculo, type ItemDoRecalculo } from '../dados/recalculo';
 import { carimbarGuia } from '../partes/movimentosDaTela';
-import { useJanelaDoComprovante } from './JanelaDeEnvio';
 import type { DaCasca, PedidoDaTela } from './useAreaCliente';
 import { useBaixarVarios } from './useBaixarVarios';
 import { usePixDaGuia } from './usePixDaGuia';
@@ -25,9 +24,7 @@ export type AbaDasGuias = 'apagar' | 'pagas' | 'todas';
 /** Uma ação do que está aberto: a primeira é a principal; `leve` = as de menos uso, embaixo. */
 export interface AcaoDaGuia {
   rotulo: string; icone: NomeIcone; fazer: () => void; ocupado?: boolean; leve?: boolean;
-  /** copiar e baixar: o próprio botão mostra que deu (29/12/2026) */ vivo?: { feito: string; fazer: () => Promise<boolean> };
 }
-const viva = (rotulo: string, icone: NomeIcone, feito: string, fazer: () => Promise<boolean>, resto: { ocupado?: boolean; leve?: boolean } = {}): AcaoDaGuia => ({ rotulo, icone, fazer: () => { void fazer(); }, vivo: { feito, fazer }, ...resto });
 export interface ItemAPagar {
   id: string; /** null = o parcelamento (sem logo de órgão) */ tipo: TipoDoQuadradinho | null; nome: string; /** 'mm/aaaa' */ ref: string; /** a segunda linha do parcelamento */ sub: string; valor: number;
   quando: { texto: string; tom: '' | 'vencida' | 'hoje' }; grupo: QuadroDaLista; vence: number; /** uma frase embaixo do valor */ nota: string; acoes: AcaoDaGuia[];
@@ -37,10 +34,13 @@ const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 /** as que saem com QR do Pix; a do município quase nunca tem */
 const COM_PIX = new Set(['DAS', 'DARF', 'DAE', 'FGTS']);
 
+/** o id da janela quando o que está aberto é um comprovante: só para ver */
+const DO_COMPROVANTE = 'comprovante:';
+const diaIso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
 export function useGuias(props: DaCasca) {
-  const { token, area, hoje, irPara, copiar, marcarGuiaPaga } = props;
+  const { token, area, hoje, copiar, marcarGuiaPaga } = props;
   const { toast, modal } = useRetorno();
-  const abrirComprovante = useJanelaDoComprovante(props);
   const { state } = useLocation();
   const pedido = (state ?? {}) as PedidoDaTela;
   const [abaBruta, setAba] = useState<AbaDasGuias>(pedido.busca || pedido.todas ? 'todas' : 'apagar');
@@ -52,7 +52,7 @@ export function useGuias(props: DaCasca) {
   const vista = useVisualizar();
   const verGuia = (id: string) => vista.ver(id, () => repoAreaCliente.baixarGuia(token, id));
   const verEnviada = (g: GuiaEnviada) => vista.ver(g.id, () => (g.origem === 'documento' ? repoAreaCliente.baixarDocumento(token, g.id) : repoAreaCliente.baixarGuia(token, g.id)));
-  const zip = useBaixarVarios();
+  const zip = useBaixarVarios({ emZip: true });
 
   async function salvar(id: string, pegar: typeof repoAreaCliente.baixarGuia, semArquivo: string): Promise<boolean> {
     setBaixando(s => new Set(s).add(id));
@@ -64,11 +64,22 @@ export function useGuias(props: DaCasca) {
   }
   const baixar = (id: string) => salvar(id, repoAreaCliente.baixarGuia, 'Não achamos o arquivo desta guia. Fale com o escritório.');
 
-  const pedirNova = (titulo: string) => irPara('chamados', { novoChamado: { tipo: 'documento', titulo } });
+  /** a janela Recalcular aberta, com os ids já marcados (29/12/2026) */
+  const [recalculando, setRecalculando] = useState<{ ids: readonly string[]; umaSo?: boolean } | null>(null);
+  async function pedirRecalculo(itens: ItemDoRecalculo[]) {
+    try {
+      if (await repoAreaCliente.abrirChamado(token, { tipo: 'documento', texto: textoDoRecalculo(itens) })) {
+        setRecalculando(null);
+        toast('Pedido enviado. A guia nova aparece aqui quando o escritório mandar.');
+      } else toast('Não deu para enviar o pedido. Fale com o escritório.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.');
+    }
+  }
   /** "Já paguei" (26/11/2026): confirma e a guia sai do "A pagar" neste aparelho */
   const jaPaguei = (g: ac.GuiaDoCliente) => {
     const nome = ac.rotuloDaGuia(g);
-    void modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + formatos.reais(g.valor) + ' sai da lista de guias a pagar neste aparelho e continua em Todas. O escritório não é avisado: se quiser, envie o comprovante.',
+    void modal<boolean>({ titulo: 'Já pagou esta guia?', corpo: nome + ' de ' + formatos.reais(g.valor) + ' sai da lista de guias a pagar neste aparelho e continua em Todas. O escritório não é avisado: se quiser, mande o comprovante em Documentos.',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Já paguei', valor: true, variante: 'btn-primary' }] })
       .then(sim => {
         if (!sim) return;
@@ -90,19 +101,18 @@ export function useGuias(props: DaCasca) {
   const daGuia = (g: ac.GuiaDoCliente): ItemAPagar => {
     const vencida = g.situacao === 'vencida', codigo = vencida ? '' : area.codigos[g.id] ?? '';
     const enviado = ac.comprovanteDaGuia(g, area.envios), dia = enviado ? formatos.diaEmBrasilia(enviado.recebidoEm) : '';
-    const doPix: AcaoDaGuia[] = pix.podeCopiar(g) ? [viva('Copiar Pix', 'copiar', 'Copiado', () => pix.copiar(g), { ocupado: !!pix.lendo })] : [];
-    const doPdf: AcaoDaGuia[] = g.temPdf ? [viva(vencida ? 'Baixar a vencida' : 'Baixar', 'download', 'Baixado', () => baixar(g.id), { ocupado: baixando.has(g.id) })] : [];
+    const doPix: AcaoDaGuia[] = pix.podeCopiar(g) ? [{ rotulo: 'Copiar Pix', icone: 'pix', fazer: () => pix.copiar(g), ocupado: !!pix.lendo }] : [];
+    const doPdf: AcaoDaGuia[] = g.temPdf ? [{ rotulo: vencida ? 'Baixar a vencida' : 'Baixar', icone: 'download', fazer: () => baixar(g.id), ocupado: baixando.has(g.id) }] : [];
     return {
       id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), sub: '', valor: g.valor,
       quando: quandoVence(g.situacao, g.vencimento), grupo: vencida ? 'vencidas' : 'avencer', vence: venceEm(g.vencimento),
       nota: dia ? 'Comprovante enviado em ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : vencida ? 'A vencida não passa no banco.' : '',
       acoes: [
-        ...(vencida ? [{ rotulo: 'Pedir guia nova', icone: 'repeat' as const, fazer: () => pedirNova(tituloDaGuiaNova(g)) }] : []),
+        ...(vencida ? [{ rotulo: 'Recalcular', icone: 'repeat' as const, fazer: () => setRecalculando({ ids: [g.id], umaSo: true }), leve: true }] : []),
         ...(COM_PIX.has(g.tipo) ? [...doPix, ...doPdf] : [...doPdf, ...doPix]),
-        ...(codigo ? [viva('Copiar o código de barras', 'copiar', 'Copiado', () => copiar(codigo, 'Código', true), { leve: true })] : []),
+        ...(codigo ? [{ rotulo: 'Copiar o código de barras', icone: 'barras' as const, fazer: () => copiar(codigo, 'Código'), leve: true }] : []),
         ...(g.temPdf ? [ver(g.id)] : []),
         ...(marcarGuiaPaga ? [{ rotulo: 'Já paguei', icone: 'check' as const, fazer: () => jaPaguei(g), leve: true }] : []),
-        { rotulo: 'Enviar o comprovante', icone: 'upload', fazer: () => abrirComprovante(g), leve: true },
       ],
     };
   };
@@ -112,9 +122,9 @@ export function useGuias(props: DaCasca) {
     id: h.id, tipo: 'HON', nome: 'Honorários do escritório', ref: mesBr(h.competencia), sub: '', valor: h.valor,
     quando: semSituacao(h.vencimento), grupo: 'outros', vence: venceEm(h.vencimento), nota: '',
     acoes: [
-      ...(h.pix ? [viva('Copiar Pix', 'copiar', 'Copiado', () => copiar(h.pix!, 'Pix copia e cola', true))] : []),
-      ...(h.temPdf ? [viva('Baixar o boleto', 'download', 'Baixado', () => baixar(h.id), { ocupado: baixando.has(h.id) })] : []),
-      ...(h.linha ? [viva('Copiar o código de barras', 'copiar', 'Copiado', () => copiar(h.linha!, 'Código', true), { leve: true })] : []),
+      ...(h.pix ? [{ rotulo: 'Copiar Pix', icone: 'pix' as const, fazer: () => copiar(h.pix!, 'Pix copia e cola') }] : []),
+      ...(h.temPdf ? [{ rotulo: 'Baixar o boleto', icone: 'download' as const, fazer: () => baixar(h.id), ocupado: baixando.has(h.id) }] : []),
+      ...(h.linha ? [{ rotulo: 'Copiar o código de barras', icone: 'barras' as const, fazer: () => copiar(h.linha!, 'Código'), leve: true }] : []),
       ...(h.temPdf ? [{ ...ver(h.id), rotulo: 'Ver o boleto' }] : []),
     ],
   });
@@ -127,7 +137,8 @@ export function useGuias(props: DaCasca) {
     })),
   ];
   const vencidas = r.guias.filter(g => g.situacao === 'vencida');
-  const pedirTodasNovas = vencidas.length > 1 ? { rotulo: 'Pedir as ' + vencidas.length + ' novas', fazer: () => pedirNova(tituloDasGuiasNovas(vencidas)) } : null;
+  // um botão só para todas as vencidas; abre a janela com todas marcadas
+  const pedirTodasNovas = vencidas.length ? { rotulo: 'Recalcular', fazer: () => setRecalculando({ ids: vencidas.map(g => g.id) }) } : null;
   // o botão da linha é a primeira ação; com mais de uma vencida, o pedido é um só, no alto do quadro
   const grupos = QUADROS_DA_LISTA.map(g => {
     const doQuadro = itens.filter(i => i.grupo === g.id).sort((a, b) => a.vence - b.vence);
@@ -151,8 +162,8 @@ export function useGuias(props: DaCasca) {
     totalSub: r.guias.length + (r.guias.length === 1 ? ' guia a pagar' : ' guias a pagar'), vencidas: vencidas.length ? vencidas.length + (vencidas.length === 1 ? ' vencida' : ' vencidas') : '',
     grupos, aberto,
     escolher: (id: string) => setAberto(aberto === id ? '' : id),
-    comPdf: comPdf.length, juntando: zip.juntando, separados: zip.separados,
-    baixarTodas: () => { void zip.baixarVarios(comPdf, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
+    juntando: zip.juntando,
+    baixarVarias: (ids: readonly string[]) => { void zip.baixarVarios(ids, id => repoAreaCliente.baixarGuia(token, id), nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', chaveDoMes(hoje), 'Guias a pagar')); },
     // sem nada a pagar, as últimas guias enviadas (28/12/2026: "melhora isso", o cartão ficava oco)
     // nas mesmas colunas das guias a pagar; o vencimento só quando a Área tem o de todas (uma data solta deixava a coluna quase vazia), sem dizer se foi paga (29/12/2026)
     // só os dois últimos meses, um bloco por mês com o total, como as guias a pagar ("aqui tá separado", "não deixa tantas guias ali")
@@ -162,10 +173,16 @@ export function useGuias(props: DaCasca) {
     })) })),
     // ---------- as pagas ----------
     pagas: [...area.pagas].sort((a, b) => venceEm(b.pagoEm) - venceEm(a.pagoEm)).map(p => ({
-      id: p.id, tipo: p.tipo ?? null, nome: p.nome, ref: mesBr(p.competencia), sub: 'Paga em ' + p.pagoEm.slice(0, 5), valor: formatos.reais(p.valor), ocupado: baixando.has(p.id),
-      comprovante: p.temComprovante ? () => salvar(p.id, repoAreaCliente.baixarComprovante, 'O comprovante ainda não chegou. Fale com o escritório.') : null,
+      id: p.id, tipo: p.tipo ?? null, nome: p.nome, ref: mesBr(p.competencia), sub: 'Paga em ' + p.pagoEm.slice(0, 5), pagaEm: p.pagoEm, valor: formatos.reais(p.valor), ocupado: vista.abrindo === DO_COMPROVANTE + p.id,
+      // o comprovante é só para ver (29/12/2026: "O comprovante nao tem como baixar, ele vai mandar pra sona arquivar")
+      comprovante: p.temComprovante ? () => { void vista.ver(DO_COMPROVANTE + p.id, () => repoAreaCliente.baixarComprovante(token, p.id)); } : null,
     })),
+    recalculo: recalculando && vencidas.length ? {
+      marcadas: recalculando.ids, umaSo: recalculando.umaSo, hoje: diaIso(hoje), fechar: () => setRecalculando(null), pedir: pedirRecalculo,
+      guias: vencidas.map(g => ({ id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), ref: mesBr(g.competencia), valor: formatos.reais(g.valor) })),
+    } : null,
     // ---------- a janela ----------
+    soVer: !!vista.aberto?.id.startsWith(DO_COMPROVANTE),
     vista, setas: vista.setas(comPdf, id => repoAreaCliente.baixarGuia(token, id)),
     copiarPixDaAberta: pix.copiarDaAberta, copiarDaAberta: codigoDaAberta ? () => copiar(codigoDaAberta, 'Código') : undefined,
     mensagemDaAberta: guiaNaJanela ? mensagemParaSona(assuntoDaGuia(guiaNaJanela), empresaDaMensagem(area.resumo?.empresas, guiaNaJanela.id)) : '',

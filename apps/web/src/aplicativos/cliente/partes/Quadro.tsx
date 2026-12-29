@@ -7,6 +7,7 @@ import { Icone, type NomeIcone } from '@nads/ui';
 import type { ReactNode } from 'react';
 import { partesDoValor } from '../dados/painelDoInicio';
 import { useNumeroQueRola } from './numeroQueRola';
+import { NumeroQueSobe } from './NumeroQueSobe';
 
 /** Os reais já escritos ("R$ 1.284,37") também se partem nos centavos. */
 const partes = (v: number | string) => { if (typeof v === 'number') return partesDoValor(v); const m = /^(.*\d)(,\d\d)$/.exec(v); return { inteiro: m?.[1] ?? v, centavos: m?.[2] ?? '' }; };
@@ -14,11 +15,11 @@ const partes = (v: number | string) => { if (typeof v === 'number') return parte
 /** O número do quadro. Um valor em reais leva os centavos pequenos no alto; qualquer outro texto sai como veio. `unidade` diz o que
  *  ele conta ("5 ativos"). `rola`: o nome dele, para rolar do valor de antes até o novo (29/12/2026), também na troca de empresa. */
 export function Valor({ rola, ...x }: DoValor & { rola?: string }) { return rola ? <ValorQueRola {...x} nome={rola} /> : <ValorParado {...x} />; }
-interface DoValor { v: number | string; grande?: boolean; unidade?: string; className?: string }
+interface DoValor { v: number | string; grande?: boolean; unidade?: string; /** sobe de zero ao abrir */ conta?: boolean; className?: string }
 const ValorQueRola = ({ nome, ...x }: DoValor & { nome: string }) => <ValorParado {...x} v={useNumeroQueRola(x.v, nome)} />;
-function ValorParado({ v, grande, unidade, className = '' }: DoValor) {
+function ValorParado({ v, grande, unidade, conta, className = '' }: DoValor) {
   const p = partes(v);
-  return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{p.inteiro}{p.centavos && <small>{p.centavos}</small>}{unidade && <span className="cli-q-unidade"> {unidade}</span>}</strong>;
+  return <strong className={'cli-q-valor' + (grande ? ' grande' : '') + (className ? ' ' + className : '')}>{conta ? <NumeroQueSobe texto={p.inteiro} /> : p.inteiro}{p.centavos && <small>{p.centavos}</small>}{unidade && <span className="cli-q-unidade"> {unidade}</span>}</strong>;
 }
 
 /** O quadro. Com `onAbrir`, o nome vira o botão que abre a tela dele (recebe o quadro, para ele crescer até ela). */

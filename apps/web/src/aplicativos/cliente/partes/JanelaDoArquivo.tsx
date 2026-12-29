@@ -15,7 +15,7 @@ export interface ArquivoAberto { nome: string; url: string; tipo: string; /** as
   /** aberto de dentro de um .zip: volta para a lista dele */ voltar?: () => void }
 
 export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onProximo, posicao, abrindo, sub, acoes, onCompartilhar, onCopiarCodigo, onCopiarPix, falar }: {
-  arquivo: ArquivoAberto; onBaixar: () => void; onFechar: () => void;
+  arquivo: ArquivoAberto; /** sem ele, é só para ver (o comprovante) */ onBaixar?: () => void; onFechar: () => void;
   /** o Compartilhar do celular e o código de barras da guia aberta (28/12/2026), quando houver */
   onCompartilhar?: () => void; onCopiarCodigo?: () => void; /** o Pix lido do QR da guia */ onCopiarPix?: () => Promise<boolean>;
   /** falar com a Sona sobre o que está aberto (28/12/2026): abre o WhatsApp já com o assunto; a equipe usa a janela sem ele */
@@ -56,10 +56,10 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
           {sub ? <span className="cli-arquivo-nome"><b title={arquivo.nome}>{arquivo.nome}</b><span className="hint" style={{ display: 'block', margin: 0 }}>{sub}</span></span>
             : <b className="cli-arquivo-nome" title={arquivo.nome}>{arquivo.nome}</b>}
           {acoes}
-          {onCopiarPix && <BotaoVivo key={arquivo.nome} className="btn cli-arquivo-pix" fazer={onCopiarPix} title="Copiar o Pix copia e cola" icone="copiar" rotulo="Copiar Pix" feito="Copiado" />}
-          {onCopiarCodigo && <button type="button" className="btn cli-arquivo-codigo" onClick={onCopiarCodigo} title="Copiar o código de barras" aria-label="Copiar o código de barras"><Icone nome="copiar" width={16} height={16} /><span>Copiar código</span></button>}
+          {onCopiarPix && <BotaoVivo key={arquivo.nome} className="btn cli-arquivo-pix" fazer={onCopiarPix} title="Copiar o Pix copia e cola" icone="pix" rotulo="Copiar Pix" feito="Copiado" />}
+          {onCopiarCodigo && <button type="button" className="btn cli-arquivo-codigo" onClick={onCopiarCodigo} title="Copiar o código de barras" aria-label="Copiar o código de barras"><Icone nome="barras" width={16} height={16} /><span>Copiar código</span></button>}
           {onCompartilhar && <button type="button" className="icon-btn" onClick={onCompartilhar} aria-label="Compartilhar" title="Compartilhar"><Icone nome="aviao" width={16} height={16} /></button>}
-          <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>
+          {onBaixar && <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>}
           <button type="button" className="icon-btn cli-arquivo-fechar" onClick={onFechar} aria-label="Fechar" title="Fechar"><Icone nome="x" width={16} height={16} /></button>
         </header>
         <div className={'cli-arquivo-corpo' + (abrindo ? ' abrindo' : '')}>

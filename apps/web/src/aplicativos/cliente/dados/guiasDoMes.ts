@@ -29,10 +29,6 @@ export function grupoAPagar(vencimento: string, hoje: Date, ehGuia: boolean): Gr
   return dias < 0 ? (ehGuia ? 'vencidas' : 'outros') : dias <= 7 ? 'semana' : 'depois';
 }
 
-/** O pedido de uma vez das guias novas de todas as vencidas. */
-export const tituloDasGuiasNovas = (guias: readonly ac.GuiaDoCliente[]) =>
-  'Guias novas: ' + guias.map(g => ac.rotuloDaGuia(g) + ' (competência ' + g.competencia.slice(5, 7) + '/' + g.competencia.slice(0, 4) + ')').join('; ');
-
 /**
  * A frase de cada guia a pagar (16/11/2026, "muita informação"): só a data, sem o "daqui a N dias". `tom` pinta a frase
  * da vencida e da que vence hoje. A data que não deu para ler fica na situação.

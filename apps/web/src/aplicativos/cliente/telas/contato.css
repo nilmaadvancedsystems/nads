@@ -1,36 +1,15 @@
-/* Fale com o escritório (prefixo cli-fo-), 28/12/2026, pela janela de conversa da Intercom: a pergunta e a caixa de escrever são a
-   tela; os contatos ficam numa coluna solta, sem quadro. */
+/* Fale com o escritório (prefixo cli-fo-): o botão do WhatsApp, os contatos soltos, sem quadro, e o mapa (29/12/2026) */
 .cli-app .cli-fo{container-type:inline-size;}
-.cli-app .cli-fo-grade{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:24px;}
-.cli-app .card.cli-q.cli-fo-escrever{padding:24px 28px 28px;}
-.cli-app .cli-fo-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-size:16px;color:var(--ink-muted);}
-.cli-app .cli-fo-situacao i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink-muted);}
-.cli-app .cli-fo-situacao.aberto i{background:var(--success-ink);}
-.cli-app .cli-fo-situacao b{font-weight:500;color:var(--ink);}
-.cli-app .cli-fo-escrever h2{margin:6px 0 16px;font-size:28px;font-weight:500;line-height:1.15;letter-spacing:-.02em;color:var(--ink);}
-.cli-app .cli-fo-assuntos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;}
-.cli-app .cli-q-pilula.cli-fo-assunto{height:36px;padding:0 13px;font-size:14.5px;font-weight:400;}
-.cli-app .cli-q-pilula.cli-fo-assunto.ativo{box-shadow:inset 0 0 0 1.5px var(--ink);}
-
-/* a caixa de escrever, com as saídas dentro dela */
-.cli-app .cli-fo-caixa{display:flex;flex-direction:column;border:1px solid var(--cli-linha);border-radius:16px;background:color-mix(in srgb,var(--ink) 3%,transparent);transition:border-color .15s ease;}
-.cli-app .cli-fo-caixa:hover{border-color:color-mix(in srgb,var(--ink) 26%,transparent);}
-.cli-app .cli-fo-caixa:has(textarea:focus){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
-.cli-app .cli-fo-caixa textarea{width:100%;height:132px;padding:18px 20px;border:0;border-radius:16px;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:18px;line-height:1.5;resize:none;}
-.cli-app .cli-fo-caixa textarea:focus-visible{outline:none;}
-.cli-app .cli-fo-caixa textarea::placeholder{color:var(--ink-muted);}
-.cli-app .cli-fo-erro{margin:0;padding:0 20px 4px;font-size:15px;color:var(--danger-ink);}
-.cli-app .cli-fo-pe{display:flex;flex-wrap:wrap;gap:6px;padding:12px;}
-.cli-app .cli-fo-pe .btn.cli-q-pilula{justify-content:center;height:44px;min-height:44px;padding:0 20px;border:0;box-shadow:none;font-size:16px;font-weight:500;}
-.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal){background:none;color:var(--ink-muted);}
-.cli-app .cli-fo-pe .btn.cli-q-pilula:not(.principal):hover:not(:disabled){background:var(--cli-passa);color:var(--ink);}
-.cli-app .cli-fo-pe .btn.cli-q-pilula.principal{background:var(--btn-primary);color:var(--on-accent);}
-.cli-app .cli-fo-pe .principal .cli-fo-logo path{fill:currentColor;}
+.cli-app .cli-fo-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
+.cli-app .cli-fo-lado{display:grid;justify-items:start;align-content:start;gap:20px;min-width:0;}
+.cli-app .btn.cli-q-pilula.cli-fo-whats{justify-content:center;height:52px;min-height:52px;padding:0 26px;border:0;box-shadow:none;background:var(--btn-primary);color:var(--on-accent);font-size:17px;font-weight:500;}
+.cli-app .cli-fo-whats .cli-fo-logo{width:22px;height:22px;}
+.cli-app .cli-fo-whats .cli-fo-logo path{fill:var(--on-accent);}
 .cli-app .cli-fo-logo{display:inline-flex;flex:none;width:18px;height:18px;}
 .cli-app .cli-fo-logo :is(svg,img){width:100%;height:100%;object-fit:contain;}
 
 /* a coluna: cada linha abre, e o botão do fim dela copia */
-.cli-app .cli-fo-dados{min-width:0;padding:0 10px;}
+.cli-app .cli-fo-dados{width:100%;min-width:0;padding:0 10px;}
 .cli-app .cli-fo-dados li{display:flex;align-items:center;gap:4px;min-height:64px;}
 .cli-app .cli-fo-dados .cli-q-linha{flex:1;width:auto;min-width:0;font-size:16.5px;text-decoration:none;}
 .cli-app .cli-fo-dados a.cli-q-linha:hover{background:var(--cli-passa);}
@@ -40,18 +19,14 @@
 .cli-app .cli-fo-dados .icon-btn{display:inline-grid;flex:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);}
 .cli-app .cli-fo-dados .icon-btn:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);}
 
-@container (min-width:820px){.cli-app .cli-fo-grade{grid-template-columns:minmax(0,1fr) minmax(300px,30%);}}
 
-/* 29/12/2026 ("ficou enorme"): a caixa tem o tamanho de uma mensagem, sem esticar até o pé da janela */
-@media (min-width:1180px) and (max-height:980px){.cli-app .cli-main:has(.cli-fo){gap:14px;padding-top:12px;}}
-
-@media (max-width:767px){
-  .cli-app .card.cli-q.cli-fo-escrever{padding:20px 18px 18px;}
-  .cli-app .cli-fo-escrever h2{margin-bottom:14px;font-size:25px;}
-  /* os assuntos numa fila que desliza, de borda a borda do quadro */
-  .cli-app .cli-fo-assuntos{flex-wrap:nowrap;margin-inline:-18px;padding:2px 18px;overflow-x:auto;scrollbar-width:none;}
-  .cli-app .cli-q-pilula.cli-fo-assunto{height:44px;}
-  .cli-app .cli-fo-caixa textarea{padding:14px 16px;font-size:17px;}
-  .cli-app .cli-fo-pe .btn.cli-q-pilula{flex:1 1 100%;}
+/* no computador, o mapa ao lado, um pouco menor, e os contatos no meio da altura dele; os dois juntos no centro da tela
+   (29/12/2026: "diminui um pouco, ta muito grande", "deixa essa box centralizada com o mapinha 3d") */
+@container (min-width:820px){.cli-app .cli-fo-grade{grid-template-columns:minmax(280px,340px) minmax(0,680px);justify-content:center;align-items:center;gap:56px;}}
+/* tudo no meio da tela, na altura também (29/12/2026: "deixa centralizado na tela tudo"); a página é desenhada a 90%, daí a divisão, e
+   72px é a barra do alto */
+@media (min-width:820px){
+  .cli-app .cli-main:has(> .cli-fo){min-height:calc(100dvh / .9 - 72px);padding-block:28px;}
+  .cli-app .cli-main > .cli-fo{margin-block:auto;}
 }
-@media (prefers-reduced-motion:reduce){.cli-app .cli-fo-caixa{transition:none;}}
+@media (max-width:767px){.cli-app .btn.cli-q-pilula.cli-fo-whats{width:100%;}}

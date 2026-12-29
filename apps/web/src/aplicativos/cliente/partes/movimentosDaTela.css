@@ -1,5 +1,5 @@
 /* As peças dos movimentos que atravessam a tela (29/12/2026; movimentosDaTela.ts). Só existem enquanto se mexem. */
-.cli-app .cli-gu-linha.carimbada { position: relative; }
+.cli-app li.carimbada { position: relative; }
 .cli-carimbo { position: absolute; left: 50%; top: 50%; z-index: 3; padding: 4px 16px; border: 3px solid var(--success); border-radius: 10px; background: color-mix(in srgb, var(--success) 14%, var(--cli-cartao)); color: var(--success); font-size: 19px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; text-transform: uppercase; pointer-events: none; transform: translate(-50%, -50%) rotate(-8deg); }
 .cli-app .cli-voa.cli-voa { position: fixed; z-index: 900; box-sizing: border-box; margin: 0; overflow: hidden; list-style: none; border-radius: 14px; background: var(--cli-cartao); box-shadow: 0 14px 34px rgb(0 0 0 / 22%); pointer-events: none; }
 

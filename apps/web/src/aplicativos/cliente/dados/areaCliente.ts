@@ -75,7 +75,7 @@ export interface AvisoDoEscritorio { id: string; titulo: string; texto: string; 
 export type TipoDoQuadradinho = ac.TipoDeGuia | 'DARF' | 'INSS' | 'DCTFWeb' | 'HON';
 
 /** Uma guia já paga no mês, com o comprovante. */
-export interface GuiaPaga { id: string; /** de que é (a logo do órgão no quadradinho); sem ele, o ✓ */ tipo?: TipoDoQuadradinho; nome: string; competencia: string; valor: number; /** 'dd/mm/aaaa' */ pagoEm: string; /** a paga do espelho: para a mesma guia não voltar pelo SCI Report */ vencimento?: string; temComprovante: boolean }
+export interface GuiaPaga { id: string; /** de que é (a logo do órgão no quadradinho); sem ele, o ✓ */ tipo?: TipoDoQuadradinho; nome: string; competencia: string; valor: number; /** 'dd/mm/aaaa' */ pagoEm: string; /** a paga do espelho: para a mesma guia não voltar pelo SCI Report */ vencimento?: string; /** o PDF da guia ainda está guardado */ temPdf?: boolean; temComprovante: boolean }
 
 /**
  * As seções que o repositório consegue preencher. false = não tem fonte (o banco, por enquanto): a tela esconde o item do
@@ -131,6 +131,8 @@ export interface EstadoDaArea {
   /** um item por mês de vencimento (areasCliente/{token}/agenda/{AAAA-MM}) */
   agenda: ac.AgendaDoMes[];
   envios: ac.ReciboDeEnvio[];
+  /** a relação de documentos do mês (29/12/2026); null = a empresa ainda não tem, e o Enviar abre a janela de sempre */
+  relacao: RelacaoDoLink | null;
   chamados: ac.ChamadoDoCliente[];
   documentos: DocumentoDoCliente[];
   certificado: CertificadoDigital | null;
@@ -162,9 +164,13 @@ export interface EstadoDaArea {
 }
 
 export const AREA_VAZIA: EstadoDaArea = {
-  carregado: false, valido: false, pedeLogin: null, erro: '', exemplos: false, secoes: SECOES_DO_BANCO, resumo: null, guias: [], codigos: {}, pagas: [], emitidas: [], honorarios: [], agenda: [], envios: [], chamados: [],
+  carregado: false, valido: false, pedeLogin: null, erro: '', exemplos: false, secoes: SECOES_DO_BANCO, resumo: null, guias: [], codigos: {}, pagas: [], emitidas: [], honorarios: [], agenda: [], envios: [], relacao: null, chamados: [],
   documentos: [], certificado: null, pessoal: null, documentosDp: [], faturamento: null, logo: null, danfes: [], ficha: null, atendimento: null, avisos: [], comunicados: [], tickets: [], atendimentosDoWhatsapp: [], entregas: [], parcelamentos: [],
 };
+
+/** O que o cadastro da empresa diz para o checklist: o segmento, os bancos, o que foi desmarcado e o que o escritório
+ *  conferiu na mão ('2026-11:entradas'). */
+export interface RelacaoDoLink extends ac.EmpresaDaRelacao { desmarcados: string[]; conferidos: string[] }
 
 /** Quem entrou com a senha (19/11/2026, senha parte 2): o e-mail e as empresas que o login abre */
 export interface ContaDoCliente { email: string; empresas: { token: string; nome: string }[] }
@@ -174,6 +180,9 @@ export interface RepoAreaCliente {
   assinar(token: string, aoMudar: (e: EstadoDaArea) => void): () => void;
   /** manda os arquivos (caixa areaClienteEnvios); o recibo volta pelo assinar. Erro: joga um Error em português */
   enviar(token: string, tipo: ac.TipoDeEnvio, arquivos: File[]): Promise<void>;
+  /** tira arquivos que o cliente mandou (29/12/2026: "da a opcao de remover tbm"; "um botao tbm de apagar todos"). Só onde dá:
+   *  a caixa do banco ainda não aceita (falta o robô tirar do Drive), e sem este método os botões não aparecem */
+  removerEnvios?(token: string, ids: readonly string[]): Promise<void>;
   /** abre um chamado novo (caixa areaClienteChamados); devolve o id. Na admissão, a foto do funcionário vai junto
    *  (o JPEG 256×256 em base64, sem o prefixo data:; só no exemplo: a caixa do banco ainda não tem campo para ela).
    *  Erro (link revogado, sem rede): joga um Error com a mensagem em português */

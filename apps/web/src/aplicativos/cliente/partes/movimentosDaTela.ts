@@ -30,7 +30,7 @@ function por(el: HTMLElement, r: { left: number; top: number; width: number; hei
 /** "Já paguei": o carimbo bate na linha, ela voa para a aba Todas e o lugar dela fecha. Depois disto a guia pode sair. */
 export async function carimbarGuia(id: string): Promise<void> {
   if (semMovimento()) return;
-  const li = document.querySelector<HTMLElement>('.cli-gu-linha[data-guia="' + CSS.escape(id) + '"]');
+  const li = document.querySelector<HTMLElement>('li[data-guia="' + CSS.escape(id) + '"]');
   if (!naTela(li) || li.classList.contains('carimbada')) return;
   await esperar(160); // a janela da pergunta acabando de fechar
   const carimbo = solta('cli-carimbo', li);
@@ -43,7 +43,7 @@ export async function carimbarGuia(id: string): Promise<void> {
   await esperar(1050);
 
   const r = li.getBoundingClientRect();
-  const aba = document.querySelector('.cli-gu-abas [data-aba="todas"]');
+  const aba = document.querySelector('.cli-gu-abas [data-aba="todas"], .cli-ini-partes .step-pill:last-of-type');
   if (naTela(aba)) {
     const voa = li.cloneNode(true) as HTMLElement;
     voa.classList.remove('carimbada');
@@ -65,8 +65,8 @@ export async function carimbarGuia(id: string): Promise<void> {
     setTimeout(() => { lista.remove(); }, 700);
   }
   // a última do grupo leva o grupo inteiro
-  const grupo = li.closest<HTMLElement>('.cli-gu-grupo');
-  const some = grupo && grupo.querySelectorAll('.cli-gu-linha').length === 1 ? grupo : li;
+  const grupo = li.closest<HTMLElement>('.cli-gu-grupo, .cli-ini-grupo, .cli-ini-dia');
+  const some = grupo && grupo.querySelectorAll('li[data-guia]').length === 1 ? grupo : li;
   li.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
   some.style.overflow = 'hidden';
   some.style.minHeight = '0';

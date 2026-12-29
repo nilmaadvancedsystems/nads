@@ -74,7 +74,10 @@ export function comGuiasDoSci(base: RepoAreaCliente, sci: RepoSciReport): RepoAr
   };
 }
 
-const memoria = criarRepoAreaClienteMemoria();
+// no computador de quem desenvolve, a página se atualiza sozinha a cada mudança no código e recriava os dados de exemplo: a tela
+// aberta ficava com os antigos e o "x" removia nos novos (29/12/2026: "nao removeu, bugou"). Os mesmos dados seguem até recarregar.
+const memoria: RepoAreaCliente = (import.meta.hot?.data as { memoria?: RepoAreaCliente } | undefined)?.memoria ?? criarRepoAreaClienteMemoria();
+if (import.meta.hot?.data) import.meta.hot.data.memoria = memoria;
 
 export const repoAreaCliente: RepoAreaCliente = comGuiasDoSci(import.meta.env.VITE_FONTE === 'banco'
   ? (() => { const banco = criarRepoAreaClienteFirestore(undefined, { repo: memoria, token: TOKEN_DE_EXEMPLO }); return porToken(t => (t === TOKEN_DE_EXEMPLO ? memoria : banco)); })()

@@ -1,7 +1,7 @@
 // Testes das regras curtas das Guias (16/11/2026: "muita informação").
 import type { areaCliente as ac } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { doisUltimosMeses, grupoAPagar, guiasAPagar, quandoVence, tituloDasGuiasNovas, ultimasGuias, type GuiaEnviada } from './guiasDoMes';
+import { doisUltimosMeses, grupoAPagar, guiasAPagar, quandoVence, ultimasGuias, type GuiaEnviada } from './guiasDoMes';
 
 const hoje = new Date(2026, 10, 17, 10, 0);
 const guia = (id: string, vencimento: string): ac.GuiaDoCliente =>
@@ -22,9 +22,6 @@ describe('grupoAPagar (a lista por urgência, 28/12/2026)', () => {
   });
   it('o honorário e o parcelamento nunca aparecem como vencidos', () => {
     expect(['16/11/2026', '24/11/2026', ''].map(d => grupoAPagar(d, hoje, false))).toEqual(['outros', 'semana', 'outros']);
-  });
-  it('o pedido das novas diz quais são', () => {
-    expect(tituloDasGuiasNovas([guia('a', '12/11/2026'), { ...guia('b', '12/11/2026'), tipo: 'DAE' }])).toMatch(/^Guias novas: FGTS \(competência 10\/2026\); DAE.*\(competência 10\/2026\)$/);
   });
 });
 
