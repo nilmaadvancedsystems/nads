@@ -1,7 +1,7 @@
 // A relação de documentos do mês (29/12/2026). Dados inventados.
 import { describe, expect, it } from 'vitest';
 import type { ReciboDeEnvio } from './envios';
-import { andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
 
 const banco = (id: string, nome: string, extra = {}) => ({ id, nome, ...extra });
 const ids = (l: { id: string }[]) => l.map(i => i.id);
@@ -49,6 +49,18 @@ describe('o andamento do mês', () => {
     const a = andamentoDaRelacao(itens, envios, '2026-11', ['2026-11:extrato']);
     expect([a.total, a.feitos]).toEqual([5, 2]);
     expect(ids(a.faltam)).toEqual(['saidas', 'comprovantes', 'distribuicao']);
+  });
+});
+
+describe('as situações especiais', () => {
+  it('são opcionais: ficam fora da relação e do andamento, e o arquivo diz de qual é', () => {
+    const itens = relacaoPadrao({ segmentos: ['servico'], bancos: [] }, '2026-11');
+    expect(ids(itens).filter(i => ESPECIAIS_DA_RELACAO.some(e => e.id === i))).toEqual([]);
+    const nome = prefixoDaRelacao('conta-nova', '2026-11') + 'contrato.pdf';
+    expect(andamentoDaRelacao(itens, [envio(nome)], '2026-11').feitos).toBe(0);
+    expect(situacaoDoItem([envio(nome)], 'conta-nova', '2026-11')).toBe('enviado');
+    expect(nomeNaListaDaRelacao(nome)).toBe('Abertura de conta bancária, contrato.pdf');
+    expect(nomeNaListaDaRelacao(prefixoDaRelacao('entradas', '2026-11') + 'nota.xml')).toBe('nota.xml');
   });
 });
 

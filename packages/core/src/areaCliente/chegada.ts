@@ -4,7 +4,7 @@
 // volta: o mês, o documento e o banco de cada arquivo da relação; os campos do pedido do RH; as guias do recálculo; e o ponto
 // em que o cliente vê o pedido. Só a regra (sem tela e sem banco).
 import { passosDoTipo, type SituacaoDoChamado } from './chamados';
-import { nomeNaListaDaRelacao } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, prefixoDaRelacao, type ItemDaRelacao } from './relacaoDeDocumentos';
 
 // ---------- o arquivo da relação de documentos ----------
 
@@ -23,6 +23,8 @@ export interface ArquivoDaRelacao {
   pacote: { total: number; parte: number; partes: number } | null;
   /** a resposta da distribuição de lucro: '24/11/2026 - R$ 15.000,00 - Sicoob', ou que não teve */
   distribuicao: { naoTeve: boolean; resumo: string } | null;
+  /** veio pela etapa "Situações especiais" (veículo, empréstimo, sócio…): opcional, fora da relação da empresa */
+  especial: boolean;
 }
 
 const DOCUMENTO: Record<string, string> = {
@@ -36,15 +38,19 @@ export function arquivoDaRelacao(nome: string): ArquivoDaRelacao | null {
   const m = DA_RELACAO.exec(nome);
   if (!m) return null;
   const [, mes, ano, item, resto] = m;
+  const pacote = PACOTE.exec(resto);
+  const doPacote = pacote ? { total: Number(pacote[1]), parte: Number(pacote[2] || 1), partes: Number(pacote[3] || 1) } : null;
+  // a situação especial (o id pode ter hífen, como 'conta-nova': não é banco)
+  const especial = ESPECIAIS_DA_RELACAO.find(i => i.id === item);
+  if (especial) return { competencia: ano + '-' + mes, item, documento: especial.rotulo, banco: '', arquivo: nomeSemPrefixoDaRelacao(nome), pacote: doPacote, distribuicao: null, especial: true };
   const corte = item.indexOf('-');
   const base = corte < 0 ? item : item.slice(0, corte);
   if (!Object.hasOwn(DOCUMENTO, base)) return null;
-  const pacote = PACOTE.exec(resto);
   const semPdf = resto.replace(/\.pdf$/i, '');
   return {
     competencia: ano + '-' + mes, item, documento: DOCUMENTO[base], banco: corte < 0 ? '' : item.slice(corte + 1),
     arquivo: nomeNaListaDaRelacao(nome),
-    pacote: pacote ? { total: Number(pacote[1]), parte: Number(pacote[2] || 1), partes: Number(pacote[3] || 1) } : null,
+    pacote: doPacote, especial: false,
     distribuicao: base === 'distribuicao'
       ? { naoTeve: semPdf === 'não teve', resumo: semPdf === 'não teve' ? 'Não teve distribuição no mês' : semPdf.replace(/^(\d{2})-(\d{2})-(\d{4})(?= - R\$)/, '$1/$2/$3') }
       : null,
@@ -108,6 +114,18 @@ export function lotesDaRelacao<T extends { id: string; codigo: number; empresa: 
   return { lotes: [...lotes.values()], soltos };
 }
 
+/**
+ * As situações especiais que o cliente mandou no mês (29/12/2026: "situacoes especiais... deixe como opcional"): só as que têm
+ * arquivo, o mais novo primeiro. Quem não mandou não aparece nem conta como pendente.
+ */
+export function especiaisDoMes<T extends { nome: string; recebidoEm: string }>(envios: readonly T[], competencia: string): { item: ItemDaRelacao; arquivos: T[] }[] {
+  return ESPECIAIS_DA_RELACAO.flatMap(item => {
+    const prefixo = prefixoDaRelacao(item.id, competencia);
+    const arquivos = envios.filter(e => e.nome.startsWith(prefixo)).sort((x, y) => y.recebidoEm.localeCompare(x.recebidoEm));
+    return arquivos.length ? [{ item, arquivos }] : [];
+  });
+}
+
 // ---------- o texto do pedido ----------
 
 /**
@@ -119,7 +137,8 @@ export function foraDaRelacaoDoMes<T extends { nome: string; recebidoEm: string 
   const fora = new Map<string, { item: { id: string; rotulo: string }; arquivos: T[] }>();
   for (const e of envios) {
     const a = arquivoDaRelacao(e.nome);
-    if (!a || a.competencia !== competencia || pedidos.has(a.item)) continue;
+    // a situação especial tem a linha dela (especiaisDoMes)
+    if (!a || a.especial || a.competencia !== competencia || pedidos.has(a.item)) continue;
     const linha = fora.get(a.item) ?? { item: { id: a.item, rotulo: a.documento + (a.banco ? ' (' + a.banco + ')' : '') + ', fora da relação' }, arquivos: [] };
     linha.arquivos.push(e);
     fora.set(a.item, linha);

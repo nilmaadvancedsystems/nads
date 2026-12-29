@@ -48,6 +48,13 @@ export function useRelacaoDoMes(recebidos: readonly RecebidoDoCliente[], empresa
         peloArquivo: !marcado && situacao === 'conferido',
       };
     });
+    // as situações especiais (29/12/2026: veículo, empréstimo, sócio…; opcionais): só as que o cliente mandou no mês, com o
+    // mesmo visto; quem não mandou não aparece nem conta como pendente
+    for (const f of ac.especiaisDoMes(envios, competencia)) {
+      const marcado = marcados.includes(competencia + ':' + f.item.id);
+      const situacao = ac.situacaoDoItem(envios, f.item.id, competencia, marcado);
+      linhas.push({ item: f.item, situacao, arquivos: f.arquivos.map(r => ({ r, nome: ac.nomeSemPrefixoDaRelacao(r.nome) })), peloArquivo: !marcado && situacao === 'conferido' });
+    }
     // o que chegou e a relação não pede mais (o banco saiu do cadastro, o item foi desmarcado) não some: uma linha a mais
     for (const f of ac.foraDaRelacaoDoMes(envios, itens, competencia)) {
       const marcado = marcados.includes(competencia + ':' + f.item.id);

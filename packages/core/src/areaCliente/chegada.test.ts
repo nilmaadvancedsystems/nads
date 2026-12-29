@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  arquivoDaDistribuicao, arquivoDaRelacao, deixariaVistaSemODp, detalheDoArquivoDaRelacao, ehRecalculo, etapaNoCliente, foraDaRelacaoDoMes, guiasDoRecalculo, lotesDaRelacao,
+  arquivoDaDistribuicao, arquivoDaRelacao, deixariaVistaSemODp, detalheDoArquivoDaRelacao, ehRecalculo, especiaisDoMes, etapaNoCliente, foraDaRelacaoDoMes, guiasDoRecalculo, lotesDaRelacao,
   nomeDoPacote, pedidoEmCampos, prefixoDaRelacao, tituloDoArquivoDaRelacao,
 } from './index';
 
@@ -109,5 +109,28 @@ describe('o que chegou e a relação não pede mais', () => {
     expect(fora[0].item).toEqual({ id: 'extrato-bb', rotulo: 'Extrato (bb), fora da relação' });
     expect(fora[0].arquivos.map(a => a.nome.split(' - ')[1])).toEqual(['extrato de novo.pdf', 'extrato.pdf']);
     expect(foraDaRelacaoDoMes(envios, [{ id: 'entradas' }, { id: 'extrato-bb' }], '2026-11')).toEqual([]);
+  });
+});
+
+describe('as situações especiais (29/12/2026: opcionais, para todas as empresas)', () => {
+  const envio = (item: string, arquivo: string, recebidoEm = '2026-12-02T10:00:00Z', mes = '2026-11') => ({ id: item + arquivo, codigo: 462, empresa: 'X', nome: prefixoDaRelacao(item, mes) + arquivo, recebidoEm });
+  it('o arquivo diz a situação, e o id com hífen não vira banco', () => {
+    const a = arquivoDaRelacao(prefixoDaRelacao('conta-nova', '2026-11') + 'contrato.pdf')!;
+    expect(a).toMatchObject({ item: 'conta-nova', documento: 'Abertura de conta bancária', banco: '', arquivo: 'contrato.pdf', especial: true });
+    expect(tituloDoArquivoDaRelacao(a)).toBe('Abertura de conta bancária de 11/2026');
+    expect(detalheDoArquivoDaRelacao(a)).toBe('contrato.pdf');
+    expect(arquivoDaRelacao(prefixoDaRelacao('extrato-sicoob', '2026-11') + 'e.pdf')).toMatchObject({ especial: false, banco: 'sicoob' });
+  });
+  it('na relação do mês entram só as que têm arquivo, sem virar "fora da relação"', () => {
+    const envios = [envio('veiculos', 'crlv.pdf'), envio('veiculos', 'nota.pdf', '2026-12-03T10:00:00Z'), envio('socios', 'alteracao.pdf', '2026-11-02T10:00:00Z', '2026-10'), envio('entradas', 'n.xml')];
+    const doMes = especiaisDoMes(envios, '2026-11');
+    expect(doMes.map(e => [e.item.id, e.item.rotulo, e.arquivos.map(a => a.nome.split(' - ')[1])])).toEqual([['veiculos', 'Compra ou venda de veículo', ['nota.pdf', 'crlv.pdf']]]);
+    expect(especiaisDoMes(envios, '2026-09')).toEqual([]);
+    expect(foraDaRelacaoDoMes(envios, [{ id: 'entradas' }], '2026-11')).toEqual([]);
+  });
+  it('no Hoje entram no lote do mês com o nome da situação', () => {
+    const { lotes } = lotesDaRelacao([envio('veiculos', 'crlv.pdf'), envio('conta-nova', 'contrato.pdf'), envio('entradas', 'n.xml')]);
+    expect(lotes).toHaveLength(1);
+    expect(lotes[0]).toMatchObject({ quantos: 3, documentos: ['Compra ou venda de veículo', 'Abertura de conta bancária', 'Notas de entrada'] });
   });
 });
