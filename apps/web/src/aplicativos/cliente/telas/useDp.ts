@@ -15,6 +15,7 @@ import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
 import { tempoDeEmpresa, emExperiencia } from '../dados/regras';
+import { pedidosDoRh } from '../dados/pedidosDoRh';
 import { donoQueNaoRepete, fraseCurtaDasFerias, notaDasFerias, resumoDoRegistro } from '../dados/registroEnxuto';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -66,7 +67,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     if (aba) aba.location.href = url; else baixarArquivo(pdf.nome, pdf.arquivo);
   }
   // as abas do Registro (13/11/2026: "quero trabalhar no DP"): a equipe, as férias, a folha e o calendário
-  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha'>('equipe');
+  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha' | 'solicitacoes'>('equipe');
   // o mês do calendário do DP (o de hoje; as setas andam)
   const [mesQueAbriu, setMesDoCalendario] = useState('');
   const vista = useVisualizar();
@@ -97,7 +98,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // o banco recusou (link revogado) ou caiu a internet: a frase vem pronta do repositório
       return e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.';
     }
-    toast('Pedido enviado ao escritório.' + (oculto('chamados.tela') ? '' : ' Acompanhe em Solicitações.'));
+    toast('Pedido enviado ao escritório.' + (oculto('chamados.tela') ? ' Acompanhe em RH, Solicitações.' : ' Acompanhe em Solicitações.'));
     return '';
   }
 
@@ -160,11 +161,12 @@ export function useDp({ token, area, hoje }: DaCasca) {
     const meses = (k: number) => k + (k === 1 ? ' mês' : ' meses');
     return x.situacao === 'a-adquirir' ? 'Em dia' : x.situacao === 'vencida' ? (n < 0 ? 'Venceu há ' + meses(-n) : n ? 'Vencida' : 'Venceu este mês') : n > 0 ? (n === 1 ? 'Falta ' : 'Faltam ') + meses(n) : 'Vence este mês';
   };
+  const fraseDasFerias = (x: ac.FeriasDoFuncionario) => (/^Férias em dia/.test(x.texto) && x.aPartirDe ? 'Próximas a partir de ' + mesBr(x.aPartirDe) : fraseCurtaDasFerias(x.texto));
   const ferias = ativos.map(f => ({ f, x: feriasDe.get(f.id)! }))
     .sort((a, b) => ac.ORDEM_DAS_FERIAS[a.x.situacao] - ac.ORDEM_DAS_FERIAS[b.x.situacao] || (a.x.limite ?? a.x.aPartirDe ?? '').localeCompare(b.x.limite ?? b.x.aPartirDe ?? '') || a.f.nome.localeCompare(b.f.nome))
     .map(({ f, x }) => ({ id: f.id, nome: nomeDaPessoa(f.nome), tom: TOM_DAS_FERIAS[x.situacao], rotulo: ROTULO_DAS_FERIAS[x.situacao], texto: x.texto, podeProgramar: x.situacao !== 'a-adquirir', pelaFolha: x.pelaFolha, falta: faltaPara(x),
       // (16/11/2026: "muita informação") a linha da lista só com a data; os dias e o período aquisitivo vão na ficha
-      frase: /^Férias em dia/.test(x.texto) && x.aPartirDe ? 'Próximas a partir de ' + mesBr(x.aPartirDe) : fraseCurtaDasFerias(x.texto),
+      frase: fraseDasFerias(x),
       resto: x.texto.split(' · ').filter(p => /(a tirar|^período)/.test(p)).join(' · ') }));
   const feriasUrgentes = ferias.filter(x => x.tom === 'ruim' || x.tom === 'atencao').length;
   const doSistema = doRh.filter(c => c.naFolha && !c.socio).length, socios = doRh.filter(c => c.naFolha && c.socio).length;
@@ -197,7 +199,10 @@ export function useDp({ token, area, hoje }: DaCasca) {
       { id: 'equipe' as const, rotulo: 'Equipe', conta: 0 },
       { id: 'ferias' as const, rotulo: 'Férias', conta: feriasUrgentes },
       { id: 'folha' as const, rotulo: 'Folha', conta: 0 },
+      // (29/12/2026: "deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp")
+      { id: 'solicitacoes' as const, rotulo: 'Solicitações', conta: 0 },
     ],
+    pedidosFeitos: pedidosDoRh(area.chamados),
     // as férias (13/11/2026: os avisos de férias)
     ferias,
     // (16/11/2026: "muita informação") a nota do pé das férias numa frase; o resumo é do quadro da equipe no Início
@@ -305,8 +310,8 @@ export function useDp({ token, area, hoje }: DaCasca) {
     // quem pode sair de férias, para a janela (13/11/2026): a que vence primeiro no alto, com o selo de cada um
     equipeDasFerias: funcionarios.filter(f => f.ativo).map(f => ({ f, x: feriasDe.get(f.id) }))
       .sort((a, b) => (a.x ? ac.ORDEM_DAS_FERIAS[a.x.situacao] : 9) - (b.x ? ac.ORDEM_DAS_FERIAS[b.x.situacao] : 9) || a.f.nome.localeCompare(b.f.nome))
-      .map(({ f, x }) => ({ nome: nomeDaPessoa(f.nome), rotulo: x ? ROTULO_DAS_FERIAS[x.situacao] : '', tom: x ? TOM_DAS_FERIAS[x.situacao] : 'neutro', texto: x?.texto ?? '', limite: x?.limite ?? '' }))
-      .concat(soNaFolha.map(nome => ({ nome, rotulo: '', tom: 'neutro', texto: '', limite: '' }))),
+      .map(({ f, x }) => ({ nome: nomeDaPessoa(f.nome), rotulo: x ? ROTULO_DAS_FERIAS[x.situacao] : '', tom: x ? TOM_DAS_FERIAS[x.situacao] : 'neutro', texto: x?.texto ?? '', limite: x?.limite ?? '', aPartirDe: x?.aPartirDe ?? '', frase: x ? fraseDasFerias(x) : '' }))
+      .concat(soNaFolha.map(nome => ({ nome, rotulo: '', tom: 'neutro', texto: '', limite: '', aPartirDe: '', frase: '' }))),
     hoje,
     /** (26/11/2026: "coloca aqui para a pessoa mesmo liberar") completar a admissão que está no sistema de folha: o nome e o
      *  primeiro dia já vêm; o resto a pessoa preenche (o RH NET troca o cadastro inteiro) e vai liberado para o DP importar */

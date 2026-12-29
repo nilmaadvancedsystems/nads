@@ -18,7 +18,6 @@
 .cli-app.cli-rec.cli-ferias-etapas .cli-pf-aviso ul{padding-left:16px;list-style:disc;}
 /* no toque, o dia não fica com a marca do mouse */
 @media (hover:none){.cli-app.cli-ferias-etapas .cli-pf-cal-dia:not(.ini,.fim):hover:not(:disabled) > span{background:none;}}
-.cli-app.cli-ferias-etapas .cli-rec-nome small:is(.t-ruim,.t-atencao){color:var(--warn);}
 
 /* no computador, tudo numa tela só (29/12/2026: "melhora isso tbm"): o calendário grande e sem moldura e, depois de um fio, o resumo que se
    preenche ao marcar os dias */
@@ -55,3 +54,26 @@
 .cli-app .cli-pf-quando > .cli-pf-cal,.cli-app .cli-pf-lado > :not(.cli-pf-titulo){transition:opacity .2s ease;}
 .cli-app .cli-pf-quando.travado > .cli-pf-cal,.cli-app .cli-pf-quando.travado .cli-pf-lado > :not(.cli-pf-titulo){opacity:.35;}
 @media (prefers-reduced-motion:reduce){.cli-app .cli-pf-quando > .cli-pf-cal,.cli-app .cli-pf-lado > :not(.cli-pf-titulo){transition:none;}}
+
+/* quem vai sair (29/12/2026: "um dropdown mais bonitinho, quem pode ou nao pode"): o campo com o rosto, a data e o selo da pessoa, e a
+   lista separando quem já pode de quem ainda não */
+.cli-app .cli-pf-quem .campo-escolha.cli-pf-escolha{justify-content:flex-start;gap:12px;min-height:60px;padding:8px 14px 8px 12px;border-radius:12px;box-shadow:none;}
+.cli-app .cli-pf-escolha .campo-escolha-txt{font-size:15px;}
+.cli-app .cli-pf-sem-rosto{display:grid;flex:none;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--surface-3);color:var(--ink-muted);}
+.cli-app .cli-pf-quem-txt{display:flex;flex-direction:column;flex:1;gap:1px;min-width:0;text-align:left;line-height:1.3;}
+.cli-app .cli-pf-quem-txt :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-pf-quem-txt b{font-size:15px;font-weight:500;color:var(--ink);}
+.cli-app .cli-pf-quem-txt small{font-size:13px;color:var(--ink-muted);}
+.cli-app :is(.cli-pf-escolha,.cli-pf-opcao) .cli-eq-ferias{flex:none;}
+.menu-pop.flutuante:has(> .cli-pf-lista){padding:6px;border-radius:14px;}
+.cli-app.cli-janela.cli-pf-lista{margin:0;}
+.cli-app .cli-pf-grupo{margin:0;padding:10px 10px 4px;font-size:13px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-pf-lista > div + div{margin-top:6px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-pf-opcao{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-pf-opcao:is(:hover,:focus-visible){outline:none;background:var(--cli-passa);}
+.cli-app .cli-pf-opcao[aria-checked="true"]{background:color-mix(in srgb,var(--accent) 8%,transparent);}
+.cli-app .cli-pf-busca{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-bottom:1px solid var(--cli-fio);color:var(--ink-muted);}
+.cli-app .cli-pf-busca input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:14.5px;}
+.cli-app.cli-ferias-etapas .cli-pf-grupo{padding:14px 4px 6px;border:0;font-size:14px;}
+.cli-app.cli-ferias-etapas .cli-pf-grupo:first-child{padding-top:0;}
+.cli-app.cli-ferias-etapas .cli-rec-linha .cli-eq-ferias{flex:none;}

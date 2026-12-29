@@ -260,7 +260,7 @@
 /* no celular, as três abas do mesmo tamanho, com o nome no meio (29/12/2026: "menu no celular falta centralizacao") */
 @media (max-width:767px){
   .cli-app nav.cli-rg-abas.cli-rg-abas.cli-fat-abas{gap:0;}
-  .cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba{flex:1 1 0;justify-content:center;min-width:0;}
+  .cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba{flex:1 1 auto;justify-content:center;min-width:0;font-size:15px;}
   .cli-app .cli-rh-topo > div{display:flex;flex:1;}
   .cli-app .cli-rh-topo button{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:7px;min-width:0;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:500;white-space:nowrap;cursor:pointer;}
   .cli-app .cli-rh-topo button:active{background:color-mix(in srgb,var(--accent) 14%,transparent);}

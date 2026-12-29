@@ -5,18 +5,19 @@ import { useState } from 'react';
 import { contaDasFerias, erroDasFerias, primeiraDataDasFerias, type PedidoDeFerias } from '../dados/regras';
 import { Avatar } from './Avatar';
 import { CalendarioDasFerias } from './CalendarioDasFerias';
+import { gruposDasFerias, SeloDasFerias, type PessoaDasFerias } from './EscolhaDaPessoa';
 import { JanelaPorEtapas } from './JanelaPorEtapas';
 import { PassoDoResumo } from './PassoDoResumo';
 import './janelaDeFerias.css';
 
-export type PessoaDasFerias = { nome: string; rotulo: string; tom: string; texto: string; limite: string };
 
 export function JanelaDeFerias({ inicial, equipe, hoje, enviar, fechar }: {
   inicial: PedidoDeFerias; equipe: PessoaDasFerias[]; hoje: Date; enviar: (f: PedidoDeFerias) => Promise<string>; fechar: () => void;
 }) {
   const [f, setF] = useState(inicial);
   const mudar = (m: Partial<PedidoDeFerias>) => setF(antes => ({ ...antes, ...m }));
-  const conta = contaDasFerias(f, hoje, equipe.find(p => p.nome === f.empregado)?.limite);
+  const escolhida = equipe.find(p => p.nome === f.empregado);
+  const conta = contaDasFerias(f, hoje, escolhida?.limite, escolhida?.aPartirDe);
   const sugestao = primeiraDataDasFerias(hoje);
   const avisos = conta && conta.avisos.length > 0 && <div className="cli-pf-aviso" role="note"><Icone nome="alert" width={14} height={14} />{conta.avisos.length === 1 ? <span>{conta.avisos[0]}</span> : <ul>{conta.avisos.map(t => <li key={t}>{t}</li>)}</ul>}</div>;
   return (
@@ -26,15 +27,16 @@ export function JanelaDeFerias({ inicial, equipe, hoje, enviar, fechar }: {
           id: 'quem', nome: 'Quem vai sair', icone: 'usuario', erro: f.empregado ? '' : 'Escolha quem vai sair de férias.', resumo: f.empregado,
           campos: equipe.length ? (
             <ul role="radiogroup" aria-label="Quem vai sair de férias">
-              {equipe.map(p => (
+              {gruposDasFerias(equipe).map(g => [<li key={g.titulo} role="presentation" className="cli-pf-grupo">{g.titulo}</li>, ...g.pessoas.map(p => (
                 <li key={p.nome} className="cli-docs-grupo">
                   <button type="button" role="radio" aria-checked={f.empregado === p.nome} className="cli-rec-linha" onClick={() => mudar({ empregado: p.nome })}>
                     <Avatar nome={p.nome} tamanho={36} />
-                    <span className="cli-rec-nome"><b>{p.nome}</b>{p.rotulo && <small className={'t-' + p.tom}>{p.rotulo}</small>}</span>
+                    <span className="cli-rec-nome"><b>{p.nome}</b>{p.frase && <small>{p.frase}</small>}</span>
+                    <SeloDasFerias pessoa={p} />
                     <span className={'cli-docs-marca' + (f.empregado === p.nome ? ' feita' : '')} aria-hidden="true">{f.empregado === p.nome && <Icone nome="check" width={14} height={14} />}</span>
                   </button>
                 </li>
-              ))}
+              ))])}
             </ul>
           ) : <p className="hint">Nenhum funcionário ativo no registro.</p>,
         },

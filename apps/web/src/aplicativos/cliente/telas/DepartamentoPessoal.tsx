@@ -14,7 +14,8 @@ import { Avatar } from '../partes/Avatar';
 import { CalendarioDasFerias } from '../partes/CalendarioDasFerias';
 import { CamposDaAdmissao } from '../partes/CamposDaAdmissao';
 import { JanelaDeAdmissao } from '../partes/JanelaDeAdmissao';
-import { JanelaDeFerias, type PessoaDasFerias } from '../partes/JanelaDeFerias';
+import { EscolhaDaPessoa, type PessoaDasFerias } from '../partes/EscolhaDaPessoa';
+import { JanelaDeFerias } from '../partes/JanelaDeFerias';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { useCelular } from '../partes/useCelular';
 import { Vazio } from '../partes/Vazio';
@@ -23,6 +24,7 @@ import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { ListaDoQuadro, Quadro, Reais, Valor } from '../partes/Quadro';
+import { SolicitacoesDoRh } from '../partes/SolicitacoesDoRh';
 import './registro.css';
 
 const TITULO = { ferias: 'Programar férias', demissao: 'Demitir um funcionário' };
@@ -75,7 +77,7 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
   );
   const escolhida = pedido === 'ferias' ? equipe.find(p => p.nome === f.empregado) : undefined;
   const sugestao = primeiraDataDasFerias(hoje);
-  const contaF = pedido === 'ferias' ? contaDasFerias(f, hoje, escolhida?.limite) : null;
+  const contaF = pedido === 'ferias' ? contaDasFerias(f, hoje, escolhida?.limite, escolhida?.aPartirDe) : null;
   return (
     <div className={'cli-app cli-janela cli-pedido' + (pedido === 'ferias' ? ' cli-pf' : pedido === 'admissao' ? ' cli-pa' : ' cli-pd')}>
       {pedido === 'admissao' && (
@@ -97,11 +99,9 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
           {/* (13/11/2026: "não quero scroll para baixo") tudo numa tela só: a pessoa numa lista que abre, o calendário à
               esquerda e, à direita, a conta, os avisos e o 13º; a data se escolhe só no calendário */}
           <div className="cli-largo cli-pf-quem">
-            {/* em lista que abre (29/12/2026: "funcionarios em dropdown") */}
-            {equipe.length ? (
-              <CampoEscolha rotulo="Quem vai sair de férias" vazio="Escolha quem vai sair de férias" valor={f.empregado} opcoes={equipe.map(p => ({ valor: p.nome, rotulo: p.nome + (p.rotulo ? ' · ' + p.rotulo : '') }))} onMudar={v => mudar({ empregado: v })} />
-            ) : <p className="hint">Nenhum funcionário ativo no registro.</p>}
-            {escolhida && <p className="cli-pf-sobre">{escolhida.rotulo && <span className={'cli-eq-ferias t-' + escolhida.tom}>{escolhida.rotulo}</span>}<span>{escolhida.texto || escolhida.nome}</span></p>}
+            {/* em lista que abre (29/12/2026: "funcionarios em dropdown"), com quem pode e quem ainda não pode ("um dropdown mais bonitinho") */}
+            {equipe.length ? <EscolhaDaPessoa equipe={equipe} nome={f.empregado} aoEscolher={v => mudar({ empregado: v })} />
+              : <p className="hint">Nenhum funcionário ativo no registro.</p>}
           </div>
           {/* primeiro a pessoa, depois os dias (29/12/2026: "coloca pra ele colocar o usuario primeiro, antes de colocar os dias") */}
           <div className={'cli-pf-quando cli-largo' + (f.empregado ? '' : ' travado')} inert={!f.empregado}>
@@ -300,6 +300,8 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
   const vm = useDp(props);
   const { modal } = useRetorno();
   const [aberta, setAberta] = useState('');
+  /** enviou o pedido: a tela já mostra onde ele está */
+  const verSolicitacoes = () => { setAberta(''); vm.escolherAba('solicitacoes'); };
 
   /** a admissão aberta na janela de etapas */
   const [admissao, setAdmissao] = useState<PedidoDeAdmissao | null>(null);
@@ -316,6 +318,7 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
     if (!enviar) return;
     const problema = await vm.pedir(pedido, atual, true);
     if (problema) await abrirPedido(pedido, atual, problema);
+    else verSolicitacoes();
   };
 
   /** no celular as férias vão por etapas; no computador, numa tela só */
@@ -487,6 +490,8 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
           <p className="cli-rg-nota">{vm.notaDasFerias}</p>
         </Quadro> : <Quadro className="largo cli-fe"><Vazio icone="calendar" titulo={vm.ativosN ? 'As férias ainda não estão aqui' : 'Nenhum funcionário ativo'} texto={vm.ativosN ? 'Os períodos aparecem quando o escritório salva a previsão de férias.' : 'As férias aparecem aqui pelo tempo de cada um no registro.'} /></Quadro>)}
 
+        {vm.aba === 'solicitacoes' && <SolicitacoesDoRh pedidos={vm.pedidosFeitos} />}
+
         {/* a folha do mês (28/12/2026, "folha tmb n gostei"): os documentos numa lista só e, ao lado, a conta do custo */}
         {vm.aba === 'folha' && <div className={'cli-rg-folha' + (custo ? '' : ' sem-custo')}>
           <Quadro className="cli-reg-folha" titulo="Documentos do mês"
@@ -514,9 +519,9 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
       </div>
       {pessoaAberta ? ficha(pessoaAberta) : doRhAberto && fichaDoRh(doRhAberto)}
       {ferias && <JanelaDeFerias inicial={ferias} equipe={vm.equipeDasFerias} hoje={vm.hoje} fechar={() => setFerias(null)}
-        enviar={async f => { const problema = await vm.pedir('ferias', f, true); if (!problema) setFerias(null); return problema; }} />}
+        enviar={async f => { const problema = await vm.pedir('ferias', f, true); if (!problema) { setFerias(null); verSolicitacoes(); } return problema; }} />}
       {admissao && <JanelaDeAdmissao inicial={admissao} cargos={vm.cargos} hoje={vm.hoje}
-        enviar={async a => { const problema = await vm.pedir('admissao', a, true); if (!problema) { if (!a.idNoRhNet) rascunho.current = null; setAdmissao(null); } return problema; }}
+        enviar={async a => { const problema = await vm.pedir('admissao', a, true); if (!problema) { if (!a.idNoRhNet) rascunho.current = null; setAdmissao(null); verSolicitacoes(); } return problema; }}
         fechar={a => { if (!a.idNoRhNet) rascunho.current = a; setAdmissao(null); }} />}
       {vm.vista.aberto && <JanelaDoArquivo arquivo={vm.vista.aberto} onBaixar={vm.vista.baixar} onFechar={vm.vista.fechar} onCompartilhar={vm.vista.compartilhar}
         onAnterior={vm.setas.anterior} onProximo={vm.setas.proximo} posicao={vm.setas.posicao} abrindo={!!vm.vista.abrindo} />}

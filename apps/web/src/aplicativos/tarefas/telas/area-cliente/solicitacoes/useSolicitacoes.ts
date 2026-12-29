@@ -15,6 +15,8 @@ import {
   passosDaSolicitacao, rotuloDoTipo, textoDaResposta, type FiltroDaSituacao, type FiltroDoTipo,
 } from '../../../dados/solicitacoesDaArea';
 import { mensagemDoErro } from '../base/comum';
+import { useNovidade } from '../../../../../comum/novidades';
+import { useOperador } from '../../../casca/operador';
 import { useEnviarAoCliente } from '../base/useEnviarAoCliente';
 import { useEmpresasDaPessoa } from '../base/useEmpresasDaPessoa';
 
@@ -61,6 +63,16 @@ export function useSolicitacoes() {
     }
     setParams(p => { const n = new URLSearchParams(p); n.delete('abrir'); return n; }, { replace: true });
   }, [pedidoParaAbrir, todos.carregada, todos.lista, filtro, tipo, busca, setParams]);
+
+  // (29/12/2026: "se foi atendida ou vista pelo dp") alguém do DP abriu o pedido: marca o primeiro passo, e o cliente vê "Vista
+  // pelo DP" em RH › Solicitações. Quem é de outro setor e só olha não conta
+  const comVisto = useNovidade('visto-pelo-dp');
+  const doDp = useOperador().operador?.departamento === 'dp';
+  const [recebido] = ac.passosDoTipo(aberto?.tipo ?? '');
+  const marcarVista = comVisto && doDp && !!recebido && aberto?.situacao === 'aberto' && !Object.keys(aberto.passos ?? {}).length ? aberto.id : '';
+  useEffect(() => { if (marcarVista) repo.marcarPasso(marcarVista, recebido, true).catch(() => { /* fica para a próxima vez que abrir */ }); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [marcarVista]);
 
   function limparResposta() { setResposta(''); setAnexo(null); setAreaEscolhida(null); envio.limpar(); }
 

@@ -261,7 +261,7 @@ const comSemana = (d: Date) => SEMANA[d.getDay()] + ', ' + brCurto(d) + '/' + d.
 
 /** As férias pedidas, contadas: de quando a quando, a volta, o pagamento (até 2 dias antes, art. 145 da CLT; no fim de semana, na sexta), os dias
  *  vendidos e os avisos (a data que já passou, menos de 30 dias de aviso, começar na sexta ou no sábado). Sem a data, null. */
-export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje: Date, limite = ''): { de: string; ate: string; dias: number; vende: number; volta: string; pagarAte: string; avisos: string[] } | null {
+export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje: Date, limite = '', aPartirDe = ''): { de: string; ate: string; dias: number; vende: number; volta: string; pagarAte: string; avisos: string[] } | null {
   const inicio = deBr(p.inicio);
   if (!inicio) return null;
   const dias = Number(/\d+/.exec(p.dias)?.[0] ?? 30);
@@ -275,6 +275,8 @@ export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje:
   if (faltam < 0) avisos.push('Essa data já passou.');
   else if (faltam < 30) avisos.push('Faltam ' + faltam + (faltam === 1 ? ' dia' : ' dias') + ': a lei pede o aviso de férias 30 dias antes. O escritório confere se dá.');
   // (13/11/2026: "e se o cliente quiser dar só 7 dias?") pode, como uma das partes: até 3, uma com 14 ou mais e as outras com 5 ou mais
+  // quem ainda não completou o período ('aaaa-mm' em que completa): dá para programar adiantado, mas não para sair antes
+  if (/^\d{4}-\d{2}$/.test(aPartirDe) && inicio < new Date(Number(aPartirDe.slice(0, 4)), Number(aPartirDe.slice(5, 7)) - 1, 1)) avisos.push('Ainda não pode nessa data: as férias desta pessoa são a partir de ' + aPartirDe.slice(5, 7) + '/' + aPartirDe.slice(0, 4) + '.');
   if (dias < 5) avisos.push('Menos de 5 dias não pode: cada parte das férias tem pelo menos 5 dias.');
   else if (dias > 30) avisos.push('Passa de 30 dias: as férias de um período têm no máximo 30.');
   else if (dias < 14) avisos.push('Com ' + dias + ' dias, esta é uma das partes: a lei deixa dividir as férias em até 3, uma com pelo menos 14 dias e as outras com pelo menos 5.');
