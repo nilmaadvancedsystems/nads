@@ -1,43 +1,85 @@
 /* A chave do claro e escuro (29/12/2026; a história está no ChaveClaroEscuro.tsx). Keyframes com !important porque o nível de
-   animação do nads desliga o resto; aqui o movimento só acontece no toque da pessoa. */
-.cli-eclipse { --anda: 26px; position: relative; flex: none; display: block; width: 60px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--cli-linha); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+   animação do nads desliga o resto; aqui o movimento só acontece no toque da pessoa (e um pouco ao passar o mouse). */
+.cli-eclipse { --anda: 28px; position: relative; flex: none; display: block; width: 64px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--cli-linha); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* o alvo do toque passa dos 44 px sem a chave crescer */
-.cli-eclipse::after { content: ''; position: absolute; inset: -6px; }
+.cli-eclipse::after { content: ''; position: absolute; inset: -5px; }
 .cli-eclipse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.eclipse-botao { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #D9820F; box-shadow: 0 1px 3px rgb(20 16 18 / 26%); }
+.eclipse-botao { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #E08A12; box-shadow: 0 1px 3px rgb(20 16 18 / 26%); }
 .noite .eclipse-botao { translate: var(--anda) 0; background: #3A3940; color: #F3EFE6; box-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
-.cli-eclipse.recolhida { --anda: 0px; width: 34px; margin: 0 auto; }
+.cli-eclipse.recolhida { --anda: 0px; width: 36px; margin: 0 auto; }
 .eclipse-botao svg { display: block; overflow: visible; }
-.eclipse-raios, .eclipse-corpo { transform-origin: 12px 12px; }
-.noite .eclipse-raios { opacity: 0; transform: scale(.4); }
+.eclipse-astro, .eclipse-raios, .eclipse-raios path, .eclipse-corpo, .eclipse-sombra { transform-origin: 12px 12px; }
+.eclipse-raios path { rotate: var(--g); }
+.noite .eclipse-raios path { opacity: 0; scale: .3; }
 .noite .eclipse-corpo { transform: scale(1.5); }
 /* a sombra: longe do sol no claro; de lado no escuro, e o que sobra é a lua */
-.eclipse-sombra { transform: translate(-15px, 8px); }
-.noite .eclipse-sombra { transform: translate(2.9px, -2.3px) scale(.76); transform-origin: 12px 12px; }
-.eclipse-anel { opacity: 0; stroke: #F2A93B; }
+.eclipse-sombra { transform: translate(-16px, 9px); }
+.noite .eclipse-sombra { transform: translate(2.9px, -2.3px) scale(.76); }
+.eclipse-anel { opacity: 0; stroke: #FFC56B; filter: drop-shadow(0 0 1.5px #FFB347); }
+.eclipse-brilhante { fill: #FFF3D9; stroke: none; transform-box: fill-box; transform-origin: center; }
+/* as duas estrelas, só com a lua */
+.eclipse-estrelas path { fill: currentColor; opacity: 0; scale: 0; transform-box: fill-box; transform-origin: center; }
+.noite .eclipse-estrelas path { opacity: .9; scale: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mexeu .eclipse-botao { animation: chave-volta .62s cubic-bezier(.5, 0, .15, 1) !important; }
-  .mexeu.noite .eclipse-botao { animation: chave-vai .62s cubic-bezier(.5, 0, .15, 1) !important; }
-  .mexeu .eclipse-sombra { animation: sombra-volta .72s ease-in-out !important; }
-  .mexeu.noite .eclipse-sombra { animation: sombra-vai .72s ease-in-out !important; }
-  .mexeu .eclipse-raios { animation: raios-volta .72s cubic-bezier(.3, 1.4, .5, 1) !important; }
-  .mexeu.noite .eclipse-raios { animation: raios-vai .3s ease-in !important; }
-  .mexeu .eclipse-anel { animation: anel-acende .72s ease-in-out !important; }
-}
-@keyframes chave-vai { from { translate: 0 0; } }
-@keyframes chave-volta { from { translate: var(--anda) 0; } }
-@keyframes sombra-vai { from { transform: translate(-15px, 8px); } 48%, 58% { transform: none; } }
-@keyframes sombra-volta { from { transform: translate(2.9px, -2.3px) scale(.76); } 42%, 52% { transform: none; } }
-@keyframes raios-vai { from { opacity: 1; transform: none; } }
-@keyframes raios-volta { from, 55% { opacity: 0; transform: scale(.4); } }
-@keyframes anel-acende { from, 28% { opacity: 0; } 46%, 58% { opacity: 1; } 78%, to { opacity: 0; } }
+  /* tudo na mesma linha do tempo, --t: até 34% a sombra cobre o sol e o botão cresce; de 34% a 56%, o eclipse total; depois
+     a sombra sai e ele assenta do outro lado. A página se abre no meio do eclipse total (tema-abre, no fim) */
+  .cli-eclipse { --salta: cubic-bezier(.34, 1.7, .5, 1); --t: 1.7s; }
+  .cli-eclipse.mexeu { z-index: 2; }
+  .mexeu .eclipse-botao { animation: chave-volta var(--t) both !important; }
+  .mexeu.noite .eclipse-botao { animation: chave-vai var(--t) both !important; }
+  .mexeu .eclipse-sombra { animation: sombra-volta var(--t) both !important; }
+  .mexeu.noite .eclipse-sombra { animation: sombra-vai var(--t) both !important; }
+  .mexeu .eclipse-anel { animation: anel-acende var(--t) ease-in-out both !important; }
+  .mexeu .eclipse-brilhante { animation: anel-brilha var(--t) ease-in-out both !important; }
 
-/* o tema novo se abre num círculo a partir da chave (movimento.ts liga a classe). A tela de antes fica parada embaixo */
+  .mexeu.noite .eclipse-raios { animation: raios-giram .6s ease-in !important; }
+  .mexeu.noite .eclipse-raios path { animation: raio-recolhe .28s calc(80ms + var(--i) * 26ms) ease-in backwards !important; }
+  .mexeu.noite .eclipse-corpo { animation: corpo-cresce .4s .3s ease-in-out backwards !important; }
+  .mexeu.noite .eclipse-astro { animation: lua-balanca 1.1s 1.1s ease-in-out !important; }
+  .mexeu.noite .eclipse-estrelas path { animation: estrela-nasce .5s 1.4s var(--salta) backwards !important; }
+  .mexeu.noite .eclipse-estrelas path + path { animation-delay: 1.55s !important; }
+
+  .mexeu .eclipse-corpo { animation: corpo-encolhe .6s .95s var(--salta) backwards !important; }
+  .mexeu .eclipse-raios { animation: sol-gira 1.1s 1.05s cubic-bezier(.2, .7, .2, 1) backwards !important; }
+  .mexeu .eclipse-raios path { animation: raio-nasce .42s calc(1.12s + var(--i) * 46ms) var(--salta) backwards !important; }
+
+  /* o mouse em cima: o sol gira devagar, a lua embala */
+  @media (hover: hover) {
+    .cli-eclipse:not(.noite):hover .eclipse-astro { animation: sol-passeia 9s linear infinite !important; }
+    .cli-eclipse.noite:not(.mexeu):hover .eclipse-astro { animation: lua-embala 2.4s ease-in-out infinite !important; }
+    .cli-eclipse.noite:not(.mexeu):hover .eclipse-estrelas path { animation: estrela-pisca 1.6s ease-in-out infinite !important; }
+    .cli-eclipse.noite:not(.mexeu):hover .eclipse-estrelas path + path { animation-delay: -.8s !important; }
+  }
+}
+@keyframes chave-vai { 0% { translate: 0 0; scale: 1; background: #fff; color: #E08A12; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); animation-timing-function: cubic-bezier(.45, 0, .2, 1); } 30% { translate: calc(var(--anda) / 2) 0; scale: 1.9; background: #141216; color: #FFD08A; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); } 38% { scale: 2; box-shadow: 0 0 0 1px rgb(255 205 130 / 70%), 0 0 16px 3px rgb(255 170 60 / 70%), 0 0 44px 14px rgb(255 150 40 / 34%); } 50% { scale: 2.08; box-shadow: 0 0 0 1px rgb(255 205 130 / 70%), 0 0 16px 3px rgb(255 170 60 / 70%), 0 0 44px 14px rgb(255 150 40 / 34%); } 58% { translate: calc(var(--anda) / 2) 0; scale: 1.95; background: #141216; color: #FFD08A; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); animation-timing-function: cubic-bezier(.45, 0, .2, 1); } 80%, 100% { translate: var(--anda) 0; scale: 1; background: #3A3940; color: #F3EFE6; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); } }
+@keyframes chave-volta { 0% { translate: var(--anda) 0; scale: 1; background: #3A3940; color: #F3EFE6; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); animation-timing-function: cubic-bezier(.45, 0, .2, 1); } 30% { translate: calc(var(--anda) / 2) 0; scale: 1.9; background: #141216; color: #FFD08A; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); } 38% { scale: 2; box-shadow: 0 0 0 1px rgb(255 205 130 / 70%), 0 0 16px 3px rgb(255 170 60 / 70%), 0 0 44px 14px rgb(255 150 40 / 34%); } 50% { scale: 2.08; box-shadow: 0 0 0 1px rgb(255 205 130 / 70%), 0 0 16px 3px rgb(255 170 60 / 70%), 0 0 44px 14px rgb(255 150 40 / 34%); } 58% { translate: calc(var(--anda) / 2) 0; scale: 1.95; background: #141216; color: #FFD08A; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); animation-timing-function: cubic-bezier(.45, 0, .2, 1); } 80%, 100% { translate: 0 0; scale: 1; background: #fff; color: #E08A12; box-shadow: 0 0 0 1px rgb(255 205 130 / 0%), 0 0 16px 3px rgb(255 170 60 / 0%), 0 0 44px 14px rgb(255 150 40 / 0%); } }
+@keyframes raios-giram { from { transform: none; } to { transform: rotate(90deg); } }
+@keyframes raio-recolhe { from { opacity: 1; scale: 1; } }
+@keyframes corpo-cresce { from { transform: none; } }
+@keyframes sombra-vai { 0%, 8% { transform: translate(-16px, 9px); animation-timing-function: cubic-bezier(.4, 0, .4, 1); } 36%, 56% { transform: scale(1.18); animation-timing-function: cubic-bezier(.4, 0, .2, 1); } 82%, 100% { transform: translate(2.9px, -2.3px) scale(.76); } }
+@keyframes anel-acende { 0%, 26% { opacity: 0; } 36%, 54% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes anel-brilha { 0%, 36% { scale: 0; rotate: -60deg; } 45% { scale: 1.25; rotate: 0deg; } 56%, 100% { scale: 0; rotate: 50deg; } }
+@keyframes lua-balanca { 0% { transform: none; } 28% { transform: rotate(-20deg); } 55% { transform: rotate(11deg); } 78% { transform: rotate(-5deg); } 100% { transform: none; } }
+@keyframes estrela-nasce { from { opacity: 0; scale: 0; rotate: -90deg; } }
+@keyframes corpo-encolhe { from { transform: scale(1.5); } }
+@keyframes sombra-volta { 0%, 6% { transform: translate(2.9px, -2.3px) scale(.76); animation-timing-function: cubic-bezier(.4, 0, .4, 1); } 36%, 56% { transform: scale(1.18); animation-timing-function: cubic-bezier(.4, 0, .2, 1); } 80%, 100% { transform: translate(-16px, 9px); } }
+@keyframes sol-gira { from { transform: rotate(-90deg); } }
+@keyframes raio-nasce { from { opacity: 0; scale: .2; } }
+@keyframes sol-passeia { to { transform: rotate(360deg); } }
+@keyframes lua-embala { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
+@keyframes estrela-pisca { 50% { opacity: .35; scale: .6; } }
+
+/* o tema novo se abre num círculo a partir da chave (movimento.ts liga a classe). A tela de antes fica parada embaixo, e a
+   chave vai por cima das duas, para o eclipse aparecer desde o primeiro instante */
+html.abrindo-tema .cli-eclipse { view-transition-name: cli-eclipse; }
 html.abrindo-tema::view-transition { pointer-events: none; }
 html.abrindo-tema::view-transition-image-pair(root) { isolation: auto; }
 html.abrindo-tema::view-transition-old(root) { z-index: 0; animation: none; mix-blend-mode: normal; }
-html.abrindo-tema::view-transition-new(root) { z-index: 1; animation: tema-abre .6s cubic-bezier(.45, 0, .2, 1) both; mix-blend-mode: normal; }
+html.abrindo-tema::view-transition-new(root) { z-index: 1; animation: tema-abre .75s .66s cubic-bezier(.5, 0, .2, 1) both; mix-blend-mode: normal; }
+html.abrindo-tema::view-transition-group(cli-eclipse) { animation: none; z-index: 2; }
+html.abrindo-tema::view-transition-old(cli-eclipse) { display: none; }
+html.abrindo-tema::view-transition-new(cli-eclipse) { animation: none; mix-blend-mode: normal; }
 @keyframes tema-abre { from { clip-path: circle(0 at var(--abre-x) var(--abre-y)); } to { clip-path: circle(var(--abre-r) at var(--abre-x) var(--abre-y)); } }
 /* as cores novas entram de uma vez, senão o círculo abre numa página ainda no meio da troca. O :is(*, #x) só dá peso à
    regra: os cartões têm a transição deles com !important */
