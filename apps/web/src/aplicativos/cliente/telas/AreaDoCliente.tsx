@@ -15,7 +15,7 @@ import { MenuDaPagina } from '../partes/MenuDaPagina';
 import { RodapeDoEscritorio } from '../partes/RodapeDoEscritorio';
 import type { OpcaoDaTela } from '../partes/opcoesDaTela';
 import { semNatal } from '../dados/aparencia';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHref, useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
 import { BuscaGeral } from '../partes/BuscaGeral';
@@ -63,6 +63,8 @@ function Area() {
   const abrirEnvio = useJanelaDeEnvio(daCasca);
   const conversa = useConversinha(daCasca);
   const raiz = useRef<HTMLDivElement>(null);
+  /** o nome da empresa na tela da senha enquanto a pessoa entra (null: ninguém entrando) */
+  const [entrandoEm, setEntrandoEm] = useState<string | null>(null);
   const enderecoDaArea = useHref('/cliente/' + encodeURIComponent(vm.token));
   /** a dica do menu com o atalho: "RH (Alt+4)" */
   const dicaDaAba = (a: { id: string; rotulo: string }) => a.rotulo + ' (Alt+' + (vm.abas.findIndex(x => x.id === a.id) + 1) + ')';
@@ -96,13 +98,14 @@ function Area() {
       { rotulo: 'Abrir', icone: a.icone, fazer: () => vm.irPara(a.id) },
       ...(vm.noApp ? [] : [{ rotulo: 'Abrir em outra aba', icone: 'link' as const, fazer: () => { window.open(enderecoDaArea + '/' + a.id, '_blank'); } }]),
     ] };
-    const escuro = raiz.current?.querySelector<HTMLElement>('.cli-aparencia-opcao.ativa')?.title !== 'Claro';
+    const chave = raiz.current?.querySelector<HTMLElement>('.cli-eclipse');
+    const escuro = chave?.getAttribute('aria-checked') === 'true';
     return { titulo: '', opcoes: [
       { rotulo: 'Nova solicitação', icone: 'plus', fazer: () => vm.irPara('chamados') },
       { rotulo: 'Enviar documento', icone: 'upload', fazer: () => void abrirEnvio() },
       { rotulo: vm.recolhida ? 'Mostrar barra lateral' : 'Ocultar barra lateral', icone: 'painel', fazer: vm.alternarLateral },
       // pelo botão da Aparência, que também cuida do OLED
-      { rotulo: escuro ? 'Modo claro' : 'Modo escuro', icone: escuro ? 'sun' : 'moon', fazer: () => raiz.current?.querySelector<HTMLElement>('.cli-aparencia-opcao[title="' + (escuro ? 'Claro' : 'Escuro') + '"]')?.click() },
+      { rotulo: escuro ? 'Modo claro' : 'Modo escuro', icone: escuro ? 'sun' : 'moon', fazer: () => chave?.click() },
       { rotulo: 'Ver o tutorial', icone: 'ajuda', fazer: vm.tutorial.abrir },
       ...paginas,
     ] };
@@ -110,8 +113,10 @@ function Area() {
 
   // sem empresa, ou com o link pedindo a senha: a tela de entrar inteira, com a cara do site (23/12/2026)
   if (!vm.token) return <PortaDaArea veio={vm.veio} />;
+  // a senha entrou e as bolinhas ainda estão virando o sinal de certo: o banco já abriu a área, mas a troca espera (29/12/2026)
+  const nomeNaPorta = area.carregado && area.pedeLogin ? area.pedeLogin.nome : entrandoEm;
+  if (nomeNaPorta !== null) return <EntrarComSenha token={vm.token} nome={nomeNaPorta} segurar={setEntrandoEm} aoEntrar={vm.reabrir} onOutraEmpresa={() => vm.irParaAPorta()} />;
   if (area.carregado && !area.valido && !area.pedeLogin) return <LinkQueNaoAbre erro={area.erro} empresas={vm.outrasEmpresas} abrir={vm.trocarDeEmpresa} entrar={() => vm.irParaAPorta()} tentar={vm.reabrir} noApp={vm.noApp} />;
-  if (area.carregado && area.pedeLogin) return <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} aoEntrar={vm.reabrir} onOutraEmpresa={() => vm.irParaAPorta()} />;
   if (!area.carregado && !area.abrindo) return <ConferindoOLink />;
 
   return (

@@ -9,9 +9,10 @@
 // o título do passo dentro da folha e o título no vinho, ele ficou com o título no vinho). Na tela estreita, o vinho em
 // cima e a folha subindo por baixo. O visual é sempre este: não segue o claro/escuro da Área.
 import { Icone, MarcaN } from '@nads/ui';
-import { useId, useLayoutEffect, type ReactNode } from 'react';
+import { useId, useLayoutEffect, type CSSProperties, type ReactNode } from 'react';
 import { semNatal } from '../dados/aparencia';
 import { LogoDaEmpresa } from './LogoDaEmpresa';
+import type { FaseDaSenha } from './movimento';
 import '../telas/entrar.css';
 
 export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe, voltar }: {
@@ -37,18 +38,29 @@ export function MolduraDaEntrada({ titulo, destaque, apoio, children, pe, voltar
   );
 }
 
+/** quantas caixinhas a senha vira: uma por letra, sem ficar solta demais nem apertada */
+const caixinhas = (letras: number) => Math.min(8, Math.max(6, letras));
+
 /** O campo da senha com o olho para ver o que digitou (cada tela guarda se está vendo). O rótulo aponta só para o campo:
- *  com o olho dentro do <label>, o leitor de tela lia "Senha Mostrar a senha". */
-export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova }: {
-  rotulo: string; valor: string; mudar: (v: string) => void; vendo: boolean; mudarVendo: (v: boolean) => void; /** a senha que a pessoa está criando */ nova?: boolean;
+ *  com o olho dentro do <label>, o leitor de tela lia "Senha Mostrar a senha".
+ *  Entrando (29/12/2026; o dono, com o vídeo da senha que vira código: "Quero na entrada"): as bolinhas se espalham e viram
+ *  caixinhas; com a senha aceita, ficam verdes e se juntam no sinal de certo. */
+export function CampoDaSenha({ rotulo, valor, mudar, vendo, mudarVendo, nova, fase = 'parada' }: {
+  rotulo: string; valor: string; mudar: (v: string) => void; vendo: boolean; mudarVendo: (v: boolean) => void; /** a senha que a pessoa está criando */ nova?: boolean; fase?: FaseDaSenha;
 }) {
   const id = useId();
   return (
     <div className="porta-campo">
       <label htmlFor={id}>{rotulo}</label>
-      <span className="porta-senha">
-        <input id={id} type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} value={valor} onChange={e => mudar(e.target.value)} />
+      <span className={'porta-senha ' + fase}>
+        <input id={id} type={vendo ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} readOnly={fase !== 'parada'} value={valor} onChange={e => mudar(e.target.value)} />
         <button type="button" aria-label="Mostrar a senha" aria-pressed={vendo} onClick={() => mudarVendo(!vendo)}><Icone nome="olho" width={20} height={20} /></button>
+        {fase !== 'parada' && (
+          <span className="porta-pontos" aria-hidden="true" style={{ '--n': caixinhas(valor.length) } as CSSProperties}>
+            {Array.from({ length: caixinhas(valor.length) }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties}><b /></i>)}
+            <svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="11" /><path pathLength="1" d="m7 12.4 3.4 3.4 6.8-7.4" /></svg>
+          </span>
+        )}
       </span>
     </div>
   );

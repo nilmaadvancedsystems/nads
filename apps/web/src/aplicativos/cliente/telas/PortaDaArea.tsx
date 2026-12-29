@@ -32,14 +32,14 @@ export function PortaDaArea({ veio }: { veio: VeioParaAPorta | null }) {
           <span>E-mail</span>
           <input type="email" autoComplete="username" value={vm.email} onChange={e => vm.mudarEmail(e.target.value)} placeholder="o que você deu ao escritório" />
         </label>
-        <CampoDaSenha rotulo="Senha" valor={vm.senha} mudar={vm.mudarSenha} vendo={vendo} mudarVendo={setVendo} />
+        <CampoDaSenha rotulo="Senha" valor={vm.senha} mudar={vm.mudarSenha} vendo={vendo} mudarVendo={setVendo} fase={vm.fase} />
         <label className="porta-continuar">
           <input type="checkbox" checked={vm.continuar} onChange={e => vm.mudarContinuar(e.target.checked)} />
           <span>Continuar conectado{!vm.deToque && <small>Marque só se o computador é seu.</small>}</span>
         </label>
         {vm.erro && <p className="porta-erro" role="alert">{vm.erro}</p>}
         {vm.pedidoPara && <p className="porta-aviso" role="status"><Icone nome="envelope" width={18} height={18} /><span>Se {vm.pedidoPara} tiver acesso, chega um e-mail para você criar a senha. Olhe também o lixo eletrônico.</span></p>}
-        <button type="submit" className="porta-bt" disabled={vm.ocupado}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
+        <button type="submit" className="porta-bt" disabled={vm.ocupado}>{vm.fase === 'entrou' ? 'Pronto' : vm.entrando ? 'Entrando…' : 'Entrar'}</button>
       </form>
       <button type="button" className="porta-bt calmo" disabled={vm.ocupado} onClick={vm.criarSenha}>{vm.mandando ? 'Enviando o e-mail…' : 'Primeiro acesso ou esqueceu a senha'}</button>
       {vm.pedidoPara && <a className="porta-liga" href={vm.falarComEscritorio} target="_blank" rel="noopener noreferrer">Não chegou? Fale com o escritório</a>}

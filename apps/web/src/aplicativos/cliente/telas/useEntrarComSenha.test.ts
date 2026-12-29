@@ -57,3 +57,25 @@ it('não entrou: a aba fica sem hora, ou com a hora que tinha', async () => {
   await entrarCom(() => { throw new Error('não era para chamar'); });
   expect(mexeuEm()).toBe(HORA_ANTIGA);
 });
+
+it('a Área espera a entrada terminar: segura antes do pedido e só solta se a senha não passou', async () => {
+  const segurar = vi.fn();
+  let nahora: unknown[] = [];
+  const montar = () => renderHook(() => useEntrarComSenha('T', () => { segurar('entrou'); }, segurar)).result;
+  const tentar = async (r: ReturnType<typeof montar>) => {
+    act(() => { r.current.mudarEmail('ana@exemplo.com'); r.current.mudarSenha('padaria2026'); });
+    await act(async () => { r.current.entrar(); await new Promise(pronto => setTimeout(pronto, 0)); });
+  };
+  entrar.mockImplementation(() => { nahora = segurar.mock.calls.flat(); return Promise.resolve(); });
+  await tentar(montar());
+  expect(nahora).toEqual([true]);
+  // deu certo: quem solta é o aoEntrar, junto com a troca de tela
+  expect(segurar.mock.calls.flat()).toEqual([true, 'entrou']);
+
+  segurar.mockClear();
+  entrar.mockRejectedValue(new Error('E-mail ou senha não conferem.'));
+  const errou = montar();
+  await tentar(errou);
+  expect(segurar.mock.calls.flat()).toEqual([true, false]);
+  expect(errou.current.fase).toBe('parada');
+});
