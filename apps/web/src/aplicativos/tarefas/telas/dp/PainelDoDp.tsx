@@ -3,7 +3,7 @@
 // do mês; as barras por responsável, enquadramento e movimento; o progresso de cada responsável; e a lista dos clientes
 // com as obrigações do mês (– não tem, vazio a fazer, ✓ feita, ! parada). Tudo roda aqui: clicar na bolinha marca a
 // obrigação como feita, clicar de novo desfaz (sem o checklist).
-import { formatos } from '@nads/core';
+import { empresas, formatos } from '@nads/core';
 import { baixarBytes, BotaoIcone, Esqueleto, Icone, Interruptor, LogoExcel, MenuSuspenso, NumeroQueConta, RoscaComLegenda, useCarregando, useEntradaAnimada, useRetorno, type TomDoPainel } from '@nads/ui';
 import { Fragment, useState } from 'react';
 import { copiarTexto } from './copiarTexto';
@@ -245,7 +245,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                           <tr key={c.chave} className={'dp-linha' + (c.concluida ? ' feita' : '') + (c.noSci ? ' cad-linha-sci' : '')}>
                             <td className="num fraco">{c.codigo}</td>
                             <td className="dp-cliente dp-cliente-inteiro">
-                              <span className="dp-cliente-nome">{c.nomeNaTela}</span>
+                              <span className="dp-cliente-nome">{empresas.nomeParaMostrar(c.nomeNaTela)}</span>
                               <span className="dp-cliente-info">{c.responsavel ? c.responsavelNome : 'Sem responsável'} · <span title="Movimento">{c.movimento}</span></span>
                               {/* a última cobrança e se o fiscal viu; o clique abre o histórico (Vitor, 14/12/2026: "deixa um historico de cobranca tbm,
                                   se foi visualizada a notificacao") */}

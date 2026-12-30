@@ -28,11 +28,17 @@ export function useArquivoAberto(fonte: FonteDoSetor, banco: (codigo: number, id
     const a = ac.arquivoDaRelacao(r.nome);
     return a ? { titulo: ac.tituloDoArquivoDaRelacao(a, a.banco ? banco(r.codigo, a.banco) || a.banco : ''), detalhe: ac.detalheDoArquivoDaRelacao(a) } : { titulo: r.nome, detalhe: r.guia };
   }
+  /** a distribuição de lucro com os lançamentos à mão (ou "não teve"); null: abre o arquivo */
+  function emDados(r: RecebidoDoCliente) {
+    const d = ac.distribuicaoDoArquivo(r.nome, r.distribuicao);
+    return d && (d.naoTeve || d.lancamentos.length) ? d : null;
+  }
   function abrir(arquivo: string, lista: readonly string[] = vizinhos) {
     const r = fonte.recebidos.find(x => x.id === arquivo);
     if (!r) return;
     setId(arquivo); setVizinhos(lista); setRecusando(false);
-    if (!fonte.teste) previa.ver(r);
+    // a distribuição já está em dados: não há arquivo para buscar
+    if (!fonte.teste && !emDados(r)) previa.ver(r); else previa.fechar();
   }
   const i = id ? vizinhos.indexOf(id) : -1;
 
@@ -40,9 +46,10 @@ export function useArquivoAberto(fonte: FonteDoSetor, banco: (codigo: number, id
     aberto,
     oQueE,
     /** "9101 · PADARIA · Extrato do banco · 30/12/2026, 09:15" */
-    sub: (r: RecebidoDoCliente) => [r.codigo, r.empresa, ac.arquivoDaRelacao(r.nome) ? oQueE(r).detalhe : '', ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo, r.guia, dataEHora(r.recebidoEm)].filter(Boolean).join(' · '),
+    sub: (r: RecebidoDoCliente) => [r.codigo, r.empresa, ...(emDados(r) ? [] : [ac.arquivoDaRelacao(r.nome) ? oQueE(r).detalhe : '', ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo]), r.guia, dataEHora(r.recebidoEm)].filter(Boolean).join(' · '),
     previa: fonte.teste ? null : previa.previa,
     teste: fonte.teste,
+    distribuicao: aberto ? emDados(aberto) : null,
     abrir,
     fechar() { setId(null); setRecusando(false); previa.fechar(); },
     anterior: i > 0 ? () => abrir(vizinhos[i - 1]) : undefined,

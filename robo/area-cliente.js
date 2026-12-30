@@ -1754,10 +1754,13 @@ function iniciarAreaDoCliente(db, log) {
       const recebidoEm = agora.toISOString();
       // o comprovante mandado pela guia leva de que guia é (plano do Acessórias, 18/11/2026, ficha comprovante-da-guia, parte B; frase do dono: "Seguir")
       const guiaDoEnvio = v.envio.tipo === 'comprovante' ? doCore().guiaDoComprovante(v.envio.nome) : null;
+      // a distribuição de lucro vai em dados para o banco (data, valor e banco de cada lançamento): a tela não abre o arquivo
+      const distribuicao = doCore().distribuicaoDoArquivo(v.envio.nome) ? doCore().lancamentosDoPdf(v.envio.buffer.toString('latin1')) : [];
       await db.collection('areaClienteRecebidos').doc(doc.id).set({
         token, codigo: empresa.codigo, empresa: empresa.nome, nome: v.envio.nome, tipo: v.envio.tipo, tamanho: v.envio.tamanho,
         pastaDrive: path.relative(DRIVE, pasta), arquivoDrive: path.basename(final), recebidoEm,
         ...(guiaDoEnvio ? { guiaTipo: guiaDoEnvio.tipo, guiaCompetencia: guiaDoEnvio.competencia, ...(guiaDoEnvio.tributo ? { guiaTributo: guiaDoEnvio.tributo } : {}) } : {}),
+        ...(distribuicao.length ? { distribuicao } : {}),
       });
       await gravar(token, 'envios/' + doc.id, R.reciboDoEnvio({ id: doc.id, nome: v.envio.nome, tipo: v.envio.tipo, tamanho: v.envio.tamanho, recebidoEm }), 'recibo');
       // o cliente abre o que mandou; um erro aqui não impede o recibo (sem isto, o pedido dele busca no Drive)

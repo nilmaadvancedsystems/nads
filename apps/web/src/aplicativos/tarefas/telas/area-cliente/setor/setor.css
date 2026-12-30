@@ -29,3 +29,10 @@
   .setor .area-grupos .fat-grupo-linha > .fraco{grid-column:2;text-align:left;}
 }
 .setor > .alerta-linha{margin-bottom:12px;}
+.setor-banco{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;}
+.setor-banco svg,.setor-banco img{width:18px;height:18px;flex:none;}
+.setor-impostos > li{align-items:flex-start;}
+.setor-impostos > li > .setor-imposto{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:4px;}
+.setor-imposto > b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.setor-imposto .fxr-empresa-busca{width:100%;max-width:none;}
+.setor-imposto .nf-escolhido > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

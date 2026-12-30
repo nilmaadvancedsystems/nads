@@ -94,7 +94,7 @@ export function useAreaDoSetor() {
     .sort((a, b) => Number(a.total > 0) - Number(b.total > 0) || a.codigo - b.codigo);
 
   // ---------- os enviados ----------
-  const nomeDaEmpresa = (codigo: string | number) => fonte.empresas.find(e => String(e.codigo) === String(codigo))?.nome ?? '';
+  const nomeDaEmpresa = (codigo: string | number) => (fonte.empresas.find(e => String(e.codigo) === String(codigo)) ?? fonte.empresasDosImpostos.find(e => String(e.codigo) === String(codigo)))?.nome ?? '';
   const enviados = fonte.enviados.filter(x => bate(busca, x.nome, x.codigo, nomeDaEmpresa(x.codigo)))
     .map(x => ({ ...x, empresa: nomeDaEmpresa(x.codigo), areaRotulo: rotuloDaArea(x.area), quando: haQuanto(x.criadoEm, agora), quandoCompleto: dataEHora(x.criadoEm) }));
 

@@ -9,7 +9,7 @@ import { Cartao, JanelaLateral, Linha, type TopicoDaJanela } from '../janela/Jan
 import { copiarTexto } from './copiarTexto';
 import { MenuDeFiltro } from './MenuDeFiltro';
 import { useConfiguracoesDoDp, type TopicoDoClienteDp } from './useConfiguracoesDoDp';
-import { formatos } from '@nads/core';
+import { empresas, formatos } from '@nads/core';
 
 const TOPICOS: TopicoDaJanela<TopicoDoClienteDp>[] = [
   { id: 'identificacao', rotulo: 'Identificação', icone: 'cartao' },
@@ -73,7 +73,7 @@ export function ConfiguracoesDoDp() {
                   <tr key={l.codigo} className="dp-linha-abre" onClick={() => vm.abrir(l.codigo)} title={'Abrir ' + l.nomeNaTela}>
                     <td className="num fraco">{l.codigo}</td>
                     <td className="dp-cliente">
-                      <span className="dp-cliente-nome">{l.nomeNaTela}{l.mudadoNoMes ? <span className="badge badge-warn dp-selo-mudado">muda em {vm.competencia.slice(5, 7)}/{vm.competencia.slice(0, 4)}</span> : l.mudado && <span className="badge badge-neutral dp-selo-mudado">mudado</span>}</span>
+                      <span className="dp-cliente-nome">{empresas.nomeParaMostrar(l.nomeNaTela)}{l.mudadoNoMes ? <span className="badge badge-warn dp-selo-mudado">muda em {vm.competencia.slice(5, 7)}/{vm.competencia.slice(0, 4)}</span> : l.mudado && <span className="badge badge-neutral dp-selo-mudado">mudado</span>}</span>
                     </td>
                     <td className="dp-documento" onClick={e => e.stopPropagation()}>
                       {/* clicar no número copia (Vitor, 14/10/2026: "remova esse botão de copiar e faça com que o número ao clicar seja copiado") */}
@@ -104,9 +104,9 @@ export function ConfiguracoesDoDp() {
       )}
 
       {c && (
-        <JanelaLateral rotulo={c.nomeNaTela} topicos={TOPICOS.map(t => t.id === 'identificacao' ? { ...t, alerta: vm.identificacao?.origem === 'nenhum' } : t)} topico={vm.topico} mudar={vm.setTopico} fechar={vm.fechar} resumo={(
+        <JanelaLateral rotulo={empresas.nomeParaMostrar(c.nomeNaTela)} topicos={TOPICOS.map(t => t.id === 'identificacao' ? { ...t, alerta: vm.identificacao?.origem === 'nenhum' } : t)} topico={vm.topico} mudar={vm.setTopico} fechar={vm.fechar} resumo={(
           <div className="usuario-quem">
-            <b>{c.nomeNaTela}</b>
+            <b>{empresas.nomeParaMostrar(c.nomeNaTela)}</b>
             <span className="fraco">Código {c.codigo} · {c.enquadramento}</span>
             {c.responsavel && <span className="fraco">Responsável no Fiscal: {c.responsavel.split('.').map(x => x.charAt(0) + x.slice(1).toLowerCase()).join('.')}</span>}
             <span className="fraco">A partir de {vm.rotuloCompetencia}</span>

@@ -10,6 +10,7 @@
 // Enviar guias do Fiscal, tira o cliente inteiro (na linha) ou um arquivo (na janela) da lista do mês; os tirados ficam no
 // cartão Fora da lista, com Pôr de volta, e o robô não manda o que foi tirado.
 import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Esqueleto, Icone, MenuSuspenso, NumeroQueConta, SeletorMes, useCarregando, useEntradaAnimada } from '@nads/ui';
+import { empresas } from '@nads/core';
 import { useState } from 'react';
 import { JanelaLateral } from '../janela/JanelaLateral';
 import { JanelaDoLote } from './JanelaDoLote';
@@ -130,7 +131,7 @@ export function EnviosDoDp() {
                       <td className="num fraco">{l.codigo}</td>
                       <td className="dp-cliente">
                         <button type="button" className="fgts-situacao dp-envio-cliente" title={'Arquivos e envios de ' + l.nome} onClick={() => vm.abrir(l.codigo, l.arquivos.length ? 'arquivos' : 'enviados')}>
-                          <span className="dp-cliente-nome">{l.nome}</span>
+                          <span className="dp-cliente-nome">{empresas.nomeParaMostrar(l.nome)}</span>
                         </button>
                       </td>
                       <td>{l.responsavel || <span className="fraco">—</span>}</td>
@@ -204,13 +205,13 @@ export function EnviosDoDp() {
       )}
 
       {aberto && (
-        <JanelaLateral rotulo={aberto.nome} topico={vm.aba} mudar={vm.setAba} fechar={() => { setErroDoEmail(null); vm.fechar(); }} classe="fgts-janela"
+        <JanelaLateral rotulo={empresas.nomeParaMostrar(aberto.nome)} topico={vm.aba} mudar={vm.setAba} fechar={() => { setErroDoEmail(null); vm.fechar(); }} classe="fgts-janela"
           topicos={[
             { id: 'arquivos', rotulo: 'Arquivos do mês', icone: 'clipe', contador: aberto.arquivos.length },
             { id: 'enviados', rotulo: 'Enviados', icone: 'aviao', contador: vm.historico?.length ?? 0 },
             { id: 'email', rotulo: 'E-mail', icone: 'envelope', alerta: !aberto.emails.length },
           ]}
-          resumo={<div className="usuario-quem"><span className="emp-cod">{aberto.codigo}</span><b>{aberto.nome}</b></div>}>
+          resumo={<div className="usuario-quem"><span className="emp-cod">{aberto.codigo}</span><b>{empresas.nomeParaMostrar(aberto.nome)}</b></div>}>
           {vm.aba === 'arquivos' ? (
             <div className="card">
               <h3>Documentos do DP · {mes}</h3>

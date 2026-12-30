@@ -287,6 +287,31 @@ export function arquivoDaDistribuicao(linhas: readonly LinhaDaDistribuicao[], na
   };
 }
 
+/** Um lançamento como a equipe lê: a data (DD/MM/AAAA), o valor já escrito ("1.000,00") e o banco. */
+export interface LancamentoLido { data: string; valor: string; banco: string }
+
+/**
+ * A resposta da distribuição em dados, para a tela da equipe não ter de abrir o arquivo (30/12/2026: "ta buscando oq no drive?
+ * sendo que isso da distribuicao joga no banco?"; "isso nao e um pdf"). `gravados`: os lançamentos que o robô guardou na
+ * chegada. Sem eles, o nome do arquivo já diz tudo quando é um lançamento só; de vários diz só o total (`lancamentos` vazio).
+ * null: o arquivo não é da distribuição.
+ */
+export function distribuicaoDoArquivo(nome: string, gravados: readonly LancamentoLido[] = []): { naoTeve: boolean; resumo: string; banco: string; total: string; lancamentos: LancamentoLido[] } | null {
+  const m = /^Relação \d{2}-\d{4} distribuicao - (.+?)(?:\.pdf)?$/i.exec(nome);
+  if (!m) return null;
+  if (m[1] === 'não teve') return { naoTeve: true, resumo: 'Não teve no mês', banco: '', total: '', lancamentos: [] };
+  const d = /^(.+?) - R\$ ([\d.]+,\d{2})(?: - (.+))?$/.exec(comBarras(m[1]));
+  if (!d) return null;
+  const [, data, total, banco = ''] = d;
+  const um = /^\d{2}\/\d{2}\/\d{4}$/.test(data);
+  return { naoTeve: false, resumo: data + ' - R$ ' + total, banco, total, lancamentos: gravados.length ? [...gravados] : um ? [{ data, valor: total, banco }] : [] };
+}
+
+/** Os lançamentos de dentro do arquivo que `pdfDaDistribuicao` fez (o robô lê na chegada e guarda no banco). `bruto`: os bytes em Latin-1. */
+export function lancamentosDoPdf(bruto: string): LancamentoLido[] {
+  return [...bruto.matchAll(/\((\d{2}\/\d{2}\/\d{4}) {3}R\$ ([\d.]+,\d{2}) {3}((?:\\.|[^\\)])*)\) Tj/g)].map(m => ({ data: m[1], valor: m[2], banco: m[3].replace(/\\(.)/g, '$1') }));
+}
+
 /** O PDF de uma página com a resposta da distribuição (sem biblioteca: só texto, em Latin-1 para os acentos). */
 export function pdfDaDistribuicao(linhas: readonly string[]): Uint8Array {
   const limpa = (t: string) => t.replace(/[^\x20-\x7e\xa0-\xff]/g, ' ').replace(/[\\()]/g, '\\$&');

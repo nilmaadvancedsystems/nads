@@ -18,6 +18,9 @@ export type AndamentoDoEnvioAoCliente =
   | { fase: 'pronto'; nomeFinal: string; pasta: string }
   | { fase: 'erro'; texto: string };
 
+/** O que ficou gravado: onde e, no imposto, a guia que o robô leu (ou por que o cliente não recebeu). */
+export interface EnvioGravado { nomeFinal: string; pasta: string; comoGuia?: string; vencimento?: string; valor?: number; soNoDrive?: string }
+
 /** O texto do andamento (enviando as partes, na fila, gravando). */
 function textoDoAndamento(a: e.AndamentoDoEnvio): string {
   if (a.status === 'enviando') return a.partes ? 'Subindo o arquivo… (' + (a.enviadas ?? 0) + ' de ' + a.partes + ')' : 'Subindo o arquivo…';
@@ -34,11 +37,11 @@ export function useEnviarAoCliente() {
   const [andamento, setAndamento] = useState<AndamentoDoEnvioAoCliente>({ fase: 'parado' });
 
   /** Sobe o arquivo e espera o robô gravar. Resolve com o nome final no Drive; rejeita com o motivo em português. */
-  function enviar(arquivo: File, empresa: EmpresaParaEnviar, area: ac.AreaDoEscritorio): Promise<{ nomeFinal: string; pasta: string }> {
+  function enviar(arquivo: File, empresa: EmpresaParaEnviar, area: ac.DestinoAoCliente): Promise<EnvioGravado> {
     const erro = ac.erroDoEnvioAoCliente({ nome: arquivo.name, tamanho: arquivo.size });
     if (erro) { setAndamento({ fase: 'erro', texto: erro }); return Promise.reject(new Error(erro)); }
     if (drive.exemplos) {
-      const r = { nomeFinal: arquivo.name, pasta: empresa.codigo + ' - ' + empresa.nome + '/ÁREA DO CLIENTE/DO ESCRITÓRIO/' + ac.SUBPASTA_DA_AREA[area] };
+      const r = { nomeFinal: arquivo.name, pasta: empresa.codigo + ' - ' + empresa.nome + (area === 'impostos' ? '' : '/ÁREA DO CLIENTE/DO ESCRITÓRIO/' + ac.SUBPASTA_DA_AREA[area]) };
       setAndamento({ fase: 'pronto', ...r });
       return Promise.resolve(r);
     }
@@ -58,7 +61,7 @@ export function useEnviarAoCliente() {
           clearTimeout(prazo); parar();
           const r = { nomeFinal: a.nomeFinal || arquivo.name, pasta: a.pasta || '' };
           setAndamento({ fase: 'pronto', ...r });
-          ok(r);
+          ok({ ...r, comoGuia: a.comoGuia, vencimento: a.vencimento, valor: a.valor, soNoDrive: a.soNoDrive });
         } else if (a.status === 'erro') {
           clearTimeout(prazo); parar();
           const texto = 'Não foi: ' + (a.erro || 'erro do robô') + '.';

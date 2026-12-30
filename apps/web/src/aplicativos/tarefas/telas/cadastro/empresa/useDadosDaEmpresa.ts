@@ -9,7 +9,7 @@ import { abrirWhatsapp } from '../../../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../../../comum/novidades';
 import { ponteDaAreaDeExemplo } from '../../../../../comum/ponteDaAreaDeExemplo';
 import { useOperador } from '../../../casca/operador';
-import { ativarEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, noBanco, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
+import { ativarEmpresaNoEntregas, nomearEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, noBanco, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
 import { abrirBytes } from '../../carteira/comum';
 import { useChaveDoWhatsapp } from '../../suporte/useClientesNoWhatsapp';
 import { useAcesso, useDadosDaEmpresaNoEntregas, useRegimesDoEntregas } from '../../../dados/repo';
@@ -180,7 +180,14 @@ export function useDadosDaEmpresa(rota: string) {
       const outras = [...empresas.EMPRESAS_COM_DP, ...empresasNovas()].map(e => ({ codigo: e.codigo, nome: e.nome, razaoSocial: empresas.nomeParaMostrar(e) }));
       const r = empresas.cadastro.trocarRazaoSocial(c.cadastro, nova, outras, c.por, new Date());
       if ('erro' in r) return r.erro;
-      if (r !== c.cadastro) c.salvar(r);
+      if (r !== c.cadastro) {
+        // o Entregas mostra o nome do cliente dele: a razão nova vai para lá também (30/12/2026)
+        const razao = r.razaoSocial?.atual || '';
+        void Promise.resolve(c.salvar(r)).then(salvo => {
+          if (salvo === false || codigo == null || !razao) return;
+          nomearEmpresaNoEntregas(codigo, razao).catch(() => toast('Razão social trocada no nads; no Entregas não deu. Troque o nome lá pela janela do cliente.'));
+        });
+      }
       return null;
     },
     /** quem cuida da empresa no Fiscal e no Contábil */
