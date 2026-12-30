@@ -2312,6 +2312,7 @@ function numeroFormatado(numero) {
 }
 const CHAVES_DESLIGADAS = {
 	avisoPedidos: false,
+	avisoEnvios: false,
 	pixNasGuias: false,
 	guias: false,
 	boletos: false,
@@ -2457,6 +2458,11 @@ const CHAVES_DO_WHATSAPP = [
 		explica: "Quando a equipe responde ou conclui um pedido da Área do Cliente, a Sona avisa no WhatsApp de quem pediu (ou no do cadastro), só no horário do escritório. Vai o assunto e o link, nunca a resposta."
 	},
 	{
+		chave: "avisoEnvios",
+		rotulo: "Confirmação dos documentos",
+		explica: "Quando o cliente toca em Enviar para a contabilidade, na Área do Cliente, a Sona confirma no WhatsApp do cadastro que os documentos do mês chegaram, e quantos arquivos foram."
+	},
+	{
 		chave: "pixNasGuias",
 		rotulo: "Pix junto com a guia",
 		explica: "Depois do PDF de uma guia que ainda não venceu, a Sona manda o Pix copia e cola lido na própria guia, sozinho numa mensagem. Se o código não estiver na guia, ou não conferir com o valor, não manda nada."
@@ -2474,6 +2480,7 @@ function lerChaves(bruto) {
 	const empresa = texto$1(d.empresaDeTeste).trim();
 	return {
 		avisoPedidos: d.avisoPedidos === true,
+		avisoEnvios: d.avisoEnvios === true,
 		pixNasGuias: d.pixNasGuias === true,
 		guias: d.guias === true,
 		boletos: d.boletos === true,
@@ -2510,6 +2517,7 @@ function chavesParaGravar(c, quem, agoraIso) {
 	if (ruins.length) throw new Error("Número de teste inválido: " + ruins.join(", ") + " (use DDD + número).");
 	return {
 		avisoPedidos: c.avisoPedidos,
+		avisoEnvios: c.avisoEnvios,
 		pixNasGuias: c.pixNasGuias,
 		guias: c.guias,
 		boletos: c.boletos,
@@ -4779,6 +4787,7 @@ const GRUPOS_DAS_CHAVES = [
 			"avisoCertificado",
 			"avisoBoleto",
 			"avisoPedidos",
+			"avisoEnvios",
 			"resumoDoDia"
 		]
 	},
@@ -4828,6 +4837,7 @@ const CURTO_DA_CHAVE = {
 	avisoCertificado: "Avisa o certificado a 15, 5 e 1 dia",
 	avisoBoleto: "Manda a 2ª via do boleto vencido",
 	avisoPedidos: "Avisa que o pedido da Área foi respondido",
+	avisoEnvios: "Confirma os documentos que o cliente enviou",
 	pixNasGuias: "Manda o Pix copia e cola com a guia",
 	resumoDoDia: "Resumo às 18h no WhatsApp do escritório",
 	enquetes: "O menu e a nota como enquete (em teste)",
@@ -10117,6 +10127,30 @@ function mensagemDoPedidoDaArea(d, atende) {
 		"Terminamos o seu pedido " + t + ". Está na Área do Cliente:"
 	]);
 	return aberturaCom(d.cliente, sem) + " " + meio + " " + d.link + "\n\n" + rodapeDasMensagens(atende, sem);
+}
+function mensagemDoEnvioRecebido(d) {
+	const sem = "envio|" + d.cliente + "|" + d.mes + "|" + d.total + (d.sal || "");
+	const n = d.cliente.trim() || "cliente", arquivos = d.total === 1 ? "1 arquivo" : d.total.toLocaleString("pt-BR") + " arquivos";
+	const oi = umaDas(sem + "|oi", [
+		"Oi, " + n,
+		"Olá, " + n,
+		"Oi, pessoal da " + n,
+		"Olá, pessoal da " + n
+	]);
+	const chegou = umaDas(sem + "|chegou", [
+		"recebemos os seus documentos de " + d.mes + ", " + arquivos + " no total, e já estão com a contabilidade",
+		"os documentos de " + d.mes + " chegaram direitinho, " + arquivos + ", e a contabilidade já pode olhar",
+		"passando para confirmar que os documentos de " + d.mes + " chegaram, foram " + arquivos,
+		"já estamos com os seus documentos de " + d.mes + ", " + arquivos + " ao todo, obrigada por enviar",
+		"está tudo aqui, os documentos de " + d.mes + " chegaram com " + arquivos
+	]);
+	const depois = umaDas(sem + "|depois", [
+		"Se lembrar de mais algum, é só mandar pela Área do Cliente",
+		"Se faltou algum, pode enviar depois, sem problema",
+		"Dá para acompanhar em Solicitações, na Área do Cliente",
+		"Se precisar mandar mais algum, a Área do Cliente continua aberta"
+	]);
+	return oi + ", " + chegou + " 😊\n\n" + depois;
 }
 const ENTRADA_DA_AREA = "https://nilmacontabilidade.com/cliente";
 const linkDaArea = (token, aba = "") => /^[0-9a-f]{40}$/.test(String(token || "")) ? "https://cliente.nilmacontabilidade.com/cliente/" + String(token) + (aba ? "/" + aba : "") : "";
@@ -15790,6 +15824,7 @@ exports.marcaComoLida = marcaComoLida;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
 exports.mensagemDoDp = mensagemDoDp;
+exports.mensagemDoEnvioRecebido = mensagemDoEnvioRecebido;
 exports.mensagemDoGrupo = mensagemDoGrupo;
 exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
