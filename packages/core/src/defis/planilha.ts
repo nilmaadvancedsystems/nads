@@ -6,8 +6,8 @@
 import type { Cell, Worksheet } from 'exceljs';
 import { calcularFormulas } from './calcular';
 import type { IrpjDaDefis } from './das';
-import { COLUNAS_DA_DRE, type ApuracaoDaDefis } from './apurar';
-import { ABA_DO_RESUMO, DE_DOIS_EM_DOIS, GRUPOS_DO_RESUMO, LINHA_DOS_GRUPOS } from './modelo';
+import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type ColunaDaDre } from './apurar';
+import { DE_DOIS_EM_DOIS } from './modelo';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -37,8 +37,6 @@ export const tipoDaCelula = (celula: string): 'texto' | 'percentual' | 'numero' 
   !celula.startsWith(ABA_DO_LUCRO + '!') ? 'numero' : NOMES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'texto' : PARTES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'percentual' : 'numero';
 /** a cor do que foi digitado à mão na tela (o azul de "valor digitado" das planilhas) */
 const AZUL = 'FF1F4E9E';
-/** a cor do que não é certo: apurado ou estimado, sem o pagamento lançado */
-const LARANJA = 'FFE26B0A';
 
 /**
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
@@ -72,13 +70,12 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   }
 
   // 2. os títulos e os meses do ano
-  por(dre, 'D1', 'DRE - ' + dados.empresa + ' - Janeiro a dezembro de ' + ano);
+  por(dre, 'D1', 'DRE - ' + dados.empresa + ' - JANEIRO A DEZEMBRO ' + ano);
   por(defis, 'G2', 'DEFIS / ' + ano);
   por(defis, 'G6', dados.empresa);
-  por(wb.getWorksheet(ABA_DO_RESUMO), 'F4', dados.empresa);
-  por(lucro, 'G1', 'Distribuição de lucros do Simples Nacional - ' + ano);
-  por(lucro, 'D8', dados.empresa);
-  if (dados.cnpj || !manterSocios) por(lucro, 'D10', dados.cnpj ? 'CNPJ: ' + dados.cnpj : null);
+  por(lucro, 'G1', 'DISTRIBUIÇÃO DE LUCROS SIMPLES NACIONAL - ' + ano);
+  por(lucro, 'D8', 'EMPRESA: ' + dados.empresa);
+  if (dados.cnpj || !manterSocios) por(lucro, 'D10', 'CNPJ: ' + (dados.cnpj ?? ''));
   const dia = (a: number, mes: number) => new Date(Date.UTC(a, mes, 1));
   const porData = (aba: Worksheet | undefined, endereco: string, d: Date) => { if (aba?.getCell(endereco).value instanceof Date) por(aba, endereco, d); };
   linhas(0, 11).forEach(i => {
@@ -94,7 +91,7 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
   });
   // o que não é certo fica em laranja (o estilo é copiado: as células do modelo dividem o mesmo objeto)
-  const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: LARANJA } } }; };
+  const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FFE26B0A' } } }; };
   for (const p of apuracao.previstos) { const [id, i] = p.split(':'); emLaranja(COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + Number(i))); }
   por(dre, 'C17', apuracao.caixaInicial);
   por(dre, 'C18', apuracao.capitalRecebido);
@@ -173,6 +170,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
 }
 
+/** os gastos do PDF do cliente em seis assuntos: toda conta da DRE num grupo só; o IRPJ fica fora porque já está no DAS */
+export const GRUPOS_DE_GASTO: readonly (readonly [string, readonly ColunaDaDre[]])[] = [
+  ['Pessoal', ['salario', 'decimo13', 'ferias', 'rescisao', 'prolabore', 'autonomo']],
+  ['Encargos da folha', ['gps', 'fgts', 'irrf']],
+  ['Impostos', ['das', 'icmsAntecipado', 'icmsSt', 'difal', 'parcelamento']],
+  ['Compras e fretes', ['dupComercioPrazo', 'dupComercioVista', 'dupUsoPrazo', 'dupUsoVista', 'dupFretePrazo', 'dupFreteVista', 'dupAtivoPrazo', 'dupAtivoVista']],
+  ['Contas do mês e serviços', ['aluguel', 'energia', 'agua', 'telefone', 'internet', 'servicosTomados', 'honorarios']],
+  ['Bancos e outras', ['tarifa', 'juros', 'outros']],
+];
+
 export interface NumerosDoCliente {
   ano: number;
   empresa: string;
@@ -196,7 +203,7 @@ export async function numerosDoCliente(planilha: Uint8Array, ano: number, empres
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(planilha as unknown as ArrayBuffer);
   const aba = (nome: string) => { const a = wb.getWorksheet(nome); if (!a) throw new Error('Falta a aba ' + nome + ' na planilha.'); return a; };
-  const resumo = aba(ABA_DO_RESUMO), dre = aba('DRE'), lucro = aba(ABA_DO_LUCRO);
+  const dre = aba('DRE'), lucro = aba(ABA_DO_LUCRO);
   const n = (a: Worksheet, endereco: string) => {
     const x = a.getCell(endereco);
     if (!temFormula(x)) return typeof x.value === 'number' ? x.value : 0;
@@ -206,12 +213,14 @@ export async function numerosDoCliente(planilha: Uint8Array, ano: number, empres
   };
   const atividade = (nome: string, [fat, irpj, pct, luc]: readonly string[]) => ({ nome, faturamento: n(lucro, fat + '29'), percentual: n(lucro, pct + '29'), irpj: n(lucro, irpj + '29'), lucro: n(lucro, luc + '29') });
   return {
-    ano, empresa,
+    ano,
+    // o nome do MEI traz o CPF no fim, e CPF não vai para o cliente
+    empresa: empresa.replace(/[\s-]*\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/, ''),
     cnpj: String(lucro.getCell('D10').value ?? '').replace(/^CNPJ:\s*/, ''),
     receitas: n(dre, 'C21'),
     despesas: n(dre, 'C22'),
     despesasPorMes: linhas(3, 14).map(l => n(dre, 'AL' + l)),
-    grupos: GRUPOS_DO_RESUMO.map(([nome], k) => ({ nome, total: n(resumo, 'O' + (LINHA_DOS_GRUPOS + k)) })),
+    grupos: GRUPOS_DE_GASTO.map(([nome, contas]) => ({ nome, total: Math.round(contas.reduce((s, id) => s + n(dre, COLUNAS_DA_DRE.find(c => c.id === id)!.letra + '15'), 0) * 100) / 100 })),
     atividades: [atividade('Comércio e indústria', ['F', 'H', 'J', 'L']), atividade('Serviço', ['R', 'T', 'V', 'X'])],
     lucro: n(lucro, 'V34'),
     lucroPorMes: DE_DOIS_EM_DOIS.map(x => n(lucro, x + '32')),

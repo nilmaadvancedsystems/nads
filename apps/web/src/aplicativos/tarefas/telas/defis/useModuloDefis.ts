@@ -15,8 +15,8 @@ import { valorDigitado } from '../financeiro/formatosDaNota';
 /** o que a pessoa precisa saber antes de usar os números, numa linha só */
 export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
   return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
-    + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo Alterdata.' : 'Pelo contábil do Alterdata.')
-    + ' Clique na célula para corrigir. Laranja: sem pagamento lançado; azul: digitado.'
+    + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo contábil do Alterdata.' : 'Pelo contábil do Alterdata.')
+    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). Para preencher ou corrigir, clique na célula e digite; o que for digitado fica em azul, e apagar volta o valor calculado.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
@@ -145,7 +145,6 @@ export function useModuloDefis() {
     sairDaCheia: () => setCheia(false),
     /** só a planilha já remontada: o Excel não sai sem a última digitação */
     podeBaixar: !!pronta?.bytes,
-    /** a planilha inteira, como na tela, para a equipe */
     baixar() {
       if (!pronta?.bytes) return;
       const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';
