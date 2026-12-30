@@ -166,8 +166,8 @@ function ligarDownloads(o) {
   }
   let comoVezes = 0;
 
-  function baixar(_e, item) {
-    const x = lista.novo(item.getFilename(), item.getTotalBytes(), item.getURL()), parcial = path.join(PARCIAL, x.id + '-' + Date.now());
+  function baixar(_e, item, nome) {
+    const x = lista.novo(nome || item.getFilename(), item.getTotalBytes(), item.getURL()), parcial = path.join(PARCIAL, x.id + '-' + Date.now());
     itens.set(x.id, item);
     item.setSavePath(parcial);
     const como = comoVezes > 0;

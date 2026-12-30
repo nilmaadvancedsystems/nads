@@ -285,7 +285,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((_w, p, origem) => PODE.has(p) && nosso(origem));
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
     downloads = ligarDownloads({ electron, dados: app.getPath('userData'), icone: ICONE, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', mudou: mandarDownloads });
-    session.defaultSession.on('will-download', (e, item, w) => { downloads.baixar(e, item); previa.virouDownload(w); });
+    session.defaultSession.on('will-download', (e, item, w) => { downloads.baixar(e, item, previa.nomeDe(w)); previa.virouDownload(w); });
     previa = ligarPrevia({ electron, site: SITE, teste: !app.isPackaged, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', nosso, fora: url => { if (externoSeguro(url)) void shell.openExternal(url); } });
     criarCartoes();
     // depois de se atualizar escondido, volta escondido

@@ -3,7 +3,7 @@
 // do nads (a moldura é previa.html; o arquivo, uma página embaixo do título dela). Vale para o Drive e para todas as outras telas.
 const path = require('path');
 
-const TITULO = 52, FOLGA = { lado: 24, cima: 8, baixo: 20 }, BORDA = 8, SEM_MINIATURAS = '#navpanes=0&view=FitH';
+const TITULO = 52, FOLGA = { lado: 24, cima: 8, baixo: 20 }, BORDA = 8, SEM_BARRA = '#toolbar=0&navpanes=0&view=FitH';
 const ARQUIVOS = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
 /** o endereço de um arquivo guardado pelo nads (o robô entrega o do Drive por ali) */
 function ehArquivo(url) { try { const u = new URL(url); return u.protocol === 'https:' && ARQUIVOS.includes(u.hostname); } catch { return false; } }
@@ -21,10 +21,20 @@ function lugares({ width, height }, alto) {
   return { caixa, arquivo: { x: caixa.x + BORDA, y: caixa.y + TITULO, width: caixa.width - 2 * BORDA, height: caixa.height - TITULO - BORDA } };
 }
 
+// O leitor de PDF do Chromium sem a barra escura dele (o dono: "nao quero esse layout de impressao"): os botões são os da moldura, e
+// mexem no leitor por dentro. São nomes do leitor desta versão do Electron: ao subir o Electron, conferir os botões.
+const LEITOR = "const v=document.querySelector('pdf-viewer'),p=v&&v.viewport;";
+/** roda assim que o leitor nasce: o fundo em volta do papel, no tom do nads */
+const fundoDoLeitor = claro => { const [r, g, b] = claro ? [238, 238, 240] : [34, 34, 38]; const cor = 'rgb(' + [r, g, b] + ')', n = 0xff000000 + r * 65536 + g * 256 + b;
+  return "customElements.whenDefined('pdf-viewer').then(()=>{customElements.get('pdf-viewer').prototype.getBackgroundColor=()=>" + n + ";document.documentElement.style.background='" + cor + "';if(document.body)document.body.style.background='" + cor + "'});0"; };
+/** a primeira vez: na largura, sem passar de 115% (o papel gigante cansa); depois, só diz a página e o zoom */
+const OLHAR = '(()=>{' + LEITOR + 'if(!p||!p.documentDimensions&&!v.documentDimensions)return null;if(!window.nadsAjustou){window.nadsAjustou=1;if(p.getZoom()>1.15)p.setZoom(1.15)}return {pagina:p.getMostVisiblePage()+1,paginas:(v.documentDimensions||p.documentDimensions).pageDimensions.length,zoom:Math.round(p.getZoom()*100)}})()';
+const NO_LEITOR = { mais: 'p.zoomIn()', menos: 'p.zoomOut()', largura: 'p.fitToWidth()', girar: 'v.rotateClockwise()', imprimir: 'v.currentController.print()' };
+
 /** `o`: { electron, site, janela(), nads(), alto(), claro(), nosso(url), fora(url) } */
 function ligarPrevia(o) {
   const { ipcMain, WebContentsView } = o.electron;
-  let moldura = null, arquivo = null, pagina = null, estado = null, relogio = 0;
+  let moldura = null, arquivo = null, pagina = null, leitor = null, estado = null, relogio = 0;
 
   const desenhar = () => { if (moldura && estado) moldura.webContents.send('previa', { ...estado, claro: o.claro(), caixa: lugares(o.janela().getContentBounds(), o.alto()).caixa, alto: o.alto() }); };
   function arrumar() {
@@ -43,14 +53,22 @@ function ligarPrevia(o) {
     moldura.webContents.on('before-input-event', tecla);
     void moldura.webContents.loadFile(path.join(__dirname, 'previa.html'));
   }
-  const tecla = (e, t) => { if (t.type === 'keyDown' && t.key === 'Escape') { e.preventDefault(); fechar(); } };
-  function mostrar() { if (!estado || !estado.buscando) return; clearInterval(relogio); estado.buscando = false; arquivo.setVisible(true); pagina.focus(); desenhar(); }
+  const noLeitor = codigo => (leitor && !leitor.isDestroyed() ? leitor.executeJavaScript(codigo).catch(() => null) : Promise.resolve(null));
+  const mexer = acao => void noLeitor('(()=>{' + LEITOR + 'if(p)' + NO_LEITOR[acao] + ';return 0})()');
+  const tecla = (e, t) => {
+    if (t.type !== 'keyDown') return;
+    const acao = t.key === 'Escape' ? 'fechar' : estado?.pdf && t.control && !t.alt ? { '+': 'mais', '=': 'mais', '-': 'menos', 0: 'largura', p: 'imprimir', P: 'imprimir' }[t.key] : '';
+    if (!acao) return;
+    e.preventDefault();
+    if (acao === 'fechar') fechar(); else mexer(acao);
+  };
+  function mostrar() { if (!estado || !estado.buscando) return; if (!leitor) clearInterval(relogio); estado.buscando = false; arquivo.setVisible(true); pagina.focus(); desenhar(); }
 
   function fechar() {
     if (!estado) return;
     clearInterval(relogio);
     const j = o.janela(), a = arquivo, w = pagina;
-    estado = null; arquivo = null; pagina = null;
+    estado = null; arquivo = null; pagina = null; leitor = null;
     j.contentView.removeChildView(moldura); moldura.webContents.send('previa', null);
     if (a) j.contentView.removeChildView(a);
     // quando é o site que fecha, a página já se foi
@@ -70,18 +88,24 @@ function ligarPrevia(o) {
     moldura.webContents.focus();
     const meu = f => (...a) => { if (arquivo === v) f(...a); };
     const chegou = meu(() => {
-      const url = w.getURL().replace(SEM_MINIATURAS, '');
+      const url = w.getURL().replace(SEM_BARRA, '');
       if (!url || url === 'about:blank') return;
       estado.nome = estado.nome || nomeDoEndereco(url); estado.baixar = url.startsWith('blob:') ? '' : url; estado.buscando = true; mostrar();
     });
-    // o leitor de PDF tem o baixar e o imprimir dele
-    w.on('did-frame-navigate', meu((_e, url) => { if (url.startsWith('chrome-extension://')) { estado.baixar = ''; desenhar(); } }));
+    w.on('did-frame-navigate', meu((_e, url, _c, _t, _p, processo, quadro) => {
+      if (!url.startsWith('chrome-extension://')) return;
+      leitor = o.electron.webFrameMain.fromId(processo, quadro);
+      if (!leitor) return;
+      void leitor.executeJavaScript(fundoDoLeitor(o.claro())).catch(() => {});
+      clearInterval(relogio);
+      relogio = setInterval(() => { if (arquivo === v) noLeitor(OLHAR).then(meu(d => { if (d && JSON.stringify(d) !== JSON.stringify(estado.pdf)) { estado.pdf = d; desenhar(); } })); }, 250);
+    }));
     w.on('did-navigate', chegou);
     // "Abrindo guia.pdf" é o título que as telas põem enquanto o robô busca
     w.on('page-title-updated', meu((_e, t) => { const n = /^(?:Abrindo|Buscando)\s+"?(.+?)"?…?$/.exec(t); if (n) estado.nome = n[1]; else if (!estado.nome && w.getURL() === 'about:blank') estado.nome = t; desenhar(); }));
     w.on('will-navigate', (e, url) => {
-      // o PDF na largura da caixa, sem a coluna das miniaturas (nos outros arquivos não muda nada)
-      if ((ehArquivo(url) || url.startsWith('blob:') || o.teste) && !url.includes('#')) { e.preventDefault(); void w.executeJavaScript('location.href=' + JSON.stringify(url + SEM_MINIATURAS)).catch(() => {}); return; }
+      // o PDF na largura da caixa, sem a barra e as miniaturas do leitor (nos outros arquivos não muda nada)
+      if ((ehArquivo(url) || url.startsWith('blob:') || o.teste) && !url.includes('#')) { e.preventDefault(); void w.executeJavaScript('location.href=' + JSON.stringify(url + SEM_BARRA)).catch(() => {}); return; }
       if (!ehArquivo(url) && !url.startsWith('blob:') && !o.nosso(url)) { e.preventDefault(); o.fora(url); if (arquivo === v) fechar(); }
     });
     w.setWindowOpenHandler(({ url }) => { o.fora(url); return { action: 'deny' }; });
@@ -97,13 +121,18 @@ function ligarPrevia(o) {
     return w;
   }
   /** virou download (Word, .zip): não há o que ver aqui */
+  /** o nome para o download que sai do leitor: o PDF feito na hora só tem um código no lugar do nome */
+  const nomeDe = w => (pagina && w === pagina && estado.pdf && estado.nome ? estado.nome.replace(/(\.pdf)?$/i, '.pdf') : '');
   const virouDownload = w => { if (pagina && w === pagina && estado.buscando) fechar(); };
 
   ipcMain.on('previa', (e, acao) => {
     if (!moldura || e.sender !== moldura.webContents || !estado) return;
     if (acao === 'fechar') fechar();
     else if (acao === 'baixar' && estado.baixar) o.nads().webContents.downloadURL(estado.baixar);
+    // o PDF feito na hora pelo nads não tem endereço que dure: quem baixa é o leitor, que já está com ele
+    else if (acao === 'baixar' && estado.pdf) void noLeitor('(()=>{' + LEITOR + "v.onToolbarSave_?.(new CustomEvent('save',{detail:'ORIGINAL'}));return 0})()");
+    else if (estado.pdf && Object.hasOwn(NO_LEITOR, acao)) mexer(acao);
   });
-  return { cabe: (url, detalhes) => cabeNaPrevia(url, detalhes, o.site), criar, fechar, arrumar, desenhar: () => desenhar(), virouDownload };
+  return { cabe: (url, detalhes) => cabeNaPrevia(url, detalhes, o.site), criar, fechar, arrumar, desenhar: () => desenhar(), virouDownload, nomeDe };
 }
 module.exports = { ligarPrevia, cabeNaPrevia, ehArquivo, nomeDoEndereco, lugares };
