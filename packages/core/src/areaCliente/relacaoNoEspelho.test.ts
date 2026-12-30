@@ -97,6 +97,13 @@ describe('do cadastro para o espelho (o que o robô grava em resumo/relacao)', (
     expect(andamentoDaRelacao(itens(depois), [], '2026-11', depois.conferidos).feitos).toBe(2);
   });
 
+  it('os documentos a mais vão e voltam; o que não existe fica de fora', () => {
+    const c = { ...pronto(), relacaoExtras: ['cte', 'inventado'] };
+    const lido = lerRelacaoDoEspelho(JSON.parse(JSON.stringify(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), HOJE))))!;
+    expect(lido.extras).toEqual(['cte']);
+    expect(relacaoDaEmpresa(lido, lido.desmarcados, '2026-11').map(i => i.id)).toContain('cte');
+  });
+
   it('do documento cru do banco (o que o robô lê) sai a mesma coisa', () => {
     const c = pronto();
     expect(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), HOJE)).toEqual(relacaoDoCadastro(c, HOJE));

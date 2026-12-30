@@ -11,6 +11,7 @@ describe('o arquivo da relação lido pelo nome (29/12/2026)', () => {
     expect(tituloDoArquivoDaRelacao(a, 'Sicoob')).toBe('Extrato Sicoob de 11/2026');
     expect(detalheDoArquivoDaRelacao(a)).toBe('extrato novembro.pdf');
     expect(arquivoDaRelacao(prefixoDaRelacao('entradas', '2026-11') + 'nota - de compra.xml')).toMatchObject({ documento: 'Notas de entrada', banco: '', arquivo: 'nota - de compra.xml' });
+    expect(arquivoDaRelacao(prefixoDaRelacao('energia', '2026-11') + 'conta.pdf')).toMatchObject({ documento: 'Energia elétrica', banco: '' });
     expect(arquivoDaRelacao(prefixoDaRelacao('comprovantes', '2026-11') + 'pix.pdf')).toMatchObject({ documento: 'Comprovantes', banco: '' });
   });
   it('o que não veio pelo Enviar documentos não é da relação', () => {

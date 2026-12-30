@@ -1,7 +1,7 @@
 // A relação de documentos do mês (29/12/2026). Dados inventados.
 import { describe, expect, it } from 'vitest';
 import type { ReciboDeEnvio } from './envios';
-import { ESPECIAIS_DA_RELACAO, andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, opcoesDaRelacao, andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
 
 const banco = (id: string, nome: string, extra = {}) => ({ id, nome, ...extra });
 const ids = (l: { id: string }[]) => l.map(i => i.id);
@@ -25,6 +25,22 @@ describe('a relação por segmento', () => {
   });
   it('sem banco cadastrado pede o extrato do banco; o desmarcado sai', () => {
     expect(ids(relacaoDaEmpresa({ segmentos: ['comercio'], bancos: [] }, ['saidas'], '2026-11'))).toEqual(['entradas', 'extrato', 'comprovantes', 'distribuicao']);
+  });
+});
+
+describe('os documentos a mais (30/12/2026)', () => {
+  const e = { segmentos: ['comercio'] as const, bancos: [] };
+  it('só entram quando marcados na empresa, juntos do bloco deles', () => {
+    expect(ids(relacaoDaEmpresa(e, [], '2026-11'))).toEqual(['entradas', 'saidas', 'extrato', 'comprovantes', 'distribuicao']);
+    const r = relacaoDaEmpresa({ ...e, extras: ['energia', 'cte', 'nao-existe'] }, [], '2026-11');
+    expect(ids(r)).toEqual(['entradas', 'saidas', 'cte', 'extrato', 'comprovantes', 'distribuicao', 'energia']);
+    expect(r.every(i => !('marcado' in i))).toBe(true);
+  });
+  it('a tela de configurar vê todos, com o que está marcado; nenhum id tem hífen (separa o banco no nome do arquivo)', () => {
+    const o = opcoesDaRelacao({ ...e, extras: ['agua'] }, ['saidas'], '2026-11');
+    expect(o.length).toBe(5 + EXTRAS_DA_RELACAO.length);
+    expect(ids(o.filter(i => i.marcado))).toEqual(['entradas', 'extrato', 'comprovantes', 'distribuicao', 'agua']);
+    expect(EXTRAS_DA_RELACAO.filter(i => i.id.includes('-'))).toEqual([]);
   });
 });
 

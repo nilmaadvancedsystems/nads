@@ -318,6 +318,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
     ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoExtras) && doc.relacaoExtras.length ? { relacaoExtras: doc.relacaoExtras.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
     ...(doc.relacaoNaArea === true ? { relacaoNaArea: true } : {}),
     ...contasDoCartaoDoDocumento(doc.contasDoCartao),
@@ -362,6 +363,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
     ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
+    ...(c.relacaoExtras ? { relacaoExtras: c.relacaoExtras } : {}),
     ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
     ...(c.relacaoNaArea ? { relacaoNaArea: true } : {}),
     ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
@@ -1271,6 +1273,14 @@ export function marcarNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo
   if (fora.includes(item.id) !== marcado) return c;
   const novos = marcado ? fora.filter(x => x !== item.id) : [...fora, item.id];
   return registrar({ ...c, relacaoDesmarcados: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+}
+
+/** Marca ou desmarca um documento a mais (areaCliente.EXTRAS_DA_RELACAO), que por padrão a empresa não manda. Registra no histórico. */
+export function marcarExtraNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, marcado: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const antes = c.relacaoExtras || [];
+  if (antes.includes(item.id) === marcado) return c;
+  const novos = marcado ? [...antes, item.id] : antes.filter(x => x !== item.id);
+  return registrar({ ...c, relacaoExtras: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
 }
 
 /** O visto da equipe num item da relação, no mês (29/12/2026: "checar esses itens no nads"). */

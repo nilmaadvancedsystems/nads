@@ -254,6 +254,8 @@ export interface CadastroDaEmpresa {
    * de documentos. Por padrao vem marcado"): os ids dos itens desmarcados; sem o campo, vale a relação inteira do segmento.
    */
   relacaoDesmarcados?: string[];
+  /** os documentos a mais que esta empresa manda (areaCliente.EXTRAS_DA_RELACAO: cupons, CT-e, energia…; 30/12/2026) */
+  relacaoExtras?: string[];
   /** o que a equipe conferiu na mão em Área do Cliente › Documentos (o documento pode ter chegado por fora): '2026-11:entradas' */
   relacaoConferidos?: string[];
   /**

@@ -4,7 +4,7 @@
 // volta: o mês, o documento e o banco de cada arquivo da relação; os campos do pedido do RH; as guias do recálculo; e o ponto
 // em que o cliente vê o pedido. Só a regra (sem tela e sem banco).
 import { passosDoTipo, type SituacaoDoChamado } from './chamados';
-import { ESPECIAIS_DA_RELACAO, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, prefixoDaRelacao, type ItemDaRelacao } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, prefixoDaRelacao, type ItemDaRelacao } from './relacaoDeDocumentos';
 
 // ---------- o arquivo da relação de documentos ----------
 
@@ -29,6 +29,7 @@ export interface ArquivoDaRelacao {
 
 const DOCUMENTO: Record<string, string> = {
   entradas: 'Notas de entrada', saidas: 'Notas de saída', nfse: 'NFS-e emitidas', extrato: 'Extrato', comprovantes: 'Comprovantes', distribuicao: 'Distribuição de lucro',
+  ...Object.fromEntries(EXTRAS_DA_RELACAO.map(i => [i.id, i.rotulo])),
 };
 const DA_RELACAO = /^Relação (\d{2})-(\d{4}) (.+?) - (.+)$/;
 const PACOTE = /^(\d+) arquivos(?: \((\d+) de (\d+)\))?\.zip$/;

@@ -304,6 +304,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'robos', rotulo: 'Central dos robôs', icone: 'robo', titulo: 'Central dos robôs', secao: 'Desenvolvedor', soDesenvolvedor: true },
     // os ajustes da Sona (29/12/2026: "nas configuracoes da sona, na aba desenvolvedor e o icone da corujinha"): novidade em teste
     { id: 'sona', rotulo: 'Sona', icone: 'mensagem', titulo: 'Sona', secao: 'Desenvolvedor', soDesenvolvedor: true, marca: 'coruja' },
+    // o que cada empresa manda por mês (30/12/2026: "coloca aqui as configs das empresas da gestao de documentos")
+    { id: 'gestao-de-documentos', rotulo: 'Gestão de documentos', icone: 'checklist', titulo: 'Gestão de documentos', secao: 'Desenvolvedor', soDesenvolvedor: true },
   ] },
   // as Ferramentas (30/10/2026: "um botão de Ferramentas ao lado da engrenagem"): utilitários de documentos que rodam no
   // navegador (PDF: separar, juntar, girar, tirar páginas, virar imagem ou texto; planilhas). Sem entrada na gaveta: o botão
@@ -451,6 +453,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (op.admin || !a.paginas.some(p => p.soAdmin) ? a : { ...a, paginas: a.paginas.filter(p => !p.soAdmin) }))
     .map(a => (op.desenvolvedor || !a.paginas.some(p => p.soDesenvolvedor) ? a : { ...a, paginas: a.paginas.filter(p => !p.soDesenvolvedor) }))
     .map(a => (a.id !== 'cadastro' || novidadeLigada('ajustes-da-sona') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'sona') }))
+    .map(a => (a.id !== 'cadastro' || novidadeLigada('gestao-de-documentos') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'gestao-de-documentos') }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes

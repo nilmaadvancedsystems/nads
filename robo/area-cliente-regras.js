@@ -811,7 +811,7 @@ const CAMPOS_DO_ESPELHO = {
   certificado: ['tipo', 'titular', 'validoAte', 'atualizadoEm'],
   // a relação de documentos do mês (29/12/2026): o segmento, os bancos (sem agência; a conta só quando há duas no mesmo banco),
   // o que a empresa não manda e o visto da equipe. Nunca as contas contábeis nem o histórico do cadastro
-  relacao: ['segmentos', 'prestaServico', 'bancos', 'desmarcados', 'conferidos', 'atualizadoEm'],
+  relacao: ['segmentos', 'prestaServico', 'bancos', 'desmarcados', 'extras', 'conferidos', 'atualizadoEm'],
   bancoDaRelacao: ['id', 'nome', 'marca', 'tipo', 'desde', 'ate', 'conta'],
   // o que falta mandar e os pedidos do Mandei (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino"): sem quem cobrou nem quando
   pendencias: ['itens', 'competencia', 'atualizadoEm'],

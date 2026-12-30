@@ -23,7 +23,7 @@ export interface ItemDaRelacao {
 }
 
 export interface BancoDaRelacao { id: string; nome: string; marca?: string; conta?: string; tipo?: string; desde?: string; ate?: string }
-export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[] }
+export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO) */ extras?: readonly string[] }
 
 /** As contas que valem no mês: sem as de aplicação e poupança (essas têm relatório próprio). */
 export function bancosDaRelacao(bancos: readonly BancoDaRelacao[], competencia: string): { id: string; nome: string; marca: string }[] {
@@ -52,9 +52,33 @@ export function relacaoPadrao(e: EmpresaDaRelacao, competencia: string): ItemDaR
   ];
 }
 
-/** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro. */
+/** Os documentos que só algumas empresas mandam (30/12/2026: "as configs das empresas da gestao de documentos"): fora do padrão,
+ *  marcados empresa a empresa. O id não leva hífen, que no nome do arquivo separa o banco. */
+export const EXTRAS_DA_RELACAO: readonly ItemDaRelacao[] = ([
+  ['cupons', 'Cupons fiscais', 'nota', 'notas'],
+  ['faturamento', 'Relatório de faturamento', 'outro', 'notas'],
+  ['cte', 'CT-e', 'nota', 'notas'],
+  ['tomados', 'Serviços tomados', 'nota', 'notas'],
+  ['cartao', 'Fatura do cartão de crédito', 'outro', 'despesas'],
+  ['energia', 'Energia elétrica', 'outro', 'despesas'],
+  ['agua', 'Água', 'outro', 'despesas'],
+  ['telefone', 'Telefone e internet', 'outro', 'despesas'],
+  ['aluguel', 'Aluguel', 'outro', 'despesas'],
+  ['despesas', 'Demais despesas', 'outro', 'despesas'],
+] as const).map(([id, rotulo, envio, grupo]) => ({ id, rotulo, tipo: 'arquivo', envio, curto: rotulo, grupo: { id: grupo, nome: grupo === 'notas' ? 'Notas fiscais' : 'Contas e despesas' } }));
+export const ehExtraDaRelacao = (id: string): boolean => EXTRAS_DA_RELACAO.some(i => i.id === id);
+
+/** Tudo o que dá para pedir à empresa no mês, com o que está marcado: é o que as telas de configurar mostram. */
+export function opcoesDaRelacao(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): (ItemDaRelacao & { marcado: boolean })[] {
+  const extras = EXTRAS_DA_RELACAO.map(i => ({ ...i, marcado: (e.extras || []).includes(i.id) }));
+  const padrao = relacaoPadrao(e, competencia).map(i => ({ ...i, marcado: !desmarcados.includes(i.id) }));
+  const notas = (i: ItemDaRelacao) => i.grupo?.id === 'notas';
+  return [...padrao.filter(notas), ...extras.filter(notas), ...padrao.filter(i => !notas(i)), ...extras.filter(i => !notas(i))];
+}
+
+/** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro, com os documentos a mais dela. */
 export function relacaoDaEmpresa(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): ItemDaRelacao[] {
-  return relacaoPadrao(e, competencia).filter(i => !desmarcados.includes(i.id));
+  return opcoesDaRelacao(e, desmarcados, competencia).filter(i => i.marcado).map(({ marcado: _, ...i }) => i);
 }
 
 /** As situações especiais, que o cliente manda só quando acontecem (29/12/2026: "situacoes especiais, adiciona isso la na area do

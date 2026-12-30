@@ -257,8 +257,7 @@ export function useDadosDaEmpresa(rota: string) {
     definirFiscal,
     /** o que o cliente manda por mês (só no modo dev): os itens pelo segmento e pelos bancos, marcados menos os tirados */
     relacao: comRelacao
-      ? areaCliente.relacaoPadrao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [] }, competenciaDeHoje())
-        .map(i => ({ id: i.id, rotulo: i.rotulo, marcado: !(c.cadastro.relacaoDesmarcados || []).includes(i.id) }))
+      ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
       : null,
     /** o checklist do mês ligado na Área do Cliente desta empresa: só então o robô leva a relação ao cliente */
     relacaoNaArea: c.cadastro.relacaoNaArea === true,
@@ -269,7 +268,7 @@ export function useDadosDaEmpresa(rota: string) {
     },
     marcarNaRelacao(id: string, rotulo: string, marcado: boolean) {
       if (c.carregando) return;
-      const novo = empresas.cadastro.marcarNaRelacao(c.cadastro, { id, rotulo }, marcado, c.por, new Date());
+      const novo = (areaCliente.ehExtraDaRelacao(id) ? empresas.cadastro.marcarExtraNaRelacao : empresas.cadastro.marcarNaRelacao)(c.cadastro, { id, rotulo }, marcado, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },
     alternarSegmento(s: empresas.cadastro.SegmentoFiscal) {

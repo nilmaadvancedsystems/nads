@@ -244,6 +244,9 @@ export const NOVIDADES = {
   /** a relação de documentos por empresa: no cadastro (Área do Cliente) e a conferência da equipe (29/12/2026: "na empresa, vai existir
    *  uma configuracao de relacao de documentos"; "vai ter uma tela pra quem for colaborador... checar esses itens"): só no dev */
   'relacao-de-documentos': { desde: '29/12/2026', aprovada: false },
+  /** Configurações › Desenvolvedor › Gestão de documentos: o que cada empresa manda por mês e o liga/desliga do checklist dela. Só o
+   *  desenvolvedor vê; publicada em 30/12/2026 ("Publica os dois") */
+  'gestao-de-documentos': { desde: '30/12/2026', aprovada: true },
   /** o que o cliente manda e pede na Área do Cliente chegando legível para a equipe (29/12/2026: "A interface e do nads, apenas faca
    *  de como as informacoes chegam para o usuario da contabilidade"): no Hoje, os arquivos do mês juntos por empresa, o que é e o que
    *  fazer; nas Solicitações, o pedido em campos e o recálculo guia a guia; nos Documentos, o documento, o mês e o banco: só no dev */
