@@ -17,8 +17,9 @@ const pedeCalma = e => {
 
 /** o: { drive (com o acesso inteiro), leitor (o da Claudio Secretario), origem (a pasta dela no G:), raiz ('G:\\Meu Drive'), log, tempoMs, pausaMs, maxJuntas } */
 function criar(o) {
-  const tempoMs = o.tempoMs || 30000;
-  const vez = limitador({ maxJuntas: o.maxJuntas || 48, inicio: 16, pausaMs: o.pausaMs, log: o.log, nome: 'mover pelo Google', enquanto: 'movendo pelo G:' });
+  // na pausa curta, espera: 48 de uma vez no G: seria pior do que 5 segundos parado
+  const tempoMs = o.tempoMs || 30000, esperarMs = o.esperarMs == null ? 10000 : o.esperarMs;
+  const vez = limitador({ maxJuntas: o.maxJuntas || 48, inicio: 24, pausaMs: o.pausaMs, log: o.log, nome: 'mover pelo Google', enquanto: 'movendo pelo G:' });
   // as pastas de destino, pela lista do Google (com o que já foi movido por aqui, que o G: leva uns segundos para mostrar)
   const destinos = criarLeitura({ raiz: o.raiz, drive: o.drive, raizId: 'root', log: o.log, pausaMs: o.pausaMs, tempoMs });
   const conta = { google: 0, g: 0 };
@@ -33,7 +34,7 @@ function criar(o) {
 
   async function mover(de, alvo) {
     const f = o.leitor.lido(de);
-    if (!f || !vez.ativo()) return pelog();
+    if (!f || !(await vez.esperar(esperarMs))) return pelog();
     const relAlvo = path.relative(o.raiz, alvo), relDe = path.relative(o.origem, de);
     if (!relAlvo || relAlvo.startsWith('..') || path.isAbsolute(relAlvo) || relDe.startsWith('..') || path.isAbsolute(relDe)) return pelog();
     const pastaAlvo = path.dirname(relAlvo), nome = path.basename(relAlvo);
@@ -70,7 +71,7 @@ function criar(o) {
   /** O original repetido, com a cópia já conferida na quarentena: para a lixeira do Drive. true ou false (vá pelo G:). */
   async function tirar(de) {
     const f = o.leitor.lido(de);
-    if (!f || !vez.ativo()) return pelog();
+    if (!f || !(await vez.esperar(esperarMs))) return pelog();
     try { await vez.chamar(() => o.drive.files.update({ fileId: f.id, requestBody: { trashed: true }, fields: 'id' }, { timeout: tempoMs, retry: false })); }
     catch (e) { const cod = codigoDe(e); if (pedeCalma(e) || !(cod >= 400 && cod < 500)) vez.frear(e); return pelog(); }   // pôr duas vezes na lixeira dá no mesmo
     o.leitor.marcarSaida(de);
