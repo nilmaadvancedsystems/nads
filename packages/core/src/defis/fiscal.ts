@@ -6,6 +6,8 @@
 // o escritório preenche; o total delas também aparece à parte, para conferir).
 // A venda para entrega futura conta no faturamento (5922/6922), e não de novo na entrega (5116/5117). CFOP que não é de compra, venda, serviço, devolução ou transferência
 // (remessa, bonificação, retorno…) fica de fora do quadro e é listado.
+// 30/12/2026: a industrialização por encomenda (124 e 125) é venda para quem faz e compra para quem manda fazer; a devolução
+// de transferência (208 e 209) não mexe no faturamento.
 
 export interface NotaDoFiscal {
   /** AAAA-MM-DD: a entrada (ou a emissão, na saída) */
@@ -33,19 +35,19 @@ export const COLUNAS_DE_DUPLICATA = Object.values(DUPLICATA).flat() as ColunaDeD
 // pelos três últimos dígitos do CFOP (o primeiro diz se é entrada, 1 a 3, ou saída, 5 a 7)
 const POR_FINAL = <T extends string>(mapa: Record<T, number[]>) => new Map((Object.entries(mapa) as [T, number[]][]).flatMap(([tipo, finais]) => finais.map(f => [f, tipo] as const)));
 const ENTRADAS = POR_FINAL<Entrada>({
-  compra: [101, 102, 111, 113, 116, 117, 118, 120, 121, 122, 401, 403, 651, 652],
-  usoConsumo: [128, 407, 556, 653],
+  compra: [101, 102, 111, 113, 116, 117, 118, 120, 121, 122, 124, 125, 401, 403, 651, 652],
+  usoConsumo: [126, 128, 407, 556, 653],
   cte: [351, 352, 353, 354, 355, 356, 932],
   servico: [933],
   ativo: [406, 551],
-  devolucaoVenda: [201, 202, 203, 204, 208, 209, 410, 411, 660, 661, 662],
-  transferencia: [151, 152, 153, 154, 408, 409, 552, 557, 658, 659],
+  devolucaoVenda: [201, 202, 203, 204, 410, 411, 660, 661, 662],
+  transferencia: [151, 152, 153, 154, 208, 209, 408, 409, 552, 557, 658, 659],
 });
 const SAIDAS = POR_FINAL<Saida>({
-  venda: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 118, 119, 120, 122, 123, 922, 401, 402, 403, 404, 405, 651, 652, 653, 654, 655, 656, 667],
+  venda: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 118, 119, 120, 122, 123, 124, 125, 922, 401, 402, 403, 404, 405, 651, 652, 653, 654, 655, 656, 667],
   servico: [301, 302, 303, 304, 305, 306, 307, 351, 352, 353, 354, 355, 356, 357, 359, 360, 932, 933],
-  devolucaoCompra: [201, 202, 208, 209, 210, 410, 411, 412, 413, 553, 556, 660, 661, 662],
-  transferencia: [151, 152, 153, 155, 156, 408, 409, 552, 557, 658, 659],
+  devolucaoCompra: [201, 202, 210, 410, 411, 412, 413, 553, 556, 660, 661, 662],
+  transferencia: [151, 152, 153, 155, 156, 208, 209, 408, 409, 552, 557, 658, 659],
 });
 
 /** o frete cobrado (CT-e): serviço no quadro, e 8% no lucro presumido, como o comércio (07/12/2026: "Sim, 8%") */

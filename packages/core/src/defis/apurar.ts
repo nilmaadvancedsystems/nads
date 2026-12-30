@@ -118,6 +118,8 @@ export interface ApuracaoDaDefis {
   /** jan a dez: o valor de cada coluna */
   meses: Record<ColunaDaDre, number>[];
   mesesSemDados: string[];
+  /** sem balancete ou com ele vazio (a empresa sem contábil, ou o contábil atrasado): aí valem as notas e o DAS do Fiscal */
+  mesesSemLancamento: string[];
   /** as células que são o valor apurado, porque o pagamento não foi lançado: "coluna:mês" (mês de 0 a 11) */
   previstos: string[];
   /** pago a fornecedores, por mês (falta repartir nas colunas de duplicatas, com o Fiscal) */
@@ -492,6 +494,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     ano,
     meses: valores.map(v => Object.fromEntries(COLUNAS_DA_DRE.map(c => [c.id, emReais(v[c.id])])) as Record<ColunaDaDre, number>),
     mesesSemDados,
+    mesesSemLancamento: competencias.filter((_, i) => !porMes[i]?.lancamentos.length),
     previstos: [...previstos],
     fornecedores: fornecedores.map(emReais),
     emprestimosPagos: emprestimosPagos.map(emReais),
