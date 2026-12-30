@@ -2438,6 +2438,21 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-solte:hover,.drive-solte.chamando{background:var(--accent-soft);}
 .drive-solte.em-cima{border-style:solid;}
 .drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+/* Seus envios (30/12/2026): o histórico embaixo do botão grande, com a etiqueta Arquivando, Arquivado ou Erro */
+.envio-status{display:inline-flex;align-items:center;gap:5px;flex:none;padding:3px 9px;border-radius:999px;font-size:var(--fs-12);font-weight:600;white-space:nowrap;background:color-mix(in srgb,#b7791f 15%,var(--surface));color:color-mix(in srgb,#b7791f 72%,var(--ink));}
+.envio-status svg{width:13px;height:13px;flex:none;}
+.envio-status.arquivado{background:color-mix(in srgb,#2e9b62 15%,var(--surface));color:color-mix(in srgb,#2e9b62 72%,var(--ink));}
+.envio-status.erro{background:color-mix(in srgb,#c62828 13%,var(--surface));color:color-mix(in srgb,#c62828 80%,var(--ink));}
+.seus-envios ul{list-style:none;margin:0;padding:0;}
+.seus-envios li + li{border-top:1px solid var(--border-muted);}
+.seus-envios li button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;width:100%;padding:10px 0;border:0;background:none;font:inherit;font-size:var(--fs-13);text-align:left;color:var(--ink);cursor:pointer;}
+.seus-envios li:first-child button{padding-top:0;}
+.seus-envios li button:hover b{text-decoration:underline;}
+.seus-envios li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
+.seus-detalhe{grid-column:1 / -1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12);color:var(--ink-muted);}
+.card .seus-vazio{margin:0;font-size:var(--fs-13);color:var(--ink-muted);}
+.seus-todos{display:block;width:100%;padding:12px 0 0;border:0;border-top:1px solid var(--border-muted);background:none;font:inherit;font-size:var(--fs-13);font-weight:600;color:var(--accent);cursor:pointer;}
+.meus-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;}
 .drive-sobre p{margin:0 0 12px;font-size:var(--fs-14);}
 .drive-sobre-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:var(--ink-muted);}
 .drive-sobre-lista li{display:flex;gap:8px;align-items:flex-start;}
