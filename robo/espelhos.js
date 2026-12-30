@@ -12,13 +12,16 @@
 // lê o cadastro; os clientes, que qualquer membro lê, ficam mais fechados, não mais abertos). O "documento" _espelhos não
 // existe: não aparece na lista do cadastro, nem para o robô nem para a tela.
 //
-// O espelho vai ao banco ~10 s depois da última mudança (uma rajada de mudanças vira uma gravação) e, sem mudança, a cada
+// O espelho vai ao banco ~2 s depois da última mudança (uma rajada de mudanças vira uma gravação; eram 10 s até 30/12/2026:
+// "quando atualiza as info do cadastro o entregas e o dp fica atrasado") e, com mudança atrás de mudança, no máximo 6 s
+// depois da primeira (antes, cada mudança nova empurrava a gravação mais 10 s, sem teto). Sem mudança, a cada
 // 6 h (vivoEm), para a tela saber que o robô está de pé: espelho sem vivoEm há mais de 12 h, a tela volta a ler a coleção.
 // Documento passa de 1 MB: o espelho vai em partes (as telas juntam).
 'use strict';
 
 const CAMINHO = ['cadastro', '_espelhos', 'plano'];
-const ESPERA_MS = 10 * 1000;
+const ESPERA_MS = 2 * 1000;
+const TETO_MS = 6 * 1000;
 const VIVO_A_CADA_MS = 6 * 36e5;
 const MAX_BYTES_POR_PARTE = 800 * 1024;
 
@@ -37,6 +40,11 @@ function partir(docs, maxBytes = MAX_BYTES_POR_PARTE) {
   return partes;
 }
 
+/** Quanto esperar pela próxima mudança antes de gravar: 2 s, sem passar de 6 s desde a primeira que está esperando. */
+function esperaDaGravacao(esperandoHaMs) {
+  return Math.max(0, Math.min(ESPERA_MS, TETO_MS - esperandoHaMs));
+}
+
 /**
  * Um espelho: ouve `colecao` e grava em cadastro/_espelhos/plano/{nome}. o: { db, log, ouvir (o do ouvinte.js), agora,
  * agendar, cancelar } (os três últimos só para o teste). Devolve { parar, gravarAgora }.
@@ -51,9 +59,12 @@ function criarEspelho(colecao, nome, o) {
   let gravadoEm = 0;
   let partesGravadas = 0;
   let relogio = null;
+  /** quando chegou a primeira mudança que ainda não foi ao banco (0 = nada esperando) */
+  let esperandoDesde = 0;
 
   async function gravar(forcar) {
     relogio = null;
+    esperandoDesde = 0;
     if (!docs) return;
     const assinatura = JSON.stringify(docs);
     if (!forcar && assinatura === assinaturaGravada) return;
@@ -80,7 +91,8 @@ function criarEspelho(colecao, nome, o) {
     snap.docs.forEach(d => { novo[d.id] = d.data(); });
     docs = novo;
     if (relogio !== null) cancelar(relogio);
-    relogio = agendar(() => gravar(false), ESPERA_MS);
+    if (!esperandoDesde) esperandoDesde = agora();
+    relogio = agendar(() => gravar(false), esperaDaGravacao(agora() - esperandoDesde));
   }, o.log);
 
   // sem mudança, a cada 6 h: o sinal de que o robô está de pé (a tela confia no espelho até 12 h sem ele)
@@ -98,4 +110,4 @@ function iniciarEspelhos(db, log) {
   return () => { clientes.parar(); cadastro.parar(); };
 }
 
-module.exports = { iniciarEspelhos, criarEspelho, partir, CAMINHO, ESPERA_MS, VIVO_A_CADA_MS };
+module.exports = { iniciarEspelhos, criarEspelho, partir, esperaDaGravacao, CAMINHO, ESPERA_MS, TETO_MS, VIVO_A_CADA_MS };

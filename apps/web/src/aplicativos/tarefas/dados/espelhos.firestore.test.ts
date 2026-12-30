@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { espelhoVale } from './espelhos.firestore';
+import { comOsMaisNovos, espelhoVale } from './espelhos.firestore';
 
 describe('o espelho dos clientes e do cadastro (robo/espelhos.js)', () => {
   const agora = Date.parse('2026-11-12T15:00:00Z');
@@ -13,5 +13,14 @@ describe('o espelho dos clientes e do cadastro (robo/espelhos.js)', () => {
     expect(espelhoVale({ vivoEm: h(13), docs: {} }, agora)).toBe(false);
     expect(espelhoVale({ vivoEm: h(1) }, agora)).toBe(false);
     expect(espelhoVale({ docs: {} }, agora)).toBe(false);
+  });
+  it('o cadastro gravado depois do espelho vale no lugar do que está nele (30/12/2026)', () => {
+    const espelho = { a: { atualizadoEm: '2026-12-30T10:00:00.000Z', v: 1 }, b: { atualizadoEm: '2026-12-30T09:00:00.000Z', v: 1 } };
+    expect(comOsMaisNovos(espelho, new Map())).toBe(espelho);
+    // o espelho já alcançou (ou passou): fica o dele
+    expect(comOsMaisNovos(espelho, new Map([['a', { atualizadoEm: '2026-12-30T10:00:00.000Z', v: 2 }]]))).toBe(espelho);
+    const junto = comOsMaisNovos(espelho, new Map([['b', { atualizadoEm: '2026-12-30T10:05:00.000Z', v: 2 }], ['c', { atualizadoEm: '2026-12-30T10:06:00.000Z', v: 1 }]]));
+    expect([junto.a.v, junto.b.v, junto.c.v]).toEqual([1, 2, 1]);
+    expect(espelho.b.v).toBe(1);
   });
 });
