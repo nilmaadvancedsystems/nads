@@ -173,4 +173,4 @@ Para reiniciar à mão, tem de ser dentro da área de trabalho remota, onde o Al
 - `cannot spawn C:/Program`: o `core.sshCommand` foi gravado cortado pelo `chave-do-github.ps1` antigo. Grave de novo com aspas simples em volta de cada caminho.
 - `Permission denied (publickey)`: a chave do PC (`%USERPROFILE%\.nads\github-leitura.pub`) não está nas Deploy keys do repositório. Cadastrar só com o sim do Vitor e só de leitura.
 
-Consertado o acesso, não rode `git pull` à mão com o robô antigo ligado: ele compara o HEAD com o GitHub e deixa de perceber que precisa reiniciar. Ele sai sozinho em até 10 minutos.
+Consertado o acesso, não rode `git pull` à mão com o robô antigo ligado: ele compara o HEAD com o GitHub e deixa de perceber que precisa reiniciar. O robô antigo não sai sozinho (30/12/2026, PC do Vitor: baixou o código e continuou na versão velha): depois do acesso consertado, é preciso reiniciá-lo no PC.
