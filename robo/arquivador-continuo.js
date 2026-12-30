@@ -438,9 +438,10 @@ function iniciar(opcoes) {
   const aquecer = { fila: [], lendo: new Map() };
   function adiantarLeituras() {
     while (!parado && nivelRitmo === 0 && aquecer.lendo.size < AQUECER_JUNTOS && aquecer.fila.length) {
+      if (o.leitor && !o.leitor.cabe()) return;   // a memória da leitura adiantada está cheia: o próximo lote esvazia
       const p = aquecer.fila.shift();
       if (aquecer.lendo.has(p)) continue;
-      aquecer.lendo.set(p, fs.promises.readFile(p).catch(() => null).then(() => { aquecer.lendo.delete(p); adiantarLeituras(); }));
+      aquecer.lendo.set(p, (o.leitor ? o.leitor.adiantar(p) : Promise.resolve(false)).then(ok => ok || fs.promises.readFile(p)).catch(() => null).then(() => { aquecer.lendo.delete(p); adiantarLeituras(); }));
     }
   }
   /** O lote vai começar: os dele saem da fila da leitura adiantada, e os que já estão sendo lidos terminam. */
@@ -809,7 +810,7 @@ function iniciar(opcoes) {
         modo: cfg.emProducao ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: org.raiz, controle: o.controle, clientes: o.clientes,
         pastaNaoIdentificados: new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-NOVO', raizNaoIdentificados: o.origem, travaAntiga: path.join(o.controleAntigo, '_execucao.lock'),
         // vários destinos ao mesmo tempo (23/10/2026): 6 no ritmo normal, 8 com o Drive folgado, 2 e 1 com ele lento
-        destinosJuntos: destinosJuntos(), leiturasJuntas: leiturasJuntas(),
+        destinosJuntos: destinosJuntos(), leiturasJuntas: leiturasJuntas(), ler: o.leitor && org.principal ? c => o.leitor.ler(c) : null,
         // o escaneado vai para a fila do OCR (o lote não espera a imagem); no lote do OCR, vários ao mesmo tempo
         adiarOcr: !op.loteOcr, manterOcr: true,
         arquivos: lote, marcas: porRel, cadastro: cache.cadastro, contas: cache.contas, manifesto: cache.manifesto, conteudos: cache.conteudos, tiposProducao: cfg.tiposProducao, moverNaoIdentificados: !!cfg.moverNaoIdentificados,
@@ -818,6 +819,8 @@ function iniciar(opcoes) {
         registrar: false, log: () => {},
       });
       registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
+      adiantarLeituras();
+      const lidos = o.leitor && org.principal ? o.leitor.contar() : null;
       if (cfg.emProducao) freioDosDestinos(res);
       // os escaneados deste lote: para a fila do OCR da passada (não contam como feitos ainda)
       const adiados = res.itens.filter(x => x.acao === 'AGUARDANDO_OCR').map(x => porRel.get(x.rel)).filter(Boolean);
@@ -828,7 +831,7 @@ function iniciar(opcoes) {
       // o tempo por arquivo (ler, decidir, levar ao destino pelo Drive)
       porArquivoMs = Math.max(porArquivoMs || 0, ms / Math.max(1, lote.length));
       const t = res.tempos || {};
-      o.log((op.loteOcr ? 'lote do OCR de ' : 'lote de ') + lote.length + (org.principal ? '' : ' (local)') + (adiados.length ? ' (' + adiados.length + ' escaneado(s) para a fila do OCR)' : '') + ' em ' + (ms / 1000).toFixed(1) + ' s: leitura ' + ((t.leituraMs || 0) / 1000).toFixed(1) + ' s, decisão ' + ((t.decisaoMs || 0) / 1000).toFixed(1) + ' s, destino ' + ((t.gravacaoMs || 0) / 1000).toFixed(1) + ' s (' + destinosJuntos() + ' juntos' + (t.porAcao ? ': ' + Object.entries(t.porAcao).map(([k, v]) => k + ' ' + v.n + ' × ' + (v.ms / v.n / 1000).toFixed(2) + ' s').join(', ') : '') + ') · listagem ' + (listagemMs / 1000).toFixed(1) + ' s');
+      o.log((op.loteOcr ? 'lote do OCR de ' : 'lote de ') + lote.length + (org.principal ? '' : ' (local)') + (adiados.length ? ' (' + adiados.length + ' escaneado(s) para a fila do OCR)' : '') + ' em ' + (ms / 1000).toFixed(1) + ' s: leitura ' + ((t.leituraMs || 0) / 1000).toFixed(1) + ' s' + (lidos ? ' (' + lidos.google + ' pelo Google, ' + lidos.g + ' pelo G:)' : '') + ', decisão ' + ((t.decisaoMs || 0) / 1000).toFixed(1) + ' s, destino ' + ((t.gravacaoMs || 0) / 1000).toFixed(1) + ' s (' + destinosJuntos() + ' juntos' + (t.porAcao ? ': ' + Object.entries(t.porAcao).map(([k, v]) => k + ' ' + v.n + ' × ' + (v.ms / v.n / 1000).toFixed(2) + ' s').join(', ') : '') + ') · listagem ' + (listagemMs / 1000).toFixed(1) + ' s');
     }
     if (o.painel) o.painel.fazendo('arquivador-novo', null);
     if (op.porPedido) return { esperaMs: 0 };
@@ -1094,7 +1097,7 @@ function iniciar(opcoes) {
   };
 }
 
-module.exports = { iniciar, ehTemporario, estaveis, lerConfig, compararDia, textoDoLadoALado, PADRAO };
+module.exports = { ORIGEM, iniciar, ehTemporario, estaveis, lerConfig, compararDia, textoDoLadoALado, PADRAO };
 
 if (require.main === module) {
   const a = process.argv.slice(2);
