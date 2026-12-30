@@ -107,7 +107,7 @@ describe('o controle de tributos do Fiscal (27/10/2026)', () => {
   it('a folha impressa: as colunas do grupo, as conferências, a observação e a retificação', () => {
     const lp = grupoDoControle('lp');
     const linha = { ...linhaEmBranco('2026-08', 12, 'lp'), valores: { pis: '10,00' }, data: '2026-09-02', marcas: { dctf: 'ok' as const, spc: 'na' as const }, entregue: 'zap' as const };
-    const html = htmlDoControle({ competencia: '2026-08', grupo: lp, empresas: [{ codigo: 12, nome: 'X & Y LTDA' }], linhas: new Map([[12, linha]]), logo,
+    const html = htmlDoControle({ comRetificacao: true, competencia: '2026-08', grupo: lp, empresas: [{ codigo: 12, nome: 'X & Y LTDA' }], linhas: new Map([[12, linha]]), logo,
       folha: { observacoes: ['Cliente pediu boleto'], retificacoes: [{ codigo: 12, referencia: '07/2026', valores: { cofins: '5,00' }, marcas: {}, entregue: 'email' }] } });
     expect(html).toContain('LUCRO PRESUMIDO');
     expect(html).toContain('Ref: 08/2026');
@@ -128,13 +128,36 @@ describe('o controle de tributos do Fiscal (27/10/2026)', () => {
     expect(situacaoDaLinha(ligada)).toBe('branco');
     expect(linhaRetificada(alternarRetificacaoDaLinha(ligada))).toBe(false);
     const empresas = [{ codigo: 12, nome: 'RETIFICADA LTDA' }, { codigo: 13, nome: 'OUTRA LTDA' }];
-    const quadro = (linhas: Map<number, typeof branca>) => htmlDoControle({ competencia: '2026-08', grupo: lp, empresas, linhas, logo, folha: { observacoes: [], retificacoes: [] } }).split('<h2>RETIFICAÇÃO</h2>')[1];
+    const quadro = (linhas: Map<number, typeof branca>) => htmlDoControle({ comRetificacao: true, competencia: '2026-08', grupo: lp, empresas, linhas, logo, folha: { observacoes: [], retificacoes: [] } }).split('<h2><span>RETIFICAÇÃO</span>')[1];
     const html = quadro(new Map([[12, ligada], [13, linhaEmBranco('2026-08', 13, 'lp')]]));
     expect(html).toContain('00012');
     expect(html).toContain('RETIFICADA LTDA');
     expect(html).toContain('>08/2026<');
     expect(html).not.toContain('OUTRA LTDA');
     expect(quadro(new Map())).not.toContain('RETIFICADA LTDA');
+  });
+});
+
+describe('a retificação no verso e a guia do FEM, o Fundo de Erradicação da Miséria (30/12/2026)', () => {
+  const folha = { observacoes: [], retificacoes: [{ codigo: 12, referencia: '10/2026', valores: { das: '5,00' }, marcas: {}, entregue: '' as const }] };
+  const imprimir = (comRetificacao: boolean) => htmlDoControle({ comRetificacao, competencia: '2026-11', grupo: grupoDoControle('sn'), empresas: [{ codigo: 12, nome: 'DOZE LTDA' }], linhas: new Map(), folha, logo });
+
+  it('o quadro só sai quando a pessoa escolhe, numa página depois da tabela', () => {
+    expect(imprimir(false)).not.toContain('RETIFICAÇÃO');
+    const html = imprimir(true);
+    expect(html).toContain('<section class="verso">');
+    expect(html.indexOf('class="verso"')).toBeGreaterThan(html.indexOf('OBSERVAÇÕES'));
+    expect(html).toMatch(/section\.verso\{[^}]*break-before:page/);
+  });
+
+  it('a coluna existe só no Simples, e a guia cai nela pela receita do DAE', () => {
+    expect(grupoDoControle('sn').colunas.map(c => c.id)).toContain('fem');
+    expect(grupoDoControle('lp').colunas.map(c => c.id)).not.toContain('fem');
+    // a receita como vem no DAE do SIARE, e a do consolidado
+    for (const r of ['0309-5 FUNDO ERRAD.MISERIA-FEM P/OPERACAO', 'FUNDO DE ERRADICAÇÃO DA MISÉRIA', 'ICMS - FEM']) expect(colunaDaGuia('sn', 'DAE', 'ICMS', false, r)).toBe('fem');
+    expect(colunaDaGuia('lp', 'DAE', 'ICMS', false, '0309-5 FUNDO ERRAD.MISERIA-FEM P/OPERACAO')).toBe('icms');
+    expect(colunaDaGuia('sn', 'DAE', 'ICMS', false, '0326-9 ICMS REC.ANTECIPADO-COMERCIO')).toBe('icms-ant');
+    expect(tipoDaColuna('sn', 'fem')).toBe('DAE');
   });
 });
 
@@ -155,7 +178,7 @@ describe('o quadro de retificação do Relatório (16/11/2026: o botão como o d
     const q = quadroDeRetificacao({ competencia: '2026-10', empresas, linhas, folha });
     expect(q).toHaveLength(1);
     expect(q[0]).toMatchObject({ indice: 0, ligada: true });
-    const html = htmlDoControle({ competencia: '2026-10', grupo: grupoDoControle('sn'), empresas, linhas, folha, logo }).split('<h2>RETIFICAÇÃO</h2>')[1];
+    const html = htmlDoControle({ comRetificacao: true, competencia: '2026-10', grupo: grupoDoControle('sn'), empresas, linhas, folha, logo }).split('<h2><span>RETIFICAÇÃO</span>')[1];
     expect(html.split('DOZE LTDA')).toHaveLength(2);
     expect(html).toContain('09/2026');
   });
@@ -232,8 +255,8 @@ describe('os tipos de guia do Enviar guias pelo regime da empresa (26/11/2026)',
     expect(lp.map(x => x.rotulo)).toEqual(['PIS', 'COFINS', 'IRPJ', 'CSLL', 'ICMS', 'ISS', 'IBS', 'CBS', 'Parcelamento']);
     expect(lp.map(x => x.tipo)).toEqual(['DARF', 'DARF', 'DARF', 'DARF', 'DAE', 'DAM', '', '', 'DARF']);
     const sn = tiposDeGuiaDoGrupo('sn');
-    expect(sn.map(x => x.coluna)).toEqual(['das', 'icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'parc']);
-    expect(sn.map(x => x.tipo)).toEqual(['DAS', 'DAE', 'DAE', 'DAE', 'DAE', 'DAE', 'DAE', 'DAS']);
+    expect(sn.map(x => x.coluna)).toEqual(['das', 'icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'fem', 'parc']);
+    expect(sn.map(x => x.tipo)).toEqual(['DAS', 'DAE', 'DAE', 'DAE', 'DAE', 'DAE', 'DAE', 'DAE', 'DAS']);
     // nenhum tipo de um grupo aparece no outro (o parcelamento existe nos dois, com a pasta de cada um)
     expect(sn.some(x => ['pis', 'cofins', 'irpj', 'csll', 'iss', 'ibs', 'cbs'].includes(x.coluna))).toBe(false);
     expect(lp.some(x => x.coluna === 'das' || x.coluna.startsWith('st-'))).toBe(false);

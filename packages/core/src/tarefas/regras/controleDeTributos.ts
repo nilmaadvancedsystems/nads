@@ -29,6 +29,10 @@ export const GRUPOS_DO_CONTROLE: readonly GrupoDoControle[] = [
     { id: 'icms-dif-ativo', rotulo: 'ICMS dif. alíq. ativo' },
     { id: 'st-ent', rotulo: 'ICMS-ST entrada', tipos: [/^ICMS ST$/, /^ICMS-ST$/] },
     { id: 'st-sai', rotulo: 'ICMS-ST saída' },
+    // a "guia de pobreza" (30/12/2026: "não tem espaço pra guia de pobreza, na tabela do Simples"; "coloca o nome certo"): o
+    // Fundo de Erradicação da Miséria de Minas, o FEM, pago num DAE à parte (receita "0309-5 FUNDO ERRAD.MISERIA-FEM
+    // P/OPERACAO"; a equipe guarda como "DAE FEM")
+    { id: 'fem', rotulo: 'Fundo de Erradicação da Miséria (FEM)', tipos: [/^(DAE |ICMS )?(FEM|FUNDO)\b/] },
     PARCELAMENTO,
   ], marcas: [
     { id: 's', rotulo: 'S', dica: 'S' }, { id: 'd', rotulo: 'D', dica: 'D' }, { id: 'r', rotulo: 'R', dica: 'R' },
@@ -50,6 +54,12 @@ export const GRUPOS_DO_CONTROLE: readonly GrupoDoControle[] = [
   ] },
 ];
 export const grupoDoControle = (id: string) => GRUPOS_DO_CONTROLE.find(g => g.id === id) || GRUPOS_DO_CONTROLE[0];
+
+/**
+ * As colunas que não contam como guia pendente em branco: poucas empresas pagam o FEM, e a coluna nasceu com
+ * meses já fechados (sem isto, todos voltariam para o filtro Pendente em › Guias).
+ */
+export const COLUNAS_SO_DE_ALGUMAS: ReadonlySet<string> = new Set(['fem']);
 
 /** A conferência: feita (OK), não se aplica (—) ou em branco */
 export type MarcaDoControle = '' | 'ok' | 'na';
@@ -260,6 +270,8 @@ export function colunaDaGuia(grupo: GrupoDoControleId, tipo: string, tributo: st
 export function colunaDoIcmsDoSimples(receita: string): string {
   const r = (receita || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   if (!r) return '';
+  // o FEM ("0309-5 FUNDO ERRAD.MISERIA-FEM P/OPERACAO"), antes das outras: a receita dele pode falar também em ST ou em diferencial
+  if (/MISERIA|\bFEM\b|POBREZA/.test(r)) return 'fem';
   if (/ARROZ/.test(r)) return 'icms-arroz';
   if (/DIFERENCA DE ALIQ|DIF\.? ?(DE )?ALIQ|DIFAL/.test(r)) return /ATIVO|IMOBILIZ/.test(r) ? 'icms-dif-ativo' : 'icms-dif';
   if (/ANTECIPA/.test(r)) return 'icms-ant';
@@ -285,7 +297,7 @@ export const grupoDaGuia = (regime: string | null | undefined, grupoDoLote: Grup
  * do ISS. O IBS e a CBS ainda não têm pasta na árvore do Fiscal: ficam sem tipo, como a guia fora das colunas.
  */
 const TIPO_DA_COLUNA: Readonly<Record<GrupoDoControleId, Readonly<Record<string, string>>>> = {
-  sn: { das: 'DAS', 'icms-ant': 'DAE', 'icms-arroz': 'DAE', 'icms-dif': 'DAE', 'icms-dif-ativo': 'DAE', 'st-ent': 'DAE', 'st-sai': 'DAE', parc: 'DAS' },
+  sn: { das: 'DAS', 'icms-ant': 'DAE', 'icms-arroz': 'DAE', 'icms-dif': 'DAE', 'icms-dif-ativo': 'DAE', 'st-ent': 'DAE', 'st-sai': 'DAE', fem: 'DAE', parc: 'DAS' },
   lp: { pis: 'DARF', cofins: 'DARF', irpj: 'DARF', csll: 'DARF', icms: 'DAE', iss: 'DAM', parc: 'DARF' },
 };
 export const tipoDaColuna = (grupo: GrupoDoControleId, coluna: string): string => TIPO_DA_COLUNA[grupo][coluna] || '';
@@ -321,14 +333,26 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 const dataCurta = (iso: string) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
 const marcaNaFolha = (m: MarcaDoControle | undefined) => (m === 'ok' ? 'OK' : m === 'na' ? '—' : '');
 
-/** A folha preenchida para imprimir (A4 deitado, no desenho do protocolo de papel) */
+/**
+ * O título da coluna na folha: o nome em maiúsculas; o do FEM como vem escrito no DAE, e o Parcelamento com a quebra
+ * marcada (30/12/2026: com mais uma coluna, as palavras compridas passavam por cima da coluna do lado).
+ */
+const tituloNaFolha = (c: ColunaDoProtocolo) => (c.id === 'fem' ? 'FUNDO ERRAD. MISÉRIA (FEM)' : esc(c.rotulo.toUpperCase()).replace(/^PARCELAMENTO$/, 'PARCELA&shy;MENTO'));
+
+/**
+ * A folha preenchida para imprimir (A4 deitado, no desenho do protocolo de papel). A retificação é uma escolha de quem
+ * imprime (30/12/2026: "uma opção de selecionar retificação para que quando for retificado apareça no verso da folha"):
+ * escolhida, o quadro sai numa página só dele depois da tabela, que é o verso na impressão frente e verso.
+ */
 export function htmlDoControle(p: {
   competencia: string; grupo: GrupoDoControle; empresas: readonly EmpresaDoProtocolo[]; linhas: ReadonlyMap<number, LinhaDoControle>;
   folha: FolhaDoControle; logo: { definicao: string; uso: string };
+  /** o quadro de retificação no verso; sem ele, só a tabela */
+  comRetificacao: boolean;
 }): string {
   const g = p.grupo;
   const ref = competenciaParaEtiqueta(p.competencia.trim());
-  const cab = `<tr><th class="cod">COD.</th><th class="nome">RAZÃO SOCIAL</th>${g.colunas.map(c => `<th>${esc(c.rotulo.toUpperCase())}</th>`).join('')}<th class="data">DATA</th>${g.marcas.map(m => `<th class="mk">${esc(m.rotulo)}</th>`).join('')}<th class="mail">ENTREGUE</th></tr>`;
+  const cab = `<tr><th class="cod">COD.</th><th class="nome">RAZÃO SOCIAL</th>${g.colunas.map(c => `<th>${tituloNaFolha(c)}</th>`).join('')}<th class="data">DATA</th>${g.marcas.map(m => `<th class="mk">${esc(m.rotulo)}</th>`).join('')}<th class="mail">ENTREGUE</th></tr>`;
   const corpo = [...p.empresas].sort((a, b) => a.codigo - b.codigo).map(e => {
     const l = p.linhas.get(e.codigo);
     return `<tr><td class="cod">${String(e.codigo).padStart(5, '0')}</td><td class="nome">${esc(e.nome)}</td>${g.colunas.map(c => `<td class="val">${esc(l?.valores[c.id] || '')}</td>`).join('')}<td class="data">${esc(dataCurta(l?.data || '')) || '&nbsp;&nbsp;/&nbsp;&nbsp;'}</td>${g.marcas.map(m => `<td class="mk">${marcaNaFolha(l?.marcas[m.id])}</td>`).join('')}<td class="mail">${esc(ROTULO_NA_FOLHA[l?.entregue || ''])}</td></tr>`;
@@ -347,35 +371,41 @@ export function htmlDoControle(p: {
   :root{color-scheme:light}
   html,body{margin:0;padding:0;background:#fff}
   body{font-family:"Century Gothic","Segoe UI",Arial,sans-serif;color:#000;font-size:8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .topo{display:flex;align-items:center;gap:8mm;margin-bottom:3mm}
-  .topo .logo svg{height:16mm;width:auto;display:block}
-  .selo{flex:1;text-align:center;font-weight:700;font-size:18pt;letter-spacing:1pt;color:#2E7D32}
+  .topo{display:flex;align-items:center;gap:8mm;margin-bottom:4mm;padding-bottom:3mm;border-bottom:.5mm solid #2E7D32}
+  .topo .logo svg{height:15mm;width:auto;display:block}
+  .selo{flex:1;text-align:center;font-weight:700;font-size:17pt;letter-spacing:1.2pt;color:#2E7D32}
   .titulo{text-align:right}
-  .titulo b{display:block;font-size:13pt}
-  .titulo span{display:block;font-size:24pt;font-weight:700}
-  table{width:100%;border-collapse:separate;border-spacing:1mm .6mm;table-layout:fixed}
+  .titulo b{display:block;font-size:10pt;font-weight:400;color:#444}
+  .titulo span{display:block;font-size:20pt;font-weight:700}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
   th.cod{width:12mm}
   th.nome{width:62mm}
   thead{display:table-header-group}
   tr{break-inside:avoid;page-break-inside:avoid}
-  th{background:#000;color:#fff;font-size:6.5pt;font-weight:700;padding:1mm .8mm;text-align:center;vertical-align:middle}
-  td{border-bottom:.3mm solid #000;height:6mm;padding:0 1mm;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  td.cod{font-weight:700}
+  th{background:#E8F1E8;color:#1B4D1E;font-size:6.5pt;font-weight:700;letter-spacing:.2pt;padding:1.4mm .8mm;text-align:center;vertical-align:middle;border:.2mm solid #9DB89F;border-bottom:.45mm solid #2E7D32}
+  th.nome{text-align:left;padding-left:1.5mm}
+  td{border:.2mm solid #B9C2B9;height:6.2mm;padding:0 1.2mm;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  tbody tr:nth-child(even) td{background:#F6F8F6}
+  td.cod{font-weight:700;text-align:center;color:#1B4D1E}
   td.nome{font-size:7pt}
-  td.val{text-align:right}
+  td.val{text-align:right;font-variant-numeric:tabular-nums}
   td.data,th.data{width:16mm;text-align:center}
   th.mk{width:9mm}
   td.mk,td.mail{text-align:center}
   th.mail{width:16mm}
-  section{margin-top:5mm;break-inside:avoid;page-break-inside:avoid}
-  section h2{margin:0 0 1.5mm;font-size:10pt;font-weight:700;letter-spacing:.5pt}
+  section{margin-top:6mm;break-inside:avoid;page-break-inside:avoid}
+  section h2{margin:0 0 2mm;font-size:10pt;font-weight:700;letter-spacing:.8pt;color:#1B4D1E}
   section td{height:7mm}
+  section tbody tr:nth-child(even) td{background:none}
+  section.verso{margin-top:0;break-before:page;page-break-before:always;break-inside:auto;page-break-inside:auto}
+  section.verso h2{display:flex;justify-content:space-between;align-items:baseline;font-size:15pt;margin-bottom:4mm;padding-bottom:3mm;border-bottom:.5mm solid #2E7D32;color:#2E7D32}
+  section.verso h2 span+span{font-size:10pt;color:#000;letter-spacing:.3pt}
   th.ref{width:18mm}
   td.ref{text-align:center}
 </style></head><body>
 ${p.logo.definicao}<div class="topo"><span class="logo">${p.logo.uso}</span><span class="selo">${esc(g.selo)}</span><span class="titulo"><b>Protocolo de Entrega de Tributos</b><span>Ref: ${esc(ref)}</span></span></div>
 <table><thead>${cab}</thead><tbody>${corpo}</tbody></table>
 <section><h2>OBSERVAÇÕES</h2><table><thead><tr><th>DESCRIÇÃO</th></tr></thead><tbody>${linhasObs}</tbody></table></section>
-<section><h2>RETIFICAÇÃO</h2><table><thead><tr><th class="cod">COD.</th><th class="nome">RAZÃO SOCIAL</th><th class="ref">REFERÊNCIA</th>${g.colunas.map(c => `<th>${esc(c.rotulo.toUpperCase())}</th>`).join('')}${g.marcas.map(m => `<th class="mk">${esc(m.rotulo)}</th>`).join('')}<th class="mail">ENTREGUE</th></tr></thead><tbody>${corpoRet}</tbody></table></section>
+${p.comRetificacao ? `<section class="verso"><h2><span>RETIFICAÇÃO</span><span>${esc(g.selo)} · Ref: ${esc(ref)}</span></h2><table><thead><tr><th class="cod">COD.</th><th class="nome">RAZÃO SOCIAL</th><th class="ref">REFERÊNCIA</th>${g.colunas.map(c => `<th>${tituloNaFolha(c)}</th>`).join('')}${g.marcas.map(m => `<th class="mk">${esc(m.rotulo)}</th>`).join('')}<th class="mail">ENTREGUE</th></tr></thead><tbody>${corpoRet}</tbody></table></section>` : ''}
 </body></html>`;
 }
