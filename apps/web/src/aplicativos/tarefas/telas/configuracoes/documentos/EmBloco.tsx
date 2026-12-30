@@ -29,22 +29,21 @@ export function EmBloco({ vm }: { vm: Vm }) {
       <section className="gd-lado" aria-label="O que muda">
         <div className="gd-todas"><b>2. O que muda</b><span className="fraco">o resto fica como está</span><span className="tarefas-barra-espaco" />{(b.temEscolha || b.quantasMarcadas > 0) && <button type="button" className="btn btn-link" onClick={b.limpar}>Limpar</button>}</div>
         <div className="gd-rola">
-          <Linha nome="Passo a passo do envio" sim="Ligar" nao="Desligar" valor={b.passoAPasso} mudar={b.mudarPassoAPasso} />
+          <Linha nome="Passo a passo do envio" hoje={b.passoHoje} sim="Ligar" nao="Desligar" valor={b.passoAPasso} mudar={b.mudarPassoAPasso} />
           {grupos.map(([id, nome]) => (
             <div key={id} role="group" aria-label={nome || undefined}>
               {nome && <span className="gd-grupo">{nome}</span>}
-              {b.documentos.filter(d => (d.grupo?.id ?? d.id) === id).map(d => <Linha key={d.id} nome={d.curto ?? d.rotulo} sim="Pedir" nao="Não pedir" valor={b.escolha(d.id)} mudar={v => b.escolher(d.id, v)} />)}
+              {b.documentos.filter(d => (d.grupo?.id ?? d.id) === id).map(d => <Linha key={d.id} nome={d.curto ?? d.rotulo} hoje={b.hoje(d.id)} sim="Pedir" nao="Não pedir" valor={b.escolha(d.id)} mudar={v => b.escolher(d.id, v)} />)}
             </div>
           ))}
           <div className="gd-linha"><NovoDocumento criar={b.criar} /></div>
         </div>
       </section>
       <footer className="gd-pe">
-        <button type="button" className="btn btn-primary" disabled={!b.quantasMudam || b.aplicando} onClick={() => { void b.aplicar(); }}>{b.aplicando ? 'Aplicando…' : 'Aplicar'}</button>
+        <button type="button" className="btn btn-primary" disabled={b.aplicando} onClick={() => { void b.aplicar(); }}>{b.aplicando ? 'Aplicando…' : 'Aplicar'}</button>
         {b.quantasDesfaz > 0 && <button type="button" className="btn btn-outline" disabled={b.aplicando} onClick={() => { void b.voltarAtras(); }}>Desfazer</button>}
         <span className="gd-pe-texto">
-          {!b.quantasMarcadas ? 'Marque as empresas e o que muda nelas.' : !b.temEscolha ? 'Agora escolha o que muda.'
-            : !b.quantasMudam ? 'Elas já estão assim.' : <><b>Muda em {empresas(b.quantasMudam)}</b>. {b.resumoCurto.join('. ')}.</>}
+          {b.falta || <><b>Muda em {empresas(b.quantasMudam)}</b>. {b.resumoCurto.join('. ')}.</>}
           {b.foraDoFiltro > 0 && <span className="fraco"> {empresas(b.foraDoFiltro)} fora do filtro de agora.</span>}
         </span>
       </footer>
@@ -53,9 +52,9 @@ export function EmBloco({ vm }: { vm: Vm }) {
 }
 
 /** Os dois botões; sem nenhum marcado, a empresa fica como está. */
-const Linha = ({ nome, sim, nao, valor, mudar }: { nome: string; sim: string; nao: string; valor: Escolha; mudar: (v: Escolha) => void }) => (
+const Linha = ({ nome, hoje, sim, nao, valor, mudar }: { nome: string; /** como as marcadas estão agora */ hoje: string; sim: string; nao: string; valor: Escolha; mudar: (v: Escolha) => void }) => (
   <div className="gd-linha" role="group" aria-label={nome}>
-    <span className="gd-linha-nome">{nome}</span>
+    <span className="gd-linha-nome">{nome}{hoje && <small className="fraco">{hoje}</small>}</span>
     {([['sim', sim], ['nao', nao]] as const).map(([v, rotulo]) => (
       <button key={v} type="button" className={'chip-f' + (valor === v ? ' on' : '')} aria-pressed={valor === v} onClick={() => mudar(valor === v ? '' : v)}>{rotulo}</button>
     ))}

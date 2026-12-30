@@ -42,10 +42,22 @@ export function useEmBloco<L extends EmpresaDoBloco>({ linhas, achadas, gravar, 
   // no pé da tela, a lista comprida vira a conta; a janela de confirmar mostra tudo
   const curto = (n: string[], verbo: string) => (!n.length ? '' : verbo + ' ' + (n.length > 3 ? n.length + ' documentos' : n.join(', ')));
   const resumoCurto = [ligada === undefined ? '' : resumo[0], curto(nomes(true), 'Pede'), curto(nomes(false), 'Não pede')].filter(Boolean);
+  /** o que falta para poder aplicar; '' = pode (30/12/2026: "porque eu nao consigo clicar?", com o botão apagado e sem dizer o motivo) */
+  const falta = !alvos.length ? 'Primeiro marque as empresas do lado esquerdo.' : !resumo.length ? 'Agora escolha do lado direito o que pedir ou não pedir.'
+    : !mudam.length ? (alvos.length === 1 ? 'Essa empresa já está assim' : 'Essas empresas já estão assim') + ', não há o que mudar.' : '';
+  /** como as marcadas estão hoje, documento a documento */
+  const pedem = useMemo(() => {
+    const conta: Record<string, number> = {};
+    for (const l of linhas) if (marcadas.has(l.nome)) for (const [id, pede] of Object.entries(ac.escolhasDaEmpresa(l.opcoes, documentos))) if (pede) conta[id] = (conta[id] || 0) + 1;
+    return conta;
+  }, [linhas, marcadas, documentos]);
+  const comoEsta = (quantas: number, sim: string, nao: string) => (!alvos.length ? '' : quantas === alvos.length ? 'já ' + sim : !quantas ? nao : quantas + ' de ' + alvos.length + ' ' + sim);
   const todasMarcadas = achadas.length > 0 && achadas.every(l => marcadas.has(l.nome));
 
   return {
-    marcadas, documentos, resumo, resumoCurto, aplicando, todasMarcadas,
+    marcadas, documentos, falta, resumoCurto, aplicando, todasMarcadas,
+    hoje: (id: string) => comoEsta(pedem[id] || 0, alvos.length === 1 ? 'pede' : 'pedem', alvos.length === 1 ? 'não pede' : 'nenhuma pede'),
+    passoHoje: comoEsta(alvos.filter(l => l.ligado).length, alvos.length === 1 ? 'ligado' : 'ligadas', alvos.length === 1 ? 'desligado' : 'todas desligadas'),
     temEscolha: resumo.length > 0,
     quantasMarcadas: alvos.length, quantasMudam: mudam.length, quantasDesfaz: desfazer.length,
     /** marcadas que o filtro de agora esconde: vão mudar também */
@@ -67,7 +79,8 @@ export function useEmBloco<L extends EmpresaDoBloco>({ linhas, achadas, gravar, 
     comecarIgual(l: EmpresaDoBloco) { setEscolhas(ac.escolhasDaEmpresa(l.opcoes, ac.documentosEmBloco([...linhas.flatMap(x => x.extras), ...criados]))); setLigada(undefined); setMarcadas(new Set()); },
     limpar() { setEscolhas({}); setLigada(undefined); setMarcadas(new Set()); setCriados([]); },
     async aplicar() {
-      if (aplicando || !mudam.length) return;
+      if (aplicando) return;
+      if (falta) { toast(falta); return; }
       const ok = await modal<boolean>({ icone: 'checkCircle', titulo: 'Mudar ' + empresasEscritas(mudam.length) + '?', texto: resumo.join('. ') + '.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Aplicar', valor: true, variante: 'btn-primary' }] });
       if (!ok) return;
       setAplicando(true);
