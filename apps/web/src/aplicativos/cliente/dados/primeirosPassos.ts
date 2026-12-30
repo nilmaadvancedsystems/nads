@@ -28,7 +28,7 @@ export function primeirosPassos(e: { abas: readonly string[]; guardado: Guardado
   const viu = (aba: string) => e.guardado.vistas.includes(aba);
   const itens: PrimeiroPasso[] = [
     { id: 'tour' as const, rotulo: 'Fazer o tour', feito: e.guardado.tour },
-    ...(tem('guias') ? [{ id: 'guias' as const, rotulo: 'Ver as guias', feito: viu('guias') }] : []),
+    ...(tem('inicio') ? [{ id: 'guias' as const, rotulo: 'Ver as guias', feito: viu('inicio') }] : []),
     { id: 'enviar' as const, rotulo: 'Enviar um documento', feito: e.temEnvio },
     ...(tem('chamados') ? [{ id: 'pedido' as const, rotulo: 'Fazer um pedido', feito: e.temPedido }] : []),
     ...(tem('empresa') ? [{ id: 'empresa' as const, rotulo: 'Conferir os dados', feito: viu('empresa') }] : []),

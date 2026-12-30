@@ -8,6 +8,7 @@ export * from './leitorDeGuia';
 export * from './agenda';
 export * from './chamados';
 export * from './envios';
+export * from './relacaoDeDocumentos';
 export * from './vencimentos';
 // "Já paguei: mandar o comprovante" na guia (plano do Acessórias, 17/11/2026, ficha comprovante-da-guia)
 export * from './comprovanteDaGuia';

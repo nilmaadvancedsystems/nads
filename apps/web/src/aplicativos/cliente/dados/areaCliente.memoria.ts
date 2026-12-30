@@ -7,6 +7,7 @@
 //                          avisos; o escritório sem telefone e sem horário, como o robô grava), com uma guia vencida;
 //   "exemplo-real-vazio" → o mesmo, no começo: nenhuma guia, a agenda vazia, nenhum chamado e nenhum envio.
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
+import { textoDasFerias } from './regras';
 import { areaCliente as ac, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
@@ -82,10 +83,10 @@ function agendaDeExemplo(hoje: Date): ac.AgendaDoMes[] {
 export function areaDeExemplo(hoje: Date): EstadoDaArea {
   const guias = [
     guiaDeExemplo(hoje, 'g1', 'DAS', -5, 1284.37, '07.18.26277.1234567-8'),
-    guiaDeExemplo(hoje, 'g2', 'FGTS', 3, 917.42, '202609001234'),
+    guiaDeExemplo(hoje, 'g2', 'FGTS', 1, 917.42, '202609001234'),
     guiaDeExemplo(hoje, 'g3', 'DAE', 8, 432.1),
     // a DARF do INSS, que agora vem do lote do Fiscal e do DP (17/11/2026, ficha todas-as-guias)
-    darfDeExemplo(hoje, 'INSS', 6, 655.3),
+    darfDeExemplo(hoje, 'INSS', 0, 655.3),
   ];
   const meses = agendaDeExemplo(hoje);
 
@@ -110,6 +111,10 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
         { de: 'escritorio', autor: 'Carla', texto: 'Pode tirar 20 dias e vender até 10. Quando ele quiser sair, nos avise com 30 dias de antecedência para a gente preparar o aviso e o recibo.', em: comHora(emDias(hoje, -8), 8, 55) },
       ],
     },
+    // os pedidos do RH pelo formulário (29/12/2026): um que o DP ainda não viu, um em andamento e um atendido
+    { id: 'c4', tipo: 'ferias', titulo: 'Férias: Carlos Eduardo Santos', situacao: 'aberto', mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(hoje, 8, 12), texto: textoDasFerias({ empregado: 'Carlos Eduardo Santos', inicio: br(emDias(hoje, 45)), dias: '30 dias', adiantar13: false, observacoes: '' }) }] },
+    { id: 'c5', tipo: 'ferias', titulo: 'Férias: Ana Luiza Ferreira', situacao: 'em andamento', passo: { nome: 'Férias calculadas', n: 2, total: 3 }, mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(emDias(hoje, -3), 15, 40), texto: textoDasFerias({ empregado: 'Ana Luiza Ferreira', inicio: br(emDias(hoje, 34)), dias: '20 dias e vender 10', adiantar13: true, observacoes: '' }) }] },
+    { id: 'c6', tipo: 'ferias', titulo: 'Férias: Joao Pereira', situacao: 'concluido', mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(emDias(hoje, -40), 9, 0), texto: textoDasFerias({ empregado: 'Joao Pereira', inicio: br(emDias(hoje, -8)), dias: '30 dias', adiantar13: false, observacoes: '' }) }, { de: 'escritorio', autor: 'Carla', texto: 'Férias prontas. O aviso e o recibo estão em Documentos.', em: comHora(emDias(hoje, -38), 10, 15) }] },
     // a concluída, para ver a avaliação (plano do Acessórias, 18/11/2026, ficha avaliacao-do-atendimento; frase do dono: "Seguir")
     {
       id: 'c3', tipo: 'documento', titulo: 'Segunda via do contrato social', situacao: 'concluido',
@@ -147,6 +152,7 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
       { id: 'p2', tipo: 'DCTFWeb', nome: 'INSS da folha (DCTFWeb)', competencia: ac.competenciaDoMesDeVencimento(mesDe(emDias(hoje, -28))), valor: 1980.3, pagoEm: br(emDias(hoje, -28)), temComprovante: true },
     ],
     documentos: documentosDeExemplo(hoje),
+    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: 'sicoob', marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
     certificado: { tipo: 'A1', titular: 'PERSONALY COMPANY LTDA', validoAte: iso(emDias(hoje, 25)) },
     pessoal: pessoalDeExemplo(hoje), documentosDp: documentosDpDeExemplo(hoje), faturamento: faturamentoDeExemplo(hoje), logo: LOGO_DE_EXEMPLO,
     danfes: [
@@ -491,6 +497,10 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     async enviar(token, tipo, arquivos) {
       const recebidoEm = agora().toISOString();
       mudar(token, e => ({ ...e, envios: [...arquivos.map(a => ({ id: 'e' + proximo++, nome: a.name, tipo, tamanho: a.size, recebidoEm })), ...e.envios] }));
+    },
+    async removerEnvios(token, ids) {
+      const fora = new Set(ids);
+      mudar(token, e => ({ ...e, envios: e.envios.filter(x => !fora.has(x.id)) }));
     },
     async abrirChamado(token, { tipo, texto }) {
       // a foto da admissão (quando vem) fica só no pedido do banco; aqui o texto do pedido já diz que ela foi junto

@@ -7,7 +7,7 @@ import { marcarTutorialVisto } from '../dados/tutorialVisto';
 export const LARGURA = 1430;
 export const ALTURA = 800;
 export const TELAS = [
-  { id: 'inicio', nome: 'Início' }, { id: 'documentos', nome: 'Documentos' }, { id: 'guias', nome: 'Guias' }, { id: 'dp', nome: 'RH' },
+  { id: 'inicio', nome: 'Início' }, { id: 'documentos', nome: 'Documentos' }, { id: 'dp', nome: 'RH' },
   { id: 'chamados', nome: 'Solicitações' }, { id: 'faturamento', nome: 'Faturamento e impostos' }, { id: 'empresa', nome: 'Dados cadastrais' }, { id: 'contato', nome: 'Fale com o escritório' },
 ] as const;
 /** o que se pode tirar: os quadros, as ações do alto, as abas, as linhas do contato e os itens do menu e do alto */

@@ -1,0 +1,80 @@
+/* o checklist de envio: a mesma janela do Recalcular, com uma linha por documento */
+.cli-app.cli-rec.cli-docs{gap:0;width:min(600px,100%);padding:0;overflow:hidden;}
+/* o topo fica parado e só a lista rola (29/12/2026: "deixa fixe") */
+.cli-app .cli-docs-topo{display:flex;flex:none;flex-direction:column;gap:14px;padding:20px 20px 12px;overflow:hidden;scrollbar-gutter:stable;}
+.cli-app .cli-docs-corpo{display:flex;flex:1;flex-direction:column;gap:14px;min-height:0;padding:0 20px 20px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+.cli-app .cli-docs-corpo > *{flex:none;}
+.cli-app .cli-docs-comp{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink-muted);font-size:14px;}
+.cli-app .cli-docs-item{border-bottom:1px solid var(--cli-linha);}
+.cli-app .cli-docs-item:last-child{border-bottom:0;}
+.cli-app .cli-docs-marca{display:flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid var(--cli-linha);border-radius:50%;}
+.cli-app .cli-docs-item:is(.enviado,.conferido) .cli-docs-marca{border-color:var(--success);background:var(--success);color:#fff;}
+.cli-app .cli-docs-item .cli-rec-nome small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-docs-item:is(.enviado,.conferido) .cli-rec-nome small{color:var(--success);}
+.cli-app .cli-docs-item.recusado .cli-rec-nome small{color:var(--accent);white-space:normal;}
+.cli-app .cli-docs-item .cli-q-pilula{flex:none;justify-content:center;min-width:104px;min-height:38px;cursor:pointer;}
+/* só o desenho, sem botão em volta (29/12/2026: "deixa so o clip") */
+.cli-app .cli-docs-clip{display:flex;flex:none;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;}
+.cli-app .cli-docs-clip:hover{background:var(--cli-passa);}
+.cli-app .cli-docs-item label.cli-docs-clip:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
+.cli-app .cli-docs-dist{display:flex;flex-direction:column;gap:12px;padding:8px 4px 16px;}
+.cli-app .cli-docs-nao{display:flex;align-items:center;gap:8px;font-size:14.5px;cursor:pointer;}
+.cli-app .cli-docs-nao input{width:18px;height:18px;accent-color:var(--accent);}
+.cli-app .cli-docs-campos{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.cli-app .cli-docs-campos input[type="text"]{width:132px;}
+.cli-app .cli-docs-campos .campo-reais{width:170px;min-height:40px;padding:0 12px;border-radius:8px;background:#fff;}
+.cli-app .cli-docs-campos .campo-reais input[type="text"]{width:100%;min-width:0;padding:0 0 0 6px;font-size:14px;}
+.cli-app .cli-docs-botoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
+.cli-app .cli-docs-botoes .cli-q-pilula.principal{background:var(--btn-primary);color:var(--on-accent);}
+.cli-app .cli-docs-comp .cli-q-pilula svg,.cli-app .cli-docs-botoes .cli-q-pilula svg{width:15px;height:15px;}
+.cli-app.cli-docs .cli-rec-linha{min-height:52px;}
+.cli-app.cli-docs .cli-envio-passos{margin-top:-6px;}
+/* uma etapa por tela (29/12/2026: "coloca por etapa... fica menos confuso"): o pedaço escuro da barra é a etapa em que a pessoa está */
+.cli-app.cli-docs .cli-envio-passos i.atual:not(.feito){background:var(--ink);}
+.cli-app.cli-docs .cli-envio-passos i.feito.atual{box-shadow:0 0 0 1.5px var(--surface),0 0 0 3px var(--success);}
+.cli-app.cli-docs .cli-envio-passos{padding-block:3px;}
+.cli-app .cli-docs-corpo{min-height:min(312px,40vh);}
+.cli-app .cli-docs-corpo h3{display:flex;align-items:center;gap:14px;min-height:40px;margin:4px 0 -4px;padding-left:4px;font-size:19px;font-weight:600;outline:none;}
+.cli-app.cli-rec.cli-docs > footer{flex:none;padding:12px 20px 20px;border-top:1px solid var(--cli-linha);}
+.cli-app.cli-rec.cli-docs > footer .principal{min-width:132px;}
+/* a conferência, com uma linha por etapa */
+.cli-app .cli-docs-grupo{border-bottom:1px solid var(--cli-linha);}
+.cli-app .cli-docs-grupo:last-child{border-bottom:0;}
+.cli-app .cli-docs-grupo > button{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-docs-grupo > button:hover{background:var(--cli-passa);}
+.cli-app .cli-docs-logo{display:flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;margin:0 -6px;}
+.cli-app .cli-docs-logo :is(svg,img){width:30px;height:30px;object-fit:contain;}
+.cli-app .cli-docs-logo > svg[data-icone]{width:26px;height:26px;}
+.cli-app .cli-docs-marca.feita{border-color:var(--success);background:var(--success);color:#fff;}
+.cli-app .cli-docs-seta{flex:none;margin-right:6px;color:var(--ink-muted);}
+/* os arquivos de cada documento, alinhados no nome */
+.cli-app.cli-rec .cli-docs-arquivos{margin:-4px 0 6px 38px;}
+.cli-app .cli-docs-arquivos li{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13.5px;color:var(--ink-muted);}
+.cli-app .cli-docs-arquivos li > :is(svg,img){flex:none;}
+.cli-app .cli-docs-arquivos li > span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+/* o logo do banco na distribuição, do tamanho do ícone de arquivo */
+.cli-app .cli-docs-arquivos li > .cli-docs-logo{flex:none;width:20px;height:20px;margin:0;}
+.cli-app .cli-docs-arquivos li > .cli-docs-logo :is(svg,img){width:20px;height:20px;}
+.cli-app .cli-docs-arquivos button{display:flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;margin-right:5px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-muted);cursor:pointer;}
+.cli-app .cli-docs-arquivos button:hover{background:var(--cli-passa);color:var(--ink);}
+.cli-app .cli-docs-arquivos li.cli-docs-todos{justify-content:space-between;font-weight:600;color:var(--ink);}
+.cli-app .cli-docs-arquivos li.cli-docs-todos > span{flex:none;}
+.cli-app .cli-docs-arquivos button.cli-docs-apagar{width:auto;margin-right:0;padding:0 10px;border-radius:8px;color:var(--accent);font:inherit;font-size:13px;font-weight:600;}
+.cli-app .cli-docs-arquivos button.cli-docs-apagar:hover{color:var(--accent);}
+.cli-app .cli-docs-arquivos li.cli-docs-mais{padding-left:26px;}
+/* 29/12/2026: "pode ser enviar, mas deixa o botao em branco": o vermelho fica só no Concluir */
+.cli-app .cli-docs-botoes .cli-docs-branco{background:#fff;border:1px solid var(--border);}
+.cli-app .cli-docs-botoes .cli-docs-branco:hover{background:#fff;border-color:var(--ink-muted);}
+
+/* a admissão por etapas (29/12/2026), na mesma janela: dois campos por linha, e os compridos na linha inteira */
+.cli-app .cli-adm-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 12px;padding:4px 4px 8px;}
+.cli-app.cli-adm .cli-adm-campos > *{min-width:0;margin:0;}
+.cli-app .cli-adm-campos > :is(.cli-pa-dois,.cli-largo){grid-column:1 / -1;}
+.cli-app .cli-adm-campos > .field > :is(input,textarea,.popover-wrap),.cli-app .cli-adm-campos .campo-escolha{width:100%;min-width:0;}
+.cli-app.cli-adm .cli-adm-campos .campo-escolha{min-height:40px;}
+.cli-app.cli-rec .cli-adm-campos input.data-mask{width:100%;}
+.cli-app .cli-adm-campos p.cli-pf-vazio{padding:12px 14px;}
+.cli-app.cli-rec.cli-docs > footer{flex-wrap:wrap;}
+.cli-app.cli-rec.cli-docs > footer .cli-rec-erro{flex:1 0 100%;margin:0 0 2px;}
+.cli-app.cli-por-etapas > footer .principal{white-space:nowrap;}
+@media (max-width:520px){.cli-app.cli-rec.cli-por-etapas > footer .principal{flex:3 1 auto;}}

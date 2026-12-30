@@ -81,4 +81,12 @@ describe('baixar vários num .zip (13/11/2026)', () => {
     expect(nomeDoZip('Personaly Company', '2026-10', 'Guias')).toMatch(/^Guias Personaly Company Outubro.*2026\.zip$/);
     expect(nomeDoZip('A/B Ltda', '2026-10')).toMatch(/^Documentos A B Ltda Outubro.*2026\.zip$/);
   });
+  it('as guias pagas entram em Todas, com a marca, e não repetem a que já está na lista (29/12/2026)', () => {
+    const paga = { id: 'p1', nome: 'DAS', competencia: '2026-11', valor: 10, pagoEm: '01/12/2026', temComprovante: false };
+    const vazio = { guias: [], documentosDp: [], danfes: [], documentos: [], envios: [] };
+    const [i] = bibliotecaDoCliente({ ...vazio, pagas: [paga] });
+    expect([i.nome, i.pasta, i.paga, i.abre, i.data]).toEqual(['DAS 11/2026', 'guias', true, false, '2026-12-01']);
+    expect(bibliotecaDoCliente({ ...vazio, pagas: [{ ...paga, temPdf: true }] })[0].abre).toBe(true);
+    expect(bibliotecaDoCliente(vazio)).toEqual([]);
+  });
 });

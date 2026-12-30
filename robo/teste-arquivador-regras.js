@@ -119,6 +119,109 @@ igual('cliente sem pasta, identificado pelo CNPJ: cria a raiz com a razão da pl
 const DARF = 'Documento de Arrecadação\nde Receitas Federais\n06.934.601/0001-58\nJANIO JOSE DE ALMEIDA\nPeríodo de ApuraçãoData de VencimentoNúmero do Documento\n07.16.26283.1412914-5\nPagar este documento até\n20/10/2026\nValor Total do Documento\n286,00\nsetembro/202620/10/2026\nComposição do Documento de Arrecadação\n1099CP DESCONTADA SEGURADO - CONTRIB INDIVIDUAL\nPA:09/2026 Vencimento:20/10/2026';
 d = decidir({ nome: 'GuiaPagamento_06934601000158_092026_1.pdf', texto: [DARF] });
 igual('DARF de DCTFWeb no Simples: 16. DARF, INSS (05a, 05d §4)', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '152 - JANIO JOSE DE ALMEIDA\\FISCAL\\SIMPLES NACIONAL\\16. DARF\\09', '09-2026 - DARF INSS - VALOR R$286,00 - VENCIMENTO 20-10-2026.pdf']);
+// 29/12/2026 (o dono): períodos "Diversos" = o mês do "Pagar este documento até" (dados inventados)
+{
+  const div = (linhas, topo) => 'Documento de Arrecadação\nde Receitas Federais\n55.666.777/0001-81\nEMPRESA EXEMPLO LTDA\nPeríodo de ApuraçãoData de VencimentoNúmero do Documento\n07.16.26327.0000000-0\nPagar este documento até\n23/11/2026\nValor Total do Documento\n25,22\n' + (topo || 'Diversos') + '\nComposição do Documento de Arrecadação\n' + linhas.map(l => '2372CSLL - DEMAIS\n9,021,800,6921,62\n01 CSLL - LUCRO PRESUMIDO\n' + l).join('\n') + '\nTotais\n12,362,030,7225,22';
+  const cadD = R.montarCadastro([{ codigo: 900, razao: 'EMPRESA EXEMPLO LTDA', doc: '55.666.777/0001-81', regime: 'Simples' }], ['900 - EMPRESA EXEMPLO LTDA']);
+  const decidir = e => R.decidir(Object.assign({ rel: e.nome }, e), { cadastro: cadD, hoje: new Date(2026, 11, 29) });
+  const so = x => [x.acao, x.destinoRelativo, x.nomeFinal, !!x.periodosDiversos];
+  const certo = ['ARQUIVAR', '900 - EMPRESA EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\16. DARF\\11', '11-2026 - DARF CSLL - VALOR R$25,22 - VENCIMENTO 23-11-2026.pdf', true];
+  const p1 = div(['PA 01/01/2026 Vencimento 30/04/2026', 'PA 01/07/2026 Vencimento 30/10/2026']);
+  igual('DARF "Diversos" trimestral: o mês do pagamento', so(decidir({ nome: 'DARF.pdf', texto: [p1] })), certo);
+  igual('DARF "Diversos" mensal: o mês do pagamento, não o da 1ª linha', so(decidir({ nome: 'DARF.pdf', texto: [div(['PA:08/2026 Vencimento:18/09/2026', 'PA:10/2026 Vencimento:19/11/2026'])] })), certo);
+  const p2 = 'Documento de Arrecadação\nde Receitas Federais\nComposição do Documento de Arrecadação\n2372CSLL - DEMAIS\n01 CSLL\nPA 01/10/2025 Vencimento 30/01/2026';
+  igual('DARF "Diversos" de 2 e de 3 páginas: uma guia só', [so(decidir({ nome: 'DARF.pdf', texto: [p1, p2] })), so(decidir({ nome: 'DARF.pdf', texto: [p1, p2, p2] }))], [certo, certo]);
+  igual('duas guias "Diversos" no mesmo PDF: continua sem separar', decidir({ nome: 'DARF.pdf', texto: [p1, p1.replace('23/11/2026', '23/12/2026')] }).motivo, 'PDF_COMPOSTO_NAO_SEPARADO');
+  igual('DARF de um período só: o da apuração, mesmo com "DIVERSOS" no texto', so(decidir({ nome: 'DARF.pdf', texto: [div(['PA:09/2026 Vencimento:20/10/2026'], 'setembro/2026\nServiços diversos')] })), ['ARQUIVAR', certo[1].replace(/11$/, '09'), certo[2].replace('11-2026', '09-2026'), false]);
+}
+// 29/12/2026 (o dono: "situações como a de hoje, onde um extrato do Bradesco não foi arquivado por ter caixa no nome"): o banco errado no nome, em qualquer banco (dados inventados)
+{
+  const cadB = R.montarCadastro([{ codigo: 54, razao: 'SERRALHERIA EXEMPLO LTDA', doc: '44.555.666/0001-81', regime: 'Simples' }, { codigo: 70, razao: 'CAIXA ESCOLAR EXEMPLO', doc: '22.333.444/0001-05', regime: 'Simples' }],
+    ['54 - SERRALHERIA EXEMPLO LTDA', '70 - CAIXA ESCOLAR EXEMPLO']);
+  const S = ['SERRALHERIA EXEMPLO LTDA', '44.555.666/0001-81'], E = ['CAIXA ESCOLAR EXEMPLO', '22.333.444/0001-05'];
+  const onde = (quem, nome, texto) => { const x = R.decidir({ nome, rel: '2026-09\\' + quem[0] + '\\' + nome, texto: [texto] }, { cadastro: cadB, hoje: new Date(2026, 11, 29) }); return x.acao === 'ARQUIVAR' ? x.destinoRelativo.split('\\').pop() : x.motivo; };
+  const SIC = (q, extra) => 'SICOOB - SISTEMA DE COOPERATIVAS DE CREDITO DO BRASIL\nPLATAFORMA DE SERVICOS FINANCEIROS DO SICOOB - SISBR\nEXTRATO CONTA CORRENTE\nCOOP.: 3144-1 / SICOOB EXEMPLO\nCONTA: 12.345-6 / ' + q[0] + '\nCNPJ: ' + q[1] + '\nPERIODO: 01/09/2026 - 30/09/2026\nDATA HISTORICO VALOR\n02/09 PIX RECEBIDO 100,00C\n' + (extra || '');
+  const BB = (q, extra) => 'BANCO DO BRASIL\nExtrato de conta corrente\nCliente ' + q[0] + '\nCNPJ ' + q[1] + '\nAgência 1111-1 Conta corrente 12345-6\nPeríodo do extrato 09 / 2026\nLançamentos\n02/09/2026 Pix - Recebido 100,00 C\n' + (extra || '');
+  const PAGO = '05/09/2026 PAGTO CAIXA ECONOMICA FEDERAL 50,00 D';
+  igual('nome com o banco errado: vale o cabeçalho do extrato', [onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S)), onde(S, 'Extrato ITAU 09-2026.pdf', SIC(S)), onde(S, 'Extrato CAIXA 09-2026.pdf', BB(S))], ['SICOOB', 'SICOOB', 'BANCO DO BRASIL']);
+  igual('o pagamento à Caixa no meio dos lançamentos não faz o extrato ser da Caixa', [onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S, PAGO)), onde(S, 'Extrato CAIXA 09-2026.pdf', BB(S, PAGO))], ['SICOOB', 'BANCO DO BRASIL']);
+  igual('CAIXA no nome da empresa não é o banco', onde(E, 'Extrato CAIXA ESCOLAR EXEMPLO 09-2026.pdf', SIC(E)), 'SICOOB');
+  igual('o cabeçalho cita os dois bancos: continua valendo o do nome, que também está escrito', onde(S, 'Extrato CAIXA 09-2026.pdf', SIC(S).replace('EXTRATO CONTA CORRENTE', 'CAIXA ECONOMICA FEDERAL\nEXTRATO CONTA CORRENTE')), 'CAIXA');
+  igual('sem cabeçalho que se reconheça: continua sem escolher', onde(S, 'Extrato CAIXA 09-2026.pdf', 'EXTRATO CONTA CORRENTE\n' + S[0] + '\nCNPJ: ' + S[1] + '\nPERIODO: 01/09/2026 - 30/09/2026\nSALDO 10,00\nSICOOB EXEMPLO\n'), 'BANCO_DIVERGENTE');
+}
+// 29/12/2026 (o dono: "o maior problema é com as empresas da Brazilian Forestry"): o extrato do Aegro sem o banco e a nota da Nilma com o nome colado (dados inventados)
+{
+  const linha = (codigo, razao, doc, bancos) => ({ codigo, razao, doc, regime: 'Simples', bancos });
+  const monta = bancosDaMatriz => R.montarCadastro([linha(602, 'VERDE EXEMPLO LTDA - MATRIZ', '11.222.333/0001-81', bancosDaMatriz), linha(607, 'VERDE EXEMPLO LTDA - FILIAL NORTE', '11.222.333/0002-62', []),
+    linha(413, 'FLORESTA GRANDE EMPREENDIMENTOS LTDA', '33.444.555/0001-81', ['bb']), linha(414, 'FLORESTA GRANDE EMPREENDIMENTOS LTDA FILIAL', '33.444.555/0002-62', [])],
+  ['602 - VERDE EXEMPLO LTDA - MATRIZ', '607 - VERDE EXEMPLO LTDA - FILIAL NORTE', '413 - FLORESTA GRANDE EMPREENDIMENTOS LTDA', '414 - FLORESTA GRANDE EMPREENDIMENTOS LTDA FILIAL']);
+  const d = (rel, texto, cad) => { const x = R.decidir({ nome: rel.split('\\').pop(), rel, texto: [texto] }, { cadastro: cad || monta(['bb']), hoje: new Date(2026, 11, 29) }); return [x.acao, x.cliente == null ? null : x.cliente, x.motivo || x.destinoRelativo.split('\\').slice(1).join('\\')]; };
+  const ANTIGO = 'Floresta Grande Empreendimentos Ltda\nFloresta Grande\nExtrato VERDE  EXEMPLO LTDA\ngerado em 04/10/2026 às 22:58h por Floresta Grande Empreendimentos Ltda\nPeríodo: 01/09/2026 à 30/09/2026\nConta bancária:  VERDE  EXEMPLO LTDA, Agrupador:  EM - Verde Exemplo Ltda\nSALDO INICIAL\nData Conta Descrição Valor (R$) Saldo\n02/09/26 PAGAMENTO DE SALÁRIO BANCO BRADESCO -1.000,00\n';
+  const certo = ['ARQUIVAR', 602, 'CONTÁBIL\\EXTRATOS\\2026\\09\\BANCÁRIOS\\BANCO DO BRASIL'];
+  igual('Aegro sem o banco: a única empresa do nome com conta, de um banco só (com e sem AEGRO no nome do arquivo)', [d('09-2026 AEGRO VERDE.pdf', ANTIGO), d('09-2026 VERDE.pdf', ANTIGO)], [certo, certo]);
+  igual('Aegro sem o banco: a empresa com conta em dois bancos, ou sem conta no Cadastro, continua para uma pessoa', [d('09-2026 AEGRO VERDE.pdf', ANTIGO, monta(['bb', 'bradesco']))[2], d('09-2026 AEGRO VERDE.pdf', ANTIGO, monta([]))[2]], ['BANCO_AUSENTE', 'BANCO_AUSENTE']);
+  const NFS = 'DANFSe v1.0\nDocumento Auxiliar da NFS-e\nNFS-e\nPRESTADOR\nNILMA EXEMPLO\nTOMADOR\nFLORESTA GRANDE\n', Z = 'MOVIMENTO_FLORESTA_GRANDE_NOVEMBRO-2026-EXTRATOS....zip\\NOTAS 11-2026.zip\\';
+  const nota = n => d(Z + n, NFS), vai = c => ['ARQUIVAR', c, 'CONTÁBIL\\PAGAMENTOS DE FORNECEDORES\\2026\\11\\NILMA'];
+  igual('a nota da Nilma com o nome colado: a pasta NILMA, na filial da fazenda', [nota('NILMANF14BFRENASCERBA NF14 R$1.200,00.pdf'), nota('NILMANF8BFNOVEFIOS NF8 R$1.200,00.pdf'), nota('NILMACONTNF5BOAVISTAIIMG NF5 R$1.200,00.pdf')], [vai(414), vai(414), vai(414)]);
+}
+// 29/12/2026 (o dono: "tem muita coisa que era para estar salva como extrato de maquininha"): o relatório de pagamentos da InfinitePay em PDF (dados inventados)
+{
+  const cadI = R.montarCadastro([{ codigo: 49, razao: 'POSTO EXEMPLO LTDA', doc: '11.222.333/0001-81', regime: 'Presumido', bancos: ['bradesco'] }], ['49 - POSTO EXEMPLO LTDA']);
+  const INF = (de, ate, meio) => 'Relatório de pagamentos\nSão Paulo, ' + de + ' até ' + ate + '\nPOSTO EXEMPLO - CNPJ: 11.222.333/0001-81\n' + (meio || '') + 'Depósito\nValor total: 191,08\nData do depósito: 16/11/2026\nNúmero único de liquidação (NuLiquid): 898570129\nStatus: Depositado\nInfinite ID Origem Data da Venda Autorização Bandeira Tipo Valor (R$) Parcela Líquido (R$) Recebido (R$) Antecipado\n13080001 Maquininha 13/11/2026 08h51 475366\nCrédito 200,00 3 / 3 66,66 63,00 63,00 Sim\nCaso tenha dúvidas, a equipe InfinitePay permanece à disposição. Cloudwalk Instituição de Pagamentos e Serviços LTDA\n';
+  const d = texto => { const x = R.decidir({ nome: 'report_20261207_172468.pdf', rel: 'report_20261207_172468.pdf', texto: [].concat(texto) }, { cadastro: cadI, hoje: new Date(2026, 11, 29) }); return [x.acao, x.motivo || x.destinoRelativo, x.nomeFinal || null]; };
+  igual('InfinitePay em PDF: MAQUININHAS do mês do período', [d(INF('01 de novembro de 2026', '30 de novembro de 2026')), d([INF('01 de outubro de 2026', '31 de outubro de 2026'), INF('01 de outubro de 2026', '31 de outubro de 2026')])],
+    [['ARQUIVAR', '49 - POSTO EXEMPLO LTDA\\CONTÁBIL\\EXTRATOS\\2026\\11\\MAQUININHAS\\INFINITEPAY', '11-2026.pdf'], ['ARQUIVAR', '49 - POSTO EXEMPLO LTDA\\CONTÁBIL\\EXTRATOS\\2026\\10\\MAQUININHAS\\INFINITEPAY', '10-2026.pdf']]);
+}
+// 29/12/2026 (o dono: "tem muita coisa que era para estar arquivada"): o que estava parado e agora sai (tudo inventado)
+{
+  const cad = R.montarCadastro([
+    { codigo: 49, razao: 'POSTO EXEMPLO LTDA', doc: '11.222.333/0001-81', regime: 'Presumido', bancos: ['banco do brasil', 'caixa', 'infinitepay', 'nubank', 'bradesco'] },
+    { codigo: 81, razao: 'MERCADO MODELO LTDA', doc: '22.333.444/0001-81', regime: 'Simples', bancos: ['itau'] },
+  ], ['49 - POSTO EXEMPLO LTDA', '81 - MERCADO MODELO LTDA']);
+  const d = (nome, texto, rel) => { const x = R.decidir({ nome, rel: rel || nome, texto: [texto] }, { cadastro: cad, hoje: new Date(2026, 11, 29) }); return [x.acao, (x.motivo || String(x.destinoRelativo)).replace(/^\d+ - [^\\]+\\/, ''), x.nomeFinal || null]; };
+  const C = '11.222.333/0001-81';
+  const MULTA = 'Comprovante de pagamento\nSISBB - SISTEMA DE INFORMACOES BANCO DO BRASIL\n24/11/2026 - AUTO-ATENDIMENTO - 12.52.40\nCOMPROVANTE DE AGENDAMENTO\nCLIENTE: POSTO EXEMPLO LTDA\nAGENCIA: 123-4 CONTA: 5.678-9\nConvenio SECRET. FAZENDA MG\nCodigo de Barras 85690000018-8\nData do pagamento 24/11/2026\nValor Total 1.868,90\nPagamento agendado.\n';
+  igual('o comprovante do banco da parcela de multa, no zip de movimento: COMPROVANTES do mês, com o nome original', d('24-11-2026 PARC MULTA ADM AMB PARC 35 de 60 R$1.868,90.pdf', MULTA, 'MOVIMENTO_POSTO_EXEMPLO_NOVEMBRO-2026.zip\\COMP. PAGTOS 11-2026.zip\\24-11-2026 PARC MULTA ADM AMB PARC 35 de 60 R$1.868,90.pdf'),
+    ['ARQUIVAR', 'CONTÁBIL\\EXTRATOS\\2026\\11\\COMPROVANTES\\BANCO DO BRASIL', '24-11-2026 PARC MULTA ADM AMB PARC 35 de 60 R$1.868,90.pdf']);
+  igual('o consolidado do Bradesco: o mês pelo "Entre … e …", não pela pasta', d('Bradesco_08122026_085419.PDF', "Extrato Consolidado / Por Período\nPOSTO EXEMPLO LTDA | CNPJ: 011.222.333/0001-81\nData da operação: 08/12/2026 - 08h54\nExtrato de: Ag: 2557 | CC: 0001234-5 | Entre 01/11/2026 e 30/11/2026\nData Lançamento Dcto. Crédito (R$) Débito (R$) Saldo (R$)\n28/10/2026 SALDO ANTERIOR 1,00\n"),
+    ['ARQUIVAR', 'CONTÁBIL\\EXTRATOS\\2026\\11\\BANCÁRIOS\\BRADESCO', '11-2026.pdf']);
+  igual('o extrato PJ do Nubank: NUBANK, não o banco do primeiro Pix', d('6285b3f8-24bd.pdf', 'POSTO EXEMPLO LTDA\nCNPJ ' + C + ' Agência 0001 Conta\n1234567-8\n01 DE NOVEMBRO DE 2026 a 30 DE NOVEMBRO DE 2026 VALORES EM R$\nSaldo final do período R$ 25,04\nSaldo inicial\nRendimento líquido\nTotal de entradas\nTotal de saídas\nSaldo final do período\nMovimentações\n02 NOV 2026 Total de entradas + 5,00\nTransferência recebida pelo Pix FULANO DE TAL\n- CAIXA ECONOMICA FEDERAL (0104) Agência:\n40,00\n'),
+    ['ARQUIVAR', 'CONTÁBIL\\EXTRATOS\\2026\\11\\BANCÁRIOS\\NUBANK', '11-2026.pdf']);
+  igual('o layout de "Saldo total / Limite da conta" com ITAU no nome, de quem só tem o Itaú: ITAU', d('Extrato_10.2026 itau.pdf', 'Lançamentos\nAgência 1234 Conta 0012345-6 CNPJ 22.333.444/0001-81 MERCADO MODELO\nSaldo total Limite da conta Utilizado Disponível\nR$ 1,00 R$ 1,00 R$ 0,00 R$ 1,00\nLançamentos do período: 01/10/2026 até 31/10/2026\nData Lançamentos Razão Social CNPJ/CPF Valor (R$) Saldo (R$)\n30/09/2026 SALDO ANTERIOR -17,36\n').slice(0, 2),
+    ['ARQUIVAR', 'CONTÁBIL\\EXTRATOS\\2026\\10\\BANCÁRIOS\\ITAU']);
+  const IRPJ = (meses, saldo, emissao) => 'Banco do Brasil\nG335141256045478005 ' + emissao + ' 13:08:15\n1.Identificacao da Fonte Pagadora\nAgencia..: 0101-5 CNPJ: 00.000.000/0101-54\n2.Pessoa Juridica Beneficiaria dos Rendimentos\nConta....: 5678-9 POSTO EXEMPLO LTDA CNPJ: ' + C + '\n3.Especificacao\nCDB\nRendimento Tributado\n' + meses.map(m => m + '..: 42,24').join('\n') + '\nDados Trimestrais TOTAL: 164,98\n' + saldo;
+  igual('o demonstrativo trimestral do BB: o trimestre e o ano pelo saldo, ou pelos meses e a data da emissão', [d('a.pdf', IRPJ(['Janeiro', 'Fevereiro', 'Marco'], 'Saldo em 31.03.2026 ........: 7,04', '14/04/2026')), d('b.pdf', IRPJ(['Outubro', 'Novembro', 'Dezembro'], '', '12/01/2026'))].map(x => [x[1], x[2]]),
+    [['CONTÁBIL\\INFORME DE RENDIMENTOS\\2026', '1º TRIMESTRE 2026 - INFORME DE RENDIMENTOS BANCO DO BRASIL.pdf'], ['CONTÁBIL\\INFORME DE RENDIMENTOS\\2025', '4º TRIMESTRE 2025 - INFORME DE RENDIMENTOS BANCO DO BRASIL.pdf']]);
+  igual('o extrato do SISBB: o mês dos lançamentos, não o do "Clube de beneficios 02/2025" cobrado depois', d('Banco Brasil 04.2025.pdf', 'SISBB - Sistema de Informações Banco do Brasil - 05/05/2025 - Autoatendimento BB - 11:54:03\nAgência: 0123-4 Conta: 5678-9 Cliente: POSTO EXEMPLO LTDA CNPJ ' + C + '\nData Movim. Dep. Origem Histórico Documento Valor Saldo\n31/03/2025 Saldo Anterior 1,00 C\n' + ['01', '01', '02', '03', '04', '07', '08', '09', '10', '11', '14', '15'].map(x => x + '/04/2025 Movimento do Dia\nClube de beneficios 02/2025 30.000 24,00 D\n').join('')).slice(0, 2),
+    ['ARQUIVAR', 'CONTÁBIL\\EXTRATOS\\2025\\04\\BANCÁRIOS\\BANCO DO BRASIL']);
+  const BOL = R.norm('BENEFICIARIO: FEDERACAO DE EXEMPLO\nCNPJ\nRECIBO\nAGENCIA/CODIGO BENEFICIARIO\nPAGAVEL PREFERIENCIALMENTE NO BRADESCO\n1628-4\nLOCAL DE PAGAMENTO\nPAGAVEL PREFERIENCIALMENTE NO BRADESCO BENEFICIARIO: FEDERACAO DE EXEMPLO\nVENCIMENTO');
+  igual('o texto do local de pagamento não é o fornecedor: vale o "BENEFICIARIO: …" repetido', R.beneficiariosDaFoto(BOL, R.beneficiariosDoBoleto(BOL)).map(b => b.nome), ['FEDERACAO DE EXEMPLO']);
+  igual('o Diário que cita um empréstimo num lançamento: Registro de Livros do ano', d('49Diario2024.pdf', 'POSTO EXEMPLO LTDA (00049) CNPJ : ' + C + ' NIRE: 31600000000 Data: 16/04/2020\nDiário de 01/01/2024 à 31/12/2024 Diário : 2 Folha:2\nConta Histórico Documento Débito Crédito\nPago a BB GIRO PRONAMPE os encargos financeiros 8.250,91\n'),
+    ['ARQUIVAR', 'CONTÁBIL\\REGISTRO DE LIVROS\\(001) 2024', '49Diario2024.pdf']);
+  igual('o comprovante do Pix da Caixa: a data do "Pix enviado"', R.REGRAS_PDF ? R.REGRAS_PDF.find(x => x.tipo === 'COMPROVANTE').campos(R.norm('CAIXA\nComprovante de Pix\nPix enviado 15/12/2026, 13:51:54\nValor')).data : '15-12-2026', '15-12-2026');
+  const ofx = R.decidir({ nome: 'relatório.ofx', rel: '49 - POSTO EXEMPLO LTDA\\relatório.ofx', ofx: '<OFX><BANKID>0542</BANKID><BRANCHID>0001</BRANCHID><ACCTID>1234567</ACCTID><DTSTART>20261101000000<DTEND>20261130235959<STMTTRN><DTPOSTED>20261130213543</DTPOSTED><TRNAMT>-3.00</TRNAMT></STMTTRN></OFX>' }, { cadastro: cad, hoje: new Date(2026, 11, 29) });
+  igual('o OFX da InfinitePay (banco 542)', [ofx.acao, /INFINITEPAY$/.test(String(ofx.destinoRelativo))], ['ARQUIVAR', true]);
+}
+// 29/12/2026: os quatro que o dono mostrou em "Para resolver" (os layouts de verdade, com dados inventados)
+{
+  const cadQ = R.montarCadastro([
+    { codigo: 15, razao: 'CERAMICA EXEMPLO LTDA', doc: '11.222.333/0001-81', regime: 'Simples' }, { codigo: 568, razao: 'GRUPO PALAVRA LTDA', doc: '22.333.444/0001-05', regime: 'Presumido' },
+    { codigo: 413, razao: 'GRUPO FLORESTA LTDA', doc: '33.444.555/0001-81', regime: 'Presumido' }, { codigo: 414, razao: 'GRUPO FLORESTA LTDA FILIAL', doc: '33.444.555/0002-62', regime: 'Presumido' },
+    { codigo: 54, razao: 'SERRALHERIA EXEMPLO LTDA', doc: '44.555.666/0001-81', regime: 'Simples' }],
+  ['15 - CERAMICA EXEMPLO LTDA', '568 - GRUPO PALAVRA LTDA', '413 - GRUPO FLORESTA LTDA', '414 - GRUPO FLORESTA LTDA FILIAL', '54 - SERRALHERIA EXEMPLO LTDA']);
+  const dq = (pasta, nome, texto) => R.decidir({ nome, rel: pasta + nome, texto: [texto] }, { cadastro: cadQ, hoje: new Date(2026, 11, 29) });
+  const so = x => [x.acao, x.motivo || null, x.destinoRelativo || null, x.nomeFinal || null];
+  const ZC = 'MOVIMENTO_PALAVRA_NOVEMBRO-2026-EXTRATOS_BB_E_BNB_+_....zip\\- NOTAS E COMPROVANTES PAGTOS PALAVRA NOV-2026.zip\\';
+  const DANFE = 'CERAMICA EXEMPLO LTDA\nDANFE\nDOCUMENTO AUXILIAR DA NOTA FISCAL ELETRÔNICA\nTIPO: 1 - SAÍDA\nNº: 1234\nCHAVE DE ACESSO\n3126.1011.2223.3300.0181.5500.0000.0012.3415.1095.1990\nCNPJ/CPF\n11.222.333/0001-81\nDESTINATÁRIO/REMETENTE\nGRUPO PALAVRA LTDA.\n22.333.444/0001-05\nDATA DE EMISSÃO\n20/10/2026\nVALOR TOTAL DA NOTA\n100,00';
+  const nf = dq(ZC, 'CERAMICA EXEMPLO NF1234 R$100,00.pdf', DANFE), dam = dq(ZC, '09-11-2026 MARIA PAGO DAM ISS ref. NFSE10 R$1.234,56.pdf', 'Comprovante de pagamento com código de barras\nVia Internet Banking CAIXA\nNome: MARIA EXEMPLO\nConta de débito: 218 / 3701 / 000500000000-0\nConvênio: PM DE EXEMPLO-\nValor: 1.234,56\nData de vencimento: 09/11/2026\nIdentificação da operação: ISS PALAVRA\nData de débito: 09/11/2026');
+  igual('zip "MOVIMENTO_PALAVRA": a nota paga e o comprovante são da GRUPO PALAVRA', [nf.cliente, nf.acao, dam.cliente, dam.acao], [568, 'ARQUIVAR', 568, 'ARQUIVAR']);
+  igual('"MOVIMENTO_GRUPO": a palavra é de várias empresas, não escolhe', dq(ZC.replace(/PALAVRA/g, 'GRUPO'), '09-11-2026 PAGO DAM ISS R$1,00.pdf', 'Comprovante de pagamento\nValor: 1,00').cliente == null, true);
+  const DAE = 'SECRETARIA DE ESTADO DE FAZENDA DE MINAS GERAIS\nDOCUMENTO DE ARRECADAÇÃO ESTADUAL -\nVencimento\nTIPO DE IDENTIFICAÇÃO\n1 - INSCR. ESTADUAL\n2 - INSC. PROD. RURAL\n3 - CNPJ\n4 - CPF\nNúmero Identificação\n33.444555.0001/81\nNome:\nGRUPO FLORESTA LTDA\nMunicípio:\nEXEMPLO\nMês Ano de Referência\n********\nNº Documento (autuação, dívida ativa e\nHistórico\nPARCELAMENTO: 13.000000000.00\nPARCELA: 002/010 VENCIMENTO ORIGINAL: 30.11.2026\n80705 DA TAXA DE EXPEDIENTE SISEMA\nTOTAL\nR$ 500,00\nEstado de Minas Gerais – CNPJ:18.715615/0001-60';
+  igual('o DAE do parcelamento com o CNPJ "33.444555.0001/81": a matriz, em PARCELAMENTOS', so(dq('MOVIMENTO_GRUPO_FLORESTA_NOVEMBRO-2028-EXTRATOS....zip\\NOTAS GF 11-2026.zip\\', 'PARCE DE MULTA AMB PARC 2 de 10 R$500,00.pdf', DAE)), ['ARQUIVAR', null, '413 - GRUPO FLORESTA LTDA\\FISCAL\\LUCRO PRESUMIDO\\08. PARCELAMENTOS', 'PARCE DE MULTA AMB PARC 2 de 10 R$500,00.pdf']);
+  const BRAD = 'Extrato Consolidado / Por Período\nSERRALHERIA EXEMPLO LTDA | CNPJ: 044.555.666/0001-81\nNome do usuário: MARIA\nData da operação: 28/10/2026 - 13h26\nAgência | Conta\n01111 | 0001234-5\nExtrato de: Ag: 1111 | CC: 0001234-5 | Entre 01/09/2026 e 30/09/2026\nData Lançamento Dcto. Crédito (R$) Débito (R$) Saldo (R$)\n31/08/2026 SALDO ANTERIOR 1,00\nPIX QR CODE DINAMICO DES: CAIXA ECONOMICA FEDERAL 18/09\n01/09/2026 LIQUIDACAO DE COBRANCA 9000001 200,00 201,00';
+  const PB = '2026-09\\SERRALHERIA EXEMPLO LTDA\\';
+  igual('o extrato do Bradesco salvo como "Extrato CAIXA": vale o cabeçalho do Bradesco', so(dq(PB, 'Extrato CAIXA 09-2026.pdf', BRAD)), ['ARQUIVAR', null, '54 - SERRALHERIA EXEMPLO LTDA\\CONTÁBIL\\EXTRATOS\\2026\\09\\BANCÁRIOS\\BRADESCO', '09-2026.pdf']);
+}
 const COMP_ARREC = 'Data de Vencimento\n22.633.579/0001-62MITRA TRANSPORTE E SERVICOS LTDA\n30/04/202523/05/202507162514159199681\nComprovamos que consta nos sistemas da Receita Federal registro de arrecadação de DARF com os dados a seguir:\nComprovante de Arrecadação\nComposição do Documento de Arrecadação\n2172COFINS - Contribuição15.869,95--15.869,95\nTotais\n15.869,950,000,0015.869,95';
 d = decidir({ nome: 'MITRA.pdf', texto: [COMP_ARREC] });
 igual('comprovante de arrecadação de DARF no Presumido: 05. DARF, COFINS', [d.destinoRelativo, d.nomeFinal], ['358 - MITRA TRANSPORTE E SERVICOS LTDA\\FISCAL\\LUCRO PRESUMIDO\\05. DARF\\04', '04-2025 - DARF COFINS - VALOR R$15869,95 - VENCIMENTO 23-05-2025.pdf']);
@@ -405,7 +508,7 @@ const REL_BER = 'IMPORTAÇÃO\\0237 - POSTO DE COMBUSTIVEL BERIZAL LTDA - ME\\20
 d = d28({ nome: 'Imagem (10).jpg', rel: REL_BER + 'Imagem (10).jpg', texto: [OCR_CAIXA], ocr: { confianca: 88 } });
 igual('imagem do comprovante (OCR): cliente pelo CNPJ do pagador, "DD-MM-AAAA BENEFICIÁRIO R$ VALOR.jpg", mês da efetivação', destino(d).concat(d.confianca), ['ARQUIVAR', null, '237 - POSTO DE COMBUSTIVEIS BERIZAL LTDA\\CONTÁBIL\\PAGAMENTOS DE FORNECEDORES\\2026\\02\\NILMA DIAS OLIVEIRA', '09-02-2026 NILMA DIAS OLIVEIRA R$ 1.400,00.jpg', 0.9]);
 d = d28({ nome: 'Imagem (11).jpg', rel: REL_BER + 'Imagem (11).jpg', texto: [OCR_CAIXA.replace(/Nome Fantasia: NILMA DIAS OLIVEIRA\nNome\/Razão Social: NILMA DIAS OLIVEIRA\n/, '')], ocr: { confianca: 88 } });
-igual('... sem o beneficiário lido: VOCABULARIO_AUSENTE', [d.acao, d.motivo], ['NAO_IDENTIFICADO', 'VOCABULARIO_AUSENTE']);
+igual('... sem o beneficiário lido: os comprovantes do mês, com o nome original (29/12/2026)', [d.acao, /CONTÁBIL\\EXTRATOS\\2026\\02\\COMPROVANTES\\CAIXA$/.test(d.destinoRelativo), d.nomeFinal], ['ARQUIVAR', true, 'Imagem (11).jpg']);
 d = d28({ nome: 'Imagem (13).jpg', rel: REL_BER + 'Imagem (13).jpg', texto: ['RECIBO DO PAGADOR SICOOB 756-0\nBeneficiário MAXTELL FIBRA LTDA Vencimento 10/02/2026\nPagador: POSTO BERIZAL CPF/CNPJ: 17.713.597/0001-14\nFicha de Compensação'], ocr: { confianca: 73 } });
 igual('foto de boleto sem o beneficiário e o valor lidos: fica em NÃO IDENTIFICADOS (Vitor, 28/10/2026)', [d.acao, d.motivo], ['NAO_IDENTIFICADO', 'VOCABULARIO_AUSENTE']);
 d = d28({ nome: 'Imagem (14).jpg', rel: REL_BER + 'Imagem (14).jpg', texto: ['RECIBO DO PAGADOR SICOOB 756-0\nBeneficiário\nMAXTELL FIBRA LTDA CNPJ: 11.222.333/0001-81\nVencimento\n10/02/2026\nValor do Documento\n504,36\nPagador: POSTO BERIZAL CPF/CNPJ: 17.713.597/0001-14\nFicha de Compensação'], ocr: { confianca: 85 } });

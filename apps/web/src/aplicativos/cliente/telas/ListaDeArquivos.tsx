@@ -1,6 +1,7 @@
 // A lista de arquivos por mês: a busca, o mês, marcar vários, ver e baixar. É a de Documentos e a de Guias › Todas (28/12/2026).
 import { CampoEscolha, Icone, MenuSuspenso } from '@nads/ui';
 import { Fragment } from 'react';
+import { BotaoVivo } from '../partes/BotaoVivo';
 import { IconeDoArquivo } from '../partes/IconeDoArquivo';
 import { JanelaDoArquivo } from '../partes/JanelaDoArquivo';
 import { Laco } from '../partes/Laco';
@@ -20,9 +21,6 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
           <span className="cli-biblioteca-mes-campo">
             <CampoEscolha rotulo="Mês de referência" valor={vm.mes} opcoes={[{ valor: '', rotulo: 'Todos os meses' }, ...vm.meses]} onMudar={vm.mudarMes} />
           </span>
-          <label className="cli-marcar-todos" title="Para marcar alguns, arraste o mouse por cima deles">
-            <input type="checkbox" checked={vm.todosMarcados} onChange={vm.marcarTodos} />Marcar todos
-          </label>
         </div>
 
         {vm.grupos.length ? <div className={vm.abre ? 'cli-doc-quadro' : 'cli-doc-soltos'}>{vm.grupos.map(g => (
@@ -31,15 +29,16 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
               {vm.abre
                 ? <h2 className="cli-biblioteca-mes-titulo"><button type="button" className="cli-doc-dobra" aria-expanded={g.aberto} onClick={g.abrir}>{g.titulo}{!g.aberto && g.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</button></h2>
                 : <p className="cli-biblioteca-mes-titulo">{g.titulo}</p>}
-              {g.abrem > 1 && <button type="button" className="cli-baixar-tudo" disabled={!!vm.juntando} onClick={g.baixarMes} title={vm.separados ? 'Baixar os documentos do mês, um por um' : 'Baixar os documentos do mês num .zip'}><Icone nome="download" width={15} height={15} />Baixar o mês<span className="cli-baixar-n">{g.abrem}</span></button>}
+              {/* só com o mês aberto (29/12/2026: "deixa aparecendo quando abrir o dropdown, e deixa o nome Baixar todos") */}
+              {g.aberto && g.abrem > 1 && <button type="button" className="cli-baixar-tudo" disabled={!!vm.juntando} onClick={g.baixarMes} title={vm.separados ? 'Baixar os documentos do mês, um por um' : 'Baixar os documentos do mês num .zip'} aria-label={'Baixar todos de ' + g.titulo}><Icone nome="download" width={15} height={15} />Baixar todos</button>}
               {vm.abre && <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={g.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>}
             </div>
             {g.aberto && g.blocos.map(b => (
-            <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? '' : ' so-lista')}>
+            <div key={b.pasta} className={'cli-doc-bloco' + (vm.comPasta ? ' t-' + b.tom : ' so-lista')}>
               {vm.comPasta && (
                 <div className={'cli-doc-tipo t-' + b.tom + (b.aberto ? ' aberto' : '')}>
                   <h3><button type="button" className="cli-doc-dobra" aria-expanded={b.aberto} onClick={b.abrir}><span className="cli-doc-ico"><Icone nome={b.icone} width={18} height={18} /></span><span className="cli-doc-nome">{b.rotulo}{!b.aberto && b.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</span><span className="cli-doc-n">{b.n === 1 ? '1 arquivo' : b.n + ' arquivos'}</span></button></h3>
-                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar os {b.abrem}</button>}
+                  {b.abrem > 1 && <button type="button" className="cli-doc-baixar" disabled={!!vm.juntando} onClick={b.baixarBloco} data-menu={'Baixar ' + b.rotulo + ' (' + b.abrem + ')'} title={'Baixar ' + b.rotulo + ' de ' + g.titulo} aria-label={'Baixar ' + b.rotulo + ' de ' + g.titulo}>Baixar todos</button>}
                   <button type="button" className="cli-doc-seta" tabIndex={-1} aria-hidden="true" onClick={b.abrir}><Icone nome="chevronDown" width={17} height={17} /></button>
                 </div>
               )}
@@ -56,7 +55,7 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                     </button>
                     <span className="cli-doc-valor" />
                     <span className="cli-biblioteca-data cli-so-largo" />
-                    <span className="cli-biblioteca-acoes"><button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title={'Baixar os ' + p.grupo.n} aria-label={'Baixar os ' + p.grupo.n + ' de ' + p.grupo.nome} disabled={!!vm.juntando} onClick={p.grupo.baixar}>{vm.abre ? 'Baixar os ' + p.grupo.n : <Icone nome="download" width={16} height={16} />}</button></span>
+                    <span className="cli-biblioteca-acoes"><button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title={'Baixar os ' + p.grupo.n} aria-label={'Baixar os ' + p.grupo.n + ' de ' + p.grupo.nome} disabled={!!vm.juntando} onClick={p.grupo.baixar}>{vm.abre ? 'Baixar todos' : <Icone nome="download" width={16} height={16} />}</button></span>
                   </li>
                 )}
                 {p.itens.map(i => (
@@ -67,12 +66,12 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                   <IconeDoArquivo formato={i.formato} tamanho={30} />
                   {i.abre ? (
                     <button type="button" className="cli-biblioteca-txt cli-biblioteca-abrir" disabled={vm.vista.abrindo === i.chave} onClick={() => vm.ver(i)} title={'Ver ' + i.nome}>
-                      <b>{i.nome}{i.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</b>
+                      <b>{i.nome}{i.paga && <span className="cli-ini-status paga">Paga</span>}{i.novo && <span className="badge badge-warn cli-biblioteca-novo">Novo</span>}</b>
                       {i.linha && <span className="hint">{i.linha}</span>}
                     </button>
                   ) : (
                     <span className="cli-biblioteca-txt">
-                      <b>{i.nome}</b>
+                      <b>{i.nome}{i.paga && <span className="cli-ini-status paga">Paga</span>}</b>
                       {i.linha && <span className="hint">{i.linha}</span>}
                     </span>
                   )}
@@ -81,11 +80,11 @@ export function ListaDeArquivos({ vm, vazio, onWhatsapp }: { vm: ReturnType<type
                   <span className="cli-biblioteca-acoes">
                     {i.abre ? (
                       <>
-                        <button type="button" className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} onClick={() => vm.baixar(i)}>{vm.abre ? 'Baixar' : <Icone nome="download" width={16} height={16} />}</button>
+                        <BotaoVivo className={vm.abre ? 'cli-doc-baixar' : 'icon-btn'} title="Baixar" aria-label={'Baixar ' + i.nome} disabled={vm.baixando === i.chave} fazer={() => vm.baixar(i)} rotulo={vm.abre ? 'Baixar' : ''} icone={vm.abre ? undefined : 'download'} feito="Baixado" />
                         <MenuSuspenso rotulo="" icone="mais" className="icon-btn" semSeta direita flutuante compacto dica="Mais ações" titulo={'Mais ações: ' + i.nome}
                           itens={[{ rotulo: 'Ver', icone: 'olho', desabilitado: vm.vista.abrindo === i.chave, onClick: () => vm.ver(i) }]} />
                       </>
-                    ) : <span className="cli-biblioteca-recebido"><Icone nome="check" width={14} height={14} />Recebido</span>}
+                    ) : !i.paga && <span className="cli-biblioteca-recebido"><Icone nome="check" width={14} height={14} />Recebido</span>}
                   </span>
                 </li>
                 ))}

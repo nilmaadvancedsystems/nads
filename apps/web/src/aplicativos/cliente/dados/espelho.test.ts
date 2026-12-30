@@ -415,7 +415,7 @@ describe('a guia paga no espelho', () => {
     const aberta = lerGuia('fgts-2026-10-58', { ...guia, tipo: 'FGTS' })!;
     const e = estadoDoEspelho({ ...base, guias: [paga, aberta] });
     expect(e.guias.map(g => g.id)).toEqual(['fgts-2026-10-58']);
-    expect(e.pagas).toEqual([{ id: 'das-2026-10-58', tipo: 'DAS', nome: 'DAS (Simples Nacional)', competencia: '2026-10', valor: 917.42, pagoEm: '18/11/2026', vencimento: guia.vencimento, temComprovante: false }]);
+    expect(e.pagas).toEqual([{ id: 'das-2026-10-58', tipo: 'DAS', nome: 'DAS (Simples Nacional)', competencia: '2026-10', valor: 917.42, pagoEm: '18/11/2026', vencimento: guia.vencimento, temPdf: true, temComprovante: false }]);
     expect(e.secoes.pagas).toBe(true);
     expect(estadoDoEspelho({ ...base, guias: [aberta] }).secoes.pagas).toBe(false);
   });

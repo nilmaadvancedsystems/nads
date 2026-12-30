@@ -448,7 +448,7 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
           (noSci ? noSci + (noSci === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = SCI Report (as guias no Drive, para enviar pelo SCI Report). ' : '') +
           (noZap ? noZap + (noZap === 1 ? ' cliente fica' : ' clientes ficam') + ' com Entregue = WhatsApp (a mensagem vai pelo "Abrir no WhatsApp" de cada um). ' : '') +
           'O robô grava cada guia na pasta do cliente no Drive e preenche o Relatório do regime de cada empresa (' +
-          [...new Set(pendentes.map(g => t.grupoDoControle(g.grupo).rotulo))].join(' e ') + '): o valor de cada coluna e o Entregue (e-mail, com a data, impresso, eContador, SCI Report ou WhatsApp), só onde está em branco.' +
+          [...new Set(pendentes.map(g => t.grupoDoControle(g.grupo).rotulo))].join(' e ') + '): o valor de cada coluna e o Entregue (e-mail, com a data, impresso, eContador, SCI Report ou WhatsApp), só onde está em branco; no ICMS, a guia nova soma no valor que o robô já pôs.' +
           (semEmail ? ' ' + semEmail + (semEmail === 1 ? ' cliente está' : ' clientes estão') + ' sem e-mail e vai dar erro.' : '') +
           (semZap ? ' ' + semZap + (semZap === 1 ? ' cliente do WhatsApp está' : ' clientes do WhatsApp estão') + ' sem número no Cadastro e no Entregas.' : '') +
           (faltam.length ? ' ' + faltam.length + (faltam.length === 1 ? ' guia sem cliente fica' : ' guias sem cliente ficam') + ' de fora.' : ''),

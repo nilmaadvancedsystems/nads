@@ -260,7 +260,10 @@ export function Executor() {
     // icone do aviaozinho de papel, para mostrar que aquela etapa esta delegada"); feita, o check de sempre. Na final desde 19/11/2026.
     caixa: e.situacao === 'feita' && e.laranja ? 'laranja' as const : e.situacao === 'feita' ? 'marcada' as const
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
-      : (e.daVez && liberada) || (e.atual && vistaOk) || ((!e.daVez || vm.diretorDeFora) && !e.atual && vistasOk.includes(e.id)) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
+      // a que a pessoa desmarcou (o Editar › Desmarcar) fica vazia até ser concluída de novo (Vitor, 29/12/2026: "eu clico em editar e
+      // desmarcar e ele fica bugado, nao deixa"): com tudo ok, o check automático (e o "vista ok" guardado) pintava a caixinha de novo
+      // na hora, e parecia que não tinha desmarcado. A próxima continua revelada: o clique nela conclui esta, como sempre
+      : !e.desfeita && ((e.daVez && liberada) || (e.atual && vistaOk) || ((!e.daVez || vm.diretorDeFora) && !e.atual && vistasOk.includes(e.id))) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
     apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));

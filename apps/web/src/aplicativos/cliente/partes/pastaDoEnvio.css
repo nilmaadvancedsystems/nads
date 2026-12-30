@@ -1,0 +1,57 @@
+/* A pasta do envio (29/12/2026; o desenho no PastaDoEnvio.tsx). Tudo em transition: a peça sai sempre de onde está, então
+   nada pula quando a fase muda no meio do caminho. Com !important porque o nads desliga os movimentos por padrão; quem pediu
+   menos movimento nem chega aqui (usePastaDoEnvio). */
+.cli-app .cli-soltar { position: relative; }
+.cli-app .cli-soltar > :not(.cli-guardar) { transition: opacity .22s ease, translate .3s ease !important; }
+.cli-app .cli-soltar.com-cena { cursor: default; }
+.cli-app .cli-soltar.com-cena > :not(.cli-guardar) { opacity: 0; translate: 0 -6px; }
+.cli-app .cli-soltar.com-cena.volta > :not(.cli-guardar) { opacity: 1; translate: 0 0; transition: opacity .24s .16s ease, translate .3s .16s ease !important; }
+
+.cli-guardar { --mola: linear(0, .009, .035, .141, .281, .723, .938, 1.017, 1.077, 1.108, 1.118, 1.111, 1.063, 1.031, 1.007, .993, .987, .986, .995, 1);
+  --calma: cubic-bezier(.3, .9, .3, 1); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
+.pasta-cena { position: relative; width: 96px; height: 76px; margin-top: 22px; }
+.cli-app .cli-soltar .cli-guardar svg { display: block; margin: 0; }
+.cli-app .cli-soltar .pasta-fundo, .cli-app .cli-soltar .pasta-frente { position: absolute; inset: 0; stroke-width: 1.6; stroke-linejoin: round; transform-origin: 50% 95%;
+  transition: transform .62s var(--mola), opacity .25s ease !important; }
+.pasta-fundo path { fill: color-mix(in srgb, var(--accent) 30%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.pasta-frente path { fill: color-mix(in srgb, var(--accent) 17%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.pasta-fundo path, .pasta-frente path { transition: fill .4s ease, stroke .4s ease !important; }
+.cli-app .cli-soltar .pasta-frente { z-index: 6; }
+/* aberta: a frente deita um pouco para a folha caber */
+.indo .pasta-frente, .falhou .pasta-frente { transform: scaleY(.8) skewX(-7deg); }
+.chegando .pasta-fundo, .chegando .pasta-frente, .saindo .pasta-fundo, .saindo .pasta-frente { opacity: 0; transform: translateY(12px) scale(.6); }
+
+.pasta-folha { position: absolute; left: 25px; top: -20px; width: 46px; height: 46px;
+  translate: calc(var(--vez) * 13px) calc(var(--vez) * -3px); rotate: calc(var(--vez) * 9deg - 3deg); scale: calc(1 - var(--vez) * .1);
+  transition: translate .62s calc(var(--i) * 50ms) var(--mola), rotate .62s calc(var(--i) * 50ms) var(--mola), scale .62s calc(var(--i) * 50ms) var(--mola), opacity .2s ease !important; }
+.cli-app .cli-soltar .pasta-folha .cli-arq-folha { fill: color-mix(in srgb, var(--arq) 12%, var(--cli-cartao)); }
+.chegando .pasta-folha { translate: calc(var(--de-x) + var(--i) * 10px) calc(var(--de-y) + var(--i) * -6px); scale: 1.8; rotate: calc(var(--i) * 6deg - 8deg); opacity: 0; }
+.pasta-folha.longe { opacity: 0; }
+/* entra: sobe um nada, toma impulso e desce para trás da frente da pasta */
+.pasta-folha.dentro { translate: 0 34px; rotate: 0deg; scale: .86; transition: translate .5s cubic-bezier(.5, -.45, .4, 1), rotate .3s ease, scale .5s ease, opacity .1s .42s !important; }
+.cheia .pasta-folha.dentro, .saindo .pasta-folha { opacity: 0; }
+.pasta-boia { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .indo .pasta-folha:not(.dentro) .pasta-boia { animation: folha-boia 1.5s .5s ease-in-out infinite !important; }
+  .falhou .pasta-folha:not(.dentro) .pasta-boia { animation: folha-nao .6s ease-out !important; }
+  .guardou .pasta-cena { animation: pasta-engole .6s var(--calma) !important; }
+}
+.falhou .pasta-folha:not(.dentro) { translate: calc(var(--vez) * 13px) -8px; }
+
+/* guardou: a pasta fecha, fica verde e o certo nasce na frente dela */
+.guardou .pasta-fundo path, .cheia.saindo .pasta-fundo path { fill: color-mix(in srgb, var(--success) 34%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--success) 65%, var(--cli-cartao)); }
+.guardou .pasta-frente path, .cheia.saindo .pasta-frente path { fill: color-mix(in srgb, var(--success) 18%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--success) 65%, var(--cli-cartao)); }
+.cli-app .cli-soltar .pasta-certo { position: absolute; left: 33px; top: 33px; z-index: 7; overflow: visible; fill: none; opacity: 0; scale: .2; transition: scale .6s .16s var(--mola), opacity .12s .16s ease !important; }
+.cli-app .cli-soltar .guardou .pasta-certo { opacity: 1; scale: 1; }
+.cli-app .cli-soltar .cheia.saindo .pasta-certo { scale: .6; transition: scale .25s ease, opacity .2s ease !important; }
+.pasta-certo circle { fill: var(--success); }
+.pasta-certo path { stroke: var(--cli-cartao); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s .34s cubic-bezier(.3, 0, .2, 1) !important; }
+.guardou .pasta-certo path, .cheia.saindo .pasta-certo path { stroke-dashoffset: 0; }
+
+.cli-guardar .pasta-recado { max-width: calc(100% - 24px); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink); transition: opacity .2s ease !important; }
+.chegando .pasta-recado, .saindo .pasta-recado { opacity: 0; }
+.cli-guardar.saindo .pasta-recado { transition: opacity .12s ease !important; }
+
+@keyframes folha-boia { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@keyframes folha-nao { 20% { translate: -7px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 2px 0; } }
+@keyframes pasta-engole { 30% { transform: translateY(3px) scale(1.05, .94); } 60% { transform: scale(.98, 1.03); } }

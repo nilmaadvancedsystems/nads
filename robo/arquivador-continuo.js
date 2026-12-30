@@ -428,6 +428,26 @@ function iniciar(opcoes) {
   const destinosJuntos = () => (nivelRitmo === 0 ? destinosAgora : nivelRitmo === 1 ? Math.min(destinosAgora, 4) : 2);
   const loteAgora = (cfg, porPedido) => porPedido ? 400 : nivelRitmo ? Math.min(cfg.lote, RITMOS[nivelRitmo].lote) : folgados >= 3 ? Math.max(cfg.lote, LOTE_RAPIDO) : cfg.lote;
 
+  // (30/12/2026, a carga de ~238 mil do Fiscal) o G: em "transmitir" baixa o arquivo quando alguém o lê: enquanto um lote é decidido e gravado, os do lote seguinte
+  // já são lidos (e o conteúdo jogado fora: fica no cache do Drive). Só no ritmo normal e só os pequenos. O lote espera a leitura adiantada dos arquivos dele
+  // terminar antes de começar: ninguém move um arquivo que ainda está aberto
+  const LEITURAS_JUNTAS = 24, AQUECER_JUNTOS = 12, AQUECER_MAX = 2 * 1024 * 1024;
+  const leiturasJuntas = () => (nivelRitmo === 0 ? LEITURAS_JUNTAS : nivelRitmo === 1 ? 8 : 4);
+  const aquecer = { fila: [], lendo: new Map() };
+  function adiantarLeituras() {
+    while (!parado && nivelRitmo === 0 && aquecer.lendo.size < AQUECER_JUNTOS && aquecer.fila.length) {
+      const p = aquecer.fila.shift();
+      if (aquecer.lendo.has(p)) continue;
+      aquecer.lendo.set(p, fs.promises.readFile(p).catch(() => null).then(() => { aquecer.lendo.delete(p); adiantarLeituras(); }));
+    }
+  }
+  /** O lote vai começar: os dele saem da fila da leitura adiantada, e os que já estão sendo lidos terminam. */
+  async function soltarDoAquecer(caminhos) {
+    const doLote = new Set(caminhos);
+    aquecer.fila = aquecer.fila.filter(p => !doLote.has(p));
+    await Promise.all(caminhos.map(p => aquecer.lendo.get(p)).filter(Boolean));
+  }
+
   /** zip ainda chegando: o diretório central não está lá. */
   function zipInteiro(raiz, rel) {
     if (!/\.zip$/i.test(rel)) return true;
@@ -600,6 +620,7 @@ function iniciar(opcoes) {
         leitura.porOrigem[org.id].achados++; conta.naFila++;
         if (amostra.pendentes.length < 200) { amostra.pendentes.push(v.rel); amostra.vistos.push(v); }
         prontos.push({ org, v });
+        if (org.principal && !op.porPedido && v.tam <= AQUECER_MAX) { aquecer.fila.push(path.join(org.raiz, v.rel)); adiantarLeituras(); }
       }
       /** Os que estavam chegando e já podem estar prontos: confere de novo só esses (sem esperar a próxima passada). */
       async function conferirRecentes() {
@@ -677,7 +698,8 @@ function iniciar(opcoes) {
           if (r.done) { fontes.splice(i--, 1); continue; }
           await tratarPedaco(f.org, r.value);
           publicarProgresso();
-          seguir = await drenar(loteAgora(cfg, op.porPedido));
+          // com dois lotes prontos sai um: o outro fica na fila, com a leitura adiantada
+          seguir = await drenar(loteAgora(cfg, op.porPedido) * (op.porPedido ? 1 : 2));
         }
         // o que estava chegando e já parou de mudar (sem esperar a próxima passada)
         if (seguir) await conferirRecentes();
@@ -768,13 +790,14 @@ function iniciar(opcoes) {
       const porRel = new Map(vs.map(v => [v.rel, v]));
       const esperaVencida = rel => { const v = porRel.get(rel); const e = v && estado.aguardando[chaveDe(org, rel, v)]; return !!e && Date.now() - e.desde >= esperaMs; };
       const tLote = Date.now();
+      await soltarDoAquecer(lote.map(rel => path.join(org.raiz, rel)));
       acomp.lendo(lote);
       if (o.painel) o.painel.fazendo('arquivador-novo', (cfg.modo === 'producao' ? 'Arquivando ' : 'Simulando ') + lote.length + ' arquivo(s) da ' + (org.principal ? 'Claudio Secretario' : 'entrada local'));
       const res = await A.executar({
         modo: cfg.emProducao ? 'PRODUCAO' : 'SIMULACAO', confirmo: true, origem: org.raiz, controle: o.controle, clientes: o.clientes,
         pastaNaoIdentificados: new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-NOVO', raizNaoIdentificados: o.origem, travaAntiga: path.join(o.controleAntigo, '_execucao.lock'),
         // vários destinos ao mesmo tempo (23/10/2026): 6 no ritmo normal, 8 com o Drive folgado, 2 e 1 com ele lento
-        destinosJuntos: destinosJuntos(),
+        destinosJuntos: destinosJuntos(), leiturasJuntas: leiturasJuntas(),
         // o escaneado vai para a fila do OCR (o lote não espera a imagem); no lote do OCR, vários ao mesmo tempo
         adiarOcr: !op.loteOcr, manterOcr: true,
         arquivos: lote, marcas: porRel, cadastro: cache.cadastro, contas: cache.contas, manifesto: cache.manifesto, conteudos: cache.conteudos, tiposProducao: cfg.tiposProducao, moverNaoIdentificados: !!cfg.moverNaoIdentificados,

@@ -8,6 +8,7 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
+import { dobrarNoEnvelope } from '../partes/movimentosDaTela';
 import { baixarArquivo } from '../dados/baixar';
 import { repoAreaCliente } from '../dados/repo';
 import { DOCUMENTOS_PARA_PEDIR, empresaDaMensagem, erroDoPedidoDeDocumento, linkDoWhatsapp, mensagemParaSona, partesDaSolicitacao, passoDaSolicitacao, textoDoChamado, textoDoPedidoDeDocumento, textoDosAnexos, whatsappDaSolicitacao, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
@@ -193,6 +194,8 @@ export function useChamados(casca: DaCasca) {
     setDadosDp(v === 'admissao' ? dp.novaAdmissao() : v === 'ferias' ? dp.novasFerias() : v === 'demissao' ? dp.novaDemissao() : null);
   };
 
+  /** a recém-enviada ainda está no envelope: só entra na lista quando ele pousa nela */
+  const [aCaminho, setACaminho] = useState('');
   async function criar() {
     if (!tipo) return;
     // o pedido do DP: o mesmo envio do RH (confere, manda e avisa)
@@ -203,7 +206,7 @@ export function useChamados(casca: DaCasca) {
         let novo = '';
         const problema = await dp.pedir(tipo, dadosDp, false, id => { novo = id; });
         setErro(problema);
-        if (!problema) { limpar(); setFiltro('todas'); setEscolhida(novo); setModo('ver'); }
+        if (!problema) { setACaminho(novo); const voar = await dobrarNoEnvelope(); setACaminho(''); limpar(); setFiltro('todas'); setEscolhida(novo); setModo('ver'); void voar(); }
       } finally { setEnviando(false); }
       return;
     }
@@ -227,8 +230,13 @@ export function useChamados(casca: DaCasca) {
       const corpo = doDocumento ? textoDoPedidoDeDocumento(documento, prazo, texto, prioridade, nomeDoAnexo) : textoDoChamado(titulo, texto, prioridade, nomeDoAnexo);
       const id = await repoAreaCliente.abrirChamado(token, { tipo, texto: corpo });
       if (id) {
+        // já chegou ao escritório; o formulário se dobra num envelope e vira a linha dela (29/12/2026)
+        setACaminho(id);
+        const voar = await dobrarNoEnvelope();
+        setACaminho('');
         limpar();
         setFiltro('todas'); setEscolhida(id); setModo('ver');
+        void voar();
         toast('Solicitação enviada. A resposta do escritório aparece aqui.');
       }
     } catch (e) {
@@ -292,7 +300,7 @@ export function useChamados(casca: DaCasca) {
       id: f, rotulo: { todas: 'Todas', abertas: 'Abertas', respondidas: 'Respondidas', concluidas: 'Concluídas' }[f], n: contagem[f], ativo: filtro === f,
     })),
     escolherFiltro: setFiltro,
-    lista: [...visiveis.map(c => ({ ...vista(c), noWhatsapp: false })), ...noWhatsapp.map(a => ({ ...a, noWhatsapp: true, previaDoEscritorio: false, quemRespondeu: '', escolhida: a.id === atualId }))]
+    lista: [...visiveis.filter(c => c.id !== aCaminho).map(c => ({ ...vista(c), noWhatsapp: false })), ...noWhatsapp.map(a => ({ ...a, noWhatsapp: true, previaDoEscritorio: false, quemRespondeu: '', escolhida: a.id === atualId }))]
       .sort((a, b) => peso(a.situacao) - peso(b.situacao)),
     total: contagem.todas,
     /** o atendimento do WhatsApp aberto no painel: só de leitura */

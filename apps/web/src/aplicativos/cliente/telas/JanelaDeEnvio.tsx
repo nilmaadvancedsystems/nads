@@ -27,19 +27,6 @@ export function useJanelaDeEnvioDoTipo(props: DaCasca): (tipo: ac.TipoDeEnvio, p
 }
 
 /**
- * "Já paguei: mandar o comprovante" (plano do Acessórias, 17/11/2026, ficha comprovante-da-guia, parte A): a mesma janela, com o tipo Comprovante marcado e o nome
- * do arquivo saindo com o prefixo da guia. A guia NÃO vira paga: a linha só diz "Comprovante enviado em dd/mm".
- */
-export function useJanelaDoComprovante(props: DaCasca): (g: ac.GuiaDoCliente) => void {
-  const { modal } = useRetorno();
-  return g => void modal({
-    titulo: 'Enviar o comprovante', texto: 'Anexe o comprovante de pagamento (PDF ou foto). O nome da guia vai junto.',
-    corpo: <div className="cli-app cli-janela cli-janela-envio"><Enviar {...props} inicial={{ tipo: 'comprovante', prefixo: ac.prefixoDoComprovante(g) }} /></div>,
-    botoes: [{ rotulo: 'Voltar', valor: null, variante: 'btn-outline' }],
-  });
-}
-
-/**
  * O que falta mandar (22/11/2026, Documentos do cliente; o dono: "vamos continuar e terminar as funcionalidades"): a mesma
  * janela, no tipo do documento (a aplicação leva o prefixo "Aplicação" no nome, para o robô baixar a pendência certa), com o
  * botão "Não tive movimento em <mês>". Devolve true quando o cliente escolheu o "sem movimento".

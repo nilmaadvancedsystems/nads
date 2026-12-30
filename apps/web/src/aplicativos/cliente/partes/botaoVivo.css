@@ -1,0 +1,25 @@
+/* O botão que responde nele mesmo (29/12/2026; BotaoVivo.tsx). O tamanho não muda nunca: o "Copiado" fica por cima, no meio,
+   e nada em volta sai do lugar. A classe repetida é só para ganhar das cores de cada botão, sem !important (que venceria a
+   própria animação). */
+.vivo { position: relative; }
+.vivo-antes { display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
+.vivo-certo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.vivo-certo svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.vivo-certo path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.vivo:is(.indo, .feito) .vivo-antes { opacity: 0; }
+.vivo.vivo.vivo.vivo.feito { background-color: var(--success); border-color: var(--success); color: var(--cli-no-verde, #fff); }
+.vivo.feito .vivo-certo { opacity: 1; }
+.vivo.feito .vivo-certo path { stroke-dashoffset: 0; }
+.vivo.indo { cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .vivo-antes { transition: opacity .16s ease !important; }
+  .vivo-certo { transition: opacity .1s ease !important; }
+  .vivo.feito .vivo-certo { transition: opacity .16s .12s ease !important; }
+  .vivo.feito .vivo-certo path { transition: stroke-dashoffset .3s .2s cubic-bezier(.3, 0, .2, 1) !important; }
+  /* o brilho que corre no fio enquanto o arquivo vem */
+  .vivo.indo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 75%), transparent) no-repeat; background-size: 40% 100%; animation: fio-corre .9s .2s linear infinite backwards !important; }
+}
+@keyframes fio-corre { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+/* no escuro o verde é claro: a palavra vai escura */
+:root[data-theme="dark"] .vivo { --cli-no-verde: #0c1f0e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vivo { --cli-no-verde: #0c1f0e; } }

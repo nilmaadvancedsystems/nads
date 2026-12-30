@@ -17,7 +17,7 @@ export function curvaDoInicio(meses: readonly Pick<ac.MesDoFaturamento, 'compete
   if (ms.length < 3) return [];
   const vs = ms.map(m => m.total ?? 0), maior = Math.max(...vs), menor = Math.min(...vs), vao = maior - menor || maior || 1;
   return ms.map((m, i) => ({
-    mes: m.competencia, rotulo: formatos.mesCurto(m.competencia).split('/')[0], dica: formatos.capital(formatos.rot(m.competencia).toLowerCase()), valor: formatos.reais(vs[i]),
+    mes: m.competencia, rotulo: formatos.mesCurto(m.competencia).split('/')[0], dica: m.competencia.slice(5, 7) + '/' + m.competencia.slice(0, 4), valor: formatos.reais(vs[i]),
     x: Math.round((i / (ms.length - 1)) * 1000) / 10, y: Math.round((10 + ((maior - vs[i]) / vao) * 52) * 10) / 10,
   }));
 }
@@ -26,6 +26,26 @@ export function curvaDoInicio(meses: readonly Pick<ac.MesDoFaturamento, 'compete
 export function mesesDoInicio(faturados: readonly Pick<ac.MesDoFaturamento, 'competencia' | 'total'>[], comGuia: readonly Pick<ac.MesDoQuadro, 'competencia' | 'total'>[], mesDeHoje: string): string[] {
   return [...new Set([...faturados.filter(m => m.total != null), ...comGuia.filter(m => m.total > 0)].map(m => m.competencia))]
     .filter(c => c < mesDeHoje).sort().reverse().slice(0, 12);
+}
+
+
+/** A data da guia escrita, "Vence 01/01/2027 · em 3 dias" (DD/MM/AAAA, pedido dele) (29/12/2026: "Tem outr maneira mais bonita de apresentar essa data?"; era a
+ *  caixinha com o dia e o mês), e o tom: vencida, perto (até 7 dias) ou nenhum. */
+export function prazoDaGuia(vence: number, hoje: Date): { texto: string; tom: '' | 'perto' | 'vencida' } {
+  if (!Number.isFinite(vence)) return { texto: 'Sem data', tom: '' };
+  const zero = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const v = new Date(vence), dias = Math.round((zero(v) - zero(hoje)) / 864e5);
+  const data = String(v.getDate()).padStart(2, '0') + '/' + String(v.getMonth() + 1).padStart(2, '0') + '/' + v.getFullYear();
+  const falta = dias < -1 ? 'há ' + -dias + ' dias' : dias === -1 ? 'ontem' : dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : 'em ' + dias + ' dias';
+  return { texto: (dias < 0 ? 'Venceu ' : 'Vence ') + data + ' · ' + falta, tom: dias < 0 ? 'vencida' : dias <= 7 ? 'perto' : '' };
+}
+
+/** Vence hoje ou amanhã: vai para o quadro de destaque, acima do total (29/12/2026: "O que for vencer amanha ou hoje"). */
+export function urgencia(vence: number, hoje: Date): '' | 'hoje' | 'amanhã' {
+  if (!Number.isFinite(vence)) return '';
+  const zero = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((zero(new Date(vence)) - zero(hoje)) / 864e5);
+  return dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : '';
 }
 
 /** A curva suave que passa por todos os pontos sem inventar pico (cúbica monotônica, Fritsch-Carlson), como caminho de SVG. */

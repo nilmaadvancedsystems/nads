@@ -1,0 +1,21 @@
+/* branca, fio cinza, só o botão com cor ("mais clean, nao gostei da cor") */
+.cli-app .cli-envio-caixa{display:flex;align-items:center;gap:16px;width:100%;margin:0 0 12px;padding:18px 20px;border:1px solid var(--cli-linha);border-radius:16px;background:var(--cli-cartao);color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-envio-caixa:hover{border-color:color-mix(in srgb,var(--ink) 35%,transparent);}
+.cli-app .cli-envio-caixa > svg{flex:none;}
+.cli-app .cli-envio-caixa-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+.cli-app .cli-envio-caixa-txt b{font-size:18px;font-weight:700;}
+.cli-app .cli-envio-caixa-txt small{font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-envio-caixa-botao{flex:none;border-radius:999px;pointer-events:none;}
+@media (max-width:560px){
+  .cli-app .cli-envio-caixa{gap:12px;padding:14px;}
+  .cli-app .cli-envio-caixa-botao{display:none;}
+}
+.cli-app .cli-envio-caixa.com-andamento{flex-direction:column;align-items:stretch;gap:14px;}
+.cli-app .cli-envio-topo{display:flex;align-items:center;gap:16px;}
+.cli-app .cli-envio-caixa.completo small{color:var(--success);font-weight:600;}
+.cli-app .cli-envio-passos{display:flex;flex:none;gap:4px;}
+.cli-app .cli-envio-passos i{flex:1;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);transition:background .3s ease;}
+.cli-app .cli-envio-passos i.feito{background:var(--success);}
+.cli-app .cli-envio-faltam{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.cli-app .cli-envio-faltam em{margin-right:2px;font-style:normal;font-size:13px;color:var(--ink-muted);}
+.cli-app .cli-envio-faltam span{padding:3px 10px;border:1px solid var(--cli-linha);border-radius:999px;font-size:13px;line-height:1.5;}

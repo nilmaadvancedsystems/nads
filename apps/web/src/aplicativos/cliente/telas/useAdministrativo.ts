@@ -16,6 +16,18 @@ import type { DaCasca } from './useAreaCliente';
  * social, o nome fantasia, o CNPJ com o copiar e o regime; embaixo os outros dados em duas colunas (a atividade e o
  * endereço na largura toda) e os sócios numa linha só, com a participação.
  */
+const MIUDAS = new Set(['a', 'as', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'na', 'nas', 'no', 'nos']);
+/** "RUA SANTA RITA DE CASSIA, TAIOBEIRAS/MG" vira "Rua Santa Rita de Cassia, Taiobeiras/MG" (a Receita manda tudo em maiúsculas). O que já vem misturado fica como está. */
+export function semCaixaAlta(t: string): string {
+  if (t !== t.toUpperCase()) return t;
+  return t.replace(/\p{L}+/gu, (p, i: number) => {
+    // a sigla do estado, depois da barra ou do traço, no fim ou antes do CEP
+    if (p.length === 2 && /[/-]\s*$/.test(t.slice(0, i)) && /^\s*(,|$)/.test(t.slice(i + 2))) return p;
+    const m = p.toLowerCase();
+    return i > 0 && MIUDAS.has(m) ? m : m.charAt(0).toUpperCase() + m.slice(1);
+  });
+}
+
 export function useEmpresa({ area, copiar, hoje }: DaCasca) {
   const f = area.ficha;
   const cnae = /^([\d./-]+)\s*\(?(.*?)\)?$/.exec(f?.cnae ?? '');
@@ -26,11 +38,11 @@ export function useEmpresa({ area, copiar, hoje }: DaCasca) {
     logo: area.logo, iniciais: iniciaisDaEmpresa(f?.nomeFantasia || f?.razaoSocial || ''),
     abertura: f?.abertura ? dataBr(f.abertura) : '', tempo: f?.abertura ? tempoDeEmpresa(f.abertura, hoje) : '',
     // a atividade: o código à parte da descrição
-    cnaeCodigo: cnae ? cnae[1] : '', cnaeTexto: cnae ? cnae[2] : f?.cnae ?? '',
+    cnaeCodigo: cnae ? cnae[1] : '', cnaeTexto: (cnae ? cnae[2] : f?.cnae ?? '').replace(/^[-–·\s]+/, ''),
     inscricaoEstadual: f?.inscricaoEstadual ?? '', inscricaoMunicipal: f?.inscricaoMunicipal ?? '',
-    endereco: f?.endereco ?? '',
+    endereco: semCaixaAlta(f?.endereco ?? ''),
     mapa: f?.endereco ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(f.endereco) : '',
-    socios: (f?.socios ?? []).map(s => ({ nome: s.nome, participacao: s.participacao ?? '', largura: Math.max(0, Math.min(100, Number((s.participacao ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0)) })),
+    socios: (f?.socios ?? []).map(s => ({ nome: semCaixaAlta(s.nome), participacao: s.participacao ?? '', largura: Math.max(0, Math.min(100, Number((s.participacao ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0)) })),
     copiar: (valor: string, rotulo: string) => copiar(valor, rotulo),
     copiarTudo: () => { if (f) copiar(dadosParaCopiar(f), 'Dados da empresa'); },
   };

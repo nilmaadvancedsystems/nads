@@ -39,11 +39,19 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
   // o mês e a categoria abrem e fecham (29/12/2026: "coloca em dropdown"); aqui só o que a pessoa mudou
   const [mexidos, setMexidos] = useState<Readonly<Record<string, boolean>>>({});
   const vista = useVisualizar();
+  // Enviados (o que o cliente mandou) ou Recebidos (o que o escritório mandou) (29/12/2026: "separe em outro menu superior")
+  const [ladoEscolhido, setLado] = useState<'recebidos' | 'enviados' | null>(null);
 
-  const itens = daTela(bibliotecaDoCliente({
+  const tudo = daTela(bibliotecaDoCliente({
     guias: todasAsGuias ?? area.guias, documentosDp: area.documentosDp, danfes: area.danfes,
-    documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios,
+    documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios, pagas: tela === 'guias' ? area.pagas : [],
   }), tela);
+  const doLado = (l: 'recebidos' | 'enviados') => tudo.filter(i => (i.pasta === 'enviados') === (l === 'enviados'));
+  // começa em Enviados (o primeiro do menu); quem chega pela busca geral procurando o que recebeu cai em Recebidos
+  const lado = ladoEscolhido ?? (busca && !filtrarBiblioteca(doLado('enviados'), { pastas, mes, busca }).length && filtrarBiblioteca(doLado('recebidos'), { pastas, mes, busca }).length
+    // quem ainda não enviou nada abre no que o escritório mandou, e não numa lista vazia
+    || !doLado('enviados').length && doLado('recebidos').length ? 'recebidos' : 'enviados');
+  const itens = tela === 'documentos' ? doLado(lado) : tudo;
   const n = contagemDasPastas(itens);
   const filtrados = filtrarBiblioteca(itens, { pastas, mes, busca });
 
@@ -57,13 +65,14 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
       case 'envio': return repoAreaCliente.baixarEnviado(token, i.origem.id);
     }
   }
-  async function baixar(i: ItemDaBiblioteca) {
+  async function baixar(i: ItemDaBiblioteca): Promise<boolean> {
     setBaixando(i.chave);
     try {
       const r = await pegar(i);
       if (!r) toast('Não achamos este arquivo agora. Fale com o escritório.');
       else if ('erro' in r) toast(r.erro);
-      else baixarArquivo(r.nome, r.arquivo);
+      else { baixarArquivo(r.nome, r.arquivo); return true; }
+      return false;
     } finally { setBaixando(''); }
   }
 
@@ -89,7 +98,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     if (await zip.baixarVarios(lista.filter(i => i.abre), pegar, nomeDoZip(area.resumo?.empresas?.[0]?.nome ?? '', mes, oQue ?? (tela === 'guias' ? 'Guias' : undefined)))) setMarcados(new Set());
   };
 
-  const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i) + (i.origem.tipo === 'envio' && !i.recusado && !i.detalhe.includes('aprovado pelo') ? ' · recebido' : ''), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) : '', marcado: marcados.has(i.chave) });
+  const linhaDe = (i: ItemDaBiblioteca) => ({ ...i, linha: linhaDeBaixo(i) + (i.origem.tipo === 'envio' && !i.recusado && !i.detalhe.includes('aprovado pelo') ? ' · recebido' : ''), valorNaTela: i.valor ? formatos.reais(i.valor) : '', quando: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) + '/' + i.data.slice(0, 4) : '', marcado: marcados.has(i.chave) });
   const trocar = (s: ReadonlySet<string>, chave: string) => { const n2 = new Set(s); if (n2.has(chave)) n2.delete(chave); else n2.add(chave); return n2; };
   const abre = tela === 'documentos';
   /** de começo, só o mês mais novo e a primeira categoria dele; com a busca, tudo aberto (senão o achado ficaria escondido) */
@@ -101,6 +110,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
   return {
     mensagemDaAberta, guiaAberta: !!guiaDaJanela,
     total: itens.length,
+    lado, mudarLado: (l: 'recebidos' | 'enviados') => { setLado(l); setMes(''); setMarcados(new Set()); setMexidos({}); },
     // só as pastas com algum documento (28/12/2026)
     pastas: [{ id: '' as const, rotulo: 'Tudo', icone: 'pastaAberta' as const, tom: 'neutro' as const, n: n.tudo },
       ...PASTAS_DA_BIBLIOTECA.filter(p => n[p.id] > 0 || pastas.includes(p.id)).map(p => ({ id: p.id, rotulo: p.curto ?? p.rotulo, icone: p.icone, tom: p.tom, n: n[p.id] }))]
@@ -108,7 +118,7 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     escolherPasta: (p: PastaDaBiblioteca | '') => setPastas(a => (p === '' ? [] : a.includes(p) ? a.filter(x => x !== p) : [...a, p])),
     busca, mudarBusca: setBusca, mes, mudarMes: setMes,
     /** no "Tudo", cada mês em blocos por pasta, com o nome dela ao lado (28/12/2026); com uma pasta só, apenas a lista */
-    comPasta: tela === 'documentos' && pastas.length !== 1,
+    comPasta: tela === 'documentos' && lado === 'recebidos' && pastas.length !== 1,
     meses: meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) })),
     /** o mês e a categoria abrem ao tocar (as guias, não: a lista fica sempre à vista) */
     abre,
@@ -144,8 +154,6 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     /** arrastando o mouse (Laco): fica marcado o que o quadro pegou */
     marcados, marcarSo: setMarcados as (chaves: ReadonlySet<string>) => void,
     marcadosN: marcadosNaTela.length,
-    todosMarcados: naOrdem.length > 0 && marcadosNaTela.length === naOrdem.length,
-    marcarTodos: () => setMarcados(m => (naOrdem.every(i => m.has(i.chave)) ? new Set() : new Set(naOrdem.map(i => i.chave)))),
     desmarcar: () => setMarcados(new Set()),
     baixarMarcados: () => { void baixarVarios(marcadosNaTela); },
     juntando: zip.juntando,
@@ -157,6 +165,6 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     limpar: () => { setPastas([]); setMes(''); setBusca(''); },
     vista, baixando,
     ver: (i: ItemDaBiblioteca) => vista.ver(i.chave, () => pegar(i)),
-    baixar: (i: ItemDaBiblioteca) => { void baixar(i); },
+    baixar,
   };
 }

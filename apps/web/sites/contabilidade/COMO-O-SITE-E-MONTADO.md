@@ -58,7 +58,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 - **Onde:** `section.esc#escritorio`.
 - **Mostra:** "Do imposto à folha, a gente faz", um parágrafo sobre o escritório e o botão "Como chegar".
-- **Peças:** a borda ondulada (`.onda`), o mapa (`.mapa`, um SVG em volume com as ruas do OpenStreetMap de 29/12/2026, o escritório, a D'Farma, a Pink Bijoux e o Mercado; as outras casas são cenário; o crédito "© OpenStreetMap" é obrigatório) e o texto (`.esc-texto`).
+- **Peças:** a borda ondulada (`.onda`), a maquete do centro (`.mapa`, ao lado do texto em tela larga e embaixo dele nas outras; a imagem `mapa.webp`; o recorte dos telhados contra o vinho, que é a máscara `mapa-telhados.webp`, ou `mapa-telhados-celular.webp`; o filme que a cobre com carros e pessoas andando, `mapa.mp4`, ou `mapa-fina.mp4` em tela grande de aparelho que abre AV1 sem esforço; as versões em pé para o celular, `mapa-celular.*`; e as etiquetas em HTML, que crescem junto com o mapa: Nilma, TdeB!, D'Farma, Pink Bijoux e Mercado Municipal; ruas do OpenStreetMap de 29/12/2026, com o escritório, as lojas da praça e o Mercado; as casas em volta são cenário; o crédito "© OpenStreetMap" é obrigatório; para refazer, veja `scripts/mapa-do-centro/LEIA.md`; o `firebase.json` deixa guardar os `.mp4` por um dia, porque só assim a hospedagem entrega o filme em trechos, que o iPhone exige) e o texto (`.esc-texto`).
 - **Movimento:** `escritorio()`: os vizinhos brotam do chão, o prédio do escritório sobe e a plaquinha pousa. `fraseQueAcende()`: as palavras acendem conforme a rolagem.
 - **CSS:** bloco "o escritório".
 
@@ -104,7 +104,7 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 
 ### 11. Rodapé
 
-- **Onde:** `footer.rodape`.
+- **Onde:** `footer.rodape`. A borda de cima é reta (pedido do dono em 29/12/2026).
 - **Mostra:** a logo, os links para as partes da página, WhatsApp, telefone, mapa e "© 2026".
 - **Peças:** `.rod-marca`, `nav#rodape-nav`, `.rod-falar`, o N em contorno (`.rod-n`) e `.rod-pe`. A linha de CNPJ e CRC existe, mas está escondida (`hidden`).
 - **Movimento:** nenhum próprio.
@@ -132,9 +132,9 @@ Antes da primeira parte há duas peças que não aparecem: o link "Pular para o 
 | Lista com vistos | `ul.vistos` | departamentos |
 | Formas dos números: pétala, disco, folha | `.f-petala`, `.f-disco`, `.f-folha` (sobre `.num`) | faixa dos números |
 | Medalhão do N | `.medalhao` | departamentos |
-| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, mapa, maquete, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
+| O N | desenhos `#n-v` (metade vermelha) e `#n-p` (prata) | primeira tela, medalhão, maquete da Área, pino. O contorno do N na primeira tela e no rodapé é o traçado copiado |
 | Miniaturas (SVG, desenho em código dentro do HTML) | `.dep-cena`, `.cena-svg`, `.campo`, `.trab-cena`, `.baloes`, `.pino` | departamentos, para quem, currículo, perguntas, contato |
-| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. Os pontos do mapa são desenhados no próprio lugar |
+| Ícones | `svg.i` com `<use href="#i-...">` | quase todos são desenhados uma vez só, no `svg.sprite`, e reaproveitados. |
 | Caixa que limita a largura | `.caixa` (até 1200 px de conteúdo) | todas as seções e o rodapé |
 | Título de seção | `.cabeca` (centralizado); somando `.cabeca-esq`, fica à esquerda | departamentos, Área e como começar; à esquerda, em "para quem" |
 | Palavra em destaque | `.cor` | nos títulos |

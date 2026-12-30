@@ -1,10 +1,12 @@
 // A aparência da Área do Cliente (13/11/2026): Claro e Escuro para todos ("deixa escuro e claro apenas") e o OLED (o escuro
-// com o preto puro) só no modo desenvolvedor do nads ("a OLED fica para dev"), num segmentado no pé do menu. Claro e
-// escuro usam o tema do nads (useTema); o OLED liga o escuro e o data-oled. O modo dev é a marca data-dev no <html> (o
+// com o preto puro) só no modo desenvolvedor do nads ("a OLED fica para dev"), no pé do menu. Desde 29/12/2026 é a
+// chave do eclipse (ChaveClaroEscuro), com o OLED num botão ao lado. Claro e escuro usam o tema do nads (useTema); o OLED liga o escuro e o data-oled. O modo dev é a marca data-dev no <html> (o
 // nads põe ao ligar): o site do cliente nunca tem, e a Área do Cliente não leva o módulo do modo dev da equipe.
-import { Icone, useTema } from '@nads/ui';
+import { useTema } from '@nads/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { aplicarOled, guardarOled, lerOled } from '../dados/aparencia';
+import { ChaveClaroEscuro } from './ChaveClaroEscuro';
+import { trocarAosPoucos } from './movimento';
 
 const emModoDev = () => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-dev');
 function assinarModoDev(aoMudar: () => void) {
@@ -34,22 +36,15 @@ export function Aparencia({ recolhida }: { recolhida?: boolean }) {
     aplicarOled(ligar);
     mudarTema(ligar ? 'dark' : o);
   };
-  const opcoes: { id: Opcao; titulo: string; icone?: 'sun' | 'moon' }[] = [
-    { id: 'light', titulo: 'Claro', icone: 'sun' },
-    { id: 'dark', titulo: 'Escuro', icone: 'moon' },
-    ...(dev ? [{ id: 'oled' as const, titulo: 'OLED (preto puro) · só no modo desenvolvedor' }] : []),
-  ];
+  const escuro = atual !== 'light';
   return (
     <div className={'cli-aparencia' + (recolhida ? ' recolhida' : '')}>
       {!recolhida && <span className="cli-aparencia-rotulo">Aparência</span>}
-      <div className="cli-aparencia-opcoes" role="radiogroup" aria-label="Aparência" style={{ gridTemplateColumns: recolhida ? undefined : 'repeat(' + opcoes.length + ', minmax(0, 1fr))' }}>
-        {opcoes.map(o => (
-          <button key={o.id} type="button" role="radio" aria-checked={atual === o.id} title={o.titulo} aria-label={o.titulo}
-            className={'cli-aparencia-opcao' + (atual === o.id ? ' ativa' : '')} onClick={() => escolher(o.id)}>
-            {o.icone ? <><Icone nome={o.icone} width={16} height={16} />{!recolhida && <span className="cli-aparencia-nome">{o.titulo}</span>}</> : <span className="cli-aparencia-oled" aria-hidden="true">OLED</span>}
-          </button>
-        ))}
-      </div>
+      {dev && (
+        <button type="button" aria-pressed={oled} title="OLED (preto puro) · só no modo desenvolvedor" className={'cli-aparencia-oled' + (oled ? ' ativa' : '')}
+          onClick={() => trocarAosPoucos(() => escolher(oled ? 'dark' : 'oled'))}>OLED</button>
+      )}
+      <ChaveClaroEscuro escuro={escuro} recolhida={recolhida} mudar={e => escolher(e ? 'dark' : 'light')} />
     </div>
   );
 }

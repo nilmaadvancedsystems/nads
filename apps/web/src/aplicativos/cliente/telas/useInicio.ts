@@ -4,14 +4,14 @@
 import { useState } from 'react';
 import { areaCliente as ac, formatos } from '@nads/core';
 import { bibliotecaDoCliente } from '../dados/biblioteca';
-import { grupoAPagar, guiasAPagar, ultimasGuias } from '../dados/guiasDoMes';
 import { curvaDoInicio, impostosDoInicio, mesesDoInicio, situacaoDosDocumentos, situacaoDosPedidos } from '../dados/painelDoInicio';
 import { oculto } from '../dados/ocultos';
 import { chaveDoMes, empresaDaMensagem } from '../dados/regras';
 import type { DaCasca } from './useAreaCliente';
 import { useDp } from './useDp';
 
-const nomeDoMes = (c: string) => formatos.rot(c).toLowerCase().replace(/ de \d{4}$/, '');
+/** o mês como competência, MM/AAAA (29/12/2026: "Coloca MM/YYYY") */
+const competencia = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 const pct = (n: number, casas = 1) => n.toFixed(casas).replace('.', ',') + '%';
 
 export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWhatsapp?: (mensagem: string) => void }) {
@@ -29,37 +29,21 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWha
   const meses = mesesDoInicio(e?.meses ?? [], [...q.meses, ...qAntes.meses], chaveDoMes(hoje));
   const mes = meses.includes(mesPedido) ? mesPedido : '';
   // o ano só aparece quando não é o de hoje
-  const mesEscrito = mes.startsWith(ano + '-') ? nomeDoMes(mes) : formatos.rot(mes).toLowerCase();
+  const mesEscrito = mes ? competencia(mes) : '';
   const ultimo = (mes ? e?.meses.find(m => m.competencia === mes) : painel?.ultimo) ?? null;
   const anterior = ultimo ? ac.detalheDoMes(e.meses, ultimo.competencia, hoje)?.anterior : null;
-  const vendas = !painel || (!mes && ultimo?.total == null) ? null : {
-    titulo: 'Faturado em ' + (mes ? mesEscrito : nomeDoMes(ultimo!.competencia)) + (empresas.length > 1 ? ' · ' + e.nome : ''),
+  const vendas = oculto('inicio.faturado') || !painel || (!mes && ultimo?.total == null) ? null : {
+    titulo: 'Faturado em ' + competencia(mes || ultimo!.competencia) + (empresas.length > 1 ? ' · ' + e.nome : ''),
     valor: ultimo?.total ?? 'Sem notas',
-    variacao: anterior?.variacao ? { texto: pct(Math.abs(anterior.variacao)), subiu: anterior.variacao > 0, sobre: 'sobre ' + nomeDoMes(anterior.competencia) } : null,
+    variacao: anterior?.variacao ? { texto: pct(Math.abs(anterior.variacao)), subiu: anterior.variacao > 0, sobre: 'sobre ' + competencia(anterior.competencia) } : null,
     // o total é do ano corrente: num mês do ano passado, não cabe
     noAno: painel.ano && (!mes || mes.startsWith(ano + '-')) ? 'R$ ' + formatos.valorCurto(painel.ano.total) : '',
     curva: curvaDoInicio(e.meses, chaveDoMes(hoje)),
   };
 
-  // ---------- quanto tem a pagar, pela pressa ----------
-  const r = guiasAPagar(area.guias, hoje);
-  const partes = ([['vencidas', 'Vencidas'], ['semana', 'Próximos 7 dias'], ['depois', 'Depois']] as const).map(([id, rotulo]) => {
-    const gs = r.guias.filter(g => (g.situacao === 'vencida' ? 'vencidas' : grupoAPagar(g.vencimento, hoje, true)) === id);
-    const v = gs.reduce((s, g) => s + g.valor, 0);
-    return { id, rotulo, n: gs.length, valor: v, parte: r.total ? (v / r.total) * 100 : 0 };
-  }).filter(p => p.n);
-  // sem nada a pagar, as do último mês enviado ocupam o lugar das três contas (29/12/2026: o quadro ficava oco)
-  const enviadas = r.guias.length ? [] : ultimasGuias(area.emitidas, chaveDoMes(hoje), 40);
-  const doMes = enviadas.filter(g => g.ref === enviadas[0].ref).slice(0, 3);
-  const aPagar = {
-    valor: r.guias.length ? r.total : null, partes,
-    enviadas: doMes.map(g => ({ rotulo: g.nome.replace(/ \(.*\)$/, ''), valor: g.valor })),
-    sub: doMes.length ? 'Guias de ' + nomeDoMes(doMes[0].ref.slice(3) + '-' + doMes[0].ref.slice(0, 2)) + ' já enviadas' : 'Quando uma guia chegar, o total aparece aqui.',
-  };
-
   // ---------- os impostos do ano (as guias emitidas) ----------
   const quadroDoMes = mes.startsWith(ano - 1 + '-') ? qAntes : q, doMesEscolhido = quadroDoMes.meses.find(m => m.competencia === mes);
-  const impostos = mes && q.totais.total + qAntes.totais.total > 0 ? {
+  const impostos = oculto('inicio.impostos') ? null : mes && q.totais.total + qAntes.totais.total > 0 ? {
     titulo: 'Impostos de ' + mesEscrito, valor: doMesEscolhido?.total || 'Sem guias',
     itens: impostosDoInicio(quadroDoMes.colunas, doMesEscolhido?.impostos ?? []),
   } : q.totais.total > 0 ? {
@@ -69,7 +53,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWha
 
   // ---------- o limite do regime ----------
   const l = painel?.limite;
-  const limite = l ? {
+  const limite = l && !oculto('inicio.limite') ? {
     titulo: 'Limite do ' + l.nome, porcento: pct(l.fracao * 100, 0), largura: Math.min(100, Math.max(1, l.fracao * 100)), perto: l.situacao !== 'ok',
     sub: l.situacao === 'passou' ? 'Passou do limite do ano' : l.situacao === 'sublimite' ? 'Passou do sublimite' : 'Ainda cabem R$ ' + formatos.valorCurto(Math.max(0, l.teto - l.usado)),
   } : null;
@@ -95,6 +79,7 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWha
   // a dúvida vai direto para a Sona, pelo ícone do WhatsApp suspenso no canto (29/12/2026)
   const empresa = empresaDaMensagem(area.resumo?.empresas);
   const duvida = onWhatsapp && (() => onWhatsapp('Olá! Quero tirar uma dúvida' + (empresa ? ', da empresa ' + empresa : '') + '.'));
-  const escolha = { mes, mudar: setMes, opcoes: meses.length > 1 ? [{ valor: '', rotulo: 'Visão geral' }, ...meses.map(m => ({ valor: m, rotulo: formatos.capital(formatos.rot(m).toLowerCase()) }))] : [] };
-  return { escolha, vendas, aPagar, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir: irPara };
+  // sem nada que mude com o mês, o botão do mês não aparece
+  const escolha = { mes, mudar: setMes, opcoes: meses.length > 1 && (vendas || impostos) ? [{ valor: '', rotulo: 'Visão geral' }, ...meses.map(m => ({ valor: m, rotulo: competencia(m) }))] : [] };
+  return { escolha, vendas, impostos, limite, equipe, pedidos, docs, acoes, duvida, abrir: irPara };
 }

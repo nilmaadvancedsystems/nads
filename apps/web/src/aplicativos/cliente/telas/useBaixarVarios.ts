@@ -10,12 +10,13 @@ import { useCelular } from '../partes/useCelular';
 
 type Arquivo = { nome: string; arquivo: Blob } | { erro: string } | null;
 
-export function useBaixarVarios() {
+/** `emZip`: num .zip só, também no celular (29/12/2026, o Baixar todas das guias: "zip, quando clicar em baixar todas"). */
+export function useBaixarVarios({ emZip }: { emZip?: boolean } = {}) {
   const { toast } = useRetorno();
   const [juntando, setJuntando] = useState<{ feitos: number; total: number } | null>(null);
   // no celular, um arquivo por vez, sem .zip (27/11/2026: "a pessoa vai baixar um .zip no celular? tem que baixar cada guia
   // separado"): o celular não abre .zip direito; cada PDF cai nos downloads com o nome dele
-  const separados = useCelular();
+  const celular = useCelular(), separados = celular && !emZip;
 
   /** junta e baixa; devolve se baixou alguma coisa */
   async function baixarVarios<T>(itens: readonly T[], pegar: (item: T) => Promise<Arquivo>, nomeDoZip: string): Promise<boolean> {

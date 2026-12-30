@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { acharParte, capitulosDoTutorial, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, todosOsPassos } from './tutorial';
 
-const TODAS = ['inicio', 'documentos', 'guias', 'dp', 'chamados', 'faturamento', 'empresa', 'contato'];
+const TODAS = ['inicio', 'documentos', 'dp', 'chamados', 'faturamento', 'empresa', 'contato'];
 
 describe('o tutorial guiado (13/11/2026)', () => {
   // 15/11/2026: "procura exemplos de tutorias em sites famosos, e use como base"
@@ -16,20 +16,20 @@ describe('o tutorial guiado (13/11/2026)', () => {
     expect(passosDoTutorial('pc', TODAS).map(p => p.id)).toEqual(['oi', 'menu', 'precisa', 'a-pagar', 'lista', 'sol-nova', 'pronto']);
     expect(passosDoTutorial('celular', TODAS).map(p => p.id)).toEqual(['oi', 'abas', 'precisa', 'a-pagar', 'lista', 'sol-nova', 'pronto']);
   });
-  it('sem as Guias, o passo delas sai do tour', () => {
-    expect(passosDoTutorial('pc', ['inicio', 'chamados']).map(p => p.id)).toEqual(['oi', 'menu', 'precisa', 'sol-nova', 'pronto']);
+  it('sem os Documentos, o passo deles sai do tour; as guias ficam no Início (29/12/2026)', () => {
+    expect(passosDoTutorial('pc', ['inicio', 'chamados']).map(p => p.id)).toEqual(['oi', 'menu', 'precisa', 'a-pagar', 'sol-nova', 'pronto']);
   });
   it('a parte que não está na tela sai dos passos (28/12/2026: sem guia vencida, sai o passo dela)', () => {
-    const guias = passosDaTela('pc', TODAS, 'guias');
-    expect(passosQueExistem(guias, s2 => s2 !== '.cli-gu-linha.s-vencida').map(p => p.id)).toEqual(['guias-numeros', 'a-pagar', 'guias-todas', 'direito']);
+    const guias = passosDaTela('pc', TODAS, 'inicio').filter(p => p.capitulo === 'Guias' || p.id === 'direito');
+    expect(passosQueExistem(guias, s2 => s2 !== '.cli-ini-recalcular').map(p => p.id)).toEqual(['guias-numeros', 'a-pagar', 'guias-todas', 'direito']);
     expect(passosQueExistem(guias, () => true)).toHaveLength(guias.length);
     expect(passosQueExistem(guias, () => false)).toHaveLength(guias.length);
     // o passo de uma aba de dentro vale pela aba
     expect(passosQueExistem(passosDaTela('pc', TODAS, 'dp'), s2 => s2.includes('data-aba')).map(p => p.id)).toEqual(['equipe', 'admissao', 'ferias', 'custo', 'folha', 'datas']);
   });
   it('o que é só do PC ou só do celular fica no jeito certo; as telas que dá para escolher', () => {
-    expect(passosDaTela('pc', TODAS, 'guias').some(p => p.id === 'direito')).toBe(true);
-    expect(passosDaTela('celular', TODAS, 'guias').some(p => p.id === 'direito')).toBe(false);
+    expect(passosDaTela('pc', TODAS, 'inicio').some(p => p.id === 'direito')).toBe(true);
+    expect(passosDaTela('celular', TODAS, 'inicio').some(p => p.id === 'direito')).toBe(false);
     const lista = (modo: 'pc' | 'celular') => passosDaTela(modo, TODAS, 'documentos').find(p => p.id === 'lista')!.marcas!.map(m => m.texto).join(' ');
     expect(lista('pc')).toContain('Arraste o mouse');
     expect(lista('celular')).not.toContain('mouse');
@@ -55,7 +55,7 @@ describe('o tutorial guiado (13/11/2026)', () => {
   });
   it('o "?" de cada tela: só os passos dela, sem os cartões e o menu', () => {
     expect(passosDaTela('pc', TODAS, 'dp').map(p => p.id)).toEqual(['equipe', 'admissao', 'ferias', 'custo', 'folha', 'datas']);
-    expect(passosDaTela('celular', TODAS, 'inicio').map(p => p.id)).toEqual(['precisa', 'enviar', 'busca', 'sino']);
+    expect(passosDaTela('celular', TODAS, 'inicio').map(p => p.id)).toEqual(['precisa', 'guias-numeros', 'a-pagar', 'vencida', 'guias-todas', 'busca', 'sino']);
     expect(passosDaTela('pc', TODAS, 'empresa').map(p => p.id)).toEqual(['cadastro', 'empresa']);
     for (const aba of TODAS) expect(passosDaTela('pc', TODAS, aba).length).toBeGreaterThan(0);
     expect(passosDaTela('pc', ['inicio'], 'dp')).toEqual([]);

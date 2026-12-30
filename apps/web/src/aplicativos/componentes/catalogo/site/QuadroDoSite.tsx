@@ -11,14 +11,14 @@
 // e CSS continua funcionando: as perguntas abrem e a maquete da Área do Cliente troca de parte.
 import { Segmentado, Vazio } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PASTA_DO_SITE, SVGS_DO_SITE, arquivoDoSite } from './arquivosDoSite';
-import { JANELAS_DO_SITE, corDoFundo, depositoDeDesenhos, documentoDoQuadro, lerPagina, medidasDoQuadro, minimoDoQuadro, recortar, type Largura, type Recorte } from './recorte';
+import { PASTA_DO_SITE, SVGS_DO_SITE, arquivoDoSite, imagemDoSite } from './arquivosDoSite';
+import { JANELAS_DO_SITE, comImagensDoSite, corDoFundo, depositoDeDesenhos, documentoDoQuadro, lerPagina, medidasDoQuadro, minimoDoQuadro, recortar, type Largura, type Recorte } from './recorte';
 import '../../siteDaContabilidade.css';
 
 // o index.html do site, lido uma vez só, na primeira peça que aparecer (e não ao carregar o catálogo)
 let pagina: Document | null | undefined;
 const paginaDoSite = () => (pagina === undefined ? (pagina = lerPagina(arquivoDoSite('index.html'))) : pagina);
-const ARQUIVOS = { svgs: SVGS_DO_SITE, texto: arquivoDoSite };
+const ARQUIVOS = { svgs: SVGS_DO_SITE, texto: arquivoDoSite, imagem: imagemDoSite };
 const LARGURAS = (Object.keys(JANELAS_DO_SITE) as Largura[]).map(l => ({ valor: l, rotulo: JANELAS_DO_SITE[l].rotulo + ' · ' + JANELAS_DO_SITE[l].largura + ' px' }));
 
 // O que cada peça já mostrou (revisão de 23/12/2026). O ▶ do catálogo remonta a peça inteira (a chave do desenho muda):
@@ -54,7 +54,7 @@ export function FaltaNoSite({ falta, seletor, arquivo = 'index.html', onde = 'ca
 export function QuadroDoSite({ titulo, recorte: r }: { titulo: string; recorte: Recorte }) {
   const [largura, setLargura] = useState<Largura>(() => LEMBRANCAS.get(r)?.largura || r.janela || 'notebook');
   const janela = JANELAS_DO_SITE[largura];
-  const css = arquivoDoSite('estilo.css');
+  const css = comImagensDoSite(arquivoDoSite('estilo.css'), imagemDoSite);
   const achado = useMemo(() => recortar(paginaDoSite(), r, ARQUIVOS), [r]);
   const documento = useMemo(() => ('html' in achado
     ? documentoDoQuadro({ css, deposito: depositoDeDesenhos(paginaDoSite()), miolo: achado.html, arranjo: r.arranjo, fundo: r.fundo, alturaDaJanela: janela.altura })

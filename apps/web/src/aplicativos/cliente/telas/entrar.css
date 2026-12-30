@@ -63,6 +63,38 @@
 .porta-senha button { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--apoio); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
 @media (hover: hover) { .porta-senha button:hover { background: var(--rose-2); color: var(--carmim-forte); } }
 .porta-senha button[aria-pressed=true] { background: var(--rose-2); color: var(--carmim-forte); }
+/* não entrou: o campo da senha fica vermelho e o porquê vem logo embaixo dele (antes era um bloco rosa solto entre o
+   "Continuar conectado" e o botão; o dono, em 29/12/2026: "se ta errado ficou feio"). Some assim que a pessoa digita */
+.porta .com-erro .porta-senha input { border-color: var(--carmim); background: #fff; }
+.porta .porta-senha:is(.conferindo, .entrou, .errou) input::selection { background: transparent; color: transparent; }
+.porta-campo-erro { display: flex; align-items: center; gap: 7px; margin: 0; padding-left: 4px; font-size: .9375rem; font-weight: 600; line-height: 1.35; color: var(--carmim-forte); }
+.porta-campo-erro::before { content: '!'; flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--carmim); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; }
+
+/* entrando (29/12/2026): o próprio campo se divide em caixinhas, uma onda passa por elas enquanto confere, e no fim elas viram
+   o sinal de certo ou voltam a ser a senha. Aqui só as peças; quem mexe nelas é o partes/senhaQueSeMexe.ts. Com "reduzir
+   movimento" nada disto aparece e o campo fica como estava */
+.porta-pontos { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input { opacity: 0; caret-color: transparent; transition: none !important; }
+  .porta-senha:is(.conferindo, .entrou, .errou) button { opacity: 0; pointer-events: none; }
+  .porta-pontos { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; pointer-events: none; }
+  .porta-pontos i { position: relative; display: grid; place-items: center; }
+  /* o fio: começa e termina com o tamanho e a cor do campo, que fica invisível enquanto isso */
+  .porta-pontos s { position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: 18px; }
+  .porta .porta-senha:is(.conferindo, .entrou, .errou) input:focus:not(:autofill) { box-shadow: none; }
+  .porta-pontos b { position: absolute; inset: 0; border: 1.5px solid #D9A3A8; border-radius: 16px; background: var(--rose); }
+  .porta-pontos u { position: absolute; left: calc(50% - 4.5px); top: calc(50% - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); }
+  .porta-pontos svg { position: absolute; left: calc(50% - 17px); top: calc(50% - 17px); width: 34px; height: 34px; overflow: visible; fill: none; visibility: hidden; }
+  .entrou .porta-pontos svg { visibility: visible; }
+  .porta-pontos circle { fill: #1A7F37; transform-origin: 12px 12px; }
+  .porta-pontos path { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+  /* o aviso abre o espaço dele aos poucos, sem empurrar o resto de uma vez */
+  .porta-campo-erro { animation: aviso-abre .42s var(--assentar) backwards !important; }
+  .porta .porta-bt { transition: background-color .25s ease, opacity .25s ease, box-shadow .25s ease !important; }
+}
+.porta .porta-bt.pronto:disabled { background: #1A7F37; box-shadow: 0 12px 24px -12px rgb(26 127 55 / 70%); opacity: 1; }
+@keyframes aviso-abre { from { max-height: 0; margin-top: -8px; opacity: 0; } to { max-height: 3em; } }
+
 /* a linha inteira é o alvo do toque (44 px), sem mudar o lugar de nada */
 .porta .porta-continuar { display: flex; align-items: flex-start; gap: 12px; margin-block: -8px; padding: 10px 4px; text-align: left; line-height: 1.35; cursor: pointer; }
 .porta .porta-continuar input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid #8A7A7E; border-radius: 8px; background: #fff; box-shadow: none; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
@@ -161,6 +193,7 @@
   .porta-cartao form { gap: 18px; }
   .porta .porta-campo > :first-child { font-size: 1rem; }
   .porta .porta-campo input { height: 60px; border-radius: 20px; font-size: 1.125rem; }
+  .porta-pontos s { border-radius: 20px; }
   .porta-senha button { top: 8px; right: 8px; }
   .porta .porta-continuar { font-size: 1.0625rem; }
   .porta .porta-bt { min-height: 60px; font-size: 1.1875rem; }

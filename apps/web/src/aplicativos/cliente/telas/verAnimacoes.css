@@ -1,0 +1,23 @@
+/* Só da página de olhar as animações (VerAnimacoes.tsx). */
+.ver-animacoes { min-height: 100dvh; padding: 24px clamp(16px, 4vw, 48px) 48px; background: var(--cli-fundo); }
+.ver-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 20px; }
+.ver-topo h1 { flex: 1 1 320px; margin: 0; }
+.ver-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.ver-caso > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.ver-caso > header h2 { margin: 0; font-size: 17px; }
+.ver-caso > header p { margin: 2px 0 0; color: var(--ink-muted); font-size: 14px; }
+.ver-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ver-solicitacao { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; min-height: 270px; }
+.ver-solicitacao .cli-cx-nova { display: grid; gap: 12px; align-content: start; }
+.ver-solicitacao .cli-cx-nova .btn { justify-self: start; }
+.ver-animacoes .ver-tela { min-height: 260px; margin: 0; padding: 0; }
+.ver-quadros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.ver-aberta { display: grid; gap: 12px; justify-items: start; }
+.ver-aberta ul { width: 100%; }
+.ver-troca { display: grid; gap: 16px; }
+.ver-troca .cli-empresa { display: flex; align-items: center; gap: 12px; }
+.ver-animacoes .ver-iniciais { display: flex; font-size: 12px; font-weight: 700; }
+.ver-animacoes .cli-gu-itens .cli-gu-linha.cli-gu-linha:has(.cli-gu-abre) { grid-template-columns: minmax(0, 1fr) auto; }
+.ver-animacoes .cli-gu-itens .cli-gu-linha .cli-gu-abre.cli-gu-abre { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.ver-animacoes .cli-gu-itens .cli-gu-abre > * { grid-column: auto; }
+.ver-animacoes .cli-gu-abas { width: max-content; margin-bottom: 16px; }

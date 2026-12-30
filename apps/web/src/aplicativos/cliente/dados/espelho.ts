@@ -512,7 +512,7 @@ export interface PartesDoEspelho {
 
 /** A guia paga pelo extrato como a aba Pagas mostra (plano do Acessórias, 18/11/2026, ficha guia-paga-confirmada; frase do dono: "Seguir"). */
 function guiaPaga(g: ac.GuiaDoCliente): GuiaPaga {
-  return { id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), competencia: g.competencia, valor: g.valor, pagoEm: g.pagoEm ?? '', vencimento: g.vencimento, temComprovante: false };
+  return { id: g.id, tipo: g.tipo, nome: ac.rotuloDaGuia(g), competencia: g.competencia, valor: g.valor, pagoEm: g.pagoEm ?? '', vencimento: g.vencimento, temPdf: g.temPdf, temComprovante: false };
 }
 
 /** O que a tela recebe de um link do banco: o que o espelho tem; as seções sem fonte ficam vazias e escondidas. */

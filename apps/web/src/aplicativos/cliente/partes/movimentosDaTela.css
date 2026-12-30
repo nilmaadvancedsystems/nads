@@ -1,0 +1,25 @@
+/* As peças dos movimentos que atravessam a tela (29/12/2026; movimentosDaTela.ts). Só existem enquanto se mexem. */
+.cli-app li.carimbada { position: relative; }
+.cli-carimbo { position: absolute; left: 50%; top: 50%; z-index: 3; padding: 4px 16px; border: 3px solid var(--success); border-radius: 10px; background: color-mix(in srgb, var(--success) 14%, var(--cli-cartao)); color: var(--success); font-size: 19px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; text-transform: uppercase; pointer-events: none; transform: translate(-50%, -50%) rotate(-8deg); }
+.cli-app .cli-voa.cli-voa { position: fixed; z-index: 900; box-sizing: border-box; margin: 0; overflow: hidden; list-style: none; border-radius: 14px; background: var(--cli-cartao); box-shadow: 0 14px 34px rgb(0 0 0 / 22%); pointer-events: none; }
+
+.cli-envelope { position: fixed; z-index: 900; pointer-events: none; }
+.cli-envelope svg { position: absolute; left: 0; top: 0; width: 100%; overflow: visible; stroke-width: 1.6; stroke-linejoin: round; }
+.env-fundo { z-index: 0; fill: color-mix(in srgb, var(--accent) 34%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.env-aba { z-index: 1; transform-origin: 50% 11px; fill: color-mix(in srgb, var(--accent) 24%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.env-frente { z-index: 3; fill: color-mix(in srgb, var(--accent) 15%, var(--cli-cartao)); stroke: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.env-folha { position: absolute; left: 14px; top: 7px; z-index: 2; box-sizing: border-box; display: grid; align-content: start; gap: 9px; width: 122px; height: 84px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--cli-cartao); box-shadow: 0 6px 18px rgb(0 0 0 / 14%); }
+.env-folha i { height: 5px; border-radius: 3px; background: var(--border); }
+.env-folha i:first-child { width: 55%; background: color-mix(in srgb, var(--accent) 60%, var(--cli-cartao)); }
+.env-folha i:last-child { width: 70%; }
+
+.cli-app .cli-marca-voa { position: fixed; z-index: 1200; margin: 0; pointer-events: none; }
+
+/* o quadro que vira a tela: a moldura cresce, o que estava dentro se apaga e a tela nova aparece já presa no alto dela */
+html.abrindo-quadro::view-transition-group(cli-abre) { z-index: 1; overflow: clip; border-radius: 18px; background: var(--abre-fundo); animation-duration: .52s; animation-timing-function: cubic-bezier(.35, 0, .1, 1); }
+html.abrindo-quadro::view-transition-old(cli-abre), html.abrindo-quadro::view-transition-new(cli-abre) { width: 100%; height: auto; }
+html.abrindo-quadro::view-transition-old(cli-abre) { animation: quadro-some .2s ease both; }
+html.abrindo-quadro::view-transition-new(cli-abre) { animation: quadro-chega .34s .12s ease both; }
+html.abrindo-quadro::view-transition-old(root), html.abrindo-quadro::view-transition-new(root) { animation-duration: .3s; }
+@keyframes quadro-some { to { opacity: 0; } }
+@keyframes quadro-chega { from { opacity: 0; } }

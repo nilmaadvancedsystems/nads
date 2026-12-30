@@ -2,11 +2,97 @@
 /* a grade pela largura do conteúdo (o menu do lado muda essa largura): três colunas, duas ou uma. Os quadros com pouca coisa ficam
    estreitos ("quadrado mto grande, informacao pequena") */
 .cli-app .cli-ini{container-type:inline-size;}
-.cli-app .cli-ini-cabeca .cli-titulo{margin-bottom:14px;}
-/* o mês do painel, antes das ações */
-.cli-app .cli-ini-mes{margin-bottom:12px;}
-.cli-app .cli-ini-mes .campo-escolha.campo-escolha{min-height:42px;padding-inline:18px 14px;border-color:transparent;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);font-size:15.5px;font-weight:500;}
-.cli-app .cli-ini-mes .campo-escolha.campo-escolha:hover{background:color-mix(in srgb,var(--ink) 13%,transparent);}
+/* a linha do alto, sem título: o mês e, no fim, a ajuda (some quando não há o que escolher) */
+.cli-app .cli-ini-cabeca{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:18px;}
+.cli-app .cli-ini-cabeca .cli-q-pilulas{margin:0;padding:0;}
+.cli-app .cli-ini-cabeca .cli-q-pilula svg{flex:none;width:16px;height:16px;}
+.cli-app .cli-ini-cabeca .cli-q-pilula .menu-seta{margin-right:-4px;color:var(--ink-muted);}
+.cli-app .cli-ini-cabeca .cli-ajuda-tela{width:38px;height:38px;margin:0 0 0 auto;border:0;background:color-mix(in srgb,var(--ink) 8%,transparent);}
+
+/* as guias a pagar, com o dia em destaque (vencida em vermelho, perto em âmbar); tocar abre a guia */
+.cli-app .cli-ini-atrasadas{color:var(--accent);}
+.cli-app .cli-ini-grupo{margin-top:18px;}
+.cli-app .cli-ini-grupo-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;margin-bottom:16px;}
+.cli-app .cli-ini-grupo-topo h3{margin:0;font-size:14px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-ini-guias{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0 -8px;padding:0;list-style:none;}
+/* três colunas na linha: quem é, o valor e os botões, na ponta direita do quadro (29/12/2026: "deixa o valor do lado esquerdo e
+   os botoes do direito"). O valor fica colado nos botões da própria linha, sem buraco (29/12/2026: "cola no botao de pdf isso") */
+.cli-app .cli-ini-guias li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;border-radius:12px;}
+.cli-app .cli-ini-guias li:hover{background:var(--cli-passa);}
+.cli-app .cli-ini-guia{display:grid;grid-column:1 / -1;grid-row:1;grid-template-columns:subgrid;align-items:center;min-width:0;padding:7px 8px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.cli-app .cli-ini-guia:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cli-app .cli-ini-guia-quem{display:flex;grid-column:1;align-items:center;gap:12px;min-width:0;}
+.cli-app .cli-ini-guia-logo{display:grid;flex:none;place-items:center;width:34px;height:34px;}
+.cli-app .cli-ini-falta::before{content:' · ';}
+/* a cápsula do status ao lado do nome: em aberto e paga (a vencida é o nome e o valor em vermelho) */
+/* sem a caixa branca: as guias fazem parte da página (29/12/2026: "tira essa box, to achando estranho, faz fazer parte da pagina") */
+.cli-app .cli-ini .card.cli-q.cli-ini-pagar{background:none;border:0;box-shadow:none;border-radius:0;padding:6px 0;overflow:visible;}
+/* todos os botões das guias iguais: brancos, com borda e cantos pouco arredondados (29/12/2026: "nao gostei desses botoes
+   cinzas", "deixa mais homogenio") */
+.cli-app .cli-ini .cli-ini-pagar .cli-q-pilula.pequena{justify-content:center;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);}
+.cli-app .cli-ini .cli-ini-pagar .cli-q-pilula.pequena:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 6%,var(--surface));}
+/* o Recalcular no vermelho da UI, o mesmo do Enviar documento (29/12/2026: "coloca a cor em vermelho da ui") */
+.cli-app .cli-ini .cli-ini-pagar .cli-q-pilula.pequena.cli-ini-recalcular{border-color:var(--btn-primary);background:var(--btn-primary);color:var(--on-accent);}
+.cli-app .cli-ini .cli-ini-pagar .cli-q-pilula.pequena.cli-ini-recalcular:hover:not(:disabled){background:color-mix(in srgb,var(--btn-primary) 88%,#000);}
+/* hoje e amanhã: as mesmas linhas, acima do total, com o título do dia e o valor grande; sem caixa */
+/* numa caixa (29/12/2026: "deixa uma box aqui"), a mesma do Enviar documento */
+.cli-app .cli-ini-urgente{margin:2px 0 20px;padding:14px 16px;border:1px solid var(--cli-linha);border-radius:16px;background:var(--cli-cartao);}
+/* o título do dia no lugar da cápsula (29/12/2026: "em preto", "e um pouco maior") */
+.cli-app .cli-ini-urgente .cli-ini-dia > h3{margin:0 0 4px;font-size:18px;font-weight:700;color:var(--ink);}
+.cli-app .cli-ini-dia + .cli-ini-dia{margin-top:12px;}
+.cli-app .cli-ini-urgente .cli-ini-guia-txt b{font-size:19px;font-weight:400;} /* 29/12/2026: "tira o negrito" */
+/* o que ainda não venceu fica em preto, mesmo urgente (29/12/2026: "nao venceu, entao nao precisa ser vermelho") */
+.cli-app .cli-ini-urgente .cli-ini-guia-valor,.cli-app .cli-ini-urgente .cli-ini-guia-valor *{color:var(--ink);font-weight:700;}
+.cli-app .cli-ini-urgente .cli-ini-guia-valor{font-size:24px;}
+@container (max-width:520px){.cli-app .cli-ini-urgente .cli-ini-guia-valor{font-size:19px;}}
+/* o Pagar puro, só a palavra e a seta, sem caixa (29/12/2026: "tira o botao e so deixa ele puro"); em vermelho e negrito para se ver que é de clicar
+   ("ainda nao da pra entender que da pra pagar clicando") */
+.cli-app .cli-ini .cli-ini-pagar .do-pagar .cli-q-pilula.pequena{padding:0 6px;border:0;background:none;color:var(--accent);font-size:16px;font-weight:700;cursor:pointer;}
+.cli-app .cli-ini .cli-ini-pagar .do-pagar .cli-q-pilula.pequena:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 10%,transparent);text-decoration:underline;text-underline-offset:3px;}
+/* o PDF é só o ícone, sem botão em volta (29/12/2026: "deixa so o icone, tira o botao brano de fundo") */
+.cli-app .cli-ini .cli-ini-pagar .cli-q-pilula.pequena.cli-ini-pdf{width:28px;padding:0;border:0;background:none;}
+/* o ícone do PDF em azul: nem vermelho nem preto (29/12/2026); verde é pago e amarelo é em aberto */
+.cli-app .cli-ini .cli-ini-pdf .cli-arq{--arq:var(--info) !important;}
+.cli-app .cli-ini-status{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;font-size:12px;font-style:normal;font-weight:500;line-height:1.6;vertical-align:1px;white-space:nowrap;}
+/* a guia em aberto: a linha em amarelo claro, sem cápsula (29/12/2026: "ao inves da capsula em aberto, deixa em amarelo claro a linha") */
+.cli-app .cli-ini-guias li.aberta{background:color-mix(in srgb,#ffc400 18%,transparent);}
+.cli-app .cli-ini-guias li.aberta:hover{background:color-mix(in srgb,#ffc400 28%,transparent);}
+/* na vencida, o nome do imposto e o valor em vermelho, sem cápsula (29/12/2026) */
+.cli-app .cli-ini-guias li.vencida .cli-ini-guia-txt b{color:var(--accent);}
+.cli-app .cli-ini-guias li.vencida .cli-ini-guia-valor,.cli-app .cli-ini-guias li.vencida .cli-ini-guia-valor *{color:var(--accent);font-weight:700;}
+.cli-app .cli-ini-status.paga{background:color-mix(in srgb,var(--success-ink) 13%,transparent);color:var(--success-ink);}
+.cli-app .cli-ini-guia-txt{flex:1;min-width:0;line-height:1.35;}
+.cli-app .cli-ini-guia-txt b{display:block;overflow:hidden;font-size:16.5px;font-weight:500;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-ini-guia-txt small{display:block;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-ini-guia-valor{grid-column:2;justify-self:end;text-align:right;font-size:19px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* o Pix sempre na mesma coluna e o código de barras na outra, para alinhar mesmo quando a guia só tem um */
+.cli-app .cli-ini-guia-acoes{display:flex;gap:8px;grid-column:3;grid-row:1;justify-self:end;margin-right:8px;z-index:1;}
+/* sem botão (paga sem comprovante), o valor vai até a ponta */
+.cli-app .cli-ini-guias li:not(:has(> .cli-ini-guia-acoes)) .cli-ini-guia-valor{grid-column:2 / -1;}
+.cli-app .cli-ini-guia-acoes .cli-q-pilula{justify-content:center;}
+.cli-app .cli-ini-guia-acoes .do-pagar{display:flex;}
+.cli-app .cli-ini-guia-acoes .do-pagar > *{flex:1;}
+.cli-app .cli-ini-guia-acoes .do-pagar .cli-q-pilula{width:100%;}
+.cli-app .cli-ini-grade .cli-ini-pagar .cli-q-valor{font-size:56px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+@container (max-width:520px){
+  .cli-app .cli-ini-guias li{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;}
+  .cli-app .cli-ini-guia{padding:7px 8px 7px 4px;}
+  .cli-app .cli-ini-guia-quem{gap:8px;}
+  .cli-app .cli-ini-guia-logo{width:28px;height:28px;}
+  .cli-app .cli-ini-guia-valor{min-width:0;font-size:16.5px;}
+  .cli-app .cli-ini-guia-txt b{white-space:normal;}
+  .cli-app .cli-ini-guia-txt small{font-size:13px;}
+  /* a data completa numa linha e quanto falta na outra, sem quebrar no meio */
+  .cli-app .cli-ini-falta{display:block;}
+  .cli-app .cli-ini-falta::before{content:none;}
+  /* o botão vai para baixo, sob o nome */
+  .cli-app .cli-ini-guias li > .cli-ini-guia-acoes{display:flex;grid-column:1 / -1;grid-row:2;justify-self:end;margin:0 8px 8px 0;}
+  .cli-app .cli-ini-grade .cli-ini-pagar .cli-q-valor{font-size:44px;}
+}
+/* só as guias na tela: o quadro no meio, sem esticar a linha de ponta a ponta */
+.cli-app .cli-ini-grade.so-guias{grid-template-columns:minmax(0,760px);justify-content:center;}
+.cli-app .cli-ini-grade.so-guias .cli-q.cli-ini-pagar{grid-column:1 / -1;}
+
 .cli-app .cli-ini-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 .cli-app .cli-ini-grade .inteiro{grid-column:1 / -1;}
 @container (min-width:500px){
@@ -21,6 +107,32 @@
   .cli-app .cli-ini-grade .inteiro,.cli-app .cli-ini-grade.sem-limite .cli-ini-pagar{grid-column:1 / -1;}
   .cli-app .cli-ini-grade:not(.sem-equipe) .cli-ini-pequeno:last-child{grid-column:span 2;}
   .cli-app .cli-ini-grade.sem-equipe .cli-ini-pequeno{grid-column:span 3;}
+}
+/* no computador a tela é usada de lado a lado (29/12/2026: "to achando o layou do pc meuito vertical, aproveita mais a tela
+   do pc"): o total e o que vence hoje/amanhã numa faixa, e as guias em duas colunas */
+@container (min-width:860px){
+  .cli-app .cli-ini-grade.so-guias{grid-template-columns:minmax(0,1480px);}
+  .cli-app .so-guias .cli-ini-resumo{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);column-gap:clamp(64px,8vw,144px);align-items:center;padding-bottom:14px;border-bottom:1px solid var(--border);}
+  .cli-app .so-guias .cli-ini-soma{grid-column:1;grid-row:1;}
+  .cli-app .so-guias .cli-ini-soma .cli-q-sub{margin-bottom:0;}
+  .cli-app .so-guias .cli-ini-resumo .cli-ini-urgente{grid-column:2;grid-row:1;margin:0;}
+  .cli-app .so-guias .cli-ini-colunas{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);column-gap:clamp(64px,8vw,144px);align-items:start;}
+  /* sem vencidas o A vencer entra no lugar delas, à esquerda, e as duas colunas ficam iguais (29/12/2026: "se nao tiver
+     vencidas, o a vencer entra no lugar") */
+  .cli-app .so-guias .cli-ini-pagar:where(:not(:has(.cli-ini-grupo.vencidas))) .cli-ini-colunas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+  .cli-app .so-guias .cli-ini-colunas:has(> div:empty){grid-template-columns:minmax(0,1fr);}
+  .cli-app .so-guias .cli-ini-colunas > div:empty{display:none;}
+  .cli-app .so-guias .cli-ini-resumo{padding-bottom:22px;}
+  .cli-app .so-guias .cli-ini-colunas .cli-ini-grupo{margin-top:28px;}
+}
+/* coluna apertada: o nome curto, o que falta na linha de baixo e o nome que não cabe quebra em vez de cortar */
+@container (min-width:860px) and (max-width:1099px){
+  .cli-app .so-guias .cli-so-largo-in{display:none;}
+  .cli-app .so-guias .cli-ini-guia-txt b{white-space:normal;}
+  .cli-app .so-guias .cli-ini-falta{display:block;}
+  .cli-app .so-guias .cli-ini-falta::before{content:none;}
+  .cli-app .so-guias .cli-ini-guia-valor{font-size:17px;}
+  .cli-app .so-guias .cli-ini-urgente .cli-ini-guia-valor{font-size:20px;}
 }
 /* o que está dentro, com corpo */
 .cli-app .cli-ini-grade .cli-q-valor{font-size:36px;}
@@ -76,7 +188,7 @@
 /* janela baixa ("tinha que caber essas infos aqui sem precisar scrollar"): os botões vão para a linha do título e quem encolhe é o
    espaço, não a letra */
 @media (min-width:1180px) and (max-height:980px){
-  .cli-app .cli-main:has(.cli-ini){gap:14px;padding-top:12px;padding-bottom:40px;}
+  .cli-app .cli-main:has(.cli-ini){padding-bottom:40px;}
   .cli-app .cli-ini-grade{gap:12px;}
   .cli-app .cli-ini-grade .card.cli-q{padding:16px 22px;}
   .cli-app .cli-ini-grade .card.cli-ini-vendas{padding-bottom:0;}
@@ -99,10 +211,7 @@
 /* o painel ocupa a janela: o que sobra de altura vai para a linha do gráfico, não para uma margem vazia embaixo ("tem margem em baixo").
    A página da Área é desenhada a 90%, daí a divisão; 72px é a barra do alto */
 @media (min-width:1180px){
-  .cli-app .cli-ini-cabeca{display:flex;align-items:center;justify-content:space-between;gap:16px;}
-  .cli-app .cli-ini-cabeca :is(.cli-titulo,.cli-q-pilulas){margin:0;padding:0;}
-  .cli-app .cli-ini-cabeca .cli-q-pilulas{justify-content:flex-end;}
-  .cli-app .cli-ini-mes{flex:none;width:210px;margin:0 -6px 0 auto;}
+  .cli-app .cli-ini-cabeca{margin-bottom:0;}
   .cli-app .cli-main:has(.cli-ini-vendas){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
   .cli-app .cli-ini:has(.cli-ini-vendas){flex:1;display:grid;}
   /* só até certo ponto (29/12/2026: "gosto do negócio reduzido"): passou disso, o quadro para de crescer e as linhas ficam juntas */
@@ -120,4 +229,39 @@
   .cli-app .cli-curva{margin-inline:-18px;}
   .cli-app .cli-curva-area{min-height:140px;}
   .cli-app .cli-curva-meses{font-size:12.5px;}
+}
+/* tudo pago: o certinho verde ao lado */
+.cli-app .cli-ini .cli-ini-emdia{display:flex;align-items:center;gap:10px;color:var(--success);}
+.cli-app .cli-ini .cli-ini-emdia .cli-q-valor{color:var(--ink);}
+/* as partes de Minhas guias (A pagar, Pagas, Todas) (29/12/2026: a tela Guias veio para cá) */
+.cli-app .cli-ini-partes{display:flex;margin-bottom:22px;}
+.cli-app .cli-ini-baixar-todas{display:flex;justify-content:flex-end;padding-top:6px;}
+.cli-app .cli-ini-guia.parada{cursor:default;}
+.cli-app .cli-ini-guias li.so-data .cli-ini-guia-logo{color:var(--ink-muted);}
+.cli-app .cli-ini-guias li.so-data .cli-ini-guia-txt b{white-space:normal;}
+/* o ⋯ sem caixa, como o PDF */
+:root .cli-app .cli-ini-guia-acoes .cli-ini-mais{width:28px;height:36px;margin-right:-6px;border:0;background:none;box-shadow:none;color:var(--ink-muted);}
+@media (max-width:767px){
+  /* na mesma altura das do RH: trocar de tela não faz as abas pularem */
+  .cli-app .cli-ini-partes{margin:-6px 0 20px;}
+}
+.cli-app .cli-ini-guia-acoes .cli-ini-guia-acoes{margin:0;}
+/* no celular, uma linha só: o nome, o valor e os três pontinhos, com os valores alinhados mesmo na linha sem eles */
+@media (max-width:767px){
+  .cli-app .cli-ini-guias li{grid-template-columns:minmax(0,1fr) auto 32px;column-gap:4px;}
+  .cli-app .cli-ini-guia{padding-right:0;}
+  .cli-app .cli-ini-guias li .cli-ini-guia-valor{grid-column:2 !important;}
+  .cli-app .cli-ini-guias li > .cli-ini-guia-acoes{display:flex;grid-column:3;grid-row:1;justify-self:center;margin:0;}
+  :root .cli-app .cli-ini-guia-acoes .cli-ini-mais{width:32px;height:44px;margin:0;}
+}
+/* a cápsula que não cabe ao lado do nome desce alinhada com ele */
+@media (max-width:767px){
+  .cli-app .cli-ini-guia-txt b:has(> .cli-ini-status){display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;}
+  .cli-app .cli-ini-guia-txt b > .cli-ini-status{margin-left:0;}
+}
+
+/* no celular, um respiro maior entre Vencidas, A vencer e Honorários e parcelamentos (29/12/2026: "deixa um pouco mais espacado cada sessao no
+   celular, to achando embolado") */
+@media (max-width:767px){
+  .cli-app .so-guias .cli-ini-colunas .cli-ini-grupo{margin-top:40px;}
 }

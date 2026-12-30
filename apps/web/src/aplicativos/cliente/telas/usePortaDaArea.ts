@@ -9,6 +9,7 @@ import type { ContaDoCliente } from '../dados/areaCliente';
 import { linkDoWhatsapp, WHATSAPP_DO_ESCRITORIO } from '../dados/regras';
 import { esquecerAsDaConta } from '../dados/perfis';
 import { anotarQueMexeu, esquecerQueMexeu, marcarSoNestaVisita, mexeuEm, soNestaVisita } from '../dados/visita';
+import { mostrarQueEntrou, mostrarQueErrou, type FaseDaSenha } from '../partes/movimento';
 import { ehDeToque } from '../partes/useCelular';
 
 const PEDIR_SENHA = linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO) + '?text=' + encodeURIComponent('Olá! Sou cliente e não consigo entrar na Área do Cliente. A minha empresa é: ');
@@ -29,6 +30,7 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
   const continuar = marcado ?? deToque;
   const [erro, setErro] = useState('');
   const [entrando, setEntrando] = useState(false);
+  const [fase, setFase] = useState<FaseDaSenha>('parada');
   // o e-mail de criar a senha: pedindo, e o endereço para onde foi pedido
   const [mandando, setMandando] = useState(false);
   const [pedidoPara, setPedidoPara] = useState('');
@@ -40,30 +42,38 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
     return () => { clearTimeout(espera); parar(); };
   }, []);
 
-  const abrir = (token: string) => navegar('/cliente/' + encodeURIComponent(token), { replace: true });
-  // já conectado e com uma empresa só: entra direto (menos quando a pessoa pediu esta tela)
-  const direta = !veio?.porta && conta?.empresas.length === 1 ? conta.empresas[0].token : '';
+  const abrir = (token: string) => navegar('/cliente/' + encodeURIComponent(token), { replace: true, viewTransition: true });
+  // já conectado e com uma empresa só: entra direto (menos quando a pessoa pediu esta tela, ou está entrando agora: aí o
+  // entrar() abre a empresa depois do sinal de certo)
+  const direta = !entrando && !veio?.porta && conta?.empresas.length === 1 ? conta.empresas[0].token : '';
   useEffect(() => { if (direta) navegar('/cliente/' + encodeURIComponent(direta), { replace: true }); }, [direta, navegar]);
 
   async function entrar() {
     if (entrando || mandando) return;
     if (!email.trim() || !senha) { setErro('Digite o e-mail e a senha.'); return; }
-    setEntrando(true); setErro(''); setPedidoPara('');
+    const desde = Date.now();
+    setEntrando(true); setFase('conferindo'); setErro(''); setPedidoPara('');
     // antes de entrar: a empresa que abrir já sabe se pode ficar anotada neste aparelho
     const antes = soNestaVisita();
     const horaAntes = mexeuEm();
     marcarSoNestaVisita(!continuar);
     try {
       const empresas = await repoAreaCliente.entrarSemLink(email, senha, continuar);
+      await mostrarQueEntrou(desde, setFase);
       setSenha('');
       if (empresas.length === 1) { abrir(empresas[0].token); return; }
       setConta({ email: email.trim().toLowerCase(), empresas });
+      setEntrando(false); setFase('parada');
     } catch (e) {
       // não entrou: a aba volta a ser o que era, com a hora que tinha (ou sem hora: a parada só conta para quem entrou aqui)
       marcarSoNestaVisita(antes);
       if (horaAntes) anotarQueMexeu(horaAntes); else esquecerQueMexeu();
-      setErro(e instanceof Error ? e.message : 'Não deu para entrar agora.');
-    } finally { setEntrando(false); }
+      // o aviso desce junto com o balanço, e fica
+      const porque = e instanceof Error ? e.message : 'Não deu para entrar agora.';
+      await mostrarQueErrou(desde, f => { setFase(f); setErro(porque); });
+      setErro(porque);
+      setEntrando(false); setFase('parada');
+    }
   }
 
   async function criarSenha() {
@@ -90,7 +100,7 @@ export function usePortaDaArea(veio: VeioParaAPorta | null) {
   return {
     conferindo: conta === undefined || !!direta,
     empresas: entrando ? [] : conta?.empresas ?? [], quem: conta?.email ?? '',
-    email, mudarEmail: setEmail, senha, mudarSenha: setSenha, continuar, mudarContinuar: setMarcado, deToque, erro, entrando,
+    email, mudarEmail: (v: string) => { setEmail(v); setErro(''); }, senha, mudarSenha: (v: string) => { setSenha(v); setErro(''); }, continuar, mudarContinuar: setMarcado, deToque, erro, entrando, fase,
     aviso: erro || pedidoPara ? '' : veio?.motivo === 'saiu' ? 'Você saiu.' : veio?.motivo === 'parada' ? 'A Área fechou porque ficou parada. Entre de novo.' : '',
     entrar: () => void entrar(), sair: () => void sair(), abrir,
     criarSenha: () => void criarSenha(), mandando, pedidoPara, ocupado: entrando || mandando, falarComEscritorio: PEDIR_SENHA,

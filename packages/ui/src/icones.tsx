@@ -8,6 +8,9 @@ const ICONS = {
   fileDown: '<path d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7.5Z"/><path d="M14.5 2.5v5h5"/><path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/>',
   fileUp: '<path d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7.5Z"/><path d="M14.5 2.5v5h5"/><path d="M12 17v-6"/><path d="m9.5 13.5 2.5-2.5 2.5 2.5"/>',
   zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  // o Pix e o código de barras, no copiar das guias (29/12/2026: "tem o icone do pix e do codigo de barra")
+  pix: '<path d="M10.6 3.3a2 2 0 0 1 2.8 0l7.3 7.3a2 2 0 0 1 0 2.8l-7.3 7.3a2 2 0 0 1-2.8 0l-7.3-7.3a2 2 0 0 1 0-2.8Z"/><path d="M6.5 6.8c2 0 2.4.7 4.1 2.4a2 2 0 0 0 2.8 0c1.7-1.7 2.1-2.4 4.1-2.4"/><path d="M6.5 17.2c2 0 2.4-.7 4.1-2.4a2 2 0 0 1 2.8 0c1.7 1.7 2.1 2.4 4.1 2.4"/>',
+  barras: '<path d="M3 5v14"/><path d="M6.5 5v14"/><path d="M10 5v14" stroke-width="2.8"/><path d="M14 5v14"/><path d="M17.5 5v14" stroke-width="2.8"/><path d="M21 5v14"/>',
   pasta: '<path d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
   arquivo: '<path d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7.5Z"/><path d="M14.5 2.5v5h5"/>',
@@ -127,6 +130,8 @@ const ICONS = {
   // a mão levantada de quem pede a vez (10/12/2026: o Chamar na mesa, "coloca um ícone de mão")
   mao: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   atendimento: '<path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/>',
+  // o mapa do Brasil cheio, em sombra (29/12/2026: "icone da sombra do brasil geograficamente", nas notas fiscais)
+  brasil: '<path fill="currentColor" stroke="none" d="M13.6 1.5 L13.9 1.7 L14.5 2.9 L14.2 3.6 L14 3.9 L15 4.1 L15.8 4.3 L16.9 4.7 L17.5 5.3 L18.9 5.6 L19.8 5.5 L20.7 6 L21.4 6.7 L22.4 6.9 L22.8 8 L22.7 8.6 L22.2 9.5 L21.5 10.2 L20.8 11.3 L20.5 12.3 L20.5 13.2 L20.3 14 L20 15 L19.5 15.8 L19.4 16.4 L18.8 16.9 L17.8 16.9 L17.2 17.2 L16.4 17.5 L15.3 18.4 L15.2 19.6 L15.1 20.1 L14.4 20.9 L13.8 21.7 L13.2 22.3 L12.5 23 L12.5 22.4 L12.2 21.9 L11.4 21.4 L10.9 21.1 L10.2 21 L11.1 20.1 L11.6 19.7 L12.3 19.3 L12.4 18.8 L11.9 18.4 L12.1 17.6 L11.5 17.5 L11.3 16.7 L10.1 16.4 L10 15.4 L10.2 14.7 L10.2 14.1 L9.8 13.2 L8.8 13.2 L8.8 12.5 L8.7 11.7 L7.9 11.6 L7.2 11.3 L6.2 10.7 L6 10 L6 9.5 L5.3 9.5 L4.5 10 L4.1 10.2 L3.1 10.2 L3.1 9.3 L2.2 9.6 L2.1 9.3 L1.7 9.3 L1.8 9 L1.2 8.1 L1.7 7.2 L1.8 6.8 L3.4 6.4 L3.8 4.7 L3.4 4.1 L3.4 3.6 L3.9 3.5 L3.5 3.3 L3.5 3 L4.4 2.9 L4.9 2.7 L5.2 3.3 L5.9 3.5 L6.7 3 L7.1 2.7 L6.7 2.5 L6.4 1.6 L7.3 1.9 L7.4 1.7 L8.2 1.5 L8.5 1 L8.9 1 L9 1.4 L9.2 1.7 L8.9 2.4 L9.1 2.9 L9.8 3.2 L10.8 2.9 L11.2 2.5 L11.9 2.6 L12.8 2.7 L13.2 2.1Z"/>',
 } as const;
 
 export type NomeIcone = keyof typeof ICONS;

@@ -4,7 +4,7 @@
 // DAE → Governo de Minas, FGTS → FGTS, DARF/INSS/DCTFWeb → Receita Federal, honorários → o N da Nilma; sem logo (a
 // "outra" guia), a sigla. Peça do catálogo (Logos).
 import { areaCliente as ac } from '@nads/core';
-import { LogoFgts, LogoGovernoMinas, LogoReceitaFederal, LogoSimplesNacional, MarcaN } from '@nads/ui';
+import { Icone, LogoFgts, LogoGovernoMinas, LogoReceitaFederal, LogoSimplesNacional, MarcaN } from '@nads/ui';
 import type { ReactNode } from 'react';
 import type { TipoDoQuadradinho } from '../dados/areaCliente';
 import { siglaDaGuia } from './guia';
@@ -17,6 +17,9 @@ const LOGO: Partial<Record<TipoDoQuadradinho, { logo: ReactNode; /** a fração 
   INSS: { logo: <LogoReceitaFederal />, escala: 0.92 },
   DCTFWeb: { logo: <LogoReceitaFederal />, escala: 0.92 },
   HON: { logo: <MarcaN />, escala: 0.8 },
+  // o ISS é do município (cada um com o seu brasão) e a guia avulsa não tem órgão: um ícone (29/12/2026: "icones de todos os impostos")
+  DAM: { logo: <Icone nome="predio" width="100%" height="100%" />, escala: 0.62 },
+  outra: { logo: <Icone nome="recibo" width="100%" height="100%" />, escala: 0.62 },
 };
 // a DARF virou um tipo da guia (17/11/2026, ficha todas-as-guias): o nome dela vem do ROTULO_DA_GUIA
 const NOME: Record<Exclude<TipoDoQuadradinho, ac.TipoDeGuia>, string> = { INSS: 'INSS (Receita Federal)', DCTFWeb: 'DCTFWeb (Receita Federal)' };

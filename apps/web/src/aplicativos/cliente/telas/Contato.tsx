@@ -1,11 +1,8 @@
-// O Fale com o escritório (28/12/2026, pela janela de conversa da Intercom): a pergunta e a caixa de escrever são a tela, com o aberto
-// ou fechado junto dela e o assunto a um toque; ao lado, numa coluna solta, os contatos e o horário (os setores saíram em 29/12/2026, a pedido do dono). Só desenha: o
-// estado vem de useContato.ts.
+// O Fale com o escritório: o botão do WhatsApp, que abre a conversa com a Sona, e embaixo os contatos e o horário. Até 29/12/2026 tinha
+// uma caixa de escrever com os assuntos. Só desenha: o estado vem de useContato.ts.
 import { Icone, LogoGmail } from '@nads/ui';
-import { useRef } from 'react';
-import { AjudaDaTela } from '../partes/AjudaDaTela';
-import { MarcaDaTela } from '../partes/MarcaDaTela';
-import { LinhaDoQuadro, ListaDoQuadro, Quadro } from '../partes/Quadro';
+import { MapaDoCentro } from '../partes/MapaDoCentro';
+import { LinhaDoQuadro, ListaDoQuadro } from '../partes/Quadro';
 import { WhatsAppContorno } from '../partes/WhatsAppContorno';
 import type { DaCasca } from './useAreaCliente';
 import { useContato, type DadosDoContato } from './useContato';
@@ -13,32 +10,15 @@ import './contato.css';
 
 export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?: (mensagem?: unknown) => void }) {
   const vm = useContato(props, props.contato);
-  const campo = useRef<HTMLTextAreaElement>(null);
   const whats = props.onWhatsapp;
   return (
     <>
-      <div className="cli-titulo">
-        <div><MarcaDaTela /><h1 className="page-title">Fale com o escritório</h1><AjudaDaTela /></div>
-      </div>
+      {/* sem título na tela: o menu do alto já diz onde a pessoa está (29/12/2026: "remove") */}
+      <h1 className="sr-only">Fale com o escritório</h1>
       <div className="cli-fo"><div className="cli-fo-grade">
-        <Quadro className="cli-fo-escrever">
-          <p className={'cli-fo-situacao' + (vm.situacao.aberto ? ' aberto' : '')}><i aria-hidden="true" /><b>{vm.situacao.titulo}</b>{vm.situacao.depois && <span>{vm.situacao.depois}</span>}</p>
-          <h2>O que você precisa?</h2>
-          <div className="cli-fo-assuntos" role="group" aria-label="Assunto">
-            {vm.assuntos.map(a => (
-              <button key={a.titulo} type="button" className={'cli-q-pilula cli-fo-assunto' + (a.ativo ? ' ativo' : '')} aria-pressed={a.ativo}
-                onClick={() => { vm.escolherAssunto(a.titulo); campo.current?.focus(); }}>{a.titulo}</button>
-            ))}
-          </div>
-          <div className="cli-fo-caixa">
-            <textarea ref={campo} value={vm.texto} onChange={e => vm.mudarTexto(e.target.value)} maxLength={2000} placeholder="Escreva sua mensagem…" aria-label="Mensagem para o escritório" />
-            {vm.erro && <p className="cli-fo-erro" role="alert">{vm.erro}</p>}
-            <div className="cli-fo-pe">
-              {whats && <button type="button" className="btn cli-q-pilula principal cli-sc-whats" onClick={() => whats(vm.mensagem)}><span className="cli-fo-logo" aria-hidden="true"><WhatsAppContorno /></span>Enviar pelo WhatsApp</button>}
-              <button type="button" className={'btn cli-q-pilula' + (whats ? '' : ' principal')} disabled={vm.enviando} onClick={vm.enviarPorAqui} title="A resposta chega em Solicitações">{vm.enviando ? 'Enviando…' : 'Enviar por aqui'}</button>
-            </div>
-          </div>
-        </Quadro>
+        <div className="cli-fo-lado">
+        {/* só o botão, que abre a conversa com a Sona (29/12/2026: "deixa so o botao do whatsapp aqui, que puxa pra sona") */}
+        {whats && <button type="button" className="btn cli-q-pilula principal cli-sc-whats cli-fo-whats" onClick={() => whats(vm.mensagem)}><span className="cli-fo-logo" aria-hidden="true"><WhatsAppContorno /></span>Falar pelo WhatsApp</button>}
 
         <aside className="cli-fo-dados" aria-label="Dados do escritório">
           <ListaDoQuadro>
@@ -61,6 +41,8 @@ export function Contato(props: DaCasca & { contato: DadosDoContato; onWhatsapp?:
             {vm.horarios.map(h => <LinhaDoQuadro key={h.dias} marca={<Icone nome="clock" width={18} height={18} />} nome={h.horas} sub={h.dias} />)}
           </ListaDoQuadro>
         </aside>
+        </div>
+        <MapaDoCentro rua={vm.onde.rua} link={vm.onde.mapa} />
       </div></div>
     </>
   );

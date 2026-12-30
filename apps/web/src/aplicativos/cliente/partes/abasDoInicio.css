@@ -1,0 +1,61 @@
+/* o menu do alto, no meio do cabeçalho: abas sublinhadas, sem caixa (29/12/2026: "coloca isso no cabecalho"; "remover o menu lateral e
+   deixar superior"); no celular, só as guias e os documentos, numa barrinha com a empresa */
+.cli-app .cli-abas-topo{display:flex;align-items:center;gap:12px;}
+.cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo){grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);column-gap:20px;}
+.cli-app.cli-gaveta .cli-topo > .cli-abas-topo{grid-column:2;grid-row:1;justify-self:center;}
+.cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo) > .cli-topo-dir{grid-column:3;}
+.cli-app .cli-abas-topo nav{position:relative;display:flex;gap:28px;}
+.cli-app .cli-abas-topo nav button{height:44px;margin-bottom:-1px;padding:0;border:0;border-radius:0;background:none;color:var(--ink-muted);font:inherit;font-size:17px;font-weight:500;white-space:nowrap;cursor:pointer;}
+/* o nome curto, para o tablet e o celular */
+.cli-app .cli-topo .curto{display:none;}
+.cli-app .cli-abas-topo nav button:hover{color:var(--ink);}
+.cli-app .cli-abas-topo nav button.ativa{color:var(--ink);font-weight:700;}
+.cli-app .cli-abas-fio{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);transition:transform .24s cubic-bezier(.22,1,.36,1),width .24s cubic-bezier(.22,1,.36,1);}
+/* na troca de aba a tela de baixo só aparece, sem subir em sequência (29/12/2026: "a transicao entre telas... ta estranha") */
+@keyframes cli-aparece{from{opacity:0;}}
+html[data-animacoes=parciais] .cli-app .cli-main.das-abas > *,
+html[data-animacoes=parciais] .cli-app .cli-main.das-abas :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > *{animation:cli-aparece .18s ease backwards !important;animation-delay:0s !important;}
+@media (prefers-reduced-motion:reduce){.cli-app .cli-abas-fio{transition:none;}}
+@media (max-width:767px){
+  .cli-app .cli-abas-topo.fora{display:none;}
+  .cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo.fora){grid-template-columns:minmax(0,1fr) auto;}
+  .cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo.fora) > .cli-topo-dir{grid-column:2;}
+  /* a empresa e as abas numa barrinha só, como a de baixo (29/12/2026: "deixa tudo na mesma linha", "faz algo mais bonitinho no celular
+     para aglobar esses elementos"): o logo abre o nome, o CNPJ e a troca de empresa; a aba ativa é a cápsula, que desliza */
+  .cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo:not(.fora)){grid-template-columns:auto minmax(0,1fr);column-gap:6px;min-height:0;padding:14px 18px 10px;}
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora))::after{content:"";position:absolute;inset:8px 12px 4px;z-index:-1;border:1px solid var(--cli-linha);border-radius:999px;background:var(--cli-cartao);box-shadow:0 4px 14px rgba(20,20,30,.06);pointer-events:none;}
+  .cli-app.cli-gaveta .cli-topo:has(> .cli-abas-topo:not(.fora)) > .cli-topo-dir{display:none;}
+  .cli-app.cli-gaveta .cli-topo > .cli-abas-topo{grid-column:2;grid-row:1;justify-self:stretch;min-width:0;}
+  .cli-app .cli-abas-topo nav{flex:1;gap:0;isolation:isolate;}
+  .cli-app .cli-abas-topo nav button.so-pc,.cli-app .cli-topo .longo{display:none;}
+  .cli-app .cli-topo .curto{display:inline;}
+  .cli-app .cli-abas-topo nav button{flex:1 1 0;min-width:0;height:44px;margin:0;border-radius:999px;font-size:15px;white-space:nowrap;}
+  .cli-app .cli-abas-topo nav button.ativa{font-weight:600;}
+  .cli-app .cli-abas-fio{z-index:-1;bottom:0;height:44px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);}
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora)) .cli-empresa-troca{gap:4px;min-height:44px;padding:4px 6px;border-radius:999px;}
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora)) .cli-empresa-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora)) .cli-empresa-ico{display:flex;width:32px;height:32px;}
+  /* sem logo, as iniciais dizem qual é a empresa melhor que o predinho */
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora)) .cli-empresa-ico[data-iniciais]::before{content:attr(data-iniciais);font-size:12.5px;font-weight:700;color:var(--ink);}
+  .cli-app .cli-topo:has(> .cli-abas-topo:not(.fora)) .cli-empresa-ico[data-iniciais] > svg{display:none;}
+}
+/* no tablet, o Enviar documento das outras telas fica só com o ícone, para a empresa e as abas caberem */
+@media (min-width:768px) and (max-width:1099px){
+  .cli-app .cli-abas-topo nav{gap:20px;}
+  .cli-app .cli-abas-topo nav button{font-size:16px;}
+  .cli-app .cli-topo .longo{display:none;}
+  .cli-app .cli-topo .curto{display:inline;}
+  .cli-app .cli-topo .cli-topo-enviar{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%;}
+  .cli-app .cli-topo .cli-topo-enviar span{display:none;}
+}
+
+/* abas com o fio embaixo, como as do RH (29/12/2026: "ao inves de capsula, faz o menu igual ao rh nessa questao"): A pagar, Pagas e Todas; Enviados e Recebidos */
+.cli-app .cli-menu-fio > .steps.com-indicador{flex:1;gap:30px;width:auto;min-height:50px;margin:0;padding:0;overflow:visible;border:0;border-bottom:1px solid var(--cli-fio);border-radius:0;background:none;box-shadow:none;}
+.cli-app .cli-menu-fio > .steps.com-indicador > .step-pill.step-pill{flex:none;height:auto;min-height:0;margin-bottom:-1px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;box-shadow:none;color:var(--ink-muted);font-size:16px;font-weight:400;}
+.cli-app .cli-menu-fio > .steps.com-indicador > .step-pill.step-pill:hover{color:var(--ink);}
+.cli-app .cli-menu-fio > .steps.com-indicador > .step-pill.step-pill[aria-current="true"]{border-bottom-color:var(--accent);color:var(--ink);font-weight:500;}
+.cli-app .cli-menu-fio > .steps > .indicador{display:none;}
+@media (max-width:767px){
+  .cli-app .cli-menu-fio > .steps.com-indicador{gap:0;}
+  .cli-app .cli-menu-fio > .steps.com-indicador > .step-pill.step-pill{flex:1 1 0;justify-content:center;min-width:0;}
+}

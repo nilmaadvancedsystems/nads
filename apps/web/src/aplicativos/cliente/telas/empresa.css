@@ -1,68 +1,57 @@
-/* Dados cadastrais (prefixo cli-emp-), 28/12/2026, pela ficha de empresa da Attio: uma ficha só, com a empresa no alto, os dados à
-   esquerda e os sócios à direita, separados por um fio. */
+/* Dados cadastrais (prefixo cli-emp-), 28/12/2026, pela ficha de empresa da Attio: uma ficha só. No alto a empresa e os botões; embaixo os
+   dados lado a lado, sem quadros (29/12/2026: "melhora a aparencia disso"), e os sócios. A ficha tem a altura do que há nela. */
 .cli-app .cli-emp{container-type:inline-size;}
 .cli-app .card.cli-q.cli-emp-ficha{padding:0;}
-.cli-app .cli-emp-alto{display:flex;align-items:center;gap:20px;padding:24px 32px;border-bottom:1px solid var(--cli-fio);}
-.cli-app .cli-emp-marca{display:grid;flex:none;place-items:center;width:72px;height:72px;border-radius:18px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink-muted);font-size:24px;font-weight:500;overflow:hidden;}
+.cli-app .cli-emp-alto{display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding:28px 36px;border-bottom:1px solid var(--cli-fio);}
+.cli-app .cli-emp-marca{display:grid;flex:none;place-items:center;width:64px;height:64px;border-radius:16px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink-muted);font-size:22px;font-weight:500;overflow:hidden;}
 .cli-app .cli-emp-marca img{width:100%;height:100%;padding:7px;background:#fff;object-fit:contain;}
 .cli-app .cli-emp-marca:has(> img[data-solta]){border-radius:0;background:none;overflow:visible;}
 .cli-app .cli-emp-marca > img[data-solta]{padding:0;background:none;}
 .cli-app .cli-emp-nome{flex:1;min-width:0;}
-.cli-app .cli-emp-nome h2{margin:0;font-size:30px;font-weight:500;line-height:1.2;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere;}
-.cli-app .cli-emp-nome p{margin:4px 0 0;font-size:17px;color:var(--ink-muted);}
-.cli-app .cli-emp-corpo{display:flex;flex:1;flex-direction:column;}
+.cli-app .cli-emp-nome h2{margin:0;font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere;}
+.cli-app .cli-emp-nome p{margin:3px 0 0;font-size:15px;color:var(--ink-muted);}
+.cli-app .cli-emp-alto .cli-q-pilulas{flex:none;margin:0;padding:0;}
 
-/* os dados em quadros separados por fios (29/12/2026: em linhas altas sobrava tela). Cada quadro copia; o fio é o fundo que
-   aparece no vão entre eles, e os que faltam deixam os outros crescerem */
-.cli-app .cli-emp-ficha .cli-fl-lista{display:flex;flex-wrap:wrap;flex:2;gap:1px;margin:0;padding:0;border-bottom:1px solid var(--cli-fio);list-style:none;overflow:hidden;}
-.cli-app .cli-emp-ficha .cli-fl-lista > li{position:relative;display:flex;flex:1 1 calc(25% - 1px);min-width:0;box-shadow:0 0 0 1px var(--cli-fio);}
-.cli-app .cli-emp-ficha .cli-fl-lista > li.largo{flex-basis:calc(50% - 1px);}
-.cli-app .cli-emp-dado{flex:1;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;min-width:0;min-height:112px;padding:clamp(18px,calc((100dvh / .9 - 700px) * .22),40px) 32px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+/* os dados: cada um é um botão que copia; o respiro separa um do outro e o fundo só aparece ao passar o mouse */
+.cli-app .cli-emp-ficha .cli-fl-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin:0;padding:20px;list-style:none;}
+.cli-app .cli-emp-ficha .cli-fl-lista > li{min-width:0;}
+.cli-app .cli-emp-ficha .cli-fl-lista > li.largo{grid-column:span 2;}
+.cli-app .cli-emp-dado{display:flex;flex-direction:column;gap:5px;width:100%;min-width:0;padding:12px 16px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
 .cli-app .cli-emp-dado:hover{background:var(--cli-passa);}
 .cli-app .cli-emp-dado:focus-visible{outline-offset:-3px;}
-.cli-app .cli-emp-rotulo{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink-muted);}
-.cli-app .cli-emp-valor{font-size:20px;line-height:1.35;letter-spacing:-.01em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
-.cli-app .cli-emp-nota{font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
-.cli-app .cli-emp-copia{display:inline-flex;align-items:center;gap:5px;font-size:14px;}
+.cli-app .cli-emp-rotulo{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-emp-valor{font-size:17px;font-weight:500;line-height:1.4;letter-spacing:-.005em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.cli-app .cli-emp-nota{font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-muted);}
+.cli-app .cli-emp-copia{display:inline-flex;align-items:center;gap:5px;font-size:13px;}
 .cli-app .cli-emp-copia.feito{color:var(--success-ink);}
 @media (hover:hover){
   .cli-app .cli-emp-copia:not(.feito){opacity:0;transition:opacity .12s ease;}
   .cli-app .cli-emp-dado:is(:hover,:focus-visible) .cli-emp-copia{opacity:1;}
 }
-.cli-app .cli-emp-ficha li:has(.cli-emp-mapa) .cli-emp-dado{padding-bottom:50px;}
-.cli-app .cli-emp-mapa{position:absolute;bottom:12px;left:24px;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:8px;color:var(--accent-ink,var(--accent));font-size:15px;text-decoration:none;white-space:nowrap;}
+.cli-app .cli-emp-mapa{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 0 8px;padding:5px 8px;border-radius:8px;color:var(--accent-ink,var(--accent));font-size:14px;text-decoration:none;white-space:nowrap;}
 .cli-app .cli-emp-mapa:hover{background:var(--cli-passa);}
 
 /* os sócios, lado a lado no pé da ficha */
-.cli-app .cli-emp-socios{display:flex;flex:1;flex-direction:column;gap:14px;min-width:0;padding:clamp(18px,calc((100dvh / .9 - 700px) * .22),40px) 32px 24px;}
-.cli-app .cli-emp-corpo .cli-emp-socios h3{margin:0;font-size:15px;font-weight:400;color:var(--ink-muted);}
-.cli-app .cli-emp-socios ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 64px;margin:0;padding:0;list-style:none;}
-.cli-app .cli-emp-socios li{display:flex;align-items:center;gap:14px;min-width:0;font-size:17px;}
-.cli-app .cli-emp-socios b{flex:1;min-width:0;font-weight:400;line-height:1.3;overflow-wrap:anywhere;}
-.cli-app .cli-emp-socios li > span:last-child{flex:none;font-size:20px;font-variant-numeric:tabular-nums;}
+.cli-app .cli-emp-socios{display:flex;flex-direction:column;gap:14px;min-width:0;padding:24px 36px 30px;border-top:1px solid var(--cli-fio);}
+.cli-app .cli-emp-corpo .cli-emp-socios h3{margin:0;font-size:14px;font-weight:400;color:var(--ink-muted);}
+.cli-app .cli-emp-socios ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px 40px;margin:0;padding:0;list-style:none;}
+.cli-app .cli-emp-socios li{display:flex;align-items:center;gap:14px;min-width:0;font-size:16px;}
+.cli-app .cli-emp-socios b{min-width:0;font-weight:500;line-height:1.3;overflow-wrap:anywhere;}
+.cli-app .cli-emp-socios li > b + span{flex:none;color:var(--ink-muted);font-variant-numeric:tabular-nums;}
 
-@container (max-width:900px){.cli-app .cli-emp-ficha .cli-fl-lista > li{flex-basis:calc(50% - 1px);}}
+@container (max-width:900px){.cli-app .cli-emp-ficha .cli-fl-lista{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@container (max-width:760px){
+  .cli-app .cli-emp-alto .cli-q-pilulas{flex:1 1 100%;gap:8px;overflow:visible;}
+  .cli-app .cli-emp-alto .cli-q-pilula{flex:1 1 auto;justify-content:center;height:44px;padding-inline:8px;}
+}
 @container (max-width:560px){
   .cli-app .cli-emp-alto{gap:14px;padding:18px;}
-  .cli-app .cli-emp-marca{width:56px;height:56px;border-radius:14px;font-size:19px;}
-  .cli-app .cli-emp-nome h2{font-size:22px;}
-  .cli-app .cli-emp-nome p{font-size:16px;}
-  .cli-app .cli-emp-ficha .cli-fl-lista > li,.cli-app .cli-emp-ficha .cli-fl-lista > li.largo{flex-basis:100%;}
-  .cli-app .cli-emp-dado{min-height:0;gap:3px;padding:14px 18px;}
-  .cli-app .cli-emp-valor{font-size:18px;}
-  .cli-app .cli-emp-ficha li:has(.cli-emp-mapa) .cli-emp-dado{padding-bottom:54px;}
-  .cli-app .cli-emp-mapa{bottom:4px;left:10px;min-height:44px;}
+  .cli-app .cli-emp-marca{width:52px;height:52px;border-radius:14px;font-size:18px;}
+  .cli-app .cli-emp-nome h2{font-size:20px;}
+  .cli-app .cli-emp-ficha .cli-fl-lista{grid-template-columns:minmax(0,1fr);gap:2px;padding:8px;}
+  .cli-app .cli-emp-ficha .cli-fl-lista > li.largo{grid-column:auto;}
+  .cli-app .cli-emp-dado{gap:2px;padding:10px;}
+  .cli-app .cli-emp-mapa{min-height:44px;margin:-6px 0 0 2px;}
   .cli-app .cli-emp-socios{padding:16px 18px 20px;}
 }
-
-/* a janela larga: os botões na linha do título e a ficha até embaixo, com um respiro (a página é desenhada a 90%) */
-@media (min-width:1180px){
-  .cli-app .cli-emp-cabeca{display:flex;align-items:center;justify-content:space-between;gap:16px;}
-  .cli-app .cli-emp-cabeca :is(.cli-titulo,.cli-q-pilulas){margin:0;padding:0;}
-  .cli-app .cli-main:has(.cli-emp){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
-  .cli-app .cli-emp{flex:1;display:grid;}
-}
-@media (min-width:1180px) and (max-height:980px){.cli-app .cli-main:has(.cli-emp){gap:14px;padding-top:12px;}}
-@media (max-width:1179px){.cli-app .cli-emp-cabeca .cli-q-pilulas{margin-top:14px;margin-bottom:0;}}
-@media (max-width:767px){.cli-app .cli-emp-cabeca .cli-q-pilula{height:44px;}}
 @media (prefers-reduced-motion:reduce){.cli-app .cli-emp-copia{transition:none;}}

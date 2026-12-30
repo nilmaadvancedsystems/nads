@@ -169,40 +169,59 @@ export interface PedidoDeDemissao { empregado: string; ultimoDia: string; motivo
 const DATA = /^\d{2}\/\d{2}\/\d{4}$/;
 const linhas = (titulo: string, campos: [string, string][]) => [titulo, '', ...campos.filter(([, v]) => v.trim()).map(([k, v]) => k + ': ' + v.trim())].join('\n');
 
-/** Confere o pedido de admissão; devolve o erro em português, ou '' se está bom. */
-export function erroDaAdmissao(p: PedidoDeAdmissao): string {
-  if (!p.nome.trim()) return 'Escreva o nome do novo funcionário.';
-  // (25/11/2026) o CPF é obrigatório: o pedido vai direto para o sistema de folha (RH NET), que não aceita sem ele
-  if (!empresas.cadastro.cpfValido(p.cpf)) return p.cpf.trim() ? 'Confira o CPF: os números não batem.' : 'Escreva o CPF do novo funcionário.';
-  const nascimento = deBr(p.nascimento ?? '');
-  if (!nascimento) return 'Escreva a data de nascimento (dd/mm/aaaa).';
-  const inicio = deBr(p.inicio);
-  if (inicio && nascimento.getFullYear() > inicio.getFullYear() - 14) return 'Confira a data de nascimento: a pessoa precisa ter pelo menos 14 anos.';
-  // o cadastro completo, na ordem da tela (o RH NET não libera sem isto)
+/** As etapas da admissão, uma por tela (29/12/2026: "admissao por etapas tbm"): poucos campos em cada uma. */
+export const ETAPAS_DA_ADMISSAO = [
+  { id: 'pessoa', nome: 'Quem é a pessoa' }, { id: 'mais', nome: 'Mais sobre a pessoa' }, { id: 'documento', nome: 'Documento' },
+  { id: 'endereco', nome: 'Contato e endereço' }, { id: 'trabalho', nome: 'O trabalho' },
+] as const;
+export type EtapaDaAdmissao = (typeof ETAPAS_DA_ADMISSAO)[number]['id'];
+
+/** O que falta corrigir numa etapa da admissão, em português, ou '' se está boa. O RH NET não libera sem isto. */
+export function erroDaEtapaDaAdmissao(p: PedidoDeAdmissao, etapa: EtapaDaAdmissao): string {
   const vazio = (v?: string) => !(v ?? '').trim();
-  if (vazio(p.sexo)) return 'Escolha o sexo.';
-  if (vazio(p.estadoCivil)) return 'Escolha o estado civil.';
-  if (vazio(p.racaCor)) return 'Escolha a raça/cor (pode ser "Não quero informar").';
-  if (vazio(p.escolaridade)) return 'Escolha a escolaridade.';
-  if ((p.maeNome ?? '').trim().length < 3) return 'Escreva o nome da mãe.';
-  if (vazio(p.nascCidade) || vazio(p.nascUf)) return 'Escreva a cidade e a UF de nascimento.';
-  if (vazio(p.rg)) return 'Escreva o número do RG.';
-  if (vazio(p.rgOrgao) || vazio(p.rgUf)) return 'Escreva o órgão emissor e a UF do RG.';
-  const emissao = deBr(p.rgEmissao ?? '');
-  if (!emissao || emissao.getTime() > Date.now()) return 'Escreva a data de emissão do RG (dd/mm/aaaa).';
-  if ((p.pis ?? '').trim() && (p.pis ?? '').replace(/\D/g, '').length !== 11) return 'Confira o PIS: são 11 números.';
-  const cel = (p.celular ?? '').replace(/\D/g, '');
-  if (cel.length < 10 || cel.length > 11) return 'Escreva o celular com DDD.';
-  if ((p.cep ?? '').replace(/\D/g, '').length !== 8) return 'Confira o CEP: são 8 números.';
-  if (vazio(p.logradouro)) return 'Escreva a rua (o logradouro) do endereço.';
-  if (vazio(p.numero)) return 'Escreva o número do endereço (ou S/N).';
-  if (vazio(p.bairro)) return 'Escreva o bairro.';
-  if (vazio(p.cidade) || vazio(p.uf)) return 'Escreva a cidade e a UF do endereço.';
+  if (etapa === 'pessoa') {
+    if (vazio(p.nome)) return 'Escreva o nome do novo funcionário.';
+    // (25/11/2026) o CPF é obrigatório: o pedido vai direto para o sistema de folha (RH NET), que não aceita sem ele
+    if (!empresas.cadastro.cpfValido(p.cpf)) return p.cpf.trim() ? 'Confira o CPF: os números não batem.' : 'Escreva o CPF do novo funcionário.';
+    const nascimento = deBr(p.nascimento ?? '');
+    if (!nascimento) return 'Escreva a data de nascimento (dd/mm/aaaa).';
+    const inicio = deBr(p.inicio);
+    if (inicio && nascimento.getFullYear() > inicio.getFullYear() - 14) return 'Confira a data de nascimento: a pessoa precisa ter pelo menos 14 anos.';
+    return vazio(p.sexo) ? 'Escolha o sexo.' : '';
+  }
+  if (etapa === 'mais') {
+    if (vazio(p.estadoCivil)) return 'Escolha o estado civil.';
+    if (vazio(p.racaCor)) return 'Escolha a raça/cor (pode ser "Não quero informar").';
+    if (vazio(p.escolaridade)) return 'Escolha a escolaridade.';
+    if ((p.maeNome ?? '').trim().length < 3) return 'Escreva o nome da mãe.';
+    return vazio(p.nascCidade) || vazio(p.nascUf) ? 'Escreva a cidade e a UF de nascimento.' : '';
+  }
+  if (etapa === 'documento') {
+    if (vazio(p.rg)) return 'Escreva o número do RG.';
+    if (vazio(p.rgOrgao) || vazio(p.rgUf)) return 'Escreva o órgão emissor e a UF do RG.';
+    const emissao = deBr(p.rgEmissao ?? '');
+    if (!emissao || emissao.getTime() > Date.now()) return 'Escreva a data de emissão do RG (dd/mm/aaaa).';
+    return (p.pis ?? '').trim() && (p.pis ?? '').replace(/\D/g, '').length !== 11 ? 'Confira o PIS: são 11 números.' : '';
+  }
+  if (etapa === 'endereco') {
+    const cel = (p.celular ?? '').replace(/\D/g, '');
+    if (cel.length < 10 || cel.length > 11) return 'Escreva o celular com DDD.';
+    if ((p.cep ?? '').replace(/\D/g, '').length !== 8) return 'Confira o CEP: são 8 números.';
+    if (vazio(p.cidade) || vazio(p.uf)) return 'Escreva a cidade e a UF do endereço.';
+    if (vazio(p.bairro)) return 'Escreva o bairro.';
+    if (vazio(p.logradouro)) return 'Escreva a rua (o logradouro) do endereço.';
+    return vazio(p.numero) ? 'Escreva o número do endereço (ou S/N).' : '';
+  }
   if (!p.cargo.trim()) return 'Escolha o cargo.';
   if (!(valorDoSalario(p.salario) > 0)) return 'Escreva o salário.';
   if (!DATA.test(p.inicio)) return 'Escreva a data de início (dd/mm/aaaa).';
   const horas = Number((p.horasSemana ?? '').replace(',', '.'));
-  if (!(horas > 0 && horas <= 44)) return 'Escreva as horas por semana (até 44).';
+  return horas > 0 && horas <= 44 ? '' : 'Escreva as horas por semana (até 44).';
+}
+
+/** Confere o pedido de admissão inteiro, na ordem da tela; devolve o erro em português, ou '' se está bom. */
+export function erroDaAdmissao(p: PedidoDeAdmissao): string {
+  for (const e of ETAPAS_DA_ADMISSAO) { const erro = erroDaEtapaDaAdmissao(p, e.id); if (erro) return erro; }
   return '';
 }
 /** '2500.00' vira '2500,00' (o ponto nos centavos ia como 250 mil para a folha); '2.500' continua dois mil e quinhentos */
@@ -242,7 +261,7 @@ const comSemana = (d: Date) => SEMANA[d.getDay()] + ', ' + brCurto(d) + '/' + d.
 
 /** As férias pedidas, contadas: de quando a quando, a volta, o pagamento (até 2 dias antes, art. 145 da CLT; no fim de semana, na sexta), os dias
  *  vendidos e os avisos (a data que já passou, menos de 30 dias de aviso, começar na sexta ou no sábado). Sem a data, null. */
-export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje: Date, limite = ''): { de: string; ate: string; dias: number; vende: number; volta: string; pagarAte: string; avisos: string[] } | null {
+export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje: Date, limite = '', aPartirDe = ''): { de: string; ate: string; dias: number; vende: number; volta: string; pagarAte: string; avisos: string[] } | null {
   const inicio = deBr(p.inicio);
   if (!inicio) return null;
   const dias = Number(/\d+/.exec(p.dias)?.[0] ?? 30);
@@ -256,6 +275,8 @@ export function contaDasFerias(p: Pick<PedidoDeFerias, 'inicio' | 'dias'>, hoje:
   if (faltam < 0) avisos.push('Essa data já passou.');
   else if (faltam < 30) avisos.push('Faltam ' + faltam + (faltam === 1 ? ' dia' : ' dias') + ': a lei pede o aviso de férias 30 dias antes. O escritório confere se dá.');
   // (13/11/2026: "e se o cliente quiser dar só 7 dias?") pode, como uma das partes: até 3, uma com 14 ou mais e as outras com 5 ou mais
+  // quem ainda não completou o período ('aaaa-mm' em que completa): dá para programar adiantado, mas não para sair antes
+  if (/^\d{4}-\d{2}$/.test(aPartirDe) && inicio < new Date(Number(aPartirDe.slice(0, 4)), Number(aPartirDe.slice(5, 7)) - 1, 1)) avisos.push('Ainda não pode nessa data: as férias desta pessoa são a partir de ' + aPartirDe.slice(5, 7) + '/' + aPartirDe.slice(0, 4) + '.');
   if (dias < 5) avisos.push('Menos de 5 dias não pode: cada parte das férias tem pelo menos 5 dias.');
   else if (dias > 30) avisos.push('Passa de 30 dias: as férias de um período têm no máximo 30.');
   else if (dias < 14) avisos.push('Com ' + dias + ' dias, esta é uma das partes: a lei deixa dividir as férias em até 3, uma com pelo menos 14 dias e as outras com pelo menos 5.');
@@ -480,11 +501,12 @@ export function ultimaEmpresa(lista: readonly PerfilGuardado[]): string {
 }
 
 /**
- * As abas da barra de baixo do celular (13/11/2026: "cara de app no celular"): o Início, os Documentos (se a área tem), as
- * Guias e as Solicitações; o resto fica no "Mais", que abre o menu inteiro.
+ * As abas da barra de baixo do celular (13/11/2026: "cara de app no celular"): o Início e o RH (29/12/2026: "Coloca rh no
+ * lugar, dos solicitacoes"); as guias e os
+ * documentos ficam no cabeçalho (29/12/2026) e o resto no "Mais", que abre o menu inteiro.
  */
 export function abasDoCelular<T extends string>(abas: readonly T[]): T[] {
-  const fixas = ['inicio', 'documentos', 'guias', 'chamados'] as const;
+  const fixas = ['inicio', 'dp'] as const;
   return fixas.filter(f => abas.includes(f as T)) as T[];
 }
 

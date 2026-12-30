@@ -1,0 +1,44 @@
+/* A chave do claro e escuro (29/12/2026; a história está no ChaveClaroEscuro.tsx). Keyframes com !important porque o nível de
+   animação do nads desliga o resto; aqui o movimento só acontece no toque da pessoa. */
+.cli-eclipse { --anda: 26px; position: relative; flex: none; display: block; width: 60px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--cli-linha); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* o alvo do toque passa dos 44 px sem a chave crescer */
+.cli-eclipse::after { content: ''; position: absolute; inset: -6px; }
+.cli-eclipse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eclipse-botao { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #D9820F; box-shadow: 0 1px 3px rgb(20 16 18 / 26%); }
+.noite .eclipse-botao { translate: var(--anda) 0; background: #3A3940; color: #F3EFE6; box-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
+.cli-eclipse.recolhida { --anda: 0px; width: 34px; margin: 0 auto; }
+.eclipse-botao svg { display: block; overflow: visible; }
+.eclipse-raios, .eclipse-corpo { transform-origin: 12px 12px; }
+.noite .eclipse-raios { opacity: 0; transform: scale(.4); }
+.noite .eclipse-corpo { transform: scale(1.5); }
+/* a sombra: longe do sol no claro; de lado no escuro, e o que sobra é a lua */
+.eclipse-sombra { transform: translate(-15px, 8px); }
+.noite .eclipse-sombra { transform: translate(2.9px, -2.3px) scale(.76); transform-origin: 12px 12px; }
+.eclipse-anel { opacity: 0; stroke: #F2A93B; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mexeu .eclipse-botao { animation: chave-volta .62s cubic-bezier(.5, 0, .15, 1) !important; }
+  .mexeu.noite .eclipse-botao { animation: chave-vai .62s cubic-bezier(.5, 0, .15, 1) !important; }
+  .mexeu .eclipse-sombra { animation: sombra-volta .72s ease-in-out !important; }
+  .mexeu.noite .eclipse-sombra { animation: sombra-vai .72s ease-in-out !important; }
+  .mexeu .eclipse-raios { animation: raios-volta .72s cubic-bezier(.3, 1.4, .5, 1) !important; }
+  .mexeu.noite .eclipse-raios { animation: raios-vai .3s ease-in !important; }
+  .mexeu .eclipse-anel { animation: anel-acende .72s ease-in-out !important; }
+}
+@keyframes chave-vai { from { translate: 0 0; } }
+@keyframes chave-volta { from { translate: var(--anda) 0; } }
+@keyframes sombra-vai { from { transform: translate(-15px, 8px); } 48%, 58% { transform: none; } }
+@keyframes sombra-volta { from { transform: translate(2.9px, -2.3px) scale(.76); } 42%, 52% { transform: none; } }
+@keyframes raios-vai { from { opacity: 1; transform: none; } }
+@keyframes raios-volta { from, 55% { opacity: 0; transform: scale(.4); } }
+@keyframes anel-acende { from, 28% { opacity: 0; } 46%, 58% { opacity: 1; } 78%, to { opacity: 0; } }
+
+/* o tema novo se abre num círculo a partir da chave (movimento.ts liga a classe). A tela de antes fica parada embaixo */
+html.abrindo-tema::view-transition { pointer-events: none; }
+html.abrindo-tema::view-transition-image-pair(root) { isolation: auto; }
+html.abrindo-tema::view-transition-old(root) { z-index: 0; animation: none; mix-blend-mode: normal; }
+html.abrindo-tema::view-transition-new(root) { z-index: 1; animation: tema-abre .6s cubic-bezier(.45, 0, .2, 1) both; mix-blend-mode: normal; }
+@keyframes tema-abre { from { clip-path: circle(0 at var(--abre-x) var(--abre-y)); } to { clip-path: circle(var(--abre-r) at var(--abre-x) var(--abre-y)); } }
+/* as cores novas entram de uma vez, senão o círculo abre numa página ainda no meio da troca. O :is(*, #x) só dá peso à
+   regra: os cartões têm a transição deles com !important */
+html.abrindo-tema :is(*, #x), html.abrindo-tema :is(*, #x)::before, html.abrindo-tema :is(*, #x)::after { transition: none !important; }

@@ -1,16 +1,13 @@
 /* O RH (prefixo cli-rg-), 28/12/2026, pela referência da Attio: a tabela de borda a borda, a ficha por cima dela, quem programar nas férias
    e a folhinha do mês. As peças comuns vêm de partes/quadro.css; os seletores somam classes para vencer o
    cliente.css nas classes que o tutorial usa (cli-eq-cartao, cli-eq-ferias, cli-fe-linha, cli-fat-aba). */
-.cli-app .cli-rg-cabeca{display:flex;flex-direction:column;gap:14px;min-width:0;}
-.cli-app .cli-rg-cabeca .cli-q-pilulas{margin-bottom:0;}
-.cli-app .cli-rh-barra .cli-q-pilula.principal{box-shadow:none;}
 
 /* as abas: só o texto e o fio embaixo da escolhida; o mês da folha à direita, sem mexer na altura */
 .cli-app .cli-rg-barra{display:flex;align-items:center;justify-content:space-between;gap:0 16px;min-height:50px;border-bottom:1px solid var(--cli-fio);}
 .cli-app nav.cli-rg-abas.cli-rg-abas.cli-fat-abas{align-self:stretch;width:auto;gap:30px;margin:0;padding:0;border:0;border-radius:0;background:none;}
 .cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba{flex:none;height:auto;margin-bottom:-1px;padding:0;border-bottom:2px solid transparent;border-radius:0;background:none;box-shadow:none;font-size:16px;font-weight:400;}
 .cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba:is(.ativa,:hover:not(.ativa)){background:none;box-shadow:none;}
-.cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba.ativa{border-bottom-color:var(--ink);font-weight:500;}
+.cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba.ativa{border-bottom-color:var(--accent);font-weight:500;}
 .cli-app .cli-rg-abas .cli-aba-conta{min-width:22px;height:22px;margin:0;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);font-size:13.5px;font-weight:500;line-height:22px;}
 .cli-app .cli-rg-mes{flex:none;width:220px;}
 
@@ -24,15 +21,12 @@
 
 /* a equipe: a tabela vai de borda a borda do quadro; a medida das colunas é a do quadro, não a da janela */
 .cli-app .card.cli-q.cli-reg-equipe{container-type:inline-size;align-self:start;padding:0;}
-.cli-app .cli-rg-tambem{font-size:16px;color:var(--ink-muted);}
-.cli-app .cli-rg-alto{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 24px;}
-.cli-app .cli-rg-vencendo{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--warn);font:inherit;font-size:16px;cursor:pointer;}
-.cli-app .cli-rg-vencendo:hover{background:color-mix(in srgb,var(--warn) 10%,transparent);}
-.cli-app .cli-rg-procurar{display:flex;align-items:center;gap:12px;margin-left:auto;}
-.cli-app .cli-rg-filtro{display:flex;flex:none;gap:4px;}
-.cli-app .cli-rg-filtro button{height:38px;padding:0 15px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:15px;white-space:nowrap;cursor:pointer;}
+.cli-app .cli-rg-procurar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;}
+/* cápsulas, todas numa linha (29/12/2026: "em capsulas de uma linha so"); a escolhida, no vermelho da UI ("deixa em vermelho os elementos") */
+.cli-app .cli-rg-filtro{display:flex;flex:none;gap:8px;}
+.cli-app .cli-rg-filtro button{height:36px;padding:0 15px;border:1px solid var(--cli-linha);border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:15px;white-space:nowrap;cursor:pointer;}
 .cli-app .cli-rg-filtro button:hover{background:var(--cli-passa);color:var(--ink);}
-.cli-app .cli-rg-filtro button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font-weight:500;}
+.cli-app .cli-rg-filtro button[aria-pressed="true"]{border-color:var(--btn-primary);background:var(--btn-primary);color:var(--on-accent);font-weight:500;}
 .cli-app .cli-rg-procurar .cli-busca.cli-reg-busca{flex:0 1 270px;width:270px;margin:0;}
 .cli-app .cli-rg-procurar .cli-reg-busca input[type="text"]{border-radius:99px;font-size:15px;}
 .cli-app .cli-rg-cabecalho,.cli-app .cli-q-linha.cli-rg-pessoa{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(170px,1.3fr) minmax(110px,1fr) minmax(110px,.8fr);align-items:center;gap:0 16px;}
@@ -56,14 +50,15 @@
 .cli-app .cli-rg-dado.valor{text-align:right;}
 .cli-app .cli-rg-ninguem{padding:28px 24px;border-top:1px solid var(--cli-fio);font-size:16px;color:var(--ink-muted);}
 @container (max-width:760px){
-  .cli-app .cli-rg-procurar{flex:1 1 100%;margin:0;}
   .cli-app .cli-rg-procurar .cli-busca.cli-reg-busca{flex:1 1 0;width:auto;max-width:none;}
 }
 @container (max-width:600px){
-  .cli-app .cli-rg-alto{padding:14px 18px;}
-  .cli-app .cli-rg-procurar{flex-wrap:wrap;}
-  .cli-app .cli-rg-filtro{flex:1 1 100%;flex-wrap:wrap;min-width:0;}
-  .cli-app .cli-rg-filtro button{flex:1 1 40%;height:44px;}
+  .cli-app .cli-rg-procurar{flex-direction:column;align-items:stretch;gap:12px;padding:14px;}
+  /* cabem as quatro de 360 px para cima; num celular mais estreito, a linha corre para o lado */
+  .cli-app .cli-rg-filtro{gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;}
+  .cli-app .cli-rg-filtro::-webkit-scrollbar{display:none;}
+  .cli-app .cli-rg-filtro button{flex:1 0 auto;height:40px;padding:0 6px;font-size:13px;}
+  .cli-app .cli-rg-filtro button:focus-visible{outline-offset:-2px;}
   .cli-app .cli-rg-procurar .cli-reg-busca input[type="text"]{min-height:44px;font-size:16px;}
   .cli-app .cli-rg-cabecalho,.cli-app .cli-rg-dado.tempo,.cli-app .cli-rg-selo:empty{display:none;}
   .cli-app .cli-rg-tabela{border-top:1px solid var(--cli-fio);}
@@ -189,8 +184,6 @@
 /* a tela ocupa a janela, com o respiro embaixo; A página é desenhada a 90%, daí a divisão; 72px é
    a barra do alto */
 @media (min-width:1180px){
-  .cli-app .cli-rg-cabeca{flex-direction:row;align-items:center;justify-content:space-between;}
-  .cli-app .cli-rg-cabeca .cli-titulo{padding:0;}
   .cli-app .cli-main:has(> .cli-rg-painel){min-height:calc(100dvh / .9 - 72px);padding-bottom:40px;}
   .cli-app .cli-rg-painel{flex:1;}
 }
@@ -198,7 +191,7 @@
   .cli-app .cli-main:has(> .cli-rg-painel){gap:14px;padding-top:12px;}
   .cli-app .cli-rg-painel{gap:12px;}
   .cli-app .cli-rg-barra{min-height:44px;}
-  .cli-app .cli-rg-alto{padding-block:12px;}
+  .cli-app .cli-rg-procurar{padding-block:12px;}
   .cli-app .cli-rg-painel .card:is(.cli-cf,.cli-reg-folha){padding-top:14px;}
   .cli-app .cli-rg-painel :is(.cli-cf,.cli-reg-folha) .cli-q-topo{margin-bottom:4px;}
   .cli-app .cli-reg-doc.cli-rg-doc{min-height:0;}
@@ -207,8 +200,7 @@
   .cli-app .cli-rg-barra{flex-wrap:wrap;border-bottom:0;}
   .cli-app nav.cli-rg-abas.cli-rg-abas.cli-fat-abas{flex:1 1 100%;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--cli-fio);}
   .cli-app .cli-rg-mes{width:100%;margin-top:14px;}
-  .cli-app .cli-rg-vencendo,.cli-app .cli-rg-painel .cli-q-topo .cli-q-pilula{min-height:44px;}
-  .cli-app .cli-rg-vencendo{padding:0;}
+  .cli-app .cli-rg-painel .cli-q-topo .cli-q-pilula{min-height:44px;}
   .cli-app .cli-rg-troca .icon-btn,.cli-app .cli-rg-doc .cli-rg-baixar{width:44px;height:44px;}
   .cli-app .cli-rg-doc .cli-biblioteca-abrir{min-height:44px;justify-content:center;}
 }
@@ -255,3 +247,23 @@
 }
 /* a pessoa das férias numa lista que abre */
 .cli-app .cli-pf-quem .campo-escolha{width:100%;min-height:48px;}
+
+/* os dois pedidos: no computador, à direita na linha das abas, com os botões de sempre (29/12/2026: "deixa esses botoes na tela debaixo no
+   pc"); no celular, na barrinha do alto com a empresa */
+.cli-app .cli-rh-pedidos{flex:none;margin-left:auto;padding-bottom:8px;}
+.cli-app .cli-rg-mes + .cli-rh-pedidos{margin-left:0;}
+@media (min-width:768px){.cli-app .cli-rg-barra .cli-rg-mes{margin-left:auto;padding-bottom:8px;}}
+.cli-app .cli-rh-pedidos .curto{display:none;}
+@media (max-width:1099px){.cli-app .cli-rh-pedidos .longo{display:none;}.cli-app .cli-rh-pedidos .curto{display:inline;}}
+.cli-app .cli-rh-pedidos > div{display:flex;gap:8px;}
+.cli-app .cli-rh-pedidos .btn{flex:none;white-space:nowrap;}
+/* no celular, as três abas do mesmo tamanho, com o nome no meio (29/12/2026: "menu no celular falta centralizacao") */
+@media (max-width:767px){
+  .cli-app nav.cli-rg-abas.cli-rg-abas.cli-fat-abas{gap:0;}
+  .cli-app nav.cli-rg-abas.cli-rg-abas .cli-fat-aba.cli-fat-aba{flex:1 1 auto;justify-content:center;min-width:0;font-size:15px;}
+  .cli-app .cli-rh-topo > div{display:flex;flex:1;}
+  .cli-app .cli-rh-topo button{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:7px;min-width:0;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:500;white-space:nowrap;cursor:pointer;}
+  .cli-app .cli-rh-topo button:active{background:color-mix(in srgb,var(--accent) 14%,transparent);}
+  .cli-app .cli-rh-topo button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .cli-app .cli-rh-topo button svg{flex:none;color:var(--accent);}
+}

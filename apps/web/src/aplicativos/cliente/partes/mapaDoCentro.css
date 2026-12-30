@@ -1,0 +1,44 @@
+/* A maquete do centro (prefixo cli-mapa-), com o desenho do site da contabilidade: em cima os telhados e as árvores aparecem recortados
+   contra o fundo da página (a máscara mapa-telhados), e embaixo o mapa acaba em cantos redondos */
+.cli-app .cli-mapa{position:relative;width:100%;}
+.cli-app .cli-mapa-corte{display:flow-root;overflow:clip;border-radius:0 0 20px 20px;}
+/* por fora do recorte, cobre o fio que a borda do filme deixa em cima e dos lados */
+.cli-app .cli-mapa::after{content:"";position:absolute;inset:-1px -1px 0;border:solid var(--cli-fundo);border-width:3px 3px 0;pointer-events:none;}
+.cli-app .cli-mapa-quadro{position:relative;width:100%;container-type:inline-size;}
+.cli-app .cli-mapa-cidade{position:relative;}
+.cli-app .cli-mapa-cidade img{display:block;width:100%;height:auto;}
+.cli-app .cli-mapa-cidade video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s;pointer-events:none;}
+.cli-app .cli-mapa-cidade video.toca{opacity:1;}
+.cli-app .cli-mapa-cidade::after{content:"";position:absolute;inset:0;background:var(--cli-fundo);mask:url(./mapa/mapa-telhados-celular.webp) 0 0 / 100% 100% no-repeat;pointer-events:none;}
+
+/* as etiquetas: --x e --y são o pé da haste, em % da imagem; a letra e a haste crescem com o mapa. São sempre claras, como o mapa */
+.cli-app .cli-mapa-marca{position:absolute;z-index:1;left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);width:0;height:0;font-size:max(12px,3.4cqw);color:#1D1C1F;text-decoration:none;pointer-events:none;}
+.cli-app .cli-mapa-marca::before{content:"";position:absolute;left:-.09em;bottom:0;width:.18em;height:calc(var(--haste) + .5em);border-radius:.1em;background:#FFF;box-shadow:0 2px 6px rgb(0 0 0 / 30%);}
+.cli-app .cli-mapa-marca::after{content:"";position:absolute;left:-.3em;bottom:-.3em;width:.6em;height:.6em;border-radius:50%;background:#FFF;box-shadow:0 1px 5px rgb(0 0 0 / 35%);}
+.cli-app .cli-mapa-marca b{position:absolute;bottom:var(--haste);left:calc(var(--abre,1.2em) * -1);padding:.4em .9em .46em;border-radius:99px;background:#FFF;box-shadow:0 6px 18px rgb(0 0 0 / 20%);font-weight:600;line-height:1.15;white-space:nowrap;}
+.cli-app .cli-mapa-marca:is(.tdeb,.farma,.mercado) b{right:calc(var(--abre,1.2em) * -1);left:auto;}
+.cli-app .cli-mapa-marca.nilma{z-index:2;font-size:max(14px,4.2cqw);pointer-events:auto;}
+.cli-app .cli-mapa-marca.nilma::before,.cli-app .cli-mapa-marca.nilma::after{background:var(--btn-primary);}
+.cli-app .cli-mapa-marca.nilma b{left:0;padding:.55em 1.1em .62em;border-radius:1.1em;background:var(--btn-primary);color:var(--on-accent);text-align:center;translate:-50% 0;transition:background-color .2s;}
+.cli-app .cli-mapa-marca.nilma:hover b{background:var(--btn-primary-hover);}
+.cli-app .cli-mapa-marca.nilma small{display:block;margin-top:.2em;font-size:.76em;font-weight:500;color:inherit;}
+.cli-app .cli-mapa-marca.nilma{--x:34.6;--y:25;--haste:4cqw;}
+.cli-app .cli-mapa-marca.tdeb{--x:20.6;--y:37.7;--haste:6cqw;}
+.cli-app .cli-mapa-marca.pink{--x:47.4;--y:36.6;--haste:5cqw;}
+.cli-app .cli-mapa-marca.farma{--x:25.4;--y:51;--haste:2.6cqw;--abre:1.5em;}
+.cli-app .cli-mapa-marca.mercado{--x:84.6;--y:53.8;--haste:6cqw;}
+.cli-app .cli-mapa-fonte{position:absolute;z-index:1;right:0;bottom:10px;left:0;width:fit-content;margin:0 auto;padding:.25em .9em;border-radius:99px;background:rgb(255 255 255 / 82%);font-size:12px;color:#3A393D;}
+.cli-app .cli-mapa-fonte a{color:inherit;text-underline-offset:3px;}
+
+@media (min-width:700px){   /* a vista deitada, mais perto: sobram as beiradas da imagem */
+  .cli-app .cli-mapa-corte{aspect-ratio:1/.695;}
+  .cli-app .cli-mapa-quadro{width:126%;margin:-5% 0 0 -19%;}
+  .cli-app .cli-mapa-cidade::after{mask-image:url(./mapa/mapa-telhados.webp);}
+  .cli-app .cli-mapa-marca{font-size:max(12px,1.35cqw);}
+  .cli-app .cli-mapa-marca.nilma{font-size:max(14px,1.7cqw);--x:37.4;--y:26;--haste:2.2cqw;}
+  .cli-app .cli-mapa-marca.tdeb{--x:30;--y:41.8;--haste:3.9cqw;--abre:.5em;}
+  .cli-app .cli-mapa-marca.pink{--x:43.6;--y:39.4;--haste:2.8cqw;}
+  .cli-app .cli-mapa-marca.farma{--x:32.2;--y:54.9;--haste:1.1cqw;--abre:.6em;}
+  .cli-app .cli-mapa-marca.mercado{--x:62.9;--y:57.2;--haste:2.8cqw;--abre:5em;}
+  .cli-app .cli-mapa-marca.mercado b{right:auto;left:calc(var(--abre) * -1);}
+}

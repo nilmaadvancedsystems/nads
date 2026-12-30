@@ -32,11 +32,10 @@ const NO_APP = import.meta.env.VITE_APLICATIVO === 'app-cliente';
 export type IdAba = 'inicio' | 'documentos' | 'guias' | 'dp' | 'chamados' | 'faturamento' | 'empresa' | 'contato';
 /** As abas do menu; as do Administrativo (12/11/2026: o Faturamento, os Dados cadastrais e o Fale com o escritório, que
  *  eram janelas) vêm embaixo do título dele. */
-export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo?: boolean }[] = [
+export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo?: boolean; /** está no cabeçalho: não repete no menu (29/12/2026: "documentos e guias pode tirar") */ noTopo?: boolean }[] = [
   // (17/11/2026: "remove esse boa tarde e esse inicio ... uma tela de guias e documentos la") era Visão geral; (28/12/2026: "esses 3 ficaram meio q a mesma coisa") os três com nome curto e diferente
   { id: 'inicio', rotulo: 'Início', icone: 'home' },
-  { id: 'documentos', rotulo: 'Documentos', icone: 'pastaAberta' },
-  { id: 'guias', rotulo: 'Guias', icone: 'recibo' },
+  { id: 'documentos', rotulo: 'Documentos', icone: 'pastaAberta', noTopo: true },
   { id: 'dp', rotulo: 'RH', icone: 'equipe' }, // (16/11/2026: "muda isso para RH") era Registro
   { id: 'chamados', rotulo: 'Solicitações', icone: 'mensagem' },
   // com os impostos do ano dentro (23/11/2026: "impostos entram dentro do faturamento")
@@ -46,7 +45,8 @@ export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo
 ];
 /** O que a aba aberta pelo irPara já faz ao abrir: abrir a conversa de um chamado, ou o formulário com o assunto e o título. */
 export interface PedidoDaTela { chamado?: string; /** Guias já em "Todas" (o aviso de guia nova) */ todas?: true; novoChamado?: { tipo: ac.TipoDeChamado; titulo: string; /** qual documento, já escolhido (a certidão que vence) */ documento?: string }; /** a busca já preenchida (a busca geral, 13/11/2026) */ busca?: string }
-const APELIDOS: Record<string, IdAba> = { agenda: 'guias', vencimentos: 'guias', enviar: 'documentos', falar: 'contato', impostos: 'faturamento' };
+// a tela Guias veio para o Início, em Minhas guias (29/12/2026); os links e os avisos com /guias continuam abrindo
+const APELIDOS: Record<string, IdAba> = { guias: 'inicio', agenda: 'inicio', vencimentos: 'inicio', enviar: 'documentos', falar: 'contato', impostos: 'faturamento' };
 
 export function useAreaCliente() {
   const { token = '', aba } = useParams();
@@ -68,7 +68,8 @@ export function useAreaCliente() {
   // (26/11/2026: "tem como eu fazer um jeito de remover isso da tela em algum botao? caso a pessoa ja tenha pago") as guias
   // que o cliente marcou "Já paguei" neste aparelho saem do "A pagar" em todas as abas
   const [pagasAqui, setPagasAqui] = useState(() => guiasPagasAqui(token));
-  useEffect(() => { setPagasAqui(guiasPagasAqui(token)); }, [token]);
+  const tokenDaTela = useRef(token);
+  useEffect(() => { tokenDaTela.current = token; setPagasAqui(guiasPagasAqui(token)); }, [token]);
   useEffect(() => { const novas = adotarMarcasAntigas(token, areaBruta.guias); if (novas) setPagasAqui(novas); }, [token, areaBruta.guias]);
   const area = useMemo(() => (pagasAqui.size ? { ...areaBruta, guias: semAsPagasAqui(areaBruta.guias, pagasAqui) } : areaBruta), [areaBruta, pagasAqui]);
   // (28/12/2026) a Central de documentos (e a busca por documento) continua com todas: o "Já paguei" tira só do "A pagar"
@@ -85,10 +86,10 @@ export function useAreaCliente() {
   // as abas que este link consegue mostrar (o banco ainda não tem documentos do escritório nem o pessoal)
   // os Dados cadastrais só com a ficha da empresa (o banco ainda não tem)
   // a Central de documentos sempre (12/11/2026, a biblioteca: as guias, o DP, as DANFEs e o que o cliente enviou também moram lá)
-  const abas = ABAS.filter(a => (a.id !== 'dp' || area.secoes.dp) && (a.id !== 'empresa' || !!area.ficha));
+  const abas = ABAS.filter(a => (a.id !== 'dp' || area.secoes.dp) && (a.id !== 'empresa' || !!area.ficha) && (a.id !== 'faturamento' || !oculto('faturamento.tela')) && (a.id !== 'chamados' || !oculto('chamados.tela')));
   const pedida: IdAba = ABAS.find(a => a.id === aba)?.id ?? APELIDOS[aba ?? ''] ?? 'inicio';
-  // escondida: o enviar documento mora em Solicitações; o resto volta para a Visão geral
-  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'documentos' ? 'chamados' : 'inicio';
+  // escondida: Solicitações abre o Fale com o escritório; o resto volta para o Início
+  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'chamados' ? 'contato' : 'inicio';
   // no celular o menu é uma gaveta (como no protótipo): abre pelo ☰ e fecha ao escolher uma aba
   const [menuAberto, setMenuAberto] = useState(false);
   // no PC a lateral recolhe só para os ícones, como a do app (Vitor, 17/10/2026: "coloca pra esconder a aba lateral assim
@@ -124,7 +125,7 @@ export function useAreaCliente() {
   // o número ao lado do item do menu, como no protótipo: os documentos novos e as guias vencidas
   const contadores: Partial<Record<IdAba, number>> = {
     documentos: docsNaoVistos.filter(d => pastaDoDocumento(d) !== 'guias').length,
-    guias: guias.filter(g => g.situacao === 'vencida').length,
+    inicio: guias.filter(g => g.situacao === 'vencida').length,
   };
   const escritorio = area.resumo?.escritorio ?? {};
 
@@ -227,7 +228,6 @@ export function useAreaCliente() {
   }, [conta, sair, vez]);
   const outrasEmpresas = comAsDaConta([...perfis, ...exemplos], conta?.empresas ?? [], token).map(p => ({ ...p, iniciais: iniciaisDaEmpresa(p.nome), quando: p.usadoEm ? diaRelativo(p.usadoEm, hoje) : '' }));
   const trocarDeEmpresa = (outro: string) => { setMenuAberto(false); navegar('/cliente/' + encodeURIComponent(outro) + '/' + atual); window.scrollTo(0, 0); };
-  const esquecerEmpresa = (outro: string) => { const lista = lerPerfis().filter(p => p.token !== outro); guardarPerfis(lista); setPerfis(lista); };
 
   // a busca geral (13/11/2026): o índice do que a área tem; o Ctrl+K (ou a barra "/", fora de um campo) abre
   const [buscaAberta, setBuscaAberta] = useState(false);
@@ -266,7 +266,7 @@ export function useAreaCliente() {
   // quem já viu escolhe a tela logo no começo (28/12/2026)
   const [jaViu, setJaViu] = useState(false);
   const abrirTutorial = () => { setMenuAberto(false); setSoDaTela(null); setJaViu(jaViuOTutorial(token)); setTutorial(modoDaTela()); };
-  const temNaArea = { folha: !!area.pessoal?.historico?.length, faturamento: !!area.faturamento?.empresas?.length };
+  const temNaArea = { folha: !!area.pessoal?.historico?.length, faturamento: !!area.faturamento?.empresas?.length && !oculto('faturamento.tela') };
   const passosDe = (aba: string) => passosComDados(passosDaTela(modoDaTela(), idsDasAbas.split(','), aba), temNaArea);
   const temDaTela = passosDe(atual).length > 0;
   const abrirDaTela = (aba: string = atual) => { setMenuAberto(false); setSoDaTela(passosQueExistem(passosDe(aba), s => !!acharParte(s))); setTutorial(modoDaTela()); };
@@ -330,25 +330,33 @@ export function useAreaCliente() {
     const vistos = docsNovos.map(d => 'dv-' + d.id).filter(id => novas.has(id));
     guardarLidas(token, [...soAsQueAindaExistem(novas, avisos), ...vistos]);
   };
-  // abriu Documentos (ou Guias): os novos daquela tela ficam vistos e o aviso deles sai do sino
-  const novosDaqui = docsNaoVistos.filter(d => (pastaDoDocumento(d) === 'guias' ? 'guias' : 'documentos') === atual);
+  // abriu Documentos (ou as guias, pelo aviso): os novos daquela tela ficam vistos e o aviso deles sai do sino
+  const lugar = aba === 'guias' ? 'guias' : atual;
+  const novosDaqui = docsNaoVistos.filter(d => (pastaDoDocumento(d) === 'guias' ? 'guias' : 'documentos') === lugar);
   const chaveDosNaoVistos = novosDaqui.map(d => d.id).join(',');
   useEffect(() => {
     if (!chaveDosNaoVistos || !area.carregado) return;
-    guardar(new Set([...lidas, ...novosDaqui.map(d => 'dv-' + d.id), ...avisos.filter(n => n.id.startsWith('docs-') && n.ir === atual).map(n => n.id)]));
-  }, [atual, chaveDosNaoVistos, area.carregado]); // eslint-disable-line react-hooks/exhaustive-deps
+    guardar(new Set([...lidas, ...novosDaqui.map(d => 'dv-' + d.id), ...avisos.filter(n => n.id.startsWith('docs-') && n.ir === lugar).map(n => n.id)]));
+  }, [lugar, chaveDosNaoVistos, area.carregado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     token, area, todasAsGuias, hoje, logo: area.logo, aba: atual, abas,
     /** "Já paguei": a guia sai do "A pagar" neste aparelho */
-    marcarGuiaPaga: (id: string) => { const g = areaBruta.guias.find(x => x.id === id); if (g) setPagasAqui(guardarGuiaPaga(token, g)); },
+    /** guarda na hora; a tela só tira a guia da lista depois do `antes` (o carimbo batendo nela, 29/12/2026) */
+    marcarGuiaPaga: (id: string, antes?: Promise<void>) => {
+      const g = areaBruta.guias.find(x => x.id === id);
+      if (!g) return;
+      const novas = guardarGuiaPaga(token, g);
+      // trocou de empresa no meio: a lista na tela já é outra
+      if (antes) void antes.then(() => { if (tokenDaTela.current === token) setPagasAqui(guiasPagasAqui(token)); }); else setPagasAqui(novas);
+    },
     // a barra de baixo do celular (13/11/2026): as abas principais e o "Mais", aceso quando a aba aberta não está nela
     abasDeBaixo: abasDoCelular(abas.map(a => a.id)).map(id => {
       const a = abas.find(x => x.id === id)!;
-      return { id, icone: a.icone, rotulo: ROTULO_CURTO[id] ?? a.rotulo, ativa: atual === id, conta: contadores[id] ?? 0 };
+      return { id, icone: a.icone, rotulo: a.rotulo, ativa: atual === id, conta: contadores[id] ?? 0 };
     }),
     maisAtivo: !abasDoCelular(abas.map(a => a.id)).includes(atual),
-    outrasEmpresas, trocarDeEmpresa, esquecerEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta, noApp: NO_APP, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
+    outrasEmpresas, trocarDeEmpresa, conta, sair, saindo, veio, reabrir, irParaAPorta, noApp: NO_APP, iniciais: iniciaisDaEmpresa(empresa), contadores, menuAberto, setMenuAberto, recolhida, alternarLateral, irPara, empresa, cnpj, rotuloDoDocumento, exemplos: area.exemplos,
     secoes: area.secoes, temFicha: !!area.ficha,
     // o "Marcar como lidas" não alcança o que pede ação (22/12/2026)
     avisos, naoLidas: naoLidas.length, lida, haParaMarcar: naoLidas.some(n => !pedeAcao(n.id)),
@@ -391,7 +399,6 @@ export function useAreaCliente() {
     seloDoRegime: seloDoRegime(area.ficha?.regime ?? area.faturamento?.empresas?.[0]?.regime ?? ''),
     /** abre outra empresa pelo link colado; devolve o erro em português, ou '' */
     abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório enviou.'; trocarDeEmpresa(t); return ''; },
-    copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
     tutorial: {
       modo: tutorial, abrir: abrirTutorial, daTela: temDaTela ? abrirDaTela : null,
       passos: passosDoTutorialMemo, jaViu, abrirTela: abrirTelaNoTutorial, telas: tutorial ? telasComTutorial(tutorial, abas).filter(a => passosDe(a.id).length > 0) : [],
@@ -413,9 +420,6 @@ export function useAreaCliente() {
     contato: { ...escritorio, whatsapp: WHATSAPP_DO_ESCRITORIO, whatsappLink: linkDoWhatsapp(WHATSAPP_DO_ESCRITORIO), equipe: area.atendimento?.equipe ?? 'Nilma Contabilidade', horario: area.atendimento?.horario ?? '', setores: area.atendimento?.setores ?? [] },
   };
 }
-
-/** o rótulo na barra de baixo do celular, onde cabe pouco */
-const ROTULO_CURTO: Partial<Record<IdAba, string>> = { chamados: 'Pedidos' };
 
 export type AreaCliente = ReturnType<typeof useAreaCliente>;
 /** o que cada aba recebe da casca */

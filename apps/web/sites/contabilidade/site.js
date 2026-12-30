@@ -785,23 +785,55 @@ function areaDoCliente() {
   if (!armada) andar();
 }
 
-/** O pedaço da cidade. O mapa espera com as ruas e as casas prontas; quando ele está à vista, os vizinhos brotam do chão (a
-    D'Farma, a Pink Bijoux e o Mercado), as etiquetas deles aparecem, o prédio do escritório sobe por último e a plaquinha com o
-    nome pousa em cima dele. Uma vez só. */
+/** A maquete do centro. Enquanto a parte passa pela tela, a cidade vai se afastando devagar, com o escritório no meio; as
+    etiquetas entram uma por uma quando ela está à vista, a do escritório por último. */
 function escritorio() {
-  cena('.mapa-quadro', quadro => {
-    const casas = todos('.mapa-casa', quadro);
-    const etiquetas = todos('.mapa-ponto', quadro);
-    const predio = um('.mapa-pino', quadro);
-    const placa = um('.mapa-placa', quadro);
+  if (!um('.mapa')) return;
+  animate('.mapa-cidade, .mapa-marcas', { scale: [1.16, 1], ease: 'linear', autoplay: rolando('.mapa', COLA, 'bottom top', 'bottom bottom') });
+  cena('.mapa', mapa => {
+    const vizinhos = todos('.mapa-marca:not(.mm-nilma)', mapa);
+    const casa = um('.mm-nilma', mapa);
     const some = { from: 0, to: 1, duration: 180, ease: 'linear' };
     const tl = linhaDoTempo();
-    tl.add(casas, { opacity: some, scaleY: [0.1, 1], duration: 520, ease: viva(), delay: stagger(140) }, 0)
-      .add(etiquetas, { opacity: { from: 0, to: 1, duration: 260, ease: 'linear' }, y: [14, 0], duration: 480, delay: stagger(140) }, 380)
-      .add(predio, { opacity: some, scaleY: [0.1, 1], duration: 640, ease: viva() }, 800)
-      .add(placa, { opacity: some, y: [-34, 0], duration: 600, ease: ASSENTAR }, 1150);
-    return { tl, elementos: [predio, placa, ...casas, ...etiquetas] };
-  }, 'bottom-=40% center');
+    tl.add(vizinhos, { opacity: some, scale: [0.3, 1], duration: 560, ease: viva(), delay: stagger(150) }, 0)
+      .add(casa, { opacity: some, scale: [0.3, 1], duration: 720, ease: viva() }, 520);
+    return { tl, elementos: [casa, ...vizinhos] };
+  }, 'bottom-=38% top+=30%');
+}
+
+/** O filme do mapa: os carros e as pessoas andando na maquete. Só é buscado quando o mapa está chegando à tela (e nunca com
+    menos movimento ou com a economia de dados ligada), toca só enquanto ele está à vista e cobre a imagem quando começa.
+    São três arquivos: o de pé, para o celular; o deitado; e o deitado mais fino (AV1), para tela grande de aparelho que
+    abre esse formato sem esforço. */
+function filmeDoMapa() {
+  const filme = um('.mapa-filme');
+  if (!filme || semMovimento || window.navigator.connection?.saveData) return;
+  const emPe = window.matchMedia('(max-width: 699px)');
+  let aVista = false;
+  let fino;   // se dá para usar o fino; perguntado uma vez só
+  const escolher = async () => {
+    if (emPe.matches) return filme.dataset.alta;
+    if (window.innerWidth * window.devicePixelRatio < 1600 || !window.navigator.mediaCapabilities) return filme.dataset.larga;
+    fino ??= window.navigator.mediaCapabilities.decodingInfo({
+      type: 'file',
+      video: { contentType: 'video/mp4; codecs="av01.0.13M.08"', width: 2560, height: 1536, bitrate: 6e6, framerate: 60 }
+    }).then(r => r.supported && r.smooth && r.powerEfficient, () => false);
+    return (await fino) ? filme.dataset.fina : filme.dataset.larga;
+  };
+  const tocar = async () => {
+    const qual = await escolher();
+    if (filme.getAttribute('src') !== qual) {
+      filme.classList.remove('toca');
+      filme.src = qual;
+    }
+    if (aVista) filme.play().catch(() => {});   // o aparelho pode não deixar (bateria fraca): fica a imagem
+  };
+  filme.addEventListener('playing', () => filme.classList.add('toca'));
+  new IntersectionObserver(([e]) => {
+    aVista = e.isIntersecting;
+    if (aVista) tocar(); else filme.pause();
+  }, { rootMargin: '400px 0px' }).observe(filme);
+  emPe.addEventListener('change', () => { if (filme.getAttribute('src')) tocar(); });
 }
 
 /** A frase do escritório e o parágrafo dela acendem palavra por palavra, colados à rolagem, na altura em que se lê: cada
@@ -1368,7 +1400,7 @@ function maqueteViva() {
     ['Contato e endereço', [['Celular', '(38) 90000-0000'], ['CEP', '39550-000'], ['Cidade', 'Taiobeiras'], ['UF', 'MG']]],
     ['O trabalho', [['Cargo', 'Atendente'], ['Salário', 'R$&nbsp;2.000,00'], ['Início', '18/01/2027'], ['Contrato', 'Experiência']]],
   ];
-  const admissao = passo => abrir('Solicitar admissão', '<div class="m-passos">' + PASSOS.map(([nome], k) => '<span class="' + (k < passo ? 'feito' : k === passo ? 'on' : '') + '" data-f="admissao" data-v="' + k + '"><i>' + (k < passo ? icone('visto') : k + 1) + '</i></span>').join('') + '</div><b class="m-h3">' + PASSOS[passo][0] + '</b><div class="m-campos">' + PASSOS[passo][1].map(c => campo(...c)).join('') + '</div>',
+  const admissao = passo => abrir('Solicitar admissão', '<div class="m-passos">' + PASSOS.map((_, k) => '<span class="' + (k < passo ? 'feito' : k === passo ? 'on' : '') + '" data-f="admissao" data-v="' + k + '"><i>' + (k < passo ? icone('visto') : k + 1) + '</i></span>').join('') + '</div><b class="m-h3">' + PASSOS[passo][0] + '</b><div class="m-campos">' + PASSOS[passo][1].map(c => campo(...c)).join('') + '</div>',
     (passo ? botao('admissao', 'Voltar', { valor: passo - 1 }) : '') + (passo < 3 ? botao('admissao', 'Continuar', { forte: true, valor: passo + 1 }) : botao('admitir', 'Enviar ao escritório', { forte: true })));
   const PESSOAS = { 'Colaborador 1': ['Atendente', '03/02/2025', 'Pode tirar'], 'Colaborador 2': ['Vendas', '12/08/2024', 'Volta em 12/01'], 'Colaborador 3': ['Caixa', '01/10/2025', 'Pode tirar'] };
   const ferias = { quem: 'Colaborador 1', dias: '30', inicio: '01/02' };
@@ -1527,6 +1559,7 @@ if (semMovimento) {
   profundidade();
   departamentos();
   escritorio();
+  filmeDoMapa();
   fraseQueAcende();
   comQuem();
   comoComecar();
