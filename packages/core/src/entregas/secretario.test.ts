@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, aosPedacos, quantasPartes, porcentoDoEnvio, TAMANHO_DA_PARTE, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
+import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, statusDoArquivo, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, aosPedacos, quantasPartes, porcentoDoEnvio, TAMANHO_DA_PARTE, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
 
 describe('Ajudar o Claude', () => {
   const a = { nome: 'ALFA COMERCIO LTDA', cliente: '1 - ALFA COMERCIO LTDA', codigo: '1' };
@@ -79,6 +79,19 @@ describe('envio para o Claudio Secretario', () => {
     expect(andamentoDoEnvio({ status: 'qualquer' }).status).toBe('enviando');
     expect(ondeVai({ competencia: '2026-09', cliente: '' })).toBe('Claudio Secretario › 2026-09 › Enviados pelo nads');
     expect(ondeVai({ competencia: '2026-09', cliente: '58 - TORNEARIA' })).toBe('Claudio Secretario › 2026-09 › 58 - TORNEARIA');
+  });
+
+  it('o histórico do Drive tem só três status: arquivando, arquivado e erro', () => {
+    const agora = new Date('2026-12-30T12:00:00Z');
+    const de = (d: Record<string, unknown>) => statusDoArquivo(envioFeitoDoDocumento('x', { nome: 'x.pdf', criadoEm: '2026-12-30T11:58:00Z', ...d }), agora);
+    expect(de({ status: 'enviando' })).toEqual({ status: 'arquivando', detalhe: 'Subindo' });
+    expect(de({ status: 'enviando', criadoEm: '2026-12-30T11:00:00Z' })).toEqual({ status: 'erro', detalhe: 'Não terminou de subir' });
+    expect(de({ status: 'pendente' }).status).toBe('arquivando');
+    expect(de({ status: 'pronto' })).toEqual({ status: 'arquivando', detalhe: 'Recebido, esperando a vez' });
+    expect(de({ status: 'pronto', arquivamento: { situacao: 'arquivado', codigo: '58', cliente: 'TORNEARIA', subpasta: 'CONTÁBIL/EXTRATOS' } })).toEqual({ status: 'arquivado', detalhe: '58 - TORNEARIA › CONTÁBIL › EXTRATOS' });
+    expect(de({ status: 'pronto', arquivamento: { situacao: 'duplicado' } }).status).toBe('arquivado');
+    expect(de({ status: 'pronto', arquivamento: { situacao: 'nao_identificado', motivo: 'sem CNPJ' } })).toEqual({ status: 'erro', detalhe: 'Não deu para saber de qual cliente é (sem CNPJ)' });
+    expect(de({ status: 'erro', erro: 'faltou parte' })).toEqual({ status: 'erro', detalhe: 'faltou parte' });
   });
 
   it('meus envios: onde foi parar e a pasta pelo caminho', () => {

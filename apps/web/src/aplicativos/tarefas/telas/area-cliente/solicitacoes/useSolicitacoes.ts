@@ -14,6 +14,7 @@ import {
   FILTROS_DA_SITUACAO, FILTROS_DO_TIPO, areaDoAnexo, contagemPorSituacao, estrelas, filtrarSolicitacoes, filtroInicial,
   passosDaSolicitacao, rotuloDoTipo, textoDaResposta, type FiltroDaSituacao, type FiltroDoTipo,
 } from '../../../dados/solicitacoesDaArea';
+import { chegadaDaSolicitacao, filaDaSolicitacao } from '../../../dados/hojeDaArea';
 import { mensagemDoErro } from '../base/comum';
 import { useNovidade } from '../../../../../comum/novidades';
 import { useOperador } from '../../../casca/operador';
@@ -48,7 +49,11 @@ export function useSolicitacoes() {
   const linhas = useMemo(() => filtrarSolicitacoes(todos.lista, { situacao: filtro, tipo, busca }), [todos.lista, filtro, tipo, busca]);
   const conta = useMemo(() => contagemPorSituacao(todos.lista, { tipo, busca }), [todos.lista, tipo, busca]);
   const aberto: ChamadoNaEquipe | null = abertoId ? todos.lista.find(c => c.id === abertoId) ?? null : null;
-  const area = areaEscolhida ?? (aberto ? areaDoAnexo(aberto.tipo) : 'societario');
+  // (29/12/2026: "apenas faca de como as informacoes chegam para o usuario da contabilidade") o pedido em campos, o recálculo
+  // guia a guia e o ponto em que o cliente vê o pedido: só no dev
+  const legivel = useNovidade('chegada-da-area-do-cliente');
+  // a guia recalculada é do Fiscal (o pedido chega como "documento", que cairia no Societário)
+  const area = areaEscolhida ?? (aberto ? (legivel && ac.ehRecalculo(aberto) ? 'fiscal' : areaDoAnexo(aberto.tipo)) : 'societario');
 
   // o Hoje leva para ?abrir=<id do chamado> (26/11/2026): abre o painel uma vez, tira o parâmetro do endereço e, se a
   // solicitação não cabe no filtro atual, passa para "Todas"
@@ -76,12 +81,27 @@ export function useSolicitacoes() {
 
   function limparResposta() { setResposta(''); setAnexo(null); setAreaEscolhida(null); envio.limpar(); }
 
+  /**
+   * Responder ou pôr "em andamento" tira o pedido do RH de "Enviada" na tela do cliente, que passa a ler "Vista pelo DP". Quem
+   * não é do DP confirma antes (29/12/2026: "se foi atendida ou vista pelo dp"; nunca dizer vista sem o DP ter visto).
+   */
+  async function podeDeixarVista(c: ChamadoNaEquipe): Promise<boolean> {
+    if (!legivel || !ac.deixariaVistaSemODp(c, doDp)) return true;
+    return !!(await modal<boolean>({ titulo: 'O cliente vai ler "Vista pelo DP"', corpo: 'Este pedido é do DP e ninguém de lá abriu ainda. Se você seguir, o cliente passa a ver o pedido como visto pelo DP.',
+      botoes: [{ rotulo: 'Seguir assim mesmo', valor: true, variante: 'btn-outline' }, { rotulo: 'Deixar para o DP', valor: false, variante: 'btn-primary' }] }));
+  }
+
   return {
     exemplos: repo.exemplos,
     carregando: !todos.carregada,
     erro: todos.erro,
     total: todos.lista.length,
     linhas,
+    /** a linha da lista e o alto da janela como se lê: o recálculo diz quantas guias; o pedido do RH, de quem é e quando */
+    chegada: (c: ChamadoNaEquipe) => (legivel ? chegadaDaSolicitacao(c, filaDaSolicitacao(c) ?? 'cliente') : null),
+    legivel,
+    /** o ponto em que o cliente vê o pedido do RH agora ('' nos outros tipos e fora do dev) */
+    noCliente(c: ChamadoNaEquipe) { const e = legivel ? ac.etapaNoCliente(c) : null; return e == null ? '' : ac.ETAPAS_NO_CLIENTE[e]; },
     filtro, setFiltro: (f: FiltroDaSituacao) => setEscolhido(f),
     filtros: FILTROS_DA_SITUACAO.map(f => ({ valor: f.valor, rotulo: f.rotulo, conta: conta[f.valor] })),
     tipo, setTipo, tipos: FILTROS_DO_TIPO,
@@ -124,6 +144,7 @@ export function useSolicitacoes() {
     async responder(concluir = false) {
       const c = aberto;
       if (!c || enviando || (!resposta.trim() && !anexo)) return;
+      if (!(await podeDeixarVista(c))) return;
       const previa = textoDaResposta(resposta, anexo ? anexo.name : null);
       if (previa.length > ac.MAIOR_TEXTO_DO_CHAMADO) { toast('A resposta passa de ' + ac.MAIOR_TEXTO_DO_CHAMADO + ' caracteres.'); return; }
       const codigo = c.codigos[0];
@@ -179,6 +200,8 @@ export function useSolicitacoes() {
       catch (e) { toast('Não deu para marcar o passo: ' + mensagemDoErro(e)); }
     },
     async mudarSituacao(id: string, situacao: ac.SituacaoDoChamado) {
+      const c = todos.lista.find(x => x.id === id);
+      if (c && (situacao === 'em andamento' || situacao === 'respondido') && !(await podeDeixarVista(c))) return;
       try { await repo.mudarSituacao(id, situacao); toast('Solicitação: ' + ac.ROTULO_DA_SITUACAO_DO_CHAMADO[situacao].toLowerCase() + '.'); }
       catch (e) { toast('Não deu para mudar a situação: ' + mensagemDoErro(e)); }
     },

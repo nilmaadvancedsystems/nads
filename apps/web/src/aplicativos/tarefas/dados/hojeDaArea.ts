@@ -77,6 +77,12 @@ export interface ItemDaFila {
   tom: TomDaEspera;
   /** a solicitação do DP (admissão, férias, demissão): o responsável é o do DP */
   doDp: boolean;
+  /** o que é, em poucas palavras, embaixo do título ("Extrato Sicoob de 11/2026"); só com a chegada legível */
+  oQue?: string;
+  /** o que fazer agora ("Conferir 4 arquivos", "Recalcular e mandar a guia nova"); só com a chegada legível */
+  fazer?: string;
+  /** os arquivos do mês da empresa juntos numa linha só: abre a Relação do mês já nela (`primeiro`: um arquivo do lote, para quem não tem a Relação) */
+  relacao?: { codigo: number; competencia: string; primeiro: string };
 }
 
 /** Quantos dias de espera viram atenção e atraso em cada fila (a equipe responde rápido; o cliente tem mais folga). */
@@ -105,7 +111,52 @@ export function filaDaSolicitacao(c: Pick<ChamadoNaEquipe, 'situacao' | 'mensage
   return ultima?.de === 'escritorio' ? 'cliente' : 'equipe';
 }
 
-export function filaDoHoje(d: { chamados: readonly ChamadoNaEquipe[]; recebidos: readonly RecebidoDoCliente[]; agora: Date }): ItemDaFila[] {
+const TIPO_DO_DP: Record<string, string> = { admissao: 'Admissão', ferias: 'Férias', demissao: 'Demissão' };
+const mmAaaa = (competencia: string) => competencia.slice(5, 7) + '/' + competencia.slice(0, 4);
+const algumas = (nomes: readonly string[], n = 4) => nomes.slice(0, n).join(', ') + (nomes.length > n ? ' e mais ' + (nomes.length - n) : '');
+
+/**
+ * O que é e o que fazer em cada solicitação (29/12/2026: "apenas faca de como as informacoes chegam para o usuario da
+ * contabilidade"): o recálculo diz as guias; o pedido do RH diz de quem é, quando e o próximo passo. Sai do texto que a Área
+ * do Cliente monta (@nads/core, areaCliente/chegada.ts).
+ */
+export function chegadaDaSolicitacao(c: ChamadoNaEquipe, fila: FilaDoHoje): { titulo: string; oQue: string; fazer: string } {
+  const pedido = c.mensagens.find(m => m.de === 'cliente')?.texto ?? '';
+  const esperaOCliente = 'Esperando o cliente responder';
+  if (ac.ehRecalculo(c)) {
+    const guias = ac.guiasDoRecalculo(pedido);
+    return {
+      titulo: guias.length ? 'Recalcular ' + guias.length + (guias.length === 1 ? ' guia vencida' : ' guias vencidas') : c.titulo,
+      oQue: algumas(guias.map(g => g.imposto + ' ' + g.competencia + ' para ' + g.pagarEm), 2),
+      fazer: fila === 'equipe' ? 'Recalcular e mandar a guia nova' : esperaOCliente,
+    };
+  }
+  const tipo = TIPO_DO_DP[c.tipo];
+  if (tipo) {
+    const campos = ac.pedidoEmCampos(pedido).campos, campo = (...nomes: string[]) => campos.find(x => nomes.includes(x.rotulo))?.valor ?? '';
+    const falta = ac.passosDoTipo(c.tipo).find(p => !c.passos[p]);
+    // o título que a Área monta já diz de quem é e quando; aqui vai o resto que decide o trabalho
+    const resto = c.tipo === 'ferias' ? [campo('Dias'), campo('Adiantar metade do 13º') === 'Sim' ? 'adianta metade do 13º' : '']
+      : c.tipo === 'admissao' ? [campo('Início') && 'começa em ' + campo('Início'), campo('Salário') && 'salário ' + campo('Salário'), campo('Contrato')]
+        : [campo('Motivo'), campo('Aviso prévio')];
+    return {
+      titulo: c.titulo,
+      oQue: [tipo, ...resto].filter(Boolean).join(' · '),
+      fazer: fila !== 'equipe' ? esperaOCliente : ac.etapaNoCliente(c) === 0 ? 'Abrir o pedido (o cliente ainda vê Enviada)' : falta ? 'Próximo passo: ' + falta : 'Concluir o pedido',
+    };
+  }
+  return { titulo: c.titulo, oQue: ac.TIPOS_DE_CHAMADO.find(t => t.valor === c.tipo)?.rotulo ?? '', fazer: fila === 'equipe' ? 'Responder o cliente' : esperaOCliente };
+}
+
+export function filaDoHoje(d: {
+  chamados: readonly ChamadoNaEquipe[]; recebidos: readonly RecebidoDoCliente[]; agora: Date;
+  /** a chegada legível (a novidade chegada-da-area-do-cliente): o que é e o que fazer em cada linha, e os arquivos do mês juntos */
+  legivel?: boolean;
+  /** o nome do banco no cadastro da empresa, pelo id que vem no nome do arquivo */
+  banco?: (codigo: number, id: string) => string;
+  /** a equipe já deu o visto neste documento do mês (Documentos › Relação do mês): os arquivos dele saem da fila */
+  conferido?: (r: RecebidoDoCliente, competencia: string, item: string) => boolean;
+}): ItemDaFila[] {
   const dias = (iso: string) => Math.max(0, Math.floor((d.agora.getTime() - Date.parse(iso)) / DIA)) || 0;
   const itens: ItemDaFila[] = [];
   for (const c of d.chamados) {
@@ -113,13 +164,22 @@ export function filaDoHoje(d: { chamados: readonly ChamadoNaEquipe[]; recebidos:
     if (!fila) continue;
     const desde = c.mensagens[c.mensagens.length - 1]?.em || c.atualizadoEm || c.criadoEm;
     const n = dias(desde);
-    itens.push({ fila, id: c.id, titulo: c.titulo, empresa: c.empresa, codigo: c.codigos[0] ?? null, desde, dias: n, tom: tomDaEspera(fila, n), doDp: TIPOS_DO_DP.includes(c.tipo) });
+    itens.push({ fila, id: c.id, titulo: c.titulo, empresa: c.empresa, codigo: c.codigos[0] ?? null, desde, dias: n, tom: tomDaEspera(fila, n), doDp: TIPOS_DO_DP.includes(c.tipo),
+      ...(d.legivel ? chegadaDaSolicitacao(c, fila) : {}) });
   }
-  for (const r of d.recebidos) {
-    if (r.recusa || r.aprovado) continue;
+  const comVisto = (r: RecebidoDoCliente) => { const a = d.legivel && d.conferido ? ac.arquivoDaRelacao(r.nome) : null; return !!a && d.conferido!(r, a.competencia, a.item); };
+  const paraRevisar = d.recebidos.filter(r => !r.recusa && !r.aprovado && dias(r.recebidoEm) <= REVISAR_ATE_DIAS && !comVisto(r));
+  const { lotes, soltos } = d.legivel ? ac.lotesDaRelacao(paraRevisar, d.banco) : { lotes: [], soltos: paraRevisar };
+  for (const r of soltos) {
     const n = dias(r.recebidoEm);
-    if (n > REVISAR_ATE_DIAS) continue;
-    itens.push({ fila: 'revisar', id: r.id, titulo: r.guia || r.nome, empresa: r.empresa, codigo: r.codigo, desde: r.recebidoEm, dias: n, tom: tomDaEspera('revisar', n), doDp: false });
+    itens.push({ fila: 'revisar', id: r.id, titulo: r.guia || r.nome, empresa: r.empresa, codigo: r.codigo, desde: r.recebidoEm, dias: n, tom: tomDaEspera('revisar', n), doDp: false,
+      ...(d.legivel ? { oQue: ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? '', fazer: 'Conferir e aprovar ou recusar' } : {}) });
+  }
+  // o mês que o cliente mandou pelo Enviar documentos: uma linha por empresa e mês, não uma por arquivo
+  for (const l of lotes) {
+    const n = dias(l.desde);
+    itens.push({ fila: 'revisar', id: l.id, titulo: 'Documentos de ' + mmAaaa(l.competencia), empresa: l.empresa, codigo: l.codigo, desde: l.desde, dias: n, tom: tomDaEspera('revisar', n), doDp: false,
+      oQue: algumas(l.documentos), fazer: 'Conferir ' + l.quantos + (l.quantos === 1 ? ' arquivo' : ' arquivos'), relacao: { codigo: l.codigo, competencia: l.competencia, primeiro: l.ids[0] } });
   }
   // o que espera há mais tempo primeiro
   return itens.sort((a, b) => a.desde.localeCompare(b.desde));

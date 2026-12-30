@@ -21,6 +21,8 @@
 //      (siegSaidas, a mesma fonte da relação de faturamento do Fiscal; ouvidas a partir de janeiro do ano passado, para
 //      o acumulado do ano comparar com o ano passado) e o regime (o limite do Simples/MEI); e o painel do mês, pelo
 //      resumo das notas (siegNotas) das empresas com link: a venda por dia, os maiores clientes e as operações.
+//   8. a relação de documentos do mês (29/12/2026): resumo/relacao, do cadastro do nads (o segmento, os bancos, o que a
+//      empresa não manda e o visto da equipe), só para a empresa com o checklist ligado no cadastro (relacaoNaArea).
 //
 // As guias de DAS/DAE do espelho são do envios-do-nads.js (ids das-/dae-…): este robô nunca as apaga nem regrava; só
 // mexe nas guias com tipo 'FGTS'.
@@ -895,6 +897,17 @@ function iniciarAreaDoCliente(db, log) {
       else if (await hashAtual(ref, token + '/resumo/ficha')) { await ref.delete(); hashes.set(token + '/resumo/ficha', ''); }
     } catch (e) { log('Ficha: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     try { await impostosAntigos(token); } catch (e) { log('Impostos antigos: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
+    // a relação de documentos do mês (29/12/2026, a integração com o nads): a da primeira empresa do link (a que recebe os
+    // envios), tirada do cadastro do nads. Só sai para a empresa que o escritório ligou no cadastro (relacaoNaArea) e que tem
+    // os bancos gravados; sem isso o resumo sai e o cliente segue na janela de sempre. O visto da equipe (relacaoConferidos)
+    // volta para o cliente por aqui: o ouvinte do cadastro põe o link na fila a cada mudança.
+    try {
+      const e0 = empresas[0];
+      const relacao = e0 ? doCore().relacaoDoDocumentoDoCadastro(Number(e0.codigo), cadastroPorCodigo.get(Number(e0.codigo)) || null, hoje) : null;
+      const ref = espelhoDe(token).collection('resumo').doc('relacao');
+      if (relacao) { if (await gravar(token, 'resumo/relacao', Object.assign({}, relacao, { atualizadoEm: agora }), 'relacao')) gravados++; }
+      else if (await hashAtual(ref, token + '/resumo/relacao')) { await ref.delete(); hashes.set(token + '/resumo/relacao', ''); }
+    } catch (e) { log('Relação de documentos: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     // os parcelamentos ativos (plano do Acessórias, 18/11/2026, ficha parcelamentos; frase do dono: "Serve, seguir"); sem nenhum, o resumo sai
     try {
       const lista = [];
@@ -1712,7 +1725,13 @@ function iniciarAreaDoCliente(db, log) {
       const v = R.validarPedidoDeEnvio(atual.data());
       const token = v.envio ? v.envio.token : '';
       const linkSnap = token ? await espelhoDe(token).get() : null;
-      const d = R.decidirEnvio(v, { linkExiste: !!(linkSnap && linkSnap.exists), contagem: limites.envios, dia: hojeIso() });
+      // a empresa com o checklist do mês ligado (a primeira do link, a que recebe os envios) tem o teto maior do dia
+      const primeira = Number((((linkSnap && linkSnap.exists && linkSnap.data().codigos) || [])[0]));
+      let comRelacao = false;
+      try { comRelacao = prontos.cadastro && !!doCore().relacaoDoDocumentoDoCadastro(primeira, cadastroPorCodigo.get(primeira) || null, new Date()); } catch (e) { log('Área do Cliente: a relação da empresa não foi lida -', e.message); }
+      const d = R.decidirEnvio(v, { linkExiste: !!(linkSnap && linkSnap.exists), contagem: limites.envios, dia: hojeIso(), comRelacao });
+      // o cadastro ainda não carregou e o envio passaria do teto comum: espera (a caixa é relida), em vez de jogar fora
+      if (d.acao === 'descartar' && !v.erro && linkSnap && linkSnap.exists && !prontos.cadastro) return;
       if (d.acao === 'descartar') {
         log('Área do Cliente: envio descartado (' + d.motivo + ')');
         await doc.ref.delete();

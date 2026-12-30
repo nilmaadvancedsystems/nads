@@ -250,6 +250,20 @@ export interface CadastroDaEmpresa {
    */
   contasDeVendas?: Partial<Record<SegmentoFiscal, string>>;
   /**
+   * O que a empresa NÃO precisa mandar da relação de documentos (29/12/2026: "na empresa, vai existir uma configuracao de relacao
+   * de documentos. Por padrao vem marcado"): os ids dos itens desmarcados; sem o campo, vale a relação inteira do segmento.
+   */
+  relacaoDesmarcados?: string[];
+  /** os documentos a mais que esta empresa manda (areaCliente.EXTRAS_DA_RELACAO: cupons, CT-e, energia…; 30/12/2026) */
+  relacaoExtras?: string[];
+  /** o que a equipe conferiu na mão em Área do Cliente › Documentos (o documento pode ter chegado por fora): '2026-11:entradas' */
+  relacaoConferidos?: string[];
+  /**
+   * O checklist do mês ligado na Área do Cliente desta empresa (29/12/2026, a integração com o nads): só com ele o robô leva a
+   * relação ao espelho e o "Enviar documento" do cliente vira o checklist; sem ele, o cliente segue na janela de sempre.
+   */
+  relacaoNaArea?: boolean;
+  /**
    * A conta de taxas da maquininha e a conta do caixa das vendas no cartão (Vitor, 21/12/2026: "nessa tela inicial vc ja pede tudo
    * que precisa pra fazer as tarefas e dessa maneira o usuario so sai importando e fazendo o fluxo"): a etapa Vendas no cartão pede
    * na primeira vez, junto com as bandeiras, e grava aqui; sem a etapa Contas contábeis.

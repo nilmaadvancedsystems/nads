@@ -18,6 +18,7 @@ import { MeusEnvios } from './MeusEnvios';
 import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from './MenuDeContexto';
 import { useEnvioAoSecretario } from './useEnvioAoSecretario';
 import { VisualizadorDePlanilha } from './VisualizadorDePlanilha';
+import { SeusEnvios } from './SeusEnvios';
 import { SolteAqui } from './SolteAqui';
 import { useExploradorDoDrive, type VmDrive } from './useExploradorDoDrive';
 
@@ -405,7 +406,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     <MenuSuspenso icone="upload" rotulo="Enviar" direita dica="Enviar arquivos para a pasta Claudio Secretario (a próxima rodada do arquivamento põe na pasta do cliente)"
       itens={[
         { rotulo: 'Enviar para o Claudio Secretário…', icone: 'upload', onClick: () => envio.abrir() },
-        { rotulo: 'Meus envios (para onde foram)', icone: 'clock', onClick: envio.verMeus },
+        { rotulo: 'Seus envios', icone: 'clock', onClick: envio.verMeus },
       ]} />
   );
   const corpo: ReactNode = naRaiz ? (
@@ -438,7 +439,8 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           ) : <Lista vm={vm} aoMenu={abrirMenu} acima={false} baixarMarcados={baixarMarcados} />}
         </div>
         <div className="drive-lado">
-        <SolteAqui arrastando={soltando} aoReceber={fs => void envio.enviarDireto(fs)} />
+        <SolteAqui arrastando={soltando} aoReceber={envio.abrir} aoClicar={() => envio.abrir()} />
+        <SeusEnvios vm={envio} />
         <aside className="card drive-sobre">
           <div className="card-head"><h3>Sobre</h3></div>
           <ul className="drive-sobre-lista">
@@ -495,15 +497,11 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       onKeyDown={teclas} onDragOver={arrastando} onDragLeave={ev => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setSoltando(false); }} onDrop={soltar}>
       {vm.erro && <Alerta naLinha titulo="" texto={vm.erro} />}
       {corpo}
-      {vm.pedidos.length + envio.envios.length > 0 || vm.atualizandoMapa ? (
+      {/* os envios em andamento já aparecem em Seus envios (o quadro da raiz ou a janela) */}
+      {vm.pedidos.length > 0 || vm.atualizandoMapa ? (
         <div className="drive-pedidos" role="status" aria-live="polite">
           {vm.atualizandoMapa && <div className="drive-pedido"><span className="drive-girando" aria-hidden="true" />{vm.atualizandoMapa}</div>}
           {vm.pedidos.map(p => <div key={p.id} className="drive-pedido"><span className="drive-girando" aria-hidden="true" />{p.texto}</div>)}
-          {envio.envios.map(p => (
-            <div key={p.id} className={'drive-pedido' + (p.erro ? ' com-erro' : '')}>
-              {p.erro ? <Icone nome="alert" className="drive-ico" /> : <span className="drive-girando" aria-hidden="true" />}{p.texto}
-            </div>
-          ))}
         </div>
       ) : null}
       {soltando && !naRaiz && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}

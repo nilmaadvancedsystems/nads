@@ -9,8 +9,9 @@
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
 import { textoDoRecalculo } from './recalculo';
 import { textoDasFerias } from './regras';
-import { areaCliente as ac, formatos, mandei, tarefas } from '@nads/core';
+import { areaCliente as ac, demo, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
+import { ponteDaAreaDeExemplo } from '../../../comum/ponteDaAreaDeExemplo';
 import { type ContaDoCliente, AREA_VAZIA, TODAS_AS_SECOES, type DocumentoDoCliente, type EstadoDaArea, type RepoAreaCliente } from './areaCliente';
 import { documentoFormatado, estadoDoEspelho } from './espelho';
 import { crcDoPix } from './pixDaGuia';
@@ -155,7 +156,7 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
       { id: 'p2', tipo: 'DCTFWeb', nome: 'INSS da folha (DCTFWeb)', competencia: ac.competenciaDoMesDeVencimento(mesDe(emDias(hoje, -28))), valor: 1980.3, pagoEm: br(emDias(hoje, -28)), temComprovante: true },
     ],
     documentos: documentosDeExemplo(hoje),
-    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: 'sicoob', marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
+    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: demo.BANCO_DEMO.id, marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
     certificado: { tipo: 'A1', titular: 'PERSONALY COMPANY LTDA', validoAte: iso(emDias(hoje, 25)) },
     pessoal: pessoalDeExemplo(hoje), documentosDp: documentosDpDeExemplo(hoje), faturamento: faturamentoDeExemplo(hoje), logo: LOGO_DE_EXEMPLO,
     danfes: [
@@ -454,6 +455,35 @@ function areaEmDia(hoje: Date): EstadoDaArea {
     emitidas: [guia('DAS', passado, 8412.60), guia('FGTS', passado, 2150.40), guia('DAS', retrasado, 7905.25), guia('FGTS', retrasado, 2098.10), guia('DAE', retrasado, 148.90)] };
 }
 
+/**
+ * O exemplo ligado ao exemplo da equipe (comum/ponteDaAreaDeExemplo.ts, 29/12/2026): o que o cliente mandou e pediu aqui fica
+ * na ponte, e o que a equipe fez no nads de exemplo volta: a resposta, o passo do pedido, a aprovação e a recusa do arquivo, e
+ * a relação de documentos do cadastro (o que a empresa manda e o que já foi conferido).
+ */
+function comAPonte(e: EstadoDaArea): EstadoDaArea {
+  const p = ponteDaAreaDeExemplo.ler();
+  if (!p.pedidos.length && !p.arquivos.length && !p.relacao && !p.relacaoDoNads) return e;
+  const arquivos = new Map(p.arquivos.map(a => [a.id, a]));
+  const pedidos = p.pedidos.map((c): ac.ChamadoDoCliente => {
+    const passo = ac.passoAtual(c.tipo, c.passos);
+    return {
+      id: c.id, tipo: c.tipo, titulo: ac.tituloDoChamado(c.tipo, c.mensagens[0]?.texto ?? ''), situacao: c.situacao,
+      // o cliente só lê "Escritório" (o nome de quem respondeu é da equipe)
+      mensagens: c.mensagens.map(m => ({ de: m.de, autor: m.de === 'cliente' ? 'Você' : 'Escritório', texto: m.texto, em: m.em })),
+      ...(passo ? { passo } : {}),
+    };
+  });
+  const dosPedidos = new Set(pedidos.map(c => c.id));
+  return {
+    ...e,
+    envios: [...p.arquivos.filter(a => !e.envios.some(x => x.id === a.id)), ...e.envios.map(x => arquivos.get(x.id) ?? x)],
+    chamados: [...pedidos, ...e.chamados.filter(c => !dosPedidos.has(c.id))],
+    // a relação chega como no banco: o que o cadastro do nads mandou, lido pela mesma função do espelho; com o checklist
+    // desligado na empresa de teste não há relação, e o Enviar documento volta a ser a janela de sempre
+    relacao: p.relacaoDoNads ? ac.lerRelacaoDoEspelho(p.relacao) : e.relacao,
+  };
+}
+
 /** O repositório de exemplo: guarda tudo na memória da página (recarregou, volta ao começo), um estado por token. */
 export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()): RepoAreaCliente {
   // quem "entrou" no exemplo (a entrada sem o link, 23/12/2026) e quem quer saber
@@ -481,6 +511,9 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     ouvintes.get(token)?.forEach(o => o());
   };
   let proximo = 100;
+  // o id não repete nem depois de recarregar (o que foi para a ponte do exemplo continua lá)
+  const novoId = (letra: string) => letra + Date.now().toString(36) + proximo++;
+  const ligado = (token: string) => token === TOKEN_DE_EXEMPLO && ponteDaAreaDeExemplo.ligada();
 
   return {
     assinar(token, aoMudar) {
@@ -489,35 +522,45 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
       // os tickets do Mandei das empresas do link (11/11/2026), os do exemplo do Mandei neste navegador
       const avisar = () => {
         const e = de(token)!;
-        aoMudar({ ...e, tickets: mandei.ticketsDaArea(mandeiExemplo.tickets(), (e.resumo?.empresas ?? []).map(x => x.codigo), agora()) });
+        const comTickets = { ...e, tickets: mandei.ticketsDaArea(mandeiExemplo.tickets(), (e.resumo?.empresas ?? []).map(x => x.codigo), agora()) };
+        aoMudar(ligado(token) ? comAPonte(comTickets) : comTickets);
       };
       if (!ouvintes.has(token)) ouvintes.set(token, new Set());
       ouvintes.get(token)!.add(avisar);
       const pararMandei = mandeiExemplo.assinar(avisar);
+      const pararPonte = ligado(token) ? ponteDaAreaDeExemplo.assinar(avisar) : () => undefined;
       avisar();
-      return () => { ouvintes.get(token)?.delete(avisar); pararMandei(); };
+      return () => { ouvintes.get(token)?.delete(avisar); pararMandei(); pararPonte(); };
     },
     async enviar(token, tipo, arquivos) {
       const recebidoEm = agora().toISOString();
-      mudar(token, e => ({ ...e, envios: [...arquivos.map(a => ({ id: 'e' + proximo++, nome: a.name, tipo, tamanho: a.size, recebidoEm })), ...e.envios] }));
+      const novos = arquivos.map(a => ({ id: novoId('e'), nome: a.name, tipo, tamanho: a.size, recebidoEm }));
+      mudar(token, e => ({ ...e, envios: [...novos, ...e.envios] }));
+      if (ligado(token)) ponteDaAreaDeExemplo.mudar(p => ({ ...p, arquivos: [...novos, ...p.arquivos] }));
     },
     async removerEnvios(token, ids) {
       const fora = new Set(ids);
       mudar(token, e => ({ ...e, envios: e.envios.filter(x => !fora.has(x.id)) }));
+      if (ligado(token)) ponteDaAreaDeExemplo.mudar(p => ({ ...p, arquivos: p.arquivos.filter(x => !fora.has(x.id)) }));
     },
     async abrirChamado(token, { tipo, texto }) {
       // a foto da admissão (quando vem) fica só no pedido do banco; aqui o texto do pedido já diz que ela foi junto
       if (!de(token) || ac.erroDoNovoChamado(tipo, texto)) return '';
-      const id = 'c' + proximo++;
+      const id = novoId('c');
       const chamado: ac.ChamadoDoCliente = {
         id, tipo, titulo: ac.tituloDoChamado(tipo, texto), situacao: 'aberto',
         mensagens: [{ de: 'cliente', autor: 'Você', texto: texto.trim(), em: agora().toISOString() }],
       };
       mudar(token, e => ({ ...e, chamados: [chamado, ...e.chamados] }));
+      const em = chamado.mensagens[0].em;
+      if (ligado(token)) ponteDaAreaDeExemplo.mudar(p => ({ ...p, pedidos: [{ id, tipo, situacao: 'aberto', passos: {}, mensagens: [{ de: 'cliente', autor: 'Você', texto: texto.trim(), em }], criadoEm: em, atualizadoEm: em }, ...p.pedidos] }));
       return id;
     },
     async responderChamado(token, id, texto) {
       if (!texto.trim()) return;
+      const quando = agora().toISOString();
+      if (ligado(token)) ponteDaAreaDeExemplo.mudar(p => ({ ...p, pedidos: p.pedidos.map(c => c.id !== id || c.situacao === 'concluido' ? c
+        : { ...c, situacao: 'aberto' as const, atualizadoEm: quando, mensagens: [...c.mensagens, { de: 'cliente' as const, autor: 'Você', texto: texto.trim(), em: quando }] }) }));
       mudar(token, e => ({
         ...e,
         chamados: e.chamados.map(c => c.id !== id || !ac.chamadoAceitaResposta(c) ? c
