@@ -49,6 +49,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-reinicio-'));
 (async () => {
   // ================= ocupado.js =================
   const conta = (chave, texto) => ocupado.contaComoOcupado({ chave, texto });
+  igual('a extração do compactado grande não segura a saída (ela continua na volta)', conta('arquivador-novo-extrair', 'Extraindo PESSOA.rar (7,4 GB)'), false);
   igual('conta: o SIEG baixando', conta('sieg', 'SIEG: XMLs de 236'), true);
   igual('conta: o arquivador novo arquivando', conta('arquivador-novo', 'Arquivando 39 arquivo(s) da Claudio Secretario'), true);
   igual('conta: o FGTS emitindo', conta('fgts', 'Emitindo FGTS 1/3 — EMPRESA'), true);

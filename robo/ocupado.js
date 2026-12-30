@@ -36,6 +36,8 @@ const PROTOCOLO = 1;
 const NAO_CONTA = [
   // o modo, o ritmo do Drive, a pasta de controle e a leitura da pasta (que só recomeça na próxima partida)
   { chave: /^arquivador-novo-(modo|controle|ritmo|leitura)$/ },
+  // a extração do compactado grande leva horas, é cortada no pedido de saída e continua de onde parou na volta (30/12/2026)
+  { chave: /^arquivador-novo-extrair$/ },
   // a rotina das 9h roda em outro processo; o G: fora é o vigia do Drive esperando
   { chave: /^(rotina|drive)$/ },
   { texto: /^\s*(esperando|arquivamento esperando)\b/i },
