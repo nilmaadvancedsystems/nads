@@ -24,7 +24,7 @@ const ESCRITORIO = 'Nilma Contabilidade';
 const LARGURAS_DA_DRE = [18.7, 18.7, 18.7, 13.3, 15, 15.9, 15.3, 14.3, 13.9, 15.3, 15.3, 15.3, 13.9, 15.7, 15.3, 12.7, 15, 11.7, 13.9, 12.7, 12.7, 15, 15, 15.6, 15.6, 12.7, 13.9, 13, 12.7, 15, 17.3, 11.4, 13, 13, 12.7, 12.7, 13.9, 16.7];
 const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 /** as colunas dos meses nos blocos da aba de lucros */
-const DE_DOIS_EM_DOIS = ['B', 'D', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V', 'X'];
+export const DE_DOIS_EM_DOIS = ['B', 'D', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V', 'X'];
 
 /** a largura como o Excel grava (os caracteres mais os 5 px da margem): quebrada de outro jeito, o leitor da tela erra o tamanho */
 const larguraDoExcel = (w: number) => Math.trunc(w) + 0.7109375;

@@ -151,13 +151,12 @@ export function useModuloDefis() {
       const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';
       baixarBytes(pronta.bytes, arquivo, tipoDoArquivo(arquivo));
     },
-    /** as duas páginas do cliente, com a logo */
+    /** o PDF do cliente, em duas páginas (30/12/2026) */
     async baixarParaOCliente() {
       if (!pronta?.bytes) return;
-      const arquivo = 'Resumo do ano ' + ano + ' - ' + base.codigo + '.xlsx';
       try {
-        const { LOGO_NILMA_JPG_BASE64, LOGO_NILMA_PROPORCAO } = await import('../fiscal/partes/relatorioPgdasLogo');
-        baixarBytes(await defis.defisParaOCliente(pronta.bytes, { jpgEmBase64: LOGO_NILMA_JPG_BASE64, proporcao: LOGO_NILMA_PROPORCAO }), arquivo, tipoDoArquivo(arquivo));
+        const { desenharResumoDoAno } = await import('./resumoDoAnoPdf');
+        baixarBytes(new Uint8Array(await desenharResumoDoAno(await defis.numerosDoCliente(pronta.bytes, ano, nome))), 'Resumo do ano ' + ano + ' - ' + base.codigo + '.pdf', 'application/pdf');
       } catch (e) { aviso({ titulo: 'Não baixou', texto: e instanceof Error ? e.message : String(e), tom: 'erro' }); }
     },
   };
