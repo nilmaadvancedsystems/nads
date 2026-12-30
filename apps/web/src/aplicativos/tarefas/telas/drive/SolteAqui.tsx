@@ -1,0 +1,32 @@
+// O botão grande do Drive, acima do Sobre (30/12/2026: "remove esse arquivador e coloca um botao bem grande, SOLTE O ARQUIVO AQUI"):
+// solta (ou escolhe no clique) e o arquivo já vai para o Claudio Secretário, sem janela; o andamento aparece no canto. A mesma
+// peça abre a janela "Enviar para o Claudio Secretário" (tamanho médio) e, com arquivos já escolhidos, vira uma linha.
+import { Icone } from '@nads/ui';
+import { useRef, useState, type DragEvent } from 'react';
+
+export function SolteAqui({ arrastando, aoReceber, tamanho = 'grande', titulo = 'SOLTE O ARQUIVO AQUI', texto = 'Colocando os arquivos aqui, eles são armazenados automaticamente' }: {
+  /** há arquivo sendo arrastado pela página */
+  arrastando: boolean;
+  aoReceber: (fs: File[]) => void;
+  /** grande: o do Drive; medio: o da janela; linha: a janela com arquivos já escolhidos */
+  tamanho?: 'grande' | 'medio' | 'linha';
+  titulo?: string;
+  texto?: string;
+}) {
+  const campo = useRef<HTMLInputElement>(null);
+  const [emCima, setEmCima] = useState(false);
+  const temArquivos = (ev: DragEvent) => Array.from(ev.dataTransfer.types).includes('Files');
+  return (
+    <>
+      <button type="button" className={'drive-solte' + (tamanho === 'grande' ? '' : ' ' + tamanho) + (arrastando || emCima ? ' chamando' : '') + (emCima ? ' em-cima' : '')} onClick={() => campo.current?.click()}
+        onDragOver={ev => { if (temArquivos(ev)) { ev.preventDefault(); setEmCima(true); } }}
+        onDragLeave={ev => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setEmCima(false); }}
+        onDrop={ev => { setEmCima(false); if (temArquivos(ev)) { ev.preventDefault(); aoReceber(Array.from(ev.dataTransfer.files)); } }}>
+        <Icone nome={tamanho === 'linha' ? 'plus' : 'upload'} />
+        <b>{titulo}</b>
+        {texto && <span>{texto}</span>}
+      </button>
+      <input ref={campo} type="file" multiple hidden aria-hidden="true" tabIndex={-1} onChange={ev => { const fs = Array.from(ev.target.files ?? []); ev.target.value = ''; if (fs.length) aoReceber(fs); }} />
+    </>
+  );
+}

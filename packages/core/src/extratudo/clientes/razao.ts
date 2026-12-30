@@ -3,7 +3,7 @@
 // Cada nota: o que foi vendido (as linhas de venda com o número dela) menos o que foi recebido (os recebimentos que
 // citam o número). O mesmo recebimento lançado em duas contas no mesmo dia (Caixa e Banco) conta uma vez só e aparece
 // como duplicidade. As devoluções abatem o saldo, mas não dizem de qual nota são. Vale o que foi lançado até o fim do mês.
-import { cnpjsComLetrasNoTexto, reais } from '../../formatos';
+import { cnpjsComLetrasNoTexto, normalizarTexto, reais } from '../../formatos';
 import { naOrdemDasDatas, type LancamentoDoRazao, type RazaoDaConta } from '../../tarefas/regras/razao';
 import { mesmoNomeDeCliente } from '../creditor/regras/clientes';
 
@@ -56,9 +56,15 @@ const cnpjComoNumero = (h: string) => cnpjsComLetrasNoTexto(h).reverse().reduce(
 function nfDoHistorico(h: string): string | null {
   // o CNPJ depois da nota vem só com os números ("…-11222333000144") ou com a barra e o traço ("…-11222333/0001-44");
   // o CPF, só com os números ou pontuado ("…-123.456.789-09")
-  const n = /-\s*(\d{1,15})-(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)/.exec(cnpjComoNumero(h))?.[1];
+  const t = cnpjComoNumero(h);
+  const n = (NOTA_APOS_TRACO.exec(t) ?? NOTA_APOS_NF.exec(t))?.[1];
   return n ? n.replace(/^0+(?=\d)/, '') : null;
 }
+
+const DOCUMENTO = String.raw`(?:\d{11,14}\b|\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}\b|\d{3}\.?\d{3}\.?\d{3}-\d{2}\b)`;
+const NOTA_APOS_TRACO = new RegExp(String.raw`-\s*(\d{1,15})-` + DOCUMENTO);
+/** "confome NF nº 520-CNPJ-NOME" e "conf NF-e ? 12533-CNPJ", sem o traço antes do número (29/12/2026: a venda da 358 não era lida). */
+const NOTA_APOS_NF = new RegExp(String.raw`\b(?:nf(?:-?e)?|nota\s+fiscal(?:\s+eletr[oô]nica)?)\s*(?:n[º°o]\.?|n\.|\?)?\s*[:.]?\s*(\d{1,15})-` + DOCUMENTO, 'i');
 
 /** A nota de 1 ou 2 números logo depois de "clientes" ou "fornecedor" ("… 45 - ACME", "… 45 -DUP.001"); a data "12/2026" não é (28/12/2026). */
 const NOTA_CURTA = String.raw`\s+(\d{1,2})(?=\s*(?:-(?!\d{1,2}-\d{2,4})|$)|\/\d{1,3}(?![\d/]))`;
@@ -74,6 +80,15 @@ function nfDoRecebimento(h: string): string | null {
 function nfDoPagamento(h: string): string | null {
   return notaCurta(String.raw`pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*`, h) ?? /pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*\D*?(\d{3,15})/i.exec(h)?.[1].replace(/^0+(?=\d)/, '') ?? nfDoHistorico(h);
 }
+
+/** As notas de um recebimento de várias ("Recebimento de clientes 544, 546-CNPJ-NOME"); [] = uma só. */
+function notasDoMesmoRecebimento(h: string): string[] {
+  const m = /(?:receb\w*\s+de\s+clientes?|pag\w*\.?\s+(?:a\s+|de\s+|ao\s+)?fornecedor\w*)\s+((?:\d{1,15}\s*,\s*)+\d{1,15})\s*(?:-|$)/i.exec(h);
+  return m ? m[1].split(',').map(n => n.trim().replace(/^0+(?=\d)/, '')) : [];
+}
+
+/** O F7 do Alterdata, pela coluna "Status conciliação" ("Conciliação manual"; "Não conciliado" não é). */
+const estaConciliado = (l: LancamentoDoRazao) => normalizarTexto(l.conciliacao || '').startsWith('concilia');
 
 /** A duplicata do recebimento: "… -DUP.002", "… 9242/002"; '' = o histórico não diz. */
 function parcelaDoRecebimento(h: string): string {
@@ -188,13 +203,18 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
   const ate = fimDoMes(mes);
   // em ordem de data, como o resto das etapas (o Alterdata pode exportar a grade classificada por outra coluna, Valor por exemplo)
   const ls = naOrdemDasDatas(razao).lancamentos.filter(l => l.data <= ate);
+  // o que está conciliado no Alterdata e soma zero está fechado: não vira nota, pagamento nem devolução (29/12/2026: "o nads não está
+  // aceitando as devoluções na conta mesmo elas estando conciliadas"). Sem somar zero, nada se esconde (a regra do F7)
+  const fechados = new Set(zero(ls.filter(estaConciliado).reduce((t, l) => t + l.valor, 0)) ? ls.filter(estaConciliado) : []);
+  const abertos = ls.filter(l => !fechados.has(l));
+  const variasNotas: { notas: string[]; data: string; valor: number }[] = [];
   const notas = new Map<string, NotaDoCliente>();
   const devolucoes: DevolucaoDoCliente[] = [];
   const duplicados: RecebimentoDuplicado[] = [];
   const semNota: RazaoConferido['semNota'] = [];
   // por recebimento: quantos em cada conta e o maior deles (os da outra conta, até esse número, são a cópia)
   const vistos = new Map<string, { primeira: string; porConta: Map<string, number>; maior: number; copias: RecebimentoDuplicado[] }>();
-  const parcelasDo = parcelasPorRecebimento(ls, lado);
+  const parcelasDo = parcelasPorRecebimento(abertos, lado);
   // o saldo anterior entra no saldo; o recebimento sem nota do razão paga primeiro o que ficou dele
   const anterior = centavos(-sinal * (razao.saldoInicial || 0));
   let restante = Math.max(0, anterior);
@@ -208,11 +228,11 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
   };
   // as notas vendidas (compradas) no razão, antes de olhar os recebimentos: o recebimento pode vir antes da nota (o adiantamento,
   // ou a mesma data). O recebimento de uma nota que não está no razão é de antes (do saldo anterior)
-  for (const l of ls) {
+  for (const l of abertos) {
     const nf = tipoDe(l, lado) === 'venda' ? nfDoHistorico(l.historico) : null;
     if (nf) nota(nf, l.data);
   }
-  for (const l of ls) {
+  for (const l of abertos) {
     const tipo = tipoDe(l, lado);
     // o valor visto do lado do cliente (no fornecedor, com o sinal trocado)
     const valor = sinal * l.valor;
@@ -237,7 +257,9 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
       }
       visto.maior = naConta;
       saldo -= valor;
-      if (nf && notas.has(nf)) {
+      const juntas = notasDoMesmoRecebimento(l.historico);
+      if (juntas.length > 1 && juntas.every(x => notas.has(x))) variasNotas.push({ notas: juntas, data: l.data, valor });
+      else if (nf && notas.has(nf)) {
         const n = nota(nf, l.data);
         n.recebido = centavos(n.recebido + valor);
         (n.pagos = n.pagos || []).push({ data: l.data, valor: centavos(valor) });
@@ -257,6 +279,18 @@ export function conferirRazaoDoCliente(razao: RazaoDaConta, mes: string, lado: L
     if (tipo === 'venda' && nf) nota(nf, l.data).vendido = centavos(nota(nf, l.data).vendido - valor);
     else if (tipo === 'devolucao') devolucoes.push({ nf: nf || '', data: l.data, valor: centavos(valor), notas: notasCitadas(l.historico) });
     else if (tipo === 'outro' && valor < 0) desfeitos.push({ nf: notaDoDesfeito(l.historico, lado), valor: -valor });
+  }
+  // o recebimento de várias notas, na ordem em que o histórico cita: cada uma até o que falta dela; a sobra fica na última
+  for (const r of variasNotas) {
+    let resto = r.valor;
+    r.notas.forEach((nf, i) => {
+      const n = nota(nf, r.data);
+      const parte = centavos(i === r.notas.length - 1 ? resto : Math.min(resto, Math.max(0, n.vendido - n.recebido)));
+      if (!parte) return;
+      resto = centavos(resto - parte);
+      n.recebido = centavos(n.recebido + parte);
+      (n.pagos = n.pagos || []).push({ data: r.data, valor: parte });
+    });
   }
   // depois de todos os recebimentos (no mesmo dia, o débito pode vir antes na grade): a nota volta a ficar em aberto
   for (const d of desfeitos) {

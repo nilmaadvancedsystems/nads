@@ -1,7 +1,7 @@
 // O Drive e o Gmail EM MEMÓRIA (modo exemplos): um mapa e uma caixa de exemplo, para as telas terem o que
 // mostrar. Nada vai para o banco, e nenhum arquivo de verdade abre.
 import { mapaDaRaiz, PASTA_SEM_CADASTRO, type AndamentoDoMapa, type AndamentoDoPedido, type ItemDoDrive } from './drive';
-import { partesDoArquivo, PASTA_SEM_CLIENTE, type AndamentoDoEnvio, type EnvioFeito } from './secretario';
+import { aosPedacos, quantasPartes, TAMANHO_DA_PARTE, PASTA_SEM_CLIENTE, type AndamentoDoEnvio, type EnvioFeito } from './secretario';
 import { estadoDoRobo, type CaixaDoGmail, type ClienteDoEntregas, type EmailLido, type RespostaPedida } from './gmail';
 import type { RepoDriveDoEntregas, RepoGmailDoEntregas } from './repo';
 
@@ -111,21 +111,27 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
       return new Uint8Array(await livro.xlsx.writeBuffer());
     },
     enviar(arquivo, destino, aoMudar) {
-      // exemplos: finge subir as partes e o robô gravar (nada vai para o Drive)
+      // exemplos: lê o arquivo aos pedaços, como o envio de verdade, e finge o robô gravar (nada vai para o Drive)
       let vivo = true;
-      const partes = Math.max(1, partesDoArquivo(arquivo.bytes).length);
+      const a = aosPedacos(arquivo);
+      const partes = Math.max(1, quantasPartes(a.tamanho));
       const pasta = destino.competencia + '/' + (destino.cliente.trim() || PASTA_SEM_CLIENTE);
-      const passos: AndamentoDoEnvio[] = [
-        ...Array.from({ length: partes }, (_, i) => ({ status: 'enviando' as const, enviadas: i + 1, partes })),
-        { status: 'pendente', partes },
-        { status: 'gravando', partes },
-        { status: 'pronto', partes, pasta, nomeFinal: arquivo.nome },
-      ];
-      passos.forEach((a, i) => setTimeout(() => { if (vivo) aoMudar(a); }, 300 * (i + 1)));
-      setTimeout(() => {
+      const avisar = (x: AndamentoDoEnvio) => { if (vivo) aoMudar(x); };
+      const esperar = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms));
+      (async () => {
+        // o arquivo pequeno anda devagar para dar tempo de ver; o grande, no ritmo da leitura
+        const pausa = partes <= 10 ? 300 : 20;
+        for (let i = 0; i < partes; i++) {
+          await a.ler(i * TAMANHO_DA_PARTE, Math.min((i + 1) * TAMANHO_DA_PARTE, a.tamanho));
+          await esperar(pausa);
+          avisar({ status: 'enviando', enviadas: i + 1, partes });
+        }
+        await esperar(300); avisar({ status: 'pendente', partes });
+        await esperar(300); avisar({ status: 'gravando', partes });
+        await esperar(300); avisar({ status: 'pronto', partes, pasta, nomeFinal: arquivo.nome });
         envios = [{ id: 'e' + Date.now(), nome: arquivo.nome, criadoEm: agora(), status: 'pronto', pasta, erro: '', arquivamento: null }, ...envios];
         o.mudou();
-      }, 300 * (passos.length + 1));
+      })().catch((err: Error) => avisar({ status: 'erro', erro: err.message }));
       return () => { vivo = false; };
     },
     meusEnvios: () => ({ carregados: true, lista: envios }),
