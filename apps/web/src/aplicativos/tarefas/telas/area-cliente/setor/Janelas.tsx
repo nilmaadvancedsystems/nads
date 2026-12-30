@@ -1,8 +1,8 @@
 // As janelas da Área do Cliente por setor (30/12/2026): o pedido (a conversa, os passos do DP, a admissão no RH NET, a resposta
 // com anexo), o arquivo que o cliente mandou (a prévia, o Aprovar e o Recusar) e o Enviar ao cliente. Com as peças do nads: a
 // janela da empresa do Cadastro e o modal de sempre. Só desenham.
-import { areaCliente as ac } from '@nads/core';
-import { CampoArquivo, Icone, IconeDeArquivo, MenuSuspenso, Segmentado, Vazio, formatoPeloNome } from '@nads/ui';
+import { areaCliente as ac, lcdpr } from '@nads/core';
+import { CampoArquivo, Icone, IconeDeArquivo, LogoBanco, MenuSuspenso, Segmentado, Vazio, formatoPeloNome } from '@nads/ui';
 import { useRef } from 'react';
 import { JanelaDoArquivo } from '../../../../cliente/partes/JanelaDoArquivo';
 import { BuscaDeEmpresa } from '../base/BuscaDeEmpresa';
@@ -101,6 +101,24 @@ export function JanelaDoPedido({ vm }: { vm: ReturnType<typeof usePedidoAberto> 
   );
 }
 
+/** A distribuição de lucro: o que o cliente preencheu, em dados (30/12/2026: "isso nao e um pdf, a distribuicao de lucro"). */
+function Distribuicao({ d }: { d: NonNullable<ReturnType<typeof useArquivoAberto>['distribuicao']> }) {
+  if (d.naoTeve) return <p>O cliente marcou que não teve distribuição no mês.</p>;
+  return (
+    <div className="table-wrap">
+      <table className="table-compact setor-distribuicao">
+        <thead><tr><th>Data</th><th>Banco</th><th className="num">Valor</th></tr></thead>
+        <tbody>
+          {d.lancamentos.map((l, i) => (
+            <tr key={i}><td>{l.data}</td><td><span className="setor-banco"><LogoBanco banco={lcdpr.marcaDaConta(l.banco)} cor />{l.banco}</span></td><td className="num">R$ {l.valor}</td></tr>
+          ))}
+          {d.lancamentos.length > 1 && <tr><td colSpan={2}><b>Total</b></td><td className="num"><b>R$ {d.total}</b></td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** O arquivo recebido: a janela de arquivo da Área do Cliente (o PDF em páginas), com o Aprovar e o Recusar no alto. */
 export function JanelaDoArquivoRecebido({ vm }: { vm: ReturnType<typeof useArquivoAberto> }) {
   const r = vm.aberto!, p = vm.previa;
@@ -124,7 +142,8 @@ export function JanelaDoArquivoRecebido({ vm }: { vm: ReturnType<typeof useArqui
             </span>}
             {decisao}<button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>
           </>}>
-          {vm.teste ? <p className="hint">Nos dados de teste não há arquivo de verdade para abrir. O Aprovar e o Recusar funcionam, só nesta tela.</p>
+          {vm.distribuicao ? <Distribuicao d={vm.distribuicao} />
+            : vm.teste ? <p className="hint">Nos dados de teste não há arquivo de verdade para abrir. O Aprovar e o Recusar funcionam, só nesta tela.</p>
             : !p || p.estado === 'buscando' ? <p className="hint" role="status"><span className="btn-spinner" aria-hidden="true" /> {p?.texto || 'Buscando o arquivo no Drive…'}</p>
             : <p className="hint registro-dica-erro" role="alert">{p.texto}</p>}
           {r.recusa && <p className="hint">Recusado: {r.recusa.motivo}</p>}
@@ -151,20 +170,62 @@ export function JanelaDoArquivoRecebido({ vm }: { vm: ReturnType<typeof useArqui
   );
 }
 
+/** Os impostos: solta os PDFs, a empresa sai do CNPJ de cada um, e a guia vai para o cliente e para o Drive. */
+function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
+  const v = vm.impostos;
+  return (
+    <>
+      {/* fora do .field: a regra do .field label deforma o quadro de escolher arquivos */}
+      <CampoArquivo aceitar=".pdf" multiplo onEscolherVarios={fs => v.escolher(fs)} desabilitado={vm.ocupado} />
+      {!v.lista.length && <p className="hint">Solte as guias em PDF (DAS, DARF, DAE, DAM), de uma ou de várias empresas. Cada uma vai para o cliente dela, em Minhas guias, e para a pasta do imposto no Drive.</p>}
+      {v.lista.length > 0 && (
+        <ul className="ent-linhas setor-impostos">
+          {v.lista.map(x => (
+            <li key={x.nome}>
+              <IconeDeArquivo formato="PDF" tamanho={20} />
+              <div className="setor-imposto">
+                <b title={x.nome}>{x.nome}</b>
+                {x.problema ? <span className="fraco registro-dica-erro">{x.problema}</span>
+                  : x.lendo ? <span className="fraco">Lendo a guia…</span>
+                    : x.enviado ? <span className="fraco">{[x.empresa && x.empresa.codigo + ' · ' + x.empresa.nome, x.aviso || x.guia].filter(Boolean).join(' · ')}</span>
+                      : <>
+                          {x.guia && <span className="fraco">{x.guia}</span>}
+                          {x.subindo ? <span className="fraco">{x.empresa?.codigo} · {x.empresa?.nome}</span>
+                            : <BuscaDeEmpresa empresas={v.empresas} escolhida={x.empresa} onEscolher={e => v.setEmpresa(x.nome, e)} />}
+                          {x.erro && <span className="fraco registro-dica-erro" role="alert">{x.erro}</span>}
+                        </>}
+              </div>
+              {x.enviado ? <Selo tom={x.aviso ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : 'Enviado'}</Selo>
+                : x.subindo ? <span className="btn-spinner" role="status" aria-label="Enviando" />
+                  : <button type="button" className="janela-x" aria-label={'Tirar ' + x.nome} title="Tirar" disabled={vm.ocupado} onClick={() => v.tirar(x.nome)}><Icone nome="x" width={16} height={16} /></button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /** Enviar ao cliente: os arquivos, a empresa e a área. */
 export function JanelaDeEnviar({ vm: v }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
   const a = v.andamento;
   const pronto = v.enviadosAgora.length > 0 && !v.ocupado && !v.arquivos.length;
   return (
-    <JanelaPequena titulo="Enviar ao cliente" sub={v.teste ? 'No teste, o arquivo não sai desta tela.' : 'O cliente vê em Documentos › Do escritório, em até 30 minutos.'} onFechar={v.fechar}
-      rodape={pronto ? <>
+    <JanelaPequena titulo="Enviar ao cliente" sub={v.teste ? 'No teste, o arquivo não sai desta tela.' : v.oQue === 'impostos' ? 'O cliente vê em Minhas guias.' : 'O cliente vê em Documentos › Do escritório, em até 30 minutos.'} onFechar={v.fechar}
+      rodape={v.oQue === 'impostos' ? <>
+        {v.impostos.lista.length > 0 && !v.impostos.faltam
+          ? <><button type="button" className="btn btn-primary" onClick={v.fechar}>Pronto</button><button type="button" className="btn btn-outline" onClick={v.impostos.outro}>Enviar outros</button></>
+          : <><button type="button" className="btn btn-primary" onClick={() => void v.impostos.enviar()} disabled={!v.impostos.pode}>{v.ocupado ? 'Enviando…' : v.impostos.faltam > 1 ? 'Enviar ' + v.impostos.faltam : 'Enviar'}</button>
+              <button type="button" className="btn btn-outline" onClick={v.fechar} disabled={v.ocupado}>Cancelar</button></>}
+      </> : pronto ? <>
         <button type="button" className="btn btn-primary" onClick={v.fechar}>Pronto</button>
         <button type="button" className="btn btn-outline" onClick={v.outro}>Enviar outro</button>
       </> : <>
         <button type="button" className="btn btn-primary" onClick={() => void v.confirmar()} disabled={!v.pode}>{v.ocupado ? 'Enviando…' : 'Enviar'}</button>
         <button type="button" className="btn btn-outline" onClick={v.fechar} disabled={v.ocupado}>Cancelar</button>
       </>}>
-      {pronto ? (
+      <Segmentado valor={v.oQue} onMudar={v.setOQue} opcoes={[{ valor: 'impostos', rotulo: 'Impostos' }, { valor: 'documento', rotulo: 'Outro documento' }]} />
+      {v.oQue === 'impostos' ? <EnviarImpostos vm={v} /> : pronto ? (
         <Vazio compacto icone="checkCircle" titulo={v.enviadosAgora.length === 1 ? 'Enviado' : v.enviadosAgora.length + ' arquivos enviados'}
           texto={(v.enviadosAgora.length === 1 ? '“' + v.enviadosAgora[0] + '”' : v.enviadosAgora.join(', ')) + ', na Área do Cliente da ' + (v.empresa?.nome ?? 'empresa') + ', em Documentos › Do escritório.'} />
       ) : <>

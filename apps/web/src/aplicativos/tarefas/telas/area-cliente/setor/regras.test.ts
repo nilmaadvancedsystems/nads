@@ -221,7 +221,7 @@ describe('os dados de teste da tela', () => {
 
     const fiscal = filaDoSetor({ setor: 'fiscal', chamados: d.chamados, recebidos: d.recebidos, agora: AGORA, banco });
     expect(fiscal.pedidos.map(p => p.oQue)).toEqual(['Recálculo de guia', 'Recálculo de guia', 'Pedido']);
-    expect(fiscal.meses.map(m => m.codigo + ' ' + m.paraConferir + (m.avisoId ? ' aviso' : ''))).toEqual(['9103 2', '9101 4 aviso']);
+    expect(fiscal.meses.map(m => m.codigo + ' ' + m.paraConferir + (m.avisoId ? ' aviso' : ''))).toEqual(['9103 3', '9101 5 aviso']);
     expect(fiscal.meses[1].documentos).toContain('Extrato Sicoob');
     expect(fiscal.arquivos.map(a => a.codigo)).toEqual([9105, 9101]);
     expect(fiscal.comOCliente).toHaveLength(1);
@@ -230,7 +230,7 @@ describe('os dados de teste da tela', () => {
     const mes = mesAnterior(AGORA);
     const meses = d.empresas.map(e => mesDaEmpresa(e, e.relacao, d.recebidos, mes));
     expect(meses.find(m => m.codigo === 9102)).toMatchObject({ completa: true });
-    expect(meses.find(m => m.codigo === 9101)).toMatchObject({ paraConferir: 4, faltam: 3 });
+    expect(meses.find(m => m.codigo === 9101)).toMatchObject({ paraConferir: 5, faltam: 2 });
     expect(meses.find(m => m.codigo === 9104)).toMatchObject({ paraConferir: 0, conferidos: 0 });
     expect(dpDaEmpresa(d.empresas[2], d.dp[mes][9103] ?? []).total).toBe(0);
     expect(dpDaEmpresa(d.empresas[0], d.dp[mes][9101]).grupos.map(g => g.categoria)).toEqual(['folha', 'recibo', 'fgts', 'inss']);

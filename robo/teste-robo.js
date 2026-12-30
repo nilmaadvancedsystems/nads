@@ -731,6 +731,13 @@ const esperarEnvioNads = (async () => {
 // o arquivo da equipe para o cliente (26/11/2026): a marca no campo cliente e a pasta DO ESCRITÓRIO pelo mapa
 igual('envio ao cliente: a área pela marca', en.areaDoEnvioAoCliente('@area-do-cliente/dp'), 'dp');
 igual('envio ao cliente: área desconhecida não vale', en.areaDoEnvioAoCliente('@area-do-cliente/outra'), null);
+// o imposto que a equipe sobe (30/12/2026): segue para o arquivador, e só a guia lida vai para o cliente
+igual('imposto: não é documento do escritório', en.areaDoEnvioAoCliente('@area-do-cliente/impostos'), null);
+igual('imposto: a marca', [en.ehEnvioDeImposto({ cliente: '@area-do-cliente/impostos', criadoPorUid: 'u' }), en.ehEnvioDeImposto({ cliente: '@area-do-cliente/impostos', criadoPorUid: 'mandei' }), en.ehEnvioDeImposto({ cliente: '@area-do-cliente/fiscal' })], [true, false, false]);
+igual('imposto: lido e na Área', en.respostaDoImposto({ tipo: 'DARF', tributo: 'IRPJ', vencimento: '30/01/2027', valor: 10 }, 1), { comoGuia: 'DARF IRPJ', guiaVencimento: '30/01/2027', guiaValor: 10 });
+igual('imposto: a empresa sem Área do Cliente', en.respostaDoImposto({ tipo: 'DAS', vencimento: '20/01/2027', valor: 10 }, 0).soNoDrive, 'sem-area');
+igual('imposto: a Área que não recebeu', en.respostaDoImposto({ tipo: 'DAS', vencimento: '20/01/2027', valor: 10 }, null).soNoDrive, 'erro');
+igual('imposto: não lido fica só no Drive', en.respostaDoImposto(null, 0), { soNoDrive: 'nao-lida' });
 igual('envio comum não é ao cliente', en.areaDoEnvioAoCliente('FITO INDUSTRIA'), null);
 igual('envio ao cliente: o que já existe e o que falta',
   JSON.stringify(en.caminhoDoEnvioAoCliente([{ i: 'a', n: 'Área do Cliente', p: 'c', t: 'd' }, { i: 'b', n: 'DO ESCRITORIO', p: 'a', t: 'd' }], 'c', 'contabil')),

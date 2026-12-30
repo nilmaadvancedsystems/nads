@@ -4,7 +4,8 @@
 // busca, o Enviar ao cliente e a lista. Com as peças do nads (a barra, o menu sublinhado, a tabela padrão, os grupos que
 // abrem, a janela da empresa e o modal). Só desenha: o estado vem de useAreaDoSetor.ts.
 import './setor.css';
-import { Alerta, Esqueleto, Icone, IconeDeArquivo, MenuSuspenso, Segmentado, SeletorMes, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
+import { areaCliente as ac, lcdpr } from '@nads/core';
+import { Alerta, Esqueleto, Icone, IconeDeArquivo, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { AvisosDaArea, EmpresaDaLinha, Selo } from '../base/Base';
 import { Grupos } from './Grupos';
@@ -157,6 +158,13 @@ const SITUACAO_NO_MES = {
   enviado: <Selo tom="aviso">Para conferir</Selo>, conferido: <Selo tom="ok">Conferido</Selo>,
 } as const;
 
+/** O arquivo com o ícone do formato; a distribuição de lucro, que o cliente preenche em campos, com o logo do banco. */
+function OQueChegou({ nome, rotulo }: { nome: string; rotulo: string }) {
+  const d = ac.distribuicaoDoArquivo(nome);
+  if (!d) return <><IconeDeArquivo formato={formatoPeloNome(nome)} tamanho={18} />{rotulo}</>;
+  return <>{d.banco && <LogoBanco banco={lcdpr.marcaDaConta(d.banco)} cor />}{d.resumo}</>;
+}
+
 /** Fiscal e Contábil: o que cada empresa mandou no mês, o que falta e o visto da equipe. */
 function DocumentosDoMes({ vm }: { vm: Vm }) {
   return (
@@ -185,7 +193,7 @@ function DocumentosDoMes({ vm }: { vm: Vm }) {
                             {l.arquivos.map(a => (
                               <button key={a.r.id} type="button" className="btn btn-link" title={a.r.recusa ? 'Recusado: ' + a.r.recusa.motivo : undefined}
                                 onClick={() => vm.arquivo.abrir(a.r.id, m.itens.flatMap(i => i.arquivos.map(x => x.r.id)))}>
-                                <IconeDeArquivo formato={formatoPeloNome(a.r.nome)} tamanho={18} />{a.nome}
+                                <OQueChegou nome={a.r.nome} rotulo={a.nome} />
                               </button>
                             ))}
                           </td>
@@ -272,8 +280,9 @@ function Enviados({ vm }: { vm: Vm }) {
             <tr key={x.id}>
               <td className="wrap"><EmpresaDaLinha codigo={x.codigo} nome={x.empresa} /></td>
               <td className="wrap"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><IconeDeArquivo formato={formatoPeloNome(x.nome)} tamanho={18} />{x.nome}</span></td>
-              <td className="setor-so-pc">{x.comoGuia ? <span className="badge badge-conferido" title="Lida como guia: está em Minhas guias, na Área do Cliente">Guia {x.comoGuia}</span> : x.areaRotulo}</td>
-              <td>{x.situacao === 'pronto' ? <Selo tom="ok" title="Está na Área do Cliente">Enviado</Selo>
+              <td className="setor-so-pc">{x.comoGuia ? <span className="badge badge-conferido" title="Lida como guia: está em Minhas guias, na Área do Cliente">Guia {x.comoGuia}</span> : x.imposto ? 'Imposto' : x.areaRotulo}</td>
+              <td>{x.situacao === 'pronto' && x.soNoDrive ? <Selo tom="aviso" title={ac.porQueSoNoDrive(x.soNoDrive)}>Só no Drive</Selo>
+                : x.situacao === 'pronto' ? <Selo tom="ok" title="Está na Área do Cliente">Enviado</Selo>
                 : x.situacao === 'erro' ? <Selo tom="perigo" title={x.erro}>Não foi</Selo> : <Selo tom="aviso">Na fila do robô</Selo>}</td>
               <td className="fraco" title={x.quandoCompleto}>{x.quando}</td>
             </tr>

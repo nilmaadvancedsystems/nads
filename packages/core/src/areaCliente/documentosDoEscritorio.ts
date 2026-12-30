@@ -64,8 +64,22 @@ export const AREAS_DO_ESCRITORIO: readonly { valor: AreaDoEscritorio; rotulo: st
 /** O maior arquivo que o cliente consegue baixar pela Área (o robô do PC não publica acima disso). */
 export const MAIOR_ENVIO_AO_CLIENTE = 5 * 1024 * 1024;
 
-/** O campo cliente do envio para a área. */
-export function clienteDoEnvioAoCliente(area: AreaDoEscritorio): string {
+/**
+ * O que a equipe manda: um documento de uma área, ou um imposto (30/12/2026: "coloca aqui a funcao de upar os impostos tbm... que
+ * ja vao para ser amazenados no drive"). O imposto entra em Minhas guias, e o arquivo vai para a pasta do imposto no Drive.
+ */
+export type DestinoAoCliente = AreaDoEscritorio | 'impostos';
+
+/** O que falta dizer do imposto que ficou só no Drive; '' = o cliente recebeu. */
+export function porQueSoNoDrive(motivo: string | undefined): string {
+  if (motivo === 'nao-lida') return 'Não consegui ler o vencimento e o valor: está só no Drive, o cliente não recebeu.';
+  if (motivo === 'sem-area') return 'A empresa não tem Área do Cliente: está só no Drive.';
+  if (motivo) return 'Está no Drive, mas não entrou na Área do Cliente. Envie de novo.';
+  return '';
+}
+
+/** O campo cliente do envio para a área (ou dos impostos). */
+export function clienteDoEnvioAoCliente(area: DestinoAoCliente): string {
   return MARCA_DO_ENVIO_AO_CLIENTE + area;
 }
 

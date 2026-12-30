@@ -75,6 +75,8 @@ export interface RecebidoDoCliente {
   recebidoEm: string;
   /** o comprovante mandado pela guia: de que guia é ("Comprovante do FGTS 10/2026"); '' nos outros (plano do Acessórias, 18/11/2026, ficha comprovante-da-guia, parte B; frase do dono: "Seguir") */
   guia: string;
+  /** a distribuição de lucro em dados, que o robô guarda na chegada (30/12/2026); os antigos não têm */
+  distribuicao?: ac.LancamentoLido[];
   /** a recusa do escritório, quando o robô já tratou (22/11/2026, Documentos do cliente) */
   recusa?: { motivo: string; por: string; em: string };
   /** a aprovação do escritório, quando o robô já tratou (27/11/2026: "nao tem botao de aprovar") */

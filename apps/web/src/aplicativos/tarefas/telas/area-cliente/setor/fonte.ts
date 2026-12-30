@@ -17,7 +17,7 @@ import { enviadosAoCliente, type EnviadoAoCliente } from '../../../dados/documen
 import { useOperador } from '../../../casca/operador';
 import { useEmpresasDaPessoa as useResponsaveis } from '../../empresas/andamento';
 import { useEmpresasDaPessoa } from '../base/useEmpresasDaPessoa';
-import { useEnviarAoCliente, type AndamentoDoEnvioAoCliente } from '../base/useEnviarAoCliente';
+import { useEnviarAoCliente, type AndamentoDoEnvioAoCliente, type EnvioGravado } from '../base/useEnviarAoCliente';
 import { dadosDeTeste, type CenarioDeTeste, type DadosDeTeste } from './dadosDeTeste';
 import type { ArquivoDoDpNaPasta, RelacaoDaEmpresa } from './regras';
 
@@ -37,6 +37,8 @@ export interface FonteDoSetor {
   recebidos: readonly RecebidoDoCliente[];
   /** as empresas da pessoa que têm a Área do Cliente */
   empresas: readonly EmpresaDoSetor[];
+  /** todas as da pessoa: o imposto de quem não tem a Área vai só para o Drive */
+  empresasDosImpostos: readonly { codigo: number; nome: string }[];
   relacaoDe(e: { codigo: number; nome: string }): RelacaoDaEmpresa;
   /** os documentos do DP na pasta de cada empresa, no mês (pedir já começa a ouvir) */
   dpDoMes(competencia: string): { carregado: boolean; de(codigo: number): readonly ArquivoDoDpNaPasta[] };
@@ -51,7 +53,7 @@ export interface FonteDoSetor {
   recusar(id: string, motivo: string): Promise<void>;
   conferir(e: { codigo: number; nome: string }, competencia: string, item: { id: string; rotulo: string }, conferido: boolean): void;
   /** sobe o arquivo para o cliente e espera o robô gravar; rejeita com o motivo em português */
-  enviarArquivo(arquivo: File, empresa: { codigo: number; nome: string }, area: ac.AreaDoEscritorio): Promise<{ nomeFinal: string }>;
+  enviarArquivo(arquivo: File, empresa: { codigo: number; nome: string }, area: ac.DestinoAoCliente): Promise<EnvioGravado>;
   andamentoDoEnvio: AndamentoDoEnvioAoCliente;
   limparEnvio(): void;
   liberarNaFolha(c: ChamadoNaEquipe): Promise<void>;
@@ -123,6 +125,7 @@ function useFonteDeVerdade(): FonteDoSetor {
     carregando: !doBanco.chamados.carregada || !doBanco.recebidos.carregada || !daPessoa.carregada,
     erro: doBanco.chamados.erro || doBanco.recebidos.erro,
     chamados, recebidos, empresas,
+    empresasDosImpostos: daPessoa.empresas.filter(e => e.codigo != null).map(e => ({ codigo: e.codigo as number, nome: e.nome })),
     relacaoDe(e) {
       const c = cadastroDe(e.nome || nomeDe(e.codigo));
       const fiscal = em.parametrosFiscaisQueValem(e.codigo, c?.fiscal).valores;
@@ -182,6 +185,7 @@ function useFonteDeTeste(agora: Date) {
     teste: true, exemplos: false, carregando: false, erro: '',
     chamados: d.chamados, recebidos: d.recebidos,
     empresas: d.empresas.map(e => ({ codigo: e.codigo, nome: e.nome, responsavel: e.responsavel })),
+    empresasDosImpostos: [...d.empresas.map(e => ({ codigo: e.codigo, nome: e.nome })), { codigo: 9199, nome: 'EMPRESA SEM AREA DO CLIENTE LTDA' }],
     relacaoDe: e => d.empresas.find(x => x.codigo === e.codigo)?.relacao ?? { ligada: false, empresa: { segmentos: [], bancos: [] }, desmarcados: [], conferidos: [] },
     dpDoMes: competencia => ({ carregado: true, de: codigo => d.dp[competencia]?.[codigo] ?? [] }),
     enviados: d.enviados,
@@ -206,9 +210,14 @@ function useFonteDeTeste(agora: Date) {
     async enviarArquivo(arquivo, empresa, area) {
       const erro = ac.erroDoEnvioAoCliente({ nome: arquivo.name, tamanho: arquivo.size });
       if (erro) { setAndamento({ fase: 'erro', texto: erro }); throw new Error(erro); }
-      mudar(x => ({ ...x, enviados: [{ id: 'teste-e' + Date.now() + x.enviados.length, nome: arquivo.name, codigo: String(empresa.codigo), area, criadoEm: new Date().toISOString(), situacao: 'pronto', erro: '', comoGuia: '' }, ...x.enviados] }));
+      const imposto = area === 'impostos';
+      // no teste, a guia sai do nome do arquivo
+      const lida = imposto ? /\b(DAS|DARF|DAE|DAM)\b/i.exec(arquivo.name)?.[1].toUpperCase() ?? '' : '';
+      const soNoDrive = !imposto ? '' : !lida ? 'nao-lida' : empresa.codigo === 9199 ? 'sem-area' : '';
+      const comoGuia = soNoDrive ? '' : lida;
+      mudar(x => ({ ...x, enviados: [{ id: 'teste-e' + Date.now() + x.enviados.length, nome: arquivo.name, codigo: String(empresa.codigo), area: area === 'impostos' ? 'fiscal' : area, criadoEm: new Date().toISOString(), situacao: 'pronto', erro: '', comoGuia, ...(imposto ? { imposto, soNoDrive } : {}) }, ...x.enviados] }));
       setAndamento({ fase: 'pronto', nomeFinal: arquivo.name, pasta: '' });
-      return { nomeFinal: arquivo.name };
+      return { nomeFinal: arquivo.name, pasta: '', comoGuia, soNoDrive };
     },
     andamentoDoEnvio: andamento,
     limparEnvio: () => setAndamento({ fase: 'parado' }),

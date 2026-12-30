@@ -1,7 +1,7 @@
 // A relação de documentos do mês (29/12/2026). Dados inventados.
 import { describe, expect, it } from 'vitest';
 import type { ReciboDeEnvio } from './envios';
-import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, opcoesDaRelacao, andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, opcoesDaRelacao, andamentoDaRelacao, arquivoDaDistribuicao, arquivosDoItem, distribuicaoDoArquivo, lancamentosDoPdf, foraDaRelacao, erroDaDistribuicao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, pdfDaDistribuicao, prefixoDaRelacao, relacaoDaEmpresa, relacaoPadrao, situacaoDoItem } from './relacaoDeDocumentos';
 
 const banco = (id: string, nome: string, extra = {}) => ({ id, nome, ...extra });
 const ids = (l: { id: string }[]) => l.map(i => i.id);
@@ -123,6 +123,18 @@ describe('o que o cliente vê e o arquivo gerado', () => {
     expect(ver([linha])).toEqual(['24/11/2026 - R$ 15.000,00', 'Sicoob']);
     expect(ver([linha, { ...linha, banco: 'Itaú' }])).toEqual(['2 lançamentos - R$ 30.000,00', undefined]);
     expect(ver([], true)).toEqual(['não teve', undefined]);
+  });
+  it('a equipe lê a resposta em dados, sem abrir o arquivo (30/12/2026)', () => {
+    const linha = { data: '2026-11-24', valor: 1000, banco: 'Sicoob' }, outra = { data: '2026-11-27', valor: 2500.5, banco: 'Itaú (conta)' };
+    const um = arquivoDaDistribuicao([linha], false, '2026-11'), dois = arquivoDaDistribuicao([linha, outra], false, '2026-11');
+    expect(distribuicaoDoArquivo(um.nome)).toEqual({ naoTeve: false, resumo: '24/11/2026 - R$ 1.000,00', banco: 'Sicoob', total: '1.000,00', lancamentos: [{ data: '24/11/2026', valor: '1.000,00', banco: 'Sicoob' }] });
+    const lidos = lancamentosDoPdf(String.fromCharCode(...pdfDaDistribuicao(dois.linhas)));
+    expect(lidos).toEqual([{ data: '24/11/2026', valor: '1.000,00', banco: 'Sicoob' }, { data: '27/11/2026', valor: '2.500,50', banco: 'Itaú (conta)' }]);
+    expect(distribuicaoDoArquivo(dois.nome, lidos)).toMatchObject({ resumo: '2 lançamentos - R$ 3.500,50', total: '3.500,50', lancamentos: lidos });
+    // o que chegou antes de o robô guardar os lançamentos: só o total
+    expect(distribuicaoDoArquivo(dois.nome)?.lancamentos).toEqual([]);
+    expect(distribuicaoDoArquivo(arquivoDaDistribuicao([], true, '2026-11').nome)?.naoTeve).toBe(true);
+    expect(distribuicaoDoArquivo('Relação 11-2026 entradas - x.pdf')).toBeNull();
   });
   it('o PDF leva o texto em Latin-1 e escapa os parênteses', () => {
     const texto = String.fromCharCode(...pdfDaDistribuicao(['Itaú (conta)']));

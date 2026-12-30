@@ -15,7 +15,7 @@ export const CENARIOS_DE_TESTE: readonly { valor: CenarioDeTeste; rotulo: string
 
 export interface EmpresaDeTeste { codigo: number; nome: string; responsavel: string; relacao: RelacaoDaEmpresa }
 
-export interface EnviadoDeTeste { id: string; nome: string; codigo: string; area: ac.AreaDoEscritorio; criadoEm: string; situacao: 'pronto' | 'erro' | 'fila'; erro: string; comoGuia: string }
+export interface EnviadoDeTeste { id: string; nome: string; codigo: string; area: ac.AreaDoEscritorio; criadoEm: string; situacao: 'pronto' | 'erro' | 'fila'; erro: string; comoGuia: string; imposto?: boolean; soNoDrive?: string }
 
 export interface DadosDeTeste {
   empresas: EmpresaDeTeste[];
@@ -123,6 +123,7 @@ export function dadosDeTeste(cenario: CenarioDeTeste, agora: Date): DadosDeTeste
   const daRelacao = (item: string, nome: string) => ac.prefixoDaRelacao(item, mes) + nome;
   const aprovado = (em: string) => ({ aprovado: { por: 'Rafael', em } });
 
+  const distribuicaoDeTeste = ac.arquivoDaDistribuicao([{ data: mes + '-10', valor: 4000, banco: 'Sicoob' }, { data: mes + '-24', valor: 1500.5, banco: 'Sicoob' }], false, mes);
   const recebidos: RecebidoDoCliente[] = emDia ? [
     recebido(9102, daRelacao('entradas', 'entradas.zip'), 'nota', ha(6), aprovado(ha(5))),
     recebido(9102, daRelacao('saidas', 'saidas.zip'), 'nota', ha(6), aprovado(ha(5))),
@@ -131,11 +132,12 @@ export function dadosDeTeste(cenario: CenarioDeTeste, agora: Date): DadosDeTeste
     recebido(9102, daRelacao('comprovantes-bradesco', 'comprovantes.pdf'), 'comprovante', ha(6), aprovado(ha(5))),
     recebido(9102, ac.arquivoDaDistribuicao([], true, mes).nome, 'outro', ha(6), aprovado(ha(5))),
   ] : [
-    // 9101: chegou quase tudo hoje e nada foi conferido; falta o Itaú e a distribuição
+    // 9101: chegou quase tudo hoje e nada foi conferido; falta o Itaú
     recebido(9101, daRelacao('entradas', '312 arquivos.zip'), 'nota', ha(0, 5), { tamanho: 4_800_000 }),
     recebido(9101, daRelacao('saidas', 'notas de saida.zip'), 'nota', ha(0, 5)),
     recebido(9101, daRelacao('extrato-sicoob', 'extrato sicoob.pdf'), 'extrato', ha(0, 5)),
     recebido(9101, daRelacao('comprovantes-sicoob', 'comprovantes sicoob.pdf'), 'comprovante', ha(0, 5)),
+    recebido(9101, ac.arquivoDaDistribuicao([{ data: mes + '-24', valor: 1000, banco: 'Sicoob' }], false, mes).nome, 'outro', ha(0, 5)),
     // 9102: mês completo, tudo aprovado
     recebido(9102, daRelacao('entradas', 'entradas.zip'), 'nota', ha(6), aprovado(ha(5))),
     recebido(9102, daRelacao('saidas', 'saidas.zip'), 'nota', ha(6), aprovado(ha(5))),
@@ -147,6 +149,7 @@ export function dadosDeTeste(cenario: CenarioDeTeste, agora: Date): DadosDeTeste
     recebido(9103, daRelacao('entradas', 'entradas.zip'), 'nota', ha(4), { aprovado: { por: 'Camila', em: ha(3) } }),
     recebido(9103, daRelacao('saidas', 'saidas.xml'), 'nota', ha(4)),
     recebido(9103, daRelacao('extrato-sicoob', 'extrato.pdf'), 'extrato', ha(4), { recusa: { motivo: 'É de outro mês', por: 'Camila', em: ha(3) } }),
+    recebido(9103, distribuicaoDeTeste.nome, 'outro', ha(4), { distribuicao: ac.lancamentosDoPdf(String.fromCharCode(...ac.pdfDaDistribuicao(distribuicaoDeTeste.linhas))) }),
     recebido(9103, daRelacao('veiculos', 'nota da caminhonete.pdf'), 'outro', ha(4)),
     // os soltos: o comprovante do FGTS é do DP; o do DAS e o contrato, do Fiscal e Contábil
     recebido(9103, 'comprovante fgts.pdf', 'comprovante', ha(1), { guia: 'Comprovante do FGTS ' + mmAaaa }),
