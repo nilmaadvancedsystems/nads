@@ -30,24 +30,18 @@ export const ROTULO_DO_PEDIDO: Record<TipoDoPedido, string> = {
   admissao: 'Admissão', ferias: 'Férias', demissao: 'Demissão', recalculo: 'Recálculo de guia', envio: 'Documentos do mês', outro: 'Pedido',
 };
 
-/** O aviso "Enviar para a contabilidade" do Enviar documentos: um pedido de documento com este título e uma linha por documento. */
-const TITULO_DO_ENVIO = /^Documentos de (\d{2})\/(\d{4}) enviados$/;
-const LINHA_DO_ENVIO = /^(.+): (\d+) arquivos?$/;
-
 export interface EnvioAvisado { /** 'aaaa-mm' */ competencia: string; documentos: { nome: string; arquivos: number }[] }
 
 /** O primeiro texto do cliente: é ele que diz o que foi pedido. */
 export const textoDoPedido = (c: Pick<ChamadoNaEquipe, 'mensagens'>): string => c.mensagens.find(m => m.de === 'cliente')?.texto ?? '';
 
-/** O aviso de envio lido do pedido; null nos outros pedidos. (Quando o leitor do core, envioDeDocumentos.ts, chegar, é ele que vale.) */
+/** O aviso "Enviar para a contabilidade" do Enviar documentos, lido do pedido pelo leitor do core (envioDeDocumentos.ts); null nos outros pedidos. */
 export function envioAvisado(c: Pick<ChamadoNaEquipe, 'tipo' | 'titulo' | 'mensagens'>): EnvioAvisado | null {
-  const m = c.tipo === 'documento' ? TITULO_DO_ENVIO.exec(c.titulo.trim()) : null;
-  if (!m) return null;
-  const documentos = textoDoPedido(c).split('\n').flatMap(l => {
-    const x = LINHA_DO_ENVIO.exec(l.trim());
-    return x ? [{ nome: x[1], arquivos: Number(x[2]) }] : [];
-  });
-  return { competencia: m[2] + '-' + m[1], documentos };
+  if (!ac.ehEnvioDeDocumentos(c)) return null;
+  // o título diz o mês; as linhas ("Notas de entrada: 3 arquivos") vêm do texto que o cliente mandou
+  const e = ac.envioDoTexto(textoDoPedido(c)) ?? ac.envioDoTexto(c.titulo.trim());
+  if (!e) return null;
+  return { competencia: e.mes.slice(3) + '-' + e.mes.slice(0, 2), documentos: e.documentos.map(d => ({ nome: d.documento, arquivos: d.arquivos })) };
 }
 
 export function tipoDoPedido(c: Pick<ChamadoNaEquipe, 'tipo' | 'titulo' | 'mensagens'>): TipoDoPedido {
