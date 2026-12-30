@@ -173,7 +173,7 @@ function criar(o) {
     return { b: await fs.promises.readFile(caminho), mtime: st.mtime };
   }
   /** Quantos vieram de cada lado desde a última pergunta. */
-  function contar() { const r = { google: conta.google, g: conta.g }; conta.google = conta.g = 0; return r; }
+  function contar() { const r = { google: conta.google, g: conta.g }; if (cota && cota.saldo) r.saldo = cota.saldo(); conta.google = conta.g = 0; return r; }
   return { ler, adiantar, cabe, contar, ativo, _limite: vez.limite, pasta, idDaPasta, marcarSaida, lido: c => usados.get(c) || null, _guardados: guardados };
 }
 

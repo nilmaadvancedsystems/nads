@@ -15,19 +15,13 @@ const path = require('path');
 const PAGINAS = +(process.env.OCR_PAGINAS || 2);
 const TEMPO_MS = +(process.env.OCR_TEMPO_MS || 90000);
 const JUNTOS = Math.max(1, +(process.env.OCR_JUNTOS || 3));   // trabalhadores ao mesmo tempo (26/10/2026; o PC tem 4 núcleos)
-const ESCALA = 2.2;   // ~200 dpi numa página A4: o Tesseract lê bem a partir de ~150 dpi
+const { criarThread } = require('./arquivador-ocr-pagina');   // quem desenha a página (30/12/2026: fora da linha principal)
 
 const CRIAR_MS = +(process.env.OCR_CRIAR_MS || 60000);   // criar um trabalhador leva ~1–2 s; travou na criação, desiste
 
-let pdfjs = null;
 const livres = [];       // os trabalhadores parados
 const fila = [];         // quem espera um trabalhador: { ok, falha }
 let criados = 0;
-
-async function carregarPdfjs() {
-  if (!pdfjs) pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  return pdfjs;
-}
 
 // O TRABALHADOR MORTO (09/11/2026; o reprocesso de 07/11 caiu em 1050/1339 com "Cannot read properties of null (reading
 // 'postMessage')", e o db74c813 não bastou). No tesseract.js 7, depois do terminate() o trabalhador fica com worker = null e
@@ -43,7 +37,7 @@ async function carregarPdfjs() {
 //     trabalho: o arquivo daquele trabalhador volta na hora com `erro`, o trabalhador é descartado e o próximo é criado novo;
 //   - qualquer erro do OCR fica naquele arquivo (volta em `erro`, nunca lança) e descarta o trabalhador (recriar custa ~1 s).
 function embrulhar(w) {
-  const t = { w, morto: false, motivo: null, morte: null };
+  const t = { w, morto: false, motivo: null, morte: null, desenho: criarThread() };
   let matar;
   t.morte = new Promise((_, rej) => { matar = rej; });
   t.morte.catch(() => {});
@@ -78,7 +72,7 @@ function criarTrabalhador() {
  * escaneados são lidos ao mesmo tempo (26/10/2026: um por vez segurava o lote inteiro).
  */
 async function obterTrabalhador() {
-  while (livres.length) { const t = livres.pop(); if (!t.morto) return t; criados--; }   // o que morreu parado não volta
+  while (livres.length) { const t = livres.pop(); if (!t.morto) return t; t.desenho.matar(); criados--; }   // o que morreu parado não volta
   if (criados < JUNTOS) {
     criados++;
     try { return await criarTrabalhador(); } catch (e) { criados--; acordar(); throw e; }
@@ -100,20 +94,10 @@ function descartar(t) {
   if (t.descartado) return;
   t.descartado = true;
   t.marcar('descartado');
+  t.desenho.matar();
   criados--;
   try { Promise.resolve(t.w.terminate()).catch(() => {}); } catch (e) { /* já estava fechado */ }
   acordar();
-}
-
-/** A página i do PDF como PNG (rotacao em graus: 0, 90, 270 para página escaneada de lado). */
-async function renderizar(doc, i, rotacao) {
-  const pagina = await doc.getPage(i);
-  try {
-    const vp = pagina.getViewport({ scale: ESCALA, rotation: ((pagina.rotate || 0) + (rotacao || 0)) % 360 });
-    const { canvas, context } = doc.canvasFactory.create(Math.ceil(vp.width), Math.ceil(vp.height));
-    await pagina.render({ canvasContext: context, viewport: vp, canvas }).promise;
-    return canvas.toBuffer('image/png');
-  } finally { pagina.cleanup(); }
 }
 
 // (05/11/2026) o trabalho que passou do prazo continua rodando sozinho e pode falhar depois (o trabalhador já foi descartado: "reading 'postMessage'"):
@@ -137,22 +121,20 @@ const erroDe = e => (e && e.message ? e.message : String(e || 'erro desconhecido
 async function ocrDoPdf(buffer, opcoes) {
   const o = Object.assign({ paginas: PAGINAS, tempoMs: TEMPO_MS }, opcoes);
   const inicio = Date.now();
-  let tarefa = null, w = null, noOcr = false;
+  let doc = null, w = null, noOcr = false;
   try {
     w = await obterTrabalhador();   // fora do prazo: a espera na fila não conta (e o trabalhador sempre volta)
     return await comPrazo((async () => {
-      const lib = await carregarPdfjs();
-      tarefa = lib.getDocument({ data: new Uint8Array(buffer), verbosity: 0, isEvalSupported: false });
-      const doc = await tarefa.promise;
+      doc = await w.desenho.abrir(buffer);
       const paginas = [];
       const confs = [];
       // o.lista: estas páginas, todas (a cédula do cartório, 23/12/2026); senão, as primeiras
-      const quais = o.lista ? o.lista.filter(i => i <= doc.numPages) : Array.from({ length: Math.min(o.paginas, doc.numPages) }, (_, i) => i + 1);
+      const quais = o.lista ? o.lista.filter(i => i <= doc.paginas) : Array.from({ length: Math.min(o.paginas, doc.paginas) }, (_, i) => i + 1);
       for (const i of quais) {
         if (!o.lista && i > 1 && util(paginas.join('')) >= 400) break;   // a página 1 já trouxe o cabeçalho
         let melhor = null;
         for (const rot of [0, 90, 270]) {
-          const img = await renderizar(doc, i, rot);
+          const img = await doc.desenhar(i, rot);
           noOcr = true;
           const r = await reconhecer(w, img);
           noOcr = false;
@@ -163,14 +145,14 @@ async function ocrDoPdf(buffer, opcoes) {
         paginas.push(melhor.t);
         confs.push(melhor.c);
       }
-      return { paginas, total: doc.numPages, confianca: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : 0, ms: Date.now() - inicio };
+      return { paginas, total: doc.paginas, confianca: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : 0, ms: Date.now() - inicio };
     })(), o.tempoMs, w);
   } catch (e) {
     // tempo esgotado (o trabalhador pode ter ficado no meio de uma página), trabalhador morto ou erro do Tesseract: descarta
     // e cria outro na próxima vez; o erro do PDF em si (o pdfjs não abriu) não é do trabalhador, que volta para a fila
     if (w && (noOcr || w.morto || /OCR passou/.test(erroDe(e)))) descartar(w);
     return { paginas: [], total: 0, confianca: 0, ms: Date.now() - inicio, erro: erroDe(e) };
-  } finally { if (tarefa) tarefa.destroy().catch(() => {}); if (w && !w.descartado) devolver(w); }
+  } finally { if (doc) doc.fechar(); if (w && !w.descartado) devolver(w); }
 }
 
 /**
@@ -203,7 +185,7 @@ async function ocrDaImagem(buffer, opcoes) {
 async function encerrar() {
   const ws = livres.splice(0);
   criados -= ws.length;
-  await Promise.all(ws.map(t => { t.descartado = true; t.marcar('encerrado'); return Promise.resolve(t.w.terminate()).catch(() => {}); }));
+  await Promise.all(ws.map(t => { t.descartado = true; t.marcar('encerrado'); t.desenho.matar(); return Promise.resolve(t.w.terminate()).catch(() => {}); }));
 }
 /** Para o painel e os testes: quantos trabalhadores existem, quantos parados, quantos esperando. */
 const situacao = () => ({ criados, livres: livres.length, fila: fila.length });

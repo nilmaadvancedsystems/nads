@@ -462,12 +462,14 @@ function criar(opcoes) {
       .finally(() => clearTimeout(t));
   };
   const depois = (ms) => { if (timer || parado) return; timer = setTimeout(() => { void gravar(); }, Math.max(1000, ms)); if (timer.unref) timer.unref(); };
-  async function gravar() {
+  const escritaDoEstado = require('./gravar-no-fundo').criar({ arquivo: arqEstado, log: m => o.log('acompanhamento: ' + m) });
+  const escritaDoResumo = require('./gravar-no-fundo').criar({ arquivo: arqResumo, log: m => o.log('acompanhamento: ' + m) });
+  async function gravar(saindo) {
     timer = null;
     if (gravando) { deNovo = true; return; }
     ultimaGravacao = o.agora();
     const painel = montar();
-    try { fs.writeFileSync(arqEstado + '.tmp', JSON.stringify(Object.assign({}, st, { marcas: st.marcas.slice(-400) }))); fs.renameSync(arqEstado + '.tmp', arqEstado); } catch (e) { o.log('acompanhamento: não gravei o estado:', e.message); }
+    { const texto = JSON.stringify(Object.assign({}, st, { marcas: st.marcas.slice(-400) })); if (saindo) { try { escritaDoEstado.agora(texto); } catch (e) { o.log('acompanhamento: não gravei o estado: ' + e.message); } } else escritaDoEstado.gravar(texto); }   // sem parar o programa (30/12/2026)
     if (!o.db) return;
     if (o.agora() < pausaAte || noBanco > 0) { depois(Math.max(pausaAte - o.agora(), o.freioMs)); return; }
     gravando = true;
@@ -502,7 +504,7 @@ function criar(opcoes) {
       const h = JSON.stringify(st.hoje);
       if (h !== resumoDoHoje) { porDia[st.hoje.chave] = JSON.parse(h); mesesSujos.add(st.hoje.chave.slice(0, 7)); }
       if (mesesSujos.size) {
-        try { fs.writeFileSync(arqResumo + '.tmp', JSON.stringify(porDia)); fs.renameSync(arqResumo + '.tmp', arqResumo); } catch (e) { o.log('acompanhamento: não gravei o resumo dos dias:', e.message); }
+        try { if (saindo) escritaDoResumo.agora(JSON.stringify(porDia)); else escritaDoResumo.gravar(JSON.stringify(porDia)); } catch (e) { o.log('acompanhamento: não gravei o resumo dos dias:', e.message); }
         for (const mes of [...mesesSujos]) { await comPrazo(ref.collection('meses').doc(mes).set(resumoDoMes(mes, porDia, painel.em))); mesesSujos.delete(mes); }
         resumoDoHoje = h;
       }
@@ -606,7 +608,7 @@ function criar(opcoes) {
       st.pendentes = st.pendentes.slice(0, MAX_PENDENTES);
       st.erros = st.erros.slice(0, MAX_ERROS);
       st.marcas = st.marcas.filter(m => t - m <= JANELA_RITMO_MS).slice(-2000);
-      if (linhas.length) { try { fs.appendFileSync(arqDia(dia.chave), linhas.join('\n') + '\n'); } catch (e) { o.log('acompanhamento: não gravei o histórico do dia:', e.message); } }
+      if (linhas.length) { try { require('./anexar').anexarJunto(arqDia(dia.chave), linhas.join('\n') + '\n'); } catch (e) { o.log('acompanhamento: não gravei o histórico do dia:', e.message); } }
       publicar();
     }),
     /** um erro da volta inteira (não de um arquivo) */
@@ -645,7 +647,7 @@ function criar(opcoes) {
     }),
     ladoALado: seguro('ladoALado', (r) => { st.ladoALado = Object.assign({}, r, { exemplos: (r.exemplos || []).slice(0, 20) }); publicar(); }),
     /** grava o que falta agora (ao desligar) */
-    parar: async () => { try { if (timer) { clearTimeout(timer); timer = null; } historicoEm = 0; pausaAte = 0; await gravar(); } catch (e) { /* desligando */ } parado = true; },
+    parar: async () => { try { if (timer) { clearTimeout(timer); timer = null; } historicoEm = 0; pausaAte = 0; await gravar(true); } catch (e) { /* desligando */ } parado = true; },
     /** para os testes */
     _montar: montar, _gravar: gravar, _estado: () => st, _dia: () => dia,
   };

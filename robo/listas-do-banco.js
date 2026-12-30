@@ -82,8 +82,9 @@ function lerArquivo(arquivo, esperado, agora) {
   return { guardado: j };
 }
 
-function gravarArquivo(arquivo, dados) {
+function gravarArquivo(arquivo, dados, noFundo) {
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  if (noFundo) { noFundo.gravar(v8.serialize(dados)); return; }
   fs.writeFileSync(arquivo + '.tmp', v8.serialize(dados));
   fs.renameSync(arquivo + '.tmp', arquivo);
 }
@@ -111,7 +112,11 @@ function criarLista(db, lista, log, o) {
 
   const entregar = (f, snap) => { try { f(snap); } catch (err) { log('lista ' + lista + ': erro tratando os dados - ' + texto(err)); } };
 
-  function gravar() {
+  const noFundo = require('./gravar-no-fundo').criar({ arquivo, log: m => log('lista ' + lista + ': ' + m) });
+  const tirarArquivo = () => { noFundo.cancelar(); apagar(arquivo); };   // a gravação no ar não pode trazer de volta o que foi apagado
+  /** como: 'fundo' = a gravação de rotina, sem parar o programa (30/12/2026) */
+  function gravar(como) {
+    if (como !== 'fundo') noFundo.cancelar();
     if (relogioGravar) { clearTimeout(relogioGravar); relogioGravar = null; }
     const w = watch;
     if (!w || !ultimo || !w.resumeToken || !w.resumeToken.length || !w.current || fs.existsSync(sinalDesligado)) return false;
@@ -120,11 +125,11 @@ function criarLista(db, lista, log, o) {
       const docs = [];
       // o ponto e os documentos do mesmo instante (nada aqui é assíncrono)
       for (const [nome, d] of w.docMap) docs.push({ nome, campos: d._fieldsProto, criado: [d.createTime.seconds, d.createTime.nanoseconds], mudado: [d.updateTime.seconds, d.updateTime.nanoseconds] });
-      gravarArquivo(arquivo, { formato: FORMATO, banco: db.formattedName, lista, biblioteca: o.pecas.version, em: pontoEm, completaEm, ponto, docs });
+      gravarArquivo(arquivo, { formato: FORMATO, banco: db.formattedName, lista, biblioteca: o.pecas.version, em: pontoEm, completaEm, ponto, docs }, como === 'fundo' ? noFundo : null);
       return true;
     } catch (err) { apagar(arquivo + '.tmp'); log('lista ' + lista + ': não gravei o arquivo (fica o anterior) - ' + texto(err)); return false; }
   }
-  const agendarGravar = () => { if (!relogioGravar) { relogioGravar = setTimeout(gravar, o.gravarDepoisMs || GRAVAR_DEPOIS_MS); if (relogioGravar.unref) relogioGravar.unref(); } };
+  const agendarGravar = () => { if (!relogioGravar) { relogioGravar = setTimeout(() => gravar('fundo'), o.gravarDepoisMs || GRAVAR_DEPOIS_MS); if (relogioGravar.unref) relogioGravar.unref(); } };
 
   function soltar() {
     volta++;
@@ -140,7 +145,7 @@ function criarLista(db, lista, log, o) {
   function recomecar(motivo) {
     if (encerrada) return;
     log('lista ' + lista + ': ' + motivo + '; leio tudo de novo');
-    apagar(arquivo);
+    tirarArquivo();
     soltar();
     ligar(false);
   }
@@ -252,7 +257,7 @@ function criarLista(db, lista, log, o) {
       return;
     }
     soltar();
-    apagar(arquivo);
+    tirarArquivo();
     quedas = 0;
     if (continuou && !jaTinha) { log('lista ' + lista + ': o banco não aceitou continuar do arquivo (' + texto(err) + '); leio tudo'); ligar(false); return; }
     log('lista ' + lista + ': perdi o ouvinte (' + texto(err) + '); tento de novo em ' + Math.round(espera / 1000) + 's');
@@ -287,7 +292,7 @@ function criarLista(db, lista, log, o) {
           b.readTime = b.updateTime;
           return b.build();
         });
-      } catch (err) { semente = null; log('lista ' + lista + ': arquivo com registro ruim (' + texto(err) + '); leio tudo'); apagar(arquivo); }
+      } catch (err) { semente = null; log('lista ' + lista + ': arquivo com registro ruim (' + texto(err) + '); leio tudo'); tirarArquivo(); }
     }
     const w = new p.QueryWatch(db, q, q._queryOptions && q._queryOptions.converter);
     const continuou = !!semente;
@@ -311,7 +316,7 @@ function criarLista(db, lista, log, o) {
       if (!w.docMap.size) { resetar(); return; }
       if (agora() - recomecouEm < 60 * 1000) {
         log('lista ' + lista + ': o banco mandou recomeçar de novo; leio tudo em ' + Math.round(espera / 1000) + 's');
-        apagar(arquivo);
+        tirarArquivo();
         soltar();
         relogioLigar = setTimeout(() => ligar(false), o.esperaMs || espera);
         return;
@@ -328,7 +333,7 @@ function criarLista(db, lista, log, o) {
     }
   }
 
-  const vivo = setInterval(gravar, GRAVAR_A_CADA_MS);
+  const vivo = setInterval(() => gravar('fundo'), GRAVAR_A_CADA_MS);
   if (vivo.unref) vivo.unref();
   ligar(true);
 
