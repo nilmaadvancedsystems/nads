@@ -15,7 +15,14 @@ function anexar(arquivo, texto) {
   if (!seguram) { fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.appendFileSync(arquivo, texto); return; }
   let a = abertos.get(arquivo);
   // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá, e muito mais com o disco ocupado
-  if (a && Date.now() - a.em >= module.exports.confereMs) { if (inoDe(arquivo) !== a.ino) { fechar(arquivo); a = null; } else a.em = Date.now(); }
+  // com os diários abertos entre os lotes, a conferência não para o programa (30/12/2026: olhar o caminho levava segundos, 30% do tempo): se o arquivo foi
+  // trocado, as linhas seguintes já vão para o novo
+  if (a && module.exports.demoraMs) {
+    if (!a.olhando && Date.now() - a.em >= module.exports.confereMs) {
+      a.olhando = true;
+      fs.promises.stat(arquivo, { bigint: true }).then(s => s.ino, () => null).then(ino => { a.olhando = false; a.em = Date.now(); if (ino !== a.ino && abertos.get(arquivo) === a) fechar(arquivo); });
+    }
+  } else if (a && Date.now() - a.em >= module.exports.confereMs) { if (inoDe(arquivo) !== a.ino) { fechar(arquivo); a = null; } else a.em = Date.now(); }
   if (!a) {
     fs.mkdirSync(path.dirname(arquivo), { recursive: true });
     const fd = fs.openSync(arquivo, 'a');
@@ -25,10 +32,10 @@ function anexar(arquivo, texto) {
   for (let i = 0; i < b.length;) i += fs.writeSync(a.fd, b, i, b.length - i);
 }
 // (30/12/2026) no servidor, abrir e fechar os diários de 40 a 100 MB segurava cada lote de 5 a 10 s: com demoraMs eles ficam abertos entre um lote e outro,
-// e só fecham depois desse tempo sem ninguém escrever. A cada lote, a primeira linha confere se o arquivo ainda é o mesmo
+// e só fecham depois desse tempo sem ninguém escrever
 let relogio = null;
 const fecharTodos = () => { relogio = null; if (!seguram) for (const k of [...abertos.keys()]) fechar(k); };
-function segurar() { if (!seguram++) for (const a of abertos.values()) a.em = -Infinity; if (relogio) { clearTimeout(relogio); relogio = null; } }
+function segurar() { seguram++; if (relogio) { clearTimeout(relogio); relogio = null; } }
 function soltar() {
   if (!seguram || --seguram) return;
   if (!module.exports.demoraMs) { fecharTodos(); return; }
