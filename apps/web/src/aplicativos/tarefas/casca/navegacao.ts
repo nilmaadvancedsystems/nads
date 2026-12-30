@@ -397,6 +397,14 @@ const veOPonto = (op: Operador) => usuarios.nivelDeDiretor(op.nivel) && novidade
 /** as páginas do Ponto, dentro do DP (08/12/2026) */
 export const ehDoPonto = (pagina: string) => pagina.startsWith('ponto-');
 
+/**
+ * O Fiscal não vê Minhas empresas (30/12/2026: 'Remove ou oculta a funcao "minhas empresas" para quem tem o cargo do fiscal'): sai do
+ * menu, e o link da lista leva ao Início. O Diretor e o admin, que abrem os outros setores, continuam vendo. A página de uma
+ * empresa (/minhas-empresas/empresa/<código>), que as tarefas e a busca abrem, continua.
+ */
+export const semMinhasEmpresas = (op: Pick<Operador, 'admin' | 'departamento' | 'nivel'>) =>
+  op.departamento === 'fiscal' && !op.admin && !usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('fiscal-sem-minhas-empresas');
+
 /** O Arquivo físico na tela nova (23/12/2026): os nomes das páginas no menu; os ids e os endereços são os de hoje. */
 const ARQUIVO_FISICO_NOVO: Record<string, Pick<Pagina, 'rotulo' | 'titulo'>> = {
   caixas: { rotulo: 'Prateleiras', titulo: 'Prateleiras' }, arquivar: { rotulo: 'A arquivar', titulo: 'A arquivar' },
@@ -409,6 +417,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // o Início voltou para todos (Vitor, 06/11/2026, à tarde: "eles também não têm acesso à aba Início, resolva"; de manhã
     // tinha saído): todo o escritório vê o mural de avisos
     (a.id !== 'fiscal' || op.admin || op.departamento === 'fiscal') &&
+    (a.id !== 'minhas-empresas' || !semMinhasEmpresas(op)) &&
     // o Diretor de outro setor entra no DP só pelo Ponto (as outras páginas saem abaixo)
     (a.id !== 'dp' || veODp(op) || veOPonto(op)) &&
     (a.id !== 'contabil' || op.admin || op.departamento === 'contabil') &&

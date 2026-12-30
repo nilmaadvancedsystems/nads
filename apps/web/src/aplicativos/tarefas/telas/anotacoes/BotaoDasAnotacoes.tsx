@@ -19,6 +19,8 @@ const quando = (iso: string) => {
 
 export function BotaoDasAnotacoes() {
   const ligada = useNovidade('anotacoes');
+  const porExtenso = useNovidade('nota-rapida');
+  const nome = porExtenso ? 'Nota rápida' : 'Anotações';
   const janela = useJanelaDasAnotacoesAberta();
   const [mini, setMini] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -32,10 +34,11 @@ export function BotaoDasAnotacoes() {
   if (!ligada) return null;
   return (
     <div className="popover-wrap anot-mini-caixa" ref={caixa}>
-      {/* só o lápis, como o sino ao lado (o dono: "coloca so um lapis") */}
-      <button type="button" className="icon-btn anot-botao-topo" aria-haspopup="menu" aria-expanded={mini || janela} aria-label="Anotações"
-        onClick={() => { if (janela) janelaDasAnotacoes.fechar(); else setMini(m => !m); }} title={janela ? 'Fechar as anotações' : 'Anotações (só você vê)'}>
-        <Icone nome="lapis" width={18} height={18} />
+      {/* "Nota rápida" por escrito (30/12/2026, o dono: 'troca esse botao por "Nota Rapida"'), do jeito do Bater ponto; no celular
+          não cabe a palavra, e fica o lápis */}
+      <button type="button" className={porExtenso ? 'btn btn-outline btn-sm anot-botao-topo' : 'icon-btn anot-botao-topo'} aria-haspopup="menu" aria-expanded={mini || janela} aria-label={nome}
+        onClick={() => { if (janela) janelaDasAnotacoes.fechar(); else setMini(m => !m); }} title={janela ? 'Fechar as anotações' : nome + ' (só você vê)'}>
+        <Icone nome="lapis" width={18} height={18} />{porExtenso && <span>{nome}</span>}
       </button>
       {mini && <MiniPopup fechar={() => setMini(false)} />}
     </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aplicacoesDe, ehDiretor, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro } from './navegacao';
+import { aplicacoesDe, ehDiretor, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro, semMinhasEmpresas } from './navegacao';
 import type { Operador } from './operador';
 
 const op = (nivel: Operador['nivel'], admin = false): Operador => ({ nome: 'X', departamento: 'contabil', nivel, admin, desenvolvedor: false });
@@ -177,5 +177,18 @@ describe('o Arquivo físico na tela nova (23/12/2026), pela novidade do modo des
       ['caixas', 'Caixas', 'Caixas do arquivo'], ['arquivar', 'A arquivar', 'Aguardando arquivamento'], ['encontrar', 'Encontrar', 'Encontrar um documento'],
       ['retirados', 'Retirados', 'Retirados'], ['devolucao', 'Devolução', 'Volta para o cliente'],
     ]);
+  });
+});
+
+describe('o Fiscal sem Minhas empresas (30/12/2026)', () => {
+  const vê = (o: Operador) => aplicacoesDe(o).some(a => a.id === 'minhas-empresas');
+  const fiscal = (n: Operador['nivel'], admin = false): Operador => ({ ...op(n, admin), departamento: 'fiscal' });
+  it('some do menu do Fiscal; o Diretor, o admin e os outros setores continuam vendo', () => {
+    for (const n of ['senior', 'pleno', 'junior'] as const) expect(vê(fiscal(n))).toBe(false);
+    expect(vê(fiscal('diretor'))).toBe(true);
+    expect(vê(fiscal('pleno', true))).toBe(true);
+    expect(vê(op('pleno'))).toBe(true);
+    expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(true);
+    expect(semMinhasEmpresas(fiscal('pleno'))).toBe(true);
   });
 });

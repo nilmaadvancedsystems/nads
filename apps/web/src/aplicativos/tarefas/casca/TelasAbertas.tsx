@@ -9,7 +9,7 @@ import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNaviga
 import { useNovidade } from '../../../comum/novidades';
 import { alternarGrupo, comNome, ehInicio, fixarAba, grupoDaTela, guardarAbas, guardarFixa, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
 import { AbasCtx, NomearCtx, type EstadoDaNavegacao } from './abasAbertas';
-import { aplicacoesDe, BASE } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, semMinhasEmpresas } from './navegacao';
 import { useOperador, type Operador } from './operador';
 
 /** A tela de uma aba. Escondida, não recebe nada de novo: fica com a rota e o endereço que tinha. */
@@ -94,7 +94,9 @@ function Telas({ quem }: { quem: string }) {
   const noCabecalho = useNovidade('abas-no-cabecalho');
   const ctx = useMemo(() => ({ abas, ativa }), [abas, ativa]);
   const faixa = useMemo(() => {
-    const apps = aplicacoesDe(op);
+    // o Fiscal não vê Minhas empresas (30/12/2026), mas a guia de uma empresa aberta continua na faixa
+    const dasEmpresas = semMinhasEmpresas(op) ? aplicacao('minhas-empresas') : undefined;
+    const apps = dasEmpresas ? [...aplicacoesDe(op), { ...dasEmpresas, nome: 'Empresas' }] : aplicacoesDe(op);
     const visiveis = abas.map(a => naFaixa(a, a.id === ativa, apps)).filter((a): a is AbaDaCasca => !!a);
     const irPara = (a: Aba, replace: boolean) => { void navegar(a.url, { replace, state: { pelasAbas: true, pronta: a.montada } satisfies EstadoDaNavegacao }); };
     return {
