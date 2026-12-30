@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ponteDaAreaDeExemplo } from '../../../comum/ponteDaAreaDeExemplo';
 import type { EstadoDaArea } from '../../cliente/dados/areaCliente';
 import { criarRepoAreaClienteMemoria, TOKEN_DE_EXEMPLO } from '../../cliente/dados/areaCliente.memoria';
-import { pedidoDoRh } from '../../cliente/dados/pedidosDoRh';
+import { pedidoFeito } from '../../cliente/dados/pedidosFeitos';
 import { textoDasFerias } from '../../cliente/dados/regras';
 import { criarAreaClienteMemoria } from './areaCliente';
 import { chegadaDaSolicitacao, filaDaSolicitacao, filaDoHoje } from './hojeDaArea';
@@ -34,7 +34,7 @@ describe('a ponte dos exemplos da Área do Cliente', () => {
     expect(chegadaDaSolicitacao(naEquipe(), filaDaSolicitacao(naEquipe())!)).toEqual({
       titulo: 'Férias: Fulana de Exemplo a partir de 01/02/2027', oQue: 'Férias · 30 dias', fazer: 'Abrir o pedido (o cliente ainda vê Enviada)',
     });
-    const noCliente = () => pedidoDoRh(tela().chamados.find(c => c.id === id)!)!;
+    const noCliente = () => pedidoFeito(tela().chamados.find(c => c.id === id)!)!;
     expect(noCliente().etapa).toBe(0);
     expect(ac.etapaNoCliente(naEquipe())).toBe(0);
 

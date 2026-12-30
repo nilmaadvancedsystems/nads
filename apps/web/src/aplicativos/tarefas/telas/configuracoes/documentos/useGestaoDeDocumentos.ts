@@ -26,11 +26,16 @@ export function useGestaoDeDocumentos() {
   const [aberta, setAberta] = useState('');
   const hoje = competenciaDeHoje();
 
-  const linhas = useMemo(() => [...demo.comEmpresaDemo(em.EMPRESAS, demo.EMPRESA_DEMO), ...cad.empresasCadastradasNoNads(cadastros.porId.values()).filter(n => !em.EMPRESAS.some(e => e.nome === n.nome))]
-    .flatMap(x => {
+  const linhas = useMemo(() => {
+    const todas = [...demo.comEmpresaDemo(em.EMPRESAS, demo.EMPRESA_DEMO), ...cad.empresasCadastradasNoNads(cadastros.porId.values()).filter(n => !em.EMPRESAS.some(e => e.nome === n.nome))];
+    return todas.flatMap(x => {
       const c = cadastros.porId.get(formatos.slug(x.nome));
       // sem o código a empresa não tem a Área do Cliente
       if (x.codigo == null || cad.empresaInativa(c ?? null)) return [];
+      // a matriz e a filial com o mesmo nome têm um cadastro só: uma linha, com o código que está nele (senão gravar pela filial
+      // trocaria o código da matriz)
+      const irmas = todas.filter(y => y.nome === x.nome);
+      if (irmas.length > 1 && x !== (irmas.find(y => y.codigo === c?.codigo) ?? irmas[0])) return [];
       const codigo = x.codigo;
       const bancos = c?.bancos ?? cad.juntarComEntregas(cad.pontoDePartida(codigo, []), doEntregas.porCodigo.get(codigo) ?? null);
       const segmentos = em.parametrosFiscaisQueValem(codigo, c?.fiscal).valores.segmentos || [];
@@ -44,7 +49,8 @@ export function useGestaoDeDocumentos() {
         semBanco: !blocos.some(b => b.id.startsWith('banco-')),
         resumo: quantos + (quantos === 1 ? ' documento' : ' documentos'),
       }];
-    }), [cadastros.porId, doEntregas.porCodigo, hoje]);
+    });
+  }, [cadastros.porId, doEntregas.porCodigo, hoje]);
   type Linha = (typeof linhas)[number];
 
   const dela = responsavel ? new Set(responsaveis.empresasDe(responsavel).filter(x => x.dep === 'fiscal').map(x => x.linha.nome)) : null;
