@@ -215,6 +215,28 @@ igual('lado a lado: o texto cita o destino diferente', /2 - Y/.test(C.textoDoLad
       vv.parar();
       igual('pastas vazias: sai a árvore vazia antiga; ficam a com arquivo, a nova, NÃO IDENTIFICADOS e "_"', [n, fs.existsSync(path.join(oV, '0010 - X')), fs.existsSync(path.join(oV, '0055 - Y', 'OUTROS', 'fica.pdf')), fs.existsSync(path.join(oV, 'NOVA - Z')), fs.existsSync(path.join(oV, 'NÃO IDENTIFICADOS', '20261027-NOVO')), fs.existsSync(path.join(oV, '_tmp')), fs.existsSync(path.join(oV, '2026-04'))], [6, false, true, true, true, true, false]);
     }
+    // 30/12/2026: a leitura adiantada do lote seguinte: tudo é decidido uma vez só, e nada é movido enquanto ainda está sendo lido
+    {
+      const oA = path.join(sb, 'origem-a'), kA = path.join(sb, 'controle-a'), N = 130;
+      fs.mkdirSync(path.join(oA, 'EMPRESA'), { recursive: true }); fs.mkdirSync(kA, { recursive: true });
+      fs.writeFileSync(path.join(kA, 'config.json'), JSON.stringify({ modo: 'producao', tiposProducao: 'todos', moverNaoIdentificados: true, estavelMs: 0 }));
+      for (let i = 0; i < N; i++) { const p = path.join(oA, 'EMPRESA', 'arq' + i + '.txt'); fs.writeFileSync(p, 'texto inventado ' + i); fs.utimesSync(p, passado, passado); }
+      const ler = fs.promises.readFile, mover = fs.promises.rename, abertos = new Map(), lidos = new Map();
+      let movidoAberto = 0;
+      fs.promises.readFile = async (p, ...x) => {
+        const k = String(p); if (!k.startsWith(path.join(oA, 'EMPRESA'))) return ler.call(fs.promises, p, ...x);
+        abertos.set(k, (abertos.get(k) || 0) + 1); lidos.set(k, (lidos.get(k) || 0) + 1);
+        try { await new Promise(r => setTimeout(r, 5)); return await ler.call(fs.promises, p, ...x); } finally { abertos.set(k, abertos.get(k) - 1); }
+      };
+      fs.promises.rename = async (de, para) => { if (abertos.get(String(de))) movidoAberto++; return mover.call(fs.promises, de, para); };
+      try {
+        const va = C.iniciar(Object.assign({}, base, { origem: oA, controle: kA }));
+        let decididos = 0; for (let i = 0; i < 3; i++) decididos += (await va.ciclo()).decididos;
+        va.parar();
+        igual('leitura adiantada: os 130 decididos uma vez só, nenhum ficou e nenhum foi movido aberto', [decididos, fs.existsSync(path.join(oA, 'EMPRESA')) ? fs.readdirSync(path.join(oA, 'EMPRESA')).length : 0, movidoAberto], [N, 0, 0]);
+        igual('leitura adiantada: arquivos do lote seguinte lidos antes da vez deles', [...lidos.values()].some(n => n > 1), true);
+      } finally { fs.promises.readFile = ler; fs.promises.rename = mover; }
+    }
     // 07/11/2026: os contadores de tentativa de arquivos que sumiram saem (1x por dia); os de arquivos que existem ficam
     {
       const oT = path.join(sb, 'origem-t'), kT = path.join(sb, 'controle-t');

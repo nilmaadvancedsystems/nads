@@ -764,6 +764,11 @@ async function iniciar() {
       });
       setInterval(() => { mudanca.tique().catch(err => log('fiscal por mês:', err.message)); }, 10 * 60 * 1000);
     } catch (err) { log('o fiscal por mês não ligou:', err.message); }
+    // as telas da CDT salvas no lugar da certidão (29/12/2026): uma vez só, para a quarentena do Drive (limpar-telas-cdt.js)
+    try {
+      require('./limpar-telas-cdt').iniciarLimpezaDasTelasDaCdt({ db, log, drive: path.dirname(require('./arquivador-regras').RAIZ_CLIENTES),
+        ocupado: () => ocupado, ocupar: () => { ocupado = true; }, desocupar: () => { ocupado = false; } });
+    } catch (err) { log('a limpeza das telas da CDT não ligou:', err.message); }
     // os PDFs que ficaram repetidos nas pastas dos clientes (22/12/2026): uma madrugada, para a quarentena (arquivador-repetidos.js)
     try {
       const limpeza = require('./arquivador-repetidos').criarLimpezaDaMadrugada({

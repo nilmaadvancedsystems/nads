@@ -1276,9 +1276,6 @@ async function iniciar() {
     // o anexo das notificações do nads (10/12/2026): a limpeza de 30 dias da pasta "Anexos do nads"
     try { tarefa('anexos-de-notificacao', () => require('./anexos-de-notificacao').iniciarAnexosDeNotificacao(db, log)); }
     catch (err) { log('anexos das notificações desligado:', err.message); }
-    // as telas da CDT salvas no lugar da certidão (29/12/2026): uma vez só, para a lixeira do Drive
-    try { tarefa('limpar-telas-cdt', () => require('./limpar-telas-cdt').iniciarLimpezaDasTelasDaCdt(db, log)); }
-    catch (err) { log('limpeza das telas da CDT desligada:', err.message); }
   }
   // A guia do FGTS Digital (07/10/2026): só na máquina do Google, que tem o navegador e o certificado do escritório.
   // Sem o certificado, fica desligado e diz por quê em robo/fgts (ver fgts-digital.js).
