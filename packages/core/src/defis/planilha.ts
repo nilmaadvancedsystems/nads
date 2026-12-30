@@ -102,8 +102,12 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'C21', dados.estoque?.inicial ?? apuracao.estoqueInicial);
   por(defis, 'F21', dados.estoque?.final ?? apuracao.estoqueFinal);
   const { fiscal } = dados;
-  // o serviço tomado costuma não estar no livro do Fiscal: aí vale o do contábil
-  const quadro = fiscal ? { ...fiscal, entradas: { ...fiscal.entradas, servico: fiscal.entradas.servico || apuracao.contabil.entradas.servico } } : apuracao.contabil;
+  // o lado (compras ou vendas) sem nenhuma nota no Fiscal no ano fica com o do contábil (30/12/2026: saía zerado)
+  const comprasDoFiscal = fiscal && (fiscal.temColunas || Object.values(fiscal.entradas).some(Boolean)) ? fiscal : null;
+  const vendasDoFiscal = fiscal && Object.values(fiscal.saidas).some(Boolean) ? fiscal : null;
+  // o serviço tomado costuma não estar no livro do Fiscal, ou estar só uma parte: vale o maior
+  const servicoTomado = Math.max(fiscal?.entradas.servico ?? 0, apuracao.contabil.entradas.servico);
+  const quadro = { entradas: { ...(comprasDoFiscal ?? apuracao.contabil).entradas, servico: servicoTomado }, saidas: (vendasDoFiscal ?? apuracao.contabil).saidas };
   for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, quadro.entradas[tipo as Entrada]);
   for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, quadro.saidas[tipo as Saida]);
   // o bem parcelado sem nota (terreno, consórcio) vem do razão e soma ao que as notas ou o contábil dão
@@ -122,10 +126,10 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     });
   }
   // o faturamento da distribuição de lucro, pela competência (a linha 16 é dezembro do ano anterior)
-  if (dados.dezembroAnterior) { por(lucro, 'F16', dados.dezembroAnterior.comercio); por(lucro, 'R16', dados.dezembroAnterior.servico); }
-  const faturamento = fiscal?.faturamento ?? apuracao.contabil.faturamento;
+  if (dados.dezembroAnterior && (vendasDoFiscal || dados.dezembroAnterior.comercio || dados.dezembroAnterior.servico)) { por(lucro, 'F16', dados.dezembroAnterior.comercio); por(lucro, 'R16', dados.dezembroAnterior.servico); }
+  const faturamento = vendasDoFiscal?.faturamento ?? apuracao.contabil.faturamento;
   for (let i = 0; i < 11; i++) {
-    if (!fiscal && apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
+    if (!vendasDoFiscal && apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
     por(lucro, 'F' + (17 + i), faturamento.comercio[i]);
     por(lucro, 'R' + (17 + i), faturamento.servico[i]);
   }
@@ -158,6 +162,14 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     if (nomeDaAba === ABA_DO_LUCRO && k >= 0) por(lucro, ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'][k], valor);
     const c = aba?.getCell(endereco);
     if (c) c.style = { ...c.style, font: { ...c.style.font, color: { argb: AZUL } } };
+  }
+
+  // o IRPJ corrigido na distribuição de lucro muda a soma da DRE, se ela não foi digitada também
+  for (let i = 0; i < 12; i++) {
+    const c = dados.celulas ?? {};
+    const digitou = ['H', 'T'].some(l => ABA_DO_LUCRO + '!' + l + (16 + i) in c);
+    const n = (l: string) => Number(lucro?.getCell(l + (16 + i)).value) || 0;
+    if (digitou && !('DRE!P' + (3 + i) in c)) por(dre, 'P' + (3 + i), juntos(n('H'), n('T')));
   }
 
   // sem aba de conferência (07/12/2026: "nao quero que esse conferir exista"); a de um arquivo antigo sai

@@ -127,6 +127,18 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
       }
       v.parar();
     }
+    { // 30/12/2026: o pedido para sair na conferência dos já extraídos (nenhum programa rodando): o UnRAR/tar não nasce depois
+      const z = montar(); const tmp = path.join(z.origem, '_extraindo PESSOA'); fs.mkdirSync(tmp); fs.writeFileSync(path.join(tmp, 'b.txt'), 'b');
+      const lerPasta = fs.promises.readdir; let m;
+      m = G.criar(z.opc);
+      fs.promises.readdir = async function (d, ...r) { if (String(d) === tmp) m.parar(); return lerPasta.call(fs.promises, d, ...r); };
+      try { await m.pedir('PESSOA.zip'); } finally { fs.promises.readdir = lerPasta; }
+      igual('parado na conferência: não extrai nem conta falha', [fs.readdirSync(tmp), Object.values(m._estado()).map(e => e.tentativas), fs.existsSync(path.join(z.origem, 'PESSOA'))], [['b.txt'], [0], false]);
+      const t = Object.values(m._estado())[0].tamanho;
+      igual('a medida fica guardada para a volta', t && t.arquivos, 2);
+      await G.criar(z.opc).pedir('PESSOA.zip');
+      igual('na volta termina', [fs.existsSync(path.join(z.origem, 'PESSOA', 'EMPRESA UM', 'NOTAS', 'a.txt')), fs.existsSync(tmp)], [true, false]);
+    }
   } finally { fs.rmSync(sb, { recursive: true, force: true }); }
   console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
   process.exit(falhas ? 1 : 0);

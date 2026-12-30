@@ -41,7 +41,7 @@ export function letraDaColuna(n: number): string {
 }
 
 /** o texto da célula no campo: sem o R$, sem o % e sem o traço do zero */
-const paraEditar = (texto: string) => texto.replace(/^R\$\s*/, '').replace(/%$/, '').replace(/^[-–]$/, '').trim();
+const paraEditar = (texto: string) => texto.replace(/^R\$\s*/, '').replace(/^[-–]$/, '').trim();
 
 /**
  * A aba desenhada com a cara do Excel; `semReguas` tira as letras das colunas e os números das linhas (a DEFIS). Com

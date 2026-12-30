@@ -55,7 +55,8 @@ export interface PedidoMensalDoAlterdata {
 /** O Contábil de cada máquina do robô (o servidor; o PC só quando ligado lá): ok | login | fechado | dois | erro. */
 export interface ContabilDoRobo { carregado: boolean; maquinas: readonly { onde: string; contabil: string; em: string }[] }
 
-export interface TotaisGuardados<T> { carregado: boolean; versao: string; dados: T | null }
+/** `erro`: não deu para ler (a internet): a planilha não sai pela metade */
+export interface TotaisGuardados<T> { carregado: boolean; versao: string; dados: T | null; erro?: string }
 /** com erro (não deu para ler), a tela não deixa gravar por cima */
 export interface DigitadoGuardado { carregado: boolean; versao: string; dados: defis.DigitadoDaDefis; por: string; erro: string }
 

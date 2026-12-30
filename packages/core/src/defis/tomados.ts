@@ -20,12 +20,15 @@ export function comOsTomados(a: ApuracaoDaDefis, tomados: readonly LinhaDoTomado
   const lancado = a.meses.map(m => m.servicosTomados);
   const noutroLugar = a.meses.map(m => soma(OUTROS_LUGARES.map(id => Math.max(0, m[id]))));
   const falta = (nota: number, contabil: number, outro: number) => nota > contabil + outro;
+  // o contábil parado no meio do ano: a comparação é só até o último mês lançado; dali em diante, valem as notas (30/12/2026)
+  const ultimo = a.meses.reduce((u, _, i) => (a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0')) ? u : i), -1);
+  const ate = (l: readonly number[]) => soma(l.slice(0, ultimo + 1));
   // faltando no ano inteiro, valem só as notas: o contábil pode ter a mesma nota noutro mês
-  const soNotas = falta(soma(notas), soma(lancado), soma(noutroLugar));
+  const soNotas = falta(ate(notas), ate(lancado), ate(noutroLugar));
   const honorarios = a.meses.map((m, i) => Math.max(m.honorarios, notasDoEscritorio[i]));
   // o contábil com mais que as notas no ano não está atrasado: fica como está
-  const contabilBasta = soma(lancado) >= soma(notas);
-  const servicosTomados = lancado.map((v, i) => (!contabilBasta && (soNotas || falta(notas[i], v, noutroLugar[i])) ? notas[i] : v));
+  const contabilBasta = ate(lancado) >= ate(notas);
+  const servicosTomados = lancado.map((v, i) => (i > ultimo ? Math.max(v, notas[i]) : !contabilBasta && (soNotas || falta(notas[i], v, noutroLugar[i])) ? notas[i] : v));
   const mudou = servicosTomados.some((v, i) => v !== lancado[i]);
   if (!mudou && honorarios.every((v, i) => v === a.meses[i].honorarios)) return a;
   return {

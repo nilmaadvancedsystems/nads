@@ -44,7 +44,7 @@ const GUIAS = ['DAS', 'DARF', 'DAE', 'DAM'];
 const LIMITE_PDF_ANEXO = 700000;
 // as colunas de cada grupo do Relatório (packages/core, GRUPOS_DO_CONTROLE)
 const COLUNAS = {
-  sn: ['das', 'icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'parc'],
+  sn: ['das', 'icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'fem', 'parc'],
   lp: ['pis', 'cofins', 'irpj', 'csll', 'icms', 'iss', 'ibs', 'cbs', 'parc'],
 };
 // o e-mail do Fiscal (config/envioFiscal; vazio = este), com {cliente}, {competencia} e {mes} como o do DP
@@ -94,6 +94,8 @@ function colunaDaGuia(grupo, tipo, tributo, parcelamento, receita) {
 function colunaDoIcmsDoSimples(receita) {
   const r = String(receita || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   if (!r) return '';
+  // o FEM, o Fundo de Erradicação da Miséria (30/12/2026; "0309-5 FUNDO ERRAD.MISERIA-FEM P/OPERACAO"), antes das outras
+  if (/MISERIA|\bFEM\b|POBREZA/.test(r)) return 'fem';
   if (/ARROZ/.test(r)) return 'icms-arroz';
   if (/DIFERENCA DE ALIQ|DIF\.? ?(DE )?ALIQ|DIFAL/.test(r)) return /ATIVO|IMOBILIZ/.test(r) ? 'icms-dif-ativo' : 'icms-dif';
   if (/ANTECIPA/.test(r)) return 'icms-ant';
@@ -195,7 +197,7 @@ function valoresPorColuna(itens) {
 // O ICMS vem em várias guias no mesmo mês (uma por nota): a que chega num lote seguinte soma na coluna (29/12/2026, Heverton:
 // "importação no enviar guias não soma mais"). Nas outras colunas (DAS, PIS…) uma segunda guia costuma ser a mesma refeita, e
 // somar dobraria o imposto: lá continua valendo só o que está em branco
-const SOMA_ENTRE_LOTES = new Set(['icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'icms']);
+const SOMA_ENTRE_LOTES = new Set(['icms-ant', 'icms-arroz', 'icms-dif', 'icms-dif-ativo', 'st-ent', 'st-sai', 'fem', 'icms']);
 
 /** As guias do grupo que somam entre lotes: { coluna: [{ chave, valor }] }; a chave (valor e vencimento) reconhece a reenviada */
 function guiasQueSomam(itens) {

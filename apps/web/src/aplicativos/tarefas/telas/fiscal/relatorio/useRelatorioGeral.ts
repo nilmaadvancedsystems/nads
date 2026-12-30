@@ -33,7 +33,7 @@ const PARTES: readonly { valor: ParteDoRelatorio; rotulo: string }[] = [
 ];
 // os nomes curtos no título da coluna (o nome inteiro fica na dica), como o DP
 export const CURTO: Record<string, string> = {
-  das: 'DAS', 'icms-ant': 'Antec.', 'icms-arroz': 'Arroz', 'icms-dif': 'Dif. uso', 'icms-dif-ativo': 'Dif. ativo', 'st-ent': 'ST ent.', 'st-sai': 'ST saí.',
+  das: 'DAS', 'icms-ant': 'Antec.', 'icms-arroz': 'Arroz', 'icms-dif': 'Dif. uso', 'icms-dif-ativo': 'Dif. ativo', 'st-ent': 'ST ent.', 'st-sai': 'ST saí.', fem: 'FEM',
   pis: 'PIS', cofins: 'COFINS', irpj: 'IRPJ', csll: 'CSLL', icms: 'ICMS', iss: 'ISS', ibs: 'IBS', cbs: 'CBS', parc: 'Parc.',
 };
 const STATUS = [
@@ -107,7 +107,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
   /** as partes que faltam: as guias em branco, as conferências sem marca e a entrega */
   const pendenciasDe = (valores: Record<string, string>, marcas: Record<string, string>, entregue: string) => {
     const p = new Set<ParteDoRelatorio>();
-    if (colunas.some(c => !(valores[c.id] || '').trim())) p.add('guias');
+    if (colunas.some(c => !t.COLUNAS_SO_DE_ALGUMAS.has(c.id) && !(valores[c.id] || '').trim())) p.add('guias');
     if (grupo.marcas.some(m => !marcas[m.id])) p.add('conferencias');
     if (!entregue) p.add('entrega');
     return p;
@@ -302,10 +302,10 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
         return { bytes: t.planilhaXlsx('Retificação ' + competencia.slice(5, 7) + '-' + competencia.slice(0, 4), cabecalho, valores), nome: 'Fiscal retificação ' + (regime === 'sn' ? 'Simples' : 'Presumido') + ' ' + competencia + '.xlsx' };
       },
     },
-    imprimir() {
-      // as observações seguem fora da impressão (28/10/2026); a retificação sai como está no quadro
-      imprimirHtml(t.htmlDoControle({ competencia, grupo, empresas, linhas: linhasAgora, folha: { observacoes: [], retificacoes: folha.retificacoes }, logo: logoNilmaParaImprimir('colorida') }));
-      toast('Protocolo pronto: escolha a impressora');
+    /** as observações seguem fora da impressão (28/10/2026); a retificação sai no verso quando a pessoa escolhe */
+    imprimir(comRetificacao: boolean) {
+      imprimirHtml(t.htmlDoControle({ competencia, grupo, empresas, linhas: linhasAgora, folha: { observacoes: [], retificacoes: folha.retificacoes }, logo: logoNilmaParaImprimir('colorida'), comRetificacao }));
+      toast(comRetificacao ? 'Protocolo pronto: na impressora, escolha frente e verso' : 'Protocolo pronto: escolha a impressora');
     },
     exportar() {
       const marca = (m: string | undefined) => (m === 'ok' ? 'OK' : m === 'na' ? '—' : '');

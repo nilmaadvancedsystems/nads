@@ -107,16 +107,23 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
   // formato, a planilha sai só pelo contábil
   const leitorDeTotais = <T>(colecao: string, formato: string, ler: (json: string) => T) => {
     const lidos = new Map<string, TotaisGuardados<T>>();
+    const falhas = new Map<string, number>();
     return (codigo: number, ano: number): TotaisGuardados<T> => {
       const id = codigo + '_' + ano;
       const ja = lidos.get(id);
-      if (ja) return ja;
+      // o que falhou se lê de novo ao abrir a empresa outra vez, sem insistir a cada desenho da tela
+      if (ja && !(ja.erro && Date.now() - (falhas.get(id) ?? 0) > 5000)) return ja;
       const vazio: TotaisGuardados<T> = { carregado: false, versao: '', dados: null };
       lidos.set(id, vazio);
       getDoc(doc(db, colecao, id)).then((s): TotaisGuardados<T> => {
         const d = s.data();
         return d && d.formato === formato ? { carregado: true, versao: texto(d.versao), dados: ler(texto(d.json)) } : { ...vazio, carregado: true };
-      }).catch((): TotaisGuardados<T> => ({ ...vazio, carregado: true })).then(x => { lidos.set(id, x); mudou(); });
+      }).catch((e: unknown): TotaisGuardados<T> => {
+        const motivo = (e as { code?: string }).code;
+        if (!motivo || motivo === 'permission-denied') return { ...vazio, carregado: true };
+        falhas.set(id, Date.now());
+        return { ...vazio, carregado: true, erro: 'Não deu para ler os dados do Fiscal e do DP desta empresa. Confira a internet e abra a empresa de novo.' };
+      }).then(x => { lidos.set(id, x); mudou(); });
       return vazio;
     };
   };

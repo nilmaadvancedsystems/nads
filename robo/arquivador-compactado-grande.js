@@ -41,6 +41,9 @@ function criar(o) {
 
   /** Roda o programa; aCada() confere o disco de 15 em 15 s. Devolve { ok, erro, saida }. */
   function rodar(programa, args, { aoLer, aCada } = {}) {
+    // o pedido para sair chegou enquanto não havia programa nenhum rodando (30/12/2026: na conferência dos já extraídos; o UnRAR nascia depois e
+    // segurava a religada por 10 min)
+    if (parado) return Promise.resolve({ ok: false, cortado: true, erro: 'o robô está saindo' });
     return new Promise(pronto => {
       let erro = '', motivo = '', resto = '';
       const p = spawn(programa, args, { windowsHide: true, stdio: ['ignore', aoLer ? 'pipe' : 'ignore', 'pipe'] });
@@ -58,7 +61,7 @@ function criar(o) {
   async function medir(abs) {
     let bytes = 0, arquivos = 0;
     const r = await rodar(TAR, ['-tvf', abs], { aoLer: l => { const m = /^-\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s/.exec(l); if (m) { bytes += +m[1]; arquivos++; } } });
-    return arquivos ? { bytes, arquivos } : null;   // um nome estranho faz o tar reclamar no fim, com a lista pronta
+    return arquivos && !r.cortado ? { bytes, arquivos } : null;   // um nome estranho faz o tar reclamar no fim, com a lista pronta
   }
   // o Drive segura a pasta um instante enquanto sobe: tenta algumas vezes
   async function renomear(de, para) {
@@ -82,6 +85,7 @@ function criar(o) {
   /** Religou no meio: tira só o que estava sendo gravado na hora (a data é a de agora; o que terminou tem a data de dentro do compactado). */
   async function tirarPelaMetade(dir, desde) {
     for (const e of await fs.promises.readdir(dir, { withFileTypes: true })) {
+      if (parado) return;
       const c = path.join(dir, e.name);
       if (e.isDirectory()) await tirarPelaMetade(c, desde);
       else if ((await fs.promises.stat(c)).mtimeMs >= desde) await fs.promises.unlink(c);
@@ -124,14 +128,17 @@ function criar(o) {
       o.fazendo('Extraindo ' + nome + ' (' + gb(st.size) + ')');
       o.log('compactado grande: extraindo ' + rel + ' (' + gb(st.size) + ')' + (e.tentativas ? ', depois de ' + e.tentativas + ' falha(s)' : ''));
       const t0 = Date.now();
-      const tamanho = await medir(abs);
+      // medir lê o compactado inteiro: uma vez só (a chave tem o tamanho e a data; mudou o arquivo, mede de novo)
+      const tamanho = e.tamanho || await medir(abs);
       if (parado) return;
+      if (tamanho && !e.tamanho) { e.tamanho = tamanho; salvar(); }
       const falta = async () => { const l = await livre(); return l < FOLGA ? 'pouco espaço no disco (' + gb(l) + ' livres)' : ''; };
       const retomando = await existe(tmp);
       const l = await livre(), precisa = (retomando ? 0 : tamanho ? tamanho.bytes : st.size * 2) + FOLGA;
       if (l < precisa) { avisarUmaVez('Não extraí ' + nome + ' ainda', 'falta espaço no disco: precisa de ' + gb(precisa) + ' e há ' + gb(l) + '. Tento de novo quando houver', 'espaco'); return; }
       if (retomando) await tirarPelaMetade(tmp, e.comecouEm || (await fs.promises.stat(tmp)).birthtimeMs);
       else await fs.promises.mkdir(tmp, { recursive: true });
+      if (parado) return;                                                      // o comecouEm antigo vale: a volta confere de novo
       delete e.aviso; e.comecouEm = Date.now(); salvar();
       if (tamanho) o.atividade((retomando ? 'Continuando a extração de ' : 'Extraindo ') + nome, tamanho.arquivos.toLocaleString('pt-BR') + ' arquivos, ' + gb(tamanho.bytes) + ' depois de aberto');
       // o que já saiu não é gravado de novo (-o- e -k)
