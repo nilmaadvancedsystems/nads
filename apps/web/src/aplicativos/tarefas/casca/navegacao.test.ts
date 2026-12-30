@@ -107,6 +107,24 @@ describe('os usuários cadastrados só para o Diretor e o admin (Vitor, 06/11/20
   });
 });
 
+// a Área do Cliente por setor (30/12/2026: "separe por setor isso / Nao quero nada inutil"): só no modo desenvolvedor
+describe('a Área do Cliente por setor, no modo desenvolvedor', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const comModoDev = (ligado: boolean) => vi.stubGlobal('localStorage', { getItem: (k: string) => (ligado && k === 'nads-modo-desenvolvedor' ? '1' : null) });
+  const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'area-cliente')?.paginas.map(p => p.id);
+  it('uma página só no lugar de Hoje, Solicitações e Documentos; sem Comunicados; Atendimentos só de quem abre a Sona', () => {
+    comModoDev(true);
+    expect(paginas({ ...op('pleno'), departamento: 'dp' })).toEqual(['hoje']);
+    expect(paginas({ ...op('diretor'), departamento: 'fiscal' })).toEqual(['hoje', 'atendimentos']);
+    // o link e as senhas dos clientes continuam, só para o admin
+    expect(paginas({ ...op('pleno'), admin: true })).toEqual(['hoje', 'atendimentos', 'clientes']);
+  });
+  it('sem o modo desenvolvedor, tudo como antes', () => {
+    comModoDev(false);
+    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos']);
+  });
+});
+
 // o módulo Desenvolvedor (13/11/2026): a Área do Cliente e a Central dos robôs dentro do nads, só no modo desenvolvedor
 describe('o módulo Desenvolvedor', () => {
   afterEach(() => { vi.unstubAllGlobals(); });

@@ -97,6 +97,7 @@ export function criarAreaClienteFirestore(quem: () => string): RepoAreaCliente {
     id, token: texto(x.token), codigo: numero(x.codigo), empresa: texto(x.empresa), nome: texto(x.nome),
     tipo: dentro(TIPOS_DE_ENVIO, x.tipo, 'outro'), tamanho: numero(x.tamanho), pastaDrive: texto(x.pastaDrive), arquivoDrive: texto(x.arquivoDrive), recebidoEm: instante(x.recebidoEm),
     guia: guiaDoRecebido(texto(x.tipo), texto(x.nome)),
+    ...(Array.isArray(x.distribuicao) ? { distribuicao: (x.distribuicao as Record<string, unknown>[]).map(l => ({ data: texto(l?.data), valor: texto(l?.valor), banco: texto(l?.banco) })) } : {}),
     ...(x.recusa && typeof x.recusa === 'object' && texto((x.recusa as Record<string, unknown>).motivo)
       ? { recusa: { motivo: texto((x.recusa as Record<string, unknown>).motivo), por: texto((x.recusa as Record<string, unknown>).por), em: instante((x.recusa as Record<string, unknown>).em) } } : {}),
     // a aprovação que o robô da nuvem anotou (27/11/2026)

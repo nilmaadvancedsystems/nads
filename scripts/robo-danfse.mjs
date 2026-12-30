@@ -52,6 +52,8 @@ const codigo = [
   // o certificado A1 do cofre na Área do Cliente (17/11/2026, ficha certificado-digital)
   'export { certificadoDoLink } from ' + caminho('packages/core/src/areaCliente/certificado.ts') + ';',
   // a relação de documentos do mês no espelho (29/12/2026, a integração da Área do Cliente com o nads): do cadastro para resumo/relacao
+  // os lançamentos da distribuição de lucro, guardados na chegada (30/12/2026)
+  'export { distribuicaoDoArquivo, lancamentosDoPdf } from ' + caminho('packages/core/src/areaCliente/relacaoDeDocumentos.ts') + ';',
   'export { relacaoDoDocumentoDoCadastro } from ' + caminho('packages/core/src/areaCliente/relacaoNoEspelho.ts') + ';',
   // o que falta mandar e os pedidos do Mandei no sino da Área do Cliente (17/11/2026)
   'export { pendenciasDoMes, competenciaDoEnvio, documentoDoEnvio } from ' + caminho('packages/core/src/areaCliente/pendencias.ts') + ';',

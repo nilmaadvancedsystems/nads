@@ -65,10 +65,12 @@ function driveDe(raizG, x = {}) {
       igual('pasta que o Google ainda não tem: pelo G:', [await t.m.mover(t.b, path.join(t.raiz, '2026', '11 - NOVA', 'x.xml')), t.drive.n.update], [false, 1]);
       igual('fora do Drive: pelo disco', await t.m.mover(t.b, path.join(sb, 'x.xml')), false);
       igual('o que não foi lido pelo Google: pelo G:', await t.m.mover(path.join(t.origem, 'outro.xml'), path.join(t.cli, 'y.xml')), false); }
-    { const t = await montar({ antes: () => { throw Object.assign(new Error('User rate limit exceeded'), { code: 403 }); } });
-      igual('o Google pediu calma: pelo G:, com metade juntas, e avisa', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), await t.m.mover(t.b, path.join(t.cli, 'b.xml')), t.drive.n.update, t.m._limite(), t.logs.length, t.onde('nota.xml')], [false, false, 1, 8, 1, 'SUB']); }
+    { let n = 0; const t = await montar({ antes: () => { if (!n++) throw Object.assign(new Error('User rate limit exceeded'), { code: 403 }); } });
+      igual('na pausa curta espera e segue pelo Google', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), await t.m.mover(t.b, path.join(t.cli, 'b.xml')), t.onde('b.xml')], [false, true, 'FISCAL']); }
+    { const t = await montar({ antes: () => { throw Object.assign(new Error('User rate limit exceeded'), { code: 403 }); } }, { esperarMs: 0 });
+      igual('o Google pediu calma: pelo G:, com metade juntas, e avisa', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), await t.m.mover(t.b, path.join(t.cli, 'b.xml')), t.drive.n.update, t.m._limite(), t.logs.length, t.onde('nota.xml')], [false, false, 1, 12, 1, 'SUB']); }
     { const t = await montar({ antes: () => { throw Object.assign(new Error('insufficient permissions'), { code: 403 }); } });
-      igual('arquivo que ele não pode mexer: pelo G:, sem frear os outros', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), t.m._limite(), t.logs.length], [false, 16, 0]); }
+      igual('arquivo que ele não pode mexer: pelo G:, sem frear os outros', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), t.m._limite(), t.logs.length], [false, 24, 0]); }
     { const t = await montar({ depois: () => { throw new Error('timeout'); } });
       igual('sem resposta, mas moveu: vale como movido', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), t.onde('a.xml'), t.drive.n.update], [true, 'FISCAL', 1]); }
     { const t = await montar({ antes: () => { throw new Error('timeout'); } });
@@ -78,6 +80,11 @@ function driveDe(raizG, x = {}) {
     { let tem = false, criou = 0; const logs = [], q = M.quandoLiberar({ log: t => logs.push(t), tem: () => tem, aCadaMs: 20, criar: () => { criou++; return { mover: async () => true, tirar: async () => true, contar: () => ({ google: 1, g: 0 }) }; } });
       const antes = [await q.mover('a', 'b'), await q.tirar('a'), q.contar()]; tem = true; await new Promise(r => setTimeout(r, 30));
       igual('liga sozinho quando o acesso chega', [antes, await q.mover('a', 'b'), await q.tirar('a'), q.contar(), criou, logs.length], [[false, false, null], true, true, { google: 1, g: 0 }, 1, 1]); }
+    { const aj = C.ajustarDestinos, g = (e, vazao, erros = 0) => aj(e, { movidos: 100, erros, vazao, peloGoogle: true });
+      let e = { agora: 16, antes: null, espera: 0 }; const p = []; for (const v of [475, 235, 107, 150]) { e = g(e, v); p.push(e.agora); }
+      igual('pelo Google, o lote mais lento não freia (caso de 30/12: 24 → 12 → 6 sem recusa)', p, [48, 48, 48, 48]);
+      e = g(e, 900, 20); const q = [e.agora]; for (let i = 0; i < 7; i++) { e = g(e, 900); q.push(e.agora); }
+      igual('pelo Google, com erros cai pela metade e volta depois de seis lotes', q, [24, 24, 24, 24, 24, 24, 24, 48]); }
     // a passada inteira, com o G: atrasado: o mesmo resultado, cada arquivo mudado uma vez só, nada na lixeira além dos repetidos
     { const raiz = path.join(sb, 'p'), origem = path.join(raiz, 'Entrada'), controle = path.join(sb, 'ctl'), velho = new Date(Date.now() - 3600000);
       fs.mkdirSync(path.join(origem, 'EMPRESA'), { recursive: true }); fs.mkdirSync(controle);

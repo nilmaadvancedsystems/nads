@@ -377,6 +377,20 @@ const PASTA_DOS_SUBSTITUIDOS = 'SUBSTITUÍDOS';
 const MARCA_DO_ENVIO_AO_CLIENTE = '@area-do-cliente/';
 const SUBPASTA_DA_AREA = { fiscal: 'FISCAL', dp: 'DP', contabil: 'CONTÁBIL', societario: 'SOCIETÁRIO' };
 
+/**
+ * O imposto que a equipe sobe pela Área do Cliente (30/12/2026, o Vitor: "coloca aqui a funcao de upar os impostos tbm... que ja
+ * vao para ser amazenados no drive"): a guia lida entra em Minhas guias do cliente e o arquivo segue pelo Claudio Secretario, de
+ * onde o arquivador guarda na pasta do imposto. O que não for lido como guia só vai para o Drive, nunca para o cliente.
+ */
+const ENVIO_DE_IMPOSTO = MARCA_DO_ENVIO_AO_CLIENTE + 'impostos';
+const ehEnvioDeImposto = envio => !!envio && envio.criadoPorUid !== 'mandei' && envio.cliente === ENVIO_DE_IMPOSTO;
+
+/** O que o envio responde do imposto: a guia lida e, quando o cliente não recebeu, por quê. links: quantas Áreas receberam. */
+function respostaDoImposto(guia, links) {
+  if (!guia) return { soNoDrive: 'nao-lida' };
+  return { ...(links ? { comoGuia: [guia.tipo, guia.tributo].filter(Boolean).join(' ') } : { soNoDrive: links === null ? 'erro' : 'sem-area' }), guiaVencimento: guia.vencimento, guiaValor: guia.valor };
+}
+
 /** A área do envio ao cliente ('fiscal' | 'dp' | 'contabil' | 'societario'), ou null: é um envio comum. */
 function areaDoEnvioAoCliente(cliente) {
   const s = String(cliente || '');
@@ -676,7 +690,8 @@ function iniciarEnviosDoNads(db, log) {
           }
         } catch (err) { log(oQue + ' direto na pasta do banco não deu (vai para o Claudio Secretario):', err.message); }
       }
-      const cliente = nomeDaPastaDoCliente(envio, await clientesPorCodigo(db));
+      const imposto = ehEnvioDeImposto(envio);
+      const cliente = nomeDaPastaDoCliente(imposto ? Object.assign({}, envio, { cliente: '' }) : envio, await clientesPorCodigo(db));
       let nomeFinal;
       if (USAR_DRIVE_API) {
         const drive = driveArquivos.getDrive();
@@ -689,9 +704,22 @@ function iniciarEnviosDoNads(db, log) {
         nomeFinal = destino ? path.basename(destino) : null;
       }
       const pasta = c.competencia + '/' + baixar.sanitizar(cliente);
+      // o imposto: já guardado, a guia vai para a Área do Cliente (um erro aqui não desfaz o Drive, e a tela diz que não foi)
+      let doImposto = {};
+      if (imposto) {
+        let guia = null, links = 0;
+        try { guia = await guiaDoArquivoParaOCliente(db, c.nome, c.buffer, String(envio.codigo == null ? '' : envio.codigo).trim()); }
+        catch (err) { log('imposto pelo nads: não li como guia (' + c.nome + '):', err.message); }
+        if (guia) {
+          try { links = await gravarGuiaNaArea(db, guia, c.buffer, log); }
+          catch (err) { links = null; log('imposto pelo nads: a guia não foi para a Área do Cliente:', err.message); }
+        }
+        doImposto = respostaDoImposto(guia, links);
+      }
       await apagarPartes(doc.ref);
       await doc.ref.update({
         status: 'pronto', pasta, nomeFinal: nomeFinal || c.nome, jaEstava: !nomeFinal, prontoEm: new Date().toISOString(),
+        ...doImposto,
       });
       // a guia lida pela tela (DAS/DAE) também vai para a Área do Cliente; se falhar, o Drive já está feito
       try { await guiaNaAreaDoCliente(db, envio, c.buffer, log); } catch (err) { log('guia na Área do Cliente falhou:', err.message); }
@@ -817,4 +845,4 @@ function iniciarDestinoDosEnvios(db, log) {
 }
 
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };
+  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };

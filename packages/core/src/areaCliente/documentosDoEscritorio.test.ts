@@ -25,6 +25,7 @@ describe('os documentos do escritório', () => {
 describe('o arquivo que a equipe manda ao cliente (26/11/2026)', () => {
   it('a marca no campo cliente (a mesma que o robô lê)', () => {
     expect(clienteDoEnvioAoCliente('dp')).toBe('@area-do-cliente/dp');
+    expect(clienteDoEnvioAoCliente('impostos')).toBe('@area-do-cliente/impostos');
   });
   it('o arquivo: vazio, grande demais e holerite não vão', () => {
     expect(erroDoEnvioAoCliente(null)).toBe('Escolha o arquivo.');

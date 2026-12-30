@@ -476,6 +476,10 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id !== 'cadastro' || novidadeLigada('ajustes-da-sona') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'sona') }))
     .map(a => (a.id !== 'cadastro' || novidadeLigada('gestao-de-documentos') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'gestao-de-documentos') }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
+    // a Área do Cliente por setor (30/12/2026, só no dev): uma tela no lugar de Hoje, Solicitações e Documentos; os Comunicados saem
+    // (o sino da Área do Cliente está oculto) e os Atendimentos pelo WhatsApp ficam com quem abre a Sona (Diretor e Dono)
+    .map(a => (a.id !== 'area-cliente' || !novidadeLigada('area-cliente-por-setor') ? a
+      : { ...a, paginas: a.paginas.filter(p => !AREA_CLIENTE_NA_TELA_NOVA.includes(p.id) && (p.id !== 'atendimentos' || podeVerOutrosSetores(op))).map(p => (p.id === 'hoje' ? { ...p, rotulo: 'Pedidos e documentos', icone: 'caixaEntrada' as const } : p)) }))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes
     // quem tem a Carteira vê os Insumos na janela Impressões e materiais do Financeiro dela (19/11/2026): a aba some
@@ -503,6 +507,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // na gaveta, um grupo depois do outro: Rotinas, Comunicação, Escritório
     .sort((x, y) => ORDEM_DOS_GRUPOS.indexOf(x.grupo) - ORDEM_DOS_GRUPOS.indexOf(y.grupo));
 }
+/** as páginas da Área do Cliente que, na tela por setor, viraram abas da página de abertura (os links delas levam para lá) */
+export const AREA_CLIENTE_NA_TELA_NOVA: readonly string[] = ['solicitacoes', 'documentos', 'comunicados'];
 const ORDEM_DOS_GRUPOS: readonly Aplicacao['grupo'][] = ['Rotinas', 'Comunicação', 'Escritório'];
 
 /**

@@ -282,6 +282,11 @@ export const NOVIDADES = {
    *  Desenvolvedor › Sona, com quem ela chama em cada caminho e os tempos da espera (config/whatsappAjustes, grava de verdade). Na
    *  final em 29/12/2026 ("ja publica na final a sona la"): a página continua só de quem é desenvolvedor */
   'ajustes-da-sona': { desde: '29/12/2026', aprovada: true },
+  /** a Área do Cliente da equipe refeita, por setor (30/12/2026: "redesenha isso do zero… Area do cliente para quem trabalha no dp e
+   *  do fiscal/contabil, sao diferentes, separe por setor isso / Nao quero nada inutil, tudo usual"): uma tela só no lugar de Hoje,
+   *  Solicitações e Documentos (telas/area-cliente/setor), com a fila do que espera cada setor e os dados de teste no ⚡. No menu
+   *  saem os Comunicados (o sino da Área do Cliente está oculto: ninguém lê) e os Atendimentos ficam com quem abre a Sona */
+  'area-cliente-por-setor': { desde: '30/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

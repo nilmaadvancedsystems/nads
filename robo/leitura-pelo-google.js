@@ -42,7 +42,13 @@ function limitador(o) {
     pausaAte = Date.now() + espera;
     (o.log || (() => {}))(o.nome + ': ' + String(e && e.message || e).slice(0, 160) + '; ' + Math.round(espera / 1000) + ' s ' + o.enquanto + ', e depois ' + limite + ' juntas (eram ' + antes + ')');
   }
-  return { ativo, chamar, frear, limite: () => limite };
+  /** Espera a pausa acabar, se faltar no máximo ms. Devolve se já dá para chamar. */
+  async function esperar(ms) {
+    const falta = pausaAte - Date.now();
+    if (falta > 0 && falta <= ms) await new Promise(r => setTimeout(r, falta + 5));
+    return ativo();
+  }
+  return { ativo, chamar, frear, esperar, limite: () => limite };
 }
 
 /** o: { raiz (no G:), drive (a API), raizId (promessa ou função que diz o id da raiz), log, maxTam, validadeMs, pausaMs, tempoMs, guardaMs, maxGuardados, maxBytes } */
