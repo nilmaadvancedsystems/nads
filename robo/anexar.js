@@ -1,0 +1,29 @@
+// Acrescentar linhas num registro (.jsonl), 30/12/2026: no servidor, abrir, escrever e fechar levava de 30 a 100 ms (escrever com o arquivo já aberto, 0,0), e o
+// arquivador fazia isso três vezes por arquivo com o programa inteiro parado: não passava de ~300 por minuto, e os pedidos ao Google venciam na espera.
+// Entre segurar() e soltar() (um lote) cada registro fica aberto; fora disso, é o appendFileSync de sempre. A linha vai para o Windows na hora, do mesmo jeito.
+const fs = require('fs');
+const path = require('path');
+
+let seguram = 0;
+const abertos = new Map();      // caminho -> { fd, ino, em (a última conferência) }
+
+function fechar(arquivo) { const a = abertos.get(arquivo); if (!a) return; abertos.delete(arquivo); try { fs.closeSync(a.fd); } catch (e) { /* já foi */ } }
+const inoDe = arquivo => { try { return fs.statSync(arquivo, { bigint: true }).ino; } catch (e) { return null; } };
+
+function anexar(arquivo, texto) {
+  if (!seguram) { fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.appendFileSync(arquivo, texto); return; }
+  let a = abertos.get(arquivo);
+  // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá
+  if (a && Date.now() - a.em >= module.exports.confereMs) { if (inoDe(arquivo) !== a.ino) { fechar(arquivo); a = null; } else a.em = Date.now(); }
+  if (!a) {
+    fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+    const fd = fs.openSync(arquivo, 'a');
+    abertos.set(arquivo, a = { fd, ino: fs.fstatSync(fd, { bigint: true }).ino, em: Date.now() });
+  }
+  const b = Buffer.from(texto);
+  for (let i = 0; i < b.length;) i += fs.writeSync(a.fd, b, i, b.length - i);
+}
+function segurar() { seguram++; }
+function soltar() { if (seguram && !--seguram) for (const k of [...abertos.keys()]) fechar(k); }
+
+module.exports = { anexar, segurar, soltar, confereMs: 2000, _abertos: abertos };

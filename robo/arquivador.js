@@ -691,15 +691,18 @@ async function atenderFila() {
 function peloGoogle() {
   const r = { leitor: null, mover: null }, diz = (...m) => log('[novo]', ...m);
   const origem = require('./arquivador-continuo').ORIGEM;
+  // a conexão com o Google fica aberta entre um pedido e outro (30/12/2026: abrir uma nova por arquivo custava o dobro do processador)
+  const cota = require('./cota-do-google').criar();   // a leitura e o mover são da mesma conta: gastam da mesma cota
+  const agente = new (require('https').Agent)({ keepAlive: true, maxSockets: 128, timeout: 60000 });
   try {
-    const D = require('./drive-arquivos'), drive = D.getDrive();
-    r.leitor = require('./leitura-pelo-google').criar({ raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz, maxGuardados: 1200, maxBytes: 300 * 1024 * 1024 });
+    const D = require('./drive-arquivos'), drive = require('googleapis').google.drive({ version: 'v3', auth: require('./gmail-client').getAuth('robo'), agent: agente });
+    r.leitor = require('./leitura-pelo-google').criar({ cota, raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz, maxGuardados: 1200, maxBytes: 300 * 1024 * 1024 });
   } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return r; }
   if (process.env.ARQUIVADOR_MOVER_GOOGLE === '0') return r;
   const G = require('./gmail-client');
   r.mover = require('./mover-pelo-google').quandoLiberar({ log: diz, tem: () => G.temCaixa('drive'), criar: () => {
     const { google } = require('googleapis');
-    return require('./mover-pelo-google').criar({ drive: google.drive({ version: 'v3', auth: G.getAuth('drive') }), leitor: r.leitor, origem, raiz: path.dirname(origem), log: diz });
+    return require('./mover-pelo-google').criar({ cota, drive: google.drive({ version: 'v3', auth: G.getAuth('drive'), agent: agente }), leitor: r.leitor, origem, raiz: path.dirname(origem), log: diz });
   } });
   return r;
 }
@@ -741,6 +744,7 @@ async function iniciar() {
   // relatório lado a lado. Produção só por tipo, pela chave do config (robo/arquivadorNovo ou config.json no controle).
   // Nunca roda junto com um pedido do botão (ocupado) nem com a rotina antiga. ARQUIVADOR_NOVO=0 não liga.
   if (process.env.ARQUIVADOR_NOVO !== '0') {
+    try { require('./perfil').iniciar({ pasta: require('./pastas-locais').CONTROLE, log }); } catch (err) { log('raio-X:', err.message); }
     try { continuo = tarefa('arquivador-novo', () => require('./arquivador-continuo').iniciar(Object.assign(peloGoogle(), { db, painel, log: (...m) => log('[novo]', ...m), ocupado: () => ocupado, aoContarPendentes: p => { paraResolver = p; } }))); }
     catch (err) { log('o arquivador novo não ligou:', err.message); painel.modulo('arquivador-novo', 'Arquivador novo (por evento)', false, err.message); }
   }

@@ -49,7 +49,7 @@ function iniciar({ db, log }, { pasta: PASTA_DAQUI = PASTA, aCada = A_CADA } = {
       rodando = false;
     }
   }
-  const parar = require('./ouvinte').ouvir('gravações do Gravador', () => db.collection('robosEnsino').orderBy('em', 'desc').limit(30), snap => { docs = snap.docs; }, log);
+  const parar = require('./listas-do-banco').ouvirConsulta(db, 'robosEnsino', 'ultimas-30', () => db.collection('robosEnsino').orderBy('em', 'desc').limit(30), snap => { docs = snap.docs; }, log);
   const relogio = setInterval(() => { void tique(); }, aCada);
   relogio.unref();
   setTimeout(() => { void tique(); }, 30 * 1000).unref();

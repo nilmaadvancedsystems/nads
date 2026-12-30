@@ -24,12 +24,12 @@ const mesAnterior = d => { const x = new Date(d.getFullYear(), d.getMonth() - 1,
  * deps: { db, log, ouvir, core: () => o pacote gerado, fontes: { execucoes, cadastroPorCodigo, chamados, ticketsAbertos,
  *   guiasPagas: (comp) => número, clientesAtivos: () => Promise<[{ id, documentosNaoAplicaveis }]> } }
  */
-function iniciarInsights({ db, log, ouvir, core, fontes, agora = () => new Date() }) {
+function iniciarInsights({ db, log, ouvir, ouvirConsulta, core, fontes, agora = () => new Date() }) {
   let ligado = false;
   let parar = [];
   const delegadas = new Map();
   const documentosDoMes = new Map();
-  // o tabelão do Fiscal do mês (controleTributos) e a equipe (usuarios, relida a cada hora) (19/11/2026; o dono: "dp e fiscal
+  // o tabelão do Fiscal do mês (controleTributos) e a equipe (usuarios, relida a cada 6 h) (19/11/2026; o dono: "dp e fiscal
   // sao tabelao nao rotina", "ta faltando felipe e gustavo aqui")
   const tabelaoFiscal = new Map();
   const equipe = { em: 0, time: [] };
@@ -37,9 +37,11 @@ function iniciarInsights({ db, log, ouvir, core, fontes, agora = () => new Date(
   let ultimo = '';
   let rodando = false;
 
+  // as listas grandes guardadas em arquivo (listas-do-banco.js, 30/12/2026): a religada só lê o que mudou; aqui tudo sai de snap.docs
+  const ouvirLista = (nome, prefixo, filtro, consulta, aoChegar) => (ouvirConsulta ? ouvirConsulta(db, prefixo, filtro, consulta, aoChegar, log) : ouvir(nome, consulta, aoChegar, log));
   function ligarOuvintes() {
     if (parar.length) return;
-    parar.push(ouvir('Insights: tarefas delegadas', () => db.collection('nadsTarefasDelegadas').where('status', 'in', STATUS_EM_ABERTO), snap => {
+    parar.push(ouvirLista('Insights: tarefas delegadas', 'nadsTarefasDelegadas', 'abertas', () => db.collection('nadsTarefasDelegadas').where('status', 'in', STATUS_EM_ABERTO), snap => {
       delegadas.clear();
       for (const d of snap.docs) delegadas.set(d.id, d.data());
     }, log));
@@ -52,7 +54,7 @@ function iniciarInsights({ db, log, ouvir, core, fontes, agora = () => new Date(
     const i = parar.findIndex(p => p.documentos);
     if (i >= 0) { parar[i](); parar.splice(i, 1); }
     documentosDoMes.clear();
-    const p = ouvir('Insights: documentos do mês', () => db.collection('documentosMensal').where('competencia', '==', comp), snap => {
+    const p = ouvirLista('Insights: documentos do mês', 'documentosMensal', comp, () => db.collection('documentosMensal').where('competencia', '==', comp), snap => {
       documentosDoMes.clear();
       for (const d of snap.docs) documentosDoMes.set(String(d.get('clienteId') || ''), d.data());
     }, log);
@@ -62,16 +64,16 @@ function iniciarInsights({ db, log, ouvir, core, fontes, agora = () => new Date(
     const i2 = parar.findIndex(x => x.fiscal);
     if (i2 >= 0) { parar[i2](); parar.splice(i2, 1); }
     tabelaoFiscal.clear();
-    const f = ouvir('Insights: tabelão do Fiscal', () => db.collection('controleTributos').where('competencia', '==', comp), snap => {
+    const f = ouvirLista('Insights: tabelão do Fiscal', 'controleTributos', comp, () => db.collection('controleTributos').where('competencia', '==', comp), snap => {
       tabelaoFiscal.clear();
       for (const d of snap.docs) { const x = d.data() || {}; if (typeof x.codigo === 'number') tabelaoFiscal.set(x.codigo, x); }
     }, log);
     f.fiscal = true;
     parar.push(f);
   }
-  // a equipe pelos usuários do nads (uma leitura por pessoa a cada hora: o documento muda a cada 3 min com o "visto no nads")
+  // a equipe pelos usuários do nads (uma leitura por pessoa a cada 6 h: o documento muda a cada 3 min com o "visto no nads")
   async function timeDaEquipe(P) {
-    if (Date.now() - equipe.em < 60 * 60 * 1000) return equipe.time;
+    if (Date.now() - equipe.em < 6 * 36e5) return equipe.time;
     try {
       const snap = await db.collection('usuarios').get();
       equipe.time = snap.docs.map(d => d.data() || {}).map(u => ({ nome: String(u.nome || '').trim(), setor: P.setorDoUsuario(u) }))

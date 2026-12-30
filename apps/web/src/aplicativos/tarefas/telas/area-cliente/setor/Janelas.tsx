@@ -120,10 +120,11 @@ function Distribuicao({ d }: { d: NonNullable<ReturnType<typeof useArquivoAberto
 }
 
 /** O arquivo recebido: a janela de arquivo da Área do Cliente (o PDF em páginas), com o Aprovar e o Recusar no alto. */
-export function JanelaDoArquivoRecebido({ vm }: { vm: ReturnType<typeof useArquivoAberto> }) {
+export function JanelaDoArquivoRecebido({ vm, soVer }: { vm: ReturnType<typeof useArquivoAberto>; /** o documento é de outro setor: quem confere é ele */ soVer?: string }) {
   const r = vm.aberto!, p = vm.previa;
   const decisao = r.recusa ? <span className="badge badge-bad" title={r.recusa.motivo}>Recusado</span>
     : r.aprovado ? <span className="badge badge-ok" title={r.aprovado.por ? 'Aprovado por ' + r.aprovado.por : undefined}>Aprovado</span>
+    : soVer ? <span className="hint" style={{ margin: 0 }}>{soVer}</span>
     : <>
         <button type="button" className="btn" disabled={vm.aprovando} onClick={() => void vm.aprovar()}><Icone nome="check" width={16} height={16} />{vm.aprovando ? 'Aprovando…' : 'Aprovar'}</button>
         <button type="button" className="btn btn-danger" onClick={vm.recusa.abrir}>Recusar</button>

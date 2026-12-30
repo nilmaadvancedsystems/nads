@@ -41,6 +41,8 @@ const MAX_DETALHE = 500;
 // as filas consultadas (as que não têm ouvinte) a cada 15 min (era 5; 10/11/2026, consumo do banco)
 const CONSULTA_A_CADA_MS = 15 * 60 * 1000;
 const LIMITE_DA_FILA = 200;
+const ESPERA_DO_ANDAMENTO_MS = 3000;
+const ANDAMENTO_A_CADA_MS = 5 * 60 * 1000;
 
 const COLECAO = 'roboAtividade';
 const DOCS = { pc: 'painelPC', vm: 'painelVM' };
@@ -291,18 +293,41 @@ function ouvirFila(cfg) {
   };
   filas.set(cfg.id, { id: cfg.id, nome: cfg.nome, esperando: 0, andamento: 0, maisAntigoEm: '', erro: '' });
   const col = st.db.collection(cfg.colecao);
-  const status = [...(cfg.esperando || []), ...(cfg.andamento || [])];
-  const consulta = () => (status.length ? col.where('status', 'in', status) : col).limit(LIMITE_DA_FILA);
   if (cfg.consultar) {
-    const ler = () => consulta().select('status', cfg.campoData || 'criadoEm').get()
+    const ler = () => col.limit(LIMITE_DA_FILA).select('status', cfg.campoData || 'criadoEm').get()
       .then(s => publicar(s.docs.map(d => d.data())))
       .catch(err => { filas.set(cfg.id, Object.assign({}, filas.get(cfg.id), { erro: cortar(err.message, 120) })); logUmaVez('fila-' + cfg.id, 'fila', cfg.nome, '-', err.message); });
     ler();
     st.timers.push(setInterval(ler, CONSULTA_A_CADA_MS));
     return;
   }
-  const { ouvir } = require('./ouvinte');
-  st.paradas.push(ouvir('painel: fila ' + cfg.nome, consulta, snap => publicar(snap.docs.map(d => d.data())), m => logUmaVez('ouvir-' + cfg.id, m)));
+  // Só os que ESPERAM ficam ouvidos, numa lista guardada em arquivo (30/12/2026): o pedido em andamento é regravado a cada passo (o do
+  // Alterdata, de 3 em 3 s: ~1.150 leituras por hora só para a conta daqui não mudar). Os em andamento são lidos quando a espera muda
+  // e, enquanto houver algum, a cada 5 min.
+  let esperando = [], andando = [], relogio = null, lendo = false, deNovo = false;
+  const juntar = () => publicar(esperando.concat(andando));
+  const lerAndando = async () => {
+    if (!(cfg.andamento || []).length) return;
+    if (lendo) { deNovo = true; return; }
+    lendo = true;
+    try {
+      do {
+        deNovo = false;
+        const s = await col.where('status', 'in', cfg.andamento).limit(LIMITE_DA_FILA).get();
+        andando = s.docs.map(d => d.data());
+      } while (deNovo);
+      juntar();
+    } catch (err) { logUmaVez('andando-' + cfg.id, 'fila', cfg.nome, '-', err.message); } finally { lendo = false; }
+  };
+  st.paradas.push(require('./listas-do-banco').ouvirConsulta(st.db, 'fila-' + cfg.id, 'esperando', () => col.where('status', 'in', cfg.esperando).limit(LIMITE_DA_FILA), snap => {
+    esperando = snap.docs.map(d => d.data());
+    juntar();
+    if (relogio) clearTimeout(relogio);
+    relogio = setTimeout(() => { relogio = null; void lerAndando(); }, ESPERA_DO_ANDAMENTO_MS);
+    if (relogio.unref) relogio.unref();
+  }, m => logUmaVez('ouvir-' + cfg.id, m)));
+  st.paradas.push(() => clearTimeout(relogio));
+  st.timers.push(setInterval(() => { if (andando.length) void lerAndando(); }, ANDAMENTO_A_CADA_MS));
 }
 
 // ---------- a limpeza ----------

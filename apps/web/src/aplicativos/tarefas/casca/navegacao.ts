@@ -399,6 +399,7 @@ export const ehDiretor = (op: Operador | null) => !!op && (op.admin || usuarios.
 /** As abas da janela da empresa no Cadastro que a pessoa vê: as do Contábil só para o Contábil (e quem vê os outros setores). */
 export const abasDoCadastroDe = (op: Operador | null) =>
   ABAS_DO_CADASTRO.filter(a => (a.grupo !== 'Contábil' || podeVerOutrosSetores(op) || op?.departamento === 'contabil') && (a.id !== 'obrigacoes' || novidadeLigada('obrigacoes-por-empresa'))
+    && (a.id !== 'area-cliente' || (!!op && usuarios.nivelDeDiretor(op.nivel)))
     && (podeMexerNoCadastro(op) || ABAS_DE_QUEM_SO_AJUSTA.includes(a.id))
     // com as Particularidades, os dois Parâmetros saem da lista (estão dentro dela); sem, a aba nova não aparece
     && (novidadeLigada('particularidades') ? a.id !== 'contabil' && a.id !== 'fiscal' : a.id !== 'particularidades')
@@ -452,7 +453,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // o Drive do robô: para toda a equipe (26/10/2026: "libera o drive para todos os usuarios"); o Gmail (01/10/2026): o
     // contábil e o fiscal (cada um vê a caixa da Nilma e a do próprio setor)
     (a.id !== 'contato' || op.admin || op.departamento === 'contabil' || op.departamento === 'fiscal') &&
-    // a Área do Cliente agora também para o Fiscal (26/11/2026, o módulo refeito; o dono escolheu "Sim, ver e responder")
+    // a Área do Cliente só para o Diretor e o Dono (30/12/2026: "area do cliente somente para diretores e donos")
+    (a.id !== 'area-cliente' || usuarios.nivelDeDiretor(op.nivel)) &&
     // o Cadastro (empresas e equipe): o admin, o diretor (Vitor, 05/10/2026) e o sênior (19/10/2026)
     (a.id !== 'cadastro' || podeMexerNoCadastro(op)) &&
     // o Financeiro (as notas fiscais do escritório): o Diretor e quem ele autorizar (09/11/2026)
@@ -476,7 +478,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id !== 'cadastro' || novidadeLigada('ajustes-da-sona') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'sona') }))
     .map(a => (a.id !== 'cadastro' || novidadeLigada('gestao-de-documentos') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'gestao-de-documentos') }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
-    // a Área do Cliente por setor (30/12/2026, só no dev): uma tela no lugar de Hoje, Solicitações e Documentos; os Comunicados saem
+    // a Área do Cliente por setor (30/12/2026): uma tela no lugar de Hoje, Solicitações e Documentos; os Comunicados saem
     // (o sino da Área do Cliente está oculto) e os Atendimentos pelo WhatsApp ficam com quem abre a Sona (Diretor e Dono)
     .map(a => (a.id !== 'area-cliente' || !novidadeLigada('area-cliente-por-setor') ? a
       : { ...a, paginas: a.paginas.filter(p => !AREA_CLIENTE_NA_TELA_NOVA.includes(p.id) && (p.id !== 'atendimentos' || podeVerOutrosSetores(op))).map(p => (p.id === 'hoje' ? { ...p, rotulo: 'Pedidos e documentos', icone: 'caixaEntrada' as const } : p)) }))

@@ -36,13 +36,15 @@ export function etapasDoEnvio(itens: readonly ac.ItemDaRelacao[]): EtapaDoEnvio[
   return etapas;
 }
 
-export function JanelaDeDocumentos({ token, relacao, envios, chamados, hoje, competencia, mudarCompetencia, fechar, outro }: {
+export function JanelaDeDocumentos({ token, relacao, envios, chamados, hoje, competencia, mudarCompetencia, fechar, outro, abrirNo }: {
   token: string; relacao: RelacaoDoLink; envios: readonly ac.ReciboDeEnvio[]; chamados: readonly ac.ChamadoDoCliente[]; hoje: Date;
   /** 'aaaa-mm' */
   competencia: string; mudarCompetencia: (c: string) => void;
   fechar: () => void;
   /** mandar um arquivo que não está na lista: a janela de sempre */
   outro: () => void;
+  /** o documento em que a janela abre (o recusado, em Solicitações); sem ele, na primeira etapa que falta */
+  abrirNo?: string;
 }) {
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, fechar);
@@ -67,7 +69,8 @@ export function JanelaDeDocumentos({ token, relacao, envios, chamados, hoje, com
   const [andou, setAndou] = useState<number | null>(null);
   const [inicial, setInicial] = useState({ competencia: '', n: 0 });
   if (inicial.competencia !== competencia) {
-    const n = etapas.findIndex(e => (e.opcional ? recusada(e) : !completa(e)));
+    const doItem = inicial.competencia ? -1 : etapas.findIndex(e => e.itens.some(i => i.id === abrirNo));
+    const n = doItem >= 0 ? doItem : etapas.findIndex(e => (e.opcional ? recusada(e) : !completa(e)));
     setInicial({ competencia, n: n < 0 ? etapas.length : n });
   }
   const n = Math.min(andou ?? inicial.n, etapas.length);

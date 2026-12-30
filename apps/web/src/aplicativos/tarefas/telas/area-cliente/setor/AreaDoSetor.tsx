@@ -4,22 +4,27 @@
 // busca, o Enviar ao cliente e a lista. Com as peças do nads (a barra, o menu sublinhado, a tabela padrão, os grupos que
 // abrem, a janela da empresa e o modal). Só desenha: o estado vem de useAreaDoSetor.ts.
 import './setor.css';
-import { areaCliente as ac, lcdpr } from '@nads/core';
-import { Alerta, Esqueleto, Icone, IconeDeArquivo, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
+import { areaCliente as ac } from '@nads/core';
+import { Alerta, Esqueleto, Icone, IconeDeArquivo, MenuSuspenso, Segmentado, SeletorMes, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
+import { AcoesDoTopo } from '../../../../../comum/topo';
 import { AvisosDaArea, EmpresaDaLinha, Selo } from '../base/Base';
 import { Grupos } from './Grupos';
+import { OQueChegou } from './OQueChegou';
 import { JanelaDeEnviar, JanelaDoArquivoRecebido, JanelaDoPedido } from './Janelas';
+import { JanelaDaCasa, Planilhao } from './Planilhao';
 import { useAreaDoSetor } from './useAreaDoSetor';
 import type { FiltroDoMes } from './regras';
 
 type Vm = ReturnType<typeof useAreaDoSetor>;
 
 const NOME_DO_SETOR = { dp: 'o DP', fiscal: 'o Fiscal e Contábil' } as const;
+const NOME_DOS_TRES = { dp: 'o DP', fiscal: 'o Fiscal', contabil: 'o Contábil' } as const;
 
 export function AreaDoSetor() {
   const vm = useAreaDoSetor();
   useCarregando(vm.carregando);
+  if (vm.tres) return <TresSetores vm={vm} />;
   return (
     <section className="setor">
       {vm.teste
@@ -66,6 +71,58 @@ export function AreaDoSetor() {
   );
 }
 
+/** Os três setores (30/12/2026: "da uma melhorada nessa ui tbm, ta muito poluida, em aproveitamento de tela"): o setor e o Enviar na linha do título, as abas e a busca numa linha só, e a lista usa o resto da tela. */
+function TresSetores({ vm }: { vm: Vm }) {
+  const noMes = vm.aba === 'mes';
+  return (
+    <section className="setor setor-tres">
+      <AcoesDoTopo><span className="setor-acoes">
+        {vm.trocaDeSetor && <Segmentado valor={vm.setor} onMudar={vm.trocarSetor} opcoes={vm.setores.map(s => ({ valor: s.valor, rotulo: s.rotulo }))} />}
+        {vm.dev && (
+          <MenuSuspenso rotulo="Teste" dica="Dados de teste" icone="zap" className={'btn btn-outline' + (vm.teste ? ' ativo' : '')} direita largura={300} titulo="Modo desenvolvedor · nada vai para o banco"
+            itens={[
+              ...vm.cenarios.map(c => ({ rotulo: c.rotulo, marcado: vm.cenario === c.valor, onClick: () => vm.ligarTeste(c.valor) })),
+              ...(vm.teste ? [{ rotulo: 'Voltar aos dados de verdade', icone: 'x' as const, onClick: vm.desligarTeste }] : []),
+            ]} />
+        )}
+        <button type="button" className="btn btn-primary" onClick={() => vm.enviar.abrir()}><Icone nome="upload" width={16} height={16} />Enviar ao cliente</button>
+      </span></AcoesDoTopo>
+      {vm.erro && <AvisosDaArea erro={vm.erro} oQue="a Área do Cliente" />}
+
+      <div className="setor-linha-abas">
+        <nav className="menu area-menu setor-abas" aria-label="Área do Cliente">
+          {vm.abas.map(a => (
+            <button key={a.id} type="button" className={'menu-item' + (vm.aba === a.id ? ' active' : '')} aria-current={vm.aba === a.id ? 'page' : undefined} onClick={() => vm.setAba(a.id)}>
+              <span>{a.rotulo}</span>
+              {a.conta > 0 && <span className={'menu-contador' + (a.id === 'fazer' && vm.atrasados ? ' ent-urgente' : '')} title={a.id === 'fazer' && vm.atrasados ? vm.atrasados + ' com mais de 3 dias' : undefined}>{a.conta}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="setor-filtros">
+          {noMes && <SeletorMes rotulo="Mês" valor={vm.mes} onMudar={vm.setMes} />}
+          {noMes && <MenuDeFiltro rotulo="Situação" todos="Todas as empresas" valor={vm.filtroDoMes === 'todas' ? '' : vm.filtroDoMes} mudar={v => vm.setFiltroDoMes((v || 'todas') as FiltroDoMes)} opcoes={vm.planilhao.filtros} />}
+          <label className="busca-curta">
+            <Icone nome="search" width={16} height={16} />
+            <input type="text" placeholder={noMes ? 'Buscar empresa' : 'Buscar'} aria-label="Buscar empresa ou pedido" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} />
+          </label>
+        </div>
+      </div>
+
+      {vm.carregando ? <Esqueleto linhas={6} />
+        : vm.aba === 'fazer' ? <AFazer vm={vm} />
+        : vm.aba === 'cliente' ? <ComOCliente vm={vm} />
+        : noMes ? <Planilhao vm={vm} />
+        : vm.aba === 'enviados' ? <Enviados vm={vm} />
+        : <Concluidos vm={vm} />}
+
+      {vm.casa && <JanelaDaCasa c={vm.casa} />}
+      {vm.pedido.aberto && <JanelaDoPedido vm={vm.pedido} />}
+      {vm.arquivo.aberto && <JanelaDoArquivoRecebido vm={vm.arquivo} soVer={vm.soVer} />}
+      {vm.enviar.aberta && <JanelaDeEnviar vm={vm.enviar} />}
+    </section>
+  );
+}
+
 const Espera = ({ tom, texto, title }: { tom: string; texto: string; title?: string }) => <span className={'hoje-espera hoje-espera-' + tom} title={title}>{texto}</span>;
 
 /** O que espera a equipe: pedidos, meses com documento para conferir e arquivos soltos, o mais antigo primeiro. */
@@ -73,7 +130,7 @@ function AFazer({ vm }: { vm: Vm }) {
   if (!vm.fazer.length) {
     return vm.fazerSemBusca
       ? <Vazio icone="search" titulo="Nada nesta busca" texto="Troque a busca para ver o que está esperando." />
-      : <Vazio icone="checkCircle" titulo={'Nada esperando ' + NOME_DO_SETOR[vm.setor]} texto="O que o cliente pedir ou mandar pela Área do Cliente aparece aqui na hora." />;
+      : <Vazio icone="checkCircle" titulo={'Nada esperando ' + (vm.tres ? NOME_DOS_TRES[vm.setor] : NOME_DO_SETOR[vm.setor === 'dp' ? 'dp' : 'fiscal'])} texto="O que o cliente pedir ou mandar pela Área do Cliente aparece aqui na hora." />;
   }
   return (
     <div className="table-wrap">
@@ -157,13 +214,6 @@ const SITUACAO_NO_MES = {
   falta: <Selo tom="neutro">Falta</Selo>, recusado: <Selo tom="perigo">Recusado</Selo>,
   enviado: <Selo tom="aviso">Para conferir</Selo>, conferido: <Selo tom="ok">Conferido</Selo>,
 } as const;
-
-/** O arquivo com o ícone do formato; a distribuição de lucro, que o cliente preenche em campos, com o logo do banco. */
-function OQueChegou({ nome, rotulo }: { nome: string; rotulo: string }) {
-  const d = ac.distribuicaoDoArquivo(nome);
-  if (!d) return <><IconeDeArquivo formato={formatoPeloNome(nome)} tamanho={18} />{rotulo}</>;
-  return <>{d.banco && <LogoBanco banco={lcdpr.marcaDaConta(d.banco)} cor />}{d.resumo}</>;
-}
 
 /** Fiscal e Contábil: o que cada empresa mandou no mês, o que falta e o visto da equipe. */
 function DocumentosDoMes({ vm }: { vm: Vm }) {

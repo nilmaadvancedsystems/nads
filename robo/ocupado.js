@@ -38,6 +38,9 @@ const NAO_CONTA = [
   { chave: /^arquivador-novo-(modo|controle|ritmo|leitura)$/ },
   // a extração do compactado grande leva horas, é cortada no pedido de saída e continua de onde parou na volta (30/12/2026)
   { chave: /^arquivador-novo-extrair$/ },
+  // o reprocesso roda noutro processo, guarda o que já decidiu e é retomado na partida seguinte (reprocesso-pedido.js): esperar por
+  // ele gastava os 10 min inteiros de cada religada com o arquivador parado (30/12/2026)
+  { chave: /^reprocesso$/ },
   // a rotina das 9h roda em outro processo; o G: fora é o vigia do Drive esperando
   { chave: /^(rotina|drive)$/ },
   { texto: /^\s*(esperando|arquivamento esperando)\b/i },

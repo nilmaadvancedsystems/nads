@@ -188,6 +188,25 @@ function tarefa(nome, fn, opcoes) {
 }
 const tetosAntes = new Map();   // os tetos pedidos antes do instalar()
 
+// de que coleção vieram as leituras da hora (30/12/2026): a linha por tarefa não dizia o que era o "geral" (~1.450 por hora)
+const colecoes = new Map();
+function contarColecao(nome, n) { try { if (st && n > 0) { const k = String(nome || '?'); colecoes.set(k, (colecoes.get(k) || 0) + n); } } catch (e) { /* só a conta */ } }
+function colecaoDe(x) {
+  try {
+    if (!x) return '?';
+    if (x._query) return colecaoDe(x._query);                       // a contagem
+    if (x._queryOptions) return x._queryOptions.collectionId;       // a consulta e a coleção
+    if (x.parent && x.parent.id) return x.parent.id;                // o documento
+  } catch (e) { /* sem nome */ }
+  return '?';
+}
+/** As coleções mais lidas desde a última vez: 'nome 12, outra 3'. */
+function resumoDasColecoes(quantas = 10, semZerar) {
+  const r = [...colecoes.entries()].sort((a, b) => b[1] - a[1]).slice(0, quantas).map(([k, n]) => k + ' ' + n).join(', ');
+  if (!semZerar) colecoes.clear();
+  return r;
+}
+
 function contar(t, l, g) { try { if (st) st.contador.contar(t, l, g); } catch (e) { /* nunca derruba */ } }
 
 function erroDaPausa(t) {
@@ -242,7 +261,7 @@ function embrulharSdk(C) {
     const e = erroDaPausa(t);
     if (e) return falharDepois(e);
     const p = original.apply(this, args);
-    if (p && typeof p.then === 'function') p.then(r => contar(t, quantas ? quantas(args, r) : leiturasDe(r), 0), () => {});
+    if (p && typeof p.then === 'function') p.then(r => { const n = quantas ? quantas(args, r) : leiturasDe(r); contar(t, n, 0); contarColecao(colecaoDe(nome === 'getAll' ? args[0] : this), n); }, () => {});
     return p;
   }) && feitos.push(nome);
   // consultas (Query.get, CollectionReference.get e a consulta dentro da transação passam pelo _get) e contagens
@@ -296,6 +315,7 @@ function embrulharSdk(C) {
         const n = ehDoc ? 1 : primeira ? Math.max(1, snap.size || 0) : (typeof snap.docChanges === 'function' ? snap.docChanges().length : 1);
         primeira = false;
         contar(t, n, 0);
+        contarColecao(colecaoDe(this), n);
       } catch (err) { /* conta nada */ }
       return naContexto(ctx, () => aoChegar(snap));
     };
@@ -353,8 +373,16 @@ function instalar(db, opcoes) {
         const h = contador.resumoDaHora();
         const l = h.reduce((s, x) => s + x.leituras, 0), g = h.reduce((s, x) => s + x.gravacoes, 0);
         if (l || g) log('consumo do banco na última hora:', l, 'leituras e', g, 'gravações —', h.slice(0, 8).map(x => x.tarefa + ' ' + x.leituras + '/' + x.gravacoes).join(', '));
+        const c = resumoDasColecoes();
+        if (c) log('leituras da última hora por coleção:', c);
       }, RESUMO_A_CADA_MS);
       if (r.unref) r.unref();
+      // o custo da partida, sem esperar a hora cheia (30/12/2026); não zera a conta da hora
+      const p = setTimeout(() => {
+        const h = contador.resumoDaHora(), c = resumoDasColecoes(10, true);
+        log('consumo da partida (10 min):', h.reduce((s, x) => s + x.leituras, 0), 'leituras —', h.slice(0, 8).map(x => x.tarefa + ' ' + x.leituras).join(', ') + (c ? ' — por coleção: ' + c : ''));
+      }, 10 * 60 * 1000);
+      if (p.unref) p.unref();
     }
     log('freio de consumo ligado (' + processo + '; teto ' + textoDoTeto(o) + ' em 10 min; ' + st.embrulhados.length + ' pontos do banco contados)');
     return st;
@@ -371,7 +399,8 @@ function _reiniciar() { st = null; tetosAntes.clear(); }
 module.exports = {
   instalar, tarefa, tarefaAtual, criarContador, textoDoAviso, leiturasDe, embrulharSdk, classesDo,
   /** Leituras feitas por fora dos métodos embrulhados (as listas-do-banco.js). */
-  contarLeituras: (t, n) => contar(t, n, 0),
+  contarLeituras: (t, n, colecao) => { contar(t, n, 0); contarColecao(colecao, n); },
+  resumoDasColecoes, colecaoDe,
   porMinuto: () => (st ? st.contador.porMinuto() : []),
   TETO_LEITURAS, TETO_GRAVACOES, JANELA_MS, PAUSA_MS, AVISO_A_CADA_MS, GERAL, _reiniciar,
 };

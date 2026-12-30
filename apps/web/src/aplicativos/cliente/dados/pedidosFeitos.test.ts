@@ -1,6 +1,6 @@
 import { areaCliente as ac } from '@nads/core';
 import { expect, it } from 'vitest';
-import { pedidosFeitos, TEXTO_DO_CANCELAMENTO } from './pedidosFeitos';
+import { arquivoRecusado, pedidosFeitos, TEXTO_DO_CANCELAMENTO } from './pedidosFeitos';
 import { textoDoRecalculo } from './recalculo';
 import { textoDasFerias } from './regras';
 
@@ -40,4 +40,15 @@ it('a cancelada vai para baixo e não cancela de novo; a atendida também não',
   const cancelada = { ...base, mensagens: [...base.mensagens, { de: 'cliente' as const, autor: 'Você', texto: TEXTO_DO_CANCELAMENTO, em: '2026-12-30T10:00:00Z' }] };
   const r = pedidosFeitos([cancelada, c('2'), c('3', { situacao: 'concluido' })]);
   expect(r.map(x => [x.id, x.cancelada, x.podeCancelar])).toEqual([['2', false, true], ['3', false, false], ['1', true, false]]);
+});
+it('o documento recusado aparece com o motivo e volta a ser pedido, até chegar outro (30/12/2026)', () => {
+  const e = (id: string, nome: string, recebidoEm: string, mais: Partial<ac.ReciboDeEnvio> = {}): ac.ReciboDeEnvio => ({ id, nome, tipo: 'outro', tamanho: 1, recebidoEm, ...mais });
+  const lucro = e('1', 'Relação 11-2026 distribuicao - 24-11-2026 - R$ 1.000,00 - Sicoob.pdf', '2026-12-30T13:00:00Z', { recusa: { motivo: 'Valor errado', em: '2026-12-30T14:00:00Z' } });
+  const [r] = pedidosFeitos([c('9', { situacao: 'concluido' })], [lucro, e('2', 'outro.pdf', '2026-12-30T13:00:00Z')]);
+  expect(r).toMatchObject({ id: 'rec-1', assunto: 'recusado', quem: 'Distribuição de lucro, 24/11/2026 - R$ 1.000,00 - Sicoob', oQue: 'Documento de 11/2026', podeCancelar: false, respostas: [{ texto: 'Valor errado' }], recusado: { competencia: '2026-11', item: 'distribuicao', reenviado: false } });
+  const novo = e('3', 'Relação 11-2026 distribuicao - 24-11-2026 - R$ 900,00 - Sicoob.pdf', '2026-12-30T15:00:00Z');
+  expect(arquivoRecusado(lucro, [lucro, novo])?.recusado?.reenviado).toBe(true);
+  // de outro mês não resolve
+  expect(arquivoRecusado(lucro, [lucro, e('4', 'Relação 12-2026 distribuicao - não teve.pdf', '2026-12-30T15:00:00Z')])?.recusado?.reenviado).toBe(false);
+  expect(arquivoRecusado(novo, [novo])).toBeNull();
 });
