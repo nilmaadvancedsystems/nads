@@ -10,7 +10,7 @@
 //     o motivo e a fila segue.
 // O andamento (05/11/2026, Vitor: "quero que no nads tenha um feedback do que o robo ta fazendo, onde ele ta clicando com
 // uma barra de progresso"): o pedido leva andamento = {pct, etapa, clique, em}; a etapa muda a cada PASSO do roteiro e o
-// clique a cada CLIQUE (no máximo um a cada CLIQUE_MS no banco). Os arquivos subidos saem da pasta do pedido (05/11/2026:
+// clique a cada CLIQUE (no máximo um a cada CLIQUE_MS no banco, menos o Concluir e o Gravar). Os arquivos subidos saem da pasta do pedido (05/11/2026:
 // "os dados tem que sair da pasta D: e subir pro nads"): com tudo pronto e no banco, a pasta é apagada.
 // Tipos: 'balancete' (o da Conferência: só o balancete, arquivo/xlsx), 'mensal' (o da página Alterdata da empresa: o
 // balancete e o razão de todas as contas) e 'importar' (06/11/2026: a planilha de lançamentos de 10 colunas importada no
@@ -152,7 +152,12 @@ function linhasDoRazao(arquivo) {
     return rows.slice(1).filter(r => r && r[i] !== undefined && r[i] !== null && r[i] !== '').length;
   } catch (_) { return -1; }
 }
-const CLIQUE_MS = 700;
+// (30/12/2026, consumo do banco) era um a cada 700 ms: cada gravação do andamento é relida por todas as telas que olham o pedido, e só
+// isso dava dezenas de gravações por razão. O clique é enfeite da barra (o passo, que faz a barra andar, continua na hora); o que
+// decide o aoReligar (Concluir e Gravar: pode já ter gravado no Alterdata) também vai sempre, na hora
+const CLIQUE_MS = 10 * 1000;
+const CLIQUE_QUE_GRAVA = /^(Concluir|Gravar)/;
+const segurarClique = (nome, ultimo, agoraMs = Date.now()) => agoraMs - ultimo < CLIQUE_MS && !CLIQUE_QUE_GRAVA.test(String(nome));
 
 // ---------- o revezamento (16/12/2026, Vitor: "revezar os apps, do Contábil, Fiscal e DP, dependendo da demanda") ----------
 // Os programas que cada pedido usa na tela. O tipo que não está aqui (SCI, olhar, abrir programa, Receita) roda sozinho.
@@ -546,7 +551,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
   async function comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
-    let relogio, vigia;
+    let relogio, vigia, pararDeOuvir = null, acabou = false;
     // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
     // para filtrar uma pesquisa, e os 9 min do pedido inteiro paravam no meio um pedido que estava andando. Agora para o que fica
     // limiteMs sem andar nenhum passo, e nenhum passa de 3 vezes o limiteMs no total
@@ -609,13 +614,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const cancelou = new Promise(resolve => {
       if (!idDoPedido) return;
       paradores.set(idDoPedido, () => { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); });
-      vigia = setInterval(() => {
-        void banco.ler(idDoPedido).then(p => { if (p && p.status === 'cancelado') { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); } }).catch(() => {});
-      }, cancelarVerificarMs);
+      const conferir = p => { if (p && p.status === 'cancelado') { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); } };
+      const perguntar = () => { if (!acabou && !vigia) vigia = setInterval(() => { void banco.ler(idDoPedido).then(conferir).catch(() => {}); }, cancelarVerificarMs); };
+      // (30/12/2026, consumo do banco) o banco avisa quando o pedido muda, em vez de o robô perguntar a cada 2 s (também com o robô
+      // pausado, a tarde toda). Se o aviso cair ou não existir, volta a perguntar
+      if (!banco.ouvirPedido) { perguntar(); return; }
+      try { pararDeOuvir = banco.ouvirPedido(idDoPedido, conferir, perguntar); } catch (_) { perguntar(); }
     });
     try {
       return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique, extra).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
-    } finally { clearTimeout(relogio); clearInterval(vigia); paradores.delete(idDoPedido); }
+    } finally { acabou = true; clearTimeout(relogio); clearInterval(vigia); if (pararDeOuvir) pararDeOuvir(); paradores.delete(idDoPedido); }
   }
 
   const programasDosOutros = id => [...new Set([...vagas.values()].filter(v => v.id !== id).flatMap(v => v.programas || []))];
@@ -674,10 +682,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const passo = nome => {
       passos.push({ n: passos.length + 1, nome: String(nome).slice(0, 200), quando: agora() });
       etapa = String(nome).slice(0, 200);
+      ultimoClique = Date.now();
       return banco.atualizar(id, { passos, andamento: { pct: pct(), etapa, clique: '', em: agora() } }).catch(() => {});
     };
     const clique = nome => {
-      if (Date.now() - ultimoClique < CLIQUE_MS) return;
+      if (segurarClique(nome, ultimoClique)) return;
       ultimoClique = Date.now();
       return banco.atualizar(id, { andamento: { pct: pct(), etapa, clique: String(nome).slice(0, 120), em: agora() } }).catch(() => {});
     };
@@ -813,10 +822,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const passo = nome => {
       passos.push({ n: passos.length + 1, nome: String(nome).slice(0, 200), quando: agora() });
       etapa = String(nome).slice(0, 200);
+      ultimoClique = Date.now();
       return banco.atualizar(id, { passos, andamento: { pct: pct(), etapa, clique: '', em: agora() } }).catch(() => {});
     };
     const clique = nome => {
-      if (Date.now() - ultimoClique < CLIQUE_MS) return;
+      if (segurarClique(nome, ultimoClique)) return;
       ultimoClique = Date.now();
       return banco.atualizar(id, { andamento: { pct: pct(), etapa, clique: String(nome).slice(0, 120), em: agora() } }).catch(() => {});
     };
@@ -924,10 +934,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const passo = nome => {
       passos.push({ n: passos.length + 1, nome: String(nome).slice(0, 200), quando: agora() });
       etapa = String(nome).slice(0, 200);
+      ultimoClique = Date.now();
       return banco.atualizar(id, { passos, andamento: { pct: pct(), etapa, clique: '', em: agora() } }).catch(() => {});
     };
     const clique = nome => {
-      if (Date.now() - ultimoClique < CLIQUE_MS) return;
+      if (segurarClique(nome, ultimoClique)) return;
       ultimoClique = Date.now();
       return banco.atualizar(id, { andamento: { pct: pct(), etapa, clique: String(nome).slice(0, 120), em: agora() } }).catch(() => {});
     };
@@ -1959,4 +1970,4 @@ function igualJaImportado(lista, id, sha256) {
   return duvida ? { id: duvida.id, lote: duvida.lote || '', duvidaEm: String(duvida.fimEm || '') } : null;
 }
 
-module.exports = { criarFilaAlterdata, aoReligar, igualJaImportado, linhasAbertasDoF7, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };
+module.exports = { criarFilaAlterdata, segurarClique, aoReligar, igualJaImportado, linhasAbertasDoF7, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };

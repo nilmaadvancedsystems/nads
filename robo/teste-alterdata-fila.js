@@ -13,7 +13,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { criarFilaAlterdata, periodo } = require('./alterdata-fila');
+const { criarFilaAlterdata, periodo, segurarClique } = require('./alterdata-fila');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-alterdata-'));
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -46,7 +46,7 @@ async function rodar(rel, a, passo, sinal, clique, extra = {}) {
     if (a.codigo === 998) {     // anda devagar, mas anda: passa do limite no total e não é parado (09/12/2026)
       for (let i = 0; i < 7; i++) {
         if (sinal.aborted) return { ok: false, erro: 'parado' };
-        await espera(100); await passo('andando ' + i);
+        await espera(60); await passo('andando ' + i);
       }
     }
     // o razão grande (09/12/2026): sem passo nenhum, só "vivo" (o Contábil trabalhando); passa do teto de 3 × limiteMs. O 997 pede
@@ -234,6 +234,33 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(limpou, 1, 'a tela não foi limpa depois de cancelar');
     assert.strictEqual(pedidos.get('fc').status, 'cancelado');
   }
+
+  // ── o consumo do banco (30/12/2026): o Cancelar chega pelo aviso do banco, sem perguntar; o aviso que cai volta a perguntar
+  {
+    const novo = () => ({ status: 'pendente', tipo: 'razaoConta', codigo: 404, conta: '10503', competencia: '2026-08', ate: '2026-08', criadoEm: new Date().toISOString() });
+    const ate = async (cond, ms = 2000) => { const t = Date.now(); while (!cond() && Date.now() - t < ms) await espera(5); return cond(); };
+    let avisar = null, falhar = null, ouvindo = 0, lidas = 0, dentro = false;
+    const bancoQueAvisa = { ...banco, ler: id => { if (dentro) lidas++; return banco.ler(id); }, ouvirPedido: (id, chegou, falhou) => { ouvindo++; avisar = chegou; falhar = falhou; return () => { ouvindo--; }; } };
+    const f = criarFilaAlterdata({ banco: bancoQueAvisa, limiteMs: 5000, cancelarVerificarMs: 10, pastaDoPedido: id => path.join(BASE, 'aviso', id), limparTela: async () => {},
+      rodar: async (rel, a, passo, sinal) => { dentro = true; await new Promise(resolve => sinal.addEventListener('abort', resolve)); dentro = false; return { ok: false, erro: 'parado' }; } });
+    pedidos.set('av1', novo()); f.chegou('av1');
+    assert.ok(await ate(() => dentro), 'o roteiro não começou');
+    await espera(80);
+    assert.strictEqual(lidas, 0, 'com o aviso do banco, o robô não pergunta');
+    avisar({ status: 'trabalhando' }); await espera(10); assert.ok(dentro, 'outro aviso não para o roteiro');
+    pedidos.set('av1', { ...pedidos.get('av1'), status: 'cancelado' }); avisar(pedidos.get('av1'));
+    await f.ocioso();
+    assert.strictEqual(pedidos.get('av1').status, 'cancelado'); assert.strictEqual(ouvindo, 0, 'parou de ouvir no fim');
+    pedidos.set('av2', novo()); f.chegou('av2');
+    assert.ok(await ate(() => dentro)); falhar(new Error('caiu'));
+    pedidos.set('av2', { ...pedidos.get('av2'), status: 'cancelado' });
+    await f.ocioso();
+    assert.ok(lidas > 0, 'o aviso caiu: volta a perguntar'); assert.strictEqual(ouvindo, 0);
+    const depois = lidas; falhar(new Error('tarde')); await espera(50); assert.strictEqual(lidas, depois, 'depois do fim, não pergunta mais');
+  }
+  // o clique: no máximo um a cada 10 s, menos os que decidem se pode ter gravado (aoReligar)
+  assert.ok(segurarClique('campo Empresa', 1000, 9000)); assert.ok(!segurarClique('campo Empresa', 1000, 11000));
+  assert.ok(!segurarClique('Concluir', 1000, 1001)); assert.ok(!segurarClique('Gravar', 1000, 1001));
 
   // ── alguém mexendo no PC (09/12/2026): o pedido só começa quando ninguém mexe
   {
