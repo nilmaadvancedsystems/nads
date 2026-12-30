@@ -4,8 +4,8 @@
 
 /** O primeiro dia do tema (aaaa-mm-dd, inclusive). */
 export const NATAL_DE = '2026-12-01';
-/** O último dia do tema (aaaa-mm-dd, inclusive): o Dia de Reis. */
-export const NATAL_ATE = '2027-01-06';
+/** O último dia do tema (aaaa-mm-dd, inclusive). Ia até o Dia de Reis (06/01); o dono mandou tirar em 30/12/2026 ("remove o tema de natal"). */
+export const NATAL_ATE = '2026-12-29';
 
 /** O tema de Natal vale agora? (do começo de NATAL_DE ao fim de NATAL_ATE, no horário do computador) */
 export function natalLigado(agora: Date = new Date()): boolean {
