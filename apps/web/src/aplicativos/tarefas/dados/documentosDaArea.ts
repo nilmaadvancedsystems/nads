@@ -119,7 +119,8 @@ export function empresaDoArquivo<T extends { codigo: number; nome: string }>(
     if (basico.length === 1) return basico[0];
   }
   const n = semAcento(nomeDoArquivo);
-  const cod = /^\s*(\d{1,5})\s*[-_ ]/.exec(n)?.[1];
+  // o mês no começo do nome ("12-2026 DAM.pdf") não é o código da empresa 12
+  const cod = /^\s*(?!(?:0?[1-9]|1[0-2])\s*[-_ ]\s*20\d{2}(?!\d))(\d{1,5})\s*[-_ ]/.exec(n)?.[1];
   if (cod) { const e = empresas.find(x => String(x.codigo) === cod); if (e) return e; }
   // o nome da empresa sem o "LTDA"/"ME"/"EIRELI", com pelo menos 2 palavras ou 6 letras, dentro do nome do arquivo
   const chave = (s: string) => semAcento(s).replace(/\b(ltda|me|epp|eireli|s\/?a|ss|mei|e)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();

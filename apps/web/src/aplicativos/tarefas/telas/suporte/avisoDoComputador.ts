@@ -40,6 +40,16 @@ export function eComEsta(a: { status: string; aceitoPor?: { uid: string } | null
 }
 
 /**
+ * A conversa sem protocolo foi redirecionada a outra pessoa? Enquanto a marca vale (ninguém da equipe escreveu depois dela) e a
+ * espera é de quem recebeu, quem vê todas não é avisado. Sem saber quem é a pessoa, avisa.
+ */
+export function redirecionadaAOutro(c: { atendimento?: { status: string } | null; redirecionada?: { para: readonly string[]; em: string } | null; esperaDe: readonly string[]; mensagens: readonly { de: string; em: string }[] }, uid: string): boolean {
+  const marca = c.redirecionada;
+  if (!uid || !marca || c.atendimento?.status === 'aberto' || c.esperaDe.includes(uid) || !c.esperaDe.some(u => marca.para.includes(u))) return false;
+  return !c.mensagens.some(m => m.de === 'equipe' && m.em > marca.em);
+}
+
+/**
  * O que pode avisar: os pedidos e as mensagens. O pedido avisa sempre (22/12/2026: a IA passou para a equipe depois que a pessoa já
  * tinha visto a mensagem, e nada avisava); o botão Aceitar, só com o cartão do pedido ligado nesta tela.
  */

@@ -17,9 +17,20 @@ export function criarFatorRFirestore(quem: () => string): RepoFatorR {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const o of ouvintes) o(); };
   const empresas = new Map<string, EmpresaDoFatorR>();
+  // o último documento que o banco confirmou (lido ou gravado): para onde a tela volta se a gravação falhar
+  const confirmados = new Map<string, t.fatorR.FatorRDoAno>();
+  const trocarNaTela = (codigo: number, ano: number, troca: (atual: t.fatorR.FatorRDoAno) => t.fatorR.FatorRDoAno) => {
+    for (const [k, v] of empresas) {
+      const atual = v.carregada && !v.falhou && k.startsWith(codigo + ':') ? v.anos.get(ano) : undefined;
+      const novo = atual && troca(atual);
+      if (novo && novo !== atual) empresas.set(k, { ...v, anos: new Map(v.anos).set(ano, novo) });
+    }
+  };
   const chave = (codigo: number, anos: readonly number[]) => codigo + ':' + anos.join(',');
   const documento = (d: t.fatorR.FatorRDoAno) => ({
     ano: d.ano, codigo: d.codigo, receita: d.receita, folha: d.folha, doPdf: d.doPdf,
+    // a marca do digitado por cima do PGDAS-D (sem ela, ao reabrir volta o valor do robô); vazia, não vai
+    ...(d.acimaDoPgdas?.length ? { acimaDoPgdas: d.acimaDoPgdas } : {}),
     atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100),
   });
   return {
@@ -32,10 +43,10 @@ export function criarFatorRFirestore(quem: () => string): RepoFatorR {
       // o PGDAS-D à parte: sem ele (ou sem a permissão de lê-lo), a projeção segue com o digitado
       const doPgdas = getDoc(doc(db, 'pgdas', String(codigo))).then(s => t.pgdas.lerPgdasDaEmpresa(s.data())).catch(() => null);
       void Promise.all([Promise.all(anos.map(a => getDoc(doc(db, COLECAO, f.idDoFatorR(a, codigo))))), doPgdas]).then(([snaps, pg]) => {
-        empresas.set(k, {
-          carregada: true, falhou: false, pgdas: pg, pgdasConsultadoEm: pg?.consultadoEm || '',
-          anos: new Map(anos.map((a, i) => [a, f.lerFatorRDoAno(snaps[i].data()) ?? f.fatorRVazio(a, codigo)])),
-        });
+        const lidos = new Map(anos.map((a, i) => [a, f.lerFatorRDoAno(snaps[i].data()) ?? f.fatorRVazio(a, codigo)]));
+        // o que ainda está a caminho do banco não conta como confirmado
+        anos.forEach((a, i) => { if (!snaps[i].metadata.hasPendingWrites) confirmados.set(f.idDoFatorR(a, codigo), lidos.get(a) as t.fatorR.FatorRDoAno); });
+        empresas.set(k, { carregada: true, falhou: false, pgdas: pg, pgdasConsultadoEm: pg?.consultadoEm || '', anos: lidos });
         mudou();
       }, () => { empresas.set(k, { carregada: true, falhou: true, anos: new Map(anos.map(a => [a, f.fatorRVazio(a, codigo)])), pgdas: null, pgdasConsultadoEm: '' }); mudou(); });
       return empresas.get(k) as EmpresaDoFatorR;
@@ -58,16 +69,17 @@ export function criarFatorRFirestore(quem: () => string): RepoFatorR {
       const b = writeBatch(db);
       const gravados = docs.map(d => ({ ...d, ...documento(d) }));
       for (const d of gravados) b.set(doc(db, COLECAO, f.idDoFatorR(d.ano, d.codigo)), documento(d));
-      await b.commit();
-      // a cópia da tela (as vistas que têm o ano gravado)
-      for (const [k, v] of empresas) {
-        if (!v.carregada || v.falhou) continue;
-        const anos = new Map(v.anos);
-        let mexeu = false;
-        for (const d of gravados) if (anos.has(d.ano) && k.startsWith(d.codigo + ':')) { anos.set(d.ano, d); mexeu = true; }
-        if (mexeu) empresas.set(k, { ...v, anos });
-      }
+      // a cópia da tela já muda antes de o banco confirmar (30/12/2026): cada gravação regrava o ano inteiro, e a célula
+      // seguinte, digitada enquanto esta ainda vai, tem de partir deste documento
+      for (const d of gravados) trocarNaTela(d.codigo, d.ano, () => d);
       mudou();
+      try { await b.commit(); } catch (e) {
+        // só desfaz o que ainda é desta gravação: a célula digitada depois fica
+        for (const d of gravados) trocarNaTela(d.codigo, d.ano, atual => (atual === d ? confirmados.get(f.idDoFatorR(d.ano, d.codigo)) ?? f.fatorRVazio(d.ano, d.codigo) : atual));
+        mudou();
+        throw e;
+      }
+      for (const d of gravados) confirmados.set(f.idDoFatorR(d.ano, d.codigo), d);
     },
     assinar(o) { ouvintes.add(o); return () => { ouvintes.delete(o); }; },
     versao: () => ver,

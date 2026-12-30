@@ -276,3 +276,74 @@ export function emOrdem<T extends ItemDoChecklist>(itens: readonly T[], marcadoE
     sumidos: todos.filter(x => x.item.feito && passou(x.item)),
   };
 }
+
+// ---- a mesma descrição mudada por duas pessoas ao mesmo tempo (30/12/2026)
+
+/** o que a pessoa mudou fica; o que ela não mexeu vem do banco */
+const dosDois = <V>(partida: V, minha: V, banco: V): V => (minha === partida ? banco : minha);
+
+/** Para cada item de a, o lugar dele em b (-1 = não está): pelo nome, e os de nome repetido pela ordem. */
+function casarItens(a: readonly ItemDoChecklist[], b: readonly ItemDoChecklist[]): number[] {
+  const livres = new Map<string, number[]>();
+  b.forEach((x, k) => { const nome = nomeNoHistorico(x.texto); livres.set(nome, [...(livres.get(nome) || []), k]); });
+  return a.map(x => livres.get(nomeNoHistorico(x.texto))?.shift() ?? -1);
+}
+
+/** O texto do item mudado dos dois lados: na conta, os comentários dos dois; no resto, o de quem salva. */
+function juntarTextoDoItem(partida: string, minha: string, banco: string): string {
+  if (minha.trim() === partida.trim()) return banco;
+  if (banco.trim() === partida.trim()) return minha;
+  const m = contaDoItem(minha), b = contaDoItem(banco), p = contaDoItem(partida);
+  if (!m || !b) return minha;
+  const doBanco = !!p && p.saldo === m.saldo && p.dc === m.dc ? b : m;
+  const op = observacoesDaConta(p?.observacao || ''), om = observacoesDaConta(m.observacao), ob = observacoesDaConta(b.observacao);
+  type Comentario = ObservacoesDaConta['porPessoa'][number];
+  const tem = (o: ObservacoesDaConta, x: Comentario) => o.porPessoa.some(y => y.uid === x.uid && y.em === x.em && y.texto === x.texto);
+  return itemComObservacao({ ...m, saldo: doBanco.saldo, dc: doBanco.dc }, juntarObservacoes({
+    semAutor: dosDois(op.semAutor, om.semAutor, ob.semAutor),
+    porPessoa: [...om.porPessoa.filter(x => !tem(op, x) || tem(ob, x)), ...ob.porPessoa.filter(x => !tem(op, x) && !tem(om, x))],
+  }));
+}
+
+/**
+ * A descrição mudada pela pessoa (minha) e, desde que ela abriu (partida), também no banco: item por item, só o que ela mudou vai
+ * por cima (30/12/2026: o Salvar de quem criou desmarcava o que o responsável tinha marcado). O texto livre mudado dos dois lados
+ * fica o de quem salva. Só um lado mudou: a descrição dele, igual.
+ */
+export function juntarDescricoes(partida: string, minha: string, banco: string): string {
+  if (minha === partida) return banco;
+  if (banco === partida || banco === minha) return minha;
+  const p = separar(partida), m = separar(minha), b = separar(banco);
+  // im e ib: o lugar do item na minha e no banco (-1 = não está)
+  const todos: { item: ItemDoChecklist; im: number; ib: number }[] = [];
+  const junto = (de: ItemDoChecklist, im: number, ib: number) => {
+    const x = m.itens[im], y = b.itens[ib];
+    const quem = dosDois(de.quem, x.quem, y.quem), grupo = dosDois(de.grupo, x.grupo, y.grupo);
+    todos.push({ im, ib, item: { feito: dosDois(de.feito, x.feito, y.feito), texto: juntarTextoDoItem(de.texto, x.texto, y.texto), ...(quem ? { quem } : {}), ...(grupo ? { grupo } : {}) } });
+  };
+  const naMinha = casarItens(p.itens, m.itens), noBanco = casarItens(p.itens, b.itens);
+  p.itens.forEach((de, i) => {
+    const im = naMinha[i], ib = noBanco[i];
+    if (im < 0) return;
+    if (ib >= 0) junto(de, im, ib);
+    // tirado no banco: só volta se a pessoa escreveu nele
+    else if (m.itens[im].texto.trim() !== de.texto.trim()) todos.push({ item: m.itens[im], im, ib });
+  });
+  // os incluídos: o mesmo item incluído dos dois lados entra uma vez só
+  const novosMeus = m.itens.map((_, k) => k).filter(k => !naMinha.includes(k)), novosDoBanco = b.itens.map((_, k) => k).filter(k => !noBanco.includes(k));
+  const iguais = casarItens(novosMeus.map(k => m.itens[k]), novosDoBanco.map(k => b.itens[k]));
+  novosMeus.forEach((im, n) => {
+    if (iguais[n] >= 0) junto({ feito: false, texto: '' }, im, novosDoBanco[iguais[n]]);
+    else todos.push({ item: m.itens[im], im, ib: -1 });
+  });
+  novosDoBanco.forEach((ib, n) => { if (!iguais.includes(n)) todos.push({ item: b.itens[ib], im: -1, ib }); });
+  // a ordem é a do banco (a minha, se a pessoa mudou a ordem); o que só está do outro lado entra depois do que vinha antes dele lá
+  const ficaram = naMinha.filter(k => k >= 0);
+  const [ordem, outra] = ficaram.some((k, i) => i > 0 && k < ficaram[i - 1]) ? ['im', 'ib'] as const : ['ib', 'im'] as const;
+  const lista = todos.filter(x => x[ordem] >= 0).sort((x, y) => x[ordem] - y[ordem]);
+  for (const x of todos.filter(y => y[ordem] < 0).sort((y, z) => y[outra] - z[outra])) {
+    const antes = lista.filter(y => y[outra] >= 0 && y[outra] < x[outra]).sort((y, z) => z[outra] - y[outra])[0];
+    lista.splice(antes ? lista.indexOf(antes) + 1 : 0, 0, x);
+  }
+  return juntar(dosDois(p.texto, m.texto, b.texto), lista.map(x => x.item));
+}

@@ -14,12 +14,14 @@ export function useBaseDaIa() {
   const [itens, setItens] = useState<robos.ItemDoSaber[] | null>(null);
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
+  const [leitura, setLeitura] = useState(0);
   useEffect(() => {
     let vivo = true;
-    repo.saber().then(l => { if (vivo) setItens(l); }).catch(e => { if (vivo) { setItens([]); setErro('Não li a base: ' + mensagem(e)); } });
+    repo.saber().then(l => { if (vivo) setItens(l); }).catch(e => { if (vivo) setErro('Não li a base: ' + mensagem(e)); }); // itens fica null: salvar por cima do que não foi lido apagava a base
     return () => { vivo = false; };
-  }, [repo]);
+  }, [repo, leitura]);
   async function gravar(novos: robos.ItemDoSaber[], aviso: string): Promise<boolean> {
+    if (!itens) return false;
     setGravando(true);
     setErro('');
     try { await repo.gravarSaber(novos, operador?.nome || ''); setItens(novos); toast(aviso); return true; }
@@ -30,6 +32,8 @@ export function useBaseDaIa() {
   const lista = itens || [];
   return {
     itens, erro, setErro, gravando,
+    /** a leitura falhou: tenta outra vez */
+    lerDeNovo: () => { setErro(''); setLeitura(n => n + 1); },
     /** o admin grava e aprova (a regra de config só deixa o admin gravar) */
     podeMexer: !!operador?.admin,
     marca,

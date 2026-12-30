@@ -179,13 +179,17 @@ export function useProjecaoDoFatorR() {
         const bytes = new Uint8Array(await arquivo.arrayBuffer());
         const texto = areaCliente.textoDoPdf(await extrator.itensDoPdf(bytes));
         const extrato = t.pgdas.extratoDoPgdas(texto);
-        const r = f.comOExtrato(dados.anos, extrato, { codigo: empresa.codigo as number, cnpj }, anos);
+        // os documentos de agora, não os de quando o PDF foi escolhido: uma célula pode ter sido digitada nesse meio-tempo
+        const comExtrato = () => f.comOExtrato(fr.daEmpresa(empresa.codigo as number, anos).anos, extrato, { codigo: empresa.codigo as number, cnpj }, anos);
+        let r = comExtrato();
         if ('erro' in r || !extrato) { setErro('erro' in r ? r.erro : 'Este PDF não é um extrato do PGDAS-D.'); return; }
         // o mesmo extrato vai para o faturamento (a relação do Fiscal e a Área do Cliente), como se o robô do e-CAC tivesse baixado
         // o motivo de verdade quando não vai (27/11/2026: o aviso dizia só "não deu", sem dizer por quê)
         let porQue = '';
         const noFaturamento = await fr.extratoNoFaturamento({ codigo: empresa.codigo as number, cnpj, nome: empresa.nome }, extrato)
           .catch((e: unknown) => { porQue = motivoDoFaturamento(e); return false; });
+        r = comExtrato();
+        if ('erro' in r) { setErro(r.erro); return; }
         await gravar(r.docs, 'Extrato de ' + f.mesAno(r.pa) + ': ' + r.receitas + (r.receitas === 1 ? ' mês' : ' meses') + ' de receita'
           + (r.folhas ? ' e ' + r.folhas + (r.folhas === 1 ? ' mês' : ' meses') + ' de folha' : ' (sem a folha: o extrato não trouxe o item 2.3)') + '.'
           + (noFaturamento ? ' Também foi para o faturamento.' : ' Não foi para o faturamento: ' + (porQue || 'motivo desconhecido') + '.'));

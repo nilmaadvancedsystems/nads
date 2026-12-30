@@ -486,8 +486,9 @@ async function gravarParaOCliente(db, drive, envio, c, area, guia = false) {
   const cam = caminhoDoEnvioAoCliente(itens, cli.id, area, guia);
   let pastaId = cam.existente;
   for (const nome of cam.faltam) pastaId = await driveArquivos.garantirPasta(drive, pastaId, nome);
-  const salvo = await driveArquivos.salvarArquivo(drive, pastaId, c.nome, c.buffer);
-  return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo || c.nome, jaEstava: !salvo, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho };
+  // o nome com que está no Drive, também quando já estava lá ("Balancete (2).pdf"): é ele que diz qual documento da Área é este
+  const salvo = await driveArquivos.salvarArquivoComId(drive, pastaId, c.nome, c.buffer);
+  return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo.nome, jaEstava: salvo.jaEstava, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho };
 }
 
 /**
@@ -845,4 +846,4 @@ function iniciarDestinoDosEnvios(db, log) {
 }
 
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };
+  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente };

@@ -448,6 +448,13 @@ describe('o expediente: pausa sozinha no almoço e à noite (12/11/2026)', () =>
     expect(d.noIntervalo(br('2026-04-20', '09:00'))).toBe(false);
     expect(d.noIntervalo(br('2026-12-24', '15:00'))).toBe(false);
   });
+  it('o feriado nacional para o cronômetro mesmo sem o decreto do ano (30/12/2026)', () => {
+    const minutos = (dia: string, seguinte: string) => d.minutosDeExpediente(br(dia, '00:00').getTime(), br(seguinte, '00:00').getTime());
+    expect(minutos('2027-03-26', '2027-03-27')).toBe(0);
+    expect(minutos('2027-04-21', '2027-04-22')).toBe(0);
+    expect(minutos('2027-09-07', '2027-09-08')).toBe(0);
+    expect(minutos('2027-04-20', '2027-04-21')).toBe(550);
+  });
   it('não depende do fuso do computador: 11:05 em Brasília é 14:05 UTC', () => {
     expect(d.noIntervalo('2026-11-12T14:04:00.000Z')).toBe(false);
     expect(d.noIntervalo('2026-11-12T14:05:00.000Z')).toBe(true);

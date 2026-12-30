@@ -132,6 +132,16 @@ describe('a fila do setor', () => {
     expect(aFazer(f)).toBe(2);
   });
 
+  it('com dois avisos do mesmo mês a linha abre o mais novo, em qualquer ordem da lista, e guarda os dois', () => {
+    const texto = (n: number) => 'Documentos de 11/2026 enviados\n\nNotas de entrada: ' + n + ' arquivos';
+    const velho = chamado('documento', texto(2), { id: 'velho', criadoEm: ha(2) }), novo = chamado('documento', texto(5), { id: 'novo', criadoEm: ha(1) });
+    for (const recebidos of [[], [recebido('Relação 11-2026 entradas - a.xml')]]) for (const chamados of [[novo, velho], [velho, novo]]) {
+      const f = filaDoSetor({ setor: 'fiscal', chamados, recebidos, agora: AGORA });
+      expect(f.meses).toHaveLength(1);
+      expect(f.meses[0]).toMatchObject({ avisoId: 'novo', avisoIds: ['novo', 'velho'] });
+    }
+  });
+
   it('o documento que a equipe já conferiu no cadastro sai da fila; o aviso sem arquivo continua como linha do mês', () => {
     const aviso = chamado('documento', 'Documentos de 11/2026 enviados\n\nNotas de entrada: 1 arquivo', { id: 'aviso' });
     const f = filaDoSetor({ setor: 'fiscal', chamados: [aviso], recebidos: [recebido('Relação 11-2026 entradas - a.xml')], agora: AGORA, conferido: () => true });
@@ -170,6 +180,17 @@ describe('o mês da empresa', () => {
     expect(m).toMatchObject({ conferidos: 1, paraConferir: 1, faltam: 3, completa: false, resumo: '1 para conferir · faltam 3' });
     expect(noFiltroDoMes(m, 'conferir')).toBe(true);
     expect(noFiltroDoMes(m, 'completas')).toBe(false);
+  });
+
+  it('um arquivo aprovado não esconde os outros do mesmo documento que ainda esperam', () => {
+    const aprovado = { aprovado: { por: 'Ana', em: ha(0) } };
+    const recebidos = [recebido('Relação 11-2026 entradas - a.xml', aprovado), recebido('Relação 11-2026 entradas - b.xml'), recebido('Relação 11-2026 entradas - c.xml')];
+    const m = mesDaEmpresa(e, rel, recebidos, '2026-11');
+    expect(m.itens[0]).toMatchObject({ situacao: 'enviado', peloArquivo: false });
+    expect(noFiltroDoMes(m, 'conferir')).toBe(true);
+    // o visto da equipe no item vale para todos; e com todos aprovados o documento está conferido
+    expect(mesDaEmpresa(e, { ...rel, conferidos: ['2026-11:entradas'] }, recebidos, '2026-11').itens[0].situacao).toBe('conferido');
+    expect(mesDaEmpresa(e, rel, recebidos.map(r => ({ ...r, ...aprovado })), '2026-11').itens[0]).toMatchObject({ situacao: 'conferido', peloArquivo: true });
   });
 
   it('o visto da equipe confere sem arquivo, e com tudo conferido o mês fica completo', () => {
