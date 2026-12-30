@@ -143,7 +143,7 @@ export interface RepoFeedback {
    */
   ouvirMensagens(id: string, aoMudar: (m: LeituraDaConversa) => void): () => void;
   /** escreve na conversa: o admin pergunta; quem mandou responde (a regra do core: suporte.mensagemNova) */
-  escrever(id: string, de: suporte.LadoDaConversa, texto: string): Promise<void>;
+  escrever(id: string, de: suporte.LadoDaConversa, texto: string, imagem?: string): Promise<void>;
   /** os feedbacks de quem está usando (a regra deixa ler os seus); pedir já começa a ouvir */
   meus(): MeuFeedback[];
   assinar(aoMudar: () => void): () => void;
@@ -171,10 +171,10 @@ export function criarFeedbackMemoria(quem: () => string): RepoFeedback {
   ];
   // as conversas de exemplo (o fx-2 esperando a Clara responder; o fx-5 já respondido)
   const mensagens = new Map<string, suporte.MensagemDoFeedback[]>([
-    ['fx-2', [{ id: 'm1', de: 'admin', nome: 'Vitor', texto: 'Qual filtro: o da situação ou o do departamento?', em: ha(0.5) }]],
+    ['fx-2', [{ id: 'm1', de: 'admin', nome: 'Vitor', texto: 'Qual filtro: o da situação ou o do departamento?', imagem: '', em: ha(0.5) }]],
     ['fx-5', [
-      { id: 'm1', de: 'admin', nome: 'Vitor', texto: 'De qual conta é esse extrato?', em: ha(1.5) },
-      { id: 'm2', de: 'autor', nome: 'Clara', texto: 'Do Bradesco, a conta 1234-5.', em: ha(1) },
+      { id: 'm1', de: 'admin', nome: 'Vitor', texto: 'De qual conta é esse extrato?', imagem: '', em: ha(1.5) },
+      { id: 'm2', de: 'autor', nome: 'Clara', texto: 'Do Bradesco, a conta 1234-5.', imagem: '', em: ha(1) },
     ]],
   ]);
   return {
@@ -207,11 +207,11 @@ export function criarFeedbackMemoria(quem: () => string): RepoFeedback {
       avisar();
       return () => { ouvintes.delete(avisar); };
     },
-    async escrever(id, de, texto) {
+    async escrever(id, de, texto, imagem = '') {
       const f = lista.find(x => x.id === id);
       if (!f) throw new Error('o feedback não existe');
       if (!suporte.podeEscrever(de, f.status, f.conversa)) throw new Error('a conversa está fechada');
-      const { mensagem, resumo } = suporte.mensagemNova(f.conversa, de, quem() || (de === 'admin' ? 'Suporte' : 'Você'), texto, new Date());
+      const { mensagem, resumo } = suporte.mensagemNova(f.conversa, de, quem() || (de === 'admin' ? 'Suporte' : 'Você'), texto, new Date(), imagem);
       mensagens.set(id, [...(mensagens.get(id) || []), { id: 'm' + Date.now().toString(36), ...mensagem }]);
       lista = lista.map(x => (x.id === id ? { ...x, conversa: resumo } : x));
       mudou();

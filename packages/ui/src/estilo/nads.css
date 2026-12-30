@@ -7033,6 +7033,13 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .conversa-envio-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .conversa-envio-linha .hint{margin:0;}
 .conversa-erro{margin:0;}
+/* o print na conversa (30/12/2026): na mensagem e, antes de enviar, embaixo do campo */
+.conversa-print{display:block;padding:0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden;cursor:zoom-in;max-width:min(85%,360px);}
+.conversa-print img{display:block;max-width:100%;max-height:240px;}
+.conversa-anexo{display:flex;align-items:flex-start;gap:8px;}
+.conversa-anexo .conversa-print img{max-height:96px;}
+.conversa-envio-linha{flex-wrap:wrap;}
+.conversa-envio-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;}
 /* a janela grande de quem mandou: o que mandou em cima, a conversa ocupando o resto */
 .conversa-janela{--janela-l:min(860px,94vw);--janela-a:min(720px,88vh);flex-direction:column;}
 .conversa-janela .pessoal-topo{gap:10px;}

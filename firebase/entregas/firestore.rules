@@ -1517,13 +1517,35 @@ service cloud.firestore {
       // o admin muda a situação (resolvido leva a data: o ticket sai do chat às 18:00); quem mandou responde o teste, só em
       // Testando (09/11/2026): funcionou (feito) ou ainda com problema (volta a resolvendo). O admin também delega a
       // solicitação a quem tem a função de desenvolvedor (16/11/2026): o mapa delegacao { uid, nome, por, em }
-      function vale33(d) { return (ehAdmin() && d.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvidoEm', 'delegacao'])
-          && (!d.diff(resource.data).affectedKeys().hasAny(['delegacao']) || delegacaoDoFeedbackValida(d.delegacao)))
+      function vale33(d) { return (ehAdmin() && d.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvidoEm', 'delegacao', 'conversa'])
+          && (!d.diff(resource.data).affectedKeys().hasAny(['delegacao']) || delegacaoDoFeedbackValida(d.delegacao))
+          && (!d.diff(resource.data).affectedKeys().hasAny(['conversa']) || conversaDoFeedbackOk(d.conversa, 'admin')))
         || (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.status == 'testando'
           && d.status in ['feito', 'resolvendo']
-          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvidoEm'])); }
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvidoEm']))
+        || (membroNoNads() && resource.data.uid == request.auth.uid && 'conversa' in resource.data && resource.data.status != 'feito'
+          && d.diff(resource.data).affectedKeys().hasOnly(['conversa']) && conversaDoFeedbackOk(d.conversa, 'autor')); }
       allow update: if vale33(request.resource.data);
       allow delete: if ehAdmin();
+      // a conversa (16/11/2026, pedido do Vitor: "um chat onde eu possa responder os feedbacks"): o admin pergunta e quem mandou
+      // responde, só depois da primeira pergunta e enquanto não foi resolvido. Cada mensagem só é criada, ninguém edita.
+      // Tinha sumido numa publicação de cópia velha; voltou em 30/12/2026
+      match /mensagens/{m} {
+        function doFeedback() { return get(/databases/$(database)/documents/feedbacks/$(id)).data; }
+        allow read: if ehAdmin() || (membro() && doFeedback().uid == request.auth.uid);
+        function mensagemOk(d) { return membroNoNads()
+          && d.keys().hasOnly(['de', 'uid', 'nome', 'texto', 'em', 'imagem'])
+          && d.uid == request.auth.uid
+          && texto(d.texto, 2000)
+          // o print (30/12/2026) vai na própria mensagem; com ele, o texto pode ir vazio
+          && (('imagem' in d) ? (texto(d.imagem, 900000) && d.imagem[0:23] == 'data:image/jpeg;base64,') : d.texto.size() > 0)
+          && texto(d.nome, 120) && texto(d.em, 40)
+          && doFeedback().status != 'feito'
+          && ((d.de == 'admin' && ehAdmin())
+            || (d.de == 'autor' && doFeedback().uid == request.auth.uid && 'conversa' in doFeedback())); }
+        allow create: if mensagemOk(request.resource.data);
+        allow delete: if ehAdmin();
+      }
       // o arquivo do bug, em pedaços (como o enviosSecretario): quem mandou o bug grava; só o admin lê (para baixar)
       match /partes/{n} {
         allow read: if ehAdmin();
@@ -1534,6 +1556,14 @@ service cloud.firestore {
         allow create: if vale34(request.resource.data);
         allow delete: if ehAdmin();
       }
+    }
+    // o resumo da conversa no próprio feedback: a contagem sobe de um em um, e a última é de quem está escrevendo
+    function conversaDoFeedbackOk(c, lado) {
+      return c is map
+        && c.keys().hasOnly(['qtd', 'ultimaDe', 'ultimaEm', 'ultimoTexto'])
+        && c.qtd == resource.data.get('conversa', {'qtd': 0}).qtd + 1
+        && c.ultimaDe == lado
+        && texto(c.ultimaEm, 40) && texto(c.ultimoTexto, 280);
     }
     // O mapa de uso do nads (Gustavo, 20/10/2026: "um mapa quente que trackei o que tá sendo usado no sistema"; o usuário
     // autorizou em 21/10/2026): um documento por dia, uso/{AAAA-MM-DD}, com os contadores por tela (visitas, cliques por

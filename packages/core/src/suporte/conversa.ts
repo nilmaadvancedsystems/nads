@@ -18,7 +18,10 @@ export interface MensagemDoFeedback {
   de: LadoDaConversa;
   /** o nome de quem escreveu, como estava ao escrever */
   nome: string;
+  /** vazio quando foi só o print */
   texto: string;
+  /** o print, em data URL (JPEG comprimido); vazio = sem print (30/12/2026) */
+  imagem: string;
   /** ISO */
   em: string;
 }
@@ -39,10 +42,17 @@ export const TEXTO_MAXIMO = 2000;
 /** O começo da última mensagem guardado no resumo. */
 export const RESUMO_MAXIMO = 280;
 
-/** O que impede de mandar o texto (null = pode). */
-export function problemaDaMensagem(texto: string): string | null {
+/** O print vai dentro da própria mensagem: até este tanto de letras da data URL (a regra do banco confere o mesmo). */
+export const IMAGEM_MAXIMA = 900_000;
+/** O que o resumo diz quando a mensagem foi só o print. */
+export const SO_O_PRINT = 'Mandou um print';
+
+/** O que impede de mandar (null = pode). Com print, o texto pode ir vazio. */
+export function problemaDaMensagem(texto: string, imagem = ''): string | null {
   const t = texto.trim();
-  if (!t) return 'Escreva a mensagem.';
+  if (imagem && !ehPrint(imagem)) return 'Este arquivo não é uma imagem.';
+  if (imagem.length > IMAGEM_MAXIMA) return 'O print ficou grande demais: recorte só a parte que importa.';
+  if (!t && !imagem) return 'Escreva a mensagem.';
   if (t.length > TEXTO_MAXIMO) return 'A mensagem passou de ' + TEXTO_MAXIMO + ' letras (tem ' + t.length + '). Divida em duas.';
   return null;
 }
@@ -54,15 +64,15 @@ export function podeEscrever(lado: LadoDaConversa, status: string, conversa: Res
 }
 
 /** A mensagem nova, pronta para gravar, e o resumo do feedback depois dela. */
-export function mensagemNova(antes: ResumoDaConversa | null, de: LadoDaConversa, nome: string, texto: string, agora: Date): { mensagem: Omit<MensagemDoFeedback, 'id'>; resumo: ResumoDaConversa } {
-  const problema = problemaDaMensagem(texto);
+export function mensagemNova(antes: ResumoDaConversa | null, de: LadoDaConversa, nome: string, texto: string, agora: Date, imagem = ''): { mensagem: Omit<MensagemDoFeedback, 'id'>; resumo: ResumoDaConversa } {
+  const problema = problemaDaMensagem(texto, imagem);
   if (problema) throw new Error(problema);
   if (de === 'autor' && !antes) throw new Error('Só dá para responder depois que o suporte perguntar.');
   const t = texto.trim();
   const em = agora.toISOString();
   return {
-    mensagem: { de, nome: nome.trim().slice(0, NOME_MAXIMO), texto: t, em },
-    resumo: { qtd: (antes?.qtd ?? 0) + 1, ultimaDe: de, ultimaEm: em, ultimoTexto: resumir(t) },
+    mensagem: { de, nome: nome.trim().slice(0, NOME_MAXIMO), texto: t, imagem, em },
+    resumo: { qtd: (antes?.qtd ?? 0) + 1, ultimaDe: de, ultimaEm: em, ultimoTexto: t ? resumir(t) : SO_O_PRINT },
   };
 }
 
@@ -72,6 +82,8 @@ export function resumir(texto: string): string {
   return linha.length > RESUMO_MAXIMO ? linha.slice(0, RESUMO_MAXIMO - 1).trimEnd() + '…' : linha;
 }
 
+/** Só imagem embutida: nada de endereço de fora na conversa. */
+const ehPrint = (v: string) => /^data:image\/(jpeg|png|webp);base64,/.test(v);
 const ehLado = (v: unknown): v is LadoDaConversa => v === 'admin' || v === 'autor';
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -84,12 +96,13 @@ export function lerResumoDaConversa(v: unknown): ResumoDaConversa | null {
   return { qtd, ultimaDe: x.ultimaDe, ultimaEm: texto(x.ultimaEm), ultimoTexto: texto(x.ultimoTexto) };
 }
 
-/** Lê do banco uma mensagem (null = sem texto ou sem lado). */
+/** Lê do banco uma mensagem (null = sem lado, ou sem texto e sem print). */
 export function lerMensagem(id: string, v: unknown): MensagemDoFeedback | null {
   if (!v || typeof v !== 'object') return null;
   const x = v as Record<string, unknown>;
-  if (!ehLado(x.de) || !texto(x.texto).trim()) return null;
-  return { id, de: x.de, nome: texto(x.nome), texto: texto(x.texto), em: texto(x.em) };
+  const imagem = ehPrint(texto(x.imagem)) ? texto(x.imagem) : '';
+  if (!ehLado(x.de) || (!texto(x.texto).trim() && !imagem)) return null;
+  return { id, de: x.de, nome: texto(x.nome), texto: texto(x.texto), imagem, em: texto(x.em) };
 }
 
 /** As mensagens na ordem em que foram escritas (a mais velha em cima). */
