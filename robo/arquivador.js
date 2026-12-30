@@ -34,7 +34,7 @@ if (require('./ocupado').esperarAtualizacao((...m) => console.log(new Date().toL
 require('./fuso.js');
 // as leituras do G: em paralelo (o arquivador novo confere 16 arquivos de cada vez; o padrão do Node são 4 de uma vez para
 // tudo, disco e DNS juntos). Precisa vir antes de qualquer operação assíncrona de disco (23/10/2026)
-if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '24';
+if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '48';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -687,6 +687,14 @@ async function atenderFila() {
 }
 
 // ---------- início ----------
+/** A leitura direta pelo Google do arquivador novo (30/12/2026); sem o acesso ao Drive ele lê pelo G:, como antes. */
+function leitorPeloGoogle() {
+  try {
+    const D = require('./drive-arquivos'), drive = D.getDrive();
+    return require('./leitura-pelo-google').criar({ raiz: require('./arquivador-continuo').ORIGEM, drive, raizId: () => D.pastaRaiz(drive), log: (...m) => log('[novo]', ...m) });
+  } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return null; }
+}
+
 async function iniciar() {
   // sem rede (07/11/2026, partida.js): espera o banco aqui, cada vez mais devagar, em vez de sair e o laço religar a cada 30 s
   await require('./partida').esperarOBanco(() => estadoRef.get(), { log });
@@ -724,7 +732,7 @@ async function iniciar() {
   // relatório lado a lado. Produção só por tipo, pela chave do config (robo/arquivadorNovo ou config.json no controle).
   // Nunca roda junto com um pedido do botão (ocupado) nem com a rotina antiga. ARQUIVADOR_NOVO=0 não liga.
   if (process.env.ARQUIVADOR_NOVO !== '0') {
-    try { continuo = tarefa('arquivador-novo', () => require('./arquivador-continuo').iniciar({ db, painel, log: (...m) => log('[novo]', ...m), ocupado: () => ocupado, aoContarPendentes: p => { paraResolver = p; } })); }
+    try { continuo = tarefa('arquivador-novo', () => require('./arquivador-continuo').iniciar({ db, painel, leitor: leitorPeloGoogle(), log: (...m) => log('[novo]', ...m), ocupado: () => ocupado, aoContarPendentes: p => { paraResolver = p; } })); }
     catch (err) { log('o arquivador novo não ligou:', err.message); painel.modulo('arquivador-novo', 'Arquivador novo (por evento)', false, err.message); }
   }
   log('arquivador ligado em', os.hostname(), '— rotina em', RAIZ);

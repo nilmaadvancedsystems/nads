@@ -736,15 +736,17 @@ async function executar(opcoes) {
   const tempos = { leituraMs: 0, decisaoMs: 0, gravacaoMs: 0 };
   const juntas = Math.max(1, +opcoes.leiturasJuntas || 8);
   const leituras = new Map();
-  const preparar = async (rel, b) => {
+  const preparar = async (rel, b, mtime) => {
     if (/\.(zip|rar|7z)$/i.test(rel) && !ehTedSintegra(b)) return { b };
     let entrada;
     try { entrada = await montarEntrada(path.basename(rel), rel, b, { adiarOcr: !!opcoes.adiarOcr }); } catch (e) { return { b, erroEntrada: e }; }
     // a data do arquivo (28/10/2026: a raiz do ano da planilha de controle sem ano no nome nem na pasta)
-    try { entrada.dataArquivo = (await fs.promises.stat(path.join(opcoes.origem, rel))).mtime.toISOString(); } catch (e) { /* membro de zip: sem data */ }
+    try { entrada.dataArquivo = (mtime || (await fs.promises.stat(path.join(opcoes.origem, rel))).mtime).toISOString(); } catch (e) { /* membro de zip: sem data */ }
     return { b, entrada };
   };
-  const adiantar = i => { if (i < arquivos.length && !leituras.has(i)) leituras.set(i, fs.promises.readFile(path.join(opcoes.origem, arquivos[i])).then(b => preparar(arquivos[i], b), e => ({ e }))); };
+  // opcoes.ler (30/12/2026): o contínuo lê direto do Google (leitura-pelo-google.js); sem ela, pelo disco
+  const lerArquivo = opcoes.ler || (c => fs.promises.readFile(c).then(b => ({ b })));
+  const adiantar = i => { if (i < arquivos.length && !leituras.has(i)) leituras.set(i, lerArquivo(path.join(opcoes.origem, arquivos[i])).then(x => preparar(arquivos[i], x.b, x.mtime), e => ({ e }))); };
   for (let i = 0; i < arquivos.length; i++) {
     const rel = arquivos[i];
     const caminho = path.join(opcoes.origem, rel);

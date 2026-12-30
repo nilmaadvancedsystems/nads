@@ -704,6 +704,36 @@ describe('gravar só o que mudou no cadastro (30/10/2026)', () => {
     expect(await repo.salvar('FITO', definirCartao(repo.cadastro('FITO', 292), 'vendeNoCartao', true, 'V', AGORA))).toBe(false);
     expect(avisos[0]).toMatch(/insufficient permissions/);
   });
+  it('a lista mostra na hora o que foi gravado aqui, mesmo com o espelho atrasado, e volta se o banco recusa', async () => {
+    const velho = { nome: 'FITO', codigo: 292, historico: [], atualizadoEm: '2026-12-01T10:00:00.000Z' };
+    const porta = portaCadastroMemoria({ cadastros: { fito: velho }, planos: {} });
+    let entregar: (docs: { id: string; doc: Record<string, unknown> }[]) => void = () => {};
+    let recusa = false;
+    const repo = criarRepoCadastro({
+      ...porta,
+      ouvirTodos: chegou => { entregar = chegou; chegou([{ id: 'fito', doc: velho }]); return () => {}; },
+      gravarCampos: (...a) => (recusa ? Promise.reject(new Error('Missing or insufficient permissions.')) : porta.gravarCampos(...a)),
+    }, true);
+    repo.definirAviso(() => {});
+    repo.todos();
+    await repo.obter('FITO', 292);
+    const naLista = () => repo.todos().porId.get('fito')?.vendeNoCartao === true;
+    const mudar = (v: boolean, ts: string) => repo.salvar('FITO', definirCartao(repo.cadastro('FITO', 292), 'vendeNoCartao', v, 'V', new Date(ts)));
+    const g = mudar(true, '2026-12-30T12:00:00.000Z');
+    expect(naLista()).toBe(true); // antes de o banco responder
+    await g;
+    entregar([{ id: 'fito', doc: velho }]); // o espelho ainda velho não desfaz a marca
+    expect(naLista()).toBe(true);
+    await mudar(false, '2026-12-30T12:00:02.000Z'); // o segundo clique parte do estado certo
+    expect(naLista()).toBe(false);
+    // o espelho mais novo, com a mudança de outra pessoa, vale
+    entregar([{ id: 'fito', doc: { ...velho, vendeNoCartao: true, atualizadoEm: '2026-12-30T12:05:00.000Z' } }]);
+    expect(naLista()).toBe(true);
+    recusa = true;
+    const r = mudar(true, '2026-12-30T12:06:00.000Z');
+    expect(await r).toBe(false);
+    expect(repo.todos().porId.get('fito')?.atualizadoEm).toBe('2026-12-30T12:05:00.000Z');
+  });
   it('o campo que esta versão não conhece fica no banco (a aba antiga não apaga o novo)', async () => {
     const porta = portaCadastroMemoria({ cadastros: { fito: { nome: 'FITO', codigo: 292, historico: [], regime: 'Simples', campoDoFuturo: { a: 1 } } }, planos: {} });
     const recebidos: { campos: Record<string, unknown>; apagar: readonly string[] }[] = [];
