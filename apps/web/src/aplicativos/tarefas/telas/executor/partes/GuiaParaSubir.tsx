@@ -33,6 +33,7 @@ export function GuiaParaSubir({ guia, codigo, competencia, enviadas, marcar }: {
                 <b>{s.nome}</b> <span className="hint">{s.texto}</span>
                 {s.lido && <div className="hint">Li: {s.lido}</div>}
                 {s.semLeitura && <div className="hint">Não li os dados da guia ({s.semLeitura}); ela sobe do mesmo jeito.</div>}
+                {s.conferir && <div className="hint">Área do Cliente: {s.conferir}</div>}
               </div>
             </li>
           ))}

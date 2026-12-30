@@ -1,7 +1,7 @@
 // As regras do cofre que não são criptografia: a situação do certificado (vencido, vencendo, em dia) e o que fica às
 // claras no documento de uma empresa.
 import { cifrar, decifrar } from './cripto';
-import type { DocDoCofre, SegredosDaEmpresa } from './tipos';
+import type { AcessoTirado, ChaveDaPessoa, DocDoCofre, SegredosDaEmpresa } from './tipos';
 
 export type SituacaoDoCertificado = 'sem' | 'vencido' | 'vence' | 'ok';
 
@@ -23,6 +23,29 @@ export function metaDosSegredos(s: SegredosDaEmpresa): { temGov: boolean; temCer
   const temGov = !!(s.gov && (s.gov.login || s.gov.senha));
   const temCertificado = !!(s.certificado && s.certificado.arquivo);
   return { temGov, temCertificado, ...(temCertificado && s.certificado?.validade ? { validade: s.certificado.validade } : {}) };
+}
+
+/** o uid de quem é o login: o id da chave é o uid + '-' + o aparelho */
+export const uidDoLogin = (id: string): string => (id.lastIndexOf('-') > 0 ? id.slice(0, id.lastIndexOf('-')) : id);
+
+/** o documento da marca de acesso tirado, na mesma coleção das chaves (30/12/2026) */
+export const idDoTirado = (alvo: string): string => 'tirado_' + alvo;
+
+/** a marca que fecha este login: a da pessoa ou a dele; null = não foi tirado */
+export function acessoTirado(login: string, tirados: readonly AcessoTirado[]): AcessoTirado | null {
+  const uid = uidDoLogin(login);
+  return tirados.find(t => (t.tirado === 'pessoa' ? t.alvo === uid : t.alvo === login)) || null;
+}
+
+/** cofreChaves traz as chaves e as marcas de acesso tirado; o que não é nenhum dos dois (sem a chave pública) fica de fora */
+export function separarChaves(docs: readonly { id: string; dados: object }[]): { pessoas: ChaveDaPessoa[]; tirados: AcessoTirado[] } {
+  const pessoas: ChaveDaPessoa[] = [], tirados: AcessoTirado[] = [];
+  for (const { id, dados } of docs) {
+    const d = dados as Partial<AcessoTirado & ChaveDaPessoa>;
+    if (d.tirado && d.alvo && id === idDoTirado(d.alvo)) tirados.push(d as AcessoTirado);
+    else if (d.publica) pessoas.push({ ...(d as ChaveDaPessoa), id });
+  }
+  return { pessoas, tirados };
 }
 
 /** "07/10/2026" de "2026-10-07". */

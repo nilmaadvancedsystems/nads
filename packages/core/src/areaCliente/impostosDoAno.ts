@@ -22,15 +22,17 @@ export interface ImpostoAntigo { codigo: number; tipo: 'DAS' | 'DARF' | 'DAE' | 
  * Tudo o que entra no mês a mês (o dono, 28/12/2026: "cade os das e tudo?"): as guias da Área; as antigas, que estão só em
  * Documentos; e o DAS do PGDAS-D no mês sem nenhum dos dois. A mesma guia nunca conta duas vezes: a da Área vale mais que a
  * antiga. O DAS e a DARF mandados de novo no mês são a guia refeita (vale a última); o DAE e o DAM de valores diferentes são
- * guias diferentes (o ICMS normal, o ST, o DIFAL) e somam.
+ * guias diferentes (o ICMS normal, o ST, o DIFAL) e somam, também quando uma está na Área e a outra só em Documentos (30/12/2026).
  */
 export function guiasDoQuadro(guias: readonly (GuiaDoQuadro & { id: string })[], antigas: readonly ImpostoAntigo[],
   faturamento: readonly { codigo: number; meses: readonly { competencia: string; das?: number }[] }[]): GuiaDoQuadro[] {
-  const naArea = new Set(guias.map(g => g.id));
+  const doisNoMes = (tipo: string) => tipo === 'DAE' || tipo === 'DAM';
+  // "dae-2-2026-12-58" é outra guia do mesmo mês: sem o número, e com o valor, para achar a mesma entre as antigas
+  const naArea = new Set(guias.map(g => (doisNoMes(g.tipo) ? g.id.replace(/^(dae|dam)-\d+-(?=\d{4}-\d{2}-)/, '$1-') + '|' + g.valor.toFixed(2) : g.id)));
   const porChave = new Map<string, ImpostoAntigo>();
   for (const a of [...antigas].sort((x, y) => x.enviadoEm.localeCompare(y.enviadoEm))) {
-    const id = idDaGuiaNoEspelho(a);
-    if (!naArea.has(id)) porChave.set(a.tipo === 'DAE' || a.tipo === 'DAM' ? id + '|' + a.valor : id, a);
+    const chave = idDaGuiaNoEspelho(a) + (doisNoMes(a.tipo) ? '|' + a.valor.toFixed(2) : '');
+    if (!naArea.has(chave)) porChave.set(chave, a);
   }
   const doPgdas = faturamento.flatMap(e => e.meses.flatMap((m): GuiaDoQuadro[] => {
     const id = idDaGuiaNoEspelho({ tipo: 'DAS', competencia: m.competencia, codigo: e.codigo });

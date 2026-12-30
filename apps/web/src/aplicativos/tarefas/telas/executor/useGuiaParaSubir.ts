@@ -15,6 +15,8 @@ export interface Subindo {
   lido?: string;
   /** por que não foi lido (a guia sobe do mesmo jeito) */
   semLeitura?: string;
+  /** a guia ficou ao lado de outra do mesmo mês na Área do Cliente, ou tomou o lugar dela (30/12/2026) */
+  conferir?: string;
 }
 
 /** Lê o PDF: a guia (DAS/DAE) esperada com vencimento e valor, ou o motivo de não ter lido. */
@@ -64,7 +66,7 @@ export function useGuiaParaSubir(guia: 'DAS' | 'DAE', codigo: string, competenci
       if (a.status === 'enviando') { mudar(id, { texto: 'subindo' + (a.partes && a.partes > 1 ? ' (' + (a.enviadas || 0) + ' de ' + a.partes + ')' : '') + '…' }); return; }
       if (a.status === 'pronto') {
         parar(); paradas.current.delete(parar);
-        mudar(id, { texto: 'em Claudio Secretario › ' + (a.pasta || '').split('/').join(' › '), pronto: true });
+        mudar(id, { texto: 'em Claudio Secretario › ' + (a.pasta || '').split('/').join(' › '), pronto: true, ...(a.avisoDaGuia ? { conferir: 'Esta guia ' + a.avisoDaGuia + '.' } : {}) });
         feitas.current += 1;
         marcar?.(feitas.current);
       } else if (a.status === 'erro') {

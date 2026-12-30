@@ -108,6 +108,8 @@ export interface EnvioDasGuias {
   por: string;
   /** impresso: foi para a rota do Entregas (para fica vazio) */
   via: ViaDaGuia;
+  /** o que conferir na Área do Cliente ("DAE.pdf: ficou ao lado da de R$ 100,00…", 30/12/2026) */
+  avisosDaArea?: string[];
 }
 
 /** O modelo do e-mail das guias (config/envioFiscal): vazio = este, o mesmo do robô (robo/lote-fiscal.js) */

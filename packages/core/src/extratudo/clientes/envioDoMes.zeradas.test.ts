@@ -1,6 +1,6 @@
-// 28/12/2026: a conta que zerou no dinâmico do mês continuava indo no ticket pelo conferido do mês anterior. Dados inventados.
+// 28/12/2026: a conta que zerou no dinâmico do mês continuava indo no que perguntar pelo conferido do mês anterior. Dados inventados.
 import { describe, expect, it } from 'vitest';
-import { chaveDoItem, envioDoMes, ticketDoMes, zeradasNoDinamico, type DocClientes, type ItemDoRazao, type MarcaDoCliente } from './index';
+import { chaveDoItem, questoesDoMes, zeradasNoDinamico, type DocClientes, type ItemDoRazao, type MarcaDoCliente } from './index';
 import { dinamicoCompletoDeTeste } from './deTeste';
 import { clientesDoDinamico } from './index';
 
@@ -14,17 +14,10 @@ const vazio: DocClientes = { contas: {} };
 
 describe('o envio do mês e a conta que zerou', () => {
   it('o conferido do mês anterior que zerou não vai; o que ainda tem saldo vai', () => {
-    const e = envioDoMes([{ lado: 'clientes', doc: vazio, anterior, zeradas: ['101'] }]);
-    expect(e.questoes.map(q => q.codigo)).toEqual(['102']);
-    expect(ticketDoMes(e, '2026-10', '10/2026').itens.map(i => i.titulo)).toEqual(['MERCADO TESTE']);
+    expect(questoesDoMes([{ lado: 'clientes', doc: vazio, anterior, zeradas: ['101'] }]).map(q => q.codigo)).toEqual(['102']);
   });
   it('sem o dinâmico, não tira nada', () => {
-    expect(envioDoMes([{ lado: 'clientes', doc: vazio, anterior }]).questoes.map(q => q.codigo)).toEqual(['101', '102']);
-  });
-  it('já mandado com as duas, e uma zerou depois: não manda de novo', () => {
-    const antes = envioDoMes([{ lado: 'clientes', doc: vazio, anterior }]);
-    const e = envioDoMes([{ lado: 'clientes', doc: { contas: {}, enviado: antes.assinaturas.clientes }, anterior, zeradas: ['101'] }]);
-    expect(e.faltam).toEqual([]);
+    expect(questoesDoMes([{ lado: 'clientes', doc: vazio, anterior }]).map(q => q.codigo)).toEqual(['101', '102']);
   });
   it('zeradas do dinâmico: só as que estão nele com saldo 0, e só se ele tem o mês', () => {
     const d = dinamicoCompletoDeTeste(['2026-10'], false);

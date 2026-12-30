@@ -51,7 +51,7 @@ export function boletoDoBanco(id: string, d: Record<string, unknown>): financeir
 
 const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'Só quem tem acesso ao Financeiro vê os boletos.' : err.message);
 
-export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: financeiro.ContratoDeHonorario) => Promise<string[]>): RepoBoletos {
+export function criarBoletosFirestore(quem: () => e.Quem | null, emails: RepoBoletos['emailsDoContrato'], whatsappDe: RepoBoletos['whatsappDoContrato']): RepoBoletos {
   const db = bancoDoEntregas();
   let ver = 0;
   const ouvintes = new Set<() => void>();
@@ -92,6 +92,7 @@ export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: fin
       return l;
     },
     emailsDoContrato: emails,
+    whatsappDoContrato: whatsappDe,
     async adicionar(novos, andamento) {
       const q = quemE();
       const onde = collection(db, 'financeiroBoletos');

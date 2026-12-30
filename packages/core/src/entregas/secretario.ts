@@ -87,6 +87,8 @@ export interface AndamentoDoEnvio {
   vencimento?: string;
   valor?: number;
   soNoDrive?: string;
+  /** o que conferir na guia que entrou: ficou ao lado de outra do mesmo mês, ou tomou o lugar dela (30/12/2026) */
+  avisoDaGuia?: string;
 }
 
 /** 'AAAA-MM' da data. */
@@ -134,6 +136,7 @@ export function andamentoDoEnvio(doc: Record<string, unknown> | null | undefined
   if (d.guiaVencimento) a.vencimento = String(d.guiaVencimento);
   if (typeof d.guiaValor === 'number') a.valor = d.guiaValor;
   if (d.soNoDrive) a.soNoDrive = String(d.soNoDrive);
+  if (d.avisoDaGuia) a.avisoDaGuia = String(d.avisoDaGuia);
   return a;
 }
 
@@ -212,6 +215,8 @@ export interface EnvioFeito {
   comoGuia?: string;
   /** o imposto que o cliente não recebeu, e por quê (30/12/2026) */
   soNoDrive?: string;
+  /** o que conferir na guia que entrou (30/12/2026) */
+  avisoDaGuia?: string;
 }
 
 /** O pedido do envio direto que ainda sobe (aparece no andamento da tela) ou que foi pelo caminho antigo (outro documento): fora da lista. */
@@ -224,7 +229,7 @@ export function envioFeitoDoDocumento(id: string, d: Record<string, unknown>): E
   const situacao = a && (a.situacao === 'arquivado' || a.situacao === 'nao_identificado' || a.situacao === 'duplicado') ? a.situacao : null;
   return {
     id, nome: txt(d.nomeFinal || d.nome), criadoEm: txt(d.criadoEm), status: andamentoDoEnvio(d).status, pasta: txt(d.pasta), erro: txt(d.erro),
-    cliente: txt(d.cliente), codigo: txt(d.codigo), comoGuia: txt(d.comoGuia), ...(d.soNoDrive ? { soNoDrive: txt(d.soNoDrive) } : {}),
+    cliente: txt(d.cliente), codigo: txt(d.codigo), comoGuia: txt(d.comoGuia), ...(d.soNoDrive ? { soNoDrive: txt(d.soNoDrive) } : {}), ...(d.avisoDaGuia ? { avisoDaGuia: txt(d.avisoDaGuia) } : {}),
     arquivamento: a && situacao ? {
       situacao, em: txt(a.em), codigo: txt(a.codigo), cliente: txt(a.cliente), subpasta: txt(a.subpasta), final: txt(a.final), motivo: txt(a.motivo),
     } : null,

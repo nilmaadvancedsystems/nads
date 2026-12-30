@@ -76,6 +76,8 @@ describe('envio para o Claudio Secretario', () => {
 
   it('andamento e destino', () => {
     expect(andamentoDoEnvio({ status: 'pronto', pasta: '2026-09/X', nomeFinal: 'a.pdf' })).toEqual({ status: 'pronto', pasta: '2026-09/X', nomeFinal: 'a.pdf' });
+    // a guia que ficou ao lado de outra (30/12/2026)
+    expect([andamentoDoEnvio({ status: 'pronto', avisoDaGuia: 'x' }).avisoDaGuia, envioFeitoDoDocumento('a', { avisoDaGuia: 'x' }).avisoDaGuia]).toEqual(['x', 'x']);
     expect(andamentoDoEnvio({ status: 'qualquer' }).status).toBe('enviando');
     expect(andamentoDoEnvio({ status: 'conferir' }).status).toBe('gravando');
     expect(tamanhoDoLimite(MAX_ENVIO_DIRETO)).toBe('10 GB');

@@ -311,7 +311,7 @@ export function ContatoDaEmpresa({ rota }: { rota: string }) {
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
   return (
     <>
-      {/* o contato da empresa (Vitor, 07/10/2026): o Mandei manda as perguntas de Clientes e Fornecedores para os dois */}
+      {/* o contato da empresa (Vitor, 07/10/2026) */}
       <ConfigSecao titulo="E-mail e WhatsApp">
         <ConfigLinha titulo="E-mail"
           aviso={erros.email || undefined}>

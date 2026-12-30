@@ -39,7 +39,7 @@ let hora = 0;
 vi.useFakeTimers({ toFake: ['Date'] });
 // depois do relógio parado: o disjuntor guarda o Date.now ao carregar
 const { criarBoletosFirestore } = await import('./boletos.firestore');
-const abrir = () => criarBoletosFirestore(() => ({ uid: 'u1', nome: 'Ana' }) as never, async () => []);
+const abrir = () => criarBoletosFirestore(() => ({ uid: 'u1', nome: 'Ana' }) as never, async () => [], async () => '');
 const novo = (i: number): BoletoNovo => ({
   bytes: new Uint8Array([1, 2, 3]), competencia: '2026-11', arquivo: `boleto ${i}.pdf`, contratoId: '', achadoPor: '', linha: '', valor: 10, vencimento: null, destinatarios: [],
 });

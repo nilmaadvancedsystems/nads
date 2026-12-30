@@ -35,6 +35,17 @@ it('impostos: trocar a empresa ou tirar um "DAS.pdf" não mexe no outro', async 
   expect(result.current.impostos.lista.map(x => x.arquivo)).toEqual([b]);
 });
 
+it('impostos: a guia que ficou ao lado de outra pede para conferir', async () => {
+  const conferir = { avisoDaGuia: 'ficou ao lado da de R$ 100,00' };
+  const { result } = abrir(vi.fn(async (f: File): Promise<{ nomeFinal: string; pasta: string; comoGuia: string; soNoDrive: string }> => ({ nomeFinal: f.name, pasta: '', comoGuia: 'DAE', soNoDrive: '', ...conferir })));
+  const a = um();
+  await act(async () => { result.current.impostos.escolher([a]); });
+  await waitFor(() => expect(result.current.impostos.lista.every(x => !x.lendo)).toBe(true));
+  act(() => result.current.impostos.setEmpresa(a, ALFA));
+  await act(async () => { await result.current.impostos.enviar(); });
+  expect(result.current.impostos.lista[0]).toMatchObject({ enviado: true, aviso: '', conferir: 'Esta guia ficou ao lado da de R$ 100,00.' });
+});
+
 it('documentos: tirar um não tira o outro de mesmo nome', async () => {
   const { result } = abrir();
   const a = um(), b = outro();

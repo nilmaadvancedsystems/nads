@@ -21,6 +21,17 @@ describe('o documento do anexo', () => {
     expect(documentoDoAnexo([outro, dp], { tipo: 'ferias', titulo: 'Férias' }, 'Ficha.pdf', EM)?.doc).toBe(dp);
     expect(documentoDoAnexo([dp, outro], duvida, 'Ficha.pdf', EM)?.doc).toBe(outro);
   });
+  it('o arquivo do ano novo com o mesmo nome não é o da resposta do ano passado', () => {
+    const de26 = doc('esc-9101-fiscal-cnd-pdf-a', 'CND.pdf', 'fiscal', '2026-03-05T12:00:00.000Z');
+    const de27 = doc('esc-9101-2027-societario-cnd-pdf-b', 'CND.pdf', 'societario', '2027-01-04T12:00:00.000Z');
+    expect(documentoDoAnexo([de27, de26], duvida, 'CND.pdf', EM)?.doc).toBe(de26);
+    expect(documentoDoAnexo([de26, de27], duvida, 'CND.pdf', '2027-01-04T12:01:00.000Z')?.doc).toBe(de27);
+  });
+  it('no mesmo ano, o arquivo que mudou depois da resposta continua sendo o da área do pedido', () => {
+    const fiscal = doc('esc-9101-fiscal-relatorio-pdf-a', 'Relatorio.pdf', 'fiscal', '2026-12-20T12:00:00.000Z');
+    const outro = doc('esc-9101-dp-relatorio-pdf-b', 'Relatorio.pdf', 'dp', '2026-11-05T12:00:00.000Z');
+    expect(documentoDoAnexo([outro, fiscal], { tipo: 'duvida', titulo: 'Guia nova (segunda via)' }, 'Relatorio.pdf', EM)?.doc).toBe(fiscal);
+  });
   it('um só, mesmo com data antiga ou sem data: baixa como sempre', () => {
     const cnd = doc('esc-9101-cnd-pdf-a', 'Relação das notas.pdf', 'societario', '2026-01-05T12:00:00.000Z');
     expect(documentoDoAnexo([cnd], duvida, cnd.nome, EM)).toEqual({ doc: cnd, conferir: false });

@@ -11,6 +11,8 @@ export interface RepoCofre {
   erro(): string;
   config(): cofre.ConfigDoCofre | null;
   pessoas(): cofre.ChaveDaPessoa[];
+  /** de quem o acesso foi tirado (30/12/2026): fica tirado até alguém liberar de novo */
+  tirados(): cofre.AcessoTirado[];
   itens(): ReadonlyMap<string, cofre.DocDoCofre>;
   /** cria o cofre: a configuração (com a recuperação) e a primeira chave, já liberada */
   criar(config: cofre.ConfigDoCofre, primeira: cofre.ChaveDaPessoa): Promise<void>;
@@ -19,8 +21,10 @@ export interface RepoCofre {
   liberar(id: string, trancada: string, versao: number, por: string): Promise<void>;
   /** o último acesso deste login (o IP, o navegador e quando) */
   marcarAcesso(id: string, acesso: cofre.AcessoDoLogin): Promise<void>;
-  /** apaga a chave de uma pessoa (recusar o pedido ou tirar o acesso) */
-  apagarChave(id: string): Promise<void>;
+  /** tira o acesso (ou recusa o pedido): guarda a marca e apaga as chaves desses logins, juntos */
+  tirar(marca: cofre.AcessoTirado, logins: readonly string[]): Promise<void>;
+  /** limpa a marca de acesso tirado */
+  devolver(alvos: readonly string[]): Promise<void>;
   salvar(id: string, d: cofre.DocDoCofre): Promise<void>;
   /**
    * muda um documento a partir de como ele está no banco agora (30/10/2026, revisão dos dados: cada Salvar gravava os
@@ -45,6 +49,7 @@ export function criarCofreMemoria(eu: () => { uid: string; nome: string } | null
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   let config: cofre.ConfigDoCofre | null = null;
   const pessoas = new Map<string, cofre.ChaveDaPessoa>();
+  const tirados = new Map<string, cofre.AcessoTirado>();
   const itens = new Map<string, cofre.DocDoCofre>();
   return {
     exemplos: true,
@@ -53,6 +58,7 @@ export function criarCofreMemoria(eu: () => { uid: string; nome: string } | null
     erro: () => '',
     config: () => config,
     pessoas: () => [...pessoas.values()],
+    tirados: () => [...tirados.values()],
     itens: () => itens,
     async criar(c, primeira) { config = c; pessoas.set(primeira.id, primeira); mudou(); },
     async registrarChave(c) { pessoas.set(c.id, c); mudou(); },
@@ -64,7 +70,8 @@ export function criarCofreMemoria(eu: () => { uid: string; nome: string } | null
       const p = pessoas.get(id);
       if (p) { pessoas.set(id, { ...p, ultimoAcesso: acesso }); mudou(); }
     },
-    async apagarChave(id) { pessoas.delete(id); mudou(); },
+    async tirar(marca, logins) { tirados.set(marca.alvo, marca); for (const l of logins) pessoas.delete(l); mudou(); },
+    async devolver(alvos) { for (const a of alvos) tirados.delete(a); mudou(); },
     async salvar(id, d) { itens.set(id, d); mudou(); },
     async mudarItem(id, f) { itens.set(id, await f(itens.get(id) || null)); mudou(); },
     async salvarVarios(lista) { for (const i of lista) itens.set(i.id, i.doc); mudou(); },

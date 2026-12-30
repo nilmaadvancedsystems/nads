@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eComEsta, novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap, paraAvisar } from './avisoDoComputador';
+import { eComEsta, estaComOutro, novosParaAvisar, RECENTE_MS, umPorConversa, useAvisoDoComputador, type EventoDoZap, paraAvisar } from './avisoDoComputador';
 import { tocarAviso } from './gravador';
 import { robos } from '@nads/core';
 import { textoDoAviso } from './useClientesNoWhatsapp';
@@ -151,6 +151,43 @@ it('com atendimento aberto, só avisa quem cuida dele', () => {
   expect(eComEsta(a({ responsaveis: ['vitor', 'ana'], aceitoPor: { uid: 'ana' } }), 'vitor')).toBe(false);
   expect(eComEsta(a({ responsaveis: [] }), 'gustavo')).toBe(true);
   expect(eComEsta(a({ status: 'concluido' }), 'gustavo')).toBe(true);
+});
+
+it('quem cuida saiu ou foi desativado: avisa quem vê todas', () => {
+  const recebe = (u: string) => u !== 'ana';
+  const a = { status: 'aberto', responsaveis: ['ana', 'vitor'], aceitoPor: { uid: 'ana' } };
+  expect(eComEsta(a, 'gustavo', recebe)).toBe(true);
+  expect(eComEsta({ ...a, aceitoPor: null }, 'gustavo', recebe)).toBe(false); // o vitor ainda recebe
+  expect(eComEsta({ ...a, aceitoPor: null, responsaveis: ['ana'] }, 'gustavo', recebe)).toBe(true);
+});
+
+it('sem protocolo: com outra pessoa atendendo, quem vê todas não é avisado', () => {
+  const em = (min: number) => new Date(Date.now() - min * 60000).toISOString();
+  const c = (mais = {}) => ({ esperaDe: ['ana'], mensagens: [{ de: 'cliente', em: em(1) }], ...mais });
+  const fora = () => false;
+  expect(estaComOutro(c(), 'gustavo')).toBe(false); // sem dono: como sempre
+  // o atendimento frequente com uma pessoa
+  const ana = { frequente: { pessoa: 'ana' } };
+  expect(estaComOutro(c(ana), 'gustavo')).toBe(true);
+  expect(estaComOutro(c(ana), 'ana')).toBe(false);
+  expect(estaComOutro(c(ana), '')).toBe(false);
+  expect(estaComOutro(c({ ...ana, esperaDe: ['gustavo', 'ana'] }), 'gustavo')).toBe(true);
+  expect(estaComOutro(c({ ...ana, esperaDe: ['bia'] }), 'gustavo')).toBe(true); // a que cobre as férias
+  expect(estaComOutro(c({ ...ana, esperaDe: ['gustavo'] }), 'gustavo')).toBe(false); // cobre ele mesmo
+  expect(estaComOutro(c(ana), 'gustavo', fora)).toBe(false);
+  expect(estaComOutro(c({ frequente: {} }), 'gustavo')).toBe(false); // só o setor, sem pessoa
+  // a redirecionada
+  const marca = { redirecionada: { para: ['ana'], em: em(10) } };
+  expect(estaComOutro(c(marca), 'gustavo')).toBe(true);
+  expect(estaComOutro(c(marca), 'gustavo', fora)).toBe(false);
+  // a que a Ana respondeu há pouco é dela; a de ontem, ou respondida pelo celular, não
+  const respondida = (min: number, uid?: string) => c({ mensagens: [{ de: 'equipe', em: em(min), uid }, { de: 'cliente', em: em(1) }] });
+  expect(estaComOutro(respondida(30, 'ana'), 'gustavo')).toBe(true);
+  expect(estaComOutro(respondida(30, 'ana'), 'gustavo', fora)).toBe(false);
+  expect(estaComOutro(respondida(24 * 60, 'ana'), 'gustavo')).toBe(false);
+  expect(estaComOutro(respondida(30), 'gustavo')).toBe(false);
+  // o cliente pediu o menu depois: voltou para a Sona, e o que ela passar à equipe avisa como a sem dono
+  expect(estaComOutro(c({ mensagens: [{ de: 'equipe', em: em(30), uid: 'ana' }, { de: 'cliente', em: em(5), texto: 'menu' }, { de: 'cliente', em: em(1), texto: 'quero a guia' }] }), 'gustavo')).toBe(false);
 });
 
 it('no aplicativo, a conversa que a IA está respondendo não conta nem deixa cartão; sem resposta dela, volta', async () => {

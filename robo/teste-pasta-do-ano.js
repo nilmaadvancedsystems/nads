@@ -72,11 +72,11 @@ const erroDe = async p => { try { await p; return ''; } catch (e) { return e.mes
   const mandar = (docs, drive, codigo, ano = 2027) => N.gravarParaOCliente(banco(docs), drive, { codigo }, { nome: 'Aviso.pdf', buffer: Buffer.from('x') }, 'fiscal', false, ano);
   const d3 = driveDeMentira({ 2026: ['9001 - EMPRESA INVENTADA'], 2027: [] });
   const soEm26 = { raiz: { pastaNome: '2027', clientes: [] }, 'raiz-2026': { pastaNome: '2026', clientes: [{ codigo: 9001, id: d3.idDe('2026/9001 - EMPRESA INVENTADA'), nomePasta: '9001 - EMPRESA INVENTADA' }] } };
-  await mandar(soEm26, d3, '9001');
+  igual('o ano é o da pasta onde ficou', (await mandar(soEm26, d3, '9001')).anoDaPasta, 2026);
   igual('só com a pasta do ano anterior, vai para ela', d3.caminhos().filter(c => c.endsWith('.pdf')), ['2026/9001 - EMPRESA INVENTADA/ÁREA DO CLIENTE/DO ESCRITÓRIO/FISCAL/Aviso.pdf']);
   const d4 = driveDeMentira({ 2026: [], 2027: ['9002 - NOVA'] });
   const soEm27 = { raiz: { pastaNome: '2026', clientes: [] }, 'raiz-2027': { pastaNome: '2027', clientes: [{ codigo: 9002, id: d4.idDe('2027/9002 - NOVA'), nomePasta: '9002 - NOVA' }] } };
-  igual('empresa nova, só no ano novo', (await mandar(soEm27, d4, '9002')).pasta, '9002 - NOVA/ÁREA DO CLIENTE/DO ESCRITÓRIO/FISCAL');
+  igual('empresa nova, só no ano novo', (({ pasta, anoDaPasta }) => [pasta, anoDaPasta])(await mandar(soEm27, d4, '9002')), ['9002 - NOVA/ÁREA DO CLIENTE/DO ESCRITÓRIO/FISCAL', 2027]);
   // (o drive-arquivos lembra as pastas dos anos: cada Drive de mentira daqui tem o ano dele)
   const vazio = { raiz: { pastaNome: '2026', clientes: [] } };
   const d5 = driveDeMentira({ 2030: ['9001 - NOME DE ANTES'], 2031: ['9002 - JÁ NO DRIVE'] });

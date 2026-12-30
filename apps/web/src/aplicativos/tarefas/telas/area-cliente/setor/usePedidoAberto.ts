@@ -19,7 +19,7 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
   const [areaEscolhida, setAreaEscolhida] = useState<ac.AreaDoEscritorio | null>(null);
   const [enviando, setEnviando] = useState(false);
   /** o anexo que já subiu: se gravar a resposta falhar, a nova tentativa não manda o arquivo de novo */
-  const anexoEnviado = useRef<{ de: File; pedido: string; area: ac.AreaDoEscritorio; nomeFinal: string; comoGuia: string } | null>(null);
+  const anexoEnviado = useRef<{ de: File; pedido: string; area: ac.AreaDoEscritorio; nomeFinal: string; comoGuia: string; avisoDaGuia: string } | null>(null);
   const aberto: ChamadoNaEquipe | null = id ? fonte.chamados.find(c => c.id === id) ?? null : null;
   const tipo = aberto ? tipoDoPedido(aberto) : 'outro';
   // o anexo do pedido do RH vai para o DP; a guia recalculada, para o setor de quem recalcula; o resto, pelo tipo do pedido
@@ -85,12 +85,12 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
         if (!anexo || codigo == null) enviado = null;
         else if (!enviado || enviado.de !== anexo || enviado.pedido !== c.id || enviado.area !== area) {
           const r = await fonte.enviarArquivo(anexo, { codigo, nome: c.empresa }, area);
-          enviado = anexoEnviado.current = { de: anexo, pedido: c.id, area, nomeFinal: r.nomeFinal, comoGuia: r.comoGuia || '' };
+          enviado = anexoEnviado.current = { de: anexo, pedido: c.id, area, nomeFinal: r.nomeFinal, comoGuia: r.comoGuia || '', avisoDaGuia: r.avisoDaGuia || '' };
         }
         await fonte.responder(c.id, textoDaResposta(resposta, enviado?.nomeFinal ?? null));
         // já chegou ao cliente: o texto e o anexo saem da caixa mesmo que concluir falhe, para não irem em dobro
         setResposta(''); setAnexo(null); setAreaEscolhida(null); anexoEnviado.current = null;
-        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' : ' O arquivo aparece para o cliente em até 30 min.';
+        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' + (enviado.avisoDaGuia ? ' Confira: ela ' + enviado.avisoDaGuia + '.' : '') : ' O arquivo aparece para o cliente em até 30 min.';
         if (concluir) {
           try { await fonte.mudarSituacao(c.id, 'concluido'); }
           catch (e) { toast('A resposta foi enviada, mas não deu para concluir: ' + mensagemDoErro(e)); return; }

@@ -766,8 +766,8 @@ async function comDigitando(numero, fazer) {
   }
 }
 
-/** O boleto do lote de Boletos que vai junto (27/11/2026): só o já disparado e do mesmo cliente do pedido. */
-async function anexoDoBoleto(p) {
+/** O boleto do lote de Boletos que vai junto (27/11/2026): só o já disparado e do mesmo cliente do pedido (`cliente`: o cadastroDoPedido). */
+async function anexoDoBoleto(p, cliente) {
   const ref = st.db.collection('financeiroBoletos').doc(String(p.boleto));
   const s = await ref.get();
   const b = s.exists ? s.data() : null;
@@ -775,7 +775,10 @@ async function anexoDoBoleto(p) {
   // só pelo WhatsApp (17/12/2026), o pedido entra na fila com o boleto ainda 'enviando' (o robô grava 'enviado' logo depois)
   if (!b.envio || !['enviado', 'enviando'].includes(b.envio.status)) throw new Error('o boleto ainda não foi enviado');
   const contrato = (await st.db.collection('financeiroHonorarios').doc(String(b.contratoId || '-')).get()).data();
-  if (!contrato || String(contrato.clienteId || '') !== String(p.clienteId || '')) throw new Error('o boleto não é do cliente do pedido');
+  // o contrato criado pela tela não tem o clienteId (30/12/2026): vale o código, o mesmo do cliente do pedido
+  const codigo = Number(contrato && contrato.codigo) || 0;
+  const doCliente = !!contrato && (contrato.clienteId ? String(contrato.clienteId) === String(p.clienteId || '') : codigo > 0 && codigo === Number(cliente && cliente.codigoOrigem));
+  if (!doCliente) throw new Error('o boleto não é do cliente do pedido');
   const buffer = await require('./lote-dp').bufferDoArquivo(ref, b);
   const quem = String(contrato.nome || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   return { nome: 'Boleto de honorários' + (quem ? ' - ' + quem : '') + '.pdf', mime: 'application/pdf', buffer };
@@ -795,6 +798,11 @@ async function cadastroDoPedido(p) {
     let achado = null;
     (await require('./clientes-cache').clientesAtivos(st.db)).forEach(d => { const c = d.data() || {}; if (!achado && String(c.codigoOrigem || '').trim() === String(p.codigo)) achado = Object.assign({ id: d.id }, c); });
     return achado;
+  }
+  // o boleto de quem só está no Cadastro do nads, sem cliente no Entregas (30/12/2026): o WhatsApp de Empresas › Contato
+  if (!p.clienteId && p.origem === 'boleto' && p.codigo) {
+    const w = await telefoneDoCliente(st.db, null, p.codigo);
+    return w ? { codigoOrigem: String(p.codigo), whatsappDoContato: w } : null;
   }
   if (!p.clienteId) return null;
   const snap = await st.db.collection('clientes').doc(String(p.clienteId)).get();
@@ -978,7 +986,7 @@ async function atenderPedido(p, ref, anexo) {
   if (motivo) throw new Error(motivo);
   // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
   const encaminhada = p.encaminhar ? await mensagemParaEncaminhar(p) : null;
-  const arquivo = encaminhada && encaminhada.arquivo ? encaminhada.arquivo : p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler()
+  const arquivo = encaminhada && encaminhada.arquivo ? encaminhada.arquivo : p.boleto ? await anexoDoBoleto(p, cliente) : p.anexo && anexo ? await anexo.ler()
     : p.arquivoDrive && p.arquivoDrive.id ? Object.assign(await doDrive(String(p.arquivoDrive.id)), { nome: String(p.arquivoDrive.nome || 'documento.pdf') }) : null;
   const motivoDoArquivo = R.motivoDoAnexo(arquivo, p.origem === 'conversa');
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);

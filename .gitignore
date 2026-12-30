@@ -86,3 +86,7 @@ firebase-debug.log
 robo/whatsapp-enquetes.json
 robo/whatsapp-esperas.json
 robo/whatsapp-apresentadas.json
+
+# o Python cria sozinho em cada PC; no repositorio, trava o git pull do robo (30/12/2026)
+__pycache__/
+*.pyc

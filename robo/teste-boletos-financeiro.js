@@ -57,7 +57,8 @@ function bancoDeMentira(dados) {
   });
   return {
     docs,
-    collection: c => ({ doc: id => ref(c + '/' + id) }),
+    collection: c => ({ doc: id => ref(c + '/' + id),
+      where: (campo, _op, valor) => ({ get: async () => { const l = [...docs.entries()].filter(([k, v]) => k.startsWith(c + '/') && v[campo] === valor).map(([k, v]) => ({ id: k.split('/').pop(), data: () => v })); return { size: l.length, docs: l, forEach: f => l.forEach(f) }; } }) }),
     runTransaction: async f => f({ get: r => r.get(), update: (r, m) => aplicar(r.id, m) }),
     ref,
   };
@@ -144,6 +145,27 @@ function banco(para, usuario) {
   await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
   b = db.docs.get('financeiroBoletos/b1');
   igual('os dois: o e-mail e o WhatsApp', [b.envio.status, mandados.length - antes, pedidosZap.length, b.envio.whatsapp.pedido], ['enviado', 2, 2, 'w2']);
+
+  // 30/12/2026: o contrato criado pela tela só tem o código (clienteId vazio) e dava erro
+  const daTela = (contrato, clientes) => {
+    const d = comVia('whatsapp', []);
+    Object.assign(d.docs.get('financeiroHonorarios/h7'), { clienteId: '' }, contrato);
+    for (const [id, c] of Object.entries(clientes || {})) d.docs.set('clientes/' + id, Object.assign({ ativo: true }, c));
+    return d;
+  };
+  const antesDaTela = pedidosZap.length;
+  db = daTela({}, { c6: { codigoOrigem: '70' }, c9: { codigoOrigem: '7' } });
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('criado pela tela: acha o cliente pelo código, um pedido só e nenhum e-mail', [b.envio.status, b.envio.erro, pedidosZap.slice(antesDaTela).map(p => p[1]), mandados.length - antes], ['enviado', undefined, ['c9'], 2]);
+  igual('dois clientes no mesmo código: o do CNPJ do contrato',
+    await B.clienteDoContrato(daTela({}, { c1: { codigoOrigem: '7', documento: '11.222.333/0001-81' }, c2: { codigoOrigem: '7', documento: '44.555.666/0001-99' } }), { codigo: '7', cnpj: '44555666000199' }), { clienteId: 'c2' });
+  igual('o clienteId do contrato antigo continua valendo', await B.clienteDoContrato(null, { clienteId: 'c7', codigo: '7' }), { clienteId: 'c7' });
+  igual('fora do Entregas: pelo código', await B.clienteDoContrato(daTela({}), { codigo: '7' }), { codigo: '7' });
+  db = daTela({ codigo: '' });
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  igual('sem o código: erro com o motivo', db.docs.get('financeiroBoletos/b1').envio.erro, 'não foi pelo WhatsApp: o cliente dos honorários está sem o código do escritório');
+  pedidosZap.length = antesDaTela;
 
   chave = false;
   db = comVia('whatsapp', []);

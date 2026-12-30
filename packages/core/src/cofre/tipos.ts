@@ -79,6 +79,22 @@ export interface ChaveDaPessoa {
 }
 
 /**
+ * O acesso tirado (o dono, 30/12/2026: "fica tirado até alguém liberar de novo de propósito"; a liberação sozinha de 19/11 devolvia
+ * na hora). Vale para a pessoa inteira (o uid: outro navegador, ou o mesmo depois de limpo, não escapa) ou para um login só. Mora em
+ * cofreChaves/tirado_{alvo}, à parte da chave: um pedido novo não apaga a marca. Ela só fecha; nunca abre o cofre a ninguém.
+ */
+export interface AcessoTirado {
+  /** o uid da pessoa, ou o id do login */
+  alvo: string;
+  tirado: 'pessoa' | 'login';
+  nome: string;
+  /** o navegador do login tirado ("Chrome no Windows") */
+  navegador?: string;
+  tiradoPor: string;
+  tiradoEm: string;
+}
+
+/**
  * De onde o login entrou: o IP público (vazio = não deu para saber), a cidade aproximada do IP ("Montes Claros/MG"), o
  * navegador e o sistema ("Chrome no Windows"), e quando.
  */

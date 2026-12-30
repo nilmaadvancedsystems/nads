@@ -1,7 +1,7 @@
 // ViewModel da etapa Clientes da Tarefa (Vitor, 06/10/2026). Três telas, nas etapas de cima (o Segmentado) com o
 // Próximo: Arquivos (só o balancete dinâmico: na 292, os 162 clientes têm o mesmo saldo do balancete; Vitor, 06/10/2026; com credor, o
 // "Corrigi, irei reimportar" no lugar do Próximo), Clientes (todas as contas de cliente com o selo do sistema: Saldo, Conferido pelo razão ou Ok, o Ok do sistema na conta zerada, a observação do conferido e o razão da conta no fim da linha) e
-// Envio (a relação dos conferidos e o Mandar pelo Mandei, para o e-mail e o WhatsApp da empresa no Cadastro).
+// A perguntar (a relação do que foi marcado no "+", dos dois lados).
 // As marcas ficam guardadas por mês; os conferidos do mês anterior aparecem de novo para revisar.
 import { clientes as cl, conferencia as c, demo, extrator as x, formatos, releitura, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
@@ -214,12 +214,11 @@ export function useClientes() {
 
   const conferidos = linhas.filter(l => l.situacao === 'conferido');
   const faltamDosArquivos = !arquivosProntos ? ['Importar o balancete dinâmico'] : credores.length ? ['Corrigir ' + credores.length + (credores.length === 1 ? ' cliente' : ' clientes') + ' com saldo credor'] : [];
-  // o Envio do mês (11/11/2026): o que foi marcado no "+" de Clientes e de Fornecedores vai num ticket só, pelo Envio de
-  // qualquer uma das duas; o que ainda não foi mandado trava o avançar em Fornecedores, a última das duas (Vitor,
-  // 08/10/2026: "a partir do momento que a pessoa upa e quer questionar, bloqueie o avançar")
+  // o que perguntar ao cliente: o que foi marcado no "+" de Clientes e de Fornecedores. Sem o envio pelo Mandei (30/12/2026), nada
+  // disso trava o avançar
   const envio = useEnvioDoMes();
   const temQuestao = envio.questoes.length > 0;
-  const faltam = [...faltamDosArquivos];
+  const faltam = faltamDosArquivos;
   useRequisitosDaEtapa({ pronto: !faltam.length, faltam });
   // o dinâmico diz se o Adiantamento a fornecedores e o de clientes entram (Vitor, 15/10/2026: "a 58 não tem, então não
   // coloque como etapa"; "faz no adiantamento de clientes também")
@@ -267,14 +266,14 @@ export function useClientes() {
     mes: rotuloMes,
     // sem questionamento, o Envio fica travado (Vitor, 15/10/2026): quem estava nele volta para a lista
     tela: telas.includes(tela) ? (tela === 'envio' && !temQuestao ? 'clientes' : tela) : 'arquivos',
-    telas: telas.map((t, k) => ({ valor: t, rotulo: t === 'arquivos' ? 'Arquivos' : t === 'clientes' ? 'Clientes' : 'Envio', oculta: t === 'envio' && !temQuestao, travada: t === 'envio' && !temQuestao ? 'Nada para questionar' : k > alcancada ? 'Chega aqui pelo Próximo' : false as const })),
+    telas: telas.map((t, k) => ({ valor: t, rotulo: t === 'arquivos' ? 'Arquivos' : t === 'clientes' ? 'Clientes' : 'A perguntar', oculta: t === 'envio' && !temQuestao, travada: t === 'envio' && !temQuestao ? 'Nada para questionar' : k > alcancada ? 'Chega aqui pelo Próximo' : false as const })),
     irPara: (t: TelaClientes) => { if (telas.indexOf(t) <= alcancada && (t !== 'envio' || temQuestao)) setTela(t); },
     // sem questionamento, sem o Próximo para o Envio (Vitor, 15/10/2026)
     temProxima: i < telas.length - 1 && (telas[i] !== 'clientes' || temQuestao),
     /** na lista, tudo certo e nada para questionar: segue pela seta da próxima etapa, lá em cima */
-    semQuestionamento: tela === 'clientes' && !faltam.length,
-    /** a dica no lugar do Próximo: nada para questionar, segue pela seta da próxima etapa */
-    dicaDoFim: temQuestao ? '' : 'Nada para questionar: siga para a próxima etapa pela seta acima',
+    semQuestionamento: (tela === 'clientes' || tela === 'envio') && !faltam.length,
+    /** a dica no lugar do Próximo: segue pela seta da próxima etapa */
+    dicaDoFim: temQuestao ? 'Siga para a próxima etapa pela seta acima' : 'Nada para questionar: siga para a próxima etapa pela seta acima',
     podeSeguir,
     proximo: () => { if (podeSeguir && i < telas.length - 1) setTela(telas[i + 1]); },
     /** nos Arquivos com cliente credor no mês: o "Corrigi, irei reimportar" no lugar do Próximo (deu tudo ok, volta o Próximo) */
@@ -358,7 +357,7 @@ export function useClientes() {
       return { ...n, ...(razao ? { razao } : {}), ...(perguntar.length ? { perguntar } : {}) };
     }),
     tirarRazao: (codigo: string) => marcar(codigo, m => { const n = { ...m, situacao: 'pendente' as const }; delete n.razao; delete n.perguntar; delete n.baixas; delete n.recusadas; return n; }),
-    // Envio: os dois lados num ticket só (useEnvioDoMes)
+    // A perguntar: os dois lados juntos (useEnvioDoMes)
     envio,
   };
 }

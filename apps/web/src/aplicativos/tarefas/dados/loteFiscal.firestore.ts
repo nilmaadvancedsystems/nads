@@ -207,7 +207,7 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
               id: x.id, codigo: Number(d.codigo) || 0, empresa: texto(d.empresa), competencia: texto(d.competencia), grupo: d.grupo === 'lp' ? 'lp' : 'sn',
               para: textos(d.para), guias: textos(d.enviados),
               guiasDrive: (Array.isArray(d.guiasDrive) ? d.guiasDrive : []).map((g: Record<string, unknown>) => ({ nome: texto(g?.nome), id: texto(g?.id) })).filter((g: { id: string }) => g.id), enviadoEm: texto(d.enviadoEm || d.criadoEm), por: texto(d.criadoPor),
-              via: viaDaGuia(d.via),
+              via: viaDaGuia(d.via), avisosDaArea: textos(d.avisosDaArea),
             } satisfies EnvioDasGuias;
           }).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm));
           enviadosDoMes.set(competencia, { carregados: true, lista });

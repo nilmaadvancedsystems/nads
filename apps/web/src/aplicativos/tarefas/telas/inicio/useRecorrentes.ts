@@ -9,6 +9,14 @@ import { useTarefasDelegadas } from '../../dados/repo';
 // as já vistas, uma lista só para o aplicativo: a central de notificações monta o Início de novo por cima, e a próxima não sai duas vezes
 const feitas = new Set<string>();
 
+/** Cria a próxima no banco: com o id fixo, a segunda aba não cria outra. */
+export function criarAProxima(repo: Pick<ReturnType<typeof useTarefasDelegadas>, 'criar'>, r: tarefas.delegadas.Rascunho, id?: string): Promise<string> {
+  const semSerie = { ...r, recorrencia: { ...r.recorrencia! } };
+  delete semSerie.recorrencia.serie;
+  // enquanto a regra do banco no ar não aceitar a série, cria do jeito antigo
+  return repo.criar(r, [], id).catch(() => repo.criar(semSerie, [], id));
+}
+
 export function useRecorrentes() {
   const repo = useTarefasDelegadas();
   const uid = repo.eu()?.uid || '';
@@ -19,11 +27,7 @@ export function useRecorrentes() {
       if (feitas.has(chave)) continue;
       feitas.add(chave);
       if (jaTem) continue;
-      const semSerie = { ...r, recorrencia: { ...r.recorrencia! } };
-      delete semSerie.recorrencia.serie;
-      repo.criar(r, [], id)
-        // enquanto a regra do banco no ar não aceitar a série, cria do jeito antigo
-        .catch(() => repo.criar(semSerie, [], id))
+      criarAProxima(repo, r, id)
         .catch((e: unknown) => { console.warn('[nads] não criei a próxima da recorrente', t.titulo, e instanceof Error ? e.message : e); });
     }
   }, [carregadas, uid, lista, repo]);
