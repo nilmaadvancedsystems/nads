@@ -116,7 +116,7 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
       if (p?.emDesenvolvimento) { aviso({ tom: 'info', titulo: p.rotulo + ': em desenvolvimento', texto: 'Esta tela ainda não está liberada.' }); return; }
       navegar(caminhoDaPagina(app, id) + search);
     },
-    /** a engrenagem do pé da gaveta: a pessoa tem as Configurações? (o sênior, o diretor e o admin) e se está nelas */
+    /** a engrenagem do pé da gaveta: a pessoa tem as Configurações? (temConfiguracoes) e se está nelas */
     configuracoes: aplicacoesDe(op).some(x => x.id === 'cadastro') ? { ativa: app === 'cadastro' } : null,
     /** o botão das Ferramentas, ao lado da engrenagem no pé da gaveta (para todos) */
     ferramentas: { ativa: app === 'ferramentas' },

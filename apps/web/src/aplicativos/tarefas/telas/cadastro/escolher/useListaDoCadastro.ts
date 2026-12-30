@@ -5,9 +5,10 @@
 import { demo, empresas, formatos } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { caminhoDoCadastro } from '../../../casca/navegacao';
+import { caminhoDoCadastro, podeMexerNoCadastro } from '../../../casca/navegacao';
+import { useOperador } from '../../../casca/operador';
 import { useBancosDoEntregas, useRegimesDoEntregas, useTodosOsCadastros } from '../../../dados/repo';
-import { useEmpresasPermitidas } from '../../empresas/andamento';
+import { useEmpresasPermitidas, useEmpresasQueAjusta } from '../../empresas/andamento';
 
 const cad = empresas.cadastro;
 
@@ -19,6 +20,12 @@ export const SITUACOES: readonly { valor: Situacao; rotulo: string }[] = [
   { valor: 'cadastradas', rotulo: 'Com bancos cadastrados' },
   { valor: 'so-robo', rotulo: 'Só o que o robô sabe' },
   { valor: 'sem-bancos', rotulo: 'Sem banco nenhum' },
+];
+
+/** o júnior só ajusta o contato e as particularidades: o que falta para ele é só o contato (30/12/2026) */
+const SITUACOES_DE_QUEM_SO_AJUSTA: typeof SITUACOES = [
+  { valor: 'incompletos', rotulo: 'Sem e-mail e sem WhatsApp' },
+  { valor: 'completos', rotulo: 'Com contato' },
 ];
 
 export interface BancoNaLista { marca: string; nome: string; rotulo: string }
@@ -39,6 +46,8 @@ export interface LinhaEmpresa {
   bancos: BancoNaLista[];
   /** quantas contas no plano (null = sem plano) */
   plano: number | null;
+  /** o e-mail ou o WhatsApp do cadastro ('' = sem contato) */
+  contato: string;
   /** "30/09/2026" */
   atualizado: string;
   /** regime, contato, bancos, plano e sócios: o que já tem */
@@ -62,6 +71,9 @@ export function useListaDoCadastro() {
 
   // a lista do escritório com as empresas cadastradas pelo nads (Nova empresa)
   const permitidas = useEmpresasPermitidas();
+  const ajusta = useEmpresasQueAjusta();
+  const soAjusta = !podeMexerNoCadastro(useOperador().operador);
+  const situacoes = soAjusta ? SITUACOES_DE_QUEM_SO_AJUSTA : SITUACOES;
   const doEscritorio = useMemo<LinhaEmpresa[]>(() => [...demo.comEmpresaDemo(empresas.EMPRESAS, demo.EMPRESA_DEMO), ...cad.empresasCadastradasNoNads(todos.porId.values())
     .filter(n => !empresas.EMPRESAS.some(e => e.nome === n.nome))].map(x => {
     const c = todos.porId.get(formatos.slug(x.nome)) || null;
@@ -82,6 +94,7 @@ export function useListaDoCadastro() {
       origem,
       bancos: contas.map(b => ({ marca: b.marca, nome: b.nome, rotulo: empresas.rotuloDaConta(b) })),
       plano: c?.plano?.contas ?? null,
+      contato: c?.contato?.email || c?.contato?.whatsapp || '',
       atualizado: c?.atualizadoEm ? new Date(c.atualizadoEm).toLocaleDateString('pt-BR') : '',
       ...completude([
         { id: 'regime', rotulo: 'Regime', tem: !!((c && cad.regimeDoCadastro(c)) || x.regime) },
@@ -93,7 +106,9 @@ export function useListaDoCadastro() {
     };
   }), [todos.porId, entregas.porCodigo]);
   // só as empresas da pessoa (29/10/2026; o admin e o diretor, todas)
-  const linhas = permitidas.filtrar(doEscritorio);
+  const linhas = soAjusta
+    ? doEscritorio.filter(l => !l.inativa && ajusta.pode(l)).map(l => ({ ...l, ...completude(l.itens.filter(i => i.id === 'contato')) }))
+    : permitidas.filtrar(doEscritorio);
 
   const achadas = useMemo(() => {
     const q = busca.trim();
@@ -107,14 +122,16 @@ export function useListaDoCadastro() {
   }, [linhas, busca, situacao]);
 
   return {
-    carregando: !todos.carregada || !entregas.carregado,
+    carregando: !todos.carregada || !entregas.carregado || !ajusta.carregada,
+    /** o júnior: só as empresas dele, sem cadastrar empresa nem ver os bancos (30/12/2026) */
+    soAjusta, situacoes,
     linhas: achadas,
     total: linhas.length,
     cadastradas: linhas.filter(l => l.origem === 'cadastro').length,
     incompletas: linhas.filter(l => l.completos < l.itens.length).length,
     busca, setBusca,
     situacao, setSituacao,
-    rotuloSituacao: SITUACOES.find(s => s.valor === situacao)?.rotulo || 'Situação',
+    rotuloSituacao: situacoes.find(s => s.valor === situacao)?.rotulo || 'Situação',
     abrir: (rota: string) => navegar(caminhoDoCadastro(rota)),
   };
 }
