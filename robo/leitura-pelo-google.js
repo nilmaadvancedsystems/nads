@@ -11,19 +11,18 @@ const crypto = require('crypto');
 const PASTA = 'application/vnd.google-apps.folder';
 const chave = s => String(s).normalize('NFC').toLowerCase();
 
-/** o: { raiz (no G:), drive (a API), raizId (promessa ou função que diz o id da raiz), log, maxTam, validadeMs, pausaMs, tempoMs, guardaMs, maxGuardados, maxBytes } */
-function criar(o) {
-  const log = o.log || (() => {});
-  const maxTam = o.maxTam || 20 * 1024 * 1024, validadeMs = o.validadeMs || 10 * 60000, pausaMs = o.pausaMs || 60000, tempoMs = o.tempoMs || 30000;
-  const guardaMs = o.guardaMs || 10 * 60000, maxGuardados = o.maxGuardados || 500, maxBytes = o.maxBytes || 150 * 1024 * 1024;
-  const pastas = new Map();      // caminho relativo -> { em, p: promessa de Map(nome -> arquivo) }
-  const guardados = new Map();   // caminho -> { em, b, f }: o que a leitura adiantada já trouxe
-  const conta = { google: 0, g: 0 };
-  // quantas chamadas juntas (30/12/2026): sobe 4 a cada 100 que dão certo; quando o Google pede calma, cai pela metade e espera, 5 s na primeira vez e
-  // o dobro a cada nova até pausaMs. Quem espera a vez não vai para o G:
+const codigoDe = e => +(e && (e.code || e.status || (e.response && e.response.status))) || 0;
+
+/**
+ * Quantas chamadas ao mesmo tempo (30/12/2026): sobe 4 a cada 100 que dão certo; quando o Google pede calma, cai pela metade e espera, 5 s na
+ * primeira vez e o dobro a cada nova até pausaMs. Quem está na fila nessa hora desiste na hora (e quem chamou vai pelo G:).
+ * o: { maxJuntas, inicio, pausaMs, log, nome, enquanto }
+ */
+function limitador(o) {
   const LIMITE_MIN = 4, LIMITE_MAX = o.maxJuntas || 64;
-  let limite = Math.min(LIMITE_MAX, 32), usando = 0, certas = 0, recuo = 0;
+  let limite = Math.min(LIMITE_MAX, o.inicio || 32), usando = 0, certas = 0, recuo = 0, pausaAte = 0;
   const vez = [];
+  const ativo = () => Date.now() >= pausaAte;
   const pegarVez = () => (usando < limite ? (usando++, Promise.resolve()) : new Promise(r => vez.push(r)));
   function soltarVez() { usando--; while (usando < limite && vez.length) { usando++; vez.shift()(); } }
   async function chamar(f) {
@@ -35,22 +34,55 @@ function criar(o) {
       return r;
     } finally { soltarVez(); }
   }
-  let pausaAte = 0, bytes = 0, raizId = null;
-
-  const ativo = () => Date.now() >= pausaAte;
-  function falhou(e) {
+  function frear(e) {
     if (e && e.pausado) return;
-    const cod = +(e && (e.code || e.status || (e.response && e.response.status))) || 0;
-    if (cod === 404) return;     // só este arquivo saiu do lugar
     if (!ativo()) return;        // as que já estavam no ar quando ele pediu calma contam uma vez só
-    const espera = Math.min(pausaMs, 5000 * 2 ** recuo++), antes = limite;
+    const espera = Math.min(o.pausaMs || 60000, 5000 * 2 ** recuo++), antes = limite;
     limite = Math.max(LIMITE_MIN, Math.floor(limite / 2)); certas = 0;
     pausaAte = Date.now() + espera;
-    log('leitura pelo Google: ' + String(e && e.message || e).slice(0, 160) + '; ' + Math.round(espera / 1000) + ' s lendo pelo G:, e depois ' + limite + ' juntas (eram ' + antes + ')');
+    (o.log || (() => {}))(o.nome + ': ' + String(e && e.message || e).slice(0, 160) + '; ' + Math.round(espera / 1000) + ' s ' + o.enquanto + ', e depois ' + limite + ' juntas (eram ' + antes + ')');
+  }
+  return { ativo, chamar, frear, limite: () => limite };
+}
+
+/** o: { raiz (no G:), drive (a API), raizId (promessa ou função que diz o id da raiz), log, maxTam, validadeMs, pausaMs, tempoMs, guardaMs, maxGuardados, maxBytes } */
+function criar(o) {
+  const log = o.log || (() => {});
+  const maxTam = o.maxTam || 20 * 1024 * 1024, validadeMs = o.validadeMs || 10 * 60000, pausaMs = o.pausaMs || 60000, tempoMs = o.tempoMs || 30000;
+  const guardaMs = o.guardaMs || 10 * 60000, maxGuardados = o.maxGuardados || 500, maxBytes = o.maxBytes || 150 * 1024 * 1024;
+  const pastas = new Map();      // caminho relativo -> { em, p: promessa de Map(nome -> arquivo) }
+  const guardados = new Map();   // caminho -> { em, b, f }: o que a leitura adiantada já trouxe
+  const conta = { google: 0, g: 0 };
+  const vez = limitador({ maxJuntas: o.maxJuntas, pausaMs, log, nome: 'leitura pelo Google', enquanto: 'lendo pelo G:' });
+  const chamar = vez.chamar, ativo = vez.ativo;
+  const usados = new Map();      // caminho -> arquivo do Google cujo conteúdo o lote leu e conferiu (quem move por lá usa o id)
+  // o que saiu da pasta pela API (movido ou tirado): o G: ainda o mostra por uns segundos. Ler de novo o mesmo arquivo dá ENOENT ("saiu da pasta"):
+  // tratado outra vez, ele viraria "já arquivado" e o próprio arquivo já no destino iria para a lixeira
+  const sairam = new Map();      // caminho -> { size, mtime }
+  function marcarSaida(caminho) {
+    const f = usados.get(caminho); if (!f) return;
+    usados.delete(caminho);
+    if (sairam.size > 20000) sairam.delete(sairam.keys().next().value);
+    sairam.set(caminho, { size: +f.size, mtime: Date.parse(f.modifiedTime) });
+  }
+  let bytes = 0, raizId = null;
+
+  function falhou(e) {
+    const cod = codigoDe(e);
+    if (cod !== 404) vez.frear(e);     // 404: só este arquivo saiu do lugar
   }
   async function idDaRaiz() {
     if (!raizId) raizId = Promise.resolve(typeof o.raizId === 'function' ? o.raizId() : o.raizId);
     try { return await raizId; } catch (e) { raizId = null; throw e; }
+  }
+  /** O id de uma pasta (caminho relativo à raiz), ou null se o Google ainda não a tem. */
+  async function idDaPasta(rel) {
+    if (!rel || rel === '.') return idDaRaiz();
+    const mae = path.dirname(rel) === '.' ? '' : path.dirname(rel), nome = chave(path.basename(rel));
+    let m = await pasta(mae);
+    if (!m.has(nome)) m = await pasta(mae, Date.now() - 60000);
+    const f = m.get(nome);
+    return f && f.mimeType === PASTA ? f.id : null;
   }
   async function listar(id) {
     const m = new Map(); let pageToken;
@@ -112,14 +144,19 @@ function criar(o) {
   /** O arquivo para o lote: { b, mtime }. O que não existe mais no G: dá ENOENT, como o fs.readFile. */
   async function ler(caminho) {
     const st = await fs.promises.stat(caminho);
+    const s = sairam.get(caminho);
+    if (s && s.size === st.size && Math.abs(s.mtime - st.mtimeMs) <= 2000) throw Object.assign(new Error('ENOENT: já saiu da pasta: ' + caminho), { code: 'ENOENT' });
     const x = tirar(caminho) || await baixar(caminho);
-    if (x && x.b.length === st.size && Math.abs(Date.parse(x.f.modifiedTime) - st.mtimeMs) <= 2000) { conta.google++; return { b: x.b, mtime: st.mtime }; }
-    conta.g++;
+    if (x && x.b.length === st.size && Math.abs(Date.parse(x.f.modifiedTime) - st.mtimeMs) <= 2000) {
+      conta.google++; if (usados.size > 5000) usados.clear(); usados.set(caminho, x.f);
+      return { b: x.b, mtime: st.mtime };
+    }
+    conta.g++; usados.delete(caminho);
     return { b: await fs.promises.readFile(caminho), mtime: st.mtime };
   }
   /** Quantos vieram de cada lado desde a última pergunta. */
   function contar() { const r = { google: conta.google, g: conta.g }; conta.google = conta.g = 0; return r; }
-  return { ler, adiantar, cabe, contar, ativo, _limite: () => limite, _guardados: guardados };
+  return { ler, adiantar, cabe, contar, ativo, _limite: vez.limite, pasta, idDaPasta, marcarSaida, lido: c => usados.get(c) || null, _guardados: guardados };
 }
 
-module.exports = { criar };
+module.exports = { criar, limitador, codigoDe, chave };

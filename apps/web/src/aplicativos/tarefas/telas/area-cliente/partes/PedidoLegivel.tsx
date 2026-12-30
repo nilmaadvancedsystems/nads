@@ -26,6 +26,8 @@ export function pedidoLegivel(c: Pick<ChamadoNaEquipe, 'tipo' | 'titulo' | 'mens
       </>
     );
   }
+  const envio = ac.ehEnvioDeDocumentos(c) ? ac.envioDoTexto(texto) : null;
+  if (envio) return <dl className="ent-dados">{envio.documentos.map((d, i) => <div key={i}><dt>{d.documento}</dt><dd>{d.arquivos.toLocaleString('pt-BR')} {d.arquivos === 1 ? 'arquivo' : 'arquivos'}</dd></div>)}</dl>;
   if (!ac.passosDoTipo(c.tipo).length) return null;
   const p = ac.pedidoEmCampos(texto);
   if (!p.campos.length) return null;

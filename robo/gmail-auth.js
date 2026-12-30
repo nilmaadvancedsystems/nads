@@ -9,10 +9,11 @@ const { google } = require('googleapis');
 const CLIENT_PATH = __dirname + '/gmail_oauth_client.json';
 // --caixa contabil|fiscal (01/10/2026): autoriza a caixa da cobrança de um departamento, com menos poder que o
 // robô: o contábil lê e envia (as respostas dos clientes voltam para lá), o fiscal só envia. Sem --caixa, o robô.
-const { CAIXAS } = require('./gmail-client');
+const { CAIXAS: DE_EMAIL, ACESSOS } = require('./gmail-client');
+const CAIXAS = Object.assign({}, DE_EMAIL, ACESSOS);
 const iCaixa = process.argv.indexOf('--caixa');
 const CAIXA = iCaixa !== -1 ? process.argv[iCaixa + 1] : 'robo';
-if (!CAIXAS[CAIXA]) { console.error('caixa desconhecida: ' + CAIXA + ' (use contabil ou fiscal)'); process.exit(1); }
+if (!CAIXAS[CAIXA]) { console.error('caixa desconhecida: ' + CAIXA + ' (use contabil, fiscal ou drive)'); process.exit(1); }
 const TOKEN_PATH = CAIXAS[CAIXA].arquivo;
 // O que esta conta autoriza o robô a fazer — nada além disto.
 //
@@ -26,7 +27,7 @@ const TOKEN_PATH = CAIXAS[CAIXA].arquivo;
 // vem a foto de perfil do Google de quem manda e-mail, pra tela do Robô
 // (scripts/fotos-remetentes.js). Não dá pra criar, mudar nem apagar contato.
 //
-// Nenhum deles dá poder de apagar. Não existe aqui gmail.modify (que mexeria
+// Nenhum destes dá poder de apagar (o --caixa drive, abaixo, dá: token separado). Não existe aqui gmail.modify (que mexeria
 // nos e-mails do escritório) nem o drive inteiro (que apagaria arquivo). Se um
 // dia alguém precisar disso, terá de acrescentar nesta lista, à vista de todos,
 // e pedir a autorização de novo.
@@ -40,6 +41,9 @@ const SCOPES_DO_ROBO = [
 ];
 const SCOPES = {
   robo: SCOPES_DO_ROBO,
+  // o Drive INTEIRO (30/12/2026, o dono liberou): só para o arquivador do servidor trocar arquivo de pasta e de nome
+  // (mover-pelo-google.js). Token separado: a nuvem e o resto do robô continuam sem ele, e dá para cancelar sozinho
+  drive: ['https://www.googleapis.com/auth/drive'],
   contabil: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'],
   // ler e enviar, como o contábil (01/10/2026: o setor fiscal vê a caixa dele no Gmail do nads); o openid +
   // userinfo.email dizem QUAL é a conta mesmo se um dia ela voltar a ser só de enviar
@@ -79,11 +83,14 @@ const server = http.createServer(async (req, res) => {
     // qual conta autorizou (para não autorizar a conta errada sem perceber)
     try {
       oAuth2Client.setCredentials(tokens);
-      const email = CAIXA === 'fiscal'
+      const email = CAIXA === 'drive'
+        ? (await google.drive({ version: 'v3', auth: oAuth2Client }).about.get({ fields: 'user(emailAddress)' })).data.user.emailAddress
+        : CAIXA === 'fiscal'
         ? (await google.oauth2({ version: 'v2', auth: oAuth2Client }).userinfo.get()).data.email
         : (await google.gmail({ version: 'v1', auth: oAuth2Client }).users.getProfile({ userId: 'me' })).data.emailAddress;
       console.log('CONTA: ' + email);
     } catch (e) { console.log('CONTA: (não consegui ler: ' + e.message + ')'); }
+    if (CAIXA === 'drive') { console.log('PRONTO: o arquivador passa a mover pelo Google em até 1 minuto, sem religar.'); process.exit(0); }   // não vai para a nuvem
     // Robô na nuvem: o token novo vai pro metadado "gmail-token-novo" da
     // máquina (Compute Engine › robo-nilma › Editar › Metadados); o robô troca
     // sozinho em até 5 minutos (scripts/token-novo.js).

@@ -12,7 +12,7 @@ const dia = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : 
 
 export function Solicitacoes(props: DaCasca) {
   const vm = useSolicitacoes(props);
-  if (!vm.pedidos.length) return <><h1 className="sr-only">Solicitações</h1><Quadro className="largo"><Vazio icone="caixaEntrada" titulo="Nenhuma solicitação ainda" texto="A admissão, as férias e o recálculo de guia que você pedir aparecem aqui." /></Quadro></>;
+  if (!vm.pedidos.length) return <><h1 className="sr-only">Solicitações</h1><Quadro className="largo"><Vazio icone="caixaEntrada" titulo="Nenhuma solicitação ainda" texto="Os documentos que você enviar, a admissão, as férias e o recálculo de guia aparecem aqui." /></Quadro></>;
   return (
     <>
       <h1 className="sr-only">Solicitações</h1>
@@ -24,7 +24,7 @@ export function Solicitacoes(props: DaCasca) {
             return (
               <li key={p.id} className={'cli-so-item' + (p.cancelada ? ' cancelada' : '')}>
                 <button type="button" className="cli-so-linha" aria-expanded={ligado} onClick={() => vm.abrir(p.id)}>
-                  {p.assunto === 'rh' ? <Avatar nome={p.quem} tamanho={42} /> : <span className="cli-so-ico" aria-hidden="true"><Icone nome="repeat" width={19} height={19} /></span>}
+                  {p.assunto === 'rh' ? <Avatar nome={p.quem} tamanho={42} /> : <span className="cli-so-ico" aria-hidden="true"><Icone nome={p.assunto === 'envio' ? 'upload' : 'repeat'} width={19} height={19} /></span>}
                   <span className="cli-so-quem"><b>{p.quem}</b><small>{p.oQue}</small></span>
                   {p.cancelada ? <span className="cli-so-etapas so-uma"><span className="cli-so-cancelada">Cancelada</span></span> : (
                     <span className="cli-so-etapas" aria-label={'Situação: ' + p.etapas[p.etapa] + (p.nota ? '. ' + p.nota : '')}>
@@ -40,7 +40,7 @@ export function Solicitacoes(props: DaCasca) {
                   <div className="cli-so-dentro">
                     {p.respostas.map((r, i) => <blockquote key={i}><p>{r.texto}</p><small>{(r.autor === 'Escritório' ? (p.assunto === 'rh' ? 'DP' : 'Escritório') : r.autor + ', do ' + setor) + ' · ' + dia(r.em)}</small></blockquote>)}
                     <dl>
-                      <div><dt>Pedido em</dt><dd>{dia(p.pedidoEm)}</dd></div>
+                      <div><dt>{p.assunto === 'envio' ? 'Enviado em' : 'Pedido em'}</dt><dd>{dia(p.pedidoEm)}</dd></div>
                       {p.dados.map((d, i) => <div key={i}><dt>{d.rotulo}</dt><dd>{d.valor}</dd></div>)}
                     </dl>
                     {p.podeCancelar && <button type="button" className="cli-q-pilula pequena cli-so-cancelar" disabled={vm.cancelando === p.id} onClick={() => void vm.cancelar(p.id)}>{vm.cancelando === p.id ? 'Cancelando…' : 'Cancelar solicitação'}</button>}

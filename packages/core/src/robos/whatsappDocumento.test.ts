@@ -250,8 +250,8 @@ describe('o balancete afunilado (23/12/2026, "você vai afunilar ainda mais")', 
     expect([fim.escolher, resumoDoDetalhe(fim.guardar.detalhe)]).toEqual(['contabil', 'A auditoria está cobrando o balancete, o balanço e a DRE, falta combinar o período']);
   });
   it('06 Thiago e 39 Íris: a finalidade escrita entra limpa na frase ("para tudo" e "para é pro banco" nunca mais)', () => {
-    // "tudo", "nada", "sei lá", "cancelar": pergunta de novo com outras palavras, uma vez
-    for (const t of ['tudo', 'sei lá', 'isso', 'tudo ótimo graças a Deus', 'pra tudo', 'cancelar']) {
+    // "tudo", "nada", "sei lá": pergunta de novo com outras palavras, uma vez ("cancelar" agora encerra: whatsappEncerrar)
+    for (const t of ['tudo', 'sei lá', 'isso', 'tudo ótimo graças a Deus', 'pra tudo']) {
       const c = conversa(); c.assunto();
       const p = c.diz(t)!;
       expect([t, FRASES_DO_DETALHE.finalidadeOutraVez.includes(p.responder as never), p.enquete, p.depois, p.guardar.detalhe?.etapa]).toEqual([t, true, undefined, undefined, 'finalidade']);

@@ -182,9 +182,9 @@ describe('o número sem cadastro: "qual assunto você gostaria de tratar?" (22/1
   it('o toque na enquete leva ao setor do assunto, sem o cliente ler o setor; "Outro assunto" pede para contar', () => {
     const perguntou = { avisoEm: AGORA, semCadastro: 'perguntou' as const };
     const setores = ENQUETE_DO_ASSUNTO.opcoes.map(o => passoSemCadastro(perguntou, o.digita, AGORA + 1, EQUIPE)?.escolher);
-    expect(setores).toEqual(['fiscal', 'fiscal', 'dp', 'contabil', 'contabil', 'fiscal', undefined]);
+    expect(setores).toEqual(['fiscal', 'fiscal', 'dp', 'contabil', 'contabil', 'fiscal', undefined, undefined]);
     // as opções do Vitor (23/12/2026)
-    expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo)).toEqual(['Guias e impostos', 'Notas fiscais', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa', 'Outro assunto']);
+    expect(ENQUETE_DO_ASSUNTO.opcoes.map(o => o.rotulo)).toEqual(['Guias e impostos', 'Notas fiscais', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa', 'Outro assunto', 'Encerrar atendimento']);
     // a enquete de antes, que já está na conversa do cliente, continua valendo
     expect(['Impostos, guias e notas fiscais', 'Funcionários, folha e férias', 'Balancete, balanço e extratos', 'Extratos e comprovantes bancários', 'Abrir, alterar ou fechar empresa'].map(v => passoSemCadastro(perguntou, v, AGORA + 1, EQUIPE, { voto: v })?.guardar.assunto)).toEqual(['Guias e impostos', 'Funcionários', 'Balancete, balanço e DRE', 'Extratos e comprovantes', 'Falar sobre minha empresa']);
     const daEmpresa = Array.from({ length: 40 }, (_, k) => passoSemCadastro(perguntou, 'Falar sobre minha empresa', AGORA + 1, EQUIPE, { voto: 'Falar sobre minha empresa', sorteio: k / 40 })!);

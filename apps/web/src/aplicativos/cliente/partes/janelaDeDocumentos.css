@@ -79,3 +79,8 @@
 .cli-app.cli-rec.cli-docs > footer .cli-rec-erro{flex:1 0 100%;margin:0 0 2px;}
 .cli-app.cli-por-etapas > footer .principal{white-space:nowrap;}
 @media (max-width:520px){.cli-app.cli-rec.cli-por-etapas > footer .principal{flex:3 1 auto;}}
+/* 30/12/2026: "depois dele upar os arquivos aparece o botao, enviar para contabilidade": branco nas etapas, vermelho na conferência; no celular, na linha de cima */
+.cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade{white-space:nowrap;}
+.cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade.cli-docs-branco{background:var(--surface);border:1px solid var(--border);}
+.cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade.cli-docs-branco:hover:not(:disabled){border-color:var(--ink-muted);}
+@media (max-width:520px){.cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade{order:-1;flex:1 0 100%;}}

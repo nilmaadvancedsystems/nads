@@ -1848,7 +1848,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     let antes = sock.mandadas.length;
     perguntasAoClaude = [];
     await Z.receber(texto(N, 'é sobre a nota 123'));
-    igual('protocolo aberto: o texto solto não vai ao Claude nem recebe "não entendi"', [perguntasAoClaude.length, ultimas(antes)], [0, []]);
+    // 29/12/2026 (as personas: ficava no silêncio): ela só avisa que anotou, ou diz o protocolo
+    const soAviso = lista => lista.every(t => /Vitor/.test(t) && !/não (consegui )?entend/i.test(t));
+    igual('protocolo aberto: o texto solto não vai ao Claude nem recebe "não entendi"', [perguntasAoClaude.length, ultimas(antes).length, soAviso(ultimas(antes))], [0, 1, true]);
     // 19/12/2026: o cliente que continua falando renova o protocolo: 2 dias depois e mais 2, ainda é de quem cuida dele
     const agoraDeVerdade = Date.now;
     try {
@@ -1857,7 +1859,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       Date.now = () => agoraDeVerdade() + 4 * 864e5;
       await Z.receber(texto(N, 'e aí, conseguiram ver?'));
     } finally { Date.now = agoraDeVerdade; }
-    igual('protocolo aberto há 4 dias, com o cliente falando: ainda sem Claude nem "não entendi"', [perguntasAoClaude.length, ultimas(antes)], [0, []]);
+    igual('protocolo aberto há 4 dias, com o cliente falando: ainda sem Claude nem "não entendi"', [perguntasAoClaude.length, soAviso(ultimas(antes))], [0, true]);
+    antes = sock.mandadas.length;
     await Z.receber(texto(N, 'menu'));
     verdade('"menu" volta a mostrar o menu', /Escolha uma opção/.test(ultimas(antes)[0] || ''));
     // o documento que não sai chama o setor, e o texto diz o número da opção
@@ -2641,7 +2644,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await Z.receber(texto(N, 'Tudo bem, e você?'));
       await pausa();
       const [e] = enquetesDe(x.sock);
-      verdade('ele responde ao "tudo bem": ela conversa e só então vem a enquete dos assuntos', x.sock.mandadas.length === 3 && W.FRASES_DO_BEM_E_EU.includes(x.sock.mandadas[1].text) && !!e && e.poll.name === W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO && e.poll.values.length === 7);
+      verdade('ele responde ao "tudo bem": ela conversa e só então vem a enquete dos assuntos', x.sock.mandadas.length === 3 && W.FRASES_DO_BEM_E_EU.includes(x.sock.mandadas[1].text) && !!e && e.poll.name === W.PERGUNTA_A_QUEM_NAO_TEM_CADASTRO && e.poll.values.length === 8 && e.poll.values[7] === W.ENCERRAR_ATENDIMENTO);
       const semDigitarNaEnquete = p => p.lastIndexOf('composing@' + N) >= 0 && p.lastIndexOf('composing@' + N) < p.indexOf('paused@' + N);
       verdade('o "digitando…" é do texto, a enquete sai sem ele', semDigitarNaEnquete(x.sock.presencas));
       x.sock.mandadas.splice(1, 1); e.wid = 'MSG3';   // a conta das mensagens segue como antes; o id é o da enquete
@@ -2806,7 +2809,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
           verdade('2 minutos: chama de novo, uma vez: ' + m[0], m.length === 1 && da(W.FRASES_DE_CHAMAR_DE_NOVO, '*Clara*', m[0]) && at().passos.slice(-1)[0].tipo === 'chamado');
           igual('e não repete', await passa(1), []);
           m = await passa(2);
-          verdade('5 minutos: a enquete, com as duas respostas dele', m.length === 1 && da(W.PERGUNTAS_DA_ESPERA, 'Clara', m[0]) && x.ultima().poll.values.join('|') === W.euAguardo('Clara', 'feminino') + '|' + W.ME_ENCAMINHA);
+          verdade('5 minutos: a enquete, com as duas respostas dele', m.length === 1 && da(W.PERGUNTAS_DA_ESPERA, 'Clara', m[0]) && x.ultima().poll.values.join('|') === W.euAguardo('Clara', 'feminino') + '|' + W.ME_ENCAMINHA + '|' + W.ENCERRAR_ATENDIMENTO);
           igual('sem resposta, ela não insiste', await passa(10), []);
           m = await x.toca(x.ultima(), W.euAguardo('Clara', 'feminino'));
           verdade('aguarda: agradece e chama de novo', m.length === 1 && da(W.FRASES_DE_QUEM_AGUARDA, '*Clara*', m[0]));
@@ -2819,7 +2822,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
           m = await passa(2.1);
           verdade('com a equipe, os mesmos 2 minutos', da(W.FRASES_DE_CHAMAR_DE_NOVO, 'a equipe', m[0]));
           await passa(3);
-          igual('e a enquete sem "só com ele(a)"', x.ultima().poll.values, [W.AGUARDO_A_EQUIPE, W.NAO_POSSO_AGORA]);
+          igual('e a enquete sem "só com ele(a)"', x.ultima().poll.values, [W.AGUARDO_A_EQUIPE, W.NAO_POSSO_AGORA, W.ENCERRAR_ATENDIMENTO]);
           await Z.atenderAcao({ acao: 'aceitar', conversa: id, criadoPor: 'Clara', criadoPorUid: 'uc' });
           igual('aceito: a Sona não fala mais, nem com o voto atrasado', [await passa(6), await x.toca(x.ultima(), W.AGUARDO_A_EQUIPE)], [[], []]);
 
@@ -2833,7 +2836,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
           verdade('com a pessoa em outro atendimento, ela diz que está na fila, e o protocolo separado: ' + m[0], m.length === 2 && da(W.FRASES_DA_FILA, '*Clara*', m[0]) && m[1].startsWith('Se perguntarem'));
           igual('na fila, aos 2 minutos ela não repete', await passa(2.5), []);
           m = await passa(2.6);
-          verdade('aos 5, a mesma enquete, falando da fila', da(W.PERGUNTAS_DA_ESPERA_NA_FILA, 'Clara', m[0]) && x.ultima().poll.values.join('|') === W.euAguardo('Clara', 'feminino') + '|' + W.ME_ENCAMINHA);
+          verdade('aos 5, a mesma enquete, falando da fila', da(W.PERGUNTAS_DA_ESPERA_NA_FILA, 'Clara', m[0]) && x.ultima().poll.values.join('|') === W.euAguardo('Clara', 'feminino') + '|' + W.ME_ENCAMINHA + '|' + W.ENCERRAR_ATENDIMENTO);
           m = await y.toca(x.ultima(), W.euAguardo('Clara', 'feminino'));
           verdade('aguarda na fila', da(W.FRASES_DE_QUEM_AGUARDA_NA_FILA, '*Clara*', m[0]));
           await Z.atenderAcao({ acao: 'encerrar', conversa: id, criadoPorUid: 'uc', criadoPor: 'Clara' });
@@ -3369,6 +3372,17 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       Z.desconectarNoTeste(true); igual('sem o WhatsApp conectado: espera, sem gastar a marca', Z.situacaoDoAvisoDePedidos(util), 'espera'); Z.desconectarNoTeste(false);
       igual('no expediente sai, no domingo espera', [Z.situacaoDoAvisoDePedidos(util), Z.situacaoDoAvisoDePedidos(domingo)], ['pronto', 'espera']);
     }
+    // a confirmação dos documentos enviados pela Área (30/12/2026)
+    {
+      const { db } = comArea({ avisoEnvios: true });
+      const c = { token: TOKEN, codigos: [123], titulo: 'Documentos de 11/2026 enviados' };
+      igual('a confirmação vai para a fila, ao número do cadastro', [await Z.confirmarEnvioDaArea(db, c, { mes: '11/2026', total: 4 }), pendentes(db)[0][1].para, pendentes(db)[0][1].origem], ['na fila', CLIENTE_FONE, 'envioDaArea']);
+      const [caminho, w] = pendentes(db)[0];
+      verdade('com o mês e quantos arquivos, sem o link', w.texto.includes('11/2026') && w.texto.includes('4 arquivos') && !w.texto.includes(TOKEN));
+      igual('pronta com a chave ligada', Z.situacaoDaConfirmacaoDeEnvio(), 'pronto');
+      const desligada = comArea({});
+      igual('chave desligada: não sai', [Z.situacaoDaConfirmacaoDeEnvio(), (await Z.atenderPedido(w, desligada.db.doc(caminho), null)).status], ['desligado', 'cancelado']);
+    }
     // o chamado aberto pela Sona leva o número
     {
       const { db } = comArea({ chamados: true });
@@ -3516,6 +3530,42 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     }
   }
 
+
+  // ---- 29/12/2026: os buracos das 100 personas, em conversas inteiras (robo/personas/conversa.js) ----
+  {
+    const lote = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nads-buracos-'));
+    const inicio = [{ diz: 'oi' }, { diz: 'tudo bem' }], func = inicio.concat({ toca: 'Funcionários' }), feito = func.concat({ aceita: 'Savio' }, { encerra: 'Savio' });
+    const roteiros = {
+      parar: inicio.concat({ toca: 'Guias e impostos' }, { toca: 'Quero minha guia do mês' }, { toca: 'DAS' }, { diz: 'para de me mandar mensagem, que saco' }, { passa: 6 }, { diz: 'obrigado' }),
+      desistiu: inicio.concat({ diz: 'depois eu falo' }, { diz: 'obrigado' }, { diz: 'cancela' }),
+      acidente: func.concat({ diz: 'meu funcionário sofreu um acidente, preciso abrir a CAT' }, { passa: 3 }, { diz: 'qual meu protocolo?' }, { diz: 'encerrar' }),
+      nota: feito.concat({ diz: 'muito obrigada pela ajuda' }, { diz: 'obrigada' }, { diz: '10' }, { diz: '5' }),
+      semNota: feito.concat({ diz: 'não quero dar nota' }),
+      negado: inicio.concat({ toca: 'Extratos e comprovantes' }, { diz: 'a Nilma não, quero o Gustavo' }),
+      menuZero: { empresas: ['Padaria Boa'], passos: [{ diz: 'menu' }, { diz: '6' }, { diz: 'a guia vence hoje!!!' }, { diz: 'menu' }, { diz: '0' }] },
+    };
+    for (const [nome, r] of Object.entries(roteiros)) fs.writeFileSync(path.join(lote, nome + '.json'), JSON.stringify(Array.isArray(r) ? { passos: r } : r));
+    require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'personas', 'conversa.js'), '--pasta', lote, '--saida', path.join(lote, 'saida'), '--paralelo', '7', '--semente', '7', '--json']);
+    const ler = nome => { try { return JSON.parse(fs.readFileSync(path.join(lote, 'saida', nome + '.json'), 'utf8')); } catch (e) { return {}; } };
+    const falas = x => (x.eventos || []).filter(e => e.quem === 'sona').map(e => e.texto), ultima = x => falas(x).slice(-1)[0] || '';
+    const parar = ler('parar');
+    igual('parar de mandar: encerra o protocolo, pelo cliente', [parar.atendimento && parar.atendimento.status, parar.atendimento && parar.atendimento.motivo], ['encerrado', 'cliente']);
+    verdade('parar de mandar: pede desculpa e não fala mais', /inc[oô]modo/.test(ultima(parar)));
+    const desistiu = ler('desistiu');
+    verdade('quem desistiu não vira protocolo', !desistiu.atendimento && falas(desistiu).length > 0 && W.FRASES_DE_QUEM_DESISTIU.includes(ultima(desistiu)));
+    const acidente = ler('acidente'), pedido = ((acidente.atendimento || {}).pedido || []).join(' | ');
+    verdade('o que escreve esperando entra no pedido, com a urgência', /URGENTE, citou ACIDENTE/.test(pedido) && falas(acidente).some(t => /anot|guardei/i.test(t)));
+    verdade('qual meu protocolo? tem resposta', falas(acidente).filter(t => t.includes('2026-000001')).length >= 3);
+    igual('encerrar escrito fecha o protocolo', acidente.atendimento && acidente.atendimento.status, 'encerrado');
+    const nota = ler('nota');
+    igual('obrigado e 10 não gastam a nota', nota.atendimento && nota.atendimento.nota, 5);
+    verdade('o obrigado depois de encerrado não recomeça a conversa', !falas(nota).slice(-5).some(t => /tudo bem\?/.test(t)));
+    verdade('não quero dar nota: agradece, sem virar pedido', W.FRASES_DE_NOTA_RECUSADA.includes(ultima(ler('semNota'))));
+    verdade('a Nilma não: não chama a Nilma', !falas(ler('negado')).some(t => /\*Nilma\*/.test(t)));
+    const zero = ler('menuZero');
+    igual('o 0 Encerrar do menu fecha o protocolo aberto', zero.atendimento && zero.atendimento.status, 'encerrado');
+    fs.rmSync(lote, { recursive: true, force: true });
+  }
 
   fs.rmSync(pasta, { recursive: true, force: true });
   console.log(falhas ? falhas + ' de ' + total + ' testes do WhatsApp FALHARAM' : 'todos os ' + total + ' testes do WhatsApp passaram');
