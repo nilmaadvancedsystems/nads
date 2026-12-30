@@ -74,9 +74,10 @@ function folhaDoRhNet(r: NonNullable<ChamadoNaEquipe['rhnet']>, liberando: boole
 }
 
 /** A fonte de verdade: os repositórios do nads, só com as empresas da pessoa. */
-function useFonteDeVerdade(): FonteDoSetor {
+function useFonteDeVerdade(tres: boolean): FonteDoSetor {
   const repo = useAreaCliente();
-  const daPessoa = useEmpresasDaPessoa();
+  // com os três setores, só o Fiscal fica com as empresas dele (30/12/2026: "o contabil pode deixar mostrando todas as empresas... Apenas o fiscal ocultar por empesa")
+  const daPessoa = useEmpresasDaPessoa({ contabilVeTodas: tres });
   const responsaveis = useResponsaveis();
   const cadastros = useTodosOsCadastros();
   const doEntregas = useBancosDoEntregas();
@@ -234,8 +235,8 @@ function useFonteDeTeste(agora: Date) {
 }
 
 /** A fonte que a tela usa agora, e os comandos do ⚡. */
-export function useFonteDoSetor(agora: Date) {
-  const verdade = useFonteDeVerdade();
+export function useFonteDoSetor(agora: Date, tres = false) {
+  const verdade = useFonteDeVerdade(tres);
   const teste = useFonteDeTeste(agora);
   return { fonte: teste.fonte ?? verdade, cenario: teste.cenario, ligarTeste: teste.ligar, desligarTeste: teste.desligar };
 }
