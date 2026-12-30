@@ -281,9 +281,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   /** pergunta antes de largar o que mudou (e o parecer escrito); sem mudança, segue direto */
   async function largar(depois: () => void) {
     if (parecerEscrito && !mudou) {
-      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Salvar o parecer?', texto: 'O parecer que você escreveu ainda não foi salvo.',
+      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Enviar a mensagem?', texto: 'O que você escreveu ainda não foi enviado.',
         botoes: [{ rotulo: 'Continuar editando', valor: '', variante: 'btn-outline' }, { rotulo: 'Descartar', valor: 'descartar', variante: 'btn-outline' },
-          { rotulo: 'Salvar parecer', valor: 'gravar', variante: 'btn-primary' }] });
+          { rotulo: 'Enviar', valor: 'gravar', variante: 'btn-primary' }] });
       if (!r || (r === 'gravar' && !(await gravarParecer()))) return;
     } else if ((mudou || parecerEscrito) && podeMudar) {
       const ok = await modal({ icone: 'alert', titulo: 'Descartar as mudanças?', texto: parecerEscrito ? 'O que você mudou nesta tarefa e o parecer não foram salvos.' : 'O que você mudou nesta tarefa não foi salvo.',
@@ -842,6 +842,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
     // ---- o parecer
     pareceres: (tarefa?.pareceres || []).map((p, i) => ({ id: String(i), por: p.por, quando: quando(p.em), texto: p.texto })).reverse(),
+    /** a conversa da tarefa, da mais velha para a mais nova, com o retorno de quem concluiu marcado (30/12/2026) */
+    conversa: !tarefa ? [] : d.conversaDaTarefa(tarefa).map((m, i) => {
+      const p = [tarefa.criadaPor, tarefa.responsavel, ...(tarefa.participantes || []), ...equipe].find(x => x.nome === m.por);
+      return { id: m.em + '|' + i, por: m.por, pessoa: pessoa(p || { uid: '', nome: m.por }), quando: quando(m.em), texto: m.texto, retorno: m.retorno };
+    }),
     parecer, setParecer,
     maiorParecer: d.MAIOR_PARECER,
     escrevendo: ocupado === 'parecer',

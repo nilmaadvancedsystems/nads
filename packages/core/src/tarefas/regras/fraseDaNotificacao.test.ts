@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checklistDaAtualizacao, checklistEmTexto, dias, fraseDaAtualizacao, quandoOCertificadoVence } from './fraseDaNotificacao';
+import { checklistDaAtualizacao, checklistEmTexto, dias, dizOQueEscreveu, fraseDaAtualizacao, quandoOCertificadoVence } from './fraseDaNotificacao';
 
 describe('a frase da notificação da tarefa', () => {
   it('diz o verbo de verdade no lugar do "atualizou"', () => {
@@ -35,6 +35,16 @@ describe('a frase da notificação da tarefa', () => {
       { por: 'Clara', em: '4', texto: 'Resposta', tipo: 'resposta' as const },
     ];
     expect(fraseDaAtualizacao(['Escreveu um parecer'], pareceres, 'Clara')).toMatchObject({ acao: 'comentou em', detalhe: '“Falta o extrato de outubro”' });
+  });
+
+  it('ao concluir, o que a pessoa escreveu vai junto, no lugar do "Escreveu um parecer"', () => {
+    const pareceres = [{ por: 'Clara', em: '1', texto: 'Pedir ao cliente\na nota 10' }, { por: 'Clara', em: '2', texto: 'Cobrança', tipo: 'cobranca' as const }];
+    expect(fraseDaAtualizacao(['Concluiu a tarefa', 'Escreveu um parecer', 'Iniciou a tarefa'], pareceres, 'Clara'))
+      .toEqual({ acao: 'concluiu', depois: '', detalhe: '“Pedir ao cliente a nota 10”', outros: ['Iniciou a tarefa'] });
+    // sem ter escrito nada agora, um parecer antigo não aparece
+    expect(fraseDaAtualizacao(['Concluiu a tarefa'], pareceres, 'Clara').detalhe).toBe('');
+    expect(dizOQueEscreveu(['Concluiu a tarefa'])).toBe(true);
+    expect(dizOQueEscreveu(['Iniciou a tarefa', 'Pausou a tarefa'])).toBe(false);
   });
 
   it('prazo, checklist e cliente', () => {

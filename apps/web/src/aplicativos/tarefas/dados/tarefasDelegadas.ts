@@ -230,7 +230,8 @@ function delegadasPorPessoaDeExemplo(agora: Date, eu: Pessoa): TarefaDelegada[] 
   return [
     t(30, { titulo: 'Conferir as retenções de INSS das notas de serviço de outubro e lançar as diferenças no razão', clientes: [omega], prioridade: 'alta', prazo: dia(-1), status: 'concluida',
       responsavel: ana, criadaEm: ha(50), visualizadaEm: ha(49.8), concluidaEm: ha(30), atualizadaEm: ha(30),
-      historico: [...criada(ana, 50), mov(ana, 49.5, 'Iniciou a tarefa'), mov(ana, 30, 'Concluiu a tarefa')] }),
+      pareceres: [{ por: ana.nome, em: ha(30), texto: 'Lancei as três diferenças no razão. A nota 1234 ficou sem retenção, o cliente vai mandar a corrigida.' }],
+      historico: [...criada(ana, 50), mov(ana, 49.5, 'Iniciou a tarefa'), mov(ana, 30, 'Escreveu um parecer'), mov(ana, 30, 'Concluiu a tarefa')] }),
     t(31, { titulo: 'Enviar o relatório de faturamento', clientes: [sigma], prioridade: 'normal', prazo: dia(2), status: 'andamento', responsavel: ana, criadaEm: ha(6), visualizadaEm: ha(5.9), atualizadaEm: ha(5),
       historico: [...criada(ana, 6), mov(ana, 5, 'Iniciou a tarefa')] }),
     t(32, { titulo: 'Baixar as notas de entrada do SIEG', clientes: [omega], prioridade: 'normal', prazo: dia(-6), status: 'concluida', responsavel: bruno, criadaEm: ha(220), visualizadaEm: ha(170),
