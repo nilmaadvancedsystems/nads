@@ -67,13 +67,18 @@ export function comODas(a: ApuracaoDaDefis, das: readonly LinhaDoDas[]): Apuraca
   });
   /** o que o contábil pagou num mês além da guia dele (o valor só apurado não é pagamento) */
   const sobra = a.meses.map((m, i) => (doFiscal[i] && !a.previstos.includes('das:' + i) ? Math.max(0, m.das - doFiscal[i]) : 0));
+  // num mês sem guia própria (sem faturamento no mês anterior), só o valor da guia atrasada com a multa e os juros dela
+  const ultima = das.reduce((u, l) => (l[0] > u ? l[0] : u), '');
+  const soAtrasada = (j: number, valor: number) => j > 0 && !doFiscal[j] && a.ano + '-' + String(j).padStart(2, '0') <= ultima && !a.previstos.includes('das:' + j)
+    && a.meses[j].das >= valor * 0.95 && a.meses[j].das <= valor * 1.3;
   const previstos = [...a.previstos];
   const comDas = new Set<string>();
+  const usados = new Set<number>();
   const meses = a.meses.map((m, i) => {
     const valor = doFiscal[i];
     if (m.das || !valor) return m;
-    const pagoDepois = sobra.findIndex((v, j) => j > i && v >= valor * 0.95);
-    if (pagoDepois >= 0) { sobra[pagoDepois] -= valor; return m; }
+    const pagoDepois = sobra.findIndex((v, j) => j > i && (v >= valor * 0.95 || (!usados.has(j) && soAtrasada(j, valor))));
+    if (pagoDepois >= 0) { usados.add(pagoDepois); sobra[pagoDepois] = Math.max(0, sobra[pagoDepois] - valor); return m; }
     previstos.push('das:' + i);
     comDas.add(a.ano + '-' + String(i + 1).padStart(2, '0'));
     return { ...m, das: valor };

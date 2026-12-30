@@ -315,6 +315,16 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     if (plano.doGrupo(d, BEM) && !/DEPRECIA/.test(nome)) return 'ativo';
     return plano.doGrupo(d, /\bESTOQUES?\b|\bINSUMOS?\b/) ? 'compra' : null;
   };
+  /** em cada conta a pagar, mês a mês, o que veio de despesa ou compra que já conta pelo lançamento: o pagamento não a repete */
+  const jaLancado = new Map<number, number[]>();
+  const contaPeloLancamento = (lado: LadoDaDefis, c: LadoDaDefis | null) => resultado(lado)
+    && (LANCADAS.has(destinoPeloNome(plano, lado) ?? '') || ['usoConsumo', 'compra'].includes(compraDe(lado, c) ?? ''));
+  const anotar = (c: LadoDaDefis, mes: number, valor: number) => {
+    if (!c.classificador.startsWith('2') || plano.ehDisponivel(c)) return;
+    let x = jaLancado.get(c.reduzida);
+    if (!x) jaLancado.set(c.reduzida, x = doze());
+    x[mes] += valor;
+  };
   /** a despesa comprada a prazo de fornecedor; a que já conta pelo lançamento e a compra ficam nas regras delas */
   const aPrazo = (lado: LadoDaDefis, mes: number, valor: number) => {
     if (resultado(lado) && !LANCADAS.has(destinoPeloNome(plano, lado) ?? '') && !compraDe(lado, null)) pagar(lado, mes, valor);
@@ -327,6 +337,8 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       const valor = emCentavos(l.valor);
       if (l.debito && l.credito) {
         const d = plano.ehDisponivel(l.debito), c = plano.ehDisponivel(l.credito);
+        if (contaPeloLancamento(l.debito, l.credito)) anotar(l.credito, mes, valor);
+        else if (contaPeloLancamento(l.credito, l.debito)) anotar(l.debito, mes, -valor);
         if (c && !d) pagar(l.debito, mes, valor);
         else if (d && !c) entrar(l.credito, mes, valor);
         else if (!d && !c && plano.ehAdiantamento(l.credito) && !plano.ehAdiantamento(l.debito)) pagar(l.debito, mes, valor);
@@ -347,19 +359,22 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       const noDisponivel = soma(cred) - soma(credFora);
       const deFornecedor = soma(cred.filter(x => plano.ehFornecedor(x.lado)));
       if (deFornecedor && soma(deb) === soma(cred)) deb.forEach(x => aPrazo(x.lado, mes, Math.round(x.valor * deFornecedor / soma(deb))));
+      const lancado = soma(deb.filter(x => contaPeloLancamento(x.lado, null)));
+      if (lancado && soma(deb) === soma(cred)) cred.forEach(x => anotar(x.lado, mes, Math.round(x.valor * lancado / soma(cred))));
       // a baixa de adiantamento conta como na partida simples: o dinheiro saiu antes
       const doAdiantamento = debFora.length && !debFora.some(x => plano.ehAdiantamento(x.lado)) ? soma(cred.filter(x => plano.ehAdiantamento(x.lado))) : 0;
       if (!noDisponivel && !doAdiantamento && soma(deb) === soma(debFora)) continue;
       if (soma(deb) !== soma(cred)) { naoRepartido[mes] += noDisponivel; continue; }
       // o que saiu de verdade: o crédito no caixa e no banco menos o que entrou neles (transferência)
       const saiu = noDisponivel + doAdiantamento - (soma(deb) - soma(debFora));
-      const ratear = (l: typeof debFora, total: number) => { if (total) l.forEach(x => pagar(x.lado, mes, Math.round(x.valor * total / soma(l)))); };
       if (saiu > 0) {
         // o adiantamento é de quem trabalhou ou vendeu: não paga a guia que está na mesma partida
-        const daBaixa = Math.min(doAdiantamento, saiu);
         const semGuias = debFora.filter(x => !['fgts', 'gps', 'irrf'].includes(destinoPeloNome(plano, x.lado) ?? ''));
-        ratear(debFora, saiu - daBaixa);
-        ratear(semGuias.length ? semGuias : debFora, daBaixa);
+        const daBaixa = Math.min(doAdiantamento, saiu, soma(semGuias));
+        const baixas = debFora.map(x => (daBaixa && semGuias.includes(x) ? x.valor * daBaixa / soma(semGuias) : 0));
+        // o resto, que saiu do caixa e do banco, na proporção do que falta pagar de cada uma
+        const falta = soma(debFora) - daBaixa;
+        debFora.forEach((x, i) => pagar(x.lado, mes, Math.round(baixas[i] + (falta > 0 ? (x.valor - baixas[i]) * (saiu - daBaixa) / falta : 0))));
       }
       else if (saiu < 0) credFora.forEach(x => entrar(x.lado, mes, Math.round(x.valor * -saiu / soma(credFora))));
     }
@@ -374,8 +389,6 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   // conta de serviços tomados fica à parte, com o código reduzido negativo
   const lancados = new Map<number, { lado: LadoDaDefis; destino: ColunaDaDre; meses: number[] }>();
   const consignado = doze();
-  /** o que entrou em cada conta a pagar vindo de despesa que já conta pelo lançamento */
-  const jaLancado = new Map<number, number>();
   const entradas = { compra: 0, usoConsumo: 0, cte: 0, servico: 0, ativo: 0, devolucaoVenda: 0, transferencia: 0 } as Record<Entrada, number>;
   const saidas = { venda: 0, servico: 0, devolucaoCompra: 0, transferencia: 0 } as Record<Saida, number>;
   const dup = Array.from({ length: 12 }, () => ({ dupComercioPrazo: 0, dupComercioVista: 0, dupUsoPrazo: 0, dupUsoVista: 0, dupFretePrazo: 0, dupFreteVista: 0, dupAtivoPrazo: 0, dupAtivoVista: 0 }) as Record<ColunaDeDuplicata, number>);
@@ -397,7 +410,6 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
           let x = lancados.get(chave);
           if (!x) lancados.set(chave, x = { lado: d, destino: honorario ? 'honorarios' : destino as ColunaDaDre, meses: doze() });
           x.meses[mes] += valor;
-          if (c?.classificador.startsWith('2')) jaLancado.set(c.reduzida, (jaLancado.get(c.reduzida) ?? 0) + valor);
         }
         const tipo = compraDe(d, c);
         if (tipo && !honorario) {
@@ -441,21 +453,40 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   const pagoNoAno = noAno([...pagos.values()].filter(p => !lancados.has(p.lado.reduzida)).map(p => ({ destino: destinoPeloNome(plano, p.lado), meses: p.meses })));
   const pelaDespesa = (d: string) => LANCADAS.has(d) && (lancadoNoAno.get(d) ?? 0) >= (pagoNoAno.get(d) ?? 0) / 2;
 
+  /**
+   * O pagamento de uma conta a pagar menos o que já contou no lançamento, até o que foi lançado antes dele. A dívida que vinha
+   * do ano anterior sai na mesma proporção: era despesa do ano passado. O que sobra é despesa sem coluna, e conta no pagamento.
+   */
+  const semOJaLancado = (lado: LadoDaDefis, meses: number[]): number[] => {
+    const l = jaLancado.get(lado.reduzida);
+    if (!l) return meses;
+    const creditos = porMes.reduce((s, m) => s + (m?.lancamentos ?? []).reduce((x, y) => x + (y.credito?.reduzida === lado.reduzida ? emCentavos(y.valor) : 0), 0), 0);
+    const parte = creditos ? Math.min(1, Math.max(0, l.reduce((s, v) => s + v, 0)) / creditos) : 0;
+    let aAbater = Math.round(parte * Math.max(0, emCentavos(porMes[0]?.contas.find(c => c.tipo === 1 && c.reduzida === lado.reduzida)?.saldoAnterior ?? 0)));
+    return meses.map((v, i) => {
+      aAbater += l[i];
+      const abate = Math.max(0, Math.min(v, aAbater));
+      aAbater -= abate;
+      return v - abate;
+    });
+  };
+
   const pagas: ContaApurada[] = [...pagos.values()].filter(p => !lancados.has(p.lado.reduzida)).map(p => {
     const peloNome = destinoPeloNome(plano, p.lado);
     // o que já conta pelo lançamento, e o adiantamento (conta na baixa), não contam de novo no pagamento
     // a compra paga na hora e a devolução de venda já estão no quadro (e, a compra, nas duplicatas)
-    // a conta a pagar com outro nome (a "Água e Luz" paga em "Energia a pagar") contava duas vezes (30/12/2026)
-    const pagoAqui = p.meses.reduce((s, v) => s + v, 0);
-    const veioDaDespesa = pagoAqui > 0 && !PREVISTAS.has(peloNome ?? '') && (jaLancado.get(p.lado.reduzida) ?? 0) >= pagoAqui / 2;
-    const jaContado = (peloNome && pelaDespesa(peloNome)) || veioDaDespesa || plano.ehAdiantamento(p.lado) || (!peloNome && (resultado(p.lado) || plano.doGrupo(p.lado, BEM) || plano.doGrupo(p.lado, /\bESTOQUES?\b|\bINSUMOS?\b/)) && !!compraDe(p.lado, DO_CAIXA));
+    const jaContado = (peloNome && pelaDespesa(peloNome)) || plano.ehAdiantamento(p.lado) || (!peloNome && (resultado(p.lado) || plano.doGrupo(p.lado, BEM) || plano.doGrupo(p.lado, /\bESTOQUES?\b|\bINSUMOS?\b/)) && !!compraDe(p.lado, DO_CAIXA));
     const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome ?? destinoDoResto(plano, p.lado));
-    p.meses.forEach((v, i) => {
+    // a conta a pagar com outro nome (a "Água e Luz" paga em "Energia a pagar") contava duas vezes (30/12/2026)
+    const abate = ajustes[p.lado.reduzida] === undefined && destino !== 'fora' && destino !== 'fornecedores' && destino !== 'emprestimo' && !PREVISTAS.has(destino);
+    const meses = abate ? semOJaLancado(p.lado, p.meses) : p.meses;
+    if (p.meses.some(Boolean) && !meses.some(Boolean)) return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino: 'fora', base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
+    meses.forEach((v, i) => {
       if (destino === 'fornecedores') fornecedores[i] += v;
       else if (destino === 'emprestimo') emprestimosPagos[i] += v;
       else if (destino && destino !== 'fora') valores[i][destino] += v;
     });
-    return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
+    return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, base: 'pago', meses: meses.map(emReais), total: somaDe(meses) };
   });
   // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence depois
   const apurado = new Map<number, { destino: ColunaDaDre; meses: number[] }>();

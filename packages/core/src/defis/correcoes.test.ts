@@ -55,6 +55,36 @@ describe('o contábil', () => {
     expect(soma('Internet', contas15)).toEqual([0, 0, 90, 0]);
     expect(soma('Brindes', contas15)).toEqual([0, 0, 0, 90]);
   });
+  describe('a conta a pagar de várias despesas', () => {
+    const aPagar = lado(16, '2.1.3.002', 'Contas a Pagar'), internet = lado(24, '3.2.005', 'Internet'), brindes = lado(26, '3.2.007', 'Brindes');
+    const ver = (...m: ReturnType<typeof mes>[]) => apurarDefis(2026, m).meses.map(x => [x.internet, x.outros]);
+    it('só o que já contou no lançamento sai do pagamento', () => {
+      for (const [a, b] of [[90, 90], [60, 40], [40, 60]]) expect(ver(mes(1, l(internet, aPagar, a), l(brindes, aPagar, b)), mes(2, l(aPagar, banco, a + b))).slice(0, 2)).toEqual([[a, 0], [0, b]]);
+    });
+    it('o pagamento não abate o que só foi lançado depois dele', () => {
+      expect(ver(mes(1, l(aPagar, banco, 50)), mes(2, l(internet, aPagar, 90)), mes(3, l(aPagar, banco, 90))).slice(0, 3)).toEqual([[0, 50], [90, 0], [0, 0]]);
+    });
+    it('a internet de dezembro paga em janeiro é despesa do ano passado', () => {
+      const janeiro = { ...mes(1, l(aPagar, banco, 90), l(internet, aPagar, 95)), contas: [...contas, { reduzida: 16, classificador: '2.1.3.002', descricao: 'Contas a Pagar', tipo: 1, saldoAnterior: 90, saldoAtual: 95 }] };
+      expect(ver(janeiro).slice(0, 1)).toEqual([[95, 0]]);
+    });
+    it('na partida em linhas separadas também', () => {
+      expect(ver(mes(1, l(internet, null, 90), l(null, aPagar, 90)), mes(2, l(aPagar, banco, 90))).slice(0, 2)).toEqual([[90, 0], [0, 0]]);
+      const servico = lado(27, '3.2.008', 'Serviços de Terceiros'), iss = lado(19, '2.1.4.002', 'ISS retido a recolher');
+      const m = apurarDefis(2026, [mes(1, l(servico, null, 1000), l(null, fornecedor, 950), l(null, iss, 50)), mes(2, l(iss, banco, 50), l(fornecedor, banco, 950))]);
+      expect([m.meses[0].servicosTomados, m.meses[1].outros, m.fornecedores[1]]).toEqual([1000, 0, 950]);
+    });
+    it('o combustível lançado contra ela conta só na duplicata, e a despesa estornada não abate', async () => {
+      const a = apurarDefis(2026, [mes(1, l(combustivel, aPagar, 900)), mes(2, l(aPagar, banco, 900))]);
+      expect([a.contabil.duplicatas[0].dupUsoPrazo, a.meses[1].outros]).toEqual([900, 0]);
+      expect(ver(mes(1, l(internet, aPagar, 90), l(aPagar, internet, 90), l(brindes, aPagar, 40)), mes(2, l(aPagar, banco, 40)))[1]).toEqual([0, 40]);
+    });
+  });
+  it('a folha e a guia quitadas juntas, com adiantamento, ficam cada uma com o seu valor', () => {
+    const guia = lado(14, '2.1.2.004', 'FGTS a Recolher');
+    const m = apurarDefis(2026, [mes(1, l(salarios, null, 1000), l(guia, null, 1000), l(null, adiantado, 500), l(null, banco, 1500))]).meses[0];
+    expect([m.salario, m.fgts]).toEqual([1000, 1000]);
+  });
   it('a depreciação não é gasto do mês', () => {
     expect(apurarDefis(2026, [mes(1, l(lado(25, '3.2.006', 'Depreciação de rede de esgoto'), lado(5, '1.2.1.001', 'Depreciação acumulada'), 26))]).meses[0].agua).toBe(0);
   });
@@ -78,6 +108,11 @@ describe('o contábil', () => {
     const atrasado = comODas(apurarDefis(2026, [paga(1, 70), paga(3, 92), paga(4, 60)]), das);
     expect(atrasado.meses.slice(0, 4).map(m => m.das)).toEqual([70, 0, 92, 60]);
     expect(atrasado.previstos).toEqual([]);
+    // janeiro pago em março, e março sem guia própria (fevereiro não faturou)
+    const semFevereiro = das.filter(x => x[0] !== '2026-02');
+    expect(comODas(apurarDefis(2026, [paga(1, 70), paga(3, 52), paga(4, 60)]), semFevereiro).meses.slice(0, 4).map(m => m.das)).toEqual([70, 0, 52, 60]);
+    // um valor bem maior é a guia do próprio mês que falta no Fiscal
+    expect(comODas(apurarDefis(2026, [paga(1, 70), paga(3, 200), paga(4, 60)]), semFevereiro).meses.slice(0, 4).map(m => m.das)).toEqual([70, 51, 200, 60]);
   });
   it('o estorno do imposto sobre a venda não é venda', () => {
     expect(apurarDefis(2026, [mes(1, l(banco, venda, 1000), l(salarios, simples, 20))]).contabil.saidas.venda).toBe(1000);
