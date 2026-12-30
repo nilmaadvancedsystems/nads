@@ -22,6 +22,7 @@ import { oculto } from '../dados/ocultos';
 import { pedidosFeitos } from '../dados/pedidosFeitos';
 import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
+import { adiarRenovacao, linkDaRenovacao, pedeRenovacao } from '../dados/avisoDoCertificado';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
@@ -317,6 +318,14 @@ export function useAreaCliente() {
     if (area.carregado && area.valido && token && !politicaPendente && (verPolitica || !jaViuOTutorial(token))) setTutorial(window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
   }, [area.carregado, area.valido, token, politicaPendente, verPolitica]);
 
+  // o certificado vencido (30/12/2026): depois da política e do tutorial, um de cada vez. No exemplo, só com ?certificado no endereço
+  const [certAdiado, setCertAdiado] = useState('');
+  const verCert = area.exemplos && typeof location !== 'undefined' && new URLSearchParams(location.search).has('certificado');
+  const cert = verCert && area.certificado ? { ...area.certificado, validoAte: '2026-12-18' } : area.certificado;
+  const certVencido = area.carregado && area.valido && !area.pedeLogin && !!token && !politicaPendente && !tutorial && certAdiado !== token
+    && pedeRenovacao(token, cert, hoje) ? cert : null;
+  const adiarCert = () => { if (certVencido) { adiarRenovacao(token, certVencido); setCertAdiado(token); } };
+
   // o sino: o que pede atenção; "Marcar como lidas" esconde as que já estavam lá. Desde 17/11/2026 (ficha
   // aviso-de-resposta do plano do Acessórias) o lido fica guardado neste aparelho e não volta a cada visita (sinoLido.ts)
   // cada notificação com o ícone e o tom pelo que é (12/11/2026: o sino refeito): a guia, os documentos, a resposta, o certificado
@@ -413,6 +422,10 @@ export function useAreaCliente() {
       ...listaDosPrimeiros,
       ocultar: () => setGuardado(ocultarPrimeirosPassos(token)),
       abrirTutorial,
+    },
+    certificadoVencido: certVencido && {
+      certificado: certVencido, cancelar: adiarCert,
+      renovar: () => { adiarCert(); window.open(linkDaRenovacao(certVencido), '_blank', 'noopener'); },
     },
     busca: {
       aberta: buscaAberta, abrir: () => setBuscaAberta(true), fechar: () => { setBuscaAberta(false); setTermoDaBusca(''); }, inicial: termoDaBusca,

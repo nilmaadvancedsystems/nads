@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHref, useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
 import { BuscaGeral } from '../partes/BuscaGeral';
+import { JanelaDoCertificado } from '../partes/JanelaDoCertificado';
 import { Tutorial } from '../partes/Tutorial';
 import { AjudaDaTelaContexto } from '../partes/AjudaDaTela';
 import { TelaAbertaContexto } from '../partes/MarcaDaTela';
@@ -330,6 +331,8 @@ function Area() {
       {valido && <Conversinha vm={conversa} />}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar}
         key={vm.tutorial.passos[0]?.id} telas={vm.tutorial.telas} jaViu={vm.tutorial.jaViu} abrirTela={vm.tutorial.abrirTela} />}
+      {vm.certificadoVencido && <JanelaDoCertificado {...vm.certificadoVencido}
+        {...(vm.exemplos ? { renovar: () => { vm.certificadoVencido?.cancelar(); toast('Na versão de exemplo o WhatsApp não abre.'); } } : {})} />}
       {vm.busca.aberta && <BuscaGeral inicial={vm.busca.inicial} indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}
       {valido && (

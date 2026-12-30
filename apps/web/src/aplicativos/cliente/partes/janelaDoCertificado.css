@@ -1,0 +1,6 @@
+/* O certificado vencido: a mesma janela do Recalcular, mais estreita e só com o texto */
+.cli-app.cli-rec.cli-cert{width:min(460px,100%);}
+.cli-app.cli-cert p{margin:0;font-size:16px;line-height:1.5;color:var(--ink-muted);}
+.cli-app.cli-cert p + p{margin-top:10px;}
+.cli-app.cli-cert p b{color:var(--ink);font-weight:600;}
+.cli-app.cli-cert footer{margin-top:6px;}
