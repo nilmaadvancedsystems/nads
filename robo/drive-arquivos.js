@@ -310,6 +310,31 @@ async function enviarArquivoRetomavel(o) {
   return { retomou: false, bytes: total };
 }
 
+// O arquivo grande que já está no disco (30/12/2026, o envio de até 200 MB do nads): o mesmo cuidado do salvarArquivoComId
+// (nunca sobrescreve; o mesmo conteúdo de novo não é gravado duas vezes; nome repetido vira "nome (2)"), mas sem o arquivo
+// na memória: o md5 vem calculado de quem gravou o disco e o envio é o retomável, em partes de 8 MB.
+// Devolve { nome, jaEstava }.
+async function salvarArquivoDoDisco(drive, pastaId, nome, caminho, md5DoArquivo, o) {
+  o = o || {};
+  const enviar = o.enviar || enviarArquivoRetomavel;
+  const tamanho = require('fs').statSync(caminho).size;
+  const limpo = sanitizar(nome);
+  const ponto = limpo.lastIndexOf('.');
+  const base = ponto > 0 ? limpo.slice(0, ponto) : limpo;
+  const ext = ponto > 0 ? limpo.slice(ponto) : '';
+  let candidato = limpo;
+  let n = 1;
+  for (;;) {
+    const existente = await filhoChamado(drive, pastaId, candidato, false);
+    if (!existente) break;
+    const igual = existente.md5Checksum ? existente.md5Checksum === md5DoArquivo : Number(existente.size) === tamanho;
+    if (igual) return { nome: existente.name || candidato, jaEstava: true };
+    candidato = base + ' (' + (++n) + ')' + ext;
+  }
+  await enviar(Object.assign({ caminho, pastaId, nome: candidato }, o.sessoesArquivo ? { sessoesArquivo: o.sessoesArquivo } : {}));
+  return { nome: candidato, jaEstava: false };
+}
+
 // Copia pro Drive o que existe numa pasta do disco e ainda não existe lá,
 // subpasta por subpasta. É como o backup chega ao Drive quando o robô roda na
 // nuvem: ele grava no disco da máquina (como sempre gravou no G:) e esta
@@ -373,5 +398,5 @@ function getDrive() {
 
 module.exports = { cabecalho,
   PASTA_RAIZ, sanitizar, getDrive, pastaDoCliente, salvarArquivo, salvarArquivoComId, copiaJaNaOrigem, pastaRaiz, mesmoConteudo,
-  garantirCaminho, garantirPasta, espelharPasta, enviarArquivoRetomavel,
+  garantirCaminho, garantirPasta, espelharPasta, enviarArquivoRetomavel, salvarArquivoDoDisco,
 };

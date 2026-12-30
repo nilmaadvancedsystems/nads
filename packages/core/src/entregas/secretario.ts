@@ -10,10 +10,15 @@ import { semAcento } from './documentos';
 
 /** Cada pedaço cabe folgado num documento do banco (limite de 1 MiB). */
 export const TAMANHO_DA_PARTE = 900 * 1024;
-/** Até quanto um arquivo vai por aqui. */
+/** Até quanto vai o arquivo lido inteiro na memória (o anexo de notificação, o arquivo para o cliente, o Mandei). */
 export const MAX_ENVIO = 25 * 1024 * 1024;
-/** O "Enviar para o Claudio Secretário" (30/12/2026: "da pra aumentar um pouco isso ai?"). O mesmo limite está na regra do banco e no robô (robo/envios-do-nads.js). */
-export const MAX_ENVIO_SECRETARIO = 50 * 1024 * 1024;
+/**
+ * O "Enviar para o Claudio Secretário" da Tarefas › Drive. Em 30/12/2026 passou de 25 para 50 MB ("da pra aumentar um pouco isso
+ * ai?") e, no mesmo dia, para 200 MB (o Vitor: "para caber tbm uns 200mb"): a tela lê o arquivo aos pedaços (nunca inteiro na
+ * memória) e, acima de 50 MB, o robô junta no disco e sobe ao Drive em partes (robo/envios-do-nads.js, MAX_BYTES_GRANDE). O
+ * mesmo número está na regra do banco (firebase/entregas/firestore.rules, enviosSecretario): mudar um é mudar os três.
+ */
+export const MAX_ENVIO_SECRETARIO = 200 * 1024 * 1024;
 /** Quantos arquivos por vez. */
 export const MAX_ARQUIVOS_POR_ENVIO = 30;
 export const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
@@ -42,6 +47,25 @@ export interface DestinoDoEnvio {
 }
 
 export interface ArquivoParaEnviar { nome: string; bytes: Uint8Array }
+/** O arquivo lido aos pedaços (o File do navegador pelo slice): o de 200 MB não cabe inteiro na memória da aba. */
+export interface ArquivoAosPedacos { nome: string; tamanho: number; ler(inicio: number, fim: number): Promise<Uint8Array> }
+export type ArquivoDoEnvio = ArquivoParaEnviar | ArquivoAosPedacos;
+
+/** Qualquer arquivo do envio como leitura aos pedaços. */
+export function aosPedacos(a: ArquivoDoEnvio): ArquivoAosPedacos {
+  if ('ler' in a) return a;
+  const { bytes } = a;
+  return { nome: a.nome, tamanho: bytes.length, ler: (inicio, fim) => Promise.resolve(bytes.subarray(inicio, fim)) };
+}
+
+/** Em quantos pedaços o arquivo sobe. */
+export const quantasPartes = (tamanho: number, parte = TAMANHO_DA_PARTE) => Math.ceil(Math.max(0, tamanho) / parte);
+
+/** "37%" do que já subiu (nunca 100% antes da última parte). */
+export function porcentoDoEnvio(enviadas: number, partes: number): string {
+  if (!(partes > 0)) return '';
+  return Math.min(enviadas >= partes ? 100 : 99, Math.floor((Math.max(0, enviadas) / partes) * 100)) + '%';
+}
 
 export interface AndamentoDoEnvio {
   status: 'enviando' | 'pendente' | 'gravando' | 'pronto' | 'erro';
