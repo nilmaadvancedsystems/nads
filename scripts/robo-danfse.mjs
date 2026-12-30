@@ -37,6 +37,9 @@ const codigo = [
   'export { guiasDoFgtsDasLinhas, linhasDaGuiaDoFgts } from ' + caminho('packages/core/src/tarefas/regras/fgts.ts') + ';',
   // o Faturamento da Área do Cliente (12/11/2026): os 12 meses de cada empresa pelas notas emitidas no SIEG
   'export { faturamentoDoCliente, competenciasDoFaturamento, entradasDosExtratos, comOBanco, lancamentosDoMes } from ' + caminho('packages/core/src/areaCliente/faturamento.ts') + ';',
+  // a receita pelas notas escrituradas no Alterdata (30/12/2026, robo/faturamento-alterdata.js)
+  'export { juntarAnosDoAlterdata } from ' + caminho('packages/core/src/tarefas/sieg/doAlterdata.ts') + ';',
+  'export { lerTotaisDoFiscal, FORMATO_DOS_TOTAIS } from ' + caminho('packages/core/src/defis/totais.ts') + ';',
   'export { notasDoMes, listaDeNotasDoMes } from ' + caminho('packages/core/src/areaCliente/notasDoMes.ts') + ';',
   // o faturamento fiel do Simples pela Receita (25/11/2026, robo/ecac-pgdas.js): o extrato do PGDAS-D, o resumo por empresa
   // e a janela do e-CAC (23h às 8h)

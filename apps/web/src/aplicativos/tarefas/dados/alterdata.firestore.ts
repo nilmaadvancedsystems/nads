@@ -9,7 +9,7 @@
 //   - defisDigitado/{codigo}_{ano}: o aluguel e o parcelamento digitados na DEFIS (grava quem vê a planilha);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
 import { defis } from '@nads/core';
-import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, doc, getDoc, getDocsFromServer, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
@@ -108,6 +108,20 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
 
   // os totais do Fiscal e do DP (DEFIS): lidos uma vez por dia, empresa e ano (o robô grava de noite). Sem documento, sem a
   // regra publicada ou fora do formato, a planilha sai só pelo contábil
+  const todosDoAno = new Map<string, Promise<ReadonlyMap<number, defis.TotaisDoFiscal>>>();
+  const lerTodosDoAno = async (ano: number): Promise<ReadonlyMap<number, defis.TotaisDoFiscal>> => {
+    const saida = new Map<number, defis.TotaisDoFiscal>();
+    try {
+      // do servidor: sem internet, a consulta comum devolve vazio sem avisar e a relação sairia só com o SIEG
+      const s = await getDocsFromServer(query(collection(db, defis.COLECAO_DOS_TOTAIS), where('ano', '==', ano)));
+      for (const x of s.docs) {
+        const d = x.data();
+        // o documento torto fica de fora sozinho
+        try { if (d.formato === defis.FORMATO_DOS_TOTAIS) saida.set(Number(d.codigo), defis.lerTotaisDoFiscal(texto(d.json))); } catch { /* a empresa fica com o SIEG */ }
+      }
+    } catch (e) { if ((e as { code?: string }).code !== 'permission-denied') throw e; }
+    return saida;
+  };
   const leitorDeTotais = <T>(colecao: string, formato: string, ler: (json: string) => T) => {
     const lidos = new Map<string, TotaisGuardados<T>>();
     const falhas = new Map<string, number>();
@@ -165,6 +179,15 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     },
     quem: () => quem()?.nome || '',
     totaisDoFiscal: leitorDeTotais(defis.COLECAO_DOS_TOTAIS, defis.FORMATO_DOS_TOTAIS, defis.lerTotaisDoFiscal),
+    todosOsTotaisDoFiscal(ano) {
+      const chave = ano + '|' + diaDosTotais();
+      const ja = todosDoAno.get(chave);
+      if (ja) return ja;
+      const p = lerTodosDoAno(ano);
+      todosDoAno.set(chave, p);
+      p.catch(() => todosDoAno.delete(chave));
+      return p;
+    },
     totaisDoDp: leitorDeTotais(defis.COLECAO_DO_DP, defis.FORMATO_DO_DP, defis.lerTotaisDoDp),
     digitadoDaDefis(codigo, ano) {
       const id = codigo + '_' + ano;

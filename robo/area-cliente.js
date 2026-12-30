@@ -363,6 +363,9 @@ function iniciarAreaDoCliente(db, log) {
   const pedidosFgts = new Map();      // id → pedido pronto
   const saidasSieg = new Map();       // '<código>_<AAAA-MM>' → as saídas do SIEG do mês (o Faturamento)
   const pgdasPorCodigo = new Map();   // código → o resumo do PGDAS-D da empresa (pgdas/{código}, o robô do e-CAC; 25/11/2026)
+  // as notas escrituradas no Alterdata, pelo backup (30/12/2026): a receita de cada mês, de todas as empresas
+  const escriturado = require('./faturamento-alterdata').criarFaturamentoAlterdata({ db, core: doCore, log,
+    aoMudar: codigos => { for (const c of codigos) for (const t of tokensDaEmpresa(c)) fila.add(t); agendar(); } });
   const notasDoMesSieg = new Map();   // '<código>_<AAAA-MM>' → o resumo das notas do mês (o painel do mês; a nota não fica)
   // as notas de entrada com a destinação (30/12/2026)
   const entradas = require('./area-cliente-entradas').criarEntradas({ db, core: () => doCore(), gravar: (...a) => gravar(...a), espelhoDe: t => espelhoDe(t), tokenValido: R.tokenValido, lerXmls: (c, m) => xmlsDoMes(c, m), log,
@@ -1113,16 +1116,18 @@ function iniciarAreaDoCliente(db, log) {
     // o acervo do escritório (a pasta fixa DO ESCRITÓRIO): um erro aqui não para o resto do espelho
     try { gravados += await espelharDoEscritorio(token, empresas); } catch (e) { log('Do escritório: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     // o Faturamento: os 12 meses de cada empresa pelas notas emitidas no SIEG; sem nenhum mês, o resumo sai. Com o PGDAS-D
-    // que o robô do e-CAC trouxe (25/11/2026), o total do mês é a receita declarada à Receita
+    // que o robô do e-CAC trouxe (25/11/2026), o total do mês é a receita declarada à Receita; sem ele, vale o escriturado no
+    // Alterdata (30/12/2026). Enquanto o Alterdata não foi lido, fica o faturamento que já estava lá
     try {
       const P = doCore();
       const fat = P.faturamentoDoCliente(empresas.map(e => ({ codigo: e.codigo, nome: e.nome, regime: e.regime || '' })), P.competenciasDoFaturamento(hoje),
-        (c, m) => saidasSieg.get(c + '_' + m), hoje, (c, m) => notasDoMesSieg.get(c + '_' + m), c => pgdasPorCodigo.get(Number(c)) || null);
+        (c, m) => saidasSieg.get(c + '_' + m), hoje, (c, m) => notasDoMesSieg.get(c + '_' + m), c => pgdasPorCodigo.get(Number(c)) || null, c => escriturado.receita(c));
       const ref = espelhoDe(token).collection('resumo').doc('faturamento');
       // o que entrou no banco em cada mês, pelos extratos que o escritório leu (13/11/2026); sem acesso, o faturamento segue sem
       const banco = fat ? await entradasDoBanco(empresas) : new Map();
       const fatComBanco = fat && banco.size ? P.comOBanco(fat, c => banco.get(c) || null) : fat;
-      if (fatComBanco) { if (await gravar(token, 'resumo/faturamento', fatComBanco, 'faturamento')) gravados++; }
+      if (!escriturado.pronto()) log('Faturamento: ' + (link.nome || token.slice(0, 6)) + ' espera os totais do Alterdata');
+      else if (fatComBanco) { if (await gravar(token, 'resumo/faturamento', fatComBanco, 'faturamento')) gravados++; }
       else if (await hashAtual(ref, token + '/resumo/faturamento')) { await ref.delete(); hashes.set(token + '/resumo/faturamento', ''); }
       // os lançamentos de cada mês com extrato (os últimos 6), um documento por empresa e mês (13/11/2026)
       for (const emp of empresas) {
@@ -1440,6 +1445,8 @@ function iniciarAreaDoCliente(db, log) {
     primeirasSaidas = false;
     agendar();
   }, log, () => { saidasInteiras = true; });
+
+  escriturado.iniciar();
 
   // o PGDAS-D de cada empresa (25/11/2026, robo/ecac-pgdas.js): um documento por empresa, que muda uma vez por noite
   let primeiroPgdas = true;

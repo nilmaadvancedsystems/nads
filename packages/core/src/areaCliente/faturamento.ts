@@ -8,6 +8,7 @@
 import * as XLSX from 'xlsx';
 import type { SaidasSieg } from '../tarefas/sieg';
 import type { NotasDoMes } from './notasDoMes';
+import { FONTE_ALTERDATA_CURTA, type ReceitaDoAlterdata, receitaDoMes } from '../tarefas/sieg/doAlterdata';
 import { FONTE_SIEG, mesesDoDetalhe } from '../tarefas/sieg/faturamento';
 import { faturamentoSoPeloPgdas, FONTE_RECEITA, type PgdasDaEmpresa } from '../tarefas/pgdas/resumo';
 
@@ -27,6 +28,8 @@ export interface MesDoFaturamento {
    * baixa: quando vem, o total do mês é ela (o número que a Receita tem); as notas (nfe, nfce, séries) continuam do SIEG
    */
   receita?: { valor: number; rbt12: number | null; consultadoEm: string };
+  /** o total veio das notas escrituradas no Alterdata, pelo backup (30/12/2026); as notas (nfe, nfce, séries) continuam do SIEG */
+  escriturado?: boolean;
   /** o DAS do mês pelo PGDAS-D (28/12/2026), para o mês a mês dos impostos quando a guia não está na Área */
   das?: number;
   /** contra o mês anterior com dado, em % */
@@ -83,7 +86,8 @@ export function competenciasDoFaturamento(hoje: Date): string[] {
 export function faturamentoDoCliente(empresas: readonly { codigo: number; nome: string; regime?: string }[], competencias: readonly string[],
   saidas: (codigo: number, competencia: string) => SaidasSieg | null | undefined, agora: Date,
   notas?: (codigo: number, competencia: string) => NotasDoMes | null | undefined,
-  pgdas?: (codigo: number) => PgdasDaEmpresa | null | undefined): ResumoDoFaturamento | null {
+  pgdas?: (codigo: number) => PgdasDaEmpresa | null | undefined,
+  alterdata?: (codigo: number) => ReceitaDoAlterdata | null | undefined): ResumoDoFaturamento | null {
   let consultas: string[] = [];
   const comDado = empresas
     .map((e): FaturamentoDaEmpresa => ({ codigo: e.codigo, nome: e.nome, regime: e.regime ?? '', meses: mesesDoDetalhe(competencias, c => saidas(e.codigo, c)).map((m): MesDoFaturamento => ({
@@ -94,17 +98,19 @@ export function faturamentoDoCliente(empresas: readonly { codigo: number; nome: 
     .map(e => ({ ...e, meses: comServicos(e.meses) }))
     .map(e => {
       const pg = pgdas?.(e.codigo);
-      if (!pg) return e;
-      if (pg.consultadoEm) consultas = [...consultas, pg.consultadoEm];
-      return { ...e, meses: comAReceita(e.meses, pg, faturamentoSoPeloPgdas(e.regime, pg)) };
+      const escriturado = alterdata?.(e.codigo);
+      if (!pg && !escriturado) return e;
+      if (pg?.consultadoEm) consultas = [...consultas, pg.consultadoEm];
+      return { ...e, meses: comAReceita(e.meses, pg ?? null, escriturado ?? null, faturamentoSoPeloPgdas(e.regime, pg), agora) };
     })
     .filter(e => e.meses.some(m => m.total != null));
   if (!comDado.length) return null;
   const daReceita = comDado.some(e => e.meses.some(m => m.receita));
-  const soReceita = daReceita && comDado.every(e => e.meses.every(m => m.total == null || m.receita));
-  const sieg = FONTE_SIEG;
+  const meses = comDado.flatMap(e => e.meses).filter(m => m.total != null);
+  // "Receita (PGDAS-D), notas escrituradas e SIEG…": só o que foi usado
+  const usadas = [daReceita && FONTE_RECEITA, meses.some(m => m.escriturado) && 'notas escrituradas', meses.some(m => !m.receita && !m.escriturado) && FONTE_SIEG].filter((x): x is string => !!x);
   return {
-    empresas: comDado, fonte: soReceita ? FONTE_RECEITA : daReceita ? FONTE_RECEITA + ' e ' + sieg : sieg, atualizadoEm: agora.toISOString(),
+    empresas: comDado, fonte: usadas.length > 1 ? usadas.slice(0, -1).join(', ') + ' e ' + usadas[usadas.length - 1] : usadas[0] ?? FONTE_SIEG, atualizadoEm: agora.toISOString(),
     ...(daReceita && consultas.length ? { receitaConsultadaEm: consultas.sort()[consultas.length - 1] } : {}),
   };
 }
@@ -126,18 +132,19 @@ function comServicos(meses: readonly MesDoFaturamento[]): MesDoFaturamento[] {
 }
 
 /**
- * o mês com a receita do PGDAS-D (o total passa a ser ela) e a variação refeita pelos totais novos; soReceita (o Simples,
- * 25/11/2026): o mês sem o PGDAS-D fica sem total, mesmo com nota no SIEG
+ * o mês com o número que vale (a ordem é a de receitaDoMes: o PGDAS-D, o Alterdata, o SIEG) e a variação refeita pelos totais
+ * novos; semSieg (o Simples com o PGDAS-D, 25/11/2026): o mês não cai para as notas do SIEG
  */
-function comAReceita(meses: readonly MesDoFaturamento[], pg: PgdasDaEmpresa, soReceita: boolean): MesDoFaturamento[] {
+function comAReceita(meses: readonly MesDoFaturamento[], pg: PgdasDaEmpresa | null, escriturado: ReceitaDoAlterdata | null, semSieg: boolean, hoje: Date): MesDoFaturamento[] {
   let anterior: number | null = null;
   return meses.map(m => {
-    const r = pg.meses[m.competencia];
-    const total = r ? r.receita : soReceita ? null : m.total;
+    const r = pg?.meses[m.competencia];
+    const vale = receitaDoMes({ competencia: m.competencia, hoje, declarada: r?.receita, semSieg, alterdata: escriturado?.[m.competencia], sieg: m.total });
+    const total = vale ? vale.valor : null;
     const variacao = total != null && anterior != null && anterior > 0 ? Math.round(((total - anterior) / anterior) * 1000) / 10 : null;
     if (total != null) anterior = total;
     const das = r?.das?.valor ?? r?.das?.pagamento?.valor ?? 0;
-    return { ...m, total, variacao, ...(r ? { receita: { valor: r.receita, rbt12: r.rbt12, consultadoEm: r.consultadoEm } } : {}), ...(das > 0 ? { das } : {}) };
+    return { ...m, total, variacao, ...(vale?.fonte === FONTE_ALTERDATA_CURTA ? { escriturado: true } : {}), ...(r ? { receita: { valor: r.receita, rbt12: r.rbt12, consultadoEm: r.consultadoEm } } : {}), ...(das > 0 ? { das } : {}) };
   });
 }
 
@@ -289,7 +296,8 @@ export function detalheDoMes(meses: readonly MesDoFaturamento[], competencia: st
   const doAno = somaDos(meses.filter(m => m.competencia.startsWith(ano + '-') && m.competencia <= atual));
   return {
     mes, emAndamento: competencia === atual,
-    ticketMedio: total != null && mes.notas > 0 ? centavos(total / mes.notas) : null,
+    // a média é das notas que chegaram: o total pode ser o da Receita ou o da escrituração (30/12/2026)
+    ticketMedio: total != null && mes.notas > 0 ? centavos(((mes.nfe ?? 0) + (mes.nfce ?? 0) + (mes.nfse ?? 0)) / mes.notas) : null,
     anterior: total == null ? null : comparar(total, antes),
     anoPassado: total == null ? null : comparar(total, meses.find(m => m.competencia === (Number(ano) - 1) + competencia.slice(4))),
     noAno: total != null && doAno > 0 ? Math.round((total / doAno) * 1000) / 10 : null,
