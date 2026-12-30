@@ -246,18 +246,18 @@ export const NOVIDADES = {
    *  no cadastro da empresa, pode tirar daqui"; "Conta contabil da bandeira, ja tem no balancete, ja puxa isso de uma vez"): só no dev */
   'bandeiras-no-cadastro': { desde: '21/12/2026', aprovada: false },
   /** a relação de documentos por empresa: no cadastro (Área do Cliente) e a conferência da equipe (29/12/2026: "na empresa, vai existir
-   *  uma configuracao de relacao de documentos"; "vai ter uma tela pra quem for colaborador... checar esses itens"): só no dev */
-  'relacao-de-documentos': { desde: '29/12/2026', aprovada: false },
+   *  uma configuracao de relacao de documentos"; "vai ter uma tela pra quem for colaborador... checar esses itens"); publicada em 30/12/2026 ("Publica as telas"). Configurar é só do desenvolvedor */
+  'relacao-de-documentos': { desde: '29/12/2026', aprovada: true },
   /** Configurações › Desenvolvedor › Gestão de documentos: o que cada empresa manda por mês e o liga/desliga do checklist dela. Só o
    *  desenvolvedor vê; publicada em 30/12/2026 ("Publica os dois") */
   'gestao-de-documentos': { desde: '30/12/2026', aprovada: true },
   /** o que o cliente manda e pede na Área do Cliente chegando legível para a equipe (29/12/2026: "A interface e do nads, apenas faca
    *  de como as informacoes chegam para o usuario da contabilidade"): no Hoje, os arquivos do mês juntos por empresa, o que é e o que
-   *  fazer; nas Solicitações, o pedido em campos e o recálculo guia a guia; nos Documentos, o documento, o mês e o banco: só no dev */
-  'chegada-da-area-do-cliente': { desde: '29/12/2026', aprovada: false },
+   *  fazer; nas Solicitações, o pedido em campos e o recálculo guia a guia; nos Documentos, o documento, o mês e o banco; publicada em 30/12/2026 ("Publica as telas") */
+  'chegada-da-area-do-cliente': { desde: '29/12/2026', aprovada: true },
   /** o pedido de admissão, férias ou demissão fica "Vista pelo DP" para o cliente quando alguém do DP abre a solicitação
-   *  (29/12/2026: "deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp"): só no dev */
-  'visto-pelo-dp': { desde: '29/12/2026', aprovada: false },
+   *  (29/12/2026: "deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp"); publicada em 30/12/2026 ("Publica as telas") */
+  'visto-pelo-dp': { desde: '29/12/2026', aprovada: true },
   /** as Particularidades do Cadastro da empresa sem o dropdown: o Contábil e o Fiscal sempre abertos, com o título em cima (Vitor,
    *  21/12/2026: "deixa sem o dropdown, nao gostei"): só no dev */
   'particularidades-abertas': { desde: '21/12/2026', aprovada: false },

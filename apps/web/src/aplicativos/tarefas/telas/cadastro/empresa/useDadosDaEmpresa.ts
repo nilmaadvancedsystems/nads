@@ -22,7 +22,8 @@ export function useDadosDaEmpresa(rota: string) {
   const operador = useOperador().operador;
   const zap = useChaveDoWhatsapp();
   const comSci = useNovidade('sci-no-cadastro');
-  const comRelacao = useNovidade('relacao-de-documentos');
+  // configurar o que a empresa manda é só do desenvolvedor (30/12/2026: "para que o desenvolvedor configure"); a equipe só confere
+  const comRelacao = useNovidade('relacao-de-documentos') && !!operador?.desenvolvedor;
   // nos exemplos (só com o modo dev), o papel do robô da Área do Cliente: a relação do cadastro da empresa de teste vai para o
   // cliente de exemplo, pela mesma função que o robô usa (null = o checklist está desligado nela)
   const paraOExemplo = !noBanco && !c.carregando && c.cadastro.codigo === demo.EMPRESA_DEMO.codigo ? JSON.stringify(areaCliente.relacaoDoCadastro(c.cadastro, new Date())) : '';
@@ -258,7 +259,7 @@ export function useDadosDaEmpresa(rota: string) {
     segmentosFiscais: empresas.cadastro.SEGMENTOS_FISCAIS,
     maxTextoDoFiscal: empresas.cadastro.MAX_TEXTO_DO_FISCAL,
     definirFiscal,
-    /** o que o cliente manda por mês (só no modo dev): os itens pelo segmento e pelos bancos, marcados menos os tirados */
+    /** o que o cliente manda por mês (só o desenvolvedor vê): os itens pelo segmento e pelos bancos, marcados menos os tirados */
     relacao: comRelacao
       ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
       : null,
