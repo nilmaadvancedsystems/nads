@@ -34,7 +34,7 @@ if (require('./ocupado').esperarAtualizacao((...m) => console.log(new Date().toL
 require('./fuso.js');
 // as leituras do G: em paralelo (o arquivador novo confere 16 arquivos de cada vez; o padrão do Node são 4 de uma vez para
 // tudo, disco e DNS juntos). Precisa vir antes de qualquer operação assíncrona de disco (23/10/2026)
-if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '24';
+if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '48';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

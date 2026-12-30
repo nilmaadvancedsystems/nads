@@ -15,18 +15,38 @@ const chave = s => String(s).normalize('NFC').toLowerCase();
 function criar(o) {
   const log = o.log || (() => {});
   const maxTam = o.maxTam || 20 * 1024 * 1024, validadeMs = o.validadeMs || 10 * 60000, pausaMs = o.pausaMs || 60000, tempoMs = o.tempoMs || 30000;
-  const guardaMs = o.guardaMs || 10 * 60000, maxGuardados = o.maxGuardados || 300, maxBytes = o.maxBytes || 150 * 1024 * 1024;
+  const guardaMs = o.guardaMs || 10 * 60000, maxGuardados = o.maxGuardados || 500, maxBytes = o.maxBytes || 150 * 1024 * 1024;
   const pastas = new Map();      // caminho relativo -> { em, p: promessa de Map(nome -> arquivo) }
   const guardados = new Map();   // caminho -> { em, b, f }: o que a leitura adiantada já trouxe
   const conta = { google: 0, g: 0 };
+  // quantas chamadas juntas (30/12/2026): sobe 4 a cada 100 que dão certo; quando o Google pede calma, cai pela metade e espera, 5 s na primeira vez e
+  // o dobro a cada nova até pausaMs. Quem espera a vez não vai para o G:
+  const LIMITE_MIN = 4, LIMITE_MAX = o.maxJuntas || 64;
+  let limite = Math.min(LIMITE_MAX, 32), usando = 0, certas = 0, recuo = 0;
+  const vez = [];
+  const pegarVez = () => (usando < limite ? (usando++, Promise.resolve()) : new Promise(r => vez.push(r)));
+  function soltarVez() { usando--; while (usando < limite && vez.length) { usando++; vez.shift()(); } }
+  async function chamar(f) {
+    await pegarVez();
+    try {
+      if (!ativo()) throw Object.assign(new Error('em pausa'), { pausado: true });
+      const r = await f();
+      if (++certas >= 100) { certas = 0; recuo = 0; limite = Math.min(LIMITE_MAX, limite + 4); }
+      return r;
+    } finally { soltarVez(); }
+  }
   let pausaAte = 0, bytes = 0, raizId = null;
 
   const ativo = () => Date.now() >= pausaAte;
   function falhou(e) {
+    if (e && e.pausado) return;
     const cod = +(e && (e.code || e.status || (e.response && e.response.status))) || 0;
     if (cod === 404) return;     // só este arquivo saiu do lugar
-    if (ativo()) log('leitura pelo Google: ' + String(e && e.message || e).slice(0, 160) + '; ' + Math.round(pausaMs / 1000) + ' s lendo pelo G:');
-    pausaAte = Date.now() + pausaMs;
+    if (!ativo()) return;        // as que já estavam no ar quando ele pediu calma contam uma vez só
+    const espera = Math.min(pausaMs, 5000 * 2 ** recuo++), antes = limite;
+    limite = Math.max(LIMITE_MIN, Math.floor(limite / 2)); certas = 0;
+    pausaAte = Date.now() + espera;
+    log('leitura pelo Google: ' + String(e && e.message || e).slice(0, 160) + '; ' + Math.round(espera / 1000) + ' s lendo pelo G:, e depois ' + limite + ' juntas (eram ' + antes + ')');
   }
   async function idDaRaiz() {
     if (!raizId) raizId = Promise.resolve(typeof o.raizId === 'function' ? o.raizId() : o.raizId);
@@ -35,7 +55,7 @@ function criar(o) {
   async function listar(id) {
     const m = new Map(); let pageToken;
     do {
-      const r = (await o.drive.files.list({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken, files(id, name, size, md5Checksum, mimeType, modifiedTime)', pageSize: 1000, pageToken }, { timeout: tempoMs })).data;
+      const r = (await chamar(() => o.drive.files.list({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken, files(id, name, size, md5Checksum, mimeType, modifiedTime)', pageSize: 1000, pageToken }, { timeout: tempoMs, retry: false }))).data;
       // o nome repetido na mesma pasta aparece no G: como "nome (1)": não dá para saber qual é qual
       for (const f of r.files || []) { const k = chave(f.name); m.set(k, m.has(k) ? null : f); }
       pageToken = r.nextPageToken;
@@ -66,7 +86,7 @@ function criar(o) {
       if (!m.has(nome)) m = await pasta(dir, Date.now() - 60000);   // chegou depois da lista: olha de novo, no máximo 1x por minuto
       const f = m.get(nome);
       if (!f || !f.md5Checksum || !(+f.size > 0) || +f.size > maxTam) return null;
-      const r = await o.drive.files.get({ fileId: f.id, alt: 'media' }, { responseType: 'arraybuffer', timeout: tempoMs, retry: false });
+      const r = await chamar(() => o.drive.files.get({ fileId: f.id, alt: 'media' }, { responseType: 'arraybuffer', timeout: tempoMs, retry: false }));
       const b = Buffer.from(r.data);
       return crypto.createHash('md5').update(b).digest('hex') === f.md5Checksum ? { b, f } : null;
     } catch (e) { falhou(e); return null; }
@@ -99,7 +119,7 @@ function criar(o) {
   }
   /** Quantos vieram de cada lado desde a última pergunta. */
   function contar() { const r = { google: conta.google, g: conta.g }; conta.google = conta.g = 0; return r; }
-  return { ler, adiantar, cabe, contar, ativo, _guardados: guardados };
+  return { ler, adiantar, cabe, contar, ativo, _limite: () => limite, _guardados: guardados };
 }
 
 module.exports = { criar };
