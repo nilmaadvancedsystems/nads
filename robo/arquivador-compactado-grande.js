@@ -35,7 +35,9 @@ function criar(o) {
   const arq = path.join(o.controle, 'compactados-grandes.json');
   let estado = {};
   try { estado = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (e) { /* o primeiro */ }
-  const salvar = () => { try { fs.writeFileSync(arq + '.tmp', JSON.stringify(estado)); fs.renameSync(arq + '.tmp', arq); } catch (e) { o.log('compactado grande: não gravei o estado:', e.message); } };
+  // sem parar o programa (30/12/2026: uma gravação dessas segurou o arquivador por 12 s); quem precisa dela gravada espera
+  const escrita = require('./gravar-no-fundo').criar({ arquivo: arq, log: m => o.log('compactado grande: ' + m) });
+  const salvar = () => escrita.gravar(JSON.stringify(estado));
   let parado = false, processo = null, atual = null, fila = Promise.resolve();
   const naFila = new Set();
 
@@ -113,7 +115,7 @@ function criar(o) {
     }
     const chave = rel + '|' + st.size + '|' + Math.round(st.mtimeMs);
     const e = estado[chave] || (estado[chave] = { tentativas: 0 });
-    if (e.feito) { await encerrar(rel); delete estado[chave]; salvar(); return; }   // religou depois de extrair e antes de guardar
+    if (e.feito) { await encerrar(rel); delete estado[chave]; await salvar(); return; }   // religou depois de extrair e antes de guardar
     if (e.desistiu) return;
     const nome = path.basename(rel);
     // o que pode se resolver (o espaço, a pasta de mesmo nome): avisa uma vez e olha de novo depois
@@ -131,7 +133,7 @@ function criar(o) {
       // medir lê o compactado inteiro: uma vez só (a chave tem o tamanho e a data; mudou o arquivo, mede de novo)
       const tamanho = e.tamanho || await medir(abs);
       if (parado) return;
-      if (tamanho && !e.tamanho) { e.tamanho = tamanho; salvar(); }
+      if (tamanho && !e.tamanho) { e.tamanho = tamanho; await salvar(); }
       const falta = async () => { const l = await livre(); return l < FOLGA ? 'pouco espaço no disco (' + gb(l) + ' livres)' : ''; };
       const retomando = await existe(tmp);
       const l = await livre(), precisa = (retomando ? 0 : tamanho ? tamanho.bytes : st.size * 2) + FOLGA;
@@ -139,7 +141,7 @@ function criar(o) {
       if (retomando) await tirarPelaMetade(tmp, e.comecouEm || (await fs.promises.stat(tmp)).birthtimeMs);
       else await fs.promises.mkdir(tmp, { recursive: true });
       if (parado) return;                                                      // o comecouEm antigo vale: a volta confere de novo
-      delete e.aviso; e.comecouEm = Date.now(); salvar();
+      delete e.aviso; e.comecouEm = Date.now(); await salvar();
       if (tamanho) o.atividade((retomando ? 'Continuando a extração de ' : 'Extraindo ') + nome, tamanho.arquivos.toLocaleString('pt-BR') + ' arquivos, ' + gb(tamanho.bytes) + ' depois de aberto');
       // o que já saiu não é gravado de novo (-o- e -k)
       let r = { ok: false, erro: '' };
@@ -154,13 +156,13 @@ function criar(o) {
       }
       if (r.ok && !saiu) r = { ok: false, erro: 'não saiu nenhum arquivo' };
       if (!r.ok) {
-        e.tentativas++; e.erro = r.erro; salvar();
+        e.tentativas++; e.erro = r.erro; await salvar();
         await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {});   // só a pasta que este módulo criou
         o.log('compactado grande: ' + rel + ' não abriu: ' + r.erro);
         o.atividade('Não consegui extrair ' + nome + ' (tentativa ' + e.tentativas + ' de ' + MAX_TENTATIVAS + ')', r.erro, true);
         return;
       }
-      e.extraido = saiu; salvar();
+      e.extraido = saiu; await salvar();
       o.log('compactado grande: ' + rel + ' extraído em ' + Math.round((Date.now() - t0) / 60000) + ' min');
     }
     // a pasta apareceu enquanto extraía (alguém extraiu à mão): a do robô ganha número; o repetido o arquivador reconhece
@@ -168,14 +170,16 @@ function criar(o) {
     for (let n = 2; await existe(pasta); n++) pasta = semNumero + ' (' + n + ')';
     try { await renomear(tmp, pasta); }
     catch (err) {
-      if (err.code === 'ENOENT') { delete e.extraido; salvar(); }              // a pasta extraída sumiu: extrai de novo
+      if (err.code === 'ENOENT') { delete e.extraido; await salvar(); }              // a pasta extraída sumiu: extrai de novo
       else if (!parado) avisarUmaVez('Extraí ' + nome + ' mas o Drive não liberou a pasta', err.message + '. Tento de novo daqui a pouco', 'renomear');
       return;
     }
-    e.feito = true; salvar();
+    e.feito = true;
+    // esta na hora: religar entre a pasta pronta e o "feito" faria extrair tudo de novo
+    try { escrita.agora(JSON.stringify(estado)); } catch (err) { o.log('compactado grande: não gravei o estado: ' + err.message); }
     o.atividade('Extraiu ' + nome, e.extraido.toLocaleString('pt-BR') + ' arquivos entraram na fila. O original foi para "' + JA_EXTRAIDOS + '"');
     o.aposExtrair(path.relative(destino, pasta));
-    await encerrar(rel); delete estado[chave]; salvar();
+    await encerrar(rel); delete estado[chave]; await salvar();
   }
 
   const ehGrande = (rel, tam) => COMPACTADO.test(rel) && tam >= grande;

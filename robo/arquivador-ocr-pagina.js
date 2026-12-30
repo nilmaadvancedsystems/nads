@@ -36,7 +36,7 @@ function criarThread(arquivo = __filename) {
     if (morta) return Promise.reject(new Error('a thread do desenho foi encerrada'));
     if (!w) {
       const este = w = new Worker(arquivo, { workerData: { desenhoDoOcr: true } });
-      este.on('message', m => { const p = esperando.get(m.id); if (!p) return; esperando.delete(m.id); if (m.erro) p.falha(new Error(m.erro)); else p.ok(m.r); });
+      este.on('message', m => { const p = esperando.get(m.id); if (!p) return; esperando.delete(m.id); if (m.erro) p.falha(Object.assign(new Error(m.erro), { daThread: !!m.daThread })); else p.ok(m.r); });
       este.on('error', e => { if (w === este) cair(e && e.message || String(e)); });
       este.on('exit', c => { if (w === este) cair('saiu com ' + c); });
     }
@@ -58,7 +58,7 @@ function criarThread(arquivo = __filename) {
       fechar() { if (aqui) aqui.fechar(); else if (w) pedir({ fechar: true }).catch(() => {}); },
     };
   }
-  return { abrir, matar() { morta = true; const v = w; if (v) { cair('encerrada'); v.terminate().catch(() => {}); } } };
+  return { abrir, _thread: () => w, matar() { morta = true; const v = w; if (v) { cair('encerrada'); v.terminate().catch(() => {}); } } };
 }
 
 if (!isMainThread && workerData && workerData.desenhoDoOcr) {
@@ -68,6 +68,7 @@ if (!isMainThread && workerData && workerData.desenhoDoOcr) {
       let r = null;
       if (m.abrir) { if (doc) doc.fechar(); doc = null; doc = await abrirAqui(m.abrir); r = doc.paginas; }
       else if (m.fechar) { if (doc) doc.fechar(); doc = null; }
+      else if (!doc) { parentPort.postMessage({ id: m.id, erro: 'thread nova, sem o PDF', daThread: true }); return; }   // a anterior caiu entre duas páginas
       else r = new Uint8Array(await doc.desenhar(m.pagina, m.rotacao));
       parentPort.postMessage({ id: m.id, r });
     } catch (e) { parentPort.postMessage({ id: m.id, erro: String(e && e.message || e) || 'erro' }); }

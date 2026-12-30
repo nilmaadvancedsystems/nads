@@ -289,8 +289,9 @@ function iniciar(opcoes) {
     fs.writeFileSync(TRAVA, JSON.stringify({ pid: process.pid, em: Date.now() }));
     return true;
   }
-  const tocarTrava = () => { try { fs.writeFileSync(TRAVA, JSON.stringify({ pid: process.pid, em: Date.now() })); } catch (e) { /* segue */ } };
-  const soltarTrava = () => { try { if (JSON.parse(fs.readFileSync(TRAVA, 'utf8')).pid === process.pid) fs.unlinkSync(TRAVA); } catch (e) { /* já foi */ } };
+  const escritaDaTrava = require('./gravar-no-fundo').criar({ arquivo: TRAVA, log: m => o.log(m) });
+  const tocarTrava = () => { escritaDaTrava.gravar(JSON.stringify({ pid: process.pid, em: Date.now() })); };
+  const soltarTrava = () => { escritaDaTrava.cancelar(); try { if (JSON.parse(fs.readFileSync(TRAVA, 'utf8')).pid === process.pid) fs.unlinkSync(TRAVA); } catch (e) { /* já foi */ } };
 
   // ---------------------------------------------------------------------------------------------------------------------
   // a leitura da pasta EM FLUXO (23/10/2026: com ~11 mil arquivos o robô passou mais de 1 h só listando e conferindo o
@@ -828,6 +829,7 @@ function iniciar(opcoes) {
       const esperaVencida = rel => { const v = porRel.get(rel); const e = v && estado.aguardando[chaveDe(org, rel, v)]; return !!e && Date.now() - e.desde >= esperaMs; };
       const tLote = Date.now(), lacoAntes = performance.eventLoopUtilization();
       await soltarDoAquecer(lote.map(rel => path.join(org.raiz, rel)));
+      const esperaMsAquecer = Date.now() - tLote;
       acomp.lendo(lote);
       if (o.painel) o.painel.fazendo('arquivador-novo', (cfg.modo === 'producao' ? 'Arquivando ' : 'Simulando ') + lote.length + ' arquivo(s) da ' + (org.principal ? 'Claudio Secretario' : 'entrada local'));
       const res = await A.executar({
@@ -842,7 +844,8 @@ function iniciar(opcoes) {
         painel: cfg.modo === 'producao' ? { atividade: (t, x, d) => atividade(x, d), erro: (t, x, d) => atividade(x, d, true) } : null,
         registrar: false, log: () => {},
       });
-      registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
+      const gravado = registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
+      await Promise.all([gravado, acomp.gravado()]);
       adiantarLeituras();
       const lidos = o.leitor && org.principal ? o.leitor.contar() : null, movidosPor = o.mover && org.principal ? o.mover.contar() : null;
       if (cfg.emProducao) freioDosDestinos(res, movidosPor);
@@ -855,7 +858,7 @@ function iniciar(opcoes) {
       // o tempo por arquivo (ler, decidir, levar ao destino pelo Drive)
       porArquivoMs = Math.max(porArquivoMs || 0, ms / Math.max(1, lote.length));
       const t = res.tempos || {}, laco = performance.eventLoopUtilization(lacoAntes).utilization;
-      o.log((op.loteOcr ? 'lote do OCR de ' : 'lote de ') + lote.length + (org.principal ? '' : ' (local)') + (adiados.length ? ' (' + adiados.length + ' escaneado(s) para a fila do OCR)' : '') + ' em ' + (ms / 1000).toFixed(1) + ' s: leitura ' + ((t.leituraMs || 0) / 1000).toFixed(1) + ' s' + (lidos ? ' (' + lidos.google + ' pelo Google, ' + lidos.g + ' pelo G:)' : '') + ', decisão ' + ((t.decisaoMs || 0) / 1000).toFixed(1) + ' s, destino ' + ((t.gravacaoMs || 0) / 1000).toFixed(1) + ' s (' + destinosJuntos() + ' juntos' + (t.porAcao ? ': ' + Object.entries(t.porAcao).map(([k, v]) => k + ' ' + v.n + ' × ' + (v.ms / v.n / 1000).toFixed(2) + ' s').join(', ') : '') + (movidosPor ? ' · movidos ou tirados ' + movidosPor.google + ' pelo Google, ' + movidosPor.g + ' pelo G:' : '') + ') · listagem ' + (listagemMs / 1000).toFixed(1) + ' s · programa ' + Math.round(laco * 100) + '% ocupado');
+      o.log((op.loteOcr ? 'lote do OCR de ' : 'lote de ') + lote.length + (org.principal ? '' : ' (local)') + (adiados.length ? ' (' + adiados.length + ' escaneado(s) para a fila do OCR)' : '') + ' em ' + (ms / 1000).toFixed(1) + ' s: leitura ' + ((t.leituraMs || 0) / 1000).toFixed(1) + ' s' + (lidos ? ' (' + lidos.google + ' pelo Google, ' + lidos.g + ' pelo G:)' : '') + ', decisão ' + ((t.decisaoMs || 0) / 1000).toFixed(1) + ' s, destino ' + ((t.gravacaoMs || 0) / 1000).toFixed(1) + ' s (' + destinosJuntos() + ' juntos' + (t.porAcao ? ': ' + Object.entries(t.porAcao).map(([k, v]) => k + ' ' + v.n + ' × ' + (v.ms / v.n / 1000).toFixed(2) + ' s').join(', ') : '') + (movidosPor ? ' · movidos ou tirados ' + movidosPor.google + ' pelo Google, ' + movidosPor.g + ' pelo G:' : '') + ') · listagem ' + (listagemMs / 1000).toFixed(1) + ' s · esperou a leitura adiantada ' + (esperaMsAquecer / 1000).toFixed(1) + ' s' + (lidos && lidos.saldo != null ? ' · saldo da cota ' + Math.round(lidos.saldo) : '') + ' · programa ' + Math.round(laco * 100) + '% ocupado');
     }
     if (o.painel) o.painel.fazendo('arquivador-novo', null);
     if (op.porPedido) return { esperaMs: 0 };
@@ -915,7 +918,8 @@ function iniciar(opcoes) {
       else if (x.acao === 'NAO_IDENTIFICADO') { m.naoIdentificado++; resumo.naoIdentificado++; }
       else resumo.fica++;
     }
-    fs.appendFileSync(diario, linhas.join('\n') + (linhas.length ? '\n' : ''));
+    const gravado = linhas.length ? fs.promises.appendFile(diario, linhas.join('\n') + '\n') : Promise.resolve();   // quem chamou espera (sem parar o programa)
+    gravado.catch(() => {});
     // o que saiu da pasta sai da contagem (o compactado conta uma vez, pelo de fora)
     if (org.principal && estado.contagem && estado.contagem['G:']) {
       const sairam = new Set(planos.filter(x => res.modo === 'PRODUCAO' && !x.naoAplicado && !x.erro && (x.acao === 'ARQUIVAR' || x.acao === 'JA_ARQUIVADO' || x.acao === 'DESCARTAR' || !!x.movidoPara)).map(x => x.dentroDe || x.rel));
@@ -954,6 +958,7 @@ function iniciar(opcoes) {
     for (const [k, t] of Object.entries(estado.decididos)) if (t < limite) delete estado.decididos[k];
     for (const [k, e] of Object.entries(estado.aguardando || {})) if (e.tentativa < limite) delete estado.aguardando[k];
     salvarDeVezEmQuando();
+    return gravado;
   }
 
   /** Uma vez por dia, depois da rotina das 9h: o lado a lado (publicado no painel e gravado no controle). */

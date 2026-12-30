@@ -148,7 +148,8 @@ function aoParar(f) { if (typeof f === 'function') aoPararFns.push(f); }
 
 function arquivoVivo(nome = st.nome) { return path.join(PASTA, 'robo-vivo-' + nome + '.json'); }
 
-function gravarVivo() {
+let escrita = null;
+function gravarVivo(noFundo) {
   if (!st.nome) return;
   try {
     const dados = {
@@ -156,8 +157,9 @@ function gravarVivo() {
       parando: parando(), motivo: st.motivo || null, ocupado: agora(), modulos: modulosCarregados(),
     };
     const arq = arquivoVivo();
-    fs.writeFileSync(arq + '.tmp', JSON.stringify(dados));
-    fs.renameSync(arq + '.tmp', arq);
+    // a prova de vida de rotina não para o programa (30/12/2026); a do pedido de saída é na hora
+    if (!escrita || escrita.arq !== arq) escrita = Object.assign(require('./gravar-no-fundo').criar({ arquivo: arq, log: () => {} }), { arq });
+    if (noFundo) escrita.gravar(JSON.stringify(dados)); else escrita.agora(JSON.stringify(dados));
   } catch (e) { /* sem disco: o atualizador trata como robô antigo */ }
 }
 
@@ -197,7 +199,7 @@ function iniciar(o = {}) {
   st.sair = o.sair || null;
   st.filhosVivos = o.filhosVivos || null;
   gravarVivo();
-  const vivo = setInterval(gravarVivo, VIVO_A_CADA_MS);
+  const vivo = setInterval(() => gravarVivo(true), VIVO_A_CADA_MS);
   if (vivo.unref) vivo.unref();
   st.timers.push(vivo);
   if (o.vigiarPedido) {

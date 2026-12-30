@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 
-/** o: { arquivo, log }. gravar(texto) não espera; fim() espera a última; agora(texto) grava na hora e vence as que estão no ar. */
+/** o: { arquivo, log }. gravar(texto ou Buffer) não espera; fim() espera a última; agora(texto) grava na hora e vence as que estão no ar. */
 function criar(o) {
   const tmp = o.arquivo + '.novo';
   let proximo = null, andando = null, vez = 0;
@@ -12,13 +12,15 @@ function criar(o) {
     while (proximo != null) {
       const t = proximo, minha = vez; proximo = null;
       try { await fs.promises.writeFile(tmp, t); if (minha === vez) fs.renameSync(tmp, o.arquivo); }
-      catch (e) { o.log('não gravei ' + require('path').basename(o.arquivo) + ': ' + e.message); }
+      catch (e) { try { fs.unlinkSync(tmp); } catch (x) { /* não chegou a nascer */ } o.log('não gravei ' + require('path').basename(o.arquivo) + ': ' + e.message); }
     }
     andando = null;
   }
   function gravar(texto) { proximo = texto; if (!andando) andando = rodar(); return andando; }
   function agora(texto) { vez++; proximo = null; fs.writeFileSync(o.arquivo + '.tmp', texto); fs.renameSync(o.arquivo + '.tmp', o.arquivo); }
-  return { gravar, agora, fim: () => andando || Promise.resolve() };
+  /** Desiste do que ainda não foi trocado (o arquivo vai ser apagado, ou outro o gravou). */
+  function cancelar() { vez++; proximo = null; }
+  return { gravar, agora, cancelar, fim: () => andando || Promise.resolve() };
 }
 
 module.exports = { criar };
