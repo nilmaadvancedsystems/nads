@@ -220,7 +220,7 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
   /** o logo da etapa: o mapa do Brasil nas notas, a marca do banco, as moedas na distribuição, a maleta nas situações especiais */
   const logo = (e: EtapaDoEnvio) => (
     <span className="cli-docs-logo" aria-hidden="true">
-      {e.id === 'notas' ? <Icone nome="brasil" width={26} height={26} /> : e.opcional ? <Icone nome="briefcase" width={26} height={26} /> : e.marca !== undefined ? <LogoBanco banco={e.marca} cor /> : <Icone nome="moedas" width={26} height={26} />}
+      {e.id === 'notas' ? <Icone nome="brasil" width={26} height={26} /> : e.opcional ? <Icone nome="briefcase" width={26} height={26} /> : e.marca !== undefined ? <LogoBanco banco={e.marca} cor /> : <Icone nome={e.id === 'outros' ? 'fileText' : 'moedas'} width={26} height={26} />}
     </span>
   );
   const conferencia = (

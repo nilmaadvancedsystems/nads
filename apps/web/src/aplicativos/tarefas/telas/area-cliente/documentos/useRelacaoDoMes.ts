@@ -33,7 +33,7 @@ export function useRelacaoDoMes(recebidos: readonly RecebidoDoCliente[], empresa
     const fiscal = em.parametrosFiscaisQueValem(e.codigo, c?.fiscal).valores;
     const bancos = c?.bancos ?? em.cadastro.juntarComEntregas(em.cadastro.pontoDePartida(e.codigo, []), doEntregas.porCodigo.get(e.codigo) ?? null);
     if (!noBanco && cadastros.carregada && e.codigo === demo.EMPRESA_DEMO.codigo) daDemo = ac.relacaoDoCadastro(c ?? null, new Date());
-    const itens = ac.relacaoDaEmpresa({ segmentos: fiscal.segmentos || [], prestaServico: c?.prestaServico === true, bancos, extras: c?.relacaoExtras }, c?.relacaoDesmarcados || [], competencia);
+    const itens = ac.relacaoDaEmpresa({ segmentos: fiscal.segmentos || [], prestaServico: c?.prestaServico === true, bancos, extras: c?.relacaoExtras, nomes: c?.relacaoNomes }, c?.relacaoDesmarcados || [], competencia);
     const envios = recebidos.filter(r => r.codigo === e.codigo);
     const marcados = c?.relacaoConferidos || [];
     const linhas: { item: { id: string; rotulo: string }; situacao: ac.SituacaoNaRelacao; arquivos: { r: RecebidoDoCliente; nome: string }[]; peloArquivo: boolean }[] = itens.map(item => {

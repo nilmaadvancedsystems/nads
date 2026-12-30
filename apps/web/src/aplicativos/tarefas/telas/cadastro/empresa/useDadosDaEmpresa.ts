@@ -261,7 +261,7 @@ export function useDadosDaEmpresa(rota: string) {
     definirFiscal,
     /** o que o cliente manda por mês (só o desenvolvedor vê): os itens pelo segmento e pelos bancos, marcados menos os tirados */
     relacao: comRelacao
-      ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
+      ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras, nomes: c.cadastro.relacaoNomes }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
       : null,
     /** o checklist do mês ligado na Área do Cliente desta empresa: só então o robô leva a relação ao cliente */
     relacaoNaArea: empresas.cadastro.relacaoLigada(c.cadastro),

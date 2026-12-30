@@ -23,7 +23,9 @@ export interface ItemDaRelacao {
 }
 
 export interface BancoDaRelacao { id: string; nome: string; marca?: string; conta?: string; tipo?: string; desde?: string; ate?: string }
-export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO) */ extras?: readonly string[] }
+export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO e os próprios dela) */ extras?: readonly string[]; /** os nomes trocados pelo escritório */ nomes?: readonly NomeNaRelacao[] }
+/** O nome que o escritório deu a um documento da lista desta empresa (30/12/2026: "deixa ela configuravel"). */
+export interface NomeNaRelacao { id: string; nome: string }
 
 /** As contas que valem no mês: sem as de aplicação e poupança (essas têm relatório próprio). */
 export function bancosDaRelacao(bancos: readonly BancoDaRelacao[], competencia: string): { id: string; nome: string; marca: string }[] {
@@ -66,14 +68,71 @@ export const EXTRAS_DA_RELACAO: readonly ItemDaRelacao[] = ([
   ['aluguel', 'Aluguel', 'outro', 'despesas'],
   ['despesas', 'Demais despesas', 'outro', 'despesas'],
 ] as const).map(([id, rotulo, envio, grupo]) => ({ id, rotulo, tipo: 'arquivo', envio, curto: rotulo, grupo: { id: grupo, nome: grupo === 'notas' ? 'Notas fiscais' : 'Contas e despesas' } }));
-export const ehExtraDaRelacao = (id: string): boolean => EXTRAS_DA_RELACAO.some(i => i.id === id);
+
+// ---------- o documento próprio da empresa ----------
+// 30/12/2026: "to achando falta de personalizacao nessa tela de Gestão de documentos, deixa ela configuravel". O escritório escreve
+// o nome, e ele é o próprio id ('proprio-Contrato de frete'): assim quem lê o arquivo sabe o que é sem abrir o cadastro.
+
+const PROPRIO = 'proprio-';
+export const MAX_NOME_NA_RELACAO = 40;
+/** O nome como dá para guardar: sem o que não cabe em nome de arquivo e sem o " - ", que no arquivo separa o documento. */
+export const nomeLimpoNaRelacao = (nome: string): string =>
+  nome.normalize('NFC').replace(/[^\p{L}\p{N} .,&()-]+/gu, ' ').replace(/(^|\s)-+|-+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NOME_NA_RELACAO).replace(/[\s-]+$/, '');
+export const ehProprioDaRelacao = (id: string): boolean => id.startsWith(PROPRIO) && id.length > PROPRIO.length && nomeLimpoNaRelacao(id.slice(PROPRIO.length)) === id.slice(PROPRIO.length);
+/** O documento com o nome escrito pelo escritório; null se não sobrou nome. */
+export function documentoProprio(nome: string): ItemDaRelacao | null {
+  const limpo = nomeLimpoNaRelacao(nome);
+  return limpo ? { id: PROPRIO + limpo, rotulo: limpo, tipo: 'arquivo', envio: 'outro', curto: limpo, grupo: { id: 'outros', nome: 'Outros documentos' } } : null;
+}
+
+export const ehExtraDaRelacao = (id: string): boolean => EXTRAS_DA_RELACAO.some(i => i.id === id) || ehProprioDaRelacao(id);
+/** O nome de quem é de banco vem do banco: esse não se troca. */
+export const podeRenomearNaRelacao = (i: Pick<ItemDaRelacao, 'grupo'>): boolean => !i.grupo?.id.startsWith('banco');
 
 /** Tudo o que dá para pedir à empresa no mês, com o que está marcado: é o que as telas de configurar mostram. */
 export function opcoesDaRelacao(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): (ItemDaRelacao & { marcado: boolean })[] {
   const extras = EXTRAS_DA_RELACAO.map(i => ({ ...i, marcado: (e.extras || []).includes(i.id) }));
+  const proprios = [...new Set(e.extras || [])].filter(ehProprioDaRelacao).map(id => ({ ...documentoProprio(id.slice(PROPRIO.length))!, marcado: true }));
   const padrao = relacaoPadrao(e, competencia).map(i => ({ ...i, marcado: !desmarcados.includes(i.id) }));
   const notas = (i: ItemDaRelacao) => i.grupo?.id === 'notas';
-  return [...padrao.filter(notas), ...extras.filter(notas), ...padrao.filter(i => !notas(i)), ...extras.filter(i => !notas(i))];
+  return [...padrao.filter(notas), ...extras.filter(notas), ...padrao.filter(i => !notas(i)), ...extras.filter(i => !notas(i)), ...proprios].map(i => {
+    const nome = podeRenomearNaRelacao(i) && e.nomes?.find(n => n.id === i.id)?.nome;
+    return nome ? { ...i, rotulo: nome, ...(i.curto ? { curto: nome } : {}) } : i;
+  });
+}
+
+// ---------- várias empresas de uma vez ----------
+// 30/12/2026: "faz tbm uma aba que facilita, que ajuda na configuracao em bloco". Os bancos mudam de empresa para empresa: em bloco,
+// "Extrato" quer dizer o de todos os bancos dela.
+
+/** Os documentos que a configuração em bloco oferece: os do padrão, os a mais e os próprios que já existem em alguma empresa. */
+export function documentosEmBloco(proprios: readonly string[] = []): ItemDaRelacao[] {
+  const doPadrao = relacaoPadrao({ segmentos: ['servico'], bancos: [] }, '2026-12').map(i => (i.grupo?.id === 'banco' ? { ...i, rotulo: i.curto!, grupo: { id: 'banco', nome: 'Bancos' } } : i));
+  return opcoesEmOrdem(doPadrao, [...new Set(proprios)].filter(ehProprioDaRelacao).map(id => documentoProprio(id.slice(PROPRIO.length))!));
+}
+const opcoesEmOrdem = (padrao: ItemDaRelacao[], proprios: ItemDaRelacao[]) => {
+  const notas = (i: ItemDaRelacao) => i.grupo?.id === 'notas';
+  return [...padrao.filter(notas), ...EXTRAS_DA_RELACAO.filter(notas), ...padrao.filter(i => !notas(i)), ...EXTRAS_DA_RELACAO.filter(i => !notas(i)), ...proprios];
+};
+/** O item desta empresa é este documento do bloco? ('extrato-sicoob' é "Extrato") */
+const ehODocumento = (id: string, documento: string) => id === documento || ((documento === 'extrato' || documento === 'comprovantes') && id.startsWith(documento + '-'));
+
+/** O que a empresa já pede, na língua do bloco: para começar a configuração igual à de uma empresa. */
+export function escolhasDaEmpresa(opcoes: readonly { id: string; marcado: boolean }[], documentos: readonly { id: string }[]): Record<string, boolean> {
+  return Object.fromEntries(documentos.map(d => [d.id, opcoes.some(o => o.marcado && ehODocumento(o.id, d.id))]));
+}
+
+/** Os desmarcados e os a mais da empresa depois das escolhas (true = pedir, false = não pedir; o que não está, fica como está). */
+export function aplicarEscolhas(opcoes: readonly { id: string }[], antes: { desmarcados: readonly string[]; extras: readonly string[] }, escolhas: Readonly<Record<string, boolean>>): { desmarcados: string[]; extras: string[] } {
+  let desmarcados = [...antes.desmarcados], extras = [...antes.extras];
+  for (const [documento, pedir] of Object.entries(escolhas)) {
+    if (ehExtraDaRelacao(documento)) {
+      if (extras.includes(documento) !== pedir) extras = pedir ? [...extras, documento] : extras.filter(x => x !== documento);
+      continue;
+    }
+    for (const o of opcoes) if (ehODocumento(o.id, documento) && desmarcados.includes(o.id) === pedir) desmarcados = pedir ? desmarcados.filter(x => x !== o.id) : [...desmarcados, o.id];
+  }
+  return { desmarcados, extras };
 }
 
 /** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro, com os documentos a mais dela. */
