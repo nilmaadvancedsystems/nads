@@ -979,6 +979,11 @@ async function resolverEsperas(itens, opcoes, ctx) {
  * opcoes.painel: o módulo painel.js (atividade "Arquivou X em Y", pasta de cliente criada).
  */
 async function aplicar(res, opcoes, ctx) {
+  const X = require('./anexar');   // os registros ficam abertos durante o lote (30/12/2026)
+  X.segurar();
+  try { return await aplicarLote(res, opcoes, ctx); } finally { X.soltar(); }
+}
+async function aplicarLote(res, opcoes, ctx) {
   const dia = dois(new Date().getDate()) + '-' + dois(new Date().getMonth() + 1) + '-' + new Date().getFullYear();
   const quarentena = path.join(opcoes.controle, 'QUARENTENA', dia);
   // a subpasta de NÃO IDENTIFICADOS: a da execução, ou a que o modo contínuo passa (uma por dia, não uma por lote)
@@ -988,7 +993,7 @@ async function aplicar(res, opcoes, ctx) {
   const painel = opcoes.painel || null;
   const permitido = it => !opcoes.tiposProducao || opcoes.tiposProducao.includes('todos') || opcoes.tiposProducao.some(t => String(it.tipo || '').startsWith(t));
   fs.mkdirSync(path.dirname(manifesto), { recursive: true });
-  const linha = (arq, o, varias) => { fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.appendFileSync(arq, (varias || [o]).map(x => JSON.stringify(x)).join('\n') + '\n'); };
+  const linha = (arq, o, varias) => { require('./anexar').anexar(arq, (varias || [o]).map(x => JSON.stringify(x)).join('\n') + '\n'); };
   const existeJa = async p => { try { await fs.promises.access(p); return true; } catch (e) { return false; } };
   // o nome escolhido fica reservado: dois ao mesmo tempo viam o mesmo nome livre e o segundo dava "EEXIST" (22/12/2026)
   const escolhidos = new Set();

@@ -117,7 +117,7 @@ class Indice {
     const k = ch + '|' + (+cliente);
     if (persistir && this.arquivo && valeNoIndice(ch) && cliente != null && (mudou || !this.salvas.has(k))) {
       this.salvas.add(k);
-      try { fs.mkdirSync(path.dirname(this.arquivo), { recursive: true }); fs.appendFileSync(this.arquivo, JSON.stringify({ ch, cliente: +cliente, sub, de, fonte: o.fonte || 'decisão', em: new Date().toISOString() }) + '\n'); } catch (e) { /* o índice em memória continua valendo */ }
+      try { require('./anexar').anexar(this.arquivo, JSON.stringify({ ch, cliente: +cliente, sub, de, fonte: o.fonte || 'decisão', em: new Date().toISOString() }) + '\n'); } catch (e) { /* o índice em memória continua valendo */ }
     }
     return mudou;
   }
