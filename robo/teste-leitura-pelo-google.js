@@ -83,7 +83,7 @@ function driveDe(raiz, mexer = {}) {
         } finally { fs.promises.readFile = ler; }
       };
       const a = await rodar('sem', false), b = await rodar('com', true);
-      igual('a passada: mesmo resultado com a leitura direta, movendo de verdade', [b.decididos, JSON.stringify(b.sobrou) === JSON.stringify(a.sobrou), a.sobrou.filter(x => /NÃO IDENTIFICADOS/.test(x)).length], [a.decididos, true, 130]);
+      igual('a passada: mesmo resultado com a leitura direta, movendo de verdade', [b.decididos, JSON.stringify(b.sobrou) === JSON.stringify(a.sobrou), a.sobrou.filter(x => /NÃO IDENTIFICADOS.*papel/.test(x)).length], [a.decididos, true, 130]);
       igual('a origem que o robô usa existe para ligar a leitura', typeof C.ORIGEM, 'string');
       igual('a passada: cada arquivo baixado uma vez, nenhum pelo G:', [b.get, b.doDisco, /pelo Google, 0 pelo G:/.test(b.linha)], [130, 0, true]);
     }
