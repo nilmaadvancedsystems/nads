@@ -55,8 +55,8 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const escolhidos = clientesIds.flatMap(id => clientes.filter(c => c.id === id));
   const daAjuda: e.ClienteDaAjuda[] = escolhidos.map(c => ({ nome: c.nome, cliente: c.nomePasta || c.nome, codigo: c.codigo || '' }));
   const mesesDaAjuda = meses;
-  const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: e.problemaDoArquivo({ nome: f.name, tamanho: f.size }) }));
-  const bons = arquivos.filter(f => !e.problemaDoArquivo({ nome: f.name, tamanho: f.size }));
+  const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: e.problemaDoArquivo({ nome: f.name, tamanho: f.size }, e.MAX_ENVIO_SECRETARIO) }));
+  const bons = arquivos.filter(f => !e.problemaDoArquivo({ nome: f.name, tamanho: f.size }, e.MAX_ENVIO_SECRETARIO));
 
   function mudar(id: number, a: Partial<EnvioNaTela>) { setEnvios(l => l.map(x => (x.id === id ? { ...x, ...a } : x))); }
   const tirar = (id: number) => setEnvios(l => l.filter(x => x.id !== id));
@@ -118,6 +118,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     adicionar: (fs: File[]) => setArquivos(a => [...a, ...fs].slice(0, e.MAX_ARQUIVOS_POR_ENVIO)),
     tirarArquivo: (i: number) => setArquivos(a => a.filter((_, k) => k !== i)),
     maxArquivos: e.MAX_ARQUIVOS_POR_ENVIO,
+    maxTamanho: e.MAX_ENVIO_SECRETARIO / 1024 / 1024 + ' MB',
     /** a busca do cliente (pelo código ou pelo nome), sem os já escolhidos */
     achadasPara: (q: string) => e.buscarClientes(repo.mapa().clientes, q).filter(c => !clientesIds.includes(c.id)).slice(0, 50)
       .map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
