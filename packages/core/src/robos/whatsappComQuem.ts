@@ -74,6 +74,8 @@ const partesDe = (t: string): number[] => t.split(/[,;:.!?\n]+/).flatMap((pedaco
 function naoEEle(ps: readonly string[], partes: readonly number[], i: number): boolean {
   if (DEPOIS_NAO_E.some(d => d.every((x, k) => ps[i + 1 + k] === x))) return true;
   if (ps[i - 1] === 'senhora' && ps[i - 2] === 'nossa') return true;
+  // "a Nilma não, quero a Fabiana" (29/12/2026, as personas: chamava a Nilma): o "não" que fecha a parte nega o nome de antes
+  if (ps[i + 1] === 'nao' && partes[i + 1] === partes[i] && partes[i + 2] !== partes[i] && i + 2 < ps.length) return true;
   const antes = (pula: Set<string>, para: Set<string>): boolean => {
     let j = i - 1;
     while (j >= 0 && partes[j] === partes[i] && pula.has(ps[j])) j--;

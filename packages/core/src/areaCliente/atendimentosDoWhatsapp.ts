@@ -35,7 +35,7 @@ export const atendimentoAberto = (s: SituacaoDoAtendimento): boolean => s === 'r
 export function atendimentoNaArea(a: AtendimentoComProtocolo | null | undefined): AtendimentoNaArea | null {
   if (!a || !a.codigo || !/^\d{1,8}$/.test(a.codigo)) return null;
   const situacao: SituacaoDoAtendimento = a.status === 'aberto' ? (a.aceitoPor ? 'em andamento' : 'recebido')
-    : a.resultado === 'nao-concluido' ? 'nao concluido' : a.motivo === 'sem-resposta' ? 'sem resposta' : a.motivo === 'troca' ? 'trocado' : 'concluido';
+    : a.resultado === 'nao-concluido' ? 'nao concluido' : a.motivo === 'sem-resposta' ? 'sem resposta' : a.motivo === 'troca' ? 'trocado' : a.motivo === 'cliente' ? 'nao concluido' : 'concluido';
   const ultimo = a.passos[a.passos.length - 1];
   return {
     protocolo: a.protocolo, codigo: Number(a.codigo), empresa: (a.empresa || '').slice(0, 120), setor: a.setor,

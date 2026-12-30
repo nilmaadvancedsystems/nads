@@ -8,6 +8,7 @@
 //     próprio pedido que ele respondeu (sem coleção nova no banco);
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
+import { pedeParaEncerrar } from './whatsappEncerrar';
 import { limparDocumento } from '../formatos/documento';
 import type { Detalhe } from './whatsappDocumento';
 import { mesmoNumero, paraBase64 } from './whatsapp';
@@ -978,7 +979,8 @@ export function passoDoAtendimento(
     return { responder: textoDoMenu(escolhida, agora), acao: null, conversa: { ...c, ...esperando, etapa: 'menu', empresa: escolhida, menuEm: agora } };
   }
   // o 0 encerra a conversa aberta (o "obrigado" que vem depois não puxa o menu: menuEm = agora)
-  if (t === '0' && c.etapa !== '') return { responder: TEXTO_DE_ENCERRAR, acao: null, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
+  // o pedido escrito vale como o 0 (29/12/2026: "quero encerrar o atendimento" recebia "não entendi")
+  if ((t === '0' && c.etapa !== '') || pedeParaEncerrar(recebido) === 'encerra') return { responder: TEXTO_DE_ENCERRAR, acao: null, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
   if (n && vale && c.etapa === 'menu' && empresa) {
     const opcao = OPCOES[n - 1];
     if (!opcao) return naoEntendeu();
@@ -1217,7 +1219,7 @@ const MAX_LETRAS_PARA_O_CLAUDE = 500;
 /** O texto livre que vale perguntar ao Claude: não é número, não é "menu"/"oi", e tem alguma palavra. */
 export function vaiAoClaude(recebido: string): boolean {
   const t = normal(recebido);
-  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
+  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t) && pedeParaEncerrar(recebido) !== 'encerra';
 }
 
 /** Com a IA cuidando do atendimento (a chave iaCuida, 21/12/2026): o cumprimento também vai a ela; só o "menu" (e as palavras
@@ -1225,7 +1227,7 @@ export function vaiAoClaude(recebido: string): boolean {
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
 export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento, 'menuEm' | 'iaEm'> | null): boolean {
   const t = normal(recebido);
-  if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido)) return false;
+  if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido) || pedeParaEncerrar(recebido) === 'encerra') return false;
   // 21/12/2026: o número sozinho é resposta à IA se ela falou depois do menu ("Quantos funcionários?" → "2" não é o boleto)
   if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
   return /[a-z0-9]/.test(t);

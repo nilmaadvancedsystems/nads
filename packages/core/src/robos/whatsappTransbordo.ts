@@ -66,12 +66,13 @@ const URGENCIAS: readonly [string, RegExp][] = [
   ['URGENTE', /\burgent\w*|\burgencia\b|\b(pra|para) ontem\b|\bo quanto antes\b|\bo mais rapido possivel\b/],
   ['VENCE HOJE', /\b(venc\w+|prazo|ultimo dia)( \w+){0,3} hoje\b|\bhoje( \w+){0,2} (venc\w+|o ultimo dia|o prazo)\b/],
   ['VENCE AMANHÃ', /\b(venc\w+|prazo|ultimo dia)( \w+){0,3} amanha\b|\bamanha( \w+){0,2} (venc\w+|o ultimo dia|o prazo)\b/],
-  ['PARA HOJE', /\b(ainda|ate|pra|para|precisa ser|tem que ser|tem de ser|resolver\w*|sem falta) hoje\b|\bhoje (ainda|sem falta|mesmo)\b/],
+  ['PARA HOJE', /\b(ainda|ate|pra|para|precisa ser|tem que ser|tem de ser|resolver\w*|sem falta) hoje\b|\bhoje (ate|antes d[aeo]s?)\b|\bhoje (ainda|sem falta|mesmo)\b/],
   ['PARA AMANHÃ', /\b(ate|pra|para|e|sera|vai ser) amanha\b|\b(licitac\w+|pregao|audiencia|reuniao)( \w+){0,2} amanha\b|\bamanha (cedo|sem falta|de manha)\b/],
   ['MULTA', /\bmultas?\b|\bmultad[oa]s?\b/],
   ['BLOQUEIO', /\bbloque\w+/],
   ['PROTESTO', /\bprotest\w+/],
   ['LICITAÇÃO', /\blicitac\w+|\bpregao\b/],
+  ['ACIDENTE', /\bacidente\b|\b(abrir|fazer|emitir|preciso d[ae]) (a |uma )?cat\b/],
   ['NOTIFICAÇÃO', /\b(notificac\w+|intimac\w+|autuac\w+|auto de infracao|fiscalizacao|malha fina)\b/],
 ];
 /** As palavras de urgência da mensagem, em maiúsculas para quem atende ver de longe: ['MULTA', 'VENCE HOJE', 'ATÉ 28/12']. */
