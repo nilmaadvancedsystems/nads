@@ -112,6 +112,19 @@ if (process.argv[2] === 'robo') {
       try { await p; } finally { fs.promises.unlink = apagar; }
       igual('nunca dois juntos, e termina inteiro', [!!vivoAoApagar, inteiros(x)], [false, QUANTOS]);
     }
+    { // 30/12/2026, 17h: o robô com o ponto aberto para ler o tempo todo; o extrator precisa conseguir bater o ponto mesmo assim
+      const x = montar(), r = robo(x); await noMeio(x); r.kill();
+      let preso = null; await ate(() => { try { preso = fs.openSync(x.pedido + '.vivo', 'r'); return true; } catch (e) { return false; } });
+      const antes = (x.fora() || {}).em || 0;
+      igual('bate o ponto com o arquivo preso', await ate(() => ((x.fora() || {}).em || 0) > antes, 3000), true);
+      fs.closeSync(preso);
+      const quem = x.fora(); fs.unlinkSync(x.pedido); await ate(() => !vivo(quem.pid), 5000);
+      // o extrator de antes: o ponto novo ficou no .vivo.tmp
+      const p = ler(x.pedido + '.vivo'); fs.writeFileSync(x.pedido, JSON.stringify({ id: p.id, chave: 'nada', etapa: 'tar' }));
+      fs.writeFileSync(x.pedido + '.vivo.tmp', JSON.stringify({ ...p, em: p.em + 9 }));
+      await G.criar(x.opc).pedir('PESSOA.zip');
+      igual('a sobra do ponto antigo não atrapalha', [inteiros(x), sobras(x)], [QUANTOS, []]);
+    }
   } finally { await dormir(300); fs.rmSync(sb, { recursive: true, force: true, maxRetries: 5 }); }
   console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
   process.exit(falhas ? 1 : 0);

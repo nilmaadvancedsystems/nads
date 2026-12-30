@@ -1,11 +1,14 @@
-/* as notas de entrada com a destinação (30/12/2026: "interface clean"): só fios e espaço, a cor fica no que já foi feito */
-.cli-app .cli-dest{padding:2px 4px 10px 38px;}
+/* as notas de entrada com a destinação (30/12/2026: "interface clean" e depois "faz algo que parece separado, alguma box por nota, so pra
+   ficar menos confuso e embolado"): uma caixa por nota; a que está aberta tem a borda mais forte */
+.cli-app .cli-dest{padding:2px 0 14px;}
 .cli-app .cli-dest-alto{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;color:var(--ink-muted);font-size:13.5px;}
 .cli-app .cli-dest-estado{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
 .cli-app .cli-dest-estado.salvo{color:var(--success);font-weight:600;}
 .cli-app .cli-dest-estado.erro{color:var(--accent);}
 .cli-app .cli-dest-estado button{min-height:32px;padding:0 2px;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;}
-.cli-app .cli-dest-nota{padding:12px 0;border-top:1px solid var(--cli-linha);}
+.cli-app .cli-dest ul{display:flex;flex-direction:column;gap:12px;margin-top:6px;}
+.cli-app .cli-dest-nota{padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
+.cli-app .cli-dest-nota.aberta{border-color:var(--ink-muted);box-shadow:0 2px 12px rgb(0 0 0 / .06);}
 .cli-app .cli-dest-linha,.cli-app .cli-dest-parte{display:flex;align-items:center;gap:10px;}
 .cli-app .cli-dest-quem{display:flex;flex:1;flex-direction:column;min-width:0;}
 .cli-app .cli-dest-quem b{overflow:hidden;font-size:15px;font-weight:500;text-overflow:ellipsis;white-space:nowrap;}
@@ -22,9 +25,9 @@
 .cli-app .cli-dest-mais{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;}
 .cli-app .cli-dest-botao{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
 .cli-app .cli-dest-botao:hover{text-decoration:underline;}
-.cli-app .cli-dest-ver{justify-content:center;width:100%;border-top:1px solid var(--cli-linha);}
-.cli-app .cli-dest-aviso{display:flex;align-items:center;gap:8px;margin:0;padding:4px 4px 14px 38px;color:var(--ink-muted);font-size:13.5px;}
-.cli-app .cli-dest-nova{display:flex;flex-direction:column;gap:14px;margin-top:10px;}
+.cli-app .cli-dest-ver{justify-content:center;width:100%;margin-top:8px;}
+.cli-app .cli-dest-aviso{display:flex;align-items:center;gap:8px;margin:0;padding:4px 4px 14px;color:var(--ink-muted);font-size:13.5px;}
+.cli-app .cli-dest-nova{display:flex;flex-direction:column;gap:16px;margin-top:12px;padding-top:14px;border-top:1px solid var(--cli-linha);}
 .cli-app .cli-dest-destinos{display:flex;flex-wrap:wrap;gap:8px;}
 .cli-app .cli-dest-destinos label{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--border);border-radius:99px;font-size:14px;cursor:pointer;}
 .cli-app .cli-dest-destinos label:hover{border-color:var(--ink-muted);}
@@ -33,7 +36,17 @@
 .cli-app .cli-dest-itens{min-width:0;margin:0;padding:0;border:0;}
 .cli-app .cli-dest-itens legend{padding:0 0 2px;color:var(--ink-muted);font-size:13px;}
 .cli-app .cli-dest-itens label{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;cursor:pointer;}
-.cli-app .cli-dest-itens label > span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-dest-itens label > span{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere;}
+.cli-app .cli-dest-item{display:flex;align-items:center;gap:12px;min-height:50px;}
+.cli-app .cli-dest-item + .cli-dest-item{border-top:1px solid var(--cli-linha);}
+.cli-app .cli-dest-item.acabou{opacity:.55;}
+.cli-app .cli-dest-item.acabou label{cursor:default;}
+.cli-app .cli-dest-qtd > span{min-width:58px;}
+.cli-app .cli-dest-item label{flex:1;min-width:0;padding:6px 0;}
+.cli-app .cli-dest-item .cli-dest-valor{min-width:74px;text-align:right;}
+.cli-app .cli-dest-qtd{display:inline-flex;flex:none;align-items:center;gap:6px;color:var(--ink-muted);font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cli-app .cli-dest-itens .cli-dest-qtd input{width:58px;height:34px;min-height:0;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;text-align:center;}
+.cli-app .cli-dest-itens .cli-dest-qtd input:focus{border-color:var(--ink);outline:none;}
 .cli-app .cli-dest-itens .cli-dest-valor{color:var(--ink-muted);font-size:13.5px;}
 .cli-app .cli-dest-itens input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--ink);}
 .cli-app .cli-dest-todos{border-bottom:1px solid var(--cli-linha);font-weight:500;}
@@ -45,8 +58,11 @@
 .cli-app .cli-dest-acoes .cli-dest-branco{border:1px solid var(--border);background:var(--surface);}
 .cli-app .cli-dest-acoes .cli-dest-branco:hover{border-color:var(--ink-muted);}
 @media (max-width:520px){
-  .cli-app .cli-dest{padding-left:4px;}
-  .cli-app .cli-dest-aviso{padding-left:4px;}
+  .cli-app .cli-dest-nota{padding:12px;}
+  .cli-app .cli-dest-item{flex-wrap:wrap;gap:0 12px;padding-bottom:8px;}
+  .cli-app .cli-dest-item label{flex-basis:100%;padding-bottom:2px;}
+  .cli-app .cli-dest-item .cli-dest-qtd{flex:1;padding-left:28px;}
+  .cli-app .cli-dest-itens .cli-dest-qtd input{height:38px;font-size:16px;}
   .cli-app .cli-dest-pe .campo-reais{width:100%;}
   .cli-app .cli-dest-acoes{width:100%;}
   .cli-app .cli-dest-acoes .cli-q-pilula{flex:1;justify-content:center;}

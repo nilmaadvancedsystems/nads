@@ -1,5 +1,9 @@
 # Regra do banco: a conversa dos Feedbacks (16/11/2026)
 
+**30/12/2026:** esta regra tinha sumido do ar em 18/11/2026, numa publicação de cópia velha. Ela agora mora em
+`firebase/entregas/firestore.rules` (o texto que vale é o de lá) e só se publica por `npm run regra:entregas`. A mensagem
+ganhou o campo opcional `imagem` (o print, JPEG em data URL, até 900.000 letras); com ele, o `texto` pode ir vazio.
+
 **PUBLICADA em 16/11/2026 às 16:41 (ruleset 1bed0f73-b40b-49cf-83c4-8b9d0ff21d7a no entregas-2e5e2), com o ok do
 usuário, pelo Firebase CLI.** Foi feita sobre a regra que estava no ar (ruleset 1a14fe0b…, das 14:26, que já tinha o
 `delegacao` dos feedbacks), mudando só o bloco dos feedbacks (o `allow update`, o `match /mensagens` e a função

@@ -83,13 +83,19 @@ function criar(o) {
     p.unref();
     return acompanhar(id, () => naoAbriu);
   }
+  /** O último ponto batido. O extrator de antes das 17h de 30/12/2026 deixava o novo em ".vivo.tmp" quando a troca era recusada. */
+  async function lerPonto(id) {
+    const [a, b] = [await lerJson(ARQ_PEDIDO + '.vivo'), await lerJson(ARQ_PEDIDO + '.vivo.tmp')];
+    const daqui = x => x && (!id || x.id === id);
+    return daqui(b) && (!daqui(a) || b.em > a.em) ? b : a;
+  }
   /** Espera o resultado do extrator: { ok, cortado, erro }, ou { morreu } quando ele sumiu sem deixar resultado. */
   async function acompanhar(id, naoAbriu = () => '') {
     let ultimo = 0, quieto = 0, espera = 50;
     for (;;) {
       if (parado) return { ok: false, cortado: true, erro: 'o robô está saindo' };
       // o ponto antes do resultado: ele grava o resultado e só então sai
-      const v = await lerJson(ARQ_PEDIDO + '.vivo'), sumiu = !!(v && v.id === id && !existePid(v.pid));
+      const v = await lerPonto(id), sumiu = !!(v && v.id === id && !existePid(v.pid));
       const f = await lerJson(ARQ_PEDIDO + '.fim');
       if (f && f.id === id) return f;
       if (sumiu || naoAbriu()) return { ok: false, morreu: true, erro: naoAbriu() || 'o extrator sumiu sem terminar' };
@@ -101,16 +107,16 @@ function criar(o) {
   /** Acaba com o pedido e espera o extrator dele sair (sem o pedido, ele para sozinho): nunca dois na mesma pasta. */
   async function largarPedido() {
     await fs.promises.rm(ARQ_PEDIDO, { force: true });
-    const v = await lerJson(ARQ_PEDIDO + '.vivo');
+    const v = await lerPonto();
     // o número pode já ser de outro programa (o servidor desligou): aí ninguém bate o ponto, e a espera acaba
     let ultimo = v && v.em;
     for (let t = 0, i = 200; v && existePid(v.pid) && t < 60000 && !parado; t += i) {
       await dormir(i);
-      const w = await lerJson(ARQ_PEDIDO + '.vivo');
+      const w = await lerPonto();
       if (w && w.em !== ultimo) { ultimo = w.em; t = 0; }
     }
     if (parado) return;
-    for (const f of ['.fim', '.vivo']) await fs.promises.rm(ARQ_PEDIDO + f, { force: true }).catch(() => {});
+    for (const f of ['.fim', '.vivo', '.vivo.tmp']) await fs.promises.rm(ARQ_PEDIDO + f, { force: true }).catch(() => {});
   }
 
   /** Quanto dá aberto e quantos arquivos ({ bytes, arquivos }), pela lista do tar; null quando ele não lê. */
