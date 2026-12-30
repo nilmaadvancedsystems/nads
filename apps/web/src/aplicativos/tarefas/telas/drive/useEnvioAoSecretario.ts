@@ -14,7 +14,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useDriveDoEntregas } from '../../dados/repo';
 import { textoDoPdf } from '../ferramentas/pdfParaArquivos';
 
-export interface EnvioNaTela { id: number; nome: string; texto: string; erro?: string }
+export interface EnvioNaTela { id: number; nome: string; texto: string; /** "45%", enquanto sobe */ pct?: string; em: string; erro?: string }
+/** uma linha do histórico "Seus envios": o arquivo e o status (Vitor, 30/12/2026: "Arquivando, Arquivado, Erro") */
+export interface LinhaDoHistorico { id: string; nome: string; quando: string; status: e.StatusDoArquivo; rotulo: string; detalhe: string; codigo: string; subpasta: string }
 
 const TEXTO: Record<e.AndamentoDoEnvio['status'], string> = {
   enviando: 'subindo', pendente: 'na fila do robô', gravando: 'o robô está gravando no Drive', pronto: 'pronto', erro: 'erro',
@@ -66,20 +68,27 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: problema(f) }));
   const bons = arquivos.filter(f => !problema(f));
 
+  /** põe arquivos na janela, até o máximo por vez (e diz quando sobrou) */
+  function juntar(fs: File[]) {
+    const cabem = e.MAX_ARQUIVOS_POR_ENVIO - (aberto ? arquivos.length : 0);
+    if (fs.length > cabem) toast('São até ' + e.MAX_ARQUIVOS_POR_ENVIO + ' arquivos por vez: ' + (fs.length - cabem) + ' ficaram de fora. Envie o resto depois.');
+    setArquivos(a => [...a, ...fs].slice(0, e.MAX_ARQUIVOS_POR_ENVIO));
+  }
   function mudar(id: number, a: Partial<EnvioNaTela>) { setEnvios(l => l.map(x => (x.id === id ? { ...x, ...a } : x))); }
   const tirar = (id: number) => setEnvios(l => l.filter(x => x.id !== id));
 
   /** Manda um arquivo; resolve quando terminou de subir (o robô grava depois, e o aviso vem sozinho). */
   async function mandar(f: File, destino: Promise<e.DestinoDoEnvio>): Promise<void> {
     const id = Date.now() + Math.random();
-    setEnvios(l => [...l, { id, nome: f.name, texto: f.name + ': preparando…' }]);
+    setEnvios(l => [...l, { id, nome: f.name, texto: f.name + ': preparando…', em: new Date().toISOString() }]);
     const para = await destino;
     await new Promise<void>(subiu => {
       let parar = () => {};
       const acabar = () => { parar(); paradas.current.delete(parar); };
       parar = repo.enviarArquivo(f, para, a => {
         if (a.status === 'enviando') {
-          mudar(id, { texto: f.name + ': subindo' + (a.porcento != null ? ' ' + a.porcento + '%' : a.partes && a.partes > 1 ? ' (' + (a.enviadas || 0) + ' de ' + a.partes + ' partes)' : '') + '…' });
+          const pct = a.porcento != null ? a.porcento + '%' : a.partes && a.partes > 1 ? e.porcentoDoEnvio(a.enviadas || 0, a.partes) : '';
+          mudar(id, { pct, texto: f.name + ': subindo' + (pct && ' ' + pct) + '…' });
           return;
         }
         subiu();
@@ -89,7 +98,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
         if (a.status === 'pronto') {
           acabar();
           tirar(id);
-          toast('"' + (a.nomeFinal || f.name) + '" está em Claudio Secretario › ' + (a.pasta || '').split('/').join(' › ') + '.');
         } else if (a.status === 'erro') {
           acabar();
           mudar(id, { texto: f.name + ': ' + (a.erro || 'erro'), erro: a.erro || 'erro' });
@@ -98,13 +106,48 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     });
   }
 
+  // o histórico: o que está subindo agora (com a porcentagem) e o que a pessoa mandou nos últimos 30 dias
+  const quandoFoi = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+  const agora = new Date();
+  const subindoAgora = new Map(envios.filter(x => !x.erro).map(x => [e.nomeParaEnviar(x.nome), x]));
+  const noBanco = new Set<string>();
+  const doBanco = meus.lista.map((x): LinhaDoHistorico => {
+    const vivo = x.status === 'pronto' || x.status === 'erro' ? undefined : subindoAgora.get(x.nome);
+    if (vivo) noBanco.add(x.nome);
+    const s = vivo && x.status === 'enviando' ? { status: 'arquivando' as const, detalhe: 'Subindo ' + (vivo.pct || '') } : e.statusDoArquivo(x, agora);
+    return { id: x.id, nome: x.nome, quando: quandoFoi(x.criadoEm), ...s, detalhe: s.detalhe.trim(), rotulo: e.ROTULO_DO_STATUS[s.status], codigo: x.arquivamento?.codigo || '', subpasta: x.arquivamento?.subpasta || '' };
+  });
+  const soNaTela = envios.filter(x => !noBanco.has(e.nomeParaEnviar(x.nome)) && !(x.erro && meus.lista.some(m => m.status === 'erro' && m.nome === e.nomeParaEnviar(x.nome) && m.criadoEm >= x.em))).map((x): LinhaDoHistorico => {
+    const status = x.erro ? 'erro' : 'arquivando';
+    return { id: 'tela-' + x.id, nome: x.nome, quando: quandoFoi(x.em), status, rotulo: e.ROTULO_DO_STATUS[status], detalhe: x.erro || ('Subindo ' + (x.pct || '')).trim(), codigo: '', subpasta: '' };
+  }).reverse();
+  const historico = [...soNaTela, ...doBanco];
+
+  // o status mudou com a tela aberta: avisa na hora
+  const antes = useRef<Map<string, e.StatusDoArquivo> | null>(null);
+  const resumoDosStatus = doBanco.map(x => x.id + ':' + x.status).join(',');
+  useEffect(() => {
+    if (!meus.carregados) return;
+    const velho = antes.current;
+    antes.current = new Map(doBanco.map(x => [x.id, x.status]));
+    if (!velho) return;
+    for (const x of doBanco) {
+      if (velho.get(x.id) !== 'arquivando' || x.status === 'arquivando') continue;
+      toast(x.status === 'arquivado' ? '"' + x.nome + '" foi arquivado.' : 'Erro em "' + x.nome + '": ' + x.detalhe + '.');
+    }
+    // só quando algum status muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumoDosStatus, meus.carregados]);
+
   // um arquivo de cada vez: o que chega enquanto outro sobe espera a vez
   const filaDeEnvio = useRef<Promise<void>>(Promise.resolve());
   const naFila = useRef(0);
+  const [esperando, setEsperando] = useState(0);
   async function mandarTodos(fs: File[], destinoDe: (f: File) => Promise<e.DestinoDoEnvio>) {
     naFila.current++;
+    setEsperando(n => n + fs.length);
     setSubindo(true);
-    const vez = ocupadoAte('Espere terminar de enviar ao Drive.', filaDeEnvio.current.then(async () => { for (const f of fs) await mandar(f, destinoDe(f)); }));
+    const vez = ocupadoAte('Espere terminar de enviar ao Drive.', filaDeEnvio.current.then(async () => { for (const f of fs) { setEsperando(n => n - 1); await mandar(f, destinoDe(f)); } }));
     filaDeEnvio.current = vez.catch(() => undefined);
     try { await vez; } finally { if (!--naFila.current) setSubindo(false); }
   }
@@ -115,19 +158,22 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     verMeus: () => setVendoMeus(true),
     fecharMeus: () => setVendoMeus(false),
     meusCarregados: meus.carregados,
-    meus: meus.lista.map(x => ({ ...x, situacao: e.situacaoDoEnvioFeito(x), quando: x.criadoEm ? new Date(x.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '' })),
+    historico,
+    /** quantos arquivos escolhidos ainda não começaram a subir */
+    esperando,
     exemplos: repo.exemplos,
     aberto,
     /** abre a janela (com os arquivos arrastados, se vieram) já no cliente aberto no Explorador */
     abrir(fs: File[] = []) {
-      setArquivos(fs.slice(0, e.MAX_ARQUIVOS_POR_ENVIO));
+      setArquivos([]);
+      juntar(fs);
       setClientesIds(clienteAberto ? [clienteAberto.id] : []);
       setMeses([]);
       setAberto(true);
     },
     fechar: () => setAberto(false),
     arquivos: lista,
-    adicionar: (fs: File[]) => setArquivos(a => [...a, ...fs].slice(0, e.MAX_ARQUIVOS_POR_ENVIO)),
+    adicionar: juntar,
     tirarArquivo: (i: number) => setArquivos(a => a.filter((_, k) => k !== i)),
     maxArquivos: e.MAX_ARQUIVOS_POR_ENVIO,
     /** a busca do cliente (pelo código ou pelo nome), sem os já escolhidos */
@@ -166,20 +212,11 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
       const fila = bons.slice();
       setAberto(false);
       setArquivos([]);
+      // na pasta de um cliente o histórico não está na tela: abre a janela dele
+      if (clienteAberto) setVendoMeus(true);
       await mandarTodos(fila, destinoDe);
     },
-    /** o "Solte o arquivo aqui" (30/12/2026): vai direto, sem janela; o Claudio Secretário descobre o cliente e o mês */
-    async enviarDireto(fs: File[]) {
-      const semProblema = fs.filter(f => !problema(f));
-      const vao = semProblema.slice(0, e.MAX_ARQUIVOS_POR_ENVIO);
-      const ruim = fs.find(f => !semProblema.includes(f));
-      if (ruim) toast('"' + ruim.name + '" não foi: ' + problema(ruim) + (fs.length - semProblema.length > 1 ? ' (e mais ' + (fs.length - semProblema.length - 1) + ')' : ''));
-      if (semProblema.length > vao.length) toast('São até ' + e.MAX_ARQUIVOS_POR_ENVIO + ' arquivos por vez: ' + (semProblema.length - vao.length) + ' ficaram de fora. Solte o resto depois.');
-      if (vao.length) await mandarTodos(vao, async () => e.destinoDaAjuda('', [], [], mesDaFila));
-    },
     envios,
-    /** fecha o aviso do arquivo que falhou */
-    fecharAviso: tirar,
   };
 }
 

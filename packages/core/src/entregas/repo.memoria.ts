@@ -74,6 +74,8 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
     { id: 'e2', nome: 'nota 553.xml', criadoEm: ha(20), status: 'pronto', pasta: '2026-10/Enviados pelo nads', erro: '', arquivamento: null },
     { id: 'e1', nome: 'extrato-sicoob-08.pdf', criadoEm: ha(60 * 26), status: 'pronto', pasta: '2026-09/TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', erro: '',
       arquivamento: { situacao: 'arquivado', em: ha(60 * 20), codigo: '58', cliente: 'TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', subpasta: 'CONTÁBIL/EXTRATOS/2026', final: 'extrato-sicoob-08.pdf', motivo: '' } },
+    { id: 'e0', nome: 'documento escaneado.pdf', criadoEm: ha(60 * 30), status: 'pronto', pasta: '2026-09/Enviados pelo nads', erro: '',
+      arquivamento: { situacao: 'nao_identificado', em: ha(60 * 26), codigo: '', cliente: '', subpasta: '', final: '', motivo: 'sem CNPJ nem nome' } },
   ];
   return {
     exemplos: true,
@@ -129,7 +131,14 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
         await esperar(300); avisar({ status: 'pendente', partes });
         await esperar(300); avisar({ status: 'gravando', partes });
         await esperar(300); avisar({ status: 'pronto', partes, pasta, nomeFinal: arquivo.nome });
-        envios = [{ id: 'e' + Date.now(), nome: arquivo.nome, criadoEm: agora(), status: 'pronto', pasta, erro: '', arquivamento: null }, ...envios];
+        const id = 'e' + Date.now();
+        envios = [{ id, nome: arquivo.nome, criadoEm: agora(), status: 'pronto', pasta, erro: '', arquivamento: null }, ...envios];
+        o.mudou();
+        // e finge a rodada do arquivamento, para ver o status mudar sozinho
+        await esperar(5000);
+        envios = envios.map(x => (x.id !== id ? x : { ...x, arquivamento: destino.cliente.trim()
+          ? { situacao: 'arquivado', em: agora(), codigo: destino.codigo, cliente: destino.cliente.trim(), subpasta: 'CONTÁBIL/EXTRATOS/2026', final: arquivo.nome, motivo: '' }
+          : { situacao: 'nao_identificado', em: agora(), codigo: '', cliente: '', subpasta: '', final: '', motivo: '' } }));
         o.mudou();
       })().catch((err: Error) => avisar({ status: 'erro', erro: err.message }));
       return () => { vivo = false; };

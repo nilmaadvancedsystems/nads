@@ -493,6 +493,8 @@ export interface PartesDoEspelho {
   documentos?: (DocumentoDoCliente & { partes?: number; imposto?: ac.ImpostoAntigo })[];
   /** o certificado A1 do cofre (resumo/certificado; ficha certificado-digital, 17/11/2026) */
   certificado?: CertificadoDigital | null;
+  /** a relação de documentos do mês (resumo/relacao, 29/12/2026): só a empresa com o checklist ligado no cadastro do nads tem */
+  relacao?: ac.RelacaoNoEspelho | null;
   /** o que falta mandar (resumo/pendencias) e os pedidos do Mandei (resumo/tickets), no sino (17/11/2026) */
   avisos?: AvisoDoEscritorio[];
   /** os comunicados do escritório (22/11/2026, ficha comunicados) */
@@ -529,7 +531,7 @@ export function estadoDoEspelho(p: PartesDoEspelho, novos: ChamadoPendente[] = [
     // a aba Pagas só aparece quando o robô achou alguma paga pelo extrato (ficha guia-paga-confirmada, 18/11/2026)
     secoes: { ...SECOES_DO_BANCO, documentos: (p.documentos ?? []).length > 0, pagas: impostos.some(g => g.pagoEm) },
     documentos: (p.documentos ?? []).map(({ partes: _partes, imposto, ...d }) => (imposto ? { ...d, valor: imposto.valor } : d)),
-    resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], atendimentosDoWhatsapp: p.atendimentosDoWhatsapp ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
+    resumo, pessoal, documentosDp, faturamento: p.faturamento ?? null, logo: p.logo ?? null, danfes: p.danfes ?? [], certificado: p.certificado ?? null, relacao: p.relacao ?? null, avisos: p.avisos ?? [], comunicados: p.comunicados ?? [], tickets: p.tickets ?? [], atendimentosDoWhatsapp: p.atendimentosDoWhatsapp ?? [], ficha: p.ficha ?? null, entregas: p.entregas ?? [], parcelamentos: p.parcelamentos ?? [],
     // a paga sai de "a pagar" e vai para Pagas (o comprovante para baixar ainda não tem fonte)
     guias: impostos.filter(g => !g.pagoEm),
     pagas: impostos.filter(g => g.pagoEm).map(guiaPaga),

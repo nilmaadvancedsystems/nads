@@ -317,6 +317,10 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...bandeirasDoDocumento(doc.bandeirasDoCartao),
     ...contasDasBandeirasDoDocumento(doc.contasDasBandeiras),
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
+    ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoExtras) && doc.relacaoExtras.length ? { relacaoExtras: doc.relacaoExtras.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
+    ...(doc.relacaoNaArea === true ? { relacaoNaArea: true } : {}),
     ...contasDoCartaoDoDocumento(doc.contasDoCartao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
@@ -358,6 +362,10 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.bandeirasDoCartao ? { bandeirasDoCartao: c.bandeirasDoCartao } : {}),
     ...(c.contasDasBandeiras ? { contasDasBandeiras: c.contasDasBandeiras } : {}),
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
+    ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
+    ...(c.relacaoExtras ? { relacaoExtras: c.relacaoExtras } : {}),
+    ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
+    ...(c.relacaoNaArea ? { relacaoNaArea: true } : {}),
     ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
@@ -1257,6 +1265,44 @@ export function definirContaDeVendas(c: CadastroDaEmpresa, segmento: SegmentoFis
   if (nova) contas[segmento] = nova; else delete contas[segmento];
   const nome = SEGMENTOS_FISCAIS.find(s => s.id === segmento)?.rotulo || segmento;
   return registrar({ ...c, contasDeVendas: contas }, por, agora, 'Conta de vendas', nome + ': ' + (nova || 'sem conta'));
+}
+
+/** Marca ou desmarca um item da relação de documentos da empresa. Registra no histórico. */
+export function marcarNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, marcado: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const fora = c.relacaoDesmarcados || [];
+  if (fora.includes(item.id) !== marcado) return c;
+  const novos = marcado ? fora.filter(x => x !== item.id) : [...fora, item.id];
+  return registrar({ ...c, relacaoDesmarcados: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+}
+
+/** Marca ou desmarca um documento a mais (areaCliente.EXTRAS_DA_RELACAO), que por padrão a empresa não manda. Registra no histórico. */
+export function marcarExtraNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, marcado: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const antes = c.relacaoExtras || [];
+  if (antes.includes(item.id) === marcado) return c;
+  const novos = marcado ? [...antes, item.id] : antes.filter(x => x !== item.id);
+  return registrar({ ...c, relacaoExtras: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+}
+
+/** O visto da equipe num item da relação, no mês (29/12/2026: "checar esses itens no nads"). */
+export function conferirNaRelacao(c: CadastroDaEmpresa, competencia: string, item: { id: string; rotulo: string }, conferido: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const chave = competencia + ':' + item.id;
+  const antes = c.relacaoConferidos || [];
+  if (antes.includes(chave) === conferido) return c;
+  const depois = conferido ? [...antes, chave] : antes.filter(x => x !== chave);
+  return registrar({ ...c, relacaoConferidos: depois }, por, agora, 'Relação de documentos', competencia.slice(5, 7) + '/' + competencia.slice(0, 4) + ' ' + item.rotulo + ': ' + (conferido ? 'conferido' : 'visto tirado'));
+}
+
+/**
+ * Liga ou desliga o checklist do mês na Área do Cliente da empresa (29/12/2026). Ao ligar, os bancos que a tela mostra ficam
+ * gravados no cadastro (quem ainda não tinha a lista salva usava a do Entregas): é deles que saem os itens "Extrato" e
+ * "Comprovantes" de cada banco, e o cliente e a equipe precisam ver a mesma lista. Registra no histórico.
+ */
+export function ligarRelacaoNaArea(c: CadastroDaEmpresa, ligada: boolean, bancosDaTela: readonly ContaBancaria[], por: string, agora: Date): CadastroDaEmpresa {
+  if ((c.relacaoNaArea === true) === ligada) return c;
+  const resto = { ...c };
+  delete resto.relacaoNaArea;
+  const novo: CadastroDaEmpresa = ligada ? { ...resto, relacaoNaArea: true, bancos: c.bancos ?? [...bancosDaTela] } : resto;
+  return registrar(novo, por, agora, 'Relação de documentos', 'Checklist na Área do Cliente: ' + (ligada ? 'ligado' : 'desligado'));
 }
 
 /** A conta de taxas e a do caixa do cartão, do documento (só código de conta). */

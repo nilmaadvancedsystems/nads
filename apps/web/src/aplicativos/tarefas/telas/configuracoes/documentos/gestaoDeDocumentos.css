@@ -1,0 +1,17 @@
+/* Configurações › Gestão de documentos (30/12/2026): gd- = a lista das empresas (a peça "Grupos que abrem") e o que cada uma manda */
+.fat-grupos.gd-lista{max-height:none;margin-top:12px;}
+.gd-lista .fat-grupo-linha{grid-template-rows:auto;min-height:44px;}
+.gd-empresa{padding:4px 16px 12px 38px;}
+.gd-bloco{display:grid;grid-template-columns:240px minmax(0,1fr);align-items:center;gap:8px 16px;min-height:46px;padding:7px 0;border-bottom:1px solid var(--border-muted);}
+.gd-bloco:last-child{border-bottom:0;}
+.gd-bloco .toggle-switch{justify-self:start;}
+.gd-nome{display:flex;align-items:center;gap:10px;min-width:0;font-weight:500;}
+.gd-nome svg,.gd-nome img{width:20px !important;height:20px !important;flex:none;object-fit:contain;border-radius:4px;}
+.gd-nome>svg{color:var(--ink-muted);}
+.gd-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+@media (max-width:640px){
+  .gd-empresa{padding:4px 12px 12px;}
+  .gd-bloco{grid-template-columns:minmax(0,1fr);}
+  .gd-resumo{display:none;}
+  .gd-opcoes .chip-f{min-height:36px;}
+}

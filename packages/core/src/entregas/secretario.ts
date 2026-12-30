@@ -220,6 +220,26 @@ export function envioFeitoDoDocumento(id: string, d: Record<string, unknown>): E
   };
 }
 
+/** Quanto tempo um envio pode ficar subindo sem ninguém mandar os pedaços antes de virar erro (a aba foi fechada no meio). */
+export const SUBIDA_PARADA_MS = 15 * 60 * 1000;
+
+export type StatusDoArquivo = 'arquivando' | 'arquivado' | 'erro';
+export const ROTULO_DO_STATUS: Record<StatusDoArquivo, string> = { arquivando: 'Arquivando', arquivado: 'Arquivado', erro: 'Erro' };
+
+/**
+ * O arquivo em um dos três status do histórico do Drive (Vitor, 30/12/2026: "Arquivando, Arquivado, Erro"), com o detalhe em
+ * palavras simples: a pasta onde ficou, ou o motivo do erro. O repetido conta como arquivado: já estava guardado.
+ */
+export function statusDoArquivo(e: EnvioFeito, agora: Date): { status: StatusDoArquivo; detalhe: string } {
+  if (e.status === 'erro') return { status: 'erro', detalhe: e.erro || 'Não deu para enviar' };
+  if (e.status === 'enviando' && agora.getTime() - Date.parse(e.criadoEm) > SUBIDA_PARADA_MS) return { status: 'erro', detalhe: 'Não terminou de subir' };
+  const a = e.arquivamento;
+  if (e.status !== 'pronto' || !a) return { status: 'arquivando', detalhe: e.status === 'enviando' ? 'Subindo' : e.status === 'pronto' ? 'Recebido, esperando a vez' : 'Recebido' };
+  if (a.situacao === 'arquivado') return { status: 'arquivado', detalhe: [a.codigo + ' - ' + a.cliente, ...a.subpasta.split('/').filter(Boolean)].join(' › ') };
+  if (a.situacao === 'duplicado') return { status: 'arquivado', detalhe: 'Já estava guardado' };
+  return { status: 'erro', detalhe: 'Não deu para saber de qual cliente é' + (a.motivo ? ' (' + a.motivo + ')' : '') };
+}
+
 /** Como o envio está, em uma frase (e o tom: ok, esperando, atenção). */
 export function situacaoDoEnvioFeito(e: EnvioFeito): { tom: 'ok' | 'espera' | 'aviso'; texto: string } {
   if (e.status === 'erro') return { tom: 'aviso', texto: 'Não foi: ' + (e.erro || 'erro') };

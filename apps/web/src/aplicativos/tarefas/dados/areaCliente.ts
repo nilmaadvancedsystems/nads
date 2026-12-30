@@ -1,7 +1,8 @@
 // A Área do Cliente vista pelo escritório (Vitor, 16/10/2026): os links secretos de cada empresa, os chamados que os clientes
 // abrem e o que eles mandaram. O contrato dos dados é docs/area-do-cliente/contrato.md. Aqui ficam a interface, as regras
 // pequenas (o token, o endereço, o texto do WhatsApp) e a versão de exemplo, em memória; a do banco é areaCliente.firestore.ts.
-import { areaCliente as ac } from '@nads/core';
+import { areaCliente as ac, demo } from '@nads/core';
+import { ponteDaAreaDeExemplo, TOKEN_DO_EXEMPLO_LIGADO, type PedidoDeExemplo } from '../../../comum/ponteDaAreaDeExemplo';
 
 /** O endereço da Área do Cliente (o site do cliente, fora do nads). */
 export const ENDERECO_DA_AREA = 'https://cliente.nilmacontabilidade.com/cliente/';
@@ -176,6 +177,9 @@ const TOKENS_DE_EXEMPLO = [
   '0c4e8a2f6b1d9375e5a3c7f1b9d2048a6e3f5c71',
 ];
 
+/** o código da empresa de teste do nads (a Personaly Company, 9999), a mesma do exemplo da Área do Cliente */
+const CODIGO_DA_DEMO = demo.EMPRESA_DEMO.codigo ?? 9999;
+
 export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
   let ver = 0;
   const ouvintes = new Set<() => void>();
@@ -184,6 +188,9 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
     { codigo: 462, token: TOKENS_DE_EXEMPLO[0], atualizadoEm: ha(60 * 24 * 12) },
     { codigo: 356, token: TOKENS_DE_EXEMPLO[1], atualizadoEm: ha(60 * 24 * 5) },
     { codigo: 515, token: TOKENS_DE_EXEMPLO[2], atualizadoEm: ha(60 * 24) },
+    // a empresa de teste do nads é a do exemplo da Área do Cliente (/cliente/exemplo): o que se faz lá chega aqui (a ponte, só
+    // com o modo desenvolvedor)
+    ...(ponteDaAreaDeExemplo.ligada() ? [{ codigo: CODIGO_DA_DEMO, token: TOKEN_DO_EXEMPLO_LIGADO, atualizadoEm: ha(60 * 24 * 2) }] : []),
   ];
   // a 4ª empresa de exemplo (205) fica sem link, para ver o "Gerar"
   const tokenDe = (codigo: number) => links.find(l => l.codigo === codigo)?.token || '';
@@ -226,6 +233,31 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
     { id: 'rx-3', token: tokenDe(356), codigo: 356, empresa: 'A7 COMERCIO DE VEICULOS LTDA', nome: 'Comprovante DAS 09-2026 - pix.jpg', tipo: 'comprovante', tamanho: 1294870, pastaDrive: '2026/356 - A7 COMERCIO DE VEICULOS LTDA/ÁREA DO CLIENTE/11', arquivoDrive: 'Comprovante DAS 09-2026 - pix.jpg', recebidoEm: ha(60 * 30), guia: 'Comprovante do DAS 09/2026' },
   ];
   const vazio = <T,>(lista: readonly T[]): ListaAoVivo<T> => ({ carregada: true, lista, erro: '' });
+  // ---- a ponte com o exemplo do cliente (comum/ponteDaAreaDeExemplo.ts, 29/12/2026): o que a Personaly Company pede e manda em
+  // /cliente/exemplo entra nestas listas (o papel do robô do PC), e o que a equipe faz volta para a tela dela
+  const ponte = ponteDaAreaDeExemplo;
+  const daDemo = { token: TOKEN_DO_EXEMPLO_LIGADO, codigo: CODIGO_DA_DEMO, empresa: demo.EMPRESA_DEMO.nome };
+  const chamadoDaPonte = (c: PedidoDeExemplo): ChamadoNaEquipe => ({
+    id: c.id, token: daDemo.token, codigos: [daDemo.codigo], empresa: daDemo.empresa, tipo: c.tipo, titulo: ac.tituloDoChamado(c.tipo, c.mensagens[0]?.texto ?? ''),
+    situacao: c.situacao, mensagens: c.mensagens, criadoEm: c.criadoEm, atualizadoEm: c.atualizadoEm, avaliacao: null, passos: c.passos,
+  });
+  const recebidoDaPonte = (a: ac.ReciboDeEnvio): RecebidoDoCliente => ({
+    id: a.id, token: daDemo.token, codigo: daDemo.codigo, empresa: daDemo.empresa, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho,
+    pastaDrive: a.recebidoEm.slice(0, 4) + '/' + daDemo.codigo + ' - ' + daDemo.empresa + '/ÁREA DO CLIENTE/' + a.recebidoEm.slice(5, 7), arquivoDrive: a.nome, recebidoEm: a.recebidoEm, guia: '',
+    ...(a.recusa ? { recusa: { ...a.recusa, por: 'Você (exemplo)' } } : {}), ...(a.aprovado ? { aprovado: { ...a.aprovado, por: 'Você (exemplo)' } } : {}),
+  });
+  const naPonte = (id: string) => ponte.ler().pedidos.some(c => c.id === id);
+  const mudarNaPonte = (id: string, f: (c: PedidoDeExemplo, agora: string) => PedidoDeExemplo) => {
+    const agora = new Date().toISOString();
+    ponte.mudar(p => ({ ...p, pedidos: p.pedidos.map(c => (c.id === id ? { ...f(c, agora), atualizadoEm: agora } : c)) }));
+  };
+  const arquivoNaPonte = (id: string, f: (a: ac.ReciboDeEnvio, agora: string) => ac.ReciboDeEnvio) => {
+    if (!ponte.ler().arquivos.some(a => a.id === id)) return false;
+    const agora = new Date().toISOString();
+    ponte.mudar(p => ({ ...p, arquivos: p.arquivos.map(a => (a.id === id ? f(a, agora) : a)) }));
+    return true;
+  };
+  ponte.assinar(mudou);
   let logos: LogoDaEmpresa[] = [];
   // as pessoas com senha de exemplo (18/11/2026; o dono: "a area de cliente vai ter senha de acesso", "Uma por pessoa"; docs/acessorias/desenho-senha-por-pessoa.md)
   let pessoas: PessoaComSenha[] = [
@@ -241,8 +273,8 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
     leituras: () => vazio([{ token: tokenDe(462), guiaId: 'das-2026-10-462', tipo: 'DAS', competencia: '2026-10', primeiraEm: ha(60 * 20), ultimaEm: ha(60 * 2), vezes: 3 }]),
     async gravarLogo(codigo, logo) { logos = [...logos.filter(l => l.codigo !== codigo), { codigo, logo, atualizadoEm: new Date().toISOString() }]; mudou(); },
     async apagarLogo(codigo) { logos = logos.filter(l => l.codigo !== codigo); mudou(); },
-    chamados: () => vazio(chamados),
-    recebidos: () => vazio(recebidos),
+    chamados: () => vazio([...ponte.ler().pedidos.map(chamadoDaPonte), ...chamados]),
+    recebidos: () => vazio([...ponte.ler().arquivos.map(recebidoDaPonte), ...recebidos]),
     comunicados: () => vazio(comunicados),
     async salvarComunicado(c, id) {
       const erro = ac.erroDoComunicado(c);
@@ -255,10 +287,12 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
     async recusar(id, motivo) {
       const erro = ac.erroDaRecusa(motivo);
       if (erro) throw new Error(erro);
+      if (arquivoNaPonte(id, (a, em) => ({ ...a, recusa: { motivo: motivo.trim(), em } }))) return;
       const r = recebidos.find(x => x.id === id);
       if (r) r.recusa = { motivo: motivo.trim(), por: 'Você (exemplo)', em: new Date().toISOString() };
     },
     async aprovar(id) {
+      if (arquivoNaPonte(id, (a, em) => (a.recusa ? a : { ...a, aprovado: { em } }))) return;
       const r = recebidos.find(x => x.id === id);
       if (r && !r.recusa) r.aprovado = { por: 'Você (exemplo)', em: new Date().toISOString() };
     },
@@ -281,6 +315,7 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
       mudou();
     },
     async responder(id, texto) {
+      if (naPonte(id)) { mudarNaPonte(id, (c, em) => ({ ...c, situacao: 'respondido', mensagens: [...c.mensagens, { de: 'escritorio', autor: quem() || 'Escritório', texto, em }] })); return; }
       const agora = new Date().toISOString();
       chamados = chamados.map(c => (c.id === id
         ? { ...c, situacao: 'respondido' as const, atualizadoEm: agora, mensagens: [...c.mensagens, { de: 'escritorio' as const, autor: quem() || 'Escritório', texto, em: agora }] }
@@ -288,10 +323,12 @@ export function criarAreaClienteMemoria(quem: () => string): RepoAreaCliente {
       mudou();
     },
     async mudarSituacao(id, situacao) {
+      if (naPonte(id)) { mudarNaPonte(id, c => ({ ...c, situacao })); return; }
       chamados = chamados.map(c => (c.id === id ? { ...c, situacao, atualizadoEm: new Date().toISOString() } : c));
       mudou();
     },
     async marcarPasso(id, passo, marcar) {
+      if (naPonte(id)) { mudarNaPonte(id, (c, em) => ({ ...c, passos: ac.marcarPasso(c.tipo, c.passos, passo, marcar, em) })); return; }
       const agora = new Date().toISOString();
       chamados = chamados.map(c => (c.id === id ? { ...c, passos: ac.marcarPasso(c.tipo, c.passos, passo, marcar, agora), atualizadoEm: agora } : c));
       mudou();

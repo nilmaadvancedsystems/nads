@@ -3,13 +3,15 @@
 // Enviados (o que eu mandei ao cliente; "tem que ter a opcao de subir um arquivo por aqui"). Com as peças do nads
 // ("essas telas… ta toda fora dos elementos predefinidos do nads"): as abas sublinhadas, a barra com o Segmentado, o filtro
 // em menu e a busca, a tabela padrão, a janela da empresa do Cadastro e o modal. Só desenha: o estado vem de useDocumentos.ts.
-import { CampoArquivo, Esqueleto, Icone, IconeDeArquivo, Segmentado, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
+import { CampoArquivo, Esqueleto, Icone, IconeDeArquivo, Segmentado, SeletorMes, Vazio, formatoPeloNome, useCarregando } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
+import { useNovidade } from '../../../../../comum/novidades';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { AvisosDaArea, JanelaPequena, Selo } from '../base/Base';
 import { JanelaDoArquivo } from '../../../../cliente/partes/JanelaDoArquivo';
 import { BuscaDeEmpresa } from '../base/BuscaDeEmpresa';
 import { useDocumentos } from './useDocumentos';
+import { useRelacaoDoMes } from './useRelacaoDoMes';
 
 type Vm = ReturnType<typeof useDocumentos>;
 
@@ -18,6 +20,7 @@ const SITUACOES = ['novos', 'todos', 'aprovados', 'recusados'] as const;
 export function Documentos() {
   const vm = useDocumentos();
   useCarregando(vm.carregando);
+  const comRelacao = useNovidade('relacao-de-documentos');
   return (
     <section>
       <AvisosDaArea exemplos={vm.exemplos} erro={vm.erro} oQue="os documentos" />
@@ -26,8 +29,11 @@ export function Documentos() {
         <button type="button" className={'menu-item' + (vm.aba === 'enviados' ? ' active' : '')} onClick={() => vm.setAba('enviados')}>
           <Icone nome="upload" width={16} height={16} /><span>Enviados por mim</span>{vm.contaEnviados > 0 && <span className="menu-contador">{vm.contaEnviados}</span>}
         </button>
+        {comRelacao && (
+          <button type="button" className={'menu-item' + (vm.aba === 'relacao' ? ' active' : '')} onClick={() => vm.setAba('relacao')}><Icone nome="checkCircle" width={16} height={16} /><span>Relação do mês</span></button>
+        )}
       </nav>
-      {vm.aba === 'recebidos' ? <Recebidos vm={vm} /> : <Enviados vm={vm} />}
+      {vm.aba === 'recebidos' ? <Recebidos vm={vm} /> : vm.aba === 'relacao' && comRelacao ? <Relacao key={vm.mesDaRelacao} vm={vm} /> : <Enviados vm={vm} />}
       {vm.aberto && <JanelaDoRecebido vm={vm} />}
       {vm.enviar.aberta && <JanelaDeEnviar vm={vm} />}
     </section>
@@ -66,11 +72,11 @@ function Recebidos({ vm }: { vm: Vm }) {
         <Vazio icone="caixaEntrada" titulo={vm.total ? 'Nada neste filtro' : 'Nenhum arquivo recebido ainda'}
           texto={vm.total ? 'Troque o filtro ou a busca.' : 'Quando o cliente enviar um extrato, nota ou comprovante pela Área do Cliente, ele aparece aqui.'} />
       ) : (
-        <GruposPorEmpresa grupos={vm.gruposRecebidos} titulo={['Arquivo', 'Tipo', 'Tamanho', 'Recebido']} linha={({ r, recusa, quando, quandoCompleto, tamanho, tipo: t }) => (
+        <GruposPorEmpresa grupos={vm.gruposRecebidos} titulo={['Arquivo', 'Tipo', 'Tamanho', 'Recebido']} linha={({ r, recusa, quando, quandoCompleto, tamanho, tipo: t, titulo, detalhe }) => (
           <tr key={r.id} className="linha-abre" tabIndex={0} onClick={() => vm.abrir(r)} onKeyDown={e => { if (e.key === 'Enter') vm.abrir(r); }}>
             <td className="wrap">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><IconeDeArquivo formato={formatoPeloNome(r.nome)} tamanho={20} />{r.nome}</span>
-              {r.guia && <div className="hint">{r.guia}</div>}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><IconeDeArquivo formato={formatoPeloNome(r.nome)} tamanho={20} />{titulo}</span>
+              {detalhe && <div className="hint">{detalhe}</div>}
             </td>
             <td>{recusa ? <Selo tom="perigo" title={recusa}>Recusado</Selo> : r.aprovado ? <Selo tom="ok" title={'Aprovado' + (r.aprovado.por ? ' por ' + r.aprovado.por : '')}>Aprovado</Selo> : <Selo tom="neutro">{t}</Selo>}</td>
             <td className="num">{tamanho}</td>
@@ -104,14 +110,56 @@ function Enviados({ vm }: { vm: Vm }) {
   );
 }
 
+const SITUACAO_NA_RELACAO = {
+  falta: <Selo tom="neutro">Falta</Selo>, recusado: <Selo tom="perigo">Recusado</Selo>,
+  enviado: <Selo tom="aviso">Para conferir</Selo>, conferido: <Selo tom="ok">Conferido</Selo>,
+} as const;
+
+/** A relação do mês por empresa: o que chegou (tocar abre o arquivo) e o visto da equipe. */
+function Relacao({ vm }: { vm: Vm }) {
+  const r = useRelacaoDoMes(vm.recebidos, vm.enviar.empresas, vm.busca, vm.mesDaRelacao);
+  return (
+    <>
+      <div className="tarefas-barra-topo" style={{ marginTop: 12 }}>
+        <SeletorMes rotulo="Mês" valor={r.competencia} onMudar={r.setCompetencia} />
+        <span className="tarefas-barra-espaco" />
+        <label className="busca-curta">
+          <Icone nome="search" width={16} height={16} />
+          <input type="text" placeholder="Buscar empresa" aria-label="Buscar empresa" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} />
+        </label>
+        {/* (29/12/2026: "para quem vai acessar esses documentos e upar na area do cliente") conferir e mandar no mesmo lugar */}
+        <button type="button" className="btn btn-primary" onClick={() => vm.enviar.abrir()}><Icone nome="upload" width={16} height={16} />Enviar ao cliente</button>
+      </div>
+      {r.carregando ? <Esqueleto linhas={6} /> : !r.grupos.length ? (
+        <Vazio icone="caixaEntrada" titulo={vm.busca ? 'Nada nesta busca' : 'Nenhuma empresa com a Área do Cliente'} texto={vm.busca ? 'Troque a busca.' : 'A relação aparece para as empresas que têm o link.'} />
+      ) : (
+        <GruposPorEmpresa grupos={r.grupos} titulo={['Documento', 'Arquivo', 'Situação', 'Conferido']} linha={(l, g) => (
+          <tr key={l.item.id}>
+            <td className="wrap">{l.item.rotulo}</td>
+            <td className="wrap">
+              {l.arquivos.map(a => (
+                <button key={a.r.id} type="button" className="btn btn-link" onClick={() => vm.abrir(a.r)}><IconeDeArquivo formato={formatoPeloNome(a.r.nome)} tamanho={18} />{a.nome}</button>
+              ))}
+            </td>
+            <td>{SITUACAO_NA_RELACAO[l.situacao]}</td>
+            <td style={{ textAlign: 'center' }}>
+              <input type="checkbox" aria-label={'Conferido: ' + l.item.rotulo + ', ' + g.nome} checked={l.situacao === 'conferido'} disabled={l.peloArquivo}
+                title={l.peloArquivo ? 'Aprovado no arquivo' : undefined} onChange={e => r.conferir(g, l.item, e.target.checked)} />
+            </td>
+          </tr>
+        )} />
+      )}
+    </>
+  );
+}
+
 /**
  * Por empresa (27/11/2026: "quero que acumule por empresa"), com a peça "Grupos que abrem" do nads (a do faturamento): cada
  * empresa numa linha (o código e o nome, quantos arquivos, quando foi o último); clicar abre a tabela dos arquivos dela.
  * Com uma empresa só, já vem aberta.
  */
-function GruposPorEmpresa<T>({ grupos, titulo, linha }: {
-  grupos: readonly { codigo: string; nome: string; itens: T[]; quando: string; resumo: string }[];
-  titulo: readonly string[]; linha: (x: T) => ReactNode;
+function GruposPorEmpresa<G extends { codigo: string; nome: string; itens: readonly unknown[]; quando: string; resumo: string }>({ grupos, titulo, linha }: {
+  grupos: readonly G[]; titulo: readonly string[]; linha: (x: G['itens'][number], g: G) => ReactNode;
 }) {
   // os que a pessoa abriu e, com uma empresa só (que já vem aberta), os que ela fechou (27/11/2026: "nao tem como clicar
   // para minimizar")
@@ -135,7 +183,7 @@ function GruposPorEmpresa<T>({ grupos, titulo, linha }: {
             <div className="table-wrap fat-grupo-notas">
               <table className="table-compact">
                 <thead><tr>{titulo.map((t, i) => <th key={t} className={t === 'Tamanho' ? 'num' : undefined} style={i === 0 ? undefined : { width: 1, whiteSpace: 'nowrap' }}>{t}</th>)}</tr></thead>
-                <tbody>{g.itens.map(linha)}</tbody>
+                <tbody>{g.itens.map(x => linha(x, g))}</tbody>
               </table>
             </div>
           )}
@@ -168,7 +216,7 @@ function JanelaDoRecebido({ vm }: { vm: Vm }) {
         <JanelaDoArquivo arquivo={p.arquivo} sub={vm.subDoAberto(r)} acoes={recusar} onBaixar={vm.baixarAberto} onFechar={vm.fechar}
           onAnterior={vm.anterior} onProximo={vm.proximo} posicao={vm.posicao} />
       ) : (
-        <JanelaPequena titulo={r.nome} sub={vm.subDoAberto(r)} onFechar={vm.fechar}
+        <JanelaPequena titulo={vm.oQueE(r).titulo} sub={vm.subDoAberto(r)} onFechar={vm.fechar}
           rodape={<>{recusar}<button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button></>}>
           {!p || p.estado === 'buscando'
             ? <p className="hint" role="status"><span className="btn-spinner" aria-hidden="true" /> {p?.texto || 'Buscando o arquivo no Drive…'}</p>
