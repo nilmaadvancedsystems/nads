@@ -14,6 +14,8 @@ export const TAMANHO_DA_PARTE = 900 * 1024;
 export const MAX_ENVIO = 25 * 1024 * 1024;
 /** O "Enviar para o Claudio Secretário" (30/12/2026: "da pra aumentar um pouco isso ai?"). O mesmo limite está na regra do banco e no robô (robo/envios-do-nads.js). */
 export const MAX_ENVIO_SECRETARIO = 50 * 1024 * 1024;
+/** O envio direto do navegador ao Drive (robo/envio-direto.js): o arquivo não passa pelo banco. O mesmo limite está na regra e no robô. */
+export const MAX_ENVIO_DIRETO = 10 * 1024 * 1024 * 1024;
 /** Quantos arquivos por vez. */
 export const MAX_ARQUIVOS_POR_ENVIO = 30;
 export const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
@@ -42,12 +44,16 @@ export interface DestinoDoEnvio {
 }
 
 export interface ArquivoParaEnviar { nome: string; bytes: Uint8Array }
+/** O arquivo do navegador (File), lido aos pedaços: um arquivo de GB não cabe na memória da aba. */
+export interface ArquivoDoNavegador { name: string; size: number; slice(de: number, ate: number): Blob; arrayBuffer(): Promise<ArrayBuffer> }
 
 export interface AndamentoDoEnvio {
   status: 'enviando' | 'pendente' | 'gravando' | 'pronto' | 'erro';
   /** partes já subidas (enquanto 'enviando') */
   enviadas?: number;
   partes?: number;
+  /** o envio direto ao Drive: quanto já subiu (0 a 100) */
+  porcento?: number;
   /** "2026-09/58 - TORNEARIA" (onde ficou) */
   pasta?: string;
   nomeFinal?: string;
@@ -67,10 +73,13 @@ export function nomeParaEnviar(nome: string): string {
   return base.replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120) || 'arquivo';
 }
 
+/** "50 MB", "10 GB" */
+export const tamanhoDoLimite = (max: number) => (max >= 1024 ** 3 ? max / 1024 ** 3 + ' GB' : max / 1024 ** 2 + ' MB');
+
 /** O que impede de mandar este arquivo (ou '' quando pode). */
 export function problemaDoArquivo(a: { nome: string; tamanho: number }, max = MAX_ENVIO): string {
   if (!a.tamanho) return 'está vazio';
-  if (a.tamanho > max) return 'passa de ' + max / 1024 / 1024 + ' MB';
+  if (a.tamanho > max) return 'passa de ' + tamanhoDoLimite(max);
   return '';
 }
 
@@ -85,7 +94,8 @@ export function partesDoArquivo(bytes: Uint8Array, tamanho = TAMANHO_DA_PARTE): 
 export function andamentoDoEnvio(doc: Record<string, unknown> | null | undefined): AndamentoDoEnvio {
   const d = doc || {};
   const st = d.status;
-  const status = st === 'pendente' || st === 'gravando' || st === 'pronto' || st === 'erro' ? st : 'enviando';
+  // 'conferir': o arquivo já subiu direto ao Drive e o robô confere
+  const status = st === 'conferir' ? 'gravando' : st === 'pendente' || st === 'gravando' || st === 'pronto' || st === 'erro' ? st : 'enviando';
   const a: AndamentoDoEnvio = { status };
   if (typeof d.partes === 'number') a.partes = d.partes;
   if (d.pasta) a.pasta = String(d.pasta);
@@ -168,6 +178,9 @@ export interface EnvioFeito {
   /** o envio ao cliente que o robô leu como guia ("DARF IRPJ"; 26/11/2026): foi para as Guias da Área do Cliente */
   comoGuia?: string;
 }
+
+/** O pedido do envio direto que ainda sobe (aparece no andamento da tela) ou que foi pelo caminho antigo (outro documento): fora da lista. */
+export const foraDosMeusEnvios = (d: Record<string, unknown>) => d.status === 'pedindo' || d.status === 'subindo' || d.status === 'pelobanco';
 
 const txt = (v: unknown) => (v == null ? '' : String(v));
 

@@ -500,6 +500,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           {envio.envios.map(p => (
             <div key={p.id} className={'drive-pedido' + (p.erro ? ' com-erro' : '')}>
               {p.erro ? <Icone nome="alert" className="drive-ico" /> : <span className="drive-girando" aria-hidden="true" />}{p.texto}
+              {p.erro && <button type="button" className="explorador-btn" aria-label="Fechar o aviso" title="Fechar" onClick={() => envio.fecharAviso(p.id)}><Icone nome="x" /></button>}
             </div>
           ))}
         </div>

@@ -50,7 +50,10 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
     {
       const x = montar({ livre: async () => 1024 });
       await x.m.pedir('PESSOA.zip');
-      igual('sem espaço: não começa', [ls(x.origem), /falta espaço/.test(x.avisos[0])], [['PESSOA.zip'], true]);
+      await x.m.pedir('PESSOA.zip');
+      igual('sem espaço: não começa e avisa uma vez', [ls(x.origem), x.avisos.length, /falta espaço/.test(x.avisos[0])], [['PESSOA.zip'], 1, true]);
+      const m = G.criar({ ...x.opc, livre: async () => TB }); await m.pedir('PESSOA.zip');
+      igual('liberou o espaço: extrai', ls(x.origem).includes('PESSOA'), true);
     }
     {
       const x = montar();
@@ -61,14 +64,42 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
     {
       // religou no meio: a pasta pela metade é completada; religou entre extrair e guardar: só guarda
       const x = montar();
-      fs.mkdirSync(path.join(x.origem, '_extraindo PESSOA')); fs.writeFileSync(path.join(x.origem, '_extraindo PESSOA', 'b.txt'), 'pela metade');
+      const meio = path.join(x.origem, '_extraindo PESSOA'), velho = new Date(Date.now() - 864e5);
+      fs.mkdirSync(path.join(meio, 'EMPRESA UM', 'NOTAS'), { recursive: true });
+      fs.writeFileSync(path.join(meio, 'EMPRESA UM', 'NOTAS', 'a.txt'), 'já tinha saído'); fs.utimesSync(path.join(meio, 'EMPRESA UM', 'NOTAS', 'a.txt'), velho, velho);
+      fs.writeFileSync(path.join(meio, 'b.txt'), 'pela meta');
       await x.m.pedir('PESSOA.zip');
-      igual('recomeça por cima da extração interrompida', [fs.readFileSync(path.join(x.origem, 'PESSOA', 'b.txt'), 'utf8'), ls(x.origem).includes('_extraindo PESSOA')], ['b', false]);
+      igual('continua a extração interrompida: refaz só o que ficou pela metade', [fs.readFileSync(path.join(x.origem, 'PESSOA', 'b.txt'), 'utf8'), fs.readFileSync(path.join(x.origem, 'PESSOA', 'EMPRESA UM', 'NOTAS', 'a.txt'), 'utf8'), ls(x.origem).includes('_extraindo PESSOA')], ['b', 'já tinha saído', false]);
+      const z = montar();
+      for (let i = 0; i < 7; i++) { const m = G.criar(z.opc); const p = m.pedir('PESSOA.zip'); m.parar(); await p; }
+      await G.criar(z.opc).pedir('PESSOA.zip');
+      igual('religar muitas vezes não faz desistir', ls(z.origem).includes('PESSOA'), true);
       const y = montar(), st = fs.statSync(path.join(y.origem, 'PESSOA.zip'));
       fs.mkdirSync(path.join(y.origem, 'PESSOA'));
       fs.writeFileSync(path.join(y.controle, 'compactados-grandes.json'), JSON.stringify({ ['PESSOA.zip|' + st.size + '|' + Math.round(st.mtimeMs)]: { tentativas: 1, feito: true } }));
       await G.criar(y.opc).pedir('PESSOA.zip');
       igual('já extraído antes de religar: só guarda o original', [ls(y.origem), y.prontos], [['PESSOA', G.JA_EXTRAIDOS].sort(), []]);
+    }
+    for (const [de, para] of [['EMPRESA LTDA..zip', 'EMPRESA LTDA'], ['PESSOA .zip', 'PESSOA'], ['JOA\u0303O.zip', 'JOÃO'], ['\u65e5 x.zip', '_ x']]) {
+      const x = montar();
+      fs.renameSync(path.join(x.origem, 'PESSOA.zip'), path.join(x.origem, de));
+      await x.m.pedir(de);
+      igual('nome que o tar não abre: ' + JSON.stringify(de), ls(x.origem).filter(n => n !== G.JA_EXTRAIDOS), [para]);
+    }
+    {
+      // a pasta criada à mão no meio: a do robô ganha número. O nome de outro alfabeto dentro não derruba os outros arquivos
+      const x = montar({ atividade: t => { if (/^Extraindo/.test(t)) fs.mkdirSync(path.join(x.origem, 'PESSOA')); } });
+      await x.m.pedir('PESSOA.zip');
+      igual('pasta criada à mão no meio', [ls(x.origem), x.prontos], [['PESSOA', 'PESSOA (2)', G.JA_EXTRAIDOS].sort(), ['PESSOA (2)']]);
+      const y = montar();
+      const dentro = path.join(sb, 'estranho'); fs.mkdirSync(dentro); fs.writeFileSync(path.join(dentro, 'ok.txt'), 'ok'); fs.writeFileSync(path.join(dentro, 'xx.txt'), 'j');
+      execFileSync(TAR, ['-acf', path.join(y.origem, 'PESSOA.zip'), '-C', dentro, '.']);
+      const b = fs.readFileSync(path.join(y.origem, 'PESSOA.zip')); for (let i = b.indexOf('xx.txt'); i >= 0; i = b.indexOf('xx.txt', i + 1)) { b[i] = 0xff; b[i + 1] = 0xfe; } fs.writeFileSync(path.join(y.origem, 'PESSOA.zip'), b);
+      await y.m.pedir('PESSOA.zip');
+      igual('um nome estranho dentro: os outros saem', fs.existsSync(path.join(y.origem, 'PESSOA', 'ok.txt')), true);
+      const p = montar(); fs.renameSync(path.join(p.origem, 'PESSOA.zip'), path.join(p.origem, 'P.part1.rar'));
+      await p.m.pedir('P.part1.rar'); await p.m.pedir('P.part1.rar');
+      igual('dividido em partes: avisa uma vez e não mexe', [ls(p.origem), p.avisos.length], [['P.part1.rar'], 1]);
     }
     {
       const x = montar();

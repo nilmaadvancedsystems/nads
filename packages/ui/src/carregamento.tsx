@@ -33,6 +33,19 @@ export function useOcupado(ativo: boolean, motivo: string): void {
   }, [ativo, motivo]);
 }
 
+/**
+ * O mesmo para o que continua depois que a tela fecha (o arquivo de GB subindo ao Drive): até a promessa terminar, a página não se
+ * atualiza sozinha e o navegador pergunta antes de fechar. Devolve a mesma promessa.
+ */
+export function ocupadoAte<T>(motivo: string, promessa: Promise<T>): Promise<T> {
+  const id = ++proximoOcupado;
+  const segurar = (ev: BeforeUnloadEvent) => { ev.preventDefault(); };
+  ocupados.set(id, motivo);
+  window.addEventListener('beforeunload', segurar);
+  for (const f of ouvintes) f();
+  return promessa.finally(() => { ocupados.delete(id); window.removeEventListener('beforeunload', segurar); for (const f of ouvintes) f(); });
+}
+
 /** Por que esperar para atualizar a página ('' = pode): o que está enviando, ou a barra do topo andando. */
 export function motivoParaEsperar(): string {
   for (const m of ocupados.values()) return m;

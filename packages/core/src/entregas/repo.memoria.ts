@@ -128,6 +128,18 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
       }, 300 * (passos.length + 1));
       return () => { vivo = false; };
     },
+    enviarArquivo(arquivo, destino, aoMudar) {
+      // exemplos: finge subir direto ao Drive
+      let vivo = true;
+      const pasta = destino.competencia + '/' + (destino.cliente.trim() || PASTA_SEM_CLIENTE);
+      const passos: AndamentoDoEnvio[] = [...[0, 35, 70, 100].map(porcento => ({ status: 'enviando' as const, porcento })), { status: 'gravando' }, { status: 'pronto', pasta, nomeFinal: arquivo.name }];
+      passos.forEach((a, i) => setTimeout(() => { if (vivo) aoMudar(a); }, 300 * (i + 1)));
+      setTimeout(() => {
+        envios = [{ id: 'e' + Date.now(), nome: arquivo.name, criadoEm: agora(), status: 'pronto', pasta, erro: '', arquivamento: null }, ...envios];
+        o.mudou();
+      }, 300 * (passos.length + 1));
+      return () => { vivo = false; };
+    },
     meusEnvios: () => ({ carregados: true, lista: envios }),
     atualizarMapa(pastaId, aoMudar) {
       // exemplos: finge o robô relendo (nada muda no mapa de exemplo; um ano anterior sem mapa passa a ter)

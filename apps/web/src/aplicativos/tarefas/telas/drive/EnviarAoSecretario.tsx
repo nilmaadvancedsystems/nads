@@ -78,7 +78,7 @@ export function EnviarAoSecretario({ vm }: { vm: VmEnvio }) {
             onDragOver={ev => { ev.preventDefault(); setSoltando(true); }} onDragLeave={() => setSoltando(false)} onDrop={soltar}>
             <CampoArquivos id="envioArquivos" aceitar="" rotulo={vm.arquivos.length ? 'Escolher mais arquivos' : 'Escolher arquivos (ou arraste para cá)'} onEscolher={vm.adicionar} />
           </div>
-          <p className="hint">Até {vm.maxArquivos} arquivos por vez, de {vm.maxTamanho} cada. Maior que isso, ponha direto na pasta Claudio Secretario do Drive.</p>
+          <p className="hint">Até {vm.maxArquivos} arquivos por vez, de {vm.maxTamanho} cada. Deixe a página aberta até terminar de subir.</p>
           {vm.arquivos.length > 0 && (
             <ul className="envio-lista">
               {vm.arquivos.map((a, i) => (
