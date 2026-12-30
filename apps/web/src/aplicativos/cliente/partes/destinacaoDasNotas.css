@@ -29,7 +29,27 @@
 .cli-app .cli-dest-fechou b,.cli-app p.cli-dest-fechou span{display:inline-flex;align-items:center;gap:6px;font-weight:600;}
 .cli-app .cli-dest-fechou .cli-dest-valor{font-weight:600;}
 .cli-app .cli-dest-falta .cli-dest-valor,.cli-app .cli-dest-falta .cli-dest-un{color:var(--ink);font-weight:600;}
-.cli-app .cli-dest-saldo > .cli-dest-falta:first-child{margin-top:8px;padding-top:6px;border-top:1px solid var(--cli-linha);}
+/* fechada, fica quieta: só o certinho em verde */
+.cli-app .cli-dest-quieta b,.cli-app .cli-dest-quieta .cli-dest-un,.cli-app .cli-dest-quieta .cli-dest-valor{color:var(--ink-muted);font-weight:400;}
+.cli-app .cli-dest-quieta b{display:inline-flex;align-items:center;gap:6px;}
+.cli-app .cli-dest-quieta svg{color:var(--success);}
+/* com saldo, salta aos olhos: o pé da caixa no amarelo das guias em aberto, sem caixa dentro de caixa (30/12/2026: "quando tiver saldo,
+   deixa isso aparente") */
+.cli-app .cli-dest-faixa{margin:12px -16px -14px;padding:12px 16px;border-radius:0 0 13px 13px;background:color-mix(in srgb,#ffc400 18%,transparent);}
+.cli-app .cli-dest-sobra{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.cli-app .cli-dest-sobra > span{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0;}
+.cli-app .cli-dest-sobra b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;}
+.cli-app .cli-dest-sobra small{color:var(--ink);line-height:1.35;overflow-wrap:anywhere;}
+.cli-app .cli-dest-destinar{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+.cli-app .cli-dest-destinar:hover{border-color:var(--ink-muted);}
+.cli-app .cli-dest-faixa .cli-dest-resto{margin:12px 0 0;}
+.cli-app .cli-dest-faixa .cli-dest-resto > span{color:var(--ink);}
+.cli-app .cli-dest-resto button.cli-dest-botao{padding:0;border:0;background:none;font-weight:600;}
+/* no alto da lista, quantas têm saldo e o atalho */
+.cli-app .cli-dest-aviso-saldo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:4px 0 12px;padding:2px 16px;border-radius:14px;background:color-mix(in srgb,#ffc400 18%,transparent);}
+.cli-app .cli-dest-aviso-saldo > span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;}
+.cli-app .cli-dest-aviso-saldo b{font-size:15px;font-weight:700;}
+.cli-app .cli-dest-aviso-saldo .cli-dest-botao{flex:none;}
 .cli-app .cli-dest-resto{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;}
 .cli-app .cli-dest-resto > span{flex-basis:100%;color:var(--ink-muted);font-size:13px;}
 .cli-app .cli-dest-resto button{min-height:34px;padding:0 13px;border:1px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer;}
@@ -99,6 +119,12 @@
 .cli-app .cli-dest-acoes .cli-dest-branco:hover{border-color:var(--ink-muted);}
 @media (max-width:520px){
   .cli-app .cli-dest-nota{padding:12px;}
+  .cli-app .cli-dest-faixa{margin:10px -12px -12px;padding:12px;}
+  .cli-app .cli-dest-aviso-saldo{padding:6px 12px;}
+  .cli-app .cli-dest-sobra{display:grid;grid-template-columns:1fr auto;gap:4px 8px;}
+  .cli-app .cli-dest-sobra > span{display:contents;}
+  .cli-app .cli-dest-sobra small{grid-row:2;grid-column:1/-1;}
+  .cli-app .cli-dest-destinar{padding:0 12px;font-size:13.5px;}
   .cli-app .cli-dest-parte{column-gap:8px;}
   .cli-app .cli-dest-parte .cli-dest-valor{min-width:82px;}
   .cli-app .cli-dest-item{grid-template-columns:auto 1fr;padding-bottom:10px;}

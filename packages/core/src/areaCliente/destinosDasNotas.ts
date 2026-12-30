@@ -209,7 +209,7 @@ export function fecharComOResto(nota: NotaDeEntrada, partes: readonly Destinacao
   return porDestino(nota, [...partes, { destino, valor: faltaDestinar(nota, partes), itens, ...(quantidades ? { quantidades } : {}) }]);
 }
 
-export interface ResumoDoMes { destinos: { destino: DestinoDaNota; notas: number; valor: number }[]; /** o que não chegou, à parte dos destinos */ naoRecebidas: { notas: number; valor: number }; total: number; semDestino: number; /** as chaves das notas que ainda não fecharam */ abertas: string[] }
+export interface ResumoDoMes { destinos: { destino: DestinoDaNota; notas: number; valor: number }[]; /** o que não chegou, à parte dos destinos */ naoRecebidas: { notas: number; valor: number }; total: number; semDestino: number; /** as chaves das notas que ainda não fecharam */ abertas: string[]; /** das abertas, as que já têm destino e ainda sobra */ comSaldo: { notas: string[]; valor: number } }
 /** O fim da lista: o mês por destino e o que ainda não fechou. */
 export function resumoDoMes({ notas, destinos }: EntradasDoMes): ResumoDoMes {
   const partesDe = (n: NotaDeEntrada) => destinos[n.chave] ?? [];
@@ -218,10 +218,11 @@ export function resumoDoMes({ notas, destinos }: EntradasDoMes): ResumoDoMes {
     const com = notas.map(n => partesDe(n).filter(p => p.destino === id)).filter(ps => ps.length);
     return { notas: com.length, valor: soma(com.flat().map(p => p.valor)) };
   };
+  const abertas = notas.filter(n => !saldoDaNota(n, partesDe(n)).fechada), comSaldo = abertas.filter(n => partesDe(n).length);
   return {
     destinos: DESTINOS_DA_NOTA.map(({ id }) => ({ destino: id, ...em(id) })).filter(d => d.notas), naoRecebidas: em(NAO_RECEBIDA),
     total: soma(notas.map(n => n.valor)), semDestino: soma(notas.map(n => faltaDestinar(n, partesDe(n)))),
-    abertas: notas.filter(n => !saldoDaNota(n, partesDe(n)).fechada).map(n => n.chave),
+    abertas: abertas.map(n => n.chave), comSaldo: { notas: comSaldo.map(n => n.chave), valor: soma(comSaldo.map(n => faltaDestinar(n, partesDe(n)))) },
   };
 }
 

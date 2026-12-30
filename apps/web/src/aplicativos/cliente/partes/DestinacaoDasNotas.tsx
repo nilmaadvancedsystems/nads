@@ -36,6 +36,12 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
             : vm.estado === 'erro' && <>Não salvou <button type="button" onClick={vm.tentarDeNovo}>Tentar de novo</button></>}
         </span>
       </div>
+      {resumo.comSaldo.notas.length > 0 && (
+        <div className="cli-dest-aviso-saldo">
+          <span><b>{contar(resumo.comSaldo.notas.length, 'nota', 'notas')} com saldo</b>{resumo.comSaldo.valor > 0 && <span className="cli-dest-valor">R$ {reais(resumo.comSaldo.valor)}</span>}</span>
+          <button type="button" className="cli-dest-botao" onClick={() => filtrar(so ? null : resumo.comSaldo.notas)}>{so ? 'Mostrar todas' : resumo.comSaldo.notas.length === 1 ? 'Ver a nota' : 'Ver as notas'}</button>
+        </div>
+      )}
       <ul>
         {lista.slice(0, quantas).map(n => {
           const partes = ac.porDestino(n, vm.destinos[n.chave] ?? []);
@@ -90,32 +96,43 @@ function osQueFaltam(nota: ac.NotaDeEntrada, itens: ac.SaldoDaNota['itens']): st
   return nomes.join(', ') + (itens.length > 3 ? ' e mais ' + (itens.length - 3) : '');
 }
 
-/** O fim de cada nota: fechou, ou o que falta e para onde mandar o resto num clique. */
+/** O fim de cada nota: fechou, quieta, ou o saldo em amarelo, com o que falta e o botão do resto ao lado (30/12/2026: "quando tiver saldo,
+ *  deixa isso aparente"). A que nem começou não tem saldo: só o "Adicionar destinação". */
 function Fechamento({ nota, partes, abrir, fechar }: { nota: ac.NotaDeEntrada; partes: readonly ac.Destinacao[]; abrir: () => void; fechar: (d: ac.DestinoDaNota) => void }) {
-  const adicionar = <button type="button" className="cli-dest-botao" onClick={abrir}><Icone nome="plus" width={14} height={14} />Adicionar destinação</button>;
-  if (!partes.length) return <div className="cli-dest-mais">{adicionar}</div>;
+  const [escolhendo, setEscolhendo] = useState(false);
+  if (!partes.length) return <div className="cli-dest-mais"><button type="button" className="cli-dest-botao" onClick={abrir}><Icone nome="plus" width={14} height={14} />Adicionar destinação</button></div>;
   const s = ac.saldoDaNota(nota, partes);
-  if (s.fechada) return nadaChegou(partes) ? null : <div className="cli-dest-parte cli-dest-soma cli-dest-fechou"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
-  return <>
-    <Saldo nota={nota} partes={partes} />
-    <div className="cli-dest-resto" role="group" aria-label={'Mandar o resto da nota ' + nota.numero}>
-      <span>Mandar o resto para</span>
-      {ac.destinosDoResto(nota, partes).map(d => <button key={d} type="button" className={d === ac.NAO_RECEBIDA ? 'cli-dest-nao' : ''} onClick={() => fechar(d)}>{d === ac.NAO_RECEBIDA ? 'Não recebi o resto' : ac.rotuloDoDestino(d)}</button>)}
+  if (s.fechada) return nadaChegou(partes) ? null : <div className="cli-dest-parte cli-dest-soma cli-dest-quieta"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
+  const oQueFalta = osQueFaltam(nota, s.itens);
+  return (
+    <div className="cli-dest-faixa">
+      <div className="cli-dest-sobra">
+        <span>
+          <b>Saldo de {s.falta > 0 ? 'R$\u00a0' + reais(s.falta) : junto(s.quantidadeQueFalta) || contar(s.itens.length, 'item', 'itens')}</b>
+          <small>{!s.itens.length ? 'Os itens já foram, falta só o valor' : s.itens.length === 1 ? 'Falta ' + oQueFalta : 'Faltam ' + s.itens.length + ' itens, ' + oQueFalta}</small>
+        </span>
+        <button type="button" className="cli-dest-destinar" aria-expanded={escolhendo} onClick={() => setEscolhendo(v => !v)}>Destinar o resto</button>
+      </div>
+      {escolhendo && (
+        <div className="cli-dest-resto" role="group" aria-label={'Mandar o resto da nota ' + nota.numero}>
+          <span>Mandar tudo para</span>
+          {ac.destinosDoResto(nota, partes).map(d => <button key={d} type="button" className={d === ac.NAO_RECEBIDA ? 'cli-dest-nao' : ''} onClick={() => { setEscolhendo(false); fechar(d); }}>{d === ac.NAO_RECEBIDA ? 'Não recebi o resto' : ac.rotuloDoDestino(d)}</button>)}
+          {s.falta > 0 && <button type="button" className="cli-dest-botao" onClick={abrir}>{s.itens.length ? 'Escolher os itens' : 'Escolher o valor'}</button>}
+        </div>
+      )}
     </div>
-    {s.falta > 0 && <div className="cli-dest-mais">{adicionar}</div>}
-  </>;
+  );
 }
 
-/** Quanto da nota já foi e quanto falta, na quantidade e no valor. */
-function Saldo({ nota, partes, aoVivo }: { nota: ac.NotaDeEntrada; partes: readonly ac.Destinacao[]; aoVivo?: boolean }) {
+/** Enquanto escolhe: quanto da nota já foi e o saldo, na quantidade e no valor. */
+function Saldo({ nota, partes }: { nota: ac.NotaDeEntrada; partes: readonly ac.Destinacao[] }) {
   const s = ac.saldoDaNota(nota, partes);
   return (
-    <div className="cli-dest-saldo" role={aoVivo ? 'status' : undefined}>
-      {/* com um destino só, a linha dele já diz quanto foi */}
-      {(aoVivo || partes.length > 1) && <div className="cli-dest-parte cli-dest-soma"><span>{aoVivo ? 'Com este, já foi' : 'Já foi'}</span><span className="cli-dest-un">{junto(s.quantidadeQueFoi)}</span><span className="cli-dest-valor">R$ {reais(s.foi)}</span></div>}
+    <div className="cli-dest-saldo" role="status">
+      <div className="cli-dest-parte cli-dest-soma"><span>Com este, já foi</span><span className="cli-dest-un">{junto(s.quantidadeQueFoi)}</span><span className="cli-dest-valor">R$ {reais(s.foi)}</span></div>
       {s.fechada ? <div className="cli-dest-parte cli-dest-fechou"><span><b><Icone nome="check" width={15} height={15} />Fecha a nota</b></span></div> : (
         <div className="cli-dest-parte cli-dest-falta">
-          <span><b>Falta</b>{s.falta > 0 && !s.itens.length ? <small>Os itens já foram, é só o valor</small> : s.itens.length > 0 && !aoVivo && <small>{osQueFaltam(nota, s.itens)}</small>}</span>
+          <span><b>Saldo</b>{s.falta > 0 && !s.itens.length && <small>Os itens já foram, falta só o valor</small>}</span>
           <span className="cli-dest-un">{junto(s.quantidadeQueFalta)}</span><span className="cli-dest-valor">R$ {reais(s.falta)}</span>
         </div>
       )}
@@ -213,7 +230,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
           </div>
         </fieldset>
       )}
-      {!passou && <Saldo nota={nota} partes={aoVivo} aoVivo />}
+      {!passou && <Saldo nota={nota} partes={aoVivo} />}
       <div className="cli-dest-pe">
         <label className="cli-dest-campo"><span aria-hidden="true">{naoRecebi ? 'Total não recebido' : 'Total deste destino'}</span><CampoReais rotulo={naoRecebi ? 'Total não recebido' : 'Total deste destino'} valor={valor} onMudar={v => { setValor(v); setErro(''); }} /></label>
         <span className="cli-dest-acoes">
