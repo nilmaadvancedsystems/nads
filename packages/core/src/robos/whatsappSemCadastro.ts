@@ -25,6 +25,7 @@ import { acaoDaEmpresa, comecarAEmpresa, ENQUETES_DA_EMPRESA, mudaAEmpresa, mudo
 import { comecarAConsultoria, convidarParaAConsultoria, ENQUETES_DA_CONSULTORIA, mudaAConsultoria, pediuConsultoria, respondeDaConsultoria, SEM_CONSULTORIA, type OfertaDeConsultoria } from './whatsappConsultoria';
 import { comecarADuvida, comecarAReforma, ENQUETES_DA_DUVIDA, falaDaReforma, respondeDaDuvida, temasDaReforma, type DaDuvida } from './whatsappDuvida';
 import type { ItemDoSaber } from './whatsappSaber';
+import { ENCERRAR_ATENDIMENTO, FRASES_DE_QUEM_PEDE_PARA_PARAR, pedeParaEncerrar, pedeParaParar, soSeDespede } from './whatsappEncerrar';
 import { expedienteDoDia, feriadosPertoPorExtenso, HORARIO_DA_EQUIPE } from './whatsappExpediente';
 import { dizer, noMeioDaFrase, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import { FRASES_DO_QUE_ELE_CONTOU, papoDoCliente, responderAoPapo, soPapo } from './whatsappPapo';
@@ -38,7 +39,7 @@ export const PERGUNTA_VALE_MS = 24 * 3600000;
 /** quem falou com alguém da equipe nestes dias já sabe com quem trata: sem pergunta (a equipe vê a mensagem) */
 export const FALOU_COM_A_EQUIPE_MS = 7 * 24 * 3600000;
 /** o cumprimento repetido logo depois da pergunta não a repete */
-const REPETIR_DEPOIS_DE_MS = 2 * 60000;
+export const REPETIR_DEPOIS_DE_MS = 2 * 60000;
 
 /** a pergunta da enquete dos assuntos; 23/12/2026, o Vitor: "faz variações, umas 10" */
 export const PERGUNTAS_DO_ASSUNTO: readonly string[] = [
@@ -128,7 +129,7 @@ const ASSUNTOS: readonly [string, SetorQueResponde | null][] = [
 const DE_ANTES: Readonly<Record<string, string>> = { 'Impostos, guias e notas fiscais': ASSUNTO_DOS_IMPOSTOS, 'Funcionários, folha e férias': 'Funcionários', 'Balancete, balanço e extratos': ASSUNTO_DOS_DOCUMENTOS, 'Extratos e comprovantes bancários': 'Extratos e comprovantes', 'Abrir, alterar ou fechar empresa': ASSUNTO_DA_EMPRESA };
 const assuntoDeHoje = (t: string): string => DE_ANTES[t.trim()] || t.trim();
 export const ENQUETE_DO_ASSUNTO: EnqueteDoRobo = {
-  tipo: 'assunto', pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, opcoes: ASSUNTOS.filter(([rotulo]) => rotulo !== ASSUNTO_DA_REFORMA && rotulo !== ASSUNTO_DA_CONSULTORIA).map(([rotulo]) => ({ rotulo, digita: rotulo })),
+  tipo: 'assunto', pergunta: PERGUNTA_A_QUEM_NAO_TEM_CADASTRO, opcoes: [...ASSUNTOS.filter(([rotulo]) => rotulo !== ASSUNTO_DA_REFORMA && rotulo !== ASSUNTO_DA_CONSULTORIA).map(([rotulo]) => rotulo), ENCERRAR_ATENDIMENTO].map(rotulo => ({ rotulo, digita: rotulo })),
 };
 // a Sona pergunta "tudo bem?", e o cliente responde: é conversa, não é o assunto (sem acento nem pontuação)
 const TUDO_BEM = /^((oi|ola|opa|sim|s|bom dia|boa tarde|boa noite) )*((por )?aqui )?(((esta|estou|to|tou|vou|ta) )?(tudo|td|tdo|tud|muito)? ?(bem|bm|bom|otim[oa]|joia|certo|certinho|tranquil[oa]|beleza|blz|em paz|na paz)|tudo|td|tdb)( (e|sim|bem|tambem|tbm|muito|demais|obrigad[oa]|obg|gracas a deus|com|voce|vc|ctg|contigo|ai|por|aqui|sona))*$/;
@@ -142,7 +143,7 @@ const POXA = 'Poxa, espero que melhore logo, vou te ajudar no que eu puder';
 /** depois do "tudo bem?" ele já pede algo ("queria uma informação"): aí cabe o "claro" */
 const PEDE_ALGO = /\b(quer(o|ia)|preciso|precisava|gostaria|pode(ria)?|consegue|tenho uma|duvida|informacao|ajuda|me ajuda)\b/;
 const respondeAoTudoBem = (texto: string): boolean => { const d = simples(texto); return TUDO_BEM.test(d) || NAO_VAI_BEM.test(d) || (/^((eu )?(vou|estou|to|tou) |tudo )?(muito )?(bem|otimo|tranquilo)\b/.test(d) && d.split(' ').length <= 7); };
-const E_ROBO = /\b(voce|vc|tu|isso|aqui|sona) (e|eh) (um |uma )?(robo|bot|ia|maquina|inteligencia artificial|gente|humano|humana|pessoa( de verdade)?|atendente virtual|automatic[oa])\b|^(e|eh) (um |uma )?(robo|bot|ia)$|\bfalando com (um |uma )?(robo|bot|maquina|ia|pessoa|humano|gente)\b|\batendimento (e |eh )?automatico\b|\bquem (e|eh|sao) (voce|vc|voces|vcs|tu)\b|^(com )?quem (eu )?(estou |to )?fal(o|a|ando)( comigo)?$|\bo que (e que )?(voce|vc) (pode fazer|faz|sabe fazer|consegue fazer)\b/;
+const E_ROBO = /\b(voce|vc|tu|isso|aqui|sona) (e|eh) (um |uma )?(robo|bot|ia|maquina|inteligencia artificial|gente|humano|humana|pessoa( de verdade)?|atendente virtual|automatic[oa])\b|^(e|eh) (um |uma )?(robo|bot|ia)$|^o que (e |eh )(voce|vc|isso|a sona)$|\b(e|eh) (um |uma )?(pessoa|gente|humano) ou (um |uma )?(maquina|robo|bot|ia)\b|\bfalando com (um |uma )?(robo|bot|maquina|ia|pessoa|humano|gente)\b|\batendimento (e |eh )?automatico\b|\bquem (e|eh|sao) (voce|vc|voces|vcs|tu)\b|^(com )?quem (eu )?(estou |to )?fal(o|a|ando)( comigo)?$|\bo que (e que )?(voce|vc) (pode fazer|faz|sabe fazer|consegue fazer)\b/;
 const SOU_ASSISTENTE = ['Sou a assistente virtual do escritório 😊', 'Quando precisar, eu chamo uma pessoa da equipe para você'] as const;
 /** quando ela não entende o assunto, uma vez */
 const NAO_ENTENDI = ['Desculpa, não entendi direitinho', 'Desculpa, me perdi um pouquinho'];
@@ -443,7 +444,7 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   const vista = (assunto: string | undefined, docs: readonly string[] | undefined, setor: SetorQueResponde | null | undefined) => equipeDoAssunto(equipe, ajustes, assunto, docs, setor);
   const k: DaDuvida = { oferta: afunila ? consultoria : SEM_CONSULTORIA, itens: afunila ? saber : [], quem: dona.nome ? (dona.sexo === 'feminino' ? 'a ' : dona.sexo === 'masculino' ? 'o ' : '') + dona.nome : '' };
   // o menu de hoje: a reforma e a consultoria só entram quando há o que oferecer
-  const opcoesDoMenu = (): EnqueteDoRobo['opcoes'] => ASSUNTOS.filter(([rotulo]) => (rotulo !== ASSUNTO_DA_REFORMA || temasDaReforma(k.itens).length > 0) && (rotulo !== ASSUNTO_DA_CONSULTORIA || k.oferta.ativa)).map(([rotulo]) => ({ rotulo, digita: rotulo }));
+  const opcoesDoMenu = (): EnqueteDoRobo['opcoes'] => [...ASSUNTOS.filter(([rotulo]) => (rotulo !== ASSUNTO_DA_REFORMA || temasDaReforma(k.itens).length > 0) && (rotulo !== ASSUNTO_DA_CONSULTORIA || k.oferta.ativa)).map(([rotulo]) => rotulo), ENCERRAR_ATENDIMENTO].map(rotulo => ({ rotulo, digita: rotulo }));
   // o protocolo aberto que ninguém respondeu ainda vale depois de um dia (23/12/2026, as personas: sábado à noite, e na segunda
   // ela cumprimentava de novo e abria outro protocolo); encerrado, o robô apaga a conversa e a pergunta volta
   const comProtocolo = g.semCadastro === 'passou' && !!g.chamei?.protocolo && semResposta(g);
@@ -490,6 +491,10 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
     return { ...(acolhe ? acolherAflicao(acolhe, alvo?.nome || '', agora, voz) : acolher(emocao!, alvo?.nome || '', agora, voz)), alvo, ...(acolhe ? { acolhimento: acolhe } : { urgente: emocao! }),
       guardar: { ...guardar('passou', { assunto: (vale && g.assunto) || '', setor: alvo?.setor || undefined, quem: alvo?.nome || '', disse: [vale ? g.disse : '', texto.trim()].filter(Boolean).join('\n').slice(0, 600), detalhe: vale ? g.detalhe : undefined, irritado: true }), ...(acolhe === 'grave' ? { grave: true } : {}) } };
   }
+  // pediu para encerrar antes de o protocolo existir (29/12/2026): ela se despede e a conversa sai da espera da equipe
+  const semNadaAberto = vale ? g.semCadastro !== 'encerrou' && !g.chamei?.protocolo && semResposta(g) : !(g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS);
+  if (semNadaAberto && !votoDaPessoa && !votoDoDetalhe && (pedeParaEncerrar(voto || texto) === 'encerra' || (vale && /^\s*0\s*$/.test(texto))))
+    return { responder: dizer(voz, pedeParaParar(texto) ? FRASES_DE_QUEM_PEDE_PARA_PARAR : FRASES_DE_QUEM_DESISTIU), alvo: null, encerrou: true, guardar: guardar('encerrou', { assunto: g.assunto || '' }) };
   // com o pedido já com alguém (23/12/2026, o Vitor: "protocolo gerado, você não vai mais aceitar mudança de enquete, você vai falar
   // para aguardar o encerramento do protocolo"); insistiu, o aviso e o bloqueio. O texto só recebe o pedido para aguardar, nunca bloqueia
   if (vale && g.semCadastro === 'passou') {
@@ -675,12 +680,16 @@ export function passoSemCadastro(guardada: GuardadoSemCadastro | null | undefine
   if (vale && g.semCadastro === 'encerrou' && !voto) {
     if (g.detalhe?.consultoria && mudouDeIdeia(texto)) return detalhou(comecarAConsultoria('', g.detalhe.consultoria.tema || '', voz, k, false, g.detalhe.consultoria.de), { assunto: g.assunto || '', setor: g.setor || 'fiscal', disse: g.disse });
     if (g.detalhe?.empresa && mudouDeIdeia(texto)) return encaminhou({ responder: '', detalhe: { ...g.detalhe, empresa: { ...g.detalhe.empresa, quer: true } } }, 'dona', { assunto: g.assunto || '', disse: g.disse });
-    if (ehOkOuObrigado(texto) || soSeDespediu(texto) || /^desculp[ae]\b/.test(simples(texto)) && simples(texto).split(' ').length < 4 || !/[\p{L}\p{N}]/u.test(texto) || (ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS)) return null;
+    if (ehOkOuObrigado(texto) || soSeDespediu(texto) || soSeDespede(texto) || pedeParaEncerrar(texto) || /^\s*0\s*$/.test(texto) || /^desculp[ae]\b/.test(simples(texto)) && simples(texto).split(' ').length < 4 || !/[\p{L}\p{N}]/u.test(texto) || (ehSoCumprimento(texto) && agora - Number(g.avisoEm || 0) < REPETIR_DEPOIS_DE_MS)) return null;
   }
   // "esquece, já achei", "foi engano" (28/12/2026): ela se despede, e ninguém é chamado à toa
   // (a empresa, a consultoria e a dúvida têm a despedida delas)
   const comDespedida = vale && !!(g.detalhe?.empresa || g.detalhe?.consultoria || g.detalhe?.duvida);
-  if (!voto && !comDespedida && !(vale && g.semCadastro === 'passou') && DESISTIU.test(simples(texto)) && !(!vale && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS))
+  // "depois eu falo", "vou pensar", "era engano", "tchau" (29/12/2026, as personas: viravam protocolo)
+  const saindo = DESISTIU.test(simples(texto)) || (semNadaAberto && !!(vale || pedeParaEncerrar(texto)) && (pedeParaEncerrar(texto) === 'confirma' || soSeDespede(texto)));
+  // nas perguntas da empresa e da consultoria, o "não precisa" é resposta delas; a saída clara não é
+  const saidaClara = /\b(esquec\w+|deixa (pra|para) la|engano|desist\w+|tchau|depois eu)\b/.test(simples(texto));
+  if (!voto && !votoDaPessoa && !votoDoDetalhe && (!comDespedida || (saindo && saidaClara && !g.detalhe?.consultoria)) && !(vale && g.semCadastro === 'passou' && !semNadaAberto) && saindo && !(!vale && !!g.pessoa && agora - g.pessoa.em < FALOU_COM_A_EQUIPE_MS))
     return vale && g.semCadastro === 'encerrou' ? null : { responder: dizer(voz, FRASES_DE_QUEM_DESISTIU), alvo: null, encerrou: true, guardar: guardar('encerrou', { assunto: g.assunto || '' }) };
   const trocou = trocouOAssunto(g, voto);
   if (vale && g.semCadastro === 'passou' && !trocou) {

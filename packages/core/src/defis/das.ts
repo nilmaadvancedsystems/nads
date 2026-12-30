@@ -55,17 +55,25 @@ export function irpjDoDas(ano: number, das: readonly LinhaDoDas[], faturamento: 
   };
 }
 
-/** O DAS apurado no Alterdata, no mês seguinte ao da competência (em laranja): o ano todo, se o contábil não tem DAS nenhum;
- *  se tem, só os meses sem lançamento (o contábil atrasado deixava os últimos em branco, 30/12/2026). */
+/**
+ * O DAS apurado no Alterdata, no mês seguinte ao da competência (em laranja), em cada mês que o contábil deixou vazio: muita
+ * empresa só apura (e janeiro, que paga dezembro, ficava em branco) ou pula meses. Conferido em 40 empresas (30/12/2026): onde
+ * os dois têm o mês, os valores são os mesmos. Fica vazio o que foi pago com atraso, junto da guia de um mês seguinte.
+ */
 export function comODas(a: ApuracaoDaDefis, das: readonly LinhaDoDas[]): ApuracaoDaDefis {
-  const temNoContabil = a.meses.some(m => m.das);
+  const doFiscal = a.meses.map((_, i) => {
+    const competencia = i ? a.ano + '-' + String(i).padStart(2, '0') : a.ano - 1 + '-12';
+    return centavos(das.filter(l => l[0] === competencia).reduce((s, l) => s + l[1], 0));
+  });
+  /** o que o contábil pagou num mês além da guia dele (o valor só apurado não é pagamento) */
+  const sobra = a.meses.map((m, i) => (doFiscal[i] && !a.previstos.includes('das:' + i) ? Math.max(0, m.das - doFiscal[i]) : 0));
   const previstos = [...a.previstos];
   const comDas = new Set<string>();
   const meses = a.meses.map((m, i) => {
-    if (temNoContabil && (m.das || !a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0')))) return m;
-    const competencia = i ? a.ano + '-' + String(i).padStart(2, '0') : a.ano - 1 + '-12';
-    const valor = centavos(das.filter(l => l[0] === competencia).reduce((s, l) => s + l[1], 0));
-    if (!valor) return m;
+    const valor = doFiscal[i];
+    if (m.das || !valor) return m;
+    const pagoDepois = sobra.findIndex((v, j) => j > i && v >= valor * 0.95);
+    if (pagoDepois >= 0) { sobra[pagoDepois] -= valor; return m; }
     previstos.push('das:' + i);
     comDas.add(a.ano + '-' + String(i + 1).padStart(2, '0'));
     return { ...m, das: valor };

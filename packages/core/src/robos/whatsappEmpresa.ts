@@ -87,13 +87,15 @@ const junto = (t: string): string => t.replace(/\s+/g, ' ').trim();
 const E_EMPRESA = /\b(empresas?|cnpjs?|firmas?|mei|negocio|ltda)\b/;
 // "quero trocar de contador", "rescindir o contrato": muda o assunto; "quero ser cliente" também responde ao "já é cliente?"
 const TROCA = /\b(troc|mud)\w* (de |o |a |meu |minha )*(contador\w*|contabilidade|escritorio)\b|\b(encerr\w+|cancel\w+|rescin\w+|romper) (o |meu |esse |este |nosso )*contrato\b/;
+// "me cobraram sem eu ser cliente" é reclamação, e não quem quer virar cliente (29/12/2026, as personas)
+const NUNCA_FOI = /\b(sem (eu )?(ser |sermos )?|nao (sou|era) |nunca fui )cliente\b|\bsem (eu )?ser cliente\b/;
 const VIRAR = /\b(ser|virar) cliente\b|\btrabalhar com (voces|vcs)\b|\bcontratar (voces|vcs|o escritorio)\b/;
 // "errei, é pra alterar": a correção vale sem a palavra "empresa"
 const CORRIGE = /\b(errei|me enganei|foi engano|na verdade|quis dizer|nao e isso|nao era isso|(e|era|eh) (pra|para))\b/;
 /** o que ele quer fazer com a empresa; `solto` = já estamos falando dela, e "fechar" sozinho basta */
 export function acaoDaEmpresa(texto: string, solto = false): Acao | undefined {
   const t = limpo(texto), fala = solto || E_EMPRESA.test(t);
-  if (TROCA.test(t) || VIRAR.test(t)) return 'contador';
+  if (TROCA.test(t) || (VIRAR.test(t) && !NUNCA_FOI.test(t))) return 'contador';
   if (fala && /\b(abrir|abertura|constituir)\b/.test(t)) return 'abrir';
   if (fala && /\b(fechar|fechamento|encerrar|encerramento|baixar|dar baixa|baixa)\b/.test(t)) return 'fechar';
   if ((fala || /\b(contrato social|socios?|cnae|razao social)\b/.test(t)) && /\b(alter\w*|mudar|mudanca|trocar|incluir)\b/.test(t)) return 'alterar';
@@ -109,7 +111,7 @@ const O_QUE_E_PORTE = /\b(o que e|oq e|o q e|que e (isso|porte)|what is|como ass
 // o caso de quem troca de contador, dito com todas as letras: só assim a enquete é pulada
 const SAIR = /\b(encerr\w+|cancel\w+|rescin\w+|romper|finaliz\w+|termin\w+) (o |meu |esse |este |nosso |com o )*(contrato|servicos?)\b|\bsair d[aoe] (escritorio|contabilidade|voces|vcs)\b|\bdeixar de ser cliente\b|\bnao quero mais (ser cliente|os servicos|a contabilidade|voces|vcs|continuar)\b|\b(ir|mudar|trocar|migrar|vou) (para|pra) outr[oa] (contador\w*|contabilidade|escritorio)\b/;
 const ENTRAR = /\b(ser|virar|me tornar) clientes?\b|\btrabalhar com (voces|vcs)\b|\bcontratar (voces|vcs|o escritorio|a contabilidade|os servicos)\b|\b(trazer|passar|levar|migrar) (a |minha |nossa )*(empresa|contabilidade) (para|pra) (voces|vcs|ai)\b|\bquanto\b.*\b(cobra\w*|honorarios?|mensalidade|custa)\b|\bqual (e )?(o |a )?(valor d[ao] )?(honorarios?|mensalidade)\b|\b(vir|ir) (para|pra) (voces|vcs)\b/;
-const casoDito = (t: string): Empresa['contador'] => (SAIR.test(t) ? 'sair' : ENTRAR.test(t) && !/\bnao quero (mais )?(ser|virar)\b/.test(t) ? 'entrar' : undefined);
+const casoDito = (t: string): Empresa['contador'] => (SAIR.test(t) ? 'sair' : ENTRAR.test(t) && !/\bnao quero (mais )?(ser|virar)\b|\bsem (eu )?ser cliente\b/.test(t) ? 'entrar' : undefined);
 // na enquete do caso, uma palavra já basta
 const contadorDito = (t: string): Empresa['contador'] => casoDito(t) || (/\b(encerrar|cancelar|rescindir|sair|deixar)\b/.test(t) ? 'sair' : /\b(cliente|trabalhar|contratar|vir para|ir para voces|servicos?)\b/.test(t) ? 'entrar' : undefined);
 /** por que ele quer sair, para quem atende: "reclama de atraso nas guias e de falta de retorno" */

@@ -5,6 +5,7 @@
 // outro setor ou pessoa (o protocolo continua o mesmo, o cliente é avisado) e encerra (o cliente recebe o encerramento e a
 // pesquisa de satisfação). Se o cliente fica 3 dias úteis sem responder à equipe, o atendimento se encerra sozinho.
 // Só a lógica: robo/whatsapp.js grava (o contador numa transação, o atendimento no documento da conversa).
+import { FRASES_DO_ENCERRADO_PELO_CLIENTE } from './whatsappEncerrar';
 import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
 import { expedienteDoDia } from './whatsappExpediente';
 import { dizer, vozDaSona, type Voz } from './whatsappJeitoDaSona';
@@ -42,8 +43,8 @@ export const MAX_ATENDIMENTOS_ANTIGOS = 20;
 /** o documento do contador (config/whatsappProtocolo): um por ano */
 export const CONTADOR_DO_PROTOCOLO = 'whatsappProtocolo';
 
-/** 'troca' (23/12/2026) = o cliente preferiu outra pessoa: este se encerra e abre outro */
-export type MotivoDoEncerramento = 'equipe' | 'sem-resposta' | 'troca';
+/** 'troca' (23/12/2026) = o cliente preferiu outra pessoa: este se encerra e abre outro; 'cliente' (29/12/2026) = ele pediu */
+export type MotivoDoEncerramento = 'equipe' | 'sem-resposta' | 'troca' | 'cliente';
 /**
  * Como terminou (21/12/2026, o dono: "preciso de um encerramento sem concluir, em caso de não conseguirmos completar"): sem o
  * campo, concluído (os de antes também); 'nao-concluido' leva o motivo só para a equipe e não pergunta a nota.
@@ -234,7 +235,7 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
     ...(itensDoPedido(a.pedido).length ? { pedido: itensDoPedido(a.pedido) } : {}),
     ...(palavrasDoCliente(a.disse) ? { disse: palavrasDoCliente(a.disse) } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
-    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' || a.motivo === 'troca' ? { motivo: a.motivo } : {}),
+    ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' || a.motivo === 'troca' || a.motivo === 'cliente' ? { motivo: a.motivo } : {}),
     ...(a.resultado === 'nao-concluido' ? {
       resultado: 'nao-concluido' as const, ...(ehPorQue(a.porQue) ? { porQue: a.porQue } : {}),
       ...(texto(a.explicacao) ? { explicacao: texto(a.explicacao).slice(0, MAX_EXPLICACAO_AO_CLIENTE) } : {}),
@@ -540,7 +541,7 @@ export interface ProtocoloNoHistorico {
   aceitoEm: string;
   encerradoEm: string;
   /** 'concluido', 'nao-concluido' ou 'sem-resposta'; '' = aberto */
-  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta' | 'troca';
+  fim: '' | 'concluido' | 'nao-concluido' | 'sem-resposta' | 'troca' | 'cliente';
   /** o motivo do sem concluir, como a equipe lê ('' nos outros) */
   porQue: string;
   /** "Em aberto", "Concluído", "Sem concluir: Faltou documento…", "Encerrado sem resposta do cliente" */
@@ -568,14 +569,14 @@ export function historicoDosProtocolos(atendimentos: readonly AtendimentoComProt
     .filter(a => !!a.protocolo && !vistos.has(a.protocolo) && !!vistos.add(a.protocolo))
     .map(a => {
       const porQue = porQueParaAEquipe(a);
-      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : a.motivo === 'troca' ? 'O cliente preferiu outra pessoa' : 'Concluído';
+      const situacao = a.status === 'aberto' ? 'Em aberto' : a.resultado === 'nao-concluido' ? 'Sem concluir' + (porQue ? ': ' + porQue : '') : a.motivo === 'sem-resposta' ? 'Encerrado sem resposta do cliente' : a.motivo === 'troca' ? 'O cliente preferiu outra pessoa' : a.motivo === 'cliente' ? 'Encerrado pelo cliente' : 'Concluído';
       const notas = a.passos.filter(p => !!p.nota && (p.tipo === 'encaminhado' || p.tipo === 'devolvido')).map(p => ({ em: p.em, por: autor(p.por), texto: p.nota || '', devolvido: p.tipo === 'devolvido' }));
       // a nota ainda presa no alto que não chegou aos passos (os primeiros, antes do passo levar a nota)
       if (a.passagem && !notas.some(n => n.texto === a.passagem?.nota)) notas.push({ em: a.passagem.em, por: autor(a.passagem.por), texto: a.passagem.nota, devolvido: !!a.passagem.devolvido });
       return {
         protocolo: a.protocolo, setor: a.setor, nome: nomeDoAtendimento(a, nomeDe), aberto: a.status === 'aberto', abertoEm: a.abertoEm,
         aceitoEm: a.passos.find(p => p.tipo === 'aceito')?.em || a.aceitoPor?.em || '', encerradoEm: a.encerradoEm || '',
-        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : a.motivo === 'troca' ? 'troca' : 'concluido', porQue,
+        fim: a.status === 'aberto' ? '' : a.resultado === 'nao-concluido' ? 'nao-concluido' : a.motivo === 'sem-resposta' ? 'sem-resposta' : a.motivo === 'troca' ? 'troca' : a.motivo === 'cliente' ? 'cliente' : 'concluido', porQue,
         situacao, pedido: a.pedido || [], disse: a.disse || '', notas: notas.sort((x, y) => (x.em < y.em ? -1 : x.em > y.em ? 1 : 0)), avaliacao: a.nota || 0, comentario: a.comentario || '',
       };
     });
@@ -617,7 +618,7 @@ export function numerosDosAtendimentos(lista: readonly ProtocoloNoHistorico[]): 
     avaliados: notas.length,
     media: notas.length ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10 : 0,
     minutosAteAceitar: mediana(so(lista.filter(p => p.aceitoEm).map(p => minutos(p.abertoEm, p.aceitoEm)))),
-    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta' && p.fim !== 'troca').map(p => minutos(p.abertoEm, p.encerradoEm)))),
+    minutosAteEncerrar: mediana(so(lista.filter(p => p.encerradoEm && p.fim !== 'sem-resposta' && p.fim !== 'troca' && p.fim !== 'cliente').map(p => minutos(p.abertoEm, p.encerradoEm)))),
     passados: lista.filter(p => p.notas.length > 0).length,
   };
 }
@@ -675,7 +676,7 @@ export const FRASES_SEM_RESPOSTA_DA_SONA: readonly string[] = [
   'O atendimento *{protocolo}* ficou 3 dias úteis sem resposta e foi encerrado, quando precisar é só me chamar 😊',
 ];
 export const textoDoEncerradoDaSona = (protocolo: string, motivo: MotivoDoEncerramento, voz: Voz = vozDaSona()): string =>
-  dizer(voz, motivo === 'sem-resposta' ? FRASES_SEM_RESPOSTA_DA_SONA : FRASES_DO_ENCERRADO_DA_SONA, { protocolo });
+  dizer(voz, motivo === 'sem-resposta' ? FRASES_SEM_RESPOSTA_DA_SONA : motivo === 'cliente' ? FRASES_DO_ENCERRADO_PELO_CLIENTE : FRASES_DO_ENCERRADO_DA_SONA, { protocolo });
 /** a nota e o comentário, no jeito dela */
 export const obrigadaPelaNota = (nota: number, comentou = false): string =>
   nota >= 4 ? 'Muito obrigada pela nota ' + nota + ' 😊' : comentou ? 'Obrigada pela nota ' + nota + ', já passei o seu comentário para a equipe' : 'Obrigada pela nota ' + nota + ', se quiser me conta o que aconteceu, que eu passo para a equipe';
@@ -701,6 +702,7 @@ export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento
   if (resultado === 'nao-concluido' && motivo === 'equipe') {
     return 'Encerramos o atendimento *nº ' + protocolo + '* sem conseguir concluir o que você pediu por aqui. Se precisar, é só mandar *menu* para abrir um novo, ou falar com o escritório.';
   }
+  if (motivo === 'cliente') return 'Pronto, o atendimento *nº ' + protocolo + '* foi encerrado. Quando precisar, é só mandar *menu*. 🙂';
   return motivo === 'sem-resposta'
     ? 'Encerramos o atendimento *nº ' + protocolo + '* porque ficou 3 dias úteis sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂'
     : 'O atendimento *nº ' + protocolo + '* foi encerrado. Obrigada pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂';

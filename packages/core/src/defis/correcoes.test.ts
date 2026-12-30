@@ -2,7 +2,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { apurarDefis, type LadoDaDefis, type LancamentoDaDefis } from './apurar';
-import { irpjDoDas } from './das';
+import { comODas, irpjDoDas } from './das';
 import { comODp } from './dp';
 import { modeloDaDefis } from './modelo';
 import { preencherPlanilhaDaDefis } from './planilha';
@@ -38,13 +38,54 @@ describe('o contábil', () => {
     expect(a.meses.map(m => m.ferias).some(Boolean)).toBe(false);
     expect(a.meses[1].salario).toBe(70);
   });
+  it('a provisão do 13º também não, com qualquer grafia', () => {
+    for (const nome of ['Provisão para 13º Salário', 'Provisão para 13° Salário', 'Provisão 13 Salário']) expect(apurarDefis(2026, [mes(1, l(ferias, lado(12, '2.1.2.002', nome), 100)), mes(2, l(banco, venda, 1))]).meses[1].decimo13).toBe(0);
+    expect(apurarDefis(2026, [mes(1, l(ferias, lado(13, '2.1.2.003', '13º Salário a Pagar'), 100)), mes(2, l(banco, venda, 1))]).meses[1].decimo13).toBe(100);
+  });
+  it('o adiantamento na folha não paga a guia que está na mesma partida', () => {
+    const guia = lado(14, '2.1.2.004', 'FGTS a Recolher'), folha = lado(22, '3.2.003', 'Salários'), fgts = lado(23, '3.2.004', 'FGTS');
+    const m = apurarDefis(2026, [mes(1, l(folha, null, 3000), l(fgts, null, 240), l(null, salarios, 2500), l(null, adiantado, 500), l(null, guia, 240))]).meses;
+    expect([m[0].salario, m[0].fgts, m[1].salario, m[1].fgts]).toEqual([500, 0, 2500, 240]);
+  });
+  it('a conta de luz não conta na despesa e de novo no pagamento, mesmo com nomes diferentes', () => {
+    const energiaAPagar = lado(15, '2.1.3.001', 'Energia elétrica a pagar'), contas15 = lado(16, '2.1.3.002', 'Contas a Pagar');
+    const soma = (nome: string, aPagar: LadoDaDefis) => { const m = apurarDefis(2026, [mes(1, l(lado(24, '3.2.005', nome), aPagar, 90)), mes(2, l(aPagar, banco, 90))]).meses; return [m[0].energia + m[1].energia, m[0].agua + m[1].agua, m[0].internet + m[1].internet, m[0].outros + m[1].outros]; };
+    expect(soma('Água e Luz', energiaAPagar)).toEqual([90, 0, 0, 0]);
+    expect(soma('Água', energiaAPagar)).toEqual([0, 90, 0, 0]);
+    expect(soma('Internet', contas15)).toEqual([0, 0, 90, 0]);
+    expect(soma('Brindes', contas15)).toEqual([0, 0, 0, 90]);
+  });
+  it('a depreciação não é gasto do mês', () => {
+    expect(apurarDefis(2026, [mes(1, l(lado(25, '3.2.006', 'Depreciação de rede de esgoto'), lado(5, '1.2.1.001', 'Depreciação acumulada'), 26))]).meses[0].agua).toBe(0);
+  });
+  it('o aporte em capital realizado ou em adiantamento para aumento de capital é capital recebido', () => {
+    for (const nome of ['Capital Realizado', 'Capital a Realizar', 'Adiantamento para Futuro Aumento de Capital']) expect(apurarDefis(2026, [mes(1, l(banco, lado(17, '2.3.1.001', nome), 1000))]).capitalRecebido).toBe(1000);
+  });
+  it('a devolução de compra lançada contra o estoque', () => {
+    expect(apurarDefis(2026, [mes(1, l(estoque, fornecedor, 1000), l(fornecedor, estoque, 200))]).contabil.saidas.devolucaoCompra).toBe(200);
+  });
+  it('o DAS do Fiscal preenche o mês que o contábil deixou vazio, menos o que foi pago junto da guia de um mês seguinte', () => {
+    const aRecolher = lado(18, '2.1.4.001', 'Simples Nacional a Recolher');
+    const das = [['2025-12', 70, null, 'I', 1], ['2026-01', 51, null, 'I', 1], ['2026-02', 40, null, 'I', 1], ['2026-03', 60, null, 'I', 1]] as Parameters<typeof comODas>[1];
+    const paga = (m: number, v: number) => mes(m, l(aRecolher, banco, v));
+    const soApura = comODas(apurarDefis(2026, [mes(1, l(simples, aRecolher, 51)), mes(2, l(simples, aRecolher, 40))]), das);
+    expect(soApura.meses.slice(0, 5).map(m => m.das)).toEqual([70, 51, 40, 60, 0]);
+    expect(soApura.previstos).toEqual(expect.arrayContaining(['das:0', 'das:3']));
+    expect(comODas(apurarDefis(2026, [paga(2, 51), paga(4, 60)]), das).meses.slice(0, 4).map(m => m.das)).toEqual([70, 51, 40, 60]);
+    // apurado a mais num mês não quer dizer que janeiro foi pago ali
+    expect(comODas(apurarDefis(2026, [mes(1, l(simples, aRecolher, 500))]), das).meses.slice(0, 2).map(m => m.das)).toEqual([70, 500]);
+    // fevereiro pago em março, com a multa do atraso
+    const atrasado = comODas(apurarDefis(2026, [paga(1, 70), paga(3, 92), paga(4, 60)]), das);
+    expect(atrasado.meses.slice(0, 4).map(m => m.das)).toEqual([70, 0, 92, 60]);
+    expect(atrasado.previstos).toEqual([]);
+  });
   it('o estorno do imposto sobre a venda não é venda', () => {
     expect(apurarDefis(2026, [mes(1, l(banco, venda, 1000), l(salarios, simples, 20))]).contabil.saidas.venda).toBe(1000);
   });
   it('cada nome de conta na coluna certa', () => {
     const coluna = (nome: string) => Object.entries(apurarDefis(2026, [mes(1, l(lado(50, '2.1.2.009', nome), banco, 10))]).meses[0]).filter(([, v]) => v).map(([c]) => c).join();
-    expect(['13° Salário a Pagar', '13. Salário', '13º Salário a Pagar', 'INSS s/ 13º Salário', 'INSS s/ Férias', 'IRRF s/ Pró-labore', 'Multa Rescisória', 'Juros s/ INSS', 'FGTS s/ Férias', 'Férias a Pagar'].map(coluna))
-      .toEqual(['decimo13', 'decimo13', 'decimo13', 'gps', 'gps', 'irrf', 'juros', 'juros', 'fgts', 'ferias']);
+    expect(['13° Salário a Pagar', '13. Salário', '13º Salário a Pagar', 'INSS s/ 13º Salário', 'INSS s/ Férias', 'IRRF s/ Pró-labore', 'Multa Rescisória', 'Juros s/ INSS', 'FGTS s/ Férias', 'Férias a Pagar', '13º a Pagar', 'IRPF a Recolher'].map(coluna))
+      .toEqual(['decimo13', 'decimo13', 'decimo13', 'gps', 'gps', 'irrf', 'juros', 'juros', 'fgts', 'ferias', 'decimo13', 'irrf']);
   });
 });
 
@@ -53,7 +94,7 @@ describe('o contábil parado no meio do ano', () => {
   const parado = { ...vazia, mesesSemLancamento: vazia.mesesSemLancamento.slice(6), meses: vazia.meses.map((m, i) => (i < 6 ? { ...m, gps: 2000, servicosTomados: 1000 } : m)) };
   const doze = <T,>(f: (m: string) => T) => Array.from({ length: 12 }, (_, i) => f('2026-' + String(i + 1).padStart(2, '0')));
   it('o GPS do DP preenche só o que falta', () => {
-    expect(comODp(parado, { folha: doze(m => [m, 'gps', 900]), empregados: null }).meses.map(m => m.gps)).toEqual([...Array(6).fill(2000), ...Array(6).fill(900)]);
+    for (const v of [900, 1100]) expect(comODp(parado, { folha: doze(m => [m, 'gps', v]), empregados: null }).meses.map(m => m.gps)).toEqual([...Array(6).fill(2000), ...Array(6).fill(v)]);
   });
   it('os serviços tomados também', () => {
     for (const nota of [400, 600]) expect(comOsTomados(parado, doze(m => [m, nota, 0])).meses.map(m => m.servicosTomados)).toEqual([...Array(6).fill(1000), ...Array(6).fill(nota)]);
@@ -67,6 +108,22 @@ describe('o Fiscal e o contábil juntos', () => {
     expect([vazio('DRE', 'C2'), vazio('DRE', 'C11'), vazio('Distribuição de Lucro', 'F17')]).toEqual([300, 1000, 1000]);
     const soVenda = await montar(contabil, fiscalDosTotais(2026, { ...semNada, saidas: [['2026-02', '5102', 50]] }));
     expect([soVenda('DRE', 'C2'), soVenda('DRE', 'C11'), soVenda('Distribuição de Lucro', 'F17'), soVenda('Distribuição de Lucro', 'F18')]).toEqual([300, 50, 0, 50]);
+  });
+  it('uma devolução sozinha no Fiscal não zera as compras nem as vendas do contábil', async () => {
+    const v = await montar(contabil, fiscalDosTotais(2026, { ...semNada, entradas: [['2026-03', '1202', 0, 10]], saidas: [['2026-03', '5202', 20]] }));
+    expect(['C2', 'C7', 'C11', 'C13'].map(c => v('DRE', c))).toEqual([300, 10, 1000, 20]);
+  });
+  it('o combustível que só está no contábil fica; havendo nota de uso e consumo no Fiscal, vale só ela', async () => {
+    const a = apurarDefis(2026, [mes(1, l(combustivel, fornecedor, 900), l(estoque, fornecedor, 300))]);
+    const compra: TotaisDoFiscal['entradas'][number] = ['2026-02', '1102', 0, 40];
+    const so = await montar(a, fiscalDosTotais(2026, { ...semNada, entradas: [compra] }));
+    expect([so('DRE', 'C2'), so('DRE', 'C3'), so('DRE', 'X3'), so('DRE', 'V3')]).toEqual([40, 900, 900, 0]);
+    const comNota = await montar(a, fiscalDosTotais(2026, { ...semNada, entradas: [compra, ['2026-02', '1556', 0, 5]] }));
+    expect([comNota('DRE', 'C3'), comNota('DRE', 'X3'), comNota('DRE', 'Y4')]).toEqual([5, 0, 5]);
+  });
+  it('três sócios de 33,33% fecham 100%', async () => {
+    const v = await montar(contabil, { socios: [['A', 33.33], ['B', 33.33], ['C', 33.33]] });
+    expect(['D36', 'H36', 'L36'].reduce((x, c) => x + Number(v('Distribuição de Lucro', c)), 0)).toBeCloseTo(1, 10);
   });
   it('uma nota 1933 não esconde os serviços tomados', async () => {
     const a = comOsTomados(contabil, [['2026-03', 5100, 0]]);

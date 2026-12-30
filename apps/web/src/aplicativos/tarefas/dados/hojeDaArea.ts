@@ -131,6 +131,8 @@ export function chegadaDaSolicitacao(c: ChamadoNaEquipe, fila: FilaDoHoje): { ti
       fazer: fila === 'equipe' ? 'Recalcular e mandar a guia nova' : esperaOCliente,
     };
   }
+  const envio = ac.ehEnvioDeDocumentos(c) ? ac.envioDoTexto(pedido) : null;
+  if (envio) return { titulo: c.titulo, oQue: algumas(envio.documentos.map(d => d.documento)), fazer: fila === 'equipe' ? 'Conferir os documentos e concluir' : esperaOCliente };
   const tipo = TIPO_DO_DP[c.tipo];
   if (tipo) {
     const campos = ac.pedidoEmCampos(pedido).campos, campo = (...nomes: string[]) => campos.find(x => nomes.includes(x.rotulo))?.valor ?? '';
@@ -159,17 +161,19 @@ export function filaDoHoje(d: {
 }): ItemDaFila[] {
   const dias = (iso: string) => Math.max(0, Math.floor((d.agora.getTime() - Date.parse(iso)) / DIA)) || 0;
   const itens: ItemDaFila[] = [];
+  const comVisto = (r: RecebidoDoCliente) => { const a = d.legivel && d.conferido ? ac.arquivoDaRelacao(r.nome) : null; return !!a && d.conferido!(r, a.competencia, a.item); };
+  const paraRevisar = d.recebidos.filter(r => !r.recusa && !r.aprovado && dias(r.recebidoEm) <= REVISAR_ATE_DIAS && !comVisto(r));
+  const { lotes, soltos } = d.legivel ? ac.lotesDaRelacao(paraRevisar, d.banco) : { lotes: [], soltos: paraRevisar };
   for (const c of d.chamados) {
     const fila = filaDaSolicitacao(c);
     if (!fila) continue;
+    // o envio de documentos com arquivos ainda para conferir já está na fila, na linha do mês
+    if (d.legivel && fila === 'equipe' && ac.ehEnvioDeDocumentos(c) && lotes.some(l => c.codigos.includes(l.codigo) && c.titulo.includes(mmAaaa(l.competencia)))) continue;
     const desde = c.mensagens[c.mensagens.length - 1]?.em || c.atualizadoEm || c.criadoEm;
     const n = dias(desde);
     itens.push({ fila, id: c.id, titulo: c.titulo, empresa: c.empresa, codigo: c.codigos[0] ?? null, desde, dias: n, tom: tomDaEspera(fila, n), doDp: TIPOS_DO_DP.includes(c.tipo),
       ...(d.legivel ? chegadaDaSolicitacao(c, fila) : {}) });
   }
-  const comVisto = (r: RecebidoDoCliente) => { const a = d.legivel && d.conferido ? ac.arquivoDaRelacao(r.nome) : null; return !!a && d.conferido!(r, a.competencia, a.item); };
-  const paraRevisar = d.recebidos.filter(r => !r.recusa && !r.aprovado && dias(r.recebidoEm) <= REVISAR_ATE_DIAS && !comVisto(r));
-  const { lotes, soltos } = d.legivel ? ac.lotesDaRelacao(paraRevisar, d.banco) : { lotes: [], soltos: paraRevisar };
   for (const r of soltos) {
     const n = dias(r.recebidoEm);
     itens.push({ fila: 'revisar', id: r.id, titulo: r.guia || r.nome, empresa: r.empresa, codigo: r.codigo, desde: r.recebidoEm, dias: n, tom: tomDaEspera('revisar', n), doDp: false,

@@ -105,6 +105,7 @@ const codigo = [
   'export { orgaoDaCertidao, ultimaPorOrgao } from ' + caminho('packages/core/src/areaCliente/certidoes.ts') + ';',
   'export { fichaDoCliente } from ' + caminho('packages/core/src/areaCliente/ficha.ts') + ';',
   'export { precisaAvisar, emailDoAviso } from ' + caminho('packages/core/src/areaCliente/avisoDeResposta.ts') + ';',
+  'export { ehEnvioDeDocumentos, envioDoTexto } from ' + caminho('packages/core/src/areaCliente/envioDeDocumentos.ts') + ';',
   'export { guiaDoPedidoDeLeitura, idDaLeitura } from ' + caminho('packages/core/src/areaCliente/leitura.ts') + ';',
   'export { ticketsDaArea } from ' + caminho('packages/core/src/mandei/index.ts') + ';',
   'export { VENCIMENTOS, vencimentoNaCompetencia } from ' + caminho('packages/core/src/areaCliente/vencimentos.ts') + ';',

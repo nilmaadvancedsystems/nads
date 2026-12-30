@@ -2,11 +2,11 @@
 // cancelado. 29/12/2026: "solicitou a admissao e ferias, deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp";
 // 30/12/2026: "Tanto para o rh quanto para recalculos, seria interessante ter esse historico"; "Ele pode cancelar a solicitacao tambem".
 // Só a lógica.
-import type { areaCliente as ac } from '@nads/core';
+import { areaCliente as ac } from '@nads/core';
 import { recalculoDoTexto } from './recalculo';
 
 export interface PedidoFeito {
-  id: string; assunto: 'rh' | 'recalculo'; quem: string; oQue: string; pedidoEm: string;
+  id: string; assunto: 'rh' | 'recalculo' | 'envio'; quem: string; oQue: string; pedidoEm: string;
   /** as três etapas, com o nome de quem cuida */
   etapas: readonly [string, string, string];
   /** a última etapa cumprida: 0 enviada, 1 vista, 2 atendida */
@@ -31,14 +31,25 @@ export function pedidoFeito(c: ac.ChamadoDoCliente): PedidoFeito | null {
   const doCliente = c.mensagens.filter(m => m.de === 'cliente'), respostas = c.mensagens.filter(m => m.de === 'escritorio');
   const texto = doCliente[0]?.texto ?? '';
   const guias = c.tipo === 'documento' ? recalculoDoTexto(texto) : [];
+  const envio = c.tipo === 'documento' ? ac.envioDoTexto(texto) : null;
   const tipo = TIPO[c.tipo];
-  if (!tipo && !guias.length) return null;
+  if (!tipo && !guias.length && !envio) return null;
   const cancelada = doCliente.some(m => m.texto.trim() === TEXTO_DO_CANCELAMENTO);
   const etapa = c.situacao === 'concluido' ? 2 : c.situacao === 'aberto' && !c.passo && !respostas.length ? 0 : 1;
   const resto = {
     id: c.id, pedidoEm: c.mensagens[0]?.em ?? '', etapa, cancelada, podeCancelar: !cancelada && etapa !== 2,
     respostas: respostas.map(m => ({ autor: m.autor, texto: m.texto, em: m.em })),
   } as const;
+  if (envio) {
+    const arquivos = (n: number) => n.toLocaleString('pt-BR') + (n === 1 ? ' arquivo' : ' arquivos');
+    return {
+      // os arquivos já estão com o escritório: não há o que cancelar
+      ...resto, podeCancelar: false, assunto: 'envio', quem: 'Documentos de ' + envio.mes, oQue: 'Envio · ' + arquivos(envio.total),
+      etapas: ['Enviada', 'Vista', 'Atendida'],
+      nota: etapa === 2 ? '' : etapa === 0 ? 'Com a contabilidade' : c.situacao === 'respondido' ? 'O escritório respondeu' : 'O escritório está conferindo',
+      dados: envio.documentos.map(d => ({ rotulo: d.documento, valor: arquivos(d.arquivos) })),
+    };
+  }
   if (guias.length) {
     const dias = [...new Set(guias.map(g => g.data))];
     return {
@@ -67,8 +78,9 @@ export function pedidoFeito(c: ac.ChamadoDoCliente): PedidoFeito | null {
   };
 }
 
+const emAberto = (p: PedidoFeito) => !p.cancelada && p.etapa !== 2;
 /** as que faltam primeiro, a mais nova no alto; as atendidas e as canceladas embaixo */
 export function pedidosFeitos(chamados: readonly ac.ChamadoDoCliente[]): PedidoFeito[] {
   return chamados.flatMap(c => pedidoFeito(c) ?? [])
-    .sort((a, b) => Number(b.podeCancelar) - Number(a.podeCancelar) || b.pedidoEm.localeCompare(a.pedidoEm));
+    .sort((a, b) => Number(emAberto(b)) - Number(emAberto(a)) || b.pedidoEm.localeCompare(a.pedidoEm));
 }

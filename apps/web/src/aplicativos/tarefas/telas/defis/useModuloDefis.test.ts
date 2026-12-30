@@ -1,12 +1,30 @@
 import { defis } from '@nads/core';
 import { describe, expect, it } from 'vitest';
 import { camposDe, comAJanela, repetirParaBaixo } from './useJanelaDoDigitado';
-import { comODigitadoDepois, entregaDefis, valorDaCelula } from './useModuloDefis';
+import { nomesCurtos } from './resumoDoAnoPdf';
+import { anoDeAbertura, apareceNaDefis, comODigitadoDepois, entregaDefis, valorDaCelula } from './useModuloDefis';
 
 describe('quais empresas a DEFIS mostra', () => {
   it('só as do Simples; sem regime no cadastro, também', () => {
     expect(['Simples', '', 'Presumido', 'Real', 'MEI', 'Física', 'Isentas'].filter(entregaDefis)).toEqual(['Simples', '']);
   });
+});
+
+describe('a virada do ano', () => {
+  it('quem saiu do Simples em janeiro ainda aparece; quem não foi no ano passado, não', () => {
+    const regime = (c?: string) => (c && c < '2027-01' ? 'Simples' : 'Presumido');
+    expect(apareceNaDefis(regime, 2027)).toBe(true);
+    expect(apareceNaDefis(regime, 2028)).toBe(false);
+    expect(apareceNaDefis(() => '', 2027)).toBe(true);
+  });
+  it('até março abre no ano que se entrega; o ano do endereço vale', () => {
+    expect([new Date(2027, 0, 5), new Date(2027, 2, 31), new Date(2027, 3, 1)].map(d => anoDeAbertura(d, null))).toEqual([2026, 2026, 2027]);
+    expect(['2027-02', '2026-11', '2019-01', 'x'].map(c => anoDeAbertura(new Date(2027, 1, 1), c))).toEqual([2027, 2026, 2026, 2026]);
+  });
+});
+
+it('dois sócios com o mesmo primeiro e último nome não ficam iguais no PDF', () => {
+  expect(nomesCurtos(['MARIA APARECIDA EXEMPLO SANTOS', 'MARIA DAS GRACAS EXEMPLO SANTOS', 'JOAO DE TAL EXEMPLO'])).toEqual(['MARIA A. E. SANTOS', 'MARIA G. E. SANTOS', 'JOAO EXEMPLO']);
 });
 
 describe('repetir o valor nos meses vazios', () => {

@@ -56,6 +56,25 @@ igual('o vigia inicia o aviso', i > 0, true);
 igual('só na nuvem', /if \(process\.env\.ROBO_NA_NUVEM\) \{\s*try \{ require\('\.\/aviso-de-resposta'\)/.test(vigia), true);
 
 (async () => {
+  // ---------- 5a. a confirmação dos documentos enviados (30/12/2026) ----------
+  if (temPacote) {
+    const hoje = new Date('2026-12-30T13:00:00.000Z');
+    const texto = 'Documentos de 11/2026 enviados\n\nNotas de entrada: 3 arquivos\nExtrato Sicoob: 1 arquivo';
+    const envio = x => Object.assign({ tipo: 'documento', titulo: 'Documentos de 11/2026 enviados', situacao: 'aberto', criadoEm: '2026-12-30T12:59:00.000Z', mensagens: [{ de: 'cliente', texto }] }, x);
+    const roda = async (situacao, chamado, vezes = 1) => {
+      const marcas = [], saidas = [], chamados = new Map([['e1', chamado]]);
+      const db = { collection: () => ({ doc: () => ({ update: async m => { marcas.push(Object.keys(m).join()); } }) }) };
+      const zap = { situacaoDaConfirmacaoDeEnvio: () => situacao, confirmarEnvioDaArea: async (_, __, e) => { saidas.push([e.mes, e.total, marcas.length]); return 'na fila'; } };
+      for (let i = 0; i < vezes; i++) await A.confirmarEnvios({ db, log: () => {}, chamados, agora: hoje, zap });
+      return { marcas, saidas };
+    };
+    igual('confirma uma vez só, com a marca antes', await roda('pronto', envio(), 3), { marcas: ['avisoEnvioEm'], saidas: [['11/2026', 4, 1]] });
+    igual('sem o WhatsApp: espera, sem gastar a marca', await roda('espera', envio()), { marcas: [], saidas: [] });
+    igual('com a chave desligada: só marca', await roda('desligado', envio()), { marcas: ['avisoEnvioEm'], saidas: [] });
+    igual('o de anteontem não sai', await roda('pronto', envio({ criadoEm: '2026-12-28T12:00:00.000Z' })), { marcas: [], saidas: [] });
+    igual('o recálculo não é envio', await roda('pronto', envio({ titulo: 'Recalcular guia', mensagens: [{ de: 'cliente', texto: 'Recalcular guia' }] })), { marcas: [], saidas: [] });
+    igual('a marca não sai no espelho', (R.CAMPOS_DO_ESPELHO.chamado || []).includes('avisoEnvioEm'), false);
+  }
   // ---------- 5. o aviso pelo WhatsApp (28/12/2026) ----------
   if (temPacote) {
     const roda = async (situacao, chamado, em = '2026-11-18T11:30:00.000Z') => {
